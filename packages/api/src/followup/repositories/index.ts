@@ -1,0 +1,5 @@
+export * from './DrizzleFollowUpRepository'
+export * from './FollowUpRepository'
+export * from './LeiturasDoFollowUp'
+export * from './MockFollowUpRepository'
+export * from './regras'

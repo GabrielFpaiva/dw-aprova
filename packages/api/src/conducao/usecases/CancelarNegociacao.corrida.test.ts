@@ -4,6 +4,7 @@ import { EstadoUnidade } from '@estoque/enums'
 import { EtapaProcesso } from '@financiamento/enums'
 import { ProcessoCaixaRepository } from '@financiamento/repositories'
 import { AbrirProcessoCaixa } from '@financiamento/usecases'
+import { FollowUpRepository } from '@followup/repositories'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { db } from '@shared/db/drizzle'
 import { notificacao } from '@shared/db/drizzle/schema'
@@ -30,10 +31,12 @@ describe('CancelarNegociacao · corrida no Postgres', () => {
 
 	const processos = () => env.bed.resolve<ProcessoCaixaRepository>(ProcessoCaixaRepository)
 	const cancelar = () =>
-		new CancelarNegociacao(env.ns, env.us, processos()).execute(
-			{ id: env.n.id.value, motivo: 'cliente desistiu' },
-			corretor,
-		)
+		new CancelarNegociacao(
+			env.ns,
+			env.us,
+			processos(),
+			env.bed.resolve<FollowUpRepository>(FollowUpRepository),
+		).execute({ id: env.n.id.value, motivo: 'cliente desistiu' }, corretor)
 	const abrir = () =>
 		env.bed
 			.resolve<AbrirProcessoCaixa>(AbrirProcessoCaixa)

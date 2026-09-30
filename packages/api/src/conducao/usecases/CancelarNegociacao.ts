@@ -4,6 +4,10 @@ import { PAPEL_DO_GERENTE } from '@conducao/papeis'
 import { UnidadeRepository } from '@estoque/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ProcessoCaixaRepository } from '@financiamento/repositories'
+import { MotivoDoFollowUp } from '@followup/enums'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { FollowUpRepository } from '@followup/repositories'
+import { agendarFollowUp } from '@followup/usecases/agendarFollowUp'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { moverUnidade } from '@negociacao/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -21,12 +25,22 @@ import { z } from 'zod'
 export const CancelarNegociacaoInputSchema = z.object({
 	id: z.uuid(),
 	motivo: z.string().trim().min(1).max(500),
+	/**
+	 * A desistência foi pelo valor da parcela (decisão 13 da supertask de 29/09): o cliente entra no
+	 * follow-up mensal (task 71). Ausente é falso — o site de antes não manda.
+	 */
+	desistenciaPelaParcela: z.boolean().optional(),
 })
 
 export const CancelarNegociacaoOutputSchema = z.object({
 	etapa: z.enum(EtapaNegociacao),
 	/** O processo da Caixa encerrado como desistência nesta mesma transação, quando havia um vivo. */
 	processoEncerradoId: z.string().nullable(),
+	/**
+	 * O follow-up do cliente, quando a desistência foi pela parcela: o agendado agora, ou o vivo que ele já
+	 * tinha. Sem a marca, null. O site confere a presença do campo para saber que a API o agendou.
+	 */
+	followUpId: z.string().nullable(),
 })
 
 /**
@@ -51,7 +65,8 @@ function exigirEtapaEmQueCancela(papel: Papel, etapa: EtapaNegociacao): void {
 
 /**
  * Cancelar a negociação: encerra com o motivo e o prazo de acesso da G05 de agora, devolve a
- * unidade ao estoque e encerra o processo vivo da Caixa como desistência, tudo numa transação. O
+ * unidade ao estoque, encerra o processo vivo da Caixa como desistência e, na desistência pela parcela,
+ * agenda o follow-up mensal do cliente (task 71), tudo numa transação. O
  * aviso ao correspondente sai do evento de auditoria (`shared/notificacao/regras.ts`).
  */
 @injectable()
@@ -69,6 +84,7 @@ export class CancelarNegociacao extends Handler<
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly unidades: UnidadeRepository,
 		private readonly processos: ProcessoCaixaRepository,
+		private readonly followUps: FollowUpRepository,
 	) {
 		super()
 	}
@@ -141,14 +157,35 @@ export class CancelarNegociacao extends Handler<
 				processoEncerradoId = processo.id.value
 			}
 
+			/** Depois das travas do processo e da negociação: o follow-up é a última linha travada. */
+			const followUp = input.desistenciaPelaParcela
+				? await agendarFollowUp(
+						this.followUps,
+						{
+							clienteId: negociacao.clienteId.value,
+							negociacaoId: negociacao.id.value,
+							processoId: null,
+							motivo: MotivoDoFollowUp.DESISTENCIA_PELA_PARCELA,
+						},
+						new Date(),
+						transaction,
+					)
+				: null
+
 			await this.auditar(transaction, ctx, {
 				entidade: 'negociacao',
 				entidadeId: negociacao.id.value,
 				clienteId: negociacao.clienteId.value,
-				dados: { de, para: negociacao.etapa, motivo: input.motivo, processoId: processoEncerradoId },
+				dados: {
+					de,
+					para: negociacao.etapa,
+					motivo: input.motivo,
+					processoId: processoEncerradoId,
+					...(followUp ? { followUpId: followUp.followUpId, followUpNovo: followUp.novo } : {}),
+				},
 			})
 
-			return { etapa: negociacao.etapa, processoEncerradoId }
+			return { etapa: negociacao.etapa, processoEncerradoId, followUpId: followUp?.followUpId ?? null }
 		})
 	}
 }

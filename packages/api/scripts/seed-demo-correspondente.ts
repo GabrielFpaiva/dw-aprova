@@ -61,6 +61,7 @@ import {
 	RegistrarRetorno,
 	RegistrarSimulacao,
 } from '@financiamento/usecases'
+import { INSTANCE_REGISTRY as FOLLOWUP_REGISTRY } from '@followup/registry'
 import { EstadoInteresse } from '@interesse/enums'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { InteresseRepository } from '@interesse/repositories'
@@ -137,6 +138,7 @@ for (const registry of [
 	// O `RegistrarRetorno` pede o `FinanceiroRepository` (task 68): abre o financeiro na conformidade.
 	FINANCEIRO_REGISTRY,
 	FINANCIAMENTO_REGISTRY,
+	FOLLOWUP_REGISTRY,
 	INTERESSE_REGISTRY,
 	JORNADA_REGISTRY,
 	LEAD_REGISTRY,

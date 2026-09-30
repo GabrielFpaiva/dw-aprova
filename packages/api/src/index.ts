@@ -24,6 +24,8 @@ import {
 	rotasInternas as financiamentoInterno,
 } from '@financiamento/handlers'
 import { INSTANCE_REGISTRY as FINANCIAMENTO_REGISTRY } from '@financiamento/registry'
+import { rotasInternas as followUpInterno } from '@followup/handlers'
+import { INSTANCE_REGISTRY as FOLLOWUP_REGISTRY } from '@followup/registry'
 import { rotasInternas as hubInterno } from '@hub/handlers'
 import { INSTANCE_REGISTRY as HUB_REGISTRY } from '@hub/registry'
 import { rotasExternas as interesseExterno, rotasInternas as interesseInterno } from '@interesse/handlers'
@@ -69,6 +71,7 @@ registerAll(container, CONDUCAO_REGISTRY.real)
 registerAll(container, TITULAR_REGISTRY.real)
 registerAll(container, FINANCIAMENTO_REGISTRY.real)
 registerAll(container, FINANCEIRO_REGISTRY.real)
+registerAll(container, FOLLOWUP_REGISTRY.real)
 registerAll(container, VISITA_REGISTRY.real)
 registerAll(container, HUB_REGISTRY.real)
 registerAll(container, NOTIFICACAO_REGISTRY.real)
@@ -100,6 +103,7 @@ const app = createApp(
 		titularInterno,
 		financiamentoInterno,
 		financeiroInterno,
+		followUpInterno,
 		financiamentoExterno,
 		visitaInterno,
 		hubInterno,

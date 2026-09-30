@@ -38,6 +38,8 @@ export function caminhoNoHub(alvo: AlvoDaNotificacao, gravado: Papel | 'DONO'): 
 			return gerenteOuCorretor ? `/dwhub/clientes/${alvo.entidadeId}` : '/dwhub'
 		case 'processo_caixa':
 			return papel === Papel.CORRESPONDENTE ? `/dwhub/financiamentos/${alvo.entidadeId}` : '/dwhub'
+		case 'follow_up':
+			return gerenteOuCorretor ? '/dwhub/follow-ups' : '/dwhub'
 		case 'documento':
 			if (papel === Papel.CORRESPONDENTE) return `/dwhub/documentos/${alvo.entidadeId}`
 			if (papel === Papel.CORRETOR && alvo.clienteId) return `/dwhub/clientes/${alvo.clienteId}/documentos`

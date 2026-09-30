@@ -1,3 +1,4 @@
+import { diaNoNegocio } from '@followup/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { Relogio } from '@hub/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -12,6 +13,8 @@ import { Handler } from '@shared/types/Handler'
 import { ExpirarCopiaDoTitular, VarrerCopiasOrfas } from '@titular/usecases'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { AvisarFollowUpDoDia } from './AvisarFollowUpDoDia'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { RecolherAnexoAbandonado } from './RecolherAnexoAbandonado'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -48,6 +51,8 @@ export const RodarRotinaDiariaOutputSchema = z.object({
 	copiasExpiradas: z.number(),
 	/** Arquivos do bucket de cópias que nenhum pedido aponta, com mais de um dia. */
 	copiasOrfas: z.number(),
+	/** Follow-ups mensais que venceram e foram avisados (task 71). */
+	followUpsAvisados: z.number(),
 	/** Quantos destinatários receberam o resumo das 8 h. */
 	resumos: z.number(),
 })
@@ -55,7 +60,8 @@ export const RodarRotinaDiariaOutputSchema = z.object({
 /**
  * A rotina das 8 h (`pg_cron`, `0 11 * * *` UTC): detecta processos parados e clientes sem
  * contato, sinaliza cada um uma vez por parada, recolhe os uploads abandonados, expira as cópias
- * dos dados do titular (e varre as órfãs do bucket), e depois manda o
+ * dos dados do titular (e varre as órfãs do bucket), avisa os follow-ups mensais do dia (task 71), e
+ * depois manda o
  * resumo diário — depois, para o resumo já levar o que acabou de ser detectado.
  *
  * `somente-leitura` porque ela mesma não escreve nada do negócio: cada sinal passa por um usecase
@@ -85,6 +91,7 @@ export class RodarRotinaDiaria extends Handler<
 		private readonly recolherAnexo: RecolherAnexoAbandonado,
 		private readonly expirarCopia: ExpirarCopiaDoTitular,
 		private readonly varrerCopias: VarrerCopiasOrfas,
+		private readonly avisarFollowUp: AvisarFollowUpDoDia,
 	) {
 		super()
 	}
@@ -98,6 +105,7 @@ export class RodarRotinaDiaria extends Handler<
 			anexosRecolhidos: 0,
 			copiasExpiradas: 0,
 			copiasOrfas: 0,
+			followUpsAvisados: 0,
 			pulados: 0,
 			falhas: 0,
 		}
@@ -165,6 +173,13 @@ export class RodarRotinaDiaria extends Handler<
 			contagem.copiasOrfas = removidas
 		})
 		if (varredura !== 'ok') contagem[varredura] += 1
+
+		// Antes do resumo, como os sinais: quem escolheu o resumo diário recebe o follow-up de hoje nele.
+		for (const followUpId of await this.candidatos.followUpsDoDia(diaNoNegocio(agora))) {
+			const resultado = await this.tentar(() => this.avisarFollowUp.execute({ followUpId }, ctx))
+			if (resultado === 'ok') contagem.followUpsAvisados += 1
+			else contagem[resultado] += 1
+		}
 
 		const resumos = await enviarResumoDiario()
 		return { ...contagem, resumos }

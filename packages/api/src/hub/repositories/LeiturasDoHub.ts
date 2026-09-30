@@ -462,6 +462,8 @@ export interface ItemDaFilaDoCorretor {
 		| 'VISITA_AMANHA'
 		| 'VISITA_A_CONFIRMAR'
 		| 'CLIENTE_NOVO'
+		/** O follow-up mensal que venceu (task 71). */
+		| 'FOLLOW_UP'
 	clienteId: string
 	cliente: string
 	/** "Interesse em Reserva do Vale · T2 · 704 · aguardando seu retorno" */

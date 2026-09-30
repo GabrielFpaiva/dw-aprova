@@ -11,6 +11,7 @@ import {
 import { BaixarDocumento, ConfirmarAnexo, IniciarAnexo } from '@documento/usecases'
 import { MockUsuarioRepository } from '@equipe/repositories'
 import { MockUnidadeRepository } from '@estoque/repositories'
+import { MockFollowUpRepository } from '@followup/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { AvancarEtapa } from '@negociacao/usecases'
@@ -91,7 +92,7 @@ describe('os dois downloads, lado a lado', () => {
 			ns,
 			new AvancarEtapa(ns, new MockUnidadeRepository()),
 		).execute({ negociacaoId: n.id.value }, correspondente)
-		await new RegistrarAnaliseDeCredito(ps, ns).execute(
+		await new RegistrarAnaliseDeCredito(ps, ns, new MockFollowUpRepository()).execute(
 			{ id: processoId, resultado: 'APROVADO_30' },
 			correspondente,
 		)

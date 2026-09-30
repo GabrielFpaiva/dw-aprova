@@ -1,6 +1,9 @@
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { MockUnidadeRepository } from '@estoque/repositories'
+import { EstadoDoFollowUp, MotivoDoFollowUp } from '@followup/enums'
+import { diaNoNegocio, somarDias } from '@followup/objects'
+import { MockFollowUpRepository } from '@followup/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
@@ -29,6 +32,7 @@ describe('financiamento · RegistrarAnaliseDeCredito', () => {
 		ps: MockProcessoCaixaRepository,
 		ss: MockSimulacaoRepository,
 		storage: MockDocumentoStorage,
+		fs: MockFollowUpRepository,
 		n: Negociacao
 	beforeEach(async () => {
 		// Repositórios Mock, mas o evento vai ao Postgres pela transação do usecase.
@@ -37,6 +41,7 @@ describe('financiamento · RegistrarAnaliseDeCredito', () => {
 		ps = new MockProcessoCaixaRepository(ns)
 		ss = new MockSimulacaoRepository()
 		storage = new MockDocumentoStorage()
+		fs = new MockFollowUpRepository()
 		n = Negociacao.criar({
 			clienteId: id(),
 			unidadeId: id(),
@@ -58,7 +63,8 @@ describe('financiamento · RegistrarAnaliseDeCredito', () => {
 		resultado: string,
 		quem: { usuario: typeof correspondente.usuario } = correspondente,
 		condicao?: string | null,
-	) => new RegistrarAnaliseDeCredito(ps, ns).execute({ id: processoId, resultado, condicao } as never, quem)
+	) =>
+		new RegistrarAnaliseDeCredito(ps, ns, fs).execute({ id: processoId, resultado, condicao } as never, quem)
 	const simular = (processoId: string) =>
 		new RegistrarSimulacao(ps, ns, ss, storage).execute(
 			{ id: processoId, ...valores, pdf: subirPdf(storage, processoId) },
@@ -121,7 +127,12 @@ describe('financiamento · RegistrarAnaliseDeCredito', () => {
 		expect(p?.etapa).toBe(E.CREDITO_NAO_APROVADO)
 		expect(p?.credito?.condicao).toBe('Entrada mínima de R$ 20 mil')
 		const [evento] = await eventosDe('registrar_analise_de_credito')
-		expect(evento?.dados).toEqual({ etapa: E.CREDITO_NAO_APROVADO, resultado: R.CONDICIONADO })
+		expect(evento?.dados).toEqual({
+			etapa: E.CREDITO_NAO_APROVADO,
+			resultado: R.CONDICIONADO,
+			followUpId: fs.todos()[0]?.id.value,
+			followUpNovo: true,
+		})
 		expect(JSON.stringify(evento?.dados)).not.toContain('Entrada')
 	})
 
@@ -160,5 +171,65 @@ describe('financiamento · RegistrarAnaliseDeCredito', () => {
 		travada.cancelar('Cliente desistiu', 30)
 		await ns.save(travada)
 		expect((await erroDe(registrar(processoId, R.APROVADO_30))).message).toContain('NEGOCIACAO_ENCERRADA')
+	})
+
+	describe('o follow-up mensal (task 71)', () => {
+		it('recusado e condicionado agendam o follow-up do cliente para daqui a 30 dias, com o processo', async () => {
+			for (const [resultado, motivo, condicao] of [
+				[R.RECUSADO, MotivoDoFollowUp.CREDITO_RECUSADO, null],
+				[R.CONDICIONADO, MotivoDoFollowUp.CREDITO_CONDICIONADO, 'Entrada de 20%'],
+			] as const) {
+				fs = new MockFollowUpRepository()
+				const processoId = await abrir()
+				await registrar(processoId, resultado, correspondente, condicao)
+
+				const [f] = fs.todos()
+				expect(f?.toProps()).toMatchObject({
+					clienteId: n.clienteId.value,
+					negociacaoId: n.id.value,
+					processoId,
+					motivo,
+					estado: EstadoDoFollowUp.ATIVO,
+					proximoContatoEm: somarDias(diaNoNegocio(new Date()), 30),
+				})
+			}
+		})
+
+		it('aprovado não agenda, e o evento não fala de follow-up', async () => {
+			const processoId = await abrir()
+			await registrar(processoId, R.APROVADO_30)
+			expect(fs.todos()).toHaveLength(0)
+			const [evento] = await eventosDe('registrar_analise_de_credito')
+			expect(evento?.dados).toEqual({ etapa: E.ANALISE_CREDITO, resultado: R.APROVADO_30 })
+		})
+
+		it('o follow-up vivo do cliente continua; o retomado dá lugar ao novo', async () => {
+			const primeiro = await abrir()
+			await registrar(primeiro, R.RECUSADO)
+			const [vivo] = fs.todos()
+
+			const segundo = await abrir()
+			await registrar(segundo, R.RECUSADO, gerente)
+			expect(fs.todos().map(f => f.id.value)).toEqual([vivo?.id.value as string])
+			expect((await eventosDe('registrar_analise_de_credito')).map(e => e.dados.followUpNovo)).toEqual([
+				true,
+				false,
+			])
+
+			fs.retomados.add(vivo?.id.value as string)
+			const terceiro = await abrir()
+			await registrar(terceiro, R.CONDICIONADO, gerente, 'Fiador')
+			const [antigo, novo] = fs.todos()
+			expect(antigo?.toProps()).toMatchObject({ estado: EstadoDoFollowUp.ENCERRADO, encerramento: 'RETOMOU' })
+			expect(novo?.toProps()).toMatchObject({ estado: EstadoDoFollowUp.ATIVO, processoId: terceiro })
+		})
+
+		it('a análise recusada por outro motivo não deixa follow-up para trás', async () => {
+			const processoId = await abrir()
+			expect((await erroDe(registrar(processoId, R.RECUSADO, correspondente, 'texto'))).message).toContain(
+				'ANALISE_DE_CREDITO_INVALIDA',
+			)
+			expect(fs.todos()).toHaveLength(0)
+		})
 	})
 })

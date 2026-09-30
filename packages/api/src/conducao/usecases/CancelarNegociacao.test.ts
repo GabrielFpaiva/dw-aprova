@@ -2,6 +2,9 @@ import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { EstadoUnidade } from '@estoque/enums'
 import { EtapaProcesso } from '@financiamento/enums'
+import { EstadoDoFollowUp, MotivoDoFollowUp } from '@followup/enums'
+import { diaNoNegocio, somarDias } from '@followup/objects'
+import { MockFollowUpRepository } from '@followup/repositories'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { db } from '@shared/db/drizzle'
 import { regraOperacional } from '@shared/db/drizzle/schema'
@@ -24,22 +27,28 @@ const DIA_MS = 24 * 60 * 60 * 1000
 
 describe('CancelarNegociacao · o cancelamento direto', () => {
 	let c: Awaited<ReturnType<typeof montarCenario>>
+	let fs: MockFollowUpRepository
 
 	beforeEach(async () => {
 		await truncar(['evento_auditoria', 'regra_operacional'])
 		c = await montarCenario()
+		fs = new MockFollowUpRepository()
 	})
 
-	const cancelar = (ctx: ExecutionContext = comoCorretor, motivo = MOTIVO) =>
-		new CancelarNegociacao(c.negociacoes, c.unidades, c.processos).execute(
-			{ id: c.negociacaoId, motivo },
+	const cancelar = (
+		ctx: ExecutionContext = comoCorretor,
+		motivo = MOTIVO,
+		desistenciaPelaParcela?: boolean,
+	) =>
+		new CancelarNegociacao(c.negociacoes, c.unidades, c.processos, fs).execute(
+			{ id: c.negociacaoId, motivo, desistenciaPelaParcela },
 			ctx,
 		)
 
 	it('o corretor cancela em INICIADA: encerra com o motivo e devolve a unidade', async () => {
 		const saida = await cancelar()
 
-		expect(saida).toEqual({ etapa: EtapaNegociacao.CANCELADA, processoEncerradoId: null })
+		expect(saida).toEqual({ etapa: EtapaNegociacao.CANCELADA, processoEncerradoId: null, followUpId: null })
 		const negociacao = await c.negociacoes.findById(c.negociacaoId)
 		expect(negociacao?.etapa).toBe(EtapaNegociacao.CANCELADA)
 		expect(negociacao?.motivoEncerramento).toBe(MOTIVO)
@@ -129,5 +138,61 @@ describe('CancelarNegociacao · o cancelamento direto', () => {
 	it('fora da carteira é 404; o correspondente não cancela', async () => {
 		expect((await erroDe(cancelar(comoOutroCorretor))).code).toBe('NEGOCIACAO_NAO_ENCONTRADA')
 		expect((await erroDe(cancelar(comoCorrespondente))).code).toBe('NAO_AUTORIZADO')
+	})
+
+	describe('a desistência pela parcela agenda o follow-up mensal (task 71)', () => {
+		it('marcada, o cliente entra no follow-up para daqui a 30 dias, sem processo', async () => {
+			const saida = await cancelar(comoCorretor, 'a parcela não cabe', true)
+
+			const [f] = fs.todos()
+			expect(saida.followUpId).toBe(f?.id.value as string)
+			expect(f?.toProps()).toMatchObject({
+				clienteId: CONDUCAO.CLIENTE,
+				negociacaoId: c.negociacaoId,
+				processoId: null,
+				motivo: MotivoDoFollowUp.DESISTENCIA_PELA_PARCELA,
+				estado: EstadoDoFollowUp.ATIVO,
+				proximoContatoEm: somarDias(diaNoNegocio(new Date()), 30),
+			})
+			expect((await eventosDe('cancelar_negociacao'))[0]?.dados).toMatchObject({
+				followUpId: f?.id.value,
+				followUpNovo: true,
+			})
+		})
+
+		it('sem a marca, nada de follow-up; o evento não fala dele', async () => {
+			await cancelar()
+			expect(fs.todos()).toHaveLength(0)
+			expect((await eventosDe('cancelar_negociacao'))[0]?.dados).not.toHaveProperty('followUpId')
+		})
+
+		it('o Gerente também marca, no cancelamento depois do contrato', async () => {
+			await c.avancarAte(EtapaNegociacao.CONTRATO_ASSINADO)
+			await cancelar(comoGerente, 'a parcela subiu', true)
+			expect(fs.todos()).toHaveLength(1)
+		})
+
+		it('o follow-up vivo do crédito recusado continua, e a saída aponta para ele', async () => {
+			const vivo = (await import('@followup/entities')).FollowUp.agendar(
+				{
+					clienteId: CONDUCAO.CLIENTE,
+					negociacaoId: c.negociacaoId,
+					processoId: crypto.randomUUID(),
+					motivo: MotivoDoFollowUp.CREDITO_RECUSADO,
+				},
+				new Date(),
+			)
+			await fs.salvar(vivo)
+
+			const saida = await cancelar(comoCorretor, 'a parcela não cabe', true)
+			expect(saida.followUpId).toBe(vivo.id.value)
+			expect(fs.todos()).toHaveLength(1)
+		})
+
+		it('o cancelamento recusado não deixa follow-up', async () => {
+			await c.avancarAte(EtapaNegociacao.CONTRATO_ASSINADO)
+			expect((await erroDe(cancelar(comoCorretor, MOTIVO, true))).code).toBe('ETAPA_NAO_ADMITE_CANCELAMENTO')
+			expect(fs.todos()).toHaveLength(0)
+		})
 	})
 })

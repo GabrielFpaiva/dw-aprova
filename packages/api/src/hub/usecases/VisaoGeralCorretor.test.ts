@@ -1,10 +1,11 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
+import { diaNoNegocio, somarDias } from '@followup/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { jornada } from '@shared/db/drizzle/schema'
+import { followUp, jornada } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -416,5 +417,69 @@ describe('hub · B01 visão geral do corretor', () => {
 		const { fila } = await ler()
 
 		expect(fila.map(i => i.tipo)).toContain('DOCUMENTO_DEVOLVIDO')
+	})
+
+	/** Task 71: o follow-up mensal que venceu vira item da fila do dia, do corretor da decisão 4. */
+	describe('o follow-up do dia', () => {
+		const hoje = diaNoNegocio(new Date())
+		const semearFollowUp = async (clienteCorretor: string, proximo: string) => {
+			const c = await criarCliente({
+				corretorId: clienteCorretor,
+				nome: 'Jéssica Oliveira',
+				createdAt: diasAtras(60),
+			})
+			const n = await criarNegociacao({
+				clienteId: c.id,
+				unidadeId,
+				corretorId: clienteCorretor,
+				etapa: 'CANCELADA',
+				encerradaEm: diasAtras(40),
+				motivoEncerramento: 'parcela',
+				createdAt: diasAtras(50),
+			})
+			await db.insert(followUp).values({
+				id: randomUUID(),
+				clienteId: c.id,
+				negociacaoId: n.id,
+				motivo: 'DESISTENCIA_PELA_PARCELA',
+				estado: 'ATIVO',
+				proximoContatoEm: proximo,
+				criadoEm: diasAtras(40),
+			})
+			return c
+		}
+
+		it('no dia, entra na fila e leva à lista; antes do dia, o cliente não é "cliente novo"', async () => {
+			const noDia = await semearFollowUp(CORRETOR_ID, hoje)
+			await semearFollowUp(CORRETOR_ID, somarDias(hoje, 3))
+
+			const { fila, precisaDeVoce } = await ler()
+
+			expect(fila.map(i => [i.tipo, i.clienteId, i.detalhe, i.href])).toEqual([
+				[
+					'FOLLOW_UP',
+					noDia.id,
+					'Follow-up · desistiu pela parcela · fale com o cliente',
+					'/dwhub/follow-ups',
+				],
+			])
+			expect(precisaDeVoce.total).toBe(1)
+		})
+
+		it('é do corretor de origem, fora da carteira dele; o responsável não o vê', async () => {
+			const c = await semearFollowUp(CORRETOR_ID, hoje)
+			await criarLead({ clienteId: c.id, corretorOrigemId: OUTRO_CORRETOR })
+
+			expect((await ler()).fila.filter(i => i.tipo === 'FOLLOW_UP')).toHaveLength(0)
+			const doOutro = await ler({ usuario: { ...corretor.usuario, id: OUTRO_CORRETOR } })
+			expect(doOutro.fila.map(i => [i.tipo, i.clienteId])).toEqual([['FOLLOW_UP', c.id]])
+		})
+
+		it('o cliente que voltou a negociar sai da fila do follow-up', async () => {
+			const c = await semearFollowUp(CORRETOR_ID, hoje)
+			await criarNegociacao({ clienteId: c.id, unidadeId, corretorId: CORRETOR_ID })
+
+			expect((await ler()).fila.filter(i => i.tipo === 'FOLLOW_UP')).toHaveLength(0)
+		})
 	})
 })

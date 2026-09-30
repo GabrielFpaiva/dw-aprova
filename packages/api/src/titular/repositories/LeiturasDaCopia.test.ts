@@ -9,6 +9,7 @@ import {
 	dispositivo,
 	eventoDocumento,
 	eventoPedidoTitular,
+	followUp,
 	jornada,
 } from '@shared/db/drizzle/schema'
 import {
@@ -290,6 +291,67 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 	 * Review da #185: a análise de crédito (task 65) é sobre o titular — o resultado, a condição e
 	 * quando. Quem registrou fica de fora, como o autor da simulação.
 	 */
+	/** Task 71: o follow-up mensal diz por que e quando a equipe volta a procurar o titular. */
+	it('traz o follow-up mensal, com o motivo, o próximo contato e o encerramento', async () => {
+		const cliente = await criarCliente({ nome: 'Titular do follow-up', corretorId: CORRETOR_ID })
+		const unidade = await criarUnidade((await criarEmpreendimento({ nome: 'Residencial Follow' })).id)
+		const negociacao = await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: unidade.id,
+			corretorId: CORRETOR_ID,
+		})
+		const criado = new Date('2026-09-01T12:00:00Z')
+		const encerrado = new Date('2026-09-20T12:00:00Z')
+		await db.insert(followUp).values([
+			{
+				id: randomUUID(),
+				clienteId: cliente.id,
+				negociacaoId: negociacao.id,
+				motivo: 'DESISTENCIA_PELA_PARCELA',
+				estado: 'ENCERRADO',
+				proximoContatoEm: '2026-10-01',
+				contatos: 1,
+				ultimoContatoEm: encerrado,
+				encerramento: 'SEM_INTERESSE',
+				criadoEm: criado,
+				encerradoEm: encerrado,
+			},
+			{
+				id: randomUUID(),
+				clienteId: cliente.id,
+				negociacaoId: negociacao.id,
+				motivo: 'DESISTENCIA_PELA_PARCELA',
+				estado: 'ATIVO',
+				proximoContatoEm: '2026-10-21',
+				criadoEm: encerrado,
+			},
+		])
+
+		const dados = await leituras.dadosDoTitular(cliente.id)
+
+		expect(dados?.followUps).toEqual([
+			{
+				motivo: 'DESISTENCIA_PELA_PARCELA',
+				estado: 'ENCERRADO',
+				proximoContatoEm: '2026-10-01',
+				contatos: 1,
+				desde: criado,
+				encerradoEm: encerrado,
+				encerramento: 'SEM_INTERESSE',
+			},
+			{
+				motivo: 'DESISTENCIA_PELA_PARCELA',
+				estado: 'ATIVO',
+				proximoContatoEm: '2026-10-21',
+				contatos: 0,
+				desde: encerrado,
+				encerradoEm: null,
+				encerramento: null,
+			},
+		])
+		expect((await leituras.dadosDoTitular(await titularCompleto('ana')))?.followUps).toEqual([])
+	})
+
 	it('o processo traz a análise de crédito, com a condição', async () => {
 		const cliente = await criarCliente({ nome: 'Titular do crédito', corretorId: CORRETOR_ID })
 		const unidade = await criarUnidade((await criarEmpreendimento({ nome: 'Residencial Crédito' })).id)

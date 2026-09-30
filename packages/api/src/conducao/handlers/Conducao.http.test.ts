@@ -15,6 +15,7 @@ import { Unidade } from '@estoque/entities'
 import { INSTANCE_REGISTRY as ESTOQUE } from '@estoque/registry'
 import { UnidadeRepository } from '@estoque/repositories'
 import { INSTANCE_REGISTRY as FINANCIAMENTO } from '@financiamento/registry'
+import { INSTANCE_REGISTRY as FOLLOWUP } from '@followup/registry'
 import { Negociacao } from '@negociacao/entities'
 import { INSTANCE_REGISTRY as NEGOCIACAO } from '@negociacao/registry'
 import { NegociacaoRepository } from '@negociacao/repositories'
@@ -62,6 +63,7 @@ describe('conducao · HTTP', () => {
 				NEGOCIACAO,
 				ESTOQUE,
 				FINANCIAMENTO,
+				FOLLOWUP,
 				DOCUMENTO,
 				EQUIPE,
 				CLIENTE,
@@ -137,7 +139,7 @@ describe('conducao · HTTP', () => {
 		expect(await chamar(`/negociacoes/${negociacaoId}/cancelamento`, { motivo: 'cliente desistiu' })).toEqual(
 			{
 				status: 200,
-				body: { etapa: 'CANCELADA', processoEncerradoId: null },
+				body: { etapa: 'CANCELADA', processoEncerradoId: null, followUpId: null },
 			},
 		)
 		expect(await chamar(`/negociacoes/${negociacaoId}/cancelamento`, { motivo: 'de novo' })).toEqual({

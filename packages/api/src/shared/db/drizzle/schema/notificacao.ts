@@ -35,6 +35,11 @@ export const tipoNotificacao = pgEnum('tipo_notificacao', [
 	 * (spec `2026-09-24-simulacao-pdf-caixa-design.md`, decisão 10). Desligável como os outros.
 	 */
 	'SIMULACAO_PRONTA',
+	/**
+	 * O follow-up mensal do dia (task 71): a rotina das 8 h avisa o corretor do follow-up que venceu.
+	 * Desligável como os outros; no resumo diário, sai no mesmo resumo da rotina que o detectou.
+	 */
+	'FOLLOW_UP',
 ])
 
 /**

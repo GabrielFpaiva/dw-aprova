@@ -67,6 +67,20 @@ export interface DadosDoTitular {
 		/** As etapas personalizadas da linha do tempo (task 67): texto livre sobre o titular. */
 		anotacoes: { texto: string; autor: string; em: Date }[]
 	}[]
+	/**
+	 * O follow-up mensal (task 71): por que e quando a equipe volta a procurar o titular. O motivo é
+	 * `MotivoDoFollowUp`; o encerramento, `EncerramentoDoFollowUp`. Quem é o corretor fica de fora, como
+	 * quem registrou a análise.
+	 */
+	followUps: {
+		motivo: string
+		estado: string
+		proximoContatoEm: string
+		contatos: number
+		desde: Date
+		encerradoEm: Date | null
+		encerramento: string | null
+	}[]
 	financiamento: {
 		etapa: string
 		protocolo: string | null

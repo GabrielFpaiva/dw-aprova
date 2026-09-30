@@ -1,3 +1,7 @@
+import { MotivoDoFollowUp } from '@followup/enums'
+// biome-ignore lint/style/useImportType: token de DI em runtime
+import { FollowUpRepository } from '@followup/repositories'
+import { agendarFollowUp } from '@followup/usecases/agendarFollowUp'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { NegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth'
@@ -21,6 +25,14 @@ const Input = IdInput.extend({
 })
 const Output = EtapaOutput
 
+/** O resultado que não segue para a simulação e o motivo do follow-up que ele agenda. */
+const MOTIVO_DO_FOLLOW_UP: Record<ResultadoAnaliseCredito, MotivoDoFollowUp | null> = {
+	[ResultadoAnaliseCredito.APROVADO_30]: null,
+	[ResultadoAnaliseCredito.APROVADO_25]: null,
+	[ResultadoAnaliseCredito.RECUSADO]: MotivoDoFollowUp.CREDITO_RECUSADO,
+	[ResultadoAnaliseCredito.CONDICIONADO]: MotivoDoFollowUp.CREDITO_CONDICIONADO,
+}
+
 /**
  * A análise de crédito (task 65, decisão 7 da reunião de 29/09), entre os documentos e a simulação.
  * Registra o Gerente ou o correspondente da negociação; o corretor não (403). O alcance é o de
@@ -28,8 +40,9 @@ const Output = EtapaOutput
  * espera o primeiro e recebe `TRANSICAO_DE_PROCESSO_INVALIDA`.
  *
  * Aprovado leva à `ANALISE_CREDITO`, de onde a simulação segue; recusado e condicionado encerram o
- * processo em `CREDITO_NAO_APROVADO`. A negociação não muda: o corretor decide com o cliente, e o
- * follow-up mensal que nasce daqui é a task 71.
+ * processo em `CREDITO_NAO_APROVADO` e agendam o follow-up mensal do cliente (task 71), na mesma
+ * transação, depois da trava do processo (`agendarFollowUp`). A negociação não muda: o corretor decide
+ * com o cliente.
  *
  * **A condição não vai à auditoria**, pelo mesmo critério da observação do lead e da anotação (task
  * 67): texto livre pode falar do cliente, e a auditoria é append-only. Ela mora no processo.
@@ -44,6 +57,7 @@ export class RegistrarAnaliseDeCredito extends Handler<typeof Input, typeof Outp
 	constructor(
 		private readonly processos: ProcessoCaixaRepository,
 		private readonly negociacoes: NegociacaoRepository,
+		private readonly followUps: FollowUpRepository,
 	) {
 		super()
 	}
@@ -58,11 +72,25 @@ export class RegistrarAnaliseDeCredito extends Handler<typeof Input, typeof Outp
 			)
 			p.registrarAnaliseDeCredito(input.resultado, input.condicao ?? null, ctx.usuario!.id)
 			await this.processos.salvar(p, tx)
+			const motivo = MOTIVO_DO_FOLLOW_UP[input.resultado]
+			const followUp = motivo
+				? await agendarFollowUp(
+						this.followUps,
+						{ clienteId, negociacaoId: p.negociacaoId.value, processoId: p.id.value, motivo },
+						// o relógio depois das travas: o dia do próximo contato é o do registro
+						new Date(),
+						tx,
+					)
+				: null
 			await this.auditar(tx, ctx, {
 				entidade: 'processo_caixa',
 				entidadeId: p.id.value,
 				clienteId,
-				dados: { etapa: p.etapa, resultado: input.resultado },
+				dados: {
+					etapa: p.etapa,
+					resultado: input.resultado,
+					...(followUp ? { followUpId: followUp.followUpId, followUpNovo: followUp.novo } : {}),
+				},
 			})
 			return { etapa: p.etapa }
 		})

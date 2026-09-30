@@ -60,6 +60,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			aparelhos,
 			pedidos,
 			respostas,
+			followUps,
 		] = await Promise.all([
 			// A renda saiu da jornada (spec 2026-09-28-documentos-em-duas-levas): vai no cadastro.
 			linhas(sql`select estado, documentos_enviados, created_at from jornada
@@ -121,6 +122,9 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			linhas(sql`select e.pedido_id, e.texto, e.em from evento_pedido_titular e
 				join pedido_titular p on p.id = e.pedido_id
 				where p.cliente_id = ${clienteId} and e.tipo in ('RESPONDIDO', 'RECUSADO') order by e.em, e.ordem`),
+			linhas(sql`select motivo, estado, proximo_contato_em::text as proximo_contato_em, contatos, criado_em,
+					encerrado_em, encerramento
+				from follow_up where cliente_id = ${clienteId} order by criado_em, id`),
 		])
 
 		return {
@@ -182,6 +186,15 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				anotacoes: anotacoes
 					.filter(a => a.negociacao_id === n.id)
 					.map(a => ({ texto: String(a.texto), autor: String(a.autor), em: data(a.em) })),
+			})),
+			followUps: followUps.map(f => ({
+				motivo: String(f.motivo),
+				estado: String(f.estado),
+				proximoContatoEm: String(f.proximo_contato_em),
+				contatos: Number(f.contatos),
+				desde: data(f.criado_em),
+				encerradoEm: dataOuNulo(f.encerrado_em),
+				encerramento: texto(f.encerramento),
 			})),
 			financiamento: processos.map(p => ({
 				etapa: String(p.etapa),
