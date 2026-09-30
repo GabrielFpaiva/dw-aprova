@@ -1,6 +1,6 @@
 {
-  "id": "c42cf727-17d1-4e10-8f69-681251ed82aa",
-  "prevId": "ec820fcf-d0bf-4f8d-9be3-ec44ae8a22a1",
+  "id": "1ff00bd7-b570-438f-9a20-a7c0ed383776",
+  "prevId": "de5131b7-8273-47d0-9e02-65ab9d4db7fe",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1267,6 +1267,24 @@
           "primaryKey": false,
           "notNull": true
         },
+        "creci": {
+          "name": "creci",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "whatsapp": {
+          "name": "whatsapp",
+          "type": "varchar(11)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cpf": {
+          "name": "cpf",
+          "type": "char(11)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1326,7 +1344,24 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "convite_dados_do_corretor_juntos": {
+          "name": "convite_dados_do_corretor_juntos",
+          "value": "(\"convite\".\"creci\" is null) = (\"convite\".\"whatsapp\" is null) and (\"convite\".\"creci\" is null) = (\"convite\".\"cpf\" is null)"
+        },
+        "convite_whatsapp_so_digitos": {
+          "name": "convite_whatsapp_so_digitos",
+          "value": "\"convite\".\"whatsapp\" ~ '^[0-9]{10,11}$'"
+        },
+        "convite_cpf_so_digitos": {
+          "name": "convite_cpf_so_digitos",
+          "value": "\"convite\".\"cpf\" ~ '^[0-9]{11}$'"
+        },
+        "convite_dados_so_do_corretor": {
+          "name": "convite_dados_so_do_corretor",
+          "value": "\"convite\".\"creci\" is null or \"convite\".\"papel\" = 'CORRETOR'"
+        }
+      },
       "isRLSEnabled": true
     },
     "public.redistribuicao": {
@@ -2624,7 +2659,7 @@
           "name": "cliente_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "estado": {
           "name": "estado",
@@ -2662,6 +2697,42 @@
           "primaryKey": false,
           "notNull": false
         },
+        "campanha": {
+          "name": "campanha",
+          "type": "varchar(120)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "anuncio": {
+          "name": "anuncio",
+          "type": "varchar(120)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "link": {
+          "name": "link",
+          "type": "varchar(2000)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "corretor_origem_id": {
+          "name": "corretor_origem_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nome": {
+          "name": "nome",
+          "type": "varchar(120)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "telefone": {
+          "name": "telefone",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2689,6 +2760,37 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lead_corretor_origem_id_idx": {
+          "name": "lead_corretor_origem_id_idx",
+          "columns": [
+            {
+              "expression": "corretor_origem_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lead_captura_telefone_unq": {
+          "name": "lead_captura_telefone_unq",
+          "columns": [
+            {
+              "expression": "telefone",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"lead\".\"cliente_id\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2720,6 +2822,19 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "lead_corretor_origem_id_usuario_id_fk": {
+          "name": "lead_corretor_origem_id_usuario_id_fk",
+          "tableFrom": "lead",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "corretor_origem_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2737,6 +2852,10 @@
         "lead_recuperado_exige_rastro": {
           "name": "lead_recuperado_exige_rastro",
           "value": "\"lead\".\"estado\" <> 'RECUPERADO' or (\"lead\".\"motivo_liberacao\" is not null and \"lead\".\"liberado_por\" is not null and \"lead\".\"liberado_em\" is not null)"
+        },
+        "lead_tem_contato": {
+          "name": "lead_tem_contato",
+          "value": "\"lead\".\"cliente_id\" is not null or (\"lead\".\"nome\" is not null and \"lead\".\"telefone\" is not null)"
         },
         "lead_origem_valida": {
           "name": "lead_origem_valida",
@@ -3932,6 +4051,24 @@
           "notNull": true,
           "default": true
         },
+        "creci": {
+          "name": "creci",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "whatsapp": {
+          "name": "whatsapp",
+          "type": "varchar(11)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cpf": {
+          "name": "cpf",
+          "type": "char(11)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3983,7 +4120,20 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "usuario_dados_do_corretor_juntos": {
+          "name": "usuario_dados_do_corretor_juntos",
+          "value": "(\"usuario\".\"creci\" is null) = (\"usuario\".\"whatsapp\" is null) and (\"usuario\".\"creci\" is null) = (\"usuario\".\"cpf\" is null)"
+        },
+        "usuario_whatsapp_so_digitos": {
+          "name": "usuario_whatsapp_so_digitos",
+          "value": "\"usuario\".\"whatsapp\" ~ '^[0-9]{10,11}$'"
+        },
+        "usuario_cpf_so_digitos": {
+          "name": "usuario_cpf_so_digitos",
+          "value": "\"usuario\".\"cpf\" ~ '^[0-9]{11}$'"
+        }
+      },
       "isRLSEnabled": true
     },
     "public.visita": {
