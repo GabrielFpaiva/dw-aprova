@@ -214,6 +214,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   só o módulo dele, ver empreendimento oculto e unidade indisponível. Procure todo uso da lista e
   decida por uso. E toda leitura que junta "o que nasceu da negociação" à mão (o recorte do
   `historico` em `DrizzleLeiturasDasAbas`) ganha a entidade nova. *#184, estoque e histórico da B08.*
+  E o papel que passa a se **dar** (convite, troca de papel) herda as travas de saída de quem troca:
+  a troca do corretor já exigia a carteira vazia, mas o correspondente com processo aberto trocava de
+  papel e deixava os processos presos a quem não os alcança (o `FINANCEIRO` não alcança negociação
+  nenhuma). Toda saída de um papel (desativar, trocar) confere o trabalho que ele carrega. *Task 69,
+  `EditarPermissoes` × `PROCESSOS_NAO_VAZIOS`.*
 - **Regra da URL mais frouxa que o schema.** O id lido da URL passa por `z.uuid()` na API, que recusa
   versão fora de 1–8 e variante fora de 8–b; a regex 8-4-4-4-12 da tela mandava o id e a tela ia ao
   erro. Compare com a regex do zod instalado na API, como a `EMAIL_DA_API`. *#157.*

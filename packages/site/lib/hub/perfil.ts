@@ -7,7 +7,7 @@ import { iniciais } from './formatar'
 export interface Perfil {
 	id: string
 	nome: string
-	/** `FINANCEIRO` (task 68) ainda não tem tela: cai na porta provisória da raiz. */
+	/** `FINANCEIRO` (task 68): a raiz do Hub dele é a fila do financeiro (task 69). */
 	papel: 'CORRETOR' | 'CORRESPONDENTE' | 'GERENTE' | 'FINANCEIRO'
 }
 

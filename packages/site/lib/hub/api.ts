@@ -261,6 +261,9 @@ const LEITURAS_VIVAS: readonly RegExp[] = [
 	/^\/hub\/corretor\/processos\/[^/?]+\/simulacao$/,
 	/^\/clientes\/[^/?]+\/documentos$/,
 	/^\/hub\/correspondente\/documentos\/[^/?]+$/,
+	// a fila do financeiro (task 69): o Gerente e o financeiro registram as mesmas vendas, e a conformidade
+	// do correspondente põe venda nova nela
+	/^\/financeiros(\?.*)?$/,
 ]
 
 export function releSozinha(chave: string | null): boolean {

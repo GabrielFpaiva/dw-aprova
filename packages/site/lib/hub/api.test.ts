@@ -190,6 +190,10 @@ describe('hub · o que relê sozinho', () => {
 		expect(releSozinha('/hub/gerente/leads')).toBe(true)
 		expect(releSozinha('/hub/dono/leads')).toBe(true)
 		expect(releSozinha('/hub/gerente/leads?estado=CONTATO_PENDENTE&busca=Ana')).toBe(true)
+		// a fila do financeiro (task 69): o Gerente e o financeiro registram as mesmas vendas
+		expect(releSozinha('/financeiros')).toBe(true)
+		expect(releSozinha('/financeiros?etapa=NOTA_EMITIDA')).toBe(true)
+		expect(releSozinha('/negociacoes/n1/financeiro')).toBe(false)
 	})
 
 	/** A tela do cliente do corretor lê o detalhe do cliente: a etapa muda com a ação do correspondente. */

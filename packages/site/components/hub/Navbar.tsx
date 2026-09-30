@@ -20,6 +20,7 @@ export type AreaHub =
 	| 'disponibilidade'
 	| 'equipe'
 	| 'imoveis'
+	| 'financeiro'
 
 const MENU: { area: AreaHub; rotulo: string; href: string }[] = [
 	{ area: 'visao-geral', rotulo: 'Visão geral', href: '/dwhub' },
@@ -29,6 +30,7 @@ const MENU: { area: AreaHub; rotulo: string; href: string }[] = [
 	{ area: 'disponibilidade', rotulo: 'Disponibilidade', href: '/dwhub/disponibilidade' },
 	{ area: 'equipe', rotulo: 'Equipe', href: '/dwhub/equipe' },
 	{ area: 'imoveis', rotulo: 'Imóveis', href: '/dwhub/imoveis' },
+	{ area: 'financeiro', rotulo: 'Financeiro', href: '/dwhub/financeiro' },
 ]
 
 /** O menu do administrador, o desenho original do C · Navbar: sem Equipe, que ele abria por fora. */
@@ -60,6 +62,12 @@ export const AREAS_DO_CORRESPONDENTE: AreaHub[] = [
  * pelo cliente, e as telas dela (B07, B08) destacam Clientes.
  */
 export const AREAS_DO_CORRETOR: AreaHub[] = ['visao-geral', 'leads', 'clientes', 'imoveis']
+
+/**
+ * O financeiro (task 69) opera só o módulo dele: a fila de quem registra o pós-conformidade, que é
+ * também a raiz do Hub para ele. Sem carteira, negociação, estoque nem busca (a API não o atende).
+ */
+export const AREAS_DO_FINANCEIRO: AreaHub[] = ['financeiro']
 
 export interface NavbarProps {
 	/** Área em destaque no menu. Telas fora do menu (Equipe, Auditoria) não destacam nenhuma. */
@@ -116,7 +124,8 @@ export function Navbar({
 }: NavbarProps) {
 	const doPapel = useContext(AreasDoPapel)
 	const papel = useContext(PerfilDoHubContext)?.perfil?.papel
-	const busca = buscaGlobal ?? (papel ? { papel } : null)
+	// o financeiro não busca: a busca da API não abre para ele, e a tela dele é só a fila (task 69)
+	const busca = buscaGlobal ?? (papel && papel !== 'FINANCEIRO' ? { papel } : null)
 	const menu = MENU.filter(item => (areas ?? doPapel ?? AREAS_DO_ADMIN).includes(item.area))
 	const [gavetaAberta, setGavetaAberta] = useState(false)
 	// Com o movimento reduzido, o fundo do item ativo pula para a área nova, sem `layoutId`: o

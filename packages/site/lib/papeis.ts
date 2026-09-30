@@ -16,6 +16,8 @@ export const PAPEL_LEGIVEL: Record<string, string> = {
 	CORRETOR: 'Corretor',
 	CORRESPONDENTE: 'Correspondente',
 	GERENTE: 'Gerente',
+	/** Desde a task 69, que deu a fila do financeiro ao Hub, o convite o oferece (`PAPEIS_CONVIDAVEIS`). */
+	FINANCEIRO: 'Financeiro',
 }
 
 /**
@@ -25,23 +27,12 @@ export const PAPEL_LEGIVEL: Record<string, string> = {
  */
 const NOMES_ANTIGOS: Record<string, string> = { DONO: 'GERENTE' }
 
-/**
- * Os papéis internos que ainda não se dão pelo convite nem pela troca de papel (`PAPEIS_CONVIDAVEIS`
- * da API): o `FINANCEIRO` (task 68, decisão 10 da supertask de 29/09). Têm nome na tela, fora de
- * `PAPEL_LEGIVEL`, que é a lista do convite.
- */
-const FORA_DO_CONVITE: Record<string, string> = { FINANCEIRO: 'Financeiro' }
-
 export function papelLegivel(papel: string): string {
 	const vigente = NOMES_ANTIGOS[papel] ?? papel
-	return PAPEL_LEGIVEL[vigente] ?? FORA_DO_CONVITE[vigente] ?? papel
+	return PAPEL_LEGIVEL[vigente] ?? papel
 }
 
 /** Um papel de hoje ou um nome antigo dele: o que `papelLegivel` sabe dizer. */
 export function ehPapelConhecido(papel: string): boolean {
-	return (
-		Object.hasOwn(PAPEL_LEGIVEL, papel) ||
-		Object.hasOwn(FORA_DO_CONVITE, papel) ||
-		Object.hasOwn(NOMES_ANTIGOS, papel)
-	)
+	return Object.hasOwn(PAPEL_LEGIVEL, papel) || Object.hasOwn(NOMES_ANTIGOS, papel)
 }

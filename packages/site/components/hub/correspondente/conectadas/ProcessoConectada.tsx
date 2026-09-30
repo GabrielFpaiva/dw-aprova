@@ -186,6 +186,7 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 					dados: dadosDoProcesso(l.processo),
 				}}
 				acoes={l.acoes}
+				financeiro={l.financeiro ?? null}
 				contagem={l.contagem}
 				abaAtiva={aba}
 				aoTrocarAba={setAba}
