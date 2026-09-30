@@ -91,9 +91,16 @@ describe('análise de crédito (task 65)', () => {
 
 	it('o próximo passo do não aprovado diz o resultado, a condição e a saída pela negociação', () => {
 		expect(detalheDoCreditoNaoAprovado('CONDICIONADO', 'Entrada de R$ 20 mil.')).toBe(
-			'Condicionado: Entrada de R$ 20 mil. Converse com o cliente: trocar de unidade, cancelar ou sinalizar a documentação para um processo novo.',
+			'Condicionado: Entrada de R$ 20 mil. Sinalize a documentação para um processo novo quando o cliente quiser seguir, com a unidade que estiver na negociação. Se ele desistir, cancele a negociação.',
 		)
-		expect(detalheDoCreditoNaoAprovado('RECUSADO', null)).toStartWith('Recusado. Converse')
-		expect(detalheDoCreditoNaoAprovado(null, null)).toStartWith('Converse')
+		expect(detalheDoCreditoNaoAprovado('RECUSADO', null)).toStartWith('Recusado. Sinalize')
+		expect(detalheDoCreditoNaoAprovado(null, null)).toStartWith('Sinalize')
+	})
+
+	/** Review da #185: a troca de unidade mantém a negociação, e o card segue no não aprovado depois dela. */
+	it('o próximo passo do não aprovado não manda trocar de unidade quem pode ter acabado de trocar', () => {
+		for (const resultado of ['RECUSADO', 'CONDICIONADO', null]) {
+			expect(detalheDoCreditoNaoAprovado(resultado, null).toLowerCase()).not.toContain('trocar de unidade')
+		}
 	})
 })
