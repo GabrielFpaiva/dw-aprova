@@ -407,6 +407,20 @@ describe('hub · leitura que vira vazio na falha', () => {
 		expect(deveRelerSozinha('intervalo', { ...aberta, temDado: lido !== undefined })).toBe(true)
 	})
 
+	it('um 5xx com o painel já na tela não o apaga: o erro sobe e o SWR mantém o dado (review da #187)', async () => {
+		const ler = leitorComVazio({ leads: [] }, async () => {
+			throw new ErroDaApi(503, null)
+		})
+		await expect(ler('/hub/correspondente/triagens')).rejects.toBeInstanceOf(ErroDaApi)
+	})
+
+	it('a rede fora vira o vazio, como o 404 da API de antes', async () => {
+		const ler = leitorComVazio({ leads: [] }, async () => {
+			throw new TypeError('Failed to fetch')
+		})
+		expect(await ler('/x')).toEqual({ leads: [] })
+	})
+
 	it('o sucesso passa como veio', async () => {
 		const ler = leitorComVazio<{ leads: string[] }>({ leads: [] }, async () => ({ leads: ['a'] }))
 		expect(await ler('/x')).toEqual({ leads: ['a'] })

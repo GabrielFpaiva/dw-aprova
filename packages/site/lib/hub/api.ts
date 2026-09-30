@@ -405,14 +405,17 @@ export interface OpcoesDaLeitura {
 }
 
 /**
- * O leitor que devolve `vazio` quando a leitura falha. A sessão perdida continua saindo: o
+ * O leitor que devolve `vazio` quando a rota não existe (o 404 da API de antes do deploy) ou a rede
+ * cai. Os outros erros sobem: com o painel já na tela, o SWR mantém o dado e a releitura segue, em vez
+ * de o painel sumir num 5xx de passagem (review da #187). A sessão perdida continua saindo: o
  * `chamarApi` sai antes de lançar.
  */
 export function leitorComVazio<T>(vazio: T, ler: (caminho: string) => Promise<T> = chamarApi<T>) {
 	return async (caminho: string): Promise<T> => {
 		try {
 			return await ler(caminho)
-		} catch {
+		} catch (erro) {
+			if (erro instanceof ErroDaApi && erro.status !== 404) throw erro
 			return vazio
 		}
 	}
