@@ -43,7 +43,7 @@ O PDF tem uma seção por assunto, na ordem em que o titular viveu o processo. C
 | Acompanhamento comercial | `lead` | estado, datas, motivo da liberação, origem e observação do "Novo lead" (task 18) |
 | Interesses | `interesse` + unidade | imóvel (empreendimento · bloco · número), estado, datas, observação |
 | Visitas | `visita` + `visita_historico` | data, local, desfecho, remarcações |
-| Negociações | `negociacao` | imóvel, etapa, datas, corretor e correspondente (nome) |
+| Negociações | `negociacao` + `anotacao_da_negociacao` | imóvel, etapa, datas, corretor e correspondente (nome); as etapas personalizadas da linha do tempo, com autor e data (task 67) |
 | Financiamento | `processo_caixa`, `simulacao`, `retorno_caixa` | etapa, protocolo, simulações (valores), retornos (tipo, descrição) |
 | Documentos | `documento` | tipo, situação, origem, datas, nome original do arquivo |
 | Quem acessou os documentos | `evento_documento`, `acesso_documento` | quem abriu e baixou, quando, com que finalidade; quem teve acesso concedido e até quando |
