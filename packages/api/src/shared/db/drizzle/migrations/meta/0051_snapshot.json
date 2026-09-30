@@ -1,6 +1,6 @@
 {
-  "id": "f4e38513-968e-46ff-ac17-6930180c295b",
-  "prevId": "ec820fcf-d0bf-4f8d-9be3-ec44ae8a22a1",
+  "id": "de5131b7-8273-47d0-9e02-65ab9d4db7fe",
+  "prevId": "d2077d7f-d46e-44c9-8970-3818149a1604",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2613,7 +2613,7 @@
           "name": "cliente_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "estado": {
           "name": "estado",
@@ -2651,6 +2651,42 @@
           "primaryKey": false,
           "notNull": false
         },
+        "campanha": {
+          "name": "campanha",
+          "type": "varchar(120)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "anuncio": {
+          "name": "anuncio",
+          "type": "varchar(120)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "link": {
+          "name": "link",
+          "type": "varchar(2000)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "corretor_origem_id": {
+          "name": "corretor_origem_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nome": {
+          "name": "nome",
+          "type": "varchar(120)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "telefone": {
+          "name": "telefone",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2678,6 +2714,37 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lead_corretor_origem_id_idx": {
+          "name": "lead_corretor_origem_id_idx",
+          "columns": [
+            {
+              "expression": "corretor_origem_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lead_captura_telefone_unq": {
+          "name": "lead_captura_telefone_unq",
+          "columns": [
+            {
+              "expression": "telefone",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"lead\".\"cliente_id\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2709,6 +2776,19 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "lead_corretor_origem_id_usuario_id_fk": {
+          "name": "lead_corretor_origem_id_usuario_id_fk",
+          "tableFrom": "lead",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "corretor_origem_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2726,6 +2806,10 @@
         "lead_recuperado_exige_rastro": {
           "name": "lead_recuperado_exige_rastro",
           "value": "\"lead\".\"estado\" <> 'RECUPERADO' or (\"lead\".\"motivo_liberacao\" is not null and \"lead\".\"liberado_por\" is not null and \"lead\".\"liberado_em\" is not null)"
+        },
+        "lead_tem_contato": {
+          "name": "lead_tem_contato",
+          "value": "\"lead\".\"cliente_id\" is not null or (\"lead\".\"nome\" is not null and \"lead\".\"telefone\" is not null)"
         },
         "lead_origem_valida": {
           "name": "lead_origem_valida",
