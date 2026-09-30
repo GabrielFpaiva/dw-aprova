@@ -2,9 +2,9 @@
 
 import { useSearchParams } from 'next/navigation'
 import { Suspense } from 'react'
-import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
-import { PedidosDoTitularConectada } from '@/components/hub/dono/conectadas/PedidosDoTitularConectada'
-import { QUEM_ATENDE_O_TITULAR } from '@/components/hub/dono/rotulosDoPedido'
+import { ExigePapel } from '@/components/hub/gerente/conectadas/ExigePapel'
+import { PedidosDoTitularConectada } from '@/components/hub/gerente/conectadas/PedidosDoTitularConectada'
+import { QUEM_ATENDE_O_TITULAR } from '@/components/hub/gerente/rotulosDoPedido'
 
 /** `?registrar=1` abre a fila já com o A15.1 — é por onde o "Registrar pedido" da A16 volta. */
 function Tela() {

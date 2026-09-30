@@ -106,7 +106,7 @@ describe('documento · constraints', () => {
 	/**
 	 * Append-only não é promessa de comentário, nem só do `REVOKE` — esse alcança apenas as
 	 * roles do PostgREST (`authenticated`, `anon`, `service_role`), e a conexão de teste,
-	 * como a da própria API, autentica como `postgres`, dona da tabela. Dono ignora
+	 * como a da própria API, autentica como `postgres`, dona da tabela. Gerente ignora
 	 * `GRANT`/`REVOKE`. Quem barra a escrita, dono incluído, é o trigger
 	 * `evento_documento_append_only` da migration 0010 — por isso o teste usa a conexão comum
 	 * `db`, sem trocar de role, e ainda assim vê a recusa.

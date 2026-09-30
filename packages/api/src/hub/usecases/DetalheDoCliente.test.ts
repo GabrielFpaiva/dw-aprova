@@ -28,15 +28,15 @@ import { erroDe } from '@test/support/erro'
 import { eq } from 'drizzle-orm'
 import { DetalheDoCliente } from './DetalheDoCliente'
 
-/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
 const em = (dia: string) => new Date(`2026-08-${dia}T10:00:00-03:00`)
 
 describe('hub · A04 cliente, jornada única', () => {
 	let bed: TestBed
-	const ler = (id: string) => bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id }, dono)
+	const ler = (id: string) => bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id }, gerente)
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
@@ -174,8 +174,8 @@ describe('hub · A04 cliente, jornada única', () => {
 		expect((await novo).negociacaoId).toBeNull()
 	})
 
-	/** O Dono lê a negociação pela A06, que não recorta por carteira: as abas dele mostram qualquer uma. */
-	it('para o Dono, a negociação que ficou com o corretor antigo conta', async () => {
+	/** O Gerente lê a negociação pela A06, que não recorta por carteira: as abas dele mostram qualquer uma. */
+	it('para o Gerente, a negociação que ficou com o corretor antigo conta', async () => {
 		const ana = await semearAna()
 		const [daAna] = await db.select().from(negociacao).where(eq(negociacao.clienteId, ana.id))
 		await db.update(negociacao).set({ corretorId: OUTRO_CORRETOR }).where(eq(negociacao.clienteId, ana.id))
@@ -308,12 +308,13 @@ describe('hub · A04 cliente, jornada única', () => {
 		})
 
 		/** Anexo B, item 22: a B16 oferecia "Abrir negociação" e a API recusava com CREDITO_NAO_LIBERADO. */
-		it('diz se o crédito ainda espera o bureau ou foi bloqueado', async () => {
+		/** Task 58: a jornada parada em `CPF_INFORMADO` não espera mais consulta; a bloqueada, sim. */
+		it('diz se a jornada foi bloqueada pelo bureau; parada em CPF_INFORMADO não trava', async () => {
 			const semJornada = await criarCliente({ nome: 'Sem jornada', corretorId: CORRETOR_ID })
 			expect((await lerComo(semJornada.id, corretor)).cliente.creditoPendente).toBe(false)
 
 			for (const [estado, pendente] of [
-				['CPF_INFORMADO', true],
+				['CPF_INFORMADO', false],
 				['BLOQUEADO_CORRETOR', true],
 				['PODE_CONTINUAR', false],
 			] as const) {
@@ -367,7 +368,7 @@ describe('hub · A04 cliente, jornada única', () => {
 	})
 
 	/** O WhatsApp do cabeçalho da B16: o número completo só para o corretor da carteira. */
-	it('o corretor da carteira recebe o telefone completo para contato; o Dono, não', async () => {
+	it('o corretor da carteira recebe o telefone completo para contato; o Gerente, não', async () => {
 		const ana = await criarCliente({ nome: 'Ana', telefone: '83991234821', corretorId: CORRETOR_ID })
 		const doCorretor = await bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id: ana.id }, corretor)
 		expect(doCorretor.cliente.telefoneParaContato).toBe('83991234821')

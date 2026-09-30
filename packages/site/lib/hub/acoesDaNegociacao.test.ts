@@ -20,7 +20,7 @@ describe('hub · ações da B08 pela etapa (fase 1E, decisão 13)', () => {
 			}),
 		).toMatchObject({ trocar: 'oculto', cancelar: 'ligado', avisarDesistencia: false })
 	})
-	it('em CONTRATO_ASSINADO, só o aviso ao Dono', () => {
+	it('em CONTRATO_ASSINADO, só o aviso ao Gerente', () => {
 		expect(acoesDaNegociacao({ ...base, etapa: 'CONTRATO_ASSINADO' })).toMatchObject({
 			trocar: 'oculto',
 			cancelar: 'oculto',
@@ -99,5 +99,27 @@ describe('hub · painel do financiamento sem processo vivo (fase 1E-b)', () => {
 	it('antes do contrato, o processo ainda não foi aberto', () => {
 		for (const etapa of ['INICIADA', 'FINANCIAMENTO_EM_ANDAMENTO'] as const)
 			expect(textoSemProcesso(etapa)).toBe('O correspondente ainda não abriu o processo de financiamento.')
+	})
+})
+
+/**
+ * Task 66 (decisão 8 de 29/09): o corretor simula na carteira dele. O botão sai do que a API diz
+ * (`acoes`), que usa a regra do `RegistrarSimulacao`: a tela não tem uma segunda regra.
+ */
+describe('hub · "Cadastrar simulação" na B08 (task 66)', () => {
+	it('só quando a leitura da API oferece', () => {
+		expect(
+			acoesDaNegociacao({ ...base, financiamento: { etapa: 'SIMULACAO' }, acoes: ['CADASTRAR_SIMULACAO'] })
+				.cadastrarSimulacao,
+		).toBe(true)
+		expect(
+			acoesDaNegociacao({ ...base, financiamento: { etapa: 'SIMULACAO' }, acoes: [] }).cadastrarSimulacao,
+		).toBe(false)
+	})
+	/** O site sobe antes da API: sem o campo, a API de antes não aceita o corretor, e o botão não aparece. */
+	it('a leitura sem `acoes` (API de antes) não mostra o botão, mesmo com o processo em simulação', () => {
+		expect(acoesDaNegociacao({ ...base, financiamento: { etapa: 'SIMULACAO' } }).cadastrarSimulacao).toBe(
+			false,
+		)
 	})
 })

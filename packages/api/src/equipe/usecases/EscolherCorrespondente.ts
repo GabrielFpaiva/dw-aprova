@@ -84,7 +84,7 @@ export class EscolherCorrespondente extends Handler<
 	 * como a `EscolherCorretor`. A saída do correspondente (`DesativarUsuario`) trava a linha dele e
 	 * passa adiante os processos que já estão gravados: sem esta trava, uma saída que terminasse entre
 	 * a escolha e a gravação deixava o processo novo com uma conta inativa, fora de toda fila (review
-	 * das telas do Dono, item 43). Com ela, a saída espera e leva o processo junto; se a saída chegou
+	 * das telas do Gerente, item 43). Com ela, a saída espera e leva o processo junto; se a saída chegou
 	 * antes, o próximo da fila atende.
 	 */
 	private async segueNaFila(id: string, ctx: ExecutionContext): Promise<boolean> {

@@ -14,7 +14,7 @@ export const CONDUCAO = {
 	CORRETOR: '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f',
 	OUTRO_CORRETOR: '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b',
 	CORRESPONDENTE: '4e8f1a53-7c2d-4b96-8a10-3f5e9c4d6b71',
-	DONO: '2a6c9e14-8b3f-4d75-9e02-6c1a8f4d3b59',
+	GERENTE: '2a6c9e14-8b3f-4d75-9e02-6c1a8f4d3b59',
 	INTERESSE: '4a7b1c2d-8e3f-4a5b-9c6d-7e8f9a0b1c2d',
 	EMPREENDIMENTO: '7c9e2f10-4b6d-4a83-9f21-5e8a3b7c1d20',
 } as const
@@ -28,8 +28,8 @@ export const comoOutroCorretor: ExecutionContext = {
 export const comoCorrespondente: ExecutionContext = {
 	usuario: { id: CONDUCAO.CORRESPONDENTE, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
 }
-export const comoDono: ExecutionContext = {
-	usuario: { id: CONDUCAO.DONO, email: 'dono@dw.com', papel: Papel.DONO },
+export const comoGerente: ExecutionContext = {
+	usuario: { id: CONDUCAO.GERENTE, email: 'gerente@dw.com', papel: Papel.GERENTE },
 }
 
 /**

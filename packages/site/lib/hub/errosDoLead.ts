@@ -10,8 +10,10 @@ const MUDOU = 'Este lead mudou de situação. Atualize a página.'
 const SAIU = 'Este lead não está mais na sua fila. Atualize a página.'
 
 const DA_LIBERACAO: Record<string, string> = {
-	JORNADA_NAO_ENCONTRADA: 'Este lead está sem jornada no app. Avise o Dono antes de liberar.',
-	JORNADA_NAO_BLOQUEADA: 'A consulta deste CPF ainda não terminou. Tente de novo em alguns minutos.',
+	JORNADA_NAO_ENCONTRADA: 'Este lead está sem jornada no app. Avise o Gerente antes de liberar.',
+	// a jornada não está bloqueada: sem o Serasa (task 58), o cliente segue no app e não precisa de lead.
+	// A liberação da API nova não devolve mais este código; fica para a de antes, na janela do deploy.
+	JORNADA_NAO_BLOQUEADA: 'Este cliente já seguiu no app e não precisa de lead. Atualize a página.',
 	MOTIVO_OBRIGATORIO: 'Escreva o motivo da liberação.',
 	TRANSICAO_INVALIDA: MUDOU,
 	LEAD_NAO_ENCONTRADO: SAIU,

@@ -40,13 +40,13 @@ describe('convite de ponta a ponta', () => {
 		convites = testBed.resolve(ConviteRepository)
 
 		const adminId = await semearContaDeAcesso(randomUUID())
-		admin = { usuario: { id: adminId, email: 'admin@dwimoveisjp.com.br', papel: Papel.DONO } }
+		admin = { usuario: { id: adminId, email: 'admin@dwimoveisjp.com.br', papel: Papel.GERENTE } }
 		await usuarios.insert(
 			(await import('@equipe/entities')).Usuario.create({
 				id: adminId,
 				nome: 'Admin',
 				email: `admin-${adminId.slice(0, 8)}@dwimoveisjp.com.br`,
-				papel: Papel.DONO,
+				papel: Papel.GERENTE,
 			}),
 		)
 	})

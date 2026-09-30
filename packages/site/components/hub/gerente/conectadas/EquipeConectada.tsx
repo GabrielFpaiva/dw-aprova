@@ -1,0 +1,377 @@
+'use client'
+
+import { UserPlus } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
+import { useState } from 'react'
+import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { caminhoComFiltros, casaComTexto, lerFiltro } from '@/lib/hub/filtrosNaUrl'
+import { duracaoDesde, esperaDesde } from '@/lib/hub/formatar'
+import {
+	destinosDaCarteira,
+	exigeDestino,
+	mensagemDoErroDaEquipe,
+	mensagemDoErroDoConvite,
+	pedeDestino,
+} from '@/lib/hub/gerente'
+import { pendente } from '@/lib/hub/pendencias'
+import { useAcao } from '@/lib/hub/useAcao'
+import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
+import { papelLegivel } from '@/lib/papeis'
+import { EstadoDaTela } from '../../EstadoDaTela'
+import type { TomSelo } from '../../Selo'
+import { EsmaeceAoRecarregar } from '../../TelaHub'
+import { ConvidarUsuario, ReenviarConvite, type ValoresDoConvite } from '../ConviteDaEquipe'
+import { ConfirmarDesativacao, DesativarCorretor } from '../DesativarCorretor'
+import { type AbaEquipe, Equipe } from '../Equipe'
+import { NAVBAR_DO_GERENTE } from '../navbar'
+
+type AcaoDaEquipe = 'REDISTRIBUIR' | 'PERMISSOES' | 'DESATIVAR' | 'REATIVAR' | 'REENVIAR_CONVITE'
+type SituacaoPessoa = 'ATIVO' | 'SOBRECARREGADO' | 'DESATIVADO' | 'CONVITE_PENDENTE'
+
+/** O que `GET /hub/admin/equipe` devolve (EquipeComCargaOutputSchema, na API). */
+interface EquipeLida {
+	indicadores: {
+		corretoresAtivos: number
+		corretoresSemLeadNaSemana: number
+		correspondentesAtivos: number
+		cargaMediaDoCorrespondente: number
+		convitesPendentes: number
+		conviteMaisAntigoEm: Date | null
+	}
+	contagem: Record<AbaEquipe, number>
+	pessoas: {
+		id: string
+		nome: string
+		email: string
+		papel: string
+		carga: number | null
+		ultimaAtividadeEm: Date | null
+		situacao: SituacaoPessoa
+		acoes: AcaoDaEquipe[]
+	}[]
+}
+
+const SITUACAO: Record<SituacaoPessoa, { rotulo: string; tom: TomSelo }> = {
+	ATIVO: { rotulo: 'Ativo', tom: 'green' },
+	SOBRECARREGADO: { rotulo: 'Sobrecarregado', tom: 'warn' },
+	DESATIVADO: { rotulo: 'Desativado', tom: 'neutro' },
+	CONVITE_PENDENTE: { rotulo: 'Convite pendente', tom: 'info' },
+}
+
+const ROTULO_DA_ACAO: Record<AcaoDaEquipe, string> = {
+	REDISTRIBUIR: 'Redistribuir',
+	PERMISSOES: 'Permissões',
+	DESATIVAR: 'Desativar',
+	REATIVAR: 'Reativar',
+	REENVIAR_CONVITE: 'Reenviar convite',
+}
+
+/** A carga se lê conforme o papel: carteira para o corretor, processos para o correspondente. */
+function carga(papel: string, valor: number | null): string | null {
+	if (valor === null) return null
+	if (papel === 'CORRESPONDENTE') return `${valor} ${valor === 1 ? 'processo' : 'processos'}`
+	return `${valor} ${valor === 1 ? 'cliente' : 'clientes'}`
+}
+
+/**
+ * "Corretor · 32 clientes na carteira"; "Correspondente · 3 processos abertos". Com a carga da tela
+ * em zero, foi a API que pediu o destino (negociação, interesse ou visita sem cliente na conta da
+ * tela): o subtítulo não diz "0 clientes" de quem tem o que passar adiante.
+ */
+function subtituloDeQuemSai(p: { papel: string; carga: number | null }): string {
+	const n = p.carga ?? 0
+	const papel = papelLegivel(p.papel)
+	if (p.papel === 'CORRESPONDENTE')
+		return n > 0
+			? `${papel} · ${n} ${n === 1 ? 'processo aberto' : 'processos abertos'}`
+			: `${papel} · com processos abertos`
+	return n > 0 ? `${papel} · ${carga(p.papel, n)} na carteira` : `${papel} · com carteira em andamento`
+}
+
+const CONVITE_VAZIO: ValoresDoConvite = { nome: '', email: '', papel: '' }
+
+const ABAS_DA_EQUIPE: readonly AbaEquipe[] = [
+	'CORRETORES',
+	'CORRESPONDENTES',
+	'ADMINISTRADORES',
+	'DESATIVADOS',
+]
+
+/**
+ * A11 ligada à API, na visão do Gerente (D03): a rota só abre para ele. Redistribuir e permissões
+ * pedem dados que o pen não desenha (papel novo, processos). Desativar corretor com carteira pede
+ * o destino (D03.1); a recusa da API aparece no diálogo ou, fora dele, no aviso flutuante — antes,
+ * ela sumia calada. "Convidar usuário" e "Reenviar convite" abrem os diálogos de convite; a linha
+ * de quem não aceitou carrega o id do convite, que é o que o reenvio recebe.
+ */
+export function EquipeConectada({ iniciais }: { iniciais: string }) {
+	/** A aba (e o perfil) e a busca moram na URL (`?aba=&busca=`, task 20). */
+	const { consulta, trocar } = useFiltrosNaUrl()
+	const aba = lerFiltro(consulta, 'aba', ABAS_DA_EQUIPE) ?? 'TODOS'
+	const busca = useBuscaNaUrl(consulta, trocar)
+	const leitura = useLeitura<EquipeLida>(
+		caminhoComFiltros('/hub/admin/equipe', { aba: aba === 'TODOS' ? null : aba }),
+		// a mesma lista recortada: a troca mantém a tela e a barra do topo avisa
+		{ manterAoTrocar: true },
+	)
+	const [erro, setErro] = useState<string | undefined>()
+	/** Desativar e reativar direto: uma por vez, com o anel no link (varredura de 28/09). */
+	const andamento = useAcao(mensagemDoErroDaEquipe)
+	const [desativando, setDesativando] = useState<EquipeLida['pessoas'][number] | null>(null)
+	/** Desativar sem nada a passar adiante também pergunta antes (anexo B, item 43). */
+	const [confirmando, setConfirmando] = useState<EquipeLida['pessoas'][number] | null>(null)
+	const [destinoId, setDestinoId] = useState('')
+	const [enviando, setEnviando] = useState(false)
+	const [erroDoDialogo, setErroDoDialogo] = useState<string | undefined>()
+	const [convite, setConvite] = useState<ValoresDoConvite | null>(null)
+	const [reenviando, setReenviando] = useState<EquipeLida['pessoas'][number] | null>(null)
+	const navbar = {
+		...NAVBAR_DO_GERENTE,
+		ativa: 'equipe' as const,
+		iniciais,
+		acao: { rotulo: 'Convidar usuário', icone: UserPlus },
+	}
+	if (leitura.estado !== 'pronta')
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.A11}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
+
+	const { indicadores: i, contagem, pessoas } = leitura.dados
+	const agora = new Date()
+
+	async function agir(pessoaId: string, acaoId: string) {
+		if (acaoId === 'REDISTRIBUIR') return pendente('redistribuir-carteira-pela-linha')()
+		if (acaoId === 'PERMISSOES') return pendente('permissoes-do-usuario')()
+		setErro(undefined)
+		const pessoa = pessoas.find(p => p.id === pessoaId)
+		if (acaoId === 'REENVIAR_CONVITE' && pessoa) {
+			setErroDoDialogo(undefined)
+			return setReenviando(pessoa)
+		}
+		if (acaoId !== 'DESATIVAR' && acaoId !== 'REATIVAR') return
+		const pedirDestino = (quem: EquipeLida['pessoas'][number]) => {
+			setDestinoId('')
+			setErroDoDialogo(undefined)
+			setDesativando(quem)
+		}
+		if (acaoId === 'DESATIVAR' && pessoa) {
+			if (exigeDestino(pessoa)) return pedirDestino(pessoa)
+			setErroDoDialogo(undefined)
+			return setConfirmando(pessoa)
+		}
+		await andamento.executar(`${pessoaId}:${acaoId}`, async () => {
+			await chamarApi(`/equipe/${pessoaId}/ativo`, { metodo: 'PATCH', corpo: { ativo: true } })
+			await leitura.recarregar()
+		})
+	}
+
+	async function desativarConfirmado() {
+		if (!confirmando) return
+		const quem = confirmando
+		setEnviando(true)
+		setErroDoDialogo(undefined)
+		try {
+			await chamarApi(`/equipe/${quem.id}/ativo`, { metodo: 'PATCH', corpo: { ativo: false } })
+			// fecha com a lista já relida, como a desativação com destino
+			await leitura.recarregar()
+			setConfirmando(null)
+		} catch (e) {
+			// A carteira ou o processo que a tela não conta também exige destino: vira o diálogo dele.
+			if (pedeDestino(e)) {
+				setConfirmando(null)
+				setDestinoId('')
+				setDesativando(quem)
+				return
+			}
+			setErroDoDialogo(mensagemDoErroDaEquipe(e, undefined, quem.papel))
+		} finally {
+			setEnviando(false)
+		}
+	}
+
+	async function desativarComDestino() {
+		if (!desativando) return
+		setEnviando(true)
+		setErroDoDialogo(undefined)
+		try {
+			await chamarApi(`/equipe/${desativando.id}/ativo`, {
+				metodo: 'PATCH',
+				corpo: { ativo: false, destinoId },
+			})
+			// fecha com a lista já relida: fechado antes, a pessoa desativada aparecia ativa por um instante
+			await leitura.recarregar()
+			setDesativando(null)
+		} catch (e) {
+			setErroDoDialogo(
+				mensagemDoErroDaEquipe(e, pessoas.find(p => p.id === destinoId)?.nome, desativando.papel),
+			)
+		} finally {
+			setEnviando(false)
+		}
+	}
+
+	function abrirConvite() {
+		setErro(undefined)
+		setErroDoDialogo(undefined)
+		setConvite(CONVITE_VAZIO)
+	}
+
+	async function enviarConvite() {
+		if (!convite) return
+		setEnviando(true)
+		setErroDoDialogo(undefined)
+		try {
+			await chamarApi('/equipe/convites', {
+				metodo: 'POST',
+				corpo: { nome: convite.nome.trim(), email: convite.email.trim(), papel: convite.papel },
+			})
+			await leitura.recarregar()
+			setConvite(null)
+		} catch (e) {
+			// O convite foi gravado e só o e-mail falhou: fecha o diálogo, e a linha nova tem o reenvio.
+			if (e instanceof ErroDaApi && e.codigo === 'EMAIL_DO_CONVITE_FALHOU') {
+				setConvite(null)
+				setErro(mensagemDoErroDoConvite(e))
+				leitura.recarregar()
+				return
+			}
+			setErroDoDialogo(mensagemDoErroDoConvite(e))
+			// Convidado por outra aba ou outro Gerente: a linha que a mensagem manda usar ainda não está na lista.
+			if (e instanceof ErroDaApi && e.codigo === 'EMAIL_JA_CONVIDADO') leitura.recarregar()
+		} finally {
+			setEnviando(false)
+		}
+	}
+
+	async function reenviarConvite() {
+		if (!reenviando) return
+		setEnviando(true)
+		setErroDoDialogo(undefined)
+		try {
+			await chamarApi(`/equipe/convites/${reenviando.id}/reenvio`, { metodo: 'POST' })
+			await leitura.recarregar()
+			setReenviando(null)
+		} catch (e) {
+			setErroDoDialogo(mensagemDoErroDoConvite(e))
+		} finally {
+			setEnviando(false)
+		}
+	}
+
+	return (
+		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
+			<Equipe
+				doGerente
+				iniciais={iniciais}
+				corretores={{
+					valor: i.corretoresAtivos,
+					detalhe: `${i.corretoresSemLeadNaSemana} sem cliente novo há 7 dias`,
+				}}
+				correspondentes={{
+					valor: i.correspondentesAtivos,
+					detalhe: `carga média de ${i.cargaMediaDoCorrespondente} ${i.cargaMediaDoCorrespondente === 1 ? 'processo' : 'processos'}`,
+				}}
+				convites={{
+					valor: i.convitesPendentes,
+					detalhe: i.conviteMaisAntigoEm
+						? `o mais antigo ${esperaDesde(i.conviteMaisAntigoEm, agora)}`
+						: 'nenhum esperando',
+				}}
+				contagem={contagem}
+				abaAtiva={aba}
+				aoTrocarAba={nova => trocar({ aba: nova === 'TODOS' ? null : nova })}
+				busca={busca.texto}
+				aoBuscar={busca.aoMudar}
+				aoAgir={agir}
+				ocupada={andamento.ocupada}
+				aoConvidar={abrirConvite}
+				// a busca é local: a equipe vem inteira (sem limite de linhas) e é curta
+				pessoas={pessoas
+					.filter(p => casaComTexto([p.nome, p.email], busca.texto))
+					.map(p => ({
+						id: p.id,
+						nome: p.nome,
+						iniciais: p.nome
+							.split(/\s+/)
+							.filter(Boolean)
+							.map(parte => parte[0])
+							.slice(0, 2)
+							.join('')
+							.toUpperCase(),
+						email: p.email,
+						perfil: papelLegivel(p.papel),
+						carga: carga(p.papel, p.carga),
+						ultimaAtividade: p.ultimaAtividadeEm ? duracaoDesde(p.ultimaAtividadeEm, agora) : null,
+						situacao: SITUACAO[p.situacao],
+						acoes: p.acoes.map(acao => ({
+							id: acao,
+							rotulo: ROTULO_DA_ACAO[acao],
+							perigosa: acao === 'DESATIVAR',
+						})),
+					}))}
+				sobreposicao={
+					<AnimatePresence>
+						{desativando ? (
+							<DesativarCorretor
+								key="desativar"
+								nome={desativando.nome}
+								doCorrespondente={desativando.papel === 'CORRESPONDENTE'}
+								subtitulo={subtituloDeQuemSai(desativando)}
+								destinos={destinosDaCarteira(pessoas, desativando.id)}
+								destinoId={destinoId}
+								enviando={enviando}
+								erro={erroDoDialogo}
+								aoEscolherDestino={setDestinoId}
+								aoVoltar={() => setDesativando(null)}
+								aoConfirmar={desativarComDestino}
+							/>
+						) : null}
+						{confirmando ? (
+							<ConfirmarDesativacao
+								key="confirmar"
+								nome={confirmando.nome}
+								subtitulo={`${papelLegivel(confirmando.papel)} · ${confirmando.email}`}
+								enviando={enviando}
+								erro={erroDoDialogo}
+								aoCancelar={() => setConfirmando(null)}
+								aoConfirmar={desativarConfirmado}
+							/>
+						) : null}
+						{convite ? (
+							<ConvidarUsuario
+								key="convidar"
+								valores={convite}
+								enviando={enviando}
+								erro={erroDoDialogo}
+								aoMudar={(campo, valor) => setConvite({ ...convite, [campo]: valor })}
+								aoCancelar={() => setConvite(null)}
+								aoEnviar={enviarConvite}
+							/>
+						) : null}
+						{reenviando ? (
+							<ReenviarConvite
+								key="reenviar"
+								nome={reenviando.nome}
+								email={reenviando.email}
+								enviando={enviando}
+								erro={erroDoDialogo}
+								aoCancelar={() => setReenviando(null)}
+								aoConfirmar={reenviarConvite}
+							/>
+						) : null}
+						{(erro ?? andamento.erro) ? (
+							<p key="erro" className="dwhub-erro dwhub-erro-flutuante" role="alert">
+								{erro ?? andamento.erro}
+							</p>
+						) : null}
+					</AnimatePresence>
+				}
+			/>
+		</EsmaeceAoRecarregar>
+	)
+}

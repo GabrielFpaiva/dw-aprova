@@ -39,7 +39,7 @@ export const AnotarEtapaOutputSchema = z.object({ id: z.string(), em: z.date() }
  * etapa oficial segue a mesma, e nenhuma é pulada ou concluída por aqui.
  *
  * O alcance é o de `carregarNegociacaoNoAlcance`: o corretor, na carteira dele; o correspondente, na
- * negociação atribuída a ele. Fora disso, 404. O Dono lê as anotações nas leituras da negociação,
+ * negociação atribuída a ele. Fora disso, 404. O Gerente lê as anotações nas leituras da negociação,
  * e não escreve (decisão 11 do Hub sem admin).
  *
  * A negociação é lida com trava: um cancelamento simultâneo termina antes, e a anotação vê a

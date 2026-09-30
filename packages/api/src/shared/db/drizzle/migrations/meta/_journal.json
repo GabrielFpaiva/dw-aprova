@@ -334,8 +334,22 @@
     {
       "idx": 47,
       "version": "7",
-      "when": 1790740100921,
-      "tag": "0047_anotacao_da_negociacao",
+      "when": 1790740800000,
+      "tag": "0047_bucket_das_fotos_do_empreendimento",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1790741000000,
+      "tag": "0048_dono_vira_gerente",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1790741100921,
+      "tag": "0049_anotacao_da_negociacao",
       "breakpoints": true
     }
   ]

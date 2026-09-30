@@ -13,8 +13,8 @@ const usuario = (papel: Papel): AuthenticatedUser => ({
 })
 
 describe('escopoDe', () => {
-	it('o Dono vê todos os clientes (decisão 11)', () => {
-		expect(escopoDe(usuario(Papel.DONO))).toEqual({ tipo: 'TODOS' })
+	it('o Gerente vê todos os clientes (decisão 11)', () => {
+		expect(escopoDe(usuario(Papel.GERENTE))).toEqual({ tipo: 'TODOS' })
 	})
 
 	it('o corretor alcança a própria carteira', () => {

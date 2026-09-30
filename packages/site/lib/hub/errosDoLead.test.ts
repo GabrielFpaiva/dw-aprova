@@ -5,9 +5,9 @@ import { mensagemDaLiberacao, mensagemDoContato } from './errosDoLead'
 const erro = (status: number, codigo: string | null) => new ErroDaApi(status, codigo)
 
 describe('hub · o texto do erro ao liberar um lead (B03)', () => {
-	it('lead sem jornada mantém o aviso ao Dono', () => {
+	it('lead sem jornada mantém o aviso ao Gerente', () => {
 		expect(mensagemDaLiberacao(erro(409, 'JORNADA_NAO_ENCONTRADA'))).toBe(
-			'Este lead está sem jornada no app. Avise o Dono antes de liberar.',
+			'Este lead está sem jornada no app. Avise o Gerente antes de liberar.',
 		)
 	})
 
@@ -22,6 +22,13 @@ describe('hub · o texto do erro ao liberar um lead (B03)', () => {
 				'Não foi possível liberar agora. Tente de novo.',
 			)
 		}
+	})
+
+	/** Review da #177: o texto era do tempo do Serasa ("a consulta deste CPF ainda não terminou"). */
+	it('a jornada que não está bloqueada diz que o cliente segue no app, sem falar de consulta', () => {
+		const texto = mensagemDaLiberacao(erro(409, 'JORNADA_NAO_BLOQUEADA'))
+		expect(texto).toBe('Este cliente já seguiu no app e não precisa de lead. Atualize a página.')
+		expect(texto).not.toContain('consulta')
 	})
 
 	it('o motivo vazio pede o motivo', () => {

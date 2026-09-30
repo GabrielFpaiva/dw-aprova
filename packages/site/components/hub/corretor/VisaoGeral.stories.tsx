@@ -107,7 +107,6 @@ const LEAD = {
 	cpf: '529.982.247-25',
 	telefone: '(83) 9 9876-5432',
 	email: '',
-	consentimento: true,
 	origem: '',
 	observacao: '',
 }
@@ -146,7 +145,6 @@ export const NovoLeadInvalido = {
 					cpf: '529.982.247-2',
 					telefone: '9876-5432',
 					email: 'marcos@gmail',
-					consentimento: false,
 					origem: '',
 					observacao: '',
 				}}
@@ -155,7 +153,6 @@ export const NovoLeadInvalido = {
 					cpf: 'CPF incompleto. Confira os 11 dígitos.',
 					telefone: 'Telefone incompleto. Inclua o DDD.',
 					email: 'Falta o domínio depois do @.',
-					consentimento: 'Confirme que o cliente autorizou a consulta de crédito.',
 				}}
 			/>
 		</>
@@ -183,7 +180,7 @@ export const NovoLeadCpfDeOutraCarteira = {
 			<VisaoGeralCorretor {...(Padrao.args as VisaoGeralCorretorProps)} />
 			<DialogoDeNovoLead
 				valores={LEAD}
-				erros={{ cpf: 'CPF já cadastrado fora da sua carteira. Fale com o Dono.' }}
+				erros={{ cpf: 'CPF já cadastrado fora da sua carteira. Fale com o Gerente.' }}
 			/>
 		</>
 	),

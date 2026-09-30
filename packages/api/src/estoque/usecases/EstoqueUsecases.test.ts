@@ -6,6 +6,7 @@ import { MockEmpreendimentoRepository, MockUnidadeRepository } from '@estoque/re
 import { eventosEmMemoria, limparEventosEmMemoria } from '@shared/auditoria'
 import { Papel } from '@shared/auth/Papel'
 import { MockDocumentoStorage } from '@shared/storage/MockDocumentoStorage'
+import { MockFotoStorage } from '@shared/storage/MockFotoStorage'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { erroDe } from '@test/support/erro'
@@ -25,10 +26,11 @@ import {
 	ObterEmpreendimento,
 	OcultarEmpreendimento,
 	PublicarEmpreendimento,
+	VitrineDeEmpreendimentos,
 } from './index'
 
 const admin = {
-	usuario: { id: '11111111-1111-4111-8111-111111111111', email: 'admin@dw.com', papel: Papel.DONO },
+	usuario: { id: '11111111-1111-4111-8111-111111111111', email: 'admin@dw.com', papel: Papel.GERENTE },
 }
 const cliente = {
 	usuario: { id: '22222222-2222-4222-8222-222222222222', email: 'cliente@dw.com', papel: Papel.CLIENTE },
@@ -229,6 +231,9 @@ describe('regressões da revisão de estoque', () => {
 			'galeria/../rg.png',
 			'galeria/rg.pdf',
 			'galeria/sub/rg.png',
+			'fotos/../rg.png',
+			'fotos/rg.pdf',
+			'fotos/sub/rg.png',
 		]) {
 			expect(
 				CriarEmpreendimentoInputSchema.safeParse({ ...dadosEmpreendimento, galeria: [path] }).success,
@@ -247,6 +252,7 @@ describe('regressões da revisão de estoque', () => {
 			const empreendimentos = new MockEmpreendimentoRepository()
 			const unidades = new MockUnidadeRepository()
 			const storage = new MockDocumentoStorage()
+			const fotos = new MockFotoStorage()
 			const publicado = Empreendimento.criar({ ...dadosEmpreendimento, nome: 'Publicado' })
 			publicado.publicar()
 			await empreendimentos.save(publicado)
@@ -273,9 +279,9 @@ describe('regressões da revisão de estoque', () => {
 			if (u) await unidades.save(u)
 			await unidade(oculto.id.value, '201')
 			return {
-				listar: (ctx: object) => new ListarEmpreendimentos(storage, empreendimentos).execute({}, ctx),
+				listar: (ctx: object) => new ListarEmpreendimentos(storage, fotos, empreendimentos).execute({}, ctx),
 				obter: (id: string, ctx: object) =>
-					new ObterEmpreendimento(storage, empreendimentos).execute({ id }, ctx),
+					new ObterEmpreendimento(storage, fotos, empreendimentos).execute({ id }, ctx),
 				unidadesDe: (empreendimentoId: string, ctx: object) =>
 					new ListarUnidades(empreendimentos, unidades).execute({ empreendimentoId }, ctx),
 				publicado,
@@ -315,6 +321,7 @@ describe('regressões da revisão de estoque', () => {
 	it('omite imagens ausentes e nunca assina documentos de registros antigos', async () => {
 		const repo = new MockEmpreendimentoRepository()
 		const storage = new MockDocumentoStorage()
+		const fotos = new MockFotoStorage()
 		const e = Empreendimento.criar({
 			...dadosEmpreendimento,
 			galeria: ['galeria/ausente.jpg', 'negociacao/123/rg.pdf', 'galeria/ok.png'],
@@ -323,14 +330,169 @@ describe('regressões da revisão de estoque', () => {
 		await repo.save(e)
 		storage.enviados.set('galeria/ok.png', { bytes: new Uint8Array(), contentType: 'image/png' })
 		storage.enviados.set('negociacao/123/rg.pdf', { bytes: new Uint8Array(), contentType: 'application/pdf' })
-		const lista = await new ListarEmpreendimentos(storage, repo).execute({}, cliente)
-		const detalhe = await new ObterEmpreendimento(storage, repo).execute({ id: e.id.value }, cliente)
+		const lista = await new ListarEmpreendimentos(storage, fotos, repo).execute({}, cliente)
+		const detalhe = await new ObterEmpreendimento(storage, fotos, repo).execute({ id: e.id.value }, cliente)
 		expect(lista.empreendimentos).toHaveLength(1)
 		expect(detalhe.empreendimento).toEqual(lista.empreendimentos[0]!)
 		expect(detalhe.empreendimento.galeria).toHaveLength(1)
 		expect(detalhe.empreendimento.galeria[0]).toContain('/galeria/ok.png')
 		expect(detalhe.empreendimento.galeriaChaves).toEqual(['galeria/ausente.jpg', 'galeria/ok.png'])
 	})
+	it('foto nova sai pela URL pública, sem assinar; a antiga, assinada; a ordem é a da galeria', async () => {
+		const repo = new MockEmpreendimentoRepository()
+		const storage = new MockDocumentoStorage()
+		const fotos = new MockFotoStorage()
+		const e = Empreendimento.criar({
+			...dadosEmpreendimento,
+			galeria: ['fotos/capa.png', 'galeria/antiga.png', 'fotos/sala.jpg'],
+		})
+		e.publicar()
+		await repo.save(e)
+		storage.enviados.set('galeria/antiga.png', { bytes: new Uint8Array(), contentType: 'image/png' })
+		const { empreendimento } = await new ObterEmpreendimento(storage, fotos, repo).execute(
+			{ id: e.id.value },
+			cliente,
+		)
+		expect(empreendimento.galeria).toEqual([
+			fotos.urlPublica('fotos/capa.png'),
+			expect.stringContaining('/galeria/antiga.png?token='),
+			fotos.urlPublica('fotos/sala.jpg'),
+		])
+		expect(empreendimento.galeriaChaves).toEqual(['fotos/capa.png', 'galeria/antiga.png', 'fotos/sala.jpg'])
+	})
+
+	it('criar e editar aceitam a chave do bucket público junto com a antiga', () => {
+		const galeria = ['galeria/antiga.png', 'fotos/0b7c.png']
+		expect(CriarEmpreendimentoInputSchema.safeParse({ ...dadosEmpreendimento, galeria }).success).toBe(true)
+		expect(
+			EditarEmpreendimentoInputSchema.safeParse({
+				...dadosEmpreendimento,
+				id: '44444444-4444-4444-8444-444444444444',
+				galeria,
+			}).success,
+		).toBe(true)
+	})
+
+	/**
+	 * A vitrine é a leitura da landing (task 74): anônima, porque a landing não tem token nenhum. Por
+	 * isso só o publicado, para qualquer um que chame — até a equipe, que no catálogo vê tudo —, e só a
+	 * foto do bucket público: a vitrine não assina nada do bucket privado nem vai ao storage.
+	 */
+	describe('vitrine da landing', () => {
+		async function montar() {
+			const empreendimentos = new MockEmpreendimentoRepository()
+			const unidades = new MockUnidadeRepository()
+			const fotos = new MockFotoStorage()
+			const publicado = Empreendimento.criar({
+				...dadosEmpreendimento,
+				nome: 'Publicado',
+				galeria: ['galeria/antiga.png', 'fotos/capa.png', 'fotos/sala.jpg'],
+			})
+			publicado.publicar()
+			await empreendimentos.save(publicado)
+			const oculto = Empreendimento.criar({
+				...dadosEmpreendimento,
+				nome: 'Oculto',
+				galeria: ['fotos/o.png'],
+			})
+			await empreendimentos.save(oculto)
+			const unidade = async (empreendimentoId: string, numero: string, quartos: number, metragem: number) => {
+				const { unidade: u } = await new CriarUnidade(empreendimentos, unidades).execute(
+					{
+						empreendimentoId,
+						bloco: 'A',
+						numero,
+						andar: 1,
+						planta: '2Q',
+						quartos,
+						metragem,
+						valor: '210000.00',
+					},
+					admin,
+				)
+				return u.id
+			}
+			await unidade(publicado.id.value, '101', 2, 42.5)
+			await unidade(publicado.id.value, '102', 3, 58)
+			const vendida = await unidade(publicado.id.value, '103', 4, 90)
+			const u = await unidades.findById(vendida)
+			u?.entrarEmNegociacao()
+			if (u) await unidades.save(u)
+			await unidade(oculto.id.value, '201', 2, 40)
+			const vitrine = (ctx: object) =>
+				new VitrineDeEmpreendimentos(fotos, empreendimentos, unidades).execute({}, ctx)
+			return { vitrine, fotos, publicado }
+		}
+
+		it('anônima: só o publicado, só as fotos públicas, e o resumo das unidades disponíveis', async () => {
+			const { vitrine, fotos, publicado } = await montar()
+			const { empreendimentos } = await vitrine({})
+			expect(empreendimentos).toEqual([
+				{
+					id: publicado.id.value,
+					nome: 'Publicado',
+					bairro: 'Centro',
+					cidade: 'João Pessoa',
+					uf: 'PB',
+					fotos: [fotos.urlPublica('fotos/capa.png'), fotos.urlPublica('fotos/sala.jpg')],
+					quartos: { de: 2, ate: 3 },
+					metragem: { de: 42.5, ate: 58 },
+				},
+			])
+			// nunca o valor da unidade: a landing mostra parcela, nunca preço total
+			expect(JSON.stringify(empreendimentos)).not.toContain('210000')
+		})
+
+		it('a equipe do Hub e o app também só veem o publicado aqui', async () => {
+			const { vitrine } = await montar()
+			for (const ctx of [admin, cliente, { clienteId: '33333333-3333-4333-8333-333333333333' }])
+				expect((await vitrine(ctx)).empreendimentos.map(e => e.nome)).toEqual(['Publicado'])
+		})
+
+		/** Review da #178: rota anônima sem limite; uma leitura de unidades por empreendimento tomava o pool. */
+		it('lê as unidades uma vez só, qualquer que seja o número de empreendimentos', async () => {
+			const empreendimentos = new MockEmpreendimentoRepository()
+			for (const nome of ['Um', 'Dois', 'Três', 'Quatro']) {
+				const e = Empreendimento.criar({ ...dadosEmpreendimento, nome })
+				e.publicar()
+				await empreendimentos.save(e)
+			}
+			const unidades = new MockUnidadeRepository()
+			const leituras: string[] = []
+			const list = unidades.list.bind(unidades)
+			const faixas = unidades.faixasDasDisponiveis.bind(unidades)
+			unidades.list = async (...args) => {
+				leituras.push('list')
+				return list(...args)
+			}
+			unidades.faixasDasDisponiveis = async (...args) => {
+				leituras.push(`faixas:${args[0].length}`)
+				return faixas(...args)
+			}
+			const { empreendimentos: lista } = await new VitrineDeEmpreendimentos(
+				new MockFotoStorage(),
+				empreendimentos,
+				unidades,
+			).execute({}, {})
+			expect(lista).toHaveLength(4)
+			expect(leituras).toEqual(['faixas:4'])
+		})
+
+		it('sem unidade disponível, o resumo é nulo e o empreendimento continua na vitrine', async () => {
+			const empreendimentos = new MockEmpreendimentoRepository()
+			const e = Empreendimento.criar({ ...dadosEmpreendimento, galeria: [] })
+			e.publicar()
+			await empreendimentos.save(e)
+			const { empreendimentos: lista } = await new VitrineDeEmpreendimentos(
+				new MockFotoStorage(),
+				empreendimentos,
+				new MockUnidadeRepository(),
+			).execute({}, {})
+			expect(lista).toHaveLength(1)
+			expect(lista[0]).toMatchObject({ fotos: [], quartos: null, metragem: null })
+		})
+	})
+
 	it('restaura estado e histórico se a gravação falhar, sem PostgreSQL', async () => {
 		const empreendimentos = new MockEmpreendimentoRepository()
 		const unidades = new MockUnidadeRepository()

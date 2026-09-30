@@ -13,9 +13,9 @@ function json(route: Route, corpo: unknown, status = 200) {
 	return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(corpo) })
 }
 
-async function entrarComoDono(page: Page) {
+async function entrarComoGerente(page: Page) {
 	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
-	await page.route('**/equipe/me', route => json(route, { id: 'e2e', nome: 'Ana Lima', papel: 'DONO' }))
+	await page.route('**/equipe/me', route => json(route, { id: 'e2e', nome: 'Ana Lima', papel: 'GERENTE' }))
 	await page.route(/\/hub\/dono\/visao-geral/, route => route.fulfill({ status: 500, body: '' }))
 	await page.goto('/dwhub/login')
 	await page.getByLabel('E-mail').fill('ana.lima@dwaprova.com.br')
@@ -73,7 +73,7 @@ const equipe = (pessoas: ReturnType<typeof pessoa>[]) => ({
 
 test.describe('Feedback de clique', () => {
 	test('"Desbloquear" gira enquanto espera e o duplo clique manda um pedido só', async ({ page }) => {
-		await entrarComoDono(page)
+		await entrarComoGerente(page)
 		let liberado = false
 		let pedidos = 0
 		await page.route(new RegExp(`^${API}/hub/admin/imoveis$`), route =>
@@ -97,7 +97,7 @@ test.describe('Feedback de clique', () => {
 	})
 
 	test('falha numa ação aparece na tela em vez de sumir calada', async ({ page }) => {
-		await entrarComoDono(page)
+		await entrarComoGerente(page)
 		await page.route(new RegExp(`^${API}/hub/admin/imoveis$`), route => json(route, estoque(1)))
 		await page.route(new RegExp(`^${API}/unidades/${UNIDADE}/liberacao$`), route =>
 			route.fulfill({ status: 500, body: '' }),
@@ -113,7 +113,7 @@ test.describe('Feedback de clique', () => {
 	})
 
 	test('trocar de aba mantém a lista na tela até a nova chegar', async ({ page }) => {
-		await entrarComoDono(page)
+		await entrarComoGerente(page)
 		await page.route(new RegExp(`^${API}/hub/admin/equipe(\\?.*)?$`), async route => {
 			const corretores = route.request().url().includes('aba=CORRETORES')
 			if (corretores) await new Promise(r => setTimeout(r, 800))
@@ -141,7 +141,7 @@ test.describe('Feedback de clique', () => {
 	})
 
 	test('erro ao ler a tela oferece "Tentar de novo"', async ({ page }) => {
-		await entrarComoDono(page)
+		await entrarComoGerente(page)
 		let falhar = true
 		await page.route(new RegExp(`^${API}/hub/admin/imoveis$`), route =>
 			falhar ? route.fulfill({ status: 500, body: '' }) : json(route, estoque(1)),

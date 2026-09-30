@@ -19,7 +19,7 @@ import { CartaoDoDialogo, FundoDoDialogo } from './Dialogo'
  * Os três diálogos da B08 (fase 1E; pen TEUzt, wJ9yy, dpig6). São da família do B13 (`p63D6Y`):
  * cabeçalho com ícone tonal, corpo com o motivo e a nota, rodapé "Voltar" e a ação. A casca é a
  * mesma do `Visita` (B13), e não a do `Dialogo` compartilhado, porque é dela que o pen copia.
- * Mora em `components/hub/`, e não em `corretor/`, porque a A06 do Dono usa o de cancelar.
+ * Mora em `components/hub/`, e não em `corretor/`, porque a A06 do Gerente usa o de cancelar.
  */
 interface CascaProps {
 	/** Onde o pen põe o diálogo (`data-topo`): 204 com o par de seletores, 251 sem ele. */
@@ -212,23 +212,23 @@ export function CancelarNegociacao(props: ComMotivo) {
 	)
 }
 
-/** B08.3 · Avisar o Dono que o cliente quer desistir (dpig6) — depois do contrato (decisão 7a). */
+/** B08.3 · Avisar o Gerente que o cliente quer desistir (dpig6) — depois do contrato (decisão 7a). */
 export function AvisarDesistencia(props: ComMotivo) {
 	return (
 		<Casca
 			topo={251}
 			icone={TriangleAlert}
 			tomIcone="warn"
-			titulo="Avisar o Dono que o cliente quer desistir"
+			titulo="Avisar o Gerente que o cliente quer desistir"
 			subtitulo={props.subtitulo}
 			motivo={props.motivo}
 			nota={{
 				tom: 'warn',
 				icone: TriangleAlert,
-				texto: 'O Dono é avisado e decide o cancelamento. Nada muda na negociação agora.',
+				texto: 'O Gerente é avisado e decide o cancelamento. Nada muda na negociação agora.',
 			}}
 			acao={{
-				rotulo: 'Avisar o Dono',
+				rotulo: 'Avisar o Gerente',
 				icone: Send,
 				variante: 'primario',
 				desabilitado: semMotivo(props.motivo),

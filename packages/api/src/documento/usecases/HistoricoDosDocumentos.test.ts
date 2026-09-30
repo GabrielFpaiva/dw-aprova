@@ -49,10 +49,10 @@ const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', pa
 const correspondente = {
 	usuario: { id: CORRESPONDENTE_ID, email: 'corresp@dw.com', papel: Papel.CORRESPONDENTE },
 }
-/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
-type Quem = typeof corretor | typeof dono | typeof correspondente
+type Quem = typeof corretor | typeof gerente | typeof correspondente
 
 /**
  * A linha do tempo dos documentos da B09 (task 14), contra o Postgres: os eventos saem da trilha que
@@ -212,13 +212,13 @@ describe('HistoricoDosDocumentos — a linha do tempo da B09', () => {
 		expect(acessos[0]?.doLeitor).toBe(true)
 	})
 
-	it('o Dono lê só leitura: os mesmos eventos, e os acessos do corretor', async () => {
+	it('o Gerente lê só leitura: os mesmos eventos, e os acessos do corretor', async () => {
 		const id = await anexar(TipoDocumento.RG_CPF)
 		await abrir(id, correspondente)
 		await abrir(id, corretor)
-		await abrir(id, dono)
+		await abrir(id, gerente)
 
-		const { eventos } = await historico(dono)
+		const { eventos } = await historico(gerente)
 
 		expect(eventos.map(e => e.evento)).toEqual([EventoDoHistorico.ANEXADO, EventoDoHistorico.ABERTO])
 		expect(eventos.map(e => e.autor?.nome)).toEqual(['Corretor de Teste', 'Corretor de Teste'])
@@ -279,10 +279,10 @@ describe('HistoricoDosDocumentos — a linha do tempo da B09', () => {
 
 		// fora do alcance não é "nenhum documento": a resposta diz quantos ficaram de fora (revisar-pr da #150)
 		expect(await historico()).toEqual({ eventos: [], foraDoAlcance: 2 })
-		// o Dono vê tudo
-		const doDono = await historico(dono)
-		expect(doDono.eventos).toHaveLength(2)
-		expect(doDono.foraDoAlcance).toBe(0)
+		// o Gerente vê tudo
+		const doGerente = await historico(gerente)
+		expect(doGerente.eventos).toHaveLength(2)
+		expect(doGerente.foraDoAlcance).toBe(0)
 	})
 
 	it('o envio do app e o abandono pela rotina, sem nome de pessoa', async () => {
@@ -335,7 +335,7 @@ describe('HistoricoDosDocumentos — a linha do tempo da B09', () => {
 		await trocarPapel(CORRESPONDENTE_ID, Papel.CORRETOR)
 		await trocarPapel(CORRETOR_ID, Papel.CORRESPONDENTE)
 
-		const { eventos } = await historico(dono)
+		const { eventos } = await historico(gerente)
 
 		const acessos = eventos.filter(e => e.evento === EventoDoHistorico.ABERTO)
 		expect(acessos.map(e => [e.autor?.nome, e.autor?.papel])).toEqual([['Corretor de Teste', Papel.CORRETOR]])
@@ -354,7 +354,7 @@ describe('HistoricoDosDocumentos — a linha do tempo da B09', () => {
 			dados: {},
 		})
 
-		const { eventos } = await historico(dono)
+		const { eventos } = await historico(gerente)
 
 		const aberto = eventos.find(e => e.evento === EventoDoHistorico.ABERTO)
 		expect(aberto?.autor).toEqual({ nome: 'Corretor de Teste', papel: Papel.CORRETOR })
@@ -408,9 +408,9 @@ describe('HistoricoDosDocumentos — a linha do tempo da B09', () => {
 
 	it('o acesso "por você" é só o que o leitor fez como corretor (segundo review da #150)', async () => {
 		const id = await anexar(TipoDocumento.RG_CPF)
-		// o corretor de hoje já foi Dono: o que ele abriu naquela época não é acesso de corretor
-		await trocarPapel(CORRETOR_ID, Papel.DONO)
-		await abrir(id, { usuario: { ...corretor.usuario, papel: Papel.DONO } })
+		// o corretor de hoje já foi Gerente: o que ele abriu naquela época não é acesso de corretor
+		await trocarPapel(CORRETOR_ID, Papel.GERENTE)
+		await abrir(id, { usuario: { ...corretor.usuario, papel: Papel.GERENTE } })
 		await trocarPapel(CORRETOR_ID, Papel.CORRETOR)
 		await abrir(id, corretor)
 

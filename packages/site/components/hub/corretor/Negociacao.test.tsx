@@ -41,8 +41,38 @@ describe('hub · B08 aba Financiamento', () => {
 	})
 })
 
-/** Hub sem admin, decisão 11: as abas Negociação e Financiamento do cliente na visão do Dono (D05). */
-describe('hub · B08 embutida na visão do Dono', () => {
+/** Task 66 (decisão 8 de 29/09): o corretor simula na carteira dele, pela C04. */
+describe('hub · B08 "Cadastrar simulação"', () => {
+	it('aparece no painel do financiamento quando a leitura admite, ao lado do aceite', () => {
+		const html = renderToStaticMarkup(
+			<NegociacaoDoCorretor
+				{...comSimulacao({
+					acoes: { ...(Padrao.args as Props).acoes, aceitarSimulacao: true, cadastrarSimulacao: true },
+				})}
+			/>,
+		)
+		expect(html).toContain('Cadastrar simulação')
+		expect(html).toContain('Cliente aceitou a simulação')
+	})
+	it('some quando a leitura não admite', () => {
+		const html = renderToStaticMarkup(<NegociacaoDoCorretor {...comSimulacao({})} />)
+		expect(html).not.toContain('Cadastrar simulação')
+	})
+	it('na visão do Gerente, nunca', () => {
+		const html = renderToStaticMarkup(
+			<NegociacaoDoCorretor
+				{...comSimulacao({
+					somenteLeitura: true,
+					acoes: { ...(Padrao.args as Props).acoes, cadastrarSimulacao: true },
+				})}
+			/>,
+		)
+		expect(html).not.toContain('Cadastrar simulação')
+	})
+})
+
+/** Hub sem admin, decisão 11: as abas Negociação e Financiamento do cliente na visão do Gerente (D05). */
+describe('hub · B08 embutida na visão do Gerente', () => {
 	const SEM_ACOES: Props['acoes'] = {
 		trocar: 'oculto',
 		cancelar: 'oculto',
@@ -51,7 +81,7 @@ describe('hub · B08 embutida na visão do Dono', () => {
 		aceitarSimulacao: false,
 		registrarContrato: false,
 	}
-	const doDono = (extra: Partial<Props>) =>
+	const doGerente = (extra: Partial<Props>) =>
 		renderToStaticMarkup(
 			<NegociacaoDoCorretor
 				{...comSimulacao({
@@ -67,7 +97,7 @@ describe('hub · B08 embutida na visão do Dono', () => {
 		)
 
 	it('na aba Negociação, mostra a jornada e o financiamento, sem botão que escreve', () => {
-		const html = doDono({})
+		const html = doGerente({})
 		expect(html).toContain('Etapa comercial')
 		expect(html).toContain('R$ 735,61')
 		expect(html).toContain('certidão vencida')
@@ -79,13 +109,13 @@ describe('hub · B08 embutida na visão do Dono', () => {
 	})
 
 	it('na aba Financiamento, o PDF da simulação continua: ver é leitura', () => {
-		const html = doDono({ soFinanciamento: true })
+		const html = doGerente({ soFinanciamento: true })
 		expect(html).toContain('Ver PDF')
 		expect(html).not.toContain('Etapa comercial')
 	})
 
 	it('sem processo, não oferece anexar nem sinalizar: diz o que falta', () => {
-		const html = doDono({
+		const html = doGerente({
 			financiamento: null,
 			inconformidade: null,
 			pendencia: null,

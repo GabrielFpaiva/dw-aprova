@@ -35,7 +35,7 @@ import { Campo } from '../Campo'
 import { CampoDeEscolha } from '../CampoDeEscolha'
 import { Colunas } from '../Colunas'
 import { EntraAoTrocar } from '../EntraAoTrocar'
-import { AREAS_DO_CORRESPONDENTE } from '../Navbar'
+import { AREAS_DO_CORRESPONDENTE, type AreaHub } from '../Navbar'
 import { Painel } from '../Painel'
 import { TelaHub } from '../TelaHub'
 import { type SimulacaoNaLista, Simulacoes } from './Simulacoes'
@@ -82,6 +82,11 @@ const DINHEIRO_OU_NUMERO = new Set(['dinheiro', 'percentual', 'meses'])
 
 export interface CadastrarSimulacaoProps {
 	iniciais: string
+	/**
+	 * O menu de quem simula. Sem ele, o do correspondente (Financiamentos); o corretor simula na
+	 * carteira dele (task 66) e vê o menu dele, com Clientes ativo.
+	 */
+	menu?: { areas: AreaHub[]; ativa: AreaHub }
 	perfilHref?: string
 	/** O rótulo desse destino no menu do avatar; viaja junto com o href. */
 	perfilRotulo?: string
@@ -115,7 +120,7 @@ const ABAS: { id: AbaDaSimulacao; rotulo: string }[] = [
 
 /**
  * C04 · Correspondente — cadastrar simulação (YjEGi), com o PDF da Caixa (spec da simulação por
- * PDF, §6). A aba "Anexar PDF da Caixa" é a porta de entrada: sobe o arquivo, a API lê os campos e
+ * PDF, §6). Desde a task 66 o corretor também a abre, na carteira dele, com o menu dele (`menu`). A aba "Anexar PDF da Caixa" é a porta de entrada: sobe o arquivo, a API lê os campos e
  * a aba "Dados da simulação" vem preenchida para conferir. Um "Salvar simulação" só, fora das abas.
  */
 export function CadastrarSimulacao(props: CadastrarSimulacaoProps) {
@@ -124,8 +129,8 @@ export function CadastrarSimulacao(props: CadastrarSimulacaoProps) {
 	return (
 		<TelaHub
 			navbar={{
-				ativa: 'financiamentos',
-				areas: AREAS_DO_CORRESPONDENTE,
+				ativa: props.menu?.ativa ?? 'financiamentos',
+				areas: props.menu?.areas ?? AREAS_DO_CORRESPONDENTE,
 				iniciais: props.iniciais,
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,

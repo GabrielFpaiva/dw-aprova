@@ -1,5 +1,3 @@
-import { NOME_DO_DOCUMENTO } from '@/components/hub/dono/conectadas/documentos'
-import { MOTIVO_DE_RECUSA } from '@/components/hub/dono/rotulosDoPedido'
 import {
 	ETAPA_BANCARIA,
 	type EtapaBancaria,
@@ -7,8 +5,10 @@ import {
 	SITUACAO_NEGOCIACAO,
 	type SituacaoNegociacao,
 } from '@/components/hub/etapas'
+import { NOME_DO_DOCUMENTO } from '@/components/hub/gerente/conectadas/documentos'
+import { MOTIVO_DE_RECUSA } from '@/components/hub/gerente/rotulosDoPedido'
 import type { TipoEventoAuditoria } from '@/components/hub/ListaDeEventos'
-import { PAPEL_LEGIVEL, papelLegivel } from '@/lib/papeis'
+import { ehPapelConhecido, papelLegivel } from '@/lib/papeis'
 import { dinheiro } from './formatar'
 
 /** Só a inicial desce; o nome que começa por sigla ("FGTS") fica como está. */
@@ -49,6 +49,8 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	cadastrar_cliente: { titulo: 'Cliente cadastrado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	declarar_renda: { titulo: 'Renda declarada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	iniciar_jornada: { titulo: 'Jornada iniciada no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	// o passo do app depois do CPF (task 58); o título da liberação depende dos dados (`leituraDaAcao`)
+	liberar_jornada_sem_consulta: { titulo: 'Passo do app depois do CPF', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	abrir_lead: { titulo: 'Lead aberto', tipo: 'LEAD_LIBERADO' },
 	cadastrar_lead_pelo_hub: { titulo: 'Lead cadastrado', tipo: 'LEAD_LIBERADO' },
 	registrar_contato: { titulo: 'Contato registrado', tipo: 'LEAD_LIBERADO' },
@@ -70,7 +72,7 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	anotar_etapa: { titulo: 'Etapa personalizada anotada', tipo: 'NEGOCIACAO_INICIADA' },
 	trocar_unidade: { titulo: 'Unidade trocada pelo corretor', tipo: 'TROCA_APROVADA' },
 	cancelar_negociacao: { titulo: 'Negociação cancelada', tipo: 'ACESSO_NEGADO' },
-	avisar_desistencia: { titulo: 'Aviso de desistência ao Dono', tipo: 'ACESSO_NEGADO' },
+	avisar_desistencia: { titulo: 'Aviso de desistência ao Gerente', tipo: 'ACESSO_NEGADO' },
 	sinalizar_documentacao_anexada: {
 		titulo: 'Documentação anexada pelo corretor',
 		tipo: 'CORRESPONDENTE_ATRIBUIDO',
@@ -133,8 +135,18 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	expirar_copia_do_titular: { titulo: 'Cópia dos dados apagada no prazo', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 }
 
-export function leituraDaAcao(acao: string): { titulo: string; tipo: TipoEventoAuditoria } {
-	return LEITURA_DA_ACAO[acao] ?? { titulo: acao.replace(/_/g, ' '), tipo: 'CORRESPONDENTE_ATRIBUIDO' }
+export function leituraDaAcao(
+	acao: string,
+	dados: Record<string, unknown> = {},
+): { titulo: string; tipo: TipoEventoAuditoria } {
+	const leitura = LEITURA_DA_ACAO[acao] ?? {
+		titulo: acao.replace(/_/g, ' '),
+		tipo: 'CORRESPONDENTE_ATRIBUIDO',
+	}
+	// só a saída de CPF_INFORMADO é a liberação; o resto é o passo sem mudança (review da #177)
+	if (acao === 'liberar_jornada_sem_consulta' && dados.de === 'CPF_INFORMADO' && dados.para !== dados.de)
+		return { ...leitura, titulo: 'Jornada liberada no app' }
+	return leitura
 }
 
 /** Os prazos da G05, como a tela os nomeia, para a linha de `editar_regras_operacionais`. */
@@ -245,7 +257,7 @@ function rotuloDoValor(entidade: string, valor: string): string {
 	if (entidade === 'processo_caixa' && valor in ETAPA_BANCARIA)
 		return ETAPA_BANCARIA[valor as EtapaBancaria].rotulo
 	if (entidade === 'negociacao') return etapaDaNegociacao(valor) ?? legivel(valor)
-	if (entidade === 'usuario' && valor in PAPEL_LEGIVEL) return papelLegivel(valor)
+	if (entidade === 'usuario' && ehPapelConhecido(valor)) return papelLegivel(valor)
 	return legivel(valor)
 }
 

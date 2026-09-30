@@ -9,7 +9,7 @@ import {
 	CONDUCAO,
 	comoCorrespondente,
 	comoCorretor,
-	comoDono,
+	comoGerente,
 	comoOutroCorretor,
 	montarCenario,
 } from '@test/support/conducao'
@@ -134,8 +134,8 @@ describe('AnotarEtapa · a etapa personalizada na linha do tempo', () => {
 		expect(await anotacoes.daNegociacao(c.negociacaoId)).toHaveLength(0)
 	})
 
-	it('o Dono lê, não anota', async () => {
-		expect((await erroDe(anotar(comoDono))).code).toBe('NAO_AUTORIZADO')
+	it('o Gerente lê, não anota', async () => {
+		expect((await erroDe(anotar(comoGerente))).code).toBe('NAO_AUTORIZADO')
 		expect(await eventosDe('anotar_etapa')).toHaveLength(0)
 	})
 

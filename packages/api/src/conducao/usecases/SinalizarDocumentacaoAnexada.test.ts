@@ -26,7 +26,7 @@ import {
 	CONDUCAO,
 	comoCorrespondente,
 	comoCorretor,
-	comoDono,
+	comoGerente,
 	comoOutroCorretor,
 } from '@test/support/conducao'
 import { erroDe } from '@test/support/erro'
@@ -359,6 +359,6 @@ describe('SinalizarDocumentacaoAnexada · a leva entregue ao correspondente', ()
 
 		expect((await erroDe(c.sinalizar(comoOutroCorretor))).code).toBe('NEGOCIACAO_NAO_ENCONTRADA')
 		expect((await erroDe(c.sinalizar(comoCorrespondente))).code).toBe('NAO_AUTORIZADO')
-		expect((await erroDe(c.sinalizar(comoDono))).code).toBe('NAO_AUTORIZADO')
+		expect((await erroDe(c.sinalizar(comoGerente))).code).toBe('NAO_AUTORIZADO')
 	})
 })

@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
-import { DocumentoStorage, MockDocumentoStorage } from '@shared/storage'
+import { DocumentoStorage, FotoStorage, MockDocumentoStorage, MockFotoStorage } from '@shared/storage'
 import {
 	ADMIN_ID,
 	CORRETOR_ID,
@@ -22,18 +22,19 @@ import { ZodError } from 'zod'
 import { EstoquePorEmpreendimento } from './EstoquePorEmpreendimento'
 import { UnidadesDoEmpreendimento } from './UnidadesDoEmpreendimento'
 
-/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const AGORA = new Date('2026-09-21T15:00:00-03:00')
 
 describe('hub · A09/A10 estoque', () => {
 	let bed: TestBed
 	const storage = new MockDocumentoStorage()
-	const estoque = (ctx = dono, input: object = {}) =>
+	const fotos = new MockFotoStorage()
+	const estoque = (ctx = gerente, input: object = {}) =>
 		bed.resolve<EstoquePorEmpreendimento>(EstoquePorEmpreendimento).execute(input, ctx)
 	const unidades = (input: object) =>
-		bed.resolve<UnidadesDoEmpreendimento>(UnidadesDoEmpreendimento).execute(input, dono)
+		bed.resolve<UnidadesDoEmpreendimento>(UnidadesDoEmpreendimento).execute(input, gerente)
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
@@ -43,6 +44,7 @@ describe('hub · A09/A10 estoque', () => {
 		bed.container.register(DocumentoStorage as unknown as InjectionToken<DocumentoStorage>, {
 			useValue: storage,
 		})
+		bed.container.register(FotoStorage as unknown as InjectionToken<FotoStorage>, { useValue: fotos })
 	})
 	beforeEach(async () => {
 		await bed.reset()
@@ -83,11 +85,11 @@ describe('hub · A09/A10 estoque', () => {
 	/**
 	 * Regra mudada em 22/09, com a B10: o corretor **lê** o estoque — é a tela em que ele mostra
 	 * o que há para vender. Ele continua sem poder mexer: bloquear e liberar unidade são do
-	 * Dono, e recusam o papel dele na porta daqueles usecases.
+	 * Gerente, e recusam o papel dele na porta daqueles usecases.
 	 *
 	 * O correspondente segue fora: o lado dele é a Caixa, não o estoque.
 	 */
-	it('corretor e Dono leem o estoque; o correspondente não', async () => {
+	it('corretor e Gerente leem o estoque; o correspondente não', async () => {
 		expect(await estoque(corretor)).toBeDefined()
 		expect(await estoque()).toBeDefined()
 		expect(
@@ -101,7 +103,7 @@ describe('hub · A09/A10 estoque', () => {
 
 	/**
 	 * Pré-lançamento (não publicado) não está à venda para o corretor: a B10 listava e deixava negociar
-	 * (anexo B, item 24; decisões da supertask de 29/09, item 3). O Dono segue vendo tudo.
+	 * (anexo B, item 24; decisões da supertask de 29/09, item 3). O Gerente segue vendo tudo.
 	 */
 	it('B10: o corretor lê só o publicado, nos cartões e nos números; as unidades do oculto são 404', async () => {
 		const { serra } = await semear()
@@ -162,6 +164,19 @@ describe('hub · A09/A10 estoque', () => {
 		expect(capa('Alto da Serra')).toBeNull()
 	})
 
+	/** Task 74: a foto do bucket público é capa pela URL pública, sem assinar e sem ir ao storage. */
+	it('A09/B10: capa do bucket público sai pela URL pública, antes da antiga assinada', async () => {
+		storage.enviados.clear()
+		storage.enviados.set('galeria/capa.png', { bytes: new Uint8Array(), contentType: 'image/png' })
+		await criarEmpreendimento({ nome: 'Reserva do Vale', galeria: ['fotos/nova.png', 'galeria/capa.png'] })
+
+		const { empreendimentos } = await estoque(corretor)
+
+		expect(empreendimentos.find(e => e.nome === 'Reserva do Vale')?.capa).toBe(
+			fotos.urlPublica('fotos/nova.png'),
+		)
+	})
+
 	it('A09: indicadores e as unidades bloqueadas com motivo e desde quando', async () => {
 		await semear()
 
@@ -200,7 +215,7 @@ describe('hub · A09/A10 estoque', () => {
 		})
 		const acao = Object.fromEntries(tela.unidades.map(u => [u.numero, u.acao]))
 		// Anexo B, item 39: a entidade só bloqueia a partir de DISPONIVEL. Oferecer "Bloquear" à unidade
-		// em negociação ou reservada levava o Dono a um 409.
+		// em negociação ou reservada levava o Gerente a um 409.
 		expect(acao).toEqual({
 			'101': 'BLOQUEAR',
 			'102': 'BLOQUEAR',
@@ -227,15 +242,15 @@ describe('hub · A09/A10 estoque', () => {
 		await semear()
 
 		const inteiro = await estoque()
-		const preLancamento = await estoque(dono, { situacao: 'PRE_LANCAMENTO' })
+		const preLancamento = await estoque(gerente, { situacao: 'PRE_LANCAMENTO' })
 		expect(preLancamento.empreendimentos.map(e => e.nome)).toEqual(['Alto da Serra'])
 		expect(preLancamento.indicadores).toEqual(inteiro.indicadores)
 		expect(preLancamento.bloqueadas).toEqual(inteiro.bloqueadas)
-		expect((await estoque(dono, { situacao: 'PUBLICADO' })).empreendimentos.map(e => e.nome)).toEqual([
+		expect((await estoque(gerente, { situacao: 'PUBLICADO' })).empreendimentos.map(e => e.nome)).toEqual([
 			'Reserva do Vale',
 		])
 		// o corretor já lê só o publicado: pedir o pré-lançamento não o traz de volta
 		expect((await estoque(corretor, { situacao: 'PRE_LANCAMENTO' })).empreendimentos).toEqual([])
-		expect(await erroDe(estoque(dono, { situacao: 'OCULTO' }))).toBeInstanceOf(ZodError)
+		expect(await erroDe(estoque(gerente, { situacao: 'OCULTO' }))).toBeInstanceOf(ZodError)
 	})
 })

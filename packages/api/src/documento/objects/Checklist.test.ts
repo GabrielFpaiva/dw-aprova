@@ -305,7 +305,7 @@ describe('checklistDoCliente e documentosNaLista', () => {
 		expect(documentosNaLista(checklist)).toBe(2)
 	})
 
-	it('o corretor não conta o de negociação anterior que a vaga atual já pede; o Dono conta', () => {
+	it('o corretor não conta o de negociação anterior que a vaga atual já pede; o Gerente conta', () => {
 		const dados = {
 			renda: TipoRenda.FORMAL,
 			documentos: [

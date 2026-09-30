@@ -126,7 +126,7 @@ async function processos(termo: string, recorte: RecorteDaBusca, limite: number)
 /**
  * G01 · Busca global da navbar. Cada papel busca só no que as telas dele abrem: o corretor não tem
  * tela de processo (quem conduz o financiamento é o correspondente), e o correspondente não abre
- * cliente nem negociação (as rotas `/dwhub/clientes/:id` e `/dwhub/negociacoes/:id` são do Dono e do
+ * cliente nem negociação (as rotas `/dwhub/clientes/:id` e `/dwhub/negociacoes/:id` são do Gerente e do
  * corretor). O recorte é o das leituras de detalhe: `cliente.corretor_id` e `negociacao.corretor_id`
  * para o corretor, `negociacao.correspondente_id` para o correspondente.
  */

@@ -1,13 +1,7 @@
 import { IdCard, Mail, Megaphone, Phone, User, UserPlus } from 'lucide-react'
-import {
-	type CampoDeTextoDoLead,
-	type CampoDoLead,
-	ORIGENS_DO_LEAD,
-	type ValoresDoLead,
-} from '@/lib/hub/cadastroDeLead'
+import { type CampoDoLead, ORIGENS_DO_LEAD, type ValoresDoLead } from '@/lib/hub/cadastroDeLead'
 import { AreaDeTexto } from '../AreaDeTexto'
 import { Campo } from '../Campo'
-import { CampoDeConfirmacao } from '../CampoDeConfirmacao'
 import { CampoDeEscolha } from '../CampoDeEscolha'
 import { Dialogo } from '../Dialogo'
 import { LinkDeAcao } from '../LinkDeAcao'
@@ -20,15 +14,13 @@ export interface DialogoDeNovoLeadProps {
 	/** O CPF é de um cliente da carteira: o diálogo oferece abrir o cliente em vez de repetir o cadastro. */
 	aoAbrirExistente?: () => void
 	enviando?: boolean
-	/** O Dono cadastra para o corretor com menos clientes: só o subtítulo muda. */
-	doDono?: boolean
+	/** O Gerente cadastra para o corretor com menos clientes: só o subtítulo muda. */
+	doGerente?: boolean
 	/** "Abrir o cliente" clicado, com a tela do cliente a caminho: o diálogo não fecha nem envia mais. */
 	indo?: boolean
 	/** O erro que não é de campo (a API fora, a sessão, a permissão). */
 	erro?: string
-	aoMudar?: (campo: CampoDeTextoDoLead, valor: string) => void
-	/** A caixa "O cliente autorizou a consulta de crédito" (LGPD), obrigatória. */
-	aoConsentir?: (marcado: boolean) => void
+	aoMudar?: (campo: CampoDoLead, valor: string) => void
 	aoCancelar?: () => void
 	aoCadastrar?: () => void
 }
@@ -36,14 +28,15 @@ export interface DialogoDeNovoLeadProps {
 /**
  * B01 · Novo lead (task 18). O pen desenha só o botão verde da navbar (`xaHtp`, "Novo lead"), não o
  * diálogo: este é o mínimo coerente com os outros diálogos do Hub (`Dialogo`, campos da B14), até o
- * desenho chegar.
+ * desenho chegar. Sem a caixa de autorização da consulta de crédito desde a task 58 (o Serasa saiu
+ * do fluxo).
  *
  * Enquanto envia, os campos ficam `readOnly` (não `disabled`, que tiraria o foco de dentro do diálogo)
  * e o diálogo não fecha: o que se lê é o que foi enviado.
  */
 export function DialogoDeNovoLead(props: DialogoDeNovoLeadProps) {
 	const { valores, erros, enviando } = props
-	const campo = (nome: CampoDeTextoDoLead) => ({
+	const campo = (nome: CampoDoLead) => ({
 		value: valores[nome],
 		erro: erros[nome],
 		readOnly: enviando,
@@ -56,7 +49,7 @@ export function DialogoDeNovoLead(props: DialogoDeNovoLeadProps) {
 			tom="navy"
 			titulo="Novo lead"
 			subtitulo={
-				props.doDono
+				props.doGerente
 					? 'A pessoa vai para o corretor com menos clientes e aparece na fila de leads dele'
 					: 'A pessoa entra na sua carteira e aparece em Meus leads para o primeiro contato'
 			}
@@ -117,19 +110,6 @@ export function DialogoDeNovoLead(props: DialogoDeNovoLeadProps) {
 				erro={erros.observacao}
 				onChange={e => props.aoMudar?.('observacao', e.target.value)}
 			/>
-			{/* Com o bureau, o cadastro consulta o crédito sozinho: a autorização vem antes (decisão de 30/09). */}
-			<CampoDeConfirmacao
-				rotulo="O cliente autorizou a consulta de crédito"
-				marcado={valores.consentimento}
-				erro={erros.consentimento}
-				aoMarcar={enviando ? undefined : props.aoConsentir}
-			/>
-			{erros.consentimento ? (
-				// a mesma pintura do erro de campo (`.dwhub-campo[data-erro]`), lida junto pelo leitor de tela
-				<div className="dwhub-campo" data-erro role="alert">
-					<p className="dwhub-campo-ajuda">{erros.consentimento}</p>
-				</div>
-			) : null}
 		</Dialogo>
 	)
 }

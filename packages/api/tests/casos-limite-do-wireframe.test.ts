@@ -73,7 +73,7 @@ import type { InjectionToken } from 'tsyringe-neo'
  * teste afirma é a coerência **entre** eles, que nenhum teste de agregado enxerga sozinho.
  * Tudo contra o Postgres, porque três dos cinco só existem na consulta.
  */
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const correspondente = {
 	usuario: { id: CORRESPONDENTE_ID, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
@@ -110,8 +110,8 @@ describe('casos-limite que o wireframe expôs', () => {
 	/** A fila de leads é a do corretor (B02): a do admin (A02) saiu com ele, e a régua é a mesma. */
 	const fila = (input: object = {}) => bed.resolve<LeadsDoCorretor>(LeadsDoCorretor).execute(input, corretor)
 	const carteira = (input: object = {}) =>
-		bed.resolve<CarteiraDeClientes>(CarteiraDeClientes).execute(input, dono)
-	const detalhe = (id: string) => bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id }, dono)
+		bed.resolve<CarteiraDeClientes>(CarteiraDeClientes).execute(input, gerente)
+	const detalhe = (id: string) => bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id }, gerente)
 	const processos = (input: object = {}) =>
 		bed.resolve<FilaDeProcessos>(FilaDeProcessos).execute(input, correspondente)
 

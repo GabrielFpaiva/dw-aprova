@@ -64,7 +64,7 @@ function trocarExtensaoParaPdf(nomeArquivo: string): string {
  * 6. devolve os bytes carimbados.
  *
  * Buscar antes de registrar é de propósito: se o storage falhar, nenhuma linha de auditoria
- * nasce para um download que não aconteceu, e a tela do Dono não mostra uma entrega
+ * nasce para um download que não aconteceu, e a tela do Gerente não mostra uma entrega
  * que não existiu. Falhar depois do commit — ao carimbar — é uma janela bem mais estreita, e
  * é CPU local, não rede.
  *
@@ -80,7 +80,7 @@ export class BaixarDocumento extends Handler<
 > {
 	readonly name = 'baixar_documento'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.DONO, Papel.CORRETOR, Papel.CORRESPONDENTE] as const
+	override readonly papeis = [Papel.GERENTE, Papel.CORRETOR, Papel.CORRESPONDENTE] as const
 	readonly inputSchema = BaixarDocumentoInputSchema
 	readonly outputSchema = BaixarDocumentoOutputSchema
 

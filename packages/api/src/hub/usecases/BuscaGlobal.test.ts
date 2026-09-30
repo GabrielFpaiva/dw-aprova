@@ -28,7 +28,7 @@ const corretorB = { usuario: { id: OUTRO_CORRETOR, email: 'b@dw.com', papel: Pap
 const correspondente = {
 	usuario: { id: CORRESPONDENTE_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE },
 }
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 /** Banco remoto: semear uma dúzia de linhas passa dos 5 s padrão. */
 const LENTO = 60_000
@@ -132,7 +132,7 @@ describe('hub · G01 busca global da navbar', () => {
 		)
 
 		it(
-			'o Dono acha tudo: os clientes das duas carteiras, as negociações e os processos',
+			'o Gerente acha tudo: os clientes das duas carteiras, as negociações e os processos',
 			async () => {
 				await comNegociacao('Ana Paula Santos', CORRETOR_ID)
 				await comNegociacao('Ana Paula Ribeiro', OUTRO_CORRETOR)
@@ -143,7 +143,7 @@ describe('hub · G01 busca global da navbar', () => {
 				})
 				await criarCliente({ corretorId: null, nome: 'Ana Paula sem corretor' })
 
-				const r = await buscar('ana paula', dono)
+				const r = await buscar('ana paula', gerente)
 
 				expect(nomes(r.clientes.itens).sort()).toEqual([
 					'Ana Paula Lima',

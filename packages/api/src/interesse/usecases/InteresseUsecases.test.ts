@@ -28,8 +28,8 @@ const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Pap
 const outroCorretor = {
 	usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR },
 }
-/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 const novaUnidade = () =>
 	Unidade.criar({
@@ -155,11 +155,11 @@ describe('interesse · usecases', () => {
 		expect((error as BaseError).code).toBe('INTERESSE_NAO_ENCONTRADO')
 	})
 
-	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-	it('o Dono não avança interesse', async () => {
+	/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+	it('o Gerente não avança interesse', async () => {
 		const { id } = await registrar()
 
-		const { error } = await tryCatchAsync(() => new AvancarInteresse(interesses).execute({ id }, dono))
+		const { error } = await tryCatchAsync(() => new AvancarInteresse(interesses).execute({ id }, gerente))
 
 		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})
@@ -235,11 +235,11 @@ describe('interesse · usecases', () => {
 		expect(fila[0]?.unidadeId).toBe(unidadeId)
 	})
 
-	/** Hub sem admin: o Dono lê a fila de qualquer carteira (decisão 11). */
-	it('o Dono lista os interesses de qualquer carteira', async () => {
+	/** Hub sem admin: o Gerente lê a fila de qualquer carteira (decisão 11). */
+	it('o Gerente lista os interesses de qualquer carteira', async () => {
 		await registrar()
 
-		const lidos = await new ListarInteresses(interesses).execute({}, dono)
+		const lidos = await new ListarInteresses(interesses).execute({}, gerente)
 
 		expect(Array.isArray(lidos.interesses)).toBe(true)
 	})
@@ -284,7 +284,7 @@ describe('interesse · usecases', () => {
 			expect((error as BaseError).code).toBe('UNIDADE_INDISPONIVEL')
 		})
 
-		/** O corretor só negocia o que está à venda: pré-lançamento é o que o Dono ainda não publicou (item 3). */
+		/** O corretor só negocia o que está à venda: pré-lançamento é o que o Gerente ainda não publicou (item 3). */
 		it('unidade de empreendimento em pré-lançamento é recusada', async () => {
 			unidades.ocultarEmpreendimento(EMPREENDIMENTO)
 
@@ -294,8 +294,8 @@ describe('interesse · usecases', () => {
 			expect(await interesses.findVivosDoCliente(clienteId)).toHaveLength(0)
 		})
 
-		it('só o corretor registra: o Dono não opera o funil', async () => {
-			const { error } = await tryCatchAsync(() => pelo(dono))
+		it('só o corretor registra: o Gerente não opera o funil', async () => {
+			const { error } = await tryCatchAsync(() => pelo(gerente))
 
 			expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 		})

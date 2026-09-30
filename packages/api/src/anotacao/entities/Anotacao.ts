@@ -11,7 +11,7 @@ import { BaseError } from '@shared/types/BaseError'
  */
 export const TEXTO_DA_ANOTACAO = { minimo: 2, maximo: 140 } as const
 
-/** Quem escreve na linha do tempo (decisão 9 da supertask de 29/09). O Dono lê. */
+/** Quem escreve na linha do tempo (decisão 9 da supertask de 29/09). O Gerente lê. */
 export const PAPEIS_QUE_ANOTAM = [Papel.CORRETOR, Papel.CORRESPONDENTE] as const
 export type PapelQueAnota = (typeof PAPEIS_QUE_ANOTAM)[number]
 

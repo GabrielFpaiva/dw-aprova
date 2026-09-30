@@ -250,13 +250,15 @@ export const INTERVALO_MINIMO_AO_VOLTAR_MS = 5_000
  * As demais (estoque, equipe, regras, preferências, auditoria) só mudam por quem está nelas.
  */
 const LEITURAS_VIVAS: readonly RegExp[] = [
-	/^\/hub\/(corretor|correspondente|dono)\/visao-geral(\?.*)?$/,
+	/^\/hub\/(corretor|correspondente|gerente|dono)\/visao-geral(\?.*)?$/,
 	/^\/hub\/(corretor|admin)\/clientes(\?.*)?$/,
 	/^\/hub\/admin\/financiamentos(\?.*)?$/,
-	/^\/hub\/dono\/leads(\?.*)?$/,
+	/^\/hub\/(gerente|dono)\/leads(\?.*)?$/,
 	/^\/hub\/(corretor|admin)\/negociacoes\/[^/?]+$/,
 	/^\/hub\/admin\/clientes\/[^/?]+$/,
 	/^\/hub\/correspondente\/processos\/[^/?]+$/,
+	// a C04 do corretor (task 66): o correspondente pode simular no mesmo processo enquanto ele confere
+	/^\/hub\/corretor\/processos\/[^/?]+\/simulacao$/,
 	/^\/clientes\/[^/?]+\/documentos$/,
 	/^\/hub\/correspondente\/documentos\/[^/?]+$/,
 ]

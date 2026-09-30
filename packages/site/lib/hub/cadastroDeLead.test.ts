@@ -3,11 +3,9 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ErroDaApi } from './api'
 import {
-	avisoDaNovaTentativa,
 	avisoDoLeadCadastrado,
 	corpoDoLead,
 	cpfRepetidoNoLead,
-	mensagemDaNovaTentativa,
 	mensagemDoCadastroDeLead,
 	ORIGENS_DO_LEAD,
 	rotuloDaOrigem,
@@ -19,7 +17,6 @@ const valido = {
 	cpf: '529.982.247-25',
 	telefone: '(83) 9 9876-5432',
 	email: '',
-	consentimento: true,
 	origem: '',
 	observacao: '',
 }
@@ -88,7 +85,7 @@ describe('novo lead · CPF já cadastrado', () => {
 	it('de outra carteira, ou de ninguém: a mensagem da B14, sem dado nenhum do cliente', () => {
 		const erro = new ErroDaApi(409, 'CLIENTE_FORA_DA_CARTEIRA', {})
 		expect(cpfRepetidoNoLead(erro)).toEqual({
-			mensagem: 'CPF já cadastrado fora da sua carteira. Fale com o Dono.',
+			mensagem: 'CPF já cadastrado fora da sua carteira. Fale com o Gerente.',
 		})
 	})
 
@@ -112,15 +109,15 @@ describe('novo lead · mensagens', () => {
 	})
 
 	it('o aviso de sucesso diz onde o lead está', () => {
-		expect(avisoDoLeadCadastrado('Marcos Vieira', false, null)).toBe(
+		expect(avisoDoLeadCadastrado('Marcos Vieira', false)).toBe(
 			'Lead de Marcos Vieira cadastrado. Ele está em Meus leads.',
 		)
 	})
 })
 
-/** Decisão de 30/09: o Dono também cadastra, e o lead vai para o corretor com menos clientes (como a B14). */
-describe('novo lead · pelo Dono', () => {
-	it('CPF repetido: o Dono vê todos os clientes, então não fala em carteira, e leva ao cliente', () => {
+/** Decisão de 30/09: o Gerente também cadastra, e o lead vai para o corretor com menos clientes (como a B14). */
+describe('novo lead · pelo Gerente', () => {
+	it('CPF repetido: o Gerente vê todos os clientes, então não fala em carteira, e leva ao cliente', () => {
 		const erro = new ErroDaApi(409, 'CLIENTE_JA_CADASTRADO', { clienteId: 'c-1' })
 		expect(cpfRepetidoNoLead(erro, true)).toEqual({ mensagem: 'Esse CPF já é cliente.', clienteId: 'c-1' })
 	})
@@ -132,7 +129,7 @@ describe('novo lead · pelo Dono', () => {
 	})
 
 	it('o aviso diz para onde o lead foi, como a B14 diz do cliente', () => {
-		expect(avisoDoLeadCadastrado('Marcos Vieira', true, null)).toBe(
+		expect(avisoDoLeadCadastrado('Marcos Vieira', true)).toBe(
 			'Lead de Marcos Vieira cadastrado e já na carteira do corretor com menos clientes.',
 		)
 	})
@@ -162,51 +159,26 @@ describe('novo lead · e-mail com a régua da API', () => {
 })
 
 /**
- * A análise de crédito automática (decisão do Gabriel, 30/09): o diálogo exige a autorização declarada,
- * e o aviso do cadastro diz o que a análise deu.
+ * Task 58: o Serasa saiu do fluxo. O diálogo não pede mais a autorização da consulta, e o aviso não
+ * fala de crédito. O corpo ainda leva `consentimento: true` só porque a API de antes da task 58 o
+ * exige (`z.literal(true)`): o site pode subir antes dela, e a nova o ignora.
  */
-describe('novo lead · autorização e análise de crédito', () => {
-	it('sem a autorização declarada, o lead não é cadastrado', () => {
-		expect(validarLead({ ...valido, consentimento: false }).consentimento).toBe(
-			'Confirme que o cliente autorizou a consulta de crédito.',
-		)
-		expect(validarLead(valido).consentimento).toBeUndefined()
+describe('novo lead · sem a análise de crédito', () => {
+	it('não há caixa de autorização a validar', () => {
+		expect(Object.keys(validarLead(valido))).toEqual([])
+		expect(valido).not.toHaveProperty('consentimento')
 	})
 
-	it('o corpo leva a declaração', () => {
+	it('o corpo leva o consentimento só pela API de antes', () => {
 		expect(corpoDoLead(valido)).toMatchObject({ consentimento: true })
 	})
 
-	it('o aviso do cadastro diz o que a análise deu', () => {
-		expect(avisoDoLeadCadastrado('Marcos Vieira', false, 'LIBERADO')).toBe(
-			'Lead de Marcos Vieira cadastrado, com o crédito aprovado: já pode negociar.',
+	it('o aviso do cadastro diz onde o lead está, sem falar de crédito', () => {
+		expect(avisoDoLeadCadastrado('Marcos Vieira', false)).toBe(
+			'Lead de Marcos Vieira cadastrado. Ele está em Meus leads.',
 		)
-		expect(avisoDoLeadCadastrado('Marcos Vieira', false, 'BLOQUEADO')).toBe(
-			'Lead de Marcos Vieira cadastrado, com o crédito reprovado. Ele está em Meus leads.',
-		)
-		expect(avisoDoLeadCadastrado('Marcos Vieira', false, 'PENDENTE')).toBe(
-			'Lead de Marcos Vieira cadastrado. A análise de crédito não respondeu: tente de novo em Meus leads.',
-		)
-		expect(avisoDoLeadCadastrado('Marcos Vieira', true, 'BLOQUEADO')).toBe(
-			'Lead de Marcos Vieira cadastrado na carteira do corretor com menos clientes, com o crédito reprovado.',
-		)
-	})
-
-	it('o "Tentar de novo" diz o que a análise deu, e a pendência segue como erro', () => {
-		expect(avisoDaNovaTentativa('LIBERADO')).toBe('Crédito aprovado: o lead foi liberado.')
-		expect(avisoDaNovaTentativa('BLOQUEADO')).toBe('Crédito reprovado: o lead segue na fila.')
-		expect(avisoDaNovaTentativa('PENDENTE')).toBeNull()
-	})
-
-	it('as recusas do "Tentar de novo" mandam ao que resolve', () => {
-		expect(mensagemDaNovaTentativa(new ErroDaApi(409, 'CONSULTA_NAO_PENDENTE', {}))).toBe(
-			'A consulta deste lead já respondeu. Atualize a página.',
-		)
-		expect(mensagemDaNovaTentativa(new ErroDaApi(409, 'BUREAU_NAO_CONFIGURADO', {}))).toBe(
-			'A consulta de crédito foi desligada. Libere o lead com o motivo.',
-		)
-		expect(mensagemDaNovaTentativa(new Error('rede'))).toBe(
-			'Não foi possível tentar a consulta agora. Tente de novo.',
+		expect(avisoDoLeadCadastrado('Marcos Vieira', true)).toBe(
+			'Lead de Marcos Vieira cadastrado e já na carteira do corretor com menos clientes.',
 		)
 	})
 })

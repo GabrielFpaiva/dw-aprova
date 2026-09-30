@@ -13,6 +13,7 @@ import {
 	ETAPAS_DO_PROCESSO,
 	type EtapaDoProcessoLida,
 	type ProcessoDoCorrespondenteLido,
+	type SimulacaoLida,
 	type SituacaoDeDocumentoLida,
 	type SituacaoDoCorrespondente,
 	type VisaoGeralDoCorrespondenteLida,
@@ -264,6 +265,43 @@ export async function visaoGeralDoCorrespondente(
 	}
 }
 
+/** As simulações do processo, a vigente primeiro: a lista da C02 e a das "anteriores" da C04. */
+export async function simulacoesDoProcesso(id: string): Promise<SimulacaoLida[]> {
+	return (
+		await db.execute<{
+			id: string
+			registrada_em: string | Date
+			registrada_por: string
+			valor_unidade: string
+			renda_considerada: string
+			entrada: string
+			subsidio: string
+			valor_financiado: string
+			prazo_meses: number
+			parcela_estimada: string
+		}>(sql`
+			select s.id, s.registrada_em, u.nome as registrada_por, s.valor_unidade::text, s.renda_considerada::text,
+				s.entrada::text, s.subsidio::text, s.valor_financiado::text, s.prazo_meses,
+				s.parcela_estimada::text
+			from simulacao s join usuario u on u.id = s.registrada_por
+			where s.processo_id = ${id}
+			order by s.registrada_em desc, s.id desc
+		`)
+	).rows.map((s, i) => ({
+		id: s.id,
+		registradaEm: data(s.registrada_em) as Date,
+		registradaPor: s.registrada_por,
+		valorUnidade: s.valor_unidade,
+		rendaConsiderada: s.renda_considerada,
+		entrada: s.entrada,
+		subsidio: s.subsidio,
+		valorFinanciado: s.valor_financiado,
+		prazoMeses: Number(s.prazo_meses),
+		parcelaEstimada: s.parcela_estimada,
+		vigente: i === 0,
+	}))
+}
+
 export async function processoDoCorrespondente(
 	id: string,
 	correspondenteId: string,
@@ -310,39 +348,7 @@ export async function processoDoCorrespondente(
 
 	const { etapas, quando, naEtapaDesdeEm } = await etapasDoProcesso(p.id, p.etapa, p.criado_em)
 
-	const simulacoes = (
-		await db.execute<{
-			id: string
-			registrada_em: string | Date
-			registrada_por: string
-			valor_unidade: string
-			renda_considerada: string
-			entrada: string
-			subsidio: string
-			valor_financiado: string
-			prazo_meses: number
-			parcela_estimada: string
-		}>(sql`
-			select s.id, s.registrada_em, u.nome as registrada_por, s.valor_unidade::text, s.renda_considerada::text,
-				s.entrada::text, s.subsidio::text, s.valor_financiado::text, s.prazo_meses,
-				s.parcela_estimada::text
-			from simulacao s join usuario u on u.id = s.registrada_por
-			where s.processo_id = ${id}
-			order by s.registrada_em desc, s.id desc
-		`)
-	).rows.map((s, i) => ({
-		id: s.id,
-		registradaEm: data(s.registrada_em) as Date,
-		registradaPor: s.registrada_por,
-		valorUnidade: s.valor_unidade,
-		rendaConsiderada: s.renda_considerada,
-		entrada: s.entrada,
-		subsidio: s.subsidio,
-		valorFinanciado: s.valor_financiado,
-		prazoMeses: Number(s.prazo_meses),
-		parcelaEstimada: s.parcela_estimada,
-		vigente: i === 0,
-	}))
+	const simulacoes = await simulacoesDoProcesso(id)
 
 	const retornos = (
 		await db.execute<{

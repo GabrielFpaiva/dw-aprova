@@ -35,7 +35,7 @@ export class DefinirDisponibilidade extends Handler<
 > {
 	readonly name = 'definir_disponibilidade'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRESPONDENTE, Papel.DONO] as const
+	override readonly papeis = [Papel.CORRESPONDENTE, Papel.GERENTE] as const
 	readonly inputSchema = DefinirDisponibilidadeInputSchema
 	readonly outputSchema = DefinirDisponibilidadeOutputSchema
 
@@ -46,7 +46,7 @@ export class DefinirDisponibilidade extends Handler<
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return this.withTransaction(ctx, async transaction => {
 			const quem = ctx.usuario!
-			if (quem.papel !== Papel.DONO && quem.id !== input.id) {
+			if (quem.papel !== Papel.GERENTE && quem.id !== input.id) {
 				throw new BaseError<AuthErrors>('NAO_AUTORIZADO', { usecase: this.name })
 			}
 

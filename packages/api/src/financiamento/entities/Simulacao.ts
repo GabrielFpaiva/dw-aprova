@@ -31,7 +31,7 @@ export interface PdfDaSimulacao {
 	tamanhoBytes: number
 }
 
-/** O que o correspondente confere e salva — e o formato que o leitor do PDF devolve, parcial. */
+/** O que quem simula (correspondente ou corretor) confere e salva — e o formato que o leitor do PDF devolve, parcial. */
 export interface ValoresSimulacao {
 	valorAvaliacao: string | null
 	valorUnidade: string

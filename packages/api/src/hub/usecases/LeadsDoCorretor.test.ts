@@ -11,7 +11,6 @@ import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
 	ADMIN_ID,
 	BUREAU_MOCK_REGISTRY,
-	BUREAU_NAO_CONFIGURADO_REGISTRY,
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	criarCliente,
@@ -28,7 +27,7 @@ import {
 import { LeadsDoCorretor } from './LeadsDoCorretor'
 
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 describe('hub · B02 leads do corretor', () => {
 	let bed: TestBed
@@ -57,7 +56,7 @@ describe('hub · B02 leads do corretor', () => {
 
 	it('só o corretor lê', async () => {
 		for (const ctx of [
-			dono,
+			gerente,
 			{ usuario: { id: CORRESPONDENTE_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE } },
 		]) {
 			const { error } = await tryCatchAsync(() => ler({}, ctx))
@@ -118,11 +117,11 @@ describe('hub · B02 leads do corretor', () => {
 	})
 
 	/**
-	 * Task 18: o lead do Hub com a análise de crédito automática. Reprovado mostra o motivo; sem resposta
-	 * mostra a consulta pendente com o "Tentar de novo", e a liberação espera (o `LiberarContinuacao`
-	 * recusa antes do teto); esgotado o teto, a liberação manual volta e o "Tentar de novo" some.
+	 * Task 58: o Serasa saiu do fluxo, e a fila não fala mais de consulta de crédito. O lead cuja jornada
+	 * ficou em `CPF_INFORMADO` ou `BLOQUEADO_CORRETOR` antes disso se libera na mão, como o sem jornada,
+	 * e nenhuma linha diz "consulta pendente" nem "reprovado na consulta".
 	 */
-	describe('a análise de crédito na fila', () => {
+	describe('sem a análise de crédito na fila', () => {
 		const comJornada = async (nome: string, estado: string, cpf: string, tentativas?: number) => {
 			const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome, cpf, origem: 'HUB' })
 			await criarLead({ clienteId: cliente.id, estado: 'NOVO' })
@@ -140,42 +139,20 @@ describe('hub · B02 leads do corretor', () => {
 				})
 			}
 		}
-		const linhaDe = async (nome: string) => (await ler()).leads.find(l => l.cliente === nome)
 
-		it('reprovado: o motivo à vista, e a liberação manual', async () => {
+		it('bloqueado, consulta sem resposta (no teto ou não) e sem jornada: todos se liberam, sem motivo do bureau', async () => {
 			await comJornada('Reprovado', 'BLOQUEADO_CORRETOR', '52998224725')
-
-			expect(await linhaDe('Reprovado')).toMatchObject({
-				motivoDoBloqueio: 'Crédito reprovado na consulta',
-				podeLiberar: true,
-				creditoPendente: false,
-			})
-		})
-
-		it('sem resposta: consulta pendente, e a liberação espera', async () => {
 			await comJornada('Pendente', 'CPF_INFORMADO', '39053344705', 1)
-
-			expect(await linhaDe('Pendente')).toMatchObject({
-				motivoDoBloqueio: null,
-				podeLiberar: false,
-				creditoPendente: true,
-			})
-		})
-
-		it('teto esgotado: o "Tentar de novo" some e a liberação manual volta', async () => {
 			await comJornada('Esgotado', 'CPF_INFORMADO', '15350946056', TETO_DE_TENTATIVAS)
+			await lead('Sem jornada', 'NOVO')
 
-			expect(await linhaDe('Esgotado')).toMatchObject({ podeLiberar: true, creditoPendente: false })
-		})
+			const { leads } = await ler()
 
-		it('sem jornada (bureau desligado): só a liberação manual', async () => {
-			await lead('Sem bureau', 'NOVO')
-
-			expect(await linhaDe('Sem bureau')).toMatchObject({
-				motivoDoBloqueio: null,
-				podeLiberar: true,
-				creditoPendente: false,
-			})
+			expect(leads).toHaveLength(4)
+			for (const linha of leads) {
+				expect(linha).toMatchObject({ motivoDoBloqueio: null, podeLiberar: true })
+				expect(linha).not.toHaveProperty('creditoPendente')
+			}
 		})
 	})
 
@@ -209,42 +186,5 @@ describe('hub · B02 leads do corretor', () => {
 		const { leads } = await ler()
 
 		expect(leads.map(l => l.cliente)).toEqual(['Antigo', 'Meio', 'Recente'])
-	})
-})
-
-/**
- * Review da #158: com o bureau desligado depois do cadastro, a consulta pendente nunca responde. O
- * "Tentar de novo" só recusaria; a linha oferece a liberação, que o `LiberarContinuacao` aceita.
- */
-describe('hub · B02 com o bureau desligado', () => {
-	let bed: TestBed
-
-	beforeAll(async () => {
-		bed = await TestBed.create('integration', {
-			registries: [INSTANCE_REGISTRY, BUREAU_NAO_CONFIGURADO_REGISTRY],
-			tables: TABELAS,
-		})
-	})
-
-	beforeEach(async () => {
-		await bed.reset()
-		await semearEquipeCompleta()
-	})
-
-	afterAll(() => bed.destroy())
-
-	it('a consulta pendente vira liberação, sem "Tentar de novo"', async () => {
-		const cliente = await criarCliente({
-			corretorId: CORRETOR_ID,
-			nome: 'Pendente',
-			cpf: '39053344705',
-			origem: 'HUB',
-		})
-		await criarLead({ clienteId: cliente.id, estado: 'NOVO' })
-		await db.insert(jornada).values({ id: randomUUID(), clienteId: cliente.id, estado: 'CPF_INFORMADO' })
-
-		const { leads } = await bed.resolve<LeadsDoCorretor>(LeadsDoCorretor).execute({}, corretor)
-
-		expect(leads[0]).toMatchObject({ podeLiberar: true, creditoPendente: false })
 	})
 })

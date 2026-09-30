@@ -8,7 +8,7 @@ import {
 	CONDUCAO,
 	comoCorrespondente,
 	comoCorretor,
-	comoDono,
+	comoGerente,
 	comoOutroCorretor,
 	montarCenario,
 } from '@test/support/conducao'
@@ -18,7 +18,7 @@ import { AvisarDesistencia } from './AvisarDesistencia'
 
 const MOTIVO = 'cliente perdeu o emprego'
 
-describe('AvisarDesistencia · o aviso ao Dono depois do contrato', () => {
+describe('AvisarDesistencia · o aviso ao Gerente depois do contrato', () => {
 	let c: Awaited<ReturnType<typeof montarCenario>>
 
 	beforeEach(async () => {
@@ -59,11 +59,11 @@ describe('AvisarDesistencia · o aviso ao Dono depois do contrato', () => {
 		expect(await erroDe(avisar(comoCorretor, ' '))).toBeInstanceOf(ZodError)
 	})
 
-	it('fora da carteira é 404; Dono e correspondente não avisam', async () => {
+	it('fora da carteira é 404; Gerente e correspondente não avisam', async () => {
 		await c.avancarAte(EtapaNegociacao.CONTRATO_ASSINADO)
 
 		expect((await erroDe(avisar(comoOutroCorretor))).code).toBe('NEGOCIACAO_NAO_ENCONTRADA')
-		expect((await erroDe(avisar(comoDono))).code).toBe('NAO_AUTORIZADO')
+		expect((await erroDe(avisar(comoGerente))).code).toBe('NAO_AUTORIZADO')
 		expect((await erroDe(avisar(comoCorrespondente))).code).toBe('NAO_AUTORIZADO')
 	})
 })

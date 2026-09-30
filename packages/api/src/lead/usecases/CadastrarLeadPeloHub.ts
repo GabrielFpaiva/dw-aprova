@@ -4,20 +4,13 @@ import { erroDoCpfRepetido } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { ConsultarCredito } from '@credito/usecases'
-// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EscolherCorretor } from '@equipe/usecases'
-// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { AplicarResultadoDeCredito, IniciarJornada } from '@jornada/usecases'
 import { Lead } from '@lead/entities'
 import { OrigemDoLead } from '@lead/enums'
-import { analisarCredito } from '@lead/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { LeadRepository } from '@lead/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
-// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { ConsultaCreditoProvider } from '@shared/credito'
 import { CPFSchema, EmailSchema, TelefoneSchema } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -35,11 +28,10 @@ export const CadastrarLeadPeloHubInputSchema = z.object({
 	telefone: TelefoneSchema,
 	email: EmailSchema.optional(),
 	/**
-	 * A declaração do corretor (ou do Dono) de que a pessoa autorizou a consulta de crédito, no
-	 * diálogo. Obrigatória: sem ela o lead não é cadastrado (decisão do Gabriel, 30/09). Vai para a
-	 * consulta gravada (`consulta_serasa.consentimento`, com o autor) e para a auditoria do cadastro.
+	 * A autorização da consulta de crédito, que o diálogo pedia até a task 58. O Serasa saiu do fluxo e
+	 * o cadastro não consulta: o campo é aceito (o site de antes o manda) e ignorado.
 	 */
-	consentimento: z.literal(true),
+	consentimento: z.literal(true).optional(),
 	/** De onde veio e o que o corretor anotou (decisão do Gabriel, 30/09). Os dois são opcionais. */
 	origem: z.enum(OrigemDoLead).optional(),
 	observacao: z.string().trim().max(500).optional(),
@@ -49,10 +41,10 @@ export const CadastrarLeadPeloHubOutputSchema = z.object({
 	clienteId: z.string(),
 	leadId: z.string(),
 	/**
-	 * A análise automática: aprovado (o lead já foi liberado), reprovado (segue na fila, com o motivo)
-	 * ou pendente (o bureau não respondeu). `null` é o bureau não configurado: sem consulta, como antes.
+	 * Sempre `null` desde a task 58: não há análise de crédito no cadastro. Fica no contrato porque o
+	 * site de antes lê o campo, e `null` era o "sem consulta" dele.
 	 */
-	credito: z.enum(['LIBERADO', 'BLOQUEADO', 'PENDENTE']).nullable(),
+	credito: z.null(),
 })
 
 /**
@@ -62,20 +54,18 @@ export const CadastrarLeadPeloHubOutputSchema = z.object({
  * quem cadastra, e o lead dele em `NOVO`. Dali segue o fluxo que já existe na B02: registrar contato,
  * liberar a continuação ou encerrar.
  *
- * **Análise de crédito automática** (decisão do Gabriel, 30/09). Quem cadastra declara que a pessoa
- * autorizou a consulta (`consentimento`, obrigatório). Com o bureau configurado, o cliente entra na
- * jornada do app (`CPF_INFORMADO`) na mesma transação, e depois do commit o crédito é analisado pelo
- * caminho do app (`analisarCredito`): aprovado libera o lead, reprovado o deixa na fila com o motivo,
- * sem resposta fica pendente (a rotina e o "Tentar de novo" da B02 repetem). Sem bureau, não há
- * jornada nem consulta, e a liberação manual com motivo é o caminho.
+ * **Sem análise de crédito** (task 58, decisão 2 da supertask de 29/09: o Serasa sai do fluxo). O
+ * cadastro não consulta o bureau, não inicia jornada e não pede autorização de consulta: é o de
+ * antes da #158. O lead segue pela B02, e a liberação manual com motivo (`LiberarContinuacao`) é o
+ * caminho até a negociação.
  *
  * **CPF repetido** responde como a B14 (`erroDoCpfRepetido`): da carteira de quem cadastra, 409 com o
  * id, e a tela abre o cliente; de outra, ou de ninguém, 409 sem dado nenhum. A corrida de dois
  * cadastros do mesmo CPF é arbitrada pelo índice único (`insertOrFind`), não pelo `findByCpf`.
  *
- * **Quem cadastra.** O corretor, na própria carteira. O Dono também (decisão do Gabriel, 30/09), como
+ * **Quem cadastra.** O corretor, na própria carteira. O Gerente também (decisão do Gabriel, 30/09), como
  * na B14: o lead vai para o corretor do `EscolherCorretor`, o de menos clientes em atendimento, e sem
- * corretor ativo o cadastro é recusado (`SEM_CORRETOR_ATIVO`). O CPF repetido, para o Dono, leva
+ * corretor ativo o cadastro é recusado (`SEM_CORRETOR_ATIVO`). O CPF repetido, para o Gerente, leva
  * sempre o id: ele vê todos os clientes.
  */
 @injectable()
@@ -85,7 +75,7 @@ export class CadastrarLeadPeloHub extends Handler<
 > {
 	readonly name = 'cadastrar_lead_pelo_hub'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR, Papel.DONO] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = CadastrarLeadPeloHubInputSchema
 	readonly outputSchema = CadastrarLeadPeloHubOutputSchema
 
@@ -93,10 +83,6 @@ export class CadastrarLeadPeloHub extends Handler<
 		private readonly clientes: ClienteRepository,
 		private readonly leads: LeadRepository,
 		private readonly escolherCorretor: EscolherCorretor,
-		private readonly iniciarJornada: IniciarJornada,
-		private readonly consultarCredito: ConsultarCredito,
-		private readonly aplicarResultado: AplicarResultadoDeCredito,
-		private readonly bureau: ConsultaCreditoProvider,
 	) {
 		super()
 	}
@@ -106,7 +92,7 @@ export class CadastrarLeadPeloHub extends Handler<
 		const existente = await this.clientes.findByCpf(input.cpf)
 		if (existente) throw erroDoCpfRepetido(existente, usuario)
 
-		const feito = await this.withTransaction(ctx, async tx => {
+		return this.withTransaction(ctx, async tx => {
 			const corretorId = await this.corretorResponsavel(ctx, tx)
 			const novo = Cliente.create({ cpf: input.cpf, corretorId, origem: 'HUB' })
 			novo.informarDados({ nome: input.nome, telefone: input.telefone, email: input.email })
@@ -122,36 +108,19 @@ export class CadastrarLeadPeloHub extends Handler<
 			})
 			await this.leads.save(lead, tx)
 
-			// Com o bureau, o lead entra na jornada do app, em `CPF_INFORMADO`, esperando a análise.
-			if (this.bureau.configurado)
-				await this.iniciarJornada.execute({ clienteId: novo.id.value }, { ...ctx, tx })
-
 			// Sem CPF, nome, telefone nem e-mail: o cliente já está em `cliente_id`, e o autor no evento.
 			await this.auditar(tx, ctx, {
 				entidade: 'lead',
 				entidadeId: lead.id.value,
 				clienteId: novo.id.value,
-				dados: { estado: lead.estado, corretorId, consentimento: input.consentimento },
+				dados: { estado: lead.estado, corretorId },
 			})
-			return { clienteId: novo.id.value, leadId: lead.id.value }
+			return { clienteId: novo.id.value, leadId: lead.id.value, credito: null }
 		})
-
-		/**
-		 * A análise de crédito, com o cadastro já confirmado: a chamada ao bureau (até 8 s) não segura a
-		 * transação, e o que vier dela não desfaz o lead. É o passo do app depois do `IniciarJornada`.
-		 */
-		if (!this.bureau.configurado) return { ...feito, credito: null }
-		const credito = await analisarCredito(
-			this.consultarCredito,
-			this.aplicarResultado,
-			{ cpf: input.cpf, clienteId: feito.clienteId, consentimento: input.consentimento },
-			ctx,
-		)
-		return { ...feito, credito }
 	}
 
 	/**
-	 * O corretor cadastra na própria carteira. O Dono não tem carteira: o lead vai para quem o
+	 * O corretor cadastra na própria carteira. O Gerente não tem carteira: o lead vai para quem o
 	 * `EscolherCorretor` escolher, dentro da transação do cadastro, que trava o escolhido contra uma
 	 * saída simultânea (como no `CadastrarCliente`).
 	 */

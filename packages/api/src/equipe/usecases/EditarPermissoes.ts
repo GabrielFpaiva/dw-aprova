@@ -7,7 +7,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-import { garantirQueNaoEOUltimoDono } from './DesativarUsuario'
+import { garantirQueNaoEOUltimoGerente } from './DesativarUsuario'
 
 export const EditarPermissoesInputSchema = z.object({
 	id: z.uuid(),
@@ -32,7 +32,7 @@ export class EditarPermissoes extends Handler<
 > {
 	readonly name = 'editar_permissoes'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.DONO] as const
+	override readonly papeis = [Papel.GERENTE] as const
 	readonly inputSchema = EditarPermissoesInputSchema
 	readonly outputSchema = EditarPermissoesOutputSchema
 
@@ -51,14 +51,14 @@ export class EditarPermissoes extends Handler<
 				throw new BaseError<ApplicationErrors>('USUARIO_NAO_ENCONTRADO')
 			}
 
-			/** Rebaixar o último Dono deixa a casa sem Dono, igual a desativá-lo. */
-			if (input.papel !== Papel.DONO) {
-				await garantirQueNaoEOUltimoDono(this.usuarioRepository, alvo, transaction)
+			/** Rebaixar o último Gerente deixa a casa sem Gerente, igual a desativá-lo. */
+			if (input.papel !== Papel.GERENTE) {
+				await garantirQueNaoEOUltimoGerente(this.usuarioRepository, alvo, transaction)
 			}
 
 			/**
 			 * Corretor que deixa de ser corretor não alcança mais a carteira, e ninguém mais a alcança
-			 * (plano da fase 2B, decisão 3): o Dono transfere antes (`POST /equipe/:id/carteira`).
+			 * (plano da fase 2B, decisão 3): o Gerente transfere antes (`POST /equipe/:id/carteira`).
 			 */
 			if (
 				alvo.papel === Papel.CORRETOR &&

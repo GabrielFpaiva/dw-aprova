@@ -14,8 +14,8 @@ import { mockLoginComSucesso } from './helpers/supabase-mock'
 
 /** A API falsa (`NEXT_PUBLIC_API_URL` do `playwright.config.ts`). Prender o host evita casar a própria página. */
 const API = 'http://localhost:3101'
-const PERFIL_DONO = { id: 'dono-e2e', nome: 'Ana Lima', papel: 'DONO' }
-const VISAO_GERAL_DONO = {
+const PERFIL_GERENTE = { id: 'gerente-e2e', nome: 'Ana Lima', papel: 'GERENTE' }
+const VISAO_GERAL_GERENTE = {
 	equipe: { corretoresAtivos: 0, correspondentesAtivos: 0, convitesPendentes: 0 },
 	liberacoes: [],
 	desistencias: [],
@@ -58,7 +58,7 @@ test.beforeEach(async ({ page }) => {
 
 test('a sessão que cai numa leitura leva ao login, em vez do "Tentar de novo"', async ({ page }) => {
 	const logout = contarLogout(page)
-	await page.route(`${API}/equipe/me`, route => json(route, PERFIL_DONO))
+	await page.route(`${API}/equipe/me`, route => json(route, PERFIL_GERENTE))
 	await page.route(`${API}/hub/dono/visao-geral`, route => json(route, { error: 'NAO_AUTENTICADO' }, 401))
 
 	await entrar(page)
@@ -95,9 +95,9 @@ test('a conta desativada vai ao login uma vez, com o aviso', async ({ page }) =>
 test('a sessão que cai no meio do uso, ao trocar de tela, leva ao login', async ({ page }) => {
 	const logout = contarLogout(page)
 	let sessaoValendo = true
-	await page.route(`${API}/equipe/me`, route => json(route, PERFIL_DONO))
+	await page.route(`${API}/equipe/me`, route => json(route, PERFIL_GERENTE))
 	await page.route(`${API}/hub/dono/visao-geral`, route =>
-		sessaoValendo ? json(route, VISAO_GERAL_DONO) : json(route, { error: 'NAO_AUTENTICADO' }, 401),
+		sessaoValendo ? json(route, VISAO_GERAL_GERENTE) : json(route, { error: 'NAO_AUTENTICADO' }, 401),
 	)
 	await page.route(/\/hub\/admin\/clientes(\?.*)?$/, route =>
 		sessaoValendo
@@ -118,7 +118,7 @@ test('a sessão que cai no meio do uso, ao trocar de tela, leva ao login', async
 })
 
 test('403 numa leitura diz que falta permissão, sem "Tentar de novo"', async ({ page }) => {
-	await page.route(`${API}/equipe/me`, route => json(route, PERFIL_DONO))
+	await page.route(`${API}/equipe/me`, route => json(route, PERFIL_GERENTE))
 	await page.route(`${API}/hub/dono/visao-geral`, route => json(route, { error: 'NAO_AUTORIZADO' }, 403))
 
 	await entrar(page)
@@ -129,7 +129,7 @@ test('403 numa leitura diz que falta permissão, sem "Tentar de novo"', async ({
 })
 
 test('500 numa leitura continua oferecendo "Tentar de novo"', async ({ page }) => {
-	await page.route(`${API}/equipe/me`, route => json(route, PERFIL_DONO))
+	await page.route(`${API}/equipe/me`, route => json(route, PERFIL_GERENTE))
 	await page.route(`${API}/hub/dono/visao-geral`, route =>
 		route.fulfill({ status: 502, contentType: 'text/html', body: '<html><body>Bad Gateway</body></html>' }),
 	)
@@ -144,9 +144,9 @@ test('sem perfil, a pessoa pode sair', async ({ page }) => {
 	const logout = contarLogout(page)
 	let perfilLendo = true
 	await page.route(`${API}/equipe/me`, route =>
-		perfilLendo ? json(route, PERFIL_DONO) : json(route, { error: 'ERRO_INESPERADO' }, 500),
+		perfilLendo ? json(route, PERFIL_GERENTE) : json(route, { error: 'ERRO_INESPERADO' }, 500),
 	)
-	await page.route(`${API}/hub/dono/visao-geral`, route => json(route, VISAO_GERAL_DONO))
+	await page.route(`${API}/hub/dono/visao-geral`, route => json(route, VISAO_GERAL_GERENTE))
 
 	const perfilLido = page.waitForResponse(`${API}/equipe/me`)
 	await entrar(page)
@@ -166,8 +166,8 @@ test('sem perfil, a pessoa pode sair', async ({ page }) => {
 })
 
 test('a carteira vazia diz que não há cliente, em vez de mostrar só o cabeçalho', async ({ page }) => {
-	await page.route(`${API}/equipe/me`, route => json(route, PERFIL_DONO))
-	await page.route(`${API}/hub/dono/visao-geral`, route => json(route, VISAO_GERAL_DONO))
+	await page.route(`${API}/equipe/me`, route => json(route, PERFIL_GERENTE))
+	await page.route(`${API}/hub/dono/visao-geral`, route => json(route, VISAO_GERAL_GERENTE))
 	await page.route(/\/hub\/admin\/clientes(\?.*)?$/, route =>
 		json(route, {
 			contagem: { TODOS: 0, EM_NEGOCIACAO: 0, FINANCIAMENTO: 0, CONTRATO_ASSINADO: 0, SEM_NEGOCIACAO: 0 },

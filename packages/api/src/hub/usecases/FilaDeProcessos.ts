@@ -45,7 +45,7 @@ export const FilaDeProcessosOutputSchema = z.object({
 
 /**
  * A07 · Financiamentos, a fila do correspondente: os processos Caixa abertos que são dele, contagens
- * e indicadores inclusive. O Dono não tem esta tela: o processo aparece dentro da negociação (A06).
+ * e indicadores inclusive. O Gerente não tem esta tela: o processo aparece dentro da negociação (A06).
  */
 @injectable()
 export class FilaDeProcessos extends Handler<

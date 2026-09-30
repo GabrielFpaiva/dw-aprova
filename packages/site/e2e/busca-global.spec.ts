@@ -61,7 +61,7 @@ const RESULTADO = {
 	},
 }
 
-type Papel = 'CORRETOR' | 'CORRESPONDENTE' | 'DONO'
+type Papel = 'CORRETOR' | 'CORRESPONDENTE' | 'GERENTE'
 
 /** As buscas que a tela pediu, pelo termo. */
 async function montarApi(
@@ -163,8 +163,8 @@ test.describe('Hub · G01 busca global', () => {
 		await expect(page).toHaveURL(new RegExp(`/dwhub/financiamentos/${PROCESSO}$`))
 	})
 
-	test('Dono: os três grupos, e o processo abre na negociação', async ({ page }) => {
-		await montarApi(page, 'DONO', (_, route) => json(route, RESULTADO))
+	test('Gerente: os três grupos, e o processo abre na negociação', async ({ page }) => {
+		await montarApi(page, 'GERENTE', (_, route) => json(route, RESULTADO))
 		await entrar(page)
 		await campo(page).fill('ana')
 		await expect(page.getByRole('option')).toHaveCount(3)

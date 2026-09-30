@@ -68,15 +68,23 @@ export const CREDENCIAIS = [
 	{ termo: 'CRECI-PB 0000-J', detalhe: '' },
 ] as const
 
+/**
+ * Um card do carrossel. Vem da vitrine da API (`lib/vitrine.ts`, task 74) ou, quando ela não tem
+ * nada, do `IMOVEIS` abaixo. A vitrine não tem parcela nem situação da obra: aí são `null` e o card
+ * não as mostra — nunca preço total no lugar da parcela.
+ */
 export type Imovel = {
 	id: string
+	/** Bairro e cidade: "Mangabeira, João Pessoa". */
 	bairro: string
 	nome: string
-	quartos: number
-	area: number
-	situacao: string
-	parcela: number
+	/** Quartos e metragem, "2 quartos, 45 m²"; `null` quando não há unidade disponível. */
+	detalhe: string | null
+	situacao: string | null
+	/** Parcela mensal estimada, nunca preço total. */
+	parcela: number | null
 	selos: { rotulo: string; tipo: 'obra' | 'ok' }[]
+	/** Caminho em `public/` ou URL pública do bucket `empreendimentos`. */
 	foto: string
 }
 
@@ -92,8 +100,7 @@ export const IMOVEIS: Imovel[] = [
 		id: 'jardim-sul',
 		bairro: 'Mangabeira, João Pessoa',
 		nome: 'Residencial Jardim Sul',
-		quartos: 2,
-		area: 45,
+		detalhe: '2 quartos, 45 m²',
 		situacao: 'Entrega em 2027',
 		parcela: 620,
 		selos: [
@@ -106,8 +113,7 @@ export const IMOVEIS: Imovel[] = [
 		id: 'parque-valentina',
 		bairro: 'Valentina, João Pessoa',
 		nome: 'Residencial Parque Valentina',
-		quartos: 2,
-		area: 42,
+		detalhe: '2 quartos, 42 m²',
 		situacao: 'Entrega em 2026',
 		parcela: 580,
 		selos: [
@@ -120,8 +126,7 @@ export const IMOVEIS: Imovel[] = [
 		id: 'alto-do-cristo',
 		bairro: 'Cristo Redentor, João Pessoa',
 		nome: 'Residencial Alto do Cristo',
-		quartos: 2,
-		area: 45,
+		detalhe: '2 quartos, 45 m²',
 		situacao: 'Pronto para morar',
 		parcela: 640,
 		selos: [

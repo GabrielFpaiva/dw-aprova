@@ -8,8 +8,8 @@ export const rotasExternas: RouteRegistrar = rota => {
 	})
 
 	/**
-	 * A consulta de crédito do passo de CPF. `POST` porque vai ao bureau e grava; repetida depois
-	 * do resultado, só devolve onde a jornada está.
+	 * O passo de crédito depois do CPF. Desde a task 58 não vai ao bureau: tira a jornada de
+	 * `CPF_INFORMADO` e segue. `POST` porque grava; repetida, só devolve onde a jornada está.
 	 */
 	rota.post('/jornada/credito', AvaliarCreditoDaJornada, {
 		erros: { JORNADA_NAO_ENCONTRADA: 404 },

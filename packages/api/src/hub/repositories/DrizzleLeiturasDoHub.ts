@@ -9,7 +9,7 @@ import * as daBusca from './DrizzleBuscaGlobal'
 import * as dasAbas from './DrizzleLeiturasDasAbas'
 import * as doCorrespondente from './DrizzleLeiturasDoCorrespondente'
 import * as doCorretor from './DrizzleLeiturasDoCorretor'
-import * as doDono from './DrizzleLeiturasDoDono'
+import * as doGerente from './DrizzleLeiturasDoGerente'
 import * as doTitular from './DrizzleLeiturasDoTitular'
 import {
 	ABAS_DA_CARTEIRA,
@@ -38,10 +38,10 @@ import {
 	type FiltroDaCarteira,
 	type FiltroDaTrilha,
 	type FiltroDePedidos,
-	type FiltroDosLeadsDoDono,
+	type FiltroDosLeadsDoGerente,
 	type HistoricoLido,
 	type InteresseDoClienteLido,
-	type LeadsDoDonoLidos,
+	type LeadsDoGerenteLidos,
 	LeiturasDoHub,
 	type NegociacaoComFinanciamentoLida,
 	type NegociacaoDoCorretorLida,
@@ -57,7 +57,7 @@ import {
 	type TrilhaLida,
 	type UnidadesLidas,
 	type VisaoGeralDoCorrespondenteLida,
-	type VisaoGeralDoDonoLida,
+	type VisaoGeralDoGerenteLida,
 	type VisitaLida,
 } from './LeiturasDoHub'
 
@@ -245,12 +245,12 @@ const lista = (etapas: readonly string[]) =>
 
 @injectable()
 export class DrizzleLeiturasDoHub extends LeiturasDoHub {
-	visaoGeralDoDono(agora: Date): Promise<VisaoGeralDoDonoLida> {
-		return doDono.visaoGeralDoDono(() => this.filaDePedidosDoTitular(agora, {}))
+	visaoGeralDoGerente(agora: Date): Promise<VisaoGeralDoGerenteLida> {
+		return doGerente.visaoGeralDoGerente(() => this.filaDePedidosDoTitular(agora, {}))
 	}
 
-	leadsDoDono(agora: Date, filtro: FiltroDosLeadsDoDono): Promise<LeadsDoDonoLidos> {
-		return doDono.leadsDoDono(agora, filtro)
+	leadsDoGerente(agora: Date, filtro: FiltroDosLeadsDoGerente): Promise<LeadsDoGerenteLidos> {
+		return doGerente.leadsDoGerente(agora, filtro)
 	}
 
 	async carteira({ aba, correspondenteId, corretorId, busca }: FiltroDaCarteira): Promise<CarteiraLida> {
@@ -326,9 +326,10 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				select id, nome, cpf, telefone, created_at, etapa, unidade_id, corretor_id,
 					(select c.estado_civil::text from cliente c where c.id = carteira.id) as estado_civil,
 					(
+						-- a jornada bloqueada pelo bureau antes da task 58; a CPF_INFORMADO não trava mais
 						exists (
 							select 1 from jornada j
-							where j.cliente_id = carteira.id and j.estado in ('CPF_INFORMADO', 'BLOQUEADO_CORRETOR')
+							where j.cliente_id = carteira.id and j.estado = 'BLOQUEADO_CORRETOR'
 						)
 						-- o lead vivo espera a liberação, com ou sem jornada (exigirCreditoLiberado, task 18)
 						or exists (select 1 from lead l where l.cliente_id = carteira.id and l.estado <> 'RECUPERADO')
@@ -557,15 +558,15 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			responsaveis,
 			unidade: uni ?? null,
 			// Para o corretor, só a que ele abre: a B08 autoriza pelo corretor da negociação, e a entregue
-			// antes de uma troca de carteira segue com o corretor antigo (review do Codex na #109). O Dono
+			// antes de uma troca de carteira segue com o corretor antigo (review do Codex na #109). O Gerente
 			// lê pela A06, que não recorta por carteira: para ele, qualquer uma conta.
 			negociacaoId: neg && (corretorId === undefined || neg.corretor_id === base.corretor_id) ? neg.id : null,
 		}
 	}
 
 	/**
-	 * A06 do Dono: a negociação com o que o correspondente registrou, de qualquer carteira. É a mesma
-	 * leitura da B08 sem o telefone — o Dono vê, não opera (decisão 11) —, e as duas saem de
+	 * A06 do Gerente: a negociação com o que o correspondente registrou, de qualquer carteira. É a mesma
+	 * leitura da B08 sem o telefone — o Gerente vê, não opera (decisão 11) —, e as duas saem de
 	 * `negociacaoCompleta` para não divergirem.
 	 */
 	async detalheDaNegociacao(id: string): Promise<NegociacaoComFinanciamentoLida | null> {
@@ -575,7 +576,9 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return semTelefone
 	}
 
-	private async negociacaoCompleta(id: string): Promise<Omit<NegociacaoDoCorretorLida, 'contagem'> | null> {
+	private async negociacaoCompleta(
+		id: string,
+	): Promise<Omit<NegociacaoDoCorretorLida, 'contagem' | 'acoes'> | null> {
 		const base = await this.cabecalhoDaNegociacao(id)
 		if (!base) return null
 		const { financiamento, pendencia } = await doCorretor.financiamentoEPendencia(id)
@@ -840,7 +843,9 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				from usuario u
 			),
 			pessoas as (
-				select u.id, u.nome, u.email, u.papel::text as papel, u.ativo, carga.carga,
+				-- Task 59: a linha do Gerente ainda DONO (antes da 0048) conta e aparece como Gerente.
+				select u.id, u.nome, u.email,
+					(case when u.papel = 'DONO' then 'GERENTE' else u.papel::text end) as papel, u.ativo, carga.carga,
 					(select max(em) from evento_auditoria e where e.autor_id = u.id) as ultima_atividade
 				from usuario u join carga on carga.id = u.id
 			)
@@ -860,7 +865,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					(select min(created_at) from convite where aceito_em is null) as "conviteMaisAntigo",
 					count(*) filter (where ativo and papel = 'CORRETOR')::int as "CORRETORES",
 					count(*) filter (where ativo and papel = 'CORRESPONDENTE')::int as "CORRESPONDENTES",
-					count(*) filter (where ativo and papel = 'DONO')::int as "ADMINISTRADORES",
+					count(*) filter (where ativo and papel = 'GERENTE')::int as "ADMINISTRADORES",
 					count(*) filter (where not ativo)::int as "DESATIVADOS"
 				from pessoas
 			`)
@@ -871,7 +876,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		const filtro = {
 			CORRETORES: sql`ativo and papel = 'CORRETOR'`,
 			CORRESPONDENTES: sql`ativo and papel = 'CORRESPONDENTE'`,
-			ADMINISTRADORES: sql`ativo and papel = 'DONO'`,
+			ADMINISTRADORES: sql`ativo and papel = 'GERENTE'`,
 			DESATIVADOS: sql`not ativo`,
 		}
 		const linhas = (
@@ -894,8 +899,12 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				? []
 				: (
 						await db.execute<{ id: string; nome: string; email: string; papel: string }>(sql`
-							select id, nome, email, papel from convite
-							where aceito_em is null ${aba ? sql`and papel = ${aba === 'CORRETORES' ? 'CORRETOR' : aba === 'CORRESPONDENTES' ? 'CORRESPONDENTE' : 'DONO'}` : sql``}
+							select * from (
+								select id, nome, email,
+									(case when papel = 'DONO' then 'GERENTE' else papel end) as papel
+								from convite where aceito_em is null
+							) c
+							${aba ? sql`where papel = ${aba === 'CORRETORES' ? 'CORRETOR' : aba === 'CORRESPONDENTES' ? 'CORRESPONDENTE' : 'GERENTE'}` : sql``}
 							order by nome
 						`)
 					).rows
@@ -1007,7 +1016,15 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		if (!(await doCorretor.negociacaoEhDele(corretorId, id))) return null
 		const lida = await this.negociacaoCompleta(id)
 		if (!lida) return null
-		return { ...lida, contagem: await dasAbas.contagemDaNegociacao(id) }
+		return {
+			...lida,
+			contagem: await dasAbas.contagemDaNegociacao(id),
+			acoes: doCorretor.acoesDoCorretor(lida.etapa, lida.financiamento?.etapa ?? null),
+		}
+	}
+
+	simulacaoDoCorretor(id: string, corretorId: string) {
+		return doCorretor.simulacaoDoCorretor(id, corretorId)
 	}
 
 	async trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida> {

@@ -1,4 +1,4 @@
-import { Papel } from '@shared/auth/Papel'
+import { Papel, papelVigente } from '@shared/auth/Papel'
 import type { EnvioDeEmail } from '@shared/email'
 
 function escaparHtml(texto: string): string {
@@ -27,13 +27,15 @@ export interface AlvoDaNotificacao {
  * (anexo B, item 7). Cada caminho daqui existe em `packages/site/app/dwhub` e abre para o papel
  * listado — o `ExigePapel` da página manda os outros embora, então o papel entra na conta.
  */
-export function caminhoNoHub(alvo: AlvoDaNotificacao, papel: Papel): string {
-	const donoOuCorretor = papel === Papel.DONO || papel === Papel.CORRETOR
+export function caminhoNoHub(alvo: AlvoDaNotificacao, gravado: Papel | 'DONO'): string {
+	// Task 59: a linha do Gerente ainda `DONO` (antes da 0048) leva o link do Gerente.
+	const papel = papelVigente(gravado) ?? gravado
+	const gerenteOuCorretor = papel === Papel.GERENTE || papel === Papel.CORRETOR
 	switch (alvo.entidade) {
 		case 'negociacao':
-			return donoOuCorretor ? `/dwhub/negociacoes/${alvo.entidadeId}` : '/dwhub'
+			return gerenteOuCorretor ? `/dwhub/negociacoes/${alvo.entidadeId}` : '/dwhub'
 		case 'cliente':
-			return donoOuCorretor ? `/dwhub/clientes/${alvo.entidadeId}` : '/dwhub'
+			return gerenteOuCorretor ? `/dwhub/clientes/${alvo.entidadeId}` : '/dwhub'
 		case 'processo_caixa':
 			return papel === Papel.CORRESPONDENTE ? `/dwhub/financiamentos/${alvo.entidadeId}` : '/dwhub'
 		case 'documento':

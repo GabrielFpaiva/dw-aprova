@@ -29,7 +29,7 @@ describe('hub · um nome por estado do interesse', () => {
 	it('a B10, a jornada e a carteira dizem o mesmo nome', async () => {
 		const { ETAPA_DO_INTERESSE } = await import('./etapas')
 		const { SITUACAO_DO_INTERESSE } = await import('./corretor/Interesses')
-		const { TITULO_DO_PASSO } = await import('./dono/conectadas/jornada')
+		const { TITULO_DO_PASSO } = await import('./gerente/conectadas/jornada')
 		const pares: [string, string, string | undefined][] = [
 			['RECEBIDO', SITUACAO_DO_INTERESSE.AGUARDANDO_CONTATO.rotulo, TITULO_DO_PASSO.INTERESSE_RECEBIDO],
 			['CONTATO_REALIZADO', SITUACAO_DO_INTERESSE.CONTATO_FEITO.rotulo, TITULO_DO_PASSO.CONTATO_REALIZADO],

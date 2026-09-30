@@ -1,7 +1,7 @@
 import type { TipoRenda } from '@cliente/enums'
 import type { Documento } from '@documento/entities'
 import type { TipoDocumento } from '@documento/enums'
-import { ehOpcional, type Exigencia, exigencias, type Leva } from './Exigencias'
+import { type Exigencia, ehOpcional, exigencias, type Leva } from './Exigencias'
 
 /**
  * O que o checklist lê de um documento. A entidade serve, e a leitura do Hub monta o mesmo formato
@@ -120,7 +120,7 @@ const LEVAS: readonly Leva[] = ['PRIMEIRA', 'SEGUNDA']
 
 /**
  * A B09 de um cliente: as duas levas com as vagas da renda dele e os documentos de fora das vagas,
- * como quem lê os vê. O Dono (`veTudo`) vê todos os de fora; o corretor, sem os de negociação
+ * como quem lê os vê. O Gerente (`veTudo`) vê todos os de fora; o corretor, sem os de negociação
  * anterior que a vaga atual já pede (`foraDasVagasVisiveis`).
  *
  * É a regra da lista **e** da contagem da aba Documentos (B16, B08): as duas saem daqui, e o número

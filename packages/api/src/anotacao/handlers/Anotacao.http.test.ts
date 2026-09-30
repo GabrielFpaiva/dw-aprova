@@ -7,7 +7,7 @@ import type { AuthenticatedUser } from '@shared/auth'
 import type { HonoEnv } from '@shared/http/HonoEnv'
 import { createRouter } from '@shared/http/Router'
 import { truncar } from '@test/support'
-import { comoCorrespondente, comoCorretor, comoDono, montarCenario } from '@test/support/conducao'
+import { comoCorrespondente, comoCorretor, comoGerente, montarCenario } from '@test/support/conducao'
 import { Hono } from 'hono'
 import { container } from 'tsyringe-neo'
 import { rotasInternas } from './index'
@@ -54,12 +54,12 @@ describe('anotacao · HTTP', () => {
 		expect((await anotar('Banco pediu certidão')).status).toBe(201)
 	})
 
-	it('404 fora do alcance, 403 para o Dono, e a entrada fora da regra não passa', async () => {
+	it('404 fora do alcance, 403 para o Gerente, e a entrada fora da regra não passa', async () => {
 		expect((await anotar('Texto', crypto.randomUUID())).body).toEqual({ error: 'NEGOCIACAO_NAO_ENCONTRADA' })
 		expect((await anotar('a')).status).toBeGreaterThanOrEqual(400)
 		expect((await anotar('a'.repeat(141))).status).toBeGreaterThanOrEqual(400)
-		usuario = comoDono.usuario as AuthenticatedUser
-		expect((await anotar('Pelo Dono')).status).toBe(403)
+		usuario = comoGerente.usuario as AuthenticatedUser
+		expect((await anotar('Pelo Gerente')).status).toBe(403)
 	})
 
 	it('409 NEGOCIACAO_ENCERRADA na negociação cancelada', async () => {

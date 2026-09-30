@@ -13,7 +13,7 @@ const API = 'http://localhost:3101'
 const STORAGE = 'https://storage.e2e'
 
 const PERFIL = {
-	DONO: { id: 'dono-e2e', nome: 'Ana Lima', papel: 'DONO' },
+	GERENTE: { id: 'gerente-e2e', nome: 'Ana Lima', papel: 'GERENTE' },
 	CORRETOR: { id: 'corretor-e2e', nome: 'Caio Rocha', papel: 'CORRETOR' },
 } as const
 
@@ -171,7 +171,8 @@ async function montarApi(page: Page, perfil: (typeof PERFIL)[keyof typeof PERFIL
 			if (corpo.tamanhoBytes > api.limiteMb * 1024 * 1024)
 				return responder(route, 422, { error: 'ARQUIVO_ACIMA_DO_LIMITE', limiteMb: String(api.limiteMb) })
 			const ext = corpo.contentType === 'image/png' ? 'png' : 'jpg'
-			const chave = `galeria/${api.novoId()}.${ext}`
+			// Task 74: a foto nova vai para o bucket público `empreendimentos`, com a chave `fotos/…`.
+			const chave = `fotos/${api.novoId()}.${ext}`
 			api.tamanhoDaChave.set(chave, corpo.tamanhoBytes)
 			return responder(route, 201, {
 				chave,
@@ -197,7 +198,12 @@ async function montarApi(page: Page, perfil: (typeof PERFIL)[keyof typeof PERFIL
 			return responder(route, 200, {
 				empreendimento: {
 					...e,
-					galeria: e.galeria.map(chave => `${STORAGE}/assinada/${chave}?token=1h`),
+					// Leitura dupla (task 74): a foto nova pela URL pública, a antiga assinada.
+					galeria: e.galeria.map(chave =>
+						chave.startsWith('fotos/')
+							? `${STORAGE}/public/empreendimentos/${chave}`
+							: `${STORAGE}/assinada/${chave}?token=1h`,
+					),
 					galeriaChaves: e.galeria,
 				},
 			})
@@ -323,7 +329,7 @@ const UNIDADE_T2_704 = {
 
 test.describe('Hub · cadastro do estoque', () => {
 	test('caminho feliz: cria o empreendimento com galeria, cria a unidade e vê na lista', async ({ page }) => {
-		const api = await entrar(page, PERFIL.DONO)
+		const api = await entrar(page, PERFIL.GERENTE)
 		await page.goto('/dwhub/imoveis')
 		await page.getByRole('button', { name: 'Novo empreendimento' }).click()
 		await expect(page).toHaveURL(/\/dwhub\/imoveis\/novo$/)
@@ -350,7 +356,7 @@ test.describe('Hub · cadastro do estoque', () => {
 			caracteristicas: string[]
 		}[]
 		expect(criado?.galeria).toHaveLength(1)
-		expect(criado?.galeria[0]).toMatch(/^galeria\/[0-9a-f-]+\.png$/)
+		expect(criado?.galeria[0]).toMatch(/^fotos\/[0-9a-f-]+\.png$/)
 		expect(criado?.caracteristicas).toEqual(['Piscina', 'Academia'])
 
 		await expect(page.getByRole('heading', { name: 'Mirante do Cabo Branco' })).toBeVisible()
@@ -371,7 +377,7 @@ test.describe('Hub · cadastro do estoque', () => {
 	})
 
 	test('unidade duplicada mostra o 409 traduzido no campo', async ({ page }) => {
-		const api = await entrar(page, PERFIL.DONO)
+		const api = await entrar(page, PERFIL.GERENTE)
 		const e = empreendimentoPronto(api)
 		api.unidades.push({
 			id: api.novoId(),
@@ -396,7 +402,7 @@ test.describe('Hub · cadastro do estoque', () => {
 	})
 
 	test('valor fora do formato mostra erro no campo e não chama a API', async ({ page }) => {
-		const api = await entrar(page, PERFIL.DONO)
+		const api = await entrar(page, PERFIL.GERENTE)
 		const e = empreendimentoPronto(api)
 
 		await page.goto(`/dwhub/imoveis/${e.id}/unidades/nova`)
@@ -409,13 +415,22 @@ test.describe('Hub · cadastro do estoque', () => {
 	})
 
 	test('editar o empreendimento não perde a galeria já enviada', async ({ page }) => {
-		const api = await entrar(page, PERFIL.DONO)
-		const e = empreendimentoPronto(api, { galeria: ['galeria/capa.jpg', 'galeria/sala.png'] })
+		const api = await entrar(page, PERFIL.GERENTE)
+		// Uma foto antiga (bucket privado, assinada) e uma nova (bucket público): as duas continuam.
+		const e = empreendimentoPronto(api, { galeria: ['galeria/capa.jpg', 'fotos/sala.png'] })
 
 		await page.goto(`/dwhub/imoveis/${e.id}`)
 		await page.getByRole('button', { name: 'Editar', exact: true }).click()
 		await expect(page).toHaveURL(/\/editar$/)
 		await expect(page.getByLabel('Nome do empreendimento')).toHaveValue('Reserva do Vale')
+		await expect(page.getByRole('img', { name: 'Imagem 1 da galeria' })).toHaveAttribute(
+			'src',
+			`${STORAGE}/assinada/galeria/capa.jpg?token=1h`,
+		)
+		await expect(page.getByRole('img', { name: 'Imagem 2 da galeria' })).toHaveAttribute(
+			'src',
+			`${STORAGE}/public/empreendimentos/fotos/sala.png`,
+		)
 		await page.getByLabel('Nome do empreendimento').fill('Reserva do Vale II')
 		await page.getByRole('button', { name: 'Salvar alterações' }).click()
 		await expect(page).toHaveURL(new RegExp(`/dwhub/imoveis/${e.id}$`))
@@ -423,11 +438,11 @@ test.describe('Hub · cadastro do estoque', () => {
 		const [editado] = api.corpos('PUT', `/empreendimentos/${e.id}`) as { nome: string; galeria: string[] }[]
 		expect(editado?.nome).toBe('Reserva do Vale II')
 		// As chaves (`galeriaChaves`), não as URLs assinadas que a leitura também devolve.
-		expect(editado?.galeria).toEqual(['galeria/capa.jpg', 'galeria/sala.png'])
+		expect(editado?.galeria).toEqual(['galeria/capa.jpg', 'fotos/sala.png'])
 	})
 
 	test('publicar e ocultar trocam o selo entre Pré-lançamento e Publicado', async ({ page }) => {
-		const api = await entrar(page, PERFIL.DONO)
+		const api = await entrar(page, PERFIL.GERENTE)
 		const e = empreendimentoPronto(api)
 
 		await page.goto(`/dwhub/imoveis/${e.id}`)
@@ -452,12 +467,12 @@ test.describe('Hub · cadastro do estoque', () => {
 			`/dwhub/imoveis/${e.id}/unidades/${e.id}/editar`,
 		]) {
 			await page.goto(rota)
-			await expect(page).toHaveURL(/\/dwhub\/sem-permissao\?.*exigido=DONO/)
+			await expect(page).toHaveURL(/\/dwhub\/sem-permissao\?.*exigido=GERENTE/)
 		}
 		expect(api.corpos('GET', /^\/empreendimentos/)).toEqual([])
 	})
 	test('a galeria guarda a ordem da escolha, não a do fim do envio', async ({ page }) => {
-		const api = await entrar(page, PERFIL.DONO)
+		const api = await entrar(page, PERFIL.GERENTE)
 		api.envioLentoAcimaDe = PNG.length
 		const grande = Buffer.concat([PNG, Buffer.alloc(4096)])
 		await page.goto('/dwhub/imoveis/novo')
@@ -479,7 +494,7 @@ test.describe('Hub · cadastro do estoque', () => {
 	})
 
 	test('imagem acima do limite de arquivo diz o limite', async ({ page }) => {
-		const api = await entrar(page, PERFIL.DONO)
+		const api = await entrar(page, PERFIL.GERENTE)
 		api.limiteMb = 0.00001 // ~10 bytes: o PNG de teste passa
 		await page.goto('/dwhub/imoveis/novo')
 		await page
@@ -492,7 +507,7 @@ test.describe('Hub · cadastro do estoque', () => {
 	test('resposta do ViaCEP para um CEP que saiu do campo é descartada, e redigitar busca de novo', async ({
 		page,
 	}) => {
-		const api = await entrar(page, PERFIL.DONO)
+		const api = await entrar(page, PERFIL.GERENTE)
 		api.atrasoDoViaCep = 800
 		await page.goto('/dwhub/imoveis/novo')
 		const cep = page.getByLabel('CEP')
@@ -506,7 +521,7 @@ test.describe('Hub · cadastro do estoque', () => {
 	})
 
 	test('corrigir o bloco tira o erro do bloco, e só dele', async ({ page }) => {
-		const api = await entrar(page, PERFIL.DONO)
+		const api = await entrar(page, PERFIL.GERENTE)
 		const e = empreendimentoPronto(api)
 		await page.goto(`/dwhub/imoveis/${e.id}/unidades/nova`)
 		await page.getByRole('button', { name: 'Criar unidade' }).click()
@@ -518,7 +533,7 @@ test.describe('Hub · cadastro do estoque', () => {
 	})
 
 	test('mexer no bloco tira o erro de unidade duplicada', async ({ page }) => {
-		const api = await entrar(page, PERFIL.DONO)
+		const api = await entrar(page, PERFIL.GERENTE)
 		const e = empreendimentoPronto(api)
 		api.unidades.push({
 			id: api.novoId(),
@@ -541,7 +556,7 @@ test.describe('Hub · cadastro do estoque', () => {
 	})
 
 	test('bloquear pede o motivo num diálogo e só confirma com ele escrito', async ({ page }) => {
-		const api = await entrar(page, PERFIL.DONO)
+		const api = await entrar(page, PERFIL.GERENTE)
 		const e = empreendimentoPronto(api)
 		const unidade = (numero: string, estado: Unidade['estado']): Unidade => ({
 			id: api.novoId(),
@@ -590,7 +605,7 @@ test.describe('Hub · cadastro do estoque', () => {
 	})
 
 	test('o bloqueio recusado mostra o motivo no diálogo e a lista relida tira o botão', async ({ page }) => {
-		const api = await entrar(page, PERFIL.DONO)
+		const api = await entrar(page, PERFIL.GERENTE)
 		const e = empreendimentoPronto(api)
 		api.unidades.push({
 			id: api.novoId(),

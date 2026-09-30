@@ -4,6 +4,7 @@ import {
 	Download,
 	Eye,
 	FileCheck,
+	FilePlus,
 	KeyRound,
 	Paperclip,
 	Repeat,
@@ -58,10 +59,17 @@ export interface NegociacaoDoCorretorProps {
 		 * (XHcq3); dentro do cliente (B16), sem navbar, vira botão na barra da aba.
 		 */
 		registrarEntrega?: boolean
+		/**
+		 * A C04 pelo corretor (task 66, decisão 8 de 29/09): o processo admite simulação nova. Vem da API
+		 * (`acoes` da leitura), e não da etapa: é a regra do `RegistrarSimulacao`.
+		 */
+		cadastrarSimulacao?: boolean
 	}
 	/** "Não está em conformidade" passado a ele pelo correspondente, ainda sem correção. */
 	inconformidade?: { subtitulo: string; texto: string } | null
 	aoAceitarSimulacao?: () => void
+	/** Abre a C04 do processo, na navbar do corretor. */
+	aoCadastrarSimulacao?: () => void
 	aoMarcarCorrigido?: () => void
 	/** A dica do botão desligado: há pedido antigo esperando o administrador. */
 	dicaDesligado?: string
@@ -98,7 +106,7 @@ export interface NegociacaoDoCorretorProps {
 	aoAtualizarEtapa?: () => void
 	/**
 	 * "Adicionar etapa" no painel da linha do tempo (task 67): uma anotação entre as etapas oficiais.
-	 * Sem ele (Dono, negociação encerrada, API de antes da task), o painel não oferece a ação.
+	 * Sem ele (Gerente, negociação encerrada, API de antes da task), o painel não oferece a ação.
 	 */
 	aoAdicionarEtapa?: () => void
 	/**
@@ -119,7 +127,7 @@ export interface NegociacaoDoCorretorProps {
 	/** Embutido na aba Financiamento do cliente: só o bloco do financiamento, sem a barra da unidade. */
 	soFinanciamento?: boolean
 	/**
-	 * As abas Negociação e Financiamento do cliente na visão do Dono (D05): ele vê, não opera (decisão
+	 * As abas Negociação e Financiamento do cliente na visão do Gerente (D05): ele vê, não opera (decisão
 	 * 11 do Hub sem admin). Saem os botões da barra e os das pendências; o PDF da simulação fica, que
 	 * abrir é leitura. Os do financiamento saem por `acoes`, que o `Conectada` manda desligadas.
 	 */
@@ -164,7 +172,7 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 			)}
 			{props.acoes.avisarDesistencia ? (
 				<Botao variante="secundario" icone={TriangleAlert} aoClicar={props.aoAvisarDesistencia}>
-					Avisar o Dono que o cliente quer desistir
+					Avisar o Gerente que o cliente quer desistir
 				</Botao>
 			) : null}
 			{/* Na página, a entrega é o "Atualizar etapa" da navbar; na aba do cliente não há navbar. */}
@@ -202,6 +210,19 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 									aoClicar={props.pdfDaSimulacao.aoBaixar}
 								>
 									Baixar PDF
+								</Botao>
+							</div>
+						) : null}
+						{props.acoes.cadastrarSimulacao && !props.somenteLeitura ? (
+							<div className="dwhub-pendencia" data-continua>
+								<Botao
+									// com o aceite na tela, o primário é o aceite: simular de novo é o desvio
+									variante={props.acoes.aceitarSimulacao ? 'secundario' : 'primario'}
+									icone={FilePlus}
+									desabilitado={props.enviandoFinanciamento}
+									aoClicar={props.aoCadastrarSimulacao}
+								>
+									Cadastrar simulação
 								</Botao>
 							</div>
 						) : null}

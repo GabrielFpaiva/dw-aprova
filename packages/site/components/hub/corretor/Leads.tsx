@@ -68,8 +68,6 @@ export interface LeadDoCorretor {
 	podeLiberar: boolean
 	/** O rótulo de "Registrar"/"Reabrir", ou null quando o lead não tem próximo contato. */
 	contato: string | null
-	/** A análise de crédito do cadastro não respondeu: a linha oferece "Tentar de novo" (task 18). */
-	creditoPendente?: boolean
 	/** De onde veio, já com o rótulo ("Instagram"); o lead do app e o antigo não têm. */
 	origem?: string | null
 }
@@ -90,10 +88,6 @@ export interface LeadsDoCorretorProps {
 	aoRegistrarContato?: (id: string) => void
 	/** O lead com o contato sendo registrado agora: o link dele gira. */
 	registrandoContato?: string | null
-	/** O "Tentar de novo" da consulta de crédito pendente (task 18). */
-	aoTentarDeNovo?: (id: string) => void
-	/** O lead com a consulta sendo repetida agora: o link dele gira. */
-	tentandoDeNovo?: string | null
 }
 
 /** B02 · Corretor — meus leads (K18Emj). */
@@ -185,14 +179,6 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 										{lead.contato}
 									</LinkDeAcao>
 								) : null}
-								{lead.creditoPendente ? (
-									<LinkDeAcao
-										carregando={props.tentandoDeNovo === lead.id}
-										aoClicar={() => props.aoTentarDeNovo?.(lead.id)}
-									>
-										Tentar de novo
-									</LinkDeAcao>
-								) : null}
 								{lead.podeLiberar ? (
 									<button
 										type="button"
@@ -278,7 +264,7 @@ export function Liberacao(props: LiberacaoProps) {
 						rotulo="Motivo da liberação (obrigatório)"
 						icone={MessageSquareText}
 						altura={88}
-						ajuda={props.erro ?? 'Registrado na auditoria · visível ao Dono.'}
+						ajuda={props.erro ?? 'Registrado na auditoria · visível ao Gerente.'}
 						value={props.motivo}
 						onChange={e => props.aoEscrever?.(e.target.value)}
 					/>

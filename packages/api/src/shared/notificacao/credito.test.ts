@@ -33,7 +33,7 @@ async function aplicar(dados: Record<string, unknown>, ctx: ExecutionContext) {
 const bloqueio = { resultado: 'BLOQUEADO', reconsulta: false, aplicado: true, leadId: crypto.randomUUID() }
 const sistema: ExecutionContext = { sistema: true }
 const doApp: ExecutionContext = { clienteId: CLIENTE }
-const doHub: ExecutionContext = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.DONO } }
+const doHub: ExecutionContext = { usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.GERENTE } }
 
 describe('aviso da consulta de crédito', () => {
 	beforeEach(async () => {

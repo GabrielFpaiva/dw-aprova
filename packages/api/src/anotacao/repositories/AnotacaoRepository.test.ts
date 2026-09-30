@@ -142,7 +142,7 @@ describe('AnotacaoRepository', () => {
 		})
 
 		it('recusa papel que não anota', async () => {
-			expect(constraintViolada((await inserir({ autorPapel: 'DONO' })).error)).toBe(
+			expect(constraintViolada((await inserir({ autorPapel: 'GERENTE' })).error)).toBe(
 				'anotacao_da_negociacao_papel',
 			)
 		})

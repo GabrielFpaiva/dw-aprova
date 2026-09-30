@@ -50,10 +50,15 @@ export interface ItemDoMenuDePerfil {
  */
 let itensDoPapel: Promise<ItemDoMenuDePerfil[]> | null = null
 function carregarItensDoPapel(): Promise<ItemDoMenuDePerfil[]> {
-	itensDoPapel ??= Promise.all([import('@/lib/hub/api'), import('./menuDoPerfil')])
-		.then(([{ chamarApi }, { itensDoMenuDePerfil }]) =>
-			chamarApi<{ papel: Parameters<typeof itensDoMenuDePerfil>[0] }>('/equipe/me').then(perfil =>
-				itensDoMenuDePerfil(perfil.papel),
+	itensDoPapel ??= Promise.all([
+		import('@/lib/hub/api'),
+		import('./menuDoPerfil'),
+		import('@/lib/hub/perfil'),
+	])
+		.then(([{ chamarApi }, { itensDoMenuDePerfil }, { comPapelVigente }]) =>
+			// `comPapelVigente`: a API de antes da 0048 ainda diz `DONO` (task 59).
+			chamarApi<Parameters<typeof comPapelVigente>[0]>('/equipe/me').then(perfil =>
+				itensDoMenuDePerfil(comPapelVigente(perfil).papel),
 			),
 		)
 		.catch(() => {

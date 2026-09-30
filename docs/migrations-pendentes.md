@@ -19,7 +19,26 @@ quando precisar.
 |---|---|---|---|---|
 | `0045_origem_e_observacao_do_lead` | 18 / #169 (já na `main`) | `lead.origem`, `lead.observacao` | 46 | ⚠️ **conferir já**: a #169 está no ar; se a contagem em produção der 45, as telas de leads estão quebradas e a 0045 vai agora, fora do lote |
 | `0046_estado_civil_do_cliente` | 57 / #174 (mesclada na integração) | tipo `estado_civil` e `cliente.estado_civil` anulável | 47 | pendente (fim do lote) |
-| `0047_anotacao_da_negociacao` | 67 / (PR a abrir) | tabela `anotacao_da_negociacao` (etapas personalizadas), com FK para `negociacao` e `usuario`, índice `(negociacao_id, em)` e dois `CHECK`s. A API nova lê a tabela na B08, na A06 e na C02: sem ela, as três caem | 48 | **aplicar antes de a API do lote subir** (as leituras novas da B08, A06 e C02 leem a tabela: sem ela, 500). É tabela nova que a API de antes não toca, então pode ir antes do merge na `main`; o número pode mudar no merge |
+| `0047_bucket_das_fotos_do_empreendimento` | 74 | cria o bucket **público** `empreendimentos` em `storage.buckets` (PNG e JPEG, limite da G05); sem mudança de tabela. Depois de aplicar, conferir `select id, public, file_size_limit, allowed_mime_types from storage.buckets where id = 'empreendimentos'`. A API do lote depende dele: sem o bucket, o envio de foto do Hub falha e o Salvar do limite na G05 dá 503 `BUCKET_DE_FOTOS_NAO_ENCONTRADO`. **Pode ir antes do merge do lote na `main`**: não depende de código nenhum (a API de hoje não o lê) e é idempotente (`ON CONFLICT DO UPDATE`); basta rodar o SQL do arquivo à mão pelo pooler, com o ok do Gabriel. O `migrate` do fim do lote o roda de novo sem efeito (só realinha o limite ao da G05 daquele momento) e é aí que ele entra no journal | 48 | pendente (pode ir já, à mão; ver a coluna ao lado) |
+| `0048_dono_vira_gerente` | 59 / #180 | `DONO` vira `GERENTE` em `usuario.papel`, `convite.papel` e `auth.users.raw_app_meta_data.papel` (só dados) | 49 | pendente (fim do lote) — ⚠️ aplicar e mesclar a integração **em seguida** (ver abaixo) |
+| `0049_anotacao_da_negociacao` | 67 / #179 | tabela `anotacao_da_negociacao` (etapas personalizadas), com FK para `negociacao` e `usuario`, índice `(negociacao_id, em)` e dois `CHECK`s. A API do lote lê a tabela na B08, na A06 e na C02: sem ela, as três dão 500 | 50 | pendente (fim do lote, **antes** de a API do lote subir). Vai na ordem, com o `migrate`: o `CREATE TABLE` não é idempotente, então aplicá-la à mão fora da ordem faria o `migrate` do fim do lote falhar nela |
+
+**A 0048 e o deploy.** A migration vai com o lote, e o lote vai antes do merge na `main`
+(`drizzle-kit migrate` aplica em sequência: não dá para deixar a 0048 para depois das seguintes).
+
+- **API de antes com a 0048 aplicada**: ela só conhece `DONO`, então lê o `GERENTE` do banco como
+  papel nenhum e deixa **o Gerente** fora do Hub até o Render subir a API do lote (corretor e
+  correspondente seguem). Por isso: aplicar o lote e mesclar na mesma sentada.
+- **API nova com o banco de antes** (se a ordem se inverter): ela lê `DONO` como `GERENTE` no token,
+  no perfil, na equipe, no convite, nos avisos aos Gerentes e na A11 (`papelVigente`,
+  `GERENTE_NO_BANCO`) — transição de um deploy.
+- **Site novo com a API de antes**: as leituras do Gerente vão por `/hub/dono/*` e o filtro da A12
+  manda `DONO` neste deploy, então a Vercel na frente não quebra as telas. O que **não** tem apelido:
+  convidar alguém como Gerente e trocar o papel de alguém para Gerente mandam `GERENTE`, que a API de
+  antes recusa com 400. Ficam indisponíveis do publish da Vercel até o Render subir (minutos); o
+  simples é mesclar e esperar o Render antes de convidar ou trocar papel.
+
+Spec da task 59, "Transição de tokens e rotas".
 
 Fora do drizzle, também no fim:
 

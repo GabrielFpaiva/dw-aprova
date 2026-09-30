@@ -9,9 +9,9 @@ const { DocumentosDoCliente } = await import('./Documentos')
 type Props = ComponentProps<typeof DocumentosDoCliente>
 const base = Padrao.args as Props
 
-/** Hub sem admin, decisão 11: o Dono vê a aba Documentos do cliente (D05), não opera. */
-describe('hub · aba Documentos do cliente, na visão do Dono', () => {
-	const doDono = (): string =>
+/** Hub sem admin, decisão 11: o Gerente vê a aba Documentos do cliente (D05), não opera. */
+describe('hub · aba Documentos do cliente, na visão do Gerente', () => {
+	const doGerente = (): string =>
 		renderToStaticMarkup(
 			<DocumentosDoCliente
 				{...base}
@@ -27,20 +27,20 @@ describe('hub · aba Documentos do cliente, na visão do Dono', () => {
 		)
 
 	it('mostra a lista e deixa abrir o documento', () => {
-		const html = doDono()
+		const html = doGerente()
 		expect(html).toContain('Documento de identidade (RG, CPF ou carteira de motorista)')
 		expect(html).toContain('>Abrir<')
 		expect(html).toContain('Formal · R$ 4.200,00')
 	})
 
 	it('sem nenhum botão que escreve: anexar, pedir acesso, declarar ou trocar a renda', () => {
-		const html = doDono()
+		const html = doGerente()
 		for (const texto of ['Anexar', 'Pedir acesso', 'Declarar renda', '>Trocar<'])
 			expect({ texto, aparece: html.includes(texto) }).toEqual({ texto, aparece: false })
 	})
 
 	it('sem o WhatsApp nem a regra de prazo do corretor', () => {
-		const html = doDono()
+		const html = doGerente()
 		expect(html).not.toContain('wa.me')
 		expect(html).not.toContain('sem telefone cadastrado')
 		expect(html).not.toContain('Você vê estes documentos')

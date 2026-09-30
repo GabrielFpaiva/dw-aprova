@@ -16,31 +16,36 @@ export const DADOS_POR_ACAO = {
 	/** `corretorId` quando esta identificação deu corretor ao cliente (fase 2C). */
 	identificar_cliente: z.object({ novo: z.boolean(), corretorId: z.string().optional() }),
 	/**
-	 * `consentimento` como veio no cadastro. Só é exigido com bureau configurado (decisão B, até a
-	 * caixa da A14): sem bureau não há consulta, e o `false` registra que o cadastro não o trouxe.
+	 * `consentimento` só nos eventos de antes da task 58: era a autorização da consulta de crédito,
+	 * que o cadastro não faz mais (o Serasa saiu do fluxo).
 	 */
-	cadastrar_cliente: z.object({ corretorId: z.string(), consentimento: z.boolean() }),
+	cadastrar_cliente: z.object({ corretorId: z.string(), consentimento: z.boolean().optional() }),
 	/** A renda declarada antes e depois; `de` nulo é a primeira declaração. */
 	declarar_renda: z.object({
 		de: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }).nullable(),
 		para: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }),
 	}),
 	iniciar_jornada: z.object({}),
+	/**
+	 * O passo de crédito do app sem o bureau (task 58): a jornada saiu de `de` (`CPF_INFORMADO`) para
+	 * `para`. Só a passagem grava; a chamada repetida do app, não (review da #177).
+	 */
+	liberar_jornada_sem_consulta: z.object({ de: z.string(), para: z.string() }),
 	// lead
 	abrir_lead: z.object({ estado: z.string() }),
 	/** O "Novo lead" da B01: o cliente do Hub nasce junto, e o evento fica no `cliente_id` dele. */
 	/**
-	 * `corretorId`: quem recebeu o lead, o próprio corretor ou o escolhido quando o Dono cadastra.
-	 * `consentimento`: a declaração de que a pessoa autorizou a consulta de crédito; o autor e o momento
-	 * são os do evento.
+	 * `corretorId`: quem recebeu o lead, o próprio corretor ou o escolhido quando o Gerente cadastra.
+	 * `consentimento` só nos eventos de antes da task 58: a autorização da consulta de crédito, que o
+	 * "Novo lead" não pede mais.
 	 */
 	cadastrar_lead_pelo_hub: z.object({
 		estado: z.string(),
 		corretorId: z.string(),
-		consentimento: z.boolean(),
+		consentimento: z.boolean().optional(),
 	}),
 	registrar_contato: z.object({ estado: z.string() }),
-	/** `semConsulta`: a jornada saiu de `CPF_INFORMADO` com a consulta esgotada, sem resposta do bureau. */
+	/** `semConsulta`: a jornada saiu de `CPF_INFORMADO` sem resposta do bureau (desde a task 58, sempre). */
 	/** `jornadaJaLiberada`: o crédito foi aprovado antes, com o lead encerrado; só o lead mudou (#158). */
 	liberar_continuacao: z.object({
 		motivo: z.string(),
@@ -50,6 +55,7 @@ export const DADOS_POR_ACAO = {
 	encerrar_sem_possibilidade: z.object({ estado: z.string() }),
 	// crédito — nunca o CPF; a consulta é achada pela `entidade_id`
 	consultar_credito: z.object({ resultado: z.string(), reusada: z.boolean(), tentativas: z.number() }),
+	/** Sem chamador desde a task 58 (o Serasa saiu do fluxo): o usecase fica, desligado. */
 	aplicar_resultado_de_credito: z.object({
 		resultado: z.string(),
 		reconsulta: z.boolean(),

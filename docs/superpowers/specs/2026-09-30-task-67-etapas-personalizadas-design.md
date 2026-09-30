@@ -3,13 +3,13 @@
 Da supertask da reunião de 29/09 (noite), frente F, decisão 9 da ata
 (`2026-09-29-supertask-reuniao-gerente-design.md`): "Etapas personalizadas são anotações da linha do
 tempo da negociação: texto curto, autor, data, evento de auditoria. Corretor e correspondente
-escrevem. Não trocam nem pulam etapa oficial." Migration `0047_anotacao_da_negociacao`.
+escrevem. Não trocam nem pulam etapa oficial." Migration `0049_anotacao_da_negociacao`.
 
 ## Como é hoje
 
 - A linha do tempo é o `LinhaDoTempo.tsx`, com as etapas oficiais só: a jornada comercial na B08 do
   corretor (`corretor/conectadas/NegociacaoConectada.tsx`, também embutida na B16 e, só leitura, na
-  D05 do Dono), a mesma jornada na A06 do Dono (`dono/conectadas/NegociacaoConectada.tsx`) e as etapas
+  D05 do Gerente), a mesma jornada na A06 do Gerente (`gerente/conectadas/NegociacaoConectada.tsx`) e as etapas
   do processo na aba "Etapas" da C02 (`correspondente/conectadas/ProcessoConectada.tsx`).
 - O que acontece fora das etapas (o cliente pediu para esperar o 13º, o banco pediu uma certidão)
   não tem onde ficar: ou vai para o WhatsApp, ou para o motivo de alguma outra ação.
@@ -35,7 +35,7 @@ escrevem. Não trocam nem pulam etapa oficial." Migration `0047_anotacao_da_nego
    lendo o arquivo da entidade.
 4. **`POST /negociacoes/:id/anotacoes` (`AnotarEtapa`)**, papéis `CORRETOR` e `CORRESPONDENTE`,
    `{ texto }` → 201 `{ id, em }`. O alcance é o de `carregarNegociacaoNoAlcance`: o corretor na
-   carteira dele, o correspondente na negociação atribuída a ele; fora disso 404. O Dono recebe 403:
+   carteira dele, o correspondente na negociação atribuída a ele; fora disso 404. O Gerente recebe 403:
    ele lê, não escreve (decisão 11 do Hub sem admin). Negociação encerrada (`IMOVEL_ENTREGUE`,
    `CANCELADA`) responde 409 `NEGOCIACAO_ENCERRADA`. A negociação é lida com trava (`FOR UPDATE`): um
    cancelamento simultâneo termina antes, e a anotação não entra depois do fim. Não grava a negociação:
@@ -85,7 +85,7 @@ anotada" (`leituraDaAuditoria.ts`).
    do tempo." (`useAdicionarEtapa`). Uma falha da releitura depois do POST não vira "Tente de novo":
    a anotação já está gravada.
 4. **Quem vê o "Adicionar etapa"**: o corretor na B08 com a negociação viva e o correspondente na C02
-   com `podeAnotar`. O Dono (A06, e a D05 com a B08 `somenteLeitura`) só lê. O diálogo aberto some se
+   com `podeAnotar`. O Gerente (A06, e a D05 com a B08 `somenteLeitura`) só lê. O diálogo aberto some se
    a releitura tirar a ação; `NEGOCIACAO_ENCERRADA` e `NEGOCIACAO_NAO_ENCONTRADA` fecham o diálogo e o
    erro fica sobre a tela relida.
 
@@ -104,7 +104,7 @@ anotada" (`leituraDaAuditoria.ts`).
 ## Fora
 
 - Editar ou apagar anotação: não há, de propósito (ata). Se pedirem, vira task.
-- Anotação na jornada do cliente sem negociação (D05, `dono/Cliente.tsx`): a decisão fala da linha do
+- Anotação na jornada do cliente sem negociação (D05, `gerente/Cliente.tsx`): a decisão fala da linha do
   tempo da negociação.
 - Notificar o outro lado (o corretor quando o correspondente anota): a decisão não pede; a leitura já
   está em `LEITURAS_VIVAS` e aparece na releitura.

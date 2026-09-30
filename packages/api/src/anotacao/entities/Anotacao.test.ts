@@ -66,9 +66,9 @@ describe('Anotacao', () => {
 		expect(erro(() => nova('a'.repeat(TEXTO_DA_ANOTACAO.maximo + 1)))).toBe('ANOTACAO_INVALIDA')
 	})
 
-	it('só corretor e correspondente anotam: o Dono lê', () => {
+	it('só corretor e correspondente anotam: o Gerente lê', () => {
 		expect(nova('Pelo correspondente', Papel.CORRESPONDENTE).autorPapel).toBe(Papel.CORRESPONDENTE)
-		expect(erro(() => nova('Pelo Dono', Papel.DONO))).toBe('ANOTACAO_INVALIDA')
+		expect(erro(() => nova('Pelo Gerente', Papel.GERENTE))).toBe('ANOTACAO_INVALIDA')
 		expect(erro(() => nova('Pelo cliente', Papel.CLIENTE))).toBe('ANOTACAO_INVALIDA')
 	})
 
@@ -91,7 +91,7 @@ describe('Anotacao', () => {
 			expect(erro(() => Anotacao.restore({ ...guardada(), texto: ' com espaço ' }))).toBe(
 				'ANOTACAO_CORROMPIDA',
 			)
-			expect(erro(() => Anotacao.restore({ ...guardada(), autorPapel: Papel.DONO }))).toBe(
+			expect(erro(() => Anotacao.restore({ ...guardada(), autorPapel: Papel.GERENTE }))).toBe(
 				'ANOTACAO_CORROMPIDA',
 			)
 		})

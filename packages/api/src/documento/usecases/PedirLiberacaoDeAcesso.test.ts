@@ -34,7 +34,7 @@ const UNIDADE = '5a1b3c7d-9e2f-4a68-8b31-0c4d6e7f8a92'
 const INTERESSE = '4a7b1c2d-8e3f-4a5b-9c6d-7e8f9a0b1c2d'
 
 const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
-const admin = { usuario: { id: ADMIN, email: 'admin@dw.com', papel: Papel.DONO } }
+const admin = { usuario: { id: ADMIN, email: 'admin@dw.com', papel: Papel.GERENTE } }
 
 const DIA = 24 * 60 * 60 * 1000
 

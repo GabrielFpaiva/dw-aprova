@@ -35,11 +35,11 @@ const MENU: { area: AreaHub; rotulo: string; href: string }[] = [
 const AREAS_DO_ADMIN: AreaHub[] = ['visao-geral', 'leads', 'clientes', 'financiamentos', 'imoveis']
 
 /**
- * O Dono vê, não opera o dia a dia (spec do Hub sem admin, "Telas › Dono"): Visão geral · Leads ·
+ * O Gerente vê, não opera o dia a dia (spec do Hub sem admin, "Telas › Gerente"): Visão geral · Leads ·
  * Clientes · Equipe · Imóveis (D01; Leads desde a task 53, a fila da imobiliária só leitura).
  * Auditoria, configurações e pedidos do titular ficam no menu do perfil.
  */
-export const AREAS_DO_DONO: AreaHub[] = ['visao-geral', 'leads', 'clientes', 'equipe', 'imoveis']
+export const AREAS_DO_GERENTE: AreaHub[] = ['visao-geral', 'leads', 'clientes', 'equipe', 'imoveis']
 
 /**
  * O correspondente só vê a própria fila: Visão geral, Clientes e Financiamentos (C01–C07), mais a
@@ -78,7 +78,7 @@ export interface NavbarProps {
 	menuDoPerfil?: { itens: readonly ItemDoMenuDePerfil[]; aberto: boolean }
 	/**
 	 * O botão verde da direita muda por tela ("Nova ação", "Novo cliente"…). Sem ele, a tela não
-	 * oferece ação a quem só lê — o Dono vê, não opera.
+	 * oferece ação a quem só lê — o Gerente vê, não opera.
 	 */
 	acao?: AcaoDaNavbar
 	/**

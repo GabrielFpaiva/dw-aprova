@@ -1,0 +1,188 @@
+import { ErroDaApi } from './api'
+
+/**
+ * Task 59: as leituras do Gerente pelo caminho antigo. A Vercel costuma publicar antes de o Render
+ * subir a API, e a API de antes só tem `/hub/dono/*`; a nova serve os dois (apelido de um deploy).
+ * A troca para `/hub/gerente/*` vai na PR que tira os apelidos da API.
+ */
+export const CAMINHOS_DO_GERENTE = {
+	visaoGeral: '/hub/dono/visao-geral',
+	leads: '/hub/dono/leads',
+} as const
+
+/**
+ * O filtro "Gerente" da A12 como as duas APIs entendem (task 59): a de antes recusa `GERENTE` com 400,
+ * a nova lê `DONO` como o mesmo filtro. Sai junto de `CAMINHOS_DO_GERENTE`.
+ */
+export function papelDoFiltroNaApi<P extends string>(perfil: P | null): P | 'DONO' | null {
+	return perfil === 'GERENTE' ? 'DONO' : perfil
+}
+
+/** O pedido do titular fica urgente a 3 dias do prazo — o mesmo corte da visão geral do Gerente. */
+const URGENTE_EM_DIAS = 3
+
+/** O prazo de um pedido do titular como a A15 e a visão geral do Gerente escrevem. */
+export function prazoDoPedido(p: { diasRestantes: number | null; pausado: boolean }): {
+	prazo: string
+	tomDoPrazo?: 'urgente' | 'pausado'
+} {
+	if (p.pausado) return { prazo: 'pausado', tomDoPrazo: 'pausado' }
+	if (p.diasRestantes === null) return { prazo: '—' }
+	if (p.diasRestantes < 0) return { prazo: 'vencido', tomDoPrazo: 'urgente' }
+	const texto = `${p.diasRestantes} d`
+	return p.diasRestantes <= URGENTE_EM_DIAS ? { prazo: texto, tomDoPrazo: 'urgente' } : { prazo: texto }
+}
+
+/** "6 pedidos esperam por você": liberações, avisos de desistência e pedidos do titular somados. */
+export function subtituloDaVisaoGeral(esperando: number): string {
+	if (esperando === 0) return 'Nada espera por você'
+	return esperando === 1 ? '1 pedido espera por você' : `${esperando} pedidos esperam por você`
+}
+
+interface PessoaDaEquipe {
+	id: string
+	nome: string
+	papel: string
+	situacao: string
+	carga: number | null
+}
+
+/** Ativo para a API é quem trabalha: sobrecarregado também recebe carteira. */
+const ATIVO = ['ATIVO', 'SOBRECARREGADO']
+
+/**
+ * Para quem vai o trabalho de quem sai (A11, D03.1): a carteira do corretor vai a outro corretor
+ * ativo, e os processos do correspondente a outro correspondente ativo (anexo B, item 43) — sempre
+ * do mesmo papel de quem sai, e sem ele mesmo. A API confere de novo e recusa com `DESTINO_INVALIDO`.
+ */
+export function destinosDaCarteira(
+	pessoas: PessoaDaEquipe[],
+	alvoId: string,
+): { valor: string; rotulo: string }[] {
+	const papel = pessoas.find(p => p.id === alvoId)?.papel ?? 'CORRETOR'
+	return pessoas
+		.filter(p => p.papel === papel && ATIVO.includes(p.situacao) && p.id !== alvoId)
+		.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+		.map(p => ({ valor: p.id, rotulo: p.nome }))
+}
+
+/**
+ * Precisa de destino o corretor com cliente na carteira e o correspondente com processo aberto; os
+ * outros desativam com uma confirmação.
+ */
+export function exigeDestino(p: PessoaDaEquipe): boolean {
+	return (p.papel === 'CORRETOR' || p.papel === 'CORRESPONDENTE') && (p.carga ?? 0) > 0
+}
+
+/**
+ * A recusa da API que pede o destino da carteira. A tela abre o diálogo pela carga que conhece (os
+ * clientes); a API exige destino pela carteira inteira (negociações, interesses e visitas também).
+ * Quando as duas divergem, é esta recusa que abre o diálogo — em vez de um aviso sem saída.
+ */
+export function pedeDestino(erro: unknown): boolean {
+	return (
+		erro instanceof ErroDaApi &&
+		(erro.codigo === 'CARTEIRA_SEM_DESTINO' || erro.codigo === 'PROCESSOS_SEM_DESTINO')
+	)
+}
+
+const GENERICA = 'Não foi possível concluir. Tente de novo.'
+
+/**
+ * O texto que a A11 mostra quando a API recusa desativar ou reativar alguém. `papel` é o de quem
+ * sai, que é o mesmo do destino.
+ */
+export function mensagemDoErroDaEquipe(erro: unknown, destino?: string, papel = 'CORRETOR'): string {
+	if (!(erro instanceof ErroDaApi)) return GENERICA
+	const quem = papel === 'CORRESPONDENTE' ? 'correspondente' : 'corretor'
+	switch (erro.codigo) {
+		case 'CARTEIRA_SEM_DESTINO':
+			return 'Escolha quem recebe a carteira antes de desativar.'
+		case 'PROCESSOS_SEM_DESTINO':
+			return 'Escolha quem recebe os processos antes de desativar.'
+		case 'DESTINO_INVALIDO':
+			return `${destino ?? `O ${quem} escolhido`} não é mais ${quem} ativo. Escolha outro ${quem}.`
+		case 'ULTIMO_GERENTE':
+		// O código da API de antes da 0048 (task 59), na janela em que o site sobe antes da API.
+		case 'ULTIMO_DONO':
+			return 'Este é o último Gerente ativo. Convide outro Gerente antes de desativá-lo.'
+		case 'NAO_PODE_DESATIVAR_A_SI_MESMO':
+			return 'Você não pode desativar o próprio acesso.'
+		default:
+			return GENERICA
+	}
+}
+
+/** O texto que a D01 mostra quando a API recusa liberar ou recusar um pedido de acesso ao documento. */
+export function mensagemDoErroDaLiberacao(erro: unknown): string {
+	if (!(erro instanceof ErroDaApi)) return GENERICA
+	switch (erro.codigo) {
+		case 'SOLICITACAO_JA_DECIDIDA':
+			return 'Este pedido já foi decidido.'
+		case 'SOLICITACAO_NAO_ENCONTRADA':
+			return 'Este pedido não existe mais.'
+		case 'NEGOCIACAO_NAO_ENCONTRADA':
+			return 'A negociação deste pedido não existe mais.'
+		case 'MOTIVO_OBRIGATORIO':
+			return 'Escreva o motivo da recusa.'
+		default:
+			return GENERICA
+	}
+}
+
+/** O texto que a A10 mostra no diálogo quando a API recusa bloquear a unidade (anexo B, item 39). */
+export function mensagemDoErroDoBloqueio(erro: unknown): string {
+	if (!(erro instanceof ErroDaApi)) return GENERICA
+	switch (erro.codigo) {
+		// Só DISPONIVEL bloqueia: a unidade entrou em negociação ou foi bloqueada por outra aba.
+		case 'TRANSICAO_DE_UNIDADE_INVALIDA':
+			return 'A unidade mudou de estado e não está mais disponível. Atualize a página.'
+		case 'UNIDADE_NAO_ENCONTRADA':
+			return 'Esta unidade não existe mais.'
+		case 'MOTIVO_DE_BLOQUEIO_OBRIGATORIO':
+			return 'Escreva o motivo do bloqueio.'
+		default:
+			return GENERICA
+	}
+}
+
+/** Os limites de `ConvidarUsuarioInputSchema` e do `EmailSchema`, na API. */
+const MAXIMO_DO_NOME = 120
+const MAXIMO_DO_EMAIL = 160
+
+/**
+ * Nome, e-mail com cara de e-mail e perfil, dentro dos limites da API: o que passa daqui e a API
+ * recusa cairia na mensagem genérica. A API confere o e-mail de verdade.
+ */
+export function conviteCompleto(v: { nome: string; email: string; papel: string }): boolean {
+	const nome = v.nome.trim()
+	const email = v.email.trim()
+	return (
+		nome !== '' &&
+		nome.length <= MAXIMO_DO_NOME &&
+		email.length <= MAXIMO_DO_EMAIL &&
+		/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) &&
+		v.papel !== ''
+	)
+}
+
+/** O texto que a D03 mostra quando a API recusa convidar ou reenviar o convite. */
+export function mensagemDoErroDoConvite(erro: unknown): string {
+	if (!(erro instanceof ErroDaApi)) return GENERICA
+	switch (erro.codigo) {
+		case 'EMAIL_JA_CADASTRADO':
+			return erro.detalhes.ativo === 'false'
+				? 'Este e-mail é de alguém desativado. Reative a pessoa na aba Desativados.'
+				: 'Este e-mail já é de alguém da equipe.'
+		case 'EMAIL_DO_CONVITE_FALHOU':
+			return 'O convite foi criado, mas o e-mail não saiu. Use "Reenviar convite" na linha dele.'
+		case 'EMAIL_JA_CONVIDADO':
+			return 'Este e-mail já tem convite esperando. Use "Reenviar convite" na linha dele.'
+		case 'CONVITE_JA_UTILIZADO':
+			return 'Este convite já foi aceito.'
+		case 'CONVITE_NAO_ENCONTRADO':
+			return 'Este convite não existe mais.'
+		default:
+			return GENERICA
+	}
+}

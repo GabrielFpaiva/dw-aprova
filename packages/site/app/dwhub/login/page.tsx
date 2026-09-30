@@ -26,7 +26,7 @@ const MENSAGENS_ERRO: Partial<Record<AuthErrors, string>> = {
 	EMAIL_NAO_CONFIRMADO: 'Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada.',
 	MUITAS_TENTATIVAS: 'Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.',
 	MFA_NAO_CONFIGURADO:
-		'Sua conta ainda não concluiu a verificação em duas etapas. Abra o link de convite que você recebeu por e-mail para terminar a configuração, ou peça ajuda ao Dono.',
+		'Sua conta ainda não concluiu a verificação em duas etapas. Abra o link de convite que você recebeu por e-mail para terminar a configuração, ou peça ajuda ao Gerente.',
 	ERRO_DESCONHECIDO: 'Não foi possível entrar agora. Tente novamente em instantes.',
 }
 
@@ -80,7 +80,7 @@ export default function LoginPage() {
 			<div>
 				<div className="dwhub-login-copy">
 					<h1>Entrar no DW Hub</h1>
-					<p>Use o e-mail corporativo cadastrado pelo Dono.</p>
+					<p>Use o e-mail corporativo cadastrado pelo Gerente.</p>
 				</div>
 
 				<form className="dwhub-login-form" onSubmit={aoSubmeter} noValidate>
@@ -141,7 +141,7 @@ export default function LoginPage() {
 					</Button>
 				</form>
 
-				<p className="dwhub-login-rodape">Não tem acesso? Peça um convite ao Dono da sua imobiliária.</p>
+				<p className="dwhub-login-rodape">Não tem acesso? Peça um convite ao Gerente da sua imobiliária.</p>
 			</div>
 		</AuthLayout>
 	)

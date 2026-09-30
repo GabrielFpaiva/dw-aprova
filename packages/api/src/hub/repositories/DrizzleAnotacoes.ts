@@ -5,7 +5,7 @@ import type { AnotacaoLida } from './LeiturasDoHub'
 /**
  * As anotações da linha do tempo de uma negociação (task 67), da mais antiga para a mais nova, com o
  * nome de quem escreveu. É a leitura que as três linhas do tempo compartilham — a B08 do corretor, a
- * A06 do Dono e a C02 do correspondente —, e quem a chama já conferiu o alcance.
+ * A06 do Gerente e a C02 do correspondente —, e quem a chama já conferiu o alcance.
  */
 export async function anotacoesDaNegociacao(negociacaoId: string): Promise<AnotacaoLida[]> {
 	const { rows } = await db.execute<{

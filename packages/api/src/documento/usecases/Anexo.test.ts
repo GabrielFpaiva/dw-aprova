@@ -25,8 +25,8 @@ const INTERESSE = '4a7b1c2d-8e3f-4a5b-9c6d-7e8f9a0b1c2d'
 
 const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const intruso = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
-/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 const entrada = (tipo = TipoDocumento.COMPROVANTE_RESIDENCIA) => ({
 	tipo,
@@ -249,9 +249,9 @@ describe('anexo de documento', () => {
 		expect((error as BaseError).code).toBe('DOCUMENTO_NAO_ENCONTRADO')
 	})
 
-	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-	it('o Dono não inicia anexo', async () => {
-		const { error } = await tryCatchAsync(() => iniciar(dono))
+	/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+	it('o Gerente não inicia anexo', async () => {
+		const { error } = await tryCatchAsync(() => iniciar(gerente))
 		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})
 

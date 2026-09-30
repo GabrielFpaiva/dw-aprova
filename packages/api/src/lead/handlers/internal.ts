@@ -5,7 +5,6 @@ import {
 	LiberarContinuacao,
 	ListarLeads,
 	RegistrarContato,
-	TentarCreditoDoLead,
 } from '@lead/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
 
@@ -48,13 +47,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 			MOTIVO_OBRIGATORIO: 422,
 			TRANSICAO_INVALIDA: 409,
 			JORNADA_NAO_ENCONTRADA: 409,
-			/** Cliente em `CPF_INFORMADO` cuja consulta ainda não esgotou: a reconsulta pode responder. */
-			JORNADA_NAO_BLOQUEADA: 409,
 		},
-	})
-	/** O "Tentar de novo" da B02 (task 18): a análise de crédito que ficou sem resposta. */
-	rota.post('/leads/:id/credito', TentarCreditoDoLead, {
-		erros: { ...NAO_ENCONTRADO, CONSULTA_NAO_PENDENTE: 409, BUREAU_NAO_CONFIGURADO: 409 },
 	})
 	rota.post('/leads/:id/encerramento', EncerrarSemPossibilidade, {
 		erros: { ...NAO_ENCONTRADO, TRANSICAO_INVALIDA: 409 },

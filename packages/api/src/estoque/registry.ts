@@ -21,6 +21,7 @@ import {
 	ObterHistoricoDaUnidade,
 	OcultarEmpreendimento,
 	PublicarEmpreendimento,
+	VitrineDeEmpreendimentos,
 } from './usecases'
 
 const usecases = [
@@ -37,6 +38,7 @@ const usecases = [
 	BloquearUnidade,
 	LiberarUnidade,
 	ObterHistoricoDaUnidade,
+	VitrineDeEmpreendimentos,
 ].map(instance => ({ token: instance, instance }))
 export const INSTANCE_REGISTRY: InstanceRegistry = {
 	mock: [

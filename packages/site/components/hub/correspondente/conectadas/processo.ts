@@ -11,7 +11,8 @@ type EtapaDaLinha = Exclude<EtapaBancaria, 'INCONFORME' | 'CANCELADO' | 'AGUARDA
 
 /**
  * O que `GET /hub/correspondente/processos/:id` devolve (ProcessoDoCorrespondenteOutputSchema, na
- * API). Uma leitura só serve a C02, a C04 e a C05: as três são o mesmo processo.
+ * API). Uma leitura só serve a C02, a C04 e a C05: as três são o mesmo processo. O corretor lê a C04
+ * por outra rota (`caminhoDaSimulacaoDoCorretor`, task 66).
  */
 export interface ProcessoLido {
 	processo: {
