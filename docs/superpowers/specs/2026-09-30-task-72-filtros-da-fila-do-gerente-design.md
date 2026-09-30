@@ -104,6 +104,14 @@ selos do crédito na coluna de etapa.
 - `aListaEAFila` exige também as linhas lidas iguais à contagem `TODOS`: a lista cortada em 50 não é a fila.
 - O painel do financiamento da B08 (`financiamentoEPendencia`) ordena por `ORDEM_DO_PROCESSO_QUE_CONTA`.
 
+Terceiro review, fica como está: a conferência do responsável esperado trava o lead, e não o cliente. A
+transferência de carteira (`TransferirCarteira`, `DesativarUsuario`) muda `cliente.corretor_id` sem travar
+o lead; se ela e um envio correm juntas, o envio sai com a premissa "sem corretor" e o lead fica com o
+corretor que o Gerente escolheu. A janela é de milissegundos, o resultado é o que o Gerente queria, e o
+`JA_E_O_RESPONSAVEL` já tinha a mesma janela. Fechá-la pede travar o cliente (`FOR SHARE`) antes do lead.
+Os dois outros leitores do "processo mais recente" (`documentoEmRevisao` do correspondente e a situação do
+titular) respondem outra pergunta e não seguem `ORDEM_DO_PROCESSO_QUE_CONTA`.
+
 ## Deploy
 
 Sem migration. **Site antes da API**: sem `recorte`, nenhum filtro novo aparece; sem `credito`, o selo

@@ -159,7 +159,8 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **A régua compartilhada que um leitor não usa.** Quando a ordem de "qual registro conta" vira constante
   (`ORDEM_DO_PROCESSO_QUE_CONTA`, com o desempate pelo id), procure **todo** leitor da mesma regra, não só
   os dois do achado: o `order by ... limit 1` escrito à mão no terceiro volta a escolher como o Postgres
-  quiser no empate, e o painel discorda da situação na mesma tela. `grep` pela ordem antiga. *Segundo
+  quiser no empate, e o painel discorda da situação na mesma tela. `grep` pela ordem antiga nos
+  leitores da mesma regra (o "mais recente" de outra pergunta não precisa dela). *Segundo
   review da #192, `financiamentoEPendencia` da B08.*
 - **Limite técnico no lugar do limite vigente.** Valor configurável pelo Dono (G05,
   `RegrasOperacionais`) vale sobre o teto fixo do código. A API aceitava, o storage recusava

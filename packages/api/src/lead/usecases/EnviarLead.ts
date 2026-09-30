@@ -81,6 +81,9 @@ export class EnviarLead extends Handler<typeof EnviarLeadInputSchema, typeof Env
 			/**
 			 * Conferido depois das travas e antes de `JA_E_O_RESPONSAVEL`: enviar ao corretor que virou o
 			 * responsável enquanto o diálogo estava aberto é a mesma tela velha, e é ela que a recusa diz.
+			 * A trava é a do lead: pega o aceite (que a trava) e a troca do responsável da captura, mas não a
+			 * transferência de carteira, que muda `cliente.corretor_id` sem travar o lead (terceiro review da
+			 * #192). Nessa janela de milissegundos o envio sai; o lead acaba com quem o Gerente escolheu.
 			 */
 			if (input.responsavelEsperadoId !== undefined && input.responsavelEsperadoId !== responsavel)
 				throw new BaseError<ApplicationErrors>('RESPONSAVEL_MUDOU')
