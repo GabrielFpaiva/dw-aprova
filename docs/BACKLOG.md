@@ -214,7 +214,7 @@ marcada como absorvida pela 63.
 | 62 | D · lead como porta de entrada | [Hub · Triagem do lead e delegação ao correspondente](https://app.clickup.com/t/86e3gk40y) | 60 |
 | 63 | E · atribuição | [API + Hub · Atribuir lead ao corretor com aceite em 5 min](https://app.clickup.com/t/86e3gk41d) | 60 (absorve a 51) |
 | 64 | E · atribuição | [Hub · Convite de corretor com CRECI, WhatsApp e CPF](https://app.clickup.com/t/86e3gk41q) | — |
-| 65 | F · jornada | [API + Hub · Análise de crédito como etapa do processo](https://app.clickup.com/t/86e3gk467) | 59 |
+| 65 | F · jornada | [API + Hub · Análise de crédito como etapa do processo](https://app.clickup.com/t/86e3gk467) · [spec](superpowers/specs/2026-09-30-task-65-analise-de-credito-design.md) | 59 (migration 0052) |
 | 66 | F · jornada | [Hub · Simulação pelo corretor](https://app.clickup.com/t/86e3gk46b) · [spec](superpowers/specs/2026-09-30-task-66-simulacao-pelo-corretor-design.md) | ✅ #176 |
 | 67 | F · jornada | [API + Hub · Etapas personalizadas na linha do tempo](https://app.clickup.com/t/86e3gk46z) · [spec](superpowers/specs/2026-09-30-task-67-etapas-personalizadas-design.md) | — (migration 0049) |
 | 68 | G · financeiro | [API · Módulo financeiro e papel `FINANCEIRO`](https://app.clickup.com/t/86e3gk47g) | 59 |
