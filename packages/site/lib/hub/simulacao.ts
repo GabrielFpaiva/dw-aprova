@@ -326,10 +326,20 @@ export function mensagemDoErroAoSalvar(
 	return doCorretor ?? ERRO_AO_SALVAR[erro.codigo] ?? NAO_SALVOU
 }
 
-/** Os erros do anexo (passos 1 a 3), na aba "Anexar PDF da Caixa". */
-export function mensagemDoErroDoPdf(erro: unknown): string {
+/**
+ * Os erros do anexo (passos 1 a 3), na aba "Anexar PDF da Caixa". O processo que saiu do alcance
+ * (404) e a negociação encerrada (409) não se resolvem tentando de novo: levam o texto do "Salvar",
+ * o de quem simula (review da task 66).
+ */
+export function mensagemDoErroDoPdf(
+	erro: unknown,
+	pelo: 'CORRESPONDENTE' | 'CORRETOR' = 'CORRESPONDENTE',
+): string {
 	if (!(erro instanceof ErroDaApi)) return 'Não foi possível ler o PDF. Tente de novo.'
 	switch (erro.codigo) {
+		case 'PROCESSO_NAO_ENCONTRADO':
+		case 'NEGOCIACAO_ENCERRADA':
+			return mensagemDoErroAoSalvar(erro, pelo)
 		case 'PDF_NAO_RECONHECIDO':
 			return 'Este PDF não é a simulação do simulador do banco.'
 		case 'PDF_INVALIDO':
@@ -400,4 +410,29 @@ export function entregarArquivo(
 	const arquivo = input.files?.[0]
 	input.value = ''
 	if (arquivo) aoEscolher?.(arquivo)
+}
+
+/**
+ * A C04 do processo. `volta` é a tela do corretor de onde ele veio (a B16, com a negociação embutida),
+ * e vai na URL; sem ela, a C04 volta ao lugar de sempre (task 66).
+ */
+export function caminhoDaSimulacao(processoId: string, volta?: string): string {
+	const c04 = `/dwhub/financiamentos/${processoId}/simulacao`
+	return volta ? `${c04}?volta=${encodeURIComponent(volta)}` : c04
+}
+
+/**
+ * As telas do corretor de onde ele abre a C04: a B08 (negociação) e a B16 (cliente). A volta lida da
+ * URL só vale se for uma delas, inteira (sem query, sem outro segmento): qualquer outra coisa seria
+ * redirecionamento aberto, e cai na B08.
+ */
+const VOLTAS_DO_CORRETOR: readonly RegExp[] = [
+	/^\/dwhub\/negociacoes\/[0-9a-fA-F-]+$/,
+	/^\/dwhub\/clientes\/[0-9a-fA-F-]+$/,
+]
+
+export function voltaDaSimulacaoDoCorretor(volta: string | null | undefined, negociacaoId: string): string {
+	return volta && VOLTAS_DO_CORRETOR.some(permitida => permitida.test(volta))
+		? volta
+		: `/dwhub/negociacoes/${negociacaoId}`
 }

@@ -762,7 +762,6 @@ const MOTIVO_DA_UNIDADE: Record<string, string> = {
 	BLOQUEADA: 'Bloqueada',
 }
 
-/** O recorte da B08: negociação fora da carteira responde o mesmo que negociação que não existe. */
 /**
  * O que a B08 e a C04 do corretor oferecem (task 66, decisão 8 da reunião de 29/09): "Cadastrar
  * simulação" pela regra que o `RegistrarSimulacao` cobra — o processo antes do aceite
@@ -823,6 +822,7 @@ export async function simulacaoDoCorretor(
 	}
 }
 
+/** O recorte da B08: negociação fora da carteira responde o mesmo que negociação que não existe. */
 export async function negociacaoEhDele(corretorId: string, id: string): Promise<boolean> {
 	const { rows } = await db.execute<{ um: number }>(sql`
 		select 1 as um from negociacao where id = ${id} and corretor_id = ${corretorId}

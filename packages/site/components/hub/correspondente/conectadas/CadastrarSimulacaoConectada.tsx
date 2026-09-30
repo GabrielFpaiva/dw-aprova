@@ -18,6 +18,7 @@ import {
 	mensagemDoErroDoPdf,
 	obrigatoriosQueFaltaram,
 	rotuloDoCampo,
+	voltaDaSimulacaoDoCorretor,
 } from '@/lib/hub/simulacao'
 import { useAvisar } from '../../AvisoDoHub'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -40,8 +41,14 @@ type LeituraDaC04 = Pick<ProcessoLido, 'limiteDeArquivoMb' | 'simulacoes'> & {
 
 /** A chave da leitura do corretor; a do correspondente é `caminhoDoProcesso`. */
 export const caminhoDaSimulacaoDoCorretor = (id: string) => `/hub/corretor/processos/${id}/simulacao`
-/** A B08 que o corretor vê ao voltar: a chave do `useLeitura` dela, relida antes de ir. */
-const caminhoDaNegociacaoDoCorretor = (id: string) => `/hub/corretor/negociacoes/${id}`
+/**
+ * As leituras da tela à qual o corretor volta, relidas antes de ir: a B08 (também embutida na B16) e,
+ * voltando à B16, o detalhe do cliente.
+ */
+function leiturasDaVolta(negociacaoId: string, volta: string): string[] {
+	const cliente = volta.match(/^\/dwhub\/clientes\/([^/?]+)$/)?.[1]
+	return [`/hub/corretor/negociacoes/${negociacaoId}`, ...(cliente ? [`/hub/admin/clientes/${cliente}`] : [])]
+}
 
 /**
  * C04 ligada à API, nos passos da spec da simulação por PDF (§3), pelo correspondente ou, desde a task
@@ -62,10 +69,13 @@ export function CadastrarSimulacaoConectada({
 	id,
 	iniciais,
 	pelo = 'CORRESPONDENTE',
+	volta,
 }: {
 	id: string
 	iniciais: string
 	pelo?: 'CORRESPONDENTE' | 'CORRETOR'
+	/** De onde o corretor veio (`?volta=`), conferido por `voltaDaSimulacaoDoCorretor`; sem ela, a B08. */
+	volta?: string | null
 }) {
 	const doCorretor = pelo === 'CORRETOR'
 	const leitura = useLeitura<LeituraDaC04>(
@@ -105,15 +115,17 @@ export function CadastrarSimulacaoConectada({
 
 	const l = leitura.dados
 	const negociacaoId = l.processo.negociacaoId
-	/** A volta: a C02 do correspondente, ou a B08 da negociação do corretor. */
+	/** A volta: a C02 do correspondente, ou a tela do corretor de onde ele veio (a B08, sem `volta`). */
 	const destino =
-		doCorretor && negociacaoId ? `/dwhub/negociacoes/${negociacaoId}` : `/dwhub/financiamentos/${id}`
+		doCorretor && negociacaoId
+			? voltaDaSimulacaoDoCorretor(volta, negociacaoId)
+			: `/dwhub/financiamentos/${id}`
 	/**
 	 * Salvo, relê o destino antes de ir. A C02 é a mesma leitura desta tela; a B08 do corretor é outra,
 	 * e sem reler abriria com o painel de antes da simulação.
 	 */
 	const irAoDestino = async () => {
-		if (doCorretor && negociacaoId) await relerLeituras([caminhoDaNegociacaoDoCorretor(negociacaoId)])
+		if (doCorretor && negociacaoId) await relerLeituras(leiturasDaVolta(negociacaoId, destino))
 		else await leitura.recarregar()
 		navegar(destino)
 		avisar(SIMULACAO_SALVA)
@@ -163,7 +175,7 @@ export function CadastrarSimulacaoConectada({
 			})
 			setAba('DADOS')
 		} catch (falha) {
-			setAnexo({ fase: 'erro', arquivo: arquivo.name, mensagem: mensagemDoErroDoPdf(falha) })
+			setAnexo({ fase: 'erro', arquivo: arquivo.name, mensagem: mensagemDoErroDoPdf(falha, pelo) })
 		}
 	}
 

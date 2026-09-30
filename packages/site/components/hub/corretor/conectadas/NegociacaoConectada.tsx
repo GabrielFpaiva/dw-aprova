@@ -9,7 +9,12 @@ import { mensagemDoErro, mensagemDoErroDaEntrega } from '@/lib/hub/errosDaNegoci
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { diaMes, dinheiro, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
-import { nomeDoPdfDaSimulacao, type SimulacaoNoPainel, simulacaoPronta } from '@/lib/hub/simulacao'
+import {
+	caminhoDaSimulacao,
+	nomeDoPdfDaSimulacao,
+	type SimulacaoNoPainel,
+	simulacaoPronta,
+} from '@/lib/hub/simulacao'
 import { useAcao } from '@/lib/hub/useAcao'
 import { AvisoFlutuante } from '../../AvisoFlutuante'
 import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from '../../DialogosDaNegociacao'
@@ -450,7 +455,14 @@ export function NegociacaoDoCorretorConectada({
 					: null
 			}
 			aoCadastrarSimulacao={() =>
-				financiamento && navegar(`/dwhub/financiamentos/${financiamento.processoId}/simulacao`)
+				financiamento &&
+				// embutida na B16, a C04 volta ao cliente; na página, à B08
+				navegar(
+					caminhoDaSimulacao(
+						financiamento.processoId,
+						embutido ? `/dwhub/clientes/${negociacao.clienteId}` : undefined,
+					),
+				)
 			}
 			aoAceitarSimulacao={() =>
 				financiamento && agirNoFinanciamento(`/processos-caixa/${financiamento.processoId}/aceite`)

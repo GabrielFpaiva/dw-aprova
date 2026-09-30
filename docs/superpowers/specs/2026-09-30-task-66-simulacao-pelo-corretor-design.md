@@ -42,7 +42,11 @@ do correspondente. A análise de crédito (task 65) continua fora do alcance del
    corretor (`AREAS_DO_CORRETOR`, Clientes ativo, também no esqueleto e no erro), e "Salvar" e
    "Cancelar" voltam à B08 dele, relida antes de ir. Os erros do "Salvar" que mandam a um lugar o
    mandam aos dele (a negociação, os clientes), não à lista de financiamentos que ele não tem. O
-   correspondente segue como estava.
+   correspondente segue como estava. Aberta da B16 (a negociação embutida no cliente), a C04 leva
+   `?volta=/dwhub/clientes/:id` e volta ao cliente; a volta só vale se for a B08 ou a B16 (sem isso,
+   seria redirecionamento aberto) e cai na B08. A leitura da C04 do corretor relê sozinha, como a C02.
+   Os erros do anexo que tentar de novo não resolve (processo fora do alcance, negociação encerrada)
+   dizem isso, com o texto do papel.
 6. **Aviso.** A "Simulação pronta" vai ao corretor da negociação; registrada por ele mesmo, ninguém é
    avisado (a derivação tira o autor).
 

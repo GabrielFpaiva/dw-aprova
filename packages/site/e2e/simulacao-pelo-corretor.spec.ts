@@ -102,6 +102,39 @@ function leituraDaB08(estado: Estado) {
 	}
 }
 
+/** O que `GET /hub/admin/clientes/:id` devolve ao corretor da carteira (B16), com a negociação embutida. */
+function leituraDaB16() {
+	return {
+		cliente: {
+			id: CLIENTE,
+			nome: 'Ana Paula Santos',
+			cpf: '123.456.789-09',
+			telefone: '(83) 99999-4821',
+			telefoneParaContato: '83999994821',
+			desdeEm: '2026-08-12T12:00:00.000Z',
+			etapa: 'FINANCIAMENTO',
+		},
+		contagem: { interesses: 1, documentos: 6, visitas: 1, historico: 12 },
+		jornada: [],
+		responsaveis: [
+			{ papel: 'CORRETOR', nome: 'Marcos Silva' },
+			{ papel: 'CORRESPONDENTE', nome: 'Rodrigo Caldas' },
+		],
+		unidade: {
+			empreendimentoId: 'e1',
+			empreendimento: 'Reserva do Vale',
+			bloco: 'T2',
+			numero: '704',
+			andar: 7,
+			quartos: 2,
+			metragem: '58.00',
+			valor: '342000.00',
+			estado: 'RESERVADA',
+		},
+		negociacaoId: NEGOCIACAO,
+	}
+}
+
 /** `GET /hub/corretor/processos/:id/simulacao`: o recorte da C02 que a C04 usa, e a negociação. */
 function leituraDaC04() {
 	return {
@@ -125,10 +158,11 @@ interface Estado {
 	salvas: number
 	corpos: unknown[]
 	leiturasDaB08: number
+	leiturasDaB16: number
 }
 
 async function montarApi(page: Page, inicial: Pick<Estado, 'etapa' | 'acoes'>) {
-	const estado: Estado = { ...inicial, salvas: 0, corpos: [], leiturasDaB08: 0 }
+	const estado: Estado = { ...inicial, salvas: 0, corpos: [], leiturasDaB08: 0, leiturasDaB16: 0 }
 	// o pega-tudo vem primeiro: no Playwright, a rota registrada por último tem precedência
 	await page.route(new RegExp(`^${API}/`), route => json(route, { error: 'NAO_MOCKADO' }, 500))
 	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
@@ -142,6 +176,10 @@ async function montarApi(page: Page, inicial: Pick<Estado, 'etapa' | 'acoes'>) {
 			return json(route, leituraDaB08(estado))
 		}
 		if (caminho === `/hub/corretor/processos/${PROCESSO}/simulacao`) return json(route, leituraDaC04())
+		if (caminho === `/hub/admin/clientes/${CLIENTE}`) {
+			estado.leiturasDaB16++
+			return json(route, leituraDaB16())
+		}
 		if (caminho === `/processos-caixa/${PROCESSO}/simulacoes/pdf` && req.method() === 'POST')
 			return json(
 				route,
@@ -167,12 +205,16 @@ async function montarApi(page: Page, inicial: Pick<Estado, 'etapa' | 'acoes'>) {
 	return estado
 }
 
-async function entrarNaB08(page: Page) {
+async function entrar(page: Page) {
 	await page.goto('/dwhub/login')
 	await page.getByLabel('E-mail').fill('marcos@dwaprova.com.br')
 	await page.getByLabel('Senha').fill('senha-correta-123')
 	await page.getByRole('button', { name: /^Entrar$/ }).click()
 	await expect(page).toHaveURL(/\/dwhub$/, { timeout: COMPILACAO })
+}
+
+async function entrarNaB08(page: Page) {
+	await entrar(page)
 	await page.goto(`/dwhub/negociacoes/${NEGOCIACAO}`)
 	await expect(page.getByText('Rodrigo Caldas').first()).toBeVisible({ timeout: COMPILACAO })
 }
@@ -244,5 +286,45 @@ test.describe('Task 66 · simulação pelo corretor', () => {
 			timeout: COMPILACAO,
 		})
 		await expect(page.getByRole('button', { name: 'Cadastrar simulação' })).toHaveCount(0)
+	})
+
+	/** Review da task 66: aberta da aba Financiamento da B16, a C04 volta ao cliente, e não à B08. */
+	test('da aba Financiamento do cliente (B16), salvar volta ao cliente, relido', async ({ page }) => {
+		const api = await montarApi(page, { etapa: 'DOCUMENTOS_RECEBIDOS', acoes: ['CADASTRAR_SIMULACAO'] })
+		await entrar(page)
+		await page.goto(`/dwhub/clientes/${CLIENTE}`)
+		await page.getByRole('tab', { name: /Financiamento/ }).click({ timeout: COMPILACAO })
+
+		await page.getByRole('button', { name: 'Cadastrar simulação' }).click()
+		await expect(page).toHaveURL(
+			new RegExp(`/dwhub/financiamentos/${PROCESSO}/simulacao\\?volta=%2Fdwhub%2Fclientes%2F${CLIENTE}$`),
+			{ timeout: COMPILACAO },
+		)
+		await page.locator('input[type="file"]').setInputFiles(join(__dirname, 'fixtures', 'simulacao.pdf'))
+		await expect(page.getByRole('tab', { name: 'Dados da simulação' })).toHaveAttribute(
+			'aria-selected',
+			'true',
+		)
+		const antes = api.leiturasDaB16
+		await page.locator('.dwhub-acoes-do-formulario').getByRole('button', { name: 'Salvar simulação' }).click()
+
+		await expect(page).toHaveURL(new RegExp(`/dwhub/clientes/${CLIENTE}$`), { timeout: COMPILACAO })
+		expect(api.salvas).toBe(1)
+		expect(api.leiturasDaB16).toBeGreaterThan(antes)
+	})
+
+	test('uma volta que não é tela do corretor é ignorada: Cancelar leva à B08', async ({ page }) => {
+		await montarApi(page, { etapa: 'SIMULACAO', acoes: ['CADASTRAR_SIMULACAO'] })
+		await entrar(page)
+		await page.goto(
+			`/dwhub/financiamentos/${PROCESSO}/simulacao?volta=${encodeURIComponent('https://evil.example/dwhub')}`,
+		)
+		await expect(page.getByRole('heading', { name: 'Cadastrar simulação' })).toBeVisible({
+			timeout: COMPILACAO,
+		})
+		await page.getByRole('button', { name: 'Cancelar' }).click()
+		await expect(page).toHaveURL(new RegExp(`^http://localhost:\\d+/dwhub/negociacoes/${NEGOCIACAO}$`), {
+			timeout: COMPILACAO,
+		})
 	})
 })

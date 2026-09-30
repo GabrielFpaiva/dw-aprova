@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
 import {
 	CAMPOS_DA_SIMULACAO,
+	caminhoDaSimulacao,
 	corpoDoFormulario,
 	entregarArquivo,
 	erroDoCampo,
@@ -14,6 +15,7 @@ import {
 	PERGUNTAS_DA_SIMULACAO,
 	rotuloDoCampo,
 	simulacaoPronta,
+	voltaDaSimulacaoDoCorretor,
 } from './simulacao'
 
 /** O que `POST /processos-caixa/:id/simulacoes/pdf/leitura` devolveu, com dois campos faltando. */
@@ -262,5 +264,82 @@ describe('hub · C04 · erro ao salvar, pelo corretor', () => {
 		expect(mensagemDoErroAoSalvar(new ErroDaApi(404, 'PROCESSO_NAO_ENCONTRADO'))).toBe(
 			'Este processo não está mais com você. Volte para a lista de financiamentos.',
 		)
+	})
+})
+
+/**
+ * Review da task 66: o processo que saiu da carteira (404) ou a negociação encerrada (409) no anexo
+ * caíam no "Tente de novo", e tentar de novo nunca dá certo. O texto é o do "Salvar", de cada papel.
+ */
+describe('hub · C04 · erro no anexo que não se resolve tentando de novo', () => {
+	const pdf = (codigo: string, status: number, pelo?: 'CORRESPONDENTE' | 'CORRETOR') =>
+		mensagemDoErroDoPdf(new ErroDaApi(status, codigo), pelo)
+
+	it('processo que não está mais com o correspondente', () => {
+		expect(pdf('PROCESSO_NAO_ENCONTRADO', 404)).toBe(
+			'Este processo não está mais com você. Volte para a lista de financiamentos.',
+		)
+		expect(pdf('PROCESSO_NAO_ENCONTRADO', 404, 'CORRESPONDENTE')).toBe(pdf('PROCESSO_NAO_ENCONTRADO', 404))
+	})
+	it('processo que não é mais da carteira do corretor', () => {
+		expect(pdf('PROCESSO_NAO_ENCONTRADO', 404, 'CORRETOR')).toBe(
+			'Este processo não é mais da sua carteira. Volte para os clientes.',
+		)
+	})
+	it('negociação encerrada, pelo correspondente', () => {
+		expect(pdf('NEGOCIACAO_ENCERRADA', 409)).toBe(
+			'A negociação deste processo foi encerrada: não há mais o que registrar nele.',
+		)
+	})
+	it('negociação encerrada, pelo corretor', () => {
+		expect(pdf('NEGOCIACAO_ENCERRADA', 409, 'CORRETOR')).toBe(
+			'A negociação deste processo foi encerrada: não há mais o que registrar nele.',
+		)
+	})
+	it('o que se resolve tentando de novo continua mandando tentar', () => {
+		expect(pdf('PDF_NAO_ENVIADO', 409, 'CORRETOR')).toBe('O envio do arquivo não terminou. Tente de novo.')
+	})
+})
+
+/**
+ * Review da task 66: o corretor abre a C04 também da B16 (abas Negociação e Financiamento do
+ * cliente), e volta para lá. A volta vem na URL: só vale destino do corretor dentro do Hub, senão é
+ * redirecionamento aberto.
+ */
+describe('hub · C04 · para onde o corretor volta', () => {
+	const NEG = '00000000-0000-4000-8000-0000000000a6'
+	const CLI = '00000000-0000-4000-8000-0000000000c6'
+
+	it('o caminho da C04 leva a volta, codificada; sem ela, só o processo', () => {
+		expect(caminhoDaSimulacao('p1')).toBe('/dwhub/financiamentos/p1/simulacao')
+		expect(caminhoDaSimulacao('p1', `/dwhub/clientes/${CLI}`)).toBe(
+			`/dwhub/financiamentos/p1/simulacao?volta=%2Fdwhub%2Fclientes%2F${CLI}`,
+		)
+	})
+	it('sem volta, a B08 da negociação', () => {
+		expect(voltaDaSimulacaoDoCorretor(null, NEG)).toBe(`/dwhub/negociacoes/${NEG}`)
+		expect(voltaDaSimulacaoDoCorretor('', NEG)).toBe(`/dwhub/negociacoes/${NEG}`)
+	})
+	it('aceita o cliente (B16) e a negociação (B08)', () => {
+		expect(voltaDaSimulacaoDoCorretor(`/dwhub/clientes/${CLI}`, NEG)).toBe(`/dwhub/clientes/${CLI}`)
+		expect(voltaDaSimulacaoDoCorretor(`/dwhub/negociacoes/${NEG}`, NEG)).toBe(`/dwhub/negociacoes/${NEG}`)
+	})
+	it('recusa o que não é destino do corretor no Hub, e cai na B08', () => {
+		for (const volta of [
+			'https://evil.example/dwhub/clientes/x',
+			'//evil.example/dwhub/clientes/x',
+			'/\\evil.example',
+			'javascript:alert(1)',
+			'/dwhub/equipe',
+			'/dwhub/financiamentos/p1',
+			'/dwhub/clientes/../equipe',
+			`/dwhub/clientes/${CLI}?x=1`,
+			`/dwhub/clientes/${CLI}/documentos`,
+			'/login',
+		])
+			expect({ volta, destino: voltaDaSimulacaoDoCorretor(volta, NEG) }).toEqual({
+				volta,
+				destino: `/dwhub/negociacoes/${NEG}`,
+			})
 	})
 })
