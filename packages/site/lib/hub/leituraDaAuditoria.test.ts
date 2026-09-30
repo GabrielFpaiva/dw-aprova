@@ -234,4 +234,9 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 			perfil: null,
 		})
 	})
+
+	/** Review do Codex na #173: "FGTS" virava "fGTS". Sigla inteira fica como está. */
+	it('o nome do documento que é só sigla fica em maiúsculas', () => {
+		expect(alvoDoEvento(evento('baixar_documento', { tipo: 'FGTS' }, 'Ana Paula'))).toBe('Ana Paula · FGTS')
+	})
 })

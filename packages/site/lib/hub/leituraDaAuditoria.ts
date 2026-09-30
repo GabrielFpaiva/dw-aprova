@@ -11,7 +11,9 @@ import type { TipoEventoAuditoria } from '@/components/hub/ListaDeEventos'
 import { PAPEL_LEGIVEL, papelLegivel } from '@/lib/papeis'
 import { dinheiro } from './formatar'
 
-const inicialMinuscula = (texto: string) => texto.charAt(0).toLowerCase() + texto.slice(1)
+/** Só a inicial desce; o nome que começa por sigla ("FGTS") fica como está. */
+const inicialMinuscula = (texto: string) =>
+	/^\p{Lu}{2}/u.test(texto) ? texto : texto.charAt(0).toLowerCase() + texto.slice(1)
 
 /**
  * Como cada ação auditada se lê na tela — na A12 e nas abas Histórico do cliente (D05, B16) e da
