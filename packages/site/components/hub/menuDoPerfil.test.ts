@@ -6,6 +6,7 @@ describe('hub · menu do perfil por papel', () => {
 		expect(itensDoMenuDePerfil('GERENTE').map(i => [i.rotulo, i.href])).toEqual([
 			['Auditoria', '/dwhub/auditoria'],
 			['Financeiro', '/dwhub/financeiro'],
+			['Metas e desempenho', '/dwhub/desempenho'],
 			['Configurações', '/dwhub/regras'],
 			['Pedidos do titular', '/dwhub/pedidos-do-titular'],
 			['Alertas por e-mail', '/dwhub/alertas'],
