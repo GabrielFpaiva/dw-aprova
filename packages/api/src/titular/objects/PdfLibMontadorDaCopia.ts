@@ -54,6 +54,15 @@ const ORIGEM_DO_LEAD: Record<string, string> = {
 	OUTRO: 'Outro',
 }
 
+/** A triagem do lead (`TriagemDoLead`, task 62), com os rótulos da A02. */
+const TRIAGEM_DO_LEAD: Record<string, string> = {
+	NOME_LIMPO: 'Nome limpo',
+	NOME_SUJO: 'Nome sujo',
+	NOME_LIMPAVEL: 'Nome limpável',
+	CARTA_COM_OUTRO_CORRESPONDENTE: 'Carta com outro correspondente',
+	OUTRO: 'Outro',
+}
+
 /** O estado civil declarado (`EstadoCivil`), com os rótulos da A14. */
 const ESTADO_CIVIL: Record<string, string> = {
 	SOLTEIRO: 'Solteiro(a)',
@@ -151,6 +160,8 @@ function secoes(d: DadosDoTitular): Secao[] {
 					par('Campanha', l.campanha),
 					par('Anúncio', l.anuncio),
 					par('Link de chegada', l.link),
+					par('Triagem', l.triagem && (TRIAGEM_DO_LEAD[l.triagem] ?? porExtenso(l.triagem))),
+					par('Sobre a triagem', l.triagemDescricao),
 				]),
 			),
 		},

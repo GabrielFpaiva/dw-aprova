@@ -379,6 +379,13 @@
       "when": 1790746616313,
       "tag": "0053_financeiro",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1790746700000,
+      "tag": "0054_triagem_do_lead",
+      "breakpoints": true
     }
   ]
 }

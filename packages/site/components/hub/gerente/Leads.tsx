@@ -2,9 +2,11 @@ import { AlarmClock, PhoneCall, UserRoundCheck, Users, UsersRound } from 'lucide
 import Link from 'next/link'
 import type { EstadoNaFilaDoGerente } from '@/lib/hub/leadsDoGerente'
 import { Abas } from '../Abas'
+import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
+import { LinkDeAcao } from '../LinkDeAcao'
 import { Painel } from '../Painel'
 import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
@@ -45,8 +47,6 @@ export interface LeadNaFilaDoGerente {
 	href: string | null
 	/** Já mascarado: "•••.318.•••-••" */
 	cpf: string
-	/** "Restrição no CPF"; travessão enquanto o domínio não guarda o motivo. */
-	motivo: string
 	/** O corretor dono da carteira; travessão sem corretor. */
 	corretor: string
 	/** "2 d" */
@@ -56,6 +56,24 @@ export interface LeadNaFilaDoGerente {
 	vencendoOPrazo: boolean
 	/** De onde veio, já com o rótulo ("Instagram"); o lead do app e o antigo não têm. */
 	origem?: string | null
+	/**
+	 * O WhatsApp, só dígitos (task 62). A linha do lead sem cliente (a captura) o mostra junto do nome: ali
+	 * não há A04 para abrir, e é por ele que a triagem acontece.
+	 */
+	whatsapp?: string | null
+	/** A triagem gravada (task 62), com o rótulo e o tom; nula enquanto ninguém triou. */
+	triagem?: { rotulo: string; tom: TomSelo; descricao: string | null } | null
+	/** O correspondente com quem a triagem está; nulo quando está com o Gerente. */
+	delegadaA?: string | null
+}
+
+/** O que a coluna TRIAGEM faz (task 62). Sem ela (a API de antes da 0054), a coluna não tem ação. */
+export interface AcoesDaTriagem {
+	aoTriar: (id: string) => void
+	aoDelegar: (id: string) => void
+	aoRetomar: (id: string) => void
+	/** O id do lead cujo "Retomar" está em andamento: o anel gira no link dele. */
+	retomando?: string | null
 }
 
 export interface LeadsParaRecuperarProps {
@@ -79,11 +97,15 @@ export interface LeadsParaRecuperarProps {
 	/** Recebe o id do corretor; vazio é todos. */
 	aoFiltrarCorretor?: (id: string) => void
 	aoBuscar?: (texto: string) => void
+	/** Triar, delegar e retomar (task 62); sem elas, a coluna só mostra a triagem. */
+	triagem?: AcoesDaTriagem
 }
 
 /**
- * A02 · Leads para recuperar, do Gerente (lQNyh; task 53). A fila da imobiliária inteira, só leitura: sem
- * "Registrar contato" nem "Liberar", que são do corretor na B02 (decisão 11). A linha abre o cliente.
+ * A02 · Leads para recuperar, do Gerente (lQNyh; task 53). A fila da imobiliária inteira: "Registrar
+ * contato" e "Liberar" são do corretor na B02 (decisão 11); a triagem é do Gerente (task 62), na coluna
+ * que era o "Motivo do bloqueio" — sem fonte desde que o Serasa saiu do fluxo (task 58). A linha abre o
+ * cliente.
  */
 export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 	const { contagem } = props
@@ -145,7 +167,7 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 					colunas={[
 						{ rotulo: 'LEAD', destaque: true },
 						{ rotulo: 'CPF', largura: 150 },
-						{ rotulo: 'MOTIVO DO BLOQUEIO', largura: 230 },
+						{ rotulo: 'TRIAGEM', largura: 230 },
 						{ rotulo: 'CORRETOR', largura: 150 },
 						{ rotulo: 'ESPERA', largura: 90, alinhar: 'right' },
 						{ rotulo: 'STATUS', largura: 170 },
@@ -166,7 +188,7 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 								<NomeDoLead key="nome" lead={lead} />
 							),
 							lead.cpf,
-							lead.motivo,
+							<CelulaDaTriagem key="triagem" lead={lead} acoes={props.triagem} />,
 							lead.corretor,
 							lead.vencendoOPrazo ? (
 								<span key="espera" className="dwhub-espera-vencida">
@@ -193,13 +215,53 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 	)
 }
 
-/** O nome com o link da A04; sem cliente (o lead da captura), só o nome. */
+/**
+ * O nome com o link da A04; sem cliente (o lead da captura), o nome e o WhatsApp que a pessoa deixou
+ * (task 62): é o contato de quem tria.
+ */
 function NomeDoLead({ lead }: { lead: LeadNaFilaDoGerente }) {
-	return lead.href ? (
-		<Link className="dwhub-celula-link" href={lead.href}>
-			{lead.nome}
-		</Link>
-	) : (
-		<span>{lead.nome}</span>
+	if (lead.href)
+		return (
+			<Link className="dwhub-celula-link" href={lead.href}>
+				{lead.nome}
+			</Link>
+		)
+	return (
+		<span className="dwhub-lead-com-origem">
+			<span>{lead.nome}</span>
+			{lead.whatsapp ? <BotaoWhatsApp telefone={lead.whatsapp} forma="link" /> : null}
+		</span>
+	)
+}
+
+/**
+ * A triagem da linha (task 62): o selo do resultado (a descrição no `title`), com quem ela está, e as
+ * ações. "Retomar" só com a delegação viva; "Delegar" sem ela — e troca de correspondente pelo "Triar"
+ * de quem recebeu, ou retomando antes.
+ */
+function CelulaDaTriagem({ lead, acoes }: { lead: LeadNaFilaDoGerente; acoes?: AcoesDaTriagem }) {
+	return (
+		<span className="dwhub-triagem" data-slot="triagem-do-lead">
+			{lead.triagem ? (
+				<span title={lead.triagem.descricao ?? undefined}>
+					<Selo tom={lead.triagem.tom}>{lead.triagem.rotulo}</Selo>
+				</span>
+			) : (
+				<span className="dwhub-triagem-vazia">Não triado</span>
+			)}
+			{lead.delegadaA ? <span className="dwhub-triagem-vazia">com {lead.delegadaA}</span> : null}
+			{acoes ? (
+				<span className="dwhub-tabela-acoes">
+					<LinkDeAcao aoClicar={() => acoes.aoTriar(lead.id)}>Triar</LinkDeAcao>
+					{lead.delegadaA ? (
+						<LinkDeAcao carregando={acoes.retomando === lead.id} aoClicar={() => acoes.aoRetomar(lead.id)}>
+							Retomar
+						</LinkDeAcao>
+					) : (
+						<LinkDeAcao aoClicar={() => acoes.aoDelegar(lead.id)}>Delegar</LinkDeAcao>
+					)}
+				</span>
+			) : null}
+		</span>
 	)
 }

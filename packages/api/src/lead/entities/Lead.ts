@@ -1,4 +1,4 @@
-import { EstadoLead, type OrigemDoLead } from '@lead/enums'
+import { EstadoLead, type OrigemDoLead, TriagemDoLead } from '@lead/enums'
 import type { DomainErrors } from '@lead/errors'
 import { type DadosDaOrigemComercial, OrigemComercial, textoOuNulo } from '@lead/objects'
 import { AggregateRoot } from '@shared/entities'
@@ -42,6 +42,26 @@ export interface LeadProps extends DadosDaOrigemComercial {
 	observacao?: string | null
 	nome?: string | null
 	telefone?: string | null
+	triagem?: TriagemDoLead | null
+	triagemDescricao?: string | null
+	triadaPor?: string | null
+	triadaEm?: Date | null
+	triagemDelegadaA?: string | null
+	triagemDelegadaEm?: Date | null
+}
+
+/** A triagem gravada (task 62): o resultado, o texto, quem triou e quando. */
+interface TriagemGravada {
+	resultado: TriagemDoLead
+	descricao: string | null
+	por: Id
+	em: Date
+}
+
+/** A delegação viva da triagem a um correspondente (task 62). */
+interface Delegacao {
+	a: Id
+	em: Date
 }
 
 /**
@@ -69,6 +89,8 @@ export class Lead extends AggregateRoot {
 		readonly observacao: string | null,
 		readonly nome: string | null,
 		readonly telefone: string | null,
+		private triagemGravada: TriagemGravada | null = null,
+		private delegacao: Delegacao | null = null,
 	) {
 		super(id)
 	}
@@ -131,6 +153,17 @@ export class Lead extends AggregateRoot {
 			textoOuNulo(props.observacao),
 			textoOuNulo(props.nome),
 			textoOuNulo(props.telefone),
+			props.triagem && props.triadaPor && props.triadaEm
+				? {
+						resultado: props.triagem,
+						descricao: textoOuNulo(props.triagemDescricao),
+						por: new Id(props.triadaPor),
+						em: props.triadaEm,
+					}
+				: null,
+			props.triagemDelegadaA && props.triagemDelegadaEm
+				? { a: new Id(props.triagemDelegadaA), em: props.triagemDelegadaEm }
+				: null,
 		)
 	}
 
@@ -168,6 +201,70 @@ export class Lead extends AggregateRoot {
 
 	get liberadoEm(): Date | null {
 		return this.quando
+	}
+
+	get triagem(): TriagemDoLead | null {
+		return this.triagemGravada?.resultado ?? null
+	}
+
+	get triagemDescricao(): string | null {
+		return this.triagemGravada?.descricao ?? null
+	}
+
+	get triadaPor(): Id | null {
+		return this.triagemGravada?.por ?? null
+	}
+
+	get triadaEm(): Date | null {
+		return this.triagemGravada?.em ?? null
+	}
+
+	/** O correspondente com quem a triagem está agora; nulo quando está com o Gerente. */
+	get triagemDelegadaA(): Id | null {
+		return this.delegacao?.a ?? null
+	}
+
+	get triagemDelegadaEm(): Date | null {
+		return this.delegacao?.em ?? null
+	}
+
+	/**
+	 * A triagem do lead (task 62, decisão 5): o que se apurou do nome da pessoa. Não mexe no estado (a
+	 * triagem é um atributo do lead, não uma etapa) e pode ser refeita: a última vale, e o evento
+	 * `triar_lead` guarda as anteriores. Triar encerra a delegação: o trabalho que ela pedia foi feito.
+	 */
+	triar({
+		triagem,
+		descricao,
+		usuarioId,
+	}: {
+		triagem: TriagemDoLead
+		descricao?: string | null
+		usuarioId: string
+	}): void {
+		const texto = textoOuNulo(descricao)
+		if (triagem === TriagemDoLead.OUTRO && !texto) {
+			throw new BaseError<DomainErrors>('DESCRICAO_OBRIGATORIA')
+		}
+		this.triagemGravada = { resultado: triagem, descricao: texto, por: new Id(usuarioId), em: new Date() }
+		this.delegacao = null
+	}
+
+	/**
+	 * Passa a triagem a um correspondente, que a vê na visão geral dele (C01). Delegar de novo troca o
+	 * correspondente; um lead já triado pode ser delegado para uma segunda opinião.
+	 */
+	delegarTriagem(correspondenteId: string): void {
+		this.delegacao = { a: new Id(correspondenteId), em: new Date() }
+	}
+
+	/**
+	 * O Gerente pega a triagem de volta. Sem delegação (o correspondente já triou, ou outra aba retomou)
+	 * não há o que retomar, e nada é gravado.
+	 */
+	retomarTriagem(): void {
+		if (!this.delegacao) throw new BaseError<DomainErrors>('TRIAGEM_NAO_DELEGADA')
+		this.delegacao = null
 	}
 
 	/**

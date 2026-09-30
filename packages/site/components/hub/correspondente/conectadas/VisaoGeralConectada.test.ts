@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { esperamVoce } from './VisaoGeralConectada'
+import { releSozinha } from '@/lib/hub/api'
+import { esperamVoce, LEITURA_DAS_TRIAGENS } from './VisaoGeralConectada'
 
 describe('C01 · o indicador "Esperam você"', () => {
 	it('conta as análises de crédito da task 65 junto com simulações e envios', () =>
@@ -12,5 +13,13 @@ describe('C01 · o indicador "Esperam você"', () => {
 		const deSempre = { valor: 3, detalhe: '2 simulações, 1 envio' }
 		expect(esperamVoce({ analisar: 0, simular: 2, enviar: 1 })).toEqual(deSempre)
 		expect(esperamVoce({ simular: 2, enviar: 1 })).toEqual(deSempre)
+	})
+})
+
+/** Review da #187: a falha da leitura das triagens (a API de antes do deploy) não some com o painel de vez. */
+describe('C01 · a leitura das triagens', () => {
+	it('é viva, e a falha vira lista vazia: a releitura sozinha segue tentando', () => {
+		expect(releSozinha(LEITURA_DAS_TRIAGENS.caminho)).toBe(true)
+		expect(LEITURA_DAS_TRIAGENS.opcoes.vazioNaFalha).toEqual({ leads: [] })
 	})
 })

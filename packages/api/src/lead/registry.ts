@@ -4,20 +4,26 @@ import {
 	AbrirLead,
 	CadastrarLeadPeloHub,
 	CapturarLead,
+	DelegarTriagem,
 	EncerrarSemPossibilidade,
 	LiberarContinuacao,
 	ListarLeads,
 	RegistrarContato,
+	RetomarTriagem,
+	TriarLead,
 } from './usecases'
 
 const usecases: InstanceRegistry['mock'] = [
 	{ token: AbrirLead, instance: AbrirLead },
 	{ token: CadastrarLeadPeloHub, instance: CadastrarLeadPeloHub },
 	{ token: CapturarLead, instance: CapturarLead },
+	{ token: DelegarTriagem, instance: DelegarTriagem },
 	{ token: EncerrarSemPossibilidade, instance: EncerrarSemPossibilidade },
 	{ token: LiberarContinuacao, instance: LiberarContinuacao },
 	{ token: ListarLeads, instance: ListarLeads },
 	{ token: RegistrarContato, instance: RegistrarContato },
+	{ token: RetomarTriagem, instance: RetomarTriagem },
+	{ token: TriarLead, instance: TriarLead },
 ]
 
 export const INSTANCE_REGISTRY: InstanceRegistry = {

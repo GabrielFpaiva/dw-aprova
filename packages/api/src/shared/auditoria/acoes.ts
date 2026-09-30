@@ -78,6 +78,15 @@ export const DADOS_POR_ACAO = {
 		jornadaJaLiberada: z.boolean().optional(),
 	}),
 	encerrar_sem_possibilidade: z.object({ estado: z.string() }),
+	/**
+	 * A triagem do lead (task 62): o resultado (`TriagemDoLead`) e se quem triou foi o correspondente a quem
+	 * ela estava delegada. A descrição não entra: é texto livre sobre a pessoa, e fica só no lead.
+	 */
+	triar_lead: z.object({ triagem: z.string(), delegada: z.boolean() }),
+	/** A triagem passada a um correspondente (task 62); o nome, para a trilha ler sem outra consulta. */
+	delegar_triagem: z.object({ correspondenteId: z.string(), correspondenteNome: z.string() }),
+	/** O Gerente pegou a triagem de volta; `correspondenteId`, de quem ela saiu. */
+	retomar_triagem: z.object({ correspondenteId: z.string() }),
 	// crédito — nunca o CPF; a consulta é achada pela `entidade_id`
 	consultar_credito: z.object({ resultado: z.string(), reusada: z.boolean(), tentativas: z.number() }),
 	/** Sem chamador desde a task 58 (o Serasa saiu do fluxo): o usecase fica, desligado. */
@@ -126,7 +135,12 @@ export const DADOS_POR_ACAO = {
 	convidar_usuario: z.object({ papel: z.string() }),
 	reenviar_convite: z.object({ papel: z.string() }),
 	aceitar_convite: z.object({ papel: z.string() }),
-	editar_permissoes: z.object({ de: z.string(), para: z.string() }),
+	/** `triagensDevolvidas`: os leads cuja triagem estava com o correspondente que mudou de papel (task 62). */
+	editar_permissoes: z.object({
+		de: z.string(),
+		para: z.string(),
+		triagensDevolvidas: z.array(z.string()).optional(),
+	}),
 	/** `destinoId` quando a saída levou a carteira junto (fase 2B); o `transferir_carteira` não se repete. */
 	/**
 	 * `destinoId`/`destinoNome`: quem recebeu a carteira do corretor ou os processos do
@@ -137,6 +151,8 @@ export const DADOS_POR_ACAO = {
 		destinoId: z.string().optional(),
 		destinoNome: z.string().optional(),
 		processoIds: z.array(z.string()).optional(),
+		/** Os leads cuja triagem estava delegada ao correspondente que saiu e voltou ao Gerente (task 62). */
+		triagensDevolvidas: z.array(z.string()).optional(),
 	}),
 	definir_disponibilidade: z.object({ disponivel: z.boolean() }),
 	redistribuir_processos: z.object({ processoIds: z.array(z.string()) }),

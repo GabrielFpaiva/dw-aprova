@@ -67,6 +67,8 @@ export const rotasInternas: RouteRegistrar = rota => {
 		erros: { PROCESSO_NAO_ENCONTRADO: 404 },
 	})
 	rota.get('/hub/correspondente/visao-geral', leituras.VisaoGeralCorrespondente)
+	// Task 62: os leads cuja triagem o Gerente delegou a ele, no painel da C01.
+	rota.get('/hub/correspondente/triagens', leituras.TriagensDoCorrespondente)
 	rota.get('/hub/correspondente/processos/:id', leituras.ProcessoDoCorrespondente, {
 		erros: { PROCESSO_NAO_ENCONTRADO: 404 },
 	})

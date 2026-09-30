@@ -57,6 +57,7 @@ import {
 	type RecorteDaBusca,
 	type SituacaoDoEmpreendimento,
 	type TitularLido,
+	type TriagemDelegadaLida,
 	type TrilhaLida,
 	type UnidadesLidas,
 	type VisaoGeralDoCorrespondenteLida,
@@ -260,6 +261,10 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 
 	leadsDoGerente(agora: Date, filtro: FiltroDosLeadsDoGerente): Promise<LeadsDoGerenteLidos> {
 		return doGerente.leadsDoGerente(agora, filtro)
+	}
+
+	triagensDoCorrespondente(correspondenteId: string): Promise<TriagemDelegadaLida[]> {
+		return doGerente.triagensDoCorrespondente(correspondenteId)
 	}
 
 	async carteira({ aba, correspondenteId, corretorId, busca }: FiltroDaCarteira): Promise<CarteiraLida> {
