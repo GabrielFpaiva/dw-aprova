@@ -244,3 +244,23 @@ describe('hub · C04 · erro ao salvar a simulação', () => {
 		)
 	})
 })
+
+/** Task 66: o corretor não tem Financiamentos no menu nem a C02; a volta dele é a negociação. */
+describe('hub · C04 · erro ao salvar, pelo corretor', () => {
+	it('não manda à lista de financiamentos nem ao processo, que ele não abre', () => {
+		expect(mensagemDoErroAoSalvar(new ErroDaApi(404, 'PROCESSO_NAO_ENCONTRADO'), 'CORRETOR')).toBe(
+			'Este processo não é mais da sua carteira. Volte para os clientes.',
+		)
+		expect(mensagemDoErroAoSalvar(new ErroDaApi(409, 'TRANSICAO_DE_PROCESSO_INVALIDA'), 'CORRETOR')).toBe(
+			'O processo não está mais na simulação. Volte à negociação e confira a etapa.',
+		)
+	})
+	it('o que não fala de lugar é o mesmo do correspondente', () => {
+		expect(mensagemDoErroAoSalvar(new ErroDaApi(409, 'NEGOCIACAO_ENCERRADA'), 'CORRETOR')).toBe(
+			mensagemDoErroAoSalvar(new ErroDaApi(409, 'NEGOCIACAO_ENCERRADA')),
+		)
+		expect(mensagemDoErroAoSalvar(new ErroDaApi(404, 'PROCESSO_NAO_ENCONTRADO'))).toBe(
+			'Este processo não está mais com você. Volte para a lista de financiamentos.',
+		)
+	})
+})

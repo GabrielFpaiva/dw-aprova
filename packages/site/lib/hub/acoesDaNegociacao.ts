@@ -9,6 +9,12 @@ export type EstadoDoBotao = 'ligado' | 'desligado' | 'oculto'
 export interface LeituraParaAcoes {
 	etapa: EtapaDaNegociacao
 	financiamento: { etapa: string } | null
+	/**
+	 * O que a API oferece além do que a etapa crua decide (`GET /hub/corretor/negociacoes/:id`). Hoje só
+	 * `CADASTRAR_SIMULACAO` (task 66), com a regra do `RegistrarSimulacao`. Ausente na API de antes da
+	 * task 66 e na leitura do Dono: nenhum botão a mais.
+	 */
+	acoes?: readonly string[]
 }
 
 const ANTES_DO_CONTRATO: ReadonlySet<EtapaDaNegociacao> = new Set(['INICIADA', 'FINANCIAMENTO_EM_ANDAMENTO'])
@@ -20,7 +26,8 @@ const ANTES_DO_CONTRATO: ReadonlySet<EtapaDaNegociacao> = new Set(['INICIADA', '
  * "Documentação anexada" antes do contrato e sem processo; "Cliente aceitou a simulação" com o
  * processo em `SIMULACAO`; "Registrar contrato assinado" com o processo em conformidade
  * (`CONFORME`), a etapa final. "Registrar entrega" com o contrato assinado (task 12 do backlog):
- * é o único passo comercial que sobrou (`PATCH /negociacoes/:id/etapa`).
+ * é o único passo comercial que sobrou (`PATCH /negociacoes/:id/etapa`). "Cadastrar simulação" (task
+ * 66) não se deduz aqui: vem pronto da API, em `acoes`.
  */
 /**
  * O painel do financiamento sem processo na leitura. Depois do contrato o processo em conformidade
@@ -46,6 +53,7 @@ export function acoesDaNegociacao(leitura: LeituraParaAcoes): {
 	aceitarSimulacao: boolean
 	registrarContrato: boolean
 	registrarEntrega: boolean
+	cadastrarSimulacao: boolean
 } {
 	const antes = ANTES_DO_CONTRATO.has(leitura.etapa)
 	return {
@@ -56,5 +64,6 @@ export function acoesDaNegociacao(leitura: LeituraParaAcoes): {
 		aceitarSimulacao: leitura.financiamento?.etapa === 'SIMULACAO',
 		registrarContrato: antes && leitura.financiamento?.etapa === 'CONFORME',
 		registrarEntrega: leitura.etapa === 'CONTRATO_ASSINADO',
+		cadastrarSimulacao: leitura.acoes?.includes('CADASTRAR_SIMULACAO') ?? false,
 	}
 }

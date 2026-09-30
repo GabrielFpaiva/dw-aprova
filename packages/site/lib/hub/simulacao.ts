@@ -3,7 +3,8 @@ import { dataDigitada, decimalDigitado, dinheiro } from './formatar'
 
 /**
  * A C04 com o PDF da Caixa (spec `2026-09-24-simulacao-pdf-caixa-design.md`, §6): o que a leitura
- * do PDF devolveu vira o formulário que o correspondente confere, e o formulário vira o corpo do
+ * do PDF devolveu vira o formulário que quem simula confere (o correspondente ou, desde a task 66, o
+ * corretor na carteira dele), e o formulário vira o corpo do
  * `POST /processos-caixa/:id/simulacoes`. Sem React, para testar sem montar tela.
  *
  * O FGTS não está aqui: é documento do cliente, não valor da simulação (Gabriel, 23/09).
@@ -305,9 +306,24 @@ const ERRO_AO_SALVAR: Record<string, string> = {
 	PROCESSO_NAO_ENCONTRADO: 'Este processo não está mais com você. Volte para a lista de financiamentos.',
 }
 
+/**
+ * O corretor (task 66) não tem Financiamentos no menu nem a C02: os textos que mandam a um lugar o
+ * mandam aos dele. O resto é o mesmo do correspondente.
+ */
+const ERRO_AO_SALVAR_PELO_CORRETOR: Record<string, string> = {
+	TRANSICAO_DE_PROCESSO_INVALIDA:
+		'O processo não está mais na simulação. Volte à negociação e confira a etapa.',
+	PROCESSO_NAO_ENCONTRADO: 'Este processo não é mais da sua carteira. Volte para os clientes.',
+}
+
 /** O texto do erro do "Salvar" da C04 que não é de um campo (`erroDoCampo`) nem `PDF_JA_USADO`. */
-export function mensagemDoErroAoSalvar(erro: unknown): string {
-	return erro instanceof ErroDaApi && erro.codigo ? (ERRO_AO_SALVAR[erro.codigo] ?? NAO_SALVOU) : NAO_SALVOU
+export function mensagemDoErroAoSalvar(
+	erro: unknown,
+	pelo: 'CORRESPONDENTE' | 'CORRETOR' = 'CORRESPONDENTE',
+): string {
+	if (!(erro instanceof ErroDaApi && erro.codigo)) return NAO_SALVOU
+	const doCorretor = pelo === 'CORRETOR' ? ERRO_AO_SALVAR_PELO_CORRETOR[erro.codigo] : undefined
+	return doCorretor ?? ERRO_AO_SALVAR[erro.codigo] ?? NAO_SALVOU
 }
 
 /** Os erros do anexo (passos 1 a 3), na aba "Anexar PDF da Caixa". */

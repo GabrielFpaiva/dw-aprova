@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { formularioDaLeitura } from '@/lib/hub/simulacao'
 import { EstadoDaTela } from '../EstadoDaTela'
+import { AREAS_DO_CORRETOR } from '../Navbar'
 import { CadastrarSimulacao } from './CadastrarSimulacao'
 import { NAVBAR_DO_CORRESPONDENTE } from './conectadas/navbar'
 
@@ -104,6 +105,14 @@ export const AnexoNaoReconhecido: StoryObj<typeof CadastrarSimulacao> = {
 			mensagem: 'Este PDF não é a simulação do simulador do banco.',
 		},
 	},
+}
+
+/**
+ * O corretor simula na carteira dele (task 66, decisão 8 da reunião de 29/09): a mesma tela, com o
+ * menu dele e Clientes ativo. Fora da régua: o pen só desenha a C04 do correspondente.
+ */
+export const PeloCorretor: StoryObj<typeof CadastrarSimulacao> = {
+	args: { ...Padrao.args, menu: { areas: AREAS_DO_CORRETOR, ativa: 'clientes' } },
 }
 
 /** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */

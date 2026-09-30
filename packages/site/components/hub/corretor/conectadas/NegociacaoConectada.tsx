@@ -8,6 +8,7 @@ import { avisoDaAcaoDoFinanciamento } from '@/lib/hub/avisosDeSucesso'
 import { mensagemDoErro, mensagemDoErroDaEntrega } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { diaMes, dinheiro, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
+import { navegar } from '@/lib/hub/navegacao'
 import { nomeDoPdfDaSimulacao, type SimulacaoNoPainel, simulacaoPronta } from '@/lib/hub/simulacao'
 import { useAcao } from '@/lib/hub/useAcao'
 import { AvisoFlutuante } from '../../AvisoFlutuante'
@@ -61,6 +62,11 @@ interface NegociacaoLida {
 	documentacaoQueFalta: string[]
 	/** Os números das abas Documentos e Visitas; não vem na leitura do Dono, que não tem essas abas. */
 	contagem?: { documentos: number; visitas: number }
+	/**
+	 * O que a API oferece além da etapa crua: `CADASTRAR_SIMULACAO` leva à C04 (task 66). Não vem na
+	 * leitura do Dono, nem na API de antes da task 66.
+	 */
+	acoes?: string[]
 }
 
 /** `RENDA` não é documento: a API a põe na lista porque a sinalização recusa sem ela (B09, "Declarar renda"). */
@@ -96,6 +102,7 @@ const SEM_ACOES: ReturnType<typeof acoesDaNegociacao> = {
 	aceitarSimulacao: false,
 	registrarContrato: false,
 	registrarEntrega: false,
+	cadastrarSimulacao: false,
 }
 
 /**
@@ -441,6 +448,9 @@ export function NegociacaoDoCorretorConectada({
 							texto: financiamento.inconformidade.texto,
 						}
 					: null
+			}
+			aoCadastrarSimulacao={() =>
+				financiamento && navegar(`/dwhub/financiamentos/${financiamento.processoId}/simulacao`)
 			}
 			aoAceitarSimulacao={() =>
 				financiamento && agirNoFinanciamento(`/processos-caixa/${financiamento.processoId}/aceite`)
