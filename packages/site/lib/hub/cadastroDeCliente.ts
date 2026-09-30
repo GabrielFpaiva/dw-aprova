@@ -1,4 +1,5 @@
 import type { CampoComErro, CampoDoCliente, ErroDoCampo } from '@/components/hub/dono/NovoCliente'
+import { ehEstadoCivil } from './estadoCivil'
 
 export type ValoresDoCadastro = Record<CampoDoCliente, string> & {
 	/** A caixa "Confirmo que a pessoa autorizou a consulta do CPF". */
@@ -100,6 +101,14 @@ export function erroDoEmail(valor: string): ErroDoCampo | undefined {
 	return undefined
 }
 
+/** O estado civil escolhido no select (task 57); vazio é "ainda não escolheu". */
+export function erroDoEstadoCivil(valor: string): ErroDoCampo | undefined {
+	if (!valor) return { mensagem: 'Escolha o estado civil.', pendencia: 'Estado civil em branco' }
+	if (!ehEstadoCivil(valor))
+		return { mensagem: 'Escolha uma das opções.', pendencia: 'Estado civil inválido' }
+	return undefined
+}
+
 /**
  * O que a A14.2 mostra antes de enviar: a mensagem embaixo do campo e a linha em Pendências.
  * A API confere de novo — isto só evita mandar o que ela vai recusar.
@@ -111,6 +120,7 @@ export function validarCadastro(v: ValoresDoCadastro): Partial<Record<CampoComEr
 		cpf: erroDoCpf(v.cpf),
 		telefone: erroDoTelefone(v.telefone),
 		email: erroDoEmail(v.email),
+		estadoCivil: erroDoEstadoCivil(v.estadoCivil),
 	}
 	for (const [campo, erro] of Object.entries(porCampo)) if (erro) erros[campo as CampoComErro] = erro
 
@@ -138,6 +148,7 @@ export function corpoDoCadastro(v: ValoresDoCadastro) {
 		cpf: somenteDigitos(v.cpf),
 		telefone: somenteDigitos(v.telefone),
 		email: v.email.trim(),
+		estadoCivil: v.estadoCivil,
 		consentimento: true as const,
 	}
 }
