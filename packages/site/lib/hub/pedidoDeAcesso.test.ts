@@ -3,14 +3,14 @@ import { ErroDaApi } from './api'
 import { AVISO_DO_PEDIDO_DE_ACESSO, mensagemDoPedidoDeAcesso } from './pedidoDeAcesso'
 
 /** Anexo B, item 32: o pedido não dava retorno, e o segundo clique virava o erro genérico. */
-describe('hub · "Pedir acesso ao Dono" da B09', () => {
+describe('hub · "Pedir acesso ao Gerente" da B09', () => {
 	it('o pedido que deu certo avisa', () => {
-		expect(AVISO_DO_PEDIDO_DE_ACESSO).toBe('Pedido de acesso enviado ao Dono.')
+		expect(AVISO_DO_PEDIDO_DE_ACESSO).toBe('Pedido de acesso enviado ao Gerente.')
 	})
 
 	it('o segundo pedido diz que o primeiro está esperando', () => {
 		expect(mensagemDoPedidoDeAcesso(new ErroDaApi(409, 'SOLICITACAO_PENDENTE_EXISTE'))).toBe(
-			'Você já pediu acesso a esta negociação. O pedido está com o Dono.',
+			'Você já pediu acesso a esta negociação. O pedido está com o Gerente.',
 		)
 	})
 

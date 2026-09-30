@@ -1,11 +1,11 @@
 'use client'
 
-import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
-import { NovoEmpreendimentoConectada } from '@/components/hub/dono/conectadas/FormularioDeEmpreendimentoConectada'
+import { ExigePapel } from '@/components/hub/gerente/conectadas/ExigePapel'
+import { NovoEmpreendimentoConectada } from '@/components/hub/gerente/conectadas/FormularioDeEmpreendimentoConectada'
 
 export default function NovoEmpreendimentoPage() {
 	return (
-		<ExigePapel papeis={['DONO']} pagina="Novo empreendimento">
+		<ExigePapel papeis={['GERENTE']} pagina="Novo empreendimento">
 			{iniciais => <NovoEmpreendimentoConectada iniciais={iniciais} />}
 		</ExigePapel>
 	)

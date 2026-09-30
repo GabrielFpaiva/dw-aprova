@@ -17,7 +17,7 @@ export type EscopoDeNegociacoes =
 
 export function escopoDeNegociacoes(usuario: AuthenticatedUser): EscopoDeNegociacoes {
 	switch (usuario.papel) {
-		case Papel.DONO:
+		case Papel.GERENTE:
 			return { tipo: 'TODAS' }
 		case Papel.CORRETOR:
 			return { tipo: 'DO_CORRETOR', corretorId: usuario.id }
@@ -25,6 +25,12 @@ export function escopoDeNegociacoes(usuario: AuthenticatedUser): EscopoDeNegocia
 			return { tipo: 'DO_CORRESPONDENTE', correspondenteId: usuario.id }
 		/** O cliente usa o app, e lê a dele por outra rota. */
 		case Papel.CLIENTE:
+			return { tipo: 'NENHUMA' }
+		/**
+		 * O financeiro alcança a negociação só pelo registro financeiro dela (`alcancaFinanceiro`), e
+		 * não pela lista e pelas telas da negociação (task 68).
+		 */
+		case Papel.FINANCEIRO:
 			return { tipo: 'NENHUMA' }
 		/**
 		 * Cada papel enumerado, e nada de `default`: papel novo quebra a compilação aqui em

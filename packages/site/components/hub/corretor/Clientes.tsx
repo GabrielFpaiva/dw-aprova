@@ -1,5 +1,6 @@
 import { Funnel, UserPlus } from 'lucide-react'
 import Link from 'next/link'
+import { seloNaCarteira } from '@/lib/hub/creditoNaCarteira'
 import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { Abas } from '../Abas'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
@@ -87,6 +88,11 @@ export interface ClienteDoCorretor {
 	negociacaoHref?: string
 	/** Completo, para o WhatsApp da coluna CONTATO; sem ele, travessão. */
 	telefone: string | null
+	/**
+	 * Task 72: a etiqueta do crédito (`CreditoNaCarteira`), que troca o selo "Financiamento" por
+	 * "Aguardando análise" ou "Crédito não aprovado". Ausente, o selo da etapa, como no pen.
+	 */
+	credito?: string | null
 }
 
 export interface ClientesDoCorretorProps {
@@ -180,25 +186,27 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 							cliente.unidade ?? '—',
 							cliente.correspondente ?? '—',
 							cliente.atualizado,
-							cliente.negociacaoHref ? (
-								<Link
-									key="etapa"
-									className="dwhub-celula-link"
-									href={cliente.negociacaoHref}
-									aria-label={`${ETAPA[cliente.etapa].rotulo}: abrir a negociação de ${cliente.nome}`}
-								>
-									<Selo tom={ETAPA[cliente.etapa].tom}>{ETAPA[cliente.etapa].rotulo}</Selo>
-								</Link>
-							) : (
-								<Selo key="etapa" tom={ETAPA[cliente.etapa].tom}>
-									{ETAPA[cliente.etapa].rotulo}
-								</Selo>
-							),
+							<EtapaDaLinha key="etapa" cliente={cliente} />,
 							<BotaoWhatsApp key="contato" forma="link" telefone={cliente.telefone} />,
 						],
 					}))}
 				/>
 			</Painel>
 		</TelaHub>
+	)
+}
+
+/** O selo da etapa (ou do crédito, task 72), com o link da negociação quando há. */
+function EtapaDaLinha({ cliente }: { cliente: ClienteDoCorretor }) {
+	const selo = seloNaCarteira(ETAPA[cliente.etapa], cliente.credito)
+	if (!cliente.negociacaoHref) return <Selo tom={selo.tom}>{selo.rotulo}</Selo>
+	return (
+		<Link
+			className="dwhub-celula-link"
+			href={cliente.negociacaoHref}
+			aria-label={`${selo.rotulo}: abrir a negociação de ${cliente.nome}`}
+		>
+			<Selo tom={selo.tom}>{selo.rotulo}</Selo>
+		</Link>
 	)
 }

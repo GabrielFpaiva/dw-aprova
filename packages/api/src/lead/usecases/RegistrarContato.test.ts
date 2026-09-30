@@ -121,4 +121,26 @@ describe('RegistrarContato', () => {
 
 		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})
+
+	/** Task 63: o lead da captura aceito entra na carteira do responsável, e ele registra o contato. */
+	it('o responsável registra o contato do lead da captura; outro corretor não o acha', async () => {
+		const capturado = Lead.capturar({ nome: 'Ana', telefone: '83999998888' })
+		await leads.capturar(capturado)
+		capturado.receberResponsavel(CORRETOR_ID)
+		await leads.gravarResponsavel(capturado)
+
+		const { error } = await tryCatchAsync(() =>
+			registrarContato.execute(
+				{ id: capturado.id.value, estado: EstadoLead.CONTATO_PENDENTE },
+				como(Papel.CORRETOR, OUTRO_CORRETOR),
+			),
+		)
+		expect((error as BaseError).code).toBe('LEAD_NAO_ENCONTRADO')
+
+		const { estado } = await registrarContato.execute(
+			{ id: capturado.id.value, estado: EstadoLead.CONTATO_PENDENTE },
+			como(Papel.CORRETOR),
+		)
+		expect(estado).toBe(EstadoLead.CONTATO_PENDENTE)
+	})
 })

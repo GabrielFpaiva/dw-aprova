@@ -1,4 +1,5 @@
 import { DrizzleClienteRepository } from '@cliente/repositories'
+import { FollowUpRepository } from '@followup/repositories'
 import 'reflect-metadata'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { DrizzleDocumentoRepository } from '@documento/repositories'
@@ -61,10 +62,12 @@ describe('SinalizarDocumentacaoAnexada · corrida no Postgres', () => {
 			new DrizzleClienteRepository(),
 		).execute({ id: env.n.id.value }, corretor)
 	const cancelar = () =>
-		new CancelarNegociacao(env.ns, env.us, processos()).execute(
-			{ id: env.n.id.value, motivo: 'cliente desistiu' },
-			corretor,
-		)
+		new CancelarNegociacao(
+			env.ns,
+			env.us,
+			processos(),
+			env.bed.resolve<FollowUpRepository>(FollowUpRepository),
+		).execute({ id: env.n.id.value, motivo: 'cliente desistiu' }, corretor)
 	const codigos = (resultados: PromiseSettledResult<unknown>[]) =>
 		resultados
 			.filter((r): r is PromiseRejectedResult => r.status === 'rejected')
@@ -104,7 +107,7 @@ describe('SinalizarDocumentacaoAnexada · corrida no Postgres', () => {
 
 	/**
 	 * Decisão 7 (decidida em 24/09): sem correspondente disponível, a sinalização recusa e ninguém é
-	 * avisado — nem administrador, nem Dono. Contra as regras reais, no Postgres: nenhuma linha em
+	 * avisado — nem administrador, nem Gerente. Contra as regras reais, no Postgres: nenhuma linha em
 	 * `notificacao`, de tipo nenhum.
 	 */
 	it('sem correspondente disponível: recusa, nada muda e ninguém é avisado', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { TITULO_DO_PASSO } from '../../dono/conectadas/jornada'
+import { TITULO_DO_PASSO } from '../../gerente/conectadas/jornada'
 import {
 	autoriaDaCorrecao,
 	autoriaDaPendencia,
@@ -31,7 +31,7 @@ describe('hub · B08 quem pediu e quando, como numa frase', () => {
 })
 
 describe('hub · B08 os títulos dos passos da jornada', () => {
-	it('são os mesmos da jornada do Dono', () => {
+	it('são os mesmos da jornada do Gerente', () => {
 		for (const [passo, titulo] of Object.entries(TITULO_DO_PASSO)) expect(tituloDoPasso(passo)).toBe(titulo)
 	})
 

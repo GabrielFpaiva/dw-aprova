@@ -9,7 +9,7 @@ import { MotivoRecusa } from '@titular/enums'
 export const MARCADOR_DO_BANCO = '[nome do banco]'
 
 /**
- * A resposta sugerida de "com quem compartilhamos" (P.O., 2.1). O Dono edita na A16 antes de enviar
+ * A resposta sugerida de "com quem compartilhamos" (P.O., 2.1). O Gerente edita na A16 antes de enviar
  * e troca o marcador pelo banco do processo daquele titular.
  */
 export const RESPOSTA_COMPARTILHAMENTO =

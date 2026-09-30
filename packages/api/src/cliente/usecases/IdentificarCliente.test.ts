@@ -3,6 +3,9 @@ import { Cliente } from '@cliente/entities'
 import { INSTANCE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { EstadoLead } from '@lead/enums'
+import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
+import { LeadRepository } from '@lead/repositories'
 import { verificarTokenDeCliente } from '@shared/auth'
 import { db, pool } from '@shared/db/drizzle'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
@@ -11,7 +14,6 @@ import {
 	criarCliente,
 	criarEmpreendimento,
 	criarInteresse,
-	criarLead,
 	criarUnidade,
 	criarVisita,
 	eventosDe,
@@ -30,14 +32,16 @@ describe('IdentificarCliente', () => {
 	let testBed: TestBed
 	let repository: ClienteRepository
 	let identificarCliente: IdentificarCliente
+	let leads: LeadRepository
 
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
-			registries: [INSTANCE_REGISTRY, EQUIPE_REGISTRY],
+			registries: [INSTANCE_REGISTRY, EQUIPE_REGISTRY, LEAD_REGISTRY],
 			tables: TABELAS,
 		})
 		repository = testBed.resolve(ClienteRepository)
 		identificarCliente = testBed.resolve(IdentificarCliente)
+		leads = testBed.resolve(LeadRepository)
 	})
 
 	beforeEach(async () => {
@@ -84,10 +88,8 @@ describe('IdentificarCliente', () => {
 		await identificarCliente.execute({ cpf: CPF_VALIDO })
 
 		const eventos = await eventosDe('identificar_cliente')
-		expect(eventos.map(e => e.dados)).toEqual([
-			{ novo: true, corretorId: expect.any(String) },
-			{ novo: false },
-		])
+		const lead = await leads.findByClienteId(clienteId)
+		expect(eventos.map(e => e.dados)).toEqual([{ novo: true, leadId: lead?.id.value }, { novo: false }])
 		expect(eventos.every(e => e.clienteId === clienteId && e.autorTipo === 'CLIENTE')).toBe(true)
 		expect(JSON.stringify(eventos)).not.toContain(CPF_VALIDO)
 	})
@@ -140,6 +142,7 @@ describe('IdentificarCliente', () => {
 		}
 
 		expect(await repository.findMany({ tipo: 'TODOS' }, PAGINA_INTEIRA)).toHaveLength(1)
+		expect(await leads.findMany({ tipo: 'TODOS' }, PAGINA_INTEIRA)).toHaveLength(1)
 	})
 
 	it('recusa CPF inválido', async () => {
@@ -171,7 +174,42 @@ describe('IdentificarCliente', () => {
 		expect((await repository.findById(clienteId))?.corretorId?.value).toBe(CORRETOR_ID)
 	})
 
-	/** Spec do Hub sem admin, decisão 5: todo cliente do app tem corretor (fase 2C). */
+	/**
+	 * Task 60: todo lead cai na fila do Gerente, que atribui (task 63). O link do corretor ainda dá o
+	 * corretor; sem link, o cliente fica sem corretor até a atribuição (antes, o `EscolherCorretor`
+	 * sorteava o de menos clientes).
+	 */
+	describe('o lead do cliente do app (task 60)', () => {
+		const comCodigo = (id: string, codigo: string) =>
+			db.execute(sql`update usuario set codigo_corretor = ${codigo} where id = ${id}`)
+
+		it('cliente novo ganha o lead em NOVO, com o corretor do link como origem', async () => {
+			await comCodigo(OUTRO_CORRETOR, 'ABC234')
+
+			const { clienteId } = await identificarCliente.execute({ cpf: CPF_VALIDO, codigoCorretor: 'ABC234' })
+
+			const lead = await leads.findByClienteId(clienteId)
+			expect(lead?.estado).toBe(EstadoLead.NOVO)
+			expect(lead?.corretorOrigemId?.value).toBe(OUTRO_CORRETOR)
+			expect(lead?.origem).toBeNull()
+		})
+
+		it('sem link, o lead nasce sem corretor de origem', async () => {
+			const { clienteId } = await identificarCliente.execute({ cpf: CPF_VALIDO })
+
+			expect((await leads.findByClienteId(clienteId))?.corretorOrigemId).toBeNull()
+		})
+
+		it('o cliente que já existia não ganha lead ao abrir o app de novo', async () => {
+			const antigo = Cliente.create({ cpf: CPF_VALIDO, corretorId: CORRETOR_ID })
+			await repository.save(antigo)
+
+			await identificarCliente.execute({ cpf: CPF_VALIDO })
+
+			expect(await leads.findByClienteId(antigo.id.value)).toBeNull()
+		})
+	})
+
 	describe('o corretor do cliente do app', () => {
 		const corretorDe = async (clienteId: string) => (await repository.findById(clienteId))?.corretorId?.value
 		/** O código do link é emitido no convite; aqui ele é fixado para o teste saber qual é. */
@@ -186,21 +224,38 @@ describe('IdentificarCliente', () => {
 			expect(await corretorDe(clienteId)).toBe(OUTRO_CORRETOR)
 		})
 
-		it('cliente novo sem link vai a quem tem menos clientes em atendimento', async () => {
-			await criarLead({ clienteId: (await criarCliente({ corretorId: CORRETOR_ID })).id })
-
+		it('cliente novo sem link fica sem corretor: não há mais sorteio', async () => {
 			const { clienteId } = await identificarCliente.execute({ cpf: CPF_VALIDO })
 
-			expect(await corretorDe(clienteId)).toBe(OUTRO_CORRETOR)
+			expect(await corretorDe(clienteId)).toBeUndefined()
 		})
 
-		it('cliente antigo sem corretor ganha um na próxima vez que abre o app', async () => {
+		it('código de quem saiu não dá corretor', async () => {
+			await comCodigo(OUTRO_CORRETOR, 'ABC234')
+			await db.execute(sql`update usuario set ativo = false where id = ${OUTRO_CORRETOR}`)
+
+			const { clienteId } = await identificarCliente.execute({ cpf: CPF_VALIDO, codigoCorretor: 'ABC234' })
+
+			expect(await corretorDe(clienteId)).toBeUndefined()
+		})
+
+		it('cliente antigo sem corretor, sem link, continua sem', async () => {
 			const antigo = Cliente.create({ cpf: CPF_VALIDO })
 			await repository.save(antigo)
 
 			await identificarCliente.execute({ cpf: CPF_VALIDO })
 
-			expect([CORRETOR_ID, OUTRO_CORRETOR]).toContain((await corretorDe(antigo.id.value)) as string)
+			expect(await corretorDe(antigo.id.value)).toBeUndefined()
+		})
+
+		it('cliente antigo sem corretor ganha o do link na próxima vez que abre o app', async () => {
+			await comCodigo(OUTRO_CORRETOR, 'ABC234')
+			const antigo = Cliente.create({ cpf: CPF_VALIDO })
+			await repository.save(antigo)
+
+			await identificarCliente.execute({ cpf: CPF_VALIDO, codigoCorretor: 'ABC234' })
+
+			expect(await corretorDe(antigo.id.value)).toBe(OUTRO_CORRETOR)
 		})
 
 		/**
@@ -208,6 +263,7 @@ describe('IdentificarCliente', () => {
 		 * Vão junto com o cliente, ou o corretor novo não os vê nem os avança (review da #83).
 		 */
 		it('o cliente antigo leva o interesse vivo e a visita agendada sem dono; o encerrado fica', async () => {
+			await comCodigo(OUTRO_CORRETOR, 'ABC234')
 			const antigo = await criarCliente({ cpf: CPF_VALIDO })
 			const empreendimentoId = (await criarEmpreendimento()).id
 			const unidade = async () => (await criarUnidade(empreendimentoId)).id
@@ -224,7 +280,7 @@ describe('IdentificarCliente', () => {
 				inicioEm: new Date(Date.now() + 24 * 60 * 60 * 1000),
 			})
 
-			await identificarCliente.execute({ cpf: CPF_VALIDO })
+			await identificarCliente.execute({ cpf: CPF_VALIDO, codigoCorretor: 'ABC234' })
 
 			const corretor = await corretorDe(antigo.id)
 			const donoDe = async (tabela: 'interesse' | 'visita', id: string) =>
@@ -261,8 +317,6 @@ describe('IdentificarCliente', () => {
 		/** O código só tem maiúsculas; o link digitado ou colado pode chegar em minúsculas. */
 		it('o código do link vale em minúsculas', async () => {
 			await comCodigo(OUTRO_CORRETOR, 'ABC234')
-			// Com carga, a distribuição nunca o escolheria: só o código leva a ele.
-			await criarLead({ clienteId: (await criarCliente({ corretorId: OUTRO_CORRETOR })).id })
 
 			const { clienteId } = await identificarCliente.execute({ cpf: CPF_VALIDO, codigoCorretor: ' abc234 ' })
 
@@ -282,23 +336,24 @@ describe('IdentificarCliente', () => {
 		})
 
 		/**
-		 * Review da #80: o corretor escolhido sai enquanto o app abre. Sem travar e reconferir, o
-		 * trigger da 0038 recusaria a gravação e a primeira tela do app responderia 500.
+		 * Review da #80: o corretor do link sai enquanto o app abre. Sem travar e reconferir, o trigger da
+		 * 0038 recusaria a gravação e a primeira tela do app responderia 500. Sem sorteio (task 60), o
+		 * cliente entra sem corretor.
 		 */
-		it('o corretor escolhido saindo ao mesmo tempo: o cliente vai para o próximo, sem erro', async () => {
-			await criarLead({ clienteId: (await criarCliente({ corretorId: CORRETOR_ID })).id })
+		it('o corretor do link saindo ao mesmo tempo: o cliente entra sem corretor, sem erro', async () => {
+			await comCodigo(OUTRO_CORRETOR, 'ABC234')
 			const saida = await pool.connect()
 			try {
 				await saida.query('begin')
 				await saida.query('select id from usuario where id = $1 for update', [OUTRO_CORRETOR])
 				await saida.query('update usuario set ativo = false where id = $1', [OUTRO_CORRETOR])
 
-				const abertura = identificarCliente.execute({ cpf: CPF_VALIDO })
+				const abertura = identificarCliente.execute({ cpf: CPF_VALIDO, codigoCorretor: 'ABC234' })
 				await new Promise(resolve => setTimeout(resolve, 300))
 				await saida.query('commit')
 				const { clienteId } = await abertura
 
-				expect(await corretorDe(clienteId)).toBe(CORRETOR_ID)
+				expect(await corretorDe(clienteId)).toBeUndefined()
 			} finally {
 				saida.release()
 			}

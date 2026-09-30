@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { ALERTAS, TIPOS_DA_G04 } from './alertas'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { ALERTAS, TIPOS_DA_G04, tipoNaG04Do } from './alertas'
 
 describe('hub · G04', () => {
 	/** Espelha `TIPOS_COM_PREFERENCIA` da API; um tipo novo lá sem rótulo aqui sumiria da tela. */
@@ -17,7 +19,7 @@ describe('hub · G04', () => {
 describe('hub · G04 com a fase 1D', () => {
 	/** A 1D criou o aviso ao correspondente quando a sinalização atribui o processo a ele. */
 	it('tem o processo atribuído, depois dos da 1A', () => {
-		expect(TIPOS_DA_G04.at(-2)).toBe('PROCESSO_ATRIBUIDO')
+		expect(TIPOS_DA_G04.at(-4)).toBe('PROCESSO_ATRIBUIDO')
 		expect(ALERTAS.PROCESSO_ATRIBUIDO).toEqual({
 			titulo: 'Processo atribuído',
 			detalhe: 'Um processo novo ficou com você',
@@ -27,11 +29,92 @@ describe('hub · G04 com a fase 1D', () => {
 
 describe('hub · G04 com a simulação por PDF', () => {
 	/** O corretor é avisado de cada simulação registrada; desligável como os outros. */
-	it('tem a simulação pronta, no fim, como o enum da API', () => {
-		expect(TIPOS_DA_G04.at(-1)).toBe('SIMULACAO_PRONTA')
+	it('tem a simulação pronta, antes do lead enviado e do follow-up, como o enum da API', () => {
+		expect(TIPOS_DA_G04.at(-3)).toBe('SIMULACAO_PRONTA')
 		expect(ALERTAS.SIMULACAO_PRONTA).toEqual({
 			titulo: 'Simulação pronta',
 			detalhe: 'O correspondente registrou a simulação de um cliente seu',
 		})
+	})
+})
+
+describe('hub · G04 com o envio do lead (task 63)', () => {
+	it('tem o lead enviado, antes do follow-up, como o enum da API', () => {
+		expect(TIPOS_DA_G04.at(-2)).toBe('LEAD_ENVIADO')
+		expect(ALERTAS.LEAD_ENVIADO).toEqual({
+			titulo: 'Lead enviado',
+			detalhe:
+				'O Gerente enviou um lead para você aceitar em 5 minutos; sempre na hora, mesmo com o resumo diário',
+		})
+	})
+})
+
+describe('hub · G04: o que cada papel recebe (review da #189)', () => {
+	it('o lead enviado só aparece para o corretor, o único que o recebe', () => {
+		expect(tipoNaG04Do('LEAD_ENVIADO', 'CORRETOR')).toBe(true)
+		expect(tipoNaG04Do('LEAD_ENVIADO', 'GERENTE')).toBe(false)
+		expect(tipoNaG04Do('LEAD_ENVIADO', 'CORRESPONDENTE')).toBe(false)
+		expect(tipoNaG04Do('LEAD_ENVIADO', undefined)).toBe(false)
+	})
+
+	/** Review do merge da #191: o follow-up vai ao corretor dono, ou ao Gerente quando não há corretor. */
+	it('o follow-up só aparece para o corretor e o Gerente', () => {
+		expect(tipoNaG04Do('FOLLOW_UP', 'CORRETOR')).toBe(true)
+		expect(tipoNaG04Do('FOLLOW_UP', 'GERENTE')).toBe(true)
+		expect(tipoNaG04Do('FOLLOW_UP', 'CORRESPONDENTE')).toBe(false)
+		expect(tipoNaG04Do('FOLLOW_UP', 'FINANCEIRO')).toBe(false)
+	})
+
+	it('os outros tipos seguem para todos', () => {
+		expect(tipoNaG04Do('INTERESSE_NOVO', 'GERENTE')).toBe(true)
+		expect(tipoNaG04Do('PROCESSO_ATRIBUIDO', 'CORRESPONDENTE')).toBe(true)
+		expect(tipoNaG04Do('UM_TIPO_NOVO_DA_API', 'GERENTE')).toBe(true)
+	})
+})
+
+describe('hub · G04 com a análise de crédito (task 65)', () => {
+	/** Review da #185: o tipo da consulta ao bureau passou a levar o resultado da análise de crédito. */
+	it('a "Consulta de crédito" diz que leva o resultado da análise', () => {
+		expect(ALERTAS.CONSULTA_DE_CREDITO.titulo).toBe('Consulta de crédito')
+		expect(ALERTAS.CONSULTA_DE_CREDITO.detalhe).toContain('análise de crédito')
+	})
+})
+
+describe('hub · G04 com o follow-up mensal (task 71)', () => {
+	it('tem o follow-up, no fim, como o enum da API', () => {
+		expect(TIPOS_DA_G04.at(-1)).toBe('FOLLOW_UP')
+		expect(ALERTAS.FOLLOW_UP.titulo).toBe('Follow-up mensal')
+	})
+
+	/** Todo tipo desligável da API está na G04: o que faltasse aqui não teria interruptor. */
+	it('todo tipo da API, menos o obrigatório da LGPD, tem linha na G04', () => {
+		const fonte = readFileSync(
+			join(
+				import.meta.dir,
+				'..',
+				'..',
+				'..',
+				'api',
+				'src',
+				'shared',
+				'db',
+				'drizzle',
+				'schema',
+				'notificacao.ts',
+			),
+			'utf-8',
+		)
+		const enumDaApi = fonte.slice(fonte.indexOf("pgEnum('tipo_notificacao'"), fonte.indexOf('])'))
+		const daApi = [...enumDaApi.matchAll(/^\t'([A-Z_]+)',/gm)].map(m => m[1] as string)
+		expect(daApi).toContain('FOLLOW_UP')
+		expect(([...TIPOS_DA_G04] as string[]).sort()).toEqual(daApi.filter(t => t !== 'AVISO_LGPD').sort())
+	})
+})
+
+describe('hub · G04 com o financeiro (task 69)', () => {
+	/** Review da #190: a conformidade que abre o financeiro avisa também quem o registra, pelo mesmo tipo. */
+	it('a "Conformidade" diz que avisa quem registra o financeiro', () => {
+		expect(ALERTAS.RETORNO_DA_CAIXA.titulo).toBe('Conformidade')
+		expect(ALERTAS.RETORNO_DA_CAIXA.detalhe).toContain('para quem registra o financeiro')
 	})
 })

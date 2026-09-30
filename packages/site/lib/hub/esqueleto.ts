@@ -101,6 +101,10 @@ export const ESQUELETO_DA_TELA = {
 	A10: com('lista', { topo: 'entidade', abas: false }),
 	A11: com('lista', { indicadores: 3 }),
 	A15: com('lista', { indicadores: 3 }),
+	// fora do pen (task 71): a lista do follow-up mensal, como a A02 sem abas
+	FOLLOW_UPS: com('lista', { indicadores: 3, abas: false }),
+	// a fila do financeiro (task 69): sem nó no pen, cabeçalho, abas e a tabela
+	FINANCEIRO: com('lista', { indicadores: 0 }),
 	// painéis de linhas
 	B11: com('painel', { linhas: 5 }),
 	A12: com('painel', { linhas: 8 }),

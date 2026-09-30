@@ -9,7 +9,7 @@ import { Papel } from '@shared/auth'
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { TABELAS, TestBed } from '@test/support'
+import { DADOS_DE_CORRETOR, TABELAS, TestBed } from '@test/support'
 
 /**
  * O Supabase Auth guarda o e-mail em caixa baixa. Se a nossa tabela tratar
@@ -39,10 +39,10 @@ describe('e-mail é o mesmo em qualquer caixa', () => {
 			id: randomUUID(),
 			nome: 'Admin',
 			email: `admin-${randomUUID()}@dw.com`,
-			papel: Papel.DONO,
+			papel: Papel.GERENTE,
 		})
 		await usuarios.insert(a)
-		admin = { usuario: { id: a.id.value, email: a.email, papel: Papel.DONO } }
+		admin = { usuario: { id: a.id.value, email: a.email, papel: Papel.GERENTE } }
 	})
 
 	afterAll(async () => {
@@ -50,16 +50,25 @@ describe('e-mail é o mesmo em qualquer caixa', () => {
 	})
 
 	it('guarda o convite em caixa baixa', async () => {
-		await convidar.execute({ nome: 'X', email: 'Joao@DWimoveisJP.com.br', papel: Papel.CORRETOR }, admin)
+		await convidar.execute(
+			{ nome: 'X', email: 'Joao@DWimoveisJP.com.br', papel: Papel.CORRETOR, ...DADOS_DE_CORRETOR },
+			admin,
+		)
 
 		expect(await convites.findPendentePorEmail('joao@dwimoveisjp.com.br')).not.toBeNull()
 	})
 
 	it('não emite dois convites pendentes para o mesmo endereço em caixas diferentes', async () => {
-		await convidar.execute({ nome: 'X', email: 'joao@dwimoveisjp.com.br', papel: Papel.CORRETOR }, admin)
+		await convidar.execute(
+			{ nome: 'X', email: 'joao@dwimoveisjp.com.br', papel: Papel.CORRETOR, ...DADOS_DE_CORRETOR },
+			admin,
+		)
 
 		const { error } = await tryCatchAsync(() =>
-			convidar.execute({ nome: 'X', email: 'JOAO@dwimoveisjp.com.br', papel: Papel.CORRETOR }, admin),
+			convidar.execute(
+				{ nome: 'X', email: 'JOAO@dwimoveisjp.com.br', papel: Papel.CORRETOR, ...DADOS_DE_CORRETOR },
+				admin,
+			),
 		)
 
 		expect((error as BaseError).code).toBe('EMAIL_JA_CONVIDADO')
@@ -75,7 +84,10 @@ describe('e-mail é o mesmo em qualquer caixa', () => {
 		await usuarios.insert(ja)
 
 		const { error } = await tryCatchAsync(() =>
-			convidar.execute({ nome: 'X', email: 'Maria@DWimoveisJP.com.br', papel: Papel.CORRETOR }, admin),
+			convidar.execute(
+				{ nome: 'X', email: 'Maria@DWimoveisJP.com.br', papel: Papel.CORRETOR, ...DADOS_DE_CORRETOR },
+				admin,
+			),
 		)
 
 		expect((error as BaseError).code).toBe('EMAIL_JA_CADASTRADO')
@@ -83,7 +95,7 @@ describe('e-mail é o mesmo em qualquer caixa', () => {
 
 	it('a pessoa criada no aceite fica com o e-mail em caixa baixa', async () => {
 		const { token } = await convidar.execute(
-			{ nome: 'X', email: 'Pedro@DWimoveisJP.com.br', papel: Papel.CORRETOR },
+			{ nome: 'X', email: 'Pedro@DWimoveisJP.com.br', papel: Papel.CORRETOR, ...DADOS_DE_CORRETOR },
 			admin,
 		)
 

@@ -16,7 +16,7 @@ nome da task no ClickUp é a posição nesta lista.
 ## O critério
 
 Entregar primeiro o que deixa a DW **operar o Hub de ponta a ponta com dado real**: o corretor
-cadastra, negocia, junta documento; o correspondente leva ao banco e fecha na conformidade; o Dono
+cadastra, negocia, junta documento; o correspondente leva ao banco e fecha na conformidade; o Gerente
 carrega o estoque. O app do cliente vem depois — o Hub funciona sem ele, porque o corretor cadastra
 o cliente (A14).
 
@@ -31,14 +31,15 @@ cara depois que houver processo gravado em produção.
    - não consegue, e mexe no modelo ou no banco → junto das 01–03;
    - não consegue, e é tela ou bug que trava o uso → junto das 04–09;
    - consegue, mas incomoda → junto das 11–28, com o fluxo principal (corretor e
-     correspondente) antes do que só o Dono vê;
+     correspondente) antes do que só o Gerente vê;
    - é do app do cliente ou do push → junto das 29–31.
 3. **Número:** se cair no fim, pega o próximo livre. Se cair no meio, renumerar as de baixo no
    ClickUp **e** nesta página, no mesmo momento, para os dois não divergirem.
 4. **Lista:** até o grupo das 04–09 (mais a 10, da landing), vai para a `Sprint Atual`; do resto, para o `Backlog`.
    Prioridade `high` na Sprint Atual e `normal` no Backlog; `urgent` só para o que já está
    errado em produção.
-5. **Descrição:** caminhos `dono/`, papel `DONO`. Não existe mais `admin/` nem `ADMIN_GERAL`.
+5. **Descrição:** caminhos `gerente/`, papel `GERENTE` (era `dono/` e `DONO` até a task 59). Não
+   existe mais `admin/` nem `ADMIN_GERAL`.
    Se depender de outra task, dizer qual na descrição e na coluna "Depende de" desta página.
 
 As tasks que saíram da supertask (32 a 39) pegaram os números livres do fim, sem renumerar as de
@@ -140,7 +141,7 @@ dia. Nenhuma trava o percurso da reunião, que passa de ponta a ponta (A1, #136)
 | 32 | [API · Índice de `evento_auditoria` por `(entidade, entidade_id, em)`](https://app.clickup.com/t/86e3g4udu) · [spec](superpowers/specs/2026-09-30-task-32-indice-evento-auditoria-design.md) | Gabriel | ✅ #161 (migration `0044`, aplicada em produção à mão em 29/09) |
 | 33 | [API · Guardar qual banco analisa o processo](https://app.clickup.com/t/86e3g4uej) · [spec](superpowers/specs/2026-09-30-task-33-banco-do-processo-design.md) | sem dono | muda o modelo e pede migration. Com o banco no processo, a resposta ao titular (A16) sai com o nome preenchido, e o `[nome do banco]` fica só para o pedido sem processo (decisão 12) |
 | 34 | [API · Abrir documento já carimbado pela API](https://app.clickup.com/t/86e3g4ug6) · [spec](superpowers/specs/2026-09-30-task-34-abrir-documento-carimbado-design.md) | sem dono | ok do Gabriel no texto da marca. A rota do arquivo devolve o PDF com a marca de abertura (imagem segue sem carimbo), sem migration. É o que resolve o PDF da B09 no celular, que abre em outra aba (decisão 7; #138) |
-| 35 | [Hub · "Manter venda" no aviso de desistência (A01)](https://app.clickup.com/t/86e3g4uhc) · [spec](superpowers/specs/2026-09-30-task-35-manter-venda-design.md) | Gabriel | diálogo no pen antes. Usecase `ManterVenda` do Dono que só grava auditoria, e a A01 esconde o aviso mais antigo que ele; sem migration (decisão 9). Só se o Gabriel quiser: a decisão 7a do Hub sem admin recusou estado no aviso |
+| 35 | [Hub · "Manter venda" no aviso de desistência (A01)](https://app.clickup.com/t/86e3g4uhc) · [spec](superpowers/specs/2026-09-30-task-35-manter-venda-design.md) | Gabriel | diálogo no pen antes. Usecase `ManterVenda` do Gerente que só grava auditoria, e a A01 esconde o aviso mais antigo que ele; sem migration (decisão 9). Só se o Gabriel quiser: a decisão 7a do Hub sem admin recusou estado no aviso |
 | 36 | [Pen · Atualizar o `dw-hub.pen` com o que mudou em 29/09](https://app.clickup.com/t/86e3g4um1) · [spec](superpowers/specs/2026-09-30-task-36-pen-depois-de-29-09-design.md) | Gabriel | — (ver a lista abaixo) |
 | 37 | [Hub · Régua de fidelidade dos grupos `corretor` e `correspondente`](https://app.clickup.com/t/86e3g4un2) · [spec](superpowers/specs/2026-09-30-task-37-regua-corretor-correspondente-design.md) | sem dono | 36; app Pen aberto. `bun fidelity --group corretor` e `--group correspondente` saindo com código 0 |
 | 38 | [Infra · CI do GitHub sem runner](https://app.clickup.com/t/86e3g4unv) · [spec](superpowers/specs/2026-09-30-task-38-ci-sem-runner-design.md) | sem dono | — (as PRs de 29/09 foram validadas só localmente; a #138 pôs no `ci.yml` a suíte do celular, cerca de 3 min) |
@@ -183,6 +184,11 @@ O que a **36** leva ao pen:
   e Visitas na linha de abas (task 13);
 - o FZBr5, as abas do cliente do Dono, que funcionam no site em somente leitura (#121, #122). Com ele,
   a 24 fecha.
+- as telas do correspondente da task 55: "Disponibilidade" no menu (C06 destaca a área), a C01 sem o
+  verde "Nova simulação", a C02 e a C05 sem o "Registrar conformidade" da navbar, e a C02 sem botão
+  bloqueado no cabeçalho.
+- o "Iniciar negociação" da B16 em verde cheio com texto branco, e o rótulo "Documento de identidade
+  (RG, CPF ou carteira de motorista)" onde o pen escreve "RG e CPF" (task 56).
 - o campo "Estado civil" na B14 (A14 do corretor e do Dono), obrigatório, e o estado civil no cabeçalho
   do cliente (task 57).
 
@@ -192,32 +198,32 @@ As 19 anotações da reunião, com as decisões do Gabriel da mesma noite: [spec
 A ordem das frentes (A → H) é a de entrega; cada task abre a própria spec antes do código. Todas vão
 para o `Backlog` do ClickUp com prioridade `normal`.
 
-> **Pendente no ClickUp:** as tasks 55–74 ainda não existem lá (29/09: a cota diária do MCP acabou e o
-> token da API direta está inválido). Criar com estes nomes, no `Backlog` `901716835789`, e trocar o
-> número desta tabela pelo link. A 51 muda de descrição para "absorvida pela 63".
+No ClickUp, as 55–74 são subtasks da [supertask da reunião](https://app.clickup.com/t/86e3gk3t9), no
+`Backlog`, cada uma com como é hoje (arquivo:linha), o que muda e o critério de pronto. A 51 está
+marcada como absorvida pela 63.
 
 | # | Frente | Tarefa | Depende de |
 |---|---|---|---|
-| 55 | A · ajustes rápidos | Hub · Telas do correspondente: Disponibilidade na navbar, sem botão bloqueado, sem "Nova simulação" na visão geral, um "Registrar conformidade" só | — |
-| 56 | A · ajustes rápidos | Hub · "Abrir negociação" verde e rótulo do documento de identidade | — |
-| 57 | A · ajustes rápidos | API · Certidões e FGTS opcionais, estado civil declarado · [spec](superpowers/specs/2026-09-30-task-57-certidoes-opcionais-e-estado-civil-design.md) | — (migration 0046; a 2ª leva da renda formal fica vazia, e a trava da 03 precisa saber) |
-| 58 | B · Serasa | API · O Serasa sai do fluxo | — (desfaz a análise automática da #158) |
-| 59 | C · Gerente | API + Hub · Dono vira Gerente | — (entra com a fila de PRs vazia; migration) |
-| 60 | D · lead como porta de entrada | API · Lead para todo cliente, com origem, na fila do Gerente | 58, 59 |
-| 61 | D · lead como porta de entrada | Landing · Página de captura com UTM que leva ao WhatsApp | 60 |
-| 62 | D · lead como porta de entrada | Hub · Triagem do lead e delegação ao correspondente | 60 |
-| 63 | E · atribuição | API + Hub · Atribuir lead ao corretor com aceite em 5 min | 60 (absorve a 51) |
-| 64 | E · atribuição | Hub · Convite de corretor com CRECI, WhatsApp e CPF | — |
-| 65 | F · jornada | API + Hub · Análise de crédito como etapa do processo | 59 |
-| 66 | F · jornada | Hub · Simulação pelo corretor | — |
-| 67 | F · jornada | API + Hub · Etapas personalizadas na linha do tempo | — |
-| 68 | G · financeiro | API · Módulo financeiro e papel `FINANCEIRO` | 59 |
-| 69 | G · financeiro | API + Hub · Etapas depois da conformidade | 68 |
-| 70 | G · financeiro | API + Hub · VGV e comissão | 68 |
-| 71 | H · acompanhamento | API + Hub · Follow-up mensal | 60, 65 |
-| 72 | H · acompanhamento | Hub · Filtros e etiquetas da fila do Gerente | 62, 63, 65 |
-| 73 | H · acompanhamento | API + Hub · Metas e desempenho dos corretores | 70 |
-| 74 | H · acompanhamento | API + Hub · Fotos do empreendimento no Storage | — |
+| 55 | A · ajustes rápidos | [Hub · Telas do correspondente: Disponibilidade na navbar, sem botão bloqueado, sem "Nova simulação" na visão geral, um "Registrar conformidade" só](https://app.clickup.com/t/86e3gk3vf) · [spec](superpowers/specs/2026-09-30-task-55-telas-do-correspondente-design.md) | ✅ #172 |
+| 56 | A · ajustes rápidos | [Hub · "Abrir negociação" verde e rótulo do documento de identidade](https://app.clickup.com/t/86e3gk3vm) · [spec](superpowers/specs/2026-09-30-task-56-iniciar-negociacao-verde-e-identidade-design.md) | ✅ #173 |
+| 57 | A · ajustes rápidos | [API · Certidões e FGTS opcionais, estado civil declarado](https://app.clickup.com/t/86e3gk3vn) · [spec](superpowers/specs/2026-09-30-task-57-certidoes-opcionais-e-estado-civil-design.md) | — (migration 0046; a 2ª leva da renda formal fica vazia, e a trava da 03 precisa saber) |
+| 58 | B · Serasa | [API · O Serasa sai do fluxo](https://app.clickup.com/t/86e3gk3vp) · [spec](superpowers/specs/2026-09-30-task-58-serasa-fora-do-fluxo-design.md) | ✅ #177 (sem migration) |
+| 59 | C · Gerente | [API + Hub · Dono vira Gerente](https://app.clickup.com/t/86e3gk3vx) · [spec](superpowers/specs/2026-09-30-task-59-dono-vira-gerente-design.md) | — (entra com a fila de PRs vazia; migration) |
+| 60 | D · lead como porta de entrada | [API · Lead para todo cliente, com origem, na fila do Gerente](https://app.clickup.com/t/86e3gk3zp) · [spec](superpowers/specs/2026-09-30-task-60-lead-para-todo-cliente-design.md) | 58, 59 (migration 0050; não vai à produção sem a 63: sem distribuição automática, o cliente sem corretor só sai da fila pela atribuição) |
+| 61 | D · lead como porta de entrada | [Landing · Página de captura com UTM que leva ao WhatsApp](https://app.clickup.com/t/86e3gk40d) · [spec](superpowers/specs/2026-09-30-task-61-pagina-de-captura-design.md) | 60 (sem migration; `/contato` atrás de `CAPTURA_LIGADA`, desligada por padrão. ⚠️ Não se liga em produção antes de o lead da captura estar ao alcance dos pedidos do titular — busca da A15.1, cópia, `PedidoDoTitular` —, pelo vínculo lead↔cliente da 62/63: lacuna LGPD na [spec da 60](superpowers/specs/2026-09-30-task-60-lead-para-todo-cliente-design.md), "Fica de fora") |
+| 62 | D · lead como porta de entrada | [Hub · Triagem do lead e delegação ao correspondente](https://app.clickup.com/t/86e3gk40y) · [spec](superpowers/specs/2026-09-30-task-62-triagem-do-lead-design.md) | 60 (migration 0054; o vínculo lead↔cliente da captura fica para a 63) |
+| 63 | E · atribuição | [API + Hub · Atribuir lead ao corretor com aceite em 5 min](https://app.clickup.com/t/86e3gk41d) · [spec](superpowers/specs/2026-09-30-task-63-atribuicao-com-aceite-design.md) | 60 (absorve a 51; migration 0055; o vínculo lead da captura ↔ cliente ficou para uma task nova, proposta na spec) |
+| 64 | E · atribuição | [Hub · Convite de corretor com CRECI, WhatsApp e CPF](https://app.clickup.com/t/86e3gk41q) · [spec](superpowers/specs/2026-09-30-task-64-convite-com-creci-design.md) | — (migration 0051; o site vai numa PR depois da API do lote no ar) |
+| 65 | F · jornada | [API + Hub · Análise de crédito como etapa do processo](https://app.clickup.com/t/86e3gk467) · [spec](superpowers/specs/2026-09-30-task-65-analise-de-credito-design.md) | 59 (migration 0052) |
+| 66 | F · jornada | [Hub · Simulação pelo corretor](https://app.clickup.com/t/86e3gk46b) · [spec](superpowers/specs/2026-09-30-task-66-simulacao-pelo-corretor-design.md) | ✅ #176 |
+| 67 | F · jornada | [API + Hub · Etapas personalizadas na linha do tempo](https://app.clickup.com/t/86e3gk46z) · [spec](superpowers/specs/2026-09-30-task-67-etapas-personalizadas-design.md) | — (migration 0049) |
+| 68 | G · financeiro | [API · Módulo financeiro e papel `FINANCEIRO`](https://app.clickup.com/t/86e3gk47g) · [spec](superpowers/specs/2026-09-30-task-68-modulo-financeiro-design.md) | 59 (migration 0053) |
+| 69 | G · financeiro | [API + Hub · Etapas depois da conformidade](https://app.clickup.com/t/86e3gk484) · [spec](superpowers/specs/2026-09-30-task-69-etapas-depois-da-conformidade-design.md) | 68 (sem migration; o PDF da nota fica para depois) |
+| 70 | G · financeiro | [API + Hub · VGV e comissão](https://app.clickup.com/t/86e3gk4c7) · [spec](superpowers/specs/2026-09-30-task-70-vgv-e-comissao-design.md) | 68 (migration 0057). Fica para depois: o `ObterFinanceiro` expor `negociacao.comissao` para a nota vir preenchida (specs da 69 e da 70) |
+| 71 | H · acompanhamento | [API + Hub · Follow-up mensal](https://app.clickup.com/t/86e3gk4c9) · [spec](superpowers/specs/2026-09-30-task-71-follow-up-mensal-design.md) | 60, 65 (migration 0058; o corretor do follow-up é o de origem, senão o responsável, calculado na leitura — com a 63, `lead.responsavel_id` entra como terceira opção se preciso) |
+| 72 | H · acompanhamento | [Hub · Filtros e etiquetas da fila do Gerente](https://app.clickup.com/t/86e3gk4cb) · [spec](superpowers/specs/2026-09-30-task-72-filtros-da-fila-do-gerente-design.md) | 62, 63, 65 (sem migration) |
+| 73 | H · acompanhamento | [API + Hub · Metas e desempenho dos corretores](https://app.clickup.com/t/86e3gk4ck) | 70 |
+| 74 | H · acompanhamento | [API + Hub · Fotos do empreendimento no Storage](https://app.clickup.com/t/86e3gk4ct) · [spec](superpowers/specs/2026-09-30-task-74-fotos-no-storage-design.md) | — (migration 0047: bucket público `empreendimentos`) |
 
 ## Backlog — app do cliente
 

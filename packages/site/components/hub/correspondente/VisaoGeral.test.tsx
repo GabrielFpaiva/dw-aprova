@@ -28,3 +28,41 @@ describe('hub · C01 sua fila', () => {
 		expect(html).toMatch(/<a[^>]*href="\/dwhub\/financiamentos\/p1"[^>]*>Carlos Henrique Lima<\/a>/)
 	})
 })
+
+describe('hub · C01 navbar (task 55)', () => {
+	it('sem "Nova simulação", e com a Disponibilidade no menu', () => {
+		const html = renderToStaticMarkup(<VisaoGeral {...(Padrao.args as Props)} />)
+		expect(html).not.toContain('Nova simulação')
+		expect(html).toMatch(
+			/<a[^>]*href="\/dwhub\/disponibilidade"[^>]*><span[^>]*>Disponibilidade<\/span><\/a>/,
+		)
+	})
+
+	/** Task 62: o painel dos leads que o Gerente delegou para triar, só quando há algum. */
+	it('sem triagem delegada, a C01 fica como no pen; com ela, o painel com o contato e o "Triar"', () => {
+		const base = Padrao.args as Props
+		expect(renderToStaticMarkup(<VisaoGeral {...base} />)).not.toContain('Leads para triar')
+		const html = renderToStaticMarkup(
+			<VisaoGeral
+				{...base}
+				triagens={[
+					{
+						id: 't1',
+						nome: 'Ana da Captura',
+						cpf: '—',
+						whatsapp: '83999990000',
+						origem: 'Instagram',
+						delegadoHa: '2 d',
+						triagemAnterior: 'Nome limpável',
+					},
+				]}
+				aoTriar={() => {}}
+			/>,
+		)
+		expect(html).toContain('Leads para triar')
+		expect(html).toContain('Ana da Captura')
+		expect(html).toContain('https://wa.me/5583999990000')
+		expect(html).toContain('antes: Nome limpável')
+		expect(html).toContain('>Triar<')
+	})
+})

@@ -61,9 +61,14 @@ const OPCIONAIS: ReadonlySet<TipoDocumento> = new Set([
 	TipoDocumento.CERTIDAO_ESTADO_CIVIL,
 ])
 
+/** Os opcionais: não contam em leva nenhuma, mas se anexam (e a devolução deles se corrige). */
+export function ehOpcional(tipo: TipoDocumento): boolean {
+	return OPCIONAIS.has(tipo)
+}
+
 /** O que o corretor pode anexar: o que alguma leva pede e os opcionais. */
 export function aceitaAnexo(tipo: TipoDocumento): boolean {
-	return levaDo(tipo) !== null || OPCIONAIS.has(tipo)
+	return levaDo(tipo) !== null || ehOpcional(tipo)
 }
 
 /**

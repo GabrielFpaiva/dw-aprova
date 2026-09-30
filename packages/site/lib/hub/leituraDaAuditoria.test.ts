@@ -51,6 +51,24 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		expect(leituraDaAcao('devolver_documento').titulo).toBe('Correção de documento solicitada')
 	})
 
+	/**
+	 * Review da #177: o passo de crédito do app (task 58) se dizia "Jornada liberada no app" em todo
+	 * evento. O título diz a liberação só quando a jornada saiu de `CPF_INFORMADO` para outro estado.
+	 */
+	it('a jornada liberada no app só se lê assim quando saiu de CPF_INFORMADO', () => {
+		const acao = 'liberar_jornada_sem_consulta'
+		expect(leituraDaAcao(acao, { de: 'CPF_INFORMADO', para: 'PODE_CONTINUAR' }).titulo).toBe(
+			'Jornada liberada no app',
+		)
+		for (const dados of [
+			{ de: 'BLOQUEADO_CORRETOR', para: 'BLOQUEADO_CORRETOR' },
+			{ de: 'PODE_CONTINUAR', para: 'PODE_CONTINUAR' },
+			{ de: 'CPF_INFORMADO', para: 'CPF_INFORMADO' },
+			{},
+		])
+			expect(leituraDaAcao(acao, dados).titulo).toBe('Passo do app depois do CPF')
+	})
+
 	it('as ações do atendimento do cliente têm título próprio', () => {
 		for (const acao of [
 			'registrar_interesse',
@@ -68,7 +86,7 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 	it('o alvo junta cliente, documento, motivo e a mudança, com os estados legíveis', () => {
 		expect(
 			alvoDoEvento(evento('devolver_documento', { tipo: 'RG_CPF', motivo: 'Foto borrada' }, 'Ana Paula')),
-		).toBe('Ana Paula · rg e cpf · Foto borrada')
+		).toBe('Ana Paula · documento de identidade (RG, CPF ou carteira de motorista) · Foto borrada')
 		expect(
 			alvoDoEvento(
 				evento('avancar_etapa', { de: 'INICIADA', para: 'FINANCIAMENTO_EM_ANDAMENTO' }, null, 'negociacao'),
@@ -79,8 +97,42 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		)
 	})
 
+	/** Task 70: o contrato grava a venda, e a G05 ganha o percentual da comissão, que é texto e não dia. */
+	it('o contrato diz o VGV e a comissão; a G05 diz o percentual antes e depois', () => {
+		const contrato = (dados: Record<string, unknown>) =>
+			alvoDoEvento(
+				evento(
+					'avancar_etapa',
+					{ de: 'FINANCIAMENTO_EM_ANDAMENTO', para: 'CONTRATO_ASSINADO', ...dados },
+					null,
+					'negociacao',
+				),
+			)
+		expect(contrato({ vgv: '335000.00', comissaoPercentual: '5.50', comissao: '18425.00' })).toBe(
+			'Financiamento em andamento → Contrato assinado · VGV R$ 335.000 · comissão R$ 18.425 (5,5%)',
+		)
+		expect(contrato({ vgv: '335000.00', comissaoPercentual: null, comissao: null })).toBe(
+			'Financiamento em andamento → Contrato assinado · VGV R$ 335.000 · sem comissão',
+		)
+		// o histórico do corretor chega sem os campos da comissão (review da #188): nem valor, nem "sem comissão"
+		expect(contrato({ vgv: '335000.00' })).toBe(
+			'Financiamento em andamento → Contrato assinado · VGV R$ 335.000',
+		)
+		const regras = (antes: Record<string, unknown>, depois: Record<string, unknown>) =>
+			alvoDoEvento(evento('editar_regras_operacionais', { antes, depois }, null, 'regra_operacional'))
+		expect(regras({ comissaoPercentual: null }, { comissaoPercentual: '5.50' })).toBe(
+			'comissão sobre o VGV sem percentual → 5,5%',
+		)
+		expect(
+			regras(
+				{ comissaoPercentual: '5.50', processoParadoDias: 10 },
+				{ comissaoPercentual: null, processoParadoDias: 12 },
+			),
+		).toBe('comissão sobre o VGV 5,5% → sem percentual, processo parado 10 → 12 dias')
+	})
+
 	/**
-	 * Review das telas do Dono: a saída do correspondente passou a levar os processos (item 43), e a
+	 * Review das telas do Gerente: a saída do correspondente passou a levar os processos (item 43), e a
 	 * A12 dizia "carteira para Rodrigo" — o correspondente não tem carteira. E a edição de unidade
 	 * passou a gravar o antes e depois (item 41), que a trilha não mostrava: o valor anterior de uma
 	 * unidade vendida só existia no banco.
@@ -95,6 +147,35 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 			'1 processo para Rodrigo',
 		)
 		expect(desativar({ destinoId: 'd', destinoNome: 'Bruno' })).toBe('carteira para Bruno')
+	})
+
+	/** Task 63: o envio do lead ao corretor e a carteira que leva o lead da captura. */
+	it('o envio do lead diz para quem; a transferência conta o lead da captura só quando houve', () => {
+		expect(leituraDaAcao('enviar_lead').titulo).toBe('Lead enviado a um corretor')
+		expect(leituraDaAcao('aceitar_lead').titulo).toBe('Lead aceito pelo corretor')
+		expect(leituraDaAcao('recusar_lead').titulo).toBe('Lead recusado pelo corretor')
+		expect(
+			alvoDoEvento(
+				evento(
+					'enviar_lead',
+					{ envioId: 'e1', corretorId: 'c1', corretorNome: 'Rafael', expiraEm: 'x' },
+					null,
+					'lead',
+				),
+			),
+		).toBe('para Rafael')
+		const transferir = (dados: Record<string, unknown>) =>
+			alvoDoEvento(
+				evento(
+					'transferir_carteira',
+					{ origemNome: 'Ana', destinoNome: 'Bruno', clientes: 2, ...dados },
+					null,
+					'usuario',
+				),
+			)
+		expect(transferir({})).toBe('Ana → Bruno · 2 clientes')
+		expect(transferir({ leads: 0 })).toBe('Ana → Bruno · 2 clientes')
+		expect(transferir({ leads: 1 })).toBe('Ana → Bruno · 2 clientes · 1 lead da captura')
 	})
 
 	it('a edição de unidade tem título e mostra o estado e o antes e depois do que mudou', () => {
@@ -174,12 +255,44 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 			).toBe('Contrato assinado → Cancelada')
 		})
 
+		/** Task 68: o pós-conformidade (prefeitura, nota, pagamento) sai com a etapa e o valor legíveis. */
+		it('o financeiro sai com a etapa, o valor e a forma legíveis', () => {
+			const nota = alvoDoEvento(
+				evento(
+					'registrar_nota_emitida',
+					{ etapa: 'NOTA_EMITIDA', valor: '4500.00' },
+					'Ana Paula',
+					'financeiro',
+				),
+			)
+			const pagamento = alvoDoEvento(
+				evento(
+					'registrar_pagamento',
+					{ etapa: 'PAGAMENTO_EFETUADO', valor: '4500.50', forma: 'TRANSFERENCIA' },
+					null,
+					'financeiro',
+				),
+			)
+
+			expect(nota).toBe('Ana Paula · Nota emitida · R$ 4.500')
+			expect(pagamento).toBe('Pagamento efetuado · R$ 4.500,50 · por transferência')
+			semEnumCru(nota)
+			semEnumCru(pagamento)
+			expect(leituraDaAcao('encerrar_financeiro').titulo).toBe('Financeiro encerrado')
+			expect(autorDoEvento({ autor: 'Fernanda', papel: 'FINANCEIRO' })).toEqual({
+				nome: 'Fernanda',
+				perfil: 'Financeiro',
+			})
+		})
+
 		it('a finalidade do download não fala em Caixa', () => {
 			const alvo = alvoDoEvento(
 				evento('baixar_documento', { tipo: 'RG_CPF', finalidade: 'ENVIAR_CAIXA' }, 'Ana Paula', 'documento'),
 			)
 
-			expect(alvo).toBe('Ana Paula · rg e cpf · para enviar ao banco')
+			expect(alvo).toBe(
+				'Ana Paula · documento de identidade (RG, CPF ou carteira de motorista) · para enviar ao banco',
+			)
 			semEnumCru(alvo)
 			expect(
 				alvoDoEvento(evento('baixar_documento', { finalidade: 'ANEXAR_EXIGENCIA' }, null, 'documento')),
@@ -210,8 +323,12 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 
 		it('o papel trocado sai legível, e o estado com acento', () => {
 			expect(
-				alvoDoEvento(evento('editar_permissoes', { de: 'CORRETOR', para: 'DONO' }, null, 'usuario')),
-			).toBe('Corretor → Dono')
+				alvoDoEvento(evento('editar_permissoes', { de: 'CORRETOR', para: 'GERENTE' }, null, 'usuario')),
+			).toBe('Corretor → Gerente')
+			// Task 59: o evento de antes da 0048 guardou `DONO`.
+			expect(
+				alvoDoEvento(evento('editar_permissoes', { de: 'DONO', para: 'CORRETOR' }, null, 'usuario')),
+			).toBe('Gerente → Corretor')
 			expect(
 				alvoDoEvento(evento('liberar_unidade', { de: 'BLOQUEADA', para: 'DISPONIVEL' }, null, 'unidade')),
 			).toBe('bloqueada → disponível')
@@ -223,6 +340,11 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 			nome: 'Ana Corretora',
 			perfil: 'Corretor',
 		})
+		// Task 59: a trilha guarda o papel da época, e o `DONO` de antes da 0048 é o Gerente de hoje.
+		expect(autorDoEvento({ autor: 'Ana Lima', papel: 'DONO', autorTipo: 'USUARIO' })).toEqual({
+			nome: 'Ana Lima',
+			perfil: 'Gerente',
+		})
 		expect(autorDoEvento({ autor: null, papel: null, autorTipo: 'CLIENTE' })).toEqual({
 			nome: 'Cliente',
 			perfil: 'pelo app',
@@ -231,5 +353,115 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 			nome: 'Sistema',
 			perfil: null,
 		})
+	})
+
+	/** Review do Codex na #173: "FGTS" virava "fGTS". Sigla inteira fica como está. */
+	it('o nome do documento que é só sigla fica em maiúsculas', () => {
+		expect(alvoDoEvento(evento('baixar_documento', { tipo: 'FGTS' }, 'Ana Paula'))).toBe('Ana Paula · FGTS')
+	})
+
+	/** Task 62: a triagem e a delegação, com o rótulo das telas; a devolução na saída do correspondente. */
+	it('a triagem se lê pelo rótulo, e a delegação diz para quem', () => {
+		expect(leituraDaAcao('triar_lead').titulo).toBe('Lead triado')
+		expect(
+			alvoDoEvento(evento('triar_lead', { triagem: 'NOME_LIMPAVEL', delegada: false }, 'Ana', 'lead')),
+		).toBe('Ana · Nome limpável')
+		expect(alvoDoEvento(evento('triar_lead', { triagem: 'NOME_SUJO', delegada: true }, null, 'lead'))).toBe(
+			'Nome sujo · pelo correspondente',
+		)
+		expect(
+			alvoDoEvento(
+				evento('delegar_triagem', { correspondenteId: 'x', correspondenteNome: 'Rodrigo' }, null, 'lead'),
+			),
+		).toBe('para Rodrigo')
+		expect(
+			alvoDoEvento(
+				evento('desativar_usuario', { ativo: false, triagensDevolvidas: ['a', 'b'] }, null, 'usuario'),
+			),
+		).toBe('2 triagens voltaram ao Gerente')
+		expect(
+			alvoDoEvento(
+				evento(
+					'editar_permissoes',
+					{ de: 'CORRESPONDENTE', para: 'CORRETOR', triagensDevolvidas: ['a'] },
+					null,
+					'usuario',
+				),
+			),
+		).toBe('Correspondente → Corretor · 1 triagem voltou ao Gerente')
+	})
+
+	/** Task 71: o follow-up mensal, com o motivo pelo rótulo (não o enum cru) e o dia civil. */
+	it('o follow-up se lê pelo desfecho, pelo dia e pelo motivo com rótulo', () => {
+		expect(leituraDaAcao('registrar_contato_do_follow_up').titulo).toBe('Contato do follow-up registrado')
+		expect(leituraDaAcao('avisar_follow_up_do_dia').titulo).toBe('Follow-up do dia avisado')
+		expect(
+			alvoDoEvento(
+				evento(
+					'registrar_contato_do_follow_up',
+					{ desfecho: 'PROXIMO', proximoContatoEm: '2026-11-29', contatos: 1 },
+					'Ana',
+					'follow_up',
+				),
+			),
+		).toBe('Ana · próximo contato em 29/11/2026')
+		expect(
+			alvoDoEvento(
+				evento(
+					'registrar_contato_do_follow_up',
+					{ desfecho: 'SEM_INTERESSE', proximoContatoEm: null, contatos: 2 },
+					null,
+					'follow_up',
+				),
+			),
+		).toBe('encerrado · sem interesse')
+		expect(
+			alvoDoEvento(
+				evento(
+					'avisar_follow_up_do_dia',
+					{ proximoContatoEm: '2026-10-30', motivo: 'CREDITO_RECUSADO', corretorId: null, atrasado: true },
+					'Ana',
+					'follow_up',
+				),
+			),
+		).toBe('Ana · crédito recusado · atrasado desde 30/10/2026')
+		expect(
+			alvoDoEvento(
+				evento(
+					'cancelar_negociacao',
+					{
+						de: 'INICIADA',
+						para: 'CANCELADA',
+						motivo: 'parcela alta',
+						processoId: null,
+						followUpId: 'f',
+						followUpNovo: true,
+					},
+					null,
+					'negociacao',
+				),
+			),
+		).toContain('follow-up em 30 dias')
+		expect(
+			alvoDoEvento(
+				evento(
+					'registrar_analise_de_credito',
+					{ etapa: 'CREDITO_NAO_APROVADO', resultado: 'RECUSADO', followUpId: 'f', followUpNovo: false },
+					null,
+					'processo_caixa',
+				),
+			),
+		).toContain('o follow-up que já havia continua')
+		// o motivo que o site ainda não conhece sai legível
+		expect(
+			alvoDoEvento(
+				evento(
+					'avisar_follow_up_do_dia',
+					{ proximoContatoEm: '2026-10-30', motivo: 'MOTIVO_NOVO', corretorId: null, atrasado: false },
+					null,
+					'follow_up',
+				),
+			),
+		).toBe('motivo novo · contato de 30/10/2026')
 	})
 })

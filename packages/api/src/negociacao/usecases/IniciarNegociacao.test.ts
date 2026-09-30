@@ -25,8 +25,8 @@ const CORRESPONDENTE = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
 const EMPREENDIMENTO = '7c9e2f10-4b6d-4a83-9f21-5e8a3b7c1d20'
 
 const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
-/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 describe('IniciarNegociacao', () => {
 	let negociacoes: MockNegociacaoRepository
@@ -55,7 +55,7 @@ describe('IniciarNegociacao', () => {
 		return interesse.id.value
 	}
 
-	const usecase = () => new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, leads, clientes)
+	const usecase = () => new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, clientes)
 
 	beforeEach(async () => {
 		// Repositórios Mock, mas o evento vai ao Postgres pela transação do `Handler`.
@@ -138,10 +138,10 @@ describe('IniciarNegociacao', () => {
 	})
 
 	/**
-	 * O interesse nasceu com o empreendimento publicado, e o Dono o ocultou depois: fora de venda,
+	 * O interesse nasceu com o empreendimento publicado, e o Gerente o ocultou depois: fora de venda,
 	 * a unidade não é bloqueada para ninguém (decisões da supertask de 29/09, item 3).
 	 */
-	it('recusa unidade de empreendimento que o Dono tirou de venda, e a unidade fica disponível', async () => {
+	it('recusa unidade de empreendimento que o Gerente tirou de venda, e a unidade fica disponível', async () => {
 		const interesseId = await cenario()
 		unidades.ocultarEmpreendimento(EMPREENDIMENTO)
 
@@ -200,11 +200,11 @@ describe('IniciarNegociacao', () => {
 		expect((await interesses.findById(deOutroCliente.id.value))?.estado).toBe(EstadoInteresse.NAO_SELECIONADO)
 	})
 
-	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-	it('o Dono não inicia negociação', async () => {
+	/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+	it('o Gerente não inicia negociação', async () => {
 		const interesseId = await cenario()
 
-		const { error } = await tryCatchAsync(() => usecase().execute({ interesseId }, dono))
+		const { error } = await tryCatchAsync(() => usecase().execute({ interesseId }, gerente))
 
 		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})
@@ -226,38 +226,37 @@ describe('IniciarNegociacao', () => {
 	 * Anexo B, item 19: a B07 chama este usecase direto, e só o `AbrirNegociacaoDireta` conferia o
 	 * crédito. Cliente bloqueado no bureau abria negociação pela fila de interesses.
 	 */
-	it('crédito bloqueado ou ainda sem resposta do bureau é recusado, e a unidade fica no estoque', async () => {
+	it('jornada bloqueada pelo bureau (antes da task 58) é recusada, e a unidade fica no estoque', async () => {
 		const interesseId = await cenario()
 		const jornada = Jornada.create({ clienteId })
-		await jornadas.save(jornada)
-
-		const semResposta = await tryCatchAsync(() => usecase().execute({ interesseId }, corretor))
-		expect((semResposta.error as BaseError).code).toBe('CREDITO_NAO_LIBERADO')
-
 		jornada.serasaBloqueou()
 		await jornadas.save(jornada)
+
 		const bloqueado = await tryCatchAsync(() => usecase().execute({ interesseId }, corretor))
 		expect((bloqueado.error as BaseError).code).toBe('CREDITO_NAO_LIBERADO')
 		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.DISPONIVEL)
 	})
 
-	/**
-	 * O "Novo lead" da B01 (task 18) cria cliente do Hub sem jornada nem consulta: sem esta trava, o lead
-	 * negociaria sem crédito consultado e sem liberação. Lead vivo espera a liberação, com motivo, como
-	 * o bloqueado do bureau; recuperado, segue.
-	 */
-	it('cliente com lead vivo é recusado até a liberação, mesmo sem jornada', async () => {
+	/** Task 58: o Serasa saiu do fluxo, e a jornada em `CPF_INFORMADO` não espera mais consulta nenhuma. */
+	it('jornada parada em CPF_INFORMADO, sem lead vivo, inicia normalmente', async () => {
 		const interesseId = await cenario()
-		const lead = Lead.create({ clienteId })
-		await leads.save(lead)
+		await jornadas.save(Jornada.create({ clienteId }))
 
-		const vivo = await tryCatchAsync(() => usecase().execute({ interesseId }, corretor))
-		expect((vivo.error as BaseError).code).toBe('CREDITO_NAO_LIBERADO')
-		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.DISPONIVEL)
-
-		lead.liberar({ motivo: 'Conversamos, segue', usuarioId: CORRETOR })
-		await leads.save(lead)
 		const { id } = await usecase().execute({ interesseId }, corretor)
+
+		expect(id).toBeString()
+	})
+
+	/**
+	 * Task 60: o lead é a porta de entrada de todo cliente, e não trava mais a negociação. Até ali (task 18)
+	 * o lead vivo esperava a liberação com motivo; com um lead para cada cliente, isso travaria todos.
+	 */
+	it('cliente com lead vivo inicia normalmente, mesmo sem jornada', async () => {
+		const interesseId = await cenario()
+		await leads.save(Lead.create({ clienteId }))
+
+		const { id } = await usecase().execute({ interesseId }, corretor)
+
 		expect(id).toBeString()
 	})
 

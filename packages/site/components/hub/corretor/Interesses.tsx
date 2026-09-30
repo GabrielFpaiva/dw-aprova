@@ -35,7 +35,10 @@ export const SITUACAO_DO_INTERESSE: Record<SituacaoDoInteresse, { rotulo: string
 export interface AcaoDaLinha {
 	id: 'AGENDAR' | 'ATENDER' | 'REAGENDAR' | 'CANCELAR' | 'INICIAR_NEGOCIACAO'
 	rotulo: string
-	/** "Cancelar" sai em $danger e "Iniciar negociação" em $green-soft — ver o pen. */
+	/**
+	 * "Cancelar" sai em $danger. "Iniciar negociação" sai em verde cheio com texto branco desde a
+	 * task 56 (o pen ainda desenha $green-soft; a 36 leva a mudança a ele).
+	 */
 	tom?: 'danger' | 'green'
 }
 
@@ -143,7 +146,7 @@ export function Interesses(props: InteressesProps) {
 								{item.acoes.map(acao => (
 									<Botao
 										key={acao.id}
-										variante={acao.tom === 'green' ? 'aprovar' : 'secundario'}
+										variante={acao.tom === 'green' ? 'verde' : 'secundario'}
 										compacto
 										tom={acao.tom === 'danger' ? 'danger' : undefined}
 										carregando={props.ocupada === `${item.id}:${acao.id}`}

@@ -6,7 +6,15 @@ import { UsuarioRepository } from '@equipe/repositories'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { PAGINA_INTEIRA, semearContaDeAcesso, TABELAS, TestBed, type TestMode } from '@test/support'
+import {
+	DADOS_DE_CORRETOR,
+	dadosDeCorretor,
+	PAGINA_INTEIRA,
+	semearContaDeAcesso,
+	TABELAS,
+	TestBed,
+	type TestMode,
+} from '@test/support'
 
 const criar = async (papel: Papel, sufixo: string): Promise<Usuario> => {
 	const id = randomUUID()
@@ -47,6 +55,22 @@ for (const modo of ['mock', 'integration'] as TestMode[]) {
 			expect(lido?.codigoCorretor?.value).toBe(corretor.codigoCorretor?.value)
 		})
 
+		it('guarda e devolve o CRECI, o WhatsApp e o CPF do corretor', async () => {
+			const id = randomUUID()
+			await semearContaDeAcesso(id)
+			const corretor = Usuario.create({
+				id,
+				nome: 'Pessoa z',
+				email: 'z@dwimoveisjp.com.br',
+				papel: Papel.CORRETOR,
+				dadosDoCorretor: dadosDeCorretor(),
+			})
+			await usuarios.insert(corretor)
+
+			expect((await usuarios.findById(id))?.dadosDoCorretor?.value).toEqual(DADOS_DE_CORRETOR)
+			expect((await usuarios.findMany(PAGINA_INTEIRA))[0]?.dadosDoCorretor?.value).toEqual(DADOS_DE_CORRETOR)
+		})
+
 		it('devolve null para quem não existe', async () => {
 			expect(await usuarios.findById(randomUUID())).toBeNull()
 		})
@@ -81,7 +105,7 @@ for (const modo of ['mock', 'integration'] as TestMode[]) {
 
 		it('lista a equipe', async () => {
 			await usuarios.insert(await criar(Papel.CORRETOR, 'e'))
-			await usuarios.insert(await criar(Papel.DONO, 'f'))
+			await usuarios.insert(await criar(Papel.GERENTE, 'f'))
 
 			expect(await usuarios.findMany(PAGINA_INTEIRA)).toHaveLength(2)
 		})
@@ -104,14 +128,14 @@ for (const modo of ['mock', 'integration'] as TestMode[]) {
 			expect(rodizio.map(p => p.id.value)).toEqual([disponivel.id.value])
 		})
 
-		it('trava e conta os Donos ativos', async () => {
-			const admin = await criar(Papel.DONO, 'k')
-			const outro = await criar(Papel.DONO, 'l')
+		it('trava e conta os Gerentes ativos', async () => {
+			const admin = await criar(Papel.GERENTE, 'k')
+			const outro = await criar(Papel.GERENTE, 'l')
 			outro.desativar()
 			await usuarios.insert(admin)
 			await usuarios.insert(outro)
 
-			const travados = await comTransacao(modo, tx => usuarios.travarDonosAtivos(tx))
+			const travados = await comTransacao(modo, tx => usuarios.travarGerentesAtivos(tx))
 
 			expect(travados).toEqual([admin.id.value])
 		})

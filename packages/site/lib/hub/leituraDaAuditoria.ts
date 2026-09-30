@@ -1,5 +1,3 @@
-import { NOME_DO_DOCUMENTO } from '@/components/hub/dono/conectadas/documentos'
-import { MOTIVO_DE_RECUSA } from '@/components/hub/dono/rotulosDoPedido'
 import {
 	ETAPA_BANCARIA,
 	type EtapaBancaria,
@@ -7,9 +5,18 @@ import {
 	SITUACAO_NEGOCIACAO,
 	type SituacaoNegociacao,
 } from '@/components/hub/etapas'
+import { NOME_DO_DOCUMENTO } from '@/components/hub/gerente/conectadas/documentos'
+import { MOTIVO_DE_RECUSA } from '@/components/hub/gerente/rotulosDoPedido'
 import type { TipoEventoAuditoria } from '@/components/hub/ListaDeEventos'
-import { PAPEL_LEGIVEL, papelLegivel } from '@/lib/papeis'
-import { dinheiro } from './formatar'
+import { ehPapelConhecido, papelLegivel } from '@/lib/papeis'
+import { ETAPA_DO_FINANCEIRO, type EtapaDoFinanceiro } from './financeiro'
+import { diaDoContato, motivoDoFollowUp } from './followUp'
+import { dinheiro, percentual } from './formatar'
+import { rotuloDaTriagem } from './triagem'
+
+/** Só a inicial desce; o nome que começa por sigla ("FGTS") fica como está. */
+const inicialMinuscula = (texto: string) =>
+	/^\p{Lu}{2}/u.test(texto) ? texto : texto.charAt(0).toLowerCase() + texto.slice(1)
 
 /**
  * Como cada ação auditada se lê na tela — na A12 e nas abas Histórico do cliente (D05, B16) e da
@@ -33,10 +40,16 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	abrir_processo_caixa: { titulo: 'Processo de financiamento aberto', tipo: 'RETORNO_CAIXA' },
 	avancar_etapa_bancaria: { titulo: 'Etapa do financiamento avançada', tipo: 'RETORNO_CAIXA' },
 	registrar_simulacao: { titulo: 'Simulação cadastrada', tipo: 'RETORNO_CAIXA' },
+	registrar_analise_de_credito: { titulo: 'Análise de crédito registrada', tipo: 'RETORNO_CAIXA' },
 	baixar_pdf_da_simulacao: { titulo: 'PDF da simulação aberto', tipo: 'DOCUMENTO_BAIXADO' },
 	registrar_aceite_da_simulacao: { titulo: 'Cliente aceitou a simulação', tipo: 'TROCA_APROVADA' },
 	resolver_pendencia: { titulo: 'Pendência do financiamento corrigida', tipo: 'RETORNO_CAIXA' },
 	registrar_contrato_assinado: { titulo: 'Contrato assinado', tipo: 'TROCA_APROVADA' },
+	// o pós-conformidade (task 68)
+	registrar_pagamento_da_prefeitura: { titulo: 'Pagamento da prefeitura registrado', tipo: 'TROCA_APROVADA' },
+	registrar_nota_emitida: { titulo: 'Nota emitida', tipo: 'DOCUMENTO_ANEXADO' },
+	registrar_pagamento: { titulo: 'Pagamento registrado', tipo: 'TROCA_APROVADA' },
+	encerrar_financeiro: { titulo: 'Financeiro encerrado', tipo: 'TROCA_APROVADA' },
 	aprovar_solicitacao: { titulo: 'Solicitação aprovada', tipo: 'TROCA_APROVADA' },
 	recusar_solicitacao: { titulo: 'Solicitação recusada', tipo: 'ACESSO_NEGADO' },
 	abrir_solicitacao: { titulo: 'Solicitação aberta', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
@@ -45,11 +58,26 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	cadastrar_cliente: { titulo: 'Cliente cadastrado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	declarar_renda: { titulo: 'Renda declarada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	iniciar_jornada: { titulo: 'Jornada iniciada no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	// o passo do app depois do CPF (task 58); o título da liberação depende dos dados (`leituraDaAcao`)
+	liberar_jornada_sem_consulta: { titulo: 'Passo do app depois do CPF', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	abrir_lead: { titulo: 'Lead aberto', tipo: 'LEAD_LIBERADO' },
+	// a página de captura (task 60): o lead antes do CPF
+	capturar_lead: { titulo: 'Lead recebido pela página de captura', tipo: 'LEAD_LIBERADO' },
 	cadastrar_lead_pelo_hub: { titulo: 'Lead cadastrado', tipo: 'LEAD_LIBERADO' },
 	registrar_contato: { titulo: 'Contato registrado', tipo: 'LEAD_LIBERADO' },
 	liberar_continuacao: { titulo: 'Lead liberado manualmente', tipo: 'LEAD_LIBERADO' },
 	encerrar_sem_possibilidade: { titulo: 'Lead encerrado sem possibilidade', tipo: 'ACESSO_NEGADO' },
+	// o envio do lead ao corretor, com aceite em 5 minutos (task 63)
+	enviar_lead: { titulo: 'Lead enviado a um corretor', tipo: 'LEAD_LIBERADO' },
+	aceitar_lead: { titulo: 'Lead aceito pelo corretor', tipo: 'LEAD_LIBERADO' },
+	recusar_lead: { titulo: 'Lead recusado pelo corretor', tipo: 'ACESSO_NEGADO' },
+	// a triagem do lead (task 62)
+	triar_lead: { titulo: 'Lead triado', tipo: 'LEAD_LIBERADO' },
+	delegar_triagem: { titulo: 'Triagem delegada ao correspondente', tipo: 'LEAD_LIBERADO' },
+	retomar_triagem: { titulo: 'Triagem retomada pelo Gerente', tipo: 'LEAD_LIBERADO' },
+	// o follow-up mensal (task 71)
+	registrar_contato_do_follow_up: { titulo: 'Contato do follow-up registrado', tipo: 'LEAD_LIBERADO' },
+	avisar_follow_up_do_dia: { titulo: 'Follow-up do dia avisado', tipo: 'LEAD_LIBERADO' },
 	consultar_credito: { titulo: 'Crédito consultado', tipo: 'LEAD_LIBERADO' },
 	aplicar_resultado_de_credito: { titulo: 'Resultado do crédito aplicado', tipo: 'LEAD_LIBERADO' },
 	registrar_interesse: { titulo: 'Interesse registrado pelo cliente', tipo: 'NEGOCIACAO_INICIADA' },
@@ -62,9 +90,11 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	abrir_negociacao_direta: { titulo: 'Negociação aberta direto', tipo: 'NEGOCIACAO_INICIADA' },
 	iniciar_negociacao: { titulo: 'Negociação iniciada', tipo: 'NEGOCIACAO_INICIADA' },
 	avancar_etapa: { titulo: 'Etapa da negociação avançada', tipo: 'NEGOCIACAO_INICIADA' },
+	/** Task 67: a anotação na linha do tempo. O texto não vai à auditoria; a linha diz só que houve. */
+	anotar_etapa: { titulo: 'Etapa personalizada anotada', tipo: 'NEGOCIACAO_INICIADA' },
 	trocar_unidade: { titulo: 'Unidade trocada pelo corretor', tipo: 'TROCA_APROVADA' },
 	cancelar_negociacao: { titulo: 'Negociação cancelada', tipo: 'ACESSO_NEGADO' },
-	avisar_desistencia: { titulo: 'Aviso de desistência ao Dono', tipo: 'ACESSO_NEGADO' },
+	avisar_desistencia: { titulo: 'Aviso de desistência ao Gerente', tipo: 'ACESSO_NEGADO' },
 	sinalizar_documentacao_anexada: {
 		titulo: 'Documentação anexada pelo corretor',
 		tipo: 'CORRESPONDENTE_ATRIBUIDO',
@@ -127,8 +157,18 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	expirar_copia_do_titular: { titulo: 'Cópia dos dados apagada no prazo', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 }
 
-export function leituraDaAcao(acao: string): { titulo: string; tipo: TipoEventoAuditoria } {
-	return LEITURA_DA_ACAO[acao] ?? { titulo: acao.replace(/_/g, ' '), tipo: 'CORRESPONDENTE_ATRIBUIDO' }
+export function leituraDaAcao(
+	acao: string,
+	dados: Record<string, unknown> = {},
+): { titulo: string; tipo: TipoEventoAuditoria } {
+	const leitura = LEITURA_DA_ACAO[acao] ?? {
+		titulo: acao.replace(/_/g, ' '),
+		tipo: 'CORRESPONDENTE_ATRIBUIDO',
+	}
+	// só a saída de CPF_INFORMADO é a liberação; o resto é o passo sem mudança (review da #177)
+	if (acao === 'liberar_jornada_sem_consulta' && dados.de === 'CPF_INFORMADO' && dados.para !== dados.de)
+		return { ...leitura, titulo: 'Jornada liberada no app' }
+	return leitura
 }
 
 /** Os prazos da G05, como a tela os nomeia, para a linha de `editar_regras_operacionais`. */
@@ -138,26 +178,55 @@ const NOME_DO_PRAZO: Record<string, string> = {
 	clienteSemContatoDias: 'cliente sem contato',
 	acessoAposFimDias: 'acesso do corretor após o fim',
 	limiteDeArquivoMb: 'tamanho máximo por arquivo',
+	comissaoPercentual: 'comissão sobre o VGV',
 }
 
 /** A unidade de cada valor da G05: os prazos são dias; o tamanho por arquivo, MB. */
 const unidadeDe = (campo: string) => (campo === 'limiteDeArquivoMb' ? 'MB' : 'dias')
 
-/** "processo parado 10 → 14 dias": só o que mudou, como a auditoria grava. */
+/** O percentual da comissão como a A12 o diz (task 70): "5,5%", ou "sem percentual" quando nulo. */
+const percentualNaTrilha = (valor: unknown) =>
+	typeof valor === 'string' ? percentual(valor) : 'sem percentual'
+
+/**
+ * "processo parado 10 → 14 dias": só o que mudou, como a auditoria grava. O percentual da comissão
+ * é texto decimal, e não número de dias: "comissão sobre o VGV 5% → 5,5%".
+ */
 function mudancaDasRegras(dados: Record<string, unknown>): string | undefined {
-	const antes = dados.antes as Record<string, number> | undefined
-	const depois = dados.depois as Record<string, number> | undefined
+	const antes = dados.antes as Record<string, unknown> | undefined
+	const depois = dados.depois as Record<string, unknown> | undefined
 	if (!antes || !depois) return undefined
 	return Object.keys(depois)
-		.map(campo => `${NOME_DO_PRAZO[campo] ?? campo} ${antes[campo]} → ${depois[campo]} ${unidadeDe(campo)}`)
+		.map(campo =>
+			campo === 'comissaoPercentual'
+				? `${NOME_DO_PRAZO[campo]} ${percentualNaTrilha(antes[campo])} → ${percentualNaTrilha(depois[campo])}`
+				: `${NOME_DO_PRAZO[campo] ?? campo} ${antes[campo]} → ${depois[campo]} ${unidadeDe(campo)}`,
+		)
 		.join(', ')
+}
+
+/**
+ * A venda que o contrato congelou (task 70): "VGV R$ 335.000 · comissão R$ 18.425 (5,5%)". Sem os
+ * campos da comissão (o histórico do corretor, que a API manda sem eles: review da #188), só o VGV.
+ */
+function vendaDoContrato(dados: Record<string, unknown>): string | undefined {
+	if (typeof dados.vgv !== 'string') return undefined
+	if (!('comissao' in dados)) return `VGV ${dinheiro(dados.vgv)}`
+	const comissao =
+		typeof dados.comissao === 'string' && typeof dados.comissaoPercentual === 'string'
+			? `comissão ${dinheiro(dados.comissao)} (${percentual(dados.comissaoPercentual)})`
+			: 'sem comissão'
+	return `VGV ${dinheiro(dados.vgv)} · ${comissao}`
 }
 
 /** "Ana → Bruno · 12 clientes": a carteira que mudou de mãos (fase 2B), sem outra leitura. */
 function carteiraMovida(dados: Record<string, unknown>): string | undefined {
 	if (typeof dados.origemNome !== 'string' || typeof dados.destinoNome !== 'string') return undefined
 	const clientes = typeof dados.clientes === 'number' ? dados.clientes : 0
-	return `${dados.origemNome} → ${dados.destinoNome} · ${clientes} ${clientes === 1 ? 'cliente' : 'clientes'}`
+	// o lead da captura de que a origem era responsável (task 63); o evento de antes não tem
+	const leads = typeof dados.leads === 'number' ? dados.leads : 0
+	const daCaptura = leads > 0 ? ` · ${leads} ${leads === 1 ? 'lead da captura' : 'leads da captura'}` : ''
+	return `${dados.origemNome} → ${dados.destinoNome} · ${clientes} ${clientes === 1 ? 'cliente' : 'clientes'}${daCaptura}`
 }
 
 /**
@@ -169,6 +238,49 @@ function saidaComDestino(dados: Record<string, unknown>): string | undefined {
 	if (!Array.isArray(dados.processoIds)) return `carteira para ${dados.destinoNome}`
 	const n = dados.processoIds.length
 	return `${n} ${n === 1 ? 'processo' : 'processos'} para ${dados.destinoNome}`
+}
+
+/** A triagem (task 62): o resultado, quem triou quando foi delegada, e para quem foi delegada. */
+function daTriagem(acao: string, dados: Record<string, unknown>): string | undefined {
+	if (acao === 'triar_lead' && typeof dados.triagem === 'string') {
+		const rotulo = rotuloDaTriagem(dados.triagem) as string
+		return dados.delegada === true ? `${rotulo} · pelo correspondente` : rotulo
+	}
+	if (acao === 'delegar_triagem' && typeof dados.correspondenteNome === 'string')
+		return `para ${dados.correspondenteNome}`
+	return undefined
+}
+
+/** O desfecho do contato do follow-up (`DesfechoDoContato`, na API; task 71). */
+const DESFECHO_DO_CONTATO: Record<string, string> = {
+	SEM_INTERESSE: 'encerrado · sem interesse',
+	RETOMOU: 'encerrado · o cliente vai retomar',
+}
+
+/**
+ * O follow-up mensal (task 71): o que o contato deixou (o próximo, ou o fim), o dia avisado pela rotina,
+ * e o follow-up que a análise de crédito e o cancelamento pela parcela agendaram.
+ */
+function doFollowUp(acao: string, dados: Record<string, unknown>): string | undefined {
+	if (acao === 'registrar_contato_do_follow_up') {
+		if (typeof dados.proximoContatoEm === 'string')
+			return `próximo contato em ${diaDoContato(dados.proximoContatoEm)}`
+		if (typeof dados.desfecho === 'string')
+			return DESFECHO_DO_CONTATO[dados.desfecho] ?? legivel(dados.desfecho)
+		return undefined
+	}
+	if (acao === 'avisar_follow_up_do_dia' && typeof dados.proximoContatoEm === 'string')
+		return `${dados.atrasado === true ? 'atrasado desde' : 'contato de'} ${diaDoContato(dados.proximoContatoEm)}`
+	if (typeof dados.followUpId === 'string')
+		return dados.followUpNovo === false ? 'o follow-up que já havia continua' : 'follow-up em 30 dias'
+	return undefined
+}
+
+/** O correspondente que saiu ou mudou de papel devolveu ao Gerente a triagem delegada (task 62). */
+function triagensDevolvidas(dados: Record<string, unknown>): string | undefined {
+	if (!Array.isArray(dados.triagensDevolvidas) || dados.triagensDevolvidas.length === 0) return undefined
+	const n = dados.triagensDevolvidas.length
+	return `${n} ${n === 1 ? 'triagem voltou' : 'triagens voltaram'} ao Gerente`
 }
 
 /** O que a edição de unidade mudou, pelo nome do campo na A10 (anexo B, item 41). */
@@ -239,8 +351,20 @@ function rotuloDoValor(entidade: string, valor: string): string {
 	if (entidade === 'processo_caixa' && valor in ETAPA_BANCARIA)
 		return ETAPA_BANCARIA[valor as EtapaBancaria].rotulo
 	if (entidade === 'negociacao') return etapaDaNegociacao(valor) ?? legivel(valor)
-	if (entidade === 'usuario' && valor in PAPEL_LEGIVEL) return papelLegivel(valor)
+	if (entidade === 'financeiro')
+		return Object.hasOwn(ETAPA_DO_FINANCEIRO, valor)
+			? ETAPA_DO_FINANCEIRO[valor as EtapaDoFinanceiro].rotulo
+			: legivel(valor)
+	if (entidade === 'usuario' && ehPapelConhecido(valor)) return papelLegivel(valor)
 	return legivel(valor)
+}
+
+/** A forma do pagamento (`FormaDePagamento`, na API), no fim da linha: "por transferência". */
+const FORMA_DE_PAGAMENTO: Record<string, string> = {
+	PIX: 'por Pix',
+	TRANSFERENCIA: 'por transferência',
+	BOLETO: 'por boleto',
+	CHEQUE: 'por cheque',
 }
 
 /** As opções da C07 (`FinalidadeDownload`, na API). O banco não é sempre a Caixa. */
@@ -257,6 +381,8 @@ const FINALIDADE: Record<string, string> = {
 function motivoDoEvento(entidade: string, motivo: string): string {
 	if (entidade === 'pedido_titular' && Object.hasOwn(MOTIVO_DE_RECUSA, motivo))
 		return MOTIVO_DE_RECUSA[motivo as keyof typeof MOTIVO_DE_RECUSA]
+	// no follow-up (task 71), o motivo é o `MotivoDoFollowUp`, não texto de quem agiu
+	if (entidade === 'follow_up') return inicialMinuscula(motivoDoFollowUp(motivo).rotulo)
 	return motivo
 }
 
@@ -271,6 +397,8 @@ const NOME_DA_ENTIDADE: Record<string, string> = {
 	dispositivo: 'dispositivo',
 	documento: 'documento',
 	empreendimento: 'empreendimento',
+	financeiro: 'financeiro',
+	follow_up: 'follow-up',
 	interesse: 'interesse',
 	jornada: 'jornada no app',
 	lead: 'lead',
@@ -302,22 +430,32 @@ export function alvoDoEvento(evento: EventoParaLer): string {
 	const partes = [
 		evento.acao === 'transferir_carteira' ? carteiraMovida(evento.dados) : undefined,
 		evento.acao === 'desativar_usuario' ? saidaComDestino(evento.dados) : undefined,
+		evento.acao === 'enviar_lead' && texto(dados.corretorNome) ? `para ${dados.corretorNome}` : undefined,
 		evento.acao === 'editar_unidade' && dados.bloco && dados.numero
 			? `unidade ${dados.numero} do bloco ${dados.bloco}`
 			: undefined,
 		evento.cliente,
+		daTriagem(evento.acao, evento.dados),
 		evento.acao === 'editar_regras_operacionais' ? mudancaDasRegras(evento.dados) : undefined,
-		dados.tipo && NOME_DO_DOCUMENTO[dados.tipo] ? NOME_DO_DOCUMENTO[dados.tipo].toLowerCase() : undefined,
+		// só a inicial desce: a sigla fica ("RG, CPF", "FGTS"), desde o rótulo da task 56
+		dados.tipo && NOME_DO_DOCUMENTO[dados.tipo] ? inicialMinuscula(NOME_DO_DOCUMENTO[dados.tipo]) : undefined,
 		texto(dados.motivo) ? motivoDoEvento(evento.entidade, dados.motivo as string) : undefined,
 		texto(dados.de) && texto(dados.para)
 			? `${valor(dados.de as string)} → ${valor(dados.para as string)}`
 			: texto(dados.para)
 				? `para ${valor(dados.para as string)}`
 				: undefined,
+		evento.acao === 'avancar_etapa' ? vendaDoContrato(evento.dados) : undefined,
 		texto(dados.estado) ? valor(dados.estado as string) : undefined,
 		texto(dados.etapa) ? valor(dados.etapa as string) : undefined,
 		evento.acao === 'editar_unidade' ? edicaoDaUnidade(evento.dados) : undefined,
+		evento.entidade === 'financeiro' && texto(dados.valor) ? dinheiro(dados.valor as string) : undefined,
+		evento.entidade === 'financeiro' && texto(dados.forma)
+			? (FORMA_DE_PAGAMENTO[dados.forma as string] ?? legivel(dados.forma as string))
+			: undefined,
 		dados.finalidade ? (FINALIDADE[dados.finalidade] ?? 'para outra finalidade') : undefined,
+		triagensDevolvidas(evento.dados),
+		doFollowUp(evento.acao, evento.dados),
 	].filter(Boolean)
 	return partes.length ? partes.join(' · ') : (NOME_DA_ENTIDADE[evento.entidade] ?? '')
 }

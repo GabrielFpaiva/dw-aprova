@@ -24,7 +24,7 @@ const pronto = (resultado: BuscaGlobalLida) => ({
 
 describe('hub · G01 busca global', () => {
 	it('é um combobox que controla uma lista de opções agrupadas', () => {
-		const html = renderToStaticMarkup(<BuscaGlobal papel="DONO" inicial={pronto(RESULTADO)} />)
+		const html = renderToStaticMarkup(<BuscaGlobal papel="GERENTE" inicial={pronto(RESULTADO)} />)
 		const lista = html.match(/aria-controls="([^"]+)"/)?.[1]
 		expect(html).toContain('role="combobox"')
 		expect(html).toContain('aria-expanded="true"')
@@ -38,10 +38,10 @@ describe('hub · G01 busca global', () => {
 	it('o vazio diz o termo e, para quem tem recorte, onde a busca olha', () => {
 		const semNada = { clientes: vazio, negociacoes: vazio, processos: vazio }
 		const doCorretor = renderToStaticMarkup(<BuscaGlobal papel="CORRETOR" inicial={pronto(semNada)} />)
-		const doDono = renderToStaticMarkup(<BuscaGlobal papel="DONO" inicial={pronto(semNada)} />)
+		const doGerente = renderToStaticMarkup(<BuscaGlobal papel="GERENTE" inicial={pronto(semNada)} />)
 		expect(doCorretor).toContain('Nenhum resultado para “ana”.')
 		expect(doCorretor).toContain('A busca olha só a sua carteira.')
-		expect(doDono).not.toContain('A busca olha')
+		expect(doGerente).not.toContain('A busca olha')
 	})
 
 	it('o erro oferece tentar de novo', () => {
@@ -53,7 +53,7 @@ describe('hub · G01 busca global', () => {
 	})
 
 	it('anuncia o resultado sem ocupar o papel de status, que é do aviso de cada tela', () => {
-		const html = renderToStaticMarkup(<BuscaGlobal papel="DONO" inicial={pronto(RESULTADO)} />)
+		const html = renderToStaticMarkup(<BuscaGlobal papel="GERENTE" inicial={pronto(RESULTADO)} />)
 		expect(html).toContain('aria-live="polite"')
 		expect(html).not.toContain('role="status"')
 	})

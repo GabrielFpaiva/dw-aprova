@@ -21,10 +21,10 @@ export const CORRESPONDENTE = {
 	email: 'correspondente.percurso@dwaprova.dev',
 } as const
 
-export const DONO = {
+export const GERENTE = {
 	id: '7c3f2e5a-4d6b-4a8c-8d1e-2f3a4b5c6d7e',
-	nome: 'Dono do Percurso',
-	email: 'dono.percurso@dwaprova.dev',
+	nome: 'Gerente do Percurso',
+	email: 'gerente.percurso@dwaprova.dev',
 } as const
 
 export const EMPREENDIMENTO = 'Residencial Percurso'

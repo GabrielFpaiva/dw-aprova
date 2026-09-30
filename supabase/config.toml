@@ -144,6 +144,15 @@ public = false
 file_size_limit = "50MiB"
 allowed_mime_types = ["application/pdf", "application/zip"]
 
+# Fotos do empreendimento (task 74, decisao 16 da supertask de 29/09): bucket PUBLICO, lido pela
+# landing e pelo app pela rota object/public. Nunca listado (sem policy de select em storage.objects);
+# o nome fotos/<uuid> e o que protege a foto do empreendimento nao publicado. Em producao nasce pela
+# migration 0047, com o limite vigente da G05, e o Salvar da G05 o atualiza junto com o de documentos.
+[storage.buckets.empreendimentos]
+public = true
+file_size_limit = "10MiB"
+allowed_mime_types = ["image/png", "image/jpeg"]
+
 # Uncomment to configure local storage buckets
 # [storage.buckets.images]
 # public = false

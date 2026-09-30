@@ -4,6 +4,12 @@
 `docs/superpowers/specs/2026-09-29-supertask-reuniao-corretor-correspondente.md`: um corretor e um
 correspondente levam um cliente do cadastro à entrega do imóvel, pelas telas, contra a API local.
 
+Além dos 15, o passo **8b** (task 65): a análise de crédito virou etapa do processo entre os
+documentos e a simulação, e a C02 só oferece "Cadastrar nova simulação" depois de o crédito ser
+aprovado. O correspondente registra "Aprovado · 30% do imóvel" pelo "Registrar análise de crédito"
+logo depois de aprovar os documentos (passo 8), e o passo 9 segue como antes. Entrou como 8b, e não
+renumerando, para os passos seguirem os da tabela da spec.
+
 ## Como rodar
 
 Postgres local na 5437, com um banco **local** já migrado. De dentro de `packages/site`:
@@ -25,7 +31,7 @@ A config (`playwright.percurso.config.ts`) sobe três coisas e derruba as três 
 | 3202 | o Supabase de mentira (`packages/api/scripts/percurso/supabase-local.ts`), no mesmo processo da API |
 
 Antes da API, `packages/api/scripts/seed-percurso.ts` **apaga** as tabelas da bateria da API e semeia
-o ponto de partida: o corretor, o correspondente (o único disponível) e o dono de
+o ponto de partida: o corretor, o correspondente (o único disponível) e o gerente de
 `scripts/percurso/contas.ts`, e um empreendimento publicado com a unidade A · 101. Por isso só roda
 com `DATABASE_URL` em `localhost`/`127.0.0.1` (inclusive o `?host=` da query, que o `pg` usa) — o
 `.env` da raiz aponta para o remoto e nenhum dos dois scripts o lê. Se ele chegar pelo ambiente (o

@@ -146,12 +146,12 @@ describe('revisão de documento', () => {
 	})
 
 	/** Revisão de documento é do correspondente (spec do Hub sem admin, "Documento"). */
-	it('o Dono não aprova nem devolve', async () => {
-		const dono = {
-			usuario: { id: '2d7c9e14-3b5a-4f8e-9a61-7c2b4d6e8f10', email: 'dono@dw.com', papel: Papel.DONO },
+	it('o Gerente não aprova nem devolve', async () => {
+		const gerente = {
+			usuario: { id: '2d7c9e14-3b5a-4f8e-9a61-7c2b4d6e8f10', email: 'gerente@dw.com', papel: Papel.GERENTE },
 		}
-		expect(((await tryCatchAsync(() => aprovar(dono))).error as BaseError).code).toBe('NAO_AUTORIZADO')
-		expect(((await tryCatchAsync(() => devolver('ilegível', dono))).error as BaseError).code).toBe(
+		expect(((await tryCatchAsync(() => aprovar(gerente))).error as BaseError).code).toBe('NAO_AUTORIZADO')
+		expect(((await tryCatchAsync(() => devolver('ilegível', gerente))).error as BaseError).code).toBe(
 			'NAO_AUTORIZADO',
 		)
 	})

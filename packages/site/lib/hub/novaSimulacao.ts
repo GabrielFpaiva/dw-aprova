@@ -1,16 +1,17 @@
 /**
- * O "Nova simulação" do verde da navbar do correspondente (C01, A03, A07). A simulação é sempre de um
+ * O "Nova simulação" do verde da navbar do correspondente (A03, A07; a C01 perdeu o dela na task 55). A simulação é sempre de um
  * processo, então o botão abre um diálogo que escolhe o processo e leva à C04 dele.
  */
 
 /**
  * As abas da fila (`ABAS_DE_FINANCIAMENTO`, na API) das etapas que oferecem `CADASTRAR_SIMULACAO` na
- * C02 (`ACOES_DA_ETAPA`, em `api/src/hub/repositories/DrizzleLeiturasDoCorrespondente.ts`): antes do
- * aceite do cliente. A aba filtra pela etapa do processo, então todo processo lido dela aceita
+ * C02 (`ACOES_DA_ETAPA`, em `api/src/hub/repositories/DrizzleLeiturasDoCorrespondente.ts`): depois do
+ * crédito aprovado e antes do aceite do cliente. Desde a task 65 é uma aba só: a "Simulação" junta o
+ * crédito aprovado e a simulação, e os documentos recebidos esperam a análise de crédito. A aba filtra pela etapa do processo, então todo processo lido dela aceita
  * simulação, inclusive o que a fila mostra como `AGUARDANDO_TROCA` (troca de unidade pendente): a C02
  * oferece a simulação e a API a registra, e a troca nem se aprova com o processo vivo.
  */
-export const ABAS_QUE_ACEITAM_SIMULACAO = ['DOCUMENTOS', 'SIMULACAO'] as const
+export const ABAS_QUE_ACEITAM_SIMULACAO = ['SIMULACAO'] as const
 export type AbaQueAceitaSimulacao = (typeof ABAS_QUE_ACEITAM_SIMULACAO)[number]
 
 /** A leitura de uma aba da fila (`GET /hub/admin/financiamentos?etapa=`). */

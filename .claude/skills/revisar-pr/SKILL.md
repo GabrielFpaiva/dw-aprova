@@ -47,6 +47,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   linha de outro (o `encerrarConcorrentes`) e trava a sua primeiro fecha um deadlock com o vizinho;
   ali serialize pelo recurso comum (a unidade, o índice) e trave o seu depois, conferindo de novo.
   *#133, `AvancarInteresse`, `AgendarVisita` e `IniciarNegociacao`.*
+  O comentário que justifica a ordem ("a mesma do `CancelarNegociacao`") se confere no código do
+  vizinho citado: o `CancelarNegociacao` trava o processo antes da negociação, não o contrário, e o
+  argumento contra o deadlock era outro (o financeiro nunca trava o processo). Conte também a FK: o
+  `INSERT` na filha toma KEY SHARE na linha mãe. *#184, `carregarFinanceiro`.*
 - **Liberar mais do que o necessário.** Para abrir uma vaga, abandone um (o mais antigo), não todos
   os que estão no caminho: o outro envio ainda pode terminar, e o confirmar dele falharia. *#133,
   contracheque em `IniciarAnexo`.*
@@ -89,6 +93,27 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   fila sem trava e grava depois. Uma saída que termina no meio deixa o trabalho novo com a conta
   inativa. Quem escolhe trava o escolhido para leitura (`findByIdCompartilhado`) e reconfere, como a
   `EscolherCorretor`. *Telas do Dono, `EscolherCorrespondente` × `DesativarUsuario` (item 43).*
+- **FK conta como trava.** Gravar uma coluna que referencia `usuario` toma `FOR KEY SHARE` na linha
+  dele; um usecase que trava o usuário antes e o lead depois inverte a ordem de quem trava o lead e
+  grava o FK. A triagem travava o lead e gravava `triada_por`; a saída do correspondente travava o
+  usuário e devolvia as triagens (UPDATE no lead): deadlock. Quem grava o FK lê o usuário com
+  `findByIdCompartilhado` antes do lead, na ordem da saída. *#187, `TriarLead` × `DesativarUsuario`
+  e `EditarPermissoes`.*
+- **O inventário de "quem trava o cliente" esquece o helper.** A spec listava os caminhos que travam o
+  cliente (`DeclararRenda`, `AbrirLead`, `CorrigirDados`) e concluía que nenhum travava negociação
+  depois — mas o `exigirCreditoLiberado`, chamado por `IniciarNegociacao` e `AbrirNegociacaoDireta`,
+  trava o cliente `FOR UPDATE` e então espera o índice único da negociação viva e a unidade. O
+  cancelamento pela parcela segurava essas duas e só no fim, pelo FK do `INSERT` do follow-up, pedia
+  KEY SHARE no cliente: deadlock. Ao inventariar travas de uma linha, procure por `travar(`,
+  `.for(` e `ForUpdate` também nos helpers compostos, não só nos usecases; e quem vai gravar FK para
+  uma linha que outros travam primeiro toma a trava dela (`FOR KEY SHARE`) no começo. Prove com
+  corrida: um lado num portão depois das próprias travas, o outro numa transação de fora que trava
+  a mãe e esbarra no que o primeiro segura. *#191, `CancelarNegociacao` × `exigirCreditoLiberado`.*
+- **Escrita que a lista não mostra mais.** Toda lista tem uma régua (a fila do Gerente: não encerrado,
+  sem negociação viva); a escrita que vem de uma linha dela (delegar a triagem) confere a mesma régua
+  com a linha travada, ou a tela velha grava num registro que já saiu da lista — e o que ela grava
+  (a delegação) fica onde ninguém o vê. Recuse com 409 que a tela trata como linha velha (relê e
+  fecha). *#187, `DelegarTriagem` e `TriarLead` × `NA_FILA_DO_GERENTE` (`exigirNaFilaDoGerente`).*
 - **Leitura que vira `publico`.** O `Handler` deixa de barrar e a decisão passa ao `handle`: confira
   (a) a mesma classe em outra rota (`/empreendimentos-admin` usa o mesmo usecase), (b) quem obtém a
   credencial nova (o token de cliente sai do `IdentificarCliente` para qualquer CPF válido: é quase
@@ -100,6 +125,22 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   ecoa o valor recusado entre aspas. Todo log de erro passa por `erroParaOLog` (`Router.ts`), que
   tira os dois e mascara CPF e e-mail. E o `stack` do `ZodError` do Zod 4 é só "ZodError": quem quer
   saber o campo lê `issues`. *Erros, vazio e sessão, log de 5xx no `Router`.*
+- **Checar alcance antes da trava e usar o valor depois.** O que foi lido antes de esperar a trava pode
+  ter mudado — reler depois de travar. O `IniciarNegociacao` conferia o interesse do corretor antigo sem
+  trava, esperava o cliente travado pelo aceite do envio, e abria a negociação em nome de quem já não era
+  o responsável. O mesmo vale para o `FOR UPDATE OF lead` com join no cliente: a linha travada volta
+  relida, a do join não — uma consulta nova depois da trava. E o relógio: a hora lida antes das travas
+  gasta o prazo de quem esperou (o envio nascia com parte dos 5 minutos gastos, o aceite passava depois
+  do prazo). *#189, `IniciarNegociacao`, `AbrirNegociacaoDireta`, `DrizzleLeadRepository.findById`,
+  `EnviarLead`, `AceitarLead`.*
+- **Trava forte num pai que outro caminho referencia por FK.** `FOR UPDATE` no cliente conflita com o
+  `KEY SHARE` que a FK de um filho novo (a visita) pede; se quem trava o pai depois escreve no irmão que o
+  outro já travou (o interesse), é deadlock. Quem reescreve o pai sem mudar a chave trava com
+  `FOR NO KEY UPDATE`, que ainda serializa com o `FOR UPDATE` dos outros caminhos. *#189, `AceitarLead` ×
+  `AgendarVisita`.*
+- **"O último" desempatado por uuid aleatório.** Ordenar pela hora e desempatar pelo id põe dois
+  registros do mesmo milissegundo em ordem ao acaso: o mais velho passa por último. Ordem de nascimento
+  é do banco (identidade). *#189, `envio_de_lead.ordem`.*
 
 ### 2. A mesma regra em dois lugares
 
@@ -115,6 +156,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   passa a sair de outro usecase, pela trava que eles compartilham), confira o `erros` de **toda**
   rota que chega a ele: o código fora do mapa vira 500 `ERRO_INESPERADO`. `/negociacoes/direta`
   mapeava `CREDITO_NAO_LIBERADO`, e `/negociacoes`, que usa a mesma trava, não. *#151.*
+- **A régua compartilhada que um leitor não usa.** Quando a ordem de "qual registro conta" vira constante
+  (`ORDEM_DO_PROCESSO_QUE_CONTA`, com o desempate pelo id), procure **todo** leitor da mesma regra, não só
+  os dois do achado: o `order by ... limit 1` escrito à mão no terceiro volta a escolher como o Postgres
+  quiser no empate, e o painel discorda da situação na mesma tela. `grep` pela ordem antiga nos
+  leitores da mesma regra (o "mais recente" de outra pergunta não precisa dela). *Segundo
+  review da #192, `financiamentoEPendencia` da B08.*
 - **Limite técnico no lugar do limite vigente.** Valor configurável pelo Dono (G05,
   `RegrasOperacionais`) vale sobre o teto fixo do código. A API aceitava, o storage recusava
   depois. *#105, tamanho da imagem × limite do bucket.*
@@ -146,6 +193,9 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   mesmo leitor. E dois números da mesma coisa na mesma tela saem da mesma lista: a etapa
   "Documentos recebidos · 8 arquivos anexados" da C02 contava todo arquivo fora do `ENVIANDO`
   (devolvido já reenviado, upload abandonado) com a aba dizendo 7. *Task 54, B16, B08 e C02.*
+  "Todos" é a lista sem filtro, não a soma das abas: a A11 somava corretores, correspondentes,
+  gerentes e desativados, e o `FINANCEIRO`, que não tem aba, aparecia na lista sem contar. Conte o
+  mesmo conjunto que a lista lê (`count(*)` de `pessoas`). *#184, A11.*
 - **Consulta que admite o que o schema de saída recusa.** Filtro por exclusão (`situacao <>
   'ENVIANDO'`) deixa passar o estado novo (`ABANDONADO`), e o `outputSchema` do usecase, que só
   conhece três situações, derruba a tela inteira com `SAIDA_INVALIDA`. Filtre pela lista positiva
@@ -163,6 +213,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   protocolo do envio na C02.* Vale também para máscara: `maxLength={10}` num campo de data mascarado
   corta o colado antes da máscara (" 29/09/2026 " virava "29/09/20"); quem limita é a máscara. *#129,
   data do envio na C02.*
+- **Input que filtra caracteres: "." vira separador decimal ou some?** O `onChange` que tira tudo
+  menos dígitos e vírgula (`replace(/[^\d,]/g, '')`) apaga o ponto de quem digita "2.5", e a
+  validação lê "25": 2,5% virou 25% sem erro nenhum. Confira o que o filtro faz com cada separador
+  antes de a validação ver o texto, e teste o campo com "2.5". *#188, comissão da G05.*
 - **Ano de 4 dígitos que o `Date` remapeia.** `Date.UTC`/`new Date(ano, …)` tratam 0–99 como
   1900–1999: "29/09/0026" passava como 1926, e a checagem de dia e mês não pega (bate). Data digitada
   confere o ano de volta ou tem faixa (o envio ao banco recusa antes de 2000). *#129, data do envio
@@ -173,6 +227,23 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   leitura que já filtrava: a B08 mostrava "Corrigido" no lugar de "Registrar contrato" num processo
   CONFORME, e marcá-lo avisaria "pronto para reenviar" de um processo encerrado. *Varredura do
   correspondente, 29/09.*
+- **Uma trava que some muda o que pode coexistir.** O avesso da recusa nova: ao remover um bloqueio
+  (o lead vivo segurava a negociação), procure toda leitura que contava com a exclusão mútua — filas,
+  contadores, botões. Com todo cliente nascendo com lead `NOVO` e negociando assim mesmo, o "Lead sem
+  contato" da fila do dia do corretor (que só olhava o estado do lead) nunca saía, contava no
+  "vencendo hoje" e levava à B02, onde a linha estava escondida pela negociação; e o "Liberar" da B02
+  seguia oferecido a quem não tinha o que liberar, e dava 409 com "Avise o Gerente". Filtre como a
+  lista de destino filtra, e ofereça a ação só onde o usecase tem o que fazer. *#183, fila do dia e
+  `podeLiberar`.*
+- **Item que uma fila deixa para outra que não age sobre ele.** "Fica de fora daqui, a outra tela
+  acompanha" só vale se a outra oferece ação para aquele caso. Ao tirar o "Liberar" do lead sem
+  jornada, o `EM_AVALIACAO` sem jornada ficou na B02 sem ação nenhuma (nem "Registrar", nem link) e
+  seguia excluído do "Cliente novo" da fila do dia: o corretor só o achava na carteira. Ao mexer no que
+  uma tela oferece, releia quem a usa como destino, e teste o caso que cai entre as duas. *Re-review da
+  #183, `LEAD_QUE_A_B02_RESOLVE`.*
+- **Caixa trocada num rótulo que tem sigla.** `toLowerCase()` no rótulo inteiro dá "rg e cpf", e
+  baixar só a inicial dá "fGTS". Rótulo que começa por sigla fica como está; teste com um rótulo que
+  é só sigla. *#173, `leituraDaAuditoria`.*
 - **Mesmo campo, formato diferente por ação.** Ao trocar o enum cru pelo rótulo numa leitura
   genérica (a trilha de auditoria), confira o campo em **todas** as ações do `DADOS_POR_ACAO`, não
   só nas que motivaram: `motivo` é texto livre na devolução e enum (`MotivoRecusa`) na recusa do
@@ -185,6 +256,16 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Lista nova ao lado da antiga.** Mudar o menu de um papel numa cópia (`dono/navbar.ts`) deixa
   quem lê a original (`AREAS_DO_DONO` do `Navbar.tsx`) com o menu velho: a B14 do Dono ficou sem
   Leads. Procure todo uso da constante e mude a fonte. *#157.*
+- **Papel novo numa lista que quer dizer outra coisa.** Pôr o papel em `PAPEIS_INTERNOS` dá a ele
+  tudo o que lê a lista como "equipe": o `vistoPeloApp` do estoque deixava o `FINANCEIRO`, que opera
+  só o módulo dele, ver empreendimento oculto e unidade indisponível. Procure todo uso da lista e
+  decida por uso. E toda leitura que junta "o que nasceu da negociação" à mão (o recorte do
+  `historico` em `DrizzleLeiturasDasAbas`) ganha a entidade nova. *#184, estoque e histórico da B08.*
+  E o papel que passa a se **dar** (convite, troca de papel) herda as travas de saída de quem troca:
+  a troca do corretor já exigia a carteira vazia, mas o correspondente com processo aberto trocava de
+  papel e deixava os processos presos a quem não os alcança (o `FINANCEIRO` não alcança negociação
+  nenhuma). Toda saída de um papel (desativar, trocar) confere o trabalho que ele carrega. *Task 69,
+  `EditarPermissoes` × `PROCESSOS_NAO_VAZIOS`.*
 - **Regra da URL mais frouxa que o schema.** O id lido da URL passa por `z.uuid()` na API, que recusa
   versão fora de 1–8 e variante fora de 8–b; a regex 8-4-4-4-12 da tela mandava o id e a tela ia ao
   erro. Compare com a regex do zod instalado na API, como a `EMAIL_DA_API`. *#157.*
@@ -232,6 +313,23 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   outra aba.* A condição pela leitura não basta sozinha: há erro terminal que não tira a ação
   (negociação encerrada) ou nem troca a leitura (404, e o SWR guarda a anterior). Esses fecham o
   diálogo pelo código do erro. *#129, `NEGOCIACAO_ENCERRADA` e `PROCESSO_NAO_ENCONTRADO`.*
+  **A lista filtrada não é a fila.** "Sumiu da lista relida" só quer dizer "saiu da fila" quando a lista
+  é a fila inteira. Com filtro (aba, corretor, busca, triagem), o registro sai da lista sem sair da fila,
+  e o diálogo fechava com "saiu da fila ou já foi enviado", as duas coisas falsas. Guarde a linha ao
+  abrir; ela segura o diálogo quando o registro só saiu do recorte, e quem decide é a recusa da API.
+  Feche pela leitura só quando o registro está nela e já não pode, ou quando ela é a fila inteira. *#192,
+  "Enviar lead" da A02 com `?triagem=NAO_TRIADO` (`linhaDoEnvioAberto`).* E "fila inteira" é sem filtro
+  **e** sem o corte de linhas da API: a lista de 50 numa fila de 73 também não é a fila (`linhas ===
+  contagem`). *Segundo review da #192, `aListaEAFila`.*
+- **Diálogo aberto sobre uma linha guardada precisa que a ação leve o estado esperado.** A linha guardada
+  envelhece: o registro que saiu do recorte pode ter mudado justamente no que o diálogo mostra (o
+  responsável), e a ação parte de uma premissa falsa — a API aceita (redistribui calada) ou recusa com
+  um código que o diálogo não trata (`JA_E_O_RESPONSAVEL` com o diálogo aberto e contradito). A ação
+  leva o que a tela mostrou (`responsavelEsperadoId`, opcional para o site de antes, com "ausente" ≠
+  `null`), a API confere depois das travas e recusa com um código de linha velha (`RESPONSAVEL_MUDOU`),
+  e o diálogo fecha e relê. A linha guardada também se renova a cada leitura em que o registro aparece
+  (`envioComLinhaAtual`): é a última vista, não a da abertura. *Segundo review da #192, "Enviar lead"
+  da A02 com `?atribuicao=SEM_CORRETOR`.*
 - **Campo editável com o envio em voo.** Enquanto a API trabalha, o que se digita não é o que foi
   enviado, e o erro dela ("protocolo já usado") aparece ao lado de outro valor. Campos `readOnly`
   enquanto salva (não `disabled`, que tira o foco de dentro do diálogo). *#129, diálogo de envio.*
@@ -292,6 +390,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   que há antes dela é o que havia antes da página. Compare com a primeira tela da página. *Navegação
   sem recarga, Voltar da G06.*
 
+- **Releitura depois do 409 que só troca a base.** Recarregar o que o outro gravou e manter o que
+  esta pessoa digitou vale para os campos que ela mudou; os que ela não mudou passam a ser os
+  gravados. Mantido o texto velho num campo intocado, ele parece mudado contra a leitura nova, e o
+  Salvar seguinte devolve o valor velho por cima do outro. *#188, comissão na G05
+  (`formularioDepoisDoConflito`).*
+
 - **Laço de quadros que compara a posição que escreveu com a que lê.** O navegador arredonda o
   `scrollLeft`; numa tela de 120 Hz um passo de 32 px/s fica abaixo de meio pixel, e o que o laço
   escreve pode voltar como 0. Se outro código salta a posição (a emenda de um laço), a diferença
@@ -307,14 +411,36 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   cobre a inércia do iOS numa varrida forte: escrever o `scrollLeft` no meio dela corta a inércia e
   dá tranco. Toda rolagem que não foi do laço (dedo, inércia, roda, setas) adia a volta. *Landing
   (A9), carrossel da home.*
+- **Prazo contado no relógio do aparelho: usar o `agora` do servidor como base.** O aparelho adiantado 5
+  minutos nunca via o envio de 5 minutos; atrasado, o "Aguardando" ficava depois do fim. A leitura traz o
+  `agora` dela, e a tela conta o tempo que passou desde a chegada pelo relógio monotônico
+  (`performance.now()`), não pelo `Date` do aparelho. *#189, `agoraPeloServidor` na A02 e na B02.*
+
+- **Leitura opcional cujo erro é para sempre.** A leitura à parte que só acrescenta um painel e trata
+  a falha como "sem painel" (a rota que a API de antes do deploy não tem) fica no erro de vez: o
+  `useLeitura` não repete no erro e a leitura viva só relê com dado na tela. Faça a falha virar o
+  vazio (`vazioNaFalha`), e a releitura segue até a rota responder. *#187, triagens da C01.*
 
 ### 4. Instrução que o usuário não consegue seguir
 
 - **Mensagem pede um controle que não existe naquela tela.** "Baixe para ver" num visualizador
   sem botão de baixar. Condicione o texto à presença do controle. *#107, B09.*
+- **Tela da ata identificada pelo nome do componente.** A mesma ação ("Iniciar negociação") mora em
+  várias telas (B16, B05, B10): confira pelo código da tela e pelo `ExigePapel` da rota qual é a da
+  ata, e mude todas as que a ata cobre. A primeira mudança da #173 pegou a B05 no lugar da B16.
+  *#173.*
 - **Botão que leva a um destino que não resolve.** O aviso diz "falta documento", o botão abre a
   B09, e a B09 não oferece anexar para aquela negociação. Leve o contexto (negociação, tipo) e
   garanta a ação no destino. *#103.*
+- **Etapa terminal nova precisa de saída.** Ao criar um estado que encerra um processo sem encerrar a
+  negociação, confira que a tela oferece recomeçar: o "nulo" que liberava a ação nunca volta, porque
+  a leitura segue trazendo o encerrado para mostrar o resultado (a B08 só sinalizava a documentação
+  com `financiamento === null`, e o processo não aprovado ficava nela para sempre). E confira que o
+  "próximo passo" não cai no caso genérico: o card da B16 dizia que o correspondente estava cuidando
+  de um processo encerrado. *#185, crédito não aprovado.*
+- **Tipo que sai da regra deixa a devolução órfã.** Quando um tipo deixa de ter vaga, a devolução em
+  aberto dele perde a linha da B09, mas a fila do dia continua mandando corrigir (`findDevolvidosEmAberto`).
+  Siga todo leitor do estado que a vaga mostrava. *#174, FGTS e certidões opcionais (`foraDasVagas`).*
 - **Tela cobra o que a regra deixou de exigir.** Quando um campo vira opcional, procure todo lugar
   que o marca como faltando, não só a validação do "Salvar": a leitura do PDF pintava de vermelho
   "Preencha" e listava em "Complete: …" os campos que a entidade já aceitava vazios. *#116, C04.*
@@ -345,7 +471,20 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   *Task 20, A12 e C01.*
 - **Campo novo na resposta com o site à frente da API.** Vercel e Render sobem em momentos
   diferentes: a tela nova lê, por um tempo, a API de antes. Lista nova (as opções de um filtro) é
-  lida com `?? []` (`opcoesDaLeitura`), ou a tela quebra inteira no `.map`. *Task 20.*
+  lida com `?? []` (`opcoesDaLeitura`), ou a tela quebra inteira no `.map`. *Task 20.* E o eco do que
+  a API aplicou (`recorte`) vale pelo valor, não pela presença: mostre o filtro da URL como escolhido
+  só quando o eco diz o mesmo valor, senão "Todas". *#192, `recorteNaTela` e `creditoNaTela`.*
+- **Enum novo chega na cópia do titular e nos rótulos de todas as telas.** Valor novo de enum (etapa,
+  situação, resultado) passa por todo mapa de rótulo: o PDF da cópia do titular (`etapaDoProcesso`,
+  que devolve o valor cru), a A16, a A05, a G04. E lookup sem fallback quebra a tela antiga: com a API
+  à frente, `SITUACAO_NA_FILA[p.situacao].tom` é `undefined.tom` e a C01 cai inteira. Leia por uma
+  função com selo neutro (`situacaoNaFila`, `etapaBancaria`, `situacaoDaNegociacao`) e teste um valor
+  desconhecido; na API, um teste que percorre o enum inteiro. *#185, `CREDITO_NAO_APROVADO` e
+  `CANCELADO` crus no PDF da cópia.*
+- **Campo novo no pedido com o site à frente da API.** O contrário do item acima: o site manda um
+  campo que a API de antes não conhece, o Zod dela descarta calado, e o cadastro sai "salvo" com o
+  campo nulo. Campo novo que a tela exige vai numa PR do site depois da API no ar (ou com checagem de
+  versão). *#174, estado civil da A14 (a parte do site foi para a #175).*
 - **Filtro novo que muda o sentido do estado vazio.** Quando uma leitura passa a esconder parte
   do que existe (só o publicado, só o da carteira), releia os textos de vazio e de 404 dela: "nenhum
   empreendimento no estoque, quem cadastra é o Dono" mandava cadastrar o que já estava cadastrado,
@@ -415,6 +554,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   o papel. *Task 22, `BuscaGlobal`.*
 - **Navbar sem papel.** Estado de carregando ou de erro antes do perfil chegar não desenha a
   navbar: sem papel, ela cai no menu do administrador. *Varredura de 28/09, `ExigePapel`.*
+- **Navbar do esqueleto diferente da tela pronta.** A tela conectada monta uma navbar própria para
+  o `EstadoDaTela` (carregando e erro). Quem muda a área ativa ou a ação da tela pronta muda essa
+  também, ou o menu pisca na área errada enquanto lê e fica errado se a leitura falha. *#172,
+  `DisponibilidadeConectada`.*
 
 ### 7. Auditoria e documento
 
@@ -438,6 +581,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   (esse acesso foi de corretor?) lê o papel do evento, nunca o `usuario.papel` do join; o de hoje é só
   plano B para linha sem o gravado, e documentado. O nome é o contrário: o de hoje, com a cópia do
   evento de reserva. *#150, `DrizzleTrilhaDosDocumentos`.*
+- **Dado restrito que entra num evento lido por outro papel.** O `dados` do evento vai inteiro para
+  todo histórico que o recorta (`DrizzleLeiturasDasAbas.historico`, que o corretor lê na B08 e na
+  B16). Campo novo num evento que só um papel pode ver (a comissão do contrato, só do Gerente) sai
+  do histórico dos outros papéis no servidor, e o site diz a linha sem ele. Procure todo leitor de
+  `evento_auditoria.dados` e os papéis de cada um. *#188, `historicoPara`.*
 
 ### 8. Stories e régua de fidelidade
 
@@ -501,6 +649,31 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
 - **Spec com config própria que a config padrão também pega.** `testDir: './e2e'` sem `testIgnore`
   roda no `test-e2e` do CI o spec que precisa de API e banco semeados. Confira com
   `playwright test --list`. *E2E do percurso.*
+- **`when` do journal fora de ordem entre migrations geradas em paralelo.** O drizzle só aplica
+  migration com `when` maior que o último `created_at` aplicado, e pula a do meio sem erro: a 0051
+  gerada antes da 0050 de outra branch sai com `when` menor, e o banco que já tem a 0050 nunca
+  recebe a 0051. Confira que o `when` é estritamente crescente na ordem do `_journal.json`, e que
+  dois snapshots não têm o mesmo `prevId` depois do merge (é colisão do `drizzle-kit generate`: o
+  próximo `generate` parte do snapshot errado). *#181, `0051_dados_do_corretor_no_convite`.*
+- **CHECK novo com backfill: o backfill tem de respeitar o CHECK para todo dado legal de hoje.** A
+  migration que cria o `CHECK` e depois preenche a coluna nova a partir de dado antigo aborta em
+  produção quando algum dado que o sistema aceitava viola o `CHECK`: a 0057 punha o valor da unidade
+  como VGV sob `vgv > 0`, e a unidade de valor 0 (que o cadastro aceitava) derrubaria a migration
+  inteira. O `WHERE` do backfill filtra pelo mesmo predicado do `CHECK`, com teste de migration para o
+  caso, e a linha em `docs/migrations-pendentes.md` traz a consulta que conta esses dados antes de
+  aplicar. *#188, `0057_vgv_e_comissao`.*
+- **Backfill que roda antes do deploy e a API de antes segue escrevendo.** A migration que vai à mão
+  antes da API nova preenche a coluna dos dados de hoje, mas a API de antes continua criando linhas
+  sem ela até o Render trocar: essas ficam sem valor para sempre. O backfill tem de ser reexecutável
+  (só onde a coluna é nula) e o procedimento diz para rodá-lo de novo depois do deploy, com a
+  consulta que confere. *#188, `0057_vgv_e_comissao`.*
+- **Script que monta o container à mão.** `scripts/seed-demo-correspondente.ts` lista os registries
+  um a um: o usecase que ganha dependência de outro domínio (o `RegistrarRetorno` pedindo o
+  `FinanceiroRepository`) quebra o script, e tarde: sem o registry, o tsyringe constrói a classe
+  abstrata do token e só a primeira chamada cai (`daNegociacao is not a function`). O script nem está
+  no `include` do `tsconfig`, e o `execute` não tipa pelo schema zod: um `tipo: 'EXIGENCIA'` fora do
+  `TipoRetorno` ficou lá até o zod recusar. Quem muda o construtor ou o input de um usecase procura
+  os scripts que o chamam (`grep -rl <Usecase> scripts`). *#184.*
 
 ## Responder na PR
 

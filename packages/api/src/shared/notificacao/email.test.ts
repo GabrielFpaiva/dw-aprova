@@ -27,12 +27,27 @@ describe('o link do e-mail de notificação', () => {
 		const alvo = (entidade: string) => ({ entidade, entidadeId: ID, clienteId: CLIENTE })
 
 		expect(caminhoNoHub(alvo('negociacao'), Papel.CORRETOR)).toBe(`/dwhub/negociacoes/${ID}`)
-		expect(caminhoNoHub(alvo('negociacao'), Papel.DONO)).toBe(`/dwhub/negociacoes/${ID}`)
+		expect(caminhoNoHub(alvo('negociacao'), Papel.GERENTE)).toBe(`/dwhub/negociacoes/${ID}`)
 		expect(caminhoNoHub(alvo('cliente'), Papel.CORRETOR)).toBe(`/dwhub/clientes/${ID}`)
-		expect(caminhoNoHub(alvo('cliente'), Papel.DONO)).toBe(`/dwhub/clientes/${ID}`)
+		expect(caminhoNoHub(alvo('cliente'), Papel.GERENTE)).toBe(`/dwhub/clientes/${ID}`)
+		// Task 59: a linha do Gerente que ainda diz `DONO` (antes da 0048) leva o link do Gerente.
+		expect(caminhoNoHub(alvo('negociacao'), 'DONO')).toBe(`/dwhub/negociacoes/${ID}`)
 		expect(caminhoNoHub(alvo('processo_caixa'), Papel.CORRESPONDENTE)).toBe(`/dwhub/financiamentos/${ID}`)
 		expect(caminhoNoHub(alvo('documento'), Papel.CORRESPONDENTE)).toBe(`/dwhub/documentos/${ID}`)
 		expect(caminhoNoHub(alvo('documento'), Papel.CORRETOR)).toBe(`/dwhub/clientes/${CLIENTE}/documentos`)
+		// Task 71: o follow-up leva à lista, onde se registra o contato; o corretor de origem pode não ter o
+		// cliente na carteira, e a B16 não abriria.
+		expect(caminhoNoHub(alvo('follow_up'), Papel.CORRETOR)).toBe('/dwhub/follow-ups')
+		expect(caminhoNoHub(alvo('follow_up'), Papel.GERENTE)).toBe('/dwhub/follow-ups')
+		expect(caminhoNoHub(alvo('follow_up'), Papel.CORRESPONDENTE)).toBe('/dwhub')
+		// task 63: o envio do lead leva o corretor à B02 e o Gerente à A02, as duas em /dwhub/leads
+		expect(caminhoNoHub(alvo('lead'), Papel.CORRETOR)).toBe('/dwhub/leads')
+		expect(caminhoNoHub(alvo('lead'), Papel.GERENTE)).toBe('/dwhub/leads')
+		expect(caminhoNoHub(alvo('lead'), Papel.CORRESPONDENTE)).toBe('/dwhub')
+		// Task 69: a venda pronta para o financeiro leva à fila de quem registra.
+		expect(caminhoNoHub(alvo('financeiro'), Papel.FINANCEIRO)).toBe('/dwhub/financeiro')
+		expect(caminhoNoHub(alvo('financeiro'), Papel.GERENTE)).toBe('/dwhub/financeiro')
+		expect(caminhoNoHub(alvo('financeiro'), Papel.CORRETOR)).toBe('/dwhub')
 	})
 
 	it('vai ao início do Hub quando a tela da entidade não é do papel, ou não existe', () => {
@@ -45,7 +60,7 @@ describe('o link do e-mail de notificação', () => {
 		expect(caminhoNoHub({ entidade: 'documento', entidadeId: ID, clienteId: null }, Papel.CORRETOR)).toBe(
 			'/dwhub',
 		)
-		expect(caminhoNoHub({ entidade: 'solicitacao', entidadeId: ID, clienteId: CLIENTE }, Papel.DONO)).toBe(
+		expect(caminhoNoHub({ entidade: 'solicitacao', entidadeId: ID, clienteId: CLIENTE }, Papel.GERENTE)).toBe(
 			'/dwhub',
 		)
 	})
@@ -117,6 +132,10 @@ describe('o link do e-mail bate com as rotas do site', () => {
 		'interesse',
 		'solicitacao',
 		'jornada',
+		// o envio do lead ao corretor (task 63)
+		'lead',
+		'financeiro',
+		'follow_up',
 		'entidade_nova',
 	]
 

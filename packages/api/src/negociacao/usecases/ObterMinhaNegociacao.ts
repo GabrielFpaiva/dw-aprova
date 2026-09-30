@@ -14,7 +14,8 @@ import { z } from 'zod'
 export const ObterMinhaNegociacaoInputSchema = z.object({})
 
 /**
- * O que o app mostra, e nada além: etapa, unidade, valor e quando mudou pela última vez.
+ * O que o app mostra, e nada além: etapa, unidade, valor e quando mudou pela última vez. O valor é o
+ * da unidade até o contrato e, dele em diante, o VGV que a assinatura gravou.
  *
  * Sem correspondente, sem corretor, sem id de interesse. O cliente vê o que veria numa
  * conversa com o corretor — o resto é organização interna da imobiliária.
@@ -71,7 +72,8 @@ export class ObterMinhaNegociacao extends Handler<
 			unidadeId: unidade.id.value,
 			bloco: unidade.bloco,
 			numero: unidade.numero,
-			valor: unidade.valor,
+			// Depois do contrato, o VGV congelado (task 70): o preço de hoje da unidade não é o da venda.
+			valor: negociacao.venda?.vgv ?? unidade.valor,
 		}
 	}
 }

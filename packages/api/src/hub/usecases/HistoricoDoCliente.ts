@@ -21,6 +21,30 @@ export const HistoricoOutputSchema = z.object({
 	),
 })
 
+/** Os campos do evento que só o Gerente lê: a comissão do contrato (task 70, `avancar_etapa`). */
+const SO_DO_GERENTE = ['comissao', 'comissaoPercentual'] as const
+
+/**
+ * O histórico como `papel` pode ler. A comissão é do Gerente (spec da task 70, "Quem vê o quê"): o
+ * corretor lê o histórico da negociação e do cliente, e o evento do contrato sairia com ela (review
+ * da #188). O Gerente segue lendo tudo, aqui e na A12.
+ */
+export function historicoPara<H extends { eventos: { dados: Record<string, unknown> }[] }>(
+	historico: H,
+	papel: Papel,
+): H {
+	if (papel === Papel.GERENTE) return historico
+	return {
+		...historico,
+		eventos: historico.eventos.map(e => {
+			if (!SO_DO_GERENTE.some(campo => campo in e.dados)) return e
+			const dados = { ...e.dados }
+			for (const campo of SO_DO_GERENTE) delete dados[campo]
+			return { ...e, dados }
+		}),
+	}
+}
+
 /**
  * Aba Histórico do cliente (D05 e B16): a auditoria recortada por `cliente_id` — a "tela 24" que a
  * spec da auditoria (2026-09-18) previu. Os eventos não guardam nada sensível (`DADOS_POR_ACAO`).
@@ -32,7 +56,7 @@ export class HistoricoDoCliente extends Handler<
 > {
 	readonly name = 'hub_historico_do_cliente'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.DONO, Papel.CORRETOR] as const
+	override readonly papeis = [Papel.GERENTE, Papel.CORRETOR] as const
 	readonly inputSchema = HistoricoDoClienteInputSchema
 	readonly outputSchema = HistoricoOutputSchema
 
@@ -47,6 +71,6 @@ export class HistoricoDoCliente extends Handler<
 			quem.papel === Papel.CORRETOR ? quem.id : undefined,
 		)
 		if (!historico) throw new BaseError('CLIENTE_NAO_ENCONTRADO', { id: input.id })
-		return historico
+		return historicoPara(historico, quem.papel)
 	}
 }

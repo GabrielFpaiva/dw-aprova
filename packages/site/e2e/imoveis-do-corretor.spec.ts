@@ -35,7 +35,7 @@ test.describe('B10 · Imóveis do corretor', () => {
 		await page.goto('/dwhub/imoveis')
 
 		await expect(
-			page.getByText('Nenhum empreendimento à venda ainda. Quem cadastra e publica é o Dono.'),
+			page.getByText('Nenhum empreendimento à venda ainda. Quem cadastra e publica é o Gerente.'),
 		).toBeVisible()
 		await expect(page.getByRole('status')).toHaveCount(0)
 	})

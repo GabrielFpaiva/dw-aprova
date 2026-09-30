@@ -16,13 +16,16 @@ export const DetalheDoClienteOutputSchema = z.object({
 		nome: z.string(),
 		cpf: z.string(),
 		telefone: z.string().nullable(),
-		/** O número inteiro, para o WhatsApp da B16. Só o corretor da carteira recebe; o Dono, null. */
+		/** O número inteiro, para o WhatsApp da B16. Só o corretor da carteira recebe; o Gerente, null. */
 		telefoneParaContato: z.string().nullable(),
 		/** Declarado no cadastro (task 57); nulo para quem não declarou. */
 		estadoCivil: z.enum(EstadoCivil).nullable(),
 		desdeEm: z.date(),
 		etapa: z.enum(ETAPAS_COMERCIAIS),
-		/** O crédito espera o bureau ou foi bloqueado: a negociação não abre (anexo B, item 22). */
+		/**
+		 * A jornada foi bloqueada pelo bureau antes da task 58, e o lead dela espera a liberação: a negociação
+		 * não abre. O lead vivo sozinho não trava desde a task 60 (é a porta de entrada de todo cliente).
+		 */
 		creditoPendente: z.boolean(),
 	}),
 	contagem: z.object({
@@ -66,7 +69,7 @@ export class DetalheDoCliente extends Handler<
 	readonly name = 'hub_detalhe_do_cliente'
 	readonly auditoria = 'somente-leitura'
 	/** O corretor lê o cliente da carteira dele (B16); o administrador, qualquer um. */
-	override readonly papeis = [Papel.DONO, Papel.CORRETOR] as const
+	override readonly papeis = [Papel.GERENTE, Papel.CORRETOR] as const
 	readonly inputSchema = DetalheDoClienteInputSchema
 	readonly outputSchema = DetalheDoClienteOutputSchema
 
@@ -83,7 +86,7 @@ export class DetalheDoCliente extends Handler<
 			quem.papel === Papel.CORRETOR ? quem.id : undefined,
 		)
 		if (!detalhe) throw new BaseError('CLIENTE_NAO_ENCONTRADO', { id: input.id })
-		// Chegar aqui como corretor já é ser o da carteira (a leitura filtrou por ele); o Dono só lê.
+		// Chegar aqui como corretor já é ser o da carteira (a leitura filtrou por ele); o Gerente só lê.
 		const { telefoneCompleto, ...cliente } = detalhe.cliente
 		return {
 			...detalhe,

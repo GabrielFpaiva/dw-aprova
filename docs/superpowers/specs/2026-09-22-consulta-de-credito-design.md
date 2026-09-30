@@ -4,6 +4,9 @@
 > (o corretor cadastra, o admin sai do fluxo). Task no ClickUp: 86e3cu3de. Fecha o passo 5 da arquitetura de 2026-09-02 (`credito` com Serasa real), que foi
 > pulado — `packages/api/src/credito/` nunca existiu.
 > Telas consumidoras: `A14` e variantes em `design/dw-hub.pen`, e o passo de CPF do app.
+>
+> **Revisado pela task 58 (30/09):** o Serasa saiu do fluxo. Nenhum caminho chama mais a consulta;
+> o módulo, a tabela e o provider ficam, desligados. Ver `2026-09-30-task-58-serasa-fora-do-fluxo-design.md`.
 
 ## O problema
 

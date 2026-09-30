@@ -3,7 +3,8 @@ import { dataDigitada, decimalDigitado, dinheiro } from './formatar'
 
 /**
  * A C04 com o PDF da Caixa (spec `2026-09-24-simulacao-pdf-caixa-design.md`, §6): o que a leitura
- * do PDF devolveu vira o formulário que o correspondente confere, e o formulário vira o corpo do
+ * do PDF devolveu vira o formulário que quem simula confere (o correspondente ou, desde a task 66, o
+ * corretor na carteira dele), e o formulário vira o corpo do
  * `POST /processos-caixa/:id/simulacoes`. Sem React, para testar sem montar tela.
  *
  * O FGTS não está aqui: é documento do cliente, não valor da simulação (Gabriel, 23/09).
@@ -305,15 +306,40 @@ const ERRO_AO_SALVAR: Record<string, string> = {
 	PROCESSO_NAO_ENCONTRADO: 'Este processo não está mais com você. Volte para a lista de financiamentos.',
 }
 
-/** O texto do erro do "Salvar" da C04 que não é de um campo (`erroDoCampo`) nem `PDF_JA_USADO`. */
-export function mensagemDoErroAoSalvar(erro: unknown): string {
-	return erro instanceof ErroDaApi && erro.codigo ? (ERRO_AO_SALVAR[erro.codigo] ?? NAO_SALVOU) : NAO_SALVOU
+/**
+ * O corretor (task 66) não tem Financiamentos no menu nem a C02: os textos que mandam a um lugar o
+ * mandam aos dele. O resto é o mesmo do correspondente.
+ */
+const ERRO_AO_SALVAR_PELO_CORRETOR: Record<string, string> = {
+	TRANSICAO_DE_PROCESSO_INVALIDA:
+		'O processo não está mais na simulação. Volte à negociação e confira a etapa.',
+	PROCESSO_NAO_ENCONTRADO: 'Este processo não é mais da sua carteira. Volte para os clientes.',
 }
 
-/** Os erros do anexo (passos 1 a 3), na aba "Anexar PDF da Caixa". */
-export function mensagemDoErroDoPdf(erro: unknown): string {
+/** O texto do erro do "Salvar" da C04 que não é de um campo (`erroDoCampo`) nem `PDF_JA_USADO`. */
+export function mensagemDoErroAoSalvar(
+	erro: unknown,
+	pelo: 'CORRESPONDENTE' | 'CORRETOR' = 'CORRESPONDENTE',
+): string {
+	if (!(erro instanceof ErroDaApi && erro.codigo)) return NAO_SALVOU
+	const doCorretor = pelo === 'CORRETOR' ? ERRO_AO_SALVAR_PELO_CORRETOR[erro.codigo] : undefined
+	return doCorretor ?? ERRO_AO_SALVAR[erro.codigo] ?? NAO_SALVOU
+}
+
+/**
+ * Os erros do anexo (passos 1 a 3), na aba "Anexar PDF da Caixa". O processo que saiu do alcance
+ * (404) e a negociação encerrada (409) não se resolvem tentando de novo: levam o texto do "Salvar",
+ * o de quem simula (review da task 66).
+ */
+export function mensagemDoErroDoPdf(
+	erro: unknown,
+	pelo: 'CORRESPONDENTE' | 'CORRETOR' = 'CORRESPONDENTE',
+): string {
 	if (!(erro instanceof ErroDaApi)) return 'Não foi possível ler o PDF. Tente de novo.'
 	switch (erro.codigo) {
+		case 'PROCESSO_NAO_ENCONTRADO':
+		case 'NEGOCIACAO_ENCERRADA':
+			return mensagemDoErroAoSalvar(erro, pelo)
 		case 'PDF_NAO_RECONHECIDO':
 			return 'Este PDF não é a simulação do simulador do banco.'
 		case 'PDF_INVALIDO':
@@ -384,4 +410,29 @@ export function entregarArquivo(
 	const arquivo = input.files?.[0]
 	input.value = ''
 	if (arquivo) aoEscolher?.(arquivo)
+}
+
+/**
+ * A C04 do processo. `volta` é a tela do corretor de onde ele veio (a B16, com a negociação embutida),
+ * e vai na URL; sem ela, a C04 volta ao lugar de sempre (task 66).
+ */
+export function caminhoDaSimulacao(processoId: string, volta?: string): string {
+	const c04 = `/dwhub/financiamentos/${processoId}/simulacao`
+	return volta ? `${c04}?volta=${encodeURIComponent(volta)}` : c04
+}
+
+/**
+ * As telas do corretor de onde ele abre a C04: a B08 (negociação) e a B16 (cliente). A volta lida da
+ * URL só vale se for uma delas, inteira (sem query, sem outro segmento): qualquer outra coisa seria
+ * redirecionamento aberto, e cai na B08.
+ */
+const VOLTAS_DO_CORRETOR: readonly RegExp[] = [
+	/^\/dwhub\/negociacoes\/[0-9a-fA-F-]+$/,
+	/^\/dwhub\/clientes\/[0-9a-fA-F-]+$/,
+]
+
+export function voltaDaSimulacaoDoCorretor(volta: string | null | undefined, negociacaoId: string): string {
+	return volta && VOLTAS_DO_CORRETOR.some(permitida => permitida.test(volta))
+		? volta
+		: `/dwhub/negociacoes/${negociacaoId}`
 }

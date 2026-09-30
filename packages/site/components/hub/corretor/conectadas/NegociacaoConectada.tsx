@@ -3,20 +3,42 @@
 import { CircleArrowRight } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { acoesDaNegociacao, type EtapaDaNegociacao, textoSemProcesso } from '@/lib/hub/acoesDaNegociacao'
+import { type CreditoLido, resumoDoCredito } from '@/lib/hub/analiseDeCredito'
+import { type AnotacaoLida, comAnotacoes } from '@/lib/hub/anotacao'
 import { baixarArquivo, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { avisoDaAcaoDoFinanciamento } from '@/lib/hub/avisosDeSucesso'
 import { mensagemDoErro, mensagemDoErroDaEntrega } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { ACAO_DO_PASSO, type FinanceiroLido, proximoPasso, REGISTRADO } from '@/lib/hub/financeiro'
+import { avisoDoCancelamento } from '@/lib/hub/followUp'
 import { diaMes, dinheiro, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
-import { nomeDoPdfDaSimulacao, type SimulacaoNoPainel, simulacaoPronta } from '@/lib/hub/simulacao'
+import { navegar } from '@/lib/hub/navegacao'
+import {
+	caminhoDaSimulacao,
+	nomeDoPdfDaSimulacao,
+	type SimulacaoNoPainel,
+	simulacaoPronta,
+} from '@/lib/hub/simulacao'
 import { useAcao } from '@/lib/hub/useAcao'
+import { ETAPA_ADICIONADA, useAdicionarEtapa } from '@/lib/hub/useAdicionarEtapa'
+import { useAnaliseDeCredito } from '@/lib/hub/useAnaliseDeCredito'
+import { useRegistrarFinanceiro } from '@/lib/hub/useRegistrarFinanceiro'
 import { AvisoFlutuante } from '../../AvisoFlutuante'
+import { DialogoDeAnaliseDeCredito } from '../../DialogoDeAnaliseDeCredito'
+import { DialogoDeAnotacao } from '../../DialogoDeAnotacao'
+import { DialogoDoFinanceiro } from '../../DialogoDoFinanceiro'
 import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from '../../DialogosDaNegociacao'
-import { HistoricoConectada, VisitasConectada } from '../../dono/conectadas/AbasDeLeituraConectadas'
-import { NOME_DO_DOCUMENTO } from '../../dono/conectadas/documentos'
-import { type PassoDaJornada, TITULO_DO_PASSO } from '../../dono/conectadas/jornada'
 import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
-import { ETAPA_BANCARIA, type EtapaBancaria, rotuloNoCabecalho, SITUACAO_NEGOCIACAO } from '../../etapas'
+import {
+	type EtapaBancaria,
+	etapaBancaria,
+	rotuloNoCabecalho,
+	type SITUACAO_NEGOCIACAO,
+	situacaoDaNegociacao,
+} from '../../etapas'
+import { HistoricoConectada, VisitasConectada } from '../../gerente/conectadas/AbasDeLeituraConectadas'
+import { NOME_DO_DOCUMENTO } from '../../gerente/conectadas/documentos'
+import { type PassoDaJornada, TITULO_DO_PASSO } from '../../gerente/conectadas/jornada'
 import type { PassoLinhaDoTempo } from '../../LinhaDoTempo'
 import { DialogoDeEntrega } from '../DialogoDeEntrega'
 import type { AbaDaNegociacao } from '../Negociacao'
@@ -28,7 +50,7 @@ type Passo = { passo: string; estado: 'feito' | 'atual' | 'futuro'; em: Date | n
 
 /**
  * O que `GET /hub/corretor/negociacoes/:id` devolve (NegociacaoDoCorretorOutputSchema, na API). O
- * `GET /hub/admin/negociacoes/:id` do Dono devolve o mesmo sem o telefone (DetalheDaNegociacaoOutputSchema).
+ * `GET /hub/admin/negociacoes/:id` do Gerente devolve o mesmo sem o telefone (DetalheDaNegociacaoOutputSchema).
  */
 interface NegociacaoLida {
 	negociacao: {
@@ -42,7 +64,7 @@ interface NegociacaoLida {
 	}
 	/** A etapa crua: os botões dependem dela, e a `situacao` some sob um pedido antigo. */
 	etapa: EtapaDaNegociacao
-	/** Completo, para o WhatsApp; não vem na leitura do Dono. */
+	/** Completo, para o WhatsApp; não vem na leitura do Gerente. */
 	telefone?: string | null
 	jornada: Passo[]
 	unidade: { empreendimento: string; bloco: string; numero: string }
@@ -56,18 +78,36 @@ interface NegociacaoLida {
 		/** A vigente; "Ver PDF" e "Baixar PDF" vão por ela. */
 		simulacao: SimulacaoNoPainel | null
 		inconformidade: { retornoId: string; texto: string; criadaEm: Date } | null
+		/** A análise de crédito (task 65); a API de antes da task não manda. */
+		credito?: CreditoLido | null
 	} | null
 	pendencia: { documentoId: string; criadaPor: string | null; criadaEm: Date; texto: string } | null
 	documentacaoQueFalta: string[]
-	/** Os números das abas Documentos e Visitas; não vem na leitura do Dono, que não tem essas abas. */
+	/** Os números das abas Documentos e Visitas; não vem na leitura do Gerente, que não tem essas abas. */
 	contagem?: { documentos: number; visitas: number }
+	/**
+	 * As etapas personalizadas (task 67), intercaladas na linha do tempo. Opcional: a API de antes da
+	 * task não manda o campo, e o site pode ser publicado antes dela.
+	 */
+	anotacoes?: AnotacaoLida[]
+	/**
+	 * O que a API oferece além da etapa crua: `CADASTRAR_SIMULACAO` leva à C04 (task 66), na leitura do
+	 * corretor; `REGISTRAR_ANALISE_DE_CREDITO` (task 65) e `REGISTRAR_FINANCEIRO` (task 69), na do
+	 * Gerente. A API de antes não manda.
+	 */
+	acoes?: string[]
+	/** O pós-conformidade (task 68); null antes da conformidade, e a API de antes da task 69 não manda. */
+	financeiro?: FinanceiroLido | null
 }
+
+/** As etapas em que a negociação acabou: não recebe anotação (`NEGOCIACAO_ENCERRADA`). */
+const ENCERRADAS: readonly EtapaDaNegociacao[] = ['IMOVEL_ENTREGUE', 'CANCELADA']
 
 /** `RENDA` não é documento: a API a põe na lista porque a sinalização recusa sem ela (B09, "Declarar renda"). */
 const nomeDoQueFalta = (tipo: string) =>
 	tipo === 'RENDA' ? 'a renda do cliente (declarar)' : (NOME_DO_DOCUMENTO[tipo] ?? tipo)
 
-/** O título que o pen dá ao passo, o mesmo da jornada do Dono; um passo novo da API aparece cru. */
+/** O título que o pen dá ao passo, o mesmo da jornada do Gerente; um passo novo da API aparece cru. */
 export const tituloDoPasso = (passo: string): string => TITULO_DO_PASSO[passo as PassoDaJornada] ?? passo
 
 /** "Criada por Rodrigo Caldas há 1 dia"; sem o nome, "Criada pelo correspondente há 1 dia". */
@@ -87,7 +127,7 @@ type Aberto = 'trocar' | 'cancelar' | 'avisar' | 'entrega' | null
 /** O aviso verde depois de confirmar a entrega. */
 const ENTREGA_REGISTRADA = 'Entrega registrada. A negociação foi concluída.'
 
-/** Na visão do Dono, nenhum botão que escreve: ele vê, não opera (decisão 11 do Hub sem admin). */
+/** Na visão do Gerente, nenhum botão que escreve: ele vê, não opera (decisão 11 do Hub sem admin). */
 const SEM_ACOES: ReturnType<typeof acoesDaNegociacao> = {
 	trocar: 'oculto',
 	cancelar: 'oculto',
@@ -96,11 +136,12 @@ const SEM_ACOES: ReturnType<typeof acoesDaNegociacao> = {
 	aceitarSimulacao: false,
 	registrarContrato: false,
 	registrarEntrega: false,
+	cadastrarSimulacao: false,
 }
 
 /**
  * B08 ligada à API. Com `somenteLeitura`, as abas Negociação e Financiamento do cliente na visão do
- * Dono (D05): lê pela A06 dele e só deixa abrir o PDF da simulação.
+ * Gerente (D05): lê pela A06 dele e só deixa abrir o PDF da simulação.
  */
 export function NegociacaoDoCorretorConectada({
 	iniciais,
@@ -119,7 +160,7 @@ export function NegociacaoDoCorretorConectada({
 	embutido?: boolean
 	/** Na aba Financiamento do cliente: só o bloco do financiamento. */
 	soFinanciamento?: boolean
-	/** O Dono, embutido no cliente: `GET /hub/admin/negociacoes/:id`, sem botão que escreve. */
+	/** O Gerente, embutido no cliente: `GET /hub/admin/negociacoes/:id`, sem botão que escreve. */
 	somenteLeitura?: boolean
 	/** Dentro do cliente, "Anexar documentos" troca para a aba Documentos em vez de sair da tela. */
 	aoAnexarDocumentos?: () => void
@@ -153,7 +194,48 @@ export function NegociacaoDoCorretorConectada({
 	const entrega = useAcao(mensagemDoErroDaEntrega)
 	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
 	const semAviso = useCallback(() => setAviso(null), [])
+	/** A marca "desistiu pela parcela" do cancelamento (task 71): agenda o follow-up mensal. */
+	const [pelaParcela, setPelaParcela] = useState(false)
 	const contratoAssinado = leitura.estado === 'pronta' && leitura.dados.etapa === 'CONTRATO_ASSINADO'
+	/**
+	 * A análise de crédito do Gerente (task 65), na D05 em leitura: a única escrita da visão dele aqui,
+	 * e só quando a A06 a oferece. O POST relê antes de fechar o diálogo, e avisa a tela do cliente.
+	 */
+	const podeAnalisar =
+		somenteLeitura &&
+		leitura.estado === 'pronta' &&
+		Boolean(leitura.dados.financiamento) &&
+		(leitura.dados.acoes?.includes('REGISTRAR_ANALISE_DE_CREDITO') ?? false)
+	const analise = useAnaliseDeCredito(
+		leitura.estado === 'pronta' ? (leitura.dados.financiamento?.processoId ?? null) : null,
+		leitura.recarregar,
+		// só o Gerente registra por aqui (a D05 em leitura)
+		true,
+	)
+	/**
+	 * O financeiro (task 69): o corretor lê o painel; o Gerente, na D05 em leitura, registra a próxima
+	 * etapa quando a A06 a oferece (`REGISTRAR_FINANCEIRO`, a mesma regra da fila).
+	 */
+	const financeiro = leitura.estado === 'pronta' ? (leitura.dados.financeiro ?? null) : null
+	const passoDoFinanceiro =
+		somenteLeitura &&
+		financeiro &&
+		leitura.estado === 'pronta' &&
+		(leitura.dados.acoes?.includes('REGISTRAR_FINANCEIRO') ?? false)
+			? proximoPasso(financeiro.etapa)
+			: null
+	const registroFinanceiro = useRegistrarFinanceiro(leitura.recarregar)
+	/** O "Adicionar etapa" (task 67): o POST relê a B08 antes de fechar o diálogo. */
+	const adicionarEtapa = useAdicionarEtapa(id, leitura.recarregar)
+	/**
+	 * Só o corretor, com a negociação viva e a API que já manda `anotacoes`: a de antes não tem a rota
+	 * de escrita. O diálogo aberto também some se a releitura deixar de oferecer a ação.
+	 */
+	const podeAnotar =
+		!somenteLeitura &&
+		leitura.estado === 'pronta' &&
+		Array.isArray(leitura.dados.anotacoes) &&
+		!ENCERRADAS.includes(leitura.dados.etapa)
 
 	useEffect(() => {
 		if (!abrirEntrega || leitura.estado !== 'pronta') return
@@ -259,19 +341,25 @@ export function NegociacaoDoCorretorConectada({
 		entrega.limparErro()
 		setAberto(qual)
 		setMotivo('')
+		setPelaParcela(false)
 		setErro(undefined)
 		setEmpreendimentoId(null)
 		setUnidadeNovaId(null)
 	}
 
-	async function enviar(caminho: string, corpo: Record<string, string>) {
+	async function enviar(
+		caminho: string,
+		corpo: Record<string, string | boolean>,
+		depois?: (resposta: unknown) => void,
+	) {
 		setEnviando(true)
 		setErro(undefined)
 		try {
-			await chamarApi(caminho, { metodo: 'POST', corpo })
+			const resposta = await chamarApi<unknown>(caminho, { metodo: 'POST', corpo })
 			// fecha com a B08 já relida: fechado antes, o diálogo deixava a etapa velha por um instante
 			await leitura.recarregar()
 			setAberto(null)
+			depois?.(resposta)
 			aoMudar?.()
 		} catch (e) {
 			setErro(mensagemDoErro(e))
@@ -308,13 +396,19 @@ export function NegociacaoDoCorretorConectada({
 			setPedirAnexo(true)
 		})
 	const agora = new Date()
-	const situacao = rotuloNoCabecalho(negociacao.situacao, SITUACAO_NEGOCIACAO[negociacao.situacao])
+	const situacao = rotuloNoCabecalho(negociacao.situacao, situacaoDaNegociacao(negociacao.situacao))
 
-	const passos: PassoLinhaDoTempo[] = jornada.map(p => ({
-		titulo: tituloDoPasso(p.passo),
-		detalhe: [p.em ? diaMes(p.em) : null, p.detalhe].filter(Boolean).join(' · ') || '—',
-		estado: p.estado,
-	}))
+	const passos: PassoLinhaDoTempo[] = comAnotacoes(
+		jornada.map(p => ({
+			passo: {
+				titulo: tituloDoPasso(p.passo),
+				detalhe: [p.em ? diaMes(p.em) : null, p.detalhe].filter(Boolean).join(' · ') || '—',
+				estado: p.estado,
+			},
+			em: p.em,
+		})),
+		leitura.dados.anotacoes,
+	)
 
 	const subtitulo = `${negociacao.cliente} · ${negociacao.unidade}`
 	const comMotivo = {
@@ -326,7 +420,41 @@ export function NegociacaoDoCorretorConectada({
 		aoVoltar: () => setAberto(null),
 	}
 	const dialogo =
-		aberto === 'trocar' ? (
+		registroFinanceiro.aberto && passoDoFinanceiro === registroFinanceiro.aberto.passo ? (
+			<DialogoDoFinanceiro
+				passo={registroFinanceiro.aberto.passo}
+				subtitulo={subtitulo}
+				digitado={registroFinanceiro.digitado}
+				salvando={registroFinanceiro.salvando}
+				erroNoCampo={registroFinanceiro.erroNoCampo}
+				erro={registroFinanceiro.erro}
+				aoMudar={registroFinanceiro.mudar}
+				aoCancelar={registroFinanceiro.fechar}
+				aoSalvar={async () => {
+					const passo = registroFinanceiro.aberto?.passo
+					if (!passo || !(await registroFinanceiro.salvar())) return
+					setAviso({ texto: REGISTRADO[passo], chave: Date.now() })
+					aoMudar?.()
+				}}
+			/>
+		) : analise.aberto && podeAnalisar ? (
+			<DialogoDeAnaliseDeCredito
+				subtitulo={subtitulo}
+				resultado={analise.resultado}
+				condicao={analise.condicao}
+				salvando={analise.salvando}
+				erro={analise.erro}
+				aoEscolher={analise.escolher}
+				aoMudarCondicao={analise.mudarCondicao}
+				aoCancelar={analise.fechar}
+				aoSalvar={async () => {
+					const texto = await analise.salvar()
+					if (!texto) return
+					setAviso({ texto, chave: Date.now() })
+					aoMudar?.()
+				}}
+			/>
+		) : aberto === 'trocar' ? (
 			<TrocarUnidade
 				{...comMotivo}
 				subtitulo={`Hoje: ${negociacao.unidade}`}
@@ -362,12 +490,40 @@ export function NegociacaoDoCorretorConectada({
 		) : aberto === 'cancelar' ? (
 			<CancelarNegociacao
 				{...comMotivo}
-				aoConfirmar={() => enviar(`/negociacoes/${id}/cancelamento`, { motivo: motivo.trim() })}
+				pelaParcela={pelaParcela}
+				aoMarcarPelaParcela={setPelaParcela}
+				aoConfirmar={() =>
+					enviar(
+						`/negociacoes/${id}/cancelamento`,
+						// o campo só vai marcado: a API de antes descarta, e o `avisoDoCancelamento` conta
+						pelaParcela ? { motivo: motivo.trim(), desistenciaPelaParcela: true } : { motivo: motivo.trim() },
+						resposta => {
+							const texto = avisoDoCancelamento(pelaParcela, resposta)
+							if (texto?.tom === 'ok') setAviso({ texto: texto.texto, chave: Date.now() })
+							else if (texto) setErroDaTela(texto.texto)
+						},
+					)
+				}
 			/>
 		) : aberto === 'avisar' ? (
 			<AvisarDesistencia
 				{...comMotivo}
 				aoConfirmar={() => enviar(`/negociacoes/${id}/aviso-de-desistencia`, { motivo: motivo.trim() })}
+			/>
+		) : adicionarEtapa.aberto && podeAnotar ? (
+			<DialogoDeAnotacao
+				subtitulo={subtitulo}
+				texto={adicionarEtapa.texto}
+				salvando={adicionarEtapa.salvando}
+				erro={adicionarEtapa.erro}
+				aoMudarTexto={adicionarEtapa.mudarTexto}
+				aoCancelar={adicionarEtapa.fechar}
+				aoSalvar={async texto => {
+					if (!(await adicionarEtapa.salvar(texto))) return
+					setAviso({ texto: ETAPA_ADICIONADA, chave: Date.now() })
+					// como as outras escritas da B08: a B16 relê o cliente (o Histórico conta o evento)
+					aoMudar?.()
+				}}
 			/>
 		) : aberto === 'entrega' ? (
 			<DialogoDeEntrega
@@ -396,8 +552,12 @@ export function NegociacaoDoCorretorConectada({
 								rotulo: 'Situação',
 								valor: simulacaoPronta(financiamento)
 									? 'Simulação pronta'
-									: rotuloNoCabecalho(financiamento.etapa, ETAPA_BANCARIA[financiamento.etapa]).rotulo,
+									: rotuloNoCabecalho(financiamento.etapa, etapaBancaria(financiamento.etapa)).rotulo,
 							},
+							// A análise de crédito (task 65): o resultado, a condição, o dia e quem registrou.
+							...(financiamento.credito
+								? [{ rotulo: 'Análise de crédito', valor: resumoDoCredito(financiamento.credito) }]
+								: []),
 							{
 								rotulo: 'Parcela estimada',
 								valor: financiamento.parcelaEstimada ? dinheiro(financiamento.parcelaEstimada) : '—',
@@ -442,6 +602,16 @@ export function NegociacaoDoCorretorConectada({
 						}
 					: null
 			}
+			aoCadastrarSimulacao={() =>
+				financiamento &&
+				// embutida na B16, a C04 volta ao cliente; na página, à B08
+				navegar(
+					caminhoDaSimulacao(
+						financiamento.processoId,
+						embutido ? `/dwhub/clientes/${negociacao.clienteId}` : undefined,
+					),
+				)
+			}
 			aoAceitarSimulacao={() =>
 				financiamento && agirNoFinanciamento(`/processos-caixa/${financiamento.processoId}/aceite`)
 			}
@@ -466,12 +636,42 @@ export function NegociacaoDoCorretorConectada({
 						}
 					: undefined
 			}
-			erro={erroDaTela}
+			erro={
+				erroDaTela ??
+				adicionarEtapa.erroForaDoDialogo ??
+				analise.erroForaDoDialogo ??
+				registroFinanceiro.erroForaDoDialogo
+			}
+			financeiro={
+				financeiro
+					? {
+							lido: financeiro,
+							acao: passoDoFinanceiro
+								? {
+										rotulo: ACAO_DO_PASSO[passoDoFinanceiro],
+										aoClicar: () => {
+											setAberto(null)
+											registroFinanceiro.abrir({ negociacaoId: id, passo: passoDoFinanceiro, subtitulo })
+										},
+									}
+								: undefined,
+						}
+					: null
+			}
+			aoRegistrarCredito={podeAnalisar ? analise.abrir : undefined}
 			dialogo={dialogo}
 			aviso={<AvisoFlutuante texto={aviso?.texto ?? null} chave={aviso?.chave} aoSumir={semAviso} />}
 			aoTrocarAba={setAba}
 			aoAnexar={irAnexar}
 			aoAtualizarEtapa={contratoAssinado && !somenteLeitura ? () => abrir('entrega') : undefined}
+			aoAdicionarEtapa={
+				podeAnotar
+					? () => {
+							setAberto(null)
+							adicionarEtapa.abrir()
+						}
+					: undefined
+			}
 			aoRegistrarEntrega={() => abrir('entrega')}
 			dicaDaEtapa={
 				leitura.dados.etapa === 'IMOVEL_ENTREGUE'

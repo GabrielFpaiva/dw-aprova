@@ -1,12 +1,13 @@
 import type { AcaoAuditada } from '@shared/auditoria/acoes'
 import type { EventoPendente } from '@shared/auditoria/gravar'
-import { Papel, type PapelInterno } from '@shared/auth/Papel'
+import { GERENTE_NO_BANCO, Papel, type PapelInterno, papelVigente } from '@shared/auth/Papel'
 import {
 	cliente,
 	documento,
 	ETAPAS_ENCERRADAS,
 	empreendimento,
 	interesse,
+	lead,
 	negociacao,
 	processoCaixa,
 	retornoCaixa,
@@ -20,8 +21,10 @@ import {
 	CLIENTE_SEM_NOME,
 	diaEMes,
 	etapaDoProcesso,
+	hora,
 	juntar,
 	listarCampos,
+	motivoDoFollowUp,
 	rotuloDocumento,
 	rotuloSolicitacao,
 	tituloDoRetorno,
@@ -61,20 +64,20 @@ type Regra = (
 	tx: Transaction,
 ) => Promise<Aviso | readonly Aviso[] | null>
 
-async function donosAtivos(tx: Transaction): Promise<string[]> {
+async function gerentesAtivos(tx: Transaction): Promise<string[]> {
 	const linhas = await tx
 		.select({ id: usuario.id })
 		.from(usuario)
-		.where(and(eq(usuario.papel, Papel.DONO), eq(usuario.ativo, true)))
+		.where(and(inArray(usuario.papel, [...GERENTE_NO_BANCO]), eq(usuario.ativo, true)))
 	return linhas.map(linha => linha.id)
 }
 
 /**
- * O responsável, se ainda está ativo; senão os Donos. Correspondente ou corretor
+ * O responsável, se ainda está ativo; senão os Gerentes. Correspondente ou corretor
  * desativado sem redistribuição não pode fazer o aviso sumir — o documento ficaria sem revisor e
  * o retorno da Caixa sem ninguém que o leia.
  */
-async function responsavelOuDonos(responsavelId: string | null, tx: Transaction): Promise<string[]> {
+async function responsavelOuGerentes(responsavelId: string | null, tx: Transaction): Promise<string[]> {
 	if (responsavelId) {
 		const [ativo] = await tx
 			.select({ id: usuario.id })
@@ -82,7 +85,7 @@ async function responsavelOuDonos(responsavelId: string | null, tx: Transaction)
 			.where(and(eq(usuario.id, responsavelId), eq(usuario.ativo, true)))
 		if (ativo) return [ativo.id]
 	}
-	return donosAtivos(tx)
+	return gerentesAtivos(tx)
 }
 
 async function nomeDoCliente(clienteId: string | null, tx: Transaction): Promise<string> {
@@ -122,8 +125,8 @@ async function negociacaoAtivaDoCliente(
  *
  * Sem correspondente, ninguém é avisado: o documento espera a sinalização "documentação anexada"
  * (fase 1D), que atribui o correspondente e o avisa da leva inteira (`processoAtribuido`). Avisar
- * os Donos aqui os chamaria a revisar o que a decisão 3 tirou deles. Correspondente
- * inativo passa o aviso aos Donos, como toda regra daqui.
+ * os Gerentes aqui os chamaria a revisar o que a decisão 3 tirou deles. Correspondente
+ * inativo passa o aviso aos Gerentes, como toda regra daqui.
  * Pedido repetido (`retomada`) e anexo que não chegou à revisão não avisam.
  */
 const documentoParaRevisar: Regra = async (evento, autor, tx) => {
@@ -152,7 +155,7 @@ const documentoParaRevisar: Regra = async (evento, autor, tx) => {
 		tipo: 'DOCUMENTO_PARA_REVISAR',
 		titulo: 'Documento para revisar',
 		descricao: `${rotuloDocumento(tipo)} de ${await nomeDoCliente(evento.clienteId, tx)}, ${quem}`,
-		destinatarios: await responsavelOuDonos(correspondenteId, tx),
+		destinatarios: await responsavelOuGerentes(correspondenteId, tx),
 	}
 }
 
@@ -161,7 +164,7 @@ const documentoParaRevisar: Regra = async (evento, autor, tx) => {
  * promete que ele "é avisado na hora". Vai ao corretor da negociação do documento; sem negociação
  * (onboarding), ao da negociação **ativa** do cliente — um dono só, o mesmo do acesso e da fila.
  * Sem negociação ativa não há onde reanexar: ninguém é avisado, e a devolução entra na fila quando
- * a negociação nascer. Corretor inativo passa o aviso aos Donos.
+ * a negociação nascer. Corretor inativo passa o aviso aos Gerentes.
  *
  * O `alvo` é o cliente, não o documento: o corretor vê a correção na B09 (documentos do cliente) e
  * na B08, e não abre documento solto.
@@ -192,19 +195,23 @@ const documentoDevolvido: Regra = async (evento, _autor, tx) => {
 		tipo: 'PENDENCIA_DO_CORRESPONDENTE',
 		titulo: 'Correção de documento solicitada',
 		descricao: `${rotuloDocumento(tipo)} de ${await nomeDoCliente(evento.clienteId, tx)} · ${motivo}`,
-		destinatarios: await responsavelOuDonos(corretorId, tx),
+		destinatarios: await responsavelOuGerentes(corretorId, tx),
 		alvo: { entidade: 'cliente', entidadeId: linha.clienteId },
 	}
 }
 
 /**
- * A conformidade avisa o corretor da negociação. "Não está em conformidade" só vira tarefa dele
+ * A conformidade avisa o corretor da negociação e, quando abriu o financeiro, quem o registra. "Não está em conformidade" só vira tarefa dele
  * ("pendência do correspondente") quando o correspondente passa a correção a ele
  * (`abrePendencia`); a que o correspondente resolve sozinho não avisa ninguém. Corretor inativo
- * passa o aviso aos Donos.
+ * passa o aviso aos Gerentes.
  */
 const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
-	const { tipoRetorno, abrePendencia } = evento.dados as { tipoRetorno: string; abrePendencia: boolean }
+	const { tipoRetorno, abrePendencia, financeiroId } = evento.dados as {
+		tipoRetorno: string
+		abrePendencia: boolean
+		financeiroId?: string
+	}
 	if (tipoRetorno === 'INCONFORMIDADE' && !abrePendencia) return null
 	const [linha] = await tx
 		.select({ corretorId: negociacao.corretorId, unidadeId: negociacao.unidadeId })
@@ -214,7 +221,7 @@ const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
 	if (!linha) return null
 
 	const nome = await nomeDoCliente(evento.clienteId, tx)
-	const destinatarios = await responsavelOuDonos(linha.corretorId, tx)
+	const destinatarios = await responsavelOuGerentes(linha.corretorId, tx)
 	if (tipoRetorno === 'INCONFORMIDADE') {
 		return {
 			tipo: 'PENDENCIA_DO_CORRESPONDENTE',
@@ -223,12 +230,40 @@ const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
 			destinatarios,
 		}
 	}
-	return {
+	const descricao = juntar(nome, await unidadeDescrita(linha.unidadeId, tx))
+	const doCorretor: Aviso = {
 		tipo: 'RETORNO_DA_CAIXA',
 		titulo: tituloDoRetorno(tipoRetorno),
-		descricao: juntar(nome, await unidadeDescrita(linha.unidadeId, tx)),
+		descricao,
 		destinatarios,
 	}
+	if (!financeiroId) return doCorretor
+	/**
+	 * A conformidade que abriu o financeiro (task 68) avisa quem o registra (task 69): o financeiro; sem
+	 * nenhum ativo, os Gerentes, que também registram. O tipo é o mesmo ("Conformidade" na G04): um tipo
+	 * novo pediria migration de enum para dizer que a venda ficou conforme. O alvo é o financeiro, e o
+	 * e-mail leva à fila (`caminhoNoHub`). Vem antes do aviso do corretor: com o corretor inativo e sem
+	 * financeiro ativo, os dois caem nos Gerentes, e a derivação fica com o primeiro — o que leva à fila.
+	 */
+	return [
+		{
+			tipo: 'RETORNO_DA_CAIXA',
+			titulo: 'Venda pronta para o financeiro',
+			descricao,
+			destinatarios: await financeirosOuGerentes(tx),
+			alvo: { entidade: 'financeiro', entidadeId: financeiroId },
+		},
+		doCorretor,
+	]
+}
+
+/** Quem registra o financeiro: o papel financeiro, ativo; sem nenhum, os Gerentes. */
+async function financeirosOuGerentes(tx: Transaction): Promise<string[]> {
+	const linhas = await tx
+		.select({ id: usuario.id })
+		.from(usuario)
+		.where(and(eq(usuario.papel, Papel.FINANCEIRO), eq(usuario.ativo, true)))
+	return linhas.length > 0 ? linhas.map(linha => linha.id) : gerentesAtivos(tx)
 }
 
 /**
@@ -237,7 +272,7 @@ const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
  * reenviar ou quantas correções ainda estão com o corretor — `AvancarEtapaBancaria` recusa o
  * reenvio (CORRECAO_EM_ABERTO) até a última. O correspondente que marca ele mesmo sai como autor, na
  * derivação. O tipo é `RETORNO_DA_CAIXA` ("Conformidade" na G04): é a volta da inconformidade, e um
- * tipo novo pediria migration de enum. Correspondente ausente ou inativo passa o aviso aos Donos.
+ * tipo novo pediria migration de enum. Correspondente ausente ou inativo passa o aviso aos Gerentes.
  * Só avisa com o processo INCONFORME: a correção antiga que a conformidade atropelou (antes da
  * recusa, CORRECAO_EM_ABERTO) ainda pode ser marcada num processo CONFORME, e lá não há o que reenviar.
  */
@@ -269,13 +304,13 @@ const correcaoFeita: Regra = async (evento, _autor, tx) => {
 		tipo: 'RETORNO_DA_CAIXA',
 		titulo: 'Correção feita pelo corretor',
 		descricao: `${await nomeDoCliente(evento.clienteId, tx)} · ${falta}`,
-		destinatarios: await responsavelOuDonos(linha.correspondenteId, tx),
+		destinatarios: await responsavelOuGerentes(linha.correspondenteId, tx),
 	}
 }
 
 /**
  * Sem corretor (o link sem código ainda não distribui) ou com ele inativo, o interesse não pode
- * sumir: vai ao Dono.
+ * sumir: vai ao Gerente.
  */
 const interesseNovo: Regra = async (evento, _autor, tx) => {
 	const [linha] = await tx
@@ -288,26 +323,26 @@ const interesseNovo: Regra = async (evento, _autor, tx) => {
 		tipo: 'INTERESSE_NOVO',
 		titulo: 'Interesse novo',
 		descricao: juntar(await nomeDoCliente(evento.clienteId, tx), await unidadeDescrita(linha.unidadeId, tx)),
-		destinatarios: await responsavelOuDonos(linha.corretorId, tx),
+		destinatarios: await responsavelOuGerentes(linha.corretorId, tx),
 	}
 }
 
 /**
- * A liberação de acesso depois do prazo espera decisão do Dono.
+ * A liberação de acesso depois do prazo espera decisão do Gerente.
  * Desde a fase 1A é o único pedido que `AbrirSolicitacao` abre; troca e cancelamento são diretos.
  */
 const solicitacaoAdministrativa: Regra = async (evento, autor, tx) => {
 	const { tipo } = evento.dados as { tipo: string }
 	return {
 		tipo: 'SOLICITACAO_ADMINISTRATIVA',
-		titulo: 'Solicitação ao Dono',
+		titulo: 'Solicitação ao Gerente',
 		descricao: `${autor.nome ?? 'Um corretor'} pediu ${rotuloSolicitacao(tipo)} para ${await nomeDoCliente(evento.clienteId, tx)}`,
-		destinatarios: await donosAtivos(tx),
+		destinatarios: await gerentesAtivos(tx),
 	}
 }
 
 /**
- * Decisão 7a: depois do contrato assinado o corretor não cancela, avisa quem cancela: os Donos.
+ * Decisão 7a: depois do contrato assinado o corretor não cancela, avisa quem cancela: os Gerentes.
  * O evento é da negociação, então a notificação abre a negociação.
  */
 const desistenciaAvisada: Regra = async (evento, autor, tx) => {
@@ -322,7 +357,7 @@ const desistenciaAvisada: Regra = async (evento, autor, tx) => {
 		tipo: 'DESISTENCIA_AVISADA',
 		titulo: 'Cliente quer desistir',
 		descricao: `${autor.nome ?? 'O corretor'} avisou que ${await nomeDoCliente(evento.clienteId, tx)} quer desistir: ${motivo}`,
-		destinatarios: await donosAtivos(tx),
+		destinatarios: await gerentesAtivos(tx),
 	}
 }
 
@@ -331,11 +366,11 @@ const desistenciaAvisada: Regra = async (evento, autor, tx) => {
  * - O correspondente, quando o cancelamento encerrou um processo na Caixa — o aviso abre o
  *   processo (a C02), que é onde ele trabalha; a negociação ele não abre. Sem processo encerrado
  *   (`processoId` nulo) não há trabalho dele a largar.
- * - O corretor, quando quem cancelou foi o Dono: em `CONTRATO_ASSINADO` só o Dono cancela
+ * - O corretor, quando quem cancelou foi o Gerente: em `CONTRATO_ASSINADO` só o Gerente cancela
  *   (decisão 7a), e o corretor, que avisou a desistência, precisa saber que ela foi acatada. O
  *   aviso abre a negociação, a entidade do evento. Antes disso quem cancela é o próprio corretor, e
  *   ninguém se avisa da própria ação.
- * Responsável inativo passa o aviso aos Donos, como o retorno da Caixa.
+ * Responsável inativo passa o aviso aos Gerentes, como o retorno da Caixa.
  */
 const negociacaoCancelada: Regra = async (evento, autor, tx) => {
 	const { de, motivo, processoId } = evento.dados as {
@@ -343,8 +378,8 @@ const negociacaoCancelada: Regra = async (evento, autor, tx) => {
 		motivo: string
 		processoId: string | null
 	}
-	const peloDono = de === 'CONTRATO_ASSINADO'
-	if (!processoId && !peloDono) return null
+	const peloGerente = de === 'CONTRATO_ASSINADO'
+	if (!processoId && !peloGerente) return null
 
 	const [linha] = await tx
 		.select({ correspondenteId: negociacao.correspondenteId, corretorId: negociacao.corretorId })
@@ -359,15 +394,15 @@ const negociacaoCancelada: Regra = async (evento, autor, tx) => {
 			tipo: 'NEGOCIACAO_CANCELADA',
 			titulo: 'Negociação cancelada',
 			descricao: `${nome} · processo de financiamento cancelado`,
-			destinatarios: await responsavelOuDonos(linha.correspondenteId, tx),
+			destinatarios: await responsavelOuGerentes(linha.correspondenteId, tx),
 			alvo: { entidade: 'processo_caixa', entidadeId: processoId },
 		})
-	if (peloDono)
+	if (peloGerente)
 		avisos.push({
 			tipo: 'NEGOCIACAO_CANCELADA',
 			titulo: 'Negociação cancelada',
-			descricao: `${autor.nome ?? 'O Dono'} cancelou a venda de ${nome}: ${motivo}`,
-			destinatarios: await responsavelOuDonos(linha.corretorId, tx),
+			descricao: `${autor.nome ?? 'O Gerente'} cancelou a venda de ${nome}: ${motivo}`,
+			destinatarios: await responsavelOuGerentes(linha.corretorId, tx),
 		})
 	return avisos
 }
@@ -375,7 +410,7 @@ const negociacaoCancelada: Regra = async (evento, autor, tx) => {
 /**
  * A sinalização "documentação anexada" (fase 1D): o correspondente recebe a leva e o processo que
  * acabou de nascer. O aviso abre o processo (a C02), onde ele trabalha. Correspondente inativo —
- * só acontece com o que já estava na negociação antes da sinalização — passa aos Donos.
+ * só acontece com o que já estava na negociação antes da sinalização — passa aos Gerentes.
  */
 const processoAtribuido: Regra = async (evento, autor, tx) => {
 	const { processoId } = evento.dados as { processoId: string }
@@ -389,7 +424,7 @@ const processoAtribuido: Regra = async (evento, autor, tx) => {
 		tipo: 'PROCESSO_ATRIBUIDO',
 		titulo: 'Processo novo',
 		descricao: `${await nomeDoCliente(evento.clienteId, tx)} · documentação anexada ${autor.nome ? `por ${autor.nome}` : 'pelo corretor'}`,
-		destinatarios: await responsavelOuDonos(linha.correspondenteId, tx),
+		destinatarios: await responsavelOuGerentes(linha.correspondenteId, tx),
 		alvo: { entidade: 'processo_caixa', entidadeId: processoId },
 	}
 }
@@ -398,7 +433,8 @@ const processoAtribuido: Regra = async (evento, autor, tx) => {
  * A simulação ficou pronta (spec da simulação por PDF, decisão 10): o corretor mostra ao cliente.
  * Toda simulação registrada avisa — inclusive uma nova no mesmo processo. O aviso abre a
  * negociação (a B08, onde estão "Ver PDF" e "Baixar PDF"); o processo (a C02) é do correspondente.
- * Corretor inativo passa o aviso aos Donos, como o retorno da Caixa.
+ * Corretor inativo passa o aviso aos Gerentes, como o retorno da Caixa. Registrada pelo próprio corretor
+ * (task 66), ninguém é avisado: a derivação tira o autor.
  */
 const simulacaoPronta: Regra = async (evento, _autor, tx) => {
 	const [linha] = await tx
@@ -416,14 +452,73 @@ const simulacaoPronta: Regra = async (evento, _autor, tx) => {
 		tipo: 'SIMULACAO_PRONTA',
 		titulo: 'Simulação pronta',
 		descricao: juntar(await nomeDoCliente(evento.clienteId, tx), await unidadeDescrita(linha.unidadeId, tx)),
-		destinatarios: await responsavelOuDonos(linha.corretorId, tx),
+		destinatarios: await responsavelOuGerentes(linha.corretorId, tx),
 		alvo: { entidade: 'negociacao', entidadeId: linha.negociacaoId },
 	}
 }
 
+/** O que o corretor lê no aviso da análise de crédito: o desfecho, nunca a condição (texto livre). */
+const AVISO_DA_ANALISE: Record<string, { titulo: string; descricao: string }> = {
+	APROVADO_30: {
+		titulo: 'Crédito aprovado',
+		descricao: '30% do imóvel financiado · a simulação vem a seguir',
+	},
+	APROVADO_25: {
+		titulo: 'Crédito aprovado',
+		descricao: '25% do imóvel financiado · a simulação vem a seguir',
+	},
+	RECUSADO: { titulo: 'Crédito recusado', descricao: 'o processo foi encerrado; converse com o cliente' },
+	CONDICIONADO: {
+		titulo: 'Crédito condicionado',
+		descricao: 'o processo foi encerrado; a condição está na negociação',
+	},
+}
+
+/**
+ * A análise de crédito (task 65) avisa o corretor da negociação, que conversa com o cliente, e o leva
+ * à negociação. O aprovado avisa também o correspondente, que simula a seguir, e o leva ao processo —
+ * quando foi ele quem registrou, a derivação o tira. Corretor inativo passa o aviso aos Gerentes.
+ *
+ * O tipo é o `CONSULTA_DE_CREDITO`, que sobrou sem uso desde a task 58: é o aviso de crédito do Hub, e
+ * um tipo novo pediria migration de enum e uma linha a mais na G04 para dizer a mesma coisa.
+ */
+const analiseDeCredito: Regra = async (evento, _autor, tx) => {
+	const { resultado } = evento.dados as { resultado: string }
+	const texto = AVISO_DA_ANALISE[resultado]
+	const [linha] = await tx
+		.select({
+			negociacaoId: negociacao.id,
+			corretorId: negociacao.corretorId,
+			correspondenteId: negociacao.correspondenteId,
+		})
+		.from(processoCaixa)
+		.innerJoin(negociacao, eq(negociacao.id, processoCaixa.negociacaoId))
+		.where(eq(processoCaixa.id, evento.entidadeId))
+	if (!linha || !texto) return null
+
+	const descricao = `${await nomeDoCliente(evento.clienteId, tx)} · ${texto.descricao}`
+	const avisos: Aviso[] = [
+		{
+			tipo: 'CONSULTA_DE_CREDITO',
+			titulo: texto.titulo,
+			descricao,
+			destinatarios: await responsavelOuGerentes(linha.corretorId, tx),
+			alvo: { entidade: 'negociacao', entidadeId: linha.negociacaoId },
+		},
+	]
+	if (resultado.startsWith('APROVADO') && linha.correspondenteId)
+		avisos.push({
+			tipo: 'CONSULTA_DE_CREDITO',
+			titulo: texto.titulo,
+			descricao,
+			destinatarios: [linha.correspondenteId],
+		})
+	return avisos
+}
+
 /**
  * O sinal da rotina diária (autor `SISTEMA`): o processo não se move há `dias`. Vai para quem
- * movimenta a Caixa, o correspondente; ausente ou inativo, os Donos.
+ * movimenta a Caixa, o correspondente; ausente ou inativo, os Gerentes.
  */
 const processoParado: Regra = async (evento, _autor, tx) => {
 	const { desde, dias } = evento.dados as { desde: string; dias: number }
@@ -438,7 +533,7 @@ const processoParado: Regra = async (evento, _autor, tx) => {
 		tipo: 'PROCESSO_PARADO',
 		titulo: `Processo parado há ${dias} dias`,
 		descricao: `${await nomeDoCliente(evento.clienteId, tx)} · ${etapaDoProcesso(linha.etapa)} desde ${diaEMes(new Date(desde))}`,
-		destinatarios: await responsavelOuDonos(linha.correspondenteId, tx),
+		destinatarios: await responsavelOuGerentes(linha.correspondenteId, tx),
 	}
 }
 
@@ -455,7 +550,30 @@ const clienteSemContato: Regra = async (evento, _autor, tx) => {
 		tipo: 'CLIENTE_SEM_CONTATO',
 		titulo: `Cliente sem contato há ${dias} dias`,
 		descricao: `${await nomeDoCliente(evento.clienteId, tx)} · último registro em ${diaEMes(new Date(desde))}`,
-		destinatarios: await responsavelOuDonos(linha.corretorId, tx),
+		destinatarios: await responsavelOuGerentes(linha.corretorId, tx),
+	}
+}
+
+/**
+ * O follow-up mensal que venceu (task 71), pela rotina das 8 h (autor `SISTEMA`). Vai ao corretor que o
+ * aviso decidiu e gravou (`corretorId`, a regra da decisão 4); sem ele, ou inativo, aos Gerentes. Leva à
+ * lista de follow-ups (`follow_up` em `caminhoNoHub`), onde se registra o contato — não ao cliente, que o
+ * corretor de origem pode não ter na carteira.
+ */
+const followUpDoDia: Regra = async (evento, _autor, tx) => {
+	const { proximoContatoEm, motivo, corretorId, atrasado } = evento.dados as {
+		proximoContatoEm: string
+		motivo: string
+		corretorId: string | null
+		atrasado: boolean
+	}
+	return {
+		tipo: 'FOLLOW_UP',
+		titulo: atrasado
+			? `Follow-up atrasado desde ${diaEMes(new Date(`${proximoContatoEm}T12:00:00-03:00`))}`
+			: 'Follow-up de hoje',
+		descricao: `${await nomeDoCliente(evento.clienteId, tx)} · ${motivoDoFollowUp(motivo)} · fale com o cliente`,
+		destinatarios: await responsavelOuGerentes(corretorId, tx),
 	}
 }
 
@@ -467,7 +585,7 @@ export interface AvisadoDaCorrecao {
 /**
  * Quem recebe o aviso da correção a pedido do titular (P.O., 5.2): o correspondente **e** o corretor
  * da negociação ativa, os que estiverem ativos. Nenhum dos dois disponível, vai aos
- * Donos. Quem corrigiu não é avisado da própria ação — sai da lista aqui, e não só na derivação,
+ * Gerentes. Quem corrigiu não é avisado da própria ação — sai da lista aqui, e não só na derivação,
  * porque o usecase grava no histórico do pedido quem foi avisado de fato.
  *
  * Mora aqui, e não na regra, porque o usecase precisa da lista **antes** de gravar o histórico; a
@@ -490,13 +608,17 @@ export async function avisadosDaCorrecao(
 				.where(and(inArray(usuario.id, candidatos), eq(usuario.ativo, true)))
 		: []
 	const daNegociacao = candidatos.flatMap(id => lidos.filter(l => l.id === id))
-	if (daNegociacao.length > 0) return daNegociacao.map(l => ({ id: l.id, papel: l.papel as PapelInterno }))
+	const comPapelDeHoje = (l: { id: string; papel: string }) => ({
+		id: l.id,
+		papel: (papelVigente(l.papel) ?? l.papel) as PapelInterno,
+	})
+	if (daNegociacao.length > 0) return daNegociacao.map(comPapelDeHoje)
 
-	const donos = await tx
+	const gerentes = await tx
 		.select({ id: usuario.id, papel: usuario.papel })
 		.from(usuario)
-		.where(and(eq(usuario.papel, Papel.DONO), eq(usuario.ativo, true)))
-	return donos.filter(a => a.id !== autorId).map(a => ({ id: a.id, papel: a.papel as PapelInterno }))
+		.where(and(inArray(usuario.papel, [...GERENTE_NO_BANCO]), eq(usuario.ativo, true)))
+	return gerentes.filter(a => a.id !== autorId).map(comPapelDeHoje)
 }
 
 /**
@@ -525,7 +647,7 @@ const avisoDeCorrecao: Regra = async (evento, _autor, tx) => {
  * - No Hub (autor `USUARIO`), não: quem cadastrou está vendo o desfecho na tela.
  *
  * O corretor vê só o desfecho — nada do bureau entra no texto. Cliente do app sem corretor, ou
- * com ele inativo, passa o aviso aos Donos, como toda regra daqui.
+ * com ele inativo, passa o aviso aos Gerentes, como toda regra daqui.
  */
 const resultadoDeCredito: Regra = async (evento, autor, tx) => {
 	const { resultado, reconsulta, aplicado } = evento.dados as {
@@ -543,7 +665,7 @@ const resultadoDeCredito: Regra = async (evento, autor, tx) => {
 	if (!linha) return null
 
 	const nome = await nomeDoCliente(evento.clienteId, tx)
-	const destinatarios = await responsavelOuDonos(linha.corretorId, tx)
+	const destinatarios = await responsavelOuGerentes(linha.corretorId, tx)
 	if (resultado === 'BLOQUEADO') {
 		return {
 			tipo: 'CONSULTA_DE_CREDITO',
@@ -561,6 +683,24 @@ const resultadoDeCredito: Regra = async (evento, autor, tx) => {
 }
 
 /**
+ * O Gerente enviou um lead ao corretor (task 63): ele tem 5 minutos para aceitar, e o aviso diz até que
+ * horas. Vai só ao corretor do envio, que o `EnviarLead` conferiu ativo com a linha travada; não cai nos
+ * Gerentes (quem enviou foi um deles). O nome é o do cliente ou, no lead da captura, o que a pessoa deixou.
+ */
+const leadEnviado: Regra = async (evento, _autor, tx) => {
+	const { corretorId, expiraEm } = evento.dados as { corretorId: string; expiraEm: string }
+	const [linha] = await tx.select({ nome: lead.nome }).from(lead).where(eq(lead.id, evento.entidadeId))
+	if (!linha) return null
+	const nome = evento.clienteId ? await nomeDoCliente(evento.clienteId, tx) : (linha.nome ?? CLIENTE_SEM_NOME)
+	return {
+		tipo: 'LEAD_ENVIADO',
+		titulo: 'Lead enviado a você · aceite em 5 minutos',
+		descricao: `${nome} · aceite em até 5 minutos, até ${hora(new Date(expiraEm))}`,
+		destinatarios: [corretorId],
+	}
+}
+
+/**
  * As ações que avisam alguém, pelo `name` do usecase. Ação fora deste mapa não notifica. Os dois
  * sinais das rotinas periódicas (parte 3) entram pelo mesmo caminho.
  */
@@ -572,6 +712,7 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	registrar_retorno: retornoDaCaixa,
 	resolver_pendencia: correcaoFeita,
 	registrar_simulacao: simulacaoPronta,
+	registrar_analise_de_credito: analiseDeCredito,
 	registrar_interesse: interesseNovo,
 	abrir_solicitacao: solicitacaoAdministrativa,
 	avisar_desistencia: desistenciaAvisada,
@@ -579,5 +720,7 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	sinalizar_documentacao_anexada: processoAtribuido,
 	sinalizar_processo_parado: processoParado,
 	sinalizar_cliente_sem_contato: clienteSemContato,
+	avisar_follow_up_do_dia: followUpDoDia,
 	aplicar_resultado_de_credito: resultadoDeCredito,
+	enviar_lead: leadEnviado,
 }

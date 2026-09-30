@@ -1,11 +1,11 @@
 import type { EscopoDeClientes } from '@cliente/objects'
 import { Lead } from '@lead/entities'
-import type { EstadoLead, OrigemDoLead } from '@lead/enums'
+import type { EstadoLead, OrigemDoLead, TriagemDoLead } from '@lead/enums'
 import { db } from '@shared/db/drizzle'
 import { cliente as clienteTable, lead as leadTable } from '@shared/db/drizzle/schema'
 import type { Pagina } from '@shared/objects'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, asc, desc, eq } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, or } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { LeadRepository } from './LeadRepository'
 
@@ -21,7 +21,57 @@ const toEntity = (row: Row): Lead =>
 		liberadoEm: row.liberadoEm,
 		origem: row.origem as OrigemDoLead | null,
 		observacao: row.observacao,
+		campanha: row.campanha,
+		anuncio: row.anuncio,
+		link: row.link,
+		corretorOrigemId: row.corretorOrigemId,
+		nome: row.nome,
+		telefone: row.telefone,
+		responsavelId: row.responsavelId,
+		triagem: row.triagem as TriagemDoLead | null,
+		triagemDescricao: row.triagemDescricao,
+		triadaPor: row.triadaPor,
+		triadaEm: row.triadaEm,
+		triagemDelegadaA: row.triagemDelegadaA,
+		triagemDelegadaEm: row.triagemDelegadaEm,
 	})
+
+/**
+ * A carteira do lead: a do cliente dele e, no lead da captura (sem cliente), a do responsável que aceitou o
+ * envio (task 63). O join com o cliente é `left` por causa do segundo.
+ */
+const naCarteira = (corretorId: string) =>
+	or(
+		eq(clienteTable.corretorId, corretorId),
+		and(isNull(leadTable.clienteId), eq(leadTable.responsavelId, corretorId)),
+	)
+
+/**
+ * O que nasce com o lead e não muda (task 60): entra no insert e nunca no `set` do `save`. Ninguém muda a
+ * origem, e o contato da captura é o que a pessoa deixou; o cliente, quando vier, tem o dele.
+ */
+const nascimento = (entity: Lead) => ({
+	id: entity.id.value,
+	clienteId: entity.clienteId?.value ?? null,
+	origem: entity.origem,
+	observacao: entity.observacao,
+	campanha: entity.campanha,
+	anuncio: entity.anuncio,
+	link: entity.link,
+	corretorOrigemId: entity.corretorOrigemId?.value ?? null,
+	nome: entity.nome,
+	telefone: entity.telefone,
+})
+
+/** A triagem e a delegação (task 62): mudam, ao contrário da origem, mas não são o estado do lead. */
+const triagemDe = (entity: Lead) => ({
+	triagem: entity.triagem,
+	triagemDescricao: entity.triagemDescricao,
+	triadaPor: entity.triadaPor?.value ?? null,
+	triadaEm: entity.triadaEm,
+	triagemDelegadaA: entity.triagemDelegadaA?.value ?? null,
+	triagemDelegadaEm: entity.triagemDelegadaEm,
+})
 
 @injectable()
 export class DrizzleLeadRepository extends LeadRepository {
@@ -58,12 +108,25 @@ export class DrizzleLeadRepository extends LeadRepository {
 		const [row] = await conn
 			.select({ lead: leadTable })
 			.from(leadTable)
-			.innerJoin(clienteTable, eq(clienteTable.id, leadTable.clienteId))
-			.where(and(eq(leadTable.id, id), eq(clienteTable.corretorId, escopo.corretorId)))
+			.leftJoin(clienteTable, eq(clienteTable.id, leadTable.clienteId))
+			.where(and(eq(leadTable.id, id), naCarteira(escopo.corretorId)))
 			.limit(1)
 			.for('update', { of: leadTable })
+		if (!row) return null
 
-		return row ? toEntity(row.lead) : null
+		/**
+		 * A carteira de novo, depois da trava, numa consulta nova. Quem esperou a trava do lead recebe a linha
+		 * dele relida, mas a do cliente (que ela não trava) segue a de antes da espera: o aceite de um envio
+		 * (task 63) trava o lead e dá o cliente a outro corretor sem reescrever o lead, e o corretor antigo
+		 * registrava contato ou encerrava com o alcance de antes (review da #189).
+		 */
+		const [ainda] = await conn
+			.select({ id: leadTable.id })
+			.from(leadTable)
+			.leftJoin(clienteTable, eq(clienteTable.id, leadTable.clienteId))
+			.where(and(eq(leadTable.id, id), naCarteira(escopo.corretorId)))
+			.limit(1)
+		return ainda ? toEntity(row.lead) : null
 	}
 
 	async findByIdNoEscopo(id: string, tx?: Transaction): Promise<Lead | null> {
@@ -106,12 +169,12 @@ export class DrizzleLeadRepository extends LeadRepository {
 			return rows.map(toEntity)
 		}
 
-		/** O escopo do lead é o do cliente dele: o filtro vem do join, não de coluna própria. */
+		/** O escopo do lead é o do cliente dele (ou o responsável, na captura): o filtro vem do join. */
 		const rows = await conn
 			.select({ lead: leadTable })
 			.from(leadTable)
-			.innerJoin(clienteTable, eq(clienteTable.id, leadTable.clienteId))
-			.where(eq(clienteTable.corretorId, escopo.corretorId))
+			.leftJoin(clienteTable, eq(clienteTable.id, leadTable.clienteId))
+			.where(naCarteira(escopo.corretorId))
 			.orderBy(desc(leadTable.createdAt), asc(leadTable.id))
 			.limit(pagina.limite)
 			.offset(pagina.offset)
@@ -130,20 +193,27 @@ export class DrizzleLeadRepository extends LeadRepository {
 			motivoLiberacao: entity.motivoLiberacao,
 			liberadoPor: entity.liberadoPor?.value ?? null,
 			liberadoEm: entity.liberadoEm,
+			...triagemDe(entity),
 			updatedAt: new Date(),
 		}
 
-		/** Origem e observação nascem no cadastro e não mudam: entram só no insert, não no `set`. */
+		/** Origem, observação e contato nascem com o lead e não mudam: entram só no insert, não no `set`. */
 		await conn
 			.insert(leadTable)
-			.values({
-				id: entity.id.value,
-				clienteId: entity.clienteId.value,
-				origem: entity.origem,
-				observacao: entity.observacao,
-				...valores,
-			})
+			.values({ ...nascimento(entity), ...valores })
 			.onConflictDoUpdate({ target: leadTable.id, set: valores })
+	}
+
+	async gravarResponsavel(entity: Lead, tx?: Transaction): Promise<void> {
+		await (tx ?? db)
+			.update(leadTable)
+			.set({ responsavelId: entity.responsavelId?.value ?? null })
+			.where(eq(leadTable.id, entity.id.value))
+	}
+
+	async salvarTriagem(entity: Lead, tx?: Transaction): Promise<void> {
+		const conn = tx ?? db
+		await conn.update(leadTable).set(triagemDe(entity)).where(eq(leadTable.id, entity.id.value))
 	}
 
 	/**
@@ -156,24 +226,45 @@ export class DrizzleLeadRepository extends LeadRepository {
 		const [row] = await conn
 			.insert(leadTable)
 			.values({
-				id: entity.id.value,
-				clienteId: entity.clienteId.value,
+				...nascimento(entity),
 				estado: entity.estado,
 				motivoLiberacao: entity.motivoLiberacao,
 				liberadoPor: entity.liberadoPor?.value ?? null,
 				liberadoEm: entity.liberadoEm,
-				origem: entity.origem,
-				observacao: entity.observacao,
 			})
 			.onConflictDoNothing({ target: leadTable.clienteId })
 			.returning()
 
 		if (row) return toEntity(row)
 
-		const existente = await this.findByClienteId(entity.clienteId.value, tx)
+		const clienteId = entity.clienteId?.value
+		const existente = clienteId ? await this.findByClienteId(clienteId, tx) : null
 		if (!existente) {
-			throw new Error(`lead do cliente ${entity.clienteId.value} não foi inserido nem encontrado`)
+			throw new Error(`lead do cliente ${clienteId ?? '(sem cliente)'} não foi inserido nem encontrado`)
 		}
 		return existente
+	}
+
+	/**
+	 * O índice parcial `lead_captura_telefone_unq` arbitra: o mesmo telefone sem cliente entra uma vez, e
+	 * o segundo envio (o formulário mandado de novo, a corrida de dois cliques) acha o que ficou. A
+	 * releitura acontece depois de a outra transação terminar, como no `insertOrFind`.
+	 */
+	async capturar(entity: Lead, tx?: Transaction): Promise<Lead> {
+		const conn = tx ?? db
+		const [row] = await conn
+			.insert(leadTable)
+			.values({ ...nascimento(entity), estado: entity.estado })
+			.onConflictDoNothing({ target: leadTable.telefone, where: isNull(leadTable.clienteId) })
+			.returning()
+		if (row) return toEntity(row)
+
+		const [existente] = await conn
+			.select()
+			.from(leadTable)
+			.where(and(eq(leadTable.telefone, entity.telefone ?? ''), isNull(leadTable.clienteId)))
+			.limit(1)
+		if (!existente) throw new Error('lead da captura não foi inserido nem encontrado')
+		return toEntity(existente)
 	}
 }

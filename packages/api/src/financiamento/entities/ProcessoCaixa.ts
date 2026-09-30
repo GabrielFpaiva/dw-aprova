@@ -1,7 +1,66 @@
 import { AggregateRoot } from '@shared/entities'
 import { Id } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
-import { EtapaProcesso as E, ETAPAS_ENCERRADAS_PROCESSO, TipoRetorno } from '../enums'
+import {
+	EtapaProcesso as E,
+	ETAPAS_ENCERRADAS_PROCESSO,
+	RESULTADOS_QUE_APROVAM,
+	ResultadoAnaliseCredito,
+	TipoRetorno,
+} from '../enums'
+
+/**
+ * A análise de crédito registrada (task 65): o resultado, a condição (só no condicionado), quando e
+ * quem. Nula no processo que ainda não foi analisado e no aberto antes da task, que passou dos
+ * documentos direto à simulação.
+ */
+export interface AnaliseDeCredito {
+	resultado: ResultadoAnaliseCredito
+	condicao: string | null
+	em: Date
+	por: string
+}
+
+/**
+ * O tamanho da condição do crédito condicionado, depois de aparada e em pontos de código
+ * (`[...texto].length`), como o `char_length` do `CHECK` e o diálogo do Hub.
+ */
+export const CONDICAO_DO_CREDITO = { minimo: 2, maximo: 500 } as const
+
+const tamanho = (texto: string) => [...texto].length
+
+/** O crédito coerente em si: resultado da lista, condição só no condicionado e no tamanho. */
+function creditoValido(c: AnaliseDeCredito): boolean {
+	if (!Object.values(ResultadoAnaliseCredito).includes(c.resultado)) return false
+	if (!(c.em instanceof Date) || !Number.isFinite(c.em.getTime())) return false
+	if (c.resultado !== ResultadoAnaliseCredito.CONDICIONADO) return c.condicao === null
+	return (
+		c.condicao !== null &&
+		c.condicao === c.condicao.trim() &&
+		tamanho(c.condicao) >= CONDICAO_DO_CREDITO.minimo &&
+		tamanho(c.condicao) <= CONDICAO_DO_CREDITO.maximo
+	)
+}
+
+/**
+ * O crédito que a etapa admite, o mesmo do `CHECK` do banco: nenhum em documentos recebidos, aprovado
+ * na análise de crédito, recusado ou condicionado em crédito não aprovado. Nas etapas seguintes, o
+ * aprovado ou nenhum (o processo de antes da task 65).
+ */
+function creditoCabeNaEtapa(etapa: E, c: AnaliseDeCredito | null): boolean {
+	if (c && !creditoValido(c)) return false
+	const aprova = c !== null && RESULTADOS_QUE_APROVAM.has(c.resultado)
+	switch (etapa) {
+		case E.DOCUMENTOS_RECEBIDOS:
+			return c === null
+		case E.ANALISE_CREDITO:
+			return aprova
+		case E.CREDITO_NAO_APROVADO:
+			return c !== null && !aprova
+		default:
+			return c === null || aprova
+	}
+}
 
 export interface ProcessoCaixaProps {
 	id: string
@@ -13,9 +72,11 @@ export interface ProcessoCaixaProps {
 	criadoEm: Date
 	atualizadoEm: Date
 	encerradoEm: Date | null
+	credito: AnaliseDeCredito | null
 }
 export const TRANSICOES: Record<E, readonly E[]> = {
-	DOCUMENTOS_RECEBIDOS: [E.SIMULACAO],
+	DOCUMENTOS_RECEBIDOS: [E.ANALISE_CREDITO, E.CREDITO_NAO_APROVADO],
+	ANALISE_CREDITO: [E.SIMULACAO],
 	SIMULACAO: [E.AGUARDANDO_ASSINATURA],
 	AGUARDANDO_ASSINATURA: [E.DOCUMENTACAO_ENVIADA],
 	DOCUMENTACAO_ENVIADA: [E.EM_ANALISE],
@@ -23,15 +84,27 @@ export const TRANSICOES: Record<E, readonly E[]> = {
 	INCONFORME: [E.EM_ANALISE, E.CONFORME],
 	CONFORME: [],
 	CANCELADO: [],
+	CREDITO_NAO_APROVADO: [],
 }
+
+/** As saídas de documentos recebidos: só `registrarAnaliseDeCredito`, que grava o resultado junto. */
+const ETAPAS_DA_ANALISE: ReadonlySet<E> = new Set([E.ANALISE_CREDITO, E.CREDITO_NAO_APROVADO])
 
 /**
  * Simulação nova só antes do aceite: é onde a C02 oferece `CADASTRAR_SIMULACAO` (`ACOES_DA_ETAPA`,
- * na leitura do correspondente). Depois dele o cliente assina em cima da simulação aceita, e uma
+ * na leitura do correspondente), e a B08 e a C04 do corretor também (`etapaAceitaSimulacao`). Depois dele o cliente assina em cima da simulação aceita, e uma
  * nova mudaria os números sem outro aceite. Refazer depois do aceite pede voltar à simulação, uma
  * transição que não existe (decisões da supertask de 29/09, item 1).
  */
-const ETAPAS_QUE_ACEITAM_SIMULACAO: ReadonlySet<E> = new Set([E.DOCUMENTOS_RECEBIDOS, E.SIMULACAO])
+const ETAPAS_QUE_ACEITAM_SIMULACAO: ReadonlySet<string> = new Set([E.ANALISE_CREDITO, E.SIMULACAO])
+
+/**
+ * A regra acima para quem só tem a etapa lida do banco: a B08 do corretor e a C04 dele oferecem
+ * "Cadastrar simulação" por ela (task 66), a mesma que o `RegistrarSimulacao` cobra.
+ */
+export function etapaAceitaSimulacao(etapa: string): boolean {
+	return ETAPAS_QUE_ACEITAM_SIMULACAO.has(etapa)
+}
 
 /** A conformidade só se registra depois do envio, com o processo em análise (ou já inconforme). */
 const ETAPAS_QUE_RECEBEM_RETORNO: ReadonlySet<E> = new Set([E.EM_ANALISE, E.INCONFORME])
@@ -51,6 +124,7 @@ export class ProcessoCaixa extends AggregateRoot {
 			criadoEm: agora,
 			atualizadoEm: agora,
 			encerradoEm: null,
+			credito: null,
 		})
 	}
 	static restore(props: ProcessoCaixaProps): ProcessoCaixa {
@@ -58,12 +132,14 @@ export class ProcessoCaixa extends AggregateRoot {
 			!Object.values(E).includes(props.etapa) ||
 			ETAPAS_ENCERRADAS_PROCESSO.has(props.etapa) !== (props.encerradoEm !== null) ||
 			(props.enviadoEm !== null && !props.protocolo?.trim()) ||
-			(props.protocolo !== null && !props.protocolo.trim())
+			(props.protocolo !== null && !props.protocolo.trim()) ||
+			!creditoCabeNaEtapa(props.etapa, props.credito ?? null)
 		)
 			throw new BaseError('PROCESSO_CORROMPIDO')
 		new Id(props.negociacaoId)
 		new Id(props.abertoPor)
-		return new ProcessoCaixa(structuredClone(props))
+		if (props.credito) new Id(props.credito.por)
+		return new ProcessoCaixa(structuredClone({ ...props, credito: props.credito ?? null }))
 	}
 	get negociacaoId() {
 		return new Id(this.props.negociacaoId)
@@ -77,8 +153,11 @@ export class ProcessoCaixa extends AggregateRoot {
 	get estaVivo() {
 		return !ETAPAS_ENCERRADAS_PROCESSO.has(this.etapa)
 	}
+	get credito(): AnaliseDeCredito | null {
+		return this.props.credito ? structuredClone(this.props.credito) : null
+	}
 	get aceitaSimulacao() {
-		return ETAPAS_QUE_ACEITAM_SIMULACAO.has(this.etapa)
+		return etapaAceitaSimulacao(this.etapa)
 	}
 	toProps(): ProcessoCaixaProps {
 		return structuredClone(this.props)
@@ -87,15 +166,38 @@ export class ProcessoCaixa extends AggregateRoot {
 		this.props.atualizadoEm = new Date()
 	}
 	avancar(para: E): void {
+		if (ETAPAS_DA_ANALISE.has(para))
+			throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { de: this.etapa, para })
+		this.mover(para)
+	}
+	private mover(para: E): void {
 		if (!TRANSICOES[this.etapa].includes(para))
 			throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { de: this.etapa, para })
 		this.props.etapa = para
 		this.atualizar()
 		if (!this.estaVivo) this.props.encerradoEm = this.props.atualizadoEm
 	}
+	/**
+	 * A análise de crédito (task 65): só com os documentos recebidos. Aprovado leva à análise de
+	 * crédito, de onde a simulação segue; recusado ou condicionado encerra em `CREDITO_NAO_APROVADO`.
+	 * A condição é aparada e só existe no condicionado.
+	 */
+	registrarAnaliseDeCredito(resultado: ResultadoAnaliseCredito, condicao: string | null, por: string): void {
+		if (this.etapa !== E.DOCUMENTOS_RECEBIDOS)
+			throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { de: this.etapa })
+		const credito: AnaliseDeCredito = {
+			resultado,
+			condicao: condicao === null ? null : condicao.trim(),
+			em: new Date(),
+			por: new Id(por).value,
+		}
+		if (!creditoValido(credito)) throw new BaseError('ANALISE_DE_CREDITO_INVALIDA', { resultado })
+		this.mover(RESULTADOS_QUE_APROVAM.has(resultado) ? E.ANALISE_CREDITO : E.CREDITO_NAO_APROVADO)
+		this.props.credito = { ...credito, em: this.props.atualizadoEm }
+	}
 	registrarSimulacao(): void {
 		if (!this.aceitaSimulacao) throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { de: this.etapa })
-		if (this.etapa === E.DOCUMENTOS_RECEBIDOS) this.avancar(E.SIMULACAO)
+		if (this.etapa === E.ANALISE_CREDITO) this.avancar(E.SIMULACAO)
 		else this.atualizar()
 	}
 	registrarEnvio(protocolo: string, enviadoEm: Date): void {

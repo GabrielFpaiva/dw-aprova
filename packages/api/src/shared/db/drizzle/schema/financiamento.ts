@@ -17,6 +17,7 @@ import { negociacao } from './negociacao'
 import { usuario } from './usuario'
 export const etapaProcesso = pgEnum('etapa_processo_caixa', [
 	'DOCUMENTOS_RECEBIDOS',
+	'ANALISE_CREDITO',
 	'SIMULACAO',
 	'AGUARDANDO_ASSINATURA',
 	'DOCUMENTACAO_ENVIADA',
@@ -24,6 +25,15 @@ export const etapaProcesso = pgEnum('etapa_processo_caixa', [
 	'INCONFORME',
 	'CONFORME',
 	'CANCELADO',
+	'CREDITO_NAO_APROVADO',
+])
+
+/** O resultado da análise de crédito (task 65). O domínio (`ResultadoAnaliseCredito`) é espelho disto. */
+export const resultadoAnaliseCredito = pgEnum('resultado_analise_credito', [
+	'APROVADO_30',
+	'APROVADO_25',
+	'RECUSADO',
+	'CONDICIONADO',
 ])
 
 /** Em conformidade ou não (entrevista de 23/09). */
@@ -33,6 +43,7 @@ export const tipoRetorno = pgEnum('tipo_retorno_caixa', ['CONFORMIDADE', 'INCONF
 export const ETAPAS_ENCERRADAS_PROCESSO = [
 	'CONFORME',
 	'CANCELADO',
+	'CREDITO_NAO_APROVADO',
 ] as const satisfies readonly (typeof etapaProcesso.enumValues)[number][]
 
 /**
@@ -41,6 +52,7 @@ export const ETAPAS_ENCERRADAS_PROCESSO = [
  */
 export const ETAPAS_VIVAS_PROCESSO = [
 	'DOCUMENTOS_RECEBIDOS',
+	'ANALISE_CREDITO',
 	'SIMULACAO',
 	'AGUARDANDO_ASSINATURA',
 	'DOCUMENTACAO_ENVIADA',
@@ -64,6 +76,15 @@ export const processoCaixa = pgTable(
 		criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
 		atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
 		encerradoEm: timestamp('encerrado_em', { withTimezone: true }),
+		/**
+		 * A análise de crédito (task 65): as quatro colunas andam juntas, nulas até o registro. O
+		 * processo aberto antes da task passou dos documentos à simulação sem elas, e continua assim.
+		 */
+		creditoResultado: resultadoAnaliseCredito('credito_resultado'),
+		/** Só no condicionado: a condição, aparada, de 2 a 500 caracteres (`CONDICAO_DO_CREDITO`). */
+		creditoCondicao: text('credito_condicao'),
+		creditoEm: timestamp('credito_em', { withTimezone: true }),
+		creditoPor: uuid('credito_por').references(() => usuario.id),
 	},
 	t => [
 		uniqueIndex('processo_caixa_negociacao_vivo_unico')
@@ -74,6 +95,15 @@ export const processoCaixa = pgTable(
 		check(
 			'processo_caixa_envio_check',
 			sql`(${t.enviadoEm} is null or ${t.protocolo} is not null) and (${t.protocolo} is null or length(trim(${t.protocolo})) > 0)`,
+		),
+		check(
+			'processo_caixa_credito_check',
+			sql`(${t.creditoResultado} is null) = (${t.creditoEm} is null) and (${t.creditoResultado} is null) = (${t.creditoPor} is null) and (${t.creditoCondicao} is not null) = coalesce(${t.creditoResultado} = 'CONDICIONADO', false) and (${t.creditoCondicao} is null or (${t.creditoCondicao} = trim(${t.creditoCondicao}) and char_length(${t.creditoCondicao}) between 2 and 500))`,
+		),
+		/** O crédito que cada etapa admite, o mesmo de `creditoCabeNaEtapa` no domínio. */
+		check(
+			'processo_caixa_credito_etapa_check',
+			sql`case ${t.etapa} when 'DOCUMENTOS_RECEBIDOS' then ${t.creditoResultado} is null when 'ANALISE_CREDITO' then coalesce(${t.creditoResultado} in ('APROVADO_30', 'APROVADO_25'), false) when 'CREDITO_NAO_APROVADO' then coalesce(${t.creditoResultado} in ('RECUSADO', 'CONDICIONADO'), false) else ${t.creditoResultado} is null or ${t.creditoResultado} in ('APROVADO_30', 'APROVADO_25') end`,
 		),
 	],
 ).enableRLS()

@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { cliente } from '@shared/db/drizzle/schema'
+import { cliente, financeiro } from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
@@ -28,10 +28,12 @@ import {
 import { erroDe } from '@test/support/erro'
 import { eq } from 'drizzle-orm'
 import { HistoricoDaNegociacao } from './HistoricoDaNegociacao'
+import { HistoricoDoCliente } from './HistoricoDoCliente'
 import { NegociacaoDoCorretor } from './NegociacaoDoCorretor'
+import { TrilhaDeAuditoria } from './TrilhaDeAuditoria'
 import { VisitasDaNegociacao } from './VisitasDaNegociacao'
 
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
 const correspondente = {
@@ -39,7 +41,7 @@ const correspondente = {
 }
 const em = (dia: string, hora = '10:00') => new Date(`2026-08-${dia}T${hora}:00-03:00`)
 
-type Quem = typeof dono | typeof corretor | typeof correspondente
+type Quem = typeof gerente | typeof corretor | typeof correspondente
 
 describe('hub · B08 abas da negociação: visitas e histórico, recortados na negociação', () => {
 	let bed: TestBed
@@ -151,6 +153,70 @@ describe('hub · B08 abas da negociação: visitas e histórico, recortados na n
 				'registrar_interesse',
 			])
 		})
+
+		/**
+		 * Review da #188 (Codex): o evento do contrato guarda a comissão (task 70), que só o Gerente vê. O
+		 * histórico do corretor (B08 e B16) sai sem ela; o do Gerente e a A12, com ela.
+		 */
+		it('a comissão do contrato não chega ao corretor; o Gerente e a A12 a leem', async () => {
+			const { ana, n } = await semearAna()
+			await criarEvento({
+				acao: 'avancar_etapa',
+				entidade: 'negociacao',
+				entidadeId: n.id,
+				clienteId: ana.id,
+				dados: {
+					de: 'FINANCIAMENTO_EM_ANDAMENTO',
+					para: 'CONTRATO_ASSINADO',
+					vgv: '180000.00',
+					comissaoPercentual: '5.00',
+					comissao: '9000.00',
+				},
+				em: em('26'),
+			})
+			const doContrato = (eventos: { acao: string; dados: Record<string, unknown> }[]) =>
+				eventos.find(e => e.acao === 'avancar_etapa')?.dados
+
+			const semComissao = { de: 'FINANCIAMENTO_EM_ANDAMENTO', para: 'CONTRATO_ASSINADO', vgv: '180000.00' }
+			expect(doContrato((await historico(n.id, corretor)).eventos)).toEqual(semComissao)
+			const doCliente = await bed
+				.resolve<HistoricoDoCliente>(HistoricoDoCliente)
+				.execute({ id: ana.id }, corretor)
+			expect(doContrato(doCliente.eventos)).toEqual(semComissao)
+
+			const comComissao = { ...semComissao, comissaoPercentual: '5.00', comissao: '9000.00' }
+			expect(doContrato((await historico(n.id, gerente)).eventos)).toEqual(comComissao)
+			const trilha = await bed
+				.resolve<TrilhaDeAuditoria>(TrilhaDeAuditoria)
+				.execute({ de: em('25'), ate: em('27') }, gerente)
+			expect(doContrato(trilha.eventos)).toEqual(comComissao)
+		})
+
+		/** Review da #184: o financeiro nasce da negociação (task 68), e os eventos dele são dela. */
+		it('os eventos do financeiro da negociação entram', async () => {
+			const { ana, n } = await semearAna()
+			const processo = await criarProcesso({ negociacaoId: n.id, abertoPor: CORRESPONDENTE_ID })
+			const financeiroId = randomUUID()
+			await db.insert(financeiro).values({
+				id: financeiroId,
+				negociacaoId: n.id,
+				processoId: processo.id,
+				etapa: 'AGUARDANDO_PREFEITURA',
+			})
+			await criarEvento({
+				acao: 'registrar_pagamento_da_prefeitura',
+				entidade: 'financeiro',
+				entidadeId: financeiroId,
+				clienteId: ana.id,
+				em: em('26'),
+			})
+
+			const tela = await historico(n.id)
+
+			expect(tela.eventos.map(e => [e.acao, e.entidade])).toEqual([
+				['registrar_pagamento_da_prefeitura', 'financeiro'],
+			])
+		})
 	})
 
 	describe('contagem das abas (B08)', () => {
@@ -189,10 +255,10 @@ describe('hub · B08 abas da negociação: visitas e histórico, recortados na n
 	})
 
 	describe('quem lê', () => {
-		it('o Dono lê qualquer negociação', async () => {
+		it('o Gerente lê qualquer negociação', async () => {
 			const { n } = await semearAna()
-			expect((await visitas(n.id, dono)).visitas).toHaveLength(1)
-			expect((await historico(n.id, dono)).total).toBe(0)
+			expect((await visitas(n.id, gerente)).visitas).toHaveLength(1)
+			expect((await historico(n.id, gerente)).total).toBe(0)
 		})
 
 		it('negociação de outro corretor responde como se não existisse', async () => {

@@ -39,7 +39,7 @@ export class ListarSolicitacoes extends Handler<
 > {
 	readonly name = 'listar_solicitacoes'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.CORRETOR, Papel.DONO] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = ListarSolicitacoesInputSchema
 	readonly outputSchema = ListarSolicitacoesOutputSchema
 
@@ -54,7 +54,7 @@ export class ListarSolicitacoes extends Handler<
 		 * O `solicitanteId` do corretor vem do contexto, nunca da entrada: aceitar filtro de
 		 * solicitante no query string deixaria um corretor ler a fila do outro.
 		 */
-		const escopo = usuario.papel === Papel.DONO ? {} : { solicitanteId: usuario.id }
+		const escopo = usuario.papel === Papel.GERENTE ? {} : { solicitanteId: usuario.id }
 
 		const encontradas = await this.solicitacoes.findMany({ ...escopo, estado: input.estado }, input, ctx.tx)
 

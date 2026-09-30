@@ -126,7 +126,7 @@ export function lerCorpo(texto: string, ok: boolean): unknown {
 export async function chamarApi<T>(
 	caminho: string,
 	init: {
-		metodo?: 'GET' | 'POST' | 'PATCH' | 'PUT'
+		metodo?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
 		corpo?: unknown
 		/** Cancela a leitura em voo: a busca da navbar (G01) cancela a anterior a cada tecla. */
 		sinal?: AbortSignal
@@ -170,7 +170,7 @@ export async function chamarApi<T>(
  * e na visão geral), e mapear cada ação às leituras que ela afeta seria frágil. Então toda escrita
  * invalida o cache inteiro: as telas abertas releem por trás, as outras releem ao abrir.
  */
-export function invalidaOCache(metodo: 'GET' | 'POST' | 'PATCH' | 'PUT' | undefined): boolean {
+export function invalidaOCache(metodo: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE' | undefined): boolean {
 	return metodo !== undefined && metodo !== 'GET'
 }
 
@@ -250,15 +250,26 @@ export const INTERVALO_MINIMO_AO_VOLTAR_MS = 5_000
  * As demais (estoque, equipe, regras, preferências, auditoria) só mudam por quem está nelas.
  */
 const LEITURAS_VIVAS: readonly RegExp[] = [
-	/^\/hub\/(corretor|correspondente|dono)\/visao-geral(\?.*)?$/,
+	/^\/hub\/(corretor|correspondente|gerente|dono)\/visao-geral(\?.*)?$/,
 	/^\/hub\/(corretor|admin)\/clientes(\?.*)?$/,
 	/^\/hub\/admin\/financiamentos(\?.*)?$/,
-	/^\/hub\/dono\/leads(\?.*)?$/,
+	/^\/hub\/(gerente|dono)\/leads(\?.*)?$/,
+	// a B02 (task 63): o envio do Gerente chega com 5 minutos para aceitar, e não pode esperar um F5
+	/^\/hub\/corretor\/leads(\?.*)?$/,
 	/^\/hub\/(corretor|admin)\/negociacoes\/[^/?]+$/,
 	/^\/hub\/admin\/clientes\/[^/?]+$/,
 	/^\/hub\/correspondente\/processos\/[^/?]+$/,
+	// a C04 do corretor (task 66): o correspondente pode simular no mesmo processo enquanto ele confere
+	/^\/hub\/corretor\/processos\/[^/?]+\/simulacao$/,
 	/^\/clientes\/[^/?]+\/documentos$/,
 	/^\/hub\/correspondente\/documentos\/[^/?]+$/,
+	// a fila do financeiro (task 69): o Gerente e o financeiro registram as mesmas vendas, e a conformidade
+	// do correspondente põe venda nova nela
+	/^\/financeiros(\?.*)?$/,
+	// a triagem que o Gerente delega ao correspondente (task 62) aparece na C01 dele sem F5
+	/^\/hub\/correspondente\/triagens$/,
+	// o follow-up mensal (task 71): o Gerente e o corretor de origem registram no mesmo cliente
+	/^\/follow-ups$/,
 ]
 
 export function releSozinha(chave: string | null): boolean {
@@ -392,6 +403,29 @@ export interface OpcoesDaLeitura {
 	 * Não serve para caminho de outra coisa (outro empreendimento na troca de unidade da B08).
 	 */
 	manterAoTrocar?: boolean
+	/**
+	 * A leitura à parte que só acrescenta um painel (as triagens da C01): a falha vira este vazio, e não
+	 * erro (`leitorComVazio`). Com erro e sem dado, nem o SWR tenta de novo nem a leitura viva relê
+	 * sozinha; com o vazio, a releitura segue, e o painel aparece quando a rota responder.
+	 */
+	vazioNaFalha?: unknown
+}
+
+/**
+ * O leitor que devolve `vazio` quando a rota não existe (o 404 da API de antes do deploy) ou a rede
+ * cai. Os outros erros sobem: com o painel já na tela, o SWR mantém o dado e a releitura segue, em vez
+ * de o painel sumir num 5xx de passagem (review da #187). A sessão perdida continua saindo: o
+ * `chamarApi` sai antes de lançar.
+ */
+export function leitorComVazio<T>(vazio: T, ler: (caminho: string) => Promise<T> = chamarApi<T>) {
+	return async (caminho: string): Promise<T> => {
+		try {
+			return await ler(caminho)
+		} catch (erro) {
+			if (erro instanceof ErroDaApi && erro.status !== 404) throw erro
+			return vazio
+		}
+	}
 }
 
 export function useLeitura<T>(
@@ -403,14 +437,18 @@ export function useLeitura<T>(
 		error,
 		isValidating,
 		mutate: reler,
-	} = useSWR<T, Error>(caminho, chamarApi<T>, {
-		dedupingInterval: VALIDADE_DA_LEITURA_MS,
-		// O foco e o intervalo das leituras vivas são do `useReleituraSozinha`, não do SWR.
-		revalidateOnFocus: false,
-		// O layout já tenta de novo o perfil; as telas mostram o erro com o botão de tentar.
-		shouldRetryOnError: false,
-		keepPreviousData: opcoes.manterAoTrocar ?? false,
-	})
+	} = useSWR<T, Error>(
+		caminho,
+		opcoes.vazioNaFalha === undefined ? chamarApi<T> : leitorComVazio(opcoes.vazioNaFalha as T),
+		{
+			dedupingInterval: VALIDADE_DA_LEITURA_MS,
+			// O foco e o intervalo das leituras vivas são do `useReleituraSozinha`, não do SWR.
+			revalidateOnFocus: false,
+			// O layout já tenta de novo o perfil; as telas mostram o erro com o botão de tentar.
+			shouldRetryOnError: false,
+			keepPreviousData: opcoes.manterAoTrocar ?? false,
+		},
+	)
 	useReleituraSozinha(caminho, { temDado: data !== undefined, relendo: isValidating }, reler)
 	// a marca é do caminho, não desta tela: quem só monta a mesma leitura também não acende a barra
 	const sozinha = useSyncExternalStore(

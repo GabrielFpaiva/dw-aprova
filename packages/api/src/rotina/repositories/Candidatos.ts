@@ -1,3 +1,4 @@
+import { RETOMADO } from '@followup/repositories'
 import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS, eventoAuditoria } from '@shared/db/drizzle/schema'
 import { and, eq, inArray, sql } from 'drizzle-orm'
@@ -54,6 +55,11 @@ export abstract class Candidatos {
 	 * alguém tomou antes de `limiteDaReivindicacao` e nunca concluiu — processo que caiu no meio.
 	 */
 	abstract lembretesDevidos(agora: Date, limiteDaReivindicacao: Date): Promise<LembreteDevido[]>
+	/**
+	 * Os follow-ups vivos (ativos, não retomados) com o próximo contato até `hoje` e ainda não avisados
+	 * para essa data — o mais atrasado primeiro. Quem arbitra duas execuções é a trava da linha.
+	 */
+	abstract followUpsDoDia(hoje: string): Promise<string[]>
 }
 
 const ENCERRADAS = sql.raw(ETAPAS_ENCERRADAS.map(etapa => `'${etapa}'`).join(', '))
@@ -104,6 +110,11 @@ export class DrizzleCandidatos extends Candidatos {
 						select 1 from negociacao n
 						where n.cliente_id = c.id and n.etapa not in (${ENCERRADAS})
 					)
+				)
+				-- o cliente em follow-up (task 71) espera a data dele: o crédito recusado deixa a negociação
+				-- viva, e o sinal de "sem contato" cobraria o contato que o follow-up adiou para 30 dias
+				and not exists (
+					select 1 from follow_up f where f.cliente_id = c.id and f.estado = 'ATIVO' and not ${RETOMADO}
 				)
 			group by c.id
 			having greatest(c.created_at, max(e.em)) < ${limite.toISOString()}
@@ -190,6 +201,18 @@ export class DrizzleCandidatos extends Candidatos {
 			inicioEm: new Date(linha.inicio_em),
 			motivo: linha.motivo_encerramento,
 		}))
+	}
+
+	async followUpsDoDia(hoje: string): Promise<string[]> {
+		const { rows } = await db.execute<{ id: string }>(sql`
+			select f.id from follow_up f
+			where f.estado = 'ATIVO'
+				and f.proximo_contato_em <= ${hoje}::date
+				and f.avisado_para is distinct from f.proximo_contato_em
+				and not ${RETOMADO}
+			order by f.proximo_contato_em asc, f.id asc
+		`)
+		return rows.map(linha => linha.id)
 	}
 
 	/** As paradas já sinalizadas, como `entidadeId|desde`. */

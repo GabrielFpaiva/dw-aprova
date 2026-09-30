@@ -1,6 +1,5 @@
 'use client'
 
-import { Landmark } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import { chamarApi } from '@/lib/hub/api'
@@ -16,7 +15,7 @@ import {
 } from '@/lib/hub/retornoDoProcesso'
 import { useAvisar } from '../../AvisoDoHub'
 import { EstadoDaTela } from '../../EstadoDaTela'
-import { ETAPA_BANCARIA } from '../../etapas'
+import { etapaBancaria } from '../../etapas'
 import type { TipoRetorno } from '../Processo'
 import { RegistrarRetorno } from '../RegistrarRetorno'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
@@ -49,7 +48,6 @@ export function RegistrarRetornoConectada({ id, iniciais }: { id: string; inicia
 		ativa: 'financiamentos' as const,
 		iniciais,
 		...NAVBAR_DO_CORRESPONDENTE,
-		acao: { rotulo: 'Registrar conformidade', icone: Landmark },
 	}
 	if (leitura.estado !== 'pronta')
 		return (
@@ -96,7 +94,7 @@ export function RegistrarRetornoConectada({ id, iniciais }: { id: string; inicia
 			subtitulo={[
 				p.cliente,
 				p.protocolo && `processo ${p.protocolo}`,
-				`${ETAPA_BANCARIA[p.etapa].rotulo.toLowerCase()} desde ${diaMes(p.naEtapaDesdeEm)}`,
+				`${etapaBancaria(p.etapa).rotulo.toLowerCase()} desde ${diaMes(p.naEtapaDesdeEm)}`,
 			]
 				.filter(Boolean)
 				.join(' · ')}

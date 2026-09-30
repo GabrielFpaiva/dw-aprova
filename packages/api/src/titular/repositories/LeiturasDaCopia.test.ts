@@ -9,12 +9,15 @@ import {
 	dispositivo,
 	eventoDocumento,
 	eventoPedidoTitular,
+	followUp,
 	jornada,
+	negociacao as negociacaoTabela,
 } from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
+	criarAnotacao,
 	criarCliente,
 	criarDocumento,
 	criarEmpreendimento,
@@ -50,7 +53,10 @@ async function titularCompleto(marca: string) {
 	await criarLead({ clienteId: cliente.id, estado: 'NOVO' })
 	// o que o "Novo lead" guarda (task 18) também é dado do titular
 	await db.execute(
-		sql`update lead set origem = 'INDICACAO', observacao = ${`indicada por ${marca}`} where cliente_id = ${cliente.id}`,
+		sql`update lead set origem = 'INDICACAO', observacao = ${`indicada por ${marca}`},
+			campanha = ${`campanha-${marca}`}, anuncio = 'video-01', link = ${`https://dw.com/?c=${marca}`},
+			triagem = 'OUTRO', triagem_descricao = ${`triagem de ${marca}`}, triada_por = ${CORRETOR_ID}, triada_em = now()
+			where cliente_id = ${cliente.id}`,
 	)
 	const unidade = await criarUnidade((await criarEmpreendimento({ nome: `Residencial ${marca}` })).id)
 	const interesse = await criarInteresse({
@@ -71,6 +77,14 @@ async function titularCompleto(marca: string) {
 		corretorId: CORRETOR_ID,
 		correspondenteId: CORRESPONDENTE_ID,
 		interesseId: interesse.id,
+	})
+	// A etapa personalizada da linha do tempo (task 67) é texto livre sobre o titular: entra na cópia.
+	await criarAnotacao({
+		negociacaoId: negociacao.id,
+		autorId: CORRESPONDENTE_ID,
+		autorPapel: 'CORRESPONDENTE',
+		texto: `cartório com ${marca}`,
+		em: new Date('2026-09-09T12:00:00Z'),
 	})
 	const processo = await criarProcesso({
 		negociacaoId: negociacao.id,
@@ -186,12 +200,25 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 			endereco: 'Rua ana, 1',
 		})
 		expect(dados?.lead).toHaveLength(1)
-		expect(dados?.lead[0]).toMatchObject({ origem: 'INDICACAO', observacao: 'indicada por ana' })
+		expect(dados?.lead[0]).toMatchObject({
+			origem: 'INDICACAO',
+			observacao: 'indicada por ana',
+			// a origem comercial da task 60 também é dado do titular
+			campanha: 'campanha-ana',
+			anuncio: 'video-01',
+			link: 'https://dw.com/?c=ana',
+			// a triagem da task 62 (o que se apurou do nome) é dado do titular
+			triagem: 'OUTRO',
+			triagemDescricao: 'triagem de ana',
+		})
 		expect(dados?.interesses[0]?.observacao).toBe('interesse de ana')
 		expect(dados?.visitas[0]?.local).toBe('stand ana')
 		expect(dados?.negociacoes[0]).toMatchObject({
 			corretor: 'Corretor de Teste',
 			correspondente: 'Correspondente de Teste',
+			anotacoes: [
+				{ texto: 'cartório com ana', autor: 'Correspondente de Teste', em: new Date('2026-09-09T12:00:00Z') },
+			],
 		})
 		expect(dados?.financiamento[0]?.protocolo).toBe('ana')
 		expect(dados?.financiamento[0]?.simulacoes).toEqual([
@@ -259,5 +286,140 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 		expect(dados?.negociacoes).toEqual([])
 		expect(dados?.arquivos).toEqual([])
 		expect(await leituras.dadosDoTitular(randomUUID())).toBeNull()
+	})
+
+	/**
+	 * Review da #185: a análise de crédito (task 65) é sobre o titular — o resultado, a condição e
+	 * quando. Quem registrou fica de fora, como o autor da simulação.
+	 */
+	/** Task 71: o follow-up mensal diz por que e quando a equipe volta a procurar o titular. */
+	it('traz o follow-up mensal, com o motivo, o próximo contato e o encerramento', async () => {
+		const cliente = await criarCliente({ nome: 'Titular do follow-up', corretorId: CORRETOR_ID })
+		const unidade = await criarUnidade((await criarEmpreendimento({ nome: 'Residencial Follow' })).id)
+		const negociacao = await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: unidade.id,
+			corretorId: CORRETOR_ID,
+		})
+		// a negociação é de antes dos follow-ups: nenhum deles foi retomado
+		await db
+			.update(negociacaoTabela)
+			.set({ createdAt: new Date('2026-08-01T12:00:00Z') })
+			.where(eq(negociacaoTabela.id, negociacao.id))
+		const criado = new Date('2026-09-01T12:00:00Z')
+		const encerrado = new Date('2026-09-20T12:00:00Z')
+		await db.insert(followUp).values([
+			{
+				id: randomUUID(),
+				clienteId: cliente.id,
+				negociacaoId: negociacao.id,
+				motivo: 'DESISTENCIA_PELA_PARCELA',
+				estado: 'ENCERRADO',
+				proximoContatoEm: '2026-10-01',
+				contatos: 1,
+				ultimoContatoEm: encerrado,
+				encerramento: 'SEM_INTERESSE',
+				criadoEm: criado,
+				encerradoEm: encerrado,
+			},
+			{
+				id: randomUUID(),
+				clienteId: cliente.id,
+				negociacaoId: negociacao.id,
+				motivo: 'DESISTENCIA_PELA_PARCELA',
+				estado: 'ATIVO',
+				proximoContatoEm: '2026-10-21',
+				criadoEm: encerrado,
+			},
+		])
+
+		const dados = await leituras.dadosDoTitular(cliente.id)
+
+		expect(dados?.followUps).toEqual([
+			{
+				motivo: 'DESISTENCIA_PELA_PARCELA',
+				estado: 'ENCERRADO',
+				proximoContatoEm: '2026-10-01',
+				contatos: 1,
+				desde: criado,
+				encerradoEm: encerrado,
+				encerramento: 'SEM_INTERESSE',
+				retomado: false,
+			},
+			{
+				motivo: 'DESISTENCIA_PELA_PARCELA',
+				estado: 'ATIVO',
+				proximoContatoEm: '2026-10-21',
+				contatos: 0,
+				desde: encerrado,
+				encerradoEm: null,
+				encerramento: null,
+				retomado: false,
+			},
+		])
+		expect((await leituras.dadosDoTitular(await titularCompleto('ana')))?.followUps).toEqual([])
+	})
+
+	/**
+	 * Review da #191: o follow-up retomado (o cliente voltou a negociar) continua `ATIVO` no banco até outro
+	 * o encerrar, mas saiu de toda fila. A cópia não pode dizer "próximo contato" dele.
+	 */
+	it('o follow-up ativo de cliente que voltou a negociar vem retomado', async () => {
+		const cliente = await criarCliente({ nome: 'Titular que voltou', corretorId: CORRETOR_ID })
+		const unidade = await criarUnidade((await criarEmpreendimento({ nome: 'Residencial Volta' })).id)
+		const negociacao = await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: unidade.id,
+			corretorId: CORRETOR_ID,
+		})
+		await db
+			.update(negociacaoTabela)
+			.set({ createdAt: new Date('2026-08-01T12:00:00Z') })
+			.where(eq(negociacaoTabela.id, negociacao.id))
+		await db.insert(followUp).values({
+			id: randomUUID(),
+			clienteId: cliente.id,
+			negociacaoId: negociacao.id,
+			motivo: 'DESISTENCIA_PELA_PARCELA',
+			estado: 'ATIVO',
+			proximoContatoEm: '2026-10-21',
+			criadoEm: new Date('2026-09-01T12:00:00Z'),
+		})
+		// o processo da Caixa aberto depois do follow-up: o cliente voltou a negociar
+		await criarProcesso({ negociacaoId: negociacao.id, abertoPor: CORRESPONDENTE_ID })
+
+		const dados = await leituras.dadosDoTitular(cliente.id)
+
+		expect(dados?.followUps.map(f => [f.estado, f.retomado])).toEqual([['ATIVO', true]])
+	})
+
+	it('o processo traz a análise de crédito, com a condição', async () => {
+		const cliente = await criarCliente({ nome: 'Titular do crédito', corretorId: CORRETOR_ID })
+		const unidade = await criarUnidade((await criarEmpreendimento({ nome: 'Residencial Crédito' })).id)
+		const negociacao = await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: unidade.id,
+			corretorId: CORRETOR_ID,
+			correspondenteId: CORRESPONDENTE_ID,
+		})
+		const em = new Date('2026-09-28T15:00:00Z')
+		await criarProcesso({
+			negociacaoId: negociacao.id,
+			abertoPor: CORRESPONDENTE_ID,
+			etapa: 'CREDITO_NAO_APROVADO',
+			encerradoEm: em,
+			creditoResultado: 'CONDICIONADO',
+			creditoCondicao: 'Entrada mínima de R$ 20 mil',
+			creditoEm: em,
+			creditoPor: CORRESPONDENTE_ID,
+		})
+		await criarProcesso({ negociacaoId: negociacao.id, abertoPor: CORRESPONDENTE_ID })
+
+		const dados = await leituras.dadosDoTitular(cliente.id)
+
+		expect(dados?.financiamento.map(p => [p.etapa, p.credito])).toEqual([
+			['CREDITO_NAO_APROVADO', { resultado: 'CONDICIONADO', condicao: 'Entrada mínima de R$ 20 mil', em }],
+			['DOCUMENTOS_RECEBIDOS', null],
+		])
 	})
 })

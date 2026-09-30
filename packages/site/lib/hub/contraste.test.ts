@@ -59,4 +59,15 @@ describe('hub · contraste do texto', () => {
 			)
 		}
 	})
+
+	/** Task 56: o "Iniciar negociação" da B16 sai em verde cheio com texto branco, no hover e no foco. */
+	it('o botão verde lê 4,5:1, e o fundo é token, não o gradiente', () => {
+		const seletor = '.dwhub-botao[data-variante="verde"]'
+		const inicio = catalogo.indexOf(`${seletor} {`)
+		const regra = catalogo.slice(inicio, catalogo.indexOf('}', inicio))
+		const fundo = regra.match(/\n\tbackground: var\(--([a-z-]+)\);/)?.[1]
+		if (!fundo) throw new Error(`regra ${seletor} sem background`)
+		expect(corDoTexto(seletor)).toBe(token('surface'))
+		expect(contraste(corDoTexto(seletor), token(fundo))).toBeGreaterThanOrEqual(4.5)
+	})
 })

@@ -14,7 +14,8 @@ export const ListarLeadsInputSchema = PaginaSchema
 
 export const LeadResumoSchema = z.object({
 	id: z.string(),
-	clienteId: z.string(),
+	/** Nulo no lead da captura, que chega antes do CPF (task 60). */
+	clienteId: z.string().nullable(),
 	estado: z.enum(EstadoLead),
 	motivoLiberacao: z.string().nullable(),
 	liberadoPor: z.string().nullable(),
@@ -38,7 +39,7 @@ export const ListarLeadsOutputSchema = z.object({
 export class ListarLeads extends Handler<typeof ListarLeadsInputSchema, typeof ListarLeadsOutputSchema> {
 	readonly name = 'listar_leads'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.DONO, Papel.CORRETOR, Papel.CORRESPONDENTE] as const
+	override readonly papeis = [Papel.GERENTE, Papel.CORRETOR, Papel.CORRESPONDENTE] as const
 	readonly inputSchema = ListarLeadsInputSchema
 	readonly outputSchema = ListarLeadsOutputSchema
 
@@ -55,7 +56,7 @@ export class ListarLeads extends Handler<typeof ListarLeadsInputSchema, typeof L
 			offset: input.offset,
 			leads: leads.map(lead => ({
 				id: lead.id.value,
-				clienteId: lead.clienteId.value,
+				clienteId: lead.clienteId?.value ?? null,
 				estado: lead.estado,
 				motivoLiberacao: lead.motivoLiberacao,
 				liberadoPor: lead.liberadoPor?.value ?? null,

@@ -1,4 +1,10 @@
-import { type EstadoEmail, type FrequenciaEmail, TIPOS_OBRIGATORIOS, type TipoNotificacao } from './enums'
+import {
+	type EstadoEmail,
+	type FrequenciaEmail,
+	TIPOS_OBRIGATORIOS,
+	TIPOS_SO_NA_HORA,
+	type TipoNotificacao,
+} from './enums'
 
 /** O que a tela `G04` guarda: quais tipos não mandam e-mail, e se o e-mail sai na hora ou no resumo. */
 export interface Preferencia {
@@ -22,6 +28,7 @@ export function decidirEmail(
 ): EstadoEmail {
 	if (TIPOS_OBRIGATORIOS.includes(tipo)) return 'PENDENTE'
 	if (preferencia.tiposSemEmail.includes(tipo)) return 'DESLIGADO'
-	if (preferencia.frequencia === 'RESUMO_DIARIO') return 'AGUARDANDO_RESUMO'
+	if (preferencia.frequencia === 'RESUMO_DIARIO' && !TIPOS_SO_NA_HORA.includes(tipo))
+		return 'AGUARDANDO_RESUMO'
 	return 'PENDENTE'
 }

@@ -5,7 +5,7 @@ import { EtapaNegociacao } from '@negociacao/enums'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { NegociacaoRepository } from '@negociacao/repositories'
 import { db } from '@shared/db/drizzle'
-import { retornoCaixa } from '@shared/db/drizzle/schema'
+import { regraOperacional, retornoCaixa, unidade } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { eventosDe } from '@test/support'
 import { erroDe } from '@test/support/erro'
@@ -17,6 +17,7 @@ import {
 	AbrirProcessoCaixa,
 	AvancarEtapaBancaria,
 	RegistrarAceiteDaSimulacao,
+	RegistrarAnaliseDeCredito,
 	RegistrarContratoAssinado,
 	RegistrarEnvioACaixa,
 	RegistrarRetorno,
@@ -45,6 +46,9 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 			)
 	const analisar = async () => {
 		const { id } = await abrir()
+		await env.bed
+			.resolve<RegistrarAnaliseDeCredito>(RegistrarAnaliseDeCredito)
+			.execute({ id, resultado: 'APROVADO_30' }, correspondente)
 		await env.bed
 			.resolve<RegistrarSimulacao>(RegistrarSimulacao)
 			.execute({ id, ...simulacaoComPdf(env.bed, id) }, correspondente)
@@ -126,7 +130,58 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		expect((await eventosDe('avancar_etapa')).map(e => e.dados)).toContainEqual({
 			de: EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO,
 			para: EtapaNegociacao.CONTRATO_ASSINADO,
+			vgv: '180000.00',
+			comissaoPercentual: null,
+			comissao: null,
 		})
+	})
+	/** Task 70, decisão 11 da supertask de 29/09: o VGV e a comissão congelam na assinatura. */
+	it('o contrato congela a venda: o valor da unidade e a comissão pelo percentual da G05 naquele instante', async () => {
+		await db.insert(regraOperacional).values({ id: 1, comissaoPercentual: '5.00' })
+		const id = await analisar()
+		await retorno(id, 'CONFORMIDADE')
+		const antes = new Date()
+		await env.bed.resolve<RegistrarContratoAssinado>(RegistrarContratoAssinado).execute({ id }, corretor)
+
+		const venda = (await env.ns.findById(env.n.id.value))?.venda
+		expect(venda).toMatchObject({ vgv: '180000.00', comissaoPercentual: '5.00', comissao: '9000.00' })
+		expect(venda?.contratoAssinadoEm.getTime()).toBeGreaterThanOrEqual(antes.getTime() - 1000)
+		expect((await eventosDe('avancar_etapa')).map(e => e.dados)).toContainEqual({
+			de: EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO,
+			para: EtapaNegociacao.CONTRATO_ASSINADO,
+			vgv: '180000.00',
+			comissaoPercentual: '5.00',
+			comissao: '9000.00',
+		})
+
+		// Mudar o preço da unidade e o percentual depois não mexe no que foi assinado.
+		await db.update(unidade).set({ valor: '199000.00' }).where(eq(unidade.id, env.n.unidadeId.value))
+		await db.update(regraOperacional).set({ comissaoPercentual: '7.00' })
+		expect((await env.ns.findById(env.n.id.value))?.venda).toMatchObject({
+			vgv: '180000.00',
+			comissao: '9000.00',
+		})
+	})
+	/**
+	 * Review da #188: a assinatura lê a unidade travada (negociação, depois unidade, a ordem do
+	 * cancelamento). Uma edição de preço em voo termina antes, e o VGV é o valor que ela gravou — sem a
+	 * trava, a assinatura lia o valor de antes e só esperava na hora de reservar.
+	 */
+	it('a edição do preço em voo termina antes da assinatura, que congela o valor novo', async () => {
+		const id = await analisar()
+		await retorno(id, 'CONFORMIDADE')
+		let assinatura: Promise<unknown> = Promise.resolve()
+		await db.transaction(async tx => {
+			await tx.update(unidade).set({ valor: '199000.00' }).where(eq(unidade.id, env.n.unidadeId.value))
+			assinatura = env.bed
+				.resolve<RegistrarContratoAssinado>(RegistrarContratoAssinado)
+				.execute({ id }, corretor)
+				.catch(e => e)
+			await Bun.sleep(300)
+		})
+		await assinatura
+
+		expect((await env.ns.findById(env.n.id.value))?.venda?.vgv).toBe('199000.00')
 	})
 	/** A assinatura é comercial (fluxo do correspondente, item 13): o correspondente marca a conformidade, não o contrato. */
 	it('o correspondente não registra o contrato', async () => {
@@ -179,6 +234,9 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		const { id } = await abrir()
 		expect((await erroDe(retorno(id, 'CONFORMIDADE'))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
 		expect(await retornos().listarDoProcesso(id)).toHaveLength(0)
+		await env.bed
+			.resolve<RegistrarAnaliseDeCredito>(RegistrarAnaliseDeCredito)
+			.execute({ id, resultado: 'APROVADO_30' }, correspondente)
 		const ps = processos()
 		const original = ps.salvar.bind(ps)
 		ps.salvar = async () => {
@@ -200,7 +258,7 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		expect(await env.bed.resolve<SimulacaoRepository>(SimulacaoRepository).listarDoProcesso(id)).toHaveLength(
 			0,
 		)
-		expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.DOCUMENTOS_RECEBIDOS)
+		expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.ANALISE_CREDITO)
 	})
 	it('duas resoluções da mesma correção não sobrescrevem autor e data', async () => {
 		const id = await analisar()

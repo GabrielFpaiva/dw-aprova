@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'bun:test'
-import { ETAPA_CLIENTE, rotuloNoCabecalho, SITUACAO_NEGOCIACAO } from './etapas'
+import { situacaoNaFila } from './correspondente/situacoes'
+import {
+	ETAPA_BANCARIA,
+	ETAPA_CLIENTE,
+	etapaBancaria,
+	rotuloNoCabecalho,
+	SITUACAO_NEGOCIACAO,
+	situacaoDaNegociacao,
+} from './etapas'
 
 describe('hub · rótulo da etapa no cabeçalho de detalhe', () => {
 	/** O pen escreve "Financiamento" nas listas (A03, A05, B04) e o nome longo nos cabeçalhos (A04, B08). */
@@ -29,7 +37,7 @@ describe('hub · um nome por estado do interesse', () => {
 	it('a B10, a jornada e a carteira dizem o mesmo nome', async () => {
 		const { ETAPA_DO_INTERESSE } = await import('./etapas')
 		const { SITUACAO_DO_INTERESSE } = await import('./corretor/Interesses')
-		const { TITULO_DO_PASSO } = await import('./dono/conectadas/jornada')
+		const { TITULO_DO_PASSO } = await import('./gerente/conectadas/jornada')
 		const pares: [string, string, string | undefined][] = [
 			['RECEBIDO', SITUACAO_DO_INTERESSE.AGUARDANDO_CONTATO.rotulo, TITULO_DO_PASSO.INTERESSE_RECEBIDO],
 			['CONTATO_REALIZADO', SITUACAO_DO_INTERESSE.CONTATO_FEITO.rotulo, TITULO_DO_PASSO.CONTATO_REALIZADO],
@@ -45,5 +53,20 @@ describe('hub · um nome por estado do interesse', () => {
 		expect(ETAPA_CLIENTE.VISITA_AGENDADA.rotulo).toBe(ETAPA_DO_INTERESSE.VISITA_AGENDADA.rotulo)
 		expect(ETAPA_CLIENTE.UNIDADE_ESCOLHIDA.rotulo).toBe(ETAPA_DO_INTERESSE.UNIDADE_ESCOLHIDA.rotulo)
 		expect(ETAPA_DO_INTERESSE.VISITA_AGENDADA.rotulo).toBe('Visita agendada')
+	})
+})
+
+/**
+ * Review da #185: site e API sobem separados. Um valor que a API passou a mandar antes de o site o
+ * conhecer (a C01 de antes recebendo `ANALISAR_CREDITO`) derrubava a tela com `undefined.tom`.
+ */
+describe('hub · selo de um valor que o site ainda não conhece', () => {
+	it('é neutro, com o valor legível, e o conhecido segue o mapa', () => {
+		expect(situacaoNaFila('ESPERAR_O_BANCO')).toEqual({ rotulo: 'Esperar o banco', tom: 'neutro' })
+		expect(etapaBancaria('ETAPA_NOVA')).toEqual({ rotulo: 'Etapa nova', tom: 'neutro' })
+		expect(situacaoDaNegociacao('OUTRA')).toEqual({ rotulo: 'Outra', tom: 'neutro' })
+		expect(etapaBancaria('CREDITO_NAO_APROVADO')).toBe(ETAPA_BANCARIA.CREDITO_NAO_APROVADO)
+		expect(situacaoDaNegociacao('CONFORME')).toBe(SITUACAO_NEGOCIACAO.CONFORME)
+		expect(situacaoNaFila('ANALISAR_CREDITO').rotulo).toBe('Analisar crédito')
 	})
 })

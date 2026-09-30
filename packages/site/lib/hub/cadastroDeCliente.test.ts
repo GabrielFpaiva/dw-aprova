@@ -18,7 +18,6 @@ const valido = {
 	telefone: '(83) 9 9912-4477',
 	email: 'ana.paula.santos@gmail.com',
 	estadoCivil: 'CASADO',
-	consentimento: true,
 }
 
 describe('cadastro de cliente · validação da A14.2', () => {
@@ -54,9 +53,8 @@ describe('cadastro de cliente · validação da A14.2', () => {
 	})
 
 	it('todos os campos são obrigatórios', () => {
-		const vazio = { nome: '  ', cpf: '', telefone: '', email: '', estadoCivil: '', consentimento: false }
+		const vazio = { nome: '  ', cpf: '', telefone: '', email: '', estadoCivil: '' }
 		expect(Object.keys(validarCadastro(vazio)).sort()).toEqual([
-			'consentimento',
 			'cpf',
 			'email',
 			'estadoCivil',
@@ -82,23 +80,21 @@ describe('cadastro de cliente · validação da A14.2', () => {
 		])
 	})
 
-	it('sem a confirmação de consentimento: a pendência do pen, depois dos campos', () => {
-		const erros = validarCadastro({ ...valido, cpf: '1', email: 'x', consentimento: false })
-		expect(Object.keys(erros)).toEqual(['cpf', 'email', 'consentimento'])
-		expect(erros.consentimento?.pendencia).toBe('Falta confirmar')
+	/** Task 58: o Serasa saiu do fluxo, e a caixa da consulta do CPF com ele. */
+	it('não há confirmação de consentimento a cobrar', () => {
+		expect(Object.keys(validarCadastro({ ...valido, cpf: '1', email: 'x' }))).toEqual(['cpf', 'email'])
 	})
 })
 
 describe('cadastro de cliente · o corpo do POST /clientes', () => {
 	/** Sem `corretorId`: só o corretor cadastra, e a API pega o dele do login. */
-	it('sem máscara, com o consentimento, e sem corretor', () => {
+	it('sem máscara, sem consentimento (task 58) e sem corretor', () => {
 		expect(corpoDoCadastro(valido)).toEqual({
 			nome: 'Ana Paula Santos',
 			cpf: '52998224725',
 			telefone: '83999124477',
 			email: 'ana.paula.santos@gmail.com',
 			estadoCivil: 'CASADO',
-			consentimento: true,
 		})
 	})
 })
@@ -136,7 +132,7 @@ describe('cadastro de cliente · CPF já cadastrado (A14.1)', () => {
 	 */
 	it('fora da carteira (de outro corretor ou sem corretor): um texto que vale para os dois, sem dado nenhum', () => {
 		expect(cpfRepetido('CLIENTE_FORA_DA_CARTEIRA', {})).toEqual({ tipo: 'fora-da-carteira' })
-		expect(CPF_DE_OUTRA_CARTEIRA.mensagem).toBe('CPF já cadastrado fora da sua carteira. Fale com o Dono.')
+		expect(CPF_DE_OUTRA_CARTEIRA.mensagem).toBe('CPF já cadastrado fora da sua carteira. Fale com o Gerente.')
 	})
 
 	/** A API de antes da fase 1C, se o site subir primeiro: o 409 vem sem id. */

@@ -22,7 +22,7 @@
  */
 import 'reflect-metadata'
 import { exigirBancoLocal } from './percurso/bancoLocal'
-import { CORRESPONDENTE, CORRETOR, DONO, EMPREENDIMENTO, UNIDADE } from './percurso/contas'
+import { CORRESPONDENTE, CORRETOR, EMPREENDIMENTO, GERENTE, UNIDADE } from './percurso/contas'
 
 exigirBancoLocal()
 
@@ -40,7 +40,7 @@ await truncar(TABELAS)
 await db.insert(usuario).values([
 	{ ...CORRETOR, papel: Papel.CORRETOR },
 	{ ...CORRESPONDENTE, papel: Papel.CORRESPONDENTE, disponivel: true },
-	{ ...DONO, papel: Papel.DONO },
+	{ ...GERENTE, papel: Papel.GERENTE },
 ])
 
 await db.insert(empreendimento).values({
@@ -73,7 +73,7 @@ await db.insert(unidade).values({
 })
 
 console.log(
-	`percurso semeado: ${CORRETOR.email}, ${CORRESPONDENTE.email}, ${DONO.email}; ` +
+	`percurso semeado: ${CORRETOR.email}, ${CORRESPONDENTE.email}, ${GERENTE.email}; ` +
 		`${EMPREENDIMENTO} ${UNIDADE.bloco}/${UNIDADE.numero}`,
 )
 await pool.end()

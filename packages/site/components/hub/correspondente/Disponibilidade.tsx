@@ -22,7 +22,7 @@ const REGRAS = [
 	},
 	{
 		icone: Repeat,
-		titulo: 'Só o Dono redistribui',
+		titulo: 'Só o Gerente redistribui',
 		detalhe: 'A troca fica registrada na auditoria',
 	},
 ]
@@ -58,8 +58,8 @@ export function Disponibilidade(props: DisponibilidadeProps) {
 	return (
 		<TelaHub
 			navbar={{
-				// O pen destaca "Visão geral": a disponibilidade não é área do menu, e mora debaixo da visão geral.
-				ativa: 'visao-geral',
+				// Área do menu desde a task 55; o pen ainda destaca "Visão geral" (a 36 leva a mudança a ele).
+				ativa: 'disponibilidade',
 				areas: AREAS_DO_CORRESPONDENTE,
 				iniciais: props.iniciais,
 				perfilHref: props.perfilHref,
@@ -133,7 +133,7 @@ export function Disponibilidade(props: DisponibilidadeProps) {
 						{props.maiorCarga ? (
 							<p className="dwhub-aviso-carga" role="note">
 								<TriangleAlert size={19} />
-								Você está com a maior carga da equipe. O Dono pode redistribuir parte dos processos.
+								Você está com a maior carga da equipe. O Gerente pode redistribuir parte dos processos.
 							</p>
 						) : null}
 					</>

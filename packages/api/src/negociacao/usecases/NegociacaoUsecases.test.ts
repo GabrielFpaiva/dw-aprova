@@ -89,11 +89,11 @@ describe('negociacao · usecases', () => {
 		expect(await eventosDe('avancar_etapa')).toHaveLength(0)
 	})
 
-	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-	it('o Dono não avança etapa', async () => {
-		const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+	/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+	it('o Gerente não avança etapa', async () => {
+		const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
-		const erro = await erroDe(avancar(dono))
+		const erro = await erroDe(avancar(gerente))
 		expect(erro.code).toBe('NAO_AUTORIZADO')
 	})
 
@@ -173,16 +173,16 @@ describe('negociacao · usecases', () => {
 		expect(erro.code).toBe('NEGOCIACAO_NAO_ENCONTRADA')
 	})
 
-	/** Decisão 9 do plano da 1D: quem vê tudo não opera o financiamento — hoje, o Dono. */
-	it('pelo financiamento, o Dono não avança', async () => {
+	/** Decisão 9 do plano da 1D: quem vê tudo não opera o financiamento — hoje, o Gerente. */
+	it('pelo financiamento, o Gerente não avança', async () => {
 		await levarAoFinanciamento()
-		const dono = { usuario: { id: OUTRO_CORRETOR, email: 'dono@dw.com', papel: Papel.DONO } }
+		const gerente = { usuario: { id: OUTRO_CORRETOR, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 		const erro = await erroDe(
 			new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
 				negociacaoId,
 				EtapaNegociacao.CONTRATO_ASSINADO,
-				dono,
+				gerente,
 			),
 		)
 
@@ -238,6 +238,36 @@ describe('negociacao · usecases', () => {
 
 		expect(vista.unidadeId).toBe(unidadeId)
 		expect(vista.correspondenteId).toBe(CORRESPONDENTE)
+	})
+
+	/** Review da #188: depois do contrato, o app mostra o VGV congelado, e não o preço de hoje da unidade. */
+	it('o app lê o valor da venda depois do contrato, mesmo com o preço da unidade mudado', async () => {
+		await levarAoFinanciamento()
+		await new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
+			negociacaoId,
+			EtapaNegociacao.CONTRATO_ASSINADO,
+			correspondente,
+		)
+		const u = (await unidades.findById(unidadeId))!
+		await unidades.updateMetadata(
+			Unidade.restore({
+				id: u.id.value,
+				empreendimentoId: u.empreendimentoId.value,
+				bloco: u.bloco,
+				numero: u.numero,
+				andar: u.andar,
+				planta: u.planta,
+				quartos: u.quartos,
+				metragem: u.metragem,
+				valor: '199000.00',
+				estado: u.estado,
+				motivoBloqueio: u.motivoBloqueio,
+			}),
+		)
+
+		const vista = await new ObterMinhaNegociacao(negociacoes, unidades).execute({}, { clienteId: CLIENTE })
+
+		expect(vista).toMatchObject({ etapa: EtapaNegociacao.CONTRATO_ASSINADO, valor: '180000.00' })
 	})
 
 	it('o app lê a do próprio cliente, sem o correspondente', async () => {

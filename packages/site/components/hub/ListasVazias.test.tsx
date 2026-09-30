@@ -6,10 +6,10 @@ import { Interesses } from './corretor/Interesses'
 import * as InteressesStories from './corretor/Interesses.stories'
 import { VisaoGeralCorretor } from './corretor/VisaoGeral'
 import * as VisaoGeralCorretorStories from './corretor/VisaoGeral.stories'
-import { Auditoria } from './dono/Auditoria'
-import * as AuditoriaStories from './dono/Auditoria.stories'
-import { Imoveis } from './dono/Imoveis'
-import * as ImoveisStories from './dono/Imoveis.stories'
+import { Auditoria } from './gerente/Auditoria'
+import * as AuditoriaStories from './gerente/Auditoria.stories'
+import { Imoveis } from './gerente/Imoveis'
+import * as ImoveisStories from './gerente/Imoveis.stories'
 
 /**
  * As listas fora de tabela que, vazias, ficavam só com o título do painel (anexo B, P2 do N3). A

@@ -43,8 +43,8 @@ type Passo = 'senha' | 'mfa'
 
 const MENSAGENS_ACEITAR_CONVITE: Record<CodigoErroAceitarConvite, string> = {
 	CONVITE_NAO_ENCONTRADO:
-		'Este convite não existe ou o link está incorreto. Confira o link recebido por e-mail ou peça um novo convite ao Dono.',
-	CONVITE_EXPIRADO: 'Este convite expirou. Peça ao Dono da sua imobiliária para enviar um novo convite.',
+		'Este convite não existe ou o link está incorreto. Confira o link recebido por e-mail ou peça um novo convite ao Gerente.',
+	CONVITE_EXPIRADO: 'Este convite expirou. Peça ao Gerente da sua imobiliária para enviar um novo convite.',
 	CONVITE_JA_UTILIZADO:
 		'Este convite já foi utilizado. Se o seu acesso já existe, entre normalmente pelo login.',
 	EMAIL_JA_CADASTRADO: 'Já existe uma conta com este e-mail. Em vez de aceitar o convite, faça login.',
@@ -245,7 +245,7 @@ export default function ConvitePage({ params }: PageProps) {
 		}
 	}
 
-	const tituloLateral = 'Sua conta foi criada pelo Dono.'
+	const tituloLateral = 'Sua conta foi criada pelo Gerente.'
 	const subtituloLateral = 'Cada pessoa tem o próprio login. Nada de conta compartilhada.'
 
 	if (passo === 'senha') {

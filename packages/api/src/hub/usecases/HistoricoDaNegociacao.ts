@@ -6,13 +6,14 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-import { HistoricoOutputSchema } from './HistoricoDoCliente'
+import { HistoricoOutputSchema, historicoPara } from './HistoricoDoCliente'
 
 export const HistoricoDaNegociacaoInputSchema = z.object({ id: z.uuid() })
 
 /**
  * Aba Histórico da negociação (B08): a auditoria da negociação e do que nasceu dela — interesse de
- * origem, visitas dele, processos, simulações, solicitações e documentos anexados sob ela.
+ * origem, visitas dele, processos, simulações, solicitações, documentos anexados sob ela e o
+ * financeiro (task 68).
  */
 @injectable()
 export class HistoricoDaNegociacao extends Handler<
@@ -21,7 +22,7 @@ export class HistoricoDaNegociacao extends Handler<
 > {
 	readonly name = 'hub_historico_da_negociacao'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.DONO, Papel.CORRETOR] as const
+	override readonly papeis = [Papel.GERENTE, Papel.CORRETOR] as const
 	readonly inputSchema = HistoricoDaNegociacaoInputSchema
 	readonly outputSchema = HistoricoOutputSchema
 
@@ -36,6 +37,6 @@ export class HistoricoDaNegociacao extends Handler<
 			quem.papel === Papel.CORRETOR ? quem.id : undefined,
 		)
 		if (!historico) throw new BaseError('NEGOCIACAO_NAO_ENCONTRADA', { id: input.id })
-		return historico
+		return historicoPara(historico, quem.papel)
 	}
 }

@@ -61,11 +61,19 @@ describe('MeuPerfil', () => {
 	})
 
 	it('cada papel interno pode chamar por si mesmo', async () => {
-		const admin = await criar(Papel.DONO, 'admin')
+		const admin = await criar(Papel.GERENTE, 'admin')
 
-		const perfil = await meuPerfil.execute({}, como(admin.id.value, Papel.DONO))
+		const perfil = await meuPerfil.execute({}, como(admin.id.value, Papel.GERENTE))
 
-		expect(perfil.papel).toBe(Papel.DONO)
+		expect(perfil.papel).toBe(Papel.GERENTE)
+	})
+
+	it('o financeiro também se lê: é papel interno, ainda que fora do convite (task 68)', async () => {
+		const financeiro = await criar(Papel.FINANCEIRO, 'financeiro')
+
+		const perfil = await meuPerfil.execute({}, como(financeiro.id.value, Papel.FINANCEIRO))
+
+		expect(perfil.papel).toBe(Papel.FINANCEIRO)
 	})
 
 	it('ignora qualquer entrada — só o usuário do contexto decide quem é "eu"', async () => {

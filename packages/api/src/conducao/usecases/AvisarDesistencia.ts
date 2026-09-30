@@ -20,7 +20,7 @@ export const AvisarDesistenciaOutputSchema = z.object({ negociacaoId: z.string()
 
 /**
  * Decisão 7a da spec `2026-09-23-hub-sem-admin-design.md`: depois do contrato assinado o corretor
- * não cancela — avisa o Dono de que o cliente quer desistir, com o motivo, e o Dono cancela direto
+ * não cancela — avisa o Gerente de que o cliente quer desistir, com o motivo, e o Gerente cancela direto
  * (`CancelarNegociacao`). É aviso, não solicitação: não há fila, estado nem aprovação. O que fica
  * é o evento de auditoria, e dele sai a notificação aos donos (aos administradores gerais, na
  * fase 1), que abre a negociação.

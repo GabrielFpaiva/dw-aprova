@@ -1,27 +1,58 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
-import { DrizzleLeadRepository, LeadRepository, MockLeadRepository } from './repositories'
+import {
+	DrizzleEnvioDoLeadRepository,
+	DrizzleLeadRepository,
+	EnvioDoLeadRepository,
+	LeadRepository,
+	MockEnvioDoLeadRepository,
+	MockLeadRepository,
+} from './repositories'
 import {
 	AbrirLead,
+	AceitarLead,
 	CadastrarLeadPeloHub,
+	CapturarLead,
+	DelegarTriagem,
 	EncerrarSemPossibilidade,
+	EnviarLead,
 	LiberarContinuacao,
 	ListarLeads,
+	RecusarLead,
 	RegistrarContato,
-	TentarCreditoDoLead,
+	RetomarTriagem,
+	TriarLead,
 } from './usecases'
 
 const usecases: InstanceRegistry['mock'] = [
 	{ token: AbrirLead, instance: AbrirLead },
+	{ token: AceitarLead, instance: AceitarLead },
+	{ token: EnviarLead, instance: EnviarLead },
+	{ token: RecusarLead, instance: RecusarLead },
 	{ token: CadastrarLeadPeloHub, instance: CadastrarLeadPeloHub },
+	{ token: CapturarLead, instance: CapturarLead },
+	{ token: DelegarTriagem, instance: DelegarTriagem },
 	{ token: EncerrarSemPossibilidade, instance: EncerrarSemPossibilidade },
 	{ token: LiberarContinuacao, instance: LiberarContinuacao },
 	{ token: ListarLeads, instance: ListarLeads },
 	{ token: RegistrarContato, instance: RegistrarContato },
-	{ token: TentarCreditoDoLead, instance: TentarCreditoDoLead },
+	{ token: RetomarTriagem, instance: RetomarTriagem },
+	{ token: TriarLead, instance: TriarLead },
 ]
 
 export const INSTANCE_REGISTRY: InstanceRegistry = {
-	mock: [{ token: LeadRepository, instance: MockLeadRepository }, ...usecases],
-	integration: [{ token: LeadRepository, instance: DrizzleLeadRepository }, ...usecases],
-	real: [{ token: LeadRepository, instance: DrizzleLeadRepository }, ...usecases],
+	mock: [
+		{ token: LeadRepository, instance: MockLeadRepository },
+		{ token: EnvioDoLeadRepository, instance: MockEnvioDoLeadRepository },
+		...usecases,
+	],
+	integration: [
+		{ token: LeadRepository, instance: DrizzleLeadRepository },
+		{ token: EnvioDoLeadRepository, instance: DrizzleEnvioDoLeadRepository },
+		...usecases,
+	],
+	real: [
+		{ token: LeadRepository, instance: DrizzleLeadRepository },
+		{ token: EnvioDoLeadRepository, instance: DrizzleEnvioDoLeadRepository },
+		...usecases,
+	],
 }

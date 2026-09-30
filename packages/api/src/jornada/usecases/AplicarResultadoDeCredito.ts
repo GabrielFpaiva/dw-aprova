@@ -38,6 +38,10 @@ export const AplicarResultadoDeCreditoOutputSchema = z.object({
 })
 
 /**
+ * **Sem chamador desde a task 58** (decisão 2 da supertask de 29/09: o Serasa sai do fluxo,
+ * desligado e não apagado). Fica com o módulo `credito` para quando o bureau voltar; nenhum fluxo o
+ * chama, e nenhuma jornada nova chega a `BLOQUEADO_CORRETOR` por ele.
+ *
  * O resultado da consulta de crédito na jornada — um passo, três chamadores (Hub, app, rotina).
  *
  * | Resultado   | Jornada                                  | Lead |

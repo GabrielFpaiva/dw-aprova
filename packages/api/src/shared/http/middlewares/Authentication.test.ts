@@ -78,9 +78,12 @@ describe('middleware de autenticação', () => {
 	 * papel do banco é o que vale — senão a mudança só teria efeito na próxima sessão.
 	 */
 	it('usa o papel do banco, não o que veio no token', async () => {
-		const { usuario } = await chamar(app({ perfil: { papel: Papel.DONO, ativo: true } }), 'Bearer token-bom')
+		const { usuario } = await chamar(
+			app({ perfil: { papel: Papel.GERENTE, ativo: true } }),
+			'Bearer token-bom',
+		)
 
-		expect(usuario?.papel).toBe(Papel.DONO)
+		expect(usuario?.papel).toBe(Papel.GERENTE)
 	})
 
 	it('segue anônimo quando o acesso foi desativado', async () => {

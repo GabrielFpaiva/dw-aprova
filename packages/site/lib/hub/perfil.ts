@@ -1,13 +1,14 @@
 'use client'
 
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useMemo } from 'react'
 import { useLeitura } from './api'
 import { iniciais } from './formatar'
 
 export interface Perfil {
 	id: string
 	nome: string
-	papel: 'CORRETOR' | 'CORRESPONDENTE' | 'DONO'
+	/** `FINANCEIRO` (task 68): a raiz do Hub dele é a fila do financeiro (task 69). */
+	papel: 'CORRETOR' | 'CORRESPONDENTE' | 'GERENTE' | 'FINANCEIRO'
 }
 
 export interface PerfilDoHub {
@@ -30,11 +31,23 @@ export function esperaDaNovaTentativa(tentativas: number): number | null {
  */
 export const PerfilDoHubContext = createContext<PerfilDoHub | null>(null)
 
+/**
+ * O perfil com o papel de hoje. Task 59: a API de antes da 0048 ainda diz `DONO` — a Vercel pode subir
+ * o site antes de o Render subir a API, e o Gerente não pode cair no "sem permissão" nessa janela.
+ * Sai na PR seguinte, com os apelidos `/hub/dono/*` da API.
+ */
+export function comPapelVigente(lido: Omit<Perfil, 'papel'> & { papel: Perfil['papel'] | 'DONO' }): Perfil {
+	return lido.papel === 'DONO' ? { ...lido, papel: 'GERENTE' } : (lido as Perfil)
+}
+
 /** Lê `GET /equipe/me`; `null` não lê nada. Quem chama é o layout — as telas usam `usePerfil`. */
 export function useLeituraDoPerfil(caminho: string | null = '/equipe/me'): PerfilDoHub {
 	const leitura = useLeitura<Perfil>(caminho)
+	const dados = leitura.estado === 'pronta' ? leitura.dados : null
+	// Memorizado: o perfil é dependência de efeito nas telas, e um objeto novo a cada render as relançaria.
+	const perfil = useMemo(() => (dados ? comPapelVigente(dados) : null), [dados])
 	return {
-		perfil: leitura.estado === 'pronta' ? leitura.dados : null,
+		perfil,
 		carregando: leitura.estado === 'carregando',
 		erro: leitura.estado === 'erro',
 		iniciais: leitura.estado === 'pronta' ? iniciais(leitura.dados.nome) : '',

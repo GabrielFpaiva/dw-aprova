@@ -23,7 +23,7 @@ describe('hub · B07 erro ao confirmar o bloqueio (anexo B, item 2)', () => {
 			'Thiago já tem uma negociação aberta. Continue por ela, na página do cliente.',
 		)
 		expect(mensagemDaNovaNegociacao(new ErroDaApi(409, 'CREDITO_NAO_LIBERADO'), 'Thiago Souza')).toBe(
-			'O crédito de Thiago ainda não foi liberado. A negociação abre depois da liberação.',
+			'O lead de Thiago ainda não foi liberado. A negociação abre depois da liberação, em Meus leads.',
 		)
 		expect(mensagemDaNovaNegociacao(new ErroDaApi(404, 'INTERESSE_NAO_ENCONTRADO'), 'Thiago Souza')).toBe(
 			'Esse interesse não está mais ativo. Atualize a página.',

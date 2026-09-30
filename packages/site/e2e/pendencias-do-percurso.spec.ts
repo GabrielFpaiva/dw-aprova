@@ -5,7 +5,7 @@ import { mockLoginComSucesso } from './helpers/supabase-mock'
  * As pendências do percurso da reunião de 29/09 (supertask, A6): os dois verdes da navbar que levavam
  * ao "ainda não implementado" e ganharam diálogo, e o que saiu da navbar até existir.
  *
- * - C01 · "Nova simulação": escolhe o processo e abre a C04 dele;
+ * - A07 · "Nova simulação": escolhe o processo e abre a C04 dele (era da C01, que o perdeu na task 55);
  * - B10 · "Iniciar negociação": escolhe o cliente e abre a B07 com `?cliente=`.
  *
  * `packages/api` não roda aqui: toda leitura é mockada em `page.route`. Um pega-tudo responde 500 ao
@@ -107,7 +107,8 @@ async function entrarComoCorrespondente(page: Page) {
 					unidade: 'Reserva do Vale · T2 · 411',
 					protocolo: null,
 					paradoDesdeEm: '2026-09-27T12:00:00.000Z',
-					etapa: 'DOCUMENTOS_RECEBIDOS',
+					// o crédito aprovado espera a simulação (task 65); os documentos recebidos esperam a análise
+					etapa: 'ANALISE_CREDITO',
 					situacao: 'SIMULAR',
 					acao: 'CADASTRAR_SIMULACAO',
 				},
@@ -116,6 +117,13 @@ async function entrarComoCorrespondente(page: Page) {
 	)
 	await fazerLogin(page)
 	await expect(page.getByRole('heading', { name: /Rodrigo/ })).toBeVisible()
+}
+
+/** A07 pela navbar, sem recarregar: o "Nova simulação" do correspondente mora nela desde a task 55. */
+async function abrirFinanciamentos(page: Page) {
+	await page.route(new RegExp(`^${API}/hub/admin/financiamentos$`), route => json(route, fila([])))
+	await page.getByRole('navigation', { name: 'Hub' }).getByRole('link', { name: 'Financiamentos' }).click()
+	await expect(page).toHaveURL(/\/dwhub\/financiamentos$/, { timeout: COMPILACAO })
 }
 
 async function entrarComoCorretor(page: Page) {
@@ -129,7 +137,12 @@ test.describe('Pendências do percurso · navbar', () => {
 	}) => {
 		await entrarComoCorrespondente(page)
 		const navbar = page.getByRole('navigation', { name: 'Hub' })
-		await expect(navbar.getByRole('button', { name: 'Nova simulação' })).toBeVisible()
+		// a C01 não tem verde desde a task 55; a Disponibilidade entrou no menu
+		await expect(navbar.getByRole('button', { name: 'Nova simulação' })).toHaveCount(0)
+		await expect(navbar.getByRole('link', { name: 'Disponibilidade' })).toHaveAttribute(
+			'href',
+			'/dwhub/disponibilidade',
+		)
 		await expect(navbar.getByRole('button', { name: 'Notificações' })).toHaveCount(0)
 		// nada de campo que só leva ao "ainda não implementado": é o combobox da G01
 		await expect(navbar.getByRole('searchbox')).toHaveCount(0)
@@ -137,26 +150,24 @@ test.describe('Pendências do percurso · navbar', () => {
 	})
 })
 
-test.describe('C01 · Nova simulação pela lista', () => {
+test.describe('A07 · Nova simulação pela lista', () => {
 	test('escolhe o processo e abre a C04 dele, sem recarregar a página', async ({ page }) => {
 		await entrarComoCorrespondente(page)
-		await page.route(new RegExp(`^${API}/hub/admin/financiamentos\\?etapa=DOCUMENTOS$`), route =>
-			json(
-				route,
-				fila([processoNaFila('p-ana', 'Ana Paula Santos', 'DOCUMENTOS_RECEBIDOS')], { DOCUMENTOS: 1 }),
-			),
-		)
+		await abrirFinanciamentos(page)
+		// Desde a task 65 o diálogo lê só a aba "Simulação", que junta o crédito aprovado e a simulação: os
+		// documentos recebidos esperam a análise de crédito, e não aceitam simulação.
 		await page.route(new RegExp(`^${API}/hub/admin/financiamentos\\?etapa=SIMULACAO$`), route =>
 			json(
 				route,
 				fila(
 					[
+						processoNaFila('p-ana', 'Ana Paula Santos', 'ANALISE_CREDITO'),
 						processoNaFila('p-carlos', 'Carlos Henrique Lima', 'SIMULACAO'),
 						// troca de unidade pendente: a fila mostra, mas o processo está em simulação, e a C02
 						// e a API aceitam a simulação
 						processoNaFila('p-bia', 'Beatriz Nunes', 'AGUARDANDO_TROCA'),
 					],
-					{ SIMULACAO: 2 },
+					{ SIMULACAO: 3 },
 				),
 			),
 		)
@@ -184,7 +195,8 @@ test.describe('C01 · Nova simulação pela lista', () => {
 
 	test('sem processo que aceite simulação, o diálogo diz e não deixa seguir', async ({ page }) => {
 		await entrarComoCorrespondente(page)
-		await page.route(new RegExp(`^${API}/hub/admin/financiamentos\\?etapa=(DOCUMENTOS|SIMULACAO)$`), route =>
+		await abrirFinanciamentos(page)
+		await page.route(new RegExp(`^${API}/hub/admin/financiamentos\\?etapa=SIMULACAO$`), route =>
 			json(route, fila([])),
 		)
 		await page.getByRole('button', { name: 'Nova simulação' }).click()
@@ -197,14 +209,12 @@ test.describe('C01 · Nova simulação pela lista', () => {
 
 	test('a fila traz 50 por etapa: o que não coube é avisado, não some calado', async ({ page }) => {
 		await entrarComoCorrespondente(page)
+		await abrirFinanciamentos(page)
 		const cinquenta = Array.from({ length: 50 }, (_, i) =>
-			processoNaFila(`p-${i}`, `Cliente ${String(i).padStart(2, '0')}`, 'DOCUMENTOS_RECEBIDOS'),
-		)
-		await page.route(new RegExp(`^${API}/hub/admin/financiamentos\\?etapa=DOCUMENTOS$`), route =>
-			json(route, fila(cinquenta, { DOCUMENTOS: 53 })),
+			processoNaFila(`p-${i}`, `Cliente ${String(i).padStart(2, '0')}`, 'ANALISE_CREDITO'),
 		)
 		await page.route(new RegExp(`^${API}/hub/admin/financiamentos\\?etapa=SIMULACAO$`), route =>
-			json(route, fila([], { SIMULACAO: 0 })),
+			json(route, fila(cinquenta, { SIMULACAO: 53 })),
 		)
 		await page.getByRole('button', { name: 'Nova simulação' }).click()
 		const dialogo = page.getByRole('dialog', { name: 'Nova simulação' })

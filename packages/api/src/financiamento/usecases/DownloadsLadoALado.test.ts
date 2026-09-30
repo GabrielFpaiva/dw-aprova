@@ -11,6 +11,7 @@ import {
 import { BaixarDocumento, ConfirmarAnexo, IniciarAnexo } from '@documento/usecases'
 import { MockUsuarioRepository } from '@equipe/repositories'
 import { MockUnidadeRepository } from '@estoque/repositories'
+import { MockFollowUpRepository } from '@followup/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { AvancarEtapa } from '@negociacao/usecases'
@@ -22,14 +23,19 @@ import { erroDe } from '@test/support/erro'
 import { PDF_MINIMO, subirPdf, valores } from '@test/support/financiamento'
 import { Simulacao } from '../entities'
 import { MockProcessoCaixaRepository, MockSimulacaoRepository } from '../repositories'
-import { AbrirProcessoCaixa, BaixarPdfDaSimulacao, RegistrarSimulacao } from './index'
+import {
+	AbrirProcessoCaixa,
+	BaixarPdfDaSimulacao,
+	RegistrarAnaliseDeCredito,
+	RegistrarSimulacao,
+} from './index'
 
 const id = () => crypto.randomUUID()
 const CLIENTE = id()
 const corretor = { usuario: { id: id(), email: 'r@dw.com', papel: Papel.CORRETOR } }
 const outroCorretor = { usuario: { id: id(), email: 'o@dw.com', papel: Papel.CORRETOR } }
 const correspondente = { usuario: { id: id(), email: 'c@dw.com', papel: Papel.CORRESPONDENTE } }
-const dono = { usuario: { id: id(), email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: id(), email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 /**
  * **Dois caminhos de download, diferentes de propósito** (decisão de 23/09, spec da simulação por
@@ -86,6 +92,10 @@ describe('os dois downloads, lado a lado', () => {
 			ns,
 			new AvancarEtapa(ns, new MockUnidadeRepository()),
 		).execute({ negociacaoId: n.id.value }, correspondente)
+		await new RegistrarAnaliseDeCredito(ps, ns, new MockFollowUpRepository()).execute(
+			{ id: processoId, resultado: 'APROVADO_30' },
+			correspondente,
+		)
 		simulacaoId = (
 			await new RegistrarSimulacao(ps, ns, ss, storage).execute(
 				{ ...valores, id: processoId, pdf: subirPdf(storage, processoId) },
@@ -153,8 +163,8 @@ describe('os dois downloads, lado a lado', () => {
 	})
 
 	describe('quem baixa o PDF da simulação', () => {
-		it('o corretor, o correspondente e o Dono', async () => {
-			for (const quem of [corretor, correspondente, dono])
+		it('o corretor, o correspondente e o Gerente', async () => {
+			for (const quem of [corretor, correspondente, gerente])
 				expect((await baixarSimulacao(quem)).bytes).toEqual(PDF_MINIMO)
 		})
 		it('o corretor de outra negociação recebe o mesmo não-encontrado de um id que não existe, nunca 403', async () => {

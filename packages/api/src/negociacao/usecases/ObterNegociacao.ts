@@ -30,7 +30,7 @@ export class ObterNegociacao extends Handler<
 > {
 	readonly name = 'obter_negociacao'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.CORRETOR, Papel.CORRESPONDENTE, Papel.DONO] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.CORRESPONDENTE, Papel.GERENTE] as const
 	readonly inputSchema = ObterNegociacaoInputSchema
 	readonly outputSchema = ObterNegociacaoOutputSchema
 

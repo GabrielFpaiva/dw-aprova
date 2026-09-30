@@ -22,7 +22,7 @@ const Output = IdOutput
  * Passo 5 da C04 (spec da simulação por PDF, §3): a simulação nasce aqui, numa linha só, já com as
  * colunas do arquivo.
  *
- * - **Grava o que o correspondente conferiu, não o que o leitor achou**: ele pode ter corrigido.
+ * - **Grava o que quem simulou conferiu, não o que o leitor achou**: ele pode ter corrigido.
  * - **O cliente vem do processo, nunca do PDF.** O PDF não tem nome nem CPF, e o nome do arquivo —
  *   o único lugar onde o nome do cliente aparece — não é lido nem guardado. A chave tem de ser
  *   deste processo (`conferirPdfDaSimulacao`), e o banco confere de novo.
@@ -31,7 +31,11 @@ const Output = IdOutput
 export class RegistrarSimulacao extends Handler<typeof Input, typeof Output> {
 	readonly name = 'registrar_simulacao'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRESPONDENTE] as const
+	/**
+	 * O corretor simula na carteira dele, com as mesmas regras (task 66, decisão 8 da reunião de 29/09).
+	 * O alcance é o de `carregarProcesso`: fora dele, `PROCESSO_NAO_ENCONTRADO`, nunca 403.
+	 */
+	override readonly papeis = [Papel.CORRESPONDENTE, Papel.CORRETOR] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 	constructor(

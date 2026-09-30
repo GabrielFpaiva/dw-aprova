@@ -5,6 +5,7 @@ import {
 	comecarReleituraSozinha,
 	detalhesDoErro,
 	deveRelerSozinha,
+	ErroDaApi,
 	encerraASessao,
 	esquecerReleiturasSozinhas,
 	estadoDoCache,
@@ -12,6 +13,7 @@ import {
 	INTERVALO_DA_RELEITURA_MS,
 	INTERVALO_MINIMO_AO_VOLTAR_MS,
 	invalidaOCache,
+	leitorComVazio,
 	lerCorpo,
 	releAposEscrita,
 	releSozinha,
@@ -133,6 +135,7 @@ describe('hub · o que uma chamada faz com o cache', () => {
 		expect(invalidaOCache('POST')).toBe(true)
 		expect(invalidaOCache('PATCH')).toBe(true)
 		expect(invalidaOCache('PUT')).toBe(true)
+		expect(invalidaOCache('DELETE')).toBe(true)
 	})
 
 	/**
@@ -154,7 +157,9 @@ describe('hub · o que relê sozinho', () => {
 	it('as visões gerais (as filas de cada papel)', () => {
 		expect(releSozinha('/hub/corretor/visao-geral')).toBe(true)
 		expect(releSozinha('/hub/correspondente/visao-geral')).toBe(true)
+		expect(releSozinha('/hub/gerente/visao-geral')).toBe(true)
 		expect(releSozinha('/hub/dono/visao-geral')).toBe(true)
+		expect(releSozinha('/hub/correspondente/triagens')).toBe(true)
 	})
 
 	/** Task 20: o filtro vai no caminho; a visão geral filtrada continua viva. */
@@ -163,13 +168,19 @@ describe('hub · o que relê sozinho', () => {
 		expect(releSozinha('/hub/correspondente/visao-geral?empreendimentoId=e1')).toBe(true)
 	})
 
-	it('a negociação, pelo corretor e pelo Dono', () => {
+	it('a negociação, pelo corretor e pelo Gerente', () => {
 		expect(releSozinha('/hub/corretor/negociacoes/n1')).toBe(true)
 		expect(releSozinha('/hub/admin/negociacoes/n1')).toBe(true)
 	})
 
 	it('o processo do correspondente', () => {
 		expect(releSozinha('/hub/correspondente/processos/p1')).toBe(true)
+	})
+
+	/** Task 66: a C04 do corretor lê o processo por outra rota; o correspondente pode simular ao mesmo tempo. */
+	it('a C04 do corretor', () => {
+		expect(releSozinha('/hub/corretor/processos/p1/simulacao')).toBe(true)
+		expect(releSozinha('/hub/corretor/processos/p1')).toBe(false)
 	})
 
 	it('as listas de trabalho, em qualquer aba', () => {
@@ -179,9 +190,17 @@ describe('hub · o que relê sozinho', () => {
 		expect(releSozinha('/hub/admin/clientes?aba=EM_NEGOCIACAO')).toBe(true)
 		expect(releSozinha('/hub/admin/financiamentos')).toBe(true)
 		expect(releSozinha('/hub/admin/financiamentos?etapa=EM_ANALISE')).toBe(true)
-		// a A02 do Dono (task 53): o corretor registra contato e libera enquanto o Dono olha a fila
+		// a A02 do Gerente (task 53): o corretor registra contato e libera enquanto o Gerente olha a fila
+		expect(releSozinha('/hub/gerente/leads')).toBe(true)
 		expect(releSozinha('/hub/dono/leads')).toBe(true)
-		expect(releSozinha('/hub/dono/leads?estado=CONTATO_PENDENTE&busca=Ana')).toBe(true)
+		expect(releSozinha('/hub/gerente/leads?estado=CONTATO_PENDENTE&busca=Ana')).toBe(true)
+		// a B02 (task 63): o envio do Gerente tem 5 minutos para ser aceito
+		expect(releSozinha('/hub/corretor/leads')).toBe(true)
+		expect(releSozinha('/hub/corretor/leads?estado=NOVO')).toBe(true)
+		// a fila do financeiro (task 69): o Gerente e o financeiro registram as mesmas vendas
+		expect(releSozinha('/financeiros')).toBe(true)
+		expect(releSozinha('/financeiros?etapa=NOTA_EMITIDA')).toBe(true)
+		expect(releSozinha('/negociacoes/n1/financeiro')).toBe(false)
 	})
 
 	/** A tela do cliente do corretor lê o detalhe do cliente: a etapa muda com a ação do correspondente. */
@@ -210,7 +229,6 @@ describe('hub · o que relê sozinho', () => {
 			'/hub/admin/equipe',
 			'/hub/admin/auditoria',
 			'/hub/correspondente/disponibilidade',
-			'/hub/corretor/leads',
 			'/hub/corretor/interesses',
 			'/hub/corretor/negociacao/nova?clienteId=c1',
 			'/hub/admin/pedidos-do-titular/titulares?busca=ana',
@@ -376,5 +394,41 @@ describe('hub · a releitura sozinha e a barra do topo', () => {
 	it('sem dado na tela, ou sem releitura, a barra não acende', () => {
 		expect(acendeABarra({ relendo: true, temDado: false, sozinha: false })).toBe(false)
 		expect(acendeABarra({ relendo: false, temDado: true, sozinha: false })).toBe(false)
+	})
+})
+
+/**
+ * A leitura à parte que só acrescenta um painel (as triagens da C01, review da #187): a falha vira o
+ * vazio, e não erro. Com erro e sem dado a leitura viva não relê sozinha (e o SWR não tenta de novo),
+ * então o 404 da API de antes do deploy deixava o painel sumido até o F5, mesmo com a API nova no ar.
+ */
+describe('hub · leitura que vira vazio na falha', () => {
+	it('a falha vira o vazio, e a releitura sozinha segue valendo', async () => {
+		const ler = leitorComVazio({ leads: [] }, async () => {
+			throw new ErroDaApi(404, null)
+		})
+		const lido = await ler('/hub/correspondente/triagens')
+		expect(lido).toEqual({ leads: [] })
+		const aberta = { visivel: true, relendo: false, msDesdeAUltima: INTERVALO_DA_RELEITURA_MS }
+		expect(deveRelerSozinha('intervalo', { ...aberta, temDado: lido !== undefined })).toBe(true)
+	})
+
+	it('um 5xx com o painel já na tela não o apaga: o erro sobe e o SWR mantém o dado (review da #187)', async () => {
+		const ler = leitorComVazio({ leads: [] }, async () => {
+			throw new ErroDaApi(503, null)
+		})
+		await expect(ler('/hub/correspondente/triagens')).rejects.toBeInstanceOf(ErroDaApi)
+	})
+
+	it('a rede fora vira o vazio, como o 404 da API de antes', async () => {
+		const ler = leitorComVazio({ leads: [] }, async () => {
+			throw new TypeError('Failed to fetch')
+		})
+		expect(await ler('/x')).toEqual({ leads: [] })
+	})
+
+	it('o sucesso passa como veio', async () => {
+		const ler = leitorComVazio<{ leads: string[] }>({ leads: [] }, async () => ({ leads: ['a'] }))
+		expect(await ler('/x')).toEqual({ leads: ['a'] })
 	})
 })

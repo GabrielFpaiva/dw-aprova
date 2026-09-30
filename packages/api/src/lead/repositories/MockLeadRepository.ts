@@ -26,8 +26,15 @@ export class MockLeadRepository extends LeadRepository {
 		const lead = this.registros.get(id)
 		if (!lead) return null
 
+		if (escopo.tipo === 'TODOS') return lead
+		return (await this.naCarteira(lead, escopo)) ? lead : null
+	}
+
+	/** O lead da captura (sem cliente) é da carteira do responsável que aceitou o envio (task 63). */
+	private async naCarteira(lead: Lead, escopo: EscopoDeClientes): Promise<boolean> {
+		if (!lead.clienteId) return alcanca(escopo, lead.responsavelId?.value ?? null)
 		const cliente = await this.clienteRepository.findById(lead.clienteId.value)
-		return alcanca(escopo, cliente?.corretorId?.value ?? null) ? lead : null
+		return alcanca(escopo, cliente?.corretorId?.value ?? null)
 	}
 
 	async findByIdNoEscopo(id: string): Promise<Lead | null> {
@@ -36,7 +43,7 @@ export class MockLeadRepository extends LeadRepository {
 
 	async findByClienteId(clienteId: string): Promise<Lead | null> {
 		for (const lead of this.registros.values()) {
-			if (lead.clienteId.value === clienteId) return lead
+			if (lead.clienteId?.value === clienteId) return lead
 		}
 		return null
 	}
@@ -56,8 +63,7 @@ export class MockLeadRepository extends LeadRepository {
 				continue
 			}
 
-			const cliente = await this.clienteRepository.findById(lead.clienteId.value)
-			if (cliente?.corretorId?.value === escopo.corretorId) noEscopo.push(lead)
+			if (await this.naCarteira(lead, escopo)) noEscopo.push(lead)
 		}
 
 		return noEscopo.slice(pagina.offset, pagina.offset + pagina.limite)
@@ -67,11 +73,29 @@ export class MockLeadRepository extends LeadRepository {
 		this.registros.set(lead.id.value, lead)
 	}
 
+	/** O mock guarda a própria entidade: o responsável já está nela. */
+	async gravarResponsavel(lead: Lead): Promise<void> {
+		this.registros.set(lead.id.value, lead)
+	}
+
+	async salvarTriagem(lead: Lead): Promise<void> {
+		this.registros.set(lead.id.value, lead)
+	}
+
 	/** Sem concorrência de verdade aqui: o mock só precisa respeitar o um-lead-por-cliente. */
 	async insertOrFind(lead: Lead): Promise<Lead> {
-		const existente = await this.findByClienteId(lead.clienteId.value)
+		const existente = lead.clienteId ? await this.findByClienteId(lead.clienteId.value) : null
 		if (existente) return existente
 
+		await this.save(lead)
+		return lead
+	}
+
+	/** O um-por-telefone da captura, como o índice parcial do Drizzle. */
+	async capturar(lead: Lead): Promise<Lead> {
+		for (const existente of this.registros.values()) {
+			if (!existente.clienteId && existente.telefone === lead.telefone) return existente
+		}
 		await this.save(lead)
 		return lead
 	}

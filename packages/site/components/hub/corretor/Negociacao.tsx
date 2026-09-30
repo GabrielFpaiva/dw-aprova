@@ -1,9 +1,11 @@
 import {
+	BadgeCheck,
 	CircleArrowRight,
 	CircleX,
 	Download,
 	Eye,
 	FileCheck,
+	FilePlus,
 	KeyRound,
 	Paperclip,
 	Repeat,
@@ -13,6 +15,7 @@ import {
 import { AnimatePresence } from 'motion/react'
 import type { ReactNode } from 'react'
 import type { EstadoDoBotao } from '@/lib/hub/acoesDaNegociacao'
+import type { FinanceiroLido } from '@/lib/hub/financeiro'
 import { listaPorExtenso } from '@/lib/hub/formatar'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
@@ -23,6 +26,7 @@ import { EntraAoTrocar } from '../EntraAoTrocar'
 import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
 import { ListaDados } from '../ListaDados'
 import { Painel } from '../Painel'
+import { PainelDoFinanceiro } from '../PainelDoFinanceiro'
 import { Selo, type TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
 import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
@@ -39,6 +43,11 @@ export interface NegociacaoDoCorretorProps {
 	passos: PassoLinhaDoTempo[]
 	/** O que o correspondente registrou; null enquanto não há processo aberto. */
 	financiamento: { rotulo: string; valor: string }[] | null
+	/**
+	 * O pós-conformidade (task 69), abaixo do financiamento; sem ele (antes da conformidade, ou a API de
+	 * antes), nada. O corretor lê; a `acao` é do Gerente na D05, quando a API a oferece.
+	 */
+	financeiro?: { lido: FinanceiroLido; acao?: { rotulo: string; aoClicar: () => void } } | null
 	/** O painel do financiamento sem processo vivo e sem sinalização (`textoSemProcesso`). */
 	semProcesso?: string
 	/** A pendência aberta com o corretor; null quando não há. */
@@ -58,10 +67,22 @@ export interface NegociacaoDoCorretorProps {
 		 * (XHcq3); dentro do cliente (B16), sem navbar, vira botão na barra da aba.
 		 */
 		registrarEntrega?: boolean
+		/**
+		 * A C04 pelo corretor (task 66, decisão 8 de 29/09): o processo admite simulação nova. Vem da API
+		 * (`acoes` da leitura), e não da etapa: é a regra do `RegistrarSimulacao`.
+		 */
+		cadastrarSimulacao?: boolean
 	}
 	/** "Não está em conformidade" passado a ele pelo correspondente, ainda sem correção. */
 	inconformidade?: { subtitulo: string; texto: string } | null
 	aoAceitarSimulacao?: () => void
+	/** Abre a C04 do processo, na navbar do corretor. */
+	aoCadastrarSimulacao?: () => void
+	/**
+	 * "Registrar análise de crédito" (task 65): só o Gerente, na D05 em leitura, e só quando a API
+	 * oferece (`acoes` da A06). É a única escrita que a visão dele tem aqui.
+	 */
+	aoRegistrarCredito?: () => void
 	aoMarcarCorrigido?: () => void
 	/** A dica do botão desligado: há pedido antigo esperando o administrador. */
 	dicaDesligado?: string
@@ -97,6 +118,11 @@ export interface NegociacaoDoCorretorProps {
 	/** Pendente em CONTRATO_ASSINADO; fora dele, desabilitado (a etapa avança pelo financiamento). */
 	aoAtualizarEtapa?: () => void
 	/**
+	 * "Adicionar etapa" no painel da linha do tempo (task 67): uma anotação entre as etapas oficiais.
+	 * Sem ele (Gerente, negociação encerrada, API de antes da task), o painel não oferece a ação.
+	 */
+	aoAdicionarEtapa?: () => void
+	/**
 	 * A dica do botão desligado, quando a etapa não é a de contrato assinado. Nas etapas anteriores
 	 * é "a etapa avança pelo financiamento"; nas de fim (imóvel entregue, cancelada), esse texto é
 	 * falso — o `Conectada` manda o texto certo para cada uma.
@@ -114,7 +140,7 @@ export interface NegociacaoDoCorretorProps {
 	/** Embutido na aba Financiamento do cliente: só o bloco do financiamento, sem a barra da unidade. */
 	soFinanciamento?: boolean
 	/**
-	 * As abas Negociação e Financiamento do cliente na visão do Dono (D05): ele vê, não opera (decisão
+	 * As abas Negociação e Financiamento do cliente na visão do Gerente (D05): ele vê, não opera (decisão
 	 * 11 do Hub sem admin). Saem os botões da barra e os das pendências; o PDF da simulação fica, que
 	 * abrir é leitura. Os do financiamento saem por `acoes`, que o `Conectada` manda desligadas.
 	 */
@@ -159,7 +185,7 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 			)}
 			{props.acoes.avisarDesistencia ? (
 				<Botao variante="secundario" icone={TriangleAlert} aoClicar={props.aoAvisarDesistencia}>
-					Avisar o Dono que o cliente quer desistir
+					Avisar o Gerente que o cliente quer desistir
 				</Botao>
 			) : null}
 			{/* Na página, a entrega é o "Atualizar etapa" da navbar; na aba do cliente não há navbar. */}
@@ -169,6 +195,40 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 				</Botao>
 			) : null}
 		</>
+	)
+	/**
+	 * A sinalização da documentação: sem processo, é como ele nasce; com o processo encerrado pelo
+	 * crédito não aprovado (task 65), é como nasce um novo (review da #185). Com documento faltando,
+	 * leva a anexá-lo antes.
+	 */
+	const recomeco = Boolean(props.financiamento)
+	const sinalizacao = props.documentosQueFaltam?.length ? (
+		<div className="dwhub-pendencia" data-continua={recomeco || undefined}>
+			<p>
+				{recomeco ? 'Para abrir um processo novo' : 'Para o processo nascer com um correspondente'}, anexe
+				primeiro: {listaPorExtenso(props.documentosQueFaltam)}.
+			</p>
+			<Botao variante="primario" icone={Paperclip} aoClicar={props.aoAnexarDocumentos}>
+				Anexar documentos
+			</Botao>
+		</div>
+	) : (
+		<div className="dwhub-pendencia" data-continua={recomeco || undefined}>
+			<p>
+				{recomeco
+					? 'Este processo foi encerrado. Com a documentação em dia, sinalize de novo, e um processo novo nasce com um correspondente atribuído.'
+					: 'A documentação obrigatória já está anexada? Sinalize, e o processo nasce com um correspondente atribuído.'}
+			</p>
+			<Botao
+				variante="primario"
+				icone={FileCheck}
+				desabilitado={props.acoes.sinalizarDocumentacao === 'desligado' || props.enviandoFinanciamento}
+				carregando={props.financiamentoEmCurso === 'sinalizacao'}
+				aoClicar={props.aoSinalizarDocumentacao}
+			>
+				Documentação anexada
+			</Botao>
+		</div>
 	)
 	/**
 	 * O que o correspondente registrou e o que o corretor faz com isso: a lateral da Jornada e, sozinho,
@@ -200,6 +260,26 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 								</Botao>
 							</div>
 						) : null}
+						{props.aoRegistrarCredito ? (
+							<div className="dwhub-pendencia" data-continua>
+								<Botao variante="primario" icone={BadgeCheck} aoClicar={props.aoRegistrarCredito}>
+									Registrar análise de crédito
+								</Botao>
+							</div>
+						) : null}
+						{props.acoes.cadastrarSimulacao && !props.somenteLeitura ? (
+							<div className="dwhub-pendencia" data-continua>
+								<Botao
+									// com o aceite na tela, o primário é o aceite: simular de novo é o desvio
+									variante={props.acoes.aceitarSimulacao ? 'secundario' : 'primario'}
+									icone={FilePlus}
+									desabilitado={props.enviandoFinanciamento}
+									aoClicar={props.aoCadastrarSimulacao}
+								>
+									Cadastrar simulação
+								</Botao>
+							</div>
+						) : null}
 						{props.acoes.aceitarSimulacao ? (
 							<div className="dwhub-pendencia" data-continua>
 								<Botao
@@ -226,39 +306,23 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 								</Botao>
 							</div>
 						) : null}
+						{/* o processo encerrado sem o fim do financiamento (crédito não aprovado) recomeça daqui */}
+						{props.acoes.sinalizarDocumentacao !== 'oculto' && !props.somenteLeitura ? sinalizacao : null}
 					</>
 				) : props.acoes.sinalizarDocumentacao === 'oculto' ? (
 					<p className="dwhub-estado" role="status">
 						{props.semProcesso ?? 'O correspondente ainda não abriu o processo de financiamento.'}
 					</p>
-				) : props.documentosQueFaltam?.length ? (
-					<div className="dwhub-pendencia">
-						<p>
-							Para o processo nascer com um correspondente, anexe primeiro:{' '}
-							{listaPorExtenso(props.documentosQueFaltam)}.
-						</p>
-						<Botao variante="primario" icone={Paperclip} aoClicar={props.aoAnexarDocumentos}>
-							Anexar documentos
-						</Botao>
-					</div>
 				) : (
-					<div className="dwhub-pendencia">
-						<p>
-							A documentação obrigatória já está anexada? Sinalize, e o processo nasce com um correspondente
-							atribuído.
-						</p>
-						<Botao
-							variante="primario"
-							icone={FileCheck}
-							desabilitado={props.acoes.sinalizarDocumentacao === 'desligado' || props.enviandoFinanciamento}
-							carregando={props.financiamentoEmCurso === 'sinalizacao'}
-							aoClicar={props.aoSinalizarDocumentacao}
-						>
-							Documentação anexada
-						</Botao>
-					</div>
+					sinalizacao
 				)}
 			</Painel>
+			{props.financeiro ? (
+				<PainelDoFinanceiro
+					financeiro={props.financeiro.lido}
+					acao={props.somenteLeitura ? props.financeiro.acao : undefined}
+				/>
+			) : null}
 			{props.inconformidade ? (
 				<Painel titulo="Não está em conformidade" subtitulo={props.inconformidade.subtitulo}>
 					<div className="dwhub-pendencia">
@@ -302,6 +366,11 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 					props.somenteLeitura
 						? 'O corretor atualiza o lado comercial · o banco é com o correspondente'
 						: 'Você atualiza o lado comercial · o banco é com o correspondente'
+				}
+				acao={
+					props.aoAdicionarEtapa && !props.somenteLeitura
+						? { rotulo: 'Adicionar etapa', aoClicar: props.aoAdicionarEtapa }
+						: undefined
 				}
 			>
 				<LinhaDoTempo passos={props.passos} />

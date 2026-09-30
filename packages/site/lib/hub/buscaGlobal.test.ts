@@ -81,20 +81,20 @@ describe('hub · busca global · grupos e destinos por papel', () => {
 		expect(grupos[0]?.itens[0]?.href).toBe(`/dwhub/financiamentos/${PROCESSO}`)
 	})
 
-	it('o Dono vê os três, e o processo abre na negociação: a C02 é só do correspondente', () => {
-		const grupos = gruposDaBusca('DONO', RESULTADO)
+	it('o Gerente vê os três, e o processo abre na negociação: a C02 é só do correspondente', () => {
+		const grupos = gruposDaBusca('GERENTE', RESULTADO)
 		expect(grupos.map(g => g.titulo)).toEqual(['Clientes', 'Negociações', 'Processos'])
 		expect(grupos[2]?.itens[0]?.href).toBe(`/dwhub/negociacoes/${NEGOCIACAO}`)
 	})
 
 	it('grupo sem resultado não aparece', () => {
 		const vazio = { itens: [], temMais: false }
-		const grupos = gruposDaBusca('DONO', { ...RESULTADO, clientes: vazio, processos: vazio })
+		const grupos = gruposDaBusca('GERENTE', { ...RESULTADO, clientes: vazio, processos: vazio })
 		expect(grupos.map(g => g.titulo)).toEqual(['Negociações'])
 	})
 
 	it('a linha diz o CPF mascarado, a unidade e a etapa pelo rótulo da tela, nunca o enum cru', () => {
-		const [clientes, negociacoes, processos] = gruposDaBusca('DONO', RESULTADO)
+		const [clientes, negociacoes, processos] = gruposDaBusca('GERENTE', RESULTADO)
 		expect(clientes?.itens[0]).toMatchObject({
 			titulo: 'Ana Paula Santos',
 			detalhe: 'CPF •••.482.•••-•• · Reserva do Vale · T2 · 704 · Marina Souza',
@@ -117,7 +117,7 @@ describe('hub · busca global · grupos e destinos por papel', () => {
 	})
 
 	it('cada opção tem uma chave única na lista inteira', () => {
-		const chaves = gruposDaBusca('DONO', RESULTADO).flatMap(g => g.itens.map(i => i.chave))
+		const chaves = gruposDaBusca('GERENTE', RESULTADO).flatMap(g => g.itens.map(i => i.chave))
 		expect(new Set(chaves).size).toBe(chaves.length)
 	})
 })

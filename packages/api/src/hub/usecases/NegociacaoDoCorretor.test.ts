@@ -14,9 +14,11 @@ import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
+	criarAnotacao,
 	criarCliente,
 	criarDocumento,
 	criarEmpreendimento,
+	criarFinanceiro,
 	criarNegociacao,
 	criarProcesso,
 	criarRetorno,
@@ -32,7 +34,7 @@ import { eq } from 'drizzle-orm'
 import { NegociacaoDoCorretor } from './NegociacaoDoCorretor'
 
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 describe('hub · B08 negociação do corretor', () => {
 	let bed: TestBed
@@ -75,7 +77,7 @@ describe('hub · B08 negociação do corretor', () => {
 	it('só o corretor lê', async () => {
 		const { negociacao } = await negociacaoDele()
 		for (const ctx of [
-			dono,
+			gerente,
 			{ usuario: { id: CORRESPONDENTE_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE } },
 		]) {
 			const { error } = await tryCatchAsync(() => ler(negociacao.id, ctx))
@@ -104,6 +106,61 @@ describe('hub · B08 negociação do corretor', () => {
 		expect(lida.negociacao.cliente).toBe('Ana Paula Santos')
 		expect(lida.unidade.empreendimento).toBe('Reserva do Vale')
 		expect(lida.jornada.length).toBeGreaterThan(0)
+	})
+
+	it('traz as anotações da linha do tempo, da mais antiga, com quem escreveu e o papel (task 67)', async () => {
+		const { negociacao } = await negociacaoDele()
+		const { negociacao: outra } = await negociacaoDele('Outro Cliente')
+		await criarAnotacao({
+			negociacaoId: negociacao.id,
+			autorId: CORRESPONDENTE_ID,
+			autorPapel: 'CORRESPONDENTE',
+			texto: 'Banco pediu a certidão atualizada',
+			em: new Date('2026-09-29T12:00:00Z'),
+		})
+		await criarAnotacao({
+			negociacaoId: negociacao.id,
+			autorId: CORRETOR_ID,
+			texto: 'Cliente junta o 13º para a entrada',
+			em: new Date('2026-09-28T12:00:00Z'),
+		})
+		await criarAnotacao({ negociacaoId: outra.id, autorId: CORRETOR_ID, texto: 'De outra negociação' })
+
+		const { anotacoes } = await ler(negociacao.id)
+
+		expect(anotacoes.map(a => [a.texto, a.autor, a.papel, a.em.toISOString()])).toEqual([
+			['Cliente junta o 13º para a entrada', 'Corretor de Teste', 'CORRETOR', '2026-09-28T12:00:00.000Z'],
+			[
+				'Banco pediu a certidão atualizada',
+				'Correspondente de Teste',
+				'CORRESPONDENTE',
+				'2026-09-29T12:00:00.000Z',
+			],
+		])
+	})
+
+	it('traz o financeiro da negociação depois da conformidade, só para ler (task 69)', async () => {
+		const { negociacao } = await negociacaoDele()
+		const processo = await criarProcesso({
+			negociacaoId: negociacao.id,
+			etapa: 'CONFORME',
+			encerradoEm: new Date(),
+			abertoPor: CORRESPONDENTE_ID,
+		})
+		expect((await ler(negociacao.id)).financeiro).toBeNull()
+
+		await criarFinanceiro({
+			negociacaoId: negociacao.id,
+			processoId: processo.id,
+			etapa: 'PAGAMENTO_EFETUADO',
+		})
+		const lida = await ler(negociacao.id)
+		expect(lida.financeiro).toMatchObject({
+			etapa: 'PAGAMENTO_EFETUADO',
+			pagamento: { pagoEm: '2026-09-25', valor: '4500.00', forma: 'PIX' },
+		})
+		// o corretor lê: registrar é do Gerente e do financeiro
+		expect(lida.acoes).not.toContain('REGISTRAR_FINANCEIRO' as never)
 	})
 
 	it('o bloco do financiamento sai do que o correspondente registrou', async () => {
@@ -173,6 +230,159 @@ describe('hub · B08 negociação do corretor', () => {
 		it('processo sem simulação: simulacao nula', async () => {
 			const { negociacao } = await emSimulacao()
 			expect((await ler(negociacao.id)).financiamento?.simulacao).toBeNull()
+		})
+	})
+
+	/**
+	 * Task 66 (decisão 8 de 29/09): o corretor simula na carteira dele. A B08 oferece "Cadastrar
+	 * simulação" pela mesma regra que o `RegistrarSimulacao` cobra (`etapaAceitaSimulacao`): antes do
+	 * aceite do cliente, com a negociação ativa.
+	 */
+	describe('a ação "Cadastrar simulação" (task 66)', () => {
+		it('com o crédito aprovado ou o processo em simulação', async () => {
+			for (const etapa of ['ANALISE_CREDITO', 'SIMULACAO'] as const) {
+				const { negociacao } = await negociacaoDele()
+				await criarProcesso({ negociacaoId: negociacao.id, etapa, abertoPor: CORRESPONDENTE_ID })
+				expect((await ler(negociacao.id)).acoes).toEqual(['CADASTRAR_SIMULACAO'])
+			}
+		})
+
+		it('não depois do aceite, nem sem processo', async () => {
+			const { negociacao: semProcesso } = await negociacaoDele()
+			expect((await ler(semProcesso.id)).acoes).toEqual([])
+			// Nos documentos recebidos, a simulação espera a análise de crédito (task 65).
+			for (const etapa of [
+				'DOCUMENTOS_RECEBIDOS',
+				'AGUARDANDO_ASSINATURA',
+				'DOCUMENTACAO_ENVIADA',
+				'EM_ANALISE',
+				'INCONFORME',
+			] as const) {
+				const { negociacao } = await negociacaoDele()
+				await criarProcesso({ negociacaoId: negociacao.id, etapa, abertoPor: CORRESPONDENTE_ID })
+				expect((await ler(negociacao.id)).acoes).toEqual([])
+			}
+			const { negociacao: conforme } = await negociacaoDele()
+			await criarProcesso({
+				negociacaoId: conforme.id,
+				etapa: 'CONFORME',
+				encerradoEm: new Date(),
+				abertoPor: CORRESPONDENTE_ID,
+			})
+			expect((await ler(conforme.id)).acoes).toEqual([])
+		})
+
+		/**
+		 * Task 65: o crédito não aprovado encerra o processo, mas segue no painel para o corretor ler o
+		 * resultado e a condição; não oferece simulação.
+		 */
+		it('o crédito não aprovado fica no painel, com a condição, e sem simulação', async () => {
+			const { negociacao } = await negociacaoDele()
+			await criarProcesso({
+				negociacaoId: negociacao.id,
+				etapa: 'CREDITO_NAO_APROVADO',
+				encerradoEm: new Date(),
+				creditoResultado: 'CONDICIONADO',
+				creditoCondicao: 'Entrada mínima de R$ 20 mil',
+				creditoEm: new Date(),
+				creditoPor: CORRESPONDENTE_ID,
+				abertoPor: CORRESPONDENTE_ID,
+			})
+			const lida = await ler(negociacao.id)
+			expect(lida.acoes).toEqual([])
+			expect(lida.negociacao.situacao).toBe('CREDITO_NAO_APROVADO')
+			expect(lida.financiamento).toMatchObject({
+				etapa: 'CREDITO_NAO_APROVADO',
+				credito: { resultado: 'CONDICIONADO', condicao: 'Entrada mínima de R$ 20 mil' },
+			})
+			expect(lida.financiamento?.credito?.por).toEqual(expect.any(String))
+		})
+
+		/**
+		 * Review da #192: a situação (a régua da A05, `NEGOCIACOES`) desempata pelo id, como a etiqueta do
+		 * crédito na carteira; os processos gravados em ordens opostas pegam o sem desempate. O painel do
+		 * financiamento (`financiamento.etapa`) lê o mesmo processo (segundo review da #192): sem o desempate,
+		 * o painel e a situação podiam contar processos diferentes.
+		 */
+		it('dois processos que contam no mesmo instante: a situação e o painel são os do de maior id', async () => {
+			const criadoEm = new Date(Date.now() - 60_000)
+			const lidos = async (processos: [string, 'CREDITO_NAO_APROVADO' | 'DOCUMENTOS_RECEBIDOS'][]) => {
+				const { negociacao } = await negociacaoDele(`Cliente ${processos[0]?.[0]}`)
+				for (const [id, etapa] of processos)
+					await criarProcesso({
+						id,
+						negociacaoId: negociacao.id,
+						etapa,
+						criadoEm,
+						encerradoEm: etapa === 'CREDITO_NAO_APROVADO' ? criadoEm : null,
+						abertoPor: CORRESPONDENTE_ID,
+					})
+				const lida = await ler(negociacao.id)
+				return { situacao: lida.negociacao.situacao, etapa: lida.financiamento?.etapa }
+			}
+			expect(
+				await lidos([
+					['ffffffff-ffff-4fff-bfff-fffffffffff1', 'CREDITO_NAO_APROVADO'],
+					['00000000-0000-4000-8000-000000000001', 'DOCUMENTOS_RECEBIDOS'],
+				]),
+			).toEqual({ situacao: 'CREDITO_NAO_APROVADO', etapa: 'CREDITO_NAO_APROVADO' })
+			expect(
+				await lidos([
+					['00000000-0000-4000-8000-000000000002', 'CREDITO_NAO_APROVADO'],
+					['ffffffff-ffff-4fff-bfff-fffffffffff2', 'DOCUMENTOS_RECEBIDOS'],
+				]),
+			).toEqual({ situacao: 'DOCUMENTOS', etapa: 'DOCUMENTOS_RECEBIDOS' })
+		})
+
+		/**
+		 * Review da #185: depois do não aprovado, a sinalização abre um processo novo na mesma negociação,
+		 * e o painel e a situação passam a ser os dele — o encerrado sai da leitura.
+		 */
+		it('o processo novo depois do não aprovado toma o painel e a situação', async () => {
+			const { negociacao } = await negociacaoDele()
+			await criarProcesso({
+				negociacaoId: negociacao.id,
+				etapa: 'CREDITO_NAO_APROVADO',
+				encerradoEm: new Date(),
+				creditoResultado: 'RECUSADO',
+				creditoEm: new Date(),
+				creditoPor: CORRESPONDENTE_ID,
+				abertoPor: CORRESPONDENTE_ID,
+				criadoEm: new Date(Date.now() - 60_000),
+			})
+			const novo = await criarProcesso({ negociacaoId: negociacao.id, abertoPor: CORRESPONDENTE_ID })
+			const lida = await ler(negociacao.id)
+			expect(lida.financiamento).toMatchObject({
+				processoId: novo.id,
+				etapa: 'DOCUMENTOS_RECEBIDOS',
+				credito: null,
+			})
+			expect(lida.negociacao.situacao).toBe('DOCUMENTOS')
+		})
+
+		/**
+		 * Review da #185: o crédito aprovado espera a simulação, e a A05 o punha em "Financiamento". É a
+		 * aba "Simulação" da A07, que junta as duas etapas que aceitam simulação.
+		 */
+		it('o crédito aprovado é a situação "Simulação"', async () => {
+			const { negociacao } = await negociacaoDele()
+			await criarProcesso({
+				negociacaoId: negociacao.id,
+				etapa: 'ANALISE_CREDITO',
+				abertoPor: CORRESPONDENTE_ID,
+			})
+			expect((await ler(negociacao.id)).negociacao.situacao).toBe('SIMULACAO')
+		})
+
+		/** O `RegistrarSimulacao` recusa com `NEGOCIACAO_ENCERRADA`: a leitura não oferece o que vai falhar. */
+		it('não com a negociação encerrada, mesmo que o processo tenha ficado para trás', async () => {
+			const { negociacao } = await negociacaoDele()
+			await criarProcesso({ negociacaoId: negociacao.id, etapa: 'SIMULACAO', abertoPor: CORRESPONDENTE_ID })
+			await db
+				.update(negociacaoTabela)
+				.set({ etapa: 'IMOVEL_ENTREGUE' })
+				.where(eq(negociacaoTabela.id, negociacao.id))
+			expect((await ler(negociacao.id)).acoes).toEqual([])
 		})
 	})
 
@@ -408,7 +618,7 @@ describe('hub · B08 negociação do corretor', () => {
 
 		const { pendencia } = await ler(negociacao.id)
 
-		expect(pendencia?.texto).toBe('RG e CPF: Foto cortada.')
+		expect(pendencia?.texto).toBe('Documento de identidade (RG, CPF ou carteira de motorista): Foto cortada.')
 	})
 
 	/** Fora da negociação ativa não há onde reanexar: o devolvido do onboarding não é pendência dela. */
@@ -445,7 +655,9 @@ describe('hub · B08 negociação do corretor', () => {
 			usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR },
 		}
 
-		expect((await ler(ativa.id)).pendencia?.texto).toBe('RG e CPF: Foto cortada.')
+		expect((await ler(ativa.id)).pendencia?.texto).toBe(
+			'Documento de identidade (RG, CPF ou carteira de motorista): Foto cortada.',
+		)
 		expect((await ler(antiga.id, corretorAntigo)).pendencia).toBeNull()
 	})
 

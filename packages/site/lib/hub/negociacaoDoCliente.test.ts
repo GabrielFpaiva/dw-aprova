@@ -71,10 +71,13 @@ describe('destinoDepoisDoInteresse', () => {
 })
 
 describe('mensagemDeAbrirNegociacao (B10)', () => {
-	/** Anexo B, item 22: o erro vinha por `window.alert`, e o FALHOU mandava "ver em Leads", onde ele não está. */
-	it('cada recusa tem o seu texto, sem mandar a Leads', () => {
+	/**
+	 * Anexo B, item 22: o erro vinha por `window.alert`, e o FALHOU mandava "ver em Leads", onde ele não
+	 * estava. Desde a task 58 a recusa é só do lead não liberado, que está em Meus leads.
+	 */
+	it('cada recusa tem o seu texto; a do lead não liberado manda a Meus leads', () => {
 		expect(mensagemDeAbrirNegociacao(new ErroDaApi(409, 'CREDITO_NAO_LIBERADO'))).toBe(
-			'O crédito deste cliente ainda não foi liberado. A negociação abre depois da liberação.',
+			'O lead deste cliente ainda não foi liberado. A negociação abre depois da liberação, em Meus leads.',
 		)
 		expect(mensagemDeAbrirNegociacao(new ErroDaApi(409, 'UNIDADE_JA_EM_NEGOCIACAO'))).toBe(
 			'Essa unidade acabou de sair do estoque. Escolha outra.',

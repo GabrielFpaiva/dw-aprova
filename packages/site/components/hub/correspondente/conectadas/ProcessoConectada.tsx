@@ -1,9 +1,9 @@
 'use client'
 
-import { Landmark } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useSearchParams } from 'next/navigation'
 import { useCallback, useState } from 'react'
+import { comAnotacoes } from '@/lib/hub/anotacao'
 import { chamarApi, ErroDaApi } from '@/lib/hub/api'
 import {
 	corpoDoEnvio,
@@ -17,10 +17,14 @@ import {
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { data, diaMes, diasNaEtapa, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { useAcao } from '@/lib/hub/useAcao'
+import { ETAPA_ADICIONADA, useAdicionarEtapa } from '@/lib/hub/useAdicionarEtapa'
+import { useAnaliseDeCredito } from '@/lib/hub/useAnaliseDeCredito'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
-import { NOME_DO_DOCUMENTO } from '../../dono/conectadas/documentos'
+import { DialogoDeAnaliseDeCredito } from '../../DialogoDeAnaliseDeCredito'
+import { DialogoDeAnotacao } from '../../DialogoDeAnotacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
-import { ETAPA_BANCARIA, rotuloNoCabecalho } from '../../etapas'
+import { etapaBancaria, rotuloNoCabecalho } from '../../etapas'
+import { NOME_DO_DOCUMENTO } from '../../gerente/conectadas/documentos'
 import { DialogoDeEnvio } from '../DialogoDeEnvio'
 import { type AbaDoProcesso, Processo } from '../Processo'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
@@ -34,6 +38,7 @@ import {
 
 const TITULO_DA_ETAPA: Record<ProcessoLido['etapas'][number]['etapa'], string> = {
 	DOCUMENTOS_RECEBIDOS: 'Documentos recebidos',
+	ANALISE_CREDITO: 'Análise de crédito',
 	SIMULACAO: 'Simulação',
 	AGUARDANDO_ASSINATURA: 'Aguardando assinatura',
 	DOCUMENTACAO_ENVIADA: 'Documentação enviada',
@@ -76,12 +81,18 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	const [envio, setEnvio] = useState<EnvioDigitado | null>(null)
 	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
 	const semAviso = useCallback(() => setAviso(null), [])
+	/** O "Adicionar etapa" (task 67) escreve na negociação do processo e relê a C02 antes de fechar. */
+	const adicionarEtapa = useAdicionarEtapa(
+		leitura.estado === 'pronta' ? (leitura.dados.negociacaoId ?? null) : null,
+		leitura.recarregar,
+	)
+	/** A análise de crédito (task 65): o POST relê a C02 antes de fechar o diálogo. */
+	const analise = useAnaliseDeCredito(id, leitura.recarregar)
 	const base = `/dwhub/financiamentos/${id}`
 	const navbar = {
 		ativa: 'financiamentos' as const,
 		iniciais,
 		...NAVBAR_DO_CORRESPONDENTE,
-		acao: { rotulo: 'Registrar conformidade', icone: Landmark },
 	}
 	if (leitura.estado !== 'pronta')
 		return (
@@ -95,7 +106,7 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	const l = leitura.dados
 	const agora = new Date()
 	const complemento = complementosDasEtapas(l, agora)
-	const etapa = rotuloNoCabecalho(l.processo.etapa, ETAPA_BANCARIA[l.processo.etapa])
+	const etapa = rotuloNoCabecalho(l.processo.etapa, etapaBancaria(l.processo.etapa))
 
 	async function agir(qual: 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR') {
 		if (andamento.ocupada) return
@@ -148,6 +159,11 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	 */
 	const envioAberto = envio && l.acoes.includes('REGISTRAR_ENVIO') ? envio : null
 
+	/** Só com a API que já manda a negociação e diz que ela recebe anotação; o diálogo some com a ação. */
+	const podeAnotar = Boolean(l.negociacaoId && l.podeAnotar)
+	/** A ação vem da API; se a releitura a tirar (outra pessoa registrou), o diálogo some com ela. */
+	const podeAnalisar = l.acoes.includes('REGISTRAR_ANALISE_DE_CREDITO')
+
 	const mudarEnvio = (campo: 'protocolo' | 'data', valor: string) => {
 		if (!envio) return
 		andamento.limparErro()
@@ -170,17 +186,32 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 					dados: dadosDoProcesso(l.processo),
 				}}
 				acoes={l.acoes}
+				financeiro={l.financeiro ?? null}
 				contagem={l.contagem}
 				abaAtiva={aba}
 				aoTrocarAba={setAba}
-				etapas={l.etapas.map(e => ({
-					titulo: TITULO_DA_ETAPA[e.etapa],
-					detalhe:
-						[e.em ? diaMes(e.em) : null, e.estado === 'futuro' ? null : complemento[e.etapa]]
-							.filter(Boolean)
-							.join(' · ') || '—',
-					estado: e.estado,
-				}))}
+				etapas={comAnotacoes(
+					l.etapas.map(e => ({
+						passo: {
+							titulo: TITULO_DA_ETAPA[e.etapa],
+							detalhe:
+								[e.em ? diaMes(e.em) : null, e.estado === 'futuro' ? null : complemento[e.etapa]]
+									.filter(Boolean)
+									.join(' · ') || '—',
+							estado: e.estado,
+						},
+						em: e.em,
+					})),
+					l.anotacoes,
+				)}
+				aoAdicionarEtapa={
+					podeAnotar && !andamento.ocupada
+						? () => {
+								andamento.limparErro()
+								adicionarEtapa.abrir()
+							}
+						: undefined
+				}
 				retornos={l.retornos.map(r => ({
 					id: r.id,
 					tipo: r.tipo,
@@ -206,9 +237,46 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 				}}
 				aoAgir={agir}
 				ocupada={andamento.ocupada as 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR' | null}
+				aoRegistrarCredito={
+					podeAnalisar && !andamento.ocupada
+						? () => {
+								andamento.limparErro()
+								analise.abrir()
+							}
+						: undefined
+				}
 			/>
 			<AnimatePresence>
-				{envioAberto ? (
+				{analise.aberto && podeAnalisar ? (
+					<DialogoDeAnaliseDeCredito
+						key="analise"
+						subtitulo={`${l.processo.cliente} · ${l.processo.unidade}`}
+						resultado={analise.resultado}
+						condicao={analise.condicao}
+						salvando={analise.salvando}
+						erro={analise.erro}
+						aoEscolher={analise.escolher}
+						aoMudarCondicao={analise.mudarCondicao}
+						aoCancelar={analise.fechar}
+						aoSalvar={async () => {
+							const texto = await analise.salvar()
+							if (texto) setAviso({ texto, chave: Date.now() })
+						}}
+					/>
+				) : adicionarEtapa.aberto && podeAnotar ? (
+					<DialogoDeAnotacao
+						key="anotacao"
+						subtitulo={`${l.processo.cliente} · ${l.processo.unidade}`}
+						texto={adicionarEtapa.texto}
+						salvando={adicionarEtapa.salvando}
+						erro={adicionarEtapa.erro}
+						aoMudarTexto={adicionarEtapa.mudarTexto}
+						aoCancelar={adicionarEtapa.fechar}
+						aoSalvar={async texto => {
+							if (await adicionarEtapa.salvar(texto)) setAviso({ texto: ETAPA_ADICIONADA, chave: Date.now() })
+						}}
+					/>
+				) : envioAberto ? (
 					<DialogoDeEnvio
 						key="envio"
 						protocolo={envioAberto.protocolo}
@@ -225,7 +293,10 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 						aoSalvar={registrarEnvio}
 					/>
 				) : (
-					<ErroFlutuante key="erro" texto={andamento.erro} />
+					<ErroFlutuante
+						key="erro"
+						texto={andamento.erro ?? adicionarEtapa.erroForaDoDialogo ?? analise.erroForaDoDialogo}
+					/>
 				)}
 			</AnimatePresence>
 			<AvisoFlutuante texto={aviso?.texto ?? null} chave={aviso?.chave} aoSumir={semAviso} />

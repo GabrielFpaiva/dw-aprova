@@ -1,5 +1,11 @@
+import { FinanceiroOutput } from '@financeiro/usecases/schemas'
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
-import { LeiturasDoHub, PASSOS_DA_JORNADA, SITUACOES_DA_NEGOCIACAO } from '@hub/repositories'
+import {
+	ACOES_DA_NEGOCIACAO_DO_GERENTE,
+	LeiturasDoHub,
+	PASSOS_DA_JORNADA,
+	SITUACOES_DA_NEGOCIACAO,
+} from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { etapaNegociacao, etapaProcesso } from '@shared/db/drizzle/schema'
 import { BaseError } from '@shared/types/BaseError'
@@ -16,6 +22,23 @@ const NegociacaoLidaSchema = z.object({
 	valor: z.string(),
 	atualizadoEm: z.date(),
 	situacao: z.enum(SITUACOES_DA_NEGOCIACAO),
+})
+
+/** Uma etapa personalizada da linha do tempo (task 67); a C02 lê a mesma forma. */
+export const AnotacaoLidaSchema = z.object({
+	id: z.string(),
+	texto: z.string(),
+	em: z.date(),
+	autor: z.string(),
+	papel: z.string(),
+})
+
+/** A análise de crédito registrada (task 65); a C02 lê a mesma forma. */
+export const CreditoLidoSchema = z.object({
+	resultado: z.enum(['APROVADO_30', 'APROVADO_25', 'RECUSADO', 'CONDICIONADO']),
+	condicao: z.string().nullable(),
+	em: z.date(),
+	por: z.string(),
 })
 
 export const DetalheDaNegociacaoInputSchema = z.object({ id: z.uuid() })
@@ -60,6 +83,8 @@ export const DetalheDaNegociacaoOutputSchema = z.object({
 				})
 				.nullable(),
 			inconformidade: z.object({ retornoId: z.string(), texto: z.string(), criadaEm: z.date() }).nullable(),
+			/** A análise de crédito (task 65): o resultado que o corretor lê no painel. */
+			credito: CreditoLidoSchema.nullable(),
 		})
 		.nullable(),
 	/** Os tipos obrigatórios que faltam para a "documentação anexada"; vazio, pode sinalizar. */
@@ -72,23 +97,50 @@ export const DetalheDaNegociacaoOutputSchema = z.object({
 			texto: z.string(),
 		})
 		.nullable(),
+	/** As anotações da linha do tempo (task 67), da mais antiga para a mais nova. */
+	anotacoes: z.array(AnotacaoLidaSchema),
+	/** O pós-conformidade (task 68) para o painel "Financeiro" (task 69); null antes da conformidade. */
+	financeiro: FinanceiroOutput.nullable(),
 })
 
 /**
- * A06 · Negociação, na visão do Dono (D06), e as abas Negociação e Financiamento do cliente (D05):
+ * A venda congelada no contrato (task 70): o VGV e a comissão, em texto decimal com duas casas. A
+ * comissão e o percentual são nulos quando a G05 não tinha percentual na assinatura.
+ */
+export const VendaLidaSchema = z.object({
+	vgv: z.string(),
+	contratoAssinadoEm: z.date(),
+	comissaoPercentual: z.string().nullable(),
+	comissao: z.string().nullable(),
+})
+
+/**
+ * A A06 do Gerente: a leitura comum, mais as ações que são dele — a análise de crédito (task 65) e a
+ * próxima etapa do financeiro (task 69) — e a venda com a comissão (task 70), que só ele lê por aqui.
+ */
+export const NegociacaoDoGerenteOutputSchema = DetalheDaNegociacaoOutputSchema.extend({
+	acoes: z.array(z.enum(ACOES_DA_NEGOCIACAO_DO_GERENTE)),
+	/** Nula antes do contrato, e no contrato de antes da 0057 sem evento de auditoria. */
+	venda: VendaLidaSchema.nullable(),
+})
+
+/**
+ * A06 · Negociação, na visão do Gerente (D06), e as abas Negociação e Financiamento do cliente (D05):
  * só leitura, de qualquer carteira. Traz o que a B08 traz — o financiamento, a pendência com o
- * corretor, o que falta para a documentação — menos o telefone: o Dono vê, não opera (decisão 11).
+ * corretor, o que falta para a documentação — menos o telefone: o Gerente vê, não opera (decisão 11).
+ * A exceção é a análise de crédito (task 65), que é dele: `acoes` a oferece com o processo nos
+ * documentos recebidos.
  */
 @injectable()
 export class DetalheDaNegociacao extends Handler<
 	typeof DetalheDaNegociacaoInputSchema,
-	typeof DetalheDaNegociacaoOutputSchema
+	typeof NegociacaoDoGerenteOutputSchema
 > {
 	readonly name = 'hub_detalhe_da_negociacao'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.DONO] as const
+	override readonly papeis = [Papel.GERENTE] as const
 	readonly inputSchema = DetalheDaNegociacaoInputSchema
-	readonly outputSchema = DetalheDaNegociacaoOutputSchema
+	readonly outputSchema = NegociacaoDoGerenteOutputSchema
 
 	constructor(private readonly leituras: LeiturasDoHub) {
 		super()

@@ -6,12 +6,39 @@ import { BaseError } from '@shared/types/BaseError'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { and, desc, eq, notInArray, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
-import { ProcessoCaixa } from '../entities'
-import { ETAPAS_ENCERRADAS_PROCESSO, type EtapaProcesso } from '../enums'
+import { ProcessoCaixa, type ProcessoCaixaProps } from '../entities'
+import { ETAPAS_ENCERRADAS_PROCESSO, type EtapaProcesso, type ResultadoAnaliseCredito } from '../enums'
 import { type FiltroProcessos, ProcessoCaixaRepository } from './ProcessoCaixaRepository'
 
-const entidade = (p: typeof tabela.$inferSelect) =>
-	ProcessoCaixa.restore({ ...p, etapa: p.etapa as EtapaProcesso })
+const entidade = ({
+	creditoResultado,
+	creditoCondicao,
+	creditoEm,
+	creditoPor,
+	...p
+}: typeof tabela.$inferSelect) =>
+	ProcessoCaixa.restore({
+		...p,
+		etapa: p.etapa as EtapaProcesso,
+		// As quatro andam juntas (`processo_caixa_credito_check`); o `restore` confere o resto.
+		credito:
+			creditoResultado && creditoEm && creditoPor
+				? {
+						resultado: creditoResultado as ResultadoAnaliseCredito,
+						condicao: creditoCondicao,
+						em: creditoEm,
+						por: creditoPor,
+					}
+				: null,
+	})
+
+/** As colunas do crédito, nulas até a análise. */
+const colunasDoCredito = (c: ProcessoCaixaProps['credito']) => ({
+	creditoResultado: c?.resultado ?? null,
+	creditoCondicao: c?.condicao ?? null,
+	creditoEm: c?.em ?? null,
+	creditoPor: c?.por ?? null,
+})
 @injectable()
 export class DrizzleProcessoCaixaRepository extends ProcessoCaixaRepository {
 	async findById(id: string, tx?: Transaction) {
@@ -63,11 +90,11 @@ export class DrizzleProcessoCaixaRepository extends ProcessoCaixaRepository {
 		return rows.map(r => entidade(r.processo))
 	}
 	async salvar(p: ProcessoCaixa, tx?: Transaction) {
-		const props = p.toProps()
+		const { credito, ...props } = p.toProps()
 		try {
 			await (tx ?? db)
 				.insert(tabela)
-				.values(props)
+				.values({ ...props, ...colunasDoCredito(credito) })
 				.onConflictDoUpdate({
 					target: tabela.id,
 					set: {
@@ -76,6 +103,7 @@ export class DrizzleProcessoCaixaRepository extends ProcessoCaixaRepository {
 						enviadoEm: props.enviadoEm,
 						atualizadoEm: props.atualizadoEm,
 						encerradoEm: props.encerradoEm,
+						...colunasDoCredito(credito),
 					},
 				})
 		} catch (erro) {

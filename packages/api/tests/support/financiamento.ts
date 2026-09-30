@@ -1,7 +1,11 @@
 import { Unidade } from '@estoque/entities'
 import { INSTANCE_REGISTRY as ESTOQUE } from '@estoque/registry'
 import { UnidadeRepository } from '@estoque/repositories'
+import { INSTANCE_REGISTRY as FINANCEIRO } from '@financeiro/registry'
+import type { ProcessoCaixa } from '@financiamento/entities'
+import { ResultadoAnaliseCredito } from '@financiamento/enums'
 import { INSTANCE_REGISTRY as FINANCIAMENTO } from '@financiamento/registry'
+import { INSTANCE_REGISTRY as FOLLOWUP } from '@followup/registry'
 import { Interesse } from '@interesse/entities'
 import { DrizzleInteresseRepository } from '@interesse/repositories'
 import { Negociacao } from '@negociacao/entities'
@@ -30,8 +34,8 @@ export const correspondente = {
 	usuario: { id: OUTRO_CORRETOR, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
 }
 export const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
-/** Hub sem admin: o Dono vê, não opera (decisão 11). Fica para as leituras (ObterProcesso/ListarProcessos). */
-export const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+/** Hub sem admin: o Gerente vê, não opera (decisão 11). Fica para as leituras (ObterProcesso/ListarProcessos). */
+export const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 /**
  * Uma simulação completa, como o correspondente salva depois de conferir a leitura do PDF. Valores
  * inventados: nada aqui vem do PDF real da reunião (spec da simulação por PDF, §11).
@@ -72,6 +76,14 @@ export const valores = {
 	},
 }
 
+/**
+ * A análise de crédito aprovada (task 65), direto na entidade: a simulação espera por ela. Quem testa
+ * o fluxo pelos usecases chama o `RegistrarAnaliseDeCredito`.
+ */
+export function aprovarCredito(p: ProcessoCaixa, por: string = OUTRO_CORRETOR): void {
+	p.registrarAnaliseDeCredito(ResultadoAnaliseCredito.APROVADO_30, null, por)
+}
+
 /** O PDF de uma simulação do processo, na chave que `IniciarPdfDaSimulacao` daria. */
 export const pdfDoProcesso = (processoId: string, arquivoId: string = crypto.randomUUID()) => ({
 	chave: `simulacao/${processoId}/${arquivoId}.pdf`,
@@ -105,7 +117,15 @@ export function simulacaoComPdf(bed: TestBed, processoId: string) {
 
 export async function prepararFinanciamento(mode: TestMode = 'integration') {
 	const bed = await TestBed.create(mode, {
-		registries: [SHARED_REGISTRY, STORAGE_EM_MEMORIA, FINANCIAMENTO, NEGOCIACAO, ESTOQUE],
+		registries: [
+			SHARED_REGISTRY,
+			STORAGE_EM_MEMORIA,
+			FINANCIAMENTO,
+			FINANCEIRO,
+			FOLLOWUP,
+			NEGOCIACAO,
+			ESTOQUE,
+		],
 		tables: TABELAS,
 	})
 	await bed.reset()

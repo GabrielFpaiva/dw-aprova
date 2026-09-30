@@ -1,1 +1,2 @@
-export * from './analisarCredito'
+export * from './filaDoGerente'
+export * from './OrigemComercial'

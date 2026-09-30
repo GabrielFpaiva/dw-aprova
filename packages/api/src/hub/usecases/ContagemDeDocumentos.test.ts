@@ -24,14 +24,14 @@ import {
 import { DetalheDoCliente } from './DetalheDoCliente'
 import { NegociacaoDoCorretor } from './NegociacaoDoCorretor'
 
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const em = (dia: number) => new Date(Date.UTC(2026, 8, dia, 13))
 
 /**
  * Task 54: "a contagem de documentos não bate com os recebidos". O número da aba Documentos da B16
  * e da B08 tem de ser o tamanho da lista que a aba mostra (a B09 embutida), para quem está lendo:
- * o Dono vê tudo, o corretor não vê o documento de uma negociação anterior quando a atual tem vaga
+ * o Gerente vê tudo, o corretor não vê o documento de uma negociação anterior quando a atual tem vaga
  * do tipo.
  */
 describe('hub · a contagem da aba Documentos é a lista da B09', () => {
@@ -57,7 +57,7 @@ describe('hub · a contagem da aba Documentos é a lista da B09', () => {
 	afterAll(() => bed.destroy())
 
 	/** Quantos documentos a B09 mostra a quem lê: as vagas com documento e os de fora delas. */
-	async function naLista(clienteId: string, quem: typeof dono | typeof corretor) {
+	async function naLista(clienteId: string, quem: typeof gerente | typeof corretor) {
 		const b09 = await bed
 			.resolve<ListarDocumentosDoCliente>(ListarDocumentosDoCliente)
 			.execute({ id: clienteId }, quem)
@@ -129,11 +129,11 @@ describe('hub · a contagem da aba Documentos é a lista da B09', () => {
 		return { ana, n }
 	}
 
-	it('o Dono, na B16, conta o que a lista dele mostra', async () => {
+	it('o Gerente, na B16, conta o que a lista dele mostra', async () => {
 		const { ana } = await semear()
 
-		const lista = await naLista(ana.id, dono)
-		const b16 = await bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id: ana.id }, dono)
+		const lista = await naLista(ana.id, gerente)
+		const b16 = await bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id: ana.id }, gerente)
 
 		// as sete vagas cheias, o terceiro contracheque do onboarding e o RG da negociação anterior
 		expect(lista).toBe(9)

@@ -1,5 +1,6 @@
 export * from './auditoria'
 export * from './credito'
+export * from './equipe'
 export * from './hub'
 export * from './semear'
 export * from './TestBed'

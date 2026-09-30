@@ -23,6 +23,9 @@ O repositório está linkado ao projeto de produção (`supabase link`), o que g
 - Bucket `documentos` **privado**, aceitando PDF, JPEG, PNG e HEIC. O limite de tamanho é o
   da `G05` (migration `0031`): em 24/09 estava em 10 MiB
 - Bucket `copias-titular` **privado**, 50 MiB, para a cópia dos dados do titular (LGPD)
+- Bucket `empreendimentos` **público**, só PNG e JPEG, com o limite da `G05`: as fotos do
+  empreendimento (task 74). Criado pela migration `0047`, que se aplica à mão como toda migration
+  de produção. Nunca listado: não se cria policy de `select` em `storage.objects` para ele
 - TOTP habilitado para inscrição e verificação
 - Confirmação de e-mail exigida no cadastro
 - **Cadastro público desligado.** O Hub só tem perfil interno, que entra por convite, então
@@ -49,6 +52,7 @@ de deploy.
 | `SUPABASE_SERVICE_ROLE_KEY` | chave local do CLI | service role do projeto — **só no servidor** |
 | `SUPABASE_BUCKET_DOCUMENTOS` | `documentos` | `documentos` |
 | `SUPABASE_BUCKET_COPIAS` | `copias-titular` | `copias-titular` (o código usa esse nome se a variável faltar) |
+| `SUPABASE_BUCKET_EMPREENDIMENTOS` | `empreendimentos` | `empreendimentos` (o código usa esse nome se a variável faltar; a migration `0047` cria com esse nome) |
 | `AUTH_JWKS_URL` | vazio | `https://bdvpuehruuycahqejnps.supabase.co/auth/v1/.well-known/jwks.json` |
 | `AUTH_JWT_SECRET` | segredo que o `supabase start` imprime | não usar; a JWKS tem precedência |
 | `CORS_ORIGINS` | `http://localhost:3000` | domínio do site e do Hub |
@@ -204,7 +208,9 @@ está em `packages/api/src/shared/db/drizzle/migrations`.
 O bucket é a exceção conhecida a essa regra. Bucket vive no schema `storage`, que é do
 Supabase e o Drizzle não gerencia — no local ele é declarado em `supabase/config.toml`, e em
 produção foi criado uma vez pela API do projeto. Se algum dia aparecer um segundo bucket,
-ele precisa ser criado nos dois lugares.
+ele precisa ser criado nos dois lugares. O `empreendimentos` (task 74) já nasce assim: declarado no
+`config.toml` e criado em produção pela migration `0047`, guardada por `to_regclass('storage.buckets')`
+como a `0011`.
 
 ## Pendências
 

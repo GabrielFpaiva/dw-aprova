@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import type { BuscaGlobalLida, EstadoDaBusca } from '@/lib/hub/buscaGlobal'
 import type { BuscarNaNavbar } from './BuscaGlobal'
-import { AREAS_DO_CORRETOR, AREAS_DO_DONO, Navbar, type NavbarProps } from './Navbar'
+import { AREAS_DO_CORRETOR, AREAS_DO_GERENTE, Navbar, type NavbarProps } from './Navbar'
 import './catalogo.css'
 
 /**
@@ -80,12 +80,12 @@ export default meta
 
 type Story = StoryObj<typeof Quadro>
 
-/** O Dono acha tudo: clientes, negociações e processos. */
-export const DoDono: Story = {
+/** O Gerente acha tudo: clientes, negociações e processos. */
+export const DoGerente: Story = {
 	args: {
 		iniciais: 'GF',
-		areas: AREAS_DO_DONO,
-		buscaGlobal: { papel: 'DONO', buscar: buscarFixo, inicial: pronto(RESULTADO) },
+		areas: AREAS_DO_GERENTE,
+		buscaGlobal: { papel: 'GERENTE', buscar: buscarFixo, inicial: pronto(RESULTADO) },
 	},
 }
 

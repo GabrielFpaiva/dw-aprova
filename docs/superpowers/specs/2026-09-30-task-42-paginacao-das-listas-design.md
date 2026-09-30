@@ -128,7 +128,7 @@ Sem migration, sem auditoria nova (as leituras são `somente-leitura`), sem noti
   - teste unitário da função pura que monta o texto e o estado dos botões
     (`lib/hub/paginacao.ts`: primeira, meio, última, página vazia, total menor que uma página);
   - story da `Paginacao` e da A03 com 132 clientes na página 2, medida pela régua
-    (`bun fidelity --group dono`, código 0);
+    (`bun fidelity --group gerente`, código 0);
   - E2E com `page.route`: A03 com 132 clientes, "Próxima" pede `?pagina=2`, o texto vira
     "Mostrando 51–100 de 132", e o Voltar do navegador volta à página 1. Trocar de aba volta à
     página 1.

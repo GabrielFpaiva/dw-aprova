@@ -67,6 +67,7 @@ describe('rotas das rotinas', () => {
 				'copiasExpiradas',
 				'copiasOrfas',
 				'falhas',
+				'followUpsAvisados',
 				'processosParados',
 				'pulados',
 				'resumos',
@@ -78,5 +79,12 @@ describe('rotas das rotinas', () => {
 		expect(Object.keys((await lembretes.json()) as object).sort()).toEqual(
 			['enviados', 'falhas', 'pulados'].sort(),
 		)
+	})
+
+	/** Task 58: o job `dw-reconsulta-de-credito` segue no pg_cron até sair à mão, e a rota o atende sem efeito. */
+	it('a reconsulta de crédito responde 200 com tudo zerado', async () => {
+		const reconsulta = await chamar('/rotinas/reconsulta-de-credito', { 'x-rotinas-token': TOKEN })
+		expect(reconsulta.status).toBe(200)
+		expect(await reconsulta.json()).toEqual({ resolvidas: 0, falhas: 0, semJornada: 0, semEfeito: 0 })
 	})
 })

@@ -14,7 +14,9 @@ test.describe('Tela 01 · Login', () => {
 		await expect(page.getByLabel('Senha')).toBeVisible()
 		await expect(page.getByRole('button', { name: /^Entrar$/ })).toBeVisible()
 		await expect(page.getByText('Esqueci minha senha')).toBeVisible()
-		await expect(page.getByText('Não tem acesso? Peça um convite ao Dono da sua imobiliária.')).toBeVisible()
+		await expect(
+			page.getByText('Não tem acesso? Peça um convite ao Gerente da sua imobiliária.'),
+		).toBeVisible()
 	})
 
 	test('valida formato de e-mail no client, sem chamar rede', async ({ page }) => {

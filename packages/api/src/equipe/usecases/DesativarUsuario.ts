@@ -5,6 +5,7 @@ import {
 	CarteiraDoCorretor,
 	ProcessosDoCorrespondente,
 	RedistribuicaoRepository,
+	TriagensDelegadas,
 	UsuarioRepository,
 } from '@equipe/repositories'
 import { Papel } from '@shared/auth'
@@ -37,25 +38,39 @@ export const DesativarUsuarioOutputSchema = z.object({
 /**
  * Recusa deixar a equipe sem quem a administre.
  *
- * A contagem trava as linhas antes de contar. Sem o lock, dois Donos saindo ao
+ * A contagem trava as linhas antes de contar. Sem o lock, dois Gerentes saindo ao
  * mesmo tempo leem "somos dois", os dois passam, e o sistema fica sem nenhum — ninguém para
  * convidar, trocar papel ou redistribuir, e sem caminho de volta pela própria API.
  *
  * Mora aqui, e é chamada também por `EditarPermissoes`, porque rebaixar o último
- * Dono produz exatamente o mesmo estado que desativá-lo. Duas cópias desta regra é
+ * Gerente produz exatamente o mesmo estado que desativá-lo. Duas cópias desta regra é
  * como uma delas acaba mais permissiva que a outra.
  */
-export async function garantirQueNaoEOUltimoDono(
+export async function garantirQueNaoEOUltimoGerente(
 	usuarios: UsuarioRepository,
 	alvo: Usuario,
 	transaction: Transaction,
 ): Promise<void> {
-	if (alvo.papel !== Papel.DONO || !alvo.ativo) return
+	if (alvo.papel !== Papel.GERENTE || !alvo.ativo) return
 
-	const ativos = await usuarios.travarDonosAtivos(transaction)
+	const ativos = await usuarios.travarGerentesAtivos(transaction)
 	if (ativos.length <= 1) {
-		throw new BaseError<ApplicationErrors>('ULTIMO_DONO')
+		throw new BaseError<ApplicationErrors>('ULTIMO_GERENTE')
 	}
+}
+
+/**
+ * A triagem de lead delegada ao correspondente que sai ou deixa de sê-lo volta ao Gerente (task 62), sem
+ * pedir destino: o Gerente a delega de novo na A02, se quiser. Mora aqui pelo mesmo motivo de
+ * `garantirQueNaoEOUltimoGerente`: `EditarPermissoes` produz o mesmo estado.
+ */
+export async function devolverTriagens(
+	triagens: TriagensDelegadas,
+	alvo: Usuario,
+	transaction: Transaction,
+): Promise<string[]> {
+	if (alvo.papel !== Papel.CORRESPONDENTE) return []
+	return triagens.devolverAoGerente(alvo.id.value, transaction)
 }
 
 @injectable()
@@ -65,7 +80,7 @@ export class DesativarUsuario extends Handler<
 > {
 	readonly name = 'desativar_usuario'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.DONO] as const
+	override readonly papeis = [Papel.GERENTE] as const
 	readonly inputSchema = DesativarUsuarioInputSchema
 	readonly outputSchema = DesativarUsuarioOutputSchema
 
@@ -74,6 +89,7 @@ export class DesativarUsuario extends Handler<
 		private readonly carteira: CarteiraDoCorretor,
 		private readonly processos: ProcessosDoCorrespondente,
 		private readonly redistribuicoes: RedistribuicaoRepository,
+		private readonly triagens: TriagensDelegadas,
 	) {
 		super()
 	}
@@ -107,13 +123,15 @@ export class DesativarUsuario extends Handler<
 			}
 
 			let levouPara: { destinoId: string; destinoNome: string; processoIds?: string[] } | null = null
+			let triagensDevolvidas: string[] = []
 			if (input.ativo) {
 				alvo.reativar()
 			} else {
-				await garantirQueNaoEOUltimoDono(this.usuarioRepository, alvo, transaction)
+				await garantirQueNaoEOUltimoGerente(this.usuarioRepository, alvo, transaction)
 				levouPara =
 					(await this.levarACarteira(alvo, input.destinoId, transaction)) ??
 					(await this.levarOsProcessos(alvo, input.destinoId, ctx, transaction))
+				triagensDevolvidas = await devolverTriagens(this.triagens, alvo, transaction)
 				alvo.desativar()
 			}
 
@@ -123,7 +141,11 @@ export class DesativarUsuario extends Handler<
 				entidade: 'usuario',
 				entidadeId: alvo.id.value,
 				clienteId: null,
-				dados: { ativo: alvo.ativo, ...levouPara },
+				dados: {
+					ativo: alvo.ativo,
+					...levouPara,
+					...(triagensDevolvidas.length > 0 ? { triagensDevolvidas } : {}),
+				},
 			})
 
 			return { id: alvo.id.value, ativo: alvo.ativo }

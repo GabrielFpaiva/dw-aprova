@@ -1,5 +1,15 @@
 import { sql } from 'drizzle-orm'
-import { check, index, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import {
+	check,
+	index,
+	numeric,
+	pgEnum,
+	pgTable,
+	text,
+	timestamp,
+	uniqueIndex,
+	uuid,
+} from 'drizzle-orm/pg-core'
 import { cliente } from './cliente'
 import { unidade } from './estoque'
 import { interesse } from './interesse'
@@ -50,6 +60,13 @@ const ETAPAS_ENCERRADAS_SQL = ETAPAS_ENCERRADAS.map(etapa => `'${etapa}'`).join(
  * regra de LGPD compara só esta data: mudar o prazo depois não mexe em quem já encerrou (spec
  * `2026-09-23-prazo-de-acesso-editavel-design.md`). O `CHECK` amarra as duas — encerrada sem
  * data de acesso seria acesso eterno ou nenhum, conforme quem lê.
+ *
+ * **A venda (task 70, migration 0057).** `contrato_assinado_em`, `vgv`, `comissao_percentual` e
+ * `comissao` são gravados juntos, uma vez, na assinatura do contrato: o VGV é o valor da unidade
+ * naquele instante e a comissão é VGV × o percentual da `G05` naquele instante (decisão 11 da
+ * supertask de 29/09). Mudar o preço da unidade ou o percentual depois não mexe aqui. Sem percentual
+ * definido, a venda fica sem comissão. O contrato de antes da 0057 sem evento de auditoria fica sem
+ * venda; a conta da comissão mora só na entidade (`comissaoDe`), e quem soma lê o gravado.
  */
 export const negociacao = pgTable(
 	'negociacao',
@@ -72,6 +89,10 @@ export const negociacao = pgTable(
 		encerradaEm: timestamp('encerrada_em', { withTimezone: true }),
 		acessoCorretorAte: timestamp('acesso_corretor_ate', { withTimezone: true }),
 		motivoEncerramento: text('motivo_encerramento'),
+		contratoAssinadoEm: timestamp('contrato_assinado_em', { withTimezone: true }),
+		vgv: numeric('vgv', { precision: 12, scale: 2 }),
+		comissaoPercentual: numeric('comissao_percentual', { precision: 5, scale: 2 }),
+		comissao: numeric('comissao', { precision: 12, scale: 2 }),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},
@@ -88,6 +109,20 @@ export const negociacao = pgTable(
 		check(
 			'negociacao_acesso_do_corretor_no_encerramento',
 			sql`(${table.encerradaEm} is null) = (${table.acessoCorretorAte} is null)`,
+		),
+		/** "Venda do mês" (task 73) é o contrato assinado no mês. */
+		index('negociacao_contrato_assinado_em_idx').on(table.contratoAssinadoEm),
+		check(
+			'negociacao_venda_inteira',
+			sql`(${table.contratoAssinadoEm} is null) = (${table.vgv} is null) and (${table.comissaoPercentual} is null) = (${table.comissao} is null) and (${table.comissaoPercentual} is null or ${table.vgv} is not null)`,
+		),
+		check(
+			'negociacao_venda_positiva',
+			sql`${table.vgv} > 0 and ${table.comissaoPercentual} > 0 and ${table.comissaoPercentual} <= 100 and ${table.comissao} >= 0`,
+		),
+		check(
+			'negociacao_venda_depois_do_contrato',
+			sql`${table.vgv} is null or ${table.etapa} in ('CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE', 'CANCELADA')`,
 		),
 	],
 ).enableRLS()

@@ -19,6 +19,7 @@ export const CLIENTE_ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
  * `cliente` e `usuario`.
  */
 export const TABELAS = [
+	'follow_up',
 	'evento_pedido_titular',
 	'pedido_titular',
 	'notificacao',
@@ -38,6 +39,7 @@ export const TABELAS = [
 	'redistribuicao',
 	'acesso_negado',
 	'convite',
+	'envio_de_lead',
 	'lead',
 	'jornada',
 	'consulta_serasa',
@@ -93,9 +95,9 @@ export async function semearCorretores(): Promise<void> {
 
 /**
  * A carteira completa do Hub: dois corretores (já em `semearCorretores()`), um
- * correspondente e um dono. Tasks depois desta precisam de alguém que revisa
+ * correspondente e um gerente. Tasks depois desta precisam de alguém que revisa
  * e baixa documento (`CORRESPONDENTE`) e de alguém que concede acesso de volta
- * (`DONO`), e nenhum dos dois existia em `semear.ts`.
+ * (`GERENTE`), e nenhum dos dois existia em `semear.ts`.
  *
  * Segue a mesma forma de `semearCorretores()` — inclusive o `on conflict do nothing` em
  * `auth.users`, que não é truncada entre testes.
@@ -126,7 +128,7 @@ export async function semearEquipeCompleta(): Promise<void> {
 			id: ADMIN_ID,
 			nome: 'Admin Geral de Teste',
 			email: 'admin@dwimoveisjp.com.br',
-			papel: Papel.DONO,
+			papel: Papel.GERENTE,
 		},
 	])
 }

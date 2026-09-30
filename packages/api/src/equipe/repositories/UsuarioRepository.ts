@@ -30,15 +30,15 @@ export abstract class UsuarioRepository {
 	/** Quem pode receber processo agora: correspondente, ativo e disponível. */
 	abstract findCorrespondentesDisponiveis(tx?: Transaction): Promise<Usuario[]>
 	/**
-	 * Os ids dos Donos ativos, com as linhas travadas até o fim da
+	 * Os ids dos Gerentes ativos, com as linhas travadas até o fim da
 	 * transação.
 	 *
 	 * Exige `tx` porque um lock fora de transação não dura nada. A contagem existe para
-	 * impedir que o último Dono seja desativado ou rebaixado, e contagem lida sem
-	 * lock mente: dois Donos saindo ao mesmo tempo leem "somos dois" e os dois
+	 * impedir que o último Gerente seja desativado ou rebaixado, e contagem lida sem
+	 * lock mente: dois Gerentes saindo ao mesmo tempo leem "somos dois" e os dois
 	 * passam, deixando o sistema sem ninguém que administre gente.
 	 */
-	abstract travarDonosAtivos(tx: Transaction): Promise<string[]>
+	abstract travarGerentesAtivos(tx: Transaction): Promise<string[]>
 	/**
 	 * O nome de cada id pedido, numa leitura só: a tela escreve "aprovado por Rodrigo Caldas", não o
 	 * id de quem decidiu. Quem não existe fica fora do mapa, e o chamador decide o que escrever.

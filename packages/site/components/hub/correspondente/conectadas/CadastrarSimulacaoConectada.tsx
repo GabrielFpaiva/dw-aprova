@@ -2,11 +2,11 @@
 
 import { Check } from 'lucide-react'
 import { useState } from 'react'
-import { chamarApi, ErroDaApi } from '@/lib/hub/api'
+import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { SIMULACAO_SALVA } from '@/lib/hub/avisosDeSucesso'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { data } from '@/lib/hub/formatar'
-import { navegar } from '@/lib/hub/navegacao'
+import { navegar, relerLeituras } from '@/lib/hub/navegacao'
 import {
 	type CamposLidos,
 	corpoDoFormulario,
@@ -18,30 +18,69 @@ import {
 	mensagemDoErroDoPdf,
 	obrigatoriosQueFaltaram,
 	rotuloDoCampo,
+	voltaDaSimulacaoDoCorretor,
 } from '@/lib/hub/simulacao'
 import { useAvisar } from '../../AvisoDoHub'
 import { EstadoDaTela } from '../../EstadoDaTela'
+import { AREAS_DO_CORRETOR } from '../../Navbar'
 import { type AbaDaSimulacao, CadastrarSimulacao, type EstadoDoAnexo } from '../CadastrarSimulacao'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
-import { resumoDaSimulacao, useProcessoDoCorrespondente } from './processo'
+import { caminhoDoProcesso, type ProcessoLido, resumoDaSimulacao } from './processo'
 
 const BYTES_POR_MB = 1024 * 1024
 const NAO_ENCONTRADO = 'Não encontrado no PDF. Preencha.'
 
 /**
- * C04 ligada à API, nos passos da spec da simulação por PDF (§3):
+ * O que a C04 lê, de quem simula. O correspondente lê a C02 inteira (`/hub/correspondente/processos/:id`);
+ * o corretor, o recorte dela que a C04 usa, mais a negociação para voltar à B08
+ * (`GET /hub/corretor/processos/:id/simulacao`, SimulacaoDoCorretorOutputSchema na API, task 66).
+ */
+type LeituraDaC04 = Pick<ProcessoLido, 'limiteDeArquivoMb' | 'simulacoes'> & {
+	processo: Pick<ProcessoLido['processo'], 'cliente' | 'unidade' | 'protocolo'> & { negociacaoId?: string }
+}
+
+/** A chave da leitura do corretor; a do correspondente é `caminhoDoProcesso`. */
+export const caminhoDaSimulacaoDoCorretor = (id: string) => `/hub/corretor/processos/${id}/simulacao`
+/**
+ * As leituras da tela à qual o corretor volta, relidas antes de ir: a B08 (também embutida na B16) e,
+ * voltando à B16, o detalhe do cliente.
+ */
+function leiturasDaVolta(negociacaoId: string, volta: string): string[] {
+	const cliente = volta.match(/^\/dwhub\/clientes\/([^/?]+)$/)?.[1]
+	return [`/hub/corretor/negociacoes/${negociacaoId}`, ...(cliente ? [`/hub/admin/clientes/${cliente}`] : [])]
+}
+
+/**
+ * C04 ligada à API, nos passos da spec da simulação por PDF (§3), pelo correspondente ou, desde a task
+ * 66 (decisão 8 da reunião de 29/09), pelo corretor na carteira dele. As escritas são as mesmas; mudam
+ * a leitura, o menu e a volta: o correspondente volta à C02, o corretor à B08 dele.
+ *
  *
  * 1. `POST /processos-caixa/:id/simulacoes/pdf` devolve a chave e a URL assinada;
  * 2. o navegador envia o arquivo direto ao storage;
  * 3. `POST …/simulacoes/pdf/leitura` devolve os campos, e a aba de dados vem preenchida;
- * 4. o correspondente confere e corrige;
+ * 4. quem simula confere e corrige;
  * 5. `POST …/simulacoes` salva o que ele conferiu, com a chave do PDF.
  *
  * O nome do arquivo aparece só aqui, na tela de quem subiu: ele é o nome do cliente, e não vai à
  * API (spec, "Em aberto" 2). O cliente da simulação é o do processo.
  */
-export function CadastrarSimulacaoConectada({ id, iniciais }: { id: string; iniciais: string }) {
-	const leitura = useProcessoDoCorrespondente(id)
+export function CadastrarSimulacaoConectada({
+	id,
+	iniciais,
+	pelo = 'CORRESPONDENTE',
+	volta,
+}: {
+	id: string
+	iniciais: string
+	pelo?: 'CORRESPONDENTE' | 'CORRETOR'
+	/** De onde o corretor veio (`?volta=`), conferido por `voltaDaSimulacaoDoCorretor`; sem ela, a B08. */
+	volta?: string | null
+}) {
+	const doCorretor = pelo === 'CORRETOR'
+	const leitura = useLeitura<LeituraDaC04>(
+		doCorretor ? caminhoDaSimulacaoDoCorretor(id) : caminhoDoProcesso(id),
+	)
 	const [aba, setAba] = useState<AbaDaSimulacao>('ANEXO')
 	const [anexo, setAnexo] = useState<EstadoDoAnexo>({ fase: 'vazio' })
 	const [chave, setChave] = useState<string | null>(null)
@@ -51,12 +90,18 @@ export function CadastrarSimulacaoConectada({ id, iniciais }: { id: string; inic
 	const [salvando, setSalvando] = useState(false)
 	const [erro, setErro] = useState<string>()
 	const avisar = useAvisar()
-	const processo = `/dwhub/financiamentos/${id}`
 
+	/** O corretor vê o menu dele, com Clientes ativo, como na B08 de onde veio. */
+	const menu = doCorretor
+		? { areas: AREAS_DO_CORRETOR, ativa: 'clientes' as const }
+		: { areas: NAVBAR_DO_CORRESPONDENTE.areas, ativa: 'financiamentos' as const }
+	const perfil = doCorretor
+		? {}
+		: { perfilHref: NAVBAR_DO_CORRESPONDENTE.perfilHref, perfilRotulo: NAVBAR_DO_CORRESPONDENTE.perfilRotulo }
 	const navbar = {
-		ativa: 'financiamentos' as const,
+		...menu,
+		...perfil,
 		iniciais,
-		...NAVBAR_DO_CORRESPONDENTE,
 		acao: { rotulo: 'Salvar simulação', icone: Check },
 	}
 	if (leitura.estado !== 'pronta')
@@ -69,6 +114,22 @@ export function CadastrarSimulacaoConectada({ id, iniciais }: { id: string; inic
 		)
 
 	const l = leitura.dados
+	const negociacaoId = l.processo.negociacaoId
+	/** A volta: a C02 do correspondente, ou a tela do corretor de onde ele veio (a B08, sem `volta`). */
+	const destino =
+		doCorretor && negociacaoId
+			? voltaDaSimulacaoDoCorretor(volta, negociacaoId)
+			: `/dwhub/financiamentos/${id}`
+	/**
+	 * Salvo, relê o destino antes de ir. A C02 é a mesma leitura desta tela; a B08 do corretor é outra,
+	 * e sem reler abriria com o painel de antes da simulação.
+	 */
+	const irAoDestino = async () => {
+		if (doCorretor && negociacaoId) await relerLeituras(leiturasDaVolta(negociacaoId, destino))
+		else await leitura.recarregar()
+		navegar(destino)
+		avisar(SIMULACAO_SALVA)
+	}
 	const semErro = (chaveDoCampo: string) => setErros(({ [chaveDoCampo]: _removido, ...resto }) => resto)
 
 	async function escolherArquivo(arquivo: File) {
@@ -114,7 +175,7 @@ export function CadastrarSimulacaoConectada({ id, iniciais }: { id: string; inic
 			})
 			setAba('DADOS')
 		} catch (falha) {
-			setAnexo({ fase: 'erro', arquivo: arquivo.name, mensagem: mensagemDoErroDoPdf(falha) })
+			setAnexo({ fase: 'erro', arquivo: arquivo.name, mensagem: mensagemDoErroDoPdf(falha, pelo) })
 		}
 	}
 
@@ -133,10 +194,8 @@ export function CadastrarSimulacaoConectada({ id, iniciais }: { id: string; inic
 		setSalvando(true)
 		try {
 			await chamarApi(`/processos-caixa/${id}/simulacoes`, { metodo: 'POST', corpo: pronto.corpo })
-			// a C02 é a mesma leitura desta tela: relida, ela já abre com a simulação nova vigente
-			await leitura.recarregar()
-			navegar(processo)
-			avisar(SIMULACAO_SALVA)
+			// relido, o destino já abre com a simulação nova vigente
+			await irAoDestino()
 		} catch (falha) {
 			setSalvando(false)
 			const doCampo = erroDoCampo(falha)
@@ -147,20 +206,18 @@ export function CadastrarSimulacaoConectada({ id, iniciais }: { id: string; inic
 			}
 			if (falha instanceof ErroDaApi && falha.codigo === 'PDF_JA_USADO') {
 				// O primeiro "Salvar" já gravou: a simulação está no processo.
-				await leitura.recarregar()
-				navegar(processo)
-				avisar(SIMULACAO_SALVA)
+				await irAoDestino()
 				return
 			}
-			setErro(mensagemDoErroAoSalvar(falha))
+			setErro(mensagemDoErroAoSalvar(falha, pelo))
 		}
 	}
 
 	return (
 		<CadastrarSimulacao
 			iniciais={iniciais}
-			perfilHref={NAVBAR_DO_CORRESPONDENTE.perfilHref}
-			perfilRotulo={NAVBAR_DO_CORRESPONDENTE.perfilRotulo}
+			menu={menu}
+			{...perfil}
 			subtitulo={[
 				l.processo.cliente,
 				l.processo.unidade,
@@ -193,7 +250,7 @@ export function CadastrarSimulacaoConectada({ id, iniciais }: { id: string; inic
 			salvando={salvando}
 			erro={erro}
 			aoSalvar={salvar}
-			aoCancelar={() => navegar(processo)}
+			aoCancelar={() => navegar(destino)}
 		/>
 	)
 }

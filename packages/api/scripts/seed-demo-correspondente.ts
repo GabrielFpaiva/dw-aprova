@@ -49,16 +49,19 @@ import { ProcessosDoCorrespondente, UsuarioRepository } from '@equipe/repositori
 import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
 import { EmpreendimentoRepository, UnidadeRepository } from '@estoque/repositories'
 import { CriarEmpreendimento, CriarUnidade, PublicarEmpreendimento } from '@estoque/usecases'
-import { EtapaProcesso } from '@financiamento/enums'
+import { INSTANCE_REGISTRY as FINANCEIRO_REGISTRY } from '@financeiro/registry'
+import { EtapaProcesso, ResultadoAnaliseCredito, TipoRetorno } from '@financiamento/enums'
 import { INSTANCE_REGISTRY as FINANCIAMENTO_REGISTRY } from '@financiamento/registry'
 import { ProcessoCaixaRepository } from '@financiamento/repositories'
 import {
 	AvancarEtapaBancaria,
 	IniciarPdfDaSimulacao,
+	RegistrarAnaliseDeCredito,
 	RegistrarEnvioACaixa,
 	RegistrarRetorno,
 	RegistrarSimulacao,
 } from '@financiamento/usecases'
+import { INSTANCE_REGISTRY as FOLLOWUP_REGISTRY } from '@followup/registry'
 import { EstadoInteresse } from '@interesse/enums'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { InteresseRepository } from '@interesse/repositories'
@@ -97,7 +100,7 @@ const NOME_EMPREENDIMENTO = 'Residencial Demo Correspondente'
 const BLOCO = 'E'
 const NUMERO = '101'
 
-const ctxDono: ExecutionContext = { usuario: { id: ADMIN_ID, email: ADMIN_EMAIL, papel: Papel.DONO } }
+const ctxGerente: ExecutionContext = { usuario: { id: ADMIN_ID, email: ADMIN_EMAIL, papel: Papel.GERENTE } }
 const ctxCorretor: ExecutionContext = {
 	usuario: { id: CORRETOR_ID, email: CORRETOR_EMAIL, papel: Papel.CORRETOR },
 }
@@ -132,7 +135,10 @@ for (const registry of [
 	DOCUMENTO_REGISTRY,
 	EQUIPE_REGISTRY,
 	ESTOQUE_REGISTRY,
+	// O `RegistrarRetorno` pede o `FinanceiroRepository` (task 68): abre o financeiro na conformidade.
+	FINANCEIRO_REGISTRY,
 	FINANCIAMENTO_REGISTRY,
+	FOLLOWUP_REGISTRY,
 	INTERESSE_REGISTRY,
 	JORNADA_REGISTRY,
 	LEAD_REGISTRY,
@@ -384,12 +390,14 @@ async function garantirUnidade(): Promise<string> {
 				caracteristicas: ['Piscina', 'Portaria 24h'],
 				galeria: [],
 			},
-			ctxDono,
+			ctxGerente,
 		))
 		console.log(`empreendimento criado: ${empreendimentoId}`)
 	}
 	// O interesse e a negociação só entram em empreendimento publicado (decisões da supertask de 29/09, item 3).
-	await container.resolve(PublicarEmpreendimento).execute({ id: empreendimentoId, publicado: true }, ctxDono)
+	await container
+		.resolve(PublicarEmpreendimento)
+		.execute({ id: empreendimentoId, publicado: true }, ctxGerente)
 
 	const criarUnidade = container.resolve(CriarUnidade)
 	const { unidade } = await criarUnidade.execute(
@@ -403,7 +411,7 @@ async function garantirUnidade(): Promise<string> {
 			metragem: 48,
 			valor: '280000.00',
 		},
-		ctxDono,
+		ctxGerente,
 	)
 	console.log(`unidade criada: ${unidade.id} (${unidade.bloco}/${unidade.numero})`)
 	return unidade.id
@@ -420,17 +428,16 @@ async function garantirCliente(): Promise<string> {
 	}
 
 	const cadastrarCliente = container.resolve(CadastrarCliente)
-	const { clienteId, resultado } = await cadastrarCliente.execute(
+	const { clienteId } = await cadastrarCliente.execute(
 		{
 			nome: 'Cliente Demo Correspondente',
 			cpf: CPF_DEMO,
 			telefone: '(83) 99876-5432',
 			email: 'cliente.demo@dwaprova.dev',
-			consentimento: true,
 		},
 		ctxCorretor,
 	)
-	console.log(`cliente cadastrado: ${clienteId} (cpf ${CPF_DEMO}, crédito ${resultado})`)
+	console.log(`cliente cadastrado: ${clienteId} (cpf ${CPF_DEMO})`)
 	return clienteId
 }
 
@@ -505,7 +512,14 @@ async function conduzirAtePendencia(processoCaixaId: string, ctx: ExecutionConte
 	for (;;) {
 		const etapa = (await processos.findById(processoCaixaId))?.etapa
 		switch (etapa) {
-			case EtapaProcesso.DOCUMENTOS_RECEBIDOS: {
+			case EtapaProcesso.DOCUMENTOS_RECEBIDOS:
+				// Desde a task 65 a simulação espera a análise de crédito aprovada.
+				await container
+					.resolve(RegistrarAnaliseDeCredito)
+					.execute({ id: processoCaixaId, resultado: ResultadoAnaliseCredito.APROVADO_30 }, ctx)
+				console.log('análise de crédito registrada (ANALISE_CREDITO)')
+				break
+			case EtapaProcesso.ANALISE_CREDITO: {
 				// Desde 24/09 a simulação nasce com o PDF do simulador: sobe um PDF de demo pela URL assinada.
 				const pdf = pdfMinimoValido()
 				const { chave, url } = await container
@@ -561,6 +575,9 @@ async function conduzirAtePendencia(processoCaixaId: string, ctx: ExecutionConte
 				break
 			}
 			case EtapaProcesso.SIMULACAO:
+				// Já estava para trás antes da task 65: o envio sai de AGUARDANDO_ASSINATURA, depois do aceite
+				// do cliente (`RegistrarAceiteDaSimulacao`, do corretor), e este passo falha com
+				// TRANSICAO_DE_PROCESSO_INVALIDA. Fica anotado na spec da task 65.
 				await container
 					.resolve(RegistrarEnvioACaixa)
 					.execute({ id: processoCaixaId, protocolo: `DEMO-${Date.now()}`, enviadoEm: new Date() }, ctx)
@@ -571,17 +588,18 @@ async function conduzirAtePendencia(processoCaixaId: string, ctx: ExecutionConte
 				console.log('etapa avançada para EM_ANALISE')
 				break
 			case EtapaProcesso.EM_ANALISE:
-				// Retorno da Caixa (exigência), para a C02 mostrar histórico.
+				// Retorno da Caixa (exigência: inconformidade que abre pendência), para a C02 mostrar histórico.
 				await container.resolve(RegistrarRetorno).execute(
 					{
 						id: processoCaixaId,
-						tipo: 'EXIGENCIA',
+						tipo: TipoRetorno.INCONFORMIDADE,
+						abrePendencia: true,
 						descricao: 'Falta comprovante de renda atualizado',
 						recebidoEm: new Date(),
 					},
 					ctx,
 				)
-				console.log('retorno (EXIGENCIA) registrado')
+				console.log('retorno (INCONFORMIDADE com pendência) registrado')
 				break
 			default:
 				console.log(`processo em ${etapa}: nada mais a conduzir`)

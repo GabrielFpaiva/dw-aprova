@@ -13,34 +13,64 @@ import { z } from 'zod'
  */
 export const DADOS_POR_ACAO = {
 	// cliente e jornada
-	/** `corretorId` quando esta identificação deu corretor ao cliente (fase 2C). */
-	identificar_cliente: z.object({ novo: z.boolean(), corretorId: z.string().optional() }),
 	/**
-	 * `consentimento` como veio no cadastro. Só é exigido com bureau configurado (decisão B, até a
-	 * caixa da A14): sem bureau não há consulta, e o `false` registra que o cadastro não o trouxe.
+	 * `corretorId` quando esta identificação deu corretor ao cliente (o do link; até a task 60, também o
+	 * sorteado). `leadId`: o lead que o cliente novo ganhou (task 60).
 	 */
-	cadastrar_cliente: z.object({ corretorId: z.string(), consentimento: z.boolean() }),
+	identificar_cliente: z.object({
+		novo: z.boolean(),
+		corretorId: z.string().optional(),
+		leadId: z.string().optional(),
+	}),
+	/**
+	 * `consentimento` só nos eventos de antes da task 58: era a autorização da consulta de crédito,
+	 * que o cadastro não faz mais (o Serasa saiu do fluxo).
+	 */
+	/**
+	 * `corretorId` nulo quando o Gerente cadastra (task 60: o cliente espera a atribuição); `leadId` desde
+	 * a task 60, que abre o lead no cadastro.
+	 */
+	cadastrar_cliente: z.object({
+		corretorId: z.string().nullable(),
+		leadId: z.string().optional(),
+		consentimento: z.boolean().optional(),
+	}),
 	/** A renda declarada antes e depois; `de` nulo é a primeira declaração. */
 	declarar_renda: z.object({
 		de: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }).nullable(),
 		para: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }),
 	}),
 	iniciar_jornada: z.object({}),
+	/**
+	 * O passo de crédito do app sem o bureau (task 58): a jornada saiu de `de` (`CPF_INFORMADO`) para
+	 * `para`. Só a passagem grava; a chamada repetida do app, não (review da #177).
+	 */
+	liberar_jornada_sem_consulta: z.object({ de: z.string(), para: z.string() }),
 	// lead
 	abrir_lead: z.object({ estado: z.string() }),
+	/**
+	 * A página de captura (task 60): `novo` falso quando o WhatsApp já estava na fila sem cliente (o lead é
+	 * o mesmo). A origem e o corretor de origem são os do lead gravado. Sem nome, telefone nem link.
+	 */
+	capturar_lead: z.object({
+		novo: z.boolean(),
+		origem: z.string().nullable(),
+		corretorOrigemId: z.string().optional(),
+	}),
 	/** O "Novo lead" da B01: o cliente do Hub nasce junto, e o evento fica no `cliente_id` dele. */
 	/**
-	 * `corretorId`: quem recebeu o lead, o próprio corretor ou o escolhido quando o Dono cadastra.
-	 * `consentimento`: a declaração de que a pessoa autorizou a consulta de crédito; o autor e o momento
-	 * são os do evento.
+	 * `corretorId`: quem recebeu o lead, o próprio corretor; quando o Gerente cadastra, o escolhido até a
+	 * task 60 e nulo desde ela (o lead espera a atribuição).
+	 * `consentimento` só nos eventos de antes da task 58: a autorização da consulta de crédito, que o
+	 * "Novo lead" não pede mais.
 	 */
 	cadastrar_lead_pelo_hub: z.object({
 		estado: z.string(),
-		corretorId: z.string(),
-		consentimento: z.boolean(),
+		corretorId: z.string().nullable(),
+		consentimento: z.boolean().optional(),
 	}),
 	registrar_contato: z.object({ estado: z.string() }),
-	/** `semConsulta`: a jornada saiu de `CPF_INFORMADO` com a consulta esgotada, sem resposta do bureau. */
+	/** `semConsulta`: a jornada saiu de `CPF_INFORMADO` sem resposta do bureau (desde a task 58, sempre). */
 	/** `jornadaJaLiberada`: o crédito foi aprovado antes, com o lead encerrado; só o lead mudou (#158). */
 	liberar_continuacao: z.object({
 		motivo: z.string(),
@@ -48,8 +78,31 @@ export const DADOS_POR_ACAO = {
 		jornadaJaLiberada: z.boolean().optional(),
 	}),
 	encerrar_sem_possibilidade: z.object({ estado: z.string() }),
+	/**
+	 * O envio do lead a um corretor, com aceite em 5 minutos (task 63). `corretorNome` é da equipe, para a
+	 * A12 dizer para quem sem outra leitura; `expiraEm` em ISO.
+	 */
+	enviar_lead: z.object({
+		envioId: z.string(),
+		corretorId: z.string(),
+		corretorNome: z.string(),
+		expiraEm: z.string(),
+	}),
+	/** `deId`: o responsável de antes, nulo quando não havia (o lead sem corretor). */
+	aceitar_lead: z.object({ envioId: z.string(), deId: z.string().nullable() }),
+	recusar_lead: z.object({ envioId: z.string() }),
+	/**
+	 * A triagem do lead (task 62): o resultado (`TriagemDoLead`) e se quem triou foi o correspondente a quem
+	 * ela estava delegada. A descrição não entra: é texto livre sobre a pessoa, e fica só no lead.
+	 */
+	triar_lead: z.object({ triagem: z.string(), delegada: z.boolean() }),
+	/** A triagem passada a um correspondente (task 62); o nome, para a trilha ler sem outra consulta. */
+	delegar_triagem: z.object({ correspondenteId: z.string(), correspondenteNome: z.string() }),
+	/** O Gerente pegou a triagem de volta; `correspondenteId`, de quem ela saiu. */
+	retomar_triagem: z.object({ correspondenteId: z.string() }),
 	// crédito — nunca o CPF; a consulta é achada pela `entidade_id`
 	consultar_credito: z.object({ resultado: z.string(), reusada: z.boolean(), tentativas: z.number() }),
+	/** Sem chamador desde a task 58 (o Serasa saiu do fluxo): o usecase fica, desligado. */
 	aplicar_resultado_de_credito: z.object({
 		resultado: z.string(),
 		reconsulta: z.boolean(),
@@ -65,7 +118,22 @@ export const DADOS_POR_ACAO = {
 	// negociação
 	/** Desde a fase 1D a negociação nasce sem correspondente; eventos antigos guardam o `correspondenteId`. */
 	iniciar_negociacao: z.object({ unidadeId: z.string() }),
-	avancar_etapa: z.object({ de: z.string(), para: z.string() }),
+	/**
+	 * Na assinatura do contrato (task 70), a venda congelada: o VGV e a comissão, em texto decimal
+	 * (nulos sem percentual na G05). Valor do imóvel, não dado pessoal.
+	 */
+	avancar_etapa: z.object({
+		de: z.string(),
+		para: z.string(),
+		vgv: z.string().optional(),
+		comissaoPercentual: z.string().nullable().optional(),
+		comissao: z.string().nullable().optional(),
+	}),
+	/**
+	 * A etapa personalizada da linha do tempo (task 67): o id da anotação e o tamanho do texto. O texto
+	 * não entra — é livre e pode falar do cliente; fica só em `anotacao_da_negociacao`.
+	 */
+	anotar_etapa: z.object({ anotacaoId: z.string(), caracteres: z.number() }),
 	// condução direta (fase 1A) — o motivo é obrigatório e só a auditoria o guarda
 	trocar_unidade: z.object({ unidadeDe: z.string(), unidadePara: z.string(), motivo: z.string() }),
 	cancelar_negociacao: z.object({
@@ -73,6 +141,9 @@ export const DADOS_POR_ACAO = {
 		para: z.string(),
 		motivo: z.string(),
 		processoId: z.string().nullable(),
+		/** A desistência pela parcela agendou o follow-up (task 71), ou apontou para o vivo (`followUpNovo`). */
+		followUpId: z.string().optional(),
+		followUpNovo: z.boolean().optional(),
 	}),
 	avisar_desistencia: z.object({ etapa: z.string(), motivo: z.string() }),
 	// documentação anexada (fase 1D) — `atribuido` é falso quando a negociação já tinha correspondente
@@ -90,7 +161,12 @@ export const DADOS_POR_ACAO = {
 	convidar_usuario: z.object({ papel: z.string() }),
 	reenviar_convite: z.object({ papel: z.string() }),
 	aceitar_convite: z.object({ papel: z.string() }),
-	editar_permissoes: z.object({ de: z.string(), para: z.string() }),
+	/** `triagensDevolvidas`: os leads cuja triagem estava com o correspondente que mudou de papel (task 62). */
+	editar_permissoes: z.object({
+		de: z.string(),
+		para: z.string(),
+		triagensDevolvidas: z.array(z.string()).optional(),
+	}),
 	/** `destinoId` quando a saída levou a carteira junto (fase 2B); o `transferir_carteira` não se repete. */
 	/**
 	 * `destinoId`/`destinoNome`: quem recebeu a carteira do corretor ou os processos do
@@ -101,6 +177,8 @@ export const DADOS_POR_ACAO = {
 		destinoId: z.string().optional(),
 		destinoNome: z.string().optional(),
 		processoIds: z.array(z.string()).optional(),
+		/** Os leads cuja triagem estava delegada ao correspondente que saiu e voltou ao Gerente (task 62). */
+		triagensDevolvidas: z.array(z.string()).optional(),
 	}),
 	definir_disponibilidade: z.object({ disponivel: z.boolean() }),
 	redistribuir_processos: z.object({ processoIds: z.array(z.string()) }),
@@ -114,6 +192,8 @@ export const DADOS_POR_ACAO = {
 		negociacoes: z.number(),
 		interesses: z.number(),
 		visitas: z.number(),
+		/** O lead da captura de que a origem era responsável; desde a task 63, os eventos de antes não têm. */
+		leads: z.number().optional(),
 	}),
 	// documento — `retomada` marca o pedido repetido que não mudou estado
 	iniciar_anexo: z.object({ tipo: z.string(), situacao: z.string(), retomada: z.boolean() }),
@@ -135,14 +215,52 @@ export const DADOS_POR_ACAO = {
 	registrar_envio_a_caixa: z.object({ etapa: z.string(), protocolo: z.string() }),
 	/** `comPdf` fica gravado para a simulação sem PDF, se um dia o cadastro à mão voltar (spec, "Em aberto" 1). */
 	registrar_simulacao: z.object({ etapa: z.string(), comPdf: z.boolean() }),
+	/**
+	 * A análise de crédito (task 65): a etapa a que o processo foi e o resultado. A condição do
+	 * condicionado fica no processo, não aqui: texto livre pode falar do cliente.
+	 */
+	registrar_analise_de_credito: z.object({
+		etapa: z.string(),
+		resultado: z.string(),
+		/**
+		 * O follow-up mensal que o recusado e o condicionado agendam (task 71); `followUpNovo` falso quando
+		 * o cliente já tinha um vivo, que continua.
+		 */
+		followUpId: z.string().optional(),
+		followUpNovo: z.boolean().optional(),
+	}),
 	/** O pedido da URL de envio do PDF do simulador. Sem `etapa`: não é passo da trilha do processo. */
 	iniciar_pdf_da_simulacao: z.object({}),
 	/** Evento da `simulacao`: sem finalidade (não é o C07) e sem nada do arquivo. */
 	baixar_pdf_da_simulacao: z.object({}),
-	registrar_retorno: z.object({ tipoRetorno: z.string(), abrePendencia: z.boolean(), etapa: z.string() }),
+	/** `financeiroId`: o financeiro que a conformidade abriu (task 68); só nela, e só se a negociação não tinha. */
+	registrar_retorno: z.object({
+		tipoRetorno: z.string(),
+		abrePendencia: z.boolean(),
+		etapa: z.string(),
+		financeiroId: z.string().optional(),
+	}),
 	registrar_aceite_da_simulacao: z.object({ etapa: z.string() }),
 	resolver_pendencia: z.object({ retornoId: z.string(), etapa: z.string() }),
 	registrar_contrato_assinado: z.object({ etapa: z.string() }),
+	// financeiro (task 68) — o pós-conformidade; o número da nota fica só na tabela
+	registrar_pagamento_da_prefeitura: z.object({ etapa: z.string() }),
+	registrar_nota_emitida: z.object({ etapa: z.string(), valor: z.string() }),
+	registrar_pagamento: z.object({ etapa: z.string(), valor: z.string(), forma: z.string() }),
+	encerrar_financeiro: z.object({ etapa: z.string() }),
+	// follow-up mensal (task 71) — o que o corretor registrou e o que ficou agendado; o aviso da rotina diz
+	// a quem foi (`corretorId` nulo: aos Gerentes)
+	avisar_follow_up_do_dia: z.object({
+		proximoContatoEm: z.string(),
+		motivo: z.string(),
+		corretorId: z.string().nullable(),
+		atrasado: z.boolean(),
+	}),
+	registrar_contato_do_follow_up: z.object({
+		desfecho: z.string(),
+		proximoContatoEm: z.string().nullable(),
+		contatos: z.number(),
+	}),
 	// estoque — nenhuma tem cliente
 	criar_empreendimento: z.object({ nome: z.string() }),
 	editar_empreendimento: z.object({ nome: z.string() }),
@@ -202,10 +320,11 @@ export const DADOS_POR_ACAO = {
 		tiposSemEmail: z.array(z.string()),
 		frequencia: z.string(),
 	}),
-	// regras operacionais (G05) — só os prazos que mudaram, antes e depois
+	// regras operacionais (G05) — só os valores que mudaram, antes e depois. Prazos e limite são
+	// números; o percentual da comissão (task 70) é texto decimal, nulo quando não definido.
 	editar_regras_operacionais: z.object({
-		antes: z.record(z.string(), z.number()),
-		depois: z.record(z.string(), z.number()),
+		antes: z.record(z.string(), z.union([z.number(), z.string(), z.null()])),
+		depois: z.record(z.string(), z.union([z.number(), z.string(), z.null()])),
 	}),
 	// pedidos do titular (LGPD) — nenhum texto: descrição, comentário e resposta vivem no histórico
 	// do pedido, e o complemento da recusa também

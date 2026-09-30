@@ -21,7 +21,7 @@ import { DeclararRenda } from './DeclararRenda'
 
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 describe('DeclararRenda', () => {
 	let bed: TestBed
@@ -97,9 +97,9 @@ describe('DeclararRenda', () => {
 		expect((await clientes.findById(clienteId))?.renda).toBeNull()
 	})
 
-	it('o Dono lê, não escreve', async () => {
+	it('o Gerente lê, não escreve', async () => {
 		const { error } = await tryCatchAsync(() =>
-			usecase.execute({ id: clienteId, tipo: TipoRenda.FORMAL }, dono),
+			usecase.execute({ id: clienteId, tipo: TipoRenda.FORMAL }, gerente),
 		)
 		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})

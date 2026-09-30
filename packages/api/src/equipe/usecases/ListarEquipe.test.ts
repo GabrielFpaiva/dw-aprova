@@ -12,7 +12,7 @@ import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { TABELAS, TestBed } from '@test/support'
+import { DADOS_DE_CORRETOR, dadosDeCorretor, TABELAS, TestBed } from '@test/support'
 
 const como = (papel: Papel): { usuario: AuthenticatedUser } => ({
 	usuario: { id: randomUUID(), email: 'quem@dwimoveisjp.com.br', papel },
@@ -50,11 +50,56 @@ describe('ListarEquipe', () => {
 	it('lista a equipe com papel e código', async () => {
 		const corretor = await criar(Papel.CORRETOR, 'a')
 
-		const { equipe } = await listar.execute({}, como(Papel.DONO))
+		const { equipe } = await listar.execute({}, como(Papel.GERENTE))
 
 		expect(equipe).toHaveLength(1)
 		expect(equipe[0]?.papel).toBe(Papel.CORRETOR)
 		expect(equipe[0]?.codigoCorretor).toBe(corretor.codigoCorretor?.value ?? null)
+	})
+
+	it('lista o CRECI e o WhatsApp do corretor, e nulos para quem não os tem', async () => {
+		await usuarios.insert(
+			Usuario.create({
+				id: randomUUID(),
+				nome: 'Pessoa a',
+				email: 'a@dwimoveisjp.com.br',
+				papel: Papel.CORRETOR,
+				dadosDoCorretor: dadosDeCorretor(),
+			}),
+		)
+		await criar(Papel.CORRESPONDENTE, 'b')
+
+		const { equipe } = await listar.execute({}, como(Papel.GERENTE))
+
+		expect(equipe.map(p => [p.creci, p.whatsapp])).toEqual([
+			[DADOS_DE_CORRETOR.creci, DADOS_DE_CORRETOR.whatsapp],
+			[null, null],
+		])
+		expect(equipe[0]).not.toHaveProperty('cpf')
+	})
+
+	/**
+	 * A troca de papel não apaga os dados do convite (`Usuario.trocarPapel`): se voltar a corretor,
+	 * o CRECI continua lá. A lista é que não os mostra fora do papel, para o gerente promovido não
+	 * aparecer com CRECI como se ainda fosse corretor.
+	 */
+	it('o corretor promovido guarda os dados, mas a lista não os mostra fora do papel', async () => {
+		const promovido = Usuario.create({
+			id: randomUUID(),
+			nome: 'Pessoa a',
+			email: 'a@dwimoveisjp.com.br',
+			papel: Papel.CORRETOR,
+			dadosDoCorretor: dadosDeCorretor(),
+		})
+		promovido.trocarPapel(Papel.GERENTE)
+		await usuarios.insert(promovido)
+
+		const { equipe } = await listar.execute({}, como(Papel.GERENTE))
+
+		expect((await usuarios.findById(promovido.id.value))?.dadosDoCorretor?.creci).toBe(
+			DADOS_DE_CORRETOR.creci,
+		)
+		expect(equipe.map(p => [p.papel, p.creci, p.whatsapp])).toEqual([[Papel.GERENTE, null, null]])
 	})
 
 	it('a carga listada é a contagem real de processos abertos', async () => {
@@ -63,7 +108,7 @@ describe('ListarEquipe', () => {
 		processos.semear('p2', correspondente.id.value)
 		processos.semear('p3', correspondente.id.value, false)
 
-		const { equipe } = await listar.execute({}, como(Papel.DONO))
+		const { equipe } = await listar.execute({}, como(Papel.GERENTE))
 
 		expect(equipe[0]?.carga).toBe(2)
 	})
@@ -71,12 +116,12 @@ describe('ListarEquipe', () => {
 	it('quem não é correspondente tem carga zero, não nula', async () => {
 		await criar(Papel.CORRETOR, 'c')
 
-		const { equipe } = await listar.execute({}, como(Papel.DONO))
+		const { equipe } = await listar.execute({}, como(Papel.GERENTE))
 
 		expect(equipe[0]?.carga).toBe(0)
 	})
 
-	it('só o Dono vê a equipe', async () => {
+	it('só o Gerente vê a equipe', async () => {
 		for (const papel of [Papel.CORRETOR, Papel.CORRESPONDENTE]) {
 			const { error } = await tryCatchAsync(() => listar.execute({}, como(papel)))
 
@@ -123,7 +168,7 @@ describe('ListarEquipe com papel que não é do Hub', () => {
 			}),
 		)
 
-		const { equipe } = await listar.execute({}, como(Papel.DONO))
+		const { equipe } = await listar.execute({}, como(Papel.GERENTE))
 
 		expect(equipe).toHaveLength(1)
 		expect(equipe[0]?.papel).toBe(Papel.CORRETOR)
@@ -142,14 +187,14 @@ describe('ListarEquipe com papel que não é do Hub', () => {
 		await usuarios.insert(
 			Usuario.create({
 				id: randomUUID(),
-				nome: 'Dono',
+				nome: 'Gerente',
 				email: `d-${randomUUID()}@dw.com`,
-				papel: Papel.DONO,
+				papel: Papel.GERENTE,
 			}),
 		)
 
-		const { equipe } = await listar.execute({}, como(Papel.DONO))
+		const { equipe } = await listar.execute({}, como(Papel.GERENTE))
 
-		expect(equipe.map(m => m.papel)).toEqual([Papel.DONO])
+		expect(equipe.map(m => m.papel)).toEqual([Papel.GERENTE])
 	})
 })

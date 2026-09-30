@@ -1,8 +1,8 @@
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
+import { Relogio } from '@hub/objects'
+// biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { ESTADOS_DA_FILA_DO_CORRETOR, LeiturasDoHub } from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
-// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { ConsultaCreditoProvider } from '@shared/credito'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
@@ -22,9 +22,13 @@ export const LeadsDoCorretorOutputSchema = z.object({
 	leads: z.array(
 		z.object({
 			id: z.string(),
-			clienteId: z.string(),
+			/** Nulo no lead da captura de que ele é responsável (task 63): não há cliente para abrir. */
+			clienteId: z.string().nullable(),
 			cliente: z.string(),
+			/** Mascarado; vazio no lead da captura (o site de antes faz `cpf.replace`: `null` o quebrava). */
 			cpf: z.string(),
+			/** O WhatsApp do lead da captura, para o contato; nulo no lead com cliente. */
+			telefone: z.string().nullable(),
 			motivoDoBloqueio: z.string().nullable(),
 			esperandoDesdeEm: z.date(),
 			estado: z.enum(ESTADOS_DA_FILA_DO_CORRETOR),
@@ -32,14 +36,30 @@ export const LeadsDoCorretorOutputSchema = z.object({
 			observacao: z.string().nullable(),
 			podeLiberar: z.boolean(),
 			proximoContato: z.enum(ESTADOS_DA_FILA_DO_CORRETOR).nullable(),
-			creditoPendente: z.boolean(),
+		}),
+	),
+	/**
+	 * O relógio desta leitura (review da #189): a tela conta o prazo dos envios a partir dele, e não do relógio
+	 * do aparelho, que pode estar adiantado ou atrasado.
+	 */
+	agora: z.date(),
+	/** Os envios do Gerente esperando o aceite dele (task 63), o que vence primeiro no topo. */
+	enviados: z.array(
+		z.object({
+			envioId: z.string(),
+			leadId: z.string(),
+			cliente: z.string(),
+			origem: z.string().nullable(),
+			enviadoPor: z.string(),
+			expiraEm: z.date(),
 		}),
 	),
 })
 
 /**
  * B02 · Corretor — meus leads: a fila da carteira dele. É a A02 sem os indicadores da operação
- * inteira e com a aba `SEM_POSSIBILIDADE`, que o corretor usa para reabrir o que ele encerrou.
+ * inteira e com a aba `SEM_POSSIBILIDADE`, que o corretor usa para reabrir o que ele encerrou. Desde a
+ * task 63 traz também os envios do Gerente que esperam o aceite dele.
  */
 @injectable()
 export class LeadsDoCorretor extends Handler<
@@ -54,23 +74,13 @@ export class LeadsDoCorretor extends Handler<
 
 	constructor(
 		private readonly leituras: LeiturasDoHub,
-		private readonly bureau: ConsultaCreditoProvider,
+		private readonly relogio: Relogio,
 	) {
 		super()
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		const lidos = await this.leituras.leadsDoCorretor(ctx.usuario!.id, input.estado)
-		if (this.bureau.configurado) return lidos
-		/**
-		 * Bureau desligado depois do cadastro (review da #158): a consulta pendente nunca responde, e o
-		 * "Tentar de novo" só recusaria. A linha oferece a liberação, que o `LiberarContinuacao` aceita.
-		 */
-		return {
-			...lidos,
-			leads: lidos.leads.map(l =>
-				l.creditoPendente ? { ...l, creditoPendente: false, podeLiberar: true } : l,
-			),
-		}
+		const agora = this.relogio.agora()
+		return { ...(await this.leituras.leadsDoCorretor(agora, ctx.usuario!.id, input.estado)), agora }
 	}
 }

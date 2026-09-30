@@ -14,6 +14,13 @@ export type TipoNotificacao = (typeof TIPOS_NOTIFICACAO)[number]
  */
 export const TIPOS_OBRIGATORIOS: readonly TipoNotificacao[] = ['AVISO_LGPD']
 
+/**
+ * Os tipos que não esperam o resumo das 8 h (review da #189): o envio do lead vence em 5 minutos, e no
+ * resumo do dia seguinte não serviria para nada. Com o resumo escolhido, saem na hora; desligados na `G04`,
+ * não saem.
+ */
+export const TIPOS_SO_NA_HORA: readonly TipoNotificacao[] = ['LEAD_ENVIADO']
+
 export const TIPOS_COM_PREFERENCIA = TIPOS_NOTIFICACAO.filter(tipo => !TIPOS_OBRIGATORIOS.includes(tipo)) as [
 	TipoNotificacao,
 	...TipoNotificacao[],

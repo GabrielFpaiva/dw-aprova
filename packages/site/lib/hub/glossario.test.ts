@@ -5,7 +5,7 @@ import { join } from 'node:path'
 /**
  * Guarda o glossário do Hub (task 05, entrega 2 — `2026-09-28-hub-glossario-design.md`): nenhum
  * texto visível pode voltar a dizer "Caixa" (o certo é "banco") ou "administrador" / "admin" /
- * "administração" / "administrativ*" (o certo é "Dono"). Olha só texto de JSX e string literal
+ * "administração" / "administrativ*" (o certo é "Gerente"), nem "Dono", o nome do papel até a task 59. Olha só texto de JSX e string literal
  * fora de comentário, em `components/hub`, `app/dwhub` e `lib/hub` — não em `*.stories.*` nem
  * `*.test.*`, que não são o que o usuário vê.
  */
@@ -152,7 +152,10 @@ function numeroDaLinha(fonte: string, indice: number): number {
  */
 const TERMOS_PROIBIDOS: { regex: RegExp; certo: string }[] = [
 	{ regex: /Caixa/, certo: 'banco' },
-	{ regex: /admin\w*/i, certo: 'Dono' },
+	{ regex: /admin\w*/i, certo: 'Gerente' },
+	// Task 59: o papel. Com maiúscula e palavra inteira — "dono da carteira" (quem responde pelo
+	// cliente) e "abandono" não são o papel.
+	{ regex: /\bDonos?\b/, certo: 'Gerente' },
 	{ regex: /Abrir negociação/, certo: 'Iniciar negociação (criar) ou Ver negociação (abrir)' },
 	{ regex: /Convidar pessoa/, certo: 'Convidar usuário' },
 	{ regex: /30 minutos/, certo: '1 hora' },
@@ -186,8 +189,8 @@ function violacoesDoArquivo(caminho: string): Violacao[] {
 	return violacoes
 }
 
-describe('hub · glossário (Caixa, administrador e os nomes unificados fora do texto visível)', () => {
-	it('nenhum arquivo de tela usa "Caixa", a família de "administrador" ou um nome já unificado', () => {
+describe('hub · glossário (Caixa, administrador, Dono e os nomes unificados fora do texto visível)', () => {
+	it('nenhum arquivo de tela usa "Caixa", a família de "administrador", "Dono" ou um nome já unificado', () => {
 		const arquivos = ALVOS.flatMap(({ dir, ext }) => listarArquivos(dir, ext))
 		const violacoes = arquivos.flatMap(violacoesDoArquivo)
 		const relatorio = violacoes

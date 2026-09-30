@@ -17,7 +17,7 @@ export type EscopoDeClientes =
 
 export function escopoDe(usuario: AuthenticatedUser): EscopoDeClientes {
 	switch (usuario.papel) {
-		case Papel.DONO:
+		case Papel.GERENTE:
 			return { tipo: 'TODOS' }
 		case Papel.CORRETOR:
 			return { tipo: 'CARTEIRA', corretorId: usuario.id }
@@ -30,6 +30,12 @@ export function escopoDe(usuario: AuthenticatedUser): EscopoDeClientes {
 			return { tipo: 'ATRIBUIDOS', correspondenteId: usuario.id }
 		/** O cliente usa o app, não opera carteira. */
 		case Papel.CLIENTE:
+			return { tipo: 'NENHUM' }
+		/**
+		 * O financeiro opera o pós-conformidade no módulo `financeiro`, que tem o próprio alcance
+		 * (`alcancaFinanceiro`); carteira de cliente ele não tem (task 68).
+		 */
+		case Papel.FINANCEIRO:
 			return { tipo: 'NENHUM' }
 		/**
 		 * Cada papel enumerado, e nada de `default`: papel novo passa a quebrar a compilação

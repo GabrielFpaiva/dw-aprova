@@ -28,7 +28,7 @@ export const Padrao: StoryObj<typeof DocumentosDoCliente> = {
 			{
 				chave: 'RG_CPF',
 				tipo: 'RG_CPF',
-				nome: 'RG e CPF',
+				nome: 'Documento de identidade (RG, CPF ou carteira de motorista)',
 				detalhe: 'Enviado no app · aprovado por Rodrigo Caldas em 14/08',
 				situacao: 'APROVADO',
 				acao: 'Abrir',
@@ -71,7 +71,7 @@ export const Padrao: StoryObj<typeof DocumentosDoCliente> = {
 				nome: 'Certidão de nascimento',
 				detalhe: 'Negociação anterior encerrada em 02/08 · acesso expirou em 01/09',
 				situacao: 'SEM_ACESSO',
-				acao: 'Pedir acesso ao Dono',
+				acao: 'Pedir acesso ao Gerente',
 			},
 		],
 	},
@@ -130,7 +130,7 @@ const TRILHA: EventoDoHistoricoLido[] = [
 })) as EventoDoHistoricoLido[]
 
 const NOME_DA_STORY: Record<string, string> = {
-	RG_CPF: 'RG e CPF',
+	RG_CPF: 'Documento de identidade (RG, CPF ou carteira de motorista)',
 	COMPROVANTE_RESIDENCIA: 'Comprovante de residência',
 	CONTRACHEQUE: 'Contracheque',
 }
@@ -231,11 +231,11 @@ export const Anexado: StoryObj<typeof DocumentosDoCliente> = {
 }
 
 /**
- * A aba Documentos do cliente na visão do Dono (D05): só leitura, decisão 11 do Hub sem admin. Sem
+ * A aba Documentos do cliente na visão do Gerente (D05): só leitura, decisão 11 do Hub sem admin. Sem
  * frame no pen: é a B09 embutida sem o que escreve, e a linha sem documento fica sem ação.
  */
-export const NaVisaoDoDono: StoryObj<typeof DocumentosDoCliente> = {
-	name: 'D05 · Aba Documentos do cliente (Dono, só leitura)',
+export const NaVisaoDoGerente: StoryObj<typeof DocumentosDoCliente> = {
+	name: 'D05 · Aba Documentos do cliente (Gerente, só leitura)',
 	args: {
 		...Padrao.args,
 		embutido: true,

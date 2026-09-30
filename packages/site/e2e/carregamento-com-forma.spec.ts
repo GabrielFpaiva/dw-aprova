@@ -32,7 +32,7 @@ const VISAO_GERAL_DO_CORRETOR = {
 	fila: [],
 }
 
-const VISAO_GERAL_DO_DONO = {
+const VISAO_GERAL_DO_GERENTE = {
 	equipe: { corretoresAtivos: 0, correspondentesAtivos: 0, convitesPendentes: 0 },
 	liberacoes: [],
 	desistencias: [],
@@ -81,8 +81,8 @@ test('com a API lenta, a negociação carrega com o esqueleto de detalhe', async
 })
 
 test('do esqueleto ao dado, a navbar fica: só o corpo troca', async ({ page }) => {
-	await page.route(`${API}/equipe/me`, route => json(route, { id: 'd1', nome: 'Ana Lima', papel: 'DONO' }))
-	await page.route(`${API}/hub/dono/visao-geral`, route => json(route, VISAO_GERAL_DO_DONO))
+	await page.route(`${API}/equipe/me`, route => json(route, { id: 'd1', nome: 'Ana Lima', papel: 'GERENTE' }))
+	await page.route(`${API}/hub/dono/visao-geral`, route => json(route, VISAO_GERAL_DO_GERENTE))
 	let soltar: () => void = () => {}
 	const liberada = new Promise<void>(resolver => {
 		soltar = resolver
@@ -107,11 +107,11 @@ test('do esqueleto ao dado, a navbar fica: só o corpo troca', async ({ page }) 
 })
 
 test('"Tentar de novo" relê a tela sem recarregar a página nem voltar à splash', async ({ page }) => {
-	await page.route(`${API}/equipe/me`, route => json(route, { id: 'd1', nome: 'Ana Lima', papel: 'DONO' }))
+	await page.route(`${API}/equipe/me`, route => json(route, { id: 'd1', nome: 'Ana Lima', papel: 'GERENTE' }))
 	let falhas = 1
 	await page.route(`${API}/hub/dono/visao-geral`, route => {
 		if (falhas-- > 0) return json(route, { error: 'ERRO_INESPERADO' }, 500)
-		return json(route, VISAO_GERAL_DO_DONO)
+		return json(route, VISAO_GERAL_DO_GERENTE)
 	})
 	let carregamentos = 0
 	page.on('load', () => {
@@ -206,16 +206,44 @@ test('a escrita relê a tela uma vez, e o interruptor da C06 não volta ao valor
  * Anexo B, item 57: no F5 tudo ia em fila (sessão, perfil, o mínimo da splash e só então a leitura
  * da tela). A tela monta debaixo da splash assim que o perfil chega, e a leitura dela sai junto.
  */
+test('a C06 destaca "Disponibilidade" no menu também quando a leitura falha (task 55)', async ({ page }) => {
+	await page.route(`${API}/equipe/me`, route =>
+		json(route, { id: 'r1', nome: 'Rafael Costa', papel: 'CORRESPONDENTE' }),
+	)
+	await page.route(`${API}/hub/correspondente/visao-geral`, route =>
+		json(route, {
+			total: 0,
+			indicadores: {
+				esperamVoce: { simular: 0, enviar: 0 },
+				emAnalise: { total: 0, maisAntigoDesdeEm: null },
+				pendencias: { total: 0, paradasHaMaisDe3Dias: 0 },
+			},
+			processos: [],
+		}),
+	)
+	await page.route(`${API}/hub/correspondente/disponibilidade`, route =>
+		json(route, { error: 'ERRO_INESPERADO' }, 500),
+	)
+
+	await entrar(page)
+	await expect(page).toHaveURL(/\/dwhub$/)
+	await page.goto('/dwhub/disponibilidade')
+	await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeVisible()
+	await expect(
+		page.getByRole('navigation', { name: 'Hub' }).getByRole('link', { name: 'Disponibilidade' }),
+	).toHaveAttribute('aria-current', 'page')
+})
+
 test('no F5, a leitura da tela sai logo depois do perfil, sem esperar a splash', async ({ page }) => {
 	let perfilEm = 0
 	let telaEm = 0
 	await page.route(`${API}/equipe/me`, async route => {
-		await json(route, { id: 'd1', nome: 'Ana Lima', papel: 'DONO' })
+		await json(route, { id: 'd1', nome: 'Ana Lima', papel: 'GERENTE' })
 		perfilEm = Date.now()
 	})
 	await page.route(`${API}/hub/dono/visao-geral`, route => {
 		telaEm = Date.now()
-		return json(route, VISAO_GERAL_DO_DONO)
+		return json(route, VISAO_GERAL_DO_GERENTE)
 	})
 	await entrar(page)
 	await expect(page).toHaveURL(/\/dwhub$/)
@@ -235,8 +263,8 @@ test('no F5, a leitura da tela sai logo depois do perfil, sem esperar a splash',
  * saía. O leitor de tela não o anunciava, e o primeiro Tab caía fora dele.
  */
 test('no F5, o diálogo aberto pelo endereço pega o foco quando a splash sai', async ({ page }) => {
-	await page.route(`${API}/equipe/me`, route => json(route, { id: 'd1', nome: 'Ana Lima', papel: 'DONO' }))
-	await page.route(`${API}/hub/dono/visao-geral`, route => json(route, VISAO_GERAL_DO_DONO))
+	await page.route(`${API}/equipe/me`, route => json(route, { id: 'd1', nome: 'Ana Lima', papel: 'GERENTE' }))
+	await page.route(`${API}/hub/dono/visao-geral`, route => json(route, VISAO_GERAL_DO_GERENTE))
 	await page.route(/\/hub\/admin\/pedidos-do-titular\?/, route =>
 		json(route, {
 			indicadores: {

@@ -3,10 +3,11 @@ import type { EstadoUnidade } from '@estoque/enums'
 import { db } from '@shared/db/drizzle'
 import { empreendimento, unidade, unidadeHistorico } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, asc, eq, ne } from 'drizzle-orm'
+import { and, asc, eq, inArray, max, min, ne } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import {
 	EmpreendimentoRepository,
+	type FaixasDasDisponiveis,
 	type FiltroEmpreendimento,
 	type FiltroUnidade,
 	type UnidadeHistorico,
@@ -106,6 +107,14 @@ export class DrizzleUnidadeRepository extends UnidadeRepository {
 		const [r] = await (tx ?? db).select().from(unidade).where(eq(unidade.id, id)).limit(1)
 		return r ? toUnidade(r) : null
 	}
+	/**
+	 * `FOR NO KEY UPDATE`, e não `FOR UPDATE`: serializa com o UPDATE do `EditarUnidade` sem barrar os
+	 * INSERTs cujo FK aponta a unidade (histórico, visita, interesse), que tomam KEY SHARE (review da #188).
+	 */
+	async findByIdTravada(id: string, tx: Transaction): Promise<Unidade | null> {
+		const [r] = await tx.select().from(unidade).where(eq(unidade.id, id)).limit(1).for('no key update')
+		return r ? toUnidade(r) : null
+	}
 	async findAVenda(id: string, tx?: Transaction): Promise<Unidade | null> {
 		const [r] = await (tx ?? db)
 			.select({ unidade })
@@ -120,6 +129,33 @@ export class DrizzleUnidadeRepository extends UnidadeRepository {
 			? and(eq(unidade.empreendimentoId, filtro.empreendimentoId), eq(unidade.estado, filtro.estado))
 			: eq(unidade.empreendimentoId, filtro.empreendimentoId)
 		return (await (tx ?? db).select().from(unidade).where(where)).map(toUnidade)
+	}
+	/** Um `GROUP BY` só, para qualquer número de empreendimentos (review da #178). */
+	async faixasDasDisponiveis(
+		empreendimentoIds: readonly string[],
+		tx?: Transaction,
+	): Promise<Map<string, FaixasDasDisponiveis>> {
+		if (empreendimentoIds.length === 0) return new Map()
+		const linhas = await (tx ?? db)
+			.select({
+				empreendimentoId: unidade.empreendimentoId,
+				quartosDe: min(unidade.quartos),
+				quartosAte: max(unidade.quartos),
+				metragemDe: min(unidade.metragem),
+				metragemAte: max(unidade.metragem),
+			})
+			.from(unidade)
+			.where(and(eq(unidade.estado, 'DISPONIVEL'), inArray(unidade.empreendimentoId, [...empreendimentoIds])))
+			.groupBy(unidade.empreendimentoId)
+		return new Map(
+			linhas.map(l => [
+				l.empreendimentoId,
+				{
+					quartos: { de: Number(l.quartosDe), ate: Number(l.quartosAte) },
+					metragem: { de: Number(l.metragemDe), ate: Number(l.metragemAte) },
+				},
+			]),
+		)
 	}
 	async existsByLocation(
 		empreendimentoId: string,

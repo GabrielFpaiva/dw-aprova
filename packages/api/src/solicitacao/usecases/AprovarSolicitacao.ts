@@ -98,7 +98,7 @@ export class AprovarSolicitacao extends Handler<
 	readonly name = 'aprovar_solicitacao'
 	readonly auditoria = 'registra'
 	/** Decisão comercial, mesmo quando move unidade. O de imóveis cuida do estoque. */
-	override readonly papeis = [Papel.DONO] as const
+	override readonly papeis = [Papel.GERENTE] as const
 	readonly inputSchema = DecidirInputSchema
 	readonly outputSchema = AprovarSolicitacaoOutputSchema
 

@@ -167,7 +167,7 @@ test.describe('B08 · Registrar a entrega do imóvel', () => {
 		const atualizar = page.getByRole('button', { name: 'Atualizar etapa' })
 		await expect(atualizar).toBeDisabled()
 		await expect(atualizar).toHaveAttribute('title', 'O imóvel já foi entregue')
-		await expect(page.getByRole('button', { name: /Avisar o Dono/ })).toHaveCount(0)
+		await expect(page.getByRole('button', { name: /Avisar o Gerente/ })).toHaveCount(0)
 	})
 
 	test('o erro da API fica no diálogo, que não fecha, e Cancelar volta sem registrar', async ({ page }) => {
@@ -180,7 +180,7 @@ test.describe('B08 · Registrar a entrega do imóvel', () => {
 		await dialogo(page).getByRole('button', { name: 'Confirmar entrega' }).click()
 
 		await expect(dialogo(page).getByRole('alert')).toHaveText(
-			'A unidade desta negociação não está reservada, e a entrega não pode ser registrada. Avise o Dono.',
+			'A unidade desta negociação não está reservada, e a entrega não pode ser registrada. Avise o Gerente.',
 		)
 		await expect(dialogo(page).getByRole('button', { name: 'Confirmar entrega' })).toBeEnabled()
 		expect(api.patches).toHaveLength(1)

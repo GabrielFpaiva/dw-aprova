@@ -150,7 +150,7 @@ describe('notificação · e-mail depois do commit', () => {
 
 		expect(email.enviados).toHaveLength(1)
 		expect(email.enviados[0]?.para).toBe('admin@dwimoveisjp.com.br')
-		expect(email.enviados[0]?.assunto).toBe('DW Hub · Solicitação ao Dono')
+		expect(email.enviados[0]?.assunto).toBe('DW Hub · Solicitação ao Gerente')
 		expect(email.enviados[0]?.html).not.toContain('Thiago')
 
 		const [linha] = await notificacoes()
@@ -162,7 +162,7 @@ describe('notificação · e-mail depois do commit', () => {
 	/** Anexo B, item 7: o link ia a `/dwhub/notificacoes`, que dá 404. */
 	it('o link leva à tela da entidade para o papel de quem recebe, ou ao início do Hub', async () => {
 		await new Abrir().execute({}, corretor)
-		const [doDono] = await notificacoes()
+		const [doGerente] = await notificacoes()
 		const negociacaoId = randomUUID()
 		const [paraOCorretor] = await db
 			.insert(notificacao)
@@ -175,7 +175,7 @@ describe('notificação · e-mail depois do commit', () => {
 				entidade: 'negociacao',
 				entidadeId: negociacaoId,
 				clienteId: CLIENTE_ID,
-				eventoAuditoriaId: doDono?.eventoAuditoriaId as string,
+				eventoAuditoriaId: doGerente?.eventoAuditoriaId as string,
 				email: 'PENDENTE',
 			})
 			.returning()
@@ -228,7 +228,7 @@ describe('notificação · e-mail depois do commit', () => {
 			id: SEGUNDO_ADMIN_ID,
 			nome: 'Segunda Admin',
 			email: 'admin2@dwimoveisjp.com.br',
-			papel: Papel.DONO,
+			papel: Papel.GERENTE,
 		})
 		const lento = new EmailQueDemora()
 		definirDespacho(() => new DespachoDeNotificacoes(lento))

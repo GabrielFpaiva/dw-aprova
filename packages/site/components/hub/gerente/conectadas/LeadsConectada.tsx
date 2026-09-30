@@ -1,0 +1,500 @@
+'use client'
+
+import { UserRoundCheck } from 'lucide-react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { comecarAtividade } from '@/lib/hub/atividade'
+import { mascararTelefone } from '@/lib/hub/cadastroDeCliente'
+import { rotuloDaOrigem } from '@/lib/hub/cadastroDeLead'
+import {
+	avisoDoEnvio,
+	type CorretorParaEnviar,
+	corretoresQueCasam,
+	type EnvioNaLinha,
+	envioComLinhaAtual,
+	envioComLinhaVelha,
+	linhaDoEnvioAberto,
+	mensagemDoEnvio,
+	podeEnviarAgora,
+	rotuloDoEnvio,
+	textoDoEnvio,
+} from '@/lib/hub/envioDoLead'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { mensagemDaAcao } from '@/lib/hub/falhas'
+import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
+import { duracaoDesde } from '@/lib/hub/formatar'
+import {
+	ATRIBUICOES_DA_FILA,
+	type AtribuicaoNaFila,
+	aListaEAFila,
+	caminhoDosLeadsDoGerente,
+	detalhesDosIndicadores,
+	type EstadoNaFilaDoGerente,
+	type FiltrosDosLeads,
+	type IndicadoresDosLeads,
+	lerFiltrosDosLeads,
+	recorteNaTela,
+	rotaDosLeads,
+	subtituloDaFila,
+	TRIAGENS_DA_FILA,
+	type TriagemNaFila,
+	textoDoCampoDeBusca,
+	vazioDaFila,
+} from '@/lib/hub/leadsDoGerente'
+import {
+	caminhoDaDelegacao,
+	linhaVelha,
+	mensagemDoErroDaTriagem,
+	rotuloDaTriagem,
+	tomDaTriagem,
+} from '@/lib/hub/triagem'
+import { useAcao } from '@/lib/hub/useAcao'
+import { useAgoraDoServidor } from '@/lib/hub/useAgora'
+import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
+import { DialogoDeEscolha } from '../../DialogoDeEscolha'
+import { EstadoDaTela } from '../../EstadoDaTela'
+import { EsmaeceAoRecarregar } from '../../TelaHub'
+import { useDialogoDeTriagem } from '../../useDialogoDeTriagem'
+import { LeadsParaRecuperar } from '../Leads'
+import { NAVBAR_DO_GERENTE } from '../navbar'
+
+/** O que `GET /hub/gerente/leads` devolve (LeadsDoGerenteOutputSchema, na API). */
+interface LeadsLidos {
+	indicadores: IndicadoresDosLeads
+	prazoDeContatoDias: number
+	contagem: Record<'TODOS' | EstadoNaFilaDoGerente, number>
+	corretores: { id: string; nome: string }[]
+	/** Para quem delegar a triagem (task 62). Ausente na API de antes da 0054. */
+	correspondentes?: { id: string; nome: string }[]
+	leads: {
+		id: string
+		/** Nulo no lead da página de captura (task 60), que chega antes do CPF. */
+		clienteId: string | null
+		cliente: string
+		cpf: string | null
+		corretor: string | null
+		/** O id do responsável (task 63); a API de antes não manda. */
+		corretorId?: string | null
+		motivoDoBloqueio: null
+		esperandoDesdeEm: string | Date
+		estado: EstadoNaFilaDoGerente
+		vencendoOPrazo: boolean
+		/** `OrigemDoLead`, do "Novo lead" do Hub. */
+		origem: string | null
+		/** Task 63; a API de antes não manda os dois: sem eles, a linha fica sem "Enviar". */
+		envio?: EnvioNaLinha | null
+		podeEnviar?: boolean
+		/**
+		 * Task 62. Ausentes na API de antes da 0054 (a Vercel sobe antes do Render): sem eles, a coluna
+		 * não oferece ação nenhuma, que a API de antes responderia com 404.
+		 */
+		telefone?: string | null
+		triagem?: string | null
+		triagemDescricao?: string | null
+		triagemDelegadaA?: { id: string; nome: string } | null
+	}[]
+	/** Os corretores ativos para o "Enviar lead" (task 63); a API de antes não manda. */
+	paraEnviar?: CorretorParaEnviar[]
+	/** O relógio da leitura (review da #189): o prazo do envio conta dele; a API de antes não manda. */
+	agora?: string | Date
+	/**
+	 * Os recortes da task 72 que a API aplicou. A API de antes não manda e ignora os parâmetros: sem o
+	 * campo, a tela não oferece os filtros, em vez de mostrar um filtro que não filtra.
+	 */
+	recorte?: { triagem: string | null; atribuicao: string | null }
+}
+
+type LeadLido = LeadsLidos['leads'][number]
+
+/**
+ * O "Enviar lead" aberto: o lead, a busca e o corretor escolhido. A linha do lead guardada ao abrir segura
+ * o diálogo quando o lead sai só da lista filtrada, e não da fila (review da #192).
+ */
+interface EnvioAberto {
+	leadId: string
+	linha: LeadLido
+	busca: string
+	escolhido: string | null
+	erro?: string
+}
+
+/** A busca vai à URL (e à API) quando a digitação para, não a cada tecla. */
+const ESPERA_DA_BUSCA_MS = 300
+
+/**
+ * A02 do Gerente ligada à API (task 53). Aba, corretor, busca, triagem e atribuição (task 72) moram na URL; a troca mantém a tela e
+ * a barra do topo avisa (`manterAoTrocar`), como nas outras listas.
+ */
+export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
+	const router = useRouter()
+	const filtros = lerFiltrosDosLeads(useSearchParams())
+	const [texto, setTexto] = useState(filtros.busca)
+	const espera = useRef<ReturnType<typeof setTimeout>>(undefined)
+	useEffect(() => () => clearTimeout(espera.current), [])
+
+	/**
+	 * Os filtros da URL de agora, e não os do render em que a busca foi agendada: a aba trocada nos
+	 * 300 ms da espera sumia quando a busca chegava à URL (review da task 53).
+	 */
+	const atuais = useRef(filtros)
+	atuais.current = filtros
+
+	const trocar = (mudanca: Partial<FiltrosDosLeads>) =>
+		// sem rolar para o topo: quem troca a aba está olhando a lista
+		router.replace(rotaDosLeads({ ...atuais.current, ...mudanca }), { scroll: false })
+
+	const buscar = (novo: string) => {
+		setTexto(novo)
+		clearTimeout(espera.current)
+		espera.current = setTimeout(() => {
+			espera.current = undefined
+			trocar({ busca: novo })
+		}, ESPERA_DA_BUSCA_MS)
+	}
+
+	// O "voltar" do navegador troca a busca da URL: o campo acompanha, se ninguém está digitando.
+	useEffect(() => {
+		if (espera.current === undefined) setTexto(atual => textoDoCampoDeBusca(atual, filtros.busca))
+	}, [filtros.busca])
+
+	const leitura = useLeitura<LeadsLidos>(caminhoDosLeadsDoGerente(filtros), { manterAoTrocar: true })
+	const navbar = { ...NAVBAR_DO_GERENTE, ativa: 'leads' as const, iniciais }
+	/**
+	 * O prazo do envio (5 min) anda na tela: o "Enviar" volta quando ele passa, sem esperar a releitura.
+	 * Contado do `agora` do servidor, e não do relógio do aparelho (review da #189).
+	 */
+	const agora = useAgoraDoServidor(leitura.estado === 'pronta' ? leitura.dados.agora : undefined, 5_000)
+	const [envio, setEnvio] = useState<EnvioAberto | null>(null)
+	const [enviando, setEnviando] = useState(false)
+	const emAndamento = useRef(false)
+	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
+	const [erroNaTela, setErroNaTela] = useState<string | undefined>()
+	const limparAviso = useCallback(() => setAviso(null), [])
+
+	/**
+	 * O diálogo só vale com o lead ainda na fila e sem envio aguardando: relida a lista (por outro Gerente,
+	 * pelo intervalo), um lead que saiu dela ou ganhou envio fecha o diálogo com o aviso, em vez de oferecer
+	 * um "Enviar" que dá 409 — e em vez de o diálogo voltar sozinho quando o lead voltar a poder. A lista
+	 * filtrada não é a fila (review da #192): o lead que só saiu dela fica no diálogo (`linhaDoEnvioAberto`).
+	 */
+	const doEnvio =
+		envio && leitura.estado === 'pronta'
+			? linhaDoEnvioAberto(
+					envio,
+					leitura.dados.leads,
+					aListaEAFila(filtros, leitura.dados.recorte, {
+						linhas: leitura.dados.leads.length,
+						naFila: leitura.dados.contagem.TODOS,
+					}),
+					agora,
+				)
+			: null
+	/**
+	 * A linha guardada é a última vista (segundo review da #192): cada releitura com o lead ainda listado a
+	 * troca pela relida. Sem isto, o lead que ganhou corretor e depois saiu da lista filtrada deixava o
+	 * diálogo dizendo "sem corretor".
+	 */
+	const lidos = leitura.estado === 'pronta' ? leitura.dados.leads : undefined
+	useEffect(() => {
+		if (lidos) setEnvio(atual => (atual ? envioComLinhaAtual(atual, lidos) : atual))
+	}, [lidos])
+	const envioVale = !!doEnvio
+	const fechaSozinho = !!envio && leitura.estado === 'pronta' && !envioVale && !enviando
+	useEffect(() => {
+		if (!fechaSozinho) return
+		setEnvio(null)
+		setErroNaTela('Este lead mudou: saiu da fila ou já foi enviado a um corretor.')
+	}, [fechaSozinho])
+
+	// Task 62: triar, delegar e retomar.
+	const triar = useDialogoDeTriagem(leitura.recarregar)
+	const [delegando, setDelegando] = useState<{ id: string; nome: string } | null>(null)
+	const [correspondente, setCorrespondente] = useState('')
+	const [erroDaDelegacao, setErroDaDelegacao] = useState<string | undefined>()
+	const delegar = useAcao(mensagemDoErroDaTriagem)
+	const retomar = useAcao(mensagemDoErroDaTriagem)
+	// o `erroNaTela` é o mesmo do envio (task 63): um aviso por vez sobre a lista
+
+	const fecharDelegacao = () => {
+		setDelegando(null)
+		setCorrespondente('')
+		setErroDaDelegacao(undefined)
+	}
+
+	const confirmarDelegacao = async () => {
+		if (!delegando || !correspondente) return
+		setErroDaDelegacao(undefined)
+		let recusa: unknown
+		const ok = await delegar.executar('delegar', async () => {
+			try {
+				await chamarApi(caminhoDaDelegacao(delegando.id), {
+					metodo: 'PUT',
+					corpo: { correspondenteId: correspondente },
+				})
+			} catch (e) {
+				recusa = e
+				throw e
+			}
+			await leitura.recarregar()
+		})
+		if (ok) fecharDelegacao()
+		else if (recusa !== undefined && linhaVelha(recusa)) {
+			// a linha velha (o lead saiu da fila, review da #187): fecha, relê e diz sobre a lista
+			fecharDelegacao()
+			await leitura.recarregar()
+			setErroNaTela(mensagemDoErroDaTriagem(recusa))
+		} else if (recusa !== undefined) {
+			// o correspondente desativado some da lista relida; a escolha volta ao vazio
+			await leitura.recarregar()
+			setCorrespondente('')
+			setErroDaDelegacao(mensagemDaAcao(recusa, mensagemDoErroDaTriagem))
+		}
+	}
+
+	const retomarTriagem = async (id: string) => {
+		setErroNaTela(undefined)
+		triar.limparErroNaTela()
+		let recusa: unknown
+		await retomar.executar(id, async () => {
+			try {
+				await chamarApi(caminhoDaDelegacao(id), { metodo: 'DELETE' })
+			} catch (e) {
+				recusa = e
+				throw e
+			}
+			await leitura.recarregar()
+		})
+		// a linha velha (o correspondente já triou): relê para a coluna mostrar o que houve
+		if (recusa !== undefined && linhaVelha(recusa)) await leitura.recarregar()
+	}
+
+	if (leitura.estado !== 'pronta')
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.A02}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
+
+	const { indicadores, contagem, corretores, leads, prazoDeContatoDias, correspondentes } = leitura.dados
+	const paraEnviar = leitura.dados.paraEnviar ?? []
+	/** A API de antes da 0054 não traz a triagem: sem ela, a coluna não oferece as ações. */
+	const temTriagem = correspondentes !== undefined
+	/**
+	 * A API de antes da task 72 não filtra pela triagem nem pela atribuição (ver `recorte`): sem ele, `null`.
+	 * O filtro da URL só aparece escolhido se a leitura diz que o aplicou (review da #192).
+	 */
+	const aplicado = recorteNaTela(filtros, leitura.dados.recorte)
+	const porId = (id: string) => leads.find(l => l.id === id)
+	/**
+	 * A lista velha à vista enquanto a do recorte novo lê (`manterAoTrocar`): as ações dela esperam. A
+	 * releitura de depois de uma ação não conta: ela acontece com a ação em andamento, que já trava as outras.
+	 */
+	const trocando = leitura.recarregando && !retomar.ocupada && !delegar.ocupada
+	const detalhes = detalhesDosIndicadores(indicadores)
+	const escolhido = corretores.find(c => c.id === filtros.corretor)
+	const abrirEnvio = (leadId: string) => {
+		const linha = porId(leadId)
+		if (!linha) return
+		// o aviso vermelho é um só para a lista: o de uma triagem ou "Retomar" anterior esconderia o do envio
+		triar.limparErroNaTela()
+		retomar.limparErro()
+		setErroNaTela(undefined)
+		setEnvio({ leadId, linha, busca: '', escolhido: null })
+	}
+	const fecharEnvio = () => setEnvio(null)
+
+	/**
+	 * Enviou: relê a A02 e só então fecha, com o aviso (fechado antes, a linha velha ficava com "Enviar" por
+	 * uma ida à API). Recusa de linha velha (o responsável que mudou e o já responsável entre elas) relê, fecha
+	 * e deixa o erro sobre a lista; o resto (corretor inativo) relê e fica no diálogo, para escolher outro.
+	 */
+	const confirmarEnvio = async () => {
+		if (!envio?.escolhido || !doEnvio || emAndamento.current) return
+		const corretor = paraEnviar.find(c => c.id === envio.escolhido)
+		emAndamento.current = true
+		setEnviando(true)
+		const terminar = comecarAtividade()
+		try {
+			await chamarApi(`/leads/${envio.leadId}/envios`, {
+				metodo: 'POST',
+				/**
+				 * O responsável que o diálogo mostra (`null`: "sem corretor"): a API recusa o envio se ele mudou
+				 * (segundo review da #192). A linha da API de antes da task 63 não o traz: aí não vai.
+				 */
+				corpo: {
+					corretorId: envio.escolhido,
+					...(doEnvio.corretorId !== undefined && { responsavelEsperadoId: doEnvio.corretorId }),
+				},
+			})
+			await leitura.recarregar()
+			setEnvio(null)
+			setAviso({ texto: avisoDoEnvio(corretor?.nome ?? 'o corretor'), chave: Date.now() })
+		} catch (falha) {
+			const texto = mensagemDoEnvio(falha)
+			await leitura.recarregar()
+			if (envioComLinhaVelha(falha)) {
+				setEnvio(null)
+				setErroNaTela(texto)
+			} else {
+				setEnvio(atual => (atual ? { ...atual, erro: texto } : atual))
+			}
+		} finally {
+			terminar()
+			emAndamento.current = false
+			setEnviando(false)
+		}
+	}
+
+	return (
+		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
+			<LeadsParaRecuperar
+				iniciais={iniciais}
+				naFila={{ valor: indicadores.naFila, detalhe: detalhes.naFila }}
+				contatoPendente={{ valor: indicadores.contatoPendente, detalhe: detalhes.contatoPendente }}
+				recuperadosNoMes={{ valor: indicadores.recuperadosNoMes, detalhe: detalhes.recuperadosNoMes }}
+				contagem={contagem}
+				abaAtiva={filtros.estado ?? 'TODOS'}
+				aoTrocarAba={aba => trocar({ estado: aba === 'TODOS' ? null : aba })}
+				corretores={[
+					{ id: '', rotulo: 'Todos os corretores' },
+					...corretores.map(c => ({ id: c.id, rotulo: c.nome })),
+				]}
+				corretorEscolhido={
+					filtros.corretor ? (escolhido?.nome ?? 'Corretor escolhido') : 'Todos os corretores'
+				}
+				aoFiltrarCorretor={id => trocar({ corretor: id || null })}
+				busca={texto}
+				aoBuscar={buscar}
+				subtituloDaFila={subtituloDaFila(prazoDeContatoDias)}
+				vazio={vazioDaFila({
+					...filtros,
+					triagem: aplicado?.triagem ?? null,
+					atribuicao: aplicado?.atribuicao ?? null,
+				})}
+				filtros={
+					aplicado
+						? {
+								triagem: {
+									rotulo: rotuloDoFiltro(TRIAGENS_DA_FILA, aplicado.triagem, 'Todas as triagens'),
+									opcoes: comTodos('Todas as triagens', TRIAGENS_DA_FILA),
+								},
+								atribuicao: {
+									rotulo: rotuloDoFiltro(ATRIBUICOES_DA_FILA, aplicado.atribuicao, 'Toda atribuição'),
+									opcoes: comTodos('Toda atribuição', ATRIBUICOES_DA_FILA),
+								},
+								aoFiltrarTriagem: id => trocar({ triagem: (id || null) as TriagemNaFila | null }),
+								aoFiltrarAtribuicao: id => trocar({ atribuicao: (id || null) as AtribuicaoNaFila | null }),
+							}
+						: undefined
+				}
+				leads={leads.map(l => ({
+					id: l.id,
+					nome: l.cliente,
+					href: l.clienteId ? `/dwhub/clientes/${l.clienteId}` : null,
+					cpf: l.cpf ?? '—',
+					corretor: l.corretor ?? '—',
+					espera: duracaoDesde(new Date(l.esperandoDesdeEm), agora),
+					estado: l.estado,
+					vencendoOPrazo: l.vencendoOPrazo,
+					origem: rotuloDaOrigem(l.origem),
+					envio: textoDoEnvio(l.envio ?? null, agora),
+					// a API de antes não diz se pode: sem o campo, sem a ação
+					acaoDeEnvio:
+						l.podeEnviar !== undefined &&
+						paraEnviar.length > 0 &&
+						podeEnviarAgora({ podeEnviar: l.podeEnviar, envio: l.envio ?? null }, agora)
+							? rotuloDoEnvio(l.corretorId ?? null)
+							: null,
+					whatsapp: l.telefone ?? null,
+					triagem: l.triagem
+						? {
+								rotulo: rotuloDaTriagem(l.triagem) as string,
+								tom: tomDaTriagem(l.triagem),
+								descricao: l.triagemDescricao ?? null,
+							}
+						: null,
+					delegadaA: l.triagemDelegadaA?.nome ?? null,
+				}))}
+				aoEnviar={id => {
+					// a lista velha à vista enquanto a nova lê: a ação espera, como as da triagem
+					if (!trocando) abrirEnvio(id)
+				}}
+				enviando={enviando && envio ? envio.leadId : null}
+				envio={
+					envio && doEnvio && envioVale
+						? {
+								titulo: doEnvio.corretorId ? 'Redistribuir lead' : 'Enviar lead',
+								subtitulo: doEnvio.corretor
+									? `${doEnvio.cliente} · hoje com ${doEnvio.corretor}`
+									: `${doEnvio.cliente} · sem corretor`,
+								busca: envio.busca,
+								opcoes: corretoresQueCasam(paraEnviar, envio.busca, doEnvio.corretorId ?? null),
+								escolhido: envio.escolhido,
+								semOpcoes: envio.busca.trim()
+									? 'Nenhum corretor ativo com esse nome ou e-mail.'
+									: 'Não há outro corretor ativo na equipe.',
+								enviando,
+								erro: envio.erro,
+								aoBuscar: busca =>
+									setEnvio(atual => (atual ? { ...atual, busca, escolhido: null, erro: undefined } : atual)),
+								aoEscolher: id =>
+									setEnvio(atual => (atual ? { ...atual, escolhido: id, erro: undefined } : atual)),
+								aoCancelar: fecharEnvio,
+								aoConfirmar: confirmarEnvio,
+							}
+						: undefined
+				}
+				triagem={
+					temTriagem
+						? {
+								aoTriar: id => {
+									const lead = porId(id)
+									if (!lead || trocando) return
+									setErroNaTela(undefined)
+									const contato = lead.cpf
+										? `CPF ${lead.cpf}`
+										: lead.telefone
+											? `WhatsApp ${mascararTelefone(lead.telefone)}`
+											: null
+									triar.abrir(id, contato ? `${lead.cliente} · ${contato}` : lead.cliente)
+								},
+								aoDelegar: id => {
+									const lead = porId(id)
+									if (!lead || trocando) return
+									setErroNaTela(undefined)
+									setDelegando({ id, nome: lead.cliente })
+								},
+								aoRetomar: id => {
+									if (!trocando) void retomarTriagem(id)
+								},
+								retomando: retomar.ocupada,
+							}
+						: undefined
+				}
+			/>
+			{triar.dialogo}
+			{delegando ? (
+				<DialogoDeEscolha
+					icone={UserRoundCheck}
+					titulo="Delegar a triagem"
+					subtitulo={`${delegando.nome} · o correspondente tria e a linha volta com o resultado`}
+					campo={{ rotulo: 'Correspondente', icone: UserRoundCheck, vazio: 'Escolha o correspondente' }}
+					opcoes={(correspondentes ?? []).map(c => ({ valor: c.id, rotulo: c.nome }))}
+					escolhido={correspondente}
+					semOpcoes="Nenhum correspondente ativo. Convide ou reative um na Equipe para delegar."
+					erro={erroDaDelegacao ?? delegar.erro}
+					primario={{ rotulo: 'Delegar', icone: UserRoundCheck }}
+					indo={delegar.ocupada === 'delegar'}
+					aoEscolher={setCorrespondente}
+					aoCancelar={fecharDelegacao}
+					aoConfirmar={confirmarDelegacao}
+				/>
+			) : null}
+			<AvisoFlutuante texto={aviso?.texto ?? null} chave={aviso?.chave} aoSumir={limparAviso} />
+			<ErroFlutuante texto={triar.erroNaTela ?? retomar.erro ?? erroNaTela} />
+		</EsmaeceAoRecarregar>
+	)
+}

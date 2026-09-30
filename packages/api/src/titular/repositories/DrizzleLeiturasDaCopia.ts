@@ -1,3 +1,4 @@
+import { RETOMADO } from '@followup/repositories'
 import { db } from '@shared/db/drizzle'
 import { sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
@@ -19,7 +20,7 @@ type Leitor = Pick<typeof db, 'execute'>
  * As seções da cópia, uma consulta cada, todas presas ao `cliente_id` — o teste semeia um segundo
  * titular para provar que nada dele aparece. Ordem cronológica dentro de cada seção.
  *
- * Todas numa transação só de leitura, em `repeatable read`: as quinze consultas veem o mesmo
+ * Todas numa transação só de leitura, em `repeatable read`: as consultas veem o mesmo
  * instante do banco, e a cópia não mistura uma negociação de antes com um documento de depois.
  */
 @injectable()
@@ -48,6 +49,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			visitas,
 			remarcacoes,
 			negociacoes,
+			anotacoes,
 			processos,
 			simulacoes,
 			retornos,
@@ -59,11 +61,13 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			aparelhos,
 			pedidos,
 			respostas,
+			followUps,
 		] = await Promise.all([
 			// A renda saiu da jornada (spec 2026-09-28-documentos-em-duas-levas): vai no cadastro.
 			linhas(sql`select estado, documentos_enviados, created_at from jornada
 				where cliente_id = ${clienteId} order by created_at`),
-			linhas(sql`select estado, motivo_liberacao, liberado_em, created_at, origem, observacao from lead
+			linhas(sql`select estado, motivo_liberacao, liberado_em, created_at, origem, observacao,
+				campanha, anuncio, link, triagem, triagem_descricao from lead
 				where cliente_id = ${clienteId} order by created_at`),
 			linhas(sql`select ${IMOVEL} as imovel, i.estado, i.observacao, i.created_at, i.encerrado_em
 				from interesse i join unidade u on u.id = i.unidade_id join empreendimento e on e.id = u.empreendimento_id
@@ -74,12 +78,16 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			linhas(sql`select h.visita_id, h.inicio_anterior, h.inicio_novo, h.motivo
 				from visita_historico h join visita v on v.id = h.visita_id
 				where v.cliente_id = ${clienteId} order by h.remarcado_em`),
-			linhas(sql`select ${IMOVEL} as imovel, n.etapa, uc.nome as corretor, us.nome as correspondente,
+			linhas(sql`select n.id, ${IMOVEL} as imovel, n.etapa, uc.nome as corretor, us.nome as correspondente,
 					n.created_at, n.encerrada_em, n.motivo_encerramento
 				from negociacao n join unidade u on u.id = n.unidade_id join empreendimento e on e.id = u.empreendimento_id
 				left join usuario uc on uc.id = n.corretor_id left join usuario us on us.id = n.correspondente_id
 				where n.cliente_id = ${clienteId} order by n.created_at`),
-			linhas(sql`select p.id, p.etapa, p.protocolo, p.criado_em
+			linhas(sql`select a.negociacao_id, a.texto, ua.nome as autor, a.em
+				from anotacao_da_negociacao a join negociacao n on n.id = a.negociacao_id
+				join usuario ua on ua.id = a.autor_id
+				where n.cliente_id = ${clienteId} order by a.em, a.id`),
+			linhas(sql`select p.id, p.etapa, p.protocolo, p.criado_em, p.credito_resultado, p.credito_condicao, p.credito_em
 				from processo_caixa p join negociacao n on n.id = p.negociacao_id
 				where n.cliente_id = ${clienteId} order by p.criado_em`),
 			linhas(sql`select s.processo_id, s.valor_unidade, s.renda_considerada, s.entrada, s.subsidio,
@@ -115,6 +123,10 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			linhas(sql`select e.pedido_id, e.texto, e.em from evento_pedido_titular e
 				join pedido_titular p on p.id = e.pedido_id
 				where p.cliente_id = ${clienteId} and e.tipo in ('RESPONDIDO', 'RECUSADO') order by e.em, e.ordem`),
+			// o retomado pela mesma regra da lista e da rotina (`RETOMADO`, review da #191)
+			linhas(sql`select f.motivo, f.estado, f.proximo_contato_em::text as proximo_contato_em, f.contatos,
+					f.criado_em, f.encerrado_em, f.encerramento, ${RETOMADO} as retomado
+				from follow_up f where f.cliente_id = ${clienteId} order by f.criado_em, f.id`),
 		])
 
 		return {
@@ -142,6 +154,11 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				desde: data(l.created_at),
 				origem: texto(l.origem),
 				observacao: texto(l.observacao),
+				campanha: texto(l.campanha),
+				anuncio: texto(l.anuncio),
+				link: texto(l.link),
+				triagem: texto(l.triagem),
+				triagemDescricao: texto(l.triagem_descricao),
 			})),
 			interesses: interesses.map(i => ({
 				imovel: String(i.imovel),
@@ -168,11 +185,31 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				desde: data(n.created_at),
 				encerradaEm: dataOuNulo(n.encerrada_em),
 				motivoEncerramento: texto(n.motivo_encerramento),
+				anotacoes: anotacoes
+					.filter(a => a.negociacao_id === n.id)
+					.map(a => ({ texto: String(a.texto), autor: String(a.autor), em: data(a.em) })),
+			})),
+			followUps: followUps.map(f => ({
+				motivo: String(f.motivo),
+				estado: String(f.estado),
+				proximoContatoEm: String(f.proximo_contato_em),
+				contatos: Number(f.contatos),
+				desde: data(f.criado_em),
+				encerradoEm: dataOuNulo(f.encerrado_em),
+				encerramento: texto(f.encerramento),
+				retomado: f.retomado === true,
 			})),
 			financiamento: processos.map(p => ({
 				etapa: String(p.etapa),
 				protocolo: texto(p.protocolo),
 				desde: data(p.criado_em),
+				credito: p.credito_resultado
+					? {
+							resultado: String(p.credito_resultado),
+							condicao: texto(p.credito_condicao),
+							em: data(p.credito_em),
+						}
+					: null,
 				simulacoes: simulacoes
 					.filter(s => s.processo_id === p.id)
 					.map(s => ({

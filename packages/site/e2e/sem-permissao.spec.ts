@@ -14,7 +14,7 @@ import { expect, test } from '@playwright/test'
 
 test.describe('Tela 05 · Sem permissão', () => {
 	test('sem sessão, redireciona para o login em vez de mostrar dado de perfil', async ({ page }) => {
-		await page.goto('/dwhub/sem-permissao?pagina=Clientes&exigido=DONO')
+		await page.goto('/dwhub/sem-permissao?pagina=Clientes&exigido=GERENTE')
 		await expect(page).toHaveURL(/\/dwhub\/login/)
 	})
 })

@@ -5,18 +5,18 @@ import { TETO_DE_TENTATIVAS } from '@credito/regras'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { consultaSerasa, jornada } from '@shared/db/drizzle/schema'
+import { consultaSerasa, envioDeLead, jornada } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
 	ADMIN_ID,
 	BUREAU_MOCK_REGISTRY,
-	BUREAU_NAO_CONFIGURADO_REGISTRY,
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	criarCliente,
 	criarEmpreendimento,
 	criarLead,
+	criarLeadDaCaptura,
 	criarNegociacao,
 	criarUnidade,
 	diasAtras,
@@ -25,10 +25,11 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { sql } from 'drizzle-orm'
 import { LeadsDoCorretor } from './LeadsDoCorretor'
 
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 describe('hub · B02 leads do corretor', () => {
 	let bed: TestBed
@@ -39,6 +40,14 @@ describe('hub · B02 leads do corretor', () => {
 	const lead = async (nome: string, estado: Parameters<typeof criarLead>[0]['estado'], dias = 0) => {
 		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome })
 		return criarLead({ clienteId: cliente.id, estado, updatedAt: diasAtras(dias) })
+	}
+
+	/** A jornada bloqueada pelo bureau (antes da task 58) do cliente de nome `nome`: o que o "Liberar" destrava. */
+	const bloquear = async (nome: string) => {
+		await db.execute(sql`
+			insert into jornada (id, cliente_id, estado)
+			select ${randomUUID()}, id, 'BLOQUEADO_CORRETOR' from cliente where nome = ${nome}
+		`)
 	}
 
 	beforeAll(async () => {
@@ -57,7 +66,7 @@ describe('hub · B02 leads do corretor', () => {
 
 	it('só o corretor lê', async () => {
 		for (const ctx of [
-			dono,
+			gerente,
 			{ usuario: { id: CORRESPONDENTE_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE } },
 		]) {
 			const { error } = await tryCatchAsync(() => ler({}, ctx))
@@ -106,6 +115,7 @@ describe('hub · B02 leads do corretor', () => {
 	it('o lead sem possibilidade não pode ser liberado: só reaberto', async () => {
 		await lead('Encerrado', 'SEM_POSSIBILIDADE')
 		await lead('Pendente', 'CONTATO_PENDENTE')
+		for (const nome of ['Encerrado', 'Pendente']) await bloquear(nome)
 
 		const { leads } = await ler()
 		const encerrado = leads.find(l => l.cliente === 'Encerrado')
@@ -118,11 +128,15 @@ describe('hub · B02 leads do corretor', () => {
 	})
 
 	/**
-	 * Task 18: o lead do Hub com a análise de crédito automática. Reprovado mostra o motivo; sem resposta
-	 * mostra a consulta pendente com o "Tentar de novo", e a liberação espera (o `LiberarContinuacao`
-	 * recusa antes do teto); esgotado o teto, a liberação manual volta e o "Tentar de novo" some.
+	 * Task 58: o Serasa saiu do fluxo, e a fila não fala mais de consulta de crédito. O lead cuja jornada
+	 * ficou em `CPF_INFORMADO` ou `BLOQUEADO_CORRETOR` antes disso se libera na mão, e nenhuma linha diz
+	 * "consulta pendente" nem "reprovado na consulta".
+	 *
+	 * Review da #183: o "Liberar" só aparece onde há o que liberar. Desde a task 60 todo cliente nasce com
+	 * lead e o lead vivo não segura a negociação: sem jornada (o app não cria mais jornada, o Hub nunca
+	 * criou) ou com a jornada já adiante, liberar não destrava nada, e o do app dava 409.
 	 */
-	describe('a análise de crédito na fila', () => {
+	describe('sem a análise de crédito na fila', () => {
 		const comJornada = async (nome: string, estado: string, cpf: string, tentativas?: number) => {
 			const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome, cpf, origem: 'HUB' })
 			await criarLead({ clienteId: cliente.id, estado: 'NOVO' })
@@ -140,47 +154,41 @@ describe('hub · B02 leads do corretor', () => {
 				})
 			}
 		}
-		const linhaDe = async (nome: string) => (await ler()).leads.find(l => l.cliente === nome)
 
-		it('reprovado: o motivo à vista, e a liberação manual', async () => {
+		it('bloqueado e consulta sem resposta (no teto ou não) se liberam, sem motivo do bureau', async () => {
 			await comJornada('Reprovado', 'BLOQUEADO_CORRETOR', '52998224725')
-
-			expect(await linhaDe('Reprovado')).toMatchObject({
-				motivoDoBloqueio: 'Crédito reprovado na consulta',
-				podeLiberar: true,
-				creditoPendente: false,
-			})
-		})
-
-		it('sem resposta: consulta pendente, e a liberação espera', async () => {
 			await comJornada('Pendente', 'CPF_INFORMADO', '39053344705', 1)
-
-			expect(await linhaDe('Pendente')).toMatchObject({
-				motivoDoBloqueio: null,
-				podeLiberar: false,
-				creditoPendente: true,
-			})
-		})
-
-		it('teto esgotado: o "Tentar de novo" some e a liberação manual volta', async () => {
 			await comJornada('Esgotado', 'CPF_INFORMADO', '15350946056', TETO_DE_TENTATIVAS)
 
-			expect(await linhaDe('Esgotado')).toMatchObject({ podeLiberar: true, creditoPendente: false })
+			const { leads } = await ler()
+
+			expect(leads).toHaveLength(3)
+			for (const linha of leads) {
+				expect(linha).toMatchObject({ motivoDoBloqueio: null, podeLiberar: true })
+				expect(linha).not.toHaveProperty('creditoPendente')
+			}
 		})
 
-		it('sem jornada (bureau desligado): só a liberação manual', async () => {
-			await lead('Sem bureau', 'NOVO')
+		it('sem jornada (do app ou do Hub) e com a jornada já adiante, não há o que liberar', async () => {
+			const doApp = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Do app', origem: 'APP' })
+			await criarLead({ clienteId: doApp.id, estado: 'NOVO', corretorOrigemId: CORRETOR_ID })
+			const doHub = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Do Hub', origem: 'HUB' })
+			await criarLead({ clienteId: doHub.id, estado: 'CONTATO_PENDENTE' })
+			await comJornada('Já seguiu', 'PODE_CONTINUAR', '11144477735')
 
-			expect(await linhaDe('Sem bureau')).toMatchObject({
-				motivoDoBloqueio: null,
-				podeLiberar: true,
-				creditoPendente: false,
-			})
+			const { leads } = await ler()
+
+			expect(leads.map(l => [l.cliente, l.podeLiberar]).sort()).toEqual([
+				['Do Hub', false],
+				['Do app', false],
+				['Já seguiu', false],
+			])
 		})
 	})
 
 	it('em avaliação não tem para onde registrar: só liberar ou encerrar', async () => {
 		await lead('Avaliação', 'EM_AVALIACAO')
+		await bloquear('Avaliação')
 
 		const { leads } = await ler()
 
@@ -210,41 +218,81 @@ describe('hub · B02 leads do corretor', () => {
 
 		expect(leads.map(l => l.cliente)).toEqual(['Antigo', 'Meio', 'Recente'])
 	})
-})
 
-/**
- * Review da #158: com o bureau desligado depois do cadastro, a consulta pendente nunca responde. O
- * "Tentar de novo" só recusaria; a linha oferece a liberação, que o `LiberarContinuacao` aceita.
- */
-describe('hub · B02 com o bureau desligado', () => {
-	let bed: TestBed
+	describe('o envio do Gerente (task 63)', () => {
+		const MIN = 60 * 1000
+		const envio = async (
+			leadId: string,
+			dados: { corretorId?: string; enviadaHaMin?: number; aceita?: boolean; recusada?: boolean } = {},
+		) => {
+			const enviadaEm = new Date(Date.now() - (dados.enviadaHaMin ?? 1) * MIN)
+			const id = randomUUID()
+			await db.insert(envioDeLead).values({
+				id,
+				leadId,
+				corretorId: dados.corretorId ?? CORRETOR_ID,
+				enviadoPor: ADMIN_ID,
+				enviadaEm,
+				expiraEm: new Date(enviadaEm.getTime() + 5 * MIN),
+				aceitaEm: dados.aceita ? new Date() : null,
+				recusadaEm: dados.recusada ? new Date() : null,
+			})
+			return id
+		}
+		const semCorretor = async (nome: string, estado: Parameters<typeof criarLead>[0]['estado'] = 'NOVO') => {
+			const cliente = await criarCliente({ corretorId: null, nome })
+			return criarLead({ clienteId: cliente.id, estado })
+		}
 
-	beforeAll(async () => {
-		bed = await TestBed.create('integration', {
-			registries: [INSTANCE_REGISTRY, BUREAU_NAO_CONFIGURADO_REGISTRY],
-			tables: TABELAS,
+		it('traz os envios aguardando para ele, com o prazo e quem enviou; não os outros', async () => {
+			const vivo = await envio((await semCorretor('Vivo')).id, { enviadaHaMin: 2 })
+			await envio((await semCorretor('Expirado')).id, { enviadaHaMin: 6 })
+			await envio((await semCorretor('Recusado')).id, { recusada: true })
+			await envio((await semCorretor('De outro')).id, { corretorId: OUTRO_CORRETOR })
+			await envio((await semCorretor('Encerrado', 'SEM_POSSIBILIDADE')).id)
+			const capturado = await criarLeadDaCaptura({ nome: 'Da Captura', origem: 'INSTAGRAM' })
+			const daCaptura = await envio(capturado.id)
+
+			const { enviados, leads } = await ler()
+
+			expect(enviados.map(e => [e.envioId, e.cliente, e.enviadoPor])).toEqual([
+				[vivo, 'Vivo', 'Admin Geral de Teste'],
+				[daCaptura, 'Da Captura', 'Admin Geral de Teste'],
+			])
+			expect(enviados[1]?.origem).toBe('INSTAGRAM')
+			expect(enviados[0]?.expiraEm.getTime()).toBeGreaterThan(Date.now())
+			// o envio não põe o lead na fila dele antes do aceite
+			expect(leads).toEqual([])
 		})
-	})
 
-	beforeEach(async () => {
-		await bed.reset()
-		await semearEquipeCompleta()
-	})
-
-	afterAll(() => bed.destroy())
-
-	it('a consulta pendente vira liberação, sem "Tentar de novo"', async () => {
-		const cliente = await criarCliente({
-			corretorId: CORRETOR_ID,
-			nome: 'Pendente',
-			cpf: '39053344705',
-			origem: 'HUB',
+		it('a leitura traz o seu agora, para a tela contar o prazo pelo relógio do servidor (review da #189)', async () => {
+			const antes = Date.now()
+			const { agora } = await ler()
+			expect(agora.getTime()).toBeGreaterThanOrEqual(antes)
+			expect(agora.getTime()).toBeLessThanOrEqual(Date.now())
 		})
-		await criarLead({ clienteId: cliente.id, estado: 'NOVO' })
-		await db.insert(jornada).values({ id: randomUUID(), clienteId: cliente.id, estado: 'CPF_INFORMADO' })
 
-		const { leads } = await bed.resolve<LeadsDoCorretor>(LeadsDoCorretor).execute({}, corretor)
+		it('o lead que abriu negociação no meio do prazo sai dos enviados', async () => {
+			const l = await semCorretor('Negociando')
+			await envio(l.id)
+			const unidadeId = (await criarUnidade((await criarEmpreendimento()).id)).id
+			await criarNegociacao({ clienteId: l.clienteId, unidadeId, corretorId: OUTRO_CORRETOR })
 
-		expect(leads[0]).toMatchObject({ podeLiberar: true, creditoPendente: false })
+			expect((await ler()).enviados).toEqual([])
+		})
+
+		it('o lead da captura de que ele é responsável entra na fila, sem CPF e com o WhatsApp', async () => {
+			await criarLeadDaCaptura({ nome: 'Carla', telefone: '83999998888', responsavelId: CORRETOR_ID })
+			await criarLeadDaCaptura({ nome: 'De outro', responsavelId: OUTRO_CORRETOR })
+
+			const { leads, contagem } = await ler()
+
+			expect(leads.map(l => [l.cliente, l.clienteId, l.cpf, l.telefone, l.podeLiberar])).toEqual([
+				// '' e não null: o site de antes faz `cpf.replace` na busca (review da #189)
+				['Carla', null, '', '83999998888', false],
+			])
+			expect(leads[0]?.proximoContato).toBe('CONTATO_PENDENTE')
+			expect(contagem.TODOS).toBe(1)
+		})
 	})
 })

@@ -1,3 +1,4 @@
+export * from './AvisarFollowUpDoDia'
 export * from './EnviarLembreteDeVisita'
 export * from './RecolherAnexoAbandonado'
 export * from './ReconsultarCreditoPendente'

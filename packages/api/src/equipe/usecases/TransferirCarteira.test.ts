@@ -10,12 +10,12 @@ import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { eventosDe, TABELAS, TestBed, truncar } from '@test/support'
 
-const DONO = randomUUID()
+const GERENTE = randomUUID()
 const como = (papel: Papel): { usuario: AuthenticatedUser } => ({
-	usuario: { id: DONO, email: 'dono@dwimoveisjp.com.br', papel },
+	usuario: { id: GERENTE, email: 'gerente@dwimoveisjp.com.br', papel },
 })
 
-/** Spec do Hub sem admin: quando um corretor sai, o Dono passa a carteira inteira a outro. */
+/** Spec do Hub sem admin: quando um corretor sai, o Gerente passa a carteira inteira a outro. */
 describe('TransferirCarteira', () => {
 	let testBed: TestBed
 	let usuarios: UsuarioRepository
@@ -46,14 +46,14 @@ describe('TransferirCarteira', () => {
 		await testBed.destroy()
 	})
 
-	it('o Dono passa a carteira a outro corretor, e fica registrado de quem para quem', async () => {
+	it('o Gerente passa a carteira a outro corretor, e fica registrado de quem para quem', async () => {
 		const origem = await criar(Papel.CORRETOR, 'origem')
 		const destino = await criar(Papel.CORRETOR, 'destino')
 		carteira.definir(origem.id.value, 3)
 
 		const saida = await transferir.execute(
 			{ id: origem.id.value, destinoId: destino.id.value },
-			como(Papel.DONO),
+			como(Papel.GERENTE),
 		)
 
 		expect(saida.movidos.clientes).toBe(3)
@@ -61,7 +61,7 @@ describe('TransferirCarteira', () => {
 		expect(await carteira.tamanho(destino.id.value)).toBe(3)
 		expect((await eventosDe('transferir_carteira'))[0]).toMatchObject({
 			entidadeId: origem.id.value,
-			autorId: DONO,
+			autorId: GERENTE,
 			dados: {
 				destinoId: destino.id.value,
 				origemNome: 'Pessoa origem',
@@ -77,7 +77,7 @@ describe('TransferirCarteira', () => {
 		const destino = await criar(Papel.CORRETOR, 'destino')
 		carteira.definir(origem.id.value, 1)
 
-		await transferir.execute({ id: origem.id.value, destinoId: destino.id.value }, como(Papel.DONO))
+		await transferir.execute({ id: origem.id.value, destinoId: destino.id.value }, como(Papel.GERENTE))
 
 		expect(await carteira.tamanho(destino.id.value)).toBe(1)
 	})
@@ -89,9 +89,9 @@ describe('TransferirCarteira', () => {
 		carteira.definir(origem.id.value, 2)
 
 		for (const destinoId of [inativo.id.value, correspondente.id.value, origem.id.value]) {
-			expect(await erro(() => transferir.execute({ id: origem.id.value, destinoId }, como(Papel.DONO)))).toBe(
-				'DESTINO_INVALIDO',
-			)
+			expect(
+				await erro(() => transferir.execute({ id: origem.id.value, destinoId }, como(Papel.GERENTE))),
+			).toBe('DESTINO_INVALIDO')
 		}
 		expect(await carteira.tamanho(origem.id.value)).toBe(2)
 	})
@@ -102,12 +102,12 @@ describe('TransferirCarteira', () => {
 
 		expect(
 			await erro(() =>
-				transferir.execute({ id: correspondente.id.value, destinoId: destino.id.value }, como(Papel.DONO)),
+				transferir.execute({ id: correspondente.id.value, destinoId: destino.id.value }, como(Papel.GERENTE)),
 			),
 		).toBe('ORIGEM_INVALIDA')
 	})
 
-	it('só o Dono transfere', async () => {
+	it('só o Gerente transfere', async () => {
 		const origem = await criar(Papel.CORRETOR, 'origem')
 		const destino = await criar(Papel.CORRETOR, 'destino')
 

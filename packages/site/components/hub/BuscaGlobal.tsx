@@ -42,7 +42,9 @@ const ICONE: Record<TipoDoResultado, LucideIcon> = {
 const ALCANCE: Record<Perfil['papel'], string | null> = {
 	CORRETOR: 'A busca olha só a sua carteira.',
 	CORRESPONDENTE: 'A busca olha só os processos atribuídos a você.',
-	DONO: null,
+	GERENTE: null,
+	/** Sem busca: a `BuscaGlobal` da API não abre para o financeiro, e a navbar não a mostra (task 69). */
+	FINANCEIRO: null,
 }
 
 const PLACEHOLDER = 'Buscar por nome ou CPF'

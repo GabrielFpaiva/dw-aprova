@@ -1,10 +1,8 @@
-import type { CampoComErro, CampoDoCliente, ErroDoCampo } from '@/components/hub/dono/NovoCliente'
+import type { CampoComErro, CampoDoCliente, ErroDoCampo } from '@/components/hub/gerente/NovoCliente'
 import { ehEstadoCivil } from './estadoCivil'
 
-export type ValoresDoCadastro = Record<CampoDoCliente, string> & {
-	/** A caixa "Confirmo que a pessoa autorizou a consulta do CPF". */
-	consentimento: boolean
-}
+/** Os quatro campos. A caixa de autorização da consulta saiu com a task 58 (o Serasa saiu do fluxo). */
+export type ValoresDoCadastro = Record<CampoDoCliente, string>
 
 export function somenteDigitos(valor: string): string {
 	return valor.replace(/\D/g, '')
@@ -123,24 +121,13 @@ export function validarCadastro(v: ValoresDoCadastro): Partial<Record<CampoComEr
 		estadoCivil: erroDoEstadoCivil(v.estadoCivil),
 	}
 	for (const [campo, erro] of Object.entries(porCampo)) if (erro) erros[campo as CampoComErro] = erro
-
-	/**
-	 * Obrigatória sempre, com ou sem bureau configurado: a API só a exige com o Serasa ligado
-	 * (`CONSENTIMENTO_OBRIGATORIO`), mas a spec de crédito deixa a exigência deixar de depender do
-	 * bureau quando a caixa existir — e a tela não sabe se o bureau está ligado.
-	 */
-	if (!v.consentimento)
-		erros.consentimento = {
-			mensagem: 'Confirme que a pessoa autorizou a consulta do CPF.',
-			pendencia: 'Falta confirmar',
-		}
-
 	return erros
 }
 
 /**
  * O corpo do `POST /clientes`, sem máscara. Sem `corretorId`: só o corretor cadastra, e a API pega o
- * dele do login.
+ * dele do login. Sem `consentimento` desde a task 58: a API de antes só o exigia com o bureau
+ * configurado, e em produção ele nunca esteve.
  */
 export function corpoDoCadastro(v: ValoresDoCadastro) {
 	return {
@@ -149,7 +136,6 @@ export function corpoDoCadastro(v: ValoresDoCadastro) {
 		telefone: somenteDigitos(v.telefone),
 		email: v.email.trim(),
 		estadoCivil: v.estadoCivil,
-		consentimento: true as const,
 	}
 }
 
@@ -162,7 +148,7 @@ export function corpoDoCadastro(v: ValoresDoCadastro) {
  * até lá, a tela usa o erro de campo da A14.2.
  */
 export const CPF_DE_OUTRA_CARTEIRA: ErroDoCampo = {
-	mensagem: 'CPF já cadastrado fora da sua carteira. Fale com o Dono.',
+	mensagem: 'CPF já cadastrado fora da sua carteira. Fale com o Gerente.',
 	pendencia: 'CPF de outra carteira',
 }
 

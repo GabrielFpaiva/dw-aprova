@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 /**
- * A ação em texto verde de uma linha ("Bloquear", "Desativar", "Pedir acesso ao Dono"): o
+ * A ação em texto verde de uma linha ("Bloquear", "Desativar", "Pedir acesso ao Gerente"): o
  * `button.dwhub-link` de sempre, agora com `carregando` — o anel gira ao lado do rótulo
  * (`.dwhub-link[aria-busy]` no catálogo) e o clique não passa até a ação acabar.
  */

@@ -9,7 +9,7 @@ import { pool } from '@shared/db/drizzle'
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CORRETOR_ID, semearCorretores, TABELAS, TestBed } from '@test/support'
+import { CORRETOR_ID, dadosDeCorretor, semearCorretores, TABELAS, TestBed } from '@test/support'
 
 /**
  * Review da #101: o reenvio promete que o link antigo para de valer. O aceite trava a mesma linha
@@ -35,6 +35,7 @@ describe('aceite e reenvio do convite · Postgres', () => {
 			nome: 'Novato',
 			email: 'novato@dwimoveisjp.com.br',
 			papel: Papel.CORRETOR,
+			dadosDoCorretor: dadosDeCorretor(),
 			criadoPor: CORRETOR_ID,
 		})
 		await bed.resolve<ConviteRepository>(ConviteRepository).insert(convite)

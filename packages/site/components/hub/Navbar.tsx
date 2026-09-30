@@ -12,29 +12,48 @@ import { BuscaGlobal, type BuscaGlobalProps } from './BuscaGlobal'
 import { type ItemDoMenuDePerfil, MenuDePerfil } from './MenuDePerfil'
 
 /** As áreas do menu do Hub, na ordem do C · Navbar (b001Qn). */
-export type AreaHub = 'visao-geral' | 'leads' | 'clientes' | 'financiamentos' | 'equipe' | 'imoveis'
+export type AreaHub =
+	| 'visao-geral'
+	| 'leads'
+	| 'clientes'
+	| 'financiamentos'
+	| 'disponibilidade'
+	| 'equipe'
+	| 'imoveis'
+	| 'financeiro'
 
 const MENU: { area: AreaHub; rotulo: string; href: string }[] = [
 	{ area: 'visao-geral', rotulo: 'Visão geral', href: '/dwhub' },
 	{ area: 'leads', rotulo: 'Leads', href: '/dwhub/leads' },
 	{ area: 'clientes', rotulo: 'Clientes', href: '/dwhub/clientes' },
 	{ area: 'financiamentos', rotulo: 'Financiamentos', href: '/dwhub/financiamentos' },
+	{ area: 'disponibilidade', rotulo: 'Disponibilidade', href: '/dwhub/disponibilidade' },
 	{ area: 'equipe', rotulo: 'Equipe', href: '/dwhub/equipe' },
 	{ area: 'imoveis', rotulo: 'Imóveis', href: '/dwhub/imoveis' },
+	{ area: 'financeiro', rotulo: 'Financeiro', href: '/dwhub/financeiro' },
 ]
 
 /** O menu do administrador, o desenho original do C · Navbar: sem Equipe, que ele abria por fora. */
 const AREAS_DO_ADMIN: AreaHub[] = ['visao-geral', 'leads', 'clientes', 'financiamentos', 'imoveis']
 
 /**
- * O Dono vê, não opera o dia a dia (spec do Hub sem admin, "Telas › Dono"): Visão geral · Leads ·
+ * O Gerente vê, não opera o dia a dia (spec do Hub sem admin, "Telas › Gerente"): Visão geral · Leads ·
  * Clientes · Equipe · Imóveis (D01; Leads desde a task 53, a fila da imobiliária só leitura).
  * Auditoria, configurações e pedidos do titular ficam no menu do perfil.
  */
-export const AREAS_DO_DONO: AreaHub[] = ['visao-geral', 'leads', 'clientes', 'equipe', 'imoveis']
+export const AREAS_DO_GERENTE: AreaHub[] = ['visao-geral', 'leads', 'clientes', 'equipe', 'imoveis']
 
-/** O correspondente só vê a própria fila: Visão geral, Clientes e Financiamentos (C01–C07). */
-export const AREAS_DO_CORRESPONDENTE: AreaHub[] = ['visao-geral', 'clientes', 'financiamentos']
+/**
+ * O correspondente só vê a própria fila: Visão geral, Clientes e Financiamentos (C01–C07), mais a
+ * Disponibilidade (C06), que entrou no menu na reunião de 29/09 (noite, task 55). O atalho no menu
+ * do avatar continua.
+ */
+export const AREAS_DO_CORRESPONDENTE: AreaHub[] = [
+	'visao-geral',
+	'clientes',
+	'financiamentos',
+	'disponibilidade',
+]
 
 /**
  * O corretor vê tudo menos Financiamentos — o pen desliga esse item nas treze telas dele
@@ -43,6 +62,12 @@ export const AREAS_DO_CORRESPONDENTE: AreaHub[] = ['visao-geral', 'clientes', 'f
  * pelo cliente, e as telas dela (B07, B08) destacam Clientes.
  */
 export const AREAS_DO_CORRETOR: AreaHub[] = ['visao-geral', 'leads', 'clientes', 'imoveis']
+
+/**
+ * O financeiro (task 69) opera só o módulo dele: a fila de quem registra o pós-conformidade, que é
+ * também a raiz do Hub para ele. Sem carteira, negociação, estoque nem busca (a API não o atende).
+ */
+export const AREAS_DO_FINANCEIRO: AreaHub[] = ['financeiro']
 
 export interface NavbarProps {
 	/** Área em destaque no menu. Telas fora do menu (Equipe, Auditoria) não destacam nenhuma. */
@@ -61,7 +86,7 @@ export interface NavbarProps {
 	menuDoPerfil?: { itens: readonly ItemDoMenuDePerfil[]; aberto: boolean }
 	/**
 	 * O botão verde da direita muda por tela ("Nova ação", "Novo cliente"…). Sem ele, a tela não
-	 * oferece ação a quem só lê — o Dono vê, não opera.
+	 * oferece ação a quem só lê — o Gerente vê, não opera.
 	 */
 	acao?: AcaoDaNavbar
 	/**
@@ -99,7 +124,8 @@ export function Navbar({
 }: NavbarProps) {
 	const doPapel = useContext(AreasDoPapel)
 	const papel = useContext(PerfilDoHubContext)?.perfil?.papel
-	const busca = buscaGlobal ?? (papel ? { papel } : null)
+	// o financeiro não busca: a busca da API não abre para ele, e a tela dele é só a fila (task 69)
+	const busca = buscaGlobal ?? (papel && papel !== 'FINANCEIRO' ? { papel } : null)
 	const menu = MENU.filter(item => (areas ?? doPapel ?? AREAS_DO_ADMIN).includes(item.area))
 	const [gavetaAberta, setGavetaAberta] = useState(false)
 	// Com o movimento reduzido, o fundo do item ativo pula para a área nova, sem `layoutId`: o

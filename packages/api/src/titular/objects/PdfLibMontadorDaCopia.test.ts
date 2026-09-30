@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'bun:test'
+import { EtapaProcesso } from '@financiamento/enums'
+import { etapaDoProcesso } from '@shared/notificacao/textos'
 import { erroDe } from '@test/support/erro'
 import type { DadosDoTitular } from '@titular/repositories/LeiturasDaCopia'
 import { unzipSync } from 'fflate'
@@ -15,6 +17,7 @@ const SECOES = [
 	'Negociações',
 	'Consultas de crédito',
 	'Financiamento',
+	'Follow-up mensal',
 	'Documentos',
 	'Quem acessou os documentos',
 	'Registro de ações',
@@ -44,6 +47,7 @@ function vazio(): DadosDoTitular {
 		visitas: [],
 		negociacoes: [],
 		financiamento: [],
+		followUps: [],
 		consultasDeCredito: [],
 		documentos: [],
 		acessosAosDocumentos: [],
@@ -73,6 +77,11 @@ function cheio(): DadosDoTitular {
 				desde: DIA,
 				origem: 'PLANTAO_LOJA',
 				observacao: 'liga depois das 18h',
+				campanha: null,
+				anuncio: null,
+				link: null,
+				triagem: 'NOME_LIMPAVEL',
+				triagemDescricao: 'pendência pequena',
 			},
 		],
 		interesses: [
@@ -103,6 +112,7 @@ function cheio(): DadosDoTitular {
 				desde: DIA,
 				encerradaEm: null,
 				motivoEncerramento: null,
+				anotacoes: [{ texto: 'cliente junta o 13º', autor: 'Rodrigo', em: DIA }],
 			},
 		],
 		consultasDeCredito: [{ em: DIA, resultado: 'LIBERADO', quem: null }],
@@ -111,6 +121,7 @@ function cheio(): DadosDoTitular {
 				etapa: 'EM_ANALISE',
 				protocolo: 'P-1',
 				desde: DIA,
+				credito: { resultado: 'APROVADO_25', condicao: null, em: DIA },
 				simulacoes: [
 					{
 						valorUnidade: '250000.00',
@@ -132,6 +143,38 @@ function cheio(): DadosDoTitular {
 						resolvidoPor: 'Rodrigo',
 					},
 				],
+			},
+		],
+		followUps: [
+			{
+				motivo: 'CREDITO_CONDICIONADO',
+				estado: 'ATIVO',
+				proximoContatoEm: '2026-10-10',
+				contatos: 0,
+				desde: DIA,
+				encerradoEm: null,
+				encerramento: null,
+				retomado: false,
+			},
+			{
+				motivo: 'MOTIVO_NOVO',
+				estado: 'ENCERRADO',
+				proximoContatoEm: '2026-09-01',
+				contatos: 2,
+				desde: DIA,
+				encerradoEm: DIA,
+				encerramento: 'SEM_INTERESSE',
+				retomado: false,
+			},
+			{
+				motivo: 'DESISTENCIA_PELA_PARCELA',
+				estado: 'ATIVO',
+				proximoContatoEm: '2026-10-15',
+				contatos: 0,
+				desde: DIA,
+				encerradoEm: null,
+				encerramento: null,
+				retomado: true,
 			},
 		],
 		documentos: [
@@ -223,6 +266,9 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 		// O que o "Novo lead" guardou é dado do titular (task 18): origem com rótulo e a observação.
 		expect(texto).toContain('Origem: Plantão/loja')
 		expect(texto).toContain('Observação: liga depois das 18h')
+		// A etapa personalizada da linha do tempo (task 67): o texto, quem escreveu e quando.
+		expect(corridoDe(texto)).toContain('Anotação na linha do tempo por Rodrigo')
+		expect(corridoDe(texto)).toContain('cliente junta o 13º')
 		expect(texto).toContain('Registrar contato')
 		expect(texto).toContain('Crédito liberado para seguir')
 		expect(texto).toContain('Motivo da devolução: foto ilegível')
@@ -247,9 +293,62 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 		expect(corrido).toContain('Renda mensal declarada: R$ 4.800,00')
 		// O estado civil declarado (task 57), com o rótulo da A14.
 		expect(corrido).toContain('Estado civil: União estável')
+		// O follow-up mensal (task 71): o motivo por extenso (o desconhecido, legível), o próximo contato
+		// como dia civil e o encerramento.
+		expect(corrido).toContain('Por crédito condicionado')
+		expect(corrido).toContain('Próximo contato: 10/10/2026')
+		expect(corrido).toContain('Por motivo novo')
+		expect(corrido).toContain('sem interesse')
+		// O ativo retomado (o titular voltou a negociar) acabou, sem próximo contato (review da #191).
+		expect(corrido).toContain('Encerrado: voltou a negociar')
+		expect(corrido).not.toContain('Próximo contato: 15/10/2026')
 		// O FGTS é documento do cliente, não valor da simulação (Gabriel, 23/09).
 		expect(corrido).not.toContain('FGTS de')
 		expect(texto.some(t => t.startsWith('Fora desta cópia'))).toBe(true)
+	})
+
+	/**
+	 * Review da #185: o processo encerrado pela análise de crédito saía como "Processo
+	 * CREDITO_NAO_APROVADO", sem o resultado; o cancelado, como "Processo CANCELADO".
+	 */
+	it('o processo diz a etapa por extenso e a análise de crédito, com a condição', async () => {
+		const processo = (etapa: string, credito: DadosDoTitular['financiamento'][number]['credito']) => ({
+			etapa,
+			protocolo: null,
+			desde: DIA,
+			credito,
+			simulacoes: [],
+			retornos: [],
+		})
+		const texto = corridoDe(
+			await textoDoPdf(
+				await montador.pdf(
+					{
+						...vazio(),
+						financiamento: [
+							processo('CREDITO_NAO_APROVADO', {
+								resultado: 'CONDICIONADO',
+								condicao: 'Entrada mínima de R$ 20 mil',
+								em: DIA,
+							}),
+							processo('CANCELADO', null),
+							processo('SIMULACAO', { resultado: 'APROVADO_30', condicao: null, em: DIA }),
+						],
+					},
+					DIA,
+				),
+			),
+		)
+		expect(texto).toContain('Processo com o crédito não aprovado')
+		expect(texto).toContain('Análise de crédito: Condicionado · Entrada mínima de R$ 20 mil')
+		expect(texto).toContain('Processo cancelado')
+		expect(texto).toContain('Análise de crédito: Aprovado, 30% do imóvel')
+		expect(texto).not.toMatch(/CREDITO_NAO_APROVADO|CANCELADO|CONDICIONADO|APROVADO_30/)
+	})
+
+	/** Toda etapa do enum tem texto: etapa nova sem rótulo chegaria crua ao PDF do titular. */
+	it('toda etapa do processo tem texto por extenso', () => {
+		for (const etapa of Object.values(EtapaProcesso)) expect(etapaDoProcesso(etapa)).not.toBe(etapa)
 	})
 })
 
