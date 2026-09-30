@@ -222,6 +222,95 @@ describe('hub · A03 carteira de clientes', () => {
 		expect(clientes.find(c => c.nome === 'Sem processo')?.processoId).toBeNull()
 	}, 60_000)
 
+	/**
+	 * Task 72: a etiqueta do crédito (task 65). O cliente em financiamento cujo processo espera a análise de
+	 * crédito, ou cujo crédito não foi aprovado, dizia só "Financiamento"; a linha passa a dizer qual dos
+	 * dois, e o Gerente filtra por eles — a fila de quem espera a análise dele.
+	 */
+	describe('o crédito na carteira (task 72)', () => {
+		/** Um cliente em financiamento com os processos na ordem dada (o último é o mais novo). */
+		async function emFinanciamento(nome: string, etapas: string[], numero: string) {
+			const emp = await criarEmpreendimento({ nome: `Emp ${numero}` })
+			const c = await criarCliente({ nome, corretorId: CORRETOR_ID })
+			const n = await criarNegociacao({
+				clienteId: c.id,
+				unidadeId: (await criarUnidade(emp.id, { bloco: 'T1', numero })).id,
+				corretorId: CORRETOR_ID,
+				correspondenteId: CORRESPONDENTE_ID,
+				etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+			})
+			let criadoEm = new Date(Date.now() - 10 * 60_000)
+			for (const etapa of etapas) {
+				criadoEm = new Date(criadoEm.getTime() + 60_000)
+				const encerrado = ['CREDITO_NAO_APROVADO', 'CANCELADO', 'CONFORME'].includes(etapa)
+				await criarProcesso({
+					negociacaoId: n.id,
+					abertoPor: CORRESPONDENTE_ID,
+					etapa: etapa as 'DOCUMENTOS_RECEBIDOS',
+					criadoEm,
+					encerradoEm: encerrado ? criadoEm : null,
+				})
+			}
+			return c
+		}
+
+		async function semearCredito() {
+			await emFinanciamento('Esperando análise', ['DOCUMENTOS_RECEBIDOS'], '1')
+			await emFinanciamento('Recusado', ['CREDITO_NAO_APROVADO'], '2')
+			await emFinanciamento('Aprovado', ['ANALISE_CREDITO'], '3')
+			await emFinanciamento('Na Caixa', ['EM_ANALISE'], '4')
+			// o crédito recusado e um processo novo: vale o novo, que espera a análise de novo
+			await emFinanciamento('Recomeçou', ['CREDITO_NAO_APROVADO', 'DOCUMENTOS_RECEBIDOS'], '5')
+			// recusado, recomeçou e o novo foi cancelado: volta a valer o recusado, como na A05
+			await emFinanciamento('Recusado e cancelou o novo', ['CREDITO_NAO_APROVADO', 'CANCELADO'], '6')
+			await criarCliente({ nome: 'Sem negociação', corretorId: CORRETOR_ID })
+		}
+
+		it('a linha em financiamento diz o crédito: esperando a análise ou não aprovado; o resto, nulo', async () => {
+			await semearCredito()
+
+			const { clientes } = await ler()
+			const linha = Object.fromEntries(clientes.map(c => [c.nome, [c.etapa, c.credito]]))
+
+			expect(linha).toEqual({
+				'Esperando análise': ['FINANCIAMENTO', 'AGUARDANDO_ANALISE'],
+				Recusado: ['FINANCIAMENTO', 'NAO_APROVADO'],
+				Aprovado: ['FINANCIAMENTO', null],
+				'Na Caixa': ['FINANCIAMENTO', null],
+				Recomeçou: ['FINANCIAMENTO', 'AGUARDANDO_ANALISE'],
+				'Recusado e cancelou o novo': ['FINANCIAMENTO', 'NAO_APROVADO'],
+				'Sem negociação': ['SEM_NEGOCIACAO', null],
+			})
+		}, 60_000)
+
+		it('o filtro do crédito recorta a lista e a contagem das abas', async () => {
+			await semearCredito()
+
+			const esperando = await ler({ credito: 'AGUARDANDO_ANALISE' })
+			expect(esperando.clientes.map(c => c.nome).sort()).toEqual(['Esperando análise', 'Recomeçou'])
+			expect(esperando.contagem).toEqual({
+				TODOS: 2,
+				EM_NEGOCIACAO: 0,
+				FINANCIAMENTO: 2,
+				CONTRATO_ASSINADO: 0,
+				SEM_NEGOCIACAO: 0,
+			})
+
+			const recusados = await ler({ credito: 'NAO_APROVADO' }, correspondente)
+			expect(recusados.clientes.map(c => c.nome).sort()).toEqual(['Recusado', 'Recusado e cancelou o novo'])
+			expect(recusados.contagem.TODOS).toBe(2)
+		}, 60_000)
+
+		it('um valor de crédito que esta API não conhece é ignorado, e não recusado', async () => {
+			await semearCredito()
+
+			const tela = await ler({ credito: 'CREDITO_DO_FUTURO' })
+			expect(tela.contagem.TODOS).toBe(7)
+			expect(tela.recorte).toEqual({ credito: null })
+			expect((await ler({ credito: 'NAO_APROVADO' })).recorte).toEqual({ credito: 'NAO_APROVADO' })
+		}, 60_000)
+	})
+
 	/** Task 20: o seletor "Todos os corretores" e a busca da A03 voltam, no servidor. */
 	describe('o filtro de corretor e a busca', () => {
 		async function doisCorretores() {

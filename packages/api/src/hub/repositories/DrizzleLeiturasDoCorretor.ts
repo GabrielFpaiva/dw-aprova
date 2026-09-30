@@ -10,6 +10,7 @@ import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
 import { rotuloDocumento } from '@shared/notificacao/textos'
 import { type SQL, sql } from 'drizzle-orm'
+import { CREDITO_DA_LINHA, CREDITO_DO_PROCESSO, CTE_DO_PROCESSO_QUE_CONTA } from './creditoNaCarteira'
 import { creditoDoProcesso, simulacoesDoProcesso } from './DrizzleLeiturasDoCorrespondente'
 import { envioAguardando, LEAD_NA_FILA_DO_GERENTE } from './envioDoLead'
 import {
@@ -18,6 +19,7 @@ import {
 	type AcaoDaNegociacaoDoCorretor,
 	type AcaoDaNegociacaoDoGerente,
 	type CarteiraDoCorretorLida,
+	type CreditoNaCarteira,
 	ESTADOS_DA_FILA_DO_CORRETOR,
 	type EstadoNaFilaDoCorretor,
 	type EtapaDaNegociacaoLida,
@@ -488,10 +490,13 @@ export async function leadsDoCorretor(
  * podem discordar.
  */
 const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
-	with neg as (
+	with ${CTE_DO_PROCESSO_QUE_CONTA},
+	neg as (
 		select distinct on (n.cliente_id)
 			n.id, n.cliente_id, n.corretor_id, n.etapa, n.unidade_id, n.correspondente_id, n.updated_at,
 			p.etapa as processo_etapa,
+			-- task 72: a etiqueta do crédito, pelo processo que conta (a mesma régua da A03)
+			${CREDITO_DO_PROCESSO} as credito_do_processo,
 			exists (
 				select 1 from solicitacao s
 				where s.negociacao_id = n.id and s.estado = 'PENDENTE' and s.tipo = 'TROCA_DE_UNIDADE'
@@ -514,6 +519,7 @@ const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
 		from negociacao n
 		-- Em conformidade encerra o processo, mas segue sendo a etapa do cliente até o contrato.
 		left join processo_caixa p on p.negociacao_id = n.id and (p.encerrado_em is null or p.etapa = 'CONFORME')
+		left join processo_que_conta pqc on pqc.negociacao_id = n.id
 		where n.etapa <> 'CANCELADA'
 		order by n.cliente_id, n.created_at desc, p.criado_em desc
 	),
@@ -535,6 +541,7 @@ const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
 			coalesce(neg.unidade_id, int.unidade_id) as unidade_id,
 			neg.correspondente_id,
 			case when neg.corretor_id = ${corretorId} then neg.id end as negociacao_id,
+			neg.credito_do_processo,
 			greatest(c.updated_at, neg.updated_at, int.updated_at) as atualizado_em,
 			case
 				when neg.etapa in ('CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE') then 'CONTRATO_ASSINADO'
@@ -612,10 +619,11 @@ export async function carteiraDoCorretor(
 		atualizado_em: string
 		etapa: EtapaDoCliente
 		negociacao_id: string | null
+		credito: CreditoNaCarteira | null
 	}>(sql`
 		${carteiraDe(corretorId, abertas)}
 		select carteira.id, carteira.nome, carteira.cpf, carteira.telefone, carteira.etapa, carteira.atualizado_em,
-			carteira.negociacao_id,
+			carteira.negociacao_id, ${CREDITO_DA_LINHA} as credito,
 			case when u.id is null then null else e.nome || ' · ' || u.bloco || ' · ' || u.numero end as unidade,
 			correspondente.nome as correspondente
 		from carteira
@@ -642,6 +650,7 @@ export async function carteiraDoCorretor(
 			etapa: linha.etapa,
 			telefone: linha.telefone,
 			negociacaoId: linha.negociacao_id,
+			credito: linha.credito,
 		})),
 	}
 }
