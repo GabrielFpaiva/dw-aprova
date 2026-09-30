@@ -16,6 +16,7 @@ export const TIPOS_DA_G04 = [
 	'NEGOCIACAO_CANCELADA',
 	'PROCESSO_ATRIBUIDO',
 	'SIMULACAO_PRONTA',
+	'FOLLOW_UP',
 ] as const
 export type TipoDaG04 = (typeof TIPOS_DA_G04)[number]
 
@@ -58,5 +59,10 @@ export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
 	SIMULACAO_PRONTA: {
 		titulo: 'Simulação pronta',
 		detalhe: 'O correspondente registrou a simulação de um cliente seu',
+	},
+	/** Task 71: fora do pen (a G04 do pen é anterior ao follow-up); a rotina das 8 h avisa no dia. */
+	FOLLOW_UP: {
+		titulo: 'Follow-up mensal',
+		detalhe: 'Chegou o dia de voltar a falar com um cliente que não seguiu',
 	},
 }

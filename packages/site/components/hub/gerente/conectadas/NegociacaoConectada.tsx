@@ -1,11 +1,13 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { type AnotacaoLida, comAnotacoes } from '@/lib/hub/anotacao'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { avisoDoCancelamento } from '@/lib/hub/followUp'
 import { data, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
+import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { CancelarNegociacao } from '../../DialogosDaNegociacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { SituacaoNegociacao } from '../../etapas'
@@ -54,6 +56,10 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 	const [motivo, setMotivo] = useState('')
 	const [enviando, setEnviando] = useState(false)
 	const [erroDoDialogo, setErroDoDialogo] = useState<string | undefined>()
+	/** A marca "desistiu pela parcela" (task 71) e o que a tela diz depois do cancelamento. */
+	const [pelaParcela, setPelaParcela] = useState(false)
+	const [depois, setDepois] = useState<{ tom: 'ok' | 'falha'; texto: string; chave: number } | null>(null)
+	const semAviso = useCallback(() => setDepois(atual => (atual?.tom === 'ok' ? null : atual)), [])
 	const navbar = { ...NAVBAR_DO_GERENTE, ativa: 'clientes' as const, iniciais }
 	if (leitura.estado !== 'pronta')
 		return (
@@ -70,10 +76,18 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 		setEnviando(true)
 		setErroDoDialogo(undefined)
 		try {
-			await chamarApi(`/negociacoes/${id}/cancelamento`, { metodo: 'POST', corpo: { motivo: motivo.trim() } })
+			const resposta = await chamarApi<unknown>(`/negociacoes/${id}/cancelamento`, {
+				metodo: 'POST',
+				// o campo só vai marcado: a API de antes descarta, e o `avisoDoCancelamento` conta
+				corpo: pelaParcela
+					? { motivo: motivo.trim(), desistenciaPelaParcela: true }
+					: { motivo: motivo.trim() },
+			})
 			// fecha com a negociação já relida, cancelada
 			await leitura.recarregar()
 			setCancelando(false)
+			const aviso = avisoDoCancelamento(pelaParcela, resposta)
+			setDepois(aviso ? { ...aviso, chave: Date.now() } : null)
 		} catch (e) {
 			setErroDoDialogo(mensagemDoErro(e))
 		} finally {
@@ -120,6 +134,8 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 			podeCancelar={n.situacao === 'CONTRATO_ASSINADO'}
 			aoCancelar={() => {
 				setMotivo('')
+				setPelaParcela(false)
+				setDepois(null)
 				setErroDoDialogo(undefined)
 				setCancelando(true)
 			}}
@@ -130,10 +146,17 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 						motivo={motivo}
 						enviando={enviando}
 						erro={erroDoDialogo}
+						pelaParcela={pelaParcela}
+						aoMarcarPelaParcela={setPelaParcela}
 						aoMudarMotivo={setMotivo}
 						aoVoltar={() => setCancelando(false)}
 						aoConfirmar={cancelar}
 					/>
+				) : depois?.tom === 'falha' ? (
+					<ErroFlutuante key="depois" texto={depois.texto} />
+				) : depois ? (
+					// só com o que dizer: a A06 não ganha uma região `status` vazia em toda visita
+					<AvisoFlutuante key="depois" texto={depois.texto} chave={depois.chave} aoSumir={semAviso} />
 				) : null
 			}
 		/>

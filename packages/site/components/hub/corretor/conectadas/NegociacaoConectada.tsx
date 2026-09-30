@@ -9,6 +9,7 @@ import { baixarArquivo, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { avisoDaAcaoDoFinanciamento } from '@/lib/hub/avisosDeSucesso'
 import { mensagemDoErro, mensagemDoErroDaEntrega } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { avisoDoCancelamento } from '@/lib/hub/followUp'
 import { diaMes, dinheiro, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import {
@@ -187,6 +188,8 @@ export function NegociacaoDoCorretorConectada({
 	const entrega = useAcao(mensagemDoErroDaEntrega)
 	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
 	const semAviso = useCallback(() => setAviso(null), [])
+	/** A marca "desistiu pela parcela" do cancelamento (task 71): agenda o follow-up mensal. */
+	const [pelaParcela, setPelaParcela] = useState(false)
 	const contratoAssinado = leitura.estado === 'pronta' && leitura.dados.etapa === 'CONTRATO_ASSINADO'
 	/**
 	 * A análise de crédito do Gerente (task 65), na D05 em leitura: a única escrita da visão dele aqui,
@@ -319,19 +322,25 @@ export function NegociacaoDoCorretorConectada({
 		entrega.limparErro()
 		setAberto(qual)
 		setMotivo('')
+		setPelaParcela(false)
 		setErro(undefined)
 		setEmpreendimentoId(null)
 		setUnidadeNovaId(null)
 	}
 
-	async function enviar(caminho: string, corpo: Record<string, string>) {
+	async function enviar(
+		caminho: string,
+		corpo: Record<string, string | boolean>,
+		depois?: (resposta: unknown) => void,
+	) {
 		setEnviando(true)
 		setErro(undefined)
 		try {
-			await chamarApi(caminho, { metodo: 'POST', corpo })
+			const resposta = await chamarApi<unknown>(caminho, { metodo: 'POST', corpo })
 			// fecha com a B08 já relida: fechado antes, o diálogo deixava a etapa velha por um instante
 			await leitura.recarregar()
 			setAberto(null)
+			depois?.(resposta)
 			aoMudar?.()
 		} catch (e) {
 			setErro(mensagemDoErro(e))
@@ -445,7 +454,20 @@ export function NegociacaoDoCorretorConectada({
 		) : aberto === 'cancelar' ? (
 			<CancelarNegociacao
 				{...comMotivo}
-				aoConfirmar={() => enviar(`/negociacoes/${id}/cancelamento`, { motivo: motivo.trim() })}
+				pelaParcela={pelaParcela}
+				aoMarcarPelaParcela={setPelaParcela}
+				aoConfirmar={() =>
+					enviar(
+						`/negociacoes/${id}/cancelamento`,
+						// o campo só vai marcado: a API de antes descarta, e o `avisoDoCancelamento` conta
+						pelaParcela ? { motivo: motivo.trim(), desistenciaPelaParcela: true } : { motivo: motivo.trim() },
+						resposta => {
+							const texto = avisoDoCancelamento(pelaParcela, resposta)
+							if (texto?.tom === 'ok') setAviso({ texto: texto.texto, chave: Date.now() })
+							else if (texto) setErroDaTela(texto.texto)
+						},
+					)
+				}
 			/>
 		) : aberto === 'avisar' ? (
 			<AvisarDesistencia
