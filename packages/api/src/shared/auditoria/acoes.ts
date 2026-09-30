@@ -180,10 +180,21 @@ export const DADOS_POR_ACAO = {
 	iniciar_pdf_da_simulacao: z.object({}),
 	/** Evento da `simulacao`: sem finalidade (não é o C07) e sem nada do arquivo. */
 	baixar_pdf_da_simulacao: z.object({}),
-	registrar_retorno: z.object({ tipoRetorno: z.string(), abrePendencia: z.boolean(), etapa: z.string() }),
+	/** `financeiroId`: o financeiro que a conformidade abriu (task 68); só nela, e só se a negociação não tinha. */
+	registrar_retorno: z.object({
+		tipoRetorno: z.string(),
+		abrePendencia: z.boolean(),
+		etapa: z.string(),
+		financeiroId: z.string().optional(),
+	}),
 	registrar_aceite_da_simulacao: z.object({ etapa: z.string() }),
 	resolver_pendencia: z.object({ retornoId: z.string(), etapa: z.string() }),
 	registrar_contrato_assinado: z.object({ etapa: z.string() }),
+	// financeiro (task 68) — o pós-conformidade; o número da nota fica só na tabela
+	registrar_pagamento_da_prefeitura: z.object({ etapa: z.string() }),
+	registrar_nota_emitida: z.object({ etapa: z.string(), valor: z.string() }),
+	registrar_pagamento: z.object({ etapa: z.string(), valor: z.string(), forma: z.string() }),
+	encerrar_financeiro: z.object({ etapa: z.string() }),
 	// estoque — nenhuma tem cliente
 	criar_empreendimento: z.object({ nome: z.string() }),
 	editar_empreendimento: z.object({ nome: z.string() }),

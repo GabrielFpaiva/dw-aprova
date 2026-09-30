@@ -8,6 +8,7 @@ import * as dispositivo from '@dispositivo/usecases'
 import * as documento from '@documento/usecases'
 import * as equipe from '@equipe/usecases'
 import * as estoque from '@estoque/usecases'
+import * as financeiro from '@financeiro/usecases'
 import * as financiamento from '@financiamento/usecases'
 import * as interesse from '@interesse/usecases'
 import * as jornada from '@jornada/usecases'
@@ -32,6 +33,7 @@ const MODULOS = [
 	documento,
 	equipe,
 	estoque,
+	financeiro,
 	financiamento,
 	interesse,
 	jornada,

@@ -871,7 +871,9 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					count(*) filter (where ativo and papel = 'CORRETOR')::int as "CORRETORES",
 					count(*) filter (where ativo and papel = 'CORRESPONDENTE')::int as "CORRESPONDENTES",
 					count(*) filter (where ativo and papel = 'GERENTE')::int as "ADMINISTRADORES",
-					count(*) filter (where not ativo)::int as "DESATIVADOS"
+					count(*) filter (where not ativo)::int as "DESATIVADOS",
+					-- "Todos" é a lista sem filtro: todo usuário, de qualquer papel (FINANCEIRO incluído).
+					count(*)::int as "TODOS"
 				from pessoas
 			`)
 		).rows
@@ -959,12 +961,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				conviteMaisAntigoEm: data(numeros?.conviteMaisAntigo as string | null),
 			},
 			contagem: {
-				TODOS:
-					Number(n.CORRETORES ?? 0) +
-					Number(n.CORRESPONDENTES ?? 0) +
-					Number(n.ADMINISTRADORES ?? 0) +
-					Number(n.DESATIVADOS ?? 0) +
-					convitesPendentes,
+				TODOS: Number(n.TODOS ?? 0) + convitesPendentes,
 				CORRETORES: Number(n.CORRETORES ?? 0),
 				CORRESPONDENTES: Number(n.CORRESPONDENTES ?? 0),
 				ADMINISTRADORES: Number(n.ADMINISTRADORES ?? 0),

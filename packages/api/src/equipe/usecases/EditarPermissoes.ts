@@ -1,7 +1,7 @@
 import type { ApplicationErrors } from '@equipe/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { CarteiraDoCorretor, UsuarioRepository } from '@equipe/repositories'
-import { PAPEIS_INTERNOS, Papel, type PapelInterno } from '@shared/auth'
+import { PAPEIS_CONVIDAVEIS, PAPEIS_INTERNOS, Papel, type PapelInterno } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -11,7 +11,8 @@ import { garantirQueNaoEOUltimoGerente } from './DesativarUsuario'
 
 export const EditarPermissoesInputSchema = z.object({
 	id: z.uuid(),
-	papel: z.enum(PAPEIS_INTERNOS),
+	/** O papel novo sai da lista do convite: o `FINANCEIRO` ainda não se dá a ninguém (task 68). */
+	papel: z.enum(PAPEIS_CONVIDAVEIS),
 })
 
 export const EditarPermissoesOutputSchema = z.object({

@@ -64,6 +64,13 @@ describe('AcessoAoDocumento', () => {
 		})
 	})
 
+	it('o financeiro não alcança documento nenhum (task 68)', () => {
+		expect(alcanca(como(ADMIN, Papel.FINANCEIRO), contexto(), AGORA)).toEqual({
+			alcanca: false,
+			porque: 'FORA_DE_ESCOPO',
+		})
+	})
+
 	it('o corretor alcança enquanto a negociação estiver aberta', () => {
 		const r = alcanca(como(CORRETOR, Papel.CORRETOR), contexto(), AGORA)
 		expect(r).toEqual({ alcanca: true, porque: 'NEGOCIACAO_ABERTA' })

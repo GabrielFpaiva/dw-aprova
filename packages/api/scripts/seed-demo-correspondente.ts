@@ -49,7 +49,8 @@ import { ProcessosDoCorrespondente, UsuarioRepository } from '@equipe/repositori
 import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
 import { EmpreendimentoRepository, UnidadeRepository } from '@estoque/repositories'
 import { CriarEmpreendimento, CriarUnidade, PublicarEmpreendimento } from '@estoque/usecases'
-import { EtapaProcesso, ResultadoAnaliseCredito } from '@financiamento/enums'
+import { INSTANCE_REGISTRY as FINANCEIRO_REGISTRY } from '@financeiro/registry'
+import { EtapaProcesso, ResultadoAnaliseCredito, TipoRetorno } from '@financiamento/enums'
 import { INSTANCE_REGISTRY as FINANCIAMENTO_REGISTRY } from '@financiamento/registry'
 import { ProcessoCaixaRepository } from '@financiamento/repositories'
 import {
@@ -133,6 +134,8 @@ for (const registry of [
 	DOCUMENTO_REGISTRY,
 	EQUIPE_REGISTRY,
 	ESTOQUE_REGISTRY,
+	// O `RegistrarRetorno` pede o `FinanceiroRepository` (task 68): abre o financeiro na conformidade.
+	FINANCEIRO_REGISTRY,
 	FINANCIAMENTO_REGISTRY,
 	INTERESSE_REGISTRY,
 	JORNADA_REGISTRY,
@@ -583,17 +586,18 @@ async function conduzirAtePendencia(processoCaixaId: string, ctx: ExecutionConte
 				console.log('etapa avançada para EM_ANALISE')
 				break
 			case EtapaProcesso.EM_ANALISE:
-				// Retorno da Caixa (exigência), para a C02 mostrar histórico.
+				// Retorno da Caixa (exigência: inconformidade que abre pendência), para a C02 mostrar histórico.
 				await container.resolve(RegistrarRetorno).execute(
 					{
 						id: processoCaixaId,
-						tipo: 'EXIGENCIA',
+						tipo: TipoRetorno.INCONFORMIDADE,
+						abrePendencia: true,
 						descricao: 'Falta comprovante de renda atualizado',
 						recebidoEm: new Date(),
 					},
 					ctx,
 				)
-				console.log('retorno (EXIGENCIA) registrado')
+				console.log('retorno (INCONFORMIDADE com pendência) registrado')
 				break
 			default:
 				console.log(`processo em ${etapa}: nada mais a conduzir`)

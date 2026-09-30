@@ -1,6 +1,8 @@
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { MockUnidadeRepository } from '@estoque/repositories'
+import { EtapaFinanceiro } from '@financeiro/enums'
+import { MockFinanceiroRepository } from '@financeiro/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
@@ -40,6 +42,7 @@ describe('financiamento · usecases', () => {
 		ss: MockSimulacaoRepository,
 		rs: MockRetornoCaixaRepository,
 		storage: MockDocumentoStorage,
+		fs: MockFinanceiroRepository,
 		n: Negociacao
 	beforeEach(async () => {
 		// Repositórios Mock, mas o evento vai ao Postgres pela transação do usecase.
@@ -49,6 +52,7 @@ describe('financiamento · usecases', () => {
 		ss = new MockSimulacaoRepository()
 		storage = new MockDocumentoStorage()
 		rs = new MockRetornoCaixaRepository(ps, ns)
+		fs = new MockFinanceiroRepository()
 		n = Negociacao.criar({
 			clienteId: id(),
 			unidadeId: id(),
@@ -80,7 +84,7 @@ describe('financiamento · usecases', () => {
 		return id
 	}
 	const retorno = (id: string, tipo: string) =>
-		new RegistrarRetorno(ps, ns, rs).execute(
+		new RegistrarRetorno(ps, ns, rs, fs).execute(
 			{ id, tipo, abrePendencia: tipo === 'INCONFORMIDADE', descricao: 'Resposta', recebidoEm: new Date() },
 			dono,
 		)
@@ -166,7 +170,7 @@ describe('financiamento · usecases', () => {
 	})
 	it('inconformidade que o correspondente mesmo corrige não trava a conformidade', async () => {
 		const id = await analisar()
-		await new RegistrarRetorno(ps, ns, rs).execute(
+		await new RegistrarRetorno(ps, ns, rs, fs).execute(
 			{
 				id,
 				tipo: 'INCONFORMIDADE',
@@ -195,6 +199,32 @@ describe('financiamento · usecases', () => {
 			entidadeId: id,
 			dados: { retornoId: exigencia.id, etapa: EtapaProcesso.INCONFORME },
 		})
+	})
+	/** Task 68: o financeiro da negociação nasce na conformidade, aguardando a prefeitura. */
+	it('em conformidade abre o financeiro da negociação; não estar em conformidade, não', async () => {
+		const id = await analisar()
+		await new RegistrarRetorno(ps, ns, rs, fs).execute(
+			{
+				id,
+				tipo: 'INCONFORMIDADE',
+				abrePendencia: false,
+				descricao: 'Falta assinatura',
+				recebidoEm: new Date(),
+			},
+			dono,
+		)
+		expect(await fs.daNegociacao(n.id.value)).toBeNull()
+
+		await retorno(id, 'CONFORMIDADE')
+
+		const financeiro = await fs.daNegociacao(n.id.value)
+		expect(financeiro?.etapa).toBe(EtapaFinanceiro.AGUARDANDO_PREFEITURA)
+		expect(financeiro?.toProps().processoId).toBe(id)
+		const eventos = await eventosDe('registrar_retorno')
+		expect(eventos.map(e => e.dados.financeiroId)).toContain(financeiro?.id.value)
+		expect(eventos.find(e => e.dados.tipoRetorno === 'INCONFORMIDADE')?.dados).not.toHaveProperty(
+			'financeiroId',
+		)
 	})
 	it('em conformidade encerra o processo, não mexe na venda, e o app enxerga o desfecho', async () => {
 		const id = await analisar()

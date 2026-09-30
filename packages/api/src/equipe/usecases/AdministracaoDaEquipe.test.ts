@@ -268,6 +268,35 @@ describe('administração da equipe', () => {
 		expect((await usuarios.findById(corretor.id.value))?.codigoCorretor?.value).toBe(codigo)
 	})
 
+	/** Decisão 10 da supertask de 29/09: o `FINANCEIRO` não aparece no convite ainda, nem na troca. */
+	it('não troca ninguém para financeiro, mas tira quem já é financeiro de lá', async () => {
+		const admin = await criar(Papel.GERENTE, 'admin')
+		const corretor = await criar(Papel.CORRETOR, 'corretor')
+		const financeiro = await criar(Papel.FINANCEIRO, 'financeiro')
+
+		const { error } = await tryCatchAsync(() =>
+			editar.execute({ id: corretor.id.value, papel: Papel.FINANCEIRO }, como(admin.id.value, Papel.GERENTE)),
+		)
+		expect(error).toBeDefined()
+		expect((await usuarios.findById(corretor.id.value))?.papel).toBe(Papel.CORRETOR)
+
+		await editar.execute(
+			{ id: financeiro.id.value, papel: Papel.CORRESPONDENTE },
+			como(admin.id.value, Papel.GERENTE),
+		)
+		expect((await usuarios.findById(financeiro.id.value))?.papel).toBe(Papel.CORRESPONDENTE)
+	})
+
+	it('o financeiro não administra pessoas', async () => {
+		const financeiro = await criar(Papel.FINANCEIRO, 'financeiro')
+		const alvo = await criar(Papel.CORRETOR, 'alvo')
+
+		const { error } = await tryCatchAsync(() =>
+			desativar.execute({ id: alvo.id.value, ativo: false }, como(financeiro.id.value, Papel.FINANCEIRO)),
+		)
+		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+	})
+
 	it('recusa quem não existe', async () => {
 		const admin = await criar(Papel.GERENTE, 'admin')
 

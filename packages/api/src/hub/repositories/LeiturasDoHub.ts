@@ -406,6 +406,8 @@ export interface TrilhaLida {
 export const CATEGORIAS_DA_TRILHA = {
 	DOCUMENTOS: ['documento'],
 	FINANCIAMENTO: ['processo_caixa', 'simulacao'],
+	/** O pós-conformidade (prefeitura, nota, pagamento), do módulo `financeiro` (task 68). */
+	FINANCEIRO: ['financeiro'],
 	NEGOCIACOES: ['negociacao', 'solicitacao'],
 	CLIENTES_E_LEADS: ['cliente', 'lead', 'jornada', 'consulta_serasa'],
 	INTERESSES_E_VISITAS: ['interesse', 'visita'],
