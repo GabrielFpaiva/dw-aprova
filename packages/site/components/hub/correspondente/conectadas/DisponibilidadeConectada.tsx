@@ -45,7 +45,8 @@ export function DisponibilidadeConectada({ iniciais, id }: { iniciais: string; i
 	const [disponivelPedido, setDisponivelPedido] = useState<boolean | null>(null)
 	const [avisarPedido, setAvisarPedido] = useState<boolean | null>(null)
 	const navbar = {
-		ativa: 'visao-geral' as const,
+		// a mesma área da tela pronta (task 55): carregando ou com erro, o menu não pisca em outra
+		ativa: 'disponibilidade' as const,
 		iniciais,
 		...NAVBAR_DO_CORRESPONDENTE,
 		acao: { rotulo: 'Pausar recebimento', icone: Pause },

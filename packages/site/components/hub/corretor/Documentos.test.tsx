@@ -28,7 +28,7 @@ describe('hub · aba Documentos do cliente, na visão do Dono', () => {
 
 	it('mostra a lista e deixa abrir o documento', () => {
 		const html = doDono()
-		expect(html).toContain('RG e CPF')
+		expect(html).toContain('Documento de identidade (RG, CPF ou carteira de motorista)')
 		expect(html).toContain('>Abrir<')
 		expect(html).toContain('Formal · R$ 4.200,00')
 	})

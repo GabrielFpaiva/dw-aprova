@@ -16,7 +16,7 @@ import { DialogoNovaSimulacao } from '../NovaSimulacao'
 type FilaLida = Omit<FilaDaAba, 'aba'>
 
 /**
- * O "Nova simulação" do correspondente, igual nas três telas que o têm (C01, A03, A07): `abrir` vai
+ * O "Nova simulação" do correspondente, igual nas duas telas que o têm (A03, A07; a C01 perdeu o dela na task 55): `abrir` vai
  * no verde da navbar e `dialogo` fica na árvore da tela.
  */
 export function useNovaSimulacao(): { abrir: () => void; dialogo: ReactNode } {

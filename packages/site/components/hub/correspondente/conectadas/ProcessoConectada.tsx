@@ -1,6 +1,5 @@
 'use client'
 
-import { Landmark } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useSearchParams } from 'next/navigation'
 import { useCallback, useState } from 'react'
@@ -81,7 +80,6 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 		ativa: 'financiamentos' as const,
 		iniciais,
 		...NAVBAR_DO_CORRESPONDENTE,
-		acao: { rotulo: 'Registrar conformidade', icone: Landmark },
 	}
 	if (leitura.estado !== 'pronta')
 		return (

@@ -193,6 +193,7 @@ export function ClienteConectada({
 								botao: {
 									rotulo: 'Iniciar negociação',
 									icone: Handshake,
+									variante: 'verde' as const,
 									aoClicar: () => navegar(destino),
 								},
 							}

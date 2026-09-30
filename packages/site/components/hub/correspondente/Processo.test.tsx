@@ -38,3 +38,22 @@ describe('hub · C02 o que fazer agora', () => {
 		expect(painelDeAcoes(html)).not.toContain('Avançar etapa')
 	})
 })
+
+describe('hub · C02 sem botão bloqueado (task 55)', () => {
+	it('em análise, sem ação no cabeçalho, nenhum botão sai desabilitado', () => {
+		const html = renderToStaticMarkup(
+			<Processo {...(Padrao.args as Props)} acoes={['REGISTRAR_CONFORMIDADE']} />,
+		)
+		expect(html).not.toMatch(/<button[^>]*disabled/)
+		expect(html).not.toContain('Avançar etapa')
+		expect(html).not.toContain('Pedir correção ao corretor')
+	})
+
+	it('um "Registrar conformidade" só, o do painel: a navbar não o repete', () => {
+		const html = renderToStaticMarkup(
+			<Processo {...(Padrao.args as Props)} acoes={['REGISTRAR_CONFORMIDADE']} />,
+		)
+		expect(html.match(/Registrar conformidade/g)).toHaveLength(1)
+		expect(painelDeAcoes(html)).toContain('Registrar conformidade')
+	})
+})

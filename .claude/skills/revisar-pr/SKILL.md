@@ -173,6 +173,9 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   leitura que já filtrava: a B08 mostrava "Corrigido" no lugar de "Registrar contrato" num processo
   CONFORME, e marcá-lo avisaria "pronto para reenviar" de um processo encerrado. *Varredura do
   correspondente, 29/09.*
+- **Caixa trocada num rótulo que tem sigla.** `toLowerCase()` no rótulo inteiro dá "rg e cpf", e
+  baixar só a inicial dá "fGTS". Rótulo que começa por sigla fica como está; teste com um rótulo que
+  é só sigla. *#173, `leituraDaAuditoria`.*
 - **Mesmo campo, formato diferente por ação.** Ao trocar o enum cru pelo rótulo numa leitura
   genérica (a trilha de auditoria), confira o campo em **todas** as ações do `DADOS_POR_ACAO`, não
   só nas que motivaram: `motivo` é texto livre na devolução e enum (`MotivoRecusa`) na recusa do
@@ -312,6 +315,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 
 - **Mensagem pede um controle que não existe naquela tela.** "Baixe para ver" num visualizador
   sem botão de baixar. Condicione o texto à presença do controle. *#107, B09.*
+- **Tela da ata identificada pelo nome do componente.** A mesma ação ("Iniciar negociação") mora em
+  várias telas (B16, B05, B10): confira pelo código da tela e pelo `ExigePapel` da rota qual é a da
+  ata, e mude todas as que a ata cobre. A primeira mudança da #173 pegou a B05 no lugar da B16.
+  *#173.*
 - **Botão que leva a um destino que não resolve.** O aviso diz "falta documento", o botão abre a
   B09, e a B09 não oferece anexar para aquela negociação. Leve o contexto (negociação, tipo) e
   garanta a ação no destino. *#103.*
@@ -422,6 +429,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   o papel. *Task 22, `BuscaGlobal`.*
 - **Navbar sem papel.** Estado de carregando ou de erro antes do perfil chegar não desenha a
   navbar: sem papel, ela cai no menu do administrador. *Varredura de 28/09, `ExigePapel`.*
+- **Navbar do esqueleto diferente da tela pronta.** A tela conectada monta uma navbar própria para
+  o `EstadoDaTela` (carregando e erro). Quem muda a área ativa ou a ação da tela pronta muda essa
+  também, ou o menu pisca na área errada enquanto lê e fica errado se a leitura falha. *#172,
+  `DisponibilidadeConectada`.*
 
 ### 7. Auditoria e documento
 

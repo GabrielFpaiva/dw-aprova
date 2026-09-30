@@ -28,7 +28,7 @@ export const Padrao: StoryObj<typeof DocumentosDoCliente> = {
 			{
 				chave: 'RG_CPF',
 				tipo: 'RG_CPF',
-				nome: 'RG e CPF',
+				nome: 'Documento de identidade (RG, CPF ou carteira de motorista)',
 				detalhe: 'Enviado no app · aprovado por Rodrigo Caldas em 14/08',
 				situacao: 'APROVADO',
 				acao: 'Abrir',
@@ -130,7 +130,7 @@ const TRILHA: EventoDoHistoricoLido[] = [
 })) as EventoDoHistoricoLido[]
 
 const NOME_DA_STORY: Record<string, string> = {
-	RG_CPF: 'RG e CPF',
+	RG_CPF: 'Documento de identidade (RG, CPF ou carteira de motorista)',
 	COMPROVANTE_RESIDENCIA: 'Comprovante de residência',
 	CONTRACHEQUE: 'Contracheque',
 }

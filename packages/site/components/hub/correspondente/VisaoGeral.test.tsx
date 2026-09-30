@@ -28,3 +28,13 @@ describe('hub · C01 sua fila', () => {
 		expect(html).toMatch(/<a[^>]*href="\/dwhub\/financiamentos\/p1"[^>]*>Carlos Henrique Lima<\/a>/)
 	})
 })
+
+describe('hub · C01 navbar (task 55)', () => {
+	it('sem "Nova simulação", e com a Disponibilidade no menu', () => {
+		const html = renderToStaticMarkup(<VisaoGeral {...(Padrao.args as Props)} />)
+		expect(html).not.toContain('Nova simulação')
+		expect(html).toMatch(
+			/<a[^>]*href="\/dwhub\/disponibilidade"[^>]*><span[^>]*>Disponibilidade<\/span><\/a>/,
+		)
+	})
+})
