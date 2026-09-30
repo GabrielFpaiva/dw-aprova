@@ -68,8 +68,9 @@ export function podeEnviarAgora(
  * A linha do "Enviar lead" aberto, depois de uma releitura da A02; `null` fecha o diálogo. O lead ainda na
  * lista vale por ela: fecha se ela não pode mais enviar. O que sumiu da fila inteira (`aListaEAFila`) fecha.
  * Mas a lista filtrada não é a fila (review da #192): o lead triado por outro Gerente sai de
- * `?triagem=NAO_TRIADO` e continua na fila, pronto para enviar. Aí o diálogo fica, com a linha guardada
- * quando abriu, e quem diz se ele ainda pode é a API, no envio (a recusa de linha velha fecha com o motivo).
+ * `?triagem=NAO_TRIADO` e continua na fila, pronto para enviar. Aí o diálogo fica, com a última linha vista
+ * (`envioComLinhaAtual`), e quem diz se ele ainda pode é a API, no envio: ele leva o responsável que o
+ * diálogo mostra, e a recusa de linha velha (`RESPONSAVEL_MUDOU` entre elas) fecha com o motivo.
  */
 export function linhaDoEnvioAberto<
 	L extends { id: string; podeEnviar?: boolean; envio?: EnvioNaLinha | null },
@@ -80,6 +81,19 @@ export function linhaDoEnvioAberto<
 		podeEnviarAgora({ podeEnviar: listada.podeEnviar, envio: listada.envio ?? null }, agora)
 		? listada
 		: null
+}
+
+/**
+ * O "Enviar lead" aberto com a linha relida, se o lead ainda está na lista (segundo review da #192): a linha
+ * guardada é a última vista, e não a de quando o diálogo abriu. Sem ele listado, ou com a mesma linha, o
+ * mesmo objeto.
+ */
+export function envioComLinhaAtual<A extends { leadId: string; linha: { id: string } }>(
+	aberto: A,
+	lista: readonly A['linha'][],
+): A {
+	const listada = lista.find(l => l.id === aberto.leadId)
+	return listada && listada !== aberto.linha ? { ...aberto, linha: listada } : aberto
 }
 
 /** Sem responsável, o lead é enviado; com, é redistribuído (decisão 4: muda o responsável). */
@@ -115,12 +129,16 @@ export function corretoresQueCasam<C extends CorretorParaEnviar>(
 
 /**
  * As recusas do envio que dizem que a linha da A02 estava velha: a tela relê, fecha o diálogo e deixa o
- * texto sobre a lista relida (a escolha de outro corretor não resolve nenhuma delas).
+ * texto sobre a lista relida (a escolha de outro corretor não resolve nenhuma delas). O responsável que
+ * mudou com o diálogo aberto (segundo review da #192) também: o título e o subtítulo diziam o de antes, e o
+ * novo responsável, que a busca oferecia, dava `JA_E_O_RESPONSAVEL` com o diálogo aberto e contradito.
  */
 const LINHA_VELHA: ReadonlySet<string> = new Set([
 	'ENVIO_EM_ANDAMENTO',
 	'LEAD_FORA_DA_FILA',
 	'LEAD_NAO_ENCONTRADO',
+	'RESPONSAVEL_MUDOU',
+	'JA_E_O_RESPONSAVEL',
 ])
 
 export const envioComLinhaVelha = (erro: unknown): boolean =>
@@ -131,6 +149,7 @@ const DO_ENVIO: Record<string, string> = {
 	LEAD_FORA_DA_FILA: 'Este lead saiu da fila: abriu negociação ou foi encerrado.',
 	LEAD_NAO_ENCONTRADO: 'Este lead não está mais na fila.',
 	JA_E_O_RESPONSAVEL: 'Este corretor já é o responsável pelo lead.',
+	RESPONSAVEL_MUDOU: 'Este lead mudou de corretor enquanto o diálogo estava aberto.',
 	CORRETOR_INVALIDO: 'Este corretor não está mais ativo. Escolha outro.',
 }
 

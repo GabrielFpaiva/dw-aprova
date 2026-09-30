@@ -93,10 +93,23 @@ selos do crédito na coluna de etapa.
 - Etiquetas livres (tags) na fila: nenhuma decisão da reunião as pede; "etiqueta" aqui é o selo do
   resultado.
 
+## Segundo review da #192: o envio condicional
+
+- O "Enviar lead" aberto numa lista filtrada fica com a linha guardada quando o lead sai dela. O
+  `POST /leads/:id/envios` aceita `responsavelEsperadoId` (opcional; `null` = "sem corretor"): presente e
+  diferente do responsável de agora, depois das travas, é 409 `RESPONSAVEL_MUDOU` (o mesmo código do
+  vínculo da task 75), antes de `JA_E_O_RESPONSAVEL`. O site o manda com o responsável que o diálogo
+  mostra, e trata `RESPONSAVEL_MUDOU` e `JA_E_O_RESPONSAVEL` como linha velha: fecha, relê e diz o motivo.
+- A linha guardada se renova a cada leitura em que o lead aparece (`envioComLinhaAtual`).
+- `aListaEAFila` exige também as linhas lidas iguais à contagem `TODOS`: a lista cortada em 50 não é a fila.
+- O painel do financiamento da B08 (`financiamentoEPendencia`) ordena por `ORDEM_DO_PROCESSO_QUE_CONTA`.
+
 ## Deploy
 
 Sem migration. **Site antes da API**: sem `recorte`, nenhum filtro novo aparece; sem `credito`, o selo
-é o da etapa. **API antes do site**: campos a mais ignorados; parâmetros novos só chegam do site novo.
+é o da etapa; o `responsavelEsperadoId` é ignorado pela API de antes (o envio volta a ser incondicional).
+**API antes do site**: campos a mais ignorados; parâmetros novos só chegam do site novo, e o envio sem
+`responsavelEsperadoId` não é conferido.
 
 ## Testes
 

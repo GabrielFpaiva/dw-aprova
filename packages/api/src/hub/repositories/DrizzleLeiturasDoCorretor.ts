@@ -13,7 +13,12 @@ import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
 import { motivoDoFollowUp, rotuloDocumento } from '@shared/notificacao/textos'
 import { type SQL, sql } from 'drizzle-orm'
-import { CREDITO_DA_LINHA, CREDITO_DO_PROCESSO, CTE_DO_PROCESSO_QUE_CONTA } from './creditoNaCarteira'
+import {
+	CREDITO_DA_LINHA,
+	CREDITO_DO_PROCESSO,
+	CTE_DO_PROCESSO_QUE_CONTA,
+	ORDEM_DO_PROCESSO_QUE_CONTA,
+} from './creditoNaCarteira'
 import { creditoDoProcesso, simulacoesDoProcesso } from './DrizzleLeiturasDoCorrespondente'
 import { envioAguardando, LEAD_NA_FILA_DO_GERENTE } from './envioDoLead'
 import {
@@ -1025,7 +1030,9 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 		-- (task 65): o corretor lê ali o resultado e a condição. Só a negociação cancelada os tira.
 		where p.negociacao_id = ${negociacaoId}
 			and (p.encerrado_em is null or (p.etapa in ('CONFORME', 'CREDITO_NAO_APROVADO') and n.etapa <> 'CANCELADA'))
-		order by p.criado_em desc
+		-- a ordem da situação da A05 e da carteira: no empate do instante, o painel e a situação contam o
+		-- mesmo processo (segundo review da #192)
+		order by ${ORDEM_DO_PROCESSO_QUE_CONTA}
 		limit 1
 	`)
 	const p = processos[0]

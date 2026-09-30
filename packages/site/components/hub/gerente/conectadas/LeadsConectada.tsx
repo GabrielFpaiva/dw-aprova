@@ -12,6 +12,7 @@ import {
 	type CorretorParaEnviar,
 	corretoresQueCasam,
 	type EnvioNaLinha,
+	envioComLinhaAtual,
 	envioComLinhaVelha,
 	linhaDoEnvioAberto,
 	mensagemDoEnvio,
@@ -179,8 +180,25 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	 */
 	const doEnvio =
 		envio && leitura.estado === 'pronta'
-			? linhaDoEnvioAberto(envio, leitura.dados.leads, aListaEAFila(filtros, leitura.dados.recorte), agora)
+			? linhaDoEnvioAberto(
+					envio,
+					leitura.dados.leads,
+					aListaEAFila(filtros, leitura.dados.recorte, {
+						linhas: leitura.dados.leads.length,
+						naFila: leitura.dados.contagem.TODOS,
+					}),
+					agora,
+				)
 			: null
+	/**
+	 * A linha guardada é a última vista (segundo review da #192): cada releitura com o lead ainda listado a
+	 * troca pela relida. Sem isto, o lead que ganhou corretor e depois saiu da lista filtrada deixava o
+	 * diálogo dizendo "sem corretor".
+	 */
+	const lidos = leitura.estado === 'pronta' ? leitura.dados.leads : undefined
+	useEffect(() => {
+		if (lidos) setEnvio(atual => (atual ? envioComLinhaAtual(atual, lidos) : atual))
+	}, [lidos])
 	const envioVale = !!doEnvio
 	const fechaSozinho = !!envio && leitura.estado === 'pronta' && !envioVale && !enviando
 	useEffect(() => {
@@ -290,8 +308,8 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 
 	/**
 	 * Enviou: relê a A02 e só então fecha, com o aviso (fechado antes, a linha velha ficava com "Enviar" por
-	 * uma ida à API). Recusa de linha velha relê, fecha e deixa o erro sobre a lista; o resto (corretor
-	 * inativo, já responsável) relê e fica no diálogo, para escolher outro.
+	 * uma ida à API). Recusa de linha velha (o responsável que mudou e o já responsável entre elas) relê, fecha
+	 * e deixa o erro sobre a lista; o resto (corretor inativo) relê e fica no diálogo, para escolher outro.
 	 */
 	const confirmarEnvio = async () => {
 		if (!envio?.escolhido || !doEnvio || emAndamento.current) return
@@ -302,7 +320,14 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 		try {
 			await chamarApi(`/leads/${envio.leadId}/envios`, {
 				metodo: 'POST',
-				corpo: { corretorId: envio.escolhido },
+				/**
+				 * O responsável que o diálogo mostra (`null`: "sem corretor"): a API recusa o envio se ele mudou
+				 * (segundo review da #192). A linha da API de antes da task 63 não o traz: aí não vai.
+				 */
+				corpo: {
+					corretorId: envio.escolhido,
+					...(doEnvio.corretorId !== undefined && { responsavelEsperadoId: doEnvio.corretorId }),
+				},
 			})
 			await leitura.recarregar()
 			setEnvio(null)

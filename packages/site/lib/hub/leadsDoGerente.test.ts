@@ -222,17 +222,29 @@ describe('hub · leads do Gerente', () => {
 		/** A lista filtrada não é a fila: um lead some dela sem sair da fila (review da #192). */
 		it('a lista é a fila inteira só sem filtro nenhum aplicado', () => {
 			const inteiro = { triagem: null, atribuicao: null }
-			expect(aListaEAFila(nada, inteiro)).toBe(true)
-			expect(aListaEAFila(nada, undefined)).toBe(true)
+			const toda = { linhas: 3, naFila: 3 }
+			expect(aListaEAFila(nada, inteiro, toda)).toBe(true)
+			expect(aListaEAFila(nada, undefined, toda)).toBe(true)
 			// a API de antes ignora a triagem da URL: a lista é a fila
-			expect(aListaEAFila({ ...nada, triagem: 'NAO_TRIADO' }, undefined)).toBe(true)
-			expect(aListaEAFila({ ...nada, triagem: 'NAO_TRIADO' }, { ...inteiro, triagem: 'NAO_TRIADO' })).toBe(
-				false,
-			)
-			expect(aListaEAFila(nada, { ...inteiro, atribuicao: 'SEM_CORRETOR' })).toBe(false)
-			expect(aListaEAFila({ ...nada, estado: 'NOVO' }, inteiro)).toBe(false)
-			expect(aListaEAFila({ ...nada, corretor: CORRETOR }, inteiro)).toBe(false)
-			expect(aListaEAFila({ ...nada, busca: 'Ana' }, inteiro)).toBe(false)
+			expect(aListaEAFila({ ...nada, triagem: 'NAO_TRIADO' }, undefined, toda)).toBe(true)
+			expect(
+				aListaEAFila({ ...nada, triagem: 'NAO_TRIADO' }, { ...inteiro, triagem: 'NAO_TRIADO' }, toda),
+			).toBe(false)
+			expect(aListaEAFila(nada, { ...inteiro, atribuicao: 'SEM_CORRETOR' }, toda)).toBe(false)
+			expect(aListaEAFila({ ...nada, estado: 'NOVO' }, inteiro, toda)).toBe(false)
+			expect(aListaEAFila({ ...nada, corretor: CORRETOR }, inteiro, toda)).toBe(false)
+			expect(aListaEAFila({ ...nada, busca: 'Ana' }, inteiro, toda)).toBe(false)
+		})
+
+		/**
+		 * Segundo review da #192: a lista vem cortada em 50 linhas (`LINHAS_DA_FILA`), e a fila pode ter mais.
+		 * O lead que desceu para a 51ª posição sumiu da lista sem sair da fila.
+		 */
+		it('a lista cortada não é a fila, mesmo sem filtro', () => {
+			const inteiro = { triagem: null, atribuicao: null }
+			expect(aListaEAFila(nada, inteiro, { linhas: 50, naFila: 73 })).toBe(false)
+			expect(aListaEAFila(nada, inteiro, { linhas: 50, naFila: 50 })).toBe(true)
+			expect(aListaEAFila(nada, inteiro, { linhas: 0, naFila: 0 })).toBe(true)
 		})
 	})
 })

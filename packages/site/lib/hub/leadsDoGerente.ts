@@ -159,11 +159,22 @@ export function recorteNaTela(
 
 /**
  * Se a lista lida é a fila inteira: sem aba, corretor, busca, nem triagem ou atribuição aplicadas. Com
- * qualquer um, um lead some da lista sem sair da fila (review da #192).
+ * qualquer um, um lead some da lista sem sair da fila (review da #192). E sem o corte de linhas da API (50,
+ * `LINHAS_DA_FILA`): as linhas lidas são todas as da fila (`naFila`, a contagem `TODOS`, que já aplica os
+ * recortes). A fila maior que o corte some o lead que desceu além dele sem que saia da fila (segundo review).
  */
-export function aListaEAFila(filtros: FiltrosDosLeads, recorte: RecorteDosLeads | undefined): boolean {
+export function aListaEAFila(
+	filtros: FiltrosDosLeads,
+	recorte: RecorteDosLeads | undefined,
+	lida: { linhas: number; naFila: number },
+): boolean {
 	return (
-		!filtros.estado && !filtros.corretor && !filtros.busca.trim() && !recorte?.triagem && !recorte?.atribuicao
+		!filtros.estado &&
+		!filtros.corretor &&
+		!filtros.busca.trim() &&
+		!recorte?.triagem &&
+		!recorte?.atribuicao &&
+		lida.linhas === lida.naFila
 	)
 }
 

@@ -6,6 +6,7 @@ import {
 	corretoresQueCasam,
 	type EnvioNaLinha,
 	enviadosNoPrazo,
+	envioComLinhaAtual,
 	envioComLinhaVelha,
 	linhaDoEnvioAberto,
 	mensagemDaResposta,
@@ -79,6 +80,13 @@ describe('hub · envio do lead ao corretor (task 63)', () => {
 		it('a linha velha relê e fecha: outro envio, fora da fila, lead que sumiu', () => {
 			for (const codigo of ['ENVIO_EM_ANDAMENTO', 'LEAD_FORA_DA_FILA', 'LEAD_NAO_ENCONTRADO'])
 				expect(envioComLinhaVelha(erro(codigo))).toBe(true)
+			/**
+			 * Segundo review da #192: o responsável que mudou com o diálogo aberto. Escolher outro corretor não
+			 * resolve — o título e o subtítulo mentem —, e o novo responsável dava `JA_E_O_RESPONSAVEL` com o
+			 * diálogo aberto e contradito. Os dois fecham e relêem.
+			 */
+			for (const codigo of ['RESPONSAVEL_MUDOU', 'JA_E_O_RESPONSAVEL'])
+				expect(envioComLinhaVelha(erro(codigo))).toBe(true)
 			expect(envioComLinhaVelha(erro('CORRETOR_INVALIDO'))).toBe(false)
 			expect(envioComLinhaVelha(new Error('rede'))).toBe(false)
 		})
@@ -88,6 +96,9 @@ describe('hub · envio do lead ao corretor (task 63)', () => {
 				'Este lead já foi enviado a um corretor, que ainda tem tempo para aceitar.',
 			)
 			expect(mensagemDoEnvio(erro('JA_E_O_RESPONSAVEL'))).toBe('Este corretor já é o responsável pelo lead.')
+			expect(mensagemDoEnvio(erro('RESPONSAVEL_MUDOU'))).toBe(
+				'Este lead mudou de corretor enquanto o diálogo estava aberto.',
+			)
 			expect(mensagemDoEnvio(erro('CORRETOR_INVALIDO'))).toBe(
 				'Este corretor não está mais ativo. Escolha outro.',
 			)
@@ -203,6 +214,20 @@ describe('hub · envio do lead ao corretor (task 63)', () => {
 
 		it('o lead que só saiu da lista filtrada fica no diálogo, pela linha guardada: a API decide no envio', () => {
 			expect(linhaDoEnvioAberto(aberto, [{ ...guardada, id: 'l2' }], false, AGORA)).toBe(guardada)
+		})
+
+		/**
+		 * Segundo review da #192: a linha guardada era a de quando o diálogo abriu. O lead listado que ganhou
+		 * corretor e depois saiu da lista deixava o diálogo com "sem corretor". A linha guardada é a última vista.
+		 */
+		it('cada releitura com o lead listado troca a linha guardada pela relida; sem ele, fica a última vista', () => {
+			const comCorretor = { ...guardada, cliente: 'Ana · com B' }
+			const depoisDaLeitura = envioComLinhaAtual(aberto, [comCorretor])
+			expect(depoisDaLeitura.linha).toBe(comCorretor)
+			expect(envioComLinhaAtual(depoisDaLeitura, [])).toBe(depoisDaLeitura)
+			expect(linhaDoEnvioAberto(envioComLinhaAtual(depoisDaLeitura, []), [], false, AGORA)).toBe(comCorretor)
+			// a mesma linha não troca o objeto: a tela não re-renderiza à toa
+			expect(envioComLinhaAtual(depoisDaLeitura, [comCorretor])).toBe(depoisDaLeitura)
 		})
 	})
 })

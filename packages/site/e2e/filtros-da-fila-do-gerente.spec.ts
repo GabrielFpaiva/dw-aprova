@@ -190,8 +190,75 @@ test('o lead triado por outro Gerente sai da lista filtrada, e o "Enviar lead" a
 	await dialogo.getByText('Rafael Lima · rafael@dwimoveisjp.com.br').click()
 	await dialogo.getByRole('button', { name: 'Enviar lead' }).click()
 	await expect(dialogo).toHaveCount(0)
-	expect(envios).toEqual([{ corretorId: RAFAEL }])
+	// o envio leva o responsável que o diálogo mostra: "sem corretor" (segundo review da #192)
+	expect(envios).toEqual([{ corretorId: RAFAEL, responsavelEsperadoId: null }])
 	await expect(page.getByRole('status').filter({ hasText: 'Lead enviado a Rafael Lima' })).toBeVisible()
+})
+
+/**
+ * Segundo review da #192: o diálogo aberto numa lista filtrada fica com a linha guardada. Outro Gerente
+ * envia Ana a Bia, que aceita: ela sai de `?atribuicao=SEM_CORRETOR` com a responsável nova, e o diálogo
+ * seguia dizendo "sem corretor" — escolher Carla redistribuía, calado, o lead de Bia. O envio leva o
+ * responsável que o diálogo mostra, a API recusa com `RESPONSAVEL_MUDOU`, e o diálogo fecha com o motivo.
+ */
+test('o lead que ganhou corretor com o "Enviar lead" aberto: a API recusa e o diálogo fecha com o motivo', async ({
+	page,
+}) => {
+	await page.clock.install()
+	await entrarComoGerente(page)
+	const BIA = '66666666-6666-4666-8666-666666666666'
+	const CARLA = '77777777-7777-4777-8777-777777777777'
+	let aceito = false
+	let leituras = 0
+	const envios: { corretorId: string; responsavelEsperadoId?: string | null }[] = []
+	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route => {
+		leituras++
+		const url = new URL(route.request().url())
+		const atribuicao = url.searchParams.get('atribuicao')
+		const todos = [lead('l1', 'Ana Sem Corretor', aceito ? { corretor: 'Bia Souza', corretorId: BIA } : {})]
+		const leads = atribuicao === 'SEM_CORRETOR' ? todos.filter(l => !l.corretorId) : todos
+		return json(route, {
+			...FILA,
+			paraEnviar: [
+				{ id: BIA, nome: 'Bia Souza', email: 'bia@dwimoveisjp.com.br' },
+				{ id: CARLA, nome: 'Carla Dias', email: 'carla@dwimoveisjp.com.br' },
+			],
+			leads,
+			contagem: { ...FILA.contagem, TODOS: leads.length, NOVO: leads.length },
+			agora: new Date(Date.now()).toISOString(),
+			recorte: { triagem: null, atribuicao },
+		})
+	})
+	await page.route(`${API}/leads/l1/envios`, route => {
+		const corpo = route.request().postDataJSON()
+		envios.push(corpo)
+		// a API desta correção: o responsável de agora (Bia) não é o que o diálogo mostrava
+		const responsavel = aceito ? BIA : null
+		if (corpo.responsavelEsperadoId !== undefined && corpo.responsavelEsperadoId !== responsavel)
+			return json(route, { error: 'RESPONSAVEL_MUDOU' }, 409)
+		return json(route, { envioId: 'e1', expiraEm: new Date(Date.now() + 5 * 60_000).toISOString() }, 201)
+	})
+
+	await page.goto('/dwhub/leads?atribuicao=SEM_CORRETOR')
+	await linhas(page).first().getByRole('button', { name: 'Enviar' }).click()
+	const dialogo = page.getByRole('dialog', { name: 'Enviar lead' })
+	await expect(dialogo).toContainText('Ana Sem Corretor · sem corretor')
+
+	// outro Gerente enviou Ana a Bia, que aceitou; a releitura do intervalo a tira da lista filtrada
+	aceito = true
+	const antes = leituras
+	await page.clock.fastForward(30_000)
+	await expect.poll(() => leituras).toBeGreaterThan(antes)
+	await expect(page.getByText('Nenhum lead com esses filtros.')).toBeVisible()
+	await expect(dialogo).toBeVisible()
+
+	await dialogo.getByText('Carla Dias · carla@dwimoveisjp.com.br').click()
+	await dialogo.getByRole('button', { name: 'Enviar lead' }).click()
+
+	await expect(dialogo).toHaveCount(0)
+	expect(envios).toEqual([{ corretorId: CARLA, responsavelEsperadoId: null }])
+	await expect(page.getByText('Este lead mudou de corretor enquanto o diálogo estava aberto.')).toBeVisible()
+	await expect(page.getByRole('status').filter({ hasText: 'Lead enviado' })).toHaveCount(0)
 })
 
 /** Review da #192: o filtro da URL só aparece escolhido se a leitura diz que o aplicou. */

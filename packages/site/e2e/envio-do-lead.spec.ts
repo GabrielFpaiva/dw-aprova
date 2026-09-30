@@ -108,7 +108,8 @@ test('o Gerente busca o corretor, envia o lead e vê o envio aguardando, sem "En
 	await dialogo.getByRole('button', { name: 'Enviar lead' }).click()
 
 	await expect(dialogo).toHaveCount(0)
-	expect(pedidos).toEqual([{ corretorId: MARCIA }])
+	// com o responsável que o diálogo mostra: sem corretor (segundo review da #192)
+	expect(pedidos).toEqual([{ corretorId: MARCIA, responsavelEsperadoId: null }])
 	await expect(page.getByRole('status').filter({ hasText: 'Lead enviado a Márcia Souza' })).toBeVisible()
 	await expect(linhas(page).first()).toContainText('Aguardando Márcia Souza · até')
 	await expect(linhas(page).first().getByRole('button', { name: 'Enviar' })).toHaveCount(0)

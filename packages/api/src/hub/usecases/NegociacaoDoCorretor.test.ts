@@ -300,11 +300,13 @@ describe('hub · B08 negociação do corretor', () => {
 
 		/**
 		 * Review da #192: a situação (a régua da A05, `NEGOCIACOES`) desempata pelo id, como a etiqueta do
-		 * crédito na carteira; os processos gravados em ordens opostas pegam o sem desempate.
+		 * crédito na carteira; os processos gravados em ordens opostas pegam o sem desempate. O painel do
+		 * financiamento (`financiamento.etapa`) lê o mesmo processo (segundo review da #192): sem o desempate,
+		 * o painel e a situação podiam contar processos diferentes.
 		 */
-		it('dois processos que contam no mesmo instante: a situação é a do de maior id', async () => {
+		it('dois processos que contam no mesmo instante: a situação e o painel são os do de maior id', async () => {
 			const criadoEm = new Date(Date.now() - 60_000)
-			const situacao = async (processos: [string, 'CREDITO_NAO_APROVADO' | 'DOCUMENTOS_RECEBIDOS'][]) => {
+			const lidos = async (processos: [string, 'CREDITO_NAO_APROVADO' | 'DOCUMENTOS_RECEBIDOS'][]) => {
 				const { negociacao } = await negociacaoDele(`Cliente ${processos[0]?.[0]}`)
 				for (const [id, etapa] of processos)
 					await criarProcesso({
@@ -315,20 +317,21 @@ describe('hub · B08 negociação do corretor', () => {
 						encerradoEm: etapa === 'CREDITO_NAO_APROVADO' ? criadoEm : null,
 						abertoPor: CORRESPONDENTE_ID,
 					})
-				return (await ler(negociacao.id)).negociacao.situacao
+				const lida = await ler(negociacao.id)
+				return { situacao: lida.negociacao.situacao, etapa: lida.financiamento?.etapa }
 			}
 			expect(
-				await situacao([
+				await lidos([
 					['ffffffff-ffff-4fff-bfff-fffffffffff1', 'CREDITO_NAO_APROVADO'],
 					['00000000-0000-4000-8000-000000000001', 'DOCUMENTOS_RECEBIDOS'],
 				]),
-			).toBe('CREDITO_NAO_APROVADO')
+			).toEqual({ situacao: 'CREDITO_NAO_APROVADO', etapa: 'CREDITO_NAO_APROVADO' })
 			expect(
-				await situacao([
+				await lidos([
 					['00000000-0000-4000-8000-000000000002', 'CREDITO_NAO_APROVADO'],
 					['ffffffff-ffff-4fff-bfff-fffffffffff2', 'DOCUMENTOS_RECEBIDOS'],
 				]),
-			).toBe('DOCUMENTOS')
+			).toEqual({ situacao: 'DOCUMENTOS', etapa: 'DOCUMENTOS_RECEBIDOS' })
 		})
 
 		/**

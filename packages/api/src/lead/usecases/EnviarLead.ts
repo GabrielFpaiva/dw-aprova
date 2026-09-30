@@ -20,6 +20,13 @@ export const EnviarLeadInputSchema = z.object({
 	/** O lead, pelo caminho (`/leads/:id/envios`). */
 	id: z.uuid(),
 	corretorId: z.uuid(),
+	/**
+	 * O responsável que a tela mostra quando o Gerente envia (review da #192), `null` para "sem corretor". O
+	 * diálogo aberto sobre uma linha que saiu da lista filtrada fica com o responsável de quando abriu; com
+	 * este campo a API recusa o envio que partiu de uma tela velha (`RESPONSAVEL_MUDOU`). Opcional: ausente,
+	 * não se confere (o site de antes não o manda).
+	 */
+	responsavelEsperadoId: z.uuid().nullable().optional(),
 })
 
 export const EnviarLeadOutputSchema = z.object({
@@ -71,6 +78,12 @@ export class EnviarLead extends Handler<typeof EnviarLeadInputSchema, typeof Env
 			const responsavel = lead.clienteId
 				? ((await this.clientes.findById(lead.clienteId.value, tx))?.corretorId?.value ?? null)
 				: (lead.responsavelId?.value ?? null)
+			/**
+			 * Conferido depois das travas e antes de `JA_E_O_RESPONSAVEL`: enviar ao corretor que virou o
+			 * responsável enquanto o diálogo estava aberto é a mesma tela velha, e é ela que a recusa diz.
+			 */
+			if (input.responsavelEsperadoId !== undefined && input.responsavelEsperadoId !== responsavel)
+				throw new BaseError<ApplicationErrors>('RESPONSAVEL_MUDOU')
 			if (responsavel === input.corretorId) throw new BaseError<ApplicationErrors>('JA_E_O_RESPONSAVEL')
 
 			/**

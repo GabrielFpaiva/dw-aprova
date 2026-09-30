@@ -43,3 +43,9 @@ export type ApplicationErrors =
 	| 'ENVIO_EM_ANDAMENTO'
 	/** Delegar a triagem (task 62) a quem não é correspondente ativo: ninguém a leria. */
 	| 'CORRESPONDENTE_INVALIDO'
+	/**
+	 * O responsável do lead não é o que a tela mostrava: mudou enquanto o diálogo estava aberto (um aceite, uma
+	 * redistribuição, a saída do corretor). O envio (review da #192) e o vínculo (task 75) recusam sem gravar;
+	 * a A02 estava velha, relê, e o Gerente decide de novo.
+	 */
+	| 'RESPONSAVEL_MUDOU'
