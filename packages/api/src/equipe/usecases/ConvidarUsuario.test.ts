@@ -79,14 +79,24 @@ describe('ConvidarUsuario', () => {
 		expect(await convites.findPendentePorEmail(EMAIL)).not.toBeNull()
 	})
 
-	/** Decisão 10 da supertask de 29/09: o papel existe, mas não aparece no convite ainda (task 68). */
-	it('não convida para financeiro', async () => {
+	/**
+	 * Task 69: com a fila e as telas do financeiro no Hub, o papel entra no convite (decisão 10: "não
+	 * aparece no convite ainda", até ter tela). Sem CRECI, WhatsApp nem CPF, que são só do corretor.
+	 */
+	it('convida para financeiro, sem os dados do corretor', async () => {
+		await convidar.execute({ nome: 'Fernanda', email: EMAIL, papel: Papel.FINANCEIRO }, como(Papel.GERENTE))
+
+		expect((await convites.findPendentePorEmail(EMAIL))?.papel).toBe(Papel.FINANCEIRO)
+		expect(email.enviados).toHaveLength(1)
+		expect((await eventosDe('convidar_usuario'))[0]?.dados).toEqual({ papel: Papel.FINANCEIRO })
+	})
+
+	it('cliente segue fora do convite', async () => {
 		const { error } = await tryCatchAsync(() =>
-			convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.FINANCEIRO }, como(Papel.GERENTE)),
+			convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CLIENTE as never }, como(Papel.GERENTE)),
 		)
 		expect(error).toBeDefined()
 		expect(await convites.findPendentePorEmail(EMAIL)).toBeNull()
-		expect(email.enviados).toHaveLength(0)
 	})
 
 	it('o e-mail leva o link pronto para a tela de convite, com e-mail e nome na query', async () => {

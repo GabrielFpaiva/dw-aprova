@@ -39,8 +39,8 @@ export function corpoDoConvite(nome: string, token: string, email: string, expir
 
 /**
  * `PAPEIS_CONVIDAVEIS` e não `Papel`: `CLIENTE` não opera o Hub, e convidar alguém para ser
- * cliente criaria uma conta que passa pela autenticação e não tem tela nenhuma. O `FINANCEIRO` também
- * fica de fora por ora (decisão 10 da supertask de 29/09, task 68).
+ * cliente criaria uma conta que passa pela autenticação e não tem tela nenhuma. O `FINANCEIRO` entra
+ * desde a task 69, que deu a ele a fila do Hub (decisão 10 da supertask de 29/09).
  *
  * CRECI, WhatsApp e CPF são opcionais aqui e obrigatórios no convite de corretor (task 64): a
  * falta de um deles é `DADOS_DO_CORRETOR_OBRIGATORIOS`, do `Convite.create`, e não um

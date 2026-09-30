@@ -36,6 +36,11 @@ export const tipoNotificacao = pgEnum('tipo_notificacao', [
 	 */
 	'SIMULACAO_PRONTA',
 	/**
+	 * O Gerente enviou um lead ao corretor, que tem 5 minutos para aceitar (task 63). Desligável como os
+	 * outros.
+	 */
+	'LEAD_ENVIADO',
+	/**
 	 * O follow-up mensal do dia (task 71): a rotina das 8 h avisa o corretor do follow-up que venceu.
 	 * Desligável como os outros; no resumo diário, sai no mesmo resumo da rotina que o detectou.
 	 */

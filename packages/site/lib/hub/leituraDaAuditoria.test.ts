@@ -97,6 +97,40 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		)
 	})
 
+	/** Task 70: o contrato grava a venda, e a G05 ganha o percentual da comissão, que é texto e não dia. */
+	it('o contrato diz o VGV e a comissão; a G05 diz o percentual antes e depois', () => {
+		const contrato = (dados: Record<string, unknown>) =>
+			alvoDoEvento(
+				evento(
+					'avancar_etapa',
+					{ de: 'FINANCIAMENTO_EM_ANDAMENTO', para: 'CONTRATO_ASSINADO', ...dados },
+					null,
+					'negociacao',
+				),
+			)
+		expect(contrato({ vgv: '335000.00', comissaoPercentual: '5.50', comissao: '18425.00' })).toBe(
+			'Financiamento em andamento → Contrato assinado · VGV R$ 335.000 · comissão R$ 18.425 (5,5%)',
+		)
+		expect(contrato({ vgv: '335000.00', comissaoPercentual: null, comissao: null })).toBe(
+			'Financiamento em andamento → Contrato assinado · VGV R$ 335.000 · sem comissão',
+		)
+		// o histórico do corretor chega sem os campos da comissão (review da #188): nem valor, nem "sem comissão"
+		expect(contrato({ vgv: '335000.00' })).toBe(
+			'Financiamento em andamento → Contrato assinado · VGV R$ 335.000',
+		)
+		const regras = (antes: Record<string, unknown>, depois: Record<string, unknown>) =>
+			alvoDoEvento(evento('editar_regras_operacionais', { antes, depois }, null, 'regra_operacional'))
+		expect(regras({ comissaoPercentual: null }, { comissaoPercentual: '5.50' })).toBe(
+			'comissão sobre o VGV sem percentual → 5,5%',
+		)
+		expect(
+			regras(
+				{ comissaoPercentual: '5.50', processoParadoDias: 10 },
+				{ comissaoPercentual: null, processoParadoDias: 12 },
+			),
+		).toBe('comissão sobre o VGV 5,5% → sem percentual, processo parado 10 → 12 dias')
+	})
+
 	/**
 	 * Review das telas do Gerente: a saída do correspondente passou a levar os processos (item 43), e a
 	 * A12 dizia "carteira para Rodrigo" — o correspondente não tem carteira. E a edição de unidade
@@ -113,6 +147,35 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 			'1 processo para Rodrigo',
 		)
 		expect(desativar({ destinoId: 'd', destinoNome: 'Bruno' })).toBe('carteira para Bruno')
+	})
+
+	/** Task 63: o envio do lead ao corretor e a carteira que leva o lead da captura. */
+	it('o envio do lead diz para quem; a transferência conta o lead da captura só quando houve', () => {
+		expect(leituraDaAcao('enviar_lead').titulo).toBe('Lead enviado a um corretor')
+		expect(leituraDaAcao('aceitar_lead').titulo).toBe('Lead aceito pelo corretor')
+		expect(leituraDaAcao('recusar_lead').titulo).toBe('Lead recusado pelo corretor')
+		expect(
+			alvoDoEvento(
+				evento(
+					'enviar_lead',
+					{ envioId: 'e1', corretorId: 'c1', corretorNome: 'Rafael', expiraEm: 'x' },
+					null,
+					'lead',
+				),
+			),
+		).toBe('para Rafael')
+		const transferir = (dados: Record<string, unknown>) =>
+			alvoDoEvento(
+				evento(
+					'transferir_carteira',
+					{ origemNome: 'Ana', destinoNome: 'Bruno', clientes: 2, ...dados },
+					null,
+					'usuario',
+				),
+			)
+		expect(transferir({})).toBe('Ana → Bruno · 2 clientes')
+		expect(transferir({ leads: 0 })).toBe('Ana → Bruno · 2 clientes')
+		expect(transferir({ leads: 1 })).toBe('Ana → Bruno · 2 clientes · 1 lead da captura')
 	})
 
 	it('a edição de unidade tem título e mostra o estado e o antes e depois do que mudou', () => {

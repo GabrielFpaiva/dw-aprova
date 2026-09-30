@@ -6,7 +6,7 @@ import type { Transaction } from '@shared/types/UnitOfWork'
 export abstract class LeadRepository {
 	/**
 	 * A busca por id pede o escopo, como `findMany` já pedia. O lead não tem carteira própria
-	 * — a carteira é a do cliente dele —, e quem carrega um lead para mudar de estado precisa
+	 * — a carteira é a do cliente dele, e a do lead da captura é a do responsável (task 63) —, e quem carrega um lead para mudar de estado precisa
 	 * da mesma pergunta que a listagem faz. Fora do escopo devolve `null`: para o usecase é
 	 * indistinguível de não existir, que é o que impede o erro de contar a um corretor que
 	 * aquele lead é de outro.
@@ -30,6 +30,11 @@ export abstract class LeadRepository {
 	/** Paginada e ordenada pelo mesmo motivo de `ClienteRepository.findMany`. */
 	abstract findMany(escopo: EscopoDeClientes, pagina: Pagina, tx?: Transaction): Promise<Lead[]>
 	abstract save(lead: Lead, tx?: Transaction): Promise<void>
+	/**
+	 * Grava só o responsável do lead da captura (task 63): o aceite do envio não é uma mudança do lead, e o
+	 * "esperando desde" (`updated_at`) e o estado ficam como estavam — a pessoa espera há o mesmo tempo.
+	 */
+	abstract gravarResponsavel(lead: Lead, tx?: Transaction): Promise<void>
 	/**
 	 * Grava só a triagem e a delegação (task 62), sem tocar em `updated_at`: é dele que a A02 e a B02
 	 * leem há quanto tempo o lead espera contato, e triar não é contato. O lead já existe.

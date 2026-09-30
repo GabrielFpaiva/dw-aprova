@@ -28,7 +28,9 @@ import {
 import { erroDe } from '@test/support/erro'
 import { eq } from 'drizzle-orm'
 import { HistoricoDaNegociacao } from './HistoricoDaNegociacao'
+import { HistoricoDoCliente } from './HistoricoDoCliente'
 import { NegociacaoDoCorretor } from './NegociacaoDoCorretor'
+import { TrilhaDeAuditoria } from './TrilhaDeAuditoria'
 import { VisitasDaNegociacao } from './VisitasDaNegociacao'
 
 const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
@@ -152,19 +154,55 @@ describe('hub · B08 abas da negociação: visitas e histórico, recortados na n
 			])
 		})
 
+		/**
+		 * Review da #188 (Codex): o evento do contrato guarda a comissão (task 70), que só o Gerente vê. O
+		 * histórico do corretor (B08 e B16) sai sem ela; o do Gerente e a A12, com ela.
+		 */
+		it('a comissão do contrato não chega ao corretor; o Gerente e a A12 a leem', async () => {
+			const { ana, n } = await semearAna()
+			await criarEvento({
+				acao: 'avancar_etapa',
+				entidade: 'negociacao',
+				entidadeId: n.id,
+				clienteId: ana.id,
+				dados: {
+					de: 'FINANCIAMENTO_EM_ANDAMENTO',
+					para: 'CONTRATO_ASSINADO',
+					vgv: '180000.00',
+					comissaoPercentual: '5.00',
+					comissao: '9000.00',
+				},
+				em: em('26'),
+			})
+			const doContrato = (eventos: { acao: string; dados: Record<string, unknown> }[]) =>
+				eventos.find(e => e.acao === 'avancar_etapa')?.dados
+
+			const semComissao = { de: 'FINANCIAMENTO_EM_ANDAMENTO', para: 'CONTRATO_ASSINADO', vgv: '180000.00' }
+			expect(doContrato((await historico(n.id, corretor)).eventos)).toEqual(semComissao)
+			const doCliente = await bed
+				.resolve<HistoricoDoCliente>(HistoricoDoCliente)
+				.execute({ id: ana.id }, corretor)
+			expect(doContrato(doCliente.eventos)).toEqual(semComissao)
+
+			const comComissao = { ...semComissao, comissaoPercentual: '5.00', comissao: '9000.00' }
+			expect(doContrato((await historico(n.id, gerente)).eventos)).toEqual(comComissao)
+			const trilha = await bed
+				.resolve<TrilhaDeAuditoria>(TrilhaDeAuditoria)
+				.execute({ de: em('25'), ate: em('27') }, gerente)
+			expect(doContrato(trilha.eventos)).toEqual(comComissao)
+		})
+
 		/** Review da #184: o financeiro nasce da negociação (task 68), e os eventos dele são dela. */
 		it('os eventos do financeiro da negociação entram', async () => {
 			const { ana, n } = await semearAna()
 			const processo = await criarProcesso({ negociacaoId: n.id, abertoPor: CORRESPONDENTE_ID })
 			const financeiroId = randomUUID()
-			await db
-				.insert(financeiro)
-				.values({
-					id: financeiroId,
-					negociacaoId: n.id,
-					processoId: processo.id,
-					etapa: 'AGUARDANDO_PREFEITURA',
-				})
+			await db.insert(financeiro).values({
+				id: financeiroId,
+				negociacaoId: n.id,
+				processoId: processo.id,
+				etapa: 'AGUARDANDO_PREFEITURA',
+			})
 			await criarEvento({
 				acao: 'registrar_pagamento_da_prefeitura',
 				entidade: 'financeiro',

@@ -1,3 +1,4 @@
+import { FinanceiroOutput } from '@financeiro/usecases/schemas'
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import {
 	ACOES_DA_NEGOCIACAO_DO_GERENTE,
@@ -98,11 +99,29 @@ export const DetalheDaNegociacaoOutputSchema = z.object({
 		.nullable(),
 	/** As anotações da linha do tempo (task 67), da mais antiga para a mais nova. */
 	anotacoes: z.array(AnotacaoLidaSchema),
+	/** O pós-conformidade (task 68) para o painel "Financeiro" (task 69); null antes da conformidade. */
+	financeiro: FinanceiroOutput.nullable(),
 })
 
-/** A A06 do Gerente: a leitura comum, mais a ação que é dele — a análise de crédito (task 65). */
+/**
+ * A venda congelada no contrato (task 70): o VGV e a comissão, em texto decimal com duas casas. A
+ * comissão e o percentual são nulos quando a G05 não tinha percentual na assinatura.
+ */
+export const VendaLidaSchema = z.object({
+	vgv: z.string(),
+	contratoAssinadoEm: z.date(),
+	comissaoPercentual: z.string().nullable(),
+	comissao: z.string().nullable(),
+})
+
+/**
+ * A A06 do Gerente: a leitura comum, mais as ações que são dele — a análise de crédito (task 65) e a
+ * próxima etapa do financeiro (task 69) — e a venda com a comissão (task 70), que só ele lê por aqui.
+ */
 export const NegociacaoDoGerenteOutputSchema = DetalheDaNegociacaoOutputSchema.extend({
 	acoes: z.array(z.enum(ACOES_DA_NEGOCIACAO_DO_GERENTE)),
+	/** Nula antes do contrato, e no contrato de antes da 0057 sem evento de auditoria. */
+	venda: VendaLidaSchema.nullable(),
 })
 
 /**

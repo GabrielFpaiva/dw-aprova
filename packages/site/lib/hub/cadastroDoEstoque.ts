@@ -225,10 +225,14 @@ export function metragemDigitada(texto: string): number | null {
 	return n > 0 && n <= 999999.99 ? n : null
 }
 
-/** O valor que a API aceita: até 10 dígitos inteiros e 2 de centavos, como string. */
+/**
+ * O valor que a API aceita (`valorDaUnidadeAceito`, em `packages/api/src/estoque/objects`): até 10
+ * dígitos inteiros e 2 de centavos, como string, e mais que zero — o contrato congela esse valor como
+ * VGV, e não há venda de R$ 0 (review da #188).
+ */
 export function valorDigitado(texto: string): string | null {
 	const decimal = decimalDigitado(texto)
-	return decimal && /^\d{1,10}(\.\d{1,2})?$/.test(decimal) ? decimal : null
+	return decimal && /^\d{1,10}(\.\d{1,2})?$/.test(decimal) && Number(decimal) > 0 ? decimal : null
 }
 
 function inteiroDigitado(texto: string, minimo: number): number | null {
@@ -266,6 +270,8 @@ export function validarUnidade(v: ValoresDaUnidade): ErrosDe<CampoDaUnidade> {
 		}
 
 	if (!v.valor.trim()) erros.valor = obrigatorio('Valor')
+	else if (decimalDigitado(v.valor) !== null && Number(decimalDigitado(v.valor)) === 0)
+		erros.valor = { mensagem: 'O valor da unidade tem de ser maior que zero.', pendencia: 'Valor zerado' }
 	else if (valorDigitado(v.valor) === null)
 		erros.valor = {
 			mensagem: 'Use reais com até dois centavos: 342.000 ou 342.000,50.',
@@ -319,12 +325,25 @@ export function valoresDaUnidade(u: UnidadeLida): ValoresDaUnidade {
 	}
 }
 
+const VENDA_CONGELADA =
+	'A venda mantém o VGV registrado na assinatura do contrato: mudar aqui muda só o preço atual da unidade.'
+
 /**
- * Unidade presa a uma negociação: o valor dela é o da negociação (a `Negociacao` não guarda cópia),
- * e o `EditarUnidade` aceita a troca em qualquer estado. A tela avisa antes de salvar.
+ * O aviso da A10 para a unidade presa a uma negociação; o `EditarUnidade` aceita a troca em qualquer
+ * estado. Desde a task 70 a negociação congela o VGV no contrato (`negociacao.vgv`): o contrato
+ * reserva a unidade e a entrega a vende (`MOVIMENTO_DE_UNIDADE`, na API), então a reservada e a
+ * vendida já têm a venda gravada, e a mudança de preço não chega a ela. A em negociação ainda não
+ * assinou: o contrato vai levar o valor que estiver salvo na hora.
  */
-export function valorMexeEmNegociacao(estado: UnidadeLida['estado']): boolean {
-	return estado === 'EM_NEGOCIACAO' || estado === 'RESERVADA' || estado === 'VENDIDA'
+const AVISO_DO_VALOR: Partial<Record<UnidadeLida['estado'], string>> = {
+	EM_NEGOCIACAO:
+		'Esta unidade está em negociação e o contrato ainda não foi assinado. O valor salvo aqui é o que a venda vai registrar na assinatura.',
+	RESERVADA: `Esta unidade está reservada: o contrato já foi assinado. ${VENDA_CONGELADA}`,
+	VENDIDA: `Esta unidade já foi vendida. ${VENDA_CONGELADA}`,
+}
+
+export function avisoDoValorDaUnidade(estado: UnidadeLida['estado']): string | undefined {
+	return AVISO_DO_VALOR[estado]
 }
 
 const PENDENCIA_DA_DUPLICATA = 'Bloco e número repetidos'

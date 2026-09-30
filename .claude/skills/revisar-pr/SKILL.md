@@ -125,6 +125,22 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   ecoa o valor recusado entre aspas. Todo log de erro passa por `erroParaOLog` (`Router.ts`), que
   tira os dois e mascara CPF e e-mail. E o `stack` do `ZodError` do Zod 4 é só "ZodError": quem quer
   saber o campo lê `issues`. *Erros, vazio e sessão, log de 5xx no `Router`.*
+- **Checar alcance antes da trava e usar o valor depois.** O que foi lido antes de esperar a trava pode
+  ter mudado — reler depois de travar. O `IniciarNegociacao` conferia o interesse do corretor antigo sem
+  trava, esperava o cliente travado pelo aceite do envio, e abria a negociação em nome de quem já não era
+  o responsável. O mesmo vale para o `FOR UPDATE OF lead` com join no cliente: a linha travada volta
+  relida, a do join não — uma consulta nova depois da trava. E o relógio: a hora lida antes das travas
+  gasta o prazo de quem esperou (o envio nascia com parte dos 5 minutos gastos, o aceite passava depois
+  do prazo). *#189, `IniciarNegociacao`, `AbrirNegociacaoDireta`, `DrizzleLeadRepository.findById`,
+  `EnviarLead`, `AceitarLead`.*
+- **Trava forte num pai que outro caminho referencia por FK.** `FOR UPDATE` no cliente conflita com o
+  `KEY SHARE` que a FK de um filho novo (a visita) pede; se quem trava o pai depois escreve no irmão que o
+  outro já travou (o interesse), é deadlock. Quem reescreve o pai sem mudar a chave trava com
+  `FOR NO KEY UPDATE`, que ainda serializa com o `FOR UPDATE` dos outros caminhos. *#189, `AceitarLead` ×
+  `AgendarVisita`.*
+- **"O último" desempatado por uuid aleatório.** Ordenar pela hora e desempatar pelo id põe dois
+  registros do mesmo milissegundo em ordem ao acaso: o mais velho passa por último. Ordem de nascimento
+  é do banco (identidade). *#189, `envio_de_lead.ordem`.*
 
 ### 2. A mesma regra em dois lugares
 
@@ -191,6 +207,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   protocolo do envio na C02.* Vale também para máscara: `maxLength={10}` num campo de data mascarado
   corta o colado antes da máscara (" 29/09/2026 " virava "29/09/20"); quem limita é a máscara. *#129,
   data do envio na C02.*
+- **Input que filtra caracteres: "." vira separador decimal ou some?** O `onChange` que tira tudo
+  menos dígitos e vírgula (`replace(/[^\d,]/g, '')`) apaga o ponto de quem digita "2.5", e a
+  validação lê "25": 2,5% virou 25% sem erro nenhum. Confira o que o filtro faz com cada separador
+  antes de a validação ver o texto, e teste o campo com "2.5". *#188, comissão da G05.*
 - **Ano de 4 dígitos que o `Date` remapeia.** `Date.UTC`/`new Date(ano, …)` tratam 0–99 como
   1900–1999: "29/09/0026" passava como 1926, e a checagem de dia e mês não pega (bate). Data digitada
   confere o ano de volta ou tem faixa (o envio ao banco recusa antes de 2000). *#129, data do envio
@@ -235,6 +255,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   só o módulo dele, ver empreendimento oculto e unidade indisponível. Procure todo uso da lista e
   decida por uso. E toda leitura que junta "o que nasceu da negociação" à mão (o recorte do
   `historico` em `DrizzleLeiturasDasAbas`) ganha a entidade nova. *#184, estoque e histórico da B08.*
+  E o papel que passa a se **dar** (convite, troca de papel) herda as travas de saída de quem troca:
+  a troca do corretor já exigia a carteira vazia, mas o correspondente com processo aberto trocava de
+  papel e deixava os processos presos a quem não os alcança (o `FINANCEIRO` não alcança negociação
+  nenhuma). Toda saída de um papel (desativar, trocar) confere o trabalho que ele carrega. *Task 69,
+  `EditarPermissoes` × `PROCESSOS_NAO_VAZIOS`.*
 - **Regra da URL mais frouxa que o schema.** O id lido da URL passa por `z.uuid()` na API, que recusa
   versão fora de 1–8 e variante fora de 8–b; a regex 8-4-4-4-12 da tela mandava o id e a tela ia ao
   erro. Compare com a regex do zod instalado na API, como a `EMAIL_DA_API`. *#157.*
@@ -342,6 +367,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   que há antes dela é o que havia antes da página. Compare com a primeira tela da página. *Navegação
   sem recarga, Voltar da G06.*
 
+- **Releitura depois do 409 que só troca a base.** Recarregar o que o outro gravou e manter o que
+  esta pessoa digitou vale para os campos que ela mudou; os que ela não mudou passam a ser os
+  gravados. Mantido o texto velho num campo intocado, ele parece mudado contra a leitura nova, e o
+  Salvar seguinte devolve o valor velho por cima do outro. *#188, comissão na G05
+  (`formularioDepoisDoConflito`).*
+
 - **Laço de quadros que compara a posição que escreveu com a que lê.** O navegador arredonda o
   `scrollLeft`; numa tela de 120 Hz um passo de 32 px/s fica abaixo de meio pixel, e o que o laço
   escreve pode voltar como 0. Se outro código salta a posição (a emenda de um laço), a diferença
@@ -357,6 +388,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   cobre a inércia do iOS numa varrida forte: escrever o `scrollLeft` no meio dela corta a inércia e
   dá tranco. Toda rolagem que não foi do laço (dedo, inércia, roda, setas) adia a volta. *Landing
   (A9), carrossel da home.*
+- **Prazo contado no relógio do aparelho: usar o `agora` do servidor como base.** O aparelho adiantado 5
+  minutos nunca via o envio de 5 minutos; atrasado, o "Aguardando" ficava depois do fim. A leitura traz o
+  `agora` dela, e a tela conta o tempo que passou desde a chegada pelo relógio monotônico
+  (`performance.now()`), não pelo `Date` do aparelho. *#189, `agoraPeloServidor` na A02 e na B02.*
 
 - **Leitura opcional cujo erro é para sempre.** A leitura à parte que só acrescenta um painel e trata
   a falha como "sem painel" (a rota que a API de antes do deploy não tem) fica no erro de vez: o
@@ -521,6 +556,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   (esse acesso foi de corretor?) lê o papel do evento, nunca o `usuario.papel` do join; o de hoje é só
   plano B para linha sem o gravado, e documentado. O nome é o contrário: o de hoje, com a cópia do
   evento de reserva. *#150, `DrizzleTrilhaDosDocumentos`.*
+- **Dado restrito que entra num evento lido por outro papel.** O `dados` do evento vai inteiro para
+  todo histórico que o recorta (`DrizzleLeiturasDasAbas.historico`, que o corretor lê na B08 e na
+  B16). Campo novo num evento que só um papel pode ver (a comissão do contrato, só do Gerente) sai
+  do histórico dos outros papéis no servidor, e o site diz a linha sem ele. Procure todo leitor de
+  `evento_auditoria.dados` e os papéis de cada um. *#188, `historicoPara`.*
 
 ### 8. Stories e régua de fidelidade
 
@@ -590,6 +630,18 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   recebe a 0051. Confira que o `when` é estritamente crescente na ordem do `_journal.json`, e que
   dois snapshots não têm o mesmo `prevId` depois do merge (é colisão do `drizzle-kit generate`: o
   próximo `generate` parte do snapshot errado). *#181, `0051_dados_do_corretor_no_convite`.*
+- **CHECK novo com backfill: o backfill tem de respeitar o CHECK para todo dado legal de hoje.** A
+  migration que cria o `CHECK` e depois preenche a coluna nova a partir de dado antigo aborta em
+  produção quando algum dado que o sistema aceitava viola o `CHECK`: a 0057 punha o valor da unidade
+  como VGV sob `vgv > 0`, e a unidade de valor 0 (que o cadastro aceitava) derrubaria a migration
+  inteira. O `WHERE` do backfill filtra pelo mesmo predicado do `CHECK`, com teste de migration para o
+  caso, e a linha em `docs/migrations-pendentes.md` traz a consulta que conta esses dados antes de
+  aplicar. *#188, `0057_vgv_e_comissao`.*
+- **Backfill que roda antes do deploy e a API de antes segue escrevendo.** A migration que vai à mão
+  antes da API nova preenche a coluna dos dados de hoje, mas a API de antes continua criando linhas
+  sem ela até o Render trocar: essas ficam sem valor para sempre. O backfill tem de ser reexecutável
+  (só onde a coluna é nula) e o procedimento diz para rodá-lo de novo depois do deploy, com a
+  consulta que confere. *#188, `0057_vgv_e_comissao`.*
 - **Script que monta o container à mão.** `scripts/seed-demo-correspondente.ts` lista os registries
   um a um: o usecase que ganha dependência de outro domínio (o `RegistrarRetorno` pedindo o
   `FinanceiroRepository`) quebra o script, e tarde: sem o registry, o tsyringe constrói a classe

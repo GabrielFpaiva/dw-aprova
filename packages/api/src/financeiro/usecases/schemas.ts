@@ -17,6 +17,8 @@ export const Valor = z
 export const FinanceiroOutput = z.object({
 	id: z.string(),
 	negociacaoId: z.string(),
+	/** O processo que chegou a `CONFORME` e abriu o registro: a C02 mostra o painel só no dele (task 69). */
+	processoId: z.string(),
 	etapa: z.enum(EtapaFinanceiro),
 	prefeituraPagouEm: z.string().nullable(),
 	nota: z.object({ numero: z.string(), emitidaEm: z.string(), valor: z.string() }).nullable(),
@@ -31,6 +33,7 @@ export function vistaDoFinanceiro(financeiro: Financeiro): z.infer<typeof Financ
 	return {
 		id: p.id,
 		negociacaoId: p.negociacaoId,
+		processoId: p.processoId,
 		etapa: p.etapa,
 		prefeituraPagouEm: p.prefeituraPagouEm,
 		nota:

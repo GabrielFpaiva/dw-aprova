@@ -79,6 +79,19 @@ export const DADOS_POR_ACAO = {
 	}),
 	encerrar_sem_possibilidade: z.object({ estado: z.string() }),
 	/**
+	 * O envio do lead a um corretor, com aceite em 5 minutos (task 63). `corretorNome` é da equipe, para a
+	 * A12 dizer para quem sem outra leitura; `expiraEm` em ISO.
+	 */
+	enviar_lead: z.object({
+		envioId: z.string(),
+		corretorId: z.string(),
+		corretorNome: z.string(),
+		expiraEm: z.string(),
+	}),
+	/** `deId`: o responsável de antes, nulo quando não havia (o lead sem corretor). */
+	aceitar_lead: z.object({ envioId: z.string(), deId: z.string().nullable() }),
+	recusar_lead: z.object({ envioId: z.string() }),
+	/**
 	 * A triagem do lead (task 62): o resultado (`TriagemDoLead`) e se quem triou foi o correspondente a quem
 	 * ela estava delegada. A descrição não entra: é texto livre sobre a pessoa, e fica só no lead.
 	 */
@@ -105,7 +118,17 @@ export const DADOS_POR_ACAO = {
 	// negociação
 	/** Desde a fase 1D a negociação nasce sem correspondente; eventos antigos guardam o `correspondenteId`. */
 	iniciar_negociacao: z.object({ unidadeId: z.string() }),
-	avancar_etapa: z.object({ de: z.string(), para: z.string() }),
+	/**
+	 * Na assinatura do contrato (task 70), a venda congelada: o VGV e a comissão, em texto decimal
+	 * (nulos sem percentual na G05). Valor do imóvel, não dado pessoal.
+	 */
+	avancar_etapa: z.object({
+		de: z.string(),
+		para: z.string(),
+		vgv: z.string().optional(),
+		comissaoPercentual: z.string().nullable().optional(),
+		comissao: z.string().nullable().optional(),
+	}),
 	/**
 	 * A etapa personalizada da linha do tempo (task 67): o id da anotação e o tamanho do texto. O texto
 	 * não entra — é livre e pode falar do cliente; fica só em `anotacao_da_negociacao`.
@@ -169,6 +192,8 @@ export const DADOS_POR_ACAO = {
 		negociacoes: z.number(),
 		interesses: z.number(),
 		visitas: z.number(),
+		/** O lead da captura de que a origem era responsável; desde a task 63, os eventos de antes não têm. */
+		leads: z.number().optional(),
 	}),
 	// documento — `retomada` marca o pedido repetido que não mudou estado
 	iniciar_anexo: z.object({ tipo: z.string(), situacao: z.string(), retomada: z.boolean() }),
@@ -295,10 +320,11 @@ export const DADOS_POR_ACAO = {
 		tiposSemEmail: z.array(z.string()),
 		frequencia: z.string(),
 	}),
-	// regras operacionais (G05) — só os prazos que mudaram, antes e depois
+	// regras operacionais (G05) — só os valores que mudaram, antes e depois. Prazos e limite são
+	// números; o percentual da comissão (task 70) é texto decimal, nulo quando não definido.
 	editar_regras_operacionais: z.object({
-		antes: z.record(z.string(), z.number()),
-		depois: z.record(z.string(), z.number()),
+		antes: z.record(z.string(), z.union([z.number(), z.string(), z.null()])),
+		depois: z.record(z.string(), z.union([z.number(), z.string(), z.null()])),
 	}),
 	// pedidos do titular (LGPD) — nenhum texto: descrição, comentário e resposta vivem no histórico
 	// do pedido, e o complemento da recusa também

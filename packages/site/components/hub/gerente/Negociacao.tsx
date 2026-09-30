@@ -1,6 +1,7 @@
 import { CircleX } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import type { ReactNode } from 'react'
+import type { FinanceiroLido } from '@/lib/hub/financeiro'
 import { Botao } from '../Botao'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
 import { Colunas } from '../Colunas'
@@ -8,6 +9,7 @@ import { rotuloNoCabecalho, type SituacaoNegociacao, situacaoDaNegociacao } from
 import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
 import { ListaDados } from '../ListaDados'
 import { Painel } from '../Painel'
+import { PainelDoFinanceiro } from '../PainelDoFinanceiro'
 import { Selo } from '../Selo'
 import { TelaHub } from '../TelaHub'
 import { NAVBAR_DO_GERENTE } from './navbar'
@@ -17,11 +19,23 @@ export interface NegociacaoProps {
 	negociacao: { titulo: string; iniciais: string; dados: string; situacao: SituacaoNegociacao }
 	etapas: PassoLinhaDoTempo[]
 	unidade: { href: string; dados: { rotulo: string; valor: string }[] }
+	/**
+	 * A venda congelada no contrato (task 70): VGV, data e comissão, já formatados. Ausente antes do
+	 * contrato (e com a API de antes): o painel não aparece. O pen ainda não o desenha.
+	 */
+	venda?: { rotulo: string; valor: string }[]
 	/** O Gerente só cancela em `CONTRATO_ASSINADO` (decisão 7a); nas outras etapas é do corretor. */
 	podeCancelar?: boolean
 	aoCancelar?: () => void
+	/**
+	 * O pós-conformidade (task 69), abaixo da unidade; sem ele (antes da conformidade, ou a API de antes),
+	 * nada. A `acao` é o registro da próxima etapa, quando a API a oferece (`REGISTRAR_FINANCEIRO`).
+	 */
+	financeiro?: { lido: FinanceiroLido; acao?: { rotulo: string; aoClicar: () => void } } | null
 	/** O diálogo de cancelamento e o aviso de erro, por cima da tela. */
 	sobreposicao?: ReactNode
+	/** O aviso verde e o erro de uma ação, fora da animação dos diálogos. */
+	avisos?: ReactNode
 }
 
 /**
@@ -58,12 +72,22 @@ export function Negociacao(props: NegociacaoProps) {
 			<Colunas
 				larguraLateral={420}
 				lateral={
-					<Painel
-						titulo={tituloDaUnidade(negociacao.situacao)}
-						acao={{ rotulo: 'Ver imóvel', href: props.unidade.href }}
-					>
-						<ListaDados dados={props.unidade.dados} />
-					</Painel>
+					<>
+						<Painel
+							titulo={tituloDaUnidade(negociacao.situacao)}
+							acao={{ rotulo: 'Ver imóvel', href: props.unidade.href }}
+						>
+							<ListaDados dados={props.unidade.dados} />
+						</Painel>
+						{props.venda ? (
+							<Painel titulo="Venda" subtitulo="Gravada na assinatura do contrato">
+								<ListaDados dados={props.venda} />
+							</Painel>
+						) : null}
+						{props.financeiro ? (
+							<PainelDoFinanceiro financeiro={props.financeiro.lido} acao={props.financeiro.acao} />
+						) : null}
+					</>
 				}
 			>
 				<Painel titulo="Etapa comercial" subtitulo="Fluxo do interesse até a entrega do imóvel">
@@ -71,6 +95,7 @@ export function Negociacao(props: NegociacaoProps) {
 				</Painel>
 			</Colunas>
 			<AnimatePresence>{props.sobreposicao}</AnimatePresence>
+			{props.avisos}
 		</TelaHub>
 	)
 }

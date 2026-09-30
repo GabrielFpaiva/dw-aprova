@@ -18,6 +18,7 @@ import {
 	criarCliente,
 	criarDocumento,
 	criarEmpreendimento,
+	criarFinanceiro,
 	criarNegociacao,
 	criarProcesso,
 	criarRetorno,
@@ -136,6 +137,30 @@ describe('hub · B08 negociação do corretor', () => {
 				'2026-09-29T12:00:00.000Z',
 			],
 		])
+	})
+
+	it('traz o financeiro da negociação depois da conformidade, só para ler (task 69)', async () => {
+		const { negociacao } = await negociacaoDele()
+		const processo = await criarProcesso({
+			negociacaoId: negociacao.id,
+			etapa: 'CONFORME',
+			encerradoEm: new Date(),
+			abertoPor: CORRESPONDENTE_ID,
+		})
+		expect((await ler(negociacao.id)).financeiro).toBeNull()
+
+		await criarFinanceiro({
+			negociacaoId: negociacao.id,
+			processoId: processo.id,
+			etapa: 'PAGAMENTO_EFETUADO',
+		})
+		const lida = await ler(negociacao.id)
+		expect(lida.financeiro).toMatchObject({
+			etapa: 'PAGAMENTO_EFETUADO',
+			pagamento: { pagoEm: '2026-09-25', valor: '4500.00', forma: 'PIX' },
+		})
+		// o corretor lê: registrar é do Gerente e do financeiro
+		expect(lida.acoes).not.toContain('REGISTRAR_FINANCEIRO' as never)
 	})
 
 	it('o bloco do financiamento sai do que o correspondente registrou', async () => {

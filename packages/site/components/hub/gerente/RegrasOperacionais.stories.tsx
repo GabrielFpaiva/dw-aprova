@@ -54,6 +54,20 @@ export const G05Conflito: Story = {
 	},
 }
 
+/**
+ * Task 70: o percentual da comissão sobre o VGV. Fora do pen, que ainda não desenha o painel; por
+ * isso sem `fidelity`, e a G05 acima segue medida como o pen a desenha.
+ */
+export const G05Comissao: Story = {
+	name: 'G05 · Com o percentual da comissão',
+	args: { comissao: { valor: '5,5' }, podeSalvar: true },
+}
+
+export const G05ComissaoInvalida: Story = {
+	name: 'G05 · Percentual da comissão fora do intervalo',
+	args: { comissao: { valor: '120', erro: 'Use de 0,01 a 100%, com até duas casas.' } },
+}
+
 /** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
 export const Carregando = {
 	render: () => (

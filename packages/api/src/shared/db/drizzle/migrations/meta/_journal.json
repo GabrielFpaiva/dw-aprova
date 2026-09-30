@@ -388,6 +388,20 @@
       "breakpoints": true
     },
     {
+      "idx": 55,
+      "version": "7",
+      "when": 1790746800000,
+      "tag": "0055_envio_de_lead",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1790747000000,
+      "tag": "0057_vgv_e_comissao",
+      "breakpoints": true
+    },
+    {
       "idx": 58,
       "version": "7",
       "when": 1790747100000,

@@ -1,0 +1,97 @@
+'use client'
+
+import { Check, Search, Send, Timer } from 'lucide-react'
+import { Campo } from '../Campo'
+import { Dialogo } from '../Dialogo'
+import { Nota } from '../Nota'
+
+export interface DialogoDeEnvioProps {
+	/** "Enviar lead" ou "Redistribuir lead". */
+	titulo: string
+	/** "Ana Paula Moreira · hoje com Rafael Lima" */
+	subtitulo: string
+	busca: string
+	/** Os corretores que casam com a busca, sem o responsável de hoje (`corretoresQueCasam`). */
+	opcoes: readonly { id: string; nome: string; email: string }[]
+	/** O id escolhido; `null` enquanto ninguém escolheu. */
+	escolhido: string | null
+	/** A busca não achou ninguém, ou a equipe não tem outro corretor ativo. */
+	semOpcoes: string
+	enviando?: boolean
+	erro?: string
+	aoBuscar?: (texto: string) => void
+	aoEscolher?: (id: string) => void
+	aoCancelar?: () => void
+	aoConfirmar?: () => void
+}
+
+/**
+ * O "Enviar lead" da A02 (task 63): o Gerente busca o corretor por nome ou e-mail (e CRECI, com a task
+ * 64) e escolhe numa lista de opções. O corretor tem 5 minutos para aceitar; sem resposta, o lead volta à
+ * fila do Gerente. O diálogo não existe no pen (ver a spec da task 63).
+ *
+ * O campo fica `readOnly` enquanto envia (lista do review: o que se digita não seria o que foi enviado).
+ */
+export function DialogoDeEnvio(props: DialogoDeEnvioProps) {
+	return (
+		<Dialogo
+			topo={107}
+			icone={Send}
+			tom="navy"
+			titulo={props.titulo}
+			subtitulo={props.subtitulo}
+			erro={props.erro}
+			rolavel
+			aoCancelar={props.aoCancelar}
+			bloqueado={props.enviando}
+			primario={{
+				rotulo: 'Enviar lead',
+				icone: Send,
+				carregando: props.enviando,
+				desabilitado: !props.escolhido,
+				dica: props.escolhido ? undefined : 'Escolha um corretor.',
+				aoClicar: props.aoConfirmar,
+			}}
+		>
+			<Campo
+				rotulo="Buscar corretor"
+				icone={Search}
+				placeholder="Nome ou e-mail"
+				value={props.busca}
+				readOnly={props.enviando}
+				onChange={e => props.aoBuscar?.(e.target.value)}
+			/>
+			{props.opcoes.length === 0 ? (
+				<p className="dwhub-dialogo-explicacao">{props.semOpcoes}</p>
+			) : (
+				<fieldset className="dwhub-opcoes">
+					<legend>Corretor</legend>
+					{props.opcoes.map(c => (
+						<label
+							key={c.id}
+							className="dwhub-opcao"
+							data-slot="opcao"
+							data-escolhida={props.escolhido === c.id || undefined}
+						>
+							<input
+								type="radio"
+								name="corretor-do-envio"
+								value={c.id}
+								checked={props.escolhido === c.id}
+								// em andamento a escolha não muda, sem `disabled` (que tiraria o foco de dentro do diálogo)
+								onChange={() => (props.enviando ? undefined : props.aoEscolher?.(c.id))}
+							/>
+							<span className="dwhub-opcao-marca">
+								{props.escolhido === c.id ? <Check size={11} strokeWidth={3} /> : null}
+							</span>
+							{c.nome} · {c.email}
+						</label>
+					))}
+				</fieldset>
+			)}
+			<Nota icone={Timer}>
+				O corretor recebe um aviso e tem 5 minutos para aceitar. Sem resposta, o lead volta para a sua fila.
+			</Nota>
+		</Dialogo>
+	)
+}

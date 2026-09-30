@@ -5,9 +5,12 @@ import { type AnotacaoLida, comAnotacoes } from '@/lib/hub/anotacao'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { ACAO_DO_PASSO, type FinanceiroLido, proximoPasso } from '@/lib/hub/financeiro'
 import { avisoDoCancelamento } from '@/lib/hub/followUp'
-import { data, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
+import { data, diaMes, dinheiro, iniciais as iniciaisDe, percentual } from '@/lib/hub/formatar'
+import { useRegistrarFinanceiro } from '@/lib/hub/useRegistrarFinanceiro'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
+import { DialogoDoFinanceiro } from '../../DialogoDoFinanceiro'
 import { CancelarNegociacao } from '../../DialogosDaNegociacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { SituacaoNegociacao } from '../../etapas'
@@ -44,11 +47,41 @@ interface DetalheLido {
 	}
 	/** As etapas personalizadas (task 67); a API de antes não manda o campo. O Gerente lê, não escreve. */
 	anotacoes?: AnotacaoLida[]
+	/** O pós-conformidade (task 68); null antes da conformidade, e a API de antes da task 69 não manda. */
+	financeiro?: FinanceiroLido | null
+	/** `REGISTRAR_FINANCEIRO` (task 69) quando o financeiro anda; a API de antes não manda. */
+	acoes?: string[]
+	/**
+	 * A venda congelada no contrato (task 70): dinheiro e percentual em texto ("175000.00", "5.00").
+	 * Nula antes do contrato; a API de antes não manda o campo.
+	 */
+	venda?: {
+		vgv: string
+		contratoAssinadoEm: Date
+		comissaoPercentual: string | null
+		comissao: string | null
+	} | null
+}
+
+/** O painel "Venda" da A06: o VGV, a data do contrato e a comissão, como a API gravou. */
+export function dadosDaVenda(venda: NonNullable<DetalheLido['venda']>): { rotulo: string; valor: string }[] {
+	return [
+		{ rotulo: 'VGV', valor: dinheiro(venda.vgv) },
+		{ rotulo: 'Contrato assinado em', valor: data(venda.contratoAssinadoEm) },
+		{
+			rotulo: 'Comissão',
+			valor:
+				venda.comissao !== null && venda.comissaoPercentual !== null
+					? `${dinheiro(venda.comissao)} · ${percentual(venda.comissaoPercentual)} do VGV`
+					: 'Sem percentual definido na assinatura',
+		},
+	]
 }
 
 /**
  * A06 ligada à API, na visão do Gerente (D06): só leitura. "Cancelar negociação" é dele só em
- * `CONTRATO_ASSINADO` (decisão 7a), pela mesma rota do corretor.
+ * `CONTRATO_ASSINADO` (decisão 7a), pela mesma rota do corretor. O registro da próxima etapa do
+ * financeiro (task 69) também é dele, quando a API o oferece.
  */
 export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: string }) {
 	const leitura = useLeitura<DetalheLido>(`/hub/admin/negociacoes/${id}`)
@@ -60,6 +93,7 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 	const [pelaParcela, setPelaParcela] = useState(false)
 	const [depois, setDepois] = useState<{ tom: 'ok' | 'falha'; texto: string; chave: number } | null>(null)
 	const semAviso = useCallback(() => setDepois(atual => (atual?.tom === 'ok' ? null : atual)), [])
+	const registro = useRegistrarFinanceiro(leitura.recarregar)
 	const navbar = { ...NAVBAR_DO_GERENTE, ativa: 'clientes' as const, iniciais }
 	if (leitura.estado !== 'pronta')
 		return (
@@ -71,6 +105,12 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 		)
 
 	const { negociacao: n, jornada, unidade: u } = leitura.dados
+	const financeiro = leitura.dados.financeiro ?? null
+	const passo =
+		financeiro && (leitura.dados.acoes?.includes('REGISTRAR_FINANCEIRO') ?? false)
+			? proximoPasso(financeiro.etapa)
+			: null
+	const subtitulo = `${n.cliente} · ${n.unidade}`
 
 	async function cancelar() {
 		setEnviando(true)
@@ -131,18 +171,38 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 					},
 				],
 			}}
+			venda={leitura.dados.venda ? dadosDaVenda(leitura.dados.venda) : undefined}
 			podeCancelar={n.situacao === 'CONTRATO_ASSINADO'}
 			aoCancelar={() => {
+				registro.fechar()
 				setMotivo('')
 				setPelaParcela(false)
 				setDepois(null)
 				setErroDoDialogo(undefined)
 				setCancelando(true)
 			}}
-			sobreposicao={
+			financeiro={
+				financeiro
+					? {
+							lido: financeiro,
+							acao: passo
+								? {
+										rotulo: ACAO_DO_PASSO[passo],
+										aoClicar: () => {
+											setCancelando(false)
+											registro.abrir({ negociacaoId: id, passo, subtitulo })
+										},
+									}
+								: undefined,
+						}
+					: null
+			}
+			// uma lista, e não um fragmento: o `AnimatePresence` acompanha cada diálogo pela chave
+			sobreposicao={[
 				cancelando ? (
 					<CancelarNegociacao
-						subtitulo={`${n.cliente} · ${n.unidade}`}
+						key="cancelar"
+						subtitulo={subtitulo}
 						motivo={motivo}
 						enviando={enviando}
 						erro={erroDoDialogo}
@@ -152,12 +212,35 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 						aoVoltar={() => setCancelando(false)}
 						aoConfirmar={cancelar}
 					/>
-				) : depois?.tom === 'falha' ? (
-					<ErroFlutuante key="depois" texto={depois.texto} />
-				) : depois ? (
-					// só com o que dizer: a A06 não ganha uma região `status` vazia em toda visita
-					<AvisoFlutuante key="depois" texto={depois.texto} chave={depois.chave} aoSumir={semAviso} />
-				) : null
+				) : null,
+				// some com a ação: a releitura que tirou o registro (etapa andou, negociação cancelada) o fecha
+				registro.aberto && registro.aberto.passo === passo ? (
+					<DialogoDoFinanceiro
+						key="financeiro"
+						passo={registro.aberto.passo}
+						subtitulo={subtitulo}
+						digitado={registro.digitado}
+						salvando={registro.salvando}
+						erroNoCampo={registro.erroNoCampo}
+						erro={registro.erro}
+						aoMudar={registro.mudar}
+						aoCancelar={registro.fechar}
+						aoSalvar={registro.salvar}
+					/>
+				) : null,
+			]}
+			avisos={
+				<>
+					<AvisoFlutuante texto={registro.aviso} aoSumir={registro.limparAviso} />
+					<ErroFlutuante texto={registro.erroForaDoDialogo} />
+					{/* o que a tela diz depois do cancelamento (task 71) */}
+					<AvisoFlutuante
+						texto={depois?.tom === 'ok' ? depois.texto : null}
+						chave={depois?.chave}
+						aoSumir={semAviso}
+					/>
+					<ErroFlutuante texto={depois?.tom === 'falha' ? depois.texto : null} />
+				</>
 			}
 		/>
 	)

@@ -254,6 +254,8 @@ const LEITURAS_VIVAS: readonly RegExp[] = [
 	/^\/hub\/(corretor|admin)\/clientes(\?.*)?$/,
 	/^\/hub\/admin\/financiamentos(\?.*)?$/,
 	/^\/hub\/(gerente|dono)\/leads(\?.*)?$/,
+	// a B02 (task 63): o envio do Gerente chega com 5 minutos para aceitar, e não pode esperar um F5
+	/^\/hub\/corretor\/leads(\?.*)?$/,
 	/^\/hub\/(corretor|admin)\/negociacoes\/[^/?]+$/,
 	/^\/hub\/admin\/clientes\/[^/?]+$/,
 	/^\/hub\/correspondente\/processos\/[^/?]+$/,
@@ -261,6 +263,9 @@ const LEITURAS_VIVAS: readonly RegExp[] = [
 	/^\/hub\/corretor\/processos\/[^/?]+\/simulacao$/,
 	/^\/clientes\/[^/?]+\/documentos$/,
 	/^\/hub\/correspondente\/documentos\/[^/?]+$/,
+	// a fila do financeiro (task 69): o Gerente e o financeiro registram as mesmas vendas, e a conformidade
+	// do correspondente põe venda nova nela
+	/^\/financeiros(\?.*)?$/,
 	// a triagem que o Gerente delega ao correspondente (task 62) aparece na C01 dele sem F5
 	/^\/hub\/correspondente\/triagens$/,
 	// o follow-up mensal (task 71): o Gerente e o corretor de origem registram no mesmo cliente

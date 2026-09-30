@@ -10,8 +10,8 @@ export enum Papel {
 	/**
 	 * Registra o pós-conformidade (prefeitura, nota, pagamento, encerramento) no módulo `financeiro`,
 	 * ao lado do Gerente (decisão 10 da supertask de 29/09, task 68). Opera só ali: não tem carteira,
-	 * negociação nem documento (`escopoDe`, `escopoDeNegociacoes`, `AcessoAoDocumento`). Ainda não
-	 * entra no convite nem na troca de papel (`PAPEIS_CONVIDAVEIS`).
+	 * negociação nem documento (`escopoDe`, `escopoDeNegociacoes`, `AcessoAoDocumento`). Entra no
+	 * convite e na troca de papel (`PAPEIS_CONVIDAVEIS`) desde a task 69, que deu a ele a fila no Hub.
 	 */
 	FINANCEIRO = 'FINANCEIRO',
 }
@@ -33,10 +33,15 @@ export type PapelInterno = (typeof PAPEIS_INTERNOS)[number]
 /**
  * Os papéis que o Gerente dá a alguém: no convite (`ConvidarUsuario`) e na troca de papel
  * (`EditarPermissoes`), que o Hub oferece com a mesma lista (`PAPEL_LEGIVEL` do site). O `FINANCEIRO`
- * fica de fora até o Hub ter tela para ele (decisão 10: "não aparece no convite ainda"); quem já é
- * `FINANCEIRO` entra, aparece na equipe e pode ser trocado para um destes.
+ * entrou na task 69, com a fila e as telas do módulo dele (decisão 10: "não aparece no convite ainda",
+ * até ter tela). O cliente fica de fora: não opera o Hub.
  */
-export const PAPEIS_CONVIDAVEIS = [Papel.CORRETOR, Papel.CORRESPONDENTE, Papel.GERENTE] as const
+export const PAPEIS_CONVIDAVEIS = [
+	Papel.CORRETOR,
+	Papel.CORRESPONDENTE,
+	Papel.GERENTE,
+	Papel.FINANCEIRO,
+] as const
 export type PapelConvidavel = (typeof PAPEIS_CONVIDAVEIS)[number]
 
 /**

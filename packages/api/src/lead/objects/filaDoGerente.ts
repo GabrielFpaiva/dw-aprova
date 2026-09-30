@@ -1,17 +1,15 @@
 import type { Lead } from '@lead/entities'
-import { EstadoLead } from '@lead/enums'
+import { ESTADOS_NA_FILA_DO_GERENTE } from '@lead/enums'
 import type { ApplicationErrors } from '@lead/errors'
 import type { NegociacaoRepository } from '@negociacao/repositories'
 import { BaseError } from '@shared/types/BaseError'
 import type { Transaction } from '@shared/types/UnitOfWork'
 
 /**
- * Os estados da fila do Gerente (A02): todos menos o encerrado. É o `ESTADOS_DA_FILA` das leituras do
- * Hub (`filaDoGerente.test.ts` compara), que a lista de triagens do correspondente (C01) também usa.
+ * Os estados da fila do Gerente (A02): a lista única do `@lead/enums` (task 63), que é o `ESTADOS_DA_FILA`
+ * das leituras do Hub (`filaDoGerente.test.ts` compara) e que a C01 (task 62) também usa.
  */
-export const ESTADOS_NA_FILA_DO_GERENTE: readonly EstadoLead[] = Object.values(EstadoLead).filter(
-	e => e !== EstadoLead.SEM_POSSIBILIDADE,
-)
+export { ESTADOS_NA_FILA_DO_GERENTE }
 
 /**
  * A régua da A02 (`NA_FILA_DO_GERENTE`) conferida na escrita, com o lead já travado (review da #187):
@@ -28,7 +26,7 @@ export async function exigirNaFilaDoGerente(
 	tx: Transaction,
 ): Promise<void> {
 	const foraDaFila =
-		!ESTADOS_NA_FILA_DO_GERENTE.includes(lead.estado) ||
+		!(ESTADOS_NA_FILA_DO_GERENTE as readonly string[]).includes(lead.estado) ||
 		(lead.clienteId !== null && (await negociacoes.findAtivaDoCliente(lead.clienteId.value, tx)) !== null)
 	if (foraDaFila) throw new BaseError<ApplicationErrors>('LEAD_FORA_DA_FILA')
 }

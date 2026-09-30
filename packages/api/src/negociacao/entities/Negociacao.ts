@@ -1,7 +1,7 @@
 import { ETAPAS_TERMINAIS, EtapaNegociacao, ORDEM } from '@negociacao/enums'
 import type { DomainErrors } from '@negociacao/errors'
 import { AggregateRoot } from '@shared/entities'
-import { Id } from '@shared/objects'
+import { comissaoDe, dinheiroNormalizado, Id, percentualNormalizado } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 
 export interface NegociacaoProps {
@@ -20,9 +20,47 @@ export interface NegociacaoProps {
 	 */
 	acessoCorretorAte: Date | null
 	motivoEncerramento: string | null
+	/**
+	 * A venda congelada na assinatura do contrato (task 70). Opcional no `restore`: o contrato
+	 * assinado antes da 0057 sem unidade conhecida fica sem, e os testes que montam negociação à mão
+	 * não precisam dizer.
+	 */
+	venda?: Venda | null
+}
+
+/**
+ * O VGV e a comissão de uma negociação, gravados uma vez, quando o contrato é assinado (decisão 11 da
+ * supertask de 29/09). Mudar o preço da unidade ou o percentual da `G05` depois não mexe aqui, como
+ * o prazo de acesso do corretor. Dinheiro e percentual são texto decimal com duas casas.
+ */
+export interface Venda {
+	/** O valor da unidade no instante da assinatura. */
+	vgv: string
+	contratoAssinadoEm: Date
+	/** O percentual da `G05` naquele instante; nulo se o Gerente ainda não o tinha definido. */
+	comissaoPercentual: string | null
+	/** VGV × percentual, ao centavo (`comissaoDe`); nulo junto com o percentual. */
+	comissao: string | null
+}
+
+/** O que a assinatura informa: o preço da unidade e o percentual vigente, sem normalizar. */
+export interface Assinatura {
+	vgv: string
+	comissaoPercentual: string | null
+	em: Date
 }
 
 const MS_POR_DIA = 24 * 60 * 60 * 1000
+
+/**
+ * As etapas em que a negociação pode ter venda: o contrato e o que vem depois dele. A cancelada
+ * entra porque o Gerente cancela depois do contrato (decisão 7a) e a venda fica, como histórico.
+ */
+const ETAPAS_COM_CONTRATO: ReadonlySet<EtapaNegociacao> = new Set([
+	EtapaNegociacao.CONTRATO_ASSINADO,
+	EtapaNegociacao.IMOVEL_ENTREGUE,
+	EtapaNegociacao.CANCELADA,
+])
 
 export interface NovaNegociacao {
 	clienteId: string
@@ -51,6 +89,7 @@ export class Negociacao extends AggregateRoot {
 		private encerrada: Date | null,
 		private acessoAte: Date | null,
 		private motivo: string | null,
+		private vendaGravada: Venda | null,
 	) {
 		super(id)
 	}
@@ -64,6 +103,7 @@ export class Negociacao extends AggregateRoot {
 			new Id(props.interesseId),
 			props.correspondenteId ? new Id(props.correspondenteId) : null,
 			EtapaNegociacao.INICIADA,
+			null,
 			null,
 			null,
 			null,
@@ -104,6 +144,21 @@ export class Negociacao extends AggregateRoot {
 			corromper(`${props.etapa} não admite motivo de encerramento`, props.motivoEncerramento)
 		}
 
+		const venda = props.venda ?? null
+		if (venda) {
+			if (!ETAPAS_COM_CONTRATO.has(props.etapa)) {
+				corromper(`${props.etapa} não admite venda`, venda)
+			}
+			if (dinheiroNormalizado(venda.vgv) !== venda.vgv) corromper('VGV fora do formato', venda.vgv)
+			const esperada =
+				venda.comissaoPercentual === null || percentualNormalizado(venda.comissaoPercentual) === null
+					? null
+					: comissaoDe(venda.vgv, venda.comissaoPercentual)
+			if ((venda.comissaoPercentual === null) !== (venda.comissao === null) || venda.comissao !== esperada) {
+				corromper('comissão que não é VGV × percentual', venda)
+			}
+		}
+
 		return new Negociacao(
 			new Id(props.id),
 			new Id(props.clienteId),
@@ -115,6 +170,7 @@ export class Negociacao extends AggregateRoot {
 			props.encerradaEm,
 			props.acessoCorretorAte,
 			props.motivoEncerramento,
+			venda ? { ...venda } : null,
 		)
 	}
 
@@ -142,6 +198,10 @@ export class Negociacao extends AggregateRoot {
 		return this.motivo
 	}
 
+	get venda(): Venda | null {
+		return this.vendaGravada ? { ...this.vendaGravada } : null
+	}
+
 	get estaAtiva(): boolean {
 		return !ETAPAS_TERMINAIS.has(this.etapaAtual)
 	}
@@ -164,9 +224,50 @@ export class Negociacao extends AggregateRoot {
 				motivo: 'não há próxima etapa',
 			})
 		}
+		/** O contrato não nasce sem VGV: é `assinarContrato`, com o valor da unidade. */
+		if (proxima === EtapaNegociacao.CONTRATO_ASSINADO) {
+			throw new BaseError<DomainErrors>('TRANSICAO_DE_NEGOCIACAO_INVALIDA', {
+				de: this.etapaAtual,
+				motivo: 'o contrato se registra com a venda (assinarContrato)',
+			})
+		}
 
 		this.etapaAtual = proxima
 		if (ETAPAS_TERMINAIS.has(proxima)) this.encerrar(prazoDeAcessoDias)
+	}
+
+	/**
+	 * `FINANCIAMENTO_EM_ANDAMENTO → CONTRATO_ASSINADO`, congelando a venda (task 70): o VGV é o preço
+	 * da unidade agora, e a comissão, VGV × o percentual da `G05` agora. Sem percentual definido, a
+	 * venda fica sem comissão. Valida tudo antes de mudar qualquer coisa.
+	 */
+	assinarContrato(assinatura: Assinatura): void {
+		if (this.etapaAtual !== EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO) {
+			throw new BaseError<DomainErrors>('TRANSICAO_DE_NEGOCIACAO_INVALIDA', {
+				de: this.etapaAtual,
+				para: EtapaNegociacao.CONTRATO_ASSINADO,
+			})
+		}
+		const vgv = dinheiroNormalizado(assinatura.vgv)
+		if (vgv === null) {
+			throw new BaseError<DomainErrors>('VENDA_INVALIDA', { campo: 'vgv', valor: assinatura.vgv })
+		}
+		const percentual =
+			assinatura.comissaoPercentual === null ? null : percentualNormalizado(assinatura.comissaoPercentual)
+		if (assinatura.comissaoPercentual !== null && percentual === null) {
+			throw new BaseError<DomainErrors>('VENDA_INVALIDA', {
+				campo: 'comissaoPercentual',
+				valor: assinatura.comissaoPercentual,
+			})
+		}
+
+		this.etapaAtual = EtapaNegociacao.CONTRATO_ASSINADO
+		this.vendaGravada = {
+			vgv,
+			contratoAssinadoEm: assinatura.em,
+			comissaoPercentual: percentual,
+			comissao: percentual === null ? null : comissaoDe(vgv, percentual),
+		}
 	}
 
 	/**

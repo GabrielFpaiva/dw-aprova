@@ -1,4 +1,4 @@
-import { Bell, ScrollText, Settings, ShieldUser } from 'lucide-react'
+import { Bell, Landmark, ScrollText, Settings, ShieldUser } from 'lucide-react'
 import type { Perfil } from '@/lib/hub/perfil'
 import type { ItemDoMenuDePerfil } from './MenuDePerfil'
 
@@ -30,9 +30,21 @@ export const ALERTAS_POR_EMAIL: ItemDoMenuDePerfil = {
 	icone: Bell,
 }
 
-/** O menu do avatar do Gerente, na ordem da D02 (Vnnm7). Quem atende o titular é só ele. */
+/**
+ * "Financeiro" (task 69): a fila do pós-conformidade, que o Gerente registra ao lado do financeiro. No
+ * menu do avatar, e não na navbar: é tarefa de fechamento, não do dia, como a auditoria; e a navbar do
+ * Gerente é a do pen em todas as telas dele. O pen não desenha o item (fica para a task 36).
+ */
+export const FINANCEIRO: ItemDoMenuDePerfil = {
+	rotulo: 'Financeiro',
+	href: '/dwhub/financeiro',
+	icone: Landmark,
+}
+
+/** O menu do avatar do Gerente, na ordem da D02 (Vnnm7), mais o Financeiro. Quem atende o titular é só ele. */
 export const ITENS_DO_GERENTE: ItemDoMenuDePerfil[] = [
 	AUDITORIA,
+	FINANCEIRO,
 	CONFIGURACOES,
 	PEDIDOS_DO_TITULAR,
 	ALERTAS_POR_EMAIL,

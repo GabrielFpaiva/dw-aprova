@@ -46,7 +46,7 @@ export class EditarRegrasOperacionais extends Handler<
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		const { atualizadaEm: lida, ...novos } = input
+		const { atualizadaEm: lida, comissaoPercentual, ...valores } = input
 		const usuario = ctx.usuario!
 
 		return this.withTransaction(ctx, async tx => {
@@ -56,6 +56,11 @@ export class EditarRegrasOperacionais extends Handler<
 				throw new BaseError<ApplicationErrors>('REGRAS_ALTERADAS_POR_OUTRO')
 			}
 
+			// Sem o campo (a tela de antes da task 70), o percentual fica como está.
+			const novos = {
+				...valores,
+				comissaoPercentual: comissaoPercentual === undefined ? regra.comissaoPercentual : comissaoPercentual,
+			}
 			const mudanca = regra.alterar(novos, usuario.id, new Date())
 			const gravou = await this.regras.salvar(regra, criar, tx)
 			if (!gravou) throw new BaseError<ApplicationErrors>('REGRAS_ALTERADAS_POR_OUTRO')

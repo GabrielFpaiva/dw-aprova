@@ -6,6 +6,7 @@ import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
 import { type SQL, sql } from 'drizzle-orm'
 import { anotacoesDaNegociacao } from './DrizzleAnotacoes'
+import { financeiroDaNegociacao } from './DrizzleLeiturasDoFinanceiro'
 import {
 	type AcaoDoProcesso,
 	type CreditoLido,
@@ -517,7 +518,14 @@ export async function processoDoCorrespondente(
 		negociacaoId: p.negociacao_id,
 		podeAnotar: p.negociacao_ativa,
 		anotacoes: await anotacoesDaNegociacao(p.negociacao_id),
+		financeiro: await financeiroDoProcesso(p.negociacao_id, p.id),
 	}
+}
+
+/** O financeiro da negociação, se foi este processo que o abriu na conformidade (task 68). */
+async function financeiroDoProcesso(negociacaoId: string, processoId: string) {
+	const lido = await financeiroDaNegociacao(negociacaoId)
+	return lido && lido.processoId === processoId ? lido : null
 }
 
 export async function documentoEmRevisao(

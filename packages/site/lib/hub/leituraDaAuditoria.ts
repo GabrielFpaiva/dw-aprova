@@ -9,8 +9,9 @@ import { NOME_DO_DOCUMENTO } from '@/components/hub/gerente/conectadas/documento
 import { MOTIVO_DE_RECUSA } from '@/components/hub/gerente/rotulosDoPedido'
 import type { TipoEventoAuditoria } from '@/components/hub/ListaDeEventos'
 import { ehPapelConhecido, papelLegivel } from '@/lib/papeis'
+import { ETAPA_DO_FINANCEIRO, type EtapaDoFinanceiro } from './financeiro'
 import { diaDoContato, motivoDoFollowUp } from './followUp'
-import { dinheiro } from './formatar'
+import { dinheiro, percentual } from './formatar'
 import { rotuloDaTriagem } from './triagem'
 
 /** Só a inicial desce; o nome que começa por sigla ("FGTS") fica como está. */
@@ -66,6 +67,10 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	registrar_contato: { titulo: 'Contato registrado', tipo: 'LEAD_LIBERADO' },
 	liberar_continuacao: { titulo: 'Lead liberado manualmente', tipo: 'LEAD_LIBERADO' },
 	encerrar_sem_possibilidade: { titulo: 'Lead encerrado sem possibilidade', tipo: 'ACESSO_NEGADO' },
+	// o envio do lead ao corretor, com aceite em 5 minutos (task 63)
+	enviar_lead: { titulo: 'Lead enviado a um corretor', tipo: 'LEAD_LIBERADO' },
+	aceitar_lead: { titulo: 'Lead aceito pelo corretor', tipo: 'LEAD_LIBERADO' },
+	recusar_lead: { titulo: 'Lead recusado pelo corretor', tipo: 'ACESSO_NEGADO' },
 	// a triagem do lead (task 62)
 	triar_lead: { titulo: 'Lead triado', tipo: 'LEAD_LIBERADO' },
 	delegar_triagem: { titulo: 'Triagem delegada ao correspondente', tipo: 'LEAD_LIBERADO' },
@@ -173,26 +178,55 @@ const NOME_DO_PRAZO: Record<string, string> = {
 	clienteSemContatoDias: 'cliente sem contato',
 	acessoAposFimDias: 'acesso do corretor após o fim',
 	limiteDeArquivoMb: 'tamanho máximo por arquivo',
+	comissaoPercentual: 'comissão sobre o VGV',
 }
 
 /** A unidade de cada valor da G05: os prazos são dias; o tamanho por arquivo, MB. */
 const unidadeDe = (campo: string) => (campo === 'limiteDeArquivoMb' ? 'MB' : 'dias')
 
-/** "processo parado 10 → 14 dias": só o que mudou, como a auditoria grava. */
+/** O percentual da comissão como a A12 o diz (task 70): "5,5%", ou "sem percentual" quando nulo. */
+const percentualNaTrilha = (valor: unknown) =>
+	typeof valor === 'string' ? percentual(valor) : 'sem percentual'
+
+/**
+ * "processo parado 10 → 14 dias": só o que mudou, como a auditoria grava. O percentual da comissão
+ * é texto decimal, e não número de dias: "comissão sobre o VGV 5% → 5,5%".
+ */
 function mudancaDasRegras(dados: Record<string, unknown>): string | undefined {
-	const antes = dados.antes as Record<string, number> | undefined
-	const depois = dados.depois as Record<string, number> | undefined
+	const antes = dados.antes as Record<string, unknown> | undefined
+	const depois = dados.depois as Record<string, unknown> | undefined
 	if (!antes || !depois) return undefined
 	return Object.keys(depois)
-		.map(campo => `${NOME_DO_PRAZO[campo] ?? campo} ${antes[campo]} → ${depois[campo]} ${unidadeDe(campo)}`)
+		.map(campo =>
+			campo === 'comissaoPercentual'
+				? `${NOME_DO_PRAZO[campo]} ${percentualNaTrilha(antes[campo])} → ${percentualNaTrilha(depois[campo])}`
+				: `${NOME_DO_PRAZO[campo] ?? campo} ${antes[campo]} → ${depois[campo]} ${unidadeDe(campo)}`,
+		)
 		.join(', ')
+}
+
+/**
+ * A venda que o contrato congelou (task 70): "VGV R$ 335.000 · comissão R$ 18.425 (5,5%)". Sem os
+ * campos da comissão (o histórico do corretor, que a API manda sem eles: review da #188), só o VGV.
+ */
+function vendaDoContrato(dados: Record<string, unknown>): string | undefined {
+	if (typeof dados.vgv !== 'string') return undefined
+	if (!('comissao' in dados)) return `VGV ${dinheiro(dados.vgv)}`
+	const comissao =
+		typeof dados.comissao === 'string' && typeof dados.comissaoPercentual === 'string'
+			? `comissão ${dinheiro(dados.comissao)} (${percentual(dados.comissaoPercentual)})`
+			: 'sem comissão'
+	return `VGV ${dinheiro(dados.vgv)} · ${comissao}`
 }
 
 /** "Ana → Bruno · 12 clientes": a carteira que mudou de mãos (fase 2B), sem outra leitura. */
 function carteiraMovida(dados: Record<string, unknown>): string | undefined {
 	if (typeof dados.origemNome !== 'string' || typeof dados.destinoNome !== 'string') return undefined
 	const clientes = typeof dados.clientes === 'number' ? dados.clientes : 0
-	return `${dados.origemNome} → ${dados.destinoNome} · ${clientes} ${clientes === 1 ? 'cliente' : 'clientes'}`
+	// o lead da captura de que a origem era responsável (task 63); o evento de antes não tem
+	const leads = typeof dados.leads === 'number' ? dados.leads : 0
+	const daCaptura = leads > 0 ? ` · ${leads} ${leads === 1 ? 'lead da captura' : 'leads da captura'}` : ''
+	return `${dados.origemNome} → ${dados.destinoNome} · ${clientes} ${clientes === 1 ? 'cliente' : 'clientes'}${daCaptura}`
 }
 
 /**
@@ -317,18 +351,12 @@ function rotuloDoValor(entidade: string, valor: string): string {
 	if (entidade === 'processo_caixa' && valor in ETAPA_BANCARIA)
 		return ETAPA_BANCARIA[valor as EtapaBancaria].rotulo
 	if (entidade === 'negociacao') return etapaDaNegociacao(valor) ?? legivel(valor)
-	if (entidade === 'financeiro') return ETAPA_DO_FINANCEIRO[valor] ?? legivel(valor)
+	if (entidade === 'financeiro')
+		return Object.hasOwn(ETAPA_DO_FINANCEIRO, valor)
+			? ETAPA_DO_FINANCEIRO[valor as EtapaDoFinanceiro].rotulo
+			: legivel(valor)
 	if (entidade === 'usuario' && ehPapelConhecido(valor)) return papelLegivel(valor)
 	return legivel(valor)
-}
-
-/** As etapas do financeiro (`EtapaFinanceiro`, na API; task 68), como a tela as nomeia. */
-const ETAPA_DO_FINANCEIRO: Record<string, string> = {
-	AGUARDANDO_PREFEITURA: 'Aguardando a prefeitura',
-	PREFEITURA_PAGOU: 'Prefeitura pagou',
-	NOTA_EMITIDA: 'Nota emitida',
-	PAGAMENTO_EFETUADO: 'Pagamento efetuado',
-	ENCERRADO: 'Encerrado',
 }
 
 /** A forma do pagamento (`FormaDePagamento`, na API), no fim da linha: "por transferência". */
@@ -402,6 +430,7 @@ export function alvoDoEvento(evento: EventoParaLer): string {
 	const partes = [
 		evento.acao === 'transferir_carteira' ? carteiraMovida(evento.dados) : undefined,
 		evento.acao === 'desativar_usuario' ? saidaComDestino(evento.dados) : undefined,
+		evento.acao === 'enviar_lead' && texto(dados.corretorNome) ? `para ${dados.corretorNome}` : undefined,
 		evento.acao === 'editar_unidade' && dados.bloco && dados.numero
 			? `unidade ${dados.numero} do bloco ${dados.bloco}`
 			: undefined,
@@ -416,6 +445,7 @@ export function alvoDoEvento(evento: EventoParaLer): string {
 			: texto(dados.para)
 				? `para ${valor(dados.para as string)}`
 				: undefined,
+		evento.acao === 'avancar_etapa' ? vendaDoContrato(evento.dados) : undefined,
 		texto(dados.estado) ? valor(dados.estado as string) : undefined,
 		texto(dados.etapa) ? valor(dados.etapa as string) : undefined,
 		evento.acao === 'editar_unidade' ? edicaoDaUnidade(evento.dados) : undefined,

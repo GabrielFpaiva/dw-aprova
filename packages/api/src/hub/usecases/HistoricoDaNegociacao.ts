@@ -6,7 +6,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-import { HistoricoOutputSchema } from './HistoricoDoCliente'
+import { HistoricoOutputSchema, historicoPara } from './HistoricoDoCliente'
 
 export const HistoricoDaNegociacaoInputSchema = z.object({ id: z.uuid() })
 
@@ -37,6 +37,6 @@ export class HistoricoDaNegociacao extends Handler<
 			quem.papel === Papel.CORRETOR ? quem.id : undefined,
 		)
 		if (!historico) throw new BaseError('NEGOCIACAO_NAO_ENCONTRADA', { id: input.id })
-		return historico
+		return historicoPara(historico, quem.papel)
 	}
 }

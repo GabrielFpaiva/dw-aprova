@@ -36,6 +36,9 @@ export function caminhoNoHub(alvo: AlvoDaNotificacao, gravado: Papel | 'DONO'): 
 			return gerenteOuCorretor ? `/dwhub/negociacoes/${alvo.entidadeId}` : '/dwhub'
 		case 'cliente':
 			return gerenteOuCorretor ? `/dwhub/clientes/${alvo.entidadeId}` : '/dwhub'
+		// o envio do lead (task 63): o corretor aceita na B02, e o Gerente acompanha na A02 — as duas em /leads
+		case 'lead':
+			return gerenteOuCorretor ? '/dwhub/leads' : '/dwhub'
 		case 'processo_caixa':
 			return papel === Papel.CORRESPONDENTE ? `/dwhub/financiamentos/${alvo.entidadeId}` : '/dwhub'
 		case 'follow_up':
@@ -44,6 +47,9 @@ export function caminhoNoHub(alvo: AlvoDaNotificacao, gravado: Papel | 'DONO'): 
 			if (papel === Papel.CORRESPONDENTE) return `/dwhub/documentos/${alvo.entidadeId}`
 			if (papel === Papel.CORRETOR && alvo.clienteId) return `/dwhub/clientes/${alvo.clienteId}/documentos`
 			return '/dwhub'
+		case 'financeiro':
+			// A fila de quem registra (task 69); corretor e correspondente leem o painel pela negociação.
+			return papel === Papel.GERENTE || papel === Papel.FINANCEIRO ? '/dwhub/financeiro' : '/dwhub'
 		default:
 			return '/dwhub'
 	}

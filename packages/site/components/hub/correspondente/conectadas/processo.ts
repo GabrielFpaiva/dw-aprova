@@ -3,6 +3,7 @@
 import { type CreditoLido, resumoDoCredito } from '@/lib/hub/analiseDeCredito'
 import type { AnotacaoLida } from '@/lib/hub/anotacao'
 import { useLeitura } from '@/lib/hub/api'
+import type { FinanceiroLido } from '@/lib/hub/financeiro'
 import { diaMes, diasNaEtapa, dinheiro } from '@/lib/hub/formatar'
 import type { EtapaBancaria } from '../../etapas'
 import type { SituacaoDocumentoLista } from '../../ListaDocumentos'
@@ -73,6 +74,8 @@ export interface ProcessoLido {
 	negociacaoId?: string
 	podeAnotar?: boolean
 	anotacoes?: AnotacaoLida[]
+	/** O financeiro que este processo abriu na conformidade (task 68); a API de antes da task 69 não manda. */
+	financeiro?: FinanceiroLido | null
 }
 
 /** A chave da leitura: quem escreve no processo e volta para a C02 relê por ela antes de ir. */

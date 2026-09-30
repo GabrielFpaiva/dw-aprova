@@ -85,7 +85,12 @@ export async function montarCenario() {
 	) => {
 		const n = await negociacoes.findById(negociacaoId)
 		if (!n) throw new Error('negociação do cenário não encontrada')
-		while (n.etapa !== etapa) n.avancar(30)
+		while (n.etapa !== etapa) {
+			// o contrato sai da assinatura, com o VGV (task 70)
+			if (n.etapa === EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+				n.assinarContrato({ vgv: '180000.00', comissaoPercentual: null, em: new Date() })
+			else n.avancar(30)
+		}
 		await negociacoes.save(n)
 		if (etapa === EtapaNegociacao.CONTRATO_ASSINADO) {
 			const u = await unidades.findById(atual.id.value)

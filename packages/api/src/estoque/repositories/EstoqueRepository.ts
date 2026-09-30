@@ -45,6 +45,12 @@ export interface FaixasDasDisponiveis {
 export abstract class UnidadeRepository {
 	abstract findById(id: string, tx?: Transaction): Promise<Unidade | null>
 	/**
+	 * A mesma leitura com a linha travada (`FOR UPDATE`) até o commit: para quem grava a partir do
+	 * valor da unidade. A assinatura do contrato congela o valor como VGV (task 70) e trava a unidade
+	 * depois da negociação, a mesma ordem do cancelamento (review da #188).
+	 */
+	abstract findByIdTravada(id: string, tx: Transaction): Promise<Unidade | null>
+	/**
 	 * A unidade, só se o empreendimento dela está publicado; senão, `null`. É a porta de quem escolhe
 	 * unidade para um cliente (interesse, negociação, troca): `publicado` é o que o app mostra (#141,
 	 * item 42) e, desde 29/09, também o que está à venda para o corretor — pré-lançamento é o que o

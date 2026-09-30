@@ -1,6 +1,7 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
+import { EtapaFinanceiro } from '@financeiro/enums'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
@@ -13,6 +14,7 @@ import {
 	criarCliente,
 	criarDocumento,
 	criarEmpreendimento,
+	criarFinanceiro,
 	criarNegociacao,
 	criarProcesso,
 	criarRetorno,
@@ -177,6 +179,104 @@ describe('hub · A06 negociação na visão do Gerente', () => {
 		await criarProcesso({ negociacaoId: n.id, abertoPor: CORRESPONDENTE_ID })
 		await db.update(negociacaoTabela).set({ etapa: 'CANCELADA' }).where(eq(negociacaoTabela.id, n.id))
 		expect((await ler(n.id)).acoes).toEqual([])
+	})
+
+	describe('a venda (task 70)', () => {
+		it('antes do contrato não há venda, e o valor é o da unidade', async () => {
+			const { negociacao: n } = await negociacao()
+			const lida = await ler(n.id)
+			expect(lida.venda).toBeNull()
+			expect(lida.negociacao.valor).toBe('180000.00')
+		})
+
+		it('com o contrato, traz o VGV, a data e a comissão gravados, e o valor passa a ser o VGV', async () => {
+			const { negociacao: n } = await negociacao()
+			const assinadoEm = new Date('2026-09-22T15:00:00.000Z')
+			await db
+				.update(negociacaoTabela)
+				.set({
+					etapa: 'CONTRATO_ASSINADO',
+					contratoAssinadoEm: assinadoEm,
+					vgv: '175000.00',
+					comissaoPercentual: '5.00',
+					comissao: '8750.00',
+				})
+				.where(eq(negociacaoTabela.id, n.id))
+
+			const lida = await ler(n.id)
+			expect(lida.venda).toEqual({
+				vgv: '175000.00',
+				contratoAssinadoEm: assinadoEm,
+				comissaoPercentual: '5.00',
+				comissao: '8750.00',
+			})
+			// a unidade vale 180 mil hoje; a venda foi de 175 mil
+			expect(lida.negociacao.valor).toBe('175000.00')
+		})
+
+		it('contrato sem percentual na G05: a venda vem sem comissão', async () => {
+			const { negociacao: n } = await negociacao()
+			await db
+				.update(negociacaoTabela)
+				.set({ etapa: 'CONTRATO_ASSINADO', contratoAssinadoEm: new Date(), vgv: '180000.00' })
+				.where(eq(negociacaoTabela.id, n.id))
+
+			expect((await ler(n.id)).venda).toMatchObject({ comissaoPercentual: null, comissao: null })
+		})
+	})
+
+	/**
+	 * Task 69: o painel "Financeiro" da A06 lê o registro do pós-conformidade, e o Gerente registra a
+	 * próxima etapa quando ela anda — o encerrado e o da negociação cancelada não andam; o da entregue
+	 * anda (o pagamento costuma vir depois).
+	 */
+	it('traz o financeiro depois da conformidade, e oferece o registro só quando ele anda', async () => {
+		const { negociacao: n } = await negociacao()
+		const p = await criarProcesso({
+			negociacaoId: n.id,
+			etapa: 'CONFORME',
+			encerradoEm: new Date(),
+			abertoPor: CORRESPONDENTE_ID,
+		})
+		expect((await ler(n.id)).financeiro).toBeNull()
+
+		const f = await criarFinanceiro({ negociacaoId: n.id, processoId: p.id, etapa: 'NOTA_EMITIDA' })
+		const lida = await ler(n.id)
+		expect(lida.financeiro).toMatchObject({
+			id: f.id,
+			negociacaoId: n.id,
+			processoId: p.id,
+			etapa: 'NOTA_EMITIDA',
+			prefeituraPagouEm: '2026-09-20',
+			nota: { numero: 'NFS-e 457', emitidaEm: '2026-09-22', valor: '4500.00' },
+			pagamento: null,
+		})
+		expect(lida.acoes).toEqual(['REGISTRAR_FINANCEIRO'])
+
+		const encerrar = {
+			etapa: 'IMOVEL_ENTREGUE' as const,
+			encerradaEm: new Date(),
+			acessoCorretorAte: new Date(),
+		}
+		await db.update(negociacaoTabela).set(encerrar).where(eq(negociacaoTabela.id, n.id))
+		expect((await ler(n.id)).acoes).toEqual(['REGISTRAR_FINANCEIRO'])
+
+		await db
+			.update(negociacaoTabela)
+			.set({ ...encerrar, etapa: 'CANCELADA', motivoEncerramento: 'Desistiu' })
+			.where(eq(negociacaoTabela.id, n.id))
+		expect((await ler(n.id)).acoes).toEqual([])
+		expect((await ler(n.id)).financeiro?.etapa).toBe(EtapaFinanceiro.NOTA_EMITIDA)
+
+		const { negociacao: outra } = await negociacao()
+		const q = await criarProcesso({
+			negociacaoId: outra.id,
+			etapa: 'CONFORME',
+			encerradoEm: new Date(),
+			abertoPor: CORRESPONDENTE_ID,
+		})
+		await criarFinanceiro({ negociacaoId: outra.id, processoId: q.id, etapa: 'ENCERRADO' })
+		expect((await ler(outra.id)).acoes).toEqual([])
 	})
 
 	it('não traz o telefone do cliente', async () => {

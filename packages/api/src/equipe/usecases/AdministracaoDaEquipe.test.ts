@@ -15,6 +15,7 @@ import {
 	criarEmpreendimento,
 	criarLeadDaCaptura,
 	criarNegociacao,
+	criarProcessoCompleto,
 	criarUnidade,
 	eventosDe,
 	semearContaDeAcesso,
@@ -321,23 +322,56 @@ describe('administração da equipe', () => {
 		expect((await usuarios.findById(corretor.id.value))?.codigoCorretor?.value).toBe(codigo)
 	})
 
-	/** Decisão 10 da supertask de 29/09: o `FINANCEIRO` não aparece no convite ainda, nem na troca. */
-	it('não troca ninguém para financeiro, mas tira quem já é financeiro de lá', async () => {
+	/** Task 69: o `FINANCEIRO` entra na troca de papel, com as mesmas travas dos outros papéis. */
+	it('troca para financeiro e de volta, com evento', async () => {
 		const admin = await criar(Papel.GERENTE, 'admin')
-		const corretor = await criar(Papel.CORRETOR, 'corretor')
-		const financeiro = await criar(Papel.FINANCEIRO, 'financeiro')
-
-		const { error } = await tryCatchAsync(() =>
-			editar.execute({ id: corretor.id.value, papel: Papel.FINANCEIRO }, como(admin.id.value, Papel.GERENTE)),
-		)
-		expect(error).toBeDefined()
-		expect((await usuarios.findById(corretor.id.value))?.papel).toBe(Papel.CORRETOR)
+		const correspondente = await criar(Papel.CORRESPONDENTE, 'correspondente')
 
 		await editar.execute(
-			{ id: financeiro.id.value, papel: Papel.CORRESPONDENTE },
+			{ id: correspondente.id.value, papel: Papel.FINANCEIRO },
 			como(admin.id.value, Papel.GERENTE),
 		)
-		expect((await usuarios.findById(financeiro.id.value))?.papel).toBe(Papel.CORRESPONDENTE)
+		expect((await usuarios.findById(correspondente.id.value))?.papel).toBe(Papel.FINANCEIRO)
+		expect((await eventosDe('editar_permissoes'))[0]?.dados).toEqual({
+			de: Papel.CORRESPONDENTE,
+			para: Papel.FINANCEIRO,
+		})
+
+		await editar.execute(
+			{ id: correspondente.id.value, papel: Papel.CORRESPONDENTE },
+			como(admin.id.value, Papel.GERENTE),
+		)
+		expect((await usuarios.findById(correspondente.id.value))?.papel).toBe(Papel.CORRESPONDENTE)
+	})
+
+	it('o último Gerente não vira financeiro', async () => {
+		const unico = await criar(Papel.GERENTE, 'unico')
+
+		const { error } = await tryCatchAsync(() =>
+			editar.execute({ id: unico.id.value, papel: Papel.FINANCEIRO }, como(unico.id.value, Papel.GERENTE)),
+		)
+
+		expect((error as BaseError).code).toBe('ULTIMO_GERENTE')
+	})
+
+	/**
+	 * O correspondente que troca de papel deixava os processos abertos presos a quem não os alcança mais
+	 * (o `FINANCEIRO` não tem negociação nenhuma): como a carteira do corretor, os processos passam antes
+	 * (Desativar com destino, ou a redistribuição).
+	 */
+	it('correspondente com processo aberto não troca de papel', async () => {
+		const admin = await criar(Papel.GERENTE, 'admin')
+		const correspondente = await criar(Papel.CORRESPONDENTE, 'correspondente')
+		const corretor = await criar(Papel.CORRETOR, 'corretor')
+		await criarProcessoCompleto({ correspondenteId: correspondente.id.value, corretorId: corretor.id.value })
+
+		for (const papel of [Papel.FINANCEIRO, Papel.CORRETOR, Papel.GERENTE] as const) {
+			const { error } = await tryCatchAsync(() =>
+				editar.execute({ id: correspondente.id.value, papel }, como(admin.id.value, Papel.GERENTE)),
+			)
+			expect((error as BaseError).code).toBe('PROCESSOS_NAO_VAZIOS')
+		}
+		expect((await usuarios.findById(correspondente.id.value))?.papel).toBe(Papel.CORRESPONDENTE)
 	})
 
 	it('o financeiro não administra pessoas', async () => {

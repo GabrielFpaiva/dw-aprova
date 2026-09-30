@@ -76,6 +76,20 @@ export interface LeadDoCorretor {
 	 * tem outra ação na linha. O lead da captura sem cliente fica sem link.
 	 */
 	href?: string | null
+	/** O WhatsApp do lead da captura (task 63), já formatado: sem cliente, é o contato que ele tem. */
+	whatsapp?: string | null
+}
+
+/** Um envio do Gerente esperando o aceite do corretor (task 63). */
+export interface EnviadoAoCorretor {
+	id: string
+	nome: string
+	/** Já com o rótulo ("Instagram"). */
+	origem?: string | null
+	/** "Enviado por Marina Souza" */
+	enviadoPor: string
+	/** "expira em 4 min" */
+	prazo: string
 }
 
 export interface LeadsDoCorretorProps {
@@ -94,6 +108,12 @@ export interface LeadsDoCorretorProps {
 	aoRegistrarContato?: (id: string) => void
 	/** O lead com o contato sendo registrado agora: o link dele gira. */
 	registrandoContato?: string | null
+	/** Os envios do Gerente no prazo (task 63); sem nenhum, o painel não aparece e a tela fica como no pen. */
+	enviados?: EnviadoAoCorretor[]
+	aoAceitar?: (envioId: string) => void
+	aoRecusar?: (envioId: string) => void
+	/** O envio sendo respondido agora: os links dele giram. */
+	respondendo?: string | null
 }
 
 /** B02 · Corretor — meus leads (K18Emj). */
@@ -135,6 +155,56 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 			>
 				<Busca placeholder="Buscar lead" largura={300} valor={props.busca} aoMudar={props.aoBuscar} />
 			</Abas>
+			{props.enviados?.length ? (
+				<Painel
+					titulo="Enviados pelo Gerente"
+					subtitulo="Aceite em até 5 minutos; sem resposta, o lead volta para o Gerente"
+				>
+					<Tabela
+						respiro={12}
+						vazio=""
+						colunas={[
+							{ rotulo: 'LEAD', destaque: true },
+							{ rotulo: 'ENVIADO POR', largura: 220 },
+							{ rotulo: 'PRAZO', largura: 150 },
+							{ rotulo: 'AÇÕES', largura: 190 },
+						]}
+						linhas={props.enviados.map(enviado => ({
+							id: enviado.id,
+							celulas: [
+								enviado.origem ? (
+									<span key="lead" className="dwhub-lead-com-origem">
+										{enviado.nome}
+										<span data-slot="origem-do-lead">
+											<Selo tom="neutro">{enviado.origem}</Selo>
+										</span>
+									</span>
+								) : (
+									enviado.nome
+								),
+								enviado.enviadoPor,
+								<Selo key="prazo" tom="warn">
+									{enviado.prazo}
+								</Selo>,
+								<span key="acoes" className="dwhub-tabela-acoes">
+									<LinkDeAcao
+										carregando={props.respondendo === enviado.id}
+										aoClicar={() => props.aoAceitar?.(enviado.id)}
+									>
+										Aceitar
+									</LinkDeAcao>
+									<LinkDeAcao
+										carregando={props.respondendo === enviado.id}
+										aoClicar={() => props.aoRecusar?.(enviado.id)}
+									>
+										Recusar
+									</LinkDeAcao>
+								</span>,
+							],
+						}))}
+					/>
+				</Painel>
+			) : null}
 			<Painel
 				titulo="Fila de leads"
 				subtitulo="Sua carteira · liberar a continuação não precisa de aprovação"
@@ -161,6 +231,12 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 							<Link key="nome" className="dwhub-celula-link" href={lead.href}>
 								{lead.nome}
 							</Link>
+						) : lead.whatsapp ? (
+							// o lead da captura (task 63): sem cliente para abrir, o WhatsApp é o caminho até a pessoa
+							<span key="nome" className="dwhub-celula-em-duas-linhas">
+								<span>{lead.nome}</span>
+								<span data-slot="segunda-linha">WhatsApp {lead.whatsapp}</span>
+							</span>
 						) : (
 							lead.nome
 						)
