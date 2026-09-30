@@ -4,8 +4,8 @@ import { ExigePapel } from '@/components/hub/gerente/conectadas/ExigePapel'
 import { NovoClienteConectada } from '@/components/hub/gerente/conectadas/NovoClienteConectada'
 
 /**
- * B14: criar novo cliente. O do corretor nasce na carteira dele; o do Gerente vai para o corretor com
- * menos clientes em atendimento (revisão de 28/09).
+ * B14: criar novo cliente. O do corretor nasce na carteira dele; o do Gerente entra na fila de leads, sem
+ * corretor, até a atribuição (task 60).
  */
 export default function NovoClientePage() {
 	return (

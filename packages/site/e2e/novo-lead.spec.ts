@@ -251,12 +251,12 @@ test.describe('B01 · Novo lead', () => {
 		expect(api.posts).toHaveLength(2)
 	})
 
-	/** Decisão de 30/09: o Gerente também cadastra, e o lead vai para o corretor com menos clientes (B14). */
+	/** Decisão de 30/09: o Gerente também cadastra; desde a task 60 o lead fica na fila dele, sem corretor. */
 	test('o Gerente cadastra da visão geral dele, e o aviso diz para onde o lead foi', async ({ page }) => {
 		const api = await entrarNaB01(page, 'GERENTE')
 		await page.getByRole('button', { name: 'Novo lead' }).click()
 		const dialogo = await preencher(page, MARCOS)
-		await expect(dialogo.getByText('A pessoa vai para o corretor com menos clientes')).toBeVisible()
+		await expect(dialogo.getByText('A pessoa entra na fila de leads, sem corretor')).toBeVisible()
 		await dialogo.getByRole('button', { name: 'Cadastrar lead' }).click()
 
 		await expect(dialogo).toBeHidden()
@@ -264,7 +264,7 @@ test.describe('B01 · Novo lead', () => {
 			{ nome: 'Marcos Vieira', cpf: '52998224725', telefone: '83998765432', consentimento: true },
 		])
 		await expect(
-			page.getByText('Lead de Marcos Vieira cadastrado e já na carteira do corretor com menos clientes.'),
+			page.getByText('Lead de Marcos Vieira cadastrado e já na fila de leads, esperando um corretor.'),
 		).toBeVisible()
 	})
 

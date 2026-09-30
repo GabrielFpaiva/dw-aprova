@@ -34,7 +34,7 @@ const LEAD_VAZIO: ValoresDoLead = {
  */
 export function useNovoLead(
 	recarregar: () => Promise<unknown>,
-	/** O Gerente cadastra para o corretor com menos clientes (decisão de 30/09): muda os textos. */
+	/** O Gerente cadastra para a fila de leads dele, sem corretor (task 60): muda os textos. */
 	doGerente = false,
 ) {
 	const [aberto, setAberto] = useState(false)

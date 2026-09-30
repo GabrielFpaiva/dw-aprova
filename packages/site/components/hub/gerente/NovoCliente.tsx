@@ -88,7 +88,10 @@ export type EstadoDoCadastro =
 export interface NovoClienteProps {
 	iniciais: string
 	perfilHref?: string
-	/** O Gerente cadastra com o menu dele; o cliente vai para o corretor com menos clientes em atendimento. */
+	/**
+	 * O Gerente cadastra com o menu dele; o cliente fica sem corretor, com o lead na fila de leads, até o
+	 * Gerente atribuir (task 60).
+	 */
 	doGerente?: boolean
 	valores: ValoresDoCadastro
 	estado: EstadoDoCadastro
@@ -170,8 +173,8 @@ const AJUDA: Partial<Record<CampoDoCliente, string>> = {
 
 /**
  * B14 · Novo cliente (dKog9), com os estados da A14 (A14.1 a A14.6) e o B15 (TpWaq). O cliente que o
- * corretor cadastra nasce na carteira dele; o que o Gerente cadastra (`doGerente`) vai para o corretor com
- * menos clientes em atendimento. Em nenhum dos dois há responsável para escolher.
+ * corretor cadastra nasce na carteira dele; o que o Gerente cadastra (`doGerente`) fica sem corretor, com o
+ * lead na fila de leads, até a atribuição (task 60). Em nenhum dos dois há responsável para escolher.
  */
 export function NovoCliente(props: NovoClienteProps) {
 	const { estado } = props
@@ -242,7 +245,7 @@ export function NovoCliente(props: NovoClienteProps) {
 				return (
 					<Nota tom="green" icone={CircleCheckBig}>
 						{props.doGerente
-							? 'Cliente criado e já na carteira do corretor com menos clientes. O cadastro foi registrado na auditoria com o seu nome.'
+							? 'Cliente criado e já na fila de leads, esperando um corretor. O cadastro foi registrado na auditoria com o seu nome.'
 							: 'Cliente criado e já na sua carteira. O cadastro foi registrado na auditoria com o seu nome.'}
 					</Nota>
 				)
@@ -340,8 +343,8 @@ export function NovoCliente(props: NovoClienteProps) {
 								props.doGerente
 									? {
 											titulo: 'O corretor segue daqui',
-											detalhe: 'O cliente foi para a carteira do corretor com menos clientes',
-											selo: ['neutro', 'Distribuído'],
+											detalhe: 'O cliente está na fila de leads, esperando um corretor',
+											selo: ['neutro', 'Na fila'],
 										}
 									: {
 											titulo: 'Registrar um interesse',
@@ -391,13 +394,13 @@ export function NovoCliente(props: NovoClienteProps) {
 							detalhe: 'Se já existir, abre o cliente em vez de criar outro',
 							selo: ['info-neutro', 'Automático'],
 						},
-						// O cliente do Gerente vai ao corretor com menos clientes (`CadastrarCliente`), e o
-						// `AbrirLead` é só do corretor: o Gerente não lê a promessa de carteira nem de lead.
+						// O cliente do Gerente fica sem corretor, com o lead na fila de leads (`CadastrarCliente`,
+						// task 60), e o `AbrirLead` é só do corretor: o Gerente não lê a promessa de carteira.
 						...(props.doGerente
 							? [
 									{
-										titulo: 'Vai para um corretor',
-										detalhe: 'O de menos clientes em atendimento fica com o cliente',
+										titulo: 'Entra na fila de leads',
+										detalhe: 'Sem corretor, até você atribuir',
 										selo: ['info-neutro', 'Automático'],
 									} satisfies Passo,
 								]
@@ -445,7 +448,7 @@ export function NovoCliente(props: NovoClienteProps) {
 					criado
 						? `${props.valores.nome} · cadastro feito agora`
 						: props.doGerente
-							? 'Cadastro manual · vai para o corretor com menos clientes'
+							? 'Cadastro manual · entra na fila de leads'
 							: 'Cadastro manual · Meus clientes · Corretor'
 				}
 			/>
