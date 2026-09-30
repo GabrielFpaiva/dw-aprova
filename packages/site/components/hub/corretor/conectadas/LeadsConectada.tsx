@@ -162,6 +162,8 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 	}
 
 	const abrirLiberacao = (id: string) => {
+		// O erro de um "Registrar" anterior esconderia o da liberação (os dois dividem o ErroFlutuante).
+		contato.limparErro()
 		setErroDaLiberacao(undefined)
 		setLiberando(id)
 	}
