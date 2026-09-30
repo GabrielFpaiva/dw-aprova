@@ -101,6 +101,23 @@ describe('rotinas · constraints', () => {
 		await truncar(['regra_operacional'])
 	})
 
+	it('regra_operacional recusa percentual de comissão fora de 0,01 a 100, e aceita nulo e os extremos (task 70)', async () => {
+		for (const [valor, recusa] of [
+			['0', true],
+			['100.01', true],
+			['0.01', false],
+			['100', false],
+			[null, false],
+		] as const) {
+			await truncar(['regra_operacional'])
+			const { error } = await tryCatchAsync(() =>
+				db.insert(regraOperacional).values({ comissaoPercentual: valor }),
+			)
+			expect({ valor, recusou: Boolean(error) }).toEqual({ valor, recusou: recusa })
+		}
+		await truncar(['regra_operacional'])
+	})
+
 	it('regra_operacional aceita os extremos 1 e 365, e nasce com os padrões do pen', async () => {
 		await db.insert(regraOperacional).values({ leadSemContatoDias: 1, processoParadoDias: 365 })
 		await truncar(['regra_operacional'])

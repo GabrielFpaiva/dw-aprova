@@ -5,7 +5,7 @@ import { EtapaNegociacao } from '@negociacao/enums'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { NegociacaoRepository } from '@negociacao/repositories'
 import { db } from '@shared/db/drizzle'
-import { retornoCaixa } from '@shared/db/drizzle/schema'
+import { regraOperacional, retornoCaixa, unidade } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { eventosDe } from '@test/support'
 import { erroDe } from '@test/support/erro'
@@ -130,6 +130,36 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		expect((await eventosDe('avancar_etapa')).map(e => e.dados)).toContainEqual({
 			de: EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO,
 			para: EtapaNegociacao.CONTRATO_ASSINADO,
+			vgv: '180000.00',
+			comissaoPercentual: null,
+			comissao: null,
+		})
+	})
+	/** Task 70, decisão 11 da supertask de 29/09: o VGV e a comissão congelam na assinatura. */
+	it('o contrato congela a venda: o valor da unidade e a comissão pelo percentual da G05 naquele instante', async () => {
+		await db.insert(regraOperacional).values({ id: 1, comissaoPercentual: '5.00' })
+		const id = await analisar()
+		await retorno(id, 'CONFORMIDADE')
+		const antes = new Date()
+		await env.bed.resolve<RegistrarContratoAssinado>(RegistrarContratoAssinado).execute({ id }, corretor)
+
+		const venda = (await env.ns.findById(env.n.id.value))?.venda
+		expect(venda).toMatchObject({ vgv: '180000.00', comissaoPercentual: '5.00', comissao: '9000.00' })
+		expect(venda?.contratoAssinadoEm.getTime()).toBeGreaterThanOrEqual(antes.getTime() - 1000)
+		expect((await eventosDe('avancar_etapa')).map(e => e.dados)).toContainEqual({
+			de: EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO,
+			para: EtapaNegociacao.CONTRATO_ASSINADO,
+			vgv: '180000.00',
+			comissaoPercentual: '5.00',
+			comissao: '9000.00',
+		})
+
+		// Mudar o preço da unidade e o percentual depois não mexe no que foi assinado.
+		await db.update(unidade).set({ valor: '199000.00' }).where(eq(unidade.id, env.n.unidadeId.value))
+		await db.update(regraOperacional).set({ comissaoPercentual: '7.00' })
+		expect((await env.ns.findById(env.n.id.value))?.venda).toMatchObject({
+			vgv: '180000.00',
+			comissao: '9000.00',
 		})
 	})
 	/** A assinatura é comercial (fluxo do correspondente, item 13): o correspondente marca a conformidade, não o contrato. */

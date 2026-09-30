@@ -56,6 +56,7 @@ import {
 	type TitularLido,
 	type TrilhaLida,
 	type UnidadesLidas,
+	type VendaLida,
 	type VisaoGeralDoCorrespondenteLida,
 	type VisaoGeralDoGerenteLida,
 	type VisitaLida,
@@ -173,12 +174,36 @@ const NEGOCIACOES = sql`
 	)
 `
 
+/** A venda gravada no contrato (task 70), ou nula. O dinheiro sai como o Postgres o guarda. */
+async function vendaDaNegociacao(id: string): Promise<VendaLida | null> {
+	const [linha] = (
+		await db.execute<{
+			contrato_assinado_em: string | Date | null
+			vgv: string | null
+			comissao_percentual: string | null
+			comissao: string | null
+		}>(sql`
+			select contrato_assinado_em, vgv::text as vgv, comissao_percentual::text as comissao_percentual,
+				comissao::text as comissao
+			from negociacao where id = ${id}
+		`)
+	).rows
+	if (!linha?.vgv || !linha.contrato_assinado_em) return null
+	return {
+		vgv: linha.vgv,
+		contratoAssinadoEm: new Date(linha.contrato_assinado_em),
+		comissaoPercentual: linha.comissao_percentual,
+		comissao: linha.comissao,
+	}
+}
+
 const LINHA_DA_NEGOCIACAO = sql`
 	select
 		neg.id, neg.cliente_id, neg.created_at, neg.updated_at, neg.corretor_id,
 		coalesce(c.nome, 'Cliente sem nome') as cliente,
 		e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
-		u.valor::text as valor,
+		-- depois do contrato, o valor da negociação é o VGV congelado (task 70), não o preço de hoje
+		coalesce(neg.vgv, u.valor)::text as valor,
 		corretor.nome as corretor,
 		case
 			when neg.pedido = 'TROCA_DE_UNIDADE' then 'TROCA_SOLICITADA'
@@ -578,7 +603,11 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		const lida = await this.negociacaoCompleta(id)
 		if (!lida) return null
 		const { telefone: _telefone, ...semTelefone } = lida
-		return { ...semTelefone, acoes: doCorretor.acoesDoGerente(lida.etapa, lida.financiamento?.etapa ?? null) }
+		return {
+			...semTelefone,
+			acoes: doCorretor.acoesDoGerente(lida.etapa, lida.financiamento?.etapa ?? null),
+			venda: await vendaDaNegociacao(id),
+		}
 	}
 
 	private async negociacaoCompleta(

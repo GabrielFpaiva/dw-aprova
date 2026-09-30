@@ -18,6 +18,7 @@ function regrasCom(limiteDeArquivoMb: number): RegrasOperacionais {
 	const regra = RegraOperacional.restaurar({
 		prazos: RegraOperacional.padrao().prazos,
 		limiteDeArquivoMb,
+		comissaoPercentual: null,
 		atualizadaEm: null,
 		atualizadaPor: null,
 	})
