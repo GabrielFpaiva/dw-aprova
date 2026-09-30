@@ -19,6 +19,7 @@ quando precisar.
 |---|---|---|---|---|
 | `0045_origem_e_observacao_do_lead` | 18 / #169 (já na `main`) | `lead.origem`, `lead.observacao` | 46 | ⚠️ **conferir já**: a #169 está no ar; se a contagem em produção der 45, as telas de leads estão quebradas e a 0045 vai agora, fora do lote |
 | `0046_estado_civil_do_cliente` | 57 / #174 (mesclada na integração) | tipo `estado_civil` e `cliente.estado_civil` anulável | 47 | pendente (fim do lote) |
+| `0047_bucket_das_fotos_do_empreendimento` | 74 | cria o bucket **público** `empreendimentos` em `storage.buckets` (PNG e JPEG, limite da G05); sem mudança de tabela. Depois de aplicar, conferir `select id, public, file_size_limit, allowed_mime_types from storage.buckets where id = 'empreendimentos'`. A API do lote depende dele: sem o bucket, o envio de foto do Hub falha e o Salvar do limite na G05 dá `BUCKET_DE_FOTOS_NAO_ENCONTRADO` | 48 | pendente (fim do lote) |
 
 Fora do drizzle, também no fim:
 
