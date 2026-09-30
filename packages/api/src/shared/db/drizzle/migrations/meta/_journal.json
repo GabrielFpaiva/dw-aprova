@@ -400,6 +400,13 @@
       "when": 1790747000000,
       "tag": "0057_vgv_e_comissao",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1790747400000,
+      "tag": "0061_metas_de_venda",
+      "breakpoints": true
     }
   ]
 }

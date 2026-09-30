@@ -10,6 +10,8 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.get('/hub/gerente/visao-geral', leituras.VisaoGeralGerente)
 	// A02 do Gerente (task 53): a fila de leads de todos os corretores, só leitura.
 	rota.get('/hub/gerente/leads', leituras.LeadsDoGerente)
+	// Task 73: metas e desempenho dos corretores no mês. Rota nova, sem o apelido `/hub/dono`.
+	rota.get('/hub/gerente/desempenho', leituras.DesempenhoDosCorretores)
 	// Task 59: os caminhos de antes de `DONO` virar `GERENTE`, só pelo deploy em que a Vercel e o Render
 	// sobem em momentos diferentes (o site velho contra a API nova). Saem na PR seguinte.
 	rota.get('/hub/dono/visao-geral', leituras.VisaoGeralGerente)

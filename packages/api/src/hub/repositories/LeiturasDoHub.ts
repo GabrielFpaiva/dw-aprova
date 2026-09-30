@@ -1234,8 +1234,42 @@ export interface TriagemDelegadaLida {
 	triagem: TriagemDoLead | null
 }
 
+/**
+ * O desempenho de um corretor no mês (task 73). Dinheiro em texto com duas casas, somado no banco do
+ * que o contrato gravou (task 70): nada de refazer a conta de VGV ou comissão.
+ */
+export interface DesempenhoDoCorretorLido {
+	id: string
+	nome: string
+	ativo: boolean
+	/** A meta do mês; nula quando o Gerente não definiu. */
+	meta: number | null
+	/** Negociações com contrato assinado no mês, sem as canceladas depois. */
+	vendas: number
+	vgv: string
+	/** Só a comissão gravada; a venda sem percentual na assinatura conta em `vendasSemComissao`. */
+	comissao: string
+	vendasSemComissao: number
+}
+
+export interface DesempenhoDosCorretoresLido {
+	/** `AAAA-MM`. */
+	mes: string
+	totais: {
+		/** A soma das metas definidas. */
+		meta: number
+		vendas: number
+		vgv: string
+		comissao: string
+		vendasSemComissao: number
+	}
+	corretores: DesempenhoDoCorretorLido[]
+}
+
 export abstract class LeiturasDoHub {
 	abstract visaoGeralDoGerente(agora: Date): Promise<VisaoGeralDoGerenteLida>
+	/** O painel de metas e desempenho (task 73): o mês `AAAA-MM`, já validado. */
+	abstract desempenhoDosCorretores(mes: string): Promise<DesempenhoDosCorretoresLido>
 	abstract leadsDoGerente(agora: Date, filtro: FiltroDosLeadsDoGerente): Promise<LeadsDoGerenteLidos>
 	/** Os leads delegados a este correspondente para triar (task 62), na régua da fila do Gerente. */
 	abstract triagensDoCorrespondente(correspondenteId: string): Promise<TriagemDelegadaLida[]>

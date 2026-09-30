@@ -24,6 +24,7 @@ import {
 	CATEGORIAS_DA_TRILHA,
 	type CarteiraLida,
 	type ClienteNaCarteiraLido,
+	type DesempenhoDosCorretoresLido,
 	type DetalheDaNegociacaoLido,
 	type DetalheDoClienteLido,
 	type DetalheDoPedidoLido,
@@ -286,6 +287,10 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 
 	leadsDoGerente(agora: Date, filtro: FiltroDosLeadsDoGerente): Promise<LeadsDoGerenteLidos> {
 		return doGerente.leadsDoGerente(agora, filtro)
+	}
+
+	desempenhoDosCorretores(mes: string): Promise<DesempenhoDosCorretoresLido> {
+		return doGerente.desempenhoDosCorretores(mes)
 	}
 
 	triagensDoCorrespondente(correspondenteId: string): Promise<TriagemDelegadaLida[]> {
