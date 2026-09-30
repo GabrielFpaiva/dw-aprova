@@ -60,6 +60,8 @@ mudaram.
   3. **A política de privacidade** (pendência 9): a página diz para que o nome e o WhatsApp servem, mas não
      há página de política para linkar.
   4. `CORS_ORIGINS` da API com a origem do site (o POST sai do navegador, como as chamadas do Hub).
+     Conferir com um POST real a partir da origem de produção antes de ligar a flag: sem o CORS, o
+     `fetch` falha e a pessoa vê "Confira sua internet" em toda tentativa.
 - **Rota `/contato`**: curta para anúncio e bio (`/contato?utm_source=instagram&utm_campaign=…`).
 - **Nada da pessoa no endereço nem na Analytics.** O formulário é `method="post"` e o botão só liga depois
   de hidratar: sem JavaScript, um `<form>` faria GET na própria página com nome e WhatsApp na URL. O link
@@ -88,3 +90,7 @@ mudaram.
 - O vínculo lead↔cliente e o alcance LGPD (62/63), o número real e a política (pendências 8 e 9).
 - A porta `leadgen` da Meta (decisão 3: "pode virar uma segunda porta depois").
 - Evento de conversão (Pixel da Meta, Analytics personalizada): nenhum rastreador de anúncio no site hoje.
+- Depois do 201 (revisão da #186, P3): levar o foco ao link "Abrir o WhatsApp" ao montar o aviso, e trocar
+  "Abrindo o WhatsApp…" por um texto que valha também quando o navegador do app não sai da página ou o
+  bfcache a traz de volta ("Recebemos seu contato. Se o WhatsApp não abriu, toque abaixo."). Entra antes de
+  ligar a flag.

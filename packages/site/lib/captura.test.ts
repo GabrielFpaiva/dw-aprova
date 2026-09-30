@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 // A regra do telefone da captura vem da própria API: o arquivo só depende do Zod, sem banco nem DI.
+import { OrigemDoLead } from '../../api/src/lead/enums/OrigemDoLead'
 import { TelefoneComDdiSchema } from '../../api/src/shared/objects/Telefone'
 import {
 	CONVERSA_DA_CAPTURA,
@@ -43,8 +44,8 @@ describe('captura · a página só existe com a flag', () => {
 
 describe('captura · origem a partir do utm_source', () => {
 	it('a lista de origens é o enum da API', () => {
-		const fonte = readFileSync(join(API, 'lead', 'enums', 'OrigemDoLead.ts'), 'utf-8')
-		const daApi = [...fonte.matchAll(/^\s*([A-Z_]+) = '([A-Z_]+)',?$/gm)].map(m => m[2])
+		// Importa o enum (sem dependências) em vez de ler a fonte: um membro fora do formato não some dos dois lados.
+		const daApi = Object.values(OrigemDoLead)
 		expect(daApi.length).toBeGreaterThan(0)
 		expect<string[]>([...ORIGENS_DA_API]).toEqual(daApi as string[])
 	})
