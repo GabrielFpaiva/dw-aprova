@@ -293,6 +293,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   outra aba.* A condição pela leitura não basta sozinha: há erro terminal que não tira a ação
   (negociação encerrada) ou nem troca a leitura (404, e o SWR guarda a anterior). Esses fecham o
   diálogo pelo código do erro. *#129, `NEGOCIACAO_ENCERRADA` e `PROCESSO_NAO_ENCONTRADO`.*
+  **A lista filtrada não é a fila.** "Sumiu da lista relida" só quer dizer "saiu da fila" quando a lista
+  é a fila inteira. Com filtro (aba, corretor, busca, triagem), o registro sai da lista sem sair da fila,
+  e o diálogo fechava com "saiu da fila ou já foi enviado", as duas coisas falsas. Guarde a linha ao
+  abrir; ela segura o diálogo quando o registro só saiu do recorte, e quem decide é a recusa da API.
+  Feche pela leitura só quando o registro está nela e já não pode, ou quando ela é a fila inteira. *#192,
+  "Enviar lead" da A02 com `?triagem=NAO_TRIADO` (`linhaDoEnvioAberto`).*
 - **Campo editável com o envio em voo.** Enquanto a API trabalha, o que se digita não é o que foi
   enviado, e o erro dela ("protocolo já usado") aparece ao lado de outro valor. Campos `readOnly`
   enquanto salva (não `disabled`, que tira o foco de dentro do diálogo). *#129, diálogo de envio.*
@@ -428,7 +434,9 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   *Task 20, A12 e C01.*
 - **Campo novo na resposta com o site à frente da API.** Vercel e Render sobem em momentos
   diferentes: a tela nova lê, por um tempo, a API de antes. Lista nova (as opções de um filtro) é
-  lida com `?? []` (`opcoesDaLeitura`), ou a tela quebra inteira no `.map`. *Task 20.*
+  lida com `?? []` (`opcoesDaLeitura`), ou a tela quebra inteira no `.map`. *Task 20.* E o eco do que
+  a API aplicou (`recorte`) vale pelo valor, não pela presença: mostre o filtro da URL como escolhido
+  só quando o eco diz o mesmo valor, senão "Todas". *#192, `recorteNaTela` e `creditoNaTela`.*
 - **Enum novo chega na cópia do titular e nos rótulos de todas as telas.** Valor novo de enum (etapa,
   situação, resultado) passa por todo mapa de rótulo: o PDF da cópia do titular (`etapaDoProcesso`,
   que devolve o valor cru), a A16, a A05, a G04. E lookup sem fallback quebra a tela antiga: com a API

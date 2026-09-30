@@ -9,6 +9,7 @@ import {
 	CREDITO_DA_LINHA,
 	CREDITO_DO_PROCESSO,
 	CTE_DO_PROCESSO_QUE_CONTA,
+	ORDEM_DO_PROCESSO_QUE_CONTA,
 	PROCESSO_QUE_CONTA,
 } from './creditoNaCarteira'
 import { anotacoesDaNegociacao } from './DrizzleAnotacoes'
@@ -187,7 +188,7 @@ const NEGOCIACOES = sql`
 			-- até um processo novo, como a conformidade até o contrato.
 			(select p.etapa from processo_caixa p
 				where p.negociacao_id = n.id and ${PROCESSO_QUE_CONTA}
-				order by p.criado_em desc limit 1) as processo_etapa
+				order by ${ORDEM_DO_PROCESSO_QUE_CONTA} limit 1) as processo_etapa
 		from negociacao n
 	)
 `

@@ -45,3 +45,14 @@ export function seloNaCarteira(
 export function vazioDoCredito(credito: CreditoNaCarteira): string {
 	return CREDITOS_NA_CARTEIRA.find(c => c.id === credito)?.vazio ?? 'Nenhum cliente com esse filtro.'
 }
+
+/**
+ * O crédito que a tela mostra escolhido: o da URL, só se a leitura diz que o aplicou (review da #192). A
+ * leitura de outro recorte (a velha, à vista enquanto a nova lê) mostra "Todo crédito".
+ */
+export function creditoNaTela(
+	credito: CreditoNaCarteira | null,
+	recorte: { credito: string | null },
+): CreditoNaCarteira | null {
+	return credito !== null && recorte.credito === credito ? credito : null
+}

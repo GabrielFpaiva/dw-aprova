@@ -13,6 +13,7 @@ import {
 	corretoresQueCasam,
 	type EnvioNaLinha,
 	envioComLinhaVelha,
+	linhaDoEnvioAberto,
 	mensagemDoEnvio,
 	podeEnviarAgora,
 	rotuloDoEnvio,
@@ -25,12 +26,14 @@ import { duracaoDesde } from '@/lib/hub/formatar'
 import {
 	ATRIBUICOES_DA_FILA,
 	type AtribuicaoNaFila,
+	aListaEAFila,
 	caminhoDosLeadsDoGerente,
 	detalhesDosIndicadores,
 	type EstadoNaFilaDoGerente,
 	type FiltrosDosLeads,
 	type IndicadoresDosLeads,
 	lerFiltrosDosLeads,
+	recorteNaTela,
 	rotaDosLeads,
 	subtituloDaFila,
 	TRIAGENS_DA_FILA,
@@ -101,9 +104,15 @@ interface LeadsLidos {
 	recorte?: { triagem: string | null; atribuicao: string | null }
 }
 
-/** O "Enviar lead" aberto: o lead, a busca e o corretor escolhido. */
+type LeadLido = LeadsLidos['leads'][number]
+
+/**
+ * O "Enviar lead" aberto: o lead, a busca e o corretor escolhido. A linha do lead guardada ao abrir segura
+ * o diálogo quando o lead sai só da lista filtrada, e não da fila (review da #192).
+ */
 interface EnvioAberto {
 	leadId: string
+	linha: LeadLido
 	busca: string
 	escolhido: string | null
 	erro?: string
@@ -165,14 +174,14 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	/**
 	 * O diálogo só vale com o lead ainda na fila e sem envio aguardando: relida a lista (por outro Gerente,
 	 * pelo intervalo), um lead que saiu dela ou ganhou envio fecha o diálogo com o aviso, em vez de oferecer
-	 * um "Enviar" que dá 409 — e em vez de o diálogo voltar sozinho quando o lead voltar a poder.
+	 * um "Enviar" que dá 409 — e em vez de o diálogo voltar sozinho quando o lead voltar a poder. A lista
+	 * filtrada não é a fila (review da #192): o lead que só saiu dela fica no diálogo (`linhaDoEnvioAberto`).
 	 */
 	const doEnvio =
-		envio && leitura.estado === 'pronta' ? leitura.dados.leads.find(l => l.id === envio.leadId) : undefined
-	const envioVale =
-		!!doEnvio &&
-		doEnvio.podeEnviar !== undefined &&
-		podeEnviarAgora({ podeEnviar: doEnvio.podeEnviar, envio: doEnvio.envio ?? null }, agora)
+		envio && leitura.estado === 'pronta'
+			? linhaDoEnvioAberto(envio, leitura.dados.leads, aListaEAFila(filtros, leitura.dados.recorte), agora)
+			: null
+	const envioVale = !!doEnvio
 	const fechaSozinho = !!envio && leitura.estado === 'pronta' && !envioVale && !enviando
 	useEffect(() => {
 		if (!fechaSozinho) return
@@ -255,8 +264,11 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	const paraEnviar = leitura.dados.paraEnviar ?? []
 	/** A API de antes da 0054 não traz a triagem: sem ela, a coluna não oferece as ações. */
 	const temTriagem = correspondentes !== undefined
-	/** A API de antes da task 72 não filtra pela triagem nem pela atribuição (ver `recorte`). */
-	const filtraAFila = leitura.dados.recorte !== undefined
+	/**
+	 * A API de antes da task 72 não filtra pela triagem nem pela atribuição (ver `recorte`): sem ele, `null`.
+	 * O filtro da URL só aparece escolhido se a leitura diz que o aplicou (review da #192).
+	 */
+	const aplicado = recorteNaTela(filtros, leitura.dados.recorte)
 	const porId = (id: string) => leads.find(l => l.id === id)
 	/**
 	 * A lista velha à vista enquanto a do recorte novo lê (`manterAoTrocar`): as ações dela esperam. A
@@ -266,11 +278,13 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	const detalhes = detalhesDosIndicadores(indicadores)
 	const escolhido = corretores.find(c => c.id === filtros.corretor)
 	const abrirEnvio = (leadId: string) => {
+		const linha = porId(leadId)
+		if (!linha) return
 		// o aviso vermelho é um só para a lista: o de uma triagem ou "Retomar" anterior esconderia o do envio
 		triar.limparErroNaTela()
 		retomar.limparErro()
 		setErroNaTela(undefined)
-		setEnvio({ leadId, busca: '', escolhido: null })
+		setEnvio({ leadId, linha, busca: '', escolhido: null })
 	}
 	const fecharEnvio = () => setEnvio(null)
 
@@ -330,16 +344,20 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 				busca={texto}
 				aoBuscar={buscar}
 				subtituloDaFila={subtituloDaFila(prazoDeContatoDias)}
-				vazio={vazioDaFila(filtraAFila ? filtros : { ...filtros, triagem: null, atribuicao: null })}
+				vazio={vazioDaFila({
+					...filtros,
+					triagem: aplicado?.triagem ?? null,
+					atribuicao: aplicado?.atribuicao ?? null,
+				})}
 				filtros={
-					filtraAFila
+					aplicado
 						? {
 								triagem: {
-									rotulo: rotuloDoFiltro(TRIAGENS_DA_FILA, filtros.triagem ?? null, 'Todas as triagens'),
+									rotulo: rotuloDoFiltro(TRIAGENS_DA_FILA, aplicado.triagem, 'Todas as triagens'),
 									opcoes: comTodos('Todas as triagens', TRIAGENS_DA_FILA),
 								},
 								atribuicao: {
-									rotulo: rotuloDoFiltro(ATRIBUICOES_DA_FILA, filtros.atribuicao ?? null, 'Toda atribuição'),
+									rotulo: rotuloDoFiltro(ATRIBUICOES_DA_FILA, aplicado.atribuicao, 'Toda atribuição'),
 									opcoes: comTodos('Toda atribuição', ATRIBUICOES_DA_FILA),
 								},
 								aoFiltrarTriagem: id => trocar({ triagem: (id || null) as TriagemNaFila | null }),

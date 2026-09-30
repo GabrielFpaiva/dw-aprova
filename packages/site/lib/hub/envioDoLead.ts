@@ -64,6 +64,24 @@ export function podeEnviarAgora(
 	return linha.podeEnviar || situacaoNaTela(linha.envio, agora) !== 'AGUARDANDO'
 }
 
+/**
+ * A linha do "Enviar lead" aberto, depois de uma releitura da A02; `null` fecha o diálogo. O lead ainda na
+ * lista vale por ela: fecha se ela não pode mais enviar. O que sumiu da fila inteira (`aListaEAFila`) fecha.
+ * Mas a lista filtrada não é a fila (review da #192): o lead triado por outro Gerente sai de
+ * `?triagem=NAO_TRIADO` e continua na fila, pronto para enviar. Aí o diálogo fica, com a linha guardada
+ * quando abriu, e quem diz se ele ainda pode é a API, no envio (a recusa de linha velha fecha com o motivo).
+ */
+export function linhaDoEnvioAberto<
+	L extends { id: string; podeEnviar?: boolean; envio?: EnvioNaLinha | null },
+>(aberto: { leadId: string; linha: L }, lista: readonly L[], aListaEAFila: boolean, agora: Date): L | null {
+	const listada = lista.find(l => l.id === aberto.leadId)
+	if (!listada) return aListaEAFila ? null : aberto.linha
+	return listada.podeEnviar !== undefined &&
+		podeEnviarAgora({ podeEnviar: listada.podeEnviar, envio: listada.envio ?? null }, agora)
+		? listada
+		: null
+}
+
 /** Sem responsável, o lead é enviado; com, é redistribuído (decisão 4: muda o responsável). */
 export const rotuloDoEnvio = (responsavelId: string | null) => (responsavelId ? 'Redistribuir' : 'Enviar')
 

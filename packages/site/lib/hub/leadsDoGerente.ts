@@ -133,6 +133,40 @@ export function detalhesDosIndicadores(i: IndicadoresDosLeads) {
 export const subtituloDaFila = (prazoDias: number) =>
 	`Vencendo o prazo de ${plural(prazoDias, 'dia', 'dias')} primeiro, depois o mais antigo`
 
+/** O que a leitura diz que aplicou da triagem e da atribuição (`recorte`, task 72). */
+export interface RecorteDosLeads {
+	triagem: string | null
+	atribuicao: string | null
+}
+
+/**
+ * A triagem e a atribuição que a tela mostra escolhidas: as da URL que a leitura diz ter aplicado, e só
+ * elas (review da #192) — a leitura de outro recorte (a velha, à vista enquanto a nova lê) mostra "Todas".
+ * Sem o `recorte` (a API de antes, que ignora os dois), `null`: a tela não oferece os filtros.
+ */
+export function recorteNaTela(
+	filtros: FiltrosDosLeads,
+	recorte: RecorteDosLeads | undefined,
+): { triagem: TriagemNaFila | null; atribuicao: AtribuicaoNaFila | null } | null {
+	if (!recorte) return null
+	const triagem = filtros.triagem ?? null
+	const atribuicao = filtros.atribuicao ?? null
+	return {
+		triagem: triagem !== null && recorte.triagem === triagem ? triagem : null,
+		atribuicao: atribuicao !== null && recorte.atribuicao === atribuicao ? atribuicao : null,
+	}
+}
+
+/**
+ * Se a lista lida é a fila inteira: sem aba, corretor, busca, nem triagem ou atribuição aplicadas. Com
+ * qualquer um, um lead some da lista sem sair da fila (review da #192).
+ */
+export function aListaEAFila(filtros: FiltrosDosLeads, recorte: RecorteDosLeads | undefined): boolean {
+	return (
+		!filtros.estado && !filtros.corretor && !filtros.busca.trim() && !recorte?.triagem && !recorte?.atribuicao
+	)
+}
+
 /**
  * A frase da fila vazia, pelo recorte que a esvaziou: a busca pesa mais, depois a triagem e a atribuição
  * (task 72), o corretor e a aba.

@@ -3,7 +3,7 @@
 import { Calculator, UserPlus } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useLeitura } from '@/lib/hub/api'
-import { IDS_DOS_CREDITOS } from '@/lib/hub/creditoNaCarteira'
+import { creditoNaTela, IDS_DOS_CREDITOS } from '@/lib/hub/creditoNaCarteira'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, lerFiltro, lerId, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
 import { tempoDesde } from '@/lib/hub/formatar'
@@ -132,8 +132,12 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 				busca={busca.texto}
 				aoBuscar={busca.aoMudar}
 				filtroDeCredito={
+					// o crédito da URL só aparece escolhido se a leitura diz que o aplicou (review da #192)
 					leitura.dados.recorte
-						? { escolhido: credito, aoFiltrar: novo => trocar({ credito: novo }) }
+						? {
+								escolhido: creditoNaTela(credito, leitura.dados.recorte),
+								aoFiltrar: novo => trocar({ credito: novo }),
+							}
 						: undefined
 				}
 				clientes={leitura.dados.clientes.map(c => ({

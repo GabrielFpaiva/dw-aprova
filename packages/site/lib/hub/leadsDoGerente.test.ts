@@ -3,9 +3,11 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
 	ATRIBUICOES_DA_FILA,
+	aListaEAFila,
 	caminhoDosLeadsDoGerente,
 	detalhesDosIndicadores,
 	lerFiltrosDosLeads,
+	recorteNaTela,
 	rotaDosLeads,
 	subtituloDaFila,
 	TRIAGENS_DA_FILA,
@@ -189,5 +191,48 @@ describe('hub · leads do Gerente', () => {
 		expect(vazioDaFila({ ...nada, estado: 'NOVO', corretor: CORRETOR, atribuicao: 'SEM_CORRETOR' })).toBe(
 			'Nenhum lead com esses filtros.',
 		)
+	})
+
+	/**
+	 * Review da #192: a tela conferia só que o `recorte` existe. O filtro pedido na URL conta como
+	 * aplicado só quando a leitura diz que aplicou aquele mesmo valor; senão a tela mostra "Todas".
+	 */
+	describe('o recorte que a leitura aplicou', () => {
+		const nada = { estado: null, corretor: null, busca: '' }
+		it('sem o `recorte` (a API de antes), nenhum filtro na tela', () => {
+			expect(recorteNaTela({ ...nada, triagem: 'NAO_TRIADO' }, undefined)).toBeNull()
+		})
+
+		it('o valor pedido e aplicado aparece; o que a leitura não aplicou, não', () => {
+			expect(
+				recorteNaTela(
+					{ ...nada, triagem: 'NAO_TRIADO', atribuicao: 'SEM_CORRETOR' },
+					{ triagem: 'NAO_TRIADO', atribuicao: null },
+				),
+			).toEqual({ triagem: 'NAO_TRIADO', atribuicao: null })
+			expect(
+				recorteNaTela({ ...nada, triagem: 'NAO_TRIADO' }, { triagem: 'NOME_SUJO', atribuicao: null }),
+			).toEqual({ triagem: null, atribuicao: null })
+			expect(recorteNaTela(nada, { triagem: null, atribuicao: null })).toEqual({
+				triagem: null,
+				atribuicao: null,
+			})
+		})
+
+		/** A lista filtrada não é a fila: um lead some dela sem sair da fila (review da #192). */
+		it('a lista é a fila inteira só sem filtro nenhum aplicado', () => {
+			const inteiro = { triagem: null, atribuicao: null }
+			expect(aListaEAFila(nada, inteiro)).toBe(true)
+			expect(aListaEAFila(nada, undefined)).toBe(true)
+			// a API de antes ignora a triagem da URL: a lista é a fila
+			expect(aListaEAFila({ ...nada, triagem: 'NAO_TRIADO' }, undefined)).toBe(true)
+			expect(aListaEAFila({ ...nada, triagem: 'NAO_TRIADO' }, { ...inteiro, triagem: 'NAO_TRIADO' })).toBe(
+				false,
+			)
+			expect(aListaEAFila(nada, { ...inteiro, atribuicao: 'SEM_CORRETOR' })).toBe(false)
+			expect(aListaEAFila({ ...nada, estado: 'NOVO' }, inteiro)).toBe(false)
+			expect(aListaEAFila({ ...nada, corretor: CORRETOR }, inteiro)).toBe(false)
+			expect(aListaEAFila({ ...nada, busca: 'Ana' }, inteiro)).toBe(false)
+		})
 	})
 })

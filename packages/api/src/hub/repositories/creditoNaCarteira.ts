@@ -9,6 +9,13 @@ import { sql } from 'drizzle-orm'
 export const PROCESSO_QUE_CONTA = sql`(p.encerrado_em is null or p.etapa in ('CONFORME', 'CREDITO_NAO_APROVADO'))`
 
 /**
+ * Entre os processos que contam, o mais novo; no empate do `criado_em`, o de maior id (review da #192). Sem
+ * o desempate, o Postgres escolhe como quiser, e a A05 e a carteira podiam escolher cada uma o seu. As duas
+ * ordenam por aqui.
+ */
+export const ORDEM_DO_PROCESSO_QUE_CONTA = sql`p.criado_em desc, p.id desc`
+
+/**
  * O processo que conta de cada negociação, numa passada só sobre `processo_caixa` (não há índice por
  * `negociacao_id` fora do processo vivo: um `select` correlacionado por linha da carteira seria uma
  * varredura por cliente). Entra no `with` das carteiras (A03 e B04).
@@ -17,7 +24,7 @@ export const CTE_DO_PROCESSO_QUE_CONTA = sql`processo_que_conta as (
 	select distinct on (p.negociacao_id) p.negociacao_id, p.etapa
 	from processo_caixa p
 	where ${PROCESSO_QUE_CONTA}
-	order by p.negociacao_id, p.criado_em desc
+	order by p.negociacao_id, ${ORDEM_DO_PROCESSO_QUE_CONTA}
 )`
 
 /**

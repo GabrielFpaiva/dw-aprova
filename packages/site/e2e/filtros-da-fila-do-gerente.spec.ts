@@ -135,6 +135,76 @@ test('com a API de antes, a A02 não oferece os filtros que ela ignoraria', asyn
 	await expect(page.getByRole('button', { name: 'Todos os corretores' })).toBeVisible()
 })
 
+/**
+ * Review da #192: a lista filtrada não é a fila. Com o "Enviar lead" aberto em `?triagem=NAO_TRIADO`, outro
+ * Gerente tria o lead: a releitura o tira da lista, mas ele continua na fila e pode ser enviado. O diálogo
+ * fechava dizendo "saiu da fila ou já foi enviado", as duas coisas falsas.
+ */
+test('o lead triado por outro Gerente sai da lista filtrada, e o "Enviar lead" aberto fica', async ({
+	page,
+}) => {
+	await page.clock.install()
+	await entrarComoGerente(page)
+	const RAFAEL = '22222222-2222-4222-8222-222222222222'
+	let triado = false
+	let leituras = 0
+	const envios: unknown[] = []
+	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route => {
+		leituras++
+		const url = new URL(route.request().url())
+		const triagem = url.searchParams.get('triagem')
+		const todos = [lead('l1', 'Ana Não Triada', triado ? { triagem: 'NOME_LIMPO' } : {})]
+		const leads = triagem === 'NAO_TRIADO' ? todos.filter(l => !l.triagem) : todos
+		return json(route, {
+			...FILA,
+			paraEnviar: [{ id: RAFAEL, nome: 'Rafael Lima', email: 'rafael@dwimoveisjp.com.br' }],
+			leads,
+			contagem: { ...FILA.contagem, TODOS: leads.length, NOVO: leads.length },
+			agora: new Date(Date.now()).toISOString(),
+			recorte: { triagem, atribuicao: null },
+		})
+	})
+	await page.route(`${API}/leads/l1/envios`, route => {
+		envios.push(route.request().postDataJSON())
+		return json(route, { envioId: 'e1', expiraEm: new Date(Date.now() + 5 * 60_000).toISOString() }, 201)
+	})
+
+	await page.goto('/dwhub/leads?triagem=NAO_TRIADO')
+	await linhas(page).first().getByRole('button', { name: 'Enviar' }).click()
+	const dialogo = page.getByRole('dialog', { name: 'Enviar lead' })
+	await expect(dialogo).toBeVisible()
+
+	// outro Gerente triou o lead; a releitura do intervalo o tira da lista filtrada
+	triado = true
+	const antes = leituras
+	await page.clock.fastForward(30_000)
+	await expect.poll(() => leituras).toBeGreaterThan(antes)
+	await expect(page.getByText('Nenhum lead com esses filtros.')).toBeVisible()
+
+	await expect(dialogo).toBeVisible()
+	await expect(dialogo).toContainText('Ana Não Triada · sem corretor')
+	await expect(page.getByText('Este lead mudou: saiu da fila ou já foi enviado a um corretor.')).toHaveCount(
+		0,
+	)
+
+	await dialogo.getByText('Rafael Lima · rafael@dwimoveisjp.com.br').click()
+	await dialogo.getByRole('button', { name: 'Enviar lead' }).click()
+	await expect(dialogo).toHaveCount(0)
+	expect(envios).toEqual([{ corretorId: RAFAEL }])
+	await expect(page.getByRole('status').filter({ hasText: 'Lead enviado a Rafael Lima' })).toBeVisible()
+})
+
+/** Review da #192: o filtro da URL só aparece escolhido se a leitura diz que o aplicou. */
+test('a triagem da URL que a leitura não aplicou não aparece escolhida', async ({ page }) => {
+	await entrarComoGerente(page)
+	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route =>
+		json(route, { ...FILA, recorte: { triagem: null, atribuicao: null } }),
+	)
+	await page.goto('/dwhub/leads?triagem=NAO_TRIADO')
+	await expect(linhas(page)).toHaveCount(2)
+	await expect(page.getByRole('button', { name: 'Filtrar por triagem' })).toContainText('Todas as triagens')
+})
+
 const cliente = (id: string, nome: string, credito: string | null) => ({
 	id,
 	nome,

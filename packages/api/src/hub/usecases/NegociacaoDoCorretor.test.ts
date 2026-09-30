@@ -299,6 +299,39 @@ describe('hub · B08 negociação do corretor', () => {
 		})
 
 		/**
+		 * Review da #192: a situação (a régua da A05, `NEGOCIACOES`) desempata pelo id, como a etiqueta do
+		 * crédito na carteira; os processos gravados em ordens opostas pegam o sem desempate.
+		 */
+		it('dois processos que contam no mesmo instante: a situação é a do de maior id', async () => {
+			const criadoEm = new Date(Date.now() - 60_000)
+			const situacao = async (processos: [string, 'CREDITO_NAO_APROVADO' | 'DOCUMENTOS_RECEBIDOS'][]) => {
+				const { negociacao } = await negociacaoDele(`Cliente ${processos[0]?.[0]}`)
+				for (const [id, etapa] of processos)
+					await criarProcesso({
+						id,
+						negociacaoId: negociacao.id,
+						etapa,
+						criadoEm,
+						encerradoEm: etapa === 'CREDITO_NAO_APROVADO' ? criadoEm : null,
+						abertoPor: CORRESPONDENTE_ID,
+					})
+				return (await ler(negociacao.id)).negociacao.situacao
+			}
+			expect(
+				await situacao([
+					['ffffffff-ffff-4fff-bfff-fffffffffff1', 'CREDITO_NAO_APROVADO'],
+					['00000000-0000-4000-8000-000000000001', 'DOCUMENTOS_RECEBIDOS'],
+				]),
+			).toBe('CREDITO_NAO_APROVADO')
+			expect(
+				await situacao([
+					['00000000-0000-4000-8000-000000000002', 'CREDITO_NAO_APROVADO'],
+					['ffffffff-ffff-4fff-bfff-fffffffffff2', 'DOCUMENTOS_RECEBIDOS'],
+				]),
+			).toBe('DOCUMENTOS')
+		})
+
+		/**
 		 * Review da #185: depois do não aprovado, a sinalização abre um processo novo na mesma negociação,
 		 * e o painel e a situação passam a ser os dele — o encerrado sai da leitura.
 		 */

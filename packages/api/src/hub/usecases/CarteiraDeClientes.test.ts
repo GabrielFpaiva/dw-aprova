@@ -301,6 +301,50 @@ describe('hub · A03 carteira de clientes', () => {
 			expect(recusados.contagem.TODOS).toBe(2)
 		}, 60_000)
 
+		/**
+		 * Review da #192: o processo que conta desempata pelo id. Dois que contam criados no mesmo instante
+		 * ficavam a critério do Postgres, e a carteira e a A05 (`NEGOCIACOES`) podiam escolher cada uma o seu.
+		 * Os dois clientes têm os processos gravados em ordens opostas: sem o desempate, um deles erra.
+		 */
+		it('dois processos que contam no mesmo instante: vale o de maior id, na ordem que for gravado', async () => {
+			const MENOR = '00000000-0000-4000-8000-000000000001'
+			const MAIOR = 'ffffffff-ffff-4fff-bfff-fffffffffff1'
+			const criadoEm = new Date(Date.now() - 60_000)
+			async function empatado(nome: string, numero: string, processos: [string, string][]) {
+				const emp = await criarEmpreendimento({ nome: `Emp ${numero}` })
+				const c = await criarCliente({ nome, corretorId: CORRETOR_ID })
+				const n = await criarNegociacao({
+					clienteId: c.id,
+					unidadeId: (await criarUnidade(emp.id, { bloco: 'T1', numero })).id,
+					corretorId: CORRETOR_ID,
+					correspondenteId: CORRESPONDENTE_ID,
+					etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+				})
+				for (const [id, etapa] of processos)
+					await criarProcesso({
+						id,
+						negociacaoId: n.id,
+						abertoPor: CORRESPONDENTE_ID,
+						etapa: etapa as 'DOCUMENTOS_RECEBIDOS',
+						criadoEm,
+						encerradoEm: etapa === 'CREDITO_NAO_APROVADO' ? criadoEm : null,
+					})
+			}
+			// o de maior id gravado antes, e depois
+			await empatado('Maior primeiro', '1', [
+				[MAIOR, 'CREDITO_NAO_APROVADO'],
+				[MENOR, 'DOCUMENTOS_RECEBIDOS'],
+			])
+			await empatado('Maior depois', '2', [
+				[`${MENOR.slice(0, -1)}2`, 'CREDITO_NAO_APROVADO'],
+				[`${MAIOR.slice(0, -1)}2`, 'DOCUMENTOS_RECEBIDOS'],
+			])
+
+			const { clientes } = await ler()
+			const credito = Object.fromEntries(clientes.map(c => [c.nome, c.credito]))
+			expect(credito).toEqual({ 'Maior primeiro': 'NAO_APROVADO', 'Maior depois': 'AGUARDANDO_ANALISE' })
+		}, 60_000)
+
 		it('um valor de crédito que esta API não conhece é ignorado, e não recusado', async () => {
 			await semearCredito()
 

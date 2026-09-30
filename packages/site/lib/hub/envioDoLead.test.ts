@@ -4,8 +4,10 @@ import {
 	agoraPeloServidor,
 	avisoDoEnvio,
 	corretoresQueCasam,
+	type EnvioNaLinha,
 	enviadosNoPrazo,
 	envioComLinhaVelha,
+	linhaDoEnvioAberto,
 	mensagemDaResposta,
 	mensagemDoEnvio,
 	podeEnviarAgora,
@@ -164,6 +166,43 @@ describe('hub · envio do lead ao corretor (task 63)', () => {
 			}
 			expect(podeEnviarAgora(linha, agoraPeloServidor(doServidor, 1_000 + MIN, atrasado))).toBe(false)
 			expect(podeEnviarAgora(linha, agoraPeloServidor(doServidor, 1_000 + 2 * MIN, atrasado))).toBe(true)
+		})
+	})
+
+	/**
+	 * Review da #192: o "Enviar lead" aberto se valia do lead na lista relida. Com a lista filtrada (a
+	 * triagem da task 72, a aba, o corretor, a busca), o lead some dela sem sair da fila — triado por
+	 * outro Gerente — e o diálogo fechava dizendo que ele saiu da fila ou foi enviado, as duas coisas falsas.
+	 */
+	describe('A02: o "Enviar lead" aberto numa releitura', () => {
+		const aguardando = { situacao: 'AGUARDANDO' as const, corretor: 'Rafael Lima', expiraEm: depois(60_000) }
+		interface Linha {
+			id: string
+			cliente: string
+			podeEnviar?: boolean
+			envio?: EnvioNaLinha | null
+		}
+		const guardada: Linha = { id: 'l1', podeEnviar: true, envio: null, cliente: 'Ana' }
+		const aberto = { leadId: 'l1', linha: guardada }
+
+		it('o lead ainda na lista vale pela linha relida: fecha se ela não pode mais', () => {
+			const relida = { ...guardada, cliente: 'Ana Paula' }
+			expect(linhaDoEnvioAberto(aberto, [relida], true, AGORA)).toBe(relida)
+			expect(linhaDoEnvioAberto(aberto, [relida], false, AGORA)).toBe(relida)
+			const enviada = { ...guardada, podeEnviar: false, envio: aguardando }
+			expect(linhaDoEnvioAberto(aberto, [enviada], false, AGORA)).toBeNull()
+			// o prazo que passou na tela devolve o "Enviar"
+			expect(linhaDoEnvioAberto(aberto, [enviada], false, depois(60_000))).toBe(enviada)
+			// a API de antes da task 63 não diz se pode
+			expect(linhaDoEnvioAberto(aberto, [{ id: 'l1', cliente: 'Ana' }], true, AGORA)).toBeNull()
+		})
+
+		it('o lead que sumiu da fila inteira fecha o diálogo', () => {
+			expect(linhaDoEnvioAberto(aberto, [], true, AGORA)).toBeNull()
+		})
+
+		it('o lead que só saiu da lista filtrada fica no diálogo, pela linha guardada: a API decide no envio', () => {
+			expect(linhaDoEnvioAberto(aberto, [{ ...guardada, id: 'l2' }], false, AGORA)).toBe(guardada)
 		})
 	})
 })
