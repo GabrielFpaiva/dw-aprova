@@ -59,8 +59,32 @@ describe('hub · follow-up mensal (task 71)', () => {
 		it('sem a marca, nada', () => {
 			expect(avisoDoCancelamento(false, { etapa: 'CANCELADA' })).toBeNull()
 		})
-		it('a API nova agendou: aviso verde', () => {
-			expect(avisoDoCancelamento(true, { etapa: 'CANCELADA', followUpId: 'f' })?.tom).toBe('ok')
+		it('a API nova agendou: aviso verde, com o dia do próximo contato', () => {
+			const aviso = avisoDoCancelamento(true, {
+				etapa: 'CANCELADA',
+				followUpId: 'f',
+				followUpNovo: true,
+				proximoContatoEm: '2026-10-30',
+			})
+			expect(aviso?.tom).toBe('ok')
+			expect(aviso?.texto).toContain('30/10/2026')
+		})
+		it('o follow-up que já havia continua com a data dele, e a tela diz essa, não "em 30 dias" (review da #191)', () => {
+			const aviso = avisoDoCancelamento(true, {
+				etapa: 'CANCELADA',
+				followUpId: 'f',
+				followUpNovo: false,
+				proximoContatoEm: '2026-10-05',
+			})
+			expect(aviso?.tom).toBe('ok')
+			expect(aviso?.texto).toContain('05/10/2026')
+			expect(aviso?.texto).toContain('já estava no follow-up')
+			expect(aviso?.texto).not.toContain('30 dias')
+		})
+		it('a resposta com o follow-up mas sem a data: aviso verde, sem inventar prazo', () => {
+			const aviso = avisoDoCancelamento(true, { etapa: 'CANCELADA', followUpId: 'f' })
+			expect(aviso?.tom).toBe('ok')
+			expect(aviso?.texto).not.toContain('30 dias')
 		})
 		it('a API de antes não conhece o campo: diz que o follow-up não foi agendado', () => {
 			const aviso = avisoDoCancelamento(true, { etapa: 'CANCELADA', processoEncerradoId: null })

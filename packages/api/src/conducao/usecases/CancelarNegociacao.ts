@@ -41,6 +41,13 @@ export const CancelarNegociacaoOutputSchema = z.object({
 	 * tinha. Sem a marca, null. O site confere a presença do campo para saber que a API o agendou.
 	 */
 	followUpId: z.string().nullable(),
+	/** Falso quando o cliente já tinha um follow-up vivo, que continua. Sem a marca, null. */
+	followUpNovo: z.boolean().nullable(),
+	/**
+	 * O dia do próximo contato (`aaaa-mm-dd`) do follow-up da resposta — o do vivo, quando ele continua com
+	 * a data dele. A tela diz esta data, não "em 30 dias" (review da #191). Sem a marca, null.
+	 */
+	proximoContatoEm: z.string().nullable(),
 })
 
 /**
@@ -95,6 +102,17 @@ export class CancelarNegociacao extends Handler<
 		return this.withTransaction(ctx, async transaction => {
 			/** Alcance primeiro, sem trava: fora da carteira responde 404 antes de travar qualquer linha. */
 			const lida = await carregarNegociacaoNoAlcance(this.negociacoes, input.id, usuario, transaction)
+
+			/**
+			 * Na desistência pela parcela o follow-up vai trancar o cliente (`FOR KEY SHARE`, pela chave
+			 * estrangeira do `INSERT`). A trava vem **antes de todas**: quem abre a negociação nova do mesmo
+			 * cliente o trava `FOR UPDATE` (`exigirCreditoLiberado`) e então espera o índice da negociação viva
+			 * e a unidade, que este cancelamento segura; tomada no fim, fechava o ciclo (review da #191).
+			 * Ordem: cliente → processo → negociação → unidade → follow-up.
+			 */
+			if (input.desistenciaPelaParcela) {
+				await this.followUps.travarClienteParaAgendar(lida.clienteId.value, transaction)
+			}
 
 			/**
 			 * Ordem das travas: **processo antes da negociação**, a do financiamento
@@ -157,7 +175,7 @@ export class CancelarNegociacao extends Handler<
 				processoEncerradoId = processo.id.value
 			}
 
-			/** Depois das travas do processo e da negociação: o follow-up é a última linha travada. */
+			/** Depois das travas do cliente, do processo e da negociação: o follow-up é a última linha travada. */
 			const followUp = input.desistenciaPelaParcela
 				? await agendarFollowUp(
 						this.followUps,
@@ -185,7 +203,13 @@ export class CancelarNegociacao extends Handler<
 				},
 			})
 
-			return { etapa: negociacao.etapa, processoEncerradoId, followUpId: followUp?.followUpId ?? null }
+			return {
+				etapa: negociacao.etapa,
+				processoEncerradoId,
+				followUpId: followUp?.followUpId ?? null,
+				followUpNovo: followUp?.novo ?? null,
+				proximoContatoEm: followUp?.proximoContatoEm ?? null,
+			}
 		})
 	}
 }

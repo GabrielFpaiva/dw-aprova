@@ -28,6 +28,8 @@ export class MockFollowUpRepository extends FollowUpRepository {
 		return achado ? copiar(achado) : null
 	}
 
+	async travarClienteParaAgendar(): Promise<void> {}
+
 	/** Recusa o segundo ativo do mesmo cliente, como o índice único parcial do banco. */
 	async salvar(followUp: FollowUp): Promise<void> {
 		const outro = await this.ativoDoClienteTravado(followUp.clienteId)

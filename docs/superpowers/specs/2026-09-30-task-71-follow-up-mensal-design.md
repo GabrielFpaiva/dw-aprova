@@ -57,8 +57,9 @@ que a encerra como `RETOMOU` (abaixo).
   `registrar_analise_de_credito` ganha `followUpId` e `followUpNovo`.
 - **`CancelarNegociacao`**: o pedido ganha `desistenciaPelaParcela?: boolean` (o "motivo novo" da ata:
   o motivo continua texto livre, e a marca diz a categoria). Marcado, agenda `DESISTENCIA_PELA_PARCELA`
-  depois das travas do processo e da negociação. A resposta ganha `followUpId` (nulo sem a marca); o
-  evento, `followUpId` e `followUpNovo`.
+  depois das travas do cliente, do processo e da negociação. A resposta ganha `followUpId`,
+  `followUpNovo` e `proximoContatoEm` (nulos sem a marca; o dia é o do vivo que continua, quando é
+  ele); o evento, `followUpId` e `followUpNovo`.
 - **Um vivo por cliente:** o que o cliente já tem continua, com a data e o motivo dele (o crédito
   recusado e, na mesma negociação, o cancelamento pela parcela são o mesmo cliente parado); o vivo
   **retomado** é encerrado como `RETOMOU` e o novo toma o lugar.
@@ -66,7 +67,16 @@ que a encerra como `RETOMOU` (abaixo).
 - **Travas:** o `INSERT` toma `FOR KEY SHARE` no cliente, na negociação e no processo; quem agenda já
   travou (ou só leu) os três, e o follow-up é sempre a última linha travada — nenhum caminho trava o
   follow-up antes deles (o contato e a rotina só atualizam colunas sem FK). Os caminhos que travam o
-  cliente (`DeclararRenda`, `AbrirLead`, `CorrigirDados`) não travam processo nem negociação depois.
+  cliente (`DeclararRenda`, `AbrirLead`, `CorrigirDados`) não travam processo nem negociação depois;
+  **o `exigirCreditoLiberado` trava** — `IniciarNegociacao` e `AbrirNegociacaoDireta` tomam o cliente
+  `FOR UPDATE` e então esperam o índice único da negociação viva do cliente e a unidade. Contra ele, o
+  `CancelarNegociacao` pela parcela (que segura a negociação que encerra e a unidade) fechava o ciclo
+  com a trava do cliente tomada só no `INSERT` do follow-up: "deadlock detected" (review da #191). Por
+  isso ele toma o cliente `FOR KEY SHARE` antes de tudo (`travarClienteParaAgendar`), na ordem cliente →
+  processo → negociação → unidade → follow-up (`CancelarNegociacao.corrida.test.ts`). `KEY SHARE`, não
+  `SHARE`: é a trava que o `INSERT` já tomaria, e não disputa com quem só atualiza o cliente. O
+  `RegistrarAnaliseDeCredito` não muda a negociação nem a unidade, então quem abre negociação nova do
+  cliente esbarra no índice da negociação viva sem esperar por ele.
 
 ### O contato (`POST /follow-ups/:id/contato`, `RegistrarContatoDoFollowUp`)
 
@@ -95,6 +105,8 @@ recebe o follow-up na mesma rodada. O usecase trava a linha, confere de novo (se
 pulado), decide o destinatário pela regra de leitura e o grava em `dados.corretorId`, marca
 `avisado_para` e audita `avisar_follow_up_do_dia`. O que a rotina perdeu (um dia fora do ar) sai no dia
 seguinte como "Follow-up atrasado desde dd/mm". A saída da rotina ganha `followUpsAvisados`.
+A leitura dos candidatos passa pelo `tentar`, como a varredura das cópias: falhando, conta uma falha e o
+resumo diário sai do mesmo jeito (review da #191).
 
 **Aviso** (`regras.ts`): tipo `FOLLOW_UP` (novo, desligável na G04), "Follow-up de hoje" ou "Follow-up
 atrasado desde 30/10", descrição "Jéssica Oliveira · crédito recusado · fale com o cliente", ao
@@ -115,7 +127,9 @@ origem pode não ter na carteira.
   "Follow-up · crédito recusado · fale com o cliente", para `/dwhub/follow-ups`, "desde" a meia-noite do
   dia do contato.
 - **Cópia do titular (LGPD)**: seção "Follow-up mensal" (motivo, desde, contatos, próximo contato ou
-  como encerrou). O corretor fica de fora, como quem registrou a análise.
+  como encerrou). O corretor fica de fora, como quem registrou a análise. O ativo retomado (`RETOMADO`,
+  o mesmo fragmento das outras leituras) sai como encerrado, "voltou a negociar", sem próximo contato
+  (review da #191).
 
 ### Hub
 
@@ -130,9 +144,11 @@ origem pode não ter na carteira.
   "Follow-up mensal" do painel da A02 (a A02 não tem régua desde a 53).
 - **Cancelar negociação** (B08 do corretor, A06 do Gerente): a marca "Desistiu pelo valor da parcela:
   volto a falar com o cliente em 30 dias". Só aparece com quem a trate (`aoMarcarPelaParcela`): a story
-  B08.2 da régua (wJ9yy) fica igual ao pen. Depois do cancelamento marcado, a tela diz "O follow-up volta
-  ao cliente em 30 dias" (verde) ou, se a resposta não trouxer `followUpId` (a API de antes, que descarta
-  o campo), que o follow-up não foi agendado.
+  B08.2 da régua (wJ9yy) fica igual ao pen. Depois do cancelamento marcado, a tela diz o dia de verdade
+  (verde): "O próximo contato do follow-up fica para dd/mm/aaaa" ou, quando o cliente já tinha um vivo,
+  "já estava no follow-up; o próximo contato continua em dd/mm/aaaa" — o vivo mantém a data dele, e
+  "em 30 dias" mentia (review da #191). Sem `proximoContatoEm` na resposta, não diz prazo; sem
+  `followUpId` (a API de antes, que descarta o campo), diz que o follow-up não foi agendado.
 - **G04**: "Follow-up mensal" entre os alertas desligáveis. **B01**: selo "Follow-up", e o selo passa por
   `seloDaFila`, com fallback neutro para tipo desconhecido. **A12/Históricos**: "Contato do follow-up
   registrado · próximo contato em 29/11/2026", "Follow-up do dia avisado · crédito recusado · contato

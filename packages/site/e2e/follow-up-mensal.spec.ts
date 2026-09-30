@@ -142,7 +142,13 @@ async function entrar(page: Page, papel: 'CORRETOR' | 'GERENTE', api: Api) {
 				200,
 				api.apiDeAntes
 					? { etapa: 'CANCELADA', processoEncerradoId: null }
-					: { etapa: 'CANCELADA', processoEncerradoId: null, followUpId: F1 },
+					: {
+							etapa: 'CANCELADA',
+							processoEncerradoId: null,
+							followUpId: F1,
+							followUpNovo: true,
+							proximoContatoEm: '2026-10-30',
+						},
 			)
 		}
 		if (/visao-geral$/.test(caminho)) return route.fulfill({ status: 500, headers: CORS, body: '' })
@@ -243,5 +249,8 @@ for (const apiDeAntes of [false, true])
 		])
 		if (apiDeAntes)
 			await expect(page.locator('.dwhub-erro-flutuante')).toContainText('o follow-up não foi agendado')
-		else await expect(page.getByRole('status')).toContainText('O follow-up volta ao cliente em 30 dias.')
+		else
+			await expect(page.getByRole('status')).toContainText(
+				'O próximo contato do follow-up fica para 30/10/2026.',
+			)
 	})

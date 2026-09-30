@@ -1,7 +1,7 @@
 import { FollowUp } from '@followup/entities'
 import type { EncerramentoDoFollowUp, EstadoDoFollowUp, MotivoDoFollowUp } from '@followup/enums'
 import { db } from '@shared/db/drizzle'
-import { followUp as tabela } from '@shared/db/drizzle/schema'
+import { cliente, followUp as tabela } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { and, eq, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
@@ -36,6 +36,10 @@ export class DrizzleFollowUpRepository extends FollowUpRepository {
 			.limit(1)
 			.for('update')
 		return linha ? entidade(linha) : null
+	}
+
+	async travarClienteParaAgendar(clienteId: string, tx: Transaction): Promise<void> {
+		await tx.select({ id: cliente.id }).from(cliente).where(eq(cliente.id, clienteId)).for('key share')
 	}
 
 	async salvar(followUp: FollowUp, tx?: Transaction): Promise<void> {

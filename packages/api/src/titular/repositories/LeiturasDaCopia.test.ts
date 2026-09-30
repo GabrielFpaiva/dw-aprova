@@ -11,6 +11,7 @@ import {
 	eventoPedidoTitular,
 	followUp,
 	jornada,
+	negociacao as negociacaoTabela,
 } from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
@@ -300,6 +301,11 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 			unidadeId: unidade.id,
 			corretorId: CORRETOR_ID,
 		})
+		// a negociação é de antes dos follow-ups: nenhum deles foi retomado
+		await db
+			.update(negociacaoTabela)
+			.set({ createdAt: new Date('2026-08-01T12:00:00Z') })
+			.where(eq(negociacaoTabela.id, negociacao.id))
 		const criado = new Date('2026-09-01T12:00:00Z')
 		const encerrado = new Date('2026-09-20T12:00:00Z')
 		await db.insert(followUp).values([
@@ -338,6 +344,7 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 				desde: criado,
 				encerradoEm: encerrado,
 				encerramento: 'SEM_INTERESSE',
+				retomado: false,
 			},
 			{
 				motivo: 'DESISTENCIA_PELA_PARCELA',
@@ -347,9 +354,43 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 				desde: encerrado,
 				encerradoEm: null,
 				encerramento: null,
+				retomado: false,
 			},
 		])
 		expect((await leituras.dadosDoTitular(await titularCompleto('ana')))?.followUps).toEqual([])
+	})
+
+	/**
+	 * Review da #191: o follow-up retomado (o cliente voltou a negociar) continua `ATIVO` no banco até outro
+	 * o encerrar, mas saiu de toda fila. A cópia não pode dizer "próximo contato" dele.
+	 */
+	it('o follow-up ativo de cliente que voltou a negociar vem retomado', async () => {
+		const cliente = await criarCliente({ nome: 'Titular que voltou', corretorId: CORRETOR_ID })
+		const unidade = await criarUnidade((await criarEmpreendimento({ nome: 'Residencial Volta' })).id)
+		const negociacao = await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: unidade.id,
+			corretorId: CORRETOR_ID,
+		})
+		await db
+			.update(negociacaoTabela)
+			.set({ createdAt: new Date('2026-08-01T12:00:00Z') })
+			.where(eq(negociacaoTabela.id, negociacao.id))
+		await db.insert(followUp).values({
+			id: randomUUID(),
+			clienteId: cliente.id,
+			negociacaoId: negociacao.id,
+			motivo: 'DESISTENCIA_PELA_PARCELA',
+			estado: 'ATIVO',
+			proximoContatoEm: '2026-10-21',
+			criadoEm: new Date('2026-09-01T12:00:00Z'),
+		})
+		// o processo da Caixa aberto depois do follow-up: o cliente voltou a negociar
+		await criarProcesso({ negociacaoId: negociacao.id, abertoPor: CORRESPONDENTE_ID })
+
+		const dados = await leituras.dadosDoTitular(cliente.id)
+
+		expect(dados?.followUps.map(f => [f.estado, f.retomado])).toEqual([['ATIVO', true]])
 	})
 
 	it('o processo traz a análise de crédito, com a condição', async () => {

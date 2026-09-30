@@ -80,6 +80,11 @@ export interface DadosDoTitular {
 		desde: Date
 		encerradoEm: Date | null
 		encerramento: string | null
+		/**
+		 * O titular voltou a negociar depois dele (`RETOMADO`): a linha segue `ATIVO` até outro follow-up a
+		 * encerrar, mas ele acabou — a cópia não fala em próximo contato (review da #191).
+		 */
+		retomado: boolean
 	}[]
 	financiamento: {
 		etapa: string

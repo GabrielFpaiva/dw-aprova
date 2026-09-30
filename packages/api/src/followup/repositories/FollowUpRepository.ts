@@ -13,6 +13,15 @@ export abstract class FollowUpRepository {
 	 */
 	abstract ativoDoClienteTravado(clienteId: string, tx: Transaction): Promise<FollowUp | null>
 
+	/**
+	 * Trava o cliente em `FOR KEY SHARE` — a trava que o `INSERT` do follow-up tomaria de qualquer jeito
+	 * pela chave estrangeira —, para quem agenda tomá-la **antes** das suas outras travas. Quem abre a
+	 * negociação do cliente o trava `FOR UPDATE` (`exigirCreditoLiberado`) e depois espera a negociação e a
+	 * unidade; tomada só no fim, a trava do cliente fechava o ciclo com ele (review da #191). `KEY SHARE`, e
+	 * não `SHARE`: não disputa com quem só atualiza o cliente sem mexer na chave.
+	 */
+	abstract travarClienteParaAgendar(clienteId: string, tx: Transaction): Promise<void>
+
 	/** Insere o novo ou atualiza o existente pelo id. */
 	abstract salvar(followUp: FollowUp, tx?: Transaction): Promise<void>
 

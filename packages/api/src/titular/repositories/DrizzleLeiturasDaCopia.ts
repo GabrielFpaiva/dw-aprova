@@ -1,3 +1,4 @@
+import { RETOMADO } from '@followup/repositories'
 import { db } from '@shared/db/drizzle'
 import { sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
@@ -122,9 +123,10 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			linhas(sql`select e.pedido_id, e.texto, e.em from evento_pedido_titular e
 				join pedido_titular p on p.id = e.pedido_id
 				where p.cliente_id = ${clienteId} and e.tipo in ('RESPONDIDO', 'RECUSADO') order by e.em, e.ordem`),
-			linhas(sql`select motivo, estado, proximo_contato_em::text as proximo_contato_em, contatos, criado_em,
-					encerrado_em, encerramento
-				from follow_up where cliente_id = ${clienteId} order by criado_em, id`),
+			// o retomado pela mesma regra da lista e da rotina (`RETOMADO`, review da #191)
+			linhas(sql`select f.motivo, f.estado, f.proximo_contato_em::text as proximo_contato_em, f.contatos,
+					f.criado_em, f.encerrado_em, f.encerramento, ${RETOMADO} as retomado
+				from follow_up f where f.cliente_id = ${clienteId} order by f.criado_em, f.id`),
 		])
 
 		return {
@@ -195,6 +197,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				desde: data(f.criado_em),
 				encerradoEm: dataOuNulo(f.encerrado_em),
 				encerramento: texto(f.encerramento),
+				retomado: f.retomado === true,
 			})),
 			financiamento: processos.map(p => ({
 				etapa: String(p.etapa),

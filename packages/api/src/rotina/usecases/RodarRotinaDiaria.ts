@@ -174,8 +174,14 @@ export class RodarRotinaDiaria extends Handler<
 		})
 		if (varredura !== 'ok') contagem[varredura] += 1
 
-		// Antes do resumo, como os sinais: quem escolheu o resumo diário recebe o follow-up de hoje nele.
-		for (const followUpId of await this.candidatos.followUpsDoDia(diaNoNegocio(agora))) {
+		// Antes do resumo, como os sinais: quem escolheu o resumo diário recebe o follow-up de hoje nele. A
+		// leitura também passa pelo `tentar`: falhando, conta como falha e o resumo sai (review da #191).
+		let followUpsDoDia: string[] = []
+		const leitura = await this.tentar(async () => {
+			followUpsDoDia = await this.candidatos.followUpsDoDia(diaNoNegocio(agora))
+		})
+		if (leitura !== 'ok') contagem[leitura] += 1
+		for (const followUpId of followUpsDoDia) {
 			const resultado = await this.tentar(() => this.avisarFollowUp.execute({ followUpId }, ctx))
 			if (resultado === 'ok') contagem.followUpsAvisados += 1
 			else contagem[resultado] += 1

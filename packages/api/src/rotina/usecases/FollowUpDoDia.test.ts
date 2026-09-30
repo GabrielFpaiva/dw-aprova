@@ -5,6 +5,7 @@ import { DesfechoDoContato, MotivoDoFollowUp } from '@followup/enums'
 import { FollowUpRepository } from '@followup/repositories'
 import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@rotina/registry'
+import { Candidatos } from '@rotina/repositories'
 import { db } from '@shared/db/drizzle'
 import { notificacao, preferenciaNotificacao, usuario } from '@shared/db/drizzle/schema'
 import { EmailProvider, type MockEmailProvider } from '@shared/email'
@@ -14,6 +15,7 @@ import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
+	criarEvento,
 	criarLead,
 	criarProcesso,
 	criarProcessoCompleto,
@@ -221,5 +223,42 @@ describe('rotina · o follow-up do dia (task 71)', () => {
 		await diaria()
 		expect((await avisos())[0]?.email).toBe('DESLIGADO')
 		expect(email.enviados.filter(e => e.assunto.includes('Follow-up'))).toHaveLength(0)
+	})
+
+	/**
+	 * Review da #191: a leitura dos follow-ups do dia ficava fora do `tentar`. Um erro nela derrubava a
+	 * rodada inteira, e quem escolheu o resumo diário ficava sem ele.
+	 */
+	it('a leitura dos follow-ups do dia que falha conta como falha, e o resumo diário sai do mesmo jeito', async () => {
+		// as falhas de uma rodada sem a leitura quebrada (o storage da varredura pode faltar no ambiente)
+		const { falhas: falhasSemAQuebra } = await diaria()
+		await db.insert(preferenciaNotificacao).values({ usuarioId: CORRETOR_ID, frequencia: 'RESUMO_DIARIO' })
+		const evento = await criarEvento({ acao: 'teste' })
+		await db.insert(notificacao).values({
+			id: crypto.randomUUID(),
+			destinatarioId: CORRETOR_ID,
+			tipo: 'FOLLOW_UP',
+			titulo: 'Aviso que espera o resumo',
+			descricao: 'de ontem',
+			entidade: 'teste',
+			entidadeId: crypto.randomUUID(),
+			eventoAuditoriaId: evento.id,
+			email: 'AGUARDANDO_RESUMO',
+		})
+		const candidatos = bed.resolve<Candidatos>(Candidatos)
+		const ler = candidatos.followUpsDoDia
+		candidatos.followUpsDoDia = async () => {
+			throw new Error('conexão caída')
+		}
+		try {
+			const saida = await diaria()
+
+			expect(saida.falhas).toBe(falhasSemAQuebra + 1)
+			expect(saida.followUpsAvisados).toBe(0)
+			expect(saida.resumos).toBe(1)
+			expect(email.enviados.map(e => e.assunto)).toContain('DW Hub · Resumo do dia')
+		} finally {
+			candidatos.followUpsDoDia = ler
+		}
 	})
 })

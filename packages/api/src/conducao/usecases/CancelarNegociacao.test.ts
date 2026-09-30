@@ -48,7 +48,13 @@ describe('CancelarNegociacao · o cancelamento direto', () => {
 	it('o corretor cancela em INICIADA: encerra com o motivo e devolve a unidade', async () => {
 		const saida = await cancelar()
 
-		expect(saida).toEqual({ etapa: EtapaNegociacao.CANCELADA, processoEncerradoId: null, followUpId: null })
+		expect(saida).toEqual({
+			etapa: EtapaNegociacao.CANCELADA,
+			processoEncerradoId: null,
+			followUpId: null,
+			followUpNovo: null,
+			proximoContatoEm: null,
+		})
 		const negociacao = await c.negociacoes.findById(c.negociacaoId)
 		expect(negociacao?.etapa).toBe(EtapaNegociacao.CANCELADA)
 		expect(negociacao?.motivoEncerramento).toBe(MOTIVO)
@@ -146,6 +152,8 @@ describe('CancelarNegociacao · o cancelamento direto', () => {
 
 			const [f] = fs.todos()
 			expect(saida.followUpId).toBe(f?.id.value as string)
+			expect(saida.followUpNovo).toBe(true)
+			expect(saida.proximoContatoEm).toBe(somarDias(diaNoNegocio(new Date()), 30))
 			expect(f?.toProps()).toMatchObject({
 				clienteId: CONDUCAO.CLIENTE,
 				negociacaoId: c.negociacaoId,
@@ -180,12 +188,17 @@ describe('CancelarNegociacao · o cancelamento direto', () => {
 					processoId: crypto.randomUUID(),
 					motivo: MotivoDoFollowUp.CREDITO_RECUSADO,
 				},
-				new Date(),
+				// agendado há dez dias: o próximo contato dele não é o de hoje + 30
+				new Date(Date.now() - 10 * 86_400_000),
 			)
 			await fs.salvar(vivo)
 
 			const saida = await cancelar(comoCorretor, 'a parcela não cabe', true)
 			expect(saida.followUpId).toBe(vivo.id.value)
+			// review da #191: a tela diz a data de verdade, não "em 30 dias"
+			expect(saida.followUpNovo).toBe(false)
+			expect(saida.proximoContatoEm).toBe(vivo.proximoContatoEm)
+			expect(saida.proximoContatoEm).not.toBe(somarDias(diaNoNegocio(new Date()), 30))
 			expect(fs.todos()).toHaveLength(1)
 		})
 

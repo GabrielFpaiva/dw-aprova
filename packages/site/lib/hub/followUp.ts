@@ -84,6 +84,8 @@ export function linhaVelhaDoFollowUp(erro: unknown): boolean {
  * O que a tela diz depois do cancelamento marcado "pela parcela" (task 71). A API nova responde com o
  * `followUpId`; a de antes (a Vercel costuma subir antes do Render) descarta o campo do pedido, cancela
  * sem agendar e responde sem ele — e a tela diz que o follow-up não foi agendado, em vez de fingir.
+ * O dia vem da resposta (`proximoContatoEm`): o follow-up que o cliente já tinha continua com a data
+ * dele, e "em 30 dias" seria mentira (review da #191). Sem o dia na resposta, o aviso não diz prazo.
  * Sem a marca, nada a dizer.
  */
 export function avisoDoCancelamento(
@@ -91,15 +93,26 @@ export function avisoDoCancelamento(
 	resposta: unknown,
 ): { tom: 'ok' | 'falha'; texto: string } | null {
 	if (!pediuFollowUp) return null
-	const agendou =
-		typeof resposta === 'object' &&
-		resposta !== null &&
-		typeof (resposta as { followUpId?: unknown }).followUpId === 'string'
-	return agendou
-		? { tom: 'ok', texto: 'Negociação cancelada. O follow-up volta ao cliente em 30 dias.' }
-		: {
-				tom: 'falha',
-				texto:
-					'Negociação cancelada, mas o follow-up não foi agendado: o servidor ainda não tem o follow-up mensal. Anote o cliente para voltar a falar com ele.',
+	const r = (typeof resposta === 'object' && resposta !== null ? resposta : {}) as {
+		followUpId?: unknown
+		followUpNovo?: unknown
+		proximoContatoEm?: unknown
+	}
+	if (typeof r.followUpId !== 'string') {
+		return {
+			tom: 'falha',
+			texto:
+				'Negociação cancelada, mas o follow-up não foi agendado: o servidor ainda não tem o follow-up mensal. Anote o cliente para voltar a falar com ele.',
+		}
+	}
+	if (typeof r.proximoContatoEm !== 'string') {
+		return { tom: 'ok', texto: 'Negociação cancelada. O cliente entrou no follow-up mensal.' }
+	}
+	const dia = diaDoContato(r.proximoContatoEm)
+	return r.followUpNovo === false
+		? {
+				tom: 'ok',
+				texto: `Negociação cancelada. O cliente já estava no follow-up; o próximo contato continua em ${dia}.`,
 			}
+		: { tom: 'ok', texto: `Negociação cancelada. O próximo contato do follow-up fica para ${dia}.` }
 }

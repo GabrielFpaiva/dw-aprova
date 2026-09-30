@@ -139,7 +139,13 @@ describe('conducao · HTTP', () => {
 		expect(await chamar(`/negociacoes/${negociacaoId}/cancelamento`, { motivo: 'cliente desistiu' })).toEqual(
 			{
 				status: 200,
-				body: { etapa: 'CANCELADA', processoEncerradoId: null, followUpId: null },
+				body: {
+					etapa: 'CANCELADA',
+					processoEncerradoId: null,
+					followUpId: null,
+					followUpNovo: null,
+					proximoContatoEm: null,
+				},
 			},
 		)
 		expect(await chamar(`/negociacoes/${negociacaoId}/cancelamento`, { motivo: 'de novo' })).toEqual({

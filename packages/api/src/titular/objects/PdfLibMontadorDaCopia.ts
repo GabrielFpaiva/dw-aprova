@@ -275,15 +275,19 @@ function secoes(d: DadosDoTitular): Secao[] {
 					`Por ${motivoDoFollowUp(f.motivo)}`,
 					par('Desde', quando(f.desde)),
 					par('Contatos registrados', f.contatos),
-					f.estado === 'ATIVO'
-						? par('Próximo contato', diaCivil(f.proximoContatoEm))
-						: par(
-								'Encerrado em',
-								juntar(
-									quando(f.encerradoEm),
-									f.encerramento && (ENCERRAMENTO_DO_FOLLOW_UP[f.encerramento] ?? porExtenso(f.encerramento)),
+					// o ativo retomado acabou: o titular voltou a negociar (review da #191)
+					f.estado === 'ATIVO' && f.retomado
+						? par('Encerrado', ENCERRAMENTO_DO_FOLLOW_UP.RETOMOU ?? null)
+						: f.estado === 'ATIVO'
+							? par('Próximo contato', diaCivil(f.proximoContatoEm))
+							: par(
+									'Encerrado em',
+									juntar(
+										quando(f.encerradoEm),
+										f.encerramento &&
+											(ENCERRAMENTO_DO_FOLLOW_UP[f.encerramento] ?? porExtenso(f.encerramento)),
+									),
 								),
-							),
 				]),
 			),
 		},
