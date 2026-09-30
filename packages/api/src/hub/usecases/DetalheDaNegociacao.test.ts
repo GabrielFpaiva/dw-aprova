@@ -7,6 +7,7 @@ import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
+	criarAnotacao,
 	criarCliente,
 	criarDocumento,
 	criarEmpreendimento,
@@ -128,6 +129,15 @@ describe('hub · A06 negociação na visão do Gerente', () => {
 
 		expect(lida.financiamento?.inconformidade?.texto).toBe('certidão vencida')
 		expect(lida.pendencia?.texto).toBe('Comprovante de residência: Comprovante ilegível.')
+	})
+
+	it('o Gerente lê as anotações da linha do tempo, que ele não escreve (task 67)', async () => {
+		const { negociacao: n } = await negociacao()
+		await criarAnotacao({ negociacaoId: n.id, autorId: OUTRO_CORRETOR, texto: 'Cliente viaja até dia 10' })
+
+		expect((await ler(n.id)).anotacoes).toMatchObject([
+			{ texto: 'Cliente viaja até dia 10', autor: 'Outro Corretor', papel: 'CORRETOR' },
+		])
 	})
 
 	/** O telefone completo é da carteira do corretor, para o WhatsApp; o Gerente não opera. */

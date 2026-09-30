@@ -68,6 +68,8 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	abrir_negociacao_direta: { titulo: 'Negociação aberta direto', tipo: 'NEGOCIACAO_INICIADA' },
 	iniciar_negociacao: { titulo: 'Negociação iniciada', tipo: 'NEGOCIACAO_INICIADA' },
 	avancar_etapa: { titulo: 'Etapa da negociação avançada', tipo: 'NEGOCIACAO_INICIADA' },
+	/** Task 67: a anotação na linha do tempo. O texto não vai à auditoria; a linha diz só que houve. */
+	anotar_etapa: { titulo: 'Etapa personalizada anotada', tipo: 'NEGOCIACAO_INICIADA' },
 	trocar_unidade: { titulo: 'Unidade trocada pelo corretor', tipo: 'TROCA_APROVADA' },
 	cancelar_negociacao: { titulo: 'Negociação cancelada', tipo: 'ACESSO_NEGADO' },
 	avisar_desistencia: { titulo: 'Aviso de desistência ao Gerente', tipo: 'ACESSO_NEGADO' },

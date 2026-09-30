@@ -14,6 +14,7 @@ import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
+	criarAnotacao,
 	criarCliente,
 	criarDocumento,
 	criarEmpreendimento,
@@ -104,6 +105,37 @@ describe('hub · B08 negociação do corretor', () => {
 		expect(lida.negociacao.cliente).toBe('Ana Paula Santos')
 		expect(lida.unidade.empreendimento).toBe('Reserva do Vale')
 		expect(lida.jornada.length).toBeGreaterThan(0)
+	})
+
+	it('traz as anotações da linha do tempo, da mais antiga, com quem escreveu e o papel (task 67)', async () => {
+		const { negociacao } = await negociacaoDele()
+		const { negociacao: outra } = await negociacaoDele('Outro Cliente')
+		await criarAnotacao({
+			negociacaoId: negociacao.id,
+			autorId: CORRESPONDENTE_ID,
+			autorPapel: 'CORRESPONDENTE',
+			texto: 'Banco pediu a certidão atualizada',
+			em: new Date('2026-09-29T12:00:00Z'),
+		})
+		await criarAnotacao({
+			negociacaoId: negociacao.id,
+			autorId: CORRETOR_ID,
+			texto: 'Cliente junta o 13º para a entrada',
+			em: new Date('2026-09-28T12:00:00Z'),
+		})
+		await criarAnotacao({ negociacaoId: outra.id, autorId: CORRETOR_ID, texto: 'De outra negociação' })
+
+		const { anotacoes } = await ler(negociacao.id)
+
+		expect(anotacoes.map(a => [a.texto, a.autor, a.papel, a.em.toISOString()])).toEqual([
+			['Cliente junta o 13º para a entrada', 'Corretor de Teste', 'CORRETOR', '2026-09-28T12:00:00.000Z'],
+			[
+				'Banco pediu a certidão atualizada',
+				'Correspondente de Teste',
+				'CORRESPONDENTE',
+				'2026-09-29T12:00:00.000Z',
+			],
+		])
 	})
 
 	it('o bloco do financiamento sai do que o correspondente registrou', async () => {

@@ -15,6 +15,7 @@ import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
+	criarAnotacao,
 	criarCliente,
 	criarDocumento,
 	criarEmpreendimento,
@@ -71,6 +72,14 @@ async function titularCompleto(marca: string) {
 		corretorId: CORRETOR_ID,
 		correspondenteId: CORRESPONDENTE_ID,
 		interesseId: interesse.id,
+	})
+	// A etapa personalizada da linha do tempo (task 67) é texto livre sobre o titular: entra na cópia.
+	await criarAnotacao({
+		negociacaoId: negociacao.id,
+		autorId: CORRESPONDENTE_ID,
+		autorPapel: 'CORRESPONDENTE',
+		texto: `cartório com ${marca}`,
+		em: new Date('2026-09-09T12:00:00Z'),
 	})
 	const processo = await criarProcesso({
 		negociacaoId: negociacao.id,
@@ -192,6 +201,9 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 		expect(dados?.negociacoes[0]).toMatchObject({
 			corretor: 'Corretor de Teste',
 			correspondente: 'Correspondente de Teste',
+			anotacoes: [
+				{ texto: 'cartório com ana', autor: 'Correspondente de Teste', em: new Date('2026-09-09T12:00:00Z') },
+			],
 		})
 		expect(dados?.financiamento[0]?.protocolo).toBe('ana')
 		expect(dados?.financiamento[0]?.simulacoes).toEqual([

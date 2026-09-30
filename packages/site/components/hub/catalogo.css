@@ -1107,6 +1107,32 @@
 	color: var(--text-muted);
 }
 
+/*
+ * Etapa personalizada (task 67): a anotação entre as etapas oficiais. O pen não a desenha; o marcador
+ * e o selo vêm dos tons de informação, para não ser lida como etapa concluída (verde) nem atual (navy).
+ */
+.dwhub-passo[data-anotacao] .dwhub-passo-marcador {
+	border-radius: 4px;
+	background: var(--info);
+}
+
+.dwhub-passo[data-anotacao] .dwhub-passo-linha {
+	background: var(--border-soft);
+}
+
+.dwhub-passo[data-anotacao] .dwhub-passo-copy strong {
+	font-weight: 500;
+}
+
+.dwhub-passo-copy .dwhub-passo-selo {
+	padding: 1px var(--espaco-1);
+	border-radius: 6px;
+	background: var(--info-soft);
+	color: var(--info);
+	font-size: var(--texto-1);
+	font-weight: 700;
+}
+
 /* Listas com divisória: pessoas e dados (A04 · f80A16, yrRIK) */
 .dwhub-lista {
 	display: flex;

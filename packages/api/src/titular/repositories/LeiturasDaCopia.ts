@@ -57,6 +57,8 @@ export interface DadosDoTitular {
 		desde: Date
 		encerradaEm: Date | null
 		motivoEncerramento: string | null
+		/** As etapas personalizadas da linha do tempo (task 67): texto livre sobre o titular. */
+		anotacoes: { texto: string; autor: string; em: Date }[]
 	}[]
 	financiamento: {
 		etapa: string

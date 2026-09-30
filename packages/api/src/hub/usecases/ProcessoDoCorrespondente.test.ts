@@ -4,10 +4,12 @@ import { randomUUID } from 'node:crypto'
 import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
-import { pool } from '@shared/db/drizzle'
+import { db, pool } from '@shared/db/drizzle'
+import { negociacao as negociacaoTabela } from '@shared/db/drizzle/schema'
 import {
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
+	criarAnotacao,
 	criarCorrespondente,
 	criarDocumento,
 	criarEmpreendimento,
@@ -23,6 +25,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { eq } from 'drizzle-orm'
 import type { InjectionToken } from 'tsyringe-neo'
 import { ProcessoDoCorrespondente } from './ProcessoDoCorrespondente'
 
@@ -576,6 +579,37 @@ describe('hub · C02 processo do correspondente', () => {
 			'00000000-0000-4000-8000-000000000001',
 		])
 	})
+	it('traz a negociação do processo, se ela ainda recebe anotação e as anotações dela (task 67)', async () => {
+		const { n, p } = await processo('EM_ANALISE')
+		await criarAnotacao({
+			negociacaoId: n.id,
+			autorId: CORRESPONDENTE_ID,
+			autorPapel: 'CORRESPONDENTE',
+			texto: 'Banco pediu a certidão atualizada',
+		})
+
+		const lido = await ler(p.id)
+
+		expect([lido.negociacaoId, lido.podeAnotar]).toEqual([n.id, true])
+		expect(lido.anotacoes).toMatchObject([
+			{
+				texto: 'Banco pediu a certidão atualizada',
+				autor: 'Correspondente de Teste',
+				papel: 'CORRESPONDENTE',
+			},
+		])
+	})
+
+	it('com a negociação encerrada, a C02 não oferece anotar', async () => {
+		const { n, p } = await processo('CANCELADO', { encerradoEm: diasAtras(1, AGORA) })
+		await db
+			.update(negociacaoTabela)
+			.set({ etapa: 'CANCELADA', encerradaEm: diasAtras(1, AGORA), acessoCorretorAte: AGORA })
+			.where(eq(negociacaoTabela.id, n.id))
+
+		expect((await ler(p.id)).podeAnotar).toBe(false)
+	})
+
 	it('traz o limite de arquivo da G05, para a C04 escrever "PDF · até N MB"', async () => {
 		const { p } = await processo('SIMULACAO')
 		expect((await ler(p.id)).limiteDeArquivoMb).toBe(10)

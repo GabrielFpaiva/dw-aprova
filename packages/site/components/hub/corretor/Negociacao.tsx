@@ -105,6 +105,11 @@ export interface NegociacaoDoCorretorProps {
 	/** Pendente em CONTRATO_ASSINADO; fora dele, desabilitado (a etapa avança pelo financiamento). */
 	aoAtualizarEtapa?: () => void
 	/**
+	 * "Adicionar etapa" no painel da linha do tempo (task 67): uma anotação entre as etapas oficiais.
+	 * Sem ele (Gerente, negociação encerrada, API de antes da task), o painel não oferece a ação.
+	 */
+	aoAdicionarEtapa?: () => void
+	/**
 	 * A dica do botão desligado, quando a etapa não é a de contrato assinado. Nas etapas anteriores
 	 * é "a etapa avança pelo financiamento"; nas de fim (imóvel entregue, cancelada), esse texto é
 	 * falso — o `Conectada` manda o texto certo para cada uma.
@@ -323,6 +328,11 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 					props.somenteLeitura
 						? 'O corretor atualiza o lado comercial · o banco é com o correspondente'
 						: 'Você atualiza o lado comercial · o banco é com o correspondente'
+				}
+				acao={
+					props.aoAdicionarEtapa && !props.somenteLeitura
+						? { rotulo: 'Adicionar etapa', aoClicar: props.aoAdicionarEtapa }
+						: undefined
 				}
 			>
 				<LinhaDoTempo passos={props.passos} />

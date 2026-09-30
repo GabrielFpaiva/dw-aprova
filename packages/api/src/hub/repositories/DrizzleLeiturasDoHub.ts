@@ -4,6 +4,7 @@ import { db } from '@shared/db/drizzle'
 import { cliente } from '@shared/db/drizzle/schema'
 import { eq, type SQL, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
+import { anotacoesDaNegociacao } from './DrizzleAnotacoes'
 import * as daBusca from './DrizzleBuscaGlobal'
 import * as dasAbas from './DrizzleLeiturasDasAbas'
 import * as doCorrespondente from './DrizzleLeiturasDoCorrespondente'
@@ -583,7 +584,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		const { financiamento, pendencia } = await doCorretor.financiamentoEPendencia(id)
 		const { etapa, telefone } = await doCorretor.etapaETelefone(id)
 		const documentacaoQueFalta = await doCorretor.documentacaoQueFalta(id)
-		return { ...base, etapa, telefone, financiamento, pendencia, documentacaoQueFalta }
+		const anotacoes = await anotacoesDaNegociacao(id)
+		return { ...base, etapa, telefone, financiamento, pendencia, documentacaoQueFalta, anotacoes }
 	}
 
 	/** Cabeçalho, jornada e unidade: o que a A06 e a B08 mostram igual. */

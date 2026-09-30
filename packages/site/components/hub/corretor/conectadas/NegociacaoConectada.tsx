@@ -3,6 +3,7 @@
 import { CircleArrowRight } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { acoesDaNegociacao, type EtapaDaNegociacao, textoSemProcesso } from '@/lib/hub/acoesDaNegociacao'
+import { type AnotacaoLida, comAnotacoes } from '@/lib/hub/anotacao'
 import { baixarArquivo, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { avisoDaAcaoDoFinanciamento } from '@/lib/hub/avisosDeSucesso'
 import { mensagemDoErro, mensagemDoErroDaEntrega } from '@/lib/hub/errosDaNegociacao'
@@ -16,7 +17,9 @@ import {
 	simulacaoPronta,
 } from '@/lib/hub/simulacao'
 import { useAcao } from '@/lib/hub/useAcao'
+import { ETAPA_ADICIONADA, useAdicionarEtapa } from '@/lib/hub/useAdicionarEtapa'
 import { AvisoFlutuante } from '../../AvisoFlutuante'
+import { DialogoDeAnotacao } from '../../DialogoDeAnotacao'
 import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from '../../DialogosDaNegociacao'
 import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
 import { ETAPA_BANCARIA, type EtapaBancaria, rotuloNoCabecalho, SITUACAO_NEGOCIACAO } from '../../etapas'
@@ -68,11 +71,19 @@ interface NegociacaoLida {
 	/** Os números das abas Documentos e Visitas; não vem na leitura do Gerente, que não tem essas abas. */
 	contagem?: { documentos: number; visitas: number }
 	/**
+	 * As etapas personalizadas (task 67), intercaladas na linha do tempo. Opcional: a API de antes da
+	 * task não manda o campo, e o site pode ser publicado antes dela.
+	 */
+	anotacoes?: AnotacaoLida[]
+	/**
 	 * O que a API oferece além da etapa crua: `CADASTRAR_SIMULACAO` leva à C04 (task 66). Não vem na
 	 * leitura do Gerente, nem na API de antes da task 66.
 	 */
 	acoes?: string[]
 }
+
+/** As etapas em que a negociação acabou: não recebe anotação (`NEGOCIACAO_ENCERRADA`). */
+const ENCERRADAS: readonly EtapaDaNegociacao[] = ['IMOVEL_ENTREGUE', 'CANCELADA']
 
 /** `RENDA` não é documento: a API a põe na lista porque a sinalização recusa sem ela (B09, "Declarar renda"). */
 const nomeDoQueFalta = (tipo: string) =>
@@ -166,6 +177,17 @@ export function NegociacaoDoCorretorConectada({
 	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
 	const semAviso = useCallback(() => setAviso(null), [])
 	const contratoAssinado = leitura.estado === 'pronta' && leitura.dados.etapa === 'CONTRATO_ASSINADO'
+	/** O "Adicionar etapa" (task 67): o POST relê a B08 antes de fechar o diálogo. */
+	const adicionarEtapa = useAdicionarEtapa(id, leitura.recarregar)
+	/**
+	 * Só o corretor, com a negociação viva e a API que já manda `anotacoes`: a de antes não tem a rota
+	 * de escrita. O diálogo aberto também some se a releitura deixar de oferecer a ação.
+	 */
+	const podeAnotar =
+		!somenteLeitura &&
+		leitura.estado === 'pronta' &&
+		Array.isArray(leitura.dados.anotacoes) &&
+		!ENCERRADAS.includes(leitura.dados.etapa)
 
 	useEffect(() => {
 		if (!abrirEntrega || leitura.estado !== 'pronta') return
@@ -322,11 +344,17 @@ export function NegociacaoDoCorretorConectada({
 	const agora = new Date()
 	const situacao = rotuloNoCabecalho(negociacao.situacao, SITUACAO_NEGOCIACAO[negociacao.situacao])
 
-	const passos: PassoLinhaDoTempo[] = jornada.map(p => ({
-		titulo: tituloDoPasso(p.passo),
-		detalhe: [p.em ? diaMes(p.em) : null, p.detalhe].filter(Boolean).join(' · ') || '—',
-		estado: p.estado,
-	}))
+	const passos: PassoLinhaDoTempo[] = comAnotacoes(
+		jornada.map(p => ({
+			passo: {
+				titulo: tituloDoPasso(p.passo),
+				detalhe: [p.em ? diaMes(p.em) : null, p.detalhe].filter(Boolean).join(' · ') || '—',
+				estado: p.estado,
+			},
+			em: p.em,
+		})),
+		leitura.dados.anotacoes,
+	)
 
 	const subtitulo = `${negociacao.cliente} · ${negociacao.unidade}`
 	const comMotivo = {
@@ -380,6 +408,21 @@ export function NegociacaoDoCorretorConectada({
 			<AvisarDesistencia
 				{...comMotivo}
 				aoConfirmar={() => enviar(`/negociacoes/${id}/aviso-de-desistencia`, { motivo: motivo.trim() })}
+			/>
+		) : adicionarEtapa.aberto && podeAnotar ? (
+			<DialogoDeAnotacao
+				subtitulo={subtitulo}
+				texto={adicionarEtapa.texto}
+				salvando={adicionarEtapa.salvando}
+				erro={adicionarEtapa.erro}
+				aoMudarTexto={adicionarEtapa.mudarTexto}
+				aoCancelar={adicionarEtapa.fechar}
+				aoSalvar={async texto => {
+					if (!(await adicionarEtapa.salvar(texto))) return
+					setAviso({ texto: ETAPA_ADICIONADA, chave: Date.now() })
+					// como as outras escritas da B08: a B16 relê o cliente (o Histórico conta o evento)
+					aoMudar?.()
+				}}
 			/>
 		) : aberto === 'entrega' ? (
 			<DialogoDeEntrega
@@ -488,12 +531,20 @@ export function NegociacaoDoCorretorConectada({
 						}
 					: undefined
 			}
-			erro={erroDaTela}
+			erro={erroDaTela ?? adicionarEtapa.erroForaDoDialogo}
 			dialogo={dialogo}
 			aviso={<AvisoFlutuante texto={aviso?.texto ?? null} chave={aviso?.chave} aoSumir={semAviso} />}
 			aoTrocarAba={setAba}
 			aoAnexar={irAnexar}
 			aoAtualizarEtapa={contratoAssinado && !somenteLeitura ? () => abrir('entrega') : undefined}
+			aoAdicionarEtapa={
+				podeAnotar
+					? () => {
+							setAberto(null)
+							adicionarEtapa.abrir()
+						}
+					: undefined
+			}
 			aoRegistrarEntrega={() => abrir('entrega')}
 			dicaDaEtapa={
 				leitura.dados.etapa === 'IMOVEL_ENTREGUE'

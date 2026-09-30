@@ -175,6 +175,9 @@ function secoes(d: DadosDoTitular): Secao[] {
 					par('Desde', quando(n.desde)),
 					par('Encerrada em', quando(n.encerradaEm)),
 					par('Motivo do encerramento', n.motivoEncerramento && porExtenso(n.motivoEncerramento)),
+					...n.anotacoes.map(a =>
+						juntar(`Anotação na linha do tempo por ${a.autor} em ${quando(a.em)}`, a.texto),
+					),
 				]),
 			),
 		},
