@@ -149,11 +149,12 @@ describe('CadastrarLeadPeloHub', () => {
 			}
 		})
 
-		it('na B02, o lead novo não fica com crédito pendente: o corretor o libera', async () => {
+		/** Review da #183: sem jornada não há o que liberar, e a B02 não oferece o botão. */
+		it('na B02, o lead novo não fica com crédito pendente nem com o que liberar', async () => {
 			await usecase.execute(pedido(), corretor)
 
 			const [naFila] = (await leadsDoCorretor(CORRETOR_ID)).leads
-			expect(naFila).toMatchObject({ estado: 'NOVO', motivoDoBloqueio: null, podeLiberar: true })
+			expect(naFila).toMatchObject({ estado: 'NOVO', motivoDoBloqueio: null, podeLiberar: false })
 		})
 	})
 
@@ -200,18 +201,22 @@ describe('CadastrarLeadPeloHub', () => {
 
 		const meus = await leadsDoCorretor(CORRETOR_ID)
 		expect(meus.leads.map(l => l.id)).toEqual([leadId])
-		expect(meus.leads[0]).toMatchObject({ cliente: 'Marcos Vieira', estado: 'NOVO', podeLiberar: true })
+		expect(meus.leads[0]).toMatchObject({ cliente: 'Marcos Vieira', estado: 'NOVO', podeLiberar: false })
 		expect(meus.contagem.NOVO).toBe(1)
 		expect((await leadsDoCorretor(OUTRO_CORRETOR)).leads).toHaveLength(0)
 	})
 
-	/** O lead do Hub segue o fluxo que já existe: liberar recupera o lead e não há jornada a destravar. */
-	it('segue o fluxo do lead: o corretor libera a continuação', async () => {
+	/**
+	 * Review da #183: desde a task 60 o lead vivo não segura a negociação, e o cliente do Hub não tem
+	 * jornada a destravar. Liberar não tem o que fazer, e diz isso; o lead segue na fila.
+	 */
+	it('liberar o lead do Hub responde que não há o que liberar, e o lead fica como estava', async () => {
 		const { leadId } = await usecase.execute(pedido(), corretor)
 
-		const { estado } = await liberar.execute({ id: leadId, motivo: 'Conversamos por telefone' }, corretor)
+		const erro = await erroDe(liberar.execute({ id: leadId, motivo: 'Conversamos por telefone' }, corretor))
 
-		expect(estado).toBe(EstadoLead.RECUPERADO)
+		expect((erro as BaseError).code).toBe('NADA_A_LIBERAR')
+		expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.NOVO)
 	})
 
 	it('deixa um evento de auditoria no cliente, sem CPF, nome, telefone nem e-mail', async () => {

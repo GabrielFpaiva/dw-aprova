@@ -5,7 +5,17 @@ import { mensagemDaLiberacao, mensagemDoContato } from './errosDoLead'
 const erro = (status: number, codigo: string | null) => new ErroDaApi(status, codigo)
 
 describe('hub · o texto do erro ao liberar um lead (B03)', () => {
-	it('lead sem jornada mantém o aviso ao Gerente', () => {
+	/**
+	 * Review da #183: desde a task 60 todo cliente nasce com lead, e o do app não tem jornada. A API nova
+	 * responde `NADA_A_LIBERAR`, e o texto não manda avisar o Gerente: não há nada errado com o dado.
+	 */
+	it('lead sem o que liberar diz isso, sem mandar avisar o Gerente', () => {
+		const texto = mensagemDaLiberacao(erro(409, 'NADA_A_LIBERAR'))
+		expect(texto).toBe('Este cliente não tem bloqueio a liberar. Atualize a página.')
+		expect(texto).not.toContain('Gerente')
+	})
+
+	it('lead sem jornada, da API de antes, mantém o aviso ao Gerente', () => {
 		expect(mensagemDaLiberacao(erro(409, 'JORNADA_NAO_ENCONTRADA'))).toBe(
 			'Este lead está sem jornada no app. Avise o Gerente antes de liberar.',
 		)
@@ -16,6 +26,7 @@ describe('hub · o texto do erro ao liberar um lead (B03)', () => {
 			[422, 'MOTIVO_OBRIGATORIO'],
 			[409, 'TRANSICAO_INVALIDA'],
 			[409, 'JORNADA_NAO_BLOQUEADA'],
+			[409, 'NADA_A_LIBERAR'],
 			[404, 'LEAD_NAO_ENCONTRADO'],
 		] as const) {
 			expect(mensagemDaLiberacao(erro(status, codigo))).not.toBe(

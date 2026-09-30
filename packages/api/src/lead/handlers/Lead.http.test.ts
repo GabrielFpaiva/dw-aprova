@@ -214,6 +214,23 @@ describe('lead · POST /leads/cadastro', () => {
 			body: { estado: 'RECUPERADO' },
 		})
 	})
+
+	/** Review da #183: sem jornada não há o que liberar. O código sai como 409 com o nome, e não 500. */
+	it('a liberação do lead de cliente sem jornada: 409 NADA_A_LIBERAR', async () => {
+		const { body } = await cadastrar(corretor, { cpf: '28671845095' })
+
+		usuarioAtual = corretor
+		const resposta = await app.request(`/leads/${(body as { leadId: string }).leadId}/liberacao`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ motivo: 'Cliente pediu para seguir' }),
+		})
+
+		expect({ status: resposta.status, body: await resposta.json() }).toEqual({
+			status: 409,
+			body: { error: 'NADA_A_LIBERAR' },
+		})
+	})
 })
 
 /**

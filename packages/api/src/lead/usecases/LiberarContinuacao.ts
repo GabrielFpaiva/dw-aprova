@@ -1,6 +1,4 @@
 import { escopoDe } from '@cliente/objects'
-// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { ClienteRepository } from '@cliente/repositories'
 import { EstadoJornada } from '@jornada/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
@@ -34,7 +32,8 @@ export const LiberarContinuacaoOutputSchema = z.object({
  *
  * Dois pontos de partida da jornada: o bloqueio do bureau (`BLOQUEADO_CORRETOR`, de antes da task 58)
  * e a jornada parada em `CPF_INFORMADO`. Desde a task 58 (o Serasa saiu do fluxo) nenhuma consulta
- * vai responder, então a segunda se libera sem esperar, com ou sem o teto de tentativas.
+ * vai responder, então a segunda se libera sem esperar, com ou sem o teto de tentativas. São os dois
+ * casos em que a B02 oferece o "Liberar" (`podeLiberar`); sem jornada, a resposta é `NADA_A_LIBERAR`.
  */
 @injectable()
 export class LiberarContinuacao extends Handler<
@@ -50,7 +49,6 @@ export class LiberarContinuacao extends Handler<
 	constructor(
 		private readonly leadRepository: LeadRepository,
 		private readonly jornadaRepository: JornadaRepository,
-		private readonly clienteRepository: ClienteRepository,
 	) {
 		super()
 	}
@@ -100,22 +98,14 @@ export class LiberarContinuacao extends Handler<
 				await this.jornadaRepository.save(jornada, transaction)
 			} else {
 				/**
-				 * Sem jornada, só é legítimo para o cliente do cadastro manual (A14, `origem = HUB`): ele
-				 * não passa pelo app, não há o que destravar, e recuperar é só o lead.
-				 *
-				 * Para o cliente do app é inconsistência de dados — o lead dele nasce de uma jornada
-				 * bloqueada, e jornada não é apagada. Gravar o lead assim mesmo parece gentil com o
-				 * corretor e é o pior dos dois: `RECUPERADO` é terminal, então aquele lead nunca mais
-				 * pode ser liberado e o cliente fica travado para sempre. Falhar mantém o lead no estado
-				 * anterior: alguém investiga, conserta o dado, e a operação é repetida.
+				 * Sem jornada não há o que liberar (review da #183). Desde a task 60 todo cliente nasce com lead
+				 * — o do app sem jornada (nenhuma rota a cria), o do cadastro manual idem — e o lead vivo não
+				 * segura mais a negociação (`exigirCreditoLiberado`). Liberar levaria o lead a `RECUPERADO`,
+				 * terminal, sem destravar nada, e o tiraria da fila do Gerente. A B02 não oferece o botão
+				 * (`podeLiberar`, na mesma régua); quem chega aqui assim mesmo leva a resposta de negócio, e
+				 * nada é gravado.
 				 */
-				const cliente = await this.clienteRepository.findById(clienteId, transaction)
-				if (cliente?.origem !== 'HUB') {
-					throw new BaseError<ApplicationErrors>('JORNADA_NAO_ENCONTRADA', {
-						leadId: lead.id.value,
-						clienteId: clienteId,
-					})
-				}
+				throw new BaseError<ApplicationErrors>('NADA_A_LIBERAR')
 			}
 
 			await this.leadRepository.save(lead, transaction)

@@ -183,6 +183,37 @@ test('a linha abre o cliente (A04)', async ({ page }) => {
 	await expect(page).toHaveURL(new RegExp(`/dwhub/clientes/${CLIENTE}$`))
 })
 
+/**
+ * Task 60: o lead da página de captura chega antes do CPF, sem cliente e sem corretor. A linha sai com o
+ * nome sem link e travessão no CPF e no corretor, e não leva a lugar nenhum.
+ */
+test('o lead da captura, sem cliente, sai com o nome sem link e "—" no CPF', async ({ page }) => {
+	await entrar(page, 'GERENTE')
+	const daCaptura = {
+		id: 'l4',
+		clienteId: null,
+		cliente: 'Carla da Captura',
+		cpf: null,
+		corretor: null,
+		motivoDoBloqueio: null,
+		esperandoDesdeEm: horasAtras(2),
+		estado: 'NOVO',
+		vencendoOPrazo: false,
+		origem: 'INSTAGRAM',
+	}
+	await fila(page, () => ({ ...FILA, leads: [...FILA.leads, daCaptura] }))
+	await page.goto('/dwhub/leads')
+	await expect(linhas(page)).toHaveCount(4)
+
+	const linha = linhas(page).filter({ hasText: 'Carla da Captura' })
+	await expect(linha).toContainText('—')
+	await expect(linha.getByRole('link')).toHaveCount(0)
+	await expect(linhas(page).filter({ hasText: 'Ana Paula Moreira' }).getByRole('link')).toHaveCount(1)
+
+	await linha.getByText('Carla da Captura').click()
+	await expect(page).toHaveURL(/\/dwhub\/leads$/)
+})
+
 test('a fila vazia diz que não há lead, e o corretor escolhido muda a frase', async ({ page }) => {
 	await entrar(page, 'GERENTE')
 	await fila(page, () => VAZIA)

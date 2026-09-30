@@ -173,6 +173,14 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   leitura que já filtrava: a B08 mostrava "Corrigido" no lugar de "Registrar contrato" num processo
   CONFORME, e marcá-lo avisaria "pronto para reenviar" de um processo encerrado. *Varredura do
   correspondente, 29/09.*
+- **Uma trava que some muda o que pode coexistir.** O avesso da recusa nova: ao remover um bloqueio
+  (o lead vivo segurava a negociação), procure toda leitura que contava com a exclusão mútua — filas,
+  contadores, botões. Com todo cliente nascendo com lead `NOVO` e negociando assim mesmo, o "Lead sem
+  contato" da fila do dia do corretor (que só olhava o estado do lead) nunca saía, contava no
+  "vencendo hoje" e levava à B02, onde a linha estava escondida pela negociação; e o "Liberar" da B02
+  seguia oferecido a quem não tinha o que liberar, e dava 409 com "Avise o Gerente". Filtre como a
+  lista de destino filtra, e ofereça a ação só onde o usecase tem o que fazer. *#183, fila do dia e
+  `podeLiberar`.*
 - **Caixa trocada num rótulo que tem sigla.** `toLowerCase()` no rótulo inteiro dá "rg e cpf", e
   baixar só a inicial dá "fGTS". Rótulo que começa por sigla fica como está; teste com um rótulo que
   é só sigla. *#173, `leituraDaAuditoria`.*

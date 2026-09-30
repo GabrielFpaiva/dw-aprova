@@ -64,6 +64,10 @@ fila, com a origem do primeiro, e responde igual: a resposta não conta de fora 
 Evento `capturar_lead` (`novo`, `origem`, `corretorOrigemId`), sem nome, telefone nem link; o autor é
 `SISTEMA` (a pessoa não tem identidade).
 
+O `telefone` perde o DDI (review da #183): o WhatsApp copiado do perfil vem como "+55 83 99876-5432", e o
+`TelefoneSchema` (10–11 dígitos) o recusava. Só na entrada da captura, e só o `55` na frente de 12 ou 13
+dígitos; com 10–11 dígitos o `55` da frente é o DDD do Rio Grande do Sul e o número fica como veio.
+
 ### A trava do lead vivo sai (decisão por conta própria)
 
 Com um lead para cada cliente, "lead vivo não negocia até a liberação" travaria toda negociação. O
@@ -71,6 +75,29 @@ Com um lead para cada cliente, "lead vivo não negocia até a liberação" trava
 sendo a saída pelo `LiberarContinuacao`. O `credito_pendente` da B16 e da B07 acompanha. Fica a outra
 metade da #151: cliente que já negocia não ganha lead (`AbrirLead`). A 62 pode trazer uma trava pela
 triagem (ex.: `NOME_SUJO`), se o Gabriel quiser.
+
+**O que contava com a trava** (review da #183). Lead vivo e negociação viva passam a coexistir, e as
+leituras que supunham o contrário mudaram:
+
+- **Fila do dia do corretor (B01).** O "Lead sem contato" só olhava o estado do lead: todo cliente novo
+  ficava nele para sempre, mesmo negociando, contava no "vencendo hoje" e levava à B02, onde a linha
+  estava escondida. Agora o item sai para quem tem negociação viva (a régua da B02 e da A02) e é só do
+  lead que a B02 resolve: o da captura ("Lead sem contato desde a captura"; captura é o lead com
+  `telefone` ou `link`, que só a captura grava) e o da jornada bloqueada antes da 58 ("Lead sem contato ·
+  bloqueado na simulação"). O cliente do app e do Hub com o lead de entrada `NOVO`/`CONTATO_PENDENTE`
+  volta ao "Cliente novo · registre o interesse ou abra a negociação", que leva ao cliente; o lead em
+  atendimento (`CONTATO_REALIZADO`, `EM_AVALIACAO`) segue fora dos dois, acompanhado na B02.
+- **"Liberar" na B02.** Só aparece (`podeLiberar`) com a jornada em `BLOQUEADO_CORRETOR` ou
+  `CPF_INFORMADO`, as duas que o `LiberarContinuacao` destrava. Sem jornada — o cliente do app, que
+  nenhuma rota dá jornada hoje, e o do Hub — não há o que liberar: a rota responde 409 `NADA_A_LIBERAR`
+  (antes: o do app dava 409 `JORNADA_NAO_ENCONTRADA` com "Avise o Gerente", e o do Hub ia a `RECUPERADO`,
+  terminal, sem destravar nada e saindo da fila do Gerente). A jornada que o app já tirou do crédito
+  continua liberando só o lead, pela corrida da #177. O lead em `EM_AVALIACAO` sem jornada fica sem botão
+  na B02: o próximo passo é abrir a negociação, e a linha sai; a triagem da 62 redesenha esses estados.
+- **O lead `NOVO` de quem teve a negociação cancelada** volta à A02 e à B02 (a régua é "sem negociação
+  viva"), com o "esperando desde" da última mudança do lead — possivelmente de antes da negociação, e
+  por isso já vencendo o prazo de contato. É o comportamento esperado da fila (o cliente voltou a
+  precisar de contato); a 62/63 decide se o cancelamento reinicia a espera.
 
 ### Fila do Gerente (`GET /hub/gerente/leads`)
 
@@ -92,7 +119,9 @@ com "—" no CPF.
 ## Como as tasks seguintes estendem
 
 - **61 (captura):** só site. Chama `POST /leads/captura`, deduz `origem` do `utm_source` e manda
-  `campanha`/`anuncio`/`link`/`corretor` da URL; depois abre o `wa.me`.
+  `campanha`/`anuncio`/`link`/`corretor` da URL; depois abre o `wa.me`. O WhatsApp pode ir com o DDI
+  (`+55 …`): a API o tira (ver `POST /leads/captura`). **Não vai à produção antes de o lead da captura
+  estar ao alcance dos pedidos do titular** (ver "Fica de fora", LGPD).
 - **62 (triagem):** colunas novas no `lead` (triagem, descrição, `triagem_delegada_a`); a fila do
   Gerente já traz o lead sem cliente. Falta ali o WhatsApp do lead da captura na linha, para o contato.
 - **63 (atribuição):** a tabela de envios aponta para `lead.id`. Aceitar precisa gravar o responsável:
@@ -110,13 +139,30 @@ com "—" no CPF.
   Gerente, e o Hub ainda não tem como dar um corretor a um cliente. A 60 não deve ir para produção
   sem a 63 (as duas vão no lote da `integracao/supertask-gerente`).
 - Estados novos do lead, o WhatsApp na linha da A02, a porta `leadgen` da Meta.
+- **LGPD: o lead da captura fora dos fluxos do titular (lacuna conhecida, review da #183).** Nome e
+  WhatsApp da página de captura são dado pessoal, e o lead sem cliente não é alcançado por nenhum fluxo
+  do titular: a busca do "Registrar pedido" (A15.1, `titularesParaPedido`) procura só em `cliente`, a
+  cópia (`DrizzleLeiturasDaCopia`) lê o lead por `cliente_id`, e o `PedidoDoTitular.clienteId` não é
+  anulável. Hoje nenhum lead assim existe: ele só nasce pela página da 61 (ou por quem chamar a rota).
+  Por isso é **pré-requisito duro da 61 em produção**: a 61 não vai ao ar antes de o lead da captura
+  ser alcançável pelos fluxos do titular — pelo vínculo lead↔cliente da 62/63, ou por uma busca pelo
+  telefone. A 60 não constrói esse fluxo.
 
 ## Migration
 
 `0050_lead_porta_de_entrada`: `ALTER` de `lead` (colunas anuláveis, FK, índice, índice único parcial,
 `CHECK`), `cliente_id` sem `NOT NULL`. Toda linha antiga cumpre os `CHECK`s; sem dado para converter.
-A API do lote lê as colunas novas em toda leitura de lead: sem a migration, a B02, a A02 e os cadastros
-dão 500. Vai na ordem, no fim do lote (`docs/migrations-pendentes.md`).
+A API do lote lê e grava as colunas novas em toda leitura e todo cadastro de lead: sem a migration, a B02,
+a A02 e os cadastros do Hub dão 500 — e **a primeira tela do app** também, porque o `IdentificarCliente`
+grava o lead do CPF novo com as colunas novas (review da #183).
+
+**Ordem: a 0050 vai antes de a API do lote subir** (pode ir adiantada, à mão, pelo pooler e com o ok do
+Gabriel; `docs/migrations-pendentes.md`). Ela é compatível com a API de antes: só colunas anuláveis e um
+`CHECK` que toda linha dela cumpre (a API de antes sempre grava `cliente_id`), e a A02 de antes faz
+`inner join` no cliente, então nem enxerga o lead sem cliente. A ordem inversa (API nova sem a 0050)
+derruba o app. Para poder ir adiantada, o SQL é idempotente (`ADD COLUMN IF NOT EXISTS`, índices
+`IF NOT EXISTS`, as constraints num `DO` que confere `pg_constraint`), como a 0047: o `migrate` do fim do
+lote a roda de novo sem efeito, e é aí que ela entra no journal. Não depende da 0046–0049.
 
 ## Pronto quando
 
@@ -128,3 +174,5 @@ dão 500. Vai na ordem, no fim do lote (`docs/migrations-pendentes.md`).
   trava; a jornada bloqueada, sim. `LeadsDoGerente` com o lead da captura.
 - Site: A02 com a linha sem cliente, textos do Gerente, título do evento novo; e2e `novo-lead` e
   `leads-do-gerente`.
+- Review da #183: a fila do dia sem o lead de quem negocia e com o cliente novo do app e do Hub; o
+  "Liberar" só com jornada a destravar (`NADA_A_LIBERAR` sem ela); o DDI tirado na captura.

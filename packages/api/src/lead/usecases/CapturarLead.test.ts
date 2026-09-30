@@ -106,11 +106,27 @@ describe('CapturarLead', () => {
 		expect([linhas[0]?.origem, linhas[0]?.nome]).toEqual([OrigemDoLead.INSTAGRAM, 'Carla Mendes'])
 	})
 
+	/**
+	 * Review da #183: o WhatsApp copiado do perfil vem com o DDI ("+55 83 99876-5432"), e o TelefoneSchema
+	 * (até 11 dígitos) o recusava. Só o 55 na frente de 12–13 dígitos é o DDI: 55 também é DDD (RS), e o
+	 * número de 10–11 dígitos que começa com 55 fica como veio.
+	 */
+	it('tira o DDI 55 do WhatsApp internacional, e não mexe no DDD 55', async () => {
+		for (const telefone of ['+55 83 99876-5432', '+55 (83) 3241-5432', '(55) 99876-5432', '(55) 3241-5432']) {
+			await usecase.execute(pedido({ telefone }), {})
+		}
+
+		const telefones = (await db.select().from(lead)).map(l => l.telefone).sort()
+		expect(telefones).toEqual(['5532415432', '55998765432', '8332415432', '83998765432'])
+	})
+
 	it('recusa pelo schema o que a página não manda: nome curto, telefone sem DDD, link que não é http', async () => {
 		for (const errado of [
 			{ nome: ' x ' },
 			{ nome: 'x'.repeat(121) },
 			{ telefone: '99876-543' },
+			// com o DDI, dígito a mais continua recusado
+			{ telefone: '+55 83 99876-54321' },
 			{ origem: 'TIKTOK' },
 			{ campanha: 'x'.repeat(121) },
 			{ link: 'javascript:alert(1)' },

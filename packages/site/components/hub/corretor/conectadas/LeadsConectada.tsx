@@ -158,7 +158,9 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 					escolhido && {
 						lead: `${escolhido.cliente} · CPF ${escolhido.cpf}`,
 						explicacao:
-							'O lead foi bloqueado na simulação. Liberar permite que ele siga o cadastro no app. A ação não precisa de aprovação, mas fica registrada na auditoria com o seu nome.',
+							// O "Liberar" só aparece com a jornada parada no app (bloqueada pelo bureau antes da task 58, ou
+							// no CPF): é o que ele destrava (review da #183).
+							'A jornada deste cliente está parada no app. Liberar permite que ele siga o cadastro. A ação não precisa de aprovação, mas fica registrada na auditoria com o seu nome.',
 						motivo,
 						registro: `Registro imutável · ${dataHora(agora)} · ${nome}`,
 						origem: rotuloDaOrigem(escolhido.origem),
