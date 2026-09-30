@@ -47,6 +47,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   linha de outro (o `encerrarConcorrentes`) e trava a sua primeiro fecha um deadlock com o vizinho;
   ali serialize pelo recurso comum (a unidade, o índice) e trave o seu depois, conferindo de novo.
   *#133, `AvancarInteresse`, `AgendarVisita` e `IniciarNegociacao`.*
+  O comentário que justifica a ordem ("a mesma do `CancelarNegociacao`") se confere no código do
+  vizinho citado: o `CancelarNegociacao` trava o processo antes da negociação, não o contrário, e o
+  argumento contra o deadlock era outro (o financeiro nunca trava o processo). Conte também a FK: o
+  `INSERT` na filha toma KEY SHARE na linha mãe. *#184, `carregarFinanceiro`.*
 - **Liberar mais do que o necessário.** Para abrir uma vaga, abandone um (o mais antigo), não todos
   os que estão no caminho: o outro envio ainda pode terminar, e o confirmar dele falharia. *#133,
   contracheque em `IniciarAnexo`.*
@@ -152,6 +156,9 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   mesmo leitor. E dois números da mesma coisa na mesma tela saem da mesma lista: a etapa
   "Documentos recebidos · 8 arquivos anexados" da C02 contava todo arquivo fora do `ENVIANDO`
   (devolvido já reenviado, upload abandonado) com a aba dizendo 7. *Task 54, B16, B08 e C02.*
+  "Todos" é a lista sem filtro, não a soma das abas: a A11 somava corretores, correspondentes,
+  gerentes e desativados, e o `FINANCEIRO`, que não tem aba, aparecia na lista sem contar. Conte o
+  mesmo conjunto que a lista lê (`count(*)` de `pessoas`). *#184, A11.*
 - **Consulta que admite o que o schema de saída recusa.** Filtro por exclusão (`situacao <>
   'ENVIANDO'`) deixa passar o estado novo (`ABANDONADO`), e o `outputSchema` do usecase, que só
   conhece três situações, derruba a tela inteira com `SAIDA_INVALIDA`. Filtre pela lista positiva
@@ -208,6 +215,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Lista nova ao lado da antiga.** Mudar o menu de um papel numa cópia (`dono/navbar.ts`) deixa
   quem lê a original (`AREAS_DO_DONO` do `Navbar.tsx`) com o menu velho: a B14 do Dono ficou sem
   Leads. Procure todo uso da constante e mude a fonte. *#157.*
+- **Papel novo numa lista que quer dizer outra coisa.** Pôr o papel em `PAPEIS_INTERNOS` dá a ele
+  tudo o que lê a lista como "equipe": o `vistoPeloApp` do estoque deixava o `FINANCEIRO`, que opera
+  só o módulo dele, ver empreendimento oculto e unidade indisponível. Procure todo uso da lista e
+  decida por uso. E toda leitura que junta "o que nasceu da negociação" à mão (o recorte do
+  `historico` em `DrizzleLeiturasDasAbas`) ganha a entidade nova. *#184, estoque e histórico da B08.*
 - **Regra da URL mais frouxa que o schema.** O id lido da URL passa por `z.uuid()` na API, que recusa
   versão fora de 1–8 e variante fora de 8–b; a regex 8-4-4-4-12 da tela mandava o id e a tela ia ao
   erro. Compare com a regex do zod instalado na API, como a `EMAIL_DA_API`. *#157.*
@@ -342,6 +354,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Botão que leva a um destino que não resolve.** O aviso diz "falta documento", o botão abre a
   B09, e a B09 não oferece anexar para aquela negociação. Leve o contexto (negociação, tipo) e
   garanta a ação no destino. *#103.*
+- **Etapa terminal nova precisa de saída.** Ao criar um estado que encerra um processo sem encerrar a
+  negociação, confira que a tela oferece recomeçar: o "nulo" que liberava a ação nunca volta, porque
+  a leitura segue trazendo o encerrado para mostrar o resultado (a B08 só sinalizava a documentação
+  com `financiamento === null`, e o processo não aprovado ficava nela para sempre). E confira que o
+  "próximo passo" não cai no caso genérico: o card da B16 dizia que o correspondente estava cuidando
+  de um processo encerrado. *#185, crédito não aprovado.*
 - **Tipo que sai da regra deixa a devolução órfã.** Quando um tipo deixa de ter vaga, a devolução em
   aberto dele perde a linha da B09, mas a fila do dia continua mandando corrigir (`findDevolvidosEmAberto`).
   Siga todo leitor do estado que a vaga mostrava. *#174, FGTS e certidões opcionais (`foraDasVagas`).*
@@ -376,6 +394,13 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Campo novo na resposta com o site à frente da API.** Vercel e Render sobem em momentos
   diferentes: a tela nova lê, por um tempo, a API de antes. Lista nova (as opções de um filtro) é
   lida com `?? []` (`opcoesDaLeitura`), ou a tela quebra inteira no `.map`. *Task 20.*
+- **Enum novo chega na cópia do titular e nos rótulos de todas as telas.** Valor novo de enum (etapa,
+  situação, resultado) passa por todo mapa de rótulo: o PDF da cópia do titular (`etapaDoProcesso`,
+  que devolve o valor cru), a A16, a A05, a G04. E lookup sem fallback quebra a tela antiga: com a API
+  à frente, `SITUACAO_NA_FILA[p.situacao].tom` é `undefined.tom` e a C01 cai inteira. Leia por uma
+  função com selo neutro (`situacaoNaFila`, `etapaBancaria`, `situacaoDaNegociacao`) e teste um valor
+  desconhecido; na API, um teste que percorre o enum inteiro. *#185, `CREDITO_NAO_APROVADO` e
+  `CANCELADO` crus no PDF da cópia.*
 - **Campo novo no pedido com o site à frente da API.** O contrário do item acima: o site manda um
   campo que a API de antes não conhece, o Zod dela descarta calado, e o cadastro sai "salvo" com o
   campo nulo. Campo novo que a tela exige vai numa PR do site depois da API no ar (ou com checagem de
@@ -539,6 +564,19 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
 - **Spec com config própria que a config padrão também pega.** `testDir: './e2e'` sem `testIgnore`
   roda no `test-e2e` do CI o spec que precisa de API e banco semeados. Confira com
   `playwright test --list`. *E2E do percurso.*
+- **`when` do journal fora de ordem entre migrations geradas em paralelo.** O drizzle só aplica
+  migration com `when` maior que o último `created_at` aplicado, e pula a do meio sem erro: a 0051
+  gerada antes da 0050 de outra branch sai com `when` menor, e o banco que já tem a 0050 nunca
+  recebe a 0051. Confira que o `when` é estritamente crescente na ordem do `_journal.json`, e que
+  dois snapshots não têm o mesmo `prevId` depois do merge (é colisão do `drizzle-kit generate`: o
+  próximo `generate` parte do snapshot errado). *#181, `0051_dados_do_corretor_no_convite`.*
+- **Script que monta o container à mão.** `scripts/seed-demo-correspondente.ts` lista os registries
+  um a um: o usecase que ganha dependência de outro domínio (o `RegistrarRetorno` pedindo o
+  `FinanceiroRepository`) quebra o script, e tarde: sem o registry, o tsyringe constrói a classe
+  abstrata do token e só a primeira chamada cai (`daNegociacao is not a function`). O script nem está
+  no `include` do `tsconfig`, e o `execute` não tipa pelo schema zod: um `tipo: 'EXIGENCIA'` fora do
+  `TipoRetorno` ficou lá até o zod recusar. Quem muda o construtor ou o input de um usecase procura
+  os scripts que o chamam (`grep -rl <Usecase> scripts`). *#184.*
 
 ## Responder na PR
 

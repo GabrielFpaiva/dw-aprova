@@ -12,7 +12,8 @@ export const HistoricoDaNegociacaoInputSchema = z.object({ id: z.uuid() })
 
 /**
  * Aba Histórico da negociação (B08): a auditoria da negociação e do que nasceu dela — interesse de
- * origem, visitas dele, processos, simulações, solicitações e documentos anexados sob ela.
+ * origem, visitas dele, processos, simulações, solicitações, documentos anexados sob ela e o
+ * financeiro (task 68).
  */
 @injectable()
 export class HistoricoDaNegociacao extends Handler<

@@ -27,27 +27,21 @@ export function useNovaSimulacao(): { abrir: () => void; dialogo: ReactNode } {
 	}
 }
 
-const [DOCUMENTOS, SIMULACAO] = ABAS_QUE_ACEITAM_SIMULACAO
+const [SIMULACAO] = ABAS_QUE_ACEITAM_SIMULACAO
 
 /**
- * Lê as duas abas da fila que aceitam simulação (documentos recebidos e em simulação), cada uma com o
- * seu limite de linhas, em vez da fila inteira: um processo parado há pouco não some da escolha por
- * estar depois da quinquagésima linha. O que ainda não couber é avisado no diálogo.
+ * Lê a aba da fila que aceita simulação (o crédito aprovado e a simulação, task 65), com o limite de
+ * linhas dela, em vez da fila inteira: um processo parado há pouco não some da escolha por estar
+ * depois da quinquagésima linha. O que ainda não couber é avisado no diálogo.
  */
 function NovaSimulacaoConectada({ aoFechar }: { aoFechar: () => void }) {
-	const documentos = useLeitura<FilaLida>(caminhoDaFila(DOCUMENTOS))
 	const simulacao = useLeitura<FilaLida>(caminhoDaFila(SIMULACAO))
 	const [escolhido, setEscolhido] = useState('')
 	const [indo, setIndo] = useState(false)
 
 	const lidas =
-		documentos.estado === 'pronta' && simulacao.estado === 'pronta'
-			? processosParaSimular([
-					{ aba: DOCUMENTOS, ...documentos.dados },
-					{ aba: SIMULACAO, ...simulacao.dados },
-				])
-			: null
-	const falhou = documentos.estado === 'erro' || simulacao.estado === 'erro'
+		simulacao.estado === 'pronta' ? processosParaSimular([{ aba: SIMULACAO, ...simulacao.dados }]) : null
+	const falhou = simulacao.estado === 'erro'
 	return (
 		<DialogoNovaSimulacao
 			opcoes={lidas?.opcoes ?? null}

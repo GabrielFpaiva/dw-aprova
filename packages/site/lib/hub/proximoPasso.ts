@@ -7,6 +7,8 @@ export interface LeituraParaProximoPasso {
 		processoId: string
 		etapa: string
 		inconformidade: { retornoId: string; texto: string } | null
+		/** A análise de crédito (task 65); a API de antes da task não manda. */
+		credito?: { resultado: string; condicao: string | null } | null
 	} | null
 	documentacaoQueFalta: readonly string[]
 	/**
@@ -26,6 +28,12 @@ export type ProximoPasso =
 	| { tipo: 'CORRIGIR'; processoId: string; retornoId: string; texto: string }
 	/** Um documento devolvido que não está no que falta para sinalizar: reanexar. */
 	| { tipo: 'REANEXAR'; texto: string }
+	/**
+	 * A análise de crédito recusou ou condicionou (task 65): o processo encerrou e a negociação não. O
+	 * corretor conversa com o cliente e segue pela negociação — trocar de unidade, cancelar ou sinalizar
+	 * a documentação de novo, que abre um processo novo (review da #185).
+	 */
+	| { tipo: 'CREDITO_NAO_APROVADO'; resultado: string | null; condicao: string | null }
 	| { tipo: 'ACEITAR_SIMULACAO'; processoId: string }
 	| { tipo: 'REGISTRAR_CONTRATO'; processoId: string }
 	/** Contrato assinado: falta o corretor confirmar a entrega (task 12 do backlog). */
@@ -52,6 +60,15 @@ export function proximoPasso(leitura: LeituraParaProximoPasso | null): ProximoPa
 			processoId: financiamento.processoId,
 			retornoId: financiamento.inconformidade.retornoId,
 			texto: financiamento.inconformidade.texto,
+		}
+	// O crédito não aprovado encerrou o processo (task 65): sem isto o card caía no "Com o correspondente",
+	// de um processo que ninguém mais cuida (review da #185). Vem antes do que falta anexar: é a conversa
+	// com o cliente que decide se um processo novo vale a pena.
+	if (financiamento?.etapa === 'CREDITO_NAO_APROVADO')
+		return {
+			tipo: 'CREDITO_NAO_APROVADO',
+			resultado: financiamento.credito?.resultado ?? null,
+			condicao: financiamento.credito?.condicao ?? null,
 		}
 	// A API põe `RENDA` na frente do que falta: sem ela, o card dizia "Faltam: RENDA" e o botão abria
 	// o anexo em vez do "Declarar renda" (anexo B, item 29). Só antes do contrato: a API conta o que

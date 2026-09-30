@@ -7,16 +7,37 @@ export enum Papel {
 	 * task 59 (migration 0048); ver `papelVigente`.
 	 */
 	GERENTE = 'GERENTE',
+	/**
+	 * Registra o pós-conformidade (prefeitura, nota, pagamento, encerramento) no módulo `financeiro`,
+	 * ao lado do Gerente (decisão 10 da supertask de 29/09, task 68). Opera só ali: não tem carteira,
+	 * negociação nem documento (`escopoDe`, `escopoDeNegociacoes`, `AcessoAoDocumento`). Ainda não
+	 * entra no convite nem na troca de papel (`PAPEIS_CONVIDAVEIS`).
+	 */
+	FINANCEIRO = 'FINANCEIRO',
 }
 
 /** Perfis que operam o Hub. O cliente só usa o app. */
-export const PAPEIS_INTERNOS = [Papel.CORRETOR, Papel.CORRESPONDENTE, Papel.GERENTE] as const
+export const PAPEIS_INTERNOS = [
+	Papel.CORRETOR,
+	Papel.CORRESPONDENTE,
+	Papel.GERENTE,
+	Papel.FINANCEIRO,
+] as const
 
 /**
  * Os papéis que o Hub aceita, como tipo. `Papel` inclui `CLIENTE`, que não opera o Hub —
  * então toda entrada e toda saída de equipe fala neste, e não naquele.
  */
 export type PapelInterno = (typeof PAPEIS_INTERNOS)[number]
+
+/**
+ * Os papéis que o Gerente dá a alguém: no convite (`ConvidarUsuario`) e na troca de papel
+ * (`EditarPermissoes`), que o Hub oferece com a mesma lista (`PAPEL_LEGIVEL` do site). O `FINANCEIRO`
+ * fica de fora até o Hub ter tela para ele (decisão 10: "não aparece no convite ainda"); quem já é
+ * `FINANCEIRO` entra, aparece na equipe e pode ser trocado para um destes.
+ */
+export const PAPEIS_CONVIDAVEIS = [Papel.CORRETOR, Papel.CORRESPONDENTE, Papel.GERENTE] as const
+export type PapelConvidavel = (typeof PAPEIS_CONVIDAVEIS)[number]
 
 /**
  * `valor in Papel` alcançaria o prototype: `'toString'` e `'constructor'` passariam por

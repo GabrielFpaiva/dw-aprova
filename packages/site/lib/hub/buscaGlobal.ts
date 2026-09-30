@@ -85,6 +85,8 @@ const GRUPOS_DO_PAPEL: Record<Papel, GrupoDaBusca['id'][]> = {
 	CORRETOR: ['clientes', 'negociacoes'],
 	CORRESPONDENTE: ['processos'],
 	GERENTE: ['clientes', 'negociacoes', 'processos'],
+	/** Nenhum: a busca da API não abre para o financeiro, que ainda não tem tela (task 68). */
+	FINANCEIRO: [],
 }
 
 const SITUACAO_DA_ETAPA: Record<EtapaDaNegociacao, SituacaoNegociacao> = {

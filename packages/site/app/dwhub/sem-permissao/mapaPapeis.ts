@@ -1,5 +1,5 @@
 /**
- * Mesmos 3 papéis internos de `packages/api/src/shared/auth/Papel.ts` (`PAPEIS_INTERNOS`),
+ * Mesmos papéis internos de `packages/api/src/shared/auth/Papel.ts` (`PAPEIS_INTERNOS`),
  * traduzidos para o texto que aparece na tela.
  *
  * Não importamos o enum do pacote `api` diretamente: `packages/site` não depende de
@@ -19,6 +19,14 @@ export const PAPEL_LEGIVEL: Record<string, string> = {
  */
 const NOMES_ANTIGOS: Record<string, string> = { DONO: 'GERENTE' }
 
+/**
+ * Os papéis internos que ainda não se dão pelo convite nem pela troca de papel (`PAPEIS_CONVIDAVEIS`
+ * da API): o `FINANCEIRO` (task 68, decisão 10 da supertask de 29/09). Têm nome na tela, fora de
+ * `PAPEL_LEGIVEL`, que é a lista do convite.
+ */
+const FORA_DO_CONVITE: Record<string, string> = { FINANCEIRO: 'Financeiro' }
+
 export function papelLegivel(papel: string): string {
-	return PAPEL_LEGIVEL[NOMES_ANTIGOS[papel] ?? papel] ?? papel
+	const vigente = NOMES_ANTIGOS[papel] ?? papel
+	return PAPEL_LEGIVEL[vigente] ?? FORA_DO_CONVITE[vigente] ?? papel
 }

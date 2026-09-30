@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { cliente } from '@shared/db/drizzle/schema'
+import { cliente, financeiro } from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
@@ -149,6 +149,34 @@ describe('hub · B08 abas da negociação: visitas e histórico, recortados na n
 				'iniciar_negociacao',
 				'agendar_visita',
 				'registrar_interesse',
+			])
+		})
+
+		/** Review da #184: o financeiro nasce da negociação (task 68), e os eventos dele são dela. */
+		it('os eventos do financeiro da negociação entram', async () => {
+			const { ana, n } = await semearAna()
+			const processo = await criarProcesso({ negociacaoId: n.id, abertoPor: CORRESPONDENTE_ID })
+			const financeiroId = randomUUID()
+			await db
+				.insert(financeiro)
+				.values({
+					id: financeiroId,
+					negociacaoId: n.id,
+					processoId: processo.id,
+					etapa: 'AGUARDANDO_PREFEITURA',
+				})
+			await criarEvento({
+				acao: 'registrar_pagamento_da_prefeitura',
+				entidade: 'financeiro',
+				entidadeId: financeiroId,
+				clienteId: ana.id,
+				em: em('26'),
+			})
+
+			const tela = await historico(n.id)
+
+			expect(tela.eventos.map(e => [e.acao, e.entidade])).toEqual([
+				['registrar_pagamento_da_prefeitura', 'financeiro'],
 			])
 		})
 	})

@@ -123,6 +123,7 @@ const ETAPA_DA_NEGOCIACAO: Record<string, string> = {
 
 const ETAPA_DO_PROCESSO: Record<string, string> = {
 	DOCUMENTOS_RECEBIDOS: 'Documentos recebidos',
+	ANALISE_CREDITO: 'Crédito aprovado',
 	SIMULACAO: 'Simulação',
 	DOCUMENTACAO_ENVIADA: 'Documentação enviada',
 	AGUARDANDO_ASSINATURA: 'Aguardando assinatura',
@@ -130,6 +131,7 @@ const ETAPA_DO_PROCESSO: Record<string, string> = {
 	INCONFORME: 'Não está em conformidade',
 	CONFORME: 'Em conformidade',
 	CANCELADO: 'Cancelado',
+	CREDITO_NAO_APROVADO: 'Crédito não aprovado',
 }
 
 /** A16 · Situação do titular: o que justifica uma recusa (negociação, processo, contrato). */

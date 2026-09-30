@@ -4,6 +4,12 @@
 `docs/superpowers/specs/2026-09-29-supertask-reuniao-corretor-correspondente.md`: um corretor e um
 correspondente levam um cliente do cadastro à entrega do imóvel, pelas telas, contra a API local.
 
+Além dos 15, o passo **8b** (task 65): a análise de crédito virou etapa do processo entre os
+documentos e a simulação, e a C02 só oferece "Cadastrar nova simulação" depois de o crédito ser
+aprovado. O correspondente registra "Aprovado · 30% do imóvel" pelo "Registrar análise de crédito"
+logo depois de aprovar os documentos (passo 8), e o passo 9 segue como antes. Entrou como 8b, e não
+renumerando, para os passos seguirem os da tabela da spec.
+
 ## Como rodar
 
 Postgres local na 5437, com um banco **local** já migrado. De dentro de `packages/site`:

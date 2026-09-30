@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'bun:test'
+import { EtapaProcesso } from '@financiamento/enums'
+import { etapaDoProcesso } from '@shared/notificacao/textos'
 import { erroDe } from '@test/support/erro'
 import type { DadosDoTitular } from '@titular/repositories/LeiturasDaCopia'
 import { unzipSync } from 'fflate'
@@ -117,6 +119,7 @@ function cheio(): DadosDoTitular {
 				etapa: 'EM_ANALISE',
 				protocolo: 'P-1',
 				desde: DIA,
+				credito: { resultado: 'APROVADO_25', condicao: null, em: DIA },
 				simulacoes: [
 					{
 						valorUnidade: '250000.00',
@@ -259,6 +262,50 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 		// O FGTS é documento do cliente, não valor da simulação (Gabriel, 23/09).
 		expect(corrido).not.toContain('FGTS de')
 		expect(texto.some(t => t.startsWith('Fora desta cópia'))).toBe(true)
+	})
+
+	/**
+	 * Review da #185: o processo encerrado pela análise de crédito saía como "Processo
+	 * CREDITO_NAO_APROVADO", sem o resultado; o cancelado, como "Processo CANCELADO".
+	 */
+	it('o processo diz a etapa por extenso e a análise de crédito, com a condição', async () => {
+		const processo = (etapa: string, credito: DadosDoTitular['financiamento'][number]['credito']) => ({
+			etapa,
+			protocolo: null,
+			desde: DIA,
+			credito,
+			simulacoes: [],
+			retornos: [],
+		})
+		const texto = corridoDe(
+			await textoDoPdf(
+				await montador.pdf(
+					{
+						...vazio(),
+						financiamento: [
+							processo('CREDITO_NAO_APROVADO', {
+								resultado: 'CONDICIONADO',
+								condicao: 'Entrada mínima de R$ 20 mil',
+								em: DIA,
+							}),
+							processo('CANCELADO', null),
+							processo('SIMULACAO', { resultado: 'APROVADO_30', condicao: null, em: DIA }),
+						],
+					},
+					DIA,
+				),
+			),
+		)
+		expect(texto).toContain('Processo com o crédito não aprovado')
+		expect(texto).toContain('Análise de crédito: Condicionado · Entrada mínima de R$ 20 mil')
+		expect(texto).toContain('Processo cancelado')
+		expect(texto).toContain('Análise de crédito: Aprovado, 30% do imóvel')
+		expect(texto).not.toMatch(/CREDITO_NAO_APROVADO|CANCELADO|CONDICIONADO|APROVADO_30/)
+	})
+
+	/** Toda etapa do enum tem texto: etapa nova sem rótulo chegaria crua ao PDF do titular. */
+	it('toda etapa do processo tem texto por extenso', () => {
+		for (const etapa of Object.values(EtapaProcesso)) expect(etapaDoProcesso(etapa)).not.toBe(etapa)
 	})
 })
 

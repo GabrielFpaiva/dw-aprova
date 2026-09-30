@@ -11,7 +11,7 @@ import { Seletor } from '../Seletor'
 import { Selo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
-import { ACAO_NA_FILA, type AcaoNaFila, SITUACAO_NA_FILA, type SituacaoNaFila } from './situacoes'
+import { type AcaoNaFila, acaoNaFila, type SituacaoNaFila, situacaoNaFila } from './situacoes'
 
 export interface ProcessoNaFilaDoCorrespondente {
 	id: string
@@ -165,16 +165,16 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 							p.unidade,
 							p.protocolo ?? '—',
 							p.paradoHa,
-							<Selo key="situacao" tom={SITUACAO_NA_FILA[p.situacao].tom}>
-								{SITUACAO_NA_FILA[p.situacao].rotulo}
+							<Selo key="situacao" tom={situacaoNaFila(p.situacao).tom}>
+								{situacaoNaFila(p.situacao).rotulo}
 							</Selo>,
 							p.href ? (
 								<Link key="acao" className="dwhub-link" data-slot="link" href={p.href}>
-									{ACAO_NA_FILA[p.acao]}
+									{acaoNaFila(p.acao)}
 								</Link>
 							) : (
 								<span key="acao" className="dwhub-link" data-slot="link">
-									{ACAO_NA_FILA[p.acao]}
+									{acaoNaFila(p.acao)}
 								</span>
 							),
 						],

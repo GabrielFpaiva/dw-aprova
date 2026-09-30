@@ -66,14 +66,20 @@ const unidadeView = {
 const gerente = [Papel.GERENTE] as const
 
 /**
+ * Quem vê o estoque inteiro, o oculto e a unidade indisponível: a equipe que vende. O FINANCEIRO fica
+ * de fora — opera só o módulo financeiro (task 68) — e vê como o app (review da #184).
+ */
+const EQUIPE_DO_ESTOQUE: readonly PapelInterno[] = PAPEIS_INTERNOS.filter(p => p !== Papel.FINANCEIRO)
+
+/**
  * Quem vê o estoque como o app: só o publicado e, dele, só a unidade disponível. É todo mundo que
- * não é da equipe do Hub — o app chega anônimo ou com o token de cliente (`clienteId`), sem
+ * não é da equipe do estoque — o app chega anônimo ou com o token de cliente (`clienteId`), sem
  * `usuario`. Antes o filtro olhava o papel CLIENTE, que ninguém tem, e "Ocultar do app" não ocultava
  * nada (anexo B, item 42).
  */
 function vistoPeloApp(ctx: ExecutionContext): boolean {
 	const papel = ctx.usuario?.papel
-	return !papel || !PAPEIS_INTERNOS.includes(papel as PapelInterno)
+	return !papel || !EQUIPE_DO_ESTOQUE.includes(papel as PapelInterno)
 }
 
 /**

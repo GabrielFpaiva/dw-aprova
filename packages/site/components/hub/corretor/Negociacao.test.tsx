@@ -71,6 +71,45 @@ describe('hub · B08 "Cadastrar simulação"', () => {
 	})
 })
 
+/**
+ * Review da #185: o crédito não aprovado encerra o processo, que segue no painel para o corretor ler o
+ * resultado. A sinalização tem de aparecer junto dele — é por ela que um processo novo nasce.
+ */
+describe('hub · B08 depois do crédito não aprovado', () => {
+	const naoAprovado = (extra: Partial<Props>): Props => {
+		const base = Padrao.args as Props
+		return {
+			...base,
+			financiamento: [{ rotulo: 'Análise de crédito', valor: 'Recusado · 28/09 · Rodrigo Caldas' }],
+			acoes: { ...base.acoes, sinalizarDocumentacao: 'ligado', aceitarSimulacao: false },
+			abaAtiva: 'FINANCIAMENTO',
+			...extra,
+		}
+	}
+	it('o resultado e a sinalização de um processo novo, juntos', () => {
+		const html = renderToStaticMarkup(<NegociacaoDoCorretor {...naoAprovado({})} />)
+		expect(html).toContain('Recusado · 28/09 · Rodrigo Caldas')
+		expect(html).toContain('Documentação anexada')
+		expect(html).toContain('processo novo')
+	})
+	it('com documento faltando, leva a anexar antes', () => {
+		const html = renderToStaticMarkup(
+			<NegociacaoDoCorretor {...naoAprovado({ documentosQueFaltam: ['Contracheque'] })} />,
+		)
+		expect(html).toContain('Recusado · 28/09 · Rodrigo Caldas')
+		expect(html).toContain('Anexar documentos')
+		expect(html).not.toContain('Documentação anexada')
+	})
+	it('sem a sinalização ligada (processo vivo), só o painel', () => {
+		const html = renderToStaticMarkup(
+			<NegociacaoDoCorretor
+				{...naoAprovado({ acoes: { ...(Padrao.args as Props).acoes, sinalizarDocumentacao: 'oculto' } })}
+			/>,
+		)
+		expect(html).not.toContain('Documentação anexada')
+	})
+})
+
 /** Hub sem admin, decisão 11: as abas Negociação e Financiamento do cliente na visão do Gerente (D05). */
 describe('hub · B08 embutida na visão do Gerente', () => {
 	const SEM_ACOES: Props['acoes'] = {

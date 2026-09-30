@@ -71,6 +71,11 @@ export interface DadosDoTitular {
 		etapa: string
 		protocolo: string | null
 		desde: Date
+		/**
+		 * A análise de crédito do processo (task 65): o resultado, a condição (só no condicionado) e
+		 * quando. Null antes dela e no processo aberto antes da task.
+		 */
+		credito: { resultado: string; condicao: string | null; em: Date } | null
 		/** Todos os valores que a simulação guarda (review do Codex no #67): em reais, como gravados. */
 		simulacoes: {
 			valorUnidade: string

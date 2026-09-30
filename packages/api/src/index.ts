@@ -17,6 +17,8 @@ import {
 	rotasInternas as rotasEstoqueInternas,
 } from '@estoque/handlers'
 import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
+import { rotasInternas as financeiroInterno } from '@financeiro/handlers'
+import { INSTANCE_REGISTRY as FINANCEIRO_REGISTRY } from '@financeiro/registry'
 import {
 	rotasExternas as financiamentoExterno,
 	rotasInternas as financiamentoInterno,
@@ -66,6 +68,7 @@ registerAll(container, SOLICITACAO_REGISTRY.real)
 registerAll(container, CONDUCAO_REGISTRY.real)
 registerAll(container, TITULAR_REGISTRY.real)
 registerAll(container, FINANCIAMENTO_REGISTRY.real)
+registerAll(container, FINANCEIRO_REGISTRY.real)
 registerAll(container, VISITA_REGISTRY.real)
 registerAll(container, HUB_REGISTRY.real)
 registerAll(container, NOTIFICACAO_REGISTRY.real)
@@ -96,6 +99,7 @@ const app = createApp(
 		conducaoInterno,
 		titularInterno,
 		financiamentoInterno,
+		financeiroInterno,
 		financiamentoExterno,
 		visitaInterno,
 		hubInterno,
