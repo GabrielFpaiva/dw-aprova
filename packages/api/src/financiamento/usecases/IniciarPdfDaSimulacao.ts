@@ -39,7 +39,11 @@ const Output = z.object({ chave: z.string(), url: z.string(), expiraEm: z.date()
 export class IniciarPdfDaSimulacao extends Handler<typeof Input, typeof Output> {
 	readonly name = 'iniciar_pdf_da_simulacao'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRESPONDENTE] as const
+	/**
+	 * O corretor simula na carteira dele, com as mesmas regras (task 66, decisão 8 da reunião de 29/09).
+	 * O alcance é o de `carregarProcesso`: fora dele, `PROCESSO_NAO_ENCONTRADO`, nunca 403.
+	 */
+	override readonly papeis = [Papel.CORRESPONDENTE, Papel.CORRETOR] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 	constructor(

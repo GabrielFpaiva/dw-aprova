@@ -18,6 +18,8 @@ const id = () => crypto.randomUUID()
 const correspondente = { usuario: { id: id(), email: 'c@dw.com', papel: Papel.CORRESPONDENTE } }
 const outroCorrespondente = { usuario: { id: id(), email: 'o@dw.com', papel: Papel.CORRESPONDENTE } }
 const corretor = { usuario: { id: id(), email: 'r@dw.com', papel: Papel.CORRETOR } }
+const outroCorretor = { usuario: { id: id(), email: 'x@dw.com', papel: Papel.CORRETOR } }
+const dono = { usuario: { id: id(), email: 'd@dw.com', papel: Papel.DONO } }
 const PDF = new TextEncoder().encode('%PDF-1.7\n… o PDF do simulador …')
 
 /**
@@ -78,9 +80,17 @@ describe('financiamento · o PDF da simulação', () => {
 			const [evento] = await eventosDe('iniciar_pdf_da_simulacao')
 			expect(evento).toMatchObject({ entidade: 'processo_caixa', entidadeId: processoId, dados: {} })
 		})
-		it('só o correspondente da negociação: o corretor não, e outro correspondente não acha o processo', async () => {
-			expect((await erroDe(iniciar(corretor))).message).toContain('NAO_AUTORIZADO')
+		/** Task 66 (decisão 8 da reunião de 29/09): o corretor simula na carteira dele. */
+		it('o correspondente e o corretor da negociação; outro de cada um não acha o processo, e o Dono não simula', async () => {
+			expect((await iniciar(corretor)).chave).toStartWith(`simulacao/${processoId}/`)
 			expect((await erroDe(iniciar(outroCorrespondente))).message).toContain('PROCESSO_NAO_ENCONTRADO')
+			expect((await erroDe(iniciar(outroCorretor))).message).toContain('PROCESSO_NAO_ENCONTRADO')
+			expect((await erroDe(iniciar(dono))).message).toContain('NAO_AUTORIZADO')
+		})
+		it('pelo corretor, o evento guarda o papel dele', async () => {
+			await iniciar(corretor)
+			const [evento] = await eventosDe('iniciar_pdf_da_simulacao')
+			expect(evento).toMatchObject({ autorId: corretor.usuario.id, autorPapel: Papel.CORRETOR })
 		})
 		it('processo encerrado não recebe simulação nova', async () => {
 			const p = await ps.findById(processoId)
@@ -155,11 +165,15 @@ describe('financiamento · o PDF da simulação', () => {
 			leitor.reconhece = false
 			expect((await erroDe(ler(chave))).message).toContain('PDF_NAO_RECONHECIDO')
 		})
-		it('só o correspondente da negociação lê', async () => {
-			const { chave } = await iniciar()
+		it('o correspondente e o corretor da negociação leem; os outros não acham o processo', async () => {
+			const { chave } = await iniciar(corretor)
 			subir(chave)
-			expect((await erroDe(ler(chave, corretor))).message).toContain('NAO_AUTORIZADO')
+			leitor.resultado = { campos: { valorUnidade: valores.valorUnidade }, naoEncontrados: [] }
+			expect((await ler(chave, corretor)).campos).toEqual({ valorUnidade: valores.valorUnidade })
 			expect((await erroDe(ler(chave, outroCorrespondente))).message).toContain('PROCESSO_NAO_ENCONTRADO')
+			expect((await erroDe(ler(chave, outroCorretor))).message).toContain('PROCESSO_NAO_ENCONTRADO')
+			expect((await erroDe(ler(chave, dono))).message).toContain('NAO_AUTORIZADO')
+			expect(leitor.lidos).toHaveLength(1)
 		})
 	})
 	describe('passo 5 · RegistrarSimulacao', () => {
@@ -215,6 +229,53 @@ describe('financiamento · o PDF da simulação', () => {
 		it('PDF que não subiu', async () => {
 			const { chave } = await iniciar()
 			expect((await erroDe(registrar({ pdf: chave }))).message).toContain('PDF_NAO_ENVIADO')
+		})
+
+		/** Task 66: as mesmas regras do correspondente, e o evento diz que foi o corretor. */
+		it('o corretor da negociação registra, com o papel dele no evento', async () => {
+			const { chave } = await iniciar(corretor)
+			subir(chave)
+			const { id: simulacaoId } = await registrar({ pdf: chave }, processoId, corretor)
+			expect((await ss.findById(simulacaoId))?.toProps()).toMatchObject({
+				processoId,
+				registradaPor: corretor.usuario.id,
+			})
+			expect((await ps.findById(processoId))?.etapa).toBe(EtapaProcesso.SIMULACAO)
+			const [evento] = await eventosDe('registrar_simulacao')
+			expect(evento).toMatchObject({
+				autorId: corretor.usuario.id,
+				autorPapel: Papel.CORRETOR,
+				dados: { etapa: 'SIMULACAO', comPdf: true },
+			})
+		})
+
+		it('outro corretor não acha o processo, e nada é gravado', async () => {
+			const chave = await subido()
+			expect((await erroDe(registrar({ pdf: chave }, processoId, outroCorretor))).message).toContain(
+				'PROCESSO_NAO_ENCONTRADO',
+			)
+			expect(await ss.listarDoProcesso(processoId)).toHaveLength(0)
+		})
+
+		it('o corretor também não simula depois do aceite', async () => {
+			await registrar({ pdf: await subido() })
+			const tardia = await subido()
+			const p = await ps.findById(processoId)
+			p!.registrarAceite()
+			await ps.salvar(p!)
+			expect((await erroDe(registrar({ pdf: tardia }, processoId, corretor))).message).toContain(
+				'TRANSICAO_DE_PROCESSO_INVALIDA',
+			)
+		})
+
+		it('negociação encerrada: o corretor não simula', async () => {
+			const chave = await subido()
+			const n = await ns.findById((await ps.findById(processoId))!.negociacaoId.value)
+			n!.cancelar('desistiu', 30)
+			await ns.save(n!)
+			expect((await erroDe(registrar({ pdf: chave }, processoId, corretor))).message).toContain(
+				'NEGOCIACAO_ENCERRADA',
+			)
 		})
 
 		it('o "Salvar" repetido com o mesmo arquivo não grava duas simulações', async () => {

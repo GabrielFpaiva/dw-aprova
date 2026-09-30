@@ -570,7 +570,9 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return semTelefone
 	}
 
-	private async negociacaoCompleta(id: string): Promise<Omit<NegociacaoDoCorretorLida, 'contagem'> | null> {
+	private async negociacaoCompleta(
+		id: string,
+	): Promise<Omit<NegociacaoDoCorretorLida, 'contagem' | 'acoes'> | null> {
 		const base = await this.cabecalhoDaNegociacao(id)
 		if (!base) return null
 		const { financiamento, pendencia } = await doCorretor.financiamentoEPendencia(id)
@@ -1001,7 +1003,15 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		if (!(await doCorretor.negociacaoEhDele(corretorId, id))) return null
 		const lida = await this.negociacaoCompleta(id)
 		if (!lida) return null
-		return { ...lida, contagem: await dasAbas.contagemDaNegociacao(id) }
+		return {
+			...lida,
+			contagem: await dasAbas.contagemDaNegociacao(id),
+			acoes: doCorretor.acoesDoCorretor(lida.etapa, lida.financiamento?.etapa ?? null),
+		}
+	}
+
+	simulacaoDoCorretor(id: string, corretorId: string) {
+		return doCorretor.simulacaoDoCorretor(id, corretorId)
 	}
 
 	async trilha(filtro: FiltroDaTrilha): Promise<TrilhaLida> {
