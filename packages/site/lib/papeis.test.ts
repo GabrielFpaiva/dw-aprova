@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'bun:test'
 import { PAPEL_LEGIVEL as DO_SEM_PERMISSAO } from '../app/dwhub/sem-permissao/mapaPapeis'
-import { PAPEL_LEGIVEL as DA_SIDEBAR, papelLegivel } from './papeis'
+import { PAPEL_LEGIVEL as DA_SIDEBAR, ehPapelConhecido, papelLegivel } from './papeis'
 
 describe('papéis na tela', () => {
-	it('o Dono tem nome, e os administradores não existem mais', () => {
-		expect(papelLegivel('DONO')).toBe('Dono')
-		expect(Object.keys(DA_SIDEBAR).sort()).toEqual(['CORRESPONDENTE', 'CORRETOR', 'DONO'])
+	it('o Gerente tem nome, e os administradores não existem mais', () => {
+		expect(papelLegivel('GERENTE')).toBe('Gerente')
+		expect(Object.keys(DA_SIDEBAR).sort()).toEqual(['CORRESPONDENTE', 'CORRETOR', 'GERENTE'])
+	})
+
+	/**
+	 * Task 59: o Dono virou Gerente, mas a trilha guarda o papel da época (`autor_papel = 'DONO'`), e o
+	 * papel antigo tem de sair com o nome de hoje. Fora da lista de papéis: o convite não oferece `DONO`.
+	 */
+	it('o DONO dos eventos antigos sai como Gerente, sem voltar à lista', () => {
+		expect(papelLegivel('DONO')).toBe('Gerente')
+		expect(ehPapelConhecido('DONO')).toBe(true)
+		expect(ehPapelConhecido('ADMIN_IMOVEIS')).toBe(false)
+		expect(Object.keys(DA_SIDEBAR)).not.toContain('DONO')
 	})
 
 	/** As duas cópias são congeladas de propósito (ver o comentário delas); têm de continuar iguais. */

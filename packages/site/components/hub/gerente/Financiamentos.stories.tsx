@@ -3,7 +3,7 @@ import { Calculator } from 'lucide-react'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { EstadoDaTela } from '../EstadoDaTela'
 import { Financiamentos } from './Financiamentos'
-import { NAVBAR_DO_DONO } from './navbar'
+import { NAVBAR_DO_GERENTE } from './navbar'
 
 const meta: Meta<typeof Financiamentos> = {
 	title: 'Hub/Admin/A07 Financiamentos',
@@ -92,5 +92,7 @@ export const Padrao: StoryObj<typeof Financiamentos> = {
 
 /** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
 export const Carregando = {
-	render: () => <EstadoDaTela forma={ESQUELETO_DA_TELA.A07} navbar={{ ...NAVBAR_DO_DONO, iniciais: 'GP' }} />,
+	render: () => (
+		<EstadoDaTela forma={ESQUELETO_DA_TELA.A07} navbar={{ ...NAVBAR_DO_GERENTE, iniciais: 'GP' }} />
+	),
 }

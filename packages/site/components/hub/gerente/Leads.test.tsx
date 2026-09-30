@@ -9,8 +9,8 @@ const { LeadsParaRecuperar } = await import('./Leads')
 const props = Padrao.args as ComponentProps<typeof LeadsParaRecuperar>
 const html = renderToStaticMarkup(<LeadsParaRecuperar {...props} />)
 
-/** Task 53: a fila de leads do Dono. */
-describe('hub · A02 leads do Dono', () => {
+/** Task 53: a fila de leads do Gerente. */
+describe('hub · A02 leads do Gerente', () => {
 	it('é só leitura: nem "Registrar", nem "Liberar", nem o botão verde (decisão 11)', () => {
 		expect(html).not.toContain('Registrar')
 		expect(html).not.toContain('Liberar')
@@ -28,7 +28,7 @@ describe('hub · A02 leads do Dono', () => {
 		expect(html).toContain('Camila Rocha')
 	})
 
-	it('o menu do Dono tem Leads, em destaque nesta tela', () => {
+	it('o menu do Gerente tem Leads, em destaque nesta tela', () => {
 		expect(html).toMatch(
 			/href="\/dwhub\/leads"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/dwhub\/leads"/,
 		)

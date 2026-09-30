@@ -10,7 +10,7 @@ const MUDOU = 'Este lead mudou de situação. Atualize a página.'
 const SAIU = 'Este lead não está mais na sua fila. Atualize a página.'
 
 const DA_LIBERACAO: Record<string, string> = {
-	JORNADA_NAO_ENCONTRADA: 'Este lead está sem jornada no app. Avise o Dono antes de liberar.',
+	JORNADA_NAO_ENCONTRADA: 'Este lead está sem jornada no app. Avise o Gerente antes de liberar.',
 	JORNADA_NAO_BLOQUEADA: 'A consulta deste CPF ainda não terminou. Tente de novo em alguns minutos.',
 	MOTIVO_OBRIGATORIO: 'Escreva o motivo da liberação.',
 	TRANSICAO_INVALIDA: MUDOU,

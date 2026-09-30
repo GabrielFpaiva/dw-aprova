@@ -42,7 +42,7 @@ const ICONE: Record<TipoDoResultado, LucideIcon> = {
 const ALCANCE: Record<Perfil['papel'], string | null> = {
 	CORRETOR: 'A busca olha só a sua carteira.',
 	CORRESPONDENTE: 'A busca olha só os processos atribuídos a você.',
-	DONO: null,
+	GERENTE: null,
 }
 
 const PLACEHOLDER = 'Buscar por nome ou CPF'

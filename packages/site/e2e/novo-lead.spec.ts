@@ -23,7 +23,7 @@ const responder = (route: Route, status: number, corpo: unknown) =>
 
 type RespostaDoCadastro = { status: number; corpo: unknown } | 'cair'
 
-async function montarApi(page: Page, papel: 'CORRETOR' | 'DONO' = 'CORRETOR') {
+async function montarApi(page: Page, papel: 'CORRETOR' | 'GERENTE' = 'CORRETOR') {
 	const estado = {
 		posts: [] as unknown[],
 		leiturasDaVisaoGeral: 0,
@@ -36,7 +36,7 @@ async function montarApi(page: Page, papel: 'CORRETOR' | 'DONO' = 'CORRETOR') {
 		const caminho = new URL(req.url()).pathname
 
 		if (caminho === '/equipe/me') return responder(route, 200, { id: 'e2e', nome: 'Marina Souza', papel })
-		if (caminho === '/hub/dono/visao-geral') {
+		if (caminho === '/hub/gerente/visao-geral') {
 			estado.leiturasDaVisaoGeral += 1
 			return responder(route, 200, {
 				equipe: { corretoresAtivos: 2, correspondentesAtivos: 1, convitesPendentes: 0 },
@@ -79,7 +79,7 @@ async function montarApi(page: Page, papel: 'CORRETOR' | 'DONO' = 'CORRETOR') {
 	return estado
 }
 
-async function entrarNaB01(page: Page, papel: 'CORRETOR' | 'DONO' = 'CORRETOR') {
+async function entrarNaB01(page: Page, papel: 'CORRETOR' | 'GERENTE' = 'CORRETOR') {
 	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
 	const api = await montarApi(page, papel)
 	await page.goto('/dwhub/login')
@@ -222,11 +222,15 @@ test.describe('B01 · Novo lead', () => {
 		const dialogo = await preencher(page, MARCOS)
 		await dialogo.getByRole('button', { name: 'Cadastrar lead' }).click()
 
-		await expect(dialogo.getByText('CPF já cadastrado fora da sua carteira. Fale com o Dono.')).toBeVisible()
+		await expect(
+			dialogo.getByText('CPF já cadastrado fora da sua carteira. Fale com o Gerente.'),
+		).toBeVisible()
 		await expect(dialogo.getByRole('button', { name: 'Abrir o cliente' })).toHaveCount(0)
 		// mudar o CPF tira o erro dele
 		await dialogo.getByLabel('CPF').fill('')
-		await expect(dialogo.getByText('CPF já cadastrado fora da sua carteira. Fale com o Dono.')).toBeHidden()
+		await expect(
+			dialogo.getByText('CPF já cadastrado fora da sua carteira. Fale com o Gerente.'),
+		).toBeHidden()
 	})
 
 	test('a API fora do ar: o diálogo fica aberto, com os dados, e diz que nada foi salvo', async ({
@@ -250,9 +254,9 @@ test.describe('B01 · Novo lead', () => {
 		expect(api.posts).toHaveLength(2)
 	})
 
-	/** Decisão de 30/09: o Dono também cadastra, e o lead vai para o corretor com menos clientes (B14). */
-	test('o Dono cadastra da visão geral dele, e o aviso diz para onde o lead foi', async ({ page }) => {
-		const api = await entrarNaB01(page, 'DONO')
+	/** Decisão de 30/09: o Gerente também cadastra, e o lead vai para o corretor com menos clientes (B14). */
+	test('o Gerente cadastra da visão geral dele, e o aviso diz para onde o lead foi', async ({ page }) => {
+		const api = await entrarNaB01(page, 'GERENTE')
 		await page.getByRole('button', { name: 'Novo lead' }).click()
 		const dialogo = await preencher(page, MARCOS)
 		await expect(dialogo.getByText('A pessoa vai para o corretor com menos clientes')).toBeVisible()
@@ -267,8 +271,8 @@ test.describe('B01 · Novo lead', () => {
 		).toBeVisible()
 	})
 
-	test('o Dono sem corretor ativo: o diálogo manda ativar um na Equipe', async ({ page }) => {
-		const api = await entrarNaB01(page, 'DONO')
+	test('o Gerente sem corretor ativo: o diálogo manda ativar um na Equipe', async ({ page }) => {
+		const api = await entrarNaB01(page, 'GERENTE')
 		api.resposta = { status: 409, corpo: { error: 'SEM_CORRETOR_ATIVO' } }
 		await page.getByRole('button', { name: 'Novo lead' }).click()
 		const dialogo = await preencher(page, MARCOS)
@@ -281,10 +285,10 @@ test.describe('B01 · Novo lead', () => {
 		).toBeVisible()
 	})
 
-	test('o Dono com CPF já cadastrado: sem falar em carteira, e com o caminho até o cliente', async ({
+	test('o Gerente com CPF já cadastrado: sem falar em carteira, e com o caminho até o cliente', async ({
 		page,
 	}) => {
-		const api = await entrarNaB01(page, 'DONO')
+		const api = await entrarNaB01(page, 'GERENTE')
 		api.resposta = { status: 409, corpo: { error: 'CLIENTE_JA_CADASTRADO', clienteId: CLIENTE_EXISTENTE } }
 		await page.getByRole('button', { name: 'Novo lead' }).click()
 		const dialogo = await preencher(page, MARCOS)

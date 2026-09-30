@@ -22,30 +22,30 @@ const base: Props = {
 const tela = (extra: Partial<Props>) => renderToStaticMarkup(<NovoCliente {...base} {...extra} />)
 
 /**
- * Anexo B, item 9: o Dono cadastrava lendo os textos do corretor. O cliente que ele cadastra vai para
+ * Anexo B, item 9: o Gerente cadastrava lendo os textos do corretor. O cliente que ele cadastra vai para
  * o corretor com menos clientes (`CadastrarCliente`), e o `AbrirLead` não é dele.
  */
-describe('hub · novo cliente pelo Dono', () => {
-	it('o formulário não promete a carteira do Dono nem o lead', () => {
-		const html = tela({ doDono: true })
+describe('hub · novo cliente pelo Gerente', () => {
+	it('o formulário não promete a carteira do Gerente nem o lead', () => {
+		const html = tela({ doGerente: true })
 		expect(html).not.toContain('sua carteira')
 		expect(html).not.toContain('Oferece abrir um lead')
 		expect(html).toContain('Vai para um corretor')
 	})
 
-	/** Review da #157: a B14 do Dono desenhava o menu dele sem a aba Leads da task 53. */
-	it('o menu do Dono tem Leads', () => {
-		expect(tela({ doDono: true })).toContain('href="/dwhub/leads"')
+	/** Review da #157: a B14 do Gerente desenhava o menu dele sem a aba Leads da task 53. */
+	it('o menu do Gerente tem Leads', () => {
+		expect(tela({ doGerente: true })).toContain('href="/dwhub/leads"')
 	})
 
 	it('criado, a nota diz para onde o cliente foi', () => {
-		const html = tela({ doDono: true, estado: { tipo: 'criado', credito: 'LIBERADO' } })
+		const html = tela({ doGerente: true, estado: { tipo: 'criado', credito: 'LIBERADO' } })
 		expect(html).not.toContain('sua carteira')
 		expect(html).toContain('carteira do corretor com menos clientes')
 	})
 
-	it('bloqueado, o lead abre na fila do corretor, não na do Dono', () => {
-		const html = tela({ doDono: true, estado: { tipo: 'criado', credito: 'BLOQUEADO' } })
+	it('bloqueado, o lead abre na fila do corretor, não na do Gerente', () => {
+		const html = tela({ doGerente: true, estado: { tipo: 'criado', credito: 'BLOQUEADO' } })
 		expect(html).not.toContain('na sua fila')
 		expect(html).toContain('fila do corretor')
 	})

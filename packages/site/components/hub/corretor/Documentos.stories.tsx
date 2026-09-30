@@ -71,7 +71,7 @@ export const Padrao: StoryObj<typeof DocumentosDoCliente> = {
 				nome: 'Certidão de nascimento',
 				detalhe: 'Negociação anterior encerrada em 02/08 · acesso expirou em 01/09',
 				situacao: 'SEM_ACESSO',
-				acao: 'Pedir acesso ao Dono',
+				acao: 'Pedir acesso ao Gerente',
 			},
 		],
 	},
@@ -231,11 +231,11 @@ export const Anexado: StoryObj<typeof DocumentosDoCliente> = {
 }
 
 /**
- * A aba Documentos do cliente na visão do Dono (D05): só leitura, decisão 11 do Hub sem admin. Sem
+ * A aba Documentos do cliente na visão do Gerente (D05): só leitura, decisão 11 do Hub sem admin. Sem
  * frame no pen: é a B09 embutida sem o que escreve, e a linha sem documento fica sem ação.
  */
-export const NaVisaoDoDono: StoryObj<typeof DocumentosDoCliente> = {
-	name: 'D05 · Aba Documentos do cliente (Dono, só leitura)',
+export const NaVisaoDoGerente: StoryObj<typeof DocumentosDoCliente> = {
+	name: 'D05 · Aba Documentos do cliente (Gerente, só leitura)',
 	args: {
 		...Padrao.args,
 		embutido: true,

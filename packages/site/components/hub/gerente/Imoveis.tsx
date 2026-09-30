@@ -173,7 +173,7 @@ export function Imoveis(props: ImoveisProps) {
 			</Painel>
 			<Painel
 				titulo="Unidades bloqueadas"
-				subtitulo="Fora do estoque por decisão do Dono"
+				subtitulo="Fora do estoque por decisão do Gerente"
 				acao={SEM_LISTA_DE_UNIDADES('Gerenciar')}
 				compacto
 			>

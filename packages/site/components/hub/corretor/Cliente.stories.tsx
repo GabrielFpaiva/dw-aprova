@@ -1,13 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { Handshake } from 'lucide-react'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { Cliente } from '../dono/Cliente'
-import { Padrao as A04 } from '../dono/Cliente.stories'
 import { EstadoDaTela } from '../EstadoDaTela'
 import { ETAPA_CLIENTE, rotuloNoCabecalho } from '../etapas'
+import { Cliente } from '../gerente/Cliente'
+import { Padrao as A04 } from '../gerente/Cliente.stories'
 import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
 
-/** A A04 vista pelo corretor: navbar dele, sem trocar corretor nem correspondente (é do Dono). */
+/** A A04 vista pelo corretor: navbar dele, sem trocar corretor nem correspondente (é do Gerente). */
 const meta: Meta<typeof Cliente> = {
 	title: 'Hub/Corretor/B16 Cliente',
 	component: Cliente,

@@ -1,12 +1,12 @@
-import { AREAS_DO_DONO } from '../Navbar'
+import { AREAS_DO_GERENTE } from '../Navbar'
 
 export { acaoNovoLead } from '../corretor/conectadas/navbar'
 
 /**
- * O menu do Dono, igual em toda tela que ele abre. O botão verde fica de fora, porque o Dono vê e não
+ * O menu do Gerente, igual em toda tela que ele abre. O botão verde fica de fora, porque o Gerente vê e não
  * opera, com uma exceção: o "Novo lead" da visão geral (decisão de 30/09, task 18), com o
  * `acaoNovoLead` daqui, que vai para o corretor com menos clientes, como a B14.
  */
-export const NAVBAR_DO_DONO = {
-	areas: AREAS_DO_DONO,
+export const NAVBAR_DO_GERENTE = {
+	areas: AREAS_DO_GERENTE,
 }

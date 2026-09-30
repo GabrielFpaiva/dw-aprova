@@ -102,14 +102,14 @@ export function corpoDoLead(v: ValoresDoLead) {
  */
 export function cpfRepetidoNoLead(
 	erro: unknown,
-	/** O Dono vê todos os clientes: o 409 dele sempre traz o id, e o texto não fala em carteira. */
-	doDono = false,
+	/** O Gerente vê todos os clientes: o 409 dele sempre traz o id, e o texto não fala em carteira. */
+	doGerente = false,
 ): { mensagem: string; clienteId?: string } | null {
 	if (!(erro instanceof ErroDaApi)) return null
 	const repetido = cpfRepetido(erro.codigo, erro.detalhes)
 	if (!repetido) return null
 	if (repetido.tipo === 'fora-da-carteira') return { mensagem: CPF_DE_OUTRA_CARTEIRA.mensagem }
-	const mensagem = doDono ? 'Esse CPF já é cliente.' : 'Esse CPF já é cliente da sua carteira.'
+	const mensagem = doGerente ? 'Esse CPF já é cliente.' : 'Esse CPF já é cliente da sua carteira.'
 	return repetido.tipo === 'na-carteira' ? { mensagem, clienteId: repetido.clienteId } : { mensagem }
 }
 
@@ -118,7 +118,7 @@ export function mensagemDoCadastroDeLead(erro: unknown): string {
 	return mensagemDaAcao(erro, e => {
 		const codigo = e instanceof ErroDaApi ? e.codigo : null
 		if (codigo === 'ENTRADA_INVALIDA') return 'A API recusou algum campo. Confira os dados e tente de novo.'
-		// só o Dono recebe: o lead dele vai para um corretor ativo
+		// só o Gerente recebe: o lead dele vai para um corretor ativo
 		if (codigo === 'SEM_CORRETOR_ATIVO')
 			return 'Não há corretor ativo para receber o lead. Ative um corretor na Equipe e tente de novo.'
 		return 'Não foi possível cadastrar o lead. Nada foi salvo — tente de novo.'
@@ -126,23 +126,23 @@ export function mensagemDoCadastroDeLead(erro: unknown): string {
 }
 
 /**
- * O aviso verde depois do cadastro, com o que a análise de crédito deu. O do Dono diz para onde o lead
+ * O aviso verde depois do cadastro, com o que a análise de crédito deu. O do Gerente diz para onde o lead
  * foi, como a B14 diz do cliente (sem o nome do corretor: a API não o devolve).
  */
-export function avisoDoLeadCadastrado(nome: string, doDono: boolean, credito: CreditoDoLead): string {
+export function avisoDoLeadCadastrado(nome: string, doGerente: boolean, credito: CreditoDoLead): string {
 	const lead = `Lead de ${nome.trim()} cadastrado`
-	const onde = doDono ? ' na carteira do corretor com menos clientes' : ''
+	const onde = doGerente ? ' na carteira do corretor com menos clientes' : ''
 	switch (credito) {
 		case 'LIBERADO':
-			return `${lead}${onde}, com o crédito aprovado${doDono ? '.' : ': já pode negociar.'}`
+			return `${lead}${onde}, com o crédito aprovado${doGerente ? '.' : ': já pode negociar.'}`
 		case 'BLOQUEADO':
-			return `${lead}${onde}, com o crédito reprovado${doDono ? '.' : '. Ele está em Meus leads.'}`
+			return `${lead}${onde}, com o crédito reprovado${doGerente ? '.' : '. Ele está em Meus leads.'}`
 		case 'PENDENTE':
-			return doDono
+			return doGerente
 				? `${lead}${onde}. A análise de crédito não respondeu: o corretor tenta de novo.`
 				: `${lead}. A análise de crédito não respondeu: tente de novo em Meus leads.`
 		default:
-			return doDono
+			return doGerente
 				? `${lead} e já na carteira do corretor com menos clientes.`
 				: `${lead}. Ele está em Meus leads.`
 	}

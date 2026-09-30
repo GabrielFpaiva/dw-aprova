@@ -4,16 +4,16 @@ import { UserPlus } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { caminhoComFiltros, casaComTexto, lerFiltro } from '@/lib/hub/filtrosNaUrl'
+import { duracaoDesde, esperaDesde } from '@/lib/hub/formatar'
 import {
 	destinosDaCarteira,
 	exigeDestino,
 	mensagemDoErroDaEquipe,
 	mensagemDoErroDoConvite,
 	pedeDestino,
-} from '@/lib/hub/dono'
-import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { caminhoComFiltros, casaComTexto, lerFiltro } from '@/lib/hub/filtrosNaUrl'
-import { duracaoDesde, esperaDesde } from '@/lib/hub/formatar'
+} from '@/lib/hub/gerente'
 import { pendente } from '@/lib/hub/pendencias'
 import { useAcao } from '@/lib/hub/useAcao'
 import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
@@ -24,7 +24,7 @@ import { EsmaeceAoRecarregar } from '../../TelaHub'
 import { ConvidarUsuario, ReenviarConvite, type ValoresDoConvite } from '../ConviteDaEquipe'
 import { ConfirmarDesativacao, DesativarCorretor } from '../DesativarCorretor'
 import { type AbaEquipe, Equipe } from '../Equipe'
-import { NAVBAR_DO_DONO } from '../navbar'
+import { NAVBAR_DO_GERENTE } from '../navbar'
 
 type AcaoDaEquipe = 'REDISTRIBUIR' | 'PERMISSOES' | 'DESATIVAR' | 'REATIVAR' | 'REENVIAR_CONVITE'
 type SituacaoPessoa = 'ATIVO' | 'SOBRECARREGADO' | 'DESATIVADO' | 'CONVITE_PENDENTE'
@@ -99,7 +99,7 @@ const ABAS_DA_EQUIPE: readonly AbaEquipe[] = [
 ]
 
 /**
- * A11 ligada à API, na visão do Dono (D03): a rota só abre para ele. Redistribuir e permissões
+ * A11 ligada à API, na visão do Gerente (D03): a rota só abre para ele. Redistribuir e permissões
  * pedem dados que o pen não desenha (papel novo, processos). Desativar corretor com carteira pede
  * o destino (D03.1); a recusa da API aparece no diálogo ou, fora dele, no aviso flutuante — antes,
  * ela sumia calada. "Convidar usuário" e "Reenviar convite" abrem os diálogos de convite; a linha
@@ -127,7 +127,7 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 	const [convite, setConvite] = useState<ValoresDoConvite | null>(null)
 	const [reenviando, setReenviando] = useState<EquipeLida['pessoas'][number] | null>(null)
 	const navbar = {
-		...NAVBAR_DO_DONO,
+		...NAVBAR_DO_GERENTE,
 		ativa: 'equipe' as const,
 		iniciais,
 		acao: { rotulo: 'Convidar usuário', icone: UserPlus },
@@ -241,7 +241,7 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 				return
 			}
 			setErroDoDialogo(mensagemDoErroDoConvite(e))
-			// Convidado por outra aba ou outro Dono: a linha que a mensagem manda usar ainda não está na lista.
+			// Convidado por outra aba ou outro Gerente: a linha que a mensagem manda usar ainda não está na lista.
 			if (e instanceof ErroDaApi && e.codigo === 'EMAIL_JA_CONVIDADO') leitura.recarregar()
 		} finally {
 			setEnviando(false)
@@ -266,7 +266,7 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 	return (
 		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<Equipe
-				doDono
+				doGerente
 				iniciais={iniciais}
 				corretores={{
 					valor: i.corretoresAtivos,

@@ -15,7 +15,7 @@ import { EstadoDaTela } from '../../EstadoDaTela'
 import type { EtapaCliente } from '../../etapas'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
 import { type AbaClientes, Clientes } from '../Clientes'
-import { NAVBAR_DO_DONO } from '../navbar'
+import { NAVBAR_DO_GERENTE } from '../navbar'
 
 /** O que `GET /hub/admin/clientes` devolve (CarteiraDeClientesOutputSchema, na API). */
 interface CarteiraLida {
@@ -38,7 +38,7 @@ interface CarteiraLida {
 const ABAS: readonly AbaClientes[] = ['EM_NEGOCIACAO', 'FINANCIAMENTO', 'CONTRATO_ASSINADO', 'SEM_NEGOCIACAO']
 
 /**
- * Para onde a linha leva. O Dono abre a A04; o correspondente, que não tem a A04, abre o processo
+ * Para onde a linha leva. O Gerente abre a A04; o correspondente, que não tem a A04, abre o processo
  * dele (C02). Cliente sem processo não leva a lugar nenhum para ele.
  */
 export function destinoDoCliente(
@@ -58,7 +58,7 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 	const correspondente = papel === 'CORRESPONDENTE'
 	const novaSimulacao = useNovaSimulacao()
 	/**
-	 * O Dono cadastra cliente desde 28/09 (B14 com o menu dele): o cliente vai para o corretor com
+	 * O Gerente cadastra cliente desde 28/09 (B14 com o menu dele): o cliente vai para o corretor com
 	 * menos clientes em atendimento.
 	 */
 	const navbarDoPapel = correspondente
@@ -71,7 +71,7 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 				},
 			}
 		: {
-				...NAVBAR_DO_DONO,
+				...NAVBAR_DO_GERENTE,
 				acao: {
 					rotulo: 'Novo cliente',
 					icone: UserPlus,

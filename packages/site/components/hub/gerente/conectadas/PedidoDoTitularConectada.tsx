@@ -197,7 +197,7 @@ function quemSeraAvisado(s: DetalheLido['titular']['situacao']): string {
 		s.correspondente ? `${s.correspondente} (correspondente)` : null,
 		s.corretor ? `${s.corretor} (corretor)` : null,
 	].filter((p): p is string => p !== null)
-	if (pessoas.length === 0) return 'O Dono será avisado: há negociação ativa. O aviso fica no histórico.'
+	if (pessoas.length === 0) return 'O Gerente será avisado: há negociação ativa. O aviso fica no histórico.'
 	const lista = listaPorExtenso(pessoas)
 	return `${lista} ${pessoas.length > 1 ? 'serão avisados' : 'será avisado'}: há negociação ativa. O aviso fica no histórico.`
 }
@@ -309,9 +309,9 @@ const CAMPO_POR_EXTENSO: Record<string, string> = {
 const PAPEL_AVISADO: Record<string, string> = {
 	CORRESPONDENTE: 'correspondente',
 	CORRETOR: 'corretor',
-	DONO: 'Dono',
+	GERENTE: 'Gerente',
 	/** O histórico guarda o papel da época: pedidos avisados antes da fase 2 dizem ADMIN_GERAL. */
-	ADMIN_GERAL: 'Dono',
+	ADMIN_GERAL: 'Gerente',
 }
 
 /** "Correspondente e corretor avisados", "Corretor avisado" — quem recebeu o aviso de fato. */

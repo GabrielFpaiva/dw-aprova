@@ -25,7 +25,7 @@ A config (`playwright.percurso.config.ts`) sobe três coisas e derruba as três 
 | 3202 | o Supabase de mentira (`packages/api/scripts/percurso/supabase-local.ts`), no mesmo processo da API |
 
 Antes da API, `packages/api/scripts/seed-percurso.ts` **apaga** as tabelas da bateria da API e semeia
-o ponto de partida: o corretor, o correspondente (o único disponível) e o dono de
+o ponto de partida: o corretor, o correspondente (o único disponível) e o gerente de
 `scripts/percurso/contas.ts`, e um empreendimento publicado com a unidade A · 101. Por isso só roda
 com `DATABASE_URL` em `localhost`/`127.0.0.1` (inclusive o `?host=` da query, que o `pg` usa) — o
 `.env` da raiz aponta para o remoto e nenhum dos dois scripts o lê. Se ele chegar pelo ambiente (o

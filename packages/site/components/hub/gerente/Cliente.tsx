@@ -13,7 +13,7 @@ import { AREAS_DO_CORRETOR } from '../Navbar'
 import { Painel } from '../Painel'
 import { Selo, type TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
-import { NAVBAR_DO_DONO } from './navbar'
+import { NAVBAR_DO_GERENTE } from './navbar'
 
 export type AbaCliente =
 	| 'RESUMO'
@@ -54,8 +54,8 @@ export interface ClienteProps {
 	 * cabeçalho, e não nas abas, para estar à mão em todas elas.
 	 */
 	telefoneParaContato?: string | null
-	/** A mesma tela vista pelo Dono (D05, m4HQL): só leitura, sem botão nem troca de responsável. */
-	doDono?: boolean
+	/** A mesma tela vista pelo Gerente (D05, m4HQL): só leitura, sem botão nem troca de responsável. */
+	doGerente?: boolean
 	aoTrocarAba?: (aba: AbaCliente) => void
 	aoTrocarCorretor?: () => void
 	aoAbrirNegociacao?: () => void
@@ -88,7 +88,7 @@ export interface ClienteProps {
 	}
 }
 
-/** A04 · Admin — cliente, jornada única (M6Ly8); B16 · Corretor (RAxNU); D05 · Dono (m4HQL). */
+/** A04 · Admin — cliente, jornada única (M6Ly8); B16 · Corretor (RAxNU); D05 · Gerente (m4HQL). */
 export function Cliente(props: ClienteProps) {
 	const { cliente } = props
 	// Secundário: a ação principal da tela é a do card "Próximo passo" (PR #112).
@@ -103,7 +103,7 @@ export function Cliente(props: ClienteProps) {
 				ativa: 'clientes',
 				iniciais: props.iniciaisUsuario,
 				...(props.doCorretor ? { areas: AREAS_DO_CORRETOR } : {}),
-				...(props.doDono ? NAVBAR_DO_DONO : {}),
+				...(props.doGerente ? NAVBAR_DO_GERENTE : {}),
 				// Sem verde na navbar: com próximo passo (corretor), a ação vive só no card do resumo (três
 				// botões iguais na mesma tela, teste de 28/09); sem ele, a "Nova ação" do pen não tem
 				// definição e saiu em 29/09 (A6).
@@ -116,12 +116,12 @@ export function Cliente(props: ClienteProps) {
 				selo={<Selo tom={cliente.etapa.tom}>{cliente.etapa.rotulo}</Selo>}
 			>
 				{props.doCorretor ? <BotaoWhatsApp telefone={props.telefoneParaContato ?? null} /> : null}
-				{props.doCorretor || props.doDono ? null : (
+				{props.doCorretor || props.doGerente ? null : (
 					<Botao variante="secundario" icone={UserRoundCog} aoClicar={props.aoTrocarCorretor}>
 						Trocar corretor
 					</Botao>
 				)}
-				{props.doDono || props.proximoPasso ? null : (
+				{props.doGerente || props.proximoPasso ? null : (
 					<Botao
 						variante="verde"
 						icone={Handshake}
@@ -179,7 +179,7 @@ export function Cliente(props: ClienteProps) {
 									<Painel titulo="Quem cuida" subtitulo="Time responsável por este cliente">
 										<ListaPessoas
 											pessoas={props.responsaveis}
-											trocavel={!props.doCorretor && !props.doDono}
+											trocavel={!props.doCorretor && !props.doGerente}
 										/>
 									</Painel>
 								)}

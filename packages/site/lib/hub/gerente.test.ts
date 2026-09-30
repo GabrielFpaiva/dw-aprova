@@ -11,9 +11,9 @@ import {
 	pedeDestino,
 	prazoDoPedido,
 	subtituloDaVisaoGeral,
-} from './dono'
+} from './gerente'
 
-describe('hub · prazo do pedido do titular (A15 e visão geral do Dono)', () => {
+describe('hub · prazo do pedido do titular (A15 e visão geral do Gerente)', () => {
 	it('pausado, sem prazo, vencido, urgente e folgado', () => {
 		expect(prazoDoPedido({ diasRestantes: 2, pausado: true })).toEqual({
 			prazo: 'pausado',
@@ -36,7 +36,7 @@ describe('hub · prazo do pedido do titular (A15 e visão geral do Dono)', () =>
 	})
 })
 
-describe('hub · subtítulo da visão geral do Dono', () => {
+describe('hub · subtítulo da visão geral do Gerente', () => {
 	it('conta o que espera por ele, no singular e no plural', () => {
 		expect(subtituloDaVisaoGeral(0)).toBe('Nada espera por você')
 		expect(subtituloDaVisaoGeral(1)).toBe('1 pedido espera por você')
@@ -60,7 +60,7 @@ describe('hub · destino da carteira ao desativar um corretor (A11)', () => {
 		pessoa('p', 'Paulo Nunes', 'CORRETOR', 'CONVITE_PENDENTE', 0),
 		pessoa('x', 'Xavier Lima', 'CORRETOR', 'DESATIVADO', 0),
 		pessoa('r', 'Rodrigo Caldas', 'CORRESPONDENTE', 'ATIVO', 23),
-		pessoa('s', 'Sérgio Prado', 'DONO', 'ATIVO', null),
+		pessoa('s', 'Sérgio Prado', 'GERENTE', 'ATIVO', null),
 		pessoa('t', 'Tânia Dias', 'CORRESPONDENTE', 'ATIVO', 0),
 	]
 
@@ -124,9 +124,13 @@ describe('hub · texto do erro das ações da equipe (A11)', () => {
 		)
 	})
 
-	it('o último Dono, a si mesmo e o erro desconhecido', () => {
+	it('o último Gerente, a si mesmo e o erro desconhecido', () => {
+		expect(mensagemDoErroDaEquipe(new ErroDaApi(409, 'ULTIMO_GERENTE'))).toBe(
+			'Este é o último Gerente ativo. Convide outro Gerente antes de desativá-lo.',
+		)
+		// Task 59: a API de antes da 0047 diz `ULTIMO_DONO` na janela do deploy.
 		expect(mensagemDoErroDaEquipe(new ErroDaApi(409, 'ULTIMO_DONO'))).toBe(
-			'Este é o último Dono ativo. Convide outro Dono antes de desativá-lo.',
+			'Este é o último Gerente ativo. Convide outro Gerente antes de desativá-lo.',
 		)
 		expect(mensagemDoErroDaEquipe(new ErroDaApi(422, 'NAO_PODE_DESATIVAR_A_SI_MESMO'))).toBe(
 			'Você não pode desativar o próprio acesso.',
@@ -144,7 +148,7 @@ describe('hub · a recusa que pede o destino da carteira (A11)', () => {
 	it('CARTEIRA_SEM_DESTINO pede o destino; as outras recusas, não', () => {
 		expect(pedeDestino(new ErroDaApi(422, 'CARTEIRA_SEM_DESTINO'))).toBe(true)
 		expect(pedeDestino(new ErroDaApi(422, 'DESTINO_INVALIDO'))).toBe(false)
-		expect(pedeDestino(new ErroDaApi(409, 'ULTIMO_DONO'))).toBe(false)
+		expect(pedeDestino(new ErroDaApi(409, 'ULTIMO_GERENTE'))).toBe(false)
 		expect(pedeDestino(new Error('rede'))).toBe(false)
 	})
 })

@@ -10,14 +10,14 @@ import { ListaDados } from '../ListaDados'
 import { Painel } from '../Painel'
 import { Selo } from '../Selo'
 import { TelaHub } from '../TelaHub'
-import { NAVBAR_DO_DONO } from './navbar'
+import { NAVBAR_DO_GERENTE } from './navbar'
 
 export interface NegociacaoProps {
 	iniciaisUsuario: string
 	negociacao: { titulo: string; iniciais: string; dados: string; situacao: SituacaoNegociacao }
 	etapas: PassoLinhaDoTempo[]
 	unidade: { href: string; dados: { rotulo: string; valor: string }[] }
-	/** O Dono só cancela em `CONTRATO_ASSINADO` (decisão 7a); nas outras etapas é do corretor. */
+	/** O Gerente só cancela em `CONTRATO_ASSINADO` (decisão 7a); nas outras etapas é do corretor. */
 	podeCancelar?: boolean
 	aoCancelar?: () => void
 	/** O diálogo de cancelamento e o aviso de erro, por cima da tela. */
@@ -35,14 +35,14 @@ export function tituloDaUnidade(situacao: SituacaoNegociacao): string {
 }
 
 /**
- * A06 · Negociação vista pelo Dono (D06, xU4S6; D06.1, R3Y4K): só leitura. Sem "Avançar etapa", que a
+ * A06 · Negociação vista pelo Gerente (D06, xU4S6; D06.1, R3Y4K): só leitura. Sem "Avançar etapa", que a
  * API recusa a ele, e "Cancelar negociação" só aparece quando `podeCancelar` (decisão 7a).
  */
 export function Negociacao(props: NegociacaoProps) {
 	const { negociacao } = props
 	const situacao = rotuloNoCabecalho(negociacao.situacao, SITUACAO_NEGOCIACAO[negociacao.situacao])
 	return (
-		<TelaHub navbar={{ ...NAVBAR_DO_DONO, ativa: 'clientes', iniciais: props.iniciaisUsuario }}>
+		<TelaHub navbar={{ ...NAVBAR_DO_GERENTE, ativa: 'clientes', iniciais: props.iniciaisUsuario }}>
 			<CabecalhoEntidade
 				iniciais={negociacao.iniciais}
 				nome={negociacao.titulo}

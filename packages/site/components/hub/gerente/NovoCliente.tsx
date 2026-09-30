@@ -22,7 +22,7 @@ import { Cabecalho } from '../Cabecalho'
 import { Campo } from '../Campo'
 import { CampoDeConfirmacao } from '../CampoDeConfirmacao'
 import { Colunas } from '../Colunas'
-import { AREAS_DO_CORRETOR, AREAS_DO_DONO } from '../Navbar'
+import { AREAS_DO_CORRETOR, AREAS_DO_GERENTE } from '../Navbar'
 import { Nota } from '../Nota'
 import { Painel } from '../Painel'
 import { Selo, type TomSelo } from '../Selo'
@@ -90,8 +90,8 @@ export type EstadoDoCadastro =
 export interface NovoClienteProps {
 	iniciais: string
 	perfilHref?: string
-	/** O Dono cadastra com o menu dele; o cliente vai para o corretor com menos clientes em atendimento. */
-	doDono?: boolean
+	/** O Gerente cadastra com o menu dele; o cliente vai para o corretor com menos clientes em atendimento. */
+	doGerente?: boolean
 	valores: ValoresDoCadastro
 	estado: EstadoDoCadastro
 	/** Uma falha que não é de campo (rede, servidor), embaixo dos botões. */
@@ -173,7 +173,7 @@ const AJUDA: Partial<Record<CampoDoCliente, string>> = {
 
 /**
  * B14 · Novo cliente (dKog9), com os estados da A14 (A14.1 a A14.6) e o B15 (TpWaq). O cliente que o
- * corretor cadastra nasce na carteira dele; o que o Dono cadastra (`doDono`) vai para o corretor com
+ * corretor cadastra nasce na carteira dele; o que o Gerente cadastra (`doGerente`) vai para o corretor com
  * menos clientes em atendimento. Em nenhum dos dois há responsável para escolher.
  */
 export function NovoCliente(props: NovoClienteProps) {
@@ -231,7 +231,7 @@ export function NovoCliente(props: NovoClienteProps) {
 				if (estado.credito === 'BLOQUEADO')
 					return (
 						<Nota tom="warn" icone={ShieldAlert}>
-							{props.doDono
+							{props.doGerente
 								? 'Cliente criado, mas a consulta de crédito bloqueou a continuação. O lead abriu na fila do corretor.'
 								: 'Cliente criado, mas a consulta de crédito bloqueou a continuação. O lead abriu na sua fila.'}
 						</Nota>
@@ -244,7 +244,7 @@ export function NovoCliente(props: NovoClienteProps) {
 					)
 				return (
 					<Nota tom="green" icone={CircleCheckBig}>
-						{props.doDono
+						{props.doGerente
 							? 'Cliente criado e já na carteira do corretor com menos clientes. O cadastro foi registrado na auditoria com o seu nome.'
 							: 'Cliente criado e já na sua carteira. O cadastro foi registrado na auditoria com o seu nome.'}
 					</Nota>
@@ -258,7 +258,7 @@ export function NovoCliente(props: NovoClienteProps) {
 			default:
 				return (
 					<Nota icone={ShieldCheck}>
-						{props.doDono
+						{props.doGerente
 							? 'O cadastro e o consentimento entram na auditoria com o seu nome. O cliente vai para um corretor.'
 							: 'O cadastro e o consentimento entram na auditoria com o seu nome. O cliente nasce na sua carteira.'}
 					</Nota>
@@ -319,8 +319,8 @@ export function NovoCliente(props: NovoClienteProps) {
 					estado.credito === 'BLOQUEADO'
 						? [
 								{
-									titulo: props.doDono ? 'Lead na fila do corretor' : 'Lead na sua fila',
-									detalhe: props.doDono
+									titulo: props.doGerente ? 'Lead na fila do corretor' : 'Lead na sua fila',
+									detalhe: props.doGerente
 										? 'A recuperação começa pelo corretor'
 										: 'A recuperação começa por você',
 									selo: ['warn', 'Aberto'],
@@ -328,7 +328,7 @@ export function NovoCliente(props: NovoClienteProps) {
 							]
 						: [
 								// Liberado ou sem resposta, o `AbrirLead` recusaria: só o cadastro sem consulta tem lead.
-								...(ofereceAbrirLead(estado.credito, props.doDono)
+								...(ofereceAbrirLead(estado.credito, props.doGerente)
 									? [
 											{
 												titulo: 'Abrir um lead',
@@ -339,8 +339,8 @@ export function NovoCliente(props: NovoClienteProps) {
 											} satisfies Passo,
 										]
 									: []),
-								// O funil é do corretor: o Dono vê para onde o cliente foi, não registra interesse.
-								props.doDono
+								// O funil é do corretor: o Gerente vê para onde o cliente foi, não registra interesse.
+								props.doGerente
 									? {
 											titulo: 'O corretor segue daqui',
 											detalhe: 'O cliente foi para a carteira do corretor com menos clientes',
@@ -394,9 +394,9 @@ export function NovoCliente(props: NovoClienteProps) {
 							detalhe: 'Se já existir, abre o cliente em vez de criar outro',
 							selo: ['info-neutro', 'Automático'],
 						},
-						// O cliente do Dono vai ao corretor com menos clientes (`CadastrarCliente`), e o
-						// `AbrirLead` é só do corretor: o Dono não lê a promessa de carteira nem de lead.
-						...(props.doDono
+						// O cliente do Gerente vai ao corretor com menos clientes (`CadastrarCliente`), e o
+						// `AbrirLead` é só do corretor: o Gerente não lê a promessa de carteira nem de lead.
+						...(props.doGerente
 							? [
 									{
 										titulo: 'Vai para um corretor',
@@ -431,7 +431,7 @@ export function NovoCliente(props: NovoClienteProps) {
 				ativa: 'clientes',
 				iniciais: props.iniciais,
 				perfilHref: props.perfilHref,
-				areas: props.doDono ? AREAS_DO_DONO : AREAS_DO_CORRETOR,
+				areas: props.doGerente ? AREAS_DO_GERENTE : AREAS_DO_CORRETOR,
 				acao: props.aoNovoCliente
 					? { rotulo: 'Novo cliente', icone: UserPlus, aoClicar: props.aoNovoCliente }
 					: {
@@ -447,7 +447,7 @@ export function NovoCliente(props: NovoClienteProps) {
 				subtitulo={
 					criado
 						? `${props.valores.nome} · cadastro feito agora`
-						: props.doDono
+						: props.doGerente
 							? 'Cadastro manual · vai para o corretor com menos clientes'
 							: 'Cadastro manual · Meus clientes · Corretor'
 				}

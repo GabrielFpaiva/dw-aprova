@@ -31,7 +31,7 @@ import { EstadoDaTela } from '../../EstadoDaTela'
 import { ETAPA_CLIENTE, type EtapaCliente, rotuloNoCabecalho } from '../../etapas'
 import { AvisoEmConstrucao } from '../../perfil/EmConstrucao'
 import { type AbaCliente, Cliente, type ClienteProps } from '../Cliente'
-import { NAVBAR_DO_DONO } from '../navbar'
+import { NAVBAR_DO_GERENTE } from '../navbar'
 import { HistoricoConectada, InteressesDoClienteConectada, VisitasConectada } from './AbasDeLeituraConectadas'
 import { NOME_DO_DOCUMENTO } from './documentos'
 import { type PassoDaJornada, TITULO_DO_PASSO } from './jornada'
@@ -79,11 +79,11 @@ const SITUACAO_DA_UNIDADE: Record<string, string> = {
 	RESERVADA: 'Reservada para este cliente',
 	VENDIDA: 'Vendida',
 	DISPONIVEL: 'Disponível',
-	BLOQUEADA: 'Bloqueada pelo Dono',
+	BLOQUEADA: 'Bloqueada pelo Gerente',
 }
 
 /**
- * A04 na visão do Dono (D05, só leitura) e B16 (corretor, só a carteira dele — a API recorta) ligadas à API. As abas
+ * A04 na visão do Gerente (D05, só leitura) e B16 (corretor, só a carteira dele — a API recorta) ligadas à API. As abas
  * além de "Resumo" não têm desenho nesta task: a tela mostra o resumo.
  */
 export function ClienteConectada({
@@ -142,7 +142,7 @@ export function ClienteConectada({
 		ativa: 'clientes' as const,
 		iniciais,
 		// Sem o verde da navbar, como na tela pronta: a ação do cliente fica no card do próximo passo.
-		...(doCorretor ? NAVBAR_DO_CORRETOR : NAVBAR_DO_DONO),
+		...(doCorretor ? NAVBAR_DO_CORRETOR : NAVBAR_DO_GERENTE),
 	}
 	if (leitura.estado !== 'pronta')
 		return (
@@ -331,7 +331,7 @@ export function ClienteConectada({
 			) : (
 				<p className="dwhub-estado">Este cliente ainda não tem negociação aberta.</p>
 			)
-		// O Dono vê as mesmas abas, só leitura (decisão 11 do Hub sem admin): a negociação pela A06 dele.
+		// O Gerente vê as mesmas abas, só leitura (decisão 11 do Hub sem admin): a negociação pela A06 dele.
 		if (!doCorretor && aba === 'DOCUMENTOS')
 			return <DocumentosConectada embutido somenteLeitura iniciais={iniciais} clienteId={id} />
 		if (!doCorretor && (aba === 'NEGOCIACAO' || aba === 'FINANCIAMENTO'))
@@ -355,7 +355,7 @@ export function ClienteConectada({
 		<Cliente
 			iniciaisUsuario={iniciais}
 			doCorretor={doCorretor}
-			doDono={!doCorretor}
+			doGerente={!doCorretor}
 			telefoneParaContato={cliente.telefoneParaContato}
 			// Quem inicia negociação é o corretor da carteira; o administrador não tem essa tela. Antes
 			// da unidade escolhida, ou com negociação viva, a B07 não teria o que confirmar.

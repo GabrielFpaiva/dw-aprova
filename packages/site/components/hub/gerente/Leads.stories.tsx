@@ -2,14 +2,14 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { EstadoDaTela } from '../EstadoDaTela'
 import { LeadsParaRecuperar, type LeadsParaRecuperarProps } from './Leads'
-import { NAVBAR_DO_DONO } from './navbar'
+import { NAVBAR_DO_GERENTE } from './navbar'
 
 /**
- * A02 do Dono (task 53). Sem `parameters.fidelity`: o nó lQNyh saiu do `dw-hub.pen` com o admin, e a
+ * A02 do Gerente (task 53). Sem `parameters.fidelity`: o nó lQNyh saiu do `dw-hub.pen` com o admin, e a
  * tela segue a última versão dele (`5727a11d`), lida à mão — ver a spec da task 53.
  */
 const meta: Meta<typeof LeadsParaRecuperar> = {
-	title: 'Hub/Dono/A02 Leads para recuperar',
+	title: 'Hub/Gerente/A02 Leads para recuperar',
 	component: LeadsParaRecuperar,
 	parameters: { layout: 'fullscreen' },
 }
@@ -158,7 +158,7 @@ export const Carregando = {
 	render: () => (
 		<EstadoDaTela
 			forma={ESQUELETO_DA_TELA.A02}
-			navbar={{ ...NAVBAR_DO_DONO, ativa: 'leads' as const, iniciais: 'GP' }}
+			navbar={{ ...NAVBAR_DO_GERENTE, ativa: 'leads' as const, iniciais: 'GP' }}
 		/>
 	),
 }
@@ -168,7 +168,7 @@ export const Erro = {
 	render: () => (
 		<EstadoDaTela
 			forma={ESQUELETO_DA_TELA.A02}
-			navbar={{ ...NAVBAR_DO_DONO, ativa: 'leads' as const, iniciais: 'GP' }}
+			navbar={{ ...NAVBAR_DO_GERENTE, ativa: 'leads' as const, iniciais: 'GP' }}
 			erro={new Error('Falha de rede')}
 		/>
 	),

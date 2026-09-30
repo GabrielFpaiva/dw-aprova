@@ -22,7 +22,7 @@ const REGRAS = [
 	},
 	{
 		icone: Repeat,
-		titulo: 'Só o Dono redistribui',
+		titulo: 'Só o Gerente redistribui',
 		detalhe: 'A troca fica registrada na auditoria',
 	},
 ]
@@ -133,7 +133,7 @@ export function Disponibilidade(props: DisponibilidadeProps) {
 						{props.maiorCarga ? (
 							<p className="dwhub-aviso-carga" role="note">
 								<TriangleAlert size={19} />
-								Você está com a maior carga da equipe. O Dono pode redistribuir parte dos processos.
+								Você está com a maior carga da equipe. O Gerente pode redistribuir parte dos processos.
 							</p>
 						) : null}
 					</>

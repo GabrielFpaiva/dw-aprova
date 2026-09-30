@@ -49,7 +49,7 @@ const ETAPAS: readonly AbaFinanciamentos[] = [
 
 /**
  * A07 ligada à API, na visão do correspondente: a API recorta nos processos dele (o "Ver todos" da
- * C01). É só dele desde a fase 2E; o Dono vê o processo dentro da negociação.
+ * C01). É só dele desde a fase 2E; o Gerente vê o processo dentro da negociação.
  */
 export function FinanciamentosConectada({ iniciais }: { iniciais: string }) {
 	const novaSimulacao = useNovaSimulacao()

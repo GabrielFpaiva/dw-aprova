@@ -1,5 +1,5 @@
 import { Mail, Send, User, UserPlus, Users } from 'lucide-react'
-import { conviteCompleto } from '@/lib/hub/dono'
+import { conviteCompleto } from '@/lib/hub/gerente'
 import { PAPEL_LEGIVEL } from '@/lib/papeis'
 import { Campo } from '../Campo'
 import { CampoDeEscolha } from '../CampoDeEscolha'

@@ -1,20 +1,20 @@
 'use client'
 
 import { useState } from 'react'
-import { CANAL_DO_PEDIDO, TIPO_DO_PEDIDO, type TipoDoPedido } from '@/components/hub/dono/rotulosDoPedido'
+import { CANAL_DO_PEDIDO, TIPO_DO_PEDIDO, type TipoDoPedido } from '@/components/hub/gerente/rotulosDoPedido'
 import { decidirSolicitacao } from '@/lib/hub/acoes'
 import { useLeitura } from '@/lib/hub/api'
-import { mensagemDoErroDaLiberacao, prazoDoPedido, subtituloDaVisaoGeral } from '@/lib/hub/dono'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { tempoDesde } from '@/lib/hub/formatar'
+import { mensagemDoErroDaLiberacao, prazoDoPedido, subtituloDaVisaoGeral } from '@/lib/hub/gerente'
 import { useAcao } from '@/lib/hub/useAcao'
 import { useNovoLead } from '../../corretor/conectadas/useNovoLead'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { AutorizarAcesso, RecusarAcesso } from '../DecisaoDeAcesso'
-import { acaoNovoLead, NAVBAR_DO_DONO } from '../navbar'
-import { VisaoGeralDono } from '../VisaoGeral'
+import { acaoNovoLead, NAVBAR_DO_GERENTE } from '../navbar'
+import { VisaoGeralGerente } from '../VisaoGeral'
 
-/** O que `GET /hub/dono/visao-geral` devolve (VisaoGeralDonoOutputSchema, na API). */
+/** O que `GET /hub/gerente/visao-geral` devolve (VisaoGeralGerenteOutputSchema, na API). */
 interface VisaoGeralLida {
 	equipe: { corretoresAtivos: number; correspondentesAtivos: number; convitesPendentes: number }
 	liberacoes: {
@@ -41,8 +41,8 @@ interface VisaoGeralLida {
  * D01 ligada à API. A tela continua sem saber de onde o dado vem — ver `VisaoGeral.tsx`. Liberar e
  * recusar o acesso ao documento vão para `/solicitacoes/:id/aprovar|recusar`, como a A01 antiga.
  */
-export function VisaoGeralDonoConectada({ iniciais }: { iniciais: string }) {
-	const leitura = useLeitura<VisaoGeralLida>('/hub/dono/visao-geral')
+export function VisaoGeralGerenteConectada({ iniciais }: { iniciais: string }) {
+	const leitura = useLeitura<VisaoGeralLida>('/hub/gerente/visao-geral')
 	const [erro, setErro] = useState<string | undefined>()
 	/** Autorizar duas vezes mandava duas aprovações (varredura de 28/09): uma decisão por vez. */
 	const andamento = useAcao(mensagemDoErroDaLiberacao)
@@ -60,7 +60,7 @@ export function VisaoGeralDonoConectada({ iniciais }: { iniciais: string }) {
 	const [erroDoDialogo, setErroDoDialogo] = useState<string | undefined>()
 	const novoLead = useNovoLead(leitura.recarregar, true)
 	const navbar = {
-		...NAVBAR_DO_DONO,
+		...NAVBAR_DO_GERENTE,
 		ativa: 'visao-geral' as const,
 		iniciais,
 		acao: acaoNovoLead(novoLead.abrir),
@@ -127,7 +127,7 @@ export function VisaoGeralDonoConectada({ iniciais }: { iniciais: string }) {
 
 	return (
 		<>
-			<VisaoGeralDono
+			<VisaoGeralGerente
 				iniciais={iniciais}
 				aoNovoLead={novoLead.abrir}
 				subtitulo={subtituloDaVisaoGeral(liberacoes.length + desistencias.length + pedidosDoTitular.length)}

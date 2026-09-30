@@ -43,7 +43,7 @@ const TEXTO = {
 /**
  * D03.1 · Desativar corretor com carteira (xjBPH) e D03.2, com a recusa da API (MPaej). Quando um
  * corretor sai, a carteira inteira muda de uma vez para o corretor escolhido (spec do Hub sem
- * admin, "Adotadas por padrão › Dono"). A casca é a dos diálogos da negociação: rodapé "Voltar" e a
+ * admin, "Adotadas por padrão › Gerente"). A casca é a dos diálogos da negociação: rodapé "Voltar" e a
  * ação destrutiva, que fica desabilitada até haver destino.
  */
 export function DesativarCorretor(props: DesativarCorretorProps) {

@@ -88,7 +88,7 @@ describe('novo lead · CPF já cadastrado', () => {
 	it('de outra carteira, ou de ninguém: a mensagem da B14, sem dado nenhum do cliente', () => {
 		const erro = new ErroDaApi(409, 'CLIENTE_FORA_DA_CARTEIRA', {})
 		expect(cpfRepetidoNoLead(erro)).toEqual({
-			mensagem: 'CPF já cadastrado fora da sua carteira. Fale com o Dono.',
+			mensagem: 'CPF já cadastrado fora da sua carteira. Fale com o Gerente.',
 		})
 	})
 
@@ -118,9 +118,9 @@ describe('novo lead · mensagens', () => {
 	})
 })
 
-/** Decisão de 30/09: o Dono também cadastra, e o lead vai para o corretor com menos clientes (como a B14). */
-describe('novo lead · pelo Dono', () => {
-	it('CPF repetido: o Dono vê todos os clientes, então não fala em carteira, e leva ao cliente', () => {
+/** Decisão de 30/09: o Gerente também cadastra, e o lead vai para o corretor com menos clientes (como a B14). */
+describe('novo lead · pelo Gerente', () => {
+	it('CPF repetido: o Gerente vê todos os clientes, então não fala em carteira, e leva ao cliente', () => {
 		const erro = new ErroDaApi(409, 'CLIENTE_JA_CADASTRADO', { clienteId: 'c-1' })
 		expect(cpfRepetidoNoLead(erro, true)).toEqual({ mensagem: 'Esse CPF já é cliente.', clienteId: 'c-1' })
 	})

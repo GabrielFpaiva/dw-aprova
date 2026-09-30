@@ -2,7 +2,7 @@
 
 import { useParams } from 'next/navigation'
 import { CadastrarSimulacaoConectada } from '@/components/hub/correspondente/conectadas/CadastrarSimulacaoConectada'
-import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
+import { ExigePapel } from '@/components/hub/gerente/conectadas/ExigePapel'
 
 export default function CadastrarSimulacaoPage() {
 	const { id } = useParams<{ id: string }>()

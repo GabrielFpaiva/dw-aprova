@@ -32,7 +32,11 @@ const CATEGORIAS = comTodos(
 )
 
 /** "Todos os perfis": os papéis de hoje. */
-export const PERFIS_DA_A12 = { DONO: 'Dono', CORRETOR: 'Corretor', CORRESPONDENTE: 'Correspondente' } as const
+export const PERFIS_DA_A12 = {
+	GERENTE: 'Gerente',
+	CORRETOR: 'Corretor',
+	CORRESPONDENTE: 'Correspondente',
+} as const
 export type PerfilDaA12 = keyof typeof PERFIS_DA_A12
 const PERFIS = comTodos(
 	'Todos os perfis',

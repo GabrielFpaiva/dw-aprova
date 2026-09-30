@@ -2,19 +2,19 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { DialogoDeNovoLead } from '../corretor/DialogoDeNovoLead'
 import { EstadoDaTela } from '../EstadoDaTela'
-import { ITENS_DO_DONO } from '../menuDoPerfil'
+import { ITENS_DO_GERENTE } from '../menuDoPerfil'
 import { AutorizarAcesso, RecusarAcesso } from './DecisaoDeAcesso'
-import { NAVBAR_DO_DONO } from './navbar'
-import { VisaoGeralDono } from './VisaoGeral'
+import { NAVBAR_DO_GERENTE } from './navbar'
+import { VisaoGeralGerente } from './VisaoGeral'
 
-const meta: Meta<typeof VisaoGeralDono> = {
-	title: 'Hub/Dono/D01 Visão geral',
-	component: VisaoGeralDono,
+const meta: Meta<typeof VisaoGeralGerente> = {
+	title: 'Hub/Gerente/D01 Visão geral',
+	component: VisaoGeralGerente,
 	parameters: { layout: 'fullscreen' },
 }
 export default meta
 
-export const Padrao: StoryObj<typeof VisaoGeralDono> = {
+export const Padrao: StoryObj<typeof VisaoGeralGerente> = {
 	parameters: { fidelity: { pen: 'GdHgq', kind: 'screens' } },
 	args: {
 		iniciais: 'GF',
@@ -76,7 +76,7 @@ export const Padrao: StoryObj<typeof VisaoGeralDono> = {
 }
 
 /** D01.1: nada esperando e equipe zerada — o estado vazio de cada bloco. */
-export const NadaEsperando: StoryObj<typeof VisaoGeralDono> = {
+export const NadaEsperando: StoryObj<typeof VisaoGeralGerente> = {
 	parameters: { fidelity: { pen: 'zJlsH', kind: 'screens' } },
 	args: {
 		iniciais: 'GF',
@@ -92,24 +92,26 @@ export const NadaEsperando: StoryObj<typeof VisaoGeralDono> = {
 	},
 }
 
-/** D02: o menu do perfil do Dono aberto — auditoria, configurações e pedidos do titular. */
-export const MenuDoPerfil: StoryObj<typeof VisaoGeralDono> = {
+/** D02: o menu do perfil do Gerente aberto — auditoria, configurações e pedidos do titular. */
+export const MenuDoPerfil: StoryObj<typeof VisaoGeralGerente> = {
 	parameters: { fidelity: { pen: 'Vnnm7', kind: 'screens' } },
-	args: { ...Padrao.args, menuDoPerfil: { itens: ITENS_DO_DONO, aberto: true } },
+	args: { ...Padrao.args, menuDoPerfil: { itens: ITENS_DO_GERENTE, aberto: true } },
 }
 
 /** A recusa da API ao liberar ou recusar um acesso, no aviso flutuante. O pen não desenha o aviso. */
-export const RecusaDaApi: StoryObj<typeof VisaoGeralDono> = {
+export const RecusaDaApi: StoryObj<typeof VisaoGeralGerente> = {
 	args: { ...Padrao.args, erro: 'Este pedido já foi decidido.' },
 }
 
 /** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
 export const Carregando = {
-	render: () => <EstadoDaTela forma={ESQUELETO_DA_TELA.A01} navbar={{ ...NAVBAR_DO_DONO, iniciais: 'GP' }} />,
+	render: () => (
+		<EstadoDaTela forma={ESQUELETO_DA_TELA.A01} navbar={{ ...NAVBAR_DO_GERENTE, iniciais: 'GP' }} />
+	),
 }
 
 /** Anexo B, P2 do N6: autorizar o acesso pergunta antes. Sem nó no pen. */
-export const AutorizarAcessoAberto: StoryObj<typeof VisaoGeralDono> = {
+export const AutorizarAcessoAberto: StoryObj<typeof VisaoGeralGerente> = {
 	name: 'D01 · Autorizar acesso',
 	args: {
 		...Padrao.args,
@@ -118,7 +120,7 @@ export const AutorizarAcessoAberto: StoryObj<typeof VisaoGeralDono> = {
 }
 
 /** Anexo B, P2 do N6: a recusa pede o motivo no diálogo, e não num `window.prompt`. Sem nó no pen. */
-export const RecusarAcessoSemMotivo: StoryObj<typeof VisaoGeralDono> = {
+export const RecusarAcessoSemMotivo: StoryObj<typeof VisaoGeralGerente> = {
 	name: 'D01 · Recusar acesso (sem motivo)',
 	args: {
 		...Padrao.args,
@@ -126,7 +128,7 @@ export const RecusarAcessoSemMotivo: StoryObj<typeof VisaoGeralDono> = {
 	},
 }
 
-export const RecusarAcessoRecusado: StoryObj<typeof VisaoGeralDono> = {
+export const RecusarAcessoRecusado: StoryObj<typeof VisaoGeralGerente> = {
 	name: 'D01 · Recusar acesso (recusado pela API)',
 	args: {
 		...Padrao.args,
@@ -142,16 +144,16 @@ export const RecusarAcessoRecusado: StoryObj<typeof VisaoGeralDono> = {
 }
 
 /**
- * O "Novo lead" do Dono (decisão de 30/09, task 18): o verde na navbar e o diálogo aberto. Sem nó no
+ * O "Novo lead" do Gerente (decisão de 30/09, task 18): o verde na navbar e o diálogo aberto. Sem nó no
  * pen, como o da B01: fora da régua.
  */
-export const NovoLead: StoryObj<typeof VisaoGeralDono> = {
+export const NovoLead: StoryObj<typeof VisaoGeralGerente> = {
 	args: { ...Padrao.args, aoNovoLead: () => {} },
 	render: args => (
 		<>
-			<VisaoGeralDono {...args} />
+			<VisaoGeralGerente {...args} />
 			<DialogoDeNovoLead
-				doDono
+				doGerente
 				valores={{
 					nome: 'Marcos Vieira',
 					cpf: '529.982.247-25',

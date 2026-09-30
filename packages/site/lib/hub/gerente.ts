@@ -1,9 +1,9 @@
 import { ErroDaApi } from './api'
 
-/** O pedido do titular fica urgente a 3 dias do prazo — o mesmo corte da visão geral do Dono. */
+/** O pedido do titular fica urgente a 3 dias do prazo — o mesmo corte da visão geral do Gerente. */
 const URGENTE_EM_DIAS = 3
 
-/** O prazo de um pedido do titular como a A15 e a visão geral do Dono escrevem. */
+/** O prazo de um pedido do titular como a A15 e a visão geral do Gerente escrevem. */
 export function prazoDoPedido(p: { diasRestantes: number | null; pausado: boolean }): {
 	prazo: string
 	tomDoPrazo?: 'urgente' | 'pausado'
@@ -84,8 +84,10 @@ export function mensagemDoErroDaEquipe(erro: unknown, destino?: string, papel = 
 			return 'Escolha quem recebe os processos antes de desativar.'
 		case 'DESTINO_INVALIDO':
 			return `${destino ?? `O ${quem} escolhido`} não é mais ${quem} ativo. Escolha outro ${quem}.`
+		case 'ULTIMO_GERENTE':
+		// O código da API de antes da 0047 (task 59), na janela em que o site sobe antes da API.
 		case 'ULTIMO_DONO':
-			return 'Este é o último Dono ativo. Convide outro Dono antes de desativá-lo.'
+			return 'Este é o último Gerente ativo. Convide outro Gerente antes de desativá-lo.'
 		case 'NAO_PODE_DESATIVAR_A_SI_MESMO':
 			return 'Você não pode desativar o próprio acesso.'
 		default:

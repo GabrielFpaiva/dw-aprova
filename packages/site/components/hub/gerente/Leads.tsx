@@ -1,6 +1,6 @@
 import { AlarmClock, PhoneCall, UserRoundCheck, Users, UsersRound } from 'lucide-react'
 import Link from 'next/link'
-import type { EstadoNaFilaDoDono } from '@/lib/hub/leadsDoDono'
+import type { EstadoNaFilaDoGerente } from '@/lib/hub/leadsDoGerente'
 import { Abas } from '../Abas'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
@@ -10,15 +10,15 @@ import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
-import { NAVBAR_DO_DONO } from './navbar'
+import { NAVBAR_DO_GERENTE } from './navbar'
 
-export type AbaDosLeads = 'TODOS' | EstadoNaFilaDoDono
+export type AbaDosLeads = 'TODOS' | EstadoNaFilaDoGerente
 
 /**
  * O selo de cada estado, como no pen (lQNyh). O "Contato pendente" dentro do prazo fica em `warn`: o
- * `danger` é do vencendo o prazo, que é o que o Dono precisa ver primeiro (task 53).
+ * `danger` é do vencendo o prazo, que é o que o Gerente precisa ver primeiro (task 53).
  */
-const ESTADO: Record<EstadoNaFilaDoDono, { rotulo: string; tom: TomSelo }> = {
+const ESTADO: Record<EstadoNaFilaDoGerente, { rotulo: string; tom: TomSelo }> = {
 	NOVO: { rotulo: 'Novo', tom: 'info' },
 	CONTATO_PENDENTE: { rotulo: 'Contato pendente', tom: 'warn' },
 	CONTATO_REALIZADO: { rotulo: 'Contato realizado', tom: 'warn' },
@@ -27,7 +27,7 @@ const ESTADO: Record<EstadoNaFilaDoDono, { rotulo: string; tom: TomSelo }> = {
 }
 
 /** As abas da A02, na ordem do pen. */
-const ABAS: EstadoNaFilaDoDono[] = [
+const ABAS: EstadoNaFilaDoGerente[] = [
 	'NOVO',
 	'CONTATO_PENDENTE',
 	'CONTATO_REALIZADO',
@@ -35,10 +35,10 @@ const ABAS: EstadoNaFilaDoDono[] = [
 	'RECUPERADO',
 ]
 
-export interface LeadNaFilaDoDono {
+export interface LeadNaFilaDoGerente {
 	id: string
 	nome: string
-	/** A A04 do cliente, que o Dono abre só para ver. */
+	/** A A04 do cliente, que o Gerente abre só para ver. */
 	href: string
 	/** Já mascarado: "•••.318.•••-••" */
 	cpf: string
@@ -48,7 +48,7 @@ export interface LeadNaFilaDoDono {
 	corretor: string
 	/** "2 d" */
 	espera: string
-	estado: EstadoNaFilaDoDono
+	estado: EstadoNaFilaDoGerente
 	/** Em contato pendente além do prazo da G05: vem no topo e com destaque. */
 	vencendoOPrazo: boolean
 	/** De onde veio, já com o rótulo ("Instagram"); o lead do app e o antigo não têm. */
@@ -71,7 +71,7 @@ export interface LeadsParaRecuperarProps {
 	subtituloDaFila: string
 	/** A frase da fila vazia, pelo recorte que a esvaziou. */
 	vazio: string
-	leads: LeadNaFilaDoDono[]
+	leads: LeadNaFilaDoGerente[]
 	aoTrocarAba?: (aba: AbaDosLeads) => void
 	/** Recebe o id do corretor; vazio é todos. */
 	aoFiltrarCorretor?: (id: string) => void
@@ -79,13 +79,13 @@ export interface LeadsParaRecuperarProps {
 }
 
 /**
- * A02 · Leads para recuperar, do Dono (lQNyh; task 53). A fila da imobiliária inteira, só leitura: sem
+ * A02 · Leads para recuperar, do Gerente (lQNyh; task 53). A fila da imobiliária inteira, só leitura: sem
  * "Registrar contato" nem "Liberar", que são do corretor na B02 (decisão 11). A linha abre o cliente.
  */
 export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 	const { contagem } = props
 	return (
-		<TelaHub navbar={{ ...NAVBAR_DO_DONO, ativa: 'leads', iniciais: props.iniciais }}>
+		<TelaHub navbar={{ ...NAVBAR_DO_GERENTE, ativa: 'leads', iniciais: props.iniciais }}>
 			<Cabecalho
 				titulo="Leads para recuperar"
 				subtitulo="Quem foi bloqueado na simulação e ainda pode virar cliente"

@@ -7,7 +7,7 @@ import { mockLoginComSucesso } from './helpers/supabase-mock'
  * O bug que originou estes testes: as telas do administrador e do correspondente usam a
  * `C · Navbar`, cujo controle de perfil era um `<button>` sem `onClick` — a seta prometia um
  * menu que não existia, e o único `signOut` de botão vivia na `PortaProvisoria`, que some
- * assim que o papel tem tela própria. Resultado: entrando como administrador (hoje `DONO`) ou
+ * assim que o papel tem tela própria. Resultado: entrando como administrador (hoje `GERENTE`) ou
  * `CORRESPONDENTE` não havia como encerrar a sessão sem limpar o `localStorage` na mão.
  *
  * `packages/api` não roda neste ambiente, então tanto `GET /equipe/me` (que decide qual tela a
@@ -18,11 +18,11 @@ import { mockLoginComSucesso } from './helpers/supabase-mock'
  * deste arquivo, que escondeu o `perfilRotulo` não chegando à C01.
  */
 
-const PERFIL_DONO = { id: 'admin-e2e', nome: 'Ana Lima', papel: 'DONO' }
+const PERFIL_GERENTE = { id: 'admin-e2e', nome: 'Ana Lima', papel: 'GERENTE' }
 const PERFIL_CORRESPONDENTE = { id: 'corresp-e2e', nome: 'Bruno Sales', papel: 'CORRESPONDENTE' }
 
-/** O que `GET /hub/dono/visao-geral` devolve (D01, fase 2D): a raiz do Hub do Dono. */
-const VISAO_GERAL_DONO = {
+/** O que `GET /hub/gerente/visao-geral` devolve (D01, fase 2D): a raiz do Hub do Gerente. */
+const VISAO_GERAL_GERENTE = {
 	equipe: { corretoresAtivos: 0, correspondentesAtivos: 0, convitesPendentes: 0 },
 	liberacoes: [],
 	desistencias: [],
@@ -45,14 +45,14 @@ function json(page: Page, caminho: string | RegExp, corpo: unknown) {
 	)
 }
 
-async function entrarNoHub(page: Page, perfil: typeof PERFIL_DONO) {
-	const dono = perfil.papel === 'DONO'
+async function entrarNoHub(page: Page, perfil: typeof PERFIL_GERENTE) {
+	const gerente = perfil.papel === 'GERENTE'
 	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
 	await json(page, '**/equipe/me', perfil)
 	await json(
 		page,
-		dono ? '**/hub/dono/visao-geral' : '**/hub/correspondente/visao-geral',
-		dono ? VISAO_GERAL_DONO : VISAO_GERAL_CORRESPONDENTE,
+		gerente ? '**/hub/gerente/visao-geral' : '**/hub/correspondente/visao-geral',
+		gerente ? VISAO_GERAL_GERENTE : VISAO_GERAL_CORRESPONDENTE,
 	)
 
 	await page.goto('/dwhub/login')
@@ -79,7 +79,7 @@ function temSessaoGravada(page: Page) {
 
 test.describe('Sair do Hub pelo menu de perfil', () => {
 	test('o menu começa fechado e abre no clique do avatar', async ({ page }) => {
-		await entrarNoHub(page, PERFIL_DONO)
+		await entrarNoHub(page, PERFIL_GERENTE)
 
 		const perfil = page.locator('[data-slot="perfil"]')
 		await expect(perfil).toHaveAttribute('aria-expanded', 'false')
@@ -92,7 +92,7 @@ test.describe('Sair do Hub pelo menu de perfil', () => {
 	})
 
 	test('Sair encerra a sessão e volta para o login', async ({ page }) => {
-		await entrarNoHub(page, PERFIL_DONO)
+		await entrarNoHub(page, PERFIL_GERENTE)
 		await mockLogout(page)
 		expect(await temSessaoGravada(page)).toBe(true)
 
@@ -109,7 +109,7 @@ test.describe('Sair do Hub pelo menu de perfil', () => {
 	 * acabou de sair, sem rodar nenhum `useEffect` que pudesse expulsar a pessoa.
 	 */
 	test('depois de sair, o Voltar não traz o Hub de volta', async ({ page }) => {
-		await entrarNoHub(page, PERFIL_DONO)
+		await entrarNoHub(page, PERFIL_GERENTE)
 		await mockLogout(page)
 
 		await page.locator('[data-slot="perfil"]').click()
@@ -122,7 +122,7 @@ test.describe('Sair do Hub pelo menu de perfil', () => {
 	})
 
 	test('Esc fecha o menu, devolve o foco ao avatar e não encerra a sessão', async ({ page }) => {
-		await entrarNoHub(page, PERFIL_DONO)
+		await entrarNoHub(page, PERFIL_GERENTE)
 
 		const perfil = page.locator('[data-slot="perfil"]')
 		await perfil.click()
@@ -137,7 +137,7 @@ test.describe('Sair do Hub pelo menu de perfil', () => {
 	})
 
 	test('um clique fora fecha o menu', async ({ page }) => {
-		await entrarNoHub(page, PERFIL_DONO)
+		await entrarNoHub(page, PERFIL_GERENTE)
 
 		await page.locator('[data-slot="perfil"]').click()
 		await expect(itemSair(page)).toBeVisible()
@@ -166,11 +166,11 @@ test.describe('Sair do Hub pelo menu de perfil', () => {
 		await expect(itemSair(page)).toBeVisible()
 	})
 
-	/** D02: o que não é tarefa do dia fica no menu do avatar do Dono, na ordem do pen. */
-	test('o Dono tem auditoria, configurações, pedidos do titular e alertas no menu, e o Sair', async ({
+	/** D02: o que não é tarefa do dia fica no menu do avatar do Gerente, na ordem do pen. */
+	test('o Gerente tem auditoria, configurações, pedidos do titular e alertas no menu, e o Sair', async ({
 		page,
 	}) => {
-		await entrarNoHub(page, PERFIL_DONO)
+		await entrarNoHub(page, PERFIL_GERENTE)
 
 		await page.locator('[data-slot="perfil"]').click()
 

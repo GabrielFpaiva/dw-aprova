@@ -14,7 +14,7 @@ describe('hub · D03 convidar usuário', () => {
 		expect(html).toContain('E-mail')
 		expect(html).toContain('>Corretor<')
 		expect(html).toContain('>Correspondente<')
-		expect(html).toContain('>Dono<')
+		expect(html).toContain('>Gerente<')
 		expect(html).not.toContain('Cliente')
 	})
 

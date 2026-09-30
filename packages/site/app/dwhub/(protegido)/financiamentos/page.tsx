@@ -1,10 +1,10 @@
 'use client'
 
 import { Suspense } from 'react'
-import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
-import { FinanciamentosConectada } from '@/components/hub/dono/conectadas/FinanciamentosConectada'
+import { ExigePapel } from '@/components/hub/gerente/conectadas/ExigePapel'
+import { FinanciamentosConectada } from '@/components/hub/gerente/conectadas/FinanciamentosConectada'
 
-/** A07 na visão do correspondente. O Dono não tem a fila: o processo aparece dentro da negociação. */
+/** A07 na visão do correspondente. O Gerente não tem a fila: o processo aparece dentro da negociação. */
 export default function FinanciamentosPage() {
 	return (
 		// a aba e a busca moram na URL (`useSearchParams`)

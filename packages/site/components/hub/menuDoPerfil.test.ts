@@ -2,8 +2,8 @@ import { describe, expect, it } from 'bun:test'
 import { itensDoMenuDePerfil } from './menuDoPerfil'
 
 describe('hub · menu do perfil por papel', () => {
-	it('o Dono chega à auditoria, às configurações e aos pedidos do titular pelo avatar (D02)', () => {
-		expect(itensDoMenuDePerfil('DONO').map(i => [i.rotulo, i.href])).toEqual([
+	it('o Gerente chega à auditoria, às configurações e aos pedidos do titular pelo avatar (D02)', () => {
+		expect(itensDoMenuDePerfil('GERENTE').map(i => [i.rotulo, i.href])).toEqual([
 			['Auditoria', '/dwhub/auditoria'],
 			['Configurações', '/dwhub/regras'],
 			['Pedidos do titular', '/dwhub/pedidos-do-titular'],

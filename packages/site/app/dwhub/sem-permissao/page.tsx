@@ -19,16 +19,16 @@ import { papelLegivel } from './mapaPapeis'
  * Nenhuma outra tela ainda redireciona para cá com parâmetros — isso é trabalho da task 12
  * (guards de rota). O formato escolhido aqui, para quem for implementar esses guards:
  *
- *   /dwhub/sem-permissao?pagina=Clientes&exigido=DONO
+ *   /dwhub/sem-permissao?pagina=Clientes&exigido=GERENTE
  *
  * - `pagina` (opcional): nome legível, em português, da área que o usuário tentou abrir —
  *   o mesmo texto que aparece num item de menu (“Clientes”, “Financiamento”, “Estoque”…).
  *   Ausente → o subtítulo cai para "esta área", sem citar nenhuma página específica.
  * - `exigido` (opcional): o papel exigido pela rota negada, como o enum `PapelInterno` do
- *   backend (`CORRETOR` | `CORRESPONDENTE` | `DONO`). Não é usado no
+ *   backend (`CORRETOR` | `CORRESPONDENTE` | `GERENTE`). Não é usado no
  *   texto hoje (o subtítulo fala do papel do usuário, não do papel exigido), mas fica no
  *   contrato porque o guard de rota já sabe esse valor no momento do redirect, e telas
- *   futuras (ex.: mensagem "peça ao Dono") podem querer.
+ *   futuras (ex.: mensagem "peça ao Gerente") podem querer.
  *
  * ## Como o perfil real é obtido
  *
@@ -51,12 +51,12 @@ import { papelLegivel } from './mapaPapeis'
  * tabela, não há como confirmar daqui — por isso o aviso fala da política em geral
  * ("tentativas ficam registradas"), nunca afirma que ESTA tentativa específica foi
  * registrada. `agora`/`pagina` são só o contexto da própria URL, não uma consulta à
- * auditoria. E não diz que o Dono vê as tentativas: nenhuma tela lê `acesso_negado` hoje.
+ * auditoria. E não diz que o Gerente vê as tentativas: nenhuma tela lê `acesso_negado` hoje.
  *
- * ## Sem "Pedir acesso ao Dono"
+ * ## Sem "Pedir acesso ao Gerente"
  *
  * O botão era um `mailto:` para um endereço que ninguém confirmou existir (anexo B, item 51), e a
- * API não tem pedido de acesso. O aviso diz para falar com o Dono, sem prometer um canal.
+ * API não tem pedido de acesso. O aviso diz para falar com o Gerente, sem prometer um canal.
  */
 function SemPermissaoConteudo() {
 	const searchParams = useSearchParams()
@@ -140,7 +140,7 @@ function SemPermissaoConteudo() {
 						<strong>Tentativas de acesso ficam registradas</strong>
 						<p>
 							Os acessos que o Hub recusa ficam registrados com o seu usuário. Se o seu trabalho pede esta
-							área, fale com o Dono. {agora}
+							área, fale com o Gerente. {agora}
 							{pagina ? ` · página ${pagina}` : ''}.
 						</p>
 					</div>

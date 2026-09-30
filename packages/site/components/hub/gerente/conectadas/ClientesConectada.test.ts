@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { destinoDoCliente } from './ClientesConectada'
 
 describe('hub · A03 para onde a linha do cliente leva', () => {
-	it('o Dono abre o cliente (A04)', () => {
+	it('o Gerente abre o cliente (A04)', () => {
 		expect(destinoDoCliente(false, { id: 'c1', processoId: 'p1' })).toBe('/dwhub/clientes/c1')
 	})
 

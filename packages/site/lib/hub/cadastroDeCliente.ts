@@ -1,4 +1,4 @@
-import type { CampoComErro, CampoDoCliente, ErroDoCampo } from '@/components/hub/dono/NovoCliente'
+import type { CampoComErro, CampoDoCliente, ErroDoCampo } from '@/components/hub/gerente/NovoCliente'
 
 export type ValoresDoCadastro = Record<CampoDoCliente, string> & {
 	/** A caixa "Confirmo que a pessoa autorizou a consulta do CPF". */
@@ -151,7 +151,7 @@ export function corpoDoCadastro(v: ValoresDoCadastro) {
  * até lá, a tela usa o erro de campo da A14.2.
  */
 export const CPF_DE_OUTRA_CARTEIRA: ErroDoCampo = {
-	mensagem: 'CPF já cadastrado fora da sua carteira. Fale com o Dono.',
+	mensagem: 'CPF já cadastrado fora da sua carteira. Fale com o Gerente.',
 	pendencia: 'CPF de outra carteira',
 }
 

@@ -2,16 +2,16 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { EstadoDaTela } from '../EstadoDaTela'
 import { Negociacao, type NegociacaoProps } from './Negociacao'
-import { NAVBAR_DO_DONO } from './navbar'
+import { NAVBAR_DO_GERENTE } from './navbar'
 
 const meta: Meta<typeof Negociacao> = {
-	title: 'Hub/Dono/D06 Negociação',
+	title: 'Hub/Gerente/D06 Negociação',
 	component: Negociacao,
 	parameters: { layout: 'fullscreen' },
 }
 export default meta
 
-/** A negociação #2851 do pen, que as duas telas do Dono mostram em etapas diferentes. */
+/** A negociação #2851 do pen, que as duas telas do Gerente mostram em etapas diferentes. */
 const daNegociacao: NegociacaoProps = {
 	iniciaisUsuario: 'GF',
 	negociacao: {
@@ -39,7 +39,7 @@ const passos: NegociacaoProps['etapas'] = [
 	{ titulo: 'Negociação iniciada', detalhe: '18/08 · unidade bloqueada', estado: 'feito' },
 ]
 
-/** D06: contrato assinado e o aviso de desistência já chegou — o único caso em que o Dono cancela. */
+/** D06: contrato assinado e o aviso de desistência já chegou — o único caso em que o Gerente cancela. */
 export const ContratoAssinado: StoryObj<typeof Negociacao> = {
 	parameters: { fidelity: { pen: 'xU4S6', kind: 'screens' } },
 	args: {
@@ -59,7 +59,7 @@ export const ContratoAssinado: StoryObj<typeof Negociacao> = {
 	},
 }
 
-/** D06.1: em qualquer outra etapa a negociação é do corretor; o Dono só lê. */
+/** D06.1: em qualquer outra etapa a negociação é do corretor; o Gerente só lê. */
 export const SoLeitura: StoryObj<typeof Negociacao> = {
 	parameters: { fidelity: { pen: 'R3Y4K', kind: 'screens' } },
 	args: {
@@ -81,5 +81,7 @@ export const SoLeitura: StoryObj<typeof Negociacao> = {
 
 /** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
 export const Carregando = {
-	render: () => <EstadoDaTela forma={ESQUELETO_DA_TELA.A06} navbar={{ ...NAVBAR_DO_DONO, iniciais: 'GP' }} />,
+	render: () => (
+		<EstadoDaTela forma={ESQUELETO_DA_TELA.A06} navbar={{ ...NAVBAR_DO_GERENTE, iniciais: 'GP' }} />
+	),
 }

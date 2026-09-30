@@ -1,9 +1,9 @@
 'use client'
 
 import { useParams, useRouter } from 'next/navigation'
-import { ExigePapel } from '@/components/hub/dono/conectadas/ExigePapel'
-import { PedidoDoTitularConectada } from '@/components/hub/dono/conectadas/PedidoDoTitularConectada'
-import { QUEM_ATENDE_O_TITULAR } from '@/components/hub/dono/rotulosDoPedido'
+import { ExigePapel } from '@/components/hub/gerente/conectadas/ExigePapel'
+import { PedidoDoTitularConectada } from '@/components/hub/gerente/conectadas/PedidoDoTitularConectada'
+import { QUEM_ATENDE_O_TITULAR } from '@/components/hub/gerente/rotulosDoPedido'
 
 export default function PedidoDoTitularPage() {
 	const { id } = useParams<{ id: string }>()

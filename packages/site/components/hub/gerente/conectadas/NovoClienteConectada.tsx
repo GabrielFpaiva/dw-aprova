@@ -68,7 +68,13 @@ function cartaoDoExistente(detalhe: DetalheLido, cpf: string): ClienteExistente 
  * B14 ligada à API: valida, cria com o consentimento, mostra o desfecho da consulta de crédito, trata
  * o CPF repetido e oferece o lead. O cliente nasce na carteira do corretor que cadastra.
  */
-export function NovoClienteConectada({ iniciais, doDono = false }: { iniciais: string; doDono?: boolean }) {
+export function NovoClienteConectada({
+	iniciais,
+	doGerente = false,
+}: {
+	iniciais: string
+	doGerente?: boolean
+}) {
 	const [valores, setValores] = useState<ValoresDoCadastro>(VAZIO)
 	const [estado, setEstado] = useState<EstadoDoCadastro>({ tipo: 'formulario' })
 	const [erro, setErro] = useState<string>()
@@ -207,7 +213,7 @@ export function NovoClienteConectada({ iniciais, doDono = false }: { iniciais: s
 	return (
 		<NovoCliente
 			iniciais={iniciais}
-			doDono={doDono}
+			doGerente={doGerente}
 			valores={valores}
 			estado={estado}
 			erro={erro}
@@ -219,9 +225,9 @@ export function NovoClienteConectada({ iniciais, doDono = false }: { iniciais: s
 			aoAbrirExistente={() => irParaCliente(existenteId)}
 			aoAbrirLead={abrirLead}
 			abrindoLead={abrindo}
-			// O corretor escolhe a unidade na B10; o Dono não opera o funil, e abre o cliente.
+			// O corretor escolhe a unidade na B10; o Gerente não opera o funil, e abre o cliente.
 			aoRegistrarInteresse={() =>
-				doDono ? irParaCliente(clienteId) : clienteId && navegar(`/dwhub/imoveis?cliente=${clienteId}`)
+				doGerente ? irParaCliente(clienteId) : clienteId && navegar(`/dwhub/imoveis?cliente=${clienteId}`)
 			}
 			aoAbrirCliente={() => irParaCliente(clienteId)}
 			aoCadastrarOutro={cadastrarOutro}

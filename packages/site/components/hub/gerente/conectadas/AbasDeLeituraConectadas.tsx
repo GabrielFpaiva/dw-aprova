@@ -14,7 +14,7 @@ import { AbaHistorico, AbaInteresses, AbaVisitas } from '../../AbasDeLeitura'
 import { EstadoNaAba } from '../../EstadoDaTela'
 
 /**
- * As abas de leitura ligadas à API. Servem ao cliente (D05 do Dono, B16 do corretor — a API recorta
+ * As abas de leitura ligadas à API. Servem ao cliente (D05 do Gerente, B16 do corretor — a API recorta
  * pela carteira) e à negociação do corretor (B08). A rota decide o recorte: `/hub/admin/clientes/:id`
  * ou `/hub/admin/negociacoes/:id`.
  */

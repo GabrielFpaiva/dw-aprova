@@ -3,7 +3,7 @@ import { Lock } from 'lucide-react'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { DialogoDeMotivo } from '../DialogoDeMotivo'
 import { EstadoDaTela } from '../EstadoDaTela'
-import { NAVBAR_DO_DONO } from './navbar'
+import { NAVBAR_DO_GERENTE } from './navbar'
 import { Unidades } from './Unidades'
 
 const meta: Meta<typeof Unidades> = {
@@ -92,7 +92,9 @@ export const Padrao: StoryObj<typeof Unidades> = {
 
 /** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
 export const Carregando = {
-	render: () => <EstadoDaTela forma={ESQUELETO_DA_TELA.A10} navbar={{ ...NAVBAR_DO_DONO, iniciais: 'GP' }} />,
+	render: () => (
+		<EstadoDaTela forma={ESQUELETO_DA_TELA.A10} navbar={{ ...NAVBAR_DO_GERENTE, iniciais: 'GP' }} />
+	),
 }
 
 /*

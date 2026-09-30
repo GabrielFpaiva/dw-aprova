@@ -4,10 +4,10 @@ import { Lock, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { caminhoDasUnidades } from '@/lib/hub/cadastroDoEstoque'
-import { mensagemDoErroDoBloqueio } from '@/lib/hub/dono'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { casaComTexto, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { dinheiro } from '@/lib/hub/formatar'
+import { mensagemDoErroDoBloqueio } from '@/lib/hub/gerente'
 import { navegar } from '@/lib/hub/navegacao'
 import { pendente } from '@/lib/hub/pendencias'
 import { useAcao } from '@/lib/hub/useAcao'
@@ -152,7 +152,7 @@ export function UnidadesConectada({
 				aoAlternarPublicacao={alternarPublicacao}
 				aoEditar={() => navegar(`/dwhub/imoveis/${empreendimentoId}/editar`)}
 				aoNovaUnidade={() => navegar(`/dwhub/imoveis/${empreendimentoId}/unidades/nova`)}
-				// a edição da unidade é só do Dono: para o corretor, o nome fica texto
+				// a edição da unidade é só do Gerente: para o corretor, o nome fica texto
 				aoEditarUnidade={
 					consulta ? undefined : id => navegar(`/dwhub/imoveis/${empreendimentoId}/unidades/${id}/editar`)
 				}

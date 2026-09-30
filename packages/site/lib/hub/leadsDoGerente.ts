@@ -1,21 +1,21 @@
 /**
- * A fila de leads do Dono (A02, task 53): o que a tela deriva da leitura e da URL. A aba, o corretor e
+ * A fila de leads do Gerente (A02, task 53): o que a tela deriva da leitura e da URL. A aba, o corretor e
  * a busca moram na URL (`/dwhub/leads?estado=NOVO&corretor=…&busca=Ana`), como a task 20 faz nas outras
  * listas: recarregar, voltar e mandar o link mantêm o recorte. E vão à API como parâmetro.
  */
 
-/** Os estados da fila do Dono — os da A02; o encerrado é do corretor, que o reabre na B02. */
-export const ESTADOS_DA_FILA_DO_DONO = [
+/** Os estados da fila do Gerente — os da A02; o encerrado é do corretor, que o reabre na B02. */
+export const ESTADOS_DA_FILA_DO_GERENTE = [
 	'NOVO',
 	'CONTATO_PENDENTE',
 	'CONTATO_REALIZADO',
 	'EM_AVALIACAO',
 	'RECUPERADO',
 ] as const
-export type EstadoNaFilaDoDono = (typeof ESTADOS_DA_FILA_DO_DONO)[number]
+export type EstadoNaFilaDoGerente = (typeof ESTADOS_DA_FILA_DO_GERENTE)[number]
 
 export interface FiltrosDosLeads {
-	estado: EstadoNaFilaDoDono | null
+	estado: EstadoNaFilaDoGerente | null
 	/** O id do corretor dono da carteira; null é todos. */
 	corretor: string | null
 	busca: string
@@ -28,7 +28,7 @@ interface ConsultaDaUrl {
 
 /**
  * A regra do `z.uuid()` da API (versão 1–8, variante 8–b, e o nulo e o máximo): um id fora dela iria
- * à API, que recusa (400), e a tela ficaria no erro em vez de na fila sem filtro. `leadsDoDono.test.ts`
+ * à API, que recusa (400), e a tela ficaria no erro em vez de na fila sem filtro. `leadsDoGerente.test.ts`
  * compara com a regex do zod instalado na API.
  */
 const UUID =
@@ -41,8 +41,8 @@ export function lerFiltrosDosLeads(consulta: ConsultaDaUrl): FiltrosDosLeads {
 	const estado = consulta.get('estado')
 	const corretor = consulta.get('corretor')
 	return {
-		estado: (ESTADOS_DA_FILA_DO_DONO as readonly string[]).includes(estado ?? '')
-			? (estado as EstadoNaFilaDoDono)
+		estado: (ESTADOS_DA_FILA_DO_GERENTE as readonly string[]).includes(estado ?? '')
+			? (estado as EstadoNaFilaDoGerente)
 			: null,
 		corretor: corretor && UUID.test(corretor) ? corretor : null,
 		busca: consulta.get('busca')?.trim() ?? '',
@@ -65,8 +65,9 @@ function comFiltros(base: string, filtros: FiltrosDosLeads): string {
  */
 export const textoDoCampoDeBusca = (atual: string, daUrl: string) => (atual.trim() === daUrl ? atual : daUrl)
 
-/** O caminho de `GET /hub/dono/leads` com o recorte escolhido. */
-export const caminhoDosLeadsDoDono = (filtros: FiltrosDosLeads) => comFiltros('/hub/dono/leads', filtros)
+/** O caminho de `GET /hub/gerente/leads` com o recorte escolhido. */
+export const caminhoDosLeadsDoGerente = (filtros: FiltrosDosLeads) =>
+	comFiltros('/hub/gerente/leads', filtros)
 
 /** A URL da tela com o recorte escolhido. */
 export const rotaDosLeads = (filtros: FiltrosDosLeads) => comFiltros('/dwhub/leads', filtros)

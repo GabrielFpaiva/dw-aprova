@@ -66,6 +66,6 @@ export const ENTREGA_DA_RESPOSTA: Record<keyof typeof CANAL_DA_RESPOSTA, string>
 
 /**
  * Quem registra e atende pedido do titular — o `QUEM_ATENDE_O_TITULAR` da API
- * (`packages/api/src/titular/papeis.ts`): o Dono.
+ * (`packages/api/src/titular/papeis.ts`): o Gerente.
  */
-export const QUEM_ATENDE_O_TITULAR: 'DONO'[] = ['DONO']
+export const QUEM_ATENDE_O_TITULAR: 'GERENTE'[] = ['GERENTE']

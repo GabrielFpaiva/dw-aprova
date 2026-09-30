@@ -139,8 +139,10 @@ export function ImoveisDoCorretor(props: ImoveisDoCorretorProps) {
 export function ImoveisSemEmpreendimento({ iniciais }: { iniciais: string }) {
 	return (
 		<TelaHub navbar={{ ...NAVBAR_DO_CORRETOR, ativa: 'imoveis', iniciais }}>
-			<Cabecalho titulo="Imóveis" subtitulo="Consulta apenas, o estoque é do Dono" />
-			<p className="dwhub-estado">Nenhum empreendimento à venda ainda. Quem cadastra e publica é o Dono.</p>
+			<Cabecalho titulo="Imóveis" subtitulo="Consulta apenas, o estoque é do Gerente" />
+			<p className="dwhub-estado">
+				Nenhum empreendimento à venda ainda. Quem cadastra e publica é o Gerente.
+			</p>
 		</TelaHub>
 	)
 }

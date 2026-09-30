@@ -55,7 +55,7 @@ describe('hub · B16 cliente do corretor', () => {
 			expect(vezes(html, 'Registrar interesse')).toBe(1)
 		})
 
-		it('sem a ação (negociação viva, ou o Dono), não há botão', () => {
+		it('sem a ação (negociação viva, ou o Gerente), não há botão', () => {
 			const html = renderToStaticMarkup(<Cliente {...base} />)
 			expect(html).not.toContain('Registrar interesse')
 			expect(html).toContain('Unidade em negociação')

@@ -5,7 +5,7 @@ import { Equipe, type EquipeProps } from './Equipe'
 import { Padrao as DoAdmin } from './Equipe.a11.stories'
 
 const meta: Meta<typeof Equipe> = {
-	title: 'Hub/Dono/D03 Equipe',
+	title: 'Hub/Gerente/D03 Equipe',
 	component: Equipe,
 	parameters: { layout: 'fullscreen' },
 }
@@ -13,12 +13,12 @@ export default meta
 
 const doAdmin = DoAdmin.args as EquipeProps
 
-/** A A11 do admin com o que muda para o Dono: o menu dele e o Sérgio, antes admin de imóveis, Dono. */
+/** A A11 do admin com o que muda para o Gerente: o menu dele e o Sérgio, antes admin de imóveis, Gerente. */
 const args: EquipeProps = {
 	...doAdmin,
-	doDono: true,
+	doGerente: true,
 	corretores: { valor: 8, detalhe: '2 sem cliente novo há 7 dias' },
-	pessoas: doAdmin.pessoas.map(p => (p.id === '5' ? { ...p, perfil: 'Dono' } : p)),
+	pessoas: doAdmin.pessoas.map(p => (p.id === '5' ? { ...p, perfil: 'Gerente' } : p)),
 }
 
 export const Padrao: StoryObj<typeof Equipe> = {
@@ -94,8 +94,8 @@ export const ConfirmarDesativacaoRecusada: StoryObj<typeof Equipe> = {
 		sobreposicao: (
 			<ConfirmarDesativacao
 				nome="Sérgio Prado"
-				subtitulo="Dono · sergio.prado@dwaprova.com.br"
-				erro="Este é o último Dono ativo. Convide outro Dono antes de desativá-lo."
+				subtitulo="Gerente · sergio.prado@dwaprova.com.br"
+				erro="Este é o último Gerente ativo. Convide outro Gerente antes de desativá-lo."
 			/>
 		),
 	},

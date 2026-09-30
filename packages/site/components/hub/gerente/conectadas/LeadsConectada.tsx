@@ -7,9 +7,9 @@ import { rotuloDaOrigem } from '@/lib/hub/cadastroDeLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { duracaoDesde } from '@/lib/hub/formatar'
 import {
-	caminhoDosLeadsDoDono,
+	caminhoDosLeadsDoGerente,
 	detalhesDosIndicadores,
-	type EstadoNaFilaDoDono,
+	type EstadoNaFilaDoGerente,
 	type FiltrosDosLeads,
 	type IndicadoresDosLeads,
 	lerFiltrosDosLeads,
@@ -17,17 +17,17 @@ import {
 	subtituloDaFila,
 	textoDoCampoDeBusca,
 	vazioDaFila,
-} from '@/lib/hub/leadsDoDono'
+} from '@/lib/hub/leadsDoGerente'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
 import { LeadsParaRecuperar } from '../Leads'
-import { NAVBAR_DO_DONO } from '../navbar'
+import { NAVBAR_DO_GERENTE } from '../navbar'
 
-/** O que `GET /hub/dono/leads` devolve (LeadsDoDonoOutputSchema, na API). */
+/** O que `GET /hub/gerente/leads` devolve (LeadsDoGerenteOutputSchema, na API). */
 interface LeadsLidos {
 	indicadores: IndicadoresDosLeads
 	prazoDeContatoDias: number
-	contagem: Record<'TODOS' | EstadoNaFilaDoDono, number>
+	contagem: Record<'TODOS' | EstadoNaFilaDoGerente, number>
 	corretores: { id: string; nome: string }[]
 	leads: {
 		id: string
@@ -37,7 +37,7 @@ interface LeadsLidos {
 		corretor: string | null
 		motivoDoBloqueio: null
 		esperandoDesdeEm: string | Date
-		estado: EstadoNaFilaDoDono
+		estado: EstadoNaFilaDoGerente
 		vencendoOPrazo: boolean
 		/** `OrigemDoLead`, do "Novo lead" do Hub. */
 		origem: string | null
@@ -48,10 +48,10 @@ interface LeadsLidos {
 const ESPERA_DA_BUSCA_MS = 300
 
 /**
- * A02 do Dono ligada à API (task 53). Aba, corretor e busca moram na URL; a troca mantém a tela e
+ * A02 do Gerente ligada à API (task 53). Aba, corretor e busca moram na URL; a troca mantém a tela e
  * a barra do topo avisa (`manterAoTrocar`), como nas outras listas.
  */
-export function LeadsDoDonoConectada({ iniciais }: { iniciais: string }) {
+export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	const router = useRouter()
 	const filtros = lerFiltrosDosLeads(useSearchParams())
 	const [texto, setTexto] = useState(filtros.busca)
@@ -83,8 +83,8 @@ export function LeadsDoDonoConectada({ iniciais }: { iniciais: string }) {
 		if (espera.current === undefined) setTexto(atual => textoDoCampoDeBusca(atual, filtros.busca))
 	}, [filtros.busca])
 
-	const leitura = useLeitura<LeadsLidos>(caminhoDosLeadsDoDono(filtros), { manterAoTrocar: true })
-	const navbar = { ...NAVBAR_DO_DONO, ativa: 'leads' as const, iniciais }
+	const leitura = useLeitura<LeadsLidos>(caminhoDosLeadsDoGerente(filtros), { manterAoTrocar: true })
+	const navbar = { ...NAVBAR_DO_GERENTE, ativa: 'leads' as const, iniciais }
 
 	if (leitura.estado !== 'pronta')
 		return (

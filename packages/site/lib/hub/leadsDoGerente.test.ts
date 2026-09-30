@@ -2,20 +2,20 @@ import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-	caminhoDosLeadsDoDono,
+	caminhoDosLeadsDoGerente,
 	detalhesDosIndicadores,
 	lerFiltrosDosLeads,
 	rotaDosLeads,
 	subtituloDaFila,
 	textoDoCampoDeBusca,
 	vazioDaFila,
-} from './leadsDoDono'
+} from './leadsDoGerente'
 
 const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
 const consulta = (texto: string) => new URLSearchParams(texto)
 
-/** Task 53: a fila de leads do Dono, com aba, corretor e busca na URL. */
-describe('hub · leads do Dono', () => {
+/** Task 53: a fila de leads do Gerente, com aba, corretor e busca na URL. */
+describe('hub · leads do Gerente', () => {
 	describe('os filtros na URL', () => {
 		it('lê a aba, o corretor e a busca', () => {
 			expect(
@@ -63,12 +63,12 @@ describe('hub · leads do Dono', () => {
 		})
 
 		it('o caminho da API leva só o que está escolhido, com a busca cortada no que a API aceita', () => {
-			expect(caminhoDosLeadsDoDono({ estado: null, corretor: null, busca: '' })).toBe('/hub/dono/leads')
-			expect(caminhoDosLeadsDoDono({ estado: 'NOVO', corretor: CORRETOR, busca: 'Ana Paula' })).toBe(
-				`/hub/dono/leads?estado=NOVO&corretor=${CORRETOR}&busca=Ana+Paula`,
+			expect(caminhoDosLeadsDoGerente({ estado: null, corretor: null, busca: '' })).toBe('/hub/gerente/leads')
+			expect(caminhoDosLeadsDoGerente({ estado: 'NOVO', corretor: CORRETOR, busca: 'Ana Paula' })).toBe(
+				`/hub/gerente/leads?estado=NOVO&corretor=${CORRETOR}&busca=Ana+Paula`,
 			)
-			expect(caminhoDosLeadsDoDono({ estado: null, corretor: null, busca: 'a'.repeat(150) })).toBe(
-				`/hub/dono/leads?busca=${'a'.repeat(100)}`,
+			expect(caminhoDosLeadsDoGerente({ estado: null, corretor: null, busca: 'a'.repeat(150) })).toBe(
+				`/hub/gerente/leads?busca=${'a'.repeat(100)}`,
 			)
 		})
 

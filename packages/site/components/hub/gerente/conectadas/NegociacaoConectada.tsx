@@ -9,7 +9,7 @@ import { CancelarNegociacao } from '../../DialogosDaNegociacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { SituacaoNegociacao } from '../../etapas'
 import { Negociacao } from '../Negociacao'
-import { NAVBAR_DO_DONO } from '../navbar'
+import { NAVBAR_DO_GERENTE } from '../navbar'
 import { type PassoDaJornada, TITULO_DO_PASSO } from './jornada'
 
 /** O que `GET /hub/admin/negociacoes/:id` devolve (DetalheDaNegociacaoOutputSchema, na API). */
@@ -42,7 +42,7 @@ interface DetalheLido {
 }
 
 /**
- * A06 ligada à API, na visão do Dono (D06): só leitura. "Cancelar negociação" é dele só em
+ * A06 ligada à API, na visão do Gerente (D06): só leitura. "Cancelar negociação" é dele só em
  * `CONTRATO_ASSINADO` (decisão 7a), pela mesma rota do corretor.
  */
 export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: string }) {
@@ -51,7 +51,7 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 	const [motivo, setMotivo] = useState('')
 	const [enviando, setEnviando] = useState(false)
 	const [erroDoDialogo, setErroDoDialogo] = useState<string | undefined>()
-	const navbar = { ...NAVBAR_DO_DONO, ativa: 'clientes' as const, iniciais }
+	const navbar = { ...NAVBAR_DO_GERENTE, ativa: 'clientes' as const, iniciais }
 	if (leitura.estado !== 'pronta')
 		return (
 			<EstadoDaTela

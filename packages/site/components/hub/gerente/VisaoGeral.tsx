@@ -9,10 +9,10 @@ import { Indicador } from '../Indicador'
 import type { ItemDoMenuDePerfil } from '../MenuDePerfil'
 import { Painel } from '../Painel'
 import { TelaHub } from '../TelaHub'
-import { acaoNovoLead, NAVBAR_DO_DONO } from './navbar'
+import { acaoNovoLead, NAVBAR_DO_GERENTE } from './navbar'
 
-/** Uma linha de um dos três blocos: o que espera o Dono e para onde ela leva. Texto já formatado. */
-export interface PendenciaDoDono {
+/** Uma linha de um dos três blocos: o que espera o Gerente e para onde ela leva. Texto já formatado. */
+export interface PendenciaDoGerente {
 	id: string
 	/** A negociação (desistência) ou o pedido do titular (A16). A liberação não leva: decide na linha. */
 	href?: string
@@ -26,7 +26,7 @@ export interface PendenciaDoDono {
 	urgente?: boolean
 }
 
-export interface VisaoGeralDonoProps {
+export interface VisaoGeralGerenteProps {
 	iniciais: string
 	/** "6 pedidos esperam por você" */
 	subtitulo: string
@@ -35,9 +35,9 @@ export interface VisaoGeralDonoProps {
 		correspondentes: { valor: number; detalhe: string }
 		convites: { valor: number; detalhe: string }
 	}
-	liberacoes: PendenciaDoDono[]
-	desistencias: PendenciaDoDono[]
-	pedidosDoTitular: PendenciaDoDono[]
+	liberacoes: PendenciaDoGerente[]
+	desistencias: PendenciaDoGerente[]
+	pedidosDoTitular: PendenciaDoGerente[]
 	/** Liberar ou recusar um pedido de liberação de acesso (decisão 12). */
 	aoDecidirLiberacao?: (id: string, decisao: 'aprovar' | 'recusar') => void
 	/**
@@ -56,11 +56,11 @@ export interface VisaoGeralDonoProps {
 }
 
 function Pendencias(props: {
-	itens: PendenciaDoDono[]
+	itens: PendenciaDoGerente[]
 	icone: LucideIcon
 	tom: 'info' | 'danger' | 'warn'
 	/** O rótulo do link para `href`, ou as ações que a linha mostra no lugar dele. */
-	acao: string | ((item: PendenciaDoDono) => ReactNode)
+	acao: string | ((item: PendenciaDoGerente) => ReactNode)
 	vazio: string
 }) {
 	if (props.itens.length === 0) return <p className="dwhub-vazio">{props.vazio}</p>
@@ -93,17 +93,17 @@ function Pendencias(props: {
 }
 
 /**
- * D01 · Dono — visão geral (GdHgq), no lugar da A01 (spec do Hub sem admin, "Telas › Dono"). O que
- * pede o Dono: a equipe, as liberações de acesso ao documento depois do prazo (decisão 12), os avisos
+ * D01 · Gerente — visão geral (GdHgq), no lugar da A01 (spec do Hub sem admin, "Telas › Gerente"). O que
+ * pede o Gerente: a equipe, as liberações de acesso ao documento depois do prazo (decisão 12), os avisos
  * de desistência depois do contrato (7a) e os pedidos do titular que vencem em até 3 dias. A liberação
  * ele decide na própria linha; as outras levam aonde ele age.
  */
-export function VisaoGeralDono(props: VisaoGeralDonoProps) {
+export function VisaoGeralGerente(props: VisaoGeralGerenteProps) {
 	const { equipe } = props
 	return (
 		<TelaHub
 			navbar={{
-				...NAVBAR_DO_DONO,
+				...NAVBAR_DO_GERENTE,
 				ativa: 'visao-geral',
 				iniciais: props.iniciais,
 				menuDoPerfil: props.menuDoPerfil,

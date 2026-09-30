@@ -12,7 +12,7 @@ import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
-import { NAVBAR_DO_DONO } from './navbar'
+import { NAVBAR_DO_GERENTE } from './navbar'
 
 export type AbaEquipe = 'TODOS' | 'CORRETORES' | 'CORRESPONDENTES' | 'ADMINISTRADORES' | 'DESATIVADOS'
 
@@ -20,7 +20,7 @@ const ABAS: { id: AbaEquipe; rotulo: string }[] = [
 	{ id: 'TODOS', rotulo: 'Todos' },
 	{ id: 'CORRETORES', rotulo: 'Corretores' },
 	{ id: 'CORRESPONDENTES', rotulo: 'Correspondentes' },
-	{ id: 'ADMINISTRADORES', rotulo: 'Donos' },
+	{ id: 'ADMINISTRADORES', rotulo: 'Gerentes' },
 	{ id: 'DESATIVADOS', rotulo: 'Desativados' },
 ]
 
@@ -68,18 +68,18 @@ export interface EquipeProps {
 	 */
 	aoConvidar?: () => void
 	/**
-	 * A mesma tela vista pelo Dono (D03, Hznv4): o menu dele com Equipe em destaque, e a aba dos
-	 * administradores, que a API já conta como `DONO`, com o nome dele.
+	 * A mesma tela vista pelo Gerente (D03, Hznv4): o menu dele com Equipe em destaque, e a aba dos
+	 * administradores, que a API já conta como `GERENTE`, com o nome dele.
 	 */
-	doDono?: boolean
+	doGerente?: boolean
 	/** O diálogo de desativar e o aviso de erro, por cima da tela. */
 	sobreposicao?: ReactNode
 }
 
-/** A11 · Admin — equipe (JK41B); D03 · Dono (Hznv4). */
+/** A11 · Admin — equipe (JK41B); D03 · Gerente (Hznv4). */
 export function Equipe(props: EquipeProps) {
 	const rotuloDaAba = (aba: { id: AbaEquipe; rotulo: string }) =>
-		props.doDono && aba.id === 'ADMINISTRADORES' ? 'Donos' : aba.rotulo
+		props.doGerente && aba.id === 'ADMINISTRADORES' ? 'Gerentes' : aba.rotulo
 	// "Desativados" é a situação do acesso, não um perfil: fica só na aba
 	const perfis = comTodos(
 		'Todos os perfis',
@@ -90,11 +90,11 @@ export function Equipe(props: EquipeProps) {
 	)
 	return (
 		// O pen do admin destaca "Visão geral" nesta tela, que não é item do menu dele — achado contra
-		// o pen, espelhado até o desenho decidir. No menu do Dono, Equipe é item.
+		// o pen, espelhado até o desenho decidir. No menu do Gerente, Equipe é item.
 		<TelaHub
 			navbar={{
-				...(props.doDono ? NAVBAR_DO_DONO : {}),
-				ativa: props.doDono ? 'equipe' : 'visao-geral',
+				...(props.doGerente ? NAVBAR_DO_GERENTE : {}),
+				ativa: props.doGerente ? 'equipe' : 'visao-geral',
 				iniciais: props.iniciais,
 				acao: { rotulo: 'Convidar usuário', icone: UserPlus, aoClicar: props.aoConvidar ?? (() => {}) },
 			}}

@@ -2518,7 +2518,7 @@ a.dwhub-linha-acao:hover {
 	align-items: center;
 }
 
-/* A02 do Dono (task 53): a espera do lead vencendo o prazo de contato, em $danger com o relógio */
+/* A02 do Gerente (task 53): a espera do lead vencendo o prazo de contato, em $danger com o relógio */
 .dwhub-espera-vencida {
 	display: inline-flex;
 	gap: var(--espaco-2);
@@ -2722,7 +2722,7 @@ button.dwhub-painel-acao:disabled {
 	padding-top: 204px;
 }
 
-/* B08.2/B08.3 · Cancelar negociação e avisar o Dono (p0kEt, eBU2G). */
+/* B08.2/B08.3 · Cancelar negociação e avisar o Gerente (p0kEt, eBU2G). */
 .dwhub-fundo-escurecido[data-topo="251"] {
 	padding-top: 251px;
 }
@@ -3359,7 +3359,7 @@ button.dwhub-painel-acao:disabled {
 	border-top: 0;
 }
 
-/* D01 · Dono — visão geral: o prazo do titular a 3 dias ou vencido, como a A15 pinta */
+/* D01 · Gerente — visão geral: o prazo do titular a 3 dias ou vencido, como a A15 pinta */
 .dwhub-decisao-meta[data-tom="urgente"] {
 	color: var(--danger);
 	font-weight: 700;
@@ -4166,7 +4166,7 @@ html:has(.dwhub-fundo-escurecido) {
 		max-width: 100%;
 	}
 
-	/* Botão de rótulo longo ("Avisar o Dono que o cliente quer desistir") quebra a linha em vez de vazar. */
+	/* Botão de rótulo longo ("Avisar o Gerente que o cliente quer desistir") quebra a linha em vez de vazar. */
 	.dwhub-botao {
 		flex-shrink: 1;
 		max-width: 100%;
