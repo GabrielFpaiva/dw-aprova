@@ -183,6 +183,8 @@ O que a **36** leva ao pen:
   e Visitas na linha de abas (task 13);
 - o FZBr5, as abas do cliente do Dono, que funcionam no site em somente leitura (#121, #122). Com ele,
   a 24 fecha.
+- o "Iniciar negociação" da B16 em verde cheio com texto branco, e o rótulo "Documento de identidade
+  (RG, CPF ou carteira de motorista)" onde o pen escreve "RG e CPF" (task 56).
 
 ## Backlog — reunião de 29/09 (noite)
 
@@ -197,7 +199,7 @@ para o `Backlog` do ClickUp com prioridade `normal`.
 | # | Frente | Tarefa | Depende de |
 |---|---|---|---|
 | 55 | A · ajustes rápidos | Hub · Telas do correspondente: Disponibilidade na navbar, sem botão bloqueado, sem "Nova simulação" na visão geral, um "Registrar conformidade" só | — |
-| 56 | A · ajustes rápidos | Hub · "Abrir negociação" verde e rótulo do documento de identidade | — |
+| 56 | A · ajustes rápidos | Hub · "Abrir negociação" verde e rótulo do documento de identidade · [spec](superpowers/specs/2026-09-30-task-56-iniciar-negociacao-verde-e-identidade-design.md) | — |
 | 57 | A · ajustes rápidos | API · Certidões e FGTS opcionais, estado civil declarado | — (migration; mexe na trava da 2ª leva da 03) |
 | 58 | B · Serasa | API · O Serasa sai do fluxo | — (desfaz a análise automática da #158) |
 | 59 | C · Gerente | API + Hub · Dono vira Gerente | — (entra com a fila de PRs vazia; migration) |
