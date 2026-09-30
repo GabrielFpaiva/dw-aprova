@@ -281,4 +281,38 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 		expect(dados?.arquivos).toEqual([])
 		expect(await leituras.dadosDoTitular(randomUUID())).toBeNull()
 	})
+
+	/**
+	 * Review da #185: a análise de crédito (task 65) é sobre o titular — o resultado, a condição e
+	 * quando. Quem registrou fica de fora, como o autor da simulação.
+	 */
+	it('o processo traz a análise de crédito, com a condição', async () => {
+		const cliente = await criarCliente({ nome: 'Titular do crédito', corretorId: CORRETOR_ID })
+		const unidade = await criarUnidade((await criarEmpreendimento({ nome: 'Residencial Crédito' })).id)
+		const negociacao = await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: unidade.id,
+			corretorId: CORRETOR_ID,
+			correspondenteId: CORRESPONDENTE_ID,
+		})
+		const em = new Date('2026-09-28T15:00:00Z')
+		await criarProcesso({
+			negociacaoId: negociacao.id,
+			abertoPor: CORRESPONDENTE_ID,
+			etapa: 'CREDITO_NAO_APROVADO',
+			encerradoEm: em,
+			creditoResultado: 'CONDICIONADO',
+			creditoCondicao: 'Entrada mínima de R$ 20 mil',
+			creditoEm: em,
+			creditoPor: CORRESPONDENTE_ID,
+		})
+		await criarProcesso({ negociacaoId: negociacao.id, abertoPor: CORRESPONDENTE_ID })
+
+		const dados = await leituras.dadosDoTitular(cliente.id)
+
+		expect(dados?.financiamento.map(p => [p.etapa, p.credito])).toEqual([
+			['CREDITO_NAO_APROVADO', { resultado: 'CONDICIONADO', condicao: 'Entrada mínima de R$ 20 mil', em }],
+			['DOCUMENTOS_RECEBIDOS', null],
+		])
+	})
 })

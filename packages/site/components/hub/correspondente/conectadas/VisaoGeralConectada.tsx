@@ -16,7 +16,8 @@ interface VisaoGeralLida {
 	empreendimentos?: { id: string; nome: string }[]
 	total: number
 	indicadores: {
-		esperamVoce: { simular: number; enviar: number }
+		/** `analisar`: a análise de crédito (task 65); a API de antes não manda. */
+		esperamVoce: { analisar?: number; simular: number; enviar: number }
 		emAnalise: { total: number; maisAntigoDesdeEm: Date | null }
 		pendencias: { total: number; paradasHaMaisDe3Dias: number }
 	}
@@ -32,6 +33,27 @@ interface VisaoGeralLida {
 }
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
+
+/**
+ * O indicador "Esperam você": as simulações e os envios e, desde a task 65, as análises de crédito —
+ * que só aparecem no detalhe quando há alguma, para o texto de sempre não mudar sem motivo.
+ */
+export function esperamVoce(e: VisaoGeralLida['indicadores']['esperamVoce']): {
+	valor: number
+	detalhe: string
+} {
+	const analisar = e.analisar ?? 0
+	return {
+		valor: analisar + e.simular + e.enviar,
+		detalhe: [
+			analisar ? plural(analisar, 'análise de crédito', 'análises de crédito') : null,
+			plural(e.simular, 'simulação', 'simulações'),
+			plural(e.enviar, 'envio', 'envios'),
+		]
+			.filter(Boolean)
+			.join(', '),
+	}
+}
 const DIA = 24 * 60 * 60 * 1000
 
 /** "Bom dia" até meio-dia, "Boa tarde" até 18 h, "Boa noite" depois — no fuso de Fortaleza. */
@@ -91,10 +113,7 @@ export function VisaoGeralCorrespondenteConectada({ iniciais, nome }: { iniciais
 				empreendimentoId={empreendimentoId}
 				aoFiltrarEmpreendimento={id => trocar({ empreendimento: id })}
 				total={total}
-				esperamVoce={{
-					valor: i.esperamVoce.simular + i.esperamVoce.enviar,
-					detalhe: `${plural(i.esperamVoce.simular, 'simulação', 'simulações')}, ${plural(i.esperamVoce.enviar, 'envio', 'envios')}`,
-				}}
+				esperamVoce={esperamVoce(i.esperamVoce)}
 				emAnalise={{
 					valor: i.emAnalise.total,
 					detalhe: maisAntigo

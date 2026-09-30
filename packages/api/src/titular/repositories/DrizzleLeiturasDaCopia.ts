@@ -85,7 +85,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				from anotacao_da_negociacao a join negociacao n on n.id = a.negociacao_id
 				join usuario ua on ua.id = a.autor_id
 				where n.cliente_id = ${clienteId} order by a.em, a.id`),
-			linhas(sql`select p.id, p.etapa, p.protocolo, p.criado_em
+			linhas(sql`select p.id, p.etapa, p.protocolo, p.criado_em, p.credito_resultado, p.credito_condicao, p.credito_em
 				from processo_caixa p join negociacao n on n.id = p.negociacao_id
 				where n.cliente_id = ${clienteId} order by p.criado_em`),
 			linhas(sql`select s.processo_id, s.valor_unidade, s.renda_considerada, s.entrada, s.subsidio,
@@ -185,6 +185,13 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				etapa: String(p.etapa),
 				protocolo: texto(p.protocolo),
 				desde: data(p.criado_em),
+				credito: p.credito_resultado
+					? {
+							resultado: String(p.credito_resultado),
+							condicao: texto(p.credito_condicao),
+							em: data(p.credito_em),
+						}
+					: null,
 				simulacoes: simulacoes
 					.filter(s => s.processo_id === p.id)
 					.map(s => ({

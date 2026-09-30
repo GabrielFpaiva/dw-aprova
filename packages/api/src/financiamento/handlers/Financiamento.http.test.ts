@@ -57,10 +57,21 @@ describe('financiamento · HTTP e permissões', () => {
 		)
 		return { status: response.status, body: await response.json() }
 	}
-	const abrir = async () => {
+	/** A análise de crédito aprovada (task 65): a simulação espera por ela. */
+	const aprovar = async (id: string) => {
+		const res = await chamar(`/processos-caixa/${id}/analise-de-credito`, { resultado: 'APROVADO_30' })
+		expect(res).toEqual({ status: 200, body: { etapa: 'ANALISE_CREDITO' } })
+	}
+	/** Abre pelo correspondente e, salvo `semCredito`, já aprova o crédito, como quem simula espera. */
+	const abrir = async ({ semCredito = false } = {}) => {
+		const quem = usuario
+		usuario = correspondente.usuario
 		const res = await chamar('/processos-caixa', { negociacaoId: env.n.id.value })
 		expect(res.status).toBe(201)
-		return (res.body as { id: string }).id
+		const id = (res.body as { id: string }).id
+		if (!semCredito) await aprovar(id)
+		usuario = quem
+		return id
 	}
 	it('wiring completo, histórico e os cinco campos públicos', async () => {
 		const id = await abrir()
@@ -101,6 +112,33 @@ describe('financiamento · HTTP e permissões', () => {
 			['situacao', 'valorUnidade', 'entrada', 'parcelaEstimada', 'atualizadoEm'].sort(),
 		)
 		expect(publico.body).toMatchObject({ situacao: 'CONFORME', entrada: '10000.00' })
+	})
+	it('análise de crédito: Gerente e correspondente registram, o corretor recebe 403, e o erro diz o motivo', async () => {
+		const id = await abrir({ semCredito: true })
+		usuario = corretor.usuario
+		expect(
+			(await chamar(`/processos-caixa/${id}/analise-de-credito`, { resultado: 'APROVADO_30' })).status,
+		).toBe(403)
+		usuario = gerente.usuario
+		expect(await chamar(`/processos-caixa/${id}/analise-de-credito`, { resultado: 'CONDICIONADO' })).toEqual({
+			status: 422,
+			body: { error: 'ANALISE_DE_CREDITO_INVALIDA' },
+		})
+		expect(
+			(await chamar(`/processos-caixa/${id}/analise-de-credito`, { resultado: 'APROVADO_50' })).status,
+		).toBe(400)
+		expect(
+			await chamar(`/processos-caixa/${id}/analise-de-credito`, {
+				resultado: 'CONDICIONADO',
+				condicao: 'Entrada mínima de R$ 20 mil',
+			}),
+		).toEqual({ status: 200, body: { etapa: 'CREDITO_NAO_APROVADO' } })
+		usuario = correspondente.usuario
+		expect(
+			(await chamar(`/processos-caixa/${id}/analise-de-credito`, { resultado: 'APROVADO_30' })).status,
+		).toBe(422)
+		// Encerrado pelo crédito, o correspondente abre outro processo na mesma negociação.
+		expect(await abrir({ semCredito: true })).not.toBe(id)
 	})
 	it('valor recusado volta com o nome do campo, e nunca com o valor: a C04 marca o campo', async () => {
 		const id = await abrir()

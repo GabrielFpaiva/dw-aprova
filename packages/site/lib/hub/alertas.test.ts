@@ -35,3 +35,11 @@ describe('hub · G04 com a simulação por PDF', () => {
 		})
 	})
 })
+
+describe('hub · G04 com a análise de crédito (task 65)', () => {
+	/** Review da #185: o tipo da consulta ao bureau passou a levar o resultado da análise de crédito. */
+	it('a "Consulta de crédito" diz que leva o resultado da análise', () => {
+		expect(ALERTAS.CONSULTA_DE_CREDITO.titulo).toBe('Consulta de crédito')
+		expect(ALERTAS.CONSULTA_DE_CREDITO.detalhe).toContain('análise de crédito')
+	})
+})

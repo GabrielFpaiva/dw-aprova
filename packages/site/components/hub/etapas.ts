@@ -63,6 +63,7 @@ export type SituacaoNegociacao =
 	| 'FINANCIAMENTO'
 	| 'INCONFORME'
 	| 'CONFORME'
+	| 'CREDITO_NAO_APROVADO'
 	| 'TROCA_SOLICITADA'
 	| 'CANCELAMENTO_SOLICITADO'
 	| 'CONTRATO_ASSINADO'
@@ -77,11 +78,28 @@ export const SITUACAO_NEGOCIACAO: Record<SituacaoNegociacao, { rotulo: string; t
 	FINANCIAMENTO: { rotulo: 'Financiamento', tom: 'info' },
 	INCONFORME: { rotulo: 'Não conforme', tom: 'danger' },
 	CONFORME: { rotulo: 'Em conformidade', tom: 'green' },
+	/** A análise de crédito recusou ou condicionou (task 65): o processo encerrou, a negociação não. */
+	CREDITO_NAO_APROVADO: { rotulo: 'Crédito não aprovado', tom: 'danger' },
 	TROCA_SOLICITADA: { rotulo: 'Troca solicitada', tom: 'warn' },
 	CANCELAMENTO_SOLICITADO: { rotulo: 'Cancelamento solicitado', tom: 'danger' },
 	CONTRATO_ASSINADO: { rotulo: 'Contrato assinado', tom: 'green' },
 	ENTREGUE: { rotulo: 'Imóvel entregue', tom: 'green' },
 	CANCELADA: { rotulo: 'Cancelada', tom: 'neutro' },
+}
+
+/**
+ * O selo de um valor que o site ainda não conhece: neutro, com o valor legível ("ETAPA_NOVA" vira
+ * "Etapa nova"). Site e API sobem separados (review da #185): o valor novo da API não pode derrubar a
+ * tela de antes com `undefined.tom`.
+ */
+export function seloDesconhecido(valor: string): { rotulo: string; tom: TomSelo } {
+	const texto = valor.toLowerCase().replaceAll('_', ' ')
+	return { rotulo: texto.charAt(0).toUpperCase() + texto.slice(1), tom: 'neutro' }
+}
+
+/** `SITUACAO_NEGOCIACAO` com o fallback neutro para a situação que o site não conhece. */
+export function situacaoDaNegociacao(situacao: string): { rotulo: string; tom: TomSelo } {
+	return SITUACAO_NEGOCIACAO[situacao as SituacaoNegociacao] ?? seloDesconhecido(situacao)
 }
 
 /**
@@ -111,6 +129,7 @@ const NO_CABECALHO: Record<string, string> = {
  */
 export type EtapaBancaria =
 	| 'DOCUMENTOS_RECEBIDOS'
+	| 'ANALISE_CREDITO'
 	| 'SIMULACAO'
 	| 'AGUARDANDO_ASSINATURA'
 	| 'DOCUMENTACAO_ENVIADA'
@@ -118,10 +137,16 @@ export type EtapaBancaria =
 	| 'INCONFORME'
 	| 'CONFORME'
 	| 'CANCELADO'
+	| 'CREDITO_NAO_APROVADO'
 	| 'AGUARDANDO_TROCA'
 
+/**
+ * `ANALISE_CREDITO` é o crédito já aprovado, esperando a simulação; os documentos recebidos esperam a
+ * análise (task 65). O não aprovado encerra o processo.
+ */
 export const ETAPA_BANCARIA: Record<EtapaBancaria, { rotulo: string; tom: TomSelo }> = {
 	DOCUMENTOS_RECEBIDOS: { rotulo: 'Documentos', tom: 'neutro' },
+	ANALISE_CREDITO: { rotulo: 'Crédito aprovado', tom: 'green' },
 	SIMULACAO: { rotulo: 'Simulação', tom: 'info' },
 	AGUARDANDO_ASSINATURA: { rotulo: 'Aguardando assinatura', tom: 'warn' },
 	DOCUMENTACAO_ENVIADA: { rotulo: 'Enviado', tom: 'info' },
@@ -129,5 +154,11 @@ export const ETAPA_BANCARIA: Record<EtapaBancaria, { rotulo: string; tom: TomSel
 	INCONFORME: { rotulo: 'Não conforme', tom: 'danger' },
 	CONFORME: { rotulo: 'Em conformidade', tom: 'green' },
 	CANCELADO: { rotulo: 'Cancelado', tom: 'neutro' },
+	CREDITO_NAO_APROVADO: { rotulo: 'Crédito não aprovado', tom: 'danger' },
 	AGUARDANDO_TROCA: { rotulo: 'Aguardando troca', tom: 'warn' },
+}
+
+/** `ETAPA_BANCARIA` com o fallback neutro para a etapa que o site não conhece. */
+export function etapaBancaria(etapa: string): { rotulo: string; tom: TomSelo } {
+	return ETAPA_BANCARIA[etapa as EtapaBancaria] ?? seloDesconhecido(etapa)
 }

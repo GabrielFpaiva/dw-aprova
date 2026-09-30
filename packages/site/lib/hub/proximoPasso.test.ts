@@ -189,4 +189,47 @@ describe('proximoPasso', () => {
 	it('com o imóvel entregue, a negociação terminou: nada mais a registrar', () => {
 		expect(proximoPasso({ ...base, etapa: 'IMOVEL_ENTREGUE' })).toEqual({ tipo: 'ENTREGUE' })
 	})
+
+	/**
+	 * Review da #185: o crédito não aprovado encerra o processo, e o card caía no "Com o correspondente
+	 * · está cuidando do financiamento" — de um processo que ninguém mais cuida. É um passo próprio, com
+	 * o resultado, antes até do que falta anexar: é a conversa com o cliente que decide como seguir.
+	 */
+	describe('crédito não aprovado', () => {
+		const naoAprovado = (
+			credito: { resultado: string; condicao: string | null } | null,
+			extra: Partial<LeituraParaProximoPasso> = {},
+		): LeituraParaProximoPasso => ({
+			...base,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+			financiamento: { processoId: 'p', etapa: 'CREDITO_NAO_APROVADO', inconformidade: null, credito },
+			...extra,
+		})
+		it('diz o resultado e a condição, no lugar de acompanhar', () => {
+			expect(
+				proximoPasso(naoAprovado({ resultado: 'CONDICIONADO', condicao: 'Entrada de R$ 20 mil' })),
+			).toEqual({
+				tipo: 'CREDITO_NAO_APROVADO',
+				resultado: 'CONDICIONADO',
+				condicao: 'Entrada de R$ 20 mil',
+			})
+		})
+		it('vem antes do que falta anexar e da pendência', () => {
+			expect(
+				proximoPasso(
+					naoAprovado(
+						{ resultado: 'RECUSADO', condicao: null },
+						{ documentacaoQueFalta: ['CONTRACHEQUE'], pendencia: { texto: 'RG: ilegível' } },
+					),
+				).tipo,
+			).toBe('CREDITO_NAO_APROVADO')
+		})
+		it('sem o crédito na leitura, ainda assim não é acompanhar', () => {
+			expect(proximoPasso(naoAprovado(null))).toEqual({
+				tipo: 'CREDITO_NAO_APROVADO',
+				resultado: null,
+				condicao: null,
+			})
+		})
+	})
 })

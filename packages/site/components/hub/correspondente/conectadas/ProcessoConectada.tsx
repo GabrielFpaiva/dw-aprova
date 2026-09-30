@@ -18,10 +18,12 @@ import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { data, diaMes, diasNaEtapa, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { useAcao } from '@/lib/hub/useAcao'
 import { ETAPA_ADICIONADA, useAdicionarEtapa } from '@/lib/hub/useAdicionarEtapa'
+import { useAnaliseDeCredito } from '@/lib/hub/useAnaliseDeCredito'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
+import { DialogoDeAnaliseDeCredito } from '../../DialogoDeAnaliseDeCredito'
 import { DialogoDeAnotacao } from '../../DialogoDeAnotacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
-import { ETAPA_BANCARIA, rotuloNoCabecalho } from '../../etapas'
+import { etapaBancaria, rotuloNoCabecalho } from '../../etapas'
 import { NOME_DO_DOCUMENTO } from '../../gerente/conectadas/documentos'
 import { DialogoDeEnvio } from '../DialogoDeEnvio'
 import { type AbaDoProcesso, Processo } from '../Processo'
@@ -36,6 +38,7 @@ import {
 
 const TITULO_DA_ETAPA: Record<ProcessoLido['etapas'][number]['etapa'], string> = {
 	DOCUMENTOS_RECEBIDOS: 'Documentos recebidos',
+	ANALISE_CREDITO: 'Análise de crédito',
 	SIMULACAO: 'Simulação',
 	AGUARDANDO_ASSINATURA: 'Aguardando assinatura',
 	DOCUMENTACAO_ENVIADA: 'Documentação enviada',
@@ -83,6 +86,8 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 		leitura.estado === 'pronta' ? (leitura.dados.negociacaoId ?? null) : null,
 		leitura.recarregar,
 	)
+	/** A análise de crédito (task 65): o POST relê a C02 antes de fechar o diálogo. */
+	const analise = useAnaliseDeCredito(id, leitura.recarregar)
 	const base = `/dwhub/financiamentos/${id}`
 	const navbar = {
 		ativa: 'financiamentos' as const,
@@ -101,7 +106,7 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	const l = leitura.dados
 	const agora = new Date()
 	const complemento = complementosDasEtapas(l, agora)
-	const etapa = rotuloNoCabecalho(l.processo.etapa, ETAPA_BANCARIA[l.processo.etapa])
+	const etapa = rotuloNoCabecalho(l.processo.etapa, etapaBancaria(l.processo.etapa))
 
 	async function agir(qual: 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR') {
 		if (andamento.ocupada) return
@@ -156,6 +161,8 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 
 	/** Só com a API que já manda a negociação e diz que ela recebe anotação; o diálogo some com a ação. */
 	const podeAnotar = Boolean(l.negociacaoId && l.podeAnotar)
+	/** A ação vem da API; se a releitura a tirar (outra pessoa registrou), o diálogo some com ela. */
+	const podeAnalisar = l.acoes.includes('REGISTRAR_ANALISE_DE_CREDITO')
 
 	const mudarEnvio = (campo: 'protocolo' | 'data', valor: string) => {
 		if (!envio) return
@@ -229,9 +236,33 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 				}}
 				aoAgir={agir}
 				ocupada={andamento.ocupada as 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR' | null}
+				aoRegistrarCredito={
+					podeAnalisar && !andamento.ocupada
+						? () => {
+								andamento.limparErro()
+								analise.abrir()
+							}
+						: undefined
+				}
 			/>
 			<AnimatePresence>
-				{adicionarEtapa.aberto && podeAnotar ? (
+				{analise.aberto && podeAnalisar ? (
+					<DialogoDeAnaliseDeCredito
+						key="analise"
+						subtitulo={`${l.processo.cliente} · ${l.processo.unidade}`}
+						resultado={analise.resultado}
+						condicao={analise.condicao}
+						salvando={analise.salvando}
+						erro={analise.erro}
+						aoEscolher={analise.escolher}
+						aoMudarCondicao={analise.mudarCondicao}
+						aoCancelar={analise.fechar}
+						aoSalvar={async () => {
+							const texto = await analise.salvar()
+							if (texto) setAviso({ texto, chave: Date.now() })
+						}}
+					/>
+				) : adicionarEtapa.aberto && podeAnotar ? (
 					<DialogoDeAnotacao
 						key="anotacao"
 						subtitulo={`${l.processo.cliente} · ${l.processo.unidade}`}
@@ -261,7 +292,10 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 						aoSalvar={registrarEnvio}
 					/>
 				) : (
-					<ErroFlutuante key="erro" texto={andamento.erro ?? adicionarEtapa.erroForaDoDialogo} />
+					<ErroFlutuante
+						key="erro"
+						texto={andamento.erro ?? adicionarEtapa.erroForaDoDialogo ?? analise.erroForaDoDialogo}
+					/>
 				)}
 			</AnimatePresence>
 			<AvisoFlutuante texto={aviso?.texto ?? null} chave={aviso?.chave} aoSumir={semAviso} />
