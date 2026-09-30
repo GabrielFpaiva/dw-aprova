@@ -3,13 +3,19 @@ import type { RouteRegistrar } from '@shared/http/App'
 
 /**
  * As leituras das telas do Hub. Todas GET, todas `somente-leitura`. O prefixo `/hub/admin` ficou do
- * admin que o Dono substituiu; a A03 serve o Dono e o correspondente, que recebe o recorte dele pela
+ * admin que o Gerente substituiu; a A03 serve o Gerente e o correspondente, que recebe o recorte dele pela
  * mesma rota, e a A07 é só do correspondente.
  */
 export const rotasInternas: RouteRegistrar = rota => {
-	rota.get('/hub/dono/visao-geral', leituras.VisaoGeralDono)
-	// A02 do Dono (task 53): a fila de leads de todos os corretores, só leitura.
-	rota.get('/hub/dono/leads', leituras.LeadsDoDono)
+	rota.get('/hub/gerente/visao-geral', leituras.VisaoGeralGerente)
+	// A02 do Gerente (task 53): a fila de leads de todos os corretores, só leitura.
+	rota.get('/hub/gerente/leads', leituras.LeadsDoGerente)
+	// Task 73: metas e desempenho dos corretores no mês. Rota nova, sem o apelido `/hub/dono`.
+	rota.get('/hub/gerente/desempenho', leituras.DesempenhoDosCorretores)
+	// Task 59: os caminhos de antes de `DONO` virar `GERENTE`, só pelo deploy em que a Vercel e o Render
+	// sobem em momentos diferentes (o site velho contra a API nova). Saem na PR seguinte.
+	rota.get('/hub/dono/visao-geral', leituras.VisaoGeralGerente)
+	rota.get('/hub/dono/leads', leituras.LeadsDoGerente)
 	rota.get('/hub/admin/clientes', leituras.CarteiraDeClientes)
 	// Antes de `/:id`: senão "por-cpf" seria lido como o id de um cliente.
 	rota.get('/hub/admin/clientes/por-cpf', leituras.ClientePorCpf, { erros: { CLIENTE_NAO_ENCONTRADO: 404 } })
@@ -63,6 +69,8 @@ export const rotasInternas: RouteRegistrar = rota => {
 		erros: { PROCESSO_NAO_ENCONTRADO: 404 },
 	})
 	rota.get('/hub/correspondente/visao-geral', leituras.VisaoGeralCorrespondente)
+	// Task 62: os leads cuja triagem o Gerente delegou a ele, no painel da C01.
+	rota.get('/hub/correspondente/triagens', leituras.TriagensDoCorrespondente)
 	rota.get('/hub/correspondente/processos/:id', leituras.ProcessoDoCorrespondente, {
 		erros: { PROCESSO_NAO_ENCONTRADO: 404 },
 	})
@@ -70,6 +78,9 @@ export const rotasInternas: RouteRegistrar = rota => {
 		erros: { DOCUMENTO_NAO_ENCONTRADO: 404 },
 	})
 	rota.get('/hub/correspondente/disponibilidade', leituras.MinhaDisponibilidade)
+	// Task 69: a fila de quem registra o financeiro (Gerente e financeiro). Fora de `/hub` como as rotas
+	// do módulo (`/negociacoes/:id/financeiro…`), que ela lista.
+	rota.get('/financeiros', leituras.FilaDoFinanceiro)
 	// G01: a busca da navbar, dos três papéis; cada um recebe o recorte dele.
 	rota.get('/hub/busca', leituras.BuscaGlobal)
 }

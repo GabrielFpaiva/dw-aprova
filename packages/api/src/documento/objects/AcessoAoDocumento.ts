@@ -15,7 +15,7 @@ export interface ContextoDoDocumento {
 	/** Nulo quando o documento é do onboarding, antes de existir negociação. */
 	corretorDaNegociacaoId: string | null
 	correspondenteDaNegociacaoId: string | null
-	/** Dono da carteira do cliente hoje. É o que rege o documento sem negociação. */
+	/** Gerente da carteira do cliente hoje. É o que rege o documento sem negociação. */
 	corretorDaCarteiraId: string | null
 	/**
 	 * O corretor da negociação **ativa** do cliente. Só é lido para documento sem negociação
@@ -38,7 +38,7 @@ export type MotivoDeAcesso =
 	| {
 			alcanca: true
 			porque:
-				| 'DONO'
+				| 'GERENTE'
 				| 'NEGOCIACAO_ABERTA'
 				| 'DENTRO_DO_PRAZO'
 				| 'CONCESSAO'
@@ -75,9 +75,9 @@ export function alcanca(
 	agora: Date = new Date(),
 ): MotivoDeAcesso {
 	switch (usuario.papel) {
-		/** O Dono vê todos os clientes, só leitura (decisão 11); o download dele segue auditado. */
-		case Papel.DONO:
-			return SIM('DONO')
+		/** O Gerente vê todos os clientes, só leitura (decisão 11); o download dele segue auditado. */
+		case Papel.GERENTE:
+			return SIM('GERENTE')
 
 		case Papel.CLIENTE:
 			return usuario.id === contexto.clienteId ? SIM('PROPRIO') : NAO('FORA_DE_ESCOPO')
@@ -87,6 +87,10 @@ export function alcanca(
 
 		case Papel.CORRETOR:
 			return doCorretor(usuario, contexto, agora)
+
+		/** O financeiro registra nota e pagamento; documento do cliente não é dele (task 68). */
+		case Papel.FINANCEIRO:
+			return NAO('FORA_DE_ESCOPO')
 
 		/**
 		 * Enumerado e sem `default`, pelo mesmo motivo de `escopoDe` em `EscopoDeClientes`:

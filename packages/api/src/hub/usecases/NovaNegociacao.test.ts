@@ -24,7 +24,7 @@ import {
 import { NovaNegociacao } from './NovaNegociacao'
 
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 describe('hub · B07 nova negociação', () => {
 	let bed: TestBed
@@ -60,7 +60,7 @@ describe('hub · B07 nova negociação', () => {
 	it('só o corretor lê', async () => {
 		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Thiago Souza' })
 		for (const ctx of [
-			dono,
+			gerente,
 			{ usuario: { id: CORRESPONDENTE_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE } },
 		]) {
 			const { error } = await tryCatchAsync(() => ler(cliente.id, ctx))
@@ -136,7 +136,7 @@ describe('hub · B07 nova negociação', () => {
 	})
 
 	/**
-	 * O Dono tirou de venda o empreendimento depois do interesse: o `IniciarNegociacao` recusa, e a
+	 * O Gerente tirou de venda o empreendimento depois do interesse: o `IniciarNegociacao` recusa, e a
 	 * B07 diz antes (decisões da supertask de 29/09, item 3).
 	 */
 	it('unidade de empreendimento fora de venda sai indisponível, com o motivo', async () => {
@@ -179,8 +179,11 @@ describe('hub · B07 nova negociação', () => {
 		}
 	})
 
-	/** Task 18: o lead vivo do Hub, sem jornada, espera a liberação (a task 58 não mudou isto). */
-	it('com lead vivo, nenhuma unidade é escolhível', async () => {
+	/**
+	 * Task 60: o lead é a porta de entrada de todo cliente e não trava mais a negociação (da task 18 à 60,
+	 * o lead vivo esperava a liberação).
+	 */
+	it('com lead vivo, a unidade escolhida é escolhível', async () => {
 		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Lead do Hub', origem: 'HUB' })
 		await db.insert(lead).values({ id: randomUUID(), clienteId: cliente.id, estado: 'CONTATO_REALIZADO' })
 		await criarInteresse({
@@ -192,16 +195,18 @@ describe('hub · B07 nova negociação', () => {
 
 		const { opcoes } = await ler(cliente.id)
 
-		expect(opcoes[0]?.motivo).toBe('Lead não liberado')
+		expect(opcoes[0]).toMatchObject({ disponivel: true, motivo: null })
 	})
 
 	/**
 	 * Review da #133: o bloqueio permanente da unidade fala antes do crédito. Com o lead não liberado,
 	 * a unidade vendida ou em negociação de outro cliente saía com o motivo da liberação, e o
-	 * corretor esperaria uma liberação que não a destravaria.
+	 * corretor esperaria uma liberação que não a destravaria. Desde a task 60 só a jornada bloqueada
+	 * pelo bureau deixa o lead por liberar.
 	 */
 	it('com o lead não liberado, a unidade vendida ou em outra negociação diz o motivo dela', async () => {
 		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Thiago Souza' })
+		await db.insert(jornada).values({ id: randomUUID(), clienteId: cliente.id, estado: 'BLOQUEADO_CORRETOR' })
 		await db.insert(lead).values({ id: randomUUID(), clienteId: cliente.id, estado: 'NOVO' })
 		const vendida = await unidade({ estado: 'VENDIDA' })
 		const disputada = await unidade()

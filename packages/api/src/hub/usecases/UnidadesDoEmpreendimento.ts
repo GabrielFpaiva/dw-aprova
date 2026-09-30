@@ -42,10 +42,10 @@ export class UnidadesDoEmpreendimento extends Handler<
 	readonly name = 'hub_unidades_do_empreendimento'
 	readonly auditoria = 'somente-leitura'
 	/**
-	 * O corretor lê o estoque (B10), mas só lê: quem bloqueia e libera unidade é o Dono, e
+	 * O corretor lê o estoque (B10), mas só lê: quem bloqueia e libera unidade é o Gerente, e
 	 * esses usecases recusam o papel dele na porta deles.
 	 */
-	override readonly papeis = [Papel.DONO, Papel.CORRETOR] as const
+	override readonly papeis = [Papel.GERENTE, Papel.CORRETOR] as const
 	readonly inputSchema = UnidadesDoEmpreendimentoInputSchema
 	readonly outputSchema = UnidadesDoEmpreendimentoOutputSchema
 

@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
 import { CarteiraDoCorretor } from '@equipe/repositories'
 import { db } from '@shared/db/drizzle'
-import { cliente, interesse, jornada, negociacao, visita } from '@shared/db/drizzle/schema'
+import { cliente, interesse, jornada, lead, negociacao, visita } from '@shared/db/drizzle/schema'
 import {
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
@@ -12,6 +12,7 @@ import {
 	criarEmpreendimento,
 	criarInteresse,
 	criarLead,
+	criarLeadDaCaptura,
 	criarNegociacao,
 	criarUnidade,
 	criarVisita,
@@ -97,7 +98,7 @@ describe('DrizzleCarteiraDoCorretor', () => {
 
 		const movidos = await db.transaction(tx => carteira.transferir(CORRETOR_ID, OUTRO_CORRETOR, tx))
 
-		expect(movidos).toEqual({ clientes: 1, negociacoes: 1, interesses: 1, visitas: 1 })
+		expect(movidos).toEqual({ clientes: 1, negociacoes: 1, interesses: 1, visitas: 1, leads: 0 })
 		expect(await corretorDe(cliente, c.doCliente.id)).toBe(OUTRO_CORRETOR)
 		expect(await corretorDe(negociacao, c.ativa.id)).toBe(OUTRO_CORRETOR)
 		expect(await corretorDe(interesse, c.vivo.id)).toBe(OUTRO_CORRETOR)
@@ -129,6 +130,57 @@ describe('DrizzleCarteiraDoCorretor', () => {
 
 		expect(await corretorDe(negociacao, doOutro.entregue.id)).toBe(OUTRO_CORRETOR)
 		expect(await carteira.tamanho(OUTRO_CORRETOR)).toBe(8)
+	})
+
+	describe('o lead da captura com responsável (task 63)', () => {
+		const responsavelDe = async (id: string) =>
+			(await db.select({ responsavelId: lead.responsavelId }).from(lead).where(eq(lead.id, id)))[0]
+				?.responsavelId
+
+		it('conta na carteira e muda de mãos com ela', async () => {
+			const capturado = await criarLeadDaCaptura({ responsavelId: CORRETOR_ID })
+			await criarLeadDaCaptura({ responsavelId: OUTRO_CORRETOR })
+			await criarLeadDaCaptura()
+
+			expect(await carteira.tamanho(CORRETOR_ID)).toBe(1)
+			const movidos = await db.transaction(tx => carteira.transferir(CORRETOR_ID, OUTRO_CORRETOR, tx))
+
+			expect(movidos.leads).toBe(1)
+			expect(await responsavelDe(capturado.id)).toBe(OUTRO_CORRETOR)
+			expect(await carteira.tamanho(CORRETOR_ID)).toBe(0)
+		})
+	})
+
+	describe('transferirCliente (task 63): o vivo de um cliente só', () => {
+		it('move o cliente, a negociação ativa, o interesse vivo e a visita agendada dele, e o histórico fica', async () => {
+			const c = await semearCarteira(CORRETOR_ID)
+			const outroCliente = await semearCarteira(CORRETOR_ID)
+
+			const movidos = await db.transaction(tx =>
+				carteira.transferirCliente(c.doCliente.id, OUTRO_CORRETOR, tx),
+			)
+
+			expect(movidos).toEqual({ deId: CORRETOR_ID, negociacoes: 1, interesses: 1, visitas: 1 })
+			expect(await corretorDe(cliente, c.doCliente.id)).toBe(OUTRO_CORRETOR)
+			expect(await corretorDe(negociacao, c.ativa.id)).toBe(OUTRO_CORRETOR)
+			expect(await corretorDe(interesse, c.vivo.id)).toBe(OUTRO_CORRETOR)
+			expect(await corretorDe(visita, c.agendada.id)).toBe(OUTRO_CORRETOR)
+			expect(await corretorDe(negociacao, c.entregue.id)).toBe(CORRETOR_ID)
+			expect(await corretorDe(interesse, c.encerrado.id)).toBe(CORRETOR_ID)
+			expect(await corretorDe(visita, c.realizada.id)).toBe(CORRETOR_ID)
+
+			expect(await corretorDe(cliente, outroCliente.doCliente.id)).toBe(CORRETOR_ID)
+			expect(await corretorDe(interesse, outroCliente.vivo.id)).toBe(CORRETOR_ID)
+		})
+
+		it('dá corretor ao cliente que não tinha', async () => {
+			const semCorretor = await criarCliente({})
+
+			const movidos = await db.transaction(tx => carteira.transferirCliente(semCorretor.id, CORRETOR_ID, tx))
+
+			expect(movidos).toEqual({ deId: null, negociacoes: 0, interesses: 0, visitas: 0 })
+			expect(await corretorDe(cliente, semCorretor.id)).toBe(CORRETOR_ID)
+		})
 	})
 
 	/**

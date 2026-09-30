@@ -323,6 +323,104 @@
       "when": 1790710947280,
       "tag": "0045_origem_e_observacao_do_lead",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1790734569000,
+      "tag": "0046_estado_civil_do_cliente",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1790740800000,
+      "tag": "0047_bucket_das_fotos_do_empreendimento",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1790741000000,
+      "tag": "0048_dono_vira_gerente",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1790741100921,
+      "tag": "0049_anotacao_da_negociacao",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1790746469367,
+      "tag": "0050_lead_porta_de_entrada",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1790746500000,
+      "tag": "0051_dados_do_corretor_no_convite",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1790746550000,
+      "tag": "0052_analise_de_credito",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1790746616313,
+      "tag": "0053_financeiro",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1790746700000,
+      "tag": "0054_triagem_do_lead",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1790746800000,
+      "tag": "0055_envio_de_lead",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1790747000000,
+      "tag": "0057_vgv_e_comissao",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1790747100000,
+      "tag": "0058_follow_up_mensal",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1790747300000,
+      "tag": "0060_pedido_do_lead_da_captura",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1790747400000,
+      "tag": "0061_metas_de_venda",
+      "breakpoints": true
     }
   ]
 }

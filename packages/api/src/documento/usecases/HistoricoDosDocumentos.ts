@@ -48,7 +48,7 @@ export const HistoricoDosDocumentosOutputSchema = z.object({
 	/**
 	 * Quantos documentos do cliente ficaram de fora por estarem fora do alcance de quem lê (negociação
 	 * de outro corretor, ou com o prazo de acesso vencido). A B09 lista essas linhas, e o histórico
-	 * sem eles não pode dizer "nenhum documento" (revisar-pr da #150). Para o Dono, zero.
+	 * sem eles não pode dizer "nenhum documento" (revisar-pr da #150). Para o Gerente, zero.
 	 */
 	foraDoAlcance: z.number(),
 })
@@ -60,10 +60,10 @@ export const HistoricoDosDocumentosOutputSchema = z.object({
  * O recorte é o da B09. O corretor passa pelo mesmo gate do cliente (`findNoEscopo`: fora da carteira
  * responde como inexistente) e só vê a trilha dos documentos que ele ainda alcança (`alcanca`): o de
  * negociação de outro corretor, ou com o prazo expirado, não conta a história a ele — é o mesmo corte
- * que tira o "Abrir" da linha. O Dono vê todos, só leitura (decisão 11).
+ * que tira o "Abrir" da linha. O Gerente vê todos, só leitura (decisão 11).
  *
  * Os acessos (abrir, baixar) aparecem só quando quem acessou foi um corretor, e para o corretor só os
- * dele: o registro de quem mais abriu é da auditoria (A12, C07), que é do Dono. O correspondente não
+ * dele: o registro de quem mais abriu é da auditoria (A12, C07), que é do Gerente. O correspondente não
  * lê a B09.
  */
 @injectable()
@@ -73,7 +73,7 @@ export class HistoricoDosDocumentos extends Handler<
 > {
 	readonly name = 'historico_dos_documentos'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.DONO, Papel.CORRETOR] as const
+	override readonly papeis = [Papel.GERENTE, Papel.CORRETOR] as const
 	readonly inputSchema = HistoricoDosDocumentosInputSchema
 	readonly outputSchema = HistoricoDosDocumentosOutputSchema
 
@@ -138,7 +138,7 @@ export class HistoricoDosDocumentos extends Handler<
 			if (!evento || !documento) continue
 			const doLeitor = linha.autorTipo === 'USUARIO' && linha.autorId === usuario.id
 			if (ehAcesso(evento)) {
-				// o papel da época: o que o corretor de hoje abriu quando era Dono ou correspondente não é
+				// o papel da época: o que o corretor de hoje abriu quando era Gerente ou correspondente não é
 				// acesso de corretor (segundo review da #150)
 				const doCorretor = linha.autorPapel === Papel.CORRETOR
 				if (usuario.papel === Papel.CORRETOR ? !(doLeitor && doCorretor) : !doCorretor) continue

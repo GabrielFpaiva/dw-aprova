@@ -27,7 +27,10 @@ import { Client } from 'pg'
  */
 const CRIA_BANCO = 60_000
 
-/** O corpo da 0036, rodado de novo por cima do banco de teste (que já a aplicou vazio de admins). */
+/**
+ * O corpo da 0036, rodado de novo por cima do banco de teste (que já a aplicou vazio de admins). A
+ * semente de hoje já nasce `GERENTE` (0048): cada caso que espera `DONO` parte de um `ADMIN_GERAL`.
+ */
 const MIGRATION = readFileSync(join(import.meta.dir, '../shared/db/drizzle/migrations/0036_dono.sql'), 'utf8')
 const migrar = () => db.execute(sql.raw(MIGRATION.replaceAll('--> statement-breakpoint', '')))
 async function umaNegociacao() {
@@ -155,6 +158,7 @@ describe('migration 0036 · ADMIN_GERAL vira DONO', () => {
 	)
 
 	it('rodar de novo não muda nada', async () => {
+		await db.execute(sql`update usuario set papel = 'ADMIN_GERAL' where id = ${ADMIN_ID}`)
 		await migrar()
 		await migrar()
 		expect(await papelDe(ADMIN_ID)).toBe('DONO')
@@ -188,6 +192,7 @@ describe('migration 0036 · ADMIN_GERAL vira DONO', () => {
 	it('liberação de acesso pendente não trava', async () => {
 		const n = await umaNegociacao()
 		await criarSolicitacao({ negociacaoId: n.id, solicitanteId: CORRETOR_ID, tipo: 'LIBERACAO_DE_ACESSO' })
+		await db.execute(sql`update usuario set papel = 'ADMIN_GERAL' where id = ${ADMIN_ID}`)
 		await migrar()
 		expect(await papelDe(ADMIN_ID)).toBe('DONO')
 	})

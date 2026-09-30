@@ -156,6 +156,27 @@ export function decimalDigitado(texto: string): string | null {
 	return Number(limpo).toFixed(2)
 }
 
+/** "5,5%" para o "5.50" da API: com vírgula e sem os zeros à direita. Só texto, sem conta. */
+export function percentual(decimal: string): string {
+	const [inteiro = '0', casas = ''] = decimal.split('.')
+	const decimais = casas.replace(/0+$/, '')
+	return `${inteiro}${decimais ? `,${decimais}` : ''}%`
+}
+
+/**
+ * O percentual digitado ("5", "5,5", "5.50", "5,5%") como a API espera ("5.50"). null fora de 0,01 a
+ * 100 ou com mais de duas casas: a mesma regra de `percentualNormalizado` da API (task 70), que um
+ * teste compara. Sem ponto flutuante: a conta é em centésimos inteiros.
+ */
+export function percentualDigitado(texto: string): string | null {
+	const limpo = texto.replace(/[\s%]/g, '').replace(',', '.')
+	if (!/^\d{1,3}(\.\d{1,2})?$/.test(limpo)) return null
+	const [inteiro = '0', casas = ''] = limpo.split('.')
+	const centesimos = Number(inteiro) * 100 + Number(casas.padEnd(2, '0'))
+	if (centesimos <= 0 || centesimos > 10000) return null
+	return `${Number(inteiro)}.${casas.padEnd(2, '0')}`
+}
+
 /** Nenhuma data que o Hub pede (pedido, envio, retorno, simulação) é anterior a esta. */
 export const PRIMEIRO_ANO_DIGITAVEL = 2000
 

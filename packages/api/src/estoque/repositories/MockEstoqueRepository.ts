@@ -3,7 +3,13 @@ import { EstadoUnidade } from '@estoque/enums'
 import { transacaoEmMemoria } from '@shared/auditoria/memoria'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { injectable } from 'tsyringe-neo'
-import type { FiltroEmpreendimento, FiltroUnidade, UnidadeHistorico } from './EstoqueRepository'
+import type {
+	Faixa,
+	FaixasDasDisponiveis,
+	FiltroEmpreendimento,
+	FiltroUnidade,
+	UnidadeHistorico,
+} from './EstoqueRepository'
 import { EmpreendimentoRepository, UnidadeRepository } from './EstoqueRepository'
 
 const copiarEmpreendimento = (e: Empreendimento) =>
@@ -97,6 +103,10 @@ export class MockUnidadeRepository extends UnidadeRepository {
 		const u = this.registros.get(id)
 		return u ? copiarUnidade(u) : null
 	}
+	/** Em memória não há o que travar: a transação do mock já serializa (`transacaoPendente`). */
+	async findByIdTravada(id: string): Promise<Unidade | null> {
+		return this.findById(id)
+	}
 	async findAVenda(id: string): Promise<Unidade | null> {
 		const u = this.registros.get(id)
 		return u && !this.ocultos.has(u.empreendimentoId.value) ? copiarUnidade(u) : null
@@ -109,6 +119,23 @@ export class MockUnidadeRepository extends UnidadeRepository {
 					(filtro.estado === undefined || u.estado === filtro.estado),
 			)
 			.map(copiarUnidade)
+	}
+	async faixasDasDisponiveis(
+		empreendimentoIds: readonly string[],
+	): Promise<Map<string, FaixasDasDisponiveis>> {
+		const faixas = new Map<string, FaixasDasDisponiveis>()
+		const ampliar = (f: Faixa | undefined, v: number): Faixa =>
+			f ? { de: Math.min(f.de, v), ate: Math.max(f.ate, v) } : { de: v, ate: v }
+		for (const u of this.registros.values()) {
+			const id = u.empreendimentoId.value
+			if (u.estado !== EstadoUnidade.DISPONIVEL || !empreendimentoIds.includes(id)) continue
+			const atual = faixas.get(id)
+			faixas.set(id, {
+				quartos: ampliar(atual?.quartos, u.quartos),
+				metragem: ampliar(atual?.metragem, u.metragem),
+			})
+		}
+		return faixas
 	}
 	async existsByLocation(
 		empreendimentoId: string,

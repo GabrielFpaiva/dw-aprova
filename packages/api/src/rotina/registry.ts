@@ -1,8 +1,10 @@
+import { DrizzleFollowUpRepository, FollowUpRepository } from '@followup/repositories'
 import { Relogio, RelogioDoSistema } from '@hub/objects'
 import { DrizzleRegrasOperacionais, RegrasOperacionais } from '@regra/repositories'
 import type { InstanceRegistry } from '@shared/types/Registry'
 import { Candidatos, DrizzleCandidatos } from './repositories'
 import {
+	AvisarFollowUpDoDia,
 	EnviarLembreteDeVisita,
 	RecolherAnexoAbandonado,
 	ReconsultarCreditoPendente,
@@ -21,6 +23,8 @@ const instancias: InstanceRegistry['mock'] = [
 	{ token: RegrasOperacionais, instance: DrizzleRegrasOperacionais },
 	{ token: Candidatos, instance: DrizzleCandidatos },
 	{ token: Relogio, instance: RelogioDoSistema },
+	{ token: FollowUpRepository, instance: DrizzleFollowUpRepository },
+	{ token: AvisarFollowUpDoDia, instance: AvisarFollowUpDoDia },
 	{ token: SinalizarProcessoParado, instance: SinalizarProcessoParado },
 	{ token: SinalizarClienteSemContato, instance: SinalizarClienteSemContato },
 	{ token: RecolherAnexoAbandonado, instance: RecolherAnexoAbandonado },

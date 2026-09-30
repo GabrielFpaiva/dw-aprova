@@ -32,7 +32,7 @@ export class ReenviarConvite extends Handler<
 > {
 	readonly name = 'reenviar_convite'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.DONO] as const
+	override readonly papeis = [Papel.GERENTE] as const
 	readonly inputSchema = ReenviarConviteInputSchema
 	readonly outputSchema = ReenviarConviteOutputSchema
 	/** O teto do envio, como no `DespachoDeNotificacoes`: o `fetch` do Resend não tem timeout próprio. */

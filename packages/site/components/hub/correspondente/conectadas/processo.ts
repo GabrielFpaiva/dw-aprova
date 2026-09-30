@@ -1,12 +1,18 @@
 'use client'
 
+import { type CreditoLido, resumoDoCredito } from '@/lib/hub/analiseDeCredito'
+import type { AnotacaoLida } from '@/lib/hub/anotacao'
 import { useLeitura } from '@/lib/hub/api'
+import type { FinanceiroLido } from '@/lib/hub/financeiro'
 import { diaMes, diasNaEtapa, dinheiro } from '@/lib/hub/formatar'
 import type { EtapaBancaria } from '../../etapas'
 import type { SituacaoDocumentoLista } from '../../ListaDocumentos'
 import type { AcaoDoProcesso, TipoRetorno } from '../Processo'
 
-type EtapaDaLinha = Exclude<EtapaBancaria, 'INCONFORME' | 'CANCELADO' | 'AGUARDANDO_TROCA'>
+type EtapaDaLinha = Exclude<
+	EtapaBancaria,
+	'INCONFORME' | 'CANCELADO' | 'CREDITO_NAO_APROVADO' | 'AGUARDANDO_TROCA'
+>
 
 /**
  * O que `GET /hub/correspondente/processos/:id` devolve (ProcessoDoCorrespondenteOutputSchema, na
@@ -30,6 +36,11 @@ export interface ProcessoLido {
 		simulacao: { parcelaEstimada: string } | null
 		envio: { protocolo: string | null; enviadoEm: Date | null }
 		analise: { desdeEm: Date | null; ultimoRetornoEm: Date | null }
+		/**
+		 * A análise de crédito registrada (task 65); null antes dela e no processo de antes da task.
+		 * Opcional: a API de antes da task não manda.
+		 */
+		credito?: CreditoLido | null
 	}
 	acoes: AcaoDoProcesso[]
 	/** O limite de arquivo da G05, em MB: a C04 escreve "PDF · até N MB". */
@@ -56,6 +67,15 @@ export interface ProcessoLido {
 		resolvidoEm: Date | null
 	}[]
 	documentos: { id: string; tipo: string; situacao: SituacaoDocumentoLista; enviadoEm: Date }[]
+	/**
+	 * A negociação do processo, se ela ainda recebe anotação e as anotações dela (task 67). Opcionais:
+	 * a API de antes da task não manda, e sem eles a C02 não oferece o "Adicionar etapa".
+	 */
+	negociacaoId?: string
+	podeAnotar?: boolean
+	anotacoes?: AnotacaoLida[]
+	/** O financeiro que este processo abriu na conformidade (task 68); a API de antes da task 69 não manda. */
+	financeiro?: FinanceiroLido | null
 }
 
 /** A chave da leitura: quem escreve no processo e volta para a C02 relê por ela antes de ir. */
@@ -91,10 +111,12 @@ export function complementosDasEtapas(
 	l: Pick<ProcessoLido, 'processo' | 'complemento'>,
 	agora: Date,
 ): Partial<Record<ProcessoLido['etapas'][number]['etapa'], string>> {
-	const { documentos, simulacao, envio, analise } = l.complemento
+	const { documentos, simulacao, envio, analise, credito } = l.complemento
 	const semRetorno = analise.ultimoRetornoEm ?? analise.desdeEm
 	return {
 		DOCUMENTOS_RECEBIDOS: `${plural(documentos.quantidade, 'arquivo anexado', 'arquivos anexados')}${documentos.ultimoAnexadoPor ? ` por ${documentos.ultimoAnexadoPor}` : ''}`,
+		// A data já vem na frente, pela linha: aqui, o resultado e quem registrou.
+		ANALISE_CREDITO: credito ? [resumoDoCredito(credito, false), credito.por].join(' · ') : undefined,
 		SIMULACAO: simulacao ? `parcela estimada de ${dinheiro(simulacao.parcelaEstimada)}` : undefined,
 		DOCUMENTACAO_ENVIADA: envio.protocolo ? `protocolo ${envio.protocolo}` : undefined,
 		EM_ANALISE: analise.desdeEm

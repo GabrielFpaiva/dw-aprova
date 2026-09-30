@@ -71,24 +71,24 @@ describe('DefinirDisponibilidade', () => {
 		expect((await usuarios.findById(outro.id.value))?.disponivel).toBe(true)
 	})
 
-	it('o Dono mexe na de qualquer um', async () => {
-		const admin = await criar(Papel.DONO, 'admin')
+	it('o Gerente mexe na de qualquer um', async () => {
+		const admin = await criar(Papel.GERENTE, 'admin')
 		const correspondente = await criar(Papel.CORRESPONDENTE, 'corresp')
 
 		await definir.execute(
 			{ id: correspondente.id.value, disponivel: false },
-			como(admin.id.value, Papel.DONO),
+			como(admin.id.value, Papel.GERENTE),
 		)
 
 		expect((await usuarios.findById(correspondente.id.value))?.disponivel).toBe(false)
 	})
 
 	it('disponibilidade de quem não é correspondente é recusada, não ignorada', async () => {
-		const admin = await criar(Papel.DONO, 'admin')
+		const admin = await criar(Papel.GERENTE, 'admin')
 		const corretor = await criar(Papel.CORRETOR, 'corretor')
 
 		const { error } = await tryCatchAsync(() =>
-			definir.execute({ id: corretor.id.value, disponivel: false }, como(admin.id.value, Papel.DONO)),
+			definir.execute({ id: corretor.id.value, disponivel: false }, como(admin.id.value, Papel.GERENTE)),
 		)
 
 		expect((error as BaseError).code).toBe('DISPONIBILIDADE_NAO_SE_APLICA')
@@ -109,10 +109,10 @@ describe('DefinirDisponibilidade', () => {
 	})
 
 	it('recusa quem não existe', async () => {
-		const admin = await criar(Papel.DONO, 'admin')
+		const admin = await criar(Papel.GERENTE, 'admin')
 
 		const { error } = await tryCatchAsync(() =>
-			definir.execute({ id: randomUUID(), disponivel: false }, como(admin.id.value, Papel.DONO)),
+			definir.execute({ id: randomUUID(), disponivel: false }, como(admin.id.value, Papel.GERENTE)),
 		)
 
 		expect((error as BaseError).code).toBe('USUARIO_NAO_ENCONTRADO')

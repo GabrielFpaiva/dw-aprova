@@ -54,8 +54,8 @@ const correspondente = {
 const outroCorrespondente = {
 	usuario: { id: OUTRO_CORRESPONDENTE, email: 'outro-correspondente@dw.com', papel: Papel.CORRESPONDENTE },
 }
-/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 const entrada = (tipo: TipoDocumento) => ({
 	tipo,
@@ -211,10 +211,10 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 	})
 
 	/** Revisão de documento é do correspondente (spec do Hub sem admin, "Documento"). */
-	it('o Dono não revisa documento, nem vê a fila', async () => {
+	it('o Gerente não revisa documento, nem vê a fila', async () => {
 		const handler = new ListarParaRevisao(documentos, negociacoes)
 		const { error } = await tryCatchAsync(() =>
-			handler.execute({}, { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }),
+			handler.execute({}, { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }),
 		)
 		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})
@@ -294,14 +294,14 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			expect(rg?.acesso).toEqual({ alcanca: true, porque: 'NEGOCIACAO_ABERTA' })
 		})
 
-		/** Hub sem admin: o Dono lista os documentos de qualquer cliente (decisão 11). */
-		it('o Dono lista os documentos do cliente, com o motivo de acesso DONO', async () => {
+		/** Hub sem admin: o Gerente lista os documentos de qualquer cliente (decisão 11). */
+		it('o Gerente lista os documentos do cliente, com o motivo de acesso GERENTE', async () => {
 			await anexarEConfirmar(TipoDocumento.RG_CPF)
 
-			const itens = await todosOsItens(dono)
+			const itens = await todosOsItens(gerente)
 			const rg = itens.find(i => i.tipo === TipoDocumento.RG_CPF)
 
-			expect(rg?.acesso).toEqual({ alcanca: true, porque: 'DONO' })
+			expect(rg?.acesso).toEqual({ alcanca: true, porque: 'GERENTE' })
 		})
 
 		/** Anexo B, item 6: a linha escrevia "aprovado por 9923c25f-…", o id de quem decidiu. */
@@ -328,18 +328,20 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 
 		it('tipo exigido sem documento aparece com documento nulo e sem motivo de acesso', async () => {
 			const itens = await todosOsItens(corretor)
-			const fgts = itens.find(i => i.tipo === TipoDocumento.FGTS)
+			const comprovante = itens.find(i => i.tipo === TipoDocumento.COMPROVANTE_RESIDENCIA)
 
-			expect(fgts?.documento).toBeNull()
-			expect(fgts?.acesso).toBeNull()
+			expect(comprovante?.documento).toBeNull()
+			expect(comprovante?.acesso).toBeNull()
 		})
 
-		it('formal: primeira leva com 4 vagas, segunda com 3, e o contador bate com os itens', async () => {
+		/** Task 57: FGTS e certidões saíram das levas; a segunda leva da renda formal é vazia. */
+		it('formal: primeira leva com 4 vagas, segunda vazia, e o contador bate com os itens', async () => {
 			await declararRenda(TipoRenda.FORMAL)
 			const rg = await anexarEConfirmar(TipoDocumento.RG_CPF)
 			await aprovar(rg)
 			await anexarEConfirmar(TipoDocumento.CONTRACHEQUE)
 			await anexarEConfirmar(TipoDocumento.CARTEIRA_TRABALHO)
+			await anexarEConfirmar(TipoDocumento.FGTS)
 
 			const { levas, outros, renda } = await listarDoCliente(corretor)
 			const [primeira, segunda] = levas
@@ -355,9 +357,12 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			expect(
 				primeira?.itens.filter(i => i.tipo === TipoDocumento.CONTRACHEQUE).map(i => i.documento !== null),
 			).toEqual([true, false])
-			expect(segunda?.exigidos).toBe(3)
+			expect(segunda?.exigidos).toBe(0)
+			expect(segunda?.itens).toEqual([])
 			expect(segunda?.aprovados).toBe(0)
-			expect(outros.map(i => i.tipo)).toEqual([TipoDocumento.CARTEIRA_TRABALHO])
+			expect(outros.map(i => i.tipo).sort()).toEqual(
+				[TipoDocumento.CARTEIRA_TRABALHO, TipoDocumento.FGTS].sort(),
+			)
 		})
 
 		/**
@@ -397,7 +402,7 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 				await documentos.save(d)
 			}
 
-			const { levas, outros } = await listarDoCliente(dono)
+			const { levas, outros } = await listarDoCliente(gerente)
 
 			expect(
 				levas[0]?.itens.filter(i => i.tipo === TipoDocumento.CONTRACHEQUE).map(i => i.documento),
@@ -469,7 +474,7 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 
 		/**
 		 * Nota 2 do brief: a tela precisa da diferença entre "acesso expirou, dá pra pedir ao
-		 * Dono" e "você não tem nada a ver com este cliente". Um documento de negociação
+		 * Gerente" e "você não tem nada a ver com este cliente". Um documento de negociação
 		 * antiga do mesmo corretor cai no primeiro caso; um documento de negociação de outro
 		 * corretor cai no segundo — e os dois continuam na lista, sem colapsar num booleano.
 		 */
@@ -597,7 +602,7 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 		})
 
 		/**
-		 * O round trip inteiro do "Pedir ao Dono": prazo expirado, concessão gravada, e o
+		 * O round trip inteiro do "Pedir ao Gerente": prazo expirado, concessão gravada, e o
 		 * corretor volta a alcançar o documento de verdade — não só o `temConcessaoViva` do
 		 * repositório isolado. É a prova de que `contextoDoDocumento` lê a mesma concessão que
 		 * `AprovarSolicitacao` grava, e não apenas que os dois compilam separados.

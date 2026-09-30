@@ -1,3 +1,4 @@
+import type { EstadoCivil } from '@cliente/enums'
 import type { DomainErrors } from '@cliente/errors'
 import { RendaDeclarada, type RendaProps } from '@cliente/objects'
 import { AggregateRoot } from '@shared/entities'
@@ -23,6 +24,8 @@ export interface ClienteProps {
 	origem?: OrigemCliente
 	/** Opcional na restauração: quem não diz não declarou renda. */
 	renda?: RendaProps | null
+	/** Opcional na restauração: quem não diz não declarou (todo cliente de antes da task 57). */
+	estadoCivil?: EstadoCivil | null
 }
 
 /**
@@ -42,6 +45,7 @@ export class Cliente extends AggregateRoot {
 		readonly origem: OrigemCliente,
 		private enderecoAtual: string | null,
 		private rendaAtual: RendaDeclarada | null,
+		private estadoCivilAtual: EstadoCivil | null,
 	) {
 		super(id)
 	}
@@ -65,6 +69,7 @@ export class Cliente extends AggregateRoot {
 			origem,
 			null,
 			null,
+			null,
 		)
 	}
 
@@ -79,6 +84,7 @@ export class Cliente extends AggregateRoot {
 			props.origem ?? 'APP',
 			props.endereco ?? null,
 			props.renda ? RendaDeclarada.criar(props.renda) : null,
+			props.estadoCivil ?? null,
 		)
 	}
 
@@ -93,6 +99,7 @@ export class Cliente extends AggregateRoot {
 			corretorId: this.corretorAtual?.value ?? null,
 			origem: this.origem,
 			renda: this.rendaAtual?.props() ?? null,
+			estadoCivil: this.estadoCivilAtual,
 		}
 	}
 
@@ -128,6 +135,20 @@ export class Cliente extends AggregateRoot {
 		const de = this.rendaAtual?.props() ?? null
 		this.rendaAtual = renda
 		return { de, para: renda.props() }
+	}
+
+	get estadoCivil(): EstadoCivil | null {
+		return this.estadoCivilAtual
+	}
+
+	/**
+	 * Declara ou troca o estado civil (task 57): no lugar da certidão, que virou opcional. Como a
+	 * renda, devolve o `de` para a auditoria.
+	 */
+	declararEstadoCivil(estado: EstadoCivil): { de: EstadoCivil | null; para: EstadoCivil } {
+		const de = this.estadoCivilAtual
+		this.estadoCivilAtual = estado
+		return { de, para: estado }
 	}
 
 	/** Os dados chegam aos poucos: no documento, na confirmação de identidade, no contato. */

@@ -1,0 +1,250 @@
+import { describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import {
+	ATRIBUICOES_DA_FILA,
+	aListaEAFila,
+	caminhoDosLeadsDoGerente,
+	detalhesDosIndicadores,
+	lerFiltrosDosLeads,
+	recorteNaTela,
+	rotaDosLeads,
+	subtituloDaFila,
+	TRIAGENS_DA_FILA,
+	textoDoCampoDeBusca,
+	vazioDaFila,
+} from './leadsDoGerente'
+
+const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
+const consulta = (texto: string) => new URLSearchParams(texto)
+
+/** Task 53: a fila de leads do Gerente, com aba, corretor e busca na URL. */
+describe('hub · leads do Gerente', () => {
+	describe('os filtros na URL', () => {
+		it('lê a aba, o corretor e a busca', () => {
+			expect(
+				lerFiltrosDosLeads(consulta(`estado=CONTATO_PENDENTE&corretor=${CORRETOR}&busca=%20Ana%20`)),
+			).toEqual({
+				estado: 'CONTATO_PENDENTE',
+				corretor: CORRETOR,
+				busca: 'Ana',
+				triagem: null,
+				atribuicao: null,
+			})
+		})
+
+		it('ignora o que a API recusaria: estado fora da fila e corretor que não é uuid', () => {
+			expect(lerFiltrosDosLeads(consulta('estado=SEM_POSSIBILIDADE&corretor=joao'))).toEqual({
+				estado: null,
+				corretor: null,
+				busca: '',
+				triagem: null,
+				atribuicao: null,
+			})
+		})
+
+		/**
+		 * Review da #157: a URL aceitava todo 8-4-4-4-12, e o `z.uuid()` da API recusa versão fora de 1–8
+		 * ou variante fora de 8–b (400, e a tela ia ao erro). A regex do pacote instalado na API é a régua.
+		 */
+		it('o corretor da URL segue a mesma regra do z.uuid() da API', () => {
+			const fonte = readFileSync(
+				join(import.meta.dir, '..', '..', '..', 'api', 'node_modules', 'zod', 'v4', 'core', 'regexes.js'),
+				'utf8',
+			)
+			const doZod = new RegExp(
+				(fonte.match(/if \(!version\)\s+return \/(.+)\/;/) as RegExpMatchArray)[1] as string,
+			)
+			for (const id of [
+				CORRETOR,
+				'11111111-1111-1111-1111-111111111111',
+				'11111111-1111-4111-8111-111111111111',
+				'11111111-1111-9111-8111-111111111111',
+				'11111111-1111-4111-c111-111111111111',
+				'00000000-0000-0000-0000-000000000000',
+				'ffffffff-ffff-ffff-ffff-ffffffffffff',
+				'9B2E7D41-6C3A-4F58-8E07-1A5B9C2D3E4F',
+			]) {
+				const daTela = lerFiltrosDosLeads(consulta(`corretor=${id}`)).corretor === id
+				expect([id, daTela]).toEqual([id, doZod.test(id)])
+			}
+		})
+
+		it('o caminho da API leva só o que está escolhido, com a busca cortada no que a API aceita', () => {
+			expect(caminhoDosLeadsDoGerente({ estado: null, corretor: null, busca: '' })).toBe('/hub/dono/leads')
+			expect(caminhoDosLeadsDoGerente({ estado: 'NOVO', corretor: CORRETOR, busca: 'Ana Paula' })).toBe(
+				`/hub/dono/leads?estado=NOVO&corretor=${CORRETOR}&busca=Ana+Paula`,
+			)
+			expect(caminhoDosLeadsDoGerente({ estado: null, corretor: null, busca: 'a'.repeat(150) })).toBe(
+				`/hub/dono/leads?busca=${'a'.repeat(100)}`,
+			)
+		})
+
+		/** Review da task 53: a URL guarda a busca aparada, e o campo perdia o espaço que a pessoa digitou. */
+		it('o campo só troca de texto quando a URL diz outra busca', () => {
+			expect(textoDoCampoDeBusca('Ana ', 'Ana')).toBe('Ana ')
+			expect(textoDoCampoDeBusca('Ana', 'Bruno')).toBe('Bruno')
+			expect(textoDoCampoDeBusca('Ana ', '')).toBe('')
+		})
+
+		/** Task 72: a triagem e a atribuição também moram na URL, e o valor que a tela não conhece fica de fora. */
+		it('lê a triagem e a atribuição; o valor desconhecido fica de fora', () => {
+			expect(lerFiltrosDosLeads(consulta('triagem=NAO_TRIADO&atribuicao=AGUARDANDO_ACEITE'))).toMatchObject({
+				triagem: 'NAO_TRIADO',
+				atribuicao: 'AGUARDANDO_ACEITE',
+			})
+			expect(lerFiltrosDosLeads(consulta('triagem=NOME_SUJO&atribuicao=SEM_CORRETOR'))).toMatchObject({
+				triagem: 'NOME_SUJO',
+				atribuicao: 'SEM_CORRETOR',
+			})
+			expect(lerFiltrosDosLeads(consulta('triagem=NOME_BONITO&atribuicao=QUALQUER'))).toMatchObject({
+				triagem: null,
+				atribuicao: null,
+			})
+		})
+
+		it('a triagem e a atribuição vão à API e à rota da tela', () => {
+			const filtros = {
+				estado: null,
+				corretor: null,
+				busca: '',
+				triagem: 'DELEGADA',
+				atribuicao: 'SEM_CORRETOR',
+			} as const
+			expect(caminhoDosLeadsDoGerente(filtros)).toBe(
+				'/hub/dono/leads?triagem=DELEGADA&atribuicao=SEM_CORRETOR',
+			)
+			expect(rotaDosLeads(filtros)).toBe('/dwhub/leads?triagem=DELEGADA&atribuicao=SEM_CORRETOR')
+		})
+
+		/** As opções são as do `FILTROS_DE_TRIAGEM`/`FILTROS_DE_ATRIBUICAO` da API, na mesma ordem. */
+		it('as opções de triagem e de atribuição são as que a API aceita', () => {
+			const fonte = readFileSync(
+				join(import.meta.dir, '..', '..', '..', 'api', 'src', 'hub', 'repositories', 'LeiturasDoHub.ts'),
+				'utf-8',
+			)
+			const lista = (nome: string) => {
+				const bloco = (
+					fonte.match(new RegExp(`export const ${nome} = \\[([^\\]]+)\\]`)) as RegExpMatchArray
+				)[1] as string
+				return [...bloco.matchAll(/(?:TriagemDoLead\.|')([A-Z_]+)/g)].map(m => m[1])
+			}
+			expect(TRIAGENS_DA_FILA.map(o => o.id as string)).toEqual(lista('FILTROS_DE_TRIAGEM') as string[])
+			expect(ATRIBUICOES_DA_FILA.map(o => o.id as string)).toEqual(lista('FILTROS_DE_ATRIBUICAO') as string[])
+			expect(TRIAGENS_DA_FILA.map(o => o.rotulo)).toEqual([
+				'Nome limpo',
+				'Nome sujo',
+				'Nome limpável',
+				'Carta com outro correspondente',
+				'Outro',
+				'Não triado',
+				'Delegada a um correspondente',
+			])
+		})
+
+		it('a rota da tela guarda os mesmos filtros', () => {
+			expect(rotaDosLeads({ estado: null, corretor: null, busca: '' })).toBe('/dwhub/leads')
+			expect(rotaDosLeads({ estado: 'RECUPERADO', corretor: null, busca: '' })).toBe(
+				'/dwhub/leads?estado=RECUPERADO',
+			)
+		})
+	})
+
+	it('os detalhes dos indicadores, no singular e no plural', () => {
+		const indicadores = {
+			naFila: 34,
+			novosNaSemana: 1,
+			contatoPendente: 12,
+			vencendoOPrazo: 4,
+			recuperadosNoMes: 19,
+			recuperadosSobreContatados: 56,
+		}
+		expect(detalhesDosIndicadores(indicadores)).toEqual({
+			naFila: '1 novo esta semana',
+			contatoPendente: '4 vencendo o prazo',
+			recuperadosNoMes: '56% dos contatados',
+		})
+		expect(detalhesDosIndicadores({ ...indicadores, novosNaSemana: 8, vencendoOPrazo: 1 })).toMatchObject({
+			naFila: '8 novos esta semana',
+			contatoPendente: '1 vencendo o prazo',
+		})
+	})
+
+	it('o subtítulo da fila diz o prazo que a G05 tem agora', () => {
+		expect(subtituloDaFila(2)).toBe('Vencendo o prazo de 2 dias primeiro, depois o mais antigo')
+		expect(subtituloDaFila(1)).toBe('Vencendo o prazo de 1 dia primeiro, depois o mais antigo')
+	})
+
+	it('a frase da fila vazia diz por que está vazia', () => {
+		const nada = { estado: null, corretor: null, busca: '' }
+		expect(vazioDaFila(nada)).toBe('Nenhum lead na fila.')
+		expect(vazioDaFila({ ...nada, estado: 'NOVO' })).toBe('Nenhum lead nesta situação.')
+		expect(vazioDaFila({ ...nada, corretor: CORRETOR })).toBe('Nenhum lead deste corretor.')
+		expect(vazioDaFila({ ...nada, corretor: CORRETOR, estado: 'NOVO' })).toBe(
+			'Nenhum lead deste corretor nesta situação.',
+		)
+		expect(vazioDaFila({ estado: 'NOVO', corretor: CORRETOR, busca: 'Ana' })).toBe(
+			'Nenhum lead com esse nome ou CPF.',
+		)
+		// task 72: a triagem e a atribuição esvaziam a fila pelo recorte, com ou sem corretor e aba
+		expect(vazioDaFila({ ...nada, triagem: 'NAO_TRIADO' })).toBe('Nenhum lead com esses filtros.')
+		expect(vazioDaFila({ ...nada, estado: 'NOVO', corretor: CORRETOR, atribuicao: 'SEM_CORRETOR' })).toBe(
+			'Nenhum lead com esses filtros.',
+		)
+	})
+
+	/**
+	 * Review da #192: a tela conferia só que o `recorte` existe. O filtro pedido na URL conta como
+	 * aplicado só quando a leitura diz que aplicou aquele mesmo valor; senão a tela mostra "Todas".
+	 */
+	describe('o recorte que a leitura aplicou', () => {
+		const nada = { estado: null, corretor: null, busca: '' }
+		it('sem o `recorte` (a API de antes), nenhum filtro na tela', () => {
+			expect(recorteNaTela({ ...nada, triagem: 'NAO_TRIADO' }, undefined)).toBeNull()
+		})
+
+		it('o valor pedido e aplicado aparece; o que a leitura não aplicou, não', () => {
+			expect(
+				recorteNaTela(
+					{ ...nada, triagem: 'NAO_TRIADO', atribuicao: 'SEM_CORRETOR' },
+					{ triagem: 'NAO_TRIADO', atribuicao: null },
+				),
+			).toEqual({ triagem: 'NAO_TRIADO', atribuicao: null })
+			expect(
+				recorteNaTela({ ...nada, triagem: 'NAO_TRIADO' }, { triagem: 'NOME_SUJO', atribuicao: null }),
+			).toEqual({ triagem: null, atribuicao: null })
+			expect(recorteNaTela(nada, { triagem: null, atribuicao: null })).toEqual({
+				triagem: null,
+				atribuicao: null,
+			})
+		})
+
+		/** A lista filtrada não é a fila: um lead some dela sem sair da fila (review da #192). */
+		it('a lista é a fila inteira só sem filtro nenhum aplicado', () => {
+			const inteiro = { triagem: null, atribuicao: null }
+			const toda = { linhas: 3, naFila: 3 }
+			expect(aListaEAFila(nada, inteiro, toda)).toBe(true)
+			expect(aListaEAFila(nada, undefined, toda)).toBe(true)
+			// a API de antes ignora a triagem da URL: a lista é a fila
+			expect(aListaEAFila({ ...nada, triagem: 'NAO_TRIADO' }, undefined, toda)).toBe(true)
+			expect(
+				aListaEAFila({ ...nada, triagem: 'NAO_TRIADO' }, { ...inteiro, triagem: 'NAO_TRIADO' }, toda),
+			).toBe(false)
+			expect(aListaEAFila(nada, { ...inteiro, atribuicao: 'SEM_CORRETOR' }, toda)).toBe(false)
+			expect(aListaEAFila({ ...nada, estado: 'NOVO' }, inteiro, toda)).toBe(false)
+			expect(aListaEAFila({ ...nada, corretor: CORRETOR }, inteiro, toda)).toBe(false)
+			expect(aListaEAFila({ ...nada, busca: 'Ana' }, inteiro, toda)).toBe(false)
+		})
+
+		/**
+		 * Segundo review da #192: a lista vem cortada em 50 linhas (`LINHAS_DA_FILA`), e a fila pode ter mais.
+		 * O lead que desceu para a 51ª posição sumiu da lista sem sair da fila.
+		 */
+		it('a lista cortada não é a fila, mesmo sem filtro', () => {
+			const inteiro = { triagem: null, atribuicao: null }
+			expect(aListaEAFila(nada, inteiro, { linhas: 50, naFila: 73 })).toBe(false)
+			expect(aListaEAFila(nada, inteiro, { linhas: 50, naFila: 50 })).toBe(true)
+			expect(aListaEAFila(nada, inteiro, { linhas: 0, naFila: 0 })).toBe(true)
+		})
+	})
+})

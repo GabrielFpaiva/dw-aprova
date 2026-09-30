@@ -26,8 +26,8 @@ import type { InjectionToken } from 'tsyringe-neo'
 import { ZodError } from 'zod'
 import { FilaDeProcessos } from './FilaDeProcessos'
 
-/** Hub sem admin: o Dono não tem a fila; o processo aparece dentro da negociação (A06). */
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+/** Hub sem admin: o Gerente não tem a fila; o processo aparece dentro da negociação (A06). */
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 const AGORA = new Date('2026-09-21T15:00:00-03:00')
 const correspondente = {
 	usuario: { id: CORRESPONDENTE_ID, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
@@ -35,7 +35,7 @@ const correspondente = {
 
 describe('hub · A07 financiamentos Caixa, a fila do correspondente', () => {
 	let bed: TestBed
-	const listar = (input: object = {}, ctx: typeof dono = correspondente) =>
+	const listar = (input: object = {}, ctx: typeof gerente = correspondente) =>
 		bed.resolve<FilaDeProcessos>(FilaDeProcessos).execute(input, ctx)
 
 	beforeAll(async () => {
@@ -196,8 +196,8 @@ describe('hub · A07 financiamentos Caixa, a fila do correspondente', () => {
 		})
 	}, 60_000)
 
-	it('o Dono não abre a fila', async () => {
-		expect(await erroDe(listar({}, dono))).toMatchObject({ code: 'NAO_AUTORIZADO' })
+	it('o Gerente não abre a fila', async () => {
+		expect(await erroDe(listar({}, gerente))).toMatchObject({ code: 'NAO_AUTORIZADO' })
 	})
 
 	/** Task 20: a busca "Buscar cliente ou protocolo" da A07 volta, no servidor. */

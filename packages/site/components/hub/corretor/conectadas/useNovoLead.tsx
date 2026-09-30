@@ -28,14 +28,14 @@ const LEAD_VAZIO: ValoresDoLead = {
 }
 
 /**
- * O "Novo lead" da B01 e da visão geral do Dono (task 18): o diálogo, o `POST /leads/cadastro` e o que vem depois. No sucesso,
+ * O "Novo lead" da B01 e da visão geral do Gerente (task 18): o diálogo, o `POST /leads/cadastro` e o que vem depois. No sucesso,
  * a visão geral relê (o lead novo entra na fila do dia) antes de o diálogo fechar, e o aviso verde diz
  * onde o lead está. O CPF repetido vira erro do campo; da carteira, com "Abrir o cliente".
  */
 export function useNovoLead(
 	recarregar: () => Promise<unknown>,
-	/** O Dono cadastra para o corretor com menos clientes (decisão de 30/09): muda os textos. */
-	doDono = false,
+	/** O Gerente cadastra para a fila de leads dele, sem corretor (task 60): muda os textos. */
+	doGerente = false,
 ) {
 	const [aberto, setAberto] = useState(false)
 	const [valores, setValores] = useState<ValoresDoLead>(LEAD_VAZIO)
@@ -74,7 +74,7 @@ export function useNovoLead(
 			try {
 				await chamarApi('/leads/cadastro', { metodo: 'POST', corpo: corpoDoLead(valores) })
 			} catch (e) {
-				repetido = cpfRepetidoNoLead(e, doDono)
+				repetido = cpfRepetidoNoLead(e, doGerente)
 				if (repetido) return
 				throw e
 			}
@@ -87,7 +87,7 @@ export function useNovoLead(
 			setExistenteId(clienteId)
 			return
 		}
-		avisar(avisoDoLeadCadastrado(valores.nome, doDono))
+		avisar(avisoDoLeadCadastrado(valores.nome, doGerente))
 		setAberto(false)
 	}
 
@@ -95,7 +95,7 @@ export function useNovoLead(
 		<AnimatePresence>
 			{aberto ? (
 				<DialogoDeNovoLead
-					doDono={doDono}
+					doGerente={doGerente}
 					valores={valores}
 					erros={erros}
 					enviando={acao.ocupada === 'cadastrar-lead'}

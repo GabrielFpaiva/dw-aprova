@@ -1,15 +1,15 @@
-import { Bell, ScrollText, Settings, ShieldUser } from 'lucide-react'
+import { Bell, Landmark, ScrollText, Settings, ShieldUser, Target } from 'lucide-react'
 import type { Perfil } from '@/lib/hub/perfil'
 import type { ItemDoMenuDePerfil } from './MenuDePerfil'
 
-/** "Auditoria" (A12) no menu do avatar do Dono (D02): a trilha não é tarefa do dia, fica fora da navbar. */
+/** "Auditoria" (A12) no menu do avatar do Gerente (D02): a trilha não é tarefa do dia, fica fora da navbar. */
 export const AUDITORIA: ItemDoMenuDePerfil = {
 	rotulo: 'Auditoria',
 	href: '/dwhub/auditoria',
 	icone: ScrollText,
 }
 
-/** "Configurações" (G05, RbIGx): as regras operacionais da imobiliária, que só o Dono edita. */
+/** "Configurações" (G05, RbIGx): as regras operacionais da imobiliária, que só o Gerente edita. */
 export const CONFIGURACOES: ItemDoMenuDePerfil = {
 	rotulo: 'Configurações',
 	href: '/dwhub/regras',
@@ -30,9 +30,35 @@ export const ALERTAS_POR_EMAIL: ItemDoMenuDePerfil = {
 	icone: Bell,
 }
 
-/** O menu do avatar do Dono, na ordem da D02 (Vnnm7). Quem atende o titular é só ele. */
-export const ITENS_DO_DONO: ItemDoMenuDePerfil[] = [
+/**
+ * "Financeiro" (task 69): a fila do pós-conformidade, que o Gerente registra ao lado do financeiro. No
+ * menu do avatar, e não na navbar: é tarefa de fechamento, não do dia, como a auditoria; e a navbar do
+ * Gerente é a do pen em todas as telas dele. O pen não desenha o item (fica para a task 36).
+ */
+export const FINANCEIRO: ItemDoMenuDePerfil = {
+	rotulo: 'Financeiro',
+	href: '/dwhub/financeiro',
+	icone: Landmark,
+}
+
+/**
+ * "Metas e desempenho" (task 73): a meta de vendas de cada corretor no mês e o realizado. No avatar pelo
+ * mesmo motivo do Financeiro: a navbar do Gerente é a do pen. O pen não desenha o item.
+ */
+export const DESEMPENHO: ItemDoMenuDePerfil = {
+	rotulo: 'Metas e desempenho',
+	href: '/dwhub/desempenho',
+	icone: Target,
+}
+
+/**
+ * O menu do avatar do Gerente, na ordem da D02 (Vnnm7), mais o Financeiro e as Metas. Quem atende o
+ * titular é só ele.
+ */
+export const ITENS_DO_GERENTE: ItemDoMenuDePerfil[] = [
 	AUDITORIA,
+	FINANCEIRO,
+	DESEMPENHO,
 	CONFIGURACOES,
 	PEDIDOS_DO_TITULAR,
 	ALERTAS_POR_EMAIL,
@@ -40,6 +66,6 @@ export const ITENS_DO_DONO: ItemDoMenuDePerfil[] = [
 
 /** Os destinos que cada papel ganha no menu do avatar. */
 export function itensDoMenuDePerfil(papel: Perfil['papel']): ItemDoMenuDePerfil[] {
-	if (papel === 'DONO') return ITENS_DO_DONO
+	if (papel === 'GERENTE') return ITENS_DO_GERENTE
 	return [ALERTAS_POR_EMAIL]
 }

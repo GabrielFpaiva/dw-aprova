@@ -1,3 +1,5 @@
+import type { Perfil } from './perfil'
+
 /**
  * Espelho de `TIPOS_COM_PREFERENCIA` (api, `shared/notificacao/enums.ts`), na ordem do pen. Site e
  * API sobem separados, então a lista não importa a API: a conectada da G04 filtra por ela as chaves
@@ -16,6 +18,8 @@ export const TIPOS_DA_G04 = [
 	'NEGOCIACAO_CANCELADA',
 	'PROCESSO_ATRIBUIDO',
 	'SIMULACAO_PRONTA',
+	'LEAD_ENVIADO',
+	'FOLLOW_UP',
 ] as const
 export type TipoDaG04 = (typeof TIPOS_DA_G04)[number]
 
@@ -31,15 +35,29 @@ export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
 	},
 	INTERESSE_NOVO: { titulo: 'Interesse novo', detalhe: 'Um cliente marcou interesse numa unidade sua' },
 	SOLICITACAO_ADMINISTRATIVA: {
-		titulo: 'Solicitação ao Dono',
+		titulo: 'Solicitação ao Gerente',
 		detalhe: 'Pedido de acesso esperando decisão',
 	},
 	PROCESSO_PARADO: { titulo: 'Processo parado', detalhe: 'Sem movimento há mais dias que o limite' },
-	RETORNO_DA_CAIXA: { titulo: 'Conformidade', detalhe: 'Em conformidade ou não está em conformidade' },
+	/**
+	 * Task 69: a conformidade que abre o financeiro avisa, pelo mesmo tipo, quem o registra. Quem desliga
+	 * a "Conformidade" deixa de receber também a venda pronta para o financeiro.
+	 */
+	RETORNO_DA_CAIXA: {
+		titulo: 'Conformidade',
+		detalhe:
+			'Em conformidade ou não está em conformidade; para quem registra o financeiro, a venda que ficou conforme',
+	},
 	CLIENTE_SEM_CONTATO: { titulo: 'Cliente sem contato', detalhe: 'Passou do prazo desde o último registro' },
+	/**
+	 * O tipo do aviso da análise de crédito (task 65): o corretor recebe o resultado, e o correspondente,
+	 * o crédito aprovado que ele simula a seguir. O título é o do pen. Quem desligou o aviso da consulta
+	 * ao bureau deixa de receber também o resultado da análise: é o mesmo tipo.
+	 */
 	CONSULTA_DE_CREDITO: {
 		titulo: 'Consulta de crédito',
-		detalhe: 'Resultado da consulta de um cliente seu, quando sai depois do cadastro',
+		detalhe:
+			'Resultado da análise de crédito de um cliente seu; o correspondente recebe o aprovado para simular',
 	},
 	DESISTENCIA_AVISADA: {
 		titulo: 'Desistência avisada',
@@ -53,4 +71,30 @@ export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
 		titulo: 'Simulação pronta',
 		detalhe: 'O correspondente registrou a simulação de um cliente seu',
 	},
+	/** Task 63: o Gerente enviou um lead ao corretor, que tem 5 minutos para aceitar. */
+	LEAD_ENVIADO: {
+		titulo: 'Lead enviado',
+		detalhe:
+			'O Gerente enviou um lead para você aceitar em 5 minutos; sempre na hora, mesmo com o resumo diário',
+	},
+	/** Task 71: fora do pen (a G04 do pen é anterior ao follow-up); a rotina das 8 h avisa no dia. */
+	FOLLOW_UP: {
+		titulo: 'Follow-up mensal',
+		detalhe: 'Chegou o dia de voltar a falar com um cliente que não seguiu',
+	},
+}
+
+/**
+ * Os tipos que só um papel recebe (review da #189): a linha dele na G04 dos outros é um interruptor que não
+ * faz nada. O `LEAD_ENVIADO` vai só ao corretor do envio; o `FOLLOW_UP`, ao corretor dono ou ao Gerente
+ * (task 71). O tipo fora deste mapa aparece para todos, como o desconhecido.
+ */
+const SO_PARA: Partial<Record<string, readonly Perfil['papel'][]>> = {
+	LEAD_ENVIADO: ['CORRETOR'],
+	FOLLOW_UP: ['CORRETOR', 'GERENTE'],
+}
+
+export function tipoNaG04Do(tipo: string, papel: Perfil['papel'] | undefined): boolean {
+	const papeis = SO_PARA[tipo]
+	return !papeis || (!!papel && papeis.includes(papel))
 }

@@ -6,7 +6,7 @@ import type { Transaction } from '@shared/types/UnitOfWork'
 export abstract class LeadRepository {
 	/**
 	 * A busca por id pede o escopo, como `findMany` já pedia. O lead não tem carteira própria
-	 * — a carteira é a do cliente dele —, e quem carrega um lead para mudar de estado precisa
+	 * — a carteira é a do cliente dele, e a do lead da captura é a do responsável (task 63) —, e quem carrega um lead para mudar de estado precisa
 	 * da mesma pergunta que a listagem faz. Fora do escopo devolve `null`: para o usecase é
 	 * indistinguível de não existir, que é o que impede o erro de contar a um corretor que
 	 * aquele lead é de outro.
@@ -31,9 +31,50 @@ export abstract class LeadRepository {
 	abstract findMany(escopo: EscopoDeClientes, pagina: Pagina, tx?: Transaction): Promise<Lead[]>
 	abstract save(lead: Lead, tx?: Transaction): Promise<void>
 	/**
+	 * Grava só o responsável do lead da captura (task 63): o aceite do envio não é uma mudança do lead, e o
+	 * "esperando desde" (`updated_at`) e o estado ficam como estavam — a pessoa espera há o mesmo tempo.
+	 */
+	abstract gravarResponsavel(lead: Lead, tx?: Transaction): Promise<void>
+	/**
+	 * Grava só a triagem e a delegação (task 62), sem tocar em `updated_at`: é dele que a A02 e a B02
+	 * leem há quanto tempo o lead espera contato, e triar não é contato. O lead já existe.
+	 */
+	abstract salvarTriagem(lead: Lead, tx?: Transaction): Promise<void>
+	/**
+	 * O lead da captura ganhou cliente (task 75): grava o `cliente_id` e zera o `responsavel_id` na mesma
+	 * escrita (o CHECK `lead_responsavel_so_na_captura` não aceita os dois). Não toca em `updated_at`: o
+	 * vínculo não é contato, e a espera da fila segue contando.
+	 */
+	abstract vincular(lead: Lead, tx?: Transaction): Promise<void>
+	/**
+	 * A fusão do lead da captura no lead do cliente (task 75, `Lead.fundir`): regrava o que ficou — inclusive a
+	 * origem, que só a fusão reescreve — e apaga o da captura. Quem chama já passou os envios e os pedidos do
+	 * titular do lead apagado (as FKs). `esperaDoDescartado`: o estado veio da captura, e a espera (`updated_at`)
+	 * vem junto; senão, a do lead que ficou não muda.
+	 */
+	abstract fundir(
+		mantido: Lead,
+		descartadoId: string,
+		opcoes: { esperaDoDescartado: boolean },
+		tx?: Transaction,
+	): Promise<void>
+	/** Quando o lead nasceu: a fusão (task 75) guarda a origem do mais antigo. */
+	abstract criadoEm(id: string, tx?: Transaction): Promise<Date | null>
+	/**
+	 * Grava o nome e o WhatsApp do lead da captura corrigidos a pedido do titular (task 75). O mesmo WhatsApp
+	 * de outro lead da captura (o índice `lead_captura_telefone_unq`) é `TELEFONE_DE_OUTRO_LEAD`.
+	 */
+	abstract gravarContato(lead: Lead, tx?: Transaction): Promise<void>
+	/**
 	 * Insere e devolve o lead que ficou na tabela: o recebido, ou o que outra chamada
 	 * simultânea abriu antes para o mesmo cliente. Um lead por cliente é regra do banco —
 	 * `cliente_id` é unique —, e `AbrirLead` compara os ids para saber qual dos dois foi.
 	 */
 	abstract insertOrFind(lead: Lead, tx?: Transaction): Promise<Lead>
+	/**
+	 * Grava o lead da captura (sem cliente) e devolve o que ficou na tabela: o recebido, ou o que já
+	 * estava na fila com o mesmo telefone e ainda sem cliente (task 60). A origem do primeiro vale: é
+	 * gravada uma vez só.
+	 */
+	abstract capturar(lead: Lead, tx?: Transaction): Promise<Lead>
 }

@@ -55,7 +55,7 @@ export interface DocumentoNaChecklist {
 	/** "Enviado no app · aprovado por Rodrigo Caldas em 14/08" */
 	detalhe: string
 	situacao: SituacaoNaChecklist
-	/** "Abrir", "Anexar" ou "Pedir ao admin"; sem ela, a linha não tem ação (a do Dono, sem documento). */
+	/** "Abrir", "Anexar" ou "Pedir ao admin"; sem ela, a linha não tem ação (a do Gerente, sem documento). */
 	acao?: string
 	/** Com ela, a ação da linha vem desabilitada com esta dica — hoje só "Pedir ao admin" sem negociação. */
 	dica?: string
@@ -110,7 +110,7 @@ export interface DocumentosDoClienteProps {
 	aoEscolherArquivo?: (arquivo: File) => void
 	aoAnexar?: () => void
 	aoSumirAviso?: () => void
-	/** A linha com a ação em andamento ("Pedir acesso ao Dono"): o link dela gira. */
+	/** A linha com a ação em andamento ("Pedir acesso ao Gerente"): o link dela gira. */
 	ocupada?: string | null
 	/** O erro de uma ação da linha, no aviso flutuante. */
 	erroDaLinha?: string
@@ -126,7 +126,7 @@ export interface DocumentosDoClienteProps {
 	 */
 	embutido?: boolean
 	/**
-	 * A aba Documentos do cliente na visão do Dono (D05): ele vê, não opera (decisão 11 do Hub sem
+	 * A aba Documentos do cliente na visão do Gerente (D05): ele vê, não opera (decisão 11 do Hub sem
 	 * admin). Sai tudo o que escreve — anexar, pedir acesso, declarar renda — e o WhatsApp e a regra
 	 * de prazo, que são do corretor. Abrir o documento fica: é leitura.
 	 */
@@ -149,7 +149,7 @@ export interface DocumentosDoClienteProps {
 	}
 }
 
-const SUBTITULO_DO_DONO = 'O que o cliente mandou no app e o corretor anexou · quem anexa é o corretor'
+const SUBTITULO_DO_GERENTE = 'O que o cliente mandou no app e o corretor anexou · quem anexa é o corretor'
 
 const SUBTITULO = 'Depois do início da negociação, o cliente manda por WhatsApp e você anexa aqui'
 
@@ -161,7 +161,7 @@ export function DocumentosDoCliente(props: DocumentosDoClienteProps) {
 		return (
 			<>
 				<div className="dwhub-barra-da-aba">
-					<span>{props.somenteLeitura ? SUBTITULO_DO_DONO : SUBTITULO}</span>
+					<span>{props.somenteLeitura ? SUBTITULO_DO_GERENTE : SUBTITULO}</span>
 				</div>
 				<CorpoDosDocumentos {...props} />
 			</>
@@ -197,7 +197,7 @@ function CorpoDosDocumentos(props: DocumentosDoClienteProps) {
 					<ClockFading size={19} />
 					<span>
 						Você vê estes documentos enquanto a negociação estiver aberta. Depois que ela for concluída ou
-						cancelada, o acesso vai até a data ao lado — depois disso, só o Dono autoriza.
+						cancelada, o acesso vai até a data ao lado — depois disso, só o Gerente autoriza.
 					</span>
 					<span className="dwhub-regra-prazo">{props.prazo}</span>
 				</p>
@@ -283,7 +283,7 @@ function ListaDeDocumentos(props: DocumentosDoClienteProps) {
 }
 
 /**
- * Sem renda, o aviso e o botão; com renda, o que foi declarado e o "Trocar". Na visão do Dono, só o
+ * Sem renda, o aviso e o botão; com renda, o que foi declarado e o "Trocar". Na visão do Gerente, só o
  * que foi declarado: quem declara é o corretor.
  */
 function PainelDaRenda(props: {
@@ -344,7 +344,7 @@ function HistoricoDosDocumentos(props: {
 			</p>
 		)
 	/**
-	 * A B09 lista os documentos fora do alcance ("Pedir acesso ao Dono", "de outra negociação"), e o
+	 * A B09 lista os documentos fora do alcance ("Pedir acesso ao Gerente", "de outra negociação"), e o
 	 * histórico não conta nada deles: sem dizer, o vazio afirmava "nenhum documento" e os grupos deles
 	 * sumiam calados (revisar-pr da #150).
 	 */

@@ -97,7 +97,7 @@ export function NovaNegociacao(props: NovaNegociacaoProps) {
 				<TriangleAlert size={19} />
 				<span>
 					Ao confirmar, a unidade sai do estoque e os outros interesses nela são encerrados como Não
-					selecionados. Desfazer depois depende do Dono.
+					selecionados. Desfazer depois depende do Gerente.
 				</span>
 			</p>
 			<Colunas

@@ -26,8 +26,18 @@ export const PrazosSchema = z.object({
 	acessoAposFimDias: z.number(),
 })
 
-/** Tudo o que a G05 grava: os prazos e o tamanho máximo por arquivo. O intervalo é da entidade. */
-export const ValoresDaRegraSchema = PrazosSchema.extend({ limiteDeArquivoMb: z.number() })
+/**
+ * Tudo o que a G05 grava: os prazos, o tamanho máximo por arquivo e o percentual da comissão. O
+ * intervalo é da entidade.
+ *
+ * O percentual é texto decimal (`"5.50"`), nunca número, como todo dinheiro da API (task 70). É
+ * opcional na entrada: a tela de antes da task 70 não o manda, e ausente quer dizer "fica como
+ * está". `null` apaga (os contratos seguintes ficam sem comissão).
+ */
+export const ValoresDaRegraSchema = PrazosSchema.extend({
+	limiteDeArquivoMb: z.number(),
+	comissaoPercentual: z.string().max(10).nullable().optional(),
+})
 
 const prazo = z.number().int().min(PRAZO_MINIMO_DIAS).max(PRAZO_MAXIMO_DIAS)
 
@@ -41,6 +51,8 @@ export const RegrasOperacionaisSchema = z.object({
 	}),
 	/** O tamanho máximo por arquivo, em MB. Editável: o anexo e o bucket leem daqui. */
 	limiteDeArquivoMb: z.number().int().min(1).max(TETO_DE_ARQUIVO_MB),
+	/** O percentual da comissão sobre o VGV, com duas casas (`"5.00"`); nulo enquanto ninguém o definiu. */
+	comissaoPercentual: z.string().nullable(),
 	/** O teto técnico do limite (o Storage de produção), para a tela dizer "de 1 a N MB". */
 	tetoDeArquivoMb: z.number(),
 	/** Bloqueados na tela, com o valor que o sistema usa hoje (spec, "O que cada valor da G05 vira"). */
@@ -65,6 +77,7 @@ export function paraTela(regra: RegraOperacional, atualizadaPorNome: string | nu
 	return {
 		prazos: regra.prazos,
 		limiteDeArquivoMb: regra.limiteDeArquivoMb,
+		comissaoPercentual: regra.comissaoPercentual,
 		tetoDeArquivoMb: TETO_DE_ARQUIVO_MB,
 		fixos: { prazoExigenciaDias: PRAZO_EXIGENCIA_DIAS_DO_PEN },
 		distribuicao: {

@@ -1,4 +1,6 @@
 import 'reflect-metadata'
+import { rotasInternas as anotacaoInterno } from '@anotacao/handlers'
+import { INSTANCE_REGISTRY as ANOTACAO_REGISTRY } from '@anotacao/registry'
 import { rotasExternas as clienteExterno, rotasInternas as clienteInterno } from '@cliente/handlers'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { rotasInternas as conducaoInterno } from '@conducao/handlers'
@@ -15,19 +17,25 @@ import {
 	rotasInternas as rotasEstoqueInternas,
 } from '@estoque/handlers'
 import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
+import { rotasInternas as financeiroInterno } from '@financeiro/handlers'
+import { INSTANCE_REGISTRY as FINANCEIRO_REGISTRY } from '@financeiro/registry'
 import {
 	rotasExternas as financiamentoExterno,
 	rotasInternas as financiamentoInterno,
 } from '@financiamento/handlers'
 import { INSTANCE_REGISTRY as FINANCIAMENTO_REGISTRY } from '@financiamento/registry'
+import { rotasInternas as followUpInterno } from '@followup/handlers'
+import { INSTANCE_REGISTRY as FOLLOWUP_REGISTRY } from '@followup/registry'
 import { rotasInternas as hubInterno } from '@hub/handlers'
 import { INSTANCE_REGISTRY as HUB_REGISTRY } from '@hub/registry'
 import { rotasExternas as interesseExterno, rotasInternas as interesseInterno } from '@interesse/handlers'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { rotasExternas as rotasJornada } from '@jornada/handlers'
 import { INSTANCE_REGISTRY } from '@jornada/registry'
-import { rotasInternas as leadInterno } from '@lead/handlers'
+import { rotasExternas as leadExterno, rotasInternas as leadInterno } from '@lead/handlers'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
+import { rotasInternas as metaInterno } from '@meta/handlers'
+import { INSTANCE_REGISTRY as META_REGISTRY } from '@meta/registry'
 import { rotasExternas as negociacaoExterno, rotasInternas as negociacaoInterno } from '@negociacao/handlers'
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import { rotasInternas as notificacaoInterno } from '@notificacao/handlers'
@@ -57,12 +65,16 @@ registerAll(container, DOCUMENTO_REGISTRY.real)
 registerAll(container, LEAD_REGISTRY.real)
 registerAll(container, ESTOQUE_REGISTRY.real)
 registerAll(container, EQUIPE_REGISTRY.real)
+registerAll(container, META_REGISTRY.real)
 registerAll(container, INTERESSE_REGISTRY.real)
 registerAll(container, NEGOCIACAO_REGISTRY.real)
+registerAll(container, ANOTACAO_REGISTRY.real)
 registerAll(container, SOLICITACAO_REGISTRY.real)
 registerAll(container, CONDUCAO_REGISTRY.real)
 registerAll(container, TITULAR_REGISTRY.real)
 registerAll(container, FINANCIAMENTO_REGISTRY.real)
+registerAll(container, FINANCEIRO_REGISTRY.real)
+registerAll(container, FOLLOWUP_REGISTRY.real)
 registerAll(container, VISITA_REGISTRY.real)
 registerAll(container, HUB_REGISTRY.real)
 registerAll(container, NOTIFICACAO_REGISTRY.real)
@@ -79,18 +91,23 @@ const app = createApp(
 		clienteInterno,
 		documentoExterno,
 		documentoInterno,
+		leadExterno,
 		leadInterno,
 		rotasEstoqueExternas,
 		rotasEstoqueInternas,
 		equipeInterno,
+		metaInterno,
 		interesseExterno,
 		interesseInterno,
 		negociacaoExterno,
 		negociacaoInterno,
+		anotacaoInterno,
 		solicitacaoInterno,
 		conducaoInterno,
 		titularInterno,
 		financiamentoInterno,
+		financeiroInterno,
+		followUpInterno,
 		financiamentoExterno,
 		visitaInterno,
 		hubInterno,

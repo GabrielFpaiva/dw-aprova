@@ -10,7 +10,7 @@ import { mockLoginComSucesso } from './helpers/supabase-mock'
  * quando a leitura da API oferece (`acoes`): a API de antes da task 66, sem o campo, não o mostra.
  *
  * `packages/api` não roda aqui: toda leitura é mockada em `page.route`, e um pega-tudo responde 500 ao
- * que o teste não previu. Que o corretor de outra carteira recebe 404 e o Dono 403 é da API
+ * que o teste não previu. Que o corretor de outra carteira recebe 404 e o Gerente 403 é da API
  * (`Financiamento.http.test.ts`, `SimulacaoDoCorretor.test.ts`).
  */
 
@@ -223,7 +223,7 @@ test.describe('Task 66 · simulação pelo corretor', () => {
 	test('da B08 à C04 com o menu do corretor, e de volta à B08 relida com a simulação nova', async ({
 		page,
 	}) => {
-		const api = await montarApi(page, { etapa: 'DOCUMENTOS_RECEBIDOS', acoes: ['CADASTRAR_SIMULACAO'] })
+		const api = await montarApi(page, { etapa: 'ANALISE_CREDITO', acoes: ['CADASTRAR_SIMULACAO'] })
 		await entrarNaB08(page)
 
 		await page.getByRole('button', { name: 'Cadastrar simulação' }).click()
@@ -290,7 +290,7 @@ test.describe('Task 66 · simulação pelo corretor', () => {
 
 	/** Review da task 66: aberta da aba Financiamento da B16, a C04 volta ao cliente, e não à B08. */
 	test('da aba Financiamento do cliente (B16), salvar volta ao cliente, relido', async ({ page }) => {
-		const api = await montarApi(page, { etapa: 'DOCUMENTOS_RECEBIDOS', acoes: ['CADASTRAR_SIMULACAO'] })
+		const api = await montarApi(page, { etapa: 'ANALISE_CREDITO', acoes: ['CADASTRAR_SIMULACAO'] })
 		await entrar(page)
 		await page.goto(`/dwhub/clientes/${CLIENTE}`)
 		await page.getByRole('tab', { name: /Financiamento/ }).click({ timeout: COMPILACAO })

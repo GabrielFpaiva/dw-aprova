@@ -1,0 +1,159 @@
+'use client'
+
+import { Calculator, UserPlus } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
+import { useLeitura } from '@/lib/hub/api'
+import { creditoNaTela, IDS_DOS_CREDITOS } from '@/lib/hub/creditoNaCarteira'
+import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { caminhoComFiltros, lerFiltro, lerId, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
+import { tempoDesde } from '@/lib/hub/formatar'
+import { navegar } from '@/lib/hub/navegacao'
+import type { Perfil } from '@/lib/hub/perfil'
+import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
+import { NAVBAR_DO_CORRESPONDENTE } from '../../correspondente/conectadas/navbar'
+import { useNovaSimulacao } from '../../correspondente/conectadas/useNovaSimulacao'
+import { EstadoDaTela } from '../../EstadoDaTela'
+import type { EtapaCliente } from '../../etapas'
+import { EsmaeceAoRecarregar } from '../../TelaHub'
+import { type AbaClientes, Clientes } from '../Clientes'
+import { NAVBAR_DO_GERENTE } from '../navbar'
+
+/** O que `GET /hub/admin/clientes` devolve (CarteiraDeClientesOutputSchema, na API). */
+interface CarteiraLida {
+	contagem: Record<AbaClientes, number>
+	/** Opcional só enquanto a API de antes do deploy não manda (`opcoesDaLeitura`). */
+	corretores?: { id: string; nome: string }[]
+	clientes: {
+		id: string
+		nome: string
+		cpf: string
+		unidade: string | null
+		corretor: string | null
+		correspondente: string | null
+		processoId: string | null
+		atualizadoEm: Date
+		etapa: EtapaCliente
+		/** Task 72; a API de antes não manda. */
+		credito?: string | null
+	}[]
+	/**
+	 * O recorte do crédito que a API aplicou (task 72). A API de antes não manda e ignora o parâmetro: sem
+	 * ele, a tela não oferece o filtro, que não filtraria.
+	 */
+	recorte?: { credito: string | null }
+}
+
+const ABAS: readonly AbaClientes[] = ['EM_NEGOCIACAO', 'FINANCIAMENTO', 'CONTRATO_ASSINADO', 'SEM_NEGOCIACAO']
+
+/**
+ * Para onde a linha leva. O Gerente abre a A04; o correspondente, que não tem a A04, abre o processo
+ * dele (C02). Cliente sem processo não leva a lugar nenhum para ele.
+ */
+export function destinoDoCliente(
+	correspondente: boolean,
+	cliente: { id: string; processoId: string | null },
+): string | undefined {
+	if (!correspondente) return `/dwhub/clientes/${cliente.id}`
+	return cliente.processoId ? `/dwhub/financiamentos/${cliente.processoId}` : undefined
+}
+
+/**
+ * A03 ligada à API. O correspondente abre a mesma tela, recortada pela API nos clientes dos
+ * processos dele, com a linha levando ao processo (`destinoDoCliente`) e sem "Novo cliente": ele
+ * não fala com o cliente.
+ */
+export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel: Perfil['papel'] }) {
+	const correspondente = papel === 'CORRESPONDENTE'
+	const novaSimulacao = useNovaSimulacao()
+	/**
+	 * O Gerente cadastra cliente desde 28/09 (B14 com o menu dele): o cliente entra na fila de leads, sem
+	 * corretor, até a atribuição (task 60).
+	 */
+	const navbarDoPapel = correspondente
+		? {
+				...NAVBAR_DO_CORRESPONDENTE,
+				acao: {
+					rotulo: 'Nova simulação',
+					icone: Calculator,
+					aoClicar: novaSimulacao.abrir,
+				},
+			}
+		: {
+				...NAVBAR_DO_GERENTE,
+				acao: {
+					rotulo: 'Novo cliente',
+					icone: UserPlus,
+					aoClicar: () => navegar('/dwhub/clientes/novo'),
+				},
+			}
+	/**
+	 * Aba, corretor, busca (task 20) e crédito (task 72) moram na URL e vão à API: a lista chega com 50
+	 * linhas no máximo.
+	 */
+	const { consulta, trocar } = useFiltrosNaUrl()
+	const aba = lerFiltro(consulta, 'aba', ABAS) ?? 'TODOS'
+	const corretorId = lerId(consulta, 'corretor')
+	const busca = useBuscaNaUrl(consulta, trocar)
+	// task 72: a fila de quem espera a análise de crédito (ou com o crédito não aprovado)
+	const credito = lerFiltro(consulta, 'credito', IDS_DOS_CREDITOS)
+	const leitura = useLeitura<CarteiraLida>(
+		caminhoComFiltros('/hub/admin/clientes', {
+			aba: aba === 'TODOS' ? null : aba,
+			corretorId,
+			busca: busca.aplicada,
+			credito,
+		}),
+		// a mesma lista recortada: a troca mantém a tela e a barra do topo avisa
+		{ manterAoTrocar: true },
+	)
+	const navbar = { ativa: 'clientes' as const, iniciais, ...navbarDoPapel }
+	if (leitura.estado !== 'pronta')
+		return (
+			<EstadoDaTela
+				forma={ESQUELETO_DA_TELA.A03}
+				navbar={navbar}
+				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
+			/>
+		)
+
+	const agora = new Date()
+	return (
+		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
+			<Clientes
+				iniciais={iniciais}
+				escopo={correspondente ? 'clientes dos seus processos' : undefined}
+				navbarDoPapel={navbarDoPapel}
+				contagem={leitura.dados.contagem}
+				abaAtiva={aba}
+				aoTrocarAba={nova => trocar({ aba: nova === 'TODOS' ? null : nova })}
+				corretores={opcoesDaLeitura(leitura.dados.corretores)}
+				corretorId={corretorId}
+				aoFiltrarCorretor={id => trocar({ corretor: id })}
+				busca={busca.texto}
+				aoBuscar={busca.aoMudar}
+				filtroDeCredito={
+					// o crédito da URL só aparece escolhido se a leitura diz que o aplicou (review da #192)
+					leitura.dados.recorte
+						? {
+								escolhido: creditoNaTela(credito, leitura.dados.recorte),
+								aoFiltrar: novo => trocar({ credito: novo }),
+							}
+						: undefined
+				}
+				clientes={leitura.dados.clientes.map(c => ({
+					id: c.id,
+					nome: c.nome,
+					href: destinoDoCliente(correspondente, c),
+					cpf: c.cpf,
+					unidade: c.unidade,
+					corretor: c.corretor ?? '—',
+					correspondente: c.correspondente,
+					atualizado: tempoDesde(c.atualizadoEm, agora),
+					etapa: c.etapa,
+					credito: c.credito ?? null,
+				}))}
+			/>
+			<AnimatePresence>{novaSimulacao.dialogo}</AnimatePresence>
+		</EsmaeceAoRecarregar>
+	)
+}

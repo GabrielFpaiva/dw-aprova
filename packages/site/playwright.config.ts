@@ -81,6 +81,8 @@ export default defineConfig({
 			NEXT_PUBLIC_SUPABASE_ANON_KEY: 'fake-anon-key-para-e2e',
 			NEXT_PUBLIC_API_URL: 'http://localhost:3101',
 			NEXT_PUBLIC_SITE_URL: 'http://localhost:3100',
+			// a página de captura (task 61) é desligada por padrão; o `e2e/captura.spec.ts` a testa ligada
+			CAPTURA_LIGADA: 'true',
 			...(COM_2FA ? { NEXT_PUBLIC_EXIGIR_2FA: 'true' } : {}),
 		},
 	},

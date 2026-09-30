@@ -37,7 +37,12 @@ const limiteDoAceite = criarRateLimit()
 export const rotasInternas: RouteRegistrar = rota => {
 	rota.post('/equipe/convites', ConvidarUsuario, {
 		status: 201,
-		erros: { EMAIL_JA_CADASTRADO: 409, EMAIL_JA_CONVIDADO: 409, EMAIL_DO_CONVITE_FALHOU: 502 },
+		erros: {
+			EMAIL_JA_CADASTRADO: 409,
+			EMAIL_JA_CONVIDADO: 409,
+			EMAIL_DO_CONVITE_FALHOU: 502,
+			DADOS_DO_CORRETOR_OBRIGATORIOS: 422,
+		},
 	})
 	rota.post('/equipe/convites/:id/reenvio', ReenviarConvite, {
 		erros: { CONVITE_NAO_ENCONTRADO: 404, CONVITE_JA_UTILIZADO: 409 },
@@ -57,7 +62,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.patch('/equipe/:id/ativo', DesativarUsuario, {
 		erros: {
 			...NAO_ENCONTRADO,
-			ULTIMO_DONO: 409,
+			ULTIMO_GERENTE: 409,
 			NAO_PODE_DESATIVAR_A_SI_MESMO: 422,
 			PAPEL_SEM_USO: 409,
 			CARTEIRA_SEM_DESTINO: 422,
@@ -67,7 +72,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 		},
 	})
 	rota.patch('/equipe/:id/papel', EditarPermissoes, {
-		erros: { ...NAO_ENCONTRADO, ULTIMO_DONO: 409, CARTEIRA_NAO_VAZIA: 409 },
+		erros: { ...NAO_ENCONTRADO, ULTIMO_GERENTE: 409, CARTEIRA_NAO_VAZIA: 409, PROCESSOS_NAO_VAZIOS: 409 },
 	})
 	rota.patch('/equipe/:id/disponibilidade', DefinirDisponibilidade, {
 		erros: { ...NAO_ENCONTRADO, DISPONIBILIDADE_NAO_SE_APLICA: 422 },

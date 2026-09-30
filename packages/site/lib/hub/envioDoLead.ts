@@ -1,0 +1,195 @@
+import { ErroDaApi } from './api'
+import { mensagemDaAcao } from './falhas'
+import { hora } from './formatar'
+
+/**
+ * O envio do lead a um corretor, com aceite em 5 minutos (task 63): o que a A02 do Gerente e a B02 do
+ * corretor derivam das leituras. A situação vem da API pelo relógio dela; a tela a confere de novo a cada
+ * segundo, para não oferecer ação que a API já recusaria (o "Aceitar" de um envio que expirou, o "Enviar"
+ * escondido por um envio que já expirou). O relógio da tela é o do servidor (`agoraPeloServidor`): o do
+ * aparelho pode estar minutos adiantado ou atrasado (review da #189). Sobra a latência da ida à API; o 409
+ * relê a tela.
+ */
+
+/** O `agora` que veio na leitura e o instante monotônico (`performance.now()`) em que a tela a recebeu. */
+export interface BaseDoRelogio {
+	servidorMs: number
+	recebidoEmMs: number
+}
+
+/**
+ * O agora do servidor: o da leitura mais o que passou desde que ela chegou, medido pelo relógio monotônico
+ * da tela (que não salta com o acerto do relógio do aparelho). Sem base (a API de antes não manda o
+ * `agora`), o relógio do aparelho.
+ */
+export function agoraPeloServidor(base: BaseDoRelogio | null, monotonicoMs: number, local: Date): Date {
+	if (!base) return local
+	return new Date(base.servidorMs + Math.max(0, monotonicoMs - base.recebidoEmMs))
+}
+
+export type SituacaoDoEnvioNaFila = 'AGUARDANDO' | 'RECUSADO' | 'EXPIRADO'
+
+export interface EnvioNaLinha {
+	situacao: SituacaoDoEnvioNaFila
+	/** O nome do corretor para quem foi. */
+	corretor: string
+	/** `Date` ou o texto ISO do JSON da API. */
+	expiraEm: Date | string
+}
+
+const instante = (valor: Date | string) => (valor instanceof Date ? valor : new Date(valor))
+
+/** Aguardando só enquanto o prazo não passa no relógio da tela. */
+export function situacaoNaTela(envio: EnvioNaLinha | null, agora: Date): SituacaoDoEnvioNaFila | null {
+	if (!envio) return null
+	if (envio.situacao === 'AGUARDANDO' && instante(envio.expiraEm).getTime() <= agora.getTime())
+		return 'EXPIRADO'
+	return envio.situacao
+}
+
+/** A linha da coluna do corretor na A02: "Aguardando Rafael · até 14:32". */
+export function textoDoEnvio(envio: EnvioNaLinha | null, agora: Date): string | null {
+	const situacao = situacaoNaTela(envio, agora)
+	if (!envio || !situacao) return null
+	if (situacao === 'AGUARDANDO') return `Aguardando ${envio.corretor} · até ${hora(instante(envio.expiraEm))}`
+	if (situacao === 'RECUSADO') return `${envio.corretor} recusou`
+	return `${envio.corretor} não respondeu a tempo`
+}
+
+/** O "Enviar" da A02: sem envio aguardando, pela API ou porque o prazo já passou na tela. */
+export function podeEnviarAgora(
+	linha: { podeEnviar: boolean; envio: EnvioNaLinha | null },
+	agora: Date,
+): boolean {
+	return linha.podeEnviar || situacaoNaTela(linha.envio, agora) !== 'AGUARDANDO'
+}
+
+/**
+ * A linha do "Enviar lead" aberto, depois de uma releitura da A02; `null` fecha o diálogo. O lead ainda na
+ * lista vale por ela: fecha se ela não pode mais enviar. O que sumiu da fila inteira (`aListaEAFila`) fecha.
+ * Mas a lista filtrada não é a fila (review da #192): o lead triado por outro Gerente sai de
+ * `?triagem=NAO_TRIADO` e continua na fila, pronto para enviar. Aí o diálogo fica, com a última linha vista
+ * (`envioComLinhaAtual`), e quem diz se ele ainda pode é a API, no envio: ele leva o responsável que o
+ * diálogo mostra, e a recusa de linha velha (`RESPONSAVEL_MUDOU` entre elas) fecha com o motivo.
+ */
+export function linhaDoEnvioAberto<
+	L extends { id: string; podeEnviar?: boolean; envio?: EnvioNaLinha | null },
+>(aberto: { leadId: string; linha: L }, lista: readonly L[], aListaEAFila: boolean, agora: Date): L | null {
+	const listada = lista.find(l => l.id === aberto.leadId)
+	if (!listada) return aListaEAFila ? null : aberto.linha
+	return listada.podeEnviar !== undefined &&
+		podeEnviarAgora({ podeEnviar: listada.podeEnviar, envio: listada.envio ?? null }, agora)
+		? listada
+		: null
+}
+
+/**
+ * O "Enviar lead" aberto com a linha relida, se o lead ainda está na lista (segundo review da #192): a linha
+ * guardada é a última vista, e não a de quando o diálogo abriu. Sem ele listado, ou com a mesma linha, o
+ * mesmo objeto.
+ */
+export function envioComLinhaAtual<A extends { leadId: string; linha: { id: string } }>(
+	aberto: A,
+	lista: readonly A['linha'][],
+): A {
+	const listada = lista.find(l => l.id === aberto.leadId)
+	return listada && listada !== aberto.linha ? { ...aberto, linha: listada } : aberto
+}
+
+/** Sem responsável, o lead é enviado; com, é redistribuído (decisão 4: muda o responsável). */
+export const rotuloDoEnvio = (responsavelId: string | null) => (responsavelId ? 'Redistribuir' : 'Enviar')
+
+export interface CorretorParaEnviar {
+	id: string
+	nome: string
+	email: string
+	/** O CRECI entra na leitura com a task 64 (`usuario.creci`); até lá não vem. */
+	creci?: string | null
+}
+
+const semAcento = (texto: string) => texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
+
+/**
+ * A busca do "Enviar lead": por nome (sem acento e sem caixa), e-mail ou CRECI, sobre a lista que a A02
+ * já trouxe — a equipe cabe na tela, e buscar na API a cada tecla só somaria corridas. O responsável de
+ * hoje sai da lista: o envio a ele seria recusado (`JA_E_O_RESPONSAVEL`).
+ */
+export function corretoresQueCasam<C extends CorretorParaEnviar>(
+	lista: readonly C[],
+	texto: string,
+	responsavelId?: string | null,
+): C[] {
+	const busca = semAcento(texto)
+	return lista.filter(
+		c =>
+			c.id !== responsavelId &&
+			(!busca || [c.nome, c.email, c.creci ?? ''].some(campo => semAcento(campo).includes(busca))),
+	)
+}
+
+/**
+ * As recusas do envio que dizem que a linha da A02 estava velha: a tela relê, fecha o diálogo e deixa o
+ * texto sobre a lista relida (a escolha de outro corretor não resolve nenhuma delas). O responsável que
+ * mudou com o diálogo aberto (segundo review da #192) também: o título e o subtítulo diziam o de antes, e o
+ * novo responsável, que a busca oferecia, dava `JA_E_O_RESPONSAVEL` com o diálogo aberto e contradito.
+ */
+const LINHA_VELHA: ReadonlySet<string> = new Set([
+	'ENVIO_EM_ANDAMENTO',
+	'LEAD_FORA_DA_FILA',
+	'LEAD_NAO_ENCONTRADO',
+	'RESPONSAVEL_MUDOU',
+	'JA_E_O_RESPONSAVEL',
+])
+
+export const envioComLinhaVelha = (erro: unknown): boolean =>
+	erro instanceof ErroDaApi && !!erro.codigo && LINHA_VELHA.has(erro.codigo)
+
+const DO_ENVIO: Record<string, string> = {
+	ENVIO_EM_ANDAMENTO: 'Este lead já foi enviado a um corretor, que ainda tem tempo para aceitar.',
+	LEAD_FORA_DA_FILA: 'Este lead saiu da fila: abriu negociação ou foi encerrado.',
+	LEAD_NAO_ENCONTRADO: 'Este lead não está mais na fila.',
+	JA_E_O_RESPONSAVEL: 'Este corretor já é o responsável pelo lead.',
+	RESPONSAVEL_MUDOU: 'Este lead mudou de corretor enquanto o diálogo estava aberto.',
+	CORRETOR_INVALIDO: 'Este corretor não está mais ativo. Escolha outro.',
+}
+
+const DA_RESPOSTA: Record<string, string> = {
+	ENVIO_EXPIRADO: 'O prazo de 5 minutos deste envio acabou, e o lead voltou ao Gerente.',
+	ENVIO_JA_RESPONDIDO: 'Este envio já foi respondido.',
+	ENVIO_NAO_ENCONTRADO: 'Este envio não está mais com você.',
+	LEAD_FORA_DA_FILA: 'Este lead saiu da fila do Gerente: abriu negociação ou foi encerrado.',
+}
+
+function pelo(mapa: Record<string, string>, generica: string) {
+	return (erro: unknown) =>
+		mensagemDaAcao(erro, e => (e instanceof ErroDaApi && e.codigo ? (mapa[e.codigo] ?? generica) : generica))
+}
+
+export const mensagemDoEnvio = pelo(DO_ENVIO, 'Não foi possível enviar o lead agora. Tente de novo.')
+/** O aceite e a recusa: toda recusa deles é de envio que mudou, e a B02 relê. */
+export const mensagemDaResposta = pelo(
+	DA_RESPOSTA,
+	'Não foi possível responder ao envio agora. Tente de novo.',
+)
+
+export const avisoDoEnvio = (corretor: string) =>
+	`Lead enviado a ${corretor}. Ele tem 5 minutos para aceitar.`
+
+/** Os envios que a B02 mostra: os que ainda estão no prazo pelo relógio da tela (o do servidor). */
+export function enviadosNoPrazo<E extends { expiraEm: Date | string }>(
+	enviados: readonly E[],
+	agora: Date,
+): E[] {
+	return enviados.filter(e => instante(e.expiraEm).getTime() > agora.getTime())
+}
+
+/** "expira em 4 min", e "expira em 35 s" no último minuto. */
+export function prazoRestante(expiraEm: Date | string, agora: Date): string {
+	const ms = instante(expiraEm).getTime() - agora.getTime()
+	if (ms <= 0) return 'expirou'
+	if (ms <= 60_000) {
+		const segundos = Math.ceil(ms / 1000)
+		return segundos === 60 ? 'expira em 1 min' : `expira em ${segundos} s`
+	}
+	return `expira em ${Math.ceil(ms / 60_000)} min`
+}

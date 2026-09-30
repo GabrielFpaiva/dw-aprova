@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { NovoCliente } from '../dono/NovoCliente'
+import { NovoCliente } from '../gerente/NovoCliente'
 
 /** A A14 vista pelo corretor: sem corretor responsável, o cliente nasce na carteira de quem cadastra. */
 const meta: Meta<typeof NovoCliente> = {
@@ -13,6 +13,7 @@ const meta: Meta<typeof NovoCliente> = {
 			cpf: '312.884.705-19',
 			telefone: '(83) 9 9912-4477',
 			email: 'ana.paula.santos@gmail.com',
+			estadoCivil: '',
 		},
 		estado: { tipo: 'formulario' },
 	},
@@ -27,6 +28,7 @@ const ENVIADO = {
 	cpf: '312.884.705-19',
 	telefone: '(83) 9 9912-4477',
 	email: 'ana.paula.santos@gmail.com',
+	estadoCivil: 'CASADO',
 }
 
 export const B14NovoCliente: Story = {
@@ -76,6 +78,7 @@ export const ErroDeValidacao: Story = {
 			cpf: '312.884.705-1',
 			telefone: '(83) 9 9912-4477',
 			email: 'ana.paula.santos@gmail',
+			estadoCivil: 'CASADO',
 		},
 		estado: {
 			tipo: 'invalido',
@@ -110,4 +113,19 @@ export const ConsultaSemResposta: Story = {
 	name: 'B14 · Consulta sem resposta',
 	parameters: { fidelity: { pen: 'L4JZLu', kind: 'screens' } },
 	args: { valores: ENVIADO, estado: { tipo: 'criado', credito: 'FALHOU' } },
+}
+
+/**
+ * Task 57: o estado civil, declarado no cadastro no lugar da certidão. O pen ainda não tem o campo:
+ * sem régua de fidelidade até ele ser desenhado.
+ */
+export const SemEstadoCivil: Story = {
+	name: 'B14 · Sem estado civil',
+	args: {
+		valores: { ...ENVIADO, estadoCivil: '' },
+		estado: {
+			tipo: 'invalido',
+			erros: { estadoCivil: { mensagem: 'Escolha o estado civil.', pendencia: 'Estado civil em branco' } },
+		},
+	},
 }

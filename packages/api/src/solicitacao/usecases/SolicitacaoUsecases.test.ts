@@ -16,6 +16,7 @@ import { EstadoSolicitacao, TipoSolicitacao } from '@solicitacao/enums'
 import { MockConcessoesDeAcesso, MockSolicitacaoRepository } from '@solicitacao/repositories'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
+import { aprovarCredito } from '@test/support/financiamento'
 import { ZodError } from 'zod'
 import {
 	AbrirSolicitacao,
@@ -34,7 +35,7 @@ const EMPREENDIMENTO = '7c9e2f10-4b6d-4a83-9f21-5e8a3b7c1d20'
 
 const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
-const admin = { usuario: { id: ADMIN, email: 'admin@dw.com', papel: Papel.DONO } }
+const admin = { usuario: { id: ADMIN, email: 'admin@dw.com', papel: Papel.GERENTE } }
 
 /**
  * Desde a fase 1A da spec `2026-09-23-hub-sem-admin-design.md`, troca e cancelamento são ação
@@ -134,7 +135,12 @@ describe('solicitacao · usecases', () => {
 	const avancarNegociacao = async (vezes: number) => {
 		const negociacao = await negociacoes.findById(negociacaoId)
 		if (!negociacao) throw new Error('negociação não encontrada no teste')
-		for (let i = 0; i < vezes; i++) negociacao.avancar(30)
+		for (let i = 0; i < vezes; i++) {
+			// o contrato sai da assinatura, com o VGV (task 70)
+			if (negociacao.etapa === EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+				negociacao.assinarContrato({ vgv: '180000.00', comissaoPercentual: null, em: new Date() })
+			else negociacao.avancar(30)
+		}
 		await negociacoes.save(negociacao)
 	}
 
@@ -335,6 +341,7 @@ describe('solicitacao · usecases', () => {
 		it('processo cancelado libera a troca de novo', async () => {
 			await avancarNegociacao(1)
 			const processo = ProcessoCaixa.criar({ negociacaoId, abertoPor: CORRETOR })
+			aprovarCredito(processo, CORRETOR)
 			for (const etapa of [
 				'SIMULACAO',
 				'AGUARDANDO_ASSINATURA',

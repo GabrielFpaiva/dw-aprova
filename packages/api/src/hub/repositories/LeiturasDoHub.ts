@@ -1,3 +1,8 @@
+import type { EstadoCivil } from '@cliente/enums'
+import type { EtapaFinanceiro } from '@financeiro/enums'
+import type { vistaDoFinanceiro } from '@financeiro/usecases/schemas'
+import type { OrigemDoLead } from '@lead/enums'
+import { ESTADOS_NA_FILA_DO_GERENTE, TriagemDoLead } from '@lead/enums'
 import type { etapaNegociacao, etapaProcesso } from '@shared/db/drizzle/schema'
 import type {
 	CanalPedido,
@@ -15,12 +20,12 @@ export type EtapaDaNegociacaoLida = (typeof etapaNegociacao.enumValues)[number]
 
 /**
  * G01 · Busca global da navbar. Quem busca decide o alcance: o corretor, a carteira dele (clientes
- * e negociações); o correspondente, os processos das negociações atribuídas a ele; o Dono, tudo.
+ * e negociações); o correspondente, os processos das negociações atribuídas a ele; o Gerente, tudo.
  */
 export type RecorteDaBusca =
 	| { papel: 'CORRETOR'; id: string }
 	| { papel: 'CORRESPONDENTE'; id: string }
-	| { papel: 'DONO' }
+	| { papel: 'GERENTE' }
 
 /** Um grupo da busca: até o limite, e se ficou gente de fora. */
 export interface GrupoDaBusca<T> {
@@ -59,19 +64,14 @@ export interface BuscaGlobalLida {
 }
 
 /**
- * As consultas das telas do Hub: do Dono, do corretor e do correspondente. Uma por tela, cada uma devolvendo a
+ * As consultas das telas do Hub: do Gerente, do corretor e do correspondente. Uma por tela, cada uma devolvendo a
  * tela pronta. É o lado de leitura: nenhuma entidade, nenhuma escrita — ver
  * docs/superpowers/specs/2026-09-21-hub-admin-leitura-design.md.
  *
  * Não há Mock: a leitura é a consulta SQL, e um mock provaria o mock.
  */
-export const ESTADOS_DA_FILA = [
-	'NOVO',
-	'CONTATO_PENDENTE',
-	'CONTATO_REALIZADO',
-	'EM_AVALIACAO',
-	'RECUPERADO',
-] as const
+/** A régua da fila do Gerente mora no lead: o envio da task 63 confere a mesma lista. */
+export const ESTADOS_DA_FILA = ESTADOS_NA_FILA_DO_GERENTE
 export type EstadoNaFila = (typeof ESTADOS_DA_FILA)[number]
 
 export const ETAPAS_COMERCIAIS = [
@@ -96,6 +96,15 @@ export const ABAS_DA_CARTEIRA = {
 } as const satisfies Record<string, readonly EtapaComercial[]>
 export type AbaDaCarteira = keyof typeof ABAS_DA_CARTEIRA
 
+/**
+ * A etiqueta do crédito na carteira (task 72, a partir da 65), só na etapa "Financiamento": o processo que
+ * espera a análise de crédito (documentos recebidos) e o crédito não aprovado (o processo encerrou, a
+ * negociação não). Um campo à parte, e não uma etapa nova: o site de antes lê a etapa por um mapa sem
+ * fallback, e uma etapa que ele não conhece derrubaria a A03 e a B04.
+ */
+export const CREDITOS_NA_CARTEIRA = ['AGUARDANDO_ANALISE', 'NAO_APROVADO'] as const
+export type CreditoNaCarteira = (typeof CREDITOS_NA_CARTEIRA)[number]
+
 export interface ClienteNaCarteiraLido {
 	id: string
 	nome: string
@@ -107,14 +116,18 @@ export interface ClienteNaCarteiraLido {
 	processoId: string | null
 	atualizadoEm: Date
 	etapa: EtapaComercial
+	/** A etiqueta do crédito (task 72); nula fora do financiamento e sem nada a dizer do crédito. */
+	credito: CreditoNaCarteira | null
 }
 
-/** O recorte da A03: o do correspondente vem do papel; corretor e busca, dos filtros da tela. */
+/** O recorte da A03: o do correspondente vem do papel; corretor, crédito e busca, dos filtros da tela. */
 export interface FiltroDaCarteira {
 	aba?: AbaDaCarteira
 	correspondenteId?: string
 	corretorId?: string
 	busca?: string
+	/** Task 72: a fila de quem espera a análise de crédito, ou do crédito não aprovado. */
+	credito?: CreditoNaCarteira
 }
 
 export interface CarteiraLida {
@@ -157,6 +170,8 @@ export interface DetalheDoClienteLido {
 		telefone: string | null
 		/** O número inteiro, para o WhatsApp. Quem decide se sai é o usecase (só o corretor da carteira). */
 		telefoneCompleto: string | null
+		/** `EstadoCivil` de `@cliente/enums`, declarado no cadastro (task 57); nulo sem declaração. */
+		estadoCivil: EstadoCivil | null
 		desdeEm: Date
 		etapa: EtapaComercial
 		/**
@@ -195,6 +210,8 @@ export const SITUACOES_DA_NEGOCIACAO = [
 	'FINANCIAMENTO',
 	'INCONFORME',
 	'CONFORME',
+	/** A análise de crédito recusou ou condicionou (task 65). */
+	'CREDITO_NAO_APROVADO',
 	'TROCA_SOLICITADA',
 	'CANCELAMENTO_SOLICITADO',
 	'CONTRATO_ASSINADO',
@@ -229,9 +246,13 @@ export interface DetalheDaNegociacaoLido {
 	}
 }
 
-/** A linha do processo; a última é a conformidade (em conformidade ou não). */
+/**
+ * A linha do processo; a última é a conformidade (em conformidade ou não). A análise de crédito
+ * (task 65) vem entre os documentos e a simulação; o crédito não aprovado para nela.
+ */
 export const ETAPAS_DO_PROCESSO = [
 	'DOCUMENTOS_RECEBIDOS',
+	'ANALISE_CREDITO',
 	'SIMULACAO',
 	'AGUARDANDO_ASSINATURA',
 	'DOCUMENTACAO_ENVIADA',
@@ -239,15 +260,20 @@ export const ETAPAS_DO_PROCESSO = [
 	'CONFORME',
 ] as const
 
-/** As abas da fila de financiamentos e a etapa do processo que cada uma junta. */
+/**
+ * As abas da fila de financiamentos e as etapas do processo que cada uma junta. "Simulação" junta o
+ * crédito aprovado, que espera a simulação, e a simulação que espera o aceite: são as duas etapas que
+ * aceitam simulação nova (`etapaAceitaSimulacao`), e o "Nova simulação" da navbar lê esta aba. Os
+ * documentos recebidos esperam a análise de crédito (task 65).
+ */
 export const ABAS_DE_FINANCIAMENTO = {
-	DOCUMENTOS: 'DOCUMENTOS_RECEBIDOS',
-	SIMULACAO: 'SIMULACAO',
-	ASSINATURA: 'AGUARDANDO_ASSINATURA',
-	ENVIADO: 'DOCUMENTACAO_ENVIADA',
-	EM_ANALISE: 'EM_ANALISE',
-	INCONFORME: 'INCONFORME',
-} as const
+	DOCUMENTOS: ['DOCUMENTOS_RECEBIDOS'],
+	SIMULACAO: ['ANALISE_CREDITO', 'SIMULACAO'],
+	ASSINATURA: ['AGUARDANDO_ASSINATURA'],
+	ENVIADO: ['DOCUMENTACAO_ENVIADA'],
+	EM_ANALISE: ['EM_ANALISE'],
+	INCONFORME: ['INCONFORME'],
+} as const satisfies Record<string, readonly EtapaDoProcessoAtual[]>
 export type AbaDeFinanciamento = keyof typeof ABAS_DE_FINANCIAMENTO
 
 export interface FilaDeProcessosLida {
@@ -392,6 +418,8 @@ export interface TrilhaLida {
 export const CATEGORIAS_DA_TRILHA = {
 	DOCUMENTOS: ['documento'],
 	FINANCIAMENTO: ['processo_caixa', 'simulacao'],
+	/** O pós-conformidade (prefeitura, nota, pagamento), do módulo `financeiro` (task 68). */
+	FINANCEIRO: ['financeiro'],
 	NEGOCIACOES: ['negociacao', 'solicitacao'],
 	CLIENTES_E_LEADS: ['cliente', 'lead', 'jornada', 'consulta_serasa'],
 	INTERESSES_E_VISITAS: ['interesse', 'visita'],
@@ -405,7 +433,7 @@ export interface FiltroDaTrilha {
 	de: Date
 	ate: Date
 	autorId?: string
-	/** O papel gravado no evento, em qualquer um destes (o Dono de hoje e os admins de antes). */
+	/** O papel gravado no evento, em qualquer um destes (o Gerente de hoje e os admins de antes). */
 	papeis?: readonly string[]
 	categoria?: CategoriaDaTrilha
 	/** Cliente (nome ou dígitos do CPF) ou unidade ("Reserva do Vale · T2 · 704"), por trecho. */
@@ -418,6 +446,8 @@ export interface FiltroDaTrilha {
  * recortada por `negociacao.correspondente_id`: o que não é dele não existe (null → 404).
  */
 export const SITUACOES_DO_CORRESPONDENTE = [
+	/** Documentos recebidos: a análise de crédito espera o correspondente ou o Gerente (task 65). */
+	'ANALISAR_CREDITO',
 	'SIMULAR',
 	'AGUARDANDO_ASSINATURA',
 	'ENVIAR',
@@ -443,6 +473,8 @@ export interface ItemDaFilaDoCorretor {
 		| 'VISITA_AMANHA'
 		| 'VISITA_A_CONFIRMAR'
 		| 'CLIENTE_NOVO'
+		/** O follow-up mensal que venceu (task 71). */
+		| 'FOLLOW_UP'
 	clienteId: string
 	cliente: string
 	/** "Interesse em Reserva do Vale · T2 · 704 · aguardando seu retorno" */
@@ -467,10 +499,16 @@ export type EstadoNaFilaDoCorretor = (typeof ESTADOS_DA_FILA_DO_CORRETOR)[number
 
 export interface LeadDoCorretorLido {
 	id: string
-	clienteId: string
+	/** Nulo no lead da captura de que ele é responsável (task 63). */
+	clienteId: string | null
 	cliente: string
-	/** Já mascarado: "•••.318.•••-••". */
+	/**
+	 * Já mascarado: "•••.318.•••-••". Vazio no lead da captura: o site de antes da task 63 faz `cpf.replace`
+	 * na busca, e o `null` o quebrava (review da #189).
+	 */
 	cpf: string
+	/** O WhatsApp que a pessoa deixou na captura; o lead com cliente tem o contato no cliente. */
+	telefone: string | null
 	/**
 	 * Sempre null desde a task 58: o único motivo era o do bureau ("Crédito reprovado na consulta"), que
 	 * saiu do fluxo. Fica pelo contrato com o site.
@@ -496,6 +534,8 @@ export interface LeadsDoCorretorLidos {
 	/** A contagem das abas, sempre da fila inteira — a aba escolhida não a encolhe. */
 	contagem: Record<'TODOS' | EstadoNaFilaDoCorretor, number>
 	leads: LeadDoCorretorLido[]
+	/** Os envios do Gerente esperando o aceite dele (task 63), o que vence primeiro no topo. */
+	enviados: EnvioParaOCorretor[]
 }
 
 /**
@@ -549,6 +589,8 @@ export interface ClienteDoCorretorLido {
 	telefone: string | null
 	/** A negociação que decide a etapa, para o selo abrir a B08; null sem ela ou se é de outro corretor. */
 	negociacaoId: string | null
+	/** A etiqueta do crédito (task 72), a mesma da A03; nula fora da etapa "Financiamento". */
+	credito: CreditoNaCarteira | null
 }
 
 export interface CarteiraDoCorretorLida {
@@ -678,10 +720,26 @@ export interface FinanciamentoDaNegociacaoLido {
 	 * marca como corrigido por `PATCH /processos-caixa/:id/retornos/:retornoId/resolucao`.
 	 */
 	inconformidade: { retornoId: string; texto: string; criadaEm: Date } | null
+	/**
+	 * A análise de crédito registrada (task 65); null antes dela e no processo aberto antes da task.
+	 * A condição só no condicionado.
+	 */
+	credito: CreditoLido | null
 }
 
-/** A etapa do processo como ela é, inclusive a inconforme. */
-export type EtapaDoProcessoAtual = (typeof ETAPAS_DO_PROCESSO)[number] | 'INCONFORME'
+/** A análise de crédito como as telas a leem: o resultado, a condição, quando e o nome de quem. */
+export interface CreditoLido {
+	resultado: 'APROVADO_30' | 'APROVADO_25' | 'RECUSADO' | 'CONDICIONADO'
+	condicao: string | null
+	em: Date
+	por: string
+}
+
+/**
+ * A etapa do processo como ela é, inclusive a inconforme e o crédito não aprovado — que encerra o
+ * processo, mas segue no painel da B08 para o corretor ler o resultado (task 65).
+ */
+export type EtapaDoProcessoAtual = (typeof ETAPAS_DO_PROCESSO)[number] | 'INCONFORME' | 'CREDITO_NAO_APROVADO'
 
 /** A pendência aberta com o corretor: hoje só documento devolvido tem essa forma no domínio. */
 export interface PendenciaDoCorretorLida {
@@ -693,7 +751,19 @@ export interface PendenciaDoCorretorLida {
 }
 
 /**
- * A06 com o que o correspondente registrou: o Dono lê assim (D06 e as abas Negociação e Financiamento
+ * Uma "etapa personalizada" (task 67, decisão 9): a anotação que corretor ou correspondente escreveu
+ * na linha do tempo da negociação. `papel` é o de quem escreveu, naquele dia.
+ */
+export interface AnotacaoLida {
+	id: string
+	texto: string
+	em: Date
+	autor: string
+	papel: string
+}
+
+/**
+ * A06 com o que o correspondente registrou: o Gerente lê assim (D06 e as abas Negociação e Financiamento
  * da D05), só leitura. A B08 é esta mesma leitura recortada na carteira, mais o telefone.
  */
 export interface NegociacaoComFinanciamentoLida extends DetalheDaNegociacaoLido {
@@ -705,6 +775,34 @@ export interface NegociacaoComFinanciamentoLida extends DetalheDaNegociacaoLido 
 	 * sinalização (`documentacaoQueFalta`). Vazio, o B08 oferece sinalizar; senão, leva à B09.
 	 */
 	documentacaoQueFalta: string[]
+	/** As anotações da linha do tempo, da mais antiga para a mais nova; a tela as intercala nas etapas. */
+	anotacoes: AnotacaoLida[]
+	/**
+	 * O pós-conformidade (task 68), como `GET /negociacoes/:id/financeiro` o devolve; null antes da
+	 * conformidade. O painel "Financeiro" da B08 e da A06 (task 69) lê daqui.
+	 */
+	financeiro: FinanceiroLido | null
+}
+
+/** O financeiro de uma negociação, na forma da rota do módulo (`vistaDoFinanceiro`). */
+export type FinanceiroLido = ReturnType<typeof vistaDoFinanceiro>
+
+/**
+ * As abas da fila do financeiro (task 69): as cinco etapas, mais "em aberto" (todas menos a encerrada),
+ * que é a fila sem filtro.
+ */
+export type AbaDoFinanceiro = 'EM_ABERTO' | `${EtapaFinanceiro}`
+
+/**
+ * `GET /financeiros` · a fila de quem registra o financeiro (Gerente e financeiro, task 69). Sem a
+ * negociação cancelada depois da conformidade, cujo financeiro não anda.
+ */
+export interface FilaDoFinanceiroLida {
+	contagem: Record<AbaDoFinanceiro, number>
+	itens: {
+		negociacao: { id: string; clienteId: string; cliente: string; unidade: string; corretor: string }
+		financeiro: FinanceiroLido
+	}[]
 }
 
 /** Os números das abas Documentos e Visitas da B08; cada um conta o que a lista da aba mostra. */
@@ -719,6 +817,31 @@ export type ContagemDaNegociacaoLida = {
  * só mostra o botão quando a API diz que ele cabe.
  */
 export const ACOES_DA_NEGOCIACAO_DO_CORRETOR = ['CADASTRAR_SIMULACAO'] as const
+
+/**
+ * O que a A06 do Gerente (e a D05, que embute a B08 em leitura) oferece: a análise de crédito, que é
+ * dele e do correspondente (task 65, decisão 7), e o registro da próxima etapa do financeiro, que é dele
+ * e do financeiro (task 69, quando `financeiroAnda`). O resto da A06 segue só leitura.
+ */
+export const ACOES_DA_NEGOCIACAO_DO_GERENTE = [
+	'REGISTRAR_ANALISE_DE_CREDITO',
+	'REGISTRAR_FINANCEIRO',
+] as const
+export type AcaoDaNegociacaoDoGerente = (typeof ACOES_DA_NEGOCIACAO_DO_GERENTE)[number]
+
+/** A A06 do Gerente: a leitura sem o telefone, mais a ação que é dele. */
+/** A venda congelada no contrato (task 70); dinheiro e percentual em texto com duas casas. */
+export interface VendaLida {
+	vgv: string
+	contratoAssinadoEm: Date
+	comissaoPercentual: string | null
+	comissao: string | null
+}
+
+export interface NegociacaoDoGerenteLida extends NegociacaoComFinanciamentoLida {
+	acoes: AcaoDaNegociacaoDoGerente[]
+	venda: VendaLida | null
+}
 export type AcaoDaNegociacaoDoCorretor = (typeof ACOES_DA_NEGOCIACAO_DO_CORRETOR)[number]
 
 export interface NegociacaoDoCorretorLida extends NegociacaoComFinanciamentoLida {
@@ -732,7 +855,8 @@ export interface VisaoGeralDoCorrespondenteLida {
 	/** As opções do seletor: os empreendimentos dos processos abertos dele, sem o recorte. */
 	empreendimentos: { id: string; nome: string }[]
 	indicadores: {
-		esperamVoce: { simular: number; enviar: number }
+		/** `analisar`: documentos recebidos, esperando a análise de crédito (task 65). */
+		esperamVoce: { analisar: number; simular: number; enviar: number }
 		emAnalise: { total: number; maisAntigoDesdeEm: Date | null }
 		pendencias: { total: number; paradasHaMaisDe3Dias: number }
 	}
@@ -751,6 +875,8 @@ export interface VisaoGeralDoCorrespondenteLida {
 }
 
 export const ACOES_DO_PROCESSO = [
+	/** A análise de crédito, com os documentos recebidos (task 65). */
+	'REGISTRAR_ANALISE_DE_CREDITO',
 	'REGISTRAR_CONFORMIDADE',
 	/** "Pedir correção ao corretor" e a C05 em não conforme: cabe mesmo com correção aberta. */
 	'REGISTRAR_INCONFORMIDADE',
@@ -800,6 +926,8 @@ export interface ProcessoDoCorrespondenteLido {
 		simulacao: { parcelaEstimada: string } | null
 		envio: { protocolo: string | null; enviadoEm: Date | null }
 		analise: { desdeEm: Date | null; ultimoRetornoEm: Date | null }
+		/** A análise de crédito registrada (task 65); null antes dela e no processo de antes da task. */
+		credito: CreditoLido | null
 	}
 	acoes: AcaoDoProcesso[]
 	/** O limite de arquivo da G05, em MB: a C04 escreve "PDF · até N MB". */
@@ -814,6 +942,13 @@ export interface ProcessoDoCorrespondenteLido {
 		resolvidoEm: Date | null
 	}[]
 	documentos: { id: string; tipo: string; situacao: SituacaoDeDocumentoLida; enviadoEm: Date }[]
+	/** A negociação do processo: as anotações são dela, e o "Adicionar etapa" escreve nela. */
+	negociacaoId: string
+	/** A negociação ainda ativa: encerrada, não recebe anotação (`NEGOCIACAO_ENCERRADA`). */
+	podeAnotar: boolean
+	anotacoes: AnotacaoLida[]
+	/** O financeiro que este processo abriu na conformidade (task 68); o correspondente só lê. */
+	financeiro: FinanceiroLido | null
 }
 
 /**
@@ -869,7 +1004,7 @@ export type AbaDePedidos = (typeof ABAS_DE_PEDIDOS)[number]
 export interface FiltroDePedidos {
 	aba?: AbaDePedidos
 	tipo?: TipoPedido
-	/** Nome (contém) ou CPF (os dígitos, exatos). */
+	/** Nome (contém), CPF (os dígitos, exatos) ou telefone (8 dígitos ou mais, contidos; task 75). */
 	busca?: string
 }
 
@@ -900,10 +1035,18 @@ export interface FilaDePedidosLida {
 	pedidos: PedidoNaFilaLido[]
 }
 
+/**
+ * Um titular achado pela busca do "Registrar pedido" (A15.1): o cliente, ou o lead da página de captura sem
+ * cliente (task 75), que não tem CPF — o WhatsApp é o que o identifica.
+ */
 export interface TitularLido {
-	clienteId: string
+	clienteId: string | null
+	leadId: string | null
 	nome: string | null
-	cpf: string
+	/** Mascarado; nulo no lead da captura. */
+	cpf: string | null
+	/** Só no lead da captura: o WhatsApp que ele deixou, que é como quem atende o reconhece. */
+	telefone: string | null
 	ehLead: boolean
 }
 
@@ -947,9 +1090,12 @@ export interface DetalheDoPedidoLido {
 		encerradoEm: Date | null
 	}
 	titular: {
-		clienteId: string
+		/** Um dos dois: o cliente, ou o lead da página de captura sem cliente (task 75). */
+		clienteId: string | null
+		leadId: string | null
 		nome: string | null
-		cpf: string
+		/** Mascarado; nulo no lead da captura. */
+		cpf: string | null
 		email: string | null
 		telefone: string | null
 		endereco: string | null
@@ -980,10 +1126,10 @@ export interface DetalheDoPedidoLido {
 }
 
 /**
- * A visão geral do Dono (spec do Hub sem admin, "Telas › Dono"; fase 2D). No lugar da A01: sem fila
- * de troca e cancelamento, que deixaram de ser pedido. O que pede o Dono hoje.
+ * A visão geral do Gerente (spec do Hub sem admin, "Telas › Gerente"; fase 2D). No lugar da A01: sem fila
+ * de troca e cancelamento, que deixaram de ser pedido. O que pede o Gerente hoje.
  */
-export interface VisaoGeralDoDonoLida {
+export interface VisaoGeralDoGerenteLida {
 	equipe: { corretoresAtivos: number; correspondentesAtivos: number; convitesPendentes: number }
 	/** Pedidos de acesso ao documento depois do prazo (decisão 12): a única solicitação que sobrou. */
 	liberacoes: {
@@ -1006,18 +1152,43 @@ export interface VisaoGeralDoDonoLida {
 	pedidosDoTitular: PedidoNaFilaLido[]
 }
 
-/** O recorte da fila de leads do Dono (task 53): o corretor recorta tudo; estado e busca, só a lista. */
-export interface FiltroDosLeadsDoDono {
+/** O recorte da fila de leads do Gerente (task 53): o corretor recorta tudo; estado e busca, só a lista. */
+/**
+ * O filtro da triagem na A02 (task 72): o resultado gravado (`TriagemDoLead`), o lead que ninguém triou
+ * ainda (`NAO_TRIADO`, delegado ou não) e a delegação viva a um correspondente (`DELEGADA`, triado ou não).
+ */
+export const FILTROS_DE_TRIAGEM = [
+	TriagemDoLead.NOME_LIMPO,
+	TriagemDoLead.NOME_SUJO,
+	TriagemDoLead.NOME_LIMPAVEL,
+	TriagemDoLead.CARTA_COM_OUTRO_CORRESPONDENTE,
+	TriagemDoLead.OUTRO,
+	'NAO_TRIADO',
+	'DELEGADA',
+] as const satisfies readonly (TriagemDoLead | 'NAO_TRIADO' | 'DELEGADA')[]
+export type FiltroDeTriagem = (typeof FILTROS_DE_TRIAGEM)[number]
+
+/**
+ * O filtro da atribuição na A02 (task 72, a partir da 63): `SEM_CORRETOR` é o lead que espera o Gerente
+ * enviar (sem responsável e sem envio aguardando — o recusado e o expirado voltaram para ele);
+ * `AGUARDANDO_ACEITE`, o que tem envio no prazo, seja o primeiro envio ou um "Redistribuir".
+ */
+export const FILTROS_DE_ATRIBUICAO = ['SEM_CORRETOR', 'AGUARDANDO_ACEITE'] as const
+export type FiltroDeAtribuicao = (typeof FILTROS_DE_ATRIBUICAO)[number]
+
+export interface FiltroDosLeadsDoGerente {
 	estado?: EstadoNaFila
 	corretorId?: string
 	busca?: string
+	triagem?: FiltroDeTriagem
+	atribuicao?: FiltroDeAtribuicao
 }
 
 /**
- * A02 · Leads para recuperar, na visão do Dono (task 53): a fila da imobiliária inteira, só leitura.
+ * A02 · Leads para recuperar, na visão do Gerente (task 53): a fila da imobiliária inteira, só leitura.
  * Os estados são os da A02 — o encerrado (`SEM_POSSIBILIDADE`) é do corretor, que o reabre na B02.
  */
-export interface LeadsDoDonoLidos {
+export interface LeadsDoGerenteLidos {
 	indicadores: {
 		naFila: number
 		/** Criados nos últimos 7 dias, entre os da fila. */
@@ -1036,15 +1207,24 @@ export interface LeadsDoDonoLidos {
 	contagem: Record<'TODOS' | EstadoNaFila, number>
 	/** As opções do filtro: os corretores ativos e os inativos que ainda têm lead na fila. */
 	corretores: { id: string; nome: string }[]
+	/** Para quem delegar a triagem (task 62): os correspondentes ativos. */
+	correspondentes: { id: string; nome: string }[]
 	/** Os vencendo o prazo primeiro, do mais parado; depois o mais antigo primeiro. Até 50. */
 	leads: {
 		id: string
-		clienteId: string
+		/** Nulo no lead da captura (task 60), que chega antes do CPF. */
+		clienteId: string | null
+		/** O nome do cliente, ou o que a pessoa deixou na captura. */
 		cliente: string
-		/** Já mascarado: "•••.318.•••-••". */
-		cpf: string
-		/** O corretor dono da carteira (`cliente.corretor_id`); null se o cliente não tem. */
+		/** Já mascarado: "•••.318.•••-••". Nulo no lead da captura. */
+		cpf: string | null
+		/**
+		 * O responsável: o corretor dono da carteira (`cliente.corretor_id`) ou, no lead da captura, o que
+		 * aceitou o envio (`lead.responsavel_id`, task 63); null sem nenhum dos dois.
+		 */
 		corretor: string | null
+		/** O id do responsável: a escolha do "Enviar" (task 63) não o oferece, que o envio recusaria. */
+		corretorId: string | null
 		/** Sem fonte no domínio — a mesma lacuna da A02 e da B02. */
 		motivoDoBloqueio: null
 		/** Desde a última mudança de estado, como na B02. */
@@ -1053,12 +1233,109 @@ export interface LeadsDoDonoLidos {
 		vencendoOPrazo: boolean
 		/** De onde o lead veio (`OrigemDoLead`), do "Novo lead" do Hub; o lead do app não tem. */
 		origem: string | null
+		/**
+		 * O último envio ao corretor (task 63), quando não foi aceito: aguardando (com o prazo), recusado ou
+		 * expirado, pelo relógio da leitura. O aceito não vem: o corretor dele já é o `corretor` da linha. O
+		 * recusado e o expirado saem 24 h depois do fim, ou antes se quem o recebeu é o responsável de hoje
+		 * (review da #189, `ENVIO_RESPONDIDO_NA_LINHA_MS`).
+		 */
+		envio: EnvioNaFilaDoGerente | null
+		/** Sem envio aguardando: o "Enviar" da A02 (o `EnviarLead` recusaria com `ENVIO_EM_ANDAMENTO`). */
+		podeEnviar: boolean
+		/**
+		 * O lead da captura sem envio aguardando: o "Vincular ao cliente" da A02 (task 75), a mesma régua do
+		 * `VincularLeadAoCliente`. Falso no lead que já tem cliente.
+		 */
+		podeVincular: boolean
+		/**
+		 * Só no lead da captura: o cliente com o mesmo WhatsApp, como sugestão (task 75). O Gerente confirma que é
+		 * a mesma pessoa; o número igual pode ser de outra da família.
+		 */
+		mesmoWhatsApp: { clienteId: string; nome: string } | null
+		/** O WhatsApp, só dígitos (task 62): o do cliente, ou o que a pessoa deixou na captura. */
+		telefone: string | null
+		/** A triagem (task 62): nula enquanto ninguém triou. */
+		triagem: TriagemDoLead | null
+		triagemDescricao: string | null
+		/** O correspondente com quem a triagem está; nulo quando está com o Gerente. */
+		triagemDelegadaA: { id: string; nome: string } | null
 	}[]
+	/** Os corretores ativos, para o "Enviar lead" (task 63): a tela busca por nome ou e-mail neles. */
+	paraEnviar: { id: string; nome: string; email: string }[]
+}
+
+export const SITUACOES_DO_ENVIO_NA_FILA = ['AGUARDANDO', 'RECUSADO', 'EXPIRADO'] as const
+
+export interface EnvioNaFilaDoGerente {
+	situacao: (typeof SITUACOES_DO_ENVIO_NA_FILA)[number]
+	/** O nome do corretor para quem foi. */
+	corretor: string
+	expiraEm: Date
+}
+
+/** Um envio aguardando o aceite do corretor (B02, task 63). */
+export interface EnvioParaOCorretor {
+	envioId: string
+	leadId: string
+	/** O nome do cliente, ou o que a pessoa deixou na captura. */
+	cliente: string
+	origem: string | null
+	/** O Gerente que enviou. */
+	enviadoPor: string
+	expiraEm: Date
+}
+
+/** Um lead delegado ao correspondente para triar (task 62), no painel da C01. */
+export interface TriagemDelegadaLida {
+	id: string
+	nome: string
+	/** Só dígitos; nulo no lead da captura. */
+	cpf: string | null
+	telefone: string | null
+	origem: OrigemDoLead | null
+	delegadaEm: Date
+	triagem: TriagemDoLead | null
+}
+
+/**
+ * O desempenho de um corretor no mês (task 73). Dinheiro em texto com duas casas, somado no banco do
+ * que o contrato gravou (task 70): nada de refazer a conta de VGV ou comissão.
+ */
+export interface DesempenhoDoCorretorLido {
+	id: string
+	nome: string
+	ativo: boolean
+	/** A meta do mês; nula quando o Gerente não definiu. */
+	meta: number | null
+	/** Negociações com contrato assinado no mês, sem as canceladas depois. */
+	vendas: number
+	vgv: string
+	/** Só a comissão gravada; a venda sem percentual na assinatura conta em `vendasSemComissao`. */
+	comissao: string
+	vendasSemComissao: number
+}
+
+export interface DesempenhoDosCorretoresLido {
+	/** `AAAA-MM`. */
+	mes: string
+	totais: {
+		/** A soma das metas definidas. */
+		meta: number
+		vendas: number
+		vgv: string
+		comissao: string
+		vendasSemComissao: number
+	}
+	corretores: DesempenhoDoCorretorLido[]
 }
 
 export abstract class LeiturasDoHub {
-	abstract visaoGeralDoDono(agora: Date): Promise<VisaoGeralDoDonoLida>
-	abstract leadsDoDono(agora: Date, filtro: FiltroDosLeadsDoDono): Promise<LeadsDoDonoLidos>
+	abstract visaoGeralDoGerente(agora: Date): Promise<VisaoGeralDoGerenteLida>
+	/** O painel de metas e desempenho (task 73): o mês `AAAA-MM`, já validado. */
+	abstract desempenhoDosCorretores(mes: string): Promise<DesempenhoDosCorretoresLido>
+	abstract leadsDoGerente(agora: Date, filtro: FiltroDosLeadsDoGerente): Promise<LeadsDoGerenteLidos>
+	/** Os leads delegados a este correspondente para triar (task 62), na régua da fila do Gerente. */
+	abstract triagensDoCorrespondente(correspondenteId: string): Promise<TriagemDelegadaLida[]>
 	/** Com `correspondenteId`, só os clientes cuja negociação é dele (A03 recortada). */
 	abstract carteira(filtro: FiltroDaCarteira): Promise<CarteiraLida>
 	/** null quando o cliente não existe. */
@@ -1066,8 +1343,8 @@ export abstract class LeiturasDoHub {
 	abstract detalheDoCliente(id: string, corretorId?: string): Promise<DetalheDoClienteLido | null>
 	/** O id do cliente com esse CPF (só dígitos), ou null. É o que a A14.1 precisa para abrir a A04. */
 	abstract clienteIdPorCpf(cpf: string): Promise<string | null>
-	/** null quando a negociação não existe. Qualquer carteira: é a leitura do Dono. */
-	abstract detalheDaNegociacao(id: string): Promise<NegociacaoComFinanciamentoLida | null>
+	/** null quando a negociação não existe. Qualquer carteira: é a leitura do Gerente. */
+	abstract detalheDaNegociacao(id: string): Promise<NegociacaoDoGerenteLida | null>
 	/** A fila do correspondente (C07 · A07 na visão dele): só os processos cuja negociação é dele. */
 	abstract filaDeProcessos(
 		agora: Date,
@@ -1091,7 +1368,12 @@ export abstract class LeiturasDoHub {
 		corretorId: string,
 		dias?: number,
 	): Promise<VisaoGeralDoCorretorLida>
-	abstract leadsDoCorretor(corretorId: string, estado?: EstadoNaFilaDoCorretor): Promise<LeadsDoCorretorLidos>
+	/** `agora`: o relógio dos envios aguardando (task 63). */
+	abstract leadsDoCorretor(
+		agora: Date,
+		corretorId: string,
+		estado?: EstadoNaFilaDoCorretor,
+	): Promise<LeadsDoCorretorLidos>
 	/** `busca`: trecho do nome ou dígitos do CPF, filtrados no servidor (anexo B, item 33). */
 	abstract carteiraDoCorretor(
 		corretorId: string,
@@ -1134,8 +1416,11 @@ export abstract class LeiturasDoHub {
 	abstract documentoEmRevisao(id: string, correspondenteId: string): Promise<DocumentoEmRevisaoLido | null>
 	abstract disponibilidade(agora: Date, correspondenteId: string): Promise<DisponibilidadeLida>
 	abstract filaDePedidosDoTitular(agora: Date, filtro: FiltroDePedidos): Promise<FilaDePedidosLida>
-	abstract titularesParaPedido(busca: string): Promise<TitularLido[]>
+	/** `comLeads`: o site que já sabe mostrar o lead da captura (task 75) o pede; o de antes não. */
+	abstract titularesParaPedido(busca: string, comLeads?: boolean): Promise<TitularLido[]>
 	abstract detalheDoPedidoDoTitular(agora: Date, id: string): Promise<DetalheDoPedidoLido | null>
+	/** Sem `etapa`, os em aberto (task 69). */
+	abstract filaDoFinanceiro(etapa?: EtapaFinanceiro): Promise<FilaDoFinanceiroLida>
 	/** G01: nome por trecho ou dígitos do CPF (a partir de 3), `limite` por grupo, no recorte de quem busca. */
 	abstract buscaGlobal(termo: string, recorte: RecorteDaBusca, limite: number): Promise<BuscaGlobalLida>
 }

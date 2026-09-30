@@ -8,8 +8,6 @@ import { InteresseRepository } from '@interesse/repositories'
 import { RegistrarInteresseDoCorretor } from '@interesse/usecases'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
-// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { LeadRepository } from '@lead/repositories'
 import { exigirCreditoLiberado } from '@negociacao/objects'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
@@ -61,7 +59,6 @@ export class AbrirNegociacaoDireta extends Handler<
 		private readonly clientes: ClienteRepository,
 		private readonly interesses: InteresseRepository,
 		private readonly jornadas: JornadaRepository,
-		private readonly leads: LeadRepository,
 		private readonly visitas: VisitaRepository,
 		private readonly registrarInteresse: RegistrarInteresseDoCorretor,
 		private readonly iniciarNegociacao: IniciarNegociacao,
@@ -72,16 +69,24 @@ export class AbrirNegociacaoDireta extends Handler<
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return this.withTransaction(ctx, async tx => {
 			const contexto = { ...ctx, tx }
-			const cliente = await this.clientes.findById(input.clienteId, tx)
-			if (
-				!cliente ||
-				!alcanca(escopoDe(ctx.usuario as AuthenticatedUser), cliente.corretorId?.value ?? null)
-			) {
-				throw new BaseError<ClienteErrors>('CLIENTE_NAO_ENCONTRADO', { id: input.clienteId })
+			const exigirNoAlcance = async () => {
+				const cliente = await this.clientes.findById(input.clienteId, tx)
+				if (
+					!cliente ||
+					!alcanca(escopoDe(ctx.usuario as AuthenticatedUser), cliente.corretorId?.value ?? null)
+				) {
+					throw new BaseError<ClienteErrors>('CLIENTE_NAO_ENCONTRADO', { id: input.clienteId })
+				}
 			}
+			await exigirNoAlcance()
 
 			// Antes de registrar o interesse: o `IniciarNegociacao` recusaria depois, com a transação desfeita.
-			await exigirCreditoLiberado(this.clientes, this.jornadas, this.leads, input.clienteId, tx)
+			await exigirCreditoLiberado(this.clientes, this.jornadas, input.clienteId, tx)
+			/**
+			 * Relido com o cliente travado: a leitura de cima é de antes de esperar a trava, e o aceite de um envio
+			 * (task 63) que confirmou nesse meio deu o cliente a outro corretor (review da #189).
+			 */
+			await exigirNoAlcance()
 
 			const vivoLido = (await this.interesses.findVivosDoCliente(input.clienteId, tx)).find(
 				i => i.unidadeId.value === input.unidadeId,

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test'
+import { valorDaUnidadeAceito } from '../../../api/src/estoque/objects/valorDaUnidade'
 import { ErroDaApi } from './api'
 import {
+	avisoDoValorDaUnidade,
 	caminhoDasUnidades,
 	corpoDaUnidade,
 	corpoDoEmpreendimento,
@@ -121,6 +123,47 @@ describe('cadastro do estoque · unidade', () => {
 		expect(valorDigitado('12345678901')).toBeNull() // 11 dígitos inteiros: a regex da API recusa
 		expect(valorDigitado('trezentos mil')).toBeNull()
 		expect(valorDigitado('1,234')).toBeNull()
+	})
+
+	/** Review da #188: o contrato congela o valor como VGV, e a API recusa unidade de R$ 0. */
+	it('valor zero não passa, e o formulário recusa o mesmo que a API', () => {
+		expect(valorDigitado('0')).toBeNull()
+		expect(valorDigitado('R$ 0,00')).toBeNull()
+		expect(valorDigitado('0,01')).toBe('0.01')
+		expect(validarUnidade({ ...UNIDADE_VAZIA, valor: '0' }).valor?.mensagem).toBe(
+			'O valor da unidade tem de ser maior que zero.',
+		)
+		for (const texto of ['0', '0,00', '0,01', '1', '342.000', '342000.5', '9999999999,99', '12345678901']) {
+			const decimal = valorDigitado(texto)
+			const naApi = decimal !== null && valorDaUnidadeAceito(decimal)
+			expect({ texto, aceito: decimal !== null }).toEqual({ texto, aceito: naApi })
+		}
+		for (const naApi of ['0', '0.00', '0.01', '342000.50'])
+			expect({ naApi, aceito: valorDigitado(naApi) !== null }).toEqual({
+				naApi,
+				aceito: valorDaUnidadeAceito(naApi),
+			})
+	})
+
+	/**
+	 * Review da #188: a venda congela o VGV no contrato (task 70). A unidade reservada ou vendida já
+	 * passou do contrato (`MOVIMENTO_DE_UNIDADE`: o contrato reserva, a entrega vende), e a mudança de
+	 * preço não chega à venda; a em negociação ainda não assinou, e o contrato leva o valor de hoje.
+	 */
+	it('o aviso do valor diz o que a mudança de preço alcança em cada estado', () => {
+		expect(avisoDoValorDaUnidade('EM_NEGOCIACAO')).toBe(
+			'Esta unidade está em negociação e o contrato ainda não foi assinado. O valor salvo aqui é o que a venda vai registrar na assinatura.',
+		)
+		for (const estado of ['RESERVADA', 'VENDIDA'] as const)
+			expect(avisoDoValorDaUnidade(estado)).toContain(
+				'A venda mantém o VGV registrado na assinatura do contrato: mudar aqui muda só o preço atual da unidade.',
+			)
+		expect(avisoDoValorDaUnidade('RESERVADA')).toStartWith(
+			'Esta unidade está reservada: o contrato já foi assinado.',
+		)
+		expect(avisoDoValorDaUnidade('VENDIDA')).toStartWith('Esta unidade já foi vendida.')
+		for (const estado of ['DISPONIVEL', 'BLOQUEADA'] as const)
+			expect(avisoDoValorDaUnidade(estado)).toBeUndefined()
 	})
 
 	it('metragem aceita vírgula e ponto, com até duas casas', () => {

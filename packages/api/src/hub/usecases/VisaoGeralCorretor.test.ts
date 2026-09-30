@@ -1,7 +1,11 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { randomUUID } from 'node:crypto'
+import { diaNoNegocio, somarDias } from '@followup/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
+import { db } from '@shared/db/drizzle'
+import { followUp, jornada } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -27,7 +31,7 @@ import { ZodError } from 'zod'
 import { VisaoGeralCorretor } from './VisaoGeralCorretor'
 
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 describe('hub · B01 visão geral do corretor', () => {
 	let bed: TestBed
@@ -50,7 +54,7 @@ describe('hub · B01 visão geral do corretor', () => {
 
 	it('só o corretor lê', async () => {
 		for (const ctx of [
-			dono,
+			gerente,
 			{ usuario: { id: CORRESPONDENTE_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE } },
 		]) {
 			const { error } = await tryCatchAsync(() => ler(ctx))
@@ -183,10 +187,13 @@ describe('hub · B01 visão geral do corretor', () => {
 			estado: 'CONTATO_REALIZADO',
 		})
 		await criarCliente({ corretorId: OUTRO_CORRETOR, nome: 'De outro' })
-		// Lead ainda em atendimento (não só o novo): já está na B02, não é "cliente novo".
+		// Lead em atendimento com a jornada bloqueada: a B02 o libera, não é "cliente novo".
 		for (const estado of ['CONTATO_REALIZADO', 'EM_AVALIACAO'] as const) {
 			const comLead = await criarCliente({ corretorId: CORRETOR_ID, nome: `Lead ${estado}` })
 			await criarLead({ clienteId: comLead.id, estado })
+			await db
+				.insert(jornada)
+				.values({ id: randomUUID(), clienteId: comLead.id, estado: 'BLOQUEADO_CORRETOR' })
 		}
 
 		const { fila } = await ler()
@@ -194,6 +201,135 @@ describe('hub · B01 visão geral do corretor', () => {
 		const novos = fila.filter(i => i.tipo === 'CLIENTE_NOVO')
 		expect(novos.map(i => i.cliente)).toEqual(['Cauet Nunes'])
 		expect(novos[0]?.href).toBe(`/dwhub/clientes/${novo.id}`)
+	})
+
+	/**
+	 * Review da #183. Desde a task 60 todo cliente nasce com um lead `NOVO`, e o lead vivo não segura mais a
+	 * negociação: as duas coisas coexistem. A fila contava com a exclusão mútua.
+	 */
+	describe('o lead de entrada (task 60)', () => {
+		it('o cliente com negociação viva não fica na fila como lead sem contato, nem conta no vencendo', async () => {
+			const comprando = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Já comprando' })
+			await criarLead({
+				clienteId: comprando.id,
+				estado: 'NOVO',
+				createdAt: diasAtras(10),
+				telefone: '83999990000',
+			})
+			await criarNegociacao({ clienteId: comprando.id, unidadeId, corretorId: CORRETOR_ID })
+
+			const { fila, precisaDeVoce } = await ler()
+
+			expect(fila.filter(i => i.cliente === 'Já comprando')).toEqual([])
+			expect(precisaDeVoce).toEqual({ total: 0, vencendoHoje: 0 })
+		})
+
+		it('o cliente cadastrado no Hub (ou vindo do app) com lead NOVO é o cliente novo, e não "desde a captura"', async () => {
+			for (const origem of ['HUB', 'APP'] as const) {
+				const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: `Do ${origem}`, origem })
+				await criarLead({ clienteId: cliente.id, estado: 'NOVO', corretorOrigemId: CORRETOR_ID })
+			}
+
+			const { fila } = await ler()
+
+			expect(fila.map(i => [i.cliente, i.tipo, i.detalhe]).sort()).toEqual([
+				['Do APP', 'CLIENTE_NOVO', 'Cliente novo · registre o interesse ou abra a negociação'],
+				['Do HUB', 'CLIENTE_NOVO', 'Cliente novo · registre o interesse ou abra a negociação'],
+			])
+		})
+
+		it('o lead que veio da captura, já com cliente na carteira, é o lead sem contato desde a captura', async () => {
+			const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Da captura' })
+			await criarLead({
+				clienteId: cliente.id,
+				estado: 'CONTATO_PENDENTE',
+				nome: 'Da captura',
+				telefone: '83999990001',
+				link: 'https://dwimoveisjp.com.br/quero?utm_source=instagram',
+			})
+
+			const { fila } = await ler()
+
+			expect(fila.map(i => [i.tipo, i.detalhe, i.href])).toEqual([
+				['LEAD_SEM_CONTATO', 'Lead sem contato desde a captura', '/dwhub/leads'],
+			])
+		})
+
+		/**
+		 * Re-review da #183. Sem jornada o lead em atendimento não tem "Liberar" na B02, e o `EM_AVALIACAO` nem
+		 * "Registrar": fora da fila do dia também, o corretor perdia o cliente na B01 e na B02.
+		 */
+		it('o lead em atendimento sem jornada é o cliente novo, que leva ao cliente', async () => {
+			const clientes = []
+			for (const estado of ['CONTATO_REALIZADO', 'EM_AVALIACAO'] as const) {
+				const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: `Hub ${estado}`, origem: 'HUB' })
+				await criarLead({ clienteId: cliente.id, estado, corretorOrigemId: CORRETOR_ID })
+				clientes.push(cliente)
+			}
+
+			const { fila, precisaDeVoce } = await ler()
+
+			expect(fila.map(i => [i.cliente, i.tipo, i.href]).sort()).toEqual([
+				['Hub CONTATO_REALIZADO', 'CLIENTE_NOVO', `/dwhub/clientes/${clientes[0]?.id}`],
+				['Hub EM_AVALIACAO', 'CLIENTE_NOVO', `/dwhub/clientes/${clientes[1]?.id}`],
+			])
+			expect(precisaDeVoce.total).toBe(2)
+		})
+
+		it('cada cliente aparece uma vez só, e o que já negocia em nenhum dos dois', async () => {
+			const daCaptura = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Da captura' })
+			await criarLead({ clienteId: daCaptura.id, estado: 'NOVO', telefone: '83999990002' })
+			const bloqueados = []
+			for (const estado of ['NOVO', 'EM_AVALIACAO'] as const) {
+				const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: `Bloqueado ${estado}` })
+				await criarLead({ clienteId: cliente.id, estado })
+				await db
+					.insert(jornada)
+					.values({ id: randomUUID(), clienteId: cliente.id, estado: 'BLOQUEADO_CORRETOR' })
+				bloqueados.push(cliente)
+			}
+			const semJornada = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Sem jornada' })
+			await criarLead({ clienteId: semJornada.id, estado: 'EM_AVALIACAO' })
+			const emp = await criarEmpreendimento({ nome: 'Jardim do Sol' })
+			for (const [numero, estado] of [
+				['101', 'NOVO'],
+				['102', 'EM_AVALIACAO'],
+			] as const) {
+				const comprando = await criarCliente({ corretorId: CORRETOR_ID, nome: `Comprando ${estado}` })
+				await criarLead({ clienteId: comprando.id, estado, telefone: `83999990${numero}` })
+				const unidade = await criarUnidade(emp.id, { bloco: 'A', numero })
+				await criarNegociacao({ clienteId: comprando.id, unidadeId: unidade.id, corretorId: CORRETOR_ID })
+			}
+
+			const { fila } = await ler()
+			const nomes = fila.map(i => i.cliente)
+
+			expect(new Set(nomes).size).toBe(nomes.length)
+			expect(
+				fila
+					.filter(i => i.tipo === 'LEAD_SEM_CONTATO' || i.tipo === 'CLIENTE_NOVO')
+					.map(i => [i.cliente, i.tipo])
+					.sort(),
+			).toEqual([
+				['Bloqueado NOVO', 'LEAD_SEM_CONTATO'],
+				['Da captura', 'LEAD_SEM_CONTATO'],
+				['Sem jornada', 'CLIENTE_NOVO'],
+			])
+		})
+
+		it('o lead da jornada bloqueada (antes da task 58) leva à fila de leads, onde se libera', async () => {
+			const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Bloqueado' })
+			await criarLead({ clienteId: cliente.id, estado: 'NOVO' })
+			await db
+				.insert(jornada)
+				.values({ id: randomUUID(), clienteId: cliente.id, estado: 'BLOQUEADO_CORRETOR' })
+
+			const { fila } = await ler()
+
+			expect(fila.map(i => [i.tipo, i.detalhe, i.href])).toEqual([
+				['LEAD_SEM_CONTATO', 'Lead sem contato · bloqueado na simulação', '/dwhub/leads'],
+			])
+		})
 	})
 
 	it('a fila mostra seis itens, o mais antigo primeiro, e o total conta todos', async () => {
@@ -281,5 +417,69 @@ describe('hub · B01 visão geral do corretor', () => {
 		const { fila } = await ler()
 
 		expect(fila.map(i => i.tipo)).toContain('DOCUMENTO_DEVOLVIDO')
+	})
+
+	/** Task 71: o follow-up mensal que venceu vira item da fila do dia, do corretor da decisão 4. */
+	describe('o follow-up do dia', () => {
+		const hoje = diaNoNegocio(new Date())
+		const semearFollowUp = async (clienteCorretor: string, proximo: string) => {
+			const c = await criarCliente({
+				corretorId: clienteCorretor,
+				nome: 'Jéssica Oliveira',
+				createdAt: diasAtras(60),
+			})
+			const n = await criarNegociacao({
+				clienteId: c.id,
+				unidadeId,
+				corretorId: clienteCorretor,
+				etapa: 'CANCELADA',
+				encerradaEm: diasAtras(40),
+				motivoEncerramento: 'parcela',
+				createdAt: diasAtras(50),
+			})
+			await db.insert(followUp).values({
+				id: randomUUID(),
+				clienteId: c.id,
+				negociacaoId: n.id,
+				motivo: 'DESISTENCIA_PELA_PARCELA',
+				estado: 'ATIVO',
+				proximoContatoEm: proximo,
+				criadoEm: diasAtras(40),
+			})
+			return c
+		}
+
+		it('no dia, entra na fila e leva à lista; antes do dia, o cliente não é "cliente novo"', async () => {
+			const noDia = await semearFollowUp(CORRETOR_ID, hoje)
+			await semearFollowUp(CORRETOR_ID, somarDias(hoje, 3))
+
+			const { fila, precisaDeVoce } = await ler()
+
+			expect(fila.map(i => [i.tipo, i.clienteId, i.detalhe, i.href])).toEqual([
+				[
+					'FOLLOW_UP',
+					noDia.id,
+					'Follow-up · desistiu pela parcela · fale com o cliente',
+					'/dwhub/follow-ups',
+				],
+			])
+			expect(precisaDeVoce.total).toBe(1)
+		})
+
+		it('é do corretor de origem, fora da carteira dele; o responsável não o vê', async () => {
+			const c = await semearFollowUp(CORRETOR_ID, hoje)
+			await criarLead({ clienteId: c.id, corretorOrigemId: OUTRO_CORRETOR })
+
+			expect((await ler()).fila.filter(i => i.tipo === 'FOLLOW_UP')).toHaveLength(0)
+			const doOutro = await ler({ usuario: { ...corretor.usuario, id: OUTRO_CORRETOR } })
+			expect(doOutro.fila.map(i => [i.tipo, i.clienteId])).toEqual([['FOLLOW_UP', c.id]])
+		})
+
+		it('o cliente que voltou a negociar sai da fila do follow-up', async () => {
+			const c = await semearFollowUp(CORRETOR_ID, hoje)
+			await criarNegociacao({ clienteId: c.id, unidadeId, corretorId: CORRETOR_ID })
+
+			expect((await ler()).fila.filter(i => i.tipo === 'FOLLOW_UP')).toHaveLength(0)
+		})
 	})
 })

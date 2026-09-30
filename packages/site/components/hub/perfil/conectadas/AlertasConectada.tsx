@@ -1,13 +1,13 @@
 'use client'
 
 import { useState } from 'react'
-import { ALERTAS, TIPOS_DA_G04, type TipoDaG04 } from '@/lib/hub/alertas'
+import { ALERTAS, TIPOS_DA_G04, type TipoDaG04, tipoNaG04Do } from '@/lib/hub/alertas'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { mensagemAoSalvar } from '@/lib/hub/falhas'
 import { type Perfil, usePerfil } from '@/lib/hub/perfil'
 import { EstadoDaTela } from '../../EstadoDaTela'
-import { AREAS_DO_CORRESPONDENTE, AREAS_DO_CORRETOR, type AreaHub } from '../../Navbar'
+import { AREAS_DO_CORRESPONDENTE, AREAS_DO_CORRETOR, AREAS_DO_FINANCEIRO, type AreaHub } from '../../Navbar'
 import { Alertas, type Frequencia, type LinhaDeAlerta } from '../Alertas'
 
 /** O que `GET /notificacoes/preferencias` devolve (`PreferenciasSchema`, na API). */
@@ -19,6 +19,8 @@ interface Preferencias {
 const AREAS: Partial<Record<Perfil['papel'], AreaHub[]>> = {
 	CORRETOR: AREAS_DO_CORRETOR,
 	CORRESPONDENTE: AREAS_DO_CORRESPONDENTE,
+	// o financeiro recebe a "Venda pronta para o financeiro" (task 69) e escolhe os alertas dele
+	FINANCEIRO: AREAS_DO_FINANCEIRO,
 }
 
 /**
@@ -59,7 +61,8 @@ export function AlertasConectada({ iniciais }: { iniciais: string }) {
 			/>
 		)
 
-	const chaves = Object.keys(rascunho.emailPorTipo)
+	/** O tipo que o papel nunca recebe não vira linha (review da #189); o `PUT` segue com o mapa inteiro. */
+	const chaves = Object.keys(rascunho.emailPorTipo).filter(tipo => tipoNaG04Do(tipo, papel))
 	const conhecidas = TIPOS_DA_G04.filter(tipo => chaves.includes(tipo))
 	const desconhecidas = chaves.filter(chave => !(TIPOS_DA_G04 as readonly string[]).includes(chave))
 	const linhas: LinhaDeAlerta[] = [

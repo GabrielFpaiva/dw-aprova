@@ -24,7 +24,7 @@ export const ListarInteressesOutputSchema = z.object({
 	),
 })
 
-/** A fila da tela 24 do Hub. O corretor vê a própria; o Dono vê tudo (hub sem admin). */
+/** A fila da tela 24 do Hub. O corretor vê a própria; o Gerente vê tudo (hub sem admin). */
 @injectable()
 export class ListarInteresses extends Handler<
 	typeof ListarInteressesInputSchema,
@@ -32,7 +32,7 @@ export class ListarInteresses extends Handler<
 > {
 	readonly name = 'listar_interesses'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.CORRETOR, Papel.DONO] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = ListarInteressesInputSchema
 	readonly outputSchema = ListarInteressesOutputSchema
 

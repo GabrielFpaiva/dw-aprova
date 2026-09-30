@@ -29,7 +29,7 @@ export const ObterDocumentoOutputSchema = DocumentoResumoSchema
  *
  * `PRAZO_EXPIRADO` chega inteiro de lá e só aqui vira erro — só aqui existe abertura de
  * verdade. `ACESSO_AO_DOCUMENTO_EXPIRADO`, e não `NAO_AUTORIZADO`: a B09 mostra "acesso
- * expirou em 01/09 · Pedir ao Dono", uma tela com saída, não um 403 seco.
+ * expirou em 01/09 · Pedir ao Gerente", uma tela com saída, não um 403 seco.
  *
  * "Toda abertura e todo download vão para a auditoria" — o evento só é gravado depois do
  * `alcanca`, porque uma tentativa negada não é uma abertura.
@@ -41,7 +41,7 @@ export class ObterDocumento extends Handler<
 > {
 	readonly name = 'obter_documento'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.DONO, Papel.CORRETOR, Papel.CORRESPONDENTE] as const
+	override readonly papeis = [Papel.GERENTE, Papel.CORRETOR, Papel.CORRESPONDENTE] as const
 	readonly inputSchema = ObterDocumentoInputSchema
 	readonly outputSchema = ObterDocumentoOutputSchema
 

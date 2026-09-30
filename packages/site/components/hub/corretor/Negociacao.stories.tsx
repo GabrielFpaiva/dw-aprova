@@ -78,7 +78,7 @@ export const AbaDocumentos: StoryObj<typeof NegociacaoDoCorretor> = {
 
 const SUBTITULO = 'Ana Paula Santos · Reserva do Vale · T2 · 704'
 
-/** XHcq3: depois do contrato, só o WhatsApp e o aviso ao Dono (decisão 7a). */
+/** XHcq3: depois do contrato, só o WhatsApp e o aviso ao Gerente (decisão 7a). */
 export const ContratoAssinado: StoryObj<typeof NegociacaoDoCorretor> = {
 	parameters: { fidelity: { pen: 'XHcq3', kind: 'screens' } },
 	args: {
@@ -122,7 +122,7 @@ export const CancelandoNegociacao: StoryObj<typeof NegociacaoDoCorretor> = {
 	},
 }
 
-/** dpig6 · B08.3 Avisar o Dono, sobre a B08 em contrato assinado. */
+/** dpig6 · B08.3 Avisar o Gerente, sobre a B08 em contrato assinado. */
 export const AvisandoDesistencia: StoryObj<typeof NegociacaoDoCorretor> = {
 	parameters: { fidelity: { pen: 'dpig6', kind: 'screens' } },
 	args: {
@@ -143,7 +143,7 @@ export const ComPedidoAntigo: StoryObj<typeof NegociacaoDoCorretor> = {
 			aceitarSimulacao: false,
 			registrarContrato: false,
 		},
-		dicaDesligado: 'Há um pedido antigo desta negociação esperando o Dono. Ele precisa decidi-lo antes.',
+		dicaDesligado: 'Há um pedido antigo desta negociação esperando o Gerente. Ele precisa decidi-lo antes.',
 	},
 }
 
@@ -155,7 +155,7 @@ export const CancelandoComErro: StoryObj<typeof NegociacaoDoCorretor> = {
 			<CancelarNegociacao
 				subtitulo={SUBTITULO}
 				motivo="O cliente desistiu da compra."
-				erro="Há um pedido antigo desta negociação esperando o Dono. Ele precisa decidi-lo antes."
+				erro="Há um pedido antigo desta negociação esperando o Gerente. Ele precisa decidi-lo antes."
 			/>
 		),
 	},
@@ -233,11 +233,11 @@ export const ComSimulacaoPronta: StoryObj<typeof NegociacaoDoCorretor> = {
 }
 
 /**
- * As abas Negociação do cliente na visão do Dono (D05): só leitura, decisão 11 do Hub sem admin.
+ * As abas Negociação do cliente na visão do Gerente (D05): só leitura, decisão 11 do Hub sem admin.
  * Sem frame no pen: é a B08 embutida sem os botões da barra e das pendências.
  */
-export const NaVisaoDoDono: StoryObj<typeof NegociacaoDoCorretor> = {
-	name: 'D05 · Aba Negociação do cliente (Dono, só leitura)',
+export const NaVisaoDoGerente: StoryObj<typeof NegociacaoDoCorretor> = {
+	name: 'D05 · Aba Negociação do cliente (Gerente, só leitura)',
 	args: {
 		...ComSimulacaoPronta.args,
 		embutido: true,
@@ -301,7 +301,7 @@ export const EntregaComErro: StoryObj<typeof NegociacaoDoCorretor> = {
 		dialogo: (
 			<DialogoDeEntrega
 				subtitulo={SUBTITULO}
-				erro="A unidade desta negociação não está reservada, e a entrega não pode ser registrada. Avise o Dono."
+				erro="A unidade desta negociação não está reservada, e a entrega não pode ser registrada. Avise o Gerente."
 			/>
 		),
 	},

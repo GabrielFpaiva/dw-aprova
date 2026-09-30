@@ -26,8 +26,8 @@ import { HistoricoDoCliente } from './HistoricoDoCliente'
 import { InteressesDoCliente } from './InteressesDoCliente'
 import { VisitasDoCliente } from './VisitasDoCliente'
 
-/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
 const correspondente = {
@@ -35,15 +35,15 @@ const correspondente = {
 }
 const em = (dia: string, hora = '10:00') => new Date(`2026-08-${dia}T${hora}:00-03:00`)
 
-type Quem = typeof dono | typeof corretor | typeof correspondente
+type Quem = typeof gerente | typeof corretor | typeof correspondente
 
 describe('hub · abas do cliente (D05 e B16): interesses, visitas e histórico', () => {
 	let bed: TestBed
-	const interesses = (id: string, quem: Quem = dono) =>
+	const interesses = (id: string, quem: Quem = gerente) =>
 		bed.resolve<InteressesDoCliente>(InteressesDoCliente).execute({ id }, quem)
-	const visitas = (id: string, quem: Quem = dono) =>
+	const visitas = (id: string, quem: Quem = gerente) =>
 		bed.resolve<VisitasDoCliente>(VisitasDoCliente).execute({ id }, quem)
-	const historico = (id: string, quem: Quem = dono) =>
+	const historico = (id: string, quem: Quem = gerente) =>
 		bed.resolve<HistoricoDoCliente>(HistoricoDoCliente).execute({ id }, quem)
 
 	beforeAll(async () => {
@@ -150,7 +150,7 @@ describe('hub · abas do cliente (D05 e B16): interesses, visitas e histórico',
 
 		it('bate com a contagem da aba no detalhe', async () => {
 			const { ana } = await semearAna()
-			const detalhe = await bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id: ana.id }, dono)
+			const detalhe = await bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id: ana.id }, gerente)
 			expect((await interesses(ana.id)).interesses).toHaveLength(detalhe.contagem.interesses)
 		})
 	})
@@ -224,16 +224,16 @@ describe('hub · abas do cliente (D05 e B16): interesses, visitas e histórico',
 		it('bate com a contagem da aba no detalhe', async () => {
 			const { ana } = await semearAna()
 			await criarEvento({ acao: 'registrar_interesse', clienteId: ana.id })
-			const detalhe = await bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id: ana.id }, dono)
+			const detalhe = await bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id: ana.id }, gerente)
 			expect((await historico(ana.id)).total).toBe(detalhe.contagem.historico)
 		})
-		/** Pedido do titular (LGPD) é do Dono, e o evento carrega o e-mail da resposta. */
+		/** Pedido do titular (LGPD) é do Gerente, e o evento carrega o e-mail da resposta. */
 		it('o corretor não vê os pedidos do titular; a contagem da aba desconta o mesmo', async () => {
 			const { ana } = await semearAna()
 			await criarEvento({ acao: 'registrar_interesse', clienteId: ana.id, entidade: 'interesse' })
 			await criarEvento({ acao: 'responder_pedido_titular', clienteId: ana.id, entidade: 'pedido_titular' })
 
-			expect((await historico(ana.id, dono)).total).toBe(2)
+			expect((await historico(ana.id, gerente)).total).toBe(2)
 			const doCorretor = await historico(ana.id, corretor)
 			expect(doCorretor.eventos.map(e => e.acao)).toEqual(['registrar_interesse'])
 			const detalhe = await bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id: ana.id }, corretor)

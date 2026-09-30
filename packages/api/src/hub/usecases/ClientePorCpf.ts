@@ -16,7 +16,7 @@ export const ClientePorCpfOutputSchema = z.object({ id: z.string() })
  * Nasceu para a A14.1: o cadastro manual recebia `CLIENTE_JA_CADASTRADO` e a tela procurava o
  * cliente por aqui. Desde a fase 1C da spec `2026-09-23-hub-sem-admin-design.md`, o próprio 409
  * leva o `clienteId` quando o CPF está no alcance de quem cadastra, e a A14 não chama mais esta
- * leitura. Ela fica porque a spec a lista entre as que passam ao Dono na fase 2; se seguir sem
+ * leitura. Ela fica porque a spec a lista entre as que passam ao Gerente na fase 2; se seguir sem
  * chamador, sai com as leituras órfãs dessa fase.
  *
  * Só o administrador geral, como a A04: dizer se um CPF é cliente é informação sobre a pessoa, e o
@@ -29,7 +29,7 @@ export class ClientePorCpf extends Handler<
 > {
 	readonly name = 'hub_cliente_por_cpf'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.DONO] as const
+	override readonly papeis = [Papel.GERENTE] as const
 	readonly inputSchema = ClientePorCpfInputSchema
 	readonly outputSchema = ClientePorCpfOutputSchema
 

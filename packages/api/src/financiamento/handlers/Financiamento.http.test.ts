@@ -1,6 +1,8 @@
 import 'reflect-metadata'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { Unidade } from '@estoque/entities'
 import { Negociacao } from '@negociacao/entities'
+import { EtapaNegociacao } from '@negociacao/enums'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { HonoEnv } from '@shared/http/HonoEnv'
@@ -11,7 +13,7 @@ import { erroDe } from '@test/support/erro'
 import {
 	correspondente,
 	corretor,
-	dono,
+	gerente,
 	prepararFinanciamento,
 	simulacaoComPdf,
 } from '@test/support/financiamento'
@@ -57,10 +59,21 @@ describe('financiamento · HTTP e permissões', () => {
 		)
 		return { status: response.status, body: await response.json() }
 	}
-	const abrir = async () => {
+	/** A análise de crédito aprovada (task 65): a simulação espera por ela. */
+	const aprovar = async (id: string) => {
+		const res = await chamar(`/processos-caixa/${id}/analise-de-credito`, { resultado: 'APROVADO_30' })
+		expect(res).toEqual({ status: 200, body: { etapa: 'ANALISE_CREDITO' } })
+	}
+	/** Abre pelo correspondente e, salvo `semCredito`, já aprova o crédito, como quem simula espera. */
+	const abrir = async ({ semCredito = false } = {}) => {
+		const quem = usuario
+		usuario = correspondente.usuario
 		const res = await chamar('/processos-caixa', { negociacaoId: env.n.id.value })
 		expect(res.status).toBe(201)
-		return (res.body as { id: string }).id
+		const id = (res.body as { id: string }).id
+		if (!semCredito) await aprovar(id)
+		usuario = quem
+		return id
 	}
 	it('wiring completo, histórico e os cinco campos públicos', async () => {
 		const id = await abrir()
@@ -101,6 +114,33 @@ describe('financiamento · HTTP e permissões', () => {
 			['situacao', 'valorUnidade', 'entrada', 'parcelaEstimada', 'atualizadoEm'].sort(),
 		)
 		expect(publico.body).toMatchObject({ situacao: 'CONFORME', entrada: '10000.00' })
+	})
+	it('análise de crédito: Gerente e correspondente registram, o corretor recebe 403, e o erro diz o motivo', async () => {
+		const id = await abrir({ semCredito: true })
+		usuario = corretor.usuario
+		expect(
+			(await chamar(`/processos-caixa/${id}/analise-de-credito`, { resultado: 'APROVADO_30' })).status,
+		).toBe(403)
+		usuario = gerente.usuario
+		expect(await chamar(`/processos-caixa/${id}/analise-de-credito`, { resultado: 'CONDICIONADO' })).toEqual({
+			status: 422,
+			body: { error: 'ANALISE_DE_CREDITO_INVALIDA' },
+		})
+		expect(
+			(await chamar(`/processos-caixa/${id}/analise-de-credito`, { resultado: 'APROVADO_50' })).status,
+		).toBe(400)
+		expect(
+			await chamar(`/processos-caixa/${id}/analise-de-credito`, {
+				resultado: 'CONDICIONADO',
+				condicao: 'Entrada mínima de R$ 20 mil',
+			}),
+		).toEqual({ status: 200, body: { etapa: 'CREDITO_NAO_APROVADO' } })
+		usuario = correspondente.usuario
+		expect(
+			(await chamar(`/processos-caixa/${id}/analise-de-credito`, { resultado: 'APROVADO_30' })).status,
+		).toBe(422)
+		// Encerrado pelo crédito, o correspondente abre outro processo na mesma negociação.
+		expect(await abrir({ semCredito: true })).not.toBe(id)
 	})
 	it('valor recusado volta com o nome do campo, e nunca com o valor: a C04 marca o campo', async () => {
 		const id = await abrir()
@@ -148,11 +188,50 @@ describe('financiamento · HTTP e permissões', () => {
 			).status,
 		).toBe(422)
 	})
+	/** Review da #188: a unidade de R$ 0 (o cadastro aceitava) não vira 500 na assinatura. */
+	it('contrato numa unidade de valor 0: 422 VENDA_INVALIDA, e a negociação não avança', async () => {
+		const id = await abrir()
+		expect((await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))).status).toBe(201)
+		usuario = corretor.usuario
+		expect((await chamar(`/processos-caixa/${id}/aceite`, {})).status).toBe(200)
+		usuario = correspondente.usuario
+		await chamar(`/processos-caixa/${id}/envio`, { protocolo: 'CX-0', enviadoEm: '2026-09-18T12:00:00Z' })
+		expect((await chamar(`/processos-caixa/${id}/etapa`, {}, 'PATCH')).status).toBe(200)
+		const conforme = {
+			tipo: 'CONFORMIDADE',
+			descricao: 'Em conformidade',
+			recebidoEm: '2026-09-18T12:00:00Z',
+		}
+		expect((await chamar(`/processos-caixa/${id}/retornos`, conforme)).status).toBe(201)
+		const u = (await env.us.findById(env.n.unidadeId.value))!
+		await env.us.updateMetadata(
+			Unidade.restore({
+				id: u.id.value,
+				empreendimentoId: u.empreendimentoId.value,
+				bloco: u.bloco,
+				numero: u.numero,
+				andar: u.andar,
+				planta: u.planta,
+				quartos: u.quartos,
+				metragem: u.metragem,
+				valor: '0.00',
+				estado: u.estado,
+				motivoBloqueio: u.motivoBloqueio,
+			}),
+		)
+
+		usuario = corretor.usuario
+		expect(await chamar(`/processos-caixa/${id}/contrato-assinado`, {})).toEqual({
+			status: 422,
+			body: { error: 'VENDA_INVALIDA' },
+		})
+		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+	})
 	it('401/403/404/409/422 mapeiam falhas do fluxo', async () => {
 		usuario = undefined
 		expect((await chamar('/processos-caixa')).status).toBe(401)
 		expect((await chamar('/financiamento?clienteId=' + CLIENTE_ID)).status).toBe(401)
-		usuario = dono.usuario
+		usuario = gerente.usuario
 		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(403)
 		usuario = { ...correspondente.usuario, id: crypto.randomUUID() }
 		expect((await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).status).toBe(404)
@@ -177,12 +256,12 @@ describe('financiamento · HTTP e permissões', () => {
 			processos: [],
 		})
 		expect((await chamar(`/processos-caixa/${id}`)).status).toBe(404)
-		usuario = dono.usuario
+		usuario = gerente.usuario
 		expect((await chamar(`/processos-caixa/${id}`)).status).toBe(200)
 		expect((await chamar('/processos-caixa')).body).toMatchObject({ processos: [{ id }] })
 	})
-	/** Hub sem admin: pendências continuam só do corretor da carteira — o Dono não lê nem resolve (decisão 11). */
-	it('rota de pendências não é capturada por :id; o Dono não lê nem resolve', async () => {
+	/** Hub sem admin: pendências continuam só do corretor da carteira — o Gerente não lê nem resolve (decisão 11). */
+	it('rota de pendências não é capturada por :id; o Gerente não lê nem resolve', async () => {
 		const id = await abrir()
 		await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))
 		usuario = corretor.usuario
@@ -197,7 +276,7 @@ describe('financiamento · HTTP e permissões', () => {
 			recebidoEm: new Date(),
 		})
 		const retornoId = (r.body as { id: string }).id
-		usuario = dono.usuario
+		usuario = gerente.usuario
 		expect((await chamar('/processos-caixa/pendencias')).status).toBe(403)
 		expect((await chamar(`/processos-caixa/${id}/retornos/${retornoId}/resolucao`, {}, 'PATCH')).status).toBe(
 			403,
@@ -262,7 +341,7 @@ describe('financiamento · HTTP e permissões', () => {
 	})
 
 	/** Task 66: as três rotas da C04 pelo corretor da negociação; o de outra carteira não acha o processo. */
-	it('o corretor da negociação faz a C04 inteira; o de outra carteira recebe 404, o Dono 403', async () => {
+	it('o corretor da negociação faz a C04 inteira; o de outra carteira recebe 404, o Gerente 403', async () => {
 		const id = await abrir()
 		usuario = corretor.usuario
 		const inicio = await chamar(`/processos-caixa/${id}/simulacoes/pdf`, {
@@ -288,7 +367,7 @@ describe('financiamento · HTTP e permissões', () => {
 				body: { error: 'PROCESSO_NAO_ENCONTRADO' },
 			})
 
-		usuario = dono.usuario
+		usuario = gerente.usuario
 		expect(
 			(
 				await chamar(`/processos-caixa/${id}/simulacoes/pdf`, {
@@ -310,13 +389,13 @@ describe('financiamento · HTTP e permissões', () => {
 			ResolverPendencia: [Papel.CORRETOR, Papel.CORRESPONDENTE],
 			RegistrarContratoAssinado: [Papel.CORRETOR],
 			RegistrarAceiteDaSimulacao: [Papel.CORRETOR],
-			ListarProcessos: [Papel.CORRESPONDENTE, Papel.DONO],
-			/** O corretor alcança o processo para ver a simulação e o PDF (Gabriel, 23/09); o Dono lê tudo. */
-			ObterProcesso: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.DONO],
+			ListarProcessos: [Papel.CORRESPONDENTE, Papel.GERENTE],
+			/** O corretor alcança o processo para ver a simulação e o PDF (Gabriel, 23/09); o Gerente lê tudo. */
+			ObterProcesso: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.GERENTE],
 			ListarPendencias: [Papel.CORRETOR],
 			IniciarPdfDaSimulacao: [Papel.CORRESPONDENTE, Papel.CORRETOR],
 			LerPdfDaSimulacao: [Papel.CORRESPONDENTE, Papel.CORRETOR],
-			BaixarPdfDaSimulacao: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.DONO],
+			BaixarPdfDaSimulacao: [Papel.CORRESPONDENTE, Papel.CORRETOR, Papel.GERENTE],
 		}
 		for (const entry of INSTANCE_REGISTRY.mock) {
 			if (!('name' in entry.instance)) continue

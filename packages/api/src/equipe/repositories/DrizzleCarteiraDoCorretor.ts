@@ -1,9 +1,9 @@
 import { db } from '@shared/db/drizzle'
-import { cliente, ETAPAS_ENCERRADAS, interesse, negociacao, visita } from '@shared/db/drizzle/schema'
+import { cliente, ETAPAS_ENCERRADAS, interesse, lead, negociacao, visita } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, count, eq, inArray, notInArray, sql } from 'drizzle-orm'
+import { and, count, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
-import { CarteiraDoCorretor, type CarteiraMovida } from './CarteiraDoCorretor'
+import { CarteiraDoCorretor, type CarteiraMovida, type ClienteMovido } from './CarteiraDoCorretor'
 
 /** Os estados em que o interesse já acabou — o mesmo `where` do índice único parcial da tabela. */
 const INTERESSE_ENCERRADO = ['CONVERTIDO', 'NAO_SELECIONADO'] as const
@@ -39,6 +39,13 @@ export class DrizzleCarteiraDoCorretor extends CarteiraDoCorretor {
 					.select({ total: count() })
 					.from(visita)
 					.where(and(eq(visita.corretorId, corretorId), eq(visita.estado, 'AGENDADA'))),
+			),
+			// o lead da captura de que ele é responsável (task 63): sem cliente, ninguém mais o levaria
+			contar(
+				conn
+					.select({ total: count() })
+					.from(lead)
+					.where(and(eq(lead.responsavelId, corretorId), isNull(lead.clienteId))),
 			),
 		])
 		return partes.reduce((soma, parte) => soma + parte, 0)
@@ -101,8 +108,43 @@ export class DrizzleCarteiraDoCorretor extends CarteiraDoCorretor {
 			.set({ corretorId: destinoId })
 			.where(and(eq(visita.corretorId, origemId), eq(visita.estado, 'AGENDADA')))
 			.returning({ id: visita.id })
+		const leads = await tx
+			.update(lead)
+			.set({ responsavelId: destinoId })
+			.where(and(eq(lead.responsavelId, origemId), isNull(lead.clienteId)))
+			.returning({ id: lead.id })
 		return {
 			clientes: clientes.length,
+			negociacoes: negociacoes.length,
+			interesses: interesses.length,
+			visitas: visitas.length,
+			leads: leads.length,
+		}
+	}
+
+	async transferirCliente(clienteId: string, destinoId: string, tx: Transaction): Promise<ClienteMovido> {
+		const [antes] = await tx
+			.select({ corretorId: cliente.corretorId })
+			.from(cliente)
+			.where(eq(cliente.id, clienteId))
+		await tx.update(cliente).set({ corretorId: destinoId }).where(eq(cliente.id, clienteId))
+		const negociacoes = await tx
+			.update(negociacao)
+			.set({ corretorId: destinoId })
+			.where(and(eq(negociacao.clienteId, clienteId), notInArray(negociacao.etapa, ENCERRADAS)))
+			.returning({ id: negociacao.id })
+		const interesses = await tx
+			.update(interesse)
+			.set({ corretorId: destinoId })
+			.where(and(eq(interesse.clienteId, clienteId), notInArray(interesse.estado, [...INTERESSE_ENCERRADO])))
+			.returning({ id: interesse.id })
+		const visitas = await tx
+			.update(visita)
+			.set({ corretorId: destinoId })
+			.where(and(eq(visita.clienteId, clienteId), eq(visita.estado, 'AGENDADA')))
+			.returning({ id: visita.id })
+		return {
+			deId: antes?.corretorId ?? null,
 			negociacoes: negociacoes.length,
 			interesses: interesses.length,
 			visitas: visitas.length,

@@ -86,7 +86,11 @@ describe('hub · C04 simulação pelo corretor', () => {
 		const { p: aceito } = await processo('AGUARDANDO_ASSINATURA')
 		expect((await ler(aceito.id)).acoes).toEqual([])
 
-		const { n, p } = await processo('DOCUMENTOS_RECEBIDOS')
+		// Nos documentos recebidos, a simulação espera a análise de crédito (task 65).
+		const { p: semCredito } = await processo('DOCUMENTOS_RECEBIDOS')
+		expect((await ler(semCredito.id)).acoes).toEqual([])
+
+		const { n, p } = await processo('ANALISE_CREDITO')
 		expect((await ler(p.id)).acoes).toEqual(['CADASTRAR_SIMULACAO'])
 		await db.update(negociacaoTabela).set({ etapa: 'CANCELADA' }).where(eq(negociacaoTabela.id, n.id))
 		expect((await ler(p.id)).acoes).toEqual([])
@@ -100,11 +104,11 @@ describe('hub · C04 simulação pelo corretor', () => {
 		}
 	})
 
-	it('só o corretor lê: o correspondente tem a C02, e o Dono não simula', async () => {
+	it('só o corretor lê: o correspondente tem a C02, e o Gerente não simula', async () => {
 		const { p } = await processo('SIMULACAO')
 		for (const usuario of [
 			{ id: CORRESPONDENTE_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE },
-			{ id: ADMIN_ID, email: 'd@dw.com', papel: Papel.DONO },
+			{ id: ADMIN_ID, email: 'd@dw.com', papel: Papel.GERENTE },
 		]) {
 			const { error } = await tryCatchAsync(() => ler(p.id, { usuario }))
 			expect((error as BaseError).code).toBe('NAO_AUTORIZADO')

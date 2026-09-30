@@ -180,7 +180,7 @@ describe('notificação · central e preferências', () => {
 
 			expect(saida.frequencia).toBe('NA_HORA')
 			expect(Object.values(saida.emailPorTipo).every(Boolean)).toBe(true)
-			expect(Object.keys(saida.emailPorTipo)).toHaveLength(12) // com SIMULACAO_PRONTA (simulação por PDF)
+			expect(Object.keys(saida.emailPorTipo)).toHaveLength(14) // com SIMULACAO_PRONTA (simulação por PDF), LEAD_ENVIADO (task 63) e FOLLOW_UP (task 71)
 		})
 
 		it('editar grava os tipos desligados, audita, e a leitura devolve o que foi salvo', async () => {

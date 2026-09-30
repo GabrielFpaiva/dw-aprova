@@ -16,6 +16,7 @@ import {
 	criarCliente,
 	criarEmpreendimento,
 	criarLead,
+	criarLeadDaCaptura,
 	criarNegociacao,
 	criarPedidoTitular,
 	criarProcesso,
@@ -168,6 +169,104 @@ describe('hub · A15/A16 pedidos do titular', () => {
 		])
 		expect(titulares[1]?.cpf).toBe('•••.982.•••-••')
 		expect((await ler('153.509.460-56')).titulares.map(t => t.nome)).toEqual(['Ana Lead'])
+	})
+
+	describe('o lead da página de captura como titular (task 75)', () => {
+		/** Pela rota, como a query string manda: `?comLeads=true`. */
+		const ler = (busca: string, comLeads?: boolean) =>
+			bed
+				.resolve<TitularesParaPedido>(TitularesParaPedido)
+				.execute({ busca, ...(comLeads === undefined ? {} : { comLeads: String(comLeads) }) }, admin)
+
+		it('a busca acha o lead sem cliente pelo nome e pelo WhatsApp, sem CPF', async () => {
+			const capturado = await criarLeadDaCaptura({ nome: 'Ana da Captura', telefone: '83998765432' })
+			await criarCliente({ nome: 'Ana Paula Santos', cpf: '52998224725' })
+
+			const { titulares } = await ler('ana', true)
+			// a ordem é pelo nome, na collation do banco: o teste não depende dela
+			expect(titulares).toHaveLength(2)
+			expect(titulares).toEqual(
+				expect.arrayContaining([
+					{
+						clienteId: null,
+						leadId: capturado.id,
+						nome: 'Ana da Captura',
+						cpf: null,
+						telefone: '83998765432',
+						ehLead: true,
+					},
+					expect.objectContaining({ nome: 'Ana Paula Santos', leadId: null, cpf: '•••.982.•••-••' }),
+				]),
+			)
+			expect((await ler('(83) 99876-5432', true)).titulares.map(t => t.leadId)).toEqual([capturado.id])
+			expect((await ler('9876-54', true)).titulares).toEqual([])
+		})
+
+		it('o site de antes (sem `comLeads`) recebe só clientes, no formato de antes', async () => {
+			await criarLeadDaCaptura({ nome: 'Ana da Captura' })
+			const cliente = await criarCliente({ nome: 'Ana Paula Santos', cpf: '52998224725' })
+
+			expect((await ler('ana')).titulares).toEqual([
+				{
+					clienteId: cliente.id,
+					leadId: null,
+					nome: 'Ana Paula Santos',
+					cpf: '•••.982.•••-••',
+					telefone: null,
+					ehLead: false,
+				},
+			])
+		})
+
+		it('o lead que já tem cliente não aparece como lead: ele é o cliente', async () => {
+			const c = await criarCliente({ nome: 'Bia Cliente' })
+			await criarLead({ clienteId: c.id, nome: 'Bia da Captura', telefone: '83911112222' })
+
+			expect((await ler('bia da captura', true)).titulares).toEqual([])
+		})
+
+		it('a fila e o detalhe mostram o lead: nome, WhatsApp, sem CPF, e o responsável como corretor', async () => {
+			const capturado = await criarLeadDaCaptura({
+				nome: 'Ana da Captura',
+				telefone: '83998765432',
+				responsavelId: CORRETOR_ID,
+			})
+			const pedido = await criarPedidoTitular({
+				leadId: capturado.id,
+				clienteId: null,
+				registradoPor: ADMIN_ID,
+				recebidoEm: diasAtras(1, AGORA),
+			})
+
+			const { pedidos } = await fila()
+			expect(pedidos).toEqual([
+				expect.objectContaining({ id: pedido.id, titular: 'Ana da Captura', ehLead: true }),
+			])
+			expect((await fila({ busca: 'ana da' })).pedidos).toHaveLength(1)
+			expect((await fila({ busca: '83998765432' })).pedidos).toHaveLength(1)
+
+			const detalhe = await bed
+				.resolve<DetalheDoPedidoDoTitular>(DetalheDoPedidoDoTitular)
+				.execute({ id: pedido.id }, admin)
+			expect(detalhe.titular).toEqual({
+				clienteId: null,
+				leadId: capturado.id,
+				nome: 'Ana da Captura',
+				cpf: null,
+				email: null,
+				telefone: '83998765432',
+				endereco: null,
+				ehLead: true,
+				negociacaoAtiva: false,
+				situacao: {
+					negociacao: null,
+					processo: null,
+					contratoAssinado: false,
+					corretor: 'Corretor de Teste',
+					correspondente: null,
+				},
+			})
+		})
 	})
 
 	it('o detalhe traz o histórico com o autor, o processo ativo e a resposta sugerida', async () => {

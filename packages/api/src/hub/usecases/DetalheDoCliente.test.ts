@@ -1,10 +1,11 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
+import { EstadoCivil } from '@cliente/enums'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { jornada as jornadaTable, lead as leadTable, negociacao } from '@shared/db/drizzle/schema'
+import { jornada as jornadaTable, lead as leadTable, negociacao, unidade } from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
@@ -27,15 +28,15 @@ import { erroDe } from '@test/support/erro'
 import { eq } from 'drizzle-orm'
 import { DetalheDoCliente } from './DetalheDoCliente'
 
-/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
 const em = (dia: string) => new Date(`2026-08-${dia}T10:00:00-03:00`)
 
 describe('hub · A04 cliente, jornada única', () => {
 	let bed: TestBed
-	const ler = (id: string) => bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id }, dono)
+	const ler = (id: string) => bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id }, gerente)
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
@@ -173,8 +174,8 @@ describe('hub · A04 cliente, jornada única', () => {
 		expect((await novo).negociacaoId).toBeNull()
 	})
 
-	/** O Dono lê a negociação pela A06, que não recorta por carteira: as abas dele mostram qualquer uma. */
-	it('para o Dono, a negociação que ficou com o corretor antigo conta', async () => {
+	/** O Gerente lê a negociação pela A06, que não recorta por carteira: as abas dele mostram qualquer uma. */
+	it('para o Gerente, a negociação que ficou com o corretor antigo conta', async () => {
 		const ana = await semearAna()
 		const [daAna] = await db.select().from(negociacao).where(eq(negociacao.clienteId, ana.id))
 		await db.update(negociacao).set({ corretorId: OUTRO_CORRETOR }).where(eq(negociacao.clienteId, ana.id))
@@ -242,6 +243,18 @@ describe('hub · A04 cliente, jornada única', () => {
 		})
 		expect(tela.contagem).toMatchObject({ interesses: 1, visitas: 1, documentos: 0 })
 		expect(tela.contagem.historico).toBe(3)
+	})
+
+	/** Review da #188: com o contrato assinado, o cartão da unidade mostra o VGV congelado, e não o preço de hoje. */
+	it('o valor da unidade é o da venda depois do contrato', async () => {
+		const ana = await semearAna()
+		await db
+			.update(negociacao)
+			.set({ etapa: 'CONTRATO_ASSINADO', contratoAssinadoEm: em('25'), vgv: '342000.00' })
+			.where(eq(negociacao.clienteId, ana.id))
+		await db.update(unidade).set({ valor: '360000.00', estado: 'RESERVADA' })
+
+		expect((await ler(ana.id)).unidade).toMatchObject({ valor: '342000.00', estado: 'RESERVADA' })
 	})
 
 	it('a contagem de documentos é a da aba: os vivos e a devolução sem reenvio que a B09 põe na vaga', async () => {
@@ -324,13 +337,13 @@ describe('hub · A04 cliente, jornada única', () => {
 		})
 
 		/**
-		 * Task 18: o lead do Hub não tem jornada, e o `exigirCreditoLiberado` o segura até a liberação.
-		 * A B16 diz o mesmo, em vez de oferecer "Iniciar negociação" que a API recusaria.
+		 * Task 60: o lead é a porta de entrada de todo cliente, e o `exigirCreditoLiberado` não o olha mais
+		 * (da task 18 à 60 o lead vivo esperava a liberação). A B16 diz o mesmo que a API.
 		 */
-		it('lead vivo, mesmo sem jornada, é crédito pendente; recuperado, não', async () => {
+		it('lead, vivo ou não, sem jornada bloqueada, não é crédito pendente', async () => {
 			for (const [estado, pendente] of [
-				['NOVO', true],
-				['SEM_POSSIBILIDADE', true],
+				['NOVO', false],
+				['SEM_POSSIBILIDADE', false],
 				['RECUPERADO', false],
 			] as const) {
 				const c = await criarCliente({ nome: `Lead ${estado}`, corretorId: CORRETOR_ID, origem: 'HUB' })
@@ -358,8 +371,16 @@ describe('hub · A04 cliente, jornada única', () => {
 		})
 	})
 
+	/** Task 57: o estado civil declarado vai para os dados do cabeçalho; nulo para quem não declarou. */
+	it('devolve o estado civil declarado, e nulo sem declaração', async () => {
+		const casada = await criarCliente({ nome: 'Ana', estadoCivil: 'CASADO', corretorId: CORRETOR_ID })
+		const semDeclarar = await criarCliente({ nome: 'Bia', corretorId: CORRETOR_ID })
+		expect((await ler(casada.id)).cliente.estadoCivil).toBe(EstadoCivil.CASADO)
+		expect((await ler(semDeclarar.id)).cliente.estadoCivil).toBeNull()
+	})
+
 	/** O WhatsApp do cabeçalho da B16: o número completo só para o corretor da carteira. */
-	it('o corretor da carteira recebe o telefone completo para contato; o Dono, não', async () => {
+	it('o corretor da carteira recebe o telefone completo para contato; o Gerente, não', async () => {
 		const ana = await criarCliente({ nome: 'Ana', telefone: '83991234821', corretorId: CORRETOR_ID })
 		const doCorretor = await bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id: ana.id }, corretor)
 		expect(doCorretor.cliente.telefoneParaContato).toBe('83991234821')

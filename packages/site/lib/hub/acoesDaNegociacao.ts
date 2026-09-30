@@ -12,7 +12,7 @@ export interface LeituraParaAcoes {
 	/**
 	 * O que a API oferece além do que a etapa crua decide (`GET /hub/corretor/negociacoes/:id`). Hoje só
 	 * `CADASTRAR_SIMULACAO` (task 66), com a regra do `RegistrarSimulacao`. Ausente na API de antes da
-	 * task 66 e na leitura do Dono: nenhum botão a mais.
+	 * task 66 e na leitura do Gerente: nenhum botão a mais.
 	 */
 	acoes?: readonly string[]
 }
@@ -23,7 +23,8 @@ const ANTES_DO_CONTRATO: ReadonlySet<EtapaDaNegociacao> = new Set(['INICIADA', '
  * Os botões da B08 (fase 1E, decisão 13), pela etapa crua da negociação. Processo vivo esconde a
  * troca (`TROCA_COM_FINANCIAMENTO_VIVO`).
  *
- * "Documentação anexada" antes do contrato e sem processo; "Cliente aceitou a simulação" com o
+ * "Documentação anexada" antes do contrato e sem processo vivo (o crédito não aprovado recomeça por
+ * ela); "Cliente aceitou a simulação" com o
  * processo em `SIMULACAO`; "Registrar contrato assinado" com o processo em conformidade
  * (`CONFORME`), a etapa final. "Registrar entrega" com o contrato assinado (task 12 do backlog):
  * é o único passo comercial que sobrou (`PATCH /negociacoes/:id/etapa`). "Cadastrar simulação" (task
@@ -56,11 +57,21 @@ export function acoesDaNegociacao(leitura: LeituraParaAcoes): {
 	cadastrarSimulacao: boolean
 } {
 	const antes = ANTES_DO_CONTRATO.has(leitura.etapa)
+	/**
+	 * O crédito não aprovado (task 65) encerra o processo e fica no painel só para o corretor ler o
+	 * resultado: a troca volta a caber (`TROCA_COM_FINANCIAMENTO_VIVO` olha o processo vivo) — uma
+	 * unidade mais barata é a saída natural do crédito recusado ou condicionado —, e a sinalização
+	 * também (`SinalizarDocumentacaoAnexada` só recusa com um processo vivo): é por ela que um processo
+	 * novo nasce na mesma negociação (review da #185). O `CONFORME` também é encerrado, mas é o fim do
+	 * financiamento, e não um recomeço: conta como vivo aqui.
+	 */
+	const processoVivo =
+		leitura.financiamento !== null && leitura.financiamento.etapa !== 'CREDITO_NAO_APROVADO'
 	return {
-		trocar: !antes || leitura.financiamento !== null ? 'oculto' : 'ligado',
+		trocar: !antes || processoVivo ? 'oculto' : 'ligado',
 		cancelar: !antes ? 'oculto' : 'ligado',
 		avisarDesistencia: leitura.etapa === 'CONTRATO_ASSINADO',
-		sinalizarDocumentacao: antes && leitura.financiamento === null ? 'ligado' : 'oculto',
+		sinalizarDocumentacao: antes && !processoVivo ? 'ligado' : 'oculto',
 		aceitarSimulacao: leitura.financiamento?.etapa === 'SIMULACAO',
 		registrarContrato: antes && leitura.financiamento?.etapa === 'CONFORME',
 		registrarEntrega: leitura.etapa === 'CONTRATO_ASSINADO',

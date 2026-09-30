@@ -132,7 +132,7 @@
 			},
 			{
 				"node": "dpig6",
-				"label": "B08.3 · Avisar o Dono"
+				"label": "B08.3 · Avisar o Gerente"
 			},
 			{
 				"node": "zq3Jp",
@@ -305,7 +305,7 @@
 				"label": "G06.1 · O que falta construir"
 			}
 		],
-		"dono": [
+		"gerente": [
 			{
 				"node": "GdHgq",
 				"label": "D01 · Visão geral"
@@ -352,7 +352,7 @@
 			},
 			{
 				"node": "FZBr5",
-				"label": "D05 · Dono — cliente (A04) (aba Interesses, em construção)"
+				"label": "D05 · Gerente — cliente (A04) (aba Interesses, em construção)"
 			},
 			{
 				"node": "xU4S6",

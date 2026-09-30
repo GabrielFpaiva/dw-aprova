@@ -38,6 +38,18 @@ export async function limiteDeArquivoVigenteMb(executor: Executor = db): Promise
 	return linha?.tamanhoMaximoMb ?? LIMITE_DE_ARQUIVO_PADRAO_MB
 }
 
+/**
+ * O percentual da comissão que vale agora (task 70), sem container, como `prazosVigentes`: quem
+ * registra o contrato lê daqui na própria transação e grava o valor na negociação. Sem linha ou sem
+ * percentual definido, `null`.
+ */
+export async function comissaoPercentualVigente(executor: Executor = db): Promise<string | null> {
+	const [linha] = await executor
+		.select({ comissaoPercentual: regraOperacional.comissaoPercentual })
+		.from(regraOperacional)
+	return linha?.comissaoPercentual ?? null
+}
+
 /** A regra com o nome de quem alterou por último — o "Alterado por …" da tela. */
 export interface RegraLida {
 	regra: RegraOperacional
@@ -71,6 +83,7 @@ export class DrizzleRegrasOperacionais extends RegrasOperacionais {
 				clienteSemContatoDias: regraOperacional.clienteSemContatoDias,
 				acessoAposFimDias: regraOperacional.acessoAposFimDias,
 				tamanhoMaximoMb: regraOperacional.tamanhoMaximoMb,
+				comissaoPercentual: regraOperacional.comissaoPercentual,
 				atualizadaEm: regraOperacional.atualizadaEm,
 				atualizadaPor: regraOperacional.atualizadaPor,
 				atualizadaPorNome: usuario.nome,
@@ -79,11 +92,13 @@ export class DrizzleRegrasOperacionais extends RegrasOperacionais {
 			.leftJoin(usuario, eq(usuario.id, regraOperacional.atualizadaPor))
 		const [linha] = await (travar ? consulta.for('update', { of: regraOperacional }) : consulta)
 		if (!linha) return { regra: RegraOperacional.padrao(), atualizadaPorNome: null }
-		const { atualizadaPorNome, atualizadaEm, atualizadaPor, tamanhoMaximoMb, ...prazos } = linha
+		const { atualizadaPorNome, atualizadaEm, atualizadaPor, tamanhoMaximoMb, comissaoPercentual, ...prazos } =
+			linha
 		return {
 			regra: RegraOperacional.restaurar({
 				prazos,
 				limiteDeArquivoMb: tamanhoMaximoMb,
+				comissaoPercentual,
 				atualizadaEm,
 				atualizadaPor,
 			}),
@@ -95,6 +110,7 @@ export class DrizzleRegrasOperacionais extends RegrasOperacionais {
 		const valores = {
 			...regra.prazos,
 			tamanhoMaximoMb: regra.limiteDeArquivoMb,
+			comissaoPercentual: regra.comissaoPercentual,
 			atualizadaEm: regra.atualizadaEm ?? new Date(),
 			atualizadaPor: regra.atualizadaPor,
 		}

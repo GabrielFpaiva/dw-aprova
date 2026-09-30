@@ -29,7 +29,7 @@ async function montar(
 		if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
 		const caminho = new URL(req.url()).pathname
 		if (caminho === '/equipe/me')
-			return responder(route, 200, { id: 'dono-e2e', nome: 'Ana Lima', papel: 'DONO' })
+			return responder(route, 200, { id: 'gerente-e2e', nome: 'Ana Lima', papel: 'GERENTE' })
 		if (caminho === '/hub/dono/visao-geral') {
 			if (decidida && atrasoDaReleitura) await new Promise(r => setTimeout(r, atrasoDaReleitura))
 			return responder(route, 200, {

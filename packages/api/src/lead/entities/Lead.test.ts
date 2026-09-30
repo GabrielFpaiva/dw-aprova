@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { EstadoLead, OrigemDoLead } from '@lead/enums'
+import { EstadoLead, OrigemDoLead, TriagemDoLead } from '@lead/enums'
 import { BaseError } from '@shared/types/BaseError'
 import { Lead } from './Lead'
 
@@ -26,7 +26,7 @@ describe('Lead', () => {
 		})
 
 		it('guarda o cliente', () => {
-			expect(novoLead().clienteId.value).toBe(CLIENTE_ID)
+			expect(novoLead().clienteId?.value).toBe(CLIENTE_ID)
 		})
 
 		it('nasce sem rastro de liberação', () => {
@@ -199,4 +199,428 @@ describe('Lead', () => {
 			expect(lead.liberadoEm).toEqual(liberadoEm)
 		})
 	})
+	/**
+	 * Task 60: o lead é a porta de entrada de todo cliente, e grava de onde ele veio uma vez só (decisão 4
+	 * da supertask de 29/09). A `origem` é o canal; campanha, anúncio e link vêm da URL com UTM; o
+	 * corretor de origem é o do link ou quem cadastrou.
+	 */
+	describe('origem comercial', () => {
+		it('o lead do cadastro guarda o corretor de origem, sem campanha, anúncio nem link', () => {
+			const lead = Lead.create({ clienteId: CLIENTE_ID, corretorOrigemId: CORRETOR_ID })
+			expect(lead.corretorOrigemId?.value).toBe(CORRETOR_ID)
+			expect(lead.campanha).toBeNull()
+			expect(lead.anuncio).toBeNull()
+			expect(lead.link).toBeNull()
+			expect(lead.nome).toBeNull()
+			expect(lead.telefone).toBeNull()
+		})
+
+		it('sem corretor de origem, fica nulo', () => {
+			expect(novoLead().corretorOrigemId).toBeNull()
+		})
+
+		it('sobrevive às transições: nenhuma mexe na origem', () => {
+			const lead = Lead.capturar({
+				nome: 'Ana Souza',
+				telefone: '83999998888',
+				origem: OrigemDoLead.INSTAGRAM,
+				campanha: 'lancamento-jardins',
+				anuncio: 'video-01',
+				link: 'https://dwimoveisjp.com.br/quero?utm_source=instagram',
+				corretorOrigemId: CORRETOR_ID,
+			})
+			lead.registrarContato(EstadoLead.CONTATO_PENDENTE)
+			lead.encerrarSemPossibilidade()
+			expect(lead.origem).toBe(OrigemDoLead.INSTAGRAM)
+			expect(lead.campanha).toBe('lancamento-jardins')
+			expect(lead.anuncio).toBe('video-01')
+			expect(lead.link).toBe('https://dwimoveisjp.com.br/quero?utm_source=instagram')
+			expect(lead.corretorOrigemId?.value).toBe(CORRETOR_ID)
+		})
+	})
+
+	/** A página de captura (task 61) pede nome e WhatsApp: o lead nasce antes do CPF, sem cliente. */
+	describe('capturar', () => {
+		it('nasce em NOVO, sem cliente, com o contato sem os espaços das pontas', () => {
+			const lead = Lead.capturar({ nome: '  Ana Souza ', telefone: '83999998888' })
+			expect(lead.estado).toBe(EstadoLead.NOVO)
+			expect(lead.clienteId).toBeNull()
+			expect(lead.nome).toBe('Ana Souza')
+			expect(lead.telefone).toBe('83999998888')
+		})
+
+		it('campanha, anúncio e link em branco viram nulos', () => {
+			const lead = Lead.capturar({
+				nome: 'Ana Souza',
+				telefone: '83999998888',
+				campanha: '  ',
+				anuncio: '',
+				link: ' ',
+			})
+			expect(lead.campanha).toBeNull()
+			expect(lead.anuncio).toBeNull()
+			expect(lead.link).toBeNull()
+			expect(lead.origem).toBeNull()
+			expect(lead.corretorOrigemId).toBeNull()
+		})
+
+		it('recusa sem nome ou sem telefone: sem CPF, o contato é tudo o que o lead tem', () => {
+			const codigo = (fn: () => unknown) => {
+				try {
+					fn()
+				} catch (error) {
+					return (error as BaseError).code
+				}
+				return null
+			}
+			expect(codigo(() => Lead.capturar({ nome: '   ', telefone: '83999998888' }))).toBe(
+				'CONTATO_OBRIGATORIO',
+			)
+			expect(codigo(() => Lead.capturar({ nome: 'Ana Souza', telefone: '' }))).toBe('CONTATO_OBRIGATORIO')
+		})
+
+		it('volta do banco sem cliente', () => {
+			const lead = Lead.restore({
+				id: '5c0d7e1a-2b3f-4a6c-9d8e-7f1a2b3c4d5e',
+				clienteId: null,
+				estado: EstadoLead.NOVO,
+				motivoLiberacao: null,
+				liberadoPor: null,
+				liberadoEm: null,
+				nome: 'Ana Souza',
+				telefone: '83999998888',
+				campanha: 'lancamento-jardins',
+				corretorOrigemId: CORRETOR_ID,
+			})
+			expect(lead.clienteId).toBeNull()
+			expect(lead.nome).toBe('Ana Souza')
+			expect(lead.campanha).toBe('lancamento-jardins')
+			expect(lead.corretorOrigemId?.value).toBe(CORRETOR_ID)
+		})
+	})
+
+	describe('responsável da captura (task 63)', () => {
+		it('o lead da captura nasce sem responsável e o recebe no aceite', () => {
+			const lead = Lead.capturar({ nome: 'Ana', telefone: '83999998888' })
+			expect(lead.responsavelId).toBeNull()
+			lead.receberResponsavel(CORRETOR_ID)
+			expect(lead.responsavelId?.value).toBe(CORRETOR_ID)
+		})
+
+		it('o lead com cliente não tem responsável próprio: o dele é o do cliente', () => {
+			expect(() => novoLead().receberResponsavel(CORRETOR_ID)).toThrow(
+				expect.objectContaining({ code: 'RESPONSAVEL_E_DO_CLIENTE' }),
+			)
+		})
+
+		it('restaura o responsável gravado', () => {
+			const lead = Lead.restore({
+				id: '7e6d5c4b-3a29-4817-9f6e-5d4c3b2a1908',
+				clienteId: null,
+				estado: EstadoLead.NOVO,
+				motivoLiberacao: null,
+				liberadoPor: null,
+				liberadoEm: null,
+				nome: 'Ana',
+				telefone: '83999998888',
+				responsavelId: CORRETOR_ID,
+			})
+			expect(lead.responsavelId?.value).toBe(CORRETOR_ID)
+		})
+	})
 })
+
+describe('Lead · triagem (task 62)', () => {
+	const GERENTE_ID = '1d2c3b4a-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+	const CORRESPONDENTE_ID = '7e6d5c4b-3a2f-4e1d-9c0b-a1b2c3d4e5f6'
+
+	it('nasce sem triagem e sem delegação', () => {
+		const lead = novoLead()
+		expect(lead.triagem).toBeNull()
+		expect(lead.triagemDescricao).toBeNull()
+		expect(lead.triadaPor).toBeNull()
+		expect(lead.triadaEm).toBeNull()
+		expect(lead.triagemDelegadaA).toBeNull()
+		expect(lead.triagemDelegadaEm).toBeNull()
+	})
+
+	it('grava o resultado, quem triou e quando', () => {
+		const lead = novoLead()
+		const antes = Date.now()
+		lead.triar({
+			triagem: TriagemDoLead.NOME_LIMPAVEL,
+			descricao: '  dívida pequena  ',
+			usuarioId: GERENTE_ID,
+		})
+		expect(lead.triagem).toBe(TriagemDoLead.NOME_LIMPAVEL)
+		expect(lead.triagemDescricao).toBe('dívida pequena')
+		expect(lead.triadaPor?.value).toBe(GERENTE_ID)
+		expect(lead.triadaEm?.getTime()).toBeGreaterThanOrEqual(antes)
+	})
+
+	it('OUTRO exige a descrição', () => {
+		const lead = novoLead()
+		let codigo: string | undefined
+		try {
+			lead.triar({ triagem: TriagemDoLead.OUTRO, descricao: '   ', usuarioId: GERENTE_ID })
+		} catch (erro) {
+			codigo = (erro as BaseError).code
+		}
+		expect(codigo).toBe('DESCRICAO_OBRIGATORIA')
+		expect(lead.triagem).toBeNull()
+	})
+
+	it('triar de novo sobrescreve, e a descrição em branco vira nula', () => {
+		const lead = novoLead()
+		lead.triar({ triagem: TriagemDoLead.OUTRO, descricao: 'mora fora', usuarioId: GERENTE_ID })
+		lead.triar({ triagem: TriagemDoLead.NOME_LIMPO, descricao: '', usuarioId: CORRESPONDENTE_ID })
+		expect(lead.triagem).toBe(TriagemDoLead.NOME_LIMPO)
+		expect(lead.triagemDescricao).toBeNull()
+		expect(lead.triadaPor?.value).toBe(CORRESPONDENTE_ID)
+	})
+
+	it('não muda o estado do lead', () => {
+		const lead = em(EstadoLead.CONTATO_PENDENTE)
+		lead.triar({ triagem: TriagemDoLead.NOME_SUJO, usuarioId: GERENTE_ID })
+		expect(lead.estado).toBe(EstadoLead.CONTATO_PENDENTE)
+	})
+
+	it('delega a triagem a um correspondente', () => {
+		const lead = novoLead()
+		lead.delegarTriagem(CORRESPONDENTE_ID)
+		expect(lead.triagemDelegadaA?.value).toBe(CORRESPONDENTE_ID)
+		expect(lead.triagemDelegadaEm).toBeInstanceOf(Date)
+	})
+
+	it('delegar de novo troca o correspondente', () => {
+		const lead = novoLead()
+		const outro = '0f9e8d7c-6b5a-4c3d-8e2f-1a0b9c8d7e6f'
+		lead.delegarTriagem(CORRESPONDENTE_ID)
+		lead.delegarTriagem(outro)
+		expect(lead.triagemDelegadaA?.value).toBe(outro)
+	})
+
+	it('triar encerra a delegação', () => {
+		const lead = novoLead()
+		lead.delegarTriagem(CORRESPONDENTE_ID)
+		lead.triar({ triagem: TriagemDoLead.NOME_LIMPO, usuarioId: CORRESPONDENTE_ID })
+		expect(lead.triagemDelegadaA).toBeNull()
+		expect(lead.triagemDelegadaEm).toBeNull()
+	})
+
+	it('retomar encerra a delegação', () => {
+		const lead = novoLead()
+		lead.delegarTriagem(CORRESPONDENTE_ID)
+		lead.retomarTriagem()
+		expect(lead.triagemDelegadaA).toBeNull()
+		expect(lead.triagemDelegadaEm).toBeNull()
+	})
+
+	it('retomar sem delegação é recusado: não há o que retomar', () => {
+		const lead = novoLead()
+		let codigo: string | undefined
+		try {
+			lead.retomarTriagem()
+		} catch (erro) {
+			codigo = (erro as BaseError).code
+		}
+		expect(codigo).toBe('TRIAGEM_NAO_DELEGADA')
+	})
+
+	it('volta do banco com a triagem e a delegação', () => {
+		const em = new Date('2026-09-30T12:00:00Z')
+		const lead = Lead.restore({
+			id: '5c0d7e1a-2b3f-4a6c-9d8e-7f1a2b3c4d5e',
+			clienteId: CLIENTE_ID,
+			estado: EstadoLead.NOVO,
+			motivoLiberacao: null,
+			liberadoPor: null,
+			liberadoEm: null,
+			triagem: TriagemDoLead.CARTA_COM_OUTRO_CORRESPONDENTE,
+			triagemDescricao: 'carta da Caixa com outra imobiliária',
+			triadaPor: GERENTE_ID,
+			triadaEm: em,
+			triagemDelegadaA: CORRESPONDENTE_ID,
+			triagemDelegadaEm: em,
+		})
+		expect(lead.triagem).toBe(TriagemDoLead.CARTA_COM_OUTRO_CORRESPONDENTE)
+		expect(lead.triagemDescricao).toBe('carta da Caixa com outra imobiliária')
+		expect(lead.triadaPor?.value).toBe(GERENTE_ID)
+		expect(lead.triadaEm).toEqual(em)
+		expect(lead.triagemDelegadaA?.value).toBe(CORRESPONDENTE_ID)
+		expect(lead.triagemDelegadaEm).toEqual(em)
+	})
+})
+
+describe('Lead · vínculo da captura ao cliente (task 75)', () => {
+	const OUTRO_CLIENTE = '5d8e2a17-3c4b-4e69-9f10-2b7c6a1d8e35'
+	const CORRESPONDENTE_ID = '1c7f3e92-4a6b-4d18-8c25-9e0b2f7a6d41'
+	const capturado = (dados: { responsavelId?: string } = {}) => {
+		const lead = Lead.capturar({
+			nome: 'Maria da Captura',
+			telefone: '83998765432',
+			origem: OrigemDoLead.INSTAGRAM,
+			campanha: 'lancamento',
+			anuncio: 'video-1',
+			link: 'https://dw.com.br/contato?utm_source=instagram',
+			corretorOrigemId: CORRETOR_ID,
+		})
+		if (dados.responsavelId) lead.receberResponsavel(dados.responsavelId)
+		return lead
+	}
+	const codigo = (fn: () => unknown) => {
+		try {
+			fn()
+		} catch (erro) {
+			return (erro as BaseError<string>).code
+		}
+		return null
+	}
+
+	describe('vincularAoCliente', () => {
+		it('o lead da captura ganha o cliente e perde o responsável próprio, que passa ao cliente', () => {
+			const lead = capturado({ responsavelId: CORRETOR_ID })
+
+			lead.vincularAoCliente(CLIENTE_ID)
+
+			expect(lead.clienteId?.value).toBe(CLIENTE_ID)
+			expect(lead.responsavelId).toBeNull()
+			expect(lead.nome).toBe('Maria da Captura')
+			expect(lead.origem).toBe(OrigemDoLead.INSTAGRAM)
+		})
+
+		it('lead que já tem cliente não se vincula de novo', () => {
+			expect(codigo(() => novoLead().vincularAoCliente(OUTRO_CLIENTE))).toBe('LEAD_JA_VINCULADO')
+		})
+	})
+
+	describe('fundir', () => {
+		it('fica o lead do cliente, com a origem do mais antigo inteira e o contato da captura', () => {
+			const doCliente = Lead.create({ clienteId: CLIENTE_ID, corretorOrigemId: CORRESPONDENTE_ID })
+			const daCaptura = capturado()
+
+			const { lead } = Lead.fundir(doCliente, daCaptura, { capturaMaisAntiga: true })
+
+			expect(lead.id.value).toBe(doCliente.id.value)
+			expect(lead.clienteId?.value).toBe(CLIENTE_ID)
+			expect(lead.origem).toBe(OrigemDoLead.INSTAGRAM)
+			expect(lead.campanha).toBe('lancamento')
+			expect(lead.anuncio).toBe('video-1')
+			expect(lead.link).toBe('https://dw.com.br/contato?utm_source=instagram')
+			expect(lead.corretorOrigemId?.value).toBe(CORRETOR_ID)
+			expect(lead.nome).toBe('Maria da Captura')
+			expect(lead.telefone).toBe('83998765432')
+			expect(lead.responsavelId).toBeNull()
+		})
+
+		it('com o lead do cliente mais antigo, a origem dele fica inteira, sem misturar campos', () => {
+			const doCliente = Lead.create({
+				clienteId: CLIENTE_ID,
+				corretorOrigemId: CORRESPONDENTE_ID,
+				observacao: 'veio pelo plantão',
+			})
+
+			const { lead } = Lead.fundir(doCliente, capturado(), { capturaMaisAntiga: false })
+
+			expect(lead.corretorOrigemId?.value).toBe(CORRESPONDENTE_ID)
+			expect(lead.origem).toBeNull()
+			expect(lead.campanha).toBeNull()
+			expect(lead.link).toBeNull()
+			expect(lead.observacao).toBe('veio pelo plantão')
+		})
+
+		it('o estado é o mais adiantado do atendimento; o encerrado ou recuperado do cliente fica', () => {
+			const daCaptura = capturado()
+			daCaptura.registrarContato(EstadoLead.CONTATO_PENDENTE)
+			daCaptura.registrarContato(EstadoLead.CONTATO_REALIZADO)
+
+			const adiantado = Lead.fundir(em(EstadoLead.NOVO), daCaptura, { capturaMaisAntiga: true })
+			expect(adiantado.lead.estado).toBe(EstadoLead.CONTATO_REALIZADO)
+			expect(adiantado.estadoDaCaptura).toBe(true)
+
+			const atras = Lead.fundir(em(EstadoLead.EM_AVALIACAO), daCaptura, { capturaMaisAntiga: true })
+			expect(atras.lead.estado).toBe(EstadoLead.EM_AVALIACAO)
+			expect(atras.estadoDaCaptura).toBe(false)
+
+			const recuperado = novoLead()
+			recuperado.liberar({ motivo: 'nome limpo', usuarioId: CORRETOR_ID })
+			const fundido = Lead.fundir(recuperado, daCaptura, { capturaMaisAntiga: true })
+			expect(fundido.lead.estado).toBe(EstadoLead.RECUPERADO)
+			expect(fundido.lead.motivoLiberacao).toBe('nome limpo')
+			expect(fundido.estadoDaCaptura).toBe(false)
+		})
+
+		it('a triagem mais recente vale, e a delegação viva do cliente fica na frente da da captura', () => {
+			const doCliente = novoLead()
+			doCliente.triar({ triagem: TriagemDoLead.NOME_LIMPO, usuarioId: CORRETOR_ID })
+			const daCaptura = capturado()
+			daCaptura.delegarTriagem(CORRESPONDENTE_ID)
+			const depois = new Date((doCliente.triadaEm as Date).getTime() + 1000)
+			const restaurada = Lead.restore({
+				...propsDe(daCaptura),
+				triagem: TriagemDoLead.NOME_SUJO,
+				triagemDescricao: 'protesto',
+				triadaPor: CORRETOR_ID,
+				triadaEm: depois,
+			})
+
+			const { lead } = Lead.fundir(doCliente, restaurada, { capturaMaisAntiga: true })
+
+			expect(lead.triagem).toBe(TriagemDoLead.NOME_SUJO)
+			expect(lead.triagemDescricao).toBe('protesto')
+			expect(lead.triagemDelegadaA?.value).toBe(CORRESPONDENTE_ID)
+
+			const semTriagemNova = Lead.fundir(doCliente, capturado(), { capturaMaisAntiga: true })
+			expect(semTriagemNova.lead.triagem).toBe(TriagemDoLead.NOME_LIMPO)
+		})
+
+		it('só funde o lead da captura (sem cliente) no lead de um cliente', () => {
+			expect(codigo(() => Lead.fundir(novoLead(), novoLead(), { capturaMaisAntiga: true }))).toBe(
+				'LEAD_JA_VINCULADO',
+			)
+			expect(codigo(() => Lead.fundir(capturado(), capturado(), { capturaMaisAntiga: true }))).toBe(
+				'LEAD_JA_VINCULADO',
+			)
+		})
+	})
+
+	describe('corrigirContato (pedido do titular)', () => {
+		it('corrige o nome e o WhatsApp da captura e diz o que mudou de fato', () => {
+			const lead = capturado()
+			expect(lead.corrigirContato({ nome: 'Maria da Silva', telefone: '83998765432' })).toEqual(['nome'])
+			expect(lead.nome).toBe('Maria da Silva')
+			expect(lead.corrigirContato({ telefone: '83912345678' })).toEqual(['telefone'])
+			expect(lead.telefone).toBe('83912345678')
+		})
+
+		it('o lead com cliente se corrige no cadastro do cliente, não aqui', () => {
+			expect(codigo(() => novoLead().corrigirContato({ nome: 'Outro' }))).toBe('LEAD_JA_VINCULADO')
+		})
+	})
+})
+
+function propsDe(lead: Lead) {
+	return {
+		id: lead.id.value,
+		clienteId: lead.clienteId?.value ?? null,
+		estado: lead.estado,
+		motivoLiberacao: lead.motivoLiberacao,
+		liberadoPor: lead.liberadoPor?.value ?? null,
+		liberadoEm: lead.liberadoEm,
+		origem: lead.origem,
+		campanha: lead.campanha,
+		anuncio: lead.anuncio,
+		link: lead.link,
+		corretorOrigemId: lead.corretorOrigemId?.value ?? null,
+		observacao: lead.observacao,
+		nome: lead.nome,
+		telefone: lead.telefone,
+		responsavelId: lead.responsavelId?.value ?? null,
+		triagem: lead.triagem,
+		triagemDescricao: lead.triagemDescricao,
+		triadaPor: lead.triadaPor?.value ?? null,
+		triadaEm: lead.triadaEm,
+		triagemDelegadaA: lead.triagemDelegadaA?.value ?? null,
+		triagemDelegadaEm: lead.triagemDelegadaEm,
+	}
+}

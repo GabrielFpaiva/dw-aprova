@@ -22,6 +22,7 @@ const toEntity = (row: Row): PedidoDoTitular =>
 	PedidoDoTitular.restore({
 		id: row.id,
 		clienteId: row.clienteId,
+		leadId: row.leadId,
 		tipo: row.tipo as TipoPedido,
 		estado: row.estado as EstadoPedido,
 		canal: row.canal as CanalPedido,
@@ -68,7 +69,8 @@ export class DrizzlePedidoDoTitularRepository extends PedidoDoTitularRepository 
 	async save(pedido: PedidoDoTitular, tx?: Transaction): Promise<void> {
 		if (!tx) return db.transaction(t => this.save(pedido, t))
 
-		const { id, clienteId, tipo, canal, descricao, recebidoEm, registradoPor, copia, ...mutaveis } =
+		/** O titular entra só no insert: quem o muda é o vínculo do lead ao cliente (`passarDoLeadAoCliente`). */
+		const { id, clienteId, leadId, tipo, canal, descricao, recebidoEm, registradoPor, copia, ...mutaveis } =
 			pedido.props()
 		const valores = {
 			...mutaveis,
@@ -80,7 +82,7 @@ export class DrizzlePedidoDoTitularRepository extends PedidoDoTitularRepository 
 		}
 		await tx
 			.insert(pedidoTitular)
-			.values({ id, clienteId, tipo, canal, descricao, recebidoEm, registradoPor, ...valores })
+			.values({ id, clienteId, leadId, tipo, canal, descricao, recebidoEm, registradoPor, ...valores })
 			.onConflictDoUpdate({ target: pedidoTitular.id, set: valores })
 
 		if (pedido.eventosNovos.length > 0) {
@@ -89,6 +91,30 @@ export class DrizzlePedidoDoTitularRepository extends PedidoDoTitularRepository 
 				.values(pedido.eventosNovos.map(evento => ({ ...evento, pedidoId: id })))
 		}
 		pedido.marcarEventosGravados()
+	}
+
+	override async travarDoLead(leadId: string, tx: Transaction): Promise<void> {
+		await tx
+			.select({ id: pedidoTitular.id })
+			.from(pedidoTitular)
+			.where(eq(pedidoTitular.leadId, leadId))
+			.orderBy(asc(pedidoTitular.id))
+			.for('update')
+	}
+
+	/**
+	 * Um `UPDATE` só, sem ler os pedidos: quem vincula já travou o lead, e um pedido novo do lead (que toma
+	 * `KEY SHARE` nele pela FK) espera o vínculo terminar — e então o `RegistrarPedido` o acha com cliente.
+	 * Um pedido travado por uma ação em curso (`carregarPedido`) é esperado aqui: nenhuma ação sobre o pedido
+	 * trava o lead, então não há ciclo.
+	 */
+	async passarDoLeadAoCliente(leadId: string, clienteId: string, tx?: Transaction): Promise<string[]> {
+		const linhas = await (tx ?? db)
+			.update(pedidoTitular)
+			.set({ clienteId, leadId: null, updatedAt: new Date() })
+			.where(eq(pedidoTitular.leadId, leadId))
+			.returning({ id: pedidoTitular.id })
+		return linhas.map(l => l.id)
 	}
 
 	async eventos(pedidoId: string, tx?: Transaction): Promise<EventoGravado[]> {

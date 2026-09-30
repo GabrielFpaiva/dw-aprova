@@ -11,6 +11,7 @@ import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
 import { UnidadeRepository } from '@estoque/repositories'
 import { ETAPAS_ENCERRADAS_PROCESSO, EtapaProcesso } from '@financiamento/enums'
 import { INSTANCE_REGISTRY as FINANCIAMENTO_REGISTRY } from '@financiamento/registry'
+import { INSTANCE_REGISTRY as FOLLOWUP_REGISTRY } from '@followup/registry'
 import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY as HUB_REGISTRY } from '@hub/registry'
 import {
@@ -73,7 +74,7 @@ import type { InjectionToken } from 'tsyringe-neo'
  * teste afirma é a coerência **entre** eles, que nenhum teste de agregado enxerga sozinho.
  * Tudo contra o Postgres, porque três dos cinco só existem na consulta.
  */
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const correspondente = {
 	usuario: { id: CORRESPONDENTE_ID, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
@@ -110,8 +111,8 @@ describe('casos-limite que o wireframe expôs', () => {
 	/** A fila de leads é a do corretor (B02): a do admin (A02) saiu com ele, e a régua é a mesma. */
 	const fila = (input: object = {}) => bed.resolve<LeadsDoCorretor>(LeadsDoCorretor).execute(input, corretor)
 	const carteira = (input: object = {}) =>
-		bed.resolve<CarteiraDeClientes>(CarteiraDeClientes).execute(input, dono)
-	const detalhe = (id: string) => bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id }, dono)
+		bed.resolve<CarteiraDeClientes>(CarteiraDeClientes).execute(input, gerente)
+	const detalhe = (id: string) => bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id }, gerente)
 	const processos = (input: object = {}) =>
 		bed.resolve<FilaDeProcessos>(FilaDeProcessos).execute(input, correspondente)
 
@@ -127,6 +128,7 @@ describe('casos-limite que o wireframe expôs', () => {
 				ESTOQUE_REGISTRY,
 				EQUIPE_REGISTRY,
 				FINANCIAMENTO_REGISTRY,
+				FOLLOWUP_REGISTRY,
 				SOLICITACAO_REGISTRY,
 				CONCESSOES_DE_ACESSO_REGISTRY,
 				CONDUCAO_REGISTRY,
@@ -411,9 +413,8 @@ describe('casos-limite que o wireframe expôs', () => {
 
 		it('toda etapa viva do processo tem aba no financiamento', () => {
 			const vivas = Object.values(EtapaProcesso).filter(etapa => !ETAPAS_ENCERRADAS_PROCESSO.has(etapa))
-			expect([...Object.values(ABAS_DE_FINANCIAMENTO)].sort()).toEqual(
-				vivas.map(String).sort() as (typeof ABAS_DE_FINANCIAMENTO)[keyof typeof ABAS_DE_FINANCIAMENTO][],
-			)
+			// Cada etapa viva em uma aba só (a "Simulação" junta o crédito aprovado e a simulação, task 65).
+			expect(Object.values(ABAS_DE_FINANCIAMENTO).flat().map(String).sort()).toEqual(vivas.map(String).sort())
 		})
 
 		it('a fila de leads: com um lead em cada estado, a soma das abas é o total', async () => {

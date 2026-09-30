@@ -91,6 +91,25 @@ describe('LiberarContinuacao', () => {
 		expect(estado).toBe(EstadoLead.RECUPERADO)
 	})
 
+	/** Task 63: o lead da captura aceito entra na carteira do responsável, mas não tem jornada a destravar. */
+	it('o lead da captura do responsável não tem o que liberar; o de outro nem existe para ele', async () => {
+		const meu = Lead.capturar({ nome: 'Ana', telefone: '83999998888' })
+		await leads.capturar(meu)
+		meu.receberResponsavel(CORRETOR_ID)
+		await leads.gravarResponsavel(meu)
+		const semResponsavel = Lead.capturar({ nome: 'Bia', telefone: '83988887777' })
+		await leads.capturar(semResponsavel)
+
+		const codigo = async (id: string) =>
+			(
+				(await tryCatchAsync(() => liberar.execute({ id, motivo: MOTIVO }, como(Papel.CORRETOR))))
+					.error as BaseError
+			).code
+		expect(await codigo(meu.id.value)).toBe('NADA_A_LIBERAR')
+		expect(await codigo(semResponsavel.id.value)).toBe('LEAD_NAO_ENCONTRADO')
+		expect((await leads.findByIdNoEscopo(meu.id.value))?.estado).toBe(EstadoLead.NOVO)
+	})
+
 	it('destrava a jornada, que é o ponto da liberação', async () => {
 		await liberar.execute({ id: leadId, motivo: MOTIVO }, como(Papel.CORRETOR))
 
@@ -168,40 +187,31 @@ describe('LiberarContinuacao', () => {
 	})
 
 	/**
-	 * Liberar sem jornada não tem metade certa: o lead iria para `RECUPERADO`, que é terminal,
-	 * e o cliente ficaria travado sem ninguém poder liberá-lo de novo. Falhar desfaz tudo.
+	 * Review da #183. Desde a task 60 todo cliente nasce com lead (o do app, sem jornada: nenhuma rota a cria
+	 * mais; o do Hub nunca teve), e o lead vivo não segura mais a negociação. Sem jornada não há o que
+	 * liberar: antes, o do app caía num 409 que mandava avisar o Gerente, e o do Hub ia a `RECUPERADO`
+	 * (terminal) sem destravar nada. A resposta é de negócio, e nada é gravado. A B02 não oferece o botão.
 	 */
-	it('recusa liberar lead cujo cliente não tem jornada, e nada é gravado', async () => {
-		const semJornada = Cliente.create({ cpf: CPF_B, corretorId: CORRETOR_ID })
-		await clientes.save(semJornada)
-		const lead = Lead.create({ clienteId: semJornada.id.value })
-		await leads.save(lead)
+	for (const origem of ['APP', 'HUB'] as const) {
+		it(`recusa liberar lead do cliente ${origem} sem jornada: não há o que liberar, e nada é gravado`, async () => {
+			const semJornada = Cliente.create({ cpf: CPF_B, corretorId: CORRETOR_ID, origem })
+			await clientes.save(semJornada)
+			const lead = Lead.create({ clienteId: semJornada.id.value })
+			await leads.save(lead)
 
-		const { error } = await tryCatchAsync(() =>
-			liberar.execute({ id: lead.id.value, motivo: MOTIVO }, como(Papel.CORRETOR)),
-		)
+			const { error } = await tryCatchAsync(() =>
+				liberar.execute({ id: lead.id.value, motivo: MOTIVO }, como(Papel.CORRETOR)),
+			)
 
-		expect((error as BaseError).code).toBe('JORNADA_NAO_ENCONTRADA')
-
-		const relido = await leads.findByIdNoEscopo(lead.id.value)
-		expect(relido?.estado).toBe(EstadoLead.NOVO)
-		expect(relido?.motivoLiberacao).toBeNull()
-		expect(relido?.liberadoPor).toBeNull()
-		expect(relido?.liberadoEm).toBeNull()
-	})
-
-	/** Cliente do cadastro manual (A14) não tem jornada para destravar: recuperar é só o lead. */
-	it('libera o lead de quem foi cadastrado no Hub, sem jornada para destravar', async () => {
-		const manual = Cliente.create({ cpf: CPF_B, corretorId: CORRETOR_ID, origem: 'HUB' })
-		await clientes.save(manual)
-		const lead = Lead.create({ clienteId: manual.id.value })
-		await leads.save(lead)
-
-		await liberar.execute({ id: lead.id.value, motivo: MOTIVO }, como(Papel.CORRETOR))
-
-		expect((await leads.findByIdNoEscopo(lead.id.value))?.estado).toBe(EstadoLead.RECUPERADO)
-		expect(await jornadas.findByClienteId(manual.id.value)).toBeNull()
-	})
+			expect((error as BaseError).code).toBe('NADA_A_LIBERAR')
+			const relido = await leads.findByIdNoEscopo(lead.id.value)
+			expect(relido?.estado).toBe(EstadoLead.NOVO)
+			expect(relido?.motivoLiberacao).toBeNull()
+			expect(relido?.liberadoPor).toBeNull()
+			expect(relido?.liberadoEm).toBeNull()
+			expect(await eventosDe('liberar_continuacao')).toHaveLength(0)
+		})
+	}
 
 	/**
 	 * Task 58: o Serasa saiu do fluxo. A jornada que ficou em `CPF_INFORMADO` antes disso não espera

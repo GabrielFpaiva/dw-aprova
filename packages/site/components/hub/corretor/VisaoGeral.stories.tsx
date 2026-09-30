@@ -180,7 +180,7 @@ export const NovoLeadCpfDeOutraCarteira = {
 			<VisaoGeralCorretor {...(Padrao.args as VisaoGeralCorretorProps)} />
 			<DialogoDeNovoLead
 				valores={LEAD}
-				erros={{ cpf: 'CPF já cadastrado fora da sua carteira. Fale com o Dono.' }}
+				erros={{ cpf: 'CPF já cadastrado fora da sua carteira. Fale com o Gerente.' }}
 			/>
 		</>
 	),

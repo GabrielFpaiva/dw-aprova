@@ -20,7 +20,7 @@ function json(page: Page, caminho: string | RegExp, corpo: unknown) {
 	)
 }
 
-async function entrar(page: Page, papel: 'DONO' | 'CORRETOR') {
+async function entrar(page: Page, papel: 'GERENTE' | 'CORRETOR') {
 	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
 	await json(page, '**/equipe/me', { id: 'e2e', nome: 'Ana Lima', papel })
 	// a raiz do Hub de cada papel: vazia, só para o login terminar numa tela carregada
@@ -126,7 +126,7 @@ test.describe('Corretor no estoque', () => {
 			'Desbloquear',
 		])
 			await expect(page.getByRole('button', { name: rotulo, exact: true })).toHaveCount(0)
-		// o nome da unidade leva à edição, que é só do Dono
+		// o nome da unidade leva à edição, que é só do Gerente
 		await expect(page.getByRole('button', { name: 'T2 · 704' })).toHaveCount(0)
 		await expect(page.getByRole('link', { name: 'T2 · 704' })).toHaveCount(0)
 	})
@@ -149,7 +149,7 @@ test.describe('Corretor no estoque', () => {
 
 test.describe('Linha clicável da Tabela', () => {
 	test('no Grupo A, clicar no espaço vazio da linha abre o registro', async ({ page }) => {
-		await entrar(page, 'DONO')
+		await entrar(page, 'GERENTE')
 		await json(page, /\/hub\/admin\/clientes(\?.*)?$/, {
 			contagem: { TODOS: 1, EM_NEGOCIACAO: 0, FINANCIAMENTO: 0, CONTRATO_ASSINADO: 0, SEM_NEGOCIACAO: 1 },
 			clientes: [
@@ -181,7 +181,7 @@ test.describe('Linha clicável da Tabela', () => {
 	})
 
 	test('no Grupo A, Tab chega ao link da linha e Enter abre', async ({ page }) => {
-		await entrar(page, 'DONO')
+		await entrar(page, 'GERENTE')
 		await json(page, /\/hub\/admin\/clientes(\?.*)?$/, {
 			contagem: { TODOS: 1, EM_NEGOCIACAO: 0, FINANCIAMENTO: 0, CONTRATO_ASSINADO: 0, SEM_NEGOCIACAO: 1 },
 			clientes: [
@@ -206,7 +206,7 @@ test.describe('Linha clicável da Tabela', () => {
 	})
 
 	test('no Grupo B, a linha não promete clique nem navega', async ({ page }) => {
-		await entrar(page, 'DONO')
+		await entrar(page, 'GERENTE')
 		await json(page, /\/hub\/admin\/equipe(\?.*)?$/, EQUIPE)
 
 		await page.goto('/dwhub/equipe')
@@ -221,7 +221,7 @@ test.describe('Linha clicável da Tabela', () => {
 
 	/** Era uma âncora `#convidar` para lugar nenhum; desde a #101 abre o convite (D03.3). */
 	test('"Convidar usuário" do painel abre o diálogo de convite', async ({ page }) => {
-		await entrar(page, 'DONO')
+		await entrar(page, 'GERENTE')
 		await json(page, /\/hub\/admin\/equipe(\?.*)?$/, EQUIPE)
 
 		await page.goto('/dwhub/equipe')
@@ -233,5 +233,52 @@ test.describe('Linha clicável da Tabela', () => {
 
 		await expect(page.getByRole('dialog', { name: 'Convidar usuário' })).toBeVisible()
 		await expect(page).toHaveURL(/\/dwhub\/equipe$/)
+	})
+
+	/** Task 64: o convite de corretor pede CRECI, WhatsApp e CPF, e manda os três sem máscara. */
+	test('o convite de corretor pede CRECI, WhatsApp e CPF e os manda à API', async ({ page }) => {
+		await entrar(page, 'GERENTE')
+		await json(page, /\/hub\/admin\/equipe(\?.*)?$/, EQUIPE)
+		let corpo: unknown = null
+		await page.route('**/equipe/convites', route => {
+			corpo = route.request().postDataJSON()
+			return route.fulfill({
+				status: 201,
+				contentType: 'application/json',
+				body: JSON.stringify({ id: 'c1', token: 't', expiraEm: new Date().toISOString() }),
+			})
+		})
+
+		await page.goto('/dwhub/equipe')
+		await page
+			.getByRole('region', { name: 'Pessoas' })
+			.getByRole('button', { name: 'Convidar usuário' })
+			.click()
+		const dialogo = page.getByRole('dialog', { name: 'Convidar usuário' })
+		await dialogo.getByLabel('Nome').fill('Ana Souza')
+		await dialogo.getByLabel('E-mail').fill('ana.souza@dwimoveisjp.com.br')
+		await expect(dialogo.getByLabel('CRECI')).toHaveCount(0)
+		await dialogo.getByLabel('Perfil').selectOption('CORRETOR')
+		const enviar = dialogo.getByRole('button', { name: 'Enviar convite' })
+		await expect(enviar).toBeDisabled()
+
+		await dialogo.getByLabel('CRECI').fill('creci-pb 12345-f')
+		await dialogo.getByLabel('WhatsApp').fill('83999124477')
+		await dialogo.getByLabel('CPF').fill('52998224726')
+		await expect(dialogo.getByText('CPF inválido. Confira os números.')).toBeVisible()
+		await expect(enviar).toBeDisabled()
+		await dialogo.getByLabel('CPF').fill('52998224725')
+		await expect(dialogo.getByLabel('WhatsApp')).toHaveValue('(83) 9 9912-4477')
+		await enviar.click()
+
+		await expect(dialogo).toBeHidden()
+		expect(corpo).toEqual({
+			nome: 'Ana Souza',
+			email: 'ana.souza@dwimoveisjp.com.br',
+			papel: 'CORRETOR',
+			creci: 'CRECI-PB 12345-F',
+			whatsapp: '83999124477',
+			cpf: '52998224725',
+		})
 	})
 })

@@ -8,7 +8,7 @@ describe('hub · texto do erro das ações da negociação', () => {
 			'O financiamento começa quando o corretor sinaliza a documentação anexada.',
 		)
 		expect(mensagemDoErro(new ErroDaApi(409, 'SEM_CORRESPONDENTE_DISPONIVEL'))).toBe(
-			'Nenhum correspondente está disponível agora. A documentação continua anexada e nada foi alterado. Tente de novo mais tarde ou avise o Dono.',
+			'Nenhum correspondente está disponível agora. A documentação continua anexada e nada foi alterado. Tente de novo mais tarde ou avise o Gerente.',
 		)
 		expect(mensagemDoErro(new ErroDaApi(409, 'DOCUMENTACAO_INCOMPLETA'))).toBe(
 			'Ainda faltam documentos da primeira leva. Veja o que falta em Documentos do cliente.',
@@ -79,6 +79,13 @@ describe('hub · códigos das ações que não podem cair no genérico', () => {
 		})
 	}
 
+	/** Review da #188: a unidade de R$ 0 não assina contrato (a API responde 422 VENDA_INVALIDA). */
+	it('o contrato numa unidade de valor inválido pede o Gerente', () => {
+		expect(mensagemDoErro(new ErroDaApi(422, 'VENDA_INVALIDA'))).toBe(
+			'O valor da unidade é inválido. Peça ao Gerente para corrigir o valor da unidade e registre o contrato de novo.',
+		)
+	})
+
 	it('o motivo em branco pede o motivo', () => {
 		expect(mensagemDoErro(new ErroDaApi(422, 'MOTIVO_OBRIGATORIO'))).toBe('Escreva o motivo.')
 	})
@@ -103,15 +110,15 @@ describe('hub · erros da entrega do imóvel (task 12 do backlog)', () => {
 			'A negociação mudou de etapa. Atualize a página.',
 		)
 	})
-	it('a unidade fora de reserva não deixa entregar, e o Dono precisa saber', () => {
+	it('a unidade fora de reserva não deixa entregar, e o Gerente precisa saber', () => {
 		expect(mensagemDoErroDaEntrega(new ErroDaApi(409, 'TRANSICAO_DE_UNIDADE_INVALIDA'))).toBe(
-			'A unidade desta negociação não está reservada, e a entrega não pode ser registrada. Avise o Dono.',
+			'A unidade desta negociação não está reservada, e a entrega não pode ser registrada. Avise o Gerente.',
 		)
 	})
 	/** O "Escolha outra" do mapa comum pede um seletor que o diálogo da entrega não tem (revisar-pr, seção 4). */
 	it('a unidade que sumiu ou mudou por baixo não manda escolher outra', () => {
 		expect(mensagemDoErroDaEntrega(new ErroDaApi(409, 'UNIDADE_INDISPONIVEL'))).toBe(
-			'A unidade desta negociação não está reservada, e a entrega não pode ser registrada. Avise o Dono.',
+			'A unidade desta negociação não está reservada, e a entrega não pode ser registrada. Avise o Gerente.',
 		)
 	})
 	it('o resto é o mapa comum', () => {
@@ -120,8 +127,8 @@ describe('hub · erros da entrega do imóvel (task 12 do backlog)', () => {
 		)
 	})
 	/**
-	 * O mapa é de todas as ações: o cancelamento do Dono e as decisões de pedido também respondem
-	 * `TRANSICAO_DE_UNIDADE_INVALIDA`, e não podem falar de entrega (nem mandar o Dono avisar o Dono).
+	 * O mapa é de todas as ações: o cancelamento do Gerente e as decisões de pedido também respondem
+	 * `TRANSICAO_DE_UNIDADE_INVALIDA`, e não podem falar de entrega (nem mandar o Gerente avisar o Gerente).
 	 */
 	it('fora da entrega, o erro da unidade não fala de entrega', () => {
 		expect(mensagemDoErro(new ErroDaApi(409, 'TRANSICAO_DE_UNIDADE_INVALIDA'))).not.toContain('entrega')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { TipoRenda } from '@cliente/enums'
+import { EstadoCivil, TipoRenda } from '@cliente/enums'
 import { RendaDeclarada } from '@cliente/objects'
 import { BaseError } from '@shared/types/BaseError'
 import { Cliente } from './Cliente'
@@ -127,5 +127,33 @@ describe('renda declarada', () => {
 			Cliente.restore({ ...base, renda: { tipo: TipoRenda.FORMAL_E_INFORMAL, valorMensalCentavos: 1 } }).renda
 				?.tipo,
 		).toBe(TipoRenda.FORMAL_E_INFORMAL)
+	})
+})
+
+describe('estado civil declarado', () => {
+	it('nasce sem estado civil', () => {
+		const c = Cliente.create({ cpf: CPF_VALIDO })
+		expect(c.estadoCivil).toBeNull()
+		expect(c.props().estadoCivil).toBeNull()
+	})
+
+	it('declara e devolve de e para, também na troca', () => {
+		const c = Cliente.create({ cpf: CPF_VALIDO })
+		expect(c.declararEstadoCivil(EstadoCivil.SOLTEIRO)).toEqual({ de: null, para: EstadoCivil.SOLTEIRO })
+		expect(c.declararEstadoCivil(EstadoCivil.CASADO)).toEqual({
+			de: EstadoCivil.SOLTEIRO,
+			para: EstadoCivil.CASADO,
+		})
+		expect(c.estadoCivil).toBe(EstadoCivil.CASADO)
+		expect(c.props().estadoCivil).toBe(EstadoCivil.CASADO)
+	})
+
+	it('restaura com e sem estado civil, e sem o campo (cliente de antes da task 57)', () => {
+		const { estadoCivil: _, ...base } = Cliente.create({ cpf: CPF_VALIDO }).props()
+		expect(Cliente.restore(base).estadoCivil).toBeNull()
+		expect(Cliente.restore({ ...base, estadoCivil: null }).estadoCivil).toBeNull()
+		expect(Cliente.restore({ ...base, estadoCivil: EstadoCivil.UNIAO_ESTAVEL }).estadoCivil).toBe(
+			EstadoCivil.UNIAO_ESTAVEL,
+		)
 	})
 })

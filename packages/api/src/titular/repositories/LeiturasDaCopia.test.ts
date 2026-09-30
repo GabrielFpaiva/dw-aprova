@@ -9,18 +9,22 @@ import {
 	dispositivo,
 	eventoDocumento,
 	eventoPedidoTitular,
+	followUp,
 	jornada,
+	negociacao as negociacaoTabela,
 } from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
+	criarAnotacao,
 	criarCliente,
 	criarDocumento,
 	criarEmpreendimento,
 	criarEvento,
 	criarInteresse,
 	criarLead,
+	criarLeadDaCaptura,
 	criarNegociacao,
 	criarPedidoTitular,
 	criarProcesso,
@@ -39,6 +43,8 @@ import {
 import { eq, sql } from 'drizzle-orm'
 import { DrizzleLeiturasDaCopia } from './DrizzleLeiturasDaCopia'
 
+const doCliente = (id: string) => ({ tipo: 'CLIENTE' as const, id })
+
 async function titularCompleto(marca: string) {
 	const cliente = await criarCliente({
 		nome: `Titular ${marca}`,
@@ -50,7 +56,10 @@ async function titularCompleto(marca: string) {
 	await criarLead({ clienteId: cliente.id, estado: 'NOVO' })
 	// o que o "Novo lead" guarda (task 18) também é dado do titular
 	await db.execute(
-		sql`update lead set origem = 'INDICACAO', observacao = ${`indicada por ${marca}`} where cliente_id = ${cliente.id}`,
+		sql`update lead set origem = 'INDICACAO', observacao = ${`indicada por ${marca}`},
+			campanha = ${`campanha-${marca}`}, anuncio = 'video-01', link = ${`https://dw.com/?c=${marca}`},
+			triagem = 'OUTRO', triagem_descricao = ${`triagem de ${marca}`}, triada_por = ${CORRETOR_ID}, triada_em = now()
+			where cliente_id = ${cliente.id}`,
 	)
 	const unidade = await criarUnidade((await criarEmpreendimento({ nome: `Residencial ${marca}` })).id)
 	const interesse = await criarInteresse({
@@ -71,6 +80,14 @@ async function titularCompleto(marca: string) {
 		corretorId: CORRETOR_ID,
 		correspondenteId: CORRESPONDENTE_ID,
 		interesseId: interesse.id,
+	})
+	// A etapa personalizada da linha do tempo (task 67) é texto livre sobre o titular: entra na cópia.
+	await criarAnotacao({
+		negociacaoId: negociacao.id,
+		autorId: CORRESPONDENTE_ID,
+		autorPapel: 'CORRESPONDENTE',
+		texto: `cartório com ${marca}`,
+		em: new Date('2026-09-09T12:00:00Z'),
 	})
 	const processo = await criarProcesso({
 		negociacaoId: negociacao.id,
@@ -129,7 +146,7 @@ async function titularCompleto(marca: string) {
 	// A renda é do cliente desde a spec 2026-09-28; a cópia a mostra junto da jornada.
 	await db
 		.update(clienteTable)
-		.set({ rendaTipo: 'FORMAL_E_INFORMAL', rendaValorCentavos: 480000 })
+		.set({ rendaTipo: 'FORMAL_E_INFORMAL', rendaValorCentavos: 480000, estadoCivil: 'UNIAO_ESTAVEL' })
 		.where(eq(clienteTable.id, cliente.id))
 	await db.insert(acessoDocumento).values({
 		id: randomUUID(),
@@ -178,7 +195,7 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 
 	it('traz todas as seções do titular', async () => {
 		const id = await titularCompleto('ana')
-		const dados = await leituras.dadosDoTitular(id)
+		const dados = await leituras.dadosDoTitular(doCliente(id))
 
 		expect(dados?.cadastro).toMatchObject({
 			nome: 'Titular ana',
@@ -186,12 +203,25 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 			endereco: 'Rua ana, 1',
 		})
 		expect(dados?.lead).toHaveLength(1)
-		expect(dados?.lead[0]).toMatchObject({ origem: 'INDICACAO', observacao: 'indicada por ana' })
+		expect(dados?.lead[0]).toMatchObject({
+			origem: 'INDICACAO',
+			observacao: 'indicada por ana',
+			// a origem comercial da task 60 também é dado do titular
+			campanha: 'campanha-ana',
+			anuncio: 'video-01',
+			link: 'https://dw.com/?c=ana',
+			// a triagem da task 62 (o que se apurou do nome) é dado do titular
+			triagem: 'OUTRO',
+			triagemDescricao: 'triagem de ana',
+		})
 		expect(dados?.interesses[0]?.observacao).toBe('interesse de ana')
 		expect(dados?.visitas[0]?.local).toBe('stand ana')
 		expect(dados?.negociacoes[0]).toMatchObject({
 			corretor: 'Corretor de Teste',
 			correspondente: 'Correspondente de Teste',
+			anotacoes: [
+				{ texto: 'cartório com ana', autor: 'Correspondente de Teste', em: new Date('2026-09-09T12:00:00Z') },
+			],
 		})
 		expect(dados?.financiamento[0]?.protocolo).toBe('ana')
 		expect(dados?.financiamento[0]?.simulacoes).toEqual([
@@ -224,6 +254,8 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 		expect(dados?.jornada.map(j => j.estado)).toEqual(['ETAPA_ANA'])
 		// A renda é do cliente (spec 2026-09-28) e é dado pessoal: sai no cadastro, com o valor.
 		expect(dados?.cadastro).toMatchObject({ renda: 'FORMAL_E_INFORMAL', rendaValorCentavos: 480000 })
+		// O estado civil declarado (task 57) também é dado pessoal do cadastro.
+		expect(dados?.cadastro.estadoCivil).toBe('UNIAO_ESTAVEL')
 		expect(dados?.consultasDeCredito).toEqual([
 			{ em: new Date('2026-09-05T12:00:00Z'), resultado: 'LIBERADO', quem: 'Corretor de Teste' },
 		])
@@ -234,7 +266,7 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 	})
 
 	it('o zip leva só os arquivos que existem no storage', async () => {
-		const dados = await leituras.dadosDoTitular(await titularCompleto('ana'))
+		const dados = await leituras.dadosDoTitular(doCliente(await titularCompleto('ana')))
 		expect(dados?.arquivos.map(a => a.nomeArquivo)).toEqual(['rg-ana.pdf'])
 		expect(dados?.arquivos[0]?.chave).toMatch(/^documento\/[0-9a-f-]{36}$/)
 	})
@@ -243,7 +275,7 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 		const ana = await titularCompleto('ana')
 		await titularCompleto('bruno')
 
-		const texto = JSON.stringify(await leituras.dadosDoTitular(ana))
+		const texto = JSON.stringify(await leituras.dadosDoTitular(doCliente(ana)))
 		expect(texto).not.toContain('bruno')
 		expect(texto).not.toContain('BRUNO')
 		expect(texto).not.toContain('BLOQUEADO')
@@ -253,9 +285,254 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 
 	it('seção vazia é lista vazia, e cliente que não existe é null', async () => {
 		const sozinho = await criarCliente({ nome: 'Sem histórico' })
-		const dados = await leituras.dadosDoTitular(sozinho.id)
+		const dados = await leituras.dadosDoTitular(doCliente(sozinho.id))
 		expect(dados?.negociacoes).toEqual([])
 		expect(dados?.arquivos).toEqual([])
-		expect(await leituras.dadosDoTitular(randomUUID())).toBeNull()
+		expect(await leituras.dadosDoTitular(doCliente(randomUUID()))).toBeNull()
+	})
+
+	/**
+	 * Review da #185: a análise de crédito (task 65) é sobre o titular — o resultado, a condição e
+	 * quando. Quem registrou fica de fora, como o autor da simulação.
+	 */
+	/** Task 71: o follow-up mensal diz por que e quando a equipe volta a procurar o titular. */
+	it('traz o follow-up mensal, com o motivo, o próximo contato e o encerramento', async () => {
+		const cliente = await criarCliente({ nome: 'Titular do follow-up', corretorId: CORRETOR_ID })
+		const unidade = await criarUnidade((await criarEmpreendimento({ nome: 'Residencial Follow' })).id)
+		const negociacao = await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: unidade.id,
+			corretorId: CORRETOR_ID,
+		})
+		// a negociação é de antes dos follow-ups: nenhum deles foi retomado
+		await db
+			.update(negociacaoTabela)
+			.set({ createdAt: new Date('2026-08-01T12:00:00Z') })
+			.where(eq(negociacaoTabela.id, negociacao.id))
+		const criado = new Date('2026-09-01T12:00:00Z')
+		const encerrado = new Date('2026-09-20T12:00:00Z')
+		await db.insert(followUp).values([
+			{
+				id: randomUUID(),
+				clienteId: cliente.id,
+				negociacaoId: negociacao.id,
+				motivo: 'DESISTENCIA_PELA_PARCELA',
+				estado: 'ENCERRADO',
+				proximoContatoEm: '2026-10-01',
+				contatos: 1,
+				ultimoContatoEm: encerrado,
+				encerramento: 'SEM_INTERESSE',
+				criadoEm: criado,
+				encerradoEm: encerrado,
+			},
+			{
+				id: randomUUID(),
+				clienteId: cliente.id,
+				negociacaoId: negociacao.id,
+				motivo: 'DESISTENCIA_PELA_PARCELA',
+				estado: 'ATIVO',
+				proximoContatoEm: '2026-10-21',
+				criadoEm: encerrado,
+			},
+		])
+
+		const dados = await leituras.dadosDoTitular(doCliente(cliente.id))
+
+		expect(dados?.followUps).toEqual([
+			{
+				motivo: 'DESISTENCIA_PELA_PARCELA',
+				estado: 'ENCERRADO',
+				proximoContatoEm: '2026-10-01',
+				contatos: 1,
+				desde: criado,
+				encerradoEm: encerrado,
+				encerramento: 'SEM_INTERESSE',
+				retomado: false,
+			},
+			{
+				motivo: 'DESISTENCIA_PELA_PARCELA',
+				estado: 'ATIVO',
+				proximoContatoEm: '2026-10-21',
+				contatos: 0,
+				desde: encerrado,
+				encerradoEm: null,
+				encerramento: null,
+				retomado: false,
+			},
+		])
+		expect((await leituras.dadosDoTitular(doCliente(await titularCompleto('ana'))))?.followUps).toEqual([])
+	})
+
+	/**
+	 * Review da #191: o follow-up retomado (o cliente voltou a negociar) continua `ATIVO` no banco até outro
+	 * o encerrar, mas saiu de toda fila. A cópia não pode dizer "próximo contato" dele.
+	 */
+	it('o follow-up ativo de cliente que voltou a negociar vem retomado', async () => {
+		const cliente = await criarCliente({ nome: 'Titular que voltou', corretorId: CORRETOR_ID })
+		const unidade = await criarUnidade((await criarEmpreendimento({ nome: 'Residencial Volta' })).id)
+		const negociacao = await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: unidade.id,
+			corretorId: CORRETOR_ID,
+		})
+		await db
+			.update(negociacaoTabela)
+			.set({ createdAt: new Date('2026-08-01T12:00:00Z') })
+			.where(eq(negociacaoTabela.id, negociacao.id))
+		await db.insert(followUp).values({
+			id: randomUUID(),
+			clienteId: cliente.id,
+			negociacaoId: negociacao.id,
+			motivo: 'DESISTENCIA_PELA_PARCELA',
+			estado: 'ATIVO',
+			proximoContatoEm: '2026-10-21',
+			criadoEm: new Date('2026-09-01T12:00:00Z'),
+		})
+		// o processo da Caixa aberto depois do follow-up: o cliente voltou a negociar
+		await criarProcesso({ negociacaoId: negociacao.id, abertoPor: CORRESPONDENTE_ID })
+
+		const dados = await leituras.dadosDoTitular(doCliente(cliente.id))
+
+		expect(dados?.followUps.map(f => [f.estado, f.retomado])).toEqual([['ATIVO', true]])
+	})
+
+	it('o processo traz a análise de crédito, com a condição', async () => {
+		const cliente = await criarCliente({ nome: 'Titular do crédito', corretorId: CORRETOR_ID })
+		const unidade = await criarUnidade((await criarEmpreendimento({ nome: 'Residencial Crédito' })).id)
+		const negociacao = await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: unidade.id,
+			corretorId: CORRETOR_ID,
+			correspondenteId: CORRESPONDENTE_ID,
+		})
+		const em = new Date('2026-09-28T15:00:00Z')
+		await criarProcesso({
+			negociacaoId: negociacao.id,
+			abertoPor: CORRESPONDENTE_ID,
+			etapa: 'CREDITO_NAO_APROVADO',
+			encerradoEm: em,
+			creditoResultado: 'CONDICIONADO',
+			creditoCondicao: 'Entrada mínima de R$ 20 mil',
+			creditoEm: em,
+			creditoPor: CORRESPONDENTE_ID,
+		})
+		await criarProcesso({ negociacaoId: negociacao.id, abertoPor: CORRESPONDENTE_ID })
+
+		const dados = await leituras.dadosDoTitular(doCliente(cliente.id))
+
+		expect(dados?.financiamento.map(p => [p.etapa, p.credito])).toEqual([
+			['CREDITO_NAO_APROVADO', { resultado: 'CONDICIONADO', condicao: 'Entrada mínima de R$ 20 mil', em }],
+			['DOCUMENTOS_RECEBIDOS', null],
+		])
+	})
+})
+
+describe('LeiturasDaCopia · o lead da página de captura (task 75)', () => {
+	const leituras = new DrizzleLeiturasDaCopia()
+	const doLead = (id: string) => ({ tipo: 'LEAD' as const, id })
+
+	beforeEach(async () => {
+		await truncar(TABELAS)
+		await semearEquipeCompleta()
+	})
+	afterAll(() => truncar(TABELAS))
+
+	it('o lead sem cliente: o nome e o WhatsApp, a origem, a triagem, o que se fez com ele e os pedidos', async () => {
+		const capturado = await criarLeadDaCaptura({
+			nome: 'Carla da Captura',
+			telefone: '83998765432',
+			origem: 'INSTAGRAM',
+			campanha: 'campanha-carla',
+			triagem: 'NOME_SUJO',
+			triagemDescricao: 'protesto de carla',
+			triadaPor: ADMIN_ID,
+			triadaEm: new Date(),
+		})
+		await criarEvento({ acao: 'capturar_lead', entidade: 'lead', entidadeId: capturado.id, autorNome: null })
+		await criarEvento({
+			acao: 'triar_lead',
+			entidade: 'lead',
+			entidadeId: capturado.id,
+			autorNome: 'Gerente',
+		})
+		const pedido = await criarPedidoTitular({
+			leadId: capturado.id,
+			clienteId: null,
+			registradoPor: ADMIN_ID,
+		})
+		await criarEvento({ acao: 'registrar_pedido_titular', entidade: 'pedido_titular', entidadeId: pedido.id })
+		// de outro titular: não entra
+		const outro = await criarLeadDaCaptura({ nome: 'Outra pessoa' })
+		await criarEvento({ acao: 'enviar_lead', entidade: 'lead', entidadeId: outro.id })
+
+		const dados = await leituras.dadosDoTitular(doLead(capturado.id))
+
+		expect(dados?.cadastro).toMatchObject({
+			nome: 'Carla da Captura',
+			cpf: null,
+			email: null,
+			telefone: '83998765432',
+			origem: 'CAPTURA',
+		})
+		expect(dados?.lead).toEqual([
+			expect.objectContaining({
+				origem: 'INSTAGRAM',
+				campanha: 'campanha-carla',
+				triagem: 'NOME_SUJO',
+				triagemDescricao: 'protesto de carla',
+				nome: 'Carla da Captura',
+				telefone: '83998765432',
+			}),
+		])
+		expect(dados?.registroDeAcoes.map(a => a.acao).sort()).toEqual([
+			'capturar_lead',
+			'registrar_pedido_titular',
+			'triar_lead',
+		])
+		expect(dados?.pedidos).toHaveLength(1)
+		expect(dados?.negociacoes).toEqual([])
+		expect(dados?.arquivos).toEqual([])
+		expect(JSON.stringify(dados)).not.toContain('Outra pessoa')
+		expect(await leituras.dadosDoTitular(doLead(randomUUID()))).toBeNull()
+	})
+
+	it('o lead que já ganhou cliente é lido pelo cliente', async () => {
+		const c = await criarCliente({ nome: 'Carla Cliente' })
+		const capturado = await criarLeadDaCaptura({ nome: 'Carla da Captura' })
+		await db.execute(sql`update lead set cliente_id = ${c.id} where id = ${capturado.id}`)
+
+		const dados = await leituras.dadosDoTitular(doLead(capturado.id))
+
+		expect(dados?.cadastro.nome).toBe('Carla Cliente')
+		expect(dados?.lead[0]?.nome).toBe('Carla da Captura')
+	})
+
+	it('a cópia do cliente leva o que se fez no lead antes do vínculo, inclusive o do lead fundido', async () => {
+		const c = await criarCliente({ nome: 'Carla Cliente' })
+		const vinculado = await criarLead({ clienteId: c.id })
+		const fundido = randomUUID()
+		// antes do vínculo, sem cliente no evento: a captura, e o pedido que passou ao cliente
+		await criarEvento({ acao: 'capturar_lead', entidade: 'lead', entidadeId: vinculado.id })
+		await criarEvento({ acao: 'triar_lead', entidade: 'lead', entidadeId: fundido })
+		const pedido = await criarPedidoTitular({ clienteId: c.id, registradoPor: ADMIN_ID })
+		await criarEvento({ acao: 'registrar_pedido_titular', entidade: 'pedido_titular', entidadeId: pedido.id })
+		await criarEvento({
+			acao: 'vincular_lead',
+			entidade: 'lead',
+			entidadeId: vinculado.id,
+			clienteId: c.id,
+			dados: { leadDaCapturaId: fundido },
+		})
+		// de outro lead: não entra
+		await criarEvento({ acao: 'enviar_lead', entidade: 'lead', entidadeId: randomUUID() })
+
+		const dados = await leituras.dadosDoTitular(doCliente(c.id))
+
+		expect(dados?.registroDeAcoes.map(a => a.acao).sort()).toEqual([
+			'capturar_lead',
+			'registrar_pedido_titular',
+			'triar_lead',
+			'vincular_lead',
+		])
 	})
 })

@@ -12,6 +12,7 @@ import {
 import type { ReactNode } from 'react'
 import { AreaDeTexto } from './AreaDeTexto'
 import { Botao } from './Botao'
+import { CampoDeConfirmacao } from './CampoDeConfirmacao'
 import { CampoDeEscolha } from './CampoDeEscolha'
 import { CartaoDoDialogo, FundoDoDialogo } from './Dialogo'
 
@@ -19,7 +20,7 @@ import { CartaoDoDialogo, FundoDoDialogo } from './Dialogo'
  * Os três diálogos da B08 (fase 1E; pen TEUzt, wJ9yy, dpig6). São da família do B13 (`p63D6Y`):
  * cabeçalho com ícone tonal, corpo com o motivo e a nota, rodapé "Voltar" e a ação. A casca é a
  * mesma do `Visita` (B13), e não a do `Dialogo` compartilhado, porque é dela que o pen copia.
- * Mora em `components/hub/`, e não em `corretor/`, porque a A06 do Dono usa o de cancelar.
+ * Mora em `components/hub/`, e não em `corretor/`, porque a A06 do Gerente usa o de cancelar.
  */
 interface CascaProps {
 	/** Onde o pen põe o diálogo (`data-topo`): 204 com o par de seletores, 251 sem ele. */
@@ -181,8 +182,18 @@ export function TrocarUnidade(props: TrocarUnidadeProps) {
 	)
 }
 
-/** B08.2 · Cancelar negociação (wJ9yy). */
-export function CancelarNegociacao(props: ComMotivo) {
+export interface CancelarNegociacaoProps extends ComMotivo {
+	/** A desistência foi pelo valor da parcela: o cliente entra no follow-up mensal (task 71). */
+	pelaParcela?: boolean
+	/**
+	 * Sem ela, a marca não aparece: o pen (wJ9yy) não a desenha, e a story da régua fica igual a ele. As
+	 * telas conectadas (B08 e A06) a passam.
+	 */
+	aoMarcarPelaParcela?: (marcado: boolean) => void
+}
+
+/** B08.2 · Cancelar negociação (wJ9yy), com a marca da desistência pela parcela (task 71, fora do pen). */
+export function CancelarNegociacao(props: CancelarNegociacaoProps) {
 	return (
 		<Casca
 			topo={251}
@@ -208,27 +219,38 @@ export function CancelarNegociacao(props: ComMotivo) {
 			aoMudarMotivo={props.aoMudarMotivo}
 			aoVoltar={props.aoVoltar}
 			aoConfirmar={props.aoConfirmar}
-		/>
+		>
+			{props.aoMarcarPelaParcela ? (
+				<CampoDeConfirmacao
+					rotulo="Desistiu pelo valor da parcela: volto a falar com o cliente em 30 dias (follow-up mensal)"
+					marcado={props.pelaParcela ?? false}
+					// sem `disabled` com o envio em voo (tiraria o foco do diálogo): a troca só não vale
+					aoMarcar={marcado => {
+						if (!props.enviando) props.aoMarcarPelaParcela?.(marcado)
+					}}
+				/>
+			) : null}
+		</Casca>
 	)
 }
 
-/** B08.3 · Avisar o Dono que o cliente quer desistir (dpig6) — depois do contrato (decisão 7a). */
+/** B08.3 · Avisar o Gerente que o cliente quer desistir (dpig6) — depois do contrato (decisão 7a). */
 export function AvisarDesistencia(props: ComMotivo) {
 	return (
 		<Casca
 			topo={251}
 			icone={TriangleAlert}
 			tomIcone="warn"
-			titulo="Avisar o Dono que o cliente quer desistir"
+			titulo="Avisar o Gerente que o cliente quer desistir"
 			subtitulo={props.subtitulo}
 			motivo={props.motivo}
 			nota={{
 				tom: 'warn',
 				icone: TriangleAlert,
-				texto: 'O Dono é avisado e decide o cancelamento. Nada muda na negociação agora.',
+				texto: 'O Gerente é avisado e decide o cancelamento. Nada muda na negociação agora.',
 			}}
 			acao={{
-				rotulo: 'Avisar o Dono',
+				rotulo: 'Avisar o Gerente',
 				icone: Send,
 				variante: 'primario',
 				desabilitado: semMotivo(props.motivo),

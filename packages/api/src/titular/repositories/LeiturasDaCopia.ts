@@ -1,3 +1,5 @@
+import type { TitularDoPedido } from '@titular/entities'
+
 /**
  * Tudo o que o Hub guarda sobre um titular, para a cópia dos dados (LGPD, entrega 2; P.O. 4.1:
  * "tudo, inclusive quem acessou os documentos"). Uma seção por assunto, na ordem em que o titular
@@ -12,7 +14,8 @@
 export interface DadosDoTitular {
 	cadastro: {
 		nome: string | null
-		cpf: string
+		/** Nulo no lead da página de captura (task 75), que deixou só o nome e o WhatsApp. */
+		cpf: string | null
 		email: string | null
 		telefone: string | null
 		endereco: string | null
@@ -21,6 +24,8 @@ export interface DadosDoTitular {
 		/** A renda declarada (spec 2026-09-28): tipo e valor em centavos, os dois nulos se não declarou. */
 		renda: string | null
 		rendaValorCentavos: number | null
+		/** O estado civil declarado no cadastro (task 57), nulo se não declarou. */
+		estadoCivil: string | null
 	}
 	jornada: { estado: string; documentosEnviados: number; desde: Date }[]
 	lead: {
@@ -31,6 +36,16 @@ export interface DadosDoTitular {
 		/** O que o "Novo lead" do Hub guardou (task 18): `OrigemDoLead` e o texto livre do corretor. */
 		origem: string | null
 		observacao: string | null
+		/** A origem comercial da task 60: a campanha, o anúncio e a URL por onde a pessoa chegou. */
+		campanha: string | null
+		anuncio: string | null
+		link: string | null
+		/** A triagem da task 62 (`TriagemDoLead`) e a descrição: o que se apurou do nome da pessoa. */
+		triagem: string | null
+		triagemDescricao: string | null
+		/** O nome e o WhatsApp deixados na página de captura (task 60), que ficam no lead depois do vínculo. */
+		nome: string | null
+		telefone: string | null
 	}[]
 	interesses: {
 		imovel: string
@@ -55,11 +70,37 @@ export interface DadosDoTitular {
 		desde: Date
 		encerradaEm: Date | null
 		motivoEncerramento: string | null
+		/** As etapas personalizadas da linha do tempo (task 67): texto livre sobre o titular. */
+		anotacoes: { texto: string; autor: string; em: Date }[]
+	}[]
+	/**
+	 * O follow-up mensal (task 71): por que e quando a equipe volta a procurar o titular. O motivo é
+	 * `MotivoDoFollowUp`; o encerramento, `EncerramentoDoFollowUp`. Quem é o corretor fica de fora, como
+	 * quem registrou a análise.
+	 */
+	followUps: {
+		motivo: string
+		estado: string
+		proximoContatoEm: string
+		contatos: number
+		desde: Date
+		encerradoEm: Date | null
+		encerramento: string | null
+		/**
+		 * O titular voltou a negociar depois dele (`RETOMADO`): a linha segue `ATIVO` até outro follow-up a
+		 * encerrar, mas ele acabou — a cópia não fala em próximo contato (review da #191).
+		 */
+		retomado: boolean
 	}[]
 	financiamento: {
 		etapa: string
 		protocolo: string | null
 		desde: Date
+		/**
+		 * A análise de crédito do processo (task 65): o resultado, a condição (só no condicionado) e
+		 * quando. Null antes dela e no processo aberto antes da task.
+		 */
+		credito: { resultado: string; condicao: string | null; em: Date } | null
 		/** Todos os valores que a simulação guarda (review do Codex no #67): em reais, como gravados. */
 		simulacoes: {
 			valorUnidade: string
@@ -112,6 +153,9 @@ export interface DadosDoTitular {
 }
 
 export abstract class LeiturasDaCopia {
-	/** `null` quando o cliente não existe. */
-	abstract dadosDoTitular(clienteId: string): Promise<DadosDoTitular | null>
+	/**
+	 * `null` quando o titular não existe. O titular é um cliente ou o lead da página de captura sem cliente
+	 * (task 75); o lead que já ganhou cliente é lido pelo cliente, onde os dados dele estão agora.
+	 */
+	abstract dadosDoTitular(titular: TitularDoPedido): Promise<DadosDoTitular | null>
 }

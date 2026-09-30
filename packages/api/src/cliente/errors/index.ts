@@ -19,5 +19,3 @@ export type ApplicationErrors =
 	 * `2026-09-23-hub-sem-admin-design.md`: "CPF já cadastrado com outro corretor", sem dado nenhum).
 	 */
 	| 'CLIENTE_FORA_DA_CARTEIRA'
-	/** O Dono cadastrou, e não há corretor ativo para receber o cliente: ele não nasce sem corretor. */
-	| 'SEM_CORRETOR_ATIVO'

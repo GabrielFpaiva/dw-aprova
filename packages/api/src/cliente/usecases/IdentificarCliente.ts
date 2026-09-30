@@ -2,7 +2,10 @@ import { Cliente } from '@cliente/entities'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { EscolherCorretor } from '@equipe/usecases'
+import { CorretorDoLink } from '@equipe/usecases'
+import { Lead } from '@lead/entities'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { LeadRepository } from '@lead/repositories'
 import { emitirTokenDeCliente } from '@shared/auth'
 import { CPFSchema } from '@shared/objects'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -34,11 +37,16 @@ export const IdentificarClienteOutputSchema = z.object({
  * separado dele de propósito: juntar as duas chamadas numa só mudaria o contrato do agregado
  * `jornada`, e essa é decisão de quem construir o app.
  *
- * Todo cliente do app tem corretor (spec do Hub sem admin, decisão 5; fase 2C): o do link, se o
- * código é de um corretor ativo, senão o de menos clientes em atendimento (`EscolherCorretor`).
- * O cliente antigo que ficou sem corretor ganha um aqui, na próxima vez que abre o app. Quem já tem
- * corretor fica com ele — o código do link é ignorado —, porque trocar o dono de um cliente é
- * transferência de carteira, ação do Dono, e não efeito colateral de abrir o app.
+ * **O cliente novo ganha o lead** (task 60: o lead é a porta de entrada de todo cliente), na mesma
+ * transação, com o corretor do link como corretor de origem. É por ele que o cliente do app aparece
+ * na fila do Gerente.
+ *
+ * **O corretor** é o do link, se o código é de um corretor ativo (`CorretorDoLink`). Sem link, o
+ * cliente fica sem corretor até o Gerente atribuir (task 63): a distribuição automática pelo de menos
+ * clientes (o `EscolherCorretor`, fase 2C) acabou na task 60. O cliente antigo sem corretor ganha o do
+ * link, se voltar por um. Quem já tem corretor fica com ele — o código do link é ignorado —, porque
+ * trocar o dono de um cliente é transferência de carteira, ação do Gerente, e não efeito colateral de
+ * abrir o app.
  *
  * É também a única porta que emite o token do app. Achar e criar devolvem o mesmo formato de
  * propósito: resposta diferente para CPF conhecido diria de fora quem já é cliente.
@@ -57,7 +65,8 @@ export class IdentificarCliente extends Handler<
 
 	constructor(
 		private readonly clienteRepository: ClienteRepository,
-		private readonly escolherCorretor: EscolherCorretor,
+		private readonly corretorDoLink: CorretorDoLink,
+		private readonly leads: LeadRepository,
 	) {
 		super()
 	}
@@ -95,29 +104,38 @@ export class IdentificarCliente extends Handler<
 			const persistido = await this.clienteRepository.insertOrFind(cliente, transaction)
 
 			// Na corrida, `persistido` é o cliente que a outra chamada criou: para esta, não é novo.
+			const novo = persistido.id.value === cliente.id.value
+			/**
+			 * Só o cliente novo ganha lead, e o `insertOrFind` (um lead por cliente, pelo índice) é a rede
+			 * de quem chegasse aqui com o mesmo cliente: nunca dois leads.
+			 */
+			const lead = novo
+				? await this.leads.insertOrFind(
+						Lead.create({ clienteId: cliente.id.value, corretorOrigemId: corretorId }),
+						transaction,
+					)
+				: null
 			await this.auditar(transaction, ctx, {
 				entidade: 'cliente',
 				entidadeId: persistido.id.value,
 				clienteId: persistido.id.value,
 				dados: {
-					novo: persistido.id.value === cliente.id.value,
-					...(corretorId && persistido.id.value === cliente.id.value ? { corretorId } : {}),
+					novo,
+					...(corretorId && novo ? { corretorId } : {}),
+					...(lead ? { leadId: lead.id.value } : {}),
 				},
 			})
 			return this.comToken(persistido.id.value)
 		})
 	}
 
-	/** Nulo só sem nenhum corretor ativo: a porta do app não depende de a equipe estar montada. */
+	/** Nulo sem link válido: o cliente espera o Gerente (task 60). */
 	private async corretor(
 		codigoCorretor: string | undefined,
 		ctx: ExecutionContext,
 		transaction: Transaction,
 	): Promise<string | null> {
-		const { corretorId } = await this.escolherCorretor.execute(
-			{ codigoCorretor },
-			{ ...ctx, tx: transaction },
-		)
+		const { corretorId } = await this.corretorDoLink.execute({ codigoCorretor }, { ...ctx, tx: transaction })
 		return corretorId
 	}
 

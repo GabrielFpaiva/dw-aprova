@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { db } from '@shared/db/drizzle'
 import {
+	anotacaoDaNegociacao,
 	cliente,
 	convite,
 	documento,
 	empreendimento,
 	eventoAuditoria,
+	financeiro,
 	interesse,
 	lead,
 	negociacao,
@@ -137,12 +139,28 @@ export async function criarSolicitacao(
 	return linha as typeof solicitacao.$inferSelect
 }
 
+/**
+ * Um processo na etapa pedida. As etapas da análise de crédito (task 65) pedem o resultado
+ * (`processo_caixa_credito_etapa_check`): sem ele no `dados`, vai aprovado em `ANALISE_CREDITO` e
+ * recusado em `CREDITO_NAO_APROVADO`, registrado por quem abriu. As outras etapas seguem sem crédito,
+ * como o processo aberto antes da task.
+ */
 export async function criarProcesso(
 	dados: Partial<typeof processoCaixa.$inferInsert> & { negociacaoId: string; abertoPor: string },
 ) {
+	const resultado: 'APROVADO_30' | 'RECUSADO' | null =
+		dados.etapa === 'ANALISE_CREDITO'
+			? 'APROVADO_30'
+			: dados.etapa === 'CREDITO_NAO_APROVADO'
+				? 'RECUSADO'
+				: null
+	const credito: Partial<typeof processoCaixa.$inferInsert> =
+		resultado && !dados.creditoResultado
+			? { creditoResultado: resultado, creditoEm: new Date(), creditoPor: dados.abertoPor }
+			: {}
 	const [linha] = await db
 		.insert(processoCaixa)
-		.values({ id: randomUUID(), etapa: 'DOCUMENTOS_RECEBIDOS', ...dados })
+		.values({ id: randomUUID(), etapa: 'DOCUMENTOS_RECEBIDOS', ...credito, ...dados })
 		.returning()
 	return linha as typeof processoCaixa.$inferSelect
 }
@@ -151,6 +169,22 @@ export async function criarLead(dados: Partial<typeof lead.$inferInsert> & { cli
 	const [linha] = await db
 		.insert(lead)
 		.values({ id: randomUUID(), estado: 'NOVO', ...dados })
+		.returning()
+	return linha as typeof lead.$inferSelect & { clienteId: string }
+}
+
+/** O lead da página de captura (task 60): sem cliente, com nome e WhatsApp. */
+export async function criarLeadDaCaptura(dados: Partial<typeof lead.$inferInsert> = {}) {
+	const [linha] = await db
+		.insert(lead)
+		.values({
+			id: randomUUID(),
+			estado: 'NOVO',
+			nome: 'Pessoa da Captura',
+			telefone: `839${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`,
+			...dados,
+			clienteId: null,
+		})
 		.returning()
 	return linha as typeof lead.$inferSelect
 }
@@ -308,6 +342,8 @@ export async function criarProcessoCompleto(dados: {
 	/** O nome do empreendimento novo da unidade; cada chamada cria o seu. */
 	empreendimento?: string
 	processo?: Partial<typeof processoCaixa.$inferInsert>
+	/** Mais campos da negociação; `createdAt` é do banco (agora), e um teste de relógio fixo o recua. */
+	negociacao?: Partial<typeof negociacao.$inferInsert>
 }) {
 	const emp = await criarEmpreendimento({ nome: dados.empreendimento ?? 'Reserva do Vale' })
 	const c = await criarCliente({
@@ -321,6 +357,7 @@ export async function criarProcessoCompleto(dados: {
 		corretorId: dados.corretorId,
 		correspondenteId: dados.correspondenteId,
 		etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+		...dados.negociacao,
 	})
 	const p = await criarProcesso({
 		negociacaoId: n.id,
@@ -331,8 +368,51 @@ export async function criarProcessoCompleto(dados: {
 }
 
 /** Um pedido do titular no estado que o teste pede. Os CHECKs de `pedido_titular` continuam valendo. */
+/**
+ * O financeiro de uma negociação conforme (task 68), na etapa que o teste pede, com o que cada etapa
+ * registra preenchido (os `CHECK`s da 0053 exigem): a leitura da fila e dos painéis (task 69) lê daqui.
+ */
+export async function criarFinanceiro(dados: {
+	negociacaoId: string
+	processoId: string
+	etapa?: (typeof financeiro.$inferInsert)['etapa']
+	atualizadoEm?: Date
+}) {
+	const ordem = [
+		'AGUARDANDO_PREFEITURA',
+		'PREFEITURA_PAGOU',
+		'NOTA_EMITIDA',
+		'PAGAMENTO_EFETUADO',
+		'ENCERRADO',
+	]
+	const etapa = dados.etapa ?? 'AGUARDANDO_PREFEITURA'
+	const chegou = (a: string) => ordem.indexOf(etapa) >= ordem.indexOf(a)
+	const atualizadoEm = dados.atualizadoEm ?? new Date()
+	const [linha] = await db
+		.insert(financeiro)
+		.values({
+			id: randomUUID(),
+			negociacaoId: dados.negociacaoId,
+			processoId: dados.processoId,
+			etapa,
+			prefeituraPagouEm: chegou('PREFEITURA_PAGOU') ? '2026-09-20' : null,
+			notaNumero: chegou('NOTA_EMITIDA') ? 'NFS-e 457' : null,
+			notaEmitidaEm: chegou('NOTA_EMITIDA') ? '2026-09-22' : null,
+			notaValor: chegou('NOTA_EMITIDA') ? '4500.00' : null,
+			pagamentoEm: chegou('PAGAMENTO_EFETUADO') ? '2026-09-25' : null,
+			pagamentoValor: chegou('PAGAMENTO_EFETUADO') ? '4500.00' : null,
+			pagamentoForma: chegou('PAGAMENTO_EFETUADO') ? 'PIX' : null,
+			criadoEm: atualizadoEm,
+			atualizadoEm,
+			encerradoEm: chegou('ENCERRADO') ? atualizadoEm : null,
+		})
+		.returning()
+	return linha as typeof financeiro.$inferSelect
+}
+
 export async function criarPedidoTitular(
-	dados: Partial<typeof pedidoTitular.$inferInsert> & { clienteId: string; registradoPor: string },
+	/** O titular: o cliente, ou o lead da captura (`leadId` com `clienteId: null`, task 75). */
+	dados: Partial<typeof pedidoTitular.$inferInsert> & { clienteId: string | null; registradoPor: string },
 ) {
 	const recebidoEm = dados.recebidoEm ?? new Date()
 	const [linha] = await db
@@ -349,4 +429,15 @@ export async function criarPedidoTitular(
 		})
 		.returning()
 	return linha as typeof pedidoTitular.$inferSelect
+}
+
+/** Uma etapa personalizada (task 67) direto na tabela, com a hora que o teste pedir. */
+export async function criarAnotacao(
+	dados: Partial<typeof anotacaoDaNegociacao.$inferInsert> & { negociacaoId: string; autorId: string },
+) {
+	const [linha] = await db
+		.insert(anotacaoDaNegociacao)
+		.values({ id: randomUUID(), texto: 'Anotação de teste', autorPapel: 'CORRETOR', ...dados })
+		.returning()
+	return linha as typeof anotacaoDaNegociacao.$inferSelect
 }

@@ -4,7 +4,7 @@ import { mockLoginComSucesso } from './helpers/supabase-mock'
 /**
  * Task 20 · Os filtros e as buscas das listas voltaram filtrando: o recorte vai à API como parâmetro,
  * fica na URL (recarregar mantém) e o vazio diz que foi o filtro. Uma lista de cada papel: a B04 do
- * corretor, a C01 e a A07 do correspondente, a A12 do Dono.
+ * corretor, a C01 e a A07 do correspondente, a A12 do Gerente.
  *
  * `packages/api` não roda aqui: a API é falsa (`page.route`), e cada teste anota os caminhos pedidos.
  */
@@ -33,10 +33,12 @@ function anotar(page: Page, padrao: RegExp): string[] {
 	return pedidos
 }
 
-async function entrarComo(page: Page, papel: 'CORRETOR' | 'CORRESPONDENTE' | 'DONO', nome: string) {
+async function entrarComo(page: Page, papel: 'CORRETOR' | 'CORRESPONDENTE' | 'GERENTE', nome: string) {
 	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
 	await page.route(`${API}/equipe/me`, route => json(route, { id: 'e2e', nome, papel }))
-	await page.route(/\/hub\/(corretor|dono)\/visao-geral/, route => route.fulfill({ status: 500, body: '' }))
+	await page.route(/\/hub\/(corretor|gerente|dono)\/visao-geral/, route =>
+		route.fulfill({ status: 500, body: '' }),
+	)
 	await page.goto('/dwhub/login')
 	await page.getByLabel('E-mail').fill('pessoa@dwaprova.com.br')
 	await page.getByLabel('Senha').fill('senha-correta-123')
@@ -238,9 +240,9 @@ test.describe('C01 e A07 · correspondente', () => {
 	})
 })
 
-test.describe('A12 · Auditoria do Dono', () => {
+test.describe('A12 · Auditoria do Gerente', () => {
 	test('os filtros da barra vão à API e à URL, e o vazio diz que foi o filtro', async ({ page }) => {
-		await entrarComo(page, 'DONO', 'Gabriel Fernandes')
+		await entrarComo(page, 'GERENTE', 'Gabriel Fernandes')
 		const pedidos = anotar(page, /^\/hub\/admin\/auditoria$/)
 		await page.route(new RegExp(`^${API}/hub/admin/auditoria`), route => {
 			const filtrado = new URL(route.request().url()).search !== ''

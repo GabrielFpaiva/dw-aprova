@@ -18,7 +18,7 @@ const Output = z.object({ processos: z.array(ProcessoOutput) })
 export class ListarProcessos extends Handler<typeof Input, typeof Output> {
 	readonly name = 'listar_processos'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.CORRESPONDENTE, Papel.DONO] as const
+	override readonly papeis = [Papel.CORRESPONDENTE, Papel.GERENTE] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 	constructor(private readonly processos: ProcessoCaixaRepository) {

@@ -1,5 +1,5 @@
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
-import { ABAS_DA_CARTEIRA, ETAPAS_COMERCIAIS, LeiturasDoHub } from '@hub/repositories'
+import { ABAS_DA_CARTEIRA, CREDITOS_NA_CARTEIRA, ETAPAS_COMERCIAIS, LeiturasDoHub } from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -15,6 +15,11 @@ export const CarteiraDeClientesInputSchema = z.object({
 	corretorId: z.uuid().optional(),
 	/** Trecho do nome ou dígitos do CPF; recorta só a lista, como na B04. */
 	busca: z.string().trim().max(100).optional(),
+	/**
+	 * Task 72: a etiqueta do crédito; recorta lista e contagem. Um valor que esta API não conhece (o de um
+	 * site mais novo) é ignorado, e não um 400 que derruba a A03.
+	 */
+	credito: z.enum(CREDITOS_NA_CARTEIRA).optional().catch(undefined),
 })
 
 export const CarteiraDeClientesOutputSchema = z.object({
@@ -38,8 +43,15 @@ export const CarteiraDeClientesOutputSchema = z.object({
 			processoId: z.string().nullable(),
 			atualizadoEm: z.date(),
 			etapa: z.enum(ETAPAS_COMERCIAIS),
+			/** Task 72: "esperando a análise de crédito" ou "crédito não aprovado", só no financiamento. */
+			credito: z.enum(CREDITOS_NA_CARTEIRA).nullable(),
 		}),
 	),
+	/**
+	 * O recorte do crédito que esta leitura aplicou (task 72; o desconhecido vem nulo). Sem o campo (a API de
+	 * antes), o site não oferece o filtro, que ela ignoraria calada.
+	 */
+	recorte: z.object({ credito: z.enum(CREDITOS_NA_CARTEIRA).nullable() }),
 })
 
 /**
@@ -53,7 +65,7 @@ export class CarteiraDeClientes extends Handler<
 > {
 	readonly name = 'hub_carteira_de_clientes'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.DONO, Papel.CORRESPONDENTE] as const
+	override readonly papeis = [Papel.GERENTE, Papel.CORRESPONDENTE] as const
 	readonly inputSchema = CarteiraDeClientesInputSchema
 	readonly outputSchema = CarteiraDeClientesOutputSchema
 
@@ -61,12 +73,14 @@ export class CarteiraDeClientes extends Handler<
 		super()
 	}
 
-	protected handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		return this.leituras.carteira({
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const lida = await this.leituras.carteira({
 			aba: input.aba,
 			correspondenteId: recorteDoCorrespondente(ctx),
 			corretorId: input.corretorId,
 			busca: input.busca,
+			credito: input.credito,
 		})
+		return { ...lida, recorte: { credito: input.credito ?? null } }
 	}
 }

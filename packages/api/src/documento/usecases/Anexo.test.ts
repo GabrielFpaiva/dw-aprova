@@ -25,8 +25,8 @@ const INTERESSE = '4a7b1c2d-8e3f-4a5b-9c6d-7e8f9a0b1c2d'
 
 const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const intruso = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
-/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 const entrada = (tipo = TipoDocumento.COMPROVANTE_RESIDENCIA) => ({
 	tipo,
@@ -249,9 +249,9 @@ describe('anexo de documento', () => {
 		expect((error as BaseError).code).toBe('DOCUMENTO_NAO_ENCONTRADO')
 	})
 
-	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-	it('o Dono não inicia anexo', async () => {
-		const { error } = await tryCatchAsync(() => iniciar(dono))
+	/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+	it('o Gerente não inicia anexo', async () => {
+		const { error } = await tryCatchAsync(() => iniciar(gerente))
 		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})
 
@@ -264,6 +264,18 @@ describe('anexo de documento', () => {
 		const { documentoId } = await iniciar(corretor, TipoDocumento.CARTEIRA_TRABALHO)
 		expect((await documentos.findById(documentoId))?.tipo).toBe(TipoDocumento.CARTEIRA_TRABALHO)
 	})
+
+	/** Saíram das levas na reunião da noite de 29/09 (task 57): aparecem, não contam, e ainda se anexam. */
+	for (const tipo of [
+		TipoDocumento.FGTS,
+		TipoDocumento.CERTIDAO_NASCIMENTO,
+		TipoDocumento.CERTIDAO_ESTADO_CIVIL,
+	]) {
+		it(`aceita ${tipo}, que saiu das levas e continua opcional`, async () => {
+			const { documentoId } = await iniciar(corretor, tipo)
+			expect((await documentos.findById(documentoId))?.tipo).toBe(tipo)
+		})
+	}
 
 	/** A primeira leva de renda formal pede dois contracheques (spec 2026-09-28). */
 	it('anexa dois contracheques na mesma negociação e recusa o terceiro', async () => {

@@ -57,7 +57,7 @@ export class ExpirarCopiaDoTitular extends Handler<
 			await this.auditar(tx, ctx, {
 				entidade: 'pedido_titular',
 				entidadeId: pedido.id.value,
-				clienteId: pedido.clienteId.value,
+				clienteId: pedido.clienteId?.value ?? null,
 				dados: {},
 			})
 			return chaves

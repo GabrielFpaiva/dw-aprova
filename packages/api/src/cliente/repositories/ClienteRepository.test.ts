@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { Cliente } from '@cliente/entities'
-import { TipoRenda } from '@cliente/enums'
+import { EstadoCivil, TipoRenda } from '@cliente/enums'
 import { RendaDeclarada } from '@cliente/objects'
 import { INSTANCE_REGISTRY } from '@cliente/registry'
 import { Papel } from '@shared/auth'
@@ -81,6 +81,20 @@ describe('ClienteRepository', () => {
 			tipo: TipoRenda.INFORMAL,
 			valorMensalCentavos: null,
 		})
+	})
+
+	it('grava e lê o estado civil declarado, na criação e na troca (task 57)', async () => {
+		const cliente = Cliente.create({ cpf: CPF_A })
+		await repository.save(Cliente.create({ cpf: CPF_B }))
+		expect((await repository.findByCpf(CPF_B))?.estadoCivil).toBeNull()
+
+		cliente.declararEstadoCivil(EstadoCivil.SOLTEIRO)
+		await repository.insertOrFind(cliente)
+		expect((await repository.findById(cliente.id.value))?.estadoCivil).toBe(EstadoCivil.SOLTEIRO)
+
+		cliente.declararEstadoCivil(EstadoCivil.UNIAO_ESTAVEL)
+		await repository.save(cliente)
+		expect((await repository.findById(cliente.id.value))?.estadoCivil).toBe(EstadoCivil.UNIAO_ESTAVEL)
 	})
 
 	it('acha pelo CPF, que é como o app identifica a pessoa', async () => {

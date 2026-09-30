@@ -18,6 +18,7 @@ import { LeiturasDaCopia, PedidoDoTitularRepository } from '@titular/repositorie
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import { carregarPedido } from './carregarPedido'
+import { emailDoTitular } from './entregarResposta'
 import { linksDaCopia } from './linksDaCopia'
 import { descartarCopia, montarESubirCopia, type OficinaDaCopia } from './montarCopia'
 
@@ -69,14 +70,11 @@ export class RegistrarLinkCopiado extends Handler<
 		// Confere antes do passo caro; a transação de baixo confere de novo, com o pedido travado.
 		const alvo = await this.withTransaction(ctx, async tx => {
 			const pedido = await carregarPedido(this.pedidos, input.id, tx)
-			const cliente = await this.clientes.findById(pedido.clienteId.value, tx)
-			if (!cliente) {
-				throw new BaseError<ApplicationErrors>('CLIENTE_NAO_ENCONTRADO', { id: pedido.clienteId.value })
-			}
-			if (cliente.email) throw new BaseError<ApplicationErrors>('TITULAR_TEM_EMAIL', { id: input.id })
+			if (await emailDoTitular(this.clientes, pedido, tx))
+				throw new BaseError<ApplicationErrors>('TITULAR_TEM_EMAIL', { id: input.id })
 			if (!pedido.copiaPrecisaRenovar(agora)) return null
 			pedido.exigirQuePodeGerarCopia(agora)
-			return { id: pedido.id.value, clienteId: pedido.clienteId.value }
+			return { id: pedido.id.value, titular: pedido.titular }
 		})
 		const nova = alvo ? await montarESubirCopia(this.oficina, alvo, agora) : null
 
@@ -91,7 +89,7 @@ export class RegistrarLinkCopiado extends Handler<
 				await this.auditar(tx, ctx, {
 					entidade: 'pedido_titular',
 					entidadeId: pedido.id.value,
-					clienteId: pedido.clienteId.value,
+					clienteId: pedido.clienteId?.value ?? null,
 					dados: {},
 				})
 				return { viva: pedido.exigirCopiaViva(agora), substituida }

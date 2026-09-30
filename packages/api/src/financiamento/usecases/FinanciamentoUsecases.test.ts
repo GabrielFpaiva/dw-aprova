@@ -1,6 +1,9 @@
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { MockUnidadeRepository } from '@estoque/repositories'
+import { EtapaFinanceiro } from '@financeiro/enums'
+import { MockFinanceiroRepository } from '@financeiro/repositories'
+import { MockFollowUpRepository } from '@followup/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
@@ -23,6 +26,7 @@ import {
 	ObterMeuFinanciamento,
 	ObterProcesso,
 	RegistrarAceiteDaSimulacao,
+	RegistrarAnaliseDeCredito,
 	RegistrarEnvioACaixa,
 	RegistrarRetorno,
 	RegistrarSimulacao,
@@ -39,6 +43,7 @@ describe('financiamento · usecases', () => {
 		ss: MockSimulacaoRepository,
 		rs: MockRetornoCaixaRepository,
 		storage: MockDocumentoStorage,
+		fs: MockFinanceiroRepository,
 		n: Negociacao
 	beforeEach(async () => {
 		// Repositórios Mock, mas o evento vai ao Postgres pela transação do usecase.
@@ -48,6 +53,7 @@ describe('financiamento · usecases', () => {
 		ss = new MockSimulacaoRepository()
 		storage = new MockDocumentoStorage()
 		rs = new MockRetornoCaixaRepository(ps, ns)
+		fs = new MockFinanceiroRepository()
 		n = Negociacao.criar({
 			clienteId: id(),
 			unidadeId: id(),
@@ -62,8 +68,17 @@ describe('financiamento · usecases', () => {
 			{ negociacaoId: n.id.value },
 			dono,
 		)
-	const simular = (id: string) =>
-		new RegistrarSimulacao(ps, ns, ss, storage).execute({ id, ...numeros, pdf: subirPdf(storage, id) }, dono)
+	/** A simulação espera a análise de crédito aprovada (task 65). */
+	const simular = async (id: string) => {
+		await new RegistrarAnaliseDeCredito(ps, ns, new MockFollowUpRepository()).execute(
+			{ id, resultado: 'APROVADO_30' },
+			dono,
+		)
+		return new RegistrarSimulacao(ps, ns, ss, storage).execute(
+			{ id, ...numeros, pdf: subirPdf(storage, id) },
+			dono,
+		)
+	}
 	const analisar = async () => {
 		const { id } = await abrir()
 		await simular(id)
@@ -73,7 +88,7 @@ describe('financiamento · usecases', () => {
 		return id
 	}
 	const retorno = (id: string, tipo: string) =>
-		new RegistrarRetorno(ps, ns, rs).execute(
+		new RegistrarRetorno(ps, ns, rs, fs).execute(
 			{ id, tipo, abrePendencia: tipo === 'INCONFORMIDADE', descricao: 'Resposta', recebidoEm: new Date() },
 			dono,
 		)
@@ -83,6 +98,7 @@ describe('financiamento · usecases', () => {
 
 		for (const acao of [
 			'abrir_processo_caixa',
+			'registrar_analise_de_credito',
 			'registrar_simulacao',
 			'registrar_aceite_da_simulacao',
 			'registrar_envio_a_caixa',
@@ -158,7 +174,7 @@ describe('financiamento · usecases', () => {
 	})
 	it('inconformidade que o correspondente mesmo corrige não trava a conformidade', async () => {
 		const id = await analisar()
-		await new RegistrarRetorno(ps, ns, rs).execute(
+		await new RegistrarRetorno(ps, ns, rs, fs).execute(
 			{
 				id,
 				tipo: 'INCONFORMIDADE',
@@ -188,6 +204,32 @@ describe('financiamento · usecases', () => {
 			dados: { retornoId: exigencia.id, etapa: EtapaProcesso.INCONFORME },
 		})
 	})
+	/** Task 68: o financeiro da negociação nasce na conformidade, aguardando a prefeitura. */
+	it('em conformidade abre o financeiro da negociação; não estar em conformidade, não', async () => {
+		const id = await analisar()
+		await new RegistrarRetorno(ps, ns, rs, fs).execute(
+			{
+				id,
+				tipo: 'INCONFORMIDADE',
+				abrePendencia: false,
+				descricao: 'Falta assinatura',
+				recebidoEm: new Date(),
+			},
+			dono,
+		)
+		expect(await fs.daNegociacao(n.id.value)).toBeNull()
+
+		await retorno(id, 'CONFORMIDADE')
+
+		const financeiro = await fs.daNegociacao(n.id.value)
+		expect(financeiro?.etapa).toBe(EtapaFinanceiro.AGUARDANDO_PREFEITURA)
+		expect(financeiro?.toProps().processoId).toBe(id)
+		const eventos = await eventosDe('registrar_retorno')
+		expect(eventos.map(e => e.dados.financeiroId)).toContain(financeiro?.id.value)
+		expect(eventos.find(e => e.dados.tipoRetorno === 'INCONFORMIDADE')?.dados).not.toHaveProperty(
+			'financeiroId',
+		)
+	})
 	it('em conformidade encerra o processo, não mexe na venda, e o app enxerga o desfecho', async () => {
 		const id = await analisar()
 		await retorno(id, 'CONFORMIDADE')
@@ -196,7 +238,16 @@ describe('financiamento · usecases', () => {
 		expect(
 			(await new ObterMeuFinanciamento(ps, ss).execute({}, { clienteId: n.clienteId.value })).situacao,
 		).toBe(SituacaoNoApp.CONFORME)
-		expect((await erroDe(simular(id))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
+		expect(
+			(
+				await erroDe(
+					new RegistrarSimulacao(ps, ns, ss, storage).execute(
+						{ id, ...numeros, pdf: subirPdf(storage, id) },
+						dono,
+					),
+				)
+			).message,
+		).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
 	})
 	it('não anexa retorno de transição inválida', async () => {
 		const { id } = await abrir()
@@ -293,14 +344,14 @@ describe('financiamento · usecases', () => {
 			expect((await ns.findById(redistribuida))?.correspondenteId?.value).toBe(dono.usuario.id)
 		})
 
-		it('a entrada da sinalização é só do corretor, e o Dono não abre', async () => {
+		it('a entrada da sinalização é só do corretor, e o Gerente não abre', async () => {
 			const semDono = await semCorrespondente()
 			expect((await erroDe(naSinalizacao(semDono, dono.usuario.id, dono))).message).toContain(
 				'NAO_AUTORIZADO',
 			)
 
-			const donoDaCasa = { usuario: { id: id(), email: 'dono@dw.com', papel: Papel.DONO } }
-			expect((await erroDe(abrirComo(n.id.value, donoDaCasa))).message).toContain('NAO_AUTORIZADO')
+			const gerenteDaCasa = { usuario: { id: id(), email: 'gerente@dw.com', papel: Papel.GERENTE } }
+			expect((await erroDe(abrirComo(n.id.value, gerenteDaCasa))).message).toContain('NAO_AUTORIZADO')
 		})
 
 		it('o corretor de outra carteira não abre pela sinalização', async () => {

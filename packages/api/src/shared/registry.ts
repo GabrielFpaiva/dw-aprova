@@ -20,10 +20,13 @@ import { FcmPushProvider, MockPushProvider, PushNaoConfigurado, PushProvider } f
 import {
 	CopiaStorage,
 	DocumentoStorage,
+	FotoStorage,
 	MockCopiaStorage,
 	MockDocumentoStorage,
+	MockFotoStorage,
 	SupabaseCopiaStorage,
 	SupabaseDocumentoStorage,
+	SupabaseFotoStorage,
 } from './storage'
 
 /**
@@ -69,6 +72,7 @@ export const SHARED_REGISTRY: InstanceRegistry = {
 	mock: [
 		{ token: PushProvider, instance: MockPushProvider },
 		{ token: DocumentoStorage, instance: MockDocumentoStorage },
+		{ token: FotoStorage, instance: MockFotoStorage },
 		{ token: CopiaStorage, instance: MockCopiaStorage },
 		{ token: ContasDeAcesso, instance: MockContasDeAcesso },
 		{ token: Carimbador, instance: MockCarimbador },
@@ -80,6 +84,7 @@ export const SHARED_REGISTRY: InstanceRegistry = {
 	integration: [
 		{ token: PushProvider, instance: MockPushProvider },
 		{ token: DocumentoStorage, instance: SupabaseDocumentoStorage },
+		{ token: FotoStorage, instance: SupabaseFotoStorage },
 		{ token: CopiaStorage, instance: SupabaseCopiaStorage },
 		{ token: ContasDeAcesso, instance: SupabaseContasDeAcesso },
 		{ token: Carimbador, instance: PdfLibCarimbador },
@@ -91,6 +96,7 @@ export const SHARED_REGISTRY: InstanceRegistry = {
 	real: [
 		{ token: PushProvider, instance: pushDeProducao },
 		{ token: DocumentoStorage, instance: SupabaseDocumentoStorage },
+		{ token: FotoStorage, instance: SupabaseFotoStorage },
 		{ token: CopiaStorage, instance: SupabaseCopiaStorage },
 		{ token: ContasDeAcesso, instance: SupabaseContasDeAcesso },
 		{ token: Carimbador, instance: PdfLibCarimbador },

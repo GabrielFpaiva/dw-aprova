@@ -1,10 +1,17 @@
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { db } from '@shared/db/drizzle'
-import { convite } from '@shared/db/drizzle/schema'
+import { convite, usuario } from '@shared/db/drizzle/schema'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CORRETOR_ID, semearCorretores, TABELAS, TestBed } from '@test/support'
+import {
+	CORRETOR_ID,
+	DADOS_DE_CORRETOR,
+	semearContaDeAcesso,
+	semearCorretores,
+	TABELAS,
+	TestBed,
+} from '@test/support'
 
 const pendente = (email: string, aceitoEm: Date | null = null) => ({
 	id: randomUUID(),
@@ -55,5 +62,53 @@ describe('constraints de convite', () => {
 		)
 
 		expect(error).toBeNull()
+	})
+
+	describe('dados do corretor (0051)', () => {
+		const recusa = async (valores: Partial<ReturnType<typeof pendente>> & Record<string, unknown>) => {
+			const { error } = await tryCatchAsync(() =>
+				db.insert(convite).values({ ...pendente('fulano@dwimoveisjp.com.br'), ...valores }),
+			)
+			return (error as { cause?: { constraint?: string } } | null)?.cause?.constraint ?? null
+		}
+
+		it('aceita o convite de corretor com os três e o de antes sem nenhum', async () => {
+			expect(await recusa({ ...DADOS_DE_CORRETOR })).toBeNull()
+			expect(await recusa({ email: 'outro@dwimoveisjp.com.br' })).toBeNull()
+		})
+
+		it('recusa um sem os outros', async () => {
+			expect(await recusa({ creci: '12345-F' })).toBe('convite_dados_do_corretor_juntos')
+		})
+
+		it('recusa WhatsApp e CPF com máscara', async () => {
+			expect(await recusa({ ...DADOS_DE_CORRETOR, whatsapp: '83 9912447' })).toBe(
+				'convite_whatsapp_so_digitos',
+			)
+			expect(await recusa({ ...DADOS_DE_CORRETOR, cpf: '529982247-2' })).toBe('convite_cpf_so_digitos')
+		})
+
+		it('recusa os dados num convite que não é de corretor', async () => {
+			expect(await recusa({ ...DADOS_DE_CORRETOR, papel: 'CORRESPONDENTE' })).toBe(
+				'convite_dados_so_do_corretor',
+			)
+		})
+
+		it('no usuário, recusa um sem os outros', async () => {
+			const id = randomUUID()
+			await semearContaDeAcesso(id)
+			const { error } = await tryCatchAsync(() =>
+				db.insert(usuario).values({
+					id,
+					nome: 'Fulano',
+					email: 'fulano2@dwimoveisjp.com.br',
+					papel: 'CORRETOR',
+					cpf: DADOS_DE_CORRETOR.cpf,
+				}),
+			)
+			expect((error as { cause?: { constraint?: string } } | null)?.cause?.constraint).toBe(
+				'usuario_dados_do_corretor_juntos',
+			)
+		})
 	})
 })

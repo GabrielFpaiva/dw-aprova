@@ -1,17 +1,20 @@
 'use client'
 
 import { PhoneCall } from 'lucide-react'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { casaComABusca } from '@/lib/hub/buscaNaCarteira'
+import { mascararTelefone } from '@/lib/hub/cadastroDeCliente'
 import { rotuloDaOrigem } from '@/lib/hub/cadastroDeLead'
-import { mensagemDaLiberacao, mensagemDoContato } from '@/lib/hub/errosDoLead'
+import { enviadosNoPrazo, mensagemDaResposta, prazoRestante } from '@/lib/hub/envioDoLead'
+import { liberacaoComLinhaVelha, mensagemDaLiberacao, mensagemDoContato } from '@/lib/hub/errosDoLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { dataHora, duracaoDesde } from '@/lib/hub/formatar'
 import { useAcao } from '@/lib/hub/useAcao'
+import { useAgoraDoServidor } from '@/lib/hub/useAgora'
 import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
-import { ErroFlutuante } from '../../AvisoFlutuante'
+import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
 import type { AbaDeLeads, EstadoDoLead, LeadDoCorretor } from '../Leads'
@@ -23,9 +26,13 @@ interface LeadsLidos {
 	contagem: Record<AbaDeLeads, number>
 	leads: {
 		id: string
-		clienteId: string
+		/** Nulo no lead da captura de que ele é responsável (task 63). */
+		clienteId: string | null
 		cliente: string
-		cpf: string
+		/** Vazio no lead da captura (task 63; nulo na API até o review da #189). */
+		cpf: string | null
+		/** O WhatsApp do lead da captura (task 63); a API de antes não manda. */
+		telefone?: string | null
 		motivoDoBloqueio: string | null
 		esperandoDesdeEm: Date
 		estado: EstadoDoLead
@@ -34,6 +41,17 @@ interface LeadsLidos {
 		/** O que o "Novo lead" guardou (`OrigemDoLead` e o texto livre); o lead do app não tem. */
 		origem: string | null
 		observacao: string | null
+	}[]
+	/** O relógio da leitura (review da #189): o prazo dos envios conta dele; a API de antes não manda. */
+	agora?: string | Date
+	/** Os envios do Gerente esperando o aceite (task 63); a API de antes não manda. */
+	enviados?: {
+		envioId: string
+		leadId: string
+		cliente: string
+		origem: string | null
+		enviadoPor: string
+		expiraEm: string | Date
 	}[]
 }
 
@@ -52,6 +70,32 @@ const ESTADOS: readonly EstadoDoLead[] = [
 	'SEM_POSSIBILIDADE',
 ]
 
+/**
+ * Confirmar a B03. Liberou: relê a fila e só então fecha (fechado antes, o lead liberado ficava na lista
+ * por um instante). Recusa de linha velha (`NADA_A_LIBERAR` e as outras de `liberacaoComLinhaVelha`):
+ * relê, fecha e deixa o erro sobre a lista relida — o diálogo aberto dizia "Atualize a página" com o
+ * Liberar ainda habilitado (re-review da #183). O resto se corrige no diálogo e fica nele.
+ */
+export async function confirmarLiberacao(passos: {
+	liberar: () => Promise<unknown>
+	reler: () => Promise<unknown>
+	fechar: () => void
+	errarNoDialogo: (texto: string) => void
+	errarNaTela: (texto: string) => void
+}): Promise<void> {
+	try {
+		await passos.liberar()
+	} catch (falha) {
+		const texto = mensagemDaLiberacao(falha)
+		if (!liberacaoComLinhaVelha(falha)) return passos.errarNoDialogo(texto)
+		await passos.reler()
+		passos.fechar()
+		return passos.errarNaTela(texto)
+	}
+	await passos.reler()
+	passos.fechar()
+}
+
 /** B02 e B03 ligadas à API. O status (aba e seletor) e a busca moram na URL (task 20). */
 export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string; nome: string }) {
 	const { consulta, trocar } = useFiltrosNaUrl()
@@ -61,13 +105,23 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 	const [motivo, setMotivo] = useState('')
 	const [enviando, setEnviando] = useState(false)
 	const [erro, setErro] = useState<string | undefined>()
+	/** A recusa que fechou a B03 (`confirmarLiberacao`), sobre a lista relida até a próxima ação. */
+	const [erroDaLiberacao, setErroDaLiberacao] = useState<string | undefined>()
 	/** Registrar o contato avança o lead: um clique, um registro, com o anel no link. */
 	const contato = useAcao(mensagemDoContato)
-
+	/** Aceitar e recusar o envio do Gerente (task 63): toda recusa é de envio que mudou, e a fila relê. */
+	const resposta = useAcao(mensagemDaResposta)
+	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
+	const limparAviso = useCallback(() => setAviso(null), [])
 	const leitura = useLeitura<LeadsLidos>(
 		caminhoComFiltros('/hub/corretor/leads', { estado: aba === 'TODOS' ? null : aba }),
 		{ manterAoTrocar: true },
 	)
+	/**
+	 * O prazo de 5 minutos anda na tela: o envio que expira sai da lista sem esperar a releitura. Contado do
+	 * `agora` do servidor, e não do relógio do aparelho (review da #189).
+	 */
+	const agora = useAgoraDoServidor(leitura.estado === 'pronta' ? leitura.dados.agora : undefined, 1_000)
 	const navbar = {
 		ativa: 'leads' as const,
 		iniciais,
@@ -76,18 +130,18 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 	}
 
 	const dados = leitura.estado === 'pronta' ? leitura.dados : null
-	const agora = new Date()
 	/**
 	 * A busca é local: a fila é da carteira de um corretor só, vem inteira (sem limite de linhas) e
 	 * cabe na tela. O texto fica na URL como os filtros.
 	 */
 	const linhas: LeadDoCorretor[] =
 		dados?.leads
-			.filter(l => casaComABusca(l.cliente, l.cpf, busca.texto))
+			.filter(l => casaComABusca(l.cliente, l.cpf ?? '', busca.texto))
 			.map(l => ({
 				id: l.id,
 				nome: l.cliente,
-				cpf: l.cpf,
+				cpf: l.cpf || '—',
+				whatsapp: l.telefone ? mascararTelefone(l.telefone) : null,
 				// Sem o Serasa no fluxo (task 58), a API não tem motivo a dar: travessão.
 				motivo: l.motivoDoBloqueio ?? '—',
 				espera: duracaoDesde(l.esperandoDesdeEm, agora),
@@ -95,6 +149,8 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 				podeLiberar: l.podeLiberar,
 				contato: rotuloDoContato(l.estado, l.proximoContato),
 				origem: rotuloDaOrigem(l.origem),
+				// o lead em atendimento sem jornada não tem outra ação na linha (re-review da #183)
+				href: l.clienteId ? `/dwhub/clientes/${l.clienteId}` : null,
 			})) ?? []
 
 	if (!dados)
@@ -119,21 +175,56 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 		setEnviando(true)
 		setErro(undefined)
 		try {
-			await chamarApi(`/leads/${escolhido.id}/liberacao`, { metodo: 'POST', corpo: { motivo } })
-			// fecha com a lista já relida: fechado antes, o lead liberado ficava na lista por um instante
-			await leitura.recarregar()
-			fechar()
-		} catch (falha) {
-			setErro(mensagemDaLiberacao(falha))
+			await confirmarLiberacao({
+				liberar: () => chamarApi(`/leads/${escolhido.id}/liberacao`, { metodo: 'POST', corpo: { motivo } }),
+				reler: leitura.recarregar,
+				fechar,
+				errarNoDialogo: setErro,
+				errarNaTela: setErroDaLiberacao,
+			})
 		} finally {
 			setEnviando(false)
 		}
+	}
+
+	const abrirLiberacao = (id: string) => {
+		// O erro de um "Registrar" anterior esconderia o da liberação (os dois dividem o ErroFlutuante).
+		contato.limparErro()
+		resposta.limparErro()
+		setErroDaLiberacao(undefined)
+		setLiberando(id)
+	}
+
+	/**
+	 * Aceitou: relê (o lead entra na fila dele) e avisa. Recusa do envio (expirou, já respondido, saiu da
+	 * fila): relê, e o texto fica sobre a lista relida, sem o envio.
+	 */
+	const responder = async (envioId: string, acao: 'aceite' | 'recusa') => {
+		contato.limparErro()
+		setErroDaLiberacao(undefined)
+		const ok = await resposta.executar(envioId, async () => {
+			try {
+				await chamarApi(`/leads/envios/${envioId}/${acao}`, { metodo: 'POST' })
+			} finally {
+				await leitura.recarregar()
+			}
+		})
+		if (ok)
+			setAviso({
+				texto:
+					acao === 'aceite'
+						? 'Lead aceito. Ele está na sua fila.'
+						: 'Lead recusado. Ele volta para o Gerente.',
+				chave: Date.now(),
+			})
 	}
 
 	const registrarContato = async (id: string) => {
 		const lead = dados.leads.find(l => l.id === id)
 		const proximo = lead?.proximoContato
 		if (!proximo) return
+		setErroDaLiberacao(undefined)
+		resposta.limparErro()
 		await contato.executar(id, async () => {
 			await chamarApi(`/leads/${id}/contato`, { metodo: 'PATCH', corpo: { estado: proximo } })
 			await leitura.recarregar()
@@ -151,14 +242,26 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 				leads={linhas}
 				aoTrocarAba={nova => trocar({ estado: nova === 'TODOS' ? null : nova })}
 				aoBuscar={busca.aoMudar}
-				aoLiberar={setLiberando}
+				aoLiberar={abrirLiberacao}
 				aoRegistrarContato={registrarContato}
 				registrandoContato={contato.ocupada}
+				enviados={enviadosNoPrazo(dados.enviados ?? [], agora).map(e => ({
+					id: e.envioId,
+					nome: e.cliente,
+					origem: rotuloDaOrigem(e.origem),
+					enviadoPor: `Enviado por ${e.enviadoPor}`,
+					prazo: prazoRestante(e.expiraEm, agora),
+				}))}
+				aoAceitar={id => responder(id, 'aceite')}
+				aoRecusar={id => responder(id, 'recusa')}
+				respondendo={resposta.ocupada}
 				liberacao={
 					escolhido && {
-						lead: `${escolhido.cliente} · CPF ${escolhido.cpf}`,
+						lead: escolhido.cpf ? `${escolhido.cliente} · CPF ${escolhido.cpf}` : escolhido.cliente,
 						explicacao:
-							'O lead foi bloqueado na simulação. Liberar permite que ele siga o cadastro no app. A ação não precisa de aprovação, mas fica registrada na auditoria com o seu nome.',
+							// O "Liberar" só aparece com a jornada parada no app (bloqueada pelo bureau antes da task 58, ou
+							// no CPF): é o que ele destrava (review da #183).
+							'A jornada deste cliente está parada no app. Liberar permite que ele siga o cadastro. A ação não precisa de aprovação, mas fica registrada na auditoria com o seu nome.',
 						motivo,
 						registro: `Registro imutável · ${dataHora(agora)} · ${nome}`,
 						origem: rotuloDaOrigem(escolhido.origem),
@@ -171,7 +274,8 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 					}
 				}
 			/>
-			<ErroFlutuante texto={contato.erro} />
+			<ErroFlutuante texto={contato.erro ?? resposta.erro ?? erroDaLiberacao} />
+			<AvisoFlutuante texto={aviso?.texto ?? null} chave={aviso?.chave} aoSumir={limparAviso} />
 		</EsmaeceAoRecarregar>
 	)
 }

@@ -54,7 +54,7 @@ function recorteDe(ctx: ExecutionContext): RecorteDaBusca {
 	const quem = ctx.usuario!
 	if (quem.papel === Papel.CORRETOR) return { papel: 'CORRETOR', id: quem.id }
 	if (quem.papel === Papel.CORRESPONDENTE) return { papel: 'CORRESPONDENTE', id: quem.id }
-	return { papel: 'DONO' }
+	return { papel: 'GERENTE' }
 }
 
 /**
@@ -65,7 +65,7 @@ function recorteDe(ctx: ExecutionContext): RecorteDaBusca {
 export class BuscaGlobal extends Handler<typeof BuscaGlobalInputSchema, typeof BuscaGlobalOutputSchema> {
 	readonly name = 'hub_busca_global'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.CORRETOR, Papel.CORRESPONDENTE, Papel.DONO] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.CORRESPONDENTE, Papel.GERENTE] as const
 	readonly inputSchema = BuscaGlobalInputSchema
 	readonly outputSchema = BuscaGlobalOutputSchema
 

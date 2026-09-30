@@ -36,8 +36,8 @@ export class InteressesDoCliente extends Handler<
 > {
 	readonly name = 'hub_interesses_do_cliente'
 	readonly auditoria = 'somente-leitura'
-	/** O corretor lê o cliente da carteira dele; o Dono, qualquer um (como o detalhe). */
-	override readonly papeis = [Papel.DONO, Papel.CORRETOR] as const
+	/** O corretor lê o cliente da carteira dele; o Gerente, qualquer um (como o detalhe). */
+	override readonly papeis = [Papel.GERENTE, Papel.CORRETOR] as const
 	readonly inputSchema = InteressesDoClienteInputSchema
 	readonly outputSchema = InteressesDoClienteOutputSchema
 

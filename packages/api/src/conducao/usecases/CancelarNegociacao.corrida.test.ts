@@ -4,11 +4,14 @@ import { EstadoUnidade } from '@estoque/enums'
 import { EtapaProcesso } from '@financiamento/enums'
 import { ProcessoCaixaRepository } from '@financiamento/repositories'
 import { AbrirProcessoCaixa } from '@financiamento/usecases'
+import { FollowUpRepository } from '@followup/repositories'
+import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { db } from '@shared/db/drizzle'
-import { notificacao } from '@shared/db/drizzle/schema'
+import { cliente, followUp, notificacao } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { correspondente, corretor, prepararFinanciamento } from '@test/support/financiamento'
+import { CLIENTE_ID, CORRETOR_ID, semearUnidade } from '@test/support/semear'
 import { eq } from 'drizzle-orm'
 import { CancelarNegociacao } from './CancelarNegociacao'
 
@@ -30,10 +33,12 @@ describe('CancelarNegociacao · corrida no Postgres', () => {
 
 	const processos = () => env.bed.resolve<ProcessoCaixaRepository>(ProcessoCaixaRepository)
 	const cancelar = () =>
-		new CancelarNegociacao(env.ns, env.us, processos()).execute(
-			{ id: env.n.id.value, motivo: 'cliente desistiu' },
-			corretor,
-		)
+		new CancelarNegociacao(
+			env.ns,
+			env.us,
+			processos(),
+			env.bed.resolve<FollowUpRepository>(FollowUpRepository),
+		).execute({ id: env.n.id.value, motivo: 'cliente desistiu' }, corretor)
 	const abrir = () =>
 		env.bed
 			.resolve<AbrirProcessoCaixa>(AbrirProcessoCaixa)
@@ -127,6 +132,66 @@ describe('CancelarNegociacao · corrida no Postgres', () => {
 		expect((await processos().findById(segunda.processoEncerradoId as string))?.etapa).toBe(
 			EtapaProcesso.CANCELADO,
 		)
+	})
+
+	/**
+	 * A desistência pela parcela agenda o follow-up, cujo `INSERT` toma `FOR KEY SHARE` no cliente. Quem
+	 * abre a negociação nova do mesmo cliente (`IniciarNegociacao`, `AbrirNegociacaoDireta`) trava o
+	 * cliente `FOR UPDATE` no `exigirCreditoLiberado` e depois espera o índice único da negociação viva do
+	 * cliente, que o cancelamento em curso segura. Com a trava do cliente tomada no fim, as duas se
+	 * esperavam: "deadlock detected" (review da #191). O cancelamento trava o cliente antes de tudo.
+	 */
+	it('desistência pela parcela e negociação nova do mesmo cliente se enfileiram pelo cliente, sem deadlock', async () => {
+		const outraUnidade = crypto.randomUUID()
+		await semearUnidade(outraUnidade, { numero: '102' })
+		const followUps = env.bed.resolve<FollowUpRepository>(FollowUpRepository)
+		const ler = followUps.ativoDoClienteTravado.bind(followUps)
+		let chegou: () => void = () => {}
+		const noPortao = new Promise<void>(resolve => {
+			chegou = resolve
+		})
+		let soltar: () => void = () => {}
+		const portao = new Promise<void>(resolve => {
+			soltar = resolve
+		})
+		followUps.ativoDoClienteTravado = async (clienteId, tx) => {
+			followUps.ativoDoClienteTravado = ler
+			chegou()
+			await portao
+			return ler(clienteId, tx)
+		}
+		const nova = Negociacao.criar({
+			clienteId: CLIENTE_ID,
+			unidadeId: outraUnidade,
+			corretorId: CORRETOR_ID,
+			correspondenteId: null,
+			interesseId: env.n.interesseId.value,
+		})
+		let resultados: PromiseSettledResult<unknown>[] = []
+		try {
+			const cancelamento = new CancelarNegociacao(env.ns, env.us, processos(), followUps).execute(
+				{ id: env.n.id.value, motivo: 'a parcela não coube', desistenciaPelaParcela: true },
+				corretor,
+			)
+			await ateOPortao(noPortao, cancelamento)
+			const abertura = db.transaction(async tx => {
+				await tx.select({ id: cliente.id }).from(cliente).where(eq(cliente.id, CLIENTE_ID)).for('update')
+				await env.ns.save(nova, tx)
+			})
+			await Bun.sleep(200)
+			soltar()
+			resultados = await Promise.allSettled([cancelamento, abertura])
+		} finally {
+			followUps.ativoDoClienteTravado = ler
+		}
+
+		const falhas = resultados.flatMap(r =>
+			r.status === 'rejected' ? [String((r.reason as { cause?: unknown }).cause ?? r.reason)] : [],
+		)
+		expect(falhas).toEqual([])
+		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.CANCELADA)
+		expect((await env.ns.findById(nova.id.value))?.etapa).toBe(EtapaNegociacao.INICIADA)
+		expect(await db.select().from(followUp).where(eq(followUp.clienteId, CLIENTE_ID))).toHaveLength(1)
 	})
 
 	it('cancelar com processo vivo encerra o processo e avisa o correspondente', async () => {

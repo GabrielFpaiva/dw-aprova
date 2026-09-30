@@ -1,17 +1,23 @@
 import type { ApplicationErrors } from '@equipe/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { CarteiraDoCorretor, UsuarioRepository } from '@equipe/repositories'
-import { PAPEIS_INTERNOS, Papel, type PapelInterno } from '@shared/auth'
+import {
+	CarteiraDoCorretor,
+	ProcessosDoCorrespondente,
+	TriagensDelegadas,
+	UsuarioRepository,
+} from '@equipe/repositories'
+import { PAPEIS_CONVIDAVEIS, PAPEIS_INTERNOS, Papel, type PapelInterno } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-import { garantirQueNaoEOUltimoDono } from './DesativarUsuario'
+import { devolverTriagens, garantirQueNaoEOUltimoGerente } from './DesativarUsuario'
 
 export const EditarPermissoesInputSchema = z.object({
 	id: z.uuid(),
-	papel: z.enum(PAPEIS_INTERNOS),
+	/** O papel novo sai da lista do convite, com o `FINANCEIRO` desde a task 69. */
+	papel: z.enum(PAPEIS_CONVIDAVEIS),
 })
 
 export const EditarPermissoesOutputSchema = z.object({
@@ -32,13 +38,15 @@ export class EditarPermissoes extends Handler<
 > {
 	readonly name = 'editar_permissoes'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.DONO] as const
+	override readonly papeis = [Papel.GERENTE] as const
 	readonly inputSchema = EditarPermissoesInputSchema
 	readonly outputSchema = EditarPermissoesOutputSchema
 
 	constructor(
 		private readonly usuarioRepository: UsuarioRepository,
 		private readonly carteira: CarteiraDoCorretor,
+		private readonly processos: ProcessosDoCorrespondente,
+		private readonly triagens: TriagensDelegadas,
 	) {
 		super()
 	}
@@ -51,14 +59,14 @@ export class EditarPermissoes extends Handler<
 				throw new BaseError<ApplicationErrors>('USUARIO_NAO_ENCONTRADO')
 			}
 
-			/** Rebaixar o último Dono deixa a casa sem Dono, igual a desativá-lo. */
-			if (input.papel !== Papel.DONO) {
-				await garantirQueNaoEOUltimoDono(this.usuarioRepository, alvo, transaction)
+			/** Rebaixar o último Gerente deixa a casa sem Gerente, igual a desativá-lo. */
+			if (input.papel !== Papel.GERENTE) {
+				await garantirQueNaoEOUltimoGerente(this.usuarioRepository, alvo, transaction)
 			}
 
 			/**
 			 * Corretor que deixa de ser corretor não alcança mais a carteira, e ninguém mais a alcança
-			 * (plano da fase 2B, decisão 3): o Dono transfere antes (`POST /equipe/:id/carteira`).
+			 * (plano da fase 2B, decisão 3): o Gerente transfere antes (`POST /equipe/:id/carteira`).
 			 */
 			if (
 				alvo.papel === Papel.CORRETOR &&
@@ -68,7 +76,23 @@ export class EditarPermissoes extends Handler<
 				throw new BaseError<ApplicationErrors>('CARTEIRA_NAO_VAZIA')
 			}
 
+			/**
+			 * O mesmo para o correspondente (task 69): os processos abertos ficavam presos a quem não os
+			 * alcança mais — o `FINANCEIRO`, que passou a se dar pela troca, não alcança negociação nenhuma.
+			 * Passam antes, pela desativação com destino ou pela redistribuição.
+			 */
+			if (
+				alvo.papel === Papel.CORRESPONDENTE &&
+				input.papel !== Papel.CORRESPONDENTE &&
+				(await this.processos.listarAbertosDe(alvo.id.value, transaction)).length > 0
+			) {
+				throw new BaseError<ApplicationErrors>('PROCESSOS_NAO_VAZIOS')
+			}
+
 			const de = alvo.papel
+			// quem deixa de ser correspondente devolve ao Gerente a triagem delegada (task 62)
+			const triagensDevolvidas =
+				input.papel === Papel.CORRESPONDENTE ? [] : await devolverTriagens(this.triagens, alvo, transaction)
 			alvo.trocarPapel(input.papel)
 			await this.usuarioRepository.save(alvo, transaction)
 
@@ -76,7 +100,7 @@ export class EditarPermissoes extends Handler<
 				entidade: 'usuario',
 				entidadeId: alvo.id.value,
 				clienteId: null,
-				dados: { de, para: alvo.papel },
+				dados: { de, para: alvo.papel, ...(triagensDevolvidas.length > 0 ? { triagensDevolvidas } : {}) },
 			})
 
 			return { id: alvo.id.value, papel: alvo.papel as PapelInterno }

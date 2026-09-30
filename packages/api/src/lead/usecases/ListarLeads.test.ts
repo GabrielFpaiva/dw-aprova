@@ -20,8 +20,8 @@ const como = (papel: Papel): { usuario: AuthenticatedUser } => ({
 	usuario: { id: CORRETOR_ID, email: 'corretor@dwimoveisjp.com.br', papel },
 })
 
-/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 describe('ListarLeads', () => {
 	let testBed: TestBed
@@ -58,9 +58,9 @@ describe('ListarLeads', () => {
 		await testBed.destroy()
 	})
 
-	/** Hub sem admin: o Dono lê a fila de qualquer carteira (decisão 11). */
-	it('o Dono vê a fila inteira', async () => {
-		const resultado = await listarLeads.execute({}, dono)
+	/** Hub sem admin: o Gerente lê a fila de qualquer carteira (decisão 11). */
+	it('o Gerente vê a fila inteira', async () => {
+		const resultado = await listarLeads.execute({}, gerente)
 
 		expect(resultado.leads).toHaveLength(2)
 	})
@@ -73,15 +73,15 @@ describe('ListarLeads', () => {
 	})
 
 	it('aplica o limite padrão quando ninguém pede página', async () => {
-		const { limite, offset } = await listarLeads.execute({}, dono)
+		const { limite, offset } = await listarLeads.execute({}, gerente)
 
 		expect(limite).toBe(LIMITE_PADRAO)
 		expect(offset).toBe(0)
 	})
 
 	it('respeita o limite pedido, e a segunda página traz o resto', async () => {
-		const primeira = await listarLeads.execute({ limite: 1 }, dono)
-		const segunda = await listarLeads.execute({ limite: 1, offset: 1 }, dono)
+		const primeira = await listarLeads.execute({ limite: 1 }, gerente)
+		const segunda = await listarLeads.execute({ limite: 1, offset: 1 }, gerente)
 
 		expect(primeira.leads).toHaveLength(1)
 		expect(segunda.leads).toHaveLength(1)

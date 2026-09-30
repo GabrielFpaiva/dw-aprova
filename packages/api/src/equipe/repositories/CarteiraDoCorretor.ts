@@ -6,6 +6,17 @@ export interface CarteiraMovida {
 	readonly negociacoes: number
 	readonly interesses: number
 	readonly visitas: number
+	/** O lead da captura de que ele é responsável (task 63): sem cliente, a carteira mora no lead. */
+	readonly leads: number
+}
+
+/** O que mudou de mãos com um cliente só (task 63): o aceite do envio do lead. */
+export interface ClienteMovido {
+	/** O corretor de antes; nulo quando o cliente não tinha (o do app sem link, o que o Gerente cadastrou). */
+	readonly deId: string | null
+	readonly negociacoes: number
+	readonly interesses: number
+	readonly visitas: number
 }
 
 /**
@@ -33,4 +44,11 @@ export abstract class CarteiraDoCorretor {
 
 	/** Move tudo o que está vivo da origem para o destino. Chamar dentro da transação do usecase. */
 	abstract transferir(origemId: string, destinoId: string, tx: Transaction): Promise<CarteiraMovida>
+
+	/**
+	 * Move o vivo de um cliente só para o destino (task 63, que absorveu a 51): o cliente, a negociação
+	 * ativa, os interesses vivos e as visitas agendadas dele — o mesmo recorte de `transferir`. Quem chama
+	 * trava o cliente antes (`ClienteRepository.findByIdForUpdate`).
+	 */
+	abstract transferirCliente(clienteId: string, destinoId: string, tx: Transaction): Promise<ClienteMovido>
 }

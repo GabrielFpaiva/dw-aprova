@@ -1,0 +1,3 @@
+export type DomainErrors = 'ANOTACAO_INVALIDA' | 'ANOTACAO_CORROMPIDA'
+
+export type ApplicationErrors = 'NEGOCIACAO_NAO_ENCONTRADA' | 'NEGOCIACAO_ENCERRADA'

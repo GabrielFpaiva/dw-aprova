@@ -1,5 +1,6 @@
 import 'reflect-metadata'
 import { describe, expect, it } from 'bun:test'
+import * as anotacao from '@anotacao/usecases'
 import * as cliente from '@cliente/usecases'
 import * as conducao from '@conducao/usecases'
 import * as credito from '@credito/usecases'
@@ -7,10 +8,13 @@ import * as dispositivo from '@dispositivo/usecases'
 import * as documento from '@documento/usecases'
 import * as equipe from '@equipe/usecases'
 import * as estoque from '@estoque/usecases'
+import * as financeiro from '@financeiro/usecases'
 import * as financiamento from '@financiamento/usecases'
+import * as followup from '@followup/usecases'
 import * as interesse from '@interesse/usecases'
 import * as jornada from '@jornada/usecases'
 import * as lead from '@lead/usecases'
+import * as meta from '@meta/usecases'
 import * as negociacao from '@negociacao/usecases'
 import * as notificacao from '@notificacao/usecases'
 import * as regra from '@regra/usecases'
@@ -23,6 +27,7 @@ import type { z } from 'zod'
 import { DADOS_POR_ACAO } from './acoes'
 
 const MODULOS = [
+	anotacao,
 	cliente,
 	conducao,
 	credito,
@@ -30,10 +35,13 @@ const MODULOS = [
 	documento,
 	equipe,
 	estoque,
+	financeiro,
 	financiamento,
+	followup,
 	interesse,
 	jornada,
 	lead,
+	meta,
 	negociacao,
 	notificacao,
 	regra,

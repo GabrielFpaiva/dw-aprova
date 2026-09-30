@@ -1,0 +1,8 @@
+export type DomainErrors =
+	| 'MES_INVALIDO'
+	| 'META_INVALIDA'
+	| 'META_DE_MES_ENCERRADO'
+	| 'META_CORROMPIDA'
+	| 'META_SEM_MUDANCA'
+
+export type ApplicationErrors = 'CORRETOR_NAO_ENCONTRADO' | 'CORRETOR_INATIVO' | 'META_ALTERADA_POR_OUTRO'

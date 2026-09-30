@@ -1,9 +1,13 @@
 import type { ApplicationErrors } from '@conducao/errors'
-import { PAPEL_DO_DONO } from '@conducao/papeis'
+import { PAPEL_DO_GERENTE } from '@conducao/papeis'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { UnidadeRepository } from '@estoque/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ProcessoCaixaRepository } from '@financiamento/repositories'
+import { MotivoDoFollowUp } from '@followup/enums'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { FollowUpRepository } from '@followup/repositories'
+import { agendarFollowUp } from '@followup/usecases/agendarFollowUp'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { moverUnidade } from '@negociacao/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -21,29 +25,46 @@ import { z } from 'zod'
 export const CancelarNegociacaoInputSchema = z.object({
 	id: z.uuid(),
 	motivo: z.string().trim().min(1).max(500),
+	/**
+	 * A desistência foi pelo valor da parcela (decisão 13 da supertask de 29/09): o cliente entra no
+	 * follow-up mensal (task 71). Ausente é falso — o site de antes não manda.
+	 */
+	desistenciaPelaParcela: z.boolean().optional(),
 })
 
 export const CancelarNegociacaoOutputSchema = z.object({
 	etapa: z.enum(EtapaNegociacao),
 	/** O processo da Caixa encerrado como desistência nesta mesma transação, quando havia um vivo. */
 	processoEncerradoId: z.string().nullable(),
+	/**
+	 * O follow-up do cliente, quando a desistência foi pela parcela: o agendado agora, ou o vivo que ele já
+	 * tinha. Sem a marca, null. O site confere a presença do campo para saber que a API o agendou.
+	 */
+	followUpId: z.string().nullable(),
+	/** Falso quando o cliente já tinha um follow-up vivo, que continua. Sem a marca, null. */
+	followUpNovo: z.boolean().nullable(),
+	/**
+	 * O dia do próximo contato (`aaaa-mm-dd`) do follow-up da resposta — o do vivo, quando ele continua com
+	 * a data dele. A tela diz esta data, não "em 30 dias" (review da #191). Sem a marca, null.
+	 */
+	proximoContatoEm: z.string().nullable(),
 })
 
 /**
  * Decisões 7 e 7a da spec `2026-09-23-hub-sem-admin-design.md`. O corretor cancela até o
  * financiamento. Depois do contrato assinado, desfazer contrato no banco não é gesto de corretor:
- * ele avisa (`AvisarDesistencia`) e quem cancela é o Dono. Nas etapas do corretor o Dono não
+ * ele avisa (`AvisarDesistencia`) e quem cancela é o Gerente. Nas etapas do corretor o Gerente não
  * cancela — é trabalho de quem está com o cliente. A entidade aceita cancelar em qualquer etapa
  * ativa; a restrição mora aqui.
  */
 const ETAPAS_EM_QUE_CANCELA = {
 	CORRETOR: new Set([EtapaNegociacao.INICIADA, EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO]),
-	DONO: new Set([EtapaNegociacao.CONTRATO_ASSINADO]),
+	GERENTE: new Set([EtapaNegociacao.CONTRATO_ASSINADO]),
 } as const satisfies Record<string, ReadonlySet<EtapaNegociacao>>
 
 function exigirEtapaEmQueCancela(papel: Papel, etapa: EtapaNegociacao): void {
 	const etapas: ReadonlySet<EtapaNegociacao> =
-		papel === Papel.CORRETOR ? ETAPAS_EM_QUE_CANCELA.CORRETOR : ETAPAS_EM_QUE_CANCELA.DONO
+		papel === Papel.CORRETOR ? ETAPAS_EM_QUE_CANCELA.CORRETOR : ETAPAS_EM_QUE_CANCELA.GERENTE
 	if (!etapas.has(etapa)) {
 		throw new BaseError<ApplicationErrors>('ETAPA_NAO_ADMITE_CANCELAMENTO', { etapa, papel })
 	}
@@ -51,7 +72,8 @@ function exigirEtapaEmQueCancela(papel: Papel, etapa: EtapaNegociacao): void {
 
 /**
  * Cancelar a negociação: encerra com o motivo e o prazo de acesso da G05 de agora, devolve a
- * unidade ao estoque e encerra o processo vivo da Caixa como desistência, tudo numa transação. O
+ * unidade ao estoque, encerra o processo vivo da Caixa como desistência e, na desistência pela parcela,
+ * agenda o follow-up mensal do cliente (task 71), tudo numa transação. O
  * aviso ao correspondente sai do evento de auditoria (`shared/notificacao/regras.ts`).
  */
 @injectable()
@@ -61,7 +83,7 @@ export class CancelarNegociacao extends Handler<
 > {
 	readonly name = 'cancelar_negociacao'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR, PAPEL_DO_DONO] as const
+	override readonly papeis = [Papel.CORRETOR, PAPEL_DO_GERENTE] as const
 	readonly inputSchema = CancelarNegociacaoInputSchema
 	readonly outputSchema = CancelarNegociacaoOutputSchema
 
@@ -69,6 +91,7 @@ export class CancelarNegociacao extends Handler<
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly unidades: UnidadeRepository,
 		private readonly processos: ProcessoCaixaRepository,
+		private readonly followUps: FollowUpRepository,
 	) {
 		super()
 	}
@@ -79,6 +102,17 @@ export class CancelarNegociacao extends Handler<
 		return this.withTransaction(ctx, async transaction => {
 			/** Alcance primeiro, sem trava: fora da carteira responde 404 antes de travar qualquer linha. */
 			const lida = await carregarNegociacaoNoAlcance(this.negociacoes, input.id, usuario, transaction)
+
+			/**
+			 * Na desistência pela parcela o follow-up vai trancar o cliente (`FOR KEY SHARE`, pela chave
+			 * estrangeira do `INSERT`). A trava vem **antes de todas**: quem abre a negociação nova do mesmo
+			 * cliente o trava `FOR UPDATE` (`exigirCreditoLiberado`) e então espera o índice da negociação viva
+			 * e a unidade, que este cancelamento segura; tomada no fim, fechava o ciclo (review da #191).
+			 * Ordem: cliente → processo → negociação → unidade → follow-up.
+			 */
+			if (input.desistenciaPelaParcela) {
+				await this.followUps.travarClienteParaAgendar(lida.clienteId.value, transaction)
+			}
 
 			/**
 			 * Ordem das travas: **processo antes da negociação**, a do financiamento
@@ -141,14 +175,41 @@ export class CancelarNegociacao extends Handler<
 				processoEncerradoId = processo.id.value
 			}
 
+			/** Depois das travas do cliente, do processo e da negociação: o follow-up é a última linha travada. */
+			const followUp = input.desistenciaPelaParcela
+				? await agendarFollowUp(
+						this.followUps,
+						{
+							clienteId: negociacao.clienteId.value,
+							negociacaoId: negociacao.id.value,
+							processoId: null,
+							motivo: MotivoDoFollowUp.DESISTENCIA_PELA_PARCELA,
+						},
+						new Date(),
+						transaction,
+					)
+				: null
+
 			await this.auditar(transaction, ctx, {
 				entidade: 'negociacao',
 				entidadeId: negociacao.id.value,
 				clienteId: negociacao.clienteId.value,
-				dados: { de, para: negociacao.etapa, motivo: input.motivo, processoId: processoEncerradoId },
+				dados: {
+					de,
+					para: negociacao.etapa,
+					motivo: input.motivo,
+					processoId: processoEncerradoId,
+					...(followUp ? { followUpId: followUp.followUpId, followUpNovo: followUp.novo } : {}),
+				},
 			})
 
-			return { etapa: negociacao.etapa, processoEncerradoId }
+			return {
+				etapa: negociacao.etapa,
+				processoEncerradoId,
+				followUpId: followUp?.followUpId ?? null,
+				followUpNovo: followUp?.novo ?? null,
+				proximoContatoEm: followUp?.proximoContatoEm ?? null,
+			}
 		})
 	}
 }

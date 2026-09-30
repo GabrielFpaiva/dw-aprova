@@ -43,7 +43,7 @@ interface UnidadesLidas {
 }
 
 /**
- * B10 ligada à API. O corretor lê o estoque, quem mexe nele é o Dono.
+ * B10 ligada à API. O corretor lê o estoque, quem mexe nele é o Gerente.
  *
  * Com `clienteId` (vindo do detalhe do cliente ou do fim do cadastro), a tela serve para escolher a
  * unidade: cada unidade disponível oferece "Registrar interesse", que registra pelo cliente da
@@ -204,7 +204,7 @@ export function ImoveisConectada({
 						? abrir
 							? 'Escolha a unidade para abrir a negociação do cliente'
 							: 'Escolha a unidade para registrar o interesse do cliente'
-						: `${disponiveis} ${disponiveis === 1 ? 'unidade disponível' : 'unidades disponíveis'} · consulta apenas, o estoque é do Dono`
+						: `${disponiveis} ${disponiveis === 1 ? 'unidade disponível' : 'unidades disponíveis'} · consulta apenas, o estoque é do Gerente`
 				}
 				empreendimento={unidades.dados.empreendimento.nome}
 				empreendimentos={estoque.dados.empreendimentos.map(e => ({

@@ -1,5 +1,5 @@
 import { Cliente } from '@cliente/entities'
-import type { TipoRenda } from '@cliente/enums'
+import type { EstadoCivil, TipoRenda } from '@cliente/enums'
 import type { ApplicationErrors } from '@cliente/errors'
 import type { EscopoDeClientes } from '@cliente/objects'
 import { db } from '@shared/db/drizzle'
@@ -40,6 +40,7 @@ const toEntity = (row: Row): Cliente =>
 		renda: row.rendaTipo
 			? { tipo: row.rendaTipo as TipoRenda, valorMensalCentavos: row.rendaValorCentavos }
 			: null,
+		estadoCivil: row.estadoCivil as EstadoCivil | null,
 	})
 
 @injectable()
@@ -57,6 +58,14 @@ export class DrizzleClienteRepository extends ClienteRepository {
 
 	override async travar(id: string, tx: Transaction): Promise<void> {
 		await tx.select({ id: clienteTable.id }).from(clienteTable).where(eq(clienteTable.id, id)).for('update')
+	}
+
+	override async travarSemChave(id: string, tx: Transaction): Promise<void> {
+		await tx
+			.select({ id: clienteTable.id })
+			.from(clienteTable)
+			.where(eq(clienteTable.id, id))
+			.for('no key update')
 	}
 
 	override async findByIdCompartilhado(id: string, tx: Transaction): Promise<Cliente | null> {
@@ -167,6 +176,7 @@ export class DrizzleClienteRepository extends ClienteRepository {
 			corretorId: entity.corretorId?.value ?? null,
 			rendaTipo: entity.renda?.tipo ?? null,
 			rendaValorCentavos: entity.renda?.valorMensalCentavos ?? null,
+			estadoCivil: entity.estadoCivil,
 			updatedAt: new Date(),
 		}
 
@@ -228,6 +238,7 @@ export class DrizzleClienteRepository extends ClienteRepository {
 				origem: entity.origem,
 				rendaTipo: entity.renda?.tipo ?? null,
 				rendaValorCentavos: entity.renda?.valorMensalCentavos ?? null,
+				estadoCivil: entity.estadoCivil,
 			})
 			.onConflictDoNothing({ target: clienteTable.cpf })
 			.returning()

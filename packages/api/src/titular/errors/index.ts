@@ -12,10 +12,22 @@ export type DomainErrors =
 	/** A cópia passou de `GUARDA_DA_COPIA_DIAS` e a rotina já a apagou (ou vai apagar). */
 	| 'COPIA_EXPIRADA'
 	| 'COPIA_EM_PEDIDO_DE_OUTRO_TIPO'
+	/**
+	 * O pedido sem titular, ou com dois (task 75): o titular é um cliente ou um lead da captura. Também o
+	 * pedido que já não é do lead e alguém tenta passar ao cliente de novo.
+	 */
+	| 'PEDIDO_SEM_TITULAR'
 
 export type ApplicationErrors =
 	| 'PEDIDO_NAO_ENCONTRADO'
 	| 'CLIENTE_NAO_ENCONTRADO'
+	/** O lead da captura titular (task 75) que não existe: a busca da A15.1 estava velha (o lead foi fundido). */
+	| 'LEAD_NAO_ENCONTRADO'
+	/**
+	 * A correção de e-mail ou endereço do lead da captura (task 75): ele só tem o nome e o WhatsApp que a pessoa
+	 * deixou. O resto não existe para corrigir.
+	 */
+	| 'CAMPO_FORA_DO_LEAD'
 	/** Nada a corrigir: nenhum campo veio, ou todos vieram iguais ao cadastro. */
 	| 'CORRECAO_SEM_CAMPOS'
 	/** O titular não tem e-mail, e a resposta não disse por onde foi entregue. */

@@ -16,7 +16,7 @@ export const Padrao: StoryObj<typeof ImoveisDoCorretor> = {
 	args: {
 		iniciais: 'MS',
 		aoIniciarNegociacao: () => {},
-		subtitulo: '123 unidades disponíveis · consulta apenas, o estoque é do Dono',
+		subtitulo: '123 unidades disponíveis · consulta apenas, o estoque é do Gerente',
 		empreendimento: 'Reserva do Vale',
 		abaAtiva: 'DISPONIVEL',
 		busca: '',

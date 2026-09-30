@@ -30,7 +30,7 @@ const EMPREENDIMENTO = '7c9e2f10-4b6d-4a83-9f21-5e8a3b7c1d20'
 
 const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const outro = { usuario: { id: OUTRO, email: 'outro@dw.com', papel: Papel.CORRETOR } }
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 /** 28/09: o corretor abre a negociação direto do cliente, escolhendo a unidade num passo só. */
 describe('AbrirNegociacaoDireta', () => {
@@ -49,10 +49,9 @@ describe('AbrirNegociacaoDireta', () => {
 			clientes,
 			interesses,
 			jornadas,
-			leads,
 			visitas,
 			new RegistrarInteresseDoCorretor(interesses, clientes, unidades),
-			new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, leads, clientes),
+			new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, clientes),
 		)
 
 	beforeEach(async () => {
@@ -147,14 +146,13 @@ describe('AbrirNegociacaoDireta', () => {
 		expect((await negociacoes.findById(id))?.etapa).toBe(EtapaNegociacao.INICIADA)
 	})
 
-	/** O lead do Hub (task 18) não tem jornada: é o lead vivo que segura a negociação até a liberação. */
-	it('cliente com lead vivo é recusado antes de registrar o interesse', async () => {
+	/** Task 60: o lead é a porta de entrada de todo cliente, e o lead vivo não segura mais a negociação. */
+	it('cliente com lead vivo abre normalmente', async () => {
 		await leads.save(Lead.create({ clienteId }))
 
-		const { error } = await tryCatchAsync(() => usecase().execute({ clienteId, unidadeId }, corretor))
+		const { id } = await usecase().execute({ clienteId, unidadeId }, corretor)
 
-		expect((error as BaseError).code).toBe('CREDITO_NAO_LIBERADO')
-		expect(await interesses.findVivosDoCliente(clienteId)).toHaveLength(0)
+		expect((await negociacoes.findById(id))?.etapa).toBe(EtapaNegociacao.INICIADA)
 	})
 
 	it('crédito liberado abre normalmente', async () => {
@@ -191,7 +189,7 @@ describe('AbrirNegociacaoDireta', () => {
 	})
 
 	it('só o corretor abre', async () => {
-		const { error } = await tryCatchAsync(() => usecase().execute({ clienteId, unidadeId }, dono))
+		const { error } = await tryCatchAsync(() => usecase().execute({ clienteId, unidadeId }, gerente))
 
 		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})

@@ -4,6 +4,8 @@ import { TipoRenda } from '@cliente/enums'
 import { exigencias } from '@documento/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
+import { db } from '@shared/db/drizzle'
+import { negociacao } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -25,11 +27,12 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { eq } from 'drizzle-orm'
 import { ZodError } from 'zod'
 import { CarteiraDoCorretor } from './CarteiraDoCorretor'
 
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 describe('hub · B04 carteira do corretor', () => {
 	let bed: TestBed
@@ -116,7 +119,7 @@ describe('hub · B04 carteira do corretor', () => {
 
 	it('só o corretor lê', async () => {
 		for (const ctx of [
-			dono,
+			gerente,
 			{ usuario: { id: CORRESPONDENTE_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE } },
 		]) {
 			const { error } = await tryCatchAsync(() => ler({}, ctx))
@@ -298,6 +301,43 @@ describe('hub · B04 carteira do corretor', () => {
 	 * O selo da ETAPA abre a B08. O id é o da negociação que decide a etapa, então o link sempre
 	 * bate com o selo; negociação de outro corretor não vem, porque a B08 recusaria.
 	 */
+	/**
+	 * Task 72: a etiqueta do crédito (task 65). O cliente com o crédito não aprovado seguia como
+	 * "Financiamento" na B04; a linha diz o crédito, só quando a etapa é o financiamento.
+	 */
+	it('a linha em financiamento diz o crédito: esperando a análise ou não aprovado', async () => {
+		const emFinanciamento = async (
+			nome: string,
+			etapa: 'DOCUMENTOS_RECEBIDOS' | 'CREDITO_NAO_APROVADO' | 'EM_ANALISE',
+		) => {
+			const { negociacao: n } = await comNegociacao(nome)
+			await db.update(negociacao).set({ etapa: 'FINANCIAMENTO_EM_ANDAMENTO' }).where(eq(negociacao.id, n.id))
+			const encerrado = etapa === 'CREDITO_NAO_APROVADO'
+			await criarProcesso({
+				negociacaoId: n.id,
+				abertoPor: CORRESPONDENTE_ID,
+				etapa,
+				encerradoEm: encerrado ? new Date() : null,
+			})
+		}
+		await emFinanciamento('Esperando análise', 'DOCUMENTOS_RECEBIDOS')
+		await emFinanciamento('Recusado', 'CREDITO_NAO_APROVADO')
+		await emFinanciamento('Na Caixa', 'EM_ANALISE')
+		// o documento faltando fala mais alto que o crédito: a etapa é "Documentos", sem etiqueta
+		const { negociacao: faltando } = await comNegociacao('Faltando documento', 'RG_CPF')
+		await criarProcesso({ negociacaoId: faltando.id, abertoPor: CORRESPONDENTE_ID })
+
+		const { clientes } = await ler()
+		const linha = Object.fromEntries(clientes.map(c => [c.nome, [c.etapa, c.credito]]))
+
+		expect(linha).toEqual({
+			'Esperando análise': ['FINANCIAMENTO', 'AGUARDANDO_ANALISE'],
+			Recusado: ['FINANCIAMENTO', 'NAO_APROVADO'],
+			'Na Caixa': ['FINANCIAMENTO', null],
+			'Faltando documento': ['DOCUMENTOS', null],
+		})
+	})
+
 	it('a linha traz a negociação que decide a etapa, só se for dele', async () => {
 		const { negociacao } = await comNegociacao('Com Negociação')
 		await criarCliente({ corretorId: CORRETOR_ID, nome: 'Sem Negociação' })

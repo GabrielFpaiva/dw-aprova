@@ -1,5 +1,6 @@
-import { EstadoLead, type OrigemDoLead } from '@lead/enums'
+import { EstadoLead, type OrigemDoLead, TriagemDoLead } from '@lead/enums'
 import type { DomainErrors } from '@lead/errors'
+import { type DadosDaOrigemComercial, OrigemComercial, textoOuNulo } from '@lead/objects'
 import { AggregateRoot } from '@shared/entities'
 import { Id } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
@@ -30,50 +31,87 @@ const TRANSICOES: Record<EstadoLead, EstadoLead[]> = {
 	[EstadoLead.SEM_POSSIBILIDADE]: [EstadoLead.CONTATO_PENDENTE],
 }
 
-export interface LeadProps {
+/** A ordem do atendimento, para a fusão (task 75) saber qual dos dois leads andou mais. */
+const ORDEM_DO_ATENDIMENTO = [
+	EstadoLead.NOVO,
+	EstadoLead.CONTATO_PENDENTE,
+	EstadoLead.CONTATO_REALIZADO,
+	EstadoLead.EM_AVALIACAO,
+] as const
+
+export interface LeadProps extends DadosDaOrigemComercial {
 	id: string
-	clienteId: string
+	/** Nulo no lead da captura, que nasce antes do CPF (task 60). */
+	clienteId: string | null
 	estado: EstadoLead
 	motivoLiberacao: string | null
 	liberadoPor: string | null
 	liberadoEm: Date | null
-	origem?: OrigemDoLead | null
 	observacao?: string | null
+	nome?: string | null
+	telefone?: string | null
+	/** O responsável do lead da captura (task 63); nulo no lead com cliente, cujo responsável é o do cliente. */
+	responsavelId?: string | null
+	triagem?: TriagemDoLead | null
+	triagemDescricao?: string | null
+	triadaPor?: string | null
+	triadaEm?: Date | null
+	triagemDelegadaA?: string | null
+	triagemDelegadaEm?: Date | null
 }
 
-/** O texto livre do cadastro: em branco não é observação. */
-const observacaoLimpa = (texto: string | null | undefined): string | null => {
-	const limpo = texto?.trim() ?? ''
-	return limpo.length > 0 ? limpo : null
+/** A triagem gravada (task 62): o resultado, o texto, quem triou e quando. */
+interface TriagemGravada {
+	resultado: TriagemDoLead
+	descricao: string | null
+	por: Id
+	em: Date
 }
 
+/** A delegação viva da triagem a um correspondente (task 62). */
+interface Delegacao {
+	a: Id
+	em: Date
+}
+
+/**
+ * A porta de entrada de todo cliente (task 60, decisão 4 da supertask de 29/09). Nasce em três lugares:
+ * no app, quando o CPF é novo (`IdentificarCliente`); no Hub, no cadastro manual e no "Novo lead"
+ * (`CadastrarCliente`, `CadastrarLeadPeloHub`); e na página de captura, antes do CPF (`capturar`,
+ * `CapturarLead`). Antes da task 60 era só o acompanhamento de um bloqueio de crédito.
+ *
+ * O lead da captura não tem cliente: tem o nome e o WhatsApp que a pessoa deixou. Os outros têm cliente,
+ * e o contato mora nele. Um dos dois sempre existe (a regra de `capturar` e o CHECK `lead_tem_contato`).
+ */
 export class Lead extends AggregateRoot {
 	private constructor(
 		id: Id,
-		readonly clienteId: Id,
+		private cliente: Id | null,
 		private estadoAtual: EstadoLead,
 		private motivo: string | null,
 		private autor: Id | null,
 		private quando: Date | null,
 		/**
-		 * De onde veio e o que o corretor anotou no "Novo lead" (decisão do Gabriel, 30/09). Nascem
-		 * no cadastro e não mudam: nenhuma transição mexe nelas.
+		 * De onde veio (task 60) e o que o corretor anotou no "Novo lead" (decisão do Gabriel, 30/09).
+		 * Nascem com o lead e não mudam: nenhuma transição mexe neles.
 		 */
-		readonly origem: OrigemDoLead | null = null,
-		readonly observacao: string | null = null,
+		readonly origemComercial: OrigemComercial,
+		readonly observacao: string | null,
+		private nomeDaCaptura: string | null,
+		private telefoneDaCaptura: string | null,
+		private responsavel: Id | null = null,
+		private triagemGravada: TriagemGravada | null = null,
+		private delegacao: Delegacao | null = null,
 	) {
 		super(id)
 	}
 
+	/** O lead de quem já tem cliente: o app, o cadastro manual e o "Novo lead" do Hub. */
 	static create({
 		clienteId,
-		origem,
 		observacao,
-	}: {
-		clienteId: string
-		origem?: OrigemDoLead | null
-		observacao?: string | null
-	}): Lead {
+		...origem
+	}: { clienteId: string; observacao?: string | null } & DadosDaOrigemComercial): Lead {
 		return new Lead(
 			new Id(),
 			new Id(clienteId),
@@ -81,26 +119,207 @@ export class Lead extends AggregateRoot {
 			null,
 			null,
 			null,
-			origem ?? null,
-			observacaoLimpa(observacao),
+			OrigemComercial.criar(origem),
+			textoOuNulo(observacao),
+			null,
+			null,
+		)
+	}
+
+	/**
+	 * O lead da página de captura (task 61): nome e WhatsApp, sem CPF e por isso sem cliente. Sem os dois,
+	 * não haveria como chamar a pessoa, e o lead seria só ruído na fila do Gerente.
+	 */
+	static capturar({
+		nome,
+		telefone,
+		...origem
+	}: { nome: string; telefone: string } & DadosDaOrigemComercial): Lead {
+		const nomeLimpo = textoOuNulo(nome)
+		const telefoneLimpo = textoOuNulo(telefone)
+		if (!nomeLimpo || !telefoneLimpo) throw new BaseError<DomainErrors>('CONTATO_OBRIGATORIO')
+		return new Lead(
+			new Id(),
+			null,
+			EstadoLead.NOVO,
+			null,
+			null,
+			null,
+			OrigemComercial.criar(origem),
+			null,
+			nomeLimpo,
+			telefoneLimpo,
 		)
 	}
 
 	static restore(props: LeadProps): Lead {
 		return new Lead(
 			new Id(props.id),
-			new Id(props.clienteId),
+			props.clienteId ? new Id(props.clienteId) : null,
 			props.estado,
 			props.motivoLiberacao,
 			props.liberadoPor ? new Id(props.liberadoPor) : null,
 			props.liberadoEm,
-			props.origem ?? null,
-			observacaoLimpa(props.observacao),
+			OrigemComercial.criar(props),
+			textoOuNulo(props.observacao),
+			textoOuNulo(props.nome),
+			textoOuNulo(props.telefone),
+			props.responsavelId ? new Id(props.responsavelId) : null,
+			props.triagem && props.triadaPor && props.triadaEm
+				? {
+						resultado: props.triagem,
+						descricao: textoOuNulo(props.triagemDescricao),
+						por: new Id(props.triadaPor),
+						em: props.triadaEm,
+					}
+				: null,
+			props.triagemDelegadaA && props.triagemDelegadaEm
+				? { a: new Id(props.triagemDelegadaA), em: props.triagemDelegadaEm }
+				: null,
 		)
+	}
+
+	/** Nulo no lead da captura até o vínculo com o cliente (task 75). */
+	get clienteId(): Id | null {
+		return this.cliente
+	}
+
+	/** O nome que a pessoa deixou na página de captura (task 60); nulo nos outros leads. */
+	get nome(): string | null {
+		return this.nomeDaCaptura
+	}
+
+	/** O WhatsApp que a pessoa deixou na página de captura (task 60). */
+	get telefone(): string | null {
+		return this.telefoneDaCaptura
+	}
+
+	get origem(): OrigemDoLead | null {
+		return this.origemComercial.origem
+	}
+
+	get campanha(): string | null {
+		return this.origemComercial.campanha
+	}
+
+	get anuncio(): string | null {
+		return this.origemComercial.anuncio
+	}
+
+	get link(): string | null {
+		return this.origemComercial.link
+	}
+
+	get corretorOrigemId(): Id | null {
+		return this.origemComercial.corretorOrigemId
+	}
+
+	/**
+	 * O corretor que aceitou o lead da captura (task 63). O lead com cliente não tem responsável próprio: o
+	 * dele é o `cliente.corretor_id` (decisão 4 da supertask de 29/09).
+	 */
+	get responsavelId(): Id | null {
+		return this.responsavel
+	}
+
+	/**
+	 * O aceite do envio dá responsável ao lead da captura, que não tem cliente onde gravá-lo. Com cliente, o
+	 * responsável muda no cliente (`CarteiraDoCorretor.transferirCliente`), e não aqui: duas cópias do
+	 * responsável acabariam discordando (o CHECK `lead_responsavel_so_na_captura` diz o mesmo).
+	 */
+	receberResponsavel(corretorId: string): void {
+		if (this.cliente) throw new BaseError<DomainErrors>('RESPONSAVEL_E_DO_CLIENTE')
+		this.responsavel = new Id(corretorId)
 	}
 
 	get estado(): EstadoLead {
 		return this.estadoAtual
+	}
+
+	/**
+	 * O lead da captura ganha o cliente do CPF que o Gerente informou (task 75), quando o cliente ainda não
+	 * tem lead. O responsável próprio sai: com cliente, o responsável mora no `cliente.corretor_id` (decisão 4 e
+	 * CHECK `lead_responsavel_so_na_captura`), e quem vincula o leva para lá antes. Origem e contato ficam.
+	 */
+	vincularAoCliente(clienteId: string): void {
+		if (this.cliente) throw new BaseError<DomainErrors>('LEAD_JA_VINCULADO')
+		this.cliente = new Id(clienteId)
+		this.responsavel = null
+	}
+
+	/**
+	 * A correção a pedido do titular (LGPD, task 75) do contato que a pessoa deixou na captura. Só no lead sem
+	 * cliente: o de quem tem cliente se corrige no cadastro dele. Devolve o que mudou de fato, como
+	 * `Cliente.corrigirDados`: um campo reenviado igual não é correção.
+	 */
+	corrigirContato(dados: { nome?: string; telefone?: string }): ('nome' | 'telefone')[] {
+		if (this.cliente) throw new BaseError<DomainErrors>('LEAD_JA_VINCULADO')
+		const mudaram: ('nome' | 'telefone')[] = []
+		const nome = textoOuNulo(dados.nome)
+		const telefone = textoOuNulo(dados.telefone)
+		if (nome && nome !== this.nomeDaCaptura) {
+			this.nomeDaCaptura = nome
+			mudaram.push('nome')
+		}
+		if (telefone && telefone !== this.telefoneDaCaptura) {
+			this.telefoneDaCaptura = telefone
+			mudaram.push('telefone')
+		}
+		return mudaram
+	}
+
+	/**
+	 * Funde o lead da captura no lead do cliente que já tinha um (task 75): o CPF que o Gerente informou já é
+	 * de um cliente com lead, e `lead.cliente_id` é único (um lead por pessoa). Fica o lead do cliente (o id, o
+	 * cliente, a observação); do da captura vêm:
+	 *
+	 * - **a origem inteira do mais antigo** (`capturaMaisAntiga`): "gravada uma vez" (decisão 4) é a do primeiro
+	 *   contato, e misturar campos dos dois (a campanha de um, o corretor de origem do outro) contaria uma
+	 *   chegada que não houve;
+	 * - o **contato** da captura, se o lead do cliente não tem (é o que a pessoa deixou, e a cópia do titular o
+	 *   mostra);
+	 * - o **estado** mais adiantado do atendimento (`NOVO` → `CONTATO_PENDENTE` → `CONTATO_REALIZADO` →
+	 *   `EM_AVALIACAO`): o corretor que falou com a pessoa pela captura não volta ao começo. O recuperado e o
+	 *   sem possibilidade do lead do cliente ficam (têm rastro e decisão próprios); `estadoDaCaptura` diz ao
+	 *   repositório de quem é a espera (`updated_at`);
+	 * - a **triagem** mais recente e, sem delegação viva no lead do cliente, a da captura.
+	 *
+	 * O responsável da captura não entra: com cliente, ele mora no cliente, e quem funde o leva para lá antes.
+	 */
+	static fundir(
+		doCliente: Lead,
+		daCaptura: Lead,
+		{ capturaMaisAntiga }: { capturaMaisAntiga: boolean },
+	): { lead: Lead; estadoDaCaptura: boolean } {
+		if (!doCliente.cliente || daCaptura.cliente) throw new BaseError<DomainErrors>('LEAD_JA_VINCULADO')
+
+		const atendimento = ORDEM_DO_ATENDIMENTO as readonly EstadoLead[]
+		const estadoDaCaptura =
+			atendimento.includes(doCliente.estadoAtual) &&
+			atendimento.indexOf(daCaptura.estadoAtual) > atendimento.indexOf(doCliente.estadoAtual)
+		const doEstado = estadoDaCaptura ? daCaptura : doCliente
+		const daOrigem = capturaMaisAntiga ? daCaptura : doCliente
+		const triagens = [doCliente.triagemGravada, daCaptura.triagemGravada].filter(
+			(t): t is TriagemGravada => t !== null,
+		)
+		const triagem = triagens.sort((a, b) => b.em.getTime() - a.em.getTime())[0] ?? null
+
+		const lead = new Lead(
+			doCliente.id,
+			doCliente.cliente,
+			doEstado.estadoAtual,
+			doEstado.motivo,
+			doEstado.autor,
+			doEstado.quando,
+			daOrigem.origemComercial,
+			doCliente.observacao ?? daCaptura.observacao,
+			doCliente.nomeDaCaptura ?? daCaptura.nomeDaCaptura,
+			doCliente.telefoneDaCaptura ?? daCaptura.telefoneDaCaptura,
+			null,
+			triagem,
+			doCliente.delegacao ?? daCaptura.delegacao,
+		)
+		return { lead, estadoDaCaptura }
 	}
 
 	get motivoLiberacao(): string | null {
@@ -113,6 +332,70 @@ export class Lead extends AggregateRoot {
 
 	get liberadoEm(): Date | null {
 		return this.quando
+	}
+
+	get triagem(): TriagemDoLead | null {
+		return this.triagemGravada?.resultado ?? null
+	}
+
+	get triagemDescricao(): string | null {
+		return this.triagemGravada?.descricao ?? null
+	}
+
+	get triadaPor(): Id | null {
+		return this.triagemGravada?.por ?? null
+	}
+
+	get triadaEm(): Date | null {
+		return this.triagemGravada?.em ?? null
+	}
+
+	/** O correspondente com quem a triagem está agora; nulo quando está com o Gerente. */
+	get triagemDelegadaA(): Id | null {
+		return this.delegacao?.a ?? null
+	}
+
+	get triagemDelegadaEm(): Date | null {
+		return this.delegacao?.em ?? null
+	}
+
+	/**
+	 * A triagem do lead (task 62, decisão 5): o que se apurou do nome da pessoa. Não mexe no estado (a
+	 * triagem é um atributo do lead, não uma etapa) e pode ser refeita: a última vale, e o evento
+	 * `triar_lead` guarda as anteriores. Triar encerra a delegação: o trabalho que ela pedia foi feito.
+	 */
+	triar({
+		triagem,
+		descricao,
+		usuarioId,
+	}: {
+		triagem: TriagemDoLead
+		descricao?: string | null
+		usuarioId: string
+	}): void {
+		const texto = textoOuNulo(descricao)
+		if (triagem === TriagemDoLead.OUTRO && !texto) {
+			throw new BaseError<DomainErrors>('DESCRICAO_OBRIGATORIA')
+		}
+		this.triagemGravada = { resultado: triagem, descricao: texto, por: new Id(usuarioId), em: new Date() }
+		this.delegacao = null
+	}
+
+	/**
+	 * Passa a triagem a um correspondente, que a vê na visão geral dele (C01). Delegar de novo troca o
+	 * correspondente; um lead já triado pode ser delegado para uma segunda opinião.
+	 */
+	delegarTriagem(correspondenteId: string): void {
+		this.delegacao = { a: new Id(correspondenteId), em: new Date() }
+	}
+
+	/**
+	 * O Gerente pega a triagem de volta. Sem delegação (o correspondente já triou, ou outra aba retomou)
+	 * não há o que retomar, e nada é gravado.
+	 */
+	retomarTriagem(): void {
+		if (!this.delegacao) throw new BaseError<DomainErrors>('TRIAGEM_NAO_DELEGADA')
+		this.delegacao = null
 	}
 
 	/**

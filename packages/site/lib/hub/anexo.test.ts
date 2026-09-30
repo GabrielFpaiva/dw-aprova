@@ -15,7 +15,7 @@ import { ErroDaApi } from './api'
 const linhas = [
 	{ tipo: 'RG_CPF', nome: 'RG e CPF', acao: 'Abrir' },
 	{ tipo: 'COMPROVANTE_RESIDENCIA', nome: 'Comprovante de residência', acao: 'Anexar' },
-	{ tipo: 'CERTIDAO_NASCIMENTO', nome: 'Certidão de nascimento', acao: 'Pedir acesso ao Dono' },
+	{ tipo: 'CERTIDAO_NASCIMENTO', nome: 'Certidão de nascimento', acao: 'Pedir acesso ao Gerente' },
 	{ tipo: 'EXTRATO_BANCARIO', nome: 'Extrato bancário', acao: 'Anexar' },
 ]
 

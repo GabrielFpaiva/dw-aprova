@@ -26,8 +26,8 @@ const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', pa
 const correspondente = {
 	usuario: { id: CORRESPONDENTE, email: 'corresp@dw.com', papel: Papel.CORRESPONDENTE },
 }
-/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 const daquiA = (horas: number) => new Date(Date.now() + horas * 60 * 60 * 1000)
 
@@ -182,11 +182,11 @@ describe('visita · usecases', () => {
 		expect((error as BaseError<string>).code).toBe('VISITA_NO_PASSADO')
 	})
 
-	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-	it('o Dono não agenda visita', async () => {
+	/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+	it('o Gerente não agenda visita', async () => {
 		const interesse = await comContato(OUTRO_CORRETOR)
 
-		const { error } = await tryCatchAsync(() => agendar.execute(entrada(interesse.id.value), dono))
+		const { error } = await tryCatchAsync(() => agendar.execute(entrada(interesse.id.value), gerente))
 
 		expect((error as BaseError<string>).code).toBe('NAO_AUTORIZADO')
 	})
@@ -355,12 +355,12 @@ describe('visita · usecases', () => {
 		expect((error as BaseError<string>).code).toBe('NAO_AUTORIZADO')
 	})
 
-	/** Hub sem admin: o Dono lê a agenda de qualquer carteira (decisão 11). */
-	it('o Dono lista as visitas de qualquer carteira', async () => {
+	/** Hub sem admin: o Gerente lê a agenda de qualquer carteira (decisão 11). */
+	it('o Gerente lista as visitas de qualquer carteira', async () => {
 		const interesse = await comContato()
 		await agendar.execute(entrada(interesse.id.value), corretor)
 
-		const lidas = await listar.execute({}, dono)
+		const lidas = await listar.execute({}, gerente)
 
 		expect(Array.isArray(lidas.visitas)).toBe(true)
 	})

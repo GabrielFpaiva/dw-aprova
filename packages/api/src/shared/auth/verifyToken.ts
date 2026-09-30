@@ -3,7 +3,7 @@ import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { createRemoteJWKSet, type JWTVerifyGetKey, jwtVerify } from 'jose'
 import type { AuthErrors } from './AuthErrors'
 import type { AuthenticatedUser } from './AuthenticatedUser'
-import { isPapel, Papel } from './Papel'
+import { papelVigente } from './Papel'
 
 /**
  * Confere a assinatura da sessão e traduz o token em quem está chamando.
@@ -75,13 +75,12 @@ export async function verifyToken(token: string): Promise<AuthenticatedUser> {
 	const metadata = payload.app_metadata
 	const bruto = payload.papel ?? (isRecord(metadata) ? metadata.papel : undefined)
 	/**
-	 * Tolerância da fase 2 (spec hub-sem-admin, "Migração de dados"): o token emitido antes da
-	 * migration `0036` ainda diz `ADMIN_GERAL` até a sessão renovar. O papel que vale é o do banco
-	 * (`Authentication.ts`); aqui só não pode ser recusado como desconhecido. Sai numa PR posterior.
-	 * `ADMIN_IMOVEIS` não entra: a migration não deixa nenhum ativo.
+	 * Tolerância das trocas de nome (spec hub-sem-admin e task 59): o token emitido antes da 0036
+	 * ainda diz `ADMIN_GERAL`, e o de antes da 0048 diz `DONO`, até a sessão renovar. O papel que vale
+	 * é o do banco (`Authentication.ts`); aqui só não pode ser recusado como desconhecido.
 	 */
-	const papel = bruto === 'ADMIN_GERAL' ? Papel.DONO : bruto
-	if (!isPapel(papel)) throw naoAutenticado('token sem papel conhecido')
+	const papel = papelVigente(bruto)
+	if (!papel) throw naoAutenticado('token sem papel conhecido')
 
 	return { id, email, papel }
 }

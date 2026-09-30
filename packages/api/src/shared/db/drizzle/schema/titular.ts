@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { bigint, check, index, jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { cliente } from './cliente'
+import { lead } from './lead'
 import { usuario } from './usuario'
 
 export const tipoPedidoTitular = pgEnum('tipo_pedido_titular', [
@@ -80,14 +81,19 @@ export const tipoEventoPedidoTitular = pgEnum('tipo_evento_pedido_titular', [
  *
  * Os CHECKs repetem as regras da entidade `PedidoDoTitular`: o pedido é a prova de que a DW
  * respondeu no prazo, e essa prova não pode depender de o código estar certo.
+ *
+ * O titular é um cliente **ou** um lead da página de captura, que ainda não tem CPF nem cliente (task 75):
+ * `cliente_id` ou `lead_id`, nunca os dois (CHECK `pedido_titular_um_titular`). Quando o lead da captura
+ * ganha cliente (`VincularLeadAoCliente`), os pedidos dele passam ao cliente na mesma transação: o pedido
+ * aponta sempre para onde os dados da pessoa estão agora.
  */
 export const pedidoTitular = pgTable(
 	'pedido_titular',
 	{
 		id: uuid('id').primaryKey(),
-		clienteId: uuid('cliente_id')
-			.notNull()
-			.references(() => cliente.id),
+		clienteId: uuid('cliente_id').references(() => cliente.id),
+		/** O lead da captura sem cliente (task 75); nulo quando o titular é um cliente. */
+		leadId: uuid('lead_id').references(() => lead.id),
 		tipo: tipoPedidoTitular('tipo').notNull(),
 		estado: estadoPedidoTitular('estado').notNull(),
 		canal: canalPedidoTitular('canal').notNull(),
@@ -118,6 +124,8 @@ export const pedidoTitular = pgTable(
 	t => [
 		index('pedido_titular_fila_idx').on(t.estado, t.venceEm),
 		index('pedido_titular_cliente_idx').on(t.clienteId),
+		index('pedido_titular_lead_idx').on(t.leadId),
+		check('pedido_titular_um_titular', sql`(${t.clienteId} is null) <> (${t.leadId} is null)`),
 		check(
 			'pedido_titular_pausa_coerente',
 			sql`(${t.estado} = 'AGUARDANDO_TITULAR') = (${t.pausadoEm} is not null and ${t.estadoAntesDaPausa} is not null)`,

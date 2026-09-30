@@ -17,8 +17,10 @@ const FORMAL: ReadonlySet<TipoRenda> = new Set([TipoRenda.FORMAL, TipoRenda.FORM
 const INFORMAL: ReadonlySet<TipoRenda> = new Set([TipoRenda.INFORMAL, TipoRenda.FORMAL_E_INFORMAL])
 
 /**
- * O que a leva pede para esta renda. As duas certidões são pedidas sempre (22/09). Sem renda
- * declarada, a primeira leva sai sem contracheque: quem chama decide o que fazer com a renda pendente.
+ * O que a leva pede para esta renda. Desde a reunião da noite de 29/09 (task 57), FGTS e as duas
+ * certidões não são mais pedidos: a segunda leva só pede o extrato de quem tem renda informal, e
+ * para a renda formal ela é vazia. Sem renda declarada, a primeira leva sai sem contracheque e a
+ * segunda sai vazia: quem chama decide o que fazer com a renda pendente.
  */
 export function exigencias(leva: Leva, renda: TipoRenda | null): Exigencia[] {
 	if (leva === 'PRIMEIRA') {
@@ -28,30 +30,45 @@ export function exigencias(leva: Leva, renda: TipoRenda | null): Exigencia[] {
 			...(renda && FORMAL.has(renda) ? [{ tipo: TipoDocumento.CONTRACHEQUE, quantidade: 2 }] : []),
 		]
 	}
-	return [
-		{ tipo: TipoDocumento.FGTS, quantidade: 1 },
-		{ tipo: TipoDocumento.CERTIDAO_NASCIMENTO, quantidade: 1 },
-		{ tipo: TipoDocumento.CERTIDAO_ESTADO_CIVIL, quantidade: 1 },
-		...(renda && INFORMAL.has(renda) ? [{ tipo: TipoDocumento.EXTRATO_BANCARIO, quantidade: 1 }] : []),
-	]
+	return renda && INFORMAL.has(renda) ? [{ tipo: TipoDocumento.EXTRATO_BANCARIO, quantidade: 1 }] : []
 }
 
 const LEVA: Partial<Record<TipoDocumento, Leva>> = {
 	[TipoDocumento.RG_CPF]: 'PRIMEIRA',
 	[TipoDocumento.COMPROVANTE_RESIDENCIA]: 'PRIMEIRA',
 	[TipoDocumento.CONTRACHEQUE]: 'PRIMEIRA',
-	[TipoDocumento.FGTS]: 'SEGUNDA',
-	[TipoDocumento.CERTIDAO_NASCIMENTO]: 'SEGUNDA',
-	[TipoDocumento.CERTIDAO_ESTADO_CIVIL]: 'SEGUNDA',
 	[TipoDocumento.EXTRATO_BANCARIO]: 'SEGUNDA',
 }
 
 /**
  * Nenhum tipo pertence às duas levas. `null` é tipo fora da regra: carteira de trabalho ("quando
- * aplicável", 23/09), imposto de renda e comprovante de renda genérico. Aparece, não conta.
+ * aplicável", 23/09), imposto de renda, comprovante de renda genérico e, desde a noite de 29/09
+ * (task 57), FGTS e as certidões de nascimento e de estado civil. Aparece, não conta.
  */
 export function levaDo(tipo: TipoDocumento): Leva | null {
 	return LEVA[tipo] ?? null
+}
+
+/**
+ * Os tipos que aparecem e não contam, mas se anexam: a carteira de trabalho ("quando aplicável",
+ * 23/09) e, desde a noite de 29/09 (task 57), FGTS e as duas certidões. Imposto de renda e o
+ * comprovante de renda genérico continuam recusados no anexo.
+ */
+const OPCIONAIS: ReadonlySet<TipoDocumento> = new Set([
+	TipoDocumento.CARTEIRA_TRABALHO,
+	TipoDocumento.FGTS,
+	TipoDocumento.CERTIDAO_NASCIMENTO,
+	TipoDocumento.CERTIDAO_ESTADO_CIVIL,
+])
+
+/** Os opcionais: não contam em leva nenhuma, mas se anexam (e a devolução deles se corrige). */
+export function ehOpcional(tipo: TipoDocumento): boolean {
+	return OPCIONAIS.has(tipo)
+}
+
+/** O que o corretor pode anexar: o que alguma leva pede e os opcionais. */
+export function aceitaAnexo(tipo: TipoDocumento): boolean {
+	return levaDo(tipo) !== null || ehOpcional(tipo)
 }
 
 /**
@@ -86,7 +103,10 @@ export function oQueFalta(
 		.filter(f => f.faltam > 0)
 }
 
-/** Para a task 03: o envio ao banco só sai com a segunda leva completa. */
+/**
+ * Para a task 03: o envio ao banco só sai com a segunda leva completa. Para a renda formal (e a não
+ * declarada) a segunda leva é vazia e está completa sem nenhum documento (task 57).
+ */
 export function segundaLevaCompleta(
 	renda: TipoRenda | null,
 	documentos: readonly Documento[],

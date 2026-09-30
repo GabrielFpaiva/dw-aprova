@@ -5,7 +5,7 @@ import { ConviteRepository } from '@equipe/repositories'
 import { ReenviarConvite } from '@equipe/usecases'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
-import { EmailProvider, MockEmailProvider } from '@shared/email'
+import { EmailProvider, type MockEmailProvider } from '@shared/email'
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
@@ -54,7 +54,7 @@ describe('ReenviarConvite', () => {
 	it('manda de novo o e-mail, com o link do token novo', async () => {
 		const { convite } = await convidar()
 
-		const { token } = await reenviar.execute({ id: convite.id.value }, como(Papel.DONO))
+		const { token } = await reenviar.execute({ id: convite.id.value }, como(Papel.GERENTE))
 
 		expect(email.enviados).toHaveLength(1)
 		expect(email.enviados[0]?.para).toBe(EMAIL)
@@ -65,7 +65,7 @@ describe('ReenviarConvite', () => {
 	it('o link antigo para de funcionar', async () => {
 		const { convite, token: antigo } = await convidar()
 
-		const { token } = await reenviar.execute({ id: convite.id.value }, como(Papel.DONO))
+		const { token } = await reenviar.execute({ id: convite.id.value }, como(Papel.GERENTE))
 
 		expect(await convites.findByTokenHash(hashDeToken(antigo))).toBeNull()
 		expect((await convites.findByTokenHash(hashDeToken(token)))?.id.value).toBe(convite.id.value)
@@ -74,7 +74,7 @@ describe('ReenviarConvite', () => {
 	it('o convite vencido volta a valer, na mesma vaga', async () => {
 		const { convite } = await convidar(-1)
 
-		const { id, expiraEm } = await reenviar.execute({ id: convite.id.value }, como(Papel.DONO))
+		const { id, expiraEm } = await reenviar.execute({ id: convite.id.value }, como(Papel.GERENTE))
 
 		expect(id).toBe(convite.id.value)
 		expect(expiraEm.getTime()).toBeGreaterThan(Date.now())
@@ -84,7 +84,7 @@ describe('ReenviarConvite', () => {
 	it('deixa o evento, sem o token', async () => {
 		const { convite } = await convidar()
 
-		const { token } = await reenviar.execute({ id: convite.id.value }, como(Papel.DONO))
+		const { token } = await reenviar.execute({ id: convite.id.value }, como(Papel.GERENTE))
 
 		const [evento] = await eventosDe('reenviar_convite')
 		expect(evento).toMatchObject({ entidade: 'convite', entidadeId: convite.id.value, clienteId: null })
@@ -97,7 +97,9 @@ describe('ReenviarConvite', () => {
 			throw new Error('provedor fora do ar')
 		}
 
-		const { error } = await tryCatchAsync(() => reenviar.execute({ id: convite.id.value }, como(Papel.DONO)))
+		const { error } = await tryCatchAsync(() =>
+			reenviar.execute({ id: convite.id.value }, como(Papel.GERENTE)),
+		)
 
 		expect((error as Error).message).toBe('provedor fora do ar')
 		expect((await convites.findByTokenHash(hashDeToken(antigo)))?.id.value).toBe(convite.id.value)
@@ -112,7 +114,9 @@ describe('ReenviarConvite', () => {
 				envio.sinal?.addEventListener('abort', () => rejeitar(envio.sinal?.reason)),
 			)
 
-		const { error } = await tryCatchAsync(() => reenviar.execute({ id: convite.id.value }, como(Papel.DONO)))
+		const { error } = await tryCatchAsync(() =>
+			reenviar.execute({ id: convite.id.value }, como(Papel.GERENTE)),
+		)
 
 		expect(error).toBeDefined()
 		expect((await convites.findByTokenHash(hashDeToken(antigo)))?.id.value).toBe(convite.id.value)
@@ -123,7 +127,9 @@ describe('ReenviarConvite', () => {
 		convite.aceitar()
 		await convites.save(convite)
 
-		const { error } = await tryCatchAsync(() => reenviar.execute({ id: convite.id.value }, como(Papel.DONO)))
+		const { error } = await tryCatchAsync(() =>
+			reenviar.execute({ id: convite.id.value }, como(Papel.GERENTE)),
+		)
 
 		expect((error as BaseError).code).toBe('CONVITE_JA_UTILIZADO')
 		expect(email.enviados).toHaveLength(0)
@@ -131,13 +137,13 @@ describe('ReenviarConvite', () => {
 
 	it('convite que não existe', async () => {
 		const { error } = await tryCatchAsync(() =>
-			reenviar.execute({ id: '00000000-0000-4000-8000-000000000000' }, como(Papel.DONO)),
+			reenviar.execute({ id: '00000000-0000-4000-8000-000000000000' }, como(Papel.GERENTE)),
 		)
 
 		expect((error as BaseError).code).toBe('CONVITE_NAO_ENCONTRADO')
 	})
 
-	it('só o Dono reenvia', async () => {
+	it('só o Gerente reenvia', async () => {
 		const { convite } = await convidar()
 
 		for (const papel of [Papel.CORRETOR, Papel.CORRESPONDENTE]) {

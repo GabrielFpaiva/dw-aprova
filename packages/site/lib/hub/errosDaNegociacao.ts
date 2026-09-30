@@ -21,7 +21,7 @@ const MENSAGEM: Record<string, string> = {
 	FINANCIAMENTO_SO_PELA_SINALIZACAO:
 		'O financiamento começa quando o corretor sinaliza a documentação anexada.',
 	SEM_CORRESPONDENTE_DISPONIVEL:
-		'Nenhum correspondente está disponível agora. A documentação continua anexada e nada foi alterado. Tente de novo mais tarde ou avise o Dono.',
+		'Nenhum correspondente está disponível agora. A documentação continua anexada e nada foi alterado. Tente de novo mais tarde ou avise o Gerente.',
 	/** A primeira leva depende da renda (spec 2026-09-28): identidade, residência e, se formal, dois contracheques. */
 	DOCUMENTACAO_INCOMPLETA:
 		'Ainda faltam documentos da primeira leva. Veja o que falta em Documentos do cliente.',
@@ -44,6 +44,9 @@ const MENSAGEM: Record<string, string> = {
 	NEGOCIACAO_NAO_ENCONTRADA: 'Esta negociação não existe mais. Atualize a página.',
 	TRANSICAO_DE_NEGOCIACAO_INVALIDA: MUDOU_DE_ETAPA,
 	TRANSICAO_DE_UNIDADE_INVALIDA: 'A unidade mudou de situação. Atualize a página.',
+	/** O contrato congela o valor da unidade como VGV, e R$ 0 não é venda (review da #188). */
+	VENDA_INVALIDA:
+		'O valor da unidade é inválido. Peça ao Gerente para corrigir o valor da unidade e registre o contrato de novo.',
 	PROCESSO_JA_ABERTO: 'O processo de financiamento já foi aberto. Atualize a página.',
 	RETORNO_NAO_ENCONTRADO: PENDENCIA_TRATADA,
 	PENDENCIA_JA_RESOLVIDA: PENDENCIA_TRATADA,
@@ -66,13 +69,13 @@ export function mensagemDoErro(erro: unknown): string {
 	)
 }
 
-/** A entrega vende a unidade, que precisa estar reservada; fora disso é com o Dono. */
+/** A entrega vende a unidade, que precisa estar reservada; fora disso é com o Gerente. */
 const UNIDADE_NA_ENTREGA =
-	'A unidade desta negociação não está reservada, e a entrega não pode ser registrada. Avise o Dono.'
+	'A unidade desta negociação não está reservada, e a entrega não pode ser registrada. Avise o Gerente.'
 
 /**
  * O texto do erro da entrega do imóvel (task 12). Os códigos da unidade são de várias ações — o
- * cancelamento do Dono e as decisões de pedido também respondem `TRANSICAO_DE_UNIDADE_INVALIDA` —,
+ * cancelamento do Gerente e as decisões de pedido também respondem `TRANSICAO_DE_UNIDADE_INVALIDA` —,
  * então o texto que fala de entrega fica só aqui, e não no mapa comum. `UNIDADE_INDISPONIVEL` também:
  * o "Escolha outra" do mapa comum pede um seletor que o diálogo da entrega não tem.
  */

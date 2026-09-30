@@ -8,7 +8,7 @@ export interface PessoaResponsavel {
 
 /**
  * "Quem cuida" (A04 · Itens, f80A16): avatar 36, papel, nome e a ação "Trocar". Sem `trocavel`, a
- * lista só mostra quem é (B16): trocar responsável é redistribuição, que é do Dono.
+ * lista só mostra quem é (B16): trocar responsável é redistribuição, que é do Gerente.
  */
 export function ListaPessoas({
 	pessoas,

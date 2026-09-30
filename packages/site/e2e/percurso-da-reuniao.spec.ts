@@ -92,6 +92,7 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 		await corretor.getByRole('textbox', { name: 'CPF', exact: true }).fill(CLIENTE.cpf)
 		await corretor.getByRole('textbox', { name: 'Telefone' }).fill(CLIENTE.telefone)
 		await corretor.getByRole('textbox', { name: 'E-mail' }).fill(CLIENTE.email)
+		await corretor.getByRole('combobox', { name: 'Estado civil' }).selectOption({ label: 'Solteiro(a)' })
 		await corretor.getByRole('button', { name: 'Criar cliente' }).click()
 
 		await expect(corretor.getByRole('heading', { level: 1, name: CLIENTE.nome })).toBeVisible()
@@ -188,7 +189,8 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 			`${EMPREENDIMENTO} · ${UNIDADE}`,
 		)
 
-		// a linha da fila não abre o processo (só a ação "Cadastrar simulação"): entra pela lista C02
+		// o processo em documentos recebidos espera a análise de crédito (task 65): a fila o põe em "Analisar
+		// crédito". O percurso entra pela lista de financiamentos, como antes
 		await correspondente.getByRole('link', { name: 'Financiamentos' }).click()
 		await correspondente.getByRole('link', { name: CLIENTE.nome }).click()
 		await expect(correspondente).toHaveURL(/\/dwhub\/financiamentos\/[0-9a-f-]{36}$/)
@@ -227,6 +229,36 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 				.getByRole('listitem')
 				.filter({ hasText: 'Aprovado' }),
 		).toHaveCount(PRIMEIRA_LEVA.length)
+	})
+
+	/**
+	 * Task 65: a análise de crédito virou etapa entre os documentos e a simulação. Com os documentos
+	 * aprovados, a C02 oferece só "Registrar análise de crédito"; o aprovado leva o processo ao crédito
+	 * aprovado, e então a simulação é oferecida. Não é um passo da tabela da spec do percurso (que é de
+	 * antes da task): entra entre o 8 e o 9 sem renumerar.
+	 */
+	test('8b · registra a análise de crédito aprovada (C02)', async () => {
+		const agora = correspondente.getByRole('region', { name: 'O que fazer agora' })
+		await expect(agora.getByRole('button', { name: 'Cadastrar nova simulação' })).toHaveCount(0)
+		await agora.getByRole('button', { name: 'Registrar análise de crédito' }).click()
+
+		const dialogo = correspondente.getByRole('dialog', { name: 'Registrar análise de crédito' })
+		await dialogo.getByLabel('Resultado').selectOption('APROVADO_30')
+		await dialogo.getByRole('button', { name: 'Registrar análise' }).click()
+
+		await expect(dialogo).toHaveCount(0)
+		await expect(
+			correspondente.getByText('Crédito aprovado. O processo segue para a simulação.'),
+		).toBeVisible()
+		// o passo 8 deixou a C02 na aba Documentos
+		await correspondente.getByRole('tab', { name: 'Etapas' }).click()
+		await expect(
+			correspondente
+				.getByRole('region', { name: 'Etapas' })
+				.getByRole('listitem')
+				.filter({ hasText: 'Análise de crédito' }),
+		).toContainText(`Aprovado · 30% do imóvel · ${CORRESPONDENTE.nome}`)
+		await expect(agora.getByRole('button', { name: 'Cadastrar nova simulação' })).toBeVisible()
 	})
 
 	test('9 · anexa o PDF da simulação, confere e salva (C04)', async () => {

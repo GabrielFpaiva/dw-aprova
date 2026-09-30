@@ -1,3 +1,4 @@
+import { percentualNormalizado } from '@shared/objects/Dinheiro'
 import { TETO_DE_ARQUIVO_MB } from '@shared/storage/LimitesDocumento'
 import { BaseError } from '@shared/types/BaseError'
 import type { DomainErrors } from '../errors'
@@ -32,6 +33,12 @@ export const PRAZOS_PADRAO: Prazos = {
  */
 export interface ValoresDaRegra extends Prazos {
 	limiteDeArquivoMb: number
+	/**
+	 * O percentual da comissão sobre o VGV (task 70, decisão 11 da supertask de 29/09): um só para
+	 * todos. Texto decimal com duas casas (`"5.00"`); nulo enquanto o Gerente não o definiu, e aí o
+	 * contrato assinado fica sem comissão. O contrato grava o que valia na assinatura.
+	 */
+	comissaoPercentual: string | null
 }
 
 /** O tamanho máximo por arquivo que a `G05` mostra no pen enquanto ninguém salvou a tela. */
@@ -40,6 +47,7 @@ export const LIMITE_DE_ARQUIVO_PADRAO_MB = 10
 export const VALORES_PADRAO: ValoresDaRegra = {
 	...PRAZOS_PADRAO,
 	limiteDeArquivoMb: LIMITE_DE_ARQUIVO_PADRAO_MB,
+	comissaoPercentual: null,
 }
 
 /** O mesmo intervalo do `CHECK` das migrations 0023 e 0024. */
@@ -59,11 +67,12 @@ export interface Mudanca {
 }
 
 /** Os campos que `alterar` compara para o antes/depois da auditoria. */
-const CAMPOS_DA_REGRA = [...CAMPOS_DOS_PRAZOS, 'limiteDeArquivoMb'] as const
+const CAMPOS_DA_REGRA = [...CAMPOS_DOS_PRAZOS, 'limiteDeArquivoMb', 'comissaoPercentual'] as const
 
 interface Props {
 	prazos: Prazos
 	limiteDeArquivoMb: number
+	comissaoPercentual: string | null
 	atualizadaEm: Date | null
 	atualizadaPor: string | null
 }
@@ -79,6 +88,7 @@ export class RegraOperacional {
 		return new RegraOperacional({
 			prazos: { ...PRAZOS_PADRAO },
 			limiteDeArquivoMb: LIMITE_DE_ARQUIVO_PADRAO_MB,
+			comissaoPercentual: null,
 			atualizadaEm: null,
 			atualizadaPor: null,
 		})
@@ -96,6 +106,10 @@ export class RegraOperacional {
 		return this.props.limiteDeArquivoMb
 	}
 
+	get comissaoPercentual(): string | null {
+		return this.props.comissaoPercentual
+	}
+
 	get atualizadaEm(): Date | null {
 		return this.props.atualizadaEm
 	}
@@ -105,11 +119,12 @@ export class RegraOperacional {
 	}
 
 	/**
-	 * Troca os prazos e o limite de arquivo e devolve só o que mudou, no formato do evento de auditoria. Salvar sem
+	 * Troca os prazos, o limite de arquivo e o percentual da comissão e devolve só o que mudou, no formato do evento de auditoria. Salvar sem
 	 * mudança é recusado: o `Handler` de um usecase que `registra` não termina sem evento, e evento
 	 * de "mudou nada" é ruído na A12.
 	 */
-	alterar(novos: ValoresDaRegra, por: string, em: Date): Mudanca {
+	alterar(recebidos: ValoresDaRegra, por: string, em: Date): Mudanca {
+		const novos = { ...recebidos }
 		for (const campo of CAMPOS_DOS_PRAZOS) {
 			const valor = novos[campo]
 			if (!Number.isInteger(valor) || valor < PRAZO_MINIMO_DIAS || valor > PRAZO_MAXIMO_DIAS) {
@@ -125,19 +140,39 @@ export class RegraOperacional {
 			})
 		}
 
-		const atuais: ValoresDaRegra = { ...this.props.prazos, limiteDeArquivoMb: this.props.limiteDeArquivoMb }
+		const bruto = novos.comissaoPercentual
+		const comissaoPercentual = bruto === null ? null : percentualNormalizado(bruto)
+		if (bruto !== null && comissaoPercentual === null) {
+			throw new BaseError<DomainErrors>('REGRA_FORA_DO_INTERVALO', {
+				campo: 'comissaoPercentual',
+				valor: bruto,
+			})
+		}
+		novos.comissaoPercentual = comissaoPercentual
+
+		const atuais: ValoresDaRegra = {
+			...this.props.prazos,
+			limiteDeArquivoMb: this.props.limiteDeArquivoMb,
+			comissaoPercentual: this.props.comissaoPercentual,
+		}
 		const antes: Partial<ValoresDaRegra> = {}
 		const depois: Partial<ValoresDaRegra> = {}
 		for (const campo of CAMPOS_DA_REGRA) {
 			if (novos[campo] !== atuais[campo]) {
-				antes[campo] = atuais[campo]
-				depois[campo] = novos[campo]
+				Object.assign(antes, { [campo]: atuais[campo] })
+				Object.assign(depois, { [campo]: novos[campo] })
 			}
 		}
 		if (Object.keys(depois).length === 0) throw new BaseError<DomainErrors>('REGRAS_SEM_MUDANCA')
 
-		const { limiteDeArquivoMb, ...prazos } = novos
-		this.props = { prazos, limiteDeArquivoMb, atualizadaEm: em, atualizadaPor: por }
+		const { limiteDeArquivoMb, comissaoPercentual: percentual, ...prazos } = novos
+		this.props = {
+			prazos,
+			limiteDeArquivoMb,
+			comissaoPercentual: percentual,
+			atualizadaEm: em,
+			atualizadaPor: por,
+		}
 		return { antes, depois }
 	}
 }

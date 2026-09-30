@@ -1,6 +1,8 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { LeadRepository } from '@lead/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { PAPEIS_INTERNOS } from '@shared/auth/Papel'
@@ -9,6 +11,8 @@ import { EmailSchema, TelefoneSchema } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
+import type { Transaction } from '@shared/types/UnitOfWork'
+import type { PedidoDoTitular } from '@titular/entities'
 import type { ApplicationErrors } from '@titular/errors'
 import { QUEM_ATENDE_O_TITULAR } from '@titular/papeis'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -40,6 +44,11 @@ export const CorrigirDadosOutputSchema = z.object({
  * ter ido para a Caixa. Nenhum dos dois disponível, vão os administradores (`avisadosDaCorrecao`). O
  * aviso é o `AVISO_LGPD` que a regra de `corrigir_dados_do_titular` deriva do evento de auditoria, e
  * fica no histórico do pedido só quando alguém foi avisado de fato.
+ *
+ * O titular que é um lead da página de captura (task 75) só tem o nome e o WhatsApp que deixou: são os dois
+ * que se corrigem (e-mail e endereço são `CAMPO_FORA_DO_LEAD`), no próprio lead. Ninguém a avisar: sem
+ * cliente, não há negociação. Travas: o pedido e depois o lead — o vínculo do lead ao cliente trava os
+ * pedidos do lead antes do lead, na mesma ordem.
  */
 @injectable()
 export class CorrigirDados extends Handler<
@@ -56,6 +65,7 @@ export class CorrigirDados extends Handler<
 		private readonly pedidos: PedidoDoTitularRepository,
 		private readonly clientes: ClienteRepository,
 		private readonly negociacoes: NegociacaoRepository,
+		private readonly leads: LeadRepository,
 	) {
 		super()
 	}
@@ -67,9 +77,10 @@ export class CorrigirDados extends Handler<
 		return this.withTransaction(ctx, async tx => {
 			const pedido = await carregarPedido(this.pedidos, id, tx)
 			pedido.exigirCorrecaoEmAnalise()
-			const cliente = await this.clientes.findByIdForUpdate(pedido.clienteId.value, tx)
-			if (!cliente)
-				throw new BaseError<ApplicationErrors>('CLIENTE_NAO_ENCONTRADO', { id: pedido.clienteId.value })
+			if (pedido.leadId) return this.corrigirOLead(pedido, dados, tx, ctx)
+			const clienteId = (pedido.clienteId as NonNullable<typeof pedido.clienteId>).value
+			const cliente = await this.clientes.findByIdForUpdate(clienteId, tx)
+			if (!cliente) throw new BaseError<ApplicationErrors>('CLIENTE_NAO_ENCONTRADO', { id: clienteId })
 
 			const campos = cliente.corrigirDados(dados)
 			if (campos.length === 0) throw new BaseError<ApplicationErrors>('CORRECAO_SEM_CAMPOS', { id })
@@ -99,5 +110,36 @@ export class CorrigirDados extends Handler<
 
 			return { campos, avisados: avisados.map(a => a.papel) }
 		})
+	}
+
+	/** O lead da captura (task 75): o nome e o WhatsApp, no próprio lead, sem ninguém a avisar. */
+	private async corrigirOLead(
+		pedido: PedidoDoTitular,
+		dados: Omit<this['input'], 'id'>,
+		tx: Transaction,
+		ctx: ExecutionContext,
+	): Promise<this['output']> {
+		const usuario = ctx.usuario as AuthenticatedUser
+		if (dados.email !== undefined || dados.endereco !== undefined) {
+			throw new BaseError<ApplicationErrors>('CAMPO_FORA_DO_LEAD', { id: pedido.id.value })
+		}
+		const leadId = (pedido.leadId as NonNullable<typeof pedido.leadId>).value
+		const lead = await this.leads.findById(leadId, { tipo: 'TODOS' }, tx)
+		if (!lead) throw new BaseError<ApplicationErrors>('LEAD_NAO_ENCONTRADO', { id: leadId })
+
+		const campos = lead.corrigirContato({ nome: dados.nome, telefone: dados.telefone })
+		if (campos.length === 0)
+			throw new BaseError<ApplicationErrors>('CORRECAO_SEM_CAMPOS', { id: pedido.id.value })
+		pedido.registrarCorrecao(campos, usuario.id)
+
+		await this.leads.gravarContato(lead, tx)
+		await this.pedidos.save(pedido, tx)
+		await this.auditar(tx, ctx, {
+			entidade: 'pedido_titular',
+			entidadeId: pedido.id.value,
+			clienteId: null,
+			dados: { campos, avisados: [] },
+		})
+		return { campos, avisados: [] }
 	}
 }
