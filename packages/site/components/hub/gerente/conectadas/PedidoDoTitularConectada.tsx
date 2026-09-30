@@ -312,10 +312,12 @@ const PAPEL_AVISADO: Record<string, string> = {
 	GERENTE: 'Gerente',
 	/** O histórico guarda o papel da época: pedidos avisados antes da fase 2 dizem ADMIN_GERAL. */
 	ADMIN_GERAL: 'Gerente',
+	/** Avisos gravados antes da 0048 dizem DONO: a migration renomeia o papel das pessoas, não o histórico. */
+	DONO: 'Gerente',
 }
 
 /** "Correspondente e corretor avisados", "Corretor avisado" — quem recebeu o aviso de fato. */
-function quemFoiAvisado(dados: Record<string, unknown>): string {
+export function quemFoiAvisado(dados: Record<string, unknown>): string {
 	const papeis = [
 		...new Set(((dados.avisados as { papel: string }[]) ?? []).map(a => PAPEL_AVISADO[a.papel] ?? a.papel)),
 	]

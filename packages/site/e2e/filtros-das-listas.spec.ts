@@ -36,7 +36,7 @@ function anotar(page: Page, padrao: RegExp): string[] {
 async function entrarComo(page: Page, papel: 'CORRETOR' | 'CORRESPONDENTE' | 'GERENTE', nome: string) {
 	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
 	await page.route(`${API}/equipe/me`, route => json(route, { id: 'e2e', nome, papel }))
-	await page.route(/\/hub\/(corretor|gerente)\/visao-geral/, route =>
+	await page.route(/\/hub\/(corretor|gerente|dono)\/visao-geral/, route =>
 		route.fulfill({ status: 500, body: '' }),
 	)
 	await page.goto('/dwhub/login')
