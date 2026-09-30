@@ -97,6 +97,9 @@ function filtroDoCredito(credito: FiltroDeCreditoDoLead | undefined): SQL {
 	) = ${credito}`
 }
 
+/** Os filtros da atribuição que leem o último envio (alias `envio`, `ULTIMO_ENVIO_DO_LEAD`). */
+const FILTROS_DO_ULTIMO_ENVIO: ReadonlySet<FiltroDeAtribuicao> = new Set(['ACEITO', 'EXPIRADO', 'RECUSADO'])
+
 /**
  * A régua da fila do Gerente (A02): a de `envioDoLead` (task 63), que a lista de triagens do
  * correspondente (task 62) e os envios da B02 também usam. Uma só, para as três nunca divergirem.
@@ -134,6 +137,10 @@ export async function leadsDoGerente(
 		${filtroDaAtribuicao(filtro.atribuicao, responsavel, agora)} ${filtroDaOrigem(filtro.origem)}
 		${filtroDoCredito(filtro.credito)}`
 	const vencendo = sql`(l.estado = 'CONTATO_PENDENTE' and l.updated_at < ${vencido}::timestamptz)`
+	/** O último envio só entra na contagem quando o filtro da atribuição o lê (task 76, review da #197). */
+	const ultimoEnvio = FILTROS_DO_ULTIMO_ENVIO.has(filtro.atribuicao as FiltroDeAtribuicao)
+		? ULTIMO_ENVIO_DO_LEAD(agora)
+		: sql``
 
 	const { rows } = await db.execute<{
 		id: string
@@ -188,28 +195,37 @@ export async function leadsDoGerente(
 		limit ${LINHAS_DA_FILA}
 	`)
 
-	/** A contagem e os indicadores numa passada: o `filter` de cada número sobre o recorte do corretor. */
+	/**
+	 * A contagem e os indicadores numa passada: o `filter` de cada número sobre o recorte do corretor. A régua
+	 * da fila (`naFila`, com as subconsultas da negociação viva e do crédito) é calculada uma vez por lead, na
+	 * CTE materializada, e não de novo em cada `filter` (review da #197).
+	 */
 	const [n] = (
 		await db.execute<Record<string, number>>(sql`
+			with linhas as materialized (
+				select l.estado, l.created_at, l.liberado_em, ${vencendo} as vencendo,
+					(${naFila}) as na_fila, (true ${doCorretor}) as do_corretor
+				from lead l left join cliente c on c.id = l.cliente_id
+					${ultimoEnvio}
+			)
 			select
-				count(*) filter (where ${naFila})::int as "naFila",
-				count(*) filter (where ${naFila} and l.created_at >= ${semana}::timestamptz)::int as "novosNaSemana",
-				count(*) filter (where ${naFila} and l.estado = 'CONTATO_PENDENTE')::int as "contatoPendente",
-				count(*) filter (where ${naFila} and ${vencendo})::int as "vencendoOPrazo",
+				count(*) filter (where na_fila)::int as "naFila",
+				count(*) filter (where na_fila and created_at >= ${semana}::timestamptz)::int as "novosNaSemana",
+				count(*) filter (where na_fila and estado = 'CONTATO_PENDENTE')::int as "contatoPendente",
+				count(*) filter (where na_fila and vencendo)::int as "vencendoOPrazo",
 				${sql.join(
 					ESTADOS_DA_FILA.map(
-						e => sql`count(*) filter (where ${naFila} and l.estado = ${e})::int as ${sql.identifier(e)}`,
+						e => sql`count(*) filter (where na_fila and estado = ${e})::int as ${sql.identifier(e)}`,
 					),
 					sql`, `,
 				)},
 				-- Os de recuperação medem trabalho feito, e não saem quando o recuperado vira negociação.
-				count(*) filter (where l.estado = 'RECUPERADO' and l.liberado_em >= ${mes.inicio.toISOString()}::timestamptz
-					and l.liberado_em < ${mes.fim.toISOString()}::timestamptz ${doCorretor})::int as "recuperadosNoMes",
-				count(*) filter (where l.estado = 'RECUPERADO' ${doCorretor})::int as "recuperados",
-				count(*) filter (where l.estado in ('CONTATO_REALIZADO', 'EM_AVALIACAO', 'RECUPERADO', 'SEM_POSSIBILIDADE')
-					${doCorretor})::int as "contatados"
-			from lead l left join cliente c on c.id = l.cliente_id
-				${ULTIMO_ENVIO_DO_LEAD(agora)}
+				count(*) filter (where estado = 'RECUPERADO' and liberado_em >= ${mes.inicio.toISOString()}::timestamptz
+					and liberado_em < ${mes.fim.toISOString()}::timestamptz and do_corretor)::int as "recuperadosNoMes",
+				count(*) filter (where estado = 'RECUPERADO' and do_corretor)::int as "recuperados",
+				count(*) filter (where estado in ('CONTATO_REALIZADO', 'EM_AVALIACAO', 'RECUPERADO', 'SEM_POSSIBILIDADE')
+					and do_corretor)::int as "contatados"
+			from linhas
 		`)
 	).rows
 	const numero = (chave: string) => Number(n?.[chave] ?? 0)
