@@ -5,7 +5,7 @@ import { EstadoCivil } from '@cliente/enums'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { jornada as jornadaTable, lead as leadTable, negociacao } from '@shared/db/drizzle/schema'
+import { jornada as jornadaTable, lead as leadTable, negociacao, unidade } from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
@@ -243,6 +243,18 @@ describe('hub · A04 cliente, jornada única', () => {
 		})
 		expect(tela.contagem).toMatchObject({ interesses: 1, visitas: 1, documentos: 0 })
 		expect(tela.contagem.historico).toBe(3)
+	})
+
+	/** Review da #188: com o contrato assinado, o cartão da unidade mostra o VGV congelado, e não o preço de hoje. */
+	it('o valor da unidade é o da venda depois do contrato', async () => {
+		const ana = await semearAna()
+		await db
+			.update(negociacao)
+			.set({ etapa: 'CONTRATO_ASSINADO', contratoAssinadoEm: em('25'), vgv: '342000.00' })
+			.where(eq(negociacao.clienteId, ana.id))
+		await db.update(unidade).set({ valor: '360000.00', estado: 'RESERVADA' })
+
+		expect((await ler(ana.id)).unidade).toMatchObject({ valor: '342000.00', estado: 'RESERVADA' })
 	})
 
 	it('a contagem de documentos é a da aba: os vivos e a devolução sem reenvio que a B09 põe na vaga', async () => {

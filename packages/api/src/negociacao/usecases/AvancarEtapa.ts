@@ -56,7 +56,6 @@ export async function carregarNegociacaoNoAlcance(
 	return negociacao
 }
 
-/** Os papéis de `AbrirProcessoCaixa` e `RegistrarContratoAssinado`, os dois que chamam `peloFinanciamento`. */
 /** A venda que este passo congelou, para a auditoria; nos outros passos, nada. */
 function vendaNoEvento(negociacao: Negociacao, de: EtapaNegociacao) {
 	const venda = negociacao.venda
@@ -64,6 +63,7 @@ function vendaNoEvento(negociacao: Negociacao, de: EtapaNegociacao) {
 	return { vgv: venda.vgv, comissaoPercentual: venda.comissaoPercentual, comissao: venda.comissao }
 }
 
+/** Os papéis de `AbrirProcessoCaixa` e `RegistrarContratoAssinado`, os dois que chamam `peloFinanciamento`. */
 const QUEM_AVANCA_PELO_FINANCIAMENTO: readonly Papel[] = [Papel.CORRETOR, Papel.CORRESPONDENTE]
 
 /**
@@ -139,8 +139,11 @@ export class AvancarEtapa extends Handler<typeof AvancarEtapaInputSchema, typeof
 				})
 			}
 			const de = negociacao.etapa
-			const carregarUnidade = async () => {
-				const unidade = await this.unidades.findById(negociacao.unidadeId.value, transaction)
+			const carregarUnidade = async (travar = false) => {
+				const id = negociacao.unidadeId.value
+				const unidade = travar
+					? await this.unidades.findByIdTravada(id, transaction)
+					: await this.unidades.findById(id, transaction)
 				if (!unidade) {
 					throw new BaseError<ApplicationErrors>('UNIDADE_INDISPONIVEL', {
 						unidadeId: negociacao.unidadeId.value,
@@ -152,9 +155,11 @@ export class AvancarEtapa extends Handler<typeof AvancarEtapaInputSchema, typeof
 			if (destino === EtapaNegociacao.CONTRATO_ASSINADO) {
 				/**
 				 * A venda congela aqui (task 70): o VGV é o valor da unidade agora, e a comissão, o
-				 * percentual da `G05` agora, lido na mesma transação.
+				 * percentual da `G05` agora, lido na mesma transação. A unidade sai travada, depois da
+				 * negociação (a ordem do cancelamento; o `EditarUnidade` não trava negociação): uma
+				 * edição de preço em voo termina antes, e o VGV é o valor que ela gravou.
 				 */
-				const unidade = await carregarUnidade()
+				const unidade = await carregarUnidade(true)
 				negociacao.assinarContrato({
 					vgv: unidade.valor,
 					comissaoPercentual: await comissaoPercentualVigente(transaction),

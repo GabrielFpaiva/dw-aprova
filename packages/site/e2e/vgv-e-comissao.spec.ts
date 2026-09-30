@@ -117,6 +117,9 @@ async function entrar(page: Page, inicial: Partial<Estado> = {}) {
 			return responder(route, 200, leituraDaG05(estado))
 		if (caminho === '/regras-operacionais' && req.method() === 'PUT') {
 			const corpo = req.postDataJSON() as Record<string, unknown>
+			// A trava otimista do `EditarRegrasOperacionais`: a versão lida tem de ser a gravada.
+			if ((corpo.atualizadaEm ?? null) !== estado.atualizadaEm)
+				return responder(route, 409, { error: 'REGRAS_ALTERADAS_POR_OUTRO' })
 			estado.puts.push(corpo)
 			if (!estado.apiAntiga && 'comissaoPercentual' in corpo)
 				estado.comissaoPercentual = corpo.comissaoPercentual as string | null
@@ -193,11 +196,40 @@ test.describe('VGV e comissão (task 70)', () => {
 		expect(estado.puts.at(-1)).toMatchObject({ comissaoPercentual: '5.50', processoParadoDias: 10 })
 		await expect(campoDaComissao(page)).toHaveValue('5,5')
 
+		// o ponto é casa decimal, como a vírgula: "2.5" é 2,5%, e não 25% (review da #188)
+		await campoDaComissao(page).fill('2.5')
+		await expect(campoDaComissao(page)).toHaveValue('2,5')
+		await page.getByRole('button', { name: 'Salvar regras' }).click()
+		await expect(page.getByText('Regras salvas.')).toBeVisible()
+		expect(estado.puts.at(-1)).toMatchObject({ comissaoPercentual: '2.50' })
+
 		// apagar o campo tira o percentual: os contratos seguintes saem sem comissão
 		await campoDaComissao(page).fill('')
 		await page.getByRole('button', { name: 'Salvar regras' }).click()
 		await expect(page.getByText('Regras salvas.')).toBeVisible()
 		expect(estado.puts.at(-1)).toMatchObject({ comissaoPercentual: null })
+	})
+
+	/** Review da #188 (Codex): o 409 de quem mudou só um prazo não pode devolver a comissão velha. */
+	test('G05: depois do 409, a comissão que outro Gerente gravou fica, e o Salvar de novo não a desfaz', async ({
+		page,
+	}) => {
+		const estado = await entrar(page, { comissaoPercentual: '5.00' })
+		await page.goto('/dwhub/regras')
+		await expect(campoDaComissao(page)).toHaveValue('5', { timeout: COMPILACAO })
+
+		// outro Gerente grava 7% enquanto esta tela está aberta
+		estado.comissaoPercentual = '7.00'
+		estado.atualizadaEm = '2026-09-30T11:00:00.000Z'
+
+		await page.getByLabel('Processo parado em análise').fill('12')
+		await page.getByRole('button', { name: 'Salvar regras' }).click()
+		await expect(page.getByText('alterou as regras')).toBeVisible()
+		await expect(campoDaComissao(page)).toHaveValue('7')
+
+		await page.getByRole('button', { name: 'Salvar regras' }).click()
+		await expect(page.getByText('Regras salvas.')).toBeVisible()
+		expect(estado.puts.at(-1)).toMatchObject({ processoParadoDias: 12, comissaoPercentual: '7.00' })
 	})
 
 	test('G05 com a API de antes: sem o painel, e o Salvar não manda o campo', async ({ page }) => {

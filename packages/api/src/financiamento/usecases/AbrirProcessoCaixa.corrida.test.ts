@@ -162,6 +162,27 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 			comissao: '9000.00',
 		})
 	})
+	/**
+	 * Review da #188: a assinatura lê a unidade travada (negociação, depois unidade, a ordem do
+	 * cancelamento). Uma edição de preço em voo termina antes, e o VGV é o valor que ela gravou — sem a
+	 * trava, a assinatura lia o valor de antes e só esperava na hora de reservar.
+	 */
+	it('a edição do preço em voo termina antes da assinatura, que congela o valor novo', async () => {
+		const id = await analisar()
+		await retorno(id, 'CONFORMIDADE')
+		let assinatura: Promise<unknown> = Promise.resolve()
+		await db.transaction(async tx => {
+			await tx.update(unidade).set({ valor: '199000.00' }).where(eq(unidade.id, env.n.unidadeId.value))
+			assinatura = env.bed
+				.resolve<RegistrarContratoAssinado>(RegistrarContratoAssinado)
+				.execute({ id }, corretor)
+				.catch(e => e)
+			await Bun.sleep(300)
+		})
+		await assinatura
+
+		expect((await env.ns.findById(env.n.id.value))?.venda?.vgv).toBe('199000.00')
+	})
 	/** A assinatura é comercial (fluxo do correspondente, item 13): o correspondente marca a conformidade, não o contrato. */
 	it('o correspondente não registra o contrato', async () => {
 		const id = await analisar()

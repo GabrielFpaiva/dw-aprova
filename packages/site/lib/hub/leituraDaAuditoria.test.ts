@@ -114,6 +114,10 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		expect(contrato({ vgv: '335000.00', comissaoPercentual: null, comissao: null })).toBe(
 			'Financiamento em andamento → Contrato assinado · VGV R$ 335.000 · sem comissão',
 		)
+		// o histórico do corretor chega sem os campos da comissão (review da #188): nem valor, nem "sem comissão"
+		expect(contrato({ vgv: '335000.00' })).toBe(
+			'Financiamento em andamento → Contrato assinado · VGV R$ 335.000',
+		)
 		const regras = (antes: Record<string, unknown>, depois: Record<string, unknown>) =>
 			alvoDoEvento(evento('editar_regras_operacionais', { antes, depois }, null, 'regra_operacional'))
 		expect(regras({ comissaoPercentual: null }, { comissaoPercentual: '5.50' })).toBe(

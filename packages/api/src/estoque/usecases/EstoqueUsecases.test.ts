@@ -10,6 +10,7 @@ import { MockFotoStorage } from '@shared/storage/MockFotoStorage'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { erroDe } from '@test/support/erro'
+import { ZodError } from 'zod'
 import {
 	BloquearUnidade,
 	CriarEmpreendimento,
@@ -107,6 +108,32 @@ describe('estoque · usecases', () => {
 		)
 		expect(lida.unidades).toHaveLength(1)
 		expect(lida.unidades[0]?.numero).toBe('102')
+	})
+
+	/** Review da #188: o contrato congela o valor da unidade como VGV, e a venda de R$ 0 não existe. */
+	it('cadastro e edição recusam unidade de valor 0; um centavo passa', async () => {
+		const empreendimentos = new MockEmpreendimentoRepository()
+		const unidades = new MockUnidadeRepository()
+		const { id } = await new CriarEmpreendimento(empreendimentos).execute(dadosEmpreendimento, admin)
+		const unidade = {
+			empreendimentoId: id,
+			bloco: 'A',
+			numero: '101',
+			andar: 1,
+			planta: '2Q',
+			quartos: 2,
+			metragem: 48,
+			valor: '210000.00',
+		}
+		const criar = new CriarUnidade(empreendimentos, unidades)
+		for (const valor of ['0', '0.00', '00.0'])
+			expect(await erroDe(criar.execute({ ...unidade, valor }, admin))).toBeInstanceOf(ZodError)
+		const { unidade: criada } = await criar.execute({ ...unidade, valor: '0.01' }, admin)
+		const editar = new EditarUnidade(unidades, empreendimentos)
+		expect(await erroDe(editar.execute({ id: criada.id, ...unidade, valor: '0' }, admin))).toBeInstanceOf(
+			ZodError,
+		)
+		expect((await unidades.findById(criada.id))?.valor).toBe('0.01')
 	})
 
 	it('editar, publicar, ocultar e editar unidade deixam evento, cada um com a própria ação', async () => {

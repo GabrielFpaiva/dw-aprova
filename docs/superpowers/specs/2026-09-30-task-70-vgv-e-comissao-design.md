@@ -12,8 +12,8 @@ Marcado **(Claude)** é decisão tomada sem o Gabriel; está também em "Decisõ
 ## Como era
 
 - O valor mora só na unidade (`unidade.valor`, `numeric(12, 2)`), que o Gerente edita a qualquer hora
-  (A10). A A06, a B08 e as listas mostravam `u.valor`: depois do contrato, mudar o preço da unidade
-  mudava o valor "da venda" na tela.
+  (A10). A A06, a B08, o cartão da unidade da B16/A04 e o `GET /negociacao` do app mostravam
+  `u.valor`: depois do contrato, mudar o preço da unidade mudava o valor "da venda" na tela.
 - O contrato é `RegistrarContratoAssinado` (corretor, processo em `CONFORME`) →
   `AvancarEtapa.peloFinanciamento(CONTRATO_ASSINADO)`. A data do contrato só existia no evento de
   auditoria `avancar_etapa`.
@@ -33,11 +33,15 @@ Marcado **(Claude)** é decisão tomada sem o Gabriel; está também em "Decisõ
   `comissao`), gravada por `assinarContrato({ vgv, comissaoPercentual, em })`, que é o único caminho
   de `FINANCIAMENTO_EM_ANDAMENTO` para `CONTRATO_ASSINADO`: o `avancar()` comum recusa esse passo
   (`TRANSICAO_DE_NEGOCIACAO_INVALIDA`), então não existe contrato novo sem VGV. VGV ou percentual fora
-  do formato: `VENDA_INVALIDA` (só com dado corrompido; o banco já garante os dois). A entrega e o
+  do formato: `VENDA_INVALIDA`. Com dado de hoje, acontece com a unidade de valor 0, que o cadastro
+  aceitava: `POST /processos-caixa/:id/contrato-assinado` responde **422** `VENDA_INVALIDA`, e o site
+  pede ao Gerente para corrigir o valor (review da #188). A entrega e o
   cancelamento guardam a venda. O `restore` aceita contrato sem venda (os de antes, sem evento) e
   recusa venda antes do contrato ou comissão que não seja VGV × percentual.
-- **O congelamento.** `AvancarEtapa`, no destino `CONTRATO_ASSINADO`, lê a unidade (que já lia para
-  reservar) e `comissaoPercentualVigente(tx)` na mesma transação. Mudar depois o preço da unidade ou o
+- **O congelamento.** `AvancarEtapa`, no destino `CONTRATO_ASSINADO`, lê a unidade **travada**
+  (`findByIdTravada`, `FOR UPDATE`, depois da negociação: a ordem do cancelamento; o `EditarUnidade`
+  não trava negociação, então não há impasse) e `comissaoPercentualVigente(tx)` na mesma transação.
+  Uma edição de preço em voo termina antes, e o VGV é o valor que ela gravou (review da #188). Mudar depois o preço da unidade ou o
   percentual da G05 não mexe no contrato assinado — como o prazo de acesso do corretor.
 - **O evento.** `avancar_etapa` para o contrato ganha `vgv`, `comissaoPercentual` e `comissao` (valor
   do imóvel, não dado pessoal). A A12 os lê: "Financiamento em andamento → Contrato assinado · VGV R$
@@ -49,8 +53,16 @@ Marcado **(Claude)** é decisão tomada sem o Gabriel; está também em "Decisõ
   'comissaoPercentual'`. O `editar_regras_operacionais` grava o antes e o depois, como os prazos.
 - **A leitura do Gerente.** `GET /hub/admin/negociacoes/:id` (A06, `DetalheDaNegociacao`) ganha
   `venda: { vgv, contratoAssinadoEm, comissaoPercentual, comissao } | null`. O `valor` do cabeçalho
-  das negociações (A06, B08, listas, pelo `LINHA_DA_NEGOCIACAO`) passa a ser `coalesce(vgv,
-  u.valor)`: depois do contrato, o valor da venda, não o preço de hoje.
+  das negociações (A06 e B08, pelo `LINHA_DA_NEGOCIACAO`; nenhuma lista mostra o valor da negociação)
+  passa a ser `coalesce(vgv, u.valor)`: depois do contrato, o valor da venda, não o preço de hoje. O
+  mesmo vale para o cartão da unidade do detalhe do cliente (B16/A04, `detalheDoCliente`, pela
+  negociação que conta) e para o `valor` do `GET /negociacao` do app (`ObterMinhaNegociacao`) — review
+  da #188. As listas de interesses seguem com o preço da unidade: interesse não é venda.
+- **Unidade de valor 0.** O `valor` de `POST /unidades` e `PUT /unidades/:id` passa a exigir mais que
+  zero (`valorDaUnidadeAceito`, em `estoque/objects`), e a A10 recusa o mesmo (`valorDigitado`; um teste
+  do site confere contra a função da API). **Sem `CHECK` no banco por ora (Claude)**: pode haver
+  unidade de valor 0 em produção; o `CHECK (valor > 0)` em `unidade` fica para depois de conferir e
+  corrigir os dados (a consulta está na linha da 0057 em `docs/migrations-pendentes.md`).
 
 ### Site
 
@@ -61,6 +73,13 @@ Marcado **(Claude)** é decisão tomada sem o Gabriel; está também em "Decisõ
   e o que ficou salvo, como os prazos.
 - **A06**: painel "Venda" abaixo da unidade, com VGV, "Contrato assinado em" e "Comissão" ("R$ 18.425 ·
   5,5% do VGV" ou "Sem percentual definido na assinatura"). Só com `venda` na leitura.
+- **A10**: o aviso do valor da unidade presa a uma negociação diz o que a mudança alcança
+  (`avisoDoValorDaUnidade`). Em negociação, o contrato ainda não foi assinado e vai levar o valor salvo;
+  reservada (o contrato reserva) ou vendida (a entrega vende), a venda mantém o VGV da assinatura e
+  mudar muda só o preço atual. O campo da comissão da G05 lê o ponto como casa decimal ("2.5" é 2,5%).
+- **G05 depois do 409** (review da #188): o campo que a pessoa não mexeu passa a ser o que o outro
+  gravou (`formularioDepoisDoConflito`); só o que ela mexeu fica como digitou, marcado. Vale para a
+  comissão e para os prazos, que tinham o mesmo defeito: o Salvar de novo devolvia o valor velho.
 - **Formatação**: `percentual("5.50")` → "5,5%", só texto; o dinheiro segue no `dinheiro()` que já
   existia. O site não calcula nada.
 - **O pen não desenha nada disto.** As stories medidas (`G05` → `RbIGx`, `ContratoAssinado` →
@@ -75,6 +94,11 @@ Marcado **(Claude)** é decisão tomada sem o Gabriel; está também em "Decisõ
   não mudam (o cabeçalho da B08 passa a mostrar o VGV no lugar do preço de hoje, o que é o mesmo número
   até alguém mexer na unidade). Quem vê o quê da comissão do corretor fica para quando houver divisão
   (abaixo).
+- O evento do contrato: o Gerente o lê inteiro (A12 e o histórico da A06/A04). O histórico da
+  negociação e do cliente que o corretor lê (B08, B16) sai sem `comissao` e `comissaoPercentual`, e a
+  linha diz só "VGV R$ …" (review da #188). Nenhuma outra leitura de `evento_auditoria.dados` chega a
+  quem não é Gerente com esses campos: as do correspondente leem só `etapa`, a cópia do titular não lê
+  `dados`, e a A12 é só do Gerente.
 - O `FINANCEIRO` não lê a A06; a tela da nota (69) lê a comissão pela negociação (abaixo).
 
 ## Migration `0057_vgv_e_comissao`
@@ -89,7 +113,14 @@ Marcado **(Claude)** é decisão tomada sem o Gabriel; está também em "Decisõ
 - **Os contratos de antes (Claude)**: o `UPDATE` do fim dá venda à negociação em contrato, entregue
   ou cancelada **que tem** o evento `avancar_etapa` para `CONTRATO_ASSINADO`: a data é a do primeiro
   evento e o VGV é o valor da unidade **hoje** (o de antes não foi guardado), sem comissão (não havia
-  percentual). Sem o evento, fica sem venda: uma data inventada contaria a venda no mês errado.
+  percentual). Sem o evento, fica sem venda: uma data inventada contaria a venda no mês errado. Com a
+  unidade valendo 0 (o cadastro aceitava), também fica sem venda: o `CHECK` do VGV positivo abortaria a
+  migration em produção (review da #188). A consulta que conta esses casos antes de aplicar está em
+  `docs/migrations-pendentes.md`.
+- **O relógio da data (para a 73).** O contrato novo grava `contratoAssinadoEm` pelo relógio da API
+  (`new Date()` no `AvancarEtapa`); o de antes, pelo `em` do evento de auditoria, que é o relógio do
+  banco. Os dois são UTC, mas podem diferir de segundos: o corte do mês da 73 não pode supor que o
+  evento `avancar_etapa` e a `contrato_assinado_em` do contrato novo tenham o mesmo instante.
 - Idempotente (`IF NOT EXISTS`, `CHECK`s em blocos `DO`, `UPDATE` só onde `vgv is null`). Gerada com o
   drizzle e renomeada para o número reservado; `when` 1790747000000; o snapshot encadeia na 0053 (o
   orquestrador reencadeia no merge com a 0054–0056).
@@ -101,6 +132,13 @@ Marcado **(Claude)** é decisão tomada sem o Gabriel; está também em "Decisõ
 - **API do lote sem a 0057**: toda leitura de negociação faz `select` da linha inteira, então B08,
   A06, carteira e financiamento dão 500. A 0057 vai **antes** da API subir; é compatível com a API de
   hoje (colunas anuláveis que ela não grava) e pode ir já, à mão.
+- **Contratos assinados no meio (review da #188).** Entre a 0057 e a troca da API no Render, a API de
+  antes segue assinando contrato sem gravar a venda. O `UPDATE` do fim da 0057 só preenche `vgv is
+  null`, então roda **de novo, à mão, depois do deploy**: dá a venda (data do evento, VGV = valor da
+  unidade) a esses e não mexe nos outros. Depois da troca, o `AvancarEtapa` é o único que grava
+  contrato, sempre com a venda. O procedimento e a conferência estão na linha da 0057 em
+  `docs/migrations-pendentes.md`; o `migracaoVenda.test.ts` cobre a segunda rodada. Um gatilho no
+  banco seria demais para uma janela de minutos.
 - **Site novo com a API de antes**: sem `venda` a A06 não mostra o painel; sem `comissaoPercentual` a
   G05 não mostra o painel nem manda o campo (e2e cobre). Nada espera o Render.
 - **API nova com o site de antes**: o `PUT` da G05 sem o campo deixa o percentual como está.
@@ -138,10 +176,16 @@ Marcado **(Claude)** é decisão tomada sem o Gabriel; está também em "Decisõ
    comissão (e continua sem depois que o Gerente definir). Inventar um número (5%?) seria pior.
 3. **(Claude)** O percentual também congela na assinatura, não só o VGV (mudar a G05 depois não mexe
    nos contratos assinados), como o prazo de acesso do corretor.
-4. **(Claude)** Só o Gerente vê a comissão (A06); corretor e correspondente não.
-5. **(Claude)** Contratos de antes: VGV = valor da unidade hoje, data do evento; sem evento, sem venda.
+4. **(Claude)** Só o Gerente vê a comissão (A06 e A12); corretor e correspondente não. O evento
+   `avancar_etapa` do contrato guarda a comissão, e o histórico da negociação e do cliente (B08, B16)
+   que o corretor lê sai sem `comissao` e `comissaoPercentual` (`historicoPara`, review da #188); o VGV
+   fica, como no cabeçalho da B08.
+5. **(Claude)** Contratos de antes: VGV = valor da unidade hoje, data do evento; sem evento ou com a
+   unidade valendo 0, sem venda.
 6. **(Claude)** Arredondamento: ao centavo, meio centavo para cima, só no fim da conta.
 7. **(Claude)** O valor do cabeçalho das negociações vira o VGV depois do contrato.
+8. **(Claude)** Unidade nova ou editada exige valor > 0 (API e A10); o `CHECK` no banco espera a
+   conferência dos dados de produção.
 
 ## Pronto quando
 

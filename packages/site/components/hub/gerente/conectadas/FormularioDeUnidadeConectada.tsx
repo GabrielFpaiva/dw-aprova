@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import {
+	avisoDoValorDaUnidade,
 	type CampoDaUnidade,
 	caminhoDasUnidades,
 	corpoDaUnidade,
@@ -14,21 +15,12 @@ import {
 	type ValoresDaUnidade,
 	validarUnidade,
 	valoresDaUnidade,
-	valorMexeEmNegociacao,
 } from '@/lib/hub/cadastroDoEstoque'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { navegar, relerLeituras } from '@/lib/hub/navegacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { EstadoDoFormulario } from '../FormularioDeEmpreendimento'
 import { FormularioDeUnidade } from '../FormularioDeUnidade'
-
-const AVISO: Partial<Record<UnidadeLida['estado'], string>> = {
-	EM_NEGOCIACAO:
-		'Esta unidade está em negociação. O valor dela é o valor da negociação: mudar aqui muda o que o cliente está negociando.',
-	RESERVADA:
-		'Esta unidade está reservada. O valor dela é o valor da negociação: mudar aqui muda o que o cliente reservou.',
-	VENDIDA: 'Esta unidade já foi vendida. Mudar o valor aqui reescreve o valor da venda no Hub.',
-}
 
 function Formulario({
 	iniciais,
@@ -95,7 +87,7 @@ function Formulario({
 			iniciais={iniciais}
 			empreendimento={{ nome: empreendimento.nome }}
 			editando={lida ? { nome: `${lida.bloco} · ${lida.numero}` } : undefined}
-			avisoDeNegociacao={lida && valorMexeEmNegociacao(lida.estado) ? AVISO[lida.estado] : undefined}
+			avisoDeNegociacao={lida ? avisoDoValorDaUnidade(lida.estado) : undefined}
 			valores={valores}
 			estado={estado}
 			erro={erro}

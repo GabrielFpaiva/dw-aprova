@@ -91,9 +91,9 @@ function Prazo(props: {
 
 /**
  * G05 · A linha do percentual da comissão (task 70): o mesmo desenho da linha de prazo, com vírgula
- * decimal. Fora do pen, que ainda não desenha a comissão.
+ * decimal. Fora do pen, que ainda não desenha a comissão. Exportada para o teste do campo.
  */
-function Percentual(props: {
+export function CampoDaComissao(props: {
 	valor: string
 	erro?: string
 	desabilitado?: boolean
@@ -115,7 +115,8 @@ function Percentual(props: {
 					aria-invalid={props.erro ? true : undefined}
 					value={props.valor}
 					disabled={props.desabilitado}
-					onChange={e => props.aoMudar?.(e.target.value.replace(/[^\d,]/g, ''))}
+					// O ponto é casa decimal, como a vírgula: tirá-lo fazia "2.5" virar 25% (review da #188).
+					onChange={e => props.aoMudar?.(e.target.value.replace(/\./g, ',').replace(/[^\d,]/g, ''))}
 				/>
 				<span>%</span>
 			</label>
@@ -272,7 +273,7 @@ export function RegrasOperacionais(props: RegrasOperacionaisProps) {
 				</Painel>
 				{props.comissao ? (
 					<Painel titulo="Comissão" subtitulo="Calculada sobre o VGV, o valor da unidade no contrato">
-						<Percentual
+						<CampoDaComissao
 							valor={props.comissao.valor}
 							erro={props.comissao.erro}
 							desabilitado={props.salvando}

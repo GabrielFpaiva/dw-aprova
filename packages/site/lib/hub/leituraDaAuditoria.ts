@@ -191,9 +191,13 @@ function mudancaDasRegras(dados: Record<string, unknown>): string | undefined {
 		.join(', ')
 }
 
-/** A venda que o contrato congelou (task 70): "VGV R$ 335.000 · comissão R$ 18.425 (5,5%)". */
+/**
+ * A venda que o contrato congelou (task 70): "VGV R$ 335.000 · comissão R$ 18.425 (5,5%)". Sem os
+ * campos da comissão (o histórico do corretor, que a API manda sem eles: review da #188), só o VGV.
+ */
 function vendaDoContrato(dados: Record<string, unknown>): string | undefined {
 	if (typeof dados.vgv !== 'string') return undefined
+	if (!('comissao' in dados)) return `VGV ${dinheiro(dados.vgv)}`
 	const comissao =
 		typeof dados.comissao === 'string' && typeof dados.comissaoPercentual === 'string'
 			? `comissão ${dinheiro(dados.comissao)} (${percentual(dados.comissaoPercentual)})`

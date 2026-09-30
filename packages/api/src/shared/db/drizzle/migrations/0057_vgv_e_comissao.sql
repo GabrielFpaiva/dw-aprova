@@ -29,7 +29,10 @@ END $$;--> statement-breakpoint
 -- Os contratos de antes: a data é a do evento `avancar_etapa` que levou a negociação ao contrato, e o
 -- VGV é o valor da unidade hoje (o de antes não foi guardado). Sem percentual na G05 até agora, ficam
 -- sem comissão. Sem o evento, a negociação fica sem venda: uma data inventada contaria a venda no mês
--- errado (task 73). Só preenche quem ainda não tem.
+-- errado (task 73). A unidade de valor 0 (o cadastro aceitava) também fica sem venda: o `CHECK` do VGV
+-- positivo abortaria a migration. Só preenche quem ainda não tem: por isso roda de novo, à mão, depois
+-- do deploy da API nova, para os contratos que a API de antes assinou sem VGV no meio (ver
+-- docs/migrations-pendentes.md). Mudar este UPDATE muda o procedimento: ele é copiado de lá.
 UPDATE "negociacao" n SET "contrato_assinado_em" = c.em, "vgv" = u.valor
 FROM (
 	SELECT e.entidade_id AS negociacao_id, min(e.em) AS em
@@ -37,5 +40,5 @@ FROM (
 	WHERE e.acao = 'avancar_etapa' AND e.entidade = 'negociacao' AND e.dados ->> 'para' = 'CONTRATO_ASSINADO'
 	GROUP BY e.entidade_id
 ) c, "unidade" u
-WHERE c.negociacao_id = n.id AND u.id = n.unidade_id AND n.vgv IS NULL
+WHERE c.negociacao_id = n.id AND u.id = n.unidade_id AND n.vgv IS NULL AND u.valor > 0
 	AND n.etapa IN ('CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE', 'CANCELADA');

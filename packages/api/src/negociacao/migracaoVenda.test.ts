@@ -114,6 +114,38 @@ describe('migration 0057 · a venda dos contratos de antes', () => {
 		}
 	})
 
+	it('o contrato cuja unidade vale R$ 0 fica sem venda, e a migration não aborta no CHECK do VGV positivo', async () => {
+		const zerada = await negociacaoEm({ etapa: 'CONTRATO_ASSINADO' })
+		await contratoRegistrado(zerada)
+		await db.update(unidade).set({ valor: '0.00' }).where(eq(unidade.id, zerada.unidadeId))
+		const outra = await negociacaoEm({ etapa: 'CONTRATO_ASSINADO' })
+		await contratoRegistrado(outra)
+
+		await migrar()
+
+		expect(await lida(zerada.id)).toMatchObject({ contratoAssinadoEm: null, vgv: null })
+		expect((await lida(outra.id)).vgv).toBe('180000.00')
+	})
+
+	/**
+	 * Review da #188 (Codex): a 0057 vai antes do deploy, e a API de antes segue assinando contrato sem
+	 * VGV até o Render trocar. O `UPDATE` rodado de novo depois do deploy dá a venda a esses, sem mexer
+	 * nos que já têm (o procedimento está em `docs/migrations-pendentes.md`).
+	 */
+	it('rodado de novo depois do deploy, dá a venda ao contrato que a API de antes assinou no meio', async () => {
+		const antes = await negociacaoEm({ etapa: 'CONTRATO_ASSINADO' })
+		await contratoRegistrado(antes)
+		await migrar()
+		const noMeio = await negociacaoEm({ etapa: 'CONTRATO_ASSINADO' })
+		const assinadoNoMeio = new Date('2026-10-01T15:00:00.000Z')
+		await contratoRegistrado(noMeio, assinadoNoMeio)
+
+		await migrar()
+
+		expect(await lida(noMeio.id)).toMatchObject({ contratoAssinadoEm: assinadoNoMeio, vgv: '180000.00' })
+		expect(await lida(antes.id)).toMatchObject({ contratoAssinadoEm: ASSINADO_EM, vgv: '180000.00' })
+	})
+
 	it('reexecutar não mexe na venda que já existe', async () => {
 		const n = await negociacaoEm({ etapa: 'CONTRATO_ASSINADO' })
 		await contratoRegistrado(n)

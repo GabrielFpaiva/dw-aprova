@@ -2,9 +2,10 @@
 
 import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { formularioDepoisDoConflito, textoDoPercentual } from '@/lib/hub/conflitoDasRegras'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { mensagemDaFalhaAoSalvarRegras } from '@/lib/hub/falhaAoSalvarRegras'
-import { dataHora, percentual, percentualDigitado } from '@/lib/hub/formatar'
+import { dataHora, percentualDigitado } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { type CampoDoPrazo, RegrasOperacionais, type RegrasOperacionaisProps } from '../RegrasOperacionais'
 
@@ -56,9 +57,6 @@ function errosDe(
 	}
 	return erros
 }
-
-/** "5,5" para o "5.50" da API; vazio sem percentual. */
-const textoDoPercentual = (lido: string | null | undefined) => (lido ? percentual(lido).replace('%', '') : '')
 
 /** O que o campo diz: `null` vazio (sem percentual), o decimal da API, ou `undefined` se não vale. */
 function percentualDoCampo(texto: string): string | null | undefined {
@@ -150,17 +148,19 @@ export function RegrasOperacionaisConectada({ iniciais }: { iniciais: string }) 
 					})
 					return
 				}
-				// Marca só o que esta pessoa mudou: o valor que ela tentou salvar e o que ficou gravado.
-				const mudados = CAMPOS.filter(c => valores[c] !== String(editaveis(lidas)[c]))
-				setEmConflito(
-					Object.fromEntries(
-						mudados.map(c => [c, `Você tentou salvar ${valores[c]}; está salvo ${editaveis(atuais)[c]}.`]),
-					) as Partial<Record<CampoDoPrazo, string>>,
-				)
-				if (mudouComissao) {
-					const salvo = atuais.comissaoPercentual ? percentual(atuais.comissaoPercentual) : 'sem percentual'
-					setConflitoDaComissao(`Você tentou salvar ${comissao || 'sem percentual'}; está salvo ${salvo}.`)
-				}
+				// Marca só o que esta pessoa mudou, com o que ficou gravado; o resto segue o gravado, ou o
+				// Salvar seguinte devolveria o valor velho por cima do outro (review da #188).
+				const depois = formularioDepoisDoConflito({
+					campos: CAMPOS,
+					lidos: comoTexto(lidas),
+					digitados: valores,
+					atuais: comoTexto(atuais),
+					comissao: { mudou: mudouComissao, digitada: comissao, atual: atuais.comissaoPercentual },
+				})
+				setValores(depois.valores)
+				setEmConflito(depois.emConflito)
+				setComissao(depois.comissao)
+				setConflitoDaComissao(depois.conflitoDaComissao)
 				setLidas(atuais)
 				const quem = atuais.atualizadaPor ?? 'Outro Gerente'
 				const quando = atuais.atualizadaEm ? ` em ${dataHora(atuais.atualizadaEm)}` : ''

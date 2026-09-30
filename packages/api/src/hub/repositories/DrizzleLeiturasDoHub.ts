@@ -560,12 +560,20 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		 * unidade na lista e sem unidade nenhuma aqui: duas telas, duas respostas sobre a
 		 * mesma pessoa, que é o caso "mesma pessoa em empreendimentos diferentes" que a
 		 * revisão do wireframe expôs.
+		 *
+		 * O valor é o VGV congelado quando a negociação que conta já assinou o contrato (task 70; review
+		 * da #188): o preço de hoje da unidade não é o da venda. Antes do contrato, o da unidade.
 		 */
 		const [uni] = base.unidade_id
 			? (
 					await db.execute<NonNullable<DetalheDoClienteLido['unidade']>>(sql`
 						select e.id as "empreendimentoId", e.nome as empreendimento, u.bloco, u.numero, u.andar, u.quartos,
-							u.metragem::text as metragem, u.valor::text as valor, u.estado
+							u.metragem::text as metragem,
+							coalesce(
+								(select n.vgv from negociacao n where n.id = ${neg?.id ?? null} and n.unidade_id = u.id),
+								u.valor
+							)::text as valor,
+							u.estado
 						from unidade u join empreendimento e on e.id = u.empreendimento_id where u.id = ${base.unidade_id}
 					`)
 				).rows
