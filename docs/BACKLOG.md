@@ -213,7 +213,7 @@ marcada como absorvida pela 63.
 | 61 | D · lead como porta de entrada | [Landing · Página de captura com UTM que leva ao WhatsApp](https://app.clickup.com/t/86e3gk40d) | 60 (⚠️ não vai à produção antes de o lead da captura estar ao alcance dos pedidos do titular — busca da A15.1, cópia, `PedidoDoTitular` —, pelo vínculo lead↔cliente da 62/63: lacuna LGPD na [spec da 60](superpowers/specs/2026-09-30-task-60-lead-para-todo-cliente-design.md), "Fica de fora") |
 | 62 | D · lead como porta de entrada | [Hub · Triagem do lead e delegação ao correspondente](https://app.clickup.com/t/86e3gk40y) | 60 |
 | 63 | E · atribuição | [API + Hub · Atribuir lead ao corretor com aceite em 5 min](https://app.clickup.com/t/86e3gk41d) | 60 (absorve a 51) |
-| 64 | E · atribuição | [Hub · Convite de corretor com CRECI, WhatsApp e CPF](https://app.clickup.com/t/86e3gk41q) | — |
+| 64 | E · atribuição | [Hub · Convite de corretor com CRECI, WhatsApp e CPF](https://app.clickup.com/t/86e3gk41q) · [spec](superpowers/specs/2026-09-30-task-64-convite-com-creci-design.md) | — (migration 0051; o site vai numa PR depois da API do lote no ar) |
 | 65 | F · jornada | [API + Hub · Análise de crédito como etapa do processo](https://app.clickup.com/t/86e3gk467) | 59 |
 | 66 | F · jornada | [Hub · Simulação pelo corretor](https://app.clickup.com/t/86e3gk46b) · [spec](superpowers/specs/2026-09-30-task-66-simulacao-pelo-corretor-design.md) | ✅ #176 |
 | 67 | F · jornada | [API + Hub · Etapas personalizadas na linha do tempo](https://app.clickup.com/t/86e3gk46z) · [spec](superpowers/specs/2026-09-30-task-67-etapas-personalizadas-design.md) | — (migration 0049) |

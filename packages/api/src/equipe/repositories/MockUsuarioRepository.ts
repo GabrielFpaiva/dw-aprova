@@ -18,6 +18,7 @@ const copiar = (usuario: Usuario): Usuario =>
 		codigoCorretor: usuario.codigoCorretor?.value ?? null,
 		ativo: usuario.ativo,
 		disponivel: usuario.disponivel,
+		dadosDoCorretor: usuario.dadosDoCorretor,
 	})
 
 @injectable()

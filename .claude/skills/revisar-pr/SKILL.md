@@ -533,6 +533,12 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
 - **Spec com config própria que a config padrão também pega.** `testDir: './e2e'` sem `testIgnore`
   roda no `test-e2e` do CI o spec que precisa de API e banco semeados. Confira com
   `playwright test --list`. *E2E do percurso.*
+- **`when` do journal fora de ordem entre migrations geradas em paralelo.** O drizzle só aplica
+  migration com `when` maior que o último `created_at` aplicado, e pula a do meio sem erro: a 0051
+  gerada antes da 0050 de outra branch sai com `when` menor, e o banco que já tem a 0050 nunca
+  recebe a 0051. Confira que o `when` é estritamente crescente na ordem do `_journal.json`, e que
+  dois snapshots não têm o mesmo `prevId` depois do merge (é colisão do `drizzle-kit generate`: o
+  próximo `generate` parte do snapshot errado). *#181, `0051_dados_do_corretor_no_convite`.*
 
 ## Responder na PR
 

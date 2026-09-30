@@ -1,5 +1,5 @@
 import type { DomainErrors } from '@equipe/errors'
-import { CodigoCorretor } from '@equipe/objects'
+import { CodigoCorretor, type DadosDoCorretor } from '@equipe/objects'
 import { PAPEIS_INTERNOS, Papel } from '@shared/auth'
 import { AggregateRoot } from '@shared/entities'
 import { Id } from '@shared/objects'
@@ -13,6 +13,11 @@ export interface UsuarioProps {
 	codigoCorretor: string | null
 	ativo: boolean
 	disponivel: boolean
+	/**
+	 * CRECI, WhatsApp e CPF, do convite (task 64). Opcional e nulo para o corretor de antes da 0051
+	 * e para quem vira corretor pela troca de papel: a troca não pede os dados.
+	 */
+	dadosDoCorretor?: DadosDoCorretor | null
 }
 
 /**
@@ -31,6 +36,7 @@ export class Usuario extends AggregateRoot {
 		private readonly codigo: CodigoCorretor | null,
 		private estaAtivo: boolean,
 		private estaDisponivel: boolean,
+		readonly dadosDoCorretor: DadosDoCorretor | null,
 	) {
 		super(id)
 	}
@@ -39,17 +45,21 @@ export class Usuario extends AggregateRoot {
 	 * O código sai aqui, uma vez, e só para quem entra como corretor. Quem vira corretor
 	 * depois não ganha código: emitir mais tarde daria um link novo a alguém cujos leads já
 	 * chegam por outro caminho, e o campo existe para o link, não para o cargo.
+	 *
+	 * Os dados do corretor vêm do convite (`AceitarConvite`), que é quem os exige.
 	 */
 	static create({
 		id,
 		nome,
 		email,
 		papel,
+		dadosDoCorretor = null,
 	}: {
 		id: string
 		nome: string
 		email: string
 		papel: Papel
+		dadosDoCorretor?: DadosDoCorretor | null
 	}): Usuario {
 		return new Usuario(
 			new Id(id),
@@ -59,6 +69,7 @@ export class Usuario extends AggregateRoot {
 			papel === Papel.CORRETOR ? CodigoCorretor.gerar() : null,
 			true,
 			true,
+			papel === Papel.CORRETOR ? dadosDoCorretor : null,
 		)
 	}
 
@@ -72,6 +83,7 @@ export class Usuario extends AggregateRoot {
 			props.codigoCorretor ? new CodigoCorretor(props.codigoCorretor) : null,
 			props.ativo,
 			props.disponivel,
+			props.dadosDoCorretor ?? null,
 		)
 	}
 
@@ -114,7 +126,12 @@ export class Usuario extends AggregateRoot {
 		this.estaAtivo = true
 	}
 
-	/** O código não acompanha a troca: ver a nota em `create`. */
+	/**
+	 * O código não acompanha a troca: ver a nota em `create`. Os dados do corretor também ficam
+	 * como estão, nos dois sentidos: quem sai de corretor os guarda (volta a corretor sem pedir o
+	 * CRECI de novo), e quem entra não ganha nenhum (a troca não os pede). Quem lê decide pelo papel
+	 * atual se os mostra: `ListarEquipe` só os lista para o corretor.
+	 */
 	trocarPapel(papel: Papel): void {
 		this.papelAtual = papel
 	}

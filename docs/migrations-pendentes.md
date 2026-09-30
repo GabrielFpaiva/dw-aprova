@@ -23,6 +23,7 @@ quando precisar.
 | `0048_dono_vira_gerente` | 59 / #180 | `DONO` vira `GERENTE` em `usuario.papel`, `convite.papel` e `auth.users.raw_app_meta_data.papel` (só dados) | 49 | pendente (fim do lote) — ⚠️ aplicar e mesclar a integração **em seguida** (ver abaixo) |
 | `0049_anotacao_da_negociacao` | 67 / #179 | tabela `anotacao_da_negociacao` (etapas personalizadas), com FK para `negociacao` e `usuario`, índice `(negociacao_id, em)` e dois `CHECK`s. A API do lote lê a tabela na B08, na A06 e na C02: sem ela, as três dão 500 | 50 | pendente (fim do lote, **antes** de a API do lote subir). Vai na ordem, com o `migrate`: o `CREATE TABLE` não é idempotente, então aplicá-la à mão fora da ordem faria o `migrate` do fim do lote falhar nela |
 | `0050_lead_porta_de_entrada` | 60 | `lead`: `campanha`, `anuncio`, `link`, `corretor_origem_id` (FK `usuario`, índice), `nome` e `telefone` (o lead da captura); `cliente_id` passa a anulável; `CHECK lead_tem_contato` e índice único parcial `lead_captura_telefone_unq`. Toda linha antiga cumpre; sem dado para converter. A API do lote lê e grava as colunas novas em toda leitura e todo cadastro de lead: sem ela, B02, A02, os cadastros do Hub **e a primeira tela do app** (`IdentificarCliente` grava o lead do CPF novo) dão 500. **Pode ir antes do merge do lote na `main`**: é compatível com a API de hoje (colunas anuláveis; a API de hoje sempre grava `cliente_id`, então cumpre o `CHECK`; a A02 de hoje faz `inner join` no cliente e não enxerga o lead sem cliente). Não depende da 0046–0049. O SQL é idempotente (`IF NOT EXISTS`): basta rodar o arquivo à mão pelo pooler, com o ok do Gabriel, e o `migrate` do fim do lote o roda de novo sem efeito e é aí que ele entra no journal (como a 0047) | 51 | pendente — ⚠️ **antes** de a API do lote subir, nunca depois (a ordem inversa derruba o app); pode ir já, à mão |
+| `0051_dados_do_corretor_no_convite` | 64 | `creci`, `whatsapp` e `cpf` anuláveis em `convite` e `usuario`, com `CHECK`s (os três juntos, só dígitos, e no convite só de corretor). A API do lote lê e grava as colunas em todo acesso aos dois pelos repositórios: sem elas, a equipe, o convite, a carteira e o rodízio dão 500 | 52 | pendente (fim do lote, na ordem, **antes** de a API do lote subir). Os `ADD CONSTRAINT` não são idempotentes: não aplicar à mão fora da ordem |
 
 **A 0048 e o deploy.** A migration vai com o lote, e o lote vai antes do merge na `main`
 (`drizzle-kit migrate` aplica em sequência: não dá para deixar a 0048 para depois das seguintes).
@@ -54,4 +55,7 @@ descartaria o campo calada (review do Codex na #174).
 
 - #175 · task 57 · a A14 pede o estado civil e o cabeçalho do cliente o mostra. Rebasear na `main`
   depois do lote e mesclar.
+- Task 64 · branch `feat/convite-com-creci-no-hub` · a D03 pede CRECI, WhatsApp e CPF no convite de
+  corretor. Mesclar **logo** depois do Render: com a API do lote e o site de antes, convidar corretor
+  falha com 422 (mensagem genérica na D03).
 

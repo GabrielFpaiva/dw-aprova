@@ -9,7 +9,15 @@ import { EmailProvider, type MockEmailProvider } from '@shared/email'
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CORRETOR_ID, eventosDe, semearCorretores, TABELAS, TestBed } from '@test/support'
+import {
+	CORRETOR_ID,
+	DADOS_DE_CORRETOR,
+	dadosDeCorretor,
+	eventosDe,
+	semearCorretores,
+	TABELAS,
+	TestBed,
+} from '@test/support'
 
 const EMAIL = 'novato@dwimoveisjp.com.br'
 
@@ -43,7 +51,7 @@ describe('ConvidarUsuario', () => {
 
 	it('envia o convite por e-mail para o endereço convidado', async () => {
 		const { token } = await convidar.execute(
-			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR },
+			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR, ...DADOS_DE_CORRETOR },
 			como(Papel.GERENTE),
 		)
 
@@ -62,7 +70,10 @@ describe('ConvidarUsuario', () => {
 			throw new Error('provedor fora do ar')
 		}
 		const { error } = await tryCatchAsync(() =>
-			convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR }, como(Papel.GERENTE)),
+			convidar.execute(
+				{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR, ...DADOS_DE_CORRETOR },
+				como(Papel.GERENTE),
+			),
 		)
 		expect((error as BaseError).code).toBe('EMAIL_DO_CONVITE_FALHOU')
 		expect(await convites.findPendentePorEmail(EMAIL)).not.toBeNull()
@@ -70,7 +81,7 @@ describe('ConvidarUsuario', () => {
 
 	it('o e-mail leva o link pronto para a tela de convite, com e-mail e nome na query', async () => {
 		const { token } = await convidar.execute(
-			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR },
+			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR, ...DADOS_DE_CORRETOR },
 			como(Papel.GERENTE),
 		)
 
@@ -82,7 +93,7 @@ describe('ConvidarUsuario', () => {
 
 	it('devolve o token uma vez, e guarda só o hash', async () => {
 		const { token } = await convidar.execute(
-			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR },
+			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR, ...DADOS_DE_CORRETOR },
 			como(Papel.GERENTE),
 		)
 
@@ -93,7 +104,7 @@ describe('ConvidarUsuario', () => {
 
 	it('deixa o evento com o papel convidado, sem o token', async () => {
 		const { id, token } = await convidar.execute(
-			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR },
+			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR, ...DADOS_DE_CORRETOR },
 			como(Papel.GERENTE),
 		)
 
@@ -107,6 +118,72 @@ describe('ConvidarUsuario', () => {
 		expect(JSON.stringify(evento)).not.toContain(token)
 	})
 
+	it('grava o CRECI, o WhatsApp e o CPF do corretor, sem máscara', async () => {
+		await convidar.execute(
+			{
+				nome: 'Novato',
+				email: EMAIL,
+				papel: Papel.CORRETOR,
+				creci: ' creci-pb 12345-f ',
+				whatsapp: '(83) 9 9912-4477',
+				cpf: '529.982.247-25',
+			},
+			como(Papel.GERENTE),
+		)
+
+		expect((await convites.findPendentePorEmail(EMAIL))?.dadosDoCorretor?.value).toEqual({
+			creci: 'CRECI-PB 12345-F',
+			whatsapp: '83999124477',
+			cpf: '52998224725',
+		})
+	})
+
+	it('recusa convidar corretor sem CRECI, WhatsApp e CPF, e nada sai', async () => {
+		for (const falta of ['creci', 'whatsapp', 'cpf'] as const) {
+			const { [falta]: _, ...parcial } = DADOS_DE_CORRETOR
+			const { error } = await tryCatchAsync(() =>
+				convidar.execute(
+					{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR, ...parcial },
+					como(Papel.GERENTE),
+				),
+			)
+
+			expect((error as BaseError).code).toBe('DADOS_DO_CORRETOR_OBRIGATORIOS')
+		}
+		expect(await convites.findPendentePorEmail(EMAIL)).toBeNull()
+		expect(email.enviados).toHaveLength(0)
+	})
+
+	it('recusa CPF com dígito errado', async () => {
+		const { error } = await tryCatchAsync(() =>
+			convidar.execute(
+				{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR, ...DADOS_DE_CORRETOR, cpf: '52998224726' },
+				como(Papel.GERENTE),
+			),
+		)
+
+		expect((error as Error).name).toBe('ZodError')
+	})
+
+	it('nos outros papéis, os dados de corretor não se guardam', async () => {
+		await convidar.execute(
+			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRESPONDENTE, ...DADOS_DE_CORRETOR },
+			como(Papel.GERENTE),
+		)
+
+		expect((await convites.findPendentePorEmail(EMAIL))?.dadosDoCorretor).toBeNull()
+	})
+
+	it('o CPF, o CRECI e o WhatsApp não vão para a auditoria', async () => {
+		await convidar.execute(
+			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR, ...DADOS_DE_CORRETOR },
+			como(Papel.GERENTE),
+		)
+
+		const [evento] = await eventosDe('convidar_usuario')
+		expect(evento?.dados).toEqual({ papel: Papel.CORRETOR })
+	})
+
 	it('o convite nasce pendente e com prazo no futuro', async () => {
 		const { expiraEm } = await convidar.execute(
 			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRESPONDENTE },
@@ -118,10 +195,16 @@ describe('ConvidarUsuario', () => {
 	})
 
 	it('recusa convidar quem já tem convite pendente', async () => {
-		await convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR }, como(Papel.GERENTE))
+		await convidar.execute(
+			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR, ...DADOS_DE_CORRETOR },
+			como(Papel.GERENTE),
+		)
 
 		const { error } = await tryCatchAsync(() =>
-			convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR }, como(Papel.GERENTE)),
+			convidar.execute(
+				{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR, ...DADOS_DE_CORRETOR },
+				como(Papel.GERENTE),
+			),
 		)
 
 		expect((error as BaseError).code).toBe('EMAIL_JA_CONVIDADO')
@@ -132,7 +215,7 @@ describe('ConvidarUsuario', () => {
 
 		const { error } = await tryCatchAsync(() =>
 			convidar.execute(
-				{ nome: 'Outro', email: 'corretor@dwimoveisjp.com.br', papel: Papel.CORRETOR },
+				{ nome: 'Outro', email: 'corretor@dwimoveisjp.com.br', papel: Papel.CORRETOR, ...DADOS_DE_CORRETOR },
 				como(Papel.GERENTE),
 			),
 		)
@@ -151,7 +234,12 @@ describe('ConvidarUsuario', () => {
 		const convidarDeNovo = () =>
 			tryCatchAsync(() =>
 				convidar.execute(
-					{ nome: 'Outro', email: 'corretor@dwimoveisjp.com.br', papel: Papel.CORRETOR },
+					{
+						nome: 'Outro',
+						email: 'corretor@dwimoveisjp.com.br',
+						papel: Papel.CORRETOR,
+						...DADOS_DE_CORRETOR,
+					},
 					como(Papel.GERENTE),
 				),
 			)
@@ -170,13 +258,14 @@ describe('ConvidarUsuario', () => {
 			email: EMAIL,
 			papel: Papel.CORRETOR,
 			criadoPor: CORRETOR_ID,
+			dadosDoCorretor: dadosDeCorretor(),
 		})
 		await convites.insert(convite)
 		convite.aceitar()
 		await convites.save(convite)
 
 		const { token } = await convidar.execute(
-			{ nome: 'Ex', email: EMAIL, papel: Papel.CORRETOR },
+			{ nome: 'Ex', email: EMAIL, papel: Papel.CORRETOR, ...DADOS_DE_CORRETOR },
 			como(Papel.GERENTE),
 		)
 
@@ -186,7 +275,10 @@ describe('ConvidarUsuario', () => {
 	it('só o Gerente convida', async () => {
 		for (const papel of [Papel.CORRETOR, Papel.CORRESPONDENTE]) {
 			const { error } = await tryCatchAsync(() =>
-				convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR }, como(papel)),
+				convidar.execute(
+					{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR, ...DADOS_DE_CORRETOR },
+					como(papel),
+				),
 			)
 
 			expect((error as BaseError).code).toBe('NAO_AUTORIZADO')

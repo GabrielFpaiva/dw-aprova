@@ -358,6 +358,13 @@
       "when": 1790746469367,
       "tag": "0050_lead_porta_de_entrada",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1790746500000,
+      "tag": "0051_dados_do_corretor_no_convite",
+      "breakpoints": true
     }
   ]
 }

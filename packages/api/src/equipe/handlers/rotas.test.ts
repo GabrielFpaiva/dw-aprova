@@ -2,8 +2,15 @@ import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { rotasInternas } from '@equipe/handlers'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
+import { Papel } from '@shared/auth'
 import { createApp } from '@shared/http/App'
+import type { HonoEnv } from '@shared/http/HonoEnv'
+import { criarAutenticacao } from '@shared/http/middlewares/Authentication'
+import { createRouter } from '@shared/http/Router'
+import { BaseError } from '@shared/types/BaseError'
 import { registerAll } from '@shared/types/Registry'
+import { ADMIN_ID } from '@test/support'
+import { Hono } from 'hono'
 import { container } from 'tsyringe-neo'
 
 /**
@@ -77,6 +84,45 @@ describe('rotas da equipe', () => {
 
 			expect(await resposta.json()).not.toEqual({ error: 'ROTA_NAO_ENCONTRADA' })
 		}
+	})
+})
+
+/**
+ * Task 64: o convite de corretor sem CRECI, WhatsApp e CPF. Sem o código no `erros` da rota, a
+ * recusa virava 500 `ERRO_INESPERADO`, e a D03 não tinha como dizer o que faltou.
+ */
+describe('POST /equipe/convites de corretor sem os dados', () => {
+	let app: Hono<HonoEnv>
+
+	beforeEach(() => {
+		registerAll(container, INSTANCE_REGISTRY.mock)
+		app = new Hono<HonoEnv>()
+		app.use(
+			'*',
+			criarAutenticacao({
+				verificar: async token => {
+					if (token !== 'hub-gerente') throw new BaseError('NAO_AUTENTICADO')
+					return { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.GERENTE }
+				},
+				buscarPerfil: async () => ({ papel: Papel.GERENTE, ativo: true }),
+			}),
+		)
+		rotasInternas(createRouter(app))
+	})
+
+	afterAll(() => {
+		container.clearInstances()
+	})
+
+	it('responde 422 com o código', async () => {
+		const resposta = await app.request('/equipe/convites', {
+			method: 'POST',
+			headers: { authorization: 'Bearer hub-gerente', 'content-type': 'application/json' },
+			body: JSON.stringify({ nome: 'Novato', email: 'novato@dwimoveisjp.com.br', papel: 'CORRETOR' }),
+		})
+
+		expect(resposta.status).toBe(422)
+		expect(await resposta.json()).toEqual({ error: 'DADOS_DO_CORRETOR_OBRIGATORIOS' })
 	})
 })
 
