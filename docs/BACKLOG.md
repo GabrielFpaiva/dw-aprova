@@ -220,7 +220,7 @@ marcada como absorvida pela 63.
 | 68 | G · financeiro | [API · Módulo financeiro e papel `FINANCEIRO`](https://app.clickup.com/t/86e3gk47g) · [spec](superpowers/specs/2026-09-30-task-68-modulo-financeiro-design.md) | 59 (migration 0053) |
 | 69 | G · financeiro | [API + Hub · Etapas depois da conformidade](https://app.clickup.com/t/86e3gk484) | 68 |
 | 70 | G · financeiro | [API + Hub · VGV e comissão](https://app.clickup.com/t/86e3gk4c7) | 68 |
-| 71 | H · acompanhamento | [API + Hub · Follow-up mensal](https://app.clickup.com/t/86e3gk4c9) | 60, 65 |
+| 71 | H · acompanhamento | [API + Hub · Follow-up mensal](https://app.clickup.com/t/86e3gk4c9) · [spec](superpowers/specs/2026-09-30-task-71-follow-up-mensal-design.md) | 60, 65 (migration 0058; o corretor do follow-up é o de origem, senão o responsável, calculado na leitura — com a 63, `lead.responsavel_id` entra como terceira opção se preciso) |
 | 72 | H · acompanhamento | [Hub · Filtros e etiquetas da fila do Gerente](https://app.clickup.com/t/86e3gk4cb) | 62, 63, 65 |
 | 73 | H · acompanhamento | [API + Hub · Metas e desempenho dos corretores](https://app.clickup.com/t/86e3gk4ck) | 70 |
 | 74 | H · acompanhamento | [API + Hub · Fotos do empreendimento no Storage](https://app.clickup.com/t/86e3gk4ct) · [spec](superpowers/specs/2026-09-30-task-74-fotos-no-storage-design.md) | — (migration 0047: bucket público `empreendimentos`) |
