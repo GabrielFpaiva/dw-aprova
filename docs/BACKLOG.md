@@ -209,7 +209,7 @@ marcada como absorvida pela 63.
 | 57 | A · ajustes rápidos | [API · Certidões e FGTS opcionais, estado civil declarado](https://app.clickup.com/t/86e3gk3vn) · [spec](superpowers/specs/2026-09-30-task-57-certidoes-opcionais-e-estado-civil-design.md) | — (migration 0046; a 2ª leva da renda formal fica vazia, e a trava da 03 precisa saber) |
 | 58 | B · Serasa | [API · O Serasa sai do fluxo](https://app.clickup.com/t/86e3gk3vp) · [spec](superpowers/specs/2026-09-30-task-58-serasa-fora-do-fluxo-design.md) | ✅ #177 (sem migration) |
 | 59 | C · Gerente | [API + Hub · Dono vira Gerente](https://app.clickup.com/t/86e3gk3vx) · [spec](superpowers/specs/2026-09-30-task-59-dono-vira-gerente-design.md) | — (entra com a fila de PRs vazia; migration) |
-| 60 | D · lead como porta de entrada | [API · Lead para todo cliente, com origem, na fila do Gerente](https://app.clickup.com/t/86e3gk3zp) | 58, 59 |
+| 60 | D · lead como porta de entrada | [API · Lead para todo cliente, com origem, na fila do Gerente](https://app.clickup.com/t/86e3gk3zp) · [spec](superpowers/specs/2026-09-30-task-60-lead-para-todo-cliente-design.md) | 58, 59 (migration 0050; não vai à produção sem a 63: sem distribuição automática, o cliente sem corretor só sai da fila pela atribuição) |
 | 61 | D · lead como porta de entrada | [Landing · Página de captura com UTM que leva ao WhatsApp](https://app.clickup.com/t/86e3gk40d) | 60 |
 | 62 | D · lead como porta de entrada | [Hub · Triagem do lead e delegação ao correspondente](https://app.clickup.com/t/86e3gk40y) | 60 |
 | 63 | E · atribuição | [API + Hub · Atribuir lead ao corretor com aceite em 5 min](https://app.clickup.com/t/86e3gk41d) | 60 (absorve a 51) |
