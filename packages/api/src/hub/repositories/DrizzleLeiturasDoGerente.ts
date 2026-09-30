@@ -156,7 +156,6 @@ export async function leadsDoGerente(
 		envio_situacao: 'AGUARDANDO' | 'ACEITO' | 'RECUSADO' | 'EXPIRADO' | null
 		envio_corretor: string | null
 		envio_expira_em: string | null
-		envio_corretor_id: string | null
 		envio_na_linha: boolean
 		telefone: string | null
 		triagem: TriagemDoLead | null

@@ -1173,7 +1173,7 @@ export type FiltroDeTriagem = (typeof FILTROS_DE_TRIAGEM)[number]
  * enviar (sem responsável e sem envio aguardando — o recusado e o expirado voltaram para ele);
  * `AGUARDANDO_ACEITE`, o que tem envio no prazo, seja o primeiro envio ou um "Redistribuir". Com a task 76,
  * os outros estados do último envio: `ACEITO`, `EXPIRADO` e `RECUSADO` — os dois últimos com a janela de
- * 24 h que a linha da A02 já usa (`envioNaLinha`, em `envioDoLead.ts`).
+ * 24 h que a linha da A02 já usa (`ENVIO_NA_LINHA`, em `envioDoLead.ts`).
  */
 export const FILTROS_DE_ATRIBUICAO = [
 	'SEM_CORRETOR',
