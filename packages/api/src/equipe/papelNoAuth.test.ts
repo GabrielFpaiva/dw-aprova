@@ -9,7 +9,7 @@ import { db } from '@shared/db/drizzle'
 import { ADMIN_ID, CORRETOR_ID, semearEquipeCompleta, TABELAS, TestBed } from '@test/support'
 import { sql } from 'drizzle-orm'
 
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 const papelNoAuth = async (id: string) =>
 	(
 		await db.execute<{ papel: string }>(
@@ -41,7 +41,7 @@ describe('o papel no Auth acompanha o usuario', () => {
 
 		await bed
 			.resolve<EditarPermissoes>(EditarPermissoes)
-			.execute({ id: CORRETOR_ID, papel: Papel.CORRETOR }, dono)
+			.execute({ id: CORRETOR_ID, papel: Papel.CORRETOR }, gerente)
 
 		expect(await papelNoAuth(CORRETOR_ID)).toBe('CORRETOR')
 		const usuarios = bed.resolve<UsuarioRepository>(UsuarioRepository)

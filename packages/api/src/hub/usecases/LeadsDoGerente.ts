@@ -7,7 +7,7 @@ import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
-export const LeadsDoDonoInputSchema = z.object({
+export const LeadsDoGerenteInputSchema = z.object({
 	estado: z.enum(ESTADOS_DA_FILA).optional(),
 	/** O corretor dono da carteira: recorta a lista, a contagem e os indicadores. */
 	corretor: z.uuid().optional(),
@@ -20,7 +20,7 @@ const contagem = z.object({
 	...Object.fromEntries(ESTADOS_DA_FILA.map(e => [e, z.number()])),
 } as Record<'TODOS' | (typeof ESTADOS_DA_FILA)[number], z.ZodNumber>)
 
-export const LeadsDoDonoOutputSchema = z.object({
+export const LeadsDoGerenteOutputSchema = z.object({
 	indicadores: z.object({
 		naFila: z.number(),
 		novosNaSemana: z.number(),
@@ -49,17 +49,20 @@ export const LeadsDoDonoOutputSchema = z.object({
 })
 
 /**
- * A02 · Leads para recuperar, na visão do Dono (task 53): a fila de leads da imobiliária inteira, com
- * os vencendo o prazo de contato no topo. Só leitura — o Dono vê e não opera (decisão 11); quem
+ * A02 · Leads para recuperar, na visão do Gerente (task 53): a fila de leads da imobiliária inteira, com
+ * os vencendo o prazo de contato no topo. Só leitura — o Gerente vê e não opera (decisão 11); quem
  * registra contato e libera é o corretor, na B02.
  */
 @injectable()
-export class LeadsDoDono extends Handler<typeof LeadsDoDonoInputSchema, typeof LeadsDoDonoOutputSchema> {
-	readonly name = 'hub_leads_do_dono'
+export class LeadsDoGerente extends Handler<
+	typeof LeadsDoGerenteInputSchema,
+	typeof LeadsDoGerenteOutputSchema
+> {
+	readonly name = 'hub_leads_do_gerente'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.DONO] as const
-	readonly inputSchema = LeadsDoDonoInputSchema
-	readonly outputSchema = LeadsDoDonoOutputSchema
+	override readonly papeis = [Papel.GERENTE] as const
+	readonly inputSchema = LeadsDoGerenteInputSchema
+	readonly outputSchema = LeadsDoGerenteOutputSchema
 
 	constructor(
 		private readonly leituras: LeiturasDoHub,
@@ -69,7 +72,7 @@ export class LeadsDoDono extends Handler<typeof LeadsDoDonoInputSchema, typeof L
 	}
 
 	protected handle(input: this['input']): Promise<this['output']> {
-		return this.leituras.leadsDoDono(this.relogio.agora(), {
+		return this.leituras.leadsDoGerente(this.relogio.agora(), {
 			estado: input.estado,
 			corretorId: input.corretor,
 			busca: input.busca,

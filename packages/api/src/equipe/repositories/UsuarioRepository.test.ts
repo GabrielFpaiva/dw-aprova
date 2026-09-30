@@ -81,7 +81,7 @@ for (const modo of ['mock', 'integration'] as TestMode[]) {
 
 		it('lista a equipe', async () => {
 			await usuarios.insert(await criar(Papel.CORRETOR, 'e'))
-			await usuarios.insert(await criar(Papel.DONO, 'f'))
+			await usuarios.insert(await criar(Papel.GERENTE, 'f'))
 
 			expect(await usuarios.findMany(PAGINA_INTEIRA)).toHaveLength(2)
 		})
@@ -104,14 +104,14 @@ for (const modo of ['mock', 'integration'] as TestMode[]) {
 			expect(rodizio.map(p => p.id.value)).toEqual([disponivel.id.value])
 		})
 
-		it('trava e conta os Donos ativos', async () => {
-			const admin = await criar(Papel.DONO, 'k')
-			const outro = await criar(Papel.DONO, 'l')
+		it('trava e conta os Gerentes ativos', async () => {
+			const admin = await criar(Papel.GERENTE, 'k')
+			const outro = await criar(Papel.GERENTE, 'l')
 			outro.desativar()
 			await usuarios.insert(admin)
 			await usuarios.insert(outro)
 
-			const travados = await comTransacao(modo, tx => usuarios.travarDonosAtivos(tx))
+			const travados = await comTransacao(modo, tx => usuarios.travarGerentesAtivos(tx))
 
 			expect(travados).toEqual([admin.id.value])
 		})

@@ -7,8 +7,8 @@ const instancias: InstanceRegistry['mock'] = [
 	// O lado de leitura é a consulta: Drizzle nos três modos (ver LeiturasDoHub).
 	{ token: LeiturasDoHub, instance: DrizzleLeiturasDoHub },
 	{ token: Relogio, instance: RelogioDoSistema },
-	{ token: leituras.VisaoGeralDono, instance: leituras.VisaoGeralDono },
-	{ token: leituras.LeadsDoDono, instance: leituras.LeadsDoDono },
+	{ token: leituras.VisaoGeralGerente, instance: leituras.VisaoGeralGerente },
+	{ token: leituras.LeadsDoGerente, instance: leituras.LeadsDoGerente },
 	{ token: leituras.CarteiraDoCorretor, instance: leituras.CarteiraDoCorretor },
 	{ token: leituras.InteressesDoCorretor, instance: leituras.InteressesDoCorretor },
 	{ token: leituras.LeadsDoCorretor, instance: leituras.LeadsDoCorretor },

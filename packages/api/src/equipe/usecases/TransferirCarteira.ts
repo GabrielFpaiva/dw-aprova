@@ -28,7 +28,7 @@ export const TransferirCarteiraOutputSchema = z.object({
 /**
  * O destino é corretor ativo e não é a própria origem; a origem é corretor, ativo ou não — é assim
  * que se destrava a carteira de quem saiu antes da fase 2B. Mora aqui, e `DesativarUsuario` a
- * chama, pelo mesmo motivo de `garantirQueNaoEOUltimoDono`: duas cópias da regra acabam divergindo.
+ * chama, pelo mesmo motivo de `garantirQueNaoEOUltimoGerente`: duas cópias da regra acabam divergindo.
  */
 export async function transferirCarteira(
 	usuarios: UsuarioRepository,
@@ -76,7 +76,7 @@ export class TransferirCarteira extends Handler<
 > {
 	readonly name = 'transferir_carteira'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.DONO] as const
+	override readonly papeis = [Papel.GERENTE] as const
 	readonly inputSchema = TransferirCarteiraInputSchema
 	readonly outputSchema = TransferirCarteiraOutputSchema
 

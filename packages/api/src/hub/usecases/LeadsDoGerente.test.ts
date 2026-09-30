@@ -24,10 +24,10 @@ import {
 } from '@test/support'
 import { inArray } from 'drizzle-orm'
 import type { InjectionToken } from 'tsyringe-neo'
-import { LeadsDoDono } from './LeadsDoDono'
+import { LeadsDoGerente } from './LeadsDoGerente'
 
-/** Task 53: a fila de leads da imobiliária inteira, que o Dono vê e não opera (decisão 11). */
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+/** Task 53: a fila de leads da imobiliária inteira, que o Gerente vê e não opera (decisão 11). */
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const correspondente = {
 	usuario: { id: CORRESPONDENTE_ID, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
@@ -36,10 +36,10 @@ const AGORA = new Date('2026-09-21T15:00:00-03:00')
 
 type Estado = Parameters<typeof criarLead>[0]['estado']
 
-describe('hub · A02 leads do Dono', () => {
+describe('hub · A02 leads do Gerente', () => {
 	let bed: TestBed
-	const ler = (input: object = {}, ctx: object = dono) =>
-		bed.resolve<LeadsDoDono>(LeadsDoDono).execute(input, ctx as typeof dono)
+	const ler = (input: object = {}, ctx: object = gerente) =>
+		bed.resolve<LeadsDoGerente>(LeadsDoGerente).execute(input, ctx as typeof gerente)
 
 	/** Um cliente com lead no estado pedido, parado há `dias` (a espera é desde a última mudança). */
 	const lead = async (
@@ -69,7 +69,7 @@ describe('hub · A02 leads do Dono', () => {
 	})
 	afterAll(() => bed.destroy())
 
-	it('só o Dono lê: o corretor e o correspondente recebem NAO_AUTORIZADO (403)', async () => {
+	it('só o Gerente lê: o corretor e o correspondente recebem NAO_AUTORIZADO (403)', async () => {
 		for (const ctx of [corretor, correspondente]) {
 			const { error } = await tryCatchAsync(() => ler({}, ctx))
 			expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
@@ -93,7 +93,7 @@ describe('hub · A02 leads do Dono', () => {
 		expect(leads[0]?.esperandoDesdeEm).toEqual(diasAtras(3, AGORA))
 	})
 
-	/** O Dono vê de onde o lead veio, como o corretor na B02 (decisão do Gabriel, 30/09). */
+	/** O Gerente vê de onde o lead veio, como o corretor na B02 (decisão do Gabriel, 30/09). */
 	it('traz a origem do "Novo lead", e o lead sem origem vem com null', async () => {
 		await lead('Com origem', 'NOVO', 2, { extra: { origem: 'INSTAGRAM' } })
 		await lead('Sem origem', 'NOVO', 1)

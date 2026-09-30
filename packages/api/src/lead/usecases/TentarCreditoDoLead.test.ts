@@ -26,7 +26,7 @@ import { TentarCreditoDoLead } from './TentarCreditoDoLead'
 
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 /**
  * O "Tentar de novo" da B02 (task 18): o único disparo manual da análise de crédito do lead, para a
@@ -112,9 +112,9 @@ describe('TentarCreditoDoLead', () => {
 		expect((await erroDe(usecase.execute({ id: leadId }, outroCorretor))).code).toBe('LEAD_NAO_ENCONTRADO')
 	})
 
-	it('o Dono não tenta: a fila é do corretor', async () => {
+	it('o Gerente não tenta: a fila é do corretor', async () => {
 		const { leadId } = await leadCom('FALHA')
 
-		expect((await erroDe(usecase.execute({ id: leadId }, dono))).code).toBe('NAO_AUTORIZADO')
+		expect((await erroDe(usecase.execute({ id: leadId }, gerente))).code).toBe('NAO_AUTORIZADO')
 	})
 })

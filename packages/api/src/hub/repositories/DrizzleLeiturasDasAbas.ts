@@ -25,7 +25,7 @@ import type {
 const EVENTOS_DO_HISTORICO = 100
 
 /**
- * O que o corretor não vê no histórico do cliente: os pedidos do titular (LGPD) são do Dono, e os
+ * O que o corretor não vê no histórico do cliente: os pedidos do titular (LGPD) são do Gerente, e os
  * eventos deles carregam o e-mail de resposta. O detalhe desconta o mesmo na contagem da aba.
  */
 export const historicoVisivelAoCorretor = (alias: string) =>

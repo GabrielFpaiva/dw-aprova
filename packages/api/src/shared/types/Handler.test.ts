@@ -15,7 +15,7 @@ class Restrito extends Handler<typeof InputSchema, typeof OutputSchema> {
 	readonly auditoria = 'somente-leitura'
 	readonly inputSchema = InputSchema
 	readonly outputSchema = OutputSchema
-	override readonly papeis = [Papel.DONO] as const
+	override readonly papeis = [Papel.GERENTE] as const
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return { eco: input.valor, executadoPor: ctx.usuario?.email ?? null }
@@ -69,10 +69,10 @@ describe('Handler · autorização', () => {
 	})
 
 	it('aceita papel declarado', async () => {
-		const out = await new Restrito().execute({ valor: 'oi' }, { usuario: usuario(Papel.DONO) })
+		const out = await new Restrito().execute({ valor: 'oi' }, { usuario: usuario(Papel.GERENTE) })
 
 		expect(out.eco).toBe('oi')
-		expect(out.executadoPor).toBe('dono@dwaprova.com.br')
+		expect(out.executadoPor).toBe('gerente@dwaprova.com.br')
 	})
 
 	it('aceita qualquer papel quando o usecase não declara lista', async () => {

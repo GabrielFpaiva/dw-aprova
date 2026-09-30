@@ -30,8 +30,8 @@ export const correspondente = {
 	usuario: { id: OUTRO_CORRETOR, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
 }
 export const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
-/** Hub sem admin: o Dono vê, não opera (decisão 11). Fica para as leituras (ObterProcesso/ListarProcessos). */
-export const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+/** Hub sem admin: o Gerente vê, não opera (decisão 11). Fica para as leituras (ObterProcesso/ListarProcessos). */
+export const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 /**
  * Uma simulação completa, como o correspondente salva depois de conferir a leitura do PDF. Valores
  * inventados: nada aqui vem do PDF real da reunião (spec da simulação por PDF, §11).

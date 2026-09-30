@@ -21,19 +21,19 @@ import {
 } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import type { InjectionToken } from 'tsyringe-neo'
-import { VisaoGeralDono } from './VisaoGeralDono'
+import { VisaoGeralGerente } from './VisaoGeralGerente'
 
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const AGORA = new Date('2026-09-23T15:00:00-03:00')
 
 /**
- * A visão geral do Dono (spec do Hub sem admin, "Telas › Dono"): equipe, liberações pendentes,
+ * A visão geral do Gerente (spec do Hub sem admin, "Telas › Gerente"): equipe, liberações pendentes,
  * avisos de desistência e pedidos do titular vencendo em até 3 dias. Fase 2D, parte da API.
  */
-describe('hub · visão geral do Dono', () => {
+describe('hub · visão geral do Gerente', () => {
 	let bed: TestBed
-	const ler = (ctx: object = dono) => bed.resolve<VisaoGeralDono>(VisaoGeralDono).execute({}, ctx)
+	const ler = (ctx: object = gerente) => bed.resolve<VisaoGeralGerente>(VisaoGeralGerente).execute({}, ctx)
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
@@ -71,7 +71,7 @@ describe('hub · visão geral do Dono', () => {
 		expect(equipe).toEqual({ corretoresAtivos: 2, correspondentesAtivos: 1, convitesPendentes: 1 })
 	})
 
-	/** A mesma régua da Equipe (A11): o convite vencido continua lá, para o Dono reenviar. */
+	/** A mesma régua da Equipe (A11): o convite vencido continua lá, para o Gerente reenviar. */
 	it('o convite vencido e não aceito conta como pendente, como na Equipe', async () => {
 		await criarConvite({ criadoPor: ADMIN_ID, expiraEm: new Date(Date.now() - 24 * 60 * 60 * 1000) })
 		await criarConvite({ criadoPor: ADMIN_ID, aceitoEm: new Date() })
@@ -107,7 +107,7 @@ describe('hub · visão geral do Dono', () => {
 		})
 	})
 
-	/** É aviso, não solicitação (decisão 7a): some quando o Dono cancela a negociação. */
+	/** É aviso, não solicitação (decisão 7a): some quando o Gerente cancela a negociação. */
 	it('os avisos de desistência das negociações que seguem em contrato assinado', async () => {
 		const segue = await negociacaoDe('Marcos Vieira', 'CONTRATO_ASSINADO')
 		const cancelada = await negociacaoDe('Júlia Souza', 'CANCELADA')
@@ -156,7 +156,7 @@ describe('hub · visão geral do Dono', () => {
 		expect(pedidosDoTitular.map(p => p.id).sort()).toEqual([vencendo.id, vencido.id].sort())
 	})
 
-	it('só o Dono lê', async () => {
+	it('só o Gerente lê', async () => {
 		expect(await erroDe(ler(corretor))).toMatchObject({ code: 'NAO_AUTORIZADO' })
 	})
 })

@@ -17,7 +17,7 @@ export type EscopoDeNegociacoes =
 
 export function escopoDeNegociacoes(usuario: AuthenticatedUser): EscopoDeNegociacoes {
 	switch (usuario.papel) {
-		case Papel.DONO:
+		case Papel.GERENTE:
 			return { tipo: 'TODAS' }
 		case Papel.CORRETOR:
 			return { tipo: 'DO_CORRETOR', corretorId: usuario.id }

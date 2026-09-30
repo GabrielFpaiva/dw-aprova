@@ -23,7 +23,7 @@ import {
 } from '@test/support'
 import { eq, sql } from 'drizzle-orm'
 
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 const corretorDoCliente = async (id: string) =>
 	(await db.execute<{ corretor_id: string }>(sql`select corretor_id from cliente where id = ${id}`)).rows[0]
 		?.corretor_id
@@ -60,7 +60,7 @@ describe('carteira e saída do corretor · Postgres', () => {
 
 			const desativacao = bed
 				.resolve<DesativarUsuario>(DesativarUsuario)
-				.execute({ id: CORRETOR_ID, ativo: false, destinoId: OUTRO_CORRETOR }, dono)
+				.execute({ id: CORRETOR_ID, ativo: false, destinoId: OUTRO_CORRETOR }, gerente)
 			await new Promise(resolve => setTimeout(resolve, 300))
 			await conexao.query('commit')
 			await desativacao
@@ -93,13 +93,13 @@ describe('carteira e saída do corretor · Postgres', () => {
 		const transferencia = db.transaction(async tx => {
 			const feito = await bed
 				.resolve<TransferirCarteira>(TransferirCarteira)
-				.execute({ id: CORRETOR_ID, destinoId: OUTRO_CORRETOR }, { ...dono, tx })
+				.execute({ id: CORRETOR_ID, destinoId: OUTRO_CORRETOR }, { ...gerente, tx })
 			await new Promise(resolve => setTimeout(resolve, 300))
 			return feito
 		})
 		await new Promise(resolve => setTimeout(resolve, 100))
 		const saidaDoDestino = tryCatchAsync(() =>
-			bed.resolve<DesativarUsuario>(DesativarUsuario).execute({ id: OUTRO_CORRETOR, ativo: false }, dono),
+			bed.resolve<DesativarUsuario>(DesativarUsuario).execute({ id: OUTRO_CORRETOR, ativo: false }, gerente),
 		)
 
 		await transferencia
@@ -127,7 +127,7 @@ describe('carteira e saída do corretor · Postgres', () => {
 			const saida = tryCatchAsync(() =>
 				bed
 					.resolve<DesativarUsuario>(DesativarUsuario)
-					.execute({ id: maior, ativo: false, destinoId: menor }, dono),
+					.execute({ id: maior, ativo: false, destinoId: menor }, gerente),
 			)
 			await new Promise(resolve => setTimeout(resolve, 300))
 			const cruzada = await tryCatchAsync(() =>
@@ -147,7 +147,7 @@ describe('carteira e saída do corretor · Postgres', () => {
 })
 
 /**
- * Review das telas do Dono (item 43): a saída do correspondente passa os processos abertos a outro,
+ * Review das telas do Gerente (item 43): a saída do correspondente passa os processos abertos a outro,
  * mas só vê os que já estão gravados. A escolha do correspondente da sinalização lia a fila sem
  * trava: uma saída que terminasse entre a escolha e a gravação deixava o processo novo com a conta
  * inativa, fora de toda fila — o que o item 43 prometia acabar. Agora a escolha trava o escolhido
@@ -191,7 +191,7 @@ describe('saída do correspondente × escolha em andamento · Postgres', () => {
 		await new Promise(resolve => setTimeout(resolve, 100))
 		const saida = bed
 			.resolve<DesativarUsuario>(DesativarUsuario)
-			.execute({ id: CORRESPONDENTE_ID, ativo: false, destinoId: OUTRO_CORRESPONDENTE }, dono)
+			.execute({ id: CORRESPONDENTE_ID, ativo: false, destinoId: OUTRO_CORRESPONDENTE }, gerente)
 
 		expect(await atribuicao).toBe(CORRESPONDENTE_ID)
 		await saida

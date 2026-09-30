@@ -38,8 +38,8 @@ const como = (papel: Papel, id = CORRETOR_ID): { usuario: AuthenticatedUser } =>
 	usuario: { id, email: 'corretor@dwimoveisjp.com.br', papel },
 })
 
-/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 /** Um CPF válido a mais, para o cliente do cadastro manual. */
 const CPF_MANUAL = '11144477735'
@@ -267,11 +267,11 @@ describe('AbrirLead', () => {
 		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})
 
-	/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-	it('o Dono não abre lead', async () => {
+	/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+	it('o Gerente não abre lead', async () => {
 		await jornadaBloqueada()
 
-		expect(await erroDe(abrirLead.execute({ clienteId }, dono))).toMatchObject({
+		expect(await erroDe(abrirLead.execute({ clienteId }, gerente))).toMatchObject({
 			code: 'NAO_AUTORIZADO',
 		})
 	})

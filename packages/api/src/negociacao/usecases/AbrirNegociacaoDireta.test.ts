@@ -30,7 +30,7 @@ const EMPREENDIMENTO = '7c9e2f10-4b6d-4a83-9f21-5e8a3b7c1d20'
 
 const corretor = { usuario: { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const outro = { usuario: { id: OUTRO, email: 'outro@dw.com', papel: Papel.CORRETOR } }
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 /** 28/09: o corretor abre a negociação direto do cliente, escolhendo a unidade num passo só. */
 describe('AbrirNegociacaoDireta', () => {
@@ -186,7 +186,7 @@ describe('AbrirNegociacaoDireta', () => {
 	})
 
 	it('só o corretor abre', async () => {
-		const { error } = await tryCatchAsync(() => usecase().execute({ clienteId, unidadeId }, dono))
+		const { error } = await tryCatchAsync(() => usecase().execute({ clienteId, unidadeId }, gerente))
 
 		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})

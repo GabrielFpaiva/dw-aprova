@@ -49,7 +49,7 @@ export class AbrirArquivoDoDocumento extends Handler<
 > {
 	readonly name = 'abrir_arquivo_do_documento'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.DONO, Papel.CORRETOR, Papel.CORRESPONDENTE] as const
+	override readonly papeis = [Papel.GERENTE, Papel.CORRETOR, Papel.CORRESPONDENTE] as const
 	readonly inputSchema = AbrirArquivoDoDocumentoInputSchema
 	readonly outputSchema = AbrirArquivoDoDocumentoOutputSchema
 

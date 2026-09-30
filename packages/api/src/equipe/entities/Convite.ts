@@ -118,7 +118,7 @@ export class Convite extends AggregateRoot {
 
 	/**
 	 * O reenvio. Token e prazo novos na mesma vaga: o link antigo para de funcionar, e o
-	 * convite vencido volta a valer sem o Dono ter de apagar e convidar de novo — o índice
+	 * convite vencido volta a valer sem o Gerente ter de apagar e convidar de novo — o índice
 	 * de e-mail pendente nem deixaria. Nome, e-mail e papel ficam como quem convidou decidiu.
 	 *
 	 * Como na criação, o token em claro só existe no retorno.

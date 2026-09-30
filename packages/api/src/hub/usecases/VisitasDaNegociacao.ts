@@ -18,8 +18,8 @@ export class VisitasDaNegociacao extends Handler<
 > {
 	readonly name = 'hub_visitas_da_negociacao'
 	readonly auditoria = 'somente-leitura'
-	/** O corretor lê a negociação dele (como a B08); o Dono, qualquer uma. */
-	override readonly papeis = [Papel.DONO, Papel.CORRETOR] as const
+	/** O corretor lê a negociação dele (como a B08); o Gerente, qualquer uma. */
+	override readonly papeis = [Papel.GERENTE, Papel.CORRETOR] as const
 	readonly inputSchema = VisitasDaNegociacaoInputSchema
 	readonly outputSchema = VisitasOutputSchema
 

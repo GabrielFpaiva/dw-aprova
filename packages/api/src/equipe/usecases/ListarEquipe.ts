@@ -42,7 +42,7 @@ export const ListarEquipeOutputSchema = z.object({
 export class ListarEquipe extends Handler<typeof ListarEquipeInputSchema, typeof ListarEquipeOutputSchema> {
 	readonly name = 'listar_equipe'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.DONO] as const
+	override readonly papeis = [Papel.GERENTE] as const
 	readonly inputSchema = ListarEquipeInputSchema
 	readonly outputSchema = ListarEquipeOutputSchema
 

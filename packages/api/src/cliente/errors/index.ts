@@ -21,5 +21,5 @@ export type ApplicationErrors =
 	| 'CLIENTE_FORA_DA_CARTEIRA'
 	/** Com o bureau configurado, o cadastro consulta o crédito, e isso exige a confirmação da tela. */
 	| 'CONSENTIMENTO_OBRIGATORIO'
-	/** O Dono cadastrou, e não há corretor ativo para receber o cliente: ele não nasce sem corretor. */
+	/** O Gerente cadastrou, e não há corretor ativo para receber o cliente: ele não nasce sem corretor. */
 	| 'SEM_CORRETOR_ATIVO'

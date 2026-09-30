@@ -170,7 +170,7 @@ export class Negociacao extends AggregateRoot {
 	}
 
 	/**
-	 * Chamado por `CancelarNegociacao` (o corretor até o financiamento; o Dono depois do contrato) e,
+	 * Chamado por `CancelarNegociacao` (o corretor até o financiamento; o Gerente depois do contrato) e,
 	 * até a fase 2, por `AprovarSolicitacao` para pedidos antigos. A entidade aceita qualquer etapa
 	 * ativa; quem cancela em qual etapa é regra do usecase.
 	 */

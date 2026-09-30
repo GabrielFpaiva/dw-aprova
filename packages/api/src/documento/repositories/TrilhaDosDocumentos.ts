@@ -3,7 +3,7 @@ import type { Transaction } from '@shared/types/UnitOfWork'
 /**
  * Uma linha da auditoria de um documento, só com o que a linha do tempo da B09 usa. `dados` não
  * sai inteiro: o motivo vem só da devolução e a finalidade só do download — a descrição livre do
- * download ("OUTRO") fica na A12, que é do Dono.
+ * download ("OUTRO") fica na A12, que é do Gerente.
  */
 export interface LinhaDaTrilhaDoDocumento {
 	id: string

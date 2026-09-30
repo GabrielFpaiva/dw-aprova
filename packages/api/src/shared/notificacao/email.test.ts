@@ -27,9 +27,9 @@ describe('o link do e-mail de notificação', () => {
 		const alvo = (entidade: string) => ({ entidade, entidadeId: ID, clienteId: CLIENTE })
 
 		expect(caminhoNoHub(alvo('negociacao'), Papel.CORRETOR)).toBe(`/dwhub/negociacoes/${ID}`)
-		expect(caminhoNoHub(alvo('negociacao'), Papel.DONO)).toBe(`/dwhub/negociacoes/${ID}`)
+		expect(caminhoNoHub(alvo('negociacao'), Papel.GERENTE)).toBe(`/dwhub/negociacoes/${ID}`)
 		expect(caminhoNoHub(alvo('cliente'), Papel.CORRETOR)).toBe(`/dwhub/clientes/${ID}`)
-		expect(caminhoNoHub(alvo('cliente'), Papel.DONO)).toBe(`/dwhub/clientes/${ID}`)
+		expect(caminhoNoHub(alvo('cliente'), Papel.GERENTE)).toBe(`/dwhub/clientes/${ID}`)
 		expect(caminhoNoHub(alvo('processo_caixa'), Papel.CORRESPONDENTE)).toBe(`/dwhub/financiamentos/${ID}`)
 		expect(caminhoNoHub(alvo('documento'), Papel.CORRESPONDENTE)).toBe(`/dwhub/documentos/${ID}`)
 		expect(caminhoNoHub(alvo('documento'), Papel.CORRETOR)).toBe(`/dwhub/clientes/${CLIENTE}/documentos`)
@@ -45,7 +45,7 @@ describe('o link do e-mail de notificação', () => {
 		expect(caminhoNoHub({ entidade: 'documento', entidadeId: ID, clienteId: null }, Papel.CORRETOR)).toBe(
 			'/dwhub',
 		)
-		expect(caminhoNoHub({ entidade: 'solicitacao', entidadeId: ID, clienteId: CLIENTE }, Papel.DONO)).toBe(
+		expect(caminhoNoHub({ entidade: 'solicitacao', entidadeId: ID, clienteId: CLIENTE }, Papel.GERENTE)).toBe(
 			'/dwhub',
 		)
 	})

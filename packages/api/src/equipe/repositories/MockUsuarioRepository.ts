@@ -70,8 +70,8 @@ export class MockUsuarioRepository extends UsuarioRepository {
 	}
 
 	/** Sem lock a que se agarrar aqui: o mock só precisa devolver a mesma lista. */
-	async travarDonosAtivos(): Promise<string[]> {
-		return [...this.registros.values()].filter(p => p.papel === Papel.DONO && p.ativo).map(p => p.id.value)
+	async travarGerentesAtivos(): Promise<string[]> {
+		return [...this.registros.values()].filter(p => p.papel === Papel.GERENTE && p.ativo).map(p => p.id.value)
 	}
 
 	async nomesPorId(ids: readonly string[]): Promise<Map<string, string>> {

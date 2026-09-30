@@ -1,7 +1,7 @@
 import { db } from '@shared/db/drizzle'
 import { usuario } from '@shared/db/drizzle/schema'
 import { eq } from 'drizzle-orm'
-import { isPapel } from './Papel'
+import { papelVigente } from './Papel'
 import type { BuscarPerfilDeAcesso } from './PerfilDeAcesso'
 
 /**
@@ -13,7 +13,8 @@ import type { BuscarPerfilDeAcesso } from './PerfilDeAcesso'
  *
  * `papel` é `varchar` no banco, então o valor lido pode não ser um papel conhecido — o que
  * significa migration aplicada pela metade ou escrita por fora. Nesse caso o acesso é
- * negado, e não elevado a um padrão qualquer.
+ * negado, e não elevado a um padrão qualquer. O nome antigo do Gerente (`DONO`, antes da 0047) é
+ * lido como `GERENTE`: a migration vai à mão depois do deploy, e nessa janela a linha ainda diz `DONO`.
  */
 export const buscarPerfilNoBanco: BuscarPerfilDeAcesso = async id => {
 	const [linha] = await db
@@ -22,7 +23,8 @@ export const buscarPerfilNoBanco: BuscarPerfilDeAcesso = async id => {
 		.where(eq(usuario.id, id))
 		.limit(1)
 
-	if (!linha || !isPapel(linha.papel)) return null
+	const papel = linha ? papelVigente(linha.papel) : null
+	if (!linha || !papel) return null
 
-	return { papel: linha.papel, ativo: linha.ativo }
+	return { papel, ativo: linha.ativo }
 }

@@ -32,10 +32,10 @@ describe('booleano que chega como texto', () => {
 			id: randomUUID(),
 			nome: 'Admin',
 			email: `a-${randomUUID()}@dw.com`,
-			papel: Papel.DONO,
+			papel: Papel.GERENTE,
 		})
 		await usuarios.insert(admins)
-		admin = { id: admins.id.value, email: admins.email, papel: Papel.DONO }
+		admin = { id: admins.id.value, email: admins.email, papel: Papel.GERENTE }
 
 		alvo = Usuario.create({
 			id: randomUUID(),

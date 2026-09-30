@@ -67,7 +67,7 @@ export class ConvidarUsuario extends Handler<
 > {
 	readonly name = 'convidar_usuario'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.DONO] as const
+	override readonly papeis = [Papel.GERENTE] as const
 	readonly inputSchema = ConvidarUsuarioInputSchema
 	readonly outputSchema = ConvidarUsuarioOutputSchema
 
@@ -128,7 +128,7 @@ export class ConvidarUsuario extends Handler<
 		/**
 		 * Depois do commit: envio é efeito externo, e não deve fazer o convite já gravado desfazer
 		 * transação. Falhando, a recusa diz que o convite existe e o e-mail não saiu: um 500 genérico
-		 * levava o Dono a convidar de novo e esbarrar em `EMAIL_JA_CONVIDADO` (anexo B, P2 do N6).
+		 * levava o Gerente a convidar de novo e esbarrar em `EMAIL_JA_CONVIDADO` (anexo B, P2 do N6).
 		 */
 		const envio = await tryCatchAsync(() =>
 			this.emailProvider.enviar({

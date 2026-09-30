@@ -7,9 +7,9 @@ import {
 	ESTADOS_DA_FILA,
 	type EstadoNaFila,
 	type FilaDePedidosLida,
-	type FiltroDosLeadsDoDono,
-	type LeadsDoDonoLidos,
-	type VisaoGeralDoDonoLida,
+	type FiltroDosLeadsDoGerente,
+	type LeadsDoGerenteLidos,
+	type VisaoGeralDoGerenteLida,
 } from './LeiturasDoHub'
 
 /** Onde a A15 conta "vence em até 3 dias": a visão geral mostra os mesmos pedidos. */
@@ -43,14 +43,17 @@ function filtroDaBusca(busca: string | undefined): SQL {
 }
 
 /**
- * A02 · Leads para recuperar, do Dono (task 53). A régua da fila é a da B02 — quem já tem negociação
- * viva não está mais "para recuperar" — sem o recorte da carteira: o Dono vê todos os corretores.
+ * A02 · Leads para recuperar, do Gerente (task 53). A régua da fila é a da B02 — quem já tem negociação
+ * viva não está mais "para recuperar" — sem o recorte da carteira: o Gerente vê todos os corretores.
  *
  * O corretor escolhido recorta tudo (lista, contagem, indicadores); a aba e a busca, só a lista, para as
  * abas continuarem dizendo quanto há em cada estado. "Vencendo o prazo" é o `CONTATO_PENDENTE` parado
- * há mais que o prazo da G05, lido agora: a mudança do Dono na regra vale na próxima leitura.
+ * há mais que o prazo da G05, lido agora: a mudança do Gerente na regra vale na próxima leitura.
  */
-export async function leadsDoDono(agora: Date, filtro: FiltroDosLeadsDoDono): Promise<LeadsDoDonoLidos> {
+export async function leadsDoGerente(
+	agora: Date,
+	filtro: FiltroDosLeadsDoGerente,
+): Promise<LeadsDoGerenteLidos> {
 	const { leadSemContatoDias } = await prazosVigentes()
 	const vencido = new Date(agora.getTime() - leadSemContatoDias * DIA_MS).toISOString()
 	const semana = new Date(agora.getTime() - SEMANA_MS).toISOString()
@@ -156,25 +159,25 @@ export async function leadsDoDono(agora: Date, filtro: FiltroDosLeadsDoDono): Pr
 }
 
 /**
- * As consultas da visão geral do Dono (fase 2D), fora de `DrizzleLeiturasDoHub` como as do corretor,
+ * As consultas da visão geral do Gerente (fase 2D), fora de `DrizzleLeiturasDoHub` como as do corretor,
  * do correspondente e do titular. Os pedidos do titular vêm da mesma fila da A15, recortada aqui,
  * para os dois lugares nunca discordarem sobre o que está vencendo.
  */
-export async function visaoGeralDoDono(
+export async function visaoGeralDoGerente(
 	filaDePedidos: () => Promise<FilaDePedidosLida>,
-): Promise<VisaoGeralDoDonoLida> {
+): Promise<VisaoGeralDoGerenteLida> {
 	const [equipe] = (
-		await db.execute<VisaoGeralDoDonoLida['equipe']>(sql`
+		await db.execute<VisaoGeralDoGerenteLida['equipe']>(sql`
 			select
 				(select count(*) from usuario where ativo and papel = 'CORRETOR')::int as "corretoresAtivos",
 				(select count(*) from usuario where ativo and papel = 'CORRESPONDENTE')::int as "correspondentesAtivos",
-				-- A mesma régua da Equipe (A11), que mostra o convite vencido para o Dono reenviar (review da #83).
+				-- A mesma régua da Equipe (A11), que mostra o convite vencido para o Gerente reenviar (review da #83).
 				(select count(*) from convite where aceito_em is null)::int as "convitesPendentes"
 		`)
 	).rows
 
 	const liberacoes = (
-		await db.execute<VisaoGeralDoDonoLida['liberacoes'][number]>(sql`
+		await db.execute<VisaoGeralDoGerenteLida['liberacoes'][number]>(sql`
 			select s.id, s.negociacao_id as "negociacaoId", coalesce(c.nome, 'Cliente sem nome') as cliente,
 				u.nome as solicitante, s.motivo, s.created_at as "criadaEm"
 			from solicitacao s
@@ -188,7 +191,7 @@ export async function visaoGeralDoDono(
 
 	/** O aviso mais recente de cada negociação que ainda está em contrato assinado. */
 	const desistencias = (
-		await db.execute<VisaoGeralDoDonoLida['desistencias'][number]>(sql`
+		await db.execute<VisaoGeralDoGerenteLida['desistencias'][number]>(sql`
 			select distinct on (n.id) n.id as "negociacaoId", coalesce(c.nome, 'Cliente sem nome') as cliente,
 				u.nome as corretor, e.dados ->> 'motivo' as motivo, e.em as "avisadaEm"
 			from evento_auditoria e

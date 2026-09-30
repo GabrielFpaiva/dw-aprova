@@ -5,8 +5,8 @@ import { Papel } from '@shared/auth'
 const usuario = (papel: Papel) => ({ id: 'u1', email: 'quem@dw.com', papel })
 
 describe('escopoDeNegociacoes', () => {
-	it('o Dono vê todas as negociações', () => {
-		expect(escopoDeNegociacoes(usuario(Papel.DONO))).toEqual({ tipo: 'TODAS' })
+	it('o Gerente vê todas as negociações', () => {
+		expect(escopoDeNegociacoes(usuario(Papel.GERENTE))).toEqual({ tipo: 'TODAS' })
 	})
 
 	it('o corretor vê as suas', () => {

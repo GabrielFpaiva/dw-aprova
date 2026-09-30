@@ -23,7 +23,7 @@ import { ZodError } from 'zod'
 import { InteressesDoCorretor } from './InteressesDoCorretor'
 
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
 describe('hub · B05 interesses do corretor', () => {
 	let bed: TestBed
@@ -76,7 +76,7 @@ describe('hub · B05 interesses do corretor', () => {
 
 	it('só o corretor lê', async () => {
 		for (const ctx of [
-			dono,
+			gerente,
 			{ usuario: { id: CORRESPONDENTE_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE } },
 		]) {
 			const { error } = await tryCatchAsync(() => ler({}, ctx))

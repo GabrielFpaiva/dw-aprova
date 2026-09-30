@@ -5,7 +5,7 @@ import { ConviteRepository, UsuarioRepository } from '@equipe/repositories'
 import { ConvidarUsuario } from '@equipe/usecases'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
-import { EmailProvider, MockEmailProvider } from '@shared/email'
+import { EmailProvider, type MockEmailProvider } from '@shared/email'
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
@@ -44,7 +44,7 @@ describe('ConvidarUsuario', () => {
 	it('envia o convite por e-mail para o endereço convidado', async () => {
 		const { token } = await convidar.execute(
 			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR },
-			como(Papel.DONO),
+			como(Papel.GERENTE),
 		)
 
 		expect(email.enviados).toHaveLength(1)
@@ -54,7 +54,7 @@ describe('ConvidarUsuario', () => {
 
 	/**
 	 * Anexo B, P2 do N6: o e-mail sai depois do commit. Falhando, a resposta era um 500 genérico com o
-	 * convite já gravado — o Dono tentava de novo e levava "já tem convite esperando". Agora a recusa
+	 * convite já gravado — o Gerente tentava de novo e levava "já tem convite esperando". Agora a recusa
 	 * diz que o convite existe e o e-mail não saiu, e a tela manda reenviar.
 	 */
 	it('se o e-mail falha, o convite fica gravado e a recusa diz isso', async () => {
@@ -62,7 +62,7 @@ describe('ConvidarUsuario', () => {
 			throw new Error('provedor fora do ar')
 		}
 		const { error } = await tryCatchAsync(() =>
-			convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR }, como(Papel.DONO)),
+			convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR }, como(Papel.GERENTE)),
 		)
 		expect((error as BaseError).code).toBe('EMAIL_DO_CONVITE_FALHOU')
 		expect(await convites.findPendentePorEmail(EMAIL)).not.toBeNull()
@@ -71,7 +71,7 @@ describe('ConvidarUsuario', () => {
 	it('o e-mail leva o link pronto para a tela de convite, com e-mail e nome na query', async () => {
 		const { token } = await convidar.execute(
 			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR },
-			como(Papel.DONO),
+			como(Papel.GERENTE),
 		)
 
 		const html = email.enviados[0]?.html ?? ''
@@ -83,7 +83,7 @@ describe('ConvidarUsuario', () => {
 	it('devolve o token uma vez, e guarda só o hash', async () => {
 		const { token } = await convidar.execute(
 			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR },
-			como(Papel.DONO),
+			como(Papel.GERENTE),
 		)
 
 		const guardado = await convites.findByTokenHash(hashDeToken(token))
@@ -94,7 +94,7 @@ describe('ConvidarUsuario', () => {
 	it('deixa o evento com o papel convidado, sem o token', async () => {
 		const { id, token } = await convidar.execute(
 			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR },
-			como(Papel.DONO),
+			como(Papel.GERENTE),
 		)
 
 		const [evento] = await eventosDe('convidar_usuario')
@@ -110,7 +110,7 @@ describe('ConvidarUsuario', () => {
 	it('o convite nasce pendente e com prazo no futuro', async () => {
 		const { expiraEm } = await convidar.execute(
 			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRESPONDENTE },
-			como(Papel.DONO),
+			como(Papel.GERENTE),
 		)
 
 		expect(expiraEm.getTime()).toBeGreaterThan(Date.now())
@@ -118,10 +118,10 @@ describe('ConvidarUsuario', () => {
 	})
 
 	it('recusa convidar quem já tem convite pendente', async () => {
-		await convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR }, como(Papel.DONO))
+		await convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR }, como(Papel.GERENTE))
 
 		const { error } = await tryCatchAsync(() =>
-			convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR }, como(Papel.DONO)),
+			convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR }, como(Papel.GERENTE)),
 		)
 
 		expect((error as BaseError).code).toBe('EMAIL_JA_CONVIDADO')
@@ -133,7 +133,7 @@ describe('ConvidarUsuario', () => {
 		const { error } = await tryCatchAsync(() =>
 			convidar.execute(
 				{ nome: 'Outro', email: 'corretor@dwimoveisjp.com.br', papel: Papel.CORRETOR },
-				como(Papel.DONO),
+				como(Papel.GERENTE),
 			),
 		)
 
@@ -142,7 +142,7 @@ describe('ConvidarUsuario', () => {
 
 	/**
 	 * Anexo B, P2 do N6: convidar o e-mail de alguém desativado dizia "já é de alguém da equipe", e o
-	 * Dono não achava a pessoa entre os ativos. A recusa leva se a conta está ativa, para a tela
+	 * Gerente não achava a pessoa entre os ativos. A recusa leva se a conta está ativa, para a tela
 	 * mandar reativar em vez de convidar.
 	 */
 	it('a recusa diz se a conta de quem já está na equipe está desativada', async () => {
@@ -152,7 +152,7 @@ describe('ConvidarUsuario', () => {
 			tryCatchAsync(() =>
 				convidar.execute(
 					{ nome: 'Outro', email: 'corretor@dwimoveisjp.com.br', papel: Papel.CORRETOR },
-					como(Papel.DONO),
+					como(Papel.GERENTE),
 				),
 			)
 
@@ -177,13 +177,13 @@ describe('ConvidarUsuario', () => {
 
 		const { token } = await convidar.execute(
 			{ nome: 'Ex', email: EMAIL, papel: Papel.CORRETOR },
-			como(Papel.DONO),
+			como(Papel.GERENTE),
 		)
 
 		expect(await convites.findByTokenHash(hashDeToken(token))).not.toBeNull()
 	})
 
-	it('só o Dono convida', async () => {
+	it('só o Gerente convida', async () => {
 		for (const papel of [Papel.CORRETOR, Papel.CORRESPONDENTE]) {
 			const { error } = await tryCatchAsync(() =>
 				convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR }, como(papel)),
@@ -195,7 +195,7 @@ describe('ConvidarUsuario', () => {
 
 	it('recusa convidar alguém como CLIENTE: o cliente não opera o Hub', async () => {
 		const { error } = await tryCatchAsync(() =>
-			convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CLIENTE }, como(Papel.DONO)),
+			convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CLIENTE }, como(Papel.GERENTE)),
 		)
 
 		expect((error as Error).name).toBe('ZodError')

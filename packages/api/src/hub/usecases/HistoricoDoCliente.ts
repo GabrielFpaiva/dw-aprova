@@ -32,7 +32,7 @@ export class HistoricoDoCliente extends Handler<
 > {
 	readonly name = 'hub_historico_do_cliente'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.DONO, Papel.CORRETOR] as const
+	override readonly papeis = [Papel.GERENTE, Papel.CORRETOR] as const
 	readonly inputSchema = HistoricoDoClienteInputSchema
 	readonly outputSchema = HistoricoOutputSchema
 

@@ -35,7 +35,7 @@ export const CadastrarLeadPeloHubInputSchema = z.object({
 	telefone: TelefoneSchema,
 	email: EmailSchema.optional(),
 	/**
-	 * A declaração do corretor (ou do Dono) de que a pessoa autorizou a consulta de crédito, no
+	 * A declaração do corretor (ou do Gerente) de que a pessoa autorizou a consulta de crédito, no
 	 * diálogo. Obrigatória: sem ela o lead não é cadastrado (decisão do Gabriel, 30/09). Vai para a
 	 * consulta gravada (`consulta_serasa.consentimento`, com o autor) e para a auditoria do cadastro.
 	 */
@@ -73,9 +73,9 @@ export const CadastrarLeadPeloHubOutputSchema = z.object({
  * id, e a tela abre o cliente; de outra, ou de ninguém, 409 sem dado nenhum. A corrida de dois
  * cadastros do mesmo CPF é arbitrada pelo índice único (`insertOrFind`), não pelo `findByCpf`.
  *
- * **Quem cadastra.** O corretor, na própria carteira. O Dono também (decisão do Gabriel, 30/09), como
+ * **Quem cadastra.** O corretor, na própria carteira. O Gerente também (decisão do Gabriel, 30/09), como
  * na B14: o lead vai para o corretor do `EscolherCorretor`, o de menos clientes em atendimento, e sem
- * corretor ativo o cadastro é recusado (`SEM_CORRETOR_ATIVO`). O CPF repetido, para o Dono, leva
+ * corretor ativo o cadastro é recusado (`SEM_CORRETOR_ATIVO`). O CPF repetido, para o Gerente, leva
  * sempre o id: ele vê todos os clientes.
  */
 @injectable()
@@ -85,7 +85,7 @@ export class CadastrarLeadPeloHub extends Handler<
 > {
 	readonly name = 'cadastrar_lead_pelo_hub'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR, Papel.DONO] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = CadastrarLeadPeloHubInputSchema
 	readonly outputSchema = CadastrarLeadPeloHubOutputSchema
 
@@ -151,7 +151,7 @@ export class CadastrarLeadPeloHub extends Handler<
 	}
 
 	/**
-	 * O corretor cadastra na própria carteira. O Dono não tem carteira: o lead vai para quem o
+	 * O corretor cadastra na própria carteira. O Gerente não tem carteira: o lead vai para quem o
 	 * `EscolherCorretor` escolher, dentro da transação do cadastro, que trava o escolhido contra uma
 	 * saída simultânea (como no `CadastrarCliente`).
 	 */

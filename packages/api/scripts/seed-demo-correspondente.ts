@@ -97,7 +97,7 @@ const NOME_EMPREENDIMENTO = 'Residencial Demo Correspondente'
 const BLOCO = 'E'
 const NUMERO = '101'
 
-const ctxDono: ExecutionContext = { usuario: { id: ADMIN_ID, email: ADMIN_EMAIL, papel: Papel.DONO } }
+const ctxGerente: ExecutionContext = { usuario: { id: ADMIN_ID, email: ADMIN_EMAIL, papel: Papel.GERENTE } }
 const ctxCorretor: ExecutionContext = {
 	usuario: { id: CORRETOR_ID, email: CORRETOR_EMAIL, papel: Papel.CORRETOR },
 }
@@ -384,12 +384,14 @@ async function garantirUnidade(): Promise<string> {
 				caracteristicas: ['Piscina', 'Portaria 24h'],
 				galeria: [],
 			},
-			ctxDono,
+			ctxGerente,
 		))
 		console.log(`empreendimento criado: ${empreendimentoId}`)
 	}
 	// O interesse e a negociação só entram em empreendimento publicado (decisões da supertask de 29/09, item 3).
-	await container.resolve(PublicarEmpreendimento).execute({ id: empreendimentoId, publicado: true }, ctxDono)
+	await container
+		.resolve(PublicarEmpreendimento)
+		.execute({ id: empreendimentoId, publicado: true }, ctxGerente)
 
 	const criarUnidade = container.resolve(CriarUnidade)
 	const { unidade } = await criarUnidade.execute(
@@ -403,7 +405,7 @@ async function garantirUnidade(): Promise<string> {
 			metragem: 48,
 			valor: '280000.00',
 		},
-		ctxDono,
+		ctxGerente,
 	)
 	console.log(`unidade criada: ${unidade.id} (${unidade.bloco}/${unidade.numero})`)
 	return unidade.id

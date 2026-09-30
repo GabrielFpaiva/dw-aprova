@@ -35,8 +35,8 @@ export const ListarEventosOutputSchema = z.object({ eventos: z.array(EventoResum
  * A auditoria da C07: toda abertura e todo download de um documento, com a finalidade que
  * quem baixou declarou.
  *
- * Só `DONO` — a tela A12 promete que a finalidade declarada fica visível para o
- * Dono, ninguém mais. `carregarNoAlcance` aqui não filtra nada de novo (o Dono
+ * Só `GERENTE` — a tela A12 promete que a finalidade declarada fica visível para o
+ * Gerente, ninguém mais. `carregarNoAlcance` aqui não filtra nada de novo (o Gerente
  * sempre alcança), mas continua sendo ele quem confirma que o documento existe — o mesmo
  * `DOCUMENTO_NAO_ENCONTRADO` que o resto do módulo devolve para um id que não é de ninguém.
  */
@@ -47,7 +47,7 @@ export class ListarEventos extends Handler<
 > {
 	readonly name = 'listar_eventos'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.DONO] as const
+	override readonly papeis = [Papel.GERENTE] as const
 	readonly inputSchema = ListarEventosInputSchema
 	readonly outputSchema = ListarEventosOutputSchema
 

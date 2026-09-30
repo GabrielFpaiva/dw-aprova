@@ -9,8 +9,8 @@ import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { IniciarEnvioDaGaleria, IniciarEnvioDaGaleriaInputSchema } from './index'
 
-const dono = {
-	usuario: { id: '11111111-1111-4111-8111-111111111111', email: 'dono@dw.com', papel: Papel.DONO },
+const gerente = {
+	usuario: { id: '11111111-1111-4111-8111-111111111111', email: 'gerente@dw.com', papel: Papel.GERENTE },
 }
 
 /** A regra só existe no Postgres; aqui ela devolve o limite que o teste pede, sem banco. */
@@ -33,15 +33,15 @@ const novo = (limiteMb = 10) => new IniciarEnvioDaGaleria(new MockDocumentoStora
 describe('IniciarEnvioDaGaleria', () => {
 	it('recusa a imagem acima do limite de arquivo vigente, que o bucket também recusaria', async () => {
 		const acima = { contentType: 'image/png', tamanhoBytes: 2 * 1024 * 1024 + 1 }
-		const { error } = await tryCatchAsync(() => novo(2).execute(acima, dono))
+		const { error } = await tryCatchAsync(() => novo(2).execute(acima, gerente))
 		expect((error as BaseError).code).toBe('ARQUIVO_ACIMA_DO_LIMITE')
 		expect((error as BaseError).publicDetails).toEqual({ limiteMb: '2' })
-		const noLimite = await novo(2).execute({ ...acima, tamanhoBytes: 2 * 1024 * 1024 }, dono)
+		const noLimite = await novo(2).execute({ ...acima, tamanhoBytes: 2 * 1024 * 1024 }, gerente)
 		expect(noLimite.chave).toStartWith('galeria/')
 	})
 
 	it('devolve uma chave que a galeria aceita e a URL assinada dela', async () => {
-		const envio = await novo().execute({ contentType: 'image/png', tamanhoBytes: 1024 }, dono)
+		const envio = await novo().execute({ contentType: 'image/png', tamanhoBytes: 1024 }, gerente)
 		expect(galeriaKey.safeParse(envio.chave).success).toBe(true)
 		expect(envio.chave).toMatch(/^galeria\/[0-9a-f-]{36}\.png$/)
 		expect(envio.uploadUrl).toContain(envio.chave)
@@ -50,8 +50,8 @@ describe('IniciarEnvioDaGaleria', () => {
 
 	it('a extensão segue o tipo, e cada pedido gera uma chave nova', async () => {
 		const usecase = novo()
-		const a = await usecase.execute({ contentType: 'image/jpeg', tamanhoBytes: 1 }, dono)
-		const b = await usecase.execute({ contentType: 'image/jpeg', tamanhoBytes: 1 }, dono)
+		const a = await usecase.execute({ contentType: 'image/jpeg', tamanhoBytes: 1 }, gerente)
+		const b = await usecase.execute({ contentType: 'image/jpeg', tamanhoBytes: 1 }, gerente)
 		expect(a.chave).toEndWith('.jpg')
 		expect(a.chave).not.toBe(b.chave)
 	})
@@ -68,12 +68,12 @@ describe('IniciarEnvioDaGaleria', () => {
 		).toBe(false)
 	})
 
-	it('só o Dono pede envio de imagem da galeria', async () => {
+	it('só o Gerente pede envio de imagem da galeria', async () => {
 		for (const papel of [Papel.CORRETOR, Papel.CORRESPONDENTE, Papel.CLIENTE]) {
 			const { error } = await tryCatchAsync(() =>
 				novo().execute(
 					{ contentType: 'image/png', tamanhoBytes: 1 },
-					{ usuario: { ...dono.usuario, papel } },
+					{ usuario: { ...gerente.usuario, papel } },
 				),
 			)
 			expect((error as BaseError).code).toBe('NAO_AUTORIZADO')

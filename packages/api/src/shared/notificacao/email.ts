@@ -28,12 +28,12 @@ export interface AlvoDaNotificacao {
  * listado — o `ExigePapel` da página manda os outros embora, então o papel entra na conta.
  */
 export function caminhoNoHub(alvo: AlvoDaNotificacao, papel: Papel): string {
-	const donoOuCorretor = papel === Papel.DONO || papel === Papel.CORRETOR
+	const gerenteOuCorretor = papel === Papel.GERENTE || papel === Papel.CORRETOR
 	switch (alvo.entidade) {
 		case 'negociacao':
-			return donoOuCorretor ? `/dwhub/negociacoes/${alvo.entidadeId}` : '/dwhub'
+			return gerenteOuCorretor ? `/dwhub/negociacoes/${alvo.entidadeId}` : '/dwhub'
 		case 'cliente':
-			return donoOuCorretor ? `/dwhub/clientes/${alvo.entidadeId}` : '/dwhub'
+			return gerenteOuCorretor ? `/dwhub/clientes/${alvo.entidadeId}` : '/dwhub'
 		case 'processo_caixa':
 			return papel === Papel.CORRESPONDENTE ? `/dwhub/financiamentos/${alvo.entidadeId}` : '/dwhub'
 		case 'documento':

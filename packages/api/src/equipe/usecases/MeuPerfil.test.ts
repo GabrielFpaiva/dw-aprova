@@ -61,11 +61,11 @@ describe('MeuPerfil', () => {
 	})
 
 	it('cada papel interno pode chamar por si mesmo', async () => {
-		const admin = await criar(Papel.DONO, 'admin')
+		const admin = await criar(Papel.GERENTE, 'admin')
 
-		const perfil = await meuPerfil.execute({}, como(admin.id.value, Papel.DONO))
+		const perfil = await meuPerfil.execute({}, como(admin.id.value, Papel.GERENTE))
 
-		expect(perfil.papel).toBe(Papel.DONO)
+		expect(perfil.papel).toBe(Papel.GERENTE)
 	})
 
 	it('ignora qualquer entrada — só o usuário do contexto decide quem é "eu"', async () => {

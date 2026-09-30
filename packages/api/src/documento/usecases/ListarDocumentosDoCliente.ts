@@ -69,14 +69,14 @@ export function paraResumo(documento: Documento): z.infer<typeof DocumentoResumo
 
 /**
  * O motivo em vez de um booleano — a mesma decisão de `AcessoAoDocumento`, e pelo mesmo
- * motivo: a B09 precisa da diferença entre "acesso expirou, peça ao Dono" e "você não tem
+ * motivo: a B09 precisa da diferença entre "acesso expirou, peça ao Gerente" e "você não tem
  * nada a ver com este cliente".
  */
 const MotivoDeAcessoSchema = z.discriminatedUnion('alcanca', [
 	z.object({
 		alcanca: z.literal(true),
 		porque: z.enum([
-			'DONO',
+			'GERENTE',
 			'NEGOCIACAO_ABERTA',
 			'DENTRO_DO_PRAZO',
 			'CONCESSAO',
@@ -165,7 +165,7 @@ export class ListarDocumentosDoCliente extends Handler<
 > {
 	readonly name = 'listar_documentos_do_cliente'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.DONO, Papel.CORRETOR, Papel.CORRESPONDENTE] as const
+	override readonly papeis = [Papel.GERENTE, Papel.CORRETOR, Papel.CORRESPONDENTE] as const
 	readonly inputSchema = ListarDocumentosDoClienteInputSchema
 	readonly outputSchema = ListarDocumentosDoClienteOutputSchema
 
@@ -255,7 +255,7 @@ export class ListarDocumentosDoCliente extends Handler<
 		)
 		/**
 		 * A mesma regra da contagem da aba Documentos (B16, B08): `checklistDoCliente`. O corretor não vê
-		 * os de negociação anterior que a vaga atual já pede; o Dono vê todos (task 54 — o filtro
+		 * os de negociação anterior que a vaga atual já pede; o Gerente vê todos (task 54 — o filtro
 		 * morava no site, e a contagem da API não o conhecia).
 		 */
 		const checklist = checklistDoCliente({

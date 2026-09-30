@@ -7,7 +7,7 @@ import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
-export const VisaoGeralDonoInputSchema = z.object({})
+export const VisaoGeralGerenteInputSchema = z.object({})
 
 const PedidoSchema = z.object({
 	id: z.string(),
@@ -22,7 +22,7 @@ const PedidoSchema = z.object({
 	respostaEmail: z.unknown().nullable(),
 })
 
-export const VisaoGeralDonoOutputSchema = z.object({
+export const VisaoGeralGerenteOutputSchema = z.object({
 	equipe: z.object({
 		corretoresAtivos: z.number(),
 		correspondentesAtivos: z.number(),
@@ -51,20 +51,20 @@ export const VisaoGeralDonoOutputSchema = z.object({
 })
 
 /**
- * A visão geral do Dono (spec do Hub sem admin, "Telas › Dono"; fase 2D): equipe, liberações de
+ * A visão geral do Gerente (spec do Hub sem admin, "Telas › Gerente"; fase 2D): equipe, liberações de
  * acesso pendentes, avisos de desistência e pedidos do titular vencendo. Substitui a A01 quando a
  * tela for desenhada no pen; a `VisaoGeralAdmin` sai na 2E.
  */
 @injectable()
-export class VisaoGeralDono extends Handler<
-	typeof VisaoGeralDonoInputSchema,
-	typeof VisaoGeralDonoOutputSchema
+export class VisaoGeralGerente extends Handler<
+	typeof VisaoGeralGerenteInputSchema,
+	typeof VisaoGeralGerenteOutputSchema
 > {
-	readonly name = 'hub_visao_geral_dono'
+	readonly name = 'hub_visao_geral_gerente'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.DONO] as const
-	readonly inputSchema = VisaoGeralDonoInputSchema
-	readonly outputSchema = VisaoGeralDonoOutputSchema
+	override readonly papeis = [Papel.GERENTE] as const
+	readonly inputSchema = VisaoGeralGerenteInputSchema
+	readonly outputSchema = VisaoGeralGerenteOutputSchema
 
 	constructor(
 		private readonly leituras: LeiturasDoHub,
@@ -74,6 +74,6 @@ export class VisaoGeralDono extends Handler<
 	}
 
 	protected handle(): Promise<this['output']> {
-		return this.leituras.visaoGeralDoDono(this.relogio.agora())
+		return this.leituras.visaoGeralDoGerente(this.relogio.agora())
 	}
 }

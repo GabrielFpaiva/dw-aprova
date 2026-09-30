@@ -23,15 +23,15 @@ import type { InjectionToken } from 'tsyringe-neo'
 import { ZodError } from 'zod'
 import { CarteiraDeClientes } from './CarteiraDeClientes'
 
-/** Hub sem admin: o Dono vê, não opera (decisão 11). */
-const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO } }
+/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
+const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 const correspondente = {
 	usuario: { id: CORRESPONDENTE_ID, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE },
 }
 
 describe('hub · A03 carteira de clientes', () => {
 	let bed: TestBed
-	const ler = (input: object = {}, ctx: typeof dono = dono) =>
+	const ler = (input: object = {}, ctx: typeof gerente = gerente) =>
 		bed.resolve<CarteiraDeClientes>(CarteiraDeClientes).execute(input, ctx)
 
 	beforeAll(async () => {
@@ -199,7 +199,7 @@ describe('hub · A03 carteira de clientes', () => {
 		expect(todos.contagem.TODOS).toBe(4)
 	}, 60_000)
 
-	/** A linha leva o correspondente ao processo (C02): a A04 é do Dono, não dele. */
+	/** A linha leva o correspondente ao processo (C02): a A04 é do Gerente, não dele. */
 	it('a linha traz o processo em aberto do cliente; sem processo, nulo', async () => {
 		const emp = await criarEmpreendimento({ nome: 'Reserva do Vale' })
 		const comProcesso = await criarCliente({ nome: 'Com processo', corretorId: CORRETOR_ID })

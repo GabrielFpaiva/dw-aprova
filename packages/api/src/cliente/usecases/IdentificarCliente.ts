@@ -38,7 +38,7 @@ export const IdentificarClienteOutputSchema = z.object({
  * código é de um corretor ativo, senão o de menos clientes em atendimento (`EscolherCorretor`).
  * O cliente antigo que ficou sem corretor ganha um aqui, na próxima vez que abre o app. Quem já tem
  * corretor fica com ele — o código do link é ignorado —, porque trocar o dono de um cliente é
- * transferência de carteira, ação do Dono, e não efeito colateral de abrir o app.
+ * transferência de carteira, ação do Gerente, e não efeito colateral de abrir o app.
  *
  * É também a única porta que emite o token do app. Achar e criar devolvem o mesmo formato de
  * propósito: resposta diferente para CPF conhecido diria de fora quem já é cliente.

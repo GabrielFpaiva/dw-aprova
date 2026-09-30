@@ -8,7 +8,7 @@ import {
 	CONDUCAO,
 	comoCorrespondente,
 	comoCorretor,
-	comoDono,
+	comoGerente,
 	comoOutroCorretor,
 	montarCenario,
 } from '@test/support/conducao'
@@ -115,8 +115,8 @@ describe('TrocarUnidade · a troca direta do corretor', () => {
 		expect((await erroDe(trocar(comoOutroCorretor))).code).toBe('NEGOCIACAO_NAO_ENCONTRADA')
 	})
 
-	it('correspondente e Dono não trocam unidade', async () => {
+	it('correspondente e Gerente não trocam unidade', async () => {
 		expect((await erroDe(trocar(comoCorrespondente))).code).toBe('NAO_AUTORIZADO')
-		expect((await erroDe(trocar(comoDono))).code).toBe('NAO_AUTORIZADO')
+		expect((await erroDe(trocar(comoGerente))).code).toBe('NAO_AUTORIZADO')
 	})
 })

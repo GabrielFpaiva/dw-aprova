@@ -20,10 +20,10 @@ describe('rotas de leitura do Hub', () => {
 	})
 
 	/** 401 prova que a rota existe e monta o usecase: ausente seria 404, dependência faltando 500. */
-	it('toda leitura do Dono e do correspondente existe e exige sessão', async () => {
+	it('toda leitura do Gerente e do correspondente existe e exige sessão', async () => {
 		const rotas = [
-			'/hub/dono/visao-geral',
-			'/hub/dono/leads',
+			'/hub/gerente/visao-geral',
+			'/hub/gerente/leads',
 			'/hub/admin/clientes',
 			'/hub/admin/clientes/por-cpf?cpf=52998224725',
 			`/hub/admin/clientes/${randomUUID()}`,
@@ -46,6 +46,17 @@ describe('rotas de leitura do Hub', () => {
 		]
 
 		for (const caminho of rotas) {
+			const resposta = await app.request(caminho)
+			expect({ caminho, status: resposta.status }).toEqual({ caminho, status: 401 })
+		}
+	})
+
+	/**
+	 * Task 59: `/hub/dono/*` virou `/hub/gerente/*`. Os caminhos antigos seguem por um deploy, para o
+	 * site de antes (a Vercel e o Render sobem em momentos diferentes) não quebrar contra a API nova.
+	 */
+	it('os caminhos antigos do Dono seguem como apelido', async () => {
+		for (const caminho of ['/hub/dono/visao-geral', '/hub/dono/leads']) {
 			const resposta = await app.request(caminho)
 			expect({ caminho, status: resposta.status }).toEqual({ caminho, status: 401 })
 		}
