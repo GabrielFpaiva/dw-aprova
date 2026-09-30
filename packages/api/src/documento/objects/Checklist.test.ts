@@ -180,11 +180,33 @@ describe('foraDasVagas', () => {
 		expect(foraDasVagas(vagas, [um1, um2]).map(i => i.documento?.id.value)).toEqual([um2.id.value])
 	})
 
-	it('o devolvido não aparece', () => {
+	it('o devolvido já corrigido não aparece', () => {
 		const devolvido = doc(TipoDocumento.CARTEIRA_TRABALHO)
 		devolvido.confirmarEnvio()
 		devolvido.devolver(CORRETOR, 'ilegível')
 		expect(foraDasVagas([], [devolvido])).toEqual([])
+	})
+
+	/**
+	 * Review do Codex na #174: o FGTS devolvido saía da B09 (tipo sem vaga desde a task 57), e a
+	 * tarefa de correção da fila do dia levava a uma B09 sem a linha. A devolução em aberto de um tipo
+	 * sem vaga é a única linha que diz o que corrigir.
+	 */
+	it('a devolução em aberto de um tipo que nenhuma leva pede fica, para o corretor corrigir', () => {
+		const fgts = doc(TipoDocumento.FGTS)
+		fgts.confirmarEnvio()
+		fgts.devolver(CORRETOR, 'ilegível')
+		expect(foraDasVagas([], [fgts], new Set([fgts.id.value])).map(i => i.documento?.id.value)).toEqual([
+			fgts.id.value,
+		])
+	})
+
+	it('a devolução em aberto de um tipo das levas não sobra para fora: a vaga é quem a mostra', () => {
+		const [c2, c1] = [doc(TipoDocumento.CONTRACHEQUE), doc(TipoDocumento.CONTRACHEQUE)]
+		c1.confirmarEnvio()
+		c1.devolver(CORRETOR, 'ilegível')
+		const vagas = montarChecklist([um(TipoDocumento.CONTRACHEQUE)], [c2, c1], null, new Set([c1.id.value]))
+		expect(foraDasVagas(vagas, [c2, c1], new Set([c1.id.value]))).toEqual([])
 	})
 })
 
@@ -284,6 +306,18 @@ describe('checklistDoCliente e documentosNaLista', () => {
 		}
 		expect(documentosNaLista(checklistDoCliente({ ...dados, veTudo: true }))).toBe(2)
 		expect(documentosNaLista(checklistDoCliente({ ...dados, veTudo: false }))).toBe(1)
+	})
+
+	it('a devolução aberta de um tipo que nenhuma leva pede aparece e conta, como a linha "Corrigir" (task 57)', () => {
+		const checklist = checklistDoCliente({
+			renda: TipoRenda.FORMAL,
+			documentos: [linha('f1', TipoDocumento.FGTS, ATIVA, false)],
+			negociacaoAtivaId: ATIVA,
+			abertas: new Set(['f1']),
+			veTudo: false,
+		})
+		expect(checklist.outros.map(i => i.documento?.id.value)).toEqual(['f1'])
+		expect(documentosNaLista(checklist)).toBe(1)
 	})
 
 	it('a vaga vazia não conta', () => {
