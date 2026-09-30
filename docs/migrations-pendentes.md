@@ -18,9 +18,19 @@ quando precisar.
 | Migration | Task / PR | O que faz | Contagem depois | Situação |
 |---|---|---|---|---|
 | `0045_origem_e_observacao_do_lead` | 18 / #169 (já na `main`) | `lead.origem`, `lead.observacao` | 46 | ⚠️ **conferir já**: a #169 está no ar; se a contagem em produção der 45, as telas de leads estão quebradas e a 0045 vai agora, fora do lote |
-| `0046_estado_civil_do_cliente` | 57 / #174 (+ site na #175) | tipo `estado_civil` e `cliente.estado_civil` anulável | 47 | pendente (fim do lote) |
+| `0046_estado_civil_do_cliente` | 57 / #174 (mesclada na integração) | tipo `estado_civil` e `cliente.estado_civil` anulável | 47 | pendente (fim do lote) |
 
 Fora do drizzle, também no fim:
 
 - `select cron.unschedule('dw-reconsulta-de-credito');` — o job da reconsulta de crédito, que a task
   58 deixou sem efeito (a rotina não consulta mais nada). Opcional; o job segue inofensivo.
+
+## Depois do lote (com a API nova no ar no Render)
+
+PRs de site que mandam campo novo para a API ficam **fora** da integração e entram na `main` só
+depois de a API do lote estar no ar: o Vercel pode publicar antes do Render, e a API de antes
+descartaria o campo calada (review do Codex na #174).
+
+- #175 · task 57 · a A14 pede o estado civil e o cabeçalho do cliente o mostra. Rebasear na `main`
+  depois do lote e mesclar.
+
