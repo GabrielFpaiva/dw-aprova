@@ -93,15 +93,13 @@ async function entrarNaB01(page: Page, papel: 'CORRETOR' | 'DONO' = 'CORRETOR') 
 
 async function preencher(
 	page: Page,
-	campos: { nome: string; cpf: string; telefone: string; email?: string; semAutorizacao?: boolean },
+	campos: { nome: string; cpf: string; telefone: string; email?: string },
 ) {
 	const dialogo = page.getByRole('dialog', { name: 'Novo lead' })
 	await dialogo.getByLabel('Nome completo').fill(campos.nome)
 	await dialogo.getByLabel('CPF').pressSequentially(campos.cpf)
 	await dialogo.getByLabel('Telefone (WhatsApp)').pressSequentially(campos.telefone)
 	if (campos.email) await dialogo.getByLabel('E-mail (opcional)').fill(campos.email)
-	if (!campos.semAutorizacao)
-		await dialogo.getByText('O cliente autorizou a consulta de crédito', { exact: true }).click()
 	return dialogo
 }
 
@@ -121,7 +119,8 @@ test.describe('B01 · Novo lead', () => {
 		await expect(dialogo).toBeHidden()
 		// a linha nova já estava na tela quando o diálogo fechou: a releitura veio antes
 		expect(await page.getByRole('link', { name: /Marcos Vieira/ }).isVisible()).toBe(true)
-		// sem e-mail, o campo não vai no corpo: a API recusaria a string vazia
+		// sem e-mail, o campo não vai no corpo: a API recusaria a string vazia. O `consentimento` vai só
+		// pela API de antes da task 58, que o exige; o diálogo não tem mais a caixa
 		expect(api.posts).toEqual([
 			{ nome: 'Marcos Vieira', cpf: '52998224725', telefone: '83998765432', consentimento: true },
 		])
@@ -175,10 +174,8 @@ test.describe('B01 · Novo lead', () => {
 			cpf: '5299822472',
 			telefone: '98765432',
 			email: 'marcos@gmail',
-			semAutorizacao: true,
 		})
 		await dialogo.getByRole('button', { name: 'Cadastrar lead' }).click()
-		await expect(dialogo.getByText('Confirme que o cliente autorizou a consulta de crédito.')).toBeVisible()
 
 		await expect(dialogo.getByText('Informe o nome completo.')).toBeVisible()
 		await expect(dialogo.getByText('CPF incompleto. Confira os 11 dígitos.')).toBeVisible()
@@ -294,37 +291,33 @@ test.describe('B01 · Novo lead', () => {
 		await expect(dialogo.getByRole('button', { name: 'Abrir o cliente' })).toBeVisible()
 	})
 
-	/** A análise de crédito automática (decisão de 30/09): o aviso diz o que ela deu. */
-	for (const [credito, aviso] of [
-		['LIBERADO', 'Lead de Marcos Vieira cadastrado, com o crédito aprovado: já pode negociar.'],
-		['BLOQUEADO', 'Lead de Marcos Vieira cadastrado, com o crédito reprovado. Ele está em Meus leads.'],
-		[
-			'PENDENTE',
-			'Lead de Marcos Vieira cadastrado. A análise de crédito não respondeu: tente de novo em Meus leads.',
-		],
-	] as const) {
-		test(`a análise de crédito ${credito} aparece no aviso`, async ({ page }) => {
-			const api = await entrarNaB01(page)
-			api.resposta = { status: 201, corpo: { clienteId: 'c-novo', leadId: 'l-novo', credito } }
-			await page.getByRole('button', { name: 'Novo lead' }).click()
-			const dialogo = await preencher(page, MARCOS)
-			await dialogo.getByRole('button', { name: 'Cadastrar lead' }).click()
+	/**
+	 * Task 58: o Serasa saiu do fluxo. O diálogo não tem a caixa da consulta de crédito, e o aviso não
+	 * fala de crédito, nem se uma API de antes ainda devolver o resultado da análise.
+	 */
+	test('sem a caixa da consulta, e o aviso não fala de crédito', async ({ page }) => {
+		const api = await entrarNaB01(page)
+		api.resposta = { status: 201, corpo: { clienteId: 'c-novo', leadId: 'l-novo', credito: 'BLOQUEADO' } }
+		await page.getByRole('button', { name: 'Novo lead' }).click()
+		const dialogo = await preencher(page, MARCOS)
+		await expect(dialogo.getByText('consulta de crédito', { exact: false })).toHaveCount(0)
+		await dialogo.getByRole('button', { name: 'Cadastrar lead' }).click()
 
-			await expect(dialogo).toBeHidden()
-			await expect(page.getByText(aviso)).toBeVisible()
-		})
-	}
+		await expect(dialogo).toBeHidden()
+		await expect(page.getByText('Lead de Marcos Vieira cadastrado. Ele está em Meus leads.')).toBeVisible()
+	})
 })
 
-/** O "Tentar de novo" da B02 (task 18): a consulta que ficou sem resposta no cadastro. */
-test.describe('B02 · Tentar de novo a análise de crédito', () => {
-	async function naB02(page: Page, respostas: { status: number; corpo: unknown }[]) {
+/** Task 58: o "Tentar de novo" da análise de crédito saiu da B02 com o Serasa. */
+test.describe('B02 · sem a análise de crédito', () => {
+	test('a linha não oferece "Tentar de novo" nem fala de consulta, e libera', async ({ page }) => {
 		await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
-		const estado = { tentativas: 0, pendente: true }
+		const chamadas: string[] = []
 		await page.route(`${API}/**`, async route => {
 			const req = route.request()
 			if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
 			const caminho = new URL(req.url()).pathname
+			chamadas.push(`${req.method()} ${caminho}`)
 			if (caminho === '/equipe/me')
 				return responder(route, 200, { id: 'e2e', nome: 'Marina Souza', papel: 'CORRETOR' })
 			if (caminho === '/hub/corretor/visao-geral')
@@ -334,41 +327,32 @@ test.describe('B02 · Tentar de novo a análise de crédito', () => {
 					precisaDeVoce: { total: 0, vencendoHoje: 0 },
 					fila: [],
 				})
-			if (caminho === '/hub/corretor/leads') {
-				const contagem = {
-					TODOS: 1,
-					NOVO: 1,
-					CONTATO_PENDENTE: 0,
-					CONTATO_REALIZADO: 0,
-					EM_AVALIACAO: 0,
-					SEM_POSSIBILIDADE: 0,
-				}
+			if (caminho === '/hub/corretor/leads')
 				return responder(route, 200, {
-					contagem,
+					contagem: {
+						TODOS: 1,
+						NOVO: 1,
+						CONTATO_PENDENTE: 0,
+						CONTATO_REALIZADO: 0,
+						EM_AVALIACAO: 0,
+						SEM_POSSIBILIDADE: 0,
+					},
 					leads: [
 						{
 							id: 'l-1',
 							clienteId: 'c-1',
 							cliente: 'Letícia Prado',
 							cpf: '•••.533.•••-••',
-							motivoDoBloqueio: estado.pendente ? null : 'Crédito reprovado na consulta',
+							motivoDoBloqueio: null,
 							esperandoDesdeEm: new Date().toISOString(),
 							estado: 'NOVO',
-							podeLiberar: !estado.pendente,
+							podeLiberar: true,
 							proximoContato: 'CONTATO_PENDENTE',
-							creditoPendente: estado.pendente,
+							origem: null,
+							observacao: null,
 						},
 					],
 				})
-			}
-			if (caminho === '/leads/l-1/credito' && req.method() === 'POST') {
-				const resposta = respostas[estado.tentativas++] ?? { status: 500, corpo: {} }
-				// o bureau desligado: a leitura seguinte já oferece a liberação
-				if ((resposta.corpo as { error?: string }).error === 'BUREAU_NAO_CONFIGURADO') estado.pendente = false
-				if (resposta.status === 200 && (resposta.corpo as { credito: string }).credito === 'BLOQUEADO')
-					estado.pendente = false
-				return responder(route, resposta.status, resposta.corpo)
-			}
 			return responder(route, 404, { error: 'ROTA_NAO_ENCONTRADA' })
 		})
 		await page.goto('/dwhub/login')
@@ -377,37 +361,11 @@ test.describe('B02 · Tentar de novo a análise de crédito', () => {
 		await page.getByRole('button', { name: /^Entrar$/ }).click()
 		await expect(page).toHaveURL(/\/dwhub$/)
 		await page.goto('/dwhub/leads')
-		await expect(page.getByText('Consulta de crédito pendente')).toBeVisible()
-		return estado
-	}
 
-	test('pendente de novo avisa quando sai a próxima; reprovado mostra o motivo e libera', async ({
-		page,
-	}) => {
-		const estado = await naB02(page, [
-			{ status: 200, corpo: { credito: 'PENDENTE' } },
-			{ status: 200, corpo: { credito: 'BLOQUEADO' } },
-		])
-		// pendente: a liberação espera a consulta
-		await expect(page.getByRole('button', { name: 'Liberar' })).toHaveCount(0)
-
-		await page.getByRole('button', { name: 'Tentar de novo' }).click()
-		await expect(page.getByText('A consulta ainda não respondeu.', { exact: false })).toBeVisible()
-
-		await page.getByRole('button', { name: 'Tentar de novo' }).click()
-		await expect(page.getByText('Crédito reprovado: o lead segue na fila.')).toBeVisible()
-		await expect(page.getByText('Crédito reprovado na consulta')).toBeVisible()
+		await expect(page.getByText('Letícia Prado')).toBeVisible()
+		await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0)
+		await expect(page.getByText('Consulta de crédito', { exact: false })).toHaveCount(0)
 		await expect(page.getByRole('button', { name: 'Liberar' })).toBeVisible()
-		expect(estado.tentativas).toBe(2)
-	})
-
-	test('sem o bureau ligado, a recusa manda liberar com o motivo', async ({ page }) => {
-		await naB02(page, [{ status: 409, corpo: { error: 'BUREAU_NAO_CONFIGURADO' } }])
-
-		await page.getByRole('button', { name: 'Tentar de novo' }).click()
-		await expect(
-			page.getByText('A consulta de crédito foi desligada. Libere o lead com o motivo.'),
-		).toBeVisible()
-		await expect(page.getByRole('button', { name: 'Liberar' })).toBeVisible()
+		expect(chamadas.filter(c => c.endsWith('/credito'))).toEqual([])
 	})
 })

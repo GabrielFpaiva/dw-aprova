@@ -47,7 +47,7 @@ interface DetalheLido {
 		telefoneParaContato: string | null
 		desdeEm: Date
 		etapa: EtapaCliente
-		/** O crédito espera o bureau ou foi bloqueado: a negociação não abre. */
+		/** O lead espera a liberação (ou a jornada foi bloqueada antes da task 58): a negociação não abre. */
 		creditoPendente: boolean
 	}
 	contagem: { interesses: number; documentos: number; visitas: number; historico: number }
@@ -186,7 +186,7 @@ export function ClienteConectada({
 				return com({
 					titulo: 'Iniciar a negociação',
 					detalhe: cliente.creditoPendente
-						? 'O crédito do cliente ainda não foi liberado. A negociação abre depois da liberação.'
+						? 'O lead do cliente ainda não foi liberado. A negociação abre depois da liberação, em Meus leads.'
 						: 'Escolha a unidade com o cliente para começar.',
 					...(destino
 						? {

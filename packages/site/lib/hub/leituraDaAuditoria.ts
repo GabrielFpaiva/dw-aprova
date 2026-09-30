@@ -49,6 +49,8 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	cadastrar_cliente: { titulo: 'Cliente cadastrado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	declarar_renda: { titulo: 'Renda declarada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	iniciar_jornada: { titulo: 'Jornada iniciada no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	// o passo do app depois do CPF, sem consulta de crédito desde a task 58
+	avaliar_credito_da_jornada: { titulo: 'Jornada liberada no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	abrir_lead: { titulo: 'Lead aberto', tipo: 'LEAD_LIBERADO' },
 	cadastrar_lead_pelo_hub: { titulo: 'Lead cadastrado', tipo: 'LEAD_LIBERADO' },
 	registrar_contato: { titulo: 'Contato registrado', tipo: 'LEAD_LIBERADO' },

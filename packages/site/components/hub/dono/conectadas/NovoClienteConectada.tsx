@@ -43,7 +43,6 @@ const VAZIO: ValoresDoCadastro = {
 	cpf: '',
 	telefone: '',
 	email: '',
-	consentimento: false,
 }
 
 /** Etapas em que o cliente tem uma negociação viva — só pode haver uma por cliente. */
@@ -65,8 +64,8 @@ function cartaoDoExistente(detalhe: DetalheLido, cpf: string): ClienteExistente 
 }
 
 /**
- * B14 ligada à API: valida, cria com o consentimento, mostra o desfecho da consulta de crédito, trata
- * o CPF repetido e oferece o lead. O cliente nasce na carteira do corretor que cadastra.
+ * B14 ligada à API: valida, cria e abre o cliente, trata o CPF repetido. O cliente nasce na carteira
+ * do corretor que cadastra. Sem consulta de crédito desde a task 58: o `resultado` vem `null`.
  */
 export function NovoClienteConectada({ iniciais, doDono = false }: { iniciais: string; doDono?: boolean }) {
 	const [valores, setValores] = useState<ValoresDoCadastro>(VAZIO)
@@ -90,16 +89,6 @@ export function NovoClienteConectada({ iniciais, doDono = false }: { iniciais: s
 			)
 		}
 		if (estado.tipo === 'cpf-existente' && campo === 'cpf') setEstado({ tipo: 'formulario' })
-	}
-
-	const consentir = (marcado: boolean) => {
-		setValores(v => ({ ...v, consentimento: marcado }))
-		if (marcado && estado.tipo === 'invalido' && estado.erros.consentimento) {
-			const { consentimento: _confirmado, ...restantes } = estado.erros
-			setEstado(
-				Object.keys(restantes).length ? { tipo: 'invalido', erros: restantes } : { tipo: 'formulario' },
-			)
-		}
 	}
 
 	/**
@@ -150,14 +139,6 @@ export function NovoClienteConectada({ iniciais, doDono = false }: { iniciais: s
 			if (repetido?.tipo === 'sem-id') {
 				setEstado({ tipo: 'formulario' })
 				setErro('Esse CPF já tem cadastro, mas não deu para abrir o cliente agora.')
-				return
-			}
-			// A tela já exige a caixa; isto só cobre um envio que escapou dela.
-			if (codigo === 'CONSENTIMENTO_OBRIGATORIO') {
-				setEstado({
-					tipo: 'invalido',
-					erros: { consentimento: validarCadastro({ ...valores, consentimento: false }).consentimento },
-				})
 				return
 			}
 			setEstado({ tipo: 'formulario' })
@@ -212,7 +193,6 @@ export function NovoClienteConectada({ iniciais, doDono = false }: { iniciais: s
 			estado={estado}
 			erro={erro}
 			aoMudar={mudar}
-			aoConsentir={consentir}
 			aoCriar={criar}
 			aoCancelar={() => navegar('/dwhub/clientes')}
 			aoVoltar={() => setEstado({ tipo: 'formulario' })}
