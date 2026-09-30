@@ -6,7 +6,8 @@
 export const CLIENTE_SEM_NOME = 'Cliente sem nome'
 
 const ROTULO_DOCUMENTO: Record<string, string> = {
-	RG_CPF: 'RG e CPF',
+	// task 56: vale RG, CPF ou CNH (reunião de 29/09, noite)
+	RG_CPF: 'Documento de identidade (RG, CPF ou carteira de motorista)',
 	COMPROVANTE_RENDA: 'Comprovante de renda',
 	COMPROVANTE_RESIDENCIA: 'Comprovante de residência',
 	CERTIDAO_ESTADO_CIVIL: 'Certidão de estado civil',

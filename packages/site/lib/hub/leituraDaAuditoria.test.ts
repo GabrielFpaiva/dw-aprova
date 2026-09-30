@@ -68,7 +68,7 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 	it('o alvo junta cliente, documento, motivo e a mudança, com os estados legíveis', () => {
 		expect(
 			alvoDoEvento(evento('devolver_documento', { tipo: 'RG_CPF', motivo: 'Foto borrada' }, 'Ana Paula')),
-		).toBe('Ana Paula · rg e cpf · Foto borrada')
+		).toBe('Ana Paula · documento de identidade (RG, CPF ou carteira de motorista) · Foto borrada')
 		expect(
 			alvoDoEvento(
 				evento('avancar_etapa', { de: 'INICIADA', para: 'FINANCIAMENTO_EM_ANDAMENTO' }, null, 'negociacao'),
@@ -179,7 +179,9 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 				evento('baixar_documento', { tipo: 'RG_CPF', finalidade: 'ENVIAR_CAIXA' }, 'Ana Paula', 'documento'),
 			)
 
-			expect(alvo).toBe('Ana Paula · rg e cpf · para enviar ao banco')
+			expect(alvo).toBe(
+				'Ana Paula · documento de identidade (RG, CPF ou carteira de motorista) · para enviar ao banco',
+			)
 			semEnumCru(alvo)
 			expect(
 				alvoDoEvento(evento('baixar_documento', { finalidade: 'ANEXAR_EXIGENCIA' }, null, 'documento')),
@@ -231,5 +233,10 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 			nome: 'Sistema',
 			perfil: null,
 		})
+	})
+
+	/** Review do Codex na #173: "FGTS" virava "fGTS". Sigla inteira fica como está. */
+	it('o nome do documento que é só sigla fica em maiúsculas', () => {
+		expect(alvoDoEvento(evento('baixar_documento', { tipo: 'FGTS' }, 'Ana Paula'))).toBe('Ana Paula · FGTS')
 	})
 })

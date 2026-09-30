@@ -1,7 +1,8 @@
 import { LoaderCircle, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-export type VarianteBotao = 'primario' | 'secundario' | 'recusar' | 'aprovar' | 'destrutivo'
+/** `verde`: verde cheio com texto branco, o "Iniciar negociação" da B16 (task 56). */
+export type VarianteBotao = 'primario' | 'secundario' | 'recusar' | 'aprovar' | 'verde' | 'destrutivo'
 
 export interface BotaoProps {
 	variante: VarianteBotao

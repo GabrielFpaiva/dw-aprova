@@ -39,7 +39,12 @@ const pdf = (arquivo: string) => ({
 })
 
 /** A primeira leva de quem declara renda formal: o que a sinalização do passo 6 exige. */
-const PRIMEIRA_LEVA = ['RG e CPF', 'Comprovante de residência', 'Contracheque', 'Contracheque'] as const
+const PRIMEIRA_LEVA = [
+	'Documento de identidade (RG, CPF ou carteira de motorista)',
+	'Comprovante de residência',
+	'Contracheque',
+	'Contracheque',
+] as const
 
 async function entrar(page: Page, email: string): Promise<void> {
 	await page.goto('/dwhub/login')

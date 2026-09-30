@@ -74,7 +74,14 @@ export interface ClienteProps {
 	proximoPasso?: {
 		titulo: string
 		detalhe: string
-		botao?: { rotulo: string; icone: LucideIcon; aoClicar: () => void; ocupado?: boolean }
+		/** `verde`: o "Iniciar negociação" (task 56); os outros passos seguem no primário. */
+		botao?: {
+			rotulo: string
+			icone: LucideIcon
+			aoClicar: () => void
+			ocupado?: boolean
+			variante?: 'primario' | 'verde'
+		}
 		erro?: string
 		/** A negociação ainda lendo: o card mostra o esqueleto no lugar do texto parado. */
 		carregando?: boolean
@@ -116,7 +123,7 @@ export function Cliente(props: ClienteProps) {
 				)}
 				{props.doDono || props.proximoPasso ? null : (
 					<Botao
-						variante="primario"
+						variante="verde"
 						icone={Handshake}
 						desabilitado={!props.aoAbrirNegociacao}
 						dica={props.aoAbrirNegociacao ? undefined : 'O cliente já tem negociação aberta'}
@@ -152,7 +159,7 @@ export function Cliente(props: ClienteProps) {
 												)}
 												{props.proximoPasso.botao ? (
 													<Botao
-														variante="primario"
+														variante={props.proximoPasso.botao.variante ?? 'primario'}
 														icone={props.proximoPasso.botao.icone}
 														carregando={props.proximoPasso.botao.ocupado}
 														aoClicar={props.proximoPasso.botao.aoClicar}

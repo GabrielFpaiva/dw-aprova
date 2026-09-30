@@ -416,7 +416,9 @@ test.describe('B09 · Anexar documento em modal', () => {
 		})
 		await page.goto(`/dwhub/clientes/${CLIENTE}/documentos`)
 
-		await linha(page, 'RG e CPF').getByRole('button', { name: 'Abrir' }).click()
+		await linha(page, 'Documento de identidade (RG, CPF ou carteira de motorista)')
+			.getByRole('button', { name: 'Abrir' })
+			.click()
 
 		const carregando = page.locator('.dwhub-visualizador-carregando')
 		await expect(carregando).toContainText('Abrindo o documento…')

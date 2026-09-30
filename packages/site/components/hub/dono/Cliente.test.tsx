@@ -62,4 +62,29 @@ describe('hub · B16 cliente do corretor', () => {
 			expect(renderToStaticMarkup(<Cliente {...base} unidade={null} />)).not.toContain('Unidade de interesse')
 		})
 	})
+
+	/** Task 56 e review do Codex na #173: o "Iniciar negociação" da B16 é o botão verde, no cabeçalho e no card. */
+	describe('"Iniciar negociação" em verde', () => {
+		const base = Padrao.args as ComponentProps<typeof Cliente>
+		const verde = /<button[^>]*data-variante="verde"[^>]*>(?:(?!<\/button>).)*Iniciar negociação/
+
+		it('no cabeçalho', () => {
+			expect(renderToStaticMarkup(<Cliente {...base} aoAbrirNegociacao={() => {}} />)).toMatch(verde)
+		})
+
+		it('no card do próximo passo', () => {
+			const html = renderToStaticMarkup(
+				<Cliente
+					{...base}
+					doCorretor
+					proximoPasso={{
+						titulo: 'Iniciar a negociação',
+						detalhe: 'Escolha a unidade com o cliente para começar.',
+						botao: { rotulo: 'Iniciar negociação', icone: Paperclip, aoClicar: () => {}, variante: 'verde' },
+					}}
+				/>,
+			)
+			expect(html).toMatch(verde)
+		})
+	})
 })

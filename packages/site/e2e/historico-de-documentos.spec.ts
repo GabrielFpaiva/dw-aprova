@@ -138,7 +138,9 @@ test.describe('B09 · Histórico dos documentos', () => {
 		const historico = painel(page, 'Histórico dos documentos')
 		await expect(historico).toBeVisible()
 		await expect(page).not.toHaveURL(/em-construcao/)
-		const rg = historico.getByRole('region', { name: 'RG e CPF' })
+		const rg = historico.getByRole('region', {
+			name: 'Documento de identidade (RG, CPF ou carteira de motorista)',
+		})
 		await expect(rg.locator('.dwhub-historico-item')).toHaveText([
 			/Enviado pelo cliente no app.*12\/08 · 09:40/,
 			/Correção solicitada por Rodrigo Caldas.*Foto do RG ilegível/,
@@ -168,7 +170,9 @@ test.describe('B09 · Histórico dos documentos', () => {
 		await page.goto(`/dwhub/clientes/${CLIENTE}/documentos`)
 
 		await page.getByRole('button', { name: 'Ver histórico' }).click()
-		const rg = painel(page, 'Histórico dos documentos').getByRole('region', { name: 'RG e CPF' })
+		const rg = painel(page, 'Histórico dos documentos').getByRole('region', {
+			name: 'Documento de identidade (RG, CPF ou carteira de motorista)',
+		})
 		await expect(rg.locator('.dwhub-historico-item')).toHaveCount(4)
 		// a primeira abertura lê uma vez só
 		expect(leituras.historico).toBe(1)
