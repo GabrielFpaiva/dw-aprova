@@ -7,7 +7,8 @@ import { eq } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { FinanceiroRepository } from './FinanceiroRepository'
 
-const entidade = (linha: typeof tabela.$inferSelect): Financeiro =>
+/** A linha da tabela como entidade; as leituras do Hub (task 69) passam pelo mesmo `restore`. */
+export const financeiroDaLinha = (linha: typeof tabela.$inferSelect): Financeiro =>
 	Financeiro.restore({
 		...linha,
 		etapa: linha.etapa as EtapaFinanceiro,
@@ -22,7 +23,7 @@ export class DrizzleFinanceiroRepository extends FinanceiroRepository {
 			.from(tabela)
 			.where(eq(tabela.negociacaoId, negociacaoId))
 			.limit(1)
-		return linha ? entidade(linha) : null
+		return linha ? financeiroDaLinha(linha) : null
 	}
 
 	async daNegociacaoTravado(negociacaoId: string, tx: Transaction): Promise<Financeiro | null> {
@@ -32,7 +33,7 @@ export class DrizzleFinanceiroRepository extends FinanceiroRepository {
 			.where(eq(tabela.negociacaoId, negociacaoId))
 			.limit(1)
 			.for('update')
-		return linha ? entidade(linha) : null
+		return linha ? financeiroDaLinha(linha) : null
 	}
 
 	async salvar(financeiro: Financeiro, tx?: Transaction): Promise<void> {

@@ -2,6 +2,7 @@ import { TipoRenda } from '@cliente/enums'
 import type { SituacaoDocumento } from '@documento/enums'
 import { TipoDocumento } from '@documento/enums'
 import { devolucoesEmAberto, exigencias } from '@documento/objects'
+import { financeiroAnda } from '@financeiro/objects/anda'
 import { etapaAceitaSimulacao } from '@financiamento/entities'
 import { mascararCpf } from '@hub/objects'
 import { limiteDeArquivoVigenteMb, prazosVigentes } from '@regra/repositories'
@@ -811,9 +812,15 @@ const MOTIVO_DA_UNIDADE: Record<string, string> = {
 export function acoesDoGerente(
 	etapaDaNegociacao: string,
 	etapaDoProcesso: string | null,
+	etapaDoFinanceiro: string | null = null,
 ): AcaoDaNegociacaoDoGerente[] {
 	const ativa = !(ETAPAS_ENCERRADAS as readonly string[]).includes(etapaDaNegociacao)
-	return ativa && etapaDoProcesso === 'DOCUMENTOS_RECEBIDOS' ? ['REGISTRAR_ANALISE_DE_CREDITO'] : []
+	const acoes: AcaoDaNegociacaoDoGerente[] = []
+	if (ativa && etapaDoProcesso === 'DOCUMENTOS_RECEBIDOS') acoes.push('REGISTRAR_ANALISE_DE_CREDITO')
+	// O financeiro anda depois da entrega do imóvel, e não na cancelada (task 69): a regra é a dele.
+	if (etapaDoFinanceiro !== null && financeiroAnda(etapaDoFinanceiro, etapaDaNegociacao))
+		acoes.push('REGISTRAR_FINANCEIRO')
+	return acoes
 }
 
 export function acoesDoCorretor(

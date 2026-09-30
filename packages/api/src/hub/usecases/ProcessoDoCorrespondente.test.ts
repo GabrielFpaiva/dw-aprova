@@ -15,6 +15,7 @@ import {
 	criarDocumento,
 	criarEmpreendimento,
 	criarEvento,
+	criarFinanceiro,
 	criarNegociacao,
 	criarProcessoCompleto,
 	criarRetorno,
@@ -670,6 +671,19 @@ describe('hub · C02 processo do correspondente', () => {
 			.where(eq(negociacaoTabela.id, n.id))
 
 		expect((await ler(p.id)).podeAnotar).toBe(false)
+	})
+
+	it('traz o financeiro que o processo abriu na conformidade, e só o dele (task 69)', async () => {
+		const { n, p } = await processo('CONFORME', { encerradoEm: diasAtras(1, AGORA) })
+		expect((await ler(p.id)).financeiro).toBeNull()
+
+		await criarFinanceiro({ negociacaoId: n.id, processoId: p.id, etapa: 'PREFEITURA_PAGOU' })
+		expect((await ler(p.id)).financeiro).toMatchObject({
+			negociacaoId: n.id,
+			processoId: p.id,
+			etapa: 'PREFEITURA_PAGOU',
+			prefeituraPagouEm: '2026-09-20',
+		})
 	})
 
 	it('traz o limite de arquivo da G05, para a C04 escrever "PDF · até N MB"', async () => {

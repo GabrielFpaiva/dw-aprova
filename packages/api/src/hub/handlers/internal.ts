@@ -74,6 +74,9 @@ export const rotasInternas: RouteRegistrar = rota => {
 		erros: { DOCUMENTO_NAO_ENCONTRADO: 404 },
 	})
 	rota.get('/hub/correspondente/disponibilidade', leituras.MinhaDisponibilidade)
+	// Task 69: a fila de quem registra o financeiro (Gerente e financeiro). Fora de `/hub` como as rotas
+	// do módulo (`/negociacoes/:id/financeiro…`), que ela lista.
+	rota.get('/financeiros', leituras.FilaDoFinanceiro)
 	// G01: a busca da navbar, dos três papéis; cada um recebe o recorte dele.
 	rota.get('/hub/busca', leituras.BuscaGlobal)
 }

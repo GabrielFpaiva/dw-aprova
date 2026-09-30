@@ -26,6 +26,7 @@ const instancias: InstanceRegistry['mock'] = [
 	{ token: leituras.ClientePorCpf, instance: leituras.ClientePorCpf },
 	{ token: leituras.DetalheDaNegociacao, instance: leituras.DetalheDaNegociacao },
 	{ token: leituras.FilaDeProcessos, instance: leituras.FilaDeProcessos },
+	{ token: leituras.FilaDoFinanceiro, instance: leituras.FilaDoFinanceiro },
 	{ token: leituras.EstoquePorEmpreendimento, instance: leituras.EstoquePorEmpreendimento },
 	{ token: leituras.UnidadesDoEmpreendimento, instance: leituras.UnidadesDoEmpreendimento },
 	{ token: leituras.EquipeComCarga, instance: leituras.EquipeComCarga },
