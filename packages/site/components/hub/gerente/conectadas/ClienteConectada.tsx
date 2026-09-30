@@ -342,6 +342,8 @@ export function ClienteConectada({
 					soFinanciamento={aba === 'FINANCIAMENTO'}
 					iniciais={iniciais}
 					id={leitura.dados.negociacaoId}
+					// a análise de crédito (task 65) é a escrita do Gerente aqui: o cliente relê a etapa
+					aoMudar={recarregar}
 				/>
 			) : (
 				<p className="dwhub-estado">Este cliente ainda não tem negociação aberta.</p>

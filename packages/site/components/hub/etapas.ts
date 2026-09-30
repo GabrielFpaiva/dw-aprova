@@ -63,6 +63,7 @@ export type SituacaoNegociacao =
 	| 'FINANCIAMENTO'
 	| 'INCONFORME'
 	| 'CONFORME'
+	| 'CREDITO_NAO_APROVADO'
 	| 'TROCA_SOLICITADA'
 	| 'CANCELAMENTO_SOLICITADO'
 	| 'CONTRATO_ASSINADO'
@@ -77,6 +78,8 @@ export const SITUACAO_NEGOCIACAO: Record<SituacaoNegociacao, { rotulo: string; t
 	FINANCIAMENTO: { rotulo: 'Financiamento', tom: 'info' },
 	INCONFORME: { rotulo: 'Não conforme', tom: 'danger' },
 	CONFORME: { rotulo: 'Em conformidade', tom: 'green' },
+	/** A análise de crédito recusou ou condicionou (task 65): o processo encerrou, a negociação não. */
+	CREDITO_NAO_APROVADO: { rotulo: 'Crédito não aprovado', tom: 'danger' },
 	TROCA_SOLICITADA: { rotulo: 'Troca solicitada', tom: 'warn' },
 	CANCELAMENTO_SOLICITADO: { rotulo: 'Cancelamento solicitado', tom: 'danger' },
 	CONTRATO_ASSINADO: { rotulo: 'Contrato assinado', tom: 'green' },
@@ -111,6 +114,7 @@ const NO_CABECALHO: Record<string, string> = {
  */
 export type EtapaBancaria =
 	| 'DOCUMENTOS_RECEBIDOS'
+	| 'ANALISE_CREDITO'
 	| 'SIMULACAO'
 	| 'AGUARDANDO_ASSINATURA'
 	| 'DOCUMENTACAO_ENVIADA'
@@ -118,10 +122,16 @@ export type EtapaBancaria =
 	| 'INCONFORME'
 	| 'CONFORME'
 	| 'CANCELADO'
+	| 'CREDITO_NAO_APROVADO'
 	| 'AGUARDANDO_TROCA'
 
+/**
+ * `ANALISE_CREDITO` é o crédito já aprovado, esperando a simulação; os documentos recebidos esperam a
+ * análise (task 65). O não aprovado encerra o processo.
+ */
 export const ETAPA_BANCARIA: Record<EtapaBancaria, { rotulo: string; tom: TomSelo }> = {
 	DOCUMENTOS_RECEBIDOS: { rotulo: 'Documentos', tom: 'neutro' },
+	ANALISE_CREDITO: { rotulo: 'Crédito aprovado', tom: 'green' },
 	SIMULACAO: { rotulo: 'Simulação', tom: 'info' },
 	AGUARDANDO_ASSINATURA: { rotulo: 'Aguardando assinatura', tom: 'warn' },
 	DOCUMENTACAO_ENVIADA: { rotulo: 'Enviado', tom: 'info' },
@@ -129,5 +139,6 @@ export const ETAPA_BANCARIA: Record<EtapaBancaria, { rotulo: string; tom: TomSel
 	INCONFORME: { rotulo: 'Não conforme', tom: 'danger' },
 	CONFORME: { rotulo: 'Em conformidade', tom: 'green' },
 	CANCELADO: { rotulo: 'Cancelado', tom: 'neutro' },
+	CREDITO_NAO_APROVADO: { rotulo: 'Crédito não aprovado', tom: 'danger' },
 	AGUARDANDO_TROCA: { rotulo: 'Aguardando troca', tom: 'warn' },
 }

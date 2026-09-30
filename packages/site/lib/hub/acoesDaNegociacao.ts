@@ -56,8 +56,15 @@ export function acoesDaNegociacao(leitura: LeituraParaAcoes): {
 	cadastrarSimulacao: boolean
 } {
 	const antes = ANTES_DO_CONTRATO.has(leitura.etapa)
+	/**
+	 * O crédito não aprovado (task 65) encerra o processo e fica no painel só para o corretor ler o
+	 * resultado: a troca volta a caber (`TROCA_COM_FINANCIAMENTO_VIVO` olha o processo vivo) — uma
+	 * unidade mais barata é a saída natural do crédito recusado ou condicionado.
+	 */
+	const processoVivo =
+		leitura.financiamento !== null && leitura.financiamento.etapa !== 'CREDITO_NAO_APROVADO'
 	return {
-		trocar: !antes || leitura.financiamento !== null ? 'oculto' : 'ligado',
+		trocar: !antes || processoVivo ? 'oculto' : 'ligado',
 		cancelar: !antes ? 'oculto' : 'ligado',
 		avisarDesistencia: leitura.etapa === 'CONTRATO_ASSINADO',
 		sinalizarDocumentacao: antes && leitura.financiamento === null ? 'ligado' : 'oculto',

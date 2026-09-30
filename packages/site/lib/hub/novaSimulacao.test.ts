@@ -22,13 +22,13 @@ const aba = (
 
 describe('hub · nova simulação pela lista (C01, A03, A07)', () => {
 	it('lê as abas da fila das etapas que oferecem CADASTRAR_SIMULACAO na C02', () => {
-		expect([...ABAS_QUE_ACEITAM_SIMULACAO]).toEqual(['DOCUMENTOS', 'SIMULACAO'])
-		expect(caminhoDaFila('DOCUMENTOS')).toBe('/hub/admin/financiamentos?etapa=DOCUMENTOS')
+		// Os documentos recebidos esperam a análise de crédito (task 65): só a aba "Simulação" aceita.
+		expect([...ABAS_QUE_ACEITAM_SIMULACAO]).toEqual(['SIMULACAO'])
+		expect(caminhoDaFila('SIMULACAO')).toBe('/hub/admin/financiamentos?etapa=SIMULACAO')
 	})
-	it('oferece todo processo das duas abas', () => {
+	it('oferece todo processo da aba: o crédito aprovado e a simulação', () => {
 		const { opcoes } = processosParaSimular([
-			aba('DOCUMENTOS', [processo('1', 'Ana', 'DOCUMENTOS_RECEBIDOS')]),
-			aba('SIMULACAO', [processo('2', 'Bruno', 'SIMULACAO')]),
+			aba('SIMULACAO', [processo('1', 'Ana', 'ANALISE_CREDITO'), processo('2', 'Bruno', 'SIMULACAO')]),
 		])
 		expect(opcoes.map(o => o.valor)).toEqual(['1', '2'])
 	})
@@ -39,8 +39,10 @@ describe('hub · nova simulação pela lista (C01, A03, A07)', () => {
 	 */
 	it('processo com troca de unidade pendente continua na escolha: a C02 e a API aceitam a simulação', () => {
 		const { opcoes } = processosParaSimular([
-			aba('DOCUMENTOS', [processo('1', 'Ana', 'AGUARDANDO_TROCA')]),
-			aba('SIMULACAO', [processo('2', 'Bruno', 'AGUARDANDO_TROCA')]),
+			aba('SIMULACAO', [
+				processo('1', 'Ana', 'AGUARDANDO_TROCA'),
+				processo('2', 'Bruno', 'AGUARDANDO_TROCA'),
+			]),
 		])
 		expect(opcoes.map(o => o.valor)).toEqual(['1', '2'])
 	})
@@ -59,20 +61,17 @@ describe('hub · nova simulação pela lista (C01, A03, A07)', () => {
 			]).opcoes.map(o => o.valor),
 		).toEqual(['2', '3', '1']))
 	it('sem nenhum, a lista vem vazia', () =>
-		expect(processosParaSimular([aba('DOCUMENTOS', []), aba('SIMULACAO', [])])).toEqual({
+		expect(processosParaSimular([aba('SIMULACAO', [])])).toEqual({
 			opcoes: [],
 			deFora: 0,
 		}))
 	/** A fila traz até 50 linhas por aba (`limit 50`), e a contagem da aba diz quantos há. */
 	it('conta os processos que o limite de linhas da fila deixou de fora, para o diálogo avisar', () => {
 		const cinquenta = Array.from({ length: 50 }, (_, i) =>
-			processo(`d${i}`, `Cliente ${i}`, 'DOCUMENTOS_RECEBIDOS'),
+			processo(`d${i}`, `Cliente ${i}`, 'ANALISE_CREDITO'),
 		)
-		const { opcoes, deFora } = processosParaSimular([
-			aba('DOCUMENTOS', cinquenta, 53),
-			aba('SIMULACAO', [processo('s', 'Bruno', 'SIMULACAO')]),
-		])
-		expect(opcoes).toHaveLength(51)
+		const { opcoes, deFora } = processosParaSimular([aba('SIMULACAO', cinquenta, 53)])
+		expect(opcoes).toHaveLength(50)
 		expect(deFora).toBe(3)
 	})
 	it('abre a C04 do processo escolhido', () =>

@@ -6,6 +6,8 @@ import type { TomSelo } from '../Selo'
  * correspondente-design.md. `SIMULADO` é o selo que o pen desenha e a API ainda não emite.
  */
 export type SituacaoNaFila =
+	/** Documentos recebidos: a análise de crédito espera (task 65). */
+	| 'ANALISAR_CREDITO'
 	| 'SIMULAR'
 	| 'AGUARDANDO_ASSINATURA'
 	| 'ENVIAR'
@@ -14,6 +16,7 @@ export type SituacaoNaFila =
 	| 'INCONFORME'
 
 export const SITUACAO_NA_FILA: Record<SituacaoNaFila, { rotulo: string; tom: TomSelo }> = {
+	ANALISAR_CREDITO: { rotulo: 'Analisar crédito', tom: 'warn' },
 	SIMULAR: { rotulo: 'Simular', tom: 'warn' },
 	AGUARDANDO_ASSINATURA: { rotulo: 'Aguardando assinatura', tom: 'info' },
 	ENVIAR: { rotulo: 'Enviar ao banco', tom: 'warn' },

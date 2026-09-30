@@ -20,6 +20,22 @@ describe('hub · ações da B08 pela etapa (fase 1E, decisão 13)', () => {
 			}),
 		).toMatchObject({ trocar: 'oculto', cancelar: 'ligado', avisarDesistencia: false })
 	})
+	/** Task 65: o processo encerrado pelo crédito fica no painel, mas não prende a unidade. */
+	it('com o crédito não aprovado, a troca volta; nada do financiamento se oferece', () => {
+		expect(
+			acoesDaNegociacao({
+				...base,
+				etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+				financiamento: { etapa: 'CREDITO_NAO_APROVADO' },
+			}),
+		).toMatchObject({
+			trocar: 'ligado',
+			cancelar: 'ligado',
+			aceitarSimulacao: false,
+			registrarContrato: false,
+			cadastrarSimulacao: false,
+		})
+	})
 	it('em CONTRATO_ASSINADO, só o aviso ao Gerente', () => {
 		expect(acoesDaNegociacao({ ...base, etapa: 'CONTRATO_ASSINADO' })).toMatchObject({
 			trocar: 'oculto',

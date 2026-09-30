@@ -1,4 +1,5 @@
 import {
+	BadgeCheck,
 	Calculator,
 	Check,
 	CircleArrowRight,
@@ -24,6 +25,8 @@ import { type SimulacaoNaLista, Simulacoes } from './Simulacoes'
 
 /** O que o processo admite agora — a API decide, a tela só mostra (ver a spec da C02). */
 export type AcaoDoProcesso =
+	/** A análise de crédito, com os documentos recebidos (task 65). */
+	| 'REGISTRAR_ANALISE_DE_CREDITO'
 	| 'REGISTRAR_CONFORMIDADE'
 	/** Outra inconformidade: cabe mesmo com a correção do corretor aberta, que tira a conformidade. */
 	| 'REGISTRAR_INCONFORMIDADE'
@@ -78,6 +81,8 @@ export interface ProcessoProps {
 	 * ele (negociação encerrada, API de antes da task), o painel não oferece a ação.
 	 */
 	aoAdicionarEtapa?: () => void
+	/** "Registrar análise de crédito" (task 65): abre o diálogo. Só aparece quando a API oferece a ação. */
+	aoRegistrarCredito?: () => void
 }
 
 const pode = (props: ProcessoProps, acao: AcaoDoProcesso) => props.acoes.includes(acao)
@@ -137,6 +142,11 @@ export function Processo(props: ProcessoProps) {
 					<>
 						<Painel titulo="O que fazer agora">
 							<div className="dwhub-acoes-empilhadas">
+								{pode(props, 'REGISTRAR_ANALISE_DE_CREDITO') && props.aoRegistrarCredito ? (
+									<Botao variante="primario" icone={BadgeCheck} aoClicar={props.aoRegistrarCredito}>
+										Registrar análise de crédito
+									</Botao>
+								) : null}
 								{pode(props, 'REGISTRAR_CONFORMIDADE') ? (
 									<Botao variante="primario" icone={Landmark} aoClicar={ir(props.hrefs.retorno)}>
 										Registrar conformidade

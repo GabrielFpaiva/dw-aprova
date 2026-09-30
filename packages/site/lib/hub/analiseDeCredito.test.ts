@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import {
+	avisoDaAnalise,
+	CONDICAO_DO_CREDITO,
+	conferirAnaliseDeCredito,
+	mensagemDoErroDaAnalise,
+	OPCOES_DO_CREDITO,
+	resumoDoCredito,
+} from './analiseDeCredito'
+import { ErroDaApi } from './api'
+
+const API = join(import.meta.dir, '..', '..', '..', 'api', 'src')
+
+describe('análise de crédito (task 65)', () => {
+	/** A regra da tela e a da API são uma só: o teste lê a entidade e o enum da API. */
+	it('o tamanho da condição é o da entidade ProcessoCaixa da API', () => {
+		const fonte = readFileSync(join(API, 'financiamento', 'entities', 'ProcessoCaixa.ts'), 'utf-8')
+		const [, minimo, maximo] = fonte.match(/CONDICAO_DO_CREDITO = \{ minimo: (\d+), maximo: (\d+) \}/) ?? []
+		expect([Number(minimo), Number(maximo)]).toEqual([CONDICAO_DO_CREDITO.minimo, CONDICAO_DO_CREDITO.maximo])
+	})
+
+	it('as opções são os resultados da API, na mesma ordem', () => {
+		const fonte = readFileSync(join(API, 'financiamento', 'enums', 'index.ts'), 'utf-8')
+		const bloco = fonte.match(/export enum ResultadoAnaliseCredito \{([^}]*)\}/)?.[1] ?? ''
+		const daApi = [...bloco.matchAll(/(\w+) = '/g)].map(m => m[1])
+		expect(OPCOES_DO_CREDITO.map(o => o.valor)).toEqual(daApi as never)
+	})
+
+	it('sem resultado não registra', () => {
+		expect(conferirAnaliseDeCredito('', '')).toEqual({ erro: 'Escolha o resultado da análise.' })
+	})
+
+	it('aprovado e recusado vão sem condição, mesmo com o campo preenchido de antes', () => {
+		expect(conferirAnaliseDeCredito('APROVADO_30', 'sobrou')).toEqual({ corpo: { resultado: 'APROVADO_30' } })
+		expect(conferirAnaliseDeCredito('RECUSADO', '')).toEqual({ corpo: { resultado: 'RECUSADO' } })
+	})
+
+	it('condicionado pede a condição, aparada, até o limite contado em pontos de código', () => {
+		expect(conferirAnaliseDeCredito('CONDICIONADO', '  ')).toEqual({ erro: 'Escreva a condição do crédito.' })
+		expect(conferirAnaliseDeCredito('CONDICIONADO', '  Entrada de R$ 20 mil ')).toEqual({
+			corpo: { resultado: 'CONDICIONADO', condicao: 'Entrada de R$ 20 mil' },
+		})
+		expect('corpo' in conferirAnaliseDeCredito('CONDICIONADO', '👍'.repeat(CONDICAO_DO_CREDITO.maximo))).toBe(
+			true,
+		)
+		expect(conferirAnaliseDeCredito('CONDICIONADO', 'x'.repeat(CONDICAO_DO_CREDITO.maximo + 1))).toEqual({
+			erro: `Use até ${CONDICAO_DO_CREDITO.maximo} caracteres (tem ${CONDICAO_DO_CREDITO.maximo + 1}).`,
+		})
+	})
+
+	it('o resumo diz o resultado, a condição, o dia e quem registrou', () => {
+		const em = new Date('2026-09-28T15:00:00-03:00')
+		expect(resumoDoCredito({ resultado: 'APROVADO_25', condicao: null, em, por: 'Rodrigo Caldas' })).toBe(
+			'Aprovado · 25% do imóvel · 28/09 · Rodrigo Caldas',
+		)
+		expect(
+			resumoDoCredito(
+				{ resultado: 'CONDICIONADO', condicao: 'Entrada de R$ 20 mil', em, por: 'Rodrigo' },
+				false,
+			),
+		).toBe('Condicionado · Entrada de R$ 20 mil')
+	})
+
+	it('o aviso diz se o processo segue ou encerrou', () => {
+		expect(avisoDaAnalise('APROVADO_30')).toContain('simulação')
+		expect(avisoDaAnalise('RECUSADO')).toContain('encerrado')
+	})
+
+	it('os erros da API têm texto próprio; o resto é genérico', () => {
+		expect(mensagemDoErroDaAnalise(new ErroDaApi(422, 'TRANSICAO_DE_PROCESSO_INVALIDA'))).toContain(
+			'já foi registrada',
+		)
+		expect(mensagemDoErroDaAnalise(new ErroDaApi(422, 'ANALISE_DE_CREDITO_INVALIDA'))).toContain('condição')
+		expect(mensagemDoErroDaAnalise(new ErroDaApi(500, 'X'))).toContain('Tente de novo')
+	})
+})

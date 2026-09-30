@@ -1,4 +1,5 @@
 import {
+	BadgeCheck,
 	CircleArrowRight,
 	CircleX,
 	Download,
@@ -70,6 +71,11 @@ export interface NegociacaoDoCorretorProps {
 	aoAceitarSimulacao?: () => void
 	/** Abre a C04 do processo, na navbar do corretor. */
 	aoCadastrarSimulacao?: () => void
+	/**
+	 * "Registrar análise de crédito" (task 65): só o Gerente, na D05 em leitura, e só quando a API
+	 * oferece (`acoes` da A06). É a única escrita que a visão dele tem aqui.
+	 */
+	aoRegistrarCredito?: () => void
 	aoMarcarCorrigido?: () => void
 	/** A dica do botão desligado: há pedido antigo esperando o administrador. */
 	dicaDesligado?: string
@@ -210,6 +216,13 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 									aoClicar={props.pdfDaSimulacao.aoBaixar}
 								>
 									Baixar PDF
+								</Botao>
+							</div>
+						) : null}
+						{props.aoRegistrarCredito ? (
+							<div className="dwhub-pendencia" data-continua>
+								<Botao variante="primario" icone={BadgeCheck} aoClicar={props.aoRegistrarCredito}>
+									Registrar análise de crédito
 								</Botao>
 							</div>
 						) : null}
