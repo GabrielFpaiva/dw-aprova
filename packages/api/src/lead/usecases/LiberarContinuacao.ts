@@ -61,14 +61,14 @@ export class LiberarContinuacao extends Handler<
 			 * Carimbar `liberadoPor` no cliente alheio é justamente o rastro que mentiria.
 			 */
 			const lead = await this.leadRepository.findById(input.id, escopoDe(ctx.usuario!), transaction)
+			if (!lead) throw new BaseError<ApplicationErrors>('LEAD_NAO_ENCONTRADO')
 			/**
-			 * O lead da captura (task 60) não tem cliente, e por isso não é de carteira nenhuma: o escopo do
-			 * corretor já não o acha. A conferência fica pelo tipo, e responde o mesmo.
+			 * O lead da captura (task 60) não tem cliente nem jornada: não há bloqueio a desfazer. Desde a task
+			 * 63 ele entra na carteira do responsável que o aceitou, e a resposta é a do lead sem jornada
+			 * (abaixo); a B02 não oferece o botão (`podeLiberar`).
 			 */
-			const clienteId = lead?.clienteId?.value
-			if (!lead || !clienteId) {
-				throw new BaseError<ApplicationErrors>('LEAD_NAO_ENCONTRADO')
-			}
+			const clienteId = lead.clienteId?.value
+			if (!clienteId) throw new BaseError<ApplicationErrors>('NADA_A_LIBERAR')
 
 			/** `autorizar` já garantiu a sessão; o id do autor vem dela, nunca da entrada. */
 			lead.liberar({ motivo: input.motivo, usuarioId: ctx.usuario!.id })

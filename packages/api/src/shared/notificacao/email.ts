@@ -36,6 +36,9 @@ export function caminhoNoHub(alvo: AlvoDaNotificacao, gravado: Papel | 'DONO'): 
 			return gerenteOuCorretor ? `/dwhub/negociacoes/${alvo.entidadeId}` : '/dwhub'
 		case 'cliente':
 			return gerenteOuCorretor ? `/dwhub/clientes/${alvo.entidadeId}` : '/dwhub'
+		// o envio do lead (task 63): o corretor aceita na B02, e o Gerente acompanha na A02 — as duas em /leads
+		case 'lead':
+			return gerenteOuCorretor ? '/dwhub/leads' : '/dwhub'
 		case 'processo_caixa':
 			return papel === Papel.CORRESPONDENTE ? `/dwhub/financiamentos/${alvo.entidadeId}` : '/dwhub'
 		case 'documento':

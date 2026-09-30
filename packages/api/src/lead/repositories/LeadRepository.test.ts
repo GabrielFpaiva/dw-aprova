@@ -181,6 +181,49 @@ describe('LeadRepository', () => {
 			expect((await leads.findById(lead.id.value, { tipo: 'TODOS' }))?.id.value).toBe(lead.id.value)
 		})
 
+		it('com responsável (task 63), entra na carteira dele e só na dele', async () => {
+			const lead = capturado()
+			await leads.capturar(lead)
+			lead.receberResponsavel(CORRETOR_ID)
+			await leads.gravarResponsavel(lead)
+
+			const carteira = { tipo: 'CARTEIRA', corretorId: CORRETOR_ID } as const
+			expect((await leads.findById(lead.id.value, carteira))?.responsavelId?.value).toBe(CORRETOR_ID)
+			expect((await leads.findMany(carteira, PAGINA_INTEIRA)).map(l => l.id.value)).toEqual([lead.id.value])
+			const alheia = { tipo: 'CARTEIRA', corretorId: OUTRO_CORRETOR } as const
+			expect(await leads.findById(lead.id.value, alheia)).toBeNull()
+			expect(await leads.findMany(alheia, PAGINA_INTEIRA)).toEqual([])
+		})
+
+		it('gravar o responsável não mexe no "esperando desde" (updated_at) nem no estado', async () => {
+			const lead = capturado()
+			await leads.capturar(lead)
+			const antes = (
+				await db.execute<{ updated_at: string }>(sql`select updated_at from lead where id = ${lead.id.value}`)
+			).rows[0]?.updated_at
+			lead.receberResponsavel(CORRETOR_ID)
+			await leads.gravarResponsavel(lead)
+
+			const depois = (
+				await db.execute<{ updated_at: string; responsavel_id: string }>(
+					sql`select updated_at, responsavel_id from lead where id = ${lead.id.value}`,
+				)
+			).rows[0]
+			expect(depois?.responsavel_id).toBe(CORRETOR_ID)
+			expect(String(depois?.updated_at)).toBe(String(antes))
+		})
+
+		it('o banco recusa responsável no lead que tem cliente', async () => {
+			const cliente = await clienteSalvo(CPF_A, CORRETOR_ID)
+			const lead = Lead.create({ clienteId: cliente.id.value })
+			await leads.save(lead)
+
+			const erro = await erroDe(
+				db.execute(sql`update lead set responsavel_id = ${CORRETOR_ID} where id = ${lead.id.value}`),
+			)
+			expect(JSON.stringify(erro.cause ?? erro.message)).toContain('lead_responsavel_so_na_captura')
+		})
+
 		it('o banco recusa lead sem cliente e sem contato', async () => {
 			const lead = capturado()
 			await leads.capturar(lead)

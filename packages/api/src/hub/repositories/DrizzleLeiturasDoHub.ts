@@ -972,8 +972,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return doCorretor.visaoGeralDoCorretor(agora, corretorId, dias)
 	}
 
-	async leadsDoCorretor(corretorId: string, estado?: EstadoNaFilaDoCorretor) {
-		return doCorretor.leadsDoCorretor(corretorId, estado)
+	async leadsDoCorretor(agora: Date, corretorId: string, estado?: EstadoNaFilaDoCorretor) {
+		return doCorretor.leadsDoCorretor(agora, corretorId, estado)
 	}
 
 	async carteiraDoCorretor(

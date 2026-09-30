@@ -78,6 +78,19 @@ export const DADOS_POR_ACAO = {
 		jornadaJaLiberada: z.boolean().optional(),
 	}),
 	encerrar_sem_possibilidade: z.object({ estado: z.string() }),
+	/**
+	 * O envio do lead a um corretor, com aceite em 5 minutos (task 63). `corretorNome` é da equipe, para a
+	 * A12 dizer para quem sem outra leitura; `expiraEm` em ISO.
+	 */
+	enviar_lead: z.object({
+		envioId: z.string(),
+		corretorId: z.string(),
+		corretorNome: z.string(),
+		expiraEm: z.string(),
+	}),
+	/** `deId`: o responsável de antes, nulo quando não havia (o lead sem corretor). */
+	aceitar_lead: z.object({ envioId: z.string(), deId: z.string().nullable() }),
+	recusar_lead: z.object({ envioId: z.string() }),
 	// crédito — nunca o CPF; a consulta é achada pela `entidade_id`
 	consultar_credito: z.object({ resultado: z.string(), reusada: z.boolean(), tentativas: z.number() }),
 	/** Sem chamador desde a task 58 (o Serasa saiu do fluxo): o usecase fica, desligado. */
@@ -150,6 +163,8 @@ export const DADOS_POR_ACAO = {
 		negociacoes: z.number(),
 		interesses: z.number(),
 		visitas: z.number(),
+		/** O lead da captura de que a origem era responsável; desde a task 63, os eventos de antes não têm. */
+		leads: z.number().optional(),
 	}),
 	// documento — `retomada` marca o pedido repetido que não mudou estado
 	iniciar_anexo: z.object({ tipo: z.string(), situacao: z.string(), retomada: z.boolean() }),

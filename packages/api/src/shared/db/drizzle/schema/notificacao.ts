@@ -35,6 +35,11 @@ export const tipoNotificacao = pgEnum('tipo_notificacao', [
 	 * (spec `2026-09-24-simulacao-pdf-caixa-design.md`, decisão 10). Desligável como os outros.
 	 */
 	'SIMULACAO_PRONTA',
+	/**
+	 * O Gerente enviou um lead ao corretor, que tem 5 minutos para aceitar (task 63). Desligável como os
+	 * outros.
+	 */
+	'LEAD_ENVIADO',
 ])
 
 /**

@@ -5,7 +5,7 @@ import { db } from '@shared/db/drizzle'
 import { cliente as clienteTable, lead as leadTable } from '@shared/db/drizzle/schema'
 import type { Pagina } from '@shared/objects'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, asc, desc, eq, isNull } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, or } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { LeadRepository } from './LeadRepository'
 
@@ -27,7 +27,18 @@ const toEntity = (row: Row): Lead =>
 		corretorOrigemId: row.corretorOrigemId,
 		nome: row.nome,
 		telefone: row.telefone,
+		responsavelId: row.responsavelId,
 	})
+
+/**
+ * A carteira do lead: a do cliente dele e, no lead da captura (sem cliente), a do responsável que aceitou o
+ * envio (task 63). O join com o cliente é `left` por causa do segundo.
+ */
+const naCarteira = (corretorId: string) =>
+	or(
+		eq(clienteTable.corretorId, corretorId),
+		and(isNull(leadTable.clienteId), eq(leadTable.responsavelId, corretorId)),
+	)
 
 /**
  * O que nasce com o lead e não muda (task 60): entra no insert e nunca no `set` do `save`. Ninguém muda a
@@ -81,8 +92,8 @@ export class DrizzleLeadRepository extends LeadRepository {
 		const [row] = await conn
 			.select({ lead: leadTable })
 			.from(leadTable)
-			.innerJoin(clienteTable, eq(clienteTable.id, leadTable.clienteId))
-			.where(and(eq(leadTable.id, id), eq(clienteTable.corretorId, escopo.corretorId)))
+			.leftJoin(clienteTable, eq(clienteTable.id, leadTable.clienteId))
+			.where(and(eq(leadTable.id, id), naCarteira(escopo.corretorId)))
 			.limit(1)
 			.for('update', { of: leadTable })
 
@@ -129,12 +140,12 @@ export class DrizzleLeadRepository extends LeadRepository {
 			return rows.map(toEntity)
 		}
 
-		/** O escopo do lead é o do cliente dele: o filtro vem do join, não de coluna própria. */
+		/** O escopo do lead é o do cliente dele (ou o responsável, na captura): o filtro vem do join. */
 		const rows = await conn
 			.select({ lead: leadTable })
 			.from(leadTable)
-			.innerJoin(clienteTable, eq(clienteTable.id, leadTable.clienteId))
-			.where(eq(clienteTable.corretorId, escopo.corretorId))
+			.leftJoin(clienteTable, eq(clienteTable.id, leadTable.clienteId))
+			.where(naCarteira(escopo.corretorId))
 			.orderBy(desc(leadTable.createdAt), asc(leadTable.id))
 			.limit(pagina.limite)
 			.offset(pagina.offset)
@@ -161,6 +172,13 @@ export class DrizzleLeadRepository extends LeadRepository {
 			.insert(leadTable)
 			.values({ ...nascimento(entity), ...valores })
 			.onConflictDoUpdate({ target: leadTable.id, set: valores })
+	}
+
+	async gravarResponsavel(entity: Lead, tx?: Transaction): Promise<void> {
+		await (tx ?? db)
+			.update(leadTable)
+			.set({ responsavelId: entity.responsavelId?.value ?? null })
+			.where(eq(leadTable.id, entity.id.value))
 	}
 
 	/**

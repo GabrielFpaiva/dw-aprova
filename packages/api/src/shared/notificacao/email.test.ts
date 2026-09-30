@@ -35,6 +35,10 @@ describe('o link do e-mail de notificação', () => {
 		expect(caminhoNoHub(alvo('processo_caixa'), Papel.CORRESPONDENTE)).toBe(`/dwhub/financiamentos/${ID}`)
 		expect(caminhoNoHub(alvo('documento'), Papel.CORRESPONDENTE)).toBe(`/dwhub/documentos/${ID}`)
 		expect(caminhoNoHub(alvo('documento'), Papel.CORRETOR)).toBe(`/dwhub/clientes/${CLIENTE}/documentos`)
+		// task 63: o envio do lead leva o corretor à B02 e o Gerente à A02, as duas em /dwhub/leads
+		expect(caminhoNoHub(alvo('lead'), Papel.CORRETOR)).toBe('/dwhub/leads')
+		expect(caminhoNoHub(alvo('lead'), Papel.GERENTE)).toBe('/dwhub/leads')
+		expect(caminhoNoHub(alvo('lead'), Papel.CORRESPONDENTE)).toBe('/dwhub')
 	})
 
 	it('vai ao início do Hub quando a tela da entidade não é do papel, ou não existe', () => {
@@ -119,6 +123,8 @@ describe('o link do e-mail bate com as rotas do site', () => {
 		'interesse',
 		'solicitacao',
 		'jornada',
+		// o envio do lead ao corretor (task 63)
+		'lead',
 		'entidade_nova',
 	]
 

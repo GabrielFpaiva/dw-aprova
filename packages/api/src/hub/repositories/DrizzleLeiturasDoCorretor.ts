@@ -10,6 +10,7 @@ import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
 import { rotuloDocumento } from '@shared/notificacao/textos'
 import { type SQL, sql } from 'drizzle-orm'
 import { simulacoesDoProcesso } from './DrizzleLeiturasDoCorrespondente'
+import { envioAguardando, LEAD_NA_FILA_DO_GERENTE } from './envioDoLead'
 import {
 	ABAS_DA_CARTEIRA_DO_CORRETOR,
 	type AbaDaCarteiraDoCorretor,
@@ -368,30 +369,37 @@ function podeLiberar(estado: EstadoNaFilaDoCorretor, jornada: string | null): bo
  * existe em cada estado depois que uma delas é aberta.
  */
 export async function leadsDoCorretor(
+	agora: Date,
 	corretorId: string,
 	estado?: EstadoNaFilaDoCorretor,
 ): Promise<LeadsDoCorretorLidos> {
+	/**
+	 * A carteira do lead: a do cliente e, no lead da captura (sem cliente), a do responsável que aceitou o
+	 * envio (task 63). Por isso o join com o cliente é `left`.
+	 */
 	const naFila = sql`
-		c.corretor_id = ${corretorId}
+		coalesce(c.corretor_id, l.responsavel_id) = ${corretorId}
 		and l.estado = any(${sql.raw(`array[${ESTADOS_DA_FILA_DO_CORRETOR.map(e => `'${e}'`).join(',')}]`)})
 		and not ${NEGOCIACAO_VIVA_DO_LEAD}
 	`
 
 	const { rows } = await db.execute<{
 		id: string
-		cliente_id: string
+		cliente_id: string | null
 		cliente: string | null
 		cpf: string | null
+		telefone: string | null
 		esperando_desde_em: string
 		estado: EstadoNaFilaDoCorretor
 		origem: string | null
 		observacao: string | null
 		jornada: string | null
 	}>(sql`
-		select l.id, l.cliente_id, c.nome as cliente, c.cpf, l.updated_at as esperando_desde_em, l.estado,
-			l.origem, l.observacao, j.estado as jornada
+		select l.id, l.cliente_id, coalesce(c.nome, l.nome) as cliente, c.cpf,
+			case when l.cliente_id is null then l.telefone end as telefone,
+			l.updated_at as esperando_desde_em, l.estado, l.origem, l.observacao, j.estado as jornada
 		from lead l
-			join cliente c on c.id = l.cliente_id
+			left join cliente c on c.id = l.cliente_id
 			left join jornada j on j.cliente_id = l.cliente_id
 		where ${naFila} ${estado ? sql`and l.estado = ${estado}` : sql``}
 		order by l.updated_at asc
@@ -399,9 +407,32 @@ export async function leadsDoCorretor(
 
 	const { rows: totais } = await db.execute<{ estado: EstadoNaFilaDoCorretor; quantos: number }>(sql`
 		select l.estado, count(*)::int as quantos
-		from lead l join cliente c on c.id = l.cliente_id
+		from lead l left join cliente c on c.id = l.cliente_id
 		where ${naFila}
 		group by l.estado
+	`)
+
+	/**
+	 * Os envios do Gerente esperando o aceite dele (task 63): sem resposta, antes do prazo pelo relógio desta
+	 * leitura, e com o lead ainda na fila do Gerente — a régua do `AceitarLead`, para a tela não oferecer um
+	 * "Aceitar" que responde 409.
+	 */
+	const { rows: enviados } = await db.execute<{
+		envio_id: string
+		lead_id: string
+		cliente: string | null
+		origem: string | null
+		enviado_por: string
+		expira_em: string
+	}>(sql`
+		select e.id as envio_id, l.id as lead_id, coalesce(c.nome, l.nome) as cliente, l.origem,
+			g.nome as enviado_por, e.expira_em
+		from envio_de_lead e
+			join lead l on l.id = e.lead_id
+			left join cliente c on c.id = l.cliente_id
+			join usuario g on g.id = e.enviado_por
+		where e.corretor_id = ${corretorId} and ${envioAguardando(agora)} and ${LEAD_NA_FILA_DO_GERENTE}
+		order by e.expira_em asc, e.id asc
 	`)
 
 	const contagem = Object.fromEntries(ESTADOS_DA_FILA_DO_CORRETOR.map(e => [e, 0])) as Record<
@@ -420,7 +451,8 @@ export async function leadsDoCorretor(
 			id: linha.id,
 			clienteId: linha.cliente_id,
 			cliente: linha.cliente ?? 'Cliente sem nome',
-			cpf: mascararCpf(linha.cpf ?? ''),
+			cpf: linha.cpf ? mascararCpf(linha.cpf) : null,
+			telefone: linha.telefone,
 			// o "Crédito reprovado na consulta" saiu com o Serasa (task 58); o campo fica pelo contrato
 			motivoDoBloqueio: null,
 			esperandoDesdeEm: data(linha.esperando_desde_em) as Date,
@@ -429,6 +461,14 @@ export async function leadsDoCorretor(
 			observacao: linha.observacao,
 			podeLiberar: podeLiberar(linha.estado, linha.jornada),
 			proximoContato: PROXIMO_CONTATO[linha.estado],
+		})),
+		enviados: enviados.map(e => ({
+			envioId: e.envio_id,
+			leadId: e.lead_id,
+			cliente: e.cliente ?? 'Cliente sem nome',
+			origem: e.origem,
+			enviadoPor: e.enviado_por,
+			expiraEm: data(e.expira_em) as Date,
 		})),
 	}
 }

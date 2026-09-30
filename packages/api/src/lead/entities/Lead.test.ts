@@ -298,4 +298,34 @@ describe('Lead', () => {
 			expect(lead.corretorOrigemId?.value).toBe(CORRETOR_ID)
 		})
 	})
+
+	describe('responsável da captura (task 63)', () => {
+		it('o lead da captura nasce sem responsável e o recebe no aceite', () => {
+			const lead = Lead.capturar({ nome: 'Ana', telefone: '83999998888' })
+			expect(lead.responsavelId).toBeNull()
+			lead.receberResponsavel(CORRETOR_ID)
+			expect(lead.responsavelId?.value).toBe(CORRETOR_ID)
+		})
+
+		it('o lead com cliente não tem responsável próprio: o dele é o do cliente', () => {
+			expect(() => novoLead().receberResponsavel(CORRETOR_ID)).toThrow(
+				expect.objectContaining({ code: 'RESPONSAVEL_E_DO_CLIENTE' }),
+			)
+		})
+
+		it('restaura o responsável gravado', () => {
+			const lead = Lead.restore({
+				id: '7e6d5c4b-3a29-4817-9f6e-5d4c3b2a1908',
+				clienteId: null,
+				estado: EstadoLead.NOVO,
+				motivoLiberacao: null,
+				liberadoPor: null,
+				liberadoEm: null,
+				nome: 'Ana',
+				telefone: '83999998888',
+				responsavelId: CORRETOR_ID,
+			})
+			expect(lead.responsavelId?.value).toBe(CORRETOR_ID)
+		})
+	})
 })

@@ -1,7 +1,7 @@
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { Relogio } from '@hub/objects'
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
-import { ESTADOS_DA_FILA, LeiturasDoHub } from '@hub/repositories'
+import { ESTADOS_DA_FILA, LeiturasDoHub, SITUACOES_DO_ENVIO_NA_FILA } from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
@@ -41,19 +41,29 @@ export const LeadsDoGerenteOutputSchema = z.object({
 			/** Mascarado; nulo no lead da captura. */
 			cpf: z.string().nullable(),
 			corretor: z.string().nullable(),
+			/** O id do responsável (task 63): a escolha do "Enviar" não o oferece. */
+			corretorId: z.string().nullable(),
 			motivoDoBloqueio: z.null(),
 			esperandoDesdeEm: z.date(),
 			estado: z.enum(ESTADOS_DA_FILA),
 			vencendoOPrazo: z.boolean(),
 			origem: z.string().nullable(),
+			/** O último envio ao corretor que não foi aceito (task 63), pelo relógio da leitura. */
+			envio: z
+				.object({ situacao: z.enum(SITUACOES_DO_ENVIO_NA_FILA), corretor: z.string(), expiraEm: z.date() })
+				.nullable(),
+			/** Sem envio aguardando: a A02 oferece "Enviar"/"Redistribuir". */
+			podeEnviar: z.boolean(),
 		}),
 	),
+	/** Os corretores ativos, para a busca do "Enviar lead" (task 63). O CRECI entra com a task 64. */
+	paraEnviar: z.array(z.object({ id: z.string(), nome: z.string(), email: z.string() })),
 })
 
 /**
  * A02 · Leads para recuperar, na visão do Gerente (task 53): a fila de leads da imobiliária inteira, com
- * os vencendo o prazo de contato no topo. Só leitura — o Gerente vê e não opera (decisão 11); quem
- * registra contato e libera é o corretor, na B02.
+ * os vencendo o prazo de contato no topo. Quem registra contato e libera é o corretor, na B02; o Gerente
+ * envia o lead a um corretor (task 63, `EnviarLead`), e a linha diz como está o envio.
  */
 @injectable()
 export class LeadsDoGerente extends Handler<

@@ -1,4 +1,6 @@
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
+import { Relogio } from '@hub/objects'
+// biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { ESTADOS_DA_FILA_DO_CORRETOR, LeiturasDoHub } from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -20,9 +22,13 @@ export const LeadsDoCorretorOutputSchema = z.object({
 	leads: z.array(
 		z.object({
 			id: z.string(),
-			clienteId: z.string(),
+			/** Nulo no lead da captura de que ele é responsável (task 63): não há cliente para abrir. */
+			clienteId: z.string().nullable(),
 			cliente: z.string(),
-			cpf: z.string(),
+			/** Mascarado; nulo no lead da captura. */
+			cpf: z.string().nullable(),
+			/** O WhatsApp do lead da captura, para o contato; nulo no lead com cliente. */
+			telefone: z.string().nullable(),
 			motivoDoBloqueio: z.string().nullable(),
 			esperandoDesdeEm: z.date(),
 			estado: z.enum(ESTADOS_DA_FILA_DO_CORRETOR),
@@ -32,11 +38,23 @@ export const LeadsDoCorretorOutputSchema = z.object({
 			proximoContato: z.enum(ESTADOS_DA_FILA_DO_CORRETOR).nullable(),
 		}),
 	),
+	/** Os envios do Gerente esperando o aceite dele (task 63), o que vence primeiro no topo. */
+	enviados: z.array(
+		z.object({
+			envioId: z.string(),
+			leadId: z.string(),
+			cliente: z.string(),
+			origem: z.string().nullable(),
+			enviadoPor: z.string(),
+			expiraEm: z.date(),
+		}),
+	),
 })
 
 /**
  * B02 · Corretor — meus leads: a fila da carteira dele. É a A02 sem os indicadores da operação
- * inteira e com a aba `SEM_POSSIBILIDADE`, que o corretor usa para reabrir o que ele encerrou.
+ * inteira e com a aba `SEM_POSSIBILIDADE`, que o corretor usa para reabrir o que ele encerrou. Desde a
+ * task 63 traz também os envios do Gerente que esperam o aceite dele.
  */
 @injectable()
 export class LeadsDoCorretor extends Handler<
@@ -49,11 +67,14 @@ export class LeadsDoCorretor extends Handler<
 	readonly inputSchema = LeadsDoCorretorInputSchema
 	readonly outputSchema = LeadsDoCorretorOutputSchema
 
-	constructor(private readonly leituras: LeiturasDoHub) {
+	constructor(
+		private readonly leituras: LeiturasDoHub,
+		private readonly relogio: Relogio,
+	) {
 		super()
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		return this.leituras.leadsDoCorretor(ctx.usuario!.id, input.estado)
+		return this.leituras.leadsDoCorretor(this.relogio.agora(), ctx.usuario!.id, input.estado)
 	}
 }

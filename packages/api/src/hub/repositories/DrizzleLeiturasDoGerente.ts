@@ -1,8 +1,8 @@
 import { mascararCpf, mesCivil } from '@hub/objects'
 import { prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
-import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
 import { type SQL, sql } from 'drizzle-orm'
+import { LEAD_NA_FILA_DO_GERENTE, situacaoDoEnvio } from './envioDoLead'
 import {
 	ESTADOS_DA_FILA,
 	type EstadoNaFila,
@@ -19,13 +19,6 @@ const DIA_MS = 24 * 60 * 60 * 1000
 const SEMANA_MS = 7 * DIA_MS
 /** O corte das listas do Hub; a paginação é a task 42. A prioridade vem antes, e cabe sempre. */
 const LINHAS_DA_FILA = 50
-
-/** `('A', 'B')` com os valores como parâmetros. */
-const umaLista = (valores: readonly string[]) =>
-	sql`(${sql.join(
-		valores.map(v => sql`${v}`),
-		sql`, `,
-	)})`
 
 /**
  * A busca da fila: trecho do nome, sem diferença de maiúsculas, ou dígitos do CPF (três ou mais) —
@@ -64,12 +57,10 @@ export async function leadsDoGerente(
 	const semana = new Date(agora.getTime() - SEMANA_MS).toISOString()
 	const mes = mesCivil(agora)
 
-	const doCorretor = filtro.corretorId ? sql`and c.corretor_id = ${filtro.corretorId}` : sql``
-	const semNegociacaoViva = sql`not exists (
-		select 1 from negociacao n
-		where n.cliente_id = l.cliente_id and n.etapa not in ${umaLista(ETAPAS_ENCERRADAS)}
-	)`
-	const naFila = sql`l.estado in ${umaLista(ESTADOS_DA_FILA)} and ${semNegociacaoViva} ${doCorretor}`
+	/** O responsável: o do cliente, ou o do lead da captura que aceitaram (task 63). */
+	const responsavel = sql`coalesce(c.corretor_id, l.responsavel_id)`
+	const doCorretor = filtro.corretorId ? sql`and ${responsavel} = ${filtro.corretorId}` : sql``
+	const naFila = sql`${LEAD_NA_FILA_DO_GERENTE} ${doCorretor}`
 	const vencendo = sql`(l.estado = 'CONTATO_PENDENTE' and l.updated_at < ${vencido}::timestamptz)`
 
 	const { rows } = await db.execute<{
@@ -78,17 +69,30 @@ export async function leadsDoGerente(
 		cliente: string | null
 		cpf: string | null
 		corretor: string | null
+		corretor_id: string | null
 		esperando_desde_em: string
 		estado: EstadoNaFila
 		vencendo: boolean
 		origem: string | null
+		envio_situacao: 'AGUARDANDO' | 'ACEITO' | 'RECUSADO' | 'EXPIRADO' | null
+		envio_corretor: string | null
+		envio_expira_em: string | null
 	}>(sql`
-		select l.id, l.cliente_id, coalesce(c.nome, l.nome) as cliente, c.cpf, u.nome as corretor, l.origem,
-			l.updated_at as esperando_desde_em, l.estado, ${vencendo} as vencendo
+		select l.id, l.cliente_id, coalesce(c.nome, l.nome) as cliente, c.cpf, u.nome as corretor, u.id as corretor_id, l.origem,
+			l.updated_at as esperando_desde_em, l.estado, ${vencendo} as vencendo,
+			envio.situacao as envio_situacao, envio.corretor as envio_corretor, envio.expira_em as envio_expira_em
 		from lead l
 			-- left: o lead da captura (task 60) chega antes do CPF, sem cliente
 			left join cliente c on c.id = l.cliente_id
-			left join usuario u on u.id = c.corretor_id
+			left join usuario u on u.id = ${responsavel}
+			-- o último envio ao corretor (task 63), com a situação pelo relógio desta leitura
+			left join lateral (
+				select ${situacaoDoEnvio(agora)} as situacao, ue.nome as corretor, e.expira_em
+				from envio_de_lead e join usuario ue on ue.id = e.corretor_id
+				where e.lead_id = l.id
+				order by e.enviada_em desc, e.id desc
+				limit 1
+			) envio on true
 		where ${naFila}
 			${filtro.estado ? sql`and l.estado = ${filtro.estado}` : sql``}
 			${filtroDaBusca(filtro.busca)}
@@ -126,9 +130,16 @@ export async function leadsDoGerente(
 		from usuario u
 		where u.papel = 'CORRETOR'
 			and (u.ativo or exists (
-				select 1 from lead l join cliente c on c.id = l.cliente_id
-				where c.corretor_id = u.id and l.estado in ${umaLista(ESTADOS_DA_FILA)} and ${semNegociacaoViva}
+				select 1 from lead l left join cliente c on c.id = l.cliente_id
+				where ${responsavel} = u.id and ${LEAD_NA_FILA_DO_GERENTE}
 			))
+		order by u.nome, u.id
+	`)
+
+	/** Para quem o Gerente envia (task 63): só corretor ativo, o que o `EnviarLead` aceita. */
+	const { rows: paraEnviar } = await db.execute<{ id: string; nome: string; email: string }>(sql`
+		select u.id, u.nome, u.email from usuario u
+		where u.papel = 'CORRETOR' and u.ativo
 		order by u.nome, u.id
 	`)
 
@@ -155,12 +166,23 @@ export async function leadsDoGerente(
 			cliente: l.cliente ?? 'Cliente sem nome',
 			cpf: l.cpf ? mascararCpf(l.cpf) : null,
 			corretor: l.corretor,
+			corretorId: l.corretor_id,
 			motivoDoBloqueio: null,
 			esperandoDesdeEm: new Date(l.esperando_desde_em),
 			estado: l.estado,
 			vencendoOPrazo: Boolean(l.vencendo),
 			origem: l.origem,
+			envio:
+				l.envio_situacao && l.envio_situacao !== 'ACEITO' && l.envio_corretor && l.envio_expira_em
+					? {
+							situacao: l.envio_situacao,
+							corretor: l.envio_corretor,
+							expiraEm: new Date(l.envio_expira_em),
+						}
+					: null,
+			podeEnviar: l.envio_situacao !== 'AGUARDANDO',
 		})),
+		paraEnviar: paraEnviar.map(c => ({ id: c.id, nome: c.nome, email: c.email })),
 	}
 }
 

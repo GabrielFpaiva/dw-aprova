@@ -69,6 +69,17 @@ export function diaEMes(instante: Date): string {
 	return DIA_E_MES.format(instante)
 }
 
+const HORA = new Intl.DateTimeFormat('pt-BR', {
+	hour: '2-digit',
+	minute: '2-digit',
+	timeZone: 'America/Fortaleza',
+})
+
+/** "14:05", no fuso da DW: o prazo do aceite do lead (task 63). */
+export function hora(instante: Date): string {
+	return HORA.format(instante)
+}
+
 /** O separador da `G02`: `Jéssica Oliveira · Parque das Águas · T4 · 903`. */
 export function juntar(...partes: (string | null)[]): string {
 	return partes.filter((parte): parte is string => Boolean(parte)).join(' · ')

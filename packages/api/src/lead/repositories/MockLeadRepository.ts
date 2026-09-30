@@ -27,10 +27,14 @@ export class MockLeadRepository extends LeadRepository {
 		if (!lead) return null
 
 		if (escopo.tipo === 'TODOS') return lead
-		/** O lead da captura não tem cliente, e por isso não é de carteira nenhuma. */
-		if (!lead.clienteId) return null
+		return (await this.naCarteira(lead, escopo)) ? lead : null
+	}
+
+	/** O lead da captura (sem cliente) é da carteira do responsável que aceitou o envio (task 63). */
+	private async naCarteira(lead: Lead, escopo: EscopoDeClientes): Promise<boolean> {
+		if (!lead.clienteId) return alcanca(escopo, lead.responsavelId?.value ?? null)
 		const cliente = await this.clienteRepository.findById(lead.clienteId.value)
-		return alcanca(escopo, cliente?.corretorId?.value ?? null) ? lead : null
+		return alcanca(escopo, cliente?.corretorId?.value ?? null)
 	}
 
 	async findByIdNoEscopo(id: string): Promise<Lead | null> {
@@ -59,15 +63,18 @@ export class MockLeadRepository extends LeadRepository {
 				continue
 			}
 
-			if (!lead.clienteId) continue
-			const cliente = await this.clienteRepository.findById(lead.clienteId.value)
-			if (cliente?.corretorId?.value === escopo.corretorId) noEscopo.push(lead)
+			if (await this.naCarteira(lead, escopo)) noEscopo.push(lead)
 		}
 
 		return noEscopo.slice(pagina.offset, pagina.offset + pagina.limite)
 	}
 
 	async save(lead: Lead): Promise<void> {
+		this.registros.set(lead.id.value, lead)
+	}
+
+	/** O mock guarda a própria entidade: o responsável já está nela. */
+	async gravarResponsavel(lead: Lead): Promise<void> {
 		this.registros.set(lead.id.value, lead)
 	}
 
