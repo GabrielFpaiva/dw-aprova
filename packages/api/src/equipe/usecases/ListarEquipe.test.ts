@@ -12,7 +12,7 @@ import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { TABELAS, TestBed } from '@test/support'
+import { DADOS_DE_CORRETOR, dadosDeCorretor, TABELAS, TestBed } from '@test/support'
 
 const como = (papel: Papel): { usuario: AuthenticatedUser } => ({
 	usuario: { id: randomUUID(), email: 'quem@dwimoveisjp.com.br', papel },
@@ -55,6 +55,27 @@ describe('ListarEquipe', () => {
 		expect(equipe).toHaveLength(1)
 		expect(equipe[0]?.papel).toBe(Papel.CORRETOR)
 		expect(equipe[0]?.codigoCorretor).toBe(corretor.codigoCorretor?.value ?? null)
+	})
+
+	it('lista o CRECI e o WhatsApp do corretor, e nulos para quem não os tem', async () => {
+		await usuarios.insert(
+			Usuario.create({
+				id: randomUUID(),
+				nome: 'Pessoa a',
+				email: 'a@dwimoveisjp.com.br',
+				papel: Papel.CORRETOR,
+				dadosDoCorretor: dadosDeCorretor(),
+			}),
+		)
+		await criar(Papel.CORRESPONDENTE, 'b')
+
+		const { equipe } = await listar.execute({}, como(Papel.GERENTE))
+
+		expect(equipe.map(p => [p.creci, p.whatsapp])).toEqual([
+			[DADOS_DE_CORRETOR.creci, DADOS_DE_CORRETOR.whatsapp],
+			[null, null],
+		])
+		expect(equipe[0]).not.toHaveProperty('cpf')
 	})
 
 	it('a carga listada é a contagem real de processos abertos', async () => {

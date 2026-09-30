@@ -15,6 +15,12 @@ export const MembroDaEquipeSchema = z.object({
 	email: z.string(),
 	papel: z.enum(PAPEIS_INTERNOS),
 	codigoCorretor: z.string().nullable(),
+	/**
+	 * Do convite de corretor (task 64); nulos para os outros papéis e para o corretor de antes da
+	 * 0051. O CPF não sai na lista: ninguém o lê por aqui.
+	 */
+	creci: z.string().nullable(),
+	whatsapp: z.string().nullable(),
 	ativo: z.boolean(),
 	disponivel: z.boolean(),
 	/** Processos abertos. Zero para quem não é correspondente — ver a nota abaixo. */
@@ -70,6 +76,8 @@ export class ListarEquipe extends Handler<typeof ListarEquipeInputSchema, typeof
 				email: pessoa.email,
 				papel: pessoa.papel as PapelInterno,
 				codigoCorretor: pessoa.codigoCorretor?.value ?? null,
+				creci: pessoa.dadosDoCorretor?.creci ?? null,
+				whatsapp: pessoa.dadosDoCorretor?.whatsapp ?? null,
 				ativo: pessoa.ativo,
 				disponivel: pessoa.disponivel,
 				/** Zero, e não nulo: a tela mostra um número, e nulo viraria um traço a explicar. */

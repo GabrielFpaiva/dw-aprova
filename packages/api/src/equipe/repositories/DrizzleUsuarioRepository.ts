@@ -1,4 +1,5 @@
 import { Usuario } from '@equipe/entities'
+import { dadosDoCorretorDaLinha, linhaDosDadosDoCorretor } from '@equipe/objects'
 import { GERENTE_NO_BANCO, PAPEIS_INTERNOS_NO_BANCO, Papel, papelVigente } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import { usuario as usuarioTable } from '@shared/db/drizzle/schema'
@@ -20,6 +21,7 @@ const toEntity = (row: Row): Usuario =>
 		codigoCorretor: row.codigoCorretor,
 		ativo: row.ativo,
 		disponivel: row.disponivel,
+		dadosDoCorretor: dadosDoCorretorDaLinha(row),
 	})
 
 @injectable()
@@ -122,6 +124,7 @@ export class DrizzleUsuarioRepository extends UsuarioRepository {
 			codigoCorretor: entity.codigoCorretor?.value ?? null,
 			ativo: entity.ativo,
 			disponivel: entity.disponivel,
+			...linhaDosDadosDoCorretor(entity.dadosDoCorretor),
 		})
 	}
 

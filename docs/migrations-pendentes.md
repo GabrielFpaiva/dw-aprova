@@ -22,6 +22,7 @@ quando precisar.
 | `0047_bucket_das_fotos_do_empreendimento` | 74 | cria o bucket **público** `empreendimentos` em `storage.buckets` (PNG e JPEG, limite da G05); sem mudança de tabela. Depois de aplicar, conferir `select id, public, file_size_limit, allowed_mime_types from storage.buckets where id = 'empreendimentos'`. A API do lote depende dele: sem o bucket, o envio de foto do Hub falha e o Salvar do limite na G05 dá 503 `BUCKET_DE_FOTOS_NAO_ENCONTRADO`. **Pode ir antes do merge do lote na `main`**: não depende de código nenhum (a API de hoje não o lê) e é idempotente (`ON CONFLICT DO UPDATE`); basta rodar o SQL do arquivo à mão pelo pooler, com o ok do Gabriel. O `migrate` do fim do lote o roda de novo sem efeito (só realinha o limite ao da G05 daquele momento) e é aí que ele entra no journal | 48 | pendente (pode ir já, à mão; ver a coluna ao lado) |
 | `0048_dono_vira_gerente` | 59 / #180 | `DONO` vira `GERENTE` em `usuario.papel`, `convite.papel` e `auth.users.raw_app_meta_data.papel` (só dados) | 49 | pendente (fim do lote) — ⚠️ aplicar e mesclar a integração **em seguida** (ver abaixo) |
 | `0049_anotacao_da_negociacao` | 67 / #179 | tabela `anotacao_da_negociacao` (etapas personalizadas), com FK para `negociacao` e `usuario`, índice `(negociacao_id, em)` e dois `CHECK`s. A API do lote lê a tabela na B08, na A06 e na C02: sem ela, as três dão 500 | 50 | pendente (fim do lote, **antes** de a API do lote subir). Vai na ordem, com o `migrate`: o `CREATE TABLE` não é idempotente, então aplicá-la à mão fora da ordem faria o `migrate` do fim do lote falhar nela |
+| `0051_dados_do_corretor_no_convite` | 64 | `creci`, `whatsapp` e `cpf` anuláveis em `convite` e `usuario`, com `CHECK`s (os três juntos, só dígitos, e no convite só de corretor). A API do lote lê e grava as colunas em todo acesso aos dois pelos repositórios: sem elas, a equipe, o convite, a carteira e o rodízio dão 500 | 52 | pendente (fim do lote, na ordem, **antes** de a API do lote subir). Os `ADD CONSTRAINT` não são idempotentes: não aplicar à mão fora da ordem |
 
 **A 0048 e o deploy.** A migration vai com o lote, e o lote vai antes do merge na `main`
 (`drizzle-kit migrate` aplica em sequência: não dá para deixar a 0048 para depois das seguintes).
@@ -53,4 +54,7 @@ descartaria o campo calada (review do Codex na #174).
 
 - #175 · task 57 · a A14 pede o estado civil e o cabeçalho do cliente o mostra. Rebasear na `main`
   depois do lote e mesclar.
+- Task 64 · branch `feat/convite-com-creci-no-hub` · a D03 pede CRECI, WhatsApp e CPF no convite de
+  corretor. Mesclar **logo** depois do Render: com a API do lote e o site de antes, convidar corretor
+  falha com 422 (mensagem genérica na D03).
 

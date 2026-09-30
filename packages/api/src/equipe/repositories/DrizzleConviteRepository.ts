@@ -1,4 +1,5 @@
 import { Convite } from '@equipe/entities'
+import { dadosDoCorretorDaLinha, linhaDosDadosDoCorretor } from '@equipe/objects'
 import { type Papel, papelVigente } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import { convite as conviteTable } from '@shared/db/drizzle/schema'
@@ -20,6 +21,7 @@ const toEntity = (row: Row): Convite =>
 		expiraEm: row.expiraEm,
 		aceitoEm: row.aceitoEm,
 		criadoPor: row.criadoPor,
+		dadosDoCorretor: dadosDoCorretorDaLinha(row),
 	})
 
 @injectable()
@@ -67,12 +69,13 @@ export class DrizzleConviteRepository extends ConviteRepository {
 			expiraEm: entity.expiraEm,
 			aceitoEm: entity.aceitoEm,
 			criadoPor: entity.criadoPor.value,
+			...linhaDosDadosDoCorretor(entity.dadosDoCorretor),
 		})
 	}
 
 	/**
-	 * Depois de emitido, mudam só o aceite e — no reenvio — o hash e o prazo. Nome e papel
-	 * são a decisão de quem convidou, e regravá-los aqui permitiria adulterar o convite
+	 * Depois de emitido, mudam só o aceite e — no reenvio — o hash e o prazo. Nome, papel e os
+	 * dados do corretor são a decisão de quem convidou, e regravá-los aqui permitiria adulterar o convite
 	 * depois de enviado — trocar o papel de um link que já está na caixa de entrada de alguém.
 	 */
 	async save(entity: Convite, tx?: Transaction): Promise<void> {

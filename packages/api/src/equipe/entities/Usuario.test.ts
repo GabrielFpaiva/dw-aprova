@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { DadosDoCorretor } from '@equipe/objects'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
@@ -93,6 +94,36 @@ describe('Usuario', () => {
 		antiga.trocarPapel(Papel.CORRETOR)
 		antiga.reativar()
 		expect(antiga.ativo).toBe(true)
+	})
+
+	it('o corretor nasce com o CRECI, o WhatsApp e o CPF do convite', () => {
+		const dados = new DadosDoCorretor({ creci: '12345-F', whatsapp: '83999124477', cpf: '52998224725' })
+
+		const corretor = Usuario.create({
+			id: ID,
+			nome: 'Fulano',
+			email: 'fulano@dwimoveisjp.com.br',
+			papel: Papel.CORRETOR,
+			dadosDoCorretor: dados,
+		})
+
+		expect(corretor.dadosDoCorretor?.equals(dados)).toBe(true)
+	})
+
+	/** Corretor de antes da 0051 e quem vira corretor pela troca de papel ficam sem os dados. */
+	it('sem os dados, o usuário nasce e volta do banco com eles nulos', () => {
+		expect(novo(Papel.CORRETOR).dadosDoCorretor).toBeNull()
+		expect(
+			Usuario.restore({
+				id: ID,
+				nome: 'Fulano',
+				email: 'fulano@dwimoveisjp.com.br',
+				papel: Papel.CORRETOR,
+				codigoCorretor: null,
+				ativo: true,
+				disponivel: true,
+			}).dadosDoCorretor,
+		).toBeNull()
 	})
 
 	it('restore revalida o que vem do banco em vez de confiar na linha', async () => {

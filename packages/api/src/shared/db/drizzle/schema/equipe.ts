@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
-import { char, index, pgTable, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
+import { char, check, index, pgTable, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
+import { checksDosDadosDoCorretor, colunasDosDadosDoCorretor } from './dadosDoCorretor'
 import { usuario } from './usuario'
 
 /**
@@ -19,6 +20,10 @@ import { usuario } from './usuario'
  * `enableRLS()` sem policy pelo mesmo motivo de `usuario`: fecha a tabela para a Data API do
  * Supabase, que expõe o schema `public` para a chave `anon` que vai no front. Aqui isso
  * importa mais que na maioria — a tabela guarda o que decide quem entra na equipe.
+ *
+ * `creci`, `whatsapp` e `cpf` (task 64, migration 0051) só no convite de corretor, e juntos. O
+ * banco não os exige do corretor: o convite pendente de antes da 0051 não os tem e precisa
+ * continuar reenviável e aceitável. Quem exige no convite novo é o `Convite.create`.
  */
 export const convite = pgTable(
 	'convite',
@@ -33,11 +38,14 @@ export const convite = pgTable(
 		criadoPor: uuid('criado_por')
 			.notNull()
 			.references(() => usuario.id),
+		...colunasDosDadosDoCorretor(),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},
 	table => [
 		uniqueIndex('convite_email_pendente_unico').on(table.email).where(sql`${table.aceitoEm} is null`),
+		...checksDosDadosDoCorretor('convite', table),
+		check('convite_dados_so_do_corretor', sql`${table.creci} is null or ${table.papel} = 'CORRETOR'`),
 	],
 ).enableRLS()
 

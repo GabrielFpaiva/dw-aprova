@@ -7,7 +7,7 @@ import { Papel } from '@shared/auth'
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CORRETOR_ID, TABELAS, TestBed } from '@test/support'
+import { CORRETOR_ID, DADOS_DE_CORRETOR, dadosDeCorretor, TABELAS, TestBed } from '@test/support'
 
 const EMAIL = 'novato@dwimoveisjp.com.br'
 const SENHA = 'uma-senha-bem-comprida-1234'
@@ -30,6 +30,7 @@ describe('AceitarConvite', () => {
 			papel,
 			criadoPor: CORRETOR_ID,
 			validadeEmHoras,
+			dadosDoCorretor: dadosDeCorretor(),
 		})
 		await convites.insert(convite)
 		return token
@@ -65,6 +66,41 @@ describe('AceitarConvite', () => {
 		const { usuarioId } = await aceitar.execute({ token, senha: SENHA })
 
 		expect((await usuarios.findById(usuarioId))?.codigoCorretor).not.toBeNull()
+	})
+
+	it('o corretor nasce com o CRECI, o WhatsApp e o CPF do convite', async () => {
+		const token = await convidar(Papel.CORRETOR)
+
+		const { usuarioId } = await aceitar.execute({ token, senha: SENHA })
+
+		expect((await usuarios.findById(usuarioId))?.dadosDoCorretor?.value).toEqual(DADOS_DE_CORRETOR)
+	})
+
+	/** O convite de corretor de antes da 0051 não tem os dados, e o aceite dele segue valendo. */
+	it('o convite de corretor de antes, sem os dados, ainda se aceita', async () => {
+		const { convite, token } = Convite.create({
+			nome: 'Novato',
+			email: EMAIL,
+			papel: Papel.CORRETOR,
+			criadoPor: CORRETOR_ID,
+			dadosDoCorretor: dadosDeCorretor(),
+		})
+		await convites.insert(
+			Convite.restore({
+				id: convite.id.value,
+				nome: convite.nome,
+				email: convite.email,
+				papel: convite.papel,
+				tokenHash: convite.tokenHash,
+				expiraEm: convite.expiraEm,
+				aceitoEm: null,
+				criadoPor: CORRETOR_ID,
+			}),
+		)
+
+		const { usuarioId } = await aceitar.execute({ token, senha: SENHA })
+
+		expect((await usuarios.findById(usuarioId))?.dadosDoCorretor).toBeNull()
 	})
 
 	it('aceitar duas vezes falha na segunda', async () => {
