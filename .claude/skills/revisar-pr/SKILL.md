@@ -322,6 +322,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Botão que leva a um destino que não resolve.** O aviso diz "falta documento", o botão abre a
   B09, e a B09 não oferece anexar para aquela negociação. Leve o contexto (negociação, tipo) e
   garanta a ação no destino. *#103.*
+- **Etapa terminal nova precisa de saída.** Ao criar um estado que encerra um processo sem encerrar a
+  negociação, confira que a tela oferece recomeçar: o "nulo" que liberava a ação nunca volta, porque
+  a leitura segue trazendo o encerrado para mostrar o resultado (a B08 só sinalizava a documentação
+  com `financiamento === null`, e o processo não aprovado ficava nela para sempre). E confira que o
+  "próximo passo" não cai no caso genérico: o card da B16 dizia que o correspondente estava cuidando
+  de um processo encerrado. *#185, crédito não aprovado.*
 - **Tipo que sai da regra deixa a devolução órfã.** Quando um tipo deixa de ter vaga, a devolução em
   aberto dele perde a linha da B09, mas a fila do dia continua mandando corrigir (`findDevolvidosEmAberto`).
   Siga todo leitor do estado que a vaga mostrava. *#174, FGTS e certidões opcionais (`foraDasVagas`).*
@@ -356,6 +362,13 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Campo novo na resposta com o site à frente da API.** Vercel e Render sobem em momentos
   diferentes: a tela nova lê, por um tempo, a API de antes. Lista nova (as opções de um filtro) é
   lida com `?? []` (`opcoesDaLeitura`), ou a tela quebra inteira no `.map`. *Task 20.*
+- **Enum novo chega na cópia do titular e nos rótulos de todas as telas.** Valor novo de enum (etapa,
+  situação, resultado) passa por todo mapa de rótulo: o PDF da cópia do titular (`etapaDoProcesso`,
+  que devolve o valor cru), a A16, a A05, a G04. E lookup sem fallback quebra a tela antiga: com a API
+  à frente, `SITUACAO_NA_FILA[p.situacao].tom` é `undefined.tom` e a C01 cai inteira. Leia por uma
+  função com selo neutro (`situacaoNaFila`, `etapaBancaria`, `situacaoDaNegociacao`) e teste um valor
+  desconhecido; na API, um teste que percorre o enum inteiro. *#185, `CREDITO_NAO_APROVADO` e
+  `CANCELADO` crus no PDF da cópia.*
 - **Campo novo no pedido com o site à frente da API.** O contrário do item acima: o site manda um
   campo que a API de antes não conhece, o Zod dela descarta calado, e o cadastro sai "salvo" com o
   campo nulo. Campo novo que a tela exige vai numa PR do site depois da API no ar (ou com checagem de

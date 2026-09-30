@@ -53,6 +53,8 @@ const ETAPA_DO_PROCESSO: Record<string, string> = {
 	EM_ANALISE: 'em análise',
 	INCONFORME: 'não está em conformidade',
 	CONFORME: 'em conformidade',
+	CANCELADO: 'cancelado',
+	CREDITO_NAO_APROVADO: 'com o crédito não aprovado',
 }
 
 export function etapaDoProcesso(etapa: string): string {

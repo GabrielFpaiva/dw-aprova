@@ -273,6 +273,46 @@ describe('hub · B08 negociação do corretor', () => {
 			expect(lida.financiamento?.credito?.por).toEqual(expect.any(String))
 		})
 
+		/**
+		 * Review da #185: depois do não aprovado, a sinalização abre um processo novo na mesma negociação,
+		 * e o painel e a situação passam a ser os dele — o encerrado sai da leitura.
+		 */
+		it('o processo novo depois do não aprovado toma o painel e a situação', async () => {
+			const { negociacao } = await negociacaoDele()
+			await criarProcesso({
+				negociacaoId: negociacao.id,
+				etapa: 'CREDITO_NAO_APROVADO',
+				encerradoEm: new Date(),
+				creditoResultado: 'RECUSADO',
+				creditoEm: new Date(),
+				creditoPor: CORRESPONDENTE_ID,
+				abertoPor: CORRESPONDENTE_ID,
+				criadoEm: new Date(Date.now() - 60_000),
+			})
+			const novo = await criarProcesso({ negociacaoId: negociacao.id, abertoPor: CORRESPONDENTE_ID })
+			const lida = await ler(negociacao.id)
+			expect(lida.financiamento).toMatchObject({
+				processoId: novo.id,
+				etapa: 'DOCUMENTOS_RECEBIDOS',
+				credito: null,
+			})
+			expect(lida.negociacao.situacao).toBe('DOCUMENTOS')
+		})
+
+		/**
+		 * Review da #185: o crédito aprovado espera a simulação, e a A05 o punha em "Financiamento". É a
+		 * aba "Simulação" da A07, que junta as duas etapas que aceitam simulação.
+		 */
+		it('o crédito aprovado é a situação "Simulação"', async () => {
+			const { negociacao } = await negociacaoDele()
+			await criarProcesso({
+				negociacaoId: negociacao.id,
+				etapa: 'ANALISE_CREDITO',
+				abertoPor: CORRESPONDENTE_ID,
+			})
+			expect((await ler(negociacao.id)).negociacao.situacao).toBe('SIMULACAO')
+		})
+
 		/** O `RegistrarSimulacao` recusa com `NEGOCIACAO_ENCERRADA`: a leitura não oferece o que vai falhar. */
 		it('não com a negociação encerrada, mesmo que o processo tenha ficado para trás', async () => {
 			const { negociacao } = await negociacaoDele()

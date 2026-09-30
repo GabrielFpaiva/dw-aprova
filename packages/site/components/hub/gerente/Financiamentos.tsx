@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { Abas } from '../Abas'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
-import { ETAPA_BANCARIA, type EtapaBancaria } from '../etapas'
+import { ETAPA_BANCARIA, type EtapaBancaria, etapaBancaria } from '../etapas'
 import { Indicador } from '../Indicador'
 import type { NavbarProps } from '../Navbar'
 import { Painel } from '../Painel'
@@ -149,8 +149,8 @@ export function Financiamentos(props: FinanciamentosProps) {
 							p.correspondente,
 							p.protocolo ?? '—',
 							p.paradoHa,
-							<Selo key="etapa" tom={ETAPA_BANCARIA[p.etapa].tom}>
-								{ETAPA_BANCARIA[p.etapa].rotulo}
+							<Selo key="etapa" tom={etapaBancaria(p.etapa).tom}>
+								{etapaBancaria(p.etapa).rotulo}
 							</Selo>,
 						],
 					}))}

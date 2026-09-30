@@ -88,6 +88,21 @@ export const SITUACAO_NEGOCIACAO: Record<SituacaoNegociacao, { rotulo: string; t
 }
 
 /**
+ * O selo de um valor que o site ainda não conhece: neutro, com o valor legível ("ETAPA_NOVA" vira
+ * "Etapa nova"). Site e API sobem separados (review da #185): o valor novo da API não pode derrubar a
+ * tela de antes com `undefined.tom`.
+ */
+export function seloDesconhecido(valor: string): { rotulo: string; tom: TomSelo } {
+	const texto = valor.toLowerCase().replaceAll('_', ' ')
+	return { rotulo: texto.charAt(0).toUpperCase() + texto.slice(1), tom: 'neutro' }
+}
+
+/** `SITUACAO_NEGOCIACAO` com o fallback neutro para a situação que o site não conhece. */
+export function situacaoDaNegociacao(situacao: string): { rotulo: string; tom: TomSelo } {
+	return SITUACAO_NEGOCIACAO[situacao as SituacaoNegociacao] ?? seloDesconhecido(situacao)
+}
+
+/**
  * O rótulo da etapa no cabeçalho de uma tela de detalhe (A04, A06, B08). O pen escreve o nome curto
  * nas listas (A03, A05, B04: "Financiamento") e o longo no cabeçalho, onde há espaço ("Financiamento
  * em andamento"). O tom é o mesmo; só o texto muda. "Não conforme" é o curto de "Não está em
@@ -141,4 +156,9 @@ export const ETAPA_BANCARIA: Record<EtapaBancaria, { rotulo: string; tom: TomSel
 	CANCELADO: { rotulo: 'Cancelado', tom: 'neutro' },
 	CREDITO_NAO_APROVADO: { rotulo: 'Crédito não aprovado', tom: 'danger' },
 	AGUARDANDO_TROCA: { rotulo: 'Aguardando troca', tom: 'warn' },
+}
+
+/** `ETAPA_BANCARIA` com o fallback neutro para a etapa que o site não conhece. */
+export function etapaBancaria(etapa: string): { rotulo: string; tom: TomSelo } {
+	return ETAPA_BANCARIA[etapa as EtapaBancaria] ?? seloDesconhecido(etapa)
 }

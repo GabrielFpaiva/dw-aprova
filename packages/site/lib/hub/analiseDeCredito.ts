@@ -76,6 +76,20 @@ export function resumoDoCredito(c: CreditoLido, comQuem = true): string {
 		.join(' · ')
 }
 
+/**
+ * O detalhe do card "Próximo passo" da B16 com o crédito não aprovado (review da #185): o resultado, a
+ * condição e a saída, que é pela negociação. "Condicionado: Entrada de R$ 20 mil. Converse com…"
+ */
+export function detalheDoCreditoNaoAprovado(resultado: string | null, condicao: string | null): string {
+	const rotulo = resultado
+		? (RESULTADO_DO_CREDITO[resultado as ResultadoDoCredito]?.rotulo ?? resultado)
+		: null
+	const desfecho = [rotulo, condicao?.trim().replace(/\.+$/, '')].filter(Boolean).join(': ')
+	const saida =
+		'Converse com o cliente: trocar de unidade, cancelar ou sinalizar a documentação para um processo novo.'
+	return desfecho ? `${desfecho}. ${saida}` : saida
+}
+
 /** Os erros que nenhuma nova tentativa resolve: a análise já foi registrada, ou o processo acabou. */
 export const TERMINAIS_DA_ANALISE = new Set([
 	'TRANSICAO_DE_PROCESSO_INVALIDA',
@@ -91,12 +105,23 @@ const MENSAGEM: Record<string, string> = {
 	ANALISE_DE_CREDITO_INVALIDA: 'Confira o resultado: o condicionado pede a condição, e os outros não levam.',
 }
 
-export function mensagemDoErroDaAnalise(erro: unknown): string {
-	return mensagemDaAcao(erro, e =>
-		e instanceof ErroDaApi && e.codigo && MENSAGEM[e.codigo]
-			? MENSAGEM[e.codigo]
-			: 'Não foi possível registrar a análise. Tente de novo.',
-	)
+/**
+ * O Gerente alcança qualquer processo: para ele o 404 não é "saiu das suas mãos", é o processo que não
+ * existe mais (review da #185).
+ */
+const MENSAGEM_DO_GERENTE: Record<string, string> = {
+	PROCESSO_NAO_ENCONTRADO: 'Este processo não foi encontrado. A tela foi atualizada.',
+}
+
+export function mensagemDoErroDaAnalise(erro: unknown, doGerente = false): string {
+	return mensagemDaAcao(erro, e => {
+		const codigo = e instanceof ErroDaApi ? e.codigo : undefined
+		return (
+			(codigo && doGerente ? MENSAGEM_DO_GERENTE[codigo] : undefined) ??
+			(codigo ? MENSAGEM[codigo] : undefined) ??
+			'Não foi possível registrar a análise. Tente de novo.'
+		)
+	})
 }
 
 /** O aviso verde depois de registrar. */

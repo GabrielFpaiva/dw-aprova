@@ -49,12 +49,13 @@ import { ProcessosDoCorrespondente, UsuarioRepository } from '@equipe/repositori
 import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
 import { EmpreendimentoRepository, UnidadeRepository } from '@estoque/repositories'
 import { CriarEmpreendimento, CriarUnidade, PublicarEmpreendimento } from '@estoque/usecases'
-import { EtapaProcesso } from '@financiamento/enums'
+import { EtapaProcesso, ResultadoAnaliseCredito } from '@financiamento/enums'
 import { INSTANCE_REGISTRY as FINANCIAMENTO_REGISTRY } from '@financiamento/registry'
 import { ProcessoCaixaRepository } from '@financiamento/repositories'
 import {
 	AvancarEtapaBancaria,
 	IniciarPdfDaSimulacao,
+	RegistrarAnaliseDeCredito,
 	RegistrarEnvioACaixa,
 	RegistrarRetorno,
 	RegistrarSimulacao,
@@ -506,7 +507,14 @@ async function conduzirAtePendencia(processoCaixaId: string, ctx: ExecutionConte
 	for (;;) {
 		const etapa = (await processos.findById(processoCaixaId))?.etapa
 		switch (etapa) {
-			case EtapaProcesso.DOCUMENTOS_RECEBIDOS: {
+			case EtapaProcesso.DOCUMENTOS_RECEBIDOS:
+				// Desde a task 65 a simulação espera a análise de crédito aprovada.
+				await container
+					.resolve(RegistrarAnaliseDeCredito)
+					.execute({ id: processoCaixaId, resultado: ResultadoAnaliseCredito.APROVADO_30 }, ctx)
+				console.log('análise de crédito registrada (ANALISE_CREDITO)')
+				break
+			case EtapaProcesso.ANALISE_CREDITO: {
 				// Desde 24/09 a simulação nasce com o PDF do simulador: sobe um PDF de demo pela URL assinada.
 				const pdf = pdfMinimoValido()
 				const { chave, url } = await container
@@ -562,6 +570,9 @@ async function conduzirAtePendencia(processoCaixaId: string, ctx: ExecutionConte
 				break
 			}
 			case EtapaProcesso.SIMULACAO:
+				// Já estava para trás antes da task 65: o envio sai de AGUARDANDO_ASSINATURA, depois do aceite
+				// do cliente (`RegistrarAceiteDaSimulacao`, do corretor), e este passo falha com
+				// TRANSICAO_DE_PROCESSO_INVALIDA. Fica anotado na spec da task 65.
 				await container
 					.resolve(RegistrarEnvioACaixa)
 					.execute({ id: processoCaixaId, protocolo: `DEMO-${Date.now()}`, enviadoEm: new Date() }, ctx)

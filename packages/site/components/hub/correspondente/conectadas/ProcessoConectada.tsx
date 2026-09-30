@@ -23,7 +23,7 @@ import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { DialogoDeAnaliseDeCredito } from '../../DialogoDeAnaliseDeCredito'
 import { DialogoDeAnotacao } from '../../DialogoDeAnotacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
-import { ETAPA_BANCARIA, rotuloNoCabecalho } from '../../etapas'
+import { etapaBancaria, rotuloNoCabecalho } from '../../etapas'
 import { NOME_DO_DOCUMENTO } from '../../gerente/conectadas/documentos'
 import { DialogoDeEnvio } from '../DialogoDeEnvio'
 import { type AbaDoProcesso, Processo } from '../Processo'
@@ -106,7 +106,7 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	const l = leitura.dados
 	const agora = new Date()
 	const complemento = complementosDasEtapas(l, agora)
-	const etapa = rotuloNoCabecalho(l.processo.etapa, ETAPA_BANCARIA[l.processo.etapa])
+	const etapa = rotuloNoCabecalho(l.processo.etapa, etapaBancaria(l.processo.etapa))
 
 	async function agir(qual: 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR') {
 		if (andamento.ocupada) return

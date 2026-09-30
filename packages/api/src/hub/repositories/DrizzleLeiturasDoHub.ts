@@ -190,7 +190,8 @@ const LINHA_DA_NEGOCIACAO = sql`
 			when neg.processo_etapa = 'INCONFORME' then 'INCONFORME'
 			when neg.processo_etapa = 'CONFORME' then 'CONFORME'
 			when neg.processo_etapa = 'AGUARDANDO_ASSINATURA' then 'AGUARDANDO_ASSINATURA'
-			when neg.processo_etapa = 'SIMULACAO' then 'SIMULACAO'
+			-- o crédito aprovado (task 65) espera a simulação: a aba "Simulação" da A07 junta os dois
+			when neg.processo_etapa in ('ANALISE_CREDITO', 'SIMULACAO') then 'SIMULACAO'
 			when neg.processo_etapa = 'DOCUMENTOS_RECEBIDOS' then 'DOCUMENTOS'
 			when neg.processo_etapa is not null or neg.etapa = 'FINANCIAMENTO_EM_ANDAMENTO' then 'FINANCIAMENTO'
 			else 'INICIADA'

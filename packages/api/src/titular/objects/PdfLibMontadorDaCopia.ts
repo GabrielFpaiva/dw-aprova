@@ -70,6 +70,17 @@ const RESULTADO_DA_CONSULTA: Record<string, string> = {
 	FALHOU: 'Consulta não concluída',
 }
 
+/**
+ * O resultado da análise de crédito (`ResultadoAnaliseCredito`, task 65) como o titular lê: o que o
+ * banco respondeu, trazido pelo Gerente ou pelo correspondente. Quem registrou não entra.
+ */
+const RESULTADO_DA_ANALISE: Record<string, string> = {
+	APROVADO_30: 'Aprovado, 30% do imóvel',
+	APROVADO_25: 'Aprovado, 25% do imóvel',
+	RECUSADO: 'Recusado',
+	CONDICIONADO: 'Condicionado',
+}
+
 const TIPO_DO_PEDIDO: Record<string, string> = {
 	COPIA: 'Cópia dos dados',
 	CORRECAO: 'Correção de dados',
@@ -198,6 +209,15 @@ function secoes(d: DadosDoTitular): Secao[] {
 					`Processo ${etapaDoProcesso(p.etapa)}`,
 					par('Protocolo', p.protocolo),
 					par('Desde', quando(p.desde)),
+					p.credito &&
+						par(
+							'Análise de crédito',
+							juntar(
+								RESULTADO_DA_ANALISE[p.credito.resultado] ?? porExtenso(p.credito.resultado),
+								p.credito.condicao,
+								quando(p.credito.em),
+							),
+						),
 					...p.simulacoes.map(
 						s =>
 							`Simulação de ${quando(s.em)}: imóvel de ${reais(s.valorUnidade)}, renda considerada de ` +

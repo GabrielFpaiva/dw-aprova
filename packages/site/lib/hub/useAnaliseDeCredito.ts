@@ -11,6 +11,8 @@ import {
 import { chamarApi, ErroDaApi } from './api'
 import { useAcao } from './useAcao'
 
+const mensagemDoGerente = (erro: unknown) => mensagemDoErroDaAnalise(erro, true)
+
 /**
  * O "Registrar análise de crédito" da C02 (correspondente) e do painel do financiamento da D05
  * (Gerente), task 65: abre o diálogo, manda `POST /processos-caixa/:id/analise-de-credito` e fecha só
@@ -22,8 +24,13 @@ import { useAcao } from './useAcao'
  *   diálogo; o erro fica sobre a tela (`erroForaDoDialogo`).
  * - Gravada, uma falha da releitura não vira "Tente de novo": a análise já está no processo.
  */
-export function useAnaliseDeCredito(processoId: string | null, recarregar: () => Promise<unknown>) {
-	const acao = useAcao(mensagemDoErroDaAnalise)
+export function useAnaliseDeCredito(
+	processoId: string | null,
+	recarregar: () => Promise<unknown>,
+	/** O Gerente (D05): o processo sumido tem texto neutro, e não "não está mais com você". */
+	doGerente = false,
+) {
+	const acao = useAcao(doGerente ? mensagemDoGerente : mensagemDoErroDaAnalise)
 	const [aberto, setAberto] = useState(false)
 	const [resultado, setResultado] = useState<ResultadoDoCredito | ''>('')
 	const [condicao, setCondicao] = useState('')

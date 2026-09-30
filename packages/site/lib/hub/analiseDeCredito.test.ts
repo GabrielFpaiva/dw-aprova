@@ -5,6 +5,7 @@ import {
 	avisoDaAnalise,
 	CONDICAO_DO_CREDITO,
 	conferirAnaliseDeCredito,
+	detalheDoCreditoNaoAprovado,
 	mensagemDoErroDaAnalise,
 	OPCOES_DO_CREDITO,
 	resumoDoCredito,
@@ -74,5 +75,25 @@ describe('análise de crédito (task 65)', () => {
 		)
 		expect(mensagemDoErroDaAnalise(new ErroDaApi(422, 'ANALISE_DE_CREDITO_INVALIDA'))).toContain('condição')
 		expect(mensagemDoErroDaAnalise(new ErroDaApi(500, 'X'))).toContain('Tente de novo')
+	})
+
+	/** Review da #185: o Gerente alcança todo processo, e "não está mais com você" não é dele. */
+	it('o processo sumido, para o Gerente, é neutro', () => {
+		const sumiu = new ErroDaApi(404, 'PROCESSO_NAO_ENCONTRADO')
+		expect(mensagemDoErroDaAnalise(sumiu)).toBe('Este processo não está mais com você.')
+		expect(mensagemDoErroDaAnalise(sumiu, true)).toBe(
+			'Este processo não foi encontrado. A tela foi atualizada.',
+		)
+		expect(mensagemDoErroDaAnalise(new ErroDaApi(422, 'TRANSICAO_DE_PROCESSO_INVALIDA'), true)).toContain(
+			'já foi registrada',
+		)
+	})
+
+	it('o próximo passo do não aprovado diz o resultado, a condição e a saída pela negociação', () => {
+		expect(detalheDoCreditoNaoAprovado('CONDICIONADO', 'Entrada de R$ 20 mil.')).toBe(
+			'Condicionado: Entrada de R$ 20 mil. Converse com o cliente: trocar de unidade, cancelar ou sinalizar a documentação para um processo novo.',
+		)
+		expect(detalheDoCreditoNaoAprovado('RECUSADO', null)).toStartWith('Recusado. Converse')
+		expect(detalheDoCreditoNaoAprovado(null, null)).toStartWith('Converse')
 	})
 })

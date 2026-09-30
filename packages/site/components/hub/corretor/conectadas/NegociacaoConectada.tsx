@@ -25,7 +25,13 @@ import { DialogoDeAnaliseDeCredito } from '../../DialogoDeAnaliseDeCredito'
 import { DialogoDeAnotacao } from '../../DialogoDeAnotacao'
 import { AvisarDesistencia, CancelarNegociacao, TrocarUnidade } from '../../DialogosDaNegociacao'
 import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
-import { ETAPA_BANCARIA, type EtapaBancaria, rotuloNoCabecalho, SITUACAO_NEGOCIACAO } from '../../etapas'
+import {
+	type EtapaBancaria,
+	etapaBancaria,
+	rotuloNoCabecalho,
+	type SITUACAO_NEGOCIACAO,
+	situacaoDaNegociacao,
+} from '../../etapas'
 import { HistoricoConectada, VisitasConectada } from '../../gerente/conectadas/AbasDeLeituraConectadas'
 import { NOME_DO_DOCUMENTO } from '../../gerente/conectadas/documentos'
 import { type PassoDaJornada, TITULO_DO_PASSO } from '../../gerente/conectadas/jornada'
@@ -194,6 +200,8 @@ export function NegociacaoDoCorretorConectada({
 	const analise = useAnaliseDeCredito(
 		leitura.estado === 'pronta' ? (leitura.dados.financiamento?.processoId ?? null) : null,
 		leitura.recarregar,
+		// só o Gerente registra por aqui (a D05 em leitura)
+		true,
 	)
 	/** O "Adicionar etapa" (task 67): o POST relê a B08 antes de fechar o diálogo. */
 	const adicionarEtapa = useAdicionarEtapa(id, leitura.recarregar)
@@ -360,7 +368,7 @@ export function NegociacaoDoCorretorConectada({
 			setPedirAnexo(true)
 		})
 	const agora = new Date()
-	const situacao = rotuloNoCabecalho(negociacao.situacao, SITUACAO_NEGOCIACAO[negociacao.situacao])
+	const situacao = rotuloNoCabecalho(negociacao.situacao, situacaoDaNegociacao(negociacao.situacao))
 
 	const passos: PassoLinhaDoTempo[] = comAnotacoes(
 		jornada.map(p => ({
@@ -486,7 +494,7 @@ export function NegociacaoDoCorretorConectada({
 								rotulo: 'Situação',
 								valor: simulacaoPronta(financiamento)
 									? 'Simulação pronta'
-									: rotuloNoCabecalho(financiamento.etapa, ETAPA_BANCARIA[financiamento.etapa]).rotulo,
+									: rotuloNoCabecalho(financiamento.etapa, etapaBancaria(financiamento.etapa)).rotulo,
 							},
 							// A análise de crédito (task 65): o resultado, a condição, o dia e quem registrou.
 							...(financiamento.credito

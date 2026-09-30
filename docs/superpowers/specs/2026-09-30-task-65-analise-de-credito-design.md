@@ -58,7 +58,9 @@ análise não tem nada do bureau: é o resultado que o Gerente ou o corresponden
   "Crédito condicionado", com o cliente e o desfecho (nunca a condição), e vai à negociação. O aprovado
   avisa também o correspondente, que simula a seguir (a derivação tira o autor, então o correspondente
   que registrou não se avisa). Tipo `CONSULTA_DE_CREDITO`, que sobrou sem uso desde a task 58 **(Claude)**:
-  um tipo novo pediria `ADD VALUE` no enum e outra linha na G04.
+  um tipo novo pediria `ADD VALUE` no enum e outra linha na G04. A G04 descreve o tipo como o resultado
+  da análise (e o aprovado ao correspondente). **Quem desligou o aviso da consulta ao bureau deixa de
+  receber também o resultado da análise**: é o mesmo tipo, e a preferência é por tipo.
 - **Leituras**:
   - C02 (`GET /hub/correspondente/processos/:id`): `ANALISE_CREDITO` entra em `ETAPAS_DO_PROCESSO`,
     datada pelo `credito_em`; o não aprovado para a linha nela, como atual (como o inconforme na
@@ -74,6 +76,8 @@ análise não tem nada do bureau: é o resultado que o Gerente ou o corresponden
     (como o `CONFORME`) para o corretor ler o resultado. A A06 do Gerente ganha `acoes`
     (`REGISTRAR_ANALISE_DE_CREDITO` com o processo nos documentos recebidos e a negociação ativa).
   - A05 e cabeçalhos da negociação: a situação nova `CREDITO_NAO_APROVADO` ("Crédito não aprovado").
+    O crédito aprovado (`ANALISE_CREDITO`) é a situação "Simulação", como na aba da A07 (review da #185:
+    caía em "Financiamento").
     Na jornada, o passo "Financiamento em andamento" diz "crédito aprovado" ou "crédito não aprovado".
 
 ### Hub
@@ -91,9 +95,20 @@ análise não tem nada do bureau: é o resultado que o Gerente ou o corresponden
   a ação na A06. É a única escrita da visão dele ali; o resto segue só leitura. Relê o cliente depois.
 - **B08** (corretor): a linha "Análise de crédito" no painel do financiamento. Com o crédito não
   aprovado, a troca de unidade volta a aparecer (a API a aceita sem processo vivo, e uma unidade mais
-  barata é a saída natural).
+  barata é a saída natural), e a sinalização "Documentação anexada" também, embaixo do resultado: é por
+  ela que um processo novo nasce (review da #185 — o "sem processo" que a liberava nunca voltava).
+- **B16** (corretor): o "Próximo passo" ganha o passo "Crédito não aprovado", com o resultado e a
+  condição, e "Ver negociação", que leva às saídas acima. Antes caía no genérico "Com o correspondente
+  · está cuidando do financiamento".
+- **Cópia do titular (LGPD)**: a seção "Financiamento" traz a etapa por extenso ("com o crédito não
+  aprovado", "cancelado") e a linha "Análise de crédito" com o resultado, a condição e a data. Quem
+  registrou fica de fora, como o autor da simulação.
 - Rótulos: `ETAPA_BANCARIA` ("Crédito aprovado", "Crédito não aprovado"), `SITUACAO_NEGOCIACAO`,
-  `SITUACAO_NA_FILA` ("Analisar crédito"), título da A12.
+  `SITUACAO_NA_FILA` ("Analisar crédito"), título da A12, A16 (situação do titular). As leituras desses
+  mapas nas telas passam por `etapaBancaria`, `situacaoDaNegociacao` e `situacaoNaFila`, que dão um selo
+  neutro ao valor que o site não conhece (review da #185): daqui em diante, um valor novo da API não
+  derruba a tela de antes. A C01 anterior a esta versão continua sem essa defesa — ver "Ordem de
+  deploy".
 
 ## Decisões (Claude)
 
@@ -118,6 +133,11 @@ mais os dois `CHECK`s do crédito. Recriada, e não `ADD VALUE`, porque o `drizz
 numa transação, e o índice e o `CHECK` citam a etapa nova — valor de `ADD VALUE` não pode ser usado na
 mesma transação. Nenhum dado muda. O `when` do journal é o fixado pela integração (1790746550000).
 
+**Ordem de aplicação.** O lote das migrations pendentes (as da 0050 em diante) vai numa rodada só do `drizzle-kit migrate`, na ordem. O
+migrator aplica o que tem `when` maior que o da última migration registrada no banco: se a 0053 for
+aplicada antes da 0052, a 0052 fica para trás e nunca roda. Pelo mesmo motivo, o `when` da 0052 tem de
+ficar entre o da 0051 e o da 0053 — quem mexer no journal no rebase confere a ordem crescente.
+
 **Ordem de deploy.** A API nova lê e grava as colunas: a migration vai **antes** de a API do lote subir
 (com o lote, `docs/migrations-pendentes.md`). A API de antes não toca as colunas novas e não conhece as
 etapas novas; nenhuma linha fica nelas antes de a API nova registrar uma análise.
@@ -141,9 +161,11 @@ etapas novas; nenhuma linha fica nelas antes de a API nova registrar uma anális
   D05 de cada cliente; não há uma fila "esperando análise" na visão dele (a C01 tem a do correspondente).
 - **A carteira** (A03, B04) segue mostrando "Financiamento" para o cliente com o crédito não aprovado:
   o selo de carteira é da 72.
-- **Reabrir depois do não aprovado pela tela.** A API aceita um processo novo (a sinalização do corretor
-  ou o `POST /processos-caixa` do correspondente), mas a B08 mostra o painel do processo encerrado e
-  não oferece a sinalização de novo. Depende do que a 71 decidir sobre o retorno do cliente.
+- **O retorno do cliente depois do não aprovado** (quando e como o corretor volta a falar com ele) é da
+  71. A tela já recomeça: a B08 oferece a sinalização embaixo do resultado (review da #185).
+- **O script `scripts/seed-demo-correspondente.ts`** registra a análise aprovada antes de simular, mas já
+  estava para trás antes desta task: da simulação ele tenta o envio à Caixa, que desde o aceite do
+  cliente sai de `AGUARDANDO_ASSINATURA` (falta o `RegistrarAceiteDaSimulacao`, do corretor).
 - **O pen** não desenha a etapa, o diálogo nem a linha do painel: vão para a lista da task 36. A G04
   segue com o rótulo "Consulta de crédito" do pen, agora usado pelo aviso da análise.
 
