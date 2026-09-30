@@ -30,6 +30,8 @@ describe('o link do e-mail de notificação', () => {
 		expect(caminhoNoHub(alvo('negociacao'), Papel.GERENTE)).toBe(`/dwhub/negociacoes/${ID}`)
 		expect(caminhoNoHub(alvo('cliente'), Papel.CORRETOR)).toBe(`/dwhub/clientes/${ID}`)
 		expect(caminhoNoHub(alvo('cliente'), Papel.GERENTE)).toBe(`/dwhub/clientes/${ID}`)
+		// Task 59: a linha do Gerente que ainda diz `DONO` (antes da 0048) leva o link do Gerente.
+		expect(caminhoNoHub(alvo('negociacao'), 'DONO')).toBe(`/dwhub/negociacoes/${ID}`)
 		expect(caminhoNoHub(alvo('processo_caixa'), Papel.CORRESPONDENTE)).toBe(`/dwhub/financiamentos/${ID}`)
 		expect(caminhoNoHub(alvo('documento'), Papel.CORRESPONDENTE)).toBe(`/dwhub/documentos/${ID}`)
 		expect(caminhoNoHub(alvo('documento'), Papel.CORRETOR)).toBe(`/dwhub/clientes/${CLIENTE}/documentos`)

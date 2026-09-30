@@ -59,7 +59,7 @@ test.beforeEach(async ({ page }) => {
 test('a sessão que cai numa leitura leva ao login, em vez do "Tentar de novo"', async ({ page }) => {
 	const logout = contarLogout(page)
 	await page.route(`${API}/equipe/me`, route => json(route, PERFIL_GERENTE))
-	await page.route(`${API}/hub/gerente/visao-geral`, route => json(route, { error: 'NAO_AUTENTICADO' }, 401))
+	await page.route(`${API}/hub/dono/visao-geral`, route => json(route, { error: 'NAO_AUTENTICADO' }, 401))
 
 	await entrar(page)
 
@@ -96,7 +96,7 @@ test('a sessão que cai no meio do uso, ao trocar de tela, leva ao login', async
 	const logout = contarLogout(page)
 	let sessaoValendo = true
 	await page.route(`${API}/equipe/me`, route => json(route, PERFIL_GERENTE))
-	await page.route(`${API}/hub/gerente/visao-geral`, route =>
+	await page.route(`${API}/hub/dono/visao-geral`, route =>
 		sessaoValendo ? json(route, VISAO_GERAL_GERENTE) : json(route, { error: 'NAO_AUTENTICADO' }, 401),
 	)
 	await page.route(/\/hub\/admin\/clientes(\?.*)?$/, route =>
@@ -105,7 +105,7 @@ test('a sessão que cai no meio do uso, ao trocar de tela, leva ao login', async
 			: json(route, { error: 'NAO_AUTENTICADO' }, 401),
 	)
 
-	const visaoGeralLida = page.waitForResponse(`${API}/hub/gerente/visao-geral`)
+	const visaoGeralLida = page.waitForResponse(`${API}/hub/dono/visao-geral`)
 	await entrar(page)
 	await expect(page).toHaveURL(/\/dwhub$/)
 	await visaoGeralLida
@@ -119,7 +119,7 @@ test('a sessão que cai no meio do uso, ao trocar de tela, leva ao login', async
 
 test('403 numa leitura diz que falta permissão, sem "Tentar de novo"', async ({ page }) => {
 	await page.route(`${API}/equipe/me`, route => json(route, PERFIL_GERENTE))
-	await page.route(`${API}/hub/gerente/visao-geral`, route => json(route, { error: 'NAO_AUTORIZADO' }, 403))
+	await page.route(`${API}/hub/dono/visao-geral`, route => json(route, { error: 'NAO_AUTORIZADO' }, 403))
 
 	await entrar(page)
 
@@ -130,7 +130,7 @@ test('403 numa leitura diz que falta permissão, sem "Tentar de novo"', async ({
 
 test('500 numa leitura continua oferecendo "Tentar de novo"', async ({ page }) => {
 	await page.route(`${API}/equipe/me`, route => json(route, PERFIL_GERENTE))
-	await page.route(`${API}/hub/gerente/visao-geral`, route =>
+	await page.route(`${API}/hub/dono/visao-geral`, route =>
 		route.fulfill({ status: 502, contentType: 'text/html', body: '<html><body>Bad Gateway</body></html>' }),
 	)
 
@@ -146,7 +146,7 @@ test('sem perfil, a pessoa pode sair', async ({ page }) => {
 	await page.route(`${API}/equipe/me`, route =>
 		perfilLendo ? json(route, PERFIL_GERENTE) : json(route, { error: 'ERRO_INESPERADO' }, 500),
 	)
-	await page.route(`${API}/hub/gerente/visao-geral`, route => json(route, VISAO_GERAL_GERENTE))
+	await page.route(`${API}/hub/dono/visao-geral`, route => json(route, VISAO_GERAL_GERENTE))
 
 	const perfilLido = page.waitForResponse(`${API}/equipe/me`)
 	await entrar(page)
@@ -167,7 +167,7 @@ test('sem perfil, a pessoa pode sair', async ({ page }) => {
 
 test('a carteira vazia diz que não há cliente, em vez de mostrar só o cabeçalho', async ({ page }) => {
 	await page.route(`${API}/equipe/me`, route => json(route, PERFIL_GERENTE))
-	await page.route(`${API}/hub/gerente/visao-geral`, route => json(route, VISAO_GERAL_GERENTE))
+	await page.route(`${API}/hub/dono/visao-geral`, route => json(route, VISAO_GERAL_GERENTE))
 	await page.route(/\/hub\/admin\/clientes(\?.*)?$/, route =>
 		json(route, {
 			contagem: { TODOS: 0, EM_NEGOCIACAO: 0, FINANCIAMENTO: 0, CONTRATO_ASSINADO: 0, SEM_NEGOCIACAO: 0 },

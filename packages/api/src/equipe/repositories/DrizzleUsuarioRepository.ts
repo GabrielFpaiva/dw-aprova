@@ -1,5 +1,5 @@
 import { Usuario } from '@equipe/entities'
-import { PAPEIS_INTERNOS, Papel } from '@shared/auth'
+import { GERENTE_NO_BANCO, PAPEIS_INTERNOS_NO_BANCO, Papel, papelVigente } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import { usuario as usuarioTable } from '@shared/db/drizzle/schema'
 import type { Pagina } from '@shared/objects'
@@ -15,7 +15,8 @@ const toEntity = (row: Row): Usuario =>
 		id: row.id,
 		nome: row.nome,
 		email: row.email,
-		papel: row.papel as Papel,
+		// Task 59: a linha ainda `DONO` (antes da 0048) é o Gerente; salvar a entidade já grava GERENTE.
+		papel: papelVigente(row.papel) ?? (row.papel as Papel),
 		codigoCorretor: row.codigoCorretor,
 		ativo: row.ativo,
 		disponivel: row.disponivel,
@@ -57,7 +58,7 @@ export class DrizzleUsuarioRepository extends UsuarioRepository {
 		const rows = await (tx ?? db)
 			.select()
 			.from(usuarioTable)
-			.where(inArray(usuarioTable.papel, [...PAPEIS_INTERNOS]))
+			.where(inArray(usuarioTable.papel, [...PAPEIS_INTERNOS_NO_BANCO]))
 			.orderBy(asc(usuarioTable.nome), asc(usuarioTable.id))
 			.limit(pagina.limite)
 			.offset(pagina.offset)
@@ -97,7 +98,7 @@ export class DrizzleUsuarioRepository extends UsuarioRepository {
 		const rows = await tx
 			.select({ id: usuarioTable.id })
 			.from(usuarioTable)
-			.where(and(eq(usuarioTable.papel, Papel.GERENTE), eq(usuarioTable.ativo, true)))
+			.where(and(inArray(usuarioTable.papel, [...GERENTE_NO_BANCO]), eq(usuarioTable.ativo, true)))
 			.orderBy(asc(usuarioTable.id))
 			.for('update')
 		return rows.map(row => row.id)

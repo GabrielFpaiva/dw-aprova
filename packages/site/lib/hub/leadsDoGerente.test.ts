@@ -63,12 +63,12 @@ describe('hub · leads do Gerente', () => {
 		})
 
 		it('o caminho da API leva só o que está escolhido, com a busca cortada no que a API aceita', () => {
-			expect(caminhoDosLeadsDoGerente({ estado: null, corretor: null, busca: '' })).toBe('/hub/gerente/leads')
+			expect(caminhoDosLeadsDoGerente({ estado: null, corretor: null, busca: '' })).toBe('/hub/dono/leads')
 			expect(caminhoDosLeadsDoGerente({ estado: 'NOVO', corretor: CORRETOR, busca: 'Ana Paula' })).toBe(
-				`/hub/gerente/leads?estado=NOVO&corretor=${CORRETOR}&busca=Ana+Paula`,
+				`/hub/dono/leads?estado=NOVO&corretor=${CORRETOR}&busca=Ana+Paula`,
 			)
 			expect(caminhoDosLeadsDoGerente({ estado: null, corretor: null, busca: 'a'.repeat(150) })).toBe(
-				`/hub/gerente/leads?busca=${'a'.repeat(100)}`,
+				`/hub/dono/leads?busca=${'a'.repeat(100)}`,
 			)
 		})
 

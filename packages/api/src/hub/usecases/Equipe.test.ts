@@ -24,7 +24,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import type { InjectionToken } from 'tsyringe-neo'
 import { EquipeComCarga } from './EquipeComCarga'
 
@@ -150,6 +150,25 @@ describe('hub · A11 equipe', () => {
 			DESATIVADOS: 1,
 		})
 		expect((await ler({ aba: 'DESATIVADOS' })).pessoas.map(p => p.nome)).toEqual(['Outro Corretor'])
+	})
+
+	/** Task 59: a API nova pode subir antes da 0048, com a linha do Gerente ainda `DONO`. */
+	it('a linha que ainda diz DONO conta e aparece como Gerente, e o convite DONO também', async () => {
+		await db.execute(sql`update usuario set papel = 'DONO' where id = ${ADMIN_ID}`)
+		await db.execute(sql`
+			insert into convite (id, nome, email, papel, token_hash, expira_em, criado_por)
+			values (gen_random_uuid(), 'Nova', 'nova@dw.com', 'DONO', ${'d'.repeat(64)}, now() + interval '1 day', ${ADMIN_ID})`)
+
+		const tela = await ler({ aba: 'ADMINISTRADORES' })
+		expect(tela.contagem.ADMINISTRADORES).toBe(1)
+		expect(
+			tela.pessoas
+				.filter(p => p.papel === 'GERENTE')
+				.map(p => p.nome)
+				.sort(),
+		).toEqual(expect.arrayContaining(['Nova']))
+		expect(tela.pessoas.some(p => p.papel === 'DONO')).toBe(false)
+		expect(tela.pessoas.length).toBe(2)
 	})
 
 	it('a aba de administradores conta os donos ativos', async () => {

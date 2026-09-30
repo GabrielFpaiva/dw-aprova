@@ -51,7 +51,7 @@ async function entrarNoHub(page: Page, perfil: typeof PERFIL_GERENTE) {
 	await json(page, '**/equipe/me', perfil)
 	await json(
 		page,
-		gerente ? '**/hub/gerente/visao-geral' : '**/hub/correspondente/visao-geral',
+		gerente ? '**/hub/dono/visao-geral' : '**/hub/correspondente/visao-geral',
 		gerente ? VISAO_GERAL_GERENTE : VISAO_GERAL_CORRESPONDENTE,
 	)
 

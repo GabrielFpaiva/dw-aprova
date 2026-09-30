@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
 import {
+	CAMINHOS_DO_GERENTE,
 	conviteCompleto,
 	destinosDaCarteira,
 	exigeDestino,
@@ -8,6 +9,7 @@ import {
 	mensagemDoErroDaLiberacao,
 	mensagemDoErroDoBloqueio,
 	mensagemDoErroDoConvite,
+	papelDoFiltroNaApi,
 	pedeDestino,
 	prazoDoPedido,
 	subtituloDaVisaoGeral,
@@ -231,5 +233,22 @@ describe('hub · recusa do bloqueio de unidade (A10)', () => {
 			'Escreva o motivo do bloqueio.',
 		)
 		expect(mensagemDoErroDoBloqueio(new Error('rede'))).toBe('Não foi possível concluir. Tente de novo.')
+	})
+})
+
+/**
+ * Task 59: a Vercel costuma publicar antes de o Render subir a API. A API de antes só tem
+ * `/hub/dono/*` e só aceita `papel=DONO` no filtro da A12; a nova serve os dois nomes. Então, neste
+ * deploy, o site pede pelo nome antigo — a troca para `/hub/gerente/*` vai na PR que tira os apelidos.
+ */
+describe('hub · o Gerente pelos nomes que as duas APIs entendem (task 59)', () => {
+	it('as leituras do Gerente vão pelo caminho antigo', () => {
+		expect(CAMINHOS_DO_GERENTE).toEqual({ visaoGeral: '/hub/dono/visao-geral', leads: '/hub/dono/leads' })
+	})
+
+	it('o filtro "Gerente" da A12 vai como DONO; os outros, como estão', () => {
+		expect(papelDoFiltroNaApi('GERENTE')).toBe('DONO')
+		expect(papelDoFiltroNaApi('CORRETOR')).toBe('CORRETOR')
+		expect(papelDoFiltroNaApi(null)).toBeNull()
 	})
 })

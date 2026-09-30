@@ -128,6 +128,13 @@ describe('notificação · derivada do evento de auditoria', () => {
 			await gravar('abrir_solicitacao', 'solicitacao', randomUUID(), dados, corretor)
 			expect(await notificacoes()).toEqual([])
 		})
+
+		/** Task 59: a API nova pode subir antes da 0048, com a linha do Gerente ainda `DONO`. */
+		it('avisa o Gerente cuja linha ainda diz DONO', async () => {
+			await db.update(usuario).set({ papel: 'DONO' }).where(eq(usuario.id, ADMIN_ID))
+			await gravar('abrir_solicitacao', 'solicitacao', randomUUID(), dados, corretor)
+			expect((await notificacoes()).map(l => l.destinatarioId)).toEqual([ADMIN_ID])
+		})
 	})
 
 	describe('condução direta (fase 1A)', () => {
@@ -814,6 +821,14 @@ describe('notificação · derivada do evento de auditoria', () => {
 		it('os dois inativos: os administradores gerais', async () => {
 			await inativar(CORRESPONDENTE_ID)
 			await inativar(CORRETOR_ID)
+			expect(await avisados(randomUUID())).toEqual([{ id: ADMIN_ID, papel: Papel.GERENTE }])
+		})
+
+		/** Task 59: a linha do Gerente ainda `DONO` (antes da 0048) é avisada, com o papel de hoje. */
+		it('os dois inativos e o Gerente ainda DONO: ele, como GERENTE', async () => {
+			await inativar(CORRESPONDENTE_ID)
+			await inativar(CORRETOR_ID)
+			await db.update(usuario).set({ papel: 'DONO' }).where(eq(usuario.id, ADMIN_ID))
 			expect(await avisados(randomUUID())).toEqual([{ id: ADMIN_ID, papel: Papel.GERENTE }])
 		})
 

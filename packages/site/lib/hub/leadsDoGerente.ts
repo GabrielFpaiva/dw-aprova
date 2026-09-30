@@ -1,3 +1,4 @@
+import { CAMINHOS_DO_GERENTE } from './gerente'
 /**
  * A fila de leads do Gerente (A02, task 53): o que a tela deriva da leitura e da URL. A aba, o corretor e
  * a busca moram na URL (`/dwhub/leads?estado=NOVO&corretor=…&busca=Ana`), como a task 20 faz nas outras
@@ -65,9 +66,9 @@ function comFiltros(base: string, filtros: FiltrosDosLeads): string {
  */
 export const textoDoCampoDeBusca = (atual: string, daUrl: string) => (atual.trim() === daUrl ? atual : daUrl)
 
-/** O caminho de `GET /hub/gerente/leads` com o recorte escolhido. */
+/** O caminho da A02 (`GET /hub/dono/leads` neste deploy, ver `CAMINHOS_DO_GERENTE`) com o recorte escolhido. */
 export const caminhoDosLeadsDoGerente = (filtros: FiltrosDosLeads) =>
-	comFiltros('/hub/gerente/leads', filtros)
+	comFiltros(CAMINHOS_DO_GERENTE.leads, filtros)
 
 /** A URL da tela com o recorte escolhido. */
 export const rotaDosLeads = (filtros: FiltrosDosLeads) => comFiltros('/dwhub/leads', filtros)

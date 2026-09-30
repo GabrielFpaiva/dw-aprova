@@ -30,7 +30,7 @@ async function montar(
 		const caminho = new URL(req.url()).pathname
 		if (caminho === '/equipe/me')
 			return responder(route, 200, { id: 'gerente-e2e', nome: 'Ana Lima', papel: 'GERENTE' })
-		if (caminho === '/hub/gerente/visao-geral') {
+		if (caminho === '/hub/dono/visao-geral') {
 			if (decidida && atrasoDaReleitura) await new Promise(r => setTimeout(r, atrasoDaReleitura))
 			return responder(route, 200, {
 				equipe: { corretoresAtivos: 1, correspondentesAtivos: 1, convitesPendentes: 0 },

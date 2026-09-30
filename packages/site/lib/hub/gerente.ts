@@ -1,5 +1,23 @@
 import { ErroDaApi } from './api'
 
+/**
+ * Task 59: as leituras do Gerente pelo caminho antigo. A Vercel costuma publicar antes de o Render
+ * subir a API, e a API de antes só tem `/hub/dono/*`; a nova serve os dois (apelido de um deploy).
+ * A troca para `/hub/gerente/*` vai na PR que tira os apelidos da API.
+ */
+export const CAMINHOS_DO_GERENTE = {
+	visaoGeral: '/hub/dono/visao-geral',
+	leads: '/hub/dono/leads',
+} as const
+
+/**
+ * O filtro "Gerente" da A12 como as duas APIs entendem (task 59): a de antes recusa `GERENTE` com 400,
+ * a nova lê `DONO` como o mesmo filtro. Sai junto de `CAMINHOS_DO_GERENTE`.
+ */
+export function papelDoFiltroNaApi<P extends string>(perfil: P | null): P | 'DONO' | null {
+	return perfil === 'GERENTE' ? 'DONO' : perfil
+}
+
 /** O pedido do titular fica urgente a 3 dias do prazo — o mesmo corte da visão geral do Gerente. */
 const URGENTE_EM_DIAS = 3
 

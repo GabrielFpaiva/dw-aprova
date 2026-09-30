@@ -1,6 +1,6 @@
 import type { AcaoAuditada } from '@shared/auditoria/acoes'
 import type { EventoPendente } from '@shared/auditoria/gravar'
-import { Papel, type PapelInterno } from '@shared/auth/Papel'
+import { GERENTE_NO_BANCO, type PapelInterno, papelVigente } from '@shared/auth/Papel'
 import {
 	cliente,
 	documento,
@@ -65,7 +65,7 @@ async function gerentesAtivos(tx: Transaction): Promise<string[]> {
 	const linhas = await tx
 		.select({ id: usuario.id })
 		.from(usuario)
-		.where(and(eq(usuario.papel, Papel.GERENTE), eq(usuario.ativo, true)))
+		.where(and(inArray(usuario.papel, [...GERENTE_NO_BANCO]), eq(usuario.ativo, true)))
 	return linhas.map(linha => linha.id)
 }
 
@@ -490,13 +490,17 @@ export async function avisadosDaCorrecao(
 				.where(and(inArray(usuario.id, candidatos), eq(usuario.ativo, true)))
 		: []
 	const daNegociacao = candidatos.flatMap(id => lidos.filter(l => l.id === id))
-	if (daNegociacao.length > 0) return daNegociacao.map(l => ({ id: l.id, papel: l.papel as PapelInterno }))
+	const comPapelDeHoje = (l: { id: string; papel: string }) => ({
+		id: l.id,
+		papel: (papelVigente(l.papel) ?? l.papel) as PapelInterno,
+	})
+	if (daNegociacao.length > 0) return daNegociacao.map(comPapelDeHoje)
 
 	const gerentes = await tx
 		.select({ id: usuario.id, papel: usuario.papel })
 		.from(usuario)
-		.where(and(eq(usuario.papel, Papel.GERENTE), eq(usuario.ativo, true)))
-	return gerentes.filter(a => a.id !== autorId).map(a => ({ id: a.id, papel: a.papel as PapelInterno }))
+		.where(and(inArray(usuario.papel, [...GERENTE_NO_BANCO]), eq(usuario.ativo, true)))
+	return gerentes.filter(a => a.id !== autorId).map(comPapelDeHoje)
 }
 
 /**

@@ -82,7 +82,7 @@ async function entrar(page: Page, papel: 'GERENTE' | 'CORRETOR' | 'CORRESPONDENT
 	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
 	await page.route(`${API}/equipe/me`, route => json(route, { id: 'e2e', nome: 'Gabriel Paiva', papel }))
 	// a raiz do Hub de cada papel: o login só precisa terminar numa tela carregada
-	await page.route(/\/hub\/(gerente|corretor|correspondente)\/visao-geral$/, route =>
+	await page.route(/\/hub\/(dono|corretor|correspondente)\/visao-geral$/, route =>
 		route.fulfill({ status: 500, body: '' }),
 	)
 	await page.goto('/dwhub/login')
@@ -95,7 +95,7 @@ async function entrar(page: Page, papel: 'GERENTE' | 'CORRETOR' | 'CORRESPONDENT
 /** Responde a fila e guarda cada caminho pedido, para provar o que foi à API. */
 async function fila(page: Page, corpo: (url: URL) => unknown = () => FILA) {
 	const pedidos: string[] = []
-	await page.route(/\/hub\/gerente\/leads(\?.*)?$/, route => {
+	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route => {
 		const url = new URL(route.request().url())
 		pedidos.push(`${url.pathname}${url.search}`)
 		return json(route, corpo(url))
@@ -135,18 +135,16 @@ test('a aba, o corretor e a busca vão à URL e à API', async ({ page }) => {
 
 	await page.getByRole('tab', { name: /Novo/ }).click()
 	await expect(page).toHaveURL(/\/dwhub\/leads\?estado=NOVO$/)
-	await expect.poll(() => pedidos.at(-1)).toBe('/hub/gerente/leads?estado=NOVO')
+	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?estado=NOVO')
 
 	await page.getByRole('button', { name: 'Todos os corretores' }).click()
 	await page.getByRole('option', { name: 'Diego Barros' }).click()
 	await expect(page).toHaveURL(new RegExp(`/dwhub/leads\\?estado=NOVO&corretor=${DIEGO}$`))
-	await expect.poll(() => pedidos.at(-1)).toBe(`/hub/gerente/leads?estado=NOVO&corretor=${DIEGO}`)
+	await expect.poll(() => pedidos.at(-1)).toBe(`/hub/dono/leads?estado=NOVO&corretor=${DIEGO}`)
 	await expect(page.getByRole('button', { name: 'Diego Barros' })).toBeVisible()
 
 	await page.getByRole('searchbox', { name: 'Buscar por nome ou CPF' }).fill('Roberto')
-	await expect
-		.poll(() => pedidos.at(-1))
-		.toBe(`/hub/gerente/leads?estado=NOVO&corretor=${DIEGO}&busca=Roberto`)
+	await expect.poll(() => pedidos.at(-1)).toBe(`/hub/dono/leads?estado=NOVO&corretor=${DIEGO}&busca=Roberto`)
 
 	// recarregar mantém o recorte
 	await page.reload()
@@ -167,7 +165,7 @@ test('trocar a aba enquanto a busca espera mantém as duas, e o espaço digitado
 	await campo.fill('Ana ')
 	await page.getByRole('tab', { name: /Novo/ }).click()
 
-	await expect.poll(() => pedidos.at(-1)).toBe('/hub/gerente/leads?estado=NOVO&busca=Ana')
+	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?estado=NOVO&busca=Ana')
 	await expect(page).toHaveURL(/\/dwhub\/leads\?estado=NOVO&busca=Ana$/)
 	await expect(campo).toHaveValue('Ana ')
 })
@@ -198,9 +196,7 @@ test('a fila vazia diz que não há lead, e o corretor escolhido muda a frase', 
 
 test('a leitura que falha mostra o erro com "Tentar de novo"', async ({ page }) => {
 	await entrar(page, 'GERENTE')
-	await page.route(/\/hub\/gerente\/leads(\?.*)?$/, route =>
-		route.fulfill({ status: 502, body: 'Bad Gateway' }),
-	)
+	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route => route.fulfill({ status: 502, body: 'Bad Gateway' }))
 
 	await page.goto('/dwhub/leads')
 
@@ -211,7 +207,7 @@ test('a leitura que falha mostra o erro com "Tentar de novo"', async ({ page }) 
 test('o corretor continua vendo os leads dele (B02) na mesma rota', async ({ page }) => {
 	await entrar(page, 'CORRETOR')
 	let doGerente = 0
-	await page.route(/\/hub\/gerente\/leads/, route => {
+	await page.route(/\/hub\/dono\/leads/, route => {
 		doGerente++
 		return route.fulfill({ status: 403, body: '' })
 	})

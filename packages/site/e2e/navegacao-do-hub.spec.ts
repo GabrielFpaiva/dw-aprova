@@ -24,9 +24,7 @@ async function entrar(page: Page, papel: 'GERENTE' | 'CORRETOR') {
 	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
 	await json(page, '**/equipe/me', { id: 'e2e', nome: 'Ana Lima', papel })
 	// a raiz do Hub de cada papel: vazia, só para o login terminar numa tela carregada
-	await page.route(/\/hub\/(gerente|corretor)\/visao-geral/, route =>
-		route.fulfill({ status: 500, body: '' }),
-	)
+	await page.route(/\/hub\/(dono|corretor)\/visao-geral/, route => route.fulfill({ status: 500, body: '' }))
 	await page.goto('/dwhub/login')
 	await page.getByLabel('E-mail').fill('ana.lima@dwaprova.com.br')
 	await page.getByLabel('Senha').fill('senha-correta-123')

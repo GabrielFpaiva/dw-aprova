@@ -155,6 +155,7 @@ describe('hub · o que relê sozinho', () => {
 		expect(releSozinha('/hub/corretor/visao-geral')).toBe(true)
 		expect(releSozinha('/hub/correspondente/visao-geral')).toBe(true)
 		expect(releSozinha('/hub/gerente/visao-geral')).toBe(true)
+		expect(releSozinha('/hub/dono/visao-geral')).toBe(true)
 	})
 
 	/** Task 20: o filtro vai no caminho; a visão geral filtrada continua viva. */
@@ -181,6 +182,7 @@ describe('hub · o que relê sozinho', () => {
 		expect(releSozinha('/hub/admin/financiamentos?etapa=EM_ANALISE')).toBe(true)
 		// a A02 do Gerente (task 53): o corretor registra contato e libera enquanto o Gerente olha a fila
 		expect(releSozinha('/hub/gerente/leads')).toBe(true)
+		expect(releSozinha('/hub/dono/leads')).toBe(true)
 		expect(releSozinha('/hub/gerente/leads?estado=CONTATO_PENDENTE&busca=Ana')).toBe(true)
 	})
 

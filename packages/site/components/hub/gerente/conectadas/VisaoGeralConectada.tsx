@@ -6,7 +6,12 @@ import { decidirSolicitacao } from '@/lib/hub/acoes'
 import { useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { tempoDesde } from '@/lib/hub/formatar'
-import { mensagemDoErroDaLiberacao, prazoDoPedido, subtituloDaVisaoGeral } from '@/lib/hub/gerente'
+import {
+	CAMINHOS_DO_GERENTE,
+	mensagemDoErroDaLiberacao,
+	prazoDoPedido,
+	subtituloDaVisaoGeral,
+} from '@/lib/hub/gerente'
 import { useAcao } from '@/lib/hub/useAcao'
 import { useNovoLead } from '../../corretor/conectadas/useNovoLead'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -14,7 +19,7 @@ import { AutorizarAcesso, RecusarAcesso } from '../DecisaoDeAcesso'
 import { acaoNovoLead, NAVBAR_DO_GERENTE } from '../navbar'
 import { VisaoGeralGerente } from '../VisaoGeral'
 
-/** O que `GET /hub/gerente/visao-geral` devolve (VisaoGeralGerenteOutputSchema, na API). */
+/** O que `GET /hub/gerente/visao-geral` (pedido pelo apelido `/hub/dono/…` neste deploy) devolve (VisaoGeralGerenteOutputSchema, na API). */
 interface VisaoGeralLida {
 	equipe: { corretoresAtivos: number; correspondentesAtivos: number; convitesPendentes: number }
 	liberacoes: {
@@ -42,7 +47,7 @@ interface VisaoGeralLida {
  * recusar o acesso ao documento vão para `/solicitacoes/:id/aprovar|recusar`, como a A01 antiga.
  */
 export function VisaoGeralGerenteConectada({ iniciais }: { iniciais: string }) {
-	const leitura = useLeitura<VisaoGeralLida>('/hub/gerente/visao-geral')
+	const leitura = useLeitura<VisaoGeralLida>(CAMINHOS_DO_GERENTE.visaoGeral)
 	const [erro, setErro] = useState<string | undefined>()
 	/** Autorizar duas vezes mandava duas aprovações (varredura de 28/09): uma decisão por vez. */
 	const andamento = useAcao(mensagemDoErroDaLiberacao)

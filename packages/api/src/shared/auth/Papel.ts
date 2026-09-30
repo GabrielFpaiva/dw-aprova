@@ -35,6 +35,16 @@ export function isPapel(valor: unknown): valor is Papel {
  */
 const NOMES_ANTIGOS: Readonly<Record<string, Papel>> = { DONO: Papel.GERENTE, ADMIN_GERAL: Papel.GERENTE }
 
+/**
+ * Como o Gerente pode estar gravado no banco: `GERENTE`, ou `DONO` entre o deploy da API da task 59
+ * e a migration 0048, que vai à mão. Toda consulta que filtra pelo papel do Gerente usa esta lista, e
+ * toda linha lida passa por `papelVigente`. Transição de um deploy: sai com os apelidos `/hub/dono/*`.
+ */
+export const GERENTE_NO_BANCO: readonly string[] = [Papel.GERENTE, 'DONO']
+
+/** Os papéis internos como podem estar gravados no banco (ver `GERENTE_NO_BANCO`). */
+export const PAPEIS_INTERNOS_NO_BANCO: readonly string[] = [...PAPEIS_INTERNOS, 'DONO']
+
 /** O papel de hoje para um valor lido do token ou do banco; `null` quando não é papel nenhum. */
 export function papelVigente(valor: unknown): Papel | null {
 	if (isPapel(valor)) return valor

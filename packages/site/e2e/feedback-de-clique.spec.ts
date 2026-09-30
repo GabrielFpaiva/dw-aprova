@@ -16,7 +16,7 @@ function json(route: Route, corpo: unknown, status = 200) {
 async function entrarComoGerente(page: Page) {
 	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
 	await page.route('**/equipe/me', route => json(route, { id: 'e2e', nome: 'Ana Lima', papel: 'GERENTE' }))
-	await page.route(/\/hub\/gerente\/visao-geral/, route => route.fulfill({ status: 500, body: '' }))
+	await page.route(/\/hub\/dono\/visao-geral/, route => route.fulfill({ status: 500, body: '' }))
 	await page.goto('/dwhub/login')
 	await page.getByLabel('E-mail').fill('ana.lima@dwaprova.com.br')
 	await page.getByLabel('Senha').fill('senha-correta-123')

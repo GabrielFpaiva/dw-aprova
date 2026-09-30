@@ -838,7 +838,9 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				from usuario u
 			),
 			pessoas as (
-				select u.id, u.nome, u.email, u.papel::text as papel, u.ativo, carga.carga,
+				-- Task 59: a linha do Gerente ainda DONO (antes da 0048) conta e aparece como Gerente.
+				select u.id, u.nome, u.email,
+					(case when u.papel = 'DONO' then 'GERENTE' else u.papel::text end) as papel, u.ativo, carga.carga,
 					(select max(em) from evento_auditoria e where e.autor_id = u.id) as ultima_atividade
 				from usuario u join carga on carga.id = u.id
 			)
@@ -892,8 +894,12 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				? []
 				: (
 						await db.execute<{ id: string; nome: string; email: string; papel: string }>(sql`
-							select id, nome, email, papel from convite
-							where aceito_em is null ${aba ? sql`and papel = ${aba === 'CORRETORES' ? 'CORRETOR' : aba === 'CORRESPONDENTES' ? 'CORRESPONDENTE' : 'GERENTE'}` : sql``}
+							select * from (
+								select id, nome, email,
+									(case when papel = 'DONO' then 'GERENTE' else papel end) as papel
+								from convite where aceito_em is null
+							) c
+							${aba ? sql`where papel = ${aba === 'CORRETORES' ? 'CORRETOR' : aba === 'CORRESPONDENTES' ? 'CORRESPONDENTE' : 'GERENTE'}` : sql``}
 							order by nome
 						`)
 					).rows

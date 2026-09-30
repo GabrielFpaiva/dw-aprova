@@ -36,7 +36,7 @@ async function montarApi(page: Page, papel: 'CORRETOR' | 'GERENTE' = 'CORRETOR')
 		const caminho = new URL(req.url()).pathname
 
 		if (caminho === '/equipe/me') return responder(route, 200, { id: 'e2e', nome: 'Marina Souza', papel })
-		if (caminho === '/hub/gerente/visao-geral') {
+		if (caminho === '/hub/dono/visao-geral') {
 			estado.leiturasDaVisaoGeral += 1
 			return responder(route, 200, {
 				equipe: { corretoresAtivos: 2, correspondentesAtivos: 1, convitesPendentes: 0 },

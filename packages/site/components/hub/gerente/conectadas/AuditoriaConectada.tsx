@@ -5,6 +5,7 @@ import { useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, lerFiltro, lerId, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
 import { hora } from '@/lib/hub/formatar'
+import { papelDoFiltroNaApi } from '@/lib/hub/gerente'
 import { alvoDoEvento, autorDoEvento, leituraDaAcao } from '@/lib/hub/leituraDaAuditoria'
 import { pendente } from '@/lib/hub/pendencias'
 import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
@@ -56,7 +57,7 @@ export function AuditoriaConectada({ iniciais }: { iniciais: string }) {
 			dias: periodo === '7' ? null : periodo,
 			categoria,
 			autorId: pessoa,
-			papel: perfil,
+			papel: papelDoFiltroNaApi(perfil),
 			busca: busca.aplicada,
 		}),
 		{ manterAoTrocar: true },

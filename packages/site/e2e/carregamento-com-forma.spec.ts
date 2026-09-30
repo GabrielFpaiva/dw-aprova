@@ -82,7 +82,7 @@ test('com a API lenta, a negociação carrega com o esqueleto de detalhe', async
 
 test('do esqueleto ao dado, a navbar fica: só o corpo troca', async ({ page }) => {
 	await page.route(`${API}/equipe/me`, route => json(route, { id: 'd1', nome: 'Ana Lima', papel: 'GERENTE' }))
-	await page.route(`${API}/hub/gerente/visao-geral`, route => json(route, VISAO_GERAL_DO_GERENTE))
+	await page.route(`${API}/hub/dono/visao-geral`, route => json(route, VISAO_GERAL_DO_GERENTE))
 	let soltar: () => void = () => {}
 	const liberada = new Promise<void>(resolver => {
 		soltar = resolver
@@ -109,7 +109,7 @@ test('do esqueleto ao dado, a navbar fica: só o corpo troca', async ({ page }) 
 test('"Tentar de novo" relê a tela sem recarregar a página nem voltar à splash', async ({ page }) => {
 	await page.route(`${API}/equipe/me`, route => json(route, { id: 'd1', nome: 'Ana Lima', papel: 'GERENTE' }))
 	let falhas = 1
-	await page.route(`${API}/hub/gerente/visao-geral`, route => {
+	await page.route(`${API}/hub/dono/visao-geral`, route => {
 		if (falhas-- > 0) return json(route, { error: 'ERRO_INESPERADO' }, 500)
 		return json(route, VISAO_GERAL_DO_GERENTE)
 	})
@@ -241,7 +241,7 @@ test('no F5, a leitura da tela sai logo depois do perfil, sem esperar a splash',
 		await json(route, { id: 'd1', nome: 'Ana Lima', papel: 'GERENTE' })
 		perfilEm = Date.now()
 	})
-	await page.route(`${API}/hub/gerente/visao-geral`, route => {
+	await page.route(`${API}/hub/dono/visao-geral`, route => {
 		telaEm = Date.now()
 		return json(route, VISAO_GERAL_DO_GERENTE)
 	})
@@ -264,7 +264,7 @@ test('no F5, a leitura da tela sai logo depois do perfil, sem esperar a splash',
  */
 test('no F5, o diálogo aberto pelo endereço pega o foco quando a splash sai', async ({ page }) => {
 	await page.route(`${API}/equipe/me`, route => json(route, { id: 'd1', nome: 'Ana Lima', papel: 'GERENTE' }))
-	await page.route(`${API}/hub/gerente/visao-geral`, route => json(route, VISAO_GERAL_DO_GERENTE))
+	await page.route(`${API}/hub/dono/visao-geral`, route => json(route, VISAO_GERAL_DO_GERENTE))
 	await page.route(/\/hub\/admin\/pedidos-do-titular\?/, route =>
 		json(route, {
 			indicadores: {

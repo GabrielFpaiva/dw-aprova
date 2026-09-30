@@ -131,7 +131,7 @@ async function montarApi(page: Page, perfil: (typeof PERFIL)[keyof typeof PERFIL
 		api.recebidos.push({ metodo, caminho, corpo })
 
 		if (caminho === '/equipe/me') return responder(route, 200, perfil)
-		if (caminho === '/hub/gerente/visao-geral')
+		if (caminho === '/hub/dono/visao-geral')
 			return responder(route, 200, { equipe: {}, liberacoes: [], desistencias: [], pedidosDoTitular: [] })
 
 		if (caminho === '/hub/admin/imoveis')

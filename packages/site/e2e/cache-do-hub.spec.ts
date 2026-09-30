@@ -35,7 +35,7 @@ function contar(page: Page, caminho: RegExp, corpo: unknown): { total: number } 
 test('voltar a Clientes pela navbar usa o que já foi lido', async ({ page }) => {
 	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
 	const perfil = contar(page, /\/equipe\/me$/, { id: 'e2e', nome: 'Ana Lima', papel: 'GERENTE' })
-	await page.route(/\/hub\/gerente\/visao-geral/, route => route.fulfill({ status: 500, body: '' }))
+	await page.route(/\/hub\/dono\/visao-geral/, route => route.fulfill({ status: 500, body: '' }))
 	const clientes = contar(page, /\/hub\/admin\/clientes(\?.*)?$/, CLIENTES)
 	// Imóveis é só a tela de passagem: a leitura dela falha e a tela mostra o erro
 	await page.route(/\/hub\/admin\/imoveis$/, route => route.fulfill({ status: 500, body: '' }))
