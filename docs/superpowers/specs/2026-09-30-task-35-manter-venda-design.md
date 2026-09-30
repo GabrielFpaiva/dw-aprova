@@ -100,7 +100,7 @@
 - **Pen, antes do código:** frame novo **D06.2 · Manter venda (A06)**, clonado de `xU4S6`, com o
   botão no cabeçalho e o diálogo aberto; e o `xU4S6` ganha o botão "Manter venda". Os dois entram no
   grupo `dono` do `fidelity.config.json`, com story `parameters.fidelity = { pen }`, e a entrega fecha
-  com `bun fidelity --group dono` saindo 0.
+  com `bun fidelity --group gerente` saindo 0.
 
 ## Fora do escopo
 
@@ -130,7 +130,7 @@
 - **Notificação**: teste da regra `vendaMantida` (destinatário é o corretor da negociação).
 - **Http** (`Conducao.http.test.ts`): rota e mapa de erros.
 - **Site**: story "Manter venda" da A06 com dado fixo e `fidelity`; e2e com `page.route` (abre o
-  diálogo, envia, a A06 relida sem o botão, e a A01 sem a linha); `bun fidelity --group dono` com 0.
+  diálogo, envia, a A06 relida sem o botão, e a A01 sem a linha); `bun fidelity --group gerente` com 0.
 - `/revisar-pr` sobre o diff.
 
 ## Tamanho e dependências

@@ -16,7 +16,7 @@ nome da task no ClickUp é a posição nesta lista.
 ## O critério
 
 Entregar primeiro o que deixa a DW **operar o Hub de ponta a ponta com dado real**: o corretor
-cadastra, negocia, junta documento; o correspondente leva ao banco e fecha na conformidade; o Dono
+cadastra, negocia, junta documento; o correspondente leva ao banco e fecha na conformidade; o Gerente
 carrega o estoque. O app do cliente vem depois — o Hub funciona sem ele, porque o corretor cadastra
 o cliente (A14).
 
@@ -31,14 +31,15 @@ cara depois que houver processo gravado em produção.
    - não consegue, e mexe no modelo ou no banco → junto das 01–03;
    - não consegue, e é tela ou bug que trava o uso → junto das 04–09;
    - consegue, mas incomoda → junto das 11–28, com o fluxo principal (corretor e
-     correspondente) antes do que só o Dono vê;
+     correspondente) antes do que só o Gerente vê;
    - é do app do cliente ou do push → junto das 29–31.
 3. **Número:** se cair no fim, pega o próximo livre. Se cair no meio, renumerar as de baixo no
    ClickUp **e** nesta página, no mesmo momento, para os dois não divergirem.
 4. **Lista:** até o grupo das 04–09 (mais a 10, da landing), vai para a `Sprint Atual`; do resto, para o `Backlog`.
    Prioridade `high` na Sprint Atual e `normal` no Backlog; `urgent` só para o que já está
    errado em produção.
-5. **Descrição:** caminhos `dono/`, papel `DONO`. Não existe mais `admin/` nem `ADMIN_GERAL`.
+5. **Descrição:** caminhos `gerente/`, papel `GERENTE` (era `dono/` e `DONO` até a task 59). Não
+   existe mais `admin/` nem `ADMIN_GERAL`.
    Se depender de outra task, dizer qual na descrição e na coluna "Depende de" desta página.
 
 As tasks que saíram da supertask (32 a 39) pegaram os números livres do fim, sem renumerar as de
@@ -140,7 +141,7 @@ dia. Nenhuma trava o percurso da reunião, que passa de ponta a ponta (A1, #136)
 | 32 | [API · Índice de `evento_auditoria` por `(entidade, entidade_id, em)`](https://app.clickup.com/t/86e3g4udu) · [spec](superpowers/specs/2026-09-30-task-32-indice-evento-auditoria-design.md) | Gabriel | ✅ #161 (migration `0044`, aplicada em produção à mão em 29/09) |
 | 33 | [API · Guardar qual banco analisa o processo](https://app.clickup.com/t/86e3g4uej) · [spec](superpowers/specs/2026-09-30-task-33-banco-do-processo-design.md) | sem dono | muda o modelo e pede migration. Com o banco no processo, a resposta ao titular (A16) sai com o nome preenchido, e o `[nome do banco]` fica só para o pedido sem processo (decisão 12) |
 | 34 | [API · Abrir documento já carimbado pela API](https://app.clickup.com/t/86e3g4ug6) · [spec](superpowers/specs/2026-09-30-task-34-abrir-documento-carimbado-design.md) | sem dono | ok do Gabriel no texto da marca. A rota do arquivo devolve o PDF com a marca de abertura (imagem segue sem carimbo), sem migration. É o que resolve o PDF da B09 no celular, que abre em outra aba (decisão 7; #138) |
-| 35 | [Hub · "Manter venda" no aviso de desistência (A01)](https://app.clickup.com/t/86e3g4uhc) · [spec](superpowers/specs/2026-09-30-task-35-manter-venda-design.md) | Gabriel | diálogo no pen antes. Usecase `ManterVenda` do Dono que só grava auditoria, e a A01 esconde o aviso mais antigo que ele; sem migration (decisão 9). Só se o Gabriel quiser: a decisão 7a do Hub sem admin recusou estado no aviso |
+| 35 | [Hub · "Manter venda" no aviso de desistência (A01)](https://app.clickup.com/t/86e3g4uhc) · [spec](superpowers/specs/2026-09-30-task-35-manter-venda-design.md) | Gabriel | diálogo no pen antes. Usecase `ManterVenda` do Gerente que só grava auditoria, e a A01 esconde o aviso mais antigo que ele; sem migration (decisão 9). Só se o Gabriel quiser: a decisão 7a do Hub sem admin recusou estado no aviso |
 | 36 | [Pen · Atualizar o `dw-hub.pen` com o que mudou em 29/09](https://app.clickup.com/t/86e3g4um1) · [spec](superpowers/specs/2026-09-30-task-36-pen-depois-de-29-09-design.md) | Gabriel | — (ver a lista abaixo) |
 | 37 | [Hub · Régua de fidelidade dos grupos `corretor` e `correspondente`](https://app.clickup.com/t/86e3g4un2) · [spec](superpowers/specs/2026-09-30-task-37-regua-corretor-correspondente-design.md) | sem dono | 36; app Pen aberto. `bun fidelity --group corretor` e `--group correspondente` saindo com código 0 |
 | 38 | [Infra · CI do GitHub sem runner](https://app.clickup.com/t/86e3g4unv) · [spec](superpowers/specs/2026-09-30-task-38-ci-sem-runner-design.md) | sem dono | — (as PRs de 29/09 foram validadas só localmente; a #138 pôs no `ci.yml` a suíte do celular, cerca de 3 min) |
@@ -207,7 +208,7 @@ marcada como absorvida pela 63.
 | 56 | A · ajustes rápidos | [Hub · "Abrir negociação" verde e rótulo do documento de identidade](https://app.clickup.com/t/86e3gk3vm) · [spec](superpowers/specs/2026-09-30-task-56-iniciar-negociacao-verde-e-identidade-design.md) | ✅ #173 |
 | 57 | A · ajustes rápidos | [API · Certidões e FGTS opcionais, estado civil declarado](https://app.clickup.com/t/86e3gk3vn) · [spec](superpowers/specs/2026-09-30-task-57-certidoes-opcionais-e-estado-civil-design.md) | — (migration 0046; a 2ª leva da renda formal fica vazia, e a trava da 03 precisa saber) |
 | 58 | B · Serasa | [API · O Serasa sai do fluxo](https://app.clickup.com/t/86e3gk3vp) | — (desfaz a análise automática da #158) |
-| 59 | C · Gerente | [API + Hub · Dono vira Gerente](https://app.clickup.com/t/86e3gk3vx) | — (entra com a fila de PRs vazia; migration) |
+| 59 | C · Gerente | [API + Hub · Dono vira Gerente](https://app.clickup.com/t/86e3gk3vx) · [spec](superpowers/specs/2026-09-30-task-59-dono-vira-gerente-design.md) | — (entra com a fila de PRs vazia; migration) |
 | 60 | D · lead como porta de entrada | [API · Lead para todo cliente, com origem, na fila do Gerente](https://app.clickup.com/t/86e3gk3zp) | 58, 59 |
 | 61 | D · lead como porta de entrada | [Landing · Página de captura com UTM que leva ao WhatsApp](https://app.clickup.com/t/86e3gk40d) | 60 |
 | 62 | D · lead como porta de entrada | [Hub · Triagem do lead e delegação ao correspondente](https://app.clickup.com/t/86e3gk40y) | 60 |

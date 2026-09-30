@@ -19,6 +19,14 @@ quando precisar.
 |---|---|---|---|---|
 | `0045_origem_e_observacao_do_lead` | 18 / #169 (já na `main`) | `lead.origem`, `lead.observacao` | 46 | ⚠️ **conferir já**: a #169 está no ar; se a contagem em produção der 45, as telas de leads estão quebradas e a 0045 vai agora, fora do lote |
 | `0046_estado_civil_do_cliente` | 57 / #174 (mesclada na integração) | tipo `estado_civil` e `cliente.estado_civil` anulável | 47 | pendente (fim do lote) |
+| `0047_dono_vira_gerente` | 59 / PR a abrir | `DONO` vira `GERENTE` em `usuario.papel`, `convite.papel` e `auth.users.raw_app_meta_data.papel` (só dados) | 48 | pendente (fim do lote) — ⚠️ aplicar e mesclar a integração **em seguida** (ver abaixo) |
+
+**A 0047 e o deploy, em seguida.** A API de antes só conhece `DONO`: da 0047 aplicada até o Render
+subir a API do lote, ela lê `GERENTE` no banco e deixa **o Gerente** fora do Hub (corretor e
+correspondente seguem). A API nova lê `DONO` como `GERENTE` (`papelVigente`), no banco e no token,
+então aguenta qualquer ordem. Aplicar depois do deploy não dá: o `drizzle-kit migrate` aplica em
+sequência, e as migrations do lote depois da 0047 têm de estar antes da API. Então: aplicar o lote e
+mesclar a integração na `main` na mesma sentada. Spec da task 59, "Transição".
 
 Fora do drizzle, também no fim:
 
