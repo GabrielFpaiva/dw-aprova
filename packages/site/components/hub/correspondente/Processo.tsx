@@ -77,7 +77,11 @@ export interface ProcessoProps {
 
 const pode = (props: ProcessoProps, acao: AcaoDoProcesso) => props.acoes.includes(acao)
 
-/** C02 · Correspondente — processo de financiamento (D9JHcC). */
+/**
+ * C02 · Correspondente — processo de financiamento (D9JHcC). Desde a task 55 a tela não mostra botão
+ * bloqueado: a ação que o processo não admite agora some, e o "Registrar conformidade" mora só no
+ * "O que fazer agora" (a navbar o repetia, e bloqueado na maior parte das etapas).
+ */
 export function Processo(props: ProcessoProps) {
 	const { processo, contagem } = props
 	const ir = (href: string) => () => navegar(href)
@@ -89,9 +93,6 @@ export function Processo(props: ProcessoProps) {
 				iniciais: props.iniciaisUsuario,
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,
-				acao: pode(props, 'REGISTRAR_CONFORMIDADE')
-					? { rotulo: 'Registrar conformidade', icone: Landmark, aoClicar: ir(props.hrefs.retorno) }
-					: { rotulo: 'Registrar conformidade', icone: Landmark, desabilitado: true },
 			}}
 		>
 			<CabecalhoEntidade
@@ -100,23 +101,21 @@ export function Processo(props: ProcessoProps) {
 				dados={processo.dados}
 				selo={<Selo tom={processo.situacao.tom}>{processo.situacao.rotulo}</Selo>}
 			>
-				<Botao
-					variante="secundario"
-					icone={TriangleAlert}
-					desabilitado={!pode(props, 'REGISTRAR_INCONFORMIDADE')}
-					aoClicar={ir(props.hrefs.pendencia)}
-				>
-					Pedir correção ao corretor
-				</Botao>
-				<Botao
-					variante="primario"
-					icone={CircleArrowRight}
-					desabilitado={!pode(props, 'AVANCAR_ETAPA') && !pode(props, 'REENVIAR')}
-					carregando={props.ocupada === 'AVANCAR_ETAPA' || props.ocupada === 'REENVIAR'}
-					aoClicar={() => props.aoAgir?.(pode(props, 'REENVIAR') ? 'REENVIAR' : 'AVANCAR_ETAPA')}
-				>
-					{pode(props, 'REENVIAR') ? 'Reenviar para análise' : 'Avançar etapa'}
-				</Botao>
+				{pode(props, 'REGISTRAR_INCONFORMIDADE') ? (
+					<Botao variante="secundario" icone={TriangleAlert} aoClicar={ir(props.hrefs.pendencia)}>
+						Pedir correção ao corretor
+					</Botao>
+				) : null}
+				{pode(props, 'AVANCAR_ETAPA') || pode(props, 'REENVIAR') ? (
+					<Botao
+						variante="primario"
+						icone={CircleArrowRight}
+						carregando={props.ocupada === 'AVANCAR_ETAPA' || props.ocupada === 'REENVIAR'}
+						aoClicar={() => props.aoAgir?.(pode(props, 'REENVIAR') ? 'REENVIAR' : 'AVANCAR_ETAPA')}
+					>
+						{pode(props, 'REENVIAR') ? 'Reenviar para análise' : 'Avançar etapa'}
+					</Botao>
+				) : null}
 			</CabecalhoEntidade>
 			<Abas
 				ativa={props.abaAtiva === 'HISTORICO' ? 'ETAPAS' : props.abaAtiva}

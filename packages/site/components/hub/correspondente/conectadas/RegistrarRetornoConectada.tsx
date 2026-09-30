@@ -1,6 +1,5 @@
 'use client'
 
-import { Landmark } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import { chamarApi } from '@/lib/hub/api'
@@ -49,7 +48,6 @@ export function RegistrarRetornoConectada({ id, iniciais }: { id: string; inicia
 		ativa: 'financiamentos' as const,
 		iniciais,
 		...NAVBAR_DO_CORRESPONDENTE,
-		acao: { rotulo: 'Registrar conformidade', icone: Landmark },
 	}
 	if (leitura.estado !== 'pronta')
 		return (
