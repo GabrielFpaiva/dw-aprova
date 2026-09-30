@@ -168,7 +168,8 @@ test.describe('Sair do Hub pelo menu de perfil', () => {
 
 	/**
 	 * D02: o que não é tarefa do dia fica no menu do avatar do Gerente, na ordem do pen, mais o
-	 * Financeiro (task 69, `menuDoPerfil.ts`), que o pen ainda não desenha.
+	 * Financeiro (task 69, `menuDoPerfil.ts`) e as Metas e desempenho (task 73), que o pen ainda não
+	 * desenha. A 73 entrou na `main` sem atualizar este spec (review da #197; o CI não roda e2e).
 	 */
 	test('o Gerente tem auditoria, financeiro, configurações, pedidos do titular e alertas no menu, e o Sair', async ({
 		page,
@@ -180,6 +181,7 @@ test.describe('Sair do Hub pelo menu de perfil', () => {
 		await expect(page.locator('.dwhub-perfil-menu a')).toHaveText([
 			'Auditoria',
 			'Financeiro',
+			'Metas e desempenho',
 			'Configurações',
 			'Pedidos do titular',
 			'Alertas por e-mail',
