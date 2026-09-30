@@ -225,8 +225,9 @@ os alvos, sai a entrada da task 53 do `ITEM_TILE_ALLOWLIST` (`scripts/fidelity/a
 ### 12. CRECI, WhatsApp e CPF no convite de corretor (task 64, #181/#182)
 
 - **D03.3 (`bMO7v`) / D03.4 (`bQnOe`)**: desenhar CRECI, WhatsApp e CPF no convite de corretor. O
-  código mostra os três quando o perfil é Corretor, com a máscara da B14
-  (`components/hub/gerente/ConviteDaEquipe.tsx`; spec `2026-09-30-task-64-convite-com-creci-design.md`).
+  código mostra os três quando o perfil é Corretor, com a máscara da B14 (no WhatsApp,
+  `mascararWhatsapp`, que também tira o +55 colado; `components/hub/gerente/ConviteDaEquipe.tsx`;
+  spec `2026-09-30-task-64-convite-com-creci-design.md`).
 
 ### Depois de editar
 

@@ -32,8 +32,9 @@
   errado é `ENTRADA_INVALIDA`); a falta de um deles no convite de corretor é
   `DADOS_DO_CORRETOR_OBRIGATORIOS`, 422 na rota. Os três não entram no `dados` da auditoria (o `dados`
   não leva dado pessoal; segue `{ papel }`).
-- **`GET /equipe`** (`ListarEquipe`) devolve `creci` e `whatsapp` (nulos sem os dados). O CPF não sai
-  na lista: ninguém o lê por aqui.
+- **`GET /equipe`** (`ListarEquipe`) devolve `creci` e `whatsapp`, nulos sem os dados e para quem não é
+  corretor: o corretor promovido guarda os dados no banco, mas a lista não os mostra no papel novo. O
+  CPF não sai na lista: ninguém o lê por aqui.
 
 ### Banco (migration `0051_dados_do_corretor_no_convite`)
 
@@ -67,8 +68,9 @@ depois: 52. A 0050 é de outra task.
 ### Site (branch `feat/convite-com-creci-no-hub`)
 
 - A D03.3 mostra CRECI, WhatsApp e CPF quando o perfil é Corretor, com a máscara da B14
-  (`mascararTelefone`, `mascararCpf`, de `lib/hub/cadastroDeCliente.ts`). O CRECI não tem `maxLength`:
-  o limite da API conta depois de aparar.
+  (`mascararCpf`, de `lib/hub/cadastroDeCliente.ts`; no WhatsApp, `mascararWhatsapp`, de
+  `lib/hub/conviteDeCorretor.ts`: a máscara da B14 que também tira o +55 colado). O CRECI não tem
+  `maxLength`: o limite da API conta depois de aparar.
 - `lib/hub/conviteDeCorretor.ts`: a regra do `CreciSchema` copiada (`normalizarCreci`,
   `dadosDoCorretorCompletos`), os erros que já são erro enquanto se digita (`errosDoCorretor`: caractere
   que o CRECI não aceita, CRECI longo, CPF de 11 dígitos que não confere; o que está pela metade não
