@@ -414,6 +414,13 @@
       "when": 1790747300000,
       "tag": "0060_pedido_do_lead_da_captura",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1790747400000,
+      "tag": "0061_metas_de_venda",
+      "breakpoints": true
     }
   ]
 }

@@ -131,6 +131,16 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		).toBe('comissão sobre o VGV 5,5% → sem percentual, processo parado 10 → 12 dias')
 	})
 
+	/** Task 73: a meta do corretor no mês, com o antes e o depois; nulo é sem meta. */
+	it('a meta de vendas diz o mês e o antes e o depois', () => {
+		const meta = (de: number | null, para: number | null) =>
+			alvoDoEvento(evento('definir_meta', { corretorId: 'c1', mes: '2026-10', de, para }, null, 'usuario'))
+		expect(meta(null, 4)).toBe('meta de outubro de 2026: sem meta → 4 vendas')
+		expect(meta(4, 6)).toBe('meta de outubro de 2026: 4 → 6 vendas')
+		expect(meta(1, null)).toBe('meta de outubro de 2026: 1 venda → sem meta')
+		expect(leituraDaAcao('definir_meta', {}).titulo).toBe('Meta de vendas definida')
+	})
+
 	/**
 	 * Review das telas do Gerente: a saída do correspondente passou a levar os processos (item 43), e a
 	 * A12 dizia "carteira para Rodrigo" — o correspondente não tem carteira. E a edição de unidade

@@ -1,4 +1,4 @@
-import { Bell, Landmark, ScrollText, Settings, ShieldUser } from 'lucide-react'
+import { Bell, Landmark, ScrollText, Settings, ShieldUser, Target } from 'lucide-react'
 import type { Perfil } from '@/lib/hub/perfil'
 import type { ItemDoMenuDePerfil } from './MenuDePerfil'
 
@@ -41,10 +41,24 @@ export const FINANCEIRO: ItemDoMenuDePerfil = {
 	icone: Landmark,
 }
 
-/** O menu do avatar do Gerente, na ordem da D02 (Vnnm7), mais o Financeiro. Quem atende o titular é só ele. */
+/**
+ * "Metas e desempenho" (task 73): a meta de vendas de cada corretor no mês e o realizado. No avatar pelo
+ * mesmo motivo do Financeiro: a navbar do Gerente é a do pen. O pen não desenha o item.
+ */
+export const DESEMPENHO: ItemDoMenuDePerfil = {
+	rotulo: 'Metas e desempenho',
+	href: '/dwhub/desempenho',
+	icone: Target,
+}
+
+/**
+ * O menu do avatar do Gerente, na ordem da D02 (Vnnm7), mais o Financeiro e as Metas. Quem atende o
+ * titular é só ele.
+ */
 export const ITENS_DO_GERENTE: ItemDoMenuDePerfil[] = [
 	AUDITORIA,
 	FINANCEIRO,
+	DESEMPENHO,
 	CONFIGURACOES,
 	PEDIDOS_DO_TITULAR,
 	ALERTAS_POR_EMAIL,

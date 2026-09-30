@@ -341,6 +341,16 @@ export const DADOS_POR_ACAO = {
 	}),
 	// regras operacionais (G05) — só os valores que mudaram, antes e depois. Prazos e limite são
 	// números; o percentual da comissão (task 70) é texto decimal, nulo quando não definido.
+	/**
+	 * A meta de vendas do corretor no mês (task 73), com o antes e o depois; nulo é sem meta. A
+	 * entidade do evento é o corretor (`usuario`).
+	 */
+	definir_meta: z.object({
+		corretorId: z.string(),
+		mes: z.string(),
+		de: z.number().nullable(),
+		para: z.number().nullable(),
+	}),
 	editar_regras_operacionais: z.object({
 		antes: z.record(z.string(), z.union([z.number(), z.string(), z.null()])),
 		depois: z.record(z.string(), z.union([z.number(), z.string(), z.null()])),

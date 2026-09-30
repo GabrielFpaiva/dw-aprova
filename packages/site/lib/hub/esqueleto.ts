@@ -105,6 +105,8 @@ export const ESQUELETO_DA_TELA = {
 	FOLLOW_UPS: com('lista', { indicadores: 3, abas: false }),
 	// a fila do financeiro (task 69): sem nó no pen, cabeçalho, abas e a tabela
 	FINANCEIRO: com('lista', { indicadores: 0 }),
+	// metas e desempenho (task 73): sem nó no pen, três indicadores e a tabela, sem abas
+	DESEMPENHO: com('lista', { indicadores: 3, abas: false }),
 	// painéis de linhas
 	B11: com('painel', { linhas: 5 }),
 	A12: com('painel', { linhas: 8 }),

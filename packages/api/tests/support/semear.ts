@@ -24,6 +24,7 @@ export const TABELAS = [
 	'pedido_titular',
 	'notificacao',
 	'preferencia_notificacao',
+	'meta_de_venda',
 	'regra_operacional',
 	'evento_auditoria',
 	'dispositivo',

@@ -34,6 +34,8 @@ import { rotasExternas as rotasJornada } from '@jornada/handlers'
 import { INSTANCE_REGISTRY } from '@jornada/registry'
 import { rotasExternas as leadExterno, rotasInternas as leadInterno } from '@lead/handlers'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
+import { rotasInternas as metaInterno } from '@meta/handlers'
+import { INSTANCE_REGISTRY as META_REGISTRY } from '@meta/registry'
 import { rotasExternas as negociacaoExterno, rotasInternas as negociacaoInterno } from '@negociacao/handlers'
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import { rotasInternas as notificacaoInterno } from '@notificacao/handlers'
@@ -63,6 +65,7 @@ registerAll(container, DOCUMENTO_REGISTRY.real)
 registerAll(container, LEAD_REGISTRY.real)
 registerAll(container, ESTOQUE_REGISTRY.real)
 registerAll(container, EQUIPE_REGISTRY.real)
+registerAll(container, META_REGISTRY.real)
 registerAll(container, INTERESSE_REGISTRY.real)
 registerAll(container, NEGOCIACAO_REGISTRY.real)
 registerAll(container, ANOTACAO_REGISTRY.real)
@@ -93,6 +96,7 @@ const app = createApp(
 		rotasEstoqueExternas,
 		rotasEstoqueInternas,
 		equipeInterno,
+		metaInterno,
 		interesseExterno,
 		interesseInterno,
 		negociacaoExterno,

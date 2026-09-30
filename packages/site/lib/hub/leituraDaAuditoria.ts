@@ -9,6 +9,7 @@ import { NOME_DO_DOCUMENTO } from '@/components/hub/gerente/conectadas/documento
 import { MOTIVO_DE_RECUSA } from '@/components/hub/gerente/rotulosDoPedido'
 import type { TipoEventoAuditoria } from '@/components/hub/ListaDeEventos'
 import { ehPapelConhecido, papelLegivel } from '@/lib/papeis'
+import { rotuloDoMes } from './desempenho'
 import { ETAPA_DO_FINANCEIRO, type EtapaDoFinanceiro } from './financeiro'
 import { diaDoContato, motivoDoFollowUp } from './followUp'
 import { dinheiro, percentual } from './formatar'
@@ -115,6 +116,8 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	cancelar_visita: { titulo: 'Visita cancelada', tipo: 'ACESSO_NEGADO' },
 	registrar_desfecho_da_visita: { titulo: 'Desfecho da visita registrado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	editar_regras_operacionais: { titulo: 'Regras operacionais alteradas', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	// a meta de vendas do corretor no mês (task 73)
+	definir_meta: { titulo: 'Meta de vendas definida', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	iniciar_pdf_da_simulacao: { titulo: 'Envio do PDF da simulação iniciado', tipo: 'DOCUMENTO_ANEXADO' },
 	// equipe e estoque
 	aceitar_convite: { titulo: 'Convite aceito', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
@@ -193,6 +196,20 @@ const percentualNaTrilha = (valor: unknown) =>
  * "processo parado 10 → 14 dias": só o que mudou, como a auditoria grava. O percentual da comissão
  * é texto decimal, e não número de dias: "comissão sobre o VGV 5% → 5,5%".
  */
+/** Task 73: "meta de outubro de 2026: 4 → 6 vendas"; nulo é sem meta. */
+function mudancaDaMeta(dados: Record<string, unknown>): string | undefined {
+	if (typeof dados.mes !== 'string') return undefined
+	const lado = (v: unknown) => (typeof v === 'number' ? v : null)
+	const de = lado(dados.de)
+	const para = lado(dados.para)
+	const vendas = (n: number) => `${n} ${n === 1 ? 'venda' : 'vendas'}`
+	const mudanca =
+		de !== null && para !== null
+			? `${de} → ${vendas(para)}`
+			: `${de === null ? 'sem meta' : vendas(de)} → ${para === null ? 'sem meta' : vendas(para)}`
+	return `meta de ${rotuloDoMes(dados.mes)}: ${mudanca}`
+}
+
 function mudancaDasRegras(dados: Record<string, unknown>): string | undefined {
 	const antes = dados.antes as Record<string, unknown> | undefined
 	const depois = dados.depois as Record<string, unknown> | undefined
@@ -446,6 +463,7 @@ export function alvoDoEvento(evento: EventoParaLer): string {
 		daTriagem(evento.acao, evento.dados),
 		evento.acao === 'vincular_lead' ? doVinculo(evento.dados) : undefined,
 		evento.acao === 'editar_regras_operacionais' ? mudancaDasRegras(evento.dados) : undefined,
+		evento.acao === 'definir_meta' ? mudancaDaMeta(evento.dados) : undefined,
 		// só a inicial desce: a sigla fica ("RG, CPF", "FGTS"), desde o rótulo da task 56
 		dados.tipo && NOME_DO_DOCUMENTO[dados.tipo] ? inicialMinuscula(NOME_DO_DOCUMENTO[dados.tipo]) : undefined,
 		texto(dados.motivo) ? motivoDoEvento(evento.entidade, dados.motivo as string) : undefined,

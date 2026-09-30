@@ -14,6 +14,7 @@ import * as followup from '@followup/usecases'
 import * as interesse from '@interesse/usecases'
 import * as jornada from '@jornada/usecases'
 import * as lead from '@lead/usecases'
+import * as meta from '@meta/usecases'
 import * as negociacao from '@negociacao/usecases'
 import * as notificacao from '@notificacao/usecases'
 import * as regra from '@regra/usecases'
@@ -40,6 +41,7 @@ const MODULOS = [
 	interesse,
 	jornada,
 	lead,
+	meta,
 	negociacao,
 	notificacao,
 	regra,
