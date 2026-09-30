@@ -130,8 +130,9 @@ export function FormularioDeEmpreendimento(props: FormularioDeEmpreendimentoProp
 							selo: ['info-neutro', 'Automático'],
 						},
 						{
-							titulo: 'Guarda a galeria no storage privado',
-							detalhe: 'As imagens só abrem por link que expira em 1 hora',
+							// Task 74: as fotos vão para o bucket público; o app e o site só as mostram publicado.
+							titulo: 'Guarda as fotos para o app e o site',
+							detalhe: 'Aparecem para os clientes só depois de você publicar',
 							selo: ['info-neutro', 'Automático'],
 						},
 						{
@@ -265,7 +266,7 @@ export function FormularioDeEmpreendimento(props: FormularioDeEmpreendimentoProp
 						{props.galeria.map((imagem, i) => (
 							<figure key={imagem.chave} className="dwhub-galeria-item">
 								{imagem.url ? (
-									// biome-ignore lint/performance/noImgElement: URL assinada do storage privado, fora do otimizador do Next
+									// biome-ignore lint/performance/noImgElement: URL do storage (pública ou assinada), fora do otimizador do Next
 									<img src={imagem.url} alt={`Imagem ${i + 1} da galeria`} />
 								) : (
 									<span className="dwhub-galeria-sem-previa">Sem prévia</span>
