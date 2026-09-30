@@ -1,7 +1,5 @@
 'use client'
 
-import { Calculator } from 'lucide-react'
-import { AnimatePresence } from 'motion/react'
 import { useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, lerId, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
@@ -11,7 +9,6 @@ import { EstadoDaTela } from '../../EstadoDaTela'
 import type { AcaoNaFila, SituacaoNaFila } from '../situacoes'
 import { VisaoGeral } from '../VisaoGeral'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
-import { useNovaSimulacao } from './useNovaSimulacao'
 
 /** O que `GET /hub/correspondente/visao-geral` devolve (VisaoGeralCorrespondenteOutputSchema, na API). */
 interface VisaoGeralLida {
@@ -66,12 +63,10 @@ export function VisaoGeralCorrespondenteConectada({ iniciais, nome }: { iniciais
 		caminhoComFiltros('/hub/correspondente/visao-geral', { empreendimentoId }),
 		{ manterAoTrocar: true },
 	)
-	const novaSimulacao = useNovaSimulacao()
 	const navbar = {
 		ativa: 'visao-geral' as const,
 		iniciais,
 		...NAVBAR_DO_CORRESPONDENTE,
-		acao: { rotulo: 'Nova simulação', icone: Calculator },
 	}
 	if (leitura.estado !== 'pronta')
 		return (
@@ -89,7 +84,6 @@ export function VisaoGeralCorrespondenteConectada({ iniciais, nome }: { iniciais
 		<>
 			<VisaoGeral
 				iniciais={iniciais}
-				aoNovaSimulacao={novaSimulacao.abrir}
 				perfilHref={NAVBAR_DO_CORRESPONDENTE.perfilHref}
 				perfilRotulo={NAVBAR_DO_CORRESPONDENTE.perfilRotulo}
 				saudacao={saudacao(nome, agora)}
@@ -123,7 +117,6 @@ export function VisaoGeralCorrespondenteConectada({ iniciais, nome }: { iniciais
 					processoHref: `/dwhub/financiamentos/${p.id}`,
 				}))}
 			/>
-			<AnimatePresence>{novaSimulacao.dialogo}</AnimatePresence>
 		</>
 	)
 }

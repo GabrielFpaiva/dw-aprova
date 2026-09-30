@@ -10,7 +10,7 @@ export type NovaSimulacaoProps = Omit<
 }
 
 /**
- * O "Nova simulação" do verde da navbar do correspondente (C01, A03, A07). A simulação é sempre de
+ * O "Nova simulação" do verde da navbar do correspondente (A03, A07; a C01 perdeu o dela na task 55). A simulação é sempre de
  * um processo: escolhe o processo e abre a C04 dele. O pen não desenha este diálogo; ele usa a casca
  * dos outros (supertask de 29/09, A6).
  */

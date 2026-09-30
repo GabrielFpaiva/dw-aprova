@@ -1,4 +1,4 @@
-import { Calendar, Check, CircleArrowRight, Hash, Landmark, Smartphone, UserRoundCheck } from 'lucide-react'
+import { Calendar, Check, CircleArrowRight, Hash, Smartphone, UserRoundCheck } from 'lucide-react'
 import { retornoRegistravel } from '@/lib/hub/retornoDoProcesso'
 import { AreaDeTexto } from '../AreaDeTexto'
 import { Botao } from '../Botao'
@@ -62,7 +62,8 @@ export interface RegistrarRetornoProps {
 
 /** C05 · Correspondente — registrar a conformidade (S8M8LB). */
 export function RegistrarRetorno(props: RegistrarRetornoProps) {
-	// A mesma trava nos dois "Registrar conformidade", o lateral e o da navbar (anexo B, item 34).
+	// A trava do "Registrar conformidade" do formulário (anexo B, item 34). O da navbar saiu na task 55:
+	// a tela tinha dois botões iguais.
 	const registravel = !props.salvando && retornoRegistravel(props.tipo, props.descricao)
 	const tipo = TIPOS.find(t => t.id === props.tipo) ?? (TIPOS[0] as (typeof TIPOS)[number])
 	const consequencias = [
@@ -90,10 +91,6 @@ export function RegistrarRetorno(props: RegistrarRetornoProps) {
 				iniciais: props.iniciais,
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,
-				acao:
-					registravel && props.aoRegistrar
-						? { rotulo: 'Registrar conformidade', icone: Landmark, aoClicar: props.aoRegistrar }
-						: { rotulo: 'Registrar conformidade', icone: Landmark, desabilitado: true },
 			}}
 		>
 			<Cabecalho titulo="Registrar conformidade" subtitulo={props.subtitulo} />

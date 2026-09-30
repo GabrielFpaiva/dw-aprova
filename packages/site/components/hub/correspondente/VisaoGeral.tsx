@@ -1,4 +1,4 @@
-import { Building2, Calculator, Clock3, TriangleAlert, UserRoundX } from 'lucide-react'
+import { Building2, Clock3, TriangleAlert, UserRoundX } from 'lucide-react'
 import Link from 'next/link'
 import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { Cabecalho } from '../Cabecalho'
@@ -45,11 +45,12 @@ export interface VisaoGeralCorrespondenteProps {
 	perfilHref?: string
 	/** O rótulo desse destino no menu do avatar; viaja junto com o href. */
 	perfilRotulo?: string
-	/** O verde da navbar: abre o diálogo que escolhe o processo e leva à C04 (`useNovaSimulacao`). */
-	aoNovaSimulacao: () => void
 }
 
-/** C01 · Correspondente — visão geral (P4p8F). */
+/**
+ * C01 · Correspondente — visão geral (P4p8F). Sem botão verde desde a task 55: a simulação nasce do
+ * processo (o "Cadastrar simulação" da fila e a C02), e o "Nova simulação" segue na A07.
+ */
 export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 	const empreendimentos = comTodos('Todos os empreendimentos', props.empreendimentos ?? [])
 	return (
@@ -60,11 +61,6 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 				iniciais: props.iniciais,
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,
-				acao: {
-					rotulo: 'Nova simulação',
-					icone: Calculator,
-					aoClicar: props.aoNovaSimulacao,
-				},
 			}}
 		>
 			<Cabecalho
