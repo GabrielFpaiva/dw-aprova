@@ -12,16 +12,13 @@ import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { ConsultaCreditoProvider, type MockConsultaCreditoProvider } from '@shared/credito'
 import { db } from '@shared/db/drizzle'
 import { consultaSerasa, lead } from '@shared/db/drizzle/schema'
-import {
-	BUREAU_MOCK_REGISTRY,
-	BUREAU_NAO_CONFIGURADO_REGISTRY,
-	eventosDe,
-	semearEquipeCompleta,
-	TABELAS,
-	TestBed,
-} from '@test/support'
+import { BUREAU_MOCK_REGISTRY, eventosDe, semearEquipeCompleta, TABELAS, TestBed } from '@test/support'
 import { AvaliarCreditoDaJornada } from './AvaliarCreditoDaJornada'
 
+/**
+ * O passo de crédito do app sem o Serasa (task 58, decisão 2 da supertask de 29/09): a jornada sai
+ * de `CPF_INFORMADO` direto para `PODE_CONTINUAR`, sem ir ao bureau — nem com ele configurado.
+ */
 describe('AvaliarCreditoDaJornada', () => {
 	let bed: TestBed
 	let usecase: AvaliarCreditoDaJornada
@@ -49,7 +46,8 @@ describe('AvaliarCreditoDaJornada', () => {
 	beforeEach(async () => {
 		await bed.reset()
 		await semearEquipeCompleta()
-		bureau.cenario = 'LIBERA'
+		// o bureau de mentira bloquearia: se fosse chamado, a jornada iria para BLOQUEADO_CORRETOR
+		bureau.cenario = 'BLOQUEIA'
 		bureau.consultados.length = 0
 		const cliente = Cliente.create({ cpf: '52998224725' })
 		await bed.resolve<ClienteRepository>(ClienteRepository).save(cliente)
@@ -62,34 +60,40 @@ describe('AvaliarCreditoDaJornada', () => {
 		await bed.destroy()
 	})
 
-	it('liberado: o app segue para a identidade', async () => {
+	it('o app segue para a identidade, sem consulta, sem lead e com o bureau configurado', async () => {
 		expect(await usecase.execute({}, doApp())).toEqual({
 			estado: EstadoJornada.PODE_CONTINUAR,
 			telaAtual: TelaId.IDENTIDADE_INTRO,
 		})
+		expect((await jornadas.findByClienteId(clienteId))?.estado).toBe(EstadoJornada.PODE_CONTINUAR)
+		expect(bureau.consultados).toHaveLength(0)
+		expect(await db.select().from(consultaSerasa)).toHaveLength(0)
+		expect(await db.select().from(lead)).toHaveLength(0)
 	})
 
-	it('bloqueado: tela de precisa avaliar, e lead aberto sem corretor (regra atual)', async () => {
-		bureau.cenario = 'BLOQUEIA'
-		const saida = await usecase.execute({}, doApp())
-
-		expect(saida.telaAtual).toBe(TelaId.RESULTADO_PRECISA_AVALIAR)
-		expect(await db.select().from(lead)).toHaveLength(1)
-		const [evento] = await eventosDe('aplicar_resultado_de_credito')
+	it('a passagem fica na auditoria, em nome do cliente', async () => {
+		await usecase.execute({}, doApp())
+		const [evento] = await eventosDe('avaliar_credito_da_jornada')
 		expect(evento?.autorTipo).toBe('CLIENTE')
+		expect(evento?.dados).toEqual({ de: EstadoJornada.CPF_INFORMADO, para: EstadoJornada.PODE_CONTINUAR })
 	})
 
-	it('sem resposta: continua analisando', async () => {
-		bureau.cenario = 'FALHA'
-		expect((await usecase.execute({}, doApp())).telaAtual).toBe(TelaId.ANALISANDO)
-	})
-
-	it('chamada repetida depois do resultado não vai ao bureau de novo', async () => {
+	it('chamada repetida só devolve onde a jornada está; o evento dela não muda nada', async () => {
 		await usecase.execute({}, doApp())
 		const segunda = await usecase.execute({}, doApp())
 
 		expect(segunda.estado).toBe(EstadoJornada.PODE_CONTINUAR)
-		expect(bureau.consultados).toHaveLength(1)
+		const [, repetida] = await eventosDe('avaliar_credito_da_jornada')
+		expect(repetida?.dados).toEqual({ de: EstadoJornada.PODE_CONTINUAR, para: EstadoJornada.PODE_CONTINUAR })
+	})
+
+	it('a jornada bloqueada antes da task 58 não se libera por aqui: é o corretor, pelo lead', async () => {
+		const jornada = await jornadas.findByClienteId(clienteId)
+		jornada!.serasaBloqueou()
+		await jornadas.save(jornada!)
+
+		expect((await usecase.execute({}, doApp())).telaAtual).toBe(TelaId.RESULTADO_PRECISA_AVALIAR)
+		expect((await jornadas.findByClienteId(clienteId))?.estado).toBe(EstadoJornada.BLOQUEADO_CORRETOR)
 	})
 
 	it('sem token de cliente é NAO_AUTENTICADO; sem jornada, JORNADA_NAO_ENCONTRADA', async () => {
@@ -97,48 +101,5 @@ describe('AvaliarCreditoDaJornada', () => {
 		expect((await usecase.execute({}, { clienteId: crypto.randomUUID() }).catch(e => e)).code).toBe(
 			'JORNADA_NAO_ENCONTRADA',
 		)
-	})
-})
-
-/** Sem a credencial do Serasa: o app de antes da consulta, parado na tela de análise. */
-describe('AvaliarCreditoDaJornada sem bureau configurado', () => {
-	let bed: TestBed
-	let usecase: AvaliarCreditoDaJornada
-	let clienteId: string
-
-	beforeAll(async () => {
-		bed = await TestBed.create('integration', {
-			registries: [
-				INSTANCE_REGISTRY,
-				CLIENTE_REGISTRY,
-				LEAD_REGISTRY,
-				CREDITO_REGISTRY,
-				BUREAU_NAO_CONFIGURADO_REGISTRY,
-			],
-			tables: TABELAS,
-		})
-		usecase = bed.resolve(AvaliarCreditoDaJornada)
-	})
-
-	beforeEach(async () => {
-		await bed.reset()
-		await semearEquipeCompleta()
-		const cliente = Cliente.create({ cpf: '52998224725' })
-		await bed.resolve<ClienteRepository>(ClienteRepository).save(cliente)
-		clienteId = cliente.id.value
-		await bed.resolve<JornadaRepository>(JornadaRepository).save(Jornada.create({ clienteId }))
-	})
-
-	afterAll(async () => {
-		await bed.reset()
-		await bed.destroy()
-	})
-
-	it('devolve a jornada em CPF_INFORMADO, sem consulta gravada', async () => {
-		expect(await usecase.execute({}, { clienteId })).toEqual({
-			estado: EstadoJornada.CPF_INFORMADO,
-			telaAtual: TelaId.ANALISANDO,
-		})
-		expect(await db.select().from(consultaSerasa)).toHaveLength(0)
 	})
 })

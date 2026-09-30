@@ -202,7 +202,11 @@ describe('LiberarContinuacao', () => {
 		expect(await jornadas.findByClienteId(manual.id.value)).toBeNull()
 	})
 
-	describe('consulta que nunca respondeu', () => {
+	/**
+	 * Task 58: o Serasa saiu do fluxo. A jornada que ficou em `CPF_INFORMADO` antes disso não espera
+	 * mais a reconsulta: o lead se libera, com a consulta esgotada ou não, com o bureau configurado.
+	 */
+	describe('jornada parada em CPF_INFORMADO', () => {
 		/** Cliente do Hub em CPF_INFORMADO, com lead, e a consulta dele FALHOU `tentativas` vezes. */
 		async function semResposta(tentativas: number) {
 			const cliente = Cliente.create({ cpf: CPF_B, corretorId: CORRETOR_ID, origem: 'HUB' })
@@ -225,27 +229,33 @@ describe('LiberarContinuacao', () => {
 			return { clienteId: cliente.id.value, leadId: lead.id.value }
 		}
 
-		it('esgotada: libera o lead e leva a jornada a PODE_CONTINUAR, registrando que foi sem consulta', async () => {
-			const alvo = await semResposta(TETO_DE_TENTATIVAS)
+		for (const [caso, tentativas] of [
+			['esgotada', TETO_DE_TENTATIVAS],
+			['ainda dentro do teto', 1],
+		] as const) {
+			it(`consulta ${caso}: libera o lead e leva a jornada a PODE_CONTINUAR, sem consulta`, async () => {
+				const alvo = await semResposta(tentativas)
+
+				const { estado } = await liberar.execute({ id: alvo.leadId, motivo: MOTIVO }, como(Papel.CORRETOR))
+
+				expect(estado).toBe(EstadoLead.RECUPERADO)
+				expect((await jornadas.findByClienteId(alvo.clienteId))?.estado).toBe(EstadoJornada.PODE_CONTINUAR)
+				const [evento] = await eventosDe('liberar_continuacao')
+				expect(evento?.dados).toEqual({ motivo: MOTIVO, semConsulta: true })
+			})
+		}
+
+		it('a jornada que o app já liberou: só o lead muda, e a auditoria diz que a jornada já estava', async () => {
+			const alvo = await semResposta(1)
+			const jornada = await jornadas.findByClienteId(alvo.clienteId)
+			jornada!.liberadaSemConsulta()
+			await jornadas.save(jornada!)
 
 			const { estado } = await liberar.execute({ id: alvo.leadId, motivo: MOTIVO }, como(Papel.CORRETOR))
 
 			expect(estado).toBe(EstadoLead.RECUPERADO)
-			expect((await jornadas.findByClienteId(alvo.clienteId))?.estado).toBe(EstadoJornada.PODE_CONTINUAR)
 			const [evento] = await eventosDe('liberar_continuacao')
-			expect(evento?.dados).toEqual({ motivo: MOTIVO, semConsulta: true })
-		})
-
-		it('ainda não esgotada: recusa, porque a reconsulta pode responder', async () => {
-			const alvo = await semResposta(TETO_DE_TENTATIVAS - 1)
-
-			const { error } = await tryCatchAsync(() =>
-				liberar.execute({ id: alvo.leadId, motivo: MOTIVO }, como(Papel.CORRETOR)),
-			)
-
-			expect((error as BaseError).code).toBe('JORNADA_NAO_BLOQUEADA')
-			expect((await leads.findByIdNoEscopo(alvo.leadId))?.estado).toBe(EstadoLead.NOVO)
-			expect((await jornadas.findByClienteId(alvo.clienteId))?.estado).toBe(EstadoJornada.CPF_INFORMADO)
+			expect(evento?.dados).toMatchObject({ motivo: MOTIVO, jornadaJaLiberada: true })
 		})
 	})
 

@@ -43,6 +43,7 @@ const dono = { usuario: { id: ADMIN_ID, email: 'dono@dw.com', papel: Papel.DONO 
 
 /** Um CPF válido a mais, para o cliente do cadastro manual. */
 const CPF_MANUAL = '11144477735'
+const CPF_MANUAL_2 = '39053344705'
 
 describe('AbrirLead', () => {
 	let testBed: TestBed
@@ -165,15 +166,15 @@ describe('AbrirLead', () => {
 	 * O cliente do Hub cuja consulta ficou sem resposta: a jornada nasce em `CPF_INFORMADO` e a
 	 * `FALHOU` fica pendente. Esgotado o teto, a rotina desiste, e o lead é o que resta ao corretor.
 	 */
-	const hubComConsultaPendente = async (tentativas: number) => {
-		const manual = Cliente.create({ cpf: CPF_MANUAL, corretorId: CORRETOR_ID, origem: 'HUB' })
+	const hubComConsultaPendente = async (tentativas: number, cpf = CPF_MANUAL) => {
+		const manual = Cliente.create({ cpf, corretorId: CORRETOR_ID, origem: 'HUB' })
 		await clientes.save(manual)
 		await jornadas.save(Jornada.create({ clienteId: manual.id.value }))
 		// `FALHOU` não tem janela: o CHECK e o `restore` exigem `valida_ate = consultada_em`.
 		const em = new Date()
 		await db.insert(consultaSerasa).values({
 			id: randomUUID(),
-			cpf: CPF_MANUAL,
+			cpf,
 			resultado: 'FALHOU',
 			consultadaEm: em,
 			validaAte: em,
@@ -185,20 +186,18 @@ describe('AbrirLead', () => {
 		return manual.id.value
 	}
 
-	it('abre o lead do cadastrado no Hub cuja consulta esgotou as tentativas', async () => {
-		const manualId = await hubComConsultaPendente(TETO_DE_TENTATIVAS)
+	/**
+	 * Task 58: o Serasa saiu do fluxo, e a reconsulta não vem mais. O cliente do Hub que ficou em
+	 * `CPF_INFORMADO` antes disso ganha o lead na hora, com a consulta esgotada ou não.
+	 */
+	it('abre o lead do cadastrado no Hub parado em CPF_INFORMADO, com a consulta esgotada ou não', async () => {
+		const esgotada = await hubComConsultaPendente(TETO_DE_TENTATIVAS)
+		const dentroDoTeto = await hubComConsultaPendente(1, CPF_MANUAL_2)
 
-		const { leadId } = await abrirLead.execute({ clienteId: manualId }, como(Papel.CORRETOR))
-
-		expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.NOVO)
-	})
-
-	it('cadastrado no Hub com a consulta ainda dentro do teto espera a reconsulta', async () => {
-		const manualId = await hubComConsultaPendente(TETO_DE_TENTATIVAS - 1)
-
-		const erro = await erroDe(abrirLead.execute({ clienteId: manualId }, como(Papel.CORRETOR)))
-
-		expect(erro.code).toBe('JORNADA_NAO_BLOQUEADA')
+		for (const clienteId of [esgotada, dentroDoTeto]) {
+			const { leadId } = await abrirLead.execute({ clienteId }, como(Papel.CORRETOR))
+			expect((await leads.findByIdNoEscopo(leadId))?.estado).toBe(EstadoLead.NOVO)
+		}
 	})
 
 	it('recusa abrir o segundo lead para o mesmo cliente', async () => {

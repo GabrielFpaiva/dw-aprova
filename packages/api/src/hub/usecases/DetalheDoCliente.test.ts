@@ -307,12 +307,13 @@ describe('hub · A04 cliente, jornada única', () => {
 		})
 
 		/** Anexo B, item 22: a B16 oferecia "Abrir negociação" e a API recusava com CREDITO_NAO_LIBERADO. */
-		it('diz se o crédito ainda espera o bureau ou foi bloqueado', async () => {
+		/** Task 58: a jornada parada em `CPF_INFORMADO` não espera mais consulta; a bloqueada, sim. */
+		it('diz se a jornada foi bloqueada pelo bureau; parada em CPF_INFORMADO não trava', async () => {
 			const semJornada = await criarCliente({ nome: 'Sem jornada', corretorId: CORRETOR_ID })
 			expect((await lerComo(semJornada.id, corretor)).cliente.creditoPendente).toBe(false)
 
 			for (const [estado, pendente] of [
-				['CPF_INFORMADO', true],
+				['CPF_INFORMADO', false],
 				['BLOQUEADO_CORRETOR', true],
 				['PODE_CONTINUAR', false],
 			] as const) {

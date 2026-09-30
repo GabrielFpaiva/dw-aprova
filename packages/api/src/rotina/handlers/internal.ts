@@ -12,6 +12,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.post('/rotinas/diaria', RodarRotinaDiaria, { middlewares: [exigirTokenDeRotina] })
 	rota.post('/rotinas/reenvio', RodarReenvio, { middlewares: [exigirTokenDeRotina] })
 	rota.post('/rotinas/lembretes', RodarLembretes, { middlewares: [exigirTokenDeRotina] })
+	/** Sem efeito desde a task 58: atende o job da 0030 até ele sair do pg_cron à mão. */
 	rota.post('/rotinas/reconsulta-de-credito', ReconsultarCreditoPendente, {
 		middlewares: [exigirTokenDeRotina],
 	})

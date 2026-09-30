@@ -123,6 +123,9 @@ export class Jornada extends AggregateRoot {
 	}
 
 	/**
+	 * Sem chamador desde a task 58 (o Serasa saiu do fluxo), como o `serasaBloqueou()`: ficam para
+	 * quando o bureau voltar. O passo de crédito do app usa `liberadaSemConsulta()`.
+	 *
 	 * O estado de origem é checado explicitamente, espelhando `liberadaPeloCorretor()`.
 	 *
 	 * Desde que BLOQUEADO_CORRETOR ganhou PODE_CONTINUAR como destino, `transicionar()`
@@ -159,10 +162,9 @@ export class Jornada extends AggregateRoot {
 	}
 
 	/**
-	 * O corretor destravou na mão um cliente cuja consulta de crédito nunca respondeu: o bureau
-	 * falhou até o teto de tentativas, e a jornada ficou em `CPF_INFORMADO` sem ninguém para tirá-la
-	 * de lá. Só a partir de `CPF_INFORMADO`, e só pelo `LiberarContinuacao`, que confere a consulta
-	 * esgotada e exige o motivo no lead.
+	 * A jornada segue sem a consulta de crédito: `CPF_INFORMADO` → `PODE_CONTINUAR`. Desde a task 58
+	 * (o Serasa saiu do fluxo) é o passo de crédito do app (`AvaliarCreditoDaJornada`), e também a
+	 * liberação do lead cuja jornada ficou em `CPF_INFORMADO` antes disso (`LiberarContinuacao`).
 	 *
 	 * Método à parte, e não `liberadaPeloCorretor()` aceitando mais uma origem: aquele é a volta de
 	 * um bloqueio do bureau, este é seguir sem resposta dele — a auditoria registra a diferença.
