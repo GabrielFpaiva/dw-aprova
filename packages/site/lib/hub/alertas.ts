@@ -16,6 +16,7 @@ export const TIPOS_DA_G04 = [
 	'NEGOCIACAO_CANCELADA',
 	'PROCESSO_ATRIBUIDO',
 	'SIMULACAO_PRONTA',
+	'LEAD_ENVIADO',
 ] as const
 export type TipoDaG04 = (typeof TIPOS_DA_G04)[number]
 
@@ -52,5 +53,10 @@ export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
 	SIMULACAO_PRONTA: {
 		titulo: 'Simulação pronta',
 		detalhe: 'O correspondente registrou a simulação de um cliente seu',
+	},
+	/** Task 63: o Gerente enviou um lead ao corretor, que tem 5 minutos para aceitar. */
+	LEAD_ENVIADO: {
+		titulo: 'Lead enviado',
+		detalhe: 'O Gerente enviou um lead para você aceitar em 5 minutos',
 	},
 }

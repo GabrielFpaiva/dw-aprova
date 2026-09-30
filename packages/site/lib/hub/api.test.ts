@@ -190,6 +190,9 @@ describe('hub · o que relê sozinho', () => {
 		expect(releSozinha('/hub/gerente/leads')).toBe(true)
 		expect(releSozinha('/hub/dono/leads')).toBe(true)
 		expect(releSozinha('/hub/gerente/leads?estado=CONTATO_PENDENTE&busca=Ana')).toBe(true)
+		// a B02 (task 63): o envio do Gerente tem 5 minutos para ser aceito
+		expect(releSozinha('/hub/corretor/leads')).toBe(true)
+		expect(releSozinha('/hub/corretor/leads?estado=NOVO')).toBe(true)
 	})
 
 	/** A tela do cliente do corretor lê o detalhe do cliente: a etapa muda com a ação do correspondente. */
@@ -218,7 +221,6 @@ describe('hub · o que relê sozinho', () => {
 			'/hub/admin/equipe',
 			'/hub/admin/auditoria',
 			'/hub/correspondente/disponibilidade',
-			'/hub/corretor/leads',
 			'/hub/corretor/interesses',
 			'/hub/corretor/negociacao/nova?clienteId=c1',
 			'/hub/admin/pedidos-do-titular/titulares?busca=ana',

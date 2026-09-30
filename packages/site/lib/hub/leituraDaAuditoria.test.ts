@@ -115,6 +115,35 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		expect(desativar({ destinoId: 'd', destinoNome: 'Bruno' })).toBe('carteira para Bruno')
 	})
 
+	/** Task 63: o envio do lead ao corretor e a carteira que leva o lead da captura. */
+	it('o envio do lead diz para quem; a transferência conta o lead da captura só quando houve', () => {
+		expect(leituraDaAcao('enviar_lead').titulo).toBe('Lead enviado a um corretor')
+		expect(leituraDaAcao('aceitar_lead').titulo).toBe('Lead aceito pelo corretor')
+		expect(leituraDaAcao('recusar_lead').titulo).toBe('Lead recusado pelo corretor')
+		expect(
+			alvoDoEvento(
+				evento(
+					'enviar_lead',
+					{ envioId: 'e1', corretorId: 'c1', corretorNome: 'Rafael', expiraEm: 'x' },
+					null,
+					'lead',
+				),
+			),
+		).toBe('para Rafael')
+		const transferir = (dados: Record<string, unknown>) =>
+			alvoDoEvento(
+				evento(
+					'transferir_carteira',
+					{ origemNome: 'Ana', destinoNome: 'Bruno', clientes: 2, ...dados },
+					null,
+					'usuario',
+				),
+			)
+		expect(transferir({})).toBe('Ana → Bruno · 2 clientes')
+		expect(transferir({ leads: 0 })).toBe('Ana → Bruno · 2 clientes')
+		expect(transferir({ leads: 1 })).toBe('Ana → Bruno · 2 clientes · 1 lead da captura')
+	})
+
 	it('a edição de unidade tem título e mostra o estado e o antes e depois do que mudou', () => {
 		expect(leituraDaAcao('editar_unidade').titulo).toBe('Unidade editada')
 		expect(

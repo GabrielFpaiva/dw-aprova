@@ -58,6 +58,10 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	registrar_contato: { titulo: 'Contato registrado', tipo: 'LEAD_LIBERADO' },
 	liberar_continuacao: { titulo: 'Lead liberado manualmente', tipo: 'LEAD_LIBERADO' },
 	encerrar_sem_possibilidade: { titulo: 'Lead encerrado sem possibilidade', tipo: 'ACESSO_NEGADO' },
+	// o envio do lead ao corretor, com aceite em 5 minutos (task 63)
+	enviar_lead: { titulo: 'Lead enviado a um corretor', tipo: 'LEAD_LIBERADO' },
+	aceitar_lead: { titulo: 'Lead aceito pelo corretor', tipo: 'LEAD_LIBERADO' },
+	recusar_lead: { titulo: 'Lead recusado pelo corretor', tipo: 'ACESSO_NEGADO' },
 	consultar_credito: { titulo: 'Crédito consultado', tipo: 'LEAD_LIBERADO' },
 	aplicar_resultado_de_credito: { titulo: 'Resultado do crédito aplicado', tipo: 'LEAD_LIBERADO' },
 	registrar_interesse: { titulo: 'Interesse registrado pelo cliente', tipo: 'NEGOCIACAO_INICIADA' },
@@ -177,7 +181,10 @@ function mudancaDasRegras(dados: Record<string, unknown>): string | undefined {
 function carteiraMovida(dados: Record<string, unknown>): string | undefined {
 	if (typeof dados.origemNome !== 'string' || typeof dados.destinoNome !== 'string') return undefined
 	const clientes = typeof dados.clientes === 'number' ? dados.clientes : 0
-	return `${dados.origemNome} → ${dados.destinoNome} · ${clientes} ${clientes === 1 ? 'cliente' : 'clientes'}`
+	// o lead da captura de que a origem era responsável (task 63); o evento de antes não tem
+	const leads = typeof dados.leads === 'number' ? dados.leads : 0
+	const daCaptura = leads > 0 ? ` · ${leads} ${leads === 1 ? 'lead da captura' : 'leads da captura'}` : ''
+	return `${dados.origemNome} → ${dados.destinoNome} · ${clientes} ${clientes === 1 ? 'cliente' : 'clientes'}${daCaptura}`
 }
 
 /**
@@ -322,6 +329,7 @@ export function alvoDoEvento(evento: EventoParaLer): string {
 	const partes = [
 		evento.acao === 'transferir_carteira' ? carteiraMovida(evento.dados) : undefined,
 		evento.acao === 'desativar_usuario' ? saidaComDestino(evento.dados) : undefined,
+		evento.acao === 'enviar_lead' && texto(dados.corretorNome) ? `para ${dados.corretorNome}` : undefined,
 		evento.acao === 'editar_unidade' && dados.bloco && dados.numero
 			? `unidade ${dados.numero} do bloco ${dados.bloco}`
 			: undefined,

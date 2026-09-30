@@ -1,15 +1,18 @@
 import { AlarmClock, PhoneCall, UserRoundCheck, Users, UsersRound } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import Link from 'next/link'
 import type { EstadoNaFilaDoGerente } from '@/lib/hub/leadsDoGerente'
 import { Abas } from '../Abas'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
+import { LinkDeAcao } from '../LinkDeAcao'
 import { Painel } from '../Painel'
 import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
+import { DialogoDeEnvio, type DialogoDeEnvioProps } from './DialogoDeEnvio'
 import { NAVBAR_DO_GERENTE } from './navbar'
 
 export type AbaDosLeads = 'TODOS' | EstadoNaFilaDoGerente
@@ -49,6 +52,13 @@ export interface LeadNaFilaDoGerente {
 	motivo: string
 	/** O corretor dono da carteira; travessão sem corretor. */
 	corretor: string
+	/**
+	 * Como está o envio a um corretor (task 63), abaixo do responsável: "Aguardando Rafael · até 14:32",
+	 * "Rafael recusou". Sem envio pendente de resposta, nada.
+	 */
+	envio?: string | null
+	/** "Enviar" (sem responsável) ou "Redistribuir"; nulo com um envio aguardando o aceite. */
+	acaoDeEnvio?: string | null
 	/** "2 d" */
 	espera: string
 	estado: EstadoNaFilaDoGerente
@@ -79,14 +89,23 @@ export interface LeadsParaRecuperarProps {
 	/** Recebe o id do corretor; vazio é todos. */
 	aoFiltrarCorretor?: (id: string) => void
 	aoBuscar?: (texto: string) => void
+	/** Recebe o id do lead: abre o "Enviar lead" (task 63). */
+	aoEnviar?: (id: string) => void
+	/** O lead com o diálogo aberto agora: o link dele fica em andamento. */
+	enviando?: string | null
+	/** Aberto, o "Enviar lead" por cima da fila. */
+	envio?: DialogoDeEnvioProps
 }
 
 /**
- * A02 · Leads para recuperar, do Gerente (lQNyh; task 53). A fila da imobiliária inteira, só leitura: sem
- * "Registrar contato" nem "Liberar", que são do corretor na B02 (decisão 11). A linha abre o cliente.
+ * A02 · Leads para recuperar, do Gerente (lQNyh; task 53). A fila da imobiliária inteira: sem "Registrar
+ * contato" nem "Liberar", que são do corretor na B02 (decisão 11). A linha abre o cliente. Desde a task 63
+ * o Gerente envia o lead a um corretor ("Enviar"/"Redistribuir", coluna AÇÕES, fora do pen): a coluna só
+ * aparece quando alguma linha tem a ação, e sem ela a tabela fica como no pen.
  */
 export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 	const { contagem } = props
+	const comAcoes = props.leads.some(lead => lead.acaoDeEnvio)
 	return (
 		<TelaHub navbar={{ ...NAVBAR_DO_GERENTE, ativa: 'leads', iniciais: props.iniciais }}>
 			<Cabecalho
@@ -149,6 +168,7 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 						{ rotulo: 'CORRETOR', largura: 150 },
 						{ rotulo: 'ESPERA', largura: 90, alinhar: 'right' },
 						{ rotulo: 'STATUS', largura: 170 },
+						...(comAcoes ? [{ rotulo: 'AÇÕES', largura: 130 }] : []),
 					]}
 					linhas={props.leads.map(lead => ({
 						id: lead.id,
@@ -167,7 +187,14 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 							),
 							lead.cpf,
 							lead.motivo,
-							lead.corretor,
+							lead.envio ? (
+								<span key="corretor" className="dwhub-celula-em-duas-linhas">
+									<span>{lead.corretor}</span>
+									<span data-slot="segunda-linha">{lead.envio}</span>
+								</span>
+							) : (
+								lead.corretor
+							),
 							lead.vencendoOPrazo ? (
 								<span key="espera" className="dwhub-espera-vencida">
 									<AlarmClock size={14} aria-hidden />
@@ -185,10 +212,26 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 									{ESTADO[lead.estado].rotulo}
 								</Selo>
 							),
+							...(comAcoes
+								? [
+										lead.acaoDeEnvio ? (
+											<LinkDeAcao
+												key="acoes"
+												carregando={props.enviando === lead.id}
+												aoClicar={() => props.aoEnviar?.(lead.id)}
+											>
+												{lead.acaoDeEnvio}
+											</LinkDeAcao>
+										) : (
+											<span key="acoes" />
+										),
+									]
+								: []),
 						],
 					}))}
 				/>
 			</Painel>
+			<AnimatePresence>{props.envio ? <DialogoDeEnvio {...props.envio} /> : null}</AnimatePresence>
 		</TelaHub>
 	)
 }
