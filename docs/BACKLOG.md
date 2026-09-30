@@ -183,6 +183,9 @@ O que a **36** leva ao pen:
   e Visitas na linha de abas (task 13);
 - o FZBr5, as abas do cliente do Dono, que funcionam no site em somente leitura (#121, #122). Com ele,
   a 24 fecha.
+- as telas do correspondente da task 55: "Disponibilidade" no menu (C06 destaca a área), a C01 sem o
+  verde "Nova simulação", a C02 e a C05 sem o "Registrar conformidade" da navbar, e a C02 sem botão
+  bloqueado no cabeçalho.
 
 ## Backlog — reunião de 29/09 (noite)
 
@@ -196,7 +199,7 @@ para o `Backlog` do ClickUp com prioridade `normal`.
 
 | # | Frente | Tarefa | Depende de |
 |---|---|---|---|
-| 55 | A · ajustes rápidos | Hub · Telas do correspondente: Disponibilidade na navbar, sem botão bloqueado, sem "Nova simulação" na visão geral, um "Registrar conformidade" só | — |
+| 55 | A · ajustes rápidos | Hub · Telas do correspondente: Disponibilidade na navbar, sem botão bloqueado, sem "Nova simulação" na visão geral, um "Registrar conformidade" só · [spec](superpowers/specs/2026-09-30-task-55-telas-do-correspondente-design.md) | — |
 | 56 | A · ajustes rápidos | Hub · "Abrir negociação" verde e rótulo do documento de identidade | — |
 | 57 | A · ajustes rápidos | API · Certidões e FGTS opcionais, estado civil declarado | — (migration; mexe na trava da 2ª leva da 03) |
 | 58 | B · Serasa | API · O Serasa sai do fluxo | — (desfaz a análise automática da #158) |
