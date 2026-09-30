@@ -1,10 +1,7 @@
 import { Cliente } from '@cliente/entities'
-import type { ApplicationErrors as ClienteErrors } from '@cliente/errors'
 import { erroDoCpfRepetido } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
-// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { EscolherCorretor } from '@equipe/usecases'
 import { Lead } from '@lead/entities'
 import { OrigemDoLead } from '@lead/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -12,10 +9,8 @@ import { LeadRepository } from '@lead/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import { CPFSchema, EmailSchema, TelefoneSchema } from '@shared/objects'
-import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
-import type { Transaction } from '@shared/types/UnitOfWork'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
@@ -63,10 +58,11 @@ export const CadastrarLeadPeloHubOutputSchema = z.object({
  * id, e a tela abre o cliente; de outra, ou de ninguém, 409 sem dado nenhum. A corrida de dois
  * cadastros do mesmo CPF é arbitrada pelo índice único (`insertOrFind`), não pelo `findByCpf`.
  *
- * **Quem cadastra.** O corretor, na própria carteira. O Gerente também (decisão do Gabriel, 30/09), como
- * na B14: o lead vai para o corretor do `EscolherCorretor`, o de menos clientes em atendimento, e sem
- * corretor ativo o cadastro é recusado (`SEM_CORRETOR_ATIVO`). O CPF repetido, para o Gerente, leva
- * sempre o id: ele vê todos os clientes.
+ * **Quem cadastra.** O corretor, na própria carteira, e ele é o corretor de origem do lead (task 60). O
+ * Gerente também (decisão do Gabriel, 30/09), como na B14: desde a task 60 o cliente dele fica sem
+ * corretor e o lead espera na fila do Gerente a atribuição (task 63). Até ali ia ao de menos clientes
+ * em atendimento (`EscolherCorretor`), e sem corretor ativo era recusado. O CPF repetido, para o
+ * Gerente, leva sempre o id: ele vê todos os clientes.
  */
 @injectable()
 export class CadastrarLeadPeloHub extends Handler<
@@ -82,7 +78,6 @@ export class CadastrarLeadPeloHub extends Handler<
 	constructor(
 		private readonly clientes: ClienteRepository,
 		private readonly leads: LeadRepository,
-		private readonly escolherCorretor: EscolherCorretor,
 	) {
 		super()
 	}
@@ -93,7 +88,7 @@ export class CadastrarLeadPeloHub extends Handler<
 		if (existente) throw erroDoCpfRepetido(existente, usuario)
 
 		return this.withTransaction(ctx, async tx => {
-			const corretorId = await this.corretorResponsavel(ctx, tx)
+			const corretorId = usuario.papel === Papel.CORRETOR ? usuario.id : null
 			const novo = Cliente.create({ cpf: input.cpf, corretorId, origem: 'HUB' })
 			novo.informarDados({ nome: input.nome, telefone: input.telefone, email: input.email })
 
@@ -105,6 +100,7 @@ export class CadastrarLeadPeloHub extends Handler<
 				clienteId: novo.id.value,
 				origem: input.origem,
 				observacao: input.observacao,
+				corretorOrigemId: corretorId,
 			})
 			await this.leads.save(lead, tx)
 
@@ -117,17 +113,5 @@ export class CadastrarLeadPeloHub extends Handler<
 			})
 			return { clienteId: novo.id.value, leadId: lead.id.value, credito: null }
 		})
-	}
-
-	/**
-	 * O corretor cadastra na própria carteira. O Gerente não tem carteira: o lead vai para quem o
-	 * `EscolherCorretor` escolher, dentro da transação do cadastro, que trava o escolhido contra uma
-	 * saída simultânea (como no `CadastrarCliente`).
-	 */
-	private async corretorResponsavel(ctx: ExecutionContext, tx: Transaction): Promise<string> {
-		if (ctx.usuario?.papel === Papel.CORRETOR) return ctx.usuario.id
-		const { corretorId } = await this.escolherCorretor.execute({}, { ...ctx, tx })
-		if (!corretorId) throw new BaseError<ClienteErrors>('SEM_CORRETOR_ATIVO')
-		return corretorId
 	}
 }

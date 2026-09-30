@@ -28,7 +28,7 @@ import { rotasExternas as interesseExterno, rotasInternas as interesseInterno } 
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { rotasExternas as rotasJornada } from '@jornada/handlers'
 import { INSTANCE_REGISTRY } from '@jornada/registry'
-import { rotasInternas as leadInterno } from '@lead/handlers'
+import { rotasExternas as leadExterno, rotasInternas as leadInterno } from '@lead/handlers'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { rotasExternas as negociacaoExterno, rotasInternas as negociacaoInterno } from '@negociacao/handlers'
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
@@ -82,6 +82,7 @@ const app = createApp(
 		clienteInterno,
 		documentoExterno,
 		documentoInterno,
+		leadExterno,
 		leadInterno,
 		rotasEstoqueExternas,
 		rotasEstoqueInternas,

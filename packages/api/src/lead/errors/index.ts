@@ -1,4 +1,9 @@
-export type DomainErrors = 'TRANSICAO_INVALIDA' | 'MOTIVO_OBRIGATORIO' | 'LIBERACAO_EXIGE_MOTIVO'
+export type DomainErrors =
+	| 'TRANSICAO_INVALIDA'
+	| 'MOTIVO_OBRIGATORIO'
+	| 'LIBERACAO_EXIGE_MOTIVO'
+	/** O lead da captura sem nome ou sem telefone (task 60): sem CPF, o contato é tudo o que ele tem. */
+	| 'CONTATO_OBRIGATORIO'
 
 export type ApplicationErrors =
 	| 'LEAD_NAO_ENCONTRADO'

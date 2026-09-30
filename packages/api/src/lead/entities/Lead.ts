@@ -1,5 +1,6 @@
 import { EstadoLead, type OrigemDoLead } from '@lead/enums'
 import type { DomainErrors } from '@lead/errors'
+import { type DadosDaOrigemComercial, OrigemComercial, textoOuNulo } from '@lead/objects'
 import { AggregateRoot } from '@shared/entities'
 import { Id } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
@@ -30,50 +31,54 @@ const TRANSICOES: Record<EstadoLead, EstadoLead[]> = {
 	[EstadoLead.SEM_POSSIBILIDADE]: [EstadoLead.CONTATO_PENDENTE],
 }
 
-export interface LeadProps {
+export interface LeadProps extends DadosDaOrigemComercial {
 	id: string
-	clienteId: string
+	/** Nulo no lead da captura, que nasce antes do CPF (task 60). */
+	clienteId: string | null
 	estado: EstadoLead
 	motivoLiberacao: string | null
 	liberadoPor: string | null
 	liberadoEm: Date | null
-	origem?: OrigemDoLead | null
 	observacao?: string | null
+	nome?: string | null
+	telefone?: string | null
 }
 
-/** O texto livre do cadastro: em branco não é observação. */
-const observacaoLimpa = (texto: string | null | undefined): string | null => {
-	const limpo = texto?.trim() ?? ''
-	return limpo.length > 0 ? limpo : null
-}
-
+/**
+ * A porta de entrada de todo cliente (task 60, decisão 4 da supertask de 29/09). Nasce em três lugares:
+ * no app, quando o CPF é novo (`IdentificarCliente`); no Hub, no cadastro manual e no "Novo lead"
+ * (`CadastrarCliente`, `CadastrarLeadPeloHub`); e na página de captura, antes do CPF (`capturar`,
+ * `CapturarLead`). Antes da task 60 era só o acompanhamento de um bloqueio de crédito.
+ *
+ * O lead da captura não tem cliente: tem o nome e o WhatsApp que a pessoa deixou. Os outros têm cliente,
+ * e o contato mora nele. Um dos dois sempre existe (a regra de `capturar` e o CHECK `lead_tem_contato`).
+ */
 export class Lead extends AggregateRoot {
 	private constructor(
 		id: Id,
-		readonly clienteId: Id,
+		readonly clienteId: Id | null,
 		private estadoAtual: EstadoLead,
 		private motivo: string | null,
 		private autor: Id | null,
 		private quando: Date | null,
 		/**
-		 * De onde veio e o que o corretor anotou no "Novo lead" (decisão do Gabriel, 30/09). Nascem
-		 * no cadastro e não mudam: nenhuma transição mexe nelas.
+		 * De onde veio (task 60) e o que o corretor anotou no "Novo lead" (decisão do Gabriel, 30/09).
+		 * Nascem com o lead e não mudam: nenhuma transição mexe neles.
 		 */
-		readonly origem: OrigemDoLead | null = null,
-		readonly observacao: string | null = null,
+		readonly origemComercial: OrigemComercial,
+		readonly observacao: string | null,
+		readonly nome: string | null,
+		readonly telefone: string | null,
 	) {
 		super(id)
 	}
 
+	/** O lead de quem já tem cliente: o app, o cadastro manual e o "Novo lead" do Hub. */
 	static create({
 		clienteId,
-		origem,
 		observacao,
-	}: {
-		clienteId: string
-		origem?: OrigemDoLead | null
-		observacao?: string | null
-	}): Lead {
+		...origem
+	}: { clienteId: string; observacao?: string | null } & DadosDaOrigemComercial): Lead {
 		return new Lead(
 			new Id(),
 			new Id(clienteId),
@@ -81,22 +86,72 @@ export class Lead extends AggregateRoot {
 			null,
 			null,
 			null,
-			origem ?? null,
-			observacaoLimpa(observacao),
+			OrigemComercial.criar(origem),
+			textoOuNulo(observacao),
+			null,
+			null,
+		)
+	}
+
+	/**
+	 * O lead da página de captura (task 61): nome e WhatsApp, sem CPF e por isso sem cliente. Sem os dois,
+	 * não haveria como chamar a pessoa, e o lead seria só ruído na fila do Gerente.
+	 */
+	static capturar({
+		nome,
+		telefone,
+		...origem
+	}: { nome: string; telefone: string } & DadosDaOrigemComercial): Lead {
+		const nomeLimpo = textoOuNulo(nome)
+		const telefoneLimpo = textoOuNulo(telefone)
+		if (!nomeLimpo || !telefoneLimpo) throw new BaseError<DomainErrors>('CONTATO_OBRIGATORIO')
+		return new Lead(
+			new Id(),
+			null,
+			EstadoLead.NOVO,
+			null,
+			null,
+			null,
+			OrigemComercial.criar(origem),
+			null,
+			nomeLimpo,
+			telefoneLimpo,
 		)
 	}
 
 	static restore(props: LeadProps): Lead {
 		return new Lead(
 			new Id(props.id),
-			new Id(props.clienteId),
+			props.clienteId ? new Id(props.clienteId) : null,
 			props.estado,
 			props.motivoLiberacao,
 			props.liberadoPor ? new Id(props.liberadoPor) : null,
 			props.liberadoEm,
-			props.origem ?? null,
-			observacaoLimpa(props.observacao),
+			OrigemComercial.criar(props),
+			textoOuNulo(props.observacao),
+			textoOuNulo(props.nome),
+			textoOuNulo(props.telefone),
 		)
+	}
+
+	get origem(): OrigemDoLead | null {
+		return this.origemComercial.origem
+	}
+
+	get campanha(): string | null {
+		return this.origemComercial.campanha
+	}
+
+	get anuncio(): string | null {
+		return this.origemComercial.anuncio
+	}
+
+	get link(): string | null {
+		return this.origemComercial.link
+	}
+
+	get corretorOrigemId(): Id | null {
+		return this.origemComercial.corretorOrigemId
 	}
 
 	get estado(): EstadoLead {

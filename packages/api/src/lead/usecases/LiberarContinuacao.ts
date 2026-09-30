@@ -63,7 +63,12 @@ export class LiberarContinuacao extends Handler<
 			 * Carimbar `liberadoPor` no cliente alheio é justamente o rastro que mentiria.
 			 */
 			const lead = await this.leadRepository.findById(input.id, escopoDe(ctx.usuario!), transaction)
-			if (!lead) {
+			/**
+			 * O lead da captura (task 60) não tem cliente, e por isso não é de carteira nenhuma: o escopo do
+			 * corretor já não o acha. A conferência fica pelo tipo, e responde o mesmo.
+			 */
+			const clienteId = lead?.clienteId?.value
+			if (!lead || !clienteId) {
 				throw new BaseError<ApplicationErrors>('LEAD_NAO_ENCONTRADO')
 			}
 
@@ -75,7 +80,7 @@ export class LiberarContinuacao extends Handler<
 			 * jornada, e quem chega segundo tem de ver o que o primeiro gravou (review da #177). A ordem
 			 * é lead → jornada; o app trava só a jornada, e ninguém trava jornada → lead desde a task 58.
 			 */
-			const jornada = await this.jornadaRepository.findByClienteIdForUpdate(lead.clienteId.value, transaction)
+			const jornada = await this.jornadaRepository.findByClienteIdForUpdate(clienteId, transaction)
 			let semConsulta = false
 			let jornadaJaLiberada = false
 			if (jornada?.estado === EstadoJornada.CPF_INFORMADO) {
@@ -104,11 +109,11 @@ export class LiberarContinuacao extends Handler<
 				 * pode ser liberado e o cliente fica travado para sempre. Falhar mantém o lead no estado
 				 * anterior: alguém investiga, conserta o dado, e a operação é repetida.
 				 */
-				const cliente = await this.clienteRepository.findById(lead.clienteId.value, transaction)
+				const cliente = await this.clienteRepository.findById(clienteId, transaction)
 				if (cliente?.origem !== 'HUB') {
 					throw new BaseError<ApplicationErrors>('JORNADA_NAO_ENCONTRADA', {
 						leadId: lead.id.value,
-						clienteId: lead.clienteId.value,
+						clienteId: clienteId,
 					})
 				}
 			}
@@ -119,7 +124,7 @@ export class LiberarContinuacao extends Handler<
 			await this.auditar(transaction, ctx, {
 				entidade: 'lead',
 				entidadeId: lead.id.value,
-				clienteId: lead.clienteId.value,
+				clienteId: clienteId,
 				dados: {
 					motivo: lead.motivoLiberacao ?? input.motivo,
 					semConsulta,

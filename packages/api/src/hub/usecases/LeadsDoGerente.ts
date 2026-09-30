@@ -35,9 +35,11 @@ export const LeadsDoGerenteOutputSchema = z.object({
 	leads: z.array(
 		z.object({
 			id: z.string(),
-			clienteId: z.string(),
+			/** Nulo no lead da captura (task 60), que chega antes do CPF: não há cliente para abrir. */
+			clienteId: z.string().nullable(),
 			cliente: z.string(),
-			cpf: z.string(),
+			/** Mascarado; nulo no lead da captura. */
+			cpf: z.string().nullable(),
 			corretor: z.string().nullable(),
 			motivoDoBloqueio: z.null(),
 			esperandoDesdeEm: z.date(),

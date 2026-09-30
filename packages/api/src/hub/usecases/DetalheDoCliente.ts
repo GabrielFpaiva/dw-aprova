@@ -22,7 +22,10 @@ export const DetalheDoClienteOutputSchema = z.object({
 		estadoCivil: z.enum(EstadoCivil).nullable(),
 		desdeEm: z.date(),
 		etapa: z.enum(ETAPAS_COMERCIAIS),
-		/** O lead espera a liberação (ou a jornada foi bloqueada antes da task 58): a negociação não abre. */
+		/**
+		 * A jornada foi bloqueada pelo bureau antes da task 58, e o lead dela espera a liberação: a negociação
+		 * não abre. O lead vivo sozinho não trava desde a task 60 (é a porta de entrada de todo cliente).
+		 */
 		creditoPendente: z.boolean(),
 	}),
 	contagem: z.object({

@@ -81,7 +81,7 @@ export class EscolherCorrespondente extends Handler<
 
 	/**
 	 * Trava o escolhido para leitura (`for share`) até o fim da transação de quem chamou e reconfere,
-	 * como a `EscolherCorretor`. A saída do correspondente (`DesativarUsuario`) trava a linha dele e
+	 * como a `CorretorDoLink`. A saída do correspondente (`DesativarUsuario`) trava a linha dele e
 	 * passa adiante os processos que já estão gravados: sem esta trava, uma saída que terminasse entre
 	 * a escolha e a gravação deixava o processo novo com uma conta inativa, fora de toda fila (review
 	 * das telas do Gerente, item 43). Com ela, a saída espera e leva o processo junto; se a saída chegou

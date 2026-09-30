@@ -4,9 +4,7 @@ import { Cliente } from '@cliente/entities'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
 import { INSTANCE_REGISTRY as CREDITO_REGISTRY } from '@credito/registry'
-import { Usuario } from '@equipe/entities'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
-import { UsuarioRepository } from '@equipe/repositories'
 import { Jornada } from '@jornada/entities'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
@@ -28,7 +26,7 @@ import {
 } from '@test/support'
 import { Hono } from 'hono'
 import { container } from 'tsyringe-neo'
-import { rotasInternas } from './index'
+import { rotasExternas, rotasInternas } from './index'
 
 const CPF = '52998224725'
 
@@ -144,34 +142,13 @@ describe('lead · POST /leads/cadastro', () => {
 		expect((await cadastrar(corretor, { cpf: '39053344705', telefone: '98765432' })).status).toBe(400)
 	})
 
-	/** Decisão de 30/09: o Gerente cadastra, e o lead vai para um corretor ativo, como na B14. */
-	it('o Gerente sem corretor ativo: 409 SEM_CORRETOR_ATIVO', async () => {
-		expect(await cadastrar(gerente, { cpf: '15350946056' })).toEqual({
-			status: 409,
-			body: { error: 'SEM_CORRETOR_ATIVO' },
-		})
-	})
-
-	it('o Gerente: 201, e o lead nasce na carteira de um corretor ativo', async () => {
-		// biome-ignore lint/suspicious/noExplicitAny: token abstrato aceito pelo container em runtime
-		const usuarios = container.resolve(UsuarioRepository as any) as UsuarioRepository
-		await usuarios.save(
-			Usuario.restore({
-				id: OUTRO_CORRETOR,
-				nome: 'Outro',
-				email: 'outro@dw.com',
-				papel: Papel.CORRETOR,
-				codigoCorretor: null,
-				ativo: true,
-				disponivel: true,
-			}),
-		)
-
+	/** Task 60: o Gerente cadastra, e o lead espera na fila dele, com o cliente sem corretor. */
+	it('o Gerente: 201, e o cliente fica sem corretor', async () => {
 		const resposta = await cadastrar(gerente, { cpf: '11144477735' })
 
 		expect(resposta.status).toBe(201)
 		const { clienteId } = resposta.body as { clienteId: string }
-		expect((await clientes.findById(clienteId))?.corretorId?.value).toBe(OUTRO_CORRETOR)
+		expect((await clientes.findById(clienteId))?.corretorId).toBeNull()
 	})
 
 	it('o correspondente: 403', async () => {
@@ -236,5 +213,59 @@ describe('lead · POST /leads/cadastro', () => {
 			status: 200,
 			body: { estado: 'RECUPERADO' },
 		})
+	})
+})
+
+/**
+ * O `POST /leads/captura` (task 60), a porta da página de captura (task 61): pública, sem sessão, com o
+ * limite por origem da rota. Router e usecase reais sobre os repositórios Mock.
+ */
+describe('lead · POST /leads/captura', () => {
+	let app: Hono<HonoEnv>
+
+	beforeAll(() => {
+		for (const registry of [CLIENTE_REGISTRY, EQUIPE_REGISTRY, LEAD_REGISTRY])
+			registerAll(container, registry.mock)
+		app = new Hono<HonoEnv>()
+		rotasExternas(createRouter(app))
+	})
+
+	beforeEach(async () => {
+		await truncar(TABELAS)
+	})
+
+	afterAll(async () => {
+		container.clearInstances()
+		await truncar(TABELAS)
+	})
+
+	const capturar = async (corpo: Record<string, unknown>, ip = '203.0.113.7') => {
+		const resposta = await app.request('/leads/captura', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
+			body: JSON.stringify(corpo),
+		})
+		return { status: resposta.status, body: await resposta.json() }
+	}
+
+	it('sem sessão: 201 com o recebido, e só ele', async () => {
+		expect(await capturar({ nome: 'Carla Mendes', telefone: '83998765432', origem: 'INSTAGRAM' })).toEqual({
+			status: 201,
+			body: { recebido: true },
+		})
+	})
+
+	it('sem nome ou com telefone sem DDD: 400', async () => {
+		expect((await capturar({ telefone: '83998765432' })).status).toBe(400)
+		expect((await capturar({ nome: 'Carla Mendes', telefone: '98765432' })).status).toBe(400)
+	})
+
+	it('a mesma origem martelando esbarra no limite: 429', async () => {
+		const respostas = []
+		for (let i = 0; i < 12; i++)
+			respostas.push(
+				(await capturar({ nome: 'Carla Mendes', telefone: '83998765432' }, '198.51.100.9')).status,
+			)
+		expect(respostas).toContain(429)
 	})
 })

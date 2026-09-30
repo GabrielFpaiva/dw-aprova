@@ -124,7 +124,7 @@ describe('CadastrarCliente', () => {
 	it('a auditoria não leva o estado civil', async () => {
 		await usecase.execute(pedido({ estadoCivil: EstadoCivil.SOLTEIRO }), corretor)
 		const [evento] = await eventosDe('cadastrar_cliente')
-		expect(evento?.dados).toEqual({ corretorId: CORRETOR_ID })
+		expect(evento?.dados).toEqual({ corretorId: CORRETOR_ID, leadId: expect.any(String) })
 	})
 
 	it('valor de renda zero é recusado na entrada, sem cadastrar', async () => {
@@ -199,40 +199,50 @@ describe('CadastrarCliente', () => {
 	})
 
 	/** Hub sem admin: o corretor só cadastra na própria carteira — não é mais uma escolha. */
+	/** Task 60: o lead é a porta de entrada de todo cliente, e o do Hub nasce no cadastro. */
+	it('o cadastro abre o lead do cliente em NOVO, com quem cadastrou como corretor de origem', async () => {
+		const { clienteId, leadId } = await usecase.execute(pedido(), corretor)
+
+		const [linha] = await db.select().from(lead).where(eq(lead.clienteId, clienteId))
+		expect(linha?.id).toBe(leadId)
+		expect(linha?.estado).toBe('NOVO')
+		expect(linha?.corretorOrigemId).toBe(CORRETOR_ID)
+	})
+
+	it('o CPF repetido não abre lead nenhum', async () => {
+		await usecase.execute(pedido(), corretor)
+		await tryCatchAsync(() => usecase.execute(pedido({ nome: 'De novo' }), corretor))
+
+		expect(await db.select().from(lead)).toHaveLength(1)
+	})
+
 	it('o cliente sempre nasce na carteira de quem cadastra', async () => {
 		const { clienteId } = await usecase.execute(pedido(), outroCorretor)
 		expect((await clientes.findById(clienteId))?.corretorId?.value).toBe(OUTRO_CORRETOR)
 	})
 
 	/**
-	 * Revisão de 28/09 da decisão 11: o Gerente também cadastra, e o cliente vai para o corretor de
-	 * menos clientes em atendimento — a mesma distribuição do cliente que chega pelo app.
+	 * Revisão de 28/09 da decisão 11: o Gerente também cadastra. Desde a task 60 o cliente dele fica sem
+	 * corretor, com o lead na fila do Gerente, até a atribuição (task 63): a distribuição pelo de menos
+	 * clientes em atendimento acabou.
 	 */
 	describe('o Gerente cadastra', () => {
-		it('o cliente vai para o corretor com menos clientes em atendimento', async () => {
-			// Lead aberto conta como atendimento. O cadastro não abre mais a jornada (task 58), então o
-			// lead é aberto à mão, como o "Abrir lead" da tela faria.
-			const doCorretor = await usecase.execute(pedido({ cpf: '390.533.447-05' }), corretor)
-			await db
-				.insert(lead)
-				.values({ id: crypto.randomUUID(), clienteId: doCorretor.clienteId, estado: 'NOVO' })
+		it('o cliente fica sem corretor, com o lead na fila, sem corretor de origem', async () => {
+			const { clienteId, leadId } = await usecase.execute(pedido(), gerente)
+
+			const salvo = await clientes.findById(clienteId)
+			expect(salvo?.corretorId).toBeNull()
+			expect(salvo?.origem).toBe('HUB')
+			const [linha] = await db.select().from(lead).where(eq(lead.id, leadId))
+			expect([linha?.clienteId, linha?.estado, linha?.corretorOrigemId]).toEqual([clienteId, 'NOVO', null])
+		})
+
+		it('sem corretor ativo, cadastra do mesmo jeito: ninguém recebe o cliente na hora', async () => {
+			await db.update(usuario).set({ ativo: false }).where(eq(usuario.papel, Papel.CORRETOR))
 
 			const { clienteId } = await usecase.execute(pedido(), gerente)
 
-			const salvo = await clientes.findById(clienteId)
-			expect(salvo?.corretorId?.value).toBe(OUTRO_CORRETOR)
-			expect(salvo?.origem).toBe('HUB')
-		})
-
-		it('sem bureau ou com ele, o cliente nunca fica sem corretor: sem corretor ativo é recusado', async () => {
-			await db.update(usuario).set({ ativo: false }).where(eq(usuario.papel, Papel.CORRETOR))
-
-			const { error } = await tryCatchAsync(() => usecase.execute(pedido(), gerente))
-
-			expect((error as BaseError).code).toBe('SEM_CORRETOR_ATIVO')
-			expect(await db.select().from(cliente)).toHaveLength(0)
-			// Recusa do formulário vem antes do bureau: consulta recusada depois ainda é cobrada.
-			expect(bureau.consultados).toHaveLength(0)
+			expect(await clientes.findById(clienteId)).not.toBeNull()
 		})
 
 		it('CPF já cadastrado em qualquer carteira leva o id: o Gerente vê todos os clientes', async () => {
@@ -244,13 +254,12 @@ describe('CadastrarCliente', () => {
 			expect((error as BaseError).publicDetails).toEqual({ clienteId })
 		})
 
-		it('audita o corretor que recebeu o cliente', async () => {
-			const { clienteId } = await usecase.execute(pedido(), gerente)
-			const salvo = await clientes.findById(clienteId)
+		it('audita o cadastro sem corretor e com o lead', async () => {
+			const { leadId } = await usecase.execute(pedido(), gerente)
 
 			const [evento] = await eventosDe('cadastrar_cliente')
 			expect(evento?.autorId).toBe(ADMIN_ID)
-			expect(evento?.dados).toMatchObject({ corretorId: salvo?.corretorId?.value })
+			expect(evento?.dados).toEqual({ corretorId: null, leadId })
 		})
 	})
 
@@ -347,26 +356,26 @@ describe('CadastrarCliente', () => {
 		expect(Object.keys(saida).sort()).toEqual(['clienteId', 'leadId', 'resultado'])
 		const [evento] = await eventosDe('cadastrar_cliente')
 		expect(evento?.clienteId).toBe(saida.clienteId)
-		expect(evento?.dados).toEqual({ corretorId: CORRETOR_ID })
+		expect(evento?.dados).toEqual({ corretorId: CORRETOR_ID, leadId: expect.any(String) })
 		expect(evento?.autorId).toBe(CORRETOR_ID)
 	})
 
 	/**
 	 * Task 58 (decisão 2 da supertask de 29/09): o Serasa saiu do fluxo. Com o bureau configurado, e
-	 * qualquer que seja o veredito dele, o cadastro não consulta: cliente do Hub sem jornada, sem lead,
+	 * qualquer que seja o veredito dele, o cadastro não consulta: cliente do Hub sem jornada,
 	 * `resultado: null`. O `consentimento` deixou de ser exigido; o do site de antes é aceito e ignorado.
+	 * Desde a task 60 o cadastro abre o lead (a porta de entrada de todo cliente), sem consulta.
 	 */
 	describe('sem consulta de crédito', () => {
 		for (const cenario of ['LIBERA', 'BLOQUEIA', 'FALHA'] as const) {
-			it(`bureau configurado (${cenario}): não consulta, sem jornada, sem lead, resultado null`, async () => {
+			it(`bureau configurado (${cenario}): não consulta, sem jornada, resultado null`, async () => {
 				bureau.cenario = cenario
 				const saida = await usecase.execute(pedido(), corretor)
 
-				expect(saida).toEqual({ clienteId: saida.clienteId, resultado: null, leadId: null })
+				expect(saida).toEqual({ clienteId: saida.clienteId, resultado: null, leadId: saida.leadId })
 				expect(bureau.consultados).toHaveLength(0)
 				expect(await db.select().from(consultaSerasa)).toHaveLength(0)
 				expect(await jornadas.findByClienteId(saida.clienteId)).toBeNull()
-				expect(await db.select().from(lead)).toHaveLength(0)
 				expect((await clientes.findById(saida.clienteId))?.origem).toBe('HUB')
 			})
 		}
@@ -376,7 +385,7 @@ describe('CadastrarCliente', () => {
 
 			expect(await clientes.findById(saida.clienteId)).not.toBeNull()
 			const [evento] = await eventosDe('cadastrar_cliente')
-			expect(evento?.dados).toEqual({ corretorId: CORRETOR_ID })
+			expect(evento?.dados).toEqual({ corretorId: CORRETOR_ID, leadId: expect.any(String) })
 		})
 	})
 })
@@ -429,14 +438,14 @@ describe('CadastrarCliente sem bureau configurado', () => {
 	it('cadastra o cliente do Hub sem jornada e sem consulta', async () => {
 		const saida = await usecase.execute(pedido(), corretor)
 
-		expect(saida).toEqual({ clienteId: saida.clienteId, resultado: null, leadId: null })
+		expect(saida).toEqual({ clienteId: saida.clienteId, resultado: null, leadId: saida.leadId })
 		const salvo = await clientes.findById(saida.clienteId)
 		expect(salvo?.origem).toBe('HUB')
 		expect(salvo?.corretorId?.value).toBe(CORRETOR_ID)
 		expect(await db.select().from(jornada)).toHaveLength(0)
 		expect(await db.select().from(consultaSerasa)).toHaveLength(0)
 		const [evento] = await eventosDe('cadastrar_cliente')
-		expect(evento?.dados).toEqual({ corretorId: CORRETOR_ID })
+		expect(evento?.dados).toEqual({ corretorId: CORRETOR_ID, leadId: expect.any(String) })
 	})
 
 	it('valida como no modo com bureau: CPF repetido', async () => {

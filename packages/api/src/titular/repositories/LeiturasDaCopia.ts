@@ -33,6 +33,10 @@ export interface DadosDoTitular {
 		/** O que o "Novo lead" do Hub guardou (task 18): `OrigemDoLead` e o texto livre do corretor. */
 		origem: string | null
 		observacao: string | null
+		/** A origem comercial da task 60: a campanha, o anúncio e a URL por onde a pessoa chegou. */
+		campanha: string | null
+		anuncio: string | null
+		link: string | null
 	}[]
 	interesses: {
 		imovel: string

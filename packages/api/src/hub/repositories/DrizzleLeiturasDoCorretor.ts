@@ -653,13 +653,12 @@ export async function novaNegociacao(
 ): Promise<NovaNegociacaoLida | null> {
 	const { rows: donos } = await db.execute<{ nome: string | null; credito_pendente: boolean }>(sql`
 		select c.nome, (
-			-- a jornada bloqueada pelo bureau antes da task 58; a CPF_INFORMADO não trava mais
+			-- a jornada bloqueada pelo bureau antes da task 58; a CPF_INFORMADO não trava mais, e o lead
+			-- vivo também não, desde a task 60 (exigirCreditoLiberado)
 			exists (
 				select 1 from jornada j
 				where j.cliente_id = c.id and j.estado = 'BLOQUEADO_CORRETOR'
 			)
-			-- o lead vivo espera a liberação, com ou sem jornada (exigirCreditoLiberado, task 18)
-			or exists (select 1 from lead l where l.cliente_id = c.id and l.estado <> 'RECUPERADO')
 		) as credito_pendente
 		from cliente c where c.id = ${clienteId} and c.corretor_id = ${corretorId}
 	`)
