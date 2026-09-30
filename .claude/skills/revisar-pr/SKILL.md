@@ -181,6 +181,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   seguia oferecido a quem não tinha o que liberar, e dava 409 com "Avise o Gerente". Filtre como a
   lista de destino filtra, e ofereça a ação só onde o usecase tem o que fazer. *#183, fila do dia e
   `podeLiberar`.*
+- **Item que uma fila deixa para outra que não age sobre ele.** "Fica de fora daqui, a outra tela
+  acompanha" só vale se a outra oferece ação para aquele caso. Ao tirar o "Liberar" do lead sem
+  jornada, o `EM_AVALIACAO` sem jornada ficou na B02 sem ação nenhuma (nem "Registrar", nem link) e
+  seguia excluído do "Cliente novo" da fila do dia: o corretor só o achava na carteira. Ao mexer no que
+  uma tela oferece, releia quem a usa como destino, e teste o caso que cai entre as duas. *Re-review da
+  #183, `LEAD_QUE_A_B02_RESOLVE`.*
 - **Caixa trocada num rótulo que tem sigla.** `toLowerCase()` no rótulo inteiro dá "rg e cpf", e
   baixar só a inicial dá "fGTS". Rótulo que começa por sigla fica como está; teste com um rótulo que
   é só sigla. *#173, `leituraDaAuditoria`.*

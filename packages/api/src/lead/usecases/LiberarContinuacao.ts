@@ -101,7 +101,10 @@ export class LiberarContinuacao extends Handler<
 				 * Sem jornada não há o que liberar (review da #183). Desde a task 60 todo cliente nasce com lead
 				 * — o do app sem jornada (nenhuma rota a cria), o do cadastro manual idem — e o lead vivo não
 				 * segura mais a negociação (`exigirCreditoLiberado`). Liberar levaria o lead a `RECUPERADO`,
-				 * terminal, sem destravar nada, e o tiraria da fila do Gerente. A B02 não oferece o botão
+				 * terminal, sem destravar nada: nenhuma transição sai dele (nem contato, nem encerramento), e os
+				 * recuperados do Gerente (`recuperadosNoMes`, a taxa sobre os contatados) contariam uma
+				 * recuperação que não houve. A fila do Gerente o mantém (`ESTADOS_DA_FILA` inclui
+				 * `RECUPERADO`), mas como já recuperado. A B02 não oferece o botão
 				 * (`podeLiberar`, na mesma régua); quem chega aqui assim mesmo leva a resposta de negócio, e
 				 * nada é gravado.
 				 */

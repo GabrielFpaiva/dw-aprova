@@ -84,16 +84,24 @@ leituras que supunham o contrário mudaram:
   estava escondida. Agora o item sai para quem tem negociação viva (a régua da B02 e da A02) e é só do
   lead que a B02 resolve: o da captura ("Lead sem contato desde a captura"; captura é o lead com
   `telefone` ou `link`, que só a captura grava) e o da jornada bloqueada antes da 58 ("Lead sem contato ·
-  bloqueado na simulação"). O cliente do app e do Hub com o lead de entrada `NOVO`/`CONTATO_PENDENTE`
-  volta ao "Cliente novo · registre o interesse ou abra a negociação", que leva ao cliente; o lead em
-  atendimento (`CONTATO_REALIZADO`, `EM_AVALIACAO`) segue fora dos dois, acompanhado na B02.
+  bloqueado na simulação"). O cliente do app e do Hub, com o lead de entrada em qualquer estado, volta ao
+  "Cliente novo · registre o interesse ou abra a negociação", que leva ao cliente. Do "Cliente novo" sai
+  só o lead que a B02 resolve: o que já é "Lead sem contato" e o em atendimento (`CONTATO_REALIZADO`,
+  `EM_AVALIACAO`) com a jornada bloqueada, que a B02 libera. O em atendimento sem jornada ficava fora dos
+  dois e, na B02, sem ação nenhuma no `EM_AVALIACAO`: o corretor só o achava na carteira (re-review da
+  #183). Um lead por cliente (`lead.cliente_id` é unique): nenhum cliente aparece duas vezes, e o que tem
+  negociação viva não aparece em nenhum dos dois.
 - **"Liberar" na B02.** Só aparece (`podeLiberar`) com a jornada em `BLOQUEADO_CORRETOR` ou
   `CPF_INFORMADO`, as duas que o `LiberarContinuacao` destrava. Sem jornada — o cliente do app, que
   nenhuma rota dá jornada hoje, e o do Hub — não há o que liberar: a rota responde 409 `NADA_A_LIBERAR`
   (antes: o do app dava 409 `JORNADA_NAO_ENCONTRADA` com "Avise o Gerente", e o do Hub ia a `RECUPERADO`,
-  terminal, sem destravar nada e saindo da fila do Gerente). A jornada que o app já tirou do crédito
-  continua liberando só o lead, pela corrida da #177. O lead em `EM_AVALIACAO` sem jornada fica sem botão
-  na B02: o próximo passo é abrir a negociação, e a linha sai; a triagem da 62 redesenha esses estados.
+  terminal, sem destravar nada — nenhuma transição sai dele, e os recuperados do Gerente contavam uma
+  recuperação que não houve; a A02 o mantém, `ESTADOS_DA_FILA` inclui `RECUPERADO`). A jornada que o app
+  já tirou do crédito continua liberando só o lead, pela corrida da #177. Na B02 o nome do lead leva ao
+  cliente (`/dwhub/clientes/:id`): o `EM_AVALIACAO` sem jornada, sem "Liberar" nem "Registrar", tem ali o
+  caminho para abrir a negociação, e a linha sai quando ela abre; a triagem da 62 redesenha esses
+  estados. A recusa de linha velha (`NADA_A_LIBERAR`, `JORNADA_NAO_BLOQUEADA`, `TRANSICAO_INVALIDA`,
+  `LEAD_NAO_ENCONTRADO`) relê a B02, fecha a B03 e deixa o texto sobre a lista relida.
 - **O lead `NOVO` de quem teve a negociação cancelada** volta à A02 e à B02 (a régua é "sem negociação
   viva"), com o "esperando desde" da última mudança do lead — possivelmente de antes da negociação, e
   por isso já vencendo o prazo de contato. É o comportamento esperado da fila (o cliente voltou a
@@ -176,3 +184,5 @@ lote a roda de novo sem efeito, e é aí que ela entra no journal. Não depende 
   `leads-do-gerente`.
 - Review da #183: a fila do dia sem o lead de quem negocia e com o cliente novo do app e do Hub; o
   "Liberar" só com jornada a destravar (`NADA_A_LIBERAR` sem ela); o DDI tirado na captura.
+- Re-review da #183: o lead em atendimento sem jornada como "Cliente novo" na fila do dia, sem cliente
+  duplicado; o nome na B02 como link para o cliente; a B03 que relê e fecha na recusa de linha velha.

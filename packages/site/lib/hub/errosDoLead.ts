@@ -9,17 +9,32 @@ import { mensagemDaAcao } from './falhas'
 const MUDOU = 'Este lead mudou de situação. Atualize a página.'
 const SAIU = 'Este lead não está mais na sua fila. Atualize a página.'
 
+/**
+ * As recusas da liberação que dizem que a linha da B02 estava velha: a tela relê a fila, fecha a B03 e
+ * mostra o texto sobre a lista relida (re-review da #183; revisar-pr, "a tela relê na recusa"). Por isso
+ * os textos delas não mandam atualizar a página.
+ */
+const LINHA_VELHA: ReadonlySet<string> = new Set([
+	'NADA_A_LIBERAR',
+	'JORNADA_NAO_BLOQUEADA',
+	'TRANSICAO_INVALIDA',
+	'LEAD_NAO_ENCONTRADO',
+])
+
+export const liberacaoComLinhaVelha = (erro: unknown): boolean =>
+	erro instanceof ErroDaApi && !!erro.codigo && LINHA_VELHA.has(erro.codigo)
+
 const DA_LIBERACAO: Record<string, string> = {
 	// sem jornada a destravar (review da #183): o lead vivo não segura mais a negociação (task 60)
-	NADA_A_LIBERAR: 'Este cliente não tem bloqueio a liberar. Atualize a página.',
+	NADA_A_LIBERAR: 'Este cliente não tem bloqueio a liberar.',
 	// A liberação da API nova não devolve mais este código (virou `NADA_A_LIBERAR`); fica para a de antes.
 	JORNADA_NAO_ENCONTRADA: 'Este lead está sem jornada no app. Avise o Gerente antes de liberar.',
 	// a jornada não está bloqueada: sem o Serasa (task 58), o cliente segue no app e não precisa de lead.
 	// A liberação da API nova não devolve mais este código; fica para a de antes, na janela do deploy.
-	JORNADA_NAO_BLOQUEADA: 'Este cliente já seguiu no app e não precisa de lead. Atualize a página.',
+	JORNADA_NAO_BLOQUEADA: 'Este cliente já seguiu no app e não precisa de lead.',
 	MOTIVO_OBRIGATORIO: 'Escreva o motivo da liberação.',
-	TRANSICAO_INVALIDA: MUDOU,
-	LEAD_NAO_ENCONTRADO: SAIU,
+	TRANSICAO_INVALIDA: 'Este lead mudou de situação.',
+	LEAD_NAO_ENCONTRADO: 'Este lead não está mais na sua fila.',
 }
 
 const DO_CONTATO: Record<string, string> = {

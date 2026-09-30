@@ -186,10 +186,13 @@ describe('hub · B01 visão geral do corretor', () => {
 			estado: 'CONTATO_REALIZADO',
 		})
 		await criarCliente({ corretorId: OUTRO_CORRETOR, nome: 'De outro' })
-		// Lead ainda em atendimento (não só o novo): já está na B02, não é "cliente novo".
+		// Lead em atendimento com a jornada bloqueada: a B02 o libera, não é "cliente novo".
 		for (const estado of ['CONTATO_REALIZADO', 'EM_AVALIACAO'] as const) {
 			const comLead = await criarCliente({ corretorId: CORRETOR_ID, nome: `Lead ${estado}` })
 			await criarLead({ clienteId: comLead.id, estado })
+			await db
+				.insert(jornada)
+				.values({ id: randomUUID(), clienteId: comLead.id, estado: 'BLOQUEADO_CORRETOR' })
 		}
 
 		const { fila } = await ler()
@@ -248,6 +251,68 @@ describe('hub · B01 visão geral do corretor', () => {
 
 			expect(fila.map(i => [i.tipo, i.detalhe, i.href])).toEqual([
 				['LEAD_SEM_CONTATO', 'Lead sem contato desde a captura', '/dwhub/leads'],
+			])
+		})
+
+		/**
+		 * Re-review da #183. Sem jornada o lead em atendimento não tem "Liberar" na B02, e o `EM_AVALIACAO` nem
+		 * "Registrar": fora da fila do dia também, o corretor perdia o cliente na B01 e na B02.
+		 */
+		it('o lead em atendimento sem jornada é o cliente novo, que leva ao cliente', async () => {
+			const clientes = []
+			for (const estado of ['CONTATO_REALIZADO', 'EM_AVALIACAO'] as const) {
+				const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: `Hub ${estado}`, origem: 'HUB' })
+				await criarLead({ clienteId: cliente.id, estado, corretorOrigemId: CORRETOR_ID })
+				clientes.push(cliente)
+			}
+
+			const { fila, precisaDeVoce } = await ler()
+
+			expect(fila.map(i => [i.cliente, i.tipo, i.href]).sort()).toEqual([
+				['Hub CONTATO_REALIZADO', 'CLIENTE_NOVO', `/dwhub/clientes/${clientes[0]?.id}`],
+				['Hub EM_AVALIACAO', 'CLIENTE_NOVO', `/dwhub/clientes/${clientes[1]?.id}`],
+			])
+			expect(precisaDeVoce.total).toBe(2)
+		})
+
+		it('cada cliente aparece uma vez só, e o que já negocia em nenhum dos dois', async () => {
+			const daCaptura = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Da captura' })
+			await criarLead({ clienteId: daCaptura.id, estado: 'NOVO', telefone: '83999990002' })
+			const bloqueados = []
+			for (const estado of ['NOVO', 'EM_AVALIACAO'] as const) {
+				const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: `Bloqueado ${estado}` })
+				await criarLead({ clienteId: cliente.id, estado })
+				await db
+					.insert(jornada)
+					.values({ id: randomUUID(), clienteId: cliente.id, estado: 'BLOQUEADO_CORRETOR' })
+				bloqueados.push(cliente)
+			}
+			const semJornada = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Sem jornada' })
+			await criarLead({ clienteId: semJornada.id, estado: 'EM_AVALIACAO' })
+			const emp = await criarEmpreendimento({ nome: 'Jardim do Sol' })
+			for (const [numero, estado] of [
+				['101', 'NOVO'],
+				['102', 'EM_AVALIACAO'],
+			] as const) {
+				const comprando = await criarCliente({ corretorId: CORRETOR_ID, nome: `Comprando ${estado}` })
+				await criarLead({ clienteId: comprando.id, estado, telefone: `83999990${numero}` })
+				const unidade = await criarUnidade(emp.id, { bloco: 'A', numero })
+				await criarNegociacao({ clienteId: comprando.id, unidadeId: unidade.id, corretorId: CORRETOR_ID })
+			}
+
+			const { fila } = await ler()
+			const nomes = fila.map(i => i.cliente)
+
+			expect(new Set(nomes).size).toBe(nomes.length)
+			expect(
+				fila
+					.filter(i => i.tipo === 'LEAD_SEM_CONTATO' || i.tipo === 'CLIENTE_NOVO')
+					.map(i => [i.cliente, i.tipo])
+					.sort(),
+			).toEqual([
+				['Bloqueado NOVO', 'LEAD_SEM_CONTATO'],
+				['Da captura', 'LEAD_SEM_CONTATO'],
+				['Sem jornada', 'CLIENTE_NOVO'],
 			])
 		})
 

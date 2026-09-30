@@ -43,3 +43,36 @@ describe('hub · B02 meus leads · origem e observação do "Novo lead"', () => 
 		expect(html).toContain('data-rolavel')
 	})
 })
+
+/**
+ * Re-review da #183: o lead em atendimento sem jornada não tem "Liberar" nem, em `EM_AVALIACAO`,
+ * "Registrar". Sem o nome como link, a linha ficava sem ação nenhuma: o nome leva ao cliente.
+ */
+describe('hub · B02 meus leads · o nome leva ao cliente', () => {
+	const base = Padrao.args as PropsDaB02
+	const primeiro = base.leads[0]!
+
+	it('com cliente, o nome é o link para a tela dele', () => {
+		const html = renderToStaticMarkup(
+			<Leads
+				{...base}
+				leads={[{ ...primeiro, podeLiberar: false, contato: null, href: '/dwhub/clientes/c-1' }]}
+			/>,
+		)
+		expect(html).toContain('href="/dwhub/clientes/c-1"')
+		expect(html).toMatch(/<a[^>]*href="\/dwhub\/clientes\/c-1"[^>]*>Ana Paula Moreira<\/a>/)
+	})
+
+	it('com a origem ao lado, o link continua só no nome', () => {
+		const html = renderToStaticMarkup(
+			<Leads {...base} leads={[{ ...primeiro, origem: 'Instagram', href: '/dwhub/clientes/c-1' }]} />,
+		)
+		expect(html).toMatch(/<a[^>]*href="\/dwhub\/clientes\/c-1"[^>]*>Ana Paula Moreira<\/a>/)
+		expect(html).toContain('data-slot="origem-do-lead"')
+	})
+
+	it('sem cliente, o nome fica sem link', () => {
+		const html = renderToStaticMarkup(<Leads {...base} leads={[{ ...primeiro, href: null }]} />)
+		expect(html).not.toContain('/dwhub/clientes/')
+	})
+})

@@ -1,5 +1,6 @@
 import { Funnel, KeyRound, MessageSquareText, PhoneCall, ShieldCheck } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
+import Link from 'next/link'
 import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
@@ -70,6 +71,11 @@ export interface LeadDoCorretor {
 	contato: string | null
 	/** De onde veio, já com o rótulo ("Instagram"); o lead do app e o antigo não têm. */
 	origem?: string | null
+	/**
+	 * A tela do cliente, para onde o nome leva (re-review da #183): o lead em atendimento sem jornada não
+	 * tem outra ação na linha. O lead da captura sem cliente fica sem link.
+	 */
+	href?: string | null
 }
 
 export interface LeadsDoCorretorProps {
@@ -150,48 +156,57 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 						{ rotulo: 'STATUS', largura: 170 },
 						{ rotulo: 'AÇÕES', largura: 190 },
 					]}
-					linhas={props.leads.map(lead => ({
-						id: lead.id,
-						celulas: [
-							// a origem só aparece quando existe: sem ela, a linha fica como no pen (ZcQjY)
-							lead.origem ? (
-								<span key="lead" className="dwhub-lead-com-origem">
-									{lead.nome}
-									<span data-slot="origem-do-lead">
-										<Selo tom="neutro">{lead.origem}</Selo>
+					linhas={props.leads.map(lead => {
+						const nome = lead.href ? (
+							<Link key="nome" className="dwhub-celula-link" href={lead.href}>
+								{lead.nome}
+							</Link>
+						) : (
+							lead.nome
+						)
+						return {
+							id: lead.id,
+							celulas: [
+								// a origem só aparece quando existe: sem ela, a linha fica como no pen (ZcQjY)
+								lead.origem ? (
+									<span key="lead" className="dwhub-lead-com-origem">
+										{nome}
+										<span data-slot="origem-do-lead">
+											<Selo tom="neutro">{lead.origem}</Selo>
+										</span>
 									</span>
-								</span>
-							) : (
-								lead.nome
-							),
-							lead.cpf,
-							lead.motivo,
-							lead.espera,
-							<Selo key="estado" tom={ESTADO[lead.estado].tom}>
-								{ESTADO[lead.estado].rotulo}
-							</Selo>,
-							<span key="acoes" className="dwhub-tabela-acoes">
-								{lead.contato ? (
-									<LinkDeAcao
-										carregando={props.registrandoContato === lead.id}
-										aoClicar={() => props.aoRegistrarContato?.(lead.id)}
-									>
-										{lead.contato}
-									</LinkDeAcao>
-								) : null}
-								{lead.podeLiberar ? (
-									<button
-										type="button"
-										className="dwhub-link"
-										data-slot="link"
-										onClick={() => props.aoLiberar?.(lead.id)}
-									>
-										Liberar
-									</button>
-								) : null}
-							</span>,
-						],
-					}))}
+								) : (
+									nome
+								),
+								lead.cpf,
+								lead.motivo,
+								lead.espera,
+								<Selo key="estado" tom={ESTADO[lead.estado].tom}>
+									{ESTADO[lead.estado].rotulo}
+								</Selo>,
+								<span key="acoes" className="dwhub-tabela-acoes">
+									{lead.contato ? (
+										<LinkDeAcao
+											carregando={props.registrandoContato === lead.id}
+											aoClicar={() => props.aoRegistrarContato?.(lead.id)}
+										>
+											{lead.contato}
+										</LinkDeAcao>
+									) : null}
+									{lead.podeLiberar ? (
+										<button
+											type="button"
+											className="dwhub-link"
+											data-slot="link"
+											onClick={() => props.aoLiberar?.(lead.id)}
+										>
+											Liberar
+										</button>
+									) : null}
+								</span>,
+							],
+						}
+					})}
 				/>
 			</Painel>
 			<AnimatePresence>{props.liberacao ? <Liberacao {...props.liberacao} /> : null}</AnimatePresence>

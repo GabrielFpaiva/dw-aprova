@@ -132,6 +132,11 @@ const NEGOCIACAO_VIVA_DO_LEAD = sql`exists (
  */
 const DA_CAPTURA = sql`(l.telefone is not null or l.link is not null)`
 
+/** A jornada do cliente do lead de alias `l` está bloqueada pelo bureau (antes da task 58): a B02 a libera. */
+const JORNADA_BLOQUEADA_DO_LEAD = sql`exists (
+	select 1 from jornada j where j.cliente_id = l.cliente_id and j.estado = 'BLOQUEADO_CORRETOR'
+)`
+
 /**
  * O lead sem contato que vira item da fila do dia e leva à B02: o da captura e o da jornada bloqueada
  * pelo bureau (antes da task 58), que a B02 libera. Nunca o de quem já negocia (review da #183): desde a
@@ -140,10 +145,18 @@ const DA_CAPTURA = sql`(l.telefone is not null or l.link is not null)`
 const LEAD_SEM_CONTATO_DA_FILA = sql`(
 	l.estado in ('NOVO', 'CONTATO_PENDENTE')
 	and not ${NEGOCIACAO_VIVA_DO_LEAD}
-	and (
-		${DA_CAPTURA}
-		or exists (select 1 from jornada j where j.cliente_id = l.cliente_id and j.estado = 'BLOQUEADO_CORRETOR')
-	)
+	and (${DA_CAPTURA} or ${JORNADA_BLOQUEADA_DO_LEAD})
+)`
+
+/**
+ * O lead de alias `l` que a B02 resolve e que por isso não é "cliente novo" na fila do dia: o que já é
+ * item de lead sem contato, e o em atendimento com a jornada bloqueada, que a B02 libera. O em
+ * atendimento sem jornada (o do app e o do Hub, desde a task 60) não tem "Liberar" na B02, e o
+ * `EM_AVALIACAO` nem "Registrar": é o cliente novo, que leva ao cliente (re-review da #183).
+ */
+const LEAD_QUE_A_B02_RESOLVE = sql`(
+	${LEAD_SEM_CONTATO_DA_FILA}
+	or (l.estado in ('CONTATO_REALIZADO', 'EM_AVALIACAO') and ${JORNADA_BLOQUEADA_DO_LEAD})
 )`
 
 /**
@@ -237,8 +250,9 @@ async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoC
 		union all
 		-- Cliente da carteira que ainda não tem nada em andamento: o próximo passo é do corretor
 		-- (registrar o interesse ou abrir a negociação). Teste de 28/09. Desde a task 60 todo cliente do
-		-- app e do Hub nasce com lead NOVO, e é por aqui que ele aparece (review da #183); fica de fora o
-		-- que já é item acima e o lead em atendimento, que a B02 acompanha.
+		-- app e do Hub nasce com lead, e é por aqui que ele aparece, em qualquer estado do lead (review e
+		-- re-review da #183); fica de fora só o lead que a B02 resolve — o item acima e o em atendimento
+		-- com a jornada bloqueada. Um lead por cliente (lead.cliente_id é unique): nunca duas linhas.
 		select 'CLIENTE_NOVO', c.id, c.nome,
 			'Cliente novo · registre o interesse ou abra a negociação', c.created_at,
 			'/dwhub/clientes/' || c.id
@@ -251,10 +265,7 @@ async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoC
 			and not exists (
 				select 1 from negociacao n where n.cliente_id = c.id and n.etapa not in (${ENCERRADAS})
 			)
-			and not exists (
-				select 1 from lead l where l.cliente_id = c.id
-					and (l.estado in ('CONTATO_REALIZADO', 'EM_AVALIACAO') or ${LEAD_SEM_CONTATO_DA_FILA})
-			)
+			and not exists (select 1 from lead l where l.cliente_id = c.id and ${LEAD_QUE_A_B02_RESOLVE})
 
 		order by desde_em asc
 	`)

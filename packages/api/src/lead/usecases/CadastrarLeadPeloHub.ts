@@ -46,13 +46,14 @@ export const CadastrarLeadPeloHubOutputSchema = z.object({
  * O "Novo lead" da B01 (task 18, decisão do Gabriel em 30/09): enquanto o app do cliente não existe,
  * as pessoas entram pelo Hub. O lead é o acompanhamento comercial de um cliente (`lead.cliente_id`),
  * então o cadastro grava os dois numa transação: o cliente do Hub (`origem = HUB`), na carteira de
- * quem cadastra, e o lead dele em `NOVO`. Dali segue o fluxo que já existe na B02: registrar contato,
- * liberar a continuação ou encerrar.
+ * quem cadastra, e o lead dele em `NOVO`. Dali o lead segue na B02 (registrar o contato), e
+ * o cliente na fila do dia como "Cliente novo", que leva a ele.
  *
  * **Sem análise de crédito** (task 58, decisão 2 da supertask de 29/09: o Serasa sai do fluxo). O
  * cadastro não consulta o bureau, não inicia jornada e não pede autorização de consulta: é o de
- * antes da #158. O lead segue pela B02, e a liberação manual com motivo (`LiberarContinuacao`) é o
- * caminho até a negociação.
+ * antes da #158. Sem jornada não há o que liberar (`LiberarContinuacao` responde `NADA_A_LIBERAR`, e a
+ * B02 não mostra o botão), e o lead vivo não segura a negociação (task 60): o corretor a abre direto,
+ * pelo cliente.
  *
  * **CPF repetido** responde como a B14 (`erroDoCpfRepetido`): da carteira de quem cadastra, 409 com o
  * id, e a tela abre o cliente; de outra, ou de ninguém, 409 sem dado nenhum. A corrida de dois
