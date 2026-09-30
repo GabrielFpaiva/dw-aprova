@@ -7,7 +7,8 @@ import { iniciais } from './formatar'
 export interface Perfil {
 	id: string
 	nome: string
-	papel: 'CORRETOR' | 'CORRESPONDENTE' | 'GERENTE'
+	/** `FINANCEIRO` (task 68) ainda não tem tela: cai na porta provisória da raiz. */
+	papel: 'CORRETOR' | 'CORRESPONDENTE' | 'GERENTE' | 'FINANCEIRO'
 }
 
 export interface PerfilDoHub {

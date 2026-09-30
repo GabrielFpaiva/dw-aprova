@@ -41,6 +41,11 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	registrar_aceite_da_simulacao: { titulo: 'Cliente aceitou a simulação', tipo: 'TROCA_APROVADA' },
 	resolver_pendencia: { titulo: 'Pendência do financiamento corrigida', tipo: 'RETORNO_CAIXA' },
 	registrar_contrato_assinado: { titulo: 'Contrato assinado', tipo: 'TROCA_APROVADA' },
+	// o pós-conformidade (task 68)
+	registrar_pagamento_da_prefeitura: { titulo: 'Pagamento da prefeitura registrado', tipo: 'TROCA_APROVADA' },
+	registrar_nota_emitida: { titulo: 'Nota emitida', tipo: 'DOCUMENTO_ANEXADO' },
+	registrar_pagamento: { titulo: 'Pagamento registrado', tipo: 'TROCA_APROVADA' },
+	encerrar_financeiro: { titulo: 'Financeiro encerrado', tipo: 'TROCA_APROVADA' },
 	aprovar_solicitacao: { titulo: 'Solicitação aprovada', tipo: 'TROCA_APROVADA' },
 	recusar_solicitacao: { titulo: 'Solicitação recusada', tipo: 'ACESSO_NEGADO' },
 	abrir_solicitacao: { titulo: 'Solicitação aberta', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
@@ -257,8 +262,26 @@ function rotuloDoValor(entidade: string, valor: string): string {
 	if (entidade === 'processo_caixa' && valor in ETAPA_BANCARIA)
 		return ETAPA_BANCARIA[valor as EtapaBancaria].rotulo
 	if (entidade === 'negociacao') return etapaDaNegociacao(valor) ?? legivel(valor)
+	if (entidade === 'financeiro') return ETAPA_DO_FINANCEIRO[valor] ?? legivel(valor)
 	if (entidade === 'usuario' && ehPapelConhecido(valor)) return papelLegivel(valor)
 	return legivel(valor)
+}
+
+/** As etapas do financeiro (`EtapaFinanceiro`, na API; task 68), como a tela as nomeia. */
+const ETAPA_DO_FINANCEIRO: Record<string, string> = {
+	AGUARDANDO_PREFEITURA: 'Aguardando a prefeitura',
+	PREFEITURA_PAGOU: 'Prefeitura pagou',
+	NOTA_EMITIDA: 'Nota emitida',
+	PAGAMENTO_EFETUADO: 'Pagamento efetuado',
+	ENCERRADO: 'Encerrado',
+}
+
+/** A forma do pagamento (`FormaDePagamento`, na API), no fim da linha: "por transferência". */
+const FORMA_DE_PAGAMENTO: Record<string, string> = {
+	PIX: 'por Pix',
+	TRANSFERENCIA: 'por transferência',
+	BOLETO: 'por boleto',
+	CHEQUE: 'por cheque',
 }
 
 /** As opções da C07 (`FinalidadeDownload`, na API). O banco não é sempre a Caixa. */
@@ -289,6 +312,7 @@ const NOME_DA_ENTIDADE: Record<string, string> = {
 	dispositivo: 'dispositivo',
 	documento: 'documento',
 	empreendimento: 'empreendimento',
+	financeiro: 'financeiro',
 	interesse: 'interesse',
 	jornada: 'jornada no app',
 	lead: 'lead',
@@ -336,6 +360,10 @@ export function alvoDoEvento(evento: EventoParaLer): string {
 		texto(dados.estado) ? valor(dados.estado as string) : undefined,
 		texto(dados.etapa) ? valor(dados.etapa as string) : undefined,
 		evento.acao === 'editar_unidade' ? edicaoDaUnidade(evento.dados) : undefined,
+		evento.entidade === 'financeiro' && texto(dados.valor) ? dinheiro(dados.valor as string) : undefined,
+		evento.entidade === 'financeiro' && texto(dados.forma)
+			? (FORMA_DE_PAGAMENTO[dados.forma as string] ?? legivel(dados.forma as string))
+			: undefined,
 		dados.finalidade ? (FINALIDADE[dados.finalidade] ?? 'para outra finalidade') : undefined,
 	].filter(Boolean)
 	return partes.length ? partes.join(' · ') : (NOME_DA_ENTIDADE[evento.entidade] ?? '')

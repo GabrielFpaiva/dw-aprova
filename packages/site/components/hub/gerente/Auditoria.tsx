@@ -18,6 +18,8 @@ const PERIODOS = opcoesDePeriodo(PERIODOS_DA_A12)
 export const CATEGORIAS_DA_A12 = {
 	DOCUMENTOS: 'Documentos',
 	FINANCIAMENTO: 'Financiamento',
+	/** O pós-conformidade (task 68): prefeitura, nota, pagamento. */
+	FINANCEIRO: 'Financeiro',
 	NEGOCIACOES: 'Negociações',
 	CLIENTES_E_LEADS: 'Clientes e leads',
 	INTERESSES_E_VISITAS: 'Interesses e visitas',
@@ -36,6 +38,7 @@ export const PERFIS_DA_A12 = {
 	GERENTE: 'Gerente',
 	CORRETOR: 'Corretor',
 	CORRESPONDENTE: 'Correspondente',
+	FINANCEIRO: 'Financeiro',
 } as const
 export type PerfilDaA12 = keyof typeof PERFIS_DA_A12
 const PERFIS = comTodos(

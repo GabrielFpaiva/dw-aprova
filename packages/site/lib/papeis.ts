@@ -1,5 +1,5 @@
 /**
- * Mesmos 3 papéis internos de `packages/api/src/shared/auth/Papel.ts` (`PAPEIS_INTERNOS`),
+ * Mesmos papéis internos de `packages/api/src/shared/auth/Papel.ts` (`PAPEIS_INTERNOS`),
  * traduzidos para o texto que aparece nas telas do Hub.
  *
  * Duplicado a partir de `app/dwhub/sem-permissao/mapaPapeis.ts` (mesmo conteúdo), não
@@ -25,11 +25,23 @@ export const PAPEL_LEGIVEL: Record<string, string> = {
  */
 const NOMES_ANTIGOS: Record<string, string> = { DONO: 'GERENTE' }
 
+/**
+ * Os papéis internos que ainda não se dão pelo convite nem pela troca de papel (`PAPEIS_CONVIDAVEIS`
+ * da API): o `FINANCEIRO` (task 68, decisão 10 da supertask de 29/09). Têm nome na tela, fora de
+ * `PAPEL_LEGIVEL`, que é a lista do convite.
+ */
+const FORA_DO_CONVITE: Record<string, string> = { FINANCEIRO: 'Financeiro' }
+
 export function papelLegivel(papel: string): string {
-	return PAPEL_LEGIVEL[NOMES_ANTIGOS[papel] ?? papel] ?? papel
+	const vigente = NOMES_ANTIGOS[papel] ?? papel
+	return PAPEL_LEGIVEL[vigente] ?? FORA_DO_CONVITE[vigente] ?? papel
 }
 
 /** Um papel de hoje ou um nome antigo dele: o que `papelLegivel` sabe dizer. */
 export function ehPapelConhecido(papel: string): boolean {
-	return Object.hasOwn(PAPEL_LEGIVEL, papel) || Object.hasOwn(NOMES_ANTIGOS, papel)
+	return (
+		Object.hasOwn(PAPEL_LEGIVEL, papel) ||
+		Object.hasOwn(FORA_DO_CONVITE, papel) ||
+		Object.hasOwn(NOMES_ANTIGOS, papel)
+	)
 }
