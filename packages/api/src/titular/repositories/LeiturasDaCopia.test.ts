@@ -129,7 +129,7 @@ async function titularCompleto(marca: string) {
 	// A renda é do cliente desde a spec 2026-09-28; a cópia a mostra junto da jornada.
 	await db
 		.update(clienteTable)
-		.set({ rendaTipo: 'FORMAL_E_INFORMAL', rendaValorCentavos: 480000 })
+		.set({ rendaTipo: 'FORMAL_E_INFORMAL', rendaValorCentavos: 480000, estadoCivil: 'UNIAO_ESTAVEL' })
 		.where(eq(clienteTable.id, cliente.id))
 	await db.insert(acessoDocumento).values({
 		id: randomUUID(),
@@ -224,6 +224,8 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 		expect(dados?.jornada.map(j => j.estado)).toEqual(['ETAPA_ANA'])
 		// A renda é do cliente (spec 2026-09-28) e é dado pessoal: sai no cadastro, com o valor.
 		expect(dados?.cadastro).toMatchObject({ renda: 'FORMAL_E_INFORMAL', rendaValorCentavos: 480000 })
+		// O estado civil declarado (task 57) também é dado pessoal do cadastro.
+		expect(dados?.cadastro.estadoCivil).toBe('UNIAO_ESTAVEL')
 		expect(dados?.consultasDeCredito).toEqual([
 			{ em: new Date('2026-09-05T12:00:00Z'), resultado: 'LIBERADO', quem: 'Corretor de Teste' },
 		])

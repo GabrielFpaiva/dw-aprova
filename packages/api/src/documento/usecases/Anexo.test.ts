@@ -265,6 +265,18 @@ describe('anexo de documento', () => {
 		expect((await documentos.findById(documentoId))?.tipo).toBe(TipoDocumento.CARTEIRA_TRABALHO)
 	})
 
+	/** Saíram das levas na reunião da noite de 29/09 (task 57): aparecem, não contam, e ainda se anexam. */
+	for (const tipo of [
+		TipoDocumento.FGTS,
+		TipoDocumento.CERTIDAO_NASCIMENTO,
+		TipoDocumento.CERTIDAO_ESTADO_CIVIL,
+	]) {
+		it(`aceita ${tipo}, que saiu das levas e continua opcional`, async () => {
+			const { documentoId } = await iniciar(corretor, tipo)
+			expect((await documentos.findById(documentoId))?.tipo).toBe(tipo)
+		})
+	}
+
 	/** A primeira leva de renda formal pede dois contracheques (spec 2026-09-28). */
 	it('anexa dois contracheques na mesma negociação e recusa o terceiro', async () => {
 		const primeiro = await iniciar(corretor, TipoDocumento.CONTRACHEQUE)

@@ -30,7 +30,7 @@ cobrar a segunda leva antes do envio ao banco.
 | 2 | O corretor pode informar a renda no cadastro (A14) ou depois. A sinalização da primeira leva recusa enquanto ela faltar. |
 | 3 | Tipo com três valores: `FORMAL`, `INFORMAL`, `FORMAL_E_INFORMAL`. Os nomes `CLT` e `AUTONOMO` saem. Um valor mensal total, não um por tipo. |
 | 4 | A regra é uma função pura da leva e da renda. A leva sai do tipo do documento: nenhum tipo pertence às duas. O `Documento` não muda. |
-| 5 | As duas certidões (nascimento e estado civil) são pedidas sempre (ata de 22/09). O cadastro não pergunta estado civil. |
+| 5 | ~~As duas certidões (nascimento e estado civil) são pedidas sempre (ata de 22/09). O cadastro não pergunta estado civil.~~ **Revisto na noite de 29/09 (task 57):** FGTS e as duas certidões saem da regra e viram "aparece, não conta", como a carteira de trabalho; o cliente declara o estado civil no cadastro (A14). |
 | 6 | `CARTEIRA_TRABALHO` é aceita e aparece, mas não conta ("quando aplicável", 23/09). `IMPOSTO_RENDA` e `COMPROVANTE_RENDA` saem da regra; os valores ficam no enum pelos documentos já gravados. |
 | 7 | O valor declarado não é conferido contra o contracheque. Quem confere é o correspondente, na simulação. |
 
@@ -65,7 +65,7 @@ function levaDo(tipo: TipoDocumento): Leva | null   // null: fora da regra (item
 | Leva | Todo cliente | `FORMAL` ou `FORMAL_E_INFORMAL` | `INFORMAL` ou `FORMAL_E_INFORMAL` |
 |---|---|---|---|
 | Primeira | `RG_CPF` ×1, `COMPROVANTE_RESIDENCIA` ×1 | `CONTRACHEQUE` ×2 | — |
-| Segunda | `FGTS` ×1, `CERTIDAO_NASCIMENTO` ×1, `CERTIDAO_ESTADO_CIVIL` ×1 | — | `EXTRATO_BANCARIO` ×1 |
+| Segunda | — (até a task 57: `FGTS`, `CERTIDAO_NASCIMENTO` e `CERTIDAO_ESTADO_CIVIL`, ×1 cada) | — | `EXTRATO_BANCARIO` ×1 |
 
 Com `renda === null` a primeira leva sai só com identidade e residência; quem chama decide o que
 fazer com a renda pendente.

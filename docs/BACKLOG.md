@@ -188,6 +188,8 @@ O que a **36** leva ao pen:
   bloqueado no cabeçalho.
 - o "Iniciar negociação" da B16 em verde cheio com texto branco, e o rótulo "Documento de identidade
   (RG, CPF ou carteira de motorista)" onde o pen escreve "RG e CPF" (task 56).
+- o campo "Estado civil" na B14 (A14 do corretor e do Dono), obrigatório, e o estado civil no cabeçalho
+  do cliente (task 57).
 
 ## Backlog — reunião de 29/09 (noite)
 
@@ -201,9 +203,9 @@ marcada como absorvida pela 63.
 
 | # | Frente | Tarefa | Depende de |
 |---|---|---|---|
-| 55 | A · ajustes rápidos | [Hub · Telas do correspondente: Disponibilidade na navbar, sem botão bloqueado, sem "Nova simulação" na visão geral, um "Registrar conformidade" só](https://app.clickup.com/t/86e3gk3vf) · [spec](superpowers/specs/2026-09-30-task-55-telas-do-correspondente-design.md) | — |
-| 56 | A · ajustes rápidos | [Hub · "Abrir negociação" verde e rótulo do documento de identidade](https://app.clickup.com/t/86e3gk3vm) · [spec](superpowers/specs/2026-09-30-task-56-iniciar-negociacao-verde-e-identidade-design.md) | — |
-| 57 | A · ajustes rápidos | [API · Certidões e FGTS opcionais, estado civil declarado](https://app.clickup.com/t/86e3gk3vn) | — (migration; mexe na trava da 2ª leva da 03) |
+| 55 | A · ajustes rápidos | [Hub · Telas do correspondente: Disponibilidade na navbar, sem botão bloqueado, sem "Nova simulação" na visão geral, um "Registrar conformidade" só](https://app.clickup.com/t/86e3gk3vf) · [spec](superpowers/specs/2026-09-30-task-55-telas-do-correspondente-design.md) | ✅ #172 |
+| 56 | A · ajustes rápidos | [Hub · "Abrir negociação" verde e rótulo do documento de identidade](https://app.clickup.com/t/86e3gk3vm) · [spec](superpowers/specs/2026-09-30-task-56-iniciar-negociacao-verde-e-identidade-design.md) | ✅ #173 |
+| 57 | A · ajustes rápidos | [API · Certidões e FGTS opcionais, estado civil declarado](https://app.clickup.com/t/86e3gk3vn) · [spec](superpowers/specs/2026-09-30-task-57-certidoes-opcionais-e-estado-civil-design.md) | — (migration 0046; a 2ª leva da renda formal fica vazia, e a trava da 03 precisa saber) |
 | 58 | B · Serasa | [API · O Serasa sai do fluxo](https://app.clickup.com/t/86e3gk3vp) | — (desfaz a análise automática da #158) |
 | 59 | C · Gerente | [API + Hub · Dono vira Gerente](https://app.clickup.com/t/86e3gk3vx) | — (entra com a fila de PRs vazia; migration) |
 | 60 | D · lead como porta de entrada | [API · Lead para todo cliente, com origem, na fila do Gerente](https://app.clickup.com/t/86e3gk3zp) | 58, 59 |

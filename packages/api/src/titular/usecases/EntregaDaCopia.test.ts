@@ -45,6 +45,7 @@ class LeiturasVazias extends LeiturasDaCopia {
 				desde: new Date(),
 				renda: null,
 				rendaValorCentavos: null,
+				estadoCivil: null,
 			},
 			jornada: [],
 			lead: [],

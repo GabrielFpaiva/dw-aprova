@@ -322,6 +322,9 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Botão que leva a um destino que não resolve.** O aviso diz "falta documento", o botão abre a
   B09, e a B09 não oferece anexar para aquela negociação. Leve o contexto (negociação, tipo) e
   garanta a ação no destino. *#103.*
+- **Tipo que sai da regra deixa a devolução órfã.** Quando um tipo deixa de ter vaga, a devolução em
+  aberto dele perde a linha da B09, mas a fila do dia continua mandando corrigir (`findDevolvidosEmAberto`).
+  Siga todo leitor do estado que a vaga mostrava. *#174, FGTS e certidões opcionais (`foraDasVagas`).*
 - **Tela cobra o que a regra deixou de exigir.** Quando um campo vira opcional, procure todo lugar
   que o marca como faltando, não só a validação do "Salvar": a leitura do PDF pintava de vermelho
   "Preencha" e listava em "Complete: …" os campos que a entidade já aceitava vazios. *#116, C04.*
@@ -353,6 +356,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Campo novo na resposta com o site à frente da API.** Vercel e Render sobem em momentos
   diferentes: a tela nova lê, por um tempo, a API de antes. Lista nova (as opções de um filtro) é
   lida com `?? []` (`opcoesDaLeitura`), ou a tela quebra inteira no `.map`. *Task 20.*
+- **Campo novo no pedido com o site à frente da API.** O contrário do item acima: o site manda um
+  campo que a API de antes não conhece, o Zod dela descarta calado, e o cadastro sai "salvo" com o
+  campo nulo. Campo novo que a tela exige vai numa PR do site depois da API no ar (ou com checagem de
+  versão). *#174, estado civil da A14 (a parte do site foi para a #175).*
 - **Filtro novo que muda o sentido do estado vazio.** Quando uma leitura passa a esconder parte
   do que existe (só o publicado, só o da carteira), releia os textos de vazio e de 404 dela: "nenhum
   empreendimento no estoque, quem cadastra é o Dono" mandava cadastrar o que já estava cadastrado,

@@ -1,6 +1,7 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
+import { EstadoCivil } from '@cliente/enums'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
@@ -355,6 +356,14 @@ describe('hub · A04 cliente, jornada única', () => {
 			const c = await criarCliente({ nome: 'Ana Paula Santos' })
 			expect(await erroDe(lerComo(c.id, corretor))).toMatchObject({ code: 'CLIENTE_NAO_ENCONTRADO' })
 		})
+	})
+
+	/** Task 57: o estado civil declarado vai para os dados do cabeçalho; nulo para quem não declarou. */
+	it('devolve o estado civil declarado, e nulo sem declaração', async () => {
+		const casada = await criarCliente({ nome: 'Ana', estadoCivil: 'CASADO', corretorId: CORRETOR_ID })
+		const semDeclarar = await criarCliente({ nome: 'Bia', corretorId: CORRETOR_ID })
+		expect((await ler(casada.id)).cliente.estadoCivil).toBe(EstadoCivil.CASADO)
+		expect((await ler(semDeclarar.id)).cliente.estadoCivil).toBeNull()
 	})
 
 	/** O WhatsApp do cabeçalho da B16: o número completo só para o corretor da carteira. */

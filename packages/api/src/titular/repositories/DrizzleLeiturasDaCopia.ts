@@ -35,7 +35,8 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 		const linhas = async (consulta: ReturnType<typeof sql>): Promise<Linha[]> =>
 			(await leitor.execute<Linha>(consulta)).rows
 		const [c] = await linhas(sql`
-			select nome, cpf, email, telefone, endereco, origem, created_at, renda_tipo, renda_valor_centavos
+			select nome, cpf, email, telefone, endereco, origem, created_at, renda_tipo, renda_valor_centavos,
+				estado_civil
 			from cliente where id = ${clienteId}
 		`)
 		if (!c) return null
@@ -127,6 +128,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				desde: data(c.created_at),
 				renda: texto(c.renda_tipo),
 				rendaValorCentavos: c.renda_valor_centavos === null ? null : Number(c.renda_valor_centavos),
+				estadoCivil: texto(c.estado_civil),
 			},
 			jornada: jornada.map(j => ({
 				estado: String(j.estado),

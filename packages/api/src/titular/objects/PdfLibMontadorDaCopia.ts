@@ -54,6 +54,15 @@ const ORIGEM_DO_LEAD: Record<string, string> = {
 	OUTRO: 'Outro',
 }
 
+/** O estado civil declarado (`EstadoCivil`), com os rótulos da A14. */
+const ESTADO_CIVIL: Record<string, string> = {
+	SOLTEIRO: 'Solteiro(a)',
+	CASADO: 'Casado(a)',
+	UNIAO_ESTAVEL: 'União estável',
+	DIVORCIADO: 'Divorciado(a)',
+	VIUVO: 'Viúvo(a)',
+}
+
 /** O desfecho como o titular lê; o que o bureau respondeu não é guardado, então não entra. */
 const RESULTADO_DA_CONSULTA: Record<string, string> = {
 	LIBERADO: 'Crédito liberado para seguir',
@@ -103,6 +112,7 @@ function secoes(d: DadosDoTitular): Secao[] {
 						'Renda mensal declarada',
 						c.rendaValorCentavos === null ? null : reais(String(c.rendaValorCentavos / 100)),
 					),
+					par('Estado civil', c.estadoCivil && (ESTADO_CIVIL[c.estadoCivil] ?? porExtenso(c.estadoCivil))),
 					par('Desde', quando(c.desde)),
 				]),
 			],
