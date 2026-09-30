@@ -50,7 +50,7 @@ type Tipo =
 
 /** Como cada tipo aparece na tela; os nomes vêm do pen. */
 const NOME: Record<Tipo, string> = {
-	RG_CPF: 'RG e CPF',
+	RG_CPF: 'Documento de identidade (RG, CPF ou carteira de motorista)',
 	COMPROVANTE_RENDA: 'Comprovante de renda',
 	COMPROVANTE_RESIDENCIA: 'Comprovante de residência',
 	CERTIDAO_ESTADO_CIVIL: 'Certidão de estado civil',

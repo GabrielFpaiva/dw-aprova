@@ -143,7 +143,7 @@ async function deslocamentosDurante(page: Page, acao: () => Promise<void>): Prom
 /** As ações da C02 que animam: trocar de aba, abrir e fechar o diálogo, trocar de tela. */
 async function agirNaC02(page: Page): Promise<Record<string, string[]>> {
 	const aba = await deslocamentosDurante(page, () => page.getByRole('tab', { name: /Documentos/ }).click())
-	await expect(page.getByText('RG e CPF')).toBeVisible()
+	await expect(page.getByText('Documento de identidade (RG, CPF ou carteira de motorista)')).toBeVisible()
 	const abrir = await deslocamentosDurante(page, () =>
 		page.getByRole('button', { name: 'Registrar envio externo' }).click(),
 	)

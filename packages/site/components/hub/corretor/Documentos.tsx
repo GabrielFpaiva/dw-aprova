@@ -50,7 +50,7 @@ export interface DocumentoNaChecklist {
 	/** Única por linha: duas vagas do mesmo tipo (dois contracheques) não podem dividir a chave. */
 	chave: string
 	tipo: string
-	/** "RG e CPF" */
+	/** "Documento de identidade (RG, CPF ou carteira de motorista)" */
 	nome: string
 	/** "Enviado no app · aprovado por Rodrigo Caldas em 14/08" */
 	detalhe: string

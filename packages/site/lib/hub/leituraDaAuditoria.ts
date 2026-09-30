@@ -11,6 +11,8 @@ import type { TipoEventoAuditoria } from '@/components/hub/ListaDeEventos'
 import { PAPEL_LEGIVEL, papelLegivel } from '@/lib/papeis'
 import { dinheiro } from './formatar'
 
+const inicialMinuscula = (texto: string) => texto.charAt(0).toLowerCase() + texto.slice(1)
+
 /**
  * Como cada ação auditada se lê na tela — na A12 e nas abas Histórico do cliente (D05, B16) e da
  * negociação (B08). A API manda a ação e os dados crus; o título e o tipo (que decide ícone e tom)
@@ -307,7 +309,8 @@ export function alvoDoEvento(evento: EventoParaLer): string {
 			: undefined,
 		evento.cliente,
 		evento.acao === 'editar_regras_operacionais' ? mudancaDasRegras(evento.dados) : undefined,
-		dados.tipo && NOME_DO_DOCUMENTO[dados.tipo] ? NOME_DO_DOCUMENTO[dados.tipo].toLowerCase() : undefined,
+		// só a inicial desce: a sigla fica ("RG, CPF", "FGTS"), desde o rótulo da task 56
+		dados.tipo && NOME_DO_DOCUMENTO[dados.tipo] ? inicialMinuscula(NOME_DO_DOCUMENTO[dados.tipo]) : undefined,
 		texto(dados.motivo) ? motivoDoEvento(evento.entidade, dados.motivo as string) : undefined,
 		texto(dados.de) && texto(dados.para)
 			? `${valor(dados.de as string)} → ${valor(dados.para as string)}`
