@@ -17,7 +17,7 @@ import { IdInput, ValoresInput } from './schemas'
 
 const Input = IdInput.extend({ chave: z.string() })
 const Output = z.object({
-	/** O que o leitor achou; o que falta, o correspondente completa. */
+	/** O que o leitor achou; o que falta, quem simula (correspondente ou corretor) completa. */
 	campos: ValoresInput.extend({ perguntas: ValoresInput.shape.perguntas.partial() }).partial(),
 	naoEncontrados: z.array(z.string()),
 	/** O "Y" de "Lido: X de Y campos". */
@@ -25,8 +25,8 @@ const Output = z.object({
 })
 
 /**
- * Passo 3 da C04: lê o PDF que o navegador acabou de subir e devolve os campos para o
- * correspondente conferir. Não grava nada — quem grava é o `RegistrarSimulacao`, com o que ele
+ * Passo 3 da C04: lê o PDF que o navegador acabou de subir e devolve os campos para quem simula
+ * conferir. Não grava nada — quem grava é o `RegistrarSimulacao`, com o que ele
  * conferiu, que pode não ser o que o leitor achou.
  *
  * **O cliente vem do processo, nunca do PDF.** O arquivo não tem nome nem CPF; o nome do cliente só
@@ -36,7 +36,11 @@ const Output = z.object({
 export class LerPdfDaSimulacao extends Handler<typeof Input, typeof Output> {
 	readonly name = 'ler_pdf_da_simulacao'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.CORRESPONDENTE] as const
+	/**
+	 * O corretor simula na carteira dele, com as mesmas regras (task 66, decisão 8 da reunião de 29/09).
+	 * O alcance é o de `carregarProcesso`: fora dele, `PROCESSO_NAO_ENCONTRADO`, nunca 403.
+	 */
+	override readonly papeis = [Papel.CORRESPONDENTE, Papel.CORRETOR] as const
 	readonly inputSchema = Input
 	readonly outputSchema = Output
 	constructor(

@@ -206,7 +206,7 @@ marcada como absorvida pela 63.
 | 55 | A · ajustes rápidos | [Hub · Telas do correspondente: Disponibilidade na navbar, sem botão bloqueado, sem "Nova simulação" na visão geral, um "Registrar conformidade" só](https://app.clickup.com/t/86e3gk3vf) · [spec](superpowers/specs/2026-09-30-task-55-telas-do-correspondente-design.md) | ✅ #172 |
 | 56 | A · ajustes rápidos | [Hub · "Abrir negociação" verde e rótulo do documento de identidade](https://app.clickup.com/t/86e3gk3vm) · [spec](superpowers/specs/2026-09-30-task-56-iniciar-negociacao-verde-e-identidade-design.md) | ✅ #173 |
 | 57 | A · ajustes rápidos | [API · Certidões e FGTS opcionais, estado civil declarado](https://app.clickup.com/t/86e3gk3vn) · [spec](superpowers/specs/2026-09-30-task-57-certidoes-opcionais-e-estado-civil-design.md) | — (migration 0046; a 2ª leva da renda formal fica vazia, e a trava da 03 precisa saber) |
-| 58 | B · Serasa | [API · O Serasa sai do fluxo](https://app.clickup.com/t/86e3gk3vp) | — (desfaz a análise automática da #158) |
+| 58 | B · Serasa | [API · O Serasa sai do fluxo](https://app.clickup.com/t/86e3gk3vp) · [spec](superpowers/specs/2026-09-30-task-58-serasa-fora-do-fluxo-design.md) | ✅ #177 (sem migration) |
 | 59 | C · Gerente | [API + Hub · Dono vira Gerente](https://app.clickup.com/t/86e3gk3vx) | — (entra com a fila de PRs vazia; migration) |
 | 60 | D · lead como porta de entrada | [API · Lead para todo cliente, com origem, na fila do Gerente](https://app.clickup.com/t/86e3gk3zp) | 58, 59 |
 | 61 | D · lead como porta de entrada | [Landing · Página de captura com UTM que leva ao WhatsApp](https://app.clickup.com/t/86e3gk40d) | 60 |
@@ -214,7 +214,7 @@ marcada como absorvida pela 63.
 | 63 | E · atribuição | [API + Hub · Atribuir lead ao corretor com aceite em 5 min](https://app.clickup.com/t/86e3gk41d) | 60 (absorve a 51) |
 | 64 | E · atribuição | [Hub · Convite de corretor com CRECI, WhatsApp e CPF](https://app.clickup.com/t/86e3gk41q) | — |
 | 65 | F · jornada | [API + Hub · Análise de crédito como etapa do processo](https://app.clickup.com/t/86e3gk467) | 59 |
-| 66 | F · jornada | [Hub · Simulação pelo corretor](https://app.clickup.com/t/86e3gk46b) | — |
+| 66 | F · jornada | [Hub · Simulação pelo corretor](https://app.clickup.com/t/86e3gk46b) · [spec](superpowers/specs/2026-09-30-task-66-simulacao-pelo-corretor-design.md) | ✅ #176 |
 | 67 | F · jornada | [API + Hub · Etapas personalizadas na linha do tempo](https://app.clickup.com/t/86e3gk46z) | — |
 | 68 | G · financeiro | [API · Módulo financeiro e papel `FINANCEIRO`](https://app.clickup.com/t/86e3gk47g) | 59 |
 | 69 | G · financeiro | [API + Hub · Etapas depois da conformidade](https://app.clickup.com/t/86e3gk484) | 68 |

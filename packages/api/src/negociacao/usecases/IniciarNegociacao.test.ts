@@ -226,25 +226,31 @@ describe('IniciarNegociacao', () => {
 	 * Anexo B, item 19: a B07 chama este usecase direto, e só o `AbrirNegociacaoDireta` conferia o
 	 * crédito. Cliente bloqueado no bureau abria negociação pela fila de interesses.
 	 */
-	it('crédito bloqueado ou ainda sem resposta do bureau é recusado, e a unidade fica no estoque', async () => {
+	it('jornada bloqueada pelo bureau (antes da task 58) é recusada, e a unidade fica no estoque', async () => {
 		const interesseId = await cenario()
 		const jornada = Jornada.create({ clienteId })
-		await jornadas.save(jornada)
-
-		const semResposta = await tryCatchAsync(() => usecase().execute({ interesseId }, corretor))
-		expect((semResposta.error as BaseError).code).toBe('CREDITO_NAO_LIBERADO')
-
 		jornada.serasaBloqueou()
 		await jornadas.save(jornada)
+
 		const bloqueado = await tryCatchAsync(() => usecase().execute({ interesseId }, corretor))
 		expect((bloqueado.error as BaseError).code).toBe('CREDITO_NAO_LIBERADO')
 		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.DISPONIVEL)
 	})
 
+	/** Task 58: o Serasa saiu do fluxo, e a jornada em `CPF_INFORMADO` não espera mais consulta nenhuma. */
+	it('jornada parada em CPF_INFORMADO, sem lead vivo, inicia normalmente', async () => {
+		const interesseId = await cenario()
+		await jornadas.save(Jornada.create({ clienteId }))
+
+		const { id } = await usecase().execute({ interesseId }, corretor)
+
+		expect(id).toBeString()
+	})
+
 	/**
 	 * O "Novo lead" da B01 (task 18) cria cliente do Hub sem jornada nem consulta: sem esta trava, o lead
-	 * negociaria sem crédito consultado e sem liberação. Lead vivo espera a liberação, com motivo, como
-	 * o bloqueado do bureau; recuperado, segue.
+	 * negociaria sem liberação. Lead vivo espera a liberação, com motivo (a task 58 tirou o Serasa, não
+	 * esta trava); recuperado, segue.
 	 */
 	it('cliente com lead vivo é recusado até a liberação, mesmo sem jornada', async () => {
 		const interesseId = await cenario()

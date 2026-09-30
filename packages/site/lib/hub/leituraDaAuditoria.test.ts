@@ -51,6 +51,24 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		expect(leituraDaAcao('devolver_documento').titulo).toBe('Correção de documento solicitada')
 	})
 
+	/**
+	 * Review da #177: o passo de crédito do app (task 58) se dizia "Jornada liberada no app" em todo
+	 * evento. O título diz a liberação só quando a jornada saiu de `CPF_INFORMADO` para outro estado.
+	 */
+	it('a jornada liberada no app só se lê assim quando saiu de CPF_INFORMADO', () => {
+		const acao = 'liberar_jornada_sem_consulta'
+		expect(leituraDaAcao(acao, { de: 'CPF_INFORMADO', para: 'PODE_CONTINUAR' }).titulo).toBe(
+			'Jornada liberada no app',
+		)
+		for (const dados of [
+			{ de: 'BLOQUEADO_CORRETOR', para: 'BLOQUEADO_CORRETOR' },
+			{ de: 'PODE_CONTINUAR', para: 'PODE_CONTINUAR' },
+			{ de: 'CPF_INFORMADO', para: 'CPF_INFORMADO' },
+			{},
+		])
+			expect(leituraDaAcao(acao, dados).titulo).toBe('Passo do app depois do CPF')
+	})
+
 	it('as ações do atendimento do cliente têm título próprio', () => {
 		for (const acao of [
 			'registrar_interesse',

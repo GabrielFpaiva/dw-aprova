@@ -8,14 +8,12 @@ import { BaseError } from '@shared/types/BaseError'
 import type { Transaction } from '@shared/types/UnitOfWork'
 
 /**
- * A jornada esperando o bureau (`CPF_INFORMADO`) ou bloqueada (`BLOQUEADO_CORRETOR`) não abre
- * negociação, porque pularia a regra do `LiberarContinuacao`. Cliente do Hub sem jornada (bureau
- * desligado) não tem o que esperar.
+ * A jornada bloqueada pelo bureau (`BLOQUEADO_CORRETOR`, de antes da task 58) não abre negociação,
+ * porque pularia a regra do `LiberarContinuacao`; o lead dela é a saída. A jornada em
+ * `CPF_INFORMADO` não trava mais: desde a task 58 (o Serasa saiu do fluxo) não há consulta a esperar,
+ * e o cliente parado ali antes disso ficaria travado sem saída.
  */
-const CREDITO_PENDENTE: ReadonlySet<EstadoJornada> = new Set([
-	EstadoJornada.CPF_INFORMADO,
-	EstadoJornada.BLOQUEADO_CORRETOR,
-])
+const CREDITO_PENDENTE: ReadonlySet<EstadoJornada> = new Set([EstadoJornada.BLOQUEADO_CORRETOR])
 
 /**
  * A trava de crédito de toda negociação que nasce: vale para o `IniciarNegociacao` (B07, pela fila
@@ -23,10 +21,10 @@ const CREDITO_PENDENTE: ReadonlySet<EstadoJornada> = new Set([
  * (review do Codex na #97; anexo B da supertask de 29/09, item 19).
  *
  * **Lead vivo também trava** (task 18). O "Novo lead" da B01 cria o cliente do Hub sem jornada e
- * sem consulta, com o lead aberto: pela jornada ele passaria, e negociaria sem crédito consultado
- * nem liberação. Enquanto o lead não é `RECUPERADO`, a negociação espera o `LiberarContinuacao`,
- * com motivo, como o bloqueado do bureau. Para o cliente do app nada muda: o lead dele nasce da
- * jornada bloqueada e só se recupera junto com ela.
+ * sem consulta, com o lead aberto: pela jornada ele passaria, e negociaria sem liberação. Enquanto o
+ * lead não é `RECUPERADO`, a negociação espera o `LiberarContinuacao`, com motivo. A task 58 tirou o
+ * Serasa do fluxo, não esta trava: o lead é o acompanhamento comercial, e a liberação é a decisão do
+ * corretor (o nome da função e o código `CREDITO_NAO_LIBERADO` ficam pelo contrato com o site).
  *
  * **A linha do cliente fica travada** até o commit (review do Codex na #151). Abrir o lead e iniciar
  * a negociação do mesmo cliente eram leituras simples dos dois lados: cada um via "sem lead" / "sem

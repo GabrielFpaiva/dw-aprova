@@ -13,7 +13,6 @@ const meta: Meta<typeof NovoCliente> = {
 			cpf: '312.884.705-19',
 			telefone: '(83) 9 9912-4477',
 			email: 'ana.paula.santos@gmail.com',
-			consentimento: false,
 		},
 		estado: { tipo: 'formulario' },
 	},
@@ -22,13 +21,12 @@ export default meta
 
 type Story = StoryObj<typeof NovoCliente>
 
-/** Depois de enviado, a caixa aparece marcada: só se envia com ela. */
+/** O que foi enviado. A caixa da consulta do CPF saiu com a task 58 (o Serasa saiu do fluxo). */
 const ENVIADO = {
 	nome: 'Ana Paula Santos',
 	cpf: '312.884.705-19',
 	telefone: '(83) 9 9912-4477',
 	email: 'ana.paula.santos@gmail.com',
-	consentimento: true,
 }
 
 export const B14NovoCliente: Story = {
@@ -43,6 +41,10 @@ export const B15ClienteCriadoEBloqueado: Story = {
 }
 
 /*
+ * B15, B14.4 e B14.6 (o desfecho da consulta de crédito) não têm mais caminho na tela desde a task 58:
+ * a API devolve `resultado: null`, e a tela ligada abre o cliente. Ficam como histórias do pen até a
+ * revisão dele (task 36).
+ *
  * Os outros estados da B14. O pen os desenhou primeiro na versão do admin (A14.1 a A14.6), que saiu
  * na fase 2E; na limpeza do pen da fase 3 eles viraram B14.1 a B14.6, na versão do corretor.
  */
@@ -74,17 +76,12 @@ export const ErroDeValidacao: Story = {
 			cpf: '312.884.705-1',
 			telefone: '(83) 9 9912-4477',
 			email: 'ana.paula.santos@gmail',
-			consentimento: false,
 		},
 		estado: {
 			tipo: 'invalido',
 			erros: {
 				cpf: { mensagem: 'CPF incompleto. Confira os 11 dígitos.', pendencia: 'Faltou um dígito' },
 				email: { mensagem: 'Falta o domínio depois do @.', pendencia: 'Endereço sem domínio' },
-				consentimento: {
-					mensagem: 'Confirme que a pessoa autorizou a consulta do CPF.',
-					pendencia: 'Falta confirmar',
-				},
 			},
 		},
 	},

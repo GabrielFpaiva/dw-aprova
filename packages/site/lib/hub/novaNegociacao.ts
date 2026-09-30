@@ -27,7 +27,8 @@ export function mensagemDaNovaNegociacao(erro: unknown, cliente: string): string
 		case 'CLIENTE_JA_NEGOCIA':
 			return `${nome} já tem uma negociação aberta. Continue por ela, na página do cliente.`
 		case 'CREDITO_NAO_LIBERADO':
-			return `O crédito de ${nome} ainda não foi liberado. A negociação abre depois da liberação.`
+			// o código é de quando o Serasa decidia; desde a task 58 é o lead vivo
+			return `O lead de ${nome} ainda não foi liberado. A negociação abre depois da liberação, em Meus leads.`
 		case 'INTERESSE_NAO_ENCONTRADO':
 			return 'Esse interesse não está mais ativo. Atualize a página.'
 		default:

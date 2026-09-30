@@ -27,11 +27,19 @@ export const TRANSICOES: Record<E, readonly E[]> = {
 
 /**
  * Simulação nova só antes do aceite: é onde a C02 oferece `CADASTRAR_SIMULACAO` (`ACOES_DA_ETAPA`,
- * na leitura do correspondente). Depois dele o cliente assina em cima da simulação aceita, e uma
+ * na leitura do correspondente), e a B08 e a C04 do corretor também (`etapaAceitaSimulacao`). Depois dele o cliente assina em cima da simulação aceita, e uma
  * nova mudaria os números sem outro aceite. Refazer depois do aceite pede voltar à simulação, uma
  * transição que não existe (decisões da supertask de 29/09, item 1).
  */
-const ETAPAS_QUE_ACEITAM_SIMULACAO: ReadonlySet<E> = new Set([E.DOCUMENTOS_RECEBIDOS, E.SIMULACAO])
+const ETAPAS_QUE_ACEITAM_SIMULACAO: ReadonlySet<string> = new Set([E.DOCUMENTOS_RECEBIDOS, E.SIMULACAO])
+
+/**
+ * A regra acima para quem só tem a etapa lida do banco: a B08 do corretor e a C04 dele oferecem
+ * "Cadastrar simulação" por ela (task 66), a mesma que o `RegistrarSimulacao` cobra.
+ */
+export function etapaAceitaSimulacao(etapa: string): boolean {
+	return ETAPAS_QUE_ACEITAM_SIMULACAO.has(etapa)
+}
 
 /** A conformidade só se registra depois do envio, com o processo em análise (ou já inconforme). */
 const ETAPAS_QUE_RECEBEM_RETORNO: ReadonlySet<E> = new Set([E.EM_ANALISE, E.INCONFORME])
@@ -78,7 +86,7 @@ export class ProcessoCaixa extends AggregateRoot {
 		return !ETAPAS_ENCERRADAS_PROCESSO.has(this.etapa)
 	}
 	get aceitaSimulacao() {
-		return ETAPAS_QUE_ACEITAM_SIMULACAO.has(this.etapa)
+		return etapaAceitaSimulacao(this.etapa)
 	}
 	toProps(): ProcessoCaixaProps {
 		return structuredClone(this.props)

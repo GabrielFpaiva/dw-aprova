@@ -20,7 +20,6 @@ import { ofereceAbrirLead } from '@/lib/hub/leadDoCadastro'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
 import { Campo } from '../Campo'
-import { CampoDeConfirmacao } from '../CampoDeConfirmacao'
 import { Colunas } from '../Colunas'
 import { AREAS_DO_CORRETOR, AREAS_DO_DONO } from '../Navbar'
 import { Nota } from '../Nota'
@@ -38,20 +37,19 @@ export const ROTULO_DO_CAMPO: Record<CampoDoCliente, string> = {
 	email: 'E-mail',
 }
 
-/** O que pode ter pendência na A14.2: os campos e a confirmação de consentimento. */
-export type CampoComErro = CampoDoCliente | 'consentimento'
+/**
+ * O que pode ter pendência na A14.2: os campos. A confirmação de consentimento (a caixa da consulta
+ * do CPF) saiu com a task 58.
+ */
+export type CampoComErro = CampoDoCliente
 
 /** O título da linha em Pendências (A14.2). */
-const ROTULO_DA_PENDENCIA: Record<CampoComErro, string> = {
-	...ROTULO_DO_CAMPO,
-	consentimento: 'Autorização da consulta',
-}
-
-const CONSENTIMENTO = 'Confirmo que a pessoa autorizou a consulta do CPF'
+const ROTULO_DA_PENDENCIA: Record<CampoComErro, string> = ROTULO_DO_CAMPO
 
 /**
- * O desfecho da consulta de crédito que o `POST /clientes` devolve (`resultado`). `null` é o bureau
- * não configurado: o cliente nasce sem consulta, como antes, e a tela é a A14.3 sem a linha do crédito.
+ * O desfecho da consulta de crédito que o `POST /clientes` devolvia (`resultado`). Desde a task 58 (o
+ * Serasa saiu do fluxo) é sempre `null`, e a tela ligada abre o cliente direto: os estados com crédito
+ * ficam só como as histórias do pen (B14.4, B14.6, B15) até a revisão do pen (task 36).
  */
 export type CreditoDoCadastro = 'LIBERADO' | 'BLOQUEADO' | 'FALHOU' | null
 
@@ -97,7 +95,6 @@ export interface NovoClienteProps {
 	/** Uma falha que não é de campo (rede, servidor), embaixo dos botões. */
 	erro?: string
 	aoMudar?: (campo: CampoDoCliente, valor: string) => void
-	aoConsentir?: (marcado: boolean) => void
 	aoCriar?: () => void
 	aoCancelar?: () => void
 	aoAbrirExistente?: () => void
@@ -252,15 +249,15 @@ export function NovoCliente(props: NovoClienteProps) {
 			case 'criando':
 				return (
 					<Nota tom="info" icone={LoaderCircle}>
-						Criando o cadastro e consultando o crédito. Não feche a tela — leva alguns segundos.
+						Criando o cadastro. Não feche a tela — leva alguns segundos.
 					</Nota>
 				)
 			default:
 				return (
 					<Nota icone={ShieldCheck}>
 						{props.doDono
-							? 'O cadastro e o consentimento entram na auditoria com o seu nome. O cliente vai para um corretor.'
-							: 'O cadastro e o consentimento entram na auditoria com o seu nome. O cliente nasce na sua carteira.'}
+							? 'O cadastro entra na auditoria com o seu nome. O cliente vai para um corretor.'
+							: 'O cadastro entra na auditoria com o seu nome. O cliente nasce na sua carteira.'}
 					</Nota>
 				)
 		}
@@ -374,8 +371,8 @@ export function NovoCliente(props: NovoClienteProps) {
 							selo: ['info', 'Em curso'],
 						},
 						{
-							titulo: 'Consulta o crédito',
-							detalhe: 'Decide se segue para negociação ou vira lead',
+							titulo: props.doDono ? 'Vai para um corretor' : 'Entra na sua carteira',
+							detalhe: 'E abre o cliente, pronto para o próximo passo',
 							selo: ['neutro', 'Na fila'],
 						},
 					] satisfies Passo[],
@@ -505,13 +502,6 @@ export function NovoCliente(props: NovoClienteProps) {
 							{campo('telefone')}
 							{campo('email')}
 						</div>
-						<CampoDeConfirmacao
-							rotulo={CONSENTIMENTO}
-							marcado={props.valores.consentimento}
-							erro={erros.consentimento?.mensagem}
-							desabilitado={criando}
-							aoMarcar={criado ? undefined : props.aoConsentir}
-						/>
 						{nota}
 					</form>
 				</Painel>

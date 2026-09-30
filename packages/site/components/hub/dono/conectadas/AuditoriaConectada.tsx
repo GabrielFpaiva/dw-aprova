@@ -98,7 +98,7 @@ export function AuditoriaConectada({ iniciais }: { iniciais: string }) {
 			eventos={eventos.map(e => ({
 				id: e.id,
 				hora: hora(e.em),
-				...leituraDaAcao(e.acao),
+				...leituraDaAcao(e.acao, e.dados),
 				alvo: alvoDoEvento(e),
 				autor: autorDoEvento(e),
 			}))}
