@@ -11,7 +11,7 @@ import { useDialogoDeTriagem } from './useDialogoDeTriagem'
  */
 function confirmarDoDialogoAberto(): () => void {
 	let abriu = false
-	let dialogo: ReactNode = null
+	let dialogo = null as ReactNode
 	function Harness() {
 		const triagem = useDialogoDeTriagem(async () => {})
 		if (!abriu) {
@@ -37,8 +37,8 @@ describe('hub · useDialogoDeTriagem (review da #187)', () => {
 		let soltar = () => {}
 		chamada = spyOn(api, 'chamarApi').mockImplementation(
 			() =>
-				new Promise(resolve => {
-					soltar = () => resolve(undefined)
+				new Promise<never>(resolve => {
+					soltar = () => resolve(undefined as never)
 				}),
 		)
 		const confirmar = confirmarDoDialogoAberto()
