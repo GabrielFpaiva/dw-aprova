@@ -88,6 +88,10 @@ export function alcanca(
 		case Papel.CORRETOR:
 			return doCorretor(usuario, contexto, agora)
 
+		/** O financeiro registra nota e pagamento; documento do cliente não é dele (task 68). */
+		case Papel.FINANCEIRO:
+			return NAO('FORA_DE_ESCOPO')
+
 		/**
 		 * Enumerado e sem `default`, pelo mesmo motivo de `escopoDe` em `EscopoDeClientes`:
 		 * papel novo tem que quebrar a compilação aqui. Com `default`, um papel que deveria

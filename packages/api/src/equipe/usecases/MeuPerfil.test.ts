@@ -68,6 +68,14 @@ describe('MeuPerfil', () => {
 		expect(perfil.papel).toBe(Papel.GERENTE)
 	})
 
+	it('o financeiro também se lê: é papel interno, ainda que fora do convite (task 68)', async () => {
+		const financeiro = await criar(Papel.FINANCEIRO, 'financeiro')
+
+		const perfil = await meuPerfil.execute({}, como(financeiro.id.value, Papel.FINANCEIRO))
+
+		expect(perfil.papel).toBe(Papel.FINANCEIRO)
+	})
+
 	it('ignora qualquer entrada — só o usuário do contexto decide quem é "eu"', async () => {
 		const eu = await criar(Papel.CORRETOR, 'eu')
 		const outro = await criar(Papel.CORRETOR, 'outro')

@@ -68,6 +68,16 @@ describe('ConvidarUsuario', () => {
 		expect(await convites.findPendentePorEmail(EMAIL)).not.toBeNull()
 	})
 
+	/** Decisão 10 da supertask de 29/09: o papel existe, mas não aparece no convite ainda (task 68). */
+	it('não convida para financeiro', async () => {
+		const { error } = await tryCatchAsync(() =>
+			convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.FINANCEIRO }, como(Papel.GERENTE)),
+		)
+		expect(error).toBeDefined()
+		expect(await convites.findPendentePorEmail(EMAIL)).toBeNull()
+		expect(email.enviados).toHaveLength(0)
+	})
+
 	it('o e-mail leva o link pronto para a tela de convite, com e-mail e nome na query', async () => {
 		const { token } = await convidar.execute(
 			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR },

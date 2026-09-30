@@ -160,6 +160,36 @@ describe('hub · A12 auditoria', () => {
 		expect(acoes).toEqual(['DONO', 'GERENTE'])
 	})
 
+	/** Task 68: o financeiro entra na auditoria já, como perfil do filtro e como categoria. */
+	it('filtra pelo perfil financeiro e pela categoria do módulo financeiro', async () => {
+		await criarEvento({
+			acao: 'registrar_pagamento_da_prefeitura',
+			entidade: 'financeiro',
+			autorTipo: 'USUARIO',
+			autorId: ADMIN_ID,
+			autorPapel: 'FINANCEIRO',
+			em: diasAtras(1, AGORA),
+		})
+		await criarEvento({
+			acao: 'registrar_retorno',
+			entidade: 'processo_caixa',
+			autorTipo: 'USUARIO',
+			autorId: ADMIN_ID,
+			autorPapel: 'CORRESPONDENTE',
+			em: diasAtras(1, AGORA),
+		})
+
+		expect((await ler({ papel: 'FINANCEIRO' })).eventos.map(e => e.acao)).toEqual([
+			'registrar_pagamento_da_prefeitura',
+		])
+		expect((await ler({ categoria: 'FINANCEIRO' })).eventos.map(e => e.acao)).toEqual([
+			'registrar_pagamento_da_prefeitura',
+		])
+		expect((await ler({ categoria: 'FINANCIAMENTO' })).eventos.map(e => e.acao)).toEqual([
+			'registrar_retorno',
+		])
+	})
+
 	/** Task 20: os cinco filtros da A12 voltam, todos no servidor. */
 	describe('os filtros da barra', () => {
 		it('o período escolhido troca a janela a partir de agora', async () => {

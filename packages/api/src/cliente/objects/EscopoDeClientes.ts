@@ -32,6 +32,12 @@ export function escopoDe(usuario: AuthenticatedUser): EscopoDeClientes {
 		case Papel.CLIENTE:
 			return { tipo: 'NENHUM' }
 		/**
+		 * O financeiro opera o pós-conformidade no módulo `financeiro`, que tem o próprio alcance
+		 * (`alcancaFinanceiro`); carteira de cliente ele não tem (task 68).
+		 */
+		case Papel.FINANCEIRO:
+			return { tipo: 'NENHUM' }
+		/**
 		 * Cada papel enumerado, e nada de `default`: papel novo passa a quebrar a compilação
 		 * aqui. Com `default`, ele cairia calado em NENHUM — e um papel que deveria enxergar
 		 * a carteira estrearia com a lista vazia, que é falha difícil de ler como bug.

@@ -1,6 +1,7 @@
 import { Unidade } from '@estoque/entities'
 import { INSTANCE_REGISTRY as ESTOQUE } from '@estoque/registry'
 import { UnidadeRepository } from '@estoque/repositories'
+import { INSTANCE_REGISTRY as FINANCEIRO } from '@financeiro/registry'
 import { INSTANCE_REGISTRY as FINANCIAMENTO } from '@financiamento/registry'
 import { Interesse } from '@interesse/entities'
 import { DrizzleInteresseRepository } from '@interesse/repositories'
@@ -105,7 +106,7 @@ export function simulacaoComPdf(bed: TestBed, processoId: string) {
 
 export async function prepararFinanciamento(mode: TestMode = 'integration') {
 	const bed = await TestBed.create(mode, {
-		registries: [SHARED_REGISTRY, STORAGE_EM_MEMORIA, FINANCIAMENTO, NEGOCIACAO, ESTOQUE],
+		registries: [SHARED_REGISTRY, STORAGE_EM_MEMORIA, FINANCIAMENTO, FINANCEIRO, NEGOCIACAO, ESTOQUE],
 		tables: TABELAS,
 	})
 	await bed.reset()

@@ -2,7 +2,7 @@ import { Convite } from '@equipe/entities'
 import type { ApplicationErrors } from '@equipe/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ConviteRepository, UsuarioRepository } from '@equipe/repositories'
-import { PAPEIS_INTERNOS, Papel } from '@shared/auth'
+import { PAPEIS_CONVIDAVEIS, Papel } from '@shared/auth'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EmailProvider } from '@shared/email'
@@ -37,13 +37,14 @@ export function corpoDoConvite(nome: string, token: string, email: string, expir
 }
 
 /**
- * `PAPEIS_INTERNOS` e não `Papel`: `CLIENTE` não opera o Hub, e convidar alguém para ser
- * cliente criaria uma conta que passa pela autenticação e não tem tela nenhuma.
+ * `PAPEIS_CONVIDAVEIS` e não `Papel`: `CLIENTE` não opera o Hub, e convidar alguém para ser
+ * cliente criaria uma conta que passa pela autenticação e não tem tela nenhuma. O `FINANCEIRO` também
+ * fica de fora por ora (decisão 10 da supertask de 29/09, task 68).
  */
 export const ConvidarUsuarioInputSchema = z.object({
 	nome: z.string().min(1).max(120),
 	email: EmailSchema,
-	papel: z.enum(PAPEIS_INTERNOS),
+	papel: z.enum(PAPEIS_CONVIDAVEIS),
 })
 
 export const ConvidarUsuarioOutputSchema = z.object({

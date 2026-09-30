@@ -34,6 +34,10 @@ describe('escopoDe', () => {
 	it('o cliente não alcança ninguém', () => {
 		expect(escopoDe(usuario(Papel.CLIENTE))).toEqual({ tipo: 'NENHUM' })
 	})
+
+	it('o financeiro não alcança ninguém: opera só o módulo financeiro (task 68)', () => {
+		expect(escopoDe(usuario(Papel.FINANCEIRO))).toEqual({ tipo: 'NENHUM' })
+	})
 })
 
 describe('alcanca', () => {
