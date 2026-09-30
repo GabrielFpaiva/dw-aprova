@@ -3,8 +3,10 @@
 import { Ban, FileDown, Pause, Play, Plus, RefreshCw, RotateCcw, Send, ShieldCheck } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { mascararTelefone } from '@/lib/hub/cadastroDeCliente'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { data, diaMes, iniciais, listaPorExtenso } from '@/lib/hub/formatar'
+import { titularNaA16 } from '@/lib/hub/titularDoPedido'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { ItemDoHistorico } from '../../Historico'
 import type { TomSelo } from '../../Selo'
@@ -74,9 +76,11 @@ interface DetalheLido {
 		encerradoEm: Date | null
 	}
 	titular: {
-		clienteId: string
+		/** Um dos dois (task 75): o cliente, ou o lead da página de captura, sem CPF. A API de antes não manda `leadId`. */
+		clienteId: string | null
+		leadId?: string | null
 		nome: string | null
-		cpf: string
+		cpf: string | null
 		email: string | null
 		telefone: string | null
 		endereco: string | null
@@ -172,6 +176,10 @@ const ERRO: Record<string, string> = {
 	COPIA_GRANDE_DEMAIS: 'Os documentos do titular passam de 50 MB e não cabem numa cópia só.',
 	TITULAR_SEM_EMAIL: 'O titular não tem e-mail: copie os links e mande pelo telefone cadastrado.',
 	TITULAR_TEM_EMAIL: 'O titular tem e-mail: os links vão pela resposta.',
+	CAMPO_FORA_DO_LEAD: 'O lead da página de contato só tem o nome e o WhatsApp: são os dois que se corrigem.',
+	TELEFONE_DE_OUTRO_LEAD:
+		'Outro lead da página de contato já tem esse WhatsApp. Se for a mesma pessoa, vincule os dois ao cliente na fila de leads.',
+	LEAD_NAO_ENCONTRADO: 'O lead deste pedido não está mais na fila. Recarregue a página.',
 }
 
 /** Mesmo tom do "envio falhou" da A16.7: o que aconteceu e o que fazer. */
@@ -475,7 +483,11 @@ export function PedidoDoTitularConectada({
 	const d = leitura.dados
 	const p = d.pedido
 	const nome = d.titular.nome ?? 'Titular sem nome'
-	const titular = `${nome} · CPF ${d.titular.cpf}`
+	/** O lead da página de contato (task 75) não tem CPF nem cliente: o WhatsApp o identifica. */
+	const doLead = !d.titular.clienteId
+	const titular = doLead
+		? `${nome}${d.titular.telefone ? ` · WhatsApp ${mascararTelefone(d.titular.telefone)}` : ''}`
+		: `${nome} · CPF ${d.titular.cpf ?? '—'}`
 
 	const abrir = (qual: Dialogo) => {
 		setErro(undefined)
@@ -619,6 +631,7 @@ export function PedidoDoTitularConectada({
 		) : p.tipo === 'CORRECAO' && p.estado === 'EM_ANALISE' ? (
 			<CorrecaoDeDados
 				valores={valoresDaCorrecao}
+				soContato={doLead}
 				aviso={d.titular.negociacaoAtiva ? quemSeraAvisado(d.titular.situacao) : null}
 				salvando={enviando && dialogo === null}
 				erro={dialogo === null ? erro : undefined}
@@ -680,10 +693,10 @@ export function PedidoDoTitularConectada({
 				},
 				{ rotulo: 'Recebido em', valor: data(p.recebidoEm) },
 				{ rotulo: 'Prazo', valor: data(p.venceEm), tom: urgente ? 'danger' : undefined },
-				{ rotulo: 'Titular', valor: `${d.titular.ehLead ? 'Lead' : 'Cliente'} · CPF ${d.titular.cpf}` },
+				{ rotulo: 'Titular', valor: titularNaA16(d.titular) },
 			]}
 			situacaoDoTitular={situacaoDoTitular(d.titular.situacao)}
-			hrefDoCliente={`/dwhub/clientes/${d.titular.clienteId}`}
+			hrefDoCliente={d.titular.clienteId ? `/dwhub/clientes/${d.titular.clienteId}` : null}
 			historico={historico(d)}
 			aoComentar={() => abrir('comentario')}
 			dialogo={

@@ -138,6 +138,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   outro já travou (o interesse), é deadlock. Quem reescreve o pai sem mudar a chave trava com
   `FOR NO KEY UPDATE`, que ainda serializa com o `FOR UPDATE` dos outros caminhos. *#189, `AceitarLead` ×
   `AgendarVisita`.*
+- **`UPDATE` em lote nos filhos de outro agregado, com o pai já travado.** Mover as linhas que apontam para
+  um registro (os pedidos do titular do lead, os envios) é travar cada uma delas: se outro caminho trava o
+  filho e depois o pai (a correção do contato trava o pedido e depois o lead), quem trava o pai e depois faz o
+  `UPDATE ... where lead_id` fecha o círculo. Trave os filhos antes do pai (`select ... for update`), na ordem
+  do outro caminho, e prove com a transação de fora segurando o filho. *Task 75, `VincularLeadAoCliente` ×
+  `CorrigirDados` (`travarDoLead`).*
 - **"O último" desempatado por uuid aleatório.** Ordenar pela hora e desempatar pelo id põe dois
   registros do mesmo milissegundo em ordem ao acaso: o mais velho passa por último. Ordem de nascimento
   é do banco (identidade). *#189, `envio_de_lead.ordem`.*

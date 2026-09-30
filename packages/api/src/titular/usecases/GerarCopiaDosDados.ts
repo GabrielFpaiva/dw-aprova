@@ -73,7 +73,7 @@ export class GerarCopiaDosDados extends Handler<
 		const alvo = await this.withTransaction(ctx, async tx => {
 			const pedido = await carregarPedido(this.pedidos, input.id, tx)
 			pedido.exigirQuePodeGerarCopia(agora)
-			return { id: pedido.id.value, clienteId: pedido.clienteId.value }
+			return { id: pedido.id.value, titular: pedido.titular }
 		})
 
 		const gerada = await montarESubirCopia(this.oficina, alvo, agora)
@@ -88,7 +88,7 @@ export class GerarCopiaDosDados extends Handler<
 				await this.auditar(tx, ctx, {
 					entidade: 'pedido_titular',
 					entidadeId: pedido.id.value,
-					clienteId: pedido.clienteId.value,
+					clienteId: pedido.clienteId?.value ?? null,
 					dados: { secoes: gerada.secoes, arquivos: gerada.arquivos, faltaram: gerada.faltaram },
 				})
 				return { substituida, copia: pedido.copiaViva(agora) as { geradaEm: Date; expiraEm: Date } }

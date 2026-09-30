@@ -162,3 +162,51 @@ describe('hub · A02 · envio ao corretor', () => {
 		expect(vazio).toContain('Não há outro corretor ativo na equipe.')
 	})
 })
+
+/** Task 75: o "Vincular" do lead da captura ao cliente do CPF. */
+describe('hub · A02 · vínculo do lead da captura ao cliente', () => {
+	const primeiro = props.leads[0]!
+
+	it('a ação aparece só na linha que a tem, ao lado do envio', () => {
+		const comVinculo = renderToStaticMarkup(
+			<LeadsParaRecuperar
+				{...props}
+				leads={[
+					{ ...primeiro, id: 'a', href: null, acaoDeEnvio: 'Enviar', acaoDeVinculo: true },
+					{ ...primeiro, id: 'b', acaoDeEnvio: 'Enviar', acaoDeVinculo: false },
+				]}
+			/>,
+		)
+		expect(comVinculo).toContain('AÇÕES')
+		expect(comVinculo.match(/>Vincular</g)).toHaveLength(1)
+		expect(comVinculo.match(/>Enviar</g)).toHaveLength(2)
+	})
+
+	it('o diálogo oferece o cliente com o mesmo WhatsApp e, na outra escolha, o CPF', () => {
+		const dialogo = {
+			subtitulo: 'Maria da Captura · WhatsApp (83) 9 9876-5432',
+			sugestao: { nome: 'Maria Cliente' },
+			escolha: 'sugestao' as const,
+			cpf: '',
+		}
+		const pelaSugestao = renderToStaticMarkup(<LeadsParaRecuperar {...props} vinculo={dialogo} />)
+		expect(pelaSugestao).toContain('role="dialog"')
+		expect(pelaSugestao).toContain('Maria Cliente, cliente com o mesmo WhatsApp')
+		expect(pelaSugestao).not.toContain('placeholder="000.000.000-00"')
+
+		const peloCpf = renderToStaticMarkup(
+			<LeadsParaRecuperar
+				{...props}
+				vinculo={{ ...dialogo, escolha: 'cpf', cpf: '529.982', erroDoCpf: 'CPF incompleto.' }}
+			/>,
+		)
+		expect(peloCpf).toContain('value="529.982"')
+		expect(peloCpf).toContain('CPF incompleto.')
+
+		const semSugestao = renderToStaticMarkup(
+			<LeadsParaRecuperar {...props} vinculo={{ ...dialogo, sugestao: null, escolha: 'cpf' }} />,
+		)
+		expect(semSugestao).not.toContain('mesmo WhatsApp')
+		expect(semSugestao).toContain('placeholder="000.000.000-00"')
+	})
+})

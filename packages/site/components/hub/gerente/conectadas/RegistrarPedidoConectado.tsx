@@ -5,31 +5,25 @@ import { useEffect, useState } from 'react'
 import { chamarApi, ErroDaApi } from '@/lib/hub/api'
 import { data, dataDigitada } from '@/lib/hub/formatar'
 import { recebidoEmParaApi } from '@/lib/hub/recebimento'
+import { chaveDoTitular, corpoDoTitular, rotuloDoTitular, type TitularLido } from '@/lib/hub/titularDoPedido'
 import { useAtrasado } from '@/lib/hub/useAtrasado'
 import { RegistrarPedido, type RegistrarPedidoValores } from '../DialogosDoPedido'
-
-interface TitularLido {
-	clienteId: string
-	nome: string | null
-	cpf: string
-	ehLead: boolean
-}
 
 const DIA = 24 * 60 * 60 * 1000
 const PRAZO_EM_DIAS = 15
 
-const rotuloDoTitular = (t: TitularLido) =>
-	`${t.nome ?? 'Sem nome'}${t.ehLead ? ' (lead)' : ''} · CPF ${t.cpf}`
-
 const ERRO: Record<string, string> = {
 	CLIENTE_NAO_ENCONTRADO: 'Esse titular não está mais no cadastro. Busque de novo.',
+	LEAD_NAO_ENCONTRADO:
+		'Esse lead não está mais na fila: pode ter sido vinculado a um cliente. Busque de novo.',
 	RECEBIDO_EM_NO_FUTURO: 'A data do pedido não pode ser futura.',
 }
 
 /**
  * A15.1 ligado à API. O campo "Titular" busca em `/hub/admin/pedidos-do-titular/titulares` a cada
  * letra (a partir de duas); escolher um preenche o campo com o nome e o CPF mascarado. Registrado,
- * a tela vai para o detalhe do pedido novo.
+ * a tela vai para o detalhe do pedido novo. Desde a task 75 a busca pede também o lead da página de captura
+ * (`comLeads`), sem CPF: ele aparece com o WhatsApp, e o pedido vai com `leadId`.
  */
 export function RegistrarPedidoConectado({ aoFechar }: { aoFechar: () => void }) {
 	const router = useRouter()
@@ -40,7 +34,7 @@ export function RegistrarPedidoConectado({ aoFechar }: { aoFechar: () => void })
 		recebidoEm: data(new Date()),
 		descricao: '',
 	})
-	const [clienteId, setClienteId] = useState<string | null>(null)
+	const [escolhido, setEscolhido] = useState<TitularLido | null>(null)
 	const [achados, setAchados] = useState<TitularLido[]>([])
 	/** O que a busca de titular está fazendo, embaixo do campo: antes, carregando, vazio e erro eram o mesmo nada. */
 	const [situacaoDaBusca, setSituacaoDaBusca] = useState<'buscando' | 'nada' | 'erro' | null>(null)
@@ -49,7 +43,7 @@ export function RegistrarPedidoConectado({ aoFechar }: { aoFechar: () => void })
 	const [erro, setErro] = useState<string>()
 
 	useEffect(() => {
-		if (clienteId || termo.length < 2) {
+		if (escolhido || termo.length < 2) {
 			setAchados([])
 			setSituacaoDaBusca(null)
 			return
@@ -57,7 +51,7 @@ export function RegistrarPedidoConectado({ aoFechar }: { aoFechar: () => void })
 		let cancelado = false
 		setSituacaoDaBusca('buscando')
 		chamarApi<{ titulares: TitularLido[] }>(
-			`/hub/admin/pedidos-do-titular/titulares?busca=${encodeURIComponent(termo)}`,
+			`/hub/admin/pedidos-do-titular/titulares?busca=${encodeURIComponent(termo)}&comLeads=true`,
 		)
 			.then(({ titulares }) => {
 				if (cancelado) return
@@ -72,7 +66,7 @@ export function RegistrarPedidoConectado({ aoFechar }: { aoFechar: () => void })
 		return () => {
 			cancelado = true
 		}
-	}, [termo, clienteId])
+	}, [termo, escolhido])
 
 	const recebido = dataDigitada(valores.recebidoEm)
 	const ajuda = recebido
@@ -81,14 +75,14 @@ export function RegistrarPedidoConectado({ aoFechar }: { aoFechar: () => void })
 
 	const registrar = async () => {
 		const quando = recebidoEmParaApi(valores.recebidoEm)
-		if (!clienteId || !quando) return
+		if (!escolhido || !quando) return
 		setRegistrando(true)
 		setErro(undefined)
 		try {
 			const { pedidoId } = await chamarApi<{ pedidoId: string }>('/titular/pedidos', {
 				metodo: 'POST',
 				corpo: {
-					clienteId,
+					...corpoDoTitular(escolhido),
 					tipo: valores.tipo,
 					canal: valores.canal,
 					descricao: valores.descricao,
@@ -109,20 +103,20 @@ export function RegistrarPedidoConectado({ aoFechar }: { aoFechar: () => void })
 		<RegistrarPedido
 			valores={valores}
 			ajudaDoRecebimento={ajuda}
-			sugestoes={achados.map(t => ({ id: t.clienteId, rotulo: rotuloDoTitular(t) }))}
+			sugestoes={achados.map(t => ({ id: chaveDoTitular(t), rotulo: rotuloDoTitular(t) }))}
 			situacaoDaBusca={situacaoDaBusca}
 			registrando={registrando}
 			erro={erro}
-			podeRegistrar={Boolean(clienteId && recebido && valores.descricao.trim())}
+			podeRegistrar={Boolean(escolhido && recebido && valores.descricao.trim())}
 			aoMudar={(campo, valor) => {
-				if (campo === 'titular') setClienteId(null)
+				if (campo === 'titular') setEscolhido(null)
 				setValores(atual => ({ ...atual, [campo]: valor }))
 			}}
 			aoEscolherTitular={id => {
-				const escolhido = achados.find(t => t.clienteId === id)
-				if (!escolhido) return
-				setClienteId(id)
-				setValores(atual => ({ ...atual, titular: rotuloDoTitular(escolhido) }))
+				const achado = achados.find(t => chaveDoTitular(t) === id)
+				if (!achado) return
+				setEscolhido(achado)
+				setValores(atual => ({ ...atual, titular: rotuloDoTitular(achado) }))
 				setAchados([])
 			}}
 			aoCancelar={aoFechar}

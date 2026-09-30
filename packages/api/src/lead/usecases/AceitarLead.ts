@@ -72,12 +72,20 @@ export class AceitarLead extends Handler<typeof AceitarLeadInputSchema, typeof A
 				throw new BaseError<ApplicationErrors>('ENVIO_NAO_ENCONTRADO')
 			}
 
-			/** O cliente do lead não muda (o vínculo da captura não existe ainda): lido sem trava para travar na ordem. */
+			/** O cliente do lead, lido sem trava para travar na ordem; conferido de novo com o lead travado. */
 			const clienteId = (await this.leads.findByIdNoEscopo(visto.leadId.value, tx))?.clienteId?.value ?? null
 			if (clienteId) await this.clientes.travarSemChave(clienteId, tx)
 			const lead = await this.leads.findById(visto.leadId.value, { tipo: 'TODOS' }, tx)
 			const envio = await this.envios.findByIdTravado(input.id, tx)
 			if (!lead || !envio) throw new BaseError<ApplicationErrors>('ENVIO_NAO_ENCONTRADO')
+			/**
+			 * O lead da captura que ganhou cliente enquanto o aceite esperava (o vínculo da task 75): o cliente não
+			 * foi travado, e o responsável iria para o lugar errado. O vínculo recusa envio aguardando, então só
+			 * chega aqui com os relógios de duas instâncias discordando no limite do prazo.
+			 */
+			if ((lead.clienteId?.value ?? null) !== clienteId) {
+				throw new BaseError<ApplicationErrors>('LEAD_FORA_DA_FILA')
+			}
 
 			/** O prazo conferido com a hora de depois das travas: o aceite que esperou além dele não vale (review do Codex na #189). */
 			envio.aceitar(new Date())

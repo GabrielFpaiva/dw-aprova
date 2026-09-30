@@ -472,3 +472,75 @@ describe('PedidoDoTitular · cópia dos dados', () => {
 		expect(erro(restaurar)).toBe('PEDIDO_CORROMPIDO')
 	})
 })
+
+describe('PedidoDoTitular · titular lead da captura (task 75)', () => {
+	const LEAD = '7c2e4b18-9a3d-4f65-8b21-3e9d0c7a5f42'
+	const doLead = () =>
+		PedidoDoTitular.registrar(
+			{
+				leadId: LEAD,
+				tipo: TipoPedido.ELIMINACAO,
+				canal: CanalPedido.WHATSAPP,
+				descricao: 'quer que apaguem o contato',
+				recebidoEm: RECEBIDO_EM,
+				registradoPor: ADMIN,
+			},
+			AGORA,
+		)
+
+	it('o lead sem cliente é titular: o pedido aponta para o lead, e não para um cliente', () => {
+		const p = doLead()
+
+		expect(p.leadId?.value).toBe(LEAD)
+		expect(p.clienteId).toBeNull()
+		expect(p.props()).toMatchObject({ leadId: LEAD, clienteId: null })
+		expect(PedidoDoTitular.restore(p.props()).props()).toEqual(p.props())
+	})
+
+	it('um titular só: nem os dois, nem nenhum', () => {
+		const semNinguem = () =>
+			PedidoDoTitular.registrar(
+				{
+					tipo: TipoPedido.COPIA,
+					canal: CanalPedido.EMAIL,
+					descricao: 'cópia',
+					recebidoEm: RECEBIDO_EM,
+					registradoPor: ADMIN,
+				},
+				AGORA,
+			)
+		const osDois = () =>
+			PedidoDoTitular.registrar(
+				{
+					clienteId: CLIENTE,
+					leadId: LEAD,
+					tipo: TipoPedido.COPIA,
+					canal: CanalPedido.EMAIL,
+					descricao: 'cópia',
+					recebidoEm: RECEBIDO_EM,
+					registradoPor: ADMIN,
+				},
+				AGORA,
+			)
+		expect(erro(semNinguem)).toBe('PEDIDO_SEM_TITULAR')
+		expect(erro(osDois)).toBe('PEDIDO_SEM_TITULAR')
+		expect(erro(() => PedidoDoTitular.restore({ ...doLead().props(), clienteId: CLIENTE }))).toBe(
+			'PEDIDO_CORROMPIDO',
+		)
+		expect(erro(() => PedidoDoTitular.restore({ ...doLead().props(), leadId: null }))).toBe(
+			'PEDIDO_CORROMPIDO',
+		)
+	})
+
+	it('o lead vinculado ao cliente leva o pedido: o titular passa a ser o cliente, sem evento no histórico', () => {
+		const p = doLead()
+		p.marcarEventosGravados()
+
+		p.passarAoCliente(CLIENTE)
+
+		expect(p.clienteId?.value).toBe(CLIENTE)
+		expect(p.leadId).toBeNull()
+		expect(p.eventosNovos).toEqual([])
+		expect(erro(() => p.passarAoCliente(CLIENTE))).toBe('PEDIDO_SEM_TITULAR')
+	})
+})

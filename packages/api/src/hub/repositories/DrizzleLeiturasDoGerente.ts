@@ -122,6 +122,8 @@ export async function leadsDoGerente(
 		triagem_descricao: string | null
 		delegada_a_id: string | null
 		delegada_a: string | null
+		sugestao_id: string | null
+		sugestao_nome: string | null
 	}>(sql`
 		select l.id, l.cliente_id, coalesce(c.nome, l.nome) as cliente, c.cpf, u.nome as corretor, u.id as corretor_id, l.origem,
 			l.updated_at as esperando_desde_em, l.estado, ${vencendo} as vencendo,
@@ -129,7 +131,8 @@ export async function leadsDoGerente(
 			envio.corretor_id as envio_corretor_id, envio.fim as envio_fim,
 			-- task 62: o contato para a triagem (o da captura mora no lead) e a triagem com a delegação
 			coalesce(c.telefone, l.telefone) as telefone, l.triagem, l.triagem_descricao,
-			l.triagem_delegada_a as delegada_a_id, d.nome as delegada_a
+			l.triagem_delegada_a as delegada_a_id, d.nome as delegada_a,
+			sugestao.id as sugestao_id, sugestao.nome as sugestao_nome
 		from lead l
 			-- left: o lead da captura (task 60) chega antes do CPF, sem cliente
 			left join cliente c on c.id = l.cliente_id
@@ -145,6 +148,13 @@ export async function leadsDoGerente(
 				order by e.ordem desc
 				limit 1
 			) envio on true
+			-- task 75: o cliente com o mesmo WhatsApp do lead da captura, como sugestão para o vínculo
+			left join lateral (
+				select sc.id, sc.nome from cliente sc
+				where l.cliente_id is null and sc.telefone = l.telefone
+				order by sc.created_at, sc.id
+				limit 1
+			) sugestao on true
 		where ${naFila}
 			${filtro.estado ? sql`and l.estado = ${filtro.estado}` : sql``}
 			${filtroDaBusca(filtro.busca)}
@@ -249,6 +259,10 @@ export async function leadsDoGerente(
 						}
 					: null,
 			podeEnviar: l.envio_situacao !== 'AGUARDANDO',
+			podeVincular: l.cliente_id === null && l.envio_situacao !== 'AGUARDANDO',
+			mesmoWhatsApp: l.sugestao_id
+				? { clienteId: l.sugestao_id, nome: l.sugestao_nome ?? 'Cliente sem nome' }
+				: null,
 			telefone: l.telefone,
 			triagem: l.triagem,
 			triagemDescricao: l.triagem_descricao,

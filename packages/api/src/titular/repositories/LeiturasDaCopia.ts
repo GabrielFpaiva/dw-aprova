@@ -1,3 +1,5 @@
+import type { TitularDoPedido } from '@titular/entities'
+
 /**
  * Tudo o que o Hub guarda sobre um titular, para a cópia dos dados (LGPD, entrega 2; P.O. 4.1:
  * "tudo, inclusive quem acessou os documentos"). Uma seção por assunto, na ordem em que o titular
@@ -12,7 +14,8 @@
 export interface DadosDoTitular {
 	cadastro: {
 		nome: string | null
-		cpf: string
+		/** Nulo no lead da página de captura (task 75), que deixou só o nome e o WhatsApp. */
+		cpf: string | null
 		email: string | null
 		telefone: string | null
 		endereco: string | null
@@ -40,6 +43,9 @@ export interface DadosDoTitular {
 		/** A triagem da task 62 (`TriagemDoLead`) e a descrição: o que se apurou do nome da pessoa. */
 		triagem: string | null
 		triagemDescricao: string | null
+		/** O nome e o WhatsApp deixados na página de captura (task 60), que ficam no lead depois do vínculo. */
+		nome: string | null
+		telefone: string | null
 	}[]
 	interesses: {
 		imovel: string
@@ -147,6 +153,9 @@ export interface DadosDoTitular {
 }
 
 export abstract class LeiturasDaCopia {
-	/** `null` quando o cliente não existe. */
-	abstract dadosDoTitular(clienteId: string): Promise<DadosDoTitular | null>
+	/**
+	 * `null` quando o titular não existe. O titular é um cliente ou o lead da página de captura sem cliente
+	 * (task 75); o lead que já ganhou cliente é lido pelo cliente, onde os dados dele estão agora.
+	 */
+	abstract dadosDoTitular(titular: TitularDoPedido): Promise<DadosDoTitular | null>
 }

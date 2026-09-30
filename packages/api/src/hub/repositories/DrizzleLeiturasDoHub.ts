@@ -1223,8 +1223,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return doTitular.filaDePedidosDoTitular(agora, filtro)
 	}
 
-	titularesParaPedido(busca: string): Promise<TitularLido[]> {
-		return doTitular.titularesParaPedido(busca)
+	titularesParaPedido(busca: string, comLeads = false): Promise<TitularLido[]> {
+		return doTitular.titularesParaPedido(busca, comLeads)
 	}
 
 	detalheDoPedidoDoTitular(agora: Date, id: string): Promise<DetalheDoPedidoLido | null> {

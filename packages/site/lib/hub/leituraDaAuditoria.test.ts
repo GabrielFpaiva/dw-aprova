@@ -360,6 +360,16 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		expect(alvoDoEvento(evento('baixar_documento', { tipo: 'FGTS' }, 'Ana Paula'))).toBe('Ana Paula · FGTS')
 	})
 
+	/** Task 75: o vínculo do lead da captura ao cliente diz se o cliente nasceu ou se os leads se uniram. */
+	it('o vínculo do lead da captura diz o que aconteceu com o cliente', () => {
+		expect(leituraDaAcao('vincular_lead').titulo).toBe('Lead da captura vinculado ao cliente')
+		const vinculo = (dados: Record<string, unknown>) =>
+			alvoDoEvento(evento('vincular_lead', { leadDaCapturaId: 'l', ...dados }, 'Ana', 'lead'))
+		expect(vinculo({ clienteNovo: true, fundido: false })).toBe('Ana · cliente cadastrado pelo CPF')
+		expect(vinculo({ clienteNovo: false, fundido: true })).toBe('Ana · unido ao lead que o cliente já tinha')
+		expect(vinculo({ clienteNovo: false, fundido: false })).toBe('Ana')
+	})
+
 	/** Task 62: a triagem e a delegação, com o rótulo das telas; a devolução na saída do correspondente. */
 	it('a triagem se lê pelo rótulo, e a delegação diz para quem', () => {
 		expect(leituraDaAcao('triar_lead').titulo).toBe('Lead triado')

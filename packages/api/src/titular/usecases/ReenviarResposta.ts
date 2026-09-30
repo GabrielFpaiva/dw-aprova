@@ -72,7 +72,7 @@ export class ReenviarResposta extends Handler<
 			pedido.registrarReenvio(usuario.id, agora)
 			// Vencida ou perto de vencer: o link de 72 h não pode sair mais curto (`copiaPrecisaRenovar`).
 			return levaLinks(pedido) && (!pedido.copiaViva(agora) || pedido.copiaPrecisaRenovar(agora))
-				? { id: pedido.id.value, clienteId: pedido.clienteId.value }
+				? { id: pedido.id.value, titular: pedido.titular }
 				: null
 		})
 		const nova = alvo ? await montarESubirCopia(this.oficina, alvo, agora) : null
@@ -90,7 +90,7 @@ export class ReenviarResposta extends Handler<
 				pedido.registrarReenvio(usuario.id, agora)
 				const viva = levaLinks(pedido) ? pedido.exigirCopiaViva(agora) : null
 				// Relido depois da geração: o e-mail pode ter sido corrigido enquanto ela rodava.
-				const para = await emailAtual(this.clientes, pedido.clienteId.value, tx)
+				const para = await emailAtual(this.clientes, pedido, tx)
 				const eventos = await this.pedidos.eventos(pedido.id.value, tx)
 				const enviada = eventos.findLast(
 					e => e.tipo === TipoEventoPedido.RESPONDIDO || e.tipo === TipoEventoPedido.RECUSADO,
@@ -101,7 +101,7 @@ export class ReenviarResposta extends Handler<
 				await this.auditar(tx, ctx, {
 					entidade: 'pedido_titular',
 					entidadeId: pedido.id.value,
-					clienteId: pedido.clienteId.value,
+					clienteId: pedido.clienteId?.value ?? null,
 					dados: {},
 				})
 

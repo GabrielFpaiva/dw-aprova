@@ -25,7 +25,10 @@ const DIA_MS = 24 * HORA_MS
 
 export interface PedidoDoTitularProps {
 	id: string
-	clienteId: string
+	/** O titular: um cliente **ou** um lead da captura sem cliente (task 75), nunca os dois. */
+	clienteId: string | null
+	/** O lead da página de captura, que ainda não tem CPF nem cliente (task 75). Ausente vale nulo. */
+	leadId?: string | null
 	tipo: TipoPedido
 	estado: EstadoPedido
 	canal: CanalPedido
@@ -64,10 +67,17 @@ export interface CopiaGerada {
 	bytes: number
 }
 
+/** De quem é o pedido (task 75): um cliente, ou o lead da página de captura que ainda não tem cliente. */
+export type TitularDoPedido = { tipo: 'CLIENTE' | 'LEAD'; id: string }
+
 export type NovoPedido = Pick<
 	PedidoDoTitularProps,
-	'clienteId' | 'tipo' | 'canal' | 'descricao' | 'recebidoEm' | 'registradoPor'
->
+	'tipo' | 'canal' | 'descricao' | 'recebidoEm' | 'registradoPor'
+> & {
+	/** Um dos dois: o cliente, ou o lead da captura sem cliente (task 75). */
+	clienteId?: string | null
+	leadId?: string | null
+}
 
 /** Uma linha do histórico, ainda não gravada. O repositório insere e chama `marcarEventosGravados`. */
 export interface EventoNovo {
@@ -98,7 +108,8 @@ export class PedidoDoTitular extends AggregateRoot {
 
 	private constructor(
 		id: Id,
-		readonly clienteId: Id,
+		private cliente: Id | null,
+		private lead: Id | null,
 		readonly tipo: TipoPedido,
 		readonly canal: CanalPedido,
 		readonly descricao: string,
@@ -123,9 +134,14 @@ export class PedidoDoTitular extends AggregateRoot {
 			throw new BaseError<DomainErrors>('RECEBIDO_EM_NO_FUTURO', { recebidoEm: novo.recebidoEm })
 		}
 		exigirTexto(novo.descricao)
+		if (!umTitular(novo.clienteId ?? null, novo.leadId ?? null)) {
+			throw new BaseError<DomainErrors>('PEDIDO_SEM_TITULAR')
+		}
 
 		const pedido = PedidoDoTitular.restore({
 			...novo,
+			clienteId: novo.clienteId ?? null,
+			leadId: novo.leadId ?? null,
 			id: new Id().value,
 			estado: EstadoPedido.RECEBIDO,
 			venceEm: new Date(novo.recebidoEm.getTime() + PRAZO_EM_DIAS * DIA_MS),
@@ -177,10 +193,15 @@ export class PedidoDoTitular extends AggregateRoot {
 		if (props.copia !== null && props.tipo !== TipoPedido.COPIA) {
 			corromper('só pedido de cópia tem cópia', props.tipo)
 		}
+		const leadId = props.leadId ?? null
+		if (!umTitular(props.clienteId, leadId)) {
+			corromper('o titular é um cliente ou um lead, nunca os dois', { clienteId: props.clienteId, leadId })
+		}
 
 		return new PedidoDoTitular(
 			new Id(props.id),
-			new Id(props.clienteId),
+			props.clienteId ? new Id(props.clienteId) : null,
+			leadId ? new Id(leadId) : null,
 			props.tipo,
 			props.canal,
 			props.descricao,
@@ -202,7 +223,8 @@ export class PedidoDoTitular extends AggregateRoot {
 	props(): PedidoDoTitularProps {
 		return {
 			id: this.id.value,
-			clienteId: this.clienteId.value,
+			clienteId: this.cliente?.value ?? null,
+			leadId: this.lead?.value ?? null,
 			tipo: this.tipo,
 			estado: this.estadoAtual,
 			canal: this.canal,
@@ -219,6 +241,34 @@ export class PedidoDoTitular extends AggregateRoot {
 			encerradoEm: this.encerrado,
 			copia: this.copiaAtual,
 		}
+	}
+
+	/** O cliente titular; nulo quando o titular é um lead da captura (task 75). */
+	get clienteId(): Id | null {
+		return this.cliente
+	}
+
+	/** O lead da captura titular (task 75); nulo quando o titular é um cliente. */
+	get leadId(): Id | null {
+		return this.lead
+	}
+
+	/** O titular numa referência só: é o que a cópia dos dados lê. */
+	get titular(): TitularDoPedido {
+		return this.cliente
+			? { tipo: 'CLIENTE', id: this.cliente.value }
+			: { tipo: 'LEAD', id: (this.lead as Id).value }
+	}
+
+	/**
+	 * O lead da captura ganhou cliente (`VincularLeadAoCliente`, task 75): o pedido segue a pessoa, que agora
+	 * está no cliente. Não é um passo do atendimento — o prazo e o histórico ficam como estavam; a trilha do
+	 * vínculo está no evento `vincular_lead` da auditoria.
+	 */
+	passarAoCliente(clienteId: string): void {
+		if (!this.lead) throw new BaseError<DomainErrors>('PEDIDO_SEM_TITULAR', { id: this.id.value })
+		this.cliente = new Id(clienteId)
+		this.lead = null
 	}
 
 	get estado(): EstadoPedido {
@@ -573,6 +623,11 @@ export class PedidoDoTitular extends AggregateRoot {
 	): void {
 		this.eventos.push({ id: new Id().value, tipo, autorId, texto, dados, em })
 	}
+}
+
+/** O titular é um cliente ou um lead da captura: exatamente um dos dois (CHECK `pedido_titular_um_titular`). */
+function umTitular(clienteId: string | null, leadId: string | null): boolean {
+	return (clienteId === null) !== (leadId === null)
 }
 
 function exigirTexto(texto: string): void {

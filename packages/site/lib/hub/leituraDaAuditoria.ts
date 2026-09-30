@@ -73,6 +73,7 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	recusar_lead: { titulo: 'Lead recusado pelo corretor', tipo: 'ACESSO_NEGADO' },
 	// a triagem do lead (task 62)
 	triar_lead: { titulo: 'Lead triado', tipo: 'LEAD_LIBERADO' },
+	vincular_lead: { titulo: 'Lead da captura vinculado ao cliente', tipo: 'LEAD_LIBERADO' },
 	delegar_triagem: { titulo: 'Triagem delegada ao correspondente', tipo: 'LEAD_LIBERADO' },
 	retomar_triagem: { titulo: 'Triagem retomada pelo Gerente', tipo: 'LEAD_LIBERADO' },
 	// o follow-up mensal (task 71)
@@ -248,6 +249,13 @@ function daTriagem(acao: string, dados: Record<string, unknown>): string | undef
 	}
 	if (acao === 'delegar_triagem' && typeof dados.correspondenteNome === 'string')
 		return `para ${dados.correspondenteNome}`
+	return undefined
+}
+
+/** O vínculo do lead da captura ao cliente (task 75): o cliente nasceu, ou o lead se fundiu no que ele tinha. */
+function doVinculo(dados: Record<string, unknown>): string | undefined {
+	if (dados.fundido === true) return 'unido ao lead que o cliente já tinha'
+	if (dados.clienteNovo === true) return 'cliente cadastrado pelo CPF'
 	return undefined
 }
 
@@ -436,6 +444,7 @@ export function alvoDoEvento(evento: EventoParaLer): string {
 			: undefined,
 		evento.cliente,
 		daTriagem(evento.acao, evento.dados),
+		evento.acao === 'vincular_lead' ? doVinculo(evento.dados) : undefined,
 		evento.acao === 'editar_regras_operacionais' ? mudancaDasRegras(evento.dados) : undefined,
 		// só a inicial desce: a sigla fica ("RG, CPF", "FGTS"), desde o rótulo da task 56
 		dados.tipo && NOME_DO_DOCUMENTO[dados.tipo] ? inicialMinuscula(NOME_DO_DOCUMENTO[dados.tipo]) : undefined,

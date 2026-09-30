@@ -91,6 +91,8 @@ describe('follow-up · usecases', () => {
 			correspondenteId: CORRESPONDENTE_ID,
 			corretorId: CORRETOR_ID,
 			cliente: 'Jéssica Oliveira',
+			// O `created_at` do banco é o relógio real: sem recuar, a negociação nasce depois do follow-up do teste e o retoma.
+			negociacao: { createdAt: new Date('2026-09-01T12:00:00.000Z') },
 			processo: {
 				etapa: 'CREDITO_NAO_APROVADO',
 				criadoEm: new Date('2026-09-01T12:00:00.000Z'),

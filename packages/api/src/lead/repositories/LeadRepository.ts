@@ -41,6 +41,31 @@ export abstract class LeadRepository {
 	 */
 	abstract salvarTriagem(lead: Lead, tx?: Transaction): Promise<void>
 	/**
+	 * O lead da captura ganhou cliente (task 75): grava o `cliente_id` e zera o `responsavel_id` na mesma
+	 * escrita (o CHECK `lead_responsavel_so_na_captura` não aceita os dois). Não toca em `updated_at`: o
+	 * vínculo não é contato, e a espera da fila segue contando.
+	 */
+	abstract vincular(lead: Lead, tx?: Transaction): Promise<void>
+	/**
+	 * A fusão do lead da captura no lead do cliente (task 75, `Lead.fundir`): regrava o que ficou — inclusive a
+	 * origem, que só a fusão reescreve — e apaga o da captura. Quem chama já passou os envios e os pedidos do
+	 * titular do lead apagado (as FKs). `esperaDoDescartado`: o estado veio da captura, e a espera (`updated_at`)
+	 * vem junto; senão, a do lead que ficou não muda.
+	 */
+	abstract fundir(
+		mantido: Lead,
+		descartadoId: string,
+		opcoes: { esperaDoDescartado: boolean },
+		tx?: Transaction,
+	): Promise<void>
+	/** Quando o lead nasceu: a fusão (task 75) guarda a origem do mais antigo. */
+	abstract criadoEm(id: string, tx?: Transaction): Promise<Date | null>
+	/**
+	 * Grava o nome e o WhatsApp do lead da captura corrigidos a pedido do titular (task 75). O mesmo WhatsApp
+	 * de outro lead da captura (o índice `lead_captura_telefone_unq`) é `TELEFONE_DE_OUTRO_LEAD`.
+	 */
+	abstract gravarContato(lead: Lead, tx?: Transaction): Promise<void>
+	/**
 	 * Insere e devolve o lead que ficou na tabela: o recebido, ou o que outra chamada
 	 * simultânea abriu antes para o mesmo cliente. Um lead por cliente é regra do banco —
 	 * `cliente_id` é unique —, e `AbrirLead` compara os ids para saber qual dos dois foi.

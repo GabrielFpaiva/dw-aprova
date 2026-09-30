@@ -74,15 +74,32 @@ export class FilaDePedidosDoTitular extends Handler<
 	}
 }
 
-export const TitularesParaPedidoInputSchema = z.object({ busca: z.string().trim().max(120) })
+export const TitularesParaPedidoInputSchema = z.object({
+	busca: z.string().trim().max(120),
+	/**
+	 * Inclui o lead da página de captura sem cliente (task 75). Só o site que sabe mostrá-lo pede: o de antes
+	 * montava "CPF null" e mandava `clienteId` nulo no registro.
+	 */
+	comLeads: z.stringbool().optional(),
+})
 
 export const TitularesParaPedidoOutputSchema = z.object({
 	titulares: z.array(
-		z.object({ clienteId: z.string(), nome: z.string().nullable(), cpf: z.string(), ehLead: z.boolean() }),
+		z.object({
+			clienteId: z.string().nullable(),
+			leadId: z.string().nullable(),
+			nome: z.string().nullable(),
+			cpf: z.string().nullable(),
+			telefone: z.string().nullable(),
+			ehLead: z.boolean(),
+		}),
 	),
 })
 
-/** A busca do titular no diálogo "Registrar pedido" (A15.1). Cliente e lead; CPF mascarado. */
+/**
+ * A busca do titular no diálogo "Registrar pedido" (A15.1). Cliente e lead; CPF mascarado. Com `comLeads`,
+ * também o lead da página de captura que ainda não tem cliente (task 75), pelo nome ou pelo WhatsApp.
+ */
 @injectable()
 export class TitularesParaPedido extends Handler<
 	typeof TitularesParaPedidoInputSchema,
@@ -99,7 +116,7 @@ export class TitularesParaPedido extends Handler<
 	}
 
 	protected async handle(input: this['input']): Promise<this['output']> {
-		return { titulares: await this.leituras.titularesParaPedido(input.busca) }
+		return { titulares: await this.leituras.titularesParaPedido(input.busca, input.comLeads ?? false) }
 	}
 }
 
@@ -123,9 +140,11 @@ export const DetalheDoPedidoDoTitularOutputSchema = z.object({
 		encerradoEm: z.date().nullable(),
 	}),
 	titular: z.object({
-		clienteId: z.string(),
+		/** Um dos dois: o cliente, ou o lead da página de captura sem cliente (task 75). */
+		clienteId: z.string().nullable(),
+		leadId: z.string().nullable(),
 		nome: z.string().nullable(),
-		cpf: z.string(),
+		cpf: z.string().nullable(),
 		email: z.string().nullable(),
 		telefone: z.string().nullable(),
 		endereco: z.string().nullable(),

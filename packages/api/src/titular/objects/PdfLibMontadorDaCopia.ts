@@ -49,6 +49,13 @@ function porExtenso(valor: string): string {
 	return texto.charAt(0).toUpperCase() + texto.slice(1)
 }
 
+/** Por onde a pessoa chegou ao cadastro (`cliente.origem`); `CAPTURA` é o lead da página de contato (task 75). */
+const COMO_CHEGOU: Record<string, string> = {
+	APP: 'Pelo app',
+	HUB: 'Cadastrado pela equipe no Hub',
+	CAPTURA: 'Pela página de contato do site (nome e WhatsApp, sem CPF)',
+}
+
 /** De onde o lead veio (`OrigemDoLead`), como o "Novo lead" do Hub mostra. */
 const ORIGEM_DO_LEAD: Record<string, string> = {
 	INDICACAO: 'Indicação',
@@ -144,7 +151,7 @@ function secoes(d: DadosDoTitular): Secao[] {
 					par('E-mail', c.email),
 					par('Telefone', c.telefone),
 					par('Endereço', c.endereco),
-					par('Como chegou', porExtenso(c.origem)),
+					par('Como chegou', COMO_CHEGOU[c.origem] ?? porExtenso(c.origem)),
 					par('Renda declarada', c.renda && porExtenso(c.renda)),
 					par(
 						'Renda mensal declarada',
@@ -180,6 +187,8 @@ function secoes(d: DadosDoTitular): Secao[] {
 					par('Link de chegada', l.link),
 					par('Triagem', l.triagem && (TRIAGEM_DO_LEAD[l.triagem] ?? porExtenso(l.triagem))),
 					par('Sobre a triagem', l.triagemDescricao),
+					par('Nome deixado na página de contato', l.nome),
+					par('WhatsApp deixado na página de contato', l.telefone),
 				]),
 			),
 		},

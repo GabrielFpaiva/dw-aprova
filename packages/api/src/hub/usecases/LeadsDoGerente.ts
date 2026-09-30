@@ -70,6 +70,10 @@ export const LeadsDoGerenteOutputSchema = z.object({
 				.nullable(),
 			/** Sem envio aguardando: a A02 oferece "Enviar"/"Redistribuir". */
 			podeEnviar: z.boolean(),
+			/** O lead da captura sem envio aguardando: o "Vincular ao cliente" (task 75). */
+			podeVincular: z.boolean(),
+			/** Só no lead da captura: o cliente com o mesmo WhatsApp, sugestão para o vínculo (task 75). */
+			mesmoWhatsApp: z.object({ clienteId: z.string(), nome: z.string() }).nullable(),
 			/** O WhatsApp, só dígitos (task 62): o do cliente, ou o que a pessoa deixou na captura. */
 			telefone: z.string().nullable(),
 			/** A triagem (task 62, decisão 5); nula enquanto ninguém triou. */

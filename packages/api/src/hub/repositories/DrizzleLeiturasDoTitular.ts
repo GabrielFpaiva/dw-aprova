@@ -51,9 +51,15 @@ function diasRestantes(agora: Date, venceEm: Date, estado: EstadoPedido): number
 const data = (valor: Date | string) => new Date(valor)
 const dataOuNulo = (valor: Date | string | null) => (valor ? new Date(valor) : null)
 
-/** Lead é quem tem lead e nunca chegou a negociar. */
+/**
+ * Lead é quem tem lead e nunca chegou a negociar. O titular que é o lead da página de captura (task 75), sem
+ * cliente, é lead: a coluna `p.lead_id` diz.
+ */
 const EH_LEAD = sql`(exists (select 1 from lead l where l.cliente_id = c.id)
 	and not exists (select 1 from negociacao n where n.cliente_id = c.id))`
+
+/** Telefone na busca: 8 dígitos ou mais, contidos (o número inteiro, ou sem o DDD). Menos que isso é ruído. */
+const DIGITOS_DO_TELEFONE = 8
 
 const NA_ABA: Record<AbaDePedidos, (p: PedidoNaFilaLido) => boolean> = {
 	TODOS: () => true,
@@ -66,7 +72,8 @@ const NA_ABA: Record<AbaDePedidos, (p: PedidoNaFilaLido) => boolean> = {
 type LinhaDaFila = {
 	id: string
 	nome: string | null
-	cpf: string
+	cpf: string | null
+	telefone: string | null
 	eh_lead: boolean
 	tipo: TipoPedido
 	canal: CanalPedido
@@ -100,28 +107,37 @@ export async function filaDePedidosDoTitular(
 	filtro: FiltroDePedidos,
 ): Promise<FilaDePedidosLida> {
 	const { rows } = await db.execute<LinhaDaFila>(sql`
-		select p.id, c.nome, c.cpf, ${EH_LEAD} as eh_lead, p.tipo, p.canal, p.estado, p.recebido_em,
+		select p.id, coalesce(c.nome, l.nome) as nome, c.cpf, coalesce(c.telefone, l.telefone) as telefone,
+			(p.lead_id is not null or ${EH_LEAD}) as eh_lead, p.tipo, p.canal, p.estado, p.recebido_em,
 			p.vence_em, p.pausado_em, p.encerrado_em, p.resposta_email
-		from pedido_titular p join cliente c on c.id = p.cliente_id
+		from pedido_titular p
+			-- o titular é um cliente ou o lead da página de captura sem cliente (task 75)
+			left join cliente c on c.id = p.cliente_id
+			left join lead l on l.id = p.lead_id
 	`)
 	const linhas = [...rows].sort(ordem)
 
-	const pedidos: (PedidoNaFilaLido & { cpfCru: string; venceEm: Date; encerradoEm: Date | null })[] =
-		linhas.map(l => ({
-			id: l.id,
-			titular: l.nome,
-			ehLead: l.eh_lead,
-			tipo: l.tipo,
-			canal: l.canal,
-			recebidoEm: data(l.recebido_em),
-			diasRestantes: diasRestantes(agora, data(l.vence_em), l.estado),
-			pausado: l.estado === EstadoPedido.AGUARDANDO_TITULAR,
-			estado: l.estado,
-			respostaEmail: l.resposta_email,
-			cpfCru: l.cpf,
-			venceEm: data(l.vence_em),
-			encerradoEm: dataOuNulo(l.encerrado_em),
-		}))
+	const pedidos: (PedidoNaFilaLido & {
+		cpfCru: string | null
+		telefoneCru: string | null
+		venceEm: Date
+		encerradoEm: Date | null
+	})[] = linhas.map(l => ({
+		id: l.id,
+		titular: l.nome,
+		ehLead: l.eh_lead,
+		tipo: l.tipo,
+		canal: l.canal,
+		recebidoEm: data(l.recebido_em),
+		diasRestantes: diasRestantes(agora, data(l.vence_em), l.estado),
+		pausado: l.estado === EstadoPedido.AGUARDANDO_TITULAR,
+		estado: l.estado,
+		respostaEmail: l.resposta_email,
+		cpfCru: l.cpf,
+		telefoneCru: l.telefone,
+		venceEm: data(l.vence_em),
+		encerradoEm: dataOuNulo(l.encerrado_em),
+	}))
 
 	const correndo = pedidos.filter(p => p.diasRestantes !== null)
 	const urgentes = correndo.filter(p => (p.diasRestantes as number) <= URGENTE_EM_DIAS)
@@ -138,7 +154,8 @@ export async function filaDePedidosDoTitular(
 		if (!busca) return true
 		const peloNome = (p.titular ?? '').toLowerCase().includes(busca)
 		const peloCpf = digitos.length === 11 && p.cpfCru === digitos
-		return peloNome || peloCpf
+		const peloTelefone = digitos.length >= DIGITOS_DO_TELEFONE && (p.telefoneCru ?? '').includes(digitos)
+		return peloNome || peloCpf || peloTelefone
 	})
 
 	return {
@@ -157,24 +174,59 @@ export async function filaDePedidosDoTitular(
 			RESPONDIDOS: pedidos.filter(NA_ABA.RESPONDIDOS).length,
 			RECUSADOS: pedidos.filter(NA_ABA.RECUSADOS).length,
 		},
-		pedidos: visiveis.map(({ cpfCru: _, venceEm: __, encerradoEm: ___, ...pedido }) => pedido),
+		pedidos: visiveis.map(
+			({ cpfCru: _, telefoneCru: __, venceEm: ___, encerradoEm: ____, ...pedido }) => pedido,
+		),
 	}
 }
 
-/** A busca do diálogo "Registrar pedido": nome contém, ou o CPF inteiro. CPF sai mascarado. */
-export async function titularesParaPedido(busca: string): Promise<TitularLido[]> {
+/**
+ * A busca do diálogo "Registrar pedido": nome contém, ou o CPF inteiro. CPF sai mascarado.
+ *
+ * Com `comLeads` (task 75), entra também o lead da página de captura que ainda não tem cliente: pelo nome ou
+ * pelo WhatsApp que deixou (8 dígitos ou mais, contidos), sem CPF. O lead que já tem cliente não entra como
+ * lead — ele é o cliente, e o pedido é dele.
+ */
+export async function titularesParaPedido(busca: string, comLeads = false): Promise<TitularLido[]> {
 	const termo = busca.trim()
 	if (termo.length < 2) return []
 	const digitos = termo.replace(/\D/g, '')
 	const porCpf = digitos.length === 11 ? sql` or c.cpf = ${digitos}` : sql``
-	const { rows } = await db.execute<{ id: string; nome: string | null; cpf: string; eh_lead: boolean }>(sql`
-		select c.id, c.nome, c.cpf, ${EH_LEAD} as eh_lead
-		from cliente c
-		where c.nome ilike ${`%${termo}%`}${porCpf}
-		order by c.nome nulls last, c.id
+	const nome = `%${termo}%`
+	const leads = comLeads
+		? sql`
+			union all
+			select null::uuid as cliente_id, l.id as lead_id, l.nome, null as cpf, l.telefone, true as eh_lead
+			from lead l
+			where l.cliente_id is null and (l.nome ilike ${nome}${
+				digitos.length >= DIGITOS_DO_TELEFONE ? sql` or l.telefone like ${`%${digitos}%`}` : sql``
+			})`
+		: sql``
+	const { rows } = await db.execute<{
+		cliente_id: string | null
+		lead_id: string | null
+		nome: string | null
+		cpf: string | null
+		telefone: string | null
+		eh_lead: boolean
+	}>(sql`
+		select * from (
+			select c.id as cliente_id, null::uuid as lead_id, c.nome, c.cpf, null as telefone, ${EH_LEAD} as eh_lead
+			from cliente c
+			where c.nome ilike ${nome}${porCpf}
+			${leads}
+		) t
+		order by t.nome nulls last, coalesce(t.cliente_id, t.lead_id)
 		limit ${TITULARES_NA_BUSCA}
 	`)
-	return rows.map(r => ({ clienteId: r.id, nome: r.nome, cpf: mascararCpf(r.cpf), ehLead: r.eh_lead }))
+	return rows.map(r => ({
+		clienteId: r.cliente_id,
+		leadId: r.lead_id,
+		nome: r.nome,
+		cpf: r.cpf ? mascararCpf(r.cpf) : null,
+		telefone: r.telefone,
+		ehLead: r.eh_lead,
+	}))
 }
 
 const encerradas = sql.join(
@@ -279,27 +331,34 @@ async function lerDetalhe(leitor: Leitor, agora: Date, id: string): Promise<Deta
 		resposta_canal: CanalResposta | null
 		registrado_por: string | null
 		encerrado_em: string | null
-		cliente_id: string
+		cliente_id: string | null
+		lead_id: string | null
 		nome: string | null
-		cpf: string
+		cpf: string | null
 		email: string | null
 		telefone: string | null
 		endereco: string | null
 		eh_lead: boolean
 		negociacao_ativa: boolean
+		responsavel: string | null
 		copia_expira_em: string | null
 	}>(sql`
 		select p.id, p.tipo, p.canal, p.estado, p.descricao, p.recebido_em, p.vence_em, p.meio_confirmacao,
 			p.motivo_recusa, p.resposta_email, p.resposta_canal, u.nome as registrado_por, p.encerrado_em,
-			c.id as cliente_id, c.nome, c.cpf, c.email, c.telefone, c.endereco, ${EH_LEAD} as eh_lead,
+			p.cliente_id, p.lead_id, coalesce(c.nome, l.nome) as nome, c.cpf, c.email,
+			coalesce(c.telefone, l.telefone) as telefone, c.endereco, (p.lead_id is not null or ${EH_LEAD}) as eh_lead,
 			exists (
 				select 1 from negociacao n
 				where n.cliente_id = c.id
 					and n.etapa not in (${encerradas})
 			) as negociacao_ativa,
+			ur.nome as responsavel,
 			p.copia_expira_em
 		from pedido_titular p
-		join cliente c on c.id = p.cliente_id
+		-- o titular é um cliente ou o lead da página de captura sem cliente (task 75)
+		left join cliente c on c.id = p.cliente_id
+		left join lead l on l.id = p.lead_id
+		left join usuario ur on ur.id = l.responsavel_id
 		left join usuario u on u.id = p.registrado_por
 		where p.id = ${id}
 	`)
@@ -339,14 +398,27 @@ async function lerDetalhe(leitor: Leitor, agora: Date, id: string): Promise<Deta
 		},
 		titular: {
 			clienteId: p.cliente_id,
+			leadId: p.lead_id,
 			nome: p.nome,
-			cpf: mascararCpf(p.cpf),
+			cpf: p.cpf ? mascararCpf(p.cpf) : null,
 			email: p.email,
 			telefone: p.telefone,
 			endereco: p.endereco,
 			ehLead: p.eh_lead,
 			negociacaoAtiva: p.negociacao_ativa,
-			situacao: await situacaoDoTitular(leitor, p.cliente_id),
+			/**
+			 * O lead da captura não negocia nem tem processo: a situação dele é o responsável (task 63), se o
+			 * Gerente já o mandou a um corretor.
+			 */
+			situacao: p.cliente_id
+				? await situacaoDoTitular(leitor, p.cliente_id)
+				: {
+						negociacao: null,
+						processo: null,
+						contratoAssinado: false,
+						corretor: p.responsavel,
+						correspondente: null,
+					},
 		},
 		respostaSugerida: p.tipo === TipoPedido.COMPARTILHAMENTO ? RESPOSTA_COMPARTILHAMENTO : null,
 		copia: copiaDoPedido(agora, eventos, dataOuNulo(p.copia_expira_em)),

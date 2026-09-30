@@ -154,7 +154,9 @@ com "—" no CPF.
   anulável. Hoje nenhum lead assim existe: ele só nasce pela página da 61 (ou por quem chamar a rota).
   Por isso é **pré-requisito duro da 61 em produção**: a 61 não vai ao ar antes de o lead da captura
   ser alcançável pelos fluxos do titular — pelo vínculo lead↔cliente da 62/63, ou por uma busca pelo
-  telefone. A 60 não constrói esse fluxo.
+  telefone. A 60 não constrói esse fluxo. **Fechada pela task 75** (`2026-09-30-task-75-vincular-lead-ao-cliente-design.md`):
+  o lead da captura é titular (`pedido_titular.lead_id`), a busca da A15.1 o acha pelo nome e pelo
+  WhatsApp, a cópia o inclui, e o vínculo ao cliente do CPF leva os pedidos junto.
 
 ## Migration
 

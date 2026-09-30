@@ -186,7 +186,9 @@ Auditoria: `enviar_lead` (`envioId`, `corretorId`, `corretorNome`, `expiraEm`), 
    - ele muda o cadastro de cliente (CPF, escopo da carteira, `CLIENTE_JA_CADASTRADO`/`FORA_DA_CARTEIRA`)
      e pede tela na B02, que é outra PR revisável.
 
-   **Proposta para a task do vínculo** (a registrar no backlog): `VincularLeadAoCliente` (o responsável do
+   **Proposta para a task do vínculo** (feita na task 75, `2026-09-30-task-75-vincular-lead-ao-cliente-design.md`,
+   com diferenças: só o Gerente vincula, a fusão apaga o lead da captura, e o cliente de outro corretor é
+   recusado): `VincularLeadAoCliente` (o responsável do
    lead da captura ou o Gerente), com o CPF e os dados do cadastro. Trava o lead e, pelo CPF, o cliente
    (ordem cliente → lead). CPF novo: cria o cliente (origem `HUB`, `corretor_id` = `lead.responsavel_id`) e
    grava `lead.cliente_id`, zerando `responsavel_id` na mesma escrita (o `CHECK

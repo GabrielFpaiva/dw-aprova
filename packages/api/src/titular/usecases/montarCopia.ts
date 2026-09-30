@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Carimbador } from '@shared/pdf'
 import type { CopiaStorage, DocumentoStorage } from '@shared/storage'
 import { BaseError } from '@shared/types/BaseError'
-import type { CopiaGerada } from '@titular/entities'
+import type { CopiaGerada, TitularDoPedido } from '@titular/entities'
 import type { ApplicationErrors } from '@titular/errors'
 import {
 	type ArquivoDaCopia,
@@ -52,11 +52,11 @@ function secoesComDado(dados: DadosDoTitular): number {
  */
 export async function montarESubirCopia(
 	oficina: OficinaDaCopia,
-	pedido: { id: string; clienteId: string },
+	pedido: { id: string; titular: TitularDoPedido },
 	agora: Date,
 ): Promise<CopiaGerada> {
-	const dados = await oficina.leituras.dadosDoTitular(pedido.clienteId)
-	if (!dados) throw new BaseError<ApplicationErrors>('CLIENTE_NAO_ENCONTRADO', { id: pedido.clienteId })
+	const dados = await oficina.leituras.dadosDoTitular(pedido.titular)
+	if (!dados) throw new BaseError<ApplicationErrors>('CLIENTE_NAO_ENCONTRADO', { id: pedido.titular.id })
 
 	const geracao = randomUUID()
 	const chavePdf = `copia/${pedido.id}/${geracao}.pdf`

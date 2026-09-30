@@ -155,7 +155,7 @@ export function RegistrarPedido(props: RegistrarPedidoProps) {
 						{props.situacaoDaBusca === 'buscando'
 							? 'Buscando…'
 							: props.situacaoDaBusca === 'nada'
-								? 'Nenhum cliente com esse nome ou CPF.'
+								? 'Ninguém com esse nome, CPF ou WhatsApp.'
 								: 'Não deu para buscar agora. Tente de novo.'}
 					</p>
 				) : null}

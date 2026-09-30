@@ -3,11 +3,9 @@ import { ClienteRepository } from '@cliente/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { CopiaStorage } from '@shared/storage'
-import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { CanalResposta, EnvioResposta, MotivoRecusa } from '@titular/enums'
-import type { ApplicationErrors } from '@titular/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { RespostaAoTitular } from '@titular/objects'
 import { QUEM_ATENDE_O_TITULAR } from '@titular/papeis'
@@ -16,7 +14,13 @@ import { PedidoDoTitularRepository } from '@titular/repositories'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import { carregarPedido } from './carregarPedido'
-import { entregaPara, entregarResposta, envioDaResposta, RespostaEnviadaSchema } from './entregarResposta'
+import {
+	emailDoTitular,
+	entregaPara,
+	entregarResposta,
+	envioDaResposta,
+	RespostaEnviadaSchema,
+} from './entregarResposta'
 import { descartarCopia } from './montarCopia'
 
 export const RecusarPedidoInputSchema = z.object({
@@ -51,26 +55,23 @@ export class RecusarPedido extends Handler<typeof RecusarPedidoInputSchema, type
 
 		const { pedido, para, descartada } = await this.withTransaction(ctx, async tx => {
 			const pedido = await carregarPedido(this.pedidos, input.id, tx)
-			const cliente = await this.clientes.findById(pedido.clienteId.value, tx)
-			if (!cliente) {
-				throw new BaseError<ApplicationErrors>('CLIENTE_NAO_ENCONTRADO', { id: pedido.clienteId.value })
-			}
+			const email = await emailDoTitular(this.clientes, pedido, tx)
 
 			const descartada = pedido.recusar(
 				input.motivo,
 				input.complemento,
 				input.texto,
-				entregaPara(cliente, input.canal),
+				entregaPara(email, input.canal, pedido.id.value),
 				usuario.id,
 			)
 			await this.pedidos.save(pedido, tx)
 			await this.auditar(tx, ctx, {
 				entidade: 'pedido_titular',
 				entidadeId: pedido.id.value,
-				clienteId: cliente.id.value,
+				clienteId: pedido.clienteId?.value ?? null,
 				dados: { tipo: pedido.tipo, motivo: input.motivo, email: pedido.respostaEmail as string },
 			})
-			return { pedido, para: cliente.email, descartada }
+			return { pedido, para: email, descartada }
 		})
 
 		// A cópia de um pedido recusado sai do bucket depois do commit. Dentro de uma transação de
