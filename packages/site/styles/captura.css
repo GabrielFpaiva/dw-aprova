@@ -1,0 +1,138 @@
+/*
+ * /contato, a pagina de captura (task 61).
+ *
+ * Herda a capa sangrando das rotas da landing (.story-hero, .story-hero-media, .story-hero-scrim)
+ * e poe o formulario nela: quem chega do anuncio ve a foto, o titulo e os dois campos na primeira
+ * tela, sem rolar. Sem desenho no .pen: os valores sao os tokens do @theme e os da gramatica
+ * .story-* do globals.css.
+ *
+ * Sem `@layer` de proposito, como duvidas.css: o bloco .story-* do globals.css e sem camada.
+ */
+
+.captura-hero {
+	align-items: start;
+}
+/* veu uniforme, e nao a elipse das outras capas: aqui o texto fica a esquerda no desktop e de ponta
+   a ponta no celular. Um branco puro sob o filtro da midia (0.72) e este veu da ~9:1 com o texto
+   branco e ~5:1 com o kicker lima. */
+.captura-hero .story-hero-scrim {
+	background: rgb(11 27 51 / 0.72);
+}
+.captura-grade {
+	display: grid;
+	gap: 1.5rem;
+	padding-block: 1.1rem 3rem;
+	align-content: start;
+}
+.captura-copy h1 {
+	font-size: clamp(2.2rem, 6vw, 3.6rem);
+	max-width: 14ch;
+	margin-block: 0.45rem 0.8rem;
+	letter-spacing: -0.04em;
+}
+.captura-copy > p:last-child {
+	max-width: 38ch;
+	font-size: clamp(1.05rem, 2vw, 1.3rem);
+	color: #edf4fb;
+}
+
+.captura-cartao {
+	background: var(--color-surface);
+	color: var(--color-ink);
+	border-radius: 1.25rem;
+	padding: 1.5rem;
+	box-shadow: 0 24px 60px -30px rgb(11 27 51 / 0.6);
+	display: grid;
+	gap: 1rem;
+	width: 100%;
+	max-width: 440px;
+}
+.captura-cartao form {
+	display: grid;
+	gap: 1.1rem;
+}
+.captura-campo {
+	display: grid;
+	gap: 0.4rem;
+}
+.captura-campo label {
+	color: var(--color-navy);
+	font-size: var(--text-apoio);
+	font-weight: 700;
+}
+/* 17px no campo: abaixo de 16px o Safari do iPhone da zoom na pagina ao focar */
+.captura-campo input {
+	min-height: 54px;
+	padding-inline: 1rem;
+	border: 1.5px solid var(--color-divider);
+	border-radius: 14px;
+	background: var(--color-surface);
+	color: var(--color-ink);
+	font: inherit;
+	font-size: var(--text-corpo);
+}
+.captura-campo input::placeholder {
+	color: var(--color-ink-mute);
+}
+.captura-campo input:focus-visible {
+	border-color: var(--color-green);
+}
+.captura-campo input[aria-invalid="true"] {
+	border-color: var(--color-warn-text);
+}
+.captura-erro {
+	color: var(--color-warn-text);
+	font-size: var(--text-legenda);
+	font-weight: 600;
+}
+.captura-falha {
+	background: var(--color-warn-soft);
+	color: var(--color-warn-text);
+	border-radius: 12px;
+	padding: 0.8rem 1rem;
+	font-size: var(--text-apoio);
+}
+.captura-enviar {
+	width: 100%;
+}
+.captura-enviar:disabled,
+.captura-enviar[aria-disabled="true"] {
+	cursor: progress;
+	opacity: 0.7;
+}
+.captura-aviso {
+	color: var(--color-ink-soft);
+	font-size: var(--text-legenda);
+}
+.captura-direto {
+	display: inline-flex;
+	align-items: center;
+	min-height: 48px;
+	color: var(--color-green-dark);
+	font-size: var(--text-apoio);
+	font-weight: 700;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.captura-recebido p {
+	color: var(--color-navy);
+	font-weight: 700;
+}
+
+/* do tablet para cima: titulo a esquerda, cartao a direita, os dois no meio da capa */
+@media (min-width: 900px) {
+	.captura-hero {
+		align-items: center;
+	}
+	.captura-grade {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+		column-gap: clamp(2rem, 6vw, 5rem);
+		padding-block: 1.1rem 4rem;
+	}
+	.captura-topo {
+		grid-column: 1 / -1;
+	}
+	.captura-copy {
+		align-self: center;
+	}
+}
