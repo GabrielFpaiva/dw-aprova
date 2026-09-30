@@ -3,6 +3,7 @@
 import { AnimatePresence } from 'motion/react'
 import { useSearchParams } from 'next/navigation'
 import { useCallback, useState } from 'react'
+import { comAnotacoes } from '@/lib/hub/anotacao'
 import { chamarApi, ErroDaApi } from '@/lib/hub/api'
 import {
 	corpoDoEnvio,
@@ -16,7 +17,9 @@ import {
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { data, diaMes, diasNaEtapa, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { useAcao } from '@/lib/hub/useAcao'
+import { ETAPA_ADICIONADA, useAdicionarEtapa } from '@/lib/hub/useAdicionarEtapa'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
+import { DialogoDeAnotacao } from '../../DialogoDeAnotacao'
 import { NOME_DO_DOCUMENTO } from '../../dono/conectadas/documentos'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { ETAPA_BANCARIA, rotuloNoCabecalho } from '../../etapas'
@@ -75,6 +78,11 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	const [envio, setEnvio] = useState<EnvioDigitado | null>(null)
 	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
 	const semAviso = useCallback(() => setAviso(null), [])
+	/** O "Adicionar etapa" (task 67) escreve na negociação do processo e relê a C02 antes de fechar. */
+	const adicionarEtapa = useAdicionarEtapa(
+		leitura.estado === 'pronta' ? (leitura.dados.negociacaoId ?? null) : null,
+		leitura.recarregar,
+	)
 	const base = `/dwhub/financiamentos/${id}`
 	const navbar = {
 		ativa: 'financiamentos' as const,
@@ -146,6 +154,9 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	 */
 	const envioAberto = envio && l.acoes.includes('REGISTRAR_ENVIO') ? envio : null
 
+	/** Só com a API que já manda a negociação e diz que ela recebe anotação; o diálogo some com a ação. */
+	const podeAnotar = Boolean(l.negociacaoId && l.podeAnotar)
+
 	const mudarEnvio = (campo: 'protocolo' | 'data', valor: string) => {
 		if (!envio) return
 		andamento.limparErro()
@@ -171,14 +182,28 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 				contagem={l.contagem}
 				abaAtiva={aba}
 				aoTrocarAba={setAba}
-				etapas={l.etapas.map(e => ({
-					titulo: TITULO_DA_ETAPA[e.etapa],
-					detalhe:
-						[e.em ? diaMes(e.em) : null, e.estado === 'futuro' ? null : complemento[e.etapa]]
-							.filter(Boolean)
-							.join(' · ') || '—',
-					estado: e.estado,
-				}))}
+				etapas={comAnotacoes(
+					l.etapas.map(e => ({
+						passo: {
+							titulo: TITULO_DA_ETAPA[e.etapa],
+							detalhe:
+								[e.em ? diaMes(e.em) : null, e.estado === 'futuro' ? null : complemento[e.etapa]]
+									.filter(Boolean)
+									.join(' · ') || '—',
+							estado: e.estado,
+						},
+						em: e.em,
+					})),
+					l.anotacoes,
+				)}
+				aoAdicionarEtapa={
+					podeAnotar && !andamento.ocupada
+						? () => {
+								andamento.limparErro()
+								adicionarEtapa.abrir()
+							}
+						: undefined
+				}
 				retornos={l.retornos.map(r => ({
 					id: r.id,
 					tipo: r.tipo,
@@ -206,7 +231,20 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 				ocupada={andamento.ocupada as 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR' | null}
 			/>
 			<AnimatePresence>
-				{envioAberto ? (
+				{adicionarEtapa.aberto && podeAnotar ? (
+					<DialogoDeAnotacao
+						key="anotacao"
+						subtitulo={`${l.processo.cliente} · ${l.processo.unidade}`}
+						texto={adicionarEtapa.texto}
+						salvando={adicionarEtapa.salvando}
+						erro={adicionarEtapa.erro}
+						aoMudarTexto={adicionarEtapa.mudarTexto}
+						aoCancelar={adicionarEtapa.fechar}
+						aoSalvar={async texto => {
+							if (await adicionarEtapa.salvar(texto)) setAviso({ texto: ETAPA_ADICIONADA, chave: Date.now() })
+						}}
+					/>
+				) : envioAberto ? (
 					<DialogoDeEnvio
 						key="envio"
 						protocolo={envioAberto.protocolo}
@@ -223,7 +261,7 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 						aoSalvar={registrarEnvio}
 					/>
 				) : (
-					<ErroFlutuante key="erro" texto={andamento.erro} />
+					<ErroFlutuante key="erro" texto={andamento.erro ?? adicionarEtapa.erroForaDoDialogo} />
 				)}
 			</AnimatePresence>
 			<AvisoFlutuante texto={aviso?.texto ?? null} chave={aviso?.chave} aoSumir={semAviso} />

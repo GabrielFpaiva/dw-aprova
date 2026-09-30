@@ -1,5 +1,6 @@
 'use client'
 
+import type { AnotacaoLida } from '@/lib/hub/anotacao'
 import { useLeitura } from '@/lib/hub/api'
 import { diaMes, diasNaEtapa, dinheiro } from '@/lib/hub/formatar'
 import type { EtapaBancaria } from '../../etapas'
@@ -55,6 +56,13 @@ export interface ProcessoLido {
 		resolvidoEm: Date | null
 	}[]
 	documentos: { id: string; tipo: string; situacao: SituacaoDocumentoLista; enviadoEm: Date }[]
+	/**
+	 * A negociação do processo, se ela ainda recebe anotação e as anotações dela (task 67). Opcionais:
+	 * a API de antes da task não manda, e sem eles a C02 não oferece o "Adicionar etapa".
+	 */
+	negociacaoId?: string
+	podeAnotar?: boolean
+	anotacoes?: AnotacaoLida[]
 }
 
 /** A chave da leitura: quem escreve no processo e volta para a C02 relê por ela antes de ir. */

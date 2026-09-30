@@ -73,6 +73,11 @@ export interface ProcessoProps {
 	aoAgir?: (acao: 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR') => void
 	/** A ação em andamento: o botão dela gira e nenhum dispara de novo até ela acabar. */
 	ocupada?: 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR' | null
+	/**
+	 * "Adicionar etapa" no painel Etapas (task 67): uma anotação na linha do tempo da negociação. Sem
+	 * ele (negociação encerrada, API de antes da task), o painel não oferece a ação.
+	 */
+	aoAdicionarEtapa?: () => void
 }
 
 const pode = (props: ProcessoProps, acao: AcaoDoProcesso) => props.acoes.includes(acao)
@@ -257,7 +262,15 @@ function ConteudoDaAba(props: ProcessoProps) {
 			)
 		default:
 			return (
-				<Painel titulo="Etapas" subtitulo="Você registra aqui o que trocou com o banco fora do Hub">
+				<Painel
+					titulo="Etapas"
+					subtitulo="Você registra aqui o que trocou com o banco fora do Hub"
+					acao={
+						props.aoAdicionarEtapa
+							? { rotulo: 'Adicionar etapa', aoClicar: props.aoAdicionarEtapa }
+							: undefined
+					}
+				>
 					<LinhaDoTempo passos={props.etapas} />
 				</Painel>
 			)

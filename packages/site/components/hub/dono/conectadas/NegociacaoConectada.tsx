@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { type AnotacaoLida, comAnotacoes } from '@/lib/hub/anotacao'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
@@ -39,6 +40,8 @@ interface DetalheLido {
 		metragem: string
 		desdeEm: Date
 	}
+	/** As etapas personalizadas (task 67); a API de antes não manda o campo. O Dono lê, não escreve. */
+	anotacoes?: AnotacaoLida[]
 }
 
 /**
@@ -87,11 +90,17 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 				dados: `${n.unidade}  ·  ${dinheiro(n.valor)}  ·  iniciada em ${diaMes(n.iniciadaEm)} por ${n.corretor}`,
 				situacao: n.situacao,
 			}}
-			etapas={jornada.map(p => ({
-				titulo: TITULO_DO_PASSO[p.passo],
-				detalhe: [p.em ? diaMes(p.em) : null, p.detalhe].filter(Boolean).join(' · ') || '—',
-				estado: p.estado,
-			}))}
+			etapas={comAnotacoes(
+				jornada.map(p => ({
+					passo: {
+						titulo: TITULO_DO_PASSO[p.passo],
+						detalhe: [p.em ? diaMes(p.em) : null, p.detalhe].filter(Boolean).join(' · ') || '—',
+						estado: p.estado,
+					},
+					em: p.em,
+				})),
+				leitura.dados.anotacoes,
+			)}
 			unidade={{
 				href: `/dwhub/imoveis/${u.empreendimentoId}`,
 				dados: [
