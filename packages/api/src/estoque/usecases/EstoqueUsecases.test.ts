@@ -316,6 +316,24 @@ describe('regressões da revisão de estoque', () => {
 			expect((await m.obter(m.oculto.id.value, admin)).empreendimento.nome).toBe('Oculto')
 			expect((await m.unidadesDe(m.publicado.id.value, admin)).unidades).toHaveLength(2)
 		})
+
+		/**
+		 * Review da #184: o FINANCEIRO opera só o módulo financeiro (task 68). A leitura é `publico`,
+		 * então ele entra, mas vê o estoque como o app: o oculto e a unidade indisponível não são dele.
+		 */
+		it('o FINANCEIRO vê o estoque como o app, sem o oculto nem a unidade indisponível', async () => {
+			const m = await montar()
+			const financeiro = {
+				usuario: { id: '44444444-4444-4444-8444-444444444444', email: 'fin@dw.com', papel: Papel.FINANCEIRO },
+			}
+			expect((await m.listar(financeiro)).empreendimentos.map(e => e.nome)).toEqual(['Publicado'])
+			expect((await erroDe(m.obter(m.oculto.id.value, financeiro))).code).toBe(
+				'EMPREENDIMENTO_NAO_ENCONTRADO',
+			)
+			expect((await m.unidadesDe(m.publicado.id.value, financeiro)).unidades.map(u => u.numero)).toEqual([
+				'101',
+			])
+		})
 	})
 
 	it('omite imagens ausentes e nunca assina documentos de registros antigos', async () => {

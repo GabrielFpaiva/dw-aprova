@@ -38,6 +38,12 @@ Marcado **(Claude)** é decisão tomada sem o Gabriel; quem pegar a 69 pode reab
   equipe/alertas e do módulo novo o lista em `papeis` (todos os 147 declaram a lista explícita; nenhum
   deixa "qualquer autenticado"). **(Claude)** A tela dele (task 69) lê pelo módulo financeiro, não
   pela carteira.
+- **O estoque.** As leituras do estoque são `publico` (aceitam o token do app), então o financeiro
+  entra nelas, mas vê como o app: só o empreendimento publicado e, dele, só a unidade disponível
+  (`vistoPeloApp`; review da #184). O oculto e o indisponível ficam para a equipe que vende.
+- **A equipe (A11).** "Todos" é a contagem da lista sem filtro (todo usuário, de qualquer papel, mais
+  os convites pendentes), e não a soma das abas: o `FINANCEIRO` não tem aba e conta ali (review da
+  #184).
 - **A auditoria.** O `autor_papel` já é texto livre; o filtro de perfil da A12 aceita `FINANCEIRO`
   (vem de `PAPEIS_INTERNOS`), e a A12 ganha a categoria **Financeiro** (entidade `financeiro`).
 - **O Auth.** Nada a mudar: o `app_metadata.papel` é copiado de `usuario.papel` pelo trigger da 0037,
@@ -78,8 +84,11 @@ Espelha `jornada`/`anotacao`: `entities/`, `enums/`, `errors/`, `objects/`, `rep
   `FINANCEIRO_NAO_ENCONTRADO` (não 403, para não confirmar a negociação). O cliente: 403.
 - **(Claude)** "Registra o Gerente" e o financeiro: o papel existe para isso. Corretor e
   correspondente só leem.
-- **Concorrência.** Quem registra trava a negociação e depois o financeiro (a ordem do
-  `CancelarNegociacao`); o segundo clique espera e recebe 409.
+- **Concorrência.** Quem registra trava a negociação e depois o financeiro; o segundo clique espera e
+  recebe 409. Sem deadlock com o financiamento: o `CancelarNegociacao` trava o processo e depois a
+  negociação, e o `RegistrarRetorno` trava o processo e depois insere o financeiro (a FK toma KEY
+  SHARE na negociação), os dois na ordem processo → negociação. Os usecases do financeiro travam
+  negociação → financeiro e nunca o processo, e o cancelamento não toca o financeiro: nenhum ciclo.
 - **Negociação cancelada depois da conformidade**: o financeiro se lê, mas não anda (409
   `NEGOCIACAO_ENCERRADA`). **(Claude)** Com o imóvel entregue, anda: o pagamento costuma vir depois.
 - **Auditoria** (entidade `financeiro`, no `cliente_id` da negociação): `registrar_pagamento_da_prefeitura`
@@ -127,6 +136,12 @@ são de tarefas paralelas.
   coluna `nota_pdf_chave` e o envio pelo Storage, como o PDF da simulação — a 69 tem migration. Quando
   houver tela, o `FINANCEIRO` entra em `PAPEIS_CONVIDAVEIS` e em `PAPEL_LEGIVEL` (uma linha cada).
   Corrigir uma etapa registrada errada, se o Gabriel pedir, é ação nova com motivo e evento.
+  - A fila `GET /financeiros?etapa=` deixa de fora a negociação cancelada: cancelada depois da
+    conformidade, ela guarda um financeiro em `AGUARDANDO_PREFEITURA` que não anda (409
+    `NEGOCIACAO_ENCERRADA`), e na fila seria um item sem ação. A entregue fica: ela anda.
+  - O histórico da negociação (aba da B08) já traz os eventos do financeiro: o recorte de
+    `DrizzleLeiturasDasAbas.historico` inclui o `financeiro` da negociação (review da #184,
+    `AbasDaNegociacao.test.ts`). O painel da 69 não precisa de leitura própria de eventos.
 - **70 · VGV e comissão.** O VGV é da negociação (congelado no contrato), não do financeiro; a comissão
   é VGV × percentual da `regra_operacional`. O valor da nota pode vir preenchido com a comissão na
   tela, mas a entidade não os amarra: a nota é o que a prefeitura emitiu.

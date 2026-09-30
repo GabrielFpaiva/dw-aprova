@@ -14,9 +14,14 @@ import type { Transaction } from '@shared/types/UnitOfWork'
  * negociação ou sem financeiro, é o mesmo `FINANCEIRO_NAO_ENCONTRADO`: 403 confirmaria que aquela
  * negociação existe para quem não a enxerga.
  *
- * `paraRegistrar` trava a negociação e depois o financeiro (a ordem do `CancelarNegociacao`, que trava
- * a negociação primeiro) e recusa a negociação cancelada: o segundo clique espera o primeiro e vê a
- * etapa já avançada, e o cancelamento simultâneo termina antes.
+ * `paraRegistrar` trava a negociação e depois o financeiro, e recusa a negociação cancelada: o segundo
+ * clique espera o primeiro e vê a etapa já avançada, e o cancelamento simultâneo termina antes.
+ *
+ * Sem deadlock com quem trava o processo: o `CancelarNegociacao` trava o processo e depois a
+ * negociação, e o `RegistrarRetorno` trava o processo e depois insere o financeiro, cuja FK toma
+ * KEY SHARE na negociação — os dois na ordem processo → negociação. Os usecases do financeiro travam
+ * negociação → financeiro e nunca o processo, e o cancelamento não toca o financeiro; nenhum ciclo
+ * fecha.
  */
 export async function carregarFinanceiro(
 	deps: { negociacoes: NegociacaoRepository; financeiros: FinanceiroRepository },

@@ -47,6 +47,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   linha de outro (o `encerrarConcorrentes`) e trava a sua primeiro fecha um deadlock com o vizinho;
   ali serialize pelo recurso comum (a unidade, o índice) e trave o seu depois, conferindo de novo.
   *#133, `AvancarInteresse`, `AgendarVisita` e `IniciarNegociacao`.*
+  O comentário que justifica a ordem ("a mesma do `CancelarNegociacao`") se confere no código do
+  vizinho citado: o `CancelarNegociacao` trava o processo antes da negociação, não o contrário, e o
+  argumento contra o deadlock era outro (o financeiro nunca trava o processo). Conte também a FK: o
+  `INSERT` na filha toma KEY SHARE na linha mãe. *#184, `carregarFinanceiro`.*
 - **Liberar mais do que o necessário.** Para abrir uma vaga, abandone um (o mais antigo), não todos
   os que estão no caminho: o outro envio ainda pode terminar, e o confirmar dele falharia. *#133,
   contracheque em `IniciarAnexo`.*
@@ -146,6 +150,9 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   mesmo leitor. E dois números da mesma coisa na mesma tela saem da mesma lista: a etapa
   "Documentos recebidos · 8 arquivos anexados" da C02 contava todo arquivo fora do `ENVIANDO`
   (devolvido já reenviado, upload abandonado) com a aba dizendo 7. *Task 54, B16, B08 e C02.*
+  "Todos" é a lista sem filtro, não a soma das abas: a A11 somava corretores, correspondentes,
+  gerentes e desativados, e o `FINANCEIRO`, que não tem aba, aparecia na lista sem contar. Conte o
+  mesmo conjunto que a lista lê (`count(*)` de `pessoas`). *#184, A11.*
 - **Consulta que admite o que o schema de saída recusa.** Filtro por exclusão (`situacao <>
   'ENVIANDO'`) deixa passar o estado novo (`ABANDONADO`), e o `outputSchema` do usecase, que só
   conhece três situações, derruba a tela inteira com `SAIDA_INVALIDA`. Filtre pela lista positiva
@@ -188,6 +195,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
 - **Lista nova ao lado da antiga.** Mudar o menu de um papel numa cópia (`dono/navbar.ts`) deixa
   quem lê a original (`AREAS_DO_DONO` do `Navbar.tsx`) com o menu velho: a B14 do Dono ficou sem
   Leads. Procure todo uso da constante e mude a fonte. *#157.*
+- **Papel novo numa lista que quer dizer outra coisa.** Pôr o papel em `PAPEIS_INTERNOS` dá a ele
+  tudo o que lê a lista como "equipe": o `vistoPeloApp` do estoque deixava o `FINANCEIRO`, que opera
+  só o módulo dele, ver empreendimento oculto e unidade indisponível. Procure todo uso da lista e
+  decida por uso. E toda leitura que junta "o que nasceu da negociação" à mão (o recorte do
+  `historico` em `DrizzleLeiturasDasAbas`) ganha a entidade nova. *#184, estoque e histórico da B08.*
 - **Regra da URL mais frouxa que o schema.** O id lido da URL passa por `z.uuid()` na API, que recusa
   versão fora de 1–8 e variante fora de 8–b; a regex 8-4-4-4-12 da tela mandava o id e a tela ia ao
   erro. Compare com a regex do zod instalado na API, como a `EMAIL_DA_API`. *#157.*
@@ -519,6 +531,13 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
 - **Spec com config própria que a config padrão também pega.** `testDir: './e2e'` sem `testIgnore`
   roda no `test-e2e` do CI o spec que precisa de API e banco semeados. Confira com
   `playwright test --list`. *E2E do percurso.*
+- **Script que monta o container à mão.** `scripts/seed-demo-correspondente.ts` lista os registries
+  um a um: o usecase que ganha dependência de outro domínio (o `RegistrarRetorno` pedindo o
+  `FinanceiroRepository`) quebra o script, e tarde: sem o registry, o tsyringe constrói a classe
+  abstrata do token e só a primeira chamada cai (`daNegociacao is not a function`). O script nem está
+  no `include` do `tsconfig`, e o `execute` não tipa pelo schema zod: um `tipo: 'EXIGENCIA'` fora do
+  `TipoRetorno` ficou lá até o zod recusar. Quem muda o construtor ou o input de um usecase procura
+  os scripts que o chamam (`grep -rl <Usecase> scripts`). *#184.*
 
 ## Responder na PR
 

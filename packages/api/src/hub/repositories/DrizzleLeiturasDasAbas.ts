@@ -203,8 +203,9 @@ export async function visitas(recorte: RecorteDaAba, corretorId?: string): Promi
 /**
  * Os eventos da auditoria do recorte. No cliente, todo evento com o `cliente_id` dele — o mesmo
  * número da contagem do detalhe. Na negociação, os que apontam para ela ou para o que nasceu dela:
- * o interesse de origem e as visitas dele, os processos e suas simulações, as solicitações e os
- * documentos anexados sob ela. O cadastro do cliente e os outros interesses ficam de fora.
+ * o interesse de origem e as visitas dele, os processos e suas simulações, as solicitações, os
+ * documentos anexados sob ela e o financeiro (task 68). O cadastro do cliente e os outros
+ * interesses ficam de fora.
  */
 export async function historico(recorte: RecorteDaAba, corretorId?: string): Promise<HistoricoLido | null> {
 	if (!(await visivel(recorte, corretorId))) return null
@@ -222,6 +223,7 @@ export async function historico(recorte: RecorteDaAba, corretorId?: string): Pro
 						join processo_caixa p on p.id = s.processo_id where p.negociacao_id = ${recorte.negociacaoId}
 					union all select id from solicitacao where negociacao_id = ${recorte.negociacaoId}
 					union all select id from documento where negociacao_id = ${recorte.negociacaoId}
+					union all select id from financeiro where negociacao_id = ${recorte.negociacaoId}
 				)`
 	const [total] = (
 		await db.execute<{ total: number }>(

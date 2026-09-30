@@ -152,6 +152,24 @@ describe('hub · A11 equipe', () => {
 		expect((await ler({ aba: 'DESATIVADOS' })).pessoas.map(p => p.nome)).toEqual(['Outro Corretor'])
 	})
 
+	/**
+	 * Review da #184: "Todos" é a contagem da lista sem filtro. O FINANCEIRO (task 68) não tem aba
+	 * própria, mas aparece em "Todos" e tem que contar lá, como qualquer papel que venha depois.
+	 */
+	it('"Todos" conta o que a lista sem filtro mostra, FINANCEIRO incluído', async () => {
+		const id = randomUUID()
+		await semearContaDeAcesso(id)
+		await db
+			.insert(usuario)
+			.values({ id, nome: 'Fábio Financeiro', email: 'fabio@dw.com', papel: Papel.FINANCEIRO })
+		await criarConvite({ criadoPor: ADMIN_ID })
+
+		const tela = await ler()
+
+		expect(tela.pessoas.find(p => p.nome === 'Fábio Financeiro')).toMatchObject({ papel: 'FINANCEIRO' })
+		expect(tela.contagem.TODOS).toBe(tela.pessoas.length)
+	})
+
 	/** Task 59: a API nova pode subir antes da 0048, com a linha do Gerente ainda `DONO`. */
 	it('a linha que ainda diz DONO conta e aparece como Gerente, e o convite DONO também', async () => {
 		await db.execute(sql`update usuario set papel = 'DONO' where id = ${ADMIN_ID}`)
