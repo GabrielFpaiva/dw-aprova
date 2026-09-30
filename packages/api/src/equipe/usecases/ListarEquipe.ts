@@ -16,8 +16,9 @@ export const MembroDaEquipeSchema = z.object({
 	papel: z.enum(PAPEIS_INTERNOS),
 	codigoCorretor: z.string().nullable(),
 	/**
-	 * Do convite de corretor (task 64); nulos para os outros papéis e para o corretor de antes da
-	 * 0051. O CPF não sai na lista: ninguém o lê por aqui.
+	 * Do convite de corretor (task 64); nulos para o corretor de antes da 0051 e para quem não é
+	 * corretor agora. O corretor promovido guarda os dados no banco (`Usuario.trocarPapel`), mas a
+	 * lista não os mostra fora do papel. O CPF não sai na lista: ninguém o lê por aqui.
 	 */
 	creci: z.string().nullable(),
 	whatsapp: z.string().nullable(),
@@ -70,19 +71,22 @@ export class ListarEquipe extends Handler<typeof ListarEquipeInputSchema, typeof
 		return {
 			limite: input.limite,
 			offset: input.offset,
-			equipe: equipe.map(pessoa => ({
-				id: pessoa.id.value,
-				nome: pessoa.nome,
-				email: pessoa.email,
-				papel: pessoa.papel as PapelInterno,
-				codigoCorretor: pessoa.codigoCorretor?.value ?? null,
-				creci: pessoa.dadosDoCorretor?.creci ?? null,
-				whatsapp: pessoa.dadosDoCorretor?.whatsapp ?? null,
-				ativo: pessoa.ativo,
-				disponivel: pessoa.disponivel,
-				/** Zero, e não nulo: a tela mostra um número, e nulo viraria um traço a explicar. */
-				carga: carga.get(pessoa.id.value) ?? 0,
-			})),
+			equipe: equipe.map(pessoa => {
+				const dadosDoCorretor = pessoa.papel === Papel.CORRETOR ? pessoa.dadosDoCorretor : null
+				return {
+					id: pessoa.id.value,
+					nome: pessoa.nome,
+					email: pessoa.email,
+					papel: pessoa.papel as PapelInterno,
+					codigoCorretor: pessoa.codigoCorretor?.value ?? null,
+					creci: dadosDoCorretor?.creci ?? null,
+					whatsapp: dadosDoCorretor?.whatsapp ?? null,
+					ativo: pessoa.ativo,
+					disponivel: pessoa.disponivel,
+					/** Zero, e não nulo: a tela mostra um número, e nulo viraria um traço a explicar. */
+					carga: carga.get(pessoa.id.value) ?? 0,
+				}
+			}),
 		}
 	}
 }

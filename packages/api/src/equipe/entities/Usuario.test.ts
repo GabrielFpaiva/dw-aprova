@@ -110,6 +110,23 @@ describe('Usuario', () => {
 		expect(corretor.dadosDoCorretor?.equals(dados)).toBe(true)
 	})
 
+	it('trocar de papel não apaga os dados do corretor: quem volta a corretor não refaz o convite', () => {
+		const dados = new DadosDoCorretor({ creci: '12345-F', whatsapp: '83999124477', cpf: '52998224725' })
+		const corretor = Usuario.create({
+			id: ID,
+			nome: 'Fulano',
+			email: 'fulano@dwimoveisjp.com.br',
+			papel: Papel.CORRETOR,
+			dadosDoCorretor: dados,
+		})
+
+		corretor.trocarPapel(Papel.GERENTE)
+		expect(corretor.dadosDoCorretor?.equals(dados)).toBe(true)
+
+		corretor.trocarPapel(Papel.CORRETOR)
+		expect(corretor.dadosDoCorretor?.equals(dados)).toBe(true)
+	})
+
 	/** Corretor de antes da 0051 e quem vira corretor pela troca de papel ficam sem os dados. */
 	it('sem os dados, o usuário nasce e volta do banco com eles nulos', () => {
 		expect(novo(Papel.CORRETOR).dadosDoCorretor).toBeNull()

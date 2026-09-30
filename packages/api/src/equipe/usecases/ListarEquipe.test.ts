@@ -78,6 +78,30 @@ describe('ListarEquipe', () => {
 		expect(equipe[0]).not.toHaveProperty('cpf')
 	})
 
+	/**
+	 * A troca de papel não apaga os dados do convite (`Usuario.trocarPapel`): se voltar a corretor,
+	 * o CRECI continua lá. A lista é que não os mostra fora do papel, para o gerente promovido não
+	 * aparecer com CRECI como se ainda fosse corretor.
+	 */
+	it('o corretor promovido guarda os dados, mas a lista não os mostra fora do papel', async () => {
+		const promovido = Usuario.create({
+			id: randomUUID(),
+			nome: 'Pessoa a',
+			email: 'a@dwimoveisjp.com.br',
+			papel: Papel.CORRETOR,
+			dadosDoCorretor: dadosDeCorretor(),
+		})
+		promovido.trocarPapel(Papel.GERENTE)
+		await usuarios.insert(promovido)
+
+		const { equipe } = await listar.execute({}, como(Papel.GERENTE))
+
+		expect((await usuarios.findById(promovido.id.value))?.dadosDoCorretor?.creci).toBe(
+			DADOS_DE_CORRETOR.creci,
+		)
+		expect(equipe.map(p => [p.papel, p.creci, p.whatsapp])).toEqual([[Papel.GERENTE, null, null]])
+	})
+
 	it('a carga listada é a contagem real de processos abertos', async () => {
 		const correspondente = await criar(Papel.CORRESPONDENTE, 'b')
 		processos.semear('p1', correspondente.id.value)

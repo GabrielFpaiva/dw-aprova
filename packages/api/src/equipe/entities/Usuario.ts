@@ -126,7 +126,12 @@ export class Usuario extends AggregateRoot {
 		this.estaAtivo = true
 	}
 
-	/** O código não acompanha a troca: ver a nota em `create`. */
+	/**
+	 * O código não acompanha a troca: ver a nota em `create`. Os dados do corretor também ficam
+	 * como estão, nos dois sentidos: quem sai de corretor os guarda (volta a corretor sem pedir o
+	 * CRECI de novo), e quem entra não ganha nenhum (a troca não os pede). Quem lê decide pelo papel
+	 * atual se os mostra: `ListarEquipe` só os lista para o corretor.
+	 */
 	trocarPapel(papel: Papel): void {
 		this.papelAtual = papel
 	}
