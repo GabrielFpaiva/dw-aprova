@@ -78,7 +78,11 @@ export function resumoDoCredito(c: CreditoLido, comQuem = true): string {
 
 /**
  * O detalhe do card "Próximo passo" da B16 com o crédito não aprovado (review da #185): o resultado, a
- * condição e a saída, que é pela negociação. "Condicionado: Entrada de R$ 20 mil. Converse com…"
+ * condição e a saída, que é pela negociação. "Condicionado: Entrada de R$ 20 mil. Sinalize…"
+ *
+ * A saída abre pela sinalização, e não pela troca de unidade: o `TrocarUnidade` mantém a negociação,
+ * então o card continua aqui depois da troca, e mandar trocar quem acabou de trocar confunde. "Com a
+ * unidade que estiver na negociação" serve a quem trocou e a quem não trocou.
  */
 export function detalheDoCreditoNaoAprovado(resultado: string | null, condicao: string | null): string {
 	const rotulo = resultado
@@ -86,7 +90,7 @@ export function detalheDoCreditoNaoAprovado(resultado: string | null, condicao: 
 		: null
 	const desfecho = [rotulo, condicao?.trim().replace(/\.+$/, '')].filter(Boolean).join(': ')
 	const saida =
-		'Converse com o cliente: trocar de unidade, cancelar ou sinalizar a documentação para um processo novo.'
+		'Sinalize a documentação para um processo novo quando o cliente quiser seguir, com a unidade que estiver na negociação. Se ele desistir, cancele a negociação.'
 	return desfecho ? `${desfecho}. ${saida}` : saida
 }
 
