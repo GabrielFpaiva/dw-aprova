@@ -221,7 +221,7 @@ marcada como absorvida pela 63.
 | 69 | G · financeiro | [API + Hub · Etapas depois da conformidade](https://app.clickup.com/t/86e3gk484) · [spec](superpowers/specs/2026-09-30-task-69-etapas-depois-da-conformidade-design.md) | 68 (sem migration; o PDF da nota fica para depois) |
 | 70 | G · financeiro | [API + Hub · VGV e comissão](https://app.clickup.com/t/86e3gk4c7) | 68 |
 | 71 | H · acompanhamento | [API + Hub · Follow-up mensal](https://app.clickup.com/t/86e3gk4c9) | 60, 65 |
-| 72 | H · acompanhamento | [Hub · Filtros e etiquetas da fila do Gerente](https://app.clickup.com/t/86e3gk4cb) | 62, 63, 65 |
+| 72 | H · acompanhamento | [Hub · Filtros e etiquetas da fila do Gerente](https://app.clickup.com/t/86e3gk4cb) · [spec](superpowers/specs/2026-09-30-task-72-filtros-da-fila-do-gerente-design.md) | 62, 63, 65 (sem migration) |
 | 73 | H · acompanhamento | [API + Hub · Metas e desempenho dos corretores](https://app.clickup.com/t/86e3gk4ck) | 70 |
 | 74 | H · acompanhamento | [API + Hub · Fotos do empreendimento no Storage](https://app.clickup.com/t/86e3gk4ct) · [spec](superpowers/specs/2026-09-30-task-74-fotos-no-storage-design.md) | — (migration 0047: bucket público `empreendimentos`) |
 
