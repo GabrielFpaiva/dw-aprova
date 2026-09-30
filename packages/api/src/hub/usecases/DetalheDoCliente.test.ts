@@ -325,13 +325,13 @@ describe('hub · A04 cliente, jornada única', () => {
 		})
 
 		/**
-		 * Task 18: o lead do Hub não tem jornada, e o `exigirCreditoLiberado` o segura até a liberação.
-		 * A B16 diz o mesmo, em vez de oferecer "Iniciar negociação" que a API recusaria.
+		 * Task 60: o lead é a porta de entrada de todo cliente, e o `exigirCreditoLiberado` não o olha mais
+		 * (da task 18 à 60 o lead vivo esperava a liberação). A B16 diz o mesmo que a API.
 		 */
-		it('lead vivo, mesmo sem jornada, é crédito pendente; recuperado, não', async () => {
+		it('lead, vivo ou não, sem jornada bloqueada, não é crédito pendente', async () => {
 			for (const [estado, pendente] of [
-				['NOVO', true],
-				['SEM_POSSIBILIDADE', true],
+				['NOVO', false],
+				['SEM_POSSIBILIDADE', false],
 				['RECUPERADO', false],
 			] as const) {
 				const c = await criarCliente({ nome: `Lead ${estado}`, corretorId: CORRETOR_ID, origem: 'HUB' })

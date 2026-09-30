@@ -153,6 +153,22 @@ export async function criarLead(dados: Partial<typeof lead.$inferInsert> & { cli
 		.insert(lead)
 		.values({ id: randomUUID(), estado: 'NOVO', ...dados })
 		.returning()
+	return linha as typeof lead.$inferSelect & { clienteId: string }
+}
+
+/** O lead da página de captura (task 60): sem cliente, com nome e WhatsApp. */
+export async function criarLeadDaCaptura(dados: Partial<typeof lead.$inferInsert> = {}) {
+	const [linha] = await db
+		.insert(lead)
+		.values({
+			id: randomUUID(),
+			estado: 'NOVO',
+			nome: 'Pessoa da Captura',
+			telefone: `839${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`,
+			...dados,
+			clienteId: null,
+		})
+		.returning()
 	return linha as typeof lead.$inferSelect
 }
 

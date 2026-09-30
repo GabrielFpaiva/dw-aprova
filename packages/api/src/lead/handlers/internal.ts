@@ -31,22 +31,21 @@ export const rotasInternas: RouteRegistrar = rota => {
 	 */
 	rota.post('/leads/cadastro', CadastrarLeadPeloHub, {
 		status: 201,
-		erros: { CLIENTE_JA_CADASTRADO: 409, CLIENTE_FORA_DA_CARTEIRA: 409, SEM_CORRETOR_ATIVO: 409 },
+		erros: { CLIENTE_JA_CADASTRADO: 409, CLIENTE_FORA_DA_CARTEIRA: 409 },
 	})
 	rota.patch('/leads/:id/contato', RegistrarContato, {
 		erros: { ...NAO_ENCONTRADO, TRANSICAO_INVALIDA: 409, LIBERACAO_EXIGE_MOTIVO: 422 },
 	})
 	/**
-	 * `JORNADA_NAO_ENCONTRADA` é 409, e não 404: o recurso pedido — o lead — existe, e quem
-	 * chamou não errou nada. O que conflita é o estado do servidor, um cliente com lead e sem
-	 * jornada. Nada foi gravado; a chamada vale a pena de novo depois que o dado for corrigido.
+	 * `NADA_A_LIBERAR` é 409, e não 404: o recurso pedido — o lead — existe. O que conflita é o estado:
+	 * o cliente não tem jornada a destravar (review da #183), e a B02 nem oferece o botão. Nada é gravado.
 	 */
 	rota.post('/leads/:id/liberacao', LiberarContinuacao, {
 		erros: {
 			...NAO_ENCONTRADO,
 			MOTIVO_OBRIGATORIO: 422,
 			TRANSICAO_INVALIDA: 409,
-			JORNADA_NAO_ENCONTRADA: 409,
+			NADA_A_LIBERAR: 409,
 		},
 	})
 	rota.post('/leads/:id/encerramento', EncerrarSemPossibilidade, {

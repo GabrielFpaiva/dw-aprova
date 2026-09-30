@@ -52,6 +52,8 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	// o passo do app depois do CPF (task 58); o título da liberação depende dos dados (`leituraDaAcao`)
 	liberar_jornada_sem_consulta: { titulo: 'Passo do app depois do CPF', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	abrir_lead: { titulo: 'Lead aberto', tipo: 'LEAD_LIBERADO' },
+	// a página de captura (task 60): o lead antes do CPF
+	capturar_lead: { titulo: 'Lead recebido pela página de captura', tipo: 'LEAD_LIBERADO' },
 	cadastrar_lead_pelo_hub: { titulo: 'Lead cadastrado', tipo: 'LEAD_LIBERADO' },
 	registrar_contato: { titulo: 'Contato registrado', tipo: 'LEAD_LIBERADO' },
 	liberar_continuacao: { titulo: 'Lead liberado manualmente', tipo: 'LEAD_LIBERADO' },

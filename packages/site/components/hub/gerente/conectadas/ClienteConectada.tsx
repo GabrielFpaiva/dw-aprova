@@ -47,7 +47,7 @@ interface DetalheLido {
 		telefoneParaContato: string | null
 		desdeEm: Date
 		etapa: EtapaCliente
-		/** O lead espera a liberação (ou a jornada foi bloqueada antes da task 58): a negociação não abre. */
+		/** A jornada foi bloqueada pelo bureau (antes da task 58): a negociação não abre até o corretor liberar. */
 		creditoPendente: boolean
 	}
 	contagem: { interesses: number; documentos: number; visitas: number; historico: number }

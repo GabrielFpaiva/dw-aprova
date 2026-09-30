@@ -26,7 +26,8 @@ export const AbrirLeadOutputSchema = z.object({
 })
 
 /**
- * Abre o acompanhamento comercial de quem foi bloqueado na simulação.
+ * Abre o lead de um cliente que ainda não tem. Desde a task 60 todo cliente novo nasce com o lead (app,
+ * cadastro manual, "Novo lead", captura); este é o caminho manual, do Hub, para o cliente de antes.
  *
  * É o caminho manual, do Hub. O bloqueio do bureau, antes da task 58, não passava por aqui: o
  * `AplicarResultadoDeCredito` abria o lead na mesma transação que travava a jornada. Aqui fica o

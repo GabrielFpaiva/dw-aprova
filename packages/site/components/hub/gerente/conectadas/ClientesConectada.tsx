@@ -58,8 +58,8 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 	const correspondente = papel === 'CORRESPONDENTE'
 	const novaSimulacao = useNovaSimulacao()
 	/**
-	 * O Gerente cadastra cliente desde 28/09 (B14 com o menu dele): o cliente vai para o corretor com
-	 * menos clientes em atendimento.
+	 * O Gerente cadastra cliente desde 28/09 (B14 com o menu dele): o cliente entra na fila de leads, sem
+	 * corretor, até a atribuição (task 60).
 	 */
 	const navbarDoPapel = correspondente
 		? {

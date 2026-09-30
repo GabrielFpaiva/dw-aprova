@@ -47,4 +47,19 @@ describe('hub · A02 leads do Gerente', () => {
 		expect(comOrigem).toContain('data-slot="origem-do-lead"')
 		expect(comOrigem).toContain('Instagram')
 	})
+
+	/** Task 60: o lead da página de captura chega antes do CPF e não tem A04 para abrir. */
+	it('o lead sem cliente sai com o nome sem link, e a linha não leva a lugar nenhum', () => {
+		const primeiro = props.leads[0]!
+		const semCliente = renderToStaticMarkup(
+			<LeadsParaRecuperar
+				{...props}
+				leads={[
+					{ ...primeiro, id: 'captura', nome: 'Carla da Captura', href: null, cpf: '—', corretor: '—' },
+				]}
+			/>,
+		)
+		expect(semCliente).toContain('Carla da Captura')
+		expect(semCliente).not.toContain('href="/dwhub/clientes/')
+	})
 })

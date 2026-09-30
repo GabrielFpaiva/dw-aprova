@@ -351,6 +351,13 @@
       "when": 1790741100921,
       "tag": "0049_anotacao_da_negociacao",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1790746469367,
+      "tag": "0050_lead_porta_de_entrada",
+      "breakpoints": true
     }
   ]
 }

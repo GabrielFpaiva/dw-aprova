@@ -26,6 +26,9 @@ export class MockLeadRepository extends LeadRepository {
 		const lead = this.registros.get(id)
 		if (!lead) return null
 
+		if (escopo.tipo === 'TODOS') return lead
+		/** O lead da captura não tem cliente, e por isso não é de carteira nenhuma. */
+		if (!lead.clienteId) return null
 		const cliente = await this.clienteRepository.findById(lead.clienteId.value)
 		return alcanca(escopo, cliente?.corretorId?.value ?? null) ? lead : null
 	}
@@ -36,7 +39,7 @@ export class MockLeadRepository extends LeadRepository {
 
 	async findByClienteId(clienteId: string): Promise<Lead | null> {
 		for (const lead of this.registros.values()) {
-			if (lead.clienteId.value === clienteId) return lead
+			if (lead.clienteId?.value === clienteId) return lead
 		}
 		return null
 	}
@@ -56,6 +59,7 @@ export class MockLeadRepository extends LeadRepository {
 				continue
 			}
 
+			if (!lead.clienteId) continue
 			const cliente = await this.clienteRepository.findById(lead.clienteId.value)
 			if (cliente?.corretorId?.value === escopo.corretorId) noEscopo.push(lead)
 		}
@@ -69,9 +73,18 @@ export class MockLeadRepository extends LeadRepository {
 
 	/** Sem concorrência de verdade aqui: o mock só precisa respeitar o um-lead-por-cliente. */
 	async insertOrFind(lead: Lead): Promise<Lead> {
-		const existente = await this.findByClienteId(lead.clienteId.value)
+		const existente = lead.clienteId ? await this.findByClienteId(lead.clienteId.value) : null
 		if (existente) return existente
 
+		await this.save(lead)
+		return lead
+	}
+
+	/** O um-por-telefone da captura, como o índice parcial do Drizzle. */
+	async capturar(lead: Lead): Promise<Lead> {
+		for (const existente of this.registros.values()) {
+			if (!existente.clienteId && existente.telefone === lead.telefone) return existente
+		}
 		await this.save(lead)
 		return lead
 	}

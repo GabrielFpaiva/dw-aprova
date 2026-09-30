@@ -1,13 +1,20 @@
 import { sql } from 'drizzle-orm'
-import { check, index, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
+import { check, index, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
 import { cliente } from './cliente'
 import { usuario } from './usuario'
 
 /**
- * O acompanhamento comercial de um bloqueio.
+ * A porta de entrada de todo cliente, com a origem comercial gravada (task 60, decisão 4 da supertask
+ * de 29/09). Até a task 60 era só o acompanhamento comercial de um bloqueio de crédito; a linha antiga
+ * continua valendo, com a origem nula.
  *
- * `cliente_id` é unique: o bloqueio só acontece saindo de CPF_INFORMADO e a jornada não
- * volta para lá, então a mesma pessoa não é bloqueada duas vezes.
+ * Nasce no app (CPF novo), no Hub (cadastro manual e "Novo lead") e na página de captura. A da captura
+ * vem antes do CPF: `cliente_id` nulo, com `nome` e `telefone` (o WhatsApp) — o CHECK
+ * `lead_tem_contato` exige um dos dois. Os outros têm cliente, e o contato mora nele.
+ *
+ * `cliente_id` é unique: um lead por pessoa. Nulo não conflita, e para a captura a unicidade é pelo
+ * telefone (`lead_captura_telefone_unq`): a mesma pessoa que manda o formulário duas vezes não vira
+ * dois leads na fila.
  *
  * `motivo_liberacao`, `liberado_por` e `liberado_em` nasceram como o rastro da regra de
  * auditoria antes de `EventoAuditoria` existir. Continuam — a liberação também grava em
@@ -25,7 +32,6 @@ export const lead = pgTable(
 	{
 		id: uuid('id').primaryKey(),
 		clienteId: uuid('cliente_id')
-			.notNull()
 			.unique()
 			.references(() => cliente.id),
 		estado: varchar('estado', { length: 24 }).notNull(),
@@ -39,14 +45,32 @@ export const lead = pgTable(
 		 */
 		origem: varchar('origem', { length: 16 }),
 		observacao: varchar('observacao', { length: 500 }),
+		/**
+		 * O resto da origem comercial (task 60): a campanha (`utm_campaign`), o anúncio (`utm_content`), a
+		 * URL inteira com a UTM e o corretor do link ou de quem cadastrou. Gravados no nascimento e nunca
+		 * mais: redistribuir muda o responsável (`cliente.corretor_id`), não o de origem.
+		 */
+		campanha: varchar('campanha', { length: 120 }),
+		anuncio: varchar('anuncio', { length: 120 }),
+		link: varchar('link', { length: 2000 }),
+		corretorOrigemId: uuid('corretor_origem_id').references(() => usuario.id),
+		/** O contato de quem chegou pela captura, antes do CPF. Só dígitos, como `cliente.telefone`. */
+		nome: varchar('nome', { length: 120 }),
+		telefone: varchar('telefone', { length: 20 }),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},
 	table => [
 		index('lead_estado_idx').on(table.estado),
+		index('lead_corretor_origem_id_idx').on(table.corretorOrigemId),
+		uniqueIndex('lead_captura_telefone_unq').on(table.telefone).where(sql`${table.clienteId} is null`),
 		check(
 			'lead_recuperado_exige_rastro',
 			sql`${table.estado} <> 'RECUPERADO' or (${table.motivoLiberacao} is not null and ${table.liberadoPor} is not null and ${table.liberadoEm} is not null)`,
+		),
+		check(
+			'lead_tem_contato',
+			sql`${table.clienteId} is not null or (${table.nome} is not null and ${table.telefone} is not null)`,
 		),
 		check(
 			'lead_origem_valida',

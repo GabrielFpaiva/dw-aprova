@@ -64,7 +64,7 @@ describe('LeadRepository', () => {
 		const cliente = await clienteSalvo(CPF_A)
 		await leads.save(Lead.create({ clienteId: cliente.id.value }))
 
-		expect((await leads.findByClienteId(cliente.id.value))?.clienteId.value).toBe(cliente.id.value)
+		expect((await leads.findByClienteId(cliente.id.value))?.clienteId?.value).toBe(cliente.id.value)
 	})
 
 	it('preserva o rastro da liberação na ida e na volta', async () => {
@@ -113,6 +113,81 @@ describe('LeadRepository', () => {
 
 		const erro = await erroDe(db.execute(sql`update lead set origem = 'TIKTOK' where id = ${lead.id.value}`))
 		expect(JSON.stringify(erro.cause ?? erro.message)).toContain('lead_origem_valida')
+	})
+
+	it('preserva a origem comercial e o corretor de origem (task 60), sem mexer neles no save', async () => {
+		const cliente = await clienteSalvo(CPF_A, OUTRO_CORRETOR)
+		const lead = Lead.create({ clienteId: cliente.id.value, corretorOrigemId: CORRETOR_ID })
+		await leads.insertOrFind(lead)
+		lead.registrarContato(EstadoLead.CONTATO_PENDENTE)
+		await leads.save(lead)
+
+		const lido = await leads.findByClienteId(cliente.id.value)
+		expect(lido?.corretorOrigemId?.value).toBe(CORRETOR_ID)
+		expect(lido?.estado).toBe(EstadoLead.CONTATO_PENDENTE)
+	})
+
+	describe('captura (task 60): o lead antes do CPF', () => {
+		const capturado = (telefone = '83999998888') =>
+			Lead.capturar({
+				nome: 'Ana Souza',
+				telefone,
+				origem: OrigemDoLead.INSTAGRAM,
+				campanha: 'lancamento-jardins',
+				anuncio: 'video-01',
+				link: 'https://dwimoveisjp.com.br/quero?utm_source=instagram&utm_campaign=lancamento-jardins',
+				corretorOrigemId: CORRETOR_ID,
+			})
+
+		it('grava sem cliente e volta com o contato e a origem', async () => {
+			const lead = capturado()
+			expect((await leads.capturar(lead)).id.value).toBe(lead.id.value)
+
+			const lido = await leads.findByIdNoEscopo(lead.id.value)
+			expect(lido?.clienteId).toBeNull()
+			expect([lido?.nome, lido?.telefone]).toEqual(['Ana Souza', '83999998888'])
+			expect([lido?.origem, lido?.campanha, lido?.anuncio, lido?.corretorOrigemId?.value]).toEqual([
+				OrigemDoLead.INSTAGRAM,
+				'lancamento-jardins',
+				'video-01',
+				CORRETOR_ID,
+			])
+			expect(lido?.link).toContain('utm_campaign=lancamento-jardins')
+		})
+
+		it('o mesmo telefone de novo devolve o lead que já está na fila, sem duplicar', async () => {
+			const primeiro = capturado()
+			await leads.capturar(primeiro)
+
+			const segundo = await leads.capturar(capturado())
+
+			expect(segundo.id.value).toBe(primeiro.id.value)
+			expect(await leads.findMany({ tipo: 'TODOS' }, PAGINA_INTEIRA)).toHaveLength(1)
+		})
+
+		it('telefones diferentes são leads diferentes', async () => {
+			await leads.capturar(capturado('83999998888'))
+			await leads.capturar(capturado('83988887777'))
+
+			expect(await leads.findMany({ tipo: 'TODOS' }, PAGINA_INTEIRA)).toHaveLength(2)
+		})
+
+		it('só o TODOS acha o lead sem cliente: não é de carteira nenhuma', async () => {
+			const lead = capturado()
+			await leads.capturar(lead)
+
+			expect(await leads.findById(lead.id.value, { tipo: 'CARTEIRA', corretorId: CORRETOR_ID })).toBeNull()
+			expect(await leads.findMany({ tipo: 'CARTEIRA', corretorId: CORRETOR_ID }, PAGINA_INTEIRA)).toEqual([])
+			expect((await leads.findById(lead.id.value, { tipo: 'TODOS' }))?.id.value).toBe(lead.id.value)
+		})
+
+		it('o banco recusa lead sem cliente e sem contato', async () => {
+			const lead = capturado()
+			await leads.capturar(lead)
+
+			const erro = await erroDe(db.execute(sql`update lead set telefone = null where id = ${lead.id.value}`))
+			expect(JSON.stringify(erro.cause ?? erro.message)).toContain('lead_tem_contato')
+		})
 	})
 
 	it('regrava o mesmo lead sem duplicar', async () => {
@@ -269,7 +344,7 @@ describe('LeadRepository', () => {
 			const encontrados = await leads.findMany({ tipo: 'CARTEIRA', corretorId: CORRETOR_ID }, PAGINA_INTEIRA)
 
 			expect(encontrados).toHaveLength(1)
-			expect(encontrados[0]?.clienteId.value).toBe(meu.id.value)
+			expect(encontrados[0]?.clienteId?.value).toBe(meu.id.value)
 		})
 
 		it('TODOS devolve a fila inteira', async () => {

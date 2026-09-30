@@ -36,8 +36,9 @@ function filtroDaBusca(busca: string | undefined): SQL {
 	if (!texto) return sql``
 	const literal = (valor: string) => `%${valor.replace(/[\\%_]/g, c => `\\${c}`)}%`
 	const digitos = texto.replace(/\D/g, '')
+	// o lead da captura (task 60) não tem cliente: o nome é o que a pessoa deixou
 	return sql`and (
-		c.nome ilike ${literal(texto)}
+		coalesce(c.nome, l.nome) ilike ${literal(texto)}
 		${digitos.length >= 3 ? sql`or c.cpf like ${literal(digitos)}` : sql``}
 	)`
 }
@@ -45,6 +46,10 @@ function filtroDaBusca(busca: string | undefined): SQL {
 /**
  * A02 · Leads para recuperar, do Gerente (task 53). A régua da fila é a da B02 — quem já tem negociação
  * viva não está mais "para recuperar" — sem o recorte da carteira: o Gerente vê todos os corretores.
+ *
+ * Desde a task 60 a fila tem também o lead da captura, sem cliente: vem com o nome que a pessoa deixou,
+ * sem CPF e sem corretor. O cliente sem corretor (o do app sem link, o que o Gerente cadastrou) também
+ * vem sem corretor: é o que espera a atribuição (task 63).
  *
  * O corretor escolhido recorta tudo (lista, contagem, indicadores); a aba e a busca, só a lista, para as
  * abas continuarem dizendo quanto há em cada estado. "Vencendo o prazo" é o `CONTATO_PENDENTE` parado
@@ -69,7 +74,7 @@ export async function leadsDoGerente(
 
 	const { rows } = await db.execute<{
 		id: string
-		cliente_id: string
+		cliente_id: string | null
 		cliente: string | null
 		cpf: string | null
 		corretor: string | null
@@ -78,10 +83,11 @@ export async function leadsDoGerente(
 		vencendo: boolean
 		origem: string | null
 	}>(sql`
-		select l.id, l.cliente_id, c.nome as cliente, c.cpf, u.nome as corretor, l.origem,
+		select l.id, l.cliente_id, coalesce(c.nome, l.nome) as cliente, c.cpf, u.nome as corretor, l.origem,
 			l.updated_at as esperando_desde_em, l.estado, ${vencendo} as vencendo
 		from lead l
-			join cliente c on c.id = l.cliente_id
+			-- left: o lead da captura (task 60) chega antes do CPF, sem cliente
+			left join cliente c on c.id = l.cliente_id
 			left join usuario u on u.id = c.corretor_id
 		where ${naFila}
 			${filtro.estado ? sql`and l.estado = ${filtro.estado}` : sql``}
@@ -110,7 +116,7 @@ export async function leadsDoGerente(
 				count(*) filter (where l.estado = 'RECUPERADO' ${doCorretor})::int as "recuperados",
 				count(*) filter (where l.estado in ('CONTATO_REALIZADO', 'EM_AVALIACAO', 'RECUPERADO', 'SEM_POSSIBILIDADE')
 					${doCorretor})::int as "contatados"
-			from lead l join cliente c on c.id = l.cliente_id
+			from lead l left join cliente c on c.id = l.cliente_id
 		`)
 	).rows
 	const numero = (chave: string) => Number(n?.[chave] ?? 0)
@@ -147,7 +153,7 @@ export async function leadsDoGerente(
 			id: l.id,
 			clienteId: l.cliente_id,
 			cliente: l.cliente ?? 'Cliente sem nome',
-			cpf: mascararCpf(l.cpf ?? ''),
+			cpf: l.cpf ? mascararCpf(l.cpf) : null,
 			corretor: l.corretor,
 			motivoDoBloqueio: null,
 			esperandoDesdeEm: new Date(l.esperando_desde_em),

@@ -73,6 +73,9 @@ function cheio(): DadosDoTitular {
 				desde: DIA,
 				origem: 'PLANTAO_LOJA',
 				observacao: 'liga depois das 18h',
+				campanha: null,
+				anuncio: null,
+				link: null,
 			},
 		],
 		interesses: [

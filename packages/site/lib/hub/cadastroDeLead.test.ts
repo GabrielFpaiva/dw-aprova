@@ -115,13 +115,14 @@ describe('novo lead · mensagens', () => {
 	})
 })
 
-/** Decisão de 30/09: o Gerente também cadastra, e o lead vai para o corretor com menos clientes (como a B14). */
+/** Decisão de 30/09: o Gerente também cadastra; desde a task 60 o lead fica na fila dele, sem corretor. */
 describe('novo lead · pelo Gerente', () => {
 	it('CPF repetido: o Gerente vê todos os clientes, então não fala em carteira, e leva ao cliente', () => {
 		const erro = new ErroDaApi(409, 'CLIENTE_JA_CADASTRADO', { clienteId: 'c-1' })
 		expect(cpfRepetidoNoLead(erro, true)).toEqual({ mensagem: 'Esse CPF já é cliente.', clienteId: 'c-1' })
 	})
 
+	/** Só a API de antes da task 60 responde isto; a de agora cadastra sem corretor. */
 	it('sem corretor ativo, manda ativar um na Equipe', () => {
 		expect(mensagemDoCadastroDeLead(new ErroDaApi(409, 'SEM_CORRETOR_ATIVO', {}))).toBe(
 			'Não há corretor ativo para receber o lead. Ative um corretor na Equipe e tente de novo.',
@@ -130,7 +131,7 @@ describe('novo lead · pelo Gerente', () => {
 
 	it('o aviso diz para onde o lead foi, como a B14 diz do cliente', () => {
 		expect(avisoDoLeadCadastrado('Marcos Vieira', true)).toBe(
-			'Lead de Marcos Vieira cadastrado e já na carteira do corretor com menos clientes.',
+			'Lead de Marcos Vieira cadastrado e já na fila de leads, esperando um corretor.',
 		)
 	})
 })
@@ -178,7 +179,7 @@ describe('novo lead · sem a análise de crédito', () => {
 			'Lead de Marcos Vieira cadastrado. Ele está em Meus leads.',
 		)
 		expect(avisoDoLeadCadastrado('Marcos Vieira', true)).toBe(
-			'Lead de Marcos Vieira cadastrado e já na carteira do corretor com menos clientes.',
+			'Lead de Marcos Vieira cadastrado e já na fila de leads, esperando um corretor.',
 		)
 	})
 })
