@@ -1,4 +1,6 @@
 import type { EstadoCivil } from '@cliente/enums'
+import type { EtapaFinanceiro } from '@financeiro/enums'
+import type { vistaDoFinanceiro } from '@financeiro/usecases/schemas'
 import type { OrigemDoLead, TriagemDoLead } from '@lead/enums'
 import type { etapaNegociacao, etapaProcesso } from '@shared/db/drizzle/schema'
 import type {
@@ -754,6 +756,32 @@ export interface NegociacaoComFinanciamentoLida extends DetalheDaNegociacaoLido 
 	documentacaoQueFalta: string[]
 	/** As anotações da linha do tempo, da mais antiga para a mais nova; a tela as intercala nas etapas. */
 	anotacoes: AnotacaoLida[]
+	/**
+	 * O pós-conformidade (task 68), como `GET /negociacoes/:id/financeiro` o devolve; null antes da
+	 * conformidade. O painel "Financeiro" da B08 e da A06 (task 69) lê daqui.
+	 */
+	financeiro: FinanceiroLido | null
+}
+
+/** O financeiro de uma negociação, na forma da rota do módulo (`vistaDoFinanceiro`). */
+export type FinanceiroLido = ReturnType<typeof vistaDoFinanceiro>
+
+/**
+ * As abas da fila do financeiro (task 69): as cinco etapas, mais "em aberto" (todas menos a encerrada),
+ * que é a fila sem filtro.
+ */
+export type AbaDoFinanceiro = 'EM_ABERTO' | `${EtapaFinanceiro}`
+
+/**
+ * `GET /financeiros` · a fila de quem registra o financeiro (Gerente e financeiro, task 69). Sem a
+ * negociação cancelada depois da conformidade, cujo financeiro não anda.
+ */
+export interface FilaDoFinanceiroLida {
+	contagem: Record<AbaDoFinanceiro, number>
+	itens: {
+		negociacao: { id: string; clienteId: string; cliente: string; unidade: string; corretor: string }
+		financeiro: FinanceiroLido
+	}[]
 }
 
 /** Os números das abas Documentos e Visitas da B08; cada um conta o que a lista da aba mostra. */
@@ -771,9 +799,13 @@ export const ACOES_DA_NEGOCIACAO_DO_CORRETOR = ['CADASTRAR_SIMULACAO'] as const
 
 /**
  * O que a A06 do Gerente (e a D05, que embute a B08 em leitura) oferece: a análise de crédito, que é
- * dele e do correspondente (task 65, decisão 7). O resto da A06 segue só leitura.
+ * dele e do correspondente (task 65, decisão 7), e o registro da próxima etapa do financeiro, que é dele
+ * e do financeiro (task 69, quando `financeiroAnda`). O resto da A06 segue só leitura.
  */
-export const ACOES_DA_NEGOCIACAO_DO_GERENTE = ['REGISTRAR_ANALISE_DE_CREDITO'] as const
+export const ACOES_DA_NEGOCIACAO_DO_GERENTE = [
+	'REGISTRAR_ANALISE_DE_CREDITO',
+	'REGISTRAR_FINANCEIRO',
+] as const
 export type AcaoDaNegociacaoDoGerente = (typeof ACOES_DA_NEGOCIACAO_DO_GERENTE)[number]
 
 /** A A06 do Gerente: a leitura sem o telefone, mais a ação que é dele. */
@@ -885,6 +917,8 @@ export interface ProcessoDoCorrespondenteLido {
 	/** A negociação ainda ativa: encerrada, não recebe anotação (`NEGOCIACAO_ENCERRADA`). */
 	podeAnotar: boolean
 	anotacoes: AnotacaoLida[]
+	/** O financeiro que este processo abriu na conformidade (task 68); o correspondente só lê. */
+	financeiro: FinanceiroLido | null
 }
 
 /**
@@ -1232,6 +1266,8 @@ export abstract class LeiturasDoHub {
 	abstract filaDePedidosDoTitular(agora: Date, filtro: FiltroDePedidos): Promise<FilaDePedidosLida>
 	abstract titularesParaPedido(busca: string): Promise<TitularLido[]>
 	abstract detalheDoPedidoDoTitular(agora: Date, id: string): Promise<DetalheDoPedidoLido | null>
+	/** Sem `etapa`, os em aberto (task 69). */
+	abstract filaDoFinanceiro(etapa?: EtapaFinanceiro): Promise<FilaDoFinanceiroLida>
 	/** G01: nome por trecho ou dígitos do CPF (a partir de 3), `limite` por grupo, no recorte de quem busca. */
 	abstract buscaGlobal(termo: string, recorte: RecorteDaBusca, limite: number): Promise<BuscaGlobalLida>
 }

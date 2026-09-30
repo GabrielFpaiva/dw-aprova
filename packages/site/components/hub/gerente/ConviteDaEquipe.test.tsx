@@ -6,7 +6,7 @@ const vazio = { nome: '', email: '', papel: '' }
 const preenchido = { nome: 'Ana Souza', email: 'ana@dwimoveisjp.com.br', papel: 'CORRESPONDENTE' }
 
 describe('hub · D03 convidar usuário', () => {
-	it('pede nome, e-mail e os três perfis internos', () => {
+	it('pede nome, e-mail e os quatro perfis internos (o financeiro desde a task 69)', () => {
 		const html = renderToStaticMarkup(<ConvidarUsuario valores={vazio} />)
 
 		expect(html).toContain('Convidar usuário')
@@ -15,6 +15,7 @@ describe('hub · D03 convidar usuário', () => {
 		expect(html).toContain('>Corretor<')
 		expect(html).toContain('>Correspondente<')
 		expect(html).toContain('>Gerente<')
+		expect(html).toContain('>Financeiro<')
 		expect(html).not.toContain('Cliente')
 	})
 

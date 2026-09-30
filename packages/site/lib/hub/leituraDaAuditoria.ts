@@ -9,6 +9,7 @@ import { NOME_DO_DOCUMENTO } from '@/components/hub/gerente/conectadas/documento
 import { MOTIVO_DE_RECUSA } from '@/components/hub/gerente/rotulosDoPedido'
 import type { TipoEventoAuditoria } from '@/components/hub/ListaDeEventos'
 import { ehPapelConhecido, papelLegivel } from '@/lib/papeis'
+import { ETAPA_DO_FINANCEIRO, type EtapaDoFinanceiro } from './financeiro'
 import { dinheiro } from './formatar'
 import { rotuloDaTriagem } from './triagem'
 
@@ -288,18 +289,12 @@ function rotuloDoValor(entidade: string, valor: string): string {
 	if (entidade === 'processo_caixa' && valor in ETAPA_BANCARIA)
 		return ETAPA_BANCARIA[valor as EtapaBancaria].rotulo
 	if (entidade === 'negociacao') return etapaDaNegociacao(valor) ?? legivel(valor)
-	if (entidade === 'financeiro') return ETAPA_DO_FINANCEIRO[valor] ?? legivel(valor)
+	if (entidade === 'financeiro')
+		return Object.hasOwn(ETAPA_DO_FINANCEIRO, valor)
+			? ETAPA_DO_FINANCEIRO[valor as EtapaDoFinanceiro].rotulo
+			: legivel(valor)
 	if (entidade === 'usuario' && ehPapelConhecido(valor)) return papelLegivel(valor)
 	return legivel(valor)
-}
-
-/** As etapas do financeiro (`EtapaFinanceiro`, na API; task 68), como a tela as nomeia. */
-const ETAPA_DO_FINANCEIRO: Record<string, string> = {
-	AGUARDANDO_PREFEITURA: 'Aguardando a prefeitura',
-	PREFEITURA_PAGOU: 'Prefeitura pagou',
-	NOTA_EMITIDA: 'Nota emitida',
-	PAGAMENTO_EFETUADO: 'Pagamento efetuado',
-	ENCERRADO: 'Encerrado',
 }
 
 /** A forma do pagamento (`FormaDePagamento`, na API), no fim da linha: "por transferência". */

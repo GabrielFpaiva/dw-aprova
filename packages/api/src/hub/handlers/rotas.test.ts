@@ -44,6 +44,8 @@ describe('rotas de leitura do Hub', () => {
 			`/hub/correspondente/documentos/${randomUUID()}`,
 			'/hub/correspondente/disponibilidade',
 			'/hub/busca?q=ana',
+			'/financeiros',
+			'/financeiros?etapa=NOTA_EMITIDA',
 		]
 
 		for (const caminho of rotas) {

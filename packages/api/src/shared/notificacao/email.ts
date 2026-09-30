@@ -42,6 +42,9 @@ export function caminhoNoHub(alvo: AlvoDaNotificacao, gravado: Papel | 'DONO'): 
 			if (papel === Papel.CORRESPONDENTE) return `/dwhub/documentos/${alvo.entidadeId}`
 			if (papel === Papel.CORRETOR && alvo.clienteId) return `/dwhub/clientes/${alvo.clienteId}/documentos`
 			return '/dwhub'
+		case 'financeiro':
+			// A fila de quem registra (task 69); corretor e correspondente leem o painel pela negociação.
+			return papel === Papel.GERENTE || papel === Papel.FINANCEIRO ? '/dwhub/financeiro' : '/dwhub'
 		default:
 			return '/dwhub'
 	}

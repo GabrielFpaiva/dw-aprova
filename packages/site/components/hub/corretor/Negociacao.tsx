@@ -15,6 +15,7 @@ import {
 import { AnimatePresence } from 'motion/react'
 import type { ReactNode } from 'react'
 import type { EstadoDoBotao } from '@/lib/hub/acoesDaNegociacao'
+import type { FinanceiroLido } from '@/lib/hub/financeiro'
 import { listaPorExtenso } from '@/lib/hub/formatar'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
@@ -25,6 +26,7 @@ import { EntraAoTrocar } from '../EntraAoTrocar'
 import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
 import { ListaDados } from '../ListaDados'
 import { Painel } from '../Painel'
+import { PainelDoFinanceiro } from '../PainelDoFinanceiro'
 import { Selo, type TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
 import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
@@ -41,6 +43,11 @@ export interface NegociacaoDoCorretorProps {
 	passos: PassoLinhaDoTempo[]
 	/** O que o correspondente registrou; null enquanto não há processo aberto. */
 	financiamento: { rotulo: string; valor: string }[] | null
+	/**
+	 * O pós-conformidade (task 69), abaixo do financiamento; sem ele (antes da conformidade, ou a API de
+	 * antes), nada. O corretor lê; a `acao` é do Gerente na D05, quando a API a oferece.
+	 */
+	financeiro?: { lido: FinanceiroLido; acao?: { rotulo: string; aoClicar: () => void } } | null
 	/** O painel do financiamento sem processo vivo e sem sinalização (`textoSemProcesso`). */
 	semProcesso?: string
 	/** A pendência aberta com o corretor; null quando não há. */
@@ -310,6 +317,12 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 					sinalizacao
 				)}
 			</Painel>
+			{props.financeiro ? (
+				<PainelDoFinanceiro
+					financeiro={props.financeiro.lido}
+					acao={props.somenteLeitura ? props.financeiro.acao : undefined}
+				/>
+			) : null}
 			{props.inconformidade ? (
 				<Painel titulo="Não está em conformidade" subtitulo={props.inconformidade.subtitulo}>
 					<div className="dwhub-pendencia">

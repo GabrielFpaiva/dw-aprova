@@ -43,3 +43,11 @@ describe('hub · G04 com a análise de crédito (task 65)', () => {
 		expect(ALERTAS.CONSULTA_DE_CREDITO.detalhe).toContain('análise de crédito')
 	})
 })
+
+describe('hub · G04 com o financeiro (task 69)', () => {
+	/** Review da #190: a conformidade que abre o financeiro avisa também quem o registra, pelo mesmo tipo. */
+	it('a "Conformidade" diz que avisa quem registra o financeiro', () => {
+		expect(ALERTAS.RETORNO_DA_CAIXA.titulo).toBe('Conformidade')
+		expect(ALERTAS.RETORNO_DA_CAIXA.detalhe).toContain('para quem registra o financeiro')
+	})
+})
