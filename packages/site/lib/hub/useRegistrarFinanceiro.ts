@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { chamarApi } from './api'
 import {
 	type CampoDoRegistro,
@@ -8,6 +8,7 @@ import {
 	encerraORegistro,
 	mensagemDoErroDoFinanceiro,
 	type PassoDoFinanceiro,
+	REGISTRADA_POR_OUTRO,
 	REGISTRADO,
 	type RegistroDigitado,
 	registroVazio,
@@ -33,6 +34,9 @@ export interface RegistroAberto {
  *   negociação foi cancelada, o registro saiu do alcance) relê a tela e fecha o diálogo; o erro fica
  *   sobre a tela (`erroForaDoDialogo`), que já não oferece o que foi recusado.
  * - Gravado, uma falha da releitura não vira "Tente de novo", que registraria a etapa seguinte.
+ * - A releitura viva da tela (intervalo, foco) que tira a etapa do alcance com o diálogo aberto fecha
+ *   o diálogo e diz por quê (`saiuDaTela`), como o terminal; durante o próprio registro, não: quem
+ *   tirou a etapa foi ele, e o aviso verde é o que vale.
  */
 export function useRegistrarFinanceiro(recarregar: () => Promise<unknown>) {
 	const acao = useAcao(mensagemDoErroDoFinanceiro)
@@ -40,11 +44,15 @@ export function useRegistrarFinanceiro(recarregar: () => Promise<unknown>) {
 	const [digitado, setDigitado] = useState<RegistroDigitado>(() => registroVazio())
 	const [erroNoCampo, setErroNoCampo] = useState<{ campo: CampoDoRegistro; texto: string } | undefined>()
 	const [aviso, setAviso] = useState<string | null>(null)
+	const [registradaPorOutro, setRegistradaPorOutro] = useState<string | undefined>()
+	/** Quantos registros estão em curso: o duplo clique chama `salvar` duas vezes, e só um grava. */
+	const registrando = useRef(0)
 
 	const abrir = useCallback(
 		(registro: RegistroAberto) => {
 			acao.limparErro()
 			setAviso(null)
+			setRegistradaPorOutro(undefined)
 			setErroNoCampo(undefined)
 			setDigitado(registroVazio())
 			setAberto(registro)
@@ -55,6 +63,14 @@ export function useRegistrarFinanceiro(recarregar: () => Promise<unknown>) {
 	const fechar = useCallback(() => {
 		acao.limparErro()
 		setAberto(null)
+	}, [acao.limparErro])
+
+	/** A releitura viva tirou a etapa aberta da tela: outra pessoa (ou outra aba) a registrou. */
+	const saiuDaTela = useCallback(() => {
+		if (registrando.current > 0) return
+		acao.limparErro()
+		setAberto(null)
+		setRegistradaPorOutro(REGISTRADA_POR_OUTRO)
 	}, [acao.limparErro])
 
 	function mudar(campo: CampoDoRegistro, valor: string) {
@@ -72,6 +88,7 @@ export function useRegistrarFinanceiro(recarregar: () => Promise<unknown>) {
 		}
 		const { negociacaoId, passo } = aberto
 		let terminal = false
+		registrando.current++
 		const gravou = await acao.executar(`financeiro:${passo}`, async () => {
 			try {
 				await chamarApi(`/negociacoes/${negociacaoId}/financeiro/${passo}`, {
@@ -87,6 +104,7 @@ export function useRegistrarFinanceiro(recarregar: () => Promise<unknown>) {
 		})
 		if (gravou || terminal) setAberto(null)
 		if (gravou) setAviso(REGISTRADO[passo])
+		registrando.current--
 		return gravou
 	}
 
@@ -98,12 +116,13 @@ export function useRegistrarFinanceiro(recarregar: () => Promise<unknown>) {
 		/** O erro da API enquanto o diálogo está aberto. */
 		erro: aberto ? acao.erro : undefined,
 		/** O erro terminal, depois de o diálogo fechar. */
-		erroForaDoDialogo: aberto ? undefined : acao.erro,
+		erroForaDoDialogo: aberto ? undefined : (acao.erro ?? registradaPorOutro),
 		/** O aviso verde do último registro. */
 		aviso,
 		limparAviso: () => setAviso(null),
 		abrir,
 		fechar,
+		saiuDaTela,
 		mudar,
 		salvar,
 	}

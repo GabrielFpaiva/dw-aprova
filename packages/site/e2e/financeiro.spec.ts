@@ -265,6 +265,8 @@ test.describe('Etapas depois da conformidade (task 69)', () => {
 		await expect(
 			page.getByRole('status').filter({ hasText: 'Pagamento da prefeitura registrado.' }),
 		).toBeVisible()
+		// a releitura do próprio registro também tira a etapa da tela, mas não é "outra pessoa"
+		await expect(page.getByText('Outra pessoa registrou esta etapa.')).toHaveCount(0)
 		// relida: a venda andou, e oferece o passo seguinte
 		await expect(linha(page, 'Ana Paula Santos')).toContainText('Prefeitura pagou')
 		await expect(
@@ -319,6 +321,34 @@ test.describe('Etapas depois da conformidade (task 69)', () => {
 		await expect(
 			linha(page, 'Ana Paula Santos').getByRole('button', { name: 'Registrar pagamento da prefeitura' }),
 		).toHaveCount(0)
+	})
+
+	/** Review da #190: a releitura viva tirava a etapa da tela com o diálogo aberto, e ele sumia calado. */
+	test('outra pessoa registrou com o diálogo aberto: a releitura fecha o diálogo e diz por quê', async ({
+		page,
+	}) => {
+		await page.clock.install()
+		const api = await entrar(page, FINANCEIRO)
+		await linha(page, 'Ana Paula Santos')
+			.getByRole('button', { name: 'Registrar pagamento da prefeitura' })
+			.click()
+		const dialogo = dialogoDe(page, 'Registrar pagamento da prefeitura')
+		await expect(dialogo).toBeVisible()
+
+		// o Gerente registrou em outra tela; a fila relê sozinha na volta seguinte
+		const venda = api.vendas.find(v => v.negociacaoId === NEGOCIACAO) as Venda
+		venda.etapa = 'PREFEITURA_PAGOU'
+		venda.prefeituraPagouEm = '2026-09-21'
+		const antes = api.leiturasDaFila
+		await page.clock.runFor(31_000)
+
+		await expect.poll(() => api.leiturasDaFila).toBeGreaterThan(antes)
+		await expect(dialogo).toBeHidden()
+		await expect(
+			page.getByRole('alert').filter({ hasText: 'Outra pessoa registrou esta etapa.' }),
+		).toBeVisible()
+		await expect(linha(page, 'Ana Paula Santos')).toContainText('Prefeitura pagou')
+		expect(api.posts).toHaveLength(0)
 	})
 
 	test('as abas vão à API, e os encerrados não oferecem nada', async ({ page }) => {

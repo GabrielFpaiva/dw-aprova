@@ -1,7 +1,7 @@
 'use client'
 
 import { AnimatePresence } from 'motion/react'
-import { useCallback } from 'react'
+import { useCallback, useEffect } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
@@ -55,6 +55,20 @@ export function FilaDoFinanceiroConectada({ iniciais, papel }: { iniciais: strin
 	)
 	const recarregar = useCallback(() => leitura.recarregar(), [leitura.recarregar])
 	const registro = useRegistrarFinanceiro(recarregar)
+	const aberto = registro.aberto
+	const itens = leitura.estado === 'pronta' ? leitura.dados.itens : null
+	/** O diálogo aberto some se a releitura tirou a venda da fila ou a etapa andou (outra aba, outra pessoa). */
+	const aindaNaFila =
+		aberto !== null &&
+		(itens?.some(
+			i => i.negociacao.id === aberto.negociacaoId && proximoPasso(i.financeiro.etapa) === aberto.passo,
+		) ??
+			false)
+	const { saiuDaTela } = registro
+	// e diz por quê; o próprio registro, que também tira a etapa, o hook ignora
+	useEffect(() => {
+		if (aberto !== null && itens !== null && !aindaNaFila) saiuDaTela()
+	}, [aberto, itens, aindaNaFila, saiuDaTela])
 	const doGerente = papel === 'GERENTE'
 	const navbar = doGerente
 		? { areas: AREAS_DO_GERENTE }
@@ -68,18 +82,10 @@ export function FilaDoFinanceiroConectada({ iniciais, papel }: { iniciais: strin
 			/>
 		)
 
-	const { contagem, itens } = leitura.dados
+	const { contagem } = leitura.dados
 	const agora = new Date()
 	// a lista velha à vista, com a nova a caminho, não age (revisar-pr, "lista velha com ação ligada")
 	const podeAgir = !leitura.recarregando
-	/** O diálogo aberto some se a releitura tirou a venda da fila ou a etapa andou (outra aba, outra pessoa). */
-	const aberto = registro.aberto
-	const aindaNaFila =
-		aberto !== null &&
-		itens.some(
-			i => i.negociacao.id === aberto.negociacaoId && proximoPasso(i.financeiro.etapa) === aberto.passo,
-		)
-
 	return (
 		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<FilaDoFinanceiro
@@ -88,8 +94,8 @@ export function FilaDoFinanceiroConectada({ iniciais, papel }: { iniciais: strin
 				contagem={contagem}
 				abaAtiva={aba}
 				aoTrocarAba={nova => trocar({ etapa: nova === 'EM_ABERTO' ? null : nova })}
-				deFora={Math.max(0, (contagem[aba] ?? 0) - itens.length)}
-				vendas={itens.map(({ negociacao: n, financeiro: f }) => {
+				deFora={Math.max(0, (contagem[aba] ?? 0) - leitura.dados.itens.length)}
+				vendas={leitura.dados.itens.map(({ negociacao: n, financeiro: f }) => {
 					const passo = proximoPasso(f.etapa)
 					return {
 						id: n.id,

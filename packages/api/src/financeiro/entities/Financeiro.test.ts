@@ -153,6 +153,16 @@ describe('Financeiro', () => {
 		).toBe('FINANCEIRO_INVALIDO')
 	})
 
+	/** O limite é de caracteres, como o `varchar(60)` e o site (`[...numero]`), não de unidades UTF-16. */
+	it('conta o número da nota em caracteres: 60 emojis cabem, 61 não', () => {
+		const financeiro = ate(E.PREFEITURA_PAGOU)
+		financeiro.registrarNota({ ...nota, numero: '🧾'.repeat(60) }, DEPOIS)
+		expect(financeiro.toProps().notaNumero).toBe('🧾'.repeat(60))
+		expect(
+			erro(() => ate(E.PREFEITURA_PAGOU).registrarNota({ ...nota, numero: '🧾'.repeat(61) }, DEPOIS)),
+		).toBe('FINANCEIRO_INVALIDO')
+	})
+
 	it('recusa forma de pagamento fora da lista', () => {
 		expect(
 			erro(() =>

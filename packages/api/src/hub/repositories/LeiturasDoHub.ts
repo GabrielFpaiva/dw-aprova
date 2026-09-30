@@ -1242,8 +1242,8 @@ export abstract class LeiturasDoHub {
 	abstract filaDePedidosDoTitular(agora: Date, filtro: FiltroDePedidos): Promise<FilaDePedidosLida>
 	abstract titularesParaPedido(busca: string): Promise<TitularLido[]>
 	abstract detalheDoPedidoDoTitular(agora: Date, id: string): Promise<DetalheDoPedidoLido | null>
-	/** G01: nome por trecho ou dígitos do CPF (a partir de 3), `limite` por grupo, no recorte de quem busca. */
 	/** Sem `etapa`, os em aberto (task 69). */
 	abstract filaDoFinanceiro(etapa?: EtapaFinanceiro): Promise<FilaDoFinanceiroLida>
+	/** G01: nome por trecho ou dígitos do CPF (a partir de 3), `limite` por grupo, no recorte de quem busca. */
 	abstract buscaGlobal(termo: string, recorte: RecorteDaBusca, limite: number): Promise<BuscaGlobalLida>
 }

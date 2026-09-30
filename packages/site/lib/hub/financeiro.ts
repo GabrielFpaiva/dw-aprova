@@ -239,3 +239,9 @@ export const REGISTRADO: Record<PassoDoFinanceiro, string> = {
 	pagamento: 'Pagamento registrado.',
 	encerramento: 'Financeiro encerrado.',
 }
+
+/**
+ * O diálogo aberto cuja etapa a releitura viva tirou da tela: outra pessoa (ou outra aba) registrou
+ * antes. Sai sobre a tela, como o erro terminal (`erroForaDoDialogo`).
+ */
+export const REGISTRADA_POR_OUTRO = 'Outra pessoa registrou esta etapa.'

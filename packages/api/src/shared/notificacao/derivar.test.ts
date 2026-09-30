@@ -405,6 +405,28 @@ describe('notificação · derivada do evento de auditoria', () => {
 			)
 		})
 
+		/**
+		 * Corretor inativo e nenhum financeiro ativo: os dois avisos caem nos Gerentes, e quem recebe os
+		 * dois fica com o do financeiro — o que leva à fila, onde está o trabalho dele (review da #190).
+		 */
+		it('corretor inativo e sem financeiro ativo: os Gerentes recebem o aviso do financeiro', async () => {
+			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRETOR_ID))
+			const processo = await semearProcesso()
+			const financeiroId = randomUUID()
+			await gravar(
+				'registrar_retorno',
+				'processo_caixa',
+				processo,
+				{ tipoRetorno: 'CONFORMIDADE', abrePendencia: false, etapa: 'CONFORME', financeiroId },
+				correspondente,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.titulo, l.entidade, l.entidadeId])).toEqual([
+				[ADMIN_ID, 'Venda pronta para o financeiro', 'financeiro', financeiroId],
+			])
+		})
+
 		it('a conformidade que não abriu financeiro (a negociação já tinha) não avisa de novo', async () => {
 			await criarCorrespondente({ papel: 'FINANCEIRO' })
 			const processo = await semearProcesso()

@@ -4,7 +4,7 @@ import { Id } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import { EtapaFinanceiro as E, FormaDePagamento, ORDEM_DO_FINANCEIRO } from '../enums'
 
-/** O número da nota como a prefeitura o imprime; o mesmo limite do `CHECK` da tabela. */
+/** O número da nota como a prefeitura o imprime; o limite do `varchar(60)` da coluna, contado em caracteres (code points), como o Postgres e o site contam. */
 export const NUMERO_DA_NOTA = { maximo: 60 } as const
 
 /**
@@ -161,7 +161,8 @@ export class Financeiro extends AggregateRoot {
 	registrarNota(nota: NotaEmitida, agora: Date = new Date()): void {
 		this.exigirProxima(E.NOTA_EMITIDA)
 		const numero = nota.numero.trim()
-		if (!numero || numero.length > NUMERO_DA_NOTA.maximo) invalido('número da nota vazio ou longo demais')
+		if (!numero || [...numero].length > NUMERO_DA_NOTA.maximo)
+			invalido('número da nota vazio ou longo demais')
 		const emitidaEm = dataPassada('emitidaEm', nota.emitidaEm, agora)
 		const valor = dinheiro('valor', nota.valor)
 		Object.assign(this.props, { notaNumero: numero, notaEmitidaEm: emitidaEm, notaValor: valor })

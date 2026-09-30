@@ -239,10 +239,10 @@ const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
 	 * A conformidade que abriu o financeiro (task 68) avisa quem o registra (task 69): o financeiro; sem
 	 * nenhum ativo, os Gerentes, que também registram. O tipo é o mesmo ("Conformidade" na G04): um tipo
 	 * novo pediria migration de enum para dizer que a venda ficou conforme. O alvo é o financeiro, e o
-	 * e-mail leva à fila (`caminhoNoHub`).
+	 * e-mail leva à fila (`caminhoNoHub`). Vem antes do aviso do corretor: com o corretor inativo e sem
+	 * financeiro ativo, os dois caem nos Gerentes, e a derivação fica com o primeiro — o que leva à fila.
 	 */
 	return [
-		doCorretor,
 		{
 			tipo: 'RETORNO_DA_CAIXA',
 			titulo: 'Venda pronta para o financeiro',
@@ -250,6 +250,7 @@ const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
 			destinatarios: await financeirosOuGerentes(tx),
 			alvo: { entidade: 'financeiro', entidadeId: financeiroId },
 		},
+		doCorretor,
 	]
 }
 
