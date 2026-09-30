@@ -422,6 +422,10 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   o papel. *Task 22, `BuscaGlobal`.*
 - **Navbar sem papel.** Estado de carregando ou de erro antes do perfil chegar não desenha a
   navbar: sem papel, ela cai no menu do administrador. *Varredura de 28/09, `ExigePapel`.*
+- **Navbar do esqueleto diferente da tela pronta.** A tela conectada monta uma navbar própria para
+  o `EstadoDaTela` (carregando e erro). Quem muda a área ativa ou a ação da tela pronta muda essa
+  também, ou o menu pisca na área errada enquanto lê e fica errado se a leitura falha. *#172,
+  `DisponibilidadeConectada`.*
 
 ### 7. Auditoria e documento
 

@@ -320,7 +320,8 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 		await cabecalho.getByRole('button', { name: 'Avançar etapa' }).click()
 
 		await expect(cabecalho).toContainText('Em análise')
-		await expect(cabecalho.getByRole('button', { name: 'Avançar etapa' })).toBeDisabled()
+		// sem botão bloqueado (task 55): em análise, o avançar some
+		await expect(cabecalho.getByRole('button', { name: 'Avançar etapa' })).toHaveCount(0)
 		await expect(
 			correspondente
 				.getByRole('region', { name: 'O que fazer agora' })
@@ -339,8 +340,9 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 
 		await expect(correspondente.getByRole('radio', { name: 'Em conformidade', exact: true })).toBeChecked()
 		await expect(correspondente.getByRole('textbox', { name: 'Protocolo' })).toHaveValue(PROTOCOLO)
-		// dois "Registrar conformidade": o da navbar e o do formulário
-		await correspondente.getByRole('button', { name: 'Registrar conformidade' }).last().click()
+		// um "Registrar conformidade" só, o do formulário (a navbar o repetia até a task 55)
+		await expect(correspondente.getByRole('button', { name: 'Registrar conformidade' })).toHaveCount(1)
+		await correspondente.getByRole('button', { name: 'Registrar conformidade' }).click()
 
 		await expect(correspondente).toHaveURL(new RegExp(`^${processoUrl}`))
 		await expect(correspondente.getByRole('banner')).toContainText('Em conformidade')

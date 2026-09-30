@@ -58,8 +58,8 @@ export function Disponibilidade(props: DisponibilidadeProps) {
 	return (
 		<TelaHub
 			navbar={{
-				// O pen destaca "Visão geral": a disponibilidade não é área do menu, e mora debaixo da visão geral.
-				ativa: 'visao-geral',
+				// Área do menu desde a task 55; o pen ainda destaca "Visão geral" (a 36 leva a mudança a ele).
+				ativa: 'disponibilidade',
 				areas: AREAS_DO_CORRESPONDENTE,
 				iniciais: props.iniciais,
 				perfilHref: props.perfilHref,

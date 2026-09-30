@@ -206,6 +206,34 @@ test('a escrita relê a tela uma vez, e o interruptor da C06 não volta ao valor
  * Anexo B, item 57: no F5 tudo ia em fila (sessão, perfil, o mínimo da splash e só então a leitura
  * da tela). A tela monta debaixo da splash assim que o perfil chega, e a leitura dela sai junto.
  */
+test('a C06 destaca "Disponibilidade" no menu também quando a leitura falha (task 55)', async ({ page }) => {
+	await page.route(`${API}/equipe/me`, route =>
+		json(route, { id: 'r1', nome: 'Rafael Costa', papel: 'CORRESPONDENTE' }),
+	)
+	await page.route(`${API}/hub/correspondente/visao-geral`, route =>
+		json(route, {
+			total: 0,
+			indicadores: {
+				esperamVoce: { simular: 0, enviar: 0 },
+				emAnalise: { total: 0, maisAntigoDesdeEm: null },
+				pendencias: { total: 0, paradasHaMaisDe3Dias: 0 },
+			},
+			processos: [],
+		}),
+	)
+	await page.route(`${API}/hub/correspondente/disponibilidade`, route =>
+		json(route, { error: 'ERRO_INESPERADO' }, 500),
+	)
+
+	await entrar(page)
+	await expect(page).toHaveURL(/\/dwhub$/)
+	await page.goto('/dwhub/disponibilidade')
+	await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeVisible()
+	await expect(
+		page.getByRole('navigation', { name: 'Hub' }).getByRole('link', { name: 'Disponibilidade' }),
+	).toHaveAttribute('aria-current', 'page')
+})
+
 test('no F5, a leitura da tela sai logo depois do perfil, sem esperar a splash', async ({ page }) => {
 	let perfilEm = 0
 	let telaEm = 0

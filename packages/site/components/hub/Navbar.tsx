@@ -12,13 +12,21 @@ import { BuscaGlobal, type BuscaGlobalProps } from './BuscaGlobal'
 import { type ItemDoMenuDePerfil, MenuDePerfil } from './MenuDePerfil'
 
 /** As áreas do menu do Hub, na ordem do C · Navbar (b001Qn). */
-export type AreaHub = 'visao-geral' | 'leads' | 'clientes' | 'financiamentos' | 'equipe' | 'imoveis'
+export type AreaHub =
+	| 'visao-geral'
+	| 'leads'
+	| 'clientes'
+	| 'financiamentos'
+	| 'disponibilidade'
+	| 'equipe'
+	| 'imoveis'
 
 const MENU: { area: AreaHub; rotulo: string; href: string }[] = [
 	{ area: 'visao-geral', rotulo: 'Visão geral', href: '/dwhub' },
 	{ area: 'leads', rotulo: 'Leads', href: '/dwhub/leads' },
 	{ area: 'clientes', rotulo: 'Clientes', href: '/dwhub/clientes' },
 	{ area: 'financiamentos', rotulo: 'Financiamentos', href: '/dwhub/financiamentos' },
+	{ area: 'disponibilidade', rotulo: 'Disponibilidade', href: '/dwhub/disponibilidade' },
 	{ area: 'equipe', rotulo: 'Equipe', href: '/dwhub/equipe' },
 	{ area: 'imoveis', rotulo: 'Imóveis', href: '/dwhub/imoveis' },
 ]
@@ -33,8 +41,17 @@ const AREAS_DO_ADMIN: AreaHub[] = ['visao-geral', 'leads', 'clientes', 'financia
  */
 export const AREAS_DO_DONO: AreaHub[] = ['visao-geral', 'leads', 'clientes', 'equipe', 'imoveis']
 
-/** O correspondente só vê a própria fila: Visão geral, Clientes e Financiamentos (C01–C07). */
-export const AREAS_DO_CORRESPONDENTE: AreaHub[] = ['visao-geral', 'clientes', 'financiamentos']
+/**
+ * O correspondente só vê a própria fila: Visão geral, Clientes e Financiamentos (C01–C07), mais a
+ * Disponibilidade (C06), que entrou no menu na reunião de 29/09 (noite, task 55). O atalho no menu
+ * do avatar continua.
+ */
+export const AREAS_DO_CORRESPONDENTE: AreaHub[] = [
+	'visao-geral',
+	'clientes',
+	'financiamentos',
+	'disponibilidade',
+]
 
 /**
  * O corretor vê tudo menos Financiamentos — o pen desliga esse item nas treze telas dele

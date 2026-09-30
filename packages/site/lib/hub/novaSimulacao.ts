@@ -1,5 +1,5 @@
 /**
- * O "Nova simulação" do verde da navbar do correspondente (C01, A03, A07). A simulação é sempre de um
+ * O "Nova simulação" do verde da navbar do correspondente (A03, A07; a C01 perdeu o dela na task 55). A simulação é sempre de um
  * processo, então o botão abre um diálogo que escolhe o processo e leva à C04 dele.
  */
 
