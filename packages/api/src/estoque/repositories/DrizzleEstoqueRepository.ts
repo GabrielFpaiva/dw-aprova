@@ -107,8 +107,12 @@ export class DrizzleUnidadeRepository extends UnidadeRepository {
 		const [r] = await (tx ?? db).select().from(unidade).where(eq(unidade.id, id)).limit(1)
 		return r ? toUnidade(r) : null
 	}
+	/**
+	 * `FOR NO KEY UPDATE`, e não `FOR UPDATE`: serializa com o UPDATE do `EditarUnidade` sem barrar os
+	 * INSERTs cujo FK aponta a unidade (histórico, visita, interesse), que tomam KEY SHARE (review da #188).
+	 */
 	async findByIdTravada(id: string, tx: Transaction): Promise<Unidade | null> {
-		const [r] = await tx.select().from(unidade).where(eq(unidade.id, id)).limit(1).for('update')
+		const [r] = await tx.select().from(unidade).where(eq(unidade.id, id)).limit(1).for('no key update')
 		return r ? toUnidade(r) : null
 	}
 	async findAVenda(id: string, tx?: Transaction): Promise<Unidade | null> {

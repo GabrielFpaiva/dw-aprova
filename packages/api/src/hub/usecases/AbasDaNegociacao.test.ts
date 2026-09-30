@@ -154,7 +154,6 @@ describe('hub · B08 abas da negociação: visitas e histórico, recortados na n
 			])
 		})
 
-		/** Review da #184: o financeiro nasce da negociação (task 68), e os eventos dele são dela. */
 		/**
 		 * Review da #188 (Codex): o evento do contrato guarda a comissão (task 70), que só o Gerente vê. O
 		 * histórico do corretor (B08 e B16) sai sem ela; o do Gerente e a A12, com ela.
@@ -193,6 +192,7 @@ describe('hub · B08 abas da negociação: visitas e histórico, recortados na n
 			expect(doContrato(trilha.eventos)).toEqual(comComissao)
 		})
 
+		/** Review da #184: o financeiro nasce da negociação (task 68), e os eventos dele são dela. */
 		it('os eventos do financeiro da negociação entram', async () => {
 			const { ana, n } = await semearAna()
 			const processo = await criarProcesso({ negociacaoId: n.id, abertoPor: CORRESPONDENTE_ID })
