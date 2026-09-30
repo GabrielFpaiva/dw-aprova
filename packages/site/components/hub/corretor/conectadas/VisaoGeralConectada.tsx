@@ -20,6 +20,7 @@ type TipoDaFila =
 	| 'VISITA_AMANHA'
 	| 'VISITA_A_CONFIRMAR'
 	| 'CLIENTE_NOVO'
+	| 'FOLLOW_UP'
 
 /** O que `GET /hub/corretor/visao-geral` devolve (VisaoGeralCorretorOutputSchema, na API). */
 interface VisaoGeralLida {
@@ -46,6 +47,16 @@ const SELO: Record<TipoDaFila, { tom: TomSelo; rotulo: string }> = {
 	VISITA_AMANHA: { tom: 'info', rotulo: 'Visita agendada' },
 	VISITA_A_CONFIRMAR: { tom: 'warn', rotulo: 'Confirmar visita' },
 	CLIENTE_NOVO: { tom: 'info', rotulo: 'Cliente novo' },
+	/** O follow-up mensal que venceu (task 71): fora do pen, no tom do contato pendente. */
+	FOLLOW_UP: { tom: 'warn', rotulo: 'Follow-up' },
+}
+
+/**
+ * O selo do item; um tipo que o site ainda não conhece (a API subiu com um novo antes da Vercel) é um
+ * selo neutro, em vez de derrubar a B01 inteira no `undefined.tom`.
+ */
+export function seloDaFila(tipo: string): { tom: TomSelo; rotulo: string } {
+	return SELO[tipo as TipoDaFila] ?? { tom: 'neutro', rotulo: 'Pendência' }
 }
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
@@ -126,7 +137,7 @@ export function VisaoGeralCorretorConectada({ iniciais, nome }: { iniciais: stri
 						item.tipo === 'VISITA_AMANHA'
 							? diaRelativo(item.desdeEm, agora)
 							: esperaDesde(item.desdeEm, agora),
-					selo: SELO[item.tipo],
+					selo: seloDaFila(item.tipo),
 					href: item.href,
 				}))}
 			/>

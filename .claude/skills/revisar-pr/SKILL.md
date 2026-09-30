@@ -99,6 +99,16 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   usuário e devolvia as triagens (UPDATE no lead): deadlock. Quem grava o FK lê o usuário com
   `findByIdCompartilhado` antes do lead, na ordem da saída. *#187, `TriarLead` × `DesativarUsuario`
   e `EditarPermissoes`.*
+- **O inventário de "quem trava o cliente" esquece o helper.** A spec listava os caminhos que travam o
+  cliente (`DeclararRenda`, `AbrirLead`, `CorrigirDados`) e concluía que nenhum travava negociação
+  depois — mas o `exigirCreditoLiberado`, chamado por `IniciarNegociacao` e `AbrirNegociacaoDireta`,
+  trava o cliente `FOR UPDATE` e então espera o índice único da negociação viva e a unidade. O
+  cancelamento pela parcela segurava essas duas e só no fim, pelo FK do `INSERT` do follow-up, pedia
+  KEY SHARE no cliente: deadlock. Ao inventariar travas de uma linha, procure por `travar(`,
+  `.for(` e `ForUpdate` também nos helpers compostos, não só nos usecases; e quem vai gravar FK para
+  uma linha que outros travam primeiro toma a trava dela (`FOR KEY SHARE`) no começo. Prove com
+  corrida: um lado num portão depois das próprias travas, o outro numa transação de fora que trava
+  a mãe e esbarra no que o primeiro segura. *#191, `CancelarNegociacao` × `exigirCreditoLiberado`.*
 - **Escrita que a lista não mostra mais.** Toda lista tem uma régua (a fila do Gerente: não encerrado,
   sem negociação viva); a escrita que vem de uma linha dela (delegar a triagem) confere a mesma régua
   com a linha travada, ou a tela velha grava num registro que já saiu da lista — e o que ela grava

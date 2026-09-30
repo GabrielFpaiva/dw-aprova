@@ -268,6 +268,8 @@ const LEITURAS_VIVAS: readonly RegExp[] = [
 	/^\/financeiros(\?.*)?$/,
 	// a triagem que o Gerente delega ao correspondente (task 62) aparece na C01 dele sem F5
 	/^\/hub\/correspondente\/triagens$/,
+	// o follow-up mensal (task 71): o Gerente e o corretor de origem registram no mesmo cliente
+	/^\/follow-ups$/,
 ]
 
 export function releSozinha(chave: string | null): boolean {

@@ -24,6 +24,7 @@ import {
 	hora,
 	juntar,
 	listarCampos,
+	motivoDoFollowUp,
 	rotuloDocumento,
 	rotuloSolicitacao,
 	tituloDoRetorno,
@@ -553,6 +554,29 @@ const clienteSemContato: Regra = async (evento, _autor, tx) => {
 	}
 }
 
+/**
+ * O follow-up mensal que venceu (task 71), pela rotina das 8 h (autor `SISTEMA`). Vai ao corretor que o
+ * aviso decidiu e gravou (`corretorId`, a regra da decisão 4); sem ele, ou inativo, aos Gerentes. Leva à
+ * lista de follow-ups (`follow_up` em `caminhoNoHub`), onde se registra o contato — não ao cliente, que o
+ * corretor de origem pode não ter na carteira.
+ */
+const followUpDoDia: Regra = async (evento, _autor, tx) => {
+	const { proximoContatoEm, motivo, corretorId, atrasado } = evento.dados as {
+		proximoContatoEm: string
+		motivo: string
+		corretorId: string | null
+		atrasado: boolean
+	}
+	return {
+		tipo: 'FOLLOW_UP',
+		titulo: atrasado
+			? `Follow-up atrasado desde ${diaEMes(new Date(`${proximoContatoEm}T12:00:00-03:00`))}`
+			: 'Follow-up de hoje',
+		descricao: `${await nomeDoCliente(evento.clienteId, tx)} · ${motivoDoFollowUp(motivo)} · fale com o cliente`,
+		destinatarios: await responsavelOuGerentes(corretorId, tx),
+	}
+}
+
 export interface AvisadoDaCorrecao {
 	id: string
 	papel: PapelInterno
@@ -696,6 +720,7 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	sinalizar_documentacao_anexada: processoAtribuido,
 	sinalizar_processo_parado: processoParado,
 	sinalizar_cliente_sem_contato: clienteSemContato,
+	avisar_follow_up_do_dia: followUpDoDia,
 	aplicar_resultado_de_credito: resultadoDeCredito,
 	enviar_lead: leadEnviado,
 }

@@ -22,6 +22,7 @@ const ItemDaFilaSchema = z.object({
 		'VISITA_AMANHA',
 		'VISITA_A_CONFIRMAR',
 		'CLIENTE_NOVO',
+		'FOLLOW_UP',
 	]),
 	clienteId: z.string(),
 	cliente: z.string(),

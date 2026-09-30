@@ -390,4 +390,78 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 			),
 		).toBe('Correspondente → Corretor · 1 triagem voltou ao Gerente')
 	})
+
+	/** Task 71: o follow-up mensal, com o motivo pelo rótulo (não o enum cru) e o dia civil. */
+	it('o follow-up se lê pelo desfecho, pelo dia e pelo motivo com rótulo', () => {
+		expect(leituraDaAcao('registrar_contato_do_follow_up').titulo).toBe('Contato do follow-up registrado')
+		expect(leituraDaAcao('avisar_follow_up_do_dia').titulo).toBe('Follow-up do dia avisado')
+		expect(
+			alvoDoEvento(
+				evento(
+					'registrar_contato_do_follow_up',
+					{ desfecho: 'PROXIMO', proximoContatoEm: '2026-11-29', contatos: 1 },
+					'Ana',
+					'follow_up',
+				),
+			),
+		).toBe('Ana · próximo contato em 29/11/2026')
+		expect(
+			alvoDoEvento(
+				evento(
+					'registrar_contato_do_follow_up',
+					{ desfecho: 'SEM_INTERESSE', proximoContatoEm: null, contatos: 2 },
+					null,
+					'follow_up',
+				),
+			),
+		).toBe('encerrado · sem interesse')
+		expect(
+			alvoDoEvento(
+				evento(
+					'avisar_follow_up_do_dia',
+					{ proximoContatoEm: '2026-10-30', motivo: 'CREDITO_RECUSADO', corretorId: null, atrasado: true },
+					'Ana',
+					'follow_up',
+				),
+			),
+		).toBe('Ana · crédito recusado · atrasado desde 30/10/2026')
+		expect(
+			alvoDoEvento(
+				evento(
+					'cancelar_negociacao',
+					{
+						de: 'INICIADA',
+						para: 'CANCELADA',
+						motivo: 'parcela alta',
+						processoId: null,
+						followUpId: 'f',
+						followUpNovo: true,
+					},
+					null,
+					'negociacao',
+				),
+			),
+		).toContain('follow-up em 30 dias')
+		expect(
+			alvoDoEvento(
+				evento(
+					'registrar_analise_de_credito',
+					{ etapa: 'CREDITO_NAO_APROVADO', resultado: 'RECUSADO', followUpId: 'f', followUpNovo: false },
+					null,
+					'processo_caixa',
+				),
+			),
+		).toContain('o follow-up que já havia continua')
+		// o motivo que o site ainda não conhece sai legível
+		expect(
+			alvoDoEvento(
+				evento(
+					'avisar_follow_up_do_dia',
+					{ proximoContatoEm: '2026-10-30', motivo: 'MOTIVO_NOVO', corretorId: null, atrasado: false },
+					null,
+					'follow_up',
+				),
+			),
+		).toBe('motivo novo · contato de 30/10/2026')
+	})
 })

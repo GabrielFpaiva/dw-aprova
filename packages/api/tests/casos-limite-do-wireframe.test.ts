@@ -11,6 +11,7 @@ import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
 import { UnidadeRepository } from '@estoque/repositories'
 import { ETAPAS_ENCERRADAS_PROCESSO, EtapaProcesso } from '@financiamento/enums'
 import { INSTANCE_REGISTRY as FINANCIAMENTO_REGISTRY } from '@financiamento/registry'
+import { INSTANCE_REGISTRY as FOLLOWUP_REGISTRY } from '@followup/registry'
 import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY as HUB_REGISTRY } from '@hub/registry'
 import {
@@ -127,6 +128,7 @@ describe('casos-limite que o wireframe expôs', () => {
 				ESTOQUE_REGISTRY,
 				EQUIPE_REGISTRY,
 				FINANCIAMENTO_REGISTRY,
+				FOLLOWUP_REGISTRY,
 				SOLICITACAO_REGISTRY,
 				CONCESSOES_DE_ACESSO_REGISTRY,
 				CONDUCAO_REGISTRY,
