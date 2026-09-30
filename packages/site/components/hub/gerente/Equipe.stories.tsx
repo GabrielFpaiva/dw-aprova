@@ -101,16 +101,25 @@ export const ConfirmarDesativacaoRecusada: StoryObj<typeof Equipe> = {
 	},
 }
 
+/**
+ * O convite de corretor pede CRECI, WhatsApp e CPF (task 64). O pen da D03.3 e da D03.4 ainda não
+ * desenha os três campos: as duas stories medidas ficam com eles a mais até o desenho chegar (task 36).
+ */
+const CONVITE_DE_CORRETOR = {
+	nome: 'Ana Souza',
+	email: 'ana.souza@dwimoveisjp.com.br',
+	papel: 'CORRETOR',
+	creci: 'CRECI-PB 12345-F',
+	whatsapp: '(83) 9 9912-4477',
+	cpf: '529.982.247-25',
+}
+
 /** D03.3 (62 do mapa): "Convidar usuário" da navbar. */
 export const Convidar: StoryObj<typeof Equipe> = {
 	parameters: { fidelity: { pen: 'bMO7v', kind: 'screens' } },
 	args: {
 		...args,
-		sobreposicao: (
-			<ConvidarUsuario
-				valores={{ nome: 'Ana Souza', email: 'ana.souza@dwimoveisjp.com.br', papel: 'CORRETOR' }}
-			/>
-		),
+		sobreposicao: <ConvidarUsuario valores={CONVITE_DE_CORRETOR} />,
 	},
 }
 
@@ -121,10 +130,18 @@ export const ConviteRecusado: StoryObj<typeof Equipe> = {
 		...args,
 		sobreposicao: (
 			<ConvidarUsuario
-				valores={{ nome: 'Ana Souza', email: 'ana.souza@dwimoveisjp.com.br', papel: 'CORRETOR' }}
+				valores={CONVITE_DE_CORRETOR}
 				erro='Este e-mail já tem convite esperando. Use "Reenviar convite" na linha dele.'
 			/>
 		),
+	},
+}
+
+/** Task 64, sem desenho no pen: o CPF digitado não confere, e o convite não sai. */
+export const ConviteDeCorretorComCpfInvalido: StoryObj<typeof Equipe> = {
+	args: {
+		...args,
+		sobreposicao: <ConvidarUsuario valores={{ ...CONVITE_DE_CORRETOR, cpf: '529.982.247-26' }} />,
 	},
 }
 
