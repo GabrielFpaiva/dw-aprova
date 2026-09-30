@@ -97,6 +97,40 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		)
 	})
 
+	/** Task 70: o contrato grava a venda, e a G05 ganha o percentual da comissão, que é texto e não dia. */
+	it('o contrato diz o VGV e a comissão; a G05 diz o percentual antes e depois', () => {
+		const contrato = (dados: Record<string, unknown>) =>
+			alvoDoEvento(
+				evento(
+					'avancar_etapa',
+					{ de: 'FINANCIAMENTO_EM_ANDAMENTO', para: 'CONTRATO_ASSINADO', ...dados },
+					null,
+					'negociacao',
+				),
+			)
+		expect(contrato({ vgv: '335000.00', comissaoPercentual: '5.50', comissao: '18425.00' })).toBe(
+			'Financiamento em andamento → Contrato assinado · VGV R$ 335.000 · comissão R$ 18.425 (5,5%)',
+		)
+		expect(contrato({ vgv: '335000.00', comissaoPercentual: null, comissao: null })).toBe(
+			'Financiamento em andamento → Contrato assinado · VGV R$ 335.000 · sem comissão',
+		)
+		// o histórico do corretor chega sem os campos da comissão (review da #188): nem valor, nem "sem comissão"
+		expect(contrato({ vgv: '335000.00' })).toBe(
+			'Financiamento em andamento → Contrato assinado · VGV R$ 335.000',
+		)
+		const regras = (antes: Record<string, unknown>, depois: Record<string, unknown>) =>
+			alvoDoEvento(evento('editar_regras_operacionais', { antes, depois }, null, 'regra_operacional'))
+		expect(regras({ comissaoPercentual: null }, { comissaoPercentual: '5.50' })).toBe(
+			'comissão sobre o VGV sem percentual → 5,5%',
+		)
+		expect(
+			regras(
+				{ comissaoPercentual: '5.50', processoParadoDias: 10 },
+				{ comissaoPercentual: null, processoParadoDias: 12 },
+			),
+		).toBe('comissão sobre o VGV 5,5% → sem percentual, processo parado 10 → 12 dias')
+	})
+
 	/**
 	 * Review das telas do Gerente: a saída do correspondente passou a levar os processos (item 43), e a
 	 * A12 dizia "carteira para Rodrigo" — o correspondente não tem carteira. E a edição de unidade
@@ -355,5 +389,79 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 				),
 			),
 		).toBe('Correspondente → Corretor · 1 triagem voltou ao Gerente')
+	})
+
+	/** Task 71: o follow-up mensal, com o motivo pelo rótulo (não o enum cru) e o dia civil. */
+	it('o follow-up se lê pelo desfecho, pelo dia e pelo motivo com rótulo', () => {
+		expect(leituraDaAcao('registrar_contato_do_follow_up').titulo).toBe('Contato do follow-up registrado')
+		expect(leituraDaAcao('avisar_follow_up_do_dia').titulo).toBe('Follow-up do dia avisado')
+		expect(
+			alvoDoEvento(
+				evento(
+					'registrar_contato_do_follow_up',
+					{ desfecho: 'PROXIMO', proximoContatoEm: '2026-11-29', contatos: 1 },
+					'Ana',
+					'follow_up',
+				),
+			),
+		).toBe('Ana · próximo contato em 29/11/2026')
+		expect(
+			alvoDoEvento(
+				evento(
+					'registrar_contato_do_follow_up',
+					{ desfecho: 'SEM_INTERESSE', proximoContatoEm: null, contatos: 2 },
+					null,
+					'follow_up',
+				),
+			),
+		).toBe('encerrado · sem interesse')
+		expect(
+			alvoDoEvento(
+				evento(
+					'avisar_follow_up_do_dia',
+					{ proximoContatoEm: '2026-10-30', motivo: 'CREDITO_RECUSADO', corretorId: null, atrasado: true },
+					'Ana',
+					'follow_up',
+				),
+			),
+		).toBe('Ana · crédito recusado · atrasado desde 30/10/2026')
+		expect(
+			alvoDoEvento(
+				evento(
+					'cancelar_negociacao',
+					{
+						de: 'INICIADA',
+						para: 'CANCELADA',
+						motivo: 'parcela alta',
+						processoId: null,
+						followUpId: 'f',
+						followUpNovo: true,
+					},
+					null,
+					'negociacao',
+				),
+			),
+		).toContain('follow-up em 30 dias')
+		expect(
+			alvoDoEvento(
+				evento(
+					'registrar_analise_de_credito',
+					{ etapa: 'CREDITO_NAO_APROVADO', resultado: 'RECUSADO', followUpId: 'f', followUpNovo: false },
+					null,
+					'processo_caixa',
+				),
+			),
+		).toContain('o follow-up que já havia continua')
+		// o motivo que o site ainda não conhece sai legível
+		expect(
+			alvoDoEvento(
+				evento(
+					'avisar_follow_up_do_dia',
+					{ proximoContatoEm: '2026-10-30', motivo: 'MOTIVO_NOVO', corretorId: null, atrasado: false },
+					null,
+					'follow_up',
+				),
+			),
+		).toBe('motivo novo · contato de 30/10/2026')
 	})
 })

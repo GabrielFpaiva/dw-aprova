@@ -135,7 +135,12 @@ describe('solicitacao · usecases', () => {
 	const avancarNegociacao = async (vezes: number) => {
 		const negociacao = await negociacoes.findById(negociacaoId)
 		if (!negociacao) throw new Error('negociação não encontrada no teste')
-		for (let i = 0; i < vezes; i++) negociacao.avancar(30)
+		for (let i = 0; i < vezes; i++) {
+			// o contrato sai da assinatura, com o VGV (task 70)
+			if (negociacao.etapa === EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
+				negociacao.assinarContrato({ vgv: '180000.00', comissaoPercentual: null, em: new Date() })
+			else negociacao.avancar(30)
+		}
 		await negociacoes.save(negociacao)
 	}
 

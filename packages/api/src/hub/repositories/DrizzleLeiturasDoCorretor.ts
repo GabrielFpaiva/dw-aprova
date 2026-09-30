@@ -4,11 +4,14 @@ import { TipoDocumento } from '@documento/enums'
 import { devolucoesEmAberto, exigencias } from '@documento/objects'
 import { financeiroAnda } from '@financeiro/objects/anda'
 import { etapaAceitaSimulacao } from '@financiamento/entities'
+import { MotivoDoFollowUp } from '@followup/enums'
+import { diaNoNegocio } from '@followup/objects'
+import { DONO_DO_FOLLOW_UP, RETOMADO } from '@followup/repositories'
 import { mascararCpf } from '@hub/objects'
 import { limiteDeArquivoVigenteMb, prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
-import { rotuloDocumento } from '@shared/notificacao/textos'
+import { motivoDoFollowUp, rotuloDocumento } from '@shared/notificacao/textos'
 import { type SQL, sql } from 'drizzle-orm'
 import { CREDITO_DA_LINHA, CREDITO_DO_PROCESSO, CTE_DO_PROCESSO_QUE_CONTA } from './creditoNaCarteira'
 import { creditoDoProcesso, simulacoesDoProcesso } from './DrizzleLeiturasDoCorrespondente'
@@ -164,6 +167,21 @@ const LEAD_QUE_A_B02_RESOLVE = sql`(
 	or (l.estado in ('CONTATO_REALIZADO', 'EM_AVALIACAO') and ${JORNADA_BLOQUEADA_DO_LEAD})
 )`
 
+/** O motivo do follow-up de alias `f`, como a lista e o aviso o escrevem (`motivoDoFollowUp`). */
+const MOTIVO_DO_FOLLOW_UP = sql.raw(
+	`case f.motivo::text ${Object.values(MotivoDoFollowUp)
+		.map(motivo => `when '${motivo}' then '${motivoDoFollowUp(motivo).replaceAll("'", "''")}'`)
+		.join(' ')} else 'follow-up' end`,
+)
+
+/**
+ * O follow-up vivo do cliente de alias `c` (task 71): ativo e não retomado. É ele que diz quando voltar
+ * a falar com o cliente, então o cliente não é "cliente novo" enquanto espera.
+ */
+const FOLLOW_UP_VIVO_DO_CLIENTE = sql`exists (
+	select 1 from follow_up f where f.cliente_id = c.id and f.estado = 'ATIVO' and not ${RETOMADO}
+)`
+
 /**
  * A fila do dia: tudo que espera uma ação do corretor, numa lista só.
  *
@@ -172,6 +190,7 @@ const LEAD_QUE_A_B02_RESOLVE = sql`(
  */
 async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoCorretor[]> {
 	const limiteDaVisita = new Date(agora.getTime() + JANELA_DA_VISITA_MS)
+	const hoje = diaNoNegocio(agora)
 	const abertas = await devolucoesEmAbertoDe(
 		sql`select cliente_id from negociacao where corretor_id = ${corretorId}`,
 	)
@@ -253,6 +272,18 @@ async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoC
 			and not exists (select 1 from visita v where v.interesse_id = i.id and v.estado = 'AGENDADA')
 
 		union all
+		-- O follow-up mensal que venceu (task 71), do corretor pela regra da decisão 4 — o de origem, que
+		-- pode não ter o cliente na carteira. Leva à lista de follow-ups, onde se registra o contato. Desde
+		-- o dia do contato, meia-noite em Fortaleza.
+		select 'FOLLOW_UP', c.id, c.nome,
+			'Follow-up · ' || ${MOTIVO_DO_FOLLOW_UP} || ' · fale com o cliente',
+			f.proximo_contato_em::timestamp at time zone 'America/Fortaleza',
+			'/dwhub/follow-ups'
+		from follow_up f join cliente c on c.id = f.cliente_id
+		where f.estado = 'ATIVO' and f.proximo_contato_em <= ${hoje}::date and not ${RETOMADO}
+			and ${DONO_DO_FOLLOW_UP} = ${corretorId}::uuid
+
+		union all
 		-- Cliente da carteira que ainda não tem nada em andamento: o próximo passo é do corretor
 		-- (registrar o interesse ou abrir a negociação). Teste de 28/09. Desde a task 60 todo cliente do
 		-- app e do Hub nasce com lead, e é por aqui que ele aparece, em qualquer estado do lead (review e
@@ -271,6 +302,8 @@ async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoC
 				select 1 from negociacao n where n.cliente_id = c.id and n.etapa not in (${ENCERRADAS})
 			)
 			and not exists (select 1 from lead l where l.cliente_id = c.id and ${LEAD_QUE_A_B02_RESOLVE})
+			-- o cliente em follow-up espera a data dele (o item de cima), e não o contato de cliente novo
+			and not ${FOLLOW_UP_VIVO_DO_CLIENTE}
 
 		order by desde_em asc
 	`)

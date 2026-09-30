@@ -240,6 +240,36 @@ describe('negociacao · usecases', () => {
 		expect(vista.correspondenteId).toBe(CORRESPONDENTE)
 	})
 
+	/** Review da #188: depois do contrato, o app mostra o VGV congelado, e não o preço de hoje da unidade. */
+	it('o app lê o valor da venda depois do contrato, mesmo com o preço da unidade mudado', async () => {
+		await levarAoFinanciamento()
+		await new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
+			negociacaoId,
+			EtapaNegociacao.CONTRATO_ASSINADO,
+			correspondente,
+		)
+		const u = (await unidades.findById(unidadeId))!
+		await unidades.updateMetadata(
+			Unidade.restore({
+				id: u.id.value,
+				empreendimentoId: u.empreendimentoId.value,
+				bloco: u.bloco,
+				numero: u.numero,
+				andar: u.andar,
+				planta: u.planta,
+				quartos: u.quartos,
+				metragem: u.metragem,
+				valor: '199000.00',
+				estado: u.estado,
+				motivoBloqueio: u.motivoBloqueio,
+			}),
+		)
+
+		const vista = await new ObterMinhaNegociacao(negociacoes, unidades).execute({}, { clienteId: CLIENTE })
+
+		expect(vista).toMatchObject({ etapa: EtapaNegociacao.CONTRATO_ASSINADO, valor: '180000.00' })
+	})
+
 	it('o app lê a do próprio cliente, sem o correspondente', async () => {
 		const vista = await new ObterMinhaNegociacao(negociacoes, unidades).execute({}, { clienteId: CLIENTE })
 

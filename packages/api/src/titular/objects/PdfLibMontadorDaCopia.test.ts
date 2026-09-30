@@ -17,6 +17,7 @@ const SECOES = [
 	'Negociações',
 	'Consultas de crédito',
 	'Financiamento',
+	'Follow-up mensal',
 	'Documentos',
 	'Quem acessou os documentos',
 	'Registro de ações',
@@ -46,6 +47,7 @@ function vazio(): DadosDoTitular {
 		visitas: [],
 		negociacoes: [],
 		financiamento: [],
+		followUps: [],
 		consultasDeCredito: [],
 		documentos: [],
 		acessosAosDocumentos: [],
@@ -141,6 +143,38 @@ function cheio(): DadosDoTitular {
 						resolvidoPor: 'Rodrigo',
 					},
 				],
+			},
+		],
+		followUps: [
+			{
+				motivo: 'CREDITO_CONDICIONADO',
+				estado: 'ATIVO',
+				proximoContatoEm: '2026-10-10',
+				contatos: 0,
+				desde: DIA,
+				encerradoEm: null,
+				encerramento: null,
+				retomado: false,
+			},
+			{
+				motivo: 'MOTIVO_NOVO',
+				estado: 'ENCERRADO',
+				proximoContatoEm: '2026-09-01',
+				contatos: 2,
+				desde: DIA,
+				encerradoEm: DIA,
+				encerramento: 'SEM_INTERESSE',
+				retomado: false,
+			},
+			{
+				motivo: 'DESISTENCIA_PELA_PARCELA',
+				estado: 'ATIVO',
+				proximoContatoEm: '2026-10-15',
+				contatos: 0,
+				desde: DIA,
+				encerradoEm: null,
+				encerramento: null,
+				retomado: true,
 			},
 		],
 		documentos: [
@@ -259,6 +293,15 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 		expect(corrido).toContain('Renda mensal declarada: R$ 4.800,00')
 		// O estado civil declarado (task 57), com o rótulo da A14.
 		expect(corrido).toContain('Estado civil: União estável')
+		// O follow-up mensal (task 71): o motivo por extenso (o desconhecido, legível), o próximo contato
+		// como dia civil e o encerramento.
+		expect(corrido).toContain('Por crédito condicionado')
+		expect(corrido).toContain('Próximo contato: 10/10/2026')
+		expect(corrido).toContain('Por motivo novo')
+		expect(corrido).toContain('sem interesse')
+		// O ativo retomado (o titular voltou a negociar) acabou, sem próximo contato (review da #191).
+		expect(corrido).toContain('Encerrado: voltou a negociar')
+		expect(corrido).not.toContain('Próximo contato: 15/10/2026')
 		// O FGTS é documento do cliente, não valor da simulação (Gabriel, 23/09).
 		expect(corrido).not.toContain('FGTS de')
 		expect(texto.some(t => t.startsWith('Fora desta cópia'))).toBe(true)

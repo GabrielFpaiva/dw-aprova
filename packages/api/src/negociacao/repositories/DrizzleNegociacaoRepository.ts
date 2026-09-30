@@ -23,6 +23,15 @@ const toEntity = (row: Row): Negociacao =>
 		encerradaEm: row.encerradaEm,
 		acessoCorretorAte: row.acessoCorretorAte,
 		motivoEncerramento: row.motivoEncerramento,
+		venda:
+			row.vgv !== null && row.contratoAssinadoEm !== null
+				? {
+						vgv: row.vgv,
+						contratoAssinadoEm: row.contratoAssinadoEm,
+						comissaoPercentual: row.comissaoPercentual,
+						comissao: row.comissao,
+					}
+				: null,
 	})
 
 /**
@@ -127,6 +136,10 @@ export class DrizzleNegociacaoRepository extends NegociacaoRepository {
 			encerradaEm: entity.encerradaEm,
 			acessoCorretorAte: entity.acessoCorretorAte,
 			motivoEncerramento: entity.motivoEncerramento,
+			contratoAssinadoEm: entity.venda?.contratoAssinadoEm ?? null,
+			vgv: entity.venda?.vgv ?? null,
+			comissaoPercentual: entity.venda?.comissaoPercentual ?? null,
+			comissao: entity.venda?.comissao ?? null,
 			updatedAt: new Date(),
 		}
 

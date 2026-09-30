@@ -1,3 +1,4 @@
+import { RETOMADO } from '@followup/repositories'
 import { db } from '@shared/db/drizzle'
 import { sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
@@ -60,6 +61,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			aparelhos,
 			pedidos,
 			respostas,
+			followUps,
 		] = await Promise.all([
 			// A renda saiu da jornada (spec 2026-09-28-documentos-em-duas-levas): vai no cadastro.
 			linhas(sql`select estado, documentos_enviados, created_at from jornada
@@ -121,6 +123,10 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			linhas(sql`select e.pedido_id, e.texto, e.em from evento_pedido_titular e
 				join pedido_titular p on p.id = e.pedido_id
 				where p.cliente_id = ${clienteId} and e.tipo in ('RESPONDIDO', 'RECUSADO') order by e.em, e.ordem`),
+			// o retomado pela mesma regra da lista e da rotina (`RETOMADO`, review da #191)
+			linhas(sql`select f.motivo, f.estado, f.proximo_contato_em::text as proximo_contato_em, f.contatos,
+					f.criado_em, f.encerrado_em, f.encerramento, ${RETOMADO} as retomado
+				from follow_up f where f.cliente_id = ${clienteId} order by f.criado_em, f.id`),
 		])
 
 		return {
@@ -182,6 +188,16 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				anotacoes: anotacoes
 					.filter(a => a.negociacao_id === n.id)
 					.map(a => ({ texto: String(a.texto), autor: String(a.autor), em: data(a.em) })),
+			})),
+			followUps: followUps.map(f => ({
+				motivo: String(f.motivo),
+				estado: String(f.estado),
+				proximoContatoEm: String(f.proximo_contato_em),
+				contatos: Number(f.contatos),
+				desde: data(f.criado_em),
+				encerradoEm: dataOuNulo(f.encerrado_em),
+				encerramento: texto(f.encerramento),
+				retomado: f.retomado === true,
 			})),
 			financiamento: processos.map(p => ({
 				etapa: String(p.etapa),

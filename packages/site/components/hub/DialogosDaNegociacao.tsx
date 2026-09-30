@@ -12,6 +12,7 @@ import {
 import type { ReactNode } from 'react'
 import { AreaDeTexto } from './AreaDeTexto'
 import { Botao } from './Botao'
+import { CampoDeConfirmacao } from './CampoDeConfirmacao'
 import { CampoDeEscolha } from './CampoDeEscolha'
 import { CartaoDoDialogo, FundoDoDialogo } from './Dialogo'
 
@@ -181,8 +182,18 @@ export function TrocarUnidade(props: TrocarUnidadeProps) {
 	)
 }
 
-/** B08.2 · Cancelar negociação (wJ9yy). */
-export function CancelarNegociacao(props: ComMotivo) {
+export interface CancelarNegociacaoProps extends ComMotivo {
+	/** A desistência foi pelo valor da parcela: o cliente entra no follow-up mensal (task 71). */
+	pelaParcela?: boolean
+	/**
+	 * Sem ela, a marca não aparece: o pen (wJ9yy) não a desenha, e a story da régua fica igual a ele. As
+	 * telas conectadas (B08 e A06) a passam.
+	 */
+	aoMarcarPelaParcela?: (marcado: boolean) => void
+}
+
+/** B08.2 · Cancelar negociação (wJ9yy), com a marca da desistência pela parcela (task 71, fora do pen). */
+export function CancelarNegociacao(props: CancelarNegociacaoProps) {
 	return (
 		<Casca
 			topo={251}
@@ -208,7 +219,18 @@ export function CancelarNegociacao(props: ComMotivo) {
 			aoMudarMotivo={props.aoMudarMotivo}
 			aoVoltar={props.aoVoltar}
 			aoConfirmar={props.aoConfirmar}
-		/>
+		>
+			{props.aoMarcarPelaParcela ? (
+				<CampoDeConfirmacao
+					rotulo="Desistiu pelo valor da parcela: volto a falar com o cliente em 30 dias (follow-up mensal)"
+					marcado={props.pelaParcela ?? false}
+					// sem `disabled` com o envio em voo (tiraria o foco do diálogo): a troca só não vale
+					aoMarcar={marcado => {
+						if (!props.enviando) props.aoMarcarPelaParcela?.(marcado)
+					}}
+				/>
+			) : null}
+		</Casca>
 	)
 }
 

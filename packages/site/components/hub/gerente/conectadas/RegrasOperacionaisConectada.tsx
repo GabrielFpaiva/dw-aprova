@@ -2,9 +2,10 @@
 
 import { useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { formularioDepoisDoConflito, textoDoPercentual } from '@/lib/hub/conflitoDasRegras'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { mensagemDaFalhaAoSalvarRegras } from '@/lib/hub/falhaAoSalvarRegras'
-import { dataHora } from '@/lib/hub/formatar'
+import { dataHora, percentualDigitado } from '@/lib/hub/formatar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { type CampoDoPrazo, RegrasOperacionais, type RegrasOperacionaisProps } from '../RegrasOperacionais'
 
@@ -14,6 +15,8 @@ interface RegrasLidas {
 	/** O tamanho máximo por arquivo, em MB, e o teto técnico dele (o Storage de produção). */
 	limiteDeArquivoMb: number
 	tetoDeArquivoMb: number
+	/** O percentual da comissão ("5.50"; nulo sem percentual). A API de antes da task 70 não o manda. */
+	comissaoPercentual?: string | null
 	fixos: RegrasOperacionaisProps['fixos']
 	distribuicao: RegrasOperacionaisProps['distribuicao']
 	atualizadaEm: Date | null
@@ -55,6 +58,14 @@ function errosDe(
 	return erros
 }
 
+/** O que o campo diz: `null` vazio (sem percentual), o decimal da API, ou `undefined` se não vale. */
+function percentualDoCampo(texto: string): string | null | undefined {
+	if (texto.trim() === '') return null
+	return percentualDigitado(texto) ?? undefined
+}
+
+const ERRO_DO_PERCENTUAL = 'Use de 0,01 a 100%, com até duas casas.'
+
 const alteradoPor = (lidas: RegrasLidas) =>
 	lidas.atualizadaEm && lidas.atualizadaPor
 		? `Alterado por ${lidas.atualizadaPor} em ${dataHora(lidas.atualizadaEm)}`
@@ -65,6 +76,9 @@ export function RegrasOperacionaisConectada({ iniciais }: { iniciais: string }) 
 	const leitura = useLeitura<RegrasLidas>('/regras-operacionais')
 	const [lidas, setLidas] = useState<RegrasLidas>()
 	const [valores, setValores] = useState<Record<CampoDoPrazo, string>>()
+	/** O percentual da comissão como a pessoa digita (task 70), à parte: é texto decimal, não inteiro. */
+	const [comissao, setComissao] = useState('')
+	const [conflitoDaComissao, setConflitoDaComissao] = useState<string>()
 	const [salvando, setSalvando] = useState(false)
 	const [retorno, setRetorno] = useState<RegrasOperacionaisProps['retorno']>()
 	/** Depois de um 409: o que a pessoa tentou salvar, campo a campo, contra o que o outro gravou. */
@@ -78,6 +92,7 @@ export function RegrasOperacionaisConectada({ iniciais }: { iniciais: string }) 
 	if (leitura.estado === 'pronta' && !lidas) {
 		setLidas(leitura.dados)
 		setValores(comoTexto(leitura.dados))
+		setComissao(textoDoPercentual(leitura.dados.comissaoPercentual))
 	}
 
 	if (!lidas || !valores) {
@@ -94,23 +109,31 @@ export function RegrasOperacionaisConectada({ iniciais }: { iniciais: string }) 
 	}
 
 	const erros = errosDe(valores, lidas.tetoDeArquivoMb)
-	const mudou = CAMPOS.some(c => valores[c] !== String(editaveis(lidas)[c]))
-	const podeSalvar = mudou && Object.keys(erros).length === 0 && !precisaRecarregar
+	/** A API de antes da task 70 não tem o percentual: sem ele, o painel some e o Salvar não o manda. */
+	const temComissao = lidas.comissaoPercentual !== undefined
+	const comissaoNoCampo = percentualDoCampo(comissao)
+	const mudouComissao = temComissao && comissaoNoCampo !== lidas.comissaoPercentual
+	const erroDaComissao = mudouComissao && comissaoNoCampo === undefined ? ERRO_DO_PERCENTUAL : undefined
+	const mudou = CAMPOS.some(c => valores[c] !== String(editaveis(lidas)[c])) || mudouComissao
+	const podeSalvar = mudou && Object.keys(erros).length === 0 && !erroDaComissao && !precisaRecarregar
 
 	const salvar = async () => {
 		setSalvando(true)
 		setRetorno(undefined)
 		setEmConflito({})
+		setConflitoDaComissao(undefined)
 		try {
 			const salvas = await chamarApi<RegrasLidas>('/regras-operacionais', {
 				metodo: 'PUT',
 				corpo: {
 					...Object.fromEntries(CAMPOS.map(c => [c, Number(valores[c])])),
+					...(temComissao ? { comissaoPercentual: comissaoNoCampo } : {}),
 					atualizadaEm: lidas.atualizadaEm,
 				},
 			})
 			setLidas(salvas)
 			setValores(comoTexto(salvas))
+			setComissao(textoDoPercentual(salvas.comissaoPercentual))
 			setRetorno({ tom: 'green', texto: 'Regras salvas. Valem para o que acontecer daqui pra frente.' })
 		} catch (e) {
 			if (e instanceof ErroDaApi && e.codigo === 'REGRAS_ALTERADAS_POR_OUTRO') {
@@ -125,13 +148,19 @@ export function RegrasOperacionaisConectada({ iniciais }: { iniciais: string }) 
 					})
 					return
 				}
-				// Marca só o que esta pessoa mudou: o valor que ela tentou salvar e o que ficou gravado.
-				const mudados = CAMPOS.filter(c => valores[c] !== String(editaveis(lidas)[c]))
-				setEmConflito(
-					Object.fromEntries(
-						mudados.map(c => [c, `Você tentou salvar ${valores[c]}; está salvo ${editaveis(atuais)[c]}.`]),
-					) as Partial<Record<CampoDoPrazo, string>>,
-				)
+				// Marca só o que esta pessoa mudou, com o que ficou gravado; o resto segue o gravado, ou o
+				// Salvar seguinte devolveria o valor velho por cima do outro (review da #188).
+				const depois = formularioDepoisDoConflito({
+					campos: CAMPOS,
+					lidos: comoTexto(lidas),
+					digitados: valores,
+					atuais: comoTexto(atuais),
+					comissao: { mudou: mudouComissao, digitada: comissao, atual: atuais.comissaoPercentual },
+				})
+				setValores(depois.valores)
+				setEmConflito(depois.emConflito)
+				setComissao(depois.comissao)
+				setConflitoDaComissao(depois.conflitoDaComissao)
 				setLidas(atuais)
 				const quem = atuais.atualizadaPor ?? 'Outro Gerente'
 				const quando = atuais.atualizadaEm ? ` em ${dataHora(atuais.atualizadaEm)}` : ''
@@ -161,6 +190,19 @@ export function RegrasOperacionaisConectada({ iniciais }: { iniciais: string }) 
 				setValores(v => (v ? { ...v, [campo]: valor } : v))
 			}}
 			aoSalvar={salvar}
+			comissao={
+				temComissao
+					? {
+							valor: comissao,
+							erro: erroDaComissao ?? conflitoDaComissao,
+							aoMudar: valor => {
+								setRetorno(undefined)
+								setConflitoDaComissao(undefined)
+								setComissao(valor)
+							},
+						}
+					: undefined
+			}
 		/>
 	)
 }

@@ -7,6 +7,7 @@ import {
 	PREFIXO_DA_FOTO,
 	urlsDaGaleria,
 	urlsPublicasDaGaleria,
+	valorDaUnidadeAceito,
 } from '@estoque/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EmpreendimentoRepository, UnidadeRepository } from '@estoque/repositories'
@@ -48,7 +49,8 @@ const unidadeInput = {
 	planta: z.string().min(1).max(120),
 	quartos: z.number().int().nonnegative().max(2147483647),
 	metragem: z.number().positive().max(999999.99).multipleOf(0.01),
-	valor: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/),
+	/** Mais que zero: o contrato congela o valor como VGV, e não há venda de R$ 0 (review da #188). */
+	valor: z.string().refine(valorDaUnidadeAceito),
 }
 const unidadeView = {
 	id: z.uuid(),

@@ -117,7 +117,8 @@ Foi montado com os componentes do Hub (`Painel`, `ListaDados`, `Tabela`, `Abas`,
   Storage (precedente da 0047, pela porta `DocumentoStorage` ou uma irmã), `POST …/financeiro/nota/pdf`
   para iniciar o envio, confirmação, e a leitura por URL assinada auditada. Não coube num recorte
   revisável junto das telas: é migration, porta de Storage, dois usecases e a área de envio no diálogo.
-  Usar a 0056 reservada, ou o próximo número livre.
+  A 0056 reservada ficou sem uso: a 0057 (task 70) já está no journal, então vai o próximo número
+  livre, com `when` maior que o da última entrada.
 - **Comissão na nota (depende da task 70, PR #188).** A 70 grava na negociação `vgv`,
   `comissao_percentual` e `comissao` (migration 0057). Com as duas no ar, o `ObterFinanceiro` (e o item
   da fila) pode expor a `comissao`, e o diálogo da nota vir com o valor preenchido — sem amarrar: a

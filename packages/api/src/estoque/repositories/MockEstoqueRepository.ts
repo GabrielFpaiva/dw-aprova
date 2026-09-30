@@ -103,6 +103,10 @@ export class MockUnidadeRepository extends UnidadeRepository {
 		const u = this.registros.get(id)
 		return u ? copiarUnidade(u) : null
 	}
+	/** Em memória não há o que travar: a transação do mock já serializa (`transacaoPendente`). */
+	async findByIdTravada(id: string): Promise<Unidade | null> {
+		return this.findById(id)
+	}
 	async findAVenda(id: string): Promise<Unidade | null> {
 		const u = this.registros.get(id)
 		return u && !this.ocultos.has(u.empreendimentoId.value) ? copiarUnidade(u) : null

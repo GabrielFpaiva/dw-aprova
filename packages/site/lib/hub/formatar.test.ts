@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { percentualNormalizado } from '../../../api/src/shared/objects/Dinheiro'
 import {
 	data,
 	dataDigitada,
@@ -11,6 +12,8 @@ import {
 	esperaDesde,
 	iniciais,
 	mesPorExtenso,
+	percentual,
+	percentualDigitado,
 	tamanhoDeArquivo,
 	tempoDesde,
 } from './formatar'
@@ -140,5 +143,50 @@ describe('hub · lista por extenso', () => {
 		expect(listaPorExtenso(['Contracheque', 'Extrato', 'Comprovante de residência'])).toBe(
 			'Contracheque, Extrato e Comprovante de residência',
 		)
+	})
+})
+
+/** O percentual da comissão (task 70): a tela mostra e lê como se escreve no Brasil; a API guarda "5.50". */
+describe('hub · percentual', () => {
+	it('mostra com vírgula e sem os zeros à direita', () => {
+		expect(percentual('5.00')).toBe('5%')
+		expect(percentual('5.50')).toBe('5,5%')
+		expect(percentual('0.01')).toBe('0,01%')
+		expect(percentual('100.00')).toBe('100%')
+	})
+
+	it('lê o que a pessoa digita como a API espera', () => {
+		expect(percentualDigitado('5')).toBe('5.00')
+		expect(percentualDigitado(' 5,5 ')).toBe('5.50')
+		expect(percentualDigitado('5,5%')).toBe('5.50')
+		expect(percentualDigitado('100')).toBe('100.00')
+		expect(percentualDigitado('0,01')).toBe('0.01')
+	})
+
+	/** A mesma regra da API (`percentualNormalizado`): o que a tela aceita a API aceita, e vice-versa. */
+	it('aceita e recusa exatamente o que a API aceita e recusa', () => {
+		for (const texto of [
+			'0',
+			'0,00',
+			'0,01',
+			'5',
+			'5,5',
+			'5,55',
+			'5,555',
+			'99,99',
+			'100',
+			'100,00',
+			'100,01',
+			'101',
+			'1000',
+			'-5',
+			'abc',
+			'5,,5',
+		]) {
+			expect({ texto, tela: percentualDigitado(texto) }).toEqual({
+				texto,
+				tela: percentualNormalizado(texto.replace(',', '.')),
+			})
+		}
 	})
 })

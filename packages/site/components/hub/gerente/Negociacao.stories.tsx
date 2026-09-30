@@ -59,6 +59,21 @@ export const ContratoAssinado: StoryObj<typeof Negociacao> = {
 	},
 }
 
+/**
+ * Task 70: o contrato assinado com a venda congelada. Fora do pen, que ainda não desenha o painel
+ * "Venda"; por isso sem `fidelity`, e a D06 acima segue medida sem ele.
+ */
+export const ComVenda: StoryObj<typeof Negociacao> = {
+	args: {
+		...ContratoAssinado.args,
+		venda: [
+			{ rotulo: 'VGV', valor: 'R$ 289.000' },
+			{ rotulo: 'Contrato assinado em', valor: '22/09/2026' },
+			{ rotulo: 'Comissão', valor: 'R$ 14.450 · 5% do VGV' },
+		],
+	},
+}
+
 /** D06.1: em qualquer outra etapa a negociação é do corretor; o Gerente só lê. */
 export const SoLeitura: StoryObj<typeof Negociacao> = {
 	parameters: { fidelity: { pen: 'R3Y4K', kind: 'screens' } },
