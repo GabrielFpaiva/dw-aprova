@@ -222,7 +222,7 @@ marcada como absorvida pela 63.
 | 70 | G · financeiro | [API + Hub · VGV e comissão](https://app.clickup.com/t/86e3gk4c7) · [spec](superpowers/specs/2026-09-30-task-70-vgv-e-comissao-design.md) | 68 (migration 0057). Fica para depois: o `ObterFinanceiro` expor `negociacao.comissao` para a nota vir preenchida (specs da 69 e da 70) |
 | 71 | H · acompanhamento | [API + Hub · Follow-up mensal](https://app.clickup.com/t/86e3gk4c9) | 60, 65 |
 | 72 | H · acompanhamento | [Hub · Filtros e etiquetas da fila do Gerente](https://app.clickup.com/t/86e3gk4cb) | 62, 63, 65 |
-| 73 | H · acompanhamento | [API + Hub · Metas e desempenho dos corretores](https://app.clickup.com/t/86e3gk4ck) | 70 |
+| 73 | H · acompanhamento | [API + Hub · Metas e desempenho dos corretores](https://app.clickup.com/t/86e3gk4ck) · [spec](superpowers/specs/2026-09-30-task-73-metas-e-desempenho-design.md) | 70 (migration 0061). Fica para depois: congelar o corretor da venda na assinatura (a transferência de carteira leva as vendas em contrato), a meta na B01 do corretor |
 | 74 | H · acompanhamento | [API + Hub · Fotos do empreendimento no Storage](https://app.clickup.com/t/86e3gk4ct) · [spec](superpowers/specs/2026-09-30-task-74-fotos-no-storage-design.md) | — (migration 0047: bucket público `empreendimentos`) |
 
 ## Backlog — app do cliente
