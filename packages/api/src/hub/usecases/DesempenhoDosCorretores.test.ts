@@ -1,11 +1,13 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
+import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { DesativarUsuario } from '@equipe/usecases'
 import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { metaDeVenda, usuario } from '@shared/db/drizzle/schema'
+import { metaDeVenda, negociacao, usuario } from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
@@ -66,7 +68,10 @@ describe('hub · desempenho dos corretores', () => {
 		db.insert(metaDeVenda).values({ id: randomUUID(), corretorId, mes, quantidade, definidaPor: ADMIN_ID })
 
 	beforeAll(async () => {
-		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
+		bed = await TestBed.create('integration', {
+			registries: [INSTANCE_REGISTRY, EQUIPE_REGISTRY],
+			tables: TABELAS,
+		})
 		bed.container.register(Relogio as unknown as InjectionToken<Relogio>, {
 			useValue: { agora: () => AGORA },
 		})
@@ -197,6 +202,64 @@ describe('hub · desempenho dos corretores', () => {
 			[CORRETOR_ID, true, 0],
 		])
 		expect(setembro.corretores.map(c => c.id)).not.toContain(CORRESPONDENTE_ID)
+	})
+
+	/**
+	 * Decisão do Pablo de 30/09: a venda é de quem vendeu. A negociação em `CONTRATO_ASSINADO` ainda
+	 * não encerrou e muda de corretor com a carteira; o vendedor gravado no contrato, não.
+	 */
+	it('a venda conta para quem vendeu, e não para o corretor que tem a negociação hoje', async () => {
+		const n = await venda(CORRETOR_ID, '2026-09-10T10:00:00-03:00', '300000.00', {
+			percentual: '5.00',
+			valor: '15000.00',
+		})
+		await db.update(negociacao).set({ corretorId: OUTRO_CORRETOR }).where(eq(negociacao.id, n.id))
+
+		const { corretores } = await ler('2026-09')
+
+		expect(corretores.map(c => [c.id, c.vendas, c.vgv, c.comissao])).toEqual([
+			[CORRETOR_ID, 1, '300000.00', '15000.00'],
+			[OUTRO_CORRETOR, 0, '0.00', '0.00'],
+		])
+	})
+
+	/**
+	 * O caminho de verdade: o Gerente desativa o corretor e passa a carteira a outro (`DesativarUsuario`
+	 * com destino, que chama a transferência). O contrato ainda não entregue vai para o destino, e a
+	 * venda continua de quem saiu, no mês em que ele vendeu.
+	 */
+	it('o corretor que saiu levando a carteira para outro continua com as vendas dele', async () => {
+		const n = await venda(OUTRO_CORRETOR, '2026-09-10T10:00:00-03:00', '300000.00')
+
+		await bed
+			.resolve<DesativarUsuario>(DesativarUsuario)
+			.execute({ id: OUTRO_CORRETOR, ativo: false, destinoId: CORRETOR_ID }, gerente)
+
+		const [linha] = await db
+			.select({ corretorId: negociacao.corretorId, vendedorId: negociacao.vendedorId })
+			.from(negociacao)
+			.where(eq(negociacao.id, n.id))
+		expect(linha).toEqual({ corretorId: CORRETOR_ID, vendedorId: OUTRO_CORRETOR })
+		const { corretores, totais } = await ler('2026-09')
+		expect(corretores.map(c => [c.id, c.ativo, c.vendas, c.vgv])).toEqual([
+			[OUTRO_CORRETOR, false, 1, '300000.00'],
+			[CORRETOR_ID, true, 0, '0.00'],
+		])
+		expect([totais.vendas, totais.vgv]).toEqual([1, '300000.00'])
+	})
+
+	/**
+	 * O contrato que a API de antes assinou com a 0062 já aplicada fica sem vendedor até o backfill
+	 * rodar de novo (docs/migrations-pendentes.md). Até lá não é de ninguém: nem de um corretor, nem
+	 * do total, que continua a soma das linhas.
+	 */
+	it('o contrato sem vendedor não conta para ninguém, nem no total', async () => {
+		const n = await venda(CORRETOR_ID, '2026-09-10T10:00:00-03:00', '300000.00')
+		await db.update(negociacao).set({ vendedorId: null }).where(eq(negociacao.id, n.id))
+
+		const { totais } = await ler('2026-09')
+
+		expect([totais.vendas, totais.vgv]).toEqual([0, '0.00'])
 	})
 
 	it('só o Gerente lê; o mês fora do formato é recusado', async () => {

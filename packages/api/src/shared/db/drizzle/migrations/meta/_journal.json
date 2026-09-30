@@ -421,6 +421,13 @@
       "when": 1790747400000,
       "tag": "0061_metas_de_venda",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1790796633478,
+      "tag": "0062_vendedor_da_venda",
+      "breakpoints": true
     }
   ]
 }

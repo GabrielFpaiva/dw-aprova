@@ -124,6 +124,7 @@ describe('NegociacaoRepository', () => {
 					contratoAssinadoEm: ASSINADO_EM,
 					comissaoPercentual: percentual === null ? null : '5.00',
 					comissao: percentual === null ? null : '14450.03',
+					vendedorId: CORRETOR_ID,
 				})
 				expect((await mock.findById(negociacao.id.value))?.venda).toEqual(
 					doBanco as NonNullable<typeof doBanco>,
@@ -139,6 +140,26 @@ describe('NegociacaoRepository', () => {
 			await repository.save(negociacao)
 
 			expect((await repository.findById(negociacao.id.value))?.venda?.vgv).toBe('289000.50')
+		})
+
+		/**
+		 * Task 73: a transferência de carteira muda o `corretor_id` direto no banco (`CarteiraDoCorretor`),
+		 * e a regravação seguinte da negociação, pelo novo corretor, não leva a venda junto.
+		 */
+		it('o vendedor fica depois que a negociação muda de corretor e é gravada de novo', async () => {
+			const negociacao = await assinada('5')
+			await repository.save(negociacao)
+			await db
+				.update(negociacaoTable)
+				.set({ corretorId: OUTRO_CORRETOR })
+				.where(eq(negociacaoTable.id, negociacao.id.value))
+			const transferida = (await repository.findById(negociacao.id.value)) as Negociacao
+			transferida.avancar(30)
+			await repository.save(transferida)
+
+			const lida = await repository.findById(negociacao.id.value)
+			expect(lida?.corretorId.value).toBe(OUTRO_CORRETOR)
+			expect(lida?.venda?.vendedorId).toBe(CORRETOR_ID)
 		})
 
 		it('o banco recusa a venda pela metade, fora do contrato e com percentual fora de 0–100', async () => {

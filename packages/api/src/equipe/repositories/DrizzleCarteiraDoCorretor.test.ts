@@ -122,6 +122,38 @@ describe('DrizzleCarteiraDoCorretor', () => {
 		expect(linha?.correspondenteId).toBe(CORRESPONDENTE_ID)
 	})
 
+	/**
+	 * Task 73, decisão do Pablo de 30/09: a venda de quem sai fica com ele. O contrato assinado ainda
+	 * não encerrou e vai com a carteira (o novo corretor acompanha a entrega), mas o vendedor gravado
+	 * na assinatura não muda — nem pela carteira inteira, nem pelo cliente só.
+	 */
+	it('o contrato assinado muda de corretor com a carteira, e o vendedor fica', async () => {
+		const empreendimentoId = (await criarEmpreendimento()).id
+		const contrato = async () => {
+			const c = await criarCliente({ corretorId: CORRETOR_ID })
+			return criarNegociacao({
+				clienteId: c.id,
+				unidadeId: (await criarUnidade(empreendimentoId)).id,
+				corretorId: CORRETOR_ID,
+				etapa: 'CONTRATO_ASSINADO',
+				contratoAssinadoEm: new Date('2026-09-10T12:00:00.000Z'),
+				vgv: '180000.00',
+			})
+		}
+		const pelaCarteira = await contrato()
+		const peloCliente = await contrato()
+		const vendedorDe = async (id: string) =>
+			(await db.select({ v: negociacao.vendedorId }).from(negociacao).where(eq(negociacao.id, id)))[0]?.v
+
+		await db.transaction(tx => carteira.transferirCliente(peloCliente.clienteId, OUTRO_CORRETOR, tx))
+		await db.transaction(tx => carteira.transferir(CORRETOR_ID, OUTRO_CORRETOR, tx))
+
+		for (const n of [pelaCarteira, peloCliente]) {
+			expect(await corretorDe(negociacao, n.id)).toBe(OUTRO_CORRETOR)
+			expect(await vendedorDe(n.id)).toBe(CORRETOR_ID)
+		}
+	})
+
 	it('a carteira de outro corretor não se mexe', async () => {
 		const doOutro = await semearCarteira(OUTRO_CORRETOR)
 		await semearCarteira(CORRETOR_ID)

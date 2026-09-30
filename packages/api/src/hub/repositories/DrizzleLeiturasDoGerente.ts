@@ -386,10 +386,12 @@ export async function triagensDoCorrespondente(correspondenteId: string): Promis
 
 /**
  * O painel de metas e desempenho (task 73, decisão 12 da supertask de 29/09). "Venda" é a negociação
- * com `contrato_assinado_em` no mês civil de Fortaleza (o índice da task 70), pelo `corretor_id` da
- * negociação; o VGV e a comissão são as somas do que o contrato gravou, sem refazer conta. A
- * cancelada depois do contrato guarda a venda (task 70), mas não é venda: fica de fora. A entregue
- * conta.
+ * com `contrato_assinado_em` no mês civil de Fortaleza (o índice da task 70), contada para o
+ * `vendedor_id`: o corretor da negociação na assinatura, que a transferência de carteira e a saída
+ * não mudam (decisão do Pablo de 30/09; o `corretor_id` é o dono de hoje). O VGV e a comissão são as
+ * somas do que o contrato gravou, sem refazer conta. A cancelada depois do contrato guarda a venda
+ * (task 70), mas não é venda: fica de fora. A entregue conta. O contrato ainda sem vendedor (o que a
+ * API de antes assinou até o backfill da 0062 rodar de novo) não conta para ninguém, nem no total.
  *
  * Aparece todo corretor ativo, e quem mais tiver venda ou meta no mês: o desativado continua no mês
  * em que vendeu, e a venda de quem trocou de papel não some do total.
@@ -408,22 +410,23 @@ export async function desempenhoDosCorretores(mesLido: string): Promise<Desempen
 		vendas_sem_comissao: number
 	}>(sql`
 		with vendas as (
-			select n.corretor_id, count(*)::int as vendas, sum(n.vgv) as vgv, sum(n.comissao) as comissao,
+			select n.vendedor_id, count(*)::int as vendas, sum(n.vgv) as vgv, sum(n.comissao) as comissao,
 				count(*) filter (where n.comissao is null)::int as vendas_sem_comissao
 			from negociacao n
 			where n.contrato_assinado_em >= ${inicio.toISOString()}::timestamptz
 				and n.contrato_assinado_em < ${fim.toISOString()}::timestamptz
 				and n.etapa <> 'CANCELADA'
-			group by n.corretor_id
+				and n.vendedor_id is not null
+			group by n.vendedor_id
 		)
 		select u.id, u.nome, u.ativo, m.quantidade as meta, coalesce(v.vendas, 0) as vendas,
 			coalesce(v.vgv, 0)::numeric(14, 2)::text as vgv,
 			coalesce(v.comissao, 0)::numeric(14, 2)::text as comissao,
 			coalesce(v.vendas_sem_comissao, 0) as vendas_sem_comissao
 		from usuario u
-			left join vendas v on v.corretor_id = u.id
+			left join vendas v on v.vendedor_id = u.id
 			left join meta_de_venda m on m.corretor_id = u.id and m.mes = ${mes.texto}
-		where (u.papel = 'CORRETOR' and u.ativo) or v.corretor_id is not null or m.corretor_id is not null
+		where (u.papel = 'CORRETOR' and u.ativo) or v.vendedor_id is not null or m.corretor_id is not null
 		order by coalesce(v.vendas, 0) desc, u.nome, u.id
 	`)
 	const corretores: DesempenhoDoCorretorLido[] = rows.map(r => ({
@@ -446,6 +449,7 @@ export async function desempenhoDosCorretores(mesLido: string): Promise<Desempen
 			where n.contrato_assinado_em >= ${inicio.toISOString()}::timestamptz
 				and n.contrato_assinado_em < ${fim.toISOString()}::timestamptz
 				and n.etapa <> 'CANCELADA'
+				and n.vendedor_id is not null
 		`)
 	).rows
 	const soma = (campo: 'vendas' | 'vendasSemComissao') => corretores.reduce((t, c) => t + c[campo], 0)

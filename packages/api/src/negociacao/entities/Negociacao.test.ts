@@ -215,7 +215,21 @@ describe('Negociacao', () => {
 				contratoAssinadoEm: ASSINADO_EM,
 				comissaoPercentual: '5.00',
 				comissao: '14450.00',
+				vendedorId: CORRETOR,
 			})
+		})
+
+		/**
+		 * Decisão do Pablo de 30/09 (task 73): a venda é de quem a fez. O vendedor é o corretor da
+		 * negociação no instante da assinatura, e fica com a venda mesmo que a carteira mude de mãos.
+		 */
+		it('a assinatura grava o vendedor: o corretor da negociação naquele instante', () => {
+			const negociacao = emFinanciamento()
+
+			assinar(negociacao)
+
+			expect(negociacao.venda?.vendedorId).toBe(CORRETOR)
+			expect(negociacao.venda?.vendedorId).toBe(negociacao.corretorId.value)
 		})
 
 		it('sem percentual definido na G05, a venda fica sem comissão', () => {
@@ -228,6 +242,7 @@ describe('Negociacao', () => {
 				contratoAssinadoEm: ASSINADO_EM,
 				comissaoPercentual: null,
 				comissao: null,
+				vendedorId: CORRETOR,
 			})
 		})
 
@@ -289,6 +304,7 @@ describe('Negociacao', () => {
 				contratoAssinadoEm: ASSINADO_EM,
 				comissaoPercentual: '5.00',
 				comissao: '14450.00',
+				vendedorId: CORRETOR,
 			}
 
 			it('aceita o contrato de antes da task 70, sem venda, e a venda completa', () => {
@@ -298,6 +314,25 @@ describe('Negociacao', () => {
 				expect(
 					Negociacao.restore({ ...base, venda: { ...venda, comissaoPercentual: null, comissao: null } }).venda
 						?.comissao,
+				).toBeNull()
+			})
+
+			/** A carteira mudou de mãos depois do contrato (task 73): o corretor é outro, o vendedor não. */
+			it('guarda o vendedor mesmo com a negociação já na carteira de outro corretor', () => {
+				const transferida = Negociacao.restore({ ...base, corretorId: CORRESPONDENTE, venda })
+
+				expect(transferida.corretorId.value).toBe(CORRESPONDENTE)
+				expect(transferida.venda?.vendedorId).toBe(CORRETOR)
+			})
+
+			/**
+			 * O contrato que a API de antes assinou entre a 0062 e o deploy só ganha o vendedor quando o
+			 * backfill da 0062 roda de novo (docs/migrations-pendentes.md). Até lá a leitura não pode
+			 * quebrar: a venda vem sem vendedor.
+			 */
+			it('aceita a venda sem vendedor, a do contrato que o backfill ainda não alcançou', () => {
+				expect(
+					Negociacao.restore({ ...base, venda: { ...venda, vendedorId: null } }).venda?.vendedorId,
 				).toBeNull()
 			})
 

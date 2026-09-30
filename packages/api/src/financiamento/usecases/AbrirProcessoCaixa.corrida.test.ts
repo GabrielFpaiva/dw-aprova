@@ -144,7 +144,13 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		await env.bed.resolve<RegistrarContratoAssinado>(RegistrarContratoAssinado).execute({ id }, corretor)
 
 		const venda = (await env.ns.findById(env.n.id.value))?.venda
-		expect(venda).toMatchObject({ vgv: '180000.00', comissaoPercentual: '5.00', comissao: '9000.00' })
+		// O vendedor (task 73) é o corretor da negociação na assinatura.
+		expect(venda).toMatchObject({
+			vgv: '180000.00',
+			comissaoPercentual: '5.00',
+			comissao: '9000.00',
+			vendedorId: env.n.corretorId.value,
+		})
 		expect(venda?.contratoAssinadoEm.getTime()).toBeGreaterThanOrEqual(antes.getTime() - 1000)
 		expect((await eventosDe('avancar_etapa')).map(e => e.dados)).toContainEqual({
 			de: EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO,
