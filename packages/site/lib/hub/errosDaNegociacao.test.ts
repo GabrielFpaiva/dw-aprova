@@ -79,6 +79,13 @@ describe('hub · códigos das ações que não podem cair no genérico', () => {
 		})
 	}
 
+	/** Review da #188: a unidade de R$ 0 não assina contrato (a API responde 422 VENDA_INVALIDA). */
+	it('o contrato numa unidade de valor inválido pede o Gerente', () => {
+		expect(mensagemDoErro(new ErroDaApi(422, 'VENDA_INVALIDA'))).toBe(
+			'O valor da unidade é inválido. Peça ao Gerente para corrigir o valor da unidade e registre o contrato de novo.',
+		)
+	})
+
 	it('o motivo em branco pede o motivo', () => {
 		expect(mensagemDoErro(new ErroDaApi(422, 'MOTIVO_OBRIGATORIO'))).toBe('Escreva o motivo.')
 	})

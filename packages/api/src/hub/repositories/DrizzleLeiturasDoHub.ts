@@ -60,6 +60,7 @@ import {
 	type TriagemDelegadaLida,
 	type TrilhaLida,
 	type UnidadesLidas,
+	type VendaLida,
 	type VisaoGeralDoCorrespondenteLida,
 	type VisaoGeralDoGerenteLida,
 	type VisitaLida,
@@ -177,12 +178,36 @@ const NEGOCIACOES = sql`
 	)
 `
 
+/** A venda gravada no contrato (task 70), ou nula. O dinheiro sai como o Postgres o guarda. */
+async function vendaDaNegociacao(id: string): Promise<VendaLida | null> {
+	const [linha] = (
+		await db.execute<{
+			contrato_assinado_em: string | Date | null
+			vgv: string | null
+			comissao_percentual: string | null
+			comissao: string | null
+		}>(sql`
+			select contrato_assinado_em, vgv::text as vgv, comissao_percentual::text as comissao_percentual,
+				comissao::text as comissao
+			from negociacao where id = ${id}
+		`)
+	).rows
+	if (!linha?.vgv || !linha.contrato_assinado_em) return null
+	return {
+		vgv: linha.vgv,
+		contratoAssinadoEm: new Date(linha.contrato_assinado_em),
+		comissaoPercentual: linha.comissao_percentual,
+		comissao: linha.comissao,
+	}
+}
+
 const LINHA_DA_NEGOCIACAO = sql`
 	select
 		neg.id, neg.cliente_id, neg.created_at, neg.updated_at, neg.corretor_id,
 		coalesce(c.nome, 'Cliente sem nome') as cliente,
 		e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
-		u.valor::text as valor,
+		-- depois do contrato, o valor da negociação é o VGV congelado (task 70), não o preço de hoje
+		coalesce(neg.vgv, u.valor)::text as valor,
 		corretor.nome as corretor,
 		case
 			when neg.pedido = 'TROCA_DE_UNIDADE' then 'TROCA_SOLICITADA'
@@ -543,12 +568,20 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		 * unidade na lista e sem unidade nenhuma aqui: duas telas, duas respostas sobre a
 		 * mesma pessoa, que é o caso "mesma pessoa em empreendimentos diferentes" que a
 		 * revisão do wireframe expôs.
+		 *
+		 * O valor é o VGV congelado quando a negociação que conta já assinou o contrato (task 70; review
+		 * da #188): o preço de hoje da unidade não é o da venda. Antes do contrato, o da unidade.
 		 */
 		const [uni] = base.unidade_id
 			? (
 					await db.execute<NonNullable<DetalheDoClienteLido['unidade']>>(sql`
 						select e.id as "empreendimentoId", e.nome as empreendimento, u.bloco, u.numero, u.andar, u.quartos,
-							u.metragem::text as metragem, u.valor::text as valor, u.estado
+							u.metragem::text as metragem,
+							coalesce(
+								(select n.vgv from negociacao n where n.id = ${neg?.id ?? null} and n.unidade_id = u.id),
+								u.valor
+							)::text as valor,
+							u.estado
 						from unidade u join empreendimento e on e.id = u.empreendimento_id where u.id = ${base.unidade_id}
 					`)
 				).rows
@@ -593,6 +626,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				lida.financiamento?.etapa ?? null,
 				lida.financeiro?.etapa ?? null,
 			),
+			venda: await vendaDaNegociacao(id),
 		}
 	}
 

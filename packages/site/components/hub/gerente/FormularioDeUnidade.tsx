@@ -58,8 +58,8 @@ export interface FormularioDeUnidadeProps {
 	valores: ValoresDaUnidade
 	estado: EstadoDoFormulario<CampoDaUnidade>
 	/**
-	 * A unidade está numa negociação: o valor dela é o valor da negociação, e o `EditarUnidade`
-	 * aceita a troca. O aviso fica acima dos campos enquanto a tela está aberta.
+	 * A unidade está numa negociação, e o `EditarUnidade` aceita a troca do valor: o aviso diz o que a
+	 * troca alcança (`avisoDoValorDaUnidade`). Fica acima dos campos enquanto a tela está aberta.
 	 */
 	avisoDeNegociacao?: string
 	erro?: string

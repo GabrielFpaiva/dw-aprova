@@ -35,6 +35,11 @@ export interface RegrasOperacionaisProps {
 	retorno?: { tom: 'green' | 'danger'; texto: string }
 	aoMudar?: (campo: CampoDoPrazo, valor: string) => void
 	aoSalvar?: () => void
+	/**
+	 * O percentual da comissão sobre o VGV (task 70), como a pessoa digita ("5,5"); vazio é "sem
+	 * percentual". Ausente, o painel não aparece: a API de antes não o tem, e o pen não o desenha.
+	 */
+	comissao?: { valor: string; erro?: string; aoMudar?: (valor: string) => void }
 }
 
 /**
@@ -79,6 +84,41 @@ function Prazo(props: {
 					onChange={e => campo && aoMudar?.(campo, e.target.value.replace(/\D/g, ''))}
 				/>
 				<span>{props.unidade}</span>
+			</label>
+		</div>
+	)
+}
+
+/**
+ * G05 · A linha do percentual da comissão (task 70): o mesmo desenho da linha de prazo, com vírgula
+ * decimal. Fora do pen, que ainda não desenha a comissão. Exportada para o teste do campo.
+ */
+export function CampoDaComissao(props: {
+	valor: string
+	erro?: string
+	desabilitado?: boolean
+	aoMudar?: (valor: string) => void
+}) {
+	return (
+		<div className="dwhub-g05-linha" data-slot="g05-linha">
+			<span className="dwhub-linha-acao-copy">
+				<strong>Comissão sobre o VGV</strong>
+				<span>
+					{props.erro ??
+						'Um percentual para todos. Cada contrato grava o que vale na assinatura; vazio, sai sem comissão'}
+				</span>
+			</span>
+			<label className="dwhub-g05-valor" data-erro={props.erro ? true : undefined}>
+				<input
+					inputMode="decimal"
+					aria-label="Comissão sobre o VGV"
+					aria-invalid={props.erro ? true : undefined}
+					value={props.valor}
+					disabled={props.desabilitado}
+					// O ponto é casa decimal, como a vírgula: tirá-lo fazia "2.5" virar 25% (review da #188).
+					onChange={e => props.aoMudar?.(e.target.value.replace(/\./g, ',').replace(/[^\d,]/g, ''))}
+				/>
+				<span>%</span>
 			</label>
 		</div>
 	)
@@ -231,6 +271,16 @@ export function RegrasOperacionais(props: RegrasOperacionaisProps) {
 						aoMudar={props.aoMudar}
 					/>
 				</Painel>
+				{props.comissao ? (
+					<Painel titulo="Comissão" subtitulo="Calculada sobre o VGV, o valor da unidade no contrato">
+						<CampoDaComissao
+							valor={props.comissao.valor}
+							erro={props.comissao.erro}
+							desabilitado={props.salvando}
+							aoMudar={props.comissao.aoMudar}
+						/>
+					</Painel>
+				) : null}
 			</Colunas>
 		</TelaHub>
 	)

@@ -137,7 +137,17 @@ export const DADOS_POR_ACAO = {
 	// negociação
 	/** Desde a fase 1D a negociação nasce sem correspondente; eventos antigos guardam o `correspondenteId`. */
 	iniciar_negociacao: z.object({ unidadeId: z.string() }),
-	avancar_etapa: z.object({ de: z.string(), para: z.string() }),
+	/**
+	 * Na assinatura do contrato (task 70), a venda congelada: o VGV e a comissão, em texto decimal
+	 * (nulos sem percentual na G05). Valor do imóvel, não dado pessoal.
+	 */
+	avancar_etapa: z.object({
+		de: z.string(),
+		para: z.string(),
+		vgv: z.string().optional(),
+		comissaoPercentual: z.string().nullable().optional(),
+		comissao: z.string().nullable().optional(),
+	}),
 	/**
 	 * A etapa personalizada da linha do tempo (task 67): o id da anotação e o tamanho do texto. O texto
 	 * não entra — é livre e pode falar do cliente; fica só em `anotacao_da_negociacao`.
@@ -150,6 +160,9 @@ export const DADOS_POR_ACAO = {
 		para: z.string(),
 		motivo: z.string(),
 		processoId: z.string().nullable(),
+		/** A desistência pela parcela agendou o follow-up (task 71), ou apontou para o vivo (`followUpNovo`). */
+		followUpId: z.string().optional(),
+		followUpNovo: z.boolean().optional(),
 	}),
 	avisar_desistencia: z.object({ etapa: z.string(), motivo: z.string() }),
 	// documentação anexada (fase 1D) — `atribuido` é falso quando a negociação já tinha correspondente
@@ -225,7 +238,16 @@ export const DADOS_POR_ACAO = {
 	 * A análise de crédito (task 65): a etapa a que o processo foi e o resultado. A condição do
 	 * condicionado fica no processo, não aqui: texto livre pode falar do cliente.
 	 */
-	registrar_analise_de_credito: z.object({ etapa: z.string(), resultado: z.string() }),
+	registrar_analise_de_credito: z.object({
+		etapa: z.string(),
+		resultado: z.string(),
+		/**
+		 * O follow-up mensal que o recusado e o condicionado agendam (task 71); `followUpNovo` falso quando
+		 * o cliente já tinha um vivo, que continua.
+		 */
+		followUpId: z.string().optional(),
+		followUpNovo: z.boolean().optional(),
+	}),
 	/** O pedido da URL de envio do PDF do simulador. Sem `etapa`: não é passo da trilha do processo. */
 	iniciar_pdf_da_simulacao: z.object({}),
 	/** Evento da `simulacao`: sem finalidade (não é o C07) e sem nada do arquivo. */
@@ -245,6 +267,19 @@ export const DADOS_POR_ACAO = {
 	registrar_nota_emitida: z.object({ etapa: z.string(), valor: z.string() }),
 	registrar_pagamento: z.object({ etapa: z.string(), valor: z.string(), forma: z.string() }),
 	encerrar_financeiro: z.object({ etapa: z.string() }),
+	// follow-up mensal (task 71) — o que o corretor registrou e o que ficou agendado; o aviso da rotina diz
+	// a quem foi (`corretorId` nulo: aos Gerentes)
+	avisar_follow_up_do_dia: z.object({
+		proximoContatoEm: z.string(),
+		motivo: z.string(),
+		corretorId: z.string().nullable(),
+		atrasado: z.boolean(),
+	}),
+	registrar_contato_do_follow_up: z.object({
+		desfecho: z.string(),
+		proximoContatoEm: z.string().nullable(),
+		contatos: z.number(),
+	}),
 	// estoque — nenhuma tem cliente
 	criar_empreendimento: z.object({ nome: z.string() }),
 	editar_empreendimento: z.object({ nome: z.string() }),
@@ -304,10 +339,11 @@ export const DADOS_POR_ACAO = {
 		tiposSemEmail: z.array(z.string()),
 		frequencia: z.string(),
 	}),
-	// regras operacionais (G05) — só os prazos que mudaram, antes e depois
+	// regras operacionais (G05) — só os valores que mudaram, antes e depois. Prazos e limite são
+	// números; o percentual da comissão (task 70) é texto decimal, nulo quando não definido.
 	editar_regras_operacionais: z.object({
-		antes: z.record(z.string(), z.number()),
-		depois: z.record(z.string(), z.number()),
+		antes: z.record(z.string(), z.union([z.number(), z.string(), z.null()])),
+		depois: z.record(z.string(), z.union([z.number(), z.string(), z.null()])),
 	}),
 	// pedidos do titular (LGPD) — nenhum texto: descrição, comentário e resposta vivem no histórico
 	// do pedido, e o complemento da recusa também

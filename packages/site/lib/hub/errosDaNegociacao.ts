@@ -44,6 +44,9 @@ const MENSAGEM: Record<string, string> = {
 	NEGOCIACAO_NAO_ENCONTRADA: 'Esta negociação não existe mais. Atualize a página.',
 	TRANSICAO_DE_NEGOCIACAO_INVALIDA: MUDOU_DE_ETAPA,
 	TRANSICAO_DE_UNIDADE_INVALIDA: 'A unidade mudou de situação. Atualize a página.',
+	/** O contrato congela o valor da unidade como VGV, e R$ 0 não é venda (review da #188). */
+	VENDA_INVALIDA:
+		'O valor da unidade é inválido. Peça ao Gerente para corrigir o valor da unidade e registre o contrato de novo.',
 	PROCESSO_JA_ABERTO: 'O processo de financiamento já foi aberto. Atualize a página.',
 	RETORNO_NAO_ENCONTRADO: PENDENCIA_TRATADA,
 	PENDENCIA_JA_RESOLVIDA: PENDENCIA_TRATADA,

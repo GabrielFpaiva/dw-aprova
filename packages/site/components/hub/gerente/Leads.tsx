@@ -187,7 +187,12 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 					aoMudar={props.aoBuscar}
 				/>
 			</Abas>
-			<Painel titulo="Fila de leads" subtitulo={props.subtituloDaFila}>
+			{/* o follow-up mensal (task 71): os clientes que não seguiram, fora desta fila; a A02 não tem régua */}
+			<Painel
+				titulo="Fila de leads"
+				subtitulo={props.subtituloDaFila}
+				acao={{ rotulo: 'Follow-up mensal', href: '/dwhub/follow-ups' }}
+			>
 				<Tabela
 					vazio={props.vazio}
 					colunas={[

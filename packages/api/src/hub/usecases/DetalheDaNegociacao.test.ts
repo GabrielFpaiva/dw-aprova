@@ -181,6 +181,50 @@ describe('hub · A06 negociação na visão do Gerente', () => {
 		expect((await ler(n.id)).acoes).toEqual([])
 	})
 
+	describe('a venda (task 70)', () => {
+		it('antes do contrato não há venda, e o valor é o da unidade', async () => {
+			const { negociacao: n } = await negociacao()
+			const lida = await ler(n.id)
+			expect(lida.venda).toBeNull()
+			expect(lida.negociacao.valor).toBe('180000.00')
+		})
+
+		it('com o contrato, traz o VGV, a data e a comissão gravados, e o valor passa a ser o VGV', async () => {
+			const { negociacao: n } = await negociacao()
+			const assinadoEm = new Date('2026-09-22T15:00:00.000Z')
+			await db
+				.update(negociacaoTabela)
+				.set({
+					etapa: 'CONTRATO_ASSINADO',
+					contratoAssinadoEm: assinadoEm,
+					vgv: '175000.00',
+					comissaoPercentual: '5.00',
+					comissao: '8750.00',
+				})
+				.where(eq(negociacaoTabela.id, n.id))
+
+			const lida = await ler(n.id)
+			expect(lida.venda).toEqual({
+				vgv: '175000.00',
+				contratoAssinadoEm: assinadoEm,
+				comissaoPercentual: '5.00',
+				comissao: '8750.00',
+			})
+			// a unidade vale 180 mil hoje; a venda foi de 175 mil
+			expect(lida.negociacao.valor).toBe('175000.00')
+		})
+
+		it('contrato sem percentual na G05: a venda vem sem comissão', async () => {
+			const { negociacao: n } = await negociacao()
+			await db
+				.update(negociacaoTabela)
+				.set({ etapa: 'CONTRATO_ASSINADO', contratoAssinadoEm: new Date(), vgv: '180000.00' })
+				.where(eq(negociacaoTabela.id, n.id))
+
+			expect((await ler(n.id)).venda).toMatchObject({ comissaoPercentual: null, comissao: null })
+		})
+	})
+
 	/**
 	 * Task 69: o painel "Financeiro" da A06 lê o registro do pós-conformidade, e o Gerente registra a
 	 * próxima etapa quando ela anda — o encerrado e o da negociação cancelada não andam; o da entregue

@@ -53,6 +53,7 @@ class LeiturasVazias extends LeiturasDaCopia {
 			visitas: [],
 			negociacoes: [],
 			financiamento: [],
+			followUps: [],
 			consultasDeCredito: [],
 			documentos: [],
 			acessosAosDocumentos: [],

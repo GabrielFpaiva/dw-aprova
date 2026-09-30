@@ -5,6 +5,7 @@ import { INSTANCE_REGISTRY as FINANCEIRO } from '@financeiro/registry'
 import type { ProcessoCaixa } from '@financiamento/entities'
 import { ResultadoAnaliseCredito } from '@financiamento/enums'
 import { INSTANCE_REGISTRY as FINANCIAMENTO } from '@financiamento/registry'
+import { INSTANCE_REGISTRY as FOLLOWUP } from '@followup/registry'
 import { Interesse } from '@interesse/entities'
 import { DrizzleInteresseRepository } from '@interesse/repositories'
 import { Negociacao } from '@negociacao/entities'
@@ -116,7 +117,15 @@ export function simulacaoComPdf(bed: TestBed, processoId: string) {
 
 export async function prepararFinanciamento(mode: TestMode = 'integration') {
 	const bed = await TestBed.create(mode, {
-		registries: [SHARED_REGISTRY, STORAGE_EM_MEMORIA, FINANCIAMENTO, FINANCEIRO, NEGOCIACAO, ESTOQUE],
+		registries: [
+			SHARED_REGISTRY,
+			STORAGE_EM_MEMORIA,
+			FINANCIAMENTO,
+			FINANCEIRO,
+			FOLLOWUP,
+			NEGOCIACAO,
+			ESTOQUE,
+		],
 		tables: TABELAS,
 	})
 	await bed.reset()

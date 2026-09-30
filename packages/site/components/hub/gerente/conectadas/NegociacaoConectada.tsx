@@ -1,12 +1,13 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { type AnotacaoLida, comAnotacoes } from '@/lib/hub/anotacao'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { ACAO_DO_PASSO, type FinanceiroLido, proximoPasso } from '@/lib/hub/financeiro'
-import { data, diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
+import { avisoDoCancelamento } from '@/lib/hub/followUp'
+import { data, diaMes, dinheiro, iniciais as iniciaisDe, percentual } from '@/lib/hub/formatar'
 import { useRegistrarFinanceiro } from '@/lib/hub/useRegistrarFinanceiro'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { DialogoDoFinanceiro } from '../../DialogoDoFinanceiro'
@@ -50,6 +51,31 @@ interface DetalheLido {
 	financeiro?: FinanceiroLido | null
 	/** `REGISTRAR_FINANCEIRO` (task 69) quando o financeiro anda; a API de antes não manda. */
 	acoes?: string[]
+	/**
+	 * A venda congelada no contrato (task 70): dinheiro e percentual em texto ("175000.00", "5.00").
+	 * Nula antes do contrato; a API de antes não manda o campo.
+	 */
+	venda?: {
+		vgv: string
+		contratoAssinadoEm: Date
+		comissaoPercentual: string | null
+		comissao: string | null
+	} | null
+}
+
+/** O painel "Venda" da A06: o VGV, a data do contrato e a comissão, como a API gravou. */
+export function dadosDaVenda(venda: NonNullable<DetalheLido['venda']>): { rotulo: string; valor: string }[] {
+	return [
+		{ rotulo: 'VGV', valor: dinheiro(venda.vgv) },
+		{ rotulo: 'Contrato assinado em', valor: data(venda.contratoAssinadoEm) },
+		{
+			rotulo: 'Comissão',
+			valor:
+				venda.comissao !== null && venda.comissaoPercentual !== null
+					? `${dinheiro(venda.comissao)} · ${percentual(venda.comissaoPercentual)} do VGV`
+					: 'Sem percentual definido na assinatura',
+		},
+	]
 }
 
 /**
@@ -63,6 +89,10 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 	const [motivo, setMotivo] = useState('')
 	const [enviando, setEnviando] = useState(false)
 	const [erroDoDialogo, setErroDoDialogo] = useState<string | undefined>()
+	/** A marca "desistiu pela parcela" (task 71) e o que a tela diz depois do cancelamento. */
+	const [pelaParcela, setPelaParcela] = useState(false)
+	const [depois, setDepois] = useState<{ tom: 'ok' | 'falha'; texto: string; chave: number } | null>(null)
+	const semAviso = useCallback(() => setDepois(atual => (atual?.tom === 'ok' ? null : atual)), [])
 	const registro = useRegistrarFinanceiro(leitura.recarregar)
 	const navbar = { ...NAVBAR_DO_GERENTE, ativa: 'clientes' as const, iniciais }
 	if (leitura.estado !== 'pronta')
@@ -86,10 +116,18 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 		setEnviando(true)
 		setErroDoDialogo(undefined)
 		try {
-			await chamarApi(`/negociacoes/${id}/cancelamento`, { metodo: 'POST', corpo: { motivo: motivo.trim() } })
+			const resposta = await chamarApi<unknown>(`/negociacoes/${id}/cancelamento`, {
+				metodo: 'POST',
+				// o campo só vai marcado: a API de antes descarta, e o `avisoDoCancelamento` conta
+				corpo: pelaParcela
+					? { motivo: motivo.trim(), desistenciaPelaParcela: true }
+					: { motivo: motivo.trim() },
+			})
 			// fecha com a negociação já relida, cancelada
 			await leitura.recarregar()
 			setCancelando(false)
+			const aviso = avisoDoCancelamento(pelaParcela, resposta)
+			setDepois(aviso ? { ...aviso, chave: Date.now() } : null)
 		} catch (e) {
 			setErroDoDialogo(mensagemDoErro(e))
 		} finally {
@@ -133,10 +171,15 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 					},
 				],
 			}}
+			venda={leitura.dados.venda ? dadosDaVenda(leitura.dados.venda) : undefined}
 			podeCancelar={n.situacao === 'CONTRATO_ASSINADO'}
 			aoCancelar={() => {
+				// um aviso por vez no mesmo lugar (review do merge da #191): o do financeiro sai com o cancelamento
 				registro.fechar()
+				registro.limparAviso()
 				setMotivo('')
+				setPelaParcela(false)
+				setDepois(null)
 				setErroDoDialogo(undefined)
 				setCancelando(true)
 			}}
@@ -149,6 +192,8 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 										rotulo: ACAO_DO_PASSO[passo],
 										aoClicar: () => {
 											setCancelando(false)
+											// um aviso por vez no mesmo lugar: o do cancelamento sai com o registro
+											setDepois(null)
 											registro.abrir({ negociacaoId: id, passo, subtitulo })
 										},
 									}
@@ -165,6 +210,8 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 						motivo={motivo}
 						enviando={enviando}
 						erro={erroDoDialogo}
+						pelaParcela={pelaParcela}
+						aoMarcarPelaParcela={setPelaParcela}
 						aoMudarMotivo={setMotivo}
 						aoVoltar={() => setCancelando(false)}
 						aoConfirmar={cancelar}
@@ -190,6 +237,13 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 				<>
 					<AvisoFlutuante texto={registro.aviso} aoSumir={registro.limparAviso} />
 					<ErroFlutuante texto={registro.erroForaDoDialogo} />
+					{/* o que a tela diz depois do cancelamento (task 71) */}
+					<AvisoFlutuante
+						texto={depois?.tom === 'ok' ? depois.texto : null}
+						chave={depois?.chave}
+						aoSumir={semAviso}
+					/>
+					<ErroFlutuante texto={depois?.tom === 'falha' ? depois.texto : null} />
 				</>
 			}
 		/>

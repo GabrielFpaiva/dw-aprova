@@ -31,6 +31,36 @@ describe('hub · A06 o painel da unidade conta onde ela está', () => {
 	})
 })
 
+/** Task 70: a venda congelada no contrato, que só o Gerente lê na A06. */
+describe('hub · A06 o painel da venda', () => {
+	it('aparece com a venda, e não sem ela', async () => {
+		const { ComVenda } = await import('./Negociacao.stories')
+		const comVenda = renderToStaticMarkup(<Negociacao {...(ComVenda.args as Props)} />)
+		expect(comVenda).toContain('Venda')
+		expect(comVenda).toContain('R$ 14.450 · 5% do VGV')
+		expect(tela('CONTRATO_ASSINADO')).not.toContain('Gravada na assinatura do contrato')
+	})
+
+	it('formata o VGV, a data e a comissão como a API gravou, e diz quando não houve percentual', async () => {
+		const { dadosDaVenda } = await import('./conectadas/NegociacaoConectada')
+		const venda = {
+			vgv: '175000.00',
+			contratoAssinadoEm: new Date('2026-09-22T15:00:00.000Z'),
+			comissaoPercentual: '5.50',
+			comissao: '9625.00',
+		}
+		expect(dadosDaVenda(venda)).toEqual([
+			{ rotulo: 'VGV', valor: 'R$ 175.000' },
+			{ rotulo: 'Contrato assinado em', valor: '22/09/2026' },
+			{ rotulo: 'Comissão', valor: 'R$ 9.625 · 5,5% do VGV' },
+		])
+		expect(dadosDaVenda({ ...venda, comissaoPercentual: null, comissao: null })[2]).toEqual({
+			rotulo: 'Comissão',
+			valor: 'Sem percentual definido na assinatura',
+		})
+	})
+})
+
 /** Task 69: o financeiro na lateral da A06, com a próxima etapa quando a API a oferece. */
 describe('hub · A06 painel do financeiro', () => {
 	const lido = {

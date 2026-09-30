@@ -17,6 +17,7 @@ const copiar = (negociacao: Negociacao): Negociacao =>
 		encerradaEm: negociacao.encerradaEm,
 		acessoCorretorAte: negociacao.acessoCorretorAte,
 		motivoEncerramento: negociacao.motivoEncerramento,
+		venda: negociacao.venda,
 	})
 
 /** Mesma pergunta que `alcanca`, de `EscopoDeClientes`, feita para o escopo de negociações. */

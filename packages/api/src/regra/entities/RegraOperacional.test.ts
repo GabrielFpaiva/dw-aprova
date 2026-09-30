@@ -80,4 +80,48 @@ describe('RegraOperacional', () => {
 			}
 		})
 	})
+	describe('percentual da comissão (task 70)', () => {
+		it('nasce sem percentual: ninguém o definiu ainda', () => {
+			expect(RegraOperacional.padrao().comissaoPercentual).toBeNull()
+		})
+
+		it('alterar grava o percentual com duas casas e o põe em antes/depois', () => {
+			const regra = RegraOperacional.padrao()
+			const mudanca = regra.alterar({ ...VALORES_PADRAO, comissaoPercentual: '5' }, ADMIN, EM)
+			expect(mudanca).toEqual({ antes: { comissaoPercentual: null }, depois: { comissaoPercentual: '5.00' } })
+			expect(regra.comissaoPercentual).toBe('5.00')
+		})
+
+		it('o mesmo percentual escrito de outro jeito não é mudança', () => {
+			const regra = RegraOperacional.padrao()
+			regra.alterar({ ...VALORES_PADRAO, comissaoPercentual: '5.50' }, ADMIN, EM)
+			const { error } = tryCatch(() =>
+				regra.alterar({ ...VALORES_PADRAO, comissaoPercentual: '5.5' }, ADMIN, EM),
+			)
+			expect((error as BaseError).code).toBe('REGRAS_SEM_MUDANCA')
+		})
+
+		it('volta a nulo: os contratos seguintes ficam sem comissão', () => {
+			const regra = RegraOperacional.padrao()
+			regra.alterar({ ...VALORES_PADRAO, comissaoPercentual: '5.00' }, ADMIN, EM)
+			const mudanca = regra.alterar({ ...VALORES_PADRAO, comissaoPercentual: null }, ADMIN, EM)
+			expect(mudanca).toEqual({ antes: { comissaoPercentual: '5.00' }, depois: { comissaoPercentual: null } })
+		})
+
+		it('aceita 0,01 e 100; recusa 0, acima de 100, três casas e vírgula, dizendo o campo', () => {
+			for (const valor of ['0.01', '100']) {
+				const regra = RegraOperacional.padrao()
+				expect(() => regra.alterar({ ...VALORES_PADRAO, comissaoPercentual: valor }, ADMIN, EM)).not.toThrow()
+			}
+			for (const valor of ['0', '100.01', '5.555', '5,5', '']) {
+				const regra = RegraOperacional.padrao()
+				const { error } = tryCatch(() =>
+					regra.alterar({ ...VALORES_PADRAO, comissaoPercentual: valor }, ADMIN, EM),
+				)
+				expect((error as BaseError).code).toBe('REGRA_FORA_DO_INTERVALO')
+				expect((error as BaseError).details).toEqual({ campo: 'comissaoPercentual', valor })
+				expect(regra.comissaoPercentual).toBeNull()
+			}
+		})
+	})
 })

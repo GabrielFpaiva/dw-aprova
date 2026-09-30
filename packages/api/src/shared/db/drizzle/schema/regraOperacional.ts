@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { check, integer, pgTable, smallint, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { check, integer, numeric, pgTable, smallint, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { TETO_DE_ARQUIVO_MB } from '../../../storage/LimitesDocumento'
 import { usuario } from './usuario'
 
@@ -19,6 +19,10 @@ import { usuario } from './usuario'
  * produção (`TETO_DE_ARQUIVO_MB`): acima dele o storage recusaria o que a API aceitou. Spec
  * `2026-09-24-limite-de-arquivo-editavel-design.md`.
  *
+ * `comissao_percentual` é o percentual da comissão sobre o VGV (task 70, migration 0057), um só para
+ * todos: nulo enquanto o Gerente não o definiu, e aí o contrato assinado fica sem comissão. O
+ * contrato grava o percentual que valia na assinatura (`negociacao.comissao_percentual`).
+ *
  * `atualizada_por` é nulo enquanto ninguém salvou a tela. Sem cascata: quem saiu da equipe
  * continua sendo quem alterou (o nome também fica no evento de auditoria).
  */
@@ -31,6 +35,7 @@ export const regraOperacional = pgTable(
 		clienteSemContatoDias: integer('cliente_sem_contato_dias').notNull().default(7),
 		acessoAposFimDias: integer('acesso_apos_fim_dias').notNull().default(30),
 		tamanhoMaximoMb: integer('tamanho_maximo_mb').notNull().default(10),
+		comissaoPercentual: numeric('comissao_percentual', { precision: 5, scale: 2 }),
 		atualizadaEm: timestamp('atualizada_em', { withTimezone: true }).notNull().defaultNow(),
 		atualizadaPor: uuid('atualizada_por').references(() => usuario.id),
 	},
@@ -39,6 +44,10 @@ export const regraOperacional = pgTable(
 		check(
 			'regra_operacional_prazos_positivos',
 			sql`${t.leadSemContatoDias} between 1 and 365 and ${t.processoParadoDias} between 1 and 365 and ${t.clienteSemContatoDias} between 1 and 365 and ${t.acessoAposFimDias} between 1 and 365`,
+		),
+		check(
+			'regra_operacional_comissao_percentual',
+			sql`${t.comissaoPercentual} > 0 and ${t.comissaoPercentual} <= 100`,
 		),
 		check(
 			'regra_operacional_tamanho_de_arquivo',

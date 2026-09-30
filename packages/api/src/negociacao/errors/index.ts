@@ -1,4 +1,9 @@
-export type DomainErrors = 'TRANSICAO_DE_NEGOCIACAO_INVALIDA' | 'NEGOCIACAO_CORROMPIDA' | 'MOTIVO_OBRIGATORIO'
+export type DomainErrors =
+	| 'TRANSICAO_DE_NEGOCIACAO_INVALIDA'
+	| 'NEGOCIACAO_CORROMPIDA'
+	| 'MOTIVO_OBRIGATORIO'
+	/** O VGV ou o percentual da comissão fora do formato na assinatura do contrato (task 70). */
+	| 'VENDA_INVALIDA'
 
 export type ApplicationErrors =
 	| 'NEGOCIACAO_NAO_ENCONTRADA'
