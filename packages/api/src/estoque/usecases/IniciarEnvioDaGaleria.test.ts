@@ -1,10 +1,10 @@
 import 'reflect-metadata'
 import { describe, expect, it } from 'bun:test'
-import { galeriaKey } from '@estoque/objects'
+import { ehFotoPublica, galeriaKey } from '@estoque/objects'
 import { RegraOperacional } from '@regra/entities'
 import { RegrasOperacionais } from '@regra/repositories'
 import { Papel } from '@shared/auth/Papel'
-import { MockDocumentoStorage } from '@shared/storage/MockDocumentoStorage'
+import { MockFotoStorage } from '@shared/storage/MockFotoStorage'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { IniciarEnvioDaGaleria, IniciarEnvioDaGaleriaInputSchema } from './index'
@@ -28,7 +28,7 @@ function regrasCom(limiteDeArquivoMb: number): RegrasOperacionais {
 	})()
 }
 
-const novo = (limiteMb = 10) => new IniciarEnvioDaGaleria(new MockDocumentoStorage(), regrasCom(limiteMb))
+const novo = (limiteMb = 10) => new IniciarEnvioDaGaleria(new MockFotoStorage(), regrasCom(limiteMb))
 
 describe('IniciarEnvioDaGaleria', () => {
 	it('recusa a imagem acima do limite de arquivo vigente, que o bucket também recusaria', async () => {
@@ -37,14 +37,17 @@ describe('IniciarEnvioDaGaleria', () => {
 		expect((error as BaseError).code).toBe('ARQUIVO_ACIMA_DO_LIMITE')
 		expect((error as BaseError).publicDetails).toEqual({ limiteMb: '2' })
 		const noLimite = await novo(2).execute({ ...acima, tamanhoBytes: 2 * 1024 * 1024 }, dono)
-		expect(noLimite.chave).toStartWith('galeria/')
+		expect(noLimite.chave).toStartWith('fotos/')
 	})
 
-	it('devolve uma chave que a galeria aceita e a URL assinada dela', async () => {
+	it('devolve uma chave do bucket público que a galeria aceita e a URL assinada do envio', async () => {
 		const envio = await novo().execute({ contentType: 'image/png', tamanhoBytes: 1024 }, dono)
 		expect(galeriaKey.safeParse(envio.chave).success).toBe(true)
-		expect(envio.chave).toMatch(/^galeria\/[0-9a-f-]{36}\.png$/)
-		expect(envio.uploadUrl).toContain(envio.chave)
+		// uuid aleatório: o bucket é público e nunca listado, então o nome é o que protege a foto
+		// do empreendimento ainda não publicado (task 74)
+		expect(envio.chave).toMatch(/^fotos\/[0-9a-f-]{36}\.png$/)
+		expect(ehFotoPublica(envio.chave)).toBe(true)
+		expect(envio.uploadUrl).toContain(`/empreendimentos/${envio.chave}`)
 		expect(envio.expiresAt).toBeInstanceOf(Date)
 	})
 
