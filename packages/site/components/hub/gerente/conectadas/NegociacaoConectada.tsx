@@ -174,7 +174,9 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 			venda={leitura.dados.venda ? dadosDaVenda(leitura.dados.venda) : undefined}
 			podeCancelar={n.situacao === 'CONTRATO_ASSINADO'}
 			aoCancelar={() => {
+				// um aviso por vez no mesmo lugar (review do merge da #191): o do financeiro sai com o cancelamento
 				registro.fechar()
+				registro.limparAviso()
 				setMotivo('')
 				setPelaParcela(false)
 				setDepois(null)
@@ -190,6 +192,8 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 										rotulo: ACAO_DO_PASSO[passo],
 										aoClicar: () => {
 											setCancelando(false)
+											// um aviso por vez no mesmo lugar: o do cancelamento sai com o registro
+											setDepois(null)
 											registro.abrir({ negociacaoId: id, passo, subtitulo })
 										},
 									}

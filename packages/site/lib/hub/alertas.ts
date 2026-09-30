@@ -86,11 +86,12 @@ export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
 
 /**
  * Os tipos que só um papel recebe (review da #189): a linha dele na G04 dos outros é um interruptor que não
- * faz nada. O `LEAD_ENVIADO` vai só ao corretor do envio. O tipo fora deste mapa aparece para todos, como
- * o desconhecido.
+ * faz nada. O `LEAD_ENVIADO` vai só ao corretor do envio; o `FOLLOW_UP`, ao corretor dono ou ao Gerente
+ * (task 71). O tipo fora deste mapa aparece para todos, como o desconhecido.
  */
 const SO_PARA: Partial<Record<string, readonly Perfil['papel'][]>> = {
 	LEAD_ENVIADO: ['CORRETOR'],
+	FOLLOW_UP: ['CORRETOR', 'GERENTE'],
 }
 
 export function tipoNaG04Do(tipo: string, papel: Perfil['papel'] | undefined): boolean {

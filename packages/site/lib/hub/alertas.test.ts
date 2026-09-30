@@ -19,7 +19,7 @@ describe('hub · G04', () => {
 describe('hub · G04 com a fase 1D', () => {
 	/** A 1D criou o aviso ao correspondente quando a sinalização atribui o processo a ele. */
 	it('tem o processo atribuído, depois dos da 1A', () => {
-		expect(TIPOS_DA_G04.at(-3)).toBe('PROCESSO_ATRIBUIDO')
+		expect(TIPOS_DA_G04.at(-4)).toBe('PROCESSO_ATRIBUIDO')
 		expect(ALERTAS.PROCESSO_ATRIBUIDO).toEqual({
 			titulo: 'Processo atribuído',
 			detalhe: 'Um processo novo ficou com você',
@@ -55,6 +55,14 @@ describe('hub · G04: o que cada papel recebe (review da #189)', () => {
 		expect(tipoNaG04Do('LEAD_ENVIADO', 'GERENTE')).toBe(false)
 		expect(tipoNaG04Do('LEAD_ENVIADO', 'CORRESPONDENTE')).toBe(false)
 		expect(tipoNaG04Do('LEAD_ENVIADO', undefined)).toBe(false)
+	})
+
+	/** Review do merge da #191: o follow-up vai ao corretor dono, ou ao Gerente quando não há corretor. */
+	it('o follow-up só aparece para o corretor e o Gerente', () => {
+		expect(tipoNaG04Do('FOLLOW_UP', 'CORRETOR')).toBe(true)
+		expect(tipoNaG04Do('FOLLOW_UP', 'GERENTE')).toBe(true)
+		expect(tipoNaG04Do('FOLLOW_UP', 'CORRESPONDENTE')).toBe(false)
+		expect(tipoNaG04Do('FOLLOW_UP', 'FINANCEIRO')).toBe(false)
 	})
 
 	it('os outros tipos seguem para todos', () => {
