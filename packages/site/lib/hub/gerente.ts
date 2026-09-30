@@ -1,4 +1,5 @@
 import { ErroDaApi } from './api'
+import { type DadosDoCorretorDigitados, dadosDoCorretorCompletos } from './conviteDeCorretor'
 
 /**
  * Task 59: as leituras do Gerente pelo caminho antigo. A Vercel costuma publicar antes de o Render
@@ -152,9 +153,12 @@ const MAXIMO_DO_EMAIL = 160
 
 /**
  * Nome, e-mail com cara de e-mail e perfil, dentro dos limites da API: o que passa daqui e a API
- * recusa cairia na mensagem genérica. A API confere o e-mail de verdade.
+ * recusa cairia na mensagem genérica. A API confere o e-mail de verdade. O corretor pede ainda CRECI,
+ * WhatsApp e CPF (task 64).
  */
-export function conviteCompleto(v: { nome: string; email: string; papel: string }): boolean {
+export function conviteCompleto(
+	v: { nome: string; email: string; papel: string } & DadosDoCorretorDigitados,
+): boolean {
 	const nome = v.nome.trim()
 	const email = v.email.trim()
 	return (
@@ -162,7 +166,8 @@ export function conviteCompleto(v: { nome: string; email: string; papel: string 
 		nome.length <= MAXIMO_DO_NOME &&
 		email.length <= MAXIMO_DO_EMAIL &&
 		/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) &&
-		v.papel !== ''
+		v.papel !== '' &&
+		(v.papel !== 'CORRETOR' || dadosDoCorretorCompletos(v))
 	)
 }
 
@@ -178,6 +183,8 @@ export function mensagemDoErroDoConvite(erro: unknown): string {
 			return 'O convite foi criado, mas o e-mail não saiu. Use "Reenviar convite" na linha dele.'
 		case 'EMAIL_JA_CONVIDADO':
 			return 'Este e-mail já tem convite esperando. Use "Reenviar convite" na linha dele.'
+		case 'DADOS_DO_CORRETOR_OBRIGATORIOS':
+			return 'Preencha o CRECI, o WhatsApp e o CPF do corretor.'
 		case 'CONVITE_JA_UTILIZADO':
 			return 'Este convite já foi aceito.'
 		case 'CONVITE_NAO_ENCONTRADO':
