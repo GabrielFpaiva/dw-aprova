@@ -20,10 +20,9 @@ CREATE TABLE IF NOT EXISTS "envio_de_lead" (
 --> statement-breakpoint
 ALTER TABLE "envio_de_lead" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 -- A ordem de nascimento (review do Codex na #189). Em produção a tabela nasce com a coluna, e isto não faz
--- nada. ATENÇÃO: o `drizzle-kit migrate` NÃO roda esta migration de novo num banco que já registrou a
--- primeira versão dela (o `when` é o mesmo); banco de desenvolvimento nessa situação roda este arquivo à mão
--- (é idempotente) ou é recriado do template. Rodado à mão, as linhas que já existiam ganham a `ordem` na
--- ordem física da tabela, não pela `enviada_em` (só importa em banco de teste).
+-- nada. ATENÇÃO: o `drizzle-kit migrate` NÃO roda esta migration de novo num banco que já registrou uma
+-- versão dela (o `when` é o mesmo), e nesse banco também pula a 0051–0054, de `when` menor; banco de
+-- desenvolvimento nessa situação é recriado do template (ver `docs/migrations-pendentes.md`).
 ALTER TABLE "envio_de_lead" ADD COLUMN IF NOT EXISTS "ordem" bigint NOT NULL GENERATED ALWAYS AS IDENTITY (sequence name "envio_de_lead_ordem_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1);--> statement-breakpoint
 ALTER TABLE "lead" ADD COLUMN IF NOT EXISTS "responsavel_id" uuid;--> statement-breakpoint
 DO $$

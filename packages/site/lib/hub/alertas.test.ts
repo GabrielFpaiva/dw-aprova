@@ -41,7 +41,8 @@ describe('hub · G04 com o envio do lead (task 63)', () => {
 		expect(TIPOS_DA_G04.at(-1)).toBe('LEAD_ENVIADO')
 		expect(ALERTAS.LEAD_ENVIADO).toEqual({
 			titulo: 'Lead enviado',
-			detalhe: 'O Gerente enviou um lead para você aceitar em 5 minutos; sempre na hora, mesmo com o resumo diário',
+			detalhe:
+				'O Gerente enviou um lead para você aceitar em 5 minutos; sempre na hora, mesmo com o resumo diário',
 		})
 	})
 })

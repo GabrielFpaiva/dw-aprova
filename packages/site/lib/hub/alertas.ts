@@ -73,7 +73,8 @@ export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
 	/** Task 63: o Gerente enviou um lead ao corretor, que tem 5 minutos para aceitar. */
 	LEAD_ENVIADO: {
 		titulo: 'Lead enviado',
-		detalhe: 'O Gerente enviou um lead para você aceitar em 5 minutos; sempre na hora, mesmo com o resumo diário',
+		detalhe:
+			'O Gerente enviou um lead para você aceitar em 5 minutos; sempre na hora, mesmo com o resumo diário',
 	},
 }
 

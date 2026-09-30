@@ -254,6 +254,9 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	const detalhes = detalhesDosIndicadores(indicadores)
 	const escolhido = corretores.find(c => c.id === filtros.corretor)
 	const abrirEnvio = (leadId: string) => {
+		// o aviso vermelho é um só para a lista: o de uma triagem ou "Retomar" anterior esconderia o do envio
+		triar.limparErroNaTela()
+		retomar.limparErro()
 		setErroNaTela(undefined)
 		setEnvio({ leadId, busca: '', escolhido: null })
 	}
@@ -344,7 +347,10 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 						: null,
 					delegadaA: l.triagemDelegadaA?.nome ?? null,
 				}))}
-				aoEnviar={abrirEnvio}
+				aoEnviar={id => {
+					// a lista velha à vista enquanto a nova lê: a ação espera, como as da triagem
+					if (!trocando) abrirEnvio(id)
+				}}
 				enviando={enviando && envio ? envio.leadId : null}
 				envio={
 					envio && doEnvio && envioVale
