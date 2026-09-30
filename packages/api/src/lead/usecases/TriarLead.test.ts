@@ -7,6 +7,7 @@ import { EstadoLead, TriagemDoLead } from '@lead/enums'
 import { INSTANCE_REGISTRY } from '@lead/registry'
 import { LeadRepository } from '@lead/repositories'
 import { Papel } from '@shared/auth'
+import { db } from '@shared/db/drizzle'
 import type { BaseError } from '@shared/types/BaseError'
 import {
 	ADMIN_ID,
@@ -20,6 +21,7 @@ import {
 	TestBed,
 } from '@test/support'
 import { erroDe } from '@test/support/erro'
+import { sql } from 'drizzle-orm'
 import { TriarLead } from './TriarLead'
 
 const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
@@ -116,6 +118,23 @@ describe('TriarLead', () => {
 			usecase.execute({ id: lead.id.value, triagem: TriagemDoLead.NOME_SUJO }, correspondente),
 		)
 		expect((erro as BaseError).code).toBe('LEAD_NAO_ENCONTRADO')
+		expect((await leads.findByIdNoEscopo(lead.id.value))?.triagem).toBeNull()
+	})
+
+	it('o correspondente que já saiu, ou mudou de papel, não tria nem o que ficou delegado a ele', async () => {
+		lead.delegarTriagem(CORRESPONDENTE_ID)
+		await leads.salvarTriagem(lead)
+
+		for (const mudanca of [sql`ativo = false`, sql`papel = 'CORRETOR'`]) {
+			await db.execute(sql`update usuario set ${mudanca} where id = ${CORRESPONDENTE_ID}`)
+			const erro = await erroDe(
+				usecase.execute({ id: lead.id.value, triagem: TriagemDoLead.NOME_SUJO }, correspondente),
+			)
+			expect((erro as BaseError).code).toBe('LEAD_NAO_ENCONTRADO')
+			await db.execute(
+				sql`update usuario set ativo = true, papel = 'CORRESPONDENTE' where id = ${CORRESPONDENTE_ID}`,
+			)
+		}
 		expect((await leads.findByIdNoEscopo(lead.id.value))?.triagem).toBeNull()
 	})
 

@@ -33,11 +33,16 @@ export function tomDaTriagem(triagem: string): TomDaTriagem {
 	return TRIAGENS.find(t => t.valor === triagem)?.tom ?? 'neutro'
 }
 
-/** O "Salvar triagem" só habilita com a escolha, e com a descrição no `OUTRO`, dentro do limite da API. */
+/**
+ * O "Salvar triagem" só habilita com a escolha, e com a descrição no `OUTRO`, dentro do limite da API.
+ * O limite é do texto aparado, que é o que vai à API; o campo não corta (`maxLength` cortaria o colado
+ * com espaço em volta antes de aparar).
+ */
 export function triagemCompleta(v: { triagem: string; descricao: string }): boolean {
 	if (!v.triagem) return false
-	if (v.descricao.length > DESCRICAO_MAXIMA) return false
-	return v.triagem !== 'OUTRO' || v.descricao.trim() !== ''
+	const descricao = v.descricao.trim()
+	if (descricao.length > DESCRICAO_MAXIMA) return false
+	return v.triagem !== 'OUTRO' || descricao !== ''
 }
 
 /** `PUT /leads/:id/triagem`. */

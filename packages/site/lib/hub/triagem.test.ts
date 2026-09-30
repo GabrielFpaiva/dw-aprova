@@ -35,6 +35,8 @@ describe('hub · triagem do lead (task 62)', () => {
 		expect(triagemCompleta({ triagem: 'OUTRO', descricao: '   ' })).toBe(false)
 		expect(triagemCompleta({ triagem: 'OUTRO', descricao: 'mora fora' })).toBe(true)
 		expect(triagemCompleta({ triagem: 'NOME_SUJO', descricao: 'x'.repeat(501) })).toBe(false)
+		// o limite é do texto aparado, que é o que vai à API (review da #187)
+		expect(triagemCompleta({ triagem: 'OUTRO', descricao: `  ${'x'.repeat(500)}\n ` })).toBe(true)
 	})
 
 	it('os caminhos das rotas do lead', () => {

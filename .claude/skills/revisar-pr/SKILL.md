@@ -89,6 +89,12 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   fila sem trava e grava depois. Uma saída que termina no meio deixa o trabalho novo com a conta
   inativa. Quem escolhe trava o escolhido para leitura (`findByIdCompartilhado`) e reconfere, como a
   `EscolherCorretor`. *Telas do Dono, `EscolherCorrespondente` × `DesativarUsuario` (item 43).*
+- **FK conta como trava.** Gravar uma coluna que referencia `usuario` toma `FOR KEY SHARE` na linha
+  dele; um usecase que trava o usuário antes e o lead depois inverte a ordem de quem trava o lead e
+  grava o FK. A triagem travava o lead e gravava `triada_por`; a saída do correspondente travava o
+  usuário e devolvia as triagens (UPDATE no lead): deadlock. Quem grava o FK lê o usuário com
+  `findByIdCompartilhado` antes do lead, na ordem da saída. *#187, `TriarLead` × `DesativarUsuario`
+  e `EditarPermissoes`.*
 - **Leitura que vira `publico`.** O `Handler` deixa de barrar e a decisão passa ao `handle`: confira
   (a) a mesma classe em outra rota (`/empreendimentos-admin` usa o mesmo usecase), (b) quem obtém a
   credencial nova (o token de cliente sai do `IdentificarCliente` para qualquer CPF válido: é quase

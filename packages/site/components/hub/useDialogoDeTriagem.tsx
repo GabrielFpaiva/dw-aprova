@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { chamarApi } from '@/lib/hub/api'
 import { comecarAtividade } from '@/lib/hub/atividade'
 import { mensagemDaAcao } from '@/lib/hub/falhas'
@@ -22,6 +22,8 @@ export function useDialogoDeTriagem(reler: () => Promise<unknown>) {
 	const [triagem, setTriagem] = useState('')
 	const [descricao, setDescricao] = useState('')
 	const [enviando, setEnviando] = useState(false)
+	/** A trava do envio é uma ref, como no `useAcao`: dois cliques no mesmo tick passariam pelo estado. */
+	const emVoo = useRef(false)
 	const [erro, setErro] = useState<string | undefined>()
 	const [erroNaTela, setErroNaTela] = useState<string | undefined>()
 
@@ -38,7 +40,8 @@ export function useDialogoDeTriagem(reler: () => Promise<unknown>) {
 	}
 
 	const confirmar = async () => {
-		if (!aberto || enviando) return
+		if (!aberto || emVoo.current) return
+		emVoo.current = true
 		setEnviando(true)
 		setErro(undefined)
 		const terminar = comecarAtividade()
@@ -57,6 +60,7 @@ export function useDialogoDeTriagem(reler: () => Promise<unknown>) {
 			} else setErro(mensagemDaAcao(e, mensagemDoErroDaTriagem))
 		} finally {
 			terminar()
+			emVoo.current = false
 			setEnviando(false)
 		}
 	}

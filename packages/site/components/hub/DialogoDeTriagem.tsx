@@ -1,7 +1,7 @@
 'use client'
 
 import { ClipboardCheck, ListChecks, MessageSquareText } from 'lucide-react'
-import { DESCRICAO_MAXIMA, TRIAGENS, triagemCompleta } from '@/lib/hub/triagem'
+import { TRIAGENS, triagemCompleta } from '@/lib/hub/triagem'
 import { AreaDeTexto } from './AreaDeTexto'
 import { CampoDeEscolha } from './CampoDeEscolha'
 import { Dialogo } from './Dialogo'
@@ -43,7 +43,7 @@ export function DialogoDeTriagem(props: DialogoDeTriagemProps) {
 				rotulo: props.enviando ? 'Salvando…' : 'Salvar triagem',
 				icone: ClipboardCheck,
 				carregando: props.enviando,
-				desabilitado: !completa || props.enviando,
+				desabilitado: !completa,
 				dica: !props.triagem
 					? 'Escolha o resultado da triagem'
 					: !completa
@@ -72,7 +72,6 @@ export function DialogoDeTriagem(props: DialogoDeTriagemProps) {
 				rotulo={outro ? 'Descrição (obrigatória em "Outro")' : 'Descrição (opcional)'}
 				icone={MessageSquareText}
 				altura={72}
-				maxLength={DESCRICAO_MAXIMA}
 				value={props.descricao}
 				readOnly={props.enviando}
 				onChange={e => props.aoDescrever?.(e.target.value)}

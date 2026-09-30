@@ -1,3 +1,5 @@
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { UsuarioRepository } from '@equipe/repositories'
 import { TriagemDoLead } from '@lead/enums'
 import type { ApplicationErrors } from '@lead/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -29,6 +31,11 @@ export const TriagemGravadaSchema = z.object({
  *
  * Grava pelo `salvarTriagem`, que não toca em `updated_at`: triar não é contato, e a espera da fila
  * (A02, B02, fila do dia) segue contando.
+ *
+ * O correspondente lê a própria linha com `FOR SHARE` antes do lead (review da #187). Gravar
+ * `triada_por` toma `FOR KEY SHARE` nela (é FK para `usuario`), e a saída ou a troca de papel dele
+ * trava essa linha antes de devolver as triagens: travar o lead primeiro fecharia o círculo. Na ordem
+ * da `DelegarTriagem` (usuário, depois lead), a triagem espera a saída e responde "não encontrado".
  */
 @injectable()
 export class TriarLead extends Handler<typeof TriarLeadInputSchema, typeof TriagemGravadaSchema> {
@@ -38,13 +45,23 @@ export class TriarLead extends Handler<typeof TriarLeadInputSchema, typeof Triag
 	readonly inputSchema = TriarLeadInputSchema
 	readonly outputSchema = TriagemGravadaSchema
 
-	constructor(private readonly leadRepository: LeadRepository) {
+	constructor(
+		private readonly leadRepository: LeadRepository,
+		private readonly usuarioRepository: UsuarioRepository,
+	) {
 		super()
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const usuario = ctx.usuario!
 		return this.withTransaction(ctx, async transaction => {
+			if (usuario.papel === Papel.CORRESPONDENTE) {
+				const eu = await this.usuarioRepository.findByIdCompartilhado(usuario.id, transaction)
+				if (!eu?.ativo || eu.papel !== Papel.CORRESPONDENTE) {
+					throw new BaseError<ApplicationErrors>('LEAD_NAO_ENCONTRADO')
+				}
+			}
+
 			/** Travado (`FOR UPDATE`): um "Retomar" do Gerente ao mesmo tempo espera, ou é esperado. */
 			const lead = await this.leadRepository.findById(input.id, { tipo: 'TODOS' }, transaction)
 			const delegadaAQuemTria = lead?.triagemDelegadaA?.value === usuario.id

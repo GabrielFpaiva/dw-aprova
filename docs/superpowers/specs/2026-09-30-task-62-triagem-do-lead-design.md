@@ -24,6 +24,9 @@ um lead a um correspondente. Não é análise de crédito (essa é a 65). Migrat
   correspondente ou o próprio Gerente), quando o Gerente a retoma e quando o correspondente sai ou
   deixa de ser correspondente. Delegar de novo troca o correspondente. Um lead já triado pode ser
   delegado (uma segunda opinião): a C01 mostra "antes: Nome limpável".
+- A delegação fica gravada no lead que sai da fila do Gerente (negociação viva, encerrado): some da
+  C01 e da A02, mas volta com o `delegadaEm` antigo se o lead voltar à fila, e conta nos
+  `triagensDevolvidas` da saída do correspondente.
 - **Triar e delegar não mexem no estado do lead nem no `updated_at`.** A espera da fila (A02, B02,
   fila do dia) é contada do `updated_at`, e triar não é contato: o repositório grava a triagem por
   `salvarTriagem`, que só escreve as seis colunas. Nenhuma fila muda de membro por causa da triagem.
@@ -35,6 +38,10 @@ um lead a um correspondente. Não é análise de crédito (essa é a 65). Migrat
 - `PUT /leads/:id/triagem` — **`TriarLead`**, Gerente e correspondente. O Gerente tria qualquer lead; o
   correspondente, só o delegado a ele: os outros respondem 404 `LEAD_NAO_ENCONTRADO`, como a carteira
   alheia ao corretor. O lead é lido travado (`FOR UPDATE`), então um "Retomar" simultâneo se enfileira.
+  O correspondente lê antes a própria linha com `FOR SHARE` (ativo e correspondente, senão 404), na
+  ordem da `DelegarTriagem`: gravar `triada_por` toma `FOR KEY SHARE` nessa linha (é FK), e a saída
+  dele trava o usuário antes de devolver as triagens — travar o lead primeiro dava deadlock (review da
+  #187, `TriarLead.corrida.test.ts`).
   422 `DESCRICAO_OBRIGATORIA`. Evento `triar_lead` `{ triagem, delegada }` — **sem a descrição**, que é
   texto livre sobre a pessoa (como o texto da anotação da 67).
 - `PUT /leads/:id/triagem/delegacao` — **`DelegarTriagem`**, só Gerente. Só correspondente **ativo**
@@ -63,6 +70,9 @@ na lista de quem não entra mais nela.
   ele, a delegação mais antiga primeiro, **na régua da A02** — o lead que saiu da fila do Gerente
   (negociação viva, encerrado) sai daqui também, e as duas listas nunca discordam. Traz nome, CPF
   inteiro (decisão abaixo), WhatsApp, origem, quando foi delegado e a triagem anterior.
+  Cortada em 50 linhas, sem aviso, como as outras listas do Hub até a paginação (task 42): a
+  delegação é feita à mão, lead a lead, e a mais antiga vem primeiro, então nenhuma fica para trás —
+  a 51ª aparece quando uma das 50 é triada (aceito no review da #187).
 - **Cópia do titular (LGPD)**: a seção "Acompanhamento comercial" leva a triagem (com o rótulo) e a
   descrição — "nome sujo" é dado pessoal.
 - A B02 e a fila do dia do corretor **não** mudam: a triagem não troca estado nem membro de fila, e o
