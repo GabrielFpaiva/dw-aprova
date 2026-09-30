@@ -83,6 +83,26 @@ interface Delegacao {
  * O lead da captura não tem cliente: tem o nome e o WhatsApp que a pessoa deixou. Os outros têm cliente,
  * e o contato mora nele. Um dos dois sempre existe (a regra de `capturar` e o CHECK `lead_tem_contato`).
  */
+/**
+ * A origem sem o corretor de origem quando o cliente já tem outro corretor (decisão do Pablo, 30/09): o
+ * follow-up volta ao corretor de origem (`DONO_DO_FOLLOW_UP`), e o do cliente é quem segue com ele. O resto
+ * da chegada (canal, campanha, anúncio, link) fica. Sem corretor no cliente, ou o mesmo, nada muda.
+ */
+function semOutroCorretorDeOrigem(
+	origem: OrigemComercial,
+	corretorDoClienteId: string | null,
+): OrigemComercial {
+	const deOrigem = origem.corretorOrigemId?.value ?? null
+	if (!corretorDoClienteId || !deOrigem || deOrigem === corretorDoClienteId) return origem
+	return OrigemComercial.criar({
+		origem: origem.origem,
+		campanha: origem.campanha,
+		anuncio: origem.anuncio,
+		link: origem.link,
+		corretorOrigemId: null,
+	})
+}
+
 export class Lead extends AggregateRoot {
 	private constructor(
 		id: Id,
@@ -260,16 +280,7 @@ export class Lead extends AggregateRoot {
 		if (this.cliente) throw new BaseError<DomainErrors>('LEAD_JA_VINCULADO')
 		this.cliente = new Id(clienteId)
 		this.responsavel = null
-		const deOrigem = this.origemGravada.corretorOrigemId?.value ?? null
-		if (corretorDoClienteId && deOrigem && deOrigem !== corretorDoClienteId) {
-			this.origemGravada = OrigemComercial.criar({
-				origem: this.origemGravada.origem,
-				campanha: this.origemGravada.campanha,
-				anuncio: this.origemGravada.anuncio,
-				link: this.origemGravada.link,
-				corretorOrigemId: null,
-			})
-		}
+		this.origemGravada = semOutroCorretorDeOrigem(this.origemGravada, corretorDoClienteId)
 	}
 
 	/**
@@ -318,11 +329,13 @@ export class Lead extends AggregateRoot {
 	 * de um cliente com lead, e `lead.cliente_id` é único (um lead por pessoa). Fica o lead do cliente (o id, o
 	 * cliente, a observação); do da captura vêm:
 	 *
-	 * - **a origem inteira de um dos dois** (`origemDaCaptura`), nunca campos misturados (a campanha de um, o
-	 *   corretor de origem do outro contariam uma chegada que não houve). Quem escolhe é o vínculo: a do mais
-	 *   antigo ("gravada uma vez", decisão 4, é a do primeiro contato), mas a do lead do cliente sempre que o
-	 *   cliente já tem corretor — ele segue com esse corretor, e o follow-up, que volta ao corretor de origem,
-	 *   também (decisão do Pablo, 30/09);
+	 * - **a origem inteira de um dos dois**, nunca campos misturados (a campanha de um, o corretor de origem
+	 *   do outro contariam uma chegada que não houve). No cliente sem corretor, quem escolhe é o vínculo
+	 *   (`origemDaCaptura`): a do mais antigo ("gravada uma vez", decisão 4, é a do primeiro contato). No
+	 *   cliente que já tem corretor (`corretorDoClienteId`), ele segue com esse corretor, e o follow-up, que
+	 *   volta ao corretor de origem, também (decisão do Pablo, 30/09): fica a origem que aponta para ele (a da
+	 *   captura só se a do cliente não aponta), senão a do lead do cliente; e o corretor de origem que não é o
+	 *   do cliente sai, como no `vincularAoCliente` (review da #197);
 	 * - o **contato** da captura, se o lead do cliente não tem (é o que a pessoa deixou, e a cópia do titular o
 	 *   mostra);
 	 * - o **estado** mais adiantado do atendimento (`NOVO` → `CONTATO_PENDENTE` → `CONTATO_REALIZADO` →
@@ -338,7 +351,10 @@ export class Lead extends AggregateRoot {
 	static fundir(
 		doCliente: Lead,
 		daCaptura: Lead,
-		{ origemDaCaptura }: { origemDaCaptura: boolean },
+		{
+			origemDaCaptura,
+			corretorDoClienteId = null,
+		}: { origemDaCaptura: boolean; corretorDoClienteId?: string | null },
 	): { lead: Lead; estadoDaCaptura: boolean } {
 		if (!doCliente.cliente || daCaptura.cliente) throw new BaseError<DomainErrors>('LEAD_JA_VINCULADO')
 
@@ -348,7 +364,16 @@ export class Lead extends AggregateRoot {
 			(atendimento.includes(doCliente.estadoAtual) &&
 				atendimento.indexOf(daCaptura.estadoAtual) > atendimento.indexOf(doCliente.estadoAtual))
 		const doEstado = estadoDaCaptura ? daCaptura : doCliente
-		const daOrigem = origemDaCaptura ? daCaptura : doCliente
+		const apontaParaOCorretor = (lead: Lead) =>
+			lead.origemGravada.corretorOrigemId?.value === corretorDoClienteId
+		const daOrigem =
+			corretorDoClienteId === null
+				? origemDaCaptura
+					? daCaptura
+					: doCliente
+				: apontaParaOCorretor(daCaptura) && !apontaParaOCorretor(doCliente)
+					? daCaptura
+					: doCliente
 		const triagens = [doCliente.triagemGravada, daCaptura.triagemGravada].filter(
 			(t): t is TriagemGravada => t !== null,
 		)
@@ -361,7 +386,7 @@ export class Lead extends AggregateRoot {
 			doEstado.motivo,
 			doEstado.autor,
 			doEstado.quando,
-			daOrigem.origemGravada,
+			semOutroCorretorDeOrigem(daOrigem.origemGravada, corretorDoClienteId),
 			doCliente.observacao ?? daCaptura.observacao,
 			doCliente.nomeDaCaptura ?? daCaptura.nomeDaCaptura,
 			doCliente.telefoneDaCaptura ?? daCaptura.telefoneDaCaptura,

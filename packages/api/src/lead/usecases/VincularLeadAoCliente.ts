@@ -56,7 +56,8 @@ export const VincularLeadAoClienteOutputSchema = z.object({
  *   cliente;
  * - **cliente sem lead**: o lead da captura passa a ser o dele;
  * - **cliente com lead**: os dois se fundem (`Lead.fundir`) — fica o do cliente (`lead.cliente_id` é único),
- *   com a origem do mais antigo (a do lead do cliente, se ele já tem corretor), o estado mais adiantado e a
+ *   com a origem do mais antigo (se o cliente já tem corretor, a que aponta para ele, senão a do lead do
+ *   cliente, sem o corretor de origem que não é o dele), o estado mais adiantado e a
  *   triagem mais recente; os envios ao corretor e os
  *   pedidos do titular passam a ele, e o da captura é apagado.
  *
@@ -164,11 +165,13 @@ export class VincularLeadAoCliente extends Handler<
 			if (doCliente) {
 				/**
 				 * A origem do mais antigo, salvo com o cliente que já tem corretor: ele segue com esse corretor, e o
-				 * follow-up (que volta ao corretor de origem) também — decisão do Pablo, 30/09 (review da #194).
+				 * follow-up (que volta ao corretor de origem) também — decisão do Pablo, 30/09 (review da #194). Aí
+				 * a fusão compara o corretor de origem de cada um com o do cliente, como o caminho sem fusão
+				 * (review da #197).
 				 */
 				const origemDaCaptura =
 					corretorDoClienteId === null && (await this.maisAntigo(daCaptura, doCliente, tx))
-				const fusao = Lead.fundir(doCliente, daCaptura, { origemDaCaptura })
+				const fusao = Lead.fundir(doCliente, daCaptura, { origemDaCaptura, corretorDoClienteId })
 				envios = await this.envios.passarAoLead(daCaptura.id.value, doCliente.id.value, tx)
 				await this.leads.fundir(
 					fusao.lead,

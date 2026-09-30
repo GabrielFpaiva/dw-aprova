@@ -551,6 +551,46 @@ describe('Lead · vínculo da captura ao cliente (task 75)', () => {
 			expect(lead.observacao).toBe('veio pelo plantão')
 		})
 
+		/**
+		 * Review da #197: com o cliente que já tem corretor (Z), a fusão segue a regra do `vincularAoCliente`. A
+		 * origem que aponta para Z fica (é a chegada real, e o follow-up vai a ele); nenhuma apontando, fica a do
+		 * lead do cliente, sem o corretor de origem que não é Z — o follow-up cai no `cliente.corretor_id`.
+		 */
+		it('cliente com corretor: fica a origem que aponta para ele, e o corretor de origem que não é ele sai', () => {
+			const transferido = Lead.create({ clienteId: CLIENTE_ID, corretorOrigemId: CORRESPONDENTE_ID })
+			const pelaCaptura = Lead.fundir(transferido, capturado(), {
+				origemDaCaptura: false,
+				corretorDoClienteId: CORRETOR_ID,
+			}).lead
+			expect(pelaCaptura.corretorOrigemId?.value).toBe(CORRETOR_ID)
+			expect(pelaCaptura.origem).toBe(OrigemDoLead.INSTAGRAM)
+			expect(pelaCaptura.campanha).toBe('lancamento')
+
+			const doMesmo = Lead.create({
+				clienteId: CLIENTE_ID,
+				origem: OrigemDoLead.INDICACAO,
+				corretorOrigemId: CORRETOR_ID,
+			})
+			const peloCliente = Lead.fundir(doMesmo, capturado(), {
+				origemDaCaptura: true,
+				corretorDoClienteId: CORRETOR_ID,
+			}).lead
+			expect(peloCliente.origem).toBe(OrigemDoLead.INDICACAO)
+			expect(peloCliente.corretorOrigemId?.value).toBe(CORRETOR_ID)
+
+			const nenhuma = Lead.fundir(
+				Lead.create({
+					clienteId: CLIENTE_ID,
+					origem: OrigemDoLead.INDICACAO,
+					corretorOrigemId: CORRESPONDENTE_ID,
+				}),
+				capturado(),
+				{ origemDaCaptura: false, corretorDoClienteId: '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a' },
+			).lead
+			expect(nenhuma.origem).toBe(OrigemDoLead.INDICACAO)
+			expect(nenhuma.corretorOrigemId).toBeNull()
+		})
+
 		it('o estado é o mais adiantado do atendimento; o encerrado ou recuperado do cliente fica', () => {
 			const daCaptura = capturado()
 			daCaptura.registrarContato(EstadoLead.CONTATO_PENDENTE)

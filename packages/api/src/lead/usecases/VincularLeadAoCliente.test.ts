@@ -412,6 +412,77 @@ describe('VincularLeadAoCliente (task 75)', () => {
 			})
 		})
 
+		/**
+		 * Review da #197: a fusão compara o corretor de origem com o do cliente, como o caminho sem fusão. O cliente
+		 * foi transferido de Y para Z na A11, mas o lead dele ainda diz Y; chega a captura pelo link de Z. O
+		 * follow-up é de Z, e a origem que fica é a da captura, que aponta para ele.
+		 */
+		it('na fusão, o cliente transferido de Y para Z com a captura de Z: a origem e o follow-up são de Z', async () => {
+			const existente = await criarCliente({ cpf: cpfValido(), corretorId: CORRETOR_ID })
+			const doCliente = await criarLead({
+				clienteId: existente.id,
+				origem: 'INDICACAO',
+				corretorOrigemId: OUTRO_CORRETOR,
+				createdAt: new Date(AGORA.getTime() - 5 * 86_400_000),
+			})
+			const capturado = await criarLeadDaCaptura({
+				origem: 'INSTAGRAM',
+				campanha: 'lancamento',
+				corretorOrigemId: CORRETOR_ID,
+			})
+			expect(await donoDoFollowUp(existente.id)).toBe(OUTRO_CORRETOR)
+
+			await vincular.execute({ id: capturado.id, cpf: existente.cpf }, como(gerente))
+
+			expect(await donoDoFollowUp(existente.id)).toBe(CORRETOR_ID)
+			expect(await linhaDoLead(doCliente.id)).toMatchObject({
+				origem: 'INSTAGRAM',
+				campanha: 'lancamento',
+				corretorOrigemId: CORRETOR_ID,
+			})
+		})
+
+		it('na fusão, a captura mais antiga que já é do corretor do cliente: a origem real dela fica', async () => {
+			const existente = await criarCliente({ cpf: cpfValido(), corretorId: CORRETOR_ID })
+			const doCliente = await criarLead({
+				clienteId: existente.id,
+				origem: 'INDICACAO',
+				corretorOrigemId: null,
+			})
+			const capturado = await criarLeadDaCaptura({
+				origem: 'INSTAGRAM',
+				campanha: 'lancamento',
+				anuncio: 'video-1',
+				corretorOrigemId: CORRETOR_ID,
+				createdAt: new Date(AGORA.getTime() - 3 * 86_400_000),
+			})
+
+			await vincular.execute({ id: capturado.id, cpf: existente.cpf }, como(gerente))
+
+			expect(await linhaDoLead(doCliente.id)).toMatchObject({
+				origem: 'INSTAGRAM',
+				campanha: 'lancamento',
+				anuncio: 'video-1',
+				corretorOrigemId: CORRETOR_ID,
+			})
+			expect(await donoDoFollowUp(existente.id)).toBe(CORRETOR_ID)
+		})
+
+		it('na fusão, nenhuma origem aponta para o corretor do cliente: a do cliente fica, sem o corretor de origem', async () => {
+			const existente = await criarCliente({ cpf: cpfValido(), corretorId: CORRETOR_ID })
+			const doCliente = await criarLead({
+				clienteId: existente.id,
+				origem: 'INDICACAO',
+				corretorOrigemId: OUTRO_CORRETOR,
+			})
+			const capturado = await criarLeadDaCaptura({ origem: 'INSTAGRAM', corretorOrigemId: OUTRO_CORRETOR })
+
+			await vincular.execute({ id: capturado.id, cpf: existente.cpf }, como(gerente))
+
+			expect(await linhaDoLead(doCliente.id)).toMatchObject({ origem: 'INDICACAO', corretorOrigemId: null })
+			expect(await donoDoFollowUp(existente.id)).toBe(CORRETOR_ID)
+		})
+
 		it('no cliente sem lead, o corretor do link da captura não vira o de origem; o resto da chegada fica', async () => {
 			const existente = await criarCliente({ cpf: cpfValido(), corretorId: CORRETOR_ID })
 			const capturado = await criarLeadDaCaptura({
