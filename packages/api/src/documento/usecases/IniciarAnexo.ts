@@ -3,7 +3,7 @@ import { ClienteRepository } from '@cliente/repositories'
 import { Documento } from '@documento/entities'
 import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
 import type { ApplicationErrors } from '@documento/errors'
-import { alcanca, type ContextoDoDocumento, levaDo } from '@documento/objects'
+import { aceitaAnexo, alcanca, type ContextoDoDocumento } from '@documento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -113,8 +113,8 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 				})
 			}
 
-			/** O que a regra das levas pede, mais a carteira de trabalho, que é "quando aplicável" (23/09). */
-			if (input.tipo !== TipoDocumento.CARTEIRA_TRABALHO && levaDo(input.tipo) === null) {
+			/** O que a regra das levas pede, mais os opcionais: carteira de trabalho, FGTS e certidões. */
+			if (!aceitaAnexo(input.tipo)) {
 				throw new BaseError<ApplicationErrors>('TIPO_NAO_EXIGIDO', { tipo: input.tipo })
 			}
 

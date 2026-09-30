@@ -328,18 +328,20 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 
 		it('tipo exigido sem documento aparece com documento nulo e sem motivo de acesso', async () => {
 			const itens = await todosOsItens(corretor)
-			const fgts = itens.find(i => i.tipo === TipoDocumento.FGTS)
+			const comprovante = itens.find(i => i.tipo === TipoDocumento.COMPROVANTE_RESIDENCIA)
 
-			expect(fgts?.documento).toBeNull()
-			expect(fgts?.acesso).toBeNull()
+			expect(comprovante?.documento).toBeNull()
+			expect(comprovante?.acesso).toBeNull()
 		})
 
-		it('formal: primeira leva com 4 vagas, segunda com 3, e o contador bate com os itens', async () => {
+		/** Task 57: FGTS e certidões saíram das levas; a segunda leva da renda formal é vazia. */
+		it('formal: primeira leva com 4 vagas, segunda vazia, e o contador bate com os itens', async () => {
 			await declararRenda(TipoRenda.FORMAL)
 			const rg = await anexarEConfirmar(TipoDocumento.RG_CPF)
 			await aprovar(rg)
 			await anexarEConfirmar(TipoDocumento.CONTRACHEQUE)
 			await anexarEConfirmar(TipoDocumento.CARTEIRA_TRABALHO)
+			await anexarEConfirmar(TipoDocumento.FGTS)
 
 			const { levas, outros, renda } = await listarDoCliente(corretor)
 			const [primeira, segunda] = levas
@@ -355,9 +357,12 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			expect(
 				primeira?.itens.filter(i => i.tipo === TipoDocumento.CONTRACHEQUE).map(i => i.documento !== null),
 			).toEqual([true, false])
-			expect(segunda?.exigidos).toBe(3)
+			expect(segunda?.exigidos).toBe(0)
+			expect(segunda?.itens).toEqual([])
 			expect(segunda?.aprovados).toBe(0)
-			expect(outros.map(i => i.tipo)).toEqual([TipoDocumento.CARTEIRA_TRABALHO])
+			expect(outros.map(i => i.tipo).sort()).toEqual(
+				[TipoDocumento.CARTEIRA_TRABALHO, TipoDocumento.FGTS].sort(),
+			)
 		})
 
 		/**

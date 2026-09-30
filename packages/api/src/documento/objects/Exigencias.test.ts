@@ -2,7 +2,15 @@ import { describe, expect, it } from 'bun:test'
 import { TipoRenda } from '@cliente/enums'
 import { Documento } from '@documento/entities'
 import { OrigemDocumento, TipoDocumento } from '@documento/enums'
-import { type Exigencia, exigencias, type Leva, levaDo, oQueFalta, segundaLevaCompleta } from './Exigencias'
+import {
+	aceitaAnexo,
+	type Exigencia,
+	exigencias,
+	type Leva,
+	levaDo,
+	oQueFalta,
+	segundaLevaCompleta,
+} from './Exigencias'
 
 const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
 const NEG = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
@@ -39,7 +47,7 @@ function documento(
 const um = (tipo: TipoDocumento): Exigencia => ({ tipo, quantidade: 1 })
 const PRIMEIRA_BASE = [um(T.RG_CPF), um(T.COMPROVANTE_RESIDENCIA)]
 const CONTRACHEQUES = { tipo: T.CONTRACHEQUE, quantidade: 2 }
-const SEGUNDA_BASE = [um(T.FGTS), um(T.CERTIDAO_NASCIMENTO), um(T.CERTIDAO_ESTADO_CIVIL)]
+const EXTRATO = [um(T.EXTRATO_BANCARIO)]
 
 describe('exigencias', () => {
 	const casos: [Leva, TipoRenda | null, Exigencia[]][] = [
@@ -47,10 +55,10 @@ describe('exigencias', () => {
 		['PRIMEIRA', TipoRenda.FORMAL, [...PRIMEIRA_BASE, CONTRACHEQUES]],
 		['PRIMEIRA', TipoRenda.INFORMAL, PRIMEIRA_BASE],
 		['PRIMEIRA', TipoRenda.FORMAL_E_INFORMAL, [...PRIMEIRA_BASE, CONTRACHEQUES]],
-		['SEGUNDA', null, SEGUNDA_BASE],
-		['SEGUNDA', TipoRenda.FORMAL, SEGUNDA_BASE],
-		['SEGUNDA', TipoRenda.INFORMAL, [...SEGUNDA_BASE, um(T.EXTRATO_BANCARIO)]],
-		['SEGUNDA', TipoRenda.FORMAL_E_INFORMAL, [...SEGUNDA_BASE, um(T.EXTRATO_BANCARIO)]],
+		['SEGUNDA', null, []],
+		['SEGUNDA', TipoRenda.FORMAL, []],
+		['SEGUNDA', TipoRenda.INFORMAL, EXTRATO],
+		['SEGUNDA', TipoRenda.FORMAL_E_INFORMAL, EXTRATO],
 	]
 	for (const [leva, renda, esperado] of casos) {
 		it(`${leva} · ${renda ?? 'sem renda'}`, () => {
@@ -106,30 +114,51 @@ describe('levaDo', () => {
 			'PRIMEIRA',
 			'PRIMEIRA',
 		])
-		expect([T.FGTS, T.CERTIDAO_NASCIMENTO, T.CERTIDAO_ESTADO_CIVIL, T.EXTRATO_BANCARIO].map(levaDo)).toEqual([
-			'SEGUNDA',
-			'SEGUNDA',
-			'SEGUNDA',
-			'SEGUNDA',
-		])
-		expect([T.CARTEIRA_TRABALHO, T.IMPOSTO_RENDA, T.COMPROVANTE_RENDA].map(levaDo)).toEqual([
-			null,
-			null,
-			null,
-		])
+		expect(levaDo(T.EXTRATO_BANCARIO)).toBe('SEGUNDA')
+		expect(
+			[
+				T.CARTEIRA_TRABALHO,
+				T.IMPOSTO_RENDA,
+				T.COMPROVANTE_RENDA,
+				T.FGTS,
+				T.CERTIDAO_NASCIMENTO,
+				T.CERTIDAO_ESTADO_CIVIL,
+			].map(levaDo),
+		).toEqual([null, null, null, null, null, null])
+	})
+})
+
+describe('aceitaAnexo', () => {
+	it('aceita os tipos das levas e os opcionais; recusa imposto de renda e comprovante genérico', () => {
+		const aceitos = Object.values(T).filter(aceitaAnexo)
+		expect(aceitos.sort()).toEqual(
+			[
+				T.RG_CPF,
+				T.COMPROVANTE_RESIDENCIA,
+				T.CONTRACHEQUE,
+				T.EXTRATO_BANCARIO,
+				T.CARTEIRA_TRABALHO,
+				T.FGTS,
+				T.CERTIDAO_NASCIMENTO,
+				T.CERTIDAO_ESTADO_CIVIL,
+			].sort(),
+		)
 	})
 })
 
 describe('segundaLevaCompleta', () => {
-	it('informal sem extrato está incompleta; com extrato, completa', () => {
-		const tres = [
+	it('informal sem extrato está incompleta, mesmo com FGTS e certidões; com extrato, completa', () => {
+		const opcionais = [
 			documento(T.FGTS, NEG),
 			documento(T.CERTIDAO_NASCIMENTO, NEG),
 			documento(T.CERTIDAO_ESTADO_CIVIL, NEG),
 		]
-		expect(segundaLevaCompleta(TipoRenda.INFORMAL, tres, NEG)).toBe(false)
-		expect(segundaLevaCompleta(TipoRenda.INFORMAL, [...tres, documento(T.EXTRATO_BANCARIO, NEG)], NEG)).toBe(
-			true,
-		)
+		expect(segundaLevaCompleta(TipoRenda.INFORMAL, opcionais, NEG)).toBe(false)
+		expect(segundaLevaCompleta(TipoRenda.INFORMAL, [documento(T.EXTRATO_BANCARIO, NEG)], NEG)).toBe(true)
+	})
+
+	it('renda formal (ou não declarada): a segunda leva está completa sem nenhum documento', () => {
+		expect(segundaLevaCompleta(TipoRenda.FORMAL, [], NEG)).toBe(true)
+		expect(segundaLevaCompleta(null, [], NEG)).toBe(true)
 	})
 })

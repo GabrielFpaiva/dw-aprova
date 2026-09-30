@@ -294,7 +294,8 @@ describe('checklistDoCliente e documentosNaLista', () => {
 			abertas: new Set(),
 			veTudo: true,
 		})
-		expect(checklist.levas.flatMap(l => l.vagas)).toHaveLength(7)
+		// Renda formal: RG, comprovante e dois contracheques; a segunda leva é vazia (task 57).
+		expect(checklist.levas.flatMap(l => l.vagas)).toHaveLength(4)
 		expect(documentosNaLista(checklist)).toBe(0)
 	})
 })
