@@ -368,9 +368,6 @@ export const VitrineDeEmpreendimentosOutputSchema = z.object({
 		}),
 	),
 })
-const faixaDe = (valores: number[]) =>
-	valores.length ? { de: Math.min(...valores), ate: Math.max(...valores) } : null
-
 /**
  * A vitrine da landing (task 74): o catálogo publicado, lido sem conta e sem token — a landing não
  * tem nenhum dos dois. Diferente do `ListarEmpreendimentos`, o filtro não depende de quem chama: é
@@ -396,25 +393,26 @@ export class VitrineDeEmpreendimentos extends Handler<
 	}
 	protected async handle(_input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const publicados = await this.empreendimentos.list({ publicado: true }, ctx.tx)
+		// Uma leitura de unidades para a vitrine inteira: a rota é anônima e sem limite, e uma consulta
+		// por empreendimento, em paralelo, tomava o pool do Postgres (review da #178).
+		const faixas = await this.unidades.faixasDasDisponiveis(
+			publicados.map(e => e.id.value),
+			ctx.tx,
+		)
 		return {
-			empreendimentos: await Promise.all(
-				publicados.map(async e => {
-					const disponiveis = await this.unidades.list(
-						{ empreendimentoId: e.id.value, estado: EstadoUnidade.DISPONIVEL },
-						ctx.tx,
-					)
-					return {
-						id: e.id.value,
-						nome: e.nome,
-						bairro: e.endereco.bairro,
-						cidade: e.endereco.cidade,
-						uf: e.endereco.uf,
-						fotos: urlsPublicasDaGaleria(e.galeria, this.fotos),
-						quartos: faixaDe(disponiveis.map(u => u.quartos)),
-						metragem: faixaDe(disponiveis.map(u => u.metragem)),
-					}
-				}),
-			),
+			empreendimentos: publicados.map(e => {
+				const faixa = faixas.get(e.id.value)
+				return {
+					id: e.id.value,
+					nome: e.nome,
+					bairro: e.endereco.bairro,
+					cidade: e.endereco.cidade,
+					uf: e.endereco.uf,
+					fotos: urlsPublicasDaGaleria(e.galeria, this.fotos),
+					quartos: faixa?.quartos ?? null,
+					metragem: faixa?.metragem ?? null,
+				}
+			}),
 		}
 	}
 }

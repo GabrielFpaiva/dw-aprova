@@ -449,6 +449,35 @@ describe('regressões da revisão de estoque', () => {
 				expect((await vitrine(ctx)).empreendimentos.map(e => e.nome)).toEqual(['Publicado'])
 		})
 
+		/** Review da #178: rota anônima sem limite; uma leitura de unidades por empreendimento tomava o pool. */
+		it('lê as unidades uma vez só, qualquer que seja o número de empreendimentos', async () => {
+			const empreendimentos = new MockEmpreendimentoRepository()
+			for (const nome of ['Um', 'Dois', 'Três', 'Quatro']) {
+				const e = Empreendimento.criar({ ...dadosEmpreendimento, nome })
+				e.publicar()
+				await empreendimentos.save(e)
+			}
+			const unidades = new MockUnidadeRepository()
+			const leituras: string[] = []
+			const list = unidades.list.bind(unidades)
+			const faixas = unidades.faixasDasDisponiveis.bind(unidades)
+			unidades.list = async (...args) => {
+				leituras.push('list')
+				return list(...args)
+			}
+			unidades.faixasDasDisponiveis = async (...args) => {
+				leituras.push(`faixas:${args[0].length}`)
+				return faixas(...args)
+			}
+			const { empreendimentos: lista } = await new VitrineDeEmpreendimentos(
+				new MockFotoStorage(),
+				empreendimentos,
+				unidades,
+			).execute({}, {})
+			expect(lista).toHaveLength(4)
+			expect(leituras).toEqual(['faixas:4'])
+		})
+
 		it('sem unidade disponível, o resumo é nulo e o empreendimento continua na vitrine', async () => {
 			const empreendimentos = new MockEmpreendimentoRepository()
 			const e = Empreendimento.criar({ ...dadosEmpreendimento, galeria: [] })

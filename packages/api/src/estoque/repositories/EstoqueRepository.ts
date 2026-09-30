@@ -31,6 +31,17 @@ export abstract class EmpreendimentoRepository {
 	abstract withTransaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T>
 }
 
+export interface Faixa {
+	readonly de: number
+	readonly ate: number
+}
+
+/** Quartos e metragem das unidades disponíveis de um empreendimento: o menor e o maior. */
+export interface FaixasDasDisponiveis {
+	readonly quartos: Faixa
+	readonly metragem: Faixa
+}
+
 export abstract class UnidadeRepository {
 	abstract findById(id: string, tx?: Transaction): Promise<Unidade | null>
 	/**
@@ -41,6 +52,14 @@ export abstract class UnidadeRepository {
 	 */
 	abstract findAVenda(id: string, tx?: Transaction): Promise<Unidade | null>
 	abstract list(filtro: FiltroUnidade, tx?: Transaction): Promise<Unidade[]>
+	/**
+	 * As faixas das unidades `DISPONIVEL` de cada empreendimento pedido, numa leitura só (a vitrine
+	 * anônima da landing, task 74). Empreendimento sem unidade disponível fica fora do mapa.
+	 */
+	abstract faixasDasDisponiveis(
+		empreendimentoIds: readonly string[],
+		tx?: Transaction,
+	): Promise<Map<string, FaixasDasDisponiveis>>
 	abstract existsByLocation(
 		empreeendimentoId: string,
 		bloco: string,

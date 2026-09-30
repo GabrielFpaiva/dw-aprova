@@ -31,7 +31,10 @@ tabela.
    faz nada. `ON CONFLICT DO UPDATE`: rodar de novo não duplica. Também no `supabase/config.toml`.
 2. **O limite da G05 vale para os dois buckets.** O `DrizzleLimiteDoBucket` passa a gravar o
    `file_size_limit` do `documentos` e do `empreendimentos` na mesma transação da regra, e falha
-   (`BUCKET_DE_FOTOS_NAO_ENCONTRADO`) se o schema `storage` existe e o bucket das fotos não. Sem isso, a
+   (`BUCKET_DE_FOTOS_NAO_ENCONTRADO`) se o schema `storage` existe e o bucket das fotos não. A rota
+   `PUT /regras-operacionais` responde 503 com o código (e com o `BUCKET_DE_DOCUMENTOS_NAO_ENCONTRADO`,
+   que antes também virava 500 `ERRO_INESPERADO`), e a G05 diz que é o armazenamento de arquivos, não
+   "tente de novo" (`lib/hub/falhaAoSalvarRegras.ts`). Sem isso, a
    URL assinada de envio aceitaria foto acima do limite que o usecase acabou de conferir (`revisar-pr`,
    "Limite técnico no lugar do limite vigente").
 3. **Porta `FotoStorage`** (`shared/storage`), com `MockFotoStorage` e `SupabaseFotoStorage` no
@@ -48,7 +51,10 @@ tabela.
    `ObterEmpreendimento` e a capa da A09 usam as duas; a forma da resposta não muda, e o app não precisa
    de nada.
 6. **Vitrine da landing: `GET /vitrine/empreendimentos`** (`VitrineDeEmpreendimentos`, `publico`,
-   sem `exigirContaOuApp`). Devolve sempre só o publicado, para qualquer um que chame (inclusive a
+   sem `exigirContaOuApp`), com `Cache-Control: public, max-age=60` na resposta de sucesso (a rota é
+   anônima e sem limite de taxa). As faixas das unidades saem de uma leitura só, agrupada
+   (`UnidadeRepository.faixasDasDisponiveis`, um `GROUP BY`), e não de uma consulta por empreendimento.
+   Devolve sempre só o publicado, para qualquer um que chame (inclusive a
    equipe, que no catálogo vê tudo), com `nome`, `bairro`, `cidade`, `uf`, `fotos` (só as públicas, na
    ordem da galeria) e a faixa de `quartos` e `metragem` das unidades **disponíveis** (`null` sem
    nenhuma). Nunca o valor da unidade: a landing mostra parcela, nunca preço total.
@@ -92,10 +98,13 @@ tabela.
 
 ## Ordem de deploy
 
-- A migration 0047 vai no lote da `integracao/supertask-gerente` (`docs/migrations-pendentes.md`),
-  aplicada à mão antes de a API do lote subir. **A API nova depende do bucket**: antes dele, o envio de
-  foto do Hub falha (o storage recusa bucket inexistente) e o Salvar do limite na G05 dá
-  `BUCKET_DE_FOTOS_NAO_ENCONTRADO` e não grava. A leitura não quebra: a `galeria/…` antiga segue
+- A migration 0047 está no lote da `integracao/supertask-gerente` (`docs/migrations-pendentes.md`),
+  mas **pode ir à produção antes do merge do lote na `main`**, e é o recomendado: não depende de código
+  nenhum (a API de hoje não lê o bucket) e é idempotente (`ON CONFLICT DO UPDATE`). Roda-se o SQL do
+  arquivo à mão, pelo pooler, com o ok do Gabriel; o `migrate` do fim do lote o executa de novo sem
+  efeito (só realinha o `file_size_limit` ao limite da G05 daquele momento) e o registra no journal.
+- **A API nova depende do bucket**: sem ele, o envio de foto do Hub falha (o storage recusa bucket
+  inexistente) e o Salvar do limite na G05 responde 503 `BUCKET_DE_FOTOS_NAO_ENCONTRADO` e não grava. A leitura não quebra: a `galeria/…` antiga segue
   assinada no `documentos`, e ainda não há `fotos/…` gravada.
 - Site antes da API: a vitrine responde 404, e a landing cai no `IMOVEIS`. API antes do site: a
   resposta de envio e das leituras tem a mesma forma, e o formulário antigo funciona com a chave nova.
