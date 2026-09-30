@@ -219,7 +219,7 @@ marcada como absorvida pela 63.
 | 67 | F · jornada | [API + Hub · Etapas personalizadas na linha do tempo](https://app.clickup.com/t/86e3gk46z) · [spec](superpowers/specs/2026-09-30-task-67-etapas-personalizadas-design.md) | — (migration 0049) |
 | 68 | G · financeiro | [API · Módulo financeiro e papel `FINANCEIRO`](https://app.clickup.com/t/86e3gk47g) · [spec](superpowers/specs/2026-09-30-task-68-modulo-financeiro-design.md) | 59 (migration 0053) |
 | 69 | G · financeiro | [API + Hub · Etapas depois da conformidade](https://app.clickup.com/t/86e3gk484) · [spec](superpowers/specs/2026-09-30-task-69-etapas-depois-da-conformidade-design.md) | 68 (sem migration; o PDF da nota fica para depois) |
-| 70 | G · financeiro | [API + Hub · VGV e comissão](https://app.clickup.com/t/86e3gk4c7) · [spec](superpowers/specs/2026-09-30-task-70-vgv-e-comissao-design.md) | 68 (migration 0057) |
+| 70 | G · financeiro | [API + Hub · VGV e comissão](https://app.clickup.com/t/86e3gk4c7) · [spec](superpowers/specs/2026-09-30-task-70-vgv-e-comissao-design.md) | 68 (migration 0057). Fica para depois: o `ObterFinanceiro` expor `negociacao.comissao` para a nota vir preenchida (specs da 69 e da 70) |
 | 71 | H · acompanhamento | [API + Hub · Follow-up mensal](https://app.clickup.com/t/86e3gk4c9) | 60, 65 |
 | 72 | H · acompanhamento | [Hub · Filtros e etiquetas da fila do Gerente](https://app.clickup.com/t/86e3gk4cb) | 62, 63, 65 |
 | 73 | H · acompanhamento | [API + Hub · Metas e desempenho dos corretores](https://app.clickup.com/t/86e3gk4ck) | 70 |
