@@ -1,8 +1,11 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { UsuarioRepository } from '@equipe/repositories'
 import type { ApplicationErrors } from '@lead/errors'
+import { exigirNaFilaDoGerente } from '@lead/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { LeadRepository } from '@lead/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { NegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -28,6 +31,9 @@ export const DelegarTriagemOutputSchema = z.object({
  *
  * A pessoa é lida com `FOR SHARE`: a desativação dela (que devolve as triagens ao Gerente) espera esta
  * delegação, ou esta espera a desativação e vê o `ativo` falso.
+ *
+ * Só o lead que está na fila do Gerente (`exigirNaFilaDoGerente`, review da #187): a A02 velha
+ * delegando o que saiu dela deixaria a delegação onde a C01 não a mostra.
  */
 @injectable()
 export class DelegarTriagem extends Handler<
@@ -43,6 +49,7 @@ export class DelegarTriagem extends Handler<
 	constructor(
 		private readonly leadRepository: LeadRepository,
 		private readonly usuarioRepository: UsuarioRepository,
+		private readonly negociacoes: NegociacaoRepository,
 	) {
 		super()
 	}
@@ -56,6 +63,7 @@ export class DelegarTriagem extends Handler<
 
 			const lead = await this.leadRepository.findById(input.id, { tipo: 'TODOS' }, transaction)
 			if (!lead) throw new BaseError<ApplicationErrors>('LEAD_NAO_ENCONTRADO')
+			await exigirNaFilaDoGerente(lead, this.negociacoes, transaction)
 
 			lead.delegarTriagem(destino.id.value)
 			await this.leadRepository.salvarTriagem(lead, transaction)

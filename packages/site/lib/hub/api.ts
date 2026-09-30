@@ -396,6 +396,26 @@ export interface OpcoesDaLeitura {
 	 * Não serve para caminho de outra coisa (outro empreendimento na troca de unidade da B08).
 	 */
 	manterAoTrocar?: boolean
+	/**
+	 * A leitura à parte que só acrescenta um painel (as triagens da C01): a falha vira este vazio, e não
+	 * erro (`leitorComVazio`). Com erro e sem dado, nem o SWR tenta de novo nem a leitura viva relê
+	 * sozinha; com o vazio, a releitura segue, e o painel aparece quando a rota responder.
+	 */
+	vazioNaFalha?: unknown
+}
+
+/**
+ * O leitor que devolve `vazio` quando a leitura falha. A sessão perdida continua saindo: o
+ * `chamarApi` sai antes de lançar.
+ */
+export function leitorComVazio<T>(vazio: T, ler: (caminho: string) => Promise<T> = chamarApi<T>) {
+	return async (caminho: string): Promise<T> => {
+		try {
+			return await ler(caminho)
+		} catch {
+			return vazio
+		}
+	}
 }
 
 export function useLeitura<T>(
@@ -407,14 +427,18 @@ export function useLeitura<T>(
 		error,
 		isValidating,
 		mutate: reler,
-	} = useSWR<T, Error>(caminho, chamarApi<T>, {
-		dedupingInterval: VALIDADE_DA_LEITURA_MS,
-		// O foco e o intervalo das leituras vivas são do `useReleituraSozinha`, não do SWR.
-		revalidateOnFocus: false,
-		// O layout já tenta de novo o perfil; as telas mostram o erro com o botão de tentar.
-		shouldRetryOnError: false,
-		keepPreviousData: opcoes.manterAoTrocar ?? false,
-	})
+	} = useSWR<T, Error>(
+		caminho,
+		opcoes.vazioNaFalha === undefined ? chamarApi<T> : leitorComVazio(opcoes.vazioNaFalha as T),
+		{
+			dedupingInterval: VALIDADE_DA_LEITURA_MS,
+			// O foco e o intervalo das leituras vivas são do `useReleituraSozinha`, não do SWR.
+			revalidateOnFocus: false,
+			// O layout já tenta de novo o perfil; as telas mostram o erro com o botão de tentar.
+			shouldRetryOnError: false,
+			keepPreviousData: opcoes.manterAoTrocar ?? false,
+		},
+	)
 	useReleituraSozinha(caminho, { temDado: data !== undefined, relendo: isValidating }, reler)
 	// a marca é do caminho, não desta tela: quem só monta a mesma leitura também não acende a barra
 	const sozinha = useSyncExternalStore(

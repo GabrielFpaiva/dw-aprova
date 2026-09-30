@@ -2,8 +2,11 @@
 import { UsuarioRepository } from '@equipe/repositories'
 import { TriagemDoLead } from '@lead/enums'
 import type { ApplicationErrors } from '@lead/errors'
+import { exigirNaFilaDoGerente } from '@lead/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { LeadRepository } from '@lead/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { NegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -36,6 +39,8 @@ export const TriagemGravadaSchema = z.object({
  * `triada_por` toma `FOR KEY SHARE` nela (é FK para `usuario`), e a saída ou a troca de papel dele
  * trava essa linha antes de devolver as triagens: travar o lead primeiro fecharia o círculo. Na ordem
  * da `DelegarTriagem` (usuário, depois lead), a triagem espera a saída e responde "não encontrado".
+ * E só o lead que ainda está na fila (`exigirNaFilaDoGerente`): a C01 velha não tria o que saiu dela.
+ * O Gerente tria qualquer um: a triagem dele não deixa nada preso.
  */
 @injectable()
 export class TriarLead extends Handler<typeof TriarLeadInputSchema, typeof TriagemGravadaSchema> {
@@ -48,6 +53,7 @@ export class TriarLead extends Handler<typeof TriarLeadInputSchema, typeof Triag
 	constructor(
 		private readonly leadRepository: LeadRepository,
 		private readonly usuarioRepository: UsuarioRepository,
+		private readonly negociacoes: NegociacaoRepository,
 	) {
 		super()
 	}
@@ -68,6 +74,8 @@ export class TriarLead extends Handler<typeof TriarLeadInputSchema, typeof Triag
 			if (!lead || (usuario.papel === Papel.CORRESPONDENTE && !delegadaAQuemTria)) {
 				throw new BaseError<ApplicationErrors>('LEAD_NAO_ENCONTRADO')
 			}
+			if (usuario.papel === Papel.CORRESPONDENTE)
+				await exigirNaFilaDoGerente(lead, this.negociacoes, transaction)
 
 			lead.triar({ triagem: input.triagem, descricao: input.descricao, usuarioId: usuario.id })
 			await this.leadRepository.salvarTriagem(lead, transaction)

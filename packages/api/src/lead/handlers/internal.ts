@@ -57,13 +57,14 @@ export const rotasInternas: RouteRegistrar = rota => {
 	/**
 	 * A triagem (task 62): o Gerente tria qualquer lead e delega a um correspondente, que tria o delegado a
 	 * ele. O correspondente com lead que não é dele recebe 404, como a carteira alheia. `TRIAGEM_NAO_DELEGADA`
-	 * é a A02 velha pedindo "Retomar" do que já voltou: 409, nada gravado.
+	 * é a A02 velha pedindo "Retomar" do que já voltou: 409, nada gravado. `LEAD_FORA_DA_FILA` é a A02 (ou a
+	 * C01) velha delegando (ou triando) o lead que saiu da fila: 409, nada gravado. Retomar vale fora dela.
 	 */
 	rota.put('/leads/:id/triagem', TriarLead, {
-		erros: { ...NAO_ENCONTRADO, DESCRICAO_OBRIGATORIA: 422 },
+		erros: { ...NAO_ENCONTRADO, DESCRICAO_OBRIGATORIA: 422, LEAD_FORA_DA_FILA: 409 },
 	})
 	rota.put('/leads/:id/triagem/delegacao', DelegarTriagem, {
-		erros: { ...NAO_ENCONTRADO, CORRESPONDENTE_INVALIDO: 422 },
+		erros: { ...NAO_ENCONTRADO, CORRESPONDENTE_INVALIDO: 422, LEAD_FORA_DA_FILA: 409 },
 	})
 	rota.delete('/leads/:id/triagem/delegacao', RetomarTriagem, {
 		erros: { ...NAO_ENCONTRADO, TRIAGEM_NAO_DELEGADA: 409 },

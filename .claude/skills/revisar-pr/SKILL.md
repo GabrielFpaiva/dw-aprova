@@ -99,6 +99,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   usuário e devolvia as triagens (UPDATE no lead): deadlock. Quem grava o FK lê o usuário com
   `findByIdCompartilhado` antes do lead, na ordem da saída. *#187, `TriarLead` × `DesativarUsuario`
   e `EditarPermissoes`.*
+- **Escrita que a lista não mostra mais.** Toda lista tem uma régua (a fila do Gerente: não encerrado,
+  sem negociação viva); a escrita que vem de uma linha dela (delegar a triagem) confere a mesma régua
+  com a linha travada, ou a tela velha grava num registro que já saiu da lista — e o que ela grava
+  (a delegação) fica onde ninguém o vê. Recuse com 409 que a tela trata como linha velha (relê e
+  fecha). *#187, `DelegarTriagem` e `TriarLead` × `NA_FILA_DO_GERENTE` (`exigirNaFilaDoGerente`).*
 - **Leitura que vira `publico`.** O `Handler` deixa de barrar e a decisão passa ao `handle`: confira
   (a) a mesma classe em outra rota (`/empreendimentos-admin` usa o mesmo usecase), (b) quem obtém a
   credencial nova (o token de cliente sai do `IdentificarCliente` para qualquer CPF válido: é quase
@@ -342,6 +347,11 @@ item diz **o que procurar** e **onde já aconteceu**, para você ver o padrão n
   cobre a inércia do iOS numa varrida forte: escrever o `scrollLeft` no meio dela corta a inércia e
   dá tranco. Toda rolagem que não foi do laço (dedo, inércia, roda, setas) adia a volta. *Landing
   (A9), carrossel da home.*
+
+- **Leitura opcional cujo erro é para sempre.** A leitura à parte que só acrescenta um painel e trata
+  a falha como "sem painel" (a rota que a API de antes do deploy não tem) fica no erro de vez: o
+  `useLeitura` não repete no erro e a leitura viva só relê com dado na tela. Faça a falha virar o
+  vazio (`vazioNaFalha`), e a releitura segue até a rota responder. *#187, triagens da C01.*
 
 ### 4. Instrução que o usuário não consegue seguir
 

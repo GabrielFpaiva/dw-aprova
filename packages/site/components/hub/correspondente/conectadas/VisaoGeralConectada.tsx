@@ -50,6 +50,16 @@ interface TriagensLidas {
 	}[]
 }
 
+/**
+ * Task 62: os leads que o Gerente delegou para triar, numa leitura à parte e viva. A falha dela (a API de
+ * antes da 0054 não tem a rota) não derruba a C01: vira a lista vazia, e o painel só não aparece — até a
+ * releitura sozinha achar a rota (review da #187: como erro, ela não relia, e o painel sumia até o F5).
+ */
+export const LEITURA_DAS_TRIAGENS = {
+	caminho: '/hub/correspondente/triagens',
+	opcoes: { vazioNaFalha: { leads: [] } satisfies TriagensLidas },
+} as const
+
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
 /**
@@ -103,11 +113,7 @@ export function VisaoGeralCorrespondenteConectada({ iniciais, nome }: { iniciais
 		caminhoComFiltros('/hub/correspondente/visao-geral', { empreendimentoId }),
 		{ manterAoTrocar: true },
 	)
-	/**
-	 * Task 62: os leads que o Gerente delegou para triar, numa leitura à parte. A falha dela (a API de
-	 * antes da 0054 não tem a rota) não derruba a C01: o painel só não aparece.
-	 */
-	const triagens = useLeitura<TriagensLidas>('/hub/correspondente/triagens')
+	const triagens = useLeitura<TriagensLidas>(LEITURA_DAS_TRIAGENS.caminho, LEITURA_DAS_TRIAGENS.opcoes)
 	const triar = useDialogoDeTriagem(triagens.recarregar)
 	const navbar = {
 		ativa: 'visao-geral' as const,

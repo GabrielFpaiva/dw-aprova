@@ -5,6 +5,7 @@ import { ErroDaApi } from './api'
 import {
 	caminhoDaDelegacao,
 	caminhoDaTriagem,
+	linhaVelha,
 	mensagemDoErroDaTriagem,
 	rotuloDaTriagem,
 	TRIAGENS,
@@ -39,6 +40,13 @@ describe('hub · triagem do lead (task 62)', () => {
 		expect(triagemCompleta({ triagem: 'OUTRO', descricao: `  ${'x'.repeat(500)}\n ` })).toBe(true)
 	})
 
+	/** A A02 e a C01 velhas (review da #187): a tela relê a lista e fecha o diálogo. */
+	it('o lead que saiu da fila é linha velha, como o não encontrado e a triagem não delegada', () => {
+		expect(linhaVelha(new ErroDaApi(409, 'LEAD_FORA_DA_FILA'))).toBe(true)
+		expect(linhaVelha(new ErroDaApi(404, 'LEAD_NAO_ENCONTRADO'))).toBe(true)
+		expect(linhaVelha(new ErroDaApi(422, 'CORRESPONDENTE_INVALIDO'))).toBe(false)
+	})
+
 	it('os caminhos das rotas do lead', () => {
 		expect(caminhoDaTriagem('abc')).toBe('/leads/abc/triagem')
 		expect(caminhoDaDelegacao('abc')).toBe('/leads/abc/triagem/delegacao')
@@ -56,6 +64,9 @@ describe('hub · triagem do lead (task 62)', () => {
 		)
 		expect(mensagemDoErroDaTriagem(new ErroDaApi(404, 'LEAD_NAO_ENCONTRADO'))).toBe(
 			'Este lead não está mais disponível para triar. A lista foi atualizada.',
+		)
+		expect(mensagemDoErroDaTriagem(new ErroDaApi(409, 'LEAD_FORA_DA_FILA'))).toBe(
+			'Este lead saiu da fila (encerrado ou em negociação). A lista foi atualizada.',
 		)
 		expect(mensagemDoErroDaTriagem(new Error('rede'))).toBe('Não foi possível concluir. Tente de novo.')
 	})

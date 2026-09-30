@@ -47,10 +47,18 @@ um lead a um correspondente. Não é análise de crédito (essa é a 65). Migrat
 - `PUT /leads/:id/triagem/delegacao` — **`DelegarTriagem`**, só Gerente. Só correspondente **ativo**
   (indisponível serve, como na redistribuição): 422 `CORRESPONDENTE_INVALIDO`. A pessoa é lida com
   `FOR SHARE` (`findByIdCompartilhado`): a desativação dela espera, ou é esperada e a delegação vê o
-  `ativo` falso. Evento `delegar_triagem` `{ correspondenteId, correspondenteNome }`.
+  `ativo` falso. Evento `delegar_triagem` `{ correspondenteId, correspondenteNome }`. Só o lead que
+  está na fila do Gerente (`exigirNaFilaDoGerente`: não encerrado, sem negociação viva, conferido com
+  o lead travado): a A02 velha delegando o que saiu dela é 409 `LEAD_FORA_DA_FILA`, nada gravado —
+  sem isso a delegação ficava onde nem a A02 nem a C01 a mostram. O mesmo 409 para o correspondente
+  que tria pela C01 velha o lead que saiu da fila (o Gerente tria qualquer um). A negociação que
+  começa ao mesmo tempo trava o cliente, não o lead, e não espera por esta conferência: termina no
+  mesmo lugar que a negociação que começa logo depois da delegação (a delegação fica no lead fora da
+  fila, abaixo). O site trata o 409 como linha velha: relê, fecha o diálogo e diz sobre a lista.
 - `DELETE /leads/:id/triagem/delegacao` — **`RetomarTriagem`**, só Gerente. Sem delegação viva (a A02
   velha: o correspondente já triou, outra aba retomou) é 409 `TRIAGEM_NAO_DELEGADA` sem gravar nada; a
-  A02 relê e diz o que houve. Evento `retomar_triagem` `{ correspondenteId }`.
+  A02 relê e diz o que houve. Evento `retomar_triagem` `{ correspondenteId }`. Retomar vale com o lead fora da fila:
+  é como o Gerente limpa uma delegação que ficou.
 
 ### A saída do correspondente devolve a triagem (`equipe`)
 
@@ -89,6 +97,9 @@ na lista de quem não entra mais nela.
   ficam (A02 sem régua de fidelidade desde a 53).
 - **C01 do correspondente**: o painel "Leads para triar", só quando há algum — sem delegação a C01 fica
   como no pen (P4p8F). Leitura à parte, viva (`LEITURAS_VIVAS`): a delegação do Gerente aparece sem F5.
+  A falha dessa leitura vira a lista vazia (`vazioNaFalha` do `useLeitura`), e não erro: como erro, nem
+  o SWR repetia nem a releitura viva relia (ela só relê com dado na tela), e o painel ficava sumido até
+  o F5 mesmo depois de a API nova subir (review da #187).
 - **Trilha (A12 e Histórico)**: títulos de `triar_lead` ("Lead triado · Nome sujo · pelo
   correspondente"), `delegar_triagem` ("para Rodrigo") e `retomar_triagem`; a saída do correspondente
   diz "2 triagens voltaram ao Gerente".

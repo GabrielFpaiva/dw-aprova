@@ -7,6 +7,7 @@ import { Lead } from '@lead/entities'
 import { EstadoLead, TriagemDoLead } from '@lead/enums'
 import { INSTANCE_REGISTRY } from '@lead/registry'
 import { LeadRepository } from '@lead/repositories'
+import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import { usuario } from '@shared/db/drizzle/schema'
@@ -54,7 +55,7 @@ describe('triagem do correspondente × saída dele · Postgres', () => {
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', {
-			registries: [INSTANCE_REGISTRY, CLIENTE_REGISTRY, EQUIPE_REGISTRY],
+			registries: [INSTANCE_REGISTRY, CLIENTE_REGISTRY, EQUIPE_REGISTRY, NEGOCIACAO_REGISTRY],
 			tables: TABELAS,
 		})
 	})

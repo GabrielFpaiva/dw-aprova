@@ -5,6 +5,7 @@ import {
 	comecarReleituraSozinha,
 	detalhesDoErro,
 	deveRelerSozinha,
+	ErroDaApi,
 	encerraASessao,
 	esquecerReleiturasSozinhas,
 	estadoDoCache,
@@ -12,6 +13,7 @@ import {
 	INTERVALO_DA_RELEITURA_MS,
 	INTERVALO_MINIMO_AO_VOLTAR_MS,
 	invalidaOCache,
+	leitorComVazio,
 	lerCorpo,
 	releAposEscrita,
 	releSozinha,
@@ -386,5 +388,27 @@ describe('hub · a releitura sozinha e a barra do topo', () => {
 	it('sem dado na tela, ou sem releitura, a barra não acende', () => {
 		expect(acendeABarra({ relendo: true, temDado: false, sozinha: false })).toBe(false)
 		expect(acendeABarra({ relendo: false, temDado: true, sozinha: false })).toBe(false)
+	})
+})
+
+/**
+ * A leitura à parte que só acrescenta um painel (as triagens da C01, review da #187): a falha vira o
+ * vazio, e não erro. Com erro e sem dado a leitura viva não relê sozinha (e o SWR não tenta de novo),
+ * então o 404 da API de antes do deploy deixava o painel sumido até o F5, mesmo com a API nova no ar.
+ */
+describe('hub · leitura que vira vazio na falha', () => {
+	it('a falha vira o vazio, e a releitura sozinha segue valendo', async () => {
+		const ler = leitorComVazio({ leads: [] }, async () => {
+			throw new ErroDaApi(404, null)
+		})
+		const lido = await ler('/hub/correspondente/triagens')
+		expect(lido).toEqual({ leads: [] })
+		const aberta = { visivel: true, relendo: false, msDesdeAUltima: INTERVALO_DA_RELEITURA_MS }
+		expect(deveRelerSozinha('intervalo', { ...aberta, temDado: lido !== undefined })).toBe(true)
+	})
+
+	it('o sucesso passa como veio', async () => {
+		const ler = leitorComVazio<{ leads: string[] }>({ leads: [] }, async () => ({ leads: ['a'] }))
+		expect(await ler('/x')).toEqual({ leads: ['a'] })
 	})
 })

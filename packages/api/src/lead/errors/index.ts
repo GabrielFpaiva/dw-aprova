@@ -23,3 +23,8 @@ export type ApplicationErrors =
 	| 'CLIENTE_EM_NEGOCIACAO'
 	/** Delegar a triagem (task 62) a quem não é correspondente ativo: ninguém a leria. */
 	| 'CORRESPONDENTE_INVALIDO'
+	/**
+	 * Delegar, ou triar pela C01, o lead que saiu da fila do Gerente (encerrado, ou com negociação viva):
+	 * a tela estava velha, e a delegação ficaria onde nenhuma lista a mostra (review da #187).
+	 */
+	| 'LEAD_FORA_DA_FILA'

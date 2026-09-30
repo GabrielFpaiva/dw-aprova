@@ -393,6 +393,24 @@ describe('lead · triagem', () => {
 		expect(segunda).toEqual({ status: 409, body: { error: 'TRIAGEM_NAO_DELEGADA' } })
 	})
 
+	it('o lead que saiu da fila: delegar é 409 LEAD_FORA_DA_FILA; retomar ainda vale', async () => {
+		await chamar(gerente, 'PUT', `/leads/${leadId}/triagem/delegacao`, {
+			correspondenteId: CORRESPONDENTE_ID,
+		})
+		const lead = await leads.findByIdNoEscopo(leadId)
+		lead?.encerrarSemPossibilidade()
+		if (lead) await leads.save(lead)
+
+		const delegar = await chamar(gerente, 'PUT', `/leads/${leadId}/triagem/delegacao`, {
+			correspondenteId: CORRESPONDENTE_ID,
+		})
+		expect(delegar).toEqual({ status: 409, body: { error: 'LEAD_FORA_DA_FILA' } })
+		const triar = await chamar(correspondente, 'PUT', `/leads/${leadId}/triagem`, { triagem: 'NOME_SUJO' })
+		expect(triar).toEqual({ status: 409, body: { error: 'LEAD_FORA_DA_FILA' } })
+		const retomar = await chamar(gerente, 'DELETE', `/leads/${leadId}/triagem/delegacao`)
+		expect(retomar.status).toBe(200)
+	})
+
 	it('o corretor não tria: 403', async () => {
 		const resposta = await chamar(corretor, 'PUT', `/leads/${leadId}/triagem`, { triagem: 'NOME_LIMPO' })
 		expect(resposta.status).toBe(403)

@@ -5,6 +5,7 @@ import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
 import { Lead } from '@lead/entities'
 import { INSTANCE_REGISTRY } from '@lead/registry'
 import { LeadRepository } from '@lead/repositories'
+import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import { usuario } from '@shared/db/drizzle/schema'
@@ -15,6 +16,9 @@ import {
 	CORRETOR_ID,
 	criarCliente,
 	criarCorrespondente,
+	criarEmpreendimento,
+	criarNegociacao,
+	criarUnidade,
 	eventosDe,
 	semearEquipeCompleta,
 	TABELAS,
@@ -38,7 +42,7 @@ describe('DelegarTriagem', () => {
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', {
-			registries: [INSTANCE_REGISTRY, CLIENTE_REGISTRY, EQUIPE_REGISTRY],
+			registries: [INSTANCE_REGISTRY, CLIENTE_REGISTRY, EQUIPE_REGISTRY, NEGOCIACAO_REGISTRY],
 			tables: TABELAS,
 		})
 		usecase = bed.resolve(DelegarTriagem)
@@ -129,5 +133,33 @@ describe('DelegarTriagem', () => {
 		const antes = await espera()
 		await usecase.execute({ id: doCliente.id.value, correspondenteId: CORRESPONDENTE_ID }, gerente)
 		expect(await espera()).toEqual(antes)
+	})
+	/**
+	 * Review da #187: a A02 velha delega o lead que já saiu da fila (encerrado, ou com negociação viva).
+	 * A C01 lê na régua da fila, então a delegação ficaria presa onde ninguém a vê: 409, nada gravado.
+	 */
+	it('o lead que saiu da fila (encerrado) não é delegado: 409 LEAD_FORA_DA_FILA', async () => {
+		lead.encerrarSemPossibilidade()
+		await leads.save(lead)
+
+		const erro = await erroDe(
+			usecase.execute({ id: lead.id.value, correspondenteId: CORRESPONDENTE_ID }, gerente),
+		)
+		expect((erro as BaseError).code).toBe('LEAD_FORA_DA_FILA')
+		expect((await leads.findByIdNoEscopo(lead.id.value))?.triagemDelegadaA).toBeNull()
+	})
+
+	it('nem o de quem já negocia', async () => {
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID })
+		const doCliente = Lead.create({ clienteId: cliente.id })
+		await leads.save(doCliente)
+		const unidade = await criarUnidade((await criarEmpreendimento()).id)
+		await criarNegociacao({ clienteId: cliente.id, unidadeId: unidade.id, corretorId: CORRETOR_ID })
+
+		const erro = await erroDe(
+			usecase.execute({ id: doCliente.id.value, correspondenteId: CORRESPONDENTE_ID }, gerente),
+		)
+		expect((erro as BaseError).code).toBe('LEAD_FORA_DA_FILA')
+		expect((await leads.findByIdNoEscopo(doCliente.id.value))?.triagemDelegadaA).toBeNull()
 	})
 })

@@ -143,7 +143,12 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 			await leitura.recarregar()
 		})
 		if (ok) fecharDelegacao()
-		else if (recusa !== undefined) {
+		else if (recusa !== undefined && linhaVelha(recusa)) {
+			// a linha velha (o lead saiu da fila, review da #187): fecha, relê e diz sobre a lista
+			fecharDelegacao()
+			await leitura.recarregar()
+			setErroNaTela(mensagemDoErroDaTriagem(recusa))
+		} else if (recusa !== undefined) {
 			// o correspondente desativado some da lista relida; a escolha volta ao vazio
 			await leitura.recarregar()
 			setCorrespondente('')

@@ -53,8 +53,8 @@ export const caminhoDaDelegacao = (leadId: string) => `/leads/${leadId}/triagem/
 const GENERICA = 'Não foi possível concluir. Tente de novo.'
 
 /**
- * O que a A02 e a C01 dizem quando a API recusa. As duas últimas são da tela velha (outra aba triou, o
- * Gerente retomou): a tela relê a lista e diz o que houve sobre ela.
+ * O que a A02 e a C01 dizem quando a API recusa. As três últimas são da tela velha (outra aba triou, o
+ * Gerente retomou, o lead saiu da fila): a tela relê a lista e diz o que houve sobre ela.
  */
 export function mensagemDoErroDaTriagem(erro: unknown): string {
 	if (!(erro instanceof ErroDaApi)) return GENERICA
@@ -67,6 +67,8 @@ export function mensagemDoErroDaTriagem(erro: unknown): string {
 			return 'A triagem já não estava delegada. A lista foi atualizada.'
 		case 'LEAD_NAO_ENCONTRADO':
 			return 'Este lead não está mais disponível para triar. A lista foi atualizada.'
+		case 'LEAD_FORA_DA_FILA':
+			return 'Este lead saiu da fila (encerrado ou em negociação). A lista foi atualizada.'
 		default:
 			return GENERICA
 	}
@@ -76,6 +78,8 @@ export function mensagemDoErroDaTriagem(erro: unknown): string {
 export function linhaVelha(erro: unknown): boolean {
 	return (
 		erro instanceof ErroDaApi &&
-		(erro.codigo === 'TRIAGEM_NAO_DELEGADA' || erro.codigo === 'LEAD_NAO_ENCONTRADO')
+		(erro.codigo === 'TRIAGEM_NAO_DELEGADA' ||
+			erro.codigo === 'LEAD_NAO_ENCONTRADO' ||
+			erro.codigo === 'LEAD_FORA_DA_FILA')
 	)
 }
