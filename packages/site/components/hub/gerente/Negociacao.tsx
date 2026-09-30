@@ -1,13 +1,15 @@
 import { CircleX } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import type { ReactNode } from 'react'
+import type { FinanceiroLido } from '@/lib/hub/financeiro'
 import { Botao } from '../Botao'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
 import { Colunas } from '../Colunas'
-import { rotuloNoCabecalho, SITUACAO_NEGOCIACAO, type SituacaoNegociacao } from '../etapas'
+import { rotuloNoCabecalho, type SituacaoNegociacao, situacaoDaNegociacao } from '../etapas'
 import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
 import { ListaDados } from '../ListaDados'
 import { Painel } from '../Painel'
+import { PainelDoFinanceiro } from '../PainelDoFinanceiro'
 import { Selo } from '../Selo'
 import { TelaHub } from '../TelaHub'
 import { NAVBAR_DO_GERENTE } from './navbar'
@@ -20,8 +22,15 @@ export interface NegociacaoProps {
 	/** O Gerente só cancela em `CONTRATO_ASSINADO` (decisão 7a); nas outras etapas é do corretor. */
 	podeCancelar?: boolean
 	aoCancelar?: () => void
+	/**
+	 * O pós-conformidade (task 69), abaixo da unidade; sem ele (antes da conformidade, ou a API de antes),
+	 * nada. A `acao` é o registro da próxima etapa, quando a API a oferece (`REGISTRAR_FINANCEIRO`).
+	 */
+	financeiro?: { lido: FinanceiroLido; acao?: { rotulo: string; aoClicar: () => void } } | null
 	/** O diálogo de cancelamento e o aviso de erro, por cima da tela. */
 	sobreposicao?: ReactNode
+	/** O aviso verde e o erro de uma ação, fora da animação dos diálogos. */
+	avisos?: ReactNode
 }
 
 /**
@@ -40,7 +49,7 @@ export function tituloDaUnidade(situacao: SituacaoNegociacao): string {
  */
 export function Negociacao(props: NegociacaoProps) {
 	const { negociacao } = props
-	const situacao = rotuloNoCabecalho(negociacao.situacao, SITUACAO_NEGOCIACAO[negociacao.situacao])
+	const situacao = rotuloNoCabecalho(negociacao.situacao, situacaoDaNegociacao(negociacao.situacao))
 	return (
 		<TelaHub navbar={{ ...NAVBAR_DO_GERENTE, ativa: 'clientes', iniciais: props.iniciaisUsuario }}>
 			<CabecalhoEntidade
@@ -58,12 +67,17 @@ export function Negociacao(props: NegociacaoProps) {
 			<Colunas
 				larguraLateral={420}
 				lateral={
-					<Painel
-						titulo={tituloDaUnidade(negociacao.situacao)}
-						acao={{ rotulo: 'Ver imóvel', href: props.unidade.href }}
-					>
-						<ListaDados dados={props.unidade.dados} />
-					</Painel>
+					<>
+						<Painel
+							titulo={tituloDaUnidade(negociacao.situacao)}
+							acao={{ rotulo: 'Ver imóvel', href: props.unidade.href }}
+						>
+							<ListaDados dados={props.unidade.dados} />
+						</Painel>
+						{props.financeiro ? (
+							<PainelDoFinanceiro financeiro={props.financeiro.lido} acao={props.financeiro.acao} />
+						) : null}
+					</>
 				}
 			>
 				<Painel titulo="Etapa comercial" subtitulo="Fluxo do interesse até a entrega do imóvel">
@@ -71,6 +85,7 @@ export function Negociacao(props: NegociacaoProps) {
 				</Painel>
 			</Colunas>
 			<AnimatePresence>{props.sobreposicao}</AnimatePresence>
+			{props.avisos}
 		</TelaHub>
 	)
 }

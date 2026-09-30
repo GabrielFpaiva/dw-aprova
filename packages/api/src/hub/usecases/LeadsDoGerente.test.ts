@@ -13,6 +13,7 @@ import {
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	criarCliente,
+	criarCorrespondente,
 	criarEmpreendimento,
 	criarLead,
 	criarLeadDaCaptura,
@@ -128,6 +129,50 @@ describe('hub · A02 leads do Gerente', () => {
 			['Carla da Captura', true, true, null, 'INSTAGRAM'],
 		])
 		expect(contagem.TODOS).toBe(2)
+	})
+
+	/**
+	 * Task 62: a linha traz a triagem, com quem ela está delegada e o WhatsApp (o do lead da captura, que
+	 * não tem cliente, ou o do cliente); a leitura traz os correspondentes ativos, para o "Delegar".
+	 */
+	it('traz a triagem, a delegação, o WhatsApp e os correspondentes ativos', async () => {
+		const triado = await lead('Triado', 'NOVO', 3, {
+			extra: { triagem: 'OUTRO', triagemDescricao: 'mora fora', triadaPor: ADMIN_ID, triadaEm: AGORA },
+		})
+		const cliente = await criarCliente({
+			nome: 'Com telefone',
+			corretorId: CORRETOR_ID,
+			telefone: '83988887777',
+		})
+		await criarLead({ clienteId: cliente.id, createdAt: diasAtras(2, AGORA), updatedAt: diasAtras(2, AGORA) })
+		await criarLeadDaCaptura({
+			nome: 'Delegada',
+			telefone: '83999990000',
+			triagemDelegadaA: CORRESPONDENTE_ID,
+			triagemDelegadaEm: AGORA,
+			createdAt: diasAtras(1, AGORA),
+			updatedAt: diasAtras(1, AGORA),
+		})
+		// o desativado não recebe delegação: fica fora das opções
+		await criarCorrespondente({ nome: 'Correspondente Inativo', ativo: false })
+
+		const { leads, correspondentes } = await ler()
+
+		expect(
+			leads.map(l => [
+				l.cliente,
+				l.triagem,
+				l.triagemDescricao,
+				l.triagemDelegadaA?.nome ?? null,
+				l.telefone,
+			]),
+		).toEqual([
+			['Triado', 'OUTRO', 'mora fora', null, null],
+			['Com telefone', null, null, null, '83988887777'],
+			['Delegada', null, null, 'Correspondente de Teste', '83999990000'],
+		])
+		expect(leads[0]?.id).toBe(triado.id)
+		expect(correspondentes).toEqual([{ id: CORRESPONDENTE_ID, nome: 'Correspondente de Teste' }])
 	})
 
 	it('a busca pelo nome acha o lead da captura; o filtro por corretor o deixa de fora', async () => {

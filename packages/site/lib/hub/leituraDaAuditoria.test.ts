@@ -221,6 +221,36 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 			).toBe('Contrato assinado → Cancelada')
 		})
 
+		/** Task 68: o pós-conformidade (prefeitura, nota, pagamento) sai com a etapa e o valor legíveis. */
+		it('o financeiro sai com a etapa, o valor e a forma legíveis', () => {
+			const nota = alvoDoEvento(
+				evento(
+					'registrar_nota_emitida',
+					{ etapa: 'NOTA_EMITIDA', valor: '4500.00' },
+					'Ana Paula',
+					'financeiro',
+				),
+			)
+			const pagamento = alvoDoEvento(
+				evento(
+					'registrar_pagamento',
+					{ etapa: 'PAGAMENTO_EFETUADO', valor: '4500.50', forma: 'TRANSFERENCIA' },
+					null,
+					'financeiro',
+				),
+			)
+
+			expect(nota).toBe('Ana Paula · Nota emitida · R$ 4.500')
+			expect(pagamento).toBe('Pagamento efetuado · R$ 4.500,50 · por transferência')
+			semEnumCru(nota)
+			semEnumCru(pagamento)
+			expect(leituraDaAcao('encerrar_financeiro').titulo).toBe('Financeiro encerrado')
+			expect(autorDoEvento({ autor: 'Fernanda', papel: 'FINANCEIRO' })).toEqual({
+				nome: 'Fernanda',
+				perfil: 'Financeiro',
+			})
+		})
+
 		it('a finalidade do download não fala em Caixa', () => {
 			const alvo = alvoDoEvento(
 				evento('baixar_documento', { tipo: 'RG_CPF', finalidade: 'ENVIAR_CAIXA' }, 'Ana Paula', 'documento'),
@@ -294,5 +324,36 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 	/** Review do Codex na #173: "FGTS" virava "fGTS". Sigla inteira fica como está. */
 	it('o nome do documento que é só sigla fica em maiúsculas', () => {
 		expect(alvoDoEvento(evento('baixar_documento', { tipo: 'FGTS' }, 'Ana Paula'))).toBe('Ana Paula · FGTS')
+	})
+
+	/** Task 62: a triagem e a delegação, com o rótulo das telas; a devolução na saída do correspondente. */
+	it('a triagem se lê pelo rótulo, e a delegação diz para quem', () => {
+		expect(leituraDaAcao('triar_lead').titulo).toBe('Lead triado')
+		expect(
+			alvoDoEvento(evento('triar_lead', { triagem: 'NOME_LIMPAVEL', delegada: false }, 'Ana', 'lead')),
+		).toBe('Ana · Nome limpável')
+		expect(alvoDoEvento(evento('triar_lead', { triagem: 'NOME_SUJO', delegada: true }, null, 'lead'))).toBe(
+			'Nome sujo · pelo correspondente',
+		)
+		expect(
+			alvoDoEvento(
+				evento('delegar_triagem', { correspondenteId: 'x', correspondenteNome: 'Rodrigo' }, null, 'lead'),
+			),
+		).toBe('para Rodrigo')
+		expect(
+			alvoDoEvento(
+				evento('desativar_usuario', { ativo: false, triagensDevolvidas: ['a', 'b'] }, null, 'usuario'),
+			),
+		).toBe('2 triagens voltaram ao Gerente')
+		expect(
+			alvoDoEvento(
+				evento(
+					'editar_permissoes',
+					{ de: 'CORRESPONDENTE', para: 'CORRETOR', triagensDevolvidas: ['a'] },
+					null,
+					'usuario',
+				),
+			),
+		).toBe('Correspondente → Corretor · 1 triagem voltou ao Gerente')
 	})
 })

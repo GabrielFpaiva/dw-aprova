@@ -2,6 +2,7 @@ import { TipoRenda } from '@cliente/enums'
 import type { SituacaoDocumento } from '@documento/enums'
 import { TipoDocumento } from '@documento/enums'
 import { devolucoesEmAberto, exigencias } from '@documento/objects'
+import { financeiroAnda } from '@financeiro/objects/anda'
 import { etapaAceitaSimulacao } from '@financiamento/entities'
 import { mascararCpf } from '@hub/objects'
 import { limiteDeArquivoVigenteMb, prazosVigentes } from '@regra/repositories'
@@ -9,12 +10,13 @@ import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
 import { rotuloDocumento } from '@shared/notificacao/textos'
 import { type SQL, sql } from 'drizzle-orm'
-import { simulacoesDoProcesso } from './DrizzleLeiturasDoCorrespondente'
+import { creditoDoProcesso, simulacoesDoProcesso } from './DrizzleLeiturasDoCorrespondente'
 import { envioAguardando, LEAD_NA_FILA_DO_GERENTE } from './envioDoLead'
 import {
 	ABAS_DA_CARTEIRA_DO_CORRETOR,
 	type AbaDaCarteiraDoCorretor,
 	type AcaoDaNegociacaoDoCorretor,
+	type AcaoDaNegociacaoDoGerente,
 	type CarteiraDoCorretorLida,
 	ESTADOS_DA_FILA_DO_CORRETOR,
 	type EstadoNaFilaDoCorretor,
@@ -844,6 +846,24 @@ const MOTIVO_DA_UNIDADE: Record<string, string> = {
  * (`etapaAceitaSimulacao`, a mesma do `ProcessoCaixa`) e a negociação ativa (`carregarProcesso` recusa
  * a encerrada com `NEGOCIACAO_ENCERRADA`). A leitura não oferece o que a escrita vai recusar.
  */
+/**
+ * O que a A06 do Gerente oferece (task 65): a análise de crédito, com a negociação ativa e o processo
+ * nos documentos recebidos — a mesma regra que `ProcessoCaixa.registrarAnaliseDeCredito` cobra.
+ */
+export function acoesDoGerente(
+	etapaDaNegociacao: string,
+	etapaDoProcesso: string | null,
+	etapaDoFinanceiro: string | null = null,
+): AcaoDaNegociacaoDoGerente[] {
+	const ativa = !(ETAPAS_ENCERRADAS as readonly string[]).includes(etapaDaNegociacao)
+	const acoes: AcaoDaNegociacaoDoGerente[] = []
+	if (ativa && etapaDoProcesso === 'DOCUMENTOS_RECEBIDOS') acoes.push('REGISTRAR_ANALISE_DE_CREDITO')
+	// O financeiro anda depois da entrega do imóvel, e não na cancelada (task 69): a regra é a dele.
+	if (etapaDoFinanceiro !== null && financeiroAnda(etapaDoFinanceiro, etapaDaNegociacao))
+		acoes.push('REGISTRAR_FINANCEIRO')
+	return acoes
+}
+
 export function acoesDoCorretor(
 	etapaDaNegociacao: string,
 	etapaDoProcesso: string | null,
@@ -959,9 +979,10 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 			) s on true
 		-- O processo em conformidade continua no painel: é dali que o corretor registra o contrato, e
 		-- depois dele o corretor segue vendo correspondente, parcela e o PDF da simulação (achado 7 do
-		-- E2E do percurso; decisões da supertask de 29/09, item 4). Só a negociação cancelada o tira.
+		-- E2E do percurso; decisões da supertask de 29/09, item 4). O crédito não aprovado também
+		-- (task 65): o corretor lê ali o resultado e a condição. Só a negociação cancelada os tira.
 		where p.negociacao_id = ${negociacaoId}
-			and (p.encerrado_em is null or (p.etapa = 'CONFORME' and n.etapa <> 'CANCELADA'))
+			and (p.encerrado_em is null or (p.etapa in ('CONFORME', 'CREDITO_NAO_APROVADO') and n.etapa <> 'CANCELADA'))
 		order by p.criado_em desc
 		limit 1
 	`)
@@ -1033,6 +1054,7 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 								criadaEm: data(inconformidade.recebido_em) as Date,
 							}
 						: null,
+					credito: await creditoDoProcesso(p.processo_id),
 				}
 			: null,
 		pendencia: d

@@ -1,5 +1,5 @@
 /**
- * Mesmos 3 papéis internos de `packages/api/src/shared/auth/Papel.ts` (`PAPEIS_INTERNOS`),
+ * Mesmos papéis internos de `packages/api/src/shared/auth/Papel.ts` (`PAPEIS_INTERNOS`),
  * traduzidos para o texto que aparece na tela.
  *
  * Não importamos o enum do pacote `api` diretamente: `packages/site` não depende de
@@ -10,6 +10,8 @@ export const PAPEL_LEGIVEL: Record<string, string> = {
 	CORRETOR: 'Corretor',
 	CORRESPONDENTE: 'Correspondente',
 	GERENTE: 'Gerente',
+	/** Desde a task 69, que deu a fila do financeiro ao Hub, o convite o oferece (`PAPEIS_CONVIDAVEIS`). */
+	FINANCEIRO: 'Financeiro',
 }
 
 /**
@@ -20,5 +22,6 @@ export const PAPEL_LEGIVEL: Record<string, string> = {
 const NOMES_ANTIGOS: Record<string, string> = { DONO: 'GERENTE' }
 
 export function papelLegivel(papel: string): string {
-	return PAPEL_LEGIVEL[NOMES_ANTIGOS[papel] ?? papel] ?? papel
+	const vigente = NOMES_ANTIGOS[papel] ?? papel
+	return PAPEL_LEGIVEL[vigente] ?? papel
 }

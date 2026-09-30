@@ -78,6 +78,10 @@ export class MockLeadRepository extends LeadRepository {
 		this.registros.set(lead.id.value, lead)
 	}
 
+	async salvarTriagem(lead: Lead): Promise<void> {
+		this.registros.set(lead.id.value, lead)
+	}
+
 	/** Sem concorrência de verdade aqui: o mock só precisa respeitar o um-lead-por-cliente. */
 	async insertOrFind(lead: Lead): Promise<Lead> {
 		const existente = lead.clienteId ? await this.findByClienteId(lead.clienteId.value) : null

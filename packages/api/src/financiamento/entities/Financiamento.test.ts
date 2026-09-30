@@ -5,9 +5,15 @@ import {
 	etapaProcesso,
 } from '@shared/db/drizzle/schema'
 import { pdfDoProcesso, valores } from '@test/support/financiamento'
-import { EtapaProcesso as E, ETAPAS_ENCERRADAS_PROCESSO, SITUACAO_NO_APP, TipoRetorno } from '../enums'
+import {
+	EtapaProcesso as E,
+	ETAPAS_ENCERRADAS_PROCESSO,
+	ResultadoAnaliseCredito as R,
+	SITUACAO_NO_APP,
+	TipoRetorno,
+} from '../enums'
 import { ProcessoCaixa, RetornoCaixa, Simulacao } from './index'
-import { TRANSICOES } from './ProcessoCaixa'
+import { CONDICAO_DO_CREDITO, TRANSICOES } from './ProcessoCaixa'
 
 const id = () => crypto.randomUUID()
 const novo = () => ProcessoCaixa.criar({ negociacaoId: id(), abertoPor: id() })
@@ -20,6 +26,7 @@ const comPdf = () => {
 /** O modelo de 23/09: a Caixa devolve conformidade ou inconformidade, e conformidade encerra. */
 const etapas = [
 	'DOCUMENTOS_RECEBIDOS',
+	'ANALISE_CREDITO',
 	'SIMULACAO',
 	'AGUARDANDO_ASSINATURA',
 	'DOCUMENTACAO_ENVIADA',
@@ -27,9 +34,15 @@ const etapas = [
 	'INCONFORME',
 	'CONFORME',
 	'CANCELADO',
+	'CREDITO_NAO_APROVADO',
 ] as const
+/**
+ * O que `avancar` aceita. As duas saídas de documentos recebidos (crédito aprovado ou não) não passam
+ * por ele: só `registrarAnaliseDeCredito`, que grava o resultado junto (task 65).
+ */
 const destinos: Record<E, readonly E[]> = {
-	DOCUMENTOS_RECEBIDOS: [E.SIMULACAO],
+	DOCUMENTOS_RECEBIDOS: [],
+	ANALISE_CREDITO: [E.SIMULACAO],
 	SIMULACAO: [E.AGUARDANDO_ASSINATURA],
 	AGUARDANDO_ASSINATURA: [E.DOCUMENTACAO_ENVIADA],
 	DOCUMENTACAO_ENVIADA: [E.EM_ANALISE],
@@ -37,13 +50,28 @@ const destinos: Record<E, readonly E[]> = {
 	INCONFORME: [E.EM_ANALISE, E.CONFORME],
 	CONFORME: [],
 	CANCELADO: [],
+	CREDITO_NAO_APROVADO: [],
 }
+const analise = (resultado: R, condicao: string | null = null) => ({
+	resultado,
+	condicao,
+	em: new Date(),
+	por: id(),
+})
+/** O crédito que cada etapa pede: nenhum antes da análise, recusado depois dela e aprovado no resto. */
+const creditoDaEtapa = (etapa: E) =>
+	etapa === E.DOCUMENTOS_RECEBIDOS
+		? null
+		: etapa === E.CREDITO_NAO_APROVADO
+			? analise(R.RECUSADO)
+			: analise(R.APROVADO_30)
 const naEtapa = (etapa: E) =>
 	ProcessoCaixa.restore({
 		...novo().toProps(),
 		etapa,
 		protocolo: null,
 		encerradoEm: ETAPAS_ENCERRADAS_PROCESSO.has(etapa) ? new Date() : null,
+		credito: creditoDaEtapa(etapa),
 	})
 describe('ProcessoCaixa', () => {
 	for (const de of etapas)
@@ -71,9 +99,10 @@ describe('ProcessoCaixa', () => {
 				>[0]),
 			).toThrow('PROCESSO_CORROMPIDO')
 		})
-	it('traduz as oito etapas para o app', () => {
+	it('traduz as dez etapas para o app', () => {
 		expect(Object.keys(SITUACAO_NO_APP).sort()).toEqual([...etapas].sort())
 		expect(etapas.map(e => String(SITUACAO_NO_APP[e]))).toEqual([
+			'EM_ANDAMENTO',
 			'EM_ANDAMENTO',
 			'EM_ANDAMENTO',
 			'AGUARDANDO_ASSINATURA',
@@ -82,7 +111,99 @@ describe('ProcessoCaixa', () => {
 			'INCONFORME',
 			'CONFORME',
 			'CANCELADO',
+			'EM_ANDAMENTO',
 		])
+	})
+})
+/**
+ * A análise de crédito (task 65, decisão 7 da reunião de 29/09): entre os documentos e a simulação.
+ * Aprovado segue; recusado e condicionado encerram o processo.
+ */
+describe('ProcessoCaixa · análise de crédito', () => {
+	const por = id()
+	for (const resultado of [R.APROVADO_30, R.APROVADO_25])
+		it(`${resultado} leva à análise de crédito, viva, com o resultado gravado`, () => {
+			const p = naEtapa(E.DOCUMENTOS_RECEBIDOS)
+			p.registrarAnaliseDeCredito(resultado, null, por)
+			expect(p.etapa).toBe(E.ANALISE_CREDITO)
+			expect(p.estaVivo).toBe(true)
+			expect(p.credito).toMatchObject({ resultado, condicao: null, por })
+			expect(p.credito?.em).toBeInstanceOf(Date)
+			expect(() => ProcessoCaixa.restore(p.toProps())).not.toThrow()
+		})
+	it('recusado encerra em crédito não aprovado', () => {
+		const p = naEtapa(E.DOCUMENTOS_RECEBIDOS)
+		p.registrarAnaliseDeCredito(R.RECUSADO, null, por)
+		expect(p.etapa).toBe(E.CREDITO_NAO_APROVADO)
+		expect(p.estaVivo).toBe(false)
+		expect(p.encerradoEm).toBeInstanceOf(Date)
+		expect(() => ProcessoCaixa.restore(p.toProps())).not.toThrow()
+	})
+	it('condicionado encerra e guarda a condição aparada', () => {
+		const p = naEtapa(E.DOCUMENTOS_RECEBIDOS)
+		p.registrarAnaliseDeCredito(R.CONDICIONADO, '  entrada de R$ 20 mil  ', por)
+		expect(p.etapa).toBe(E.CREDITO_NAO_APROVADO)
+		expect(p.credito?.condicao).toBe('entrada de R$ 20 mil')
+		expect(p.encerradoEm).toBeInstanceOf(Date)
+	})
+	for (const condicao of [null, '', '   ', 'x', 'x'.repeat(CONDICAO_DO_CREDITO.maximo + 1)])
+		it(`condicionado sem condição válida é recusado (${JSON.stringify(condicao)?.slice(0, 12)})`, () => {
+			const p = naEtapa(E.DOCUMENTOS_RECEBIDOS)
+			expect(() => p.registrarAnaliseDeCredito(R.CONDICIONADO, condicao, por)).toThrow(
+				'ANALISE_DE_CREDITO_INVALIDA',
+			)
+			expect(p.etapa).toBe(E.DOCUMENTOS_RECEBIDOS)
+			expect(p.credito).toBeNull()
+		})
+	it('a condição conta em pontos de código: um emoji é um caractere', () => {
+		const p = naEtapa(E.DOCUMENTOS_RECEBIDOS)
+		p.registrarAnaliseDeCredito(R.CONDICIONADO, '👍'.repeat(CONDICAO_DO_CREDITO.maximo), por)
+		expect(p.etapa).toBe(E.CREDITO_NAO_APROVADO)
+	})
+	for (const resultado of [R.APROVADO_30, R.APROVADO_25, R.RECUSADO])
+		it(`${resultado} não leva condição`, () =>
+			expect(() => naEtapa(E.DOCUMENTOS_RECEBIDOS).registrarAnaliseDeCredito(resultado, 'algo', por)).toThrow(
+				'ANALISE_DE_CREDITO_INVALIDA',
+			))
+	it('resultado fora da lista é recusado', () =>
+		expect(() =>
+			naEtapa(E.DOCUMENTOS_RECEBIDOS).registrarAnaliseDeCredito('APROVADO_50' as R, null, por),
+		).toThrow('ANALISE_DE_CREDITO_INVALIDA'))
+	for (const etapa of etapas.filter(e => e !== 'DOCUMENTOS_RECEBIDOS'))
+		it(`só se registra em documentos recebidos (${etapa})`, () => {
+			const p = naEtapa(etapa as E)
+			expect(() => p.registrarAnaliseDeCredito(R.APROVADO_30, null, por)).toThrow(
+				'TRANSICAO_DE_PROCESSO_INVALIDA',
+			)
+			expect(String(p.etapa)).toBe(etapa)
+		})
+	for (const [etapa, credito] of [
+		[E.DOCUMENTOS_RECEBIDOS, analise(R.APROVADO_30)],
+		[E.ANALISE_CREDITO, null],
+		[E.ANALISE_CREDITO, analise(R.RECUSADO)],
+		[E.CREDITO_NAO_APROVADO, null],
+		[E.CREDITO_NAO_APROVADO, analise(R.APROVADO_25)],
+		[E.SIMULACAO, analise(R.CONDICIONADO, 'entrada maior')],
+		[E.ANALISE_CREDITO, analise(R.APROVADO_30, 'sobrou')],
+		[E.CREDITO_NAO_APROVADO, analise(R.CONDICIONADO, null)],
+	] as const)
+		it(`restore recusa ${etapa} com ${credito?.resultado ?? 'nenhum crédito'}${credito?.condicao ? ' e condição' : ''}`, () =>
+			expect(() =>
+				ProcessoCaixa.restore({
+					...naEtapa(etapa).toProps(),
+					credito,
+				}),
+			).toThrow('PROCESSO_CORROMPIDO'))
+	/** O processo aberto antes da task 65 passou dos documentos sem análise: continua válido. */
+	for (const etapa of [E.SIMULACAO, E.AGUARDANDO_ASSINATURA, E.CONFORME, E.CANCELADO])
+		it(`o processo de antes da análise, em ${etapa}, sem crédito, é válido`, () =>
+			expect(() => ProcessoCaixa.restore({ ...naEtapa(etapa).toProps(), credito: null })).not.toThrow())
+	it('o cancelamento depois do crédito aprovado mantém o resultado', () => {
+		const p = naEtapa(E.ANALISE_CREDITO)
+		p.cancelar()
+		expect(p.etapa).toBe(E.CANCELADO)
+		expect(p.credito?.resultado).toBe(R.APROVADO_30)
+		expect(() => ProcessoCaixa.restore(p.toProps())).not.toThrow()
 	})
 })
 describe('ProcessoCaixa · aceite da simulação', () => {
@@ -110,8 +231,8 @@ describe('ProcessoCaixa · aceite da simulação', () => {
  * supertask de 29/09, item 1).
  */
 describe('ProcessoCaixa · em que etapa a simulação nova entra', () => {
-	it('em documentos recebidos, a primeira simulação leva o processo à simulação', () => {
-		const p = naEtapa(E.DOCUMENTOS_RECEBIDOS)
+	it('com o crédito aprovado, a primeira simulação leva o processo à simulação', () => {
+		const p = naEtapa(E.ANALISE_CREDITO)
 		p.registrarSimulacao()
 		expect(p.etapa).toBe(E.SIMULACAO)
 	})
@@ -121,21 +242,23 @@ describe('ProcessoCaixa · em que etapa a simulação nova entra', () => {
 		expect(p.etapa).toBe(E.SIMULACAO)
 	})
 	for (const etapa of [
+		E.DOCUMENTOS_RECEBIDOS,
 		E.AGUARDANDO_ASSINATURA,
 		E.DOCUMENTACAO_ENVIADA,
 		E.EM_ANALISE,
 		E.INCONFORME,
 		E.CONFORME,
 		E.CANCELADO,
+		E.CREDITO_NAO_APROVADO,
 	])
-		it(`depois do aceite, ou encerrado, recusa (${etapa})`, () => {
+		it(`antes da análise de crédito, depois do aceite, ou encerrado, recusa (${etapa})`, () => {
 			const p = naEtapa(etapa)
 			expect(() => p.registrarSimulacao()).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
 			expect(p.etapa).toBe(etapa)
 			expect(p.aceitaSimulacao).toBe(false)
 		})
 	it('aceitaSimulacao diz o mesmo que registrarSimulacao', () => {
-		expect(naEtapa(E.DOCUMENTOS_RECEBIDOS).aceitaSimulacao).toBe(true)
+		expect(naEtapa(E.ANALISE_CREDITO).aceitaSimulacao).toBe(true)
 		expect(naEtapa(E.SIMULACAO).aceitaSimulacao).toBe(true)
 	})
 })
@@ -184,11 +307,17 @@ describe('ProcessoCaixa · retorno da Caixa', () => {
 		p.registrarRetorno(TipoRetorno.INCONFORMIDADE, [id()])
 		expect(p.etapa).toBe(E.INCONFORME)
 	})
-	for (const etapa of [E.DOCUMENTOS_RECEBIDOS, E.SIMULACAO, E.AGUARDANDO_ASSINATURA, E.DOCUMENTACAO_ENVIADA])
+	for (const etapa of [
+		E.DOCUMENTOS_RECEBIDOS,
+		E.ANALISE_CREDITO,
+		E.SIMULACAO,
+		E.AGUARDANDO_ASSINATURA,
+		E.DOCUMENTACAO_ENVIADA,
+	])
 		for (const tipo of Object.values(TipoRetorno))
 			it(`${tipo} antes da análise é recusado (${etapa})`, () =>
 				expect(() => naEtapa(etapa).registrarRetorno(tipo, [])).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA'))
-	for (const etapa of [E.CONFORME, E.CANCELADO])
+	for (const etapa of [E.CONFORME, E.CANCELADO, E.CREDITO_NAO_APROVADO])
 		it(`processo encerrado em ${etapa} não recebe retorno`, () =>
 			expect(() => naEtapa(etapa).registrarRetorno(TipoRetorno.INCONFORMIDADE, [])).toThrow(
 				'TRANSICAO_DE_PROCESSO_INVALIDA',
@@ -197,6 +326,7 @@ describe('ProcessoCaixa · retorno da Caixa', () => {
 describe('ProcessoCaixa · cancelamento', () => {
 	const vivas = [
 		E.DOCUMENTOS_RECEBIDOS,
+		E.ANALISE_CREDITO,
 		E.SIMULACAO,
 		E.AGUARDANDO_ASSINATURA,
 		E.DOCUMENTACAO_ENVIADA,
@@ -214,7 +344,7 @@ describe('ProcessoCaixa · cancelamento', () => {
 			expect(() => ProcessoCaixa.restore(p.toProps())).not.toThrow()
 		})
 
-	for (const etapa of [E.CONFORME, E.CANCELADO])
+	for (const etapa of [E.CONFORME, E.CANCELADO, E.CREDITO_NAO_APROVADO])
 		it(`recusa encerrar de novo o que já terminou em ${etapa}`, () => {
 			expect(() => naEtapa(etapa).cancelar()).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
 		})

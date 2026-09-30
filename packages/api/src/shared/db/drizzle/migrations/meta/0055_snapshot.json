@@ -1,6 +1,6 @@
 {
-  "id": "02a0c876-e3ea-44eb-b6a6-9de6e297b5be",
-  "prevId": "d2077d7f-d46e-44c9-8970-3818149a1604",
+  "id": "aec40c0e-7a7e-4e66-8b6c-fb89a78f98f8",
+  "prevId": "6254c3c9-3bcd-4b03-a50b-0af8dd4f3113",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1438,6 +1438,24 @@
           "primaryKey": false,
           "notNull": true
         },
+        "creci": {
+          "name": "creci",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "whatsapp": {
+          "name": "whatsapp",
+          "type": "varchar(11)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cpf": {
+          "name": "cpf",
+          "type": "char(11)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1497,7 +1515,24 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "convite_dados_do_corretor_juntos": {
+          "name": "convite_dados_do_corretor_juntos",
+          "value": "(\"convite\".\"creci\" is null) = (\"convite\".\"whatsapp\" is null) and (\"convite\".\"creci\" is null) = (\"convite\".\"cpf\" is null)"
+        },
+        "convite_whatsapp_so_digitos": {
+          "name": "convite_whatsapp_so_digitos",
+          "value": "\"convite\".\"whatsapp\" ~ '^[0-9]{10,11}$'"
+        },
+        "convite_cpf_so_digitos": {
+          "name": "convite_cpf_so_digitos",
+          "value": "\"convite\".\"cpf\" ~ '^[0-9]{11}$'"
+        },
+        "convite_dados_so_do_corretor": {
+          "name": "convite_dados_so_do_corretor",
+          "value": "\"convite\".\"creci\" is null or \"convite\".\"papel\" = 'CORRETOR'"
+        }
+      },
       "isRLSEnabled": true
     },
     "public.redistribuicao": {
@@ -1884,6 +1919,167 @@
       "checkConstraints": {},
       "isRLSEnabled": true
     },
+    "public.financeiro": {
+      "name": "financeiro",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "negociacao_id": {
+          "name": "negociacao_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "processo_id": {
+          "name": "processo_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "etapa": {
+          "name": "etapa",
+          "type": "etapa_financeiro",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "prefeitura_pagou_em": {
+          "name": "prefeitura_pagou_em",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nota_numero": {
+          "name": "nota_numero",
+          "type": "varchar(60)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nota_emitida_em": {
+          "name": "nota_emitida_em",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nota_valor": {
+          "name": "nota_valor",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pagamento_em": {
+          "name": "pagamento_em",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pagamento_valor": {
+          "name": "pagamento_valor",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pagamento_forma": {
+          "name": "pagamento_forma",
+          "type": "forma_de_pagamento",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "encerrado_em": {
+          "name": "encerrado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "financeiro_negociacao_unico": {
+          "name": "financeiro_negociacao_unico",
+          "columns": [
+            {
+              "expression": "negociacao_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "financeiro_negociacao_id_negociacao_id_fk": {
+          "name": "financeiro_negociacao_id_negociacao_id_fk",
+          "tableFrom": "financeiro",
+          "tableTo": "negociacao",
+          "columnsFrom": [
+            "negociacao_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "financeiro_processo_id_processo_caixa_id_fk": {
+          "name": "financeiro_processo_id_processo_caixa_id_fk",
+          "tableFrom": "financeiro",
+          "tableTo": "processo_caixa",
+          "columnsFrom": [
+            "processo_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "financeiro_prefeitura_check": {
+          "name": "financeiro_prefeitura_check",
+          "value": "(\"financeiro\".\"etapa\" in ('PREFEITURA_PAGOU', 'NOTA_EMITIDA', 'PAGAMENTO_EFETUADO', 'ENCERRADO')) = (\"financeiro\".\"prefeitura_pagou_em\" is not null)"
+        },
+        "financeiro_nota_check": {
+          "name": "financeiro_nota_check",
+          "value": "(\"financeiro\".\"etapa\" in ('NOTA_EMITIDA', 'PAGAMENTO_EFETUADO', 'ENCERRADO')) = (\"financeiro\".\"nota_numero\" is not null)\n\t\t\t\tand (\"financeiro\".\"nota_numero\" is null) = (\"financeiro\".\"nota_emitida_em\" is null)\n\t\t\t\tand (\"financeiro\".\"nota_numero\" is null) = (\"financeiro\".\"nota_valor\" is null)\n\t\t\t\tand (\"financeiro\".\"nota_numero\" is null or (\"financeiro\".\"nota_numero\" = btrim(\"financeiro\".\"nota_numero\") and \"financeiro\".\"nota_numero\" <> ''))\n\t\t\t\tand (\"financeiro\".\"nota_valor\" is null or \"financeiro\".\"nota_valor\" > 0)"
+        },
+        "financeiro_pagamento_check": {
+          "name": "financeiro_pagamento_check",
+          "value": "(\"financeiro\".\"etapa\" in ('PAGAMENTO_EFETUADO', 'ENCERRADO')) = (\"financeiro\".\"pagamento_em\" is not null)\n\t\t\t\tand (\"financeiro\".\"pagamento_em\" is null) = (\"financeiro\".\"pagamento_valor\" is null)\n\t\t\t\tand (\"financeiro\".\"pagamento_em\" is null) = (\"financeiro\".\"pagamento_forma\" is null)\n\t\t\t\tand (\"financeiro\".\"pagamento_valor\" is null or \"financeiro\".\"pagamento_valor\" > 0)"
+        },
+        "financeiro_encerramento_check": {
+          "name": "financeiro_encerramento_check",
+          "value": "(\"financeiro\".\"etapa\" = 'ENCERRADO') = (\"financeiro\".\"encerrado_em\" is not null)"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "public.processo_caixa": {
       "name": "processo_caixa",
       "schema": "",
@@ -1944,6 +2140,31 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "credito_resultado": {
+          "name": "credito_resultado",
+          "type": "resultado_analise_credito",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "credito_condicao": {
+          "name": "credito_condicao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "credito_em": {
+          "name": "credito_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "credito_por": {
+          "name": "credito_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -1958,7 +2179,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"processo_caixa\".\"etapa\" in ('DOCUMENTOS_RECEBIDOS', 'SIMULACAO', 'AGUARDANDO_ASSINATURA', 'DOCUMENTACAO_ENVIADA', 'EM_ANALISE', 'INCONFORME')",
+          "where": "\"processo_caixa\".\"etapa\" in ('DOCUMENTOS_RECEBIDOS', 'ANALISE_CREDITO', 'SIMULACAO', 'AGUARDANDO_ASSINATURA', 'DOCUMENTACAO_ENVIADA', 'EM_ANALISE', 'INCONFORME')",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2006,6 +2227,19 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "processo_caixa_credito_por_usuario_id_fk": {
+          "name": "processo_caixa_credito_por_usuario_id_fk",
+          "tableFrom": "processo_caixa",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "credito_por"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2014,11 +2248,19 @@
       "checkConstraints": {
         "processo_caixa_encerramento_check": {
           "name": "processo_caixa_encerramento_check",
-          "value": "(\"processo_caixa\".\"etapa\" in ('DOCUMENTOS_RECEBIDOS', 'SIMULACAO', 'AGUARDANDO_ASSINATURA', 'DOCUMENTACAO_ENVIADA', 'EM_ANALISE', 'INCONFORME')) = (\"processo_caixa\".\"encerrado_em\" is null)"
+          "value": "(\"processo_caixa\".\"etapa\" in ('DOCUMENTOS_RECEBIDOS', 'ANALISE_CREDITO', 'SIMULACAO', 'AGUARDANDO_ASSINATURA', 'DOCUMENTACAO_ENVIADA', 'EM_ANALISE', 'INCONFORME')) = (\"processo_caixa\".\"encerrado_em\" is null)"
         },
         "processo_caixa_envio_check": {
           "name": "processo_caixa_envio_check",
           "value": "(\"processo_caixa\".\"enviado_em\" is null or \"processo_caixa\".\"protocolo\" is not null) and (\"processo_caixa\".\"protocolo\" is null or length(trim(\"processo_caixa\".\"protocolo\")) > 0)"
+        },
+        "processo_caixa_credito_check": {
+          "name": "processo_caixa_credito_check",
+          "value": "(\"processo_caixa\".\"credito_resultado\" is null) = (\"processo_caixa\".\"credito_em\" is null) and (\"processo_caixa\".\"credito_resultado\" is null) = (\"processo_caixa\".\"credito_por\" is null) and (\"processo_caixa\".\"credito_condicao\" is not null) = coalesce(\"processo_caixa\".\"credito_resultado\" = 'CONDICIONADO', false) and (\"processo_caixa\".\"credito_condicao\" is null or (\"processo_caixa\".\"credito_condicao\" = trim(\"processo_caixa\".\"credito_condicao\") and char_length(\"processo_caixa\".\"credito_condicao\") between 2 and 500))"
+        },
+        "processo_caixa_credito_etapa_check": {
+          "name": "processo_caixa_credito_etapa_check",
+          "value": "case \"processo_caixa\".\"etapa\" when 'DOCUMENTOS_RECEBIDOS' then \"processo_caixa\".\"credito_resultado\" is null when 'ANALISE_CREDITO' then coalesce(\"processo_caixa\".\"credito_resultado\" in ('APROVADO_30', 'APROVADO_25'), false) when 'CREDITO_NAO_APROVADO' then coalesce(\"processo_caixa\".\"credito_resultado\" in ('RECUSADO', 'CONDICIONADO'), false) else \"processo_caixa\".\"credito_resultado\" is null or \"processo_caixa\".\"credito_resultado\" in ('APROVADO_30', 'APROVADO_25') end"
         }
       },
       "isRLSEnabled": true
@@ -2829,6 +3071,42 @@
           "primaryKey": false,
           "notNull": false
         },
+        "triagem": {
+          "name": "triagem",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "triagem_descricao": {
+          "name": "triagem_descricao",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "triada_por": {
+          "name": "triada_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "triada_em": {
+          "name": "triada_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "triagem_delegada_a": {
+          "name": "triagem_delegada_a",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "triagem_delegada_em": {
+          "name": "triagem_delegada_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2865,6 +3143,21 @@
           "columns": [
             {
               "expression": "corretor_origem_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lead_triagem_delegada_a_idx": {
+          "name": "lead_triagem_delegada_a_idx",
+          "columns": [
+            {
+              "expression": "triagem_delegada_a",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -2944,6 +3237,32 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "lead_triada_por_usuario_id_fk": {
+          "name": "lead_triada_por_usuario_id_fk",
+          "tableFrom": "lead",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "triada_por"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "lead_triagem_delegada_a_usuario_id_fk": {
+          "name": "lead_triagem_delegada_a_usuario_id_fk",
+          "tableFrom": "lead",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "triagem_delegada_a"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2969,6 +3288,22 @@
         "lead_responsavel_so_na_captura": {
           "name": "lead_responsavel_so_na_captura",
           "value": "\"lead\".\"responsavel_id\" is null or \"lead\".\"cliente_id\" is null"
+        },
+        "lead_triagem_valida": {
+          "name": "lead_triagem_valida",
+          "value": "\"lead\".\"triagem\" is null or \"lead\".\"triagem\" in ('NOME_LIMPO', 'NOME_SUJO', 'NOME_LIMPAVEL', 'CARTA_COM_OUTRO_CORRESPONDENTE', 'OUTRO')"
+        },
+        "lead_triagem_outro_exige_descricao": {
+          "name": "lead_triagem_outro_exige_descricao",
+          "value": "\"lead\".\"triagem\" is distinct from 'OUTRO' or \"lead\".\"triagem_descricao\" is not null"
+        },
+        "lead_triagem_tem_rastro": {
+          "name": "lead_triagem_tem_rastro",
+          "value": "\"lead\".\"triagem\" is null or (\"lead\".\"triada_por\" is not null and \"lead\".\"triada_em\" is not null)"
+        },
+        "lead_delegacao_tem_data": {
+          "name": "lead_delegacao_tem_data",
+          "value": "(\"lead\".\"triagem_delegada_a\" is null) = (\"lead\".\"triagem_delegada_em\" is null)"
         },
         "lead_origem_valida": {
           "name": "lead_origem_valida",
@@ -4164,6 +4499,24 @@
           "notNull": true,
           "default": true
         },
+        "creci": {
+          "name": "creci",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "whatsapp": {
+          "name": "whatsapp",
+          "type": "varchar(11)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cpf": {
+          "name": "cpf",
+          "type": "char(11)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4215,7 +4568,20 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "usuario_dados_do_corretor_juntos": {
+          "name": "usuario_dados_do_corretor_juntos",
+          "value": "(\"usuario\".\"creci\" is null) = (\"usuario\".\"whatsapp\" is null) and (\"usuario\".\"creci\" is null) = (\"usuario\".\"cpf\" is null)"
+        },
+        "usuario_whatsapp_so_digitos": {
+          "name": "usuario_whatsapp_so_digitos",
+          "value": "\"usuario\".\"whatsapp\" ~ '^[0-9]{10,11}$'"
+        },
+        "usuario_cpf_so_digitos": {
+          "name": "usuario_cpf_so_digitos",
+          "value": "\"usuario\".\"cpf\" ~ '^[0-9]{11}$'"
+        }
+      },
       "isRLSEnabled": true
     },
     "public.visita": {
@@ -4755,18 +5121,51 @@
         "BLOQUEADA"
       ]
     },
+    "public.etapa_financeiro": {
+      "name": "etapa_financeiro",
+      "schema": "public",
+      "values": [
+        "AGUARDANDO_PREFEITURA",
+        "PREFEITURA_PAGOU",
+        "NOTA_EMITIDA",
+        "PAGAMENTO_EFETUADO",
+        "ENCERRADO"
+      ]
+    },
+    "public.forma_de_pagamento": {
+      "name": "forma_de_pagamento",
+      "schema": "public",
+      "values": [
+        "PIX",
+        "TRANSFERENCIA",
+        "BOLETO",
+        "CHEQUE"
+      ]
+    },
     "public.etapa_processo_caixa": {
       "name": "etapa_processo_caixa",
       "schema": "public",
       "values": [
         "DOCUMENTOS_RECEBIDOS",
+        "ANALISE_CREDITO",
         "SIMULACAO",
         "AGUARDANDO_ASSINATURA",
         "DOCUMENTACAO_ENVIADA",
         "EM_ANALISE",
         "INCONFORME",
         "CONFORME",
-        "CANCELADO"
+        "CANCELADO",
+        "CREDITO_NAO_APROVADO"
+      ]
+    },
+    "public.resultado_analise_credito": {
+      "name": "resultado_analise_credito",
+      "schema": "public",
+      "values": [
+        "APROVADO_30",
+        "APROVADO_25",
+        "RECUSADO",
+        "CONDICIONADO"
       ]
     },
     "public.tipo_retorno_caixa": {

@@ -65,7 +65,8 @@ describe('hub · C01 visão geral do correspondente', () => {
 			await processo('Em análise antigo', 'EM_ANALISE', 11, { protocolo: '2026-0841' })
 			await processo('Enviado', 'DOCUMENTACAO_ENVIADA', 2, { protocolo: '2026-0850' })
 			await processo('Inconforme', 'INCONFORME', 4, { protocolo: '2026-0798' })
-			await processo('Simular', 'DOCUMENTOS_RECEBIDOS', 1)
+			await processo('Simular', 'ANALISE_CREDITO', 1)
+			await processo('Analisar', 'DOCUMENTOS_RECEBIDOS', 2)
 			await processo('Enviar', 'AGUARDANDO_ASSINATURA', 3)
 			await processo('Aguardando aceite', 'SIMULACAO', 20)
 			await processo('Conforme', 'CONFORME', 30, {
@@ -77,16 +78,17 @@ describe('hub · C01 visão geral do correspondente', () => {
 
 			const tela = await ler()
 
-			expect(tela.total).toBe(6)
+			// A C01 mostra as seis primeiras de sete: o "Aguardando aceite" fica atrás do "Ver todos".
+			expect(tela.total).toBe(7)
 			expect(tela.processos.map(p => [p.cliente, p.situacao, p.acao])).toEqual([
 				['Enviar', 'ENVIAR', 'REGISTRAR_ENVIO'],
+				['Analisar', 'ANALISAR_CREDITO', 'ABRIR'],
 				['Simular', 'SIMULAR', 'CADASTRAR_SIMULACAO'],
 				['Inconforme', 'INCONFORME', 'ABRIR'],
 				['Em análise antigo', 'EM_ANALISE', 'REGISTRAR_CONFORMIDADE'],
 				['Enviado', 'EM_ANALISE', 'REGISTRAR_CONFORMIDADE'],
-				['Aguardando aceite', 'AGUARDANDO_ASSINATURA', 'ABRIR'],
 			])
-			expect(tela.processos[3]).toMatchObject({
+			expect(tela.processos[4]).toMatchObject({
 				unidade: expect.stringMatching(/^Reserva do Vale · T2 · /),
 				protocolo: '2026-0841',
 				etapa: 'EM_ANALISE',
@@ -99,9 +101,10 @@ describe('hub · C01 visão geral do correspondente', () => {
 	it(
 		'indicadores: esperam você, em análise com o mais antigo, pendências paradas há mais de 3 dias',
 		async () => {
-			await processo('A', 'DOCUMENTOS_RECEBIDOS', 1)
-			await processo('B', 'DOCUMENTOS_RECEBIDOS', 2)
+			await processo('A', 'ANALISE_CREDITO', 1)
+			await processo('B', 'ANALISE_CREDITO', 2)
 			await processo('C', 'AGUARDANDO_ASSINATURA', 1)
+			await processo('H', 'DOCUMENTOS_RECEBIDOS', 1)
 			await processo('D', 'EM_ANALISE', 11, { protocolo: 'P-1' })
 			await processo('E', 'DOCUMENTACAO_ENVIADA', 5, { protocolo: 'P-2' })
 			await processo('F', 'INCONFORME', 4, { protocolo: 'P-3' })
@@ -110,7 +113,7 @@ describe('hub · C01 visão geral do correspondente', () => {
 			const { indicadores } = await ler()
 
 			expect(indicadores).toEqual({
-				esperamVoce: { simular: 2, enviar: 1 },
+				esperamVoce: { analisar: 1, simular: 2, enviar: 1 },
 				emAnalise: { total: 2, maisAntigoDesdeEm: diasAtras(11, AGORA) },
 				pendencias: { total: 2, paradasHaMaisDe3Dias: 1 },
 			})
@@ -126,7 +129,7 @@ describe('hub · C01 visão geral do correspondente', () => {
 			expect(tela).toEqual({
 				empreendimentos: [],
 				indicadores: {
-					esperamVoce: { simular: 0, enviar: 0 },
+					esperamVoce: { analisar: 0, simular: 0, enviar: 0 },
 					emAnalise: { total: 0, maisAntigoDesdeEm: null },
 					pendencias: { total: 0, paradasHaMaisDe3Dias: 0 },
 				},

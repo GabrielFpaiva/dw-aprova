@@ -38,11 +38,25 @@ export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
 		detalhe: 'Pedido de acesso esperando decisão',
 	},
 	PROCESSO_PARADO: { titulo: 'Processo parado', detalhe: 'Sem movimento há mais dias que o limite' },
-	RETORNO_DA_CAIXA: { titulo: 'Conformidade', detalhe: 'Em conformidade ou não está em conformidade' },
+	/**
+	 * Task 69: a conformidade que abre o financeiro avisa, pelo mesmo tipo, quem o registra. Quem desliga
+	 * a "Conformidade" deixa de receber também a venda pronta para o financeiro.
+	 */
+	RETORNO_DA_CAIXA: {
+		titulo: 'Conformidade',
+		detalhe:
+			'Em conformidade ou não está em conformidade; para quem registra o financeiro, a venda que ficou conforme',
+	},
 	CLIENTE_SEM_CONTATO: { titulo: 'Cliente sem contato', detalhe: 'Passou do prazo desde o último registro' },
+	/**
+	 * O tipo do aviso da análise de crédito (task 65): o corretor recebe o resultado, e o correspondente,
+	 * o crédito aprovado que ele simula a seguir. O título é o do pen. Quem desligou o aviso da consulta
+	 * ao bureau deixa de receber também o resultado da análise: é o mesmo tipo.
+	 */
 	CONSULTA_DE_CREDITO: {
 		titulo: 'Consulta de crédito',
-		detalhe: 'Resultado da consulta de um cliente seu, quando sai depois do cadastro',
+		detalhe:
+			'Resultado da análise de crédito de um cliente seu; o correspondente recebe o aprovado para simular',
 	},
 	DESISTENCIA_AVISADA: {
 		titulo: 'Desistência avisada',
@@ -59,7 +73,7 @@ export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
 	/** Task 63: o Gerente enviou um lead ao corretor, que tem 5 minutos para aceitar. */
 	LEAD_ENVIADO: {
 		titulo: 'Lead enviado',
-		detalhe: 'O Gerente enviou um lead para você aceitar em 5 minutos',
+		detalhe: 'O Gerente enviou um lead para você aceitar em 5 minutos; sempre na hora, mesmo com o resumo diário',
 	},
 }
 

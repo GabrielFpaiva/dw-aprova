@@ -20,6 +20,35 @@ describe('hub · ações da B08 pela etapa (fase 1E, decisão 13)', () => {
 			}),
 		).toMatchObject({ trocar: 'oculto', cancelar: 'ligado', avisarDesistencia: false })
 	})
+	/** Task 65: o processo encerrado pelo crédito fica no painel, mas não prende a unidade. */
+	/**
+	 * Review da #185: o processo encerrado segue na leitura para o corretor ler o resultado, e o
+	 * "sem processo" que liberava a sinalização nunca voltava — nenhuma tela recomeçava. A API aceita
+	 * um processo novo (só recusa com um vivo).
+	 */
+	it('com o crédito não aprovado, a troca e a sinalização voltam; nada do processo encerrado se oferece', () => {
+		expect(
+			acoesDaNegociacao({
+				...base,
+				etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+				financiamento: { etapa: 'CREDITO_NAO_APROVADO' },
+			}),
+		).toMatchObject({
+			trocar: 'ligado',
+			cancelar: 'ligado',
+			sinalizarDocumentacao: 'ligado',
+			aceitarSimulacao: false,
+			registrarContrato: false,
+			cadastrarSimulacao: false,
+		})
+	})
+	it('com processo vivo ou em conformidade, não sinaliza de novo', () => {
+		for (const etapa of ['DOCUMENTOS_RECEBIDOS', 'ANALISE_CREDITO', 'SIMULACAO', 'INCONFORME', 'CONFORME'])
+			expect(
+				acoesDaNegociacao({ ...base, etapa: 'FINANCIAMENTO_EM_ANDAMENTO', financiamento: { etapa } })
+					.sinalizarDocumentacao,
+			).toBe('oculto')
+	})
 	it('em CONTRATO_ASSINADO, só o aviso ao Gerente', () => {
 		expect(acoesDaNegociacao({ ...base, etapa: 'CONTRATO_ASSINADO' })).toMatchObject({
 			trocar: 'oculto',

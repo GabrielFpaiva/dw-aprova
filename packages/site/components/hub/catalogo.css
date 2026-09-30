@@ -2556,6 +2556,19 @@ a.dwhub-linha-acao:hover {
 	align-items: center;
 }
 
+/* A02 do Gerente (task 62): a triagem da linha — o selo, com quem ela está e as ações, empilhados */
+.dwhub-triagem {
+	display: inline-flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--espaco-2);
+}
+
+.dwhub-triagem-vazia {
+	color: var(--text-secondary);
+	font-size: var(--texto-1);
+}
+
 /* A02 do Gerente (task 53): a espera do lead vencendo o prazo de contato, em $danger com o relógio */
 .dwhub-espera-vencida {
 	display: inline-flex;

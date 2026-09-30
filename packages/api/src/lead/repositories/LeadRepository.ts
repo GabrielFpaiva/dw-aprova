@@ -36,6 +36,11 @@ export abstract class LeadRepository {
 	 */
 	abstract gravarResponsavel(lead: Lead, tx?: Transaction): Promise<void>
 	/**
+	 * Grava só a triagem e a delegação (task 62), sem tocar em `updated_at`: é dele que a A02 e a B02
+	 * leem há quanto tempo o lead espera contato, e triar não é contato. O lead já existe.
+	 */
+	abstract salvarTriagem(lead: Lead, tx?: Transaction): Promise<void>
+	/**
 	 * Insere e devolve o lead que ficou na tabela: o recebido, ou o que outra chamada
 	 * simultânea abriu antes para o mesmo cliente. Um lead por cliente é regra do banco —
 	 * `cliente_id` é unique —, e `AbrirLead` compara os ids para saber qual dos dois foi.

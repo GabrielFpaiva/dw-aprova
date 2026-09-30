@@ -48,7 +48,6 @@ const padrao: LeadsParaRecuperarProps = {
 			nome: 'Ana Paula Moreira',
 			href: '/dwhub/clientes/1',
 			cpf: '•••.318.•••-••',
-			motivo: '—',
 			corretor: 'Camila Rocha',
 			espera: '6 d',
 			estado: 'CONTATO_PENDENTE',
@@ -59,8 +58,8 @@ const padrao: LeadsParaRecuperarProps = {
 			nome: 'Roberto Nunes Filho',
 			href: '/dwhub/clientes/2',
 			cpf: '•••.702.•••-••',
-			motivo: '—',
 			corretor: 'Diego Barros',
+			triagem: { rotulo: 'Nome limpável', tom: 'warn', descricao: 'Dívida pequena no cartão, quer quitar' },
 			espera: '3 d',
 			estado: 'CONTATO_PENDENTE',
 			vencendoOPrazo: true,
@@ -70,7 +69,6 @@ const padrao: LeadsParaRecuperarProps = {
 			nome: 'Marcos Vinícius Dias',
 			href: '/dwhub/clientes/3',
 			cpf: '•••.889.•••-••',
-			motivo: '—',
 			corretor: 'Paulo Nunes',
 			espera: '9 d',
 			estado: 'EM_AVALIACAO',
@@ -81,18 +79,29 @@ const padrao: LeadsParaRecuperarProps = {
 			nome: 'Juliana Prado',
 			href: '/dwhub/clientes/4',
 			cpf: '•••.033.•••-••',
-			motivo: '—',
 			corretor: 'Camila Rocha',
+			delegadaA: 'Rodrigo Caldas',
 			espera: '4 d',
 			estado: 'NOVO',
 			vencendoOPrazo: false,
+		},
+		{
+			id: '7',
+			nome: 'Patrícia da Captura',
+			href: null,
+			cpf: '—',
+			corretor: '—',
+			espera: '2 h',
+			estado: 'NOVO',
+			vencendoOPrazo: false,
+			origem: 'Instagram',
+			whatsapp: '83999990000',
 		},
 		{
 			id: '5',
 			nome: 'Sandra Lima',
 			href: '/dwhub/clientes/5',
 			cpf: '•••.145.•••-••',
-			motivo: '—',
 			corretor: 'Marina Souza',
 			espera: '1 d',
 			estado: 'CONTATO_PENDENTE',
@@ -103,7 +112,6 @@ const padrao: LeadsParaRecuperarProps = {
 			nome: 'Carlos Henrique Lima',
 			href: '/dwhub/clientes/6',
 			cpf: '•••.410.•••-••',
-			motivo: '—',
 			corretor: 'Diego Barros',
 			espera: '4 h',
 			estado: 'RECUPERADO',
@@ -112,12 +120,17 @@ const padrao: LeadsParaRecuperarProps = {
 	],
 }
 
-export const Padrao: StoryObj<typeof LeadsParaRecuperar> = { args: padrao }
+/** Triar, delegar e retomar (task 62): nas histórias, sem efeito. */
+const semEfeito = () => {}
+
+export const Padrao: StoryObj<typeof LeadsParaRecuperar> = {
+	args: { ...padrao, triagem: { aoTriar: semEfeito, aoDelegar: semEfeito, aoRetomar: semEfeito } },
+}
 
 /** O seletor num corretor: lista, abas e indicadores ficam no recorte dele. */
 export const FiltradoPorCorretor: StoryObj<typeof LeadsParaRecuperar> = {
 	args: {
-		...padrao,
+		...Padrao.args,
 		corretorEscolhido: 'Camila Rocha',
 		naFila: { valor: 2, detalhe: '1 novo esta semana' },
 		contatoPendente: { valor: 1, detalhe: '1 vencendo o prazo' },

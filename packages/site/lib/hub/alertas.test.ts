@@ -41,7 +41,7 @@ describe('hub · G04 com o envio do lead (task 63)', () => {
 		expect(TIPOS_DA_G04.at(-1)).toBe('LEAD_ENVIADO')
 		expect(ALERTAS.LEAD_ENVIADO).toEqual({
 			titulo: 'Lead enviado',
-			detalhe: 'O Gerente enviou um lead para você aceitar em 5 minutos',
+			detalhe: 'O Gerente enviou um lead para você aceitar em 5 minutos; sempre na hora, mesmo com o resumo diário',
 		})
 	})
 })
@@ -58,5 +58,21 @@ describe('hub · G04: o que cada papel recebe (review da #189)', () => {
 		expect(tipoNaG04Do('INTERESSE_NOVO', 'GERENTE')).toBe(true)
 		expect(tipoNaG04Do('PROCESSO_ATRIBUIDO', 'CORRESPONDENTE')).toBe(true)
 		expect(tipoNaG04Do('UM_TIPO_NOVO_DA_API', 'GERENTE')).toBe(true)
+	})
+})
+
+describe('hub · G04 com a análise de crédito (task 65)', () => {
+	/** Review da #185: o tipo da consulta ao bureau passou a levar o resultado da análise de crédito. */
+	it('a "Consulta de crédito" diz que leva o resultado da análise', () => {
+		expect(ALERTAS.CONSULTA_DE_CREDITO.titulo).toBe('Consulta de crédito')
+		expect(ALERTAS.CONSULTA_DE_CREDITO.detalhe).toContain('análise de crédito')
+	})
+})
+
+describe('hub · G04 com o financeiro (task 69)', () => {
+	/** Review da #190: a conformidade que abre o financeiro avisa também quem o registra, pelo mesmo tipo. */
+	it('a "Conformidade" diz que avisa quem registra o financeiro', () => {
+		expect(ALERTAS.RETORNO_DA_CAIXA.titulo).toBe('Conformidade')
+		expect(ALERTAS.RETORNO_DA_CAIXA.detalhe).toContain('para quem registra o financeiro')
 	})
 })

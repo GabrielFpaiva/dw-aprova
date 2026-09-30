@@ -71,6 +71,45 @@ describe('hub · B08 "Cadastrar simulação"', () => {
 	})
 })
 
+/**
+ * Review da #185: o crédito não aprovado encerra o processo, que segue no painel para o corretor ler o
+ * resultado. A sinalização tem de aparecer junto dele — é por ela que um processo novo nasce.
+ */
+describe('hub · B08 depois do crédito não aprovado', () => {
+	const naoAprovado = (extra: Partial<Props>): Props => {
+		const base = Padrao.args as Props
+		return {
+			...base,
+			financiamento: [{ rotulo: 'Análise de crédito', valor: 'Recusado · 28/09 · Rodrigo Caldas' }],
+			acoes: { ...base.acoes, sinalizarDocumentacao: 'ligado', aceitarSimulacao: false },
+			abaAtiva: 'FINANCIAMENTO',
+			...extra,
+		}
+	}
+	it('o resultado e a sinalização de um processo novo, juntos', () => {
+		const html = renderToStaticMarkup(<NegociacaoDoCorretor {...naoAprovado({})} />)
+		expect(html).toContain('Recusado · 28/09 · Rodrigo Caldas')
+		expect(html).toContain('Documentação anexada')
+		expect(html).toContain('processo novo')
+	})
+	it('com documento faltando, leva a anexar antes', () => {
+		const html = renderToStaticMarkup(
+			<NegociacaoDoCorretor {...naoAprovado({ documentosQueFaltam: ['Contracheque'] })} />,
+		)
+		expect(html).toContain('Recusado · 28/09 · Rodrigo Caldas')
+		expect(html).toContain('Anexar documentos')
+		expect(html).not.toContain('Documentação anexada')
+	})
+	it('sem a sinalização ligada (processo vivo), só o painel', () => {
+		const html = renderToStaticMarkup(
+			<NegociacaoDoCorretor
+				{...naoAprovado({ acoes: { ...(Padrao.args as Props).acoes, sinalizarDocumentacao: 'oculto' } })}
+			/>,
+		)
+		expect(html).not.toContain('Documentação anexada')
+	})
+})
+
 /** Hub sem admin, decisão 11: as abas Negociação e Financiamento do cliente na visão do Gerente (D05). */
 describe('hub · B08 embutida na visão do Gerente', () => {
 	const SEM_ACOES: Props['acoes'] = {
@@ -144,5 +183,43 @@ describe('hub · B08 contagem das abas', () => {
 			<NegociacaoDoCorretor {...(Padrao.args as Props)} contagem={undefined} />,
 		)
 		expect(html.replace(/<[^>]+>/g, '|')).not.toMatch(/Documentos {2}\d/)
+	})
+})
+
+/** Task 69: o painel "Financeiro" depois da conformidade; o corretor lê, o Gerente (D05) registra. */
+describe('hub · B08 painel do financeiro', () => {
+	const financeiro = {
+		lido: {
+			id: 'f1',
+			negociacaoId: 'n1',
+			etapa: 'AGUARDANDO_PREFEITURA',
+			prefeituraPagouEm: null,
+			nota: null,
+			pagamento: null,
+			abertoEm: new Date('2026-09-18T15:00:00Z'),
+			atualizadoEm: new Date('2026-09-18T15:00:00Z'),
+			encerradoEm: null,
+		},
+		acao: { rotulo: 'Registrar pagamento da prefeitura', aoClicar: () => {} },
+	}
+
+	it('sem financeiro (antes da conformidade, ou a API de antes), não há painel', () => {
+		expect(renderToStaticMarkup(<NegociacaoDoCorretor {...comSimulacao({})} />)).not.toContain(
+			'aria-label="Financeiro"',
+		)
+	})
+
+	it('o corretor lê a etapa, e não registra mesmo que a ação venha', () => {
+		const html = renderToStaticMarkup(<NegociacaoDoCorretor {...comSimulacao({ financeiro })} />)
+		expect(html).toContain('aria-label="Financeiro"')
+		expect(html).toContain('Aguardando a prefeitura')
+		expect(html).not.toContain('Registrar pagamento da prefeitura')
+	})
+
+	it('o Gerente, na D05 em leitura, registra a próxima etapa', () => {
+		const html = renderToStaticMarkup(
+			<NegociacaoDoCorretor {...comSimulacao({ financeiro, somenteLeitura: true })} />,
+		)
+		expect(html).toContain('Registrar pagamento da prefeitura')
 	})
 })

@@ -4,10 +4,13 @@ import { Cliente } from '@cliente/entities'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
 import { INSTANCE_REGISTRY as CREDITO_REGISTRY } from '@credito/registry'
+import { Usuario } from '@equipe/entities'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { UsuarioRepository } from '@equipe/repositories'
 import { Jornada } from '@jornada/entities'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
+import { Lead } from '@lead/entities'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { LeadRepository } from '@lead/repositories'
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
@@ -19,6 +22,7 @@ import { registerAll } from '@shared/types/Registry'
 import {
 	ADMIN_ID,
 	BUREAU_NAO_CONFIGURADO_REGISTRY,
+	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	OUTRO_CORRETOR,
 	TABELAS,
@@ -284,5 +288,131 @@ describe('lead · POST /leads/captura', () => {
 				(await capturar({ nome: 'Carla Mendes', telefone: '83998765432' }, '198.51.100.9')).status,
 			)
 		expect(respostas).toContain(429)
+	})
+})
+
+/**
+ * As rotas da triagem (task 62), com o Router e os usecases reais sobre os repositórios Mock: os códigos
+ * que a A02 e a C01 tratam.
+ */
+describe('lead · triagem', () => {
+	let app: Hono<HonoEnv>
+	let usuarioAtual: AuthenticatedUser | undefined
+	let leads: LeadRepository
+	let leadId: string
+	let capturados = 0
+	const correspondente: AuthenticatedUser = {
+		id: CORRESPONDENTE_ID,
+		email: 'correspondente@dw.com',
+		papel: Papel.CORRESPONDENTE,
+	}
+
+	beforeAll(async () => {
+		for (const registry of [CLIENTE_REGISTRY, EQUIPE_REGISTRY, LEAD_REGISTRY])
+			registerAll(container, registry.mock)
+		// biome-ignore lint/suspicious/noExplicitAny: token abstrato aceito pelo container em runtime
+		leads = container.resolve(LeadRepository as any) as LeadRepository
+		// biome-ignore lint/suspicious/noExplicitAny: token abstrato aceito pelo container em runtime
+		const usuarios = container.resolve(UsuarioRepository as any) as UsuarioRepository
+		await usuarios.insert(
+			Usuario.create({
+				id: CORRESPONDENTE_ID,
+				nome: 'Rodrigo Caldas',
+				email: 'correspondente@dw.com',
+				papel: Papel.CORRESPONDENTE,
+			}),
+		)
+		app = new Hono<HonoEnv>()
+		app.use('*', async (c, next) => {
+			if (usuarioAtual) c.set('usuario', usuarioAtual)
+			await next()
+		})
+		rotasInternas(createRouter(app))
+	})
+
+	beforeEach(async () => {
+		await truncar(TABELAS)
+		// o mock sobrevive ao truncar: um telefone por teste, senão a captura devolve o lead do anterior
+		const lead = Lead.capturar({
+			nome: 'Ana Souza',
+			telefone: `83999${String(++capturados).padStart(6, '0')}`,
+		})
+		leadId = (await leads.capturar(lead)).id.value
+	})
+
+	afterAll(async () => {
+		container.clearInstances()
+		await truncar(TABELAS)
+	})
+
+	const chamar = async (quem: AuthenticatedUser, method: string, caminho: string, corpo?: unknown) => {
+		usuarioAtual = quem
+		const resposta = await app.request(caminho, {
+			method,
+			headers: { 'Content-Type': 'application/json' },
+			body: corpo === undefined ? undefined : JSON.stringify(corpo),
+		})
+		return { status: resposta.status, body: await resposta.json() }
+	}
+
+	it('PUT /leads/:id/triagem: 200 com a triagem; OUTRO sem descrição, 422', async () => {
+		const ok = await chamar(gerente, 'PUT', `/leads/${leadId}/triagem`, { triagem: 'NOME_LIMPO' })
+		expect(ok).toMatchObject({ status: 200, body: { triagem: 'NOME_LIMPO', triagemDescricao: null } })
+
+		const semDescricao = await chamar(gerente, 'PUT', `/leads/${leadId}/triagem`, { triagem: 'OUTRO' })
+		expect(semDescricao).toEqual({ status: 422, body: { error: 'DESCRICAO_OBRIGATORIA' } })
+	})
+
+	it('o correspondente: 404 sem a delegação, 200 com ela', async () => {
+		const antes = await chamar(correspondente, 'PUT', `/leads/${leadId}/triagem`, { triagem: 'NOME_SUJO' })
+		expect(antes).toEqual({ status: 404, body: { error: 'LEAD_NAO_ENCONTRADO' } })
+
+		const delegada = await chamar(gerente, 'PUT', `/leads/${leadId}/triagem/delegacao`, {
+			correspondenteId: CORRESPONDENTE_ID,
+		})
+		expect(delegada).toMatchObject({ status: 200, body: { correspondente: 'Rodrigo Caldas' } })
+
+		const depois = await chamar(correspondente, 'PUT', `/leads/${leadId}/triagem`, { triagem: 'NOME_SUJO' })
+		expect(depois.status).toBe(200)
+	})
+
+	it('delegar a quem não é correspondente: 422', async () => {
+		const resposta = await chamar(gerente, 'PUT', `/leads/${leadId}/triagem/delegacao`, {
+			correspondenteId: CORRETOR_ID,
+		})
+		expect(resposta).toEqual({ status: 422, body: { error: 'CORRESPONDENTE_INVALIDO' } })
+	})
+
+	it('DELETE da delegação: 200 e, de novo, 409 TRIAGEM_NAO_DELEGADA', async () => {
+		await chamar(gerente, 'PUT', `/leads/${leadId}/triagem/delegacao`, {
+			correspondenteId: CORRESPONDENTE_ID,
+		})
+		const primeira = await chamar(gerente, 'DELETE', `/leads/${leadId}/triagem/delegacao`)
+		expect(primeira).toEqual({ status: 200, body: { correspondenteId: CORRESPONDENTE_ID } })
+		const segunda = await chamar(gerente, 'DELETE', `/leads/${leadId}/triagem/delegacao`)
+		expect(segunda).toEqual({ status: 409, body: { error: 'TRIAGEM_NAO_DELEGADA' } })
+	})
+
+	it('o lead que saiu da fila: delegar é 409 LEAD_FORA_DA_FILA; retomar ainda vale', async () => {
+		await chamar(gerente, 'PUT', `/leads/${leadId}/triagem/delegacao`, {
+			correspondenteId: CORRESPONDENTE_ID,
+		})
+		const lead = await leads.findByIdNoEscopo(leadId)
+		lead?.encerrarSemPossibilidade()
+		if (lead) await leads.save(lead)
+
+		const delegar = await chamar(gerente, 'PUT', `/leads/${leadId}/triagem/delegacao`, {
+			correspondenteId: CORRESPONDENTE_ID,
+		})
+		expect(delegar).toEqual({ status: 409, body: { error: 'LEAD_FORA_DA_FILA' } })
+		const triar = await chamar(correspondente, 'PUT', `/leads/${leadId}/triagem`, { triagem: 'NOME_SUJO' })
+		expect(triar).toEqual({ status: 409, body: { error: 'LEAD_FORA_DA_FILA' } })
+		const retomar = await chamar(gerente, 'DELETE', `/leads/${leadId}/triagem/delegacao`)
+		expect(retomar.status).toBe(200)
+	})
+
+	it('o corretor não tria: 403', async () => {
+		const resposta = await chamar(corretor, 'PUT', `/leads/${leadId}/triagem`, { triagem: 'NOME_LIMPO' })
+		expect(resposta.status).toBe(403)
 	})
 })

@@ -1,4 +1,5 @@
 import type { EstadoCivil } from '@cliente/enums'
+import type { EtapaFinanceiro } from '@financeiro/enums'
 import { mascararCpf, mascararTelefone, mesCivil } from '@hub/objects'
 import { db } from '@shared/db/drizzle'
 import { cliente } from '@shared/db/drizzle/schema'
@@ -9,6 +10,7 @@ import * as daBusca from './DrizzleBuscaGlobal'
 import * as dasAbas from './DrizzleLeiturasDasAbas'
 import * as doCorrespondente from './DrizzleLeiturasDoCorrespondente'
 import * as doCorretor from './DrizzleLeiturasDoCorretor'
+import * as doFinanceiro from './DrizzleLeiturasDoFinanceiro'
 import * as doGerente from './DrizzleLeiturasDoGerente'
 import * as doTitular from './DrizzleLeiturasDoTitular'
 import {
@@ -35,6 +37,7 @@ import {
 	type EtapaDoCliente,
 	type FilaDePedidosLida,
 	type FilaDeProcessosLida,
+	type FilaDoFinanceiroLida,
 	type FiltroDaCarteira,
 	type FiltroDaTrilha,
 	type FiltroDePedidos,
@@ -43,8 +46,8 @@ import {
 	type InteresseDoClienteLido,
 	type LeadsDoGerenteLidos,
 	LeiturasDoHub,
-	type NegociacaoComFinanciamentoLida,
 	type NegociacaoDoCorretorLida,
+	type NegociacaoDoGerenteLida,
 	type NegociacaoNaListaLida,
 	PASSOS_DA_JORNADA,
 	PASSOS_OPCIONAIS,
@@ -54,6 +57,7 @@ import {
 	type RecorteDaBusca,
 	type SituacaoDoEmpreendimento,
 	type TitularLido,
+	type TriagemDelegadaLida,
 	type TrilhaLida,
 	type UnidadesLidas,
 	type VisaoGeralDoCorrespondenteLida,
@@ -164,8 +168,10 @@ const NEGOCIACOES = sql`
 			(select s.tipo from solicitacao s
 				where s.negociacao_id = n.id and s.estado = 'PENDENTE' and s.tipo in ('TROCA_DE_UNIDADE', 'CANCELAMENTO')
 				limit 1) as pedido,
+			-- O crédito não aprovado (task 65) encerra o processo e segue sendo a situação da negociação
+			-- até um processo novo, como a conformidade até o contrato.
 			(select p.etapa from processo_caixa p
-				where p.negociacao_id = n.id and (p.encerrado_em is null or p.etapa = 'CONFORME')
+				where p.negociacao_id = n.id and (p.encerrado_em is null or p.etapa in ('CONFORME', 'CREDITO_NAO_APROVADO'))
 				order by p.criado_em desc limit 1) as processo_etapa
 		from negociacao n
 	)
@@ -184,10 +190,12 @@ const LINHA_DA_NEGOCIACAO = sql`
 			when neg.etapa = 'CANCELADA' then 'CANCELADA'
 			when neg.etapa = 'IMOVEL_ENTREGUE' then 'ENTREGUE'
 			when neg.etapa = 'CONTRATO_ASSINADO' then 'CONTRATO_ASSINADO'
+			when neg.processo_etapa = 'CREDITO_NAO_APROVADO' then 'CREDITO_NAO_APROVADO'
 			when neg.processo_etapa = 'INCONFORME' then 'INCONFORME'
 			when neg.processo_etapa = 'CONFORME' then 'CONFORME'
 			when neg.processo_etapa = 'AGUARDANDO_ASSINATURA' then 'AGUARDANDO_ASSINATURA'
-			when neg.processo_etapa = 'SIMULACAO' then 'SIMULACAO'
+			-- o crédito aprovado (task 65) espera a simulação: a aba "Simulação" da A07 junta os dois
+			when neg.processo_etapa in ('ANALISE_CREDITO', 'SIMULACAO') then 'SIMULACAO'
 			when neg.processo_etapa = 'DOCUMENTOS_RECEBIDOS' then 'DOCUMENTOS'
 			when neg.processo_etapa is not null or neg.etapa = 'FINANCIAMENTO_EM_ANDAMENTO' then 'FINANCIAMENTO'
 			else 'INICIADA'
@@ -217,6 +225,8 @@ const data = (valor: Date | string | null | undefined): Date | null => (valor ? 
 /** O complemento que a jornada dá a cada etapa do processo de financiamento. */
 const TEXTO_DA_ETAPA_BANCARIA: Record<string, string> = {
 	DOCUMENTOS_RECEBIDOS: 'documentos recebidos',
+	ANALISE_CREDITO: 'crédito aprovado',
+	CREDITO_NAO_APROVADO: 'crédito não aprovado',
 	SIMULACAO: 'simulação',
 	AGUARDANDO_ASSINATURA: 'aguardando assinatura',
 	DOCUMENTACAO_ENVIADA: 'documentação enviada',
@@ -251,6 +261,10 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 
 	leadsDoGerente(agora: Date, filtro: FiltroDosLeadsDoGerente): Promise<LeadsDoGerenteLidos> {
 		return doGerente.leadsDoGerente(agora, filtro)
+	}
+
+	triagensDoCorrespondente(correspondenteId: string): Promise<TriagemDelegadaLida[]> {
+		return doGerente.triagensDoCorrespondente(correspondenteId)
 	}
 
 	async carteira({ aba, correspondenteId, corretorId, busca }: FiltroDaCarteira): Promise<CarteiraLida> {
@@ -568,11 +582,18 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 	 * leitura da B08 sem o telefone — o Gerente vê, não opera (decisão 11) —, e as duas saem de
 	 * `negociacaoCompleta` para não divergirem.
 	 */
-	async detalheDaNegociacao(id: string): Promise<NegociacaoComFinanciamentoLida | null> {
+	async detalheDaNegociacao(id: string): Promise<NegociacaoDoGerenteLida | null> {
 		const lida = await this.negociacaoCompleta(id)
 		if (!lida) return null
 		const { telefone: _telefone, ...semTelefone } = lida
-		return semTelefone
+		return {
+			...semTelefone,
+			acoes: doCorretor.acoesDoGerente(
+				lida.etapa,
+				lida.financiamento?.etapa ?? null,
+				lida.financeiro?.etapa ?? null,
+			),
+		}
 	}
 
 	private async negociacaoCompleta(
@@ -584,7 +605,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		const { etapa, telefone } = await doCorretor.etapaETelefone(id)
 		const documentacaoQueFalta = await doCorretor.documentacaoQueFalta(id)
 		const anotacoes = await anotacoesDaNegociacao(id)
-		return { ...base, etapa, telefone, financiamento, pendencia, documentacaoQueFalta, anotacoes }
+		const financeiro = await doFinanceiro.financeiroDaNegociacao(id)
+		return { ...base, etapa, telefone, financiamento, pendencia, documentacaoQueFalta, anotacoes, financeiro }
 	}
 
 	/** Cabeçalho, jornada e unidade: o que a A06 e a B08 mostram igual. */
@@ -634,15 +656,15 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			sql`exists (select 1 from negociacao rn where rn.id = ${processo} and rn.correspondente_id = ${correspondenteId})`
 		const eventoDele = sql`and entidade_id in (select rp.id from processo_caixa rp join negociacao rn on rn.id = rp.negociacao_id
 				where rn.correspondente_id = ${correspondenteId})`
-		const abas = Object.entries(ABAS_DE_FINANCIAMENTO) as [AbaDeFinanciamento, string][]
+		const abas = Object.entries(ABAS_DE_FINANCIAMENTO) as [AbaDeFinanciamento, readonly string[]][]
 		const [numeros] = (
 			await db.execute<Record<string, number>>(sql`
 				select
 					count(*)::int as "TODOS",
 					${sql.join(
 						abas.map(
-							([nome, etapa]) =>
-								sql`count(*) filter (where p.etapa = ${etapa})::int as ${sql.identifier(nome)}`,
+							([nome, etapas]) =>
+								sql`count(*) filter (where p.etapa in (${lista(etapas)}))::int as ${sql.identifier(nome)}`,
 						),
 						sql`, `,
 					)},
@@ -664,7 +686,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		const n = numeros as Record<string, number>
 
 		const texto = busca?.trim()
-		const filtro = sql`${aba ? sql`and p.etapa = ${ABAS_DE_FINANCIAMENTO[aba]}` : sql``}
+		const filtro = sql`${aba ? sql`and p.etapa in (${lista(ABAS_DE_FINANCIAMENTO[aba])})` : sql``}
 			${texto ? sql`and (c.nome ilike ${doCorretor.trecho(texto)} or p.protocolo ilike ${doCorretor.trecho(texto)})` : sql``}`
 		const linhas = await db.execute<{
 			id: string
@@ -865,7 +887,9 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					count(*) filter (where ativo and papel = 'CORRETOR')::int as "CORRETORES",
 					count(*) filter (where ativo and papel = 'CORRESPONDENTE')::int as "CORRESPONDENTES",
 					count(*) filter (where ativo and papel = 'GERENTE')::int as "ADMINISTRADORES",
-					count(*) filter (where not ativo)::int as "DESATIVADOS"
+					count(*) filter (where not ativo)::int as "DESATIVADOS",
+					-- "Todos" é a lista sem filtro: todo usuário, de qualquer papel (FINANCEIRO incluído).
+					count(*)::int as "TODOS"
 				from pessoas
 			`)
 		).rows
@@ -953,12 +977,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				conviteMaisAntigoEm: data(numeros?.conviteMaisAntigo as string | null),
 			},
 			contagem: {
-				TODOS:
-					Number(n.CORRETORES ?? 0) +
-					Number(n.CORRESPONDENTES ?? 0) +
-					Number(n.ADMINISTRADORES ?? 0) +
-					Number(n.DESATIVADOS ?? 0) +
-					convitesPendentes,
+				TODOS: Number(n.TODOS ?? 0) + convitesPendentes,
 				CORRETORES: Number(n.CORRETORES ?? 0),
 				CORRESPONDENTES: Number(n.CORRESPONDENTES ?? 0),
 				ADMINISTRADORES: Number(n.ADMINISTRADORES ?? 0),
@@ -1020,6 +1039,10 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			contagem: await dasAbas.contagemDaNegociacao(id),
 			acoes: doCorretor.acoesDoCorretor(lida.etapa, lida.financiamento?.etapa ?? null),
 		}
+	}
+
+	filaDoFinanceiro(etapa?: EtapaFinanceiro): Promise<FilaDoFinanceiroLida> {
+		return doFinanceiro.filaDoFinanceiro(etapa)
 	}
 
 	simulacaoDoCorretor(id: string, corretorId: string) {

@@ -1,4 +1,5 @@
 import {
+	BadgeCheck,
 	Calculator,
 	Check,
 	CircleArrowRight,
@@ -7,6 +8,7 @@ import {
 	Send,
 	TriangleAlert,
 } from 'lucide-react'
+import type { FinanceiroLido } from '@/lib/hub/financeiro'
 import { navegar } from '@/lib/hub/navegacao'
 import { CONFORMIDADE_ESPERA_O_CORRETOR, correcaoComOCorretor } from '@/lib/hub/retornoDoProcesso'
 import { Abas } from '../Abas'
@@ -18,12 +20,15 @@ import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
 import { ListaDocumentos, type SituacaoDocumentoLista } from '../ListaDocumentos'
 import { AREAS_DO_CORRESPONDENTE } from '../Navbar'
 import { Painel } from '../Painel'
+import { PainelDoFinanceiro } from '../PainelDoFinanceiro'
 import { Selo, type TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
 import { type SimulacaoNaLista, Simulacoes } from './Simulacoes'
 
 /** O que o processo admite agora — a API decide, a tela só mostra (ver a spec da C02). */
 export type AcaoDoProcesso =
+	/** A análise de crédito, com os documentos recebidos (task 65). */
+	| 'REGISTRAR_ANALISE_DE_CREDITO'
 	| 'REGISTRAR_CONFORMIDADE'
 	/** Outra inconformidade: cabe mesmo com a correção do corretor aberta, que tira a conformidade. */
 	| 'REGISTRAR_INCONFORMIDADE'
@@ -78,6 +83,10 @@ export interface ProcessoProps {
 	 * ele (negociação encerrada, API de antes da task), o painel não oferece a ação.
 	 */
 	aoAdicionarEtapa?: () => void
+	/** "Registrar análise de crédito" (task 65): abre o diálogo. Só aparece quando a API oferece a ação. */
+	aoRegistrarCredito?: () => void
+	/** O pós-conformidade que este processo abriu (task 69): o correspondente lê, na lateral. */
+	financeiro?: FinanceiroLido | null
 }
 
 const pode = (props: ProcessoProps, acao: AcaoDoProcesso) => props.acoes.includes(acao)
@@ -137,6 +146,11 @@ export function Processo(props: ProcessoProps) {
 					<>
 						<Painel titulo="O que fazer agora">
 							<div className="dwhub-acoes-empilhadas">
+								{pode(props, 'REGISTRAR_ANALISE_DE_CREDITO') && props.aoRegistrarCredito ? (
+									<Botao variante="primario" icone={BadgeCheck} aoClicar={props.aoRegistrarCredito}>
+										Registrar análise de crédito
+									</Botao>
+								) : null}
 								{pode(props, 'REGISTRAR_CONFORMIDADE') ? (
 									<Botao variante="primario" icone={Landmark} aoClicar={ir(props.hrefs.retorno)}>
 										Registrar conformidade
@@ -205,6 +219,7 @@ export function Processo(props: ProcessoProps) {
 						>
 							<ListaRetornos retornos={props.retornos.slice(0, 2)} />
 						</Painel>
+						{props.financeiro ? <PainelDoFinanceiro financeiro={props.financeiro} /> : null}
 					</>
 				}
 			>

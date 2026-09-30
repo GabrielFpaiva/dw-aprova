@@ -26,4 +26,8 @@ describe('escopoDeNegociacoes', () => {
 	it('o cliente não vê nenhuma', () => {
 		expect(escopoDeNegociacoes(usuario(Papel.CLIENTE))).toEqual({ tipo: 'NENHUMA' })
 	})
+
+	it('o financeiro não vê nenhuma pela lista de negociações (task 68)', () => {
+		expect(escopoDeNegociacoes(usuario(Papel.FINANCEIRO))).toEqual({ tipo: 'NENHUMA' })
+	})
 })

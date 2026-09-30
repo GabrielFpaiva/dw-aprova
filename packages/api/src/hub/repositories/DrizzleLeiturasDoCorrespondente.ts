@@ -6,8 +6,10 @@ import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
 import { type SQL, sql } from 'drizzle-orm'
 import { anotacoesDaNegociacao } from './DrizzleAnotacoes'
+import { financeiroDaNegociacao } from './DrizzleLeiturasDoFinanceiro'
 import {
 	type AcaoDoProcesso,
+	type CreditoLido,
 	type DisponibilidadeLida,
 	type DocumentoEmRevisaoLido,
 	ETAPAS_DO_PROCESSO,
@@ -55,7 +57,28 @@ const VAGAS_POR_TIPO = (() => {
 })()
 
 /**
- * As oito etapas com a data de cada uma pela trilha — a primeira vez que a auditoria viu o
+ * A análise de crédito do processo (task 65), com o nome de quem registrou; null antes dela e no
+ * processo aberto antes da task. Compartilhada pela C02 e pelo painel do financiamento da B08/A06.
+ */
+export async function creditoDoProcesso(id: string): Promise<CreditoLido | null> {
+	const [c] = (
+		await db.execute<{
+			resultado: CreditoLido['resultado'] | null
+			condicao: string | null
+			em: string | Date | null
+			por: string | null
+		}>(sql`
+			select p.credito_resultado as resultado, p.credito_condicao as condicao, p.credito_em as em, u.nome as por
+			from processo_caixa p left join usuario u on u.id = p.credito_por
+			where p.id = ${id}
+		`)
+	).rows
+	if (!c?.resultado || !c.em) return null
+	return { resultado: c.resultado, condicao: c.condicao, em: data(c.em) as Date, por: c.por ?? '—' }
+}
+
+/**
+ * As etapas com a data de cada uma pela trilha — a primeira vez que a auditoria viu o
  * processo nela; a de documentos recebidos é a abertura. Compartilhada pela C02 e pela B08.
  *
  * `naEtapaDesdeEm` é desde quando o processo está na etapa atual: o começo da sequência mais
@@ -71,6 +94,7 @@ export async function etapasDoProcesso(
 	id: string,
 	etapaAtual: string,
 	criadoEm: Date | string,
+	creditoEm: Date | null = null,
 ): Promise<{ etapas: EtapaDoProcessoLida[]; quando: Map<string, Date | null>; naEtapaDesdeEm: Date | null }> {
 	// Do mais recente para o mais antigo; `tem_etapa` separa o evento sem etapa (um sinal) do que
 	// tem a chave com valor nulo, que quebra a sequência como antes.
@@ -93,6 +117,8 @@ export async function etapasDoProcesso(
 	}
 	const quando = new Map<string, Date | null>([...marcos].map(([etapa, m]) => [etapa, m.em]))
 	quando.set('DOCUMENTOS_RECEBIDOS', data(criadoEm))
+	// A análise de crédito tem a data dela no processo: o evento do não aprovado leva a etapa terminal.
+	if (creditoEm) quando.set('ANALISE_CREDITO', creditoEm)
 
 	let naEtapaDesdeEm: Date | null = null
 	for (const evento of trilha) {
@@ -116,19 +142,36 @@ export async function etapasDoProcesso(
 		}
 		return mais?.etapa ?? 'DOCUMENTOS_RECEBIDOS'
 	}
+	/**
+	 * O crédito não aprovado para a linha na análise de crédito, como atual (como o inconforme na
+	 * conformidade): o resultado vem no complemento.
+	 */
 	const naLinha =
-		etapaAtual === 'INCONFORME' ? 'CONFORME' : etapaAtual === 'CANCELADO' ? ultimaDaTrilha() : etapaAtual
+		etapaAtual === 'INCONFORME'
+			? 'CONFORME'
+			: etapaAtual === 'CREDITO_NAO_APROVADO'
+				? 'ANALISE_CREDITO'
+				: etapaAtual === 'CANCELADO'
+					? ultimaDaTrilha()
+					: etapaAtual
 	const atual = Math.max(0, ETAPAS_DO_PROCESSO.indexOf(naLinha as Etapa))
 	const fim = ETAPAS_DO_PROCESSO.length - 1
 	const conforme = etapaAtual === 'CONFORME'
+	/**
+	 * O processo aberto antes da task 65 passou dos documentos à simulação sem análise de crédito: a
+	 * etapa fica como não alcançada, sem data, e não como feita — como o contato pulado da jornada.
+	 */
+	const pulada = (etapa: Etapa, i: number) => etapa === 'ANALISE_CREDITO' && i < atual && !creditoEm
 	const etapas = ETAPAS_DO_PROCESSO.map((etapa, i) => ({
 		etapa,
-		estado: (i < atual || (i === atual && i === fim && conforme)
-			? 'feito'
-			: i === atual
-				? 'atual'
-				: 'futuro') as 'feito' | 'atual' | 'futuro',
-		em: i <= atual ? (quando.get(etapa) ?? null) : null,
+		estado: (pulada(etapa, i)
+			? 'futuro'
+			: i < atual || (i === atual && i === fim && conforme)
+				? 'feito'
+				: i === atual
+					? 'atual'
+					: 'futuro') as 'feito' | 'atual' | 'futuro',
+		em: i <= atual && !pulada(etapa, i) ? (quando.get(etapa) ?? null) : null,
 	}))
 	return { etapas, quando, naEtapaDesdeEm }
 }
@@ -138,6 +181,8 @@ const ACAO_DA_SITUACAO: Record<
 	SituacaoDoCorrespondente,
 	VisaoGeralDoCorrespondenteLida['processos'][number]['acao']
 > = {
+	// A análise de crédito é um diálogo da C02: a linha abre o processo.
+	ANALISAR_CREDITO: 'ABRIR',
 	SIMULAR: 'CADASTRAR_SIMULACAO',
 	AGUARDANDO_ASSINATURA: 'ABRIR',
 	ENVIAR: 'REGISTRAR_ENVIO',
@@ -150,13 +195,16 @@ const ACAO_DA_SITUACAO: Record<
  * (financiamento/entities/ProcessoCaixa.ts) e do que cada usecase de escrita aceita:
  * - a conformidade (em conformidade ou não) só se registra em análise ou já inconforme, e a
  *   conformidade (não a inconformidade) espera a correção aberta do corretor;
- * - simulação é registrada antes do aceite (em documentos recebidos ela avança para simulação);
+ * - a análise de crédito só com os documentos recebidos (task 65);
+ * - simulação é registrada depois do crédito aprovado e antes do aceite (no crédito aprovado ela
+ *   avança para simulação);
  * - em simulação, quem age é o corretor (aceite do cliente);
  * - envio só sai de aguardando assinatura;
  * - `AvancarEtapaBancaria` leva DOCUMENTACAO_ENVIADA → EM_ANALISE, e reenvia o INCONFORME.
  */
 const ACOES_DA_ETAPA: Record<string, AcaoDoProcesso[]> = {
-	DOCUMENTOS_RECEBIDOS: ['CADASTRAR_SIMULACAO'],
+	DOCUMENTOS_RECEBIDOS: ['REGISTRAR_ANALISE_DE_CREDITO'],
+	ANALISE_CREDITO: ['CADASTRAR_SIMULACAO'],
 	SIMULACAO: ['CADASTRAR_SIMULACAO'],
 	AGUARDANDO_ASSINATURA: ['REGISTRAR_ENVIO'],
 	DOCUMENTACAO_ENVIADA: ['AVANCAR_ETAPA'],
@@ -175,7 +223,8 @@ export async function visaoGeralDoCorrespondente(
 				e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
 				p.protocolo, p.atualizado_em, p.etapa::text as etapa,
 				case p.etapa
-					when 'DOCUMENTOS_RECEBIDOS' then 'SIMULAR'
+					when 'DOCUMENTOS_RECEBIDOS' then 'ANALISAR_CREDITO'
+					when 'ANALISE_CREDITO' then 'SIMULAR'
 					when 'SIMULACAO' then 'AGUARDANDO_ASSINATURA'
 					when 'AGUARDANDO_ASSINATURA' then 'ENVIAR'
 					when 'DOCUMENTACAO_ENVIADA' then 'EM_ANALISE'
@@ -194,6 +243,7 @@ export async function visaoGeralDoCorrespondente(
 	const [n] = (
 		await db.execute<{
 			total: number
+			analisar: number
 			simular: number
 			enviar: number
 			em_analise: number
@@ -204,6 +254,7 @@ export async function visaoGeralDoCorrespondente(
 			${MEUS}
 			select
 				count(*)::int as total,
+				count(*) filter (where situacao = 'ANALISAR_CREDITO')::int as analisar,
 				count(*) filter (where situacao = 'SIMULAR')::int as simular,
 				count(*) filter (where situacao = 'ENVIAR')::int as enviar,
 				count(*) filter (where situacao = 'EM_ANALISE')::int as em_analise,
@@ -230,7 +281,7 @@ export async function visaoGeralDoCorrespondente(
 			${MEUS}
 			select * from meus ${recorte}
 			order by
-				case situacao when 'SIMULAR' then 0 when 'ENVIAR' then 0 when 'INCONFORME' then 1 when 'EM_ANALISE' then 2 else 3 end,
+				case situacao when 'ANALISAR_CREDITO' then 0 when 'SIMULAR' then 0 when 'ENVIAR' then 0 when 'INCONFORME' then 1 when 'EM_ANALISE' then 2 else 3 end,
 				atualizado_em asc, id
 			limit ${LINHAS_DA_VISAO_GERAL}
 		`)
@@ -247,7 +298,7 @@ export async function visaoGeralDoCorrespondente(
 	return {
 		empreendimentos,
 		indicadores: {
-			esperamVoce: { simular: n?.simular ?? 0, enviar: n?.enviar ?? 0 },
+			esperamVoce: { analisar: n?.analisar ?? 0, simular: n?.simular ?? 0, enviar: n?.enviar ?? 0 },
 			emAnalise: { total: n?.em_analise ?? 0, maisAntigoDesdeEm: data(n?.mais_antigo) },
 			pendencias: { total: n?.pendencias ?? 0, paradasHaMaisDe3Dias: n?.paradas ?? 0 },
 		},
@@ -316,6 +367,7 @@ export async function processoDoCorrespondente(
 			etapa: string
 			atualizado_em: string | Date
 			criado_em: string | Date
+			credito_em: string | Date | null
 			unidade: string
 			corretor: string
 			negociacao_id: string
@@ -323,7 +375,7 @@ export async function processoDoCorrespondente(
 		}>(sql`
 			select p.id, c.id as cliente_id, coalesce(c.nome, 'Cliente sem nome') as cliente, p.protocolo,
 				n.id as negociacao_id, n.etapa not in (${ENCERRADAS}) as negociacao_ativa,
-				p.enviado_em, p.etapa::text as etapa, p.atualizado_em, p.criado_em,
+				p.enviado_em, p.etapa::text as etapa, p.atualizado_em, p.criado_em, p.credito_em,
 				e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
 				cor.nome as corretor
 			from processo_caixa p
@@ -346,7 +398,12 @@ export async function processoDoCorrespondente(
 		p.negociacao_ativa ? sql` or d.negociacao_id is null` : sql``
 	})`
 
-	const { etapas, quando, naEtapaDesdeEm } = await etapasDoProcesso(p.id, p.etapa, p.criado_em)
+	const { etapas, quando, naEtapaDesdeEm } = await etapasDoProcesso(
+		p.id,
+		p.etapa,
+		p.criado_em,
+		data(p.credito_em),
+	)
 
 	const simulacoes = await simulacoesDoProcesso(id)
 
@@ -445,6 +502,7 @@ export async function processoDoCorrespondente(
 				desdeEm: quando.get('EM_ANALISE') ?? null,
 				ultimoRetornoEm: retornos[0]?.recebidoEm ?? null,
 			},
+			credito: await creditoDoProcesso(p.id),
 		},
 		// Reenviar e a conformidade esperam o corretor terminar as correções que são dele: é a
 		// mesma recusa (CORRECAO_EM_ABERTO) de `AvancarEtapaBancaria` e de `ProcessoCaixa.registrarRetorno`.
@@ -460,7 +518,14 @@ export async function processoDoCorrespondente(
 		negociacaoId: p.negociacao_id,
 		podeAnotar: p.negociacao_ativa,
 		anotacoes: await anotacoesDaNegociacao(p.negociacao_id),
+		financeiro: await financeiroDoProcesso(p.negociacao_id, p.id),
 	}
+}
+
+/** O financeiro da negociação, se foi este processo que o abriu na conformidade (task 68). */
+async function financeiroDoProcesso(negociacaoId: string, processoId: string) {
+	const lido = await financeiroDaNegociacao(negociacaoId)
+	return lido && lido.processoId === processoId ? lido : null
 }
 
 export async function documentoEmRevisao(

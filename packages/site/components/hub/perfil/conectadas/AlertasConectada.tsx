@@ -7,7 +7,7 @@ import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { mensagemAoSalvar } from '@/lib/hub/falhas'
 import { type Perfil, usePerfil } from '@/lib/hub/perfil'
 import { EstadoDaTela } from '../../EstadoDaTela'
-import { AREAS_DO_CORRESPONDENTE, AREAS_DO_CORRETOR, type AreaHub } from '../../Navbar'
+import { AREAS_DO_CORRESPONDENTE, AREAS_DO_CORRETOR, AREAS_DO_FINANCEIRO, type AreaHub } from '../../Navbar'
 import { Alertas, type Frequencia, type LinhaDeAlerta } from '../Alertas'
 
 /** O que `GET /notificacoes/preferencias` devolve (`PreferenciasSchema`, na API). */
@@ -19,6 +19,8 @@ interface Preferencias {
 const AREAS: Partial<Record<Perfil['papel'], AreaHub[]>> = {
 	CORRETOR: AREAS_DO_CORRETOR,
 	CORRESPONDENTE: AREAS_DO_CORRESPONDENTE,
+	// o financeiro recebe a "Venda pronta para o financeiro" (task 69) e escolhe os alertas dele
+	FINANCEIRO: AREAS_DO_FINANCEIRO,
 }
 
 /**

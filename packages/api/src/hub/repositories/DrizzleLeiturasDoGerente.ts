@@ -1,4 +1,5 @@
 import { mascararCpf, mesCivil } from '@hub/objects'
+import type { OrigemDoLead, TriagemDoLead } from '@lead/enums'
 import { prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
 import { type SQL, sql } from 'drizzle-orm'
@@ -9,6 +10,7 @@ import {
 	type FilaDePedidosLida,
 	type FiltroDosLeadsDoGerente,
 	type LeadsDoGerenteLidos,
+	type TriagemDelegadaLida,
 	type VisaoGeralDoGerenteLida,
 } from './LeiturasDoHub'
 
@@ -37,6 +39,12 @@ function filtroDaBusca(busca: string | undefined): SQL {
 }
 
 /**
+ * A régua da fila do Gerente (A02): a de `envioDoLead` (task 63), que a lista de triagens do
+ * correspondente (task 62) e os envios da B02 também usam. Uma só, para as três nunca divergirem.
+ */
+const NA_FILA_DO_GERENTE = LEAD_NA_FILA_DO_GERENTE
+
+/**
  * A02 · Leads para recuperar, do Gerente (task 53). A régua da fila é a da B02 — quem já tem negociação
  * viva não está mais "para recuperar" — sem o recorte da carteira: o Gerente vê todos os corretores.
  *
@@ -60,7 +68,7 @@ export async function leadsDoGerente(
 	/** O responsável: o do cliente, ou o do lead da captura que aceitaram (task 63). */
 	const responsavel = sql`coalesce(c.corretor_id, l.responsavel_id)`
 	const doCorretor = filtro.corretorId ? sql`and ${responsavel} = ${filtro.corretorId}` : sql``
-	const naFila = sql`${LEAD_NA_FILA_DO_GERENTE} ${doCorretor}`
+	const naFila = sql`${NA_FILA_DO_GERENTE} ${doCorretor}`
 	const vencendo = sql`(l.estado = 'CONTATO_PENDENTE' and l.updated_at < ${vencido}::timestamptz)`
 
 	const { rows } = await db.execute<{
@@ -79,15 +87,24 @@ export async function leadsDoGerente(
 		envio_expira_em: string | null
 		envio_corretor_id: string | null
 		envio_fim: string | null
+		telefone: string | null
+		triagem: TriagemDoLead | null
+		triagem_descricao: string | null
+		delegada_a_id: string | null
+		delegada_a: string | null
 	}>(sql`
 		select l.id, l.cliente_id, coalesce(c.nome, l.nome) as cliente, c.cpf, u.nome as corretor, u.id as corretor_id, l.origem,
 			l.updated_at as esperando_desde_em, l.estado, ${vencendo} as vencendo,
 			envio.situacao as envio_situacao, envio.corretor as envio_corretor, envio.expira_em as envio_expira_em,
-			envio.corretor_id as envio_corretor_id, envio.fim as envio_fim
+			envio.corretor_id as envio_corretor_id, envio.fim as envio_fim,
+			-- task 62: o contato para a triagem (o da captura mora no lead) e a triagem com a delegação
+			coalesce(c.telefone, l.telefone) as telefone, l.triagem, l.triagem_descricao,
+			l.triagem_delegada_a as delegada_a_id, d.nome as delegada_a
 		from lead l
 			-- left: o lead da captura (task 60) chega antes do CPF, sem cliente
 			left join cliente c on c.id = l.cliente_id
 			left join usuario u on u.id = ${responsavel}
+			left join usuario d on d.id = l.triagem_delegada_a
 			-- o último envio ao corretor (task 63), com a situação pelo relógio desta leitura
 			left join lateral (
 				select ${situacaoDoEnvio(agora)} as situacao, ue.nome as corretor, e.expira_em, e.corretor_id,
@@ -136,7 +153,7 @@ export async function leadsDoGerente(
 		where u.papel = 'CORRETOR'
 			and (u.ativo or exists (
 				select 1 from lead l left join cliente c on c.id = l.cliente_id
-				where ${responsavel} = u.id and ${LEAD_NA_FILA_DO_GERENTE}
+				where ${responsavel} = u.id and ${NA_FILA_DO_GERENTE}
 			))
 		order by u.nome, u.id
 	`)
@@ -145,6 +162,13 @@ export async function leadsDoGerente(
 	const { rows: paraEnviar } = await db.execute<{ id: string; nome: string; email: string }>(sql`
 		select u.id, u.nome, u.email from usuario u
 		where u.papel = 'CORRETOR' and u.ativo
+		order by u.nome, u.id
+	`)
+
+	/** Para quem o Gerente pode delegar a triagem (task 62): o correspondente ativo, como o `DelegarTriagem` exige. */
+	const { rows: correspondentes } = await db.execute<{ id: string; nome: string }>(sql`
+		select u.id, u.nome from usuario u
+		where u.papel = 'CORRESPONDENTE' and u.ativo
 		order by u.nome, u.id
 	`)
 
@@ -165,6 +189,7 @@ export async function leadsDoGerente(
 			...(Object.fromEntries(ESTADOS_DA_FILA.map(e => [e, numero(e)])) as Record<EstadoNaFila, number>),
 		},
 		corretores: corretores.map(c => ({ id: c.id, nome: c.nome })),
+		correspondentes: correspondentes.map(c => ({ id: c.id, nome: c.nome })),
 		leads: rows.map(l => ({
 			id: l.id,
 			clienteId: l.cliente_id,
@@ -194,6 +219,12 @@ export async function leadsDoGerente(
 						}
 					: null,
 			podeEnviar: l.envio_situacao !== 'AGUARDANDO',
+			telefone: l.telefone,
+			triagem: l.triagem,
+			triagemDescricao: l.triagem_descricao,
+			triagemDelegadaA: l.delegada_a_id
+				? { id: l.delegada_a_id, nome: l.delegada_a ?? 'Correspondente' }
+				: null,
 		})),
 		paraEnviar: paraEnviar.map(c => ({ id: c.id, nome: c.nome, email: c.email })),
 	}
@@ -272,4 +303,37 @@ export async function visaoGeralDoGerente(
 		desistencias: desistencias.map(d => ({ ...d, avisadaEm: new Date(d.avisadaEm) })),
 		pedidosDoTitular: pedidos.filter(p => p.diasRestantes !== null && p.diasRestantes <= URGENTE_EM_DIAS),
 	}
+}
+
+/**
+ * Os leads cuja triagem o Gerente delegou a este correspondente (task 62), a delegação mais antiga
+ * primeiro. Na régua da A02: o lead que saiu da fila do Gerente sai daqui também. O CPF vai inteiro, só
+ * para o delegado: é com ele que o correspondente olha o nome.
+ */
+export async function triagensDoCorrespondente(correspondenteId: string): Promise<TriagemDelegadaLida[]> {
+	const { rows } = await db.execute<{
+		id: string
+		nome: string | null
+		cpf: string | null
+		telefone: string | null
+		origem: OrigemDoLead | null
+		delegada_em: string
+		triagem: TriagemDoLead | null
+	}>(sql`
+		select l.id, coalesce(c.nome, l.nome) as nome, c.cpf, coalesce(c.telefone, l.telefone) as telefone,
+			l.origem, l.triagem_delegada_em as delegada_em, l.triagem
+		from lead l left join cliente c on c.id = l.cliente_id
+		where l.triagem_delegada_a = ${correspondenteId} and ${NA_FILA_DO_GERENTE}
+		order by l.triagem_delegada_em asc, l.id asc
+		limit ${LINHAS_DA_FILA}
+	`)
+	return rows.map(l => ({
+		id: l.id,
+		nome: l.nome ?? 'Cliente sem nome',
+		cpf: l.cpf,
+		telefone: l.telefone,
+		origem: l.origem,
+		delegadaEm: new Date(l.delegada_em),
+		triagem: l.triagem,
+	}))
 }

@@ -8,6 +8,11 @@ export type DomainErrors =
 	 * (a tiraria da fila dele) nem registra conformidade (encerraria com ela viva).
 	 */
 	| 'CORRECAO_EM_ABERTO'
+	/**
+	 * A análise de crédito não fecha: resultado fora da lista, condicionado sem a condição (ou com ela
+	 * fora do tamanho), ou condição num resultado que não é condicionado (task 65).
+	 */
+	| 'ANALISE_DE_CREDITO_INVALIDA'
 export type ApplicationErrors =
 	/** O arquivo não é o PDF do simulador da Caixa: sem o título dele na página 1, ou ilegível. */
 	| 'PDF_NAO_RECONHECIDO'

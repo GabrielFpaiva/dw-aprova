@@ -91,6 +91,15 @@ export const DADOS_POR_ACAO = {
 	/** `deId`: o responsável de antes, nulo quando não havia (o lead sem corretor). */
 	aceitar_lead: z.object({ envioId: z.string(), deId: z.string().nullable() }),
 	recusar_lead: z.object({ envioId: z.string() }),
+	/**
+	 * A triagem do lead (task 62): o resultado (`TriagemDoLead`) e se quem triou foi o correspondente a quem
+	 * ela estava delegada. A descrição não entra: é texto livre sobre a pessoa, e fica só no lead.
+	 */
+	triar_lead: z.object({ triagem: z.string(), delegada: z.boolean() }),
+	/** A triagem passada a um correspondente (task 62); o nome, para a trilha ler sem outra consulta. */
+	delegar_triagem: z.object({ correspondenteId: z.string(), correspondenteNome: z.string() }),
+	/** O Gerente pegou a triagem de volta; `correspondenteId`, de quem ela saiu. */
+	retomar_triagem: z.object({ correspondenteId: z.string() }),
 	// crédito — nunca o CPF; a consulta é achada pela `entidade_id`
 	consultar_credito: z.object({ resultado: z.string(), reusada: z.boolean(), tentativas: z.number() }),
 	/** Sem chamador desde a task 58 (o Serasa saiu do fluxo): o usecase fica, desligado. */
@@ -139,7 +148,12 @@ export const DADOS_POR_ACAO = {
 	convidar_usuario: z.object({ papel: z.string() }),
 	reenviar_convite: z.object({ papel: z.string() }),
 	aceitar_convite: z.object({ papel: z.string() }),
-	editar_permissoes: z.object({ de: z.string(), para: z.string() }),
+	/** `triagensDevolvidas`: os leads cuja triagem estava com o correspondente que mudou de papel (task 62). */
+	editar_permissoes: z.object({
+		de: z.string(),
+		para: z.string(),
+		triagensDevolvidas: z.array(z.string()).optional(),
+	}),
 	/** `destinoId` quando a saída levou a carteira junto (fase 2B); o `transferir_carteira` não se repete. */
 	/**
 	 * `destinoId`/`destinoNome`: quem recebeu a carteira do corretor ou os processos do
@@ -150,6 +164,8 @@ export const DADOS_POR_ACAO = {
 		destinoId: z.string().optional(),
 		destinoNome: z.string().optional(),
 		processoIds: z.array(z.string()).optional(),
+		/** Os leads cuja triagem estava delegada ao correspondente que saiu e voltou ao Gerente (task 62). */
+		triagensDevolvidas: z.array(z.string()).optional(),
 	}),
 	definir_disponibilidade: z.object({ disponivel: z.boolean() }),
 	redistribuir_processos: z.object({ processoIds: z.array(z.string()) }),
@@ -186,14 +202,30 @@ export const DADOS_POR_ACAO = {
 	registrar_envio_a_caixa: z.object({ etapa: z.string(), protocolo: z.string() }),
 	/** `comPdf` fica gravado para a simulação sem PDF, se um dia o cadastro à mão voltar (spec, "Em aberto" 1). */
 	registrar_simulacao: z.object({ etapa: z.string(), comPdf: z.boolean() }),
+	/**
+	 * A análise de crédito (task 65): a etapa a que o processo foi e o resultado. A condição do
+	 * condicionado fica no processo, não aqui: texto livre pode falar do cliente.
+	 */
+	registrar_analise_de_credito: z.object({ etapa: z.string(), resultado: z.string() }),
 	/** O pedido da URL de envio do PDF do simulador. Sem `etapa`: não é passo da trilha do processo. */
 	iniciar_pdf_da_simulacao: z.object({}),
 	/** Evento da `simulacao`: sem finalidade (não é o C07) e sem nada do arquivo. */
 	baixar_pdf_da_simulacao: z.object({}),
-	registrar_retorno: z.object({ tipoRetorno: z.string(), abrePendencia: z.boolean(), etapa: z.string() }),
+	/** `financeiroId`: o financeiro que a conformidade abriu (task 68); só nela, e só se a negociação não tinha. */
+	registrar_retorno: z.object({
+		tipoRetorno: z.string(),
+		abrePendencia: z.boolean(),
+		etapa: z.string(),
+		financeiroId: z.string().optional(),
+	}),
 	registrar_aceite_da_simulacao: z.object({ etapa: z.string() }),
 	resolver_pendencia: z.object({ retornoId: z.string(), etapa: z.string() }),
 	registrar_contrato_assinado: z.object({ etapa: z.string() }),
+	// financeiro (task 68) — o pós-conformidade; o número da nota fica só na tabela
+	registrar_pagamento_da_prefeitura: z.object({ etapa: z.string() }),
+	registrar_nota_emitida: z.object({ etapa: z.string(), valor: z.string() }),
+	registrar_pagamento: z.object({ etapa: z.string(), valor: z.string(), forma: z.string() }),
+	encerrar_financeiro: z.object({ etapa: z.string() }),
 	// estoque — nenhuma tem cliente
 	criar_empreendimento: z.object({ nome: z.string() }),
 	editar_empreendimento: z.object({ nome: z.string() }),

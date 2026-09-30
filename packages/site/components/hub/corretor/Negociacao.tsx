@@ -1,4 +1,5 @@
 import {
+	BadgeCheck,
 	CircleArrowRight,
 	CircleX,
 	Download,
@@ -14,6 +15,7 @@ import {
 import { AnimatePresence } from 'motion/react'
 import type { ReactNode } from 'react'
 import type { EstadoDoBotao } from '@/lib/hub/acoesDaNegociacao'
+import type { FinanceiroLido } from '@/lib/hub/financeiro'
 import { listaPorExtenso } from '@/lib/hub/formatar'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
@@ -24,6 +26,7 @@ import { EntraAoTrocar } from '../EntraAoTrocar'
 import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
 import { ListaDados } from '../ListaDados'
 import { Painel } from '../Painel'
+import { PainelDoFinanceiro } from '../PainelDoFinanceiro'
 import { Selo, type TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
 import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
@@ -40,6 +43,11 @@ export interface NegociacaoDoCorretorProps {
 	passos: PassoLinhaDoTempo[]
 	/** O que o correspondente registrou; null enquanto não há processo aberto. */
 	financiamento: { rotulo: string; valor: string }[] | null
+	/**
+	 * O pós-conformidade (task 69), abaixo do financiamento; sem ele (antes da conformidade, ou a API de
+	 * antes), nada. O corretor lê; a `acao` é do Gerente na D05, quando a API a oferece.
+	 */
+	financeiro?: { lido: FinanceiroLido; acao?: { rotulo: string; aoClicar: () => void } } | null
 	/** O painel do financiamento sem processo vivo e sem sinalização (`textoSemProcesso`). */
 	semProcesso?: string
 	/** A pendência aberta com o corretor; null quando não há. */
@@ -70,6 +78,11 @@ export interface NegociacaoDoCorretorProps {
 	aoAceitarSimulacao?: () => void
 	/** Abre a C04 do processo, na navbar do corretor. */
 	aoCadastrarSimulacao?: () => void
+	/**
+	 * "Registrar análise de crédito" (task 65): só o Gerente, na D05 em leitura, e só quando a API
+	 * oferece (`acoes` da A06). É a única escrita que a visão dele tem aqui.
+	 */
+	aoRegistrarCredito?: () => void
 	aoMarcarCorrigido?: () => void
 	/** A dica do botão desligado: há pedido antigo esperando o administrador. */
 	dicaDesligado?: string
@@ -184,6 +197,40 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 		</>
 	)
 	/**
+	 * A sinalização da documentação: sem processo, é como ele nasce; com o processo encerrado pelo
+	 * crédito não aprovado (task 65), é como nasce um novo (review da #185). Com documento faltando,
+	 * leva a anexá-lo antes.
+	 */
+	const recomeco = Boolean(props.financiamento)
+	const sinalizacao = props.documentosQueFaltam?.length ? (
+		<div className="dwhub-pendencia" data-continua={recomeco || undefined}>
+			<p>
+				{recomeco ? 'Para abrir um processo novo' : 'Para o processo nascer com um correspondente'}, anexe
+				primeiro: {listaPorExtenso(props.documentosQueFaltam)}.
+			</p>
+			<Botao variante="primario" icone={Paperclip} aoClicar={props.aoAnexarDocumentos}>
+				Anexar documentos
+			</Botao>
+		</div>
+	) : (
+		<div className="dwhub-pendencia" data-continua={recomeco || undefined}>
+			<p>
+				{recomeco
+					? 'Este processo foi encerrado. Com a documentação em dia, sinalize de novo, e um processo novo nasce com um correspondente atribuído.'
+					: 'A documentação obrigatória já está anexada? Sinalize, e o processo nasce com um correspondente atribuído.'}
+			</p>
+			<Botao
+				variante="primario"
+				icone={FileCheck}
+				desabilitado={props.acoes.sinalizarDocumentacao === 'desligado' || props.enviandoFinanciamento}
+				carregando={props.financiamentoEmCurso === 'sinalizacao'}
+				aoClicar={props.aoSinalizarDocumentacao}
+			>
+				Documentação anexada
+			</Botao>
+		</div>
+	)
+	/**
 	 * O que o correspondente registrou e o que o corretor faz com isso: a lateral da Jornada e, sozinho,
 	 * a aba Financiamento (teste de 28/09: a simulação estava só na lateral da Negociação).
 	 */
@@ -210,6 +257,13 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 									aoClicar={props.pdfDaSimulacao.aoBaixar}
 								>
 									Baixar PDF
+								</Botao>
+							</div>
+						) : null}
+						{props.aoRegistrarCredito ? (
+							<div className="dwhub-pendencia" data-continua>
+								<Botao variante="primario" icone={BadgeCheck} aoClicar={props.aoRegistrarCredito}>
+									Registrar análise de crédito
 								</Botao>
 							</div>
 						) : null}
@@ -252,39 +306,23 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 								</Botao>
 							</div>
 						) : null}
+						{/* o processo encerrado sem o fim do financiamento (crédito não aprovado) recomeça daqui */}
+						{props.acoes.sinalizarDocumentacao !== 'oculto' && !props.somenteLeitura ? sinalizacao : null}
 					</>
 				) : props.acoes.sinalizarDocumentacao === 'oculto' ? (
 					<p className="dwhub-estado" role="status">
 						{props.semProcesso ?? 'O correspondente ainda não abriu o processo de financiamento.'}
 					</p>
-				) : props.documentosQueFaltam?.length ? (
-					<div className="dwhub-pendencia">
-						<p>
-							Para o processo nascer com um correspondente, anexe primeiro:{' '}
-							{listaPorExtenso(props.documentosQueFaltam)}.
-						</p>
-						<Botao variante="primario" icone={Paperclip} aoClicar={props.aoAnexarDocumentos}>
-							Anexar documentos
-						</Botao>
-					</div>
 				) : (
-					<div className="dwhub-pendencia">
-						<p>
-							A documentação obrigatória já está anexada? Sinalize, e o processo nasce com um correspondente
-							atribuído.
-						</p>
-						<Botao
-							variante="primario"
-							icone={FileCheck}
-							desabilitado={props.acoes.sinalizarDocumentacao === 'desligado' || props.enviandoFinanciamento}
-							carregando={props.financiamentoEmCurso === 'sinalizacao'}
-							aoClicar={props.aoSinalizarDocumentacao}
-						>
-							Documentação anexada
-						</Botao>
-					</div>
+					sinalizacao
 				)}
 			</Painel>
+			{props.financeiro ? (
+				<PainelDoFinanceiro
+					financeiro={props.financeiro.lido}
+					acao={props.somenteLeitura ? props.financeiro.acao : undefined}
+				/>
+			) : null}
 			{props.inconformidade ? (
 				<Painel titulo="Não está em conformidade" subtitulo={props.inconformidade.subtitulo}>
 					<div className="dwhub-pendencia">

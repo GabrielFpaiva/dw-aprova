@@ -10,6 +10,10 @@ export type DomainErrors =
 	| 'RESPONSAVEL_E_DO_CLIENTE'
 	/** O envio já foi aceito ou recusado. */
 	| 'ENVIO_JA_RESPONDIDO'
+	/** A triagem `OUTRO` sem descrição (task 62): "outro" sozinho não diz nada a quem lê a fila. */
+	| 'DESCRICAO_OBRIGATORIA'
+	/** Retomar a triagem que não está delegada (task 62): a tela estava velha; ela relê a fila. */
+	| 'TRIAGEM_NAO_DELEGADA'
 
 export type ApplicationErrors =
 	| 'LEAD_NAO_ENCONTRADO'
@@ -29,10 +33,13 @@ export type ApplicationErrors =
 	| 'CORRETOR_INVALIDO'
 	/**
 	 * O lead saiu da fila do Gerente: encerrado sem possibilidade ou com negociação viva (a régua da A02).
-	 * Não há o que enviar nem o que aceitar.
+	 * Não há o que enviar nem o que aceitar (task 63), nem o que delegar ou triar pela C01: a tela estava
+	 * velha, e a delegação ficaria onde nenhuma lista a mostra (task 62, review da #187).
 	 */
 	| 'LEAD_FORA_DA_FILA'
 	/** O corretor escolhido já é o responsável: o envio não mudaria nada. */
 	| 'JA_E_O_RESPONSAVEL'
 	/** Há um envio do lead ainda dentro dos 5 minutos: um envio vivo por lead (decisão 6). */
 	| 'ENVIO_EM_ANDAMENTO'
+	/** Delegar a triagem (task 62) a quem não é correspondente ativo: ninguém a leria. */
+	| 'CORRESPONDENTE_INVALIDO'

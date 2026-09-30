@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import type { DomainErrors } from '@equipe/errors'
-import type { Papel } from '@shared/auth'
+import type { DadosDoCorretor } from '@equipe/objects'
+import { Papel } from '@shared/auth'
 import { AggregateRoot } from '@shared/entities'
 import { Id } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
@@ -34,13 +35,16 @@ export interface ConviteProps {
 	expiraEm: Date
 	aceitoEm: Date | null
 	criadoPor: string
+	/** Opcional: o convite de corretor de antes da 0051 não tem, e o de outro papel nunca tem. */
+	dadosDoCorretor?: DadosDoCorretor | null
 }
 
 /**
  * O convite para entrar na equipe.
  *
  * Guarda nome e papel porque são decisão de quem convidou, e precisam sobreviver até o
- * aceite — é no aceite que eles viram a linha de `usuario`.
+ * aceite — é no aceite que eles viram a linha de `usuario`. O convite de corretor guarda também
+ * CRECI, WhatsApp e CPF (decisão 15 da reunião de 29/09), pelo mesmo motivo.
  */
 export class Convite extends AggregateRoot {
 	private constructor(
@@ -52,6 +56,7 @@ export class Convite extends AggregateRoot {
 		private prazo: Date,
 		private aceito: Date | null,
 		readonly criadoPor: Id,
+		readonly dadosDoCorretor: DadosDoCorretor | null,
 	) {
 		super(id)
 	}
@@ -60,6 +65,9 @@ export class Convite extends AggregateRoot {
 	 * Devolve o token em claro junto com o convite, e é a única vez que ele existe fora do
 	 * navegador de quem foi convidado: o que fica guardado é o hash. Perder o token significa
 	 * convidar de novo, que é o comportamento certo.
+	 *
+	 * O corretor só se convida com CRECI, WhatsApp e CPF. Nos outros papéis os dados não se
+	 * guardam: não são pedidos, e guardá-los daria ao correspondente um CRECI que ninguém conferiu.
 	 */
 	static create({
 		nome,
@@ -67,13 +75,20 @@ export class Convite extends AggregateRoot {
 		papel,
 		criadoPor,
 		validadeEmHoras = VALIDADE_PADRAO_EM_HORAS,
+		dadosDoCorretor = null,
 	}: {
 		nome: string
 		email: string
 		papel: Papel
 		criadoPor: string
 		validadeEmHoras?: number
+		dadosDoCorretor?: DadosDoCorretor | null
 	}): { convite: Convite; token: string } {
+		const ehCorretor = papel === Papel.CORRETOR
+		if (ehCorretor && !dadosDoCorretor) {
+			throw new BaseError<DomainErrors>('DADOS_DO_CORRETOR_OBRIGATORIOS')
+		}
+
 		const token = novoToken()
 		const expiraEm = prazoDe(validadeEmHoras)
 
@@ -86,6 +101,7 @@ export class Convite extends AggregateRoot {
 			expiraEm,
 			null,
 			new Id(criadoPor),
+			ehCorretor ? dadosDoCorretor : null,
 		)
 
 		return { convite, token }
@@ -101,6 +117,7 @@ export class Convite extends AggregateRoot {
 			props.expiraEm,
 			props.aceitoEm,
 			new Id(props.criadoPor),
+			props.dadosDoCorretor ?? null,
 		)
 	}
 

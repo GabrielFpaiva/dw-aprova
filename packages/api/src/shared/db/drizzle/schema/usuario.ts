@@ -1,4 +1,5 @@
 import { boolean, index, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
+import { checksDosDadosDoCorretor, colunasDosDadosDoCorretor } from './dadosDoCorretor'
 
 /**
  * Quem opera o Hub, do lado do negócio.
@@ -53,8 +54,15 @@ export const usuario = pgTable(
 		 * troca.
 		 */
 		disponivel: boolean('disponivel').notNull().default(true),
+		/**
+		 * CRECI, WhatsApp e CPF, copiados do convite no aceite (task 64). Sem `CHECK` que os exija do
+		 * corretor, como a decisão 15 pedia: o corretor de antes da 0051 não os tem, e quem vira
+		 * corretor pela troca de papel (`EditarPermissoes`) também não. Um `CHECK` recusaria
+		 * qualquer `UPDATE` na linha deles, até o de desativar.
+		 */
+		...colunasDosDadosDoCorretor(),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},
-	table => [index('usuario_papel_idx').on(table.papel)],
+	table => [index('usuario_papel_idx').on(table.papel), ...checksDosDadosDoCorretor('usuario', table)],
 ).enableRLS()

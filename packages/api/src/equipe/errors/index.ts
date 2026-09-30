@@ -9,6 +9,9 @@ export type DomainErrors =
 	| 'CODIGO_CORRETOR_INVALIDO'
 	| 'CONVITE_EXPIRADO'
 	| 'CONVITE_JA_UTILIZADO'
+	/** Convite de corretor sem CRECI, WhatsApp e CPF (decisão 15 da reunião de 29/09). */
+	| 'DADOS_DO_CORRETOR_OBRIGATORIOS'
+	| 'DADOS_DO_CORRETOR_INVALIDOS'
 	| 'DISPONIBILIDADE_NAO_SE_APLICA'
 	| 'PAPEL_SEM_USO'
 
@@ -35,3 +38,5 @@ export type ApplicationErrors =
 	/** O convite foi gravado, mas o e-mail não saiu: a tela manda reenviar pela linha dele. */
 	| 'EMAIL_DO_CONVITE_FALHOU'
 	| 'CARTEIRA_NAO_VAZIA'
+	/** O correspondente com processo aberto só troca de papel depois de passá-los adiante (task 69). */
+	| 'PROCESSOS_NAO_VAZIOS'

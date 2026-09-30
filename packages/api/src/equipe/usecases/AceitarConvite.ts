@@ -95,6 +95,7 @@ export class AceitarConvite extends Handler<
 				nome: convite.nome,
 				email: convite.email,
 				papel: convite.papel,
+				dadosDoCorretor: convite.dadosDoCorretor,
 			})
 
 			/**

@@ -54,6 +54,15 @@ const ORIGEM_DO_LEAD: Record<string, string> = {
 	OUTRO: 'Outro',
 }
 
+/** A triagem do lead (`TriagemDoLead`, task 62), com os rótulos da A02. */
+const TRIAGEM_DO_LEAD: Record<string, string> = {
+	NOME_LIMPO: 'Nome limpo',
+	NOME_SUJO: 'Nome sujo',
+	NOME_LIMPAVEL: 'Nome limpável',
+	CARTA_COM_OUTRO_CORRESPONDENTE: 'Carta com outro correspondente',
+	OUTRO: 'Outro',
+}
+
 /** O estado civil declarado (`EstadoCivil`), com os rótulos da A14. */
 const ESTADO_CIVIL: Record<string, string> = {
 	SOLTEIRO: 'Solteiro(a)',
@@ -68,6 +77,17 @@ const RESULTADO_DA_CONSULTA: Record<string, string> = {
 	LIBERADO: 'Crédito liberado para seguir',
 	BLOQUEADO: 'Crédito com restrição',
 	FALHOU: 'Consulta não concluída',
+}
+
+/**
+ * O resultado da análise de crédito (`ResultadoAnaliseCredito`, task 65) como o titular lê: o que o
+ * banco respondeu, trazido pelo Gerente ou pelo correspondente. Quem registrou não entra.
+ */
+const RESULTADO_DA_ANALISE: Record<string, string> = {
+	APROVADO_30: 'Aprovado, 30% do imóvel',
+	APROVADO_25: 'Aprovado, 25% do imóvel',
+	RECUSADO: 'Recusado',
+	CONDICIONADO: 'Condicionado',
 }
 
 const TIPO_DO_PEDIDO: Record<string, string> = {
@@ -140,6 +160,8 @@ function secoes(d: DadosDoTitular): Secao[] {
 					par('Campanha', l.campanha),
 					par('Anúncio', l.anuncio),
 					par('Link de chegada', l.link),
+					par('Triagem', l.triagem && (TRIAGEM_DO_LEAD[l.triagem] ?? porExtenso(l.triagem))),
+					par('Sobre a triagem', l.triagemDescricao),
 				]),
 			),
 		},
@@ -201,6 +223,15 @@ function secoes(d: DadosDoTitular): Secao[] {
 					`Processo ${etapaDoProcesso(p.etapa)}`,
 					par('Protocolo', p.protocolo),
 					par('Desde', quando(p.desde)),
+					p.credito &&
+						par(
+							'Análise de crédito',
+							juntar(
+								RESULTADO_DA_ANALISE[p.credito.resultado] ?? porExtenso(p.credito.resultado),
+								p.credito.condicao,
+								quando(p.credito.em),
+							),
+						),
 					...p.simulacoes.map(
 						s =>
 							`Simulação de ${quando(s.em)}: imóvel de ${reais(s.valorUnidade)}, renda considerada de ` +
