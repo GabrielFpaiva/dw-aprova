@@ -265,6 +265,13 @@ describe('hub · B02 leads do corretor', () => {
 			expect(leads).toEqual([])
 		})
 
+		it('a leitura traz o seu agora, para a tela contar o prazo pelo relógio do servidor (review da #189)', async () => {
+			const antes = Date.now()
+			const { agora } = await ler()
+			expect(agora.getTime()).toBeGreaterThanOrEqual(antes)
+			expect(agora.getTime()).toBeLessThanOrEqual(Date.now())
+		})
+
 		it('o lead que abriu negociação no meio do prazo sai dos enviados', async () => {
 			const l = await semCorretor('Negociando')
 			await envio(l.id)
@@ -281,7 +288,8 @@ describe('hub · B02 leads do corretor', () => {
 			const { leads, contagem } = await ler()
 
 			expect(leads.map(l => [l.cliente, l.clienteId, l.cpf, l.telefone, l.podeLiberar])).toEqual([
-				['Carla', null, null, '83999998888', false],
+				// '' e não null: o site de antes faz `cpf.replace` na busca (review da #189)
+				['Carla', null, '', '83999998888', false],
 			])
 			expect(leads[0]?.proximoContato).toBe('CONTATO_PENDENTE')
 			expect(contagem.TODOS).toBe(1)

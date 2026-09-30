@@ -30,7 +30,7 @@ import {
 	textoDoCampoDeBusca,
 	vazioDaFila,
 } from '@/lib/hub/leadsDoGerente'
-import { useAgora } from '@/lib/hub/useAgora'
+import { useAgoraDoServidor } from '@/lib/hub/useAgora'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
@@ -64,6 +64,8 @@ interface LeadsLidos {
 	}[]
 	/** Os corretores ativos para o "Enviar lead" (task 63); a API de antes não manda. */
 	paraEnviar?: CorretorParaEnviar[]
+	/** O relógio da leitura (review da #189): o prazo do envio conta dele; a API de antes não manda. */
+	agora?: string | Date
 }
 
 /** O "Enviar lead" aberto: o lead, a busca e o corretor escolhido. */
@@ -115,8 +117,11 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 
 	const leitura = useLeitura<LeadsLidos>(caminhoDosLeadsDoGerente(filtros), { manterAoTrocar: true })
 	const navbar = { ...NAVBAR_DO_GERENTE, ativa: 'leads' as const, iniciais }
-	/** O prazo do envio (5 min) anda na tela: o "Enviar" volta quando ele passa, sem esperar a releitura. */
-	const agora = useAgora(5_000)
+	/**
+	 * O prazo do envio (5 min) anda na tela: o "Enviar" volta quando ele passa, sem esperar a releitura.
+	 * Contado do `agora` do servidor, e não do relógio do aparelho (review da #189).
+	 */
+	const agora = useAgoraDoServidor(leitura.estado === 'pronta' ? leitura.dados.agora : undefined, 5_000)
 	const [envio, setEnvio] = useState<EnvioAberto | null>(null)
 	const [enviando, setEnviando] = useState(false)
 	const emAndamento = useRef(false)

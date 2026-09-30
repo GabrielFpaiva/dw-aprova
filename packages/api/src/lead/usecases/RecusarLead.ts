@@ -37,7 +37,6 @@ export class RecusarLead extends Handler<typeof RecusarLeadInputSchema, typeof R
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return this.withTransaction(ctx, async tx => {
-			const agora = new Date()
 			const visto = await this.envios.findById(input.id, tx)
 			if (!visto || visto.corretorId.value !== ctx.usuario!.id) {
 				throw new BaseError<ApplicationErrors>('ENVIO_NAO_ENCONTRADO')
@@ -47,7 +46,8 @@ export class RecusarLead extends Handler<typeof RecusarLeadInputSchema, typeof R
 			const envio = await this.envios.findByIdTravado(input.id, tx)
 			if (!lead || !envio) throw new BaseError<ApplicationErrors>('ENVIO_NAO_ENCONTRADO')
 
-			envio.recusar(agora)
+			/** A hora de depois das travas, como no aceite (review do Codex na #189). */
+			envio.recusar(new Date())
 			await this.envios.save(envio, tx)
 
 			await this.auditar(tx, ctx, {

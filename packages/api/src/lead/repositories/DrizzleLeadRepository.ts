@@ -96,8 +96,21 @@ export class DrizzleLeadRepository extends LeadRepository {
 			.where(and(eq(leadTable.id, id), naCarteira(escopo.corretorId)))
 			.limit(1)
 			.for('update', { of: leadTable })
+		if (!row) return null
 
-		return row ? toEntity(row.lead) : null
+		/**
+		 * A carteira de novo, depois da trava, numa consulta nova. Quem esperou a trava do lead recebe a linha
+		 * dele relida, mas a do cliente (que ela não trava) segue a de antes da espera: o aceite de um envio
+		 * (task 63) trava o lead e dá o cliente a outro corretor sem reescrever o lead, e o corretor antigo
+		 * registrava contato ou encerrava com o alcance de antes (review da #189).
+		 */
+		const [ainda] = await conn
+			.select({ id: leadTable.id })
+			.from(leadTable)
+			.leftJoin(clienteTable, eq(clienteTable.id, leadTable.clienteId))
+			.where(and(eq(leadTable.id, id), naCarteira(escopo.corretorId)))
+			.limit(1)
+		return ainda ? toEntity(row.lead) : null
 	}
 
 	async findByIdNoEscopo(id: string, tx?: Transaction): Promise<Lead | null> {

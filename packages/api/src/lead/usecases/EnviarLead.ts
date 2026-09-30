@@ -58,8 +58,6 @@ export class EnviarLead extends Handler<typeof EnviarLeadInputSchema, typeof Env
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return this.withTransaction(ctx, async tx => {
-			const agora = new Date()
-
 			const destino = await this.usuarios.findByIdCompartilhado(input.corretorId, tx)
 			if (!destino || destino.papel !== Papel.CORRETOR || !destino.ativo) {
 				throw new BaseError<ApplicationErrors>('CORRETOR_INVALIDO')
@@ -75,6 +73,11 @@ export class EnviarLead extends Handler<typeof EnviarLeadInputSchema, typeof Env
 				: (lead.responsavelId?.value ?? null)
 			if (responsavel === input.corretorId) throw new BaseError<ApplicationErrors>('JA_E_O_RESPONSAVEL')
 
+			/**
+			 * A hora do envio é a de depois das travas (review do Codex na #189): lida antes, o envio que esperou
+			 * outro Gerente nascia com parte dos 5 minutos já gastos.
+			 */
+			const agora = new Date()
 			const ultimo = await this.envios.ultimoDoLead(lead.id.value, tx)
 			if (ultimo?.aguardando(agora)) throw new BaseError<ApplicationErrors>('ENVIO_EM_ANDAMENTO')
 

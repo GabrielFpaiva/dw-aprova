@@ -77,20 +77,25 @@ export async function leadsDoGerente(
 		envio_situacao: 'AGUARDANDO' | 'ACEITO' | 'RECUSADO' | 'EXPIRADO' | null
 		envio_corretor: string | null
 		envio_expira_em: string | null
+		envio_corretor_id: string | null
+		envio_fim: string | null
 	}>(sql`
 		select l.id, l.cliente_id, coalesce(c.nome, l.nome) as cliente, c.cpf, u.nome as corretor, u.id as corretor_id, l.origem,
 			l.updated_at as esperando_desde_em, l.estado, ${vencendo} as vencendo,
-			envio.situacao as envio_situacao, envio.corretor as envio_corretor, envio.expira_em as envio_expira_em
+			envio.situacao as envio_situacao, envio.corretor as envio_corretor, envio.expira_em as envio_expira_em,
+			envio.corretor_id as envio_corretor_id, envio.fim as envio_fim
 		from lead l
 			-- left: o lead da captura (task 60) chega antes do CPF, sem cliente
 			left join cliente c on c.id = l.cliente_id
 			left join usuario u on u.id = ${responsavel}
 			-- o último envio ao corretor (task 63), com a situação pelo relógio desta leitura
 			left join lateral (
-				select ${situacaoDoEnvio(agora)} as situacao, ue.nome as corretor, e.expira_em
+				select ${situacaoDoEnvio(agora)} as situacao, ue.nome as corretor, e.expira_em, e.corretor_id,
+					coalesce(e.recusada_em, e.expira_em) as fim
 				from envio_de_lead e join usuario ue on ue.id = e.corretor_id
 				where e.lead_id = l.id
-				order by e.enviada_em desc, e.id desc
+				-- a ordem de nascimento, e não a hora com o uuid de desempate (review do Codex na #189)
+				order by e.ordem desc
 				limit 1
 			) envio on true
 		where ${naFila}
@@ -173,7 +178,15 @@ export async function leadsDoGerente(
 			vencendoOPrazo: Boolean(l.vencendo),
 			origem: l.origem,
 			envio:
-				l.envio_situacao && l.envio_situacao !== 'ACEITO' && l.envio_corretor && l.envio_expira_em
+				l.envio_situacao &&
+				l.envio_situacao !== 'ACEITO' &&
+				l.envio_corretor &&
+				l.envio_expira_em &&
+				envioNaLinha(
+					{ situacao: l.envio_situacao, corretorId: l.envio_corretor_id, fim: l.envio_fim },
+					l.corretor_id,
+					agora,
+				)
 					? {
 							situacao: l.envio_situacao,
 							corretor: l.envio_corretor,
@@ -184,6 +197,27 @@ export async function leadsDoGerente(
 		})),
 		paraEnviar: paraEnviar.map(c => ({ id: c.id, nome: c.nome, email: c.email })),
 	}
+}
+
+/** Quanto tempo o envio respondido (recusado ou expirado) fica na linha da A02 depois do fim. */
+export const ENVIO_RESPONDIDO_NA_LINHA_MS = 24 * 60 * 60 * 1000
+
+/**
+ * O último envio fica na linha da A02 enquanto ainda diz algo sobre o lead de hoje (review da #189; antes, o
+ * "Rafael recusou" ficava para sempre). O aceito nunca (o responsável já diz). O aguardando sempre. O recusado
+ * e o expirado, por 24 h depois do fim (a recusa, ou o prazo) e só se quem o recebeu não é o responsável de
+ * hoje — a carteira pode ter chegado a ele por outro caminho (a transferência da A11). A mudança de
+ * responsável não tem data gravada; as 24 h são o teto de um aviso que o Gerente já teve tempo de ver.
+ */
+function envioNaLinha(
+	envio: { situacao: string; corretorId: string | null; fim: string | null },
+	responsavelId: string | null,
+	agora: Date,
+): boolean {
+	if (envio.situacao === 'AGUARDANDO') return true
+	if (envio.situacao === 'ACEITO' || !envio.fim) return false
+	if (envio.corretorId && envio.corretorId === responsavelId) return false
+	return agora.getTime() - new Date(envio.fim).getTime() < ENVIO_RESPONDIDO_NA_LINHA_MS
 }
 
 /**

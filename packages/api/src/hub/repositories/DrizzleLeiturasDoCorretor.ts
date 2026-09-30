@@ -451,7 +451,8 @@ export async function leadsDoCorretor(
 			id: linha.id,
 			clienteId: linha.cliente_id,
 			cliente: linha.cliente ?? 'Cliente sem nome',
-			cpf: linha.cpf ? mascararCpf(linha.cpf) : null,
+			// '' e não null: o site de antes faz `cpf.replace` na busca, e quebrava (review da #189)
+			cpf: linha.cpf ? mascararCpf(linha.cpf) : '',
 			telefone: linha.telefone,
 			// o "Crédito reprovado na consulta" saiu com o Serasa (task 58); o campo fica pelo contrato
 			motivoDoBloqueio: null,

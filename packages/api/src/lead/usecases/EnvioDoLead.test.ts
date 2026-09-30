@@ -270,6 +270,24 @@ describe('envio do lead ao corretor (task 63)', () => {
 			expect(terceiro.envioId).not.toBe(segundo.envioId)
 		})
 
+		/**
+		 * Review do Codex na #189: o relógio era lido antes de esperar as travas, e o envio que esperou minutos
+		 * nascia com parte dos 5 minutos já gastos. A hora do envio é a de depois das travas.
+		 */
+		it('o envio que esperou a trava do lead conta os 5 minutos de quando saiu', async () => {
+			const { leadId } = await leadSemCorretor()
+
+			let saida: Promise<{ expiraEm: Date }> = Promise.resolve({ expiraEm: AGORA })
+			await db.transaction(async tx => {
+				await tx.execute(sql`select id from lead where id = ${leadId} for update`)
+				saida = enviar.execute({ id: leadId, corretorId: CORRETOR_ID }, como(gerente))
+				expect(await alguemEsperandoTrava()).toBe(true)
+				setSystemTime(depois(3 * 60_000))
+			})
+
+			expect((await saida).expiraEm).toEqual(depois(3 * 60_000 + PRAZO_DO_ACEITE_MS))
+		})
+
 		it('dois Gerentes ao mesmo tempo: o segundo espera a trava do lead e recusa', async () => {
 			const { leadId } = await leadSemCorretor()
 
@@ -419,6 +437,24 @@ describe('envio do lead ao corretor (task 63)', () => {
 			expect(await recusa).toBe('ENVIO_JA_RESPONDIDO')
 		})
 
+		/** Review do Codex na #189: o aceite que esperou as travas até depois do prazo não vale. */
+		it('o aceite que começou no prazo e esperou a trava até depois dele responde ENVIO_EXPIRADO', async () => {
+			const capturado = await criarLeadDaCaptura()
+			const { envioId } = await enviar.execute({ id: capturado.id, corretorId: CORRETOR_ID }, como(gerente))
+			setSystemTime(depois(PRAZO_DO_ACEITE_MS - 1_000))
+
+			let aceite: Promise<string | null> = Promise.resolve(null)
+			await db.transaction(async tx => {
+				await tx.execute(sql`select id from lead where id = ${capturado.id} for update`)
+				aceite = codigoDe(aceitar.execute({ id: envioId }, como(corretor)))
+				expect(await alguemEsperandoTrava()).toBe(true)
+				setSystemTime(depois(PRAZO_DO_ACEITE_MS))
+			})
+
+			expect(await aceite).toBe('ENVIO_EXPIRADO')
+			expect((await db.select().from(lead).where(eq(lead.id, capturado.id)))[0]?.responsavelId).toBeNull()
+		})
+
 		it('o corretor desativado não aceita', async () => {
 			const { envioId } = await enviado()
 			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRETOR_ID))
@@ -444,6 +480,22 @@ describe('envio do lead ao corretor (task 63)', () => {
 			const { envioId } = await enviar.execute({ id: leadId, corretorId: CORRETOR_ID }, como(gerente))
 			setSystemTime(depois(PRAZO_DO_ACEITE_MS + 1))
 			expect(await codigoDe(recusar.execute({ id: envioId }, como(corretor)))).toBe('ENVIO_EXPIRADO')
+		})
+
+		it('a recusa que esperou a trava até depois do prazo responde ENVIO_EXPIRADO (review do Codex na #189)', async () => {
+			const { leadId } = await leadSemCorretor()
+			const { envioId } = await enviar.execute({ id: leadId, corretorId: CORRETOR_ID }, como(gerente))
+			setSystemTime(depois(PRAZO_DO_ACEITE_MS - 1_000))
+
+			let recusa: Promise<string | null> = Promise.resolve(null)
+			await db.transaction(async tx => {
+				await tx.execute(sql`select id from lead where id = ${leadId} for update`)
+				recusa = codigoDe(recusar.execute({ id: envioId }, como(corretor)))
+				expect(await alguemEsperandoTrava()).toBe(true)
+				setSystemTime(depois(PRAZO_DO_ACEITE_MS))
+			})
+
+			expect(await recusa).toBe('ENVIO_EXPIRADO')
 		})
 
 		it('envio de outro corretor é 404', async () => {

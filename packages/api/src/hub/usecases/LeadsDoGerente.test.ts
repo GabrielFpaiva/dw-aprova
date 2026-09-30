@@ -313,6 +313,46 @@ describe('hub · A02 leads do Gerente', () => {
 			expect(leads[0]?.envio?.expiraEm).toEqual(new Date(AGORA.getTime() + MIN))
 		})
 
+		/**
+		 * Review da #189: o "Rafael recusou" ficava na linha para sempre, mesmo depois de o lead mudar de mãos.
+		 * O envio respondido (recusado ou expirado) fica na linha por 24 h depois do fim, e some antes se quem
+		 * o recebeu já é o responsável (a carteira dele chegou por outro caminho).
+		 */
+		it('o recusado ou expirado some depois de 24 h, ou quando quem o recebeu virou o responsável', async () => {
+			const HORA = 60 * MIN
+			const insere = (leadId: string, corretorId: string, enviadaEm: Date, recusada: boolean) =>
+				db.insert(envioDeLead).values({
+					id: randomUUID(),
+					leadId,
+					corretorId,
+					enviadoPor: ADMIN_ID,
+					enviadaEm,
+					expiraEm: new Date(enviadaEm.getTime() + 5 * MIN),
+					recusadaEm: recusada ? new Date(enviadaEm.getTime() + MIN) : null,
+				})
+			const velho = await lead('Recusado ontem', 'NOVO', 5, { corretorId: null })
+			await insere(velho.id, OUTRO_CORRETOR, new Date(AGORA.getTime() - 25 * HORA), true)
+			const expiradoOntem = await lead('Expirado ontem', 'NOVO', 4, { corretorId: null })
+			await insere(expiradoOntem.id, OUTRO_CORRETOR, new Date(AGORA.getTime() - 25 * HORA), false)
+			const recente = await lead('Expirado há 23 h', 'NOVO', 3, { corretorId: null })
+			await insere(recente.id, OUTRO_CORRETOR, new Date(AGORA.getTime() - 23 * HORA), false)
+			const mudou = await lead('Hoje com quem recusou', 'NOVO', 2, { corretorId: CORRETOR_ID })
+			await insere(mudou.id, CORRETOR_ID, new Date(AGORA.getTime() - 10 * MIN), true)
+
+			const { leads } = await ler()
+
+			expect(leads.map(l => [l.cliente, l.envio?.situacao ?? null, l.podeEnviar])).toEqual([
+				['Recusado ontem', null, true],
+				['Expirado ontem', null, true],
+				['Expirado há 23 h', 'EXPIRADO', true],
+				['Hoje com quem recusou', null, true],
+			])
+		})
+
+		it('a leitura traz o seu agora, para a tela contar o prazo pelo relógio do servidor', async () => {
+			expect((await ler()).agora).toEqual(AGORA)
+		})
+
 		it('o último envio é o que vale: o recusado seguido de um aguardando está aguardando', async () => {
 			const l = await lead('Dois envios', 'NOVO', 2, { corretorId: null })
 			await envio(l.id, { enviadaHaMin: 20, recusada: true, corretorId: CORRETOR_ID })
@@ -327,11 +367,12 @@ describe('hub · A02 leads do Gerente', () => {
 		})
 
 		it('o lead da captura com responsável sai com o corretor, e o filtro e as opções o contam', async () => {
+			// antes de desativar: o banco só aceita responsável corretor ativo (review da #189)
+			await criarLeadDaCaptura({ nome: 'Carla da Captura', responsavelId: OUTRO_CORRETOR })
 			await db
 				.update(usuario)
 				.set({ ativo: false })
 				.where(inArray(usuario.id, [OUTRO_CORRETOR]))
-			await criarLeadDaCaptura({ nome: 'Carla da Captura', responsavelId: OUTRO_CORRETOR })
 
 			expect((await ler()).leads.map(l => [l.cliente, l.corretor, l.corretorId])).toEqual([
 				['Carla da Captura', 'Outro Corretor', OUTRO_CORRETOR],

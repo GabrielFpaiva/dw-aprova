@@ -69,6 +69,29 @@ describe('EnvioDoLeadRepository', () => {
 		expect((await envios.ultimoDoLead(leadId))?.id.value).toBe(segundo.id.value)
 	})
 
+	/**
+	 * Review do Codex na #189: no mesmo milissegundo o desempate era o uuid, aleatório, e o último podia ser o
+	 * mais velho — o recusado, com um vivo depois dele, deixava mandar um segundo envio vivo. A ordem é a do
+	 * nascimento da linha (`ordem`, identidade do banco).
+	 */
+	it('no mesmo instante, o último é o gravado por último, e não o de maior id', async () => {
+		const velho = 'ffffffff-ffff-4fff-bfff-ffffffffffff'
+		const vivo = '00000000-0000-4000-8000-000000000001'
+		const expira = new Date(SAIDA.getTime() + 5 * 60_000).toISOString()
+		for (const [id, recusada] of [
+			[velho, SAIDA.toISOString()],
+			[vivo, null],
+		] as const) {
+			await db.execute(sql`
+				insert into envio_de_lead (id, lead_id, corretor_id, enviado_por, enviada_em, expira_em, recusada_em)
+				values (${id}, ${leadId}, ${CORRETOR_ID}, ${ADMIN_ID}, ${SAIDA.toISOString()}::timestamptz,
+					${expira}::timestamptz, ${recusada}::timestamptz)
+			`)
+		}
+
+		expect((await envios.ultimoDoLead(leadId))?.id.value).toBe(vivo)
+	})
+
 	it('o banco recusa aceite e recusa no mesmo envio', async () => {
 		const envio = enviar()
 		await envios.insert(envio)

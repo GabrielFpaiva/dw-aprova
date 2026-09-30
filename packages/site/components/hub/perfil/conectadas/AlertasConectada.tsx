@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ALERTAS, TIPOS_DA_G04, type TipoDaG04 } from '@/lib/hub/alertas'
+import { ALERTAS, TIPOS_DA_G04, type TipoDaG04, tipoNaG04Do } from '@/lib/hub/alertas'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { mensagemAoSalvar } from '@/lib/hub/falhas'
@@ -59,7 +59,8 @@ export function AlertasConectada({ iniciais }: { iniciais: string }) {
 			/>
 		)
 
-	const chaves = Object.keys(rascunho.emailPorTipo)
+	/** O tipo que o papel nunca recebe não vira linha (review da #189); o `PUT` segue com o mapa inteiro. */
+	const chaves = Object.keys(rascunho.emailPorTipo).filter(tipo => tipoNaG04Do(tipo, papel))
 	const conhecidas = TIPOS_DA_G04.filter(tipo => chaves.includes(tipo))
 	const desconhecidas = chaves.filter(chave => !(TIPOS_DA_G04 as readonly string[]).includes(chave))
 	const linhas: LinhaDeAlerta[] = [

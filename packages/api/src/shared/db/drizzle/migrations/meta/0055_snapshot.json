@@ -735,154 +735,6 @@
       "checkConstraints": {},
       "isRLSEnabled": true
     },
-    "public.envio_de_lead": {
-      "name": "envio_de_lead",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "lead_id": {
-          "name": "lead_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "corretor_id": {
-          "name": "corretor_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "enviado_por": {
-          "name": "enviado_por",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "enviada_em": {
-          "name": "enviada_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "expira_em": {
-          "name": "expira_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "aceita_em": {
-          "name": "aceita_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "recusada_em": {
-          "name": "recusada_em",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "envio_de_lead_lead_idx": {
-          "name": "envio_de_lead_lead_idx",
-          "columns": [
-            {
-              "expression": "lead_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "enviada_em",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "envio_de_lead_corretor_sem_resposta_idx": {
-          "name": "envio_de_lead_corretor_sem_resposta_idx",
-          "columns": [
-            {
-              "expression": "corretor_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"envio_de_lead\".\"aceita_em\" is null and \"envio_de_lead\".\"recusada_em\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "envio_de_lead_lead_id_lead_id_fk": {
-          "name": "envio_de_lead_lead_id_lead_id_fk",
-          "tableFrom": "envio_de_lead",
-          "tableTo": "lead",
-          "columnsFrom": [
-            "lead_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "envio_de_lead_corretor_id_usuario_id_fk": {
-          "name": "envio_de_lead_corretor_id_usuario_id_fk",
-          "tableFrom": "envio_de_lead",
-          "tableTo": "usuario",
-          "columnsFrom": [
-            "corretor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "envio_de_lead_enviado_por_usuario_id_fk": {
-          "name": "envio_de_lead_enviado_por_usuario_id_fk",
-          "tableFrom": "envio_de_lead",
-          "tableTo": "usuario",
-          "columnsFrom": [
-            "enviado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "envio_de_lead_uma_resposta": {
-          "name": "envio_de_lead_uma_resposta",
-          "value": "\"envio_de_lead\".\"aceita_em\" is null or \"envio_de_lead\".\"recusada_em\" is null"
-        },
-        "envio_de_lead_prazo": {
-          "name": "envio_de_lead_prazo",
-          "value": "\"envio_de_lead\".\"expira_em\" > \"envio_de_lead\".\"enviada_em\""
-        }
-      },
-      "isRLSEnabled": true
-    },
     "public.acesso_documento": {
       "name": "acesso_documento",
       "schema": "",
@@ -1359,6 +1211,177 @@
         "evento_documento_finalidade_consistente": {
           "name": "evento_documento_finalidade_consistente",
           "value": "(\"evento_documento\".\"acao\" = 'ABERTURA' and \"evento_documento\".\"finalidade\" is null and \"evento_documento\".\"descricao\" is null) or (\"evento_documento\".\"acao\" = 'DOWNLOAD' and \"evento_documento\".\"finalidade\" is not null and (\"evento_documento\".\"finalidade\" <> 'OUTRO' or \"evento_documento\".\"descricao\" is not null))"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.envio_de_lead": {
+      "name": "envio_de_lead",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "ordem": {
+          "name": "ordem",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "envio_de_lead_ordem_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "lead_id": {
+          "name": "lead_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "corretor_id": {
+          "name": "corretor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enviado_por": {
+          "name": "enviado_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enviada_em": {
+          "name": "enviada_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expira_em": {
+          "name": "expira_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "aceita_em": {
+          "name": "aceita_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recusada_em": {
+          "name": "recusada_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "envio_de_lead_lead_ordem_idx": {
+          "name": "envio_de_lead_lead_ordem_idx",
+          "columns": [
+            {
+              "expression": "lead_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ordem",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "envio_de_lead_corretor_prazo_sem_resposta_idx": {
+          "name": "envio_de_lead_corretor_prazo_sem_resposta_idx",
+          "columns": [
+            {
+              "expression": "corretor_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expira_em",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"envio_de_lead\".\"aceita_em\" is null and \"envio_de_lead\".\"recusada_em\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "envio_de_lead_lead_id_lead_id_fk": {
+          "name": "envio_de_lead_lead_id_lead_id_fk",
+          "tableFrom": "envio_de_lead",
+          "tableTo": "lead",
+          "columnsFrom": [
+            "lead_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "envio_de_lead_corretor_id_usuario_id_fk": {
+          "name": "envio_de_lead_corretor_id_usuario_id_fk",
+          "tableFrom": "envio_de_lead",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "corretor_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "envio_de_lead_enviado_por_usuario_id_fk": {
+          "name": "envio_de_lead_enviado_por_usuario_id_fk",
+          "tableFrom": "envio_de_lead",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "enviado_por"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "envio_de_lead_uma_resposta": {
+          "name": "envio_de_lead_uma_resposta",
+          "value": "\"envio_de_lead\".\"aceita_em\" is null or \"envio_de_lead\".\"recusada_em\" is null"
+        },
+        "envio_de_lead_prazo": {
+          "name": "envio_de_lead_prazo",
+          "value": "\"envio_de_lead\".\"expira_em\" > \"envio_de_lead\".\"enviada_em\""
         }
       },
       "isRLSEnabled": true

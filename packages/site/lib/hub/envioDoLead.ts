@@ -4,10 +4,28 @@ import { hora } from './formatar'
 
 /**
  * O envio do lead a um corretor, com aceite em 5 minutos (task 63): o que a A02 do Gerente e a B02 do
- * corretor derivam das leituras. A situação vem da API pelo relógio dela; a tela a confere de novo pelo
- * seu, a cada segundo, para não oferecer ação que a API já recusaria (o "Aceitar" de um envio que expirou,
- * o "Enviar" escondido por um envio que já expirou). Se os relógios divergirem, o 409 relê a tela.
+ * corretor derivam das leituras. A situação vem da API pelo relógio dela; a tela a confere de novo a cada
+ * segundo, para não oferecer ação que a API já recusaria (o "Aceitar" de um envio que expirou, o "Enviar"
+ * escondido por um envio que já expirou). O relógio da tela é o do servidor (`agoraPeloServidor`): o do
+ * aparelho pode estar minutos adiantado ou atrasado (review da #189). Sobra a latência da ida à API; o 409
+ * relê a tela.
  */
+
+/** O `agora` que veio na leitura e o instante monotônico (`performance.now()`) em que a tela a recebeu. */
+export interface BaseDoRelogio {
+	servidorMs: number
+	recebidoEmMs: number
+}
+
+/**
+ * O agora do servidor: o da leitura mais o que passou desde que ela chegou, medido pelo relógio monotônico
+ * da tela (que não salta com o acerto do relógio do aparelho). Sem base (a API de antes não manda o
+ * `agora`), o relógio do aparelho.
+ */
+export function agoraPeloServidor(base: BaseDoRelogio | null, monotonicoMs: number, local: Date): Date {
+	if (!base) return local
+	return new Date(base.servidorMs + Math.max(0, monotonicoMs - base.recebidoEmMs))
+}
 
 export type SituacaoDoEnvioNaFila = 'AGUARDANDO' | 'RECUSADO' | 'EXPIRADO'
 
@@ -120,7 +138,7 @@ export const mensagemDaResposta = pelo(
 export const avisoDoEnvio = (corretor: string) =>
 	`Lead enviado a ${corretor}. Ele tem 5 minutos para aceitar.`
 
-/** Os envios que a B02 mostra: os que ainda estão no prazo pelo relógio da tela. */
+/** Os envios que a B02 mostra: os que ainda estão no prazo pelo relógio da tela (o do servidor). */
 export function enviadosNoPrazo<E extends { expiraEm: Date | string }>(
 	enviados: readonly E[],
 	agora: Date,

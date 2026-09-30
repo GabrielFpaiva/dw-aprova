@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { check, index, pgTable, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { bigint, check, index, pgTable, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { lead } from './lead'
 import { usuario } from './usuario'
 
@@ -14,11 +14,20 @@ import { usuario } from './usuario'
  *
  * `expira_em` é gravado (e não deduzido de `enviada_em`): o prazo de quando o envio saiu vale para ele,
  * mesmo que um dia o prazo mude. Aceite e recusa se excluem (`CHECK`).
+ *
+ * `ordem` é a ordem de nascimento das linhas, do banco (review do Codex na #189): "o último envio do lead" é
+ * por ela, e não por `enviada_em` com o uuid de desempate — dois envios no mesmo milissegundo ficavam na ordem
+ * de um id aleatório, e o recusado mais velho podia passar por último, com um vivo depois dele.
+ *
+ * O índice dos sem resposta leva o prazo (review do Codex na #189): o expirado nunca ganha resposta e fica
+ * nele para sempre; a B02 procura os do corretor com `expira_em > agora`, e o prazo no índice corta o
+ * histórico.
  */
 export const envioDeLead = pgTable(
 	'envio_de_lead',
 	{
 		id: uuid('id').primaryKey(),
+		ordem: bigint('ordem', { mode: 'number' }).notNull().generatedAlwaysAsIdentity(),
 		leadId: uuid('lead_id')
 			.notNull()
 			.references(() => lead.id),
@@ -34,9 +43,9 @@ export const envioDeLead = pgTable(
 		recusadaEm: timestamp('recusada_em', { withTimezone: true }),
 	},
 	table => [
-		index('envio_de_lead_lead_idx').on(table.leadId, table.enviadaEm),
-		index('envio_de_lead_corretor_sem_resposta_idx')
-			.on(table.corretorId)
+		index('envio_de_lead_lead_ordem_idx').on(table.leadId, table.ordem),
+		index('envio_de_lead_corretor_prazo_sem_resposta_idx')
+			.on(table.corretorId, table.expiraEm)
 			.where(sql`${table.aceitaEm} is null and ${table.recusadaEm} is null`),
 		check('envio_de_lead_uma_resposta', sql`${table.aceitaEm} is null or ${table.recusadaEm} is null`),
 		check('envio_de_lead_prazo', sql`${table.expiraEm} > ${table.enviadaEm}`),

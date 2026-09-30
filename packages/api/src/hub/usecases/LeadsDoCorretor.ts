@@ -25,8 +25,8 @@ export const LeadsDoCorretorOutputSchema = z.object({
 			/** Nulo no lead da captura de que ele é responsável (task 63): não há cliente para abrir. */
 			clienteId: z.string().nullable(),
 			cliente: z.string(),
-			/** Mascarado; nulo no lead da captura. */
-			cpf: z.string().nullable(),
+			/** Mascarado; vazio no lead da captura (o site de antes faz `cpf.replace`: `null` o quebrava). */
+			cpf: z.string(),
 			/** O WhatsApp do lead da captura, para o contato; nulo no lead com cliente. */
 			telefone: z.string().nullable(),
 			motivoDoBloqueio: z.string().nullable(),
@@ -38,6 +38,11 @@ export const LeadsDoCorretorOutputSchema = z.object({
 			proximoContato: z.enum(ESTADOS_DA_FILA_DO_CORRETOR).nullable(),
 		}),
 	),
+	/**
+	 * O relógio desta leitura (review da #189): a tela conta o prazo dos envios a partir dele, e não do relógio
+	 * do aparelho, que pode estar adiantado ou atrasado.
+	 */
+	agora: z.date(),
 	/** Os envios do Gerente esperando o aceite dele (task 63), o que vence primeiro no topo. */
 	enviados: z.array(
 		z.object({
@@ -75,6 +80,7 @@ export class LeadsDoCorretor extends Handler<
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		return this.leituras.leadsDoCorretor(this.relogio.agora(), ctx.usuario!.id, input.estado)
+		const agora = this.relogio.agora()
+		return { ...(await this.leituras.leadsDoCorretor(agora, ctx.usuario!.id, input.estado)), agora }
 	}
 }

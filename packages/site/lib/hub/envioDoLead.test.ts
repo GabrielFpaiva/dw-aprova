@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
 import {
+	agoraPeloServidor,
 	avisoDoEnvio,
 	corretoresQueCasam,
 	enviadosNoPrazo,
@@ -124,6 +125,45 @@ describe('hub · envio do lead ao corretor (task 63)', () => {
 			expect(mensagemDaResposta(erro('LEAD_FORA_DA_FILA'))).toBe(
 				'Este lead saiu da fila do Gerente: abriu negociação ou foi encerrado.',
 			)
+		})
+	})
+
+	/**
+	 * Review da #189: o prazo contado no relógio do aparelho. Adiantado 5 min ou mais, o corretor nunca via
+	 * envio nenhum; atrasado, o Gerente via "Aguardando" depois do fim. A base é o `agora` da leitura, e o
+	 * tempo que passou desde a chegada dela, pelo relógio monotônico da tela.
+	 */
+	describe('o prazo pelo relógio do servidor', () => {
+		const MIN = 60_000
+		const doServidor = { servidorMs: AGORA.getTime(), recebidoEmMs: 1_000 }
+		const adiantado = depois(10 * MIN)
+		const atrasado = depois(-10 * MIN)
+
+		it('o agora é o do servidor mais o que passou desde a chegada, ignorando o relógio do aparelho', () => {
+			expect(agoraPeloServidor(doServidor, 1_000 + 30_000, adiantado)).toEqual(depois(30_000))
+			expect(agoraPeloServidor(doServidor, 1_000 + 30_000, atrasado)).toEqual(depois(30_000))
+		})
+
+		it('sem o agora da API (a de antes), o relógio do aparelho', () => {
+			expect(agoraPeloServidor(null, 5_000, adiantado)).toEqual(adiantado)
+		})
+
+		it('B02 com o aparelho 10 min adiantado: o envio com 4 min de prazo aparece, e com o prazo certo', () => {
+			const enviados = [{ envioId: 'e1', expiraEm: depois(4 * MIN).toISOString() }]
+			const agora = agoraPeloServidor(doServidor, 1_000, adiantado)
+			expect(enviadosNoPrazo(enviados, agora)).toHaveLength(1)
+			expect(prazoRestante(enviados[0]!.expiraEm, agora)).toBe('expira em 4 min')
+			// e some quando o prazo passa no relógio do servidor, não no do aparelho
+			expect(enviadosNoPrazo(enviados, agoraPeloServidor(doServidor, 1_000 + 4 * MIN, adiantado))).toEqual([])
+		})
+
+		it('A02 com o aparelho 10 min atrasado: o "Enviar" volta quando o prazo passa no servidor', () => {
+			const linha = {
+				podeEnviar: false,
+				envio: { situacao: 'AGUARDANDO' as const, corretor: 'Rafael', expiraEm: depois(2 * MIN) },
+			}
+			expect(podeEnviarAgora(linha, agoraPeloServidor(doServidor, 1_000 + MIN, atrasado))).toBe(false)
+			expect(podeEnviarAgora(linha, agoraPeloServidor(doServidor, 1_000 + 2 * MIN, atrasado))).toBe(true)
 		})
 	})
 })

@@ -36,6 +36,11 @@ export const AceitarLeadOutputSchema = z.object({
  * (uma desativação ao mesmo tempo não o deixa inativo com o cliente novo); o cliente, recurso comum com a
  * negociação que o corretor antigo abre ao mesmo tempo (#151) — quem chega depois dela a vê e recebe
  * `LEAD_FORA_DA_FILA`; o lead, que serializa com um envio novo; e o envio, que serializa com a recusa.
+ *
+ * O cliente é travado com `FOR NO KEY UPDATE` (`travarSemChave`), e não `FOR UPDATE`: o "Agendar visita" do
+ * corretor antigo trava o interesse e insere a visita, cuja FK pede `KEY SHARE` no cliente; com `FOR UPDATE`
+ * aqui, e o aceite reescrevendo o interesse depois, era deadlock. A trava ainda espera a negociação e o lead
+ * que se abrem (`FOR UPDATE`, #151). Quem esperou este aceite relê o alcance depois da trava (review da #189).
  */
 @injectable()
 export class AceitarLead extends Handler<typeof AceitarLeadInputSchema, typeof AceitarLeadOutputSchema> {
@@ -58,24 +63,24 @@ export class AceitarLead extends Handler<typeof AceitarLeadInputSchema, typeof A
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return this.withTransaction(ctx, async tx => {
-			const agora = new Date()
 			const corretorId = ctx.usuario!.id
 
 			/** Envio de outro corretor responde como envio que não existe: não se conta que existe. */
 			const eu = await this.usuarios.findByIdCompartilhado(corretorId, tx)
 			const visto = await this.envios.findById(input.id, tx)
-			if (!eu?.ativo || !visto || visto.corretorId.value !== corretorId) {
+			if (!eu?.ativo || eu.papel !== Papel.CORRETOR || !visto || visto.corretorId.value !== corretorId) {
 				throw new BaseError<ApplicationErrors>('ENVIO_NAO_ENCONTRADO')
 			}
 
 			/** O cliente do lead não muda (o vínculo da captura não existe ainda): lido sem trava para travar na ordem. */
 			const clienteId = (await this.leads.findByIdNoEscopo(visto.leadId.value, tx))?.clienteId?.value ?? null
-			if (clienteId) await this.clientes.findByIdForUpdate(clienteId, tx)
+			if (clienteId) await this.clientes.travarSemChave(clienteId, tx)
 			const lead = await this.leads.findById(visto.leadId.value, { tipo: 'TODOS' }, tx)
 			const envio = await this.envios.findByIdTravado(input.id, tx)
 			if (!lead || !envio) throw new BaseError<ApplicationErrors>('ENVIO_NAO_ENCONTRADO')
 
-			envio.aceitar(agora)
+			/** O prazo conferido com a hora de depois das travas: o aceite que esperou além dele não vale (review do Codex na #189). */
+			envio.aceitar(new Date())
 			await garantirNaFilaDoGerente(lead, this.negociacoes, tx)
 			await this.envios.save(envio, tx)
 

@@ -1,3 +1,5 @@
+import type { Perfil } from './perfil'
+
 /**
  * Espelho de `TIPOS_COM_PREFERENCIA` (api, `shared/notificacao/enums.ts`), na ordem do pen. Site e
  * API sobem separados, então a lista não importa a API: a conectada da G04 filtra por ela as chaves
@@ -59,4 +61,18 @@ export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
 		titulo: 'Lead enviado',
 		detalhe: 'O Gerente enviou um lead para você aceitar em 5 minutos',
 	},
+}
+
+/**
+ * Os tipos que só um papel recebe (review da #189): a linha dele na G04 dos outros é um interruptor que não
+ * faz nada. O `LEAD_ENVIADO` vai só ao corretor do envio. O tipo fora deste mapa aparece para todos, como
+ * o desconhecido.
+ */
+const SO_PARA: Partial<Record<string, readonly Perfil['papel'][]>> = {
+	LEAD_ENVIADO: ['CORRETOR'],
+}
+
+export function tipoNaG04Do(tipo: string, papel: Perfil['papel'] | undefined): boolean {
+	const papeis = SO_PARA[tipo]
+	return !papeis || (!!papel && papeis.includes(papel))
 }

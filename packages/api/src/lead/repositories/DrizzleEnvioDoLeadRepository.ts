@@ -52,13 +52,16 @@ export class DrizzleEnvioDoLeadRepository extends EnvioDoLeadRepository {
 		return row ? toEntity(row) : null
 	}
 
-	/** Desempate pelo id: dois envios no mesmo milissegundo não existem (a trava do lead), mas a ordem fica total. */
+	/**
+	 * O último é o que nasceu por último (`ordem`, identidade do banco): no mesmo milissegundo o uuid de
+	 * desempate era aleatório, e o recusado mais velho podia passar por último (review do Codex na #189).
+	 */
 	async ultimoDoLead(leadId: string, tx?: Transaction): Promise<EnvioDoLead | null> {
 		const [row] = await (tx ?? db)
 			.select()
 			.from(envioDeLead)
 			.where(eq(envioDeLead.leadId, leadId))
-			.orderBy(desc(envioDeLead.enviadaEm), desc(envioDeLead.id))
+			.orderBy(desc(envioDeLead.ordem))
 			.limit(1)
 		return row ? toEntity(row) : null
 	}

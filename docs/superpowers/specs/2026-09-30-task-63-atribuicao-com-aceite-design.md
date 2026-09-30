@@ -22,18 +22,24 @@ Tabela nova `envio_de_lead`, uma linha por envio (decisão 6):
 | Coluna | O quê |
 |---|---|
 | `id uuid` | |
+| `ordem bigint` (identidade) | a ordem de nascimento: "o último envio do lead" é por ela (review da #189) |
 | `lead_id → lead` | o lead enviado |
 | `corretor_id → usuario` | para quem |
 | `enviado_por → usuario` | o Gerente que enviou |
 | `enviada_em`, `expira_em` | `expira_em = enviada_em + 5 min`, gravado (`CHECK expira_em > enviada_em`) |
 | `aceita_em`, `recusada_em` | anuláveis; no máximo um dos dois (`CHECK`) |
 
-Índices: `(lead_id, enviada_em)` (o último envio do lead) e `(corretor_id)` parcial nos sem resposta (a
-lista do corretor).
+Índices: `(lead_id, ordem)` (o último envio do lead) e `(corretor_id, expira_em)` parcial nos sem resposta
+(a lista do corretor). O prazo entra no índice porque o expirado nunca ganha resposta e ficaria nele para
+sempre; a B02 procura `expira_em > agora` (review do Codex na #189). O último envio era por `enviada_em` com o
+uuid de desempate, e dois envios no mesmo milissegundo ficavam em ordem aleatória: o recusado mais velho podia
+passar por último, com um vivo depois dele, e deixar mandar um segundo envio vivo.
 
 `lead.responsavel_id → usuario`, anulável, com `CHECK lead_responsavel_so_na_captura (responsavel_id is
 null or cliente_id is null)`. É **onde mora o responsável do lead da captura**, que não tem cliente
-(ver "Decisões"). O lead com cliente continua com o responsável em `cliente.corretor_id` (decisão 4).
+(ver "Decisões"). O lead com cliente continua com o responsável em `cliente.corretor_id` (decisão 4). Só
+corretor ativo: o trigger `exigir_responsavel_ativo` (o molde do `exigir_corretor_ativo` da 0038, relendo o
+usuário com `FOR SHARE`) recusa no insert e na troca (review da #189).
 
 `tipo_notificacao` ganha `LEAD_ENVIADO`.
 
@@ -79,10 +85,24 @@ garantia; o teste de corrida prova.
 usuário e depois escreve no cliente; `AbrirLead`/`IniciarNegociacao`, o cliente e depois o lead):
 
 - Enviar: destino (`FOR SHARE`) → lead (`FOR UPDATE`) → último envio.
-- Aceitar: o próprio corretor (`FOR SHARE`, e reconfere que está ativo) → cliente (`FOR UPDATE`) → lead →
-  envio (`FOR UPDATE`). A linha do cliente é o recurso comum com a negociação que abre ao mesmo tempo
-  (#151): uma espera a outra, e o aceite que chega depois dela vê a negociação e responde
-  `LEAD_FORA_DA_FILA`.
+- Aceitar: o próprio corretor (`FOR SHARE`, e reconfere que está ativo e é corretor) → cliente
+  (`FOR NO KEY UPDATE`, `travarSemChave`) → lead → envio (`FOR UPDATE`). A linha do cliente é o recurso comum
+  com a negociação que abre ao mesmo tempo (#151): uma espera a outra, e o aceite que chega depois dela vê a
+  negociação e responde `LEAD_FORA_DA_FILA`. `NO KEY UPDATE`, e não `FOR UPDATE` (review da #189): o "Agendar
+  visita" do corretor antigo trava o interesse e insere a visita, cuja FK pede `KEY SHARE` no cliente; com
+  `FOR UPDATE`, e o aceite reescrevendo o interesse depois, era deadlock. O `NO KEY UPDATE` ainda espera o
+  `FOR UPDATE` do `exigirCreditoLiberado` e do `AbrirLead`.
+- **Quem esperou o aceite relê o alcance depois da trava** (review da #189). O `IniciarNegociacao` e o
+  `AbrirNegociacaoDireta` conferiam o alcance do corretor antigo antes de esperar o cliente travado pelo
+  aceite, e seguiam com o valor de antes: a negociação nascia em nome de quem já não era o responsável.
+  Depois do `exigirCreditoLiberado` (cliente travado) os dois releem o interesse / o cliente e recusam com
+  `INTERESSE_NAO_ENCONTRADO` / `CLIENTE_NAO_ENCONTRADO`. O `LeadRepository.findById` com a carteira (o
+  "Registrar contato" e o "Encerrar") relê a carteira numa consulta nova depois do `FOR UPDATE OF lead`: a
+  linha do lead volta relida depois da espera, a do cliente do join não.
+- **A hora de depois das travas** (review do Codex na #189): o `EnviarLead` lê o relógio depois de travar o
+  lead (o envio que esperou outro Gerente nascia com parte dos 5 minutos gastos), e o aceite e a recusa
+  conferem o prazo com a hora de depois de travar o envio (o que esperou além do prazo responde
+  `ENVIO_EXPIRADO`).
 - Recusar: lead → envio.
 
 **Corridas cobertas por teste** (Drizzle, uma transação aberta de fora): dois Gerentes enviando o mesmo
@@ -98,6 +118,11 @@ resto). O link do e-mail (`caminhoNoHub`, entidade `lead`) leva o corretor e o G
 onde o envio está (ou já não está, se expirou: a B02 não mostra envio vencido). A expiração e a recusa
 não notificam (não há rotina; o Gerente vê na A02, que é leitura viva).
 
+`LEAD_ENVIADO` **não entra no resumo das 8 h** (`TIPOS_SO_NA_HORA`, review da #189): um aviso de 5 minutos
+no resumo do dia seguinte não serve para nada. Com o resumo escolhido, ele sai na hora; desligado na G04, não
+sai. A G04 só mostra a linha ao corretor, o único que o recebe (`tipoNaG04Do`); o `PUT` segue com o mapa
+inteiro.
+
 Auditoria: `enviar_lead` (`envioId`, `corretorId`, `corretorNome`, `expiraEm`), `aceitar_lead`
 (`envioId`, `deId` — o responsável anterior, nulo sem ele), `recusar_lead` (`envioId`). Rótulos na A12.
 
@@ -105,11 +130,18 @@ Auditoria: `enviar_lead` (`envioId`, `corretorId`, `corretorNome`, `expiraEm`), 
 
 - **A02** (`leadsDoGerente`): cada linha traz o responsável (`coalesce(cliente.corretor_id,
   lead.responsavel_id)`), o último envio que não foi aceito (`AGUARDANDO` com o prazo, `RECUSADO` ou
-  `EXPIRADO`, com o nome do corretor) e `podeEnviar` (sem envio aguardando). O filtro por corretor e o
+  `EXPIRADO`, com o nome do corretor) e `podeEnviar` (sem envio aguardando). O recusado e o expirado ficam
+  na linha **por 24 h depois do fim** (a recusa ou o prazo) e somem antes se quem os recebeu é o responsável
+  de hoje (review da #189: o "Rafael recusou" ficava para sempre). A troca de responsável não tem data
+  gravada (a transferência da A11 não passa pelo envio), então o teto de 24 h é o limite de um aviso que o
+  Gerente já teve tempo de ver; o aceito já some porque é o último envio. O filtro por corretor e o
   seletor contam o lead da captura pelo responsável. A leitura traz `paraEnviar`: os corretores ativos
   (id, nome, e-mail), para a escolha.
 - **B02** (`leadsDoCorretor`): a fila passa a incluir o lead da captura de quem é responsável (nome e
-  WhatsApp, sem CPF, sem link para cliente). Traz `enviados`: os envios `AGUARDANDO` para ele com o lead
+  WhatsApp, CPF vazio, sem link para cliente). O CPF vem `''`, e não `null` (review da #189): o site de
+  antes desta task faz `cpf.replace` na busca e quebrava; com `''` ele só mostra a célula vazia (o link ele
+  já não monta sem `clienteId`).
+- **O `agora` da leitura** (A02 e B02, review da #189): a tela conta o prazo do envio a partir dele. Traz `enviados`: os envios `AGUARDANDO` para ele com o lead
   ainda na fila do Gerente (a mesma régua do aceite), com o prazo.
 - **Escopo do lead** (`LeadRepository.findById`/`findMany` com a carteira): o lead da captura do
   responsável entra, para "Registrar contato" e "Encerrar" funcionarem nele.
@@ -127,7 +159,12 @@ Auditoria: `enviar_lead` (`envioId`, `corretorId`, `corretorNome`, `expiraEm`), 
   `CORRETOR_INVALIDO` e `JA_E_O_RESPONSAVEL` relêem e mantêm o diálogo com o erro.
 - **B02 do corretor**: painel "Enviados pelo Gerente" acima da fila, com "Aceitar" e "Recusar" e o prazo
   ("expira em 3 min"). A linha some quando o prazo passa, sem esperar a API (o relógio da tela anda a cada
-  segundo), para não oferecer ação que responde 409; se o relógio da máquina divergir, o 409 relê. A B02
+  segundo), para não oferecer ação que responde 409.
+- **O relógio da tela é o do servidor** (review da #189): contado no relógio do aparelho, o corretor com o
+  relógio 5 minutos adiantado nunca via envio nenhum. A02 e B02 usam `useAgoraDoServidor`: o `agora` da
+  leitura mais o tempo que passou desde que ela chegou, pelo relógio monotônico (`performance.now()`). O
+  "Enviar" da A02 segue o `podeEnviar` da API e volta quando o prazo passa nesse relógio (o do servidor, sem
+  a latência da ida). Com a API de antes (sem `agora`), o relógio do aparelho. A B02
   entra nas `LEITURAS_VIVAS` (o envio novo aparece sem F5). Na fila, o lead da captura sai sem link e com
   o WhatsApp no lugar do CPF.
 - G04: `LEAD_ENVIADO` ("Lead enviado", "O Gerente enviou um lead para você aceitar em 5 minutos").
@@ -189,11 +226,20 @@ o `exists` do seletor de corretores da 62 passa a contar o responsável (`coales
 l.responsavel_id)`, `left join` no cliente). A 62 sugere que o envio não encerre a delegação da triagem: é o
 que acontece aqui (nenhum código desta task toca a triagem).
 
+A 62 põe as colunas da triagem no próprio `lead` (sem tabela nova com FK). No merge, conferir que a ordem das
+travas continua **usuário → cliente → lead → envio**: um usecase da triagem que trave o lead não pode travar
+o cliente depois (o aceite trava o cliente e depois o lead), e quem grava na triagem com o lead travado pelo
+`findById` com a carteira passa pela releitura do alcance depois da trava (review da #189).
+
 ## Migration
 
 `0055_envio_de_lead` (journal `when` 1790746800000): `CREATE TABLE IF NOT EXISTS envio_de_lead` com FKs,
 índices e `CHECK`s em blocos `DO`; `lead.responsavel_id` (`ADD COLUMN IF NOT EXISTS`, FK e `CHECK` em
-`DO`); `ALTER TYPE tipo_notificacao ADD VALUE IF NOT EXISTS 'LEAD_ENVIADO'`. Idempotente; nada a converter
+`DO`); `ALTER TYPE tipo_notificacao ADD VALUE IF NOT EXISTS 'LEAD_ENVIADO'`; a função `exigir_responsavel_ativo` e os
+triggers `lead_responsavel_ativo_ins`/`_upd` (`CREATE OR REPLACE`, `DROP TRIGGER IF EXISTS`). Da review da
+#189: a coluna `ordem` (identidade) e os índices `(lead_id, ordem)` e `(corretor_id, expira_em)`; no banco de
+quem rodou a primeira versão, `ADD COLUMN IF NOT EXISTS` e `DROP INDEX IF EXISTS` dos dois índices antigos.
+Idempotente; nada a converter
 (toda linha tem `responsavel_id` nulo). A API do lote lê a tabela e a coluna na A02 e na B02: sem a 0055,
 as duas dão 500. Vai com o lote, **antes** de a API subir. Depende da 0050 (`lead.cliente_id` anulável).
 

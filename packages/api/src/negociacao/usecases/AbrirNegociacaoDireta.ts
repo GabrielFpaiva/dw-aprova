@@ -69,16 +69,24 @@ export class AbrirNegociacaoDireta extends Handler<
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return this.withTransaction(ctx, async tx => {
 			const contexto = { ...ctx, tx }
-			const cliente = await this.clientes.findById(input.clienteId, tx)
-			if (
-				!cliente ||
-				!alcanca(escopoDe(ctx.usuario as AuthenticatedUser), cliente.corretorId?.value ?? null)
-			) {
-				throw new BaseError<ClienteErrors>('CLIENTE_NAO_ENCONTRADO', { id: input.clienteId })
+			const exigirNoAlcance = async () => {
+				const cliente = await this.clientes.findById(input.clienteId, tx)
+				if (
+					!cliente ||
+					!alcanca(escopoDe(ctx.usuario as AuthenticatedUser), cliente.corretorId?.value ?? null)
+				) {
+					throw new BaseError<ClienteErrors>('CLIENTE_NAO_ENCONTRADO', { id: input.clienteId })
+				}
 			}
+			await exigirNoAlcance()
 
 			// Antes de registrar o interesse: o `IniciarNegociacao` recusaria depois, com a transação desfeita.
 			await exigirCreditoLiberado(this.clientes, this.jornadas, input.clienteId, tx)
+			/**
+			 * Relido com o cliente travado: a leitura de cima é de antes de esperar a trava, e o aceite de um envio
+			 * (task 63) que confirmou nesse meio deu o cliente a outro corretor (review da #189).
+			 */
+			await exigirNoAlcance()
 
 			const vivoLido = (await this.interesses.findVivosDoCliente(input.clienteId, tx)).find(
 				i => i.unidadeId.value === input.unidadeId,

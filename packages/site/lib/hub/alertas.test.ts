@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { ALERTAS, TIPOS_DA_G04 } from './alertas'
+import { ALERTAS, TIPOS_DA_G04, tipoNaG04Do } from './alertas'
 
 describe('hub · G04', () => {
 	/** Espelha `TIPOS_COM_PREFERENCIA` da API; um tipo novo lá sem rótulo aqui sumiria da tela. */
@@ -43,5 +43,20 @@ describe('hub · G04 com o envio do lead (task 63)', () => {
 			titulo: 'Lead enviado',
 			detalhe: 'O Gerente enviou um lead para você aceitar em 5 minutos',
 		})
+	})
+})
+
+describe('hub · G04: o que cada papel recebe (review da #189)', () => {
+	it('o lead enviado só aparece para o corretor, o único que o recebe', () => {
+		expect(tipoNaG04Do('LEAD_ENVIADO', 'CORRETOR')).toBe(true)
+		expect(tipoNaG04Do('LEAD_ENVIADO', 'GERENTE')).toBe(false)
+		expect(tipoNaG04Do('LEAD_ENVIADO', 'CORRESPONDENTE')).toBe(false)
+		expect(tipoNaG04Do('LEAD_ENVIADO', undefined)).toBe(false)
+	})
+
+	it('os outros tipos seguem para todos', () => {
+		expect(tipoNaG04Do('INTERESSE_NOVO', 'GERENTE')).toBe(true)
+		expect(tipoNaG04Do('PROCESSO_ATRIBUIDO', 'CORRESPONDENTE')).toBe(true)
+		expect(tipoNaG04Do('UM_TIPO_NOVO_DA_API', 'GERENTE')).toBe(true)
 	})
 })

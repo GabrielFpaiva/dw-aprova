@@ -469,8 +469,11 @@ export interface LeadDoCorretorLido {
 	/** Nulo no lead da captura de que ele é responsável (task 63). */
 	clienteId: string | null
 	cliente: string
-	/** Já mascarado: "•••.318.•••-••". Nulo no lead da captura. */
-	cpf: string | null
+	/**
+	 * Já mascarado: "•••.318.•••-••". Vazio no lead da captura: o site de antes da task 63 faz `cpf.replace`
+	 * na busca, e o `null` o quebrava (review da #189).
+	 */
+	cpf: string
 	/** O WhatsApp que a pessoa deixou na captura; o lead com cliente tem o contato no cliente. */
 	telefone: string | null
 	/**
@@ -1085,7 +1088,9 @@ export interface LeadsDoGerenteLidos {
 		origem: string | null
 		/**
 		 * O último envio ao corretor (task 63), quando não foi aceito: aguardando (com o prazo), recusado ou
-		 * expirado, pelo relógio da leitura. O aceito não vem: o corretor dele já é o `corretor` da linha.
+		 * expirado, pelo relógio da leitura. O aceito não vem: o corretor dele já é o `corretor` da linha. O
+		 * recusado e o expirado saem 24 h depois do fim, ou antes se quem o recebeu é o responsável de hoje
+		 * (review da #189, `ENVIO_RESPONDIDO_NA_LINHA_MS`).
 		 */
 		envio: EnvioNaFilaDoGerente | null
 		/** Sem envio aguardando: o "Enviar" da A02 (o `EnviarLead` recusaria com `ENVIO_EM_ANDAMENTO`). */

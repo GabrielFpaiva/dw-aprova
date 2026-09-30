@@ -12,7 +12,7 @@ import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { dataHora, duracaoDesde } from '@/lib/hub/formatar'
 import { useAcao } from '@/lib/hub/useAcao'
-import { useAgora } from '@/lib/hub/useAgora'
+import { useAgoraDoServidor } from '@/lib/hub/useAgora'
 import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -29,7 +29,7 @@ interface LeadsLidos {
 		/** Nulo no lead da captura de que ele é responsável (task 63). */
 		clienteId: string | null
 		cliente: string
-		/** Nulo no lead da captura (task 63). */
+		/** Vazio no lead da captura (task 63; nulo na API até o review da #189). */
 		cpf: string | null
 		/** O WhatsApp do lead da captura (task 63); a API de antes não manda. */
 		telefone?: string | null
@@ -42,6 +42,8 @@ interface LeadsLidos {
 		origem: string | null
 		observacao: string | null
 	}[]
+	/** O relógio da leitura (review da #189): o prazo dos envios conta dele; a API de antes não manda. */
+	agora?: string | Date
 	/** Os envios do Gerente esperando o aceite (task 63); a API de antes não manda. */
 	enviados?: {
 		envioId: string
@@ -111,13 +113,15 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 	const resposta = useAcao(mensagemDaResposta)
 	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
 	const limparAviso = useCallback(() => setAviso(null), [])
-	/** O prazo de 5 minutos anda na tela: o envio que expira sai da lista sem esperar a releitura. */
-	const agora = useAgora(1_000)
-
 	const leitura = useLeitura<LeadsLidos>(
 		caminhoComFiltros('/hub/corretor/leads', { estado: aba === 'TODOS' ? null : aba }),
 		{ manterAoTrocar: true },
 	)
+	/**
+	 * O prazo de 5 minutos anda na tela: o envio que expira sai da lista sem esperar a releitura. Contado do
+	 * `agora` do servidor, e não do relógio do aparelho (review da #189).
+	 */
+	const agora = useAgoraDoServidor(leitura.estado === 'pronta' ? leitura.dados.agora : undefined, 1_000)
 	const navbar = {
 		ativa: 'leads' as const,
 		iniciais,
@@ -136,7 +140,7 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 			.map(l => ({
 				id: l.id,
 				nome: l.cliente,
-				cpf: l.cpf ?? '—',
+				cpf: l.cpf || '—',
 				whatsapp: l.telefone ? mascararTelefone(l.telefone) : null,
 				// Sem o Serasa no fluxo (task 58), a API não tem motivo a dar: travessão.
 				motivo: l.motivoDoBloqueio ?? '—',

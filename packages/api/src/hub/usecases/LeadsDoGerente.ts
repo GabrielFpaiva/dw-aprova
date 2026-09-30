@@ -58,6 +58,8 @@ export const LeadsDoGerenteOutputSchema = z.object({
 	),
 	/** Os corretores ativos, para a busca do "Enviar lead" (task 63). O CRECI entra com a task 64. */
 	paraEnviar: z.array(z.object({ id: z.string(), nome: z.string(), email: z.string() })),
+	/** O relógio desta leitura (review da #189): a tela conta o prazo do envio a partir dele, não do aparelho. */
+	agora: z.date(),
 })
 
 /**
@@ -83,11 +85,13 @@ export class LeadsDoGerente extends Handler<
 		super()
 	}
 
-	protected handle(input: this['input']): Promise<this['output']> {
-		return this.leituras.leadsDoGerente(this.relogio.agora(), {
+	protected async handle(input: this['input']): Promise<this['output']> {
+		const agora = this.relogio.agora()
+		const lidos = await this.leituras.leadsDoGerente(agora, {
 			estado: input.estado,
 			corretorId: input.corretor,
 			busca: input.busca,
 		})
+		return { ...lidos, agora }
 	}
 }

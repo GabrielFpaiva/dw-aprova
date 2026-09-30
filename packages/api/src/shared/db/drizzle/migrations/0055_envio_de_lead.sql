@@ -6,6 +6,7 @@
 ALTER TYPE "public"."tipo_notificacao" ADD VALUE IF NOT EXISTS 'LEAD_ENVIADO';--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "envio_de_lead" (
 	"id" uuid PRIMARY KEY NOT NULL,
+	"ordem" bigint NOT NULL GENERATED ALWAYS AS IDENTITY (sequence name "envio_de_lead_ordem_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
 	"lead_id" uuid NOT NULL,
 	"corretor_id" uuid NOT NULL,
 	"enviado_por" uuid NOT NULL,
@@ -18,6 +19,9 @@ CREATE TABLE IF NOT EXISTS "envio_de_lead" (
 );
 --> statement-breakpoint
 ALTER TABLE "envio_de_lead" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+-- A ordem de nascimento (review do Codex na #189): no banco de quem rodou a primeira versão desta migration a
+-- tabela já existe sem ela. Em produção a tabela nasce com a coluna, e isto não faz nada.
+ALTER TABLE "envio_de_lead" ADD COLUMN IF NOT EXISTS "ordem" bigint NOT NULL GENERATED ALWAYS AS IDENTITY (sequence name "envio_de_lead_ordem_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1);--> statement-breakpoint
 ALTER TABLE "lead" ADD COLUMN IF NOT EXISTS "responsavel_id" uuid;--> statement-breakpoint
 DO $$
 BEGIN
@@ -37,5 +41,37 @@ BEGIN
     ALTER TABLE "lead" ADD CONSTRAINT "lead_responsavel_so_na_captura" CHECK ("lead"."responsavel_id" is null or "lead"."cliente_id" is null);
   END IF;
 END $$;--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS "envio_de_lead_lead_idx" ON "envio_de_lead" USING btree ("lead_id","enviada_em");--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS "envio_de_lead_corretor_sem_resposta_idx" ON "envio_de_lead" USING btree ("corretor_id") WHERE "envio_de_lead"."aceita_em" is null and "envio_de_lead"."recusada_em" is null;
+-- O último envio do lead pela ordem de nascimento; os sem resposta do corretor com o prazo, que corta os
+-- expirados (que nunca ganham resposta) da busca da B02 (review do Codex na #189). Os dois índices da primeira
+-- versão desta migration saem de quem a rodou.
+DROP INDEX IF EXISTS "envio_de_lead_lead_idx";--> statement-breakpoint
+DROP INDEX IF EXISTS "envio_de_lead_corretor_sem_resposta_idx";--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "envio_de_lead_lead_ordem_idx" ON "envio_de_lead" USING btree ("lead_id","ordem");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "envio_de_lead_corretor_prazo_sem_resposta_idx" ON "envio_de_lead" USING btree ("corretor_id","expira_em") WHERE "envio_de_lead"."aceita_em" is null and "envio_de_lead"."recusada_em" is null;
+--> statement-breakpoint
+-- O responsável do lead da captura só em nome de corretor ativo (review da #189), como a carteira da 0038:
+-- a saída do corretor e o aceite de um envio podem correr juntos, e o `exigir_corretor_ativo` relê o
+-- usuário com `for share` no momento da gravação. Função própria porque a coluna é `responsavel_id`.
+CREATE OR REPLACE FUNCTION exigir_responsavel_ativo() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+	IF NOT EXISTS (
+		SELECT 1 FROM usuario
+		WHERE id = NEW.responsavel_id AND ativo AND papel = 'CORRETOR'
+		FOR SHARE
+	) THEN
+		RAISE EXCEPTION 'lead em nome de corretor inativo ou que não é corretor: %', NEW.responsavel_id
+			USING ERRCODE = 'check_violation';
+	END IF;
+	RETURN NEW;
+END
+$$;
+--> statement-breakpoint
+DROP TRIGGER IF EXISTS lead_responsavel_ativo_ins ON lead;--> statement-breakpoint
+CREATE TRIGGER lead_responsavel_ativo_ins BEFORE INSERT ON lead FOR EACH ROW
+	WHEN (NEW.responsavel_id IS NOT NULL) EXECUTE FUNCTION exigir_responsavel_ativo();--> statement-breakpoint
+DROP TRIGGER IF EXISTS lead_responsavel_ativo_upd ON lead;--> statement-breakpoint
+CREATE TRIGGER lead_responsavel_ativo_upd BEFORE UPDATE OF responsavel_id ON lead FOR EACH ROW
+	WHEN (NEW.responsavel_id IS NOT NULL AND NEW.responsavel_id IS DISTINCT FROM OLD.responsavel_id)
+	EXECUTE FUNCTION exigir_responsavel_ativo();

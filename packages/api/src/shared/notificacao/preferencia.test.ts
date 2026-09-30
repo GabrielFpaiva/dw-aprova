@@ -16,6 +16,14 @@ describe('decidirEmail', () => {
 		expect(decidirEmail('RETORNO_DA_CAIXA', preferencia)).toBe('AGUARDANDO_RESUMO')
 	})
 
+	/** Review da #189: o aviso de 5 minutos no resumo do dia seguinte não serve para nada. */
+	it('o lead enviado não entra no resumo: sai na hora, a menos que o tipo esteja desligado', () => {
+		const resumo = { tiposSemEmail: [] as const, frequencia: 'RESUMO_DIARIO' as const }
+		expect(decidirEmail('LEAD_ENVIADO', resumo)).toBe('PENDENTE')
+		const desligado = { tiposSemEmail: ['LEAD_ENVIADO'] as const, frequencia: 'RESUMO_DIARIO' as const }
+		expect(decidirEmail('LEAD_ENVIADO', desligado)).toBe('DESLIGADO')
+	})
+
 	it('o aviso da LGPD sai na hora, ignorando a preferência', () => {
 		const preferencia = { tiposSemEmail: ['AVISO_LGPD'] as const, frequencia: 'RESUMO_DIARIO' as const }
 		expect(decidirEmail('AVISO_LGPD', preferencia)).toBe('PENDENTE')
