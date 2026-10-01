@@ -24,6 +24,7 @@ import { DialogoDeAnaliseDeCredito } from '../../DialogoDeAnaliseDeCredito'
 import { DialogoDeAnotacao } from '../../DialogoDeAnotacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { etapaBancaria, rotuloNoCabecalho } from '../../etapas'
+import { HistoricoConectada } from '../../gerente/conectadas/AbasDeLeituraConectadas'
 import { NOME_DO_DOCUMENTO } from '../../gerente/conectadas/documentos'
 import { DialogoDeEnvio } from '../DialogoDeEnvio'
 import { type AbaDoProcesso, Processo } from '../Processo'
@@ -190,6 +191,7 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 				contagem={l.contagem}
 				abaAtiva={aba}
 				aoTrocarAba={setAba}
+				historico={aba === 'HISTORICO' ? <HistoricoConectada de="processos" id={id} /> : undefined}
 				etapas={comAnotacoes(
 					l.etapas.map(e => ({
 						passo: {

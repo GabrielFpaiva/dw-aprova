@@ -57,3 +57,27 @@ describe('hub · C02 sem botão bloqueado (task 55)', () => {
 		expect(painelDeAcoes(html)).toContain('Registrar conformidade')
 	})
 })
+
+/** Task 19: a aba Histórico voltou à C02, com a leitura dos eventos do processo. */
+describe('hub · C02 aba Histórico', () => {
+	it('a aba "Histórico" está entre as abas, sem contagem, e a tela abre nela quando a URL pede', () => {
+		const html = renderToStaticMarkup(<Processo {...(Padrao.args as Props)} abaAtiva="HISTORICO" />)
+		expect(html).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>\s*Histórico/)
+		expect(html).toContain('Nada registrado ainda.')
+	})
+
+	it('o conteúdo da aba é o que a conectada passa', () => {
+		const html = renderToStaticMarkup(
+			<Processo {...(Padrao.args as Props)} abaAtiva="HISTORICO" historico={<p>Eventos do processo</p>} />,
+		)
+		expect(html).toContain('Eventos do processo')
+		expect(html).not.toContain('Nada registrado ainda.')
+	})
+
+	it('nas outras abas o histórico não aparece', () => {
+		const html = renderToStaticMarkup(
+			<Processo {...(Padrao.args as Props)} historico={<p>Eventos do processo</p>} />,
+		)
+		expect(html).not.toContain('Eventos do processo')
+	})
+})

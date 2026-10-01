@@ -1,6 +1,9 @@
 'use client'
 
 import {
+	ALVO_DO_HISTORICO,
+	type AlvoDoHistorico,
+	caminhoDoHistorico,
 	eventoNaAba,
 	type HistoricoLido,
 	type InteresseLido,
@@ -42,17 +45,14 @@ export function VisitasConectada({ de, id }: { de: 'clientes' | 'negociacoes'; i
 	)
 }
 
-export function HistoricoConectada({ de, id }: { de: 'clientes' | 'negociacoes'; id: string }) {
-	const leitura = useLeitura<HistoricoLido>(`/hub/admin/${de}/${id}/historico`)
+export function HistoricoConectada({ de, id }: { de: AlvoDoHistorico; id: string }) {
+	const alvo = ALVO_DO_HISTORICO[de]
+	const leitura = useLeitura<HistoricoLido>(caminhoDoHistorico(de, id))
 	if (leitura.estado !== 'pronta')
 		return <EstadoNaAba erro={leitura.estado === 'erro' ? leitura.erro : undefined} />
 	return (
 		<AbaHistorico
-			subtitulo={
-				de === 'clientes'
-					? 'Tudo o que foi feito com este cliente, do mais recente'
-					: 'Tudo o que foi feito nesta negociação, do mais recente'
-			}
+			subtitulo={alvo.subtitulo}
 			total={leitura.dados.total}
 			eventos={leitura.dados.eventos.map(eventoNaAba)}
 		/>
