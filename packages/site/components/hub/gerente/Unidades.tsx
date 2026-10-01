@@ -6,7 +6,7 @@ import { Botao } from '../Botao'
 import { Busca } from '../Busca'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
 import { LinkDeAcao } from '../LinkDeAcao'
-import { AREAS_DO_CORRETOR } from '../Navbar'
+import { AREAS_DO_CORRETOR, AREAS_DO_GERENTE } from '../Navbar'
 import { Painel } from '../Painel'
 import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
@@ -80,6 +80,7 @@ export function Unidades(props: UnidadesProps) {
 				...(props.consulta
 					? { areas: AREAS_DO_CORRETOR }
 					: {
+							areas: AREAS_DO_GERENTE,
 							acao: props.aoNovaUnidade
 								? { rotulo: 'Nova unidade', icone: Plus, aoClicar: props.aoNovaUnidade }
 								: { rotulo: 'Nova unidade', icone: Plus, desabilitado: true },
