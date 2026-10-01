@@ -4,6 +4,7 @@ import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
 import { LinhaComAcao } from '../LinhaComAcao'
+import { AREAS_DO_GERENTE } from '../Navbar'
 import { Painel } from '../Painel'
 import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
@@ -82,6 +83,7 @@ export function Imoveis(props: ImoveisProps) {
 		<TelaHub
 			navbar={{
 				ativa: 'imoveis',
+				areas: AREAS_DO_GERENTE,
 				iniciais: props.iniciais,
 				acao: props.aoNovoEmpreendimento
 					? { rotulo: 'Novo empreendimento', icone: Building2, aoClicar: props.aoNovoEmpreendimento }
