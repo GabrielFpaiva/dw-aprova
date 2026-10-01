@@ -327,6 +327,20 @@ foram para `Concluídos` com um comentário dizendo onde.
 | [Infra · Supabase local lento (Realtime)](https://app.clickup.com/t/86e3cn6we) | PR #59 |
 | [Pen · Limpeza da fase 3 do Hub sem admin](https://app.clickup.com/t/86e3eeqt7) | PR #87 |
 
+## Fixes — 01/10/2026
+
+| # | Área | Tarefa | ClickUp |
+|---|---|---|---|
+| 77 | Hub · Convite de equipe | Dono fornece email, sistema gera link copiável, envia por email, convidado se cadastra | [86e3hqawj](https://app.clickup.com/t/86e3hqawj) |
+| 78 | Hub · Tela de financiamentos | Bloqueada para Dono, visível para Gerente na visualização de imóveis | [86e3hqawj](https://app.clickup.com/t/86e3hqawj) |
+| 79 | Hub · Tela de leads (layout) | Compactar, remover CPF, triagem perto do nome, leads sem triagem destacados | [86e3hqawj](https://app.clickup.com/t/86e3hqawj) |
+| 80 | Hub · Tela de leads (ações) | Botões em coluna, Enviar mais preciso/visível, Triar/Delegar mais visíveis | [86e3hqawj](https://app.clickup.com/t/86e3hqawj) |
+| 81 | Hub · Tela de leads (seleção) | Checkbox nas linhas, botões Delegar/Enviar lado esquerdo da search bar (bulk), Delegar some após triagem | [86e3hqawj](https://app.clickup.com/t/86e3hqawj) |
+| 82 | Hub · Tela de leads (filtros) | Remover filtro de Corretores | [86e3hqawj](https://app.clickup.com/t/86e3hqawj) |
+| 83 | API/Hub · Permissões | Gerente pode adicionar documentos | [86e3hqawj](https://app.clickup.com/t/86e3hqawj) |
+
+Task de rastreamento: [Fixes: Alterações de UX/funcionalidade (8 itens)](https://app.clickup.com/t/86e3hqawj) no Backlog.
+
 ## Descrições que envelheceram
 
 As tasks 01, 04, 05, 20 e 24 foram escritas em 23/09, antes do Hub sem admin. Os caminhos
