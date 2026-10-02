@@ -54,12 +54,12 @@ export function isPapel(valor: unknown): valor is Papel {
 }
 
 /**
- * Os nomes antigos do Gerente: `ADMIN_GERAL` (até a 0036) e `DONO` (até a 0048, task 59). Um token
- * emitido antes da migration guarda o nome antigo até a sessão renovar, e a linha de `usuario` o
- * guarda entre o deploy da API e a migration, que vai à mão depois. `ADMIN_IMOVEIS` não entra: a
- * 0036 não deixou nenhum ativo.
+ * O nome antigo do Gerente: `DONO` (até a 0048, task 59). Um token emitido antes da migration guarda
+ * o nome antigo até a sessão renovar, e a linha de `usuario` o guarda entre o deploy da API e a
+ * migration, que vai à mão depois. `ADMIN_GERAL` (até a 0036) saiu uma semana depois do deploy da
+ * fase 2 (25/09): toda sessão daquela época já renovou, e a 0036 trocou o papel no banco e no Auth.
  */
-const NOMES_ANTIGOS: Readonly<Record<string, Papel>> = { DONO: Papel.GERENTE, ADMIN_GERAL: Papel.GERENTE }
+const NOMES_ANTIGOS: Readonly<Record<string, Papel>> = { DONO: Papel.GERENTE }
 
 /**
  * Como o Gerente pode estar gravado no banco: `GERENTE`, ou `DONO` entre o deploy da API da task 59

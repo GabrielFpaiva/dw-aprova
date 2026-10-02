@@ -166,10 +166,14 @@ describe('verifyToken', () => {
 		expect((error as Error).message).toContain('AUTH_JWT_SECRET')
 	})
 
-	/** Hub sem admin, fase 2: token emitido antes da migration ainda diz ADMIN_GERAL. */
-	it('aceita o ADMIN_GERAL de um token antigo como Gerente', async () => {
+	/**
+	 * Hub sem admin: a tolerância ao `ADMIN_GERAL` de antes da 0036 saiu uma semana depois do deploy
+	 * da fase 2. Toda sessão daquela época já renovou com o papel novo.
+	 */
+	it('recusa o ADMIN_GERAL de um token antigo', async () => {
 		const token = await assinar({ sub: ID, email: 'gerente@dw.com', app_metadata: { papel: 'ADMIN_GERAL' } })
-		expect((await verifyToken(token)).papel).toBe(Papel.GERENTE)
+		const { error } = await tryCatchAsync(() => verifyToken(token))
+		expect(codigo(error)).toBe('NAO_AUTENTICADO')
 	})
 
 	it('recusa ADMIN_IMOVEIS, que não vira Gerente', async () => {

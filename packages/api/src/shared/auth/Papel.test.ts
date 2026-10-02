@@ -6,10 +6,14 @@ describe('papel vigente', () => {
 		for (const papel of Object.values(Papel)) expect(papelVigente(papel)).toBe(papel)
 	})
 
-	/** Task 59: `DONO` (antes da 0048) e `ADMIN_GERAL` (antes da 0036) são o Gerente de hoje. */
-	it('DONO e ADMIN_GERAL viram GERENTE', () => {
+	/** Task 59: `DONO` (antes da 0048) é o Gerente de hoje. */
+	it('DONO vira GERENTE', () => {
 		expect(papelVigente('DONO')).toBe(Papel.GERENTE)
-		expect(papelVigente('ADMIN_GERAL')).toBe(Papel.GERENTE)
+	})
+
+	/** A tolerância ao `ADMIN_GERAL` (antes da 0036) saiu uma semana depois do deploy da fase 2. */
+	it('ADMIN_GERAL não é mais papel', () => {
+		expect(papelVigente('ADMIN_GERAL')).toBeNull()
 	})
 
 	it('o que não é papel continua não sendo', () => {
