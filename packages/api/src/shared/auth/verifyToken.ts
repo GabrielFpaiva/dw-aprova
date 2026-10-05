@@ -75,9 +75,9 @@ export async function verifyToken(token: string): Promise<AuthenticatedUser> {
 	const metadata = payload.app_metadata
 	const bruto = payload.papel ?? (isRecord(metadata) ? metadata.papel : undefined)
 	/**
-	 * Tolerância das trocas de nome (spec hub-sem-admin e task 59): o token emitido antes da 0036
-	 * ainda diz `ADMIN_GERAL`, e o de antes da 0048 diz `DONO`, até a sessão renovar. O papel que vale
-	 * é o do banco (`Authentication.ts`); aqui só não pode ser recusado como desconhecido.
+	 * Tolerância da troca de nome (task 59): o token emitido antes da 0048 ainda diz `DONO` até a
+	 * sessão renovar. O papel que vale é o do banco (`Authentication.ts`); aqui só não pode ser
+	 * recusado como desconhecido. O `ADMIN_GERAL` de antes da 0036 não é mais aceito.
 	 */
 	const papel = papelVigente(bruto)
 	if (!papel) throw naoAutenticado('token sem papel conhecido')
