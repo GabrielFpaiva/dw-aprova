@@ -374,6 +374,28 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 							) : (
 								<NomeDoLead key="nome" lead={lead} />
 							),
+							...(mostrarCheckboxes
+								? [
+									<button
+										key="checkbox"
+										onClick={() => aoToggleCheckbox(lead.id)}
+										style={{
+											background: 'none',
+											border: 'none',
+											cursor: 'pointer',
+											padding: 0,
+											display: 'flex',
+											alignItems: 'center',
+										}}
+									>
+										{leadsEscolhidos.has(lead.id) ? (
+											<CheckSquare2 size={18} />
+										) : (
+											<Square size={18} />
+										)}
+									</button>,
+								]
+								: []),
 							<CelulaDaTriagem key="triagem" lead={lead} acoes={props.triagem} />,
 							lead.envioSelo || lead.envio ? (
 								<span key="corretor" className="dwhub-celula-em-duas-linhas">
