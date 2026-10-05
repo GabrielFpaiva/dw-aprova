@@ -9,7 +9,7 @@ export default function FinanciamentosPage() {
 	return (
 		// a aba e a busca moram na URL (`useSearchParams`)
 		<Suspense fallback={null}>
-			<ExigePapel papeis={['CORRESPONDENTE']} pagina="Financiamentos">
+			<ExigePapel papeis={['GERENTE', 'CORRESPONDENTE']} pagina="Financiamentos">
 				{iniciais => <FinanciamentosConectada iniciais={iniciais} />}
 			</ExigePapel>
 		</Suspense>
