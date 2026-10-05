@@ -2,6 +2,7 @@
 import { ClienteRepository } from '@cliente/repositories'
 import { SituacaoDocumento } from '@documento/enums'
 import type { ApplicationErrors } from '@documento/errors'
+import { alcancaParaAnexar } from '@documento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { AcessoDocumentoRepository, DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -54,7 +55,7 @@ export class ConfirmarAnexo extends Handler<
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const usuario = ctx.usuario as AuthenticatedUser
 
-		const { documento, motivo } = await carregarNoAlcance(
+		const { documento, contexto } = await carregarNoAlcance(
 			this.documentos,
 			this.negociacoes,
 			this.clientes,
@@ -63,12 +64,12 @@ export class ConfirmarAnexo extends Handler<
 			usuario,
 		)
 
-		if (!motivo.alcanca || documento.negociacaoId === null)
+		if (!alcancaParaAnexar(usuario, contexto) || documento.negociacaoId === null)
 			throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENCONTRADO', { id: input.id })
 		await verificarArquivoEnviado(this.storage, documento)
 
 		return this.withTransaction(ctx, async transaction => {
-			const { documento: atual, motivo: acessoAtual } = await carregarNoAlcance(
+			const { documento: atual, contexto: contextoAtual } = await carregarNoAlcance(
 				this.documentos,
 				this.negociacoes,
 				this.clientes,
@@ -78,7 +79,7 @@ export class ConfirmarAnexo extends Handler<
 				transaction,
 				true,
 			)
-			if (!acessoAtual.alcanca)
+			if (!alcancaParaAnexar(usuario, contextoAtual))
 				throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENCONTRADO', { id: input.id })
 
 			atual.confirmarEnvio()

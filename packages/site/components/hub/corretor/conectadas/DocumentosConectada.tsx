@@ -166,13 +166,15 @@ const ACAO: Record<SituacaoNaChecklist, string> = {
 }
 
 /**
- * A linha na visão do Gerente: a mesma situação, e a única ação é abrir o documento que existe e que o
- * envio concluiu (`GET /documentos/:id/arquivo` aceita o Gerente). O que existe de outra negociação ele
- * também abre: o acesso dele não depende da negociação.
+ * A linha na visão do Gerente: a mesma situação; abre o documento que existe e que o envio concluiu
+ * (`GET /documentos/:id/arquivo` aceita o Gerente), e anexa o que falta, só com negociação viva, que é
+ * onde a API deixa o Gerente anexar (alterações de 01/10). Pedir acesso e a renda seguem do corretor.
  */
-function linhaDoGerente(item: ItemLido, indice: number, ativa: string | null): DocumentoNaChecklist {
+export function linhaDoGerente(item: ItemLido, indice: number, ativa: string | null): DocumentoNaChecklist {
 	const d = item.documento
 	const deOutra = ativa && d && naoValeParaAtiva(d, ativa)
+	const situacao = deOutra ? 'PENDENTE' : situacaoDaLinha(item)
+	const falta = deOutra || situacao === 'PENDENTE' || situacao === 'CORRIGIR'
 	return {
 		chave: chaveDaLinha(item, indice),
 		tipo: item.tipo,
@@ -182,8 +184,13 @@ function linhaDoGerente(item: ItemLido, indice: number, ativa: string | null): D
 			: d.situacao === 'ENVIANDO'
 				? 'O envio anterior não terminou'
 				: 'O que existe é de outra negociação',
-		situacao: deOutra ? 'PENDENTE' : situacaoDaLinha(item),
-		acao: d && d.situacao !== 'ENVIANDO' && item.acesso?.alcanca ? 'Abrir' : undefined,
+		situacao,
+		acao:
+			falta && ativa
+				? 'Anexar'
+				: d && d.situacao !== 'ENVIANDO' && item.acesso?.alcanca
+					? 'Abrir'
+					: undefined,
 	}
 }
 
@@ -203,7 +210,7 @@ export function DocumentosConectada({
 	clienteId: string
 	/** Dentro da aba Documentos do cliente (B16): sem moldura de página. */
 	embutido?: boolean
-	/** O Gerente vê, não opera (decisão 11): só abrir o documento. */
+	/** O Gerente: abre e anexa (alterações de 01/10), sem pedir acesso nem declarar a renda. */
 	somenteLeitura?: boolean
 	/** Avisa a tela do cliente que um documento entrou, para ela reler o próximo passo. */
 	aoMudar?: () => void
@@ -398,7 +405,7 @@ export function DocumentosConectada({
 			setAberto({ id: item.documento.id, tipo: item.tipo, nomeArquivo: item.documento.nomeArquivo })
 			return
 		}
-		if (somenteLeitura) return
+		if (somenteLeitura && acao !== 'Anexar') return
 		if (acao === 'Pedir acesso ao Gerente') {
 			const alvo = item?.documento?.negociacaoId ?? negociacaoId
 			if (!alvo) return

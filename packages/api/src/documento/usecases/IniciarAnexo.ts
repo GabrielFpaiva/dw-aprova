@@ -3,7 +3,7 @@ import { ClienteRepository } from '@cliente/repositories'
 import { Documento } from '@documento/entities'
 import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
 import type { ApplicationErrors } from '@documento/errors'
-import { aceitaAnexo, alcanca, type ContextoDoDocumento } from '@documento/objects'
+import { aceitaAnexo, alcancaParaAnexar, type ContextoDoDocumento } from '@documento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -107,7 +107,8 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 			 * negociação encerrada com o prazo de acesso vencido não deveria ganhar anexo novo. Falhar
 			 * fechado é a escolha certa neste caminho.
 			 */
-			if (!alcanca(usuario, contexto).alcanca) {
+			// o Gerente lê toda negociação, mas só anexa na viva (review da #201)
+			if (!alcancaParaAnexar(usuario, contexto)) {
 				throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENCONTRADO', {
 					negociacaoId: input.negociacaoId,
 				})

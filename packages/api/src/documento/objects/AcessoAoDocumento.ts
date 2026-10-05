@@ -58,6 +58,20 @@ const NAO = (porque: Extract<MotivoDeAcesso, { alcanca: false }>['porque']): Mot
 })
 
 /**
+ * Quem pode anexar à negociação. Anexar é escrita: o Gerente lê todo cliente (decisão 11), mas só anexa em
+ * negociação viva. A encerrada é a que tem `acessoDoCorretorAte`: a `Negociacao` grava os dois juntos e
+ * recusa um sem o outro. Os outros papéis anexam onde alcançam, com o prazo do corretor inclusive.
+ */
+export function alcancaParaAnexar(
+	usuario: AuthenticatedUser,
+	contexto: ContextoDoDocumento,
+	agora: Date = new Date(),
+): boolean {
+	if (usuario.papel === Papel.GERENTE) return contexto.acessoDoCorretorAte === null
+	return alcanca(usuario, contexto, agora).alcanca
+}
+
+/**
  * Quem ainda pode ver este documento, e por quê.
  *
  * Devolve o motivo em vez de um booleano porque a tela B09 precisa da diferença: *"acesso
