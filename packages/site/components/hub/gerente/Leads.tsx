@@ -271,6 +271,70 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 					})),
 				]}
 			>
+				<div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+					{leadsEscolhidos.size > 0 && (
+						<>
+							<button
+								onClick={aoSelecionarTodos}
+								style={{
+									padding: '8px 12px',
+									backgroundColor: '#f5f5f5',
+									border: '1px solid #ddd',
+									borderRadius: '4px',
+									cursor: 'pointer',
+									fontSize: '14px',
+								}}
+							>
+								{leadsEscolhidos.size === props.leads.length ? 'Desselecionar' : 'Selecionar'} tudo ({leadsEscolhidos.size})
+							</button>
+							<button
+								onClick={() => {
+									/* TODO: Delegar leads */
+								}}
+								style={{
+									padding: '8px 12px',
+									backgroundColor: '#007bff',
+									color: 'white',
+									border: 'none',
+									borderRadius: '4px',
+									cursor: 'pointer',
+									fontSize: '14px',
+								}}
+							>
+								Delegar
+							</button>
+							<button
+								onClick={() => {
+									/* TODO: Enviar leads */
+								}}
+								style={{
+									padding: '8px 12px',
+									backgroundColor: '#28a745',
+									color: 'white',
+									border: 'none',
+									borderRadius: '4px',
+									cursor: 'pointer',
+									fontSize: '14px',
+								}}
+							>
+								Enviar
+							</button>
+						</>
+					)}
+					<button
+						onClick={() => setMostrarCheckboxes(!mostrarCheckboxes)}
+						style={{
+							padding: '8px 12px',
+							backgroundColor: mostrarCheckboxes ? '#e9ecef' : '#f5f5f5',
+							border: '1px solid #ddd',
+							borderRadius: '4px',
+							cursor: 'pointer',
+							fontSize: '14px',
+						}}
+					>
+						{mostrarCheckboxes ? 'Desativar seleção' : 'Ativar seleção'}
+					</button>
+				</div>
 				<Busca
 					placeholder="Buscar por nome ou CPF"
 					largura={300}
@@ -287,6 +351,7 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 				<Tabela
 					vazio={props.vazio}
 					colunas={[
+						...(mostrarCheckboxes ? [{ rotulo: '', largura: 40 }] : []),
 						{ rotulo: 'LEAD', destaque: true },
 												{ rotulo: 'TRIAGEM', largura: 230 },
 						{ rotulo: 'CORRETOR', largura: 150 },
