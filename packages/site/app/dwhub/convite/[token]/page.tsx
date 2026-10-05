@@ -8,6 +8,7 @@ import { type AuthErrors, confirmarEnrollMfa, EXIGIR_2FA, entrar, iniciarEnrollM
 import { AuthLayout } from '../../components/AuthLayout'
 import { aceitarConvite, type CodigoErroAceitarConvite } from './aceitar-convite'
 import './convite.css'
+import { mesmoEmail } from './mesmoEmail'
 
 /**
  * Tela 04 · Convite — criar senha e ativar 2FA com QR.
@@ -141,7 +142,7 @@ export default function ConvitePage({ params }: PageProps) {
 		setErroSenha(null)
 		setSemSessaoAposCriar(false)
 
-		if (email && (emailConfirm !== email || emailConfirmAgain !== email)) {
+		if (email && (!mesmoEmail(emailConfirm, email) || !mesmoEmail(emailConfirmAgain, email))) {
 			setErroSenha('Os e-mails digitados não conferem. Confira o e-mail recebido no convite.')
 			return
 		}
