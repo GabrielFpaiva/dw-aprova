@@ -210,11 +210,8 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 								aoEscolher={props.filtros.aoFiltrarCredito}
 							/>
 						) : null}
-						<SeletorDeCorretor {...props} />
 					</div>
-				) : (
-					<SeletorDeCorretor {...props} />
-				)}
+				) : null}
 			</Cabecalho>
 			<div className="dwhub-indicadores">
 				<Indicador
@@ -265,8 +262,7 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 					vazio={props.vazio}
 					colunas={[
 						{ rotulo: 'LEAD', destaque: true },
-						{ rotulo: 'CPF', largura: 150 },
-						{ rotulo: 'TRIAGEM', largura: 230 },
+												{ rotulo: 'TRIAGEM', largura: 230 },
 						{ rotulo: 'CORRETOR', largura: 150 },
 						{ rotulo: 'ESPERA', largura: 90, alinhar: 'right' },
 						{ rotulo: 'STATUS', largura: 170 },
@@ -287,7 +283,6 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 							) : (
 								<NomeDoLead key="nome" lead={lead} />
 							),
-							lead.cpf,
 							<CelulaDaTriagem key="triagem" lead={lead} acoes={props.triagem} />,
 							lead.envioSelo || lead.envio ? (
 								<span key="corretor" className="dwhub-celula-em-duas-linhas">
