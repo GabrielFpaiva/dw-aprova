@@ -1,1 +1,0 @@
-{"nodes": [{"id": "$graphify-root$_packages_api_src_shared_db_drizzle_migrations_0021_cron_lembretes_de_visita_sql", "label": "0021_cron_lembretes_de_visita.sql", "file_type": "code", "source_file": "packages/api/src/shared/db/drizzle/migrations/0021_cron_lembretes_de_visita.sql", "source_location": null}], "edges": []}

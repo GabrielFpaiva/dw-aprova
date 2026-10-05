@@ -1,1 +1,0 @@
-{"nodes": [{"id": "$graphify-root$_packages_api_src_shared_db_drizzle_migrations_0003_tie_usuario_to_auth_users_sql", "label": "0003_tie_usuario_to_auth_users.sql", "file_type": "code", "source_file": "packages/api/src/shared/db/drizzle/migrations/0003_tie_usuario_to_auth_users.sql", "source_location": null}], "edges": []}

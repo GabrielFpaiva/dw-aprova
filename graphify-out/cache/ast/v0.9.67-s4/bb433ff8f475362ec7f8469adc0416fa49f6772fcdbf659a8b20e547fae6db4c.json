@@ -1,1 +1,0 @@
-{"nodes": [{"id": "$graphify-root$_packages_api_src_shared_db_drizzle_migrations_0033_processo_atribuido_sql", "label": "0033_processo_atribuido.sql", "file_type": "code", "source_file": "packages/api/src/shared/db/drizzle/migrations/0033_processo_atribuido.sql", "source_location": null}], "edges": []}
