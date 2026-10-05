@@ -98,28 +98,21 @@ interface ConsultaDaUrl {
 	get(chave: string): string | null
 }
 
-/**
- * A regra do `z.uuid()` da API (versão 1–8, variante 8–b, e o nulo e o máximo): um id fora dela iria
- * à API, que recusa (400), e a tela ficaria no erro em vez de na fila sem filtro. `leadsDoGerente.test.ts`
- * compara com a regex do zod instalado na API.
- */
-const UUID =
-	/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/
 /** O que a API aceita na busca (`busca: z.string().trim().max(100)`); mais que isso ela recusa. */
 const MAXIMO_DA_BUSCA = 100
 
 /**
- * Estado fora da fila e corretor que não é uuid ficam de fora: a API recusaria (400). Triagem e atribuição
- * que a tela não conhece também (a API as ignora; aqui o seletor não teria o que mostrar).
+ * Estado fora da fila fica de fora: a API recusaria (400). Triagem e atribuição que a tela não conhece também
+ * (a API as ignora; aqui o seletor não teria o que mostrar). O corretor não é lido: o seletor dele saiu da
+ * A02, e o `?corretor=` de um link antigo prenderia a fila sem controle para soltar.
  */
 export function lerFiltrosDosLeads(consulta: ConsultaDaUrl): FiltrosDosLeads {
 	const estado = consulta.get('estado')
-	const corretor = consulta.get('corretor')
 	return {
 		estado: (ESTADOS_DA_FILA_DO_GERENTE as readonly string[]).includes(estado ?? '')
 			? (estado as EstadoNaFilaDoGerente)
 			: null,
-		corretor: corretor && UUID.test(corretor) ? corretor : null,
+		corretor: null,
 		busca: consulta.get('busca')?.trim() ?? '',
 		triagem: umaDas(TRIAGENS_DA_FILA, consulta.get('triagem')),
 		atribuicao: umaDas(ATRIBUICOES_DA_FILA, consulta.get('atribuicao')),
