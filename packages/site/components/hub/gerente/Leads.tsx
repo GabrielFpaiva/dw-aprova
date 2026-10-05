@@ -1,16 +1,20 @@
 import {
 	AlarmClock,
+	Check,
+	CheckSquare2,
 	ClipboardCheck,
 	Landmark,
 	Megaphone,
 	PhoneCall,
 	Send,
+	Square,
 	UserRoundCheck,
 	Users,
 	UsersRound,
 } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import Link from 'next/link'
+import { useState } from 'react'
 import type { EstadoNaFilaDoGerente } from '@/lib/hub/leadsDoGerente'
 import { Abas } from '../Abas'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
@@ -168,7 +172,29 @@ export interface LeadsParaRecuperarProps {
  */
 export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 	const { contagem } = props
+	const [leadsEscolhidos, setLeadsEscolhidos] = useState<Set<string>>(new Set())
+	const [mostrarCheckboxes, setMostrarCheckboxes] = useState(false)
 	const comAcoes = props.leads.some(lead => lead.acaoDeEnvio || lead.acaoDeVinculo)
+
+	function aoToggleCheckbox(id: string) {
+		setLeadsEscolhidos(atual => {
+			const nova = new Set(atual)
+			if (nova.has(id)) {
+				nova.delete(id)
+			} else {
+				nova.add(id)
+			}
+			return nova
+		})
+	}
+
+	function aoSelecionarTodos() {
+		if (leadsEscolhidos.size === props.leads.length) {
+			setLeadsEscolhidos(new Set())
+		} else {
+			setLeadsEscolhidos(new Set(props.leads.map(l => l.id)))
+		}
+	}
 	return (
 		<TelaHub navbar={{ ...NAVBAR_DO_GERENTE, ativa: 'leads', iniciais: props.iniciais }}>
 			<Cabecalho
