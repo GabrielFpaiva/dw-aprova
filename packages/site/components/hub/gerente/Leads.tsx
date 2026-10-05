@@ -1,15 +1,12 @@
 import {
 	AlarmClock,
-	Check,
-	CheckSquare2,
 	ClipboardCheck,
 	Landmark,
+	ListChecks,
 	Megaphone,
 	PhoneCall,
 	Send,
-	Square,
 	UserRoundCheck,
-	Users,
 	UsersRound,
 } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
@@ -17,6 +14,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import type { EstadoNaFilaDoGerente } from '@/lib/hub/leadsDoGerente'
 import { Abas } from '../Abas'
+import { Botao } from '../Botao'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
@@ -161,6 +159,25 @@ export interface LeadsParaRecuperarProps {
 	triagem?: AcoesDaTriagem
 	/** Task 72: filtrar pela triagem e pela atribuição. */
 	filtros?: FiltrosDaFila
+	/** Recebem os leads marcados que aceitam a ação; sem os dois, a tabela não tem seleção. */
+	aoDelegarEmLote?: (ids: string[]) => void
+	aoEnviarEmLote?: (ids: string[]) => void
+}
+
+/**
+ * Quem vai em cada lote: só o marcado que ainda está na lista (o que saiu do recorte não vai), e só o que a
+ * linha também deixaria — "Delegar" sem delegação viva e com a triagem ligada, "Enviar" com a ação na linha.
+ */
+export function leadsDoLote(
+	leads: readonly LeadNaFilaDoGerente[],
+	marcados: ReadonlySet<string>,
+	comTriagem: boolean,
+): { paraDelegar: LeadNaFilaDoGerente[]; paraEnviar: LeadNaFilaDoGerente[] } {
+	const naLista = leads.filter(lead => marcados.has(lead.id))
+	return {
+		paraDelegar: comTriagem ? naLista.filter(lead => !lead.delegadaA) : [],
+		paraEnviar: naLista.filter(lead => lead.acaoDeEnvio),
+	}
 }
 
 /**
@@ -172,28 +189,32 @@ export interface LeadsParaRecuperarProps {
  */
 export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 	const { contagem } = props
-	const [leadsEscolhidos, setLeadsEscolhidos] = useState<Set<string>>(new Set())
-	const [mostrarCheckboxes, setMostrarCheckboxes] = useState(false)
 	const comAcoes = props.leads.some(lead => lead.acaoDeEnvio || lead.acaoDeVinculo)
+	const comLote = !!(props.aoDelegarEmLote || props.aoEnviarEmLote)
+	const [selecionando, setSelecionando] = useState(false)
+	const [marcados, setMarcados] = useState<ReadonlySet<string>>(new Set())
+	const { paraDelegar, paraEnviar } = leadsDoLote(props.leads, marcados, !!props.triagem)
+	const comCaixa = comLote && selecionando
 
-	function aoToggleCheckbox(id: string) {
-		setLeadsEscolhidos(atual => {
-			const nova = new Set(atual)
-			if (nova.has(id)) {
-				nova.delete(id)
-			} else {
-				nova.add(id)
-			}
-			return nova
+	function marcar(id: string) {
+		setMarcados(atual => {
+			const novo = new Set(atual)
+			if (novo.has(id)) novo.delete(id)
+			else novo.add(id)
+			return novo
 		})
 	}
 
-	function aoSelecionarTodos() {
-		if (leadsEscolhidos.size === props.leads.length) {
-			setLeadsEscolhidos(new Set())
-		} else {
-			setLeadsEscolhidos(new Set(props.leads.map(l => l.id)))
-		}
+	function sairDaSelecao() {
+		setSelecionando(false)
+		setMarcados(new Set())
+	}
+
+	/** O lote vai para o diálogo da tela conectada; a seleção acaba aqui. */
+	function emLote(acao: ((ids: string[]) => void) | undefined, leads: LeadNaFilaDoGerente[]) {
+		if (!acao || leads.length === 0) return
+		acao(leads.map(lead => lead.id))
+		sairDaSelecao()
 	}
 	return (
 		<TelaHub navbar={{ ...NAVBAR_DO_GERENTE, ativa: 'leads', iniciais: props.iniciais }}>
@@ -271,70 +292,43 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 					})),
 				]}
 			>
-				<div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-					{leadsEscolhidos.size > 0 && (
-						<>
-							<button
-								onClick={aoSelecionarTodos}
-								style={{
-									padding: '8px 12px',
-									backgroundColor: '#f5f5f5',
-									border: '1px solid #ddd',
-									borderRadius: '4px',
-									cursor: 'pointer',
-									fontSize: '14px',
-								}}
-							>
-								{leadsEscolhidos.size === props.leads.length ? 'Desselecionar' : 'Selecionar'} tudo ({leadsEscolhidos.size})
-							</button>
-							<button
-								onClick={() => {
-									/* TODO: Delegar leads */
-								}}
-								style={{
-									padding: '8px 12px',
-									backgroundColor: '#007bff',
-									color: 'white',
-									border: 'none',
-									borderRadius: '4px',
-									cursor: 'pointer',
-									fontSize: '14px',
-								}}
-							>
-								Delegar
-							</button>
-							<button
-								onClick={() => {
-									/* TODO: Enviar leads */
-								}}
-								style={{
-									padding: '8px 12px',
-									backgroundColor: '#28a745',
-									color: 'white',
-									border: 'none',
-									borderRadius: '4px',
-									cursor: 'pointer',
-									fontSize: '14px',
-								}}
-							>
-								Enviar
-							</button>
-						</>
-					)}
-					<button
-						onClick={() => setMostrarCheckboxes(!mostrarCheckboxes)}
-						style={{
-							padding: '8px 12px',
-							backgroundColor: mostrarCheckboxes ? '#e9ecef' : '#f5f5f5',
-							border: '1px solid #ddd',
-							borderRadius: '4px',
-							cursor: 'pointer',
-							fontSize: '14px',
-						}}
-					>
-						{mostrarCheckboxes ? 'Desativar seleção' : 'Ativar seleção'}
-					</button>
-				</div>
+				{comLote ? (
+					<div className="dwhub-filtros" data-slot="acoes-em-lote">
+						{selecionando ? (
+							<>
+								{props.aoDelegarEmLote && props.triagem ? (
+									<Botao
+										variante="secundario"
+										icone={UserRoundCheck}
+										desabilitado={paraDelegar.length === 0}
+										dica={paraDelegar.length === 0 ? 'Marque leads ainda não delegados' : undefined}
+										aoClicar={() => emLote(props.aoDelegarEmLote, paraDelegar)}
+									>
+										{`Delegar (${paraDelegar.length})`}
+									</Botao>
+								) : null}
+								{props.aoEnviarEmLote ? (
+									<Botao
+										variante="primario"
+										icone={Send}
+										desabilitado={paraEnviar.length === 0}
+										dica={paraEnviar.length === 0 ? 'Marque leads que podem ser enviados' : undefined}
+										aoClicar={() => emLote(props.aoEnviarEmLote, paraEnviar)}
+									>
+										{`Enviar para corretor (${paraEnviar.length})`}
+									</Botao>
+								) : null}
+								<Botao variante="secundario" aoClicar={sairDaSelecao}>
+									Cancelar
+								</Botao>
+							</>
+						) : (
+							<Botao variante="secundario" icone={ListChecks} aoClicar={() => setSelecionando(true)}>
+								Selecionar
+							</Botao>
+						)}
+					</div>
+				) : null}
 				<Busca
 					placeholder="Buscar por nome ou CPF"
 					largura={300}
@@ -351,9 +345,9 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 				<Tabela
 					vazio={props.vazio}
 					colunas={[
-						...(mostrarCheckboxes ? [{ rotulo: '', largura: 40 }] : []),
+						...(comCaixa ? [{ rotulo: '', largura: 40 }] : []),
 						{ rotulo: 'LEAD', destaque: true },
-												{ rotulo: 'TRIAGEM', largura: 230 },
+						{ rotulo: 'TRIAGEM', largura: 230 },
 						{ rotulo: 'CORRETOR', largura: 150 },
 						{ rotulo: 'ESPERA', largura: 90, alinhar: 'right' },
 						{ rotulo: 'STATUS', largura: 170 },
@@ -363,6 +357,18 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 						id: lead.id,
 						href: lead.href ?? undefined,
 						celulas: [
+							...(comCaixa
+								? [
+										<input
+											key="marcar"
+											type="checkbox"
+											data-slot="marcar-lead"
+											aria-label={`Marcar ${lead.nome}`}
+											checked={marcados.has(lead.id)}
+											onChange={() => marcar(lead.id)}
+										/>,
+									]
+								: []),
 							// a origem só aparece quando existe: sem ela, a linha fica como no pen
 							lead.origem ? (
 								<span key="nome" className="dwhub-lead-com-origem">
@@ -374,28 +380,6 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 							) : (
 								<NomeDoLead key="nome" lead={lead} />
 							),
-							...(mostrarCheckboxes
-								? [
-									<button
-										key="checkbox"
-										onClick={() => aoToggleCheckbox(lead.id)}
-										style={{
-											background: 'none',
-											border: 'none',
-											cursor: 'pointer',
-											padding: 0,
-											display: 'flex',
-											alignItems: 'center',
-										}}
-									>
-										{leadsEscolhidos.has(lead.id) ? (
-											<CheckSquare2 size={18} />
-										) : (
-											<Square size={18} />
-										)}
-									</button>,
-								]
-								: []),
 							<CelulaDaTriagem key="triagem" lead={lead} acoes={props.triagem} />,
 							lead.envioSelo || lead.envio ? (
 								<span key="corretor" className="dwhub-celula-em-duas-linhas">
@@ -457,17 +441,6 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 			<AnimatePresence>{props.envio ? <DialogoDeEnvio {...props.envio} /> : null}</AnimatePresence>
 			<AnimatePresence>{props.vinculo ? <DialogoDeVinculo {...props.vinculo} /> : null}</AnimatePresence>
 		</TelaHub>
-	)
-}
-
-function SeletorDeCorretor(props: LeadsParaRecuperarProps) {
-	return (
-		<Seletor
-			icone={Users}
-			rotulo={props.corretorEscolhido}
-			opcoes={props.corretores}
-			aoEscolher={props.aoFiltrarCorretor}
-		/>
 	)
 }
 

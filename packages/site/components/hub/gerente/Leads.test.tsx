@@ -4,7 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 mock.module('next/navigation', () => ({ usePathname: () => '/dwhub/leads', useRouter: () => ({}) }))
 const { Padrao, FiltradoPorTriagem, FiltradoPorEnvioOrigemECredito } = await import('./Leads.stories')
-const { LeadsParaRecuperar } = await import('./Leads')
+const { LeadsParaRecuperar, leadsDoLote } = await import('./Leads')
+type LeadNaFilaDoGerente = import('./Leads').LeadNaFilaDoGerente
 
 const props = Padrao.args as ComponentProps<typeof LeadsParaRecuperar>
 const html = renderToStaticMarkup(<LeadsParaRecuperar {...props} />)
@@ -41,7 +42,53 @@ describe('hub · A02 leads do Gerente', () => {
 		expect(comFiltros).toContain('data-slot="filtros-da-fila"')
 		expect(comFiltros).toContain('Não triado')
 		expect(comFiltros).toContain('Toda atribuição')
-		expect(comFiltros).toContain('Todos os corretores')
+		// o seletor de corretor saiu da A02 (alterações de 01/10)
+		expect(comFiltros).not.toContain('Todos os corretores')
+	})
+
+	describe('seleção em lote', () => {
+		it('só aparece com as ações de lote da tela conectada', () => {
+			expect(html).not.toContain('data-slot="acoes-em-lote"')
+			const comLote = renderToStaticMarkup(
+				<LeadsParaRecuperar {...props} aoDelegarEmLote={() => {}} aoEnviarEmLote={() => {}} />,
+			)
+			expect(comLote).toContain('data-slot="acoes-em-lote"')
+			expect(comLote).toContain('Selecionar')
+		})
+
+		const lead = (id: string, extra: Partial<LeadNaFilaDoGerente> = {}): LeadNaFilaDoGerente => ({
+			id,
+			nome: id,
+			href: null,
+			cpf: '—',
+			corretor: '—',
+			espera: '1 d',
+			estado: 'NOVO',
+			vencendoOPrazo: false,
+			...extra,
+		})
+
+		it('delega só o marcado ainda sem delegação, e só com a triagem ligada', () => {
+			const leads = [lead('a'), lead('b', { delegadaA: 'Rita' }), lead('c')]
+			const marcados = new Set(['a', 'b'])
+			expect(leadsDoLote(leads, marcados, true).paraDelegar.map(l => l.id)).toEqual(['a'])
+			expect(leadsDoLote(leads, marcados, false).paraDelegar).toEqual([])
+		})
+
+		it('envia só o marcado que tem "Enviar" na linha', () => {
+			const leads = [
+				lead('a', { acaoDeEnvio: 'Enviar' }),
+				lead('b'),
+				lead('c', { acaoDeEnvio: 'Redistribuir' }),
+			]
+			expect(leadsDoLote(leads, new Set(['a', 'b', 'c']), true).paraEnviar.map(l => l.id)).toEqual(['a', 'c'])
+		})
+
+		it('ignora o marcado que saiu da lista (outra aba, filtro ou busca)', () => {
+			const { paraDelegar, paraEnviar } = leadsDoLote([lead('a')], new Set(['a', 'sumiu']), true)
+			expect(paraDelegar.map(l => l.id)).toEqual(['a'])
+			expect(paraEnviar).toEqual([])
+		})
 	})
 
 	/** Task 76: origem e crédito só quando a API os aplica; o envio vivo vira selo de aviso. */

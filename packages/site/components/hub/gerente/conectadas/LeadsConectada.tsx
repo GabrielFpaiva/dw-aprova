@@ -282,7 +282,8 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 
 	// Task 62: triar, delegar e retomar.
 	const triar = useDialogoDeTriagem(leitura.recarregar)
-	const [delegando, setDelegando] = useState<{ id: string; nome: string } | null>(null)
+	/** Um lead pela coluna TRIAGEM, ou vários pela seleção em lote: o mesmo diálogo, um PUT por lead. */
+	const [delegando, setDelegando] = useState<{ ids: string[]; nome: string } | null>(null)
 	const [correspondente, setCorrespondente] = useState('')
 	const [erroDaDelegacao, setErroDaDelegacao] = useState<string | undefined>()
 	const delegar = useAcao(mensagemDoErroDaTriagem)
@@ -298,32 +299,55 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 	const confirmarDelegacao = async () => {
 		if (!delegando || !correspondente) return
 		setErroDaDelegacao(undefined)
+		const emLote = delegando.ids.length > 1
 		let recusa: unknown
+		let sobraram: string[] = []
+		let mudaram = 0
 		const ok = await delegar.executar('delegar', async () => {
-			try {
-				await chamarApi(caminhoDaDelegacao(delegando.id), {
-					metodo: 'PUT',
-					corpo: { correspondenteId: correspondente },
-				})
-			} catch (e) {
-				recusa = e
-				throw e
+			for (const [i, id] of delegando.ids.entries()) {
+				try {
+					await chamarApi(caminhoDaDelegacao(id), {
+						metodo: 'PUT',
+						corpo: { correspondenteId: correspondente },
+					})
+				} catch (e) {
+					// no lote, o lead que saiu da fila não segura os outros
+					if (emLote && linhaVelha(e)) {
+						mudaram++
+						continue
+					}
+					recusa = e
+					sobraram = delegando.ids.slice(i)
+					break
+				}
 			}
 			await leitura.recarregar()
 		})
-		if (ok) fecharDelegacao()
-		else if (recusa !== undefined && linhaVelha(recusa)) {
-			// a linha velha (o lead saiu da fila, review da #187): fecha, relê e diz sobre a lista
+		if (ok && recusa === undefined) {
 			fecharDelegacao()
-			await leitura.recarregar()
+			if (mudaram > 0)
+				setErroNaTela(`${mudaram} de ${delegando.ids.length} leads mudaram na fila e não foram delegados.`)
+		} else if (recusa === undefined) {
+			return
+		} else if (linhaVelha(recusa)) {
+			// a linha velha (o lead saiu da fila, review da #187): fecha e diz sobre a lista relida
+			fecharDelegacao()
 			setErroNaTela(mensagemDoErroDaTriagem(recusa))
-		} else if (recusa !== undefined) {
-			// o correspondente desativado some da lista relida; a escolha volta ao vazio
-			await leitura.recarregar()
+		} else {
+			// o correspondente desativado some da lista relida; o que já foi delegado sai do diálogo
+			setDelegando({ ids: sobraram, nome: sobraram.length > 1 ? `${sobraram.length} leads` : delegando.nome })
 			setCorrespondente('')
 			setErroDaDelegacao(mensagemDaAcao(recusa, mensagemDoErroDaTriagem))
 		}
 	}
+
+	/** Os leads marcados na A02, enviados ao mesmo corretor: um POST por lead, como o "Enviar" da linha. */
+	const [lote, setLote] = useState<{
+		ids: string[]
+		busca: string
+		escolhido: string | null
+		erro?: string
+	} | null>(null)
 
 	const retomarTriagem = async (id: string) => {
 		setErroNaTela(undefined)
@@ -476,6 +500,68 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 		}
 	}
 
+	const confirmarLote = async () => {
+		if (!lote?.escolhido || emAndamento.current) return
+		const corretorId = lote.escolhido
+		const corretor = paraEnviar.find(c => c.id === corretorId)
+		emAndamento.current = true
+		setEnviando(true)
+		const terminar = comecarAtividade()
+		let enviados = 0
+		let mudaram = 0
+		let recusa: unknown
+		let sobraram: string[] = []
+		try {
+			for (const [i, id] of lote.ids.entries()) {
+				const linha = porId(id)
+				// fora da lista relida, ou já com este corretor: nada a enviar
+				if (!linha || linha.corretorId === corretorId) {
+					mudaram++
+					continue
+				}
+				try {
+					await chamarApi(`/leads/${id}/envios`, {
+						metodo: 'POST',
+						corpo: {
+							corretorId,
+							...(linha.corretorId !== undefined && { responsavelEsperadoId: linha.corretorId }),
+						},
+					})
+					enviados++
+				} catch (falha) {
+					if (envioComLinhaVelha(falha)) {
+						mudaram++
+						continue
+					}
+					recusa = falha
+					sobraram = lote.ids.slice(i)
+					break
+				}
+			}
+			await leitura.recarregar()
+			if (recusa !== undefined) {
+				// o corretor inativo: o que já foi enviado sai do lote, e a escolha volta ao vazio
+				setLote({ ids: sobraram, busca: '', escolhido: null, erro: mensagemDoEnvio(recusa) })
+				return
+			}
+			setLote(null)
+			if (enviados > 0)
+				setAviso({
+					texto:
+						enviados === 1
+							? avisoDoEnvio(corretor?.nome ?? 'o corretor')
+							: `${enviados} leads enviados a ${corretor?.nome ?? 'o corretor'}.`,
+					chave: Date.now(),
+				})
+			if (mudaram > 0)
+				setErroNaTela(`${mudaram} de ${lote.ids.length} leads mudaram na fila e não foram enviados.`)
+		} finally {
+			terminar()
+			emAndamento.current = false
+			setEnviando(false)
+		}
+	}
+
 	return (
 		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<LeadsParaRecuperar
@@ -573,6 +659,28 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 					if (!trocando) abrirEnvio(id)
 				}}
 				enviando={enviando && envio ? envio.leadId : null}
+				aoEnviarEmLote={
+					paraEnviar.length > 0
+						? ids => {
+								if (trocando) return
+								setErroNaTela(undefined)
+								setLote({ ids, busca: '', escolhido: null })
+							}
+						: undefined
+				}
+				aoDelegarEmLote={
+					temTriagem
+						? ids => {
+								if (trocando) return
+								setErroNaTela(undefined)
+								setDelegando({
+									ids,
+									nome:
+										ids.length > 1 ? `${ids.length} leads` : (porId(ids[0] as string)?.cliente ?? '1 lead'),
+								})
+							}
+						: undefined
+				}
 				aoVincular={id => {
 					if (!trocando) abrirVinculo(id)
 				}}
@@ -603,28 +711,49 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 						: undefined
 				}
 				envio={
-					envio && doEnvio && envioVale
+					lote
 						? {
-								titulo: doEnvio.corretorId ? 'Redistribuir lead' : 'Enviar lead',
-								subtitulo: doEnvio.corretor
-									? `${doEnvio.cliente} · hoje com ${doEnvio.corretor}`
-									: `${doEnvio.cliente} · sem corretor`,
-								busca: envio.busca,
-								opcoes: corretoresQueCasam(paraEnviar, envio.busca, doEnvio.corretorId ?? null),
-								escolhido: envio.escolhido,
-								semOpcoes: envio.busca.trim()
+								titulo: 'Enviar leads',
+								subtitulo: `${lote.ids.length} ${lote.ids.length === 1 ? 'lead marcado' : 'leads marcados'} · cada um vai ao corretor escolhido`,
+								busca: lote.busca,
+								opcoes: corretoresQueCasam(paraEnviar, lote.busca, null),
+								escolhido: lote.escolhido,
+								semOpcoes: lote.busca.trim()
 									? 'Nenhum corretor ativo com esse nome ou e-mail.'
-									: 'Não há outro corretor ativo na equipe.',
+									: 'Não há corretor ativo na equipe.',
 								enviando,
-								erro: envio.erro,
+								erro: lote.erro,
 								aoBuscar: busca =>
-									setEnvio(atual => (atual ? { ...atual, busca, escolhido: null, erro: undefined } : atual)),
+									setLote(atual => (atual ? { ...atual, busca, escolhido: null, erro: undefined } : atual)),
 								aoEscolher: id =>
-									setEnvio(atual => (atual ? { ...atual, escolhido: id, erro: undefined } : atual)),
-								aoCancelar: fecharEnvio,
-								aoConfirmar: confirmarEnvio,
+									setLote(atual => (atual ? { ...atual, escolhido: id, erro: undefined } : atual)),
+								aoCancelar: () => setLote(null),
+								aoConfirmar: confirmarLote,
 							}
-						: undefined
+						: envio && doEnvio && envioVale
+							? {
+									titulo: doEnvio.corretorId ? 'Redistribuir lead' : 'Enviar lead',
+									subtitulo: doEnvio.corretor
+										? `${doEnvio.cliente} · hoje com ${doEnvio.corretor}`
+										: `${doEnvio.cliente} · sem corretor`,
+									busca: envio.busca,
+									opcoes: corretoresQueCasam(paraEnviar, envio.busca, doEnvio.corretorId ?? null),
+									escolhido: envio.escolhido,
+									semOpcoes: envio.busca.trim()
+										? 'Nenhum corretor ativo com esse nome ou e-mail.'
+										: 'Não há outro corretor ativo na equipe.',
+									enviando,
+									erro: envio.erro,
+									aoBuscar: busca =>
+										setEnvio(atual =>
+											atual ? { ...atual, busca, escolhido: null, erro: undefined } : atual,
+										),
+									aoEscolher: id =>
+										setEnvio(atual => (atual ? { ...atual, escolhido: id, erro: undefined } : atual)),
+									aoCancelar: fecharEnvio,
+									aoConfirmar: confirmarEnvio,
+								}
+							: undefined
 				}
 				triagem={
 					temTriagem
@@ -644,7 +773,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 									const lead = porId(id)
 									if (!lead || trocando) return
 									setErroNaTela(undefined)
-									setDelegando({ id, nome: lead.cliente })
+									setDelegando({ ids: [id], nome: lead.cliente })
 								},
 								aoRetomar: id => {
 									if (!trocando) void retomarTriagem(id)
