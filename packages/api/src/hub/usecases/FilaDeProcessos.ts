@@ -7,7 +7,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-import { correspondenteDe } from './recorte'
+import { recorteDoCorrespondente } from './recorte'
 
 const ABAS = Object.keys(ABAS_DE_FINANCIAMENTO) as (keyof typeof ABAS_DE_FINANCIAMENTO)[]
 
@@ -44,8 +44,9 @@ export const FilaDeProcessosOutputSchema = z.object({
 })
 
 /**
- * A07 · Financiamentos, a fila do correspondente: os processos Caixa abertos que são dele, contagens
- * e indicadores inclusive. O Gerente não tem esta tela: o processo aparece dentro da negociação (A06).
+ * A07 · Financiamentos: os processos Caixa abertos, contagens e indicadores inclusive. O correspondente vê
+ * só os dele; o Gerente, os da imobiliária inteira, só leitura (alterações de 01/10). O detalhe (C02) segue
+ * só do correspondente.
  */
 @injectable()
 export class FilaDeProcessos extends Handler<
@@ -54,7 +55,7 @@ export class FilaDeProcessos extends Handler<
 > {
 	readonly name = 'hub_fila_de_processos'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.CORRESPONDENTE] as const
+	override readonly papeis = [Papel.CORRESPONDENTE, Papel.GERENTE] as const
 	readonly inputSchema = FilaDeProcessosInputSchema
 	readonly outputSchema = FilaDeProcessosOutputSchema
 
@@ -68,7 +69,7 @@ export class FilaDeProcessos extends Handler<
 	protected handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return this.leituras.filaDeProcessos(
 			this.relogio.agora(),
-			correspondenteDe(ctx),
+			recorteDoCorrespondente(ctx),
 			input.etapa,
 			input.busca,
 		)

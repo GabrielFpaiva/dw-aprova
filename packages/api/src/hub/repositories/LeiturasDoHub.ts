@@ -1368,10 +1368,10 @@ export abstract class LeiturasDoHub {
 	abstract clienteIdPorCpf(cpf: string): Promise<string | null>
 	/** null quando a negociação não existe. Qualquer carteira: é a leitura do Gerente. */
 	abstract detalheDaNegociacao(id: string): Promise<NegociacaoDoGerenteLida | null>
-	/** A fila do correspondente (C07 · A07 na visão dele): só os processos cuja negociação é dele. */
+	/** A07. Com `correspondenteId`, só os processos cuja negociação é dele; sem, os de todos (o Gerente). */
 	abstract filaDeProcessos(
 		agora: Date,
-		correspondenteId: string,
+		correspondenteId: string | undefined,
 		aba?: AbaDeFinanciamento,
 		busca?: string,
 	): Promise<FilaDeProcessosLida>
