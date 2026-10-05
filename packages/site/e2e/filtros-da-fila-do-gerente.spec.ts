@@ -132,7 +132,6 @@ test('com a API de antes, a A02 não oferece os filtros que ela ignoraria', asyn
 	await expect(linhas(page)).toHaveCount(1)
 
 	await expect(page.getByRole('button', { name: 'Filtrar por triagem' })).toHaveCount(0)
-	await expect(page.getByRole('button', { name: 'Todos os corretores' })).toBeVisible()
 })
 
 /**

@@ -127,7 +127,7 @@ test('o Gerente abre Leads pela navbar e vê a fila de todos os corretores, com 
 	await expect(page.getByRole('button', { name: /Registrar|Liberar/ })).toHaveCount(0)
 })
 
-test('a aba, o corretor e a busca vão à URL e à API', async ({ page }) => {
+test('a aba e a busca vão à URL e à API', async ({ page }) => {
 	await entrar(page, 'GERENTE')
 	const pedidos = await fila(page)
 	await page.goto('/dwhub/leads')
@@ -137,19 +137,21 @@ test('a aba, o corretor e a busca vão à URL e à API', async ({ page }) => {
 	await expect(page).toHaveURL(/\/dwhub\/leads\?estado=NOVO$/)
 	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?estado=NOVO')
 
-	await page.getByRole('button', { name: 'Todos os corretores' }).click()
-	await page.getByRole('option', { name: 'Diego Barros' }).click()
-	await expect(page).toHaveURL(new RegExp(`/dwhub/leads\\?estado=NOVO&corretor=${DIEGO}$`))
-	await expect.poll(() => pedidos.at(-1)).toBe(`/hub/dono/leads?estado=NOVO&corretor=${DIEGO}`)
-	await expect(page.getByRole('button', { name: 'Diego Barros' })).toBeVisible()
-
 	await page.getByRole('searchbox', { name: 'Buscar por nome ou CPF' }).fill('Roberto')
-	await expect.poll(() => pedidos.at(-1)).toBe(`/hub/dono/leads?estado=NOVO&corretor=${DIEGO}&busca=Roberto`)
+	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?estado=NOVO&busca=Roberto')
 
 	// recarregar mantém o recorte
 	await page.reload()
 	await expect(page.getByRole('searchbox', { name: 'Buscar por nome ou CPF' })).toHaveValue('Roberto')
-	await expect(page.getByRole('button', { name: 'Diego Barros' })).toBeVisible()
+})
+
+/** Review da #201: o seletor de corretor saiu, e o `?corretor=` de um link antigo não pode prender a fila. */
+test('o corretor de um link antigo não filtra a fila', async ({ page }) => {
+	await entrar(page, 'GERENTE')
+	const pedidos = await fila(page)
+	await page.goto(`/dwhub/leads?estado=NOVO&corretor=${DIEGO}`)
+	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?estado=NOVO')
+	await expect(page.getByRole('button', { name: 'Todos os corretores' })).toHaveCount(0)
 })
 
 /** Review da task 53: a busca que espera a digitação parar não pode desfazer a aba trocada no meio. */
@@ -214,15 +216,12 @@ test('o lead da captura, sem cliente, sai com o nome sem link e "—" no CPF', a
 	await expect(page).toHaveURL(/\/dwhub\/leads$/)
 })
 
-test('a fila vazia diz que não há lead, e o corretor escolhido muda a frase', async ({ page }) => {
+test('a fila vazia diz que não há lead', async ({ page }) => {
 	await entrar(page, 'GERENTE')
 	await fila(page, () => VAZIA)
 
 	await page.goto('/dwhub/leads')
 	await expect(page.getByText('Nenhum lead na fila.')).toBeVisible()
-
-	await page.goto(`/dwhub/leads?corretor=${CAMILA}`)
-	await expect(page.getByText('Nenhum lead deste corretor.')).toBeVisible()
 })
 
 test('a leitura que falha mostra o erro com "Tentar de novo"', async ({ page }) => {
