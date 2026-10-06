@@ -227,7 +227,7 @@
 		display: flex;
 		align-items: center;
 		flex-shrink: 0;
-		border-radius: 0.65rem;
+		border-radius: 0;
 	}
 	.marca-dw img {
 		width: 91px;

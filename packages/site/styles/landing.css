@@ -40,6 +40,8 @@
 }
 
 /* sobre fundo navy o verde do foco some; aqui volta o lima */
+.hero :focus-visible,
+.story-hero :focus-visible,
 .story-final :focus-visible,
 .lp-fecho :focus-visible {
 	outline-color: var(--color-lime);
