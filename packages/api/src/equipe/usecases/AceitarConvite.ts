@@ -1,10 +1,12 @@
-import { hashDeToken, Usuario } from '@equipe/entities'
-import type { ApplicationErrors } from '@equipe/errors'
+import { type Convite, hashDeToken, Usuario } from '@equipe/entities'
+import type { ApplicationErrors, DomainErrors } from '@equipe/errors'
+import { CreciSchema, DadosDoCorretor } from '@equipe/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ConviteRepository, UsuarioRepository } from '@equipe/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { ContasDeAcesso, PAPEIS_INTERNOS, type PapelInterno } from '@shared/auth'
+import { ContasDeAcesso, PAPEIS_INTERNOS, Papel, type PapelInterno } from '@shared/auth'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
+import { CPFSchema, TelefoneSchema } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -13,6 +15,10 @@ import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
 /**
+ * CRECI, WhatsApp e CPF são do corretor (alterações de 06/10): o Gerente convida só com nome e e-mail, e é
+ * aqui que ele os informa. Opcionais no schema porque os outros perfis não os têm; no convite de
+ * corretor que ainda não os guarda, a falta de um é `DADOS_DO_CORRETOR_OBRIGATORIOS`.
+ *
  * Doze caracteres, sem exigir símbolo nem maiúscula.
  *
  * Regra de composição empurra a pessoa para `Senha@123`, que é curta e previsível. O que
@@ -21,6 +27,9 @@ import { z } from 'zod'
 export const AceitarConviteInputSchema = z.object({
 	token: z.string().min(1),
 	senha: z.string().min(12).max(72),
+	creci: CreciSchema.optional(),
+	whatsapp: TelefoneSchema.optional(),
+	cpf: CPFSchema.optional(),
 })
 
 export const AceitarConviteOutputSchema = z.object({
@@ -84,6 +93,12 @@ export class AceitarConvite extends Handler<
 				throw new BaseError<ApplicationErrors>('EMAIL_JA_CADASTRADO')
 			}
 
+			/**
+			 * Antes de criar a conta no Auth: a falta de um dado não pode deixar conta sem perfil. O convite que
+			 * já traz os dados (de antes da mudança de 06/10) os mantém; os outros perfis não os guardam.
+			 */
+			const dadosDoCorretor = this.dadosDoCorretorDe(convite, input)
+
 			const contaId = await this.contasDeAcesso.criar({
 				email: convite.email,
 				senha: input.senha,
@@ -95,7 +110,7 @@ export class AceitarConvite extends Handler<
 				nome: convite.nome,
 				email: convite.email,
 				papel: convite.papel,
-				dadosDoCorretor: convite.dadosDoCorretor,
+				dadosDoCorretor,
 			})
 
 			/**
@@ -131,5 +146,15 @@ export class AceitarConvite extends Handler<
 
 			return { usuarioId: usuario.id.value, papel: usuario.papel as PapelInterno }
 		})
+	}
+
+	private dadosDoCorretorDe(
+		convite: Convite,
+		{ creci, whatsapp, cpf }: this['input'],
+	): DadosDoCorretor | null {
+		if (convite.papel !== Papel.CORRETOR) return null
+		if (convite.dadosDoCorretor) return convite.dadosDoCorretor
+		if (!(creci && whatsapp && cpf)) throw new BaseError<DomainErrors>('DADOS_DO_CORRETOR_OBRIGATORIOS')
+		return new DadosDoCorretor({ creci, whatsapp, cpf })
 	}
 }

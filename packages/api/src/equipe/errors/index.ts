@@ -9,7 +9,7 @@ export type DomainErrors =
 	| 'CODIGO_CORRETOR_INVALIDO'
 	| 'CONVITE_EXPIRADO'
 	| 'CONVITE_JA_UTILIZADO'
-	/** Convite de corretor sem CRECI, WhatsApp e CPF (decisão 15 da reunião de 29/09). */
+	/** O corretor aceita o convite sem CRECI, WhatsApp e CPF (decisão 15 da reunião de 29/09; informados no aceite desde 06/10). */
 	| 'DADOS_DO_CORRETOR_OBRIGATORIOS'
 	| 'DADOS_DO_CORRETOR_INVALIDOS'
 	| 'DISPONIBILIDADE_NAO_SE_APLICA'

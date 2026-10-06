@@ -1,5 +1,4 @@
 import { ErroDaApi } from './api'
-import { type DadosDoCorretorDigitados, dadosDoCorretorCompletos } from './conviteDeCorretor'
 
 /**
  * Task 59: as leituras do Gerente pelo caminho antigo. A Vercel costuma publicar antes de o Render
@@ -153,12 +152,10 @@ const MAXIMO_DO_EMAIL = 160
 
 /**
  * Nome, e-mail com cara de e-mail e perfil, dentro dos limites da API: o que passa daqui e a API
- * recusa cairia na mensagem genérica. A API confere o e-mail de verdade. O corretor pede ainda CRECI,
- * WhatsApp e CPF (task 64).
+ * recusa cairia na mensagem genérica. A API confere o e-mail de verdade. CRECI, WhatsApp e CPF do corretor
+ * não são pedidos aqui: ele os informa ao aceitar o convite (alterações de 06/10).
  */
-export function conviteCompleto(
-	v: { nome: string; email: string; papel: string } & DadosDoCorretorDigitados,
-): boolean {
+export function conviteCompleto(v: { nome: string; email: string; papel: string }): boolean {
 	const nome = v.nome.trim()
 	const email = v.email.trim()
 	return (
@@ -166,8 +163,7 @@ export function conviteCompleto(
 		nome.length <= MAXIMO_DO_NOME &&
 		email.length <= MAXIMO_DO_EMAIL &&
 		/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) &&
-		v.papel !== '' &&
-		(v.papel !== 'CORRETOR' || dadosDoCorretorCompletos(v))
+		v.papel !== ''
 	)
 }
 

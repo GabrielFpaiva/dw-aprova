@@ -235,8 +235,8 @@ test.describe('Linha clicável da Tabela', () => {
 		await expect(page).toHaveURL(/\/dwhub\/equipe$/)
 	})
 
-	/** Task 64: o convite de corretor pede CRECI, WhatsApp e CPF, e manda os três sem máscara. */
-	test('o convite de corretor pede CRECI, WhatsApp e CPF e os manda à API', async ({ page }) => {
+	/** Alterações de 06/10: o convite de corretor pede só nome e e-mail; o resto o corretor informa ao aceitar. */
+	test('o convite de corretor pede só nome, e-mail e perfil, e manda só isso à API', async ({ page }) => {
 		await entrar(page, 'GERENTE')
 		await json(page, /\/hub\/admin\/equipe(\?.*)?$/, EQUIPE)
 		let corpo: unknown = null
@@ -257,28 +257,12 @@ test.describe('Linha clicável da Tabela', () => {
 		const dialogo = page.getByRole('dialog', { name: 'Convidar usuário' })
 		await dialogo.getByLabel('Nome').fill('Ana Souza')
 		await dialogo.getByLabel('E-mail').fill('ana.souza@dwimoveisjp.com.br')
-		await expect(dialogo.getByLabel('CRECI')).toHaveCount(0)
 		await dialogo.getByLabel('Perfil').selectOption('CORRETOR')
-		const enviar = dialogo.getByRole('button', { name: 'Enviar convite' })
-		await expect(enviar).toBeDisabled()
-
-		await dialogo.getByLabel('CRECI').fill('creci-pb 12345-f')
-		await dialogo.getByLabel('WhatsApp').fill('83999124477')
-		await dialogo.getByLabel('CPF').fill('52998224726')
-		await expect(dialogo.getByText('CPF inválido. Confira os números.')).toBeVisible()
-		await expect(enviar).toBeDisabled()
-		await dialogo.getByLabel('CPF').fill('52998224725')
-		await expect(dialogo.getByLabel('WhatsApp')).toHaveValue('(83) 9 9912-4477')
-		await enviar.click()
+		await expect(dialogo.getByLabel('CRECI')).toHaveCount(0)
+		await expect(dialogo.getByLabel('CPF')).toHaveCount(0)
+		await dialogo.getByRole('button', { name: 'Enviar convite' }).click()
 
 		await expect(dialogo).toBeHidden()
-		expect(corpo).toEqual({
-			nome: 'Ana Souza',
-			email: 'ana.souza@dwimoveisjp.com.br',
-			papel: 'CORRETOR',
-			creci: 'CRECI-PB 12345-F',
-			whatsapp: '83999124477',
-			cpf: '52998224725',
-		})
+		expect(corpo).toEqual({ nome: 'Ana Souza', email: 'ana.souza@dwimoveisjp.com.br', papel: 'CORRETOR' })
 	})
 })

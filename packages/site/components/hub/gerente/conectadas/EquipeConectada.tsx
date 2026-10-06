@@ -90,7 +90,7 @@ function subtituloDeQuemSai(p: { papel: string; carga: number | null }): string 
 	return n > 0 ? `${papel} · ${carga(p.papel, n)} na carteira` : `${papel} · com carteira em andamento`
 }
 
-const CONVITE_VAZIO: ValoresDoConvite = { nome: '', email: '', papel: '', creci: '', whatsapp: '', cpf: '' }
+const CONVITE_VAZIO: ValoresDoConvite = { nome: '', email: '', papel: '' }
 
 const ABAS_DA_EQUIPE: readonly AbaEquipe[] = [
 	'CORRETORES',

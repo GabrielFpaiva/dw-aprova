@@ -76,31 +76,64 @@ describe('AceitarConvite', () => {
 		expect((await usuarios.findById(usuarioId))?.dadosDoCorretor?.value).toEqual(DADOS_DE_CORRETOR)
 	})
 
-	/** O convite de corretor de antes da 0051 não tem os dados, e o aceite dele segue valendo. */
-	it('o convite de corretor de antes, sem os dados, ainda se aceita', async () => {
-		const { convite, token } = Convite.create({
-			nome: 'Novato',
-			email: EMAIL,
-			papel: Papel.CORRETOR,
-			criadoPor: CORRETOR_ID,
-			dadosDoCorretor: dadosDeCorretor(),
-		})
-		await convites.insert(
-			Convite.restore({
-				id: convite.id.value,
-				nome: convite.nome,
-				email: convite.email,
-				papel: convite.papel,
-				tokenHash: convite.tokenHash,
-				expiraEm: convite.expiraEm,
-				aceitoEm: null,
+	/** Alterações de 06/10: o Gerente convida só com nome e e-mail, e o corretor traz os dados no aceite. */
+	describe('convite de corretor sem os dados (o Gerente só informa nome e e-mail)', () => {
+		const semDados = async (): Promise<string> => {
+			const { convite, token } = Convite.create({
+				nome: 'Novato',
+				email: EMAIL,
+				papel: Papel.CORRETOR,
 				criadoPor: CORRETOR_ID,
-			}),
-		)
+			})
+			await convites.insert(convite)
+			return token
+		}
 
-		const { usuarioId } = await aceitar.execute({ token, senha: SENHA })
+		it('o corretor informa CRECI, WhatsApp e CPF ao aceitar, e nasce com eles', async () => {
+			const token = await semDados()
 
-		expect((await usuarios.findById(usuarioId))?.dadosDoCorretor).toBeNull()
+			const { usuarioId } = await aceitar.execute({
+				token,
+				senha: SENHA,
+				creci: ' creci-pb 12345-f ',
+				whatsapp: '(83) 9 9912-4477',
+				cpf: '529.982.247-25',
+			})
+
+			expect((await usuarios.findById(usuarioId))?.dadosDoCorretor?.value).toEqual({
+				creci: 'CRECI-PB 12345-F',
+				whatsapp: '83999124477',
+				cpf: '52998224725',
+			})
+		})
+
+		it('sem um dos três, recusa com DADOS_DO_CORRETOR_OBRIGATORIOS e o convite segue pendente', async () => {
+			const token = await semDados()
+			for (const falta of ['creci', 'whatsapp', 'cpf'] as const) {
+				const { [falta]: _, ...parcial } = DADOS_DE_CORRETOR
+				const { error } = await tryCatchAsync(() => aceitar.execute({ token, senha: SENHA, ...parcial }))
+
+				expect((error as BaseError).code).toBe('DADOS_DO_CORRETOR_OBRIGATORIOS')
+			}
+			expect(await usuarios.findByEmail(EMAIL)).toBeNull()
+			expect(await convites.findPendentePorEmail(EMAIL)).not.toBeNull()
+		})
+
+		it('o convite que já traz os dados (de antes) segue valendo sem pedir de novo', async () => {
+			const token = await convidar(Papel.CORRETOR)
+
+			const { usuarioId } = await aceitar.execute({ token, senha: SENHA })
+
+			expect((await usuarios.findById(usuarioId))?.dadosDoCorretor?.value).toEqual(DADOS_DE_CORRETOR)
+		})
+
+		it('outros perfis não pedem nem guardam os dados', async () => {
+			const token = await convidar(Papel.CORRESPONDENTE)
+
+			const { usuarioId } = await aceitar.execute({ token, senha: SENHA, ...DADOS_DE_CORRETOR })
+
+			expect((await usuarios.findById(usuarioId))?.dadosDoCorretor).toBeNull()
+		})
 	})
 
 	it('aceitar duas vezes falha na segunda', async () => {

@@ -1,6 +1,6 @@
 import { erroDoCpf, mascararTelefone, somenteDigitos } from './cadastroDeCliente'
 
-/** O que o convite de corretor pede além de nome, e-mail e perfil (task 64). */
+/** O que o corretor informa ao aceitar o convite (task 64; no aceite desde 06/10). */
 export interface DadosDoCorretorDigitados {
 	creci: string
 	whatsapp: string
@@ -83,19 +83,12 @@ export function dadosDoCorretorCompletos(v: DadosDoCorretorDigitados): boolean {
 	)
 }
 
-/**
- * O corpo do `POST /equipe/convites`. CRECI, WhatsApp e CPF só no convite de corretor, sem máscara: nos
- * outros perfis a API os descartaria, e o que ficou digitado antes de trocar o perfil não vai.
- */
-export function corpoDoConvite(
-	v: DadosDoCorretorDigitados & { nome: string; email: string; papel: string },
-): Record<string, string> {
-	const base = { nome: v.nome.trim(), email: v.email.trim(), papel: v.papel }
-	if (v.papel !== 'CORRETOR') return base
-	return {
-		...base,
-		creci: normalizarCreci(v.creci),
-		whatsapp: somenteDigitos(v.whatsapp),
-		cpf: somenteDigitos(v.cpf),
-	}
+/** O corpo do `POST /equipe/convites`: só nome, e-mail e perfil; os dados do corretor vêm no aceite. */
+export function corpoDoConvite(v: { nome: string; email: string; papel: string }): Record<string, string> {
+	return { nome: v.nome.trim(), email: v.email.trim(), papel: v.papel }
+}
+
+/** O que o corretor manda ao aceitar o convite (`POST /equipe/convites/:token/aceitar`), sem máscara. */
+export function dadosParaAceitar(v: DadosDoCorretorDigitados): DadosDoCorretorDigitados {
+	return { creci: normalizarCreci(v.creci), whatsapp: somenteDigitos(v.whatsapp), cpf: somenteDigitos(v.cpf) }
 }

@@ -178,9 +178,6 @@ describe('hub · convite da equipe (D03)', () => {
 		nome: 'Ana Souza',
 		email: 'ana@dwimoveisjp.com.br',
 		papel: 'CORRETOR',
-		creci: '12345-F',
-		whatsapp: '(83) 9 9912-4477',
-		cpf: '529.982.247-25',
 	}
 
 	it('só envia com nome, e-mail e perfil', () => {
@@ -190,11 +187,9 @@ describe('hub · convite da equipe (D03)', () => {
 		expect(conviteCompleto({ ...completo, papel: '' })).toBe(false)
 	})
 
-	it('o corretor só se convida com CRECI, WhatsApp e CPF; os outros perfis não os pedem', () => {
-		expect(conviteCompleto({ ...completo, creci: '' })).toBe(false)
-		expect(conviteCompleto({ ...completo, whatsapp: '' })).toBe(false)
-		expect(conviteCompleto({ ...completo, cpf: '529.982.247-26' })).toBe(false)
-		expect(conviteCompleto({ ...completo, papel: 'CORRESPONDENTE', creci: '', whatsapp: '', cpf: '' })).toBe(
+	/** Alterações de 06/10: o Gerente convida só com nome e e-mail; o resto o corretor informa ao aceitar. */
+	it('o corretor se convida só com nome, e-mail e perfil', () => {
+		expect(conviteCompleto({ nome: 'Ana Souza', email: 'ana@dwimoveisjp.com.br', papel: 'CORRETOR' })).toBe(
 			true,
 		)
 	})
