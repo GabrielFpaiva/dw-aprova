@@ -133,6 +133,13 @@
 .lp-card > a,
 .lp-card > a:hover {
 	box-shadow: 0 0 0 1px var(--color-divider);
+	/* em alto contraste o box-shadow some; o contorno transparente vira cor de sistema */
+	outline: 1px solid transparent;
+}
+/* o contorno acima, não layered, venceria o anel de foco do base: devolve o anel */
+.lp-card > a:focus-visible {
+	outline: 3px solid var(--color-foco);
+	outline-offset: 3px;
 }
 .lp-card .imovel-foto {
 	flex: none;
