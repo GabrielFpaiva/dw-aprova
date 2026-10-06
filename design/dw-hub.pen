@@ -99643,10 +99643,10 @@
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "Um e-mail novo vai para paulo.nunes@dwimoveisjp.com.br, com mais 3 dias para aceitar. O link do e-mail anterior deixa de valer.",
+                  "lineHeight": 1.55,
                   "fontFamily": "$font",
                   "fontSize": "$texto-4",
-                  "fontWeight": "normal",
-                  "lineHeight": 1.55
+                  "fontWeight": "normal"
                 }
               ]
             },
@@ -115066,6 +115066,4406 @@
               ]
             }
           ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "CwhoG",
+      "x": -1553,
+      "y": 13740,
+      "name": "L01 · Home 1440",
+      "clip": true,
+      "width": 1440,
+      "fill": "#ffffff",
+      "layout": "vertical",
+      "children": [
+        {
+          "type": "frame",
+          "id": "BNEYf",
+          "name": "L01.1 Barra",
+          "width": "fill_container",
+          "height": 84,
+          "fill": "#ffffff",
+          "stroke": "#e0dbd1",
+          "strokeWidth": {
+            "bottom": 1
+          },
+          "padding": [
+            0,
+            160
+          ],
+          "justifyContent": "space_between",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "vCndr",
+              "name": "Logo",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "../packages/site/public/brand/logo-marca-claro.png",
+                "mode": "fill"
+              },
+              "width": 91,
+              "height": 44
+            },
+            {
+              "type": "frame",
+              "id": "kM8pR",
+              "name": "Links",
+              "gap": 40,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "A6HGbW",
+                  "name": "Início",
+                  "fill": "#14213a",
+                  "content": "Início",
+                  "fontFamily": "$font",
+                  "fontSize": 16,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "text",
+                  "id": "P3ZOtU",
+                  "name": "Como funciona",
+                  "fill": "#14213a",
+                  "content": "Como funciona",
+                  "fontFamily": "$font",
+                  "fontSize": 16,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "text",
+                  "id": "vqBH8",
+                  "name": "Colaboradores",
+                  "fill": "#14213a",
+                  "content": "Colaboradores",
+                  "fontFamily": "$font",
+                  "fontSize": 16,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "text",
+                  "id": "eeyGj",
+                  "name": "Dúvidas",
+                  "fill": "#14213a",
+                  "content": "Dúvidas",
+                  "fontFamily": "$font",
+                  "fontSize": 16,
+                  "fontWeight": "600"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "mznoA",
+              "name": "Falar conosco",
+              "height": 48,
+              "fill": {
+                "type": "gradient",
+                "gradientType": "linear",
+                "enabled": true,
+                "rotation": 240,
+                "size": {
+                  "height": 1
+                },
+                "colors": [
+                  {
+                    "color": "#1e9e5a",
+                    "position": 0
+                  },
+                  {
+                    "color": "#157a45",
+                    "position": 1
+                  }
+                ]
+              },
+              "cornerRadius": 999,
+              "padding": [
+                0,
+                24
+              ],
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "Q4yD5",
+                  "name": "Rótulo",
+                  "fill": "#ffffff",
+                  "content": "Falar conosco",
+                  "fontFamily": "$font",
+                  "fontSize": 18,
+                  "fontWeight": "700"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "xwuy2",
+          "name": "L01.2 Hero",
+          "clip": true,
+          "width": "fill_container",
+          "height": 960,
+          "fill": {
+            "type": "image",
+            "enabled": true,
+            "url": "../packages/site/public/hero/ceu.jpg",
+            "mode": "fill"
+          },
+          "layout": "none",
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "tG2aT",
+              "x": 320,
+              "y": 613,
+              "name": "Prédio",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "../packages/site/public/hero/predio.png",
+                "mode": "fill"
+              },
+              "width": 806,
+              "height": 560
+            },
+            {
+              "type": "rectangle",
+              "id": "v9bkJ5",
+              "x": 0,
+              "y": 560,
+              "name": "Nuvens",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "../packages/site/public/hero/nuvens-frente.png",
+                "mode": "fill"
+              },
+              "width": 1440,
+              "height": 800
+            },
+            {
+              "type": "frame",
+              "id": "Nfwxr",
+              "x": 0,
+              "y": 112,
+              "name": "Conteúdo",
+              "width": 1440,
+              "layout": "vertical",
+              "gap": 32,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "STVb4",
+                  "name": "Título",
+                  "layout": "vertical",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "b6VHZi",
+                      "name": "Tom 1",
+                      "fill": "#12284c",
+                      "content": "Sua casa",
+                      "lineHeight": 1,
+                      "fontFamily": "$font",
+                      "fontSize": 112,
+                      "fontWeight": "800",
+                      "letterSpacing": -3.36
+                    },
+                    {
+                      "type": "text",
+                      "id": "CYwbT",
+                      "name": "Tom 2",
+                      "fill": "#8b909e",
+                      "content": "começa aqui",
+                      "lineHeight": 1,
+                      "fontFamily": "$font",
+                      "fontSize": 112,
+                      "fontWeight": "800",
+                      "letterSpacing": -3.36
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "WwNeg",
+                  "name": "Subtítulo",
+                  "fill": "#5e6577",
+                  "textGrowth": "fixed-width",
+                  "width": 640,
+                  "content": "Apartamentos do Minha Casa Minha Vida em João Pessoa, com um corretor do seu lado do primeiro contato até a chave.",
+                  "lineHeight": 1.5,
+                  "textAlign": "center",
+                  "fontFamily": "$font",
+                  "fontSize": 20
+                },
+                {
+                  "type": "frame",
+                  "id": "yRQLT",
+                  "name": "Botão",
+                  "height": 56,
+                  "fill": {
+                    "type": "gradient",
+                    "gradientType": "linear",
+                    "enabled": true,
+                    "rotation": 240,
+                    "size": {
+                      "height": 1
+                    },
+                    "colors": [
+                      {
+                        "color": "#1e9e5a",
+                        "position": 0
+                      },
+                      {
+                        "color": "#157a45",
+                        "position": 1
+                      }
+                    ]
+                  },
+                  "cornerRadius": 999,
+                  "padding": [
+                    0,
+                    32
+                  ],
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "OvOqN",
+                      "name": "Rótulo",
+                      "fill": "#ffffff",
+                      "content": "Falar com um corretor",
+                      "fontFamily": "$font",
+                      "fontSize": 18,
+                      "fontWeight": "700"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "QQp3M",
+          "name": "L01.3 Por que a DW",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 80,
+          "padding": [
+            160,
+            160,
+            0,
+            160
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "NsMFG",
+              "name": "Linha",
+              "width": "fill_container",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "rxsff",
+                  "name": "Rótulo",
+                  "width": 480,
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "tv8fl",
+                      "name": "Rótulo",
+                      "fill": "#14213a",
+                      "content": "Por que a DW",
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "700"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "DuX1I",
+                  "name": "Parágrafo",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "IPuhh",
+                      "name": "Tom 1",
+                      "fill": "#14213a",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Você escolhe a casa.",
+                      "lineHeight": 1.2,
+                      "fontFamily": "$font",
+                      "fontSize": 32,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "oZ4X9",
+                      "name": "Tom 2",
+                      "fill": "#8b909e",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "A gente acompanha o caminho até a chave, com a papelada da Caixa montada aqui mesmo.",
+                      "lineHeight": 1.2,
+                      "fontFamily": "$font",
+                      "fontSize": 32,
+                      "fontWeight": "700"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "cornerRadius": 24,
+              "id": "c99bZh",
+              "name": "Mídia",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "../packages/site/public/empreendimentos/capa-pergolado-e-fachada.jpg",
+                "mode": "fill"
+              },
+              "width": 1120,
+              "height": 560
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "yiW3S",
+          "name": "L01.4 Empreendimentos",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 56,
+          "padding": [
+            160,
+            160,
+            0,
+            160
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "Gr70g",
+              "name": "Cabeçalho",
+              "width": "fill_container",
+              "justifyContent": "space_between",
+              "alignItems": "end",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "xPzW4",
+                  "name": "Título",
+                  "width": 640,
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "X6tgB9",
+                      "name": "Título",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "HgCTo",
+                          "name": "Tom 1",
+                          "fill": "#14213a",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Empreendimentos",
+                          "lineHeight": 1.05,
+                          "fontFamily": "$font",
+                          "fontSize": 56,
+                          "fontWeight": "800"
+                        },
+                        {
+                          "type": "text",
+                          "id": "i18eIm",
+                          "name": "Tom 2",
+                          "fill": "#8b909e",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "em João Pessoa",
+                          "lineHeight": 1.05,
+                          "fontFamily": "$font",
+                          "fontSize": 56,
+                          "fontWeight": "800"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "S0A7w",
+                  "name": "Link",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "VTZwk",
+                      "name": "Rótulo",
+                      "fill": "#14213a",
+                      "content": "Falar com um corretor →",
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "kfocT",
+                      "name": "Sublinhado",
+                      "fill": "#97d700",
+                      "width": 184,
+                      "height": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "Ftrdo",
+              "name": "Grade",
+              "width": "fill_container",
+              "gap": 24,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "jOIiV",
+                  "name": "Card Residencial Jardim Sul",
+                  "clip": true,
+                  "width": "fill_container",
+                  "fill": "#ffffff",
+                  "cornerRadius": 12,
+                  "stroke": "#e0dbd1",
+                  "strokeWidth": 1,
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "DybkO",
+                      "name": "Foto",
+                      "width": "fill_container",
+                      "height": 268,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "../packages/site/public/empreendimentos/imovel-vista-aerea-blocos.jpg",
+                        "mode": "fill"
+                      },
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "sQbyM",
+                          "x": 16,
+                          "y": 16,
+                          "name": "Selos",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "C3CaI",
+                              "name": "Selo Em obras",
+                              "height": 28,
+                              "fill": "#ffffff",
+                              "cornerRadius": 999,
+                              "padding": [
+                                0,
+                                12
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "iNvc7",
+                                  "name": "Rótulo",
+                                  "fill": "#14213a",
+                                  "content": "Em obras",
+                                  "fontFamily": "$font",
+                                  "fontSize": 13,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "ClvI2",
+                              "name": "Selo Aceita FGTS",
+                              "height": 28,
+                              "fill": "#ffffff",
+                              "cornerRadius": 999,
+                              "padding": [
+                                0,
+                                12
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "AfoGT",
+                                  "name": "Rótulo",
+                                  "fill": "#14213a",
+                                  "content": "Aceita FGTS",
+                                  "fontFamily": "$font",
+                                  "fontSize": 13,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "PvZNC",
+                      "name": "Corpo",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 20,
+                      "padding": 24,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "I8IP2N",
+                          "name": "Texto",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "dQxhw",
+                              "name": "Bairro",
+                              "fill": "#5e6577",
+                              "content": "Mangabeira",
+                              "fontFamily": "$font",
+                              "fontSize": 14,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "text",
+                              "id": "P5yYo",
+                              "name": "Nome",
+                              "fill": "#14213a",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Residencial Jardim Sul",
+                              "lineHeight": 1.2,
+                              "fontFamily": "$font",
+                              "fontSize": 22,
+                              "fontWeight": "800"
+                            },
+                            {
+                              "type": "text",
+                              "id": "HlqO2",
+                              "name": "Detalhe",
+                              "fill": "#5e6577",
+                              "content": "2 quartos · 45 m²",
+                              "fontFamily": "$font",
+                              "fontSize": 16
+                            },
+                            {
+                              "type": "text",
+                              "id": "Z8kyf",
+                              "name": "Situação",
+                              "fill": "#12284c",
+                              "content": "Entrega em 2027",
+                              "fontFamily": "$font",
+                              "fontSize": 14,
+                              "fontWeight": "700"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "sEoC2",
+                          "name": "Divisor",
+                          "fill": "#e0dbd1",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "frame",
+                          "id": "X2yuD",
+                          "name": "Rodapé",
+                          "width": "fill_container",
+                          "justifyContent": "space_between",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "KUXlL",
+                              "name": "Parcela",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "MifE6",
+                                  "name": "Valor",
+                                  "fill": "#14213a",
+                                  "content": "R$ 620/mês",
+                                  "fontFamily": "$font",
+                                  "fontSize": 22,
+                                  "fontWeight": "800"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "S85Ez",
+                                  "name": "Legenda",
+                                  "fill": "#5e6577",
+                                  "content": "parcela estimada",
+                                  "fontFamily": "$font",
+                                  "fontSize": 13
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "ksgwR",
+                              "name": "Conversar",
+                              "height": 48,
+                              "fill": {
+                                "type": "gradient",
+                                "gradientType": "linear",
+                                "enabled": true,
+                                "rotation": 240,
+                                "size": {
+                                  "height": 1
+                                },
+                                "colors": [
+                                  {
+                                    "color": "#1e9e5a",
+                                    "position": 0
+                                  },
+                                  {
+                                    "color": "#157a45",
+                                    "position": 1
+                                  }
+                                ]
+                              },
+                              "cornerRadius": 999,
+                              "padding": [
+                                0,
+                                24
+                              ],
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "ojkO5",
+                                  "name": "Rótulo",
+                                  "fill": "#ffffff",
+                                  "content": "Conversar",
+                                  "fontFamily": "$font",
+                                  "fontSize": 18,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "JvkOI",
+                  "name": "Card Residencial Parque Valentina",
+                  "clip": true,
+                  "width": "fill_container",
+                  "fill": "#ffffff",
+                  "cornerRadius": 12,
+                  "stroke": "#e0dbd1",
+                  "strokeWidth": 1,
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "uZcbW",
+                      "name": "Foto",
+                      "width": "fill_container",
+                      "height": 268,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "../packages/site/public/empreendimentos/imovel-fachada-topo.jpg",
+                        "mode": "fill"
+                      },
+                      "layout": "none"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "DdCbV",
+                      "name": "Corpo",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 20,
+                      "padding": 24,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "bYtKM",
+                          "name": "Texto",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "A5hvsK",
+                              "name": "Bairro",
+                              "fill": "#5e6577",
+                              "content": "Valentina",
+                              "fontFamily": "$font",
+                              "fontSize": 14,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "text",
+                              "id": "EYs5d",
+                              "name": "Nome",
+                              "fill": "#14213a",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Residencial Parque Valentina",
+                              "lineHeight": 1.2,
+                              "fontFamily": "$font",
+                              "fontSize": 22,
+                              "fontWeight": "800"
+                            },
+                            {
+                              "type": "text",
+                              "id": "wq9Q1",
+                              "name": "Detalhe",
+                              "fill": "#5e6577",
+                              "content": "2 quartos · 42 m²",
+                              "fontFamily": "$font",
+                              "fontSize": 16
+                            },
+                            {
+                              "type": "text",
+                              "id": "PFDDz",
+                              "name": "Situação",
+                              "fill": "#12284c",
+                              "content": "Entrega em 2026",
+                              "fontFamily": "$font",
+                              "fontSize": 14,
+                              "fontWeight": "700"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "r1PATj",
+                          "name": "Divisor",
+                          "fill": "#e0dbd1",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "frame",
+                          "id": "z5He8g",
+                          "name": "Rodapé",
+                          "width": "fill_container",
+                          "justifyContent": "space_between",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "XofGy",
+                              "name": "Parcela",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "dowhG",
+                                  "name": "Valor",
+                                  "fill": "#14213a",
+                                  "content": "R$ 580/mês",
+                                  "fontFamily": "$font",
+                                  "fontSize": 22,
+                                  "fontWeight": "800"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "wywGZ",
+                                  "name": "Legenda",
+                                  "fill": "#5e6577",
+                                  "content": "parcela estimada",
+                                  "fontFamily": "$font",
+                                  "fontSize": 13
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "up93q",
+                              "name": "Conversar",
+                              "height": 48,
+                              "fill": {
+                                "type": "gradient",
+                                "gradientType": "linear",
+                                "enabled": true,
+                                "rotation": 240,
+                                "size": {
+                                  "height": 1
+                                },
+                                "colors": [
+                                  {
+                                    "color": "#1e9e5a",
+                                    "position": 0
+                                  },
+                                  {
+                                    "color": "#157a45",
+                                    "position": 1
+                                  }
+                                ]
+                              },
+                              "cornerRadius": 999,
+                              "padding": [
+                                0,
+                                24
+                              ],
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "yTjWi",
+                                  "name": "Rótulo",
+                                  "fill": "#ffffff",
+                                  "content": "Conversar",
+                                  "fontFamily": "$font",
+                                  "fontSize": 18,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "q5WMFB",
+                  "name": "Card Residencial Alto do Cristo",
+                  "clip": true,
+                  "width": "fill_container",
+                  "fill": "#ffffff",
+                  "cornerRadius": 12,
+                  "stroke": "#e0dbd1",
+                  "strokeWidth": 1,
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "N0KTrM",
+                      "name": "Foto",
+                      "width": "fill_container",
+                      "height": 268,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "../packages/site/public/empreendimentos/imovel-vista-aerea-estrutura.jpg",
+                        "mode": "fill"
+                      },
+                      "layout": "none"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Pn4pF",
+                      "name": "Corpo",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 20,
+                      "padding": 24,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "zmahl",
+                          "name": "Texto",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "Q6Vs8",
+                              "name": "Bairro",
+                              "fill": "#5e6577",
+                              "content": "Cristo Redentor",
+                              "fontFamily": "$font",
+                              "fontSize": 14,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "text",
+                              "id": "YSJqC",
+                              "name": "Nome",
+                              "fill": "#14213a",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Residencial Alto do Cristo",
+                              "lineHeight": 1.2,
+                              "fontFamily": "$font",
+                              "fontSize": 22,
+                              "fontWeight": "800"
+                            },
+                            {
+                              "type": "text",
+                              "id": "osvW4",
+                              "name": "Detalhe",
+                              "fill": "#5e6577",
+                              "content": "2 quartos · 45 m²",
+                              "fontFamily": "$font",
+                              "fontSize": 16
+                            },
+                            {
+                              "type": "text",
+                              "id": "QaD0R",
+                              "name": "Situação",
+                              "fill": "#12284c",
+                              "content": "Pronto para morar",
+                              "fontFamily": "$font",
+                              "fontSize": 14,
+                              "fontWeight": "700"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "v482BH",
+                          "name": "Divisor",
+                          "fill": "#e0dbd1",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "frame",
+                          "id": "LZ5sk",
+                          "name": "Rodapé",
+                          "width": "fill_container",
+                          "justifyContent": "space_between",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "r7vt9n",
+                              "name": "Parcela",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "hLkhN",
+                                  "name": "Valor",
+                                  "fill": "#14213a",
+                                  "content": "R$ 640/mês",
+                                  "fontFamily": "$font",
+                                  "fontSize": 22,
+                                  "fontWeight": "800"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "Rg184",
+                                  "name": "Legenda",
+                                  "fill": "#5e6577",
+                                  "content": "parcela estimada",
+                                  "fontFamily": "$font",
+                                  "fontSize": 13
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "OBDSW",
+                              "name": "Conversar",
+                              "height": 48,
+                              "fill": {
+                                "type": "gradient",
+                                "gradientType": "linear",
+                                "enabled": true,
+                                "rotation": 240,
+                                "size": {
+                                  "height": 1
+                                },
+                                "colors": [
+                                  {
+                                    "color": "#1e9e5a",
+                                    "position": 0
+                                  },
+                                  {
+                                    "color": "#157a45",
+                                    "position": 1
+                                  }
+                                ]
+                              },
+                              "cornerRadius": 999,
+                              "padding": [
+                                0,
+                                24
+                              ],
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "FkTwY",
+                                  "name": "Rótulo",
+                                  "fill": "#ffffff",
+                                  "content": "Conversar",
+                                  "fontFamily": "$font",
+                                  "fontSize": 18,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "uR3r7",
+          "name": "L01.5 Passos",
+          "width": "fill_container",
+          "layout": "vertical",
+          "padding": [
+            160,
+            160,
+            0,
+            160
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "c3y6pQ",
+              "name": "Linha",
+              "width": "fill_container",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "PO4mK",
+                  "name": "Esquerda",
+                  "width": 480,
+                  "layout": "vertical",
+                  "gap": 40,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "o600Qx",
+                      "name": "Título",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "kFecs",
+                          "name": "Tom 1",
+                          "fill": "#14213a",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Do CPF",
+                          "lineHeight": 1.05,
+                          "fontFamily": "$font",
+                          "fontSize": 56,
+                          "fontWeight": "800"
+                        },
+                        {
+                          "type": "text",
+                          "id": "g2XdX6",
+                          "name": "Tom 2",
+                          "fill": "#8b909e",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "à chave.",
+                          "lineHeight": 1.05,
+                          "fontFamily": "$font",
+                          "fontSize": 56,
+                          "fontWeight": "800"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "a5aGIe",
+                      "name": "Botão",
+                      "height": 56,
+                      "fill": {
+                        "type": "gradient",
+                        "gradientType": "linear",
+                        "enabled": true,
+                        "rotation": 240,
+                        "size": {
+                          "height": 1
+                        },
+                        "colors": [
+                          {
+                            "color": "#1e9e5a",
+                            "position": 0
+                          },
+                          {
+                            "color": "#157a45",
+                            "position": 1
+                          }
+                        ]
+                      },
+                      "cornerRadius": 999,
+                      "padding": [
+                        0,
+                        32
+                      ],
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "tdtkT",
+                          "name": "Rótulo",
+                          "fill": "#ffffff",
+                          "content": "Começar agora →",
+                          "fontFamily": "$font",
+                          "fontSize": 18,
+                          "fontWeight": "700"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "OiHy4",
+                  "name": "Direita",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "DuVOg",
+                      "name": "Passo 01",
+                      "width": "fill_container",
+                      "stroke": "#e0dbd1",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "gap": 32,
+                      "padding": [
+                        32,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "eMh4S",
+                          "name": "Número",
+                          "fill": "#8b909e",
+                          "content": "01",
+                          "fontFamily": "$font",
+                          "fontSize": 14,
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "yQadU",
+                          "name": "Frase",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "X9gVB",
+                              "name": "Tom 1",
+                              "fill": "#14213a",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Ver se o seu nome passa",
+                              "lineHeight": 1.2,
+                              "fontFamily": "$font",
+                              "fontSize": 28,
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "H2Konk",
+                              "name": "Tom 2",
+                              "fill": "#8b909e",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "A Caixa analisa e diz quanto você pode financiar.",
+                              "lineHeight": 1.2,
+                              "fontFamily": "$font",
+                              "fontSize": 28,
+                              "fontWeight": "700"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "h3eIc",
+                      "name": "Passo 02",
+                      "width": "fill_container",
+                      "stroke": "#e0dbd1",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "gap": 32,
+                      "padding": [
+                        32,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "nPXZ3",
+                          "name": "Número",
+                          "fill": "#8b909e",
+                          "content": "02",
+                          "fontFamily": "$font",
+                          "fontSize": 14,
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "WGbnM",
+                          "name": "Frase",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "YaRZ1",
+                              "name": "Tom 1",
+                              "fill": "#14213a",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Escolher o apartamento",
+                              "lineHeight": 1.2,
+                              "fontFamily": "$font",
+                              "fontSize": 28,
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "nqIMz",
+                              "name": "Tom 2",
+                              "fill": "#8b909e",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "O corretor mostra o que cabe nesse limite.",
+                              "lineHeight": 1.2,
+                              "fontFamily": "$font",
+                              "fontSize": 28,
+                              "fontWeight": "700"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "dkXWG",
+                      "name": "Passo 03",
+                      "width": "fill_container",
+                      "stroke": "#e0dbd1",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "gap": 32,
+                      "padding": [
+                        32,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "FgNdM",
+                          "name": "Número",
+                          "fill": "#8b909e",
+                          "content": "03",
+                          "fontFamily": "$font",
+                          "fontSize": 14,
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "rBd3j",
+                          "name": "Frase",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "WRn9g",
+                              "name": "Tom 1",
+                              "fill": "#14213a",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Assinar na Caixa",
+                              "lineHeight": 1.2,
+                              "fontFamily": "$font",
+                              "fontSize": 28,
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "text",
+                              "id": "f9fiXD",
+                              "name": "Tom 2",
+                              "fill": "#8b909e",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "A DW acompanha o contrato até a entrega.",
+                              "lineHeight": 1.2,
+                              "fontFamily": "$font",
+                              "fontSize": 28,
+                              "fontWeight": "700"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "HrN0E",
+                      "name": "Fim",
+                      "width": "fill_container",
+                      "stroke": "#e0dbd1",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "padding": [
+                        32,
+                        0,
+                        0,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "n8ii8",
+                          "name": "Link",
+                          "layout": "vertical",
+                          "gap": 4,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "s7HDba",
+                              "name": "Rótulo",
+                              "fill": "#14213a",
+                              "content": "Ver como funciona →",
+                              "fontFamily": "$font",
+                              "fontSize": 16,
+                              "fontWeight": "700"
+                            },
+                            {
+                              "type": "rectangle",
+                              "id": "amMH2",
+                              "name": "Sublinhado",
+                              "fill": "#97d700",
+                              "width": 158,
+                              "height": 2
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "BZ4zD",
+          "name": "L01.6 Quem atende",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 56,
+          "padding": [
+            160,
+            160,
+            0,
+            160
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "WzpGm",
+              "name": "Linha",
+              "width": "fill_container",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "Stc4A",
+                  "name": "Rótulo",
+                  "width": 480,
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "tEE3m",
+                      "name": "Rótulo",
+                      "fill": "#14213a",
+                      "content": "Quem atende você",
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "700"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Hsvdl",
+                  "name": "Título",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "NCySx",
+                      "name": "Título",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "InKxd",
+                          "name": "Tom 1",
+                          "fill": "#14213a",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Gente de verdade,",
+                          "lineHeight": 1.05,
+                          "fontFamily": "$font",
+                          "fontSize": 56,
+                          "fontWeight": "800"
+                        },
+                        {
+                          "type": "text",
+                          "id": "NhkeD",
+                          "name": "Tom 2",
+                          "fill": "#8b909e",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "do outro lado da conversa.",
+                          "lineHeight": 1.05,
+                          "fontFamily": "$font",
+                          "fontSize": 56,
+                          "fontWeight": "800"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "cornerRadius": 24,
+              "id": "LU9AG",
+              "name": "Foto",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "../packages/site/public/empreendimentos/colaboradores-redario.jpg",
+                "mode": "fill"
+              },
+              "width": 1120,
+              "height": 640
+            },
+            {
+              "type": "frame",
+              "id": "c8M78",
+              "name": "Rodapé",
+              "width": "fill_container",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "zo4CF",
+                  "name": "Espaço",
+                  "width": 480,
+                  "height": 1,
+                  "layout": "vertical"
+                },
+                {
+                  "type": "frame",
+                  "id": "RMSoI",
+                  "name": "Texto",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 24,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "yS3no",
+                      "name": "Frase",
+                      "fill": "#5e6577",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Diego e William atendem pelo WhatsApp, no plantão dos empreendimentos ou onde for melhor para você.",
+                      "lineHeight": 1.5,
+                      "fontFamily": "$font",
+                      "fontSize": 20
+                    },
+                    {
+                      "type": "frame",
+                      "id": "FqzfL",
+                      "name": "Link",
+                      "layout": "vertical",
+                      "gap": 4,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "blKwZ",
+                          "name": "Rótulo",
+                          "fill": "#14213a",
+                          "content": "Conheça os corretores →",
+                          "fontFamily": "$font",
+                          "fontSize": 16,
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "um2DX",
+                          "name": "Sublinhado",
+                          "fill": "#97d700",
+                          "width": 185,
+                          "height": 2
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "iEYZO",
+          "name": "L01.7 Depoimentos",
+          "clip": true,
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 56,
+          "padding": [
+            160,
+            0,
+            160,
+            160
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "y0CFYl",
+              "name": "Título",
+              "width": 640,
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "DLRrL",
+                  "name": "Título",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "U6WGQ",
+                      "name": "Tom 1",
+                      "fill": "#14213a",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Quem já",
+                      "lineHeight": 1.05,
+                      "fontFamily": "$font",
+                      "fontSize": 56,
+                      "fontWeight": "800"
+                    },
+                    {
+                      "type": "text",
+                      "id": "M9TMW",
+                      "name": "Tom 2",
+                      "fill": "#8b909e",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "pegou a chave",
+                      "lineHeight": 1.05,
+                      "fontFamily": "$font",
+                      "fontSize": 56,
+                      "fontWeight": "800"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "M4d17",
+              "name": "Faixa",
+              "gap": 24,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "M8VgvT",
+                  "name": "Depoimento Ana",
+                  "width": 420,
+                  "height": 300,
+                  "fill": "#f4f1ec",
+                  "cornerRadius": 12,
+                  "layout": "vertical",
+                  "padding": 32,
+                  "justifyContent": "space_between",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "wv5B8",
+                      "name": "Citação",
+                      "fill": "#14213a",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "“Eu achava que com meu salário não dava. O corretor fez a simulação comigo e em três meses eu assinei.”",
+                      "lineHeight": 1.35,
+                      "fontFamily": "$font",
+                      "fontSize": 22,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "vWxit",
+                      "name": "Autor",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 2,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "gT3Fd",
+                          "name": "Nome",
+                          "fill": "#14213a",
+                          "content": "Ana",
+                          "fontFamily": "$font",
+                          "fontSize": 16,
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "KMPFj",
+                          "name": "Bairro",
+                          "fill": "#5e6577",
+                          "content": "Mangabeira",
+                          "fontFamily": "$font",
+                          "fontSize": 14
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "TBLzB",
+                  "name": "Depoimento Carlos",
+                  "width": 420,
+                  "height": 300,
+                  "fill": "#f4f1ec",
+                  "cornerRadius": 12,
+                  "layout": "vertical",
+                  "padding": 32,
+                  "justifyContent": "space_between",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "BH2CY",
+                      "name": "Citação",
+                      "fill": "#14213a",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "“Usei o FGTS na entrada e ninguém me fez correr atrás de papel sozinho. Mandavam tudo pelo WhatsApp.”",
+                      "lineHeight": 1.35,
+                      "fontFamily": "$font",
+                      "fontSize": 22,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "RvDko",
+                      "name": "Autor",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 2,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "u6b66",
+                          "name": "Nome",
+                          "fill": "#14213a",
+                          "content": "Carlos",
+                          "fontFamily": "$font",
+                          "fontSize": 16,
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "dT0tv",
+                          "name": "Bairro",
+                          "fill": "#5e6577",
+                          "content": "Valentina",
+                          "fontFamily": "$font",
+                          "fontSize": 14
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "MX7ec",
+                  "name": "Depoimento Joana",
+                  "width": 420,
+                  "height": 300,
+                  "fill": "#f4f1ec",
+                  "cornerRadius": 12,
+                  "layout": "vertical",
+                  "padding": 32,
+                  "justifyContent": "space_between",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "Sq43P",
+                      "name": "Citação",
+                      "fill": "#14213a",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "“Saí do aluguel com duas crianças. O que mais ajudou foi saber em que etapa estava, toda semana.”",
+                      "lineHeight": 1.35,
+                      "fontFamily": "$font",
+                      "fontSize": 22,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "WLEGz",
+                      "name": "Autor",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 2,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "XatYF",
+                          "name": "Nome",
+                          "fill": "#14213a",
+                          "content": "Joana",
+                          "fontFamily": "$font",
+                          "fontSize": 16,
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "E3Bfd",
+                          "name": "Bairro",
+                          "fill": "#5e6577",
+                          "content": "Cristo Redentor",
+                          "fontFamily": "$font",
+                          "fontSize": 14
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "YMx5j",
+          "name": "L01.8 Dúvidas",
+          "width": "fill_container",
+          "fill": "#f4f1ec",
+          "layout": "vertical",
+          "gap": 56,
+          "padding": 160,
+          "children": [
+            {
+              "type": "frame",
+              "id": "AWzRK",
+              "name": "Título",
+              "width": 640,
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "j7T3M",
+                  "name": "Título",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "ncBdk",
+                      "name": "Tom 1",
+                      "fill": "#14213a",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Dúvidas",
+                      "lineHeight": 1.05,
+                      "fontFamily": "$font",
+                      "fontSize": 56,
+                      "fontWeight": "800"
+                    },
+                    {
+                      "type": "text",
+                      "id": "oDSmd",
+                      "name": "Tom 2",
+                      "fill": "#8b909e",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "que todo mundo tem",
+                      "lineHeight": 1.05,
+                      "fontFamily": "$font",
+                      "fontSize": 56,
+                      "fontWeight": "800"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "klUox",
+              "name": "Grade",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 48,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "DqNOk",
+                  "name": "Linha",
+                  "width": "fill_container",
+                  "gap": 64,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "akBj1",
+                      "name": "Pergunta",
+                      "width": "fill_container",
+                      "stroke": "#e0dbd1",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "layout": "vertical",
+                      "gap": 12,
+                      "padding": [
+                        24,
+                        0,
+                        0,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "s9OPYm",
+                          "name": "Pergunta",
+                          "fill": "#14213a",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Preciso dar entrada para comprar meu imóvel?",
+                          "lineHeight": 1.3,
+                          "fontFamily": "$font",
+                          "fontSize": 20,
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "T3swB",
+                          "name": "Resposta",
+                          "fill": "#5e6577",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Depende da sua renda, do imóvel escolhido e das condições do financiamento. Benefícios e recursos como o FGTS podem ajudar na composição, mas não é correto prometer compra sem entrada para todas as pessoas. Um corretor pode avaliar o seu caso e explicar as possibilidades.",
+                          "lineHeight": 1.5,
+                          "fontFamily": "$font",
+                          "fontSize": 17
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "hpO02",
+                      "name": "Pergunta",
+                      "width": "fill_container",
+                      "stroke": "#e0dbd1",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "layout": "vertical",
+                      "gap": 12,
+                      "padding": [
+                        24,
+                        0,
+                        0,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "zHFtP",
+                          "name": "Pergunta",
+                          "fill": "#14213a",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Posso usar meu FGTS?",
+                          "lineHeight": 1.3,
+                          "fontFamily": "$font",
+                          "fontSize": 20,
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "QXZnc",
+                          "name": "Resposta",
+                          "fill": "#5e6577",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Em muitos casos, o FGTS pode ser usado na compra do imóvel, desde que o comprador e a operação atendam às regras aplicáveis. A equipe verifica sua situação e orienta quais documentos serão necessários.",
+                          "lineHeight": 1.5,
+                          "fontFamily": "$font",
+                          "fontSize": 17
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "aj5dw",
+                  "name": "Linha",
+                  "width": "fill_container",
+                  "gap": 64,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "gQjYx",
+                      "name": "Pergunta",
+                      "width": "fill_container",
+                      "stroke": "#e0dbd1",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "layout": "vertical",
+                      "gap": 12,
+                      "padding": [
+                        24,
+                        0,
+                        0,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "Y9YowN",
+                          "name": "Pergunta",
+                          "fill": "#14213a",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Quem está com o nome negativado pode financiar?",
+                          "lineHeight": 1.3,
+                          "fontFamily": "$font",
+                          "fontSize": 20,
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "OFZ6T",
+                          "name": "Resposta",
+                          "fill": "#5e6577",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Restrições no CPF podem dificultar a aprovação do financiamento. Como cada situação é diferente, o melhor caminho é conversar com um corretor para entender o que precisa ser regularizado antes de seguir.",
+                          "lineHeight": 1.5,
+                          "fontFamily": "$font",
+                          "fontSize": 17
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "K0jPO",
+                      "name": "Pergunta",
+                      "width": "fill_container",
+                      "stroke": "#e0dbd1",
+                      "strokeWidth": {
+                        "top": 1
+                      },
+                      "layout": "vertical",
+                      "gap": 12,
+                      "padding": [
+                        24,
+                        0,
+                        0,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "Xen9X",
+                          "name": "Pergunta",
+                          "fill": "#14213a",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "O atendimento da DW tem algum custo?",
+                          "lineHeight": 1.3,
+                          "fontFamily": "$font",
+                          "fontSize": 20,
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "m2uflD",
+                          "name": "Resposta",
+                          "fill": "#5e6577",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "O atendimento e a orientação inicial da DW não têm custo para o cliente. Antes de avançar, a equipe também deve explicar com clareza os custos que podem fazer parte da compra do imóvel.",
+                          "lineHeight": 1.5,
+                          "fontFamily": "$font",
+                          "fontSize": 17
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "NfeL4",
+              "name": "Link",
+              "layout": "vertical",
+              "gap": 4,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "f0h1Qc",
+                  "name": "Rótulo",
+                  "fill": "#14213a",
+                  "content": "Ver todas as dúvidas →",
+                  "fontFamily": "$font",
+                  "fontSize": 16,
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "rectangle",
+                  "id": "kYloS",
+                  "name": "Sublinhado",
+                  "fill": "#97d700",
+                  "width": 175,
+                  "height": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "e1YBC",
+          "name": "L01.9 Fecho",
+          "width": "fill_container",
+          "fill": "#0b1b33",
+          "layout": "vertical",
+          "gap": 120,
+          "padding": [
+            120,
+            160,
+            48,
+            160
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "VxNwP",
+              "name": "Chamada",
+              "width": "fill_container",
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "KnQUe",
+                  "name": "Título",
+                  "fill": "#ffffff",
+                  "textGrowth": "fixed-width",
+                  "width": 640,
+                  "content": "Um corretor responde por mensagem, sem compromisso.",
+                  "lineHeight": 1.1,
+                  "fontFamily": "$font",
+                  "fontSize": 48,
+                  "fontWeight": "800"
+                },
+                {
+                  "type": "frame",
+                  "id": "geFOg",
+                  "name": "Botão",
+                  "height": 56,
+                  "fill": {
+                    "type": "gradient",
+                    "gradientType": "linear",
+                    "enabled": true,
+                    "rotation": 240,
+                    "size": {
+                      "height": 1
+                    },
+                    "colors": [
+                      {
+                        "color": "#1e9e5a",
+                        "position": 0
+                      },
+                      {
+                        "color": "#157a45",
+                        "position": 1
+                      }
+                    ]
+                  },
+                  "cornerRadius": 999,
+                  "padding": [
+                    0,
+                    32
+                  ],
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "DGECl",
+                      "name": "Rótulo",
+                      "fill": "#ffffff",
+                      "content": "Falar conosco",
+                      "fontFamily": "$font",
+                      "fontSize": 18,
+                      "fontWeight": "700"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "zc6B5",
+              "name": "Rodapé",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 24,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "lipNs",
+                  "name": "Divisor",
+                  "fill": "#ffffff1f",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "q1zbc",
+                  "name": "Credenciais",
+                  "width": "fill_container",
+                  "justifyContent": "space_between",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "l5XY13",
+                      "name": "Caixa",
+                      "fill": "#c9d5e6",
+                      "content": "Credenciada Caixa para o Minha Casa Minha Vida",
+                      "fontFamily": "$font",
+                      "fontSize": 14
+                    },
+                    {
+                      "type": "text",
+                      "id": "ZqPWP",
+                      "name": "CRECI",
+                      "fill": "#c9d5e6",
+                      "content": "CRECI-PB 0000-J",
+                      "fontFamily": "$font",
+                      "fontSize": 14
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "oheky",
+      "x": 87,
+      "y": 13740,
+      "name": "L02 · Home 390",
+      "clip": true,
+      "width": 390,
+      "fill": "#ffffff",
+      "layout": "vertical",
+      "children": [
+        {
+          "type": "frame",
+          "id": "h8m8Z",
+          "name": "L02.1 Barra",
+          "width": "fill_container",
+          "height": 64,
+          "fill": "#ffffff",
+          "stroke": "#e0dbd1",
+          "strokeWidth": {
+            "bottom": 1
+          },
+          "padding": [
+            0,
+            16
+          ],
+          "justifyContent": "space_between",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "c1nqZO",
+              "name": "Logo",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "../packages/site/public/brand/logo-marca-claro.png",
+                "mode": "fill"
+              },
+              "width": 91,
+              "height": 44
+            },
+            {
+              "type": "frame",
+              "id": "MpSe6",
+              "name": "Falar conosco",
+              "height": 44,
+              "fill": {
+                "type": "gradient",
+                "gradientType": "linear",
+                "enabled": true,
+                "rotation": 240,
+                "size": {
+                  "height": 1
+                },
+                "colors": [
+                  {
+                    "color": "#1e9e5a",
+                    "position": 0
+                  },
+                  {
+                    "color": "#157a45",
+                    "position": 1
+                  }
+                ]
+              },
+              "cornerRadius": 999,
+              "padding": [
+                0,
+                20
+              ],
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "dLaFp",
+                  "name": "Rótulo",
+                  "fill": "#ffffff",
+                  "content": "Falar conosco",
+                  "fontFamily": "$font",
+                  "fontSize": 18,
+                  "fontWeight": "700"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "u3RRn",
+          "name": "L02.2 Hero",
+          "clip": true,
+          "width": "fill_container",
+          "height": 600,
+          "fill": {
+            "type": "image",
+            "enabled": true,
+            "url": "../packages/site/public/hero/ceu.jpg",
+            "mode": "fill"
+          },
+          "layout": "none",
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "Aj9nj",
+              "x": -41,
+              "y": 395,
+              "name": "Prédio",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "../packages/site/public/hero/predio.png",
+                "mode": "fill"
+              },
+              "width": 475,
+              "height": 330
+            },
+            {
+              "type": "rectangle",
+              "id": "nXkRf",
+              "x": -195,
+              "y": 372,
+              "name": "Nuvens",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "../packages/site/public/hero/nuvens-frente.png",
+                "mode": "fill"
+              },
+              "width": 780,
+              "height": 433
+            },
+            {
+              "type": "frame",
+              "id": "wpJW5",
+              "x": 16,
+              "y": 48,
+              "name": "Conteúdo",
+              "width": 358,
+              "layout": "vertical",
+              "gap": 24,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "lvpdM",
+                  "name": "Título",
+                  "layout": "vertical",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "enQUC",
+                      "name": "Tom 1",
+                      "fill": "#12284c",
+                      "content": "Sua casa",
+                      "lineHeight": 1,
+                      "fontFamily": "$font",
+                      "fontSize": 56,
+                      "fontWeight": "800",
+                      "letterSpacing": -1.68
+                    },
+                    {
+                      "type": "text",
+                      "id": "EKt8B",
+                      "name": "Tom 2",
+                      "fill": "#8b909e",
+                      "content": "começa aqui",
+                      "lineHeight": 1,
+                      "fontFamily": "$font",
+                      "fontSize": 56,
+                      "fontWeight": "800",
+                      "letterSpacing": -1.68
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "L8T2tp",
+                  "name": "Subtítulo",
+                  "fill": "#5e6577",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Apartamentos do Minha Casa Minha Vida em João Pessoa, com um corretor do seu lado do primeiro contato até a chave.",
+                  "lineHeight": 1.5,
+                  "textAlign": "center",
+                  "fontFamily": "$font",
+                  "fontSize": 18
+                },
+                {
+                  "type": "frame",
+                  "id": "nJDfX",
+                  "name": "Botão",
+                  "width": "fill_container",
+                  "height": 56,
+                  "fill": {
+                    "type": "gradient",
+                    "gradientType": "linear",
+                    "enabled": true,
+                    "rotation": 240,
+                    "size": {
+                      "height": 1
+                    },
+                    "colors": [
+                      {
+                        "color": "#1e9e5a",
+                        "position": 0
+                      },
+                      {
+                        "color": "#157a45",
+                        "position": 1
+                      }
+                    ]
+                  },
+                  "cornerRadius": 999,
+                  "padding": [
+                    0,
+                    32
+                  ],
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "Z7ogVj",
+                      "name": "Rótulo",
+                      "fill": "#ffffff",
+                      "content": "Falar com um corretor",
+                      "fontFamily": "$font",
+                      "fontSize": 18,
+                      "fontWeight": "700"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "c0FL4o",
+          "name": "L02.3 Por que a DW",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 24,
+          "padding": [
+            96,
+            16,
+            0,
+            16
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "JLncB",
+              "name": "Rótulo",
+              "fill": "#14213a",
+              "content": "Por que a DW",
+              "fontFamily": "$font",
+              "fontSize": 14,
+              "fontWeight": "700"
+            },
+            {
+              "type": "frame",
+              "id": "Z4EAIA",
+              "name": "Parágrafo",
+              "width": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "Prynd",
+                  "name": "Tom 1",
+                  "fill": "#14213a",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Você escolhe a casa.",
+                  "lineHeight": 1.2,
+                  "fontFamily": "$font",
+                  "fontSize": 24,
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "text",
+                  "id": "IylJA",
+                  "name": "Tom 2",
+                  "fill": "#8b909e",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "A gente acompanha o caminho até a chave, com a papelada da Caixa montada aqui mesmo.",
+                  "lineHeight": 1.2,
+                  "fontFamily": "$font",
+                  "fontSize": 24,
+                  "fontWeight": "700"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "cornerRadius": 24,
+              "id": "p8VFp",
+              "name": "Mídia",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "../packages/site/public/empreendimentos/capa-pergolado-e-fachada.jpg",
+                "mode": "fill"
+              },
+              "width": "fill_container",
+              "height": 268
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "GLhJl",
+          "name": "L02.4 Empreendimentos",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 32,
+          "padding": [
+            96,
+            16,
+            0,
+            16
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "Q8dfM",
+              "name": "Cabeçalho",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "GjFMy",
+                  "name": "Título",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "LJ1Qp",
+                      "name": "Tom 1",
+                      "fill": "#14213a",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Empreendimentos",
+                      "lineHeight": 1.1,
+                      "fontFamily": "$font",
+                      "fontSize": 36,
+                      "fontWeight": "800"
+                    },
+                    {
+                      "type": "text",
+                      "id": "DWgMC",
+                      "name": "Tom 2",
+                      "fill": "#8b909e",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "em João Pessoa",
+                      "lineHeight": 1.1,
+                      "fontFamily": "$font",
+                      "fontSize": 36,
+                      "fontWeight": "800"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Gy76U",
+                  "name": "Link",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "psGJX",
+                      "name": "Rótulo",
+                      "fill": "#14213a",
+                      "content": "Falar com um corretor →",
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "R1UpsE",
+                      "name": "Sublinhado",
+                      "fill": "#97d700",
+                      "width": 184,
+                      "height": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "vBJQT",
+              "name": "Grade",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 24,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "SQRBd",
+                  "name": "Card Residencial Jardim Sul",
+                  "clip": true,
+                  "width": "fill_container",
+                  "fill": "#ffffff",
+                  "cornerRadius": 12,
+                  "stroke": "#e0dbd1",
+                  "strokeWidth": 1,
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "qsBzj",
+                      "name": "Foto",
+                      "width": "fill_container",
+                      "height": 268,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "../packages/site/public/empreendimentos/imovel-vista-aerea-blocos.jpg",
+                        "mode": "fill"
+                      },
+                      "layout": "none",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "UuDlY",
+                          "x": 16,
+                          "y": 16,
+                          "name": "Selos",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "GnOAq",
+                              "name": "Selo Em obras",
+                              "height": 28,
+                              "fill": "#ffffff",
+                              "cornerRadius": 999,
+                              "padding": [
+                                0,
+                                12
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "ReD6S",
+                                  "name": "Rótulo",
+                                  "fill": "#14213a",
+                                  "content": "Em obras",
+                                  "fontFamily": "$font",
+                                  "fontSize": 13,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "p0Kfgu",
+                              "name": "Selo Aceita FGTS",
+                              "height": 28,
+                              "fill": "#ffffff",
+                              "cornerRadius": 999,
+                              "padding": [
+                                0,
+                                12
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "z4YHsQ",
+                                  "name": "Rótulo",
+                                  "fill": "#14213a",
+                                  "content": "Aceita FGTS",
+                                  "fontFamily": "$font",
+                                  "fontSize": 13,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "uUbDM",
+                      "name": "Corpo",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 20,
+                      "padding": 20,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "i3yKo1",
+                          "name": "Texto",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "zpITA",
+                              "name": "Bairro",
+                              "fill": "#5e6577",
+                              "content": "Mangabeira",
+                              "fontFamily": "$font",
+                              "fontSize": 14,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "text",
+                              "id": "U5T60",
+                              "name": "Nome",
+                              "fill": "#14213a",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Residencial Jardim Sul",
+                              "lineHeight": 1.2,
+                              "fontFamily": "$font",
+                              "fontSize": 22,
+                              "fontWeight": "800"
+                            },
+                            {
+                              "type": "text",
+                              "id": "v55bz",
+                              "name": "Detalhe",
+                              "fill": "#5e6577",
+                              "content": "2 quartos · 45 m²",
+                              "fontFamily": "$font",
+                              "fontSize": 16
+                            },
+                            {
+                              "type": "text",
+                              "id": "r74g7r",
+                              "name": "Situação",
+                              "fill": "#12284c",
+                              "content": "Entrega em 2027",
+                              "fontFamily": "$font",
+                              "fontSize": 14,
+                              "fontWeight": "700"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "s2KOIv",
+                          "name": "Divisor",
+                          "fill": "#e0dbd1",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "frame",
+                          "id": "cAQBr",
+                          "name": "Rodapé",
+                          "width": "fill_container",
+                          "justifyContent": "space_between",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "M2hz8B",
+                              "name": "Parcela",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Eb0YU",
+                                  "name": "Valor",
+                                  "fill": "#14213a",
+                                  "content": "R$ 620/mês",
+                                  "fontFamily": "$font",
+                                  "fontSize": 22,
+                                  "fontWeight": "800"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "MGNOW",
+                                  "name": "Legenda",
+                                  "fill": "#5e6577",
+                                  "content": "parcela estimada",
+                                  "fontFamily": "$font",
+                                  "fontSize": 13
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "AuYcI",
+                              "name": "Conversar",
+                              "height": 48,
+                              "fill": {
+                                "type": "gradient",
+                                "gradientType": "linear",
+                                "enabled": true,
+                                "rotation": 240,
+                                "size": {
+                                  "height": 1
+                                },
+                                "colors": [
+                                  {
+                                    "color": "#1e9e5a",
+                                    "position": 0
+                                  },
+                                  {
+                                    "color": "#157a45",
+                                    "position": 1
+                                  }
+                                ]
+                              },
+                              "cornerRadius": 999,
+                              "padding": [
+                                0,
+                                24
+                              ],
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "QkPTd",
+                                  "name": "Rótulo",
+                                  "fill": "#ffffff",
+                                  "content": "Conversar",
+                                  "fontFamily": "$font",
+                                  "fontSize": 18,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "hPxJH",
+                  "name": "Card Residencial Parque Valentina",
+                  "clip": true,
+                  "width": "fill_container",
+                  "fill": "#ffffff",
+                  "cornerRadius": 12,
+                  "stroke": "#e0dbd1",
+                  "strokeWidth": 1,
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "ycyFl",
+                      "name": "Foto",
+                      "width": "fill_container",
+                      "height": 268,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "../packages/site/public/empreendimentos/imovel-fachada-topo.jpg",
+                        "mode": "fill"
+                      },
+                      "layout": "none"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "v0D28h",
+                      "name": "Corpo",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 20,
+                      "padding": 20,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "EMc27",
+                          "name": "Texto",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "qUgQx",
+                              "name": "Bairro",
+                              "fill": "#5e6577",
+                              "content": "Valentina",
+                              "fontFamily": "$font",
+                              "fontSize": 14,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "text",
+                              "id": "V4DFG",
+                              "name": "Nome",
+                              "fill": "#14213a",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Residencial Parque Valentina",
+                              "lineHeight": 1.2,
+                              "fontFamily": "$font",
+                              "fontSize": 22,
+                              "fontWeight": "800"
+                            },
+                            {
+                              "type": "text",
+                              "id": "R24jCO",
+                              "name": "Detalhe",
+                              "fill": "#5e6577",
+                              "content": "2 quartos · 42 m²",
+                              "fontFamily": "$font",
+                              "fontSize": 16
+                            },
+                            {
+                              "type": "text",
+                              "id": "ArVze",
+                              "name": "Situação",
+                              "fill": "#12284c",
+                              "content": "Entrega em 2026",
+                              "fontFamily": "$font",
+                              "fontSize": 14,
+                              "fontWeight": "700"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "Og81N",
+                          "name": "Divisor",
+                          "fill": "#e0dbd1",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "frame",
+                          "id": "uRl7J",
+                          "name": "Rodapé",
+                          "width": "fill_container",
+                          "justifyContent": "space_between",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "HbBUj",
+                              "name": "Parcela",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "T3kLt3",
+                                  "name": "Valor",
+                                  "fill": "#14213a",
+                                  "content": "R$ 580/mês",
+                                  "fontFamily": "$font",
+                                  "fontSize": 22,
+                                  "fontWeight": "800"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "t2i6e",
+                                  "name": "Legenda",
+                                  "fill": "#5e6577",
+                                  "content": "parcela estimada",
+                                  "fontFamily": "$font",
+                                  "fontSize": 13
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "R9jyyW",
+                              "name": "Conversar",
+                              "height": 48,
+                              "fill": {
+                                "type": "gradient",
+                                "gradientType": "linear",
+                                "enabled": true,
+                                "rotation": 240,
+                                "size": {
+                                  "height": 1
+                                },
+                                "colors": [
+                                  {
+                                    "color": "#1e9e5a",
+                                    "position": 0
+                                  },
+                                  {
+                                    "color": "#157a45",
+                                    "position": 1
+                                  }
+                                ]
+                              },
+                              "cornerRadius": 999,
+                              "padding": [
+                                0,
+                                24
+                              ],
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "hJRcJ",
+                                  "name": "Rótulo",
+                                  "fill": "#ffffff",
+                                  "content": "Conversar",
+                                  "fontFamily": "$font",
+                                  "fontSize": 18,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "S4TXGu",
+                  "name": "Card Residencial Alto do Cristo",
+                  "clip": true,
+                  "width": "fill_container",
+                  "fill": "#ffffff",
+                  "cornerRadius": 12,
+                  "stroke": "#e0dbd1",
+                  "strokeWidth": 1,
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "xN1dN",
+                      "name": "Foto",
+                      "width": "fill_container",
+                      "height": 268,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "../packages/site/public/empreendimentos/imovel-vista-aerea-estrutura.jpg",
+                        "mode": "fill"
+                      },
+                      "layout": "none"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "VaGBa",
+                      "name": "Corpo",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 20,
+                      "padding": 20,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "eZvqb",
+                          "name": "Texto",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "UNrvT",
+                              "name": "Bairro",
+                              "fill": "#5e6577",
+                              "content": "Cristo Redentor",
+                              "fontFamily": "$font",
+                              "fontSize": 14,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "text",
+                              "id": "uY044",
+                              "name": "Nome",
+                              "fill": "#14213a",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Residencial Alto do Cristo",
+                              "lineHeight": 1.2,
+                              "fontFamily": "$font",
+                              "fontSize": 22,
+                              "fontWeight": "800"
+                            },
+                            {
+                              "type": "text",
+                              "id": "NVc3R",
+                              "name": "Detalhe",
+                              "fill": "#5e6577",
+                              "content": "2 quartos · 45 m²",
+                              "fontFamily": "$font",
+                              "fontSize": 16
+                            },
+                            {
+                              "type": "text",
+                              "id": "TeBiy",
+                              "name": "Situação",
+                              "fill": "#12284c",
+                              "content": "Pronto para morar",
+                              "fontFamily": "$font",
+                              "fontSize": 14,
+                              "fontWeight": "700"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "ko1Fx",
+                          "name": "Divisor",
+                          "fill": "#e0dbd1",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "frame",
+                          "id": "sBeFo",
+                          "name": "Rodapé",
+                          "width": "fill_container",
+                          "justifyContent": "space_between",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "mmYlt",
+                              "name": "Parcela",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Y3818",
+                                  "name": "Valor",
+                                  "fill": "#14213a",
+                                  "content": "R$ 640/mês",
+                                  "fontFamily": "$font",
+                                  "fontSize": 22,
+                                  "fontWeight": "800"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "HObsK",
+                                  "name": "Legenda",
+                                  "fill": "#5e6577",
+                                  "content": "parcela estimada",
+                                  "fontFamily": "$font",
+                                  "fontSize": 13
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "VciuZ",
+                              "name": "Conversar",
+                              "height": 48,
+                              "fill": {
+                                "type": "gradient",
+                                "gradientType": "linear",
+                                "enabled": true,
+                                "rotation": 240,
+                                "size": {
+                                  "height": 1
+                                },
+                                "colors": [
+                                  {
+                                    "color": "#1e9e5a",
+                                    "position": 0
+                                  },
+                                  {
+                                    "color": "#157a45",
+                                    "position": 1
+                                  }
+                                ]
+                              },
+                              "cornerRadius": 999,
+                              "padding": [
+                                0,
+                                24
+                              ],
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "kaePR",
+                                  "name": "Rótulo",
+                                  "fill": "#ffffff",
+                                  "content": "Conversar",
+                                  "fontFamily": "$font",
+                                  "fontSize": 18,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "GsJ51",
+          "name": "L02.5 Passos",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 32,
+          "padding": [
+            96,
+            16,
+            0,
+            16
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "nR8i0",
+              "name": "Topo",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 24,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "MzXa5",
+                  "name": "Título",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "YAXAt",
+                      "name": "Tom 1",
+                      "fill": "#14213a",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Do CPF",
+                      "lineHeight": 1.1,
+                      "fontFamily": "$font",
+                      "fontSize": 36,
+                      "fontWeight": "800"
+                    },
+                    {
+                      "type": "text",
+                      "id": "MnmX4",
+                      "name": "Tom 2",
+                      "fill": "#8b909e",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "à chave.",
+                      "lineHeight": 1.1,
+                      "fontFamily": "$font",
+                      "fontSize": 36,
+                      "fontWeight": "800"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "h942c",
+                  "name": "Botão",
+                  "width": "fill_container",
+                  "height": 56,
+                  "fill": {
+                    "type": "gradient",
+                    "gradientType": "linear",
+                    "enabled": true,
+                    "rotation": 240,
+                    "size": {
+                      "height": 1
+                    },
+                    "colors": [
+                      {
+                        "color": "#1e9e5a",
+                        "position": 0
+                      },
+                      {
+                        "color": "#157a45",
+                        "position": 1
+                      }
+                    ]
+                  },
+                  "cornerRadius": 999,
+                  "padding": [
+                    0,
+                    32
+                  ],
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "rfVbM",
+                      "name": "Rótulo",
+                      "fill": "#ffffff",
+                      "content": "Começar agora →",
+                      "fontFamily": "$font",
+                      "fontSize": 18,
+                      "fontWeight": "700"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "F9dC9",
+              "name": "Lista",
+              "width": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "jvxOT",
+                  "name": "Passo 01",
+                  "width": "fill_container",
+                  "stroke": "#e0dbd1",
+                  "strokeWidth": {
+                    "top": 1
+                  },
+                  "layout": "vertical",
+                  "gap": 8,
+                  "padding": [
+                    24,
+                    0
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "NZA97",
+                      "name": "Número",
+                      "fill": "#8b909e",
+                      "content": "01",
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "QrSiS",
+                      "name": "Tom 1",
+                      "fill": "#14213a",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Ver se o seu nome passa",
+                      "lineHeight": 1.2,
+                      "fontFamily": "$font",
+                      "fontSize": 24,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "dK5vw",
+                      "name": "Tom 2",
+                      "fill": "#8b909e",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "A Caixa analisa e diz quanto você pode financiar.",
+                      "lineHeight": 1.2,
+                      "fontFamily": "$font",
+                      "fontSize": 24,
+                      "fontWeight": "700"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "q9n2k",
+                  "name": "Passo 02",
+                  "width": "fill_container",
+                  "stroke": "#e0dbd1",
+                  "strokeWidth": {
+                    "top": 1
+                  },
+                  "layout": "vertical",
+                  "gap": 8,
+                  "padding": [
+                    24,
+                    0
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "LGVMl",
+                      "name": "Número",
+                      "fill": "#8b909e",
+                      "content": "02",
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "MElOx",
+                      "name": "Tom 1",
+                      "fill": "#14213a",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Escolher o apartamento",
+                      "lineHeight": 1.2,
+                      "fontFamily": "$font",
+                      "fontSize": 24,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "lj8Us",
+                      "name": "Tom 2",
+                      "fill": "#8b909e",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "O corretor mostra o que cabe nesse limite.",
+                      "lineHeight": 1.2,
+                      "fontFamily": "$font",
+                      "fontSize": 24,
+                      "fontWeight": "700"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "bVsvX",
+                  "name": "Passo 03",
+                  "width": "fill_container",
+                  "stroke": "#e0dbd1",
+                  "strokeWidth": {
+                    "top": 1
+                  },
+                  "layout": "vertical",
+                  "gap": 8,
+                  "padding": [
+                    24,
+                    0
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "z0b3ba",
+                      "name": "Número",
+                      "fill": "#8b909e",
+                      "content": "03",
+                      "fontFamily": "$font",
+                      "fontSize": 14,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "b7OTa",
+                      "name": "Tom 1",
+                      "fill": "#14213a",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Assinar na Caixa",
+                      "lineHeight": 1.2,
+                      "fontFamily": "$font",
+                      "fontSize": 24,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "evRN4",
+                      "name": "Tom 2",
+                      "fill": "#8b909e",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "A DW acompanha o contrato até a entrega.",
+                      "lineHeight": 1.2,
+                      "fontFamily": "$font",
+                      "fontSize": 24,
+                      "fontWeight": "700"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "VYMTA",
+                  "name": "Fim",
+                  "width": "fill_container",
+                  "stroke": "#e0dbd1",
+                  "strokeWidth": {
+                    "top": 1
+                  },
+                  "padding": [
+                    24,
+                    0,
+                    0,
+                    0
+                  ],
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "Dv5Cl",
+                      "name": "Link",
+                      "layout": "vertical",
+                      "gap": 4,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "WG3Ex",
+                          "name": "Rótulo",
+                          "fill": "#14213a",
+                          "content": "Ver como funciona →",
+                          "fontFamily": "$font",
+                          "fontSize": 16,
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "rectangle",
+                          "id": "tXBF7",
+                          "name": "Sublinhado",
+                          "fill": "#97d700",
+                          "width": 158,
+                          "height": 2
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "uIs42",
+          "name": "L02.6 Quem atende",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 24,
+          "padding": [
+            96,
+            16,
+            0,
+            16
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "DXY3R",
+              "name": "Rótulo",
+              "fill": "#14213a",
+              "content": "Quem atende você",
+              "fontFamily": "$font",
+              "fontSize": 14,
+              "fontWeight": "700"
+            },
+            {
+              "type": "frame",
+              "id": "nLL4S",
+              "name": "Título",
+              "width": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "C8O3Os",
+                  "name": "Tom 1",
+                  "fill": "#14213a",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Gente de verdade,",
+                  "lineHeight": 1.1,
+                  "fontFamily": "$font",
+                  "fontSize": 36,
+                  "fontWeight": "800"
+                },
+                {
+                  "type": "text",
+                  "id": "DFigt",
+                  "name": "Tom 2",
+                  "fill": "#8b909e",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "do outro lado da conversa.",
+                  "lineHeight": 1.1,
+                  "fontFamily": "$font",
+                  "fontSize": 36,
+                  "fontWeight": "800"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "cornerRadius": 24,
+              "id": "v44Ei",
+              "name": "Foto",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "../packages/site/public/empreendimentos/colaboradores-redario.jpg",
+                "mode": "fill"
+              },
+              "width": "fill_container",
+              "height": 420
+            },
+            {
+              "type": "text",
+              "id": "dirut",
+              "name": "Frase",
+              "fill": "#5e6577",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Diego e William atendem pelo WhatsApp, no plantão dos empreendimentos ou onde for melhor para você.",
+              "lineHeight": 1.5,
+              "fontFamily": "$font",
+              "fontSize": 18
+            },
+            {
+              "type": "frame",
+              "id": "Df0Lk",
+              "name": "Link",
+              "layout": "vertical",
+              "gap": 4,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "FwMB1",
+                  "name": "Rótulo",
+                  "fill": "#14213a",
+                  "content": "Conheça os corretores →",
+                  "fontFamily": "$font",
+                  "fontSize": 16,
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "rectangle",
+                  "id": "h9Uh2z",
+                  "name": "Sublinhado",
+                  "fill": "#97d700",
+                  "width": 185,
+                  "height": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "vHVOG",
+          "name": "L02.7 Depoimentos",
+          "clip": true,
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 32,
+          "padding": [
+            96,
+            0,
+            96,
+            16
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "sG8vh",
+              "name": "Título",
+              "width": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "T5DpN",
+                  "name": "Tom 1",
+                  "fill": "#14213a",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Quem já",
+                  "lineHeight": 1.1,
+                  "fontFamily": "$font",
+                  "fontSize": 36,
+                  "fontWeight": "800"
+                },
+                {
+                  "type": "text",
+                  "id": "RDvfL",
+                  "name": "Tom 2",
+                  "fill": "#8b909e",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "pegou a chave",
+                  "lineHeight": 1.1,
+                  "fontFamily": "$font",
+                  "fontSize": 36,
+                  "fontWeight": "800"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "X2JJey",
+              "name": "Faixa",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "Sc2nl",
+                  "name": "Depoimento Ana",
+                  "width": 300,
+                  "height": 300,
+                  "fill": "#f4f1ec",
+                  "cornerRadius": 12,
+                  "layout": "vertical",
+                  "padding": 24,
+                  "justifyContent": "space_between",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "DbXwm",
+                      "name": "Citação",
+                      "fill": "#14213a",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "“Eu achava que com meu salário não dava. O corretor fez a simulação comigo e em três meses eu assinei.”",
+                      "lineHeight": 1.35,
+                      "fontFamily": "$font",
+                      "fontSize": 20,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "cfqpZ",
+                      "name": "Autor",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 2,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "mk5QI",
+                          "name": "Nome",
+                          "fill": "#14213a",
+                          "content": "Ana",
+                          "fontFamily": "$font",
+                          "fontSize": 16,
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "gOwJ4",
+                          "name": "Bairro",
+                          "fill": "#5e6577",
+                          "content": "Mangabeira",
+                          "fontFamily": "$font",
+                          "fontSize": 14
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "f258gF",
+                  "name": "Depoimento Carlos",
+                  "width": 300,
+                  "height": 300,
+                  "fill": "#f4f1ec",
+                  "cornerRadius": 12,
+                  "layout": "vertical",
+                  "padding": 24,
+                  "justifyContent": "space_between",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "S0wq8Q",
+                      "name": "Citação",
+                      "fill": "#14213a",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "“Usei o FGTS na entrada e ninguém me fez correr atrás de papel sozinho. Mandavam tudo pelo WhatsApp.”",
+                      "lineHeight": 1.35,
+                      "fontFamily": "$font",
+                      "fontSize": 20,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Q8Bav",
+                      "name": "Autor",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 2,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "Cqw6n",
+                          "name": "Nome",
+                          "fill": "#14213a",
+                          "content": "Carlos",
+                          "fontFamily": "$font",
+                          "fontSize": 16,
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "vF40g",
+                          "name": "Bairro",
+                          "fill": "#5e6577",
+                          "content": "Valentina",
+                          "fontFamily": "$font",
+                          "fontSize": 14
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "nvYgl",
+                  "name": "Depoimento Joana",
+                  "width": 300,
+                  "height": 300,
+                  "fill": "#f4f1ec",
+                  "cornerRadius": 12,
+                  "layout": "vertical",
+                  "padding": 24,
+                  "justifyContent": "space_between",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "chnVv",
+                      "name": "Citação",
+                      "fill": "#14213a",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "“Saí do aluguel com duas crianças. O que mais ajudou foi saber em que etapa estava, toda semana.”",
+                      "lineHeight": 1.35,
+                      "fontFamily": "$font",
+                      "fontSize": 20,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "qMXn1",
+                      "name": "Autor",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 2,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "dVvOu",
+                          "name": "Nome",
+                          "fill": "#14213a",
+                          "content": "Joana",
+                          "fontFamily": "$font",
+                          "fontSize": 16,
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ixS4i",
+                          "name": "Bairro",
+                          "fill": "#5e6577",
+                          "content": "Cristo Redentor",
+                          "fontFamily": "$font",
+                          "fontSize": 14
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "e2TmP",
+          "name": "L02.8 Dúvidas",
+          "width": "fill_container",
+          "fill": "#f4f1ec",
+          "layout": "vertical",
+          "gap": 32,
+          "padding": [
+            96,
+            16
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "S8U3M",
+              "name": "Título",
+              "width": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "j9Ua9",
+                  "name": "Tom 1",
+                  "fill": "#14213a",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Dúvidas",
+                  "lineHeight": 1.1,
+                  "fontFamily": "$font",
+                  "fontSize": 36,
+                  "fontWeight": "800"
+                },
+                {
+                  "type": "text",
+                  "id": "lwru6",
+                  "name": "Tom 2",
+                  "fill": "#8b909e",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "que todo mundo tem",
+                  "lineHeight": 1.1,
+                  "fontFamily": "$font",
+                  "fontSize": 36,
+                  "fontWeight": "800"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "dPMxR",
+              "name": "Lista",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 32,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "Y7n8n2",
+                  "name": "Pergunta",
+                  "width": "fill_container",
+                  "stroke": "#e0dbd1",
+                  "strokeWidth": {
+                    "top": 1
+                  },
+                  "layout": "vertical",
+                  "gap": 12,
+                  "padding": [
+                    24,
+                    0,
+                    0,
+                    0
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "sEAB2",
+                      "name": "Pergunta",
+                      "fill": "#14213a",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Preciso dar entrada para comprar meu imóvel?",
+                      "lineHeight": 1.3,
+                      "fontFamily": "$font",
+                      "fontSize": 20,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "HpFT2",
+                      "name": "Resposta",
+                      "fill": "#5e6577",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Depende da sua renda, do imóvel escolhido e das condições do financiamento. Benefícios e recursos como o FGTS podem ajudar na composição, mas não é correto prometer compra sem entrada para todas as pessoas. Um corretor pode avaliar o seu caso e explicar as possibilidades.",
+                      "lineHeight": 1.5,
+                      "fontFamily": "$font",
+                      "fontSize": 17
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "gG5R5",
+                  "name": "Pergunta",
+                  "width": "fill_container",
+                  "stroke": "#e0dbd1",
+                  "strokeWidth": {
+                    "top": 1
+                  },
+                  "layout": "vertical",
+                  "gap": 12,
+                  "padding": [
+                    24,
+                    0,
+                    0,
+                    0
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "s5Qqd",
+                      "name": "Pergunta",
+                      "fill": "#14213a",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Posso usar meu FGTS?",
+                      "lineHeight": 1.3,
+                      "fontFamily": "$font",
+                      "fontSize": 20,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "jJozp",
+                      "name": "Resposta",
+                      "fill": "#5e6577",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Em muitos casos, o FGTS pode ser usado na compra do imóvel, desde que o comprador e a operação atendam às regras aplicáveis. A equipe verifica sua situação e orienta quais documentos serão necessários.",
+                      "lineHeight": 1.5,
+                      "fontFamily": "$font",
+                      "fontSize": 17
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "o8RIR",
+                  "name": "Pergunta",
+                  "width": "fill_container",
+                  "stroke": "#e0dbd1",
+                  "strokeWidth": {
+                    "top": 1
+                  },
+                  "layout": "vertical",
+                  "gap": 12,
+                  "padding": [
+                    24,
+                    0,
+                    0,
+                    0
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "uWYw1",
+                      "name": "Pergunta",
+                      "fill": "#14213a",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Quem está com o nome negativado pode financiar?",
+                      "lineHeight": 1.3,
+                      "fontFamily": "$font",
+                      "fontSize": 20,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "L26qU",
+                      "name": "Resposta",
+                      "fill": "#5e6577",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Restrições no CPF podem dificultar a aprovação do financiamento. Como cada situação é diferente, o melhor caminho é conversar com um corretor para entender o que precisa ser regularizado antes de seguir.",
+                      "lineHeight": 1.5,
+                      "fontFamily": "$font",
+                      "fontSize": 17
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "W5MVB",
+                  "name": "Pergunta",
+                  "width": "fill_container",
+                  "stroke": "#e0dbd1",
+                  "strokeWidth": {
+                    "top": 1
+                  },
+                  "layout": "vertical",
+                  "gap": 12,
+                  "padding": [
+                    24,
+                    0,
+                    0,
+                    0
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "c4HwL7",
+                      "name": "Pergunta",
+                      "fill": "#14213a",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "O atendimento da DW tem algum custo?",
+                      "lineHeight": 1.3,
+                      "fontFamily": "$font",
+                      "fontSize": 20,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Nrjr0",
+                      "name": "Resposta",
+                      "fill": "#5e6577",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "O atendimento e a orientação inicial da DW não têm custo para o cliente. Antes de avançar, a equipe também deve explicar com clareza os custos que podem fazer parte da compra do imóvel.",
+                      "lineHeight": 1.5,
+                      "fontFamily": "$font",
+                      "fontSize": 17
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "T8lC8",
+              "name": "Link",
+              "layout": "vertical",
+              "gap": 4,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "JgoCP",
+                  "name": "Rótulo",
+                  "fill": "#14213a",
+                  "content": "Ver todas as dúvidas →",
+                  "fontFamily": "$font",
+                  "fontSize": 16,
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "rectangle",
+                  "id": "QADd5",
+                  "name": "Sublinhado",
+                  "fill": "#97d700",
+                  "width": 175,
+                  "height": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "xFqwx",
+          "name": "L02.9 Fecho",
+          "width": "fill_container",
+          "fill": "#0b1b33",
+          "layout": "vertical",
+          "gap": 80,
+          "padding": [
+            96,
+            16,
+            40,
+            16
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "ZjxkU",
+              "name": "Chamada",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 32,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "npzC6",
+                  "name": "Título",
+                  "fill": "#ffffff",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Um corretor responde por mensagem, sem compromisso.",
+                  "lineHeight": 1.15,
+                  "fontFamily": "$font",
+                  "fontSize": 32,
+                  "fontWeight": "800"
+                },
+                {
+                  "type": "frame",
+                  "id": "inYUY",
+                  "name": "Botão",
+                  "width": "fill_container",
+                  "height": 56,
+                  "fill": {
+                    "type": "gradient",
+                    "gradientType": "linear",
+                    "enabled": true,
+                    "rotation": 240,
+                    "size": {
+                      "height": 1
+                    },
+                    "colors": [
+                      {
+                        "color": "#1e9e5a",
+                        "position": 0
+                      },
+                      {
+                        "color": "#157a45",
+                        "position": 1
+                      }
+                    ]
+                  },
+                  "cornerRadius": 999,
+                  "padding": [
+                    0,
+                    32
+                  ],
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "mFXIF",
+                      "name": "Rótulo",
+                      "fill": "#ffffff",
+                      "content": "Falar conosco",
+                      "fontFamily": "$font",
+                      "fontSize": 18,
+                      "fontWeight": "700"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "xh9NL",
+              "name": "Rodapé",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "wb5W8",
+                  "name": "Divisor",
+                  "fill": "#ffffff1f",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "text",
+                  "id": "Gr7bt",
+                  "name": "Caixa",
+                  "fill": "#c9d5e6",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Credenciada Caixa para o Minha Casa Minha Vida",
+                  "fontFamily": "$font",
+                  "fontSize": 14
+                },
+                {
+                  "type": "text",
+                  "id": "UGFbY",
+                  "name": "CRECI",
+                  "fill": "#c9d5e6",
+                  "content": "CRECI-PB 0000-J",
+                  "fontFamily": "$font",
+                  "fontSize": 14
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "ZCHkj",
+      "x": 677,
+      "y": 13740,
+      "name": "L01.2b Hero · fim",
+      "clip": true,
+      "width": 1440,
+      "height": 900,
+      "fill": {
+        "type": "image",
+        "enabled": true,
+        "url": "../packages/site/public/hero/ceu.jpg",
+        "mode": "fill"
+      },
+      "layout": "none",
+      "children": [
+        {
+          "type": "frame",
+          "id": "qlUGi",
+          "x": 0,
+          "y": 280,
+          "name": "Marca",
+          "width": 1440,
+          "layout": "vertical",
+          "gap": 24,
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "Y7xIr",
+              "name": "Marca DW",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "../packages/site/public/hero/marca-predio.png",
+                "mode": "fill"
+              },
+              "width": 700,
+              "height": 339
+            }
+          ]
+        },
+        {
+          "type": "rectangle",
+          "id": "f6VXh",
+          "x": 0,
+          "y": 430,
+          "name": "Nuvens",
+          "fill": {
+            "type": "image",
+            "enabled": true,
+            "url": "../packages/site/public/hero/nuvens-frente.png",
+            "mode": "fill"
+          },
+          "width": 1440,
+          "height": 800
         }
       ]
     }

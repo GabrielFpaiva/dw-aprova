@@ -125,7 +125,7 @@ git commit -m "design: FIND-style home in the pen (desktop and mobile)"
 
 - [ ] **Step 1:** gerar `ceu.jpg` e `nuvens-frente.png` (skill `nano-banana-2:generate-image`; remover fundo das nuvens com a ferramenta de remoção de fundo disponível).
 - [ ] **Step 2:** recortar o prédio de uma foto real (preferir `capa-pergolado-e-fachada.jpg` ou `capa-playground-e-fachada.jpg`); conferir que nenhuma marca ficou legível.
-- [ ] **Step 3:** refazer `L01.2`/`L02.2`: céu de fundo, título em dois tons, subtítulo, pílula, prédio 38% abaixo da base saindo das nuvens, nuvens na frente. Desenhar `L01.2b` com "DW" vazado mostrando o prédio e "Imóveis JP" embaixo.
+- [ ] **Step 3:** refazer `L01.2`/`L02.2`: céu de fundo, título em dois tons, subtítulo, pílula, prédio 38% abaixo da base saindo das nuvens, nuvens na frente. Desenhar `L01.2b` com o logo DW (marca) recortando o prédio, sozinho no céu.
 - [ ] **Step 4:** trocar as fotos com "Porto Resort" (Por que a DW, card Parque Valentina). Salvar, exportar, **GATE: Gabriel aprova**.
 
 ---
@@ -759,7 +759,6 @@ Em `lib/home.ts`, trocar `hero` e `porQue` por:
 		ceu: '/hero/ceu.jpg',
 		nuvens: '/hero/nuvens-frente.png',
 		predio: '/hero/predio.png',
-		marca: { letras: 'DW', linha: 'Imóveis JP' },
 	},
 	porQue: {
 		rotulo: 'Por que a DW',
@@ -808,7 +807,7 @@ import { DoisTons } from './DoisTons'
  * reduzido a seção tem a altura da tela, nada fica preso e só o estado inicial aparece.
  */
 export function Hero() {
-	const { titulo, subtitulo, acao, ceu, nuvens, predio, marca } = HOME.hero
+	const { titulo, subtitulo, acao, ceu, nuvens, predio } = HOME.hero
 	const movimento = useMovimento()
 	const trilho = useRef<HTMLElement>(null)
 	const { scrollYProgress: p } = useScroll({ target: trilho, offset: ['start start', 'end end'] })
@@ -845,10 +844,7 @@ export function Hero() {
 
 				{movimento && (
 					<motion.div className="lp-hero-marca" aria-hidden="true" style={{ opacity: marcaOpacidade }}>
-						<p className="lp-hero-letras" style={{ backgroundImage: `url(${predio})` }}>
-							{marca.letras}
-						</p>
-						<p className="lp-hero-linha">{marca.linha}</p>
+						<div className="lp-hero-logo" style={{ backgroundImage: `url(${predio})` }} />
 					</motion.div>
 				)}
 
@@ -1742,19 +1738,21 @@ Sem rodapé de atribuição. Mandar o link do preview da Vercel ao Gabriel. Ele 
 
 ## Ids do Pen
 
-Preenchida na Task 1 (home) e na Task 10 (rotas).
+Preenchida na Task 1/1b (home). Rotas internas entram na Task 10.
 
 | Frame | 1440 | 390 |
 |---|---|---|
-| Barra (.1) | | |
-| Hero (.2) | | |
-| Por que a DW (.3) | | |
-| Empreendimentos (.4) | | |
-| Passos (.5) | | |
-| Quem atende (.6) | | |
-| Depoimentos (.7) | | |
-| Dúvidas (.8) | | |
-| Fecho (.9) | | |
+| Raiz | CwhoG | oheky |
+| Barra (.1) | BNEYf | h8m8Z |
+| Hero (.2) | xwuy2 | u3RRn |
+| Hero · fim (.2b, 1440×900; marca Y7xIr) | ZCHkj | — |
+| Por que a DW (.3) | QQp3M | c0FL4o |
+| Empreendimentos (.4) | yiW3S | GLhJl |
+| Passos (.5) | uR3r7 | GsJ51 |
+| Quem atende (.6) | BZ4zD | uIs42 |
+| Depoimentos (.7) | iEYZO | vHVOG |
+| Dúvidas (.8) | YMx5j | e2TmP |
+| Fecho (.9) | e1YBC | xFqwx |
 | Como funciona (L03) | | |
 | Colaboradores (L04) | | |
 | Dúvidas (L05) | | |
