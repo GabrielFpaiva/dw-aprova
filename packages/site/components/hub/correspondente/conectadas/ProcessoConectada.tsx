@@ -16,6 +16,7 @@ import {
 } from '@/lib/hub/envioAoBanco'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { data, diaMes, diasNaEtapa, iniciais as iniciaisDe } from '@/lib/hub/formatar'
+import { liberarFormulario, problemaDoFormulario } from '@/lib/hub/formulario'
 import { useAcao } from '@/lib/hub/useAcao'
 import { ETAPA_ADICIONADA, useAdicionarEtapa } from '@/lib/hub/useAdicionarEtapa'
 import { useAnaliseDeCredito } from '@/lib/hub/useAnaliseDeCredito'
@@ -27,7 +28,7 @@ import { etapaBancaria, rotuloNoCabecalho } from '../../etapas'
 import { HistoricoConectada } from '../../gerente/conectadas/AbasDeLeituraConectadas'
 import { NOME_DO_DOCUMENTO } from '../../gerente/conectadas/documentos'
 import { DialogoDeEnvio } from '../DialogoDeEnvio'
-import { type AbaDoProcesso, Processo } from '../Processo'
+import { type AbaDoProcesso, type AcaoDireta, Processo } from '../Processo'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
 import {
 	complementosDasEtapas,
@@ -57,6 +58,10 @@ const TELA_VELHA = new Set([
 	'TRANSICAO_DE_PROCESSO_INVALIDA',
 	'NEGOCIACAO_ENCERRADA',
 	'PROCESSO_NAO_ENCONTRADO',
+	// os marcos da assinatura (task 03): outra aba já registrou, ou o envio espera o assinado
+	'MARCO_JA_REGISTRADO',
+	'FORMULARIO_NAO_LIBERADO',
+	'ASSINADO_NAO_RECEBIDO',
 ])
 
 function detalheDoRetorno(r: ProcessoLido['retornos'][number]): string {
@@ -109,12 +114,51 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	const complemento = complementosDasEtapas(l, agora)
 	const etapa = rotuloNoCabecalho(l.processo.etapa, etapaBancaria(l.processo.etapa))
 
-	async function agir(qual: 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR') {
+	async function agir(qual: AcaoDireta) {
 		if (andamento.ocupada) return
 		andamento.limparErro()
 		// os dados do envio vêm antes, no diálogo: o anel só gira enquanto a API trabalha
 		if (qual === 'REGISTRAR_ENVIO') return setEnvio({ protocolo: '', data: hojeDigitado() })
+		if (qual === 'REGISTRAR_ASSINADO_RECEBIDO') {
+			const registrou = await andamento.executar(qual, () =>
+				escreverEReler(`/processos-caixa/${id}/assinado-recebido`, 'POST', {}),
+			)
+			if (registrou)
+				setAviso({
+					texto: 'Assinado recebido registrado. O envio ao banco está liberado.',
+					chave: Date.now(),
+				})
+			return
+		}
 		await andamento.executar(qual, () => escreverEReler(`/processos-caixa/${id}/etapa`, 'PATCH', {}))
+	}
+
+	/**
+	 * Marco 2 da task 03: o PDF escolhido sobe em dois passos (`liberarFormulario`) e a tela relê. O
+	 * arquivo errado se confere aqui, antes de subir, com o código que a API daria.
+	 */
+	async function liberar(arquivo: File) {
+		if (andamento.ocupada) return
+		andamento.limparErro()
+		const problema = problemaDoFormulario(arquivo, l.limiteDeArquivoMb)
+		const trocou = l.complemento.assinatura?.formularioEm != null
+		const liberou = await andamento.executar('LIBERAR_FORMULARIO', async () => {
+			if (problema) throw new ErroDaApi(422, problema)
+			try {
+				await liberarFormulario(id, arquivo)
+			} catch (e) {
+				if (e instanceof ErroDaApi && e.codigo && TELA_VELHA.has(e.codigo)) void leitura.recarregar()
+				throw e
+			}
+			await leitura.recarregar()
+		})
+		if (liberou)
+			setAviso({
+				texto: trocou
+					? 'Formulário trocado. O corretor foi avisado.'
+					: 'Formulário liberado. O corretor foi avisado para baixar e levar ao cliente.',
+				chave: Date.now(),
+			})
 	}
 
 	/** Escreve e relê. Se a API diz que a tela está velha, relê do mesmo jeito e devolve o erro. */
@@ -238,7 +282,9 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 					pendencia: `${base}/retorno?tipo=INCONFORMIDADE&corretor=1`,
 				}}
 				aoAgir={agir}
-				ocupada={andamento.ocupada as 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR' | null}
+				ocupada={andamento.ocupada as AcaoDireta | 'LIBERAR_FORMULARIO' | null}
+				aoLiberarFormulario={andamento.ocupada ? undefined : liberar}
+				formularioLiberado={l.complemento.assinatura?.formularioEm != null}
 				aoRegistrarCredito={
 					podeAnalisar && !andamento.ocupada
 						? () => {

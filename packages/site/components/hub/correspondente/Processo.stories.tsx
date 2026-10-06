@@ -77,6 +77,37 @@ export const CorrecaoComOCorretor: StoryObj<typeof Processo> = {
 	},
 }
 
+/**
+ * Task 03, fora do pen: aguardando assinatura com o formulário já liberado. Troca o arquivo ou registra
+ * o assinado; o envio ao banco só aparece depois do assinado.
+ */
+export const AguardandoAssinatura: StoryObj<typeof Processo> = {
+	args: {
+		...Padrao.args,
+		processo: {
+			...(Padrao.args?.processo as NonNullable<NonNullable<typeof Padrao.args>['processo']>),
+			titulo: 'Ana Paula Santos',
+			situacao: { rotulo: 'Aguardando assinatura há 2 dias', tom: 'warn' },
+		},
+		acoes: ['CADASTRAR_SIMULACAO', 'LIBERAR_FORMULARIO', 'REGISTRAR_ASSINADO_RECEBIDO'],
+		formularioLiberado: true,
+		aoLiberarFormulario: () => {},
+		etapas: [
+			{ titulo: 'Documentos recebidos', detalhe: '19/08 · 7 arquivos anexados', estado: 'feito' },
+			{ titulo: 'Análise de crédito', detalhe: '20/08 · Aprovado · 30% do imóvel', estado: 'feito' },
+			{ titulo: 'Simulação', detalhe: '21/08 · parcela estimada de R$ 1.847', estado: 'feito' },
+			{
+				titulo: 'Aguardando assinatura',
+				detalhe: '22/08 · formulário liberado em 22/08',
+				estado: 'atual',
+			},
+			{ titulo: 'Documentação enviada', detalhe: '—', estado: 'futuro' },
+			{ titulo: 'Em análise', detalhe: '—', estado: 'futuro' },
+			{ titulo: 'Conformidade', detalhe: '—', estado: 'futuro' },
+		],
+	},
+}
+
 /** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
 export const Carregando = {
 	render: () => (

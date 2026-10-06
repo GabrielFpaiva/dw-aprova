@@ -41,6 +41,16 @@ export const CreditoLidoSchema = z.object({
 	por: z.string(),
 })
 
+/** Os marcos da etapa de assinatura (task 03), como `AssinaturaLida`. */
+export const AssinaturaLidaSchema = z.object({
+	aceiteEm: z.date().nullable(),
+	formularioEm: z.date().nullable(),
+	formularioPor: z.string().nullable(),
+	entrevistaEm: z.date().nullable(),
+	assinadoEm: z.date().nullable(),
+	pedeEntrevista: z.boolean(),
+})
+
 export const DetalheDaNegociacaoInputSchema = z.object({ id: z.uuid() })
 
 export const DetalheDaNegociacaoOutputSchema = z.object({
@@ -85,6 +95,8 @@ export const DetalheDaNegociacaoOutputSchema = z.object({
 			inconformidade: z.object({ retornoId: z.string(), texto: z.string(), criadaEm: z.date() }).nullable(),
 			/** A análise de crédito (task 65): o resultado que o corretor lê no painel. */
 			credito: CreditoLidoSchema.nullable(),
+			/** Os marcos da etapa de assinatura (task 03). */
+			assinatura: AssinaturaLidaSchema,
 		})
 		.nullable(),
 	/** Os tipos obrigatórios que faltam para a "documentação anexada"; vazio, pode sinalizar. */

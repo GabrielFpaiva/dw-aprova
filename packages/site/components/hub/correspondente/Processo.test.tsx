@@ -37,6 +37,41 @@ describe('hub · C02 o que fazer agora', () => {
 		expect(painelDeAcoes(html)).toContain('Corrigido: reenviar para análise')
 		expect(painelDeAcoes(html)).not.toContain('Avançar etapa')
 	})
+
+	describe('aguardando assinatura (task 03)', () => {
+		const comAcoes = (acoes: Props['acoes'], extra: Partial<Props> = {}) =>
+			painelDeAcoes(
+				renderToStaticMarkup(
+					<Processo {...(Padrao.args as Props)} acoes={acoes} aoLiberarFormulario={() => {}} {...extra} />,
+				),
+			)
+
+		it('depois do aceite, libera o formulário; sem o assinado, o envio não aparece', () => {
+			const painel = comAcoes(['CADASTRAR_SIMULACAO', 'LIBERAR_FORMULARIO'])
+			expect(painel).toContain('Liberar formulário')
+			expect(painel).not.toContain('Registrar assinado recebido')
+			expect(painel).not.toContain('Registrar envio externo')
+		})
+
+		it('com o formulário liberado, troca o arquivo ou registra o assinado', () => {
+			const painel = comAcoes(['CADASTRAR_SIMULACAO', 'LIBERAR_FORMULARIO', 'REGISTRAR_ASSINADO_RECEBIDO'], {
+				formularioLiberado: true,
+			})
+			expect(painel).toContain('Trocar formulário')
+			expect(painel).toContain('Registrar assinado recebido')
+		})
+
+		it('sem quem trate o arquivo, o "Liberar formulário" não aparece', () => {
+			const html = renderToStaticMarkup(
+				<Processo
+					{...(Padrao.args as Props)}
+					acoes={['LIBERAR_FORMULARIO']}
+					aoLiberarFormulario={undefined}
+				/>,
+			)
+			expect(painelDeAcoes(html)).not.toContain('Liberar formulário')
+		})
+	})
 })
 
 describe('hub · C02 sem botão bloqueado (task 55)', () => {

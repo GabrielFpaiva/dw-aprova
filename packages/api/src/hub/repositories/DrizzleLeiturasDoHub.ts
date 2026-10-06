@@ -1107,7 +1107,11 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return {
 			...lida,
 			contagem: await dasAbas.contagemDaNegociacao(id),
-			acoes: doCorretor.acoesDoCorretor(lida.etapa, lida.financiamento?.etapa ?? null),
+			acoes: doCorretor.acoesDoCorretor(
+				lida.etapa,
+				lida.financiamento?.etapa ?? null,
+				lida.financiamento?.assinatura ?? null,
+			),
 		}
 	}
 
