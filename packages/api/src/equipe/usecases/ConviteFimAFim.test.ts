@@ -58,11 +58,8 @@ describe('convite de ponta a ponta', () => {
 	it('convidar e aceitar cria a conta no Auth e a pessoa na equipe, com o código do corretor', async () => {
 		const email = `corretor-${randomUUID()}@dwimoveisjp.com.br`
 
-		const { token } = await convidar.execute(
-			{ nome: 'Novato', email, papel: Papel.CORRETOR, ...DADOS_DE_CORRETOR },
-			admin,
-		)
-		const { usuarioId, papel } = await aceitar.execute({ token, senha: SENHA })
+		const { token } = await convidar.execute({ nome: 'Novato', email, papel: Papel.CORRETOR }, admin)
+		const { usuarioId, papel } = await aceitar.execute({ token, senha: SENHA, ...DADOS_DE_CORRETOR })
 
 		expect(papel).toBe(Papel.CORRETOR)
 
@@ -87,11 +84,8 @@ describe('convite de ponta a ponta', () => {
 	 */
 	it('o aceite é auditado em nome de quem aceitou', async () => {
 		const email = `corretor-${randomUUID()}@dwimoveisjp.com.br`
-		const { token } = await convidar.execute(
-			{ nome: 'Novato', email, papel: Papel.CORRETOR, ...DADOS_DE_CORRETOR },
-			admin,
-		)
-		const { usuarioId } = await aceitar.execute({ token, senha: SENHA })
+		const { token } = await convidar.execute({ nome: 'Novato', email, papel: Papel.CORRETOR }, admin)
+		const { usuarioId } = await aceitar.execute({ token, senha: SENHA, ...DADOS_DE_CORRETOR })
 
 		const [evento] = await eventosDe('aceitar_convite')
 		expect(evento).toMatchObject({
@@ -110,17 +104,11 @@ describe('convite de ponta a ponta', () => {
 		const primeiro = `a-${randomUUID()}@dwimoveisjp.com.br`
 		const segundo = `b-${randomUUID()}@dwimoveisjp.com.br`
 
-		const a = await convidar.execute(
-			{ nome: 'A', email: primeiro, papel: Papel.CORRETOR, ...DADOS_DE_CORRETOR },
-			admin,
-		)
-		const b = await convidar.execute(
-			{ nome: 'B', email: segundo, papel: Papel.CORRETOR, ...DADOS_DE_CORRETOR },
-			admin,
-		)
+		const a = await convidar.execute({ nome: 'A', email: primeiro, papel: Papel.CORRETOR }, admin)
+		const b = await convidar.execute({ nome: 'B', email: segundo, papel: Papel.CORRETOR }, admin)
 
-		const umId = (await aceitar.execute({ token: a.token, senha: SENHA })).usuarioId
-		const outroId = (await aceitar.execute({ token: b.token, senha: SENHA })).usuarioId
+		const umId = (await aceitar.execute({ token: a.token, senha: SENHA, ...DADOS_DE_CORRETOR })).usuarioId
+		const outroId = (await aceitar.execute({ token: b.token, senha: SENHA, ...DADOS_DE_CORRETOR })).usuarioId
 
 		const um = await usuarios.findById(umId)
 		const outro = await usuarios.findById(outroId)

@@ -1,13 +1,12 @@
 import { Convite } from '@equipe/entities'
 import type { ApplicationErrors } from '@equipe/errors'
-import { CreciSchema, DadosDoCorretor } from '@equipe/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ConviteRepository, UsuarioRepository } from '@equipe/repositories'
 import { PAPEIS_CONVIDAVEIS, Papel } from '@shared/auth'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EmailProvider } from '@shared/email'
-import { CPFSchema, EmailSchema, TelefoneSchema } from '@shared/objects'
+import { EmailSchema } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -21,16 +20,23 @@ import { z } from 'zod'
  * normalmente, só o enroll de MFA não consegue abrir sessão sozinho depois — ver o
  * comentário no topo de `packages/site/app/dwhub/convite/[token]/page.tsx`.
  */
-function linkDoConvite(token: string, email: string, nome: string): string {
+function linkDoConvite(token: string, email: string, nome: string, papel: string): string {
 	const base = process.env.HUB_URL ?? 'http://localhost:3000'
-	const query = new URLSearchParams({ email, nome })
+	// o `papel` só diz à tela se pede CRECI, WhatsApp e CPF; quem recusa a falta deles é a API, no aceite
+	const query = new URLSearchParams({ email, nome, papel })
 	return `${base}/dwhub/convite/${token}?${query.toString()}`
 }
 
 /** O e-mail entrega o que hoje só existia na resposta da API — o administrador copiava e
  * repassava; agora o convidado recebe o link direto, pronto para abrir. */
-export function corpoDoConvite(nome: string, token: string, email: string, expiraEm: Date): string {
-	const link = linkDoConvite(token, email, nome)
+export function corpoDoConvite(
+	nome: string,
+	token: string,
+	email: string,
+	expiraEm: Date,
+	papel: string,
+): string {
+	const link = linkDoConvite(token, email, nome, papel)
 	return `<p>Olá, ${nome}.</p>
 <p>Você foi convidado para a equipe do DW Hub. Clique no link abaixo para criar sua senha e ativar a verificação em duas etapas:</p>
 <p><a href="${link}">${link}</a></p>
@@ -42,22 +48,14 @@ export function corpoDoConvite(nome: string, token: string, email: string, expir
  * cliente criaria uma conta que passa pela autenticação e não tem tela nenhuma. O `FINANCEIRO` entra
  * desde a task 69, que deu a ele a fila do Hub (decisão 10 da supertask de 29/09).
  *
- * CRECI, WhatsApp e CPF são opcionais aqui e obrigatórios no convite de corretor (task 64): a
- * falta de um deles é `DADOS_DO_CORRETOR_OBRIGATORIOS`, do `Convite.create`, e não um
- * `ENTRADA_INVALIDA` sem dizer qual. Nos outros papéis a API os descarta.
+ * O Gerente informa só nome, e-mail e perfil (alterações de 06/10). CRECI, WhatsApp e CPF do corretor
+ * são dele: ele os informa ao aceitar o convite, e a API os descarta se vierem aqui.
  */
 export const ConvidarUsuarioInputSchema = z.object({
 	nome: z.string().min(1).max(120),
 	email: EmailSchema,
 	papel: z.enum(PAPEIS_CONVIDAVEIS),
-	creci: CreciSchema.optional(),
-	whatsapp: TelefoneSchema.optional(),
-	cpf: CPFSchema.optional(),
 })
-
-/** Os três ou nada: o que falta o `Convite.create` recusa, se o papel pedir. */
-const dadosDoCorretorDa = ({ creci, whatsapp, cpf }: z.infer<typeof ConvidarUsuarioInputSchema>) =>
-	creci && whatsapp && cpf ? new DadosDoCorretor({ creci, whatsapp, cpf }) : null
 
 export const ConvidarUsuarioOutputSchema = z.object({
 	id: z.string(),
@@ -111,7 +109,6 @@ export class ConvidarUsuario extends Handler<
 				email: input.email,
 				papel: input.papel,
 				criadoPor: ctx.usuario!.id,
-				dadosDoCorretor: dadosDoCorretorDa(input),
 			})
 
 			/**
@@ -128,8 +125,8 @@ export class ConvidarUsuario extends Handler<
 				throw gravado.error
 			}
 
-			// O token não entra: é credencial. O e-mail e o nome já estão no convite apontado, e o
-			// CPF, o CRECI e o WhatsApp também: `dados` não leva dado pessoal.
+			// O token não entra: é credencial. O e-mail e o nome já estão no convite apontado: `dados` não
+			// leva dado pessoal.
 			await this.auditar(transaction, ctx, {
 				entidade: 'convite',
 				entidadeId: convite.id.value,
@@ -149,7 +146,7 @@ export class ConvidarUsuario extends Handler<
 			this.emailProvider.enviar({
 				para: convite.email,
 				assunto: 'Você foi convidado para o DW Hub',
-				html: corpoDoConvite(convite.nome, token, convite.email, convite.expiraEm),
+				html: corpoDoConvite(convite.nome, token, convite.email, convite.expiraEm, convite.papel),
 			}),
 		)
 		if (envio.error) {

@@ -13,12 +13,15 @@
  * Supabase já existiam para as outras telas.
  */
 
+import type { DadosDoCorretorDigitados } from '@/lib/hub/conviteDeCorretor'
+
 export type CodigoErroAceitarConvite =
 	| 'CONVITE_NAO_ENCONTRADO'
 	| 'CONVITE_EXPIRADO'
 	| 'CONVITE_JA_UTILIZADO'
 	| 'EMAIL_JA_CADASTRADO'
 	| 'FALHA_NA_CONTA_DE_ACESSO'
+	| 'DADOS_DO_CORRETOR_OBRIGATORIOS'
 	| 'ENTRADA_INVALIDA'
 	| 'ERRO_INESPERADO'
 	| 'ERRO_DE_REDE'
@@ -33,6 +36,7 @@ const CODIGOS_CONHECIDOS: ReadonlySet<string> = new Set([
 	'CONVITE_JA_UTILIZADO',
 	'EMAIL_JA_CADASTRADO',
 	'FALHA_NA_CONTA_DE_ACESSO',
+	'DADOS_DO_CORRETOR_OBRIGATORIOS',
 	'ENTRADA_INVALIDA',
 	'ERRO_INESPERADO',
 ])
@@ -48,7 +52,12 @@ function comoCodigoConhecido(valor: unknown): CodigoErroAceitarConvite {
  * ainda precisa ser chamado depois, com sucesso, para abrir sessão no Supabase — este
  * usecase não faz login, só cria a conta.
  */
-export async function aceitarConvite(token: string, senha: string): Promise<ResultadoAceitarConvite> {
+export async function aceitarConvite(
+	token: string,
+	senha: string,
+	/** CRECI, WhatsApp e CPF, sem máscara: só o corretor os informa (alterações de 06/10). */
+	dadosDoCorretor?: DadosDoCorretorDigitados,
+): Promise<ResultadoAceitarConvite> {
 	const urlBase = process.env.NEXT_PUBLIC_API_URL
 	if (!urlBase) {
 		throw new Error('NEXT_PUBLIC_API_URL precisa estar definida — ver packages/site/.env.example.')
@@ -59,7 +68,7 @@ export async function aceitarConvite(token: string, senha: string): Promise<Resu
 		resposta = await fetch(`${urlBase}/equipe/convites/${encodeURIComponent(token)}/aceitar`, {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ token, senha }),
+			body: JSON.stringify({ token, senha, ...dadosDoCorretor }),
 		})
 	} catch {
 		return { sucesso: false, erro: 'ERRO_DE_REDE' }

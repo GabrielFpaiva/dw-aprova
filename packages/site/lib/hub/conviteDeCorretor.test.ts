@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import {
 	corpoDoConvite,
 	dadosDoCorretorCompletos,
+	dadosParaAceitar,
 	errosDoCorretor,
 	MAXIMO_DO_CRECI,
 	mascararWhatsapp,
@@ -19,7 +20,7 @@ const CORRETOR = {
 	cpf: '529.982.247-25',
 }
 
-describe('hub · convite de corretor (D03, task 64)', () => {
+describe('hub · dados do corretor no aceite do convite (task 64)', () => {
 	it('o CRECI vai como a API grava: aparado, espaço único, caixa alta', () => {
 		expect(normalizarCreci(' creci-pb   12345-f ')).toBe('CRECI-PB 12345-F')
 	})
@@ -51,22 +52,20 @@ describe('hub · convite de corretor (D03, task 64)', () => {
 		})
 	})
 
-	it('o corpo leva os três sem máscara no convite de corretor', () => {
+	/** Alterações de 06/10: o convite leva só nome, e-mail e perfil, em qualquer perfil. */
+	it('o corpo do convite leva só nome, e-mail e perfil, aparados', () => {
 		expect(corpoDoConvite(CORRETOR)).toEqual({
 			nome: 'Ana Souza',
 			email: 'ana@dwimoveisjp.com.br',
 			papel: 'CORRETOR',
-			creci: 'CRECI-PB 12345-F',
-			whatsapp: '83999124477',
-			cpf: '52998224725',
 		})
 	})
 
-	it('nos outros perfis o corpo não leva os três, nem o que ficou digitado', () => {
-		expect(corpoDoConvite({ ...CORRETOR, papel: 'CORRESPONDENTE' })).toEqual({
-			nome: 'Ana Souza',
-			email: 'ana@dwimoveisjp.com.br',
-			papel: 'CORRESPONDENTE',
+	it('o aceite leva CRECI, WhatsApp e CPF sem máscara', () => {
+		expect(dadosParaAceitar(CORRETOR)).toEqual({
+			creci: 'CRECI-PB 12345-F',
+			whatsapp: '83999124477',
+			cpf: '52998224725',
 		})
 	})
 })

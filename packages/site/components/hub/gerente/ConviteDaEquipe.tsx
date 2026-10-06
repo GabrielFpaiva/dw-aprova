@@ -1,6 +1,4 @@
-import { BadgeCheck, IdCard, Mail, MessageCircle, Send, User, UserPlus, Users } from 'lucide-react'
-import { mascararCpf } from '@/lib/hub/cadastroDeCliente'
-import { errosDoCorretor, mascararWhatsapp } from '@/lib/hub/conviteDeCorretor'
+import { Mail, Send, User, UserPlus, Users } from 'lucide-react'
 import { conviteCompleto } from '@/lib/hub/gerente'
 import { PAPEL_LEGIVEL } from '@/lib/papeis'
 import { Campo } from '../Campo'
@@ -12,11 +10,6 @@ export interface ValoresDoConvite {
 	email: string
 	/** Um dos papéis internos; `''` enquanto ninguém escolheu. */
 	papel: string
-	/** Só no convite de corretor (task 64); nos outros perfis ficam de fora do envio. */
-	creci: string
-	/** Com a máscara da tela; o envio tira. */
-	whatsapp: string
-	cpf: string
 }
 
 /** Os três papéis internos: `CLIENTE` não opera o Hub, e a API recusa convidá-lo. */
@@ -37,13 +30,11 @@ export interface ConvidarUsuarioProps {
  * comum (`Dialogo`) no lugar do registrar pedido do titular. A conta nasce quando a pessoa
  * aceita o link do e-mail.
  *
- * Com o perfil Corretor, o diálogo pede ainda CRECI, WhatsApp e CPF (task 64, decisão 15 da reunião
- * de 29/09). O pen ainda não desenha os três campos: a D03.3 e a D03.4 medidas ficam com eles a mais
- * até o desenho chegar (task 36).
+ * Só nome, e-mail e perfil, em qualquer perfil (alterações de 06/10): o CRECI, o WhatsApp e o CPF do
+ * corretor ele mesmo informa, ao aceitar o convite.
  */
 export function ConvidarUsuario(props: ConvidarUsuarioProps) {
 	const v = props.valores
-	const erros = errosDoCorretor(v)
 	return (
 		<Dialogo
 			topo={107}
@@ -87,43 +78,6 @@ export function ConvidarUsuario(props: ConvidarUsuarioProps) {
 				value={v.papel}
 				onChange={e => props.aoMudar?.('papel', e.target.value)}
 			/>
-			{v.papel === 'CORRETOR' ? (
-				<>
-					{/* Sem `maxLength`: o limite da API conta o CRECI depois de aparar, e quem conta é a validação. */}
-					<Campo
-						rotulo="CRECI"
-						icone={BadgeCheck}
-						autoComplete="off"
-						placeholder="Ex.: CRECI-PB 12345-F"
-						ajuda="O número de inscrição, com a UF."
-						erro={erros.creci}
-						value={v.creci}
-						onChange={e => props.aoMudar?.('creci', e.target.value)}
-					/>
-					<Campo
-						rotulo="WhatsApp"
-						icone={MessageCircle}
-						type="tel"
-						inputMode="numeric"
-						autoComplete="off"
-						placeholder="(83) 9 9912-4477"
-						ajuda="Com DDD."
-						value={v.whatsapp}
-						onChange={e => props.aoMudar?.('whatsapp', mascararWhatsapp(e.target.value, v.whatsapp))}
-					/>
-					<Campo
-						rotulo="CPF"
-						icone={IdCard}
-						inputMode="numeric"
-						autoComplete="off"
-						placeholder="000.000.000-00"
-						ajuda="Os 11 dígitos."
-						erro={erros.cpf}
-						value={v.cpf}
-						onChange={e => props.aoMudar?.('cpf', mascararCpf(e.target.value))}
-					/>
-				</>
-			) : null}
 		</Dialogo>
 	)
 }

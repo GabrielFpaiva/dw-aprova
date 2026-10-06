@@ -66,8 +66,9 @@ export class Convite extends AggregateRoot {
 	 * navegador de quem foi convidado: o que fica guardado é o hash. Perder o token significa
 	 * convidar de novo, que é o comportamento certo.
 	 *
-	 * O corretor só se convida com CRECI, WhatsApp e CPF. Nos outros papéis os dados não se
-	 * guardam: não são pedidos, e guardá-los daria ao correspondente um CRECI que ninguém conferiu.
+	 * O Gerente convida só com nome e e-mail (alterações de 06/10): CRECI, WhatsApp e CPF o corretor
+	 * informa ao aceitar (`AceitarConvite`). O convite de antes ainda os traz, e nos outros papéis eles
+	 * não se guardam: daria ao correspondente um CRECI que ninguém conferiu.
 	 */
 	static create({
 		nome,
@@ -85,9 +86,6 @@ export class Convite extends AggregateRoot {
 		dadosDoCorretor?: DadosDoCorretor | null
 	}): { convite: Convite; token: string } {
 		const ehCorretor = papel === Papel.CORRETOR
-		if (ehCorretor && !dadosDoCorretor) {
-			throw new BaseError<DomainErrors>('DADOS_DO_CORRETOR_OBRIGATORIOS')
-		}
 
 		const token = novoToken()
 		const expiraEm = prazoDe(validadeEmHoras)
