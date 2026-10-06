@@ -10,6 +10,7 @@ import {
 	rotuloDaTriagem,
 	TRIAGENS,
 	triagemCompleta,
+	triagemEncerrada,
 } from './triagem'
 
 describe('hub · triagem do lead (task 62)', () => {
@@ -21,6 +22,16 @@ describe('hub · triagem do lead (task 62)', () => {
 		)
 		const daApi = [...fonte.matchAll(/^\t([A-Z_]+) = /gm)].map(m => m[1])
 		expect(TRIAGENS.map(t => t.valor as string)).toEqual(daApi as string[])
+	})
+
+	/** Alterações de 06/10: o "Triar" some depois dela; "limpável" e "outro" ficam abertas. */
+	it('encerram a triagem o nome limpo, o sujo e a carta com outro correspondente', () => {
+		expect(TRIAGENS.filter(t => triagemEncerrada(t.valor)).map(t => t.valor as string)).toEqual([
+			'NOME_LIMPO',
+			'NOME_SUJO',
+			'CARTA_COM_OUTRO_CORRESPONDENTE',
+		])
+		expect(triagemEncerrada('NOME_EM_ANALISE')).toBe(false)
 	})
 
 	it('o rótulo da triagem; valor desconhecido (API mais nova que o site) sai legível, sem quebrar', () => {

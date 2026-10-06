@@ -180,16 +180,17 @@ test('a linha abre o cliente (A04)', async ({ page }) => {
 	)
 	await page.goto('/dwhub/leads')
 
-	await linhas(page).first().getByText('•••.318.•••-••').click()
+	// um ponto da linha fora do link do nome; o CPF, que era o alvo, saiu da A02 (alterações de 01/10)
+	await linhas(page).first().getByText('Camila Rocha').click()
 
 	await expect(page).toHaveURL(new RegExp(`/dwhub/clientes/${CLIENTE}$`))
 })
 
 /**
  * Task 60: o lead da página de captura chega antes do CPF, sem cliente e sem corretor. A linha sai com o
- * nome sem link e travessão no CPF e no corretor, e não leva a lugar nenhum.
+ * nome sem link e travessão no corretor (o CPF saiu da A02 em 01/10), e não leva a lugar nenhum.
  */
-test('o lead da captura, sem cliente, sai com o nome sem link e "—" no CPF', async ({ page }) => {
+test('o lead da captura, sem cliente, sai com o nome sem link e "—" no corretor', async ({ page }) => {
 	await entrar(page, 'GERENTE')
 	const daCaptura = {
 		id: 'l4',

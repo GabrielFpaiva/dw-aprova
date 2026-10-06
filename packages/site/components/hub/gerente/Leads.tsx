@@ -91,7 +91,7 @@ export interface LeadNaFilaDoGerente {
 	 */
 	whatsapp?: string | null
 	/** A triagem gravada (task 62), com o rótulo e o tom; nula enquanto ninguém triou. */
-	triagem?: { rotulo: string; tom: TomSelo; descricao: string | null } | null
+	triagem?: { rotulo: string; tom: TomSelo; descricao: string | null; encerrada?: boolean } | null
 	/** O correspondente com quem a triagem está; nulo quando está com o Gerente. */
 	delegadaA?: string | null
 }
@@ -344,15 +344,18 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 				acao={{ rotulo: 'Follow-up mensal', href: '/dwhub/follow-ups' }}
 			>
 				<Tabela
+					// alterações de 01/10: mais compacta que o 13 do pen
+					respiro={10}
 					vazio={props.vazio}
 					colunas={[
 						...(comCaixa ? [{ rotulo: '', largura: 40 }] : []),
-						{ rotulo: 'LEAD', destaque: true },
-						{ rotulo: 'TRIAGEM', largura: 230 },
-						{ rotulo: 'CORRETOR', largura: 150 },
+						// o nome com largura fixa e a triagem com a sobra: a triagem fica junto do nome (task 79)
+						{ rotulo: 'LEAD', destaque: true, largura: 320 },
+						{ rotulo: 'TRIAGEM' },
+						{ rotulo: 'CORRETOR', largura: 190 },
 						{ rotulo: 'ESPERA', largura: 90, alinhar: 'right' },
 						{ rotulo: 'STATUS', largura: 170 },
-						...(comAcoes ? [{ rotulo: 'AÇÕES', largura: 130 }] : []),
+						...(comAcoes ? [{ rotulo: 'AÇÕES', largura: 180 }] : []),
 					]}
 					linhas={props.leads.map(lead => ({
 						id: lead.id,
@@ -415,9 +418,13 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 							),
 							...(comAcoes
 								? [
-										<span key="acoes" className="dwhub-tabela-acoes">
+										<span key="acoes" className="dwhub-tabela-acoes" data-empilhadas>
 											{lead.acaoDeEnvio ? (
+												// task 80: o Enviar é a ação principal da linha, o único botão cheio
 												<LinkDeAcao
+													forma="botao"
+													destaque
+													icone={Send}
 													carregando={props.enviando === lead.id}
 													aoClicar={() => props.aoEnviar?.(lead.id)}
 												>
@@ -426,6 +433,7 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 											) : null}
 											{lead.acaoDeVinculo ? (
 												<LinkDeAcao
+													forma="botao"
 													carregando={props.vinculando === lead.id}
 													aoClicar={() => props.aoVincular?.(lead.id)}
 												>
@@ -471,7 +479,8 @@ function NomeDoLead({ lead }: { lead: LeadNaFilaDoGerente }) {
  */
 function CelulaDaTriagem({ lead, acoes }: { lead: LeadNaFilaDoGerente; acoes?: AcoesDaTriagem }) {
 	return (
-		<span className="dwhub-triagem" data-slot="triagem-do-lead">
+		// em linha (alterações de 01/10): o selo e as ações lado a lado, sem aumentar a altura da linha
+		<span className="dwhub-triagem" data-slot="triagem-do-lead" data-em-linha>
 			{lead.triagem ? (
 				<span title={lead.triagem.descricao ?? undefined}>
 					<Selo tom={lead.triagem.tom}>{lead.triagem.rotulo}</Selo>
@@ -484,14 +493,24 @@ function CelulaDaTriagem({ lead, acoes }: { lead: LeadNaFilaDoGerente; acoes?: A
 			)}
 			{lead.delegadaA ? <span className="dwhub-triagem-vazia">com {lead.delegadaA}</span> : null}
 			{acoes ? (
-				<span className="dwhub-tabela-acoes">
-					<LinkDeAcao aoClicar={() => acoes.aoTriar(lead.id)}>Triar</LinkDeAcao>
+				<span className="dwhub-tabela-acoes" data-compactas>
+					{lead.triagem?.encerrada ? null : (
+						<LinkDeAcao forma="botao" aoClicar={() => acoes.aoTriar(lead.id)}>
+							Triar
+						</LinkDeAcao>
+					)}
 					{lead.delegadaA ? (
-						<LinkDeAcao carregando={acoes.retomando === lead.id} aoClicar={() => acoes.aoRetomar(lead.id)}>
+						<LinkDeAcao
+							forma="botao"
+							carregando={acoes.retomando === lead.id}
+							aoClicar={() => acoes.aoRetomar(lead.id)}
+						>
 							Retomar
 						</LinkDeAcao>
 					) : lead.triagem ? null : (
-						<LinkDeAcao aoClicar={() => acoes.aoDelegar(lead.id)}>Delegar</LinkDeAcao>
+						<LinkDeAcao forma="botao" aoClicar={() => acoes.aoDelegar(lead.id)}>
+							Delegar
+						</LinkDeAcao>
 					)}
 				</span>
 			) : null}
