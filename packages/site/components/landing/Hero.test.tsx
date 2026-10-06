@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { HOME } from '@/lib/home'
-import { Hero } from './Hero'
+import { Hero, visibilidadeDoBotao } from './Hero'
 
 describe('Hero', () => {
 	it('o título é o h1 que nomeia a seção', () => {
@@ -30,5 +32,21 @@ describe('Hero', () => {
 		const imgs = html.match(/<img[^>]*>/g) ?? []
 		expect(imgs).toHaveLength(3)
 		for (const img of imgs) expect(img).toContain('alt=""')
+	})
+
+	it('o botão sai do foco e do clique quando o texto some', () => {
+		expect(visibilidadeDoBotao(1)).toBe('visible')
+		expect(visibilidadeDoBotao(0.01)).toBe('visible')
+		expect(visibilidadeDoBotao(0.0099)).toBe('hidden')
+		expect(visibilidadeDoBotao(0)).toBe('hidden')
+	})
+
+	it('o movimento reduzido encolhe o trilho pelo CSS, sem esperar a hidratação', () => {
+		const css = readFileSync(join(import.meta.dir, '..', '..', 'styles', 'landing.css'), 'utf8')
+		const bloco = css.match(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/g) ?? []
+		const regra = bloco.find(b => b.includes('.lp-hero'))
+		expect(regra).toBeDefined()
+		expect(regra).toMatch(/html:not\(\.forca-motion\) \.lp-hero \{\s*height: 100dvh;/)
+		expect(regra).toMatch(/html:not\(\.forca-motion\) \.lp-hero-marca \{\s*display: none;/)
 	})
 })

@@ -313,7 +313,8 @@
 	/* 806px no quadro de 1440×960; a altura da tela também limita, para o prédio não engolir o texto */
 	width: min(56vw, 84dvh);
 	max-width: none;
-	translate: -50% 38%;
+	/* o recorte acaba acima da grade da quadra; ver PREDIO_INICIO no Hero.tsx */
+	translate: -50% -3.33%;
 	z-index: 1;
 	transform-origin: 50% 100%;
 }
@@ -344,10 +345,10 @@
 	/* a marca do logo (public/brand/logo-marca-claro.png, 817×396) recorta o prédio; 700px no L01.2b */
 	width: min(80vw, 700px);
 	aspect-ratio: 817 / 396;
-	/* janela toda opaca do recorte (x 225, y 335, 1040 de largura em 1440×1000): fora dela o prédio
-	   tem céu transparente, e o logo saía com buracos */
-	background-size: calc(1440 / 1040 * 100%) auto;
-	background-position: 56.25% 67.5%;
+	/* janela toda opaca do recorte, só fachada, acima da grade (x 454, y 180, 690 de largura em
+	   1440×600): fora dela o prédio tem céu transparente ou a quadra, e o logo saía com buracos */
+	background-size: calc(1440 / 690 * 100%) auto;
+	background-position: 60.53% 67.77%;
 	background-repeat: no-repeat;
 	mask: url("/brand/logo-marca-claro.png") center / contain no-repeat;
 }
@@ -441,6 +442,15 @@
 	.lp-dois-tons {
 		font-size: var(--text-dois-tons);
 		line-height: 38px;
+	}
+}
+/* movimento reduzido vale antes da hidratação: o servidor manda o trilho de 3 telas e a marca */
+@media (prefers-reduced-motion: reduce) {
+	html:not(.forca-motion) .lp-hero {
+		height: 100dvh;
+	}
+	html:not(.forca-motion) .lp-hero-marca {
+		display: none;
 	}
 }
 [data-movimento="nao"] .lp-revela {

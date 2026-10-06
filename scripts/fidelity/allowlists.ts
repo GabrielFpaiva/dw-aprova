@@ -13,6 +13,20 @@ export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: st
 	 * nenhuma regra lê ainda. Sai quando o pen ganhar o estado "fixo" ou a regra destravar. (O
 	 * interruptor "trocar correspondente" saiu daqui no mesmo dia: o pen passou a desenhá-lo desligado.)
 	 */
+	/**
+	 * 2026-10-06 · landing L01.2. Só foto (prédio e nuvens), sem texto: o review da task 6 (I4) pediu
+	 * para esconder o corte reto da esquerda do recorte, e o `predio.webp` esfuma essa borda; o pen
+	 * ainda usa o `predio.png` com o corte duro. Sai quando o pen trocar a camada pelo `predio.webp`.
+	 */
+	xwuy2: [
+		[300, 840],
+		[300, 900],
+		[360, 900],
+	].map(([x, y]) => ({
+		x: x as number,
+		y: y as number,
+		why: 'borda esquerda do prédio esfumada a pedido do review (I4); o pen mantém o corte reto do recorte',
+	})),
 	RbIGx: [
 		...[
 			[300, 540],

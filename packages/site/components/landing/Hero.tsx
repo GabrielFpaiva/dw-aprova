@@ -7,8 +7,19 @@ import { HOME } from '@/lib/home'
 import { useMovimento } from '@/lib/useMovimento'
 import { DoisTons } from './DoisTons'
 
-/** Quanto do prédio fica abaixo da base do palco no começo: medido no pen (L01.2 e L02.2, 38%). */
-const PREDIO_ABAIXO = '38%'
+/**
+ * Onde o prédio começa e até onde sobe, em % da própria altura. O recorte (`predio.webp`) termina
+ * acima da grade da quadra, então a base dele tem que ficar sempre atrás das nuvens da frente: começa
+ * 3,33% acima da base do palco (o topo cai onde o pen põe, y 613 de 960) e sobe só até −20%, que as
+ * nuvens subindo ainda cobrem. O resto da subida vem da escala, que cresce a partir da base.
+ */
+const PREDIO_INICIO = '-3.33%'
+const PREDIO_FIM = '-20%'
+
+/** Abaixo disto o botão já não se vê: sai do foco e do clique, em vez de ficar invisível e ativo. */
+export function visibilidadeDoBotao(opacidade: number): 'visible' | 'hidden' {
+	return opacidade < 0.01 ? 'hidden' : 'visible'
+}
 
 /**
  * Abertura no céu, como a do FIND: o palco fica preso enquanto a página rola, o prédio sobe e
@@ -31,8 +42,9 @@ export function Hero({ movimento: forcado }: { movimento?: boolean } = {}) {
 	// navegador presa à rolagem, e numa faixa parcial ([0, 0.25]) ela volta ao valor de base no fim
 	// do trilho: medido no Chromium, o texto reaparecia a partir da metade.
 	const textoOpacidade = useTransform(p, [0, 0.25, 1], [1, 0, 0])
+	const botaoVisibilidade = useTransform(textoOpacidade, visibilidadeDoBotao)
 	const textoY = useTransform(p, [0, 0.25, 1], ['0%', '-30%', '-30%'])
-	const predioY = useTransform(p, [0, 0.6, 1], [PREDIO_ABAIXO, '-6%', '-6%'])
+	const predioY = useTransform(p, [0, 0.6, 1], [PREDIO_INICIO, PREDIO_FIM, PREDIO_FIM])
 	const predioEscala = useTransform(p, [0, 0.6, 1], [1, 1.25, 1.25])
 	const predioOpacidade = useTransform(p, [0, 0.6, 0.8, 1], [1, 1, 0, 0])
 	// o pen (L01.2b) sobe as nuvens só ~70px até o fim: 9% da camada de 800
@@ -48,7 +60,7 @@ export function Hero({ movimento: forcado }: { movimento?: boolean } = {}) {
 		>
 			<div className="lp-hero-palco">
 				{/* biome-ignore lint/performance/noImgElement: camada de fundo do palco, sem layout próprio */}
-				<img className="lp-hero-ceu" src={ceu} alt="" />
+				<img className="lp-hero-ceu" src={ceu} alt="" fetchPriority="high" />
 
 				{/* biome-ignore lint/performance/noImgElement: o motion anima o <img> nativo; camada decorativa */}
 				<motion.img
@@ -78,9 +90,13 @@ export function Hero({ movimento: forcado }: { movimento?: boolean } = {}) {
 				>
 					<DoisTons texto={titulo} como="h1" className="lp-display" id="hero-titulo" />
 					<p className="lp-hero-sub">{subtitulo}</p>
-					<a className="btn btn-cta btn-pill lp-hero-acao" href={WHATSAPP}>
+					<motion.a
+						className="btn btn-cta btn-pill lp-hero-acao"
+						href={WHATSAPP}
+						style={movimento ? { visibility: botaoVisibilidade } : undefined}
+					>
 						{acao}
-					</a>
+					</motion.a>
 				</motion.div>
 			</div>
 		</section>
