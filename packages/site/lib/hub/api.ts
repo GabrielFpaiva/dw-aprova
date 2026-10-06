@@ -239,8 +239,22 @@ export const VALIDADE_DA_LEITURA_MS = 60_000
  */
 export const INTERVALO_DA_RELEITURA_MS = 30_000
 
+/**
+ * A volta das listas onde leads e clientes novos chegam pela ação de outra pessoa: o corretor que
+ * cadastra, o envio do Gerente, o cliente que se cadastra pelo site. Com 30 s a lista parecia parada e
+ * todo mundo dava F5 (pedido do Pablo, 06/10: entre 5 e 10 s).
+ */
+export const INTERVALO_DAS_LISTAS_DE_CHEGADA_MS = 5_000
+
 /** Voltar o foco relê a leitura viva, mas não duas vezes neste intervalo: foco e desfoco vêm aos pares. */
 export const INTERVALO_MINIMO_AO_VOLTAR_MS = 5_000
+
+/**
+ * Abrir a tela relê a leitura viva, mas não se outra tela releu o caminho agora há pouco: duas telas
+ * que montam a mesma leitura no mesmo render (o próximo passo e o painel da negociação, na B16)
+ * releem uma vez só.
+ */
+export const INTERVALO_MINIMO_AO_ABRIR_MS = 1_000
 
 /**
  * As leituras que mudam pela ação de outra pessoa: as filas (visões gerais e listas de trabalho), a
@@ -278,6 +292,19 @@ export function releSozinha(chave: string | null): boolean {
 	return chave !== null && LEITURAS_VIVAS.some(viva => viva.test(chave))
 }
 
+/** As listas de leads e de clientes (B02, A02, a carteira do corretor e a A03): releem mais depressa. */
+const LISTAS_DE_CHEGADA: readonly RegExp[] = [
+	/^\/hub\/(corretor|gerente|dono)\/leads(\?.*)?$/,
+	/^\/hub\/(corretor|admin)\/clientes(\?.*)?$/,
+]
+
+/** De quanto em quanto tempo a leitura viva relê com a tela aberta. */
+export function intervaloDaReleitura(chave: string): number {
+	return LISTAS_DE_CHEGADA.some(lista => lista.test(chave))
+		? INTERVALO_DAS_LISTAS_DE_CHEGADA_MS
+		: INTERVALO_DA_RELEITURA_MS
+}
+
 /**
  * Quanto antes da volta inteira o intervalo ainda relê: o `setInterval` não bate no milissegundo, e
  * sem folga a leitura de uma tela só pularia uma volta sim, outra não.
@@ -285,21 +312,29 @@ export function releSozinha(chave: string | null): boolean {
 const FOLGA_DO_INTERVALO_MS = 1_000
 
 /**
- * Se a leitura viva relê agora, pelo intervalo ou por ter voltado o foco. Só com a aba à vista e o
- * dado na tela: sem dado, a tela está no esqueleto ou no erro com "Tentar de novo", e a releitura
- * trocaria o erro pelo esqueleto a cada volta. Com outra releitura em curso, ela já traz o novo.
+ * Se a leitura viva relê agora: pelo intervalo, por ter voltado o foco ou por ter aberto a tela. Só
+ * com a aba à vista e o dado na tela: sem dado, a tela está no esqueleto ou no erro com "Tentar de
+ * novo", e a releitura trocaria o erro pelo esqueleto a cada volta. Com outra releitura em curso, ela
+ * já traz o novo.
+ *
+ * Abrir a tela com o dado no cache relê: o cache vale `VALIDADE_DA_LEITURA_MS`, e o intervalo recomeça
+ * a cada montagem, então quem ia e voltava da lista via o que tinha lido antes até dar F5.
  *
  * `msDesdeAUltima` é da última releitura sozinha do caminho, por qualquer tela: a mesma leitura
  * montada duas vezes (o próximo passo e o painel da negociação, na B16) relê uma vez por volta, e
  * não uma por tela (releitura entre usuários).
  */
 export function deveRelerSozinha(
-	motivo: 'intervalo' | 'foco',
+	motivo: 'intervalo' | 'foco' | 'abrir',
 	tela: { visivel: boolean; temDado: boolean; relendo: boolean; msDesdeAUltima: number },
+	intervaloMs: number = INTERVALO_DA_RELEITURA_MS,
 ): boolean {
 	if (!tela.visivel || !tela.temDado || tela.relendo) return false
-	const minimo =
-		motivo === 'intervalo' ? INTERVALO_DA_RELEITURA_MS - FOLGA_DO_INTERVALO_MS : INTERVALO_MINIMO_AO_VOLTAR_MS
+	const minimo = {
+		intervalo: intervaloMs - FOLGA_DO_INTERVALO_MS,
+		foco: INTERVALO_MINIMO_AO_VOLTAR_MS,
+		abrir: INTERVALO_MINIMO_AO_ABRIR_MS,
+	}[motivo]
 	return tela.msDesdeAUltima >= minimo
 }
 
@@ -394,8 +429,9 @@ export function estadoDoCache<T>(cache: {
  * A leitura fica em cache no módulo, por caminho: voltar a uma tela lida há menos de
  * `VALIDADE_DA_LEITURA_MS` não vai à API, e depois disso mostra o que tinha enquanto relê. Duas
  * telas pedindo o mesmo caminho juntas fazem uma requisição só. O cache some no "Sair", que
- * recarrega a página (`lib/auth/sair.ts`). As leituras vivas (`releSozinha`) também releem com a
- * tela aberta, a cada 30 s e ao voltar o foco, para uma pessoa ver a ação da outra.
+ * recarrega a página (`lib/auth/sair.ts`). As leituras vivas (`releSozinha`) também releem ao abrir a
+ * tela e com ela aberta, a cada `intervaloDaReleitura` e ao voltar o foco, para uma pessoa ver a ação
+ * da outra.
  */
 export interface OpcoesDaLeitura {
 	/**
@@ -473,8 +509,8 @@ export function useLeitura<T>(
 }
 
 /**
- * Relê sozinha a leitura viva (`releSozinha`): a cada `INTERVALO_DA_RELEITURA_MS` e ao voltar o foco
- * à aba. Marca o caminho como relendo sozinho (`comecarReleituraSozinha`) enquanto a releitura
+ * Relê sozinha a leitura viva (`releSozinha`): ao abrir a tela, a cada `intervaloDaReleitura` e ao
+ * voltar o foco à aba. Marca o caminho como relendo sozinho (`comecarReleituraSozinha`) enquanto a releitura
  * dura, para a barra do topo não acender em nenhuma tela que o leia.
  *
  * Não é o `refreshInterval` nem o `revalidateOnFocus` do SWR: os dois passam pela deduplicação, e
@@ -491,17 +527,23 @@ function useReleituraSozinha(
 	const agora = useRef({ caminho, ...tela })
 	agora.current = { caminho, ...tela }
 	const viva = releSozinha(caminho)
+	// a troca de aba fica na mesma lista, com a mesma volta: não reinicia o intervalo
+	const intervalo = caminho === null ? INTERVALO_DA_RELEITURA_MS : intervaloDaReleitura(caminho)
 	useEffect(() => {
 		if (!viva) return
-		const tentar = (motivo: 'intervalo' | 'foco') => {
+		const tentar = (motivo: 'intervalo' | 'foco' | 'abrir') => {
 			// o `reler` do SWR segue o caminho atual: a troca de aba (`?aba=`) não reinicia o intervalo
 			const { caminho: chave, ...estado } = agora.current
 			if (chave === null) return
-			const pode = deveRelerSozinha(motivo, {
-				visivel: document.visibilityState === 'visible',
-				...estado,
-				msDesdeAUltima: Date.now() - (ultimaReleituraSozinha.get(chave) ?? Number.NEGATIVE_INFINITY),
-			})
+			const pode = deveRelerSozinha(
+				motivo,
+				{
+					visivel: document.visibilityState === 'visible',
+					...estado,
+					msDesdeAUltima: Date.now() - (ultimaReleituraSozinha.get(chave) ?? Number.NEGATIVE_INFINITY),
+				},
+				intervalo,
+			)
 			if (!pode) return
 			ultimaReleituraSozinha.set(chave, Date.now())
 			const terminar = comecarReleituraSozinha(chave)
@@ -509,7 +551,8 @@ function useReleituraSozinha(
 				.catch(() => undefined)
 				.finally(terminar)
 		}
-		const noIntervalo = setInterval(() => tentar('intervalo'), INTERVALO_DA_RELEITURA_MS)
+		tentar('abrir')
+		const noIntervalo = setInterval(() => tentar('intervalo'), intervalo)
 		const aoVoltar = () => tentar('foco')
 		const aoMudarVisibilidade = () => {
 			if (document.visibilityState === 'visible') aoVoltar()
@@ -521,5 +564,5 @@ function useReleituraSozinha(
 			window.removeEventListener('focus', aoVoltar)
 			document.removeEventListener('visibilitychange', aoMudarVisibilidade)
 		}
-	}, [viva, reler])
+	}, [viva, intervalo, reler])
 }
