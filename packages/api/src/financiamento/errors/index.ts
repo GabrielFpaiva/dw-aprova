@@ -13,7 +13,23 @@ export type DomainErrors =
 	 * fora do tamanho), ou condição num resultado que não é condicionado (task 65).
 	 */
 	| 'ANALISE_DE_CREDITO_INVALIDA'
+	/** O envio à Caixa sem o formulário assinado recebido (marco 4, task 03). */
+	| 'ASSINADO_NAO_RECEBIDO'
+	/** O assinado só chega depois de o correspondente liberar o formulário (marco 2). */
+	| 'FORMULARIO_NAO_LIBERADO'
+	/** A chave do formulário não é deste processo (o arquivo do cliente A nunca vira o do B). */
+	| 'FORMULARIO_INVALIDO'
+	/** O marco já foi lançado: o aceite, a entrevista e o assinado valem uma vez por aceite. */
+	| 'MARCO_JA_REGISTRADO'
+	/** A entrevista só existe em processo de renda informal (`INFORMAL` ou `FORMAL_E_INFORMAL`). */
+	| 'ENTREVISTA_SO_RENDA_INFORMAL'
 export type ApplicationErrors =
+	/** O envio à Caixa sem a segunda leva de documentos: `faltam` diz quais e quantos (task 03). */
+	| 'SEGUNDA_LEVA_INCOMPLETA'
+	/** A URL de envio do formulário foi pedida, mas o arquivo não chegou ao storage. */
+	| 'FORMULARIO_NAO_ENVIADO'
+	/** O formulário liberado aponta para um arquivo que sumiu do storage, ou o processo não tem um. */
+	| 'FORMULARIO_INEXISTENTE'
 	/** O arquivo não é o PDF do simulador da Caixa: sem o título dele na página 1, ou ilegível. */
 	| 'PDF_NAO_RECONHECIDO'
 	/**

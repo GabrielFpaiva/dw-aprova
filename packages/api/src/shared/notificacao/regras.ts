@@ -457,6 +457,32 @@ const simulacaoPronta: Regra = async (evento, _autor, tx) => {
 	}
 }
 
+/**
+ * O correspondente liberou o formulário (marco 2 da task 03): o corretor baixa, imprime e leva ao
+ * cliente. O aviso abre a negociação (a B08), como o da simulação pronta. Corretor inativo passa o
+ * aviso aos Gerentes. Liberar de novo (o arquivo trocado) avisa de novo: é outro papel para imprimir.
+ */
+const formularioLiberado: Regra = async (evento, _autor, tx) => {
+	const [linha] = await tx
+		.select({
+			negociacaoId: negociacao.id,
+			corretorId: negociacao.corretorId,
+			unidadeId: negociacao.unidadeId,
+		})
+		.from(processoCaixa)
+		.innerJoin(negociacao, eq(negociacao.id, processoCaixa.negociacaoId))
+		.where(eq(processoCaixa.id, evento.entidadeId))
+	if (!linha) return null
+
+	return {
+		tipo: 'FORMULARIO_LIBERADO',
+		titulo: 'Formulário para assinar',
+		descricao: juntar(await nomeDoCliente(evento.clienteId, tx), await unidadeDescrita(linha.unidadeId, tx)),
+		destinatarios: await responsavelOuGerentes(linha.corretorId, tx),
+		alvo: { entidade: 'negociacao', entidadeId: linha.negociacaoId },
+	}
+}
+
 /** O que o corretor lê no aviso da análise de crédito: o desfecho, nunca a condição (texto livre). */
 const AVISO_DA_ANALISE: Record<string, { titulo: string; descricao: string }> = {
 	APROVADO_30: {
@@ -715,6 +741,7 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	registrar_retorno: retornoDaCaixa,
 	resolver_pendencia: correcaoFeita,
 	registrar_simulacao: simulacaoPronta,
+	liberar_formulario: formularioLiberado,
 	registrar_analise_de_credito: analiseDeCredito,
 	registrar_interesse: interesseNovo,
 	abrir_solicitacao: solicitacaoAdministrativa,

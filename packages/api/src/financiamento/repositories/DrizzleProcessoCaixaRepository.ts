@@ -15,10 +15,27 @@ const entidade = ({
 	creditoCondicao,
 	creditoEm,
 	creditoPor,
+	aceiteEm,
+	aceitePor,
+	formularioChave,
+	formularioEm,
+	formularioPor,
+	entrevistaEm,
+	entrevistaPor,
+	assinadoEm,
+	assinadoPor,
 	...p
 }: typeof tabela.$inferSelect) =>
 	ProcessoCaixa.restore({
 		...p,
+		// Cada marco anda inteiro (`processo_caixa_marcos_check`); o `restore` confere o resto.
+		aceite: aceiteEm && aceitePor ? { em: aceiteEm, por: aceitePor } : null,
+		formulario:
+			formularioChave && formularioEm && formularioPor
+				? { chave: formularioChave, em: formularioEm, por: formularioPor }
+				: null,
+		entrevista: entrevistaEm && entrevistaPor ? { em: entrevistaEm, por: entrevistaPor } : null,
+		assinadoRecebido: assinadoEm && assinadoPor ? { em: assinadoEm, por: assinadoPor } : null,
 		etapa: p.etapa as EtapaProcesso,
 		// As quatro andam juntas (`processo_caixa_credito_check`); o `restore` confere o resto.
 		credito:
@@ -38,6 +55,18 @@ const colunasDoCredito = (c: ProcessoCaixaProps['credito']) => ({
 	creditoCondicao: c?.condicao ?? null,
 	creditoEm: c?.em ?? null,
 	creditoPor: c?.por ?? null,
+})
+/** As colunas dos quatro marcos da assinatura (task 03), nulas até o registro. */
+const colunasDosMarcos = (m: ReturnType<ProcessoCaixa['toProps']>) => ({
+	aceiteEm: m.aceite?.em ?? null,
+	aceitePor: m.aceite?.por ?? null,
+	formularioChave: m.formulario?.chave ?? null,
+	formularioEm: m.formulario?.em ?? null,
+	formularioPor: m.formulario?.por ?? null,
+	entrevistaEm: m.entrevista?.em ?? null,
+	entrevistaPor: m.entrevista?.por ?? null,
+	assinadoEm: m.assinadoRecebido?.em ?? null,
+	assinadoPor: m.assinadoRecebido?.por ?? null,
 })
 @injectable()
 export class DrizzleProcessoCaixaRepository extends ProcessoCaixaRepository {
@@ -90,11 +119,13 @@ export class DrizzleProcessoCaixaRepository extends ProcessoCaixaRepository {
 		return rows.map(r => entidade(r.processo))
 	}
 	async salvar(p: ProcessoCaixa, tx?: Transaction) {
-		const { credito, ...props } = p.toProps()
+		const todas = p.toProps()
+		const { credito, aceite: _a, formulario: _f, entrevista: _e, assinadoRecebido: _s, ...props } = todas
+		const marcos = colunasDosMarcos(todas)
 		try {
 			await (tx ?? db)
 				.insert(tabela)
-				.values({ ...props, ...colunasDoCredito(credito) })
+				.values({ ...props, ...colunasDoCredito(credito), ...marcos })
 				.onConflictDoUpdate({
 					target: tabela.id,
 					set: {
@@ -104,6 +135,7 @@ export class DrizzleProcessoCaixaRepository extends ProcessoCaixaRepository {
 						atualizadoEm: props.atualizadoEm,
 						encerradoEm: props.encerradoEm,
 						...colunasDoCredito(credito),
+						...marcos,
 					},
 				})
 		} catch (erro) {

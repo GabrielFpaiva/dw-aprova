@@ -260,6 +260,14 @@ export const DADOS_POR_ACAO = {
 		financeiroId: z.string().optional(),
 	}),
 	registrar_aceite_da_simulacao: z.object({ etapa: z.string() }),
+	// A etapa de assinatura (task 03): os marcos 2 a 4. Nada do arquivo nem da renda vai para o evento.
+	/** O pedido da URL de envio do formulário. Sem `etapa`: não é passo da trilha do processo. */
+	iniciar_formulario: z.object({}),
+	liberar_formulario: z.object({ etapa: z.string() }),
+	/** Evento do download do formulário: sem finalidade e sem nada do arquivo (como o PDF da simulação). */
+	baixar_formulario: z.object({}),
+	registrar_entrevista_da_renda_informal: z.object({ etapa: z.string() }),
+	registrar_assinado_recebido: z.object({ etapa: z.string() }),
 	resolver_pendencia: z.object({ retornoId: z.string(), etapa: z.string() }),
 	registrar_contrato_assinado: z.object({ etapa: z.string() }),
 	// financeiro (task 68) — o pós-conformidade; o número da nota fica só na tabela

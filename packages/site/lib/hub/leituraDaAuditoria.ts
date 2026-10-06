@@ -44,6 +44,15 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	registrar_analise_de_credito: { titulo: 'Análise de crédito registrada', tipo: 'RETORNO_CAIXA' },
 	baixar_pdf_da_simulacao: { titulo: 'PDF da simulação aberto', tipo: 'DOCUMENTO_BAIXADO' },
 	registrar_aceite_da_simulacao: { titulo: 'Cliente aceitou a simulação', tipo: 'TROCA_APROVADA' },
+	// a etapa de assinatura (task 03)
+	iniciar_formulario: { titulo: 'Envio do formulário iniciado', tipo: 'DOCUMENTO_ANEXADO' },
+	liberar_formulario: { titulo: 'Formulário liberado para assinatura', tipo: 'DOCUMENTO_ANEXADO' },
+	baixar_formulario: { titulo: 'Formulário aberto', tipo: 'DOCUMENTO_BAIXADO' },
+	registrar_entrevista_da_renda_informal: {
+		titulo: 'Entrevista da renda informal feita',
+		tipo: 'CORRESPONDENTE_ATRIBUIDO',
+	},
+	registrar_assinado_recebido: { titulo: 'Formulário assinado recebido', tipo: 'TROCA_APROVADA' },
 	resolver_pendencia: { titulo: 'Pendência do financiamento corrigida', tipo: 'RETORNO_CAIXA' },
 	registrar_contrato_assinado: { titulo: 'Contrato assinado', tipo: 'TROCA_APROVADA' },
 	// o pós-conformidade (task 68)

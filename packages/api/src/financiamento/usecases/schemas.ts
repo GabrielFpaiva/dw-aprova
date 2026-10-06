@@ -46,6 +46,8 @@ export const ValoresInput = z.object({
 		loteAlienado: z.boolean().nullable(),
 	}),
 })
+/** Um marco da etapa de assinatura (task 03): quando e quem. Do formulário, a chave não sai: baixa-se pela rota. */
+const MarcoOutput = z.object({ em: z.date(), por: z.string() }).nullable()
 export const ProcessoOutput = z.object({
 	id: z.string(),
 	negociacaoId: z.string(),
@@ -56,6 +58,10 @@ export const ProcessoOutput = z.object({
 	criadoEm: z.date(),
 	atualizadoEm: z.date(),
 	encerradoEm: z.date().nullable(),
+	aceite: MarcoOutput,
+	formulario: MarcoOutput,
+	entrevista: MarcoOutput,
+	assinadoRecebido: MarcoOutput,
 })
 /**
  * Uma simulação lida pelo Hub. A antiga (antes do PDF) tem os campos novos nulos e as sete
