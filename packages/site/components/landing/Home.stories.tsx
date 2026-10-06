@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { IMOVEIS } from '@/lib/conteudo'
 import { Empreendimentos } from './Empreendimentos'
+import { Hero } from './Hero'
+import { PorQue } from './PorQue'
 
 // A página embrulha tudo em `<main className="lp">` (fundo branco); a story precisa do mesmo chão.
 const meta: Meta = {
@@ -15,6 +17,40 @@ const meta: Meta = {
 	],
 }
 export default meta
+
+// A régua fotografa o estado inicial: sem movimento o trilho tem uma tela (o quadro do pen,
+// 1440×960 e 390×600) e nada fica preso. O `movimento={false}` fixa isso sem depender do
+// `?motion` nem do movimento reduzido da máquina que roda a régua.
+export const SecaoHero: StoryObj = {
+	render: () => <Hero movimento={false} />,
+	parameters: { fidelity: { pen: 'xwuy2', kind: 'screens' } },
+}
+
+export const SecaoHeroCelular: StoryObj = {
+	render: () => <Hero movimento={false} />,
+	parameters: { fidelity: { pen: 'u3RRn', kind: 'screens' } },
+}
+
+// Fora da régua: o hero com a abertura ligada, para ver o trilho rolando no Storybook.
+export const SecaoHeroComMovimento: StoryObj = {
+	render: () => (
+		<>
+			<Hero movimento />
+			<div style={{ height: '100dvh' }} />
+		</>
+	),
+	parameters: { movimento: true },
+}
+
+export const SecaoPorQue: StoryObj = {
+	render: () => <PorQue />,
+	parameters: { fidelity: { pen: 'QQp3M', kind: 'screens' } },
+}
+
+export const SecaoPorQueCelular: StoryObj = {
+	render: () => <PorQue />,
+	parameters: { fidelity: { pen: 'c0FL4o', kind: 'screens' } },
+}
 
 // O pen (L01.4/L02.4) só desenha os selos do primeiro card; o dado da régua segue o desenho.
 // Achado contra o pen: os outros dois cards têm selos no conteúdo e ficam sem eles no frame.

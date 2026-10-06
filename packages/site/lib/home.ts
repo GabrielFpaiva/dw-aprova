@@ -1,4 +1,4 @@
-import { COMO_FUNCIONA, IMAGENS_CAPA, VIDEO } from './conteudo'
+import { COMO_FUNCIONA } from './conteudo'
 import { DUVIDAS } from './duvidas'
 
 /**
@@ -20,7 +20,10 @@ export const HOME = {
 		subtitulo:
 			'Apartamentos do Minha Casa Minha Vida em João Pessoa, com um corretor do seu lado do primeiro contato até a chave.',
 		acao: 'Falar com um corretor',
-		foto: IMAGENS_CAPA[0],
+		// céu e nuvens gerados por IA (não mostram nada que exista); o prédio é foto real recortada
+		ceu: '/hero/ceu.jpg',
+		nuvens: '/hero/nuvens-frente.png',
+		predio: '/hero/predio.png',
 	},
 	porQue: {
 		rotulo: 'Por que a DW',
@@ -28,7 +31,8 @@ export const HOME = {
 			forte: 'Você escolhe a casa.',
 			suave: 'A gente acompanha o caminho até a chave, com a papelada da Caixa montada aqui mesmo.',
 		},
-		midia: { video: VIDEO, foto: IMAGENS_CAPA[1] },
+		// o poster do vídeo da antiga dobra mostra "Porto Resort" legível; o site não nomeia construtora
+		foto: '/empreendimentos/capa-pergolado-e-fachada.jpg',
 	},
 	empreendimentos: {
 		titulo: { forte: 'Empreendimentos', suave: 'em João Pessoa' },

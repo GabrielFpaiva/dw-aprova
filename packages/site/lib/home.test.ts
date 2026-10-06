@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'bun:test'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { COMO_FUNCIONA } from './conteudo'
 import { DUVIDAS } from './duvidas'
 import { HOME } from './home'
@@ -34,5 +36,11 @@ describe('HOME', () => {
 		const ids = HOME.depoimentos.itens.map(d => d.id)
 		expect(new Set(ids).size).toBe(ids.length)
 		for (const d of HOME.depoimentos.itens) expect(d.texto.length).toBeGreaterThan(20)
+	})
+
+	it('as imagens do hero e do por que existem em public/', () => {
+		for (const caminho of [HOME.hero.ceu, HOME.hero.nuvens, HOME.hero.predio, HOME.porQue.foto]) {
+			expect(existsSync(join(import.meta.dir, '..', 'public', caminho))).toBe(true)
+		}
 	})
 })

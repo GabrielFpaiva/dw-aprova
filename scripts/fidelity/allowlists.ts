@@ -151,6 +151,20 @@ export const ITEM_THRESHOLD_OVERRIDES: Record<string, { threshold: number; why: 
 		threshold: 0.69,
 		why: 'foto reamostrada: Pen e Chromium escalam a foto de jeitos diferentes; texto e layout batem',
 	},
+	/**
+	 * 2026-10-06 · landing L01.3 e L02.3. Mesma foto reamostrada; e o quadro do pen não tem fill, então
+	 * o fundo do alvo sai transparente e a pista global (que não mascara o alpha, ao contrário dos
+	 * tiles) conta todo o branco da página como diferença. Tiles ✗0. Limiar = global medido (0.4699 e
+	 * 0.4920) arredondado para baixo, menos 0.02.
+	 */
+	QQp3M: {
+		threshold: 0.44,
+		why: 'foto reamostrada e fundo transparente no alvo (quadro sem fill); texto e layout batem, tiles ✗0',
+	},
+	c0FL4o: {
+		threshold: 0.47,
+		why: 'foto reamostrada e fundo transparente no alvo (quadro sem fill); texto e layout batem, tiles ✗0',
+	},
 }
 
 /** Congelamento: segue medida, mas passa. Só o dono do produto põe ou tira. */

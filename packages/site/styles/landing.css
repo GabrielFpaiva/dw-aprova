@@ -244,3 +244,205 @@
 		padding: 20px;
 	}
 }
+
+/*
+ * Hero no céu (L01.2/L02.2), com a abertura do FIND: trilho de 3 telas e o palco preso nele.
+ * Com movimento reduzido o trilho tem uma tela e só o estado inicial aparece.
+ * Ordem das camadas como no pen: céu, prédio, (marca do fim), nuvens, texto.
+ */
+.lp-hero {
+	position: relative;
+	height: 300dvh;
+}
+.lp-hero[data-movimento="nao"] {
+	height: 100dvh;
+}
+.lp-hero-palco {
+	position: sticky;
+	top: 0;
+	height: 100dvh;
+	overflow: clip;
+	isolation: isolate;
+}
+.lp-hero-ceu {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	z-index: -1;
+}
+.lp-hero-texto {
+	position: relative;
+	z-index: 4;
+	/* o pen põe o bloco 112px abaixo do topo do hero (48 no celular); a barra fica acima, fora dele */
+	padding-top: 112px;
+	width: calc(100% - 32px);
+	margin-inline: auto;
+	display: grid;
+	justify-items: center;
+	gap: 32px;
+	text-align: center;
+}
+.lp-display {
+	font-size: var(--text-display-celular);
+	font-weight: 800;
+	line-height: 1;
+	letter-spacing: -0.03em;
+}
+.lp-display .lp-forte,
+.lp-display .lp-suave {
+	display: block;
+}
+.lp-hero-sub {
+	max-width: 640px;
+	font-size: 20px;
+	line-height: 1.5;
+	color: var(--color-ink-soft);
+}
+.lp-hero-acao {
+	min-height: 56px;
+	padding-inline: 32px;
+	font-size: 18px;
+	box-shadow: none;
+}
+.lp-hero-predio {
+	position: absolute;
+	left: 50%;
+	bottom: 0;
+	/* 806px no quadro de 1440×960; a altura da tela também limita, para o prédio não engolir o texto */
+	width: min(56vw, 84dvh);
+	max-width: none;
+	translate: -50% 38%;
+	z-index: 1;
+	transform-origin: 50% 100%;
+}
+/* o `y` do motion soma ao `translate` do CSS; com movimento ligado, o ponto de partida vem só dele */
+.lp-hero[data-movimento="sim"] .lp-hero-predio {
+	translate: -50% 0;
+}
+.lp-hero-nuvens {
+	position: absolute;
+	left: 50%;
+	bottom: 0;
+	width: 100%;
+	max-width: none;
+	/* a camada do pen tem 800px de altura e metade dela fica abaixo da base */
+	translate: -50% 50%;
+	z-index: 3;
+	pointer-events: none;
+}
+.lp-hero-marca {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	display: grid;
+	place-content: center;
+}
+.lp-hero-logo {
+	position: relative;
+	/* a marca do logo (public/brand/logo-marca-claro.png, 817×396) recorta o prédio; 700px no L01.2b */
+	width: min(80vw, 700px);
+	aspect-ratio: 817 / 396;
+	/* janela toda opaca do recorte (x 225, y 335, 1040 de largura em 1440×1000): fora dela o prédio
+	   tem céu transparente, e o logo saía com buracos */
+	background-size: calc(1440 / 1040 * 100%) auto;
+	background-position: 56.25% 67.5%;
+	background-repeat: no-repeat;
+	mask: url("/brand/logo-marca-claro.png") center / contain no-repeat;
+}
+/* como no pen (marca-predio.png): 25% de navy por cima para o prédio claro ler contra o céu */
+.lp-hero-logo::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: color-mix(in srgb, var(--color-navy) 25%, transparent);
+}
+@media (min-width: 820px) {
+	.lp-display {
+		font-size: var(--text-display);
+	}
+}
+@media (max-width: 819px) {
+	.lp-hero-texto {
+		padding-top: 48px;
+		gap: 24px;
+	}
+	.lp-hero-sub {
+		font-size: 18px;
+	}
+	.lp-hero-acao {
+		width: 100%;
+	}
+	.lp-hero-predio {
+		/* 475px no quadro de 390×600 */
+		width: min(121.8vw, 79.2dvh);
+	}
+	.lp-hero-nuvens {
+		/* 780×433 centrada no quadro de 390, 205px abaixo da base */
+		width: 200%;
+		translate: -50% 47.3%;
+	}
+}
+
+/* Por que a DW (L01.3/L02.3): rótulo numa coluna de 480, frase em dois tons na outra, foto embaixo */
+.lp-midia {
+	position: relative;
+	width: 100%;
+	aspect-ratio: 2 / 1;
+	border-radius: 24px;
+	overflow: hidden;
+}
+@media (max-width: 819px) {
+	.lp-midia {
+		aspect-ratio: auto;
+		height: 268px;
+	}
+}
+.lp-midia img {
+	object-fit: cover;
+}
+.lp-porque {
+	display: grid;
+	gap: 24px;
+}
+@media (min-width: 820px) {
+	.lp-porque {
+		grid-template-columns: 480px 1fr;
+		row-gap: 80px;
+		column-gap: 0;
+		align-items: start;
+	}
+	.lp-porque .lp-midia {
+		grid-column: 1 / -1;
+	}
+}
+.lp-rotulo {
+	font-size: var(--text-legenda);
+	font-weight: 700;
+	line-height: normal;
+	color: var(--color-ink);
+}
+.lp-dois-tons {
+	font-size: var(--text-dois-tons-celular);
+	font-weight: 700;
+	/* 1.2 como no pen, que arredonda a linha para o pixel inteiro: 28,8 vira 29 e 38,4 vira 38 */
+	line-height: 29px;
+	letter-spacing: 0;
+}
+.lp-dois-tons .lp-forte {
+	color: var(--color-ink);
+}
+.lp-porque .lp-forte,
+.lp-porque .lp-suave {
+	display: block;
+}
+@media (min-width: 820px) {
+	.lp-dois-tons {
+		font-size: var(--text-dois-tons);
+		line-height: 38px;
+	}
+}
+[data-movimento="nao"] .lp-revela {
+	animation: none;
+}
