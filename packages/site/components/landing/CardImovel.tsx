@@ -3,11 +3,9 @@ import { conversaSobreImovel, formatarReais, type Imovel } from '@/lib/conteudo'
 
 /**
  * O card inteiro é o link para a conversa sobre aquele imóvel: é o que a pessoa quer fazer
- * depois de ver a foto e a parcela, e um alvo grande é o que o dedo acerta com a faixa andando.
+ * depois de ver a foto e a parcela, e um alvo grande é o que o dedo acerta.
  *
  * A resposta ao toque vem no `:active` (a pressão), não no fim do toque — ver o CSS de `.imovel`.
- * Os selos moram no pé da foto, sobre um degradê: no topo eles caíam dentro da borda que
- * esmaece nas pontas da faixa e apareciam cortados.
  */
 export function CardImovel({ imovel }: { imovel: Imovel }) {
 	return (

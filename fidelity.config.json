@@ -362,6 +362,72 @@
 				"node": "R3Y4K",
 				"label": "D06.1 · Negociação só leitura (A06)"
 			}
+		],
+		"landing": [
+			{
+				"node": "xwuy2",
+				"label": "L01.2 · Hero 1440"
+			},
+			{
+				"node": "QQp3M",
+				"label": "L01.3 · Por que a DW 1440"
+			},
+			{
+				"node": "yiW3S",
+				"label": "L01.4 · Empreendimentos 1440"
+			},
+			{
+				"node": "uR3r7",
+				"label": "L01.5 · Passos 1440"
+			},
+			{
+				"node": "BZ4zD",
+				"label": "L01.6 · Quem atende 1440"
+			},
+			{
+				"node": "iEYZO",
+				"label": "L01.7 · Depoimentos 1440"
+			},
+			{
+				"node": "YMx5j",
+				"label": "L01.8 · Dúvidas 1440"
+			},
+			{
+				"node": "e1YBC",
+				"label": "L01.9 · Fecho 1440"
+			},
+			{
+				"node": "u3RRn",
+				"label": "L02.2 · Hero 390"
+			},
+			{
+				"node": "c0FL4o",
+				"label": "L02.3 · Por que a DW 390"
+			},
+			{
+				"node": "GLhJl",
+				"label": "L02.4 · Empreendimentos 390"
+			},
+			{
+				"node": "GsJ51",
+				"label": "L02.5 · Passos 390"
+			},
+			{
+				"node": "uIs42",
+				"label": "L02.6 · Quem atende 390"
+			},
+			{
+				"node": "vHVOG",
+				"label": "L02.7 · Depoimentos 390"
+			},
+			{
+				"node": "e2TmP",
+				"label": "L02.8 · Dúvidas 390"
+			},
+			{
+				"node": "xFqwx",
+				"label": "L02.9 · Fecho 390"
+			}
 		]
 	}
 }

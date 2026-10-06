@@ -124,7 +124,7 @@ export function prepararSaida(de: string, para: string): void {
 	const copia = original.cloneNode(true) as HTMLElement
 	copia.className = 'rota-copia'
 	delete copia.dataset.entrada
-	// O `cloneNode` não leva a rolagem (a faixa de empreendimentos voltaria ao começo), e ela só
+	// O `cloneNode` não leva a rolagem (uma área rolada por dentro voltaria ao começo), e ela só
 	// se escreve com a cópia no documento. O par é pela ordem dos nós, então sai antes de qualquer
 	// mudança na árvore da cópia: o vídeo virar quadro leva junto os `<source>`, e a barra sai dela.
 	const rolados = [...original.querySelectorAll('*')].flatMap((el, i) =>

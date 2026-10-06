@@ -3,6 +3,12 @@
 .lp {
 	background: var(--color-surface);
 }
+/* na home a barra fica presa no topo, por cima do céu do hero */
+.lp-barra {
+	position: fixed;
+	inset: 0 0 auto;
+	z-index: 20;
+}
 .lp-secao {
 	width: min(100% - 2 * var(--spacing-margem-larga), 1120px);
 	margin-inline: auto;
@@ -46,7 +52,6 @@
 }
 
 /* sobre fundo navy o verde do foco some; aqui volta o lima */
-.hero :focus-visible,
 .story-hero :focus-visible,
 .story-final :focus-visible,
 .lp-fecho :focus-visible {
@@ -70,7 +75,7 @@
 	}
 }
 
-/* Empreendimentos: o card repete as medidas do pen (L01.4), por cima do card do carrossel */
+/* Empreendimentos: o card repete as medidas do pen (L01.4), por cima do `.imovel` do globals.css */
 .lp-cabeca {
 	display: flex;
 	flex-wrap: wrap;
@@ -366,10 +371,17 @@
 		font-size: var(--text-display);
 	}
 }
+/* na página a barra cobre o topo do palco: o bloco desce a altura dela, e fica onde o pen põe */
+.lp-barra ~ .lp-hero .lp-hero-texto {
+	padding-top: calc(var(--altura-barra) + 112px);
+}
 @media (max-width: 819px) {
 	.lp-hero-texto {
 		padding-top: 48px;
 		gap: 24px;
+	}
+	.lp-barra ~ .lp-hero .lp-hero-texto {
+		padding-top: calc(var(--altura-barra) + 48px);
 	}
 	.lp-hero-sub {
 		font-size: 18px;
@@ -455,7 +467,9 @@
 		display: none;
 	}
 }
-[data-movimento="nao"] .lp-revela {
+/* sem movimento (o `?motion=0` ou a story), as seções também ficam paradas: o hero diz qual é */
+[data-movimento="nao"] .lp-revela,
+.lp:has(> .lp-hero[data-movimento="nao"]) .lp-revela {
 	animation: none;
 }
 

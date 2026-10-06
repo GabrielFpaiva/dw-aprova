@@ -5,7 +5,7 @@ import { DoisTons } from './DoisTons'
 
 /**
  * A vitrine do FIND, numa grade só: com três empreendimentos, separar por bairro deixaria uma
- * fileira com um card. O carrossel automático saiu junto com a home de uma tela.
+ * fileira com um card.
  */
 export function Empreendimentos({ imoveis }: { imoveis: Imovel[] }) {
 	const { titulo, acao } = HOME.empreendimentos

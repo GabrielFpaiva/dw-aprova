@@ -1,6 +1,7 @@
-import { COMO_FUNCIONA, IMAGENS_CAPA, NAVEGACAO } from './conteudo'
+import { COMO_FUNCIONA, type NAVEGACAO } from './conteudo'
 import { MIDIA_COLABORADORES } from './corretores'
 import { MIDIA_DUVIDAS } from './duvidas'
+import { HOME } from './home'
 
 type RotaDaBarra = (typeof NAVEGACAO)[number]['href']
 
@@ -13,7 +14,8 @@ type RotaDaBarra = (typeof NAVEGACAO)[number]['href']
  * do deslize de 520 ms, e aparecia de repente no fim.
  */
 export const CAPA_DA_ROTA = {
-	'/': IMAGENS_CAPA[0],
+	// a home abre no céu do hero
+	'/': HOME.hero.ceu,
 	'/como-funciona': COMO_FUNCIONA.midia.abertura,
 	'/colaboradores': MIDIA_COLABORADORES,
 	'/duvidas': MIDIA_DUVIDAS,
