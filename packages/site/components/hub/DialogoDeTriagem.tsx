@@ -1,6 +1,7 @@
 'use client'
 
-import { ClipboardCheck, ListChecks, MessageSquareText } from 'lucide-react'
+import { Check, ClipboardCheck, Copy, ListChecks, MessageSquareText } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { TRIAGENS, triagemCompleta } from '@/lib/hub/triagem'
 import { AreaDeTexto } from './AreaDeTexto'
 import { CampoDeEscolha } from './CampoDeEscolha'
@@ -9,6 +10,8 @@ import { Dialogo } from './Dialogo'
 export interface DialogoDeTriagemProps {
 	/** "Ana Souza · WhatsApp (83) 99999-0000" */
 	subtitulo: string
+	/** O CPF inteiro, já formatado; em linha própria, com o botão que o copia. Sem ele, a linha não existe. */
+	cpf?: string
 	/** O valor escolhido; `''` enquanto ninguém escolheu. */
 	triagem: string
 	descricao: string
@@ -19,6 +22,35 @@ export interface DialogoDeTriagemProps {
 	aoDescrever?: (descricao: string) => void
 	aoCancelar?: () => void
 	aoConfirmar?: () => void
+}
+
+/** Quanto tempo o "Copiado" fica à vista. */
+const COPIADO_MS = 2000
+
+/** Copia o CPF para a área de transferência; o ícone vira um "ok" por 2 s. Sem permissão do navegador, não faz nada. */
+function BotaoCopiarCpf({ cpf }: { cpf: string }) {
+	const [copiado, setCopiado] = useState(false)
+	useEffect(() => {
+		if (!copiado) return
+		const tempo = setTimeout(() => setCopiado(false), COPIADO_MS)
+		return () => clearTimeout(tempo)
+	}, [copiado])
+	return (
+		<button
+			type="button"
+			className="dwhub-copiar"
+			aria-label="Copiar CPF"
+			onClick={() => {
+				navigator.clipboard
+					.writeText(cpf)
+					.then(() => setCopiado(true))
+					.catch(() => {})
+			}}
+		>
+			{copiado ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
+			{copiado ? 'Copiado' : 'Copiar'}
+		</button>
+	)
 }
 
 /**
@@ -56,6 +88,14 @@ export function DialogoDeTriagem(props: DialogoDeTriagemProps) {
 				O que você apurou do nome da pessoa. Não é a análise de crédito: ajuda o Gerente a decidir a quem
 				mandar o lead.
 			</p>
+			{props.cpf ? (
+				<p className="dwhub-cpf-da-triagem" data-slot="cpf-da-triagem">
+					<span>
+						CPF <strong>{props.cpf}</strong>
+					</span>
+					<BotaoCopiarCpf cpf={props.cpf} />
+				</p>
+			) : null}
 			<CampoDeEscolha
 				rotulo="Resultado"
 				icone={ListChecks}

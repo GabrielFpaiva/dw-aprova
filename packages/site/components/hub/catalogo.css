@@ -515,9 +515,10 @@
 	cursor: progress;
 }
 
+/* Texto branco (alterações de 06/10): $green-dark como na variante "verde", que dá contraste com o branco; o gradiente claro não dá */
 .dwhub-botao[data-variante="primario"] {
-	background: var(--gradiente-acao);
-	color: var(--text-primary);
+	background: var(--green-dark);
+	color: var(--surface);
 }
 
 .dwhub-botao[data-variante="secundario"] {
@@ -1977,6 +1978,39 @@ a.dwhub-capa-mini:focus-visible {
 	line-height: 1.55;
 }
 
+/* O CPF da triagem, com o botão de copiar ao lado (alterações de 06/10) */
+.dwhub-cpf-da-triagem {
+	display: flex;
+	gap: var(--espaco-4);
+	align-items: center;
+	margin: 0;
+	color: var(--text-secondary);
+	font-size: var(--texto-4);
+}
+
+.dwhub-cpf-da-triagem strong {
+	color: var(--text-primary);
+	font-variant-numeric: tabular-nums;
+}
+
+.dwhub-copiar {
+	display: inline-flex;
+	gap: var(--espaco-1);
+	align-items: center;
+	height: 28px;
+	padding: 0 var(--espaco-4);
+	border: 0;
+	border-radius: var(--radius-ctrl);
+	outline: 1px solid var(--border);
+	outline-offset: -1px;
+	background: var(--surface);
+	color: var(--text-primary);
+	font: inherit;
+	font-size: var(--texto-2);
+	font-weight: 600;
+	cursor: pointer;
+}
+
 .dwhub-opcoes {
 	display: flex;
 	flex-direction: column;
@@ -2609,7 +2643,8 @@ a.dwhub-linha-acao:hover {
 
 .dwhub-link[data-forma="botao"][data-destaque="true"] {
 	outline: 0;
-	background: var(--gradiente-acao);
+	background: var(--green-dark);
+	color: var(--surface);
 }
 
 /* A02 do Gerente (task 62): a triagem da linha — o selo, com quem ela está e as ações, empilhados */
