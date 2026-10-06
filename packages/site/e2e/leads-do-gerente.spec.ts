@@ -124,7 +124,9 @@ test('o Gerente abre Leads pela navbar e vê a fila de todos os corretores, com 
 	await expect(page.getByText('1 vencendo o prazo')).toBeVisible()
 	await expect(page.getByText('Vencendo o prazo de 2 dias primeiro, depois o mais antigo')).toBeVisible()
 	// só leitura: o Gerente vê e não opera (decisão 11)
-	await expect(page.getByRole('button', { name: /Registrar|Marcar contato|Enviar para avaliação|Liberar/ })).toHaveCount(0)
+	await expect(
+		page.getByRole('button', { name: /Registrar|Marcar contato|Enviar para avaliação|Liberar/ }),
+	).toHaveCount(0)
 })
 
 test('a aba e a busca vão à URL e à API', async ({ page }) => {
