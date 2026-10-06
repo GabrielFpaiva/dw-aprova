@@ -743,7 +743,7 @@ git commit -m "feat(site): property grid section for the new home"
 - Consumes: `HOME.hero`, `HOME.porQue`, `DoisTons`, `WHATSAPP`, `IconeZap`, `useMovimento` (`lib/useMovimento.ts`), `motion/react` (já é dependência).
 - Produces: `Hero()` (`'use client'`, `<section aria-labelledby="hero-titulo">`, `<h1 id="hero-titulo">`), `PorQue()`.
 
-O hero copia o comportamento do FIND (spec, seção 2): o palco fica preso por 3 alturas de tela; nesse trajeto o texto some, o prédio sobe e cresce saindo das nuvens, e no fim aparece "DW" vazado com o prédio por dentro e "Imóveis JP" embaixo. Com movimento reduzido nada fica preso e só o estado inicial aparece.
+O hero copia o comportamento do FIND (spec, seção 2): o palco fica preso por 3 alturas de tela; nesse trajeto o texto some, o prédio sobe e cresce saindo das nuvens, e no fim aparece o logo DW recortando o prédio. Com movimento reduzido nada fica preso e só o estado inicial aparece.
 
 - [ ] **Step 1: Conteúdo**
 
@@ -802,7 +802,7 @@ import { DoisTons } from './DoisTons'
 
 /**
  * Abertura no céu, como a do FIND: o palco fica preso enquanto a página rola, o prédio sobe e
- * cresce saindo das nuvens, o texto some, e no fim o prédio aparece por dentro das letras "DW".
+ * cresce saindo das nuvens, o texto some, e no fim o prédio aparece por dentro do logo DW.
  *
  * O `h1` continua no DOM o tempo todo; a marca do fim é enfeite (`aria-hidden`). Com movimento
  * reduzido a seção tem a altura da tela, nada fica preso e só o estado inicial aparece.
@@ -968,26 +968,13 @@ export function PorQue() {
 	place-content: center;
 	text-align: center;
 }
-.lp-hero-letras {
-	font-size: clamp(160px, 30vw, 420px);
-	font-weight: 800;
-	line-height: 0.9;
-	letter-spacing: -0.04em;
+.lp-hero-logo {
+	/* a marca do logo (public/brand/logo-marca-claro.png, 817×396) recorta o prédio */
+	width: min(80vw, 820px);
+	aspect-ratio: 817 / 396;
 	background-size: cover;
 	background-position: center 30%;
-	-webkit-background-clip: text;
-	background-clip: text;
-	color: transparent;
-}
-.lp-hero-linha {
-	font-size: var(--text-titulo-secao-celular);
-	font-weight: 800;
-	color: var(--color-navy);
-}
-@media (min-width: 820px) {
-	.lp-hero-linha {
-		font-size: var(--text-titulo-secao);
-	}
+	mask: url("/brand/logo-marca-claro.png") center / contain no-repeat;
 }
 
 .lp-porque {

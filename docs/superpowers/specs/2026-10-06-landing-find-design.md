@@ -40,8 +40,8 @@ De cima para baixo, com a seção do FIND usada como modelo:
      fundo) aparece da metade para cima, saindo das nuvens;
    - ao rolar, o hero **fica preso** (sticky): o prédio sobe e cresce, nuvens passam na frente,
      título e subtítulo somem;
-   - no fim, o prédio vira o logo: as letras **"DW"** vazadas com o prédio por dentro (máscara de
-     texto) e "Imóveis JP" embaixo; aí a página solta e segue para a seção 3;
+   - no fim, o prédio vira o logo: o **logo DW** (marca, sem texto) com o prédio por dentro
+     (máscara pelo formato do logo), sozinho no céu; aí a página solta e segue para a seção 3;
    - com movimento reduzido, nada fica preso: mostra o estado inicial, sem animação;
    - o prédio é sempre foto real (gerar prédio por IA seria anunciar imóvel que não existe), e
      nenhuma marca de construtora pode ficar legível.
