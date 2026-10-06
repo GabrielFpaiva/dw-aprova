@@ -7,6 +7,7 @@ import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { HonoEnv } from '@shared/http/HonoEnv'
 import { createRouter } from '@shared/http/Router'
+import { DocumentoStorage, type MockDocumentoStorage } from '@shared/storage'
 import { registerAll } from '@shared/types/Registry'
 import { CLIENTE_ID } from '@test/support'
 import { erroDe } from '@test/support/erro'
@@ -14,6 +15,7 @@ import {
 	correspondente,
 	corretor,
 	gerente,
+	PDF_MINIMO,
 	prepararFinanciamento,
 	simulacaoComPdf,
 } from '@test/support/financiamento'
@@ -64,6 +66,25 @@ describe('financiamento · HTTP e permissões', () => {
 		const res = await chamar(`/processos-caixa/${id}/analise-de-credito`, { resultado: 'APROVADO_30' })
 		expect(res).toEqual({ status: 200, body: { etapa: 'ANALISE_CREDITO' } })
 	}
+	/**
+	 * Os marcos 2 e 4 da task 03 pelas rotas, como o correspondente: a URL de envio do formulário, o
+	 * navegador sobe o PDF, a liberação com a chave e o assinado recebido. O envio à Caixa espera por eles.
+	 */
+	const assinar = async (id: string) => {
+		usuario = correspondente.usuario
+		const envio = await chamar(`/processos-caixa/${id}/formulario/envio`, {
+			contentType: 'application/pdf',
+			tamanhoBytes: PDF_MINIMO.byteLength,
+		})
+		expect(envio.status).toBe(201)
+		const { chave } = envio.body as { chave: string }
+		env.bed.resolve<MockDocumentoStorage>(DocumentoStorage).enviados.set(chave, {
+			bytes: PDF_MINIMO,
+			contentType: 'application/pdf',
+		})
+		expect((await chamar(`/processos-caixa/${id}/formulario`, { chave })).status).toBe(200)
+		expect((await chamar(`/processos-caixa/${id}/assinado-recebido`, {})).status).toBe(200)
+	}
 	/** Abre pelo correspondente e, salvo `semCredito`, já aprova o crédito, como quem simula espera. */
 	const abrir = async ({ semCredito = false } = {}) => {
 		const quem = usuario
@@ -81,7 +102,7 @@ describe('financiamento · HTTP e permissões', () => {
 		// O cliente aceita a simulação pelo corretor.
 		usuario = corretor.usuario
 		expect((await chamar(`/processos-caixa/${id}/aceite`, {})).status).toBe(200)
-		usuario = correspondente.usuario
+		await assinar(id)
 		expect(
 			(
 				await chamar(`/processos-caixa/${id}/envio`, {
@@ -194,7 +215,7 @@ describe('financiamento · HTTP e permissões', () => {
 		expect((await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))).status).toBe(201)
 		usuario = corretor.usuario
 		expect((await chamar(`/processos-caixa/${id}/aceite`, {})).status).toBe(200)
-		usuario = correspondente.usuario
+		await assinar(id)
 		await chamar(`/processos-caixa/${id}/envio`, { protocolo: 'CX-0', enviadoEm: '2026-09-18T12:00:00Z' })
 		expect((await chamar(`/processos-caixa/${id}/etapa`, {}, 'PATCH')).status).toBe(200)
 		const conforme = {
@@ -266,7 +287,7 @@ describe('financiamento · HTTP e permissões', () => {
 		await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))
 		usuario = corretor.usuario
 		await chamar(`/processos-caixa/${id}/aceite`, {})
-		usuario = correspondente.usuario
+		await assinar(id)
 		await chamar(`/processos-caixa/${id}/envio`, { protocolo: 'CX-123', enviadoEm: new Date() })
 		await chamar(`/processos-caixa/${id}/etapa`, {}, 'PATCH')
 		const r = await chamar(`/processos-caixa/${id}/retornos`, {
