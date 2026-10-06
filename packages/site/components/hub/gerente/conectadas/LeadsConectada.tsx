@@ -41,6 +41,7 @@ import {
 	ORIGENS_DA_FILA,
 	type OrigemNaFila,
 	recorteNaTela,
+	responsavelDeTodos,
 	rotaDosLeads,
 	subtituloDaFila,
 	TRIAGENS_DA_FILA,
@@ -508,15 +509,21 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 		setEnviando(true)
 		const terminar = comecarAtividade()
 		let enviados = 0
+		let jaEram = 0
 		let mudaram = 0
 		let recusa: unknown
 		let sobraram: string[] = []
 		try {
 			for (const [i, id] of lote.ids.entries()) {
 				const linha = porId(id)
-				// fora da lista relida, ou já com este corretor: nada a enviar
-				if (!linha || linha.corretorId === corretorId) {
+				// fora da lista relida: mudou na fila
+				if (!linha) {
 					mudaram++
+					continue
+				}
+				// já com este corretor (a seleção misturava responsáveis): nada a enviar, e não é erro
+				if (linha.corretorId === corretorId) {
+					jaEram++
 					continue
 				}
 				try {
@@ -545,12 +552,17 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 				return
 			}
 			setLote(null)
-			if (enviados > 0)
+			const nome = corretor?.nome ?? 'o corretor'
+			const jaDele = jaEram === 0 ? '' : ` ${jaEram} já ${jaEram === 1 ? 'era' : 'eram'} de ${nome}.`
+			if (enviados > 0 || jaEram > 0)
 				setAviso({
-					texto:
-						enviados === 1
-							? avisoDoEnvio(corretor?.nome ?? 'o corretor')
-							: `${enviados} leads enviados a ${corretor?.nome ?? 'o corretor'}.`,
+					texto: (
+						(enviados === 0
+							? ''
+							: enviados === 1
+								? avisoDoEnvio(nome)
+								: `${enviados} leads enviados a ${nome}.`) + jaDele
+					).trim(),
 					chave: Date.now(),
 				})
 			if (mudaram > 0)
@@ -716,7 +728,12 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 								titulo: 'Enviar leads',
 								subtitulo: `${lote.ids.length} ${lote.ids.length === 1 ? 'lead marcado' : 'leads marcados'} · cada um vai ao corretor escolhido`,
 								busca: lote.busca,
-								opcoes: corretoresQueCasam(paraEnviar, lote.busca, null),
+								// o responsável de todos os marcados sai, como no envio de um lead (review da #201)
+								opcoes: corretoresQueCasam(
+									paraEnviar,
+									lote.busca,
+									responsavelDeTodos(lote.ids.flatMap(id => porId(id) ?? [])),
+								),
 								escolhido: lote.escolhido,
 								semOpcoes: lote.busca.trim()
 									? 'Nenhum corretor ativo com esse nome ou e-mail.'

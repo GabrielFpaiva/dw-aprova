@@ -246,3 +246,13 @@ export function vazioDaFila(filtros: FiltrosDosLeads): string {
 		return filtros.estado ? 'Nenhum lead deste corretor nesta situação.' : 'Nenhum lead deste corretor.'
 	return filtros.estado ? 'Nenhum lead nesta situação.' : 'Nenhum lead na fila.'
 }
+
+/**
+ * O corretor que já responde por todos os leads marcados, ou `null`. O envio em lote o tira das opções,
+ * como o envio de um lead tira o responsável dele: escolhê-lo não enviaria nada.
+ */
+export function responsavelDeTodos(leads: readonly { corretorId?: string | null }[]): string | null {
+	const primeiro = leads[0]?.corretorId ?? null
+	if (!primeiro) return null
+	return leads.every(lead => lead.corretorId === primeiro) ? primeiro : null
+}

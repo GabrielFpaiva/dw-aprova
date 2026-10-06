@@ -166,7 +166,8 @@ export interface LeadsParaRecuperarProps {
 
 /**
  * Quem vai em cada lote: só o marcado que ainda está na lista (o que saiu do recorte não vai), e só o que a
- * linha também deixaria — "Delegar" sem delegação viva e com a triagem ligada, "Enviar" com a ação na linha.
+ * linha também deixaria — "Delegar" sem triagem nem delegação viva, com a triagem ligada, e "Enviar" com a
+ * ação na linha.
  */
 export function leadsDoLote(
 	leads: readonly LeadNaFilaDoGerente[],
@@ -175,7 +176,7 @@ export function leadsDoLote(
 ): { paraDelegar: LeadNaFilaDoGerente[]; paraEnviar: LeadNaFilaDoGerente[] } {
 	const naLista = leads.filter(lead => marcados.has(lead.id))
 	return {
-		paraDelegar: comTriagem ? naLista.filter(lead => !lead.delegadaA) : [],
+		paraDelegar: comTriagem ? naLista.filter(lead => !lead.triagem && !lead.delegadaA) : [],
 		paraEnviar: naLista.filter(lead => lead.acaoDeEnvio),
 	}
 }
@@ -465,8 +466,8 @@ function NomeDoLead({ lead }: { lead: LeadNaFilaDoGerente }) {
 
 /**
  * A triagem da linha (task 62): o selo do resultado (a descrição no `title`), com quem ela está, e as
- * ações. "Retomar" só com a delegação viva; "Delegar" sem ela — e troca de correspondente pelo "Triar"
- * de quem recebeu, ou retomando antes.
+ * ações. "Retomar" só com a delegação viva; "Delegar" só antes da triagem (task 81) — e troca de
+ * correspondente pelo "Triar" de quem recebeu, ou retomando antes.
  */
 function CelulaDaTriagem({ lead, acoes }: { lead: LeadNaFilaDoGerente; acoes?: AcoesDaTriagem }) {
 	return (
@@ -486,7 +487,7 @@ function CelulaDaTriagem({ lead, acoes }: { lead: LeadNaFilaDoGerente; acoes?: A
 						<LinkDeAcao carregando={acoes.retomando === lead.id} aoClicar={() => acoes.aoRetomar(lead.id)}>
 							Retomar
 						</LinkDeAcao>
-					) : (
+					) : lead.triagem ? null : (
 						<LinkDeAcao aoClicar={() => acoes.aoDelegar(lead.id)}>Delegar</LinkDeAcao>
 					)}
 				</span>

@@ -11,6 +11,7 @@ import {
 	lerFiltrosDosLeads,
 	ORIGENS_DA_FILA,
 	recorteNaTela,
+	responsavelDeTodos,
 	rotaDosLeads,
 	subtituloDaFila,
 	TRIAGENS_DA_FILA,
@@ -338,5 +339,19 @@ describe('hub · leads do Gerente', () => {
 			expect(vazioDaFila({ ...nada, origem: 'SITE' })).toBe('Nenhum lead com esses filtros.')
 			expect(vazioDaFila({ ...nada, credito: 'RECUSADO' })).toBe('Nenhum lead com esses filtros.')
 		})
+	})
+})
+
+/** Review da #201: o envio em lote não oferece o corretor que já é o responsável de todos os marcados. */
+describe('responsavelDeTodos', () => {
+	it('é o corretor quando todos os leads são dele', () => {
+		expect(responsavelDeTodos([{ corretorId: 'c1' }, { corretorId: 'c1' }])).toBe('c1')
+	})
+
+	it('é nulo com responsáveis diferentes, algum sem corretor ou lista vazia', () => {
+		expect(responsavelDeTodos([{ corretorId: 'c1' }, { corretorId: 'c2' }])).toBeNull()
+		expect(responsavelDeTodos([{ corretorId: 'c1' }, { corretorId: null }])).toBeNull()
+		expect(responsavelDeTodos([{ corretorId: 'c1' }, {}])).toBeNull()
+		expect(responsavelDeTodos([])).toBeNull()
 	})
 })
