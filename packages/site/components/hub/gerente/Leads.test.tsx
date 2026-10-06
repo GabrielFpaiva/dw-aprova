@@ -83,14 +83,23 @@ describe('hub · A02 leads do Gerente', () => {
 			expect(leadsDoLote(leads, marcados, false).paraDelegar).toEqual([])
 		})
 
-		/** Task 81: depois da triagem, o "Delegar" da linha some; o "Triar" fica, para refazer. */
+		/** Alterações de 06/10: a triagem encerrada tira o "Triar"; a aberta ("limpável", "outro") o mantém. */
+		it('a triagem encerrada tira o "Triar"; a aberta o mantém', () => {
+			const acoes = { aoTriar: () => {}, aoDelegar: () => {}, aoRetomar: () => {} }
+			const linha = (extra: Partial<LeadNaFilaDoGerente>) =>
+				renderToStaticMarkup(<LeadsParaRecuperar {...props} leads={[lead('x', extra)]} triagem={acoes} />)
+			expect(linha({})).toContain('>Triar<')
+			expect(linha({ triagem: { ...triado, encerrada: true } })).not.toContain('>Triar<')
+			expect(linha({ triagem: { ...triado, encerrada: false } })).toContain('>Triar<')
+		})
+
+		/** Task 81: depois da triagem, o "Delegar" da linha some. */
 		it('a linha triada não oferece "Delegar"', () => {
 			const acoes = { aoTriar: () => {}, aoDelegar: () => {}, aoRetomar: () => {} }
 			const linha = (extra: Partial<LeadNaFilaDoGerente>) =>
 				renderToStaticMarkup(<LeadsParaRecuperar {...props} leads={[lead('x', extra)]} triagem={acoes} />)
 			expect(linha({})).toContain('>Delegar<')
 			expect(linha({ triagem: triado })).not.toContain('>Delegar<')
-			expect(linha({ triagem: triado })).toContain('>Triar<')
 		})
 
 		it('envia só o marcado que tem "Enviar" na linha', () => {
@@ -316,7 +325,7 @@ describe('hub · A02 · layout e ações', () => {
 	})
 
 	it('o nome tem largura fixa e a triagem fica logo ao lado, com a sobra', () => {
-		expect(html).toMatch(/<th style="width:260px[^"]*">LEAD</)
+		expect(html).toMatch(/<th style="width:320px[^"]*">LEAD</)
 		expect(html).toMatch(/<th style="flex:1[^"]*">TRIAGEM</)
 	})
 

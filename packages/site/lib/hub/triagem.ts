@@ -34,6 +34,14 @@ export function tomDaTriagem(triagem: string): TomDaTriagem {
 }
 
 /**
+ * A triagem que fecha o assunto: o "Triar" some da A02 depois dela (alterações de 06/10), como na API
+ * (`triagemEncerrada`). "Nome limpável" e "Outro" ficam abertas; o valor desconhecido também.
+ */
+export function triagemEncerrada(triagem: string): boolean {
+	return triagem === 'NOME_LIMPO' || triagem === 'NOME_SUJO' || triagem === 'CARTA_COM_OUTRO_CORRESPONDENTE'
+}
+
+/**
  * O "Salvar triagem" só habilita com a escolha, e com a descrição no `OUTRO`, dentro do limite da API.
  * O limite é do texto aparado, que é o que vai à API; o campo não corta (`maxLength` cortaria o colado
  * com espaço em volta antes de aparar).

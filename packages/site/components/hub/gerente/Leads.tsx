@@ -91,7 +91,7 @@ export interface LeadNaFilaDoGerente {
 	 */
 	whatsapp?: string | null
 	/** A triagem gravada (task 62), com o rótulo e o tom; nula enquanto ninguém triou. */
-	triagem?: { rotulo: string; tom: TomSelo; descricao: string | null } | null
+	triagem?: { rotulo: string; tom: TomSelo; descricao: string | null; encerrada?: boolean } | null
 	/** O correspondente com quem a triagem está; nulo quando está com o Gerente. */
 	delegadaA?: string | null
 }
@@ -350,9 +350,9 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 					colunas={[
 						...(comCaixa ? [{ rotulo: '', largura: 40 }] : []),
 						// o nome com largura fixa e a triagem com a sobra: a triagem fica junto do nome (task 79)
-						{ rotulo: 'LEAD', destaque: true, largura: 260 },
+						{ rotulo: 'LEAD', destaque: true, largura: 320 },
 						{ rotulo: 'TRIAGEM' },
-						{ rotulo: 'CORRETOR', largura: 150 },
+						{ rotulo: 'CORRETOR', largura: 190 },
 						{ rotulo: 'ESPERA', largura: 90, alinhar: 'right' },
 						{ rotulo: 'STATUS', largura: 170 },
 						...(comAcoes ? [{ rotulo: 'AÇÕES', largura: 180 }] : []),
@@ -494,9 +494,11 @@ function CelulaDaTriagem({ lead, acoes }: { lead: LeadNaFilaDoGerente; acoes?: A
 			{lead.delegadaA ? <span className="dwhub-triagem-vazia">com {lead.delegadaA}</span> : null}
 			{acoes ? (
 				<span className="dwhub-tabela-acoes" data-compactas>
-					<LinkDeAcao forma="botao" aoClicar={() => acoes.aoTriar(lead.id)}>
-						Triar
-					</LinkDeAcao>
+					{lead.triagem?.encerrada ? null : (
+						<LinkDeAcao forma="botao" aoClicar={() => acoes.aoTriar(lead.id)}>
+							Triar
+						</LinkDeAcao>
+					)}
 					{lead.delegadaA ? (
 						<LinkDeAcao
 							forma="botao"

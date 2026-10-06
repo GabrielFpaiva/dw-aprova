@@ -2430,19 +2430,29 @@ a.dwhub-capa-mini:focus-visible {
 	transform: translateX(-50%);
 }
 
+/* Menor (alterações de 06/10), e a tela ganha folga embaixo enquanto ele está à vista: a última linha da tabela sobe da frente dele */
 .dwhub-aviso-flutuante {
 	display: flex;
-	gap: var(--espaco-3);
+	gap: var(--espaco-2);
 	align-items: center;
 	margin: 0;
-	padding: var(--espaco-4) var(--espaco-9);
+	padding: var(--espaco-2) var(--espaco-6);
 	background: var(--green-soft);
-	border-radius: 12px;
-	box-shadow: 0 12px 32px -10px #12284c40;
+	border-radius: 10px;
+	box-shadow: 0 8px 20px -8px #12284c40;
 	color: var(--green-dark);
-	font-size: var(--texto-4);
-	font-weight: 700;
+	font-size: var(--texto-3);
+	font-weight: 600;
 	white-space: nowrap;
+}
+
+.dwhub-aviso-flutuante svg {
+	width: 16px;
+	height: 16px;
+}
+
+.dwhub-tela:has(.dwhub-aviso-flutuante) {
+	padding-bottom: 72px;
 }
 
 /* Linha da lista que é uma ação (A14.3 · Abrir um lead): mesma linha, clicável */
@@ -2548,6 +2558,12 @@ a.dwhub-linha-acao:hover {
 .dwhub-celula-em-duas-linhas [data-slot="segunda-linha"] {
 	color: var(--text-secondary);
 	font-size: var(--texto-1);
+}
+
+/* o selo do envio ("Aguardando Rafael · 4 min") quebra na coluna em vez de vazar por cima da espera e do status */
+.dwhub-celula-em-duas-linhas [data-slot="segunda-linha"] .dwhub-selo {
+	max-width: 100%;
+	white-space: normal;
 }
 
 .dwhub-tabela-acoes {

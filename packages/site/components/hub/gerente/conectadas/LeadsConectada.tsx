@@ -55,6 +55,7 @@ import {
 	mensagemDoErroDaTriagem,
 	rotuloDaTriagem,
 	tomDaTriagem,
+	triagemEncerrada,
 } from '@/lib/hub/triagem'
 import { useAcao } from '@/lib/hub/useAcao'
 import { useAgoraDoServidor } from '@/lib/hub/useAgora'
@@ -91,6 +92,8 @@ interface LeadsLidos {
 		clienteId: string | null
 		cliente: string
 		cpf: string | null
+		/** O inteiro, só enquanto a triagem está aberta; a API de antes não manda. */
+		cpfParaTriar?: string | null
 		corretor: string | null
 		/** O id do responsável (task 63); a API de antes não manda. */
 		corretorId?: string | null
@@ -662,6 +665,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 								rotulo: rotuloDaTriagem(l.triagem) as string,
 								tom: tomDaTriagem(l.triagem),
 								descricao: l.triagemDescricao ?? null,
+								encerrada: triagemEncerrada(l.triagem),
 							}
 						: null,
 					delegadaA: l.triagemDelegadaA?.nome ?? null,
@@ -779,8 +783,9 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 									const lead = porId(id)
 									if (!lead || trocando) return
 									setErroNaTela(undefined)
-									const contato = lead.cpf
-										? `CPF ${lead.cpf}`
+									// o CPF inteiro só aqui, no diálogo: a lista não o mostra (alterações de 06/10)
+									const contato = lead.cpfParaTriar
+										? `CPF ${mascararCpf(lead.cpfParaTriar)}`
 										: lead.telefone
 											? `WhatsApp ${mascararTelefone(lead.telefone)}`
 											: null
