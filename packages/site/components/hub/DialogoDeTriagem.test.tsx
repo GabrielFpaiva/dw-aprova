@@ -29,4 +29,14 @@ describe('hub · diálogo de triagem (review da #187)', () => {
 		const longa = botao(dialogo({ triagem: 'OUTRO', descricao: 'x'.repeat(501) }), 'Salvar triagem')
 		expect(longa).toMatch(/\sdisabled=""/)
 	})
+
+	/** Alterações de 06/10: o CPF vem em linha própria, com o botão que o copia. */
+	it('com CPF, mostra o número e o "Copiar CPF"; sem CPF, nada disso', () => {
+		const com = renderToStaticMarkup(
+			<DialogoDeTriagem subtitulo="Ana Souza" cpf="123.318.123-45" triagem="" descricao="" />,
+		)
+		expect(com).toContain('123.318.123-45')
+		expect(com).toContain('aria-label="Copiar CPF"')
+		expect(dialogo({ triagem: '', descricao: '' })).not.toContain('Copiar CPF')
+	})
 })

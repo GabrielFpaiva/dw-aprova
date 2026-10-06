@@ -67,7 +67,7 @@ export interface LeadDoCorretor {
 	espera: string
 	estado: EstadoDoLead
 	podeLiberar: boolean
-	/** O rótulo de "Registrar"/"Reabrir", ou null quando o lead não tem próximo contato. */
+	/** O rótulo do próximo passo ("Marcar contato realizado"…) ou "Reabrir", ou null quando o lead não tem próximo contato. */
 	contato: string | null
 	/** De onde veio, já com o rótulo ("Instagram"); o lead do app e o antigo não têm. */
 	origem?: string | null

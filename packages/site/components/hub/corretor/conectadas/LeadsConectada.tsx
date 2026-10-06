@@ -55,9 +55,22 @@ interface LeadsLidos {
 	}[]
 }
 
-/** O rótulo do botão de contato: reabrir é o que o corretor faz com o que ele mesmo encerrou. */
-const rotuloDoContato = (estado: EstadoDoLead, proximo: EstadoDoLead | null) =>
-	proximo === null ? null : estado === 'SEM_POSSIBILIDADE' ? 'Reabrir' : 'Registrar'
+/**
+ * O rótulo do botão de contato diz para onde o lead vai (alterações de 06/10): a API avança um estado
+ * por vez, e um "Registrar" solto não dizia qual. Reabrir é o que o corretor faz com o que ele mesmo encerrou.
+ */
+const ROTULO_DO_PROXIMO: Partial<Record<EstadoDoLead, string>> = {
+	CONTATO_PENDENTE: 'Marcar contato pendente',
+	CONTATO_REALIZADO: 'Marcar contato realizado',
+	EM_AVALIACAO: 'Enviar para avaliação',
+}
+
+export const rotuloDoContato = (estado: EstadoDoLead, proximo: EstadoDoLead | null) =>
+	proximo === null
+		? null
+		: estado === 'SEM_POSSIBILIDADE'
+			? 'Reabrir'
+			: (ROTULO_DO_PROXIMO[proximo] ?? 'Registrar contato')
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 

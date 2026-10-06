@@ -783,13 +783,13 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 									const lead = porId(id)
 									if (!lead || trocando) return
 									setErroNaTela(undefined)
-									// o CPF inteiro só aqui, no diálogo: a lista não o mostra (alterações de 06/10)
-									const contato = lead.cpfParaTriar
-										? `CPF ${mascararCpf(lead.cpfParaTriar)}`
-										: lead.telefone
-											? `WhatsApp ${mascararTelefone(lead.telefone)}`
-											: null
-									triar.abrir(id, contato ? `${lead.cliente} · ${contato}` : lead.cliente)
+									// o CPF inteiro só aqui, no diálogo, com o botão de copiar (alterações de 06/10)
+									const contato = lead.telefone ? `WhatsApp ${mascararTelefone(lead.telefone)}` : null
+									triar.abrir(
+										id,
+										contato ? `${lead.cliente} · ${contato}` : lead.cliente,
+										lead.cpfParaTriar ? mascararCpf(lead.cpfParaTriar) : undefined,
+									)
 								},
 								aoDelegar: id => {
 									const lead = porId(id)

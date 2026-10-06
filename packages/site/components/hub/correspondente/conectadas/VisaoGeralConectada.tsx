@@ -177,7 +177,7 @@ export function VisaoGeralCorrespondenteConectada({ iniciais, nome }: { iniciais
 				}))}
 				aoTriar={id => {
 					const lead = paraTriar.find(t => t.id === id)
-					if (lead) triar.abrir(id, lead.cpf ? `${lead.nome} · CPF ${mascararCpf(lead.cpf)}` : lead.nome)
+					if (lead) triar.abrir(id, lead.nome, lead.cpf ? mascararCpf(lead.cpf) : undefined)
 				}}
 			/>
 			{triar.dialogo}
