@@ -34,7 +34,9 @@
 }
 .lp-mais {
 	display: inline-block;
-	padding-bottom: 6px;
+	/* o pen assenta o rótulo 2px abaixo do que o inline-block faz, com a barra lima onde está
+	   (medido em Passos e Quem atende): 2px do respiro de baixo passam para cima */
+	padding-block: 2px 4px;
 	font-weight: 700;
 	line-height: normal;
 	color: var(--color-navy);
@@ -297,7 +299,7 @@
 .lp-hero-sub {
 	max-width: 640px;
 	font-size: 20px;
-	line-height: 1.5;
+	line-height: 27px;
 	color: var(--color-ink-soft);
 }
 .lp-hero-acao {
@@ -538,8 +540,6 @@
 .lp-passos .lp-mais,
 .lp-quem .lp-mais {
 	font-size: 16px;
-	/* no pen o rótulo fica 2px mais perto da barra lima do que o inline-block deixa: medido */
-	padding-block: 2px 4px;
 }
 @media (min-width: 820px) {
 	.lp-passos {
@@ -582,13 +582,13 @@
 .lp-quem-texto {
 	display: grid;
 	justify-items: start;
-	/* 24 no pen; o rótulo do link assenta 2px abaixo disso, medido contra a régua */
+	/* 24 no pen, mas a frase ocupa ~2px a mais lá do que as linhas medem aqui: medido nas duas telas */
 	gap: 26px;
 }
 .lp-quem-frase {
 	margin: 0;
 	font-size: 18px;
-	line-height: 1.5;
+	line-height: 27px;
 	color: var(--color-ink-soft);
 }
 @media (min-width: 820px) {
@@ -608,5 +608,6 @@
 	}
 	.lp-quem-frase {
 		font-size: 20px;
+		line-height: 30px;
 	}
 }
