@@ -6,19 +6,20 @@
 .lp-secao {
 	width: min(100% - 2 * var(--spacing-margem-larga), 1120px);
 	margin-inline: auto;
-	padding-block: calc(var(--spacing-secao) / 2);
+	/* o pen espaça só por cima: cada seção abre com 160 (96 no celular) e a de baixo começa dali */
+	padding-block: var(--spacing-secao) 0;
 }
 @media (max-width: 819px) {
 	.lp-secao {
 		width: calc(100% - 32px);
-		padding-block: calc(var(--spacing-secao-celular) / 2);
+		padding-block: var(--spacing-secao-celular) 0;
 	}
 }
 .lp-titulo {
 	font-size: var(--text-titulo-secao-celular);
 	font-weight: 800;
 	line-height: 1.05;
-	letter-spacing: -0.03em;
+	letter-spacing: 0;
 }
 @media (min-width: 820px) {
 	.lp-titulo {
@@ -32,11 +33,14 @@
 	color: var(--color-ink-mute);
 }
 .lp-mais {
+	display: inline-block;
+	padding-bottom: 6px;
 	font-weight: 700;
+	line-height: normal;
 	color: var(--color-navy);
-	text-decoration: underline;
-	text-underline-offset: 0.25em;
-	text-decoration-color: var(--color-lime);
+	text-decoration: none;
+	/* o pen desenha o sublinhado como uma barra lima de 2px, 4px abaixo do texto */
+	background: linear-gradient(var(--color-lime), var(--color-lime)) bottom / 100% 2px no-repeat;
 }
 
 /* sobre fundo navy o verde do foco some; aqui volta o lima */
@@ -61,5 +65,166 @@
 	from {
 		opacity: 0;
 		translate: 0 2rem;
+	}
+}
+
+/* Empreendimentos: o card repete as medidas do pen (L01.4), por cima do card do carrossel */
+.lp-cabeca {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: end;
+	justify-content: space-between;
+	gap: 16px;
+	margin-bottom: 55px;
+}
+@media (max-width: 819px) {
+	.lp-cabeca {
+		flex-direction: column;
+		align-items: start;
+		margin-bottom: 32px;
+	}
+}
+.lp-cabeca .lp-titulo {
+	max-width: 640px;
+}
+/* o pen assenta o texto 2px abaixo do que o navegador faz na mesma caixa; medido contra o alvo */
+.lp-cabeca .lp-titulo,
+.lp-cabeca .lp-mais {
+	position: relative;
+	top: 2px;
+}
+.lp-cabeca .lp-forte,
+.lp-cabeca .lp-suave {
+	display: block;
+}
+.lp-grade {
+	display: grid;
+	gap: 24px;
+	grid-template-columns: 1fr;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+@media (min-width: 820px) {
+	.lp-grade {
+		grid-template-columns: repeat(3, 1fr);
+	}
+}
+.lp-card {
+	display: flex;
+}
+.lp-card > a {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	height: 100%;
+	padding: 0;
+	gap: 0;
+	background: var(--color-surface);
+	border: 1px solid var(--color-divider);
+	border-radius: 12px;
+	box-shadow: none;
+	overflow: hidden;
+}
+.lp-card .imovel-foto {
+	flex: none;
+	width: 100%;
+	height: 268px;
+	min-height: 0;
+	border-radius: 0;
+}
+.lp-card .imovel-foto::after {
+	display: none;
+}
+.lp-card .imovel-selos {
+	inset: 16px auto auto 16px;
+	flex-wrap: nowrap;
+	gap: 8px;
+}
+.lp-card .selo,
+.lp-card .selo-obra {
+	height: 28px;
+	padding: 0 12px;
+	background: var(--color-surface);
+	color: var(--color-ink);
+	font-size: 13px;
+	line-height: 1;
+	box-shadow: none;
+}
+.lp-card .imovel-texto {
+	flex: 1;
+	gap: 6px;
+	padding: 24px;
+}
+.lp-card .imovel-texto > p:last-of-type {
+	margin-bottom: 14px;
+}
+.lp-card .imovel-texto p,
+.lp-card .parcela {
+	line-height: normal;
+}
+.lp-card .imovel-bairro {
+	font-size: 14px;
+	line-height: 1.3;
+	letter-spacing: 0;
+}
+.lp-card .imovel-nome {
+	margin-block: 0;
+	font-size: 22px;
+	line-height: 1.2;
+	letter-spacing: 0;
+}
+.lp-card .imovel-detalhe {
+	margin-top: 0;
+	font-size: 16px;
+}
+.lp-card .imovel-situacao {
+	margin-top: 0;
+	font-size: 14px;
+	font-weight: 700;
+	color: var(--color-navy);
+}
+.lp-card .imovel-pe {
+	margin-top: auto;
+	padding-top: 20px;
+	align-items: center;
+	border-top: 1px solid var(--color-divider);
+}
+.lp-card .selo svg {
+	display: none;
+}
+.lp-card .parcela {
+	gap: 2px;
+}
+.lp-card .parcela b {
+	font-size: 22px;
+	letter-spacing: 0;
+	color: var(--color-ink);
+}
+.lp-card .parcela-mes {
+	margin-left: 0;
+	font-size: 22px;
+	font-weight: 800;
+	color: var(--color-ink);
+}
+.lp-card .parcela-nota {
+	margin-top: 0;
+	font-size: 13px;
+	color: var(--color-ink-soft);
+}
+.lp-card .imovel-acao {
+	height: 48px;
+	padding: 0 24px;
+	justify-content: center;
+	background: var(--grad-botao);
+	color: #fff;
+	font-size: 18px;
+}
+.lp-card .imovel-acao svg {
+	display: none;
+}
+@media (max-width: 819px) {
+	.lp-card .imovel-texto {
+		padding: 20px;
 	}
 }
