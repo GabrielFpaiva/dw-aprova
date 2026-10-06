@@ -131,3 +131,18 @@ O Gabriel confere o preview e mescla.
   recebe o link de ver.
 - **Peso do hero.** Foto grande com parallax e vídeo na seção 3 podem piorar o LCP. Manter a regra
   atual de vídeo só em tela larga sem economia de dados, e priorizar a imagem do hero.
+
+## Revisão de 06/10 (tarde): menos branco
+
+O Gabriel achou o resultado branco demais e a barra branca ruim. Decidido:
+
+1. **Barra transparente sobre a imagem do topo**, como no FIND: logo, links e pílula direto sobre o
+   céu (home, texto escuro) ou sobre a foto (internas, texto branco). Depois que a imagem do topo sai
+   da tela, a barra ganha fundo branco translúcido com desfoque e texto escuro.
+2. **Rotas internas abrem com a foto de capa em tela cheia** atrás do título (com véu escuro para o
+   contraste), na tipografia nova: título display em dois tons (branco e branco esmaecido), kicker e
+   frase. A foto continua `background-image` de `.story-hero-media` (aquecimento de capas).
+3. **Home com mais imagem:** "Por que a DW" e "Quem atende" com a foto sangrando de ponta a ponta,
+   texto sobre a foto com véu; as demais seções continuam como estão.
+
+Contraste sobre foto: texto branco ≥ 4,5:1 contra o véu medido, segundo tom ≥ 3:1 (texto grande).
