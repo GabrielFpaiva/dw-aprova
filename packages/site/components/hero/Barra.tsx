@@ -17,9 +17,9 @@ import { IndicadorDeCarga } from './IndicadorDeCarga'
  * enquanto o aplicativo não for lançado, e o botão leva ao WhatsApp dos corretores —
  * não a download, não a cadastro.
  *
- * Vive sempre sobre imagem escura — o vídeo da dobra e as capas sangrando das rotas
- * internas —, e por isso tem um desenho só. É o mesmo componente em todas elas para que a
- * página atual continue marcada onde quer que a pessoa esteja.
+ * Fundo branco em todas as rotas (spec da landing de 06/10): a home deixou de abrir sobre
+ * imagem escura. É o mesmo componente em todas elas para que a página atual continue marcada
+ * onde quer que a pessoa esteja.
  *
  * É também o único lugar do site com link interno, e por isso é daqui que sai o sentido da
  * troca de página: o clique anota o sentido (`anotarTroca`) e a navegação segue normal. A
@@ -42,7 +42,13 @@ export function Barra() {
 		<div className="barra">
 			<div className="barra-conteudo">
 				<Link href="/" className="marca-dw" onClick={marcar('/')}>
-					<Image src="/brand/logo.png" alt="DW Imóveis — Início" width={56} height={56} priority />
+					<Image
+						src="/brand/logo-marca-claro.png"
+						alt="DW Imóveis — Início"
+						width={91}
+						height={44}
+						priority
+					/>
 					<IndicadorDeCarga />
 				</Link>
 

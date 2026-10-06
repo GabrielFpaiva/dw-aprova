@@ -120,7 +120,8 @@ export const IMOVEIS: Imovel[] = [
 			{ rotulo: 'Em obras', tipo: 'obra' },
 			{ rotulo: 'Aceita FGTS', tipo: 'ok' },
 		],
-		foto: '/empreendimentos/imovel-fachada.jpg',
+		// a foto antiga mostra a marca de uma construtora legível; o site nunca nomeia construtora
+		foto: '/empreendimentos/imovel-fachada-topo.jpg',
 	},
 	{
 		id: 'alto-do-cristo',

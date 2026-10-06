@@ -211,7 +211,8 @@
 	 * a mesma coisa aqui.
 	 */
 	.barra {
-		border-bottom: 1px solid rgb(255 255 255 / 0.16);
+		background: var(--color-surface);
+		border-bottom: 1px solid var(--color-divider);
 	}
 	.barra-conteudo {
 		width: var(--shell);
@@ -229,9 +230,9 @@
 		border-radius: 0.65rem;
 	}
 	.marca-dw img {
-		width: 56px;
-		height: 56px;
-		border-radius: 0.65rem;
+		width: 91px;
+		height: 44px;
+		border-radius: 0;
 		display: block;
 	}
 
@@ -249,7 +250,7 @@
 	.barra nav a {
 		position: relative;
 		padding-block: 0.4rem;
-		color: #c9d5e6;
+		color: var(--color-ink-soft);
 		transition: color 0.15s;
 	}
 	.barra nav a::after {
@@ -263,13 +264,13 @@
 		transition: opacity 0.15s;
 	}
 	.barra nav a:hover {
-		color: #fff;
+		color: var(--color-ink);
 	}
 	.barra nav a:hover::after {
 		opacity: 0.5;
 	}
 	.barra nav a[aria-current="page"] {
-		color: #fff;
+		color: var(--color-navy);
 		font-weight: 700;
 	}
 	.barra nav a[aria-current="page"]::after {
