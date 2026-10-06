@@ -2556,6 +2556,46 @@ a.dwhub-linha-acao:hover {
 	align-items: center;
 }
 
+/* A02 (alterações de 01/10): as ações da linha empilhadas, com a mesma largura */
+.dwhub-tabela-acoes[data-empilhadas] {
+	flex-direction: column;
+	align-items: stretch;
+	gap: var(--espaco-2);
+}
+
+/* A02 (alterações de 01/10): a triagem em linha — selo, com quem está e as ações lado a lado */
+.dwhub-triagem[data-em-linha] {
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+}
+
+.dwhub-tabela-acoes[data-compactas] {
+	gap: var(--espaco-2);
+}
+
+/* A02 (alterações de 01/10): a ação da linha como botão pequeno de contorno, mais à vista que o texto verde */
+.dwhub-link[data-forma="botao"] {
+	display: inline-flex;
+	gap: var(--espaco-1);
+	align-items: center;
+	justify-content: center;
+	height: 28px;
+	padding: 0 var(--espaco-4);
+	border-radius: var(--radius-ctrl);
+	outline: 1px solid var(--border);
+	outline-offset: -1px;
+	background: var(--surface);
+	color: var(--text-primary);
+	font-size: var(--texto-2);
+	white-space: nowrap;
+}
+
+.dwhub-link[data-forma="botao"][data-destaque="true"] {
+	outline: 0;
+	background: var(--gradiente-acao);
+}
+
 /* A02 do Gerente (task 62): a triagem da linha — o selo, com quem ela está e as ações, empilhados */
 .dwhub-triagem {
 	display: inline-flex;

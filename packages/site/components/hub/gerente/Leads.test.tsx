@@ -1,6 +1,7 @@
 import { describe, expect, it, mock } from 'bun:test'
 import type { ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { espaco } from '@/lib/hub/escala'
 
 mock.module('next/navigation', () => ({ usePathname: () => '/dwhub/leads', useRouter: () => ({}) }))
 const { Padrao, FiltradoPorTriagem, FiltradoPorEnvioOrigemECredito } = await import('./Leads.stories')
@@ -302,5 +303,47 @@ describe('hub · A02 · vínculo do lead da captura ao cliente', () => {
 		)
 		expect(semSugestao).not.toContain('mesmo WhatsApp')
 		expect(semSugestao).toContain('placeholder="000.000.000-00"')
+	})
+})
+
+/** Alterações de 01/10 (tasks 79 e 80): a A02 mais compacta, a triagem junto do nome e as ações à vista. */
+describe('hub · A02 · layout e ações', () => {
+	const primeiro = props.leads[0]!
+	const acoes = { aoTriar: () => {}, aoDelegar: () => {}, aoRetomar: () => {} }
+
+	it('as linhas ficam mais juntas: respiro 10, e não o 13 do pen', () => {
+		expect(html).toContain(`--tabela-respiro:${espaco(10)}`)
+	})
+
+	it('o nome tem largura fixa e a triagem fica logo ao lado, com a sobra', () => {
+		expect(html).toMatch(/<th style="width:260px[^"]*">LEAD</)
+		expect(html).toMatch(/<th style="flex:1[^"]*">TRIAGEM</)
+	})
+
+	it('Triar e Delegar são botões, na mesma linha do selo: a triagem não aumenta a linha', () => {
+		const linha = renderToStaticMarkup(
+			<LeadsParaRecuperar
+				{...props}
+				leads={[{ ...primeiro, triagem: null, delegadaA: null }]}
+				triagem={acoes}
+			/>,
+		)
+		expect(linha).toMatch(/data-forma="botao"[^>]*>Triar</)
+		expect(linha).toMatch(/data-forma="botao"[^>]*>Delegar</)
+		expect(linha).toContain('data-slot="triagem-do-lead" data-em-linha')
+		expect(linha).not.toContain('data-empilhadas')
+	})
+
+	it('o Enviar é o botão cheio da linha; o Vincular, de contorno', () => {
+		const linha = renderToStaticMarkup(
+			<LeadsParaRecuperar
+				{...props}
+				leads={[{ ...primeiro, acaoDeEnvio: 'Enviar ao corretor', acaoDeVinculo: true }]}
+			/>,
+		)
+		expect(linha).toMatch(/data-forma="botao" data-destaque="true"[^>]*>.*Enviar ao corretor</)
+		expect(linha).toMatch(/data-forma="botao"[^>]*>Vincular</)
+		// na coluna AÇÕES, um embaixo do outro (task 80)
+		expect(linha).toContain('class="dwhub-tabela-acoes" data-empilhadas')
 	})
 })
