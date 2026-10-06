@@ -1,7 +1,7 @@
 import { describe, expect, it, mock } from 'bun:test'
 
 mock.module('next/navigation', () => ({ usePathname: () => '/dwhub/clientes/c1', useRouter: () => ({}) }))
-const { linhaDoGerente } = await import('./DocumentosConectada')
+const { detalheDaLinha, linhaDoGerente } = await import('./DocumentosConectada')
 
 type Item = Parameters<typeof linhaDoGerente>[0]
 const ATIVA = 'n-ativa'
@@ -31,9 +31,15 @@ describe('a linha da aba Documentos na visão do Gerente', () => {
 	it('oferece anexar o que falta e o devolvido, com negociação viva', () => {
 		expect(linhaDoGerente(item(null), 0, ATIVA).acao).toBe('Anexar')
 		expect(linhaDoGerente(item(documento({ situacao: 'DEVOLVIDO' })), 0, ATIVA).acao).toBe('Anexar')
+		// o envio que não terminou: anexar de novo abandona o preso (`IniciarAnexo`)
+		expect(linhaDoGerente(item(documento({ situacao: 'ENVIANDO' })), 0, ATIVA).acao).toBe('Anexar')
+	})
+
+	/** Segunda review da #201: o da negociação anterior é histórico; a vaga da ativa é outra linha. */
+	it('o documento da negociação anterior segue abrindo, sem "Anexar" por cima', () => {
 		expect(
 			linhaDoGerente(item(documento({ negociacaoId: 'n-anterior', situacao: 'APROVADO' })), 0, ATIVA).acao,
-		).toBe('Anexar')
+		).toBe('Abrir')
 	})
 
 	it('sem negociação viva, não oferece anexar (a API recusaria), e o devolvido segue abrindo', () => {
@@ -44,5 +50,37 @@ describe('a linha da aba Documentos na visão do Gerente', () => {
 	it('o documento que existe segue com "Abrir", e o em revisão não pede anexo', () => {
 		expect(linhaDoGerente(item(documento({ situacao: 'APROVADO' })), 0, ATIVA).acao).toBe('Abrir')
 		expect(linhaDoGerente(item(documento()), 0, ATIVA).acao).toBe('Abrir')
+	})
+})
+
+/** Segunda review da #201: com o Gerente anexando, a linha diz quem anexou, e "você" só para quem foi. */
+describe('quem anexou, na frase da linha', () => {
+	const RAFAEL = 'u-rafael'
+	const doHub = (extra: Partial<NonNullable<Item['documento']>>) =>
+		item(documento({ origem: 'HUB', ...extra }))
+
+	it('o corretor lê "por você" no que ele anexou, e o nome no que outro anexou', () => {
+		expect(
+			detalheDaLinha(doHub({ anexadoPor: RAFAEL, anexadoPorNome: 'Rafael Lima' }), false, RAFAEL),
+		).toContain('anexado por você')
+		expect(
+			detalheDaLinha(doHub({ anexadoPor: 'u-gerente', anexadoPorNome: 'Gabriel Paiva' }), false, RAFAEL),
+		).toContain('anexado por Gabriel Paiva')
+	})
+
+	it('o Gerente lê o nome de quem anexou, e não "pelo corretor"', () => {
+		const linha = linhaDoGerente(
+			doHub({ anexadoPor: RAFAEL, anexadoPorNome: 'Rafael Lima' }),
+			0,
+			ATIVA,
+			'u-gerente',
+		)
+		expect(linha.detalhe).toContain('anexado por Rafael Lima')
+		expect(linha.detalhe).not.toContain('pelo corretor')
+	})
+
+	it('sem o nome (a API de antes), o corretor segue com "por você" e o Gerente lê "no Hub"', () => {
+		expect(detalheDaLinha(doHub({}), false, RAFAEL)).toContain('anexado por você')
+		expect(linhaDoGerente(doHub({}), 0, ATIVA, 'u-gerente').detalhe).toContain('anexado no Hub')
 	})
 })
