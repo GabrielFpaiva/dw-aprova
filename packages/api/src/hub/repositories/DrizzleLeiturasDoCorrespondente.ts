@@ -196,17 +196,18 @@ const ACAO_DA_SITUACAO: Record<
  * - a conformidade (em conformidade ou não) só se registra em análise ou já inconforme, e a
  *   conformidade (não a inconformidade) espera a correção aberta do corretor;
  * - a análise de crédito só com os documentos recebidos (task 65);
- * - simulação é registrada depois do crédito aprovado e antes do aceite (no crédito aprovado ela
- *   avança para simulação);
+ * - simulação é registrada depois do crédito aprovado (no crédito aprovado ela avança para
+ *   simulação), e também aguardando assinatura, quando o banco mudou as condições: a nova volta o
+ *   processo à simulação e pede outro aceite (task 03, decisão 1 de 29/09; `etapaAceitaSimulacao`);
  * - em simulação, quem age é o corretor (aceite do cliente);
- * - envio só sai de aguardando assinatura;
+ * - envio só sai de aguardando assinatura, com o formulário assinado recebido (task 03);
  * - `AvancarEtapaBancaria` leva DOCUMENTACAO_ENVIADA → EM_ANALISE, e reenvia o INCONFORME.
  */
 const ACOES_DA_ETAPA: Record<string, AcaoDoProcesso[]> = {
 	DOCUMENTOS_RECEBIDOS: ['REGISTRAR_ANALISE_DE_CREDITO'],
 	ANALISE_CREDITO: ['CADASTRAR_SIMULACAO'],
 	SIMULACAO: ['CADASTRAR_SIMULACAO'],
-	AGUARDANDO_ASSINATURA: ['REGISTRAR_ENVIO'],
+	AGUARDANDO_ASSINATURA: ['CADASTRAR_SIMULACAO', 'REGISTRAR_ENVIO'],
 	DOCUMENTACAO_ENVIADA: ['AVANCAR_ETAPA'],
 	EM_ANALISE: ['REGISTRAR_CONFORMIDADE', 'REGISTRAR_INCONFORMIDADE'],
 	INCONFORME: ['REGISTRAR_CONFORMIDADE', 'REGISTRAR_INCONFORMIDADE', 'REENVIAR'],
