@@ -2,7 +2,9 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { IMOVEIS } from '@/lib/conteudo'
 import { Empreendimentos } from './Empreendimentos'
 import { Hero } from './Hero'
+import { Passos } from './Passos'
 import { PorQue } from './PorQue'
+import { QuemAtende } from './QuemAtende'
 
 // A página embrulha tudo em `<main className="lp">` (fundo branco); a story precisa do mesmo chão.
 const meta: Meta = {
@@ -64,6 +66,26 @@ export const SecaoEmpreendimentos: StoryObj = {
 export const SecaoEmpreendimentosCelular: StoryObj = {
 	render: () => <Empreendimentos imoveis={COMO_NO_PEN} />,
 	parameters: { fidelity: { pen: 'GLhJl', kind: 'screens' } },
+}
+
+export const SecaoPassos: StoryObj = {
+	render: () => <Passos />,
+	parameters: { fidelity: { pen: 'uR3r7', kind: 'screens' } },
+}
+
+export const SecaoPassosCelular: StoryObj = {
+	render: () => <Passos />,
+	parameters: { fidelity: { pen: 'GsJ51', kind: 'screens' } },
+}
+
+export const SecaoQuemAtende: StoryObj = {
+	render: () => <QuemAtende />,
+	parameters: { fidelity: { pen: 'BZ4zD', kind: 'screens' } },
+}
+
+export const SecaoQuemAtendeCelular: StoryObj = {
+	render: () => <QuemAtende />,
+	parameters: { fidelity: { pen: 'uIs42', kind: 'screens' } },
 }
 
 // Review Focus 1 e 4: sem parcela e com nome longo. Fora da régua (sem `fidelity`).

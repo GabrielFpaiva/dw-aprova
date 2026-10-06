@@ -456,3 +456,157 @@
 [data-movimento="nao"] .lp-revela {
 	animation: none;
 }
+
+/* ---- Do CPF à chave (pen L01.5 / L02.5) ---- */
+.lp-passos {
+	display: grid;
+	gap: 32px;
+}
+.lp-passos-cabeca {
+	display: grid;
+	align-content: start;
+	justify-items: stretch;
+	gap: 24px;
+}
+.lp-passos-cabeca .lp-titulo .lp-forte,
+.lp-passos-cabeca .lp-titulo .lp-suave,
+.lp-quem .lp-titulo .lp-forte,
+.lp-quem .lp-titulo .lp-suave,
+.lp-passo-frase .lp-forte,
+.lp-passo-frase .lp-suave {
+	display: block;
+}
+@media (max-width: 819px) {
+	.lp-passos-cabeca .lp-titulo,
+	.lp-quem .lp-titulo {
+		line-height: 1.1;
+	}
+}
+/* o pen quebra a linha no limite da caixa; o balance do navegador fecharia "do outro lado" antes */
+.lp-passos-cabeca .lp-titulo,
+.lp-quem .lp-titulo,
+.lp-passo-frase {
+	text-wrap: wrap;
+}
+.lp-passos-cabeca .lp-titulo,
+.lp-quem .lp-titulo {
+	position: relative;
+	top: 1.5px;
+}
+/* o pen desenha o botão com 56 de altura, 32 de respiro e rótulo de 18 */
+.lp-passos-cabeca .btn {
+	min-height: 56px;
+	padding-inline: 32px;
+	font-size: 18px;
+	box-shadow: none;
+}
+.lp-passos-lista {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.lp-passos-lista li {
+	display: grid;
+	gap: 8px;
+	/* o traço do pen fica dentro da caixa (1px do respiro): 23 + 1 de borda = 24 */
+	padding-block: 23px 24px;
+	border-top: 1px solid var(--color-divider);
+}
+.lp-passo-numero {
+	font-size: var(--text-legenda);
+	font-weight: 700;
+	line-height: normal;
+	color: var(--color-ink-mute);
+}
+.lp-passo-frase {
+	margin: 0;
+	font-size: var(--text-dois-tons-celular);
+	font-weight: 700;
+	/* 1.2 do pen arredondado ao pixel: 28,8 vira 29 e 33,6 vira 34 */
+	line-height: 29px;
+	letter-spacing: 0;
+}
+/* mobile: o pen empilha número, forte e suave com 8 de vão */
+.lp-passo-frase {
+	display: grid;
+	gap: 8px;
+}
+.lp-passos-fim {
+	padding-top: 23px;
+	border-top: 1px solid var(--color-divider);
+}
+.lp-passos .lp-mais,
+.lp-quem .lp-mais {
+	font-size: 16px;
+	/* no pen o rótulo fica 2px mais perto da barra lima do que o inline-block deixa: medido */
+	padding-block: 2px 4px;
+}
+@media (min-width: 820px) {
+	.lp-passos {
+		grid-template-columns: 480px 1fr;
+		gap: 0;
+	}
+	.lp-passos-cabeca {
+		gap: 40px;
+		justify-items: start;
+	}
+	.lp-passos-lista li {
+		grid-template-columns: auto 1fr;
+		gap: 32px;
+		padding-block: 31px 32px;
+	}
+	.lp-passo-frase {
+		display: block;
+		font-size: var(--text-passo);
+		line-height: 34px;
+	}
+	.lp-passos-fim {
+		padding-top: 31px;
+	}
+}
+
+/* ---- Quem atende você (pen L01.6 / L02.6) ---- */
+.lp-quem {
+	display: grid;
+	gap: 24px;
+}
+.lp-quem-foto {
+	position: relative;
+	height: 420px;
+	border-radius: 24px;
+	overflow: hidden;
+}
+.lp-quem-foto img {
+	object-fit: cover;
+}
+.lp-quem-texto {
+	display: grid;
+	justify-items: start;
+	/* 24 no pen; o rótulo do link assenta 2px abaixo disso, medido contra a régua */
+	gap: 26px;
+}
+.lp-quem-frase {
+	margin: 0;
+	font-size: 18px;
+	line-height: 1.5;
+	color: var(--color-ink-soft);
+}
+@media (min-width: 820px) {
+	.lp-quem {
+		grid-template-columns: 480px 1fr;
+		gap: 56px 0;
+		align-items: start;
+	}
+	.lp-quem-foto {
+		grid-column: 1 / -1;
+		height: auto;
+		aspect-ratio: 7 / 4;
+	}
+	.lp-quem-texto {
+		grid-column: 2;
+		gap: 27px;
+	}
+	.lp-quem-frase {
+		font-size: 20px;
+	}
+}

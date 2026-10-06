@@ -8,12 +8,6 @@
 /** Tiles que divergem por conteúdo legitimamente dinâmico (data, foto sem asset), nunca por estilo. */
 export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: string }[]> = {
 	/**
-	 * 2026-09-23 · G05. Divergência declarada na spec `2026-09-23-regras-operacionais-design.md`, de
-	 * produto e não de estilo: o pen desenha tudo editável, e a tela marca "fixo por enquanto" o que
-	 * nenhuma regra lê ainda. Sai quando o pen ganhar o estado "fixo" ou a regra destravar. (O
-	 * interruptor "trocar correspondente" saiu daqui no mesmo dia: o pen passou a desenhá-lo desligado.)
-	 */
-	/**
 	 * 2026-10-06 · landing L01.2. Só foto (prédio e nuvens), sem texto: o review da task 6 (I4) pediu
 	 * para esconder o corte reto da esquerda do recorte, e o `predio.webp` esfuma essa borda; o pen
 	 * ainda usa o `predio.png` com o corte duro. Sai quando o pen trocar a camada pelo `predio.webp`.
@@ -27,6 +21,12 @@ export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: st
 		y: y as number,
 		why: 'borda esquerda do prédio esfumada a pedido do review (I4); o pen mantém o corte reto do recorte',
 	})),
+	/**
+	 * 2026-09-23 · G05. Divergência declarada na spec `2026-09-23-regras-operacionais-design.md`, de
+	 * produto e não de estilo: o pen desenha tudo editável, e a tela marca "fixo por enquanto" o que
+	 * nenhuma regra lê ainda. Sai quando o pen ganhar o estado "fixo" ou a regra destravar. (O
+	 * interruptor "trocar correspondente" saiu daqui no mesmo dia: o pen passou a desenhá-lo desligado.)
+	 */
 	RbIGx: [
 		...[
 			[300, 540],
@@ -177,6 +177,33 @@ export const ITEM_THRESHOLD_OVERRIDES: Record<string, { threshold: number; why: 
 	},
 	c0FL4o: {
 		threshold: 0.47,
+		why: 'foto reamostrada e fundo transparente no alvo (quadro sem fill); texto e layout batem, tiles ✗0',
+	},
+	/**
+	 * 2026-10-06 · landing L01.5 e L02.5 (Passos). Só texto e traços, sem foto: o quadro do pen não tem
+	 * fill, então o fundo do alvo sai transparente e a pista global (que não mascara o alpha, ao
+	 * contrário dos tiles) conta todo o branco da página como diferença. Tiles ✗0. Limiar = global
+	 * medido (0.0464 e 0.1243) arredondado para baixo, menos 0.02.
+	 */
+	uR3r7: {
+		threshold: 0.02,
+		why: 'quadro do pen sem fill: fundo transparente no alvo conta como diferença na pista global; texto e layout batem, tiles ✗0',
+	},
+	GsJ51: {
+		threshold: 0.1,
+		why: 'quadro do pen sem fill: fundo transparente no alvo conta como diferença na pista global; texto e layout batem, tiles ✗0',
+	},
+	/**
+	 * 2026-10-06 · landing L01.6 e L02.6 (Quem atende). Foto grande reamostrada e quadro do pen sem fill
+	 * (alvo transparente). Tiles ✗0. Limiar = global medido (0.4233 e 0.4551) arredondado para baixo,
+	 * menos 0.02.
+	 */
+	BZ4zD: {
+		threshold: 0.4,
+		why: 'foto reamostrada e fundo transparente no alvo (quadro sem fill); texto e layout batem, tiles ✗0',
+	},
+	uIs42: {
+		threshold: 0.43,
 		why: 'foto reamostrada e fundo transparente no alvo (quadro sem fill); texto e layout batem, tiles ✗0',
 	},
 }
