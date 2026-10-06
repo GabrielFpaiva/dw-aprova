@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { PNG } from 'pngjs'
 import { CAPA_DA_ROTA } from '../lib/capas'
 import { conversaSobreImovel, IMOVEIS } from '../lib/conteudo'
 
@@ -58,6 +59,90 @@ test.describe('home', () => {
 				.getByRole('heading', { level: 1 })
 				.evaluate(el => el.getBoundingClientRect().top)
 			expect(topoDoTitulo).toBeGreaterThan(fimDaBarra + 16)
+		})
+	}
+
+	// o prédio se mede pela área abaixo da barra: medido pela tela inteira, em tela baixa o telhado
+	// subia até o botão (1366×768: ~86px por cima dele)
+	for (const viewport of [
+		{ width: 1366, height: 768 },
+		{ width: 1440, height: 900 },
+	]) {
+		for (const motion of ['0', '1']) {
+			test(`em ${viewport.width}×${viewport.height} (motion=${motion}) o telhado fica abaixo do botão`, async ({
+				page,
+			}) => {
+				await page.setViewportSize(viewport)
+				await page.goto(`/?motion=${motion}`)
+				await expect(
+					page.locator(`.lp-hero[data-movimento="${motion === '1' ? 'sim' : 'nao'}"]`),
+				).toHaveCount(1)
+				await page.locator('.lp-hero-predio').evaluate(img => (img as HTMLImageElement).decode())
+				const medida = await page.evaluate(() => ({
+					fimDoBotao: (document.querySelector('.lp-hero-acao') as HTMLElement).getBoundingClientRect().bottom,
+					telhado: (document.querySelector('.lp-hero-predio') as HTMLElement).getBoundingClientRect().top,
+				}))
+				expect(medida.telhado - medida.fimDoBotao, JSON.stringify(medida)).toBeGreaterThanOrEqual(24)
+			})
+		}
+	}
+
+	// o céu é claro: o segundo tom do título é texto grande (3:1) e o subtítulo é texto comum (4,5:1).
+	// O fundo é lido na captura com o texto do hero transparente, na média da caixa de cada linha.
+	for (const viewport of [
+		{ width: 1440, height: 900 },
+		{ width: 390, height: 844 },
+	]) {
+		test(`em ${viewport.width}×${viewport.height} o texto do hero tem contraste sobre o céu`, async ({
+			page,
+		}) => {
+			await page.setViewportSize(viewport)
+			await page.goto('/?motion=0')
+			await expect(page.locator('.lp-hero[data-movimento="nao"]')).toHaveCount(1)
+			await page.locator('.lp-hero-ceu').evaluate(img => (img as HTMLImageElement).decode())
+			const alvos = [
+				{ seletor: '#hero-titulo .lp-suave', minimo: 3 },
+				{ seletor: '.lp-hero-sub', minimo: 4.5 },
+			]
+			const medidas = await page.evaluate(
+				lista =>
+					lista.map(({ seletor }) => {
+						const el = document.querySelector(seletor) as HTMLElement
+						return {
+							cor: (getComputedStyle(el).color.match(/\d+/g) ?? []).slice(0, 3).map(Number),
+							caixas: [...el.getClientRects()].map(r => ({ x: r.left, y: r.top, w: r.width, h: r.height })),
+						}
+					}),
+				alvos,
+			)
+			await page.addStyleTag({
+				content: '.lp-hero-texto, .lp-hero-texto * { color: transparent !important; }',
+			})
+			const png = PNG.sync.read(await page.screenshot())
+			const lin = (c: number) => {
+				const v = c / 255
+				return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+			}
+			const luminancia = ([r, g, b]: number[]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+			alvos.forEach(({ seletor, minimo }, k) => {
+				const { cor, caixas } = medidas[k]
+				for (const c of caixas) {
+					const soma = [0, 0, 0]
+					let n = 0
+					for (let y = Math.round(c.y); y < c.y + c.h; y++)
+						for (let x = Math.round(c.x); x < c.x + c.w; x++) {
+							const i = (y * png.width + x) * 4
+							soma[0] += png.data[i]
+							soma[1] += png.data[i + 1]
+							soma[2] += png.data[i + 2]
+							n++
+						}
+					const fundo = soma.map(v => v / n)
+					const [a, b] = [luminancia(cor), luminancia(fundo)].sort((m, o) => o - m)
+					const razao = (a + 0.05) / (b + 0.05)
+					expect(razao, `${seletor} ${JSON.stringify({ cor, fundo })}`).toBeGreaterThanOrEqual(minimo)
+				}
+			})
 		})
 	}
 

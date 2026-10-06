@@ -301,11 +301,16 @@
 .lp-display .lp-suave {
 	display: block;
 }
+/* o céu é claro: no hero o tom suave sobe para ink-soft (3:1, texto grande) e o subtítulo para ink
+   (4,5:1); nas seções brancas o suave continua ink-mute. `e2e/landing.spec.ts`, "contraste sobre o céu" */
+.lp-hero .lp-suave {
+	color: var(--color-ink-soft);
+}
 .lp-hero-sub {
 	max-width: 640px;
 	font-size: 20px;
 	line-height: 27px;
-	color: var(--color-ink-soft);
+	color: var(--color-ink);
 }
 .lp-hero-acao {
 	min-height: 56px;
@@ -375,6 +380,16 @@
 .lp-barra ~ .lp-hero .lp-hero-texto {
 	padding-top: calc(var(--altura-barra) + 112px);
 }
+/*
+ * O prédio também se mede pela área abaixo da barra (0,84 dela, como os 806 de 960 do pen). Em tela
+ * baixa nem isso basta, porque o texto tem altura fixa: o botão acaba 510px abaixo da barra, e o
+ * telhado (a parte à vista é 0,4306 da largura) fica pelo menos 40px abaixo dele.
+ * Medido em `e2e/landing.spec.ts`, "o telhado fica abaixo do botão".
+ */
+.lp-barra ~ .lp-hero .lp-hero-predio {
+	--abaixo-da-barra: calc(100dvh - var(--altura-barra));
+	width: min(56vw, calc(var(--abaixo-da-barra) * 0.84), calc((var(--abaixo-da-barra) - 550px) * 2.322));
+}
 @media (max-width: 819px) {
 	.lp-hero-texto {
 		padding-top: 48px;
@@ -382,6 +397,9 @@
 	}
 	.lp-barra ~ .lp-hero .lp-hero-texto {
 		padding-top: calc(var(--altura-barra) + 48px);
+	}
+	.lp-barra ~ .lp-hero .lp-hero-predio {
+		width: min(121.8vw, calc(var(--abaixo-da-barra) * 0.792));
 	}
 	.lp-hero-sub {
 		font-size: 18px;

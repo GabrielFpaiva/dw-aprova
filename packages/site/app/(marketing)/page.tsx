@@ -27,6 +27,7 @@ export default async function Home() {
 			<div className="lp-barra">
 				<Barra />
 			</div>
+			{/* o Hero vem logo depois da `.lp-barra`: o CSS o desconta dela pelo seletor de irmão (`.lp-barra ~ .lp-hero`) */}
 			<Hero />
 			<PorQue />
 			<Empreendimentos imoveis={imoveis} />
