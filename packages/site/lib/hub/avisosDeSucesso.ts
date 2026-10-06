@@ -26,6 +26,7 @@ const DO_FINANCIAMENTO: [RegExp, string][] = [
 	[/\/aceite$/, 'Aceite da simulação registrado.'],
 	[/\/contrato-assinado$/, 'Contrato assinado registrado.'],
 	[/\/resolucao$/, 'Correção registrada: o processo volta ao correspondente.'],
+	[/\/entrevista$/, 'Entrevista da renda informal registrada.'],
 ]
 
 export function avisoDaAcaoDoFinanciamento(caminho: string): string | null {

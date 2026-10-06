@@ -428,6 +428,13 @@
       "when": 1790796633478,
       "tag": "0062_vendedor_da_venda",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1791304152673,
+      "tag": "0063_marcos_da_assinatura",
+      "breakpoints": true
     }
   ]
 }

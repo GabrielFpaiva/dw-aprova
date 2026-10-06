@@ -9,6 +9,7 @@ import { anotacoesDaNegociacao } from './DrizzleAnotacoes'
 import { financeiroDaNegociacao } from './DrizzleLeiturasDoFinanceiro'
 import {
 	type AcaoDoProcesso,
+	type AssinaturaLida,
 	type CreditoLido,
 	type DisponibilidadeLida,
 	type DocumentoEmRevisaoLido,
@@ -75,6 +76,53 @@ export async function creditoDoProcesso(id: string): Promise<CreditoLido | null>
 	).rows
 	if (!c?.resultado || !c.em) return null
 	return { resultado: c.resultado, condicao: c.condicao, em: data(c.em) as Date, por: c.por ?? '—' }
+}
+
+/**
+ * Os marcos da etapa de assinatura (task 03), compartilhados pela C02 e pela B08: quando cada um
+ * aconteceu, quem liberou o formulário e se a renda do cliente pede a entrevista.
+ */
+export async function assinaturaDoProcesso(id: string): Promise<AssinaturaLida> {
+	const [a] = (
+		await db.execute<{
+			aceite_em: string | Date | null
+			formulario_em: string | Date | null
+			formulario_por: string | null
+			entrevista_em: string | Date | null
+			assinado_em: string | Date | null
+			pede_entrevista: boolean | null
+		}>(sql`
+			select p.aceite_em, p.formulario_em, u.nome as formulario_por, p.entrevista_em, p.assinado_em,
+				c.renda_tipo in ('INFORMAL', 'FORMAL_E_INFORMAL') as pede_entrevista
+			from processo_caixa p
+				join negociacao n on n.id = p.negociacao_id
+				join cliente c on c.id = n.cliente_id
+				left join usuario u on u.id = p.formulario_por
+			where p.id = ${id}
+		`)
+	).rows
+	return {
+		aceiteEm: data(a?.aceite_em ?? null),
+		formularioEm: data(a?.formulario_em ?? null),
+		formularioPor: a?.formulario_por ?? null,
+		entrevistaEm: data(a?.entrevista_em ?? null),
+		assinadoEm: data(a?.assinado_em ?? null),
+		pedeEntrevista: a?.pede_entrevista === true,
+	}
+}
+
+/**
+ * O que a C02 oferece aguardando assinatura (task 03), pela regra de `ProcessoCaixa`: liberar (ou
+ * trocar) o formulário até o assinado chegar, registrar o assinado depois da liberação, e o envio só
+ * com o assinado — ou no processo de antes da task, sem aceite gravado, que a trava não alcança.
+ * A simulação nova cabe sempre: volta o processo (decisão 1 de 29/09).
+ */
+export function acoesDaAssinatura(m: AssinaturaLida): AcaoDoProcesso[] {
+	const acoes: AcaoDoProcesso[] = ['CADASTRAR_SIMULACAO']
+	if (!m.assinadoEm) acoes.push('LIBERAR_FORMULARIO')
+	if (m.formularioEm && !m.assinadoEm) acoes.push('REGISTRAR_ASSINADO_RECEBIDO')
+	if (m.assinadoEm || !m.aceiteEm) acoes.push('REGISTRAR_ENVIO')
+	return acoes
 }
 
 /**
@@ -196,17 +244,18 @@ const ACAO_DA_SITUACAO: Record<
  * - a conformidade (em conformidade ou não) só se registra em análise ou já inconforme, e a
  *   conformidade (não a inconformidade) espera a correção aberta do corretor;
  * - a análise de crédito só com os documentos recebidos (task 65);
- * - simulação é registrada depois do crédito aprovado e antes do aceite (no crédito aprovado ela
- *   avança para simulação);
+ * - simulação é registrada depois do crédito aprovado (no crédito aprovado ela avança para
+ *   simulação), e também aguardando assinatura, quando o banco mudou as condições: a nova volta o
+ *   processo à simulação e pede outro aceite (task 03, decisão 1 de 29/09; `etapaAceitaSimulacao`);
  * - em simulação, quem age é o corretor (aceite do cliente);
- * - envio só sai de aguardando assinatura;
+ * - envio só sai de aguardando assinatura, com o formulário assinado recebido (task 03);
  * - `AvancarEtapaBancaria` leva DOCUMENTACAO_ENVIADA → EM_ANALISE, e reenvia o INCONFORME.
  */
 const ACOES_DA_ETAPA: Record<string, AcaoDoProcesso[]> = {
 	DOCUMENTOS_RECEBIDOS: ['REGISTRAR_ANALISE_DE_CREDITO'],
 	ANALISE_CREDITO: ['CADASTRAR_SIMULACAO'],
 	SIMULACAO: ['CADASTRAR_SIMULACAO'],
-	AGUARDANDO_ASSINATURA: ['REGISTRAR_ENVIO'],
+	AGUARDANDO_ASSINATURA: ['CADASTRAR_SIMULACAO', 'REGISTRAR_ENVIO'],
 	DOCUMENTACAO_ENVIADA: ['AVANCAR_ETAPA'],
 	EM_ANALISE: ['REGISTRAR_CONFORMIDADE', 'REGISTRAR_INCONFORMIDADE'],
 	INCONFORME: ['REGISTRAR_CONFORMIDADE', 'REGISTRAR_INCONFORMIDADE', 'REENVIAR'],
@@ -482,6 +531,7 @@ export async function processoDoCorrespondente(
 	)
 
 	const vigente = simulacoes[0]
+	const assinatura = await assinaturaDoProcesso(p.id)
 	return {
 		processo: {
 			id: p.id,
@@ -503,10 +553,14 @@ export async function processoDoCorrespondente(
 				ultimoRetornoEm: retornos[0]?.recebidoEm ?? null,
 			},
 			credito: await creditoDoProcesso(p.id),
+			assinatura,
 		},
 		// Reenviar e a conformidade esperam o corretor terminar as correções que são dele: é a
 		// mesma recusa (CORRECAO_EM_ABERTO) de `AvancarEtapaBancaria` e de `ProcessoCaixa.registrarRetorno`.
-		acoes: (ACOES_DA_ETAPA[p.etapa] ?? []).filter(
+		acoes: (p.etapa === 'AGUARDANDO_ASSINATURA'
+			? acoesDaAssinatura(assinatura)
+			: (ACOES_DA_ETAPA[p.etapa] ?? [])
+		).filter(
 			acao =>
 				(acao !== 'REENVIAR' && acao !== 'REGISTRAR_CONFORMIDADE') ||
 				!retornos.some(r => r.abrePendencia && !r.resolvidoEm),

@@ -9,7 +9,13 @@ import { regraOperacional, retornoCaixa, unidade } from '@shared/db/drizzle/sche
 import type { BaseError } from '@shared/types/BaseError'
 import { eventosDe } from '@test/support'
 import { erroDe } from '@test/support/erro'
-import { correspondente, corretor, prepararFinanciamento, simulacaoComPdf } from '@test/support/financiamento'
+import {
+	assinarFormulario,
+	correspondente,
+	corretor,
+	prepararFinanciamento,
+	simulacaoComPdf,
+} from '@test/support/financiamento'
 import { eq } from 'drizzle-orm'
 import { EtapaProcesso } from '../enums'
 import { ProcessoCaixaRepository, RetornoCaixaRepository, SimulacaoRepository } from '../repositories'
@@ -53,6 +59,7 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 			.resolve<RegistrarSimulacao>(RegistrarSimulacao)
 			.execute({ id, ...simulacaoComPdf(env.bed, id) }, correspondente)
 		await env.bed.resolve<RegistrarAceiteDaSimulacao>(RegistrarAceiteDaSimulacao).execute({ id }, corretor)
+		await assinarFormulario(env.bed, id)
 		await env.bed
 			.resolve<RegistrarEnvioACaixa>(RegistrarEnvioACaixa)
 			.execute({ id, protocolo: 'protocolo-' + id, enviadoEm: new Date() }, correspondente)

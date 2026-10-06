@@ -5,6 +5,7 @@ import type { AnotacaoLida } from '@/lib/hub/anotacao'
 import { useLeitura } from '@/lib/hub/api'
 import type { FinanceiroLido } from '@/lib/hub/financeiro'
 import { diaMes, diasNaEtapa, dinheiro } from '@/lib/hub/formatar'
+import { type AssinaturaLida, complementoDaAssinatura } from '@/lib/hub/formulario'
 import type { EtapaBancaria } from '../../etapas'
 import type { SituacaoDocumentoLista } from '../../ListaDocumentos'
 import type { AcaoDoProcesso, TipoRetorno } from '../Processo'
@@ -41,6 +42,8 @@ export interface ProcessoLido {
 		 * Opcional: a API de antes da task não manda.
 		 */
 		credito?: CreditoLido | null
+		/** Os marcos da etapa de assinatura (task 03). Opcional: a API de antes da task não manda. */
+		assinatura?: AssinaturaLida
 	}
 	acoes: AcaoDoProcesso[]
 	/** O limite de arquivo da G05, em MB: a C04 escreve "PDF · até N MB". */
@@ -111,13 +114,14 @@ export function complementosDasEtapas(
 	l: Pick<ProcessoLido, 'processo' | 'complemento'>,
 	agora: Date,
 ): Partial<Record<ProcessoLido['etapas'][number]['etapa'], string>> {
-	const { documentos, simulacao, envio, analise, credito } = l.complemento
+	const { documentos, simulacao, envio, analise, credito, assinatura } = l.complemento
 	const semRetorno = analise.ultimoRetornoEm ?? analise.desdeEm
 	return {
 		DOCUMENTOS_RECEBIDOS: `${plural(documentos.quantidade, 'arquivo anexado', 'arquivos anexados')}${documentos.ultimoAnexadoPor ? ` por ${documentos.ultimoAnexadoPor}` : ''}`,
 		// A data já vem na frente, pela linha: aqui, o resultado e quem registrou.
 		ANALISE_CREDITO: credito ? [resumoDoCredito(credito, false), credito.por].join(' · ') : undefined,
 		SIMULACAO: simulacao ? `parcela estimada de ${dinheiro(simulacao.parcelaEstimada)}` : undefined,
+		AGUARDANDO_ASSINATURA: complementoDaAssinatura(assinatura),
 		DOCUMENTACAO_ENVIADA: envio.protocolo ? `protocolo ${envio.protocolo}` : undefined,
 		EM_ANALISE: analise.desdeEm
 			? [

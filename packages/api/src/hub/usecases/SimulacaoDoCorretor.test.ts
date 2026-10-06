@@ -82,9 +82,12 @@ describe('hub · C04 simulação pelo corretor', () => {
 		expect(lida.acoes).toEqual(['CADASTRAR_SIMULACAO'])
 	})
 
-	it('a ação some depois do aceite e com a negociação encerrada, pela mesma regra da B08', async () => {
+	it('a ação fica depois do aceite e some depois do envio e com a negociação encerrada, pela mesma regra da B08', async () => {
+		// Task 03, decisão 1 de 29/09: o banco mudou as condições, e a simulação nova volta o processo.
 		const { p: aceito } = await processo('AGUARDANDO_ASSINATURA')
-		expect((await ler(aceito.id)).acoes).toEqual([])
+		expect((await ler(aceito.id)).acoes).toEqual(['CADASTRAR_SIMULACAO'])
+		const { p: enviado } = await processo('DOCUMENTACAO_ENVIADA')
+		expect((await ler(enviado.id)).acoes).toEqual([])
 
 		// Nos documentos recebidos, a simulação espera a análise de crédito (task 65).
 		const { p: semCredito } = await processo('DOCUMENTOS_RECEBIDOS')

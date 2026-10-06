@@ -172,6 +172,15 @@ describe('hub · C02 processo do correspondente', () => {
 				envio: { protocolo: '2026-0841', enviadoEm: diasAtras(11, AGORA) },
 				analise: { desdeEm: diasAtras(10, AGORA), ultimoRetornoEm: diasAtras(3, AGORA) },
 				credito: null,
+				// processo de antes da task 03: nenhum marco gravado
+				assinatura: {
+					aceiteEm: null,
+					formularioEm: null,
+					formularioPor: null,
+					entrevistaEm: null,
+					assinadoEm: null,
+					pedeEntrevista: false,
+				},
 			})
 			expect(tela.simulacoes.map(s => [s.parcelaEstimada, s.vigente])).toEqual([
 				['1847.00', true],
@@ -216,7 +225,12 @@ describe('hub · C02 processo do correspondente', () => {
 			expect(await acoes('CREDITO_NAO_APROVADO', { encerradoEm: diasAtras(1, AGORA) })).toEqual([])
 			// Em simulação quem age é o corretor (o aceite do cliente).
 			expect(await acoes('SIMULACAO')).toEqual(['CADASTRAR_SIMULACAO'])
-			expect(await acoes('AGUARDANDO_ASSINATURA')).toEqual(['REGISTRAR_ENVIO'])
+			// Task 03, decisão 1 de 29/09: o banco mudou as condições, e a simulação nova volta o processo.
+			expect(await acoes('AGUARDANDO_ASSINATURA')).toEqual([
+				'CADASTRAR_SIMULACAO',
+				'LIBERAR_FORMULARIO',
+				'REGISTRAR_ENVIO',
+			])
 			expect(await acoes('DOCUMENTACAO_ENVIADA', { protocolo: 'P-1' })).toEqual(['AVANCAR_ETAPA'])
 			expect(await acoes('EM_ANALISE', { protocolo: 'P-2' })).toEqual([
 				'REGISTRAR_CONFORMIDADE',

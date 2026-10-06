@@ -3,12 +3,14 @@ import {
 	Calculator,
 	Check,
 	CircleArrowRight,
+	FileCheck,
+	FileUp,
 	Landmark,
 	type LucideIcon,
 	Send,
 	TriangleAlert,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useRef } from 'react'
 import type { FinanceiroLido } from '@/lib/hub/financeiro'
 import { navegar } from '@/lib/hub/navegacao'
 import { CONFORMIDADE_ESPERA_O_CORRETOR, correcaoComOCorretor } from '@/lib/hub/retornoDoProcesso'
@@ -35,6 +37,10 @@ export type AcaoDoProcesso =
 	/** Outra inconformidade: cabe mesmo com a correção do corretor aberta, que tira a conformidade. */
 	| 'REGISTRAR_INCONFORMIDADE'
 	| 'CADASTRAR_SIMULACAO'
+	/** O formulário em branco para o cliente assinar (task 03): até o assinado chegar, troca o arquivo. */
+	| 'LIBERAR_FORMULARIO'
+	/** O formulário assinado chegou em mãos (task 03). */
+	| 'REGISTRAR_ASSINADO_RECEBIDO'
 	| 'REGISTRAR_ENVIO'
 	| 'AVANCAR_ETAPA'
 	| 'REENVIAR'
@@ -78,9 +84,15 @@ export interface ProcessoProps {
 	simulacoes: SimulacaoNaLista[]
 	/** Para onde cada ação leva; a que não é navegação (envio, avançar) chega por `aoAgir`. */
 	hrefs: { retorno: string; simulacao: string; pendencia: string }
-	aoAgir?: (acao: 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR') => void
+	aoAgir?: (acao: AcaoDireta) => void
 	/** A ação em andamento: o botão dela gira e nenhum dispara de novo até ela acabar. */
-	ocupada?: 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR' | null
+	ocupada?: AcaoDireta | 'LIBERAR_FORMULARIO' | null
+	/**
+	 * "Liberar formulário" (task 03): o PDF escolhido no seletor do navegador. Sem ele, o botão não
+	 * aparece. `formularioLiberado` troca o rótulo para "Trocar formulário".
+	 */
+	aoLiberarFormulario?: (arquivo: File) => void
+	formularioLiberado?: boolean
 	/**
 	 * "Adicionar etapa" no painel Etapas (task 67): uma anotação na linha do tempo da negociação. Sem
 	 * ele (negociação encerrada, API de antes da task), o painel não oferece a ação.
@@ -92,6 +104,9 @@ export interface ProcessoProps {
 	financeiro?: FinanceiroLido | null
 }
 
+/** As ações que a C02 dispara direto, sem navegar nem escolher arquivo. */
+export type AcaoDireta = 'REGISTRAR_ENVIO' | 'AVANCAR_ETAPA' | 'REENVIAR' | 'REGISTRAR_ASSINADO_RECEBIDO'
+
 const pode = (props: ProcessoProps, acao: AcaoDoProcesso) => props.acoes.includes(acao)
 
 /**
@@ -102,6 +117,7 @@ const pode = (props: ProcessoProps, acao: AcaoDoProcesso) => props.acoes.include
 export function Processo(props: ProcessoProps) {
 	const { processo, contagem } = props
 	const ir = (href: string) => () => navegar(href)
+	const seletorDoFormulario = useRef<HTMLInputElement>(null)
 	return (
 		<TelaHub
 			navbar={{
@@ -154,6 +170,42 @@ export function Processo(props: ProcessoProps) {
 									<Botao variante="primario" icone={BadgeCheck} aoClicar={props.aoRegistrarCredito}>
 										Registrar análise de crédito
 									</Botao>
+								) : null}
+								{pode(props, 'REGISTRAR_ASSINADO_RECEBIDO') ? (
+									<Botao
+										variante="primario"
+										icone={FileCheck}
+										carregando={props.ocupada === 'REGISTRAR_ASSINADO_RECEBIDO'}
+										aoClicar={() => props.aoAgir?.('REGISTRAR_ASSINADO_RECEBIDO')}
+									>
+										Registrar assinado recebido
+									</Botao>
+								) : null}
+								{pode(props, 'LIBERAR_FORMULARIO') && props.aoLiberarFormulario ? (
+									<>
+										<Botao
+											variante={props.formularioLiberado ? 'secundario' : 'primario'}
+											icone={FileUp}
+											carregando={props.ocupada === 'LIBERAR_FORMULARIO'}
+											aoClicar={() => seletorDoFormulario.current?.click()}
+										>
+											{props.formularioLiberado ? 'Trocar formulário' : 'Liberar formulário'}
+										</Botao>
+										<input
+											ref={seletorDoFormulario}
+											type="file"
+											accept="application/pdf,.pdf"
+											hidden
+											aria-hidden="true"
+											tabIndex={-1}
+											onChange={e => {
+												const arquivo = e.currentTarget.files?.[0]
+												// o mesmo arquivo de novo também dispara: o valor sai a cada escolha
+												e.currentTarget.value = ''
+												if (arquivo) props.aoLiberarFormulario?.(arquivo)
+											}}
+										/>
+									</>
 								) : null}
 								{pode(props, 'REGISTRAR_CONFORMIDADE') ? (
 									<Botao variante="primario" icone={Landmark} aoClicar={ir(props.hrefs.retorno)}>

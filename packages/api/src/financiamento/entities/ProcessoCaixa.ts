@@ -62,6 +62,70 @@ function creditoCabeNaEtapa(etapa: E, c: AnaliseDeCredito | null): boolean {
 	}
 }
 
+/** Um marco da etapa de assinatura (task 03): quando e quem lançou. */
+export interface Marco {
+	em: Date
+	por: string
+}
+
+/** O formulário em branco que o correspondente libera: o arquivo, e quando e quem o liberou. */
+export interface FormularioLiberado extends Marco {
+	chave: string
+}
+
+/**
+ * Os quatro marcos entre a simulação e o envio à Caixa. Nulos até o registro; o processo que passou
+ * por esta etapa antes da task 03 continua sem nenhum, e o envio dele não é travado (`registrarEnvio`).
+ */
+export interface MarcosDaAssinatura {
+	/** 1. O cliente aceitou a simulação: o corretor lança. */
+	aceite: Marco | null
+	/** 2. O correspondente liberou o formulário e avisou o corretor. */
+	formulario: FormularioLiberado | null
+	/** 3. A entrevista da renda informal foi feita: o corretor lança, só em renda informal. */
+	entrevista: Marco | null
+	/** 4. O formulário assinado chegou em mãos: só registro, sem anexo. Destrava o envio à Caixa. */
+	assinadoRecebido: Marco | null
+}
+
+const PREFIXO_DO_FORMULARIO = 'formulario/'
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+
+/** A chave que `IniciarFormulario` dá ao arquivo. Não tem o nome do arquivo de quem subiu. */
+export const chaveDoFormulario = (processoId: string, arquivoId: string) =>
+	`${PREFIXO_DO_FORMULARIO}${processoId}/${arquivoId}.pdf`
+
+/** A chave é deste processo? O banco confere de novo (`processo_caixa_formulario_do_processo`). */
+export function ehChaveDoFormularioDoProcesso(chave: string, processoId: string): boolean {
+	return new RegExp(`^${PREFIXO_DO_FORMULARIO}${processoId}/${UUID}\\.pdf$`).test(chave)
+}
+
+/** As etapas em que algum marco pode existir: a de assinatura e as seguintes (o cancelado vem de qualquer uma). */
+const ETAPAS_COM_MARCOS: ReadonlySet<E> = new Set([
+	E.AGUARDANDO_ASSINATURA,
+	E.DOCUMENTACAO_ENVIADA,
+	E.EM_ANALISE,
+	E.INCONFORME,
+	E.CONFORME,
+	E.CANCELADO,
+])
+
+/** Os marcos coerentes com a etapa e entre si, o mesmo dos `CHECK`s do banco. */
+function marcosCabemNaEtapa(etapa: E, m: MarcosDaAssinatura): boolean {
+	if (Object.values(m).every(v => v === null)) return true
+	if (!ETAPAS_COM_MARCOS.has(etapa)) return false
+	// Sem formulário não há o que assinar.
+	return m.assinadoRecebido === null || m.formulario !== null
+}
+
+/** Cada marco chega do banco inteiro ou não chega: data válida e autor com id. */
+function marcosValidos(m: MarcosDaAssinatura): boolean {
+	return [m.aceite, m.formulario, m.entrevista, m.assinadoRecebido].every(
+		marco =>
+			marco === null || (marco.em instanceof Date && Number.isFinite(marco.em.getTime()) && !!marco.por),
+	)
+}
+
 export interface ProcessoCaixaProps {
 	id: string
 	negociacaoId: string
@@ -73,6 +137,11 @@ export interface ProcessoCaixaProps {
 	atualizadoEm: Date
 	encerradoEm: Date | null
 	credito: AnaliseDeCredito | null
+	/** Os quatro marcos da assinatura (task 03). Ausentes no processo de antes da task. */
+	aceite?: Marco | null
+	formulario?: FormularioLiberado | null
+	entrevista?: Marco | null
+	assinadoRecebido?: Marco | null
 }
 export const TRANSICOES: Record<E, readonly E[]> = {
 	DOCUMENTOS_RECEBIDOS: [E.ANALISE_CREDITO, E.CREDITO_NAO_APROVADO],
@@ -91,12 +160,18 @@ export const TRANSICOES: Record<E, readonly E[]> = {
 const ETAPAS_DA_ANALISE: ReadonlySet<E> = new Set([E.ANALISE_CREDITO, E.CREDITO_NAO_APROVADO])
 
 /**
- * Simulação nova só antes do aceite: é onde a C02 oferece `CADASTRAR_SIMULACAO` (`ACOES_DA_ETAPA`,
- * na leitura do correspondente), e a B08 e a C04 do corretor também (`etapaAceitaSimulacao`). Depois dele o cliente assina em cima da simulação aceita, e uma
- * nova mudaria os números sem outro aceite. Refazer depois do aceite pede voltar à simulação, uma
- * transição que não existe (decisões da supertask de 29/09, item 1).
+ * Simulação nova: antes do aceite, e na espera pela assinatura, quando o banco mudou as condições
+ * (decisão 1 da supertask de 29/09). Neste último caso o processo volta a `SIMULACAO` e o aceite se
+ * perde (`registrarSimulacao`): o cliente assina em cima da simulação que aceitou, e uma nova mudaria
+ * os números sem outro aceite. É onde a C02 oferece `CADASTRAR_SIMULACAO` (`ACOES_DA_ETAPA`, na
+ * leitura do correspondente), e a B08 e a C04 do corretor também (`etapaAceitaSimulacao`). Depois do
+ * envio ao banco, não.
  */
-const ETAPAS_QUE_ACEITAM_SIMULACAO: ReadonlySet<string> = new Set([E.ANALISE_CREDITO, E.SIMULACAO])
+const ETAPAS_QUE_ACEITAM_SIMULACAO: ReadonlySet<string> = new Set([
+	E.ANALISE_CREDITO,
+	E.SIMULACAO,
+	E.AGUARDANDO_ASSINATURA,
+])
 
 /**
  * A regra acima para quem só tem a etapa lida do banco: a B08 do corretor e a C04 dele oferecem
@@ -108,6 +183,13 @@ export function etapaAceitaSimulacao(etapa: string): boolean {
 
 /** A conformidade só se registra depois do envio, com o processo em análise (ou já inconforme). */
 const ETAPAS_QUE_RECEBEM_RETORNO: ReadonlySet<E> = new Set([E.EM_ANALISE, E.INCONFORME])
+
+const marcosDe = (p: ProcessoCaixaProps): MarcosDaAssinatura => ({
+	aceite: p.aceite ?? null,
+	formulario: p.formulario ?? null,
+	entrevista: p.entrevista ?? null,
+	assinadoRecebido: p.assinadoRecebido ?? null,
+})
 
 export class ProcessoCaixa extends AggregateRoot {
 	private constructor(private props: ProcessoCaixaProps) {
@@ -136,10 +218,17 @@ export class ProcessoCaixa extends AggregateRoot {
 			!creditoCabeNaEtapa(props.etapa, props.credito ?? null)
 		)
 			throw new BaseError('PROCESSO_CORROMPIDO')
+		const marcos = marcosDe(props)
+		if (
+			!marcosValidos(marcos) ||
+			!marcosCabemNaEtapa(props.etapa, marcos) ||
+			(marcos.formulario && !ehChaveDoFormularioDoProcesso(marcos.formulario.chave, props.id))
+		)
+			throw new BaseError('PROCESSO_CORROMPIDO')
 		new Id(props.negociacaoId)
 		new Id(props.abertoPor)
 		if (props.credito) new Id(props.credito.por)
-		return new ProcessoCaixa(structuredClone({ ...props, credito: props.credito ?? null }))
+		return new ProcessoCaixa(structuredClone({ ...props, credito: props.credito ?? null, ...marcos }))
 	}
 	get negociacaoId() {
 		return new Id(this.props.negociacaoId)
@@ -159,8 +248,13 @@ export class ProcessoCaixa extends AggregateRoot {
 	get aceitaSimulacao() {
 		return etapaAceitaSimulacao(this.etapa)
 	}
-	toProps(): ProcessoCaixaProps {
-		return structuredClone(this.props)
+	/** Os quatro marcos da assinatura, copiados: nulos onde ainda não houve registro. */
+	get marcos(): MarcosDaAssinatura {
+		return structuredClone(marcosDe(this.props))
+	}
+	/** Com os quatro marcos sempre presentes: o `restore` os preenche com nulo no processo antigo. */
+	toProps(): ProcessoCaixaProps & MarcosDaAssinatura {
+		return structuredClone({ ...this.props, ...marcosDe(this.props) })
 	}
 	atualizar(): void {
 		this.props.atualizadoEm = new Date()
@@ -195,20 +289,80 @@ export class ProcessoCaixa extends AggregateRoot {
 		this.mover(RESULTADOS_QUE_APROVAM.has(resultado) ? E.ANALISE_CREDITO : E.CREDITO_NAO_APROVADO)
 		this.props.credito = { ...credito, em: this.props.atualizadoEm }
 	}
+	/**
+	 * Uma simulação nova. Em `AGUARDANDO_ASSINATURA` é o banco que mudou as condições depois do aceite
+	 * (decisão 1 da supertask, 29/09): o processo volta a `SIMULACAO` e o aceite, o formulário e os
+	 * demais marcos se perdem, porque valiam para os números antigos. Sem `TRANSICOES`, como o
+	 * `cancelar`: a volta não é passo do fluxo, é a correção dele. Depois do envio ao banco não há volta.
+	 */
 	registrarSimulacao(): void {
 		if (!this.aceitaSimulacao) throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { de: this.etapa })
 		if (this.etapa === E.ANALISE_CREDITO) this.avancar(E.SIMULACAO)
+		else if (this.etapa === E.AGUARDANDO_ASSINATURA) this.voltarParaSimulacao()
 		else this.atualizar()
 	}
+	private voltarParaSimulacao(): void {
+		this.props.etapa = E.SIMULACAO
+		this.props.aceite = null
+		this.props.formulario = null
+		this.props.entrevista = null
+		this.props.assinadoRecebido = null
+		this.atualizar()
+	}
+	/**
+	 * O envio à Caixa só sai com o formulário assinado em mãos (marco 4). O processo que já estava na
+	 * etapa antes da task 03 não tem aceite gravado, e então não fica preso por um marco que nunca
+	 * existiu para ele.
+	 */
 	registrarEnvio(protocolo: string, enviadoEm: Date): void {
 		if (!protocolo.trim() || !Number.isFinite(enviadoEm.getTime())) throw new BaseError('PROCESSO_CORROMPIDO')
+		if (this.etapa === E.AGUARDANDO_ASSINATURA && this.props.aceite && !this.props.assinadoRecebido)
+			throw new BaseError('ASSINADO_NAO_RECEBIDO')
 		this.avancar(E.DOCUMENTACAO_ENVIADA)
 		this.props.protocolo = protocolo.trim()
 		this.props.enviadoEm = new Date(enviadoEm)
 	}
-	/** O corretor mostrou a simulação e o cliente aceitou: começa a espera pelo papel assinado. */
-	registrarAceite(): void {
+	/** O corretor mostrou a simulação e o cliente aceitou (marco 1): começa a espera pelo papel assinado. */
+	registrarAceite(por: string): void {
 		this.avancar(E.AGUARDANDO_ASSINATURA)
+		this.props.aceite = { em: this.props.atualizadoEm, por: new Id(por).value }
+	}
+	private exigirAssinatura(): void {
+		if (this.etapa !== E.AGUARDANDO_ASSINATURA)
+			throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { de: this.etapa })
+	}
+	/**
+	 * O marco 2: o correspondente liberou o formulário. A ordem com o aceite é a da etapa, e não uma
+	 * convenção: só se chega a `AGUARDANDO_ASSINATURA` pelo aceite do corretor. Refeito até o assinado
+	 * chegar (o arquivo errado se troca), depois disso o formulário é o que foi assinado.
+	 */
+	liberarFormulario(chave: string, por: string): void {
+		this.exigirAssinatura()
+		if (this.props.assinadoRecebido) throw new BaseError('MARCO_JA_REGISTRADO', { marco: 'FORMULARIO' })
+		if (!ehChaveDoFormularioDoProcesso(chave, this.id.value))
+			throw new BaseError('FORMULARIO_INVALIDO', { processoId: this.id.value })
+		this.atualizar()
+		this.props.formulario = { chave, em: this.props.atualizadoEm, por: new Id(por).value }
+	}
+	/**
+	 * O marco 3: a entrevista da renda informal foi feita. É uma marca, e não um agendamento: o Hub
+	 * não faz nada (Gabriel, 23/09). `rendaInformal` vem do cliente, que a entidade não conhece.
+	 */
+	registrarEntrevista(por: string, rendaInformal: boolean): void {
+		this.exigirAssinatura()
+		if (!rendaInformal) throw new BaseError('ENTREVISTA_SO_RENDA_INFORMAL')
+		if (this.props.entrevista) throw new BaseError('MARCO_JA_REGISTRADO', { marco: 'ENTREVISTA' })
+		this.atualizar()
+		this.props.entrevista = { em: this.props.atualizadoEm, por: new Id(por).value }
+	}
+	/** O marco 4: o formulário assinado chegou em mãos. Só registro: sem digitalização, sem anexo. */
+	registrarAssinadoRecebido(por: string): void {
+		this.exigirAssinatura()
+		if (this.props.assinadoRecebido)
+			throw new BaseError('MARCO_JA_REGISTRADO', { marco: 'ASSINADO_RECEBIDO' })
+		if (!this.props.formulario) throw new BaseError('FORMULARIO_NAO_LIBERADO')
+		this.atualizar()
+		this.props.assinadoRecebido = { em: this.props.atualizadoEm, por: new Id(por).value }
 	}
 
 	/**

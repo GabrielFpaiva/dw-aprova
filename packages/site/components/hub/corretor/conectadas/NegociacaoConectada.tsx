@@ -12,6 +12,7 @@ import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { ACAO_DO_PASSO, type FinanceiroLido, proximoPasso, REGISTRADO } from '@/lib/hub/financeiro'
 import { avisoDoCancelamento } from '@/lib/hub/followUp'
 import { diaMes, dinheiro, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
+import { type AssinaturaLida, caminhoDoFormulario, complementoDaAssinatura } from '@/lib/hub/formulario'
 import { navegar } from '@/lib/hub/navegacao'
 import {
 	caminhoDaSimulacao,
@@ -80,6 +81,8 @@ interface NegociacaoLida {
 		inconformidade: { retornoId: string; texto: string; criadaEm: Date } | null
 		/** A análise de crédito (task 65); a API de antes da task não manda. */
 		credito?: CreditoLido | null
+		/** Os marcos da etapa de assinatura (task 03); a API de antes da task não manda. */
+		assinatura?: AssinaturaLida
 	} | null
 	pendencia: { documentoId: string; criadaPor: string | null; criadaEm: Date; texto: string } | null
 	documentacaoQueFalta: string[]
@@ -137,6 +140,8 @@ const SEM_ACOES: ReturnType<typeof acoesDaNegociacao> = {
 	registrarContrato: false,
 	registrarEntrega: false,
 	cadastrarSimulacao: false,
+	baixarFormulario: false,
+	registrarEntrevista: false,
 }
 
 /**
@@ -186,7 +191,9 @@ export function NegociacaoDoCorretorConectada({
 	const [empreendimentoId, setEmpreendimentoId] = useState<string | null>(null)
 	const [unidadeNovaId, setUnidadeNovaId] = useState<string | null>(null)
 	/** A ação do financiamento em curso; a ref trava o segundo clique no mesmo tick. */
-	const [emCurso, setEmCurso] = useState<'aceite' | 'contrato' | 'sinalizacao' | 'correcao' | null>(null)
+	const [emCurso, setEmCurso] = useState<
+		'aceite' | 'contrato' | 'sinalizacao' | 'correcao' | 'entrevista' | null
+	>(null)
 	const financiamentoEmVoo = useRef(false)
 	const enviandoFinanciamento = emCurso !== null
 	const [erroDaTela, setErroDaTela] = useState<string | undefined>()
@@ -277,11 +284,13 @@ export function NegociacaoDoCorretorConectada({
 		setEmCurso(
 			caminho.endsWith('/aceite')
 				? 'aceite'
-				: caminho.endsWith('/contrato-assinado')
-					? 'contrato'
-					: caminho.endsWith('/resolucao')
-						? 'correcao'
-						: 'sinalizacao',
+				: caminho.endsWith('/entrevista')
+					? 'entrevista'
+					: caminho.endsWith('/contrato-assinado')
+						? 'contrato'
+						: caminho.endsWith('/resolucao')
+							? 'correcao'
+							: 'sinalizacao',
 		)
 		setErroDaTela(undefined)
 		try {
@@ -300,6 +309,29 @@ export function NegociacaoDoCorretorConectada({
 		}
 	}
 	const [abrindoPdf, setAbrindoPdf] = useState(false)
+	const [baixandoFormulario, setBaixandoFormulario] = useState(false)
+	/**
+	 * O formulário que o correspondente liberou (task 03): `POST /processos-caixa/:id/formulario/arquivo`,
+	 * como o PDF da simulação — sem finalidade nem carimbo, e auditado. Baixa direto: é para imprimir.
+	 */
+	async function baixarFormulario(processoId: string) {
+		if (baixandoFormulario) return
+		setBaixandoFormulario(true)
+		setErroDaTela(undefined)
+		try {
+			const url = URL.createObjectURL(await baixarArquivo(caminhoDoFormulario(processoId), {}))
+			const link = document.createElement('a')
+			link.href = url
+			link.download = 'formulario-para-assinar.pdf'
+			link.click()
+			setTimeout(() => URL.revokeObjectURL(url), 60_000)
+		} catch (e) {
+			setErroDaTela(mensagemDoErro(e))
+			if (e instanceof ErroDaApi && (e.status === 404 || e.status === 409)) await leitura.recarregar()
+		} finally {
+			setBaixandoFormulario(false)
+		}
+	}
 	/**
 	 * O PDF da simulação (spec da simulação por PDF, §4): `POST /simulacoes/:id/pdf`, sem finalidade
 	 * e sem carimbo, e mesmo assim auditado. "Ver" abre numa aba; a aba nasce antes do `await`, senão
@@ -558,6 +590,16 @@ export function NegociacaoDoCorretorConectada({
 							...(financiamento.credito
 								? [{ rotulo: 'Análise de crédito', valor: resumoDoCredito(financiamento.credito) }]
 								: []),
+							// Os marcos da etapa de assinatura (task 03), só nela: depois do envio, já passaram.
+							...(financiamento.etapa === 'AGUARDANDO_ASSINATURA' &&
+							complementoDaAssinatura(financiamento.assinatura)
+								? [
+										{
+											rotulo: 'Assinatura',
+											valor: complementoDaAssinatura(financiamento.assinatura) as string,
+										},
+									]
+								: []),
 							{
 								rotulo: 'Parcela estimada',
 								valor: financiamento.parcelaEstimada ? dinheiro(financiamento.parcelaEstimada) : '—',
@@ -614,6 +656,11 @@ export function NegociacaoDoCorretorConectada({
 			}
 			aoAceitarSimulacao={() =>
 				financiamento && agirNoFinanciamento(`/processos-caixa/${financiamento.processoId}/aceite`)
+			}
+			aoBaixarFormulario={() => financiamento && baixarFormulario(financiamento.processoId)}
+			baixandoFormulario={baixandoFormulario}
+			aoRegistrarEntrevista={() =>
+				financiamento && agirNoFinanciamento(`/processos-caixa/${financiamento.processoId}/entrevista`)
 			}
 			aoMarcarCorrigido={() =>
 				financiamento?.inconformidade &&

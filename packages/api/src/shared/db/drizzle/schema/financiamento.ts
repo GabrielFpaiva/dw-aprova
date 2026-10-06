@@ -85,6 +85,22 @@ export const processoCaixa = pgTable(
 		creditoCondicao: text('credito_condicao'),
 		creditoEm: timestamp('credito_em', { withTimezone: true }),
 		creditoPor: uuid('credito_por').references(() => usuario.id),
+		/**
+		 * Os quatro marcos da etapa de assinatura (task 03), cada um com quando e quem. Nulos até o
+		 * registro, e no processo de antes da task. 1: o corretor registrou o aceite do cliente.
+		 */
+		aceiteEm: timestamp('aceite_em', { withTimezone: true }),
+		aceitePor: uuid('aceite_por').references(() => usuario.id),
+		/** 2: o correspondente liberou o formulário em branco; `chave` é o arquivo no bucket de documentos. */
+		formularioChave: text('formulario_chave'),
+		formularioEm: timestamp('formulario_em', { withTimezone: true }),
+		formularioPor: uuid('formulario_por').references(() => usuario.id),
+		/** 3: a entrevista da renda informal, que o corretor marca. */
+		entrevistaEm: timestamp('entrevista_em', { withTimezone: true }),
+		entrevistaPor: uuid('entrevista_por').references(() => usuario.id),
+		/** 4: o formulário assinado chegou em mãos. Só registro: sem anexo. Destrava o envio à Caixa. */
+		assinadoEm: timestamp('assinado_em', { withTimezone: true }),
+		assinadoPor: uuid('assinado_por').references(() => usuario.id),
 	},
 	t => [
 		uniqueIndex('processo_caixa_negociacao_vivo_unico')
@@ -104,6 +120,24 @@ export const processoCaixa = pgTable(
 		check(
 			'processo_caixa_credito_etapa_check',
 			sql`case ${t.etapa} when 'DOCUMENTOS_RECEBIDOS' then ${t.creditoResultado} is null when 'ANALISE_CREDITO' then coalesce(${t.creditoResultado} in ('APROVADO_30', 'APROVADO_25'), false) when 'CREDITO_NAO_APROVADO' then coalesce(${t.creditoResultado} in ('RECUSADO', 'CONDICIONADO'), false) else ${t.creditoResultado} is null or ${t.creditoResultado} in ('APROVADO_30', 'APROVADO_25') end`,
+		),
+		/** Cada marco anda inteiro: o quando e o quem juntos (e, no formulário, o arquivo também). */
+		check(
+			'processo_caixa_marcos_check',
+			sql`(${t.aceiteEm} is null) = (${t.aceitePor} is null) and (${t.entrevistaEm} is null) = (${t.entrevistaPor} is null) and (${t.assinadoEm} is null) = (${t.assinadoPor} is null) and (${t.formularioChave} is null) = (${t.formularioEm} is null) and (${t.formularioChave} is null) = (${t.formularioPor} is null)`,
+		),
+		/**
+		 * O mesmo de `marcosCabemNaEtapa` no domínio: marco só da etapa de assinatura em diante (o
+		 * cancelado vem de qualquer uma), e sem formulário não há assinado.
+		 */
+		check(
+			'processo_caixa_marcos_etapa_check',
+			sql`(${t.aceiteEm} is null and ${t.formularioEm} is null and ${t.entrevistaEm} is null and ${t.assinadoEm} is null or ${t.etapa} in ('AGUARDANDO_ASSINATURA', 'DOCUMENTACAO_ENVIADA', 'EM_ANALISE', 'INCONFORME', 'CONFORME', 'CANCELADO')) and (${t.assinadoEm} is null or ${t.formularioEm} is not null)`,
+		),
+		/** O arquivo é deste processo: o do cliente A nunca vira o formulário do B. O formato inteiro é do domínio. */
+		check(
+			'processo_caixa_formulario_do_processo',
+			sql`${t.formularioChave} is null or ${t.formularioChave} like 'formulario/' || ${t.id}::text || '/%'`,
 		),
 	],
 ).enableRLS()

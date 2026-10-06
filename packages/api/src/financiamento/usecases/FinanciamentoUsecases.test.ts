@@ -1,5 +1,7 @@
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
+import { MockClienteRepository } from '@cliente/repositories'
+import { MockDocumentoRepository } from '@documento/repositories'
 import { MockUnidadeRepository } from '@estoque/repositories'
 import { EtapaFinanceiro } from '@financeiro/enums'
 import { MockFinanceiroRepository } from '@financeiro/repositories'
@@ -14,6 +16,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import { subirPdf, valores } from '@test/support/financiamento'
+import { chaveDoFormulario } from '../entities'
 import { EtapaProcesso, SituacaoNoApp } from '../enums'
 import {
 	MockProcessoCaixaRepository,
@@ -79,11 +82,24 @@ describe('financiamento · usecases', () => {
 			dono,
 		)
 	}
+	/** Os marcos 2 e 4 da task 03, direto na entidade: o envio só sai com o assinado recebido. */
+	const assinar = async (id: string) => {
+		const p = (await ps.findById(id))!
+		p.liberarFormulario(chaveDoFormulario(id, crypto.randomUUID()), dono.usuario.id)
+		p.registrarAssinadoRecebido(dono.usuario.id)
+		await ps.salvar(p)
+	}
 	const analisar = async () => {
 		const { id } = await abrir()
 		await simular(id)
 		await new RegistrarAceiteDaSimulacao(ps, ns).execute({ id }, corretor)
-		await new RegistrarEnvioACaixa(ps, ns).execute({ id, protocolo: '123', enviadoEm: new Date() }, dono)
+		await assinar(id)
+		await new RegistrarEnvioACaixa(
+			ps,
+			ns,
+			new MockClienteRepository(),
+			new MockDocumentoRepository(),
+		).execute({ id, protocolo: '123', enviadoEm: new Date() }, dono)
 		await new AvancarEtapaBancaria(ps, ns, rs).execute({ id }, dono)
 		return id
 	}

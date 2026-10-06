@@ -45,6 +45,11 @@ export const tipoNotificacao = pgEnum('tipo_notificacao', [
 	 * Desligável como os outros; no resumo diário, sai no mesmo resumo da rotina que o detectou.
 	 */
 	'FOLLOW_UP',
+	/**
+	 * O correspondente liberou o formulário para o cliente assinar (task 03, marco 2): o corretor baixa
+	 * e imprime. Desligável como os outros.
+	 */
+	'FORMULARIO_LIBERADO',
 ])
 
 /**

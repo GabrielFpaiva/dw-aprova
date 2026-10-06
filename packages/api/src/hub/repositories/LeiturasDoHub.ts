@@ -703,6 +703,20 @@ export interface NovaNegociacaoLida {
 }
 
 /** O bloco "Financiamento" da B08: o que o correspondente registrou, visto pelo corretor. */
+/**
+ * Os marcos da etapa de assinatura (task 03), como as telas os leem: quando cada um aconteceu e o nome
+ * de quem liberou o formulário. Nulos até o registro, e no processo de antes da task.
+ */
+export interface AssinaturaLida {
+	aceiteEm: Date | null
+	formularioEm: Date | null
+	formularioPor: string | null
+	entrevistaEm: Date | null
+	assinadoEm: Date | null
+	/** A renda declarada do cliente tem parte informal: a entrevista é marco deste processo. */
+	pedeEntrevista: boolean
+}
+
 export interface FinanciamentoDaNegociacaoLido {
 	/** O processo vivo — "Registrar contrato assinado" chama por ele. */
 	processoId: string
@@ -725,6 +739,8 @@ export interface FinanciamentoDaNegociacaoLido {
 	 * A condição só no condicionado.
 	 */
 	credito: CreditoLido | null
+	/** Os marcos da etapa de assinatura (task 03). */
+	assinatura: AssinaturaLida
 }
 
 /** A análise de crédito como as telas a leem: o resultado, a condição, quando e o nome de quem. */
@@ -816,7 +832,13 @@ export type ContagemDaNegociacaoLida = {
  * (task 66): sai da mesma regra que o `RegistrarSimulacao` cobra (`etapaAceitaSimulacao`), e a tela
  * só mostra o botão quando a API diz que ele cabe.
  */
-export const ACOES_DA_NEGOCIACAO_DO_CORRETOR = ['CADASTRAR_SIMULACAO'] as const
+export const ACOES_DA_NEGOCIACAO_DO_CORRETOR = [
+	'CADASTRAR_SIMULACAO',
+	/** O formulário que o correspondente liberou, para imprimir e levar ao cliente (task 03). */
+	'BAIXAR_FORMULARIO',
+	/** A entrevista da renda informal feita (task 03): só com renda informal, uma vez por aceite. */
+	'REGISTRAR_ENTREVISTA',
+] as const
 
 /**
  * O que a A06 do Gerente (e a D05, que embute a B08 em leitura) oferece: a análise de crédito, que é
@@ -881,6 +903,10 @@ export const ACOES_DO_PROCESSO = [
 	/** "Pedir correção ao corretor" e a C05 em não conforme: cabe mesmo com correção aberta. */
 	'REGISTRAR_INCONFORMIDADE',
 	'CADASTRAR_SIMULACAO',
+	/** O formulário em branco para o cliente assinar (task 03): até o assinado chegar, troca o arquivo. */
+	'LIBERAR_FORMULARIO',
+	/** O formulário assinado chegou em mãos (task 03): só com o formulário liberado. */
+	'REGISTRAR_ASSINADO_RECEBIDO',
 	'REGISTRAR_ENVIO',
 	'AVANCAR_ETAPA',
 	'REENVIAR',
@@ -928,6 +954,8 @@ export interface ProcessoDoCorrespondenteLido {
 		analise: { desdeEm: Date | null; ultimoRetornoEm: Date | null }
 		/** A análise de crédito registrada (task 65); null antes dela e no processo de antes da task. */
 		credito: CreditoLido | null
+		/** Os marcos da etapa de assinatura (task 03). */
+		assinatura: AssinaturaLida
 	}
 	acoes: AcaoDoProcesso[]
 	/** O limite de arquivo da G05, em MB: a C04 escreve "PDF · até N MB". */
