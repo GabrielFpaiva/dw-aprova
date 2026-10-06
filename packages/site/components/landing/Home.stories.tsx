@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { IMOVEIS } from '@/lib/conteudo'
+import { Depoimentos } from './Depoimentos'
+import { DuvidasDaHome } from './DuvidasDaHome'
 import { Empreendimentos } from './Empreendimentos'
+import { Fecho } from './Fecho'
 import { Hero } from './Hero'
 import { Passos } from './Passos'
 import { PorQue } from './PorQue'
@@ -99,4 +102,34 @@ export const SemParcelaENomeLongo: StoryObj = {
 			]}
 		/>
 	),
+}
+
+export const SecaoDepoimentos: StoryObj = {
+	render: () => <Depoimentos />,
+	parameters: { fidelity: { pen: 'iEYZO', kind: 'screens' } },
+}
+
+export const SecaoDepoimentosCelular: StoryObj = {
+	render: () => <Depoimentos />,
+	parameters: { fidelity: { pen: 'vHVOG', kind: 'screens' } },
+}
+
+export const SecaoDuvidas: StoryObj = {
+	render: () => <DuvidasDaHome />,
+	parameters: { fidelity: { pen: 'YMx5j', kind: 'screens' } },
+}
+
+export const SecaoDuvidasCelular: StoryObj = {
+	render: () => <DuvidasDaHome />,
+	parameters: { fidelity: { pen: 'e2TmP', kind: 'screens' } },
+}
+
+export const SecaoFecho: StoryObj = {
+	render: () => <Fecho />,
+	parameters: { fidelity: { pen: 'e1YBC', kind: 'screens' } },
+}
+
+export const SecaoFechoCelular: StoryObj = {
+	render: () => <Fecho />,
+	parameters: { fidelity: { pen: 'xFqwx', kind: 'screens' } },
 }
