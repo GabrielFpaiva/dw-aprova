@@ -115082,132 +115082,6 @@
       "children": [
         {
           "type": "frame",
-          "id": "BNEYf",
-          "name": "L01.1 Barra",
-          "width": "fill_container",
-          "height": 84,
-          "fill": "#ffffff",
-          "stroke": "#e0dbd1",
-          "strokeWidth": {
-            "bottom": 1
-          },
-          "padding": [
-            0,
-            160
-          ],
-          "justifyContent": "space_between",
-          "alignItems": "center",
-          "children": [
-            {
-              "type": "rectangle",
-              "id": "vCndr",
-              "name": "Logo",
-              "fill": {
-                "type": "image",
-                "enabled": true,
-                "url": "../packages/site/public/brand/logo-marca-claro.png",
-                "mode": "fill"
-              },
-              "width": 91,
-              "height": 44
-            },
-            {
-              "type": "frame",
-              "id": "kM8pR",
-              "name": "Links",
-              "gap": 40,
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "text",
-                  "id": "A6HGbW",
-                  "name": "Início",
-                  "fill": "#14213a",
-                  "content": "Início",
-                  "fontFamily": "$font",
-                  "fontSize": 16,
-                  "fontWeight": "600"
-                },
-                {
-                  "type": "text",
-                  "id": "P3ZOtU",
-                  "name": "Como funciona",
-                  "fill": "#14213a",
-                  "content": "Como funciona",
-                  "fontFamily": "$font",
-                  "fontSize": 16,
-                  "fontWeight": "600"
-                },
-                {
-                  "type": "text",
-                  "id": "vqBH8",
-                  "name": "Colaboradores",
-                  "fill": "#14213a",
-                  "content": "Colaboradores",
-                  "fontFamily": "$font",
-                  "fontSize": 16,
-                  "fontWeight": "600"
-                },
-                {
-                  "type": "text",
-                  "id": "eeyGj",
-                  "name": "Dúvidas",
-                  "fill": "#14213a",
-                  "content": "Dúvidas",
-                  "fontFamily": "$font",
-                  "fontSize": 16,
-                  "fontWeight": "600"
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "mznoA",
-              "name": "Falar conosco",
-              "height": 48,
-              "fill": {
-                "type": "gradient",
-                "gradientType": "linear",
-                "enabled": true,
-                "rotation": 240,
-                "size": {
-                  "height": 1
-                },
-                "colors": [
-                  {
-                    "color": "#1e9e5a",
-                    "position": 0
-                  },
-                  {
-                    "color": "#157a45",
-                    "position": 1
-                  }
-                ]
-              },
-              "cornerRadius": 999,
-              "padding": [
-                0,
-                24
-              ],
-              "justifyContent": "center",
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "text",
-                  "id": "Q4yD5",
-                  "name": "Rótulo",
-                  "fill": "#ffffff",
-                  "content": "Falar conosco",
-                  "fontFamily": "$font",
-                  "fontSize": 18,
-                  "fontWeight": "700"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "type": "frame",
           "id": "xwuy2",
           "name": "L01.2 Hero",
           "clip": true,
@@ -115359,37 +115233,67 @@
         },
         {
           "type": "frame",
-          "id": "QQp3M",
+          "id": "xDGPq",
           "name": "L01.3 Por que a DW",
           "width": "fill_container",
-          "fill": "#ffffff",
+          "height": 720,
+          "fill": [
+            {
+              "type": "image",
+              "enabled": true,
+              "url": "../packages/site/public/empreendimentos/capa-pergolado-e-fachada.jpg",
+              "mode": "fill"
+            },
+            {
+              "type": "gradient",
+              "gradientType": "linear",
+              "enabled": true,
+              "rotation": 180,
+              "size": {
+                "height": 1
+              },
+              "colors": [
+                {
+                  "color": "#0b1b338c",
+                  "position": 0
+                },
+                {
+                  "color": "#0b1b33a6",
+                  "position": 0.5
+                },
+                {
+                  "color": "#0b1b338c",
+                  "position": 1
+                }
+              ]
+            }
+          ],
           "layout": "vertical",
-          "gap": 80,
+          "gap": 16,
           "padding": [
-            160,
-            160,
             0,
             160
           ],
+          "justifyContent": "center",
           "children": [
             {
               "type": "frame",
-              "id": "NsMFG",
+              "id": "f3hwx",
               "name": "Linha",
               "width": "fill_container",
               "children": [
                 {
                   "type": "frame",
-                  "id": "rxsff",
+                  "id": "TLDTa",
                   "name": "Rótulo",
                   "width": 480,
                   "layout": "vertical",
                   "children": [
                     {
                       "type": "text",
-                      "id": "tv8fl",
+                      "id": "A1Pxt",
                       "name": "Rótulo",
-                      "fill": "#14213a",
+                      "fill": "#ffffff",
                       "content": "Por que a DW",
                       "fontFamily": "$font",
                       "fontSize": 14,
@@ -115399,16 +115303,16 @@
                 },
                 {
                   "type": "frame",
-                  "id": "DuX1I",
+                  "id": "E3Kuh",
                   "name": "Parágrafo",
                   "width": "fill_container",
                   "layout": "vertical",
                   "children": [
                     {
                       "type": "text",
-                      "id": "IPuhh",
+                      "id": "F2Oyxb",
                       "name": "Tom 1",
-                      "fill": "#14213a",
+                      "fill": "#ffffff",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
                       "content": "Você escolhe a casa.",
@@ -115419,9 +115323,9 @@
                     },
                     {
                       "type": "text",
-                      "id": "oZ4X9",
+                      "id": "i655k",
                       "name": "Tom 2",
-                      "fill": "#8b909e",
+                      "fill": "#ffffffb3",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
                       "content": "A gente acompanha o caminho até a chave, com a papelada da Caixa montada aqui mesmo.",
@@ -115433,20 +115337,6 @@
                   ]
                 }
               ]
-            },
-            {
-              "type": "rectangle",
-              "cornerRadius": 24,
-              "id": "c99bZh",
-              "name": "Mídia",
-              "fill": {
-                "type": "image",
-                "enabled": true,
-                "url": "../packages/site/public/empreendimentos/capa-pergolado-e-fachada.jpg",
-                "mode": "fill"
-              },
-              "width": 1120,
-              "height": 560
             }
           ]
         },
@@ -116175,12 +116065,7 @@
           "width": "fill_container",
           "fill": "#ffffff",
           "layout": "vertical",
-          "padding": [
-            160,
-            160,
-            0,
-            160
-          ],
+          "padding": 160,
           "children": [
             {
               "type": "frame",
@@ -116523,37 +116408,67 @@
         },
         {
           "type": "frame",
-          "id": "BZ4zD",
+          "id": "F7bTn",
           "name": "L01.6 Quem atende",
           "width": "fill_container",
-          "fill": "#ffffff",
+          "height": 720,
+          "fill": [
+            {
+              "type": "image",
+              "enabled": true,
+              "url": "../packages/site/public/empreendimentos/colaboradores-redario.jpg",
+              "mode": "fill"
+            },
+            {
+              "type": "gradient",
+              "gradientType": "linear",
+              "enabled": true,
+              "rotation": 180,
+              "size": {
+                "height": 1
+              },
+              "colors": [
+                {
+                  "color": "#0b1b338c",
+                  "position": 0
+                },
+                {
+                  "color": "#0b1b33a6",
+                  "position": 0.5
+                },
+                {
+                  "color": "#0b1b338c",
+                  "position": 1
+                }
+              ]
+            }
+          ],
           "layout": "vertical",
-          "gap": 56,
+          "gap": 48,
           "padding": [
-            160,
-            160,
             0,
             160
           ],
+          "justifyContent": "center",
           "children": [
             {
               "type": "frame",
-              "id": "WzpGm",
+              "id": "MKR9a",
               "name": "Linha",
               "width": "fill_container",
               "children": [
                 {
                   "type": "frame",
-                  "id": "Stc4A",
+                  "id": "K3q64i",
                   "name": "Rótulo",
                   "width": 480,
                   "layout": "vertical",
                   "children": [
                     {
                       "type": "text",
-                      "id": "tEE3m",
+                      "id": "dK13J",
                       "name": "Rótulo",
-                      "fill": "#14213a",
+                      "fill": "#ffffff",
                       "content": "Quem atende você",
                       "fontFamily": "$font",
                       "fontSize": 14,
@@ -116563,73 +116478,50 @@
                 },
                 {
                   "type": "frame",
-                  "id": "Hsvdl",
+                  "id": "Ljl4k",
                   "name": "Título",
                   "width": "fill_container",
                   "layout": "vertical",
                   "children": [
                     {
-                      "type": "frame",
-                      "id": "NCySx",
-                      "name": "Título",
+                      "type": "text",
+                      "id": "i9wia",
+                      "name": "Tom 1",
+                      "fill": "#ffffff",
+                      "textGrowth": "fixed-width",
                       "width": "fill_container",
-                      "layout": "vertical",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "InKxd",
-                          "name": "Tom 1",
-                          "fill": "#14213a",
-                          "textGrowth": "fixed-width",
-                          "width": "fill_container",
-                          "content": "Gente de verdade,",
-                          "lineHeight": 1.05,
-                          "fontFamily": "$font",
-                          "fontSize": 56,
-                          "fontWeight": "800"
-                        },
-                        {
-                          "type": "text",
-                          "id": "NhkeD",
-                          "name": "Tom 2",
-                          "fill": "#8b909e",
-                          "textGrowth": "fixed-width",
-                          "width": "fill_container",
-                          "content": "do outro lado da conversa.",
-                          "lineHeight": 1.05,
-                          "fontFamily": "$font",
-                          "fontSize": 56,
-                          "fontWeight": "800"
-                        }
-                      ]
+                      "content": "Gente de verdade,",
+                      "lineHeight": 1.05,
+                      "fontFamily": "$font",
+                      "fontSize": 56,
+                      "fontWeight": "800"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Nur9T",
+                      "name": "Tom 2",
+                      "fill": "#ffffffb3",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "do outro lado da conversa.",
+                      "lineHeight": 1.05,
+                      "fontFamily": "$font",
+                      "fontSize": 56,
+                      "fontWeight": "800"
                     }
                   ]
                 }
               ]
             },
             {
-              "type": "rectangle",
-              "cornerRadius": 24,
-              "id": "LU9AG",
-              "name": "Foto",
-              "fill": {
-                "type": "image",
-                "enabled": true,
-                "url": "../packages/site/public/empreendimentos/colaboradores-redario.jpg",
-                "mode": "fill"
-              },
-              "width": 1120,
-              "height": 640
-            },
-            {
               "type": "frame",
-              "id": "c8M78",
+              "id": "T32HCj",
               "name": "Rodapé",
               "width": "fill_container",
               "children": [
                 {
                   "type": "frame",
-                  "id": "zo4CF",
+                  "id": "p2H3Aj",
                   "name": "Espaço",
                   "width": 480,
                   "height": 1,
@@ -116637,7 +116529,7 @@
                 },
                 {
                   "type": "frame",
-                  "id": "RMSoI",
+                  "id": "rSeX1",
                   "name": "Texto",
                   "width": "fill_container",
                   "layout": "vertical",
@@ -116645,29 +116537,28 @@
                   "children": [
                     {
                       "type": "text",
-                      "id": "yS3no",
+                      "id": "ezHuP",
                       "name": "Frase",
-                      "fill": "#5e6577",
+                      "fill": "#ffffff",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
                       "content": "Diego e William atendem pelo WhatsApp, no plantão dos empreendimentos ou onde for melhor para você.",
                       "lineHeight": 1.5,
                       "fontFamily": "$font",
-                      "fontSize": 20,
-                      "fontWeight": "normal"
+                      "fontSize": 20
                     },
                     {
                       "type": "frame",
-                      "id": "FqzfL",
+                      "id": "e6hUnn",
                       "name": "Link",
                       "layout": "vertical",
                       "gap": 4,
                       "children": [
                         {
                           "type": "text",
-                          "id": "blKwZ",
+                          "id": "RMEjo",
                           "name": "Rótulo",
-                          "fill": "#14213a",
+                          "fill": "#ffffff",
                           "content": "Conheça os corretores →",
                           "fontFamily": "$font",
                           "fontSize": 16,
@@ -116675,10 +116566,10 @@
                         },
                         {
                           "type": "rectangle",
-                          "id": "um2DX",
+                          "id": "DKJD1",
                           "name": "Sublinhado",
                           "fill": "#97d700",
-                          "width": 185,
+                          "width": 175,
                           "height": 2
                         }
                       ]
@@ -117355,41 +117246,28 @@
               ]
             }
           ]
-        }
-      ]
-    },
-    {
-      "type": "frame",
-      "id": "oheky",
-      "x": 87,
-      "y": 13740,
-      "name": "L02 · Home 390",
-      "clip": true,
-      "width": 390,
-      "fill": "#ffffff",
-      "layout": "vertical",
-      "children": [
+        },
         {
           "type": "frame",
-          "id": "h8m8Z",
-          "name": "L02.1 Barra",
-          "width": "fill_container",
-          "height": 64,
-          "fill": "#ffffff",
+          "id": "BNEYf",
+          "layoutPosition": "absolute",
+          "x": 0,
+          "y": 0,
+          "name": "L01.1 Barra",
+          "width": 1440,
+          "height": 84,
+          "fill": "#ffffff00",
           "stroke": "#e0dbd1",
-          "strokeWidth": {
-            "bottom": 1
-          },
           "padding": [
             0,
-            16
+            160
           ],
           "justifyContent": "space_between",
           "alignItems": "center",
           "children": [
             {
               "type": "rectangle",
-              "id": "c1nqZO",
+              "id": "vCndr",
               "name": "Logo",
               "fill": {
                 "type": "image",
@@ -117402,9 +117280,58 @@
             },
             {
               "type": "frame",
-              "id": "MpSe6",
+              "id": "kM8pR",
+              "name": "Links",
+              "gap": 40,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "A6HGbW",
+                  "name": "Início",
+                  "fill": "#14213a",
+                  "content": "Início",
+                  "fontFamily": "$font",
+                  "fontSize": 16,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "text",
+                  "id": "P3ZOtU",
+                  "name": "Como funciona",
+                  "fill": "#14213a",
+                  "content": "Como funciona",
+                  "fontFamily": "$font",
+                  "fontSize": 16,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "text",
+                  "id": "vqBH8",
+                  "name": "Colaboradores",
+                  "fill": "#14213a",
+                  "content": "Colaboradores",
+                  "fontFamily": "$font",
+                  "fontSize": 16,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "text",
+                  "id": "eeyGj",
+                  "name": "Dúvidas",
+                  "fill": "#14213a",
+                  "content": "Dúvidas",
+                  "fontFamily": "$font",
+                  "fontSize": 16,
+                  "fontWeight": "600"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "mznoA",
               "name": "Falar conosco",
-              "height": 44,
+              "height": 48,
               "fill": {
                 "type": "gradient",
                 "gradientType": "linear",
@@ -117427,14 +117354,14 @@
               "cornerRadius": 999,
               "padding": [
                 0,
-                20
+                24
               ],
               "justifyContent": "center",
               "alignItems": "center",
               "children": [
                 {
                   "type": "text",
-                  "id": "dLaFp",
+                  "id": "Q4yD5",
                   "name": "Rótulo",
                   "fill": "#ffffff",
                   "content": "Falar conosco",
@@ -117445,14 +117372,27 @@
               ]
             }
           ]
-        },
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "oheky",
+      "x": 87,
+      "y": 13740,
+      "name": "L02 · Home 390",
+      "clip": true,
+      "width": 390,
+      "fill": "#ffffff",
+      "layout": "vertical",
+      "children": [
         {
           "type": "frame",
           "id": "u3RRn",
           "name": "L02.2 Hero",
           "clip": true,
           "width": "fill_container",
-          "height": 600,
+          "height": 656,
           "fill": {
             "type": "image",
             "enabled": true,
@@ -117465,7 +117405,7 @@
               "type": "rectangle",
               "id": "Aj9nj",
               "x": -41,
-              "y": 395,
+              "y": 451,
               "name": "Prédio",
               "fill": {
                 "type": "image",
@@ -117480,7 +117420,7 @@
               "type": "rectangle",
               "id": "nXkRf",
               "x": -195,
-              "y": 372,
+              "y": 428,
               "name": "Nuvens",
               "fill": {
                 "type": "image",
@@ -117495,7 +117435,7 @@
               "type": "frame",
               "id": "wpJW5",
               "x": 16,
-              "y": 48,
+              "y": 104,
               "name": "Conteúdo",
               "width": 358,
               "layout": "vertical",
@@ -117600,24 +117540,56 @@
         },
         {
           "type": "frame",
-          "id": "c0FL4o",
+          "id": "CEAQA",
           "name": "L02.3 Por que a DW",
           "width": "fill_container",
-          "fill": "#ffffff",
+          "height": 600,
+          "fill": [
+            {
+              "type": "image",
+              "enabled": true,
+              "url": "../packages/site/public/empreendimentos/capa-pergolado-e-fachada.jpg",
+              "mode": "fill"
+            },
+            {
+              "type": "gradient",
+              "gradientType": "linear",
+              "enabled": true,
+              "rotation": 180,
+              "size": {
+                "height": 1
+              },
+              "colors": [
+                {
+                  "color": "#0b1b3333",
+                  "position": 0
+                },
+                {
+                  "color": "#0b1b338c",
+                  "position": 0.5
+                },
+                {
+                  "color": "#0b1b33d9",
+                  "position": 1
+                }
+              ]
+            }
+          ],
           "layout": "vertical",
-          "gap": 24,
+          "gap": 16,
           "padding": [
-            96,
-            16,
             0,
+            16,
+            56,
             16
           ],
+          "justifyContent": "end",
           "children": [
             {
               "type": "text",
-              "id": "JLncB",
+              "id": "Oz5Vx",
               "name": "Rótulo",
-              "fill": "#14213a",
+              "fill": "#ffffff",
               "content": "Por que a DW",
               "fontFamily": "$font",
               "fontSize": 14,
@@ -117625,16 +117597,16 @@
             },
             {
               "type": "frame",
-              "id": "Z4EAIA",
+              "id": "Z5OR6l",
               "name": "Parágrafo",
               "width": "fill_container",
               "layout": "vertical",
               "children": [
                 {
                   "type": "text",
-                  "id": "Prynd",
+                  "id": "TWkHn",
                   "name": "Tom 1",
-                  "fill": "#14213a",
+                  "fill": "#ffffff",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "Você escolhe a casa.",
@@ -117645,9 +117617,9 @@
                 },
                 {
                   "type": "text",
-                  "id": "IylJA",
+                  "id": "fSm34",
                   "name": "Tom 2",
-                  "fill": "#8b909e",
+                  "fill": "#ffffffb3",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "A gente acompanha o caminho até a chave, com a papelada da Caixa montada aqui mesmo.",
@@ -117657,20 +117629,6 @@
                   "fontWeight": "700"
                 }
               ]
-            },
-            {
-              "type": "rectangle",
-              "cornerRadius": 24,
-              "id": "p8VFp",
-              "name": "Mídia",
-              "fill": {
-                "type": "image",
-                "enabled": true,
-                "url": "../packages/site/public/empreendimentos/capa-pergolado-e-fachada.jpg",
-                "mode": "fill"
-              },
-              "width": "fill_container",
-              "height": 268
             }
           ]
         },
@@ -118394,8 +118352,6 @@
           "gap": 32,
           "padding": [
             96,
-            16,
-            0,
             16
           ],
           "children": [
@@ -118709,24 +118665,56 @@
         },
         {
           "type": "frame",
-          "id": "uIs42",
+          "id": "b30oAu",
           "name": "L02.6 Quem atende",
           "width": "fill_container",
-          "fill": "#ffffff",
+          "height": 640,
+          "fill": [
+            {
+              "type": "image",
+              "enabled": true,
+              "url": "../packages/site/public/empreendimentos/colaboradores-redario.jpg",
+              "mode": "fill"
+            },
+            {
+              "type": "gradient",
+              "gradientType": "linear",
+              "enabled": true,
+              "rotation": 180,
+              "size": {
+                "height": 1
+              },
+              "colors": [
+                {
+                  "color": "#0b1b334d",
+                  "position": 0
+                },
+                {
+                  "color": "#0b1b33b3",
+                  "position": 0.5
+                },
+                {
+                  "color": "#0b1b33e6",
+                  "position": 1
+                }
+              ]
+            }
+          ],
           "layout": "vertical",
-          "gap": 24,
+          "gap": 16,
           "padding": [
-            96,
-            16,
             0,
+            16,
+            56,
             16
           ],
+          "justifyContent": "end",
           "children": [
             {
               "type": "text",
-              "id": "DXY3R",
+              "id": "Y9v1n",
               "name": "Rótulo",
-              "fill": "#14213a",
+              "fill": "#ffffff",
               "content": "Quem atende você",
               "fontFamily": "$font",
               "fontSize": 14,
@@ -118734,33 +118722,33 @@
             },
             {
               "type": "frame",
-              "id": "nLL4S",
+              "id": "MWePf",
               "name": "Título",
               "width": "fill_container",
               "layout": "vertical",
               "children": [
                 {
                   "type": "text",
-                  "id": "C8O3Os",
+                  "id": "H3AOW1",
                   "name": "Tom 1",
-                  "fill": "#14213a",
+                  "fill": "#ffffff",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "Gente de verdade,",
-                  "lineHeight": 1.1,
+                  "lineHeight": 1.05,
                   "fontFamily": "$font",
                   "fontSize": 36,
                   "fontWeight": "800"
                 },
                 {
                   "type": "text",
-                  "id": "DFigt",
+                  "id": "kSKzN",
                   "name": "Tom 2",
-                  "fill": "#8b909e",
+                  "fill": "#ffffffb3",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "do outro lado da conversa.",
-                  "lineHeight": 1.1,
+                  "lineHeight": 1.05,
                   "fontFamily": "$font",
                   "fontSize": 36,
                   "fontWeight": "800"
@@ -118768,44 +118756,29 @@
               ]
             },
             {
-              "type": "rectangle",
-              "cornerRadius": 24,
-              "id": "v44Ei",
-              "name": "Foto",
-              "fill": {
-                "type": "image",
-                "enabled": true,
-                "url": "../packages/site/public/empreendimentos/colaboradores-redario.jpg",
-                "mode": "fill"
-              },
-              "width": "fill_container",
-              "height": 420
-            },
-            {
               "type": "text",
-              "id": "dirut",
+              "id": "R9bWRX",
               "name": "Frase",
-              "fill": "#5e6577",
+              "fill": "#ffffff",
               "textGrowth": "fixed-width",
               "width": "fill_container",
               "content": "Diego e William atendem pelo WhatsApp, no plantão dos empreendimentos ou onde for melhor para você.",
               "lineHeight": 1.5,
               "fontFamily": "$font",
-              "fontSize": 18,
-              "fontWeight": "normal"
+              "fontSize": 18
             },
             {
               "type": "frame",
-              "id": "Df0Lk",
+              "id": "p67jJ",
               "name": "Link",
               "layout": "vertical",
               "gap": 4,
               "children": [
                 {
                   "type": "text",
-                  "id": "FwMB1",
+                  "id": "VviU1",
                   "name": "Rótulo",
-                  "fill": "#14213a",
+                  "fill": "#ffffff",
                   "content": "Conheça os corretores →",
                   "fontFamily": "$font",
                   "fontSize": 16,
@@ -118813,10 +118786,10 @@
                 },
                 {
                   "type": "rectangle",
-                  "id": "h9Uh2z",
+                  "id": "oRVgU",
                   "name": "Sublinhado",
                   "fill": "#97d700",
-                  "width": 185,
+                  "width": 175,
                   "height": 2
                 }
               ]
@@ -119450,6 +119423,83 @@
               ]
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "h8m8Z",
+          "layoutPosition": "absolute",
+          "x": 0,
+          "y": 0,
+          "name": "L02.1 Barra",
+          "width": 390,
+          "height": 64,
+          "fill": "#ffffff00",
+          "stroke": "#e0dbd1",
+          "padding": [
+            0,
+            16
+          ],
+          "justifyContent": "space_between",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "c1nqZO",
+              "name": "Logo",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "../packages/site/public/brand/logo-marca-claro.png",
+                "mode": "fill"
+              },
+              "width": 91,
+              "height": 44
+            },
+            {
+              "type": "frame",
+              "id": "MpSe6",
+              "name": "Falar conosco",
+              "height": 44,
+              "fill": {
+                "type": "gradient",
+                "gradientType": "linear",
+                "enabled": true,
+                "rotation": 240,
+                "size": {
+                  "height": 1
+                },
+                "colors": [
+                  {
+                    "color": "#1e9e5a",
+                    "position": 0
+                  },
+                  {
+                    "color": "#157a45",
+                    "position": 1
+                  }
+                ]
+              },
+              "cornerRadius": 999,
+              "padding": [
+                0,
+                20
+              ],
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "dLaFp",
+                  "name": "Rótulo",
+                  "fill": "#ffffff",
+                  "content": "Falar conosco",
+                  "fontFamily": "$font",
+                  "fontSize": 18,
+                  "fontWeight": "700"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -119526,151 +119576,57 @@
       "children": [
         {
           "type": "frame",
-          "id": "p5KHez",
-          "name": "L03.1 Barra",
+          "id": "hhLGR",
+          "name": "L03.2 Abertura",
           "width": "fill_container",
-          "height": 84,
-          "fill": "#ffffff",
-          "stroke": "#e0dbd1",
-          "strokeWidth": {
-            "bottom": 1
-          },
-          "padding": [
-            0,
-            160
-          ],
-          "justifyContent": "space_between",
-          "alignItems": "center",
-          "children": [
+          "height": 900,
+          "fill": [
             {
-              "type": "rectangle",
-              "id": "j23Sr",
-              "name": "Logo",
-              "fill": {
-                "type": "image",
-                "enabled": true,
-                "url": "../packages/site/public/brand/logo-marca-claro.png",
-                "mode": "fill"
-              },
-              "width": 91,
-              "height": 44
+              "type": "image",
+              "enabled": true,
+              "url": "../packages/site/public/empreendimentos/como-funciona-abertura.jpg",
+              "mode": "fill"
             },
             {
-              "type": "frame",
-              "id": "PoGGB",
-              "name": "Links",
-              "gap": 40,
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "text",
-                  "id": "jmJgr",
-                  "name": "Início",
-                  "fill": "#14213a",
-                  "content": "Início",
-                  "fontFamily": "$font",
-                  "fontSize": 16,
-                  "fontWeight": "600"
-                },
-                {
-                  "type": "text",
-                  "id": "Z4YfJz",
-                  "name": "Como funciona",
-                  "fill": "#14213a",
-                  "content": "Como funciona",
-                  "fontFamily": "$font",
-                  "fontSize": 16,
-                  "fontWeight": "600"
-                },
-                {
-                  "type": "text",
-                  "id": "JqVci",
-                  "name": "Colaboradores",
-                  "fill": "#14213a",
-                  "content": "Colaboradores",
-                  "fontFamily": "$font",
-                  "fontSize": 16,
-                  "fontWeight": "600"
-                },
-                {
-                  "type": "text",
-                  "id": "K5KhCs",
-                  "name": "Dúvidas",
-                  "fill": "#14213a",
-                  "content": "Dúvidas",
-                  "fontFamily": "$font",
-                  "fontSize": 16,
-                  "fontWeight": "600"
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "dvt7s",
-              "name": "Falar conosco",
-              "height": 48,
-              "fill": {
-                "type": "gradient",
-                "gradientType": "linear",
-                "enabled": true,
-                "rotation": 240,
-                "size": {
-                  "height": 1
-                },
-                "colors": [
-                  {
-                    "color": "#1e9e5a",
-                    "position": 0
-                  },
-                  {
-                    "color": "#157a45",
-                    "position": 1
-                  }
-                ]
+              "type": "gradient",
+              "gradientType": "linear",
+              "enabled": true,
+              "rotation": 180,
+              "size": {
+                "height": 1
               },
-              "cornerRadius": 999,
-              "padding": [
-                0,
-                24
-              ],
-              "justifyContent": "center",
-              "alignItems": "center",
-              "children": [
+              "colors": [
                 {
-                  "type": "text",
-                  "id": "J2p1Au",
-                  "name": "Rótulo",
-                  "fill": "#ffffff",
-                  "content": "Falar conosco",
-                  "fontFamily": "$font",
-                  "fontSize": 18,
-                  "fontWeight": "700"
+                  "color": "#0b1b338c",
+                  "position": 0
+                },
+                {
+                  "color": "#0b1b33a6",
+                  "position": 0.5
+                },
+                {
+                  "color": "#0b1b338c",
+                  "position": 1
                 }
               ]
             }
-          ]
-        },
-        {
-          "type": "frame",
-          "id": "r5TPWg",
-          "name": "L03.2 Abertura",
-          "width": "fill_container",
-          "fill": "#ffffff",
+          ],
           "layout": "vertical",
           "gap": 28,
           "padding": [
-            96,
+            84,
             160,
             0,
             160
           ],
+          "justifyContent": "center",
           "alignItems": "center",
           "children": [
             {
               "type": "text",
-              "id": "no1Hf",
+              "id": "PCiPc",
               "name": "Rótulo",
-              "fill": "#5e6577",
+              "fill": "#ffffff",
               "content": "dwimoveisjp",
               "fontFamily": "$font",
               "fontSize": 14,
@@ -119678,7 +119634,7 @@
             },
             {
               "type": "frame",
-              "id": "d0UyV",
+              "id": "aydhf",
               "name": "Título",
               "width": "fill_container",
               "layout": "vertical",
@@ -119686,9 +119642,9 @@
               "children": [
                 {
                   "type": "text",
-                  "id": "X2zwUX",
+                  "id": "deHWl",
                   "name": "Tom 1",
-                  "fill": "#12284c",
+                  "fill": "#ffffff",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "Como",
@@ -119701,9 +119657,9 @@
                 },
                 {
                   "type": "text",
-                  "id": "VZMKL",
+                  "id": "JBtpU",
                   "name": "Tom 2",
-                  "fill": "#8b909e",
+                  "fill": "#ffffffb3",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "funciona",
@@ -119718,9 +119674,9 @@
             },
             {
               "type": "text",
-              "id": "qELDK",
+              "id": "fkP5A",
               "name": "Frase",
-              "fill": "#5e6577",
+              "fill": "#ffffff",
               "textGrowth": "fixed-width",
               "width": 720,
               "content": "Do CPF à chave, três passos para sair do aluguel com o Minha Casa Minha Vida.",
@@ -119728,27 +119684,6 @@
               "textAlign": "center",
               "fontFamily": "$font",
               "fontSize": 20
-            },
-            {
-              "type": "frame",
-              "id": "RyCR5",
-              "name": "Espaço",
-              "width": 1,
-              "height": 32
-            },
-            {
-              "type": "rectangle",
-              "cornerRadius": 24,
-              "id": "efWAv",
-              "name": "Foto",
-              "fill": {
-                "type": "image",
-                "enabled": true,
-                "url": "../packages/site/public/empreendimentos/como-funciona-abertura.jpg",
-                "mode": "fill"
-              },
-              "width": 1120,
-              "height": 560
             }
           ]
         },
@@ -120529,46 +120464,33 @@
               ]
             }
           ]
-        }
-      ]
-    },
-    {
-      "type": "frame",
-      "id": "ZeBFO",
-      "x": 3957,
-      "y": 13740,
-      "name": "L03 · Como funciona 390",
-      "clip": true,
-      "width": 390,
-      "fill": "#ffffff",
-      "layout": "vertical",
-      "children": [
+        },
         {
           "type": "frame",
-          "id": "YzROX",
+          "id": "p5KHez",
+          "layoutPosition": "absolute",
+          "x": 0,
+          "y": 0,
           "name": "L03.1 Barra",
-          "width": "fill_container",
-          "height": 64,
-          "fill": "#ffffff",
+          "width": 1440,
+          "height": 84,
+          "fill": "#ffffff00",
           "stroke": "#e0dbd1",
-          "strokeWidth": {
-            "bottom": 1
-          },
           "padding": [
             0,
-            16
+            160
           ],
           "justifyContent": "space_between",
           "alignItems": "center",
           "children": [
             {
               "type": "rectangle",
-              "id": "lZS7c",
+              "id": "j23Sr",
               "name": "Logo",
               "fill": {
                 "type": "image",
                 "enabled": true,
-                "url": "../packages/site/public/brand/logo-marca-claro.png",
+                "url": "../packages/site/public/brand/logo-marca-branco.png",
                 "mode": "fill"
               },
               "width": 91,
@@ -120576,9 +120498,75 @@
             },
             {
               "type": "frame",
-              "id": "hcOyI",
+              "id": "PoGGB",
+              "name": "Links",
+              "gap": 40,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "jmJgr",
+                  "name": "Início",
+                  "fill": "#ffffff",
+                  "content": "Início",
+                  "fontFamily": "$font",
+                  "fontSize": 16,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "frame",
+                  "id": "ThtuB",
+                  "name": "Como funciona",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "dxJ7C",
+                      "name": "Rótulo",
+                      "fill": "#ffffff",
+                      "content": "Como funciona",
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "eRHDx",
+                      "name": "Sublinhado",
+                      "fill": "#97d700",
+                      "width": 109,
+                      "height": 2
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "JqVci",
+                  "name": "Colaboradores",
+                  "fill": "#ffffff",
+                  "content": "Colaboradores",
+                  "fontFamily": "$font",
+                  "fontSize": 16,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "text",
+                  "id": "K5KhCs",
+                  "name": "Dúvidas",
+                  "fill": "#ffffff",
+                  "content": "Dúvidas",
+                  "fontFamily": "$font",
+                  "fontSize": 16,
+                  "fontWeight": "600"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "dvt7s",
               "name": "Falar conosco",
-              "height": 44,
+              "height": 48,
               "fill": {
                 "type": "gradient",
                 "gradientType": "linear",
@@ -120601,14 +120589,14 @@
               "cornerRadius": 999,
               "padding": [
                 0,
-                20
+                24
               ],
               "justifyContent": "center",
               "alignItems": "center",
               "children": [
                 {
                   "type": "text",
-                  "id": "iCR8A",
+                  "id": "J2p1Au",
                   "name": "Rótulo",
                   "fill": "#ffffff",
                   "content": "Falar conosco",
@@ -120619,28 +120607,73 @@
               ]
             }
           ]
-        },
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "ZeBFO",
+      "x": 3957,
+      "y": 13740,
+      "name": "L03 · Como funciona 390",
+      "clip": true,
+      "width": 390,
+      "fill": "#ffffff",
+      "layout": "vertical",
+      "children": [
         {
           "type": "frame",
-          "id": "idt23",
+          "id": "K5KH8",
           "name": "L03.2 Abertura",
           "width": "fill_container",
-          "fill": "#ffffff",
+          "height": 700,
+          "fill": [
+            {
+              "type": "image",
+              "enabled": true,
+              "url": "../packages/site/public/empreendimentos/como-funciona-abertura.jpg",
+              "mode": "fill"
+            },
+            {
+              "type": "gradient",
+              "gradientType": "linear",
+              "enabled": true,
+              "rotation": 180,
+              "size": {
+                "height": 1
+              },
+              "colors": [
+                {
+                  "color": "#0b1b338c",
+                  "position": 0
+                },
+                {
+                  "color": "#0b1b33a6",
+                  "position": 0.5
+                },
+                {
+                  "color": "#0b1b338c",
+                  "position": 1
+                }
+              ]
+            }
+          ],
           "layout": "vertical",
           "gap": 20,
           "padding": [
-            48,
+            64,
             16,
             0,
             16
           ],
+          "justifyContent": "center",
           "alignItems": "center",
           "children": [
             {
               "type": "text",
-              "id": "dHqjH",
+              "id": "GH3Hs",
               "name": "Rótulo",
-              "fill": "#5e6577",
+              "fill": "#ffffff",
               "content": "dwimoveisjp",
               "fontFamily": "$font",
               "fontSize": 14,
@@ -120648,7 +120681,7 @@
             },
             {
               "type": "frame",
-              "id": "c8czNt",
+              "id": "AuVey",
               "name": "Título",
               "width": "fill_container",
               "layout": "vertical",
@@ -120656,9 +120689,9 @@
               "children": [
                 {
                   "type": "text",
-                  "id": "nizKz",
+                  "id": "lQou9",
                   "name": "Tom 1",
-                  "fill": "#12284c",
+                  "fill": "#ffffff",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "Como",
@@ -120671,9 +120704,9 @@
                 },
                 {
                   "type": "text",
-                  "id": "S2Lezr",
+                  "id": "A3Jozf",
                   "name": "Tom 2",
-                  "fill": "#8b909e",
+                  "fill": "#ffffffb3",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "funciona",
@@ -120688,9 +120721,9 @@
             },
             {
               "type": "text",
-              "id": "LiJvq",
+              "id": "OKXXa",
               "name": "Frase",
-              "fill": "#5e6577",
+              "fill": "#ffffff",
               "textGrowth": "fixed-width",
               "width": "fill_container",
               "content": "Do CPF à chave, três passos para sair do aluguel com o Minha Casa Minha Vida.",
@@ -120698,27 +120731,6 @@
               "textAlign": "center",
               "fontFamily": "$font",
               "fontSize": 18
-            },
-            {
-              "type": "frame",
-              "id": "JhNbX",
-              "name": "Espaço",
-              "width": 1,
-              "height": 8
-            },
-            {
-              "type": "rectangle",
-              "cornerRadius": 24,
-              "id": "wmDOE",
-              "name": "Foto",
-              "fill": {
-                "type": "image",
-                "enabled": true,
-                "url": "../packages/site/public/empreendimentos/como-funciona-abertura.jpg",
-                "mode": "fill"
-              },
-              "width": "fill_container",
-              "height": 268
             }
           ]
         },
@@ -121419,46 +121431,33 @@
               ]
             }
           ]
-        }
-      ]
-    },
-    {
-      "type": "frame",
-      "id": "kUhsL",
-      "x": 4547,
-      "y": 13740,
-      "name": "L05 · Dúvidas 1440",
-      "clip": true,
-      "width": 1440,
-      "fill": "#ffffff",
-      "layout": "vertical",
-      "children": [
+        },
         {
           "type": "frame",
-          "id": "e2dwZ",
-          "name": "L05.1 Barra",
-          "width": "fill_container",
-          "height": 84,
-          "fill": "#ffffff",
+          "id": "YzROX",
+          "layoutPosition": "absolute",
+          "x": 0,
+          "y": 0,
+          "name": "L03.1 Barra",
+          "width": 390,
+          "height": 64,
+          "fill": "#ffffff00",
           "stroke": "#e0dbd1",
-          "strokeWidth": {
-            "bottom": 1
-          },
           "padding": [
             0,
-            160
+            16
           ],
           "justifyContent": "space_between",
           "alignItems": "center",
           "children": [
             {
               "type": "rectangle",
-              "id": "aLhVU",
+              "id": "lZS7c",
               "name": "Logo",
               "fill": {
                 "type": "image",
                 "enabled": true,
-                "url": "../packages/site/public/brand/logo-marca-claro.png",
+                "url": "../packages/site/public/brand/logo-marca-branco.png",
                 "mode": "fill"
               },
               "width": 91,
@@ -121466,58 +121465,9 @@
             },
             {
               "type": "frame",
-              "id": "V9opSd",
-              "name": "Links",
-              "gap": 40,
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "text",
-                  "id": "PdrJG",
-                  "name": "Início",
-                  "fill": "#14213a",
-                  "content": "Início",
-                  "fontFamily": "$font",
-                  "fontSize": 16,
-                  "fontWeight": "600"
-                },
-                {
-                  "type": "text",
-                  "id": "m1gZbN",
-                  "name": "Como funciona",
-                  "fill": "#14213a",
-                  "content": "Como funciona",
-                  "fontFamily": "$font",
-                  "fontSize": 16,
-                  "fontWeight": "600"
-                },
-                {
-                  "type": "text",
-                  "id": "u0IQ5",
-                  "name": "Colaboradores",
-                  "fill": "#14213a",
-                  "content": "Colaboradores",
-                  "fontFamily": "$font",
-                  "fontSize": 16,
-                  "fontWeight": "600"
-                },
-                {
-                  "type": "text",
-                  "id": "LLEyY",
-                  "name": "Dúvidas",
-                  "fill": "#14213a",
-                  "content": "Dúvidas",
-                  "fontFamily": "$font",
-                  "fontSize": 16,
-                  "fontWeight": "600"
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "lKmBZ",
+              "id": "hcOyI",
               "name": "Falar conosco",
-              "height": 48,
+              "height": 44,
               "fill": {
                 "type": "gradient",
                 "gradientType": "linear",
@@ -121540,14 +121490,14 @@
               "cornerRadius": 999,
               "padding": [
                 0,
-                24
+                20
               ],
               "justifyContent": "center",
               "alignItems": "center",
               "children": [
                 {
                   "type": "text",
-                  "id": "DyXES",
+                  "id": "iCR8A",
                   "name": "Rótulo",
                   "fill": "#ffffff",
                   "content": "Falar conosco",
@@ -121558,28 +121508,73 @@
               ]
             }
           ]
-        },
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "kUhsL",
+      "x": 4547,
+      "y": 13740,
+      "name": "L05 · Dúvidas 1440",
+      "clip": true,
+      "width": 1440,
+      "fill": "#ffffff",
+      "layout": "vertical",
+      "children": [
         {
           "type": "frame",
-          "id": "BBJKd",
+          "id": "WX27E",
           "name": "L05.2 Abertura",
           "width": "fill_container",
-          "fill": "#ffffff",
+          "height": 900,
+          "fill": [
+            {
+              "type": "image",
+              "enabled": true,
+              "url": "../packages/site/public/empreendimentos/duvidas-piscina-e-espreguicadeiras.jpg",
+              "mode": "fill"
+            },
+            {
+              "type": "gradient",
+              "gradientType": "linear",
+              "enabled": true,
+              "rotation": 180,
+              "size": {
+                "height": 1
+              },
+              "colors": [
+                {
+                  "color": "#0b1b338c",
+                  "position": 0
+                },
+                {
+                  "color": "#0b1b33a6",
+                  "position": 0.5
+                },
+                {
+                  "color": "#0b1b338c",
+                  "position": 1
+                }
+              ]
+            }
+          ],
           "layout": "vertical",
           "gap": 28,
           "padding": [
-            96,
+            84,
             160,
             0,
             160
           ],
+          "justifyContent": "center",
           "alignItems": "center",
           "children": [
             {
               "type": "text",
-              "id": "QxlTz",
+              "id": "SS05o",
               "name": "Rótulo",
-              "fill": "#5e6577",
+              "fill": "#ffffff",
               "content": "Dúvidas frequentes",
               "fontFamily": "$font",
               "fontSize": 14,
@@ -121587,7 +121582,7 @@
             },
             {
               "type": "frame",
-              "id": "lmdWp",
+              "id": "f8BpB",
               "name": "Título",
               "width": "fill_container",
               "layout": "vertical",
@@ -121595,9 +121590,9 @@
               "children": [
                 {
                   "type": "text",
-                  "id": "zfbbi",
+                  "id": "FsfER",
                   "name": "Tom 1",
-                  "fill": "#12284c",
+                  "fill": "#ffffff",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "Comprar seu imóvel",
@@ -121610,9 +121605,9 @@
                 },
                 {
                   "type": "text",
-                  "id": "H3n8r1",
+                  "id": "Q1Sfq",
                   "name": "Tom 2",
-                  "fill": "#8b909e",
+                  "fill": "#ffffffb3",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "pode ser mais simples.",
@@ -121627,9 +121622,9 @@
             },
             {
               "type": "text",
-              "id": "nfK0H",
+              "id": "JI51c",
               "name": "Frase",
-              "fill": "#5e6577",
+              "fill": "#ffffff",
               "textGrowth": "fixed-width",
               "width": 720,
               "content": "Reunimos as respostas das perguntas que mais recebemos. Se a sua situação for diferente, fale com a nossa equipe — cada caso precisa ser avaliado com cuidado.",
@@ -121637,27 +121632,6 @@
               "textAlign": "center",
               "fontFamily": "$font",
               "fontSize": 20
-            },
-            {
-              "type": "frame",
-              "id": "V3DYa",
-              "name": "Espaço",
-              "width": 1,
-              "height": 32
-            },
-            {
-              "type": "rectangle",
-              "cornerRadius": 24,
-              "id": "kl05p",
-              "name": "Foto",
-              "fill": {
-                "type": "image",
-                "enabled": true,
-                "url": "../packages/site/public/empreendimentos/duvidas-piscina-e-espreguicadeiras.jpg",
-                "mode": "fill"
-              },
-              "width": 1120,
-              "height": 560
             }
           ]
         },
@@ -122433,46 +122407,33 @@
               ]
             }
           ]
-        }
-      ]
-    },
-    {
-      "type": "frame",
-      "id": "q762bh",
-      "x": 6187,
-      "y": 13740,
-      "name": "L05 · Dúvidas 390",
-      "clip": true,
-      "width": 390,
-      "fill": "#ffffff",
-      "layout": "vertical",
-      "children": [
+        },
         {
           "type": "frame",
-          "id": "bhS6p",
+          "id": "e2dwZ",
+          "layoutPosition": "absolute",
+          "x": 0,
+          "y": 0,
           "name": "L05.1 Barra",
-          "width": "fill_container",
-          "height": 64,
-          "fill": "#ffffff",
+          "width": 1440,
+          "height": 84,
+          "fill": "#ffffff00",
           "stroke": "#e0dbd1",
-          "strokeWidth": {
-            "bottom": 1
-          },
           "padding": [
             0,
-            16
+            160
           ],
           "justifyContent": "space_between",
           "alignItems": "center",
           "children": [
             {
               "type": "rectangle",
-              "id": "k5WSf",
+              "id": "aLhVU",
               "name": "Logo",
               "fill": {
                 "type": "image",
                 "enabled": true,
-                "url": "../packages/site/public/brand/logo-marca-claro.png",
+                "url": "../packages/site/public/brand/logo-marca-branco.png",
                 "mode": "fill"
               },
               "width": 91,
@@ -122480,9 +122441,75 @@
             },
             {
               "type": "frame",
-              "id": "nU17u",
+              "id": "V9opSd",
+              "name": "Links",
+              "gap": 40,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "PdrJG",
+                  "name": "Início",
+                  "fill": "#ffffff",
+                  "content": "Início",
+                  "fontFamily": "$font",
+                  "fontSize": 16,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "text",
+                  "id": "m1gZbN",
+                  "name": "Como funciona",
+                  "fill": "#ffffff",
+                  "content": "Como funciona",
+                  "fontFamily": "$font",
+                  "fontSize": 16,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "text",
+                  "id": "u0IQ5",
+                  "name": "Colaboradores",
+                  "fill": "#ffffff",
+                  "content": "Colaboradores",
+                  "fontFamily": "$font",
+                  "fontSize": 16,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "frame",
+                  "id": "cmto0",
+                  "name": "Dúvidas",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "HliSj",
+                      "name": "Rótulo",
+                      "fill": "#ffffff",
+                      "content": "Dúvidas",
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "FgD1d",
+                      "name": "Sublinhado",
+                      "fill": "#97d700",
+                      "width": 60,
+                      "height": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "lKmBZ",
               "name": "Falar conosco",
-              "height": 44,
+              "height": 48,
               "fill": {
                 "type": "gradient",
                 "gradientType": "linear",
@@ -122505,14 +122532,14 @@
               "cornerRadius": 999,
               "padding": [
                 0,
-                20
+                24
               ],
               "justifyContent": "center",
               "alignItems": "center",
               "children": [
                 {
                   "type": "text",
-                  "id": "y5Y1fR",
+                  "id": "DyXES",
                   "name": "Rótulo",
                   "fill": "#ffffff",
                   "content": "Falar conosco",
@@ -122523,28 +122550,73 @@
               ]
             }
           ]
-        },
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "q762bh",
+      "x": 6187,
+      "y": 13740,
+      "name": "L05 · Dúvidas 390",
+      "clip": true,
+      "width": 390,
+      "fill": "#ffffff",
+      "layout": "vertical",
+      "children": [
         {
           "type": "frame",
-          "id": "oroob",
+          "id": "mu8NR",
           "name": "L05.2 Abertura",
           "width": "fill_container",
-          "fill": "#ffffff",
+          "height": 700,
+          "fill": [
+            {
+              "type": "image",
+              "enabled": true,
+              "url": "../packages/site/public/empreendimentos/duvidas-piscina-e-espreguicadeiras.jpg",
+              "mode": "fill"
+            },
+            {
+              "type": "gradient",
+              "gradientType": "linear",
+              "enabled": true,
+              "rotation": 180,
+              "size": {
+                "height": 1
+              },
+              "colors": [
+                {
+                  "color": "#0b1b338c",
+                  "position": 0
+                },
+                {
+                  "color": "#0b1b33a6",
+                  "position": 0.5
+                },
+                {
+                  "color": "#0b1b338c",
+                  "position": 1
+                }
+              ]
+            }
+          ],
           "layout": "vertical",
           "gap": 20,
           "padding": [
-            48,
+            64,
             16,
             0,
             16
           ],
+          "justifyContent": "center",
           "alignItems": "center",
           "children": [
             {
               "type": "text",
-              "id": "O8YvNb",
+              "id": "PzgqN",
               "name": "Rótulo",
-              "fill": "#5e6577",
+              "fill": "#ffffff",
               "content": "Dúvidas frequentes",
               "fontFamily": "$font",
               "fontSize": 14,
@@ -122552,7 +122624,7 @@
             },
             {
               "type": "frame",
-              "id": "nXcVd",
+              "id": "cm1ZV",
               "name": "Título",
               "width": "fill_container",
               "layout": "vertical",
@@ -122560,9 +122632,9 @@
               "children": [
                 {
                   "type": "text",
-                  "id": "o9zRP",
+                  "id": "v1rq3",
                   "name": "Tom 1",
-                  "fill": "#12284c",
+                  "fill": "#ffffff",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "Comprar seu imóvel",
@@ -122575,9 +122647,9 @@
                 },
                 {
                   "type": "text",
-                  "id": "nu0ku",
+                  "id": "r99pGy",
                   "name": "Tom 2",
-                  "fill": "#8b909e",
+                  "fill": "#ffffffb3",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "pode ser mais simples.",
@@ -122592,9 +122664,9 @@
             },
             {
               "type": "text",
-              "id": "KeNz1",
+              "id": "HeeWu",
               "name": "Frase",
-              "fill": "#5e6577",
+              "fill": "#ffffff",
               "textGrowth": "fixed-width",
               "width": "fill_container",
               "content": "Reunimos as respostas das perguntas que mais recebemos. Se a sua situação for diferente, fale com a nossa equipe — cada caso precisa ser avaliado com cuidado.",
@@ -122602,27 +122674,6 @@
               "textAlign": "center",
               "fontFamily": "$font",
               "fontSize": 18
-            },
-            {
-              "type": "frame",
-              "id": "B1LkO",
-              "name": "Espaço",
-              "width": 1,
-              "height": 8
-            },
-            {
-              "type": "rectangle",
-              "cornerRadius": 24,
-              "id": "qgxcD",
-              "name": "Foto",
-              "fill": {
-                "type": "image",
-                "enabled": true,
-                "url": "../packages/site/public/empreendimentos/duvidas-piscina-e-espreguicadeiras.jpg",
-                "mode": "fill"
-              },
-              "width": "fill_container",
-              "height": 268
             }
           ]
         },
@@ -123347,46 +123398,33 @@
               ]
             }
           ]
-        }
-      ]
-    },
-    {
-      "type": "frame",
-      "id": "Q4qr5a",
-      "x": 6777,
-      "y": 13740,
-      "name": "L04 · Colaboradores 1440",
-      "clip": true,
-      "width": 1440,
-      "fill": "#ffffff",
-      "layout": "vertical",
-      "children": [
+        },
         {
           "type": "frame",
-          "id": "Jp7fM",
-          "name": "L04.1 Barra",
-          "width": "fill_container",
-          "height": 84,
-          "fill": "#ffffff",
+          "id": "bhS6p",
+          "layoutPosition": "absolute",
+          "x": 0,
+          "y": 0,
+          "name": "L05.1 Barra",
+          "width": 390,
+          "height": 64,
+          "fill": "#ffffff00",
           "stroke": "#e0dbd1",
-          "strokeWidth": {
-            "bottom": 1
-          },
           "padding": [
             0,
-            160
+            16
           ],
           "justifyContent": "space_between",
           "alignItems": "center",
           "children": [
             {
               "type": "rectangle",
-              "id": "x8Nz6",
+              "id": "k5WSf",
               "name": "Logo",
               "fill": {
                 "type": "image",
                 "enabled": true,
-                "url": "../packages/site/public/brand/logo-marca-claro.png",
+                "url": "../packages/site/public/brand/logo-marca-branco.png",
                 "mode": "fill"
               },
               "width": 91,
@@ -123394,58 +123432,9 @@
             },
             {
               "type": "frame",
-              "id": "F9MNDL",
-              "name": "Links",
-              "gap": 40,
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "text",
-                  "id": "RKgs6",
-                  "name": "Início",
-                  "fill": "#14213a",
-                  "content": "Início",
-                  "fontFamily": "$font",
-                  "fontSize": 16,
-                  "fontWeight": "600"
-                },
-                {
-                  "type": "text",
-                  "id": "yP2FS",
-                  "name": "Como funciona",
-                  "fill": "#14213a",
-                  "content": "Como funciona",
-                  "fontFamily": "$font",
-                  "fontSize": 16,
-                  "fontWeight": "600"
-                },
-                {
-                  "type": "text",
-                  "id": "VsJJt",
-                  "name": "Colaboradores",
-                  "fill": "#14213a",
-                  "content": "Colaboradores",
-                  "fontFamily": "$font",
-                  "fontSize": 16,
-                  "fontWeight": "600"
-                },
-                {
-                  "type": "text",
-                  "id": "q0Aci",
-                  "name": "Dúvidas",
-                  "fill": "#14213a",
-                  "content": "Dúvidas",
-                  "fontFamily": "$font",
-                  "fontSize": 16,
-                  "fontWeight": "600"
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "w0kGj",
+              "id": "nU17u",
               "name": "Falar conosco",
-              "height": 48,
+              "height": 44,
               "fill": {
                 "type": "gradient",
                 "gradientType": "linear",
@@ -123468,14 +123457,14 @@
               "cornerRadius": 999,
               "padding": [
                 0,
-                24
+                20
               ],
               "justifyContent": "center",
               "alignItems": "center",
               "children": [
                 {
                   "type": "text",
-                  "id": "M4q6BF",
+                  "id": "y5Y1fR",
                   "name": "Rótulo",
                   "fill": "#ffffff",
                   "content": "Falar conosco",
@@ -123486,28 +123475,73 @@
               ]
             }
           ]
-        },
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "Q4qr5a",
+      "x": 6777,
+      "y": 13740,
+      "name": "L04 · Colaboradores 1440",
+      "clip": true,
+      "width": 1440,
+      "fill": "#ffffff",
+      "layout": "vertical",
+      "children": [
         {
           "type": "frame",
-          "id": "uJKYB",
+          "id": "PYbga",
           "name": "L04.2 Abertura",
           "width": "fill_container",
-          "fill": "#ffffff",
+          "height": 900,
+          "fill": [
+            {
+              "type": "image",
+              "enabled": true,
+              "url": "../packages/site/public/empreendimentos/colaboradores-redario.jpg",
+              "mode": "fill"
+            },
+            {
+              "type": "gradient",
+              "gradientType": "linear",
+              "enabled": true,
+              "rotation": 180,
+              "size": {
+                "height": 1
+              },
+              "colors": [
+                {
+                  "color": "#0b1b338c",
+                  "position": 0
+                },
+                {
+                  "color": "#0b1b33a6",
+                  "position": 0.5
+                },
+                {
+                  "color": "#0b1b338c",
+                  "position": 1
+                }
+              ]
+            }
+          ],
           "layout": "vertical",
           "gap": 28,
           "padding": [
-            96,
+            84,
             160,
             0,
             160
           ],
+          "justifyContent": "center",
           "alignItems": "center",
           "children": [
             {
               "type": "text",
-              "id": "X29wG",
+              "id": "xdeOm",
               "name": "Rótulo",
-              "fill": "#5e6577",
+              "fill": "#ffffff",
               "content": "Colaboradores",
               "fontFamily": "$font",
               "fontSize": 14,
@@ -123515,7 +123549,7 @@
             },
             {
               "type": "frame",
-              "id": "u9nTCa",
+              "id": "ee0FQ",
               "name": "Título",
               "width": "fill_container",
               "layout": "vertical",
@@ -123523,9 +123557,9 @@
               "children": [
                 {
                   "type": "text",
-                  "id": "C5szs",
+                  "id": "pW5wr",
                   "name": "Tom 1",
-                  "fill": "#12284c",
+                  "fill": "#ffffff",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "Dois caminhos.",
@@ -123538,9 +123572,9 @@
                 },
                 {
                   "type": "text",
-                  "id": "oSrU1",
+                  "id": "wWsGV",
                   "name": "Tom 2",
-                  "fill": "#8b909e",
+                  "fill": "#ffffffb3",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "Um mesmo propósito.",
@@ -123555,9 +123589,9 @@
             },
             {
               "type": "text",
-              "id": "eBqfs",
+              "id": "S4xCap",
               "name": "Frase",
-              "fill": "#5e6577",
+              "fill": "#ffffff",
               "textGrowth": "fixed-width",
               "width": 720,
               "content": "Por trás de cada conquista, existem pessoas que escutam.",
@@ -123565,27 +123599,6 @@
               "textAlign": "center",
               "fontFamily": "$font",
               "fontSize": 20
-            },
-            {
-              "type": "frame",
-              "id": "l2R45R",
-              "name": "Espaço",
-              "width": 1,
-              "height": 32
-            },
-            {
-              "type": "rectangle",
-              "cornerRadius": 24,
-              "id": "E8AZh",
-              "name": "Foto",
-              "fill": {
-                "type": "image",
-                "enabled": true,
-                "url": "../packages/site/public/empreendimentos/colaboradores-redario.jpg",
-                "mode": "fill"
-              },
-              "width": 1120,
-              "height": 560
             }
           ]
         },
@@ -124510,46 +124523,33 @@
               ]
             }
           ]
-        }
-      ]
-    },
-    {
-      "type": "frame",
-      "id": "EhrMv",
-      "x": 8417,
-      "y": 13740,
-      "name": "L04 · Colaboradores 390",
-      "clip": true,
-      "width": 390,
-      "fill": "#ffffff",
-      "layout": "vertical",
-      "children": [
+        },
         {
           "type": "frame",
-          "id": "ykGaj",
+          "id": "Jp7fM",
+          "layoutPosition": "absolute",
+          "x": 0,
+          "y": 0,
           "name": "L04.1 Barra",
-          "width": "fill_container",
-          "height": 64,
-          "fill": "#ffffff",
+          "width": 1440,
+          "height": 84,
+          "fill": "#ffffff00",
           "stroke": "#e0dbd1",
-          "strokeWidth": {
-            "bottom": 1
-          },
           "padding": [
             0,
-            16
+            160
           ],
           "justifyContent": "space_between",
           "alignItems": "center",
           "children": [
             {
               "type": "rectangle",
-              "id": "fXcRv",
+              "id": "x8Nz6",
               "name": "Logo",
               "fill": {
                 "type": "image",
                 "enabled": true,
-                "url": "../packages/site/public/brand/logo-marca-claro.png",
+                "url": "../packages/site/public/brand/logo-marca-branco.png",
                 "mode": "fill"
               },
               "width": 91,
@@ -124557,9 +124557,75 @@
             },
             {
               "type": "frame",
-              "id": "V3a7Rb",
+              "id": "F9MNDL",
+              "name": "Links",
+              "gap": 40,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "RKgs6",
+                  "name": "Início",
+                  "fill": "#ffffff",
+                  "content": "Início",
+                  "fontFamily": "$font",
+                  "fontSize": 16,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "text",
+                  "id": "yP2FS",
+                  "name": "Como funciona",
+                  "fill": "#ffffff",
+                  "content": "Como funciona",
+                  "fontFamily": "$font",
+                  "fontSize": 16,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "frame",
+                  "id": "buxQb",
+                  "name": "Colaboradores",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "G3QSk",
+                      "name": "Rótulo",
+                      "fill": "#ffffff",
+                      "content": "Colaboradores",
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "sQuaI",
+                      "name": "Sublinhado",
+                      "fill": "#97d700",
+                      "width": 107,
+                      "height": 2
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "q0Aci",
+                  "name": "Dúvidas",
+                  "fill": "#ffffff",
+                  "content": "Dúvidas",
+                  "fontFamily": "$font",
+                  "fontSize": 16,
+                  "fontWeight": "600"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "w0kGj",
               "name": "Falar conosco",
-              "height": 44,
+              "height": 48,
               "fill": {
                 "type": "gradient",
                 "gradientType": "linear",
@@ -124582,14 +124648,14 @@
               "cornerRadius": 999,
               "padding": [
                 0,
-                20
+                24
               ],
               "justifyContent": "center",
               "alignItems": "center",
               "children": [
                 {
                   "type": "text",
-                  "id": "uZpUP",
+                  "id": "M4q6BF",
                   "name": "Rótulo",
                   "fill": "#ffffff",
                   "content": "Falar conosco",
@@ -124600,28 +124666,73 @@
               ]
             }
           ]
-        },
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "EhrMv",
+      "x": 8417,
+      "y": 13740,
+      "name": "L04 · Colaboradores 390",
+      "clip": true,
+      "width": 390,
+      "fill": "#ffffff",
+      "layout": "vertical",
+      "children": [
         {
           "type": "frame",
-          "id": "f5OyIF",
+          "id": "e6ljU",
           "name": "L04.2 Abertura",
           "width": "fill_container",
-          "fill": "#ffffff",
+          "height": 700,
+          "fill": [
+            {
+              "type": "image",
+              "enabled": true,
+              "url": "../packages/site/public/empreendimentos/colaboradores-redario.jpg",
+              "mode": "fill"
+            },
+            {
+              "type": "gradient",
+              "gradientType": "linear",
+              "enabled": true,
+              "rotation": 180,
+              "size": {
+                "height": 1
+              },
+              "colors": [
+                {
+                  "color": "#0b1b338c",
+                  "position": 0
+                },
+                {
+                  "color": "#0b1b33a6",
+                  "position": 0.5
+                },
+                {
+                  "color": "#0b1b338c",
+                  "position": 1
+                }
+              ]
+            }
+          ],
           "layout": "vertical",
           "gap": 20,
           "padding": [
-            48,
+            64,
             16,
             0,
             16
           ],
+          "justifyContent": "center",
           "alignItems": "center",
           "children": [
             {
               "type": "text",
-              "id": "zj00S",
+              "id": "bxc3k",
               "name": "Rótulo",
-              "fill": "#5e6577",
+              "fill": "#ffffff",
               "content": "Colaboradores",
               "fontFamily": "$font",
               "fontSize": 14,
@@ -124629,7 +124740,7 @@
             },
             {
               "type": "frame",
-              "id": "pgWNE",
+              "id": "mLXSS",
               "name": "Título",
               "width": "fill_container",
               "layout": "vertical",
@@ -124637,9 +124748,9 @@
               "children": [
                 {
                   "type": "text",
-                  "id": "B6oGJv",
+                  "id": "W2zVK",
                   "name": "Tom 1",
-                  "fill": "#12284c",
+                  "fill": "#ffffff",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "Dois caminhos.",
@@ -124652,9 +124763,9 @@
                 },
                 {
                   "type": "text",
-                  "id": "PVkSR",
+                  "id": "i0uQE",
                   "name": "Tom 2",
-                  "fill": "#8b909e",
+                  "fill": "#ffffffb3",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "Um mesmo propósito.",
@@ -124669,9 +124780,9 @@
             },
             {
               "type": "text",
-              "id": "sqKD1",
+              "id": "mmggs",
               "name": "Frase",
-              "fill": "#5e6577",
+              "fill": "#ffffff",
               "textGrowth": "fixed-width",
               "width": "fill_container",
               "content": "Por trás de cada conquista, existem pessoas que escutam.",
@@ -124679,27 +124790,6 @@
               "textAlign": "center",
               "fontFamily": "$font",
               "fontSize": 18
-            },
-            {
-              "type": "frame",
-              "id": "dzsYF",
-              "name": "Espaço",
-              "width": 1,
-              "height": 8
-            },
-            {
-              "type": "rectangle",
-              "cornerRadius": 24,
-              "id": "C6zPdE",
-              "name": "Foto",
-              "fill": {
-                "type": "image",
-                "enabled": true,
-                "url": "../packages/site/public/empreendimentos/colaboradores-redario.jpg",
-                "mode": "fill"
-              },
-              "width": "fill_container",
-              "height": 268
             }
           ]
         },
@@ -125593,6 +125683,212 @@
                   ]
                 }
               ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "ykGaj",
+          "layoutPosition": "absolute",
+          "x": 0,
+          "y": 0,
+          "name": "L04.1 Barra",
+          "width": 390,
+          "height": 64,
+          "fill": "#ffffff00",
+          "stroke": "#e0dbd1",
+          "padding": [
+            0,
+            16
+          ],
+          "justifyContent": "space_between",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "fXcRv",
+              "name": "Logo",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "../packages/site/public/brand/logo-marca-branco.png",
+                "mode": "fill"
+              },
+              "width": 91,
+              "height": 44
+            },
+            {
+              "type": "frame",
+              "id": "V3a7Rb",
+              "name": "Falar conosco",
+              "height": 44,
+              "fill": {
+                "type": "gradient",
+                "gradientType": "linear",
+                "enabled": true,
+                "rotation": 240,
+                "size": {
+                  "height": 1
+                },
+                "colors": [
+                  {
+                    "color": "#1e9e5a",
+                    "position": 0
+                  },
+                  {
+                    "color": "#157a45",
+                    "position": 1
+                  }
+                ]
+              },
+              "cornerRadius": 999,
+              "padding": [
+                0,
+                20
+              ],
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "uZpUP",
+                  "name": "Rótulo",
+                  "fill": "#ffffff",
+                  "content": "Falar conosco",
+                  "fontFamily": "$font",
+                  "fontSize": 18,
+                  "fontWeight": "700"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "MfG75",
+      "x": 677,
+      "y": 14840,
+      "name": "Barra · rolada",
+      "width": 1440,
+      "height": 84,
+      "fill": "#ffffffcc",
+      "stroke": "#e0dbd1",
+      "effect": {
+        "type": "background_blur",
+        "radius": 20
+      },
+      "padding": [
+        0,
+        160
+      ],
+      "justifyContent": "space_between",
+      "alignItems": "center",
+      "children": [
+        {
+          "type": "rectangle",
+          "id": "Jug2f",
+          "name": "Logo",
+          "fill": {
+            "type": "image",
+            "enabled": true,
+            "url": "../packages/site/public/brand/logo-marca-claro.png",
+            "mode": "fill"
+          },
+          "width": 91,
+          "height": 44
+        },
+        {
+          "type": "frame",
+          "id": "KtxJk",
+          "name": "Links",
+          "gap": 40,
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "text",
+              "id": "A3VeJp",
+              "name": "Início",
+              "fill": "#14213a",
+              "content": "Início",
+              "fontFamily": "$font",
+              "fontSize": 16,
+              "fontWeight": "600"
+            },
+            {
+              "type": "text",
+              "id": "O79oWG",
+              "name": "Como funciona",
+              "fill": "#14213a",
+              "content": "Como funciona",
+              "fontFamily": "$font",
+              "fontSize": 16,
+              "fontWeight": "600"
+            },
+            {
+              "type": "text",
+              "id": "P5DEO8",
+              "name": "Colaboradores",
+              "fill": "#14213a",
+              "content": "Colaboradores",
+              "fontFamily": "$font",
+              "fontSize": 16,
+              "fontWeight": "600"
+            },
+            {
+              "type": "text",
+              "id": "Z44Wi",
+              "name": "Dúvidas",
+              "fill": "#14213a",
+              "content": "Dúvidas",
+              "fontFamily": "$font",
+              "fontSize": 16,
+              "fontWeight": "600"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "GIA3o",
+          "name": "Falar conosco",
+          "height": 48,
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 240,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#1e9e5a",
+                "position": 0
+              },
+              {
+                "color": "#157a45",
+                "position": 1
+              }
+            ]
+          },
+          "cornerRadius": 999,
+          "padding": [
+            0,
+            24
+          ],
+          "justifyContent": "center",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "text",
+              "id": "rRWbg",
+              "name": "Rótulo",
+              "fill": "#ffffff",
+              "content": "Falar conosco",
+              "fontFamily": "$font",
+              "fontSize": 18,
+              "fontWeight": "700"
             }
           ]
         }
