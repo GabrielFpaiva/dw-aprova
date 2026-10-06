@@ -65,6 +65,7 @@ test.describe('home', () => {
 	// o prédio se mede pela área abaixo da barra: medido pela tela inteira, em tela baixa o telhado
 	// subia até o botão (1366×768: ~86px por cima dele)
 	for (const viewport of [
+		{ width: 1280, height: 720 },
 		{ width: 1366, height: 768 },
 		{ width: 1440, height: 900 },
 	]) {
@@ -86,6 +87,32 @@ test.describe('home', () => {
 			})
 		}
 	}
+
+	// em tela de desktop mais baixa que a do pen o texto encolhe com a altura, para o prédio não virar
+	// só a ponta do telhado: a parte à vista dele fica em pelo menos 45% da que se vê em 1440×900
+	test('em tela baixa de desktop o prédio continua à vista', async ({ page }) => {
+		const alturaDoPredio = async (width: number, height: number) => {
+			await page.setViewportSize({ width, height })
+			await page.goto('/?motion=0')
+			await expect(page.locator('.lp-hero[data-movimento="nao"]')).toHaveCount(1)
+			await page.locator('.lp-hero-predio').evaluate(img => (img as HTMLImageElement).decode())
+			return page.evaluate(
+				() =>
+					window.innerHeight -
+					(document.querySelector('.lp-hero-predio') as HTMLElement).getBoundingClientRect().top,
+			)
+		}
+		const referencia = await alturaDoPredio(1440, 900)
+		for (const [width, height] of [
+			[1366, 768],
+			[1280, 720],
+		]) {
+			const altura = await alturaDoPredio(width, height)
+			expect(altura / referencia, `${width}×${height}: ${altura} de ${referencia}`).toBeGreaterThanOrEqual(
+				0.45,
+			)
+		}
+	})
 
 	// o céu é claro: o segundo tom do título é texto grande (3:1) e o subtítulo é texto comum (4,5:1).
 	// O fundo é lido na captura com o texto do hero transparente, na média da caixa de cada linha.

@@ -376,19 +376,38 @@
 		font-size: var(--text-display);
 	}
 }
-/* na página a barra cobre o topo do palco: o bloco desce a altura dela, e fica onde o pen põe */
+/*
+ * Na página a barra cobre o topo do palco: o bloco desce a altura dela, e fica onde o pen põe.
+ *
+ * Abaixo dos 816px do pen sob a barra (1440×900), o título, o respiro de cima e os vãos do bloco
+ * encolhem na proporção da altura (k = área abaixo da barra / 816); subtítulo e botão ficam, que são
+ * leitura e alvo de toque. Em 900 ou mais nada muda (o `min` devolve a medida do pen). Assim o botão
+ * acaba em 400k + 110 px abaixo da barra, e não em 510 fixos.
+ */
+.lp-barra ~ .lp-hero {
+	--abaixo-da-barra: calc(100dvh - var(--altura-barra));
+}
 .lp-barra ~ .lp-hero .lp-hero-texto {
 	padding-top: calc(var(--altura-barra) + 112px);
 }
+@media (min-width: 820px) {
+	.lp-barra ~ .lp-hero .lp-hero-texto {
+		padding-top: calc(var(--altura-barra) + min(112px, var(--abaixo-da-barra) * 0.137255));
+		gap: min(32px, var(--abaixo-da-barra) * 0.039216);
+	}
+	.lp-barra ~ .lp-hero .lp-display {
+		font-size: min(var(--text-display), var(--abaixo-da-barra) * 0.137255);
+	}
+}
 /*
- * O prédio também se mede pela área abaixo da barra (0,84 dela, como os 806 de 960 do pen). Em tela
- * baixa nem isso basta, porque o texto tem altura fixa: o botão acaba 510px abaixo da barra, e o
- * telhado (a parte à vista é 0,4306 da largura) fica pelo menos 40px abaixo dele.
- * Medido em `e2e/landing.spec.ts`, "o telhado fica abaixo do botão".
+ * O prédio também se mede pela área abaixo da barra (0,84 dela, como os 806 de 960 do pen), e o
+ * telhado (a parte à vista é 0,4306 da largura) fica pelo menos 40px abaixo do botão:
+ * largura ≤ (abaixo − 400k − 150) / 0,4306 = abaixo × 1,1838 − 348,3px. Em 1440×900 dá os mesmos
+ * 618px de antes. Medido em `e2e/landing.spec.ts`, "o telhado fica abaixo do botão" e "o prédio
+ * continua à vista".
  */
 .lp-barra ~ .lp-hero .lp-hero-predio {
-	--abaixo-da-barra: calc(100dvh - var(--altura-barra));
-	width: min(56vw, calc(var(--abaixo-da-barra) * 0.84), calc((var(--abaixo-da-barra) - 550px) * 2.322));
+	width: min(56vw, calc(var(--abaixo-da-barra) * 0.84), calc(var(--abaixo-da-barra) * 1.1838 - 348.3px));
 }
 @media (max-width: 819px) {
 	.lp-hero-texto {
