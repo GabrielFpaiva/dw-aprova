@@ -11,7 +11,10 @@ import {
 	estadoDoCache,
 	estaRelendoSozinha,
 	INTERVALO_DA_RELEITURA_MS,
+	INTERVALO_DAS_LISTAS_DE_CHEGADA_MS,
+	INTERVALO_MINIMO_AO_ABRIR_MS,
 	INTERVALO_MINIMO_AO_VOLTAR_MS,
+	intervaloDaReleitura,
 	invalidaOCache,
 	leitorComVazio,
 	lerCorpo,
@@ -311,6 +314,70 @@ describe('hub · quando a leitura viva relê', () => {
 		expect(deveRelerSozinha('foco', { ...aberta, msDesdeAUltima: INTERVALO_MINIMO_AO_VOLTAR_MS - 1 })).toBe(
 			false,
 		)
+	})
+
+	/**
+	 * Voltar a uma tela lida há menos de `VALIDADE_DA_LEITURA_MS` mostrava o cache sem ir à API, e o
+	 * intervalo recomeçava a cada montagem: quem ia e voltava da lista não via o lead novo sem F5.
+	 */
+	it('ao abrir a tela com o dado do cache, relê', () => {
+		expect(deveRelerSozinha('abrir', { ...aberta, msDesdeAUltima: Number.POSITIVE_INFINITY })).toBe(true)
+		expect(deveRelerSozinha('abrir', { ...aberta, msDesdeAUltima: INTERVALO_MINIMO_AO_ABRIR_MS })).toBe(true)
+	})
+
+	/** A primeira leitura (sem dado) ou a revalidação do SWR em curso já trazem o dado novo. */
+	it('ao abrir sem dado ou já relendo, não', () => {
+		expect(deveRelerSozinha('abrir', { ...aberta, temDado: false })).toBe(false)
+		expect(deveRelerSozinha('abrir', { ...aberta, relendo: true })).toBe(false)
+	})
+
+	/** A mesma leitura montada por duas telas no mesmo render relê uma vez só. */
+	it('ao abrir, não se outra tela acabou de reler o caminho', () => {
+		expect(deveRelerSozinha('abrir', { ...aberta, msDesdeAUltima: 0 })).toBe(false)
+	})
+
+	it('no intervalo de uma lista de chegada, uma volta dela basta', () => {
+		const volta = INTERVALO_DAS_LISTAS_DE_CHEGADA_MS
+		expect(deveRelerSozinha('intervalo', { ...aberta, msDesdeAUltima: volta }, volta)).toBe(true)
+		expect(deveRelerSozinha('intervalo', { ...aberta, msDesdeAUltima: volta - 20 }, volta)).toBe(true)
+		expect(deveRelerSozinha('intervalo', { ...aberta, msDesdeAUltima: volta / 2 }, volta)).toBe(false)
+	})
+})
+
+/**
+ * Leads e clientes novos chegam pela ação de outra pessoa (o corretor que cadastra, o envio do
+ * Gerente, o cliente que se cadastra pelo site): 30 s pareciam tela parada, e todo mundo dava F5.
+ */
+describe('hub · o intervalo de cada leitura viva', () => {
+	it('as listas de leads e clientes releem entre 5 e 10 s', () => {
+		expect(INTERVALO_DAS_LISTAS_DE_CHEGADA_MS).toBeGreaterThanOrEqual(5_000)
+		expect(INTERVALO_DAS_LISTAS_DE_CHEGADA_MS).toBeLessThanOrEqual(10_000)
+		for (const chave of [
+			'/hub/corretor/leads',
+			'/hub/corretor/leads?estado=NOVO',
+			'/hub/dono/leads',
+			'/hub/gerente/leads?estado=CONTATO_PENDENTE&busca=Ana',
+			'/hub/corretor/clientes',
+			'/hub/corretor/clientes?aba=FINANCIAMENTO',
+			'/hub/admin/clientes',
+			'/hub/admin/clientes?aba=EM_NEGOCIACAO&busca=Ana',
+		])
+			expect({ chave, ms: intervaloDaReleitura(chave) }).toEqual({
+				chave,
+				ms: INTERVALO_DAS_LISTAS_DE_CHEGADA_MS,
+			})
+	})
+
+	/** O detalhe do cliente e as outras filas seguem na volta de 30 s. */
+	it('as demais seguem em 30 s', () => {
+		for (const chave of [
+			'/hub/admin/clientes/c1',
+			'/hub/admin/financiamentos',
+			'/hub/dono/visao-geral',
+			'/hub/corretor/negociacoes/n1',
+			'/financeiros',
+		])
+			expect({ chave, ms: intervaloDaReleitura(chave) }).toEqual({ chave, ms: INTERVALO_DA_RELEITURA_MS })
 	})
 })
 
