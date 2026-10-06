@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from '@/lib/hub/api'
-import { confirmarLiberacao } from './LeadsConectada'
+import { confirmarLiberacao, rotuloDoContato } from './LeadsConectada'
 
 /** Os passos da B03, gravando a ordem em que a tela os chama. */
 function tela(liberar: () => Promise<unknown>) {
@@ -61,5 +61,16 @@ describe('hub · B03 confirmar a liberação', () => {
 			expect(t.passos).toHaveLength(1)
 			expect(t.passos[0]).toStartWith('no diálogo: ')
 		}
+	})
+})
+
+describe('hub · B02 rótulo do botão de contato', () => {
+	/** A API avança um estado por vez: o botão diz para onde o lead vai, em vez de um "Registrar" solto. */
+	it('diz o próximo passo; reabrir só no encerrado; sem próximo, sem botão', () => {
+		expect(rotuloDoContato('NOVO', 'CONTATO_PENDENTE')).toBe('Marcar contato pendente')
+		expect(rotuloDoContato('CONTATO_PENDENTE', 'CONTATO_REALIZADO')).toBe('Marcar contato realizado')
+		expect(rotuloDoContato('CONTATO_REALIZADO', 'EM_AVALIACAO')).toBe('Enviar para avaliação')
+		expect(rotuloDoContato('SEM_POSSIBILIDADE', 'CONTATO_PENDENTE')).toBe('Reabrir')
+		expect(rotuloDoContato('EM_AVALIACAO', null)).toBeNull()
 	})
 })
