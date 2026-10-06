@@ -94,8 +94,9 @@ export class AceitarConvite extends Handler<
 			}
 
 			/**
-			 * Antes de criar a conta no Auth: a falta de um dado não pode deixar conta sem perfil. O convite que
-			 * já traz os dados (de antes da mudança de 06/10) os mantém; os outros perfis não os guardam.
+			 * Antes de criar a conta no Auth: a falta de um dado não pode deixar conta sem perfil. Vale o que o
+			 * corretor informou; o convite que já traz os dados (de antes da mudança de 06/10) os usa só se ele
+			 * não informou nada. Os outros perfis não os guardam.
 			 */
 			const dadosDoCorretor = this.dadosDoCorretorDe(convite, input)
 
@@ -153,8 +154,12 @@ export class AceitarConvite extends Handler<
 		{ creci, whatsapp, cpf }: this['input'],
 	): DadosDoCorretor | null {
 		if (convite.papel !== Papel.CORRETOR) return null
+		/**
+		 * O que o corretor digitou vem antes do guardado: o reenvio de um convite de antes leva `papel` no
+		 * link, a tela pede os três, e descartá-los manteria o dado que ele quis corrigir (review da #204).
+		 */
+		if (creci && whatsapp && cpf) return new DadosDoCorretor({ creci, whatsapp, cpf })
 		if (convite.dadosDoCorretor) return convite.dadosDoCorretor
-		if (!(creci && whatsapp && cpf)) throw new BaseError<DomainErrors>('DADOS_DO_CORRETOR_OBRIGATORIOS')
-		return new DadosDoCorretor({ creci, whatsapp, cpf })
+		throw new BaseError<DomainErrors>('DADOS_DO_CORRETOR_OBRIGATORIOS')
 	}
 }

@@ -127,6 +127,16 @@ describe('AceitarConvite', () => {
 			expect((await usuarios.findById(usuarioId))?.dadosDoCorretor?.value).toEqual(DADOS_DE_CORRETOR)
 		})
 
+		/** Review da #204: o reenvio do convite de antes leva `papel` no link, e a tela pede os dados. */
+		it('no convite que já traz os dados, vale o que o corretor informou ao aceitar', async () => {
+			const token = await convidar(Papel.CORRETOR)
+			const corrigidos = { creci: 'CRECI-PB 99999-F', whatsapp: '83988887777', cpf: '11144477735' }
+
+			const { usuarioId } = await aceitar.execute({ token, senha: SENHA, ...corrigidos })
+
+			expect((await usuarios.findById(usuarioId))?.dadosDoCorretor?.value).toEqual(corrigidos)
+		})
+
 		it('outros perfis não pedem nem guardam os dados', async () => {
 			const token = await convidar(Papel.CORRESPONDENTE)
 

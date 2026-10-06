@@ -179,8 +179,10 @@ export function mensagemDoErroDoConvite(erro: unknown): string {
 			return 'O convite foi criado, mas o e-mail não saiu. Use "Reenviar convite" na linha dele.'
 		case 'EMAIL_JA_CONVIDADO':
 			return 'Este e-mail já tem convite esperando. Use "Reenviar convite" na linha dele.'
+		// Só a API de antes recusa assim (os três vão no aceite desde 06/10): a Vercel publica antes do
+		// Render, e o diálogo já não tem os campos. Sai junto de `CAMINHOS_DO_GERENTE`.
 		case 'DADOS_DO_CORRETOR_OBRIGATORIOS':
-			return 'Preencha o CRECI, o WhatsApp e o CPF do corretor.'
+			return 'O convite de corretor está sendo atualizado. Tente de novo em alguns minutos.'
 		case 'CONVITE_JA_UTILIZADO':
 			return 'Este convite já foi aceito.'
 		case 'CONVITE_NAO_ENCONTRADO':

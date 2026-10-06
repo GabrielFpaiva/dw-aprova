@@ -227,9 +227,10 @@ describe('hub · convite da equipe (D03)', () => {
 		expect(mensagemDoErroDoConvite(new ErroDaApi(404, 'CONVITE_NAO_ENCONTRADO'))).toBe(
 			'Este convite não existe mais.',
 		)
-		// task 64: a tela já não deixa enviar sem os três; chega aqui só com a API à frente da tela
+		// review da #204: a Vercel publica antes do Render, e a API de antes ainda pede os três no convite. O
+		// diálogo já não tem os campos, então "preencha" não teria onde; a API nova chega em minutos.
 		expect(mensagemDoErroDoConvite(new ErroDaApi(422, 'DADOS_DO_CORRETOR_OBRIGATORIOS'))).toBe(
-			'Preencha o CRECI, o WhatsApp e o CPF do corretor.',
+			'O convite de corretor está sendo atualizado. Tente de novo em alguns minutos.',
 		)
 		expect(mensagemDoErroDoConvite(new Error('rede'))).toBe('Não foi possível concluir. Tente de novo.')
 	})
