@@ -79,6 +79,10 @@
 	margin-bottom: 55px;
 }
 @media (max-width: 819px) {
+	.lp-cabeca .lp-titulo {
+		/* no celular o pen usa 1.1 no título da seção (no desktop, 1.05) */
+		line-height: 1.1;
+	}
 	.lp-cabeca {
 		flex-direction: column;
 		align-items: start;
@@ -88,11 +92,11 @@
 .lp-cabeca .lp-titulo {
 	max-width: 640px;
 }
-/* o pen assenta o texto 2px abaixo do que o navegador faz na mesma caixa; medido contra o pen (yiW3S) */
+/* o pen assenta o texto 1,5px abaixo do que o navegador faz na mesma caixa; medido contra o pen (yiW3S) */
 .lp-cabeca .lp-titulo,
 .lp-cabeca .lp-mais {
 	position: relative;
-	top: 2px;
+	top: 1.5px;
 }
 .lp-cabeca .lp-forte,
 .lp-cabeca .lp-suave {
@@ -122,10 +126,13 @@
 	padding: 0;
 	gap: 0;
 	background: var(--color-surface);
-	border: 1px solid var(--color-divider);
 	border-radius: 12px;
-	box-shadow: none;
 	overflow: hidden;
+}
+/* o traço do pen fica por fora da caixa (a foto de 268px encosta na borda); border somaria 2px */
+.lp-card > a,
+.lp-card > a:hover {
+	box-shadow: 0 0 0 1px var(--color-divider);
 }
 .lp-card .imovel-foto {
 	flex: none;

@@ -8,18 +8,6 @@
 /** Tiles que divergem por conteúdo legitimamente dinâmico (data, foto sem asset), nunca por estilo. */
 export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: string }[]> = {
 	/**
-	 * 2026-10-06 · landing L02.4. Só o tile inteiro dentro da foto do primeiro card (x 180–239,
-	 * y 420–479): Pen e Chromium escalam a foto de jeitos diferentes. Os tiles que pegam a borda do
-	 * card ou o fundo ficam de fora de propósito. Sai quando o scorer mascarar fotos.
-	 */
-	GLhJl: [
-		{
-			x: 180,
-			y: 420,
-			why: 'foto reamostrada: Pen e Chromium escalam a foto de jeitos diferentes; texto e layout batem',
-		},
-	],
-	/**
 	 * 2026-09-23 · G05. Divergência declarada na spec `2026-09-23-regras-operacionais-design.md`, de
 	 * produto e não de estilo: o pen desenha tudo editável, e a tela marca "fixo por enquanto" o que
 	 * nenhuma regra lê ainda. Sai quando o pen ganhar o estado "fixo" ou a regra destravar. (O
@@ -152,15 +140,15 @@ export const ITEM_THRESHOLD_OVERRIDES: Record<string, { threshold: number; why: 
 	/**
 	 * 2026-10-06 · landing L01.4 e L02.4. O global cai porque as fotos dos cards são reamostradas
 	 * (diferença média por pixel de 1 a 9 mesmo alinhadas ao pixel); texto e layout batem. Limiar =
-	 * global medido (0.447 e 0.6982) arredondado para baixo, menos 0.02. Sai quando o scorer
+	 * global medido (0.4341 e 0.7187) arredondado para baixo, menos 0.02. Sai quando o scorer
 	 * mascarar fotos.
 	 */
 	yiW3S: {
-		threshold: 0.42,
+		threshold: 0.41,
 		why: 'foto reamostrada: Pen e Chromium escalam a foto de jeitos diferentes; texto e layout batem',
 	},
 	GLhJl: {
-		threshold: 0.67,
+		threshold: 0.69,
 		why: 'foto reamostrada: Pen e Chromium escalam a foto de jeitos diferentes; texto e layout batem',
 	},
 }

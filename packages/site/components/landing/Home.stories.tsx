@@ -2,7 +2,18 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { IMOVEIS } from '@/lib/conteudo'
 import { Empreendimentos } from './Empreendimentos'
 
-const meta: Meta = { title: 'Landing/Home', parameters: { layout: 'fullscreen' } }
+// A página embrulha tudo em `<main className="lp">` (fundo branco); a story precisa do mesmo chão.
+const meta: Meta = {
+	title: 'Landing/Home',
+	parameters: { layout: 'fullscreen' },
+	decorators: [
+		Story => (
+			<main className="lp">
+				<Story />
+			</main>
+		),
+	],
+}
 export default meta
 
 // O pen (L01.4/L02.4) só desenha os selos do primeiro card; o dado da régua segue o desenho.
