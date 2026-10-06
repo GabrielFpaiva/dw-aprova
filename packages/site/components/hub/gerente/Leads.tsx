@@ -477,7 +477,10 @@ function CelulaDaTriagem({ lead, acoes }: { lead: LeadNaFilaDoGerente; acoes?: A
 					<Selo tom={lead.triagem.tom}>{lead.triagem.rotulo}</Selo>
 				</span>
 			) : (
-				<span className="dwhub-triagem-vazia">Não triado</span>
+				// task 79: o que falta triar se destaca, em vez do texto apagado
+				<span data-slot="sem-triagem">
+					<Selo tom="info">Não triado</Selo>
+				</span>
 			)}
 			{lead.delegadaA ? <span className="dwhub-triagem-vazia">com {lead.delegadaA}</span> : null}
 			{acoes ? (

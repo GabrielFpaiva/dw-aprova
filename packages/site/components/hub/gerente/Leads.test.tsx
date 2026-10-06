@@ -24,6 +24,11 @@ describe('hub · A02 leads do Gerente', () => {
 		expect(html).toContain('data-tom="warn">Contato pendente')
 	})
 
+	/** Task 78 e segunda review da #201: o Gerente chega à A07 pelo menu, não só pela URL. */
+	it('o menu do Gerente leva a Financiamentos', () => {
+		expect(html).toContain('href="/dwhub/financiamentos"')
+	})
+
 	it('a linha leva à A04 do cliente e mostra o corretor da carteira', () => {
 		expect(html).toContain('href="/dwhub/clientes/1"')
 		expect(html).toContain('Camila Rocha')
@@ -176,6 +181,12 @@ describe('hub · A02 leads do Gerente', () => {
 		expect(html.match(/>Delegar</g)).toHaveLength(delegaveis)
 		expect(html.match(/>Triar</g)).toHaveLength(props.leads.length)
 		expect(html).toContain('Não triado')
+	})
+
+	/** Task 79: o lead sem triagem se destaca, num selo, em vez do texto apagado de antes. */
+	it('o lead sem triagem vem num selo de destaque', () => {
+		expect(html).toContain('data-tom="info">Não triado')
+		expect(html).not.toContain('dwhub-triagem-vazia">Não triado')
 	})
 
 	it('sem as ações (a API de antes da triagem), a coluna só mostra, sem link', () => {
