@@ -11,6 +11,7 @@ import {
 	lerFiltrosDosLeads,
 	ORIGENS_DA_FILA,
 	recorteNaTela,
+	responsavelDeTodos,
 	rotaDosLeads,
 	subtituloDaFila,
 	TRIAGENS_DA_FILA,
@@ -24,12 +25,16 @@ const consulta = (texto: string) => new URLSearchParams(texto)
 /** Task 53: a fila de leads do Gerente, com aba, corretor e busca na URL. */
 describe('hub · leads do Gerente', () => {
 	describe('os filtros na URL', () => {
-		it('lê a aba, o corretor e a busca', () => {
+		/**
+		 * O seletor de corretor saiu da A02 (review da #201): o `?corretor=` de um link antigo prenderia a fila a
+		 * um corretor sem controle para tirar o filtro.
+		 */
+		it('lê a aba e a busca, e ignora o corretor de um link antigo', () => {
 			expect(
 				lerFiltrosDosLeads(consulta(`estado=CONTATO_PENDENTE&corretor=${CORRETOR}&busca=%20Ana%20`)),
 			).toEqual({
 				estado: 'CONTATO_PENDENTE',
-				corretor: CORRETOR,
+				corretor: null,
 				busca: 'Ana',
 				triagem: null,
 				atribuicao: null,
@@ -48,33 +53,6 @@ describe('hub · leads do Gerente', () => {
 				origem: null,
 				credito: null,
 			})
-		})
-
-		/**
-		 * Review da #157: a URL aceitava todo 8-4-4-4-12, e o `z.uuid()` da API recusa versão fora de 1–8
-		 * ou variante fora de 8–b (400, e a tela ia ao erro). A regex do pacote instalado na API é a régua.
-		 */
-		it('o corretor da URL segue a mesma regra do z.uuid() da API', () => {
-			const fonte = readFileSync(
-				join(import.meta.dir, '..', '..', '..', 'api', 'node_modules', 'zod', 'v4', 'core', 'regexes.js'),
-				'utf8',
-			)
-			const doZod = new RegExp(
-				(fonte.match(/if \(!version\)\s+return \/(.+)\/;/) as RegExpMatchArray)[1] as string,
-			)
-			for (const id of [
-				CORRETOR,
-				'11111111-1111-1111-1111-111111111111',
-				'11111111-1111-4111-8111-111111111111',
-				'11111111-1111-9111-8111-111111111111',
-				'11111111-1111-4111-c111-111111111111',
-				'00000000-0000-0000-0000-000000000000',
-				'ffffffff-ffff-ffff-ffff-ffffffffffff',
-				'9B2E7D41-6C3A-4F58-8E07-1A5B9C2D3E4F',
-			]) {
-				const daTela = lerFiltrosDosLeads(consulta(`corretor=${id}`)).corretor === id
-				expect([id, daTela]).toEqual([id, doZod.test(id)])
-			}
 		})
 
 		it('o caminho da API leva só o que está escolhido, com a busca cortada no que a API aceita', () => {
@@ -361,5 +339,19 @@ describe('hub · leads do Gerente', () => {
 			expect(vazioDaFila({ ...nada, origem: 'SITE' })).toBe('Nenhum lead com esses filtros.')
 			expect(vazioDaFila({ ...nada, credito: 'RECUSADO' })).toBe('Nenhum lead com esses filtros.')
 		})
+	})
+})
+
+/** Review da #201: o envio em lote não oferece o corretor que já é o responsável de todos os marcados. */
+describe('responsavelDeTodos', () => {
+	it('é o corretor quando todos os leads são dele', () => {
+		expect(responsavelDeTodos([{ corretorId: 'c1' }, { corretorId: 'c1' }])).toBe('c1')
+	})
+
+	it('é nulo com responsáveis diferentes, algum sem corretor ou lista vazia', () => {
+		expect(responsavelDeTodos([{ corretorId: 'c1' }, { corretorId: 'c2' }])).toBeNull()
+		expect(responsavelDeTodos([{ corretorId: 'c1' }, { corretorId: null }])).toBeNull()
+		expect(responsavelDeTodos([{ corretorId: 'c1' }, {}])).toBeNull()
+		expect(responsavelDeTodos([])).toBeNull()
 	})
 })

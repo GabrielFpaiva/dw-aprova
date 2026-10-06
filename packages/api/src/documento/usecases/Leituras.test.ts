@@ -326,6 +326,23 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			expect(emRevisao?.revisadoPorNome).toBeNull()
 		})
 
+		/** Segunda review da #201: com o Gerente anexando, "anexado por você" deixou de ser sempre verdade. */
+		it('traz o nome de quem anexou', async () => {
+			await usuarios.insert(
+				Usuario.create({
+					id: CORRETOR,
+					nome: 'Rafael Lima',
+					email: 'corretor@dw.com',
+					papel: Papel.CORRETOR,
+				}),
+			)
+			await anexarEConfirmar(TipoDocumento.RG_CPF)
+
+			const itens = await todosOsItens(gerente)
+
+			expect(itens.find(i => i.tipo === TipoDocumento.RG_CPF)?.documento?.anexadoPorNome).toBe('Rafael Lima')
+		})
+
 		it('tipo exigido sem documento aparece com documento nulo e sem motivo de acesso', async () => {
 			const itens = await todosOsItens(corretor)
 			const comprovante = itens.find(i => i.tipo === TipoDocumento.COMPROVANTE_RESIDENCIA)

@@ -13,6 +13,7 @@ import { EstadoDaTela } from '../../EstadoDaTela'
 import type { EtapaBancaria } from '../../etapas'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
 import { type AbaFinanciamentos, Financiamentos } from '../Financiamentos'
+import { NAVBAR_DO_GERENTE } from '../navbar'
 
 /** O que `GET /hub/admin/financiamentos` devolve (FilaDeProcessosOutputSchema, na API). */
 interface FilaLida {
@@ -48,15 +49,24 @@ const ETAPAS: readonly AbaFinanciamentos[] = [
 ]
 
 /**
- * A07 ligada à API, na visão do correspondente: a API recorta nos processos dele (o "Ver todos" da
- * C01). É só dele desde a fase 2E; o Gerente vê o processo dentro da negociação.
+ * A07 ligada à API. O correspondente vê os processos dele (o "Ver todos" da C01) e abre cada um na C02; o
+ * Gerente vê os da imobiliária inteira, só leitura: sem "Nova simulação" e sem abrir a C02, que é do
+ * correspondente (alterações de 01/10).
  */
-export function FinanciamentosConectada({ iniciais }: { iniciais: string }) {
+export function FinanciamentosConectada({
+	iniciais,
+	doGerente = false,
+}: {
+	iniciais: string
+	doGerente?: boolean
+}) {
 	const novaSimulacao = useNovaSimulacao()
-	const navbarDoPapel = {
-		...NAVBAR_DO_CORRESPONDENTE,
-		acao: { rotulo: 'Nova simulação', icone: Calculator, aoClicar: novaSimulacao.abrir },
-	}
+	const navbarDoPapel = doGerente
+		? NAVBAR_DO_GERENTE
+		: {
+				...NAVBAR_DO_CORRESPONDENTE,
+				acao: { rotulo: 'Nova simulação', icone: Calculator, aoClicar: novaSimulacao.abrir },
+			}
 	/** A aba e a busca moram na URL (`?etapa=&busca=`, task 20) e vão à API: a fila chega com 50 linhas. */
 	const { consulta, trocar } = useFiltrosNaUrl()
 	const aba = lerFiltro(consulta, 'etapa', ETAPAS) ?? 'TODOS'
@@ -72,8 +82,9 @@ export function FinanciamentosConectada({ iniciais }: { iniciais: string }) {
 	const navbar = {
 		ativa: 'financiamentos' as const,
 		iniciais,
-		...NAVBAR_DO_CORRESPONDENTE,
-		acao: { rotulo: 'Nova simulação', icone: Calculator },
+		...(doGerente
+			? NAVBAR_DO_GERENTE
+			: { ...NAVBAR_DO_CORRESPONDENTE, acao: { rotulo: 'Nova simulação', icone: Calculator } }),
 	}
 	if (leitura.estado !== 'pronta')
 		return (
@@ -111,7 +122,7 @@ export function FinanciamentosConectada({ iniciais }: { iniciais: string }) {
 				processos={processos.map(p => ({
 					id: p.id,
 					cliente: p.cliente,
-					href: `/dwhub/financiamentos/${p.id}`,
+					href: doGerente ? undefined : `/dwhub/financiamentos/${p.id}`,
 					unidade: p.unidade,
 					correspondente: p.correspondente ?? '—',
 					protocolo: p.protocolo,

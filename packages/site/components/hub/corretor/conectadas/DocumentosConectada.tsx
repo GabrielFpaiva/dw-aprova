@@ -19,6 +19,7 @@ import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { diaMes } from '@/lib/hub/formatar'
 import { type EventoDoHistoricoLido, montarHistoricoDosDocumentos } from '@/lib/hub/historicoDosDocumentos'
 import { AVISO_DO_PEDIDO_DE_ACESSO, mensagemDoPedidoDeAcesso } from '@/lib/hub/pedidoDeAcesso'
+import { usePerfil } from '@/lib/hub/perfil'
 import {
 	corpoDaRenda,
 	mascararDinheiro,
@@ -70,6 +71,9 @@ interface Resumo {
 	origem: 'APP' | 'HUB'
 	/** O nome de quem revisou; `revisadoPor`, o id, não vai para a tela. */
 	revisadoPorNome: string | null
+	/** Quem anexou pelo Hub, id e nome (segunda review da #201); a API de antes não manda o nome. */
+	anexadoPor?: string | null
+	anexadoPorNome?: string | null
 	revisadoEm: Date | null
 	motivoDevolucao: string | null
 	enviadoEm: Date
@@ -132,10 +136,20 @@ function situacaoDaLinha(item: ItemLido): SituacaoNaChecklist {
 }
 
 /**
- * A frase sob o nome do tipo, na forma do pen. Para o Gerente (`somenteLeitura`), sem o "você" e sem o
- * que pede ação: quem anexa é o corretor.
+ * Quem anexou, como a linha diz: "por você" para quem lê, o nome para os outros (o corretor ou o Gerente). A
+ * API de antes não manda o nome: o corretor segue com o "por você" de sempre, e o Gerente lê "no Hub".
  */
-function detalheDaLinha(item: ItemLido, somenteLeitura = false): string {
+function quemAnexou(d: Resumo, somenteLeitura: boolean, euId: string | null): string {
+	if (d.anexadoPor && euId && d.anexadoPor === euId) return 'por você'
+	if (d.anexadoPorNome) return `por ${d.anexadoPorNome}`
+	return somenteLeitura ? 'no Hub' : 'por você'
+}
+
+/**
+ * A frase sob o nome do tipo, na forma do pen. Para o Gerente (`somenteLeitura`), sem o "você" e sem o
+ * "anexe de novo" (a ação dele é a da linha).
+ */
+export function detalheDaLinha(item: ItemLido, somenteLeitura = false, euId: string | null = null): string {
 	if (item.acesso && !item.acesso.alcanca)
 		return item.acesso.porque === 'PRAZO_EXPIRADO'
 			? `Negociação anterior encerrada · acesso expirou${item.acessoTerminaEm ? ` em ${diaMes(item.acessoTerminaEm)}` : ''}`
@@ -149,7 +163,7 @@ function detalheDaLinha(item: ItemLido, somenteLeitura = false): string {
 	const origem =
 		d.origem === 'APP'
 			? 'Enviado no app'
-			: `Recebido por WhatsApp · anexado ${somenteLeitura ? 'pelo corretor' : 'por você'}`
+			: `Recebido por WhatsApp · anexado ${quemAnexou(d, somenteLeitura, euId)}`
 	if (d.situacao === 'DEVOLVIDO')
 		return `Devolvido: ${d.motivoDevolucao ?? (somenteLeitura ? 'o corretor pede um novo ao cliente' : 'peça um novo ao cliente')}`
 	if (d.situacao === 'APROVADO')
@@ -166,24 +180,41 @@ const ACAO: Record<SituacaoNaChecklist, string> = {
 }
 
 /**
- * A linha na visão do Gerente: a mesma situação, e a única ação é abrir o documento que existe e que o
- * envio concluiu (`GET /documentos/:id/arquivo` aceita o Gerente). O que existe de outra negociação ele
- * também abre: o acesso dele não depende da negociação.
+ * A linha na visão do Gerente: a mesma situação; abre o documento que existe e que o envio concluiu
+ * (`GET /documentos/:id/arquivo` aceita o Gerente), e anexa o que falta, só com negociação viva, que é
+ * onde a API deixa o Gerente anexar (alterações de 01/10). Pedir acesso e a renda seguem do corretor.
  */
-function linhaDoGerente(item: ItemLido, indice: number, ativa: string | null): DocumentoNaChecklist {
+export function linhaDoGerente(
+	item: ItemLido,
+	indice: number,
+	ativa: string | null,
+	euId: string | null = null,
+): DocumentoNaChecklist {
 	const d = item.documento
 	const deOutra = ativa && d && naoValeParaAtiva(d, ativa)
+	const situacao = deOutra ? 'PENDENTE' : situacaoDaLinha(item)
+	/**
+	 * O que pede anexo: a vaga vazia ou devolvida, e o envio que não terminou. O documento de outra negociação
+	 * é histórico e segue abrindo: a vaga da negociação ativa vem na própria linha (segunda review da #201).
+	 */
+	const falta =
+		d?.situacao === 'ENVIANDO' || (!deOutra && (situacao === 'PENDENTE' || situacao === 'CORRIGIR'))
 	return {
 		chave: chaveDaLinha(item, indice),
 		tipo: item.tipo,
 		nome: NOME[item.tipo],
 		detalhe: !deOutra
-			? detalheDaLinha(item, true)
+			? detalheDaLinha(item, true, euId)
 			: d.situacao === 'ENVIANDO'
 				? 'O envio anterior não terminou'
 				: 'O que existe é de outra negociação',
-		situacao: deOutra ? 'PENDENTE' : situacaoDaLinha(item),
-		acao: d && d.situacao !== 'ENVIANDO' && item.acesso?.alcanca ? 'Abrir' : undefined,
+		situacao,
+		acao:
+			falta && ativa
+				? 'Anexar'
+				: d && d.situacao !== 'ENVIANDO' && item.acesso?.alcanca
+					? 'Abrir'
+					: undefined,
 	}
 }
 
@@ -203,7 +234,7 @@ export function DocumentosConectada({
 	clienteId: string
 	/** Dentro da aba Documentos do cliente (B16): sem moldura de página. */
 	embutido?: boolean
-	/** O Gerente vê, não opera (decisão 11): só abrir o documento. */
+	/** O Gerente: abre e anexa (alterações de 01/10), sem pedir acesso nem declarar a renda. */
 	somenteLeitura?: boolean
 	/** Avisa a tela do cliente que um documento entrou, para ela reler o próximo passo. */
 	aoMudar?: () => void
@@ -238,6 +269,7 @@ export function DocumentosConectada({
 	} | null>(null)
 
 	const leitura = useLeitura<DocumentosLidos>(`/clientes/${clienteId}/documentos`)
+	const euId = usePerfil().perfil?.id ?? null
 	/** O "Ver histórico" (task 14): a leitura só vai à API com o histórico aberto. */
 	const [historicoAberto, setHistoricoAberto] = useState(false)
 	const leituraDoHistorico = useLeitura<{ eventos: EventoDoHistoricoLido[]; foraDoAlcance: number }>(
@@ -322,7 +354,7 @@ export function DocumentosConectada({
 	const negociacaoId = itens.find(i => i.documento?.negociacaoId)?.documento?.negociacaoId ?? null
 
 	const documentos: DocumentoNaChecklist[] = itens.map((item, indice) => {
-		if (somenteLeitura) return linhaDoGerente(item, indice, negociacaoAtivaId)
+		if (somenteLeitura) return linhaDoGerente(item, indice, negociacaoAtivaId, euId)
 		/**
 		 * O documento da linha não vale para a negociação ativa — é de outra negociação, ou o envio
 		 * não terminou: a linha oferece anexar para esta (review do Codex na #103; o B08 manda para cá
@@ -351,7 +383,7 @@ export function DocumentosConectada({
 			chave: chaveDaLinha(item, indice),
 			tipo: item.tipo,
 			nome: NOME[item.tipo],
-			detalhe: detalheDaLinha(item),
+			detalhe: detalheDaLinha(item, false, euId),
 			situacao,
 			acao,
 			dica: semAlvo
@@ -398,7 +430,7 @@ export function DocumentosConectada({
 			setAberto({ id: item.documento.id, tipo: item.tipo, nomeArquivo: item.documento.nomeArquivo })
 			return
 		}
-		if (somenteLeitura) return
+		if (somenteLeitura && acao !== 'Anexar') return
 		if (acao === 'Pedir acesso ao Gerente') {
 			const alvo = item?.documento?.negociacaoId ?? negociacaoId
 			if (!alvo) return

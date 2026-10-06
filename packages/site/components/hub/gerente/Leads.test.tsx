@@ -4,7 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 mock.module('next/navigation', () => ({ usePathname: () => '/dwhub/leads', useRouter: () => ({}) }))
 const { Padrao, FiltradoPorTriagem, FiltradoPorEnvioOrigemECredito } = await import('./Leads.stories')
-const { LeadsParaRecuperar } = await import('./Leads')
+const { LeadsParaRecuperar, leadsDoLote } = await import('./Leads')
+type LeadNaFilaDoGerente = import('./Leads').LeadNaFilaDoGerente
 
 const props = Padrao.args as ComponentProps<typeof LeadsParaRecuperar>
 const html = renderToStaticMarkup(<LeadsParaRecuperar {...props} />)
@@ -21,6 +22,11 @@ describe('hub · A02 leads do Gerente', () => {
 		expect(html.match(/Vencendo o prazo<\/span>/g)).toHaveLength(2)
 		expect(html.match(/dwhub-espera-vencida/g)).toHaveLength(2)
 		expect(html).toContain('data-tom="warn">Contato pendente')
+	})
+
+	/** Task 78 e segunda review da #201: o Gerente chega à A07 pelo menu, não só pela URL. */
+	it('o menu do Gerente leva a Financiamentos', () => {
+		expect(html).toContain('href="/dwhub/financiamentos"')
 	})
 
 	it('a linha leva à A04 do cliente e mostra o corretor da carteira', () => {
@@ -41,7 +47,65 @@ describe('hub · A02 leads do Gerente', () => {
 		expect(comFiltros).toContain('data-slot="filtros-da-fila"')
 		expect(comFiltros).toContain('Não triado')
 		expect(comFiltros).toContain('Toda atribuição')
-		expect(comFiltros).toContain('Todos os corretores')
+		// o seletor de corretor saiu da A02 (alterações de 01/10)
+		expect(comFiltros).not.toContain('Todos os corretores')
+	})
+
+	describe('seleção em lote', () => {
+		it('só aparece com as ações de lote da tela conectada', () => {
+			expect(html).not.toContain('data-slot="acoes-em-lote"')
+			const comLote = renderToStaticMarkup(
+				<LeadsParaRecuperar {...props} aoDelegarEmLote={() => {}} aoEnviarEmLote={() => {}} />,
+			)
+			expect(comLote).toContain('data-slot="acoes-em-lote"')
+			expect(comLote).toContain('Selecionar')
+		})
+
+		const lead = (id: string, extra: Partial<LeadNaFilaDoGerente> = {}): LeadNaFilaDoGerente => ({
+			id,
+			nome: id,
+			href: null,
+			cpf: '—',
+			corretor: '—',
+			espera: '1 d',
+			estado: 'NOVO',
+			vencendoOPrazo: false,
+			...extra,
+		})
+
+		const triado = { rotulo: 'Nome limpo', tom: 'green' as const, descricao: null }
+
+		it('delega só o marcado ainda não triado e sem delegação, e só com a triagem ligada', () => {
+			const leads = [lead('a'), lead('b', { delegadaA: 'Rita' }), lead('c'), lead('d', { triagem: triado })]
+			const marcados = new Set(['a', 'b', 'd'])
+			expect(leadsDoLote(leads, marcados, true).paraDelegar.map(l => l.id)).toEqual(['a'])
+			expect(leadsDoLote(leads, marcados, false).paraDelegar).toEqual([])
+		})
+
+		/** Task 81: depois da triagem, o "Delegar" da linha some; o "Triar" fica, para refazer. */
+		it('a linha triada não oferece "Delegar"', () => {
+			const acoes = { aoTriar: () => {}, aoDelegar: () => {}, aoRetomar: () => {} }
+			const linha = (extra: Partial<LeadNaFilaDoGerente>) =>
+				renderToStaticMarkup(<LeadsParaRecuperar {...props} leads={[lead('x', extra)]} triagem={acoes} />)
+			expect(linha({})).toContain('>Delegar<')
+			expect(linha({ triagem: triado })).not.toContain('>Delegar<')
+			expect(linha({ triagem: triado })).toContain('>Triar<')
+		})
+
+		it('envia só o marcado que tem "Enviar" na linha', () => {
+			const leads = [
+				lead('a', { acaoDeEnvio: 'Enviar' }),
+				lead('b'),
+				lead('c', { acaoDeEnvio: 'Redistribuir' }),
+			]
+			expect(leadsDoLote(leads, new Set(['a', 'b', 'c']), true).paraEnviar.map(l => l.id)).toEqual(['a', 'c'])
+		})
+
+		it('ignora o marcado que saiu da lista (outra aba, filtro ou busca)', () => {
+			const { paraDelegar, paraEnviar } = leadsDoLote([lead('a')], new Set(['a', 'sumiu']), true)
+			expect(paraDelegar.map(l => l.id)).toEqual(['a'])
+			expect(paraEnviar).toEqual([])
+		})
 	})
 
 	/** Task 76: origem e crédito só quando a API os aplica; o envio vivo vira selo de aviso. */
@@ -110,9 +174,19 @@ describe('hub · A02 leads do Gerente', () => {
 		expect(html).toContain('title="Dívida pequena no cartão, quer quitar"')
 		expect(html).toContain('com Rodrigo Caldas')
 		expect(html.match(/>Retomar</g)).toHaveLength(1)
-		expect(html.match(/>Delegar</g)).toHaveLength(props.leads.length - 1)
+		// "Delegar" só antes da triagem e sem delegação viva (task 81)
+		const delegaveis = props.leads.filter(l => !l.triagem && !l.delegadaA).length
+		expect(delegaveis).toBeGreaterThan(0)
+		expect(delegaveis).toBeLessThan(props.leads.length - 1)
+		expect(html.match(/>Delegar</g)).toHaveLength(delegaveis)
 		expect(html.match(/>Triar</g)).toHaveLength(props.leads.length)
 		expect(html).toContain('Não triado')
+	})
+
+	/** Task 79: o lead sem triagem se destaca, num selo, em vez do texto apagado de antes. */
+	it('o lead sem triagem vem num selo de destaque', () => {
+		expect(html).toContain('data-tom="info">Não triado')
+		expect(html).not.toContain('dwhub-triagem-vazia">Não triado')
 	})
 
 	it('sem as ações (a API de antes da triagem), a coluna só mostra, sem link', () => {

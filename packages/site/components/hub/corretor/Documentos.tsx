@@ -149,7 +149,8 @@ export interface DocumentosDoClienteProps {
 	}
 }
 
-const SUBTITULO_DO_GERENTE = 'O que o cliente mandou no app e o corretor anexou · quem anexa é o corretor'
+const SUBTITULO_DO_GERENTE =
+	'O que o cliente mandou no app e a equipe anexou · anexe enquanto a negociação está aberta'
 
 const SUBTITULO = 'Depois do início da negociação, o cliente manda por WhatsApp e você anexa aqui'
 

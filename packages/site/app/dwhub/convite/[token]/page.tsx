@@ -8,6 +8,7 @@ import { type AuthErrors, confirmarEnrollMfa, EXIGIR_2FA, entrar, iniciarEnrollM
 import { AuthLayout } from '../../components/AuthLayout'
 import { aceitarConvite, type CodigoErroAceitarConvite } from './aceitar-convite'
 import './convite.css'
+import { mesmoEmail } from './mesmoEmail'
 
 /**
  * Tela 04 · Convite — criar senha e ativar 2FA com QR.
@@ -86,7 +87,9 @@ export default function ConvitePage({ params }: PageProps) {
 
 	const [passo, setPasso] = useState<Passo>('senha')
 
-	// --- Passo 1: criar senha ---
+	// --- Passo 1: criar senha e confirmar email ---
+	const [emailConfirm, setEmailConfirm] = useState('')
+	const [emailConfirmAgain, setEmailConfirmAgain] = useState('')
 	const [senha, setSenha] = useState('')
 	const [confirmarSenha, setConfirmarSenha] = useState('')
 	const [carregandoSenha, setCarregandoSenha] = useState(false)
@@ -138,6 +141,11 @@ export default function ConvitePage({ params }: PageProps) {
 		evento.preventDefault()
 		setErroSenha(null)
 		setSemSessaoAposCriar(false)
+
+		if (email && (!mesmoEmail(emailConfirm, email) || !mesmoEmail(emailConfirmAgain, email))) {
+			setErroSenha('Os e-mails digitados não conferem. Confira o e-mail recebido no convite.')
+			return
+		}
 
 		if (senha.length < 12) {
 			setErroSenha('A senha precisa ter pelo menos 12 caracteres.')
@@ -269,6 +277,40 @@ export default function ConvitePage({ params }: PageProps) {
 					</div>
 				) : (
 					<form className="dwhub-convite-form" onSubmit={aoSubmeterSenha}>
+						{email && (
+							<>
+								<div className="dwhub-convite-campo">
+									<label htmlFor="confirmar-email">Confirmar e-mail</label>
+									<div className="dwhub-convite-input-group" data-invalido={erroSenha ? 'true' : 'false'}>
+										<input
+											id="confirmar-email"
+											type="email"
+											autoComplete="email"
+											value={emailConfirm}
+											onChange={evento => setEmailConfirm(evento.target.value)}
+											placeholder={email}
+											required
+										/>
+									</div>
+								</div>
+
+								<div className="dwhub-convite-campo">
+									<label htmlFor="confirmar-email-again">Confirmar e-mail novamente</label>
+									<div className="dwhub-convite-input-group" data-invalido={erroSenha ? 'true' : 'false'}>
+										<input
+											id="confirmar-email-again"
+											type="email"
+											autoComplete="email"
+											value={emailConfirmAgain}
+											onChange={evento => setEmailConfirmAgain(evento.target.value)}
+											placeholder={email}
+											required
+										/>
+									</div>
+								</div>
+							</>
+						)}
+
 						<div className="dwhub-convite-campo">
 							<label htmlFor="nova-senha">Nova senha</label>
 							<div className="dwhub-convite-input-group" data-invalido={erroSenha ? 'true' : 'false'}>

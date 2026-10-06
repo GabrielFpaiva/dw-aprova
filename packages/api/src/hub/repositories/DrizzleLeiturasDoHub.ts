@@ -708,16 +708,20 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 
 	async filaDeProcessos(
 		agora: Date,
-		correspondenteId: string,
+		correspondenteId: string | undefined,
 		aba?: AbaDeFinanciamento,
 		busca?: string,
 	): Promise<FilaDeProcessosLida> {
 		const mes = mesCivil(agora)
-		// Só os processos do correspondente: contagens, indicadores e lista.
+		// Com o correspondente, só os processos dele: contagens, indicadores e lista. Sem, os de todos.
 		const dele = (processo: SQL) =>
-			sql`exists (select 1 from negociacao rn where rn.id = ${processo} and rn.correspondente_id = ${correspondenteId})`
-		const eventoDele = sql`and entidade_id in (select rp.id from processo_caixa rp join negociacao rn on rn.id = rp.negociacao_id
+			correspondenteId
+				? sql`exists (select 1 from negociacao rn where rn.id = ${processo} and rn.correspondente_id = ${correspondenteId})`
+				: sql`true`
+		const eventoDele = correspondenteId
+			? sql`and entidade_id in (select rp.id from processo_caixa rp join negociacao rn on rn.id = rp.negociacao_id
 				where rn.correspondente_id = ${correspondenteId})`
+			: sql``
 		const abas = Object.entries(ABAS_DE_FINANCIAMENTO) as [AbaDeFinanciamento, readonly string[]][]
 		const [numeros] = (
 			await db.execute<Record<string, number>>(sql`
@@ -773,7 +777,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			join empreendimento e on e.id = u.empreendimento_id
 			left join usuario cor on cor.id = n.correspondente_id
 			where p.encerrado_em is null ${filtro}
-			and n.correspondente_id = ${correspondenteId}
+			${correspondenteId ? sql`and n.correspondente_id = ${correspondenteId}` : sql``}
 			order by p.atualizado_em asc
 			limit 50
 		`)
