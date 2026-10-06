@@ -1,5 +1,5 @@
 import { mascararCpf, mesCivil } from '@hub/objects'
-import type { OrigemDoLead, TriagemDoLead } from '@lead/enums'
+import { type OrigemDoLead, type TriagemDoLead, triagemEncerrada } from '@lead/enums'
 import { Mes } from '@meta/objects'
 import { prazosVigentes } from '@regra/repositories'
 import { db } from '@shared/db/drizzle'
@@ -277,6 +277,7 @@ export async function leadsDoGerente(
 			clienteId: l.cliente_id,
 			cliente: l.cliente ?? 'Cliente sem nome',
 			cpf: l.cpf ? mascararCpf(l.cpf) : null,
+			cpfParaTriar: l.cpf && !triagemEncerrada(l.triagem) ? l.cpf : null,
 			corretor: l.corretor,
 			corretorId: l.corretor_id,
 			motivoDoBloqueio: null,

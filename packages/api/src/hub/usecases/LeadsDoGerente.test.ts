@@ -100,6 +100,37 @@ describe('hub · A02 leads do Gerente', () => {
 		expect(leads[0]?.esperandoDesdeEm).toEqual(diasAtras(3, AGORA))
 	})
 
+	/**
+	 * Alterações de 06/10: o Gerente vê o CPF inteiro para triar, só no diálogo. A lista continua com o
+	 * mascarado; o inteiro vem à parte e só enquanto a triagem está aberta, depois dela some do payload.
+	 */
+	it('traz o CPF inteiro só do lead ainda triável (sem triagem, "limpável" ou "outro")', async () => {
+		const cpf = '12331812345'
+		const triado = (triagem: string) => ({
+			extra: { triagem, triagemDescricao: 'x', triadaPor: ADMIN_ID, triadaEm: AGORA },
+		})
+		await lead('Sem triagem', 'NOVO', 6, { cpf })
+		await lead('Limpavel', 'NOVO', 5, { cpf: '98765432100', ...triado('NOME_LIMPAVEL') })
+		await lead('Outro', 'NOVO', 4, { cpf: '11144477735', ...triado('OUTRO') })
+		await lead('Limpo', 'NOVO', 3, { cpf: '52998224725', ...triado('NOME_LIMPO') })
+		await lead('Sujo', 'NOVO', 2, { cpf: '39053344705', ...triado('NOME_SUJO') })
+		await lead('Carta', 'NOVO', 1, { cpf: '16899535009', ...triado('CARTA_COM_OUTRO_CORRESPONDENTE') })
+		await criarLeadDaCaptura({ nome: 'Da captura', origem: 'INSTAGRAM' })
+
+		const { leads } = await ler()
+
+		expect(leads.map(l => [l.cliente, l.cpfParaTriar])).toEqual([
+			['Sem triagem', '12331812345'],
+			['Limpavel', '98765432100'],
+			['Outro', '11144477735'],
+			['Limpo', null],
+			['Sujo', null],
+			['Carta', null],
+			['Da captura', null],
+		])
+		expect(leads[0]?.cpf).toBe('•••.318.•••-••')
+	})
+
 	/** O Gerente vê de onde o lead veio, como o corretor na B02 (decisão do Gabriel, 30/09). */
 	it('traz a origem do "Novo lead", e o lead sem origem vem com null', async () => {
 		await lead('Com origem', 'NOVO', 2, { extra: { origem: 'INSTAGRAM' } })

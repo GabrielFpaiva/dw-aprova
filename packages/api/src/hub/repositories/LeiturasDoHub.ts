@@ -1241,6 +1241,8 @@ export interface LeadsDoGerenteLidos {
 		cliente: string
 		/** Já mascarado: "•••.318.•••-••". Nulo no lead da captura. */
 		cpf: string | null
+		/** O inteiro, só enquanto a triagem está aberta (alterações de 06/10); o diálogo de triagem o mostra. */
+		cpfParaTriar: string | null
 		/**
 		 * O responsável: o corretor dono da carteira (`cliente.corretor_id`) ou, no lead da captura, o que
 		 * aceitou o envio (`lead.responsavel_id`, task 63); null sem nenhum dos dois.

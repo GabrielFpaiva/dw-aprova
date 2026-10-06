@@ -10,3 +10,12 @@ export enum TriagemDoLead {
 	CARTA_COM_OUTRO_CORRESPONDENTE = 'CARTA_COM_OUTRO_CORRESPONDENTE',
 	OUTRO = 'OUTRO',
 }
+
+/**
+ * A triagem que fecha o assunto: o botão "Triar" some da A02 depois dela (alterações de 06/10). "Nome
+ * limpável" e "Outro" ficam abertas, para dizer depois que o nome limpou ou o que era o outro.
+ */
+export const triagemEncerrada = (triagem: TriagemDoLead | null): boolean =>
+	triagem === TriagemDoLead.NOME_LIMPO ||
+	triagem === TriagemDoLead.NOME_SUJO ||
+	triagem === TriagemDoLead.CARTA_COM_OUTRO_CORRESPONDENTE
