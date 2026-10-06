@@ -3,6 +3,10 @@
 > **Estado em 30/09 (noite): tudo aplicado.** As migrations 0046–0062 foram aplicadas em produção e o lote
 > entrou na `main` (#196, #197). O banco está em 61 migrations, igual ao `_journal.json`. O texto abaixo
 > fica como registro do procedimento e dos cuidados de cada migration.
+>
+> **06/10: a 0063 (`marcos_da_assinatura`, task 03, #206) foi aplicada em produção.** Pelo SQL Editor do
+> Supabase, numa transação, com o registro à mão em `drizzle.__drizzle_migrations` (hash sha256 do arquivo,
+> `created_at` = 1791304152673, a `when` do journal). O banco está em 62 migrations, igual ao `_journal.json`.
 
 Decisão do Gabriel (30/09): as migrations das tasks 55–74 **não** vão para produção uma a uma. As PRs
 com migration entram na branch `integracao/supertask-gerente`, e não na `main`: o Render sobe a API a
