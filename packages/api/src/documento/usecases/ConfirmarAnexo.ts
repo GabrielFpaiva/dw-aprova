@@ -66,9 +66,17 @@ export class ConfirmarAnexo extends Handler<
 
 		if (!alcancaParaAnexar(usuario, contexto) || documento.negociacaoId === null)
 			throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENCONTRADO', { id: input.id })
+		const negociacaoId = documento.negociacaoId.value
 		await verificarArquivoEnviado(this.storage, documento)
 
 		return this.withTransaction(ctx, async transaction => {
+			/**
+			 * A negociação travada antes do documento (review da #201): quem pode anexar depende de ela estar
+			 * viva, e o encerramento (`AvancarEtapa`) trava a mesma linha. Sem isso, a confirmação lia "viva",
+			 * o encerramento entrava, e o documento abria para revisão numa negociação já encerrada. A ordem
+			 * negociação → documento é a do `IniciarAnexo`; ninguém trava o documento antes da negociação.
+			 */
+			await this.negociacoes.findByIdTravada(negociacaoId, transaction)
 			const { documento: atual, contexto: contextoAtual } = await carregarNoAlcance(
 				this.documentos,
 				this.negociacoes,

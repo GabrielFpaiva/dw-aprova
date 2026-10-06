@@ -68,7 +68,8 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 			 * `carregarNoAlcance` faz para um documento já existente, feita aqui direto pela
 			 * negociação: não dá para carregar, pelo id, um documento que ainda não nasceu.
 			 */
-			const negociacao = await this.negociacoes.findById(input.negociacaoId, transaction)
+			// travada: o alcance depende de a negociação estar viva, e o encerramento trava a mesma linha
+			const negociacao = await this.negociacoes.findByIdTravada(input.negociacaoId, transaction)
 			if (!negociacao) {
 				throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENCONTRADO', {
 					negociacaoId: input.negociacaoId,
