@@ -31,7 +31,9 @@ e os testes que afirmam a home sem rolagem saem junto.
 
 De cima para baixo, com a seção do FIND usada como modelo:
 
-1. **Navbar** fixa, fundo branco. Logo, links que rolam até a seção da home, pílula "Falar conosco".
+1. **Navbar** fixa, fundo branco. Logo, links para as rotas (como hoje, com a animação de troca de
+   página), pílula "Falar conosco". O menu **não** rola até seções da home: a home chega às rotas
+   pelos "ver mais" das seções.
 2. **Hero** (*Find What Moves You*). Fundo claro. "Sua casa *começa aqui*" com 96–112px no desktop
    e 56px no celular; a primeira parte em `navy` e a continuação em `ink-mute`. Abaixo vêm o
    subtítulo e a pílula do CTA. Uma foto grande de empreendimento sobe enquanto a página rola.
@@ -45,8 +47,9 @@ De cima para baixo, com a seção do FIND usada como modelo:
    O carrossel automático sai.
 5. **Do CPF à chave** (*Real Estate, Rewired*). Título em dois tons à esquerda e passos 01/02/03 à
    direita, cada um com a frase em dois tons. Termina em "Ver como funciona →" (`/como-funciona`).
-6. **Para corretores** (*Don't Rent Your Career*). Resumo de colaboradores com foto e "Conheça →"
-   (`/colaboradores`).
+6. **Quem atende você** (*Don't Rent Your Career*). `/colaboradores` é a página dos corretores
+   (Diego e William) para o cliente, não recrutamento: a seção mostra a foto dos dois, uma frase e
+   "Conheça →" (`/colaboradores`).
 7. **Depoimentos**. Carrossel com exemplos marcados como provisórios no código.
 8. **Dúvidas**. 4 perguntas abertas e "Ver todas →" (`/duvidas`).
 9. **Faixa final** azul-marinho com o CTA do WhatsApp, e o rodapé com credenciais (Caixa, CRECI).
@@ -79,8 +82,8 @@ seções 3 e 5.
 ## Código
 
 - Um componente por seção em `packages/site/components/landing/`.
-- `app/(marketing)/page.tsx` passa a compor as seções. `Barra` é reaproveitada e restilizada (com
-  âncoras na home e rotas fora dela).
+- `app/(marketing)/page.tsx` passa a compor as seções. `Barra` é reaproveitada e restilizada para
+  fundo branco; links e transição de rota não mudam.
 - Tokens novos no `app/globals.css`, que segue como fonte única: escala de texto, gradiente do
   botão, espaçamento de seção.
 - Conteúdo de exemplo (textos de seção, depoimentos, perguntas curtas) em `lib/conteudo.ts`, com
@@ -96,8 +99,7 @@ seções 3 e 5.
   - **saem** os testes do carrossel automático e "a home cabe inteira, com a faixa, sem rolagem";
   - **ficam** "cada card abre o WhatsApp já falando daquele imóvel", "sem botão flutuante" e as
     transições entre rotas;
-  - **entram** o link do menu que rola até a seção, os links "ver mais" que levam à rota certa e
-    o hero sem movimento com `reduce`.
+  - **entram** os links "ver mais" que levam à rota certa e o hero sem movimento com `reduce`.
 - `e2e/movimento-reduzido.spec.ts` continua verde.
 - `tsc`, `lint` e os testes do site verdes antes da PR.
 
