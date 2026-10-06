@@ -13,8 +13,13 @@ export function Empreendimentos({ imoveis }: { imoveis: Imovel[] }) {
 		<section className="lp-secao lp-revela" aria-labelledby="empreendimentos-titulo">
 			<div className="lp-cabeca">
 				<DoisTons texto={titulo} id="empreendimentos-titulo" />
-				<a className="lp-mais" href={conversaNoWhatsapp(WHATSAPP, 'Olá! Quero conhecer os empreendimentos.')}>
-					{acao} →
+				<a
+					className="lp-mais"
+					href={conversaNoWhatsapp(WHATSAPP, 'Olá! Quero conhecer os empreendimentos.')}
+					target="_blank"
+					rel="noopener"
+				>
+					{acao} <span aria-hidden="true">→</span>
 				</a>
 			</div>
 			<ul className="lp-grade">

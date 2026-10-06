@@ -8,6 +8,18 @@
 /** Tiles que divergem por conteúdo legitimamente dinâmico (data, foto sem asset), nunca por estilo. */
 export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: string }[]> = {
 	/**
+	 * 2026-10-06 · landing L02.4. Só o tile inteiro dentro da foto do primeiro card (x 180–239,
+	 * y 420–479): Pen e Chromium escalam a foto de jeitos diferentes. Os tiles que pegam a borda do
+	 * card ou o fundo ficam de fora de propósito. Sai quando o scorer mascarar fotos.
+	 */
+	GLhJl: [
+		{
+			x: 180,
+			y: 420,
+			why: 'foto reamostrada: Pen e Chromium escalam a foto de jeitos diferentes; texto e layout batem',
+		},
+	],
+	/**
 	 * 2026-09-23 · G05. Divergência declarada na spec `2026-09-23-regras-operacionais-design.md`, de
 	 * produto e não de estilo: o pen desenha tudo editável, e a tela marca "fixo por enquanto" o que
 	 * nenhuma regra lê ainda. Sai quando o pen ganhar o estado "fixo" ou a regra destravar. (O
@@ -136,7 +148,22 @@ export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: st
 export const ITEM_REGION_LANE_ACCEPTED: Record<string, { why: string }> = {}
 
 /** Limiar rebaixado. Baixar EXIGE why. */
-export const ITEM_THRESHOLD_OVERRIDES: Record<string, { threshold: number; why: string }> = {}
+export const ITEM_THRESHOLD_OVERRIDES: Record<string, { threshold: number; why: string }> = {
+	/**
+	 * 2026-10-06 · landing L01.4 e L02.4. O global cai porque as fotos dos cards são reamostradas
+	 * (diferença média por pixel de 1 a 9 mesmo alinhadas ao pixel); texto e layout batem. Limiar =
+	 * global medido (0.447 e 0.6982) arredondado para baixo, menos 0.02. Sai quando o scorer
+	 * mascarar fotos.
+	 */
+	yiW3S: {
+		threshold: 0.42,
+		why: 'foto reamostrada: Pen e Chromium escalam a foto de jeitos diferentes; texto e layout batem',
+	},
+	GLhJl: {
+		threshold: 0.67,
+		why: 'foto reamostrada: Pen e Chromium escalam a foto de jeitos diferentes; texto e layout batem',
+	},
+}
 
 /** Congelamento: segue medida, mas passa. Só o dono do produto põe ou tira. */
 export const ITEM_PASS: Record<string, { why: string }> = {}

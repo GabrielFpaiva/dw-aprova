@@ -75,6 +75,7 @@
 	align-items: end;
 	justify-content: space-between;
 	gap: 16px;
+	/* 1px a menos que o pen (56): medido contra o pen (yiW3S) */
 	margin-bottom: 55px;
 }
 @media (max-width: 819px) {
@@ -87,7 +88,7 @@
 .lp-cabeca .lp-titulo {
 	max-width: 640px;
 }
-/* o pen assenta o texto 2px abaixo do que o navegador faz na mesma caixa; medido contra o alvo */
+/* o pen assenta o texto 2px abaixo do que o navegador faz na mesma caixa; medido contra o pen (yiW3S) */
 .lp-cabeca .lp-titulo,
 .lp-cabeca .lp-mais {
 	position: relative;
@@ -147,7 +148,7 @@
 	padding: 0 12px;
 	background: var(--color-surface);
 	color: var(--color-ink);
-	font-size: 13px;
+	font-size: var(--text-legenda);
 	line-height: 1;
 	box-shadow: none;
 }
@@ -194,7 +195,8 @@
 	display: none;
 }
 .lp-card .parcela {
-	gap: 2px;
+	/* o pen tem 2px e legenda de 13px; com o piso de 14px a caixa cresce 1px, e o gap devolve */
+	gap: 1px;
 }
 .lp-card .parcela b {
 	font-size: 22px;
@@ -209,7 +211,7 @@
 }
 .lp-card .parcela-nota {
 	margin-top: 0;
-	font-size: 13px;
+	font-size: var(--text-legenda);
 	color: var(--color-ink-soft);
 }
 .lp-card .imovel-acao {
