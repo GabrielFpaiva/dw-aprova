@@ -30,7 +30,7 @@
 
 1. **Vitrine vazia ou sem parcela** (`buscarImoveis()` devolve itens com `parcela: null`, ou a API cai): a grade mostra o card sem valor, nunca R$ 0, e a seção não some. Teste na Task 5.
 2. **Celular de 360px**: o título de 56px em dois tons não pode causar rolagem lateral. Teste e2e na Task 9.
-3. **Movimento reduzido**: a foto do hero fica parada e as seções aparecem já visíveis, sem depender de JS. Teste e2e na Task 9.
+3. **Movimento reduzido**: o hero não prende a rolagem (altura de uma tela), a marca DW não aparece e as seções já estão visíveis. Teste e2e na Task 9.
 4. **Nome de empreendimento longo** quebra em duas linhas sem empurrar a parcela para fora do card. Story com nome longo na Task 5.
 5. **Teclado**: todo "ver mais" e todo card alcançáveis por Tab, com foco visível no fundo branco (o outline lima some no branco). Teste e2e na Task 9 e token de foco na Task 2.
 
@@ -111,6 +111,22 @@ Preencher a tabela "Ids do Pen" no fim deste plano com o id de cada frame de se�
 git add design/dw-hub.pen design/telas docs/superpowers/plans/2026-10-06-landing-find.md
 git commit -m "design: FIND-style home in the pen (desktop and mobile)"
 ```
+
+---
+
+### Task 1b: Hero no céu, no Pen
+
+**Files:**
+- Create: `packages/site/public/hero/ceu.jpg` (céu com nuvens, azul e pêssego, gerado por IA, 2560×1600 ou maior, sem prédio nem pessoa)
+- Create: `packages/site/public/hero/nuvens-frente.png` (faixa de nuvens com fundo transparente, para passar na frente do prédio)
+- Create: `packages/site/public/hero/predio.png` (foto REAL de empreendimento de `public/empreendimentos/`, recortada sem fundo; nenhuma marca legível)
+- Modify: `design/dw-hub.pen` (frames `L01.2 Hero` e `L02.2 Hero` refeitos; frame novo `L01.2b Hero · fim` com a marca DW)
+- Modify: `design/dw-hub.pen` (`L01.3`/`L02.3`: foto `capa-pergolado-e-fachada.jpg`; card do Parque Valentina sem "Porto Resort" legível)
+
+- [ ] **Step 1:** gerar `ceu.jpg` e `nuvens-frente.png` (skill `nano-banana-2:generate-image`; remover fundo das nuvens com a ferramenta de remoção de fundo disponível).
+- [ ] **Step 2:** recortar o prédio de uma foto real (preferir `capa-pergolado-e-fachada.jpg` ou `capa-playground-e-fachada.jpg`); conferir que nenhuma marca ficou legível.
+- [ ] **Step 3:** refazer `L01.2`/`L02.2`: céu de fundo, título em dois tons, subtítulo, pílula, prédio 38% abaixo da base saindo das nuvens, nuvens na frente. Desenhar `L01.2b` com "DW" vazado mostrando o prédio e "Imóveis JP" embaixo.
+- [ ] **Step 4:** trocar as fotos com "Porto Resort" (Por que a DW, card Parque Valentina). Salvar, exportar, **GATE: Gabriel aprova**.
 
 ---
 
@@ -715,98 +731,198 @@ git commit -m "feat(site): property grid section for the new home"
 
 ---
 
-### Task 6: Hero e Por que a DW
+### Task 6: Hero (céu, prédio e logo) e Por que a DW
 
 **Files:**
+- Create: `packages/site/public/hero/ceu.jpg`, `packages/site/public/hero/nuvens-frente.png`, `packages/site/public/hero/predio.png` (vêm da Task 1b, já no Pen)
 - Create: `packages/site/components/landing/Hero.tsx`, `packages/site/components/landing/PorQue.tsx`
-- Modify: `packages/site/styles/landing.css`, `packages/site/components/landing/Home.stories.tsx`
+- Modify: `packages/site/lib/home.ts` (`hero.ceu`, `hero.nuvens`, `hero.predio`, `hero.marca`; `porQue.foto` no lugar de `porQue.midia`), `packages/site/lib/home.test.ts`
+- Modify: `packages/site/styles/landing.css`, `Home.stories.tsx`
 
 **Interfaces:**
-- Consumes: `HOME.hero`, `HOME.porQue`, `DoisTons`, `WHATSAPP`, `IconeZap`.
-- Produces: `Hero()` (`<section aria-labelledby="hero-titulo">`, `<h1 id="hero-titulo">`), `PorQue()`.
+- Consumes: `HOME.hero`, `HOME.porQue`, `DoisTons`, `WHATSAPP`, `IconeZap`, `useMovimento` (`lib/useMovimento.ts`), `motion/react` (já é dependência).
+- Produces: `Hero()` (`'use client'`, `<section aria-labelledby="hero-titulo">`, `<h1 id="hero-titulo">`), `PorQue()`.
 
-- [ ] **Step 1: Hero**
+O hero copia o comportamento do FIND (spec, seção 2): o palco fica preso por 3 alturas de tela; nesse trajeto o texto some, o prédio sobe e cresce saindo das nuvens, e no fim aparece "DW" vazado com o prédio por dentro e "Imóveis JP" embaixo. Com movimento reduzido nada fica preso e só o estado inicial aparece.
+
+- [ ] **Step 1: Conteúdo**
+
+Em `lib/home.ts`, trocar `hero` e `porQue` por:
+
+```ts
+	hero: {
+		titulo: { forte: 'Sua casa', suave: 'começa aqui' },
+		subtitulo:
+			'Apartamentos do Minha Casa Minha Vida em João Pessoa, com um corretor do seu lado do primeiro contato até a chave.',
+		acao: 'Falar com um corretor',
+		// céu e nuvens gerados por IA (não mostram nada que exista); o prédio é foto real recortada
+		ceu: '/hero/ceu.jpg',
+		nuvens: '/hero/nuvens-frente.png',
+		predio: '/hero/predio.png',
+		marca: { letras: 'DW', linha: 'Imóveis JP' },
+	},
+	porQue: {
+		rotulo: 'Por que a DW',
+		texto: {
+			forte: 'Você escolhe a casa.',
+			suave: 'A gente acompanha o caminho até a chave, com a papelada da Caixa montada aqui mesmo.',
+		},
+		// o poster do vídeo da antiga dobra mostra "Porto Resort" legível; o site não nomeia construtora
+		foto: '/empreendimentos/capa-pergolado-e-fachada.jpg',
+	},
+```
+
+Tirar de `lib/home.ts` os imports que ficarem sem uso (`VIDEO`, `IMAGENS_CAPA`). Acrescentar em `home.test.ts`:
+
+```ts
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+
+it('as imagens do hero e do por que existem em public/', () => {
+	for (const caminho of [HOME.hero.ceu, HOME.hero.nuvens, HOME.hero.predio, HOME.porQue.foto]) {
+		expect(existsSync(join(import.meta.dir, '..', 'public', caminho))).toBe(true)
+	}
+})
+```
+
+Run: `cd packages/site && bun test lib/home.test.ts` → Expected: pass (as imagens já estão em `public/hero/` desde a Task 1b).
+
+- [ ] **Step 2: Hero**
 
 ```tsx
-import Image from 'next/image'
+'use client'
+
+import { motion, useScroll, useTransform } from 'motion/react'
+import { useRef } from 'react'
 import { IconeZap } from '@/components/hero/icones'
 import { WHATSAPP } from '@/lib/conteudo'
 import { HOME } from '@/lib/home'
+import { useMovimento } from '@/lib/useMovimento'
 import { DoisTons } from './DoisTons'
 
 /**
- * Abertura clara, como a do FIND: o título manda e a foto sobe por baixo dele enquanto a página
- * rola. O movimento é só CSS (`animation-timeline: scroll()`), e sem suporte ou com movimento
- * reduzido a foto fica parada no lugar final.
+ * Abertura no céu, como a do FIND: o palco fica preso enquanto a página rola, o prédio sobe e
+ * cresce saindo das nuvens, o texto some, e no fim o prédio aparece por dentro das letras "DW".
+ *
+ * O `h1` continua no DOM o tempo todo; a marca do fim é enfeite (`aria-hidden`). Com movimento
+ * reduzido a seção tem a altura da tela, nada fica preso e só o estado inicial aparece.
  */
 export function Hero() {
-	const { titulo, subtitulo, acao, foto } = HOME.hero
+	const { titulo, subtitulo, acao, ceu, nuvens, predio, marca } = HOME.hero
+	const movimento = useMovimento()
+	const trilho = useRef<HTMLElement>(null)
+	const { scrollYProgress: p } = useScroll({ target: trilho, offset: ['start start', 'end end'] })
+
+	const textoOpacidade = useTransform(p, [0, 0.25], [1, 0])
+	const textoY = useTransform(p, [0, 0.25], ['0%', '-30%'])
+	const predioY = useTransform(p, [0, 0.6], ['38%', '-6%'])
+	const predioEscala = useTransform(p, [0, 0.6], [1, 1.25])
+	const predioOpacidade = useTransform(p, [0.6, 0.8], [1, 0])
+	const nuvensY = useTransform(p, [0, 1], ['0%', '-25%'])
+	const marcaOpacidade = useTransform(p, [0.6, 0.85], [0, 1])
+
 	return (
-		<section className="lp-hero" aria-labelledby="hero-titulo">
-			<div className="lp-hero-texto">
-				<DoisTons texto={titulo} como="h1" className="lp-display" id="hero-titulo" />
-				<p className="lp-hero-sub">{subtitulo}</p>
-				<a className="btn btn-cta btn-pill" href={WHATSAPP}>
-					<IconeZap tamanho={20} />
-					{acao}
-				</a>
-			</div>
-			<div className="lp-hero-foto">
-				<Image src={foto} alt="" fill priority sizes="(min-width: 820px) 1120px, 100vw" />
+		<section ref={trilho} className="lp-hero" data-movimento={movimento ? 'sim' : 'nao'} aria-labelledby="hero-titulo">
+			<div className="lp-hero-palco">
+				{/* biome-ignore lint/performance/noImgElement: camada de fundo do palco, sem layout próprio */}
+				<img className="lp-hero-ceu" src={ceu} alt="" />
+
+				<motion.div className="lp-hero-texto" style={movimento ? { opacity: textoOpacidade, y: textoY } : undefined}>
+					<DoisTons texto={titulo} como="h1" className="lp-display" id="hero-titulo" />
+					<p className="lp-hero-sub">{subtitulo}</p>
+					<a className="btn btn-cta btn-pill" href={WHATSAPP}>
+						<IconeZap tamanho={20} />
+						{acao}
+					</a>
+				</motion.div>
+
+				<motion.img
+					className="lp-hero-predio"
+					src={predio}
+					alt=""
+					style={movimento ? { y: predioY, scale: predioEscala, opacity: predioOpacidade } : undefined}
+				/>
+
+				{movimento && (
+					<motion.div className="lp-hero-marca" aria-hidden="true" style={{ opacity: marcaOpacidade }}>
+						<p className="lp-hero-letras" style={{ backgroundImage: `url(${predio})` }}>
+							{marca.letras}
+						</p>
+						<p className="lp-hero-linha">{marca.linha}</p>
+					</motion.div>
+				)}
+
+				<motion.img
+					className="lp-hero-nuvens"
+					src={nuvens}
+					alt=""
+					style={movimento ? { y: nuvensY } : undefined}
+				/>
 			</div>
 		</section>
 	)
 }
 ```
 
-- [ ] **Step 2: Por que a DW**
+Se o Biome não aceitar o `biome-ignore` acima (regra com outro nome), conferir o nome com `bun x biome lint packages/site/components/landing/Hero.tsx` e ajustar. Não trocar por `next/image`: o `motion.img` precisa do `<img>` nativo, e as três camadas são decorativas.
+
+- [ ] **Step 3: Por que a DW**
 
 ```tsx
+import Image from 'next/image'
 import { HOME } from '@/lib/home'
 import { DoisTons } from './DoisTons'
 
-/**
- * O vídeo da antiga dobra mudou de lugar: aqui ele é ilustração, não fundo de texto. Toca mudo,
- * em laço, e o `preload="none"` + poster deixa a foto como custo zero em quem não chega até aqui.
- */
 export function PorQue() {
-	const { rotulo, texto, midia } = HOME.porQue
+	const { rotulo, texto, foto } = HOME.porQue
 	return (
 		<section className="lp-secao lp-porque lp-revela" aria-label={rotulo}>
 			<p className="lp-rotulo">{rotulo}</p>
 			<DoisTons texto={texto} como="p" className="lp-dois-tons" />
-			<video
-				className="lp-midia"
-				muted
-				loop
-				playsInline
-				autoPlay
-				preload="none"
-				poster={midia.video.poster}
-				aria-hidden="true"
-			>
-				<source src={midia.video.arquivo.webm} type="video/webm" />
-				<source src={midia.video.arquivo.mp4} type="video/mp4" />
-			</video>
+			<div className="lp-midia">
+				<Image src={foto} alt="" fill sizes="(min-width: 820px) 1120px, 100vw" />
+			</div>
 		</section>
 	)
 }
 ```
 
-- [ ] **Step 3: CSS**
+- [ ] **Step 4: CSS**
 
 ```css
+/* trilho de 3 telas; o palco fica preso nele */
 .lp-hero {
-	padding-top: calc(var(--altura-barra) + 96px);
-	text-align: center;
+	position: relative;
+	height: 300dvh;
+}
+.lp-hero[data-movimento="nao"] {
+	height: 100dvh;
+}
+.lp-hero-palco {
+	position: sticky;
+	top: 0;
+	height: 100dvh;
 	overflow: clip;
+	isolation: isolate;
+}
+.lp-hero-ceu {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	z-index: -1;
 }
 .lp-hero-texto {
+	position: relative;
+	z-index: 2;
+	padding-top: calc(var(--altura-barra) + 72px);
 	width: calc(100% - 32px);
 	margin-inline: auto;
 	display: grid;
 	justify-items: center;
-	gap: 1.5rem;
+	gap: 1.25rem;
+	text-align: center;
 }
 .lp-display {
 	font-size: var(--text-display-celular);
@@ -824,30 +940,53 @@ export function PorQue() {
 	font-size: 20px;
 	color: var(--color-ink-soft);
 }
-.lp-hero-foto {
-	position: relative;
-	width: min(100% - 32px, 1120px);
-	aspect-ratio: 2 / 1;
-	margin: 4rem auto 0;
-	border-radius: 24px;
-	overflow: hidden;
+.lp-hero-predio {
+	position: absolute;
+	left: 50%;
+	bottom: 0;
+	width: min(92vw, 900px);
+	translate: -50% 38%;
+	z-index: 1;
+	transform-origin: 50% 100%;
 }
-.lp-hero-foto img {
-	object-fit: cover;
+/* o `y` do motion soma ao `translate` do CSS; com movimento ligado, o ponto de partida vem só dele */
+.lp-hero[data-movimento="sim"] .lp-hero-predio {
+	translate: -50% 0;
 }
-@supports (animation-timeline: scroll()) {
-	@media (prefers-reduced-motion: no-preference) {
-		.lp-hero-foto {
-			animation: lp-sobe linear both;
-			animation-timeline: scroll(root);
-			animation-range: 0 60vh;
-		}
-	}
+.lp-hero-nuvens {
+	position: absolute;
+	inset: auto 0 -2%;
+	width: 100%;
+	z-index: 3;
+	pointer-events: none;
 }
-@keyframes lp-sobe {
-	from {
-		translate: 0 25%;
-		scale: 0.92;
+.lp-hero-marca {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	display: grid;
+	place-content: center;
+	text-align: center;
+}
+.lp-hero-letras {
+	font-size: clamp(160px, 30vw, 420px);
+	font-weight: 800;
+	line-height: 0.9;
+	letter-spacing: -0.04em;
+	background-size: cover;
+	background-position: center 30%;
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+}
+.lp-hero-linha {
+	font-size: var(--text-titulo-secao-celular);
+	font-weight: 800;
+	color: var(--color-navy);
+}
+@media (min-width: 820px) {
+	.lp-hero-linha {
+		font-size: var(--text-titulo-secao);
 	}
 }
 
@@ -880,36 +1019,33 @@ export function PorQue() {
 	}
 }
 .lp-midia {
+	position: relative;
 	width: 100%;
 	aspect-ratio: 2 / 1;
-	object-fit: cover;
 	border-radius: 24px;
+	overflow: hidden;
 }
-```
-
-A régua fotografa no scroll 0, quando a foto do hero está no estado `from` da animação. O desenho do Pen tem que ser o do scroll 0 (foto 25% mais baixa e em 92%), ou a story liga `?motion=0`. Escolher a segunda: o Pen mostra a foto no lugar final, e a story força sem movimento acrescentando a classe que desliga a animação. Acrescentar em `landing.css`:
-
-```css
-[data-movimento="nao"] .lp-hero-foto,
+.lp-midia img {
+	object-fit: cover;
+}
 [data-movimento="nao"] .lp-revela {
 	animation: none;
 }
 ```
 
-(O `preview.tsx` já põe `data-movimento="nao"` em toda story da régua.)
+A posição inicial do prédio (`38%` abaixo da base) tem que bater com o frame `L01.2` do Pen. Se o Pen mostrar outra fração, trocar o `38%` nos dois lugares (CSS e `predioY`).
 
-- [ ] **Step 4: Stories e régua**
+- [ ] **Step 5: Stories e régua**
 
-Em `Home.stories.tsx`, acrescentar `SecaoHero`, `SecaoHeroCelular`, `SecaoPorQue`, `SecaoPorQueCelular`, no mesmo formato da Task 5, com os ids `L01.2`, `L02.2`, `L01.3`, `L02.3`.
+Em `Home.stories.tsx`, acrescentar `SecaoHero`, `SecaoHeroCelular`, `SecaoPorQue`, `SecaoPorQueCelular` com os ids `L01.2`, `L02.2`, `L01.3`, `L02.3`. A régua fotografa sem movimento (`data-movimento="nao"` do preview e `?motion=0` não se aplicam ao hook): para a story do hero ficar no estado inicial e com a altura de uma tela, renderizar com `parameters: { fidelity: {...} }` e confirmar no PNG da régua que o hero saiu com 1 tela de altura; se o `useMovimento` vier `true` no Storybook, passar o `?motion=0` pela URL da story (`parameters.fidelity.query`, se o `run.ts` aceitar; senão anotar a divergência na PR).
 
-Run: `bun fidelity --pen <id>` para os quatro.
-Expected: código 0.
+Run: `bun fidelity --pen <id>` para os quatro. Expected: código 0.
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
-git add packages/site/components/landing packages/site/styles/landing.css
-git commit -m "feat(site): light hero and why-DW section"
+git add packages/site/public/hero packages/site/components/landing packages/site/lib/home.ts packages/site/lib/home.test.ts packages/site/styles/landing.css
+git commit -m "feat(site): sky hero with the rising building and the DW mask, and why-DW section"
 ```
 
 ---
@@ -1350,13 +1486,26 @@ test.describe('home', () => {
 
 	test.describe('com movimento reduzido', () => {
 		test.use({ reducedMotion: 'reduce' })
-		test('a foto do hero e as seções já estão no lugar, sem animação', async ({ page }) => {
+		test('o hero não prende a rolagem e as seções já estão no lugar', async ({ page }) => {
 			await page.goto('/')
-			const animacoes = await page.evaluate(() =>
-				[...document.querySelectorAll('.lp-hero-foto, .lp-revela')].map(el => getComputedStyle(el).animationName),
-			)
-			expect(animacoes.every(nome => nome === 'none')).toBe(true)
+			const medida = await page.evaluate(() => ({
+				alturaHero: (document.querySelector('.lp-hero') as HTMLElement).offsetHeight,
+				tela: window.innerHeight,
+				marca: document.querySelectorAll('.lp-hero-marca').length,
+				animacoes: [...document.querySelectorAll('.lp-revela')].map(el => getComputedStyle(el).animationName),
+			}))
+			expect(medida.alturaHero).toBe(medida.tela)
+			expect(medida.marca).toBe(0)
+			expect(medida.animacoes.every(nome => nome === 'none')).toBe(true)
 		})
+	})
+
+	test('com movimento, o hero prende por três telas e mostra a marca DW no fim', async ({ page }) => {
+		await page.goto('/?motion=1')
+		const tela = await page.evaluate(() => window.innerHeight)
+		await expect.poll(() => page.evaluate(() => (document.querySelector('.lp-hero') as HTMLElement).offsetHeight)).toBe(tela * 3)
+		await page.evaluate(t => window.scrollTo(0, t * 1.9), tela)
+		await expect.poll(() => page.locator('.lp-hero-marca').evaluate(el => Number(getComputedStyle(el).opacity))).toBeGreaterThan(0.9)
 	})
 
 	test('dá para chegar a cada "ver mais" pelo teclado', async ({ page }) => {

@@ -34,13 +34,20 @@ De cima para baixo, com a seção do FIND usada como modelo:
 1. **Navbar** fixa, fundo branco. Logo, links para as rotas (como hoje, com a animação de troca de
    página), pílula "Falar conosco". O menu **não** rola até seções da home: a home chega às rotas
    pelos "ver mais" das seções.
-2. **Hero** (*Find What Moves You*). Fundo claro. "Sua casa *começa aqui*" com 96–112px no desktop
-   e 56px no celular; a primeira parte em `navy` e a continuação em `ink-mute`. Abaixo vêm o
-   subtítulo e a pílula do CTA. Uma foto grande de empreendimento sobe enquanto a página rola.
-   O hero escuro atual sai.
+2. **Hero** (*Find What Moves You*), igual ao do FIND em comportamento:
+   - abre num **céu com nuvens** (azul e pêssego, gerado por IA) com "Sua casa *começa aqui*" em
+     dois tons, subtítulo e pílula do CTA; um **prédio real recortado** (foto de empreendimento sem
+     fundo) aparece da metade para cima, saindo das nuvens;
+   - ao rolar, o hero **fica preso** (sticky): o prédio sobe e cresce, nuvens passam na frente,
+     título e subtítulo somem;
+   - no fim, o prédio vira o logo: as letras **"DW"** vazadas com o prédio por dentro (máscara de
+     texto) e "Imóveis JP" embaixo; aí a página solta e segue para a seção 3;
+   - com movimento reduzido, nada fica preso: mostra o estado inicial, sem animação;
+   - o prédio é sempre foto real (gerar prédio por IA seria anunciar imóvel que não existe), e
+     nenhuma marca de construtora pode ficar legível.
 3. **Por que a DW** (*Why FIND*). Rótulo pequeno à esquerda e, à direita, um parágrafo em dois tons
-   com 28–32px ("Você escolhe a casa. *A gente acompanha o caminho até a chave.*"). Depois, mídia
-   larga (o vídeo atual da capa, com a imagem como alternativa).
+   com 28–32px ("Você escolhe a casa. *A gente acompanha o caminho até a chave.*"). Depois, foto
+   larga (`capa-pergolado-e-fachada.jpg`; o poster do vídeo mostra "Porto Resort" legível).
 4. **Empreendimentos** (*Homes in Williamsburg*). Grade de cards brancos com foto, parcela,
    quartos, bairro e selos. Uma grade só, sem separar por bairro (são 3 empreendimentos). Cada card
    abre o WhatsApp sobre aquele imóvel, como hoje. Os dados continuam vindo de `buscarImoveis()`.
