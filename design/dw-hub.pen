@@ -115446,7 +115446,8 @@
               "width": 1120,
               "height": 560
             }
-          ]
+          ],
+          "fill": "#ffffff"
         },
         {
           "type": "frame",
@@ -116157,7 +116158,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "fill": "#ffffff"
         },
         {
           "type": "frame",
@@ -116509,7 +116511,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "fill": "#ffffff"
         },
         {
           "type": "frame",
@@ -116675,7 +116678,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "fill": "#ffffff"
         },
         {
           "type": "frame",
@@ -116912,7 +116916,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "fill": "#ffffff"
         },
         {
           "type": "frame",
@@ -117648,7 +117653,8 @@
               "width": "fill_container",
               "height": 268
             }
-          ]
+          ],
+          "fill": "#ffffff"
         },
         {
           "type": "frame",
@@ -118351,7 +118357,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "fill": "#ffffff"
         },
         {
           "type": "frame",
@@ -118673,7 +118680,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "fill": "#ffffff"
         },
         {
           "type": "frame",
@@ -118787,7 +118795,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "fill": "#ffffff"
         },
         {
           "type": "frame",
@@ -119015,7 +119024,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "fill": "#ffffff"
         },
         {
           "type": "frame",

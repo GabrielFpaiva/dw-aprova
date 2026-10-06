@@ -150,63 +150,7 @@ export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: st
 export const ITEM_REGION_LANE_ACCEPTED: Record<string, { why: string }> = {}
 
 /** Limiar rebaixado. Baixar EXIGE why. */
-export const ITEM_THRESHOLD_OVERRIDES: Record<string, { threshold: number; why: string }> = {
-	/**
-	 * 2026-10-06 · landing L01.4 e L02.4. O global cai porque as fotos dos cards são reamostradas
-	 * (diferença média por pixel de 1 a 9 mesmo alinhadas ao pixel); texto e layout batem. Limiar =
-	 * global medido (0.4341 e 0.7187) arredondado para baixo, menos 0.02. Sai quando o scorer
-	 * mascarar fotos.
-	 */
-	yiW3S: {
-		threshold: 0.41,
-		why: 'foto reamostrada: Pen e Chromium escalam a foto de jeitos diferentes; texto e layout batem',
-	},
-	GLhJl: {
-		threshold: 0.69,
-		why: 'foto reamostrada: Pen e Chromium escalam a foto de jeitos diferentes; texto e layout batem',
-	},
-	/**
-	 * 2026-10-06 · landing L01.3 e L02.3. Mesma foto reamostrada; e o quadro do pen não tem fill, então
-	 * o fundo do alvo sai transparente e a pista global (que não mascara o alpha, ao contrário dos
-	 * tiles) conta todo o branco da página como diferença. Tiles ✗0. Limiar = global medido (0.4699 e
-	 * 0.4920) arredondado para baixo, menos 0.02.
-	 */
-	QQp3M: {
-		threshold: 0.44,
-		why: 'foto reamostrada e fundo transparente no alvo (quadro sem fill); texto e layout batem, tiles ✗0',
-	},
-	c0FL4o: {
-		threshold: 0.47,
-		why: 'foto reamostrada e fundo transparente no alvo (quadro sem fill); texto e layout batem, tiles ✗0',
-	},
-	/**
-	 * 2026-10-06 · landing L01.5 e L02.5 (Passos). Só texto e traços, sem foto: o quadro do pen não tem
-	 * fill, então o fundo do alvo sai transparente e a pista global (que não mascara o alpha, ao
-	 * contrário dos tiles) conta todo o branco da página como diferença. Tiles ✗0. Limiar = global
-	 * medido (0.0464 e 0.1243) arredondado para baixo, menos 0.02.
-	 */
-	uR3r7: {
-		threshold: 0.02,
-		why: 'quadro do pen sem fill: fundo transparente no alvo conta como diferença na pista global; texto e layout batem, tiles ✗0',
-	},
-	GsJ51: {
-		threshold: 0.1,
-		why: 'quadro do pen sem fill: fundo transparente no alvo conta como diferença na pista global; texto e layout batem, tiles ✗0',
-	},
-	/**
-	 * 2026-10-06 · landing L01.6 e L02.6 (Quem atende). Foto grande reamostrada e quadro do pen sem fill
-	 * (alvo transparente). Tiles ✗0. Limiar = global medido (0.4233 e 0.4551) arredondado para baixo,
-	 * menos 0.02.
-	 */
-	BZ4zD: {
-		threshold: 0.4,
-		why: 'foto reamostrada e fundo transparente no alvo (quadro sem fill); texto e layout batem, tiles ✗0',
-	},
-	uIs42: {
-		threshold: 0.43,
-		why: 'foto reamostrada e fundo transparente no alvo (quadro sem fill); texto e layout batem, tiles ✗0',
-	},
-}
+export const ITEM_THRESHOLD_OVERRIDES: Record<string, { threshold: number; why: string }> = {}
 
 /** Congelamento: segue medida, mas passa. Só o dono do produto põe ou tira. */
 export const ITEM_PASS: Record<string, { why: string }> = {}
