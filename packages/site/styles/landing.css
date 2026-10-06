@@ -1,0 +1,63 @@
+/* Home no ritmo do FIND (spec 2026-10-06). Medidas do pen, página Landing. */
+
+.lp {
+	background: var(--color-surface);
+}
+.lp-secao {
+	width: min(100% - 2 * var(--spacing-margem-larga), 1120px);
+	margin-inline: auto;
+	padding-block: calc(var(--spacing-secao) / 2);
+}
+@media (max-width: 819px) {
+	.lp-secao {
+		width: calc(100% - 32px);
+		padding-block: calc(var(--spacing-secao-celular) / 2);
+	}
+}
+.lp-titulo {
+	font-size: var(--text-titulo-secao-celular);
+	font-weight: 800;
+	line-height: 1.05;
+	letter-spacing: -0.03em;
+}
+@media (min-width: 820px) {
+	.lp-titulo {
+		font-size: var(--text-titulo-secao);
+	}
+}
+.lp-forte {
+	color: var(--color-navy);
+}
+.lp-suave {
+	color: var(--color-ink-mute);
+}
+.lp-mais {
+	font-weight: 700;
+	color: var(--color-navy);
+	text-decoration: underline;
+	text-underline-offset: 0.25em;
+	text-decoration-color: var(--color-lime);
+}
+
+/* sobre fundo navy o verde do foco some; aqui volta o lima */
+.story-final :focus-visible,
+.lp-fecho :focus-visible {
+	outline-color: var(--color-lime);
+}
+
+/* aparece ao entrar na tela; sem suporte ou com movimento reduzido, já está lá */
+@supports (animation-timeline: view()) {
+	@media (prefers-reduced-motion: no-preference) {
+		.lp-revela {
+			animation: lp-surge linear both;
+			animation-timeline: view();
+			animation-range: entry 0% entry 40%;
+		}
+	}
+}
+@keyframes lp-surge {
+	from {
+		opacity: 0;
+		translate: 0 2rem;
+	}
+}

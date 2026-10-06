@@ -12,7 +12,7 @@ import './globals.css'
  */
 const nunito = Nunito_Sans({
 	subsets: ['latin'],
-	weight: ['400', '600', '700'],
+	weight: ['400', '600', '700', '800'],
 	display: 'swap',
 	variable: '--fonte',
 })

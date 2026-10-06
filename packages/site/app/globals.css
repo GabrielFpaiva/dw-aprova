@@ -5,6 +5,7 @@
 @import "../styles/duvidas.css";
 @import "../styles/colaboradores.css";
 @import "../styles/captura.css";
+@import "../styles/landing.css";
 
 /* ============================================================
    Tokens do untitled.pen (paleta warm). Batem com o handoff.
@@ -27,6 +28,19 @@
 	--color-warn-soft: #fff3df;
 	--color-warn-text: #7a5510;
 	--color-lime: #97d700;
+	--color-foco: #157a45;
+
+	/* escala da landing (pen, página Landing) */
+	--text-display: 112px;
+	--text-display-celular: 56px;
+	--text-titulo-secao: 56px;
+	--text-titulo-secao-celular: 36px;
+	--text-dois-tons: 32px;
+	--text-dois-tons-celular: 24px;
+	--text-passo: 28px;
+	--spacing-secao: 160px;
+	--spacing-secao-celular: 96px;
+	--spacing-margem-larga: 160px;
 
 	/* escala do handoff: 32 / 30 / 17 / 15 / 14. Nada abaixo de 14px. */
 	--text-legenda: 14px;
@@ -38,6 +52,9 @@
 
 :root {
 	--grad: linear-gradient(120deg, #97d700 0%, #2e9d45 100%);
+	/* botão com texto branco: o lima do --grad dava 1,7:1. Verde→verde-escuro fica entre 3,4 e 5,4:1,
+	   e com 18px em negrito é texto grande. */
+	--grad-botao: linear-gradient(120deg, #1e9e5a 0%, #157a45 100%);
 	/* teto de brilho da midia: garante 4.5:1 seja qual for o frame do video */
 	--teto: brightness(0.78) saturate(0.96);
 	--troca: 0.9s cubic-bezier(0.22, 0.68, 0.28, 1);
@@ -78,7 +95,7 @@
 		text-wrap: balance;
 	}
 	:focus-visible {
-		outline: 3px solid var(--color-lime);
+		outline: 3px solid var(--color-foco);
 		outline-offset: 3px;
 	}
 }
@@ -284,9 +301,10 @@
 		cursor: pointer;
 	}
 	.btn-cta {
-		background: var(--grad);
+		background: var(--grad-botao);
 		color: #fff;
-		box-shadow: 0 8px 22px -8px rgb(46 157 69 / 0.65);
+		font-size: 18px;
+		box-shadow: 0 8px 22px -8px rgb(21 122 69 / 0.55);
 	}
 	.btn-pill {
 		/* 48px e o piso do handoff; o pill estava em 44 e era o unico alvo abaixo dele */
