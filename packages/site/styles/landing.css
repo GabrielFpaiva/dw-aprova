@@ -257,153 +257,140 @@
 }
 
 /*
- * Hero no céu (L01.2/L02.2), com a abertura do FIND: trilho de 3 telas e o palco preso nele.
- * Com movimento reduzido o trilho tem uma tela e só o estado inicial aparece.
- * Ordem das camadas como no pen: céu, prédio, (marca do fim), nuvens, texto.
+ * Hero (protótipo de movimento, 07/10): foto real de ponta a ponta sob um véu navy, título branco
+ * embaixo, à esquerda, alinhado com o logo da barra. Uma tela de altura e nada preso: ao rolar, a
+ * foto vira cartão por baixo de "Por que a DW" (`useCapaAoRolar`). A abertura na carga é do
+ * `styles/movimento.css` (`.mv-abre`, `.mv-abre-zoom`, `.mv-sobe-carga`).
+ *
+ * O fundo é o navy fundo: é dele que a foto abre, e é ele que aparece em volta do cartão.
  */
 .lp-hero {
 	position: relative;
-	height: 300dvh;
+	height: 100svh;
+	min-height: 600px;
+	background: var(--color-navy-deep);
+	color: #fff;
 }
-.lp-hero[data-movimento="nao"] {
-	height: 100dvh;
-}
-.lp-hero-palco {
-	position: sticky;
-	top: 0;
-	height: 100dvh;
-	overflow: clip;
-	isolation: isolate;
-}
-.lp-hero-ceu {
+.lp-hero-palco,
+.lp-hero-moldura,
+.lp-hero-abre,
+.lp-hero-foto,
+.lp-hero-veu {
 	position: absolute;
 	inset: 0;
-	width: 100%;
-	height: 100%;
+}
+.lp-hero-moldura {
+	overflow: clip;
+}
+.lp-hero-img {
 	object-fit: cover;
-	z-index: -1;
+	/* a piscina e os blocos; o céu branco fica quase todo de fora */
+	object-position: 50% 62%;
+}
+/*
+ * Véu: fecha em cima (a barra branca passa sobre o céu claro da foto) e mais ainda embaixo, onde
+ * mora o texto. `e2e/landing.spec.ts`, "contraste sobre o véu": branco 4,5:1 e o segundo tom
+ * (branco a 75%) 3:1, no pixel mais claro atrás de cada linha.
+ */
+.lp-hero-veu {
+	background:
+		linear-gradient(
+			180deg,
+			rgb(11 27 51 / 0.62) 0%,
+			rgb(11 27 51 / 0.2) 26%,
+			rgb(11 27 51 / 0.45) 48%,
+			rgb(11 27 51 / 0.9) 100%
+		),
+		linear-gradient(90deg, rgb(11 27 51 / 0.35), transparent 70%);
 }
 .lp-hero-texto {
-	position: relative;
-	z-index: 4;
-	/* o pen põe o bloco 112px abaixo do topo do hero (104 no celular), com a barra por cima */
-	padding-top: 112px;
-	width: calc(100% - 32px);
+	position: absolute;
+	inset: auto 0 0;
+	width: min(100% - 32px, 1120px);
 	margin-inline: auto;
+	padding-bottom: clamp(40px, 9svh, 96px);
 	display: grid;
-	justify-items: center;
-	gap: 32px;
-	text-align: center;
+	gap: clamp(24px, 4svh, 40px);
 }
 .lp-display {
+	margin: 0;
 	font-size: var(--text-display-celular);
 	font-weight: 800;
 	line-height: 1;
 	letter-spacing: -0.03em;
+	color: #fff;
 }
 .lp-display .lp-forte,
 .lp-display .lp-suave {
 	display: block;
 }
-/* o céu é claro: no hero o tom suave sobe para ink-soft (3:1, texto grande) e o subtítulo para ink
-   (4,5:1); nas seções brancas o suave continua ink-mute. `e2e/landing.spec.ts`, "contraste sobre o céu" */
+.lp-hero .lp-forte {
+	color: #fff;
+}
 .lp-hero .lp-suave {
-	color: var(--color-ink-soft);
+	color: rgb(255 255 255 / 0.75);
+}
+.lp-hero-rodape {
+	display: grid;
+	gap: 24px;
 }
 .lp-hero-sub {
-	max-width: 640px;
-	font-size: 20px;
-	line-height: 27px;
-	color: var(--color-ink);
+	max-width: 520px;
+	margin: 0;
+	font-size: 18px;
+	line-height: 1.5;
+	color: #fff;
+	--mv-atraso: 1.3s;
+}
+.lp-hero-acao-caixa {
+	--mv-atraso: 1.42s;
+}
+.lp-hero-acao-caixa,
+.lp-hero-acao-caixa .mv-magnetico,
+.lp-hero-acao {
+	display: flex;
+	width: 100%;
 }
 .lp-hero-acao {
+	justify-content: center;
+	gap: 12px;
 	min-height: 56px;
 	padding-inline: 32px;
 	font-size: 18px;
 	box-shadow: none;
 }
-.lp-hero-predio {
-	position: absolute;
-	left: 50%;
-	bottom: 0;
-	/* 806px no quadro de 1440×960; a altura da tela também limita, para o prédio não engolir o texto */
-	width: min(56vw, 84dvh);
-	max-width: none;
-	/* o recorte acaba acima da grade da quadra; ver PREDIO_INICIO no Hero.tsx */
-	translate: -50% -3.33%;
+.lp-hero-seta {
+	transition: translate 0.45s var(--mv-saida);
+}
+.lp-hero-acao:hover .lp-hero-seta {
+	translate: 4px 0;
+}
+.lp-hero :focus-visible {
+	outline-color: var(--color-lime);
+}
+@media (min-width: 820px) {
+	.lp-display {
+		/* em tela baixa o título encolhe com a altura, para o bloco caber abaixo da barra */
+		font-size: min(var(--text-display), 13svh);
+	}
+	.lp-hero-rodape {
+		grid-template-columns: minmax(0, 520px) auto;
+		justify-content: space-between;
+		align-items: end;
+	}
+	.lp-hero-sub {
+		font-size: 20px;
+	}
+	.lp-hero-acao-caixa,
+	.lp-hero-acao-caixa .mv-magnetico,
+	.lp-hero-acao {
+		display: inline-flex;
+		width: auto;
+	}
+}
+/* a seção seguinte passa por cima do hero, que encolhe por baixo dela */
+.lp-casa > .lp-porque {
 	z-index: 1;
-	transform-origin: 50% 100%;
-}
-/* o `y` do motion soma ao `translate` do CSS; com movimento ligado, o ponto de partida vem só dele */
-.lp-hero[data-movimento="sim"] .lp-hero-predio {
-	translate: -50% 0;
-}
-.lp-hero-nuvens {
-	position: absolute;
-	left: 50%;
-	bottom: 0;
-	width: 100%;
-	max-width: none;
-	/* a camada do pen tem 800px de altura e metade dela fica abaixo da base */
-	translate: -50% 50%;
-	z-index: 3;
-	pointer-events: none;
-}
-.lp-hero-marca {
-	position: absolute;
-	inset: 0;
-	z-index: 2;
-	display: grid;
-	place-content: center;
-}
-.lp-hero-logo {
-	position: relative;
-	/* a marca do logo (public/brand/logo-marca-claro.png, 817×396) recorta o prédio; 700px no L01.2b */
-	width: min(80vw, 700px);
-	aspect-ratio: 817 / 396;
-	/* janela toda opaca do recorte, só fachada, acima da grade (x 454, y 180, 690 de largura em
-	   1440×600): fora dela o prédio tem céu transparente ou a quadra, e o logo saía com buracos */
-	background-size: calc(1440 / 690 * 100%) auto;
-	background-position: 60.53% 67.77%;
-	background-repeat: no-repeat;
-	mask: url("/brand/logo-marca-claro.png") center / contain no-repeat;
-}
-/* como no pen (marca-predio.png): 25% de navy por cima para o prédio claro ler contra o céu */
-.lp-hero-logo::after {
-	content: "";
-	position: absolute;
-	inset: 0;
-	background: color-mix(in srgb, var(--color-navy) 25%, transparent);
-}
-@media (min-width: 820px) {
-	.lp-display {
-		font-size: var(--text-display);
-	}
-}
-/*
- * A barra fica por cima do palco, sem fundo (pen "menos branco"): o bloco começa 112px abaixo do
- * topo da tela, como no quadro de 960 do pen, e não mais abaixo da barra.
- *
- * Abaixo dos 960 do pen o título, o respiro de cima e os vãos do bloco encolhem na proporção da
- * altura (k = 100dvh / 960); subtítulo e botão ficam, que são leitura e alvo de toque. O respiro
- * nunca fica a menos de 20px da barra. Assim o botão acaba em ~400k + 110 px.
- *
- * O prédio também se mede pela altura (0,84 dela, como os 806 de 960 do pen), e o telhado (a parte
- * à vista é 0,4306 da largura) fica pelo menos 40px abaixo do botão, contando os 20px da barra:
- * largura ≤ (100dvh − 400k − 150 − 16) / 0,4306 = 135,47dvh − 385,5px. Medido em
- * `e2e/landing.spec.ts`, "o telhado fica abaixo do botão" e "o prédio continua à vista".
- */
-@media (min-width: 820px) {
-	.lp-hero-texto {
-		padding-top: max(var(--altura-barra) + 20px, min(112px, 11.6667dvh));
-		gap: min(32px, 3.3333dvh);
-	}
-	.lp-display {
-		font-size: min(var(--text-display), 11.6667dvh);
-	}
-	.lp-hero-predio {
-		width: min(56vw, 84dvh, 135.47dvh - 385.5px);
-	}
 }
 /* o "fim da capa": a barra ganha fundo quando ele passa por baixo dela (Barra.tsx) */
 .fim-da-capa {
@@ -411,28 +398,6 @@
 	inset: auto 0 0;
 	height: 1px;
 	pointer-events: none;
-}
-@media (max-width: 819px) {
-	.lp-hero-texto {
-		/* L02.2: a barra (64) cobre o topo do quadro de 656 e o bloco começa em 104 */
-		padding-top: 104px;
-		gap: 24px;
-	}
-	.lp-hero-sub {
-		font-size: 18px;
-	}
-	.lp-hero-acao {
-		width: 100%;
-	}
-	.lp-hero-predio {
-		/* 475px no quadro de 390×656 */
-		width: min(121.8vw, 72.4dvh);
-	}
-	.lp-hero-nuvens {
-		/* 780×433 centrada no quadro de 390, 205px abaixo da base */
-		width: 200%;
-		translate: -50% 47.3%;
-	}
 }
 
 .lp-rotulo {
@@ -457,16 +422,6 @@
 		line-height: 38px;
 	}
 }
-/* movimento reduzido vale antes da hidratação: o servidor manda o trilho de 3 telas e a marca */
-@media (prefers-reduced-motion: reduce) {
-	html:not(.forca-motion) .lp-hero {
-		height: 100dvh;
-	}
-	html:not(.forca-motion) .lp-hero-marca {
-		display: none;
-	}
-}
-/* sem movimento (o `?motion=0` ou a story), as seções também ficam paradas: o hero diz qual é */
 [data-movimento="nao"] .lp-revela,
 .lp:has(> .lp-hero[data-movimento="nao"]) .lp-revela {
 	animation: none;
@@ -1268,4 +1223,59 @@
 		justify-items: start;
 		gap: 32px;
 	}
+}
+
+/* ---- Protótipo de movimento (07/10): Por que a DW, Empreendimentos e a capa de /como-funciona ---- */
+/* a foto entra pelo recorte (`RevelaImagem`) sobre o navy fundo, já com o véu do `::before` por cima */
+.lp-porque {
+	background: var(--color-navy-deep);
+}
+.lp-porque-foto {
+	position: absolute;
+	inset: 0;
+	z-index: -2;
+}
+/* Empreendimentos em movimento: cada foto abre de baixo logo depois do próprio card (`--i` do Escalona) */
+html.js-motion .lp-grade[data-mv] .imovel-foto {
+	clip-path: inset(0);
+	transition: clip-path 1.3s var(--mv-ease) calc(var(--i, 0) * 90ms + 140ms);
+}
+html.js-motion .lp-grade[data-mv]:not([data-revelado]) .imovel-foto {
+	clip-path: inset(100% 0 0 0);
+}
+html.js-motion .lp-grade[data-mv] .imovel-foto-img {
+	transition:
+		scale 1.8s var(--mv-saida) calc(var(--i, 0) * 90ms + 140ms),
+		transform 0.6s var(--mola);
+}
+html.js-motion .lp-grade[data-mv]:not([data-revelado]) .imovel-foto-img {
+	scale: 1.2;
+}
+/* a capa de cinema (CapaCinema.tsx): o véu vai para dentro do recorte, que vira cartão ao rolar */
+.lp-capa-cinema {
+	background: var(--color-navy-deep);
+}
+.lp-capa-cinema::before {
+	content: none;
+}
+.lp-capa-palco {
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+}
+.lp-capa-moldura,
+.lp-capa-abre,
+.lp-capa-veu {
+	position: absolute;
+	inset: 0;
+}
+.lp-capa-moldura {
+	overflow: clip;
+}
+.lp-capa-veu {
+	background: linear-gradient(180deg, #0b1b338c, #0b1b33a6 50%, #0b1b338c);
+}
+.lp-capa-cinema + * {
+	position: relative;
+	z-index: 1;
 }

@@ -24,61 +24,23 @@ const meta: Meta = {
 }
 export default meta
 
-// A régua fotografa o estado inicial: sem movimento o trilho tem uma tela (o quadro do pen,
-// 1440×960 e 390×600) e nada fica preso. O `movimento={false}` fixa isso sem depender do
-// `?motion` nem do movimento reduzido da máquina que roda a régua.
-// A barra fica por cima do hero, sem fundo, como no quadro do pen (L01/L02 cortados em 960 e 656).
+// PROTÓTIPO DE MOVIMENTO (07/10): hero, Por que a DW e Empreendimentos saíram da régua até o pen
+// ser redesenhado depois da aprovação (os nós xwuy2/u3RRn, xDGPq/CEAQA e yiW3S/GLhJl). As
+// stories ficam para ver o estado parado.
 export const SecaoHero: StoryObj = {
 	render: () => (
-		<ComBarra>
+		<ComBarra tom="escuro">
 			<Hero movimento={false} />
 		</ComBarra>
 	),
-	parameters: { fidelity: { pen: 'xwuy2', kind: 'screens' } },
-}
-
-export const SecaoHeroCelular: StoryObj = {
-	render: () => (
-		<ComBarra>
-			<Hero movimento={false} />
-		</ComBarra>
-	),
-	parameters: { fidelity: { pen: 'u3RRn', kind: 'screens' } },
-}
-
-// Fora da régua: o hero com a abertura ligada, para ver o trilho rolando no Storybook.
-export const SecaoHeroComMovimento: StoryObj = {
-	render: () => (
-		<>
-			<Hero movimento />
-			<div style={{ height: '100dvh' }} />
-		</>
-	),
-	parameters: { movimento: true },
 }
 
 export const SecaoPorQue: StoryObj = {
 	render: () => <PorQue />,
-	parameters: { fidelity: { pen: 'xDGPq', kind: 'screens' } },
 }
-
-export const SecaoPorQueCelular: StoryObj = {
-	render: () => <PorQue />,
-	parameters: { fidelity: { pen: 'CEAQA', kind: 'screens' } },
-}
-
-// O pen (L01.4/L02.4) só desenha os selos do primeiro card; o dado da régua segue o desenho.
-// Achado contra o pen: os outros dois cards têm selos no conteúdo e ficam sem eles no frame.
-const COMO_NO_PEN = IMOVEIS.map((imovel, i) => (i === 0 ? imovel : { ...imovel, selos: [] }))
 
 export const SecaoEmpreendimentos: StoryObj = {
-	render: () => <Empreendimentos imoveis={COMO_NO_PEN} />,
-	parameters: { fidelity: { pen: 'yiW3S', kind: 'screens' } },
-}
-
-export const SecaoEmpreendimentosCelular: StoryObj = {
-	render: () => <Empreendimentos imoveis={COMO_NO_PEN} />,
-	parameters: { fidelity: { pen: 'GLhJl', kind: 'screens' } },
+	render: () => <Empreendimentos imoveis={IMOVEIS} />,
 }
 
 export const SecaoPassos: StoryObj = {

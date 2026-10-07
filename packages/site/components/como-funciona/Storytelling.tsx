@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Barra } from '@/components/hero/Barra'
-import { Capa } from '@/components/landing/Capa'
+import { CapaCinema } from '@/components/landing/CapaCinema'
 import { DoisTons } from '@/components/landing/DoisTons'
 import { FechoDaRota } from '@/components/landing/FechoDaRota'
 import { COMO_FUNCIONA, WHATSAPP } from '@/lib/conteudo'
@@ -15,10 +15,10 @@ const CORRESPONDENTE = emDoisTons(
 	'Além do corretor, a DW é correspondente da Caixa.',
 )
 
-/** A abertura de /como-funciona (pen L03.2). */
+/** A abertura de /como-funciona (pen L03.2), com a abertura de cinema do protótipo de movimento. */
 export function CapaComoFunciona() {
 	return (
-		<Capa
+		<CapaCinema
 			id="story-titulo"
 			rotulo="dwimoveisjp"
 			titulo={TITULO}

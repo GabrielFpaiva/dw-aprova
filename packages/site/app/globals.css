@@ -6,6 +6,7 @@
 @import "../styles/colaboradores.css";
 @import "../styles/captura.css";
 @import "../styles/landing.css";
+@import "../styles/movimento.css";
 
 /* ============================================================
    Tokens do untitled.pen (paleta warm). Batem com o handoff.
@@ -150,11 +151,13 @@
 		display: block;
 	}
 	/* sobre a foto escura das internas o logo é o branco; rolada, volta o claro */
-	.marca-dw .marca-branca,
-	.barra[data-tom="escuro"]:not([data-rolada]) .marca-clara {
+	/* `.barra .marca-dw` na frente: o `display: block` de `.barra .marca-dw img` vencia, e rolada a
+	   barra mostrava os dois logos lado a lado */
+	.barra .marca-dw .marca-branca,
+	.barra[data-tom="escuro"]:not([data-rolada]) .marca-dw .marca-clara {
 		display: none;
 	}
-	.barra[data-tom="escuro"]:not([data-rolada]) .marca-branca {
+	.barra[data-tom="escuro"]:not([data-rolada]) .marca-dw .marca-branca {
 		display: block;
 	}
 

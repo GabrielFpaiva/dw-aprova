@@ -39,7 +39,7 @@ describe('HOME', () => {
 	})
 
 	it('as imagens do hero e do por que existem em public/', () => {
-		for (const caminho of [HOME.hero.ceu, HOME.hero.nuvens, HOME.hero.predio, HOME.porQue.foto]) {
+		for (const caminho of [HOME.hero.foto, HOME.porQue.foto]) {
 			expect(existsSync(join(import.meta.dir, '..', 'public', caminho))).toBe(true)
 		}
 	})

@@ -29,11 +29,9 @@ export const HOME = {
 		subtitulo:
 			'Apartamentos do Minha Casa Minha Vida em João Pessoa, com um corretor do seu lado do primeiro contato até a chave.',
 		acao: 'Falar com um corretor',
-		// céu e nuvens gerados por IA (não mostram nada que exista); o prédio é foto real recortada.
-		// WebP para o site; os .png/.jpg de mesmo nome ficam para o pen, que aponta para eles
-		ceu: '/hero/ceu.webp',
-		nuvens: '/hero/nuvens-frente.webp',
-		predio: '/hero/predio.webp',
+		// foto real (BSN) sem marca de construtora legível; a de "Por que a DW" é outra (pergolado).
+		// O céu, as nuvens e o prédio recortado da abertura antiga ficam em public/hero para o pen
+		foto: '/empreendimentos/capa-piscina-e-blocos.jpg',
 	},
 	porQue: {
 		rotulo: 'Por que a DW',

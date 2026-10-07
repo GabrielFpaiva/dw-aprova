@@ -62,114 +62,56 @@ test.describe('home', () => {
 		})
 	}
 
-	// o prédio se mede pela área abaixo da barra: medido pela tela inteira, em tela baixa o telhado
-	// subia até o botão (1366×768: ~86px por cima dele)
-	for (const viewport of [
-		{ width: 1280, height: 720 },
-		{ width: 1366, height: 768 },
-		{ width: 1440, height: 900 },
-	]) {
-		for (const motion of ['0', '1']) {
-			test(`em ${viewport.width}×${viewport.height} (motion=${motion}) o telhado fica abaixo do botão`, async ({
-				page,
-			}) => {
-				await page.setViewportSize(viewport)
-				await page.goto(`/?motion=${motion}`)
-				await expect(
-					page.locator(`.lp-hero[data-movimento="${motion === '1' ? 'sim' : 'nao'}"]`),
-				).toHaveCount(1)
-				await page.locator('.lp-hero-predio').evaluate(img => (img as HTMLImageElement).decode())
-				const medida = await page.evaluate(() => ({
-					fimDoBotao: (document.querySelector('.lp-hero-acao') as HTMLElement).getBoundingClientRect().bottom,
-					telhado: (document.querySelector('.lp-hero-predio') as HTMLElement).getBoundingClientRect().top,
-				}))
-				expect(medida.telhado - medida.fimDoBotao, JSON.stringify(medida)).toBeGreaterThanOrEqual(24)
-			})
-		}
-	}
-
-	// em tela de desktop mais baixa que a do pen o texto encolhe com a altura, para o prédio não virar
-	// só a ponta do telhado: a parte à vista dele fica em pelo menos 45% da que se vê em 1440×900
-	test('em tela baixa de desktop o prédio continua à vista', async ({ page }) => {
-		const alturaDoPredio = async (width: number, height: number) => {
-			await page.setViewportSize({ width, height })
-			await page.goto('/?motion=0')
-			await expect(page.locator('.lp-hero[data-movimento="nao"]')).toHaveCount(1)
-			await page.locator('.lp-hero-predio').evaluate(img => (img as HTMLImageElement).decode())
-			return page.evaluate(
-				() =>
-					window.innerHeight -
-					(document.querySelector('.lp-hero-predio') as HTMLElement).getBoundingClientRect().top,
-			)
-		}
-		const referencia = await alturaDoPredio(1440, 900)
-		for (const [width, height] of [
-			[1366, 768],
-			[1280, 720],
-		]) {
-			const altura = await alturaDoPredio(width, height)
-			expect(altura / referencia, `${width}×${height}: ${altura} de ${referencia}`).toBeGreaterThanOrEqual(
-				0.45,
-			)
-		}
-	})
-
-	// o céu é claro: o segundo tom do título é texto grande (3:1) e o subtítulo é texto comum (4,5:1).
-	// O fundo é lido na captura com o texto do hero transparente, na média da caixa de cada linha.
+	// a foto do hero é real e clara: o véu segura o branco do título (4,5:1), o segundo tom a 75%
+	// (texto grande, 3:1) e o subtítulo (4,5:1), no pixel mais claro atrás de cada linha
 	for (const viewport of [
 		{ width: 1440, height: 900 },
 		{ width: 390, height: 844 },
+		{ width: 1280, height: 720 },
 	]) {
-		test(`em ${viewport.width}×${viewport.height} o texto do hero tem contraste sobre o céu`, async ({
+		test(`em ${viewport.width}×${viewport.height} o texto do hero tem contraste sobre o véu`, async ({
 			page,
 		}) => {
 			await page.setViewportSize(viewport)
 			await page.goto('/?motion=0')
 			await expect(page.locator('.lp-hero[data-movimento="nao"]')).toHaveCount(1)
-			await page.locator('.lp-hero-ceu').evaluate(img => (img as HTMLImageElement).decode())
-			const alvos = [
+			await contrasteSobreFoto(page, '.lp-hero', [
+				{ seletor: '#hero-titulo .lp-forte', minimo: 4.5 },
 				{ seletor: '#hero-titulo .lp-suave', minimo: 3 },
 				{ seletor: '.lp-hero-sub', minimo: 4.5 },
-			]
-			const medidas = await page.evaluate(
-				lista =>
-					lista.map(({ seletor }) => {
-						const el = document.querySelector(seletor) as HTMLElement
-						return {
-							cor: (getComputedStyle(el).color.match(/\d+/g) ?? []).slice(0, 3).map(Number),
-							caixas: [...el.getClientRects()].map(r => ({ x: r.left, y: r.top, w: r.width, h: r.height })),
-						}
-					}),
-				alvos,
-			)
-			await page.addStyleTag({
-				content: '.lp-hero-texto, .lp-hero-texto * { color: transparent !important; }',
-			})
-			const png = PNG.sync.read(await page.screenshot())
-			const lin = (c: number) => {
-				const v = c / 255
-				return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+			])
+		})
+	}
+
+	test('o hero mostra o título, o subtítulo e o botão, e a barra é a branca', async ({ page }) => {
+		await page.goto('/')
+		await expect(page.getByRole('heading', { level: 1, name: 'Sua casa começa aqui' })).toBeVisible()
+		await expect(page.locator('.lp-hero-sub')).toBeVisible()
+		await expect(page.getByRole('link', { name: /Falar com um corretor/ }).first()).toBeVisible()
+		await expect(page.locator('.barra')).toHaveAttribute('data-tom', 'escuro')
+		// só um logo à vista, no topo e depois de rolar (o `display: block` da barra mostrava os dois)
+		const logos = () =>
+			page
+				.locator('.barra .marca-dw img')
+				.evaluateAll(els => els.filter(e => getComputedStyle(e).display !== 'none').length)
+		expect(await logos()).toBe(1)
+		await page.evaluate(() => window.scrollTo({ top: window.innerHeight * 2, behavior: 'instant' }))
+		await expect(page.locator('.barra')).toHaveAttribute('data-rolada', '')
+		expect(await logos()).toBe(1)
+	})
+
+	for (const width of [390, 820, 1024, 1440]) {
+		test(`em ${width}px o hero não cria rolagem horizontal, parado ou rolando`, async ({ page }) => {
+			await page.setViewportSize({ width, height: 900 })
+			await page.goto('/?motion=1')
+			for (const y of [0, 450, 900, 1350]) {
+				await page.evaluate(t => window.scrollTo({ top: t, behavior: 'instant' }), y)
+				await page.waitForTimeout(100)
+				const folga = await page.evaluate(
+					() => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+				)
+				expect(folga, `rolagem ${y}`).toBe(0)
 			}
-			const luminancia = ([r, g, b]: number[]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
-			alvos.forEach(({ seletor, minimo }, k) => {
-				const { cor, caixas } = medidas[k]
-				for (const c of caixas) {
-					const soma = [0, 0, 0]
-					let n = 0
-					for (let y = Math.round(c.y); y < c.y + c.h; y++)
-						for (let x = Math.round(c.x); x < c.x + c.w; x++) {
-							const i = (y * png.width + x) * 4
-							soma[0] += png.data[i]
-							soma[1] += png.data[i + 1]
-							soma[2] += png.data[i + 2]
-							n++
-						}
-					const fundo = soma.map(v => v / n)
-					const [a, b] = [luminancia(cor), luminancia(fundo)].sort((m, o) => o - m)
-					const razao = (a + 0.05) / (b + 0.05)
-					expect(razao, `${seletor} ${JSON.stringify({ cor, fundo })}`).toBeGreaterThanOrEqual(minimo)
-				}
-			})
 		})
 	}
 
@@ -186,19 +128,35 @@ test.describe('home', () => {
 
 	test.describe('com movimento reduzido', () => {
 		test.use({ contextOptions: { reducedMotion: 'reduce' } })
-		test('o hero não prende a rolagem e as seções já estão no lugar', async ({ page }) => {
+		test('o hero é o estado final, parado, e as seções já estão no lugar', async ({ page }) => {
 			await page.goto('/')
-			// antes da hidratação o CSS já segura a altura e esconde a marca; depois ela nem existe
 			await expect(page.locator('.lp-hero[data-movimento="nao"]')).toHaveCount(1)
+			await page.evaluate(() => window.scrollTo({ top: window.innerHeight * 0.6, behavior: 'instant' }))
+			await page.waitForTimeout(300)
 			const medida = await page.evaluate(() => ({
+				jsMotion: document.documentElement.classList.contains('js-motion'),
+				lenis: document.documentElement.classList.contains('lenis'),
 				alturaHero: (document.querySelector('.lp-hero') as HTMLElement).offsetHeight,
 				tela: window.innerHeight,
-				marca: document.querySelectorAll('.lp-hero-marca').length,
-				animacoes: [...document.querySelectorAll('.lp-revela')].map(el => getComputedStyle(el).animationName),
+				animacoes: document.querySelector('.lp-casa')?.getAnimations({ subtree: true }).length,
+				deslocados: [...document.querySelectorAll('.lp-hero *, [data-mv], [data-mv] *')].filter(el => {
+					const cs = getComputedStyle(el)
+					return (
+						(cs.transform !== 'none' && cs.transform !== 'matrix(1, 0, 0, 1, 0, 0)') ||
+						cs.translate !== 'none' ||
+						cs.scale !== 'none' ||
+						(cs.clipPath !== 'none' && !el.classList.contains('so-leitor')) ||
+						Number(cs.opacity) < 1
+					)
+				}).length,
+				revela: [...document.querySelectorAll('.lp-revela')].map(el => getComputedStyle(el).animationName),
 			}))
+			expect(medida.jsMotion).toBe(false)
+			expect(medida.lenis).toBe(false)
 			expect(medida.alturaHero).toBe(medida.tela)
-			expect(medida.marca).toBe(0)
-			expect(medida.animacoes.every(nome => nome === 'none')).toBe(true)
+			expect(medida.animacoes).toBe(0)
+			expect(medida.deslocados).toBe(0)
+			expect(medida.revela.every(nome => nome === 'none')).toBe(true)
 		})
 	})
 
@@ -206,23 +164,49 @@ test.describe('home', () => {
 	test('com ?motion=0 as seções já estão no lugar', async ({ page }) => {
 		await page.goto('/?motion=0')
 		await expect(page.locator('.lp-hero[data-movimento="nao"]')).toHaveCount(1)
-		const animacoes = await page.evaluate(() =>
-			[...document.querySelectorAll('.lp-revela')].map(el => getComputedStyle(el).animationName),
-		)
-		expect(animacoes.length).toBeGreaterThan(0)
-		expect(animacoes.every(nome => nome === 'none')).toBe(true)
+		const medida = await page.evaluate(() => ({
+			jsMotion: document.documentElement.classList.contains('js-motion'),
+			revela: [...document.querySelectorAll('.lp-revela')].map(el => getComputedStyle(el).animationName),
+		}))
+		expect(medida.jsMotion).toBe(false)
+		expect(medida.revela.length).toBeGreaterThan(0)
+		expect(medida.revela.every(nome => nome === 'none')).toBe(true)
 	})
 
-	test('com movimento, o hero prende por três telas e mostra a marca DW no fim', async ({ page }) => {
+	test('com movimento, a foto abre na carga e vira cartão ao rolar, sem prender a tela', async ({ page }) => {
 		await page.goto('/?motion=1')
+		await expect(page.locator('html')).toHaveClass(/js-motion/)
+		await expect(page.locator('html')).toHaveClass(/lenis/)
 		const tela = await page.evaluate(() => window.innerHeight)
+		expect(await page.evaluate(() => (document.querySelector('.lp-hero') as HTMLElement).offsetHeight)).toBe(
+			tela,
+		)
+		// a abertura termina com a foto na tela inteira e o título no lugar
 		await expect
-			.poll(() => page.evaluate(() => (document.querySelector('.lp-hero') as HTMLElement).offsetHeight))
-			.toBe(tela * 3)
-		await page.evaluate(t => window.scrollTo(0, t * 1.9), tela)
+			.poll(
+				() =>
+					page
+						.locator('.lp-hero')
+						// só as de CSS: as presas à rolagem (o motion acelera a opacidade assim) não acabam
+						.evaluate(
+							el =>
+								el
+									.getAnimations({ subtree: true })
+									.filter(a => a instanceof CSSAnimation && a.playState === 'running').length,
+						),
+				{
+					timeout: 6000,
+				},
+			)
+			.toBe(0)
+		await page.evaluate(t => window.scrollTo({ top: t * 0.6, behavior: 'instant' }), tela)
 		await expect
-			.poll(() => page.locator('.lp-hero-marca').evaluate(el => Number(getComputedStyle(el).opacity)))
-			.toBeGreaterThan(0.9)
+			.poll(() => page.locator('.lp-hero-moldura').evaluate(el => getComputedStyle(el).clipPath))
+			.toMatch(/inset\(.*round (1\d|2\d)(\.\d+)?px\)/)
+		// as seções de baixo entram ao chegar na tela
+		await page.locator('.lp-grade').scrollIntoViewIfNeeded()
+		await expect(page.locator('.lp-grade')).toHaveAttribute('data-revelado', '')
+		await expect(page.locator('.lp-porque [data-mv="imagem"]')).toHaveAttribute('data-revelado', '')
 	})
 
 	test('dá para chegar a cada "ver mais" pelo teclado', async ({ page }) => {
@@ -699,7 +683,8 @@ test.describe('larguras de tablet', () => {
 	test('o logo da barra mede 91×44 e o do /contato não é esticado', async ({ page }) => {
 		await page.setViewportSize({ width: 1440, height: 900 })
 		await page.goto('/')
-		const barra = await page.locator('.barra .marca-dw img').first().boundingBox()
+		// a home abre com o logo branco (a barra sobre a foto): mede o que está à vista
+		const barra = await page.locator('.barra .marca-dw img').filter({ visible: true }).first().boundingBox()
 		expect(Math.round(barra?.width ?? 0)).toBe(91)
 		expect(Math.round(barra?.height ?? 0)).toBe(44)
 		await page.goto('/contato')
