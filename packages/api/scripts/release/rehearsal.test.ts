@@ -39,6 +39,8 @@ describe('ensaio do release', () => {
 	afterEach(async () => {
 		plataforma?.stop()
 		await banco?.close()
+		plataforma = undefined
+		banco = undefined
 		await scratch.drop()
 		for (const pasta of pastas) rmSync(pasta, { recursive: true, force: true })
 	}, HOOK_TIMEOUT_MS)
@@ -61,6 +63,9 @@ describe('ensaio do release', () => {
 			dryRun?: boolean
 		} = {},
 	): Promise<ReleaseResult> {
+		plataforma?.stop()
+		await banco?.close()
+		banco = undefined
 		const completa = pasta([BASE, EXTRA, terceira])
 		const preparo = new PostgresDatabase(scratch.url, pasta([BASE, EXTRA]))
 		await preparo.apply()
@@ -115,13 +120,16 @@ describe('ensaio do release', () => {
 
 	it('migration destrutiva sem ok: nada é aplicado e nenhum deploy é pedido', async () => {
 		const resultado = await ensaiar(DESTRUTIVA)
-		expect(resultado).toMatchObject({ status: 'held', approveWith: '0002_destrutiva' })
+		expect(resultado).toMatchObject({ status: 'held' })
+		expect(resultado.status === 'held' && resultado.approveWith).toMatch(/^0002_destrutiva@[0-9a-f]{8}$/)
 		expect(await colunas()).toEqual(['b', 'id'])
 		expect(plataforma?.requests.some(r => r.startsWith('POST') && r.includes('/deploys'))).toBe(false)
 	})
 
 	it('migration destrutiva com o ok digitado: aplica e faz o deploy', async () => {
-		const resultado = await ensaiar(DESTRUTIVA, { approveHold: '0002_destrutiva' })
+		const retida = await ensaiar(DESTRUTIVA)
+		const codigo = retida.status === 'held' ? retida.approveWith : ''
+		const resultado = await ensaiar(DESTRUTIVA, { approveHold: codigo })
 		expect(resultado.status).toBe('ok')
 		expect(await colunas()).toEqual(['id'])
 	})

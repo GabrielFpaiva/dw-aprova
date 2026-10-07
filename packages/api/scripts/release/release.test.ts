@@ -39,6 +39,7 @@ interface Cenario {
 	createDeployError: Error | null
 	cancelError: Error | null
 	editadas: string[]
+	hashesAusentes: string[]
 }
 
 function montar(sobrescrever: Partial<Cenario> = {}) {
@@ -56,6 +57,7 @@ function montar(sobrescrever: Partial<Cenario> = {}) {
 		createDeployError: null,
 		cancelError: null,
 		editadas: [],
+		hashesAusentes: [],
 		...sobrescrever,
 	}
 	const events: string[] = []
@@ -69,7 +71,7 @@ function montar(sobrescrever: Partial<Cenario> = {}) {
 		applied: async () => applied,
 		appliedHashes: async () =>
 			journal.entries
-				.filter(e => e.when <= (applied.lastCreatedAt ?? 0))
+				.filter(e => e.when <= (applied.lastCreatedAt ?? 0) && !o.hashesAusentes.includes(e.tag))
 				.map(e => ({
 					createdAt: e.when,
 					hash: o.editadas.includes(e.tag)
@@ -133,6 +135,14 @@ function montar(sobrescrever: Partial<Cenario> = {}) {
 
 const opcoes = { commit: COMMIT, dryRun: false, deployTimeoutMs: 60_000, pollMs: 1_000, verifyAttempts: 3 }
 
+/** O código que o release mostra para liberar a migration retida: nome e hash do SQL revisado. */
+async function codigoDe(cenario: Partial<Cenario>): Promise<string> {
+	const { deps } = montar(cenario)
+	const resultado = await release(deps, opcoes)
+	if (resultado.status !== 'held') throw new Error('o cenário deveria ficar retido')
+	return resultado.approveWith
+}
+
 describe('release: caminho feliz', () => {
 	it('sem migration pendente, ainda faz o deploy (release interrompido antes retoma)', async () => {
 		const { deps, events } = montar()
@@ -167,7 +177,8 @@ describe('release: trava de migration', () => {
 	it('retida sem aprovação: para, sem aplicar e sem deploy', async () => {
 		const { deps, events } = montar(retida)
 		const resultado = await release(deps, opcoes)
-		expect(resultado).toMatchObject({ status: 'held', approveWith: '0002_nova' })
+		expect(resultado).toMatchObject({ status: 'held' })
+		expect(resultado.status === 'held' && resultado.approveWith).toMatch(/^0002_nova@[0-9a-f]{8}$/)
 		expect(events).toEqual([])
 	})
 
@@ -177,10 +188,35 @@ describe('release: trava de migration', () => {
 		expect(events).toEqual([])
 	})
 
-	it('aprovação com o nome da última migration pendente libera', async () => {
+	it('só o nome da migration, sem o hash do SQL, não libera', async () => {
 		const { deps, events } = montar(retida)
-		expect((await release(deps, { ...opcoes, approveHold: '0002_nova' })).status).toBe('ok')
+		expect((await release(deps, { ...opcoes, approveHold: '0002_nova' })).status).toBe('held')
+		expect(events).toEqual([])
+	})
+
+	it('aprovação com o código exato que o release mostrou libera', async () => {
+		const codigo = await codigoDe(retida)
+		const { deps, events } = montar(retida)
+		expect((await release(deps, { ...opcoes, approveHold: codigo })).status).toBe('ok')
 		expect(events).toContain('apply')
+	})
+
+	it('SQL alterado depois da revisão: a aprovação antiga não vale e o código novo é outro', async () => {
+		const codigoRevisado = await codigoDe(retida)
+		const alterado = { ...PERIGOSA, '0002_nova': 'ALTER TABLE "a" DROP COLUMN "c";' }
+		const { deps, events } = montar({ ...retida, sql: alterado })
+		const resultado = await release(deps, { ...opcoes, approveHold: codigoRevisado })
+		expect(resultado.status).toBe('held')
+		expect(resultado.status === 'held' && resultado.approveWith).not.toBe(codigoRevisado)
+		expect(events).toEqual([])
+	})
+
+	it('migration que deveria estar aplicada e não consta no banco é divergência, não é ignorada', async () => {
+		const { deps, events } = montar({ hashesAusentes: ['0001_extra'] })
+		const resultado = await release(deps, opcoes)
+		expect(resultado).toMatchObject({ status: 'drift' })
+		expect(resultado.status === 'drift' && resultado.reason).toContain('0001_extra')
+		expect(events).toEqual([])
 	})
 
 	it('divergência: para sem aplicar e sem deploy', async () => {
@@ -230,11 +266,11 @@ describe('release: CI verde para o commit exato', () => {
 
 describe('release: migration retida liberada e depois uma falha', () => {
 	const liberada = { applied: { count: 2, lastCreatedAt: 200 }, sql: PERIGOSA }
-	const aprovando = { ...opcoes, approveHold: '0002_nova' }
+	const aprovando = async () => ({ ...opcoes, approveHold: await codigoDe(liberada) })
 
 	it('deploy que falha depois de migration retida aplicada avisa quais foram aplicadas', async () => {
 		const { deps } = montar({ ...liberada, statuses: ['build_failed'] })
-		expect(await release(deps, aprovando)).toEqual({
+		expect(await release(deps, await aprovando())).toEqual({
 			status: 'deploy-failed',
 			deployStatus: 'build_failed',
 			appliedHeld: ['0002_nova'],
@@ -243,13 +279,13 @@ describe('release: migration retida liberada e depois uma falha', () => {
 
 	it('rollback depois de migration retida aplicada avisa o mesmo', async () => {
 		const { deps } = montar({ ...liberada, versions: [{ commit: OUTRO_COMMIT, migrations: 3 }] })
-		const resultado = await release(deps, aprovando)
+		const resultado = await release(deps, await aprovando())
 		expect(resultado).toMatchObject({ status: 'rolled-back', appliedHeld: ['0002_nova'] })
 	})
 
 	it('falha ao pedir o deploy depois de migration retida aplicada avisa o mesmo', async () => {
 		const { deps } = montar({ ...liberada, createDeployError: new Error('render 500') })
-		expect(await release(deps, aprovando)).toMatchObject({
+		expect(await release(deps, await aprovando())).toMatchObject({
 			status: 'deploy-failed',
 			appliedHeld: ['0002_nova'],
 		})

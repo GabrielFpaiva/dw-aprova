@@ -77,7 +77,7 @@ export function summarize(result: ReleaseResult, commit: string): string {
 				'',
 				`\`${result.approveWith}\``,
 				'',
-				'O nome precisa ser o da última migration pendente, para o ok não valer para uma migration que você não viu.',
+				'Digite o código inteiro, com o `@` e o hash: ele vem do SQL que você revisou, então se o SQL mudar depois, o código muda e o ok antigo deixa de valer.',
 				'Nada foi aplicado e a API não foi atualizada.',
 				editedWarning(result.edited) && '',
 				editedWarning(result.edited),

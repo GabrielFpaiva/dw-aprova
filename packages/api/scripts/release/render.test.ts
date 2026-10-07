@@ -40,13 +40,13 @@ describe('RenderClient', () => {
 	it('createDeploy manda o commit exato, sem limpar cache, e devolve o id', async () => {
 		const { chamadas, render } = cliente({ status: 201, body: { id: 'dep-2', status: 'created' } })
 		expect(await render.createDeploy('abc')).toBe('dep-2')
-		expect(chamadas[0]?.url).toBe('https://api.render.com/v1/services/srv-1/deploys')
-		expect(chamadas[0]?.init.method).toBe('POST')
-		expect(JSON.parse(chamadas[0]?.init.body as string)).toEqual({
+		expect(chamadas.at(-1)?.url).toBe('https://api.render.com/v1/services/srv-1/deploys')
+		expect(chamadas.at(-1)?.init.method).toBe('POST')
+		expect(JSON.parse(chamadas.at(-1)?.init.body as string)).toEqual({
 			commitId: 'abc',
 			clearCache: 'do_not_clear',
 		})
-		expect(headers(chamadas[0]!)['content-type']).toBe('application/json')
+		expect(headers(chamadas.at(-1)!)['content-type']).toBe('application/json')
 	})
 
 	it('deployStatus lê o status do deploy', async () => {
@@ -78,7 +78,9 @@ describe('RenderClient', () => {
 })
 
 describe('RenderClient: deploy aceito na fila (202 sem corpo)', () => {
-	function sequencia(respostas: { status: number; body?: unknown }[]) {
+	function sequencia(respostasDoPost: { status: number; body?: unknown }[], conhecidos: unknown[] = []) {
+		// A primeira chamada de createDeploy é a lista de deploys que já existiam, antes do pedido.
+		const respostas = [{ status: 200, body: conhecidos }, ...respostasDoPost]
 		const chamadas: { url: string; method: string }[] = []
 		let i = 0
 		const fetchFn = (async (url: string, init: RequestInit) => {
@@ -104,7 +106,7 @@ describe('RenderClient: deploy aceito na fila (202 sem corpo)', () => {
 			},
 		])
 		expect(await render.createDeploy('abc')).toBe('dep-q')
-		expect(chamadas[1]?.url).toBe('https://api.render.com/v1/services/srv-1/deploys?limit=10')
+		expect(chamadas[2]?.url).toBe('https://api.render.com/v1/services/srv-1/deploys?limit=10')
 	})
 
 	it('escolhe o deploy do commit pedido, não o de outro commit', async () => {
@@ -128,7 +130,7 @@ describe('RenderClient: deploy aceito na fila (202 sem corpo)', () => {
 			{ status: 200, body: [{ deploy: { id: 'dep-q', commit: { id: 'abc' } }, cursor: 'c' }] },
 		])
 		expect(await render.createDeploy('abc')).toBe('dep-q')
-		expect(chamadas).toHaveLength(3)
+		expect(chamadas).toHaveLength(4)
 	})
 
 	it('lista em formato inesperado conta como "não achei"', async () => {
@@ -145,7 +147,7 @@ describe('RenderClient: deploy aceito na fila (202 sem corpo)', () => {
 			{ status: 200, body: [{ deploy: { id: 'dep-q', commit: { id: 'abc' } }, cursor: 'c' }] },
 		])
 		expect(await render.createDeploy('abc')).toBe('dep-q')
-		expect(chamadas).toHaveLength(4)
+		expect(chamadas).toHaveLength(5)
 	})
 
 	it('se a lista só dá erro, a falha diz que o deploy ficou na fila e traz o último erro', async () => {
@@ -153,6 +155,30 @@ describe('RenderClient: deploy aceito na fila (202 sem corpo)', () => {
 		const erro = await erroDe(render.createDeploy('abcdef1234'))
 		expect(erro.message).toContain('na fila')
 		expect(erro.message).toContain('render 503')
+	})
+
+	it('repetir o mesmo commit: ignora o deploy antigo que já existia antes do pedido', async () => {
+		const antigo = {
+			deploy: { id: 'dep-velho', status: 'build_failed', commit: { id: 'abc' } },
+			cursor: 'c0',
+		}
+		const novo = { deploy: { id: 'dep-novo', status: 'queued', commit: { id: 'abc' } }, cursor: 'c1' }
+		const { render } = sequencia(
+			[{ status: 202 }, { status: 200, body: [antigo] }, { status: 200, body: [novo, antigo] }],
+			[antigo],
+		)
+		expect(await render.createDeploy('abc')).toBe('dep-novo')
+	})
+
+	it('se a lista dos deploys existentes falha ANTES do pedido, não pede deploy nenhum', async () => {
+		const chamadas: string[] = []
+		const fetchFn = (async (url: string, init: RequestInit) => {
+			chamadas.push(`${init.method} ${url}`)
+			return { ok: false, status: 503, json: async () => ({}), text: async () => '{}' }
+		}) as unknown as typeof fetch
+		const render = new RenderClient({ apiKey: 'KEY', serviceId: 'srv-1', fetchFn, retryMs: 0 })
+		await erroDe(render.createDeploy('abc'))
+		expect(chamadas.some(c => c.startsWith('POST'))).toBe(false)
 	})
 
 	it('se o deploy nunca aparece, falha dizendo que ficou na fila (não finge que não houve pedido)', async () => {

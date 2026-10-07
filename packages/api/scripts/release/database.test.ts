@@ -163,3 +163,41 @@ describe('PostgresDatabase: statement_timeout e hashes', () => {
 		HOOK_TIMEOUT_MS,
 	)
 })
+
+describe('PostgresDatabase: prazo total da transação', () => {
+	let scratch: ScratchDatabase
+	let pasta: string
+
+	beforeAll(async () => {
+		scratch = await createScratchDatabase()
+		pasta = mkdtempSync(join(tmpdir(), 'release-total-'))
+	}, HOOK_TIMEOUT_MS)
+
+	afterAll(async () => {
+		await scratch.drop()
+		rmSync(pasta, { recursive: true, force: true })
+	}, HOOK_TIMEOUT_MS)
+
+	it('vários comandos curtos que somam mais que o prazo total abortam a transação inteira', async () => {
+		const base = { tag: '0000_base', sql: 'CREATE TABLE "total_a" ("id" integer PRIMARY KEY);' }
+		const lenta = {
+			tag: '0001_varios',
+			sql: 'SELECT pg_sleep(0.7);--> statement-breakpoint\nSELECT pg_sleep(0.7);--> statement-breakpoint\nSELECT pg_sleep(0.7);',
+		}
+		writeMigrations(pasta, [base])
+		const preparo = new PostgresDatabase(scratch.url, pasta)
+		await preparo.apply()
+		await preparo.close()
+
+		writeMigrations(pasta, [base, lenta])
+		const banco = new PostgresDatabase(scratch.url, pasta, {
+			statementTimeoutMs: 5_000,
+			transactionTimeoutMs: 1_000,
+		})
+		const inicio = Date.now()
+		await erroDe(banco.apply())
+		expect(Date.now() - inicio).toBeLessThan(2_000)
+		expect((await banco.applied()).count).toBe(1)
+		await banco.close()
+	})
+})

@@ -72,23 +72,31 @@ export class RenderClient implements Render {
 	}
 
 	async createDeploy(commit: string): Promise<string> {
+		// Os deploys que já existiam antes deste pedido. Se o Render responder "na fila" sem id, só vale um deploy novo:
+		// repetir o mesmo commit deixa deploys antigos com o mesmo sha na lista. Se esta consulta falhar, nada foi pedido.
+		const existing = new Set((await this.listDeploys()).map(item => item.deploy.id))
 		const deploy = await this.call<{ id?: string }>('/deploys', {
 			method: 'POST',
 			body: { commitId: commit, clearCache: 'do_not_clear' },
 		})
 		if (deploy.id) return deploy.id
-		return this.findDeployOf(commit)
+		return this.findDeployOf(commit, existing)
+	}
+
+	private async listDeploys(): Promise<{ deploy: { id: string; commit?: { id?: string } } }[]> {
+		const items = await this.call<{ deploy: { id: string; commit?: { id?: string } } }[]>('/deploys?limit=10')
+		return Array.isArray(items) ? items : []
 	}
 
 	/** Deploy aceito na fila (202 sem id): acha, na lista, o deploy do commit pedido para poder acompanhá-lo. */
-	private async findDeployOf(commit: string): Promise<string> {
+	private async findDeployOf(commit: string, existing: Set<string>): Promise<string> {
 		const attempts = 5
 		let lastError = ''
 		for (let attempt = 0; attempt < attempts; attempt++) {
 			try {
-				const items =
-					await this.call<{ deploy: { id: string; commit?: { id?: string } } }[]>('/deploys?limit=10')
-				const found = (Array.isArray(items) ? items : []).find(item => item.deploy.commit?.id === commit)
+				const found = (await this.listDeploys()).find(
+					item => item.deploy.commit?.id === commit && !existing.has(item.deploy.id),
+				)
 				if (found) return found.deploy.id
 			} catch (error) {
 				// 429, 5xx ou rede depois que o Render já aceitou o pedido: o deploy existe, então insiste.

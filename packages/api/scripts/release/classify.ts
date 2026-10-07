@@ -119,11 +119,34 @@ function hasTopLevelWhere(text: string): boolean {
 // `UPDATE [ONLY] tabela[*] [[AS] alias] SET`: as formas que o Postgres aceita antes do SET.
 const UPDATE_TARGET = /\bUPDATE\s+(?:ONLY\s+)?[\w."]+\*?(?:\s+(?:AS\s+)?[\w"]+)?\s+SET\b/i
 
+const UPDATE_TARGET_ALL = new RegExp(UPDATE_TARGET.source, 'gi')
+
+/** Onde termina o trecho que começa em `start`: no `)` que fecha o grupo em que ele está, ou no `;`, ou no fim. */
+function endOfScope(text: string, start: number): number {
+	let depth = 0
+	let i = start
+	while (i < text.length) {
+		const char = text.charAt(i)
+		if (char === "'" || char === '"') {
+			i = closeQuote(text, i, char)
+			continue
+		}
+		if (char === '(') depth++
+		else if (char === ')') {
+			if (depth === 0) return i
+			depth--
+		} else if (char === ';' && depth === 0) return i
+		i++
+	}
+	return text.length
+}
+
 function updateWithoutWhere(text: string): boolean {
-	return text.split(';').some(part => {
-		const update = UPDATE_TARGET.exec(part)
-		return update !== null && !hasTopLevelWhere(part.slice(update.index))
-	})
+	for (const match of text.matchAll(UPDATE_TARGET_ALL)) {
+		const start = match.index ?? 0
+		if (!hasTopLevelWhere(text.slice(start, endOfScope(text, start)))) return true
+	}
+	return false
 }
 
 /**
@@ -148,6 +171,9 @@ function structuralReason(text: string): string | null {
 	if (redefined) {
 		const kind = redefined[1]?.toUpperCase() === 'FUNCTION' ? 'função' : redefined[1]?.toLowerCase()
 		return `redefine ${kind} que já está em uso: ${quoted}`
+	}
+	if (/\bSECURITY\s+DEFINER\b/i.test(text)) {
+		return `função com SECURITY DEFINER (roda com os privilégios do dono e nasce executável por todos): ${quoted}`
 	}
 	if (/\bcron\./i.test(text)) return `mexe em agendamento (pg_cron): ${quoted}`
 
@@ -174,7 +200,8 @@ function structuralReason(text: string): string | null {
 }
 
 const TABLE_NAME = String.raw`((?:"[^"]+"|\w+)(?:\.(?:"[^"]+"|\w+))?)`
-const CREATES_TABLE = new RegExp(String.raw`^CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?${TABLE_NAME}`, 'i')
+// `CREATE TABLE IF NOT EXISTS` não prova que a tabela é nova: ela pode já existir em produção.
+const CREATES_TABLE = new RegExp(String.raw`^CREATE\s+TABLE\s+(?!IF\s+NOT\s+EXISTS\b)${TABLE_NAME}`, 'i')
 const ALTERS_TABLE = new RegExp(
 	String.raw`^ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?${TABLE_NAME}`,
 	'i',
@@ -184,6 +211,14 @@ const UNIQUE_INDEX_ON = new RegExp(
 	'i',
 )
 const ADDS_RULE = /\bADD\s+(?:CONSTRAINT\b[\s\S]*?\b)?(?:CHECK|UNIQUE|FOREIGN\s+KEY|PRIMARY\s+KEY|EXCLUDE)\b/i
+
+/** Texto sem o conteúdo de identificadores e de strings, para procurar palavra-chave sem confundir com nome. */
+function stripQuoted(text: string): string {
+	return text.replace(/"[^"]*"/g, '""').replace(/'[^']*'/g, "''")
+}
+
+// `ADD COLUMN ... UNIQUE|CHECK|REFERENCES|PRIMARY KEY`: a regra nasce junto com a coluna e vale na hora.
+const ADDS_INLINE_RULE = /\bADD\s+COLUMN\b[\s\S]*?\b(?:CHECK|UNIQUE|PRIMARY\s+KEY|REFERENCES|EXCLUDE)\b/i
 
 /** Nome da tabela sem aspas e sem schema, para comparar `"public"."a"` com `a`. */
 function bareName(qualified: string | undefined): string {
@@ -205,7 +240,10 @@ function enforcementReason(statement: string, created: Set<string>): string | nu
 	const why = 'impõe regra nova numa tabela que já existia: a API velha pode ter escrita recusada'
 
 	if (/^DO\b/i.test(statement)) {
-		const addsRule = ADDS_RULE.test(statement) || /\bCREATE\s+UNIQUE\s+INDEX\b/i.test(statement)
+		const addsRule =
+			ADDS_RULE.test(statement) ||
+			ADDS_INLINE_RULE.test(stripQuoted(statement)) ||
+			/\bCREATE\s+UNIQUE\s+INDEX\b/i.test(statement)
 		if (!addsRule) return null
 		// Dentro do bloco só dá para olhar as tabelas que ele nomeia: todas têm que ter nascido na própria migration.
 		const targets = [
@@ -220,10 +258,60 @@ function enforcementReason(statement: string, created: Set<string>): string | nu
 		return allCreated ? null : `dentro de bloco DO, ${why}: ${quoted}`
 	}
 	const alter = ALTERS_TABLE.exec(statement)
-	if (alter && ADDS_RULE.test(statement) && !created.has(bareName(alter[1]))) return `${why}: ${quoted}`
+	if (
+		alter &&
+		(ADDS_RULE.test(statement) || ADDS_INLINE_RULE.test(stripQuoted(statement))) &&
+		!created.has(bareName(alter[1]))
+	) {
+		return `${why}: ${quoted}`
+	}
 	const index = UNIQUE_INDEX_ON.exec(statement)
 	if (index && !created.has(bareName(index[1]))) return `${why}: ${quoted}`
 	return null
+}
+
+// As únicas ações de ALTER TABLE que o release aceita sozinho. Qualquer outra (DISABLE/ENABLE TRIGGER, CLUSTER, SET (...),
+// REPLICA IDENTITY...) pode mudar o comportamento do banco na hora e espera o ok.
+const ALLOWED_ALTER_ACTIONS = [
+	/^ADD\s+COLUMN\b/i,
+	/^ADD\s+(?:CONSTRAINT|CHECK|UNIQUE|FOREIGN\s+KEY|PRIMARY\s+KEY|EXCLUDE)\b/i,
+	/^DROP\s+CONSTRAINT\b/i,
+	/^VALIDATE\s+CONSTRAINT\b/i,
+	/^ENABLE\s+ROW\s+LEVEL\s+SECURITY\b/i,
+	/^ALTER\s+(?:COLUMN\s+)?(?:"[^"]+"|\w+)\s+(?:DROP\s+NOT\s+NULL|SET\s+DEFAULT)\b/i,
+]
+
+/** Parte por vírgula só no nível de fora: `numeric(10,2)` e strings com vírgula ficam inteiros. */
+function splitTopLevel(text: string): string[] {
+	const parts: string[] = []
+	let depth = 0
+	let current = ''
+	let i = 0
+	while (i < text.length) {
+		const char = text.charAt(i)
+		if (char === "'" || char === '"') {
+			const end = closeQuote(text, i, char)
+			current += text.slice(i, end)
+			i = end
+			continue
+		}
+		if (char === '(') depth++
+		else if (char === ')') depth = Math.max(0, depth - 1)
+		if (char === ',' && depth === 0) {
+			parts.push(current)
+			current = ''
+		} else current += char
+		i++
+	}
+	parts.push(current)
+	return parts.map(part => part.trim()).filter(Boolean)
+}
+
+function unknownAlterAction(statement: string): string | null {
+	const alter = ALTERS_TABLE.exec(statement)
+	if (!alter) return null
+	const actions = splitTopLevel(statement.slice(alter[0].length))
+	return actions.find(action => !ALLOWED_ALTER_ACTIONS.some(allowed => allowed.test(action))) ?? null
 }
 
 function holdReason(statement: string, created: Set<string>): string | null {
@@ -249,6 +337,8 @@ function holdReason(statement: string, created: Set<string>): string | null {
 			? null
 			: `UPDATE que o verificador não consegue ler: ${shorten(statement)}`
 	}
+	const unknownAction = unknownAlterAction(statement)
+	if (unknownAction) return `ação de ALTER TABLE que o verificador não reconhece: ${shorten(unknownAction)}`
 	if (SAFE_KINDS.test(statement)) return null
 	return `comando não reconhecido: ${shorten(statement)}`
 }

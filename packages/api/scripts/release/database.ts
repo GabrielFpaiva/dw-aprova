@@ -1,6 +1,6 @@
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
-import { Pool } from 'pg'
+import { Client, Pool } from 'pg'
 import type { AppliedState } from './pending'
 import type { Database } from './release'
 
@@ -12,13 +12,17 @@ export class PostgresDatabase implements Database {
 	private pool: Pool
 	private lockTimeoutMs: number
 	private statementTimeoutMs: number
+	private transactionTimeoutMs: number
 
 	constructor(
-		connectionString: string,
+		private connectionString: string,
 		private migrationsFolder: string,
-		options: { lockTimeoutMs?: number; statementTimeoutMs?: number } = {},
+		options: { lockTimeoutMs?: number; statementTimeoutMs?: number; transactionTimeoutMs?: number } = {},
 	) {
 		this.pool = new Pool({ connectionString, max: 1 })
+		// Uma conexão derrubada pelo prazo total emite 'error' no pool; sem ouvinte, o processo cairia.
+		this.pool.on('error', () => {})
+		this.transactionTimeoutMs = Math.max(1, Math.trunc(options.transactionTimeoutMs ?? 300_000))
 		this.lockTimeoutMs = Math.max(1, Math.trunc(options.lockTimeoutMs ?? 10_000))
 		this.statementTimeoutMs = Math.max(1, Math.trunc(options.statementTimeoutMs ?? 120_000))
 	}
@@ -52,13 +56,38 @@ export class PostgresDatabase implements Database {
 		// `ALTER TABLE` pede lock exclusivo: se uma consulta longa segura a tabela, esperar sem limite enfileira
 		// toda a API atrás da migration. Com `lock_timeout`, a transação aborta limpa e o release para sem fazer deploy.
 		const client = await this.pool.connect()
+		// Quando o vigia derruba a conexão, o cliente emite 'error'; sem ouvinte, vira exceção não tratada.
+		client.on('error', () => {})
+		let watchdog: ReturnType<typeof setTimeout> | undefined
+		let broken = false
 		try {
 			await client.query(`set lock_timeout = ${this.lockTimeoutMs}`)
 			// O lock já conseguido também não pode durar para sempre (um CREATE INDEX num tabelão enfileira as escritas).
 			await client.query(`set statement_timeout = ${this.statementTimeoutMs}`)
+			// O drizzle aplica TODAS as pendentes numa transação só, e o lock de um comando fica até o fim dela: o prazo por
+			// comando não limita a soma. Um vigia derruba a conexão (e a transação volta atrás) se a soma passar do prazo.
+			const pid = (await client.query<{ pid: number }>('select pg_backend_pid() as pid')).rows[0]?.pid
+			watchdog = setTimeout(() => void this.terminate(pid), this.transactionTimeoutMs)
 			await migrate(drizzle(client), { migrationsFolder: this.migrationsFolder })
+		} catch (error) {
+			broken = true
+			throw error
 		} finally {
-			client.release()
+			clearTimeout(watchdog)
+			client.release(broken)
+		}
+	}
+
+	private async terminate(pid: number | undefined): Promise<void> {
+		if (pid === undefined) return
+		const admin = new Client({ connectionString: this.connectionString })
+		try {
+			await admin.connect()
+			await admin.query('select pg_terminate_backend($1)', [pid])
+		} catch {
+			// melhor esforço: se não der para derrubar, o prazo por comando ainda vale
+		} finally {
+			await admin.end().catch(() => {})
 		}
 	}
 

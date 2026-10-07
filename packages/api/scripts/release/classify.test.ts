@@ -234,7 +234,7 @@ describe('classifyMigration: achados do Codex, segunda rodada', () => {
 			/UPDATE sem WHERE/,
 		],
 		['UPDATE que o verificador não consegue ler', 'UPDATE (SELECT 1) SET a = 1;', /não consegue ler/],
-		['ALTER FUNCTION SECURITY DEFINER', 'ALTER FUNCTION f() SECURITY DEFINER;', /não reconhecido/],
+		['ALTER FUNCTION SECURITY DEFINER', 'ALTER FUNCTION f() SECURITY DEFINER;', /SECURITY DEFINER/],
 		['ALTER FUNCTION OWNER', 'ALTER FUNCTION f() OWNER TO postgres;', /dono|owner/i],
 		['ALTER FUNCTION com search_path', 'ALTER FUNCTION f() SET search_path = public;', /não reconhecido/],
 		['ALTER TABLE OWNER', 'ALTER TABLE "a" OWNER TO "outro";', /dono|owner/i],
@@ -334,6 +334,73 @@ describe('classifyMigration: regra nova escolhida pelo Gabriel (B): constraint e
 	})
 })
 
+describe('classifyMigration: achados do Codex, terceira rodada', () => {
+	it.each([
+		[
+			'CREATE TABLE IF NOT EXISTS não prova que a tabela é nova',
+			'CREATE TABLE IF NOT EXISTS "u" ("id" int);--> statement-breakpoint\nALTER TABLE "u" ADD CONSTRAINT "c" CHECK ("id" > 0);',
+			/regra nova/,
+		],
+		[
+			'UNIQUE inline numa coluna nova de tabela existente',
+			'ALTER TABLE "u" ADD COLUMN "tenant" text DEFAULT \'default\' UNIQUE;',
+			/regra nova/,
+		],
+		['CHECK inline em ADD COLUMN', 'ALTER TABLE "u" ADD COLUMN "x" int CHECK ("x" > 0);', /regra nova/],
+		[
+			'REFERENCES inline em ADD COLUMN',
+			'ALTER TABLE "u" ADD COLUMN "x" int REFERENCES "t" ("id");',
+			/regra nova/,
+		],
+		['PRIMARY KEY inline em ADD COLUMN', 'ALTER TABLE "u" ADD COLUMN "x" int PRIMARY KEY;', /regra nova/],
+		['DISABLE TRIGGER', 'ALTER TABLE "evento" DISABLE TRIGGER ALL;', /trigger/i],
+		['ENABLE TRIGGER', 'ALTER TABLE "evento" ENABLE TRIGGER "t";', /trigger/i],
+		['ENABLE ALWAYS TRIGGER', 'ALTER TABLE "evento" ENABLE ALWAYS TRIGGER "t";', /trigger/i],
+		['ação de ALTER TABLE desconhecida (CLUSTER)', 'ALTER TABLE "a" CLUSTER ON "ix";', /não reconhece/],
+		[
+			'ação de ALTER TABLE desconhecida (SET storage)',
+			'ALTER TABLE "a" SET (fillfactor = 50);',
+			/não reconhece/,
+		],
+		[
+			'uma ação conhecida e uma desconhecida no mesmo ALTER',
+			'ALTER TABLE "a" ADD COLUMN "x" text, DISABLE TRIGGER ALL;',
+			/não reconhece/,
+		],
+		[
+			'UPDATE sem WHERE escondido dentro de CTE com escrita',
+			"WITH changed AS (UPDATE users SET role = 'x' RETURNING id) UPDATE audit SET touched = true WHERE id IN (SELECT id FROM changed);",
+			/UPDATE sem WHERE/,
+		],
+		[
+			'CREATE FUNCTION com SECURITY DEFINER',
+			'CREATE FUNCTION public.admin_read() RETURNS int LANGUAGE sql SECURITY DEFINER AS $$ SELECT 1 $$;',
+			/SECURITY DEFINER/,
+		],
+	])('%s', (_nome, sql, motivo) => hold(sql, motivo))
+
+	it('as ações de ALTER TABLE conhecidas continuam passando, e aspas não enganam', () => {
+		auto('ALTER TABLE "a" ADD COLUMN "x" text, ADD COLUMN "y" int DEFAULT 0;')
+		auto('ALTER TABLE "a" ADD COLUMN IF NOT EXISTS "x" text NOT NULL DEFAULT \'a\';')
+		auto('ALTER TABLE "a" DROP CONSTRAINT "c";')
+		auto('ALTER TABLE "a" ENABLE ROW LEVEL SECURITY;')
+		auto('ALTER TABLE "a" ALTER COLUMN "b" DROP NOT NULL;')
+		auto('ALTER TABLE "a" ALTER COLUMN "b" SET DEFAULT 1;')
+		auto('ALTER TABLE "a" ADD COLUMN "unique_x" text;')
+		auto('ALTER TABLE "a" ADD COLUMN "check_x" text, ADD COLUMN "references" text;')
+	})
+
+	it('UPDATE em CTE com WHERE em cada UPDATE continua passando', () => {
+		auto(
+			"WITH changed AS (UPDATE users SET role = 'x' WHERE id = 1 RETURNING id) UPDATE audit SET touched = true WHERE id IN (SELECT id FROM changed);",
+		)
+	})
+
+	it('CREATE FUNCTION comum continua passando', () => {
+		auto('CREATE FUNCTION f() RETURNS int AS $$ SELECT 1 $$ LANGUAGE sql;')
+	})
+})
+
 describe('histórico: o veredito das migrations até a 0063 está travado', () => {
 	const PASTA = join(import.meta.dir, '../../src/shared/db/drizzle/migrations')
 	const ULTIMA_TRAVADA = 63
@@ -369,12 +436,14 @@ describe('histórico: o veredito das migrations até a 0063 está travado', () =
 		'0054_triagem_do_lead',
 		'0055_envio_de_lead',
 		'0057_vgv_e_comissao',
+		'0058_follow_up_mensal',
 		'0060_pedido_do_lead_da_captura',
+		'0061_metas_de_venda',
 		'0062_vendedor_da_venda',
 		'0063_marcos_da_assinatura',
 	]
 
-	it('28 passam sozinhas e exatamente 34 ficam retidas', () => {
+	it('26 passam sozinhas e exatamente 36 ficam retidas', () => {
 		const tags = readdirSync(PASTA)
 			.filter(arquivo => /^\d{4}_.*\.sql$/.test(arquivo))
 			.map(arquivo => arquivo.replace(/\.sql$/, ''))

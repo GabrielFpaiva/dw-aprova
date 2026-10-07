@@ -162,17 +162,34 @@ async function rollBack(
  * Migrations cujo arquivo no repositório já não bate com o hash que o drizzle gravou ao aplicá-las em produção.
  * Só avisa: o histórico tem migrations editadas depois de criadas, e bloquear por isso travaria o primeiro ensaio.
  */
-async function editedMigrations(deps: ReleaseDeps, journal: Journal): Promise<string[]> {
+async function editedMigrations(
+	deps: ReleaseDeps,
+	journal: Journal,
+	lastCreatedAt: number | null,
+): Promise<{ edited: string[]; missing: string[] }> {
 	const recorded = new Map((await deps.database.appliedHashes()).map(row => [row.createdAt, row.hash]))
-	return journal.entries
-		.filter(entry => {
-			const hash = recorded.get(entry.when)
-			return (
-				hash !== undefined &&
-				hash !== createHash('sha256').update(deps.files.migrationSql(entry.tag)).digest('hex')
-			)
-		})
-		.map(entry => entry.tag)
+	const edited: string[] = []
+	const missing: string[] = []
+	for (const entry of journal.entries) {
+		const hash = recorded.get(entry.when)
+		if (hash === undefined) {
+			// Pela data, esta migration já deveria estar aplicada; sem registro dela no banco, o histórico não é o do repositório.
+			if (lastCreatedAt !== null && entry.when <= lastCreatedAt) missing.push(entry.tag)
+			continue
+		}
+		if (hash !== createHash('sha256').update(deps.files.migrationSql(entry.tag)).digest('hex'))
+			edited.push(entry.tag)
+	}
+	return { edited, missing }
+}
+
+/**
+ * O que o Gabriel digita para liberar migration retida: o nome da última pendente e um hash curto do SQL de TODAS as
+ * pendentes. Se o SQL mudar depois da revisão, o código muda e a aprovação antiga deixa de valer.
+ */
+function approvalCode(pending: PendingReport[], files: Files): string {
+	const material = pending.map(p => `${p.tag}\n${files.migrationSql(p.tag)}`).join('\n--\n')
+	return `${pending.at(-1)?.tag ?? ''}@${createHash('sha256').update(material).digest('hex').slice(0, 8)}`
 }
 
 export async function release(deps: ReleaseDeps, options: ReleaseOptions): Promise<ReleaseResult> {
@@ -196,10 +213,17 @@ export async function release(deps: ReleaseDeps, options: ReleaseOptions): Promi
 	}
 
 	const journal = files.journal()
-	const found = discoverPending(journal, await database.applied())
+	const appliedState = await database.applied()
+	const found = discoverPending(journal, appliedState)
 	if (found.kind === 'drift') return { status: 'drift', reason: found.reason }
 
-	const edited = await editedMigrations(deps, journal)
+	const { edited, missing } = await editedMigrations(deps, journal, appliedState.lastCreatedAt)
+	if (missing.length) {
+		return {
+			status: 'drift',
+			reason: `pela data, ${missing.map(tag => `\`${tag}\``).join(', ')} já deveria estar aplicada, mas não há registro dela em drizzle.__drizzle_migrations`,
+		}
+	}
 	const pending: PendingReport[] =
 		found.kind === 'pending'
 			? found.migrations.map(migration => ({
@@ -211,7 +235,7 @@ export async function release(deps: ReleaseDeps, options: ReleaseOptions): Promi
 
 	if (options.dryRun) return { status: 'dry-run', pending, ...editedInfo(edited) }
 
-	const approveWith = pending.at(-1)?.tag ?? ''
+	const approveWith = approvalCode(pending, files)
 	if (pending.some(p => p.verdict === 'hold') && options.approveHold !== approveWith) {
 		return { status: 'held', pending, approveWith, ...editedInfo(edited) }
 	}
