@@ -14,6 +14,14 @@ export function assertProductionDatabase(url: string | undefined): string {
 			'RELEASE_DATABASE_URL não está definida (o release nunca lê DATABASE_URL nem o .env da raiz)',
 		)
 	}
+	// O `pg` lê a URL com o `pg-connection-string`, que deixa `?host=` e `?hostaddr=` valerem sobre o host da
+	// autoridade: `new URL(url).hostname` diria "remoto" e a conexão iria para outro lugar.
+	const query = new URL(url).searchParams
+	if (query.has('host') || query.has('hostaddr')) {
+		throw new Error(
+			'RELEASE_DATABASE_URL não pode ter host= nem hostaddr= na query: o driver o usa no lugar do host da URL',
+		)
+	}
 	if (isLocalDatabase(url)) {
 		throw new Error('RELEASE_DATABASE_URL aponta para um banco local: o release só roda contra produção')
 	}
