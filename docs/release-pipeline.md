@@ -6,7 +6,7 @@ falhar. Desenho e decisões em `docs/superpowers/specs/2026-10-07-pipeline-de-re
 
 ## O que ele faz, nesta ordem
 
-0. Confere que o commit ainda é a ponta da `main`. Se já existe um mais novo, **pula** (sem aplicar nada): o release do
+0. Confere que o CI do commit exato terminou verde (vale também para o clique manual) e que ele ainda é a ponta da `main`. Se o CI não está verde, **recusa**. Se já existe um commit mais novo, **pula** (sem aplicar nada): o release do
    mais novo cuida de tudo. Isso evita que dois merges seguidos façam a produção voltar para o commit mais velho.
 1. Lê em produção (só leitura) a última migration registrada e compara com o `_journal.json`.
 2. Classifica cada migration pendente: `auto` (só adiciona) ou `hold` (pode apagar ou mudar algo que a API velha usa).
@@ -14,18 +14,18 @@ falhar. Desenho e decisões em `docs/superpowers/specs/2026-10-07-pipeline-de-re
 4. Todas `auto`? Aplica (esperando no máximo 10 s por um lock de tabela: se a tabela estiver ocupada, a migration
    desiste, nada é aplicado e não há deploy; é só rodar de novo), confere a contagem e pede o deploy do commit ao Render.
 5. Espera o deploy ficar `live` (até 10 min) e confere `GET /version`: o commit tem que ser o pedido e as migrations
-   têm que bater com o journal. Falhou? Pede o rollback ao deploy que estava no ar. Se o deploy estourou o tempo, cancela
+   têm que bater com o journal. Falhou? Pede o rollback ao deploy que estava no ar. Se o Render responder "na fila" (202) sem id, acha na lista o deploy do commit e o acompanha do mesmo jeito. Se uma migration retida e liberada já tinha sido aplicada, o resumo avisa **com urgência** que a API anterior pode não funcionar com o banco atual. Se o deploy estourou o tempo, cancela
    o deploy preso antes do rollback, para ele não terminar depois e deixar a produção no commit errado.
 
 ## O que o verificador segura
 
-Além do que apaga ou muda tipo, ele segura o que **afrouxa segurança** (`DISABLE ROW LEVEL SECURITY`, `ALTER/CREATE POLICY`,
+Além do que apaga ou muda tipo, ele segura `CREATE TRIGGER` e `CREATE RULE` (valem na hora e podem recusar escritas da API velha) e todo `CREATE` que não esteja numa lista curta de objetos inertes (tabela, índice, tipo, sequência, schema, view, função, extensão). Segura também o que **afrouxa segurança** (`DISABLE ROW LEVEL SECURITY`, `ALTER/CREATE POLICY`,
 `GRANT … TO anon|authenticated|public`), `SET SCHEMA`, `CREATE OR REPLACE` de função, view, trigger e procedure, e olha
 **dentro de blocos `DO`**, inclusive o SQL escrito em `EXECUTE '…'`. Comando que ele não reconhece também espera o ok.
 
 ## Liberar uma migration retida
 
-**Actions → Release → Run workflow** (na branch `main`: de outra branch, só o `dry_run` roda), e em `approve_hold` digite o nome da **última migration pendente** (o resumo do
+**Actions → Release → Run workflow** (sempre na branch `main`: de outra branch o workflow não roda, porque o job usa os segredos de produção), e em `approve_hold` digite o nome da **última migration pendente** (o resumo do
 release parado mostra o texto exato, ex.: `0064_renda_sai_do_cliente`). O nome digitado impede que o clique valha para
 uma migration que você não viu. Para forçar a espera de uma migration que o verificador deixaria passar (ela reescreve
 dados com sentido novo, por exemplo), escreva `-- release: hold` em qualquer linha do arquivo `.sql`.

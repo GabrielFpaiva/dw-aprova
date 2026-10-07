@@ -27,13 +27,12 @@ concurrency:
 jobs:
   release:
     # O disparo automático só vale com RELEASE_ENABLED=true (variável do repo, ligada depois do primeiro
-    # dry-run bom).
-    #
-    # Manual: release de verdade só a partir da main; de outra branch, só o ensaio (dry_run), que apenas lê. Assim
-    # um clique descuidado não leva código de branch não mesclada à produção com os segredos.
-    # Automático: só para CI de push na própria main deste repositório (nunca de fork), com o CI verde.
+    # dry-run bom). Manual (inclusive o dry-run): só a partir da main, porque o job roda o código da branch escolhida
+    # com os segredos de produção; código de branch não mesclada nunca os recebe.
+    # Automático: só para CI de push na própria main deste repositório (nunca de fork), com o CI verde. O CLI
+    # confere de novo o CI do commit exato, então o clique manual não fura essa trava.
     if: >-
-      (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || inputs.dry_run)) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_run' &&
        github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push' &&
@@ -42,6 +41,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      # Ler o resultado do CI do commit e a ponta da main.
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with:

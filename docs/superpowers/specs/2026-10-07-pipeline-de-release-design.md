@@ -71,12 +71,12 @@ Na API: `GET /version` devolve `{ commit, migrations }`. `commit` vem de `RENDER
 
 Entrada: o SQL da migration. Os comentários são lidos antes de removidos para achar o marcador. Os comandos se separam por `--> statement-breakpoint` e por `;`, **sem partir blocos `$$ … $$`**.
 
-- **`auto`:** `CREATE` (tabela, índice, tipo, extensão), `ADD COLUMN` anulável ou com `DEFAULT`, `ALTER TYPE … ADD VALUE`, `ADD CONSTRAINT` (chave estrangeira, `CHECK`, `UNIQUE`: se violar, a migration desfaz sozinha), `UPDATE` com `WHERE`, `INSERT`, `GRANT`, `REVOKE`, `COMMENT`, `DROP INDEX`, `DROP CONSTRAINT`, e `DO $$` sem comando destrutivo dentro.
-- **`hold`:** `DROP TABLE/COLUMN/TYPE/SCHEMA/FUNCTION/TRIGGER/POLICY`, `ALTER COLUMN … TYPE`, `SET NOT NULL`, `ADD COLUMN … NOT NULL` sem `DEFAULT`, `RENAME`, `DELETE`, `TRUNCATE`, `UPDATE` sem `WHERE`, `CREATE OR REPLACE FUNCTION`, `cron.schedule`.
+- **`auto`:** `CREATE` de objeto inerte (tabela, índice, tipo, sequência, schema, view, função, extensão), `ADD COLUMN` anulável ou com `DEFAULT`, `ALTER TYPE … ADD VALUE`, `ADD CONSTRAINT` (chave estrangeira, `CHECK`, `UNIQUE`: se violar, a migration desfaz sozinha), `UPDATE` com `WHERE` do próprio `UPDATE` (um `WHERE` só dentro de CTE ou subconsulta não vale), `INSERT`, `GRANT`, `REVOKE`, `COMMENT`, `DROP INDEX`, `DROP CONSTRAINT`, e `DO $$` sem comando destrutivo dentro.
+- **`hold`:** `DROP TABLE/COLUMN/TYPE/SCHEMA/FUNCTION/TRIGGER/POLICY`, `ALTER COLUMN … TYPE`, `SET NOT NULL`, `ADD COLUMN … NOT NULL` sem `DEFAULT`, `RENAME`, `DELETE`, `TRUNCATE`, `UPDATE` sem `WHERE`, `CREATE TRIGGER`, `CREATE RULE`, qualquer outro `CREATE` fora da lista de objetos inertes, `CREATE OR REPLACE` de função, view, trigger ou procedure, `cron.schedule`, e o que afrouxa segurança (`DISABLE ROW LEVEL SECURITY`, `ALTER/CREATE POLICY`, `GRANT … TO anon|authenticated|public`, `SET SCHEMA`). O verificador olha também dentro de blocos `DO` e do SQL escrito em `EXECUTE '…'`, e lê identificadores entre aspas duplas como texto, não como comentário.
 - **Falha fechada:** comando não reconhecido é `hold`.
 - **Marcador manual:** `-- release: hold` em qualquer linha força `hold`. É a saída para migration que reescreve dados com sentido novo (como a 0039), que regra estática não enxerga.
 
-Medido nas 62 migrations do histórico: **52 `auto`, 10 `hold`** (0017, 0021, 0030, 0037, 0038, 0039, 0041, 0043, 0052, 0055). Limitação: o verificador não entende o significado de um `UPDATE … WHERE` que reinterpreta dados. É um cinto de segurança, e a revisão da PR continua valendo.
+Medido nas 62 migrations do histórico: **49 `auto`, 13 `hold`** (0010, 0014, 0017, 0021, 0028, 0030, 0037, 0038, 0039, 0041, 0043, 0052, 0055). As três primeiras entradas além das 10 do desenho inicial (0010, 0014, 0028) são `CREATE TRIGGER ... append_only`: o trigger recusa `UPDATE` e `DELETE` na hora, então a API velha pode quebrar. Foi o Codex quem apontou na PR #210. Limitação: o verificador não entende o significado de um `UPDATE … WHERE` que reinterpreta dados. É um cinto de segurança, e a revisão da PR continua valendo.
 
 ### Descoberta de pendentes
 

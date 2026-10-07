@@ -4,7 +4,7 @@ import { HttpApiProbe } from './api'
 import { parseConfig } from './config'
 import { PostgresDatabase } from './database'
 import { MigrationFiles } from './files'
-import { githubMainTip } from './github'
+import { githubCiPassed, githubMainTip } from './github'
 import { release } from './release'
 import { RenderClient } from './render'
 import { exitCode, summarize, summarizeError } from './summary'
@@ -23,6 +23,7 @@ async function main(): Promise<number> {
 				files: new MigrationFiles(MIGRATIONS),
 				isLatest: async commit =>
 					(await githubMainTip(config.githubRepository, config.githubToken)) === commit,
+				ciPassed: commit => githubCiPassed(config.githubRepository, config.githubToken, commit),
 				log: line => console.log(line),
 				now: () => Date.now(),
 				sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),

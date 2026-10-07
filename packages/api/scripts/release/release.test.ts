@@ -34,6 +34,7 @@ interface Cenario {
 	rollbackStatuses: DeployStatus[]
 	countDepoisDeAplicar: number
 	latest: boolean
+	ciGreen: boolean
 	createDeployError: Error | null
 	cancelError: Error | null
 }
@@ -49,6 +50,7 @@ function montar(sobrescrever: Partial<Cenario> = {}) {
 		rollbackStatuses: ['live'],
 		countDepoisDeAplicar: 3,
 		latest: true,
+		ciGreen: true,
 		createDeployError: null,
 		cancelError: null,
 		...sobrescrever,
@@ -105,6 +107,7 @@ function montar(sobrescrever: Partial<Cenario> = {}) {
 		api,
 		files,
 		isLatest: async () => o.latest,
+		ciPassed: async () => o.ciGreen,
 		log: () => {},
 		now: () => clock,
 		sleep: async ms => {
@@ -189,6 +192,58 @@ describe('release: commit que já não é o mais novo', () => {
 	it('o ensaio (dry-run) não se importa: só lê', async () => {
 		const { deps } = montar({ latest: false })
 		expect((await release(deps, { ...opcoes, dryRun: true })).status).toBe('dry-run')
+	})
+})
+
+describe('release: CI verde para o commit exato', () => {
+	it('sem CI verde para o commit, não aplica nada nem faz deploy (vale também para o clique manual)', async () => {
+		const { deps, events } = montar({ ciGreen: false, applied: { count: 2, lastCreatedAt: 200 } })
+		const resultado = await release(deps, opcoes)
+		expect(resultado).toMatchObject({ status: 'ci-not-green' })
+		expect(events).toEqual([])
+	})
+
+	it('o ensaio (dry-run) não exige CI: só lê', async () => {
+		const { deps } = montar({ ciGreen: false })
+		expect((await release(deps, { ...opcoes, dryRun: true })).status).toBe('dry-run')
+	})
+
+	it('commit velho é pulado antes de perguntar pelo CI', async () => {
+		const { deps } = montar({ latest: false, ciGreen: false })
+		expect((await release(deps, opcoes)).status).toBe('stale')
+	})
+})
+
+describe('release: migration retida liberada e depois uma falha', () => {
+	const liberada = { applied: { count: 2, lastCreatedAt: 200 }, sql: PERIGOSA }
+	const aprovando = { ...opcoes, approveHold: '0002_nova' }
+
+	it('deploy que falha depois de migration retida aplicada avisa quais foram aplicadas', async () => {
+		const { deps } = montar({ ...liberada, statuses: ['build_failed'] })
+		expect(await release(deps, aprovando)).toEqual({
+			status: 'deploy-failed',
+			deployStatus: 'build_failed',
+			appliedHeld: ['0002_nova'],
+		})
+	})
+
+	it('rollback depois de migration retida aplicada avisa o mesmo', async () => {
+		const { deps } = montar({ ...liberada, versions: [{ commit: OUTRO_COMMIT, migrations: 3 }] })
+		const resultado = await release(deps, aprovando)
+		expect(resultado).toMatchObject({ status: 'rolled-back', appliedHeld: ['0002_nova'] })
+	})
+
+	it('falha ao pedir o deploy depois de migration retida aplicada avisa o mesmo', async () => {
+		const { deps } = montar({ ...liberada, createDeployError: new Error('render 500') })
+		expect(await release(deps, aprovando)).toMatchObject({
+			status: 'deploy-failed',
+			appliedHeld: ['0002_nova'],
+		})
+	})
+
+	it('só migrations seguras: nenhum aviso (a chave nem aparece)', async () => {
+		const { deps } = montar({ applied: { count: 2, lastCreatedAt: 200 }, statuses: ['build_failed'] })
+		expect(await release(deps, opcoes)).toEqual({ status: 'deploy-failed', deployStatus: 'build_failed' })
 	})
 })
 

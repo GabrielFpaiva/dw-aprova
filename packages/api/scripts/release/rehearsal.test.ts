@@ -81,6 +81,7 @@ describe('ensaio do release', () => {
 				api: new HttpApiProbe(url),
 				files: new MigrationFiles(completa),
 				isLatest: async () => true,
+				ciPassed: async () => true,
 				log: () => {},
 				now: () => Date.now(),
 				sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),

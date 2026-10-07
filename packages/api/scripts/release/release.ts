@@ -25,6 +25,8 @@ export interface ReleaseDeps {
 	files: Files
 	/** O commit ainda é a ponta da main? Release de commit velho não pode passar por cima de um mais novo. */
 	isLatest(commit: string): Promise<boolean>
+	/** O CI deste commit exato terminou verde? Vale para o disparo automático e para o clique manual. */
+	ciPassed(commit: string): Promise<boolean>
 	log(line: string): void
 	now(): number
 	sleep(ms: number): Promise<void>
@@ -52,11 +54,15 @@ export type ReleaseResult =
 	| { status: 'stale'; reason: string }
 	| { status: 'held'; pending: PendingReport[]; approveWith: string }
 	| { status: 'drift'; reason: string }
-	| { status: 'deploy-failed'; deployStatus: string }
-	| { status: 'rolled-back'; reason: string }
-	| { status: 'rollback-failed'; reason: string }
+	| { status: 'ci-not-green'; reason: string }
+	// `appliedHeld`: migrations retidas, liberadas à mão e já aplicadas. Elas podem ter apagado algo que a API
+	// anterior usa, então a volta atrás deixa de ser garantia de uma API funcionando.
+	| { status: 'deploy-failed'; deployStatus: string; appliedHeld?: string[] }
+	| { status: 'rolled-back'; reason: string; appliedHeld?: string[] }
+	| { status: 'rollback-failed'; reason: string; appliedHeld?: string[] }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
+const heldInfo = (held: string[]) => (held.length ? { appliedHeld: held } : {})
 const short = (sha: string | null) => (sha ? sha.slice(0, 7) : 'nenhum')
 
 async function waitForDeploy(
@@ -111,8 +117,15 @@ async function rollBack(
 	timeoutMs: number,
 	pollMs: number,
 	cancelId?: string,
+	appliedHeld: string[] = [],
 ): Promise<ReleaseResult> {
-	if (!previous) return { status: 'rollback-failed', reason: `${reason}; não havia deploy anterior no ar` }
+	if (!previous) {
+		return {
+			status: 'rollback-failed',
+			reason: `${reason}; não havia deploy anterior no ar`,
+			...heldInfo(appliedHeld),
+		}
+	}
 	if (cancelId) {
 		// O deploy que estourou o tempo ainda pode terminar depois do rollback e deixar a produção no commit sem conferir.
 		await deps.render.cancelDeploy(cancelId).catch(error => {
@@ -122,11 +135,20 @@ async function rollBack(
 	try {
 		const rollbackId = await deps.render.rollback(previous)
 		const status = await waitForDeploy(deps, rollbackId, timeoutMs, pollMs)
-		if (status !== 'live')
-			return { status: 'rollback-failed', reason: `${reason}; o rollback terminou como ${status}` }
-		return { status: 'rolled-back', reason }
+		if (status !== 'live') {
+			return {
+				status: 'rollback-failed',
+				reason: `${reason}; o rollback terminou como ${status}`,
+				...heldInfo(appliedHeld),
+			}
+		}
+		return { status: 'rolled-back', reason, ...heldInfo(appliedHeld) }
 	} catch (error) {
-		return { status: 'rollback-failed', reason: `${reason}; o rollback falhou: ${message(error)}` }
+		return {
+			status: 'rollback-failed',
+			reason: `${reason}; o rollback falhou: ${message(error)}`,
+			...heldInfo(appliedHeld),
+		}
 	}
 }
 
@@ -140,6 +162,13 @@ export async function release(deps: ReleaseDeps, options: ReleaseOptions): Promi
 		return {
 			status: 'stale',
 			reason: `o commit ${short(options.commit)} já não é a ponta da main: há um release mais novo na fila`,
+		}
+	}
+
+	if (!options.dryRun && !(await deps.ciPassed(options.commit))) {
+		return {
+			status: 'ci-not-green',
+			reason: `o CI do commit ${short(options.commit)} não terminou verde (ou ainda está rodando)`,
 		}
 	}
 
@@ -163,6 +192,9 @@ export async function release(deps: ReleaseDeps, options: ReleaseOptions): Promi
 		return { status: 'held', pending, approveWith }
 	}
 
+	// Só chega aqui com retida se o Gabriel digitou a aprovação: elas vão ser aplicadas agora.
+	const appliedHeld = pending.filter(p => p.verdict === 'hold').map(p => p.tag)
+
 	if (pending.length) {
 		await database.apply()
 		const after = await database.applied()
@@ -182,7 +214,11 @@ export async function release(deps: ReleaseDeps, options: ReleaseOptions): Promi
 		deployId = await render.createDeploy(options.commit)
 	} catch (error) {
 		// As migrations seguras já foram aplicadas (só adicionam), então a API que está no ar segue funcionando.
-		return { status: 'deploy-failed', deployStatus: `erro ao falar com o Render: ${message(error)}` }
+		return {
+			status: 'deploy-failed',
+			deployStatus: `erro ao falar com o Render: ${message(error)}`,
+			...heldInfo(appliedHeld),
+		}
 	}
 	log(`deploy ${deployId} pedido para o commit ${short(options.commit)}`)
 
@@ -195,10 +231,11 @@ export async function release(deps: ReleaseDeps, options: ReleaseOptions): Promi
 			timeoutMs,
 			pollMs,
 			deployId,
+			appliedHeld,
 		)
 	}
 	// Se o deploy falha sozinho, o Render mantém a versão antiga no ar: não há o que desfazer.
-	if (outcome !== 'live') return { status: 'deploy-failed', deployStatus: outcome }
+	if (outcome !== 'live') return { status: 'deploy-failed', deployStatus: outcome, ...heldInfo(appliedHeld) }
 
 	const problem = await verify(
 		deps,
@@ -206,7 +243,7 @@ export async function release(deps: ReleaseDeps, options: ReleaseOptions): Promi
 		attempts,
 		pollMs,
 	)
-	if (problem) return rollBack(deps, previous, problem, timeoutMs, pollMs)
+	if (problem) return rollBack(deps, previous, problem, timeoutMs, pollMs, undefined, appliedHeld)
 
 	return { status: 'ok', migrated: pending.map(p => p.tag), deployId }
 }

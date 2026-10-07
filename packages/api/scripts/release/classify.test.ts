@@ -159,12 +159,82 @@ describe('classifyMigration: não deixa passar o que se esconde', () => {
 	})
 })
 
+describe('classifyMigration: achados do Codex na PR #210', () => {
+	it.each([
+		// WHERE que não é do UPDATE
+		[
+			'UPDATE com WHERE só dentro de uma CTE',
+			"WITH ids AS (SELECT id FROM users WHERE active) UPDATE users SET role = 'x';",
+			/UPDATE sem WHERE/,
+		],
+		[
+			'UPDATE com WHERE só dentro de subconsulta do SET',
+			'UPDATE a SET b = (SELECT c FROM t WHERE t.id = 1);',
+			/UPDATE sem WHERE/,
+		],
+		// CREATE que muda o comportamento na hora
+		[
+			'CREATE TRIGGER',
+			'CREATE TRIGGER "t" BEFORE INSERT ON "a" FOR EACH ROW EXECUTE FUNCTION f();',
+			/trigger/,
+		],
+		[
+			'CREATE CONSTRAINT TRIGGER',
+			'CREATE CONSTRAINT TRIGGER "t" AFTER INSERT ON "a" EXECUTE FUNCTION f();',
+			/trigger/,
+		],
+		['CREATE RULE', 'CREATE RULE "r" AS ON INSERT TO "a" DO INSTEAD NOTHING;', /rule|regra/i],
+		['CREATE EVENT TRIGGER', 'CREATE EVENT TRIGGER "e" ON ddl_command_end EXECUTE FUNCTION f();', /trigger/],
+		['CREATE ROLE', 'CREATE ROLE "novo" LOGIN;', /não reconhecido/],
+		['CREATE PUBLICATION', 'CREATE PUBLICATION "p" FOR ALL TABLES;', /não reconhecido/],
+		// aspas duplas escondendo o resto do comando
+		[
+			'traço duplo dentro de identificador entre aspas',
+			'ALTER TABLE "a--b" DROP COLUMN "secret";',
+			/apaga objeto/,
+		],
+		[
+			'ponto e vírgula dentro de identificador entre aspas',
+			'ALTER TABLE "a;b" DROP COLUMN "secret";',
+			/apaga objeto/,
+		],
+		[
+			'abre-comentário dentro de identificador entre aspas',
+			'ALTER TABLE "a/*b" DROP COLUMN "c"; ALTER TABLE x ADD COLUMN y text; /* */',
+			/apaga objeto/,
+		],
+	])('%s', (_nome, sql, motivo) => hold(sql, motivo))
+
+	it('o que continua seguro continua passando', () => {
+		auto('UPDATE a SET b = 1 WHERE c IN (SELECT id FROM t WHERE ativo);')
+		auto('WITH ids AS (SELECT id FROM t WHERE ativo) UPDATE a SET b = 1 FROM ids WHERE a.id = ids.id;')
+		auto('UPDATE a SET b = 1 WHERE c = 2;')
+		auto('CREATE TABLE "a" ("id" int);')
+		auto('CREATE UNIQUE INDEX "ix" ON "a" ("b");')
+		auto("CREATE TYPE \"estado\" AS ENUM ('A', 'B');")
+		auto('CREATE FUNCTION f() RETURNS int AS $$ SELECT 1 $$ LANGUAGE sql;')
+		auto('CREATE VIEW "v" AS SELECT 1;')
+		auto('CREATE EXTENSION IF NOT EXISTS pgcrypto;')
+		auto('CREATE SEQUENCE "s";')
+	})
+
+	it('aspas duplas com aspas escapadas dentro não confundem o separador', () => {
+		expect(splitStatements('ALTER TABLE "a""b;c" ADD COLUMN "d" text; SELECT 1;')).toEqual([
+			'ALTER TABLE "a""b;c" ADD COLUMN "d" text',
+			'SELECT 1',
+		])
+	})
+})
+
 describe('histórico: o veredito das migrations até a 0063 está travado', () => {
 	const PASTA = join(import.meta.dir, '../../src/shared/db/drizzle/migrations')
 	const ULTIMA_TRAVADA = 63
 	const RETIDAS = [
+		'0010_red_puff_adder',
+		'0014_worried_stingray',
 		'0017_careless_shriek',
 		'0021_cron_lembretes_de_visita',
+		'0028_evento_pedido_titular_append_only',
 		'0030_cron_reconsulta_de_credito',
 		'0037_papel_no_auth',
 		'0038_carteira_de_corretor_ativo',
@@ -175,7 +245,7 @@ describe('histórico: o veredito das migrations até a 0063 está travado', () =
 		'0055_envio_de_lead',
 	]
 
-	it('52 passam sozinhas e exatamente 10 ficam retidas', () => {
+	it('49 passam sozinhas e exatamente 13 ficam retidas', () => {
 		const tags = readdirSync(PASTA)
 			.filter(arquivo => /^\d{4}_.*\.sql$/.test(arquivo))
 			.map(arquivo => arquivo.replace(/\.sql$/, ''))

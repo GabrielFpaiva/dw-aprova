@@ -33,7 +33,16 @@ export interface Render {
 const BASE_URL = 'https://api.render.com/v1'
 
 export class RenderClient implements Render {
-	constructor(private cfg: { apiKey: string; serviceId: string; baseUrl?: string; fetchFn?: typeof fetch }) {}
+	constructor(
+		private cfg: {
+			apiKey: string
+			serviceId: string
+			baseUrl?: string
+			fetchFn?: typeof fetch
+			/** Espera entre as consultas à lista quando o deploy aceito na fila ainda não apareceu. */
+			retryMs?: number
+		},
+	) {}
 
 	private async call<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
 		const f = this.cfg.fetchFn ?? fetch
@@ -52,7 +61,9 @@ export class RenderClient implements Render {
 			const detail = await res.text().catch(() => '')
 			throw new Error(`render ${res.status} em ${method} ${path}${detail ? `: ${detail.slice(0, 200)}` : ''}`)
 		}
-		return (await res.json()) as T
+		// O Render responde 202 "na fila" sem corpo: corpo vazio é uma resposta válida, não um erro de JSON.
+		const text = await res.text()
+		return (text ? JSON.parse(text) : {}) as T
 	}
 
 	async liveDeployId(): Promise<string | null> {
@@ -65,8 +76,23 @@ export class RenderClient implements Render {
 			method: 'POST',
 			body: { commitId: commit, clearCache: 'do_not_clear' },
 		})
-		if (!deploy.id) throw new Error('o Render não devolveu o id do deploy (talvez na fila)')
-		return deploy.id
+		if (deploy.id) return deploy.id
+		return this.findDeployOf(commit)
+	}
+
+	/** Deploy aceito na fila (202 sem id): acha, na lista, o deploy do commit pedido para poder acompanhá-lo. */
+	private async findDeployOf(commit: string): Promise<string> {
+		const attempts = 5
+		for (let attempt = 0; attempt < attempts; attempt++) {
+			const items =
+				await this.call<{ deploy: { id: string; commit?: { id?: string } } }[]>('/deploys?limit=10')
+			const found = (Array.isArray(items) ? items : []).find(item => item.deploy.commit?.id === commit)
+			if (found) return found.deploy.id
+			if (attempt < attempts - 1) await new Promise(resolve => setTimeout(resolve, this.cfg.retryMs ?? 2000))
+		}
+		throw new Error(
+			`o Render aceitou o deploy na fila, mas não achei na lista o deploy do commit ${commit.slice(0, 7)}`,
+		)
 	}
 
 	async deployStatus(deployId: string): Promise<DeployStatus> {

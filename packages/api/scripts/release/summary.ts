@@ -15,6 +15,17 @@ function table(pending: PendingReport[]): string {
 	].join('\n')
 }
 
+/** Migrations retidas, liberadas à mão, já estão no banco: a garantia de "a API anterior continua funcionando" some. */
+function heldWarning(held: string[] | undefined): string | null {
+	if (!held?.length) return null
+	const tags = held.map(tag => `\`${tag}\``).join(', ')
+	return `Ação urgente: as migrations retidas que você liberou já foram aplicadas (${tags}). Elas podem ter apagado ou mudado algo que a versão anterior da API usa, então a API que está no ar pode não funcionar com o banco atual. Confira agora.`
+}
+
+function joinParts(parts: Array<string | null>): string {
+	return parts.filter((part): part is string => part !== null).join('\n')
+}
+
 export function exitCode(result: ReleaseResult): 0 | 1 {
 	// `stale` é um release pulado de propósito, não uma falha.
 	return result.status === 'ok' || result.status === 'dry-run' || result.status === 'stale' ? 0 : 1
@@ -62,22 +73,41 @@ export function summarize(result: ReleaseResult, commit: string): string {
 				'',
 				'Nada foi aplicado e a API não foi atualizada. Confira `drizzle.__drizzle_migrations` em produção contra o `_journal.json`.',
 			].join('\n')
+		case 'ci-not-green':
+			return [
+				'## Release recusado: o CI deste commit não está verde',
+				'',
+				result.reason,
+				'',
+				'Nada foi aplicado e a API não foi atualizada. Espere o CI terminar verde (ou corrija o que falhou) e rode de novo.',
+			].join('\n')
 		case 'deploy-failed':
 			return [
 				'## Deploy falhou',
 				'',
-				`O Render terminou o deploy como \`${result.deployStatus}\` e manteve a versão anterior no ar. As migrations seguras já aplicadas só adicionam, então a versão anterior continua funcionando.`,
+				`O Render terminou o deploy como \`${result.deployStatus}\` e manteve a versão anterior no ar.`,
+				'',
+				heldWarning(result.appliedHeld) ??
+					'As migrations seguras já aplicadas só adicionam, então a versão anterior continua funcionando.',
 			].join('\n')
 		case 'rolled-back':
-			return ['## Release falhou e a API voltou à versão anterior', '', result.reason].join('\n')
+			return joinParts([
+				'## Release falhou e a API voltou à versão anterior',
+				'',
+				result.reason,
+				heldWarning(result.appliedHeld) && '',
+				heldWarning(result.appliedHeld),
+			])
 		case 'rollback-failed':
-			return [
+			return joinParts([
 				'## Atenção: o release falhou e a volta automática também',
 				'',
 				result.reason,
 				'',
 				'Confira o serviço no painel do Render agora.',
-			].join('\n')
+				heldWarning(result.appliedHeld) && '',
+				heldWarning(result.appliedHeld),
+			])
 	}
 }
 

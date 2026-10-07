@@ -49,11 +49,6 @@ describe('RenderClient', () => {
 		expect(headers(chamadas[0]!)['content-type']).toBe('application/json')
 	})
 
-	it('createDeploy falha se o Render não devolver o id (deploy enfileirado)', async () => {
-		const erro = await erroDe(cliente({ status: 202, body: {} }).render.createDeploy('abc'))
-		expect(erro.message).toContain('id do deploy')
-	})
-
 	it('deployStatus lê o status do deploy', async () => {
 		const { chamadas, render } = cliente({ body: { id: 'dep-2', status: 'update_in_progress' } })
 		expect(await render.deployStatus('dep-2')).toBe('update_in_progress')
@@ -79,5 +74,73 @@ describe('RenderClient', () => {
 		const erro = await erroDe(render.liveDeployId())
 		expect(erro.message).toMatch(/render 401 em GET/)
 		expect(erro.message).not.toContain('KEY')
+	})
+})
+
+describe('RenderClient: deploy aceito na fila (202 sem corpo)', () => {
+	function sequencia(respostas: { status: number; body?: unknown }[]) {
+		const chamadas: { url: string; method: string }[] = []
+		let i = 0
+		const fetchFn = (async (url: string, init: RequestInit) => {
+			chamadas.push({ url, method: String(init.method) })
+			const r = respostas[Math.min(i++, respostas.length - 1)] as { status: number; body?: unknown }
+			const texto = r.body === undefined ? '' : JSON.stringify(r.body)
+			return {
+				ok: r.status < 400,
+				status: r.status,
+				json: async () => JSON.parse(texto),
+				text: async () => texto,
+			}
+		}) as unknown as typeof fetch
+		return { chamadas, render: new RenderClient({ apiKey: 'KEY', serviceId: 'srv-1', fetchFn, retryMs: 0 }) }
+	}
+
+	it('202 sem corpo: acha na lista o deploy do commit e passa a acompanhá-lo', async () => {
+		const { chamadas, render } = sequencia([
+			{ status: 202 },
+			{
+				status: 200,
+				body: [{ deploy: { id: 'dep-q', status: 'queued', commit: { id: 'abc' } }, cursor: 'c' }],
+			},
+		])
+		expect(await render.createDeploy('abc')).toBe('dep-q')
+		expect(chamadas[1]?.url).toBe('https://api.render.com/v1/services/srv-1/deploys?limit=10')
+	})
+
+	it('escolhe o deploy do commit pedido, não o de outro commit', async () => {
+		const { render } = sequencia([
+			{ status: 202 },
+			{
+				status: 200,
+				body: [
+					{ deploy: { id: 'dep-outro', commit: { id: 'zzz' } }, cursor: 'c1' },
+					{ deploy: { id: 'dep-certo', commit: { id: 'abc' } }, cursor: 'c2' },
+				],
+			},
+		])
+		expect(await render.createDeploy('abc')).toBe('dep-certo')
+	})
+
+	it('tenta de novo enquanto o deploy da fila não aparece na lista', async () => {
+		const { chamadas, render } = sequencia([
+			{ status: 202 },
+			{ status: 200, body: [] },
+			{ status: 200, body: [{ deploy: { id: 'dep-q', commit: { id: 'abc' } }, cursor: 'c' }] },
+		])
+		expect(await render.createDeploy('abc')).toBe('dep-q')
+		expect(chamadas).toHaveLength(3)
+	})
+
+	it('lista em formato inesperado conta como "não achei"', async () => {
+		const { render } = sequencia([{ status: 202 }, { status: 200, body: {} }])
+		const erro = await erroDe(render.createDeploy('abcdef1234'))
+		expect(erro.message).toContain('na fila')
+	})
+
+	it('se o deploy nunca aparece, falha dizendo que ficou na fila (não finge que não houve pedido)', async () => {
+		const { render } = sequencia([{ status: 202 }, { status: 200, body: [] }])
+		const erro = await erroDe(render.createDeploy('abcdef1234'))
+		expect(erro.message).toContain('na fila')
+		expect(erro.message).toContain('abcdef1')
 	})
 })

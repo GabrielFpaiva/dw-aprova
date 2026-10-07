@@ -7,11 +7,11 @@ export interface Classification {
 
 const HOLD_MARKER = /--\s*release:\s*hold\b/i
 
-function closeQuote(sql: string, start: number): number {
+function closeQuote(sql: string, start: number, quote: string): number {
 	let i = start + 1
 	while (i < sql.length) {
-		if (sql[i] === "'") {
-			if (sql[i + 1] === "'") {
+		if (sql[i] === quote) {
+			if (sql[i + 1] === quote) {
 				i += 2
 				continue
 			}
@@ -56,8 +56,9 @@ export function splitStatements(sql: string): string[] {
 			continue
 		}
 		const char = sql.charAt(i)
-		if (char === "'") {
-			const end = closeQuote(sql, i)
+		// Texto entre aspas simples e identificador entre aspas duplas: `;` e `--` dentro deles não valem nada.
+		if (char === "'" || char === '"') {
+			const end = closeQuote(sql, i, char)
 			current += sql.slice(i, end)
 			i = end
 			continue
@@ -86,7 +87,7 @@ export function splitStatements(sql: string): string[] {
 
 // Só adicionam ou afrouxam: a API velha, que ainda roda durante o deploy, não percebe.
 const SAFE_KINDS =
-	/^(CREATE|ALTER TABLE|ALTER TYPE|ALTER FUNCTION|ALTER SEQUENCE|DROP INDEX|INSERT|COMMENT|GRANT|REVOKE|DO)\b/i
+	/^(CREATE\s+(?:TABLE|UNIQUE\s+INDEX|INDEX|TYPE|SEQUENCE|SCHEMA|VIEW|MATERIALIZED\s+VIEW|FUNCTION|EXTENSION|DOMAIN|STATISTICS)|ALTER TABLE|ALTER TYPE|ALTER FUNCTION|ALTER SEQUENCE|DROP INDEX|INSERT|COMMENT|GRANT|REVOKE|DO|WITH)\b/i
 
 // As únicas formas de DROP que não apagam nada que a API velha use. Tirando elas, qualquer `DROP` que sobre
 // no texto é perigoso: assim `DROP "b"`, `DROP IF EXISTS "b"` e `DROP COLUMN` caem na mesma regra.
@@ -96,8 +97,30 @@ function shorten(text: string): string {
 	return text.length > 70 ? `${text.slice(0, 70)}…` : text
 }
 
+/** Há um `WHERE` fora de qualquer parêntese? Ignora o que está entre aspas e dentro de CTE ou subconsulta. */
+function hasTopLevelWhere(text: string): boolean {
+	let depth = 0
+	let i = 0
+	while (i < text.length) {
+		const char = text.charAt(i)
+		if (char === "'" || char === '"') {
+			i = closeQuote(text, i, char)
+			continue
+		}
+		if (char === '(') depth++
+		else if (char === ')') depth = Math.max(0, depth - 1)
+		else if (depth === 0 && /^WHERE\b/i.test(text.slice(i, i + 6)) && !/\w/.test(text.charAt(i - 1)))
+			return true
+		i++
+	}
+	return false
+}
+
 function updateWithoutWhere(text: string): boolean {
-	return text.split(';').some(part => /\bUPDATE\s+[\w."]+\s+SET\b/i.test(part) && !/\bWHERE\b/i.test(part))
+	return text.split(';').some(part => {
+		const update = /\bUPDATE\s+[\w."]+\s+SET\b/i.exec(part)
+		return update !== null && !hasTopLevelWhere(part.slice(update.index))
+	})
 }
 
 /**
@@ -124,6 +147,14 @@ function structuralReason(text: string): string | null {
 		return `redefine ${kind} que já está em uso: ${quoted}`
 	}
 	if (/\bcron\./i.test(text)) return `mexe em agendamento (pg_cron): ${quoted}`
+
+	// Trigger e regra passam a valer na hora, com a API velha ainda no ar, e podem recusar ou mudar escritas dela.
+	if (
+		/\bCREATE\s+(?:CONSTRAINT\s+|EVENT\s+)?TRIGGER\b/i.test(text) ||
+		/\bCREATE\s+(?:OR\s+REPLACE\s+)?RULE\b/i.test(text)
+	) {
+		return `cria trigger ou regra, que muda o comportamento do banco na hora: ${quoted}`
+	}
 
 	// Afrouxar segurança importa mais que quebrar a API velha: as tabelas do Hub dependem de RLS.
 	if (

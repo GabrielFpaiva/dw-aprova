@@ -81,3 +81,45 @@ describe('exitCode', () => {
 		expect(resultados.map(exitCode)).toEqual([0, 0, 0, 1, 1, 1, 1, 1])
 	})
 })
+
+describe('summarize: migration retida já aplicada', () => {
+	it('deploy que falhou NÃO garante que a versão anterior funciona quando houve migration retida', () => {
+		const texto = summarize(
+			{ status: 'deploy-failed', deployStatus: 'build_failed', appliedHeld: ['0064_apaga_coluna'] },
+			COMMIT,
+		)
+		expect(texto).toContain('0064_apaga_coluna')
+		expect(texto).toContain('urgente')
+		expect(texto).not.toContain('continua funcionando')
+	})
+
+	it('sem migration retida, o texto tranquilizador continua valendo', () => {
+		expect(summarize({ status: 'deploy-failed', deployStatus: 'build_failed' }, COMMIT)).toContain(
+			'continua funcionando',
+		)
+	})
+
+	it('rollback com migration retida aplicada também alerta', () => {
+		const texto = summarize(
+			{ status: 'rolled-back', reason: 'commit errado', appliedHeld: ['0064_x'] },
+			COMMIT,
+		)
+		expect(texto).toContain('0064_x')
+		expect(texto).toContain('urgente')
+	})
+
+	it('rollback que falhou com migration retida aplicada também alerta', () => {
+		const texto = summarize({ status: 'rollback-failed', reason: 'r', appliedHeld: ['0064_x'] }, COMMIT)
+		expect(texto).toContain('urgente')
+	})
+})
+
+describe('summarize: CI não verde', () => {
+	it('explica a recusa e sai com código de erro', () => {
+		const resultado = { status: 'ci-not-green' as const, reason: 'o CI do commit abcdef1 não terminou verde' }
+		const texto = summarize(resultado, COMMIT)
+		expect(texto).toContain('recusado')
+		expect(texto).toContain('Nada foi aplicado')
+		expect(exitCode(resultado)).toBe(1)
+	})
+})
