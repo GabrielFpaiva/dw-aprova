@@ -47,8 +47,7 @@ describe('classifyMigration: passa sozinha', () => {
 		['coluna anulável', 'ALTER TABLE "a" ADD COLUMN "b" text;'],
 		['coluna obrigatória com valor padrão', 'ALTER TABLE "a" ADD COLUMN "b" text NOT NULL DEFAULT \'x\';'],
 		['valor novo de enum', 'ALTER TYPE "estado" ADD VALUE \'NOVO\';'],
-		['CHECK em tabela existente', 'ALTER TABLE "a" ADD CONSTRAINT "a_b_check" CHECK (b > 0);'],
-		['índice único', 'CREATE UNIQUE INDEX "ix" ON "a" ("b");'],
+		['índice comum em tabela existente', 'CREATE INDEX "ix" ON "a" ("b");'],
 		['UPDATE com WHERE', 'UPDATE "a" SET "b" = \'x\' WHERE "b" IS NULL;'],
 		['REVOKE', 'REVOKE UPDATE ON TABLE "a" FROM authenticated;'],
 		['apagar índice', 'DROP INDEX "ix";'],
@@ -56,7 +55,7 @@ describe('classifyMigration: passa sozinha', () => {
 		['afrouxar obrigatoriedade', 'ALTER TABLE "a" ALTER COLUMN "b" DROP NOT NULL;'],
 		[
 			'bloco DO sem comando destrutivo',
-			'DO $$ BEGIN IF EXISTS (SELECT 1) THEN ALTER TABLE a ADD CONSTRAINT c FOREIGN KEY (b) REFERENCES t(id); END IF; END $$;',
+			'DO $$ BEGIN IF EXISTS (SELECT 1) THEN CREATE INDEX IF NOT EXISTS ix ON a (b); END IF; END $$;',
 		],
 	])('%s', (_nome, sql) => auto(sql))
 })
@@ -153,9 +152,7 @@ describe('classifyMigration: não deixa passar o que se esconde', () => {
 		auto('ALTER TABLE "a" ENABLE ROW LEVEL SECURITY;')
 		auto('DROP INDEX IF EXISTS "ix";')
 		auto('GRANT SELECT ON TABLE "a" TO service_role;')
-		auto(
-			'DO $$ BEGIN ALTER TABLE a DROP CONSTRAINT IF EXISTS c; ALTER TABLE a ADD CONSTRAINT c CHECK (b > 0); END $$;',
-		)
+		auto('DO $$ BEGIN ALTER TABLE a DROP CONSTRAINT IF EXISTS c; END $$;')
 	})
 })
 
@@ -210,7 +207,7 @@ describe('classifyMigration: achados do Codex na PR #210', () => {
 		auto('WITH ids AS (SELECT id FROM t WHERE ativo) UPDATE a SET b = 1 FROM ids WHERE a.id = ids.id;')
 		auto('UPDATE a SET b = 1 WHERE c = 2;')
 		auto('CREATE TABLE "a" ("id" int);')
-		auto('CREATE UNIQUE INDEX "ix" ON "a" ("b");')
+		auto('CREATE INDEX "ix" ON "a" ("b");')
 		auto("CREATE TYPE \"estado\" AS ENUM ('A', 'B');")
 		auto('CREATE FUNCTION f() RETURNS int AS $$ SELECT 1 $$ LANGUAGE sql;')
 		auto('CREATE VIEW "v" AS SELECT 1;')
@@ -253,26 +250,131 @@ describe('classifyMigration: achados do Codex, segunda rodada', () => {
 	})
 })
 
+describe('classifyMigration: regra nova escolhida pelo Gabriel (B): constraint em tabela que já existia espera o ok', () => {
+	it.each([
+		['CHECK', 'ALTER TABLE "a" ADD CONSTRAINT "a_b_check" CHECK (b > 0);', /regra nova/],
+		[
+			'chave estrangeira',
+			'ALTER TABLE "a" ADD CONSTRAINT "fk" FOREIGN KEY ("b") REFERENCES "t" ("id");',
+			/regra nova/,
+		],
+		['UNIQUE', 'ALTER TABLE "a" ADD CONSTRAINT "u" UNIQUE ("b");', /regra nova/],
+		['PRIMARY KEY', 'ALTER TABLE "a" ADD CONSTRAINT "pk" PRIMARY KEY ("b");', /regra nova/],
+		['sem a palavra CONSTRAINT (UNIQUE)', 'ALTER TABLE "a" ADD UNIQUE ("b");', /regra nova/],
+		['sem a palavra CONSTRAINT (CHECK)', 'ALTER TABLE "a" ADD CHECK (b > 0);', /regra nova/],
+		[
+			'NOT VALID também conta (vale para as escritas novas)',
+			'ALTER TABLE "a" ADD CONSTRAINT "c" CHECK (b > 0) NOT VALID;',
+			/regra nova/,
+		],
+		['com schema e ONLY', 'ALTER TABLE ONLY "public"."a" ADD CONSTRAINT "c" CHECK (b > 0);', /regra nova/],
+		[
+			'junto com uma coluna nova',
+			'ALTER TABLE "a" ADD COLUMN "x" text, ADD CONSTRAINT "c" CHECK (b > 0);',
+			/regra nova/,
+		],
+		['índice único', 'CREATE UNIQUE INDEX "ix" ON "a" ("b");', /regra nova/],
+		[
+			'índice único com schema e IF NOT EXISTS',
+			'CREATE UNIQUE INDEX IF NOT EXISTS "ix" ON "public"."a" ("b") WHERE b > 0;',
+			/regra nova/,
+		],
+		[
+			'dentro de bloco DO',
+			'DO $$ BEGIN ALTER TABLE a ADD CONSTRAINT c FOREIGN KEY (b) REFERENCES t(id); END IF; END $$;',
+			/regra nova/,
+		],
+	])('%s', (_nome, sql, motivo) => hold(sql, motivo))
+
+	it('na mesma migration que cria a tabela, tudo isso continua passando sozinho', () => {
+		auto(
+			'CREATE TABLE "novo" ("id" uuid PRIMARY KEY, "b" int);--> statement-breakpoint\n' +
+				'ALTER TABLE "novo" ADD CONSTRAINT "novo_fk" FOREIGN KEY ("b") REFERENCES "t" ("id");--> statement-breakpoint\n' +
+				'ALTER TABLE "public"."novo" ADD CONSTRAINT "novo_check" CHECK (b > 0);--> statement-breakpoint\n' +
+				'CREATE UNIQUE INDEX "novo_ix" ON "novo" ("b");',
+		)
+	})
+
+	it('bloco DO idempotente que mexe só em tabela criada na mesma migration continua passando', () => {
+		auto(
+			'CREATE TABLE "novo" ("id" uuid PRIMARY KEY, "b" int);--> statement-breakpoint\n' +
+				"DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'novo_check') THEN " +
+				'ALTER TABLE "novo" ADD CONSTRAINT "novo_check" CHECK ("b" > 0); END IF; END $$;',
+		)
+	})
+
+	it('bloco DO que mexe numa tabela que NÃO nasceu na migration continua retido, mesmo que ela crie outra', () => {
+		hold(
+			'CREATE TABLE "novo" ("id" uuid);--> statement-breakpoint\n' +
+				'DO $$ BEGIN ALTER TABLE "velha" ADD CONSTRAINT "c" CHECK ("b" > 0); END $$;',
+			/regra nova/,
+		)
+	})
+
+	it('bloco DO que mistura tabela nova e velha fica retido', () => {
+		hold(
+			'CREATE TABLE "novo" ("id" uuid);--> statement-breakpoint\n' +
+				'DO $$ BEGIN ALTER TABLE "novo" ADD CONSTRAINT "c1" CHECK ("id" IS NOT NULL); ALTER TABLE "velha" ADD CONSTRAINT "c2" CHECK ("b" > 0); END $$;',
+			/regra nova/,
+		)
+	})
+
+	it('o que não impõe regra continua passando em tabela existente', () => {
+		auto('ALTER TABLE "a" ADD COLUMN "x" text;')
+		auto('CREATE INDEX "ix" ON "a" ("b");')
+		auto('ALTER TABLE "a" DROP CONSTRAINT IF EXISTS "c";')
+		auto('ALTER TABLE "a" ENABLE ROW LEVEL SECURITY;')
+	})
+
+	it('só vale a tabela criada na MESMA migration: a mesma regra em tabela de outra continua retida', () => {
+		hold(
+			'CREATE TABLE "novo" ("id" uuid);--> statement-breakpoint\nALTER TABLE "velha" ADD CONSTRAINT "c" CHECK (b > 0);',
+			/regra nova/,
+		)
+	})
+})
+
 describe('histórico: o veredito das migrations até a 0063 está travado', () => {
 	const PASTA = join(import.meta.dir, '../../src/shared/db/drizzle/migrations')
 	const ULTIMA_TRAVADA = 63
 	const RETIDAS = [
+		'0003_tie_usuario_to_auth_users',
+		'0007_outstanding_spirit',
 		'0010_red_puff_adder',
 		'0014_worried_stingray',
 		'0017_careless_shriek',
+		'0019_slim_sentry',
+		'0020_tricky_skaar',
 		'0021_cron_lembretes_de_visita',
+		'0023_many_roulette',
+		'0024_prazo_de_acesso_colunas',
+		'0026_prazo_de_acesso_check',
 		'0028_evento_pedido_titular_append_only',
 		'0030_cron_reconsulta_de_credito',
+		'0031_limite_de_arquivo',
+		'0032_conducao_direta',
+		'0034_copia_dos_dados',
+		'0035_simulacao_pdf',
 		'0037_papel_no_auth',
 		'0038_carteira_de_corretor_ativo',
 		'0039_conformidade',
+		'0040_renda_do_cliente',
 		'0041_renda_sai_da_jornada',
+		'0042_contracheque_fora_do_indice_unico',
 		'0043_simulacao_sem_proponentes',
+		'0045_origem_e_observacao_do_lead',
+		'0050_lead_porta_de_entrada',
+		'0051_dados_do_corretor_no_convite',
 		'0052_analise_de_credito',
+		'0054_triagem_do_lead',
 		'0055_envio_de_lead',
+		'0057_vgv_e_comissao',
+		'0060_pedido_do_lead_da_captura',
+		'0062_vendedor_da_venda',
+		'0063_marcos_da_assinatura',
 	]
 
-	it('49 passam sozinhas e exatamente 13 ficam retidas', () => {
+	it('28 passam sozinhas e exatamente 34 ficam retidas', () => {
 		const tags = readdirSync(PASTA)
 			.filter(arquivo => /^\d{4}_.*\.sql$/.test(arquivo))
 			.map(arquivo => arquivo.replace(/\.sql$/, ''))

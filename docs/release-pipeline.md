@@ -19,7 +19,7 @@ falhar. Desenho e decisões em `docs/superpowers/specs/2026-10-07-pipeline-de-re
 
 ## O que o verificador segura
 
-Além do que apaga ou muda tipo, ele segura `CREATE TRIGGER` e `CREATE RULE` (valem na hora e podem recusar escritas da API velha) e todo `CREATE` que não esteja numa lista curta de objetos inertes (tabela, índice, tipo, sequência, schema, view, função, extensão). Segura também o que **afrouxa segurança** (`DISABLE ROW LEVEL SECURITY`, `ALTER/CREATE POLICY`,
+Além do que apaga ou muda tipo, ele segura `CHECK`, `UNIQUE`, chave estrangeira, chave primária e índice único **em tabela que já existia** (valem assim que a migration confirma e a API velha pode ter escrita recusada; só passam sozinhos na migration que cria a tabela), e segura `CREATE TRIGGER` e `CREATE RULE` (valem na hora e podem recusar escritas da API velha) e todo `CREATE` que não esteja numa lista curta de objetos inertes (tabela, índice, tipo, sequência, schema, view, função, extensão). Segura também o que **afrouxa segurança** (`DISABLE ROW LEVEL SECURITY`, `ALTER/CREATE POLICY`,
 `GRANT … TO anon|authenticated|public`), `SET SCHEMA`, `CREATE OR REPLACE` de função, view, trigger e procedure, e olha
 **dentro de blocos `DO`**, inclusive o SQL escrito em `EXECUTE '…'`. Mudança de dono (`OWNER TO`) e qualquer `ALTER FUNCTION` também esperam. Comando que ele não reconhece espera o ok.
 

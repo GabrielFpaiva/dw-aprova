@@ -173,9 +173,65 @@ function structuralReason(text: string): string | null {
 	return null
 }
 
-function holdReason(statement: string): string | null {
+const TABLE_NAME = String.raw`((?:"[^"]+"|\w+)(?:\.(?:"[^"]+"|\w+))?)`
+const CREATES_TABLE = new RegExp(String.raw`^CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?${TABLE_NAME}`, 'i')
+const ALTERS_TABLE = new RegExp(
+	String.raw`^ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?${TABLE_NAME}`,
+	'i',
+)
+const UNIQUE_INDEX_ON = new RegExp(
+	String.raw`^CREATE\s+UNIQUE\s+INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?(?:"[^"]+"|\w+)\s+ON\s+(?:ONLY\s+)?${TABLE_NAME}`,
+	'i',
+)
+const ADDS_RULE = /\bADD\s+(?:CONSTRAINT\b[\s\S]*?\b)?(?:CHECK|UNIQUE|FOREIGN\s+KEY|PRIMARY\s+KEY|EXCLUDE)\b/i
+
+/** Nome da tabela sem aspas e sem schema, para comparar `"public"."a"` com `a`. */
+function bareName(qualified: string | undefined): string {
+	return (qualified ?? '').replace(/"/g, '').split('.').pop() ?? ''
+}
+
+/** Tabelas que a própria migration cria: nelas, constraint e índice único não têm API velha para recusar. */
+function tablesCreatedBy(statements: string[]): Set<string> {
+	return new Set(statements.map(statement => bareName(CREATES_TABLE.exec(statement)?.[1])).filter(Boolean))
+}
+
+/**
+ * CHECK, UNIQUE, chave estrangeira, chave primária e índice único passam a valer assim que a migration confirma: a API
+ * velha, que ainda roda até o deploy terminar (ou para sempre, se ele falhar), pode ter escritas recusadas. Só é seguro
+ * quando a tabela nasce na mesma migration.
+ */
+function enforcementReason(statement: string, created: Set<string>): string | null {
+	const quoted = shorten(statement)
+	const why = 'impõe regra nova numa tabela que já existia: a API velha pode ter escrita recusada'
+
+	if (/^DO\b/i.test(statement)) {
+		const addsRule = ADDS_RULE.test(statement) || /\bCREATE\s+UNIQUE\s+INDEX\b/i.test(statement)
+		if (!addsRule) return null
+		// Dentro do bloco só dá para olhar as tabelas que ele nomeia: todas têm que ter nascido na própria migration.
+		const targets = [
+			...statement.matchAll(
+				new RegExp(String.raw`\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?${TABLE_NAME}`, 'gi'),
+			),
+			...statement.matchAll(
+				new RegExp(String.raw`\bCREATE\s+UNIQUE\s+INDEX\b[\s\S]*?\bON\s+(?:ONLY\s+)?${TABLE_NAME}`, 'gi'),
+			),
+		].map(match => bareName(match[1]))
+		const allCreated = targets.length > 0 && targets.every(name => created.has(name))
+		return allCreated ? null : `dentro de bloco DO, ${why}: ${quoted}`
+	}
+	const alter = ALTERS_TABLE.exec(statement)
+	if (alter && ADDS_RULE.test(statement) && !created.has(bareName(alter[1]))) return `${why}: ${quoted}`
+	const index = UNIQUE_INDEX_ON.exec(statement)
+	if (index && !created.has(bareName(index[1]))) return `${why}: ${quoted}`
+	return null
+}
+
+function holdReason(statement: string, created: Set<string>): string | null {
 	const structural = structuralReason(statement)
 	if (structural) return /^DO\b/i.test(statement) ? `dentro de bloco DO: ${structural}` : structural
+
+	const enforcement = enforcementReason(statement, created)
+	if (enforcement) return enforcement
 
 	// Um bloco DO que passou nas regras estruturais não tem o que classificar além disso.
 	if (/^DO\b/i.test(statement)) return null
@@ -200,8 +256,10 @@ function holdReason(statement: string): string | null {
 export function classifyMigration(sql: string): Classification {
 	const reasons: string[] = []
 	if (HOLD_MARKER.test(sql)) reasons.push('marcador `-- release: hold` no arquivo')
-	for (const statement of splitStatements(sql)) {
-		const reason = holdReason(statement)
+	const statements = splitStatements(sql)
+	const created = tablesCreatedBy(statements)
+	for (const statement of statements) {
+		const reason = holdReason(statement, created)
 		if (reason) reasons.push(reason)
 	}
 	return { verdict: reasons.length ? 'hold' : 'auto', reasons }
