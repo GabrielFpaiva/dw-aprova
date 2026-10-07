@@ -44,7 +44,9 @@ import { rotasInternas as regraInterno } from '@regra/handlers'
 import { INSTANCE_REGISTRY as REGRA_REGISTRY } from '@regra/registry'
 import { rotasInternas as rotinaInterno } from '@rotina/handlers'
 import { INSTANCE_REGISTRY as ROTINA_REGISTRY } from '@rotina/registry'
+import { pool } from '@shared/db/drizzle/client'
 import { createApp } from '@shared/http/App'
+import { lerVersao } from '@shared/http/versao'
 import { DespachoDeNotificacoes, definirDespacho } from '@shared/notificacao/despacho'
 import { SHARED_REGISTRY } from '@shared/registry'
 import { registerAll } from '@shared/types/Registry'
@@ -115,7 +117,7 @@ const app = createApp(
 		regraInterno,
 		rotinaInterno,
 	],
-	{ origens },
+	{ origens, versao: () => lerVersao(pool) },
 )
 const port = Number(process.env.PORT ?? 3333)
 

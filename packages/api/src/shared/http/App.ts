@@ -4,6 +4,7 @@ import type { HonoEnv } from './HonoEnv'
 import { authentication } from './middlewares/Authentication'
 import { identidadeDeCliente } from './middlewares/IdentidadeDeCliente'
 import { createRouter, type Router } from './Router'
+import type { LerVersao } from './versao'
 
 /** Cada agregado expõe uma função dessas, em `handlers/external.ts` ou `handlers/internal.ts`. */
 export type RouteRegistrar = (rota: Router) => void
@@ -11,6 +12,8 @@ export type RouteRegistrar = (rota: Router) => void
 export interface AppOptions {
 	/** Origens liberadas no CORS. Sem isso, só chamada servidor a servidor. */
 	origens?: string[]
+	/** Quando passado, expõe `GET /version`. O `/health` não muda: o Render o usa para decidir se a instância serve. */
+	versao?: LerVersao
 }
 
 export function createApp(registrars: RouteRegistrar[], opcoes: AppOptions = {}): Hono<HonoEnv> {
@@ -24,6 +27,11 @@ export function createApp(registrars: RouteRegistrar[], opcoes: AppOptions = {})
 	app.use('*', identidadeDeCliente)
 
 	app.get('/health', c => c.json({ status: 'ok' }))
+
+	if (opcoes.versao) {
+		const versao = opcoes.versao
+		app.get('/version', async c => c.json(await versao()))
+	}
 
 	const rota = createRouter(app)
 	for (const registrar of registrars) {
