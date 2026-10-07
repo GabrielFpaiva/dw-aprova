@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { COMO_FUNCIONA } from './conteudo'
 import { DUVIDAS } from './duvidas'
-import { HOME } from './home'
+import { emDoisTons, HOME } from './home'
 
 const tons = [
 	HOME.hero.titulo,
@@ -42,5 +42,15 @@ describe('HOME', () => {
 		for (const caminho of [HOME.hero.ceu, HOME.hero.nuvens, HOME.hero.predio, HOME.porQue.foto]) {
 			expect(existsSync(join(import.meta.dir, '..', 'public', caminho))).toBe(true)
 		}
+	})
+})
+
+describe('emDoisTons', () => {
+	it('parte no fim do forte e tira o espaço do meio', () => {
+		expect(emDoisTons('Como funciona', 'Como')).toEqual({ forte: 'Como', suave: 'funciona' })
+	})
+
+	it('recusa um forte que não é o começo do texto', () => {
+		expect(() => emDoisTons('Como funciona', 'Onde')).toThrow()
 	})
 })

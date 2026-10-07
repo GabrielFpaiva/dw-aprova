@@ -33,6 +33,7 @@
 	/* escala da landing (pen, página Landing) */
 	--text-display: 112px;
 	--text-display-celular: 56px;
+	--text-display-interna: 96px;
 	--text-titulo-secao: 56px;
 	--text-titulo-secao-celular: 36px;
 	--text-titulo-fecho: 48px;
@@ -60,6 +61,11 @@
 	--shell: min(1200px, 100% - 2.5rem);
 	/* altura da barra, medida. Quem precisa de uma tela cheia ABAIXO dela desconta isto. */
 	--altura-barra: 84px;
+}
+@media (max-width: 819px) {
+	:root {
+		--altura-barra: 64px;
+	}
 }
 
 /* deixa `height: auto` ser interpolavel; onde nao ha suporte a altura salta. */
@@ -107,22 +113,28 @@
 
 	/* ---------------- barra ---------------- */
 	/*
-	 * A linha da barra vai de canto a canto; a logo e os botoes ficam onde sempre
-	 * estiveram. Por isso sao dois elementos: a regua e a largura do conteudo nao sao
-	 * a mesma coisa aqui.
+	 * Pen L01.1/L03.1 e "Barra · rolada" (MfG75): 84 de altura (64 no celular), conteúdo na
+	 * coluna de 1120, sem fundo e sem linha por cima da imagem do topo. Rolada, ganha o branco
+	 * translúcido com desfoque. A largura do conteúdo é a mesma das seções da landing.
 	 */
 	.barra {
-		background: var(--color-surface);
-		border-bottom: 1px solid var(--color-divider);
+		transition:
+			background-color 0.25s ease,
+			backdrop-filter 0.25s ease;
+	}
+	.barra[data-rolada] {
+		background: rgb(255 255 255 / 0.8);
+		backdrop-filter: blur(20px);
+		-webkit-backdrop-filter: blur(20px);
 	}
 	.barra-conteudo {
-		width: var(--shell);
+		width: min(100% - 32px, 1120px);
+		height: var(--altura-barra);
 		margin-inline: auto;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: 1rem;
-		padding-block: 1.1rem;
 	}
 	.marca-dw {
 		display: flex;
@@ -136,54 +148,71 @@
 		border-radius: 0;
 		display: block;
 	}
+	/* sobre a foto escura das internas o logo é o branco; rolada, volta o claro */
+	.marca-dw .marca-branca,
+	.barra[data-tom="escuro"]:not([data-rolada]) .marca-clara {
+		display: none;
+	}
+	.barra[data-tom="escuro"]:not([data-rolada]) .marca-branca {
+		display: block;
+	}
 
 	/*
-	 * Estado da navegacao. O item onde a pessoa esta ganha peso e um risco solido; o
-	 * hover ganha o mesmo risco, mais fraco. E deliberado nao marcar so por cor: quem
-	 * nao distingue verde de cinza ainda ve o risco e o peso da fonte.
+	 * Estado da navegacao. O item onde a pessoa esta ganha o risco lima, 4px abaixo do texto; o
+	 * hover ganha o mesmo risco, mais fraco. E deliberado nao marcar so por cor: quem nao
+	 * distingue as cores ainda ve o risco.
 	 */
 	.barra nav {
 		display: none;
-		/* com o quarto item a fila encosta na largura da shell em 820px exatos */
-		gap: clamp(1.1rem, 2.3vw, 1.85rem);
+		gap: clamp(1.1rem, 2.8vw, 40px);
+		font-size: 16px;
 		font-weight: 600;
+		line-height: normal;
 	}
 	.barra nav a {
 		position: relative;
-		padding-block: 0.4rem;
-		color: var(--color-ink-soft);
-		transition: color 0.15s;
+		color: var(--color-ink);
+	}
+	.barra[data-tom="escuro"]:not([data-rolada]) nav a {
+		color: #fff;
 	}
 	.barra nav a::after {
 		content: "";
 		position: absolute;
-		inset: auto 0 -2px;
+		inset: auto 0 -6px;
 		height: 2px;
-		border-radius: 2px;
 		background: currentColor;
 		opacity: 0;
 		transition: opacity 0.15s;
 	}
-	.barra nav a:hover {
-		color: var(--color-ink);
-	}
 	.barra nav a:hover::after {
 		opacity: 0.5;
-	}
-	.barra nav a[aria-current="page"] {
-		color: var(--color-navy);
-		font-weight: 700;
 	}
 	.barra nav a[aria-current="page"]::after {
 		background: var(--color-lime);
 		opacity: 1;
+	}
+	.barra .btn-pill {
+		min-height: 48px;
+		padding-inline: 24px;
+		font-size: 18px;
+		box-shadow: none;
+	}
+	/* o anel verde some na foto escura: ali ele é lima */
+	.barra[data-tom="escuro"]:not([data-rolada]) :focus-visible {
+		outline-color: var(--color-lime);
+	}
+	@media (max-width: 819px) {
+		.barra .btn-pill {
+			padding-inline: 20px;
+		}
 	}
 	.marca-dw:hover {
 		opacity: 0.86;
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.barra nav a,
+		.barra,
 		.barra nav a::after {
 			transition: none;
 		}
@@ -422,15 +451,11 @@
 	}
 }
 
-/* ---------------- Como funciona: storytelling ---------------- */
+/* ---------------- capa sangrando (/contato) ---------------- */
+/* As rotas da barra abrem com a `.lp-capa` (landing.css); /contato ainda usa esta. */
 .story-page {
 	background: var(--color-bg-warm);
 	overflow: clip;
-}
-.story-nav {
-	position: absolute;
-	inset: 0 0 auto;
-	z-index: 10;
 }
 .story-hero {
 	min-height: 100dvh;
@@ -466,26 +491,6 @@
 	);
 	z-index: -1;
 }
-/* o bloco inteiro centrado (kicker, titulo e apoio), e nao so o texto: as quatro rotas
-   abrem com o mesmo eixo que a home */
-.story-hero-copy {
-	padding-block: 8rem 6rem;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	text-align: center;
-}
-.story-hero-copy h1 {
-	font-size: clamp(3.5rem, 10vw, 7rem);
-	max-width: 8ch;
-	margin-block: 0.45rem 1rem;
-	letter-spacing: -0.055em;
-}
-.story-hero-copy > p:last-child {
-	max-width: 36ch;
-	font-size: clamp(1.15rem, 2.3vw, 1.55rem);
-	color: #edf4fb;
-}
 .story-kicker {
 	color: var(--color-green-dark);
 	font-size: var(--text-apoio);
@@ -504,225 +509,12 @@
 	clip-path: inset(50%);
 	white-space: nowrap;
 }
-/*
- * O botao de descer das rotas internas e um link #ancora: sem rolagem suave, a pagina pulava
- * para a secao num quadro so (medido em 29/09: 0 -> 1076px de uma vez em /colaboradores).
- * So nas paginas de historia, e nao no Hub, que rola por conta propria. A troca de rota segue
- * indo ao topo na hora: com o `data-scroll-behavior="smooth"` do <html> (app/layout.tsx), o
- * Next desliga a rolagem suave enquanto navega.
- */
-@media (prefers-reduced-motion: no-preference) {
-	html:has(.story-page) {
-		scroll-behavior: smooth;
-	}
-}
-.story-scroll-hint {
-	/* sem texto ao lado, o disco e o alvo: 56px ja passa o piso de 48px do handoff.
-	   centralizado por margem, e nao por translateX, para o transform sobrar
-	   inteiro para a animacao */
-	position: absolute;
-	bottom: 2rem;
-	inset-inline: 0;
-	margin-inline: auto;
-	width: 56px;
-	height: 56px;
-	display: grid;
-	place-items: center;
-	border: 2px solid var(--color-lime);
-	border-radius: 999px;
-	background: rgb(11 27 51 / 0.32);
-	backdrop-filter: blur(8px);
-	box-shadow: 0 0 0 6px rgb(151 215 0 / 0.12);
-	animation: story-seta 1.9s ease-in-out infinite;
-}
-.story-scroll-hint:hover,
-.story-scroll-hint:focus-visible {
-	background: var(--color-lime);
-	box-shadow: 0 0 0 8px rgb(151 215 0 / 0.22);
-}
-.story-scroll-hint span[aria-hidden] {
-	color: var(--color-lime);
-	font-size: 1.6rem;
-	line-height: 1;
-}
-.story-scroll-hint:hover span[aria-hidden],
-.story-scroll-hint:focus-visible span[aria-hidden] {
-	color: var(--color-navy-deep);
-}
-@keyframes story-seta {
-	0%,
-	100% {
-		transform: translateY(-0.25rem);
-	}
-	50% {
-		transform: translateY(0.3rem);
-	}
-}
-.story-section {
-	padding-block: clamp(5rem, 11vw, 9rem);
-}
-.story-modelo {
-	display: grid;
-	gap: clamp(2rem, 7vw, 7rem);
-	align-items: center;
-}
-.story-copy h2,
-.story-section h2 {
-	color: var(--color-navy);
-	font-size: clamp(2rem, 5vw, 3.3rem);
-	max-width: 16ch;
-	margin: 0.55rem 0 1.4rem;
-}
-.story-copy p:not(.story-kicker) {
-	color: var(--color-ink-soft);
-	max-width: 48ch;
-}
-.story-copy p + p {
-	margin-top: 1rem;
-}
-.story-photo {
-	min-height: 420px;
-	border-radius: 1.5rem;
-	background-size: cover;
-	background-position: center;
-	box-shadow: 0 24px 60px -30px rgb(11 27 51 / 0.45);
-}
-.story-atendimento {
-	background: var(--color-surface-warm);
-}
-.story-atendimento-grid {
-	display: grid;
-	gap: 1rem;
-	margin-top: 2.5rem;
-}
-.story-atendimento-item {
-	padding: 1.4rem;
-	border-top: 2px solid var(--color-green);
-	background: rgb(255 255 255 / 0.55);
-}
-.story-item-number {
-	color: var(--color-green-dark);
-	font-size: var(--text-legenda);
-	font-weight: 700;
-}
-.story-atendimento-item h3 {
-	color: var(--color-navy);
-	font-size: 1.25rem;
-	margin: 0.7rem 0 0.3rem;
-}
-.story-atendimento-item p,
-.story-correspondente {
-	color: var(--color-ink-soft);
-}
-.story-correspondente {
-	border-left: 3px solid var(--color-green);
-	margin-top: 2.5rem;
-	padding: 0.4rem 0 0.4rem 1rem;
-	max-width: 62ch;
-}
-.story-passos {
-	background: var(--color-navy-soft);
-}
-.story-passos-layout {
-	display: grid;
-	gap: 2rem;
-	margin-top: 2.5rem;
-}
-.story-passos-list {
-	display: grid;
-	gap: 0.5rem;
-	align-content: start;
-}
-.story-passo-tab {
-	display: flex;
-	align-items: center;
-	gap: 1rem;
-	min-height: 64px;
-	padding: 0.8rem 1rem;
-	border: 0;
-	border-left: 3px solid transparent;
-	background: transparent;
-	color: var(--color-ink-soft);
-	text-align: left;
-	cursor: pointer;
-	font: inherit;
-}
-.story-passo-tab span {
-	color: var(--color-green-dark);
-	font-size: var(--text-legenda);
-	font-weight: 700;
-}
-.story-passo-tab[aria-selected="true"] {
-	border-left-color: var(--color-green);
-	background: var(--color-surface);
-	color: var(--color-navy);
-	box-shadow: 0 10px 30px -24px rgb(11 27 51 / 0.8);
-}
-.story-passo-detail {
-	background: var(--color-surface);
-	border-radius: 1.25rem;
-	overflow: hidden;
-	box-shadow: 0 22px 45px -32px rgb(11 27 51 / 0.7);
-}
-.story-passo-image {
-	min-height: 250px;
-	background-size: cover;
-	background-position: center;
-	transition: opacity var(--troca);
-}
-.story-passo-text {
-	padding: 1.5rem;
-}
-.story-passo-text h3 {
-	color: var(--color-navy);
-	font-size: 1.45rem;
-	margin-bottom: 0.5rem;
-}
-.story-passo-text p {
-	color: var(--color-ink-soft);
-}
 .story-step-observers {
 	position: absolute;
 	width: 1px;
 	height: 1px;
 	overflow: hidden;
 	pointer-events: none;
-}
-.story-final {
-	background: var(--color-navy-deep);
-	color: #fff;
-	padding-block: clamp(4rem, 8vw, 6rem);
-}
-.story-final-inner {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 2rem;
-}
-.story-final h2 {
-	color: #fff;
-	font-size: clamp(1.8rem, 4vw, 3rem);
-	max-width: 23ch;
-	margin-top: 0.5rem;
-}
-.story-final .story-kicker {
-	color: var(--color-lime);
-}
-.story-final .btn {
-	flex: none;
-}
-.story-revela {
-	animation: story-reveal 0.7s ease both;
-}
-@keyframes story-reveal {
-	from {
-		opacity: 0;
-		transform: translateY(24px);
-	}
-	to {
-		opacity: 1;
-		transform: none;
-	}
 }
 @keyframes story-ken-burns {
 	from {
@@ -732,34 +524,9 @@
 		transform: scale(1.1);
 	}
 }
-@media (min-width: 700px) {
-	.story-atendimento-grid {
-		grid-template-columns: repeat(2, 1fr);
-	}
-	.story-passos-layout {
-		grid-template-columns: minmax(220px, 0.7fr) minmax(0, 1.3fr);
-		align-items: start;
-	}
-}
-@media (min-width: 820px) {
-	.story-modelo {
-		grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-	}
-}
-@media (max-width: 699px) {
-	.story-final-inner {
-		align-items: flex-start;
-		flex-direction: column;
-	}
-	.story-final .btn {
-		width: 100%;
-	}
-}
 @media (prefers-reduced-motion: reduce) {
 	.story-hero-media,
-	.story-scroll-hint,
-	.story-revela,
-	.story-passo-image {
+	.lp-passo-foto {
 		animation: none;
 		transition: none;
 	}

@@ -2,8 +2,11 @@
 
 import { type PointerEvent, useCallback } from 'react'
 import { Retrato } from '@/components/colaboradores/Retrato'
-import { IconeZap } from '@/components/hero/icones'
+import { DoisTons } from '@/components/landing/DoisTons'
 import { CONVITE_COLABORADORES, CORRETORES, conversaCom } from '@/lib/corretores'
+import { emDoisTons } from '@/lib/home'
+
+const TITULO = emDoisTons(CONVITE_COLABORADORES.tituloPerfis, 'Quem vai')
 
 /**
  * Escolha com quem conversar.
@@ -30,11 +33,11 @@ export function Perfis() {
 	}, [])
 
 	return (
-		<section className="story-section perfis" aria-labelledby="perfis-titulo">
-			<div className="shell">
-				<div className="story-revela">
-					<p className="story-kicker">Fale com quem atende</p>
-					<h2 id="perfis-titulo">{CONVITE_COLABORADORES.tituloPerfis}</h2>
+		<section className="lp-banda lp-faixa-bege perfis" aria-labelledby="perfis-titulo">
+			<div className="lp-dentro">
+				<div className="lp-cabeca-rota lp-revela">
+					<p className="lp-rotulo">Fale com quem atende</p>
+					<DoisTons texto={TITULO} id="perfis-titulo" />
 				</div>
 
 				<div className="perfis-grade">
@@ -51,11 +54,10 @@ export function Perfis() {
 							<p className="creci">{corretor.creci}</p>
 							<p className="frase-pessoal">{corretor.frase}</p>
 							<a
-								className="btn btn-cta"
+								className="btn btn-cta btn-pill"
 								href={conversaCom(corretor)}
 								aria-label={`Falar com ${corretor.primeiroNome} pelo WhatsApp`}
 							>
-								<IconeZap tamanho={20} />
 								Falar com {corretor.primeiroNome}
 							</a>
 						</article>

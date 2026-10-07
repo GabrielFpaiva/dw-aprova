@@ -9,6 +9,15 @@ import { DUVIDAS } from './duvidas'
  */
 
 export type DoisTons = { forte: string; suave: string }
+
+/**
+ * Parte um texto que já existe nos dois tons do FIND sem reescrevê-lo: `forte` tem que ser o começo
+ * exato do texto. Usado nas rotas internas, cujo conteúdo não mudou com o desenho novo.
+ */
+export function emDoisTons(texto: string, forte: string): DoisTons {
+	if (!texto.startsWith(forte)) throw new Error(`"${forte}" não é o começo de "${texto}"`)
+	return { forte, suave: texto.slice(forte.length).trim() }
+}
 export type Depoimento = { id: string; texto: string; nome: string; bairro: string }
 
 /** As quatro perguntas que mais pesam na decisão: entrada, FGTS, nome sujo e custo. */

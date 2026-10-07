@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { aquecerCapas } from '@/lib/capas'
 import { NAVEGACAO, WHATSAPP } from '@/lib/conteudo'
 import { prepararSaida } from '@/lib/saida'
@@ -17,9 +17,13 @@ import { IndicadorDeCarga } from './IndicadorDeCarga'
  * enquanto o aplicativo não for lançado, e o botão leva ao WhatsApp dos corretores —
  * não a download, não a cadastro.
  *
- * Fundo branco em todas as rotas (spec da landing de 06/10): a home deixou de abrir sobre
- * imagem escura. É o mesmo componente em todas elas para que a página atual continue marcada
- * onde quer que a pessoa esteja.
+ * Sem fundo enquanto a imagem do topo está na tela (rodada "menos branco" de 06/10): `tom="claro"`
+ * sobre o céu da home (logo e links escuros), `tom="escuro"` sobre a foto de capa das internas
+ * (logo branco e links brancos). Quando a imagem do topo sai da tela, ganha o fundo branco
+ * translúcido do quadro "Barra · rolada" do pen. Quem diz isso é um `IntersectionObserver` no
+ * sentinela `[data-fim-da-capa]` que a página põe no fim da imagem do topo, sem ouvir a rolagem;
+ * sem JavaScript a barra fica no estado do topo. É o mesmo componente em todas as rotas para
+ * que a página atual continue marcada onde quer que a pessoa esteja.
  *
  * É também o único lugar do site com link interno, e por isso é daqui que sai o sentido da
  * troca de página: o clique anota o sentido (`anotarTroca`) e a navegação segue normal. A
@@ -30,25 +34,52 @@ import { IndicadorDeCarga } from './IndicadorDeCarga'
  * Por estar em toda rota, ela também baixa adiantado a foto de capa das outras (`aquecerCapas`),
  * para a página nova não entrar deslizando sem a foto.
  */
-export function Barra() {
+export function Barra({ tom = 'claro' }: { tom?: 'claro' | 'escuro' }) {
 	const rota = usePathname()
+	const raiz = useRef<HTMLDivElement>(null)
+	const [rolada, setRolada] = useState(false)
 	useEffect(() => aquecerCapas(rota), [rota])
+	useEffect(() => {
+		const fim = document.querySelector('[data-fim-da-capa]')
+		const barra = raiz.current
+		if (!fim || !barra) return
+		// a capa "saiu" quando o fim dela passa por baixo da barra, e não do topo da janela
+		const altura = barra.offsetHeight
+		const vigia = new IntersectionObserver(
+			([e]) => setRolada(!e.isIntersecting && e.boundingClientRect.top < altura),
+			{ rootMargin: `-${altura}px 0px 0px 0px` },
+		)
+		vigia.observe(fim)
+		return () => vigia.disconnect()
+	}, [])
 	const marcar = (destino: string) => () => {
 		anotarTroca(rota, destino)
 		prepararSaida(rota, destino)
 	}
 
 	return (
-		<div className="barra">
+		<div ref={raiz} className="barra" data-tom={tom} data-rolada={rolada ? '' : undefined}>
 			<div className="barra-conteudo">
 				<Link href="/" className="marca-dw" onClick={marcar('/')}>
+					{/* as duas marcas ficam montadas e o CSS mostra a do estado: trocar o `src` piscava */}
 					<Image
+						className="marca-clara"
 						src="/brand/logo-marca-claro.png"
 						alt="DW Imóveis — Início"
 						width={91}
 						height={44}
-						priority
+						priority={tom === 'claro'}
 					/>
+					{tom === 'escuro' && (
+						<Image
+							className="marca-branca"
+							src="/brand/logo-marca-branco.png"
+							alt="DW Imóveis — Início"
+							width={91}
+							height={44}
+							priority
+						/>
+					)}
 					<IndicadorDeCarga />
 				</Link>
 

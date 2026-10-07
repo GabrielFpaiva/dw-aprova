@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { IMOVEIS } from '@/lib/conteudo'
+import { ComBarra } from './ComBarra'
 import { Depoimentos } from './Depoimentos'
 import { DuvidasDaHome } from './DuvidasDaHome'
 import { Empreendimentos } from './Empreendimentos'
@@ -26,13 +27,22 @@ export default meta
 // A régua fotografa o estado inicial: sem movimento o trilho tem uma tela (o quadro do pen,
 // 1440×960 e 390×600) e nada fica preso. O `movimento={false}` fixa isso sem depender do
 // `?motion` nem do movimento reduzido da máquina que roda a régua.
+// A barra fica por cima do hero, sem fundo, como no quadro do pen (L01/L02 cortados em 960 e 656).
 export const SecaoHero: StoryObj = {
-	render: () => <Hero movimento={false} />,
+	render: () => (
+		<ComBarra>
+			<Hero movimento={false} />
+		</ComBarra>
+	),
 	parameters: { fidelity: { pen: 'xwuy2', kind: 'screens' } },
 }
 
 export const SecaoHeroCelular: StoryObj = {
-	render: () => <Hero movimento={false} />,
+	render: () => (
+		<ComBarra>
+			<Hero movimento={false} />
+		</ComBarra>
+	),
 	parameters: { fidelity: { pen: 'u3RRn', kind: 'screens' } },
 }
 
@@ -49,12 +59,12 @@ export const SecaoHeroComMovimento: StoryObj = {
 
 export const SecaoPorQue: StoryObj = {
 	render: () => <PorQue />,
-	parameters: { fidelity: { pen: 'QQp3M', kind: 'screens' } },
+	parameters: { fidelity: { pen: 'xDGPq', kind: 'screens' } },
 }
 
 export const SecaoPorQueCelular: StoryObj = {
 	render: () => <PorQue />,
-	parameters: { fidelity: { pen: 'c0FL4o', kind: 'screens' } },
+	parameters: { fidelity: { pen: 'CEAQA', kind: 'screens' } },
 }
 
 // O pen (L01.4/L02.4) só desenha os selos do primeiro card; o dado da régua segue o desenho.
@@ -83,12 +93,12 @@ export const SecaoPassosCelular: StoryObj = {
 
 export const SecaoQuemAtende: StoryObj = {
 	render: () => <QuemAtende />,
-	parameters: { fidelity: { pen: 'BZ4zD', kind: 'screens' } },
+	parameters: { fidelity: { pen: 'F7bTn', kind: 'screens' } },
 }
 
 export const SecaoQuemAtendeCelular: StoryObj = {
 	render: () => <QuemAtende />,
-	parameters: { fidelity: { pen: 'uIs42', kind: 'screens' } },
+	parameters: { fidelity: { pen: 'b30oAu', kind: 'screens' } },
 }
 
 // Review Focus 1 e 4: sem parcela e com nome longo. Fora da régua (sem `fidelity`).

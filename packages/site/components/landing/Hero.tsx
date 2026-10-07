@@ -99,6 +99,7 @@ export function Hero({ movimento: forcado }: { movimento?: boolean } = {}) {
 					</motion.a>
 				</motion.div>
 			</div>
+			<span className="fim-da-capa" data-fim-da-capa aria-hidden="true" />
 		</section>
 	)
 }

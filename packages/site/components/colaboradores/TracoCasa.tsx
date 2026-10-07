@@ -11,7 +11,7 @@ export function TracoCasa() {
 			<path
 				d="M4 66 L50 20 L96 66 M14 94 H86"
 				pathLength="1"
-				stroke="var(--color-lime)"
+				stroke="var(--color-navy)"
 				strokeWidth="1.5"
 				strokeLinecap="round"
 				strokeLinejoin="round"
