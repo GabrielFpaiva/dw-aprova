@@ -38,12 +38,3 @@ export function useMovimento(): boolean {
 
 	return movimento
 }
-
-/** Executa `passo` a cada `intervalo`, e para quando `ativo` for falso. */
-export function useIntervalo(passo: () => void, intervalo: number, ativo: boolean) {
-	useEffect(() => {
-		if (!ativo) return
-		const id = window.setInterval(passo, intervalo)
-		return () => window.clearInterval(id)
-	}, [passo, intervalo, ativo])
-}

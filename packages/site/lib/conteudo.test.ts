@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { COMO_FUNCIONA, conversaSobreImovel, IMOVEIS, VELOCIDADE_CARROSSEL, WHATSAPP } from './conteudo'
+import { COMO_FUNCIONA, conversaSobreImovel, IMOVEIS, WHATSAPP } from './conteudo'
 
 describe('COMO_FUNCIONA', () => {
 	it('abre explicando o que a DW vende', () => {
@@ -73,13 +73,13 @@ describe('guardrails de /como-funciona', () => {
 	})
 })
 
-describe('IMOVEIS no carrossel da home', () => {
-	// o laço repete o grupo inteiro; id repetido viraria key repetida dentro de uma cópia
+describe('IMOVEIS na grade da home', () => {
+	// o id é a key do card na grade
 	it('cada empreendimento tem id próprio', () => {
 		expect(new Set(IMOVEIS.map(i => i.id)).size).toBe(IMOVEIS.length)
 	})
 
-	it('tem cards bastantes para a faixa ser uma faixa', () => {
+	it('tem cards bastantes para encher a fileira de três', () => {
 		expect(IMOVEIS.length).toBeGreaterThanOrEqual(3)
 	})
 
@@ -88,12 +88,6 @@ describe('IMOVEIS no carrossel da home', () => {
 			expect(imovel.parcela).toBeGreaterThan(0)
 			expect(imovel.foto).toMatch(/^\/empreendimentos\/[\w-]+\.jpg$/)
 		}
-	})
-
-	// devagar o bastante para ler o nome do card enquanto ele passa, e não parado
-	it('desfila numa velocidade de leitura', () => {
-		expect(VELOCIDADE_CARROSSEL).toBeGreaterThanOrEqual(20)
-		expect(VELOCIDADE_CARROSSEL).toBeLessThanOrEqual(60)
 	})
 })
 

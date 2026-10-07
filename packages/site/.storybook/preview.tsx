@@ -8,7 +8,7 @@ import '../app/dwhub/tokens.css'
 // A mesma fonte do app/layout.tsx. Fonte diferente vira diff em toda linha de texto da régua.
 const nunito = Nunito_Sans({
 	subsets: ['latin'],
-	weight: ['400', '600', '700'],
+	weight: ['400', '600', '700', '800'],
 	display: 'swap',
 	variable: '--fonte',
 })

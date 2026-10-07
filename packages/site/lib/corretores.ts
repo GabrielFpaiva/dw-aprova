@@ -56,7 +56,8 @@ export const CORRETORES: Corretor[] = [
 			'William traz mais de 14 anos de experiência em mercado de alto padrão, investimentos, flats e viabilidade imobiliária. É construtor especializado no programa Minha Casa Minha Vida, com experiência em projetos de 12 a 20 unidades habitacionais. Seu olhar aguçado identifica oportunidades que agregam valor real. Na DW, une seu conhecimento à visão de expansão estratégica, especialmente na Zona Sul.',
 		fotoRetrato: '/corretores/william-honorio.jpeg',
 		fotoAlt: 'William Honorio, corretor da DW Imóveis JP',
-		focoRetrato: '50% 35%',
+		// a foto é 9:16 e a moldura 2:3: o pen (L04) corta pelo meio, e o rosto continua inteiro
+		focoRetrato: '50% 50%',
 		whatsapp: 'https://wa.me/5583900000000',
 	},
 ]
@@ -87,7 +88,6 @@ export const ABERTURA_COLABORADORES = {
 	kicker: 'Colaboradores',
 	titulo: 'Dois caminhos. Um mesmo propósito.',
 	frase: 'Por trás de cada conquista, existem pessoas que escutam.',
-	convite: 'Role para percorrer',
 }
 
 /** A trilha: o titulo da secao que carrega os marcos. */
