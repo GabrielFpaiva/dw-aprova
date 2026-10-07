@@ -1,0 +1,55 @@
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { Pool } from 'pg'
+import { PostgresDatabase } from './database'
+import { writeMigrations } from './testing/migrations-folder'
+import { createScratchDatabase, type ScratchDatabase } from './testing/scratch-db'
+
+const ENTRADAS = [
+	{ tag: '0000_base', sql: 'CREATE TABLE "db_test_a" ("id" integer PRIMARY KEY);' },
+	{ tag: '0001_extra', sql: 'ALTER TABLE "db_test_a" ADD COLUMN "b" text;' },
+]
+
+describe('PostgresDatabase (Postgres local, banco descartável)', () => {
+	let scratch: ScratchDatabase
+	let pasta: string
+	let banco: PostgresDatabase
+
+	beforeAll(async () => {
+		scratch = await createScratchDatabase()
+		pasta = mkdtempSync(join(tmpdir(), 'release-db-'))
+		writeMigrations(pasta, ENTRADAS)
+		banco = new PostgresDatabase(scratch.url, pasta)
+	})
+
+	afterAll(async () => {
+		await banco.close()
+		await scratch.drop()
+		rmSync(pasta, { recursive: true, force: true })
+	})
+
+	it('banco virgem: zero migrations registradas, sem erro por tabela inexistente', async () => {
+		expect(await banco.applied()).toEqual({ count: 0, lastCreatedAt: null })
+	})
+
+	it('apply aplica todas as pendentes e applied reflete a última', async () => {
+		await banco.apply()
+		const estado = await banco.applied()
+		expect(estado.count).toBe(2)
+		expect(estado.lastCreatedAt).toBe(1_700_000_001_000)
+
+		const pool = new Pool({ connectionString: scratch.url })
+		const colunas = await pool.query(
+			"select column_name from information_schema.columns where table_name = 'db_test_a'",
+		)
+		await pool.end()
+		expect(colunas.rows.map(r => r.column_name).sort()).toEqual(['b', 'id'])
+	})
+
+	it('apply de novo não faz nada (idempotente)', async () => {
+		await banco.apply()
+		expect((await banco.applied()).count).toBe(2)
+	})
+})

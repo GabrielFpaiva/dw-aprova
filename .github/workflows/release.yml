@@ -1,0 +1,54 @@
+name: Release
+
+# Depois do CI verde na main: aplica as migrations seguras em produção, faz o deploy do commit exato no
+# Render, confere o que ficou no ar e volta a API atrás se algo falhar. Migration que não é segura espera o
+# clique manual (Run workflow, digitando o nome da migration em approve_hold). Desenho em
+# docs/superpowers/specs/2026-10-07-pipeline-de-release-design.md e runbook em docs/release-pipeline.md.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      approve_hold:
+        description: 'Nome da última migration pendente (ex.: 0064_nome), para liberar migration retida'
+        required: false
+      dry_run:
+        description: 'Só mostrar o plano, sem aplicar migration nem fazer deploy'
+        type: boolean
+        default: false
+
+# Dois releases nunca rodam juntos, e um em andamento nunca é cancelado no meio da migration.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # O disparo automático só vale com RELEASE_ENABLED=true (variável do repo, ligada depois do primeiro
+    # dry-run bom). O manual vale sempre.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && vars.RELEASE_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: latest }
+      - run: bun install --frozen-lockfile
+      - name: Release
+        working-directory: packages/api
+        env:
+          RELEASE_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+          APPROVE_HOLD: ${{ inputs.approve_hold }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: bun scripts/release/cli.ts
