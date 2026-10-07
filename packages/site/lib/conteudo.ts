@@ -1,7 +1,8 @@
 /**
  * Conteúdo da landing em um lugar só.
  *
- * ATENÇÃO: os itens marcados com DEMO são conteúdo de demonstração e não podem ir ao ar.
+ * ATENÇÃO: os itens marcados com DEMO são conteúdo de demonstração. Estão no ar por decisão do
+ * Gabriel (06/10/2026), com a indexação desligada (`lib/site.ts`). Trocar antes de ligar a indexação.
  * O que falta da DW está em docs/pendencias-dw-landing.md.
  */
 
@@ -51,10 +52,9 @@ export type Imovel = {
 }
 
 /**
- * DEMO E NÃO PODE IR AO AR. As fotos são empreendimentos reais da BSN, mas o nome, o bairro,
- * a metragem e a parcela de todos os três são inventados — só `jardim-sul` veio do .pen, e
- * mesmo ele precisa de confirmação. Foto de banco de imagem se denunciava sozinha; foto real
- * sob nome inventado, não: publicar assim é anunciar um imóvel que não existe.
+ * DEMO. As fotos são empreendimentos reais da BSN, mas o nome, o bairro, a metragem e a parcela
+ * dos três são inventados. No ar por decisão de 06/10/2026, sem indexação; ligar a indexação
+ * sem trocar isto é anunciar imóvel que não existe.
  * Regra fixa: sempre parcela mensal estimada, nunca preço total.
  */
 export const IMOVEIS: Imovel[] = [
