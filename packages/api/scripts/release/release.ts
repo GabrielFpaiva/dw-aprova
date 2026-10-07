@@ -1,9 +1,12 @@
+import { createHash } from 'node:crypto'
 import { classifyMigration, type Verdict } from './classify'
 import { type AppliedState, discoverPending, type Journal } from './pending'
 import { type DeployStatus, type Render, TERMINAL_STATUSES } from './render'
 
 export interface Database {
 	applied(): Promise<AppliedState>
+	/** O sha256 que o drizzle gravou para cada migration aplicada, pela data (`created_at` = `when`). */
+	appliedHashes(): Promise<{ createdAt: number; hash: string }[]>
 	/** Aplica todas as pendentes, na ordem do journal, numa transação só. */
 	apply(): Promise<void>
 }
@@ -49,10 +52,11 @@ export interface PendingReport {
 }
 
 export type ReleaseResult =
-	| { status: 'ok'; migrated: string[]; deployId: string }
-	| { status: 'dry-run'; pending: PendingReport[] }
+	// `edited`: migrations cujo SQL no repositório já não é o que foi aplicado em produção (aviso, não bloqueio).
+	| { status: 'ok'; migrated: string[]; deployId: string; edited?: string[] }
+	| { status: 'dry-run'; pending: PendingReport[]; edited?: string[] }
 	| { status: 'stale'; reason: string }
-	| { status: 'held'; pending: PendingReport[]; approveWith: string }
+	| { status: 'held'; pending: PendingReport[]; approveWith: string; edited?: string[] }
 	| { status: 'drift'; reason: string }
 	| { status: 'ci-not-green'; reason: string }
 	// `appliedHeld`: migrations retidas, liberadas à mão e já aplicadas. Elas podem ter apagado algo que a API
@@ -62,6 +66,7 @@ export type ReleaseResult =
 	| { status: 'rollback-failed'; reason: string; appliedHeld?: string[] }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
+const editedInfo = (edited: string[]) => (edited.length ? { edited } : {})
 const heldInfo = (held: string[]) => (held.length ? { appliedHeld: held } : {})
 const short = (sha: string | null) => (sha ? sha.slice(0, 7) : 'nenhum')
 
@@ -119,18 +124,19 @@ async function rollBack(
 	cancelId?: string,
 	appliedHeld: string[] = [],
 ): Promise<ReleaseResult> {
+	if (cancelId) {
+		// O deploy que estourou o tempo ainda pode terminar depois e deixar a produção no commit sem conferir: cancela
+		// antes de tudo, inclusive quando não há deploy anterior para onde voltar.
+		await deps.render.cancelDeploy(cancelId).catch(error => {
+			deps.log(`não consegui cancelar o deploy ${cancelId}: ${message(error)}`)
+		})
+	}
 	if (!previous) {
 		return {
 			status: 'rollback-failed',
 			reason: `${reason}; não havia deploy anterior no ar`,
 			...heldInfo(appliedHeld),
 		}
-	}
-	if (cancelId) {
-		// O deploy que estourou o tempo ainda pode terminar depois do rollback e deixar a produção no commit sem conferir.
-		await deps.render.cancelDeploy(cancelId).catch(error => {
-			deps.log(`não consegui cancelar o deploy ${cancelId}: ${message(error)}`)
-		})
 	}
 	try {
 		const rollbackId = await deps.render.rollback(previous)
@@ -150,6 +156,23 @@ async function rollBack(
 			...heldInfo(appliedHeld),
 		}
 	}
+}
+
+/**
+ * Migrations cujo arquivo no repositório já não bate com o hash que o drizzle gravou ao aplicá-las em produção.
+ * Só avisa: o histórico tem migrations editadas depois de criadas, e bloquear por isso travaria o primeiro ensaio.
+ */
+async function editedMigrations(deps: ReleaseDeps, journal: Journal): Promise<string[]> {
+	const recorded = new Map((await deps.database.appliedHashes()).map(row => [row.createdAt, row.hash]))
+	return journal.entries
+		.filter(entry => {
+			const hash = recorded.get(entry.when)
+			return (
+				hash !== undefined &&
+				hash !== createHash('sha256').update(deps.files.migrationSql(entry.tag)).digest('hex')
+			)
+		})
+		.map(entry => entry.tag)
 }
 
 export async function release(deps: ReleaseDeps, options: ReleaseOptions): Promise<ReleaseResult> {
@@ -176,6 +199,7 @@ export async function release(deps: ReleaseDeps, options: ReleaseOptions): Promi
 	const found = discoverPending(journal, await database.applied())
 	if (found.kind === 'drift') return { status: 'drift', reason: found.reason }
 
+	const edited = await editedMigrations(deps, journal)
 	const pending: PendingReport[] =
 		found.kind === 'pending'
 			? found.migrations.map(migration => ({
@@ -185,11 +209,11 @@ export async function release(deps: ReleaseDeps, options: ReleaseOptions): Promi
 			: []
 	log(`migrations pendentes: ${pending.map(p => `${p.tag} (${p.verdict})`).join(', ') || 'nenhuma'}`)
 
-	if (options.dryRun) return { status: 'dry-run', pending }
+	if (options.dryRun) return { status: 'dry-run', pending, ...editedInfo(edited) }
 
 	const approveWith = pending.at(-1)?.tag ?? ''
 	if (pending.some(p => p.verdict === 'hold') && options.approveHold !== approveWith) {
-		return { status: 'held', pending, approveWith }
+		return { status: 'held', pending, approveWith, ...editedInfo(edited) }
 	}
 
 	// Só chega aqui com retida se o Gabriel digitou a aprovação: elas vão ser aplicadas agora.
@@ -245,5 +269,5 @@ export async function release(deps: ReleaseDeps, options: ReleaseOptions): Promi
 	)
 	if (problem) return rollBack(deps, previous, problem, timeoutMs, pollMs, undefined, appliedHeld)
 
-	return { status: 'ok', migrated: pending.map(p => p.tag), deployId }
+	return { status: 'ok', migrated: pending.map(p => p.tag), deployId, ...editedInfo(edited) }
 }

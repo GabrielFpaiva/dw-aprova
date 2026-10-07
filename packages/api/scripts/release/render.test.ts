@@ -137,6 +137,24 @@ describe('RenderClient: deploy aceito na fila (202 sem corpo)', () => {
 		expect(erro.message).toContain('na fila')
 	})
 
+	it('erro passageiro ao consultar a lista (429, 5xx) é tentado de novo, não abandona o deploy aceito', async () => {
+		const { chamadas, render } = sequencia([
+			{ status: 202 },
+			{ status: 503, body: { message: 'indisponível' } },
+			{ status: 429, body: { message: 'devagar' } },
+			{ status: 200, body: [{ deploy: { id: 'dep-q', commit: { id: 'abc' } }, cursor: 'c' }] },
+		])
+		expect(await render.createDeploy('abc')).toBe('dep-q')
+		expect(chamadas).toHaveLength(4)
+	})
+
+	it('se a lista só dá erro, a falha diz que o deploy ficou na fila e traz o último erro', async () => {
+		const { render } = sequencia([{ status: 202 }, { status: 503, body: { message: 'indisponível' } }])
+		const erro = await erroDe(render.createDeploy('abcdef1234'))
+		expect(erro.message).toContain('na fila')
+		expect(erro.message).toContain('render 503')
+	})
+
 	it('se o deploy nunca aparece, falha dizendo que ficou na fila (não finge que não houve pedido)', async () => {
 		const { render } = sequencia([{ status: 202 }, { status: 200, body: [] }])
 		const erro = await erroDe(render.createDeploy('abcdef1234'))

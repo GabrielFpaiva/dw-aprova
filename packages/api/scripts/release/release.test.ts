@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { createHash } from 'node:crypto'
 import type { AppliedState, Journal } from './pending'
 import { type ApiProbe, type Database, type Files, type ReleaseDeps, release } from './release'
 import type { DeployStatus, Render } from './render'
@@ -37,6 +38,7 @@ interface Cenario {
 	ciGreen: boolean
 	createDeployError: Error | null
 	cancelError: Error | null
+	editadas: string[]
 }
 
 function montar(sobrescrever: Partial<Cenario> = {}) {
@@ -53,6 +55,7 @@ function montar(sobrescrever: Partial<Cenario> = {}) {
 		ciGreen: true,
 		createDeployError: null,
 		cancelError: null,
+		editadas: [],
 		...sobrescrever,
 	}
 	const events: string[] = []
@@ -64,6 +67,17 @@ function montar(sobrescrever: Partial<Cenario> = {}) {
 
 	const database: Database = {
 		applied: async () => applied,
+		appliedHashes: async () =>
+			journal.entries
+				.filter(e => e.when <= (applied.lastCreatedAt ?? 0))
+				.map(e => ({
+					createdAt: e.when,
+					hash: o.editadas.includes(e.tag)
+						? 'hash-de-outra-versao'
+						: createHash('sha256')
+								.update(o.sql[e.tag] ?? '')
+								.digest('hex'),
+				})),
 		apply: async () => {
 			events.push('apply')
 			applied = { count: o.countDepoisDeAplicar, lastCreatedAt: 300 }
@@ -247,6 +261,25 @@ describe('release: migration retida liberada e depois uma falha', () => {
 	})
 })
 
+describe('release: migration editada depois de aplicada (aviso, não bloqueio)', () => {
+	it('o ensaio lista as migrations cujo SQL já não é o que foi aplicado', async () => {
+		const { deps } = montar({ editadas: ['0000_base'], applied: { count: 2, lastCreatedAt: 200 } })
+		const resultado = await release(deps, { ...opcoes, dryRun: true })
+		expect(resultado).toMatchObject({ status: 'dry-run', edited: ['0000_base'] })
+	})
+
+	it('não bloqueia: o release segue e o aviso vai no resultado', async () => {
+		const { deps } = montar({ editadas: ['0001_extra'] })
+		const resultado = await release(deps, opcoes)
+		expect(resultado).toMatchObject({ status: 'ok', edited: ['0001_extra'] })
+	})
+
+	it('sem edição, a chave nem aparece', async () => {
+		const { deps } = montar()
+		expect(await release(deps, opcoes)).not.toHaveProperty('edited')
+	})
+})
+
 describe('release: dry-run', () => {
 	it('só mostra o plano, mesmo com migration retida, sem aplicar nem fazer deploy', async () => {
 		const { deps, events } = montar({ applied: { count: 2, lastCreatedAt: 200 }, sql: PERIGOSA })
@@ -331,6 +364,13 @@ describe('release: deploy e volta atrás', () => {
 		await release(deps, opcoes)
 		expect(events.indexOf('cancel:dep-new')).toBeGreaterThanOrEqual(0)
 		expect(events.indexOf('cancel:dep-new')).toBeLessThan(events.indexOf('rollback:dep-old'))
+	})
+
+	it('tempo esgotado SEM deploy anterior: ainda cancela o deploy preso antes de desistir', async () => {
+		const { deps, events } = montar({ statuses: ['build_in_progress'], previous: null })
+		const resultado = await release(deps, opcoes)
+		expect(resultado).toMatchObject({ status: 'rollback-failed' })
+		expect(events).toContain('cancel:dep-new')
 	})
 
 	it('se o cancelamento falhar, o rollback segue assim mesmo', async () => {

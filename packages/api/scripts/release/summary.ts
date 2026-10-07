@@ -22,6 +22,13 @@ function heldWarning(held: string[] | undefined): string | null {
 	return `Ação urgente: as migrations retidas que você liberou já foram aplicadas (${tags}). Elas podem ter apagado ou mudado algo que a versão anterior da API usa, então a API que está no ar pode não funcionar com o banco atual. Confira agora.`
 }
 
+/** O SQL no repositório já não é o que rodou em produção para essas migrations: aviso, não erro. */
+function editedWarning(edited: string[] | undefined): string | null {
+	if (!edited?.length) return null
+	const tags = edited.map(tag => `\`${tag}\``).join(', ')
+	return `Atenção: estas migrations foram alteradas depois de aplicadas em produção: ${tags}. O que roda no banco pode ser diferente do que está no repositório; confira se a edição foi só de comentário ou formatação.`
+}
+
 function joinParts(parts: Array<string | null>): string {
 	return parts.filter((part): part is string => part !== null).join('\n')
 }
@@ -34,16 +41,24 @@ export function exitCode(result: ReleaseResult): 0 | 1 {
 export function summarize(result: ReleaseResult, commit: string): string {
 	switch (result.status) {
 		case 'ok':
-			return [
+			return joinParts([
 				'## Release concluído',
 				'',
 				`Commit \`${short(commit)}\` no ar (deploy \`${result.deployId}\`).`,
 				result.migrated.length
 					? `Migrations aplicadas: ${result.migrated.map(tag => `\`${tag}\``).join(', ')}.`
 					: 'Nenhuma migration pendente.',
-			].join('\n')
+				editedWarning(result.edited) && '',
+				editedWarning(result.edited),
+			])
 		case 'dry-run':
-			return ['## Ensaio (dry-run): nada foi aplicado', '', table(result.pending)].join('\n')
+			return joinParts([
+				'## Ensaio (dry-run): nada foi aplicado',
+				'',
+				table(result.pending),
+				editedWarning(result.edited) && '',
+				editedWarning(result.edited),
+			])
 		case 'stale':
 			return [
 				'## Release pulado: já existe um commit mais novo na main',
@@ -53,7 +68,7 @@ export function summarize(result: ReleaseResult, commit: string): string {
 				'Nada foi aplicado e a API não foi atualizada. O release do commit mais novo cuida de tudo.',
 			].join('\n')
 		case 'held':
-			return [
+			return joinParts([
 				'## Release parado: há migration que espera o seu ok',
 				'',
 				table(result.pending),
@@ -64,7 +79,9 @@ export function summarize(result: ReleaseResult, commit: string): string {
 				'',
 				'O nome precisa ser o da última migration pendente, para o ok não valer para uma migration que você não viu.',
 				'Nada foi aplicado e a API não foi atualizada.',
-			].join('\n')
+				editedWarning(result.edited) && '',
+				editedWarning(result.edited),
+			])
 		case 'drift':
 			return [
 				'## Release parado: banco e repositório divergem',
@@ -88,7 +105,7 @@ export function summarize(result: ReleaseResult, commit: string): string {
 				`O Render terminou o deploy como \`${result.deployStatus}\` e manteve a versão anterior no ar.`,
 				'',
 				heldWarning(result.appliedHeld) ??
-					'As migrations seguras já aplicadas só adicionam, então a versão anterior continua funcionando.',
+					'Nesta execução só foram aplicadas migrations seguras, que só adicionam, então a versão anterior continua funcionando com o banco. Exceção: se um release anterior foi interrompido depois de aplicar uma migration retida que você liberou, ela já está no banco e a versão anterior pode não funcionar. Nesse caso, confira o painel do Render.',
 			].join('\n')
 		case 'rolled-back':
 			return joinParts([

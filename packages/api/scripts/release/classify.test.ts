@@ -226,6 +226,33 @@ describe('classifyMigration: achados do Codex na PR #210', () => {
 	})
 })
 
+describe('classifyMigration: achados do Codex, segunda rodada', () => {
+	it.each([
+		['UPDATE com alias e AS', "UPDATE users AS u SET role = 'x';", /UPDATE sem WHERE/],
+		['UPDATE com alias sem AS', "UPDATE users u SET role = 'x';", /UPDATE sem WHERE/],
+		['UPDATE ONLY', "UPDATE ONLY users SET role = 'x';", /UPDATE sem WHERE/],
+		[
+			'UPDATE ONLY com alias e schema',
+			'UPDATE ONLY "public"."users" AS u SET role = \'x\';',
+			/UPDATE sem WHERE/,
+		],
+		['UPDATE que o verificador não consegue ler', 'UPDATE (SELECT 1) SET a = 1;', /não consegue ler/],
+		['ALTER FUNCTION SECURITY DEFINER', 'ALTER FUNCTION f() SECURITY DEFINER;', /não reconhecido/],
+		['ALTER FUNCTION OWNER', 'ALTER FUNCTION f() OWNER TO postgres;', /dono|owner/i],
+		['ALTER FUNCTION com search_path', 'ALTER FUNCTION f() SET search_path = public;', /não reconhecido/],
+		['ALTER TABLE OWNER', 'ALTER TABLE "a" OWNER TO "outro";', /dono|owner/i],
+	])('%s', (_nome, sql, motivo) => hold(sql, motivo))
+
+	it('UPDATE com alias e WHERE próprio, e os usos legítimos da palavra UPDATE, continuam passando', () => {
+		auto("UPDATE users AS u SET role = 'x' WHERE u.id = 1;")
+		auto("UPDATE ONLY users SET role = 'x' WHERE id = 1;")
+		auto("UPDATE users u SET role = 'x' WHERE u.id = 1;")
+		auto('INSERT INTO a (id, b) VALUES (1, 2) ON CONFLICT (id) DO UPDATE SET b = 2;')
+		auto('GRANT UPDATE ON TABLE "a" TO service_role;')
+		auto('REVOKE UPDATE, DELETE ON TABLE "a" FROM authenticated;')
+	})
+})
+
 describe('histórico: o veredito das migrations até a 0063 está travado', () => {
 	const PASTA = join(import.meta.dir, '../../src/shared/db/drizzle/migrations')
 	const ULTIMA_TRAVADA = 63

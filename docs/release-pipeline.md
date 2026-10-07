@@ -12,7 +12,7 @@ falhar. Desenho e decisões em `docs/superpowers/specs/2026-10-07-pipeline-de-re
 2. Classifica cada migration pendente: `auto` (só adiciona) ou `hold` (pode apagar ou mudar algo que a API velha usa).
 3. Alguma `hold`? **Para**, sem aplicar e sem deploy, e escreve no resumo qual e por quê.
 4. Todas `auto`? Aplica (esperando no máximo 10 s por um lock de tabela: se a tabela estiver ocupada, a migration
-   desiste, nada é aplicado e não há deploy; é só rodar de novo), confere a contagem e pede o deploy do commit ao Render.
+   desiste, nada é aplicado e não há deploy; é só rodar de novo; e no máximo 2 minutos por comando, para um `CREATE INDEX` demorado não segurar o lock enfileirando as escritas da API), confere a contagem e pede o deploy do commit ao Render.
 5. Espera o deploy ficar `live` (até 10 min) e confere `GET /version`: o commit tem que ser o pedido e as migrations
    têm que bater com o journal. Falhou? Pede o rollback ao deploy que estava no ar. Se o Render responder "na fila" (202) sem id, acha na lista o deploy do commit e o acompanha do mesmo jeito. Se uma migration retida e liberada já tinha sido aplicada, o resumo avisa **com urgência** que a API anterior pode não funcionar com o banco atual. Se o deploy estourou o tempo, cancela
    o deploy preso antes do rollback, para ele não terminar depois e deixar a produção no commit errado.
@@ -21,11 +21,15 @@ falhar. Desenho e decisões em `docs/superpowers/specs/2026-10-07-pipeline-de-re
 
 Além do que apaga ou muda tipo, ele segura `CREATE TRIGGER` e `CREATE RULE` (valem na hora e podem recusar escritas da API velha) e todo `CREATE` que não esteja numa lista curta de objetos inertes (tabela, índice, tipo, sequência, schema, view, função, extensão). Segura também o que **afrouxa segurança** (`DISABLE ROW LEVEL SECURITY`, `ALTER/CREATE POLICY`,
 `GRANT … TO anon|authenticated|public`), `SET SCHEMA`, `CREATE OR REPLACE` de função, view, trigger e procedure, e olha
-**dentro de blocos `DO`**, inclusive o SQL escrito em `EXECUTE '…'`. Comando que ele não reconhece também espera o ok.
+**dentro de blocos `DO`**, inclusive o SQL escrito em `EXECUTE '…'`. Mudança de dono (`OWNER TO`) e qualquer `ALTER FUNCTION` também esperam. Comando que ele não reconhece espera o ok.
+
+## Aviso de migration editada
+
+O resumo lista as migrations cujo arquivo `.sql` já não é o que o banco de produção aplicou (o drizzle grava o sha256 de cada uma). Só avisa e não bloqueia: o histórico tem migrations editadas depois de criadas (0010, 0024, 0035, 0050, 0055, 0057), então bloquear travaria o primeiro ensaio. Editar uma migration já aplicada é proibido: o banco continua com o SQL antigo.
 
 ## Liberar uma migration retida
 
-**Actions → Release → Run workflow** (sempre na branch `main`: de outra branch o workflow não roda, porque o job usa os segredos de produção), e em `approve_hold` digite o nome da **última migration pendente** (o resumo do
+**Actions → Release → Run workflow** (só o dono do repositório consegue disparar, sempre na branch `main`: de outra branch o workflow não roda, porque o job usa os segredos de produção), e em `approve_hold` digite o nome da **última migration pendente** (o resumo do
 release parado mostra o texto exato, ex.: `0064_renda_sai_do_cliente`). O nome digitado impede que o clique valha para
 uma migration que você não viu. Para forçar a espera de uma migration que o verificador deixaria passar (ela reescreve
 dados com sentido novo, por exemplo), escreva `-- release: hold` em qualquer linha do arquivo `.sql`.

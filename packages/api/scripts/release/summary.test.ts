@@ -123,3 +123,32 @@ describe('summarize: CI não verde', () => {
 		expect(exitCode(resultado)).toBe(1)
 	})
 })
+
+describe('summarize: sem promessa que não dá para cumprir', () => {
+	it('o texto tranquilizador diz que vale para esta execução e lembra o release interrompido', () => {
+		const texto = summarize({ status: 'deploy-failed', deployStatus: 'build_failed' }, COMMIT)
+		expect(texto).toContain('Nesta execução')
+		expect(texto).toContain('continua funcionando')
+		expect(texto).toContain('interrompido')
+	})
+})
+
+describe('summarize: migrations editadas depois de aplicadas', () => {
+	it('o aviso aparece no ensaio, no release ok e no retido, sem virar erro', () => {
+		const dry = summarize({ status: 'dry-run', pending: [], edited: ['0010_x'] }, COMMIT)
+		const ok = summarize({ status: 'ok', migrated: [], deployId: 'd', edited: ['0010_x'] }, COMMIT)
+		const held = summarize(
+			{ status: 'held', pending: [pendente], approveWith: '0064_nova', edited: ['0010_x'] },
+			COMMIT,
+		)
+		for (const texto of [dry, ok, held]) {
+			expect(texto).toContain('alteradas depois de aplicadas')
+			expect(texto).toContain('0010_x')
+		}
+		expect(exitCode({ status: 'ok', migrated: [], deployId: 'd', edited: ['0010_x'] })).toBe(0)
+	})
+
+	it('sem edição, nenhum aviso', () => {
+		expect(summarize({ status: 'ok', migrated: [], deployId: 'd' }, COMMIT)).not.toContain('alteradas')
+	})
+})

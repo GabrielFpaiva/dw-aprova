@@ -83,15 +83,21 @@ export class RenderClient implements Render {
 	/** Deploy aceito na fila (202 sem id): acha, na lista, o deploy do commit pedido para poder acompanhá-lo. */
 	private async findDeployOf(commit: string): Promise<string> {
 		const attempts = 5
+		let lastError = ''
 		for (let attempt = 0; attempt < attempts; attempt++) {
-			const items =
-				await this.call<{ deploy: { id: string; commit?: { id?: string } } }[]>('/deploys?limit=10')
-			const found = (Array.isArray(items) ? items : []).find(item => item.deploy.commit?.id === commit)
-			if (found) return found.deploy.id
+			try {
+				const items =
+					await this.call<{ deploy: { id: string; commit?: { id?: string } } }[]>('/deploys?limit=10')
+				const found = (Array.isArray(items) ? items : []).find(item => item.deploy.commit?.id === commit)
+				if (found) return found.deploy.id
+			} catch (error) {
+				// 429, 5xx ou rede depois que o Render já aceitou o pedido: o deploy existe, então insiste.
+				lastError = error instanceof Error ? error.message : String(error)
+			}
 			if (attempt < attempts - 1) await new Promise(resolve => setTimeout(resolve, this.cfg.retryMs ?? 2000))
 		}
 		throw new Error(
-			`o Render aceitou o deploy na fila, mas não achei na lista o deploy do commit ${commit.slice(0, 7)}`,
+			`o Render aceitou o deploy na fila, mas não achei na lista o deploy do commit ${commit.slice(0, 7)}${lastError ? ` (último erro: ${lastError})` : ''}`,
 		)
 	}
 

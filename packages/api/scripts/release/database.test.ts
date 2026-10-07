@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -103,4 +104,62 @@ describe('PostgresDatabase: lock_timeout (a migration não trava a produção es
 		expect((await banco.applied()).count).toBe(2)
 		await banco.close()
 	})
+})
+
+describe('PostgresDatabase: statement_timeout e hashes', () => {
+	let scratch: ScratchDatabase
+	let pasta: string
+
+	beforeAll(async () => {
+		scratch = await createScratchDatabase()
+		pasta = mkdtempSync(join(tmpdir(), 'release-timeout-'))
+	}, HOOK_TIMEOUT_MS)
+
+	afterAll(async () => {
+		await scratch.drop()
+		rmSync(pasta, { recursive: true, force: true })
+	}, HOOK_TIMEOUT_MS)
+
+	it('uma migration que passa do tempo limite aborta limpa, mesmo com o lock já conseguido', async () => {
+		const base = { tag: '0000_base', sql: 'CREATE TABLE "slow_a" ("id" integer PRIMARY KEY);' }
+		const lenta = { tag: '0001_lenta', sql: 'SELECT pg_sleep(3);' }
+		writeMigrations(pasta, [base])
+		const preparo = new PostgresDatabase(scratch.url, pasta)
+		await preparo.apply()
+		await preparo.close()
+
+		writeMigrations(pasta, [base, lenta])
+		const banco = new PostgresDatabase(scratch.url, pasta, { statementTimeoutMs: 300 })
+		const inicio = Date.now()
+		const erro = await erroDe(banco.apply())
+		const causa = (erro as { cause?: { code?: string } }).cause
+		expect(causa?.code ?? erro.code).toBe('57014')
+		expect(Date.now() - inicio).toBeLessThan(2_500)
+		expect((await banco.applied()).count).toBe(1)
+		await banco.close()
+	})
+
+	it(
+		'appliedHashes devolve o sha256 do arquivo SQL exatamente como o drizzle gravou',
+		async () => {
+			const proprio = await createScratchDatabase() // o banco do teste anterior já tem uma migration nessa data
+			const pastaPropria = mkdtempSync(join(tmpdir(), 'release-hash-'))
+			const sql = 'CREATE TABLE "hash_a" ("id" integer PRIMARY KEY);'
+			try {
+				writeMigrations(pastaPropria, [{ tag: '0000_hash', sql }])
+				const banco = new PostgresDatabase(proprio.url, pastaPropria)
+				expect(await banco.appliedHashes()).toEqual([])
+				await banco.apply()
+				const hashes = await banco.appliedHashes()
+				await banco.close()
+				expect(hashes).toEqual([
+					{ createdAt: 1_700_000_000_000, hash: createHash('sha256').update(sql).digest('hex') },
+				])
+			} finally {
+				await proprio.drop()
+				rmSync(pastaPropria, { recursive: true, force: true })
+			}
+		},
+		HOOK_TIMEOUT_MS,
+	)
 })

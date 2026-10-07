@@ -87,7 +87,7 @@ export function splitStatements(sql: string): string[] {
 
 // Só adicionam ou afrouxam: a API velha, que ainda roda durante o deploy, não percebe.
 const SAFE_KINDS =
-	/^(CREATE\s+(?:TABLE|UNIQUE\s+INDEX|INDEX|TYPE|SEQUENCE|SCHEMA|VIEW|MATERIALIZED\s+VIEW|FUNCTION|EXTENSION|DOMAIN|STATISTICS)|ALTER TABLE|ALTER TYPE|ALTER FUNCTION|ALTER SEQUENCE|DROP INDEX|INSERT|COMMENT|GRANT|REVOKE|DO|WITH)\b/i
+	/^(CREATE\s+(?:TABLE|UNIQUE\s+INDEX|INDEX|TYPE|SEQUENCE|SCHEMA|VIEW|MATERIALIZED\s+VIEW|FUNCTION|EXTENSION|DOMAIN|STATISTICS)|ALTER TABLE|ALTER TYPE|ALTER SEQUENCE|DROP INDEX|INSERT|COMMENT|GRANT|REVOKE|DO|WITH)\b/i
 
 // As únicas formas de DROP que não apagam nada que a API velha use. Tirando elas, qualquer `DROP` que sobre
 // no texto é perigoso: assim `DROP "b"`, `DROP IF EXISTS "b"` e `DROP COLUMN` caem na mesma regra.
@@ -116,9 +116,12 @@ function hasTopLevelWhere(text: string): boolean {
 	return false
 }
 
+// `UPDATE [ONLY] tabela[*] [[AS] alias] SET`: as formas que o Postgres aceita antes do SET.
+const UPDATE_TARGET = /\bUPDATE\s+(?:ONLY\s+)?[\w."]+\*?(?:\s+(?:AS\s+)?[\w"]+)?\s+SET\b/i
+
 function updateWithoutWhere(text: string): boolean {
 	return text.split(';').some(part => {
-		const update = /\bUPDATE\s+[\w."]+\s+SET\b/i.exec(part)
+		const update = UPDATE_TARGET.exec(part)
 		return update !== null && !hasTopLevelWhere(part.slice(update.index))
 	})
 }
@@ -164,6 +167,7 @@ function structuralReason(text: string): string | null {
 	) {
 		return `mexe em segurança (RLS, policy ou permissão): ${quoted}`
 	}
+	if (/\bOWNER\s+TO\b/i.test(text)) return `muda o dono de um objeto (permissões): ${quoted}`
 	if (/\bSET\s+SCHEMA\b/i.test(text)) return `muda o schema de um objeto: ${quoted}`
 
 	return null
@@ -183,7 +187,12 @@ function holdReason(statement: string): string | null {
 	) {
 		return `coluna obrigatória sem valor padrão: ${shorten(statement)}`
 	}
-	if (/^UPDATE\b/i.test(statement)) return null // com WHERE: o UPDATE sem WHERE já parou em structuralReason
+	// Com WHERE próprio, o UPDATE passa; sem WHERE, já parou em structuralReason. Forma que não dá para ler: falha fechada.
+	if (/^UPDATE\b/i.test(statement)) {
+		return UPDATE_TARGET.test(statement)
+			? null
+			: `UPDATE que o verificador não consegue ler: ${shorten(statement)}`
+	}
 	if (SAFE_KINDS.test(statement)) return null
 	return `comando não reconhecido: ${shorten(statement)}`
 }
