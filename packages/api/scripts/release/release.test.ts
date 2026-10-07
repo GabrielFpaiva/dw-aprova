@@ -1,0 +1,239 @@
+import { describe, expect, it } from 'bun:test'
+import type { AppliedState, Journal } from './pending'
+import { type ApiProbe, type Database, type Files, type ReleaseDeps, release } from './release'
+import type { DeployStatus, Render } from './render'
+
+const COMMIT = 'a'.repeat(40)
+const OUTRO_COMMIT = 'b'.repeat(40)
+
+const journal: Journal = {
+	entries: [
+		{ idx: 0, when: 100, tag: '0000_base' },
+		{ idx: 1, when: 200, tag: '0001_extra' },
+		{ idx: 2, when: 300, tag: '0002_nova' },
+	],
+}
+
+const SQL: Record<string, string> = {
+	'0000_base': 'CREATE TABLE "a" ("id" uuid);',
+	'0001_extra': 'ALTER TABLE "a" ADD COLUMN "b" text;',
+	'0002_nova': 'ALTER TABLE "a" ADD COLUMN "c" text;',
+}
+
+const PERIGOSA: Record<string, string> = { ...SQL, '0002_nova': 'ALTER TABLE "a" DROP COLUMN "b";' }
+
+type Versao = { commit: string | null; migrations: number }
+
+interface Cenario {
+	applied: AppliedState
+	sql: Record<string, string>
+	statuses: DeployStatus[]
+	versions: Array<Versao | Error>
+	healthy: boolean
+	previous: string | null
+	rollbackStatuses: DeployStatus[]
+	countDepoisDeAplicar: number
+}
+
+function montar(sobrescrever: Partial<Cenario> = {}) {
+	const o: Cenario = {
+		applied: { count: 3, lastCreatedAt: 300 },
+		sql: SQL,
+		statuses: ['build_in_progress', 'live'],
+		versions: [{ commit: COMMIT, migrations: 3 }],
+		healthy: true,
+		previous: 'dep-old',
+		rollbackStatuses: ['live'],
+		countDepoisDeAplicar: 3,
+		...sobrescrever,
+	}
+	const events: string[] = []
+	let clock = 0
+	let applied = o.applied
+	const statuses = [...o.statuses]
+	const versions = [...o.versions]
+	const rollbackStatuses = [...o.rollbackStatuses]
+
+	const database: Database = {
+		applied: async () => applied,
+		apply: async () => {
+			events.push('apply')
+			applied = { count: o.countDepoisDeAplicar, lastCreatedAt: 300 }
+		},
+	}
+	const render: Render = {
+		liveDeployId: async () => o.previous,
+		createDeploy: async commit => {
+			events.push(`createDeploy:${commit.slice(0, 7)}`)
+			return 'dep-new'
+		},
+		deployStatus: async id => {
+			events.push(`status:${id}`)
+			const lista = id === 'dep-new' ? statuses : rollbackStatuses
+			return (lista.length > 1 ? lista.shift() : lista[0]) as DeployStatus
+		},
+		rollback: async id => {
+			events.push(`rollback:${id}`)
+			return 'dep-rollback'
+		},
+	}
+	const api: ApiProbe = {
+		healthy: async () => o.healthy,
+		version: async () => {
+			const v = (versions.length > 1 ? versions.shift() : versions[0]) as Versao | Error
+			if (v instanceof Error) throw v
+			return v
+		},
+	}
+	const files: Files = { journal: () => journal, migrationSql: tag => o.sql[tag] ?? '' }
+	const deps: ReleaseDeps = {
+		database,
+		render,
+		api,
+		files,
+		log: () => {},
+		now: () => clock,
+		sleep: async ms => {
+			clock += ms
+		},
+	}
+	return { deps, events }
+}
+
+const opcoes = { commit: COMMIT, dryRun: false, deployTimeoutMs: 60_000, pollMs: 1_000, verifyAttempts: 3 }
+
+describe('release: caminho feliz', () => {
+	it('sem migration pendente, ainda faz o deploy (release interrompido antes retoma)', async () => {
+		const { deps, events } = montar()
+		expect(await release(deps, opcoes)).toEqual({ status: 'ok', migrated: [], deployId: 'dep-new' })
+		expect(events).not.toContain('apply')
+		expect(events).toContain('createDeploy:aaaaaaa')
+	})
+
+	it('migration segura: aplica ANTES de pedir o deploy', async () => {
+		const { deps, events } = montar({ applied: { count: 2, lastCreatedAt: 200 } })
+		const resultado = await release(deps, opcoes)
+		expect(resultado).toEqual({ status: 'ok', migrated: ['0002_nova'], deployId: 'dep-new' })
+		expect(events.indexOf('apply')).toBeGreaterThanOrEqual(0)
+		expect(events.indexOf('apply')).toBeLessThan(events.indexOf('createDeploy:aaaaaaa'))
+	})
+
+	it('a versão certa que só aparece na segunda tentativa não dispara rollback', async () => {
+		const { deps, events } = montar({
+			versions: [
+				{ commit: OUTRO_COMMIT, migrations: 3 },
+				{ commit: COMMIT, migrations: 3 },
+			],
+		})
+		expect((await release(deps, opcoes)).status).toBe('ok')
+		expect(events.some(e => e.startsWith('rollback'))).toBe(false)
+	})
+})
+
+describe('release: trava de migration', () => {
+	const retida = { applied: { count: 2, lastCreatedAt: 200 }, sql: PERIGOSA }
+
+	it('retida sem aprovação: para, sem aplicar e sem deploy', async () => {
+		const { deps, events } = montar(retida)
+		const resultado = await release(deps, opcoes)
+		expect(resultado).toMatchObject({ status: 'held', approveWith: '0002_nova' })
+		expect(events).toEqual([])
+	})
+
+	it('aprovação com o nome errado não libera', async () => {
+		const { deps, events } = montar(retida)
+		expect((await release(deps, { ...opcoes, approveHold: '0001_extra' })).status).toBe('held')
+		expect(events).toEqual([])
+	})
+
+	it('aprovação com o nome da última migration pendente libera', async () => {
+		const { deps, events } = montar(retida)
+		expect((await release(deps, { ...opcoes, approveHold: '0002_nova' })).status).toBe('ok')
+		expect(events).toContain('apply')
+	})
+
+	it('divergência: para sem aplicar e sem deploy', async () => {
+		const { deps, events } = montar({ applied: { count: 5, lastCreatedAt: 300 } })
+		expect(await release(deps, opcoes)).toMatchObject({ status: 'drift' })
+		expect(events).toEqual([])
+	})
+
+	it('contagem que não bate depois de aplicar: divergência, sem deploy', async () => {
+		const { deps, events } = montar({ applied: { count: 2, lastCreatedAt: 200 }, countDepoisDeAplicar: 2 })
+		expect(await release(deps, opcoes)).toMatchObject({ status: 'drift' })
+		expect(events).not.toContain('createDeploy:aaaaaaa')
+	})
+})
+
+describe('release: dry-run', () => {
+	it('só mostra o plano, mesmo com migration retida, sem aplicar nem fazer deploy', async () => {
+		const { deps, events } = montar({ applied: { count: 2, lastCreatedAt: 200 }, sql: PERIGOSA })
+		const resultado = await release(deps, { ...opcoes, dryRun: true })
+		expect(resultado).toMatchObject({ status: 'dry-run', pending: [{ tag: '0002_nova', verdict: 'hold' }] })
+		expect(events).toEqual([])
+	})
+
+	it('também denuncia divergência', async () => {
+		const { deps } = montar({ applied: { count: 0, lastCreatedAt: null } })
+		expect(await release(deps, { ...opcoes, dryRun: true })).toMatchObject({ status: 'drift' })
+	})
+})
+
+describe('release: deploy e volta atrás', () => {
+	it('deploy que falha sozinho: registra e não faz rollback (o Render mantém a versão antiga)', async () => {
+		const { deps, events } = montar({ statuses: ['build_failed'] })
+		expect(await release(deps, opcoes)).toEqual({ status: 'deploy-failed', deployStatus: 'build_failed' })
+		expect(events.some(e => e.startsWith('rollback'))).toBe(false)
+	})
+
+	it('commit errado no ar: volta ao deploy anterior', async () => {
+		const { deps, events } = montar({ versions: [{ commit: OUTRO_COMMIT, migrations: 3 }] })
+		const resultado = await release(deps, opcoes)
+		expect(resultado).toMatchObject({ status: 'rolled-back' })
+		expect(resultado.status === 'rolled-back' && resultado.reason).toContain('commit')
+		expect(events).toContain('rollback:dep-old')
+	})
+
+	it('banco desatualizado no ar: volta ao deploy anterior', async () => {
+		const { deps } = montar({ versions: [{ commit: COMMIT, migrations: 2 }] })
+		const resultado = await release(deps, opcoes)
+		expect(resultado.status === 'rolled-back' && resultado.reason).toContain('migrations')
+	})
+
+	it('/health fora: volta ao deploy anterior', async () => {
+		const { deps } = montar({ healthy: false })
+		expect((await release(deps, opcoes)).status).toBe('rolled-back')
+	})
+
+	it('/version que falha (banco fora do ar) vira rollback, não espera para sempre', async () => {
+		const { deps } = montar({ versions: [new Error('banco fora')] })
+		const resultado = await release(deps, opcoes)
+		expect(resultado.status === 'rolled-back' && resultado.reason).toContain('banco fora')
+	})
+
+	it('tempo esgotado esperando o deploy: volta ao deploy anterior', async () => {
+		const { deps, events } = montar({ statuses: ['build_in_progress'] })
+		const resultado = await release(deps, opcoes)
+		expect(resultado.status === 'rolled-back' && resultado.reason).toContain('tempo')
+		expect(events).toContain('rollback:dep-old')
+	})
+
+	it('status desconhecido do Render conta como em andamento até esgotar o tempo', async () => {
+		const { deps } = montar({ statuses: ['status_novo_do_render' as DeployStatus] })
+		expect((await release(deps, opcoes)).status).toBe('rolled-back')
+	})
+
+	it('sem deploy anterior não há para onde voltar', async () => {
+		const { deps } = montar({ previous: null, versions: [{ commit: OUTRO_COMMIT, migrations: 3 }] })
+		expect(await release(deps, opcoes)).toMatchObject({ status: 'rollback-failed' })
+	})
+
+	it('rollback que não fica no ar é reportado', async () => {
+		const { deps } = montar({
+			versions: [{ commit: OUTRO_COMMIT, migrations: 3 }],
+			rollbackStatuses: ['update_failed'],
+		})
+		const resultado = await release(deps, opcoes)
+		expect(resultado.status === 'rollback-failed' && resultado.reason).toContain('update_failed')
+	})
+})
