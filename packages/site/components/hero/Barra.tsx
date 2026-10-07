@@ -40,8 +40,10 @@ export function Barra({ tom = 'claro' }: { tom?: 'claro' | 'escuro' }) {
 	const [rolada, setRolada] = useState(false)
 	useEffect(() => aquecerCapas(rota), [rota])
 	useEffect(() => {
-		const fim = document.querySelector('[data-fim-da-capa]')
 		const barra = raiz.current
+		// o sentinela da própria página: na troca pela barra, a cópia da página que sai
+		// (`lib/saida.ts`) fica no começo do `body` com o dela, que some quando a troca acaba
+		const fim = (barra?.closest('main') ?? document).querySelector('[data-fim-da-capa]')
 		if (!fim || !barra) return
 		// a capa "saiu" quando o fim dela passa por baixo da barra, e não do topo da janela
 		const altura = barra.offsetHeight

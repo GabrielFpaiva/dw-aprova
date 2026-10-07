@@ -514,6 +514,26 @@ test.describe('a barra sobre a imagem do topo', () => {
 		})
 	}
 
+	// a cópia da página que sai (`lib/saida.ts`) fica no topo do `body` com o sentinela dela dentro:
+	// a barra da rota nova tem de vigiar o sentinela da própria página, e não o primeiro do documento
+	test('depois de trocar de rota pela barra, ela segue a capa da página nova', async ({ page }) => {
+		for (const rota of ['/duvidas', '/como-funciona']) await page.goto(rota)
+		await page.waitForLoadState('networkidle')
+		await page
+			.getByRole('navigation', { name: 'Seções' })
+			.getByRole('link', { name: 'Dúvidas', exact: true })
+			.click()
+		await expect(page).toHaveURL(/\/duvidas$/)
+		await expect(page.locator('.rota-saindo')).toHaveCount(0)
+
+		const barra = page.locator('.barra')
+		await expect(barra).not.toHaveAttribute('data-rolada')
+		await page.evaluate(() => window.scrollTo({ top: window.innerHeight * 2, behavior: 'instant' }))
+		await expect(barra).toHaveAttribute('data-rolada', '')
+		await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+		await expect(barra).not.toHaveAttribute('data-rolada')
+	})
+
 	test('nas internas o logo é o branco no topo e o claro depois de rolar', async ({ page }) => {
 		await page.goto('/como-funciona')
 		const visivel = () =>
