@@ -7,6 +7,9 @@ import { PostgresDatabase } from './database'
 import { writeMigrations } from './testing/migrations-folder'
 import { createScratchDatabase, type ScratchDatabase } from './testing/scratch-db'
 
+// CREATE/DROP DATABASE pode passar dos 5 s padrão dos hooks quando o Postgres está ocupado.
+const HOOK_TIMEOUT_MS = 30_000
+
 const ENTRADAS = [
 	{ tag: '0000_base', sql: 'CREATE TABLE "db_test_a" ("id" integer PRIMARY KEY);' },
 	{ tag: '0001_extra', sql: 'ALTER TABLE "db_test_a" ADD COLUMN "b" text;' },
@@ -22,13 +25,13 @@ describe('PostgresDatabase (Postgres local, banco descartável)', () => {
 		pasta = mkdtempSync(join(tmpdir(), 'release-db-'))
 		writeMigrations(pasta, ENTRADAS)
 		banco = new PostgresDatabase(scratch.url, pasta)
-	})
+	}, HOOK_TIMEOUT_MS)
 
 	afterAll(async () => {
 		await banco.close()
 		await scratch.drop()
 		rmSync(pasta, { recursive: true, force: true })
-	})
+	}, HOOK_TIMEOUT_MS)
 
 	it('banco virgem: zero migrations registradas, sem erro por tabela inexistente', async () => {
 		expect(await banco.applied()).toEqual({ count: 0, lastCreatedAt: null })

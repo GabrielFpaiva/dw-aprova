@@ -18,6 +18,7 @@ const SEGURA = { tag: '0002_segura', sql: 'ALTER TABLE "rehearsal_a" ADD COLUMN 
 const DESTRUTIVA = { tag: '0002_destrutiva', sql: 'ALTER TABLE "rehearsal_a" DROP COLUMN "b";' }
 
 const COMMIT_NOVO = 'c'.repeat(40)
+const HOOK_TIMEOUT_MS = 30_000
 
 /**
  * O ensaio do release inteiro sem tocar em produção: Postgres local de verdade (banco descartável), os adaptadores
@@ -29,17 +30,18 @@ describe('ensaio do release', () => {
 	let plataforma: FakePlatform | undefined
 	let banco: PostgresDatabase | undefined
 
+	// CREATE/DROP DATABASE pode passar dos 5 s padrão dos hooks quando o Postgres está ocupado.
 	beforeEach(async () => {
 		scratch = await createScratchDatabase()
 		pastas = []
-	})
+	}, HOOK_TIMEOUT_MS)
 
 	afterEach(async () => {
 		plataforma?.stop()
 		await banco?.close()
 		await scratch.drop()
 		for (const pasta of pastas) rmSync(pasta, { recursive: true, force: true })
-	})
+	}, HOOK_TIMEOUT_MS)
 
 	function pasta(entradas: { tag: string; sql: string }[]): string {
 		const dir = mkdtempSync(join(tmpdir(), 'release-rehearsal-'))
