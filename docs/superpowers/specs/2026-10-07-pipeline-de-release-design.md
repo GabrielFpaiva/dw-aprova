@@ -54,7 +54,7 @@ CI (main) verde ──► release.yml (workflow_run)
                       │ falhou? ──► rollback ao deploy anotado, release marcado como falho
 ```
 
-Código em `scripts/release/` (Bun, como `scripts/fidelity`). Cada unidade com um propósito:
+Código em `packages/api/scripts/release/` (Bun). Fica na API, e não em `scripts/` na raiz, porque `pg` e `drizzle-orm` só resolvem a partir de `packages/api` e o alvo `test` da API já cobre essa pasta no CI. Cada unidade com um propósito:
 
 | Arquivo | Faz | Depende de |
 |---|---|---|
@@ -114,7 +114,7 @@ API do Render: `GET /services/{id}/deploys` (deploy no ar), `POST /services/{id}
 - `pending`: nada pendente, uma pendente, várias, prod à frente do repo, contagem divergente.
 - `release` com banco e Render falsos: sucesso, retida, divergência, deploy que falha, versão errada com rollback, tempo esgotado, `--dry-run` sem efeito.
 - `/version`: teste da API.
-- Workflow: `actionlint` no CI. Os testes de `scripts/release` entram no CI (`bun test scripts/release`), verificando antes como os de `scripts/escala` rodam hoje.
+- Workflow: `actionlint` no CI. Os testes de `packages/api/scripts/release` rodam com a suíte da API (`api:test`), que já os cobre no CI.
 
 ## Ensaio, sem tocar em produção
 

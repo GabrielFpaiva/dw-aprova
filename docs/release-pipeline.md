@@ -1,0 +1,49 @@
+# Pipeline de release
+
+Depois que o CI da `main` fica verde, o workflow **Release** (`.github/workflows/release.yml`) aplica as migrations
+seguras em produção, faz o deploy do commit exato no Render, confere o que ficou no ar e volta a API atrás se algo
+falhar. Desenho e decisões em `docs/superpowers/specs/2026-10-07-pipeline-de-release-design.md`.
+
+## O que ele faz, nesta ordem
+
+1. Lê em produção (só leitura) a última migration registrada e compara com o `_journal.json`.
+2. Classifica cada migration pendente: `auto` (só adiciona) ou `hold` (pode apagar ou mudar algo que a API velha usa).
+3. Alguma `hold`? **Para**, sem aplicar e sem deploy, e escreve no resumo qual e por quê.
+4. Todas `auto`? Aplica, confere a contagem e pede o deploy do commit ao Render.
+5. Espera o deploy ficar `live` (até 10 min) e confere `GET /version`: o commit tem que ser o pedido e as migrations
+   têm que bater com o journal. Falhou? Pede o rollback ao deploy que estava no ar.
+
+## Liberar uma migration retida
+
+**Actions → Release → Run workflow**, e em `approve_hold` digite o nome da **última migration pendente** (o resumo do
+release parado mostra o texto exato, ex.: `0064_renda_sai_do_cliente`). O nome digitado impede que o clique valha para
+uma migration que você não viu. Para forçar a espera de uma migration que o verificador deixaria passar (ela reescreve
+dados com sentido novo, por exemplo), escreva `-- release: hold` em qualquer linha do arquivo `.sql`.
+
+## Ensaio: `dry_run`
+
+**Run workflow** com `dry_run` ligado só mostra o plano (pendentes e veredito de cada uma), sem aplicar nem fazer deploy.
+Se acusar **divergência**, produção e repositório não contam a mesma história (por exemplo, migration aplicada à mão sem
+registro em `drizzle.__drizzle_migrations`): nada roda até alguém alinhar o registro, com o ok do Gabriel.
+
+## Configuração (uma vez)
+
+Segredos do repositório: `PROD_DATABASE_URL` (pooler do Supabase em modo sessão, porta 5432), `RENDER_API_KEY`,
+`RENDER_SERVICE_ID` (`srv-...`). Variáveis do repositório: `API_BASE_URL` (URL pública da API) e `RELEASE_ENABLED`.
+
+Ordem de ligar:
+1. Criar os segredos e a variável `API_BASE_URL`.
+2. Depois do merge desta PR, rodar o workflow com `dry_run` ligado. Corrigir qualquer divergência.
+3. No painel do Render, **Settings → Build & Deploy → Auto-Deploy: No**.
+4. Criar a variável `RELEASE_ENABLED=true`. Até aqui o disparo automático fica desligado.
+5. Rodar o workflow sem `dry_run` uma vez, com você acompanhando, para o primeiro deploy comandado.
+
+## Voltar atrás à mão
+
+Painel do Render → serviço `dw-aprova-api` → **Events** → o deploy anterior → **Rollback**. Migration não tem rollback:
+o que passa sozinho só adiciona, então a API anterior continua funcionando com o banco novo.
+
+## Fora do escopo
+
+Backup de dados (um dump subiria dado de cliente para o GitHub; confira o backup do plano do Supabase à parte),
+rollback de migration e deploy do site (Vercel segue como está).
