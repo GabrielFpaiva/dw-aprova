@@ -694,8 +694,9 @@ for (const viewport of [
 
 // larguras de tablet: margem fluida, rodapés empilhados e nada estourando para os lados
 test.describe('larguras de tablet', () => {
-	for (const rota of ['/', '/como-funciona', '/colaboradores', '/duvidas']) {
-		for (const width of [820, 1024, 1180, 1280]) {
+	// 390 e 1440 também: a textura da abertura (`inset: -32px`) e a parallax andam além das bordas
+	for (const rota of ['/', '/como-funciona', '/colaboradores', '/duvidas', '/contato']) {
+		for (const width of [390, 820, 1024, 1180, 1280, 1440]) {
 			test(`${rota} em ${width}px não tem rolagem horizontal`, async ({ page }) => {
 				await page.setViewportSize({ width, height: 900 })
 				await page.goto(rota)
@@ -752,5 +753,113 @@ test.describe('larguras de tablet', () => {
 		const logo = await page.locator('.marca-dw img').first().boundingBox()
 		expect(Math.round(logo?.width ?? 0)).toBe(56)
 		expect(Math.round(logo?.height ?? 0)).toBe(56)
+	})
+})
+
+// review da #209: o kit de movimento (`components/motion`) com a rolagem suave e a troca de rota
+test.describe('o movimento até o fim da página e entre rotas', () => {
+	/** O que do kit ainda está fora do lugar: deslocado, apagado ou recortado. */
+	const foraDoLugar = () =>
+		[...document.querySelectorAll('[data-mv], [data-mv] *, .mv-imagem, .mv-imagem *')]
+			.filter(el => {
+				const cs = getComputedStyle(el)
+				return (
+					!['none', '0px', '0px 0%', '0px 0px'].includes(cs.translate) ||
+					!['none', '1'].includes(cs.scale) ||
+					Number(cs.opacity) < 1 ||
+					cs.clipPath.startsWith('inset(100%')
+				)
+			})
+			.map(el => `${el.tagName}.${el.className}: ${(el.textContent ?? '').slice(0, 30)}`)
+
+	for (const viewport of [
+		{ width: 1440, height: 900 },
+		{ width: 390, height: 844 },
+	]) {
+		for (const rota of ['/', '/como-funciona', '/colaboradores', '/duvidas']) {
+			// o último bloco da página (as credenciais do fecho) nunca passava dos 85% da tela: ficava apagado
+			test(`${rota} em ${viewport.width}px: rolada até o fim, nada do kit fica escondido`, async ({
+				page,
+			}) => {
+				await page.setViewportSize(viewport)
+				await page.goto(`${rota}?motion=1`)
+				await expect(page.locator('html')).toHaveAttribute('data-motion-pronto', '')
+				const fim = await page.evaluate(() => document.documentElement.scrollHeight)
+				for (let y = 0; y <= fim; y += 300) {
+					await page.evaluate(t => window.scrollTo({ top: t, behavior: 'instant' }), y)
+					await page.waitForTimeout(30)
+				}
+				await page.evaluate(() => window.scrollTo({ top: 1e6, behavior: 'instant' }))
+				await expect.poll(() => page.evaluate(foraDoLugar), { timeout: 5000 }).toEqual([])
+			})
+		}
+	}
+
+	// o Lenis tomava toda roda com algum vertical e o gesto de lado do trackpad não rolava a faixa
+	test('o gesto de lado do trackpad rola a faixa de depoimentos', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 900 })
+		await page.goto('/?motion=1')
+		await expect(page.locator('html')).toHaveClass(/lenis/)
+		const faixa = page.locator('.lp-depoimentos')
+		await faixa.scrollIntoViewIfNeeded()
+		const caixa = await faixa.boundingBox()
+		if (!caixa) throw new Error('sem a faixa de depoimentos')
+		await page.mouse.move(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2)
+		for (let i = 0; i < 5; i++) await page.mouse.wheel(120, 8)
+		await expect.poll(() => faixa.evaluate(el => el.scrollLeft)).toBeGreaterThan(0)
+	})
+
+	test.describe('com movimento reduzido', () => {
+		test.use({ contextOptions: { reducedMotion: 'reduce' } })
+
+		// `?motion=1` é do endereço: a rota seguinte, sem ele, volta ao movimento reduzido
+		test('o ?motion=1 não segue para a rota seguinte', async ({ page }) => {
+			await page.goto('/?motion=1')
+			await expect(page.locator('html')).toHaveClass(/forca-motion/)
+			await expect(page.locator('html')).toHaveClass(/lenis/)
+			await page
+				.getByRole('navigation', { name: 'Seções' })
+				.getByRole('link', { name: 'Dúvidas', exact: true })
+				.click()
+			await expect(page).toHaveURL('/duvidas')
+			await expect(page.locator('html')).not.toHaveClass(/forca-motion/)
+			await expect(page.locator('html')).not.toHaveClass(/js-motion/)
+			await expect(page.locator('html')).not.toHaveClass(/lenis/)
+		})
+
+		test('a seta do botão do hero não anda no hover', async ({ page }) => {
+			await page.setViewportSize({ width: 1440, height: 900 })
+			await page.goto('/')
+			await expect(page.locator('html')).toHaveAttribute('data-motion-pronto', '')
+			await page.locator('.lp-hero-acao').hover()
+			await page.waitForTimeout(600)
+			const seta = await page.locator('.lp-hero-seta').evaluate(el => {
+				const cs = getComputedStyle(el)
+				return { translate: cs.translate, duracao: cs.transitionDuration }
+			})
+			expect(seta).toEqual({ translate: 'none', duracao: '0s' })
+		})
+	})
+
+	// a página que desistiu do movimento (JavaScript depois dos 4 s) fica parada, rolagem inclusive.
+	// O `next dev` segura o script em linha atrás dos chunks, então o atraso de rede não reproduz a
+	// corrida: aqui o temporizador "dispara" assim que o script põe a classe, antes de hidratar
+	test('hidratada depois da desistência, a página não liga a rolagem suave', async ({ page }) => {
+		await page.addInitScript(() => {
+			const vigia = new MutationObserver(() => {
+				const html = document.documentElement
+				if (!html.classList.contains('js-motion') || 'motionPronto' in html.dataset) return
+				html.dataset.motionDesistiu = ''
+				html.classList.remove('js-motion')
+				vigia.disconnect()
+			})
+			vigia.observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] })
+		})
+		await page.goto('/?motion=1')
+		await expect(page.locator('html')).toHaveAttribute('data-motion-pronto', '')
+		await expect(page.locator('html')).toHaveAttribute('data-motion-desistiu', '')
+		await page.waitForTimeout(300)
+		await expect(page.locator('html')).not.toHaveClass(/js-motion/)
+		await expect(page.locator('html')).not.toHaveClass(/lenis/)
 	})
 })

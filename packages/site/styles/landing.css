@@ -344,10 +344,11 @@
 	font-size: 18px;
 	box-shadow: none;
 }
-.lp-hero-seta {
+/* a seta anda só com movimento: parada com o reduzido e com `?motion=0` */
+html.js-motion .lp-hero-seta {
 	transition: translate 0.45s var(--mv-saida);
 }
-.lp-hero-acao:hover .lp-hero-seta {
+html.js-motion .lp-hero-acao:hover .lp-hero-seta {
 	translate: 4px 0;
 }
 .lp-hero :focus-visible {
