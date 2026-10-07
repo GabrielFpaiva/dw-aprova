@@ -8,20 +8,6 @@
 /** Tiles que divergem por conteúdo legitimamente dinâmico (data, foto sem asset), nunca por estilo. */
 export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: string }[]> = {
 	/**
-	 * 2026-10-06 · landing L01.2. Só foto (prédio e nuvens), sem texto: o review da task 6 (I4) pediu
-	 * para esconder o corte reto da esquerda do recorte, e o `predio.webp` esfuma essa borda; o pen
-	 * ainda usa o `predio.png` com o corte duro. Sai quando o pen trocar a camada pelo `predio.webp`.
-	 */
-	xwuy2: [
-		[300, 840],
-		[300, 900],
-		[360, 900],
-	].map(([x, y]) => ({
-		x: x as number,
-		y: y as number,
-		why: 'borda esquerda do prédio esfumada a pedido do review (I4); o pen mantém o corte reto do recorte',
-	})),
-	/**
 	 * 2026-09-23 · G05. Divergência declarada na spec `2026-09-23-regras-operacionais-design.md`, de
 	 * produto e não de estilo: o pen desenha tudo editável, e a tela marca "fixo por enquanto" o que
 	 * nenhuma regra lê ainda. Sai quando o pen ganhar o estado "fixo" ou a regra destravar. (O

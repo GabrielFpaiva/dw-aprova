@@ -1,6 +1,7 @@
 import { Capa } from '@/components/landing/Capa'
-import { DoisTons } from '@/components/landing/DoisTons'
 import { FechoDaRota } from '@/components/landing/FechoDaRota'
+import { Escalona } from '@/components/motion/Escalona'
+import { RevelaLinhas } from '@/components/motion/RevelaLinhas'
 import { conversaNoWhatsapp, WHATSAPP } from '@/lib/conteudo'
 import { CONVITE_DUVIDAS, DUVIDAS, MIDIA_DUVIDAS, TOPO_DUVIDAS } from '@/lib/duvidas'
 import { emDoisTons } from '@/lib/home'
@@ -29,10 +30,10 @@ export function CapaDuvidas() {
 export function Perguntas() {
 	return (
 		<section id="perguntas" className="lp-banda" aria-labelledby="perguntas-titulo">
-			<div className="lp-dentro lp-perguntas lp-revela">
-				<p className="lp-rotulo">Sem jargão</p>
-				<DoisTons texto={TITULO_PERGUNTAS} id="perguntas-titulo" />
-				<div className="lp-itens lp-itens-2">
+			<div className="lp-dentro lp-perguntas">
+				<RevelaLinhas texto="Sem jargão" como="p" className="lp-rotulo" />
+				<RevelaLinhas texto={TITULO_PERGUNTAS} className="lp-titulo" id="perguntas-titulo" atraso={0.1} />
+				<Escalona className="lp-itens lp-itens-2">
 					{DUVIDAS.map((duvida, i) => (
 						<article className="lp-item" key={duvida.id}>
 							<span className="lp-item-numero">{String(i + 1).padStart(2, '0')}</span>
@@ -40,7 +41,7 @@ export function Perguntas() {
 							<p>{duvida.resposta}</p>
 						</article>
 					))}
-				</div>
+				</Escalona>
 			</div>
 		</section>
 	)

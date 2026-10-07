@@ -24,37 +24,14 @@ const meta: Meta = {
 }
 export default meta
 
-// A régua fotografa o estado inicial: sem movimento o trilho tem uma tela (o quadro do pen,
-// 1440×960 e 390×600) e nada fica preso. O `movimento={false}` fixa isso sem depender do
-// `?motion` nem do movimento reduzido da máquina que roda a régua.
-// A barra fica por cima do hero, sem fundo, como no quadro do pen (L01/L02 cortados em 960 e 656).
+// O hero saiu da régua com a abertura de foto (07/10): os nós xwuy2/u3RRn ainda desenham o céu e
+// o prédio, e voltam quando o pen for redesenhado. A story fica para ver o estado parado.
 export const SecaoHero: StoryObj = {
 	render: () => (
-		<ComBarra>
+		<ComBarra tom="escuro">
 			<Hero movimento={false} />
 		</ComBarra>
 	),
-	parameters: { fidelity: { pen: 'xwuy2', kind: 'screens' } },
-}
-
-export const SecaoHeroCelular: StoryObj = {
-	render: () => (
-		<ComBarra>
-			<Hero movimento={false} />
-		</ComBarra>
-	),
-	parameters: { fidelity: { pen: 'u3RRn', kind: 'screens' } },
-}
-
-// Fora da régua: o hero com a abertura ligada, para ver o trilho rolando no Storybook.
-export const SecaoHeroComMovimento: StoryObj = {
-	render: () => (
-		<>
-			<Hero movimento />
-			<div style={{ height: '100dvh' }} />
-		</>
-	),
-	parameters: { movimento: true },
 }
 
 export const SecaoPorQue: StoryObj = {

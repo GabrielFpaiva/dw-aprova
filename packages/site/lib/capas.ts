@@ -14,8 +14,8 @@ type RotaDaBarra = (typeof NAVEGACAO)[number]['href']
  * do deslize de 520 ms, e aparecia de repente no fim.
  */
 export const CAPA_DA_ROTA = {
-	// a home abre no céu do hero
-	'/': HOME.hero.ceu,
+	// a home abre na foto do hero (servida sem otimizar, a mesma URL que se aquece aqui)
+	'/': HOME.hero.foto,
 	'/como-funciona': COMO_FUNCIONA.midia.abertura,
 	'/colaboradores': MIDIA_COLABORADORES,
 	'/duvidas': MIDIA_DUVIDAS,

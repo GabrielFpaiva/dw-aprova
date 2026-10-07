@@ -9,7 +9,7 @@ describe('capas · a foto de cada rota da barra', () => {
 	it('toda rota da barra tem a foto que a abre', () => {
 		for (const { href } of NAVEGACAO) expect(CAPA_DA_ROTA[href]).toBeString()
 		expect(CAPA_DA_ROTA).toEqual({
-			'/': HOME.hero.ceu,
+			'/': HOME.hero.foto,
 			'/como-funciona': COMO_FUNCIONA.midia.abertura,
 			'/colaboradores': MIDIA_COLABORADORES,
 			'/duvidas': MIDIA_DUVIDAS,
@@ -18,7 +18,7 @@ describe('capas · a foto de cada rota da barra', () => {
 
 	it('aquece as das outras rotas, não a da página em que a pessoa está', () => {
 		expect(capasParaAquecer('/colaboradores')).toEqual([
-			HOME.hero.ceu,
+			HOME.hero.foto,
 			COMO_FUNCIONA.midia.abertura,
 			MIDIA_DUVIDAS,
 		])

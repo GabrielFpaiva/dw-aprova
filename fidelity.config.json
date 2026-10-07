@@ -365,10 +365,6 @@
 		],
 		"landing": [
 			{
-				"node": "xwuy2",
-				"label": "L01.2 · Hero 1440"
-			},
-			{
 				"node": "xDGPq",
 				"label": "L01.3 · Por que a DW 1440"
 			},
@@ -395,10 +391,6 @@
 			{
 				"node": "e1YBC",
 				"label": "L01.9 · Fecho 1440"
-			},
-			{
-				"node": "u3RRn",
-				"label": "L02.2 · Hero 390"
 			},
 			{
 				"node": "CEAQA",

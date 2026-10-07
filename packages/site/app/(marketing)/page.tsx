@@ -19,13 +19,15 @@ import { buscarImoveis } from '@/lib/vitrine'
  *
  * Os cards vêm da vitrine da API (só o publicado), relida a cada 5 minutos; sem ela, do conteúdo
  * fixo (`lib/vitrine.ts`, task 74).
+ *
+ * A barra é a branca (`tom="escuro"`): a home abre numa foto com véu navy, como as internas.
  */
 export default async function Home() {
 	const imoveis = await buscarImoveis()
 	return (
-		<main className="lp">
+		<main className="lp lp-casa">
 			<div className="lp-barra">
-				<Barra />
+				<Barra tom="escuro" />
 			</div>
 			<Hero />
 			<PorQue />

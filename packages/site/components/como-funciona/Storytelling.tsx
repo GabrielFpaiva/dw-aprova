@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Barra } from '@/components/hero/Barra'
 import { Capa } from '@/components/landing/Capa'
-import { DoisTons } from '@/components/landing/DoisTons'
 import { FechoDaRota } from '@/components/landing/FechoDaRota'
+import { Escalona } from '@/components/motion/Escalona'
+import { RevelaImagem } from '@/components/motion/RevelaImagem'
+import { RevelaLinhas } from '@/components/motion/RevelaLinhas'
 import { COMO_FUNCIONA, WHATSAPP } from '@/lib/conteudo'
 import { emDoisTons } from '@/lib/home'
 
@@ -32,17 +34,22 @@ export function CapaComoFunciona() {
 export function ModeloDaDw() {
 	return (
 		<section id="modelo" className="lp-banda" aria-labelledby="modelo-titulo">
-			<div className="lp-dentro lp-modelo lp-revela">
+			<div className="lp-dentro lp-modelo">
 				<div className="lp-modelo-texto">
-					<p className="lp-rotulo">O que a DW faz</p>
-					<DoisTons texto={MODELO} id="modelo-titulo" />
-					<div className="lp-modelo-paragrafos">
+					<RevelaLinhas texto="O que a DW faz" como="p" className="lp-rotulo" />
+					<RevelaLinhas texto={MODELO} className="lp-titulo" id="modelo-titulo" atraso={0.1} />
+					<Escalona className="lp-modelo-paragrafos">
 						{COMO_FUNCIONA.vendemos.map(paragrafo => (
 							<p key={paragrafo}>{paragrafo}</p>
 						))}
-					</div>
+					</Escalona>
 				</div>
-				<div className="lp-modelo-foto" style={{ backgroundImage: `url(${COMO_FUNCIONA.midia.modelo})` }} />
+				<RevelaImagem
+					className="lp-modelo-foto"
+					src={COMO_FUNCIONA.midia.modelo}
+					alt=""
+					sizes="(min-width: 820px) 480px, 100vw"
+				/>
 			</div>
 		</section>
 	)
@@ -52,11 +59,13 @@ export function ModeloDaDw() {
 export function PertoDeVoce() {
 	return (
 		<section className="lp-banda lp-faixa-bege" aria-labelledby="atendimento-titulo">
-			<div className="lp-dentro lp-atendimento lp-revela">
-				<h2 className="lp-titulo" id="atendimento-titulo">
-					{COMO_FUNCIONA.titulos.atendimento}
-				</h2>
-				<div className="lp-itens lp-itens-4">
+			<div className="lp-dentro lp-atendimento">
+				<RevelaLinhas
+					texto={COMO_FUNCIONA.titulos.atendimento}
+					className="lp-titulo"
+					id="atendimento-titulo"
+				/>
+				<Escalona className="lp-itens lp-itens-4">
 					{COMO_FUNCIONA.atendimento.map((forma, indice) => (
 						<article className="lp-item" key={forma.titulo}>
 							<span className="lp-item-numero">0{indice + 1}</span>
@@ -64,9 +73,9 @@ export function PertoDeVoce() {
 							<p>{forma.detalhe}</p>
 						</article>
 					))}
-				</div>
+				</Escalona>
 				<div className="lp-foto-linha lp-correspondente">
-					<DoisTons texto={CORRESPONDENTE} como="p" className="lp-dois-tons" />
+					<RevelaLinhas texto={CORRESPONDENTE} como="p" className="lp-dois-tons" />
 				</div>
 			</div>
 		</section>
@@ -103,11 +112,14 @@ export function TresPassos() {
 
 	return (
 		<section ref={passosRef} className="lp-banda" aria-labelledby="passos-titulo">
-			<div className="lp-dentro lp-passos-rota lp-revela">
-				<p className="lp-rotulo">Do CPF à chave</p>
-				<h2 className="lp-titulo" id="passos-titulo">
-					{COMO_FUNCIONA.titulos.passos}
-				</h2>
+			<div className="lp-dentro lp-passos-rota">
+				<RevelaLinhas texto="Do CPF à chave" como="p" className="lp-rotulo" />
+				<RevelaLinhas
+					texto={COMO_FUNCIONA.titulos.passos}
+					className="lp-titulo"
+					id="passos-titulo"
+					atraso={0.1}
+				/>
 				<div className="lp-passos-layout">
 					<div className="lp-abas" role="tablist" aria-label="Etapas para comprar seu apartamento">
 						{COMO_FUNCIONA.passos.map((passo, indice) => (

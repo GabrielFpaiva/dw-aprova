@@ -9,7 +9,10 @@ import { Fecho } from './Fecho'
 describe('Depoimentos, Dúvidas da home e Fecho', () => {
 	it('Depoimentos: lista rolável focável e nomeada', () => {
 		const html = renderToStaticMarkup(<Depoimentos />)
-		expect(html).toMatch(/<ul class="lp-depoimentos" tabindex="0" aria-label="[^"]+"/)
+		const ul = html.match(/<ul [^>]*>/)?.[0] ?? ''
+		expect(ul).toContain('class="lp-depoimentos"')
+		expect(ul).toContain('tabindex="0"')
+		expect(ul).toMatch(/aria-label="[^"]+"/)
 		expect(html.match(/<blockquote/g)?.length).toBe(HOME.depoimentos.itens.length)
 	})
 

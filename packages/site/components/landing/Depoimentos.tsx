@@ -1,14 +1,16 @@
+import { Escalona } from '@/components/motion/Escalona'
+import { RevelaLinhas } from '@/components/motion/RevelaLinhas'
 import { HOME } from '@/lib/home'
-import { DoisTons } from './DoisTons'
 
-/** Faixa de depoimentos com rolagem nativa e `scroll-snap`, sem autoplay. */
+/** Faixa de depoimentos com rolagem nativa e `scroll-snap`, sem autoplay. Os cartões entram em cascata. */
 export function Depoimentos() {
 	const { titulo, itens } = HOME.depoimentos
 	return (
-		<section className="lp-depoimentos-secao lp-revela" aria-labelledby="depoimentos-titulo">
-			<DoisTons texto={titulo} id="depoimentos-titulo" />
+		<section className="lp-depoimentos-secao" aria-labelledby="depoimentos-titulo">
+			<RevelaLinhas texto={titulo} className="lp-titulo" id="depoimentos-titulo" />
 			{/* região rolável precisa de foco para quem usa teclado conseguir rolar */}
-			<ul
+			<Escalona
+				como="ul"
 				className="lp-depoimentos"
 				// biome-ignore lint/a11y/noNoninteractiveTabindex: região rolável tem de receber foco
 				tabIndex={0}
@@ -25,7 +27,7 @@ export function Depoimentos() {
 						</blockquote>
 					</li>
 				))}
-			</ul>
+			</Escalona>
 		</section>
 	)
 }

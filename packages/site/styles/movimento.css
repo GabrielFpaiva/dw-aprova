@@ -1,0 +1,206 @@
+/*
+ * Os primitivos de movimento (`components/motion`), protótipo de 07/10.
+ *
+ * Regra de tudo aqui: o estilo sem classe é o estado FINAL. O estado inicial (escondido atrás da
+ * máscara, recortado, deslocado) só existe debaixo da `html.js-motion`, que o script em linha do
+ * layout da landing põe antes da primeira pintura quando a página anima (`lib/movimento.ts`).
+ * Sem JavaScript, com movimento reduzido ou com `?motion=0`, a página já nasce no lugar, e o
+ * servidor manda a mesma marcação nos dois casos. Só se anima transform (as propriedades
+ * `translate`/`scale`), opacidade e `clip-path`.
+ */
+:root {
+	/* entra e sai devagar, rápido no meio: a abertura das fotos */
+	--mv-ease: cubic-bezier(0.76, 0, 0.24, 1);
+	/* sai rápido e assenta devagar: o texto e os cards chegando */
+	--mv-saida: cubic-bezier(0.16, 1, 0.3, 1);
+	/* a grade do navy: célula, linha de 1px e o ponto em cada cruzamento */
+	--mv-celula: 56px;
+	--mv-grade:
+		linear-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1px) center / var(--mv-celula) var(--mv-celula),
+		linear-gradient(90deg, rgb(255 255 255 / 0.08) 1px, transparent 1px) center / var(--mv-celula)
+		var(--mv-celula),
+		radial-gradient(circle at 0.5px 0.5px, rgb(255 255 255 / 0.22) 1.5px, transparent 2px) center /
+		var(--mv-celula) var(--mv-celula);
+	/* o retângulo do meio da tela de onde as capas abrem */
+	--mv-abre-de: inset(30% 33% 30% 33% round 12px);
+}
+@media (max-width: 819px) {
+	:root {
+		--mv-abre-de: inset(32% 18% 32% 18% round 12px);
+	}
+}
+
+/* ---- RevelaLinhas: cada palavra numa máscara do tamanho exato da linha ---- */
+.mv-mascara {
+	display: inline-block;
+	vertical-align: top;
+	/* folga embaixo para o "ç" e o "q" não serem cortados; a margem devolve a altura da linha */
+	padding-bottom: 0.14em;
+	margin-bottom: -0.14em;
+}
+.mv-palavra {
+	display: inline-block;
+}
+/* só o pé recorta: em cima e dos lados a palavra pode passar (acentos, letra que avança) */
+html.js-motion :is([data-mv="linhas"], [data-mv="linhas-carga"]) .mv-mascara {
+	clip-path: inset(-0.6em -0.3em 0 -0.3em);
+}
+html.js-motion [data-mv="linhas"] .mv-palavra {
+	transition: translate 1.1s var(--mv-saida);
+	transition-delay: calc(var(--mv-atraso, 0s) * var(--mv-pressa, 1) + var(--linha, 0) * 80ms);
+}
+html.js-motion [data-mv="linhas"]:not([data-revelado]) .mv-palavra {
+	translate: 0 115%;
+}
+html.js-motion [data-mv="linhas-carga"] .mv-palavra {
+	animation: mv-linha 1.15s var(--mv-saida) both;
+	animation-delay: calc(var(--mv-atraso, 0s) * var(--mv-pressa, 1) + var(--linha, 0) * 80ms);
+}
+@keyframes mv-linha {
+	from {
+		translate: 0 115%;
+	}
+}
+
+/* ---- RevelaImagem: recorte que sobe e a foto saindo do zoom; o trilho anda pelo motion ---- */
+.mv-imagem {
+	position: relative;
+	overflow: clip;
+}
+.mv-imagem-trilho {
+	position: absolute;
+	inset: 0;
+}
+/* com movimento, 20% mais alto que a caixa: o deslocamento de ±8% nunca mostra a borda. Parada, a
+   foto tem o enquadramento exato da caixa (o do pen) */
+html.js-motion .mv-imagem-trilho {
+	inset: -10% 0;
+}
+.mv-imagem-foto {
+	object-fit: cover;
+}
+html.js-motion .mv-imagem {
+	clip-path: inset(0);
+	transition: clip-path 1.4s var(--mv-ease);
+}
+html.js-motion .mv-imagem:not([data-revelado]) {
+	clip-path: inset(100% 0 0 0);
+}
+html.js-motion .mv-imagem .mv-imagem-foto {
+	transition: scale 1.9s var(--mv-saida);
+}
+html.js-motion .mv-imagem:not([data-revelado]) .mv-imagem-foto {
+	scale: 1.2;
+}
+
+/* ---- Escalona: os filhos em cascata, subindo ---- */
+html.js-motion [data-mv="escalona"] > * {
+	transition:
+		opacity 0.9s var(--mv-saida),
+		translate 1.2s var(--mv-saida);
+	transition-delay: calc(var(--i, 0) * 90ms);
+}
+html.js-motion [data-mv="escalona"]:not([data-revelado]) > * {
+	opacity: 0;
+	translate: 0 56px;
+}
+
+/* ---- Abertura das capas na carga (Hero, CapaCinema) ---- */
+html.js-motion .mv-abre {
+	animation: mv-abre 1.3s var(--mv-ease) 0.1s both;
+}
+html.js-motion .mv-abre-zoom {
+	animation: mv-zoom 2.4s var(--mv-saida) 0.1s both;
+}
+html.js-motion .mv-sobe-carga {
+	animation: mv-sobe 1s var(--mv-saida) both;
+	animation-delay: calc(var(--mv-atraso, 0s) * var(--mv-pressa, 1));
+}
+/* a barra da home chega depois da foto aberta */
+html.js-motion .lp-casa > .lp-barra {
+	animation: mv-aparece 0.9s ease 1.05s both;
+}
+@keyframes mv-abre {
+	from {
+		clip-path: var(--mv-abre-de);
+	}
+	to {
+		clip-path: inset(0 0 0 0 round 0);
+	}
+}
+@keyframes mv-zoom {
+	from {
+		scale: 1.15;
+	}
+}
+@keyframes mv-sobe {
+	from {
+		opacity: 0;
+		translate: 0 24px;
+	}
+}
+@keyframes mv-aparece {
+	from {
+		opacity: 0;
+	}
+}
+
+/*
+ * ---- Textura (TexturaDeAbertura.tsx): o navy da abertura não fica liso ----
+ * A grade se desenha do centro para fora (máscara radial que cresce), anda de leve para cima e some
+ * quando a foto cobre a tela (a abertura `mv-abre` acaba em 1,4s). Sem a `js-motion`, não existe.
+ */
+.mv-textura {
+	display: none;
+	position: absolute;
+	inset: -32px;
+	pointer-events: none;
+	background: var(--mv-grade);
+	mask: radial-gradient(closest-side, #000 55%, transparent) center / 0% 0% no-repeat;
+}
+html.js-motion .mv-textura {
+	display: block;
+	animation: mv-textura 1.7s var(--mv-saida) both;
+}
+.lp-capa .mv-textura {
+	z-index: -2;
+}
+@keyframes mv-textura {
+	0% {
+		opacity: 0;
+		mask-size: 40% 40%;
+		translate: 0 16px;
+	}
+	20% {
+		opacity: 1;
+	}
+	65% {
+		opacity: 1;
+		mask-size: 260% 260%;
+	}
+	100% {
+		opacity: 0;
+		mask-size: 320% 320%;
+		translate: 0 -16px;
+	}
+}
+
+/* ---- Magnético: o botão segue o ponteiro (Magnetico.tsx) ---- */
+.mv-magnetico {
+	display: inline-block;
+}
+
+/*
+ * Chegando pela barra, a página já entra deslizando (TrocaDeRota): a foto não abre de novo e o
+ * texto sobe logo, sem a espera da primeira carga.
+ */
+.troca-rota[data-entrada] {
+	--mv-pressa: 0.2;
+}
+.troca-rota[data-entrada] .mv-textura {
+	display: none;
+}
+.troca-rota[data-entrada] :is(.mv-abre, .mv-abre-zoom),
+.troca-rota[data-entrada] .lp-casa > .lp-barra {
+	animation: none;
+}
