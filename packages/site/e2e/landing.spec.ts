@@ -646,3 +646,65 @@ for (const viewport of [
 		}
 	})
 }
+
+// larguras de tablet: margem fluida, rodapés empilhados e nada estourando para os lados
+test.describe('larguras de tablet', () => {
+	for (const rota of ['/', '/como-funciona', '/colaboradores', '/duvidas']) {
+		for (const width of [820, 1024, 1180, 1280]) {
+			test(`${rota} em ${width}px não tem rolagem horizontal`, async ({ page }) => {
+				await page.setViewportSize({ width, height: 900 })
+				await page.goto(rota)
+				const folga = await page.evaluate(
+					() => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+				)
+				expect(folga).toBe(0)
+				// nenhum filho do rodapé passa da borda da tela
+				const estoura = await page.evaluate(
+					() =>
+						[...document.querySelectorAll('.lp-fecho *, .lp-fecho-rota *')].filter(
+							e => e.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5,
+						).length,
+				)
+				expect(estoura).toBe(0)
+			})
+		}
+	}
+
+	for (const width of [820, 1024, 1180, 1280]) {
+		test(`/ em ${width}px o rodapé de cada card cabe`, async ({ page }) => {
+			await page.setViewportSize({ width, height: 900 })
+			await page.goto('/')
+			const cortados = await page
+				.locator('.lp-card .imovel-pe')
+				.evaluateAll(els => els.filter(e => e.scrollWidth > e.clientWidth).length)
+			expect(cortados).toBe(0)
+		})
+	}
+
+	test('a grade de imóveis tem 2 colunas de 820 a 1179 e 3 a partir de 1180', async ({ page }) => {
+		const colunas = async (width: number) => {
+			await page.setViewportSize({ width, height: 900 })
+			await page.goto('/')
+			return page
+				.locator('.lp-grade')
+				.first()
+				.evaluate(e => getComputedStyle(e).gridTemplateColumns.split(' ').length)
+		}
+		expect(await colunas(819)).toBe(1)
+		expect(await colunas(820)).toBe(2)
+		expect(await colunas(1179)).toBe(2)
+		expect(await colunas(1180)).toBe(3)
+	})
+
+	test('o logo da barra mede 91×44 e o do /contato não é esticado', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 900 })
+		await page.goto('/')
+		const barra = await page.locator('.barra .marca-dw img').first().boundingBox()
+		expect(Math.round(barra?.width ?? 0)).toBe(91)
+		expect(Math.round(barra?.height ?? 0)).toBe(44)
+		await page.goto('/contato')
+		const logo = await page.locator('.marca-dw img').first().boundingBox()
+		expect(Math.round(logo?.width ?? 0)).toBe(56)
+		expect(Math.round(logo?.height ?? 0)).toBe(56)
+	})
+})

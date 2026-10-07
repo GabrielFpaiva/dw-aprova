@@ -42,7 +42,8 @@
 	--text-passo: 28px;
 	--spacing-secao: 160px;
 	--spacing-secao-celular: 96px;
-	--spacing-margem-larga: 160px;
+	/* 160 no 1440 do pen; encolhe junto com a tela até 32 */
+	--spacing-margem-larga: clamp(32px, calc(100vw / 9), 160px);
 
 	/* escala do handoff: 32 / 30 / 17 / 15 / 14. Nada abaixo de 14px. */
 	--text-legenda: 14px;
@@ -142,7 +143,7 @@
 		flex-shrink: 0;
 		border-radius: 0;
 	}
-	.marca-dw img {
+	.barra .marca-dw img {
 		width: 91px;
 		height: 44px;
 		border-radius: 0;
