@@ -249,10 +249,62 @@ describe('anexo de documento', () => {
 		expect((error as BaseError).code).toBe('DOCUMENTO_NAO_ENCONTRADO')
 	})
 
-	/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
-	it('o Gerente não inicia anexo', async () => {
-		const { error } = await tryCatchAsync(() => iniciar(gerente))
-		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+	/** Alterações de 01/10: o Gerente anexa, mas só em negociação viva (review da #201). */
+	describe('o Gerente', () => {
+		const encerradaHaCincoDias = async () => {
+			const cincoDiasAtras = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000)
+			const encerrada = Negociacao.restore({
+				id: '7a3e9b82-5d1f-4c94-8b13-8e2f7a5d9c41',
+				clienteId: CLIENTE,
+				unidadeId: UNIDADE,
+				corretorId: CORRETOR,
+				interesseId: INTERESSE,
+				correspondenteId: null,
+				etapa: EtapaNegociacao.IMOVEL_ENTREGUE,
+				encerradaEm: cincoDiasAtras,
+				// dentro do prazo de 30 dias do corretor
+				acessoCorretorAte: new Date(cincoDiasAtras.getTime() + 30 * 24 * 60 * 60 * 1000),
+				motivoEncerramento: null,
+			})
+			await negociacoes.save(encerrada)
+			return encerrada.id.value
+		}
+
+		it('anexa e confirma em negociação viva de qualquer carteira', async () => {
+			const { documentoId } = await iniciar(gerente)
+			storage.enviados.set(`documento/${documentoId}`, {
+				bytes: new Uint8Array(1_400_000),
+				contentType: 'application/pdf',
+			})
+
+			expect((await confirmar(documentoId, gerente)).situacao).toBe(SituacaoDocumento.AGUARDANDO_REVISAO)
+		})
+
+		it('não anexa em negociação encerrada, nem dentro do prazo de acesso do corretor', async () => {
+			const encerrada = await encerradaHaCincoDias()
+			const { error } = await tryCatchAsync(() =>
+				new IniciarAnexo(documentos, negociacoes, clientes, storage).execute(
+					{ negociacaoId: encerrada, ...entrada() },
+					gerente,
+				),
+			)
+			expect((error as BaseError).code).toBe('DOCUMENTO_NAO_ENCONTRADO')
+		})
+
+		it('não confirma o envio do corretor numa negociação encerrada', async () => {
+			const encerrada = await encerradaHaCincoDias()
+			const { documentoId } = await new IniciarAnexo(documentos, negociacoes, clientes, storage).execute(
+				{ negociacaoId: encerrada, ...entrada() },
+				corretor,
+			)
+			storage.enviados.set(`documento/${documentoId}`, {
+				bytes: new Uint8Array(1_400_000),
+				contentType: 'application/pdf',
+			})
+
+			const { error } = await tryCatchAsync(() => confirmar(documentoId, gerente))
+			expect((error as BaseError).code).toBe('DOCUMENTO_NAO_ENCONTRADO')
+		})
 	})
 
 	it('recusa tipo que a regra das levas não pede', async () => {

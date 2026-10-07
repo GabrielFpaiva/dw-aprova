@@ -3,7 +3,7 @@ import { ClienteRepository } from '@cliente/repositories'
 import { Documento } from '@documento/entities'
 import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
 import type { ApplicationErrors } from '@documento/errors'
-import { aceitaAnexo, alcanca, type ContextoDoDocumento } from '@documento/objects'
+import { aceitaAnexo, alcancaParaAnexar, type ContextoDoDocumento } from '@documento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -45,7 +45,7 @@ export const IniciarAnexoOutputSchema = z.object({
 export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof IniciarAnexoOutputSchema> {
 	readonly name = 'iniciar_anexo'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = IniciarAnexoInputSchema
 	readonly outputSchema = IniciarAnexoOutputSchema
 
@@ -68,7 +68,8 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 			 * `carregarNoAlcance` faz para um documento já existente, feita aqui direto pela
 			 * negociação: não dá para carregar, pelo id, um documento que ainda não nasceu.
 			 */
-			const negociacao = await this.negociacoes.findById(input.negociacaoId, transaction)
+			// travada: o alcance depende de a negociação estar viva, e o encerramento trava a mesma linha
+			const negociacao = await this.negociacoes.findByIdTravada(input.negociacaoId, transaction)
 			if (!negociacao) {
 				throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENCONTRADO', {
 					negociacaoId: input.negociacaoId,
@@ -107,7 +108,8 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 			 * negociação encerrada com o prazo de acesso vencido não deveria ganhar anexo novo. Falhar
 			 * fechado é a escolha certa neste caminho.
 			 */
-			if (!alcanca(usuario, contexto).alcanca) {
+			// o Gerente lê toda negociação, mas só anexa na viva (review da #201)
+			if (!alcancaParaAnexar(usuario, contexto)) {
 				throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENCONTRADO', {
 					negociacaoId: input.negociacaoId,
 				})

@@ -26,7 +26,6 @@ import type { InjectionToken } from 'tsyringe-neo'
 import { ZodError } from 'zod'
 import { FilaDeProcessos } from './FilaDeProcessos'
 
-/** Hub sem admin: o Gerente não tem a fila; o processo aparece dentro da negociação (A06). */
 const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 const AGORA = new Date('2026-09-21T15:00:00-03:00')
 const correspondente = {
@@ -196,8 +195,25 @@ describe('hub · A07 financiamentos Caixa, a fila do correspondente', () => {
 		})
 	}, 60_000)
 
-	it('o Gerente não abre a fila', async () => {
-		expect(await erroDe(listar({}, gerente))).toMatchObject({ code: 'NAO_AUTORIZADO' })
+	/** Alterações de 01/10: o Gerente abre a A07 e vê os processos de todos os correspondentes, só leitura. */
+	it('o Gerente vê a fila da imobiliária inteira, com os indicadores de todos', async () => {
+		const outro = await criarCorrespondente({ nome: 'Fernanda Melo' })
+		await processo('Meu', 'INCONFORME', 3)
+		await processo('Dela', 'EM_ANALISE', 30, {}, outro.id)
+
+		const daImobiliaria = await listar({}, gerente)
+
+		expect(daImobiliaria.processos.map(p => [p.cliente, p.correspondente])).toEqual([
+			['Dela', 'Fernanda Melo'],
+			['Meu', expect.any(String)],
+		])
+		expect(daImobiliaria.contagem).toMatchObject({ TODOS: 2, INCONFORME: 1, EM_ANALISE: 1 })
+		expect(daImobiliaria.indicadores).toMatchObject({ abertos: 2, emPendencia: 1 })
+	}, 60_000)
+
+	it('o corretor não abre a fila', async () => {
+		const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+		expect(await erroDe(listar({}, corretor))).toMatchObject({ code: 'NAO_AUTORIZADO' })
 	})
 
 	/** Task 20: a busca "Buscar cliente ou protocolo" da A07 volta, no servidor. */

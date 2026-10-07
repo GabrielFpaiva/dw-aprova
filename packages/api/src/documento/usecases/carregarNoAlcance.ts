@@ -35,7 +35,7 @@ export async function carregarNoAlcance(
 	usuario: AuthenticatedUser,
 	tx?: Transaction,
 	bloquear = false,
-): Promise<{ documento: Documento; motivo: MotivoDeAcesso }> {
+): Promise<{ documento: Documento; motivo: MotivoDeAcesso; contexto: ContextoDoDocumento }> {
 	const documento =
 		bloquear && tx ? await documentos.findByIdForUpdate(id, tx) : await documentos.findById(id, tx)
 	if (!documento) {
@@ -64,7 +64,7 @@ export async function carregarNoAlcance(
 		throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENCONTRADO', { id })
 	}
 
-	return { documento, motivo }
+	return { documento, motivo, contexto }
 }
 
 /**

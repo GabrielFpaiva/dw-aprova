@@ -2,15 +2,20 @@ import type { RouteRegistrar } from '@shared/http/App'
 import {
 	AbrirProcessoCaixa,
 	AvancarEtapaBancaria,
+	BaixarFormulario,
 	BaixarPdfDaSimulacao,
+	IniciarFormulario,
 	IniciarPdfDaSimulacao,
 	LerPdfDaSimulacao,
+	LiberarFormulario,
 	ListarPendencias,
 	ListarProcessos,
 	ObterProcesso,
 	RegistrarAceiteDaSimulacao,
 	RegistrarAnaliseDeCredito,
+	RegistrarAssinadoRecebido,
 	RegistrarContratoAssinado,
+	RegistrarEntrevistaDaRendaInformal,
 	RegistrarEnvioACaixa,
 	RegistrarRetorno,
 	RegistrarSimulacao,
@@ -44,6 +49,15 @@ export const ERROS_FINANCIAMENTO = {
 	ARQUIVO_ACIMA_DO_LIMITE: 422,
 	PDF_DA_SIMULACAO_INEXISTENTE: 404,
 	ARQUIVO_DA_SIMULACAO_NAO_ENCONTRADO: 409,
+	// A etapa de assinatura (task 03).
+	ASSINADO_NAO_RECEBIDO: 409,
+	SEGUNDA_LEVA_INCOMPLETA: 409,
+	FORMULARIO_NAO_LIBERADO: 409,
+	FORMULARIO_NAO_ENVIADO: 409,
+	MARCO_JA_REGISTRADO: 409,
+	FORMULARIO_INVALIDO: 422,
+	ENTREVISTA_SO_RENDA_INFORMAL: 422,
+	FORMULARIO_INEXISTENTE: 404,
 }
 export const rotasInternas: RouteRegistrar = rota => {
 	const opcoes = { erros: ERROS_FINANCIAMENTO }
@@ -62,6 +76,15 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.post('/processos-caixa/:id/retornos', RegistrarRetorno, { ...opcoes, status: 201 })
 	rota.patch('/processos-caixa/:id/retornos/:retornoId/resolucao', ResolverPendencia, opcoes)
 	rota.post('/processos-caixa/:id/aceite', RegistrarAceiteDaSimulacao, opcoes)
+	/**
+	 * Os marcos da etapa de assinatura (task 03). O formulário sobe em dois passos, como o PDF da
+	 * simulação: a URL de envio, e depois a liberação com a chave. O assinado é só registro.
+	 */
+	rota.post('/processos-caixa/:id/formulario/envio', IniciarFormulario, { ...opcoes, status: 201 })
+	rota.post('/processos-caixa/:id/formulario', LiberarFormulario, opcoes)
+	rota.post('/processos-caixa/:id/formulario/arquivo', BaixarFormulario, { ...opcoes, resposta: 'arquivo' })
+	rota.post('/processos-caixa/:id/entrevista', RegistrarEntrevistaDaRendaInformal, opcoes)
+	rota.post('/processos-caixa/:id/assinado-recebido', RegistrarAssinadoRecebido, opcoes)
 	rota.post('/processos-caixa/:id/contrato-assinado', RegistrarContratoAssinado, opcoes)
 	/**
 	 * O PDF da simulação. **Não** é o `/documentos/:id/download` do C07: sem finalidade e sem carimbo,

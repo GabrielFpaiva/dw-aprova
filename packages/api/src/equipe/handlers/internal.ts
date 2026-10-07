@@ -41,7 +41,6 @@ export const rotasInternas: RouteRegistrar = rota => {
 			EMAIL_JA_CADASTRADO: 409,
 			EMAIL_JA_CONVIDADO: 409,
 			EMAIL_DO_CONVITE_FALHOU: 502,
-			DADOS_DO_CORRETOR_OBRIGATORIOS: 422,
 		},
 	})
 	rota.post('/equipe/convites/:id/reenvio', ReenviarConvite, {
@@ -54,6 +53,8 @@ export const rotasInternas: RouteRegistrar = rota => {
 			CONVITE_EXPIRADO: 410,
 			CONVITE_JA_UTILIZADO: 409,
 			EMAIL_JA_CADASTRADO: 409,
+			// o corretor aceita sem CRECI, WhatsApp e CPF (informados no aceite desde 06/10)
+			DADOS_DO_CORRETOR_OBRIGATORIOS: 422,
 			FALHA_NA_CONTA_DE_ACESSO: 502,
 		},
 	})

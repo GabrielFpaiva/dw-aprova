@@ -19,13 +19,18 @@ import {
 	CTE_DO_PROCESSO_QUE_CONTA,
 	ORDEM_DO_PROCESSO_QUE_CONTA,
 } from './creditoNaCarteira'
-import { creditoDoProcesso, simulacoesDoProcesso } from './DrizzleLeiturasDoCorrespondente'
+import {
+	assinaturaDoProcesso,
+	creditoDoProcesso,
+	simulacoesDoProcesso,
+} from './DrizzleLeiturasDoCorrespondente'
 import { envioAguardando, LEAD_NA_FILA_DO_GERENTE } from './envioDoLead'
 import {
 	ABAS_DA_CARTEIRA_DO_CORRETOR,
 	type AbaDaCarteiraDoCorretor,
 	type AcaoDaNegociacaoDoCorretor,
 	type AcaoDaNegociacaoDoGerente,
+	type AssinaturaLida,
 	type CarteiraDoCorretorLida,
 	type CreditoNaCarteira,
 	ESTADOS_DA_FILA_DO_CORRETOR,
@@ -914,11 +919,21 @@ export function acoesDoGerente(
 export function acoesDoCorretor(
 	etapaDaNegociacao: string,
 	etapaDoProcesso: string | null,
+	assinatura: AssinaturaLida | null = null,
 ): AcaoDaNegociacaoDoCorretor[] {
 	const ativa = !(ETAPAS_ENCERRADAS as readonly string[]).includes(etapaDaNegociacao)
-	return ativa && etapaDoProcesso !== null && etapaAceitaSimulacao(etapaDoProcesso)
-		? ['CADASTRAR_SIMULACAO']
-		: []
+	if (!ativa || etapaDoProcesso === null) return []
+	const acoes: AcaoDaNegociacaoDoCorretor[] = []
+	if (etapaAceitaSimulacao(etapaDoProcesso)) acoes.push('CADASTRAR_SIMULACAO')
+	/**
+	 * A etapa de assinatura (task 03): o formulário que o correspondente liberou, para imprimir, e a
+	 * entrevista da renda informal, pela regra de `ProcessoCaixa.registrarEntrevista`.
+	 */
+	if (etapaDoProcesso === 'AGUARDANDO_ASSINATURA' && assinatura) {
+		if (assinatura.formularioEm) acoes.push('BAIXAR_FORMULARIO')
+		if (assinatura.pedeEntrevista && !assinatura.entrevistaEm) acoes.push('REGISTRAR_ENTREVISTA')
+	}
+	return acoes
 }
 
 /**
@@ -1104,6 +1119,7 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 							}
 						: null,
 					credito: await creditoDoProcesso(p.processo_id),
+					assinatura: await assinaturaDoProcesso(p.processo_id),
 				}
 			: null,
 		pendencia: d

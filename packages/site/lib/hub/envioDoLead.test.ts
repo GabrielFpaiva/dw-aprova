@@ -70,7 +70,7 @@ describe('hub · envio do lead ao corretor (task 63)', () => {
 		})
 
 		it('o rótulo é "Enviar" sem responsável e "Redistribuir" com', () => {
-			expect(rotuloDoEnvio(null)).toBe('Enviar')
+			expect(rotuloDoEnvio(null)).toBe('Enviar ao corretor')
 			expect(rotuloDoEnvio('c1')).toBe('Redistribuir')
 		})
 	})

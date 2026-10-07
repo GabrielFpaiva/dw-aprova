@@ -20,6 +20,7 @@ export const TIPOS_DA_G04 = [
 	'SIMULACAO_PRONTA',
 	'LEAD_ENVIADO',
 	'FOLLOW_UP',
+	'FORMULARIO_LIBERADO',
 ] as const
 export type TipoDaG04 = (typeof TIPOS_DA_G04)[number]
 
@@ -82,6 +83,11 @@ export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
 		titulo: 'Follow-up mensal',
 		detalhe: 'Chegou o dia de voltar a falar com um cliente que não seguiu',
 	},
+	/** Task 03: fora do pen, como o follow-up; o correspondente liberou o formulário para o cliente assinar. */
+	FORMULARIO_LIBERADO: {
+		titulo: 'Formulário para assinar',
+		detalhe: 'O correspondente liberou o formulário de um cliente seu: baixe, imprima e leve para assinar',
+	},
 }
 
 /**
@@ -92,6 +98,8 @@ export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
 const SO_PARA: Partial<Record<string, readonly Perfil['papel'][]>> = {
 	LEAD_ENVIADO: ['CORRETOR'],
 	FOLLOW_UP: ['CORRETOR', 'GERENTE'],
+	// ao corretor da negociação; inativo, aos Gerentes (`responsavelOuGerentes`, task 03)
+	FORMULARIO_LIBERADO: ['CORRETOR', 'GERENTE'],
 }
 
 export function tipoNaG04Do(tipo: string, papel: Perfil['papel'] | undefined): boolean {

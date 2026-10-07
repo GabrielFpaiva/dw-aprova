@@ -61,6 +61,11 @@ export const LeadsDoGerenteOutputSchema = z.object({
 			cliente: z.string(),
 			/** Mascarado; nulo no lead da captura. */
 			cpf: z.string().nullable(),
+			/**
+			 * O CPF inteiro, para o diálogo de triagem (alterações de 06/10): só enquanto a triagem está aberta
+			 * (sem triagem, "limpável" ou "outro"); encerrada, ou no lead da captura, vem nulo.
+			 */
+			cpfParaTriar: z.string().nullable(),
 			corretor: z.string().nullable(),
 			/** O id do responsável (task 63): a escolha do "Enviar" não o oferece. */
 			corretorId: z.string().nullable(),

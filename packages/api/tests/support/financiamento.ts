@@ -1,3 +1,5 @@
+import { INSTANCE_REGISTRY as CLIENTE } from '@cliente/registry'
+import { INSTANCE_REGISTRY as DOCUMENTO } from '@documento/registry'
 import { Unidade } from '@estoque/entities'
 import { INSTANCE_REGISTRY as ESTOQUE } from '@estoque/registry'
 import { UnidadeRepository } from '@estoque/repositories'
@@ -5,6 +7,7 @@ import { INSTANCE_REGISTRY as FINANCEIRO } from '@financeiro/registry'
 import type { ProcessoCaixa } from '@financiamento/entities'
 import { ResultadoAnaliseCredito } from '@financiamento/enums'
 import { INSTANCE_REGISTRY as FINANCIAMENTO } from '@financiamento/registry'
+import { IniciarFormulario, LiberarFormulario, RegistrarAssinadoRecebido } from '@financiamento/usecases'
 import { INSTANCE_REGISTRY as FOLLOWUP } from '@followup/registry'
 import { Interesse } from '@interesse/entities'
 import { DrizzleInteresseRepository } from '@interesse/repositories'
@@ -115,6 +118,27 @@ export function simulacaoComPdf(bed: TestBed, processoId: string) {
 	return { ...valores, pdf: subirPdf(bed.resolve<MockDocumentoStorage>(DocumentoStorage), processoId) }
 }
 
+/**
+ * Os marcos 2 e 4 da task 03 pelos usecases, como o correspondente: a URL de envio do formulário, o
+ * navegador sobe o PDF, a liberação com a chave e o assinado recebido. O envio à Caixa espera por eles.
+ */
+export async function assinarFormulario(bed: TestBed, processoId: string): Promise<void> {
+	const { chave } = await bed
+		.resolve<IniciarFormulario>(IniciarFormulario)
+		.execute(
+			{ id: processoId, contentType: 'application/pdf', tamanhoBytes: PDF_MINIMO.byteLength },
+			correspondente,
+		)
+	bed.resolve<MockDocumentoStorage>(DocumentoStorage).enviados.set(chave, {
+		bytes: PDF_MINIMO,
+		contentType: 'application/pdf',
+	})
+	await bed.resolve<LiberarFormulario>(LiberarFormulario).execute({ id: processoId, chave }, correspondente)
+	await bed
+		.resolve<RegistrarAssinadoRecebido>(RegistrarAssinadoRecebido)
+		.execute({ id: processoId }, correspondente)
+}
+
 export async function prepararFinanciamento(mode: TestMode = 'integration') {
 	const bed = await TestBed.create(mode, {
 		registries: [
@@ -125,6 +149,9 @@ export async function prepararFinanciamento(mode: TestMode = 'integration') {
 			FOLLOWUP,
 			NEGOCIACAO,
 			ESTOQUE,
+			// O envio à Caixa lê a renda do cliente e a segunda leva de documentos (task 03).
+			CLIENTE,
+			DOCUMENTO,
 		],
 		tables: TABELAS,
 	})

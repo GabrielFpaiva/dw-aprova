@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { Papel } from '@shared/auth/Papel'
-import { alcanca, type ContextoDoDocumento } from './AcessoAoDocumento'
+import { alcanca, alcancaParaAnexar, type ContextoDoDocumento } from './AcessoAoDocumento'
 
 const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
 const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
@@ -214,5 +214,25 @@ describe('AcessoAoDocumento', () => {
 			alcanca: false,
 			porque: 'FORA_DE_ESCOPO',
 		})
+	})
+})
+
+/** Review da #201: anexar é escrita, e a leitura do Gerente (decisão 11) não pode virar escrita em tudo. */
+describe('alcancaParaAnexar', () => {
+	const gerente = como(ADMIN, Papel.GERENTE)
+
+	it('o Gerente anexa em negociação viva de qualquer carteira', () => {
+		expect(alcancaParaAnexar(gerente, contexto({ corretorDaNegociacaoId: OUTRO_CORRETOR }), AGORA)).toBe(true)
+	})
+
+	it('o Gerente não anexa em negociação encerrada, nem dentro do prazo de acesso do corretor', () => {
+		expect(alcancaParaAnexar(gerente, contexto(encerradaHa(5)), AGORA)).toBe(false)
+		expect(alcancaParaAnexar(gerente, contexto(encerradaHa(60)), AGORA)).toBe(false)
+	})
+
+	it('o corretor segue a regra de leitura: anexa na dele dentro do prazo, não na de outro', () => {
+		expect(alcancaParaAnexar(como(CORRETOR, Papel.CORRETOR), contexto(encerradaHa(5)), AGORA)).toBe(true)
+		expect(alcancaParaAnexar(como(CORRETOR, Papel.CORRETOR), contexto(encerradaHa(60)), AGORA)).toBe(false)
+		expect(alcancaParaAnexar(como(OUTRO_CORRETOR, Papel.CORRETOR), contexto(), AGORA)).toBe(false)
 	})
 })

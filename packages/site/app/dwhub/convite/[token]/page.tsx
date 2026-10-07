@@ -1,13 +1,21 @@
 'use client'
 
-import { Check, Lock, QrCode } from 'lucide-react'
+import { BadgeCheck, Check, IdCard, Lock, MessageCircle, QrCode } from 'lucide-react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { ClipboardEvent, FormEvent, KeyboardEvent } from 'react'
 import { use, useEffect, useRef, useState } from 'react'
 import { type AuthErrors, confirmarEnrollMfa, EXIGIR_2FA, entrar, iniciarEnrollMfa } from '@/lib/auth'
+import { mascararCpf } from '@/lib/hub/cadastroDeCliente'
+import {
+	dadosDoCorretorCompletos,
+	dadosParaAceitar,
+	errosDoCorretor,
+	mascararWhatsapp,
+} from '@/lib/hub/conviteDeCorretor'
 import { AuthLayout } from '../../components/AuthLayout'
 import { aceitarConvite, type CodigoErroAceitarConvite } from './aceitar-convite'
 import './convite.css'
+import { mesmoEmail } from './mesmoEmail'
 
 /**
  * Tela 04 · Convite — criar senha e ativar 2FA com QR.
@@ -49,6 +57,7 @@ const MENSAGENS_ACEITAR_CONVITE: Record<CodigoErroAceitarConvite, string> = {
 		'Este convite já foi utilizado. Se o seu acesso já existe, entre normalmente pelo login.',
 	EMAIL_JA_CADASTRADO: 'Já existe uma conta com este e-mail. Em vez de aceitar o convite, faça login.',
 	FALHA_NA_CONTA_DE_ACESSO: 'Não foi possível criar sua conta agora. Tente novamente em instantes.',
+	DADOS_DO_CORRETOR_OBRIGATORIOS: 'Informe o CRECI, o WhatsApp e o CPF para criar o acesso.',
 	ENTRADA_INVALIDA: 'A senha precisa ter de 12 a 72 caracteres.',
 	ERRO_INESPERADO: 'Algo deu errado do nosso lado. Tente novamente.',
 	ERRO_DE_REDE: 'Não foi possível conectar ao servidor. Verifique sua internet e tente novamente.',
@@ -83,12 +92,23 @@ export default function ConvitePage({ params }: PageProps) {
 
 	const email = searchParams.get('email')?.trim() || ''
 	const nome = searchParams.get('nome')?.trim() || ''
+	// só diz à tela se pede os dados do corretor; quem recusa a falta deles é a API (ver `aoSubmeterSenha`)
+	const papel = searchParams.get('papel')
 
 	const [passo, setPasso] = useState<Passo>('senha')
 
-	// --- Passo 1: criar senha ---
+	// --- Passo 1: criar senha e confirmar email ---
+	const [emailConfirm, setEmailConfirm] = useState('')
+	const [emailConfirmAgain, setEmailConfirmAgain] = useState('')
 	const [senha, setSenha] = useState('')
 	const [confirmarSenha, setConfirmarSenha] = useState('')
+	// CRECI, WhatsApp e CPF: o Gerente convida só com nome e e-mail, e o corretor informa o resto aqui
+	const [creci, setCreci] = useState('')
+	const [whatsapp, setWhatsapp] = useState('')
+	const [cpf, setCpf] = useState('')
+	// o link sem `papel` (e-mail de antes) e a API pedindo os dados: a tela passa a pedi-los
+	const [apiPediuDados, setApiPediuDados] = useState(false)
+	const pedeDadosDoCorretor = papel === 'CORRETOR' || apiPediuDados
 	const [carregandoSenha, setCarregandoSenha] = useState(false)
 	const [erroSenha, setErroSenha] = useState<string | null>(null)
 	// Sem e-mail na URL, a conta ainda e criada, mas nao da para abrir sessao sozinho — ver
@@ -139,6 +159,11 @@ export default function ConvitePage({ params }: PageProps) {
 		setErroSenha(null)
 		setSemSessaoAposCriar(false)
 
+		if (email && (!mesmoEmail(emailConfirm, email) || !mesmoEmail(emailConfirmAgain, email))) {
+			setErroSenha('Os e-mails digitados não conferem. Confira o e-mail recebido no convite.')
+			return
+		}
+
 		if (senha.length < 12) {
 			setErroSenha('A senha precisa ter pelo menos 12 caracteres.')
 			return
@@ -154,10 +179,22 @@ export default function ConvitePage({ params }: PageProps) {
 			return
 		}
 
+		const dados = { creci, whatsapp, cpf }
+		if (pedeDadosDoCorretor && !dadosDoCorretorCompletos(dados)) {
+			const { creci: erroCreci, cpf: erroCpf } = errosDoCorretor(dados)
+			setErroSenha(erroCreci ?? erroCpf ?? 'Informe o CRECI, o WhatsApp com DDD e um CPF válido.')
+			return
+		}
+
 		setCarregandoSenha(true)
 		try {
-			const resultado = await aceitarConvite(token, senha)
+			const resultado = await aceitarConvite(
+				token,
+				senha,
+				pedeDadosDoCorretor ? dadosParaAceitar(dados) : undefined,
+			)
 			if (!resultado.sucesso) {
+				if (resultado.erro === 'DADOS_DO_CORRETOR_OBRIGATORIOS') setApiPediuDados(true)
 				setErroSenha(MENSAGENS_ACEITAR_CONVITE[resultado.erro])
 				return
 			}
@@ -269,6 +306,104 @@ export default function ConvitePage({ params }: PageProps) {
 					</div>
 				) : (
 					<form className="dwhub-convite-form" onSubmit={aoSubmeterSenha}>
+						{email && (
+							<>
+								<div className="dwhub-convite-campo">
+									<label htmlFor="confirmar-email">Confirmar e-mail</label>
+									<div className="dwhub-convite-input-group" data-invalido={erroSenha ? 'true' : 'false'}>
+										<input
+											id="confirmar-email"
+											type="email"
+											autoComplete="email"
+											value={emailConfirm}
+											onChange={evento => setEmailConfirm(evento.target.value)}
+											placeholder={email}
+											required
+										/>
+									</div>
+								</div>
+
+								<div className="dwhub-convite-campo">
+									<label htmlFor="confirmar-email-again">Confirmar e-mail novamente</label>
+									<div className="dwhub-convite-input-group" data-invalido={erroSenha ? 'true' : 'false'}>
+										<input
+											id="confirmar-email-again"
+											type="email"
+											autoComplete="email"
+											value={emailConfirmAgain}
+											onChange={evento => setEmailConfirmAgain(evento.target.value)}
+											placeholder={email}
+											required
+										/>
+									</div>
+								</div>
+							</>
+						)}
+
+						{pedeDadosDoCorretor ? (
+							<>
+								<div className="dwhub-convite-campo">
+									<label htmlFor="creci">CRECI</label>
+									<div className="dwhub-convite-input-group" data-invalido={erroSenha ? 'true' : 'false'}>
+										<span className="dwhub-convite-input-icone">
+											<BadgeCheck size={18} />
+										</span>
+										<input
+											id="creci"
+											name="creci"
+											autoComplete="off"
+											placeholder="Ex.: CRECI-PB 12345-F"
+											value={creci}
+											onChange={evento => setCreci(evento.target.value)}
+											required
+										/>
+									</div>
+									<p className="dwhub-convite-ajuda">O número de inscrição, com a UF.</p>
+								</div>
+
+								<div className="dwhub-convite-campo">
+									<label htmlFor="whatsapp">WhatsApp</label>
+									<div className="dwhub-convite-input-group" data-invalido={erroSenha ? 'true' : 'false'}>
+										<span className="dwhub-convite-input-icone">
+											<MessageCircle size={18} />
+										</span>
+										<input
+											id="whatsapp"
+											name="whatsapp"
+											type="tel"
+											inputMode="numeric"
+											autoComplete="off"
+											placeholder="(83) 9 9912-4477"
+											value={whatsapp}
+											onChange={evento => setWhatsapp(mascararWhatsapp(evento.target.value, whatsapp))}
+											required
+										/>
+									</div>
+									<p className="dwhub-convite-ajuda">Com DDD.</p>
+								</div>
+
+								<div className="dwhub-convite-campo">
+									<label htmlFor="cpf">CPF</label>
+									<div className="dwhub-convite-input-group" data-invalido={erroSenha ? 'true' : 'false'}>
+										<span className="dwhub-convite-input-icone">
+											<IdCard size={18} />
+										</span>
+										<input
+											id="cpf"
+											name="cpf"
+											inputMode="numeric"
+											autoComplete="off"
+											placeholder="000.000.000-00"
+											value={cpf}
+											onChange={evento => setCpf(mascararCpf(evento.target.value))}
+											required
+										/>
+									</div>
+									<p className="dwhub-convite-ajuda">Os 11 dígitos.</p>
+								</div>
+							</>
+						) : null}
+
 						<div className="dwhub-convite-campo">
 							<label htmlFor="nova-senha">Nova senha</label>
 							<div className="dwhub-convite-input-group" data-invalido={erroSenha ? 'true' : 'false'}>

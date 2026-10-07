@@ -321,6 +321,44 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 		await expect(financiamento.getByRole('button', { name: 'Cliente aceitou a simulação' })).toHaveCount(0)
 	})
 
+	test('10.1 · libera o formulário para assinar (C02), e o corretor o baixa (B16 → Financiamento)', async () => {
+		await correspondente.goto(processoUrl)
+		const acoes = correspondente.getByRole('region', { name: 'O que fazer agora' })
+		// task 03: sem o assinado, o envio ao banco não aparece
+		await expect(acoes.getByRole('button', { name: 'Registrar envio externo' })).toHaveCount(0)
+		const [seletor] = await Promise.all([
+			correspondente.waitForEvent('filechooser'),
+			acoes.getByRole('button', { name: 'Liberar formulário' }).click(),
+		])
+		await seletor.setFiles(pdf('documento.pdf'))
+		await expect(correspondente.getByRole('status')).toContainText('Formulário liberado')
+		await expect(acoes.getByRole('button', { name: 'Trocar formulário' })).toBeVisible()
+		await expect(
+			correspondente
+				.getByRole('region', { name: 'Etapas' })
+				.getByRole('listitem')
+				.filter({ hasText: 'Aguardando assinatura' }),
+		).toContainText('formulário liberado em')
+
+		await corretor.goto(clienteUrl)
+		await corretor.getByRole('tab', { name: 'Financiamento' }).click()
+		const financiamento = corretor.getByRole('region', { name: 'Financiamento' })
+		const [download] = await Promise.all([
+			corretor.waitForEvent('download'),
+			financiamento.getByRole('button', { name: 'Baixar formulário para assinar' }).click(),
+		])
+		expect(download.suggestedFilename()).toBe('formulario-para-assinar.pdf')
+	})
+
+	test('10.2 · registra o formulário assinado recebido (C02)', async () => {
+		await correspondente.goto(processoUrl)
+		const acoes = correspondente.getByRole('region', { name: 'O que fazer agora' })
+		await acoes.getByRole('button', { name: 'Registrar assinado recebido' }).click()
+		await expect(correspondente.getByRole('status')).toContainText('Assinado recebido registrado')
+		await expect(acoes.getByRole('button', { name: 'Registrar envio externo' })).toBeVisible()
+		await expect(acoes.getByRole('button', { name: 'Trocar formulário' })).toHaveCount(0)
+	})
+
 	test('11 · registra o envio ao banco num diálogo (C02)', async () => {
 		await correspondente.goto(processoUrl)
 		await correspondente

@@ -77,6 +77,16 @@ const MENSAGEM: Record<string, string> = {
 	NEGOCIACAO_ENCERRADA: 'A negociação deste processo foi encerrada: não há mais o que registrar nele.',
 	PROCESSO_NAO_ENCONTRADO: 'Este processo não está mais com você. Volte para a lista de financiamentos.',
 	ENTRADA_INVALIDA: 'Confira o protocolo e a data do envio e tente de novo.',
+	// A etapa de assinatura (task 03)
+	ASSINADO_NAO_RECEBIDO:
+		'O envio ao banco espera o formulário assinado: registre o assinado recebido antes. A tela já foi atualizada.',
+	SEGUNDA_LEVA_INCOMPLETA:
+		'Falta a segunda leva de documentos do cliente. O corretor anexa na tela do cliente, e aí o envio sai.',
+	FORMULARIO_NAO_LIBERADO: 'Libere o formulário antes de registrar o assinado. A tela já foi atualizada.',
+	MARCO_JA_REGISTRADO: 'Isso já foi registrado neste processo. A tela já foi atualizada.',
+	FORMULARIO_INVALIDO: 'O arquivo do formulário não é um PDF válido. Escolha outro.',
+	FORMULARIO_NAO_ENVIADO: 'O formulário não chegou ao Hub. Tente de novo.',
+	ARQUIVO_ACIMA_DO_LIMITE: 'O formulário passa do limite de tamanho de arquivo. Escolha um PDF menor.',
 }
 
 /**
@@ -84,7 +94,13 @@ const MENSAGEM: Record<string, string> = {
  * de quem está na tela. A releitura não tira a ação (encerrada) ou nem troca a leitura (o SWR guarda a
  * anterior quando ela falha), então o diálogo fecha por eles, e não pelas `acoes` (review da #129).
  */
-const ENCERRA_O_ENVIO = new Set(['NEGOCIACAO_ENCERRADA', 'PROCESSO_NAO_ENCONTRADO'])
+const ENCERRA_O_ENVIO = new Set([
+	'NEGOCIACAO_ENCERRADA',
+	'PROCESSO_NAO_ENCONTRADO',
+	// Task 03: o que falta não se resolve no diálogo — a segunda leva é do corretor, o assinado é outra ação.
+	'SEGUNDA_LEVA_INCOMPLETA',
+	'ASSINADO_NAO_RECEBIDO',
+])
 
 export function encerraOEnvio(erro: unknown): boolean {
 	return erro instanceof ErroDaApi && !!erro.codigo && ENCERRA_O_ENVIO.has(erro.codigo)

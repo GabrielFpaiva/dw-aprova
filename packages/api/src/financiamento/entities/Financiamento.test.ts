@@ -209,12 +209,14 @@ describe('ProcessoCaixa · análise de crédito', () => {
 describe('ProcessoCaixa · aceite da simulação', () => {
 	it('o aceite leva a simulação para AGUARDANDO_ASSINATURA', () => {
 		const p = naEtapa(E.SIMULACAO)
-		p.registrarAceite()
+		p.registrarAceite(crypto.randomUUID())
 		expect(p.etapa).toBe(E.AGUARDANDO_ASSINATURA)
 	})
 	for (const etapa of [E.DOCUMENTOS_RECEBIDOS, E.AGUARDANDO_ASSINATURA, E.EM_ANALISE])
 		it(`sem simulação aberta não há aceite (${etapa})`, () =>
-			expect(() => naEtapa(etapa).registrarAceite()).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA'))
+			expect(() => naEtapa(etapa).registrarAceite(crypto.randomUUID())).toThrow(
+				'TRANSICAO_DE_PROCESSO_INVALIDA',
+			))
 	it('o envio à Caixa só sai de AGUARDANDO_ASSINATURA', () => {
 		expect(() => naEtapa(E.SIMULACAO).registrarEnvio('P-1', new Date())).toThrow(
 			'TRANSICAO_DE_PROCESSO_INVALIDA',
@@ -241,9 +243,15 @@ describe('ProcessoCaixa · em que etapa a simulação nova entra', () => {
 		p.registrarSimulacao()
 		expect(p.etapa).toBe(E.SIMULACAO)
 	})
+	/** Task 03, decisão 1 de 29/09: depois do aceite o banco pode mudar as condições, e o processo volta. */
+	it('aguardando assinatura, a simulação nova volta à simulação', () => {
+		const p = naEtapa(E.AGUARDANDO_ASSINATURA)
+		expect(p.aceitaSimulacao).toBe(true)
+		p.registrarSimulacao()
+		expect(p.etapa).toBe(E.SIMULACAO)
+	})
 	for (const etapa of [
 		E.DOCUMENTOS_RECEBIDOS,
-		E.AGUARDANDO_ASSINATURA,
 		E.DOCUMENTACAO_ENVIADA,
 		E.EM_ANALISE,
 		E.INCONFORME,
@@ -251,7 +259,7 @@ describe('ProcessoCaixa · em que etapa a simulação nova entra', () => {
 		E.CANCELADO,
 		E.CREDITO_NAO_APROVADO,
 	])
-		it(`antes da análise de crédito, depois do aceite, ou encerrado, recusa (${etapa})`, () => {
+		it(`antes da análise de crédito, depois do envio, ou encerrado, recusa (${etapa})`, () => {
 			const p = naEtapa(etapa)
 			expect(() => p.registrarSimulacao()).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
 			expect(p.etapa).toBe(etapa)

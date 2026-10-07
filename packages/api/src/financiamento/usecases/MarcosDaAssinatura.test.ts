@@ -1,0 +1,276 @@
+import 'reflect-metadata'
+import { beforeEach, describe, expect, it } from 'bun:test'
+import { Cliente } from '@cliente/entities'
+import { TipoRenda } from '@cliente/enums'
+import { MockClienteRepository } from '@cliente/repositories'
+import { MockDocumentoRepository } from '@documento/repositories'
+import { MockUnidadeRepository } from '@estoque/repositories'
+import { MockFollowUpRepository } from '@followup/repositories'
+import { Negociacao } from '@negociacao/entities'
+import { MockNegociacaoRepository } from '@negociacao/repositories'
+import { AvancarEtapa } from '@negociacao/usecases'
+import { Papel } from '@shared/auth'
+import { MockDocumentoStorage } from '@shared/storage'
+import { eventosDe, truncar } from '@test/support'
+import { erroDe } from '@test/support/erro'
+import { PDF_MINIMO, subirPdf, valores } from '@test/support/financiamento'
+import { EtapaProcesso } from '../enums'
+import {
+	MockProcessoCaixaRepository,
+	MockRetornoCaixaRepository,
+	MockSimulacaoRepository,
+} from '../repositories'
+import {
+	AbrirProcessoCaixa,
+	BaixarFormulario,
+	IniciarFormulario,
+	LiberarFormulario,
+	ObterProcesso,
+	RegistrarAceiteDaSimulacao,
+	RegistrarAnaliseDeCredito,
+	RegistrarAssinadoRecebido,
+	RegistrarEntrevistaDaRendaInformal,
+	RegistrarEnvioACaixa,
+	RegistrarSimulacao,
+} from './index'
+
+const id = () => crypto.randomUUID()
+const correspondente = { usuario: { id: id(), email: 'c@dw.com', papel: Papel.CORRESPONDENTE } }
+const corretor = { usuario: { id: id(), email: 'r@dw.com', papel: Papel.CORRETOR } }
+const outroCorretor = { usuario: { id: id(), email: 'o@dw.com', papel: Papel.CORRETOR } }
+const CPF_VALIDO = '52998224725'
+
+describe('financiamento · a etapa de assinatura (task 03)', () => {
+	let ns: MockNegociacaoRepository,
+		ps: MockProcessoCaixaRepository,
+		ss: MockSimulacaoRepository,
+		cs: MockClienteRepository,
+		ds: MockDocumentoRepository,
+		storage: MockDocumentoStorage,
+		n: Negociacao,
+		clienteId: string
+
+	const comRenda = async (tipo: TipoRenda | null) =>
+		cs.save(
+			Cliente.restore({
+				id: clienteId,
+				cpf: CPF_VALIDO,
+				nome: 'Ana Paula',
+				email: null,
+				telefone: null,
+				corretorId: corretor.usuario.id,
+				renda: tipo ? { tipo, valorMensalCentavos: null } : null,
+			}),
+		)
+
+	beforeEach(async () => {
+		// Repositórios Mock, mas o evento vai ao Postgres pela transação do usecase.
+		await truncar(['evento_auditoria'])
+		ns = new MockNegociacaoRepository()
+		ps = new MockProcessoCaixaRepository(ns)
+		ss = new MockSimulacaoRepository()
+		cs = new MockClienteRepository()
+		ds = new MockDocumentoRepository()
+		storage = new MockDocumentoStorage()
+		clienteId = id()
+		await comRenda(TipoRenda.FORMAL)
+		n = Negociacao.criar({
+			clienteId,
+			unidadeId: id(),
+			interesseId: id(),
+			corretorId: corretor.usuario.id,
+			correspondenteId: correspondente.usuario.id,
+		})
+		await ns.save(n)
+	})
+
+	/** Um processo com a simulação aceita pelo cliente: onde a task 03 começa. */
+	const aguardandoAssinatura = async () => {
+		const { id: processoId } = await new AbrirProcessoCaixa(
+			ps,
+			ns,
+			new AvancarEtapa(ns, new MockUnidadeRepository()),
+		).execute({ negociacaoId: n.id.value }, correspondente)
+		await new RegistrarAnaliseDeCredito(ps, ns, new MockFollowUpRepository()).execute(
+			{ id: processoId, resultado: 'APROVADO_30' },
+			correspondente,
+		)
+		await new RegistrarSimulacao(ps, ns, ss, storage).execute(
+			{ id: processoId, ...valores, pdf: subirPdf(storage, processoId) },
+			correspondente,
+		)
+		await new RegistrarAceiteDaSimulacao(ps, ns).execute({ id: processoId }, corretor)
+		return processoId
+	}
+	const iniciar = (processoId: string, quem = correspondente) =>
+		new IniciarFormulario(ps, ns, storage).execute(
+			{ id: processoId, contentType: 'application/pdf', tamanhoBytes: PDF_MINIMO.byteLength },
+			quem,
+		)
+	/** Os dois passos: a URL, o navegador sobe o arquivo, e a liberação com a chave. */
+	const liberar = async (processoId: string, quem = correspondente) => {
+		const { chave } = await iniciar(processoId, quem)
+		storage.enviados.set(chave, { bytes: PDF_MINIMO, contentType: 'application/pdf' })
+		return new LiberarFormulario(ps, ns, storage).execute({ id: processoId, chave }, quem)
+	}
+	const entrevista = (processoId: string, quem = corretor) =>
+		new RegistrarEntrevistaDaRendaInformal(ps, ns, cs).execute({ id: processoId }, quem)
+	const assinado = (processoId: string, quem = correspondente) =>
+		new RegistrarAssinadoRecebido(ps, ns).execute({ id: processoId }, quem)
+	const enviar = (processoId: string) =>
+		new RegistrarEnvioACaixa(ps, ns, cs, ds).execute(
+			{ id: processoId, protocolo: `P-${id()}`, enviadoEm: new Date() },
+			correspondente,
+		)
+
+	describe('marco 2 · o formulário', () => {
+		it('o correspondente sobe e libera; o corretor baixa o mesmo arquivo', async () => {
+			const processoId = await aguardandoAssinatura()
+			await liberar(processoId)
+			const baixado = await new BaixarFormulario(ps, ns, storage).execute({ id: processoId }, corretor)
+			expect(baixado.bytes).toEqual(PDF_MINIMO)
+			expect(baixado.contentType).toBe('application/pdf')
+			const [evento] = await eventosDe('liberar_formulario')
+			expect(evento).toMatchObject({
+				autorId: correspondente.usuario.id,
+				dados: { etapa: 'AGUARDANDO_ASSINATURA' },
+			})
+		})
+
+		it('o download fica na auditoria como evento do formulário, não do processo', async () => {
+			const processoId = await aguardandoAssinatura()
+			await liberar(processoId)
+			await new BaixarFormulario(ps, ns, storage).execute({ id: processoId }, corretor)
+			const [evento] = await eventosDe('baixar_formulario')
+			expect(evento).toMatchObject({ entidade: 'formulario', entidadeId: processoId })
+		})
+
+		it('antes do aceite do cliente nem a URL de envio sai', async () => {
+			const { id: processoId } = await new AbrirProcessoCaixa(
+				ps,
+				ns,
+				new AvancarEtapa(ns, new MockUnidadeRepository()),
+			).execute({ negociacaoId: n.id.value }, correspondente)
+			expect((await erroDe(iniciar(processoId))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
+		})
+
+		it('o arquivo que nunca chegou ao storage não é liberado', async () => {
+			const processoId = await aguardandoAssinatura()
+			const { chave } = await iniciar(processoId)
+			expect(
+				(
+					await erroDe(
+						new LiberarFormulario(ps, ns, storage).execute({ id: processoId, chave }, correspondente),
+					)
+				).message,
+			).toContain('FORMULARIO_NAO_ENVIADO')
+			expect((await ps.findById(processoId))?.marcos.formulario).toBeNull()
+		})
+
+		it('a chave de outro processo é recusada', async () => {
+			const processoId = await aguardandoAssinatura()
+			const deOutro = `formulario/${id()}/${id()}.pdf`
+			storage.enviados.set(deOutro, { bytes: PDF_MINIMO, contentType: 'application/pdf' })
+			expect(
+				(
+					await erroDe(
+						new LiberarFormulario(ps, ns, storage).execute(
+							{ id: processoId, chave: deOutro },
+							correspondente,
+						),
+					)
+				).message,
+			).toContain('FORMULARIO_INVALIDO')
+		})
+
+		it('o corretor não libera, e o outro corretor nem acha o formulário', async () => {
+			const processoId = await aguardandoAssinatura()
+			expect((await erroDe(iniciar(processoId, corretor))).message).toContain('NAO_AUTORIZADO')
+			await liberar(processoId)
+			expect(
+				(await erroDe(new BaixarFormulario(ps, ns, storage).execute({ id: processoId }, outroCorretor)))
+					.message,
+			).toContain('PROCESSO_NAO_ENCONTRADO')
+		})
+
+		it('sem formulário liberado, o download não confirma nada', async () => {
+			const processoId = await aguardandoAssinatura()
+			expect(
+				(await erroDe(new BaixarFormulario(ps, ns, storage).execute({ id: processoId }, corretor))).message,
+			).toContain('FORMULARIO_INEXISTENTE')
+		})
+	})
+
+	describe('marco 3 · a entrevista', () => {
+		it('é recusada para o cliente de renda formal', async () => {
+			const processoId = await aguardandoAssinatura()
+			expect((await erroDe(entrevista(processoId))).message).toContain('ENTREVISTA_SO_RENDA_INFORMAL')
+		})
+
+		it('é recusada para o cliente que não declarou renda', async () => {
+			await comRenda(null)
+			const processoId = await aguardandoAssinatura()
+			expect((await erroDe(entrevista(processoId))).message).toContain('ENTREVISTA_SO_RENDA_INFORMAL')
+		})
+
+		for (const tipo of [TipoRenda.INFORMAL, TipoRenda.FORMAL_E_INFORMAL])
+			it(`o corretor registra na renda ${tipo}, e o correspondente não`, async () => {
+				await comRenda(tipo)
+				const processoId = await aguardandoAssinatura()
+				expect((await erroDe(entrevista(processoId, correspondente))).message).toContain('NAO_AUTORIZADO')
+				await entrevista(processoId)
+				expect((await ps.findById(processoId))?.marcos.entrevista?.por).toBe(corretor.usuario.id)
+			})
+	})
+
+	describe('marco 4 · o assinado recebido', () => {
+		it('é recusado sem o formulário liberado', async () => {
+			const processoId = await aguardandoAssinatura()
+			expect((await erroDe(assinado(processoId))).message).toContain('FORMULARIO_NAO_LIBERADO')
+		})
+
+		it('o correspondente registra, e o corretor não', async () => {
+			const processoId = await aguardandoAssinatura()
+			await liberar(processoId)
+			expect((await erroDe(assinado(processoId, corretor))).message).toContain('NAO_AUTORIZADO')
+			await assinado(processoId)
+			expect((await ps.findById(processoId))?.marcos.assinadoRecebido?.por).toBe(correspondente.usuario.id)
+		})
+	})
+
+	describe('o envio à Caixa', () => {
+		it('é recusado sem o assinado, e sai com ele', async () => {
+			const processoId = await aguardandoAssinatura()
+			await liberar(processoId)
+			expect((await erroDe(enviar(processoId))).message).toContain('ASSINADO_NAO_RECEBIDO')
+			await assinado(processoId)
+			expect(await enviar(processoId)).toEqual({ etapa: EtapaProcesso.DOCUMENTACAO_ENVIADA })
+		})
+
+		it('é recusado sem a segunda leva da renda informal, e diz o que falta', async () => {
+			await comRenda(TipoRenda.INFORMAL)
+			const processoId = await aguardandoAssinatura()
+			await liberar(processoId)
+			await assinado(processoId)
+			const erro = await erroDe(enviar(processoId))
+			expect(erro.message).toContain('SEGUNDA_LEVA_INCOMPLETA')
+			expect((await ps.findById(processoId))?.etapa).toBe(EtapaProcesso.AGUARDANDO_ASSINATURA)
+		})
+	})
+
+	it('a leitura do processo traz os marcos com data e autor, sem a chave do arquivo', async () => {
+		await comRenda(TipoRenda.INFORMAL)
+		const processoId = await aguardandoAssinatura()
+		await liberar(processoId)
+		await entrevista(processoId)
+		const { processo } = await new ObterProcesso(ps, ns, ss, new MockRetornoCaixaRepository(ps, ns)).execute(
+			{ id: processoId },
+			corretor,
+		)
+		expect(processo.aceite?.por).toBe(corretor.usuario.id)
+		expect(processo.formulario?.por).toBe(correspondente.usuario.id)
+		expect(processo.formulario).not.toHaveProperty('chave')
+		expect(processo.entrevista?.por).toBe(corretor.usuario.id)
+		expect(processo.assinadoRecebido).toBeNull()
+	})
+})

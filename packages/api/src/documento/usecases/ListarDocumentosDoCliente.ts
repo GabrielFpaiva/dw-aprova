@@ -96,8 +96,12 @@ const ItemSchema = z.object({
 	/**
 	 * `revisadoPorNome` é o que a B09 escreve em "aprovado por …": `revisadoPor` é o id, e o id na
 	 * tela foi o item 6 do anexo B. Nulo sem revisão, ou se a pessoa não existe mais na equipe.
+	 * `anexadoPorNome`, o mesmo para quem anexou pelo Hub: corretor ou Gerente (segunda review da #201).
 	 */
-	documento: DocumentoResumoSchema.extend({ revisadoPorNome: z.string().nullable() }).nullable(),
+	documento: DocumentoResumoSchema.extend({
+		revisadoPorNome: z.string().nullable(),
+		anexadoPorNome: z.string().nullable(),
+	}).nullable(),
 	/** Nulo quando não há documento — não existe acesso a motivar quando não há o quê ver. */
 	acesso: MotivoDeAcessoSchema.nullable(),
 	/**
@@ -194,8 +198,11 @@ export class ListarDocumentosDoCliente extends Handler<
 
 		const documentosDoCliente = await this.documentos.findDoCliente(input.id, ctx.tx)
 		const renda = cliente.renda?.tipo ?? null
-		const revisores = await this.usuarios.nomesPorId(
-			documentosDoCliente.flatMap(d => (d.revisadoPor ? [d.revisadoPor.value] : [])),
+		const nomes = await this.usuarios.nomesPorId(
+			documentosDoCliente.flatMap(d => [
+				...(d.revisadoPor ? [d.revisadoPor.value] : []),
+				...(d.anexadoPor ? [d.anexadoPor.value] : []),
+			]),
 			ctx.tx,
 		)
 		const negociacaoAtiva = await this.negociacoes.findAtivaDoCliente(cliente.id.value, ctx.tx)
@@ -225,7 +232,8 @@ export class ListarDocumentosDoCliente extends Handler<
 						tipo: item.tipo,
 						documento: {
 							...paraResumo(item.documento),
-							revisadoPorNome: revisores.get(item.documento.revisadoPor?.value ?? '') ?? null,
+							revisadoPorNome: nomes.get(item.documento.revisadoPor?.value ?? '') ?? null,
+							anexadoPorNome: nomes.get(item.documento.anexadoPor?.value ?? '') ?? null,
 						},
 						acesso: motivo,
 						/** Prazo de negociação alheia não é da conta de quem lê: só o motivo vai. */

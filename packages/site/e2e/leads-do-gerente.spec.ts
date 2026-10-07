@@ -124,10 +124,12 @@ test('o Gerente abre Leads pela navbar e vê a fila de todos os corretores, com 
 	await expect(page.getByText('1 vencendo o prazo')).toBeVisible()
 	await expect(page.getByText('Vencendo o prazo de 2 dias primeiro, depois o mais antigo')).toBeVisible()
 	// só leitura: o Gerente vê e não opera (decisão 11)
-	await expect(page.getByRole('button', { name: /Registrar|Liberar/ })).toHaveCount(0)
+	await expect(
+		page.getByRole('button', { name: /Registrar|Marcar contato|Enviar para avaliação|Liberar/ }),
+	).toHaveCount(0)
 })
 
-test('a aba, o corretor e a busca vão à URL e à API', async ({ page }) => {
+test('a aba e a busca vão à URL e à API', async ({ page }) => {
 	await entrar(page, 'GERENTE')
 	const pedidos = await fila(page)
 	await page.goto('/dwhub/leads')
@@ -137,19 +139,21 @@ test('a aba, o corretor e a busca vão à URL e à API', async ({ page }) => {
 	await expect(page).toHaveURL(/\/dwhub\/leads\?estado=NOVO$/)
 	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?estado=NOVO')
 
-	await page.getByRole('button', { name: 'Todos os corretores' }).click()
-	await page.getByRole('option', { name: 'Diego Barros' }).click()
-	await expect(page).toHaveURL(new RegExp(`/dwhub/leads\\?estado=NOVO&corretor=${DIEGO}$`))
-	await expect.poll(() => pedidos.at(-1)).toBe(`/hub/dono/leads?estado=NOVO&corretor=${DIEGO}`)
-	await expect(page.getByRole('button', { name: 'Diego Barros' })).toBeVisible()
-
 	await page.getByRole('searchbox', { name: 'Buscar por nome ou CPF' }).fill('Roberto')
-	await expect.poll(() => pedidos.at(-1)).toBe(`/hub/dono/leads?estado=NOVO&corretor=${DIEGO}&busca=Roberto`)
+	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?estado=NOVO&busca=Roberto')
 
 	// recarregar mantém o recorte
 	await page.reload()
 	await expect(page.getByRole('searchbox', { name: 'Buscar por nome ou CPF' })).toHaveValue('Roberto')
-	await expect(page.getByRole('button', { name: 'Diego Barros' })).toBeVisible()
+})
+
+/** Review da #201: o seletor de corretor saiu, e o `?corretor=` de um link antigo não pode prender a fila. */
+test('o corretor de um link antigo não filtra a fila', async ({ page }) => {
+	await entrar(page, 'GERENTE')
+	const pedidos = await fila(page)
+	await page.goto(`/dwhub/leads?estado=NOVO&corretor=${DIEGO}`)
+	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?estado=NOVO')
+	await expect(page.getByRole('button', { name: 'Todos os corretores' })).toHaveCount(0)
 })
 
 /** Review da task 53: a busca que espera a digitação parar não pode desfazer a aba trocada no meio. */
@@ -178,16 +182,17 @@ test('a linha abre o cliente (A04)', async ({ page }) => {
 	)
 	await page.goto('/dwhub/leads')
 
-	await linhas(page).first().getByText('•••.318.•••-••').click()
+	// um ponto da linha fora do link do nome; o CPF, que era o alvo, saiu da A02 (alterações de 01/10)
+	await linhas(page).first().getByText('Camila Rocha').click()
 
 	await expect(page).toHaveURL(new RegExp(`/dwhub/clientes/${CLIENTE}$`))
 })
 
 /**
  * Task 60: o lead da página de captura chega antes do CPF, sem cliente e sem corretor. A linha sai com o
- * nome sem link e travessão no CPF e no corretor, e não leva a lugar nenhum.
+ * nome sem link e travessão no corretor (o CPF saiu da A02 em 01/10), e não leva a lugar nenhum.
  */
-test('o lead da captura, sem cliente, sai com o nome sem link e "—" no CPF', async ({ page }) => {
+test('o lead da captura, sem cliente, sai com o nome sem link e "—" no corretor', async ({ page }) => {
 	await entrar(page, 'GERENTE')
 	const daCaptura = {
 		id: 'l4',
@@ -214,15 +219,12 @@ test('o lead da captura, sem cliente, sai com o nome sem link e "—" no CPF', a
 	await expect(page).toHaveURL(/\/dwhub\/leads$/)
 })
 
-test('a fila vazia diz que não há lead, e o corretor escolhido muda a frase', async ({ page }) => {
+test('a fila vazia diz que não há lead', async ({ page }) => {
 	await entrar(page, 'GERENTE')
 	await fila(page, () => VAZIA)
 
 	await page.goto('/dwhub/leads')
 	await expect(page.getByText('Nenhum lead na fila.')).toBeVisible()
-
-	await page.goto(`/dwhub/leads?corretor=${CAMILA}`)
-	await expect(page.getByText('Nenhum lead deste corretor.')).toBeVisible()
 })
 
 test('a leitura que falha mostra o erro com "Tentar de novo"', async ({ page }) => {

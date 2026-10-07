@@ -7,6 +7,7 @@ import {
 	FileCheck,
 	FilePlus,
 	KeyRound,
+	MessageSquareText,
 	Paperclip,
 	Repeat,
 	Stamp,
@@ -72,10 +73,18 @@ export interface NegociacaoDoCorretorProps {
 		 * (`acoes` da leitura), e não da etapa: é a regra do `RegistrarSimulacao`.
 		 */
 		cadastrarSimulacao?: boolean
+		/** O formulário que o correspondente liberou, para imprimir e levar ao cliente (task 03). Da API. */
+		baixarFormulario?: boolean
+		/** A entrevista da renda informal feita (task 03). Da API, pela renda do cliente. */
+		registrarEntrevista?: boolean
 	}
 	/** "Não está em conformidade" passado a ele pelo correspondente, ainda sem correção. */
 	inconformidade?: { subtitulo: string; texto: string } | null
 	aoAceitarSimulacao?: () => void
+	/** Baixa o formulário liberado (task 03); `baixandoFormulario` gira o botão. */
+	aoBaixarFormulario?: () => void
+	baixandoFormulario?: boolean
+	aoRegistrarEntrevista?: () => void
 	/** Abre a C04 do processo, na navbar do corretor. */
 	aoCadastrarSimulacao?: () => void
 	/**
@@ -100,7 +109,7 @@ export interface NegociacaoDoCorretorProps {
 	/** Uma ação do financiamento no ar: os dois botões desligam. */
 	enviandoFinanciamento?: boolean
 	/** Qual das ações do financiamento está em andamento: o botão dela gira, os outros esperam. */
-	financiamentoEmCurso?: 'aceite' | 'contrato' | 'sinalizacao' | 'correcao' | null
+	financiamentoEmCurso?: 'aceite' | 'contrato' | 'sinalizacao' | 'correcao' | 'entrevista' | null
 	/**
 	 * O PDF da simulação vigente, quando ela tem um (spec da simulação por PDF, §5): "Ver PDF" abre
 	 * numa aba e "Baixar PDF" salva. Sem finalidade e sem carimbo — não é o C07.
@@ -290,6 +299,31 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 									aoClicar={props.aoAceitarSimulacao}
 								>
 									Cliente aceitou a simulação
+								</Botao>
+							</div>
+						) : null}
+						{props.acoes.baixarFormulario && props.aoBaixarFormulario ? (
+							<div className="dwhub-pendencia" data-continua>
+								<Botao
+									variante="secundario"
+									icone={Download}
+									carregando={props.baixandoFormulario}
+									aoClicar={props.aoBaixarFormulario}
+								>
+									Baixar formulário para assinar
+								</Botao>
+							</div>
+						) : null}
+						{props.acoes.registrarEntrevista && !props.somenteLeitura ? (
+							<div className="dwhub-pendencia" data-continua>
+								<Botao
+									variante="primario"
+									icone={MessageSquareText}
+									desabilitado={props.enviandoFinanciamento}
+									carregando={props.financiamentoEmCurso === 'entrevista'}
+									aoClicar={props.aoRegistrarEntrevista}
+								>
+									Entrevista da renda informal feita
 								</Botao>
 							</div>
 						) : null}

@@ -10,6 +10,7 @@ import { DialogoDeTriagem } from './DialogoDeTriagem'
 interface Aberto {
 	leadId: string
 	subtitulo: string
+	cpf?: string
 }
 
 /**
@@ -34,9 +35,9 @@ export function useDialogoDeTriagem(reler: () => Promise<unknown>) {
 		setErro(undefined)
 	}
 
-	const abrir = (leadId: string, subtitulo: string) => {
+	const abrir = (leadId: string, subtitulo: string, cpf?: string) => {
 		setErroNaTela(undefined)
-		setAberto({ leadId, subtitulo })
+		setAberto({ leadId, subtitulo, cpf })
 	}
 
 	const confirmar = async () => {
@@ -68,6 +69,7 @@ export function useDialogoDeTriagem(reler: () => Promise<unknown>) {
 	const dialogo: ReactNode = aberto ? (
 		<DialogoDeTriagem
 			subtitulo={aberto.subtitulo}
+			cpf={aberto.cpf}
 			triagem={triagem}
 			descricao={descricao}
 			enviando={enviando}

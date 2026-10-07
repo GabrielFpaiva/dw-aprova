@@ -11,7 +11,7 @@ import {
 	valores,
 } from '@test/support/financiamento'
 import { sql } from 'drizzle-orm'
-import { ProcessoCaixa, RetornoCaixa, Simulacao } from '../entities'
+import { chaveDoFormulario, ProcessoCaixa, RetornoCaixa, Simulacao } from '../entities'
 import { EtapaProcesso as E, ResultadoAnaliseCredito as R, TipoRetorno } from '../enums'
 import { ProcessoCaixaRepository, RetornoCaixaRepository, SimulacaoRepository } from './index'
 
@@ -134,7 +134,9 @@ for (const mode of ['mock', 'integration'] as const)
 			expect((await erroDe(ps.salvar(novo))).message).toContain('PROCESSO_JA_ABERTO')
 			aprovarCredito(p)
 			p.registrarSimulacao()
-			p.registrarAceite()
+			p.registrarAceite(correspondente.usuario.id)
+			p.liberarFormulario(chaveDoFormulario(p.id.value, crypto.randomUUID()), correspondente.usuario.id)
+			p.registrarAssinadoRecebido(correspondente.usuario.id)
 			p.registrarEnvio('protocolo-unico', new Date())
 			p.avancar(E.EM_ANALISE)
 			p.avancar(E.CONFORME)
@@ -144,7 +146,9 @@ for (const mode of ['mock', 'integration'] as const)
 			await ps.salvar(novo)
 			aprovarCredito(novo)
 			novo.registrarSimulacao()
-			novo.registrarAceite()
+			novo.registrarAceite(correspondente.usuario.id)
+			novo.liberarFormulario(chaveDoFormulario(novo.id.value, crypto.randomUUID()), correspondente.usuario.id)
+			novo.registrarAssinadoRecebido(correspondente.usuario.id)
 			novo.registrarEnvio('protocolo-unico', new Date())
 			expect((await erroDe(ps.salvar(novo))).message).toContain('PROTOCOLO_JA_USADO')
 			expect(await ps.listar({}, PAGINA_INTEIRA)).toHaveLength(1)

@@ -128,17 +128,16 @@ describe('Convite', () => {
 		})
 	})
 
-	it('recusa convite de corretor sem CRECI, WhatsApp e CPF', async () => {
-		const { error } = await tryCatchAsync(async () =>
-			Convite.create({
-				nome: 'Fulano',
-				email: 'fulano@dwimoveisjp.com.br',
-				papel: Papel.CORRETOR,
-				criadoPor: ADMIN,
-			}),
-		)
+	/** Alterações de 06/10: o Gerente convida só com nome e e-mail; os dados vêm no aceite. */
+	it('o convite de corretor se cria sem os dados, que o corretor traz ao aceitar', () => {
+		const { convite } = Convite.create({
+			nome: 'Fulano',
+			email: 'fulano@dwimoveisjp.com.br',
+			papel: Papel.CORRETOR,
+			criadoPor: ADMIN,
+		})
 
-		expect((error as BaseError).code).toBe('DADOS_DO_CORRETOR_OBRIGATORIOS')
+		expect(convite.dadosDoCorretor).toBeNull()
 	})
 
 	it('nos outros papéis os dados de corretor não se guardam', () => {

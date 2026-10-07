@@ -41,7 +41,7 @@ export class RegistrarAceiteDaSimulacao extends Handler<typeof Input, typeof Out
 				{ ...ctx, tx },
 				true,
 			)
-			p.registrarAceite()
+			p.registrarAceite(ctx.usuario!.id)
 			await this.processos.salvar(p, tx)
 			await this.auditar(tx, ctx, {
 				entidade: 'processo_caixa',

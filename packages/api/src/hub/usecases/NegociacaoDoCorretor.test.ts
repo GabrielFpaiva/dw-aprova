@@ -247,13 +247,20 @@ describe('hub · B08 negociação do corretor', () => {
 			}
 		})
 
-		it('não depois do aceite, nem sem processo', async () => {
+		it('não depois do envio ao banco, nem sem processo', async () => {
 			const { negociacao: semProcesso } = await negociacaoDele()
 			expect((await ler(semProcesso.id)).acoes).toEqual([])
+			// Task 03, decisão 1 de 29/09: aguardando assinatura, a simulação nova volta o processo.
+			const { negociacao: aceita } = await negociacaoDele()
+			await criarProcesso({
+				negociacaoId: aceita.id,
+				etapa: 'AGUARDANDO_ASSINATURA',
+				abertoPor: CORRESPONDENTE_ID,
+			})
+			expect((await ler(aceita.id)).acoes).toEqual(['CADASTRAR_SIMULACAO'])
 			// Nos documentos recebidos, a simulação espera a análise de crédito (task 65).
 			for (const etapa of [
 				'DOCUMENTOS_RECEBIDOS',
-				'AGUARDANDO_ASSINATURA',
 				'DOCUMENTACAO_ENVIADA',
 				'EM_ANALISE',
 				'INCONFORME',

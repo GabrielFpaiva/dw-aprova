@@ -2,17 +2,19 @@ import {
 	AlarmClock,
 	ClipboardCheck,
 	Landmark,
+	ListChecks,
 	Megaphone,
 	PhoneCall,
 	Send,
 	UserRoundCheck,
-	Users,
 	UsersRound,
 } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import Link from 'next/link'
+import { useState } from 'react'
 import type { EstadoNaFilaDoGerente } from '@/lib/hub/leadsDoGerente'
 import { Abas } from '../Abas'
+import { Botao } from '../Botao'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
@@ -89,7 +91,7 @@ export interface LeadNaFilaDoGerente {
 	 */
 	whatsapp?: string | null
 	/** A triagem gravada (task 62), com o rótulo e o tom; nula enquanto ninguém triou. */
-	triagem?: { rotulo: string; tom: TomSelo; descricao: string | null } | null
+	triagem?: { rotulo: string; tom: TomSelo; descricao: string | null; encerrada?: boolean } | null
 	/** O correspondente com quem a triagem está; nulo quando está com o Gerente. */
 	delegadaA?: string | null
 }
@@ -157,6 +159,26 @@ export interface LeadsParaRecuperarProps {
 	triagem?: AcoesDaTriagem
 	/** Task 72: filtrar pela triagem e pela atribuição. */
 	filtros?: FiltrosDaFila
+	/** Recebem os leads marcados que aceitam a ação; sem os dois, a tabela não tem seleção. */
+	aoDelegarEmLote?: (ids: string[]) => void
+	aoEnviarEmLote?: (ids: string[]) => void
+}
+
+/**
+ * Quem vai em cada lote: só o marcado que ainda está na lista (o que saiu do recorte não vai), e só o que a
+ * linha também deixaria — "Delegar" sem triagem nem delegação viva, com a triagem ligada, e "Enviar" com a
+ * ação na linha.
+ */
+export function leadsDoLote(
+	leads: readonly LeadNaFilaDoGerente[],
+	marcados: ReadonlySet<string>,
+	comTriagem: boolean,
+): { paraDelegar: LeadNaFilaDoGerente[]; paraEnviar: LeadNaFilaDoGerente[] } {
+	const naLista = leads.filter(lead => marcados.has(lead.id))
+	return {
+		paraDelegar: comTriagem ? naLista.filter(lead => !lead.triagem && !lead.delegadaA) : [],
+		paraEnviar: naLista.filter(lead => lead.acaoDeEnvio),
+	}
 }
 
 /**
@@ -169,6 +191,32 @@ export interface LeadsParaRecuperarProps {
 export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 	const { contagem } = props
 	const comAcoes = props.leads.some(lead => lead.acaoDeEnvio || lead.acaoDeVinculo)
+	const comLote = !!(props.aoDelegarEmLote || props.aoEnviarEmLote)
+	const [selecionando, setSelecionando] = useState(false)
+	const [marcados, setMarcados] = useState<ReadonlySet<string>>(new Set())
+	const { paraDelegar, paraEnviar } = leadsDoLote(props.leads, marcados, !!props.triagem)
+	const comCaixa = comLote && selecionando
+
+	function marcar(id: string) {
+		setMarcados(atual => {
+			const novo = new Set(atual)
+			if (novo.has(id)) novo.delete(id)
+			else novo.add(id)
+			return novo
+		})
+	}
+
+	function sairDaSelecao() {
+		setSelecionando(false)
+		setMarcados(new Set())
+	}
+
+	/** O lote vai para o diálogo da tela conectada; a seleção acaba aqui. */
+	function emLote(acao: ((ids: string[]) => void) | undefined, leads: LeadNaFilaDoGerente[]) {
+		if (!acao || leads.length === 0) return
+		acao(leads.map(lead => lead.id))
+		sairDaSelecao()
+	}
 	return (
 		<TelaHub navbar={{ ...NAVBAR_DO_GERENTE, ativa: 'leads', iniciais: props.iniciais }}>
 			<Cabecalho
@@ -210,11 +258,8 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 								aoEscolher={props.filtros.aoFiltrarCredito}
 							/>
 						) : null}
-						<SeletorDeCorretor {...props} />
 					</div>
-				) : (
-					<SeletorDeCorretor {...props} />
-				)}
+				) : null}
 			</Cabecalho>
 			<div className="dwhub-indicadores">
 				<Indicador
@@ -248,6 +293,43 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 					})),
 				]}
 			>
+				{comLote ? (
+					<div className="dwhub-filtros" data-slot="acoes-em-lote">
+						{selecionando ? (
+							<>
+								{props.aoDelegarEmLote && props.triagem ? (
+									<Botao
+										variante="secundario"
+										icone={UserRoundCheck}
+										desabilitado={paraDelegar.length === 0}
+										dica={paraDelegar.length === 0 ? 'Marque leads ainda não delegados' : undefined}
+										aoClicar={() => emLote(props.aoDelegarEmLote, paraDelegar)}
+									>
+										{`Delegar (${paraDelegar.length})`}
+									</Botao>
+								) : null}
+								{props.aoEnviarEmLote ? (
+									<Botao
+										variante="primario"
+										icone={Send}
+										desabilitado={paraEnviar.length === 0}
+										dica={paraEnviar.length === 0 ? 'Marque leads que podem ser enviados' : undefined}
+										aoClicar={() => emLote(props.aoEnviarEmLote, paraEnviar)}
+									>
+										{`Enviar para corretor (${paraEnviar.length})`}
+									</Botao>
+								) : null}
+								<Botao variante="secundario" aoClicar={sairDaSelecao}>
+									Cancelar
+								</Botao>
+							</>
+						) : (
+							<Botao variante="secundario" icone={ListChecks} aoClicar={() => setSelecionando(true)}>
+								Selecionar
+							</Botao>
+						)}
+					</div>
+				) : null}
 				<Busca
 					placeholder="Buscar por nome ou CPF"
 					largura={300}
@@ -262,20 +344,35 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 				acao={{ rotulo: 'Follow-up mensal', href: '/dwhub/follow-ups' }}
 			>
 				<Tabela
+					// alterações de 01/10: mais compacta que o 13 do pen
+					respiro={10}
 					vazio={props.vazio}
 					colunas={[
-						{ rotulo: 'LEAD', destaque: true },
-						{ rotulo: 'CPF', largura: 150 },
-						{ rotulo: 'TRIAGEM', largura: 230 },
-						{ rotulo: 'CORRETOR', largura: 150 },
+						...(comCaixa ? [{ rotulo: '', largura: 40 }] : []),
+						// o nome com largura fixa e a triagem com a sobra: a triagem fica junto do nome (task 79)
+						{ rotulo: 'LEAD', destaque: true, largura: 320 },
+						{ rotulo: 'TRIAGEM' },
+						{ rotulo: 'CORRETOR', largura: 190 },
 						{ rotulo: 'ESPERA', largura: 90, alinhar: 'right' },
 						{ rotulo: 'STATUS', largura: 170 },
-						...(comAcoes ? [{ rotulo: 'AÇÕES', largura: 130 }] : []),
+						...(comAcoes ? [{ rotulo: 'AÇÕES', largura: 180 }] : []),
 					]}
 					linhas={props.leads.map(lead => ({
 						id: lead.id,
 						href: lead.href ?? undefined,
 						celulas: [
+							...(comCaixa
+								? [
+										<input
+											key="marcar"
+											type="checkbox"
+											data-slot="marcar-lead"
+											aria-label={`Marcar ${lead.nome}`}
+											checked={marcados.has(lead.id)}
+											onChange={() => marcar(lead.id)}
+										/>,
+									]
+								: []),
 							// a origem só aparece quando existe: sem ela, a linha fica como no pen
 							lead.origem ? (
 								<span key="nome" className="dwhub-lead-com-origem">
@@ -287,7 +384,6 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 							) : (
 								<NomeDoLead key="nome" lead={lead} />
 							),
-							lead.cpf,
 							<CelulaDaTriagem key="triagem" lead={lead} acoes={props.triagem} />,
 							lead.envioSelo || lead.envio ? (
 								<span key="corretor" className="dwhub-celula-em-duas-linhas">
@@ -322,9 +418,13 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 							),
 							...(comAcoes
 								? [
-										<span key="acoes" className="dwhub-tabela-acoes">
+										<span key="acoes" className="dwhub-tabela-acoes" data-empilhadas>
 											{lead.acaoDeEnvio ? (
+												// task 80: o Enviar é a ação principal da linha, o único botão cheio
 												<LinkDeAcao
+													forma="botao"
+													destaque
+													icone={Send}
 													carregando={props.enviando === lead.id}
 													aoClicar={() => props.aoEnviar?.(lead.id)}
 												>
@@ -333,6 +433,7 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 											) : null}
 											{lead.acaoDeVinculo ? (
 												<LinkDeAcao
+													forma="botao"
 													carregando={props.vinculando === lead.id}
 													aoClicar={() => props.aoVincular?.(lead.id)}
 												>
@@ -349,17 +450,6 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 			<AnimatePresence>{props.envio ? <DialogoDeEnvio {...props.envio} /> : null}</AnimatePresence>
 			<AnimatePresence>{props.vinculo ? <DialogoDeVinculo {...props.vinculo} /> : null}</AnimatePresence>
 		</TelaHub>
-	)
-}
-
-function SeletorDeCorretor(props: LeadsParaRecuperarProps) {
-	return (
-		<Seletor
-			icone={Users}
-			rotulo={props.corretorEscolhido}
-			opcoes={props.corretores}
-			aoEscolher={props.aoFiltrarCorretor}
-		/>
 	)
 }
 
@@ -384,29 +474,43 @@ function NomeDoLead({ lead }: { lead: LeadNaFilaDoGerente }) {
 
 /**
  * A triagem da linha (task 62): o selo do resultado (a descrição no `title`), com quem ela está, e as
- * ações. "Retomar" só com a delegação viva; "Delegar" sem ela — e troca de correspondente pelo "Triar"
- * de quem recebeu, ou retomando antes.
+ * ações. "Retomar" só com a delegação viva; "Delegar" só antes da triagem (task 81) — e troca de
+ * correspondente pelo "Triar" de quem recebeu, ou retomando antes.
  */
 function CelulaDaTriagem({ lead, acoes }: { lead: LeadNaFilaDoGerente; acoes?: AcoesDaTriagem }) {
 	return (
-		<span className="dwhub-triagem" data-slot="triagem-do-lead">
+		// em linha (alterações de 01/10): o selo e as ações lado a lado, sem aumentar a altura da linha
+		<span className="dwhub-triagem" data-slot="triagem-do-lead" data-em-linha>
 			{lead.triagem ? (
 				<span title={lead.triagem.descricao ?? undefined}>
 					<Selo tom={lead.triagem.tom}>{lead.triagem.rotulo}</Selo>
 				</span>
 			) : (
-				<span className="dwhub-triagem-vazia">Não triado</span>
+				// task 79: o que falta triar se destaca, em vez do texto apagado
+				<span data-slot="sem-triagem">
+					<Selo tom="info">Não triado</Selo>
+				</span>
 			)}
 			{lead.delegadaA ? <span className="dwhub-triagem-vazia">com {lead.delegadaA}</span> : null}
 			{acoes ? (
-				<span className="dwhub-tabela-acoes">
-					<LinkDeAcao aoClicar={() => acoes.aoTriar(lead.id)}>Triar</LinkDeAcao>
+				<span className="dwhub-tabela-acoes" data-compactas>
+					{lead.triagem?.encerrada ? null : (
+						<LinkDeAcao forma="botao" aoClicar={() => acoes.aoTriar(lead.id)}>
+							Triar
+						</LinkDeAcao>
+					)}
 					{lead.delegadaA ? (
-						<LinkDeAcao carregando={acoes.retomando === lead.id} aoClicar={() => acoes.aoRetomar(lead.id)}>
+						<LinkDeAcao
+							forma="botao"
+							carregando={acoes.retomando === lead.id}
+							aoClicar={() => acoes.aoRetomar(lead.id)}
+						>
 							Retomar
 						</LinkDeAcao>
-					) : (
-						<LinkDeAcao aoClicar={() => acoes.aoDelegar(lead.id)}>Delegar</LinkDeAcao>
+					) : lead.triagem ? null : (
+						<LinkDeAcao forma="botao" aoClicar={() => acoes.aoDelegar(lead.id)}>
+							Delegar
+						</LinkDeAcao>
 					)}
 				</span>
 			) : null}

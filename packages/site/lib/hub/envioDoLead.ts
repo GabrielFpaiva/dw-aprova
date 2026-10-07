@@ -107,7 +107,8 @@ export function envioComLinhaAtual<A extends { leadId: string; linha: { id: stri
 }
 
 /** Sem responsável, o lead é enviado; com, é redistribuído (decisão 4: muda o responsável). */
-export const rotuloDoEnvio = (responsavelId: string | null) => (responsavelId ? 'Redistribuir' : 'Enviar')
+export const rotuloDoEnvio = (responsavelId: string | null) =>
+	responsavelId ? 'Redistribuir' : 'Enviar ao corretor'
 
 export interface CorretorParaEnviar {
 	id: string
