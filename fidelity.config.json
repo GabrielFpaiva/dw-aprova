@@ -369,7 +369,7 @@
 				"label": "L01.2 · Hero 1440"
 			},
 			{
-				"node": "QQp3M",
+				"node": "xDGPq",
 				"label": "L01.3 · Por que a DW 1440"
 			},
 			{
@@ -381,7 +381,7 @@
 				"label": "L01.5 · Passos 1440"
 			},
 			{
-				"node": "BZ4zD",
+				"node": "F7bTn",
 				"label": "L01.6 · Quem atende 1440"
 			},
 			{
@@ -401,7 +401,7 @@
 				"label": "L02.2 · Hero 390"
 			},
 			{
-				"node": "c0FL4o",
+				"node": "CEAQA",
 				"label": "L02.3 · Por que a DW 390"
 			},
 			{
@@ -413,7 +413,7 @@
 				"label": "L02.5 · Passos 390"
 			},
 			{
-				"node": "uIs42",
+				"node": "b30oAu",
 				"label": "L02.6 · Quem atende 390"
 			},
 			{
@@ -427,6 +427,94 @@
 			{
 				"node": "xFqwx",
 				"label": "L02.9 · Fecho 390"
+			},
+			{
+				"node": "hhLGR",
+				"label": "L03.2 · Como funciona, abertura 1440"
+			},
+			{
+				"node": "GPEIe",
+				"label": "L03.3 · O que a DW faz 1440"
+			},
+			{
+				"node": "X47CrL",
+				"label": "L03.4 · Perto de você 1440"
+			},
+			{
+				"node": "CwEw3",
+				"label": "L03.5 · Os três passos 1440"
+			},
+			{
+				"node": "sZam0",
+				"label": "L03.6 · Fecho 1440"
+			},
+			{
+				"node": "K5KH8",
+				"label": "L03.2 · Como funciona, abertura 390"
+			},
+			{
+				"node": "kisVt",
+				"label": "L03.3 · O que a DW faz 390"
+			},
+			{
+				"node": "E0qQQr",
+				"label": "L03.4 · Perto de você 390"
+			},
+			{
+				"node": "aqBlg",
+				"label": "L03.5 · Os três passos 390"
+			},
+			{
+				"node": "u5s5V8",
+				"label": "L03.6 · Fecho 390"
+			},
+			{
+				"node": "PYbga",
+				"label": "L04.2 · Colaboradores, abertura 1440"
+			},
+			{
+				"node": "NsZ93",
+				"label": "L04.3 · Trilha 1440"
+			},
+			{
+				"node": "fl21O",
+				"label": "L04.4 · Perfis 1440"
+			},
+			{
+				"node": "e6ljU",
+				"label": "L04.2 · Colaboradores, abertura 390"
+			},
+			{
+				"node": "yNMjh",
+				"label": "L04.3 · Trilha 390"
+			},
+			{
+				"node": "OGScq",
+				"label": "L04.4 · Perfis 390"
+			},
+			{
+				"node": "WX27E",
+				"label": "L05.2 · Dúvidas, abertura 1440"
+			},
+			{
+				"node": "C1S9z",
+				"label": "L05.3 · Perguntas 1440"
+			},
+			{
+				"node": "p3dp9",
+				"label": "L05.4 · Fecho 1440"
+			},
+			{
+				"node": "mu8NR",
+				"label": "L05.2 · Dúvidas, abertura 390"
+			},
+			{
+				"node": "zYg6j",
+				"label": "L05.3 · Perguntas 390"
+			},
+			{
+				"node": "PB5kr",
+				"label": "L05.4 · Fecho 390"
 			}
 		]
 	}

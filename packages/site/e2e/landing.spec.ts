@@ -476,18 +476,6 @@ test.describe('as fotos e a rolagem das rotas internas', () => {
 			.toEqual(outras)
 	})
 
-	test('o botão de descer rola até a seção, e não pula para ela', async ({ page }) => {
-		await page.goto('/colaboradores')
-		await page.waitForLoadState('networkidle')
-		const quadros = rolagemPorQuadro(page, 1200)
-		await page.locator('.story-scroll-hint').click({ force: true })
-		const ys = await quadros
-		const alvo = ys.at(-1) ?? 0
-		expect(alvo).toBeGreaterThan(300)
-		// passou por posições intermediárias: é rolagem, não salto
-		expect(new Set(ys.filter(y => y > 0 && y < alvo)).size).toBeGreaterThan(3)
-	})
-
 	test('trocar de rota pela barra ainda volta ao topo na hora, sem rolar', async ({ page }) => {
 		await page.goto('/duvidas')
 		await page.goto('/colaboradores')
@@ -501,19 +489,140 @@ test.describe('as fotos e a rolagem das rotas internas', () => {
 		const ys = await rolagemPorQuadro(page, 300)
 		expect(ys.every(y => y === 0)).toBe(true)
 	})
+})
 
-	test.describe('com movimento reduzido', () => {
-		test.use({ contextOptions: { reducedMotion: 'reduce' } })
+/**
+ * A barra fica sem fundo enquanto a imagem do topo está na tela e ganha o branco translúcido
+ * depois (pen "Barra · rolada"). Quem decide é o sentinela do fim da capa, não um ouvinte de rolagem.
+ */
+test.describe('a barra sobre a imagem do topo', () => {
+	for (const rota of ['/?motion=0', '/duvidas']) {
+		test(`em ${rota} ela é transparente no topo e ganha fundo depois da capa`, async ({ page }) => {
+			await page.goto(rota)
+			const barra = page.locator('.barra')
+			await expect(barra).not.toHaveAttribute('data-rolada')
+			expect(await barra.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
 
-		test('o botão de descer vai direto, sem animar a rolagem', async ({ page }) => {
-			await page.goto('/colaboradores')
-			await page.waitForLoadState('networkidle')
-			const quadros = rolagemPorQuadro(page, 600)
-			await page.locator('.story-scroll-hint').click({ force: true })
-			const ys = await quadros
-			const alvo = ys.at(-1) ?? 0
-			expect(alvo).toBeGreaterThan(300)
-			expect(ys.filter(y => y > 0 && y < alvo)).toEqual([])
+			await page.evaluate(() => window.scrollTo({ top: window.innerHeight * 2, behavior: 'instant' }))
+			await expect(barra).toHaveAttribute('data-rolada', '')
+			await expect
+				.poll(() => barra.evaluate(el => getComputedStyle(el).backgroundColor))
+				.toBe('rgba(255, 255, 255, 0.8)')
+
+			await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+			await expect(barra).not.toHaveAttribute('data-rolada')
 		})
+	}
+
+	test('nas internas o logo é o branco no topo e o claro depois de rolar', async ({ page }) => {
+		await page.goto('/como-funciona')
+		const visivel = () =>
+			page.evaluate(() =>
+				[...document.querySelectorAll<HTMLImageElement>('.barra .marca-dw img')]
+					.filter(img => getComputedStyle(img).display !== 'none')
+					.map(img => img.getAttribute('src') ?? ''),
+			)
+		expect((await visivel()).join()).toContain('logo-marca-branco')
+		await page.evaluate(() => window.scrollTo({ top: window.innerHeight * 2, behavior: 'instant' }))
+		await expect(page.locator('.barra')).toHaveAttribute('data-rolada', '')
+		expect((await visivel()).join()).toContain('logo-marca-claro')
 	})
 })
+
+/**
+ * Texto branco sobre foto com véu: o branco cheio tem 4,5:1 e o segundo tom (branco a 70%), que é
+ * texto grande, 3:1. O fundo é lido com o texto transparente, no pixel mais claro atrás de cada
+ * linha (percentil 98 da luminância, o mesmo método da medição no pen), e o segundo tom é
+ * composto sobre esse pixel.
+ */
+const lin = (c: number) => {
+	const v = c / 255
+	return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+}
+const luminancia = ([r, g, b]: number[]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+
+async function contrasteSobreFoto(page: Page, secao: string, alvos: { seletor: string; minimo: number }[]) {
+	await page.locator(secao).evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }))
+	await page.waitForLoadState('networkidle')
+	await page.evaluate(async sel => {
+		const imgs = [...document.querySelectorAll<HTMLImageElement>(`${sel} img`)]
+		await Promise.all(imgs.map(img => img.decode().catch(() => undefined)))
+	}, secao)
+	const medidas = await page.evaluate(
+		lista =>
+			lista.map(({ seletor }) => {
+				const el = document.querySelector(seletor) as HTMLElement
+				const [r, g, b, a = 1] = (getComputedStyle(el).color.match(/[\d.]+/g) ?? []).map(Number)
+				return {
+					cor: [r, g, b, a],
+					caixas: [...el.getClientRects()].map(c => ({ x: c.left, y: c.top, w: c.width, h: c.height })),
+				}
+			}),
+		alvos,
+	)
+	const estilo = await page.addStyleTag({
+		// o risco lima do link é desenho, não fundo: sai junto com o texto
+		content: `${secao} * { color: transparent !important; } ${secao} .lp-mais { background: none !important; }`,
+	})
+	const png = PNG.sync.read(await page.screenshot())
+	await estilo.evaluate(el => (el as Element).remove())
+	alvos.forEach(({ seletor, minimo }, k) => {
+		const { cor, caixas } = medidas[k]
+		for (const c of caixas) {
+			const pixels: number[][] = []
+			for (let y = Math.max(0, Math.round(c.y)); y < Math.min(png.height, c.y + c.h); y++)
+				for (let x = Math.max(0, Math.round(c.x)); x < Math.min(png.width, c.x + c.w); x++) {
+					const i = (y * png.width + x) * 4
+					pixels.push([png.data[i], png.data[i + 1], png.data[i + 2]])
+				}
+			expect(pixels.length, seletor).toBeGreaterThan(0)
+			pixels.sort((p, q) => luminancia(p) - luminancia(q))
+			const fundo = pixels[Math.floor(pixels.length * 0.98)]
+			const alfa = cor[3]
+			const texto = cor.slice(0, 3).map((v, i) => v * alfa + fundo[i] * (1 - alfa))
+			const [m, n] = [luminancia(texto), luminancia(fundo)].sort((p, q) => q - p)
+			const razao = (m + 0.05) / (n + 0.05)
+			expect(razao, `${seletor} ${JSON.stringify({ cor, fundo })}`).toBeGreaterThanOrEqual(minimo)
+		}
+	})
+}
+
+const BRANCO = 4.5
+const SEGUNDO_TOM = 3
+
+for (const viewport of [
+	{ width: 1440, height: 900 },
+	{ width: 390, height: 844 },
+]) {
+	test.describe(`contraste do texto sobre as fotos em ${viewport.width}px`, () => {
+		test.use({ viewport })
+
+		test('home: Por que a DW e Quem atende', async ({ page }) => {
+			await page.goto('/?motion=0')
+			await contrasteSobreFoto(page, '.lp-porque', [
+				{ seletor: '.lp-porque .lp-rotulo', minimo: BRANCO },
+				{ seletor: '.lp-porque .lp-forte', minimo: BRANCO },
+				{ seletor: '.lp-porque .lp-suave', minimo: SEGUNDO_TOM },
+			])
+			await contrasteSobreFoto(page, '.lp-quem', [
+				{ seletor: '.lp-quem .lp-rotulo', minimo: BRANCO },
+				{ seletor: '.lp-quem .lp-forte', minimo: BRANCO },
+				{ seletor: '.lp-quem .lp-suave', minimo: SEGUNDO_TOM },
+				{ seletor: '.lp-quem-frase', minimo: BRANCO },
+				{ seletor: '.lp-quem .lp-mais', minimo: BRANCO },
+			])
+		})
+
+		for (const rota of ['/como-funciona', '/colaboradores', '/duvidas']) {
+			test(`${rota}: a capa`, async ({ page }) => {
+				await page.goto(rota)
+				await contrasteSobreFoto(page, '.lp-capa', [
+					{ seletor: '.lp-capa .lp-rotulo', minimo: BRANCO },
+					{ seletor: '.lp-capa .lp-forte', minimo: BRANCO },
+					{ seletor: '.lp-capa .lp-suave', minimo: SEGUNDO_TOM },
+					{ seletor: '.lp-capa-frase', minimo: BRANCO },
+				])
+			})
+		}
+	})
+}
