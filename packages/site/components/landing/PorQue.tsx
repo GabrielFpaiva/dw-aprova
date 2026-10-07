@@ -11,7 +11,7 @@ export function PorQue() {
 	const { rotulo, texto, foto } = HOME.porQue
 	return (
 		<section className="lp-foto-secao lp-porque" aria-label={rotulo}>
-			<RevelaImagem className="lp-porque-foto" src={foto} alt="" sizes="100vw" />
+			<RevelaImagem className="lp-foto-mv" src={foto} alt="" sizes="100vw" />
 			<div className="lp-foto-conteudo">
 				<div className="lp-foto-linha">
 					<RevelaLinhas texto={rotulo} como="p" className="lp-rotulo" />

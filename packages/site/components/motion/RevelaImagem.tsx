@@ -2,7 +2,7 @@
 
 import { motion, useScroll, useTransform } from 'motion/react'
 import Image from 'next/image'
-import { type ReactNode, useRef } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useMovimento } from '@/lib/useMovimento'
 import { useRevelar } from './useRevelar'
 
@@ -23,6 +23,7 @@ export function RevelaImagem({
 	sizes,
 	className,
 	preload = false,
+	posicao,
 	children,
 }: {
 	src: string
@@ -30,18 +31,35 @@ export function RevelaImagem({
 	sizes: string
 	className?: string
 	preload?: boolean
+	/** `object-position` da foto */
+	posicao?: string
 	children?: ReactNode
 }) {
 	const caixa = useRef<HTMLDivElement>(null)
 	const movimento = useMovimento()
+	// a parallax anda junto com o resto do kit: só com a `js-motion` (fora dela o trilho tem a altura
+	// exata da caixa, e qualquer deslocamento mostraria a borda da foto)
+	const [kitLigado, setKitLigado] = useState(false)
+	// biome-ignore lint/correctness/useExhaustiveDependencies: relê a classe quando o movimento muda, que é quando o provedor a troca
+	useEffect(() => {
+		setKitLigado(document.documentElement.classList.contains('js-motion'))
+	}, [movimento])
 	useRevelar(caixa)
 	const { scrollYProgress } = useScroll({ target: caixa, offset: ['start end', 'end start'] })
 	const y = useTransform(scrollYProgress, [0, 1], ['-8%', '8%'])
 
 	return (
 		<div ref={caixa} className={className ? `mv-imagem ${className}` : 'mv-imagem'} data-mv="imagem">
-			<motion.div className="mv-imagem-trilho" style={{ y: movimento ? y : 0 }}>
-				<Image className="mv-imagem-foto" src={src} alt={alt} fill sizes={sizes} preload={preload} />
+			<motion.div className="mv-imagem-trilho" style={{ y: movimento && kitLigado ? y : 0 }}>
+				<Image
+					className="mv-imagem-foto"
+					src={src}
+					alt={alt}
+					fill
+					sizes={sizes}
+					preload={preload}
+					style={posicao ? { objectPosition: posicao } : undefined}
+				/>
 			</motion.div>
 			{children}
 		</div>

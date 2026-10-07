@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { useRef } from 'react'
 import { Magnetico } from '@/components/motion/Magnetico'
 import { RevelaLinhas } from '@/components/motion/RevelaLinhas'
+import { TexturaDeAbertura } from '@/components/motion/TexturaDeAbertura'
 import { useCapaAoRolar } from '@/components/motion/useCapaAoRolar'
 import { WHATSAPP } from '@/lib/conteudo'
 import { HOME } from '@/lib/home'
@@ -18,7 +19,8 @@ export function visibilidadeDoBotao(opacidade: number): 'visible' | 'hidden' {
 /**
  * Abertura da home: uma foto real de ponta a ponta, sob um véu navy, com o título branco.
  *
- * Na carga (CSS, desde a primeira pintura, só debaixo da `html.js-motion`): a foto abre de um
+ * Na carga (CSS, desde a primeira pintura, só debaixo da `html.js-motion`): a grade da
+ * `TexturaDeAbertura` se desenha do centro sobre o navy, e a foto abre de um
  * retângulo no meio da tela até a tela inteira enquanto sai de um zoom lento; depois o título
  * sobe linha a linha de trás da máscara, e por fim o subtítulo e o botão. Ao rolar
  * (`useCapaAoRolar`): a foto vira um cartão de cantos redondos e anda mais devagar que a página,
@@ -44,6 +46,7 @@ export function Hero({ movimento: forcado }: { movimento?: boolean } = {}) {
 			data-movimento={movimento ? 'sim' : 'nao'}
 			aria-labelledby="hero-titulo"
 		>
+			<TexturaDeAbertura />
 			<motion.div className="lp-hero-palco" style={{ y: movimento ? rolar.palcoY : 0 }}>
 				<motion.div className="lp-hero-moldura" style={{ clipPath: movimento ? rolar.recorte : 'none' }}>
 					<div className="lp-hero-abre mv-abre">

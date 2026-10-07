@@ -13,6 +13,14 @@
 	--mv-ease: cubic-bezier(0.76, 0, 0.24, 1);
 	/* sai rápido e assenta devagar: o texto e os cards chegando */
 	--mv-saida: cubic-bezier(0.16, 1, 0.3, 1);
+	/* a grade do navy: célula, linha de 1px e o ponto em cada cruzamento */
+	--mv-celula: 56px;
+	--mv-grade:
+		linear-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1px) center / var(--mv-celula) var(--mv-celula),
+		linear-gradient(90deg, rgb(255 255 255 / 0.08) 1px, transparent 1px) center / var(--mv-celula)
+		var(--mv-celula),
+		radial-gradient(circle at 0.5px 0.5px, rgb(255 255 255 / 0.22) 1.5px, transparent 2px) center /
+		var(--mv-celula) var(--mv-celula);
 	/* o retângulo do meio da tela de onde as capas abrem */
 	--mv-abre-de: inset(30% 33% 30% 33% round 12px);
 }
@@ -56,11 +64,16 @@ html.js-motion [data-mv="linhas-carga"] .mv-palavra {
 
 /* ---- RevelaImagem: recorte que sobe e a foto saindo do zoom; o trilho anda pelo motion ---- */
 .mv-imagem {
+	position: relative;
 	overflow: clip;
 }
 .mv-imagem-trilho {
 	position: absolute;
-	/* 20% mais alto que a caixa: o deslocamento de ±8% nunca mostra a borda */
+	inset: 0;
+}
+/* com movimento, 20% mais alto que a caixa: o deslocamento de ±8% nunca mostra a borda. Parada, a
+   foto tem o enquadramento exato da caixa (o do pen) */
+html.js-motion .mv-imagem-trilho {
 	inset: -10% 0;
 }
 .mv-imagem-foto {
@@ -132,6 +145,46 @@ html.js-motion .lp-casa > .lp-barra {
 	}
 }
 
+/*
+ * ---- Textura (TexturaDeAbertura.tsx): o navy da abertura não fica liso ----
+ * A grade se desenha do centro para fora (máscara radial que cresce), anda de leve para cima e some
+ * quando a foto cobre a tela (a abertura `mv-abre` acaba em 1,4s). Sem a `js-motion`, não existe.
+ */
+.mv-textura {
+	display: none;
+	position: absolute;
+	inset: -32px;
+	pointer-events: none;
+	background: var(--mv-grade);
+	mask: radial-gradient(closest-side, #000 55%, transparent) center / 0% 0% no-repeat;
+}
+html.js-motion .mv-textura {
+	display: block;
+	animation: mv-textura 1.7s var(--mv-saida) both;
+}
+.lp-capa .mv-textura {
+	z-index: -2;
+}
+@keyframes mv-textura {
+	0% {
+		opacity: 0;
+		mask-size: 40% 40%;
+		translate: 0 16px;
+	}
+	20% {
+		opacity: 1;
+	}
+	65% {
+		opacity: 1;
+		mask-size: 260% 260%;
+	}
+	100% {
+		opacity: 0;
+		mask-size: 320% 320%;
+		translate: 0 -16px;
+	}
+}
+
 /* ---- Magnético: o botão segue o ponteiro (Magnetico.tsx) ---- */
 .mv-magnetico {
 	display: inline-block;
@@ -143,6 +196,9 @@ html.js-motion .lp-casa > .lp-barra {
  */
 .troca-rota[data-entrada] {
 	--mv-pressa: 0.2;
+}
+.troca-rota[data-entrada] .mv-textura {
+	display: none;
 }
 .troca-rota[data-entrada] :is(.mv-abre, .mv-abre-zoom),
 .troca-rota[data-entrada] .lp-casa > .lp-barra {

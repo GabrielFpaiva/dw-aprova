@@ -664,7 +664,7 @@ html[data-trocando-rota] .troca-rota .barra {
 .rota-copia *,
 .rota-copia *::before,
 .rota-copia *::after {
-	/* biome-ignore lint/complexity/noImportantStyles: precisa vencer toda animacao da pagina copiada, inclusive a `.lp-revela` presa a rolagem */
+	/* biome-ignore lint/complexity/noImportantStyles: precisa vencer toda animacao da pagina copiada, inclusive as aberturas de `styles/movimento.css` */
 	animation: none !important;
 	/* biome-ignore lint/complexity/noImportantStyles: idem, para as transicoes */
 	transition: none !important;

@@ -149,15 +149,36 @@ test.describe('home', () => {
 						Number(cs.opacity) < 1
 					)
 				}).length,
-				revela: [...document.querySelectorAll('.lp-revela')].map(el => getComputedStyle(el).animationName),
+				textura: getComputedStyle(document.querySelector('.lp-hero .mv-textura') as HTMLElement).display,
 			}))
 			expect(medida.jsMotion).toBe(false)
 			expect(medida.lenis).toBe(false)
 			expect(medida.alturaHero).toBe(medida.tela)
 			expect(medida.animacoes).toBe(0)
 			expect(medida.deslocados).toBe(0)
-			expect(medida.revela.every(nome => nome === 'none')).toBe(true)
+			expect(medida.textura).toBe('none')
 		})
+
+		for (const rota of ['/como-funciona', '/colaboradores', '/duvidas']) {
+			test(`${rota}: a capa e as seções já estão no lugar, sem textura`, async ({ page }) => {
+				await page.goto(rota)
+				const medida = await page.evaluate(() => ({
+					// só as de CSS: a trilha de /colaboradores tem transições próprias, que o movimento reduzido mantém curtas
+					animacoes: document
+						.querySelector('main')
+						?.getAnimations({ subtree: true })
+						.filter(an => an instanceof CSSAnimation).length,
+					escondidos: [...document.querySelectorAll('[data-mv], [data-mv] *')].filter(el => {
+						const cs = getComputedStyle(el)
+						return cs.translate !== 'none' || cs.scale !== 'none' || Number(cs.opacity) < 1
+					}).length,
+					textura: getComputedStyle(document.querySelector('.lp-capa .mv-textura') as HTMLElement).display,
+				}))
+				expect(medida.animacoes).toBe(0)
+				expect(medida.escondidos).toBe(0)
+				expect(medida.textura).toBe('none')
+			})
+		}
 	})
 
 	// quem revisa com `?motion=0` vê a página parada, como com o movimento reduzido do sistema
@@ -166,11 +187,51 @@ test.describe('home', () => {
 		await expect(page.locator('.lp-hero[data-movimento="nao"]')).toHaveCount(1)
 		const medida = await page.evaluate(() => ({
 			jsMotion: document.documentElement.classList.contains('js-motion'),
-			revela: [...document.querySelectorAll('.lp-revela')].map(el => getComputedStyle(el).animationName),
+			kit: document.querySelectorAll('[data-mv]').length,
+			escondidos: [...document.querySelectorAll('[data-mv], [data-mv] *')].filter(el => {
+				const cs = getComputedStyle(el)
+				return cs.translate !== 'none' || cs.scale !== 'none' || Number(cs.opacity) < 1
+			}).length,
 		}))
 		expect(medida.jsMotion).toBe(false)
-		expect(medida.revela.length).toBeGreaterThan(0)
-		expect(medida.revela.every(nome => nome === 'none')).toBe(true)
+		expect(medida.kit).toBeGreaterThan(10)
+		expect(medida.escondidos).toBe(0)
+	})
+
+	// o navy da abertura tem a grade que se desenha do centro; ela some quando a foto cobre a tela
+	for (const rota of ['/', '/duvidas']) {
+		test(`${rota}: a textura da abertura existe na carga e some depois dela`, async ({ page }) => {
+			// a primeira visita compila a rota no `next dev`; a medida é da segunda, já hidratada a tempo
+			await page.goto(`${rota}?motion=1`)
+			await page.waitForLoadState('networkidle')
+			await page.goto(`${rota}?motion=1`)
+			const textura = page.locator('.mv-textura').first()
+			await expect(textura).toHaveCount(1)
+			expect(await textura.getAttribute('aria-hidden')).toBe('true')
+			expect(await textura.evaluate(el => getComputedStyle(el).animationName)).toBe('mv-textura')
+			// some no fim da abertura (ou, se a página desistiu do movimento, nem aparece)
+			await expect
+				.poll(
+					() =>
+						textura.evaluate(el => {
+							const cs = getComputedStyle(el)
+							return cs.display === 'none' || Number(cs.opacity) === 0
+						}),
+					{ timeout: 6000 },
+				)
+				.toBe(true)
+		})
+	}
+
+	test('o kit entra uma vez só: subir de volta não esconde o que já entrou', async ({ page }) => {
+		await page.goto('/?motion=1')
+		const titulo = page.locator('#depoimentos-titulo')
+		await titulo.scrollIntoViewIfNeeded()
+		await expect(titulo).toHaveAttribute('data-revelado', '')
+		await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+		await page.waitForTimeout(300)
+		await expect(titulo).toHaveAttribute('data-revelado', '')
+		await expect(page.locator('[data-mv="escalona"][data-revelado]').first()).toBeAttached()
 	})
 
 	test('com movimento, a foto abre na carga e vira cartão ao rolar, sem prender a tela', async ({ page }) => {

@@ -24,9 +24,8 @@ const meta: Meta = {
 }
 export default meta
 
-// PROTÓTIPO DE MOVIMENTO (07/10): hero, Por que a DW e Empreendimentos saíram da régua até o pen
-// ser redesenhado depois da aprovação (os nós xwuy2/u3RRn, xDGPq/CEAQA e yiW3S/GLhJl). As
-// stories ficam para ver o estado parado.
+// O hero saiu da régua com a abertura de foto (07/10): os nós xwuy2/u3RRn ainda desenham o céu e
+// o prédio, e voltam quando o pen for redesenhado. A story fica para ver o estado parado.
 export const SecaoHero: StoryObj = {
 	render: () => (
 		<ComBarra tom="escuro">
@@ -37,10 +36,26 @@ export const SecaoHero: StoryObj = {
 
 export const SecaoPorQue: StoryObj = {
 	render: () => <PorQue />,
+	parameters: { fidelity: { pen: 'xDGPq', kind: 'screens' } },
 }
 
+export const SecaoPorQueCelular: StoryObj = {
+	render: () => <PorQue />,
+	parameters: { fidelity: { pen: 'CEAQA', kind: 'screens' } },
+}
+
+// O pen (L01.4/L02.4) só desenha os selos do primeiro card; o dado da régua segue o desenho.
+// Achado contra o pen: os outros dois cards têm selos no conteúdo e ficam sem eles no frame.
+const COMO_NO_PEN = IMOVEIS.map((imovel, i) => (i === 0 ? imovel : { ...imovel, selos: [] }))
+
 export const SecaoEmpreendimentos: StoryObj = {
-	render: () => <Empreendimentos imoveis={IMOVEIS} />,
+	render: () => <Empreendimentos imoveis={COMO_NO_PEN} />,
+	parameters: { fidelity: { pen: 'yiW3S', kind: 'screens' } },
+}
+
+export const SecaoEmpreendimentosCelular: StoryObj = {
+	render: () => <Empreendimentos imoveis={COMO_NO_PEN} />,
+	parameters: { fidelity: { pen: 'GLhJl', kind: 'screens' } },
 }
 
 export const SecaoPassos: StoryObj = {

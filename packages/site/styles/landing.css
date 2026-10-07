@@ -57,23 +57,6 @@
 	outline-color: var(--color-lime);
 }
 
-/* aparece ao entrar na tela; sem suporte ou com movimento reduzido, já está lá */
-@supports (animation-timeline: view()) {
-	@media (prefers-reduced-motion: no-preference) {
-		.lp-revela {
-			animation: lp-surge linear both;
-			animation-timeline: view();
-			animation-range: entry 0% entry 40%;
-		}
-	}
-}
-@keyframes lp-surge {
-	from {
-		opacity: 0;
-		translate: 0 2rem;
-	}
-}
-
 /* Empreendimentos: o card repete as medidas do pen (L01.4), por cima do `.imovel` do globals.css */
 .lp-cabeca {
 	display: flex;
@@ -270,6 +253,8 @@
 	min-height: 600px;
 	background: var(--color-navy-deep);
 	color: #fff;
+	/* a textura da abertura anda um pouco além das bordas; o palco desce por baixo da seção seguinte */
+	overflow-x: clip;
 }
 .lp-hero-palco,
 .lp-hero-moldura,
@@ -422,11 +407,6 @@
 		line-height: 38px;
 	}
 }
-[data-movimento="nao"] .lp-revela,
-.lp:has(> .lp-hero[data-movimento="nao"]) .lp-revela {
-	animation: none;
-}
-
 /* ---- Do CPF à chave (pen L01.5 / L02.5) ---- */
 .lp-passos {
 	display: grid;
@@ -670,7 +650,9 @@
 	display: grid;
 	gap: 80px;
 	padding: var(--spacing-secao-celular) 16px 40px;
-	background: var(--color-navy-deep);
+	/* a grade da abertura, parada e mais fraca: o motivo das capas volta no fecho */
+	background:
+		linear-gradient(rgb(11 27 51 / 0.55), rgb(11 27 51 / 0.55)), var(--mv-grade), var(--color-navy-deep);
 	color: #fff;
 }
 .lp-fecho-chamada {
@@ -1159,7 +1141,9 @@
 /* ---- Fecho navy das internas (L03.6 / L05.4) ---- */
 .lp-fecho-rota {
 	padding: var(--spacing-secao-celular) 16px;
-	background: var(--color-navy-deep);
+	/* a grade da abertura, parada e mais fraca (ver `.lp-fecho`) */
+	background:
+		linear-gradient(rgb(11 27 51 / 0.55), rgb(11 27 51 / 0.55)), var(--mv-grade), var(--color-navy-deep);
 	color: #fff;
 }
 .lp-fecho-rota-chamada {
@@ -1225,12 +1209,13 @@
 	}
 }
 
-/* ---- Protótipo de movimento (07/10): Por que a DW, Empreendimentos e a capa de /como-funciona ---- */
-/* a foto entra pelo recorte (`RevelaImagem`) sobre o navy fundo, já com o véu do `::before` por cima */
-.lp-porque {
+/* ---- Movimento (07/10): o kit de `components/motion` nas seções ---- */
+/* nas seções de foto, a foto entra pelo recorte (`RevelaImagem`) sobre o navy fundo, já com o véu
+   do `::before` por cima */
+.lp-foto-secao:has(> .mv-imagem) {
 	background: var(--color-navy-deep);
 }
-.lp-porque-foto {
+.lp-foto-secao > .lp-foto-mv {
 	position: absolute;
 	inset: 0;
 	z-index: -2;
@@ -1251,7 +1236,7 @@ html.js-motion .lp-grade[data-mv] .imovel-foto-img {
 html.js-motion .lp-grade[data-mv]:not([data-revelado]) .imovel-foto-img {
 	scale: 1.2;
 }
-/* a capa de cinema (CapaCinema.tsx): o véu vai para dentro do recorte, que vira cartão ao rolar */
+/* a capa de cinema (Capa.tsx): o véu vai para dentro do recorte, que vira cartão ao rolar */
 .lp-capa-cinema {
 	background: var(--color-navy-deep);
 }

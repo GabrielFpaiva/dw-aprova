@@ -2,7 +2,7 @@ import { Mapa } from '@/components/colaboradores/Mapa'
 import { Marco } from '@/components/colaboradores/Marco'
 import { Retrato } from '@/components/colaboradores/Retrato'
 import { TracoCasa } from '@/components/colaboradores/TracoCasa'
-import { DoisTons } from '@/components/landing/DoisTons'
+import { RevelaLinhas } from '@/components/motion/RevelaLinhas'
 import { CORRETORES, FOTO_CONJUNTA, MANIFESTO, TRILHA } from '@/lib/corretores'
 import { emDoisTons } from '@/lib/home'
 
@@ -19,9 +19,9 @@ export function Trilha({ movimento }: { movimento?: boolean } = {}) {
 	return (
 		<section className="lp-banda trilha" aria-labelledby="trilha-titulo">
 			<div className="lp-dentro">
-				<div className="lp-cabeca-rota lp-revela">
-					<p className="lp-rotulo">{TRILHA.kicker}</p>
-					<DoisTons texto={TITULO} id="trilha-titulo" />
+				<div className="lp-cabeca-rota">
+					<RevelaLinhas texto={TRILHA.kicker} como="p" className="lp-rotulo" />
+					<RevelaLinhas texto={TITULO} className="lp-titulo" id="trilha-titulo" atraso={0.1} />
 				</div>
 
 				<Mapa movimento={movimento}>

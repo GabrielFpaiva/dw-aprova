@@ -2,7 +2,8 @@
 
 import { type PointerEvent, useCallback } from 'react'
 import { Retrato } from '@/components/colaboradores/Retrato'
-import { DoisTons } from '@/components/landing/DoisTons'
+import { Escalona } from '@/components/motion/Escalona'
+import { RevelaLinhas } from '@/components/motion/RevelaLinhas'
 import { CONVITE_COLABORADORES, CORRETORES, conversaCom } from '@/lib/corretores'
 import { emDoisTons } from '@/lib/home'
 
@@ -35,12 +36,12 @@ export function Perfis() {
 	return (
 		<section className="lp-banda lp-faixa-bege perfis" aria-labelledby="perfis-titulo">
 			<div className="lp-dentro">
-				<div className="lp-cabeca-rota lp-revela">
-					<p className="lp-rotulo">Fale com quem atende</p>
-					<DoisTons texto={TITULO} id="perfis-titulo" />
+				<div className="lp-cabeca-rota">
+					<RevelaLinhas texto="Fale com quem atende" como="p" className="lp-rotulo" />
+					<RevelaLinhas texto={TITULO} className="lp-titulo" id="perfis-titulo" atraso={0.1} />
 				</div>
 
-				<div className="perfis-grade">
+				<Escalona className="perfis-grade">
 					{CORRETORES.map(corretor => (
 						<article className="perfil" key={corretor.slug} onPointerMove={aoMover} onPointerLeave={aoSair}>
 							<Retrato
@@ -62,7 +63,7 @@ export function Perfis() {
 							</a>
 						</article>
 					))}
-				</div>
+				</Escalona>
 			</div>
 		</section>
 	)

@@ -365,6 +365,14 @@
 		],
 		"landing": [
 			{
+				"node": "xDGPq",
+				"label": "L01.3 · Por que a DW 1440"
+			},
+			{
+				"node": "yiW3S",
+				"label": "L01.4 · Empreendimentos 1440"
+			},
+			{
 				"node": "uR3r7",
 				"label": "L01.5 · Passos 1440"
 			},
@@ -383,6 +391,14 @@
 			{
 				"node": "e1YBC",
 				"label": "L01.9 · Fecho 1440"
+			},
+			{
+				"node": "CEAQA",
+				"label": "L02.3 · Por que a DW 390"
+			},
+			{
+				"node": "GLhJl",
+				"label": "L02.4 · Empreendimentos 390"
 			},
 			{
 				"node": "GsJ51",

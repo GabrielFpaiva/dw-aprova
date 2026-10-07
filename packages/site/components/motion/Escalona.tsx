@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useLayoutEffect, useRef } from 'react'
+import { type HTMLAttributes, type ReactNode, useLayoutEffect, useRef } from 'react'
 import { useRevelar } from './useRevelar'
 
 /**
@@ -12,11 +12,12 @@ export function Escalona({
 	como: Tag = 'div',
 	className,
 	children,
+	...resto
 }: {
 	como?: 'div' | 'ul' | 'ol'
 	className?: string
 	children: ReactNode
-}) {
+} & Omit<HTMLAttributes<HTMLElement>, 'className' | 'children'>) {
 	const ref = useRef<HTMLElement>(null)
 	useRevelar(ref)
 	useLayoutEffect(() => {
@@ -27,7 +28,7 @@ export function Escalona({
 		})
 	})
 	return (
-		<Tag ref={ref as never} className={className} data-mv="escalona">
+		<Tag {...resto} ref={ref as never} className={className} data-mv="escalona">
 			{children}
 		</Tag>
 	)
