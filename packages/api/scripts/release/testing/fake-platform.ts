@@ -2,7 +2,7 @@ const OLD_COMMIT = '0'.repeat(40)
 
 export interface FakePlatformOptions {
 	/** Como o deploy novo termina. Por padrão, `live`. */
-	outcome?: 'live' | 'build_failed'
+	outcome?: 'live' | 'build_failed' | 'stuck'
 	/** Quando o deploy novo fica no ar, a API de mentira diz estar neste commit (simula versão errada). */
 	wrongCommit?: string
 	/** Quantas migrations o banco registra: lê do Postgres de verdade. */
@@ -61,6 +61,13 @@ export class FakePlatform {
 			this.deploys.set('dep-new', { status: 'build_in_progress', commit: body.commitId, polls: 0 })
 			return json({ id: 'dep-new', status: 'created' }, 201)
 		}
+		const cancel = url.pathname.match(/^\/v1\/services\/srv-test\/deploys\/([\w-]+)\/cancel$/)
+		if (req.method === 'POST' && cancel?.[1]) {
+			const deploy = this.deploys.get(cancel[1])
+			if (!deploy) return json({ message: 'not found' }, 404)
+			if (deploy.status === 'build_in_progress') deploy.status = 'canceled'
+			return json({ id: cancel[1], status: deploy.status })
+		}
 		if (req.method === 'POST' && url.pathname === `${base}/rollback`) {
 			const body = (await req.json()) as { deployId: string }
 			const target = this.deploys.get(body.deployId)
@@ -78,7 +85,8 @@ export class FakePlatform {
 			if (!deploy) return json({ message: 'not found' }, 404)
 			deploy.polls += 1
 			// O primeiro acompanhamento ainda vê "em andamento"; o segundo já vê o desfecho.
-			if (deploy.polls >= 2 && deploy.status === 'build_in_progress') {
+			const stuck = id === 'dep-new' && this.opts.outcome === 'stuck'
+			if (!stuck && deploy.polls >= 2 && deploy.status === 'build_in_progress') {
 				deploy.status = id === 'dep-new' ? (this.opts.outcome ?? 'live') : 'live'
 				if (deploy.status === 'live') this.live = id
 			}

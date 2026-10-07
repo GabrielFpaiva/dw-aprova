@@ -26,6 +26,8 @@ export interface Render {
 	createDeploy(commit: string): Promise<string>
 	deployStatus(deployId: string): Promise<DeployStatus>
 	rollback(deployId: string): Promise<string>
+	/** Melhor esforço: cancela um deploy que ficou preso, para não terminar depois do rollback. */
+	cancelDeploy(deployId: string): Promise<void>
 }
 
 const BASE_URL = 'https://api.render.com/v1'
@@ -70,6 +72,10 @@ export class RenderClient implements Render {
 	async deployStatus(deployId: string): Promise<DeployStatus> {
 		const deploy = await this.call<{ status: DeployStatus }>(`/deploys/${deployId}`)
 		return deploy.status
+	}
+
+	async cancelDeploy(deployId: string): Promise<void> {
+		await this.call(`/deploys/${deployId}/cancel`, { method: 'POST' })
 	}
 
 	async rollback(deployId: string): Promise<string> {

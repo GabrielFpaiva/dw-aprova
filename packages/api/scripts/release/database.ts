@@ -10,12 +10,15 @@ import type { Database } from './release'
  */
 export class PostgresDatabase implements Database {
 	private pool: Pool
+	private lockTimeoutMs: number
 
 	constructor(
 		connectionString: string,
 		private migrationsFolder: string,
+		options: { lockTimeoutMs?: number } = {},
 	) {
 		this.pool = new Pool({ connectionString, max: 1 })
+		this.lockTimeoutMs = Math.max(1, Math.trunc(options.lockTimeoutMs ?? 10_000))
 	}
 
 	async applied(): Promise<AppliedState> {
@@ -32,7 +35,15 @@ export class PostgresDatabase implements Database {
 	}
 
 	async apply(): Promise<void> {
-		await migrate(drizzle(this.pool), { migrationsFolder: this.migrationsFolder })
+		// `ALTER TABLE` pede lock exclusivo: se uma consulta longa segura a tabela, esperar sem limite enfileira
+		// toda a API atrás da migration. Com `lock_timeout`, a transação aborta limpa e o release para sem fazer deploy.
+		const client = await this.pool.connect()
+		try {
+			await client.query(`set lock_timeout = ${this.lockTimeoutMs}`)
+			await migrate(drizzle(client), { migrationsFolder: this.migrationsFolder })
+		} finally {
+			client.release()
+		}
 	}
 
 	async close(): Promise<void> {

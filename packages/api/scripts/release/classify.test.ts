@@ -102,6 +102,63 @@ describe('classifyMigration: espera o clique', () => {
 	})
 })
 
+describe('classifyMigration: não deixa passar o que se esconde', () => {
+	it.each([
+		// C1: bloco DO escreve o mesmo perigo por dentro
+		['DO com mudança de tipo', 'DO $$ BEGIN ALTER TABLE a ALTER COLUMN b TYPE integer; END $$;', /tipo/],
+		['DO com SET NOT NULL', 'DO $$ BEGIN ALTER TABLE a ALTER COLUMN b SET NOT NULL; END $$;', /obrigatória/],
+		['DO com RENAME', 'DO $$ BEGIN ALTER TABLE a RENAME COLUMN b TO c; END $$;', /renomeia/],
+		['DO com UPDATE sem WHERE', 'DO $$ BEGIN UPDATE a SET b = 1; END $$;', /UPDATE sem WHERE/],
+		['DO com DROP FUNCTION', 'DO $$ BEGIN DROP FUNCTION f(); END $$;', /apaga objeto/],
+		['DO com DROP TRIGGER', 'DO $$ BEGIN DROP TRIGGER t ON a; END $$;', /apaga objeto/],
+		['DO com cron', "DO $$ BEGIN PERFORM cron.schedule('x', '* * * * *', 'select 1'); END $$;", /pg_cron/],
+		[
+			'DO com SQL dinâmico que apaga',
+			"DO $$ BEGIN EXECUTE 'ALTER TABLE a DROP COLUMN b'; END $$;",
+			/apaga objeto/,
+		],
+		[
+			'DO com format() que apaga',
+			"DO $$ BEGIN EXECUTE format('DROP TABLE %I', 'a'); END $$;",
+			/apaga objeto/,
+		],
+		[
+			'DO que redefine função por dentro',
+			"DO $$ BEGIN EXECUTE 'CREATE OR REPLACE FUNCTION f() RETURNS int AS $f$ SELECT 1 $f$ LANGUAGE sql'; END $$;",
+			/redefine/,
+		],
+		// C2: COLUMN é opcional no Postgres
+		['DROP sem a palavra COLUMN', 'ALTER TABLE "a" DROP "b";', /apaga objeto/],
+		['DROP IF EXISTS sem COLUMN', 'ALTER TABLE "a" DROP IF EXISTS "b";', /apaga objeto/],
+		['ALTER sem COLUMN mudando o tipo', 'ALTER TABLE "a" ALTER "b" TYPE integer;', /tipo/],
+		['ALTER sem COLUMN com SET DATA TYPE', 'ALTER TABLE "a" ALTER "b" SET DATA TYPE integer;', /tipo/],
+		// I7: afrouxar segurança
+		['desligar RLS', 'ALTER TABLE "a" DISABLE ROW LEVEL SECURITY;', /segurança/],
+		['alterar policy', 'ALTER POLICY "p" ON "a" USING (true);', /segurança/],
+		['criar policy', 'CREATE POLICY "p" ON "a" TO anon USING (true);', /segurança/],
+		['GRANT para anon', 'GRANT ALL ON TABLE "a" TO anon;', /segurança/],
+		['GRANT para authenticated', 'GRANT SELECT ON TABLE "a" TO authenticated;', /segurança/],
+		['mover de schema', 'ALTER TABLE "a" SET SCHEMA "outro";', /schema/],
+		['redefinir view', 'CREATE OR REPLACE VIEW "v" AS SELECT 1;', /redefine/],
+		[
+			'redefinir trigger',
+			'CREATE OR REPLACE TRIGGER "t" BEFORE INSERT ON "a" EXECUTE FUNCTION f();',
+			/redefine/,
+		],
+	])('%s', (_nome, sql, motivo) => hold(sql, motivo))
+
+	it('o que afrouxa sem esconder nada continua passando', () => {
+		auto('ALTER TABLE "a" DROP CONSTRAINT IF EXISTS "c";')
+		auto('ALTER TABLE "a" ALTER COLUMN "b" DROP NOT NULL;')
+		auto('ALTER TABLE "a" ENABLE ROW LEVEL SECURITY;')
+		auto('DROP INDEX IF EXISTS "ix";')
+		auto('GRANT SELECT ON TABLE "a" TO service_role;')
+		auto(
+			'DO $$ BEGIN ALTER TABLE a DROP CONSTRAINT IF EXISTS c; ALTER TABLE a ADD CONSTRAINT c CHECK (b > 0); END $$;',
+		)
+	})
+})
+
 describe('histórico: o veredito das migrations até a 0063 está travado', () => {
 	const PASTA = join(import.meta.dir, '../../src/shared/db/drizzle/migrations')
 	const ULTIMA_TRAVADA = 63

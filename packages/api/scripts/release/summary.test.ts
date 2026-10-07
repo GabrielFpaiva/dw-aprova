@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import type { ReleaseResult } from './release'
-import { exitCode, summarize } from './summary'
+import { exitCode, summarize, summarizeError } from './summary'
 
 const COMMIT = 'abcdef1234567890abcdef1234567890abcdef12'
 const pendente = { tag: '0064_nova', verdict: 'hold' as const, reasons: ['apaga objeto: DROP TABLE "a"'] }
@@ -51,17 +51,33 @@ describe('summarize', () => {
 	})
 })
 
+describe('summarize: casos novos', () => {
+	it('release de commit velho é pulado, e o texto diz por quê', () => {
+		const texto = summarize({ status: 'stale', reason: 'a ponta da main é outra' }, COMMIT)
+		expect(texto).toContain('pulado')
+		expect(texto).toContain('mais novo')
+		expect(texto).toContain('Nada foi aplicado')
+	})
+
+	it('erro inesperado vira resumo, sem esconder a mensagem', () => {
+		const texto = summarizeError('render 503 em GET /deploys')
+		expect(texto).toContain('Release falhou')
+		expect(texto).toContain('render 503 em GET /deploys')
+	})
+})
+
 describe('exitCode', () => {
 	it('0 para ok e dry-run, 1 para todo o resto', () => {
 		const resultados: ReleaseResult[] = [
 			{ status: 'ok', migrated: [], deployId: 'd' },
 			{ status: 'dry-run', pending: [] },
+			{ status: 'stale', reason: 'r' },
 			{ status: 'held', pending: [], approveWith: 'x' },
 			{ status: 'drift', reason: 'r' },
 			{ status: 'deploy-failed', deployStatus: 'build_failed' },
 			{ status: 'rolled-back', reason: 'r' },
 			{ status: 'rollback-failed', reason: 'r' },
 		]
-		expect(resultados.map(exitCode)).toEqual([0, 0, 1, 1, 1, 1, 1])
+		expect(resultados.map(exitCode)).toEqual([0, 0, 0, 1, 1, 1, 1, 1])
 	})
 })

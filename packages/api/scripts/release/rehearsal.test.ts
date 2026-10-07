@@ -54,7 +54,8 @@ describe('ensaio do release', () => {
 	async function ensaiar(
 		terceira: { tag: string; sql: string },
 		opcoes: {
-			outcome?: 'live' | 'build_failed'
+			outcome?: 'live' | 'build_failed' | 'stuck'
+			deployTimeoutMs?: number
 			wrongCommit?: string
 			approveHold?: string
 			dryRun?: boolean
@@ -79,6 +80,7 @@ describe('ensaio do release', () => {
 				render: new RenderClient({ apiKey: 'k', serviceId: 'srv-test', baseUrl: `${url}/v1` }),
 				api: new HttpApiProbe(url),
 				files: new MigrationFiles(completa),
+				isLatest: async () => true,
 				log: () => {},
 				now: () => Date.now(),
 				sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
@@ -88,7 +90,7 @@ describe('ensaio do release', () => {
 				dryRun: opcoes.dryRun ?? false,
 				approveHold: opcoes.approveHold,
 				pollMs: 10,
-				deployTimeoutMs: 5_000,
+				deployTimeoutMs: opcoes.deployTimeoutMs ?? 5_000,
 				verifyAttempts: 3,
 			},
 		)
@@ -136,6 +138,17 @@ describe('ensaio do release', () => {
 		const resultado = await ensaiar(SEGURA, { outcome: 'build_failed' })
 		expect(resultado).toEqual({ status: 'deploy-failed', deployStatus: 'build_failed' })
 		expect(plataforma?.requests.some(r => r.includes('/rollback'))).toBe(false)
+		expect(plataforma?.liveCommit()).not.toBe(COMMIT_NOVO)
+	})
+
+	it('deploy que fica preso: cancela o deploy e volta ao commit anterior', async () => {
+		const resultado = await ensaiar(SEGURA, { outcome: 'stuck', deployTimeoutMs: 300 })
+		expect(resultado).toMatchObject({ status: 'rolled-back' })
+		const pedidos = plataforma?.requests ?? []
+		const cancelou = pedidos.findIndex(r => r.startsWith('POST') && r.endsWith('/deploys/dep-new/cancel'))
+		const voltou = pedidos.findIndex(r => r.startsWith('POST') && r.endsWith('/rollback'))
+		expect(cancelou).toBeGreaterThanOrEqual(0)
+		expect(cancelou).toBeLessThan(voltou)
 		expect(plataforma?.liveCommit()).not.toBe(COMMIT_NOVO)
 	})
 

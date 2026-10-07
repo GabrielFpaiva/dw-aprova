@@ -16,7 +16,8 @@ function table(pending: PendingReport[]): string {
 }
 
 export function exitCode(result: ReleaseResult): 0 | 1 {
-	return result.status === 'ok' || result.status === 'dry-run' ? 0 : 1
+	// `stale` é um release pulado de propósito, não uma falha.
+	return result.status === 'ok' || result.status === 'dry-run' || result.status === 'stale' ? 0 : 1
 }
 
 export function summarize(result: ReleaseResult, commit: string): string {
@@ -32,6 +33,14 @@ export function summarize(result: ReleaseResult, commit: string): string {
 			].join('\n')
 		case 'dry-run':
 			return ['## Ensaio (dry-run): nada foi aplicado', '', table(result.pending)].join('\n')
+		case 'stale':
+			return [
+				'## Release pulado: já existe um commit mais novo na main',
+				'',
+				result.reason,
+				'',
+				'Nada foi aplicado e a API não foi atualizada. O release do commit mais novo cuida de tudo.',
+			].join('\n')
 		case 'held':
 			return [
 				'## Release parado: há migration que espera o seu ok',
@@ -70,4 +79,15 @@ export function summarize(result: ReleaseResult, commit: string): string {
 				'Confira o serviço no painel do Render agora.',
 			].join('\n')
 	}
+}
+
+/** Para o caminho em que o release estoura antes de produzir um resultado: o resumo do GitHub nunca fica vazio. */
+export function summarizeError(message: string): string {
+	return [
+		'## Release falhou antes de terminar',
+		'',
+		message,
+		'',
+		'Confira o log do job. Se a mensagem fala em migration, olhe `drizzle.__drizzle_migrations` e o painel do Render antes de rodar de novo.',
+	].join('\n')
 }

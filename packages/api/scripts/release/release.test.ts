@@ -27,12 +27,15 @@ type Versao = { commit: string | null; migrations: number }
 interface Cenario {
 	applied: AppliedState
 	sql: Record<string, string>
-	statuses: DeployStatus[]
+	statuses: Array<DeployStatus | Error>
 	versions: Array<Versao | Error>
 	healthy: boolean
 	previous: string | null
 	rollbackStatuses: DeployStatus[]
 	countDepoisDeAplicar: number
+	latest: boolean
+	createDeployError: Error | null
+	cancelError: Error | null
 }
 
 function montar(sobrescrever: Partial<Cenario> = {}) {
@@ -45,6 +48,9 @@ function montar(sobrescrever: Partial<Cenario> = {}) {
 		previous: 'dep-old',
 		rollbackStatuses: ['live'],
 		countDepoisDeAplicar: 3,
+		latest: true,
+		createDeployError: null,
+		cancelError: null,
 		...sobrescrever,
 	}
 	const events: string[] = []
@@ -65,12 +71,19 @@ function montar(sobrescrever: Partial<Cenario> = {}) {
 		liveDeployId: async () => o.previous,
 		createDeploy: async commit => {
 			events.push(`createDeploy:${commit.slice(0, 7)}`)
+			if (o.createDeployError) throw o.createDeployError
 			return 'dep-new'
 		},
 		deployStatus: async id => {
 			events.push(`status:${id}`)
 			const lista = id === 'dep-new' ? statuses : rollbackStatuses
-			return (lista.length > 1 ? lista.shift() : lista[0]) as DeployStatus
+			const atual = (lista.length > 1 ? lista.shift() : lista[0]) as DeployStatus | Error
+			if (atual instanceof Error) throw atual
+			return atual
+		},
+		cancelDeploy: async id => {
+			events.push(`cancel:${id}`)
+			if (o.cancelError) throw o.cancelError
 		},
 		rollback: async id => {
 			events.push(`rollback:${id}`)
@@ -91,6 +104,7 @@ function montar(sobrescrever: Partial<Cenario> = {}) {
 		render,
 		api,
 		files,
+		isLatest: async () => o.latest,
 		log: () => {},
 		now: () => clock,
 		sleep: async ms => {
@@ -165,6 +179,19 @@ describe('release: trava de migration', () => {
 	})
 })
 
+describe('release: commit que já não é o mais novo', () => {
+	it('release de commit velho é pulado: nada aplicado, nenhum deploy (um merge mais novo já está na fila)', async () => {
+		const { deps, events } = montar({ latest: false, applied: { count: 2, lastCreatedAt: 200 } })
+		expect(await release(deps, opcoes)).toMatchObject({ status: 'stale' })
+		expect(events).toEqual([])
+	})
+
+	it('o ensaio (dry-run) não se importa: só lê', async () => {
+		const { deps } = montar({ latest: false })
+		expect((await release(deps, { ...opcoes, dryRun: true })).status).toBe('dry-run')
+	})
+})
+
 describe('release: dry-run', () => {
 	it('só mostra o plano, mesmo com migration retida, sem aplicar nem fazer deploy', async () => {
 		const { deps, events } = montar({ applied: { count: 2, lastCreatedAt: 200 }, sql: PERIGOSA })
@@ -176,6 +203,32 @@ describe('release: dry-run', () => {
 	it('também denuncia divergência', async () => {
 		const { deps } = montar({ applied: { count: 0, lastCreatedAt: null } })
 		expect(await release(deps, { ...opcoes, dryRun: true })).toMatchObject({ status: 'drift' })
+	})
+})
+
+describe('release: Render instável', () => {
+	it('erro passageiro ao acompanhar o deploy não aborta o release', async () => {
+		const { deps, events } = montar({ statuses: [new Error('render 503'), 'live'] })
+		expect((await release(deps, opcoes)).status).toBe('ok')
+		expect(events.some(e => e.startsWith('rollback'))).toBe(false)
+	})
+
+	it('Render fora o tempo todo vira tempo esgotado e rollback, sem estourar', async () => {
+		const { deps, events } = montar({ statuses: [new Error('render 503')] })
+		const resultado = await release(deps, opcoes)
+		expect(resultado.status === 'rolled-back' && resultado.reason).toContain('tempo')
+		expect(events).toContain('rollback:dep-old')
+	})
+
+	it('falha ao pedir o deploy, depois da migration aplicada, é reportada em vez de estourar', async () => {
+		const { deps, events } = montar({
+			applied: { count: 2, lastCreatedAt: 200 },
+			createDeployError: new Error('render 429'),
+		})
+		const resultado = await release(deps, opcoes)
+		expect(resultado).toMatchObject({ status: 'deploy-failed' })
+		expect(resultado.status === 'deploy-failed' && resultado.deployStatus).toContain('render 429')
+		expect(events).toContain('apply')
 	})
 })
 
@@ -216,6 +269,25 @@ describe('release: deploy e volta atrás', () => {
 		const resultado = await release(deps, opcoes)
 		expect(resultado.status === 'rolled-back' && resultado.reason).toContain('tempo')
 		expect(events).toContain('rollback:dep-old')
+	})
+
+	it('tempo esgotado: cancela o deploy que ficou preso ANTES de pedir o rollback', async () => {
+		const { deps, events } = montar({ statuses: ['build_in_progress'] })
+		await release(deps, opcoes)
+		expect(events.indexOf('cancel:dep-new')).toBeGreaterThanOrEqual(0)
+		expect(events.indexOf('cancel:dep-new')).toBeLessThan(events.indexOf('rollback:dep-old'))
+	})
+
+	it('se o cancelamento falhar, o rollback segue assim mesmo', async () => {
+		const { deps, events } = montar({ statuses: ['build_in_progress'], cancelError: new Error('render 409') })
+		expect((await release(deps, opcoes)).status).toBe('rolled-back')
+		expect(events).toContain('rollback:dep-old')
+	})
+
+	it('versão errada com o deploy já no ar: volta atrás sem cancelar nada', async () => {
+		const { deps, events } = montar({ versions: [{ commit: OUTRO_COMMIT, migrations: 3 }] })
+		await release(deps, opcoes)
+		expect(events.some(e => e.startsWith('cancel'))).toBe(false)
 	})
 
 	it('status desconhecido do Render conta como em andamento até esgotar o tempo', async () => {

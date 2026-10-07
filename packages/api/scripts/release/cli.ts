@@ -4,9 +4,10 @@ import { HttpApiProbe } from './api'
 import { parseConfig } from './config'
 import { PostgresDatabase } from './database'
 import { MigrationFiles } from './files'
+import { githubMainTip } from './github'
 import { release } from './release'
 import { RenderClient } from './render'
-import { exitCode, summarize } from './summary'
+import { exitCode, summarize, summarizeError } from './summary'
 
 const MIGRATIONS = join(import.meta.dir, '../../src/shared/db/drizzle/migrations')
 
@@ -20,6 +21,8 @@ async function main(): Promise<number> {
 				render: new RenderClient({ apiKey: config.renderApiKey, serviceId: config.renderServiceId }),
 				api: new HttpApiProbe(config.apiBaseUrl),
 				files: new MigrationFiles(MIGRATIONS),
+				isLatest: async commit =>
+					(await githubMainTip(config.githubRepository, config.githubToken)) === commit,
 				log: line => console.log(line),
 				now: () => Date.now(),
 				sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
@@ -28,16 +31,22 @@ async function main(): Promise<number> {
 		)
 		const text = summarize(result, config.commit)
 		console.log(text)
-		if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`)
+		writeSummary(text)
 		return exitCode(result)
 	} finally {
 		await database.close()
 	}
 }
 
+function writeSummary(text: string): void {
+	if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`)
+}
+
 process.exit(
 	await main().catch(error => {
-		console.error(error instanceof Error ? error.message : error)
+		const message = error instanceof Error ? error.message : String(error)
+		console.error(message)
+		writeSummary(summarizeError(message))
 		return 1
 	}),
 )

@@ -5,6 +5,8 @@ export interface Config {
 	renderApiKey: string
 	renderServiceId: string
 	apiBaseUrl: string
+	githubRepository: string
+	githubToken: string
 	commit: string
 	dryRun: boolean
 	approveHold?: string
@@ -28,6 +30,8 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
 		renderApiKey: dryRun ? (env.RENDER_API_KEY ?? '') : required(env, 'RENDER_API_KEY'),
 		renderServiceId: dryRun ? (env.RENDER_SERVICE_ID ?? '') : required(env, 'RENDER_SERVICE_ID'),
 		apiBaseUrl: dryRun ? (env.API_BASE_URL ?? '') : required(env, 'API_BASE_URL'),
+		githubRepository: dryRun ? (env.GITHUB_REPOSITORY ?? '') : required(env, 'GITHUB_REPOSITORY'),
+		githubToken: dryRun ? (env.GITHUB_TOKEN ?? '') : required(env, 'GITHUB_TOKEN'),
 		commit,
 		dryRun,
 		approveHold: env.APPROVE_HOLD?.trim() || undefined,

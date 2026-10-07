@@ -7,6 +7,8 @@ const base = {
 	RENDER_API_KEY: 'rnd_key',
 	RENDER_SERVICE_ID: 'srv-1',
 	API_BASE_URL: 'https://api.exemplo.com',
+	GITHUB_REPOSITORY: 'dono/repo',
+	GITHUB_TOKEN: 'ghs_token',
 	COMMIT,
 }
 
@@ -17,6 +19,8 @@ describe('parseConfig', () => {
 			renderApiKey: 'rnd_key',
 			renderServiceId: 'srv-1',
 			apiBaseUrl: 'https://api.exemplo.com',
+			githubRepository: 'dono/repo',
+			githubToken: 'ghs_token',
 			commit: COMMIT,
 			dryRun: false,
 			approveHold: '0064_nova',
@@ -41,7 +45,13 @@ describe('parseConfig', () => {
 	})
 
 	it('exige as variáveis do Render e da API quando não é dry-run, dizendo qual falta', () => {
-		for (const nome of ['RENDER_API_KEY', 'RENDER_SERVICE_ID', 'API_BASE_URL'] as const) {
+		for (const nome of [
+			'RENDER_API_KEY',
+			'RENDER_SERVICE_ID',
+			'API_BASE_URL',
+			'GITHUB_REPOSITORY',
+			'GITHUB_TOKEN',
+		] as const) {
 			expect(() => parseConfig({ ...base, [nome]: undefined })).toThrow(nome)
 		}
 	})

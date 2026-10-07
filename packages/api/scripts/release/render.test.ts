@@ -67,6 +67,13 @@ describe('RenderClient', () => {
 		expect(JSON.parse(chamadas[0]?.init.body as string)).toEqual({ deployId: 'dep-1' })
 	})
 
+	it('cancelDeploy pede o cancelamento do deploy certo', async () => {
+		const { chamadas, render } = cliente({ body: { id: 'dep-2', status: 'canceled' } })
+		await render.cancelDeploy('dep-2')
+		expect(chamadas[0]?.url).toBe('https://api.render.com/v1/services/srv-1/deploys/dep-2/cancel')
+		expect(chamadas[0]?.init.method).toBe('POST')
+	})
+
 	it('erro da API vira exceção com status e trecho da resposta, sem vazar a chave', async () => {
 		const { render } = cliente({ status: 401, body: { message: 'unauthorized' } })
 		const erro = await erroDe(render.liveDeployId())
