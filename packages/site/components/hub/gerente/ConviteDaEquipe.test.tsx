@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { ConvidarUsuario, ReenviarConvite } from './ConviteDaEquipe'
+import { ConvidarUsuario, LinkDoConvite, ReenviarConvite } from './ConviteDaEquipe'
 
 const vazio = { nome: '', email: '', papel: '' }
 const preenchido = { nome: 'Ana Souza', email: 'ana@dwimoveisjp.com.br', papel: 'CORRESPONDENTE' }
@@ -65,5 +65,35 @@ describe('hub · D03 reenviar convite', () => {
 		expect(html).toContain('Reenviar convite')
 		expect(html).toContain('ana@dwimoveisjp.com.br')
 		expect(html).toContain('O link do e-mail anterior deixa de valer')
+	})
+})
+
+describe('hub · D03 link do convite (08/10)', () => {
+	const link = 'https://www.dwimoveisjp.com.br/dwhub/convite/abc?email=ana%40dw.com&nome=Ana'
+
+	it('mostra o link para copiar e diz que o e-mail saiu', () => {
+		const html = renderToStaticMarkup(
+			<LinkDoConvite nome="Ana" email="ana@dw.com" link={link} emailEnviado />,
+		)
+
+		expect(html).toContain(`value="${link.replace(/&/g, '&amp;')}"`)
+		expect(html).toContain('Copiar link')
+		expect(html).toContain('enviado para ana@dw.com')
+	})
+
+	it('sem o e-mail, avisa que o link é o único caminho', () => {
+		const html = renderToStaticMarkup(
+			<LinkDoConvite nome="Ana" email="ana@dw.com" link={link} emailEnviado={false} />,
+		)
+
+		expect(html).toContain('O e-mail não saiu')
+	})
+
+	it('depois de copiar, o botão confirma', () => {
+		const html = renderToStaticMarkup(
+			<LinkDoConvite nome="Ana" email="ana@dw.com" link={link} emailEnviado copiado />,
+		)
+
+		expect(html).toContain('Link copiado')
 	})
 })

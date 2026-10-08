@@ -167,6 +167,15 @@ export function conviteCompleto(v: { nome: string; email: string; papel: string 
 	)
 }
 
+/**
+ * O link do convite na origem de onde o Gerente está. A API monta o link com a `HUB_URL` do Render, e sem
+ * ela sai `localhost:3000` (08/10): o caminho e a query são dela, a origem é do site que abriu a tela.
+ */
+export function conviteNestaOrigem(link: string, origem: string): string {
+	const url = new URL(link)
+	return `${origem}${url.pathname}${url.search}`
+}
+
 /** O texto que a D03 mostra quando a API recusa convidar ou reenviar o convite. */
 export function mensagemDoErroDoConvite(erro: unknown): string {
 	if (!(erro instanceof ErroDaApi)) return GENERICA

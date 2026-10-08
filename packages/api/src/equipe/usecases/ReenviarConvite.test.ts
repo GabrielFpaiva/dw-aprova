@@ -91,35 +91,48 @@ describe('ReenviarConvite', () => {
 		expect(JSON.stringify(evento)).not.toContain(token)
 	})
 
-	it('se o e-mail falha, nada muda: o link antigo continua valendo', async () => {
+	/**
+	 * 08/10: o link novo volta na resposta para o Gerente copiar, então a falha do e-mail já não desfaz a
+	 * troca. Antes, com o Resend em modo de teste, o reenvio falhava sempre e o convite ficava sem link.
+	 */
+	it('se o e-mail falha, a troca vale e o link novo volta para copiar', async () => {
 		const { convite, token: antigo } = await convidar()
 		email.enviar = async () => {
 			throw new Error('provedor fora do ar')
 		}
 
-		const { error } = await tryCatchAsync(() =>
-			reenviar.execute({ id: convite.id.value }, como(Papel.GERENTE)),
+		const { token, link, emailEnviado } = await reenviar.execute(
+			{ id: convite.id.value },
+			como(Papel.GERENTE),
 		)
 
-		expect((error as Error).message).toBe('provedor fora do ar')
-		expect((await convites.findByTokenHash(hashDeToken(antigo)))?.id.value).toBe(convite.id.value)
-		expect(await eventosDe('reenviar_convite')).toHaveLength(0)
+		expect(emailEnviado).toBe(false)
+		expect(link).toContain(`/dwhub/convite/${token}?`)
+		expect(await convites.findByTokenHash(hashDeToken(antigo))).toBeNull()
+		expect((await convites.findByTokenHash(hashDeToken(token)))?.id.value).toBe(convite.id.value)
 	})
 
-	it('provedor que não responde estoura o limite, e o link antigo continua valendo', async () => {
-		const { convite, token: antigo } = await convidar()
+	it('provedor que não responde estoura o limite, e o link novo volta mesmo assim', async () => {
+		const { convite } = await convidar()
 		reenviar.limiteDoEnvioMs = 50
 		email.enviar = envio =>
 			new Promise((_, rejeitar) =>
 				envio.sinal?.addEventListener('abort', () => rejeitar(envio.sinal?.reason)),
 			)
 
-		const { error } = await tryCatchAsync(() =>
-			reenviar.execute({ id: convite.id.value }, como(Papel.GERENTE)),
-		)
+		const { link, emailEnviado } = await reenviar.execute({ id: convite.id.value }, como(Papel.GERENTE))
 
-		expect(error).toBeDefined()
-		expect((await convites.findByTokenHash(hashDeToken(antigo)))?.id.value).toBe(convite.id.value)
+		expect(emailEnviado).toBe(false)
+		expect(link).toContain('/dwhub/convite/')
+	})
+
+	it('com o e-mail saindo, devolve o mesmo link do e-mail', async () => {
+		const { convite } = await convidar()
+
+		const { link, emailEnviado } = await reenviar.execute({ id: convite.id.value }, como(Papel.GERENTE))
+
+		expect(emailEnviado).toBe(true)
+		expect(email.enviados[0]?.html).toContain(`href="${link}"`)
 	})
 
 	it('recusa reenviar convite já aceito, e não manda e-mail', async () => {

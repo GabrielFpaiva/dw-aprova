@@ -27,6 +27,8 @@ export interface DialogoProps {
 		aoClicar?: () => void
 	}
 	aoCancelar?: () => void
+	/** O texto do botão secundário. "Fechar" no diálogo que só mostra um resultado (o link do convite). */
+	rotuloDoCancelar?: string
 	/**
 	 * Enquanto a ação roda, o diálogo não fecha: Cancelar desliga e o Esc não faz nada. Fechar no meio
 	 * de um envio deixaria a tela sem saber como ele terminou.
@@ -141,7 +143,7 @@ export function Dialogo(props: DialogoProps) {
 				</div>
 				<footer className="dwhub-dialogo-rodape">
 					<Botao variante="secundario" desabilitado={bloqueado} aoClicar={props.aoCancelar}>
-						Cancelar
+						{props.rotuloDoCancelar ?? 'Cancelar'}
 					</Botao>
 					<Botao
 						variante="primario"

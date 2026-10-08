@@ -40,7 +40,6 @@ export const rotasInternas: RouteRegistrar = rota => {
 		erros: {
 			EMAIL_JA_CADASTRADO: 409,
 			EMAIL_JA_CONVIDADO: 409,
-			EMAIL_DO_CONVITE_FALHOU: 502,
 		},
 	})
 	rota.post('/equipe/convites/:id/reenvio', ReenviarConvite, {
