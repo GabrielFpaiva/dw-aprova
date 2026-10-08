@@ -241,7 +241,8 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 	)
 	/**
 	 * O que o correspondente registrou e o que o corretor faz com isso: a lateral da Jornada e, sozinho,
-	 * a aba Financiamento (teste de 28/09: a simulação estava só na lateral da Negociação).
+	 * a aba Financiamento (teste de 28/09: a simulação estava só na lateral da Negociação). Na aba, a
+	 * coluna leva `data-financiamento-largo`: sem ela, o painel de 400 esticava na largura toda (task 90).
 	 */
 	const financiamento = (
 		<>
@@ -430,7 +431,9 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 	if (props.embutido && props.soFinanciamento)
 		return (
 			<>
-				<div className="dwhub-coluna">{financiamento}</div>
+				<div className="dwhub-coluna" data-financiamento-largo>
+					{financiamento}
+				</div>
 				{avisos}
 			</>
 		)
@@ -478,7 +481,9 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 				{props.abaAtiva === 'JORNADA' ? (
 					jornada
 				) : props.abaAtiva === 'FINANCIAMENTO' ? (
-					<div className="dwhub-coluna">{financiamento}</div>
+					<div className="dwhub-coluna" data-financiamento-largo>
+						{financiamento}
+					</div>
 				) : (
 					props.conteudoDaAba
 				)}
