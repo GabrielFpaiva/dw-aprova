@@ -233,12 +233,16 @@ marcada como absorvida pela 63.
 
 Mudanças pedidas na reunião de 08/10/2026. Todas na `Sprint Atual` do ClickUp, prioridade `high`.
 
+**Ordem de entrega:** 86 → 94 → 90 → 95 → 87 → 84 → 85 → 88 → 96 → 89 → 92 → 91 → 93. Primeiro as correções só de
+tela, depois as que mudam o fluxo, e a 93 por último porque tira a unidade de quase toda a API. A ordem também está
+num comentário de cada task no ClickUp.
+
 | # | Tarefa | Observação |
 |---|---|---|
 | 84 | [API + Hub · Pergunta "É o seu primeiro imóvel?" no cadastro do cliente](https://app.clickup.com/t/86e3n5z7h) | Obrigatória, no Hub (A14) e no app. Só registra e mostra; não muda regra nenhuma. Migration |
 | 85 | [API + Hub · Cliente sem triagem não trava: vê os imóveis e registra interesse](https://app.clickup.com/t/86e3n5z8a) | A negociação continua esperando o crédito. Sai o texto de "em análise" |
 | 86 | [Hub · Botão "Aprovar documento" duplicado na C03](https://app.clickup.com/t/86e3n5z9b) | Sai o da navbar; fica o do painel Decisão |
-| 87 | [API + Hub · "Cadastrar nova simulação" some depois da simulação aprovada](https://app.clickup.com/t/86e3n5zar) | Em aberto: onde fica a volta à simulação (decisão 1 de 29/09) quando o banco muda as condições |
+| 87 | [API + Hub · "Cadastrar nova simulação" some depois da aprovação; entra "Refazer simulação" escondido](https://app.clickup.com/t/86e3n5zar) | A volta à simulação fica num botão "Refazer simulação" escondido na C02 (menu de mais ações), que pede um motivo e exige novo aceite |
 | 88 | [API + Hub · Corretor registra o formulário assinado e sobe o PDF](https://app.clickup.com/t/86e3n5zbe) | Hoje só o correspondente registra (#206) |
 | 89 | [API + Hub · Documento personalizado: pedir ou anexar um documento fora da lista](https://app.clickup.com/t/86e3n5zc3) | Corretor ou correspondente, com nome e descrição. Migration |
 | 90 | [Hub · Painel de financiamento da negociação do corretor esticado](https://app.clickup.com/t/86e3n5zcv) | B08/B16 |
