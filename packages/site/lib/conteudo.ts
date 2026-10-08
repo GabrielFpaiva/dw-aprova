@@ -100,8 +100,8 @@ export const IMOVEIS: Imovel[] = [
 	},
 ]
 
-/** DEMO — número de destino do WhatsApp pendente. */
-export const WHATSAPP = 'https://wa.me/5583900000000'
+/** O WhatsApp da DW. É o número que `w.app/dwimoveisjp` abre; o atalho descarta o `?text=` de cada botão. */
+export const WHATSAPP = 'https://wa.me/558393616031'
 
 /**
  * Monta o link do WhatsApp preservando o que já estiver na URL.
