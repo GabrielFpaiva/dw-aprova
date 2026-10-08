@@ -26,6 +26,8 @@ export interface DadosDoTitular {
 		rendaValorCentavos: number | null
 		/** O estado civil declarado no cadastro (task 57), nulo se não declarou. */
 		estadoCivil: string | null
+		/** "É o seu primeiro imóvel?" (task 84), nulo se não respondeu. */
+		primeiroImovel: boolean | null
 	}
 	jornada: { estado: string; documentosEnviados: number; desde: Date }[]
 	lead: {

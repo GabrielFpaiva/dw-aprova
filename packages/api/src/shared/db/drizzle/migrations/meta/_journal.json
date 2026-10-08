@@ -435,6 +435,13 @@
       "when": 1791304152673,
       "tag": "0063_marcos_da_assinatura",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1791496429917,
+      "tag": "0064_primeiro_imovel_do_cliente",
+      "breakpoints": true
     }
   ]
 }

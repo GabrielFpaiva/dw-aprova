@@ -30,6 +30,11 @@ export const CadastrarLeadPeloHubInputSchema = z.object({
 	/** De onde veio e o que o corretor anotou (decisão do Gabriel, 30/09). Os dois são opcionais. */
 	origem: z.enum(OrigemDoLead).optional(),
 	observacao: z.string().trim().max(500).optional(),
+	/**
+	 * "É o seu primeiro imóvel?" (task 84, reunião de 08/10): o "Novo lead" também cadastra o cliente,
+	 * então a pergunta é obrigatória aqui como na A14. Só registra; não vai para a auditoria.
+	 */
+	primeiroImovel: z.boolean(),
 })
 
 export const CadastrarLeadPeloHubOutputSchema = z.object({
@@ -92,6 +97,7 @@ export class CadastrarLeadPeloHub extends Handler<
 			const corretorId = usuario.papel === Papel.CORRETOR ? usuario.id : null
 			const novo = Cliente.create({ cpf: input.cpf, corretorId, origem: 'HUB' })
 			novo.informarDados({ nome: input.nome, telefone: input.telefone, email: input.email })
+			novo.declararPrimeiroImovel(input.primeiroImovel)
 
 			const gravado = await this.clientes.insertOrFind(novo, tx)
 			if (gravado.id.value !== novo.id.value) throw erroDoCpfRepetido(gravado, usuario)

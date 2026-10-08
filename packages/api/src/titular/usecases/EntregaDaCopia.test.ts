@@ -46,6 +46,7 @@ class LeiturasVazias extends LeiturasDaCopia {
 				renda: null,
 				rendaValorCentavos: null,
 				estadoCivil: null,
+				primeiroImovel: null,
 			},
 			jornada: [],
 			lead: [],

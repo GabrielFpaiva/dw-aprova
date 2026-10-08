@@ -20,6 +20,8 @@ export const DetalheDoClienteOutputSchema = z.object({
 		telefoneParaContato: z.string().nullable(),
 		/** Declarado no cadastro (task 57); nulo para quem não declarou. */
 		estadoCivil: z.enum(EstadoCivil).nullable(),
+		/** "É o seu primeiro imóvel?", respondido no cadastro (task 84); nulo para quem não respondeu. */
+		primeiroImovel: z.boolean().nullable(),
 		desdeEm: z.date(),
 		etapa: z.enum(ETAPAS_COMERCIAIS),
 		/**

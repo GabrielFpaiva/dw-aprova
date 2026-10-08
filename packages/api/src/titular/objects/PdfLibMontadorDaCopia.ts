@@ -158,6 +158,8 @@ function secoes(d: DadosDoTitular): Secao[] {
 						c.rendaValorCentavos === null ? null : reais(String(c.rendaValorCentavos / 100)),
 					),
 					par('Estado civil', c.estadoCivil && (ESTADO_CIVIL[c.estadoCivil] ?? porExtenso(c.estadoCivil))),
+					// task 84: "não" também é resposta; só some para quem não respondeu
+					par('Primeiro imóvel', c.primeiroImovel === null ? null : c.primeiroImovel ? 'Sim' : 'Não'),
 					par('Desde', quando(c.desde)),
 				]),
 			],

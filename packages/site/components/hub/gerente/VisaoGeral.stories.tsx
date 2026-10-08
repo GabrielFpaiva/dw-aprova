@@ -176,6 +176,7 @@ export const NovoLead: StoryObj<typeof VisaoGeralGerente> = {
 					email: '',
 					origem: '',
 					observacao: '',
+					primeiroImovel: 'SIM',
 				}}
 				erros={{}}
 			/>

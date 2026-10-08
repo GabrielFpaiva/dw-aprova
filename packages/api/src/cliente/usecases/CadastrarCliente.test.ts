@@ -45,6 +45,7 @@ const pedido = (extra: Record<string, unknown> = {}) => ({
 	cpf: '529.982.247-25',
 	telefone: '(83) 99876-5432',
 	email: 'Thiago@Exemplo.com',
+	primeiroImovel: true,
 	...extra,
 })
 
@@ -123,6 +124,36 @@ describe('CadastrarCliente', () => {
 	/** Como a renda, o estado civil é dado pessoal e fica no cliente, não na trilha. */
 	it('a auditoria não leva o estado civil', async () => {
 		await usecase.execute(pedido({ estadoCivil: EstadoCivil.SOLTEIRO }), corretor)
+		const [evento] = await eventosDe('cadastrar_cliente')
+		expect(evento?.dados).toEqual({ corretorId: CORRETOR_ID, leadId: expect.any(String) })
+	})
+
+	/** Task 84 (reunião de 08/10): "É o seu primeiro imóvel?" é obrigatório no cadastro do Hub. */
+	it('grava a resposta do primeiro imóvel, sim e não', async () => {
+		const sim = await usecase.execute(pedido(), corretor)
+		expect((await clientes.findById(sim.clienteId))?.primeiroImovel).toBe(true)
+
+		const nao = await usecase.execute(pedido({ cpf: '153.509.460-56', primeiroImovel: false }), corretor)
+		expect((await clientes.findById(nao.clienteId))?.primeiroImovel).toBe(false)
+	})
+
+	it('sem a resposta do primeiro imóvel, recusa na entrada e não cadastra', async () => {
+		const { primeiroImovel: _, ...semResposta } = pedido()
+		const { error } = await tryCatchAsync(() => usecase.execute(semResposta, corretor))
+		expect(error).toBeDefined()
+		expect(await db.select().from(cliente)).toHaveLength(0)
+	})
+
+	it('resposta do primeiro imóvel que não é sim ou não é recusada', async () => {
+		const { error } = await tryCatchAsync(() =>
+			usecase.execute(pedido({ primeiroImovel: 'talvez' }), corretor),
+		)
+		expect(error).toBeDefined()
+		expect(await db.select().from(cliente)).toHaveLength(0)
+	})
+
+	it('a auditoria não leva o primeiro imóvel', async () => {
+		await usecase.execute(pedido({ primeiroImovel: false }), corretor)
 		const [evento] = await eventosDe('cadastrar_cliente')
 		expect(evento?.dados).toEqual({ corretorId: CORRETOR_ID, leadId: expect.any(String) })
 	})

@@ -112,6 +112,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				renda: null,
 				rendaValorCentavos: null,
 				estadoCivil: null,
+				primeiroImovel: null,
 			},
 			jornada: [],
 			lead: [secaoDoLead(l)],
@@ -137,7 +138,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			(await leitor.execute<Linha>(consulta)).rows
 		const [c] = await linhas(sql`
 			select nome, cpf, email, telefone, endereco, origem, created_at, renda_tipo, renda_valor_centavos,
-				estado_civil
+				estado_civil, primeiro_imovel
 			from cliente where id = ${clienteId}
 		`)
 		if (!c) return null
@@ -256,6 +257,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				renda: texto(c.renda_tipo),
 				rendaValorCentavos: c.renda_valor_centavos === null ? null : Number(c.renda_valor_centavos),
 				estadoCivil: texto(c.estado_civil),
+				primeiroImovel: c.primeiro_imovel === null ? null : Boolean(c.primeiro_imovel),
 			},
 			jornada: jornada.map(j => ({
 				estado: String(j.estado),

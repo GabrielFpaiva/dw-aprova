@@ -26,6 +26,8 @@ export interface ClienteProps {
 	renda?: RendaProps | null
 	/** Opcional na restauração: quem não diz não declarou (todo cliente de antes da task 57). */
 	estadoCivil?: EstadoCivil | null
+	/** Opcional na restauração: quem não diz não respondeu (todo cliente de antes da task 84). */
+	primeiroImovel?: boolean | null
 }
 
 /**
@@ -46,6 +48,7 @@ export class Cliente extends AggregateRoot {
 		private enderecoAtual: string | null,
 		private rendaAtual: RendaDeclarada | null,
 		private estadoCivilAtual: EstadoCivil | null,
+		private primeiroImovelAtual: boolean | null,
 	) {
 		super(id)
 	}
@@ -70,6 +73,7 @@ export class Cliente extends AggregateRoot {
 			null,
 			null,
 			null,
+			null,
 		)
 	}
 
@@ -85,6 +89,7 @@ export class Cliente extends AggregateRoot {
 			props.endereco ?? null,
 			props.renda ? RendaDeclarada.criar(props.renda) : null,
 			props.estadoCivil ?? null,
+			props.primeiroImovel ?? null,
 		)
 	}
 
@@ -100,6 +105,7 @@ export class Cliente extends AggregateRoot {
 			origem: this.origem,
 			renda: this.rendaAtual?.props() ?? null,
 			estadoCivil: this.estadoCivilAtual,
+			primeiroImovel: this.primeiroImovelAtual,
 		}
 	}
 
@@ -149,6 +155,20 @@ export class Cliente extends AggregateRoot {
 		const de = this.estadoCivilAtual
 		this.estadoCivilAtual = estado
 		return { de, para: estado }
+	}
+
+	get primeiroImovel(): boolean | null {
+		return this.primeiroImovelAtual
+	}
+
+	/**
+	 * Responde "É o seu primeiro imóvel?" (task 84, reunião de 08/10). Só fica registrado e aparece nas
+	 * telas: não muda documento, programa nem crédito. Como o estado civil, devolve o `de`.
+	 */
+	declararPrimeiroImovel(primeiro: boolean): { de: boolean | null; para: boolean } {
+		const de = this.primeiroImovelAtual
+		this.primeiroImovelAtual = primeiro
+		return { de, para: primeiro }
 	}
 
 	/** Os dados chegam aos poucos: no documento, na confirmação de identidade, no contato. */

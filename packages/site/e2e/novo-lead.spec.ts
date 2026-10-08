@@ -100,6 +100,8 @@ async function preencher(
 	await dialogo.getByLabel('CPF').pressSequentially(campos.cpf)
 	await dialogo.getByLabel('Telefone (WhatsApp)').pressSequentially(campos.telefone)
 	if (campos.email) await dialogo.getByLabel('E-mail (opcional)').fill(campos.email)
+	// task 84: obrigatório, como na A14
+	await dialogo.getByLabel('É o primeiro imóvel do cliente?').selectOption({ label: 'Sim' })
 	return dialogo
 }
 
@@ -122,7 +124,13 @@ test.describe('B01 · Novo lead', () => {
 		// sem e-mail, o campo não vai no corpo: a API recusaria a string vazia. O `consentimento` vai só
 		// pela API de antes da task 58, que o exige; o diálogo não tem mais a caixa
 		expect(api.posts).toEqual([
-			{ nome: 'Marcos Vieira', cpf: '52998224725', telefone: '83998765432', consentimento: true },
+			{
+				nome: 'Marcos Vieira',
+				cpf: '52998224725',
+				telefone: '83998765432',
+				consentimento: true,
+				primeiroImovel: true,
+			},
 		])
 		await expect(page.getByText('Lead de Marcos Vieira cadastrado. Ele está em Meus leads.')).toBeVisible()
 		expect(api.leiturasDaVisaoGeral).toBeGreaterThan(leiturasAntes)
@@ -146,6 +154,7 @@ test.describe('B01 · Novo lead', () => {
 				consentimento: true,
 				origem: 'INDICACAO',
 				observacao: 'Quer 2 quartos, liga depois das 18h',
+				primeiroImovel: true,
 			},
 		])
 	})
@@ -261,7 +270,13 @@ test.describe('B01 · Novo lead', () => {
 
 		await expect(dialogo).toBeHidden()
 		expect(api.posts).toEqual([
-			{ nome: 'Marcos Vieira', cpf: '52998224725', telefone: '83998765432', consentimento: true },
+			{
+				nome: 'Marcos Vieira',
+				cpf: '52998224725',
+				telefone: '83998765432',
+				consentimento: true,
+				primeiroImovel: true,
+			},
 		])
 		await expect(
 			page.getByText('Lead de Marcos Vieira cadastrado e já na fila de leads, esperando um corretor.'),

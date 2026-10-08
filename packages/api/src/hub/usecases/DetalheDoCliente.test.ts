@@ -379,6 +379,16 @@ describe('hub · A04 cliente, jornada única', () => {
 		expect((await ler(semDeclarar.id)).cliente.estadoCivil).toBeNull()
 	})
 
+	/** Task 84: a resposta do primeiro imóvel vai para os dados do cabeçalho; nulo para quem não respondeu. */
+	it('devolve a resposta do primeiro imóvel, e nulo sem resposta', async () => {
+		const primeiro = await criarCliente({ nome: 'Ana', primeiroImovel: true, corretorId: CORRETOR_ID })
+		const naoEPrimeiro = await criarCliente({ nome: 'Bia', primeiroImovel: false, corretorId: CORRETOR_ID })
+		const semResposta = await criarCliente({ nome: 'Caio', corretorId: CORRETOR_ID })
+		expect((await ler(primeiro.id)).cliente.primeiroImovel).toBe(true)
+		expect((await ler(naoEPrimeiro.id)).cliente.primeiroImovel).toBe(false)
+		expect((await ler(semResposta.id)).cliente.primeiroImovel).toBeNull()
+	})
+
 	/** O WhatsApp do cabeçalho da B16: o número completo só para o corretor da carteira. */
 	it('o corretor da carteira recebe o telefone completo para contato; o Gerente, não', async () => {
 		const ana = await criarCliente({ nome: 'Ana', telefone: '83991234821', corretorId: CORRETOR_ID })

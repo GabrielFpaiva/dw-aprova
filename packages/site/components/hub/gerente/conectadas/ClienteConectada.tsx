@@ -50,6 +50,11 @@ interface DetalheLido {
 		telefoneParaContato: string | null
 		/** `EstadoCivil` declarado no cadastro (task 57); nulo para quem não declarou. */
 		estadoCivil: EstadoCivil | null
+		/**
+		 * "É o primeiro imóvel?" (task 84); nulo para quem não respondeu. Opcional: a API de antes não manda,
+		 * e o cabeçalho só não mostra.
+		 */
+		primeiroImovel?: boolean | null
 		desdeEm: Date
 		etapa: EtapaCliente
 		/** A jornada foi bloqueada pelo bureau (antes da task 58): a negociação não abre até o corretor liberar. */

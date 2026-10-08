@@ -172,6 +172,8 @@ export interface DetalheDoClienteLido {
 		telefoneCompleto: string | null
 		/** `EstadoCivil` de `@cliente/enums`, declarado no cadastro (task 57); nulo sem declaração. */
 		estadoCivil: EstadoCivil | null
+		/** "É o seu primeiro imóvel?" (task 84); nulo para quem não respondeu. */
+		primeiroImovel: boolean | null
 		desdeEm: Date
 		etapa: EtapaComercial
 		/**

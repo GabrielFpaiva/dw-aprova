@@ -109,6 +109,7 @@ const LEAD = {
 	email: '',
 	origem: '',
 	observacao: '',
+	primeiroImovel: 'SIM',
 }
 
 /**
@@ -147,12 +148,14 @@ export const NovoLeadInvalido = {
 					email: 'marcos@gmail',
 					origem: '',
 					observacao: '',
+					primeiroImovel: '',
 				}}
 				erros={{
 					nome: 'Informe o nome completo.',
 					cpf: 'CPF incompleto. Confira os 11 dígitos.',
 					telefone: 'Telefone incompleto. Inclua o DDD.',
 					email: 'Falta o domínio depois do @.',
+					primeiroImovel: 'Responda se é o primeiro imóvel.',
 				}}
 			/>
 		</>
