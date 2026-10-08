@@ -14,6 +14,7 @@ import { MockDocumentoStorage } from '@shared/storage'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import { PDF_MINIMO, subirPdf, valores } from '@test/support/financiamento'
+import { ZodError } from 'zod'
 import { EtapaProcesso } from '../enums'
 import {
 	MockProcessoCaixaRepository,
@@ -26,6 +27,7 @@ import {
 	IniciarFormulario,
 	LiberarFormulario,
 	ObterProcesso,
+	RefazerSimulacao,
 	RegistrarAceiteDaSimulacao,
 	RegistrarAnaliseDeCredito,
 	RegistrarAssinadoRecebido,
@@ -255,6 +257,70 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 			const erro = await erroDe(enviar(processoId))
 			expect(erro.message).toContain('SEGUNDA_LEVA_INCOMPLETA')
 			expect((await ps.findById(processoId))?.etapa).toBe(EtapaProcesso.AGUARDANDO_ASSINATURA)
+		})
+	})
+
+	/**
+	 * Task 87 (reunião de 08/10): depois do aceite, o "Cadastrar nova simulação" sai, e a volta à simulação
+	 * (decisão 1 de 29/09) é o "Refazer simulação", com motivo, do correspondente.
+	 */
+	describe('o "Refazer simulação" (task 87)', () => {
+		const MOTIVO = 'O banco mudou a taxa depois do aceite.'
+		const refazer = (processoId: string, quem = correspondente, motivo = MOTIVO) =>
+			new RefazerSimulacao(ps, ns).execute({ id: processoId, motivo }, quem)
+		const simular = (processoId: string, quem = correspondente) =>
+			new RegistrarSimulacao(ps, ns, ss, storage).execute(
+				{ id: processoId, ...valores, pdf: subirPdf(storage, processoId) },
+				quem,
+			)
+
+		it('volta o processo à simulação, zera os marcos e guarda o motivo no evento', async () => {
+			const processoId = await aguardandoAssinatura()
+			await liberar(processoId)
+			expect(await refazer(processoId)).toEqual({ etapa: EtapaProcesso.SIMULACAO })
+			const p = await ps.findById(processoId)
+			expect(p?.etapa).toBe(EtapaProcesso.SIMULACAO)
+			expect(p?.marcos).toEqual({ aceite: null, formulario: null, entrevista: null, assinadoRecebido: null })
+			const [evento] = await eventosDe('refazer_simulacao')
+			expect(evento).toMatchObject({
+				entidade: 'processo_caixa',
+				entidadeId: processoId,
+				autorId: correspondente.usuario.id,
+				dados: { etapa: 'SIMULACAO', motivo: MOTIVO },
+			})
+		})
+
+		it('depois dele a simulação nova entra, e o corretor registra outro aceite', async () => {
+			const processoId = await aguardandoAssinatura()
+			await refazer(processoId)
+			await simular(processoId)
+			await new RegistrarAceiteDaSimulacao(ps, ns).execute({ id: processoId }, corretor)
+			expect((await ps.findById(processoId))?.etapa).toBe(EtapaProcesso.AGUARDANDO_ASSINATURA)
+		})
+
+		it('sem ele, a simulação nova depois do aceite é recusada, e o aceite fica', async () => {
+			const processoId = await aguardandoAssinatura()
+			expect((await erroDe(simular(processoId))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
+			const p = await ps.findById(processoId)
+			expect(p?.etapa).toBe(EtapaProcesso.AGUARDANDO_ASSINATURA)
+			expect(p?.marcos.aceite).not.toBeNull()
+		})
+
+		it('o corretor não refaz; o motivo em branco ou acima de 500 caracteres é recusado', async () => {
+			const processoId = await aguardandoAssinatura()
+			expect((await erroDe(refazer(processoId, corretor))).message).toContain('NAO_AUTORIZADO')
+			expect(await erroDe(refazer(processoId, correspondente, '   '))).toBeInstanceOf(ZodError)
+			expect(await erroDe(refazer(processoId, correspondente, 'x'.repeat(501)))).toBeInstanceOf(ZodError)
+			expect((await ps.findById(processoId))?.etapa).toBe(EtapaProcesso.AGUARDANDO_ASSINATURA)
+			expect(await eventosDe('refazer_simulacao')).toHaveLength(0)
+		})
+
+		it('depois do envio ao banco não há volta', async () => {
+			const processoId = await aguardandoAssinatura()
+			await liberar(processoId)
+			await assinado(processoId)
+			await enviar(processoId)
+			expect((await erroDe(refazer(processoId))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
 		})
 	})
 

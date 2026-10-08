@@ -79,7 +79,8 @@ export const CorrecaoComOCorretor: StoryObj<typeof Processo> = {
 
 /**
  * Task 03, fora do pen: aguardando assinatura com o formulário já liberado. Troca o arquivo ou registra
- * o assinado; o envio ao banco só aparece depois do assinado.
+ * o assinado; o envio ao banco só aparece depois do assinado. Desde a task 87 (08/10) o "Cadastrar nova
+ * simulação" não aparece depois do aceite: o "Refazer simulação" fica no painel da aba Simulações.
  */
 export const AguardandoAssinatura: StoryObj<typeof Processo> = {
 	args: {
@@ -89,9 +90,10 @@ export const AguardandoAssinatura: StoryObj<typeof Processo> = {
 			titulo: 'Ana Paula Santos',
 			situacao: { rotulo: 'Aguardando assinatura há 2 dias', tom: 'warn' },
 		},
-		acoes: ['CADASTRAR_SIMULACAO', 'LIBERAR_FORMULARIO', 'REGISTRAR_ASSINADO_RECEBIDO'],
+		acoes: ['LIBERAR_FORMULARIO', 'REGISTRAR_ASSINADO_RECEBIDO', 'REFAZER_SIMULACAO'],
 		formularioLiberado: true,
 		aoLiberarFormulario: () => {},
+		aoRefazerSimulacao: () => {},
 		etapas: [
 			{ titulo: 'Documentos recebidos', detalhe: '19/08 · 7 arquivos anexados', estado: 'feito' },
 			{ titulo: 'Análise de crédito', detalhe: '20/08 · Aprovado · 30% do imóvel', estado: 'feito' },

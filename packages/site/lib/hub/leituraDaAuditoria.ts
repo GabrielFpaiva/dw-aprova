@@ -44,6 +44,8 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	registrar_analise_de_credito: { titulo: 'Análise de crédito registrada', tipo: 'RETORNO_CAIXA' },
 	baixar_pdf_da_simulacao: { titulo: 'PDF da simulação aberto', tipo: 'DOCUMENTO_BAIXADO' },
 	registrar_aceite_da_simulacao: { titulo: 'Cliente aceitou a simulação', tipo: 'TROCA_APROVADA' },
+	// o "Refazer simulação" da C02 (task 87): o motivo sai na linha, como o da troca de unidade
+	refazer_simulacao: { titulo: 'Simulação reaberta para refazer', tipo: 'RETORNO_CAIXA' },
 	// a etapa de assinatura (task 03)
 	iniciar_formulario: { titulo: 'Envio do formulário iniciado', tipo: 'DOCUMENTO_ANEXADO' },
 	liberar_formulario: { titulo: 'Formulário liberado para assinatura', tipo: 'DOCUMENTO_ANEXADO' },

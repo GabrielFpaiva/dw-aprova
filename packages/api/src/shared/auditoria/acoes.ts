@@ -260,6 +260,11 @@ export const DADOS_POR_ACAO = {
 		financeiroId: z.string().optional(),
 	}),
 	registrar_aceite_da_simulacao: z.object({ etapa: z.string() }),
+	/**
+	 * O "Refazer simulação" (task 87): o processo volta à simulação depois do aceite. O motivo é
+	 * obrigatório e só a auditoria o guarda, como o da troca de unidade.
+	 */
+	refazer_simulacao: z.object({ etapa: z.string(), motivo: z.string() }),
 	// A etapa de assinatura (task 03): os marcos 2 a 4. Nada do arquivo nem da renda vai para o evento.
 	/** O pedido da URL de envio do formulário. Sem `etapa`: não é passo da trilha do processo. */
 	iniciar_formulario: z.object({}),

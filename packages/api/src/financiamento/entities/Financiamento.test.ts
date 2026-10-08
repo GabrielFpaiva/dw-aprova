@@ -243,12 +243,17 @@ describe('ProcessoCaixa · em que etapa a simulação nova entra', () => {
 		p.registrarSimulacao()
 		expect(p.etapa).toBe(E.SIMULACAO)
 	})
-	/** Task 03, decisão 1 de 29/09: depois do aceite o banco pode mudar as condições, e o processo volta. */
-	it('aguardando assinatura, a simulação nova volta à simulação', () => {
+	/**
+	 * Task 03, decisão 1 de 29/09: depois do aceite o banco pode mudar as condições, e o processo volta. Desde
+	 * a task 87 (08/10) a volta é o `refazerSimulacao`, com motivo; a simulação nova direto é recusada.
+	 */
+	it('aguardando assinatura, recusa a simulação nova direto: a volta é pelo Refazer', () => {
 		const p = naEtapa(E.AGUARDANDO_ASSINATURA)
-		expect(p.aceitaSimulacao).toBe(true)
-		p.registrarSimulacao()
+		expect(p.aceitaSimulacao).toBe(false)
+		expect(() => p.registrarSimulacao()).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
+		p.refazerSimulacao()
 		expect(p.etapa).toBe(E.SIMULACAO)
+		expect(p.aceitaSimulacao).toBe(true)
 	})
 	for (const etapa of [
 		E.DOCUMENTOS_RECEBIDOS,

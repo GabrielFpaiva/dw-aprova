@@ -112,15 +112,20 @@ describe('financiamento · o PDF da simulação', () => {
 			expect((await erroDe(iniciar())).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
 		})
 		/**
-		 * Decisões da supertask de 29/09, item 1 (task 03): o banco mudou as condições depois do aceite, e
-		 * a simulação nova volta o processo à simulação. Depois do envio ao banco, não há volta.
+		 * Decisões da supertask de 29/09, item 1 (task 03): o banco mudou as condições depois do aceite. Desde a
+		 * task 87 (08/10) a volta é o "Refazer simulação", com motivo: sem ele, depois do aceite nem a URL de
+		 * envio do PDF sai. Depois do envio ao banco, não há volta.
 		 */
-		it('depois do aceite sobe PDF de simulação nova; depois do envio ao banco, não', async () => {
+		it('depois do aceite o PDF novo espera o Refazer; depois do envio ao banco, não sobe', async () => {
 			const p = await ps.findById(processoId)
 			p!.registrarSimulacao()
 			p!.registrarAceite(corretor.usuario.id)
 			await ps.salvar(p!)
+			expect((await erroDe(iniciar())).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
+			p!.refazerSimulacao()
+			await ps.salvar(p!)
 			expect(await iniciar()).toHaveProperty('chave')
+			p!.registrarAceite(corretor.usuario.id)
 			p!.liberarFormulario(chaveDoFormulario(processoId, id()), correspondente.usuario.id)
 			p!.registrarAssinadoRecebido(correspondente.usuario.id)
 			p!.registrarEnvio('P-1', new Date())
@@ -239,12 +244,18 @@ describe('financiamento · o PDF da simulação', () => {
 			expect(await ss.listarDoProcesso(processoDeB)).toHaveLength(0)
 		})
 
-		/** Task 03, decisão 1 de 29/09: a simulação nova depois do aceite desfaz o aceite e pede outro. */
-		it('depois do aceite a simulação nova volta o processo à simulação, sem o aceite antigo', async () => {
+		/**
+		 * Task 03, decisão 1 de 29/09: a simulação nova depois do aceite desfaz o aceite e pede outro. Desde a
+		 * task 87 (08/10) a volta vem antes, pelo "Refazer simulação"; sem ele a simulação nova é recusada.
+		 */
+		it('depois do aceite a simulação nova espera o Refazer, e então entra sem o aceite antigo', async () => {
 			const aceita = await registrar({ pdf: await subido() })
 			const tardia = await subido()
 			const p = await ps.findById(processoId)
 			p!.registrarAceite(corretor.usuario.id)
+			await ps.salvar(p!)
+			expect((await erroDe(registrar({ pdf: tardia }))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
+			p!.refazerSimulacao()
 			await ps.salvar(p!)
 			const nova = await registrar({ pdf: tardia })
 			expect((await ss.listarDoProcesso(processoId)).map(s => s.id.value).sort()).toEqual(
@@ -286,11 +297,17 @@ describe('financiamento · o PDF da simulação', () => {
 			expect(await ss.listarDoProcesso(processoId)).toHaveLength(0)
 		})
 
-		it('o corretor também refaz a simulação depois do aceite, com as mesmas regras', async () => {
+		/** Task 87: depois do aceite o corretor não simula mais; a volta é do correspondente, pelo Refazer. */
+		it('o corretor não simula depois do aceite; depois do Refazer, sim, com as mesmas regras', async () => {
 			await registrar({ pdf: await subido() })
 			const tardia = await subido()
 			const p = await ps.findById(processoId)
 			p!.registrarAceite(corretor.usuario.id)
+			await ps.salvar(p!)
+			expect((await erroDe(registrar({ pdf: tardia }, processoId, corretor))).message).toContain(
+				'TRANSICAO_DE_PROCESSO_INVALIDA',
+			)
+			p!.refazerSimulacao()
 			await ps.salvar(p!)
 			await registrar({ pdf: tardia }, processoId, corretor)
 			expect((await ps.findById(processoId))?.etapa).toBe(EtapaProcesso.SIMULACAO)
