@@ -3501,6 +3501,57 @@ button.dwhub-painel-acao:disabled {
 	border-top: 0;
 }
 
+/*
+ * B08/B16 · A aba Financiamento (teste de 28/09) mostra sozinho, na largura toda, o que o pen desenha
+ * para a lateral de 400 da Jornada: a 1440, rótulo e valor iam para as pontas e cada botão tinha
+ * 1.374 px (task 90). Na aba, os dados ficam à esquerda com o valor perto do rótulo, e as ações descem
+ * num trilho de 400 à direita, como as Colunas do A04. O aviso com botão (pendência, inconformidade,
+ * sinalização) põe o botão ao lado do texto. A lateral da Jornada não muda.
+ */
+.dwhub-coluna[data-financiamento-largo] .dwhub-painel-corpo:has(> .dwhub-dados ~ .dwhub-pendencia) {
+	display: grid;
+	/* as linhas dos botões têm a altura deles; a última, flexível, guarda o resto da altura dos dados */
+	grid-template-rows: repeat(8, auto) 1fr;
+	grid-template-columns: minmax(0, 1fr) var(--coluna-lateral, 400px);
+}
+
+.dwhub-coluna[data-financiamento-largo]
+	.dwhub-painel-corpo:has(> .dwhub-dados ~ .dwhub-pendencia)
+	> .dwhub-dados {
+	grid-row: 1 / -1;
+	grid-column: 1;
+	border-right: 1px solid var(--border-soft);
+}
+
+.dwhub-coluna[data-financiamento-largo]
+	.dwhub-painel-corpo:has(> .dwhub-dados ~ .dwhub-pendencia)
+	> .dwhub-pendencia {
+	grid-column: 2;
+}
+
+.dwhub-coluna[data-financiamento-largo] .dwhub-dado dt {
+	/* como o `data-rotulo-fixo` da C03 (130), com folga para "Última atualização" e "Correspondente" */
+	flex: 0 0 220px;
+}
+
+.dwhub-coluna[data-financiamento-largo] .dwhub-painel-corpo:not(:has(> .dwhub-dados)) > .dwhub-pendencia {
+	flex-direction: row;
+	gap: var(--espaco-8);
+	align-items: center;
+}
+
+.dwhub-coluna[data-financiamento-largo] .dwhub-painel-corpo:not(:has(> .dwhub-dados)) > .dwhub-pendencia > p {
+	flex: 1;
+}
+
+.dwhub-coluna[data-financiamento-largo]
+	.dwhub-painel-corpo:not(:has(> .dwhub-dados))
+	> .dwhub-pendencia
+	.dwhub-botao {
+	flex: 0 0 auto;
+	width: auto;
+}
+
 /* D01 · Gerente — visão geral: o prazo do titular a 3 dias ou vencido, como a A15 pinta */
 .dwhub-decisao-meta[data-tom="urgente"] {
 	color: var(--danger);
@@ -4202,6 +4253,33 @@ html:has(.dwhub-fundo-escurecido) {
 
 @media (max-width: 900px) {
 	/* Navbar em gaveta (item 13): a barra mostra a marca e o botão; o menu e as ações descem ao abrir. */
+	/* A aba Financiamento (task 90) volta à pilha da lateral: dados em cima, botões largos embaixo. */
+	.dwhub-coluna[data-financiamento-largo] .dwhub-painel-corpo:has(> .dwhub-dados ~ .dwhub-pendencia) {
+		display: flex;
+	}
+
+	.dwhub-coluna[data-financiamento-largo]
+		.dwhub-painel-corpo:has(> .dwhub-dados ~ .dwhub-pendencia)
+		> .dwhub-dados {
+		border-right: 0;
+	}
+
+	.dwhub-coluna[data-financiamento-largo] .dwhub-dado dt {
+		flex: 1;
+	}
+
+	.dwhub-coluna[data-financiamento-largo] .dwhub-painel-corpo:not(:has(> .dwhub-dados)) > .dwhub-pendencia {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.dwhub-coluna[data-financiamento-largo]
+		.dwhub-painel-corpo:not(:has(> .dwhub-dados))
+		> .dwhub-pendencia
+		.dwhub-botao {
+		width: 100%;
+	}
+
 	.dwhub-navbar {
 		flex-wrap: wrap;
 		height: auto;
