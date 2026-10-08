@@ -91,4 +91,24 @@ describe('ObterJornada', () => {
 		expect(out.tipoRenda).toBe(TipoRenda.INFORMAL)
 		expect(out.documentosEnviados).toBe(1)
 	})
+
+	/**
+	 * Task 85 (reunião de 08/10): com a pré-aprovação em análise, o app leva o cliente a explorar os
+	 * imóveis, e o `estado` diz o que mostrar como aviso. Antes, a tela era a 05G, sem saída.
+	 */
+	it('com a pré-aprovação em análise, manda explorar e diz o estado para o aviso', async () => {
+		await repository.save(
+			Jornada.restore({
+				id: '5b6c7d8e-9f01-4a23-b456-789abcdef012',
+				clienteId: CLIENTE_ID,
+				estado: EstadoJornada.EM_ANALISE,
+				documentosEnviados: 4,
+			}),
+		)
+
+		const out = await obterJornada.execute({}, { clienteId: CLIENTE_ID })
+
+		expect(out.estado).toBe(EstadoJornada.EM_ANALISE)
+		expect(out.telaAtual).toBe(TelaId.EXPLORAR)
+	})
 })

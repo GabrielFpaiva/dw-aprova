@@ -98,12 +98,13 @@ describe('AvaliarCreditoDaJornada', () => {
 		expect(await eventosDe('liberar_jornada_sem_consulta')).toHaveLength(1)
 	})
 
+	/** Task 85: não se libera por aqui, mas também não prende o cliente — ele vai explorar os imóveis. */
 	it('a jornada bloqueada pelo bureau (antes da task 58) não se libera por aqui, nem grava evento', async () => {
 		const jornada = await jornadas.findByClienteId(clienteId)
 		jornada!.serasaBloqueou()
 		await jornadas.save(jornada!)
 
-		expect((await usecase.execute({}, doApp())).telaAtual).toBe(TelaId.RESULTADO_PRECISA_AVALIAR)
+		expect((await usecase.execute({}, doApp())).telaAtual).toBe(TelaId.EXPLORAR)
 		expect((await jornadas.findByClienteId(clienteId))?.estado).toBe(EstadoJornada.BLOQUEADO_CORRETOR)
 		expect(await eventosDe('liberar_jornada_sem_consulta')).toHaveLength(0)
 	})

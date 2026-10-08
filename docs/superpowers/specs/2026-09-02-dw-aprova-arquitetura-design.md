@@ -15,6 +15,11 @@ CPF: a conta só é liberada depois de confirmar identidade (documento com foto 
 facial) e passar por uma pré-aprovação de crédito com documentos de renda e residência.
 São 18 telas já desenhadas no Pencil, que juntas formam uma máquina de estados.
 
+> **Desde a task 85 (reunião de 08/10/2026):** a pré-aprovação não prende o cliente. Esperando a
+> análise (ou a triagem), ele vê os imóveis e registra interesse; a conta continua vindo depois da
+> pré-aprovação, e a negociação continua esperando o crédito. Ver
+> `2026-10-08-task-85-sem-triagem-nao-trava-design.md`.
+
 O briefing completo do produto está em `psb/briefing-dw-aprova.md`. O design está no
 arquivo Pencil do projeto.
 
