@@ -17,6 +17,7 @@ import {
 	type FiltroDeTriagem,
 	type FiltroDosLeadsDoGerente,
 	type LeadsDoGerenteLidos,
+	type OrdemDaFila,
 	type TriagemDelegadaLida,
 	type VisaoGeralDoGerenteLida,
 } from './LeiturasDoHub'
@@ -107,6 +108,16 @@ const FILTROS_DO_ULTIMO_ENVIO: ReadonlySet<FiltroDeAtribuicao> = new Set(['ACEIT
 const NA_FILA_DO_GERENTE = LEAD_NA_FILA_DO_GERENTE
 
 /**
+ * A ordem da lista da A02. A de sempre: os vencendo o prazo primeiro, do mais parado, depois o mais antigo.
+ * `RECENTES` (task 95): o lead que entrou por último primeiro — a entrada (`created_at`), não a última
+ * mudança de estado, que o `updated_at` guarda e que um lead antigo ganha quando alguém mexe nele.
+ */
+function ordemDaFila(ordem: OrdemDaFila | undefined, vencendo: SQL): SQL {
+	if (ordem === 'RECENTES') return sql`l.created_at desc, l.id desc`
+	return sql`${vencendo} desc, l.updated_at asc, l.id asc`
+}
+
+/**
  * A02 · Leads para recuperar, do Gerente (task 53). A régua da fila é a da B02 — quem já tem negociação
  * viva não está mais "para recuperar" — sem o recorte da carteira: o Gerente vê todos os corretores.
  *
@@ -190,7 +201,7 @@ export async function leadsDoGerente(
 		where ${naFila}
 			${filtro.estado ? sql`and l.estado = ${filtro.estado}` : sql``}
 			${filtroDaBusca(filtro.busca)}
-		order by ${vencendo} desc, l.updated_at asc, l.id asc
+		order by ${ordemDaFila(filtro.ordem, vencendo)}
 		limit ${LINHAS_DA_FILA}
 	`)
 

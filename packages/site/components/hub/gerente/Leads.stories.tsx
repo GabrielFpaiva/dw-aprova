@@ -4,6 +4,8 @@ import { comTodos } from '@/lib/hub/filtrosNaUrl'
 import {
 	ATRIBUICOES_DA_FILA,
 	CREDITOS_DA_FILA,
+	ORDEM_PADRAO_DA_FILA,
+	ORDENS_DA_FILA,
 	ORIGENS_DA_FILA,
 	TRIAGENS_DA_FILA,
 } from '@/lib/hub/leadsDoGerente'
@@ -203,6 +205,29 @@ export const FiltradoPorEnvioOrigemECredito: StoryObj<typeof LeadsParaRecuperar>
 					}
 				: l,
 		),
+	},
+}
+
+/**
+ * Task 95 (reunião de 08/10): a fila pelos mais recentes, com o seletor da ordem junto dos filtros. Fora do pen
+ * e da régua, como os filtros da task 72.
+ */
+export const OrdenadoPorRecentes: StoryObj<typeof LeadsParaRecuperar> = {
+	args: {
+		...Padrao.args,
+		subtituloDaFila: 'Mais recentes primeiro',
+		filtros: {
+			triagem: { rotulo: 'Todas as triagens', opcoes: comTodos('Todas as triagens', TRIAGENS_DA_FILA) },
+			atribuicao: { rotulo: 'Toda atribuição', opcoes: comTodos('Toda atribuição', ATRIBUICOES_DA_FILA) },
+			origem: { rotulo: 'Toda origem', opcoes: comTodos('Toda origem', ORIGENS_DA_FILA) },
+			credito: { rotulo: 'Todo crédito', opcoes: comTodos('Todo crédito', CREDITOS_DA_FILA) },
+			ordem: { rotulo: 'Mais recentes', opcoes: comTodos(ORDEM_PADRAO_DA_FILA, ORDENS_DA_FILA) },
+			aoFiltrarTriagem: semEfeito,
+			aoFiltrarAtribuicao: semEfeito,
+			aoFiltrarOrigem: semEfeito,
+			aoFiltrarCredito: semEfeito,
+			aoOrdenar: semEfeito,
+		},
 	},
 }
 

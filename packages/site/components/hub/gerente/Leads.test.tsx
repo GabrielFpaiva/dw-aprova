@@ -4,7 +4,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { espaco } from '@/lib/hub/escala'
 
 mock.module('next/navigation', () => ({ usePathname: () => '/dwhub/leads', useRouter: () => ({}) }))
-const { Padrao, FiltradoPorTriagem, FiltradoPorEnvioOrigemECredito } = await import('./Leads.stories')
+const { Padrao, FiltradoPorTriagem, FiltradoPorEnvioOrigemECredito, OrdenadoPorRecentes } = await import(
+	'./Leads.stories'
+)
 const { LeadsParaRecuperar, leadsDoLote } = await import('./Leads')
 type LeadNaFilaDoGerente = import('./Leads').LeadNaFilaDoGerente
 
@@ -116,6 +118,17 @@ describe('hub · A02 leads do Gerente', () => {
 			expect(paraDelegar.map(l => l.id)).toEqual(['a'])
 			expect(paraEnviar).toEqual([])
 		})
+	})
+
+	/** Task 95: o seletor da ordem só com a API que ordena; o subtítulo diz a ordem. */
+	it('o seletor "Ordenar a fila" aparece só com a ordem nos filtros', () => {
+		expect(html).not.toContain('Ordenar a fila')
+		const recentes = renderToStaticMarkup(
+			<LeadsParaRecuperar {...(OrdenadoPorRecentes.args as ComponentProps<typeof LeadsParaRecuperar>)} />,
+		)
+		expect(recentes).toContain('aria-label="Ordenar a fila: Mais recentes"')
+		expect(recentes).toContain('Mais recentes')
+		expect(recentes).toContain('Mais recentes primeiro')
 	})
 
 	/** Task 76: origem e crédito só quando a API os aplica; o envio vivo vira selo de aviso. */

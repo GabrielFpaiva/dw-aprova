@@ -1,5 +1,6 @@
 import {
 	AlarmClock,
+	ArrowDownWideNarrow,
 	ClipboardCheck,
 	Landmark,
 	ListChecks,
@@ -111,6 +112,12 @@ export interface FiltrosDaFila {
 	credito?: { rotulo: string; opcoes: readonly { id: string; rotulo: string }[] }
 	aoFiltrarOrigem?: (id: string) => void
 	aoFiltrarCredito?: (id: string) => void
+	/**
+	 * Task 95: a ordem da lista ("Por prazo" ou "Mais recentes"), com a de sempre no topo, de id vazio. Só com a
+	 * API que ordena: a de antes ignoraria o parâmetro.
+	 */
+	ordem?: { rotulo: string; opcoes: readonly { id: string; rotulo: string }[] }
+	aoOrdenar?: (id: string) => void
 }
 
 /** O que a coluna TRIAGEM faz (task 62). Sem ela (a API de antes da 0054), a coluna não tem ação. */
@@ -256,6 +263,15 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 								rotulo={props.filtros.credito.rotulo}
 								opcoes={props.filtros.credito.opcoes}
 								aoEscolher={props.filtros.aoFiltrarCredito}
+							/>
+						) : null}
+						{props.filtros.ordem ? (
+							<Seletor
+								icone={ArrowDownWideNarrow}
+								nome="Ordenar a fila"
+								rotulo={props.filtros.ordem.rotulo}
+								opcoes={props.filtros.ordem.opcoes}
+								aoEscolher={props.filtros.aoOrdenar}
 							/>
 						) : null}
 					</div>
