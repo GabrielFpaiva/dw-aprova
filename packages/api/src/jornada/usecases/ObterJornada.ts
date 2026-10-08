@@ -22,7 +22,12 @@ import { z } from 'zod'
 export const ObterJornadaInputSchema = z.object({})
 
 export const ObterJornadaOutputSchema = z.object({
+	/**
+	 * Onde o onboarding está. Com a `telaAtual` em Explorar antes da conta (`EM_ANALISE`,
+	 * `BLOQUEADO_CORRETOR`), é o que o app mostra como aviso enquanto o cliente vê os imóveis (task 85).
+	 */
 	estado: z.enum(EstadoJornada),
+	/** A próxima tela do cliente. Nunca uma de espera por outra pessoa (task 85). */
 	telaAtual: z.enum(TelaId),
 	/** A renda é do cliente (spec 2026-09-28): a jornada só guarda o passo. */
 	tipoRenda: z.enum(TipoRenda).nullable(),

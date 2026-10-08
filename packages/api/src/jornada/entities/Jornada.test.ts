@@ -253,10 +253,63 @@ describe('Jornada', () => {
 			expect(novaJornada().telaAtual(null)).toBe(TelaId.ANALISANDO)
 		})
 
-		it('BLOQUEADO_CORRETOR abre o resultado que precisa avaliar', () => {
+		/**
+		 * Task 85 (reunião de 08/10): o cliente que espera outra pessoa (a análise da pré-aprovação, ou o
+		 * corretor liberar o bloqueio do bureau de antes da task 58) não fica parado numa tela de espera.
+		 * Ele vai explorar os imóveis e registrar interesse. A negociação segue com as travas dela: a
+		 * BLOQUEADO_CORRETOR não abre (`exigirCreditoLiberado`); a análise de crédito é etapa do processo.
+		 */
+		it('BLOQUEADO_CORRETOR não prende o cliente: ele vai explorar os imóveis', () => {
 			const j = novaJornada()
 			j.serasaBloqueou()
-			expect(j.telaAtual(null)).toBe(TelaId.RESULTADO_PRECISA_AVALIAR)
+			expect(j.telaAtual(null)).toBe(TelaId.EXPLORAR)
+		})
+
+		it('EM_ANALISE não prende o cliente na tela de análise: ele vai explorar os imóveis', () => {
+			expect(ateEmAnalise().telaAtual(TipoRenda.FORMAL)).toBe(TelaId.EXPLORAR)
+			expect(ateEmAnalise().telaAtual(TipoRenda.INFORMAL)).toBe(TelaId.EXPLORAR)
+		})
+
+		/**
+		 * Review da #217 (Codex, P2): em produção ninguém chama `enviarParaAnalise()` — o
+		 * `ConfirmarDocumentoDoOnboarding` só chama `registrarDocumentoDeRenda()`. Com os quatro documentos
+		 * enviados a jornada fica em DOCUMENTOS_PENDENTES, e é aí que o cliente esperava outra pessoa sem nada
+		 * para fazer, na tela de documentos. Pelo caminho real, ele vai explorar.
+		 */
+		it('com os quatro documentos enviados pelo caminho real, o cliente vai explorar', () => {
+			for (const renda of [TipoRenda.FORMAL, TipoRenda.INFORMAL, TipoRenda.FORMAL_E_INFORMAL]) {
+				const j = ateIdentidadeConfirmada()
+				j.rendaInformada()
+				for (let i = 0; i < 4; i++) j.registrarDocumentoDeRenda()
+
+				expect(j.estado).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
+				expect(j.telaAtual(renda)).toBe(TelaId.EXPLORAR)
+			}
+		})
+
+		it('faltando documento, continua na lista do passo', () => {
+			const j = ateIdentidadeConfirmada()
+			j.rendaInformada()
+			for (let i = 0; i < 3; i++) j.registrarDocumentoDeRenda()
+
+			expect(j.telaAtual(TipoRenda.FORMAL)).toBe(TelaId.DOCUMENTOS_CLT)
+			expect(j.telaAtual(TipoRenda.INFORMAL)).toBe(TelaId.DOCUMENTOS_AUTONOMO)
+		})
+
+		it('nenhum estado devolve tela de espera por outra pessoa (05G em análise, 07 precisa avaliar)', () => {
+			for (const estado of Object.values(EstadoJornada)) {
+				const j = Jornada.restore({
+					id: '9c2b8e41-77a3-4f6d-b0e5-1a2c3d4e5f60',
+					clienteId: CLIENTE_ID,
+					estado,
+					documentosEnviados: 0,
+				})
+				for (const renda of [null, ...Object.values(TipoRenda)]) {
+					expect([TelaId.PREAPROVACAO_EM_ANALISE, TelaId.RESULTADO_PRECISA_AVALIAR]).not.toContain(
+						j.telaAtual(renda),
+					)
+				}
+			}
 		})
 
 		it('FACE_FALHOU abre a tela de tentar de novo', () => {

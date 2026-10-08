@@ -32,17 +32,27 @@ const TRANSICOES: Record<EstadoJornada, EstadoJornada[]> = {
 // não porque GET /jornada as retorna. A jornada registra onde o cliente parou de verdade,
 // não qual tela pisca agora. Portanto, esses estados ficam em TELAS propositalmente:
 // não remova as telas, nem divida as transições compostas para torná-las alcançáveis.
+//
+// Task 85 (reunião de 08/10): o cliente nunca fica parado esperando outra pessoa. Com a
+// pré-aprovação em análise (EM_ANALISE) ou com o bloqueio do bureau de antes da task 58
+// esperando o corretor (BLOQUEADO_CORRETOR), não há nada para ele fazer no onboarding, e a
+// tela é a de explorar os imóveis, onde ele registra interesse. A 05G (em análise) e a 07
+// (precisa avaliar) viram reação local do app — a 05G ao próprio envio dos documentos — e o
+// `estado` do GET /jornada diz ao app o que mostrar como aviso. O catálogo e o interesse nunca
+// olharam a jornada. A negociação segue com as travas dela, que esta mudança não toca: a jornada
+// BLOQUEADO_CORRETOR não abre negociação (`exigirCreditoLiberado`), e a EM_ANALISE nunca travou
+// a negociação — desde a task 65 a análise de crédito é etapa do processo.
 const TELAS: Record<EstadoJornada, TelaId> = {
 	[EstadoJornada.CPF_INFORMADO]: TelaId.ANALISANDO,
 	[EstadoJornada.PODE_CONTINUAR]: TelaId.IDENTIDADE_INTRO,
-	[EstadoJornada.BLOQUEADO_CORRETOR]: TelaId.RESULTADO_PRECISA_AVALIAR,
+	[EstadoJornada.BLOQUEADO_CORRETOR]: TelaId.EXPLORAR,
 	[EstadoJornada.DOCUMENTO_ENVIADO]: TelaId.FACE_PREPARANDO,
 	[EstadoJornada.FACE_FALHOU]: TelaId.FACE_NAO_DEU_CERTO,
 	[EstadoJornada.FACE_CONFIRMADA]: TelaId.IDENTIDADE_CONFIRMADA,
 	[EstadoJornada.IDENTIDADE_CONFIRMADA]: TelaId.PREAPROVACAO_INTRO,
 	[EstadoJornada.TIPO_RENDA_ESCOLHIDO]: TelaId.DOCUMENTOS_CLT,
 	[EstadoJornada.DOCUMENTOS_PENDENTES]: TelaId.DOCUMENTOS_CLT,
-	[EstadoJornada.EM_ANALISE]: TelaId.PREAPROVACAO_EM_ANALISE,
+	[EstadoJornada.EM_ANALISE]: TelaId.EXPLORAR,
 	[EstadoJornada.APROVADA]: TelaId.PREAPROVACAO_APROVADA,
 	[EstadoJornada.PENDENTE]: TelaId.PREAPROVACAO_PENDENTE,
 	[EstadoJornada.RECUSADA]: TelaId.PREAPROVACAO_RECUSADA,
@@ -114,8 +124,19 @@ export class Jornada extends AggregateRoot {
 		return DOCUMENTOS_EXIGIDOS
 	}
 
-	/** A renda vem do cliente: só o informal faz a lista de extratos. */
+	/**
+	 * A renda vem do cliente: só o informal faz a lista de extratos. Esperando outra pessoa, a tela é a
+	 * de explorar os imóveis (task 85): a jornada não prende o cliente.
+	 *
+	 * Com os quatro documentos enviados, a jornada fica em DOCUMENTOS_PENDENTES: em produção ninguém chama
+	 * `enviarParaAnalise()` (o `ConfirmarDocumentoDoOnboarding` só registra o documento). Sem nada para o
+	 * cliente fazer, a tela também é a de explorar (review da #217); o `documentosEnviados` do GET /jornada
+	 * diz ao app que a lista está completa.
+	 */
 	telaAtual(renda: TipoRenda | null): TelaId {
+		if (this.estadoAtual === EstadoJornada.DOCUMENTOS_PENDENTES && this.enviados >= DOCUMENTOS_EXIGIDOS) {
+			return TelaId.EXPLORAR
+		}
 		if (TELAS_DE_DOCUMENTO.includes(this.estadoAtual) && renda === TipoRenda.INFORMAL) {
 			return TelaId.DOCUMENTOS_AUTONOMO
 		}
