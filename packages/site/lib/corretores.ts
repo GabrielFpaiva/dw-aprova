@@ -1,14 +1,14 @@
 /**
  * Os corretores da DW e a calibragem da narrativa de /colaboradores.
  *
- * ATENÇÃO: só os nomes são reais. Cargo, CRECI, frase, história e número de WhatsApp são
+ * ATENÇÃO: só os nomes são reais. Cargo, CRECI, frase e história são
  * DEMO e estão marcados NO VALOR, não em comentário — comentário não aparece na tela quando
  * alguém esquece de trocar. A §14 da spec lista tudo como bloqueio de publicação.
  *
  * Nenhuma foto de pessoa entra aqui sem autorização de uso de imagem assinada por quem
  * aparece nela. Enquanto não houver, `fotoRetrato` é null e o Retrato desenha o placeholder.
  */
-import { conversaNoWhatsapp } from '@/lib/conteudo'
+import { conversaNoWhatsapp, WHATSAPP } from '@/lib/conteudo'
 
 export type Corretor = {
 	slug: 'diego-sitonio' | 'william-honorio'
@@ -42,7 +42,7 @@ export const CORRETORES: Corretor[] = [
 		fotoRetrato: '/corretores/diego-sitonio.jpeg',
 		fotoAlt: 'Diego Sitonio, corretor da DW Imóveis JP',
 		focoRetrato: '50% 35%',
-		whatsapp: 'https://wa.me/5583900000000',
+		whatsapp: WHATSAPP,
 	},
 	{
 		slug: 'william-honorio',
@@ -58,7 +58,7 @@ export const CORRETORES: Corretor[] = [
 		fotoAlt: 'William Honorio, corretor da DW Imóveis JP',
 		// a foto é 9:16 e a moldura 2:3: o pen (L04) corta pelo meio, e o rosto continua inteiro
 		focoRetrato: '50% 50%',
-		whatsapp: 'https://wa.me/5583900000000',
+		whatsapp: WHATSAPP,
 	},
 ]
 
