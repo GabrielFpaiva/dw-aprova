@@ -247,6 +247,7 @@ Mudanças pedidas na reunião de 08/10/2026. Todas na `Sprint Atual` do ClickUp,
 | 93 | [API + Hub · Sem unidade: o cliente escolhe só a preferência de andar](https://app.clickup.com/t/86e3n5zh0) | Térreo, intermediário ou último. Valor do empreendimento; o cadastro de unidade sai. Absorve a 27. Migration |
 | 94 | [Hub · Novos nomes da triagem: Nada consta, Com restrição, Pendente](https://app.clickup.com/t/86e3n5znw) | Nome limpo → Nada consta, Nome sujo → Com restrição, Nome limpável → Pendente. Só o texto; o enum fica |
 | 95 | [Hub · Ordenar a lista de leads pelos mais recentes](https://app.clickup.com/t/86e3n5zp2) | Na A02 do Gerente, com a escolha na URL |
+| 96 | [API + Hub · Print e descrição opcionais no resultado da análise de crédito](https://app.clickup.com/t/86e3n5zux) | O correspondente anexa um print e escreve uma descrição, inclusive quando aprova. Opcional. Migration |
 
 ## Backlog — app do cliente
 
