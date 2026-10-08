@@ -361,6 +361,48 @@ describe('financiamento · HTTP e permissões', () => {
 		expect((await app.request(`/simulacoes/${simulacaoId}/pdf`, { method: 'POST' })).status).toBe(404)
 	})
 
+	/**
+	 * Task 88 (reunião de 08/10): o corretor registra o assinado subindo o PDF, pelas rotas, e o
+	 * correspondente baixa o arquivo para mandar ao banco. Sem o PDF, o corretor recebe 422.
+	 */
+	it('o corretor sobe o PDF assinado e registra o marco; o correspondente baixa o arquivo', async () => {
+		const id = await abrir()
+		expect((await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))).status).toBe(201)
+		usuario = corretor.usuario
+		expect((await chamar(`/processos-caixa/${id}/aceite`, {})).status).toBe(200)
+		usuario = correspondente.usuario
+		const formulario = await chamar(`/processos-caixa/${id}/formulario/envio`, {
+			contentType: 'application/pdf',
+			tamanhoBytes: PDF_MINIMO.byteLength,
+		})
+		const storage = env.bed.resolve<MockDocumentoStorage>(DocumentoStorage)
+		const emBranco = (formulario.body as { chave: string }).chave
+		storage.enviados.set(emBranco, { bytes: PDF_MINIMO, contentType: 'application/pdf' })
+		expect((await chamar(`/processos-caixa/${id}/formulario`, { chave: emBranco })).status).toBe(200)
+
+		usuario = corretor.usuario
+		expect(await chamar(`/processos-caixa/${id}/assinado-recebido`, {})).toEqual({
+			status: 422,
+			body: { error: 'ASSINADO_SEM_ARQUIVO' },
+		})
+		const envio = await chamar(`/processos-caixa/${id}/assinado/envio`, {
+			contentType: 'application/pdf',
+			tamanhoBytes: PDF_MINIMO.byteLength,
+		})
+		expect(envio.status).toBe(201)
+		const { chave } = envio.body as { chave: string }
+		const assinado = new TextEncoder().encode('%PDF-1.4\n% assinado\n%%EOF')
+		storage.enviados.set(chave, { bytes: assinado, contentType: 'application/pdf' })
+		expect((await chamar(`/processos-caixa/${id}/assinado-recebido`, { chave })).status).toBe(200)
+
+		usuario = correspondente.usuario
+		expect((await chamar(`/processos-caixa/${id}/assinado-recebido`, {})).status).toBe(409)
+		const download = await app.request(`/processos-caixa/${id}/assinado/arquivo`, { method: 'POST' })
+		expect(download.status).toBe(200)
+		expect(download.headers.get('content-type')).toBe('application/pdf')
+		expect(new Uint8Array(await download.arrayBuffer())).toEqual(assinado)
+	})
+
 	/** Task 66: as três rotas da C04 pelo corretor da negociação; o de outra carteira não acha o processo. */
 	it('o corretor da negociação faz a C04 inteira; o de outra carteira recebe 404, o Gerente 403', async () => {
 		const id = await abrir()

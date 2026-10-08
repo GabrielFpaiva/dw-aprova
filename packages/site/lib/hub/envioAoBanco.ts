@@ -89,6 +89,8 @@ const MENSAGEM: Record<string, string> = {
 	ARQUIVO_ACIMA_DO_LIMITE: 'O formulário passa do limite de tamanho de arquivo. Escolha um PDF menor.',
 	// O print da análise de crédito (task 96)
 	PRINT_INEXISTENTE: 'O print desta análise não está mais disponível.',
+	/** O PDF assinado que o corretor subiu (task 88) sumiu, ou o assinado foi registrado sem arquivo. */
+	ASSINADO_INEXISTENTE: 'O PDF do formulário assinado não está mais disponível. A tela já foi atualizada.',
 }
 
 /**

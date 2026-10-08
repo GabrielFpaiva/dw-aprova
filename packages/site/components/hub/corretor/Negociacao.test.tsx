@@ -70,6 +70,40 @@ describe('hub · B08 aba Financiamento larga', () => {
 	})
 })
 
+/**
+ * Task 88 (reunião de 08/10): o corretor registra o formulário assinado subindo o PDF. O botão vem da API
+ * (`REGISTRAR_ASSINADO`) e abre o seletor de PDF do navegador; na visão do Gerente, nunca.
+ */
+describe('hub · B08 formulário assinado pelo corretor', () => {
+	const comAssinado = (extra: Partial<Props> = {}) =>
+		renderToStaticMarkup(
+			<NegociacaoDoCorretor
+				{...comSimulacao({
+					acoes: { ...(Padrao.args as Props).acoes, registrarAssinado: true },
+					aoEnviarAssinado: () => {},
+					...extra,
+				})}
+			/>,
+		)
+
+	it('aparece quando a API oferece, com o seletor de PDF', () => {
+		const html = comAssinado()
+		expect(html).toContain('Enviar formulário assinado')
+		expect(html).toMatch(/<input[^>]*type="file"[^>]*accept="application\/pdf,.pdf"/)
+	})
+
+	it('some quando a API não oferece, e na visão do Gerente', () => {
+		expect(renderToStaticMarkup(<NegociacaoDoCorretor {...comSimulacao({})} />)).not.toContain(
+			'Enviar formulário assinado',
+		)
+		expect(comAssinado({ somenteLeitura: true })).not.toContain('Enviar formulário assinado')
+	})
+
+	it('sem quem trate o arquivo, o botão não aparece', () => {
+		expect(comAssinado({ aoEnviarAssinado: undefined })).not.toContain('Enviar formulário assinado')
+	})
+})
+
 /** Task 66 (decisão 8 de 29/09): o corretor simula na carteira dele, pela C04. */
 describe('hub · B08 "Cadastrar simulação"', () => {
 	it('aparece no painel do financiamento quando a leitura admite, ao lado do aceite', () => {

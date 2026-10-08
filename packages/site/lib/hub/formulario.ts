@@ -13,6 +13,8 @@ export interface AssinaturaLida {
 	formularioPor: string | null
 	entrevistaEm: Date | null
 	assinadoEm: Date | null
+	/** O corretor registrou o assinado subindo o PDF (task 88). A API de antes não manda. */
+	assinadoComArquivo?: boolean
 	/** A renda do cliente tem parte informal: a entrevista é marco deste processo. */
 	pedeEntrevista: boolean
 }
@@ -30,7 +32,9 @@ export function complementoDaAssinatura(a: AssinaturaLida | null | undefined): s
 				? `entrevista em ${diaMes(a.entrevistaEm)}`
 				: 'entrevista a fazer'
 			: null,
-		a.assinadoEm ? `assinado recebido em ${diaMes(a.assinadoEm)}` : null,
+		a.assinadoEm
+			? `assinado recebido em ${diaMes(a.assinadoEm)}${a.assinadoComArquivo ? ', com o PDF' : ''}`
+			: null,
 	]
 		.filter(Boolean)
 		.join(' · ')
@@ -76,3 +80,30 @@ export async function liberarFormulario(processoId: string, arquivo: File): Prom
 
 /** O caminho do download do formulário (POST, como o PDF da simulação: deixa evento). */
 export const caminhoDoFormulario = (processoId: string) => `/processos-caixa/${processoId}/formulario/arquivo`
+
+/**
+ * O assinado pelo corretor (task 88, reunião de 08/10): a URL assinada, o navegador sobe o PDF direto ao
+ * storage, e o registro do marco com a chave. A API confere que o arquivo chegou (`FORMULARIO_NAO_ENVIADO`).
+ */
+export async function enviarAssinado(processoId: string, arquivo: File): Promise<void> {
+	const envio = await chamarApi<{ chave: string; url: string }>(
+		`/processos-caixa/${processoId}/assinado/envio`,
+		{
+			metodo: 'POST',
+			corpo: { contentType: 'application/pdf', tamanhoBytes: arquivo.size },
+		},
+	)
+	const subida = await fetch(envio.url, {
+		method: 'PUT',
+		headers: { 'Content-Type': 'application/pdf' },
+		body: arquivo,
+	})
+	if (!subida.ok) throw new ErroDaApi(subida.status, 'FORMULARIO_NAO_ENVIADO')
+	await chamarApi(`/processos-caixa/${processoId}/assinado-recebido`, {
+		metodo: 'POST',
+		corpo: { chave: envio.chave },
+	})
+}
+
+/** O caminho do download do PDF assinado (POST, como o do formulário: deixa evento). */
+export const caminhoDoAssinado = (processoId: string) => `/processos-caixa/${processoId}/assinado/arquivo`

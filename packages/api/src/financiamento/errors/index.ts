@@ -44,6 +44,10 @@ export type ApplicationErrors =
 	| 'FORMULARIO_NAO_ENVIADO'
 	/** O formulário liberado aponta para um arquivo que sumiu do storage, ou o processo não tem um. */
 	| 'FORMULARIO_INEXISTENTE'
+	/** O corretor registra o assinado só subindo o PDF dele (task 88): sem a chave, recusa. */
+	| 'ASSINADO_SEM_ARQUIVO'
+	/** O processo não tem o PDF assinado (o correspondente registrou sem arquivo), ou ele sumiu do storage. */
+	| 'ASSINADO_INEXISTENTE'
 	/** O arquivo não é o PDF do simulador da Caixa: sem o título dele na página 1, ou ilegível. */
 	| 'PDF_NAO_RECONHECIDO'
 	/**

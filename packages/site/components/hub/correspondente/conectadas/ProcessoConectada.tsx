@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation'
 import { useCallback, useState } from 'react'
 import { baixarPrintDaAnalise, resumoDoCredito } from '@/lib/hub/analiseDeCredito'
 import { comAnotacoes } from '@/lib/hub/anotacao'
-import { chamarApi, ErroDaApi } from '@/lib/hub/api'
+import { baixarArquivo, chamarApi, ErroDaApi } from '@/lib/hub/api'
 import {
 	corpoDoEnvio,
 	type EnvioDigitado,
@@ -18,7 +18,7 @@ import {
 } from '@/lib/hub/envioAoBanco'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { data, diaMes, diasNaEtapa, iniciais as iniciaisDe } from '@/lib/hub/formatar'
-import { liberarFormulario, problemaDoFormulario } from '@/lib/hub/formulario'
+import { caminhoDoAssinado, liberarFormulario, problemaDoFormulario } from '@/lib/hub/formulario'
 import { useAcao } from '@/lib/hub/useAcao'
 import { ETAPA_ADICIONADA, useAdicionarEtapa } from '@/lib/hub/useAdicionarEtapa'
 import { useAnaliseDeCredito } from '@/lib/hub/useAnaliseDeCredito'
@@ -178,6 +178,29 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 					: 'Formulário liberado. O corretor foi avisado para baixar e levar ao cliente.',
 				chave: Date.now(),
 			})
+	}
+
+	/**
+	 * O PDF assinado que o corretor subiu (task 88): `POST /processos-caixa/:id/assinado/arquivo`, como o
+	 * formulário — sem finalidade nem carimbo, e auditado. Baixa direto: é para mandar ao banco.
+	 */
+	async function baixarAssinado() {
+		if (andamento.ocupada) return
+		andamento.limparErro()
+		await andamento.executar('BAIXAR_ASSINADO', async () => {
+			try {
+				const url = URL.createObjectURL(await baixarArquivo(caminhoDoAssinado(id), {}))
+				const link = document.createElement('a')
+				link.href = url
+				link.download = 'formulario-assinado.pdf'
+				link.click()
+				setTimeout(() => URL.revokeObjectURL(url), 60_000)
+			} catch (e) {
+				// o arquivo sumiu ou o processo mudou: a releitura tira o botão
+				if (e instanceof ErroDaApi && (e.status === 404 || e.status === 409)) void leitura.recarregar()
+				throw e
+			}
+		})
 	}
 
 	/** Escreve e relê. Se a API diz que a tela está velha, relê do mesmo jeito e devolve o erro. */
@@ -349,8 +372,9 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 					pendencia: `${base}/retorno?tipo=INCONFORMIDADE&corretor=1`,
 				}}
 				aoAgir={agir}
-				ocupada={andamento.ocupada as AcaoDireta | 'LIBERAR_FORMULARIO' | null}
+				ocupada={andamento.ocupada as AcaoDireta | 'LIBERAR_FORMULARIO' | 'BAIXAR_ASSINADO' | null}
 				aoLiberarFormulario={andamento.ocupada ? undefined : liberar}
+				aoBaixarAssinado={baixarAssinado}
 				formularioLiberado={l.complemento.assinatura?.formularioEm != null}
 				aoRefazerSimulacao={
 					l.acoes.includes('REFAZER_SIMULACAO') && !andamento.ocupada

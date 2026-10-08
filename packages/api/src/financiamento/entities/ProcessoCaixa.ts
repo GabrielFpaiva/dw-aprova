@@ -135,6 +135,14 @@ export interface FormularioLiberado extends Marco {
 }
 
 /**
+ * O marco 4: o formulário assinado em mãos. `chave` é o PDF assinado, quando quem registrou o subiu (o
+ * corretor, desde a task 88); o correspondente registra sem arquivo, como na task 03.
+ */
+export interface AssinadoRecebido extends Marco {
+	chave?: string | null
+}
+
+/**
  * Os quatro marcos entre a simulação e o envio à Caixa. Nulos até o registro; o processo que passou
  * por esta etapa antes da task 03 continua sem nenhum, e o envio dele não é travado (`registrarEnvio`).
  */
@@ -145,8 +153,11 @@ export interface MarcosDaAssinatura {
 	formulario: FormularioLiberado | null
 	/** 3. A entrevista da renda informal foi feita: o corretor lança, só em renda informal. */
 	entrevista: Marco | null
-	/** 4. O formulário assinado chegou em mãos: só registro, sem anexo. Destrava o envio à Caixa. */
-	assinadoRecebido: Marco | null
+	/**
+	 * 4. O formulário assinado chegou em mãos. Destrava o envio à Caixa. Com o PDF quando o corretor o
+	 * registra (task 88); só data e quem quando é o correspondente.
+	 */
+	assinadoRecebido: AssinadoRecebido | null
 }
 
 const PREFIXO_DO_FORMULARIO = 'formulario/'
@@ -207,7 +218,7 @@ export interface ProcessoCaixaProps {
 	aceite?: Marco | null
 	formulario?: FormularioLiberado | null
 	entrevista?: Marco | null
-	assinadoRecebido?: Marco | null
+	assinadoRecebido?: AssinadoRecebido | null
 }
 export const TRANSICOES: Record<E, readonly E[]> = {
 	DOCUMENTOS_RECEBIDOS: [E.ANALISE_CREDITO, E.CREDITO_NAO_APROVADO],
@@ -284,7 +295,9 @@ export class ProcessoCaixa extends AggregateRoot {
 		if (
 			!marcosValidos(marcos) ||
 			!marcosCabemNaEtapa(props.etapa, marcos) ||
-			(marcos.formulario && !ehChaveDoFormularioDoProcesso(marcos.formulario.chave, props.id))
+			(marcos.formulario && !ehChaveDoFormularioDoProcesso(marcos.formulario.chave, props.id)) ||
+			(marcos.assinadoRecebido?.chave &&
+				!ehChaveDoFormularioDoProcesso(marcos.assinadoRecebido.chave, props.id))
 		)
 			throw new BaseError('PROCESSO_CORROMPIDO')
 		new Id(props.negociacaoId)
@@ -437,14 +450,23 @@ export class ProcessoCaixa extends AggregateRoot {
 		this.atualizar()
 		this.props.entrevista = { em: this.props.atualizadoEm, por: new Id(por).value }
 	}
-	/** O marco 4: o formulário assinado chegou em mãos. Só registro: sem digitalização, sem anexo. */
-	registrarAssinadoRecebido(por: string): void {
+	/**
+	 * O marco 4: o formulário assinado chegou em mãos. O correspondente só registra (task 03); o corretor
+	 * registra subindo o PDF assinado (`chave`, task 88). Quem registra primeiro fecha o marco. O PDF é um
+	 * arquivo novo deste processo: nem o de outro, nem o formulário em branco que o correspondente liberou.
+	 */
+	registrarAssinadoRecebido(por: string, chave: string | null = null): void {
 		this.exigirAssinatura()
 		if (this.props.assinadoRecebido)
 			throw new BaseError('MARCO_JA_REGISTRADO', { marco: 'ASSINADO_RECEBIDO' })
 		if (!this.props.formulario) throw new BaseError('FORMULARIO_NAO_LIBERADO')
+		if (
+			chave !== null &&
+			(!ehChaveDoFormularioDoProcesso(chave, this.id.value) || chave === this.props.formulario.chave)
+		)
+			throw new BaseError('FORMULARIO_INVALIDO', { processoId: this.id.value, motivo: 'assinado' })
 		this.atualizar()
-		this.props.assinadoRecebido = { em: this.props.atualizadoEm, por: new Id(por).value }
+		this.props.assinadoRecebido = { em: this.props.atualizadoEm, por: new Id(por).value, chave }
 	}
 
 	/**

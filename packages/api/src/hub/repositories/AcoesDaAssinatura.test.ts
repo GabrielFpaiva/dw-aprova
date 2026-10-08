@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { acoesDaAssinatura } from './DrizzleLeiturasDoCorrespondente'
+import { acoesDaAssinatura, comOAssinado } from './DrizzleLeiturasDoCorrespondente'
 import { acoesDoCorretor } from './DrizzleLeiturasDoCorretor'
 import type { AssinaturaLida } from './LeiturasDoHub'
 
@@ -10,6 +10,7 @@ const semMarcos: AssinaturaLida = {
 	formularioPor: null,
 	entrevistaEm: null,
 	assinadoEm: null,
+	assinadoComArquivo: false,
 	pedeEntrevista: false,
 }
 const aceito = { ...semMarcos, aceiteEm: ontem }
@@ -43,6 +44,19 @@ describe('a etapa de assinatura nas telas (task 03)', () => {
 		it('o processo de antes da task, sem aceite gravado, segue enviando como antes', () => {
 			expect(acoesDaAssinatura(semMarcos)).toContain('REGISTRAR_ENVIO')
 		})
+
+		/** Task 88: o PDF que o corretor subiu, para o correspondente mandar ao banco, em qualquer etapa. */
+		it('com o PDF assinado do corretor, o correspondente baixa o arquivo; sem ele, não', () => {
+			const assinado = { ...aceito, formularioEm: ontem, assinadoEm: ontem }
+			expect(comOAssinado(['REGISTRAR_ENVIO'], { ...assinado, assinadoComArquivo: true })).toEqual([
+				'REGISTRAR_ENVIO',
+				'BAIXAR_ASSINADO',
+			])
+			expect(comOAssinado(['AVANCAR_ETAPA'], { ...assinado, assinadoComArquivo: true })).toContain(
+				'BAIXAR_ASSINADO',
+			)
+			expect(comOAssinado(['REGISTRAR_ENVIO'], assinado)).not.toContain('BAIXAR_ASSINADO')
+		})
 	})
 
 	describe('B08 · o que o corretor pode fazer', () => {
@@ -55,6 +69,23 @@ describe('a etapa de assinatura nas telas (task 03)', () => {
 					formularioEm: ontem,
 				}),
 			).toContain('BAIXAR_FORMULARIO')
+		})
+
+		/** Task 88 (08/10): o corretor registra o assinado subindo o PDF; quem registra primeiro fecha. */
+		it('registra o assinado com o formulário liberado, até alguém registrar', () => {
+			const liberado = { ...aceito, formularioEm: ontem }
+			expect(acoesDoCorretor('FINANCIAMENTO_EM_ANDAMENTO', 'AGUARDANDO_ASSINATURA', aceito)).not.toContain(
+				'REGISTRAR_ASSINADO',
+			)
+			expect(acoesDoCorretor('FINANCIAMENTO_EM_ANDAMENTO', 'AGUARDANDO_ASSINATURA', liberado)).toContain(
+				'REGISTRAR_ASSINADO',
+			)
+			expect(
+				acoesDoCorretor('FINANCIAMENTO_EM_ANDAMENTO', 'AGUARDANDO_ASSINATURA', {
+					...liberado,
+					assinadoEm: ontem,
+				}),
+			).not.toContain('REGISTRAR_ASSINADO')
 		})
 
 		it('registra a entrevista só com renda informal, e uma vez', () => {

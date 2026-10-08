@@ -110,6 +110,23 @@ export const AguardandoAssinatura: StoryObj<typeof Processo> = {
 	},
 }
 
+/**
+ * Task 88, fora do pen: o corretor registrou o assinado subindo o PDF. O correspondente baixa o arquivo e
+ * registra o envio ao banco.
+ */
+export const AssinadoPeloCorretor: StoryObj<typeof Processo> = {
+	args: {
+		...AguardandoAssinatura.args,
+		acoes: ['REGISTRAR_ENVIO', 'REFAZER_SIMULACAO', 'BAIXAR_ASSINADO'],
+		aoBaixarAssinado: () => {},
+		etapas: (AguardandoAssinatura.args?.etapas ?? []).map(e =>
+			e.titulo === 'Aguardando assinatura'
+				? { ...e, detalhe: '22/08 · formulário liberado em 22/08 · assinado recebido em 24/08, com o PDF' }
+				: e,
+		),
+	},
+}
+
 /** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
 export const Carregando = {
 	render: () => (

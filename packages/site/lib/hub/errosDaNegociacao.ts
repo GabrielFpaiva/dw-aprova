@@ -59,6 +59,13 @@ const MENSAGEM: Record<string, string> = {
 		'O correspondente refez a simulação. Espere a nova para registrar o aceite do cliente.',
 	/** O print da análise de crédito (task 96) sumiu do storage. */
 	PRINT_INEXISTENTE: 'O print desta análise não foi encontrado. Avise o correspondente.',
+	/** O formulário assinado que o corretor sobe (task 88): o marco é um só, e o arquivo é PDF. */
+	MARCO_JA_REGISTRADO: 'O formulário assinado já foi registrado. A tela já foi atualizada.',
+	FORMULARIO_NAO_LIBERADO: 'O correspondente ainda não liberou o formulário. A tela já foi atualizada.',
+	FORMULARIO_INVALIDO: 'O arquivo não é um PDF válido. Escolha o PDF do formulário assinado.',
+	FORMULARIO_NAO_ENVIADO: 'O PDF não chegou ao Hub. Tente de novo.',
+	ARQUIVO_ACIMA_DO_LIMITE: 'O PDF passa do limite de tamanho de arquivo. Escolha um arquivo menor.',
+	ASSINADO_SEM_ARQUIVO: 'Escolha o PDF do formulário assinado.',
 }
 
 const GENERICA = 'Não foi possível concluir. Tente de novo.'

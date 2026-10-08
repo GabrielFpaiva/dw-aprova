@@ -51,6 +51,8 @@ export const AssinaturaLidaSchema = z.object({
 	formularioPor: z.string().nullable(),
 	entrevistaEm: z.date().nullable(),
 	assinadoEm: z.date().nullable(),
+	/** O corretor subiu o PDF assinado (task 88): o correspondente o baixa na C02. */
+	assinadoComArquivo: z.boolean(),
 	pedeEntrevista: z.boolean(),
 })
 

@@ -107,6 +107,42 @@ describe('Etapa pós-simulação (task 03): os quatro marcos', () => {
 			expect(p.marcos.assinadoRecebido?.por).toBe(correspondente)
 			expect(() => p.registrarAssinadoRecebido(id())).toThrow('MARCO_JA_REGISTRADO')
 		})
+
+		/**
+		 * Task 88 (reunião de 08/10): o corretor registra o mesmo marco subindo o PDF assinado. Quem registra
+		 * primeiro fecha o marco; o arquivo fica junto dele, para o correspondente baixar e mandar ao banco.
+		 */
+		it('guarda o PDF assinado junto do marco, quando vem com arquivo', () => {
+			const p = aguardandoAssinatura()
+			p.liberarFormulario(chave(p.id.value), id())
+			const corretor = id()
+			const assinado = chave(p.id.value)
+			p.registrarAssinadoRecebido(corretor, assinado)
+			expect(p.marcos.assinadoRecebido).toMatchObject({ por: corretor, chave: assinado })
+		})
+
+		it('sem arquivo, o marco fica sem chave, como sempre foi', () => {
+			const p = aguardandoAssinatura()
+			p.liberarFormulario(chave(p.id.value), id())
+			p.registrarAssinadoRecebido(id())
+			expect(p.marcos.assinadoRecebido?.chave ?? null).toBeNull()
+		})
+
+		it('recusa o PDF de outro processo e o próprio formulário em branco como assinado', () => {
+			const p = aguardandoAssinatura()
+			const emBranco = chave(p.id.value)
+			p.liberarFormulario(emBranco, id())
+			expect(() => p.registrarAssinadoRecebido(id(), chave(id()))).toThrow('FORMULARIO_INVALIDO')
+			expect(() => p.registrarAssinadoRecebido(id(), emBranco)).toThrow('FORMULARIO_INVALIDO')
+			expect(p.marcos.assinadoRecebido).toBeNull()
+		})
+
+		it('o segundo a registrar, com ou sem arquivo, é recusado: o marco é um só', () => {
+			const p = aguardandoAssinatura()
+			p.liberarFormulario(chave(p.id.value), id())
+			p.registrarAssinadoRecebido(id())
+			expect(() => p.registrarAssinadoRecebido(id(), chave(p.id.value))).toThrow('MARCO_JA_REGISTRADO')
+		})
 	})
 
 	describe('o assinado destrava o envio à Caixa', () => {
@@ -208,6 +244,18 @@ describe('Etapa pós-simulação (task 03): os quatro marcos', () => {
 			expect(() =>
 				ProcessoCaixa.restore({ ...props, assinadoRecebido: { em: new Date(), por: id() } }),
 			).toThrow('PROCESSO_CORROMPIDO')
+		})
+
+		it('recusa o PDF assinado de outro processo, ou sem o marco', () => {
+			const p = aguardandoAssinatura()
+			p.liberarFormulario(chave(p.id.value), id())
+			p.registrarAssinadoRecebido(id(), chave(p.id.value))
+			const props = p.toProps()
+			const assinado = props.assinadoRecebido!
+			expect(() =>
+				ProcessoCaixa.restore({ ...props, assinadoRecebido: { ...assinado, chave: chave(id()) } }),
+			).toThrow('PROCESSO_CORROMPIDO')
+			expect(() => ProcessoCaixa.restore(props)).not.toThrow()
 		})
 
 		it('o processo sem marcos de antes da task continua legível', () => {

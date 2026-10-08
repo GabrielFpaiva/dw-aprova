@@ -282,7 +282,12 @@ export const DADOS_POR_ACAO = {
 	/** Evento do download do formulário: sem finalidade e sem nada do arquivo (como o PDF da simulação). */
 	baixar_formulario: z.object({}),
 	registrar_entrevista_da_renda_informal: z.object({ etapa: z.string() }),
-	registrar_assinado_recebido: z.object({ etapa: z.string() }),
+	/** `comArquivo`: o corretor subiu o PDF assinado (task 88); o correspondente registra sem arquivo. */
+	registrar_assinado_recebido: z.object({ etapa: z.string(), comArquivo: z.boolean().optional() }),
+	/** O pedido da URL de envio do PDF assinado pelo corretor (task 88). Sem `etapa`, como o do formulário. */
+	iniciar_assinado: z.object({}),
+	/** Evento do download do PDF assinado (task 88): sem finalidade e sem nada do arquivo. */
+	baixar_assinado: z.object({}),
 	resolver_pendencia: z.object({ retornoId: z.string(), etapa: z.string() }),
 	registrar_contrato_assinado: z.object({ etapa: z.string() }),
 	// financeiro (task 68) — o pós-conformidade; o número da nota fica só na tabela

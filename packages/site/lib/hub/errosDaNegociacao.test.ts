@@ -21,6 +21,22 @@ describe('hub · texto do erro das ações da negociação', () => {
 			'Declare a renda do cliente em Documentos do cliente: ela define se a primeira leva pede contracheque.',
 		)
 	})
+	/** Task 88: o formulário assinado que o corretor sobe na B08. */
+	it('o assinado pelo corretor diz o que houve com o PDF ou com o marco', () => {
+		expect(mensagemDoErro(new ErroDaApi(409, 'MARCO_JA_REGISTRADO'))).toBe(
+			'O formulário assinado já foi registrado. A tela já foi atualizada.',
+		)
+		expect(mensagemDoErro(new ErroDaApi(422, 'FORMULARIO_INVALIDO'))).toBe(
+			'O arquivo não é um PDF válido. Escolha o PDF do formulário assinado.',
+		)
+		expect(mensagemDoErro(new ErroDaApi(409, 'FORMULARIO_NAO_ENVIADO'))).toBe(
+			'O PDF não chegou ao Hub. Tente de novo.',
+		)
+		expect(mensagemDoErro(new ErroDaApi(422, 'ARQUIVO_ACIMA_DO_LIMITE'))).toBe(
+			'O PDF passa do limite de tamanho de arquivo. Escolha um arquivo menor.',
+		)
+	})
+
 	it('código sem texto próprio, ou erro que não é da API, cai no genérico', () => {
 		expect(mensagemDoErro(new ErroDaApi(500, 'ERRO_INESPERADO'))).toBe(
 			'Não foi possível concluir. Tente de novo.',

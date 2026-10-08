@@ -100,9 +100,11 @@ export async function assinaturaDoProcesso(id: string): Promise<AssinaturaLida> 
 			formulario_por: string | null
 			entrevista_em: string | Date | null
 			assinado_em: string | Date | null
+			assinado_com_arquivo: boolean | null
 			pede_entrevista: boolean | null
 		}>(sql`
 			select p.aceite_em, p.formulario_em, u.nome as formulario_por, p.entrevista_em, p.assinado_em,
+				p.assinado_chave is not null as assinado_com_arquivo,
 				c.renda_tipo in ('INFORMAL', 'FORMAL_E_INFORMAL') as pede_entrevista
 			from processo_caixa p
 				join negociacao n on n.id = p.negociacao_id
@@ -117,8 +119,17 @@ export async function assinaturaDoProcesso(id: string): Promise<AssinaturaLida> 
 		formularioPor: a?.formulario_por ?? null,
 		entrevistaEm: data(a?.entrevista_em ?? null),
 		assinadoEm: data(a?.assinado_em ?? null),
+		assinadoComArquivo: a?.assinado_com_arquivo === true,
 		pedeEntrevista: a?.pede_entrevista === true,
 	}
+}
+
+/**
+ * O PDF assinado que o corretor subiu (task 88): o correspondente o baixa para mandar ao banco, e a ação
+ * vale em qualquer etapa (o reenvio depois de uma inconformidade também pode pedir o arquivo).
+ */
+export function comOAssinado(acoes: AcaoDoProcesso[], m: AssinaturaLida): AcaoDoProcesso[] {
+	return m.assinadoComArquivo ? [...acoes, 'BAIXAR_ASSINADO'] : acoes
 }
 
 /**
@@ -569,13 +580,16 @@ export async function processoDoCorrespondente(
 		},
 		// Reenviar e a conformidade esperam o corretor terminar as correções que são dele: é a
 		// mesma recusa (CORRECAO_EM_ABERTO) de `AvancarEtapaBancaria` e de `ProcessoCaixa.registrarRetorno`.
-		acoes: (p.etapa === 'AGUARDANDO_ASSINATURA'
-			? acoesDaAssinatura(assinatura)
-			: (ACOES_DA_ETAPA[p.etapa] ?? [])
-		).filter(
-			acao =>
-				(acao !== 'REENVIAR' && acao !== 'REGISTRAR_CONFORMIDADE') ||
-				!retornos.some(r => r.abrePendencia && !r.resolvidoEm),
+		acoes: comOAssinado(
+			(p.etapa === 'AGUARDANDO_ASSINATURA'
+				? acoesDaAssinatura(assinatura)
+				: (ACOES_DA_ETAPA[p.etapa] ?? [])
+			).filter(
+				acao =>
+					(acao !== 'REENVIAR' && acao !== 'REGISTRAR_CONFORMIDADE') ||
+					!retornos.some(r => r.abrePendencia && !r.resolvidoEm),
+			),
+			assinatura,
 		),
 		limiteDeArquivoMb: await limiteDeArquivoVigenteMb(),
 		simulacoes,

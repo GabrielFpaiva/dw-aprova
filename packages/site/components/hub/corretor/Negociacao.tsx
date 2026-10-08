@@ -6,6 +6,7 @@ import {
 	Eye,
 	FileCheck,
 	FilePlus,
+	FileUp,
 	KeyRound,
 	MessageSquareText,
 	Paperclip,
@@ -14,7 +15,7 @@ import {
 	TriangleAlert,
 } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useRef } from 'react'
 import type { EstadoDoBotao } from '@/lib/hub/acoesDaNegociacao'
 import type { FinanceiroLido } from '@/lib/hub/financeiro'
 import { listaPorExtenso } from '@/lib/hub/formatar'
@@ -77,6 +78,11 @@ export interface NegociacaoDoCorretorProps {
 		baixarFormulario?: boolean
 		/** A entrevista da renda informal feita (task 03). Da API, pela renda do cliente. */
 		registrarEntrevista?: boolean
+		/**
+		 * O formulário assinado, com o PDF (task 88). Da API: com o formulário liberado, até alguém (ele ou
+		 * o correspondente) registrar o assinado.
+		 */
+		registrarAssinado?: boolean
 	}
 	/** "Não está em conformidade" passado a ele pelo correspondente, ainda sem correção. */
 	inconformidade?: { subtitulo: string; texto: string } | null
@@ -85,6 +91,11 @@ export interface NegociacaoDoCorretorProps {
 	aoBaixarFormulario?: () => void
 	baixandoFormulario?: boolean
 	aoRegistrarEntrevista?: () => void
+	/**
+	 * O PDF assinado escolhido no seletor do navegador (task 88). Sem ele, o botão não aparece: a tela
+	 * não oferece o que não sabe fazer.
+	 */
+	aoEnviarAssinado?: (arquivo: File) => void
 	/** Abre a C04 do processo, na navbar do corretor. */
 	aoCadastrarSimulacao?: () => void
 	/**
@@ -109,7 +120,7 @@ export interface NegociacaoDoCorretorProps {
 	/** Uma ação do financiamento no ar: os dois botões desligam. */
 	enviandoFinanciamento?: boolean
 	/** Qual das ações do financiamento está em andamento: o botão dela gira, os outros esperam. */
-	financiamentoEmCurso?: 'aceite' | 'contrato' | 'sinalizacao' | 'correcao' | 'entrevista' | null
+	financiamentoEmCurso?: 'aceite' | 'contrato' | 'sinalizacao' | 'correcao' | 'entrevista' | 'assinado' | null
 	/**
 	 * O PDF da simulação vigente, quando ela tem um (spec da simulação por PDF, §5): "Ver PDF" abre
 	 * numa aba e "Baixar PDF" salva. Sem finalidade e sem carimbo — não é o C07.
@@ -169,6 +180,46 @@ const ABAS: { id: AbaDaNegociacao; rotulo: string }[] = [
 	{ id: 'VISITAS', rotulo: 'Visitas' },
 	{ id: 'HISTORICO', rotulo: 'Histórico' },
 ]
+
+/**
+ * "Enviar formulário assinado" (task 88, reunião de 08/10): abre o seletor de PDF do navegador, e o
+ * arquivo escolhido vai para quem sobe e registra o marco. Componente próprio para cada botão ter o seu
+ * seletor, como o "Liberar formulário" da C02.
+ */
+function EnviarAssinado(props: {
+	desabilitado?: boolean
+	carregando?: boolean
+	aoEscolher: (arquivo: File) => void
+}) {
+	const seletor = useRef<HTMLInputElement>(null)
+	return (
+		<>
+			<Botao
+				variante="primario"
+				icone={FileUp}
+				desabilitado={props.desabilitado}
+				carregando={props.carregando}
+				aoClicar={() => seletor.current?.click()}
+			>
+				Enviar formulário assinado
+			</Botao>
+			<input
+				ref={seletor}
+				type="file"
+				accept="application/pdf,.pdf"
+				hidden
+				aria-hidden="true"
+				tabIndex={-1}
+				onChange={e => {
+					const arquivo = e.currentTarget.files?.[0]
+					// o mesmo arquivo de novo também dispara: o valor sai a cada escolha
+					e.currentTarget.value = ''
+					if (arquivo) props.aoEscolher(arquivo)
+				}}
+			/>
+		</>
+	)
+}
 
 /** B08 · Corretor — negociação (P8i5D; em contrato assinado, XHcq3). */
 export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
@@ -346,6 +397,15 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 								>
 									Entrevista da renda informal feita
 								</Botao>
+							</div>
+						) : null}
+						{props.acoes.registrarAssinado && props.aoEnviarAssinado && !props.somenteLeitura ? (
+							<div className="dwhub-pendencia" data-continua>
+								<EnviarAssinado
+									desabilitado={props.enviandoFinanciamento}
+									carregando={props.financiamentoEmCurso === 'assinado'}
+									aoEscolher={props.aoEnviarAssinado}
+								/>
 							</div>
 						) : null}
 						{props.acoes.registrarContrato ? (

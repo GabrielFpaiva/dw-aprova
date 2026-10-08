@@ -234,7 +234,7 @@ export const ComSimulacaoPronta: StoryObj<typeof NegociacaoDoCorretor> = {
 
 /**
  * A aba Financiamento (teste de 28/09), aguardando a assinatura (task 03): os dados do processo, o PDF da
- * simulação e as ações do corretor. Sem frame no pen: é o painel da lateral da Jornada sozinho na aba.
+ * simulação e as ações do corretor, com o "Enviar formulário assinado" da task 88. Sem frame no pen: é o painel da lateral da Jornada sozinho na aba.
  */
 export const AbaFinanciamento: StoryObj<typeof NegociacaoDoCorretor> = {
 	args: {
@@ -259,8 +259,11 @@ export const AbaFinanciamento: StoryObj<typeof NegociacaoDoCorretor> = {
 			registrarContrato: false,
 			baixarFormulario: true,
 			registrarEntrevista: true,
+			// task 88: com o formulário liberado, o corretor sobe o PDF assinado
+			registrarAssinado: true,
 		},
 		aoBaixarFormulario: () => {},
+		aoEnviarAssinado: () => {},
 	},
 }
 

@@ -179,6 +179,7 @@ describe('hub · C02 processo do correspondente', () => {
 					formularioPor: null,
 					entrevistaEm: null,
 					assinadoEm: null,
+					assinadoComArquivo: false,
 					pedeEntrevista: false,
 				},
 			})
@@ -250,6 +251,49 @@ describe('hub · C02 processo do correspondente', () => {
 			const { p: comCorrecao } = await processo('INCONFORME', { protocolo: 'P-4' })
 			await criarRetorno({ processoId: comCorrecao.id, registradoPor: CORRESPONDENTE_ID })
 			expect((await ler(comCorrecao.id)).acoes).toEqual(['REGISTRAR_INCONFORMIDADE'])
+		},
+		LENTO,
+	)
+
+	/**
+	 * Task 88 (reunião de 08/10): o corretor registrou o assinado subindo o PDF. A C02 diz que há arquivo
+	 * e oferece baixá-lo, antes e depois do envio; sem o arquivo (o correspondente só registrou), não.
+	 */
+	it(
+		'com o PDF assinado do corretor, a C02 oferece baixar o arquivo, antes e depois do envio',
+		async () => {
+			const id = crypto.randomUUID()
+			const marcos = (comArquivo: boolean) => ({
+				id: comArquivo ? id : crypto.randomUUID(),
+				aceiteEm: diasAtras(3, AGORA),
+				aceitePor: CORRETOR_ID,
+				formularioEm: diasAtras(2, AGORA),
+				formularioPor: CORRESPONDENTE_ID,
+				assinadoEm: diasAtras(1, AGORA),
+				assinadoPor: comArquivo ? CORRETOR_ID : CORRESPONDENTE_ID,
+			})
+			const { p } = await processo('AGUARDANDO_ASSINATURA', {
+				...marcos(true),
+				formularioChave: `formulario/${id}/${crypto.randomUUID()}.pdf`,
+				assinadoChave: `formulario/${id}/${crypto.randomUUID()}.pdf`,
+			})
+			const tela = await ler(p.id)
+			expect(tela.complemento.assinatura.assinadoComArquivo).toBe(true)
+			expect(tela.acoes).toEqual(['REGISTRAR_ENVIO', 'REFAZER_SIMULACAO', 'BAIXAR_ASSINADO'])
+
+			await db.execute(
+				sql`update processo_caixa set etapa = 'DOCUMENTACAO_ENVIADA', protocolo = 'P-88' where id = ${p.id}`,
+			)
+			expect((await ler(p.id)).acoes).toEqual(['AVANCAR_ETAPA', 'BAIXAR_ASSINADO'])
+
+			const semArquivo = marcos(false)
+			const { p: soRegistro } = await processo('AGUARDANDO_ASSINATURA', {
+				...semArquivo,
+				formularioChave: `formulario/${semArquivo.id}/${crypto.randomUUID()}.pdf`,
+			})
+			const outra = await ler(soRegistro.id)
+			expect(outra.complemento.assinatura.assinadoComArquivo).toBe(false)
+			expect(outra.acoes).not.toContain('BAIXAR_ASSINADO')
 		},
 		LENTO,
 	)

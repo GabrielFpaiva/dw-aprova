@@ -106,9 +106,14 @@ export const processoCaixa = pgTable(
 		/** 3: a entrevista da renda informal, que o corretor marca. */
 		entrevistaEm: timestamp('entrevista_em', { withTimezone: true }),
 		entrevistaPor: uuid('entrevista_por').references(() => usuario.id),
-		/** 4: o formulário assinado chegou em mãos. Só registro: sem anexo. Destrava o envio à Caixa. */
+		/** 4: o formulário assinado chegou em mãos. Destrava o envio à Caixa. */
 		assinadoEm: timestamp('assinado_em', { withTimezone: true }),
 		assinadoPor: uuid('assinado_por').references(() => usuario.id),
+		/**
+		 * O PDF assinado, quando quem registrou o marco 4 o subiu (o corretor, task 88). Nulo quando o
+		 * correspondente só registrou, como na task 03.
+		 */
+		assinadoChave: text('assinado_chave'),
 	},
 	t => [
 		uniqueIndex('processo_caixa_negociacao_vivo_unico')
@@ -158,6 +163,11 @@ export const processoCaixa = pgTable(
 		check(
 			'processo_caixa_formulario_do_processo',
 			sql`${t.formularioChave} is null or ${t.formularioChave} like 'formulario/' || ${t.id}::text || '/%'`,
+		),
+		/** O PDF assinado (task 88): só com o marco 4, deste processo, e não o formulário em branco. */
+		check(
+			'processo_caixa_assinado_do_processo',
+			sql`${t.assinadoChave} is null or (${t.assinadoEm} is not null and ${t.assinadoChave} like 'formulario/' || ${t.id}::text || '/%' and ${t.assinadoChave} is distinct from ${t.formularioChave})`,
 		),
 	],
 ).enableRLS()
