@@ -442,6 +442,13 @@
       "when": 1791548501000,
       "tag": "0064_primeiro_imovel_do_cliente",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1791499717293,
+      "tag": "0065_anexos_da_analise_de_credito",
+      "breakpoints": true
     }
   ]
 }

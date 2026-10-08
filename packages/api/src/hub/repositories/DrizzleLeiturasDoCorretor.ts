@@ -909,7 +909,8 @@ export function acoesDoGerente(
 ): AcaoDaNegociacaoDoGerente[] {
 	const ativa = !(ETAPAS_ENCERRADAS as readonly string[]).includes(etapaDaNegociacao)
 	const acoes: AcaoDaNegociacaoDoGerente[] = []
-	if (ativa && etapaDoProcesso === 'DOCUMENTOS_RECEBIDOS') acoes.push('REGISTRAR_ANALISE_DE_CREDITO')
+	if (ativa && etapaDoProcesso === 'DOCUMENTOS_RECEBIDOS')
+		acoes.push('REGISTRAR_ANALISE_DE_CREDITO', 'ANEXOS_DA_ANALISE')
 	// O financeiro anda depois da entrega do imóvel, e não na cancelada (task 69): a regra é a dele.
 	if (etapaDoFinanceiro !== null && financeiroAnda(etapaDoFinanceiro, etapaDaNegociacao))
 		acoes.push('REGISTRAR_FINANCEIRO')

@@ -15,6 +15,9 @@ const entidade = ({
 	creditoCondicao,
 	creditoEm,
 	creditoPor,
+	creditoDescricao,
+	creditoPrintChave,
+	creditoPrintTipo,
 	aceiteEm,
 	aceitePor,
 	formularioChave,
@@ -45,6 +48,12 @@ const entidade = ({
 						condicao: creditoCondicao,
 						em: creditoEm,
 						por: creditoPor,
+						// Os anexos da task 96: a chave e o tipo andam juntos (`processo_caixa_credito_anexos_check`).
+						descricao: creditoDescricao,
+						print:
+							creditoPrintChave && creditoPrintTipo
+								? { chave: creditoPrintChave, contentType: creditoPrintTipo }
+								: null,
 					}
 				: null,
 	})
@@ -55,6 +64,9 @@ const colunasDoCredito = (c: ProcessoCaixaProps['credito']) => ({
 	creditoCondicao: c?.condicao ?? null,
 	creditoEm: c?.em ?? null,
 	creditoPor: c?.por ?? null,
+	creditoDescricao: c?.descricao ?? null,
+	creditoPrintChave: c?.print?.chave ?? null,
+	creditoPrintTipo: c?.print?.contentType ?? null,
 })
 /** As colunas dos quatro marcos da assinatura (task 03), nulas até o registro. */
 const colunasDosMarcos = (m: ReturnType<ProcessoCaixa['toProps']>) => ({

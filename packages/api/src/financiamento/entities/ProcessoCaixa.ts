@@ -19,7 +19,40 @@ export interface AnaliseDeCredito {
 	condicao: string | null
 	em: Date
 	por: string
+	/**
+	 * O texto livre do correspondente (task 96, reunião de 08/10), em qualquer resultado, opcional.
+	 * Ausente na análise de antes da task: o `restore` lê como nulo.
+	 */
+	descricao?: string | null
+	/** O print da análise no sistema do banco (task 96), opcional. Ausente na análise de antes da task. */
+	print?: PrintDaAnalise | null
 }
+
+/** O arquivo do print: a chave no bucket de documentos e o tipo, conferido no storage antes de gravar. */
+export interface PrintDaAnalise {
+	chave: string
+	contentType: string
+}
+
+/**
+ * O tamanho da descrição da análise, aparada e em pontos de código, como o `char_length` do `CHECK`.
+ * Só de espaços é nenhuma.
+ */
+export const DESCRICAO_DA_ANALISE = { maximo: 1000 } as const
+
+/** Os tipos que o print aceita, com a extensão da chave: imagem do celular ou do computador, ou PDF. */
+export const TIPOS_DO_PRINT: Readonly<Record<string, string>> = {
+	'image/png': 'png',
+	'image/jpeg': 'jpg',
+	'image/webp': 'webp',
+	'application/pdf': 'pdf',
+}
+
+const PREFIXO_DO_PRINT = 'analise/'
+
+/** A chave que `IniciarPrintDaAnalise` dá ao arquivo. Não tem o nome do arquivo de quem subiu. */
+export const chaveDoPrintDaAnalise = (processoId: string, arquivoId: string, contentType: string) =>
+	`${PREFIXO_DO_PRINT}${processoId}/${arquivoId}.${TIPOS_DO_PRINT[contentType] ?? 'bin'}`
 
 /**
  * O tamanho da condição do crédito condicionado, depois de aparada e em pontos de código
@@ -29,10 +62,35 @@ export const CONDICAO_DO_CREDITO = { minimo: 2, maximo: 500 } as const
 
 const tamanho = (texto: string) => [...texto].length
 
-/** O crédito coerente em si: resultado da lista, condição só no condicionado e no tamanho. */
-function creditoValido(c: AnaliseDeCredito): boolean {
+/** O print é deste processo, de um tipo aceito, e a extensão da chave é a do tipo. */
+function printValido(print: PrintDaAnalise, processoId: string): boolean {
+	const extensao = TIPOS_DO_PRINT[print.contentType]
+	return (
+		extensao !== undefined &&
+		ehChaveDoPrintDoProcesso(print.chave, processoId) &&
+		print.chave.endsWith(`.${extensao}`)
+	)
+}
+
+/** A descrição, se houver, aparada e no tamanho. */
+function descricaoValida(descricao: string | null): boolean {
+	return (
+		descricao === null ||
+		(descricao.length > 0 &&
+			descricao === descricao.trim() &&
+			tamanho(descricao) <= DESCRICAO_DA_ANALISE.maximo)
+	)
+}
+
+/**
+ * O crédito coerente em si: resultado da lista, condição só no condicionado e no tamanho; a descrição
+ * e o print (task 96), quando há, válidos.
+ */
+function creditoValido(c: AnaliseDeCredito, processoId: string): boolean {
 	if (!Object.values(ResultadoAnaliseCredito).includes(c.resultado)) return false
 	if (!(c.em instanceof Date) || !Number.isFinite(c.em.getTime())) return false
+	if (!descricaoValida(c.descricao ?? null)) return false
+	if (c.print && !printValido(c.print, processoId)) return false
 	if (c.resultado !== ResultadoAnaliseCredito.CONDICIONADO) return c.condicao === null
 	return (
 		c.condicao !== null &&
@@ -47,8 +105,8 @@ function creditoValido(c: AnaliseDeCredito): boolean {
  * na análise de crédito, recusado ou condicionado em crédito não aprovado. Nas etapas seguintes, o
  * aprovado ou nenhum (o processo de antes da task 65).
  */
-function creditoCabeNaEtapa(etapa: E, c: AnaliseDeCredito | null): boolean {
-	if (c && !creditoValido(c)) return false
+function creditoCabeNaEtapa(etapa: E, c: AnaliseDeCredito | null, processoId: string): boolean {
+	if (c && !creditoValido(c, processoId)) return false
 	const aprova = c !== null && RESULTADOS_QUE_APROVAM.has(c.resultado)
 	switch (etapa) {
 		case E.DOCUMENTOS_RECEBIDOS:
@@ -94,6 +152,11 @@ const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 /** A chave que `IniciarFormulario` dá ao arquivo. Não tem o nome do arquivo de quem subiu. */
 export const chaveDoFormulario = (processoId: string, arquivoId: string) =>
 	`${PREFIXO_DO_FORMULARIO}${processoId}/${arquivoId}.pdf`
+
+/** A chave do print é deste processo? O banco confere de novo (`processo_caixa_print_do_processo`). */
+export function ehChaveDoPrintDoProcesso(chave: string, processoId: string): boolean {
+	return new RegExp(`^${PREFIXO_DO_PRINT}${processoId}/${UUID}\\.(png|jpg|webp|pdf)$`).test(chave)
+}
 
 /** A chave é deste processo? O banco confere de novo (`processo_caixa_formulario_do_processo`). */
 export function ehChaveDoFormularioDoProcesso(chave: string, processoId: string): boolean {
@@ -211,7 +274,7 @@ export class ProcessoCaixa extends AggregateRoot {
 			ETAPAS_ENCERRADAS_PROCESSO.has(props.etapa) !== (props.encerradoEm !== null) ||
 			(props.enviadoEm !== null && !props.protocolo?.trim()) ||
 			(props.protocolo !== null && !props.protocolo.trim()) ||
-			!creditoCabeNaEtapa(props.etapa, props.credito ?? null)
+			!creditoCabeNaEtapa(props.etapa, props.credito ?? null, props.id)
 		)
 			throw new BaseError('PROCESSO_CORROMPIDO')
 		const marcos = marcosDe(props)
@@ -224,7 +287,11 @@ export class ProcessoCaixa extends AggregateRoot {
 		new Id(props.negociacaoId)
 		new Id(props.abertoPor)
 		if (props.credito) new Id(props.credito.por)
-		return new ProcessoCaixa(structuredClone({ ...props, credito: props.credito ?? null, ...marcos }))
+		// A análise de antes da task 96 não tem descrição nem print: lidos como nulos.
+		const credito = props.credito
+			? { ...props.credito, descricao: props.credito.descricao ?? null, print: props.credito.print ?? null }
+			: null
+		return new ProcessoCaixa(structuredClone({ ...props, credito, ...marcos }))
 	}
 	get negociacaoId() {
 		return new Id(this.props.negociacaoId)
@@ -271,17 +338,29 @@ export class ProcessoCaixa extends AggregateRoot {
 	 * A análise de crédito (task 65): só com os documentos recebidos. Aprovado leva à análise de
 	 * crédito, de onde a simulação segue; recusado ou condicionado encerra em `CREDITO_NAO_APROVADO`.
 	 * A condição é aparada e só existe no condicionado.
+	 *
+	 * `anexos` (task 96): a descrição e o print, em qualquer resultado, os dois opcionais. A descrição é
+	 * aparada, e só de espaços vira nenhuma; o print já foi conferido no storage por quem chama.
 	 */
-	registrarAnaliseDeCredito(resultado: ResultadoAnaliseCredito, condicao: string | null, por: string): void {
+	registrarAnaliseDeCredito(
+		resultado: ResultadoAnaliseCredito,
+		condicao: string | null,
+		por: string,
+		anexos: { descricao?: string | null; print?: PrintDaAnalise | null } = {},
+	): void {
 		if (this.etapa !== E.DOCUMENTOS_RECEBIDOS)
 			throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { de: this.etapa })
+		const descricao = anexos.descricao?.trim() || null
 		const credito: AnaliseDeCredito = {
 			resultado,
 			condicao: condicao === null ? null : condicao.trim(),
 			em: new Date(),
 			por: new Id(por).value,
+			descricao,
+			print: anexos.print ? { chave: anexos.print.chave, contentType: anexos.print.contentType } : null,
 		}
-		if (!creditoValido(credito)) throw new BaseError('ANALISE_DE_CREDITO_INVALIDA', { resultado })
+		if (!creditoValido(credito, this.id.value))
+			throw new BaseError('ANALISE_DE_CREDITO_INVALIDA', { resultado })
 		this.mover(RESULTADOS_QUE_APROVAM.has(resultado) ? E.ANALISE_CREDITO : E.CREDITO_NAO_APROVADO)
 		this.props.credito = { ...credito, em: this.props.atualizadoEm }
 	}

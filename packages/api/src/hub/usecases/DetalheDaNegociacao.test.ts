@@ -156,7 +156,7 @@ describe('hub · A06 negociação na visão do Gerente', () => {
 
 		const { negociacao: n } = await negociacao()
 		await criarProcesso({ negociacaoId: n.id, abertoPor: CORRESPONDENTE_ID })
-		expect((await ler(n.id)).acoes).toEqual(['REGISTRAR_ANALISE_DE_CREDITO'])
+		expect((await ler(n.id)).acoes).toEqual(['REGISTRAR_ANALISE_DE_CREDITO', 'ANEXOS_DA_ANALISE'])
 		expect((await ler(n.id)).financiamento?.credito).toBeNull()
 
 		const { negociacao: aprovada } = await negociacao()

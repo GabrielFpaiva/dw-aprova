@@ -4,8 +4,10 @@ import {
 	AvancarEtapaBancaria,
 	BaixarFormulario,
 	BaixarPdfDaSimulacao,
+	BaixarPrintDaAnalise,
 	IniciarFormulario,
 	IniciarPdfDaSimulacao,
+	IniciarPrintDaAnalise,
 	LerPdfDaSimulacao,
 	LiberarFormulario,
 	ListarPendencias,
@@ -60,6 +62,10 @@ export const ERROS_FINANCIAMENTO = {
 	FORMULARIO_INVALIDO: 422,
 	ENTREVISTA_SO_RENDA_INFORMAL: 422,
 	FORMULARIO_INEXISTENTE: 404,
+	// O print da análise de crédito (task 96).
+	PRINT_INVALIDO: 422,
+	PRINT_NAO_ENVIADO: 409,
+	PRINT_INEXISTENTE: 404,
 }
 export const rotasInternas: RouteRegistrar = rota => {
 	const opcoes = { erros: ERROS_FINANCIAMENTO }
@@ -69,6 +75,18 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.get('/processos-caixa/:id', ObterProcesso, opcoes)
 	/** A análise de crédito (task 65): Gerente ou correspondente, com os documentos recebidos. */
 	rota.post('/processos-caixa/:id/analise-de-credito', RegistrarAnaliseDeCredito, opcoes)
+	/**
+	 * O print da análise (task 96), em dois passos como o formulário: a URL de envio antes do registro,
+	 * e o download depois, que deixa evento (POST, como os outros arquivos do processo).
+	 */
+	rota.post('/processos-caixa/:id/analise-de-credito/print/envio', IniciarPrintDaAnalise, {
+		...opcoes,
+		status: 201,
+	})
+	rota.post('/processos-caixa/:id/analise-de-credito/print', BaixarPrintDaAnalise, {
+		...opcoes,
+		resposta: 'arquivo',
+	})
 	/** Os passos 1 e 3 da C04: a URL de envio do PDF do simulador e a leitura dos campos dele. */
 	rota.post('/processos-caixa/:id/simulacoes/pdf', IniciarPdfDaSimulacao, { ...opcoes, status: 201 })
 	rota.post('/processos-caixa/:id/simulacoes/pdf/leitura', LerPdfDaSimulacao, opcoes)

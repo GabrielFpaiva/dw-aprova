@@ -100,9 +100,11 @@ export interface DadosDoTitular {
 		desde: Date
 		/**
 		 * A análise de crédito do processo (task 65): o resultado, a condição (só no condicionado) e
-		 * quando. Null antes dela e no processo aberto antes da task.
+		 * quando. Null antes dela e no processo aberto antes da task. A descrição do correspondente
+		 * (task 96) vai junto; o print não, como o PDF da simulação e o formulário: o `.zip` leva os
+		 * documentos do cliente.
 		 */
-		credito: { resultado: string; condicao: string | null; em: Date } | null
+		credito: { resultado: string; condicao: string | null; em: Date; descricao?: string | null } | null
 		/** Todos os valores que a simulação guarda (review do Codex no #67): em reais, como gravados. */
 		simulacoes: {
 			valorUnidade: string
