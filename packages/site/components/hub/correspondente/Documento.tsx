@@ -47,7 +47,10 @@ export interface DocumentoProps {
 	arquivo?: ArquivoNaTela
 }
 
-/** C03 · Correspondente — documento em revisão (RB0YL); com `download`, a C07 (EZdkb). */
+/**
+ * C03 · Correspondente — documento em revisão (RB0YL); com `download`, a C07 (EZdkb). O pen põe um segundo
+ * "Aprovar documento" na navbar; ele saiu na task 86 (reunião de 08/10), e a régua acusa essa diferença.
+ */
 export function Documento(props: DocumentoProps) {
 	return (
 		<TelaHub
@@ -57,15 +60,7 @@ export function Documento(props: DocumentoProps) {
 				iniciais: props.iniciais,
 				perfilHref: props.perfilHref,
 				perfilRotulo: props.perfilRotulo,
-				acao:
-					props.podeDecidir && !props.ocupado && props.aoAprovar
-						? { rotulo: 'Aprovar documento', icone: Check, aoClicar: props.aoAprovar }
-						: {
-								rotulo: 'Aprovar documento',
-								icone: Check,
-								desabilitado: true,
-								dica: props.podeDecidir ? undefined : 'Este documento já foi revisado',
-							},
+				// sem ação na navbar: o "Aprovar documento" fica só no painel Decisão (task 86, reunião de 08/10)
 			}}
 		>
 			<Cabecalho titulo={props.titulo} subtitulo={props.subtitulo} />
