@@ -16,6 +16,7 @@ continua vindo depois da pré-aprovação.
 |---|---|---|
 | `Jornada.telaAtual()` em `EM_ANALISE` | `05G-preaprovacao-em-analise`, sem saída: nenhum usecase chama `preAprovacaoAprovada/Pendente/Recusada` desde que a análise virou etapa do processo (task 65) | `13-explorar`. O `estado` (`EM_ANALISE`) diz ao app o aviso a mostrar |
 | `Jornada.telaAtual()` em `BLOQUEADO_CORRETOR` (bureau, antes da task 58) | `07-resultado-precisa-avaliar`, esperando o corretor liberar | `13-explorar`. A negociação segue travada até o "Liberar" da B02 |
+| `DOCUMENTOS_PENDENTES` com os 4 documentos enviados (review da #217) | A lista de documentos, sem nada para fazer: é onde o cliente para de verdade, porque nenhum usecase chama `enviarParaAnalise()` (o `ConfirmarDocumentoDoOnboarding` só registra o documento), então a `EM_ANALISE` não se alcança em produção | `13-explorar`. O `documentosEnviados` (4 de 4) diz ao app que a lista está completa |
 | Explorar | Só em `CONTA_CRIADA`, depois de identidade, face, documentos e aprovação | Também em todo estado que espera outra pessoa |
 | `POST /interesses` (app) | Já não olhava a jornada, só o token | Igual, agora com teste que prova (`RegistrarInteresse.integracao.test.ts`) |
 | `GET /empreendimentos` | Já era público | Igual |

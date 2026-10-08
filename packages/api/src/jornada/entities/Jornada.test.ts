@@ -270,6 +270,32 @@ describe('Jornada', () => {
 			expect(ateEmAnalise().telaAtual(TipoRenda.INFORMAL)).toBe(TelaId.EXPLORAR)
 		})
 
+		/**
+		 * Review da #217 (Codex, P2): em produção ninguém chama `enviarParaAnalise()` — o
+		 * `ConfirmarDocumentoDoOnboarding` só chama `registrarDocumentoDeRenda()`. Com os quatro documentos
+		 * enviados a jornada fica em DOCUMENTOS_PENDENTES, e é aí que o cliente esperava outra pessoa sem nada
+		 * para fazer, na tela de documentos. Pelo caminho real, ele vai explorar.
+		 */
+		it('com os quatro documentos enviados pelo caminho real, o cliente vai explorar', () => {
+			for (const renda of [TipoRenda.FORMAL, TipoRenda.INFORMAL, TipoRenda.FORMAL_E_INFORMAL]) {
+				const j = ateIdentidadeConfirmada()
+				j.rendaInformada()
+				for (let i = 0; i < 4; i++) j.registrarDocumentoDeRenda()
+
+				expect(j.estado).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
+				expect(j.telaAtual(renda)).toBe(TelaId.EXPLORAR)
+			}
+		})
+
+		it('faltando documento, continua na lista do passo', () => {
+			const j = ateIdentidadeConfirmada()
+			j.rendaInformada()
+			for (let i = 0; i < 3; i++) j.registrarDocumentoDeRenda()
+
+			expect(j.telaAtual(TipoRenda.FORMAL)).toBe(TelaId.DOCUMENTOS_CLT)
+			expect(j.telaAtual(TipoRenda.INFORMAL)).toBe(TelaId.DOCUMENTOS_AUTONOMO)
+		})
+
 		it('nenhum estado devolve tela de espera por outra pessoa (05G em análise, 07 precisa avaliar)', () => {
 			for (const estado of Object.values(EstadoJornada)) {
 				const j = Jornada.restore({

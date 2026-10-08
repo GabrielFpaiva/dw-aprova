@@ -127,8 +127,16 @@ export class Jornada extends AggregateRoot {
 	/**
 	 * A renda vem do cliente: só o informal faz a lista de extratos. Esperando outra pessoa, a tela é a
 	 * de explorar os imóveis (task 85): a jornada não prende o cliente.
+	 *
+	 * Com os quatro documentos enviados, a jornada fica em DOCUMENTOS_PENDENTES: em produção ninguém chama
+	 * `enviarParaAnalise()` (o `ConfirmarDocumentoDoOnboarding` só registra o documento). Sem nada para o
+	 * cliente fazer, a tela também é a de explorar (review da #217); o `documentosEnviados` do GET /jornada
+	 * diz ao app que a lista está completa.
 	 */
 	telaAtual(renda: TipoRenda | null): TelaId {
+		if (this.estadoAtual === EstadoJornada.DOCUMENTOS_PENDENTES && this.enviados >= DOCUMENTOS_EXIGIDOS) {
+			return TelaId.EXPLORAR
+		}
 		if (TELAS_DE_DOCUMENTO.includes(this.estadoAtual) && renda === TipoRenda.INFORMAL) {
 			return TelaId.DOCUMENTOS_AUTONOMO
 		}
