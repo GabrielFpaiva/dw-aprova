@@ -67,11 +67,11 @@ const ORIGEM_DO_LEAD: Record<string, string> = {
 	OUTRO: 'Outro',
 }
 
-/** A triagem do lead (`TriagemDoLead`, task 62), com os rótulos da A02. */
+/** A triagem do lead (`TriagemDoLead`, task 62), com os rótulos da A02 (os nomes da reunião de 08/10, task 94). */
 const TRIAGEM_DO_LEAD: Record<string, string> = {
-	NOME_LIMPO: 'Nome limpo',
-	NOME_SUJO: 'Nome sujo',
-	NOME_LIMPAVEL: 'Nome limpável',
+	NOME_LIMPO: 'Nada consta',
+	NOME_SUJO: 'Com restrição',
+	NOME_LIMPAVEL: 'Pendente',
 	CARTA_COM_OUTRO_CORRESPONDENTE: 'Carta com outro correspondente',
 	OUTRO: 'Outro',
 }

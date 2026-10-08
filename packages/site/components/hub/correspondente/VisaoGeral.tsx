@@ -41,7 +41,7 @@ export interface LeadParaTriar {
 	origem: string
 	/** "2 d" */
 	delegadoHa: string
-	/** A triagem anterior, quando o Gerente pediu outra opinião ("Nome limpável"). */
+	/** A triagem anterior, quando o Gerente pediu outra opinião ("Pendente"). */
 	triagemAnterior: string | null
 }
 

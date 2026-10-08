@@ -66,7 +66,7 @@ const padrao: LeadsParaRecuperarProps = {
 			href: '/dwhub/clientes/2',
 			cpf: '•••.702.•••-••',
 			corretor: 'Diego Barros',
-			triagem: { rotulo: 'Nome limpável', tom: 'warn', descricao: 'Dívida pequena no cartão, quer quitar' },
+			triagem: { rotulo: 'Pendente', tom: 'warn', descricao: 'Dívida pequena no cartão, quer quitar' },
 			espera: '3 d',
 			estado: 'CONTATO_PENDENTE',
 			vencendoOPrazo: true,
