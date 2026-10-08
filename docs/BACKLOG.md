@@ -241,7 +241,7 @@ num comentário de cada task no ClickUp.
 |---|---|---|
 | 84 | [API + Hub · Pergunta "É o seu primeiro imóvel?" no cadastro do cliente](https://app.clickup.com/t/86e3n5z7h) | Obrigatória, no Hub (A14) e no app. Só registra e mostra; não muda regra nenhuma. Migration |
 | 85 | [API + Hub · Cliente sem triagem não trava: vê os imóveis e registra interesse](https://app.clickup.com/t/86e3n5z8a) | A negociação continua esperando o crédito. Sai o texto de "em análise" |
-| 86 | [Hub · Botão "Aprovar documento" duplicado na C03](https://app.clickup.com/t/86e3n5z9b) | Sai o da navbar; fica o do painel Decisão |
+| 86 | [Hub · Botão "Aprovar documento" duplicado na C03](https://app.clickup.com/t/86e3n5z9b) | ✅ #212 · Sai o da navbar; fica o do painel Decisão |
 | 87 | [API + Hub · "Cadastrar nova simulação" some depois da aprovação; entra "Refazer simulação" escondido](https://app.clickup.com/t/86e3n5zar) | A volta à simulação fica num botão "Refazer simulação" escondido na C02 (menu de mais ações), que pede um motivo e exige novo aceite |
 | 88 | [API + Hub · Corretor registra o formulário assinado e sobe o PDF](https://app.clickup.com/t/86e3n5zbe) | Hoje só o correspondente registra (#206) |
 | 89 | [API + Hub · Documento personalizado: pedir ou anexar um documento fora da lista](https://app.clickup.com/t/86e3n5zc3) | Corretor ou correspondente, com nome e descrição. Migration |
