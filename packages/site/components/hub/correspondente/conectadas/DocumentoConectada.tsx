@@ -1,6 +1,5 @@
 'use client'
 
-import { Check } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { baixarArquivo, chamarApi, useLeitura } from '@/lib/hub/api'
 import { avisoDaDecisao } from '@/lib/hub/avisosDeSucesso'
@@ -74,7 +73,6 @@ export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciai
 		ativa: 'financiamentos' as const,
 		iniciais,
 		...NAVBAR_DO_CORRESPONDENTE,
-		acao: { rotulo: 'Aprovar documento', icone: Check },
 	}
 	if (leitura.estado !== 'pronta')
 		return (
