@@ -256,8 +256,8 @@ describe('Jornada', () => {
 		/**
 		 * Task 85 (reunião de 08/10): o cliente que espera outra pessoa (a análise da pré-aprovação, ou o
 		 * corretor liberar o bloqueio do bureau de antes da task 58) não fica parado numa tela de espera.
-		 * Ele vai explorar os imóveis e registrar interesse; a negociação continua esperando o crédito
-		 * (`exigirCreditoLiberado`).
+		 * Ele vai explorar os imóveis e registrar interesse. A negociação segue com as travas dela: a
+		 * BLOQUEADO_CORRETOR não abre (`exigirCreditoLiberado`); a análise de crédito é etapa do processo.
 		 */
 		it('BLOQUEADO_CORRETOR não prende o cliente: ele vai explorar os imóveis', () => {
 			const j = novaJornada()

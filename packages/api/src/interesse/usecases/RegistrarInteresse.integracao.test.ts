@@ -56,8 +56,8 @@ describe('RegistrarInteresse · integração', () => {
 
 	/**
 	 * Task 85 (reunião de 08/10): o cliente que ainda não foi triado, com a pré-aprovação em análise ou com
-	 * a jornada bloqueada pelo bureau antes da task 58, registra interesse. Quem espera o crédito é a
-	 * negociação (`exigirCreditoLiberado`), não o interesse.
+	 * a jornada bloqueada pelo bureau antes da task 58, registra interesse. A trava da jornada bloqueada
+	 * fica na negociação (`exigirCreditoLiberado`), não no interesse.
 	 */
 	for (const estado of ['EM_ANALISE', 'BLOQUEADO_CORRETOR', 'CPF_INFORMADO'] as const) {
 		it(`com a jornada em ${estado}, sem triagem, o cliente registra interesse`, async () => {

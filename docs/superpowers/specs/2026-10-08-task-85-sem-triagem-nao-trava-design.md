@@ -5,8 +5,10 @@ Reunião de 08/10/2026, ClickUp `86e3n5z8a`.
 ## A decisão
 
 O cliente que ainda não foi triado, ou cuja pré-aprovação ainda está em análise, **não fica preso numa
-tela de "em análise"**. Ele vê os imóveis e registra interesse. **Abrir negociação continua esperando o
-crédito** (`exigirCreditoLiberado`), e a conta continua vindo depois da pré-aprovação.
+tela de "em análise"**. Ele vê os imóveis e registra interesse. **Abrir negociação continua com as travas de
+antes**: a jornada `BLOQUEADO_CORRETOR` não abre (`exigirCreditoLiberado`), e a análise de crédito é
+etapa do processo desde a task 65 (a `EM_ANALISE` da jornada nunca travou a negociação). A conta
+continua vindo depois da pré-aprovação.
 
 ## Onde travava
 

@@ -38,8 +38,10 @@ const TRANSICOES: Record<EstadoJornada, EstadoJornada[]> = {
 // esperando o corretor (BLOQUEADO_CORRETOR), não há nada para ele fazer no onboarding, e a
 // tela é a de explorar os imóveis, onde ele registra interesse. A 05G (em análise) e a 07
 // (precisa avaliar) viram reação local do app — a 05G ao próprio envio dos documentos — e o
-// `estado` do GET /jornada diz ao app o que mostrar como aviso. Quem espera o crédito é a
-// negociação (`exigirCreditoLiberado`), não o catálogo nem o interesse.
+// `estado` do GET /jornada diz ao app o que mostrar como aviso. O catálogo e o interesse nunca
+// olharam a jornada. A negociação segue com as travas dela, que esta mudança não toca: a jornada
+// BLOQUEADO_CORRETOR não abre negociação (`exigirCreditoLiberado`), e a EM_ANALISE nunca travou
+// a negociação — desde a task 65 a análise de crédito é etapa do processo.
 const TELAS: Record<EstadoJornada, TelaId> = {
 	[EstadoJornada.CPF_INFORMADO]: TelaId.ANALISANDO,
 	[EstadoJornada.PODE_CONTINUAR]: TelaId.IDENTIDADE_INTRO,
