@@ -41,7 +41,6 @@ describe('hub · B08 aba Financiamento', () => {
 	})
 })
 
-/** Task 66 (decisão 8 de 29/09): o corretor simula na carteira dele, pela C04. */
 /**
  * Task 90 (reunião de 08/10): na aba, o painel desenhado para a lateral de 400 ocupava a largura toda,
  * com rótulo e valor nas pontas e botões de 1.374 px. A coluna da aba leva a marca do layout largo
@@ -71,6 +70,7 @@ describe('hub · B08 aba Financiamento larga', () => {
 	})
 })
 
+/** Task 66 (decisão 8 de 29/09): o corretor simula na carteira dele, pela C04. */
 describe('hub · B08 "Cadastrar simulação"', () => {
 	it('aparece no painel do financiamento quando a leitura admite, ao lado do aceite', () => {
 		const html = renderToStaticMarkup(

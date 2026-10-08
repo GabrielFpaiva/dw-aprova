@@ -4252,7 +4252,6 @@ html:has(.dwhub-fundo-escurecido) {
 }
 
 @media (max-width: 900px) {
-	/* Navbar em gaveta (item 13): a barra mostra a marca e o botão; o menu e as ações descem ao abrir. */
 	/* A aba Financiamento (task 90) volta à pilha da lateral: dados em cima, botões largos embaixo. */
 	.dwhub-coluna[data-financiamento-largo] .dwhub-painel-corpo:has(> .dwhub-dados ~ .dwhub-pendencia) {
 		display: flex;
@@ -4280,6 +4279,7 @@ html:has(.dwhub-fundo-escurecido) {
 		width: 100%;
 	}
 
+	/* Navbar em gaveta (item 13): a barra mostra a marca e o botão; o menu e as ações descem ao abrir. */
 	.dwhub-navbar {
 		flex-wrap: wrap;
 		height: auto;
