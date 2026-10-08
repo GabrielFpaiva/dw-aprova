@@ -61,7 +61,7 @@ uma na fila está dita na seção delas.
 | 07 | [Hub · Convidar usuário e reenviar convite (D03)](https://app.clickup.com/t/86e3ff5py) | — | ✅ #101, #104 |
 | 08 | [Hub · Visualizador de documento na C03 (mostrar o arquivo real)](https://app.clickup.com/t/86e3ff5xf) | — | ✅ #102 |
 | 09 | [Hub · Abrir documento pelo corretor (B09)](https://app.clickup.com/t/86e3ff5xu) | — | ✅ #107 |
-| 10 | [Landing · Tirar os dados de demonstração](https://app.clickup.com/t/86e3dgpc9) | sem dono | aberta — dados da DW (CRECI, telefone, empreendimentos) |
+| 10 | [Landing · Tirar os dados de demonstração](https://app.clickup.com/t/86e3dgpc9) | sem dono | ❌ não vai mais ser feita (08/10): os dados de demonstração ficam no ar por decisão (`32979808`) |
 
 Do grupo original da Sprint Atual sobram a **03** e a **10**. A 03 é a próxima da trilha crítica: com ela o processo
 anda de `AGUARDANDO_ASSINATURA` até o envio ao banco com marcos, e a segunda leva passa a travar o
@@ -118,7 +118,7 @@ Gabriel, e não por mudança de grupo.
 | 24 | [Hub · Abas do detalhe do cliente do Dono](https://app.clickup.com/t/86e3dbq00) | Gabriel | 🟡 o site está pronto (#121, #122: as seis abas, só leitura); falta o pen, o FZBr5 ainda desenha a aba em construção. Fecha com a 36 |
 | 25 | [Hub · Permissões do usuário (D03)](https://app.clickup.com/t/86e3ff6p6) | sem dono | melhor depois da 07 |
 | 26 | [Hub · Redistribuir carteira pela linha da equipe (D03)](https://app.clickup.com/t/86e3ff6pj) | sem dono | — (ao desativar, a redistribuição já pede destino: #141) |
-| 27 | [Hub · Detalhe e histórico da unidade (A10)](https://app.clickup.com/t/86e3ff6g0) | sem dono | 06 |
+| 27 | [Hub · Detalhe e histórico da unidade (A10)](https://app.clickup.com/t/86e3ff6g0) | sem dono | ❌ não vai mais ser feita (08/10): a unidade sai do sistema, ver a 93 |
 | 28 | [Hub · Detalhe de um evento da auditoria (A12)](https://app.clickup.com/t/86e3ff6pu) | sem dono | — |
 
 A ordem segue o fluxo principal. **11 a 19** são o que o corretor e o correspondente usam para
@@ -159,7 +159,7 @@ dia. Nenhuma trava o percurso da reunião, que passa de ponta a ponta (A1, #136)
 | 48 | [Hub · Textos e mensagens que sobraram](https://app.clickup.com/t/86e3g512v) · [spec](superpowers/specs/2026-09-30-task-48-textos-que-sobraram-design.md) | sem dono | — (403 genérico, data repetida na C02, aviso da B09 com correspondente inativo, #137, #140) |
 | 49 | [API · Log de erro sem dado pessoal fora do Router](https://app.clickup.com/t/86e3g513x) · [spec](superpowers/specs/2026-09-30-task-49-log-de-erro-no-middleware-design.md) | sem dono | — (`App.onError` e os logs da notificação e das rotinas, #137) |
 | 50 | [Testes · Cobertura que faltou](https://app.clickup.com/t/86e3g5155) · [spec](superpowers/specs/2026-09-30-task-50-cobertura-que-faltou-design.md) | sem dono | um PDF real do simulador com dado inventado (#131, #135, #136) |
-| 51 | [Hub · Dar corretor a um cliente](https://app.clickup.com/t/86e3g516e) · [spec](superpowers/specs/2026-09-30-task-51-dar-corretor-a-um-cliente-design.md) | Gabriel | **absorvida pela 63** (reunião de 29/09 à noite): a atribuição passa a ser do Gerente, com aceite em 5 min |
+| 51 | [Hub · Dar corretor a um cliente](https://app.clickup.com/t/86e3g516e) · [spec](superpowers/specs/2026-09-30-task-51-dar-corretor-a-um-cliente-design.md) | Gabriel | ❌ não vai mais ser feita (08/10): a 63 já cobre |
 | 52 | [Segurança · Emissão do token de cliente](https://app.clickup.com/t/86e3g517y) · [spec](superpowers/specs/2026-09-30-task-52-emissao-do-token-de-cliente-design.md) | Gabriel | camada 3 junto da task 29 (app); camada 1 pode sair já (#141) |
 
 Cada task de 32 a 52 tem uma spec (`superpowers/specs/2026-09-30-task-NN-*-design.md`) com como é hoje
@@ -228,6 +228,25 @@ marcada como absorvida pela 63.
 | 74 | H · acompanhamento | [API + Hub · Fotos do empreendimento no Storage](https://app.clickup.com/t/86e3gk4ct) · [spec](superpowers/specs/2026-09-30-task-74-fotos-no-storage-design.md) | ✅ #178 · em produção desde 30/09. — (migration 0047: bucket público `empreendimentos`) |
 | 75 | D · lead como porta de entrada | API + Hub · Vincular o lead da captura ao cliente (sem card no ClickUp ainda) · [spec](superpowers/specs/2026-09-30-task-75-vincular-lead-ao-cliente-design.md) | ✅ #194 · em produção desde 30/09. 60, 62, 63 (migration 0060; é o pré-requisito LGPD da 61: o lead da captura nos fluxos do titular) |
 | 76 | H · acompanhamento | [Hub · Filtros e selos que faltaram na fila do Gerente](https://app.clickup.com/t/86e3gxvhx) | ✅ #197 · em produção desde 30/09. 72 (sem migration; sem a régua de fidelidade: o selo do envio vivo e os filtros novos ficam fora do pen até a task 36). O filtro de crédito lê o resultado da última análise (`credito_resultado`), não a etiqueta da carteira: o lead em recuperação não tem negociação viva |
+
+## Reunião de 08/10
+
+Mudanças pedidas na reunião de 08/10/2026. Todas na `Sprint Atual` do ClickUp, prioridade `high`.
+
+| # | Tarefa | Observação |
+|---|---|---|
+| 84 | [API + Hub · Pergunta "É o seu primeiro imóvel?" no cadastro do cliente](https://app.clickup.com/t/86e3n5z7h) | Obrigatória, no Hub (A14) e no app. Só registra e mostra; não muda regra nenhuma. Migration |
+| 85 | [API + Hub · Cliente sem triagem não trava: vê os imóveis e registra interesse](https://app.clickup.com/t/86e3n5z8a) | A negociação continua esperando o crédito. Sai o texto de "em análise" |
+| 86 | [Hub · Botão "Aprovar documento" duplicado na C03](https://app.clickup.com/t/86e3n5z9b) | Sai o da navbar; fica o do painel Decisão |
+| 87 | [API + Hub · "Cadastrar nova simulação" some depois da simulação aprovada](https://app.clickup.com/t/86e3n5zar) | Em aberto: onde fica a volta à simulação (decisão 1 de 29/09) quando o banco muda as condições |
+| 88 | [API + Hub · Corretor registra o formulário assinado e sobe o PDF](https://app.clickup.com/t/86e3n5zbe) | Hoje só o correspondente registra (#206) |
+| 89 | [API + Hub · Documento personalizado: pedir ou anexar um documento fora da lista](https://app.clickup.com/t/86e3n5zc3) | Corretor ou correspondente, com nome e descrição. Migration |
+| 90 | [Hub · Painel de financiamento da negociação do corretor esticado](https://app.clickup.com/t/86e3n5zcv) | B08/B16 |
+| 91 | [Hub · Responsivo: listas viram cards no celular](https://app.clickup.com/t/86e3n5zdt) | Sem rolagem para o lado. Desenhar o card no pen antes |
+| 92 | [API + Hub · WhatsApp à vista em todas as telas e para todos os papéis](https://app.clickup.com/t/86e3n5zfj) | Todos os papéis informam no aceite; quem já tem conta, no perfil sem obrigar; ícone oficial. Migration |
+| 93 | [API + Hub · Sem unidade: o cliente escolhe só a preferência de andar](https://app.clickup.com/t/86e3n5zh0) | Térreo, intermediário ou último. Valor do empreendimento; o cadastro de unidade sai. Absorve a 27. Migration |
+| 94 | [Hub · Novos nomes da triagem: Nada consta, Com restrição, Pendente](https://app.clickup.com/t/86e3n5znw) | Nome limpo → Nada consta, Nome sujo → Com restrição, Nome limpável → Pendente. Só o texto; o enum fica |
+| 95 | [Hub · Ordenar a lista de leads pelos mais recentes](https://app.clickup.com/t/86e3n5zp2) | Na A02 do Gerente, com a escolha na URL |
 
 ## Backlog — app do cliente
 
