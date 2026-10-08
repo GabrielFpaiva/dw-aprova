@@ -28,6 +28,7 @@ import {
 	TestBed,
 } from '@test/support'
 import { eq } from 'drizzle-orm'
+import { ZodError } from 'zod'
 import { CadastrarCliente } from './CadastrarCliente'
 
 const CPF_VALIDO = '52998224725'
@@ -140,7 +141,9 @@ describe('CadastrarCliente', () => {
 	it('sem a resposta do primeiro imóvel, recusa na entrada e não cadastra', async () => {
 		const { primeiroImovel: _, ...semResposta } = pedido()
 		const { error } = await tryCatchAsync(() => usecase.execute(semResposta, corretor))
-		expect(error).toBeDefined()
+		// a recusa é a do campo, e não outra qualquer: um erro de CPF ou de banco também seria "definido"
+		expect(error).toBeInstanceOf(ZodError)
+		expect((error as ZodError).issues.map(i => i.path.join('.'))).toEqual(['primeiroImovel'])
 		expect(await db.select().from(cliente)).toHaveLength(0)
 	})
 
@@ -148,7 +151,8 @@ describe('CadastrarCliente', () => {
 		const { error } = await tryCatchAsync(() =>
 			usecase.execute(pedido({ primeiroImovel: 'talvez' }), corretor),
 		)
-		expect(error).toBeDefined()
+		expect(error).toBeInstanceOf(ZodError)
+		expect((error as ZodError).issues.map(i => i.path.join('.'))).toEqual(['primeiroImovel'])
 		expect(await db.select().from(cliente)).toHaveLength(0)
 	})
 

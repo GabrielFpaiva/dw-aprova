@@ -434,6 +434,8 @@ async function garantirCliente(): Promise<string> {
 			cpf: CPF_DEMO,
 			telefone: '(83) 99876-5432',
 			email: 'cliente.demo@dwaprova.dev',
+			// obrigatório desde a task 84: sem ele o `CadastrarCliente` recusa na entrada
+			primeiroImovel: true,
 		},
 		ctxCorretor,
 	)
