@@ -74,6 +74,7 @@ export function Documento(props: DocumentoProps) {
 									icone={Check}
 									desabilitado={!props.podeDecidir || props.ocupado}
 									carregando={props.decidindo === 'aprovar'}
+									dica={props.podeDecidir ? undefined : 'Este documento já foi revisado'}
 									aoClicar={props.aoAprovar}
 								>
 									Aprovar documento

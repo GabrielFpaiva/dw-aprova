@@ -31,4 +31,17 @@ describe('hub · C03 documento em revisão', () => {
 		expect(quantos(h, 'Aprovar documento')).toBe(1)
 		expect(h).toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>).)*Aprovar documento/)
 	})
+
+	/** A dica morava na ação da navbar que saiu: sem ela, o botão desligado não dizia por quê. */
+	it('já revisado, o "Aprovar documento" diz por que está desligado', () => {
+		const h = html({ ...Padrao.args, podeDecidir: false, aoAprovar: () => {} })
+
+		expect(h).toMatch(
+			/<button[^>]*title="Este documento já foi revisado"[^>]*>(?:(?!<\/button>).)*Aprovar documento/,
+		)
+	})
+
+	it('aguardando revisão, sem a dica', () => {
+		expect(html({ ...Padrao.args, aoAprovar: () => {} })).not.toContain('Este documento já foi revisado')
+	})
 })
