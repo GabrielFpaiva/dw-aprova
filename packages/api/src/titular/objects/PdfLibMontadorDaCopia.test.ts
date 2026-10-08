@@ -295,6 +295,8 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 		// O que o "Novo lead" guardou é dado do titular (task 18): origem com rótulo e a observação.
 		expect(texto).toContain('Origem: Plantão/loja')
 		expect(texto).toContain('Observação: liga depois das 18h')
+		// Os nomes da triagem da reunião de 08/10 (task 94): "Nome limpável" virou "Pendente".
+		expect(texto).toContain('Triagem: Pendente')
 		// A etapa personalizada da linha do tempo (task 67): o texto, quem escreveu e quando.
 		expect(corridoDe(texto)).toContain('Anotação na linha do tempo por Rodrigo')
 		expect(corridoDe(texto)).toContain('cliente junta o 13º')

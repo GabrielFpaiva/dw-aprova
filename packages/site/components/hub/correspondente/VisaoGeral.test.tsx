@@ -53,7 +53,7 @@ describe('hub · C01 navbar (task 55)', () => {
 						whatsapp: '83999990000',
 						origem: 'Instagram',
 						delegadoHa: '2 d',
-						triagemAnterior: 'Nome limpável',
+						triagemAnterior: 'Pendente',
 					},
 				]}
 				aoTriar={() => {}}
@@ -62,7 +62,7 @@ describe('hub · C01 navbar (task 55)', () => {
 		expect(html).toContain('Leads para triar')
 		expect(html).toContain('Ana da Captura')
 		expect(html).toContain('https://wa.me/5583999990000')
-		expect(html).toContain('antes: Nome limpável')
+		expect(html).toContain('antes: Pendente')
 		expect(html).toContain('>Triar<')
 	})
 })

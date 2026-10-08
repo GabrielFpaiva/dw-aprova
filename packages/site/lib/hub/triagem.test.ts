@@ -34,8 +34,16 @@ describe('hub · triagem do lead (task 62)', () => {
 		expect(triagemEncerrada('NOME_EM_ANALISE')).toBe(false)
 	})
 
+	/** Reunião de 08/10 (task 94): os nomes mudam na tela; os valores do enum na API ficam. */
+	it('os nomes da triagem: Nada consta, Com restrição e Pendente', () => {
+		expect(rotuloDaTriagem('NOME_LIMPO')).toBe('Nada consta')
+		expect(rotuloDaTriagem('NOME_SUJO')).toBe('Com restrição')
+		expect(rotuloDaTriagem('NOME_LIMPAVEL')).toBe('Pendente')
+		expect(TRIAGENS.map(t => t.rotulo).join(' ')).not.toMatch(/nome (limp|sujo)/i)
+	})
+
 	it('o rótulo da triagem; valor desconhecido (API mais nova que o site) sai legível, sem quebrar', () => {
-		expect(rotuloDaTriagem('NOME_LIMPAVEL')).toBe('Nome limpável')
+		expect(rotuloDaTriagem('NOME_LIMPAVEL')).toBe('Pendente')
 		expect(rotuloDaTriagem('CARTA_COM_OUTRO_CORRESPONDENTE')).toBe('Carta com outro correspondente')
 		expect(rotuloDaTriagem('NOME_EM_ANALISE')).toBe('nome em analise')
 		expect(rotuloDaTriagem(null)).toBeNull()

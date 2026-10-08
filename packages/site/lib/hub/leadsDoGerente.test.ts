@@ -125,9 +125,9 @@ describe('hub · leads do Gerente', () => {
 				'Envio recusado',
 			])
 			expect(TRIAGENS_DA_FILA.map(o => o.rotulo)).toEqual([
-				'Nome limpo',
-				'Nome sujo',
-				'Nome limpável',
+				'Nada consta',
+				'Com restrição',
+				'Pendente',
 				'Carta com outro correspondente',
 				'Outro',
 				'Não triado',

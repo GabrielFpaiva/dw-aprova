@@ -4,11 +4,14 @@ import { ErroDaApi } from './api'
  * A triagem do lead (task 62, decisão 5 da supertask de 29/09): o que o Gerente, ou o correspondente a
  * quem ele a delegou, apurou do nome da pessoa. A lista é a do `TriagemDoLead` da API, na mesma ordem
  * (`triagem.test.ts` compara); `OUTRO` exige a descrição.
+ *
+ * Os nomes são os da reunião de 08/10 (task 94): "Nada consta", "Com restrição" e "Pendente" no lugar de
+ * "Nome limpo", "Nome sujo" e "Nome limpável". Os valores do enum na API ficam.
  */
 export const TRIAGENS = [
-	{ valor: 'NOME_LIMPO', rotulo: 'Nome limpo', tom: 'green' },
-	{ valor: 'NOME_SUJO', rotulo: 'Nome sujo', tom: 'danger' },
-	{ valor: 'NOME_LIMPAVEL', rotulo: 'Nome limpável', tom: 'warn' },
+	{ valor: 'NOME_LIMPO', rotulo: 'Nada consta', tom: 'green' },
+	{ valor: 'NOME_SUJO', rotulo: 'Com restrição', tom: 'danger' },
+	{ valor: 'NOME_LIMPAVEL', rotulo: 'Pendente', tom: 'warn' },
 	{ valor: 'CARTA_COM_OUTRO_CORRESPONDENTE', rotulo: 'Carta com outro correspondente', tom: 'warn' },
 	{ valor: 'OUTRO', rotulo: 'Outro', tom: 'neutro' },
 ] as const
@@ -35,7 +38,7 @@ export function tomDaTriagem(triagem: string): TomDaTriagem {
 
 /**
  * A triagem que fecha o assunto: o "Triar" some da A02 depois dela (alterações de 06/10), como na API
- * (`triagemEncerrada`). "Nome limpável" e "Outro" ficam abertas; o valor desconhecido também.
+ * (`triagemEncerrada`). "Pendente" e "Outro" ficam abertas; o valor desconhecido também.
  */
 export function triagemEncerrada(triagem: string): boolean {
 	return triagem === 'NOME_LIMPO' || triagem === 'NOME_SUJO' || triagem === 'CARTA_COM_OUTRO_CORRESPONDENTE'

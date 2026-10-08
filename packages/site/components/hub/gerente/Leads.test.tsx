@@ -74,7 +74,7 @@ describe('hub · A02 leads do Gerente', () => {
 			...extra,
 		})
 
-		const triado = { rotulo: 'Nome limpo', tom: 'green' as const, descricao: null }
+		const triado = { rotulo: 'Nada consta', tom: 'green' as const, descricao: null }
 
 		it('delega só o marcado ainda não triado e sem delegação, e só com a triagem ligada', () => {
 			const leads = [lead('a'), lead('b', { delegadaA: 'Rita' }), lead('c'), lead('d', { triagem: triado })]
@@ -83,7 +83,7 @@ describe('hub · A02 leads do Gerente', () => {
 			expect(leadsDoLote(leads, marcados, false).paraDelegar).toEqual([])
 		})
 
-		/** Alterações de 06/10: a triagem encerrada tira o "Triar"; a aberta ("limpável", "outro") o mantém. */
+		/** Alterações de 06/10: a triagem encerrada tira o "Triar"; a aberta ("Pendente", "Outro") o mantém. */
 		it('a triagem encerrada tira o "Triar"; a aberta o mantém', () => {
 			const acoes = { aoTriar: () => {}, aoDelegar: () => {}, aoRetomar: () => {} }
 			const linha = (extra: Partial<LeadNaFilaDoGerente>) =>
@@ -180,7 +180,7 @@ describe('hub · A02 leads do Gerente', () => {
 	it('a coluna TRIAGEM mostra o resultado, a delegação e as ações', () => {
 		expect(html).not.toContain('MOTIVO DO BLOQUEIO')
 		expect(html).toContain('TRIAGEM')
-		expect(html).toContain('data-tom="warn">Nome limpável')
+		expect(html).toContain('data-tom="warn">Pendente')
 		expect(html).toContain('title="Dívida pequena no cartão, quer quitar"')
 		expect(html).toContain('com Rodrigo Caldas')
 		expect(html.match(/>Retomar</g)).toHaveLength(1)
