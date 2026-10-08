@@ -1,9 +1,12 @@
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { NegociacaoRepository } from '@negociacao/repositories'
+import { ultimaAcaoEntre } from '@shared/auditoria'
 import { Papel } from '@shared/auth'
+import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
+import type { ApplicationErrors } from '../errors'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { ProcessoCaixaRepository } from '../repositories'
 import { carregarProcessoDoCliente } from './carregarProcesso'
@@ -16,6 +19,9 @@ const Output = EtapaOutput
  * O corretor mostrou a simulação ao cliente e ele aceitou (marco 2 da seção 3.1 da spec de
  * financiamento). O processo passa a `AGUARDANDO_ASSINATURA`: o formulário é assinado em papel e
  * volta ao correspondente, que então registra o envio à Caixa.
+ *
+ * Depois do "Refazer simulação" (task 87), o aceite espera a simulação nova: a volta deixa o processo em
+ * `SIMULACAO` só com a antiga, que vale para os números que o banco acabou de mudar (review da #215).
  */
 @injectable()
 export class RegistrarAceiteDaSimulacao extends Handler<typeof Input, typeof Output> {
@@ -41,6 +47,14 @@ export class RegistrarAceiteDaSimulacao extends Handler<typeof Input, typeof Out
 				{ ...ctx, tx },
 				true,
 			)
+			// Com a linha travada pelo `carregarProcessoDoCliente`: a simulação nova não entra no meio.
+			const ultima = await ultimaAcaoEntre(
+				['refazer_simulacao', 'registrar_simulacao'],
+				'processo_caixa',
+				p.id.value,
+				tx,
+			)
+			if (ultima === 'refazer_simulacao') throw new BaseError<ApplicationErrors>('SIMULACAO_NAO_REFEITA')
 			p.registrarAceite(ctx.usuario!.id)
 			await this.processos.salvar(p, tx)
 			await this.auditar(tx, ctx, {

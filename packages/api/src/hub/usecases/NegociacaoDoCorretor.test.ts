@@ -236,7 +236,7 @@ describe('hub · B08 negociação do corretor', () => {
 	/**
 	 * Task 66 (decisão 8 de 29/09): o corretor simula na carteira dele. A B08 oferece "Cadastrar
 	 * simulação" pela mesma regra que o `RegistrarSimulacao` cobra (`etapaAceitaSimulacao`): antes do
-	 * aceite do cliente, com a negociação ativa.
+	 * aceite do cliente, com a negociação ativa. Depois do aceite, nem aguardando assinatura (task 87).
 	 */
 	describe('a ação "Cadastrar simulação" (task 66)', () => {
 		it('com o crédito aprovado ou o processo em simulação', async () => {
@@ -250,14 +250,14 @@ describe('hub · B08 negociação do corretor', () => {
 		it('não depois do envio ao banco, nem sem processo', async () => {
 			const { negociacao: semProcesso } = await negociacaoDele()
 			expect((await ler(semProcesso.id)).acoes).toEqual([])
-			// Task 03, decisão 1 de 29/09: aguardando assinatura, a simulação nova volta o processo.
+			// Task 87 (08/10): depois do aceite, não; a volta à simulação é o "Refazer" do correspondente.
 			const { negociacao: aceita } = await negociacaoDele()
 			await criarProcesso({
 				negociacaoId: aceita.id,
 				etapa: 'AGUARDANDO_ASSINATURA',
 				abertoPor: CORRESPONDENTE_ID,
 			})
-			expect((await ler(aceita.id)).acoes).toEqual(['CADASTRAR_SIMULACAO'])
+			expect((await ler(aceita.id)).acoes).toEqual([])
 			// Nos documentos recebidos, a simulação espera a análise de crédito (task 65).
 			for (const etapa of [
 				'DOCUMENTOS_RECEBIDOS',

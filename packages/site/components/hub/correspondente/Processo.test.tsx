@@ -47,14 +47,14 @@ describe('hub · C02 o que fazer agora', () => {
 			)
 
 		it('depois do aceite, libera o formulário; sem o assinado, o envio não aparece', () => {
-			const painel = comAcoes(['CADASTRAR_SIMULACAO', 'LIBERAR_FORMULARIO'])
+			const painel = comAcoes(['LIBERAR_FORMULARIO', 'REFAZER_SIMULACAO'])
 			expect(painel).toContain('Liberar formulário')
 			expect(painel).not.toContain('Registrar assinado recebido')
 			expect(painel).not.toContain('Registrar envio externo')
 		})
 
 		it('com o formulário liberado, troca o arquivo ou registra o assinado', () => {
-			const painel = comAcoes(['CADASTRAR_SIMULACAO', 'LIBERAR_FORMULARIO', 'REGISTRAR_ASSINADO_RECEBIDO'], {
+			const painel = comAcoes(['LIBERAR_FORMULARIO', 'REGISTRAR_ASSINADO_RECEBIDO', 'REFAZER_SIMULACAO'], {
 				formularioLiberado: true,
 			})
 			expect(painel).toContain('Trocar formulário')
@@ -71,6 +71,51 @@ describe('hub · C02 o que fazer agora', () => {
 			)
 			expect(painelDeAcoes(html)).not.toContain('Liberar formulário')
 		})
+	})
+})
+
+/**
+ * Task 87 (reunião de 08/10): depois do aceite o "Cadastrar nova simulação" não aparece mais. A volta à
+ * simulação, se o banco mudar as condições, é o "Refazer simulação", escondido no painel da aba Simulações.
+ */
+describe('hub · C02 refazer simulação (task 87)', () => {
+	const ACEITO: Props['acoes'] = ['LIBERAR_FORMULARIO', 'REFAZER_SIMULACAO']
+	const tela = (extra: Partial<Props>) =>
+		renderToStaticMarkup(
+			<Processo
+				{...(Padrao.args as Props)}
+				acoes={ACEITO}
+				aoLiberarFormulario={() => {}}
+				aoRefazerSimulacao={() => {}}
+				{...extra}
+			/>,
+		)
+
+	it('depois do aceite, o "O que fazer agora" não oferece simulação nenhuma', () => {
+		const painel = painelDeAcoes(tela({ abaAtiva: 'ETAPAS' }))
+		expect(painel).not.toContain('Cadastrar nova simulação')
+		expect(painel).not.toContain('Refazer simulação')
+		expect(painel).toContain('Liberar formulário')
+	})
+
+	it('o "Refazer simulação" fica no painel da aba Simulações, e só nela', () => {
+		expect(tela({ abaAtiva: 'SIMULACOES' })).toContain('Refazer simulação')
+		expect(tela({ abaAtiva: 'ETAPAS' })).not.toContain('Refazer simulação')
+		expect(tela({ abaAtiva: 'DOCUMENTOS' })).not.toContain('Refazer simulação')
+	})
+
+	it('sem a ação da API (ou sem quem a trate), não aparece', () => {
+		expect(tela({ abaAtiva: 'SIMULACOES', acoes: ['LIBERAR_FORMULARIO'] })).not.toContain('Refazer simulação')
+		expect(tela({ abaAtiva: 'SIMULACOES', aoRefazerSimulacao: undefined })).not.toContain('Refazer simulação')
+	})
+
+	it('só com o "Refazer", o painel diz que não há nada a fazer agora', () => {
+		expect(painelDeAcoes(tela({ acoes: ['REFAZER_SIMULACAO'] }))).toContain('Nada a fazer agora')
+	})
+
+	it('a API de antes da task ainda oferece o "Cadastrar nova simulação", e ele continua funcionando', () => {
+		const painel = painelDeAcoes(tela({ acoes: ['CADASTRAR_SIMULACAO', 'LIBERAR_FORMULARIO'] }))
+		expect(painel).toContain('Cadastrar nova simulação')
 	})
 })
 

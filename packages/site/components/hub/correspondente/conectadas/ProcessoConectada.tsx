@@ -1,5 +1,6 @@
 'use client'
 
+import { RotateCcw } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useSearchParams } from 'next/navigation'
 import { useCallback, useState } from 'react'
@@ -23,6 +24,7 @@ import { useAnaliseDeCredito } from '@/lib/hub/useAnaliseDeCredito'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { DialogoDeAnaliseDeCredito } from '../../DialogoDeAnaliseDeCredito'
 import { DialogoDeAnotacao } from '../../DialogoDeAnotacao'
+import { DialogoDeMotivo } from '../../DialogoDeMotivo'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { etapaBancaria, rotuloNoCabecalho } from '../../etapas'
 import { HistoricoConectada } from '../../gerente/conectadas/AbasDeLeituraConectadas'
@@ -64,6 +66,12 @@ const TELA_VELHA = new Set([
 	'ASSINADO_NAO_RECEBIDO',
 ])
 
+/**
+ * Os erros do "Refazer simulação" que nenhuma nova tentativa resolve e que não tiram a ação da leitura
+ * (a negociação encerrada, o processo que sumiu): fecham o diálogo, e o erro fica sobre a tela.
+ */
+const ENCERRA_O_REFAZER = new Set(['NEGOCIACAO_ENCERRADA', 'PROCESSO_NAO_ENCONTRADO'])
+
 function detalheDoRetorno(r: ProcessoLido['retornos'][number]): string {
 	const rotulo = r.tipo === 'CONFORMIDADE' ? 'Em conformidade' : 'Não está em conformidade'
 	if (r.resolvidoEm) return `${rotulo} · ${diaMes(r.recebidoEm)} · corrigida em ${diaMes(r.resolvidoEm)}`
@@ -94,6 +102,8 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	)
 	/** A análise de crédito (task 65): o POST relê a C02 antes de fechar o diálogo. */
 	const analise = useAnaliseDeCredito(id, leitura.recarregar)
+	/** O "Refazer simulação" (task 87): o motivo digitado, com o diálogo aberto; `null` fechado. */
+	const [refazer, setRefazer] = useState<string | null>(null)
 	const base = `/dwhub/financiamentos/${id}`
 	const navbar = {
 		ativa: 'financiamentos' as const,
@@ -173,6 +183,33 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	}
 
 	/**
+	 * O "Refazer simulação" (task 87): volta o processo à simulação, com o motivo, e relê. Recusado, o
+	 * diálogo fica aberto com a recusa; se a releitura tirou a ação (outra aba já refez ou enviou), ele
+	 * fecha com ela (`refazerAberto`), e o erro terminal que não a tira também o fecha.
+	 */
+	async function refazerSimulacao() {
+		if (refazer === null || !refazer.trim() || andamento.ocupada) return
+		let encerrou = false
+		const refez = await andamento.executar('REFAZER_SIMULACAO', () =>
+			escreverEReler(`/processos-caixa/${id}/simulacao/refazer`, 'POST', { motivo: refazer.trim() }).catch(
+				e => {
+					encerrou = e instanceof ErroDaApi && !!e.codigo && ENCERRA_O_REFAZER.has(e.codigo)
+					throw e
+				},
+			),
+		)
+		if (!refez) {
+			if (encerrou) setRefazer(null)
+			return
+		}
+		setRefazer(null)
+		setAviso({
+			texto: 'O processo voltou para a simulação. Cadastre a nova; o corretor vai registrar outro aceite.',
+			chave: Date.now(),
+		})
+	}
+
+	/**
 	 * Valida no diálogo; a API só é chamada com protocolo e data que ela aceita. Salvo, relê e fecha.
 	 * Recusado por um erro que nenhuma nova tentativa resolve (`encerraOEnvio`), fecha também, e o erro
 	 * fica sobre a tela.
@@ -208,6 +245,8 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	const podeAnotar = Boolean(l.negociacaoId && l.podeAnotar)
 	/** A ação vem da API; se a releitura a tirar (outra pessoa registrou), o diálogo some com ela. */
 	const podeAnalisar = l.acoes.includes('REGISTRAR_ANALISE_DE_CREDITO')
+	/** O mesmo para o "Refazer simulação": sem a ação na leitura, o diálogo não fica aberto. */
+	const refazerAberto = refazer !== null && l.acoes.includes('REFAZER_SIMULACAO') ? refazer : null
 
 	const mudarEnvio = (campo: 'protocolo' | 'data', valor: string) => {
 		if (!envio) return
@@ -285,6 +324,14 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 				ocupada={andamento.ocupada as AcaoDireta | 'LIBERAR_FORMULARIO' | null}
 				aoLiberarFormulario={andamento.ocupada ? undefined : liberar}
 				formularioLiberado={l.complemento.assinatura?.formularioEm != null}
+				aoRefazerSimulacao={
+					l.acoes.includes('REFAZER_SIMULACAO') && !andamento.ocupada
+						? () => {
+								andamento.limparErro()
+								setRefazer('')
+							}
+						: undefined
+				}
 				aoRegistrarCredito={
 					podeAnalisar && !andamento.ocupada
 						? () => {
@@ -323,6 +370,28 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 						aoSalvar={async texto => {
 							if (await adicionarEtapa.salvar(texto)) setAviso({ texto: ETAPA_ADICIONADA, chave: Date.now() })
 						}}
+					/>
+				) : refazerAberto !== null ? (
+					<DialogoDeMotivo
+						key="refazer"
+						icone={RotateCcw}
+						tom="warn"
+						titulo="Refazer simulação"
+						subtitulo={`${l.processo.cliente} · ${l.processo.unidade}`}
+						acao={{ rotulo: 'Refazer simulação', icone: RotateCcw }}
+						texto="O processo volta para a simulação. O aceite do cliente e o formulário liberado deixam de valer: cadastre a simulação nova, e o corretor registra outro aceite."
+						motivo={refazerAberto}
+						enviando={andamento.ocupada === 'REFAZER_SIMULACAO'}
+						erro={andamento.erro}
+						aoMudarMotivo={motivo => {
+							andamento.limparErro()
+							setRefazer(motivo)
+						}}
+						aoCancelar={() => {
+							andamento.limparErro()
+							setRefazer(null)
+						}}
+						aoConfirmar={refazerSimulacao}
 					/>
 				) : envioAberto ? (
 					<DialogoDeEnvio

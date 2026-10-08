@@ -910,6 +910,11 @@ export const ACOES_DO_PROCESSO = [
 	'REGISTRAR_ENVIO',
 	'AVANCAR_ETAPA',
 	'REENVIAR',
+	/**
+	 * A volta à simulação depois do aceite (task 87): o banco mudou as condições. Fica escondida na C02,
+	 * e não no "O que fazer agora": é a correção do fluxo, não o próximo passo dele.
+	 */
+	'REFAZER_SIMULACAO',
 ] as const
 export type AcaoDoProcesso = (typeof ACOES_DO_PROCESSO)[number]
 

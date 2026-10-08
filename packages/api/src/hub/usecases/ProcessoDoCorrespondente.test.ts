@@ -225,11 +225,12 @@ describe('hub · C02 processo do correspondente', () => {
 			expect(await acoes('CREDITO_NAO_APROVADO', { encerradoEm: diasAtras(1, AGORA) })).toEqual([])
 			// Em simulação quem age é o corretor (o aceite do cliente).
 			expect(await acoes('SIMULACAO')).toEqual(['CADASTRAR_SIMULACAO'])
-			// Task 03, decisão 1 de 29/09: o banco mudou as condições, e a simulação nova volta o processo.
+			// Task 03, decisão 1 de 29/09: o banco mudou as condições depois do aceite. Desde a task 87 (08/10)
+			// a volta é o "Refazer simulação", e o "Cadastrar nova simulação" não aparece mais.
 			expect(await acoes('AGUARDANDO_ASSINATURA')).toEqual([
-				'CADASTRAR_SIMULACAO',
 				'LIBERAR_FORMULARIO',
 				'REGISTRAR_ENVIO',
+				'REFAZER_SIMULACAO',
 			])
 			expect(await acoes('DOCUMENTACAO_ENVIADA', { protocolo: 'P-1' })).toEqual(['AVANCAR_ETAPA'])
 			expect(await acoes('EM_ANALISE', { protocolo: 'P-2' })).toEqual([

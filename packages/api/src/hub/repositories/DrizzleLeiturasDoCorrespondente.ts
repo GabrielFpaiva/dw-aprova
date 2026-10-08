@@ -115,13 +115,15 @@ export async function assinaturaDoProcesso(id: string): Promise<AssinaturaLida> 
  * O que a C02 oferece aguardando assinatura (task 03), pela regra de `ProcessoCaixa`: liberar (ou
  * trocar) o formulário até o assinado chegar, registrar o assinado depois da liberação, e o envio só
  * com o assinado — ou no processo de antes da task, sem aceite gravado, que a trava não alcança.
- * A simulação nova cabe sempre: volta o processo (decisão 1 de 29/09).
+ * A volta à simulação cabe sempre (decisão 1 de 29/09), mas desde a task 87 (08/10) é o "Refazer
+ * simulação", com motivo (`ProcessoCaixa.refazerSimulacao`), e não mais o "Cadastrar nova simulação".
  */
 export function acoesDaAssinatura(m: AssinaturaLida): AcaoDoProcesso[] {
-	const acoes: AcaoDoProcesso[] = ['CADASTRAR_SIMULACAO']
+	const acoes: AcaoDoProcesso[] = []
 	if (!m.assinadoEm) acoes.push('LIBERAR_FORMULARIO')
 	if (m.formularioEm && !m.assinadoEm) acoes.push('REGISTRAR_ASSINADO_RECEBIDO')
 	if (m.assinadoEm || !m.aceiteEm) acoes.push('REGISTRAR_ENVIO')
+	acoes.push('REFAZER_SIMULACAO')
 	return acoes
 }
 
@@ -245,8 +247,8 @@ const ACAO_DA_SITUACAO: Record<
  *   conformidade (não a inconformidade) espera a correção aberta do corretor;
  * - a análise de crédito só com os documentos recebidos (task 65);
  * - simulação é registrada depois do crédito aprovado (no crédito aprovado ela avança para
- *   simulação), e também aguardando assinatura, quando o banco mudou as condições: a nova volta o
- *   processo à simulação e pede outro aceite (task 03, decisão 1 de 29/09; `etapaAceitaSimulacao`);
+ *   simulação), até o aceite (`etapaAceitaSimulacao`). Aguardando assinatura, se o banco mudou as
+ *   condições, a volta é o "Refazer simulação" (task 87; decisão 1 de 29/09), que pede outro aceite;
  * - em simulação, quem age é o corretor (aceite do cliente);
  * - envio só sai de aguardando assinatura, com o formulário assinado recebido (task 03);
  * - `AvancarEtapaBancaria` leva DOCUMENTACAO_ENVIADA → EM_ANALISE, e reenvia o INCONFORME.
@@ -255,7 +257,7 @@ const ACOES_DA_ETAPA: Record<string, AcaoDoProcesso[]> = {
 	DOCUMENTOS_RECEBIDOS: ['REGISTRAR_ANALISE_DE_CREDITO'],
 	ANALISE_CREDITO: ['CADASTRAR_SIMULACAO'],
 	SIMULACAO: ['CADASTRAR_SIMULACAO'],
-	AGUARDANDO_ASSINATURA: ['CADASTRAR_SIMULACAO', 'REGISTRAR_ENVIO'],
+	AGUARDANDO_ASSINATURA: ['REGISTRAR_ENVIO', 'REFAZER_SIMULACAO'],
 	DOCUMENTACAO_ENVIADA: ['AVANCAR_ETAPA'],
 	EM_ANALISE: ['REGISTRAR_CONFORMIDADE', 'REGISTRAR_INCONFORMIDADE'],
 	INCONFORME: ['REGISTRAR_CONFORMIDADE', 'REGISTRAR_INCONFORMIDADE', 'REENVIAR'],

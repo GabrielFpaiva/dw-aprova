@@ -11,6 +11,7 @@ import {
 	ListarPendencias,
 	ListarProcessos,
 	ObterProcesso,
+	RefazerSimulacao,
 	RegistrarAceiteDaSimulacao,
 	RegistrarAnaliseDeCredito,
 	RegistrarAssinadoRecebido,
@@ -51,6 +52,7 @@ export const ERROS_FINANCIAMENTO = {
 	ARQUIVO_DA_SIMULACAO_NAO_ENCONTRADO: 409,
 	// A etapa de assinatura (task 03).
 	ASSINADO_NAO_RECEBIDO: 409,
+	SIMULACAO_NAO_REFEITA: 409,
 	SEGUNDA_LEVA_INCOMPLETA: 409,
 	FORMULARIO_NAO_LIBERADO: 409,
 	FORMULARIO_NAO_ENVIADO: 409,
@@ -76,6 +78,8 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.post('/processos-caixa/:id/retornos', RegistrarRetorno, { ...opcoes, status: 201 })
 	rota.patch('/processos-caixa/:id/retornos/:retornoId/resolucao', ResolverPendencia, opcoes)
 	rota.post('/processos-caixa/:id/aceite', RegistrarAceiteDaSimulacao, opcoes)
+	// O "Refazer simulação" da C02 (task 87): volta à simulação depois do aceite, com motivo.
+	rota.post('/processos-caixa/:id/simulacao/refazer', RefazerSimulacao, opcoes)
 	/**
 	 * Os marcos da etapa de assinatura (task 03). O formulário sobe em dois passos, como o PDF da
 	 * simulação: a URL de envio, e depois a liberação com a chave. O assinado é só registro.

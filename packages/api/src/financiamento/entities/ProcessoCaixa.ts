@@ -160,18 +160,14 @@ export const TRANSICOES: Record<E, readonly E[]> = {
 const ETAPAS_DA_ANALISE: ReadonlySet<E> = new Set([E.ANALISE_CREDITO, E.CREDITO_NAO_APROVADO])
 
 /**
- * Simulação nova: antes do aceite, e na espera pela assinatura, quando o banco mudou as condições
- * (decisão 1 da supertask de 29/09). Neste último caso o processo volta a `SIMULACAO` e o aceite se
- * perde (`registrarSimulacao`): o cliente assina em cima da simulação que aceitou, e uma nova mudaria
- * os números sem outro aceite. É onde a C02 oferece `CADASTRAR_SIMULACAO` (`ACOES_DA_ETAPA`, na
- * leitura do correspondente), e a B08 e a C04 do corretor também (`etapaAceitaSimulacao`). Depois do
- * envio ao banco, não.
+ * Simulação nova: só antes do aceite. Depois dele o cliente assina em cima da simulação que aceitou, e
+ * uma nova mudaria os números sem outro aceite. Se o banco mudar as condições na espera pela assinatura
+ * (decisão 1 da supertask de 29/09), a volta é o `refazerSimulacao`, com motivo (task 87, reunião de
+ * 08/10): o "Cadastrar nova simulação" sumia da C02 só depois do aceite, e agora some de vez. É onde a
+ * C02 oferece `CADASTRAR_SIMULACAO` (`ACOES_DA_ETAPA`, na leitura do correspondente), e a B08 e a C04 do
+ * corretor também (`etapaAceitaSimulacao`).
  */
-const ETAPAS_QUE_ACEITAM_SIMULACAO: ReadonlySet<string> = new Set([
-	E.ANALISE_CREDITO,
-	E.SIMULACAO,
-	E.AGUARDANDO_ASSINATURA,
-])
+const ETAPAS_QUE_ACEITAM_SIMULACAO: ReadonlySet<string> = new Set([E.ANALISE_CREDITO, E.SIMULACAO])
 
 /**
  * A regra acima para quem só tem a etapa lida do banco: a B08 do corretor e a C04 dele oferecem
@@ -289,19 +285,23 @@ export class ProcessoCaixa extends AggregateRoot {
 		this.mover(RESULTADOS_QUE_APROVAM.has(resultado) ? E.ANALISE_CREDITO : E.CREDITO_NAO_APROVADO)
 		this.props.credito = { ...credito, em: this.props.atualizadoEm }
 	}
-	/**
-	 * Uma simulação nova. Em `AGUARDANDO_ASSINATURA` é o banco que mudou as condições depois do aceite
-	 * (decisão 1 da supertask, 29/09): o processo volta a `SIMULACAO` e o aceite, o formulário e os
-	 * demais marcos se perdem, porque valiam para os números antigos. Sem `TRANSICOES`, como o
-	 * `cancelar`: a volta não é passo do fluxo, é a correção dele. Depois do envio ao banco não há volta.
-	 */
+	/** Uma simulação nova, antes do aceite: a primeira leva o processo à simulação, as outras o deixam lá. */
 	registrarSimulacao(): void {
 		if (!this.aceitaSimulacao) throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { de: this.etapa })
 		if (this.etapa === E.ANALISE_CREDITO) this.avancar(E.SIMULACAO)
-		else if (this.etapa === E.AGUARDANDO_ASSINATURA) this.voltarParaSimulacao()
 		else this.atualizar()
 	}
-	private voltarParaSimulacao(): void {
+	/**
+	 * O "Refazer simulação" (task 87, reunião de 08/10): na espera pela assinatura, o banco mudou as
+	 * condições depois do aceite (decisão 1 da supertask, 29/09). O processo volta a `SIMULACAO` e o
+	 * aceite, o formulário e os demais marcos se perdem, porque valiam para os números antigos; a
+	 * simulação nova entra depois, pelo caminho de sempre, e pede outro aceite. O motivo é obrigatório e
+	 * só a auditoria o guarda (como a troca de unidade). Sem `TRANSICOES`, como o `cancelar`: a volta não é
+	 * passo do fluxo, é a correção dele. Depois do envio ao banco não há volta.
+	 */
+	refazerSimulacao(): void {
+		if (this.etapa !== E.AGUARDANDO_ASSINATURA)
+			throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { de: this.etapa, para: E.SIMULACAO })
 		this.props.etapa = E.SIMULACAO
 		this.props.aceite = null
 		this.props.formulario = null

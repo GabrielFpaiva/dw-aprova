@@ -16,22 +16,27 @@ const aceito = { ...semMarcos, aceiteEm: ontem }
 
 describe('a etapa de assinatura nas telas (task 03)', () => {
 	describe('C02 · o que o correspondente pode fazer', () => {
+		/**
+		 * Task 87 (08/10): depois do aceite o "Cadastrar nova simulação" sai, e a volta à simulação é o
+		 * "Refazer simulação", escondido na C02.
+		 */
 		it('depois do aceite: liberar o formulário e refazer a simulação; o envio espera o assinado', () => {
-			expect(acoesDaAssinatura(aceito)).toEqual(['CADASTRAR_SIMULACAO', 'LIBERAR_FORMULARIO'])
+			expect(acoesDaAssinatura(aceito)).toEqual(['LIBERAR_FORMULARIO', 'REFAZER_SIMULACAO'])
+			expect(acoesDaAssinatura(aceito)).not.toContain('CADASTRAR_SIMULACAO')
 		})
 
 		it('com o formulário liberado: trocá-lo ou registrar o assinado', () => {
 			expect(acoesDaAssinatura({ ...aceito, formularioEm: ontem })).toEqual([
-				'CADASTRAR_SIMULACAO',
 				'LIBERAR_FORMULARIO',
 				'REGISTRAR_ASSINADO_RECEBIDO',
+				'REFAZER_SIMULACAO',
 			])
 		})
 
 		it('com o assinado recebido: o envio, e o formulário não se troca mais', () => {
 			expect(acoesDaAssinatura({ ...aceito, formularioEm: ontem, assinadoEm: ontem })).toEqual([
-				'CADASTRAR_SIMULACAO',
 				'REGISTRAR_ENVIO',
+				'REFAZER_SIMULACAO',
 			])
 		})
 
@@ -41,10 +46,9 @@ describe('a etapa de assinatura nas telas (task 03)', () => {
 	})
 
 	describe('B08 · o que o corretor pode fazer', () => {
-		it('baixa o formulário só depois de liberado', () => {
-			expect(acoesDoCorretor('FINANCIAMENTO_EM_ANDAMENTO', 'AGUARDANDO_ASSINATURA', aceito)).toEqual([
-				'CADASTRAR_SIMULACAO',
-			])
+		/** Task 87: depois do aceite o corretor não cadastra simulação; a volta é do correspondente. */
+		it('baixa o formulário só depois de liberado, e não cadastra simulação depois do aceite', () => {
+			expect(acoesDoCorretor('FINANCIAMENTO_EM_ANDAMENTO', 'AGUARDANDO_ASSINATURA', aceito)).toEqual([])
 			expect(
 				acoesDoCorretor('FINANCIAMENTO_EM_ANDAMENTO', 'AGUARDANDO_ASSINATURA', {
 					...aceito,

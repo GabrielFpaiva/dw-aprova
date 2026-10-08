@@ -144,22 +144,37 @@ describe('Etapa pós-simulação (task 03): os quatro marcos', () => {
 		})
 	})
 
-	describe('a volta à simulação (decisão 1 de 29/09)', () => {
+	/**
+	 * A volta à simulação (decisão 1 de 29/09): o banco mudou as condições depois do aceite. Desde a task 87
+	 * (reunião de 08/10) ela é o "Refazer simulação", com motivo, e não mais uma simulação nova cadastrada
+	 * direto nesta etapa.
+	 */
+	describe('o "Refazer simulação" (task 87)', () => {
 		it('volta de AGUARDANDO_ASSINATURA e zera o aceite e os marcos que dependiam dele', () => {
 			const p = aguardandoAssinatura()
 			p.liberarFormulario(chave(p.id.value), id())
 			p.registrarEntrevista(id(), true)
-			p.registrarSimulacao()
+			p.refazerSimulacao()
 			expect(p.etapa).toBe(E.SIMULACAO)
 			expect(p.marcos).toEqual({ aceite: null, formulario: null, entrevista: null, assinadoRecebido: null })
 		})
 
-		it('exige novo aceite para voltar a assinar', () => {
+		it('exige novo aceite para voltar a assinar, e a simulação nova entra de novo', () => {
 			const p = aguardandoAssinatura()
-			p.registrarSimulacao()
+			p.refazerSimulacao()
 			expect(() => p.liberarFormulario(chave(p.id.value), id())).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
+			expect(p.aceitaSimulacao).toBe(true)
+			p.registrarSimulacao()
 			p.registrarAceite(id())
 			expect(p.etapa).toBe(E.AGUARDANDO_ASSINATURA)
+		})
+
+		it('depois do aceite, a simulação nova direto é recusada: a volta é só pelo Refazer', () => {
+			const p = aguardandoAssinatura()
+			expect(p.aceitaSimulacao).toBe(false)
+			expect(() => p.registrarSimulacao()).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
+			expect(p.etapa).toBe(E.AGUARDANDO_ASSINATURA)
+			expect(p.marcos.aceite).not.toBeNull()
 		})
 
 		it('não volta depois do envio ao banco', () => {
@@ -167,7 +182,16 @@ describe('Etapa pós-simulação (task 03): os quatro marcos', () => {
 			p.liberarFormulario(chave(p.id.value), id())
 			p.registrarAssinadoRecebido(id())
 			p.registrarEnvio('PROTOCOLO-2', new Date())
-			expect(() => p.registrarSimulacao()).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
+			expect(() => p.refazerSimulacao()).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
+			expect(p.etapa).toBe(E.DOCUMENTACAO_ENVIADA)
+		})
+
+		it('antes do aceite não há o que refazer: a simulação nova entra direto', () => {
+			const p = ProcessoCaixa.criar({ negociacaoId: id(), abertoPor: id() })
+			p.registrarAnaliseDeCredito('APROVADO_30' as never, null, id())
+			expect(() => p.refazerSimulacao()).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
+			p.registrarSimulacao()
+			expect(() => p.refazerSimulacao()).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
 		})
 	})
 

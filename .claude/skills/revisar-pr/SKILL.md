@@ -78,6 +78,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   outro caminho (abrir negociação direto) tem que validar tudo o que o caminho longo valida:
   elegibilidade de crédito, jornada bloqueada, lead aberto. *#97, `AbrirNegociacaoDireta` ×
   `LiberarContinuacao`.*
+- **Volta de etapa que separa o que antes andava junto.** Quando uma ação volta o processo para uma etapa
+  sem o dado que essa etapa pressupõe, a ação seguinte da etapa passa a valer sobre o dado velho. O
+  "Refazer simulação" voltava a `SIMULACAO` sem a simulação nova (ela entra depois, pela C04), e a B08
+  oferece o aceite pela etapa: o corretor aceitava de novo os números que o banco tinha mudado. Antes, a
+  simulação nova e a volta eram uma escrita só. Ao separar, a ação seguinte confere o que falta (aqui, a
+  ordem dos eventos na trilha, e não relógios de tabelas diferentes). *#215, `RegistrarAceiteDaSimulacao`.*
 - **Porta nova que cria o estado que a trava lê como "liberado".** Uma trava que deduz o crédito de
   um sinal indireto ("sem jornada = nada a esperar") vale só enquanto só o caminho antigo cria esse
   estado. O "Novo lead" da B01 cria cliente do Hub sem jornada e sem consulta: o

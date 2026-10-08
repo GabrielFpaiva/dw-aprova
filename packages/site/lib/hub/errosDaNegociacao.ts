@@ -54,6 +54,9 @@ const MENSAGEM: Record<string, string> = {
 	CORRECAO_EM_ABERTO: 'O processo tem uma correção em aberto. Resolva a correção antes de seguir.',
 	PDF_DA_SIMULACAO_INEXISTENTE: 'Esta simulação não tem PDF anexado.',
 	ARQUIVO_DA_SIMULACAO_NAO_ENCONTRADO: 'O PDF desta simulação não foi encontrado. Avise o correspondente.',
+	/** O aceite depois do "Refazer simulação" sem a simulação nova (task 87, review da #215). */
+	SIMULACAO_NAO_REFEITA:
+		'O correspondente refez a simulação. Espere a nova para registrar o aceite do cliente.',
 }
 
 const GENERICA = 'Não foi possível concluir. Tente de novo.'

@@ -44,6 +44,11 @@ export type AcaoDoProcesso =
 	| 'REGISTRAR_ENVIO'
 	| 'AVANCAR_ETAPA'
 	| 'REENVIAR'
+	/**
+	 * A volta à simulação depois do aceite (task 87, reunião de 08/10): o banco mudou as condições. Fica no
+	 * painel da aba Simulações, e não no "O que fazer agora": é a correção do fluxo, não o próximo passo.
+	 */
+	| 'REFAZER_SIMULACAO'
 
 /** `TipoRetorno` da API: em conformidade ou não. */
 export type TipoRetorno = 'CONFORMIDADE' | 'INCONFORMIDADE'
@@ -100,6 +105,8 @@ export interface ProcessoProps {
 	aoAdicionarEtapa?: () => void
 	/** "Registrar análise de crédito" (task 65): abre o diálogo. Só aparece quando a API oferece a ação. */
 	aoRegistrarCredito?: () => void
+	/** "Refazer simulação" (task 87): abre o diálogo do motivo. Só aparece quando a API oferece a ação. */
+	aoRefazerSimulacao?: () => void
 	/** O pós-conformidade que este processo abriu (task 69): o correspondente lê, na lateral. */
 	financeiro?: FinanceiroLido | null
 }
@@ -256,7 +263,8 @@ export function Processo(props: ProcessoProps) {
 										Registrar envio externo
 									</Botao>
 								) : null}
-								{props.acoes.length === 0 ? (
+								{/* o "Refazer simulação" mora na aba Simulações: sozinho, o painel não tem o que fazer */}
+								{props.acoes.every(acao => acao === 'REFAZER_SIMULACAO') ? (
 									<p className="dwhub-vazio">
 										Nada a fazer agora: o processo espera o corretor, o banco ou já terminou.
 									</p>
@@ -321,7 +329,15 @@ function ConteudoDaAba(props: ProcessoProps) {
 			)
 		case 'SIMULACOES':
 			return (
-				<Painel titulo="Simulações" subtitulo="Histórico do processo">
+				<Painel
+					titulo="Simulações"
+					subtitulo="Histórico do processo"
+					acao={
+						pode(props, 'REFAZER_SIMULACAO') && props.aoRefazerSimulacao
+							? { rotulo: 'Refazer simulação', aoClicar: props.aoRefazerSimulacao }
+							: undefined
+					}
+				>
 					<Simulacoes simulacoes={props.simulacoes} />
 				</Painel>
 			)
