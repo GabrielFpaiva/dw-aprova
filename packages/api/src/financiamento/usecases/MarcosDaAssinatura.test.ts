@@ -298,6 +298,36 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 			expect((await ps.findById(processoId))?.etapa).toBe(EtapaProcesso.AGUARDANDO_ASSINATURA)
 		})
 
+		/**
+		 * Review da #215: o "Refazer" volta à simulação sem a simulação nova, que entra depois pela C04. No
+		 * meio, a etapa é `SIMULACAO` com só a antiga, e a B08 oferece "Cliente aceitou a simulação" por
+		 * etapa: o aceite saía sobre os números que o banco acabou de mudar.
+		 */
+		it('depois dele, o aceite espera a simulação nova', async () => {
+			const processoId = await aguardandoAssinatura()
+			await refazer(processoId)
+			const aceite = () => new RegistrarAceiteDaSimulacao(ps, ns).execute({ id: processoId }, corretor)
+
+			expect((await erroDe(aceite())).message).toContain('SIMULACAO_NAO_REFEITA')
+			expect((await ps.findById(processoId))?.etapa).toBe(EtapaProcesso.SIMULACAO)
+
+			await simular(processoId)
+			expect(await aceite()).toEqual({ etapa: EtapaProcesso.AGUARDANDO_ASSINATURA })
+		})
+
+		it('refeita duas vezes, a segunda também espera a simulação nova', async () => {
+			const processoId = await aguardandoAssinatura()
+			await refazer(processoId)
+			await simular(processoId)
+			await new RegistrarAceiteDaSimulacao(ps, ns).execute({ id: processoId }, corretor)
+			await refazer(processoId)
+
+			const recusa = await erroDe(
+				new RegistrarAceiteDaSimulacao(ps, ns).execute({ id: processoId }, corretor),
+			)
+			expect(recusa.message).toContain('SIMULACAO_NAO_REFEITA')
+		})
+
 		it('sem ele, a simulação nova depois do aceite é recusada, e o aceite fica', async () => {
 			const processoId = await aguardandoAssinatura()
 			expect((await erroDe(simular(processoId))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')

@@ -24,6 +24,11 @@ export type DomainErrors =
 	/** A entrevista só existe em processo de renda informal (`INFORMAL` ou `FORMAL_E_INFORMAL`). */
 	| 'ENTREVISTA_SO_RENDA_INFORMAL'
 export type ApplicationErrors =
+	/**
+	 * O aceite depois do "Refazer simulação" sem a simulação nova (task 87, review da #215): a antiga vale
+	 * para os números que o banco mudou.
+	 */
+	| 'SIMULACAO_NAO_REFEITA'
 	/** O envio à Caixa sem a segunda leva de documentos: `faltam` diz quais e quantos (task 03). */
 	| 'SEGUNDA_LEVA_INCOMPLETA'
 	/** A URL de envio do formulário foi pedida, mas o arquivo não chegou ao storage. */

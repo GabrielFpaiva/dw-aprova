@@ -86,6 +86,13 @@ describe('hub · códigos das ações que não podem cair no genérico', () => {
 		)
 	})
 
+	/** Review da #215: depois do "Refazer simulação", o aceite espera a simulação nova (409). */
+	it('o aceite depois do Refazer, sem a simulação nova, diz para esperar o correspondente', () => {
+		expect(mensagemDoErro(new ErroDaApi(409, 'SIMULACAO_NAO_REFEITA'))).toBe(
+			'O correspondente refez a simulação. Espere a nova para registrar o aceite do cliente.',
+		)
+	})
+
 	it('o motivo em branco pede o motivo', () => {
 		expect(mensagemDoErro(new ErroDaApi(422, 'MOTIVO_OBRIGATORIO'))).toBe('Escreva o motivo.')
 	})
