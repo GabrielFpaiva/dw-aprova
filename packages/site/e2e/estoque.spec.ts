@@ -25,6 +25,8 @@ interface Empreendimento {
 	caracteristicas: string[]
 	galeria: string[]
 	publicado: boolean
+	/** O valor do prédio (task 93). */
+	valor?: string | null
 }
 
 interface Unidade {
@@ -154,6 +156,7 @@ async function montarApi(page: Page, perfil: (typeof PERFIL)[keyof typeof PERFIL
 					vendidas: 0,
 					bloqueadas: 0,
 					publicado: e.publicado,
+					valor: e.valor ?? null,
 					capa: null,
 				})),
 				bloqueadas: [],
@@ -312,29 +315,16 @@ const PNG = Buffer.from(
 	'base64',
 )
 
-async function preencherUnidade(page: Page, valores: Record<string, string>) {
-	for (const [rotulo, valor] of Object.entries(valores))
-		await page.getByLabel(rotulo, { exact: true }).fill(valor)
-}
-
-const UNIDADE_T2_704 = {
-	'Bloco ou torre': 'T2',
-	Número: '704',
-	Andar: '7',
-	Planta: '3Q suíte',
-	Quartos: '3',
-	'Metragem (m²)': '78,5',
-	'Valor (R$)': '342.000',
-}
-
 test.describe('Hub · cadastro do estoque', () => {
-	test('caminho feliz: cria o empreendimento com galeria, cria a unidade e vê na lista', async ({ page }) => {
+	/** Task 93 (reunião de 08/10): sem unidade, o empreendimento leva o valor do prédio, e a A09 mostra. */
+	test('caminho feliz: cria o empreendimento com galeria e valor, e vê na lista', async ({ page }) => {
 		const api = await entrar(page, PERFIL.GERENTE)
 		await page.goto('/dwhub/imoveis')
 		await page.getByRole('button', { name: 'Novo empreendimento' }).click()
 		await expect(page).toHaveURL(/\/dwhub\/imoveis\/novo$/)
 
 		await page.getByLabel('Nome do empreendimento').fill('Mirante do Cabo Branco')
+		await page.getByLabel('Valor do empreendimento').fill('281.000')
 		await page.getByLabel('CEP').fill('58038000')
 		// O ViaCEP preenche o resto do endereço.
 		await expect(page.getByLabel('Logradouro')).toHaveValue('Avenida Cabo Branco')
@@ -348,70 +338,35 @@ test.describe('Hub · cadastro do estoque', () => {
 		await expect(page.getByRole('button', { name: 'Remover imagem 1' })).toBeVisible()
 
 		await page.getByRole('button', { name: 'Criar empreendimento' }).click()
-		await expect(page).toHaveURL(/\/dwhub\/imoveis\/[0-9a-f-]{36}$/)
+		await expect(page).toHaveURL(/\/dwhub\/imoveis$/)
 
 		// A galeria foi como chave do storage, nunca como a URL (blob: ou assinada).
 		const [criado] = api.corpos('POST', '/empreendimentos') as {
 			galeria: string[]
 			caracteristicas: string[]
+			valor: string | null
 		}[]
 		expect(criado?.galeria).toHaveLength(1)
 		expect(criado?.galeria[0]).toMatch(/^fotos\/[0-9a-f-]+\.png$/)
 		expect(criado?.caracteristicas).toEqual(['Piscina', 'Academia'])
+		expect(criado?.valor).toBe('281000.00')
 
-		await expect(page.getByRole('heading', { name: 'Mirante do Cabo Branco' })).toBeVisible()
-		await page.getByRole('button', { name: 'Nova unidade' }).click()
-		await expect(page).toHaveURL(/\/unidades\/nova$/)
-		await preencherUnidade(page, UNIDADE_T2_704)
-		await page.getByRole('button', { name: 'Criar unidade' }).click()
-
-		await expect(page).toHaveURL(/\/dwhub\/imoveis\/[0-9a-f-]{36}$/)
-		await expect(page.getByRole('button', { name: 'Editar unidade T2 · 704' })).toBeVisible()
-		await expect(page.getByText(/^1 unidades · 1 disponíveis/)).toBeVisible()
-		expect(api.corpos('POST', '/unidades')).toEqual([
-			expect.objectContaining({ andar: 7, quartos: 3, metragem: 78.5, valor: '342000.00' }),
-		])
-
-		await page.goto('/dwhub/imoveis')
-		await expect(page.getByText('Mirante do Cabo Branco')).toBeVisible()
+		const linha = page.getByRole('row').filter({ hasText: 'Mirante do Cabo Branco' })
+		await expect(linha).toContainText('R$ 281.000')
+		await expect(linha).toContainText('Pré-lançamento')
 	})
 
-	test('unidade duplicada mostra o 409 traduzido no campo', async ({ page }) => {
-		const api = await entrar(page, PERFIL.GERENTE)
-		const e = empreendimentoPronto(api)
-		api.unidades.push({
-			id: api.novoId(),
-			empreendimentoId: e.id,
-			bloco: 'T2',
-			numero: '704',
-			andar: 7,
-			planta: '3Q',
-			quartos: 3,
-			metragem: 78,
-			valor: '342000.00',
-			estado: 'DISPONIVEL',
-		})
-
-		await page.goto(`/dwhub/imoveis/${e.id}/unidades/nova`)
-		await preencherUnidade(page, UNIDADE_T2_704)
-		await page.getByRole('button', { name: 'Criar unidade' }).click()
-
-		await expect(page.getByText('Já existe a unidade T2 · 704 neste empreendimento.')).toBeVisible()
-		await expect(page.getByLabel('Número', { exact: true })).toHaveAttribute('aria-invalid', 'true')
-		await expect(page).toHaveURL(/\/unidades\/nova$/)
-	})
-
-	test('valor fora do formato mostra erro no campo e não chama a API', async ({ page }) => {
+	test('valor do empreendimento fora do formato mostra erro no campo e não chama a API', async ({ page }) => {
 		const api = await entrar(page, PERFIL.GERENTE)
 		const e = empreendimentoPronto(api)
 
-		await page.goto(`/dwhub/imoveis/${e.id}/unidades/nova`)
-		await preencherUnidade(page, { ...UNIDADE_T2_704, 'Valor (R$)': '342000,555' })
-		await page.getByRole('button', { name: 'Criar unidade' }).click()
+		await page.goto(`/dwhub/imoveis/${e.id}/editar`)
+		await page.getByLabel('Valor do empreendimento').fill('trezentos mil')
+		await page.getByRole('button', { name: 'Salvar alterações' }).click()
 
-		await expect(page.getByText('Use reais com até dois centavos: 342.000 ou 342.000,50.')).toBeVisible()
-		await expect(page.getByLabel('Valor (R$)')).toHaveAttribute('aria-invalid', 'true')
-		expect(api.corpos('POST', '/unidades')).toEqual([])
+		await expect(page.getByText('Valor inválido. Use só números, como 281.000,00.')).toBeVisible()
+		await expect(page.getByLabel('Valor do empreendimento')).toHaveAttribute('aria-invalid', 'true')
+		expect(api.corpos('PUT', `/empreendimentos/${e.id}`)).toEqual([])
 	})
 
 	test('editar o empreendimento não perde a galeria já enviada', async ({ page }) => {
@@ -419,9 +374,8 @@ test.describe('Hub · cadastro do estoque', () => {
 		// Uma foto antiga (bucket privado, assinada) e uma nova (bucket público): as duas continuam.
 		const e = empreendimentoPronto(api, { galeria: ['galeria/capa.jpg', 'fotos/sala.png'] })
 
+		// a página do empreendimento é a edição dele desde a task 93 (a A10, das unidades, saiu)
 		await page.goto(`/dwhub/imoveis/${e.id}`)
-		await page.getByRole('button', { name: 'Editar', exact: true }).click()
-		await expect(page).toHaveURL(/\/editar$/)
 		await expect(page.getByLabel('Nome do empreendimento')).toHaveValue('Reserva do Vale')
 		await expect(page.getByRole('img', { name: 'Imagem 1 da galeria' })).toHaveAttribute(
 			'src',
@@ -433,7 +387,7 @@ test.describe('Hub · cadastro do estoque', () => {
 		)
 		await page.getByLabel('Nome do empreendimento').fill('Reserva do Vale II')
 		await page.getByRole('button', { name: 'Salvar alterações' }).click()
-		await expect(page).toHaveURL(new RegExp(`/dwhub/imoveis/${e.id}$`))
+		await expect(page).toHaveURL(/\/dwhub\/imoveis$/)
 
 		const [editado] = api.corpos('PUT', `/empreendimentos/${e.id}`) as { nome: string; galeria: string[] }[]
 		expect(editado?.nome).toBe('Reserva do Vale II')
@@ -441,16 +395,18 @@ test.describe('Hub · cadastro do estoque', () => {
 		expect(editado?.galeria).toEqual(['galeria/capa.jpg', 'fotos/sala.png'])
 	})
 
+	/** Task 93: com a A10 fora, publicar e ocultar ficam na linha da A09. */
 	test('publicar e ocultar trocam o selo entre Pré-lançamento e Publicado', async ({ page }) => {
 		const api = await entrar(page, PERFIL.GERENTE)
 		const e = empreendimentoPronto(api)
 
-		await page.goto(`/dwhub/imoveis/${e.id}`)
-		await expect(page.getByText('Pré-lançamento', { exact: true })).toBeVisible()
-		await page.getByRole('button', { name: 'Publicar no app' }).click()
-		await expect(page.getByText('Publicado', { exact: true })).toBeVisible()
-		await page.getByRole('button', { name: 'Ocultar do app' }).click()
-		await expect(page.getByText('Pré-lançamento', { exact: true })).toBeVisible()
+		await page.goto('/dwhub/imoveis')
+		const linha = page.getByRole('row').filter({ hasText: e.nome })
+		await expect(linha.getByText('Pré-lançamento', { exact: true })).toBeVisible()
+		await linha.getByRole('button', { name: 'Publicar no app' }).click()
+		await expect(linha.getByText('Publicado', { exact: true })).toBeVisible()
+		await linha.getByRole('button', { name: 'Ocultar do app' }).click()
+		await expect(linha.getByText('Pré-lançamento', { exact: true })).toBeVisible()
 		expect(api.corpos('PATCH', `/empreendimentos/${e.id}/publicacao`)).toEqual([
 			{ publicado: true },
 			{ publicado: false },
@@ -460,12 +416,7 @@ test.describe('Hub · cadastro do estoque', () => {
 	test('CORRETOR não abre nenhuma das telas novas', async ({ page }) => {
 		const api = await entrar(page, PERFIL.CORRETOR)
 		const e = empreendimentoPronto(api)
-		for (const rota of [
-			'/dwhub/imoveis/novo',
-			`/dwhub/imoveis/${e.id}/editar`,
-			`/dwhub/imoveis/${e.id}/unidades/nova`,
-			`/dwhub/imoveis/${e.id}/unidades/${e.id}/editar`,
-		]) {
+		for (const rota of ['/dwhub/imoveis/novo', `/dwhub/imoveis/${e.id}/editar`]) {
 			await page.goto(rota)
 			await expect(page).toHaveURL(/\/dwhub\/sem-permissao\?.*exigido=GERENTE/)
 		}
@@ -486,7 +437,7 @@ test.describe('Hub · cadastro do estoque', () => {
 		await expect(page.getByLabel('Logradouro')).toHaveValue('Avenida Cabo Branco')
 		await page.getByLabel('Número', { exact: true }).fill('1')
 		await page.getByRole('button', { name: 'Criar empreendimento' }).click()
-		await expect(page).toHaveURL(/\/dwhub\/imoveis\/[0-9a-f-]{36}$/)
+		await expect(page).toHaveURL(/\/dwhub\/imoveis$/)
 
 		const [criado] = api.corpos('POST', '/empreendimentos') as { galeria: string[] }[]
 		// A capa (a primeira escolhida, a grande e lenta) continua primeira.
@@ -518,119 +469,5 @@ test.describe('Hub · cadastro do estoque', () => {
 
 		await cep.fill('58038000')
 		await expect(page.getByLabel('Logradouro')).toHaveValue('Avenida Cabo Branco')
-	})
-
-	test('corrigir o bloco tira o erro do bloco, e só dele', async ({ page }) => {
-		const api = await entrar(page, PERFIL.GERENTE)
-		const e = empreendimentoPronto(api)
-		await page.goto(`/dwhub/imoveis/${e.id}/unidades/nova`)
-		await page.getByRole('button', { name: 'Criar unidade' }).click()
-		await expect(page.getByLabel('Bloco ou torre')).toHaveAttribute('aria-invalid', 'true')
-
-		await page.getByLabel('Bloco ou torre').fill('T2')
-		await expect(page.getByLabel('Bloco ou torre')).not.toHaveAttribute('aria-invalid', 'true')
-		await expect(page.getByLabel('Número', { exact: true })).toHaveAttribute('aria-invalid', 'true')
-	})
-
-	test('mexer no bloco tira o erro de unidade duplicada', async ({ page }) => {
-		const api = await entrar(page, PERFIL.GERENTE)
-		const e = empreendimentoPronto(api)
-		api.unidades.push({
-			id: api.novoId(),
-			empreendimentoId: e.id,
-			bloco: 'T2',
-			numero: '704',
-			andar: 7,
-			planta: '3Q',
-			quartos: 3,
-			metragem: 78,
-			valor: '342000.00',
-			estado: 'DISPONIVEL',
-		})
-		await page.goto(`/dwhub/imoveis/${e.id}/unidades/nova`)
-		await preencherUnidade(page, UNIDADE_T2_704)
-		await page.getByRole('button', { name: 'Criar unidade' }).click()
-		await expect(page.getByLabel('Número', { exact: true })).toHaveAttribute('aria-invalid', 'true')
-		await page.getByLabel('Bloco ou torre').fill('T3')
-		await expect(page.getByLabel('Número', { exact: true })).not.toHaveAttribute('aria-invalid', 'true')
-	})
-
-	test('bloquear pede o motivo num diálogo e só confirma com ele escrito', async ({ page }) => {
-		const api = await entrar(page, PERFIL.GERENTE)
-		const e = empreendimentoPronto(api)
-		const unidade = (numero: string, estado: Unidade['estado']): Unidade => ({
-			id: api.novoId(),
-			empreendimentoId: e.id,
-			bloco: 'T2',
-			numero,
-			andar: 7,
-			planta: '3Q',
-			quartos: 3,
-			metragem: 78,
-			valor: '342000.00',
-			estado,
-		})
-		const livre = unidade('704', 'DISPONIVEL')
-		api.unidades.push(livre, unidade('705', 'EM_NEGOCIACAO'))
-		// a releitura depois do bloqueio demora: o diálogo só fecha com a lista já relida
-		api.atrasoDaReleituraDaA10 = 1_500
-		let prompts = 0
-		page.on('dialog', d => {
-			prompts += 1
-			void d.dismiss()
-		})
-
-		await page.goto(`/dwhub/imoveis/${e.id}`)
-		// Só a disponível oferece o bloqueio: a em negociação recusaria (409).
-		await expect(page.getByRole('button', { name: 'Bloquear', exact: true })).toHaveCount(1)
-		await page.getByRole('button', { name: 'Bloquear', exact: true }).click()
-
-		const dialogo = page.getByRole('dialog', { name: 'Bloquear T2 · 704' })
-		await expect(dialogo).toBeVisible()
-		const confirmar = dialogo.getByRole('button', { name: 'Bloquear unidade' })
-		await expect(confirmar).toBeDisabled()
-		await dialogo.getByLabel('Motivo (obrigatório, fica na auditoria)').fill('   ')
-		await expect(confirmar).toBeDisabled()
-		await dialogo.getByLabel('Motivo (obrigatório, fica na auditoria)').fill('  Laudo de vistoria pendente ')
-		await confirmar.click()
-
-		await expect(dialogo).toHaveCount(0)
-		// fechado antes da releitura, a 704 ainda aparecia disponível, com o "Bloquear" ligado
-		expect(await page.getByRole('button', { name: 'Bloquear', exact: true }).count()).toBe(0)
-		await expect(page.getByRole('button', { name: 'Desbloquear' })).toBeVisible()
-		expect(api.corpos('PATCH', `/unidades/${livre.id}/bloqueio`)).toEqual([
-			{ motivo: 'Laudo de vistoria pendente' },
-		])
-		expect(prompts).toBe(0)
-	})
-
-	test('o bloqueio recusado mostra o motivo no diálogo e a lista relida tira o botão', async ({ page }) => {
-		const api = await entrar(page, PERFIL.GERENTE)
-		const e = empreendimentoPronto(api)
-		api.unidades.push({
-			id: api.novoId(),
-			empreendimentoId: e.id,
-			bloco: 'T2',
-			numero: '704',
-			andar: 7,
-			planta: '3Q',
-			quartos: 3,
-			metragem: 78,
-			valor: '342000.00',
-			estado: 'DISPONIVEL',
-		})
-		api.bloqueioChegaTarde = true
-
-		await page.goto(`/dwhub/imoveis/${e.id}`)
-		await page.getByRole('button', { name: 'Bloquear', exact: true }).click()
-		const dialogo = page.getByRole('dialog', { name: 'Bloquear T2 · 704' })
-		await dialogo.getByLabel('Motivo (obrigatório, fica na auditoria)').fill('Laudo pendente')
-		await dialogo.getByRole('button', { name: 'Bloquear unidade' }).click()
-
-		await expect(
-			dialogo.getByText('A unidade mudou de estado e não está mais disponível. Atualize a página.'),
-		).toBeVisible()
-		await dialogo.getByRole('button', { name: 'Cancelar' }).click()
-		await expect(page.getByRole('button', { name: 'Bloquear', exact: true })).toHaveCount(0)
 	})
 })
