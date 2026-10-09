@@ -4103,6 +4103,8 @@ button.dwhub-linha-acao[aria-busy="true"]::after,
 /* O lugar da navbar antes do perfil (EstadoSemPerfil): a altura da `.dwhub-navbar` */
 .dwhub-esqueleto-navbar {
 	height: 68px;
+	/* o mesmo respiro da navbar com notch, para o corpo não pular quando ela entra no lugar */
+	margin-top: var(--espaco-4);
 	border-radius: 24px;
 	opacity: 0.6;
 }
