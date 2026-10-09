@@ -1,6 +1,9 @@
+'use client'
+
 import { Funnel, KeyRound, MessageSquareText, PhoneCall, ShieldCheck } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import Link from 'next/link'
+import { useRef } from 'react'
 import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
@@ -9,7 +12,7 @@ import { Botao } from '../Botao'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
-import { CartaoDoDialogo, FundoDoDialogo } from '../Dialogo'
+import { CartaoDoDialogo, FundoDoDialogo, useFocoDoDialogo, useIdsDoDialogo } from '../Dialogo'
 import { LinkDeAcao } from '../LinkDeAcao'
 import { Nota } from '../Nota'
 import { Painel } from '../Painel'
@@ -326,21 +329,28 @@ export interface LiberacaoProps {
  */
 export function Liberacao(props: LiberacaoProps) {
 	const faltaMotivo = !props.motivo.trim()
+	const cartao = useRef<HTMLDivElement>(null)
+	const ids = useIdsDoDialogo()
+	// task 46: Esc é o "Cancelar", menos com a liberação em andamento
+	useFocoDoDialogo(cartao, { aoCancelar: props.aoCancelar, bloqueado: props.liberando })
 	return (
 		<FundoDoDialogo topo="195">
 			<CartaoDoDialogo
+				ref={cartao}
 				className="dwhub-dialogo"
 				role="dialog"
 				aria-modal="true"
-				aria-labelledby="dwhub-dialogo-titulo"
+				aria-labelledby={ids.titulo}
+				aria-describedby={ids.subtitulo}
+				tabIndex={-1}
 			>
 				<header className="dwhub-dialogo-cabecalho">
 					<span className="dwhub-dialogo-icone" data-tom="warn">
 						<KeyRound size={21} />
 					</span>
 					<div className="dwhub-dialogo-copy">
-						<h2 id="dwhub-dialogo-titulo">Liberar continuação</h2>
-						<p>{props.lead}</p>
+						<h2 id={ids.titulo}>Liberar continuação</h2>
+						<p id={ids.subtitulo}>{props.lead}</p>
 					</div>
 				</header>
 				{/*

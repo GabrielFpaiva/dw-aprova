@@ -111,6 +111,11 @@ export function NovaNegociacaoConectada({
 				},
 				aoVerEstoque: () => navegar('/dwhub/imoveis'),
 				aoAvisarCliente: () => navegar(`/dwhub/clientes/${clienteId}`),
+				// a unidade saiu do estoque: relida, a B07 já a mostra indisponível
+				aoFechar: () => {
+					setTomada(null)
+					leitura.recarregar()
+				},
 			})
 		} finally {
 			setConfirmando(false)

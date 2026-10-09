@@ -1,10 +1,13 @@
+'use client'
+
 import { Check, Download, RotateCcw, ShieldAlert, Stamp } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
+import { useRef } from 'react'
 import { AreaDeTexto } from '../AreaDeTexto'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
 import { Colunas } from '../Colunas'
-import { CartaoDoDialogo, FundoDoDialogo } from '../Dialogo'
+import { CartaoDoDialogo, FundoDoDialogo, useFocoDoDialogo, useIdsDoDialogo } from '../Dialogo'
 import { ListaDados } from '../ListaDados'
 import { AREAS_DO_CORRESPONDENTE } from '../Navbar'
 import { Painel } from '../Painel'
@@ -131,21 +134,28 @@ export interface DialogoDownloadProps {
 /** C07 · Diálogo (rH3fM): a finalidade declarada vai para a auditoria junto com o download. */
 function DialogoDownload(props: DialogoDownloadProps) {
 	const faltaDescricao = props.finalidade === 'OUTRO' && !props.descricao.trim()
+	const cartao = useRef<HTMLDivElement>(null)
+	const ids = useIdsDoDialogo()
+	// task 46: Esc é o "Cancelar", menos com o download em andamento
+	useFocoDoDialogo(cartao, { aoCancelar: props.aoCancelar, bloqueado: props.baixando })
 	return (
 		<FundoDoDialogo>
 			<CartaoDoDialogo
+				ref={cartao}
 				className="dwhub-dialogo"
 				role="dialog"
 				aria-modal="true"
-				aria-labelledby="dwhub-dialogo-titulo"
+				aria-labelledby={ids.titulo}
+				aria-describedby={ids.subtitulo}
+				tabIndex={-1}
 			>
 				<header className="dwhub-dialogo-cabecalho">
 					<span className="dwhub-dialogo-icone">
 						<Download size={21} />
 					</span>
 					<div className="dwhub-dialogo-copy">
-						<h2 id="dwhub-dialogo-titulo">Baixar documento</h2>
-						<p>{props.arquivo}</p>
+						<h2 id={ids.titulo}>Baixar documento</h2>
+						<p id={ids.subtitulo}>{props.arquivo}</p>
 					</div>
 				</header>
 				<div className="dwhub-dialogo-corpo">

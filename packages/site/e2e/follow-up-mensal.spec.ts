@@ -45,6 +45,8 @@ interface Api {
 	recusa?: { status: number; codigo: string }
 	/** A API de antes da task 71: o cancelamento responde sem `followUpId`. */
 	apiDeAntes?: boolean
+	/** Segura a resposta do cancelamento, em ms: o diálogo fica no meio do envio. */
+	atrasoDoCancelamento?: number
 }
 
 async function entrar(page: Page, papel: 'CORRETOR' | 'GERENTE', api: Api) {
@@ -136,6 +138,7 @@ async function entrar(page: Page, papel: 'CORRETOR' | 'GERENTE', api: Api) {
 				},
 			})
 		if (caminho === `/negociacoes/${NEGOCIACAO}/cancelamento`) {
+			if (api.atrasoDoCancelamento) await new Promise(r => setTimeout(r, api.atrasoDoCancelamento))
 			api.cancelamentos.push(req.postDataJSON())
 			return responder(
 				route,
@@ -227,6 +230,51 @@ test('o Gerente chega pela A02 e vê o corretor de cada follow-up', async ({ pag
 	await expect(page.locator('.dwhub-tabela-linha').filter({ hasText: 'Jéssica Oliveira' })).toContainText(
 		'Gerente',
 	)
+})
+
+/** Task 46: a casca dos diálogos da negociação (B08, A06), feita à mão, ganhou o que o `aria-modal` promete. */
+test('pelo teclado, o cancelamento abre com o foco dentro, o Esc volta sem cancelar e devolve o foco', async ({
+	page,
+}) => {
+	const api = novaApi({ apiDeAntes: false })
+	await entrar(page, 'GERENTE', api)
+	await page.goto(`/dwhub/negociacoes/${NEGOCIACAO}`)
+
+	const botao = page.getByRole('button', { name: 'Cancelar negociação' })
+	await botao.focus()
+	await page.keyboard.press('Enter')
+	const dialogo = page.getByRole('dialog', { name: 'Cancelar negociação' })
+	await expect(dialogo).toBeVisible()
+	const focoDentro = () => dialogo.evaluate(el => el.contains(document.activeElement))
+	await expect.poll(focoDentro).toBe(true)
+	for (let i = 0; i < 6; i++) {
+		await page.keyboard.press('Tab')
+		expect(await focoDentro()).toBe(true)
+	}
+
+	await page.keyboard.press('Escape')
+	await expect(dialogo).toHaveCount(0)
+	await expect(botao).toBeFocused()
+	expect(api.cancelamentos).toEqual([])
+})
+
+/** Review da task 46: nenhum teste provava que o Esc não fecha o diálogo no meio do envio. */
+test('no meio do cancelamento, o Esc não fecha o diálogo', async ({ page }) => {
+	const api = novaApi({ atrasoDoCancelamento: 1_500 })
+	await entrar(page, 'GERENTE', api)
+	await page.goto(`/dwhub/negociacoes/${NEGOCIACAO}`)
+
+	await page.getByRole('button', { name: 'Cancelar negociação' }).click()
+	const dialogo = page.getByRole('dialog', { name: 'Cancelar negociação' })
+	await dialogo.getByLabel(/Motivo/).fill('O cliente desistiu')
+	await dialogo.getByRole('button', { name: 'Cancelar negociação' }).click()
+
+	await page.keyboard.press('Escape')
+	await expect(dialogo).toBeVisible()
+	expect(api.cancelamentos).toEqual([])
+
+	await expect(dialogo).toHaveCount(0, { timeout: 5_000 })
+	expect(api.cancelamentos).toHaveLength(1)
 })
 
 for (const apiDeAntes of [false, true])

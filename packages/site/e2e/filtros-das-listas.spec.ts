@@ -82,6 +82,12 @@ test.describe('B04 · Meus clientes do corretor', () => {
 		await expect(page.getByRole('listbox')).toHaveCount(0)
 		await expect(seletor).toBeFocused()
 
+		// o toque fora fecha: só `pointerdown`, sem o `mousedown` que o toque não manda (task 46)
+		await seletor.click()
+		await expect(page.getByRole('listbox')).toBeVisible()
+		await page.locator('body').dispatchEvent('pointerdown')
+		await expect(page.getByRole('listbox')).toHaveCount(0)
+
 		await seletor.click()
 		await page.getByRole('option', { name: 'Simulação pronta' }).click()
 		await expect(page).toHaveURL(/\/dwhub\/clientes\?etapa=SIMULACAO_PRONTA$/)

@@ -1,7 +1,10 @@
+'use client'
+
 import { Building2, Lock, MessageSquareText } from 'lucide-react'
+import { useRef } from 'react'
 import { Avatar } from '../Avatar'
 import { Botao } from '../Botao'
-import { CartaoDoDialogo, FundoDoDialogo } from '../Dialogo'
+import { CartaoDoDialogo, FundoDoDialogo, useFocoDoDialogo, useIdsDoDialogo } from '../Dialogo'
 import { Selo } from '../Selo'
 
 export interface AlternativaDeUnidade {
@@ -22,6 +25,8 @@ export interface UnidadeTomadaProps {
 	aoEscolher?: (interesseId: string) => void
 	aoVerEstoque?: () => void
 	aoAvisarCliente?: () => void
+	/** O Esc: fecha o diálogo e volta à escolha da B07, sem sair dela. */
+	aoFechar?: () => void
 }
 
 /**
@@ -30,22 +35,33 @@ export interface UnidadeTomadaProps {
  * para fazer em seguida, em vez de só um "não foi possível".
  */
 export function UnidadeTomada(props: UnidadeTomadaProps) {
+	const cartao = useRef<HTMLDivElement>(null)
+	const ids = useIdsDoDialogo()
+	/**
+	 * Task 46, pergunta 2: é `alertdialog` sem "Cancelar", e um que não fecha com Esc prende quem usa
+	 * teclado. O Esc volta à escolha da B07. Não é o "Ver estoque completo", que sai para a B10 e perde
+	 * o cliente (review da task 46).
+	 */
+	useFocoDoDialogo(cartao, { aoCancelar: props.aoFechar })
 	return (
 		<FundoDoDialogo topo="152">
 			<CartaoDoDialogo
+				ref={cartao}
 				className="dwhub-dialogo"
 				data-largo
 				role="alertdialog"
 				aria-modal="true"
-				aria-labelledby="dwhub-dialogo-titulo"
+				aria-labelledby={ids.titulo}
+				aria-describedby={ids.subtitulo}
+				tabIndex={-1}
 			>
 				<header className="dwhub-dialogo-cabecalho" data-respiro="24">
 					<span className="dwhub-dialogo-icone" data-tom="danger" data-tamanho="48">
 						<Lock size={22} />
 					</span>
 					<div className="dwhub-dialogo-copy">
-						<h2 id="dwhub-dialogo-titulo">Essa unidade acabou de ser bloqueada</h2>
-						<p>{props.unidade}</p>
+						<h2 id={ids.titulo}>Essa unidade acabou de ser bloqueada</h2>
+						<p id={ids.subtitulo}>{props.unidade}</p>
 					</div>
 				</header>
 				<div className="dwhub-dialogo-corpo" data-respiro="18">

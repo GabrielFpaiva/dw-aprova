@@ -11,7 +11,7 @@ import {
 	ZoomIn,
 	ZoomOut,
 } from 'lucide-react'
-import { motion, useIsPresent } from 'motion/react'
+import { motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { abrirArquivo, ErroDaApi } from '@/lib/hub/api'
 import {
@@ -22,7 +22,7 @@ import {
 	girar,
 	type Visualizacao,
 } from '@/lib/hub/visualizador'
-import { CartaoDoDialogo, FundoDoDialogo } from './Dialogo'
+import { CartaoDoDialogo, FundoDoDialogo, useFocoDoDialogo, useIdsDoDialogo } from './Dialogo'
 
 /**
  * O arquivo no visualizador. Sem ele (stories, régua de fidelidade), a página é o esquema do pen —
@@ -349,47 +349,17 @@ export function DialogoDoVisualizador(props: {
 	const { aoFechar } = props
 	const dialogo = useRef<HTMLDivElement>(null)
 	const fechar = useRef<HTMLButtonElement>(null)
+	const ids = useIdsDoDialogo()
 
-	/** Saindo (a animação de saída), já fechou: o foco volta na hora, e o Esc e o Tab são da tela. */
-	const presente = useIsPresent()
-
-	/** O foco entra no diálogo ao abrir e volta ao "Abrir" da linha ao fechar. */
-	useEffect(() => {
-		if (!presente) return
-		const antes = document.activeElement instanceof HTMLElement ? document.activeElement : null
-		fechar.current?.focus()
-		return () => antes?.focus()
-	}, [presente])
-
-	/** Esc fecha; Tab fica dentro do diálogo, em vez de andar pela B09 por trás do fundo. */
-	useEffect(() => {
-		if (!presente) return
-		const aoTeclar = (evento: KeyboardEvent) => {
-			if (evento.key === 'Escape') {
-				aoFechar()
-				return
-			}
-			if (evento.key !== 'Tab' || !dialogo.current) return
-			const focaveis = [
-				...dialogo.current.querySelectorAll<HTMLElement>(
-					'button:not(:disabled), iframe, [tabindex]:not([tabindex="-1"])',
-				),
-			]
-			const primeiro = focaveis[0]
-			const ultimo = focaveis.at(-1)
-			if (!primeiro || !ultimo) return
-			const dentro = dialogo.current.contains(document.activeElement)
-			if (evento.shiftKey && (document.activeElement === primeiro || !dentro)) {
-				evento.preventDefault()
-				ultimo.focus()
-			} else if (!evento.shiftKey && (document.activeElement === ultimo || !dentro)) {
-				evento.preventDefault()
-				primeiro.focus()
-			}
-		}
-		document.addEventListener('keydown', aoTeclar)
-		return () => document.removeEventListener('keydown', aoTeclar)
-	}, [aoFechar, presente])
+	/**
+	 * O foco entra no X ao abrir e volta ao "Abrir" da linha ao fechar; Esc fecha; Tab fica dentro do
+	 * diálogo, em vez de andar pela B09 por trás do fundo. O `iframe` do PDF entra no Tab.
+	 */
+	useFocoDoDialogo(dialogo, {
+		aoCancelar: aoFechar,
+		focaveis: 'button:not(:disabled), iframe, [tabindex]:not([tabindex="-1"])',
+		focoInicial: fechar,
+	})
 
 	return (
 		<FundoDoDialogo className="dwhub-fundo-do-visualizador">
@@ -398,15 +368,16 @@ export function DialogoDoVisualizador(props: {
 				className="dwhub-dialogo dwhub-dialogo-visualizador"
 				role="dialog"
 				aria-modal="true"
-				aria-labelledby="dwhub-visualizador-titulo"
+				aria-labelledby={ids.titulo}
+				aria-describedby={ids.subtitulo}
 			>
 				<header className="dwhub-dialogo-cabecalho">
 					<span className="dwhub-dialogo-icone">
 						<FileText size={21} />
 					</span>
 					<div className="dwhub-dialogo-copy">
-						<h2 id="dwhub-visualizador-titulo">{props.titulo}</h2>
-						<p>{props.nomeArquivo}</p>
+						<h2 id={ids.titulo}>{props.titulo}</h2>
+						<p id={ids.subtitulo}>{props.nomeArquivo}</p>
 					</div>
 					<button
 						ref={fechar}

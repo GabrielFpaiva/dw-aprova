@@ -1,3 +1,5 @@
+'use client'
+
 import {
 	Bell,
 	Calendar,
@@ -11,10 +13,11 @@ import {
 	MessageSquareText,
 	TriangleAlert,
 } from 'lucide-react'
+import { useRef } from 'react'
 import { AreaDeTexto } from '../AreaDeTexto'
 import { Botao } from '../Botao'
 import { Campo } from '../Campo'
-import { CartaoDoDialogo, FundoDoDialogo } from '../Dialogo'
+import { CartaoDoDialogo, FundoDoDialogo, useFocoDoDialogo, useIdsDoDialogo } from '../Dialogo'
 
 /** O que o corretor está fazendo com a visita: agendar (B06) ou mexer numa que existe (B11/B13). */
 export type ModoDaVisita = 'AGENDAR' | 'REAGENDAR' | 'CANCELAR'
@@ -60,21 +63,28 @@ export function Visita(props: VisitaProps) {
 	const faltaMotivo = !agendando && !props.texto.trim()
 	/** Onde o pen põe cada diálogo: a B06 e a B13 mais baixas, a B11 mais alta. */
 	const topo = agendando ? '154' : cancelando ? '159' : '112'
+	const cartao = useRef<HTMLDivElement>(null)
+	const ids = useIdsDoDialogo()
+	// task 46: Esc é o botão secundário ("Cancelar", "Manter a visita" ou "Voltar"), menos salvando
+	useFocoDoDialogo(cartao, { aoCancelar: props.aoVoltar, bloqueado: props.salvando })
 	return (
 		<FundoDoDialogo topo={topo}>
 			<CartaoDoDialogo
+				ref={cartao}
 				className="dwhub-dialogo"
 				role="dialog"
 				aria-modal="true"
-				aria-labelledby="dwhub-dialogo-titulo"
+				aria-labelledby={ids.titulo}
+				aria-describedby={ids.subtitulo}
+				tabIndex={-1}
 			>
 				<header className="dwhub-dialogo-cabecalho">
 					<span className="dwhub-dialogo-icone" data-tom={agendando ? 'green' : 'warn'}>
 						{agendando ? <CalendarPlus size={21} /> : <CalendarClock size={21} />}
 					</span>
 					<div className="dwhub-dialogo-copy">
-						<h2 id="dwhub-dialogo-titulo">{props.titulo}</h2>
-						<p>{props.detalhe}</p>
+						<h2 id={ids.titulo}>{props.titulo}</h2>
+						<p id={ids.subtitulo}>{props.detalhe}</p>
 					</div>
 				</header>
 				<div className="dwhub-dialogo-corpo">

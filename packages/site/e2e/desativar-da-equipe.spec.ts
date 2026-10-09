@@ -144,6 +144,39 @@ test.describe('Hub · desativar alguém da equipe', () => {
 		expect(await desativarDe(page, 'Caio Rocha').count()).toBe(0)
 	})
 
+	/**
+	 * Task 46: o diálogo feito à mão (D03.1) não tinha o que o `aria-modal` promete. O foco ficava no botão
+	 * atrás do fundo, o Tab andava pela A11 e o Esc não fechava.
+	 */
+	test('pelo teclado: o foco entra no diálogo, o Tab fica dentro, o Esc fecha e o foco volta ao botão', async ({
+		page,
+	}) => {
+		const patches = await montar(page, equipe())
+		await entrar(page)
+		await page.goto('/dwhub/equipe')
+
+		const botao = desativarDe(page, 'Rodrigo Caldas')
+		await botao.focus()
+		await page.keyboard.press('Enter')
+		const dialogo = page.getByRole('dialog', { name: 'Desativar Rodrigo Caldas' })
+		await expect(dialogo).toBeVisible()
+		await expect(dialogo).toHaveAccessibleDescription(/Correspondente · 3 processos abertos/)
+
+		const focoDentro = () => dialogo.evaluate(el => el.contains(document.activeElement))
+		await expect.poll(focoDentro).toBe(true)
+		for (let i = 0; i < 8; i++) {
+			await page.keyboard.press('Tab')
+			expect(await focoDentro()).toBe(true)
+		}
+		await page.keyboard.press('Shift+Tab')
+		expect(await focoDentro()).toBe(true)
+
+		await page.keyboard.press('Escape')
+		await expect(dialogo).toHaveCount(0)
+		await expect(botao).toBeFocused()
+		expect(patches).toEqual([])
+	})
+
 	test('o correspondente com processos só sai escolhendo quem os recebe', async ({ page }) => {
 		const patches = await montar(page, equipe())
 		await entrar(page)

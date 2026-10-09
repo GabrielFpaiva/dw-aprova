@@ -1,7 +1,10 @@
+'use client'
+
 import { TriangleAlert, UserRoundCheck, UserRoundX } from 'lucide-react'
+import { useRef } from 'react'
 import { Botao } from '../Botao'
 import { CampoDeEscolha } from '../CampoDeEscolha'
-import { CartaoDoDialogo, Dialogo, FundoDoDialogo } from '../Dialogo'
+import { CartaoDoDialogo, Dialogo, FundoDoDialogo, useFocoDoDialogo, useIdsDoDialogo } from '../Dialogo'
 
 export interface DesativarCorretorProps {
 	nome: string
@@ -48,21 +51,28 @@ const TEXTO = {
  */
 export function DesativarCorretor(props: DesativarCorretorProps) {
 	const t = props.doCorrespondente ? TEXTO.CORRESPONDENTE : TEXTO.CORRETOR
+	const cartao = useRef<HTMLDivElement>(null)
+	const ids = useIdsDoDialogo()
+	// task 46: Esc é o "Voltar", menos com a desativação em andamento
+	useFocoDoDialogo(cartao, { aoCancelar: props.aoVoltar, bloqueado: props.enviando })
 	return (
 		<FundoDoDialogo topo={235}>
 			<CartaoDoDialogo
+				ref={cartao}
 				className="dwhub-dialogo"
 				role="dialog"
 				aria-modal="true"
-				aria-labelledby="dwhub-dialogo-titulo"
+				aria-labelledby={ids.titulo}
+				aria-describedby={ids.subtitulo}
+				tabIndex={-1}
 			>
 				<header className="dwhub-dialogo-cabecalho">
 					<span className="dwhub-dialogo-icone" data-tom="danger">
 						<UserRoundX size={21} />
 					</span>
 					<div className="dwhub-dialogo-copy">
-						<h2 id="dwhub-dialogo-titulo">Desativar {props.nome}</h2>
-						<p>{props.subtitulo}</p>
+						<h2 id={ids.titulo}>Desativar {props.nome}</h2>
+						<p id={ids.subtitulo}>{props.subtitulo}</p>
 					</div>
 				</header>
 				<div className="dwhub-dialogo-corpo">
