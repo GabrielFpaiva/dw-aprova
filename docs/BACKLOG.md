@@ -244,11 +244,11 @@ num comentário de cada task no ClickUp.
 | 86 | [Hub · Botão "Aprovar documento" duplicado na C03](https://app.clickup.com/t/86e3n5z9b) | ✅ #212 · Sai o da navbar; fica o do painel Decisão |
 | 87 | [API + Hub · "Cadastrar nova simulação" some depois da aprovação; entra "Refazer simulação" escondido](https://app.clickup.com/t/86e3n5zar) | ✅ #215 · A volta à simulação fica num botão "Refazer simulação" escondido na C02 (menu de mais ações), que pede um motivo e exige novo aceite |
 | 88 | [API + Hub · Corretor registra o formulário assinado e sobe o PDF](https://app.clickup.com/t/86e3n5zbe) | ✅ #219 · Hoje só o correspondente registra (#206) |
-| 89 | [API + Hub · Documento personalizado: pedir ou anexar um documento fora da lista](https://app.clickup.com/t/86e3n5zc3) | Corretor ou correspondente, com nome e descrição. Migration |
+| 89 | [API + Hub · Documento personalizado: pedir ou anexar um documento fora da lista](https://app.clickup.com/t/86e3n5zc3) | ✅ #222 · Corretor ou correspondente, com nome e descrição. Migration |
 | 90 | [Hub · Painel de financiamento da negociação do corretor esticado](https://app.clickup.com/t/86e3n5zcv) | ✅ #214 · B08/B16 |
-| 91 | [Hub · Responsivo: listas viram cards no celular](https://app.clickup.com/t/86e3n5zdt) | Sem rolagem para o lado. Desenhar o card no pen antes |
+| 91 | [Hub · Responsivo: listas viram cards no celular](https://app.clickup.com/t/86e3n5zdt) | ✅ #224 · Sem rolagem para o lado. Desenhar o card no pen antes |
 | 92 | [API + Hub · WhatsApp à vista em todas as telas e para todos os papéis](https://app.clickup.com/t/86e3n5zfj) | ✅ #221 · Todos os papéis informam no aceite; quem já tem conta, no perfil sem obrigar; ícone oficial. Migration |
-| 93 | [API + Hub · Sem unidade: o cliente escolhe só a preferência de andar](https://app.clickup.com/t/86e3n5zh0) | Térreo, intermediário ou último. Valor do empreendimento; o cadastro de unidade sai. Absorve a 27. Migration |
+| 93 | [API + Hub · Sem unidade: o cliente escolhe só a preferência de andar](https://app.clickup.com/t/86e3n5zh0) | API ✅ #223, telas na #225 · Térreo, intermediário ou último. Valor do empreendimento; o cadastro de unidade sai. Absorve a 27. Migration |
 | 94 | [Hub · Novos nomes da triagem: Nada consta, Com restrição, Pendente](https://app.clickup.com/t/86e3n5znw) | ✅ #213 · Nome limpo → Nada consta, Nome sujo → Com restrição, Nome limpável → Pendente. Só o texto; o enum fica |
 | 95 | [Hub · Ordenar a lista de leads pelos mais recentes](https://app.clickup.com/t/86e3n5zp2) | ✅ #218 · Na A02 do Gerente, com a escolha na URL |
 | 96 | [API + Hub · Print e descrição opcionais no resultado da análise de crédito](https://app.clickup.com/t/86e3n5zux) | ✅ #220 · O correspondente anexa um print e escreve uma descrição, inclusive quando aprova. Opcional. Migration |
