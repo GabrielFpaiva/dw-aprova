@@ -29,6 +29,9 @@ export interface ProcessoLido {
 		naEtapaDesdeEm: Date
 		unidade: string
 		corretor: string
+		/** Task 92: a API de antes não os traz. */
+		clienteWhatsapp?: string | null
+		corretorWhatsapp?: string | null
 	}
 	contagem: { documentos: number; simulacoes: number; retornos: number }
 	etapas: { etapa: EtapaDaLinha; estado: 'feito' | 'atual' | 'futuro'; em: Date | null }[]
@@ -69,7 +72,26 @@ export interface ProcessoLido {
 		recebidoEm: Date
 		resolvidoEm: Date | null
 	}[]
-	documentos: { id: string; tipo: string; situacao: SituacaoDocumentoLista; enviadoEm: Date }[]
+	/** `nome`: o do documento personalizado (task 89); a API de antes não manda. */
+	documentos: {
+		id: string
+		tipo: string
+		situacao: SituacaoDocumentoLista
+		enviadoEm: Date
+		nome?: string | null
+	}[]
+	/** Os pedidos de documento personalizado ainda sem arquivo (task 89); a API de antes não manda. */
+	pedidos?: {
+		id: string
+		nome: string
+		descricao: string
+		pedidoEm: Date
+		pedidoPor: string | null
+		/** Task 97: o correspondente pediu, e ninguém anexou nada; a API de antes não manda. */
+		podeCancelar?: boolean
+	}[]
+	/** Se a C02 oferece "Pedir documento" (task 89): só com a negociação viva. */
+	podePedirDocumento?: boolean
 	/**
 	 * A negociação do processo, se ela ainda recebe anotação e as anotações dela (task 67). Opcionais:
 	 * a API de antes da task não manda, e sem eles a C02 não oferece o "Adicionar etapa".
@@ -82,6 +104,15 @@ export interface ProcessoLido {
 }
 
 /** A chave da leitura: quem escreve no processo e volta para a C02 relê por ela antes de ir. */
+/**
+ * As ações que a C02 mostra. O "Baixar formulário assinado" que já respondeu `ASSINADO_INEXISTENTE` sai:
+ * a API o oferece pela chave gravada, e a releitura não sabe que o arquivo sumiu do storage (review da
+ * #219). O resto é o que a API mandou.
+ */
+export function acoesNaTela(acoes: AcaoDoProcesso[], assinadoIndisponivel: boolean): AcaoDoProcesso[] {
+	return assinadoIndisponivel ? acoes.filter(acao => acao !== 'BAIXAR_ASSINADO') : acoes
+}
+
 export function caminhoDoProcesso(id: string): string {
 	return `/hub/correspondente/processos/${id}`
 }

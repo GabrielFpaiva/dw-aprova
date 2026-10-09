@@ -52,8 +52,12 @@ const MENSAGEM_DE_ABRIR: Record<string, string> = {
 	// o código é de quando o Serasa decidia; desde a task 58 é o lead vivo, que está em Meus leads
 	CREDITO_NAO_LIBERADO:
 		'O lead deste cliente ainda não foi liberado. A negociação abre depois da liberação, em Meus leads.',
+	// task 93: sem unidade, quem recusa é o empreendimento
+	EMPREENDIMENTO_INDISPONIVEL: 'Esse empreendimento saiu da venda. Escolha outro.',
+	EMPREENDIMENTO_SEM_VALOR:
+		'Este empreendimento está sem valor. Peça ao Gerente para informar o valor em Imóveis.',
 	VISITA_AGENDADA_EM_ABERTO:
-		'Há uma visita agendada para essa unidade. Conclua ou cancele a visita em Interesses antes de abrir.',
+		'Há uma visita agendada para esse imóvel. Conclua ou cancele a visita em Interesses antes de abrir.',
 }
 
 /**

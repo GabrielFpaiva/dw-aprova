@@ -4,24 +4,35 @@ import { FollowUpRepository } from '@followup/repositories'
 import { agendarFollowUp } from '@followup/usecases/agendarFollowUp'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { NegociacaoRepository } from '@negociacao/repositories'
+import { limiteDeArquivoVigenteMb } from '@regra/repositories'
 import { Papel } from '@shared/auth'
+// biome-ignore lint/style/useImportType: token de DI em runtime
+import { DocumentoStorage } from '@shared/storage'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import type { PrintDaAnalise } from '../entities'
 import { ResultadoAnaliseCredito } from '../enums'
+import { conferirPrintDaAnalise } from '../objects/conferirPrintDaAnalise'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { ProcessoCaixaRepository } from '../repositories'
-import { carregarProcessoDoCliente } from './carregarProcesso'
+import { carregarProcesso, carregarProcessoDoCliente } from './carregarProcesso'
 import { EtapaOutput, IdInput } from './schemas'
 
 /**
  * `condicao` só no condicionado; nos outros resultados vem ausente ou nula. O tamanho quem cobra é a
  * entidade (`CONDICAO_DO_CREDITO`), com `ANALISE_DE_CREDITO_INVALIDA`.
+ *
+ * `descricao` e `print` (task 96), em qualquer resultado, opcionais: o texto do correspondente e a
+ * chave que `IniciarPrintDaAnalise` deu, com o arquivo já no storage. O tamanho da descrição é da
+ * entidade (`DESCRICAO_DA_ANALISE`).
  */
 const Input = IdInput.extend({
 	resultado: z.enum(ResultadoAnaliseCredito),
 	condicao: z.string().nullish(),
+	descricao: z.string().nullish(),
+	print: z.object({ chave: z.string() }).nullish(),
 })
 const Output = EtapaOutput
 
@@ -45,7 +56,8 @@ const MOTIVO_DO_FOLLOW_UP: Record<ResultadoAnaliseCredito, MotivoDoFollowUp | nu
  * com o cliente.
  *
  * **A condição não vai à auditoria**, pelo mesmo critério da observação do lead e da anotação (task
- * 67): texto livre pode falar do cliente, e a auditoria é append-only. Ela mora no processo.
+ * 67): texto livre pode falar do cliente, e a auditoria é append-only. Ela mora no processo. A descrição
+ * e o print da task 96 também: o evento só diz se eles existem.
  */
 @injectable()
 export class RegistrarAnaliseDeCredito extends Handler<typeof Input, typeof Output> {
@@ -58,10 +70,23 @@ export class RegistrarAnaliseDeCredito extends Handler<typeof Input, typeof Outp
 		private readonly processos: ProcessoCaixaRepository,
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly followUps: FollowUpRepository,
+		private readonly storage: DocumentoStorage,
 	) {
 		super()
 	}
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		let print: PrintDaAnalise | null = null
+		if (input.print) {
+			// O alcance antes do storage: fora dele, o erro é o mesmo de processo inexistente.
+			const alcancado = await carregarProcesso(this.processos, this.negociacoes, input.id, ctx, true)
+			// Chamada de rede, fora da transação — a mesma nota do `LiberarFormulario`.
+			print = await conferirPrintDaAnalise(
+				this.storage,
+				alcancado.id.value,
+				input.print.chave,
+				await limiteDeArquivoVigenteMb(),
+			)
+		}
 		return this.withTransaction(ctx, async tx => {
 			const { processo: p, clienteId } = await carregarProcessoDoCliente(
 				this.processos,
@@ -70,7 +95,10 @@ export class RegistrarAnaliseDeCredito extends Handler<typeof Input, typeof Outp
 				{ ...ctx, tx },
 				true,
 			)
-			p.registrarAnaliseDeCredito(input.resultado, input.condicao ?? null, ctx.usuario!.id)
+			p.registrarAnaliseDeCredito(input.resultado, input.condicao ?? null, ctx.usuario!.id, {
+				descricao: input.descricao ?? null,
+				print,
+			})
 			await this.processos.salvar(p, tx)
 			const motivo = MOTIVO_DO_FOLLOW_UP[input.resultado]
 			const followUp = motivo
@@ -89,6 +117,9 @@ export class RegistrarAnaliseDeCredito extends Handler<typeof Input, typeof Outp
 				dados: {
 					etapa: p.etapa,
 					resultado: input.resultado,
+					// Só se há: o texto e o arquivo ficam no processo (task 96).
+					comDescricao: p.credito?.descricao != null,
+					comPrint: p.credito?.print != null,
 					...(followUp ? { followUpId: followUp.followUpId, followUpNovo: followUp.novo } : {}),
 				},
 			})

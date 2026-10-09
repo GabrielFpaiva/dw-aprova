@@ -19,8 +19,7 @@ export const Padrao: StoryObj<typeof Processo> = {
 			titulo: 'Ana Paula Santos · 2026-0841',
 			iniciais: 'AS',
 			situacao: { rotulo: 'Em análise há 11 dias', tom: 'info' },
-			dados:
-				'Reserva do Vale · T2 · 704  ·  corretora Marina Souza  ·  contato com o cliente é sempre por ela',
+			dados: 'Reserva do Vale · T2 · 704  ·  quem cuida do cliente é Marina Souza',
 		},
 		// O pen desenha as quatro ações e o "Avançar etapa" ligado; a API só liga o que a etapa admite.
 		acoes: [
@@ -79,7 +78,8 @@ export const CorrecaoComOCorretor: StoryObj<typeof Processo> = {
 
 /**
  * Task 03, fora do pen: aguardando assinatura com o formulário já liberado. Troca o arquivo ou registra
- * o assinado; o envio ao banco só aparece depois do assinado.
+ * o assinado; o envio ao banco só aparece depois do assinado. Desde a task 87 (08/10) o "Cadastrar nova
+ * simulação" não aparece depois do aceite: o "Refazer simulação" fica no painel da aba Simulações.
  */
 export const AguardandoAssinatura: StoryObj<typeof Processo> = {
 	args: {
@@ -89,9 +89,10 @@ export const AguardandoAssinatura: StoryObj<typeof Processo> = {
 			titulo: 'Ana Paula Santos',
 			situacao: { rotulo: 'Aguardando assinatura há 2 dias', tom: 'warn' },
 		},
-		acoes: ['CADASTRAR_SIMULACAO', 'LIBERAR_FORMULARIO', 'REGISTRAR_ASSINADO_RECEBIDO'],
+		acoes: ['LIBERAR_FORMULARIO', 'REGISTRAR_ASSINADO_RECEBIDO', 'REFAZER_SIMULACAO'],
 		formularioLiberado: true,
 		aoLiberarFormulario: () => {},
+		aoRefazerSimulacao: () => {},
 		etapas: [
 			{ titulo: 'Documentos recebidos', detalhe: '19/08 · 7 arquivos anexados', estado: 'feito' },
 			{ titulo: 'Análise de crédito', detalhe: '20/08 · Aprovado · 30% do imóvel', estado: 'feito' },
@@ -104,6 +105,40 @@ export const AguardandoAssinatura: StoryObj<typeof Processo> = {
 			{ titulo: 'Documentação enviada', detalhe: '—', estado: 'futuro' },
 			{ titulo: 'Em análise', detalhe: '—', estado: 'futuro' },
 			{ titulo: 'Conformidade', detalhe: '—', estado: 'futuro' },
+		],
+	},
+}
+
+/**
+ * Task 88, fora do pen: o corretor registrou o assinado subindo o PDF. O correspondente baixa o arquivo e
+ * registra o envio ao banco.
+ */
+export const AssinadoPeloCorretor: StoryObj<typeof Processo> = {
+	args: {
+		...AguardandoAssinatura.args,
+		acoes: ['REGISTRAR_ENVIO', 'REFAZER_SIMULACAO', 'BAIXAR_ASSINADO'],
+		aoBaixarAssinado: () => {},
+		etapas: (AguardandoAssinatura.args?.etapas ?? []).map(e =>
+			e.titulo === 'Aguardando assinatura'
+				? { ...e, detalhe: '22/08 · formulário liberado em 22/08 · assinado recebido em 24/08, com o PDF' }
+				: e,
+		),
+	},
+}
+
+/**
+ * Task 97: a aba Documentos com dois pedidos de documento personalizado; o que o correspondente pediu, sem
+ * arquivo, tem o "Cancelar pedido". Fora da régua: o pen não desenha o pedido.
+ */
+export const PedidoParaCancelar: StoryObj<typeof Processo> = {
+	args: {
+		...Padrao.args,
+		abaAtiva: 'DOCUMENTOS',
+		aoPedirDocumento: () => {},
+		documentos: [
+			{ id: 'd1', nome: 'Documento de identidade', situacao: 'APROVADO' },
+			{ id: 'v1', nome: 'Declaração do empregador', situacao: 'PEDIDO', aoCancelar: () => {} },
+			{ id: 'v2', nome: 'Certidão de casamento', situacao: 'PEDIDO' },
 		],
 	},
 }

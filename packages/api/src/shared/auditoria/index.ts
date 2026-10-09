@@ -6,3 +6,4 @@ export {
 	limparEventosEmMemoria,
 	transacaoEmMemoria,
 } from './memoria'
+export { ultimaAcaoEntre } from './ultimaAcao'

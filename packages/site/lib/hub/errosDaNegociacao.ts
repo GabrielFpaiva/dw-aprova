@@ -12,6 +12,10 @@ const MENSAGEM: Record<string, string> = {
 	TROCA_COM_FINANCIAMENTO_VIVO: 'Com o processo de financiamento aberto, a troca de unidade não é possível.',
 	UNIDADE_INDISPONIVEL: 'Essa unidade não está mais disponível. Escolha outra.',
 	TROCA_PELA_MESMA_UNIDADE: 'Escolha uma unidade diferente da atual.',
+	// task 93: a negociação sem unidade não troca, e assina com o valor do prédio
+	NEGOCIACAO_SEM_UNIDADE: 'Esta negociação não tem unidade para trocar.',
+	EMPREENDIMENTO_SEM_VALOR:
+		'Este empreendimento está sem valor. Peça ao Gerente para informar o valor em Imóveis.',
 	ETAPA_NAO_ADMITE_TROCA: MUDOU_DE_ETAPA,
 	ETAPA_NAO_ADMITE_CANCELAMENTO: MUDOU_DE_ETAPA,
 	ETAPA_NAO_ADMITE_AVISO_DE_DESISTENCIA: MUDOU_DE_ETAPA,
@@ -54,6 +58,11 @@ const MENSAGEM: Record<string, string> = {
 	CORRECAO_EM_ABERTO: 'O processo tem uma correção em aberto. Resolva a correção antes de seguir.',
 	PDF_DA_SIMULACAO_INEXISTENTE: 'Esta simulação não tem PDF anexado.',
 	ARQUIVO_DA_SIMULACAO_NAO_ENCONTRADO: 'O PDF desta simulação não foi encontrado. Avise o correspondente.',
+	/** O aceite depois do "Refazer simulação" sem a simulação nova (task 87, review da #215). */
+	SIMULACAO_NAO_REFEITA:
+		'O correspondente refez a simulação. Espere a nova para registrar o aceite do cliente.',
+	/** O print da análise de crédito (task 96) sumiu do storage. */
+	PRINT_INEXISTENTE: 'O print desta análise não foi encontrado. Avise o correspondente.',
 }
 
 const GENERICA = 'Não foi possível concluir. Tente de novo.'
@@ -67,6 +76,28 @@ export function mensagemDoErro(erro: unknown): string {
 	return mensagemDaAcao(erro, e =>
 		e instanceof ErroDaApi && e.codigo ? (MENSAGEM[e.codigo] ?? GENERICA) : GENERICA,
 	)
+}
+
+/**
+ * O formulário assinado que o corretor sobe (task 88): o marco é um só, e o arquivo é PDF. Fora do mapa
+ * comum porque `MARCO_JA_REGISTRADO` também é a recusa da entrevista da renda informal, e lá o texto não
+ * pode falar do formulário assinado (review da #219), como os da entrega em `mensagemDoErroDaEntrega`.
+ */
+const MENSAGEM_DO_ASSINADO: Record<string, string> = {
+	MARCO_JA_REGISTRADO: 'O formulário assinado já foi registrado. A tela já foi atualizada.',
+	FORMULARIO_NAO_LIBERADO: 'O correspondente ainda não liberou o formulário. A tela já foi atualizada.',
+	FORMULARIO_INVALIDO: 'O arquivo não é um PDF válido. Escolha o PDF do formulário assinado.',
+	FORMULARIO_NAO_ENVIADO: 'O PDF não chegou ao Hub. Tente de novo.',
+	ARQUIVO_ACIMA_DO_LIMITE: 'O PDF passa do limite de tamanho de arquivo. Escolha um arquivo menor.',
+	ASSINADO_SEM_ARQUIVO: 'Escolha o PDF do formulário assinado.',
+}
+
+/** O texto do erro do "Enviar formulário assinado" da B08; o que não é dele, pelo mapa comum. */
+export function mensagemDoErroDoAssinado(erro: unknown): string {
+	return mensagemDaAcao(erro, e => {
+		const proprio = e instanceof ErroDaApi && e.codigo ? MENSAGEM_DO_ASSINADO[e.codigo] : undefined
+		return proprio ?? mensagemDoErro(e)
+	})
 }
 
 /** A entrega vende a unidade, que precisa estar reservada; fora disso é com o Gerente. */

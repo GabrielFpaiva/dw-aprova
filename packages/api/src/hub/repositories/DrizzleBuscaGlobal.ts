@@ -1,4 +1,5 @@
 import { mascararCpf } from '@hub/objects'
+import { alvoDescrito } from '@shared/db/alvoNoSql'
 import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
 import { type SQL, sql } from 'drizzle-orm'
@@ -44,10 +45,10 @@ async function clientes(termo: string, recorte: RecorteDaBusca, limite: number) 
 	}>(sql`
 		select c.id, coalesce(c.nome, 'Cliente sem nome') as nome, c.cpf, cor.nome as corretor,
 			(
-				select e.nome || ' · ' || u.bloco || ' · ' || u.numero
+				select ${alvoDescrito('e', 'u', 'n')}
 				from negociacao n
-				join unidade u on u.id = n.unidade_id
-				join empreendimento e on e.id = u.empreendimento_id
+				left join unidade u on u.id = n.unidade_id
+				join empreendimento e on e.id = n.empreendimento_id
 				where n.cliente_id = c.id and n.etapa <> 'CANCELADA'
 					${recorte.papel === 'CORRETOR' ? sql`and n.corretor_id = ${recorte.id}` : sql``}
 				order by n.created_at desc
@@ -75,12 +76,12 @@ async function negociacoes(termo: string, recorte: RecorteDaBusca, limite: numbe
 		corretor: string
 	}>(sql`
 		select n.id, c.id as cliente_id, coalesce(c.nome, 'Cliente sem nome') as cliente, c.cpf,
-			e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade, n.etapa::text as etapa,
+			${alvoDescrito('e', 'u', 'n')} as unidade, n.etapa::text as etapa,
 			cor.nome as corretor
 		from negociacao n
 		join cliente c on c.id = n.cliente_id
-		join unidade u on u.id = n.unidade_id
-		join empreendimento e on e.id = u.empreendimento_id
+		left join unidade u on u.id = n.unidade_id
+		join empreendimento e on e.id = n.empreendimento_id
 		join usuario cor on cor.id = n.corretor_id
 		where ${onde}
 			${recorte.papel === 'CORRETOR' ? sql`and n.corretor_id = ${recorte.id}` : sql``}
@@ -105,12 +106,12 @@ async function processos(termo: string, recorte: RecorteDaBusca, limite: number)
 		etapa: BuscaGlobalLida['processos']['itens'][number]['etapa']
 	}>(sql`
 		select p.id, n.id as negociacao_id, coalesce(c.nome, 'Cliente sem nome') as cliente, c.cpf,
-			e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade, p.etapa::text as etapa
+			${alvoDescrito('e', 'u', 'n')} as unidade, p.etapa::text as etapa
 		from processo_caixa p
 		join negociacao n on n.id = p.negociacao_id
 		join cliente c on c.id = n.cliente_id
-		join unidade u on u.id = n.unidade_id
-		join empreendimento e on e.id = u.empreendimento_id
+		left join unidade u on u.id = n.unidade_id
+		join empreendimento e on e.id = n.empreendimento_id
 		where ${onde}
 			${recorte.papel === 'CORRESPONDENTE' ? sql`and n.correspondente_id = ${recorte.id}` : sql``}
 		order by (p.encerrado_em is null) desc, ${comecaPor} desc, p.atualizado_em desc, p.id

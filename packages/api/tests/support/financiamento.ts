@@ -1,6 +1,7 @@
 import { INSTANCE_REGISTRY as CLIENTE } from '@cliente/registry'
 import { INSTANCE_REGISTRY as DOCUMENTO } from '@documento/registry'
 import { Unidade } from '@estoque/entities'
+import { PreferenciaAndar } from '@estoque/enums'
 import { INSTANCE_REGISTRY as ESTOQUE } from '@estoque/registry'
 import { UnidadeRepository } from '@estoque/repositories'
 import { INSTANCE_REGISTRY as FINANCEIRO } from '@financeiro/registry'
@@ -16,7 +17,7 @@ import { INSTANCE_REGISTRY as NEGOCIACAO } from '@negociacao/registry'
 import { NegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
-import { unidade, usuario } from '@shared/db/drizzle/schema'
+import { empreendimento, unidade, usuario } from '@shared/db/drizzle/schema'
 import { SHARED_REGISTRY } from '@shared/registry'
 import { DocumentoStorage, MockDocumentoStorage } from '@shared/storage'
 import { eq } from 'drizzle-orm'
@@ -139,7 +140,14 @@ export async function assinarFormulario(bed: TestBed, processoId: string): Promi
 		.execute({ id: processoId }, correspondente)
 }
 
-export async function prepararFinanciamento(mode: TestMode = 'integration') {
+/**
+ * `semUnidade` (task 93): a negociação aponta o empreendimento com a preferência de andar, sem unidade, e o
+ * empreendimento leva `valorDoEmpreendimento` (o VGV da assinatura). A unidade semeada fica intocada.
+ */
+export async function prepararFinanciamento(
+	mode: TestMode = 'integration',
+	opcoes: { semUnidade?: boolean; valorDoEmpreendimento?: string | null } = {},
+) {
 	const bed = await TestBed.create(mode, {
 		registries: [
 			SHARED_REGISTRY,
@@ -159,13 +167,23 @@ export async function prepararFinanciamento(mode: TestMode = 'integration') {
 	const ns = bed.resolve<NegociacaoRepository>(NegociacaoRepository)
 	const us = bed.resolve<UnidadeRepository>(UnidadeRepository)
 	const unidadeId = crypto.randomUUID()
-	const i = Interesse.criar({ clienteId: CLIENTE_ID, unidadeId, corretorId: CORRETOR_ID })
+	const alvo = opcoes.semUnidade
+		? { empreendimentoId: EMPREENDIMENTO_ID, preferenciaAndar: PreferenciaAndar.TERREO }
+		: { unidadeId }
+	const i = Interesse.criar({ ...alvo, clienteId: CLIENTE_ID, corretorId: CORRETOR_ID })
 	if (mode !== 'mock') {
 		await semearCorretores()
 		await semearCliente()
 		await semearUnidade(unidadeId)
 		await db.update(usuario).set({ papel: Papel.CORRESPONDENTE }).where(eq(usuario.id, OUTRO_CORRETOR))
-		await db.update(unidade).set({ estado: 'EM_NEGOCIACAO' }).where(eq(unidade.id, unidadeId))
+		if (opcoes.semUnidade) {
+			await db
+				.update(empreendimento)
+				.set({ valor: opcoes.valorDoEmpreendimento ?? null })
+				.where(eq(empreendimento.id, EMPREENDIMENTO_ID))
+		} else {
+			await db.update(unidade).set({ estado: 'EM_NEGOCIACAO' }).where(eq(unidade.id, unidadeId))
+		}
 		await new DrizzleInteresseRepository().save(i)
 	} else {
 		const u = Unidade.restore({
@@ -184,8 +202,8 @@ export async function prepararFinanciamento(mode: TestMode = 'integration') {
 		await us.save(u)
 	}
 	const n = Negociacao.criar({
+		...alvo,
 		clienteId: CLIENTE_ID,
-		unidadeId,
 		corretorId: CORRETOR_ID,
 		correspondenteId: OUTRO_CORRETOR,
 		interesseId: i.id.value,

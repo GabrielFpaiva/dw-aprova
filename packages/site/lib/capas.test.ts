@@ -1,14 +1,15 @@
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { aquecerCapas, CAPA_DA_ROTA, capasParaAquecer, esquecerCapasAquecidas } from './capas'
-import { COMO_FUNCIONA, IMAGENS_CAPA, NAVEGACAO } from './conteudo'
+import { COMO_FUNCIONA, NAVEGACAO } from './conteudo'
 import { MIDIA_COLABORADORES } from './corretores'
 import { MIDIA_DUVIDAS } from './duvidas'
+import { HOME } from './home'
 
 describe('capas · a foto de cada rota da barra', () => {
 	it('toda rota da barra tem a foto que a abre', () => {
 		for (const { href } of NAVEGACAO) expect(CAPA_DA_ROTA[href]).toBeString()
 		expect(CAPA_DA_ROTA).toEqual({
-			'/': IMAGENS_CAPA[0],
+			'/': HOME.hero.foto,
 			'/como-funciona': COMO_FUNCIONA.midia.abertura,
 			'/colaboradores': MIDIA_COLABORADORES,
 			'/duvidas': MIDIA_DUVIDAS,
@@ -17,7 +18,7 @@ describe('capas · a foto de cada rota da barra', () => {
 
 	it('aquece as das outras rotas, não a da página em que a pessoa está', () => {
 		expect(capasParaAquecer('/colaboradores')).toEqual([
-			IMAGENS_CAPA[0],
+			HOME.hero.foto,
 			COMO_FUNCIONA.midia.abertura,
 			MIDIA_DUVIDAS,
 		])

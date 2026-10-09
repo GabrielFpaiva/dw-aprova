@@ -385,9 +385,9 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		expect(leituraDaAcao('triar_lead').titulo).toBe('Lead triado')
 		expect(
 			alvoDoEvento(evento('triar_lead', { triagem: 'NOME_LIMPAVEL', delegada: false }, 'Ana', 'lead')),
-		).toBe('Ana · Nome limpável')
+		).toBe('Ana · Pendente')
 		expect(alvoDoEvento(evento('triar_lead', { triagem: 'NOME_SUJO', delegada: true }, null, 'lead'))).toBe(
-			'Nome sujo · pelo correspondente',
+			'Com restrição · pelo correspondente',
 		)
 		expect(
 			alvoDoEvento(

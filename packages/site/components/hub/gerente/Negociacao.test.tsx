@@ -29,6 +29,16 @@ describe('hub · A06 o painel da unidade conta onde ela está', () => {
 		expect(html).not.toContain('Unidade bloqueada')
 		expect(html).toContain('Unidade vendida')
 	})
+
+	/** Task 93 (reunião de 08/10): sem unidade, nada fica bloqueado, devolvido nem vendido do estoque. */
+	it('sem unidade, o painel é o do imóvel da negociação', () => {
+		const base = Padrao.args as Props
+		const html = renderToStaticMarkup(
+			<Negociacao {...base} unidade={{ ...base.unidade, semUnidade: true }} />,
+		)
+		expect(html).toContain('Imóvel da negociação')
+		expect(html).not.toContain('Unidade bloqueada')
+	})
 })
 
 /** Task 70: a venda congelada no contrato, que só o Gerente lê na A06. */

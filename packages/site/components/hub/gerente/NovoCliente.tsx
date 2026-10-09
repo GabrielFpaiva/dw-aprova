@@ -2,6 +2,7 @@ import {
 	ArrowRight,
 	CircleCheckBig,
 	Clock3,
+	Home,
 	IdCard,
 	LoaderCircle,
 	type LucideIcon,
@@ -19,6 +20,7 @@ import type { ValoresDoCadastro } from '@/lib/hub/cadastroDeCliente'
 import { ESTADOS_CIVIS } from '@/lib/hub/estadoCivil'
 import { useFocoNoPrimeiroInvalido } from '@/lib/hub/focoNoInvalido'
 import { ofereceAbrirLead } from '@/lib/hub/leadDoCadastro'
+import { OPCOES_DO_PRIMEIRO_IMOVEL } from '@/lib/hub/primeiroImovel'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
 import { Campo } from '../Campo'
@@ -30,15 +32,14 @@ import { Painel } from '../Painel'
 import { Selo, type TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
 
-/** Os campos do cadastro manual, na ordem do pen, com os nomes do `POST /clientes`. */
 /**
- * Os campos do cadastro manual, na ordem do pen. O estado civil (task 57) veio depois do pen, e fica
- * por último.
+ * Os campos do cadastro manual, na ordem do pen, com os nomes do `POST /clientes`. O estado civil
+ * (task 57) e o primeiro imóvel (task 84) vieram depois do pen, e ficam por último.
  */
-export type CampoDoCliente = 'nome' | 'cpf' | 'telefone' | 'email' | 'estadoCivil'
+export type CampoDoCliente = 'nome' | 'cpf' | 'telefone' | 'email' | 'estadoCivil' | 'primeiroImovel'
 
-/** Os campos de texto; o estado civil é um select (`CampoDeEscolha`). */
-type CampoDeTexto = Exclude<CampoDoCliente, 'estadoCivil'>
+/** Os campos de texto; o estado civil e o primeiro imóvel são selects (`CampoDeEscolha`). */
+type CampoDeTexto = Exclude<CampoDoCliente, 'estadoCivil' | 'primeiroImovel'>
 
 export const ROTULO_DO_CAMPO: Record<CampoDoCliente, string> = {
 	nome: 'Nome completo',
@@ -46,6 +47,7 @@ export const ROTULO_DO_CAMPO: Record<CampoDoCliente, string> = {
 	telefone: 'Telefone',
 	email: 'E-mail',
 	estadoCivil: 'Estado civil',
+	primeiroImovel: 'É o primeiro imóvel do cliente?',
 }
 
 /**
@@ -359,7 +361,7 @@ export function NovoCliente(props: NovoClienteProps) {
 										}
 									: {
 											titulo: 'Registrar um interesse',
-											detalhe: 'Quando o cliente já tem unidade em vista',
+											detalhe: 'Quando o cliente já tem imóvel em vista',
 											selo: ['neutro', 'Opcional'],
 											aoClicar: props.aoRegistrarInteresse,
 										},
@@ -527,6 +529,17 @@ export function NovoCliente(props: NovoClienteProps) {
 								value={props.valores.estadoCivil}
 								disabled={criando || criado}
 								onChange={e => props.aoMudar?.('estadoCivil', e.target.value)}
+							/>
+							{/* Task 84 (reunião de 08/10): obrigatório; só fica registrado e aparece no cabeçalho. */}
+							<CampoDeEscolha
+								rotulo={ROTULO_DO_CAMPO.primeiroImovel}
+								icone={Home}
+								vazio="Escolha sim ou não"
+								opcoes={OPCOES_DO_PRIMEIRO_IMOVEL}
+								erro={erroDoCampo('primeiroImovel')}
+								value={props.valores.primeiroImovel}
+								disabled={criando || criado}
+								onChange={e => props.aoMudar?.('primeiroImovel', e.target.value)}
 							/>
 						</div>
 						{nota}

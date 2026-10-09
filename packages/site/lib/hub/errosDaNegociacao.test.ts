@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
-import { mensagemDoErro, mensagemDoErroDaEntrega } from './errosDaNegociacao'
+import { mensagemDoErro, mensagemDoErroDaEntrega, mensagemDoErroDoAssinado } from './errosDaNegociacao'
 
 describe('hub · texto do erro das ações da negociação', () => {
 	it('os textos fixados pelas fases 1A–1D', () => {
@@ -21,6 +21,38 @@ describe('hub · texto do erro das ações da negociação', () => {
 			'Declare a renda do cliente em Documentos do cliente: ela define se a primeira leva pede contracheque.',
 		)
 	})
+	/** Task 88: o formulário assinado que o corretor sobe na B08. */
+	it('o assinado pelo corretor diz o que houve com o PDF ou com o marco', () => {
+		expect(mensagemDoErroDoAssinado(new ErroDaApi(409, 'MARCO_JA_REGISTRADO'))).toBe(
+			'O formulário assinado já foi registrado. A tela já foi atualizada.',
+		)
+		expect(mensagemDoErroDoAssinado(new ErroDaApi(422, 'FORMULARIO_INVALIDO'))).toBe(
+			'O arquivo não é um PDF válido. Escolha o PDF do formulário assinado.',
+		)
+		expect(mensagemDoErroDoAssinado(new ErroDaApi(409, 'FORMULARIO_NAO_ENVIADO'))).toBe(
+			'O PDF não chegou ao Hub. Tente de novo.',
+		)
+		expect(mensagemDoErroDoAssinado(new ErroDaApi(422, 'ARQUIVO_ACIMA_DO_LIMITE'))).toBe(
+			'O PDF passa do limite de tamanho de arquivo. Escolha um arquivo menor.',
+		)
+		// o resto é o mapa comum da negociação
+		expect(mensagemDoErroDoAssinado(new ErroDaApi(409, 'NEGOCIACAO_ENCERRADA'))).toBe(
+			mensagemDoErro(new ErroDaApi(409, 'NEGOCIACAO_ENCERRADA')),
+		)
+	})
+
+	/**
+	 * Review da #219: `MARCO_JA_REGISTRADO` também é a recusa da entrevista da renda informal (marcada em
+	 * outra aba), que passa pelo mapa comum. Lá ele não pode falar do formulário assinado.
+	 */
+	it('os textos do assinado não vazam para as outras ações do financiamento', () => {
+		for (const codigo of ['MARCO_JA_REGISTRADO', 'FORMULARIO_INVALIDO', 'ARQUIVO_ACIMA_DO_LIMITE']) {
+			const texto = mensagemDoErro(new ErroDaApi(409, codigo))
+			expect(texto).not.toContain('assinado')
+			expect(texto).not.toContain('PDF')
+		}
+	})
+
 	it('código sem texto próprio, ou erro que não é da API, cai no genérico', () => {
 		expect(mensagemDoErro(new ErroDaApi(500, 'ERRO_INESPERADO'))).toBe(
 			'Não foi possível concluir. Tente de novo.',
@@ -86,6 +118,13 @@ describe('hub · códigos das ações que não podem cair no genérico', () => {
 		)
 	})
 
+	/** Review da #215: depois do "Refazer simulação", o aceite espera a simulação nova (409). */
+	it('o aceite depois do Refazer, sem a simulação nova, diz para esperar o correspondente', () => {
+		expect(mensagemDoErro(new ErroDaApi(409, 'SIMULACAO_NAO_REFEITA'))).toBe(
+			'O correspondente refez a simulação. Espere a nova para registrar o aceite do cliente.',
+		)
+	})
+
 	it('o motivo em branco pede o motivo', () => {
 		expect(mensagemDoErro(new ErroDaApi(422, 'MOTIVO_OBRIGATORIO'))).toBe('Escreva o motivo.')
 	})
@@ -132,5 +171,17 @@ describe('hub · erros da entrega do imóvel (task 12 do backlog)', () => {
 	 */
 	it('fora da entrega, o erro da unidade não fala de entrega', () => {
 		expect(mensagemDoErro(new ErroDaApi(409, 'TRANSICAO_DE_UNIDADE_INVALIDA'))).not.toContain('entrega')
+	})
+})
+
+/** Task 93: a venda sem unidade assina com o valor do prédio; sem ele, a API recusa o contrato. */
+describe('erros da negociação sem unidade', () => {
+	it('prédio sem valor e troca de unidade numa negociação sem unidade', () => {
+		expect(mensagemDoErro(new ErroDaApi(409, 'EMPREENDIMENTO_SEM_VALOR'))).toBe(
+			'Este empreendimento está sem valor. Peça ao Gerente para informar o valor em Imóveis.',
+		)
+		expect(mensagemDoErro(new ErroDaApi(409, 'NEGOCIACAO_SEM_UNIDADE'))).toBe(
+			'Esta negociação não tem unidade para trocar.',
+		)
 	})
 })

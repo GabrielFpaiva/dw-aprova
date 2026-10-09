@@ -26,6 +26,14 @@ export const Padrao: StoryObj<typeof Equipe> = {
 	args,
 }
 
+/** A equipe com o contato de todo perfil (task 92), inclusive no desktop estreito. */
+export const ComContato: StoryObj<typeof Equipe> = {
+	args: {
+		...args,
+		pessoas: args.pessoas.map(p => ({ ...p, whatsapp: p.id === '6' ? null : '83977776666' })),
+	},
+}
+
 const destinos = [
 	{ valor: '7', rotulo: 'Camila Rocha' },
 	{ valor: '2', rotulo: 'Diego Barros' },

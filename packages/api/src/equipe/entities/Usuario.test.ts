@@ -158,4 +158,74 @@ describe('Usuario', () => {
 
 		expect((error as BaseError).code).toBe('CODIGO_CORRETOR_INVALIDO')
 	})
+
+	/** Task 92 (reunião de 08/10): todo papel tem WhatsApp, informado no aceite ou no perfil. */
+	describe('WhatsApp', () => {
+		it('nasce com o WhatsApp informado, em qualquer papel', () => {
+			const correspondente = Usuario.create({
+				id: ID,
+				nome: 'Fulana',
+				email: 'fulana@dwimoveisjp.com.br',
+				papel: Papel.CORRESPONDENTE,
+				whatsapp: '83999124477',
+			})
+
+			expect(correspondente.whatsapp).toBe('83999124477')
+			expect(correspondente.dadosDoCorretor).toBeNull()
+		})
+
+		it('o corretor nasce com o WhatsApp dos dados dele', () => {
+			const corretor = Usuario.create({
+				id: ID,
+				nome: 'Fulano',
+				email: 'fulano@dwimoveisjp.com.br',
+				papel: Papel.CORRETOR,
+				dadosDoCorretor: new DadosDoCorretor({
+					creci: '12345-F',
+					whatsapp: '83988887777',
+					cpf: '52998224725',
+				}),
+			})
+
+			expect(corretor.whatsapp).toBe('83988887777')
+		})
+
+		it('quem entrou sem WhatsApp define depois, só dígitos', () => {
+			const gerente = novo(Papel.GERENTE)
+			expect(gerente.whatsapp).toBeNull()
+
+			gerente.definirWhatsapp('(83) 9 9912-4477')
+
+			expect(gerente.whatsapp).toBe('83999124477')
+		})
+
+		it('no corretor, trocar o WhatsApp troca o dos dados dele também', () => {
+			const corretor = Usuario.create({
+				id: ID,
+				nome: 'Fulano',
+				email: 'fulano@dwimoveisjp.com.br',
+				papel: Papel.CORRETOR,
+				dadosDoCorretor: new DadosDoCorretor({
+					creci: '12345-F',
+					whatsapp: '83988887777',
+					cpf: '52998224725',
+				}),
+			})
+
+			corretor.definirWhatsapp('83999124477')
+
+			expect(corretor.whatsapp).toBe('83999124477')
+			expect(corretor.dadosDoCorretor?.value).toEqual({
+				creci: '12345-F',
+				whatsapp: '83999124477',
+				cpf: '52998224725',
+			})
+		})
+
+		it('recusa número sem DDD', async () => {
+			const { error } = await tryCatchAsync(async () => novo(Papel.GERENTE).definirWhatsapp('99912447'))
+
+			expect((error as BaseError).code).toBe('WHATSAPP_INVALIDO')
+		})
+	})
 })

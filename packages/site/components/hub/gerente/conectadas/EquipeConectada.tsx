@@ -9,6 +9,7 @@ import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, casaComTexto, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { duracaoDesde, esperaDesde } from '@/lib/hub/formatar'
 import {
+	conviteNestaOrigem,
 	destinosDaCarteira,
 	exigeDestino,
 	mensagemDoErroDaEquipe,
@@ -22,7 +23,7 @@ import { papelLegivel } from '@/lib/papeis'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { TomSelo } from '../../Selo'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
-import { ConvidarUsuario, ReenviarConvite, type ValoresDoConvite } from '../ConviteDaEquipe'
+import { ConvidarUsuario, LinkDoConvite, ReenviarConvite, type ValoresDoConvite } from '../ConviteDaEquipe'
 import { ConfirmarDesativacao, DesativarCorretor } from '../DesativarCorretor'
 import { type AbaEquipe, Equipe } from '../Equipe'
 import { NAVBAR_DO_GERENTE } from '../navbar'
@@ -47,8 +48,9 @@ interface EquipeLida {
 		email: string
 		papel: string
 		carga: number | null
-		whatsapp: string | null
 		ultimaAtividadeEm: Date | null
+		/** Task 92; a API de antes não manda, e a A11 fica sem a coluna CONTATO. */
+		whatsapp?: string | null
 		situacao: SituacaoPessoa
 		acoes: AcaoDaEquipe[]
 	}[]
@@ -91,6 +93,19 @@ function subtituloDeQuemSai(p: { papel: string; carga: number | null }): string 
 	return n > 0 ? `${papel} · ${carga(p.papel, n)} na carteira` : `${papel} · com carteira em andamento`
 }
 
+/** O que `POST /equipe/convites` e o reenvio devolvem (ConvidarUsuarioOutputSchema, na API). */
+interface ConviteEmitido {
+	link: string
+	emailEnviado: boolean
+}
+
+interface LinkAberto extends ConviteEmitido {
+	nome: string
+	email: string
+	copiado: boolean
+	erro?: string
+}
+
 const CONVITE_VAZIO: ValoresDoConvite = { nome: '', email: '', papel: '' }
 
 const ABAS_DA_EQUIPE: readonly AbaEquipe[] = [
@@ -128,6 +143,8 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 	const [erroDoDialogo, setErroDoDialogo] = useState<string | undefined>()
 	const [convite, setConvite] = useState<ValoresDoConvite | null>(null)
 	const [reenviando, setReenviando] = useState<EquipeLida['pessoas'][number] | null>(null)
+	/** Depois de convidar ou reenviar: o link para o Gerente copiar (08/10). */
+	const [linkAberto, setLinkAberto] = useState<LinkAberto | null>(null)
 	const navbar = {
 		...NAVBAR_DO_GERENTE,
 		ativa: 'equipe' as const,
@@ -228,14 +245,16 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 		setEnviando(true)
 		setErroDoDialogo(undefined)
 		try {
-			await chamarApi('/equipe/convites', {
+			const emitido = await chamarApi<ConviteEmitido>('/equipe/convites', {
 				metodo: 'POST',
 				corpo: corpoDoConvite(convite),
 			})
 			await leitura.recarregar()
 			setConvite(null)
+			abrirLink(convite, emitido)
 		} catch (e) {
-			// O convite foi gravado e só o e-mail falhou: fecha o diálogo, e a linha nova tem o reenvio.
+			// A API de antes do link (a Vercel publica antes do Render): o convite foi gravado e só o e-mail
+			// falhou. Fecha o diálogo, e a linha nova tem o reenvio. Sai quando o Render tiver o link.
 			if (e instanceof ErroDaApi && e.codigo === 'EMAIL_DO_CONVITE_FALHOU') {
 				setConvite(null)
 				setErro(mensagemDoErroDoConvite(e))
@@ -250,14 +269,42 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 		}
 	}
 
+	function abrirLink(pessoa: { nome: string; email: string }, emitido: ConviteEmitido) {
+		// a API de antes do link não devolve `link`: sem ele, fica como era (só o e-mail)
+		if (!emitido?.link) return
+		setLinkAberto({
+			nome: pessoa.nome,
+			email: pessoa.email,
+			link: conviteNestaOrigem(emitido.link, window.location.origin),
+			emailEnviado: emitido.emailEnviado,
+			copiado: false,
+		})
+	}
+
+	function copiarLink() {
+		if (!linkAberto) return
+		// dentro do `then`: sem `navigator.clipboard` (página fora de https), o erro cai no `catch`
+		Promise.resolve()
+			.then(() => navigator.clipboard.writeText(linkAberto.link))
+			.then(() => setLinkAberto(aberto => aberto && { ...aberto, copiado: true, erro: undefined }))
+			.catch(() =>
+				setLinkAberto(
+					aberto => aberto && { ...aberto, erro: 'Não deu para copiar. Selecione o link e copie à mão.' },
+				),
+			)
+	}
+
 	async function reenviarConvite() {
 		if (!reenviando) return
 		setEnviando(true)
 		setErroDoDialogo(undefined)
 		try {
-			await chamarApi(`/equipe/convites/${reenviando.id}/reenvio`, { metodo: 'POST' })
+			const emitido = await chamarApi<ConviteEmitido>(`/equipe/convites/${reenviando.id}/reenvio`, {
+				metodo: 'POST',
+			})
 			await leitura.recarregar()
 			setReenviando(null)
+			abrirLink(reenviando, emitido)
 		} catch (e) {
 			setErroDoDialogo(mensagemDoErroDoConvite(e))
 		} finally {
@@ -308,8 +355,8 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 						email: p.email,
 						perfil: papelLegivel(p.papel),
 						carga: carga(p.papel, p.carga),
-						whatsapp: p.whatsapp,
 						ultimaAtividade: p.ultimaAtividadeEm ? duracaoDesde(p.ultimaAtividadeEm, agora) : null,
+						whatsapp: p.whatsapp,
 						situacao: SITUACAO[p.situacao],
 						acoes: p.acoes.map(acao => ({
 							id: acao,
@@ -365,6 +412,19 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 								erro={erroDoDialogo}
 								aoCancelar={() => setReenviando(null)}
 								aoConfirmar={reenviarConvite}
+							/>
+						) : null}
+						{linkAberto ? (
+							<LinkDoConvite
+								key="link"
+								nome={linkAberto.nome}
+								email={linkAberto.email}
+								link={linkAberto.link}
+								emailEnviado={linkAberto.emailEnviado}
+								copiado={linkAberto.copiado}
+								erro={linkAberto.erro}
+								aoCopiar={copiarLink}
+								aoFechar={() => setLinkAberto(null)}
 							/>
 						) : null}
 						{(erro ?? andamento.erro) ? (

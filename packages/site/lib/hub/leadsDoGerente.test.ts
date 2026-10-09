@@ -9,6 +9,7 @@ import {
 	caminhoDosLeadsDoGerente,
 	detalhesDosIndicadores,
 	lerFiltrosDosLeads,
+	ORDENS_DA_FILA,
 	ORIGENS_DA_FILA,
 	recorteNaTela,
 	responsavelDeTodos,
@@ -40,6 +41,7 @@ describe('hub · leads do Gerente', () => {
 				atribuicao: null,
 				origem: null,
 				credito: null,
+				ordem: null,
 			})
 		})
 
@@ -52,6 +54,7 @@ describe('hub · leads do Gerente', () => {
 				atribuicao: null,
 				origem: null,
 				credito: null,
+				ordem: null,
 			})
 		})
 
@@ -125,9 +128,9 @@ describe('hub · leads do Gerente', () => {
 				'Envio recusado',
 			])
 			expect(TRIAGENS_DA_FILA.map(o => o.rotulo)).toEqual([
-				'Nome limpo',
-				'Nome sujo',
-				'Nome limpável',
+				'Nada consta',
+				'Com restrição',
+				'Pendente',
 				'Carta com outro correspondente',
 				'Outro',
 				'Não triado',
@@ -310,6 +313,8 @@ describe('hub · leads do Gerente', () => {
 				origem: 'INSTAGRAM',
 				credito: null,
 				comOrigemECredito: true,
+				ordem: null,
+				comOrdem: false,
 			})
 			// a API da task 72 manda o recorte sem origem nem crédito: a lista vem sem eles, e a tela não os oferece
 			expect(
@@ -339,6 +344,67 @@ describe('hub · leads do Gerente', () => {
 			expect(vazioDaFila({ ...nada, origem: 'SITE' })).toBe('Nenhum lead com esses filtros.')
 			expect(vazioDaFila({ ...nada, credito: 'RECUSADO' })).toBe('Nenhum lead com esses filtros.')
 		})
+	})
+})
+
+/**
+ * Task 95 (reunião de 08/10): o Gerente organiza a fila pelos mais recentes. A ordem mora na URL como os
+ * filtros (`?ordem=RECENTES`) e vai à API, que ordena. A API de antes ignora o parâmetro: sem o `ordem` no
+ * `recorte`, a tela não oferece o seletor, em vez de mostrar uma ordem que não ordena (review da #197).
+ */
+describe('hub · ordem da fila do Gerente (task 95)', () => {
+	const nada = { estado: null, corretor: null, busca: '' }
+
+	it('lê a ordem da URL e ignora a que não conhece', () => {
+		expect(lerFiltrosDosLeads(consulta('ordem=RECENTES')).ordem).toBe('RECENTES')
+		expect(lerFiltrosDosLeads(consulta('ordem=QUALQUER')).ordem).toBeNull()
+		expect(lerFiltrosDosLeads(consulta('')).ordem).toBeNull()
+	})
+
+	it('leva a ordem para a API e para a URL da tela, junto dos filtros', () => {
+		const filtros = { ...nada, estado: 'NOVO' as const, ordem: 'RECENTES' as const }
+		expect(caminhoDosLeadsDoGerente(filtros)).toBe('/hub/dono/leads?estado=NOVO&ordem=RECENTES')
+		expect(rotaDosLeads(filtros)).toBe('/dwhub/leads?estado=NOVO&ordem=RECENTES')
+		expect(rotaDosLeads(nada)).toBe('/dwhub/leads')
+	})
+
+	it('as ordens são as que a API aceita', () => {
+		const fonte = readFileSync(
+			join(import.meta.dir, '..', '..', '..', 'api', 'src', 'hub', 'repositories', 'LeiturasDoHub.ts'),
+			'utf-8',
+		)
+		const bloco = (fonte.match(/export const ORDENS_DA_FILA = \[([^\]]+)\]/) as RegExpMatchArray)[1] as string
+		expect(ORDENS_DA_FILA.map(o => o.id as string)).toEqual(
+			[...bloco.matchAll(/'([A-Z_]+)'/g)].map(m => m[1]),
+		)
+	})
+
+	it('a tela mostra a ordem escolhida só se a leitura a aplicou; sem o campo, não oferece o seletor', () => {
+		const inteiro = { triagem: null, atribuicao: null, origem: null, credito: null }
+		expect(recorteNaTela({ ...nada, ordem: 'RECENTES' }, { ...inteiro, ordem: 'RECENTES' })).toMatchObject({
+			ordem: 'RECENTES',
+			comOrdem: true,
+		})
+		// a leitura velha à vista enquanto a nova lê: ainda a ordem de antes
+		expect(recorteNaTela({ ...nada, ordem: 'RECENTES' }, { ...inteiro, ordem: null })).toMatchObject({
+			ordem: null,
+			comOrdem: true,
+		})
+		// a API de antes da 95 não manda `ordem`
+		expect(recorteNaTela({ ...nada, ordem: 'RECENTES' }, inteiro)).toMatchObject({
+			ordem: null,
+			comOrdem: false,
+		})
+	})
+
+	it('o subtítulo do painel diz a ordem aplicada', () => {
+		expect(subtituloDaFila(2, 'RECENTES')).toBe('Mais recentes primeiro')
+		expect(subtituloDaFila(2, null)).toBe('Vencendo o prazo de 2 dias primeiro, depois o mais antigo')
+	})
+
+	it('ordenar não recorta: a lista em outra ordem ainda é a fila inteira', () => {
+		const inteiro = { triagem: null, atribuicao: null, origem: null, credito: null, ordem: 'RECENTES' }
+		expect(aListaEAFila({ ...nada, ordem: 'RECENTES' }, inteiro, { linhas: 3, naFila: 3 })).toBe(true)
 	})
 })
 

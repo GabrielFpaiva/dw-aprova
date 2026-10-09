@@ -3,6 +3,7 @@ import {
 	Calculator,
 	Check,
 	CircleArrowRight,
+	Download,
 	FileCheck,
 	FileUp,
 	Landmark,
@@ -17,6 +18,7 @@ import { CONFORMIDADE_ESPERA_O_CORRETOR, correcaoComOCorretor } from '@/lib/hub/
 import { Abas } from '../Abas'
 import { AbaHistorico } from '../AbasDeLeitura'
 import { Botao } from '../Botao'
+import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
 import { Colunas } from '../Colunas'
 import { EntraAoTrocar } from '../EntraAoTrocar'
@@ -33,6 +35,8 @@ import { type SimulacaoNaLista, Simulacoes } from './Simulacoes'
 export type AcaoDoProcesso =
 	/** A análise de crédito, com os documentos recebidos (task 65). */
 	| 'REGISTRAR_ANALISE_DE_CREDITO'
+	/** Junto da análise: o diálogo dela aceita o print e a descrição (task 96). Com a API de antes, não vem. */
+	| 'ANEXOS_DA_ANALISE'
 	| 'REGISTRAR_CONFORMIDADE'
 	/** Outra inconformidade: cabe mesmo com a correção do corretor aberta, que tira a conformidade. */
 	| 'REGISTRAR_INCONFORMIDADE'
@@ -44,6 +48,13 @@ export type AcaoDoProcesso =
 	| 'REGISTRAR_ENVIO'
 	| 'AVANCAR_ETAPA'
 	| 'REENVIAR'
+	/**
+	 * A volta à simulação depois do aceite (task 87, reunião de 08/10): o banco mudou as condições. Fica no
+	 * painel da aba Simulações, e não no "O que fazer agora": é a correção do fluxo, não o próximo passo.
+	 */
+	| 'REFAZER_SIMULACAO'
+	/** O PDF assinado que o corretor subiu (task 88), para mandar ao banco. Em qualquer etapa. */
+	| 'BAIXAR_ASSINADO'
 
 /** `TipoRetorno` da API: em conformidade ou não. */
 export type TipoRetorno = 'CONFORMIDADE' | 'INCONFORMIDADE'
@@ -69,8 +80,17 @@ export interface ProcessoProps {
 		titulo: string
 		iniciais: string
 		situacao: { rotulo: string; tom: TomSelo }
-		/** Unidade e quem cuida do cliente: o contato com ele é sempre pelo corretor. */
+		/** Unidade e quem cuida do cliente. */
 		dados: string
+		/** O nome do cliente e o do corretor, para o nome acessível de cada WhatsApp (task 92). */
+		cliente?: string
+		corretor?: string
+		/**
+		 * Com DDD, só dígitos (task 92, reunião de 08/10): o contato rápido com o cliente e com o corretor.
+		 * Sem número (ou com a API de antes), o botão não aparece.
+		 */
+		whatsappDoCliente?: string | null
+		whatsappDoCorretor?: string | null
 	}
 	acoes: AcaoDoProcesso[]
 	contagem: { documentos: number; simulacoes: number; retornos: number }
@@ -80,19 +100,33 @@ export interface ProcessoProps {
 	historico?: ReactNode
 	etapas: PassoLinhaDoTempo[]
 	retornos: { id: string; tipo: TipoRetorno; titulo: string; detalhe: string }[]
-	documentos: { id: string; nome: string; situacao: SituacaoDocumentoLista; href?: string }[]
+	/** `aoCancelar`: o pedido de documento personalizado que o correspondente pode cancelar (task 97). */
+	documentos: {
+		id: string
+		nome: string
+		situacao: SituacaoDocumentoLista
+		href?: string
+		aoCancelar?: () => void
+	}[]
+	/**
+	 * O "Pedir documento" da aba Documentos (task 89): um documento fora da lista, pedido ao corretor ou
+	 * já anexado. Sem a prop (negociação encerrada, ou a API de antes), a aba não oferece.
+	 */
+	aoPedirDocumento?: () => void
 	simulacoes: SimulacaoNaLista[]
 	/** Para onde cada ação leva; a que não é navegação (envio, avançar) chega por `aoAgir`. */
 	hrefs: { retorno: string; simulacao: string; pendencia: string }
 	aoAgir?: (acao: AcaoDireta) => void
 	/** A ação em andamento: o botão dela gira e nenhum dispara de novo até ela acabar. */
-	ocupada?: AcaoDireta | 'LIBERAR_FORMULARIO' | null
+	ocupada?: AcaoDireta | 'LIBERAR_FORMULARIO' | 'BAIXAR_ASSINADO' | null
 	/**
 	 * "Liberar formulário" (task 03): o PDF escolhido no seletor do navegador. Sem ele, o botão não
 	 * aparece. `formularioLiberado` troca o rótulo para "Trocar formulário".
 	 */
 	aoLiberarFormulario?: (arquivo: File) => void
 	formularioLiberado?: boolean
+	/** "Baixar formulário assinado" (task 88): o PDF que o corretor subiu. Sem ele, o botão não aparece. */
+	aoBaixarAssinado?: () => void
 	/**
 	 * "Adicionar etapa" no painel Etapas (task 67): uma anotação na linha do tempo da negociação. Sem
 	 * ele (negociação encerrada, API de antes da task), o painel não oferece a ação.
@@ -100,8 +134,21 @@ export interface ProcessoProps {
 	aoAdicionarEtapa?: () => void
 	/** "Registrar análise de crédito" (task 65): abre o diálogo. Só aparece quando a API oferece a ação. */
 	aoRegistrarCredito?: () => void
+	/** "Refazer simulação" (task 87): abre o diálogo do motivo. Só aparece quando a API oferece a ação. */
+	aoRefazerSimulacao?: () => void
 	/** O pós-conformidade que este processo abriu (task 69): o correspondente lê, na lateral. */
 	financeiro?: FinanceiroLido | null
+	/**
+	 * A análise de crédito com o que o correspondente anexou (task 96): o resumo, a descrição e o
+	 * download do print. Só com descrição ou print; sem eles, o resumo já está na linha da etapa.
+	 */
+	analiseDeCredito?: {
+		resumo: string
+		descricao: string | null
+		/** Sem ele, a análise não tem print. */
+		aoBaixarPrint?: () => void
+		baixandoPrint?: boolean
+	} | null
 }
 
 /** As ações que a C02 dispara direto, sem navegar nem escolher arquivo. */
@@ -134,6 +181,20 @@ export function Processo(props: ProcessoProps) {
 				dados={processo.dados}
 				selo={<Selo tom={processo.situacao.tom}>{processo.situacao.rotulo}</Selo>}
 			>
+				{processo.whatsappDoCliente ? (
+					<BotaoWhatsApp
+						telefone={processo.whatsappDoCliente}
+						rotulo="WhatsApp do cliente"
+						de={processo.cliente}
+					/>
+				) : null}
+				{processo.whatsappDoCorretor ? (
+					<BotaoWhatsApp
+						telefone={processo.whatsappDoCorretor}
+						rotulo="WhatsApp do corretor"
+						de={processo.corretor}
+					/>
+				) : null}
 				{pode(props, 'REGISTRAR_INCONFORMIDADE') ? (
 					<Botao variante="secundario" icone={TriangleAlert} aoClicar={ir(props.hrefs.pendencia)}>
 						Pedir correção ao corretor
@@ -246,6 +307,16 @@ export function Processo(props: ProcessoProps) {
 										Pedir correção ao corretor
 									</Botao>
 								) : null}
+								{pode(props, 'BAIXAR_ASSINADO') && props.aoBaixarAssinado ? (
+									<Botao
+										variante="secundario"
+										icone={Download}
+										carregando={props.ocupada === 'BAIXAR_ASSINADO'}
+										aoClicar={props.aoBaixarAssinado}
+									>
+										Baixar formulário assinado
+									</Botao>
+								) : null}
 								{pode(props, 'REGISTRAR_ENVIO') ? (
 									<Botao
 										variante="secundario"
@@ -256,13 +327,32 @@ export function Processo(props: ProcessoProps) {
 										Registrar envio externo
 									</Botao>
 								) : null}
-								{props.acoes.length === 0 ? (
+								{/* o "Refazer simulação" mora na aba Simulações, e baixar o assinado não é passo do processo:
+								    sozinhos, o painel não tem o que fazer */}
+								{props.acoes.every(acao => acao === 'REFAZER_SIMULACAO' || acao === 'BAIXAR_ASSINADO') ? (
 									<p className="dwhub-vazio">
 										Nada a fazer agora: o processo espera o corretor, o banco ou já terminou.
 									</p>
 								) : null}
 							</div>
 						</Painel>
+						{props.analiseDeCredito ? (
+							<Painel titulo="Análise de crédito" subtitulo={props.analiseDeCredito.resumo}>
+								<div className="dwhub-pendencia">
+									{props.analiseDeCredito.descricao ? <p>{props.analiseDeCredito.descricao}</p> : null}
+									{props.analiseDeCredito.aoBaixarPrint ? (
+										<Botao
+											variante="secundario"
+											icone={Download}
+											carregando={props.analiseDeCredito.baixandoPrint}
+											aoClicar={props.analiseDeCredito.aoBaixarPrint}
+										>
+											Baixar print
+										</Botao>
+									) : null}
+								</div>
+							</Painel>
+						) : null}
 						{/* Com quem troca a aba, troca aqui mesmo: o link para `?aba=RETORNOS` na mesma rota não
 						    remonta a tela sem recarregar a página, e a aba ficava onde estava (revisão da N1). */}
 						<Painel
@@ -315,13 +405,29 @@ function ConteudoDaAba(props: ProcessoProps) {
 	switch (props.abaAtiva) {
 		case 'DOCUMENTOS':
 			return (
-				<Painel titulo="Documentos" subtitulo="Os que valem de cada tipo · abra para revisar ou baixar">
+				<Painel
+					titulo="Documentos"
+					subtitulo="Os que valem de cada tipo · abra para revisar ou baixar"
+					acao={
+						props.aoPedirDocumento
+							? { rotulo: 'Pedir documento', aoClicar: props.aoPedirDocumento }
+							: undefined
+					}
+				>
 					<ListaDocumentos documentos={props.documentos} />
 				</Painel>
 			)
 		case 'SIMULACOES':
 			return (
-				<Painel titulo="Simulações" subtitulo="Histórico do processo">
+				<Painel
+					titulo="Simulações"
+					subtitulo="Histórico do processo"
+					acao={
+						pode(props, 'REFAZER_SIMULACAO') && props.aoRefazerSimulacao
+							? { rotulo: 'Refazer simulação', aoClicar: props.aoRefazerSimulacao }
+							: undefined
+					}
+				>
 					<Simulacoes simulacoes={props.simulacoes} />
 				</Painel>
 			)

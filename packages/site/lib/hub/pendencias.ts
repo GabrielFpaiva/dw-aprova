@@ -51,12 +51,6 @@ export const PENDENCIAS = {
 		falta: 'A tela de perfil e permissões do usuário (63 do mapa).',
 		task: null,
 	},
-	'historico-da-unidade': {
-		titulo: 'Histórico da unidade',
-		telas: ['A10'],
-		falta: 'O detalhe e o histórico da unidade (58 do mapa).',
-		task: null,
-	},
 	'abas-do-cliente': {
 		titulo: 'Abas do cliente',
 		telas: ['D05', 'B16'],

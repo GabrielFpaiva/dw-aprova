@@ -17,6 +17,8 @@ const ROTULO_DOCUMENTO: Record<string, string> = {
 	CARTEIRA_TRABALHO: 'Carteira de trabalho',
 	IMPOSTO_RENDA: 'Declaração de imposto de renda',
 	FGTS: 'Extrato do FGTS',
+	/** Task 89: quem tem o nome do pedido o usa; este é o rótulo de quando ele não está à mão. */
+	PERSONALIZADO: 'Documento personalizado',
 }
 
 const ROTULO_SOLICITACAO: Record<string, string> = {

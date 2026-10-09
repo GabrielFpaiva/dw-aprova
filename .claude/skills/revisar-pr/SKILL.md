@@ -78,6 +78,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   outro caminho (abrir negociação direto) tem que validar tudo o que o caminho longo valida:
   elegibilidade de crédito, jornada bloqueada, lead aberto. *#97, `AbrirNegociacaoDireta` ×
   `LiberarContinuacao`.*
+- **Volta de etapa que separa o que antes andava junto.** Quando uma ação volta o processo para uma etapa
+  sem o dado que essa etapa pressupõe, a ação seguinte da etapa passa a valer sobre o dado velho. O
+  "Refazer simulação" voltava a `SIMULACAO` sem a simulação nova (ela entra depois, pela C04), e a B08
+  oferece o aceite pela etapa: o corretor aceitava de novo os números que o banco tinha mudado. Antes, a
+  simulação nova e a volta eram uma escrita só. Ao separar, a ação seguinte confere o que falta (aqui, a
+  ordem dos eventos na trilha, e não relógios de tabelas diferentes). *#215, `RegistrarAceiteDaSimulacao`.*
 - **Porta nova que cria o estado que a trava lê como "liberado".** Uma trava que deduz o crédito de
   um sinal indireto ("sem jornada = nada a esperar") vale só enquanto só o caminho antigo cria esse
   estado. O "Novo lead" da B01 cria cliente do Hub sem jornada e sem consulta: o
@@ -142,9 +148,14 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   verdade, não com o `ctx` montado à mão. *Telas do Dono, estoque do app (item 42).*
 - **Log de erro com dado pessoal.** Logar `error.stack` não é neutro: o `DrizzleQueryError` põe na
   mensagem `params: ...`, os valores da query (CPF, e-mail, nome de quem se grava), e o erro do `pg`
-  ecoa o valor recusado entre aspas. Todo log de erro passa por `erroParaOLog` (`Router.ts`), que
+  ecoa o valor recusado entre aspas. Todo log de erro passa por `erroParaOLog` (`shared/log/`), que
   tira os dois e mascara CPF e e-mail. E o `stack` do `ZodError` do Zod 4 é só "ZodError": quem quer
   saber o campo lê `issues`. *Erros, vazio e sessão, log de 5xx no `Router`.*
+  Vale fora do `Router` também: `console.error('...', { erro })` imprime o objeto inteiro, com a
+  `cause`, e a causa do erro do Resend cita o destinatário. O `onError` do App, o despacho das
+  notificações, as rotinas e o convite logavam o erro cru; e o resumo diário logava o e-mail de quem
+  recebe no lugar do id. Procure `console.error` com `erro` sem `erroParaOLog` e campo com e-mail no
+  objeto do log. *Task 49.*
 - **Checar alcance antes da trava e usar o valor depois.** O que foi lido antes de esperar a trava pode
   ter mudado — reler depois de travar. O `IniciarNegociacao` conferia o interesse do corretor antigo sem
   trava, esperava o cliente travado pelo aceite do envio, e abria a negociação em nome de quem já não era
@@ -190,7 +201,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   review da #192, `financiamentoEPendencia` da B08.*
 - **Limite técnico no lugar do limite vigente.** Valor configurável pelo Dono (G05,
   `RegrasOperacionais`) vale sobre o teto fixo do código. A API aceitava, o storage recusava
-  depois. *#105, tamanho da imagem × limite do bucket.*
+  depois. *#105, tamanho da imagem × limite do bucket.* O mesmo vale para o **tipo**: a lista de tipos
+  que a API e o `accept` da tela aceitam tem de caber no `allowed_mime_types` do bucket de destino
+  (`supabase/config.toml` e a migration que o define em produção). O WebP passava na API e no diálogo, e
+  o bucket `documentos` recusava o PUT. *Review da #220, print da análise de crédito.*
 - **Limite do banco só na tela.** Coluna `integer` (32 bits), `varchar(n)`: se a tela recusa acima
   do limite, o schema zod da API recusa também, ou a chamada direta (ou a outra tela que manda o
   mesmo campo) vira um 500 do Postgres. *Varredura do corretor, renda em `DeclararRenda` e
@@ -326,6 +340,24 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 
 ### 3. Estado assíncrono na tela
 
+- **Releitura que falha dentro do catch deixa o diálogo bloqueado.** A recusa terminal do DELETE
+  (403/404/409) relê a tela dentro do `catch`; se esse GET falha, ele lança por fora e pula o fechamento,
+  mantendo `enviando: true`, com Voltar e Esc bloqueados. Trate a falha da releitura também, feche o
+  diálogo depois da tentativa e preserve o motivo da recusa no aviso, sem dizer que atualizou se o GET
+  falhou. Prove os três códigos com a releitura recusada. *#226, `ProcessoConectada` e
+  `DocumentosConectada` (`encerrarCancelamentoRecusado`).*
+- **Callback real que esconde a falha da releitura.** `useLeitura.recarregar` usa `relerSemRepetir`,
+  que resolve mesmo se o GET falhar; `mutate()` do SWR sem dado também devolve o cache anterior no erro.
+  Um `catch` testado só com uma promessa rejeitada não prova o caminho da tela. Quando o aviso depende
+  da atualização, use o GET como dado de `mutate` com `throwOnError` e retorne um resultado explícito,
+  como `recarregarComResultado`; uma releitura global resolvida não comprova este caminho. Teste com
+  o SWR real e dado antigo no cache, conferindo o aviso no erro e o cache atualizado no sucesso.
+  *Novo feedback da #226, `relerComResultado` × cancelamento recusado.*
+- **DELETE confirmado seguido de GET que falha.** O resultado da escrita já vale, mas o cache ainda
+  mostra a linha e oferece a mesma ação. Retire o pedido do cache só depois do DELETE confirmado,
+  espere a tentativa de releitura e avise quando ela falhar; não mande repetir a escrita que já deu
+  certo. Confira o caminho de sucesso além do `catch`, com SWR real, outro pedido preservado no cache
+  e DELETE recusado sem remoção local. *Segundo review da #226, `cancelarPedidoEAtualizar`.*
 - **Resposta velha sobrescreve a nova.** Toda edição do campo invalida a busca em voo (ref/id da
   requisição), inclusive quando o valor fica incompleto; e redigitar o mesmo valor busca de novo.
   *#105, CEP no ViaCEP.*
@@ -452,6 +484,14 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   a falha como "sem painel" (a rota que a API de antes do deploy não tem) fica no erro de vez: o
   `useLeitura` não repete no erro e a leitura viva só relê com dado na tela. Faça a falha virar o
   vazio (`vazioNaFalha`), e a releitura segue até a rota responder. *#187, triagens da C01.*
+  O mesmo vale para a leitura que não tem tela de erro nenhuma: o sino da navbar que falhava na primeira
+  leitura virava um sino apagado, sem "Tentar de novo", e ficava assim até um F5 — o lead de 5 minutos
+  passava sem aviso. Ela relê sem dado (`releSemDado`). *#227, `SinoConectado`.*
+- **Recorte anterior no lugar do erro do recorte novo.** Com o `keepPreviousData` do SWR, o dado da aba
+  ou do limite anterior chega como se fosse do caminho novo, e o `estadoDoCache` esconde o erro quando há
+  dado: o "Ver mais" que falhava deixava os 50 de antes como se fossem os 100, sem o botão para tentar
+  de novo. O `manterAoTrocar` guarda o anterior à parte (`anterior`), e o erro do recorte novo vale.
+  *#227, G02.*
 
 ### 4. Instrução que o usuário não consegue seguir
 
@@ -530,6 +570,13 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   API escreve (e-mail de notificação) escapa dele, e foi assim que `/dwhub/notificacoes` saiu 404.
   Cruze com `app/dwhub` **e** com o `ExigePapel` da página, pelo papel de quem recebe: rota certa
   para o papel errado cai em `/dwhub/sem-permissao`. *Textos P0, `caminhoNoHub` (`email.test.ts`).*
+  E a rota certa para o papel só serve se o aviso aponta para ela: a regra que não devolve `alvo` fica
+  com a entidade do evento, e o `processo_caixa` (a C02, do correspondente) mandava o corretor a
+  `/dwhub`. Aviso a quem não abre a entidade do evento leva `alvo`. *Task 43, `retornoDaCaixa`.*
+- **Destino depois do login.** Rota nova de entrada (login, 2FA, sessão que caiu) leva o `?destino=` e
+  volta a ele por `destinoDepoisDoLogin` (`lib/auth/destino.ts`), que só aceita caminho do Hub do
+  próprio site: o destino vem da URL, e um link com `?destino=//outro.site` seria redirecionamento
+  aberto. O "Sair" do menu não leva destino. *Task 43.*
 - **Pasta em `public/` com o nome de uma rota.** A Vercel serve o diretório estático no lugar da
   página, e o redirect de diretório manda a pessoa para o `*.vercel.app`: as fotos em
   `public/colaboradores/` tiravam `/colaboradores` do domínio da DW. `lib/site.test.ts` cruza
@@ -597,9 +644,16 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   o `EstadoDaTela` (carregando e erro). Quem muda a área ativa ou a ação da tela pronta muda essa
   também, ou o menu pisca na área errada enquanto lê e fica errado se a leitura falha. *#172,
   `DisponibilidadeConectada`.*
+- **Tela fora do menu com área ativa.** `ativa` põe `aria-current="page"` no item: a tela que não é
+  dele (a central de notificações) não destaca nenhum (`NavbarProps.ativa`). A Auditoria destaca a
+  Visão geral só porque o pen a desenha assim. *#227, G02.*
 
 ### 7. Auditoria e documento
 
+- **Entidade nova fora da categoria da auditoria.** Gravar uma ação de documento com entidade
+  `documento_personalizado` não a põe no filtro DOCUMENTOS da A12: a categoria precisa incluir essa
+  entidade em `CATEGORIAS_DA_TRILHA`. Teste a query filtrada de verdade, a lista e o total, com pedido,
+  cancelamento e documento comum, excluindo os eventos de outros assuntos. *#226.*
 - **Caminho que contorna o download auditado.** O leitor nativo de PDF do navegador tem botão de
   baixar/imprimir que usa o arquivo original: sai sem carimbo e sem evento `DOWNLOAD`. `#toolbar=0`
   só esconde no Chrome/Edge. Prévia carimbada ou pdf.js fecha de vez (decisão pendente). *#102.*
@@ -643,6 +697,17 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 
 O pen desenha o Hub a 1440 px; o que muda abaixo disso mora no bloco "Celular e telas estreitas" do
 fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook estático, 390 e 768 px).
+
+- **Coluna fixa nova que corta ações entre o celular e o desktop largo.** Some larguras, gaps,
+  padding e espaço para a coluna flexível; teste também 901, 1024 e 1085 px. Um painel com
+  `overflow: hidden` não dá rolagem à pessoa, mesmo que o Playwright consiga rolar esse painel
+  automaticamente para clicar. Verifique o recorte antes do clique, ofereça rolagem acessível por
+  teclado onde faltar espaço e preserve os cartões abaixo de 900 px. *#235, `Equipe`.*
+- **Apontamento baseado no contrato anterior à main.** Depois de integrar a base, confira a regra
+  atual e os testes antes de aplicar uma restrição antiga. A task 92 tornou o WhatsApp contato de
+  todo perfil, inclusive corretor promovido; CRECI e CPF continuam dados do corretor. Restringir o
+  WhatsApp a `CORRETOR` quebraria o contrato novo. Prove a troca real de papel e documente no thread
+  por que o apontamento ficou superado. *#235, `EquipeComCarga` × `ListarEquipe`.*
 
 - **Gaveta ou menu que some com o foco dentro.** Fechar pelo Esc esconde o controle que tinha o
   foco, e o foco cai no `body`: o próximo Tab continua do meio da página. Devolva o foco ao botão

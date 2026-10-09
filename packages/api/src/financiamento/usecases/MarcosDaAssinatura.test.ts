@@ -14,6 +14,8 @@ import { MockDocumentoStorage } from '@shared/storage'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import { PDF_MINIMO, subirPdf, valores } from '@test/support/financiamento'
+import { ZodError } from 'zod'
+import { chaveDoFormulario } from '../entities'
 import { EtapaProcesso } from '../enums'
 import {
 	MockProcessoCaixaRepository,
@@ -22,10 +24,13 @@ import {
 } from '../repositories'
 import {
 	AbrirProcessoCaixa,
+	BaixarAssinado,
 	BaixarFormulario,
+	IniciarAssinado,
 	IniciarFormulario,
 	LiberarFormulario,
 	ObterProcesso,
+	RefazerSimulacao,
 	RegistrarAceiteDaSimulacao,
 	RegistrarAnaliseDeCredito,
 	RegistrarAssinadoRecebido,
@@ -39,6 +44,8 @@ const correspondente = { usuario: { id: id(), email: 'c@dw.com', papel: Papel.CO
 const corretor = { usuario: { id: id(), email: 'r@dw.com', papel: Papel.CORRETOR } }
 const outroCorretor = { usuario: { id: id(), email: 'o@dw.com', papel: Papel.CORRETOR } }
 const CPF_VALIDO = '52998224725'
+/** Outro PDF, diferente do formulário em branco: o download prova que veio o assinado. */
+const PDF_ASSINADO = new TextEncoder().encode('%PDF-1.4\n% assinado pelo cliente\n%%EOF')
 
 describe('financiamento · a etapa de assinatura (task 03)', () => {
 	let ns: MockNegociacaoRepository,
@@ -91,10 +98,12 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 			ns,
 			new AvancarEtapa(ns, new MockUnidadeRepository()),
 		).execute({ negociacaoId: n.id.value }, correspondente)
-		await new RegistrarAnaliseDeCredito(ps, ns, new MockFollowUpRepository()).execute(
-			{ id: processoId, resultado: 'APROVADO_30' },
-			correspondente,
-		)
+		await new RegistrarAnaliseDeCredito(
+			ps,
+			ns,
+			new MockFollowUpRepository(),
+			new MockDocumentoStorage(),
+		).execute({ id: processoId, resultado: 'APROVADO_30' }, correspondente)
 		await new RegistrarSimulacao(ps, ns, ss, storage).execute(
 			{ id: processoId, ...valores, pdf: subirPdf(storage, processoId) },
 			correspondente,
@@ -116,7 +125,17 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 	const entrevista = (processoId: string, quem = corretor) =>
 		new RegistrarEntrevistaDaRendaInformal(ps, ns, cs).execute({ id: processoId }, quem)
 	const assinado = (processoId: string, quem = correspondente) =>
-		new RegistrarAssinadoRecebido(ps, ns).execute({ id: processoId }, quem)
+		new RegistrarAssinadoRecebido(ps, ns, storage).execute({ id: processoId }, quem)
+	/** O corretor (task 88): a URL, o navegador sobe o PDF assinado, e o registro com a chave. */
+	const assinadoComPdf = async (processoId: string, quem = corretor, sobe = true) => {
+		const { chave } = await new IniciarAssinado(ps, ns, storage).execute(
+			{ id: processoId, contentType: 'application/pdf', tamanhoBytes: PDF_ASSINADO.byteLength },
+			quem,
+		)
+		if (sobe) storage.enviados.set(chave, { bytes: PDF_ASSINADO, contentType: 'application/pdf' })
+		await new RegistrarAssinadoRecebido(ps, ns, storage).execute({ id: processoId, chave }, quem)
+		return chave
+	}
 	const enviar = (processoId: string) =>
 		new RegistrarEnvioACaixa(ps, ns, cs, ds).execute(
 			{ id: processoId, protocolo: `P-${id()}`, enviadoEm: new Date() },
@@ -229,12 +248,130 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 			expect((await erroDe(assinado(processoId))).message).toContain('FORMULARIO_NAO_LIBERADO')
 		})
 
-		it('o correspondente registra, e o corretor não', async () => {
+		it('o correspondente registra sem arquivo, como na task 03', async () => {
 			const processoId = await aguardandoAssinatura()
 			await liberar(processoId)
-			expect((await erroDe(assinado(processoId, corretor))).message).toContain('NAO_AUTORIZADO')
 			await assinado(processoId)
-			expect((await ps.findById(processoId))?.marcos.assinadoRecebido?.por).toBe(correspondente.usuario.id)
+			const marco = (await ps.findById(processoId))?.marcos.assinadoRecebido
+			expect(marco?.por).toBe(correspondente.usuario.id)
+			expect(marco?.chave ?? null).toBeNull()
+		})
+
+		/** Task 88 (reunião de 08/10): o corretor registra o mesmo marco, subindo o PDF assinado. */
+		describe('pelo corretor, com o PDF assinado (task 88)', () => {
+			it('o corretor sobe e registra; o correspondente baixa o mesmo arquivo', async () => {
+				const processoId = await aguardandoAssinatura()
+				await liberar(processoId)
+				const chave = await assinadoComPdf(processoId)
+				const marco = (await ps.findById(processoId))?.marcos.assinadoRecebido
+				expect(marco).toMatchObject({ por: corretor.usuario.id, chave })
+
+				const baixado = await new BaixarAssinado(ps, ns, storage).execute({ id: processoId }, correspondente)
+				expect(baixado.bytes).toEqual(PDF_ASSINADO)
+				expect(baixado.contentType).toBe('application/pdf')
+				const [registro] = await eventosDe('registrar_assinado_recebido')
+				expect(registro).toMatchObject({
+					autorId: corretor.usuario.id,
+					dados: { etapa: 'AGUARDANDO_ASSINATURA', comArquivo: true },
+				})
+				expect(JSON.stringify(registro)).not.toContain(chave)
+				const [download] = await eventosDe('baixar_assinado')
+				expect(download).toMatchObject({
+					entidade: 'formulario',
+					autorId: correspondente.usuario.id,
+					dados: {},
+				})
+			})
+
+			it('o corretor sem o PDF é recusado: o arquivo é o que ele traz', async () => {
+				const processoId = await aguardandoAssinatura()
+				await liberar(processoId)
+				expect((await erroDe(assinado(processoId, corretor))).message).toContain('ASSINADO_SEM_ARQUIVO')
+				expect((await ps.findById(processoId))?.marcos.assinadoRecebido).toBeNull()
+			})
+
+			it('o PDF que nunca chegou ao storage não fecha o marco', async () => {
+				const processoId = await aguardandoAssinatura()
+				await liberar(processoId)
+				expect((await erroDe(assinadoComPdf(processoId, corretor, false))).message).toContain(
+					'FORMULARIO_NAO_ENVIADO',
+				)
+				expect((await ps.findById(processoId))?.marcos.assinadoRecebido).toBeNull()
+			})
+
+			it('o formulário em branco não vale como assinado', async () => {
+				const processoId = await aguardandoAssinatura()
+				await liberar(processoId)
+				const emBranco = (await ps.findById(processoId))!.marcos.formulario!.chave
+				const erro = await erroDe(
+					new RegistrarAssinadoRecebido(ps, ns, storage).execute(
+						{ id: processoId, chave: emBranco },
+						corretor,
+					),
+				)
+				expect(erro.message).toContain('FORMULARIO_INVALIDO')
+			})
+
+			it('quem registra primeiro fecha o marco: depois do correspondente, nem a URL sai', async () => {
+				const processoId = await aguardandoAssinatura()
+				await liberar(processoId)
+				await assinado(processoId)
+				expect((await erroDe(assinadoComPdf(processoId))).message).toContain('MARCO_JA_REGISTRADO')
+			})
+
+			it('antes do formulário liberado, nem a URL sai', async () => {
+				const processoId = await aguardandoAssinatura()
+				expect((await erroDe(assinadoComPdf(processoId))).message).toContain('FORMULARIO_NAO_LIBERADO')
+			})
+
+			/** Review da #219 (Codex): o correspondente só registra; o arquivo é do corretor. */
+			it('o correspondente não anexa: com chave, é recusado e o marco não fecha', async () => {
+				const processoId = await aguardandoAssinatura()
+				await liberar(processoId)
+				const chave = chaveDoFormulario(processoId, id())
+				storage.enviados.set(chave, { bytes: PDF_ASSINADO, contentType: 'application/pdf' })
+				const erro = await erroDe(
+					new RegistrarAssinadoRecebido(ps, ns, storage).execute({ id: processoId, chave }, correspondente),
+				)
+				expect(erro.message).toContain('NAO_AUTORIZADO')
+				expect((await ps.findById(processoId))?.marcos.assinadoRecebido).toBeNull()
+				expect(await eventosDe('registrar_assinado_recebido')).toHaveLength(0)
+			})
+
+			/**
+			 * Review da #219 (Codex): o tamanho declarado no passo 1 é só do navegador. O que subiu de verdade
+			 * passa pelo limite da G05 no registro, e não só pelo teto global de 50 MB.
+			 */
+			it('o PDF que subiu acima do limite da G05 não fecha o marco, mesmo declarado pequeno', async () => {
+				const processoId = await aguardandoAssinatura()
+				await liberar(processoId)
+				const { chave } = await new IniciarAssinado(ps, ns, storage).execute(
+					{ id: processoId, contentType: 'application/pdf', tamanhoBytes: 1024 },
+					corretor,
+				)
+				storage.enviados.set(chave, {
+					bytes: new Uint8Array(11 * 1024 * 1024),
+					contentType: 'application/pdf',
+				})
+				const erro = await erroDe(
+					new RegistrarAssinadoRecebido(ps, ns, storage).execute({ id: processoId, chave }, corretor),
+				)
+				expect(erro.message).toContain('ARQUIVO_ACIMA_DO_LIMITE')
+				expect((await ps.findById(processoId))?.marcos.assinadoRecebido).toBeNull()
+			})
+
+			it('o outro corretor não alcança; sem PDF assinado, o download não confirma nada', async () => {
+				const processoId = await aguardandoAssinatura()
+				await liberar(processoId)
+				expect((await erroDe(assinadoComPdf(processoId, outroCorretor))).message).toContain(
+					'PROCESSO_NAO_ENCONTRADO',
+				)
+				await assinado(processoId)
+				const semArquivo = await erroDe(
+					new BaixarAssinado(ps, ns, storage).execute({ id: processoId }, corretor),
+				)
+				expect(semArquivo.message).toContain('ASSINADO_INEXISTENTE')
+			})
 		})
 	})
 
@@ -255,6 +392,100 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 			const erro = await erroDe(enviar(processoId))
 			expect(erro.message).toContain('SEGUNDA_LEVA_INCOMPLETA')
 			expect((await ps.findById(processoId))?.etapa).toBe(EtapaProcesso.AGUARDANDO_ASSINATURA)
+		})
+	})
+
+	/**
+	 * Task 87 (reunião de 08/10): depois do aceite, o "Cadastrar nova simulação" sai, e a volta à simulação
+	 * (decisão 1 de 29/09) é o "Refazer simulação", com motivo, do correspondente.
+	 */
+	describe('o "Refazer simulação" (task 87)', () => {
+		const MOTIVO = 'O banco mudou a taxa depois do aceite.'
+		const refazer = (processoId: string, quem = correspondente, motivo = MOTIVO) =>
+			new RefazerSimulacao(ps, ns).execute({ id: processoId, motivo }, quem)
+		const simular = (processoId: string, quem = correspondente) =>
+			new RegistrarSimulacao(ps, ns, ss, storage).execute(
+				{ id: processoId, ...valores, pdf: subirPdf(storage, processoId) },
+				quem,
+			)
+
+		it('volta o processo à simulação, zera os marcos e guarda o motivo no evento', async () => {
+			const processoId = await aguardandoAssinatura()
+			await liberar(processoId)
+			expect(await refazer(processoId)).toEqual({ etapa: EtapaProcesso.SIMULACAO })
+			const p = await ps.findById(processoId)
+			expect(p?.etapa).toBe(EtapaProcesso.SIMULACAO)
+			expect(p?.marcos).toEqual({ aceite: null, formulario: null, entrevista: null, assinadoRecebido: null })
+			const [evento] = await eventosDe('refazer_simulacao')
+			expect(evento).toMatchObject({
+				entidade: 'processo_caixa',
+				entidadeId: processoId,
+				autorId: correspondente.usuario.id,
+				dados: { etapa: 'SIMULACAO', motivo: MOTIVO },
+			})
+		})
+
+		it('depois dele a simulação nova entra, e o corretor registra outro aceite', async () => {
+			const processoId = await aguardandoAssinatura()
+			await refazer(processoId)
+			await simular(processoId)
+			await new RegistrarAceiteDaSimulacao(ps, ns).execute({ id: processoId }, corretor)
+			expect((await ps.findById(processoId))?.etapa).toBe(EtapaProcesso.AGUARDANDO_ASSINATURA)
+		})
+
+		/**
+		 * Review da #215: o "Refazer" volta à simulação sem a simulação nova, que entra depois pela C04. No
+		 * meio, a etapa é `SIMULACAO` com só a antiga, e a B08 oferece "Cliente aceitou a simulação" por
+		 * etapa: o aceite saía sobre os números que o banco acabou de mudar.
+		 */
+		it('depois dele, o aceite espera a simulação nova', async () => {
+			const processoId = await aguardandoAssinatura()
+			await refazer(processoId)
+			const aceite = () => new RegistrarAceiteDaSimulacao(ps, ns).execute({ id: processoId }, corretor)
+
+			expect((await erroDe(aceite())).message).toContain('SIMULACAO_NAO_REFEITA')
+			expect((await ps.findById(processoId))?.etapa).toBe(EtapaProcesso.SIMULACAO)
+
+			await simular(processoId)
+			expect(await aceite()).toEqual({ etapa: EtapaProcesso.AGUARDANDO_ASSINATURA })
+		})
+
+		it('refeita duas vezes, a segunda também espera a simulação nova', async () => {
+			const processoId = await aguardandoAssinatura()
+			await refazer(processoId)
+			await simular(processoId)
+			await new RegistrarAceiteDaSimulacao(ps, ns).execute({ id: processoId }, corretor)
+			await refazer(processoId)
+
+			const recusa = await erroDe(
+				new RegistrarAceiteDaSimulacao(ps, ns).execute({ id: processoId }, corretor),
+			)
+			expect(recusa.message).toContain('SIMULACAO_NAO_REFEITA')
+		})
+
+		it('sem ele, a simulação nova depois do aceite é recusada, e o aceite fica', async () => {
+			const processoId = await aguardandoAssinatura()
+			expect((await erroDe(simular(processoId))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
+			const p = await ps.findById(processoId)
+			expect(p?.etapa).toBe(EtapaProcesso.AGUARDANDO_ASSINATURA)
+			expect(p?.marcos.aceite).not.toBeNull()
+		})
+
+		it('o corretor não refaz; o motivo em branco ou acima de 500 caracteres é recusado', async () => {
+			const processoId = await aguardandoAssinatura()
+			expect((await erroDe(refazer(processoId, corretor))).message).toContain('NAO_AUTORIZADO')
+			expect(await erroDe(refazer(processoId, correspondente, '   '))).toBeInstanceOf(ZodError)
+			expect(await erroDe(refazer(processoId, correspondente, 'x'.repeat(501)))).toBeInstanceOf(ZodError)
+			expect((await ps.findById(processoId))?.etapa).toBe(EtapaProcesso.AGUARDANDO_ASSINATURA)
+			expect(await eventosDe('refazer_simulacao')).toHaveLength(0)
+		})
+
+		it('depois do envio ao banco não há volta', async () => {
+			const processoId = await aguardandoAssinatura()
+			await liberar(processoId)
+			await assinado(processoId)
+			await enviar(processoId)
+			expect((await erroDe(refazer(processoId))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
 		})
 	})
 

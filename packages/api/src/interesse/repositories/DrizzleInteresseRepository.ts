@@ -1,4 +1,5 @@
 import type { EscopoDeClientes } from '@cliente/objects'
+import type { PreferenciaAndar } from '@estoque/enums'
 import { Interesse } from '@interesse/entities'
 import { ESTADOS_TERMINAIS, type EstadoInteresse } from '@interesse/enums'
 import { db } from '@shared/db/drizzle'
@@ -15,6 +16,8 @@ const toEntity = (row: Row): Interesse =>
 	Interesse.restore({
 		id: row.id,
 		clienteId: row.clienteId,
+		empreendimentoId: row.empreendimentoId,
+		preferenciaAndar: row.preferenciaAndar as PreferenciaAndar | null,
 		unidadeId: row.unidadeId,
 		corretorId: row.corretorId,
 		estado: row.estado as EstadoInteresse,
@@ -100,6 +103,8 @@ export class DrizzleInteresseRepository extends InteresseRepository {
 		const conn = tx ?? db
 		const valores = {
 			estado: entity.estado,
+			// muda pelo `preferir` (o `AbrirNegociacaoDireta` com outro andar): sem ela no update, a troca se perdia
+			preferenciaAndar: entity.preferenciaAndar,
 			observacao: entity.observacao,
 			encerradoEm: entity.encerradoEm,
 			updatedAt: new Date(),
@@ -110,7 +115,9 @@ export class DrizzleInteresseRepository extends InteresseRepository {
 			.values({
 				id: entity.id.value,
 				clienteId: entity.clienteId.value,
-				unidadeId: entity.unidadeId.value,
+				/** Nulo só no de antes, com unidade: o gatilho da 0064 (task 93) o deriva dela. */
+				empreendimentoId: entity.empreendimentoId?.value as string,
+				unidadeId: entity.unidadeId?.value ?? null,
 				corretorId: entity.corretorId?.value ?? null,
 				...valores,
 			})

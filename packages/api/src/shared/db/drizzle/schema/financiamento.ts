@@ -86,6 +86,14 @@ export const processoCaixa = pgTable(
 		creditoEm: timestamp('credito_em', { withTimezone: true }),
 		creditoPor: uuid('credito_por').references(() => usuario.id),
 		/**
+		 * O que o correspondente anexa à análise (task 96, reunião de 08/10), em qualquer resultado e
+		 * opcional: a descrição, aparada, até 1000 caracteres (`DESCRICAO_DA_ANALISE`), e o print, com a
+		 * chave no bucket de documentos e o tipo. Só existem com a análise registrada.
+		 */
+		creditoDescricao: text('credito_descricao'),
+		creditoPrintChave: text('credito_print_chave'),
+		creditoPrintTipo: text('credito_print_tipo'),
+		/**
 		 * Os quatro marcos da etapa de assinatura (task 03), cada um com quando e quem. Nulos até o
 		 * registro, e no processo de antes da task. 1: o corretor registrou o aceite do cliente.
 		 */
@@ -98,9 +106,14 @@ export const processoCaixa = pgTable(
 		/** 3: a entrevista da renda informal, que o corretor marca. */
 		entrevistaEm: timestamp('entrevista_em', { withTimezone: true }),
 		entrevistaPor: uuid('entrevista_por').references(() => usuario.id),
-		/** 4: o formulário assinado chegou em mãos. Só registro: sem anexo. Destrava o envio à Caixa. */
+		/** 4: o formulário assinado chegou em mãos. Destrava o envio à Caixa. */
 		assinadoEm: timestamp('assinado_em', { withTimezone: true }),
 		assinadoPor: uuid('assinado_por').references(() => usuario.id),
+		/**
+		 * O PDF assinado, quando quem registrou o marco 4 o subiu (o corretor, task 88). Nulo quando o
+		 * correspondente só registrou, como na task 03.
+		 */
+		assinadoChave: text('assinado_chave'),
 	},
 	t => [
 		uniqueIndex('processo_caixa_negociacao_vivo_unico')
@@ -134,10 +147,27 @@ export const processoCaixa = pgTable(
 			'processo_caixa_marcos_etapa_check',
 			sql`(${t.aceiteEm} is null and ${t.formularioEm} is null and ${t.entrevistaEm} is null and ${t.assinadoEm} is null or ${t.etapa} in ('AGUARDANDO_ASSINATURA', 'DOCUMENTACAO_ENVIADA', 'EM_ANALISE', 'INCONFORME', 'CONFORME', 'CANCELADO')) and (${t.assinadoEm} is null or ${t.formularioEm} is not null)`,
 		),
+		/**
+		 * Os anexos da análise (task 96): só com a análise registrada, a chave e o tipo juntos, a descrição
+		 * aparada e no tamanho, e o print deste processo. O formato inteiro da chave é do domínio.
+		 */
+		check(
+			'processo_caixa_credito_anexos_check',
+			sql`(${t.creditoPrintChave} is null) = (${t.creditoPrintTipo} is null) and (${t.creditoResultado} is not null or (${t.creditoDescricao} is null and ${t.creditoPrintChave} is null)) and (${t.creditoDescricao} is null or (${t.creditoDescricao} = trim(${t.creditoDescricao}) and char_length(${t.creditoDescricao}) between 1 and 1000))`,
+		),
+		check(
+			'processo_caixa_print_do_processo',
+			sql`${t.creditoPrintChave} is null or ${t.creditoPrintChave} like 'analise/' || ${t.id}::text || '/%'`,
+		),
 		/** O arquivo é deste processo: o do cliente A nunca vira o formulário do B. O formato inteiro é do domínio. */
 		check(
 			'processo_caixa_formulario_do_processo',
 			sql`${t.formularioChave} is null or ${t.formularioChave} like 'formulario/' || ${t.id}::text || '/%'`,
+		),
+		/** O PDF assinado (task 88): só com o marco 4, deste processo, e não o formulário em branco. */
+		check(
+			'processo_caixa_assinado_do_processo',
+			sql`${t.assinadoChave} is null or (${t.assinadoEm} is not null and ${t.assinadoChave} like 'formulario/' || ${t.id}::text || '/%' and ${t.assinadoChave} is distinct from ${t.formularioChave})`,
 		),
 	],
 ).enableRLS()

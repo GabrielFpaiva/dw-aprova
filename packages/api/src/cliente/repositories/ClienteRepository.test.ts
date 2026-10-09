@@ -97,6 +97,20 @@ describe('ClienteRepository', () => {
 		expect((await repository.findById(cliente.id.value))?.estadoCivil).toBe(EstadoCivil.UNIAO_ESTAVEL)
 	})
 
+	it('grava e lê o primeiro imóvel, na criação e na troca, e nulo para quem não respondeu (task 84)', async () => {
+		const cliente = Cliente.create({ cpf: CPF_A })
+		await repository.save(Cliente.create({ cpf: CPF_B }))
+		expect((await repository.findByCpf(CPF_B))?.primeiroImovel).toBeNull()
+
+		cliente.declararPrimeiroImovel(true)
+		await repository.insertOrFind(cliente)
+		expect((await repository.findById(cliente.id.value))?.primeiroImovel).toBe(true)
+
+		cliente.declararPrimeiroImovel(false)
+		await repository.save(cliente)
+		expect((await repository.findById(cliente.id.value))?.primeiroImovel).toBe(false)
+	})
+
 	it('acha pelo CPF, que é como o app identifica a pessoa', async () => {
 		await repository.save(Cliente.create({ cpf: CPF_A }))
 

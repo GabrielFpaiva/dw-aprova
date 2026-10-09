@@ -22,6 +22,7 @@ export type CodigoErroAceitarConvite =
 	| 'EMAIL_JA_CADASTRADO'
 	| 'FALHA_NA_CONTA_DE_ACESSO'
 	| 'DADOS_DO_CORRETOR_OBRIGATORIOS'
+	| 'WHATSAPP_OBRIGATORIO'
 	| 'ENTRADA_INVALIDA'
 	| 'ERRO_INESPERADO'
 	| 'ERRO_DE_REDE'
@@ -37,6 +38,7 @@ const CODIGOS_CONHECIDOS: ReadonlySet<string> = new Set([
 	'EMAIL_JA_CADASTRADO',
 	'FALHA_NA_CONTA_DE_ACESSO',
 	'DADOS_DO_CORRETOR_OBRIGATORIOS',
+	'WHATSAPP_OBRIGATORIO',
 	'ENTRADA_INVALIDA',
 	'ERRO_INESPERADO',
 ])
@@ -55,8 +57,11 @@ function comoCodigoConhecido(valor: unknown): CodigoErroAceitarConvite {
 export async function aceitarConvite(
 	token: string,
 	senha: string,
-	/** CRECI, WhatsApp e CPF, sem máscara: só o corretor os informa (alterações de 06/10). */
-	dadosDoCorretor?: DadosDoCorretorDigitados,
+	/**
+	 * Sem máscara: o WhatsApp de todo papel (task 92), e o CRECI e o CPF do corretor (alterações de 06/10).
+	 * `dadosDoAceite` decide o que vai.
+	 */
+	dadosDoCorretor?: DadosDoCorretorDigitados | { whatsapp: string },
 ): Promise<ResultadoAceitarConvite> {
 	const urlBase = process.env.NEXT_PUBLIC_API_URL
 	if (!urlBase) {

@@ -5,7 +5,12 @@ import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db, pool } from '@shared/db/drizzle'
-import { negociacao as negociacaoTabela } from '@shared/db/drizzle/schema'
+import {
+	cliente,
+	documentoPersonalizado,
+	negociacao as negociacaoTabela,
+	usuario,
+} from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
@@ -27,7 +32,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import type { InjectionToken } from 'tsyringe-neo'
 import { ProcessoDoCorrespondente } from './ProcessoDoCorrespondente'
 
@@ -152,6 +157,8 @@ describe('hub · C02 processo do correspondente', () => {
 				naEtapaDesdeEm: diasAtras(10, AGORA),
 				unidade: expect.stringMatching(/^Reserva do Vale · T2 · /),
 				corretor: 'Corretor de Teste',
+				clienteWhatsapp: null,
+				corretorWhatsapp: null,
 			})
 			expect(tela.contagem).toEqual({ documentos: 2, simulacoes: 2, retornos: 2 })
 			// Processo de antes da task 65: passou dos documentos à simulação sem análise de crédito, e a
@@ -179,6 +186,7 @@ describe('hub · C02 processo do correspondente', () => {
 					formularioPor: null,
 					entrevistaEm: null,
 					assinadoEm: null,
+					assinadoComArquivo: false,
 					pedeEntrevista: false,
 				},
 			})
@@ -198,17 +206,18 @@ describe('hub · C02 processo do correspondente', () => {
 			])
 			// O mais recente de cada tipo, na ordem do enum; o que ainda está subindo não entra.
 			expect(tela.documentos).toEqual([
-				{ id: rg.id, tipo: 'RG_CPF', situacao: 'APROVADO', enviadoEm: diasAtras(12, AGORA) },
+				{ id: rg.id, tipo: 'RG_CPF', situacao: 'APROVADO', enviadoEm: diasAtras(12, AGORA), nome: null },
 				{
 					id: reenviado.id,
 					tipo: 'CERTIDAO_ESTADO_CIVIL',
 					situacao: 'AGUARDANDO_REVISAO',
 					enviadoEm: diasAtras(2, AGORA),
+					nome: null,
 				},
 			])
 			expect(tela.documentos.map(d => d.id)).not.toContain(devolvido.id)
-			// Nenhum contato do cliente sai daqui.
-			expect(JSON.stringify(tela)).not.toMatch(/telefone|email|whatsapp/i)
+			// Do contato, só o WhatsApp (task 92, reunião de 08/10): nem e-mail nem outro telefone.
+			expect(JSON.stringify(tela)).not.toMatch(/telefone|email/i)
 		},
 		LENTO,
 	)
@@ -220,16 +229,20 @@ describe('hub · C02 processo do correspondente', () => {
 				(await ler((await processo(etapa, extra)).p.id)).acoes
 
 			// Nos documentos recebidos, a análise de crédito; aprovada, a simulação (task 65).
-			expect(await acoes('DOCUMENTOS_RECEBIDOS')).toEqual(['REGISTRAR_ANALISE_DE_CREDITO'])
+			expect(await acoes('DOCUMENTOS_RECEBIDOS')).toEqual([
+				'REGISTRAR_ANALISE_DE_CREDITO',
+				'ANEXOS_DA_ANALISE',
+			])
 			expect(await acoes('ANALISE_CREDITO')).toEqual(['CADASTRAR_SIMULACAO'])
 			expect(await acoes('CREDITO_NAO_APROVADO', { encerradoEm: diasAtras(1, AGORA) })).toEqual([])
 			// Em simulação quem age é o corretor (o aceite do cliente).
 			expect(await acoes('SIMULACAO')).toEqual(['CADASTRAR_SIMULACAO'])
-			// Task 03, decisão 1 de 29/09: o banco mudou as condições, e a simulação nova volta o processo.
+			// Task 03, decisão 1 de 29/09: o banco mudou as condições depois do aceite. Desde a task 87 (08/10)
+			// a volta é o "Refazer simulação", e o "Cadastrar nova simulação" não aparece mais.
 			expect(await acoes('AGUARDANDO_ASSINATURA')).toEqual([
-				'CADASTRAR_SIMULACAO',
 				'LIBERAR_FORMULARIO',
 				'REGISTRAR_ENVIO',
+				'REFAZER_SIMULACAO',
 			])
 			expect(await acoes('DOCUMENTACAO_ENVIADA', { protocolo: 'P-1' })).toEqual(['AVANCAR_ETAPA'])
 			expect(await acoes('EM_ANALISE', { protocolo: 'P-2' })).toEqual([
@@ -246,6 +259,49 @@ describe('hub · C02 processo do correspondente', () => {
 			const { p: comCorrecao } = await processo('INCONFORME', { protocolo: 'P-4' })
 			await criarRetorno({ processoId: comCorrecao.id, registradoPor: CORRESPONDENTE_ID })
 			expect((await ler(comCorrecao.id)).acoes).toEqual(['REGISTRAR_INCONFORMIDADE'])
+		},
+		LENTO,
+	)
+
+	/**
+	 * Task 88 (reunião de 08/10): o corretor registrou o assinado subindo o PDF. A C02 diz que há arquivo
+	 * e oferece baixá-lo, antes e depois do envio; sem o arquivo (o correspondente só registrou), não.
+	 */
+	it(
+		'com o PDF assinado do corretor, a C02 oferece baixar o arquivo, antes e depois do envio',
+		async () => {
+			const id = crypto.randomUUID()
+			const marcos = (comArquivo: boolean) => ({
+				id: comArquivo ? id : crypto.randomUUID(),
+				aceiteEm: diasAtras(3, AGORA),
+				aceitePor: CORRETOR_ID,
+				formularioEm: diasAtras(2, AGORA),
+				formularioPor: CORRESPONDENTE_ID,
+				assinadoEm: diasAtras(1, AGORA),
+				assinadoPor: comArquivo ? CORRETOR_ID : CORRESPONDENTE_ID,
+			})
+			const { p } = await processo('AGUARDANDO_ASSINATURA', {
+				...marcos(true),
+				formularioChave: `formulario/${id}/${crypto.randomUUID()}.pdf`,
+				assinadoChave: `formulario/${id}/${crypto.randomUUID()}.pdf`,
+			})
+			const tela = await ler(p.id)
+			expect(tela.complemento.assinatura.assinadoComArquivo).toBe(true)
+			expect(tela.acoes).toEqual(['REGISTRAR_ENVIO', 'REFAZER_SIMULACAO', 'BAIXAR_ASSINADO'])
+
+			await db.execute(
+				sql`update processo_caixa set etapa = 'DOCUMENTACAO_ENVIADA', protocolo = 'P-88' where id = ${p.id}`,
+			)
+			expect((await ler(p.id)).acoes).toEqual(['AVANCAR_ETAPA', 'BAIXAR_ASSINADO'])
+
+			const semArquivo = marcos(false)
+			const { p: soRegistro } = await processo('AGUARDANDO_ASSINATURA', {
+				...semArquivo,
+				formularioChave: `formulario/${semArquivo.id}/${crypto.randomUUID()}.pdf`,
+			})
+			const outra = await ler(soRegistro.id)
+			expect(outra.complemento.assinatura.assinadoComArquivo).toBe(false)
+			expect(outra.acoes).not.toContain('BAIXAR_ASSINADO')
 		},
 		LENTO,
 	)
@@ -410,7 +466,20 @@ describe('hub · C02 processo do correspondente', () => {
 				condicao: null,
 				em: diasAtras(8, AGORA),
 				por: 'Admin Geral de Teste',
+				descricao: null,
+				temPrint: false,
 			})
+
+			// Task 96: a descrição e o print da análise; o arquivo não vem, só se há um.
+			await db.execute(
+				sql`update processo_caixa set credito_descricao = 'Print do sistema do banco', credito_print_chave = ${`analise/${aprovado.id}/${randomUUID()}.png`}, credito_print_tipo = 'image/png' where id = ${aprovado.id}`,
+			)
+			const comAnexos = await ler(aprovado.id)
+			expect(comAnexos.complemento.credito).toMatchObject({
+				descricao: 'Print do sistema do banco',
+				temPrint: true,
+			})
+			expect(JSON.stringify(comAnexos)).not.toContain('analise/')
 
 			const { p: condicionado } = await processo('CREDITO_NAO_APROVADO', {
 				criadoEm: diasAtras(5, AGORA),
@@ -704,4 +773,124 @@ describe('hub · C02 processo do correspondente', () => {
 		const { p } = await processo('SIMULACAO')
 		expect((await ler(p.id)).limiteDeArquivoMb).toBe(10)
 	})
+
+	/**
+	 * Task 92 (reunião de 08/10): o WhatsApp à vista em toda tela. A C02 passa a trazer o do cliente e o
+	 * do corretor da negociação — antes o contato com o cliente era só pelo corretor.
+	 */
+	it('traz o WhatsApp do cliente e o do corretor da negociação, ou nulos', async () => {
+		const { c, p } = await processo('SIMULACAO')
+		await db.update(cliente).set({ telefone: '83999124477' }).where(eq(cliente.id, c.id))
+		await db.update(usuario).set({ whatsapp: '83988887777' }).where(eq(usuario.id, CORRETOR_ID))
+
+		const { processo: lido } = await ler(p.id)
+
+		expect(lido.clienteWhatsapp).toBe('83999124477')
+		expect(lido.corretorWhatsapp).toBe('83988887777')
+
+		const { p: semNada } = await processo('SIMULACAO')
+		await db.update(usuario).set({ whatsapp: null }).where(eq(usuario.id, CORRETOR_ID))
+		const { processo: vazio } = await ler(semNada.id)
+		expect(vazio.clienteWhatsapp).toBeNull()
+		expect(vazio.corretorWhatsapp).toBeNull()
+	})
+
+	/**
+	 * Task 89 (reunião de 08/10): o documento personalizado. O pedido sem arquivo aparece à parte, e o
+	 * anexado entra na lista de documentos com o nome que alguém deu a ele, uma vaga por pedido.
+	 */
+	it(
+		'o pedido de documento personalizado sem arquivo, e o anexado com o nome dele',
+		async () => {
+			const { c, n, p } = await processo('DOCUMENTOS_RECEBIDOS')
+			const vaga = (nome: string, dias: number) => ({
+				id: randomUUID(),
+				clienteId: c.id,
+				negociacaoId: n.id,
+				nome,
+				descricao: `descrição de ${nome}`,
+				criadoPor: CORRESPONDENTE_ID,
+				createdAt: diasAtras(dias, AGORA),
+			})
+			const pendente = vaga('Declaração do empregador', 3)
+			const anexada = vaga('Certidão de casamento atualizada', 2)
+			const outraAnexada = vaga('Comprovante de pensão', 1)
+			await db.insert(documentoPersonalizado).values([pendente, anexada, outraAnexada])
+			const doc = (v: typeof anexada) =>
+				criarDocumento({
+					clienteId: c.id,
+					negociacaoId: n.id,
+					tipo: 'PERSONALIZADO',
+					situacao: 'AGUARDANDO_REVISAO',
+					personalizadoId: v.id,
+					nomePersonalizado: v.nome,
+					descricaoPersonalizada: v.descricao,
+					enviadoEm: diasAtras(1, AGORA),
+				})
+			const a = await doc(anexada)
+			const b = await doc(outraAnexada)
+
+			const tela = await ler(p.id)
+			expect(tela.pedidos).toEqual([
+				{
+					id: pendente.id,
+					nome: pendente.nome,
+					descricao: pendente.descricao,
+					pedidoEm: diasAtras(3, AGORA),
+					pedidoPor: 'Correspondente de Teste',
+					podeCancelar: true,
+				},
+			])
+			// dois personalizados vivos na mesma negociação: uma vaga cada, os dois na lista, com o nome
+			expect(tela.documentos.filter(d => d.tipo === 'PERSONALIZADO').map(d => [d.id, d.nome])).toEqual(
+				expect.arrayContaining([
+					[a.id, anexada.nome],
+					[b.id, outraAnexada.nome],
+				]),
+			)
+			expect(tela.podePedirDocumento).toBe(true)
+		},
+		LENTO,
+	)
+
+	/**
+	 * Task 97: o correspondente cancela o pedido que ele fez, enquanto nenhum documento aponta para a vaga.
+	 * O do corretor, e o que tem um envio parado, aparecem sem a ação.
+	 */
+	it(
+		'"Cancelar pedido" só no pedido do correspondente sem nenhum arquivo',
+		async () => {
+			const { c, n, p } = await processo('DOCUMENTOS_RECEBIDOS')
+			const vaga = (nome: string, criadoPor: string, dias: number) => ({
+				id: randomUUID(),
+				clienteId: c.id,
+				negociacaoId: n.id,
+				nome,
+				descricao: `descrição de ${nome}`,
+				criadoPor,
+				createdAt: diasAtras(dias, AGORA),
+			})
+			const meu = vaga('Declaração do empregador', CORRESPONDENTE_ID, 3)
+			const doCorretor = vaga('Certidão de casamento', CORRETOR_ID, 2)
+			const comEnvioParado = vaga('Comprovante de pensão', CORRESPONDENTE_ID, 1)
+			await db.insert(documentoPersonalizado).values([meu, doCorretor, comEnvioParado])
+			await criarDocumento({
+				clienteId: c.id,
+				negociacaoId: n.id,
+				tipo: 'PERSONALIZADO',
+				situacao: 'ENVIANDO',
+				personalizadoId: comEnvioParado.id,
+				nomePersonalizado: comEnvioParado.nome,
+				descricaoPersonalizada: comEnvioParado.descricao,
+			})
+
+			const tela = await ler(p.id)
+			expect(tela.pedidos.map(v => [v.nome, v.podeCancelar])).toEqual([
+				[meu.nome, true],
+				[doCorretor.nome, false],
+				[comEnvioParado.nome, false],
+			])
+		},
+		LENTO,
+	)
 })

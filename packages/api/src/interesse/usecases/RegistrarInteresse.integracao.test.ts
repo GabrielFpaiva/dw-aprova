@@ -4,7 +4,7 @@ import { INSTANCE_REGISTRY as ESTOQUE_REGISTRY } from '@estoque/registry'
 import { INSTANCE_REGISTRY } from '@interesse/registry'
 import { InteresseRepository } from '@interesse/repositories'
 import { db, pool } from '@shared/db/drizzle'
-import { empreendimento } from '@shared/db/drizzle/schema'
+import { empreendimento, jornada } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -53,6 +53,26 @@ describe('RegistrarInteresse · integração', () => {
 	afterAll(async () => {
 		await testBed.destroy()
 	})
+
+	/**
+	 * Task 85 (reunião de 08/10): o cliente que ainda não foi triado, com a pré-aprovação em análise ou com
+	 * a jornada bloqueada pelo bureau antes da task 58, registra interesse. A trava da jornada bloqueada
+	 * fica na negociação (`exigirCreditoLiberado`), não no interesse.
+	 */
+	for (const estado of ['EM_ANALISE', 'BLOQUEADO_CORRETOR', 'CPF_INFORMADO'] as const) {
+		it(`com a jornada em ${estado}, sem triagem, o cliente registra interesse`, async () => {
+			await db.insert(jornada).values({
+				id: '7d1e2f30-4a5b-4c6d-8e9f-0a1b2c3d4e5f',
+				clienteId: CLIENTE_ID,
+				estado,
+				documentosEnviados: estado === 'EM_ANALISE' ? 4 : 0,
+			})
+
+			const { id } = await registrarInteresse.execute({ unidadeId: UNIDADE_ID }, { clienteId: CLIENTE_ID })
+
+			expect((await interesses.findById(id))?.clienteId.value).toBe(CLIENTE_ID)
+		})
+	}
 
 	/** O `findAVenda` do Postgres, pelo join com o empreendimento (decisões da supertask de 29/09, item 10). */
 	it('empreendimento oculto do app não recebe interesse', async () => {

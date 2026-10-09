@@ -21,6 +21,12 @@ export const estadoUnidade = pgEnum('estado_unidade', [
 	'BLOQUEADA',
 ])
 
+/**
+ * A preferência de andar do cliente (task 93, reunião de 08/10): no lugar de escolher a unidade, ele diz
+ * se prefere o térreo, um andar intermediário ou o último andar. A unidade nunca entra no sistema.
+ */
+export const preferenciaAndar = pgEnum('preferencia_andar', ['TERREO', 'INTERMEDIARIO', 'ULTIMO'])
+
 export const empreendimento = pgTable('empreendimento', {
 	id: uuid('id').primaryKey(),
 	nome: varchar('nome', { length: 160 }).notNull(),
@@ -31,6 +37,11 @@ export const empreendimento = pgTable('empreendimento', {
 	caracteristicas: text('caracteristicas').array().notNull(),
 	galeria: jsonb('galeria').$type<string[]>().notNull(),
 	publicado: boolean('publicado').notNull().default(false),
+	/**
+	 * O valor do prédio (task 93): é dele que saem a simulação, o VGV e a comissão, já que ninguém
+	 * cadastra unidade. Anulável: o empreendimento de antes não tem, e sem ele a venda não assina.
+	 */
+	valor: numeric('valor', { precision: 12, scale: 2 }),
 	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 	updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }).enableRLS()

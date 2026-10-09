@@ -17,9 +17,9 @@ export function DialogoNegociacaoPeloEstoque(props: NegociacaoPeloEstoqueProps) 
 			{...props}
 			icone={Handshake}
 			titulo="Iniciar negociação"
-			subtitulo="Escolha o cliente. Só aparecem os que já escolheram a unidade; na próxima tela, você confirma qual"
+			subtitulo="Escolha o cliente. Só aparecem os que já escolheram o imóvel; na próxima tela, você confirma qual"
 			campo={{ rotulo: 'Cliente', icone: User, vazio: 'Escolha o cliente' }}
-			semOpcoes='Nenhum cliente seu escolheu unidade ainda. Para iniciar a negociação antes da escolha, use "Iniciar negociação" no detalhe do cliente.'
+			semOpcoes='Nenhum cliente seu escolheu imóvel ainda. Para iniciar a negociação antes da escolha, use "Iniciar negociação" no detalhe do cliente.'
 			primario={{ rotulo: 'Continuar', icone: Handshake }}
 		/>
 	)

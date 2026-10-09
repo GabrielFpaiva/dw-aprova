@@ -1,7 +1,6 @@
 import { BriefcaseBusiness, Landmark, Mail, UserPlus, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
-import { linkDoWhatsApp } from '@/lib/hub/whatsapp'
 import { Abas } from '../Abas'
 import { Avatar } from '../Avatar'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
@@ -35,14 +34,17 @@ export interface PessoaDaEquipe {
 	perfil: string
 	/** "32 clientes", "23 processos"; null vira travessão. */
 	carga: string | null
-	/** O WhatsApp do corretor (só dígitos); sem ele a linha não tem o link. */
-	whatsapp?: string | null
 	/**
 	 * Há quanto tempo a pessoa fez algo no Hub: o último evento da auditoria de que ela é autora. Não é
 	 * o último login, e a coluna dizia "último acesso" (decisões da supertask de 29/09, item 8).
 	 */
 	ultimaAtividade: string | null
 	situacao: { rotulo: string; tom: TomSelo }
+	/**
+	 * Task 92: o WhatsApp da pessoa, só dígitos; `null` sem número (e no convite pendente). Ausente (a API de
+	 * antes), a coluna CONTATO nem aparece, e a A11 fica como no pen.
+	 */
+	whatsapp?: string | null
 	/** As ações que a API libera para esta pessoa, na ordem em que aparecem. */
 	acoes: { id: string; rotulo: string; perigosa?: boolean }[]
 }
@@ -82,6 +84,8 @@ export interface EquipeProps {
 
 /** A11 · Admin — equipe (JK41B); D03 · Gerente (Hznv4). */
 export function Equipe(props: EquipeProps) {
+	// a API da task 92 manda o campo em toda linha (nulo sem número); a de antes, em nenhuma
+	const comContato = props.pessoas.some(p => p.whatsapp !== undefined)
 	const rotuloDaAba = (aba: { id: AbaEquipe; rotulo: string }) =>
 		props.doGerente && aba.id === 'ADMINISTRADORES' ? 'Gerentes' : aba.rotulo
 	// "Desativados" é a situação do acesso, não um perfil: fica só na aba
@@ -157,57 +161,66 @@ export function Equipe(props: EquipeProps) {
 				// o mesmo diálogo do "Convidar usuário" da navbar (D03.3); era uma âncora `#convidar` solta
 				acao={{ rotulo: 'Convidar usuário', aoClicar: props.aoConvidar }}
 			>
-				<Tabela
-					respiro={10}
-					vazio={
-						props.busca?.trim()
-							? 'Ninguém da equipe com esse nome ou e-mail.'
-							: props.abaAtiva === 'TODOS'
-								? 'Ninguém na equipe ainda.'
-								: 'Ninguém neste perfil.'
-					}
-					colunas={[
-						{ rotulo: 'PESSOA' },
-						{ rotulo: 'PERFIL', largura: 200 },
-						{ rotulo: 'CARTEIRA / CARGA', largura: 170, alinhar: 'right' },
-						{ rotulo: 'ÚLTIMA ATIVIDADE', largura: 140, alinhar: 'right' },
-						{ rotulo: 'SITUAÇÃO', largura: 175 },
-						{ rotulo: 'AÇÕES', largura: 290 },
-					]}
-					linhas={props.pessoas.map(p => ({
-						id: p.id,
-						celulas: [
-							<span key="pessoa" className="dwhub-celula-pessoa">
-								<Avatar iniciais={p.iniciais} tamanho={34} />
-								<span>
-									<strong>{p.nome}</strong>
-									{p.email}
-								</span>
-							</span>,
-							p.perfil,
-							p.carga ?? '—',
-							p.ultimaAtividade ?? '—',
-							<Selo key="situacao" tom={p.situacao.tom}>
-								{p.situacao.rotulo}
-							</Selo>,
-							<span key="acoes" className="dwhub-acoes-linha">
-								{linkDoWhatsApp(p.whatsapp) ? (
-									<BotaoWhatsApp telefone={p.whatsapp ?? null} forma="link" />
-								) : null}
-								{p.acoes.map(acao => (
-									<LinkDeAcao
-										key={acao.id}
-										tom={acao.perigosa ? 'danger' : undefined}
-										carregando={props.ocupada === `${p.id}:${acao.id}`}
-										aoClicar={() => props.aoAgir?.(p.id, acao.id)}
-									>
-										{acao.rotulo}
-									</LinkDeAcao>
-								))}
-							</span>,
-						],
-					}))}
-				/>
+				<section
+					className="dwhub-equipe-tabela"
+					data-com-contato={comContato || undefined}
+					aria-label="Pessoas da equipe"
+					// biome-ignore lint/a11y/noNoninteractiveTabindex: região rolável precisa receber foco para as setas do teclado
+					tabIndex={0}
+				>
+					<Tabela
+						respiro={10}
+						vazio={
+							props.busca?.trim()
+								? 'Ninguém da equipe com esse nome ou e-mail.'
+								: props.abaAtiva === 'TODOS'
+									? 'Ninguém na equipe ainda.'
+									: 'Ninguém neste perfil.'
+						}
+						colunas={[
+							{ rotulo: 'PESSOA' },
+							...(comContato ? [{ rotulo: 'CONTATO', largura: 120 }] : []),
+							{ rotulo: 'PERFIL', largura: 200 },
+							{ rotulo: 'CARTEIRA / CARGA', largura: 170, alinhar: 'right' },
+							{ rotulo: 'ÚLTIMA ATIVIDADE', largura: 140, alinhar: 'right' },
+							{ rotulo: 'SITUAÇÃO', largura: 175 },
+							{ rotulo: 'AÇÕES', largura: 190, acoes: true },
+						]}
+						linhas={props.pessoas.map(p => ({
+							id: p.id,
+							celulas: [
+								<span key="pessoa" className="dwhub-celula-pessoa">
+									<Avatar iniciais={p.iniciais} tamanho={34} />
+									<span>
+										<strong>{p.nome}</strong>
+										{p.email}
+									</span>
+								</span>,
+								...(comContato
+									? [<BotaoWhatsApp key="contato" forma="link" telefone={p.whatsapp ?? null} de={p.nome} />]
+									: []),
+								p.perfil,
+								p.carga ?? '—',
+								p.ultimaAtividade ?? '—',
+								<Selo key="situacao" tom={p.situacao.tom}>
+									{p.situacao.rotulo}
+								</Selo>,
+								<span key="acoes" className="dwhub-acoes-linha">
+									{p.acoes.map(acao => (
+										<LinkDeAcao
+											key={acao.id}
+											tom={acao.perigosa ? 'danger' : undefined}
+											carregando={props.ocupada === `${p.id}:${acao.id}`}
+											aoClicar={() => props.aoAgir?.(p.id, acao.id)}
+										>
+											{acao.rotulo}
+										</LinkDeAcao>
+									))}
+								</span>,
+							],
+						}))}
+					/>
+				</section>
 			</Painel>
 			{props.sobreposicao}
 		</TelaHub>

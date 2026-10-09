@@ -11,7 +11,7 @@ import {
 	valores,
 } from '@test/support/financiamento'
 import { sql } from 'drizzle-orm'
-import { chaveDoFormulario, ProcessoCaixa, RetornoCaixa, Simulacao } from '../entities'
+import { chaveDoFormulario, chaveDoPrintDaAnalise, ProcessoCaixa, RetornoCaixa, Simulacao } from '../entities'
 import { EtapaProcesso as E, ResultadoAnaliseCredito as R, TipoRetorno } from '../enums'
 import { ProcessoCaixaRepository, RetornoCaixaRepository, SimulacaoRepository } from './index'
 
@@ -100,6 +100,47 @@ for (const mode of ['mock', 'integration'] as const)
 				condicao: 'Entrada mínima de R$ 20 mil',
 			})
 		})
+		/** Task 96: a descrição e o print da análise voltam do banco como foram gravados. */
+		it('a análise com descrição e print ida e volta', async () => {
+			const print = {
+				chave: chaveDoPrintDaAnalise(p.id.value, crypto.randomUUID(), 'image/png'),
+				contentType: 'image/png',
+			}
+			p.registrarAnaliseDeCredito(R.APROVADO_25, null, correspondente.usuario.id, {
+				descricao: 'Print do sistema do banco',
+				print,
+			})
+			await ps.salvar(p)
+			expect((await ps.findById(p.id.value))?.credito).toMatchObject({
+				resultado: R.APROVADO_25,
+				descricao: 'Print do sistema do banco',
+				print,
+			})
+		})
+		if (mode === 'integration')
+			/** O banco cobra o mesmo que a entidade para os anexos da análise (task 96). */
+			it('os CHECKs dos anexos: só com a análise, chave e tipo juntos, descrição aparada, print do processo', async () => {
+				const tentar = (set: ReturnType<typeof sql>) =>
+					erroDe(db.execute(sql`update processo_caixa set ${set} where id = ${p.id.value}`))
+				const por = correspondente.usuario.id
+				const aprovado = sql`etapa = 'ANALISE_CREDITO', credito_resultado = 'APROVADO_30', credito_em = now(), credito_por = ${por}`
+				const chave = `analise/${p.id.value}/${crypto.randomUUID()}.png`
+				for (const set of [
+					sql`credito_descricao = 'sem análise'`,
+					sql`credito_print_chave = ${chave}, credito_print_tipo = 'image/png'`,
+					sql`${aprovado}, credito_print_chave = ${chave}`,
+					sql`${aprovado}, credito_print_tipo = 'image/png'`,
+					sql`${aprovado}, credito_descricao = ' x '`,
+					sql`${aprovado}, credito_descricao = ''`,
+					sql`${aprovado}, credito_descricao = ${'x'.repeat(1001)}`,
+					sql`${aprovado}, credito_print_chave = ${`analise/${crypto.randomUUID()}/${crypto.randomUUID()}.png`}, credito_print_tipo = 'image/png'`,
+				])
+					expect((await tentar(set)).message).toContain('Failed query')
+				await db.execute(
+					sql`update processo_caixa set ${aprovado}, credito_descricao = 'ok', credito_print_chave = ${chave}, credito_print_tipo = 'image/png' where id = ${p.id.value}`,
+				)
+				expect((await ps.findById(p.id.value))?.credito?.print?.chave).toBe(chave)
+			})
 		if (mode === 'integration')
 			/** O banco cobra o mesmo que `creditoCabeNaEtapa`, para quem escrever por fora da entidade. */
 			it('os CHECKs do crédito: etapa e resultado andam juntos, e a condição só no condicionado', async () => {

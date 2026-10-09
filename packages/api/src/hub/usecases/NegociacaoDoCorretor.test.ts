@@ -7,6 +7,7 @@ import {
 	cliente as clienteTabela,
 	negociacao as negociacaoTabela,
 	retornoCaixa,
+	usuario,
 } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
@@ -180,6 +181,17 @@ describe('hub · B08 negociação do corretor', () => {
 		expect(financiamento?.entrada).toBe('42000.00')
 	})
 
+	/** Task 92 (reunião de 08/10): o corretor e o correspondente se falam pelo WhatsApp, à vista no painel. */
+	it('o bloco do financiamento traz o WhatsApp do correspondente, ou nulo', async () => {
+		const { negociacao } = await negociacaoDele()
+		await criarProcesso({ negociacaoId: negociacao.id, etapa: 'EM_ANALISE', abertoPor: CORRESPONDENTE_ID })
+
+		expect((await ler(negociacao.id)).financiamento?.correspondenteWhatsapp).toBeNull()
+
+		await db.update(usuario).set({ whatsapp: '83977776666' }).where(eq(usuario.id, CORRESPONDENTE_ID))
+		expect((await ler(negociacao.id)).financiamento?.correspondenteWhatsapp).toBe('83977776666')
+	})
+
 	describe('a simulação no bloco do financiamento (spec da simulação por PDF, §5)', () => {
 		const emSimulacao = async () => {
 			const { negociacao } = await negociacaoDele()
@@ -236,7 +248,7 @@ describe('hub · B08 negociação do corretor', () => {
 	/**
 	 * Task 66 (decisão 8 de 29/09): o corretor simula na carteira dele. A B08 oferece "Cadastrar
 	 * simulação" pela mesma regra que o `RegistrarSimulacao` cobra (`etapaAceitaSimulacao`): antes do
-	 * aceite do cliente, com a negociação ativa.
+	 * aceite do cliente, com a negociação ativa. Depois do aceite, nem aguardando assinatura (task 87).
 	 */
 	describe('a ação "Cadastrar simulação" (task 66)', () => {
 		it('com o crédito aprovado ou o processo em simulação', async () => {
@@ -250,14 +262,14 @@ describe('hub · B08 negociação do corretor', () => {
 		it('não depois do envio ao banco, nem sem processo', async () => {
 			const { negociacao: semProcesso } = await negociacaoDele()
 			expect((await ler(semProcesso.id)).acoes).toEqual([])
-			// Task 03, decisão 1 de 29/09: aguardando assinatura, a simulação nova volta o processo.
+			// Task 87 (08/10): depois do aceite, não; a volta à simulação é o "Refazer" do correspondente.
 			const { negociacao: aceita } = await negociacaoDele()
 			await criarProcesso({
 				negociacaoId: aceita.id,
 				etapa: 'AGUARDANDO_ASSINATURA',
 				abertoPor: CORRESPONDENTE_ID,
 			})
-			expect((await ler(aceita.id)).acoes).toEqual(['CADASTRAR_SIMULACAO'])
+			expect((await ler(aceita.id)).acoes).toEqual([])
 			// Nos documentos recebidos, a simulação espera a análise de crédito (task 65).
 			for (const etapa of [
 				'DOCUMENTOS_RECEBIDOS',

@@ -41,6 +41,69 @@ describe('hub · B08 aba Financiamento', () => {
 	})
 })
 
+/**
+ * Task 90 (reunião de 08/10): na aba, o painel desenhado para a lateral de 400 ocupava a largura toda,
+ * com rótulo e valor nas pontas e botões de 1.374 px. A coluna da aba leva a marca do layout largo
+ * (dados à esquerda, ações num trilho de 400); a lateral da Jornada fica como o pen desenha.
+ */
+describe('hub · B08 aba Financiamento larga', () => {
+	const MARCA = 'data-financiamento-largo'
+
+	it('na própria B08, a coluna da aba leva o layout largo', () => {
+		const html = renderToStaticMarkup(
+			<NegociacaoDoCorretor {...comSimulacao({ abaAtiva: 'FINANCIAMENTO' })} />,
+		)
+		expect(html).toContain(MARCA)
+	})
+
+	it('embutida no cliente (B16), também', () => {
+		const html = renderToStaticMarkup(
+			<NegociacaoDoCorretor {...comSimulacao({ embutido: true, soFinanciamento: true })} />,
+		)
+		expect(html).toContain(MARCA)
+	})
+
+	it('na Jornada, a lateral de 400 continua sem ele', () => {
+		const html = renderToStaticMarkup(<NegociacaoDoCorretor {...comSimulacao({ abaAtiva: 'JORNADA' })} />)
+		expect(html).toContain('Cliente aceitou a simulação')
+		expect(html).not.toContain(MARCA)
+	})
+})
+
+/**
+ * Task 88 (reunião de 08/10): o corretor registra o formulário assinado subindo o PDF. O botão vem da API
+ * (`REGISTRAR_ASSINADO`) e abre o seletor de PDF do navegador; na visão do Gerente, nunca.
+ */
+describe('hub · B08 formulário assinado pelo corretor', () => {
+	const comAssinado = (extra: Partial<Props> = {}) =>
+		renderToStaticMarkup(
+			<NegociacaoDoCorretor
+				{...comSimulacao({
+					acoes: { ...(Padrao.args as Props).acoes, registrarAssinado: true },
+					aoEnviarAssinado: () => {},
+					...extra,
+				})}
+			/>,
+		)
+
+	it('aparece quando a API oferece, com o seletor de PDF', () => {
+		const html = comAssinado()
+		expect(html).toContain('Enviar formulário assinado')
+		expect(html).toMatch(/<input[^>]*type="file"[^>]*accept="application\/pdf,.pdf"/)
+	})
+
+	it('some quando a API não oferece, e na visão do Gerente', () => {
+		expect(renderToStaticMarkup(<NegociacaoDoCorretor {...comSimulacao({})} />)).not.toContain(
+			'Enviar formulário assinado',
+		)
+		expect(comAssinado({ somenteLeitura: true })).not.toContain('Enviar formulário assinado')
+	})
+
+	it('sem quem trate o arquivo, o botão não aparece', () => {
+		expect(comAssinado({ aoEnviarAssinado: undefined })).not.toContain('Enviar formulário assinado')
+	})
+})
+
 /** Task 66 (decisão 8 de 29/09): o corretor simula na carteira dele, pela C04. */
 describe('hub · B08 "Cadastrar simulação"', () => {
 	it('aparece no painel do financiamento quando a leitura admite, ao lado do aceite', () => {
@@ -221,5 +284,63 @@ describe('hub · B08 painel do financeiro', () => {
 			<NegociacaoDoCorretor {...comSimulacao({ financeiro, somenteLeitura: true })} />,
 		)
 		expect(html).toContain('Registrar pagamento da prefeitura')
+	})
+})
+
+/** Task 96: o print da análise de crédito sai no mesmo bloco do PDF da simulação, sem linha nova. */
+describe('hub · B08 print da análise de crédito', () => {
+	const blocos = (html: string) => (html.match(/class="dwhub-pendencia" data-continua/g) ?? []).length
+
+	it('com print, o botão de baixar entra no bloco dos arquivos', () => {
+		const sem = renderToStaticMarkup(
+			<NegociacaoDoCorretor {...comSimulacao({ soFinanciamento: true, embutido: true })} />,
+		)
+		const com = renderToStaticMarkup(
+			<NegociacaoDoCorretor
+				{...comSimulacao({
+					soFinanciamento: true,
+					embutido: true,
+					printDaAnalise: { aoBaixar: () => undefined },
+				})}
+			/>,
+		)
+		expect(com).toContain('Baixar print da análise')
+		expect(blocos(com)).toBe(blocos(sem))
+	})
+
+	it('só o print, sem PDF da simulação, também aparece', () => {
+		const html = renderToStaticMarkup(
+			<NegociacaoDoCorretor
+				{...comSimulacao({
+					soFinanciamento: true,
+					embutido: true,
+					pdfDaSimulacao: undefined,
+					printDaAnalise: { aoBaixar: () => undefined },
+				})}
+			/>,
+		)
+		expect(html).toContain('Baixar print da análise')
+		expect(html).not.toContain('Ver PDF')
+	})
+})
+
+/** Task 92 (reunião de 08/10): o corretor e o correspondente se falam pelo WhatsApp, à vista no painel. */
+describe('hub · B08 WhatsApp do correspondente', () => {
+	it('o painel do financiamento tem o WhatsApp do correspondente, dizendo de quem é', () => {
+		const html = renderToStaticMarkup(
+			<NegociacaoDoCorretor
+				{...comSimulacao({ whatsappDoCorrespondente: { telefone: '83977776666', nome: 'Rodrigo Caldas' } })}
+			/>,
+		)
+
+		expect(html).toContain('href="https://wa.me/5583977776666"')
+		expect(html).toContain('aria-label="WhatsApp do correspondente (Rodrigo Caldas)"')
+		expect(html).toContain('WhatsApp do correspondente')
+	})
+
+	it('sem o número (ou a API de antes), não há link', () => {
+		expect(renderToStaticMarkup(<NegociacaoDoCorretor {...comSimulacao({})} />)).not.toContain(
+			'WhatsApp do correspondente',
+		)
 	})
 })

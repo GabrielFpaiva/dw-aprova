@@ -45,6 +45,8 @@ export const CarteiraDeClientesOutputSchema = z.object({
 			etapa: z.enum(ETAPAS_COMERCIAIS),
 			/** Task 72: "esperando a análise de crédito" ou "crédito não aprovado", só no financiamento. */
 			credito: z.enum(CREDITOS_NA_CARTEIRA).nullable(),
+			/** Com DDD, só dígitos, para o WhatsApp (task 92); nulo sem telefone. */
+			whatsapp: z.string().nullable(),
 		}),
 	),
 	/**

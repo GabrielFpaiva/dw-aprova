@@ -18,7 +18,7 @@ export const ETAPA_DO_INTERESSE: Record<EstadoDoInteresse, { rotulo: string; tom
 	RECEBIDO: { rotulo: 'Interesse recebido', tom: 'warn' },
 	CONTATO_REALIZADO: { rotulo: 'Contato realizado', tom: 'info' },
 	VISITA_AGENDADA: { rotulo: 'Visita agendada', tom: 'info' },
-	UNIDADE_ESCOLHIDA: { rotulo: 'Cliente escolheu a unidade', tom: 'green' },
+	UNIDADE_ESCOLHIDA: { rotulo: 'Cliente escolheu o imóvel', tom: 'green' },
 	CONVERTIDO: { rotulo: 'Virou negociação', tom: 'green' },
 	NAO_SELECIONADO: { rotulo: 'Não selecionado', tom: 'neutro' },
 }
@@ -38,7 +38,9 @@ export type EtapaCliente =
 	| 'INCONFORME'
 	| 'CONFORME'
 	| 'CONTRATO_ASSINADO'
+	| 'IMOVEL_ENTREGUE'
 
+/** Espelho de `ETAPAS_COMERCIAIS` (api, `hub/repositories/LeiturasDoHub.ts`); o teste cruza os dois. */
 export const ETAPA_CLIENTE: Record<EtapaCliente, { rotulo: string; tom: TomSelo }> = {
 	SEM_NEGOCIACAO: { rotulo: 'Sem negociação', tom: 'neutro' },
 	INTERESSE_RECEBIDO: { rotulo: ETAPA_DO_INTERESSE.RECEBIDO.rotulo, tom: 'neutro' },
@@ -49,6 +51,13 @@ export const ETAPA_CLIENTE: Record<EtapaCliente, { rotulo: string; tom: TomSelo 
 	INCONFORME: { rotulo: 'Não conforme', tom: 'danger' },
 	CONFORME: { rotulo: 'Em conformidade', tom: 'green' },
 	CONTRATO_ASSINADO: { rotulo: 'Contrato assinado', tom: 'green' },
+	// task 41: o mesmo selo do `ENTREGUE` da negociação (A05, B08)
+	IMOVEL_ENTREGUE: { rotulo: 'Imóvel entregue', tom: 'green' },
+}
+
+/** `ETAPA_CLIENTE` com o fallback neutro para a etapa que o site não conhece (a API subiu antes). */
+export function etapaDoCliente(etapa: string): { rotulo: string; tom: TomSelo } {
+	return ETAPA_CLIENTE[etapa as EtapaCliente] ?? seloDesconhecido(etapa)
 }
 
 /**

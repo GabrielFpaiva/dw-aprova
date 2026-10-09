@@ -6,6 +6,7 @@ import { type ClipboardEvent, type KeyboardEvent, useEffect, useRef, useState } 
 import { AuthLayout } from '../components/AuthLayout'
 import './duas-etapas.css'
 import { type AuthErrors, confirmarCodigoMfa, type DesafioMfa, enviarCodigoMfa } from '@/lib/auth'
+import { destinoDaBusca } from '@/lib/auth/destino'
 
 /**
  * Tela 02 — Verificação em duas etapas (MFA/TOTP).
@@ -46,6 +47,9 @@ export default function DuasEtapasPage() {
 	const [reenviando, setReenviando] = useState(false)
 	const [contagemReenvio, setContagemReenvio] = useState(0)
 	const [erro, setErro] = useState<AuthErrors | null>(null)
+	// a tela de onde a pessoa veio, que o login passou adiante (task 43); lida depois da montagem
+	const [destino, setDestino] = useState('/dwhub')
+	useEffect(() => setDestino(destinoDaBusca(window.location.search)), [])
 
 	const inputsRef = useRef<Array<HTMLInputElement | null>>([])
 
@@ -145,7 +149,7 @@ export default function DuasEtapasPage() {
 			return
 		}
 
-		router.push('/dwhub')
+		router.push(destino)
 	}
 
 	return (

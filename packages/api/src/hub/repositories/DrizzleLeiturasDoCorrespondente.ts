@@ -2,6 +2,7 @@ import { TipoRenda } from '@cliente/enums'
 import { exigencias } from '@documento/objects'
 import { mesCivil } from '@hub/objects'
 import { limiteDeArquivoVigenteMb } from '@regra/repositories'
+import { alvoDescrito } from '@shared/db/alvoNoSql'
 import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
 import { type SQL, sql } from 'drizzle-orm'
@@ -68,14 +69,24 @@ export async function creditoDoProcesso(id: string): Promise<CreditoLido | null>
 			condicao: string | null
 			em: string | Date | null
 			por: string | null
+			descricao: string | null
+			tem_print: boolean
 		}>(sql`
-			select p.credito_resultado as resultado, p.credito_condicao as condicao, p.credito_em as em, u.nome as por
+			select p.credito_resultado as resultado, p.credito_condicao as condicao, p.credito_em as em, u.nome as por,
+				p.credito_descricao as descricao, p.credito_print_chave is not null as tem_print
 			from processo_caixa p left join usuario u on u.id = p.credito_por
 			where p.id = ${id}
 		`)
 	).rows
 	if (!c?.resultado || !c.em) return null
-	return { resultado: c.resultado, condicao: c.condicao, em: data(c.em) as Date, por: c.por ?? '—' }
+	return {
+		resultado: c.resultado,
+		condicao: c.condicao,
+		em: data(c.em) as Date,
+		por: c.por ?? '—',
+		descricao: c.descricao,
+		temPrint: c.tem_print,
+	}
 }
 
 /**
@@ -90,9 +101,11 @@ export async function assinaturaDoProcesso(id: string): Promise<AssinaturaLida> 
 			formulario_por: string | null
 			entrevista_em: string | Date | null
 			assinado_em: string | Date | null
+			assinado_com_arquivo: boolean | null
 			pede_entrevista: boolean | null
 		}>(sql`
 			select p.aceite_em, p.formulario_em, u.nome as formulario_por, p.entrevista_em, p.assinado_em,
+				p.assinado_chave is not null as assinado_com_arquivo,
 				c.renda_tipo in ('INFORMAL', 'FORMAL_E_INFORMAL') as pede_entrevista
 			from processo_caixa p
 				join negociacao n on n.id = p.negociacao_id
@@ -107,21 +120,32 @@ export async function assinaturaDoProcesso(id: string): Promise<AssinaturaLida> 
 		formularioPor: a?.formulario_por ?? null,
 		entrevistaEm: data(a?.entrevista_em ?? null),
 		assinadoEm: data(a?.assinado_em ?? null),
+		assinadoComArquivo: a?.assinado_com_arquivo === true,
 		pedeEntrevista: a?.pede_entrevista === true,
 	}
+}
+
+/**
+ * O PDF assinado que o corretor subiu (task 88): o correspondente o baixa para mandar ao banco, e a ação
+ * vale em qualquer etapa (o reenvio depois de uma inconformidade também pode pedir o arquivo).
+ */
+export function comOAssinado(acoes: AcaoDoProcesso[], m: AssinaturaLida): AcaoDoProcesso[] {
+	return m.assinadoComArquivo ? [...acoes, 'BAIXAR_ASSINADO'] : acoes
 }
 
 /**
  * O que a C02 oferece aguardando assinatura (task 03), pela regra de `ProcessoCaixa`: liberar (ou
  * trocar) o formulário até o assinado chegar, registrar o assinado depois da liberação, e o envio só
  * com o assinado — ou no processo de antes da task, sem aceite gravado, que a trava não alcança.
- * A simulação nova cabe sempre: volta o processo (decisão 1 de 29/09).
+ * A volta à simulação cabe sempre (decisão 1 de 29/09), mas desde a task 87 (08/10) é o "Refazer
+ * simulação", com motivo (`ProcessoCaixa.refazerSimulacao`), e não mais o "Cadastrar nova simulação".
  */
 export function acoesDaAssinatura(m: AssinaturaLida): AcaoDoProcesso[] {
-	const acoes: AcaoDoProcesso[] = ['CADASTRAR_SIMULACAO']
+	const acoes: AcaoDoProcesso[] = []
 	if (!m.assinadoEm) acoes.push('LIBERAR_FORMULARIO')
 	if (m.formularioEm && !m.assinadoEm) acoes.push('REGISTRAR_ASSINADO_RECEBIDO')
 	if (m.assinadoEm || !m.aceiteEm) acoes.push('REGISTRAR_ENVIO')
+	acoes.push('REFAZER_SIMULACAO')
 	return acoes
 }
 
@@ -245,17 +269,17 @@ const ACAO_DA_SITUACAO: Record<
  *   conformidade (não a inconformidade) espera a correção aberta do corretor;
  * - a análise de crédito só com os documentos recebidos (task 65);
  * - simulação é registrada depois do crédito aprovado (no crédito aprovado ela avança para
- *   simulação), e também aguardando assinatura, quando o banco mudou as condições: a nova volta o
- *   processo à simulação e pede outro aceite (task 03, decisão 1 de 29/09; `etapaAceitaSimulacao`);
+ *   simulação), até o aceite (`etapaAceitaSimulacao`). Aguardando assinatura, se o banco mudou as
+ *   condições, a volta é o "Refazer simulação" (task 87; decisão 1 de 29/09), que pede outro aceite;
  * - em simulação, quem age é o corretor (aceite do cliente);
  * - envio só sai de aguardando assinatura, com o formulário assinado recebido (task 03);
  * - `AvancarEtapaBancaria` leva DOCUMENTACAO_ENVIADA → EM_ANALISE, e reenvia o INCONFORME.
  */
 const ACOES_DA_ETAPA: Record<string, AcaoDoProcesso[]> = {
-	DOCUMENTOS_RECEBIDOS: ['REGISTRAR_ANALISE_DE_CREDITO'],
+	DOCUMENTOS_RECEBIDOS: ['REGISTRAR_ANALISE_DE_CREDITO', 'ANEXOS_DA_ANALISE'],
 	ANALISE_CREDITO: ['CADASTRAR_SIMULACAO'],
 	SIMULACAO: ['CADASTRAR_SIMULACAO'],
-	AGUARDANDO_ASSINATURA: ['CADASTRAR_SIMULACAO', 'REGISTRAR_ENVIO'],
+	AGUARDANDO_ASSINATURA: ['REGISTRAR_ENVIO', 'REFAZER_SIMULACAO'],
 	DOCUMENTACAO_ENVIADA: ['AVANCAR_ETAPA'],
 	EM_ANALISE: ['REGISTRAR_CONFORMIDADE', 'REGISTRAR_INCONFORMIDADE'],
 	INCONFORME: ['REGISTRAR_CONFORMIDADE', 'REGISTRAR_INCONFORMIDADE', 'REENVIAR'],
@@ -269,7 +293,7 @@ export async function visaoGeralDoCorrespondente(
 	const MEUS = sql`
 		with meus as (
 			select p.id, e.id as empreendimento_id, e.nome as empreendimento, coalesce(c.nome, 'Cliente sem nome') as cliente,
-				e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
+				${alvoDescrito('e', 'u', 'n')} as unidade,
 				p.protocolo, p.atualizado_em, p.etapa::text as etapa,
 				case p.etapa
 					when 'DOCUMENTOS_RECEBIDOS' then 'ANALISAR_CREDITO'
@@ -282,8 +306,8 @@ export async function visaoGeralDoCorrespondente(
 			from processo_caixa p
 			join negociacao n on n.id = p.negociacao_id
 			join cliente c on c.id = n.cliente_id
-			join unidade u on u.id = n.unidade_id
-			join empreendimento e on e.id = u.empreendimento_id
+			left join unidade u on u.id = n.unidade_id
+			join empreendimento e on e.id = n.empreendimento_id
 			where p.encerrado_em is null and n.correspondente_id = ${correspondenteId}
 		)
 	`
@@ -419,19 +443,22 @@ export async function processoDoCorrespondente(
 			credito_em: string | Date | null
 			unidade: string
 			corretor: string
+			cliente_whatsapp: string | null
+			corretor_whatsapp: string | null
 			negociacao_id: string
 			negociacao_ativa: boolean
 		}>(sql`
 			select p.id, c.id as cliente_id, coalesce(c.nome, 'Cliente sem nome') as cliente, p.protocolo,
+				c.telefone as cliente_whatsapp, cor.whatsapp as corretor_whatsapp,
 				n.id as negociacao_id, n.etapa not in (${ENCERRADAS}) as negociacao_ativa,
 				p.enviado_em, p.etapa::text as etapa, p.atualizado_em, p.criado_em, p.credito_em,
-				e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
+				${alvoDescrito('e', 'u', 'n')} as unidade,
 				cor.nome as corretor
 			from processo_caixa p
 			join negociacao n on n.id = p.negociacao_id
 			join cliente c on c.id = n.cliente_id
-			join unidade u on u.id = n.unidade_id
-			join empreendimento e on e.id = u.empreendimento_id
+			left join unidade u on u.id = n.unidade_id
+			join empreendimento e on e.id = n.empreendimento_id
 			join usuario cor on cor.id = n.corretor_id
 			where p.id = ${id} and n.correspondente_id = ${correspondenteId}
 		`)
@@ -499,12 +526,15 @@ export async function processoDoCorrespondente(
 			situacao: SituacaoDeDocumentoLida
 			enviado_em: string | Date
 			anexado_por: string | null
+			nome: string | null
 		}>(sql`
-			select d.id, d.tipo, d.situacao, d.enviado_em, a.nome as anexado_por from (
+			select d.id, d.tipo, d.situacao, d.enviado_em, a.nome as anexado_por, d.nome from (
 				select d.id, d.tipo, d.situacao, d.enviado_em, d.tentativa, d.anexado_por,
+					d.nome_personalizado as nome,
 					d.situacao in ('AGUARDANDO_REVISAO', 'APROVADO') as vivo,
 					row_number() over (
-						partition by d.tipo
+						-- o personalizado (task 89) tem uma vaga por pedido, não por tipo
+						partition by coalesce(d.personalizado_id::text, d.tipo::text)
 						order by d.situacao in ('AGUARDANDO_REVISAO', 'APROVADO') desc, d.enviado_em desc, d.tentativa desc
 					) as ordem
 				from documento d
@@ -522,8 +552,43 @@ export async function processoDoCorrespondente(
 		situacao: d.situacao,
 		enviadoEm: data(d.enviado_em) as Date,
 		anexadoPor: d.anexado_por,
+		nome: d.nome,
 	}))
 	const documentos = lista.map(({ anexadoPor: _, ...documento }) => documento)
+	/**
+	 * Os pedidos de documento personalizado (task 89) desta negociação que ninguém anexou: sem arquivo
+	 * nenhum, ou só com envios que não terminaram. O devolvido já aparece na lista acima.
+	 */
+	const pedidos = (
+		await db.execute<{
+			id: string
+			nome: string
+			descricao: string
+			criado_em: string | Date
+			pedido_por: string | null
+			pode_cancelar: boolean
+		}>(sql`
+			select v.id, v.nome, v.descricao, v.created_at as criado_em, u.nome as pedido_por,
+				-- task 97: quem pediu cancela enquanto nenhum documento aponta para a vaga, nem um envio parado
+				(v.criado_por = ${correspondenteId} and ${p.negociacao_ativa}::boolean
+					and not exists (select 1 from documento d where d.personalizado_id = v.id)) as pode_cancelar
+			from documento_personalizado v
+				left join usuario u on u.id = v.criado_por
+			where v.negociacao_id = ${p.negociacao_id}
+				and not exists (
+					select 1 from documento d
+					where d.personalizado_id = v.id and d.situacao in ('AGUARDANDO_REVISAO', 'APROVADO', 'DEVOLVIDO')
+				)
+			order by v.created_at, v.id
+		`)
+	).rows.map(v => ({
+		id: v.id,
+		nome: v.nome,
+		descricao: v.descricao,
+		pedidoEm: data(v.criado_em) as Date,
+		pedidoPor: v.pedido_por,
+		podeCancelar: v.pode_cancelar,
+	}))
 	/** Quem anexou o documento mais recente da lista; nulo quando ele veio do app. */
 	const maisRecente = lista.reduce<(typeof lista)[number] | null>(
 		(atual, d) => (!atual || d.enviadoEm > atual.enviadoEm ? d : atual),
@@ -541,6 +606,8 @@ export async function processoDoCorrespondente(
 			naEtapaDesdeEm: naEtapaDesdeEm ?? (data(p.atualizado_em) as Date),
 			unidade: p.unidade,
 			corretor: p.corretor,
+			clienteWhatsapp: p.cliente_whatsapp,
+			corretorWhatsapp: p.corretor_whatsapp,
 		},
 		contagem: { documentos: documentos.length, simulacoes: simulacoes.length, retornos: retornos.length },
 		etapas,
@@ -557,20 +624,26 @@ export async function processoDoCorrespondente(
 		},
 		// Reenviar e a conformidade esperam o corretor terminar as correções que são dele: é a
 		// mesma recusa (CORRECAO_EM_ABERTO) de `AvancarEtapaBancaria` e de `ProcessoCaixa.registrarRetorno`.
-		acoes: (p.etapa === 'AGUARDANDO_ASSINATURA'
-			? acoesDaAssinatura(assinatura)
-			: (ACOES_DA_ETAPA[p.etapa] ?? [])
-		).filter(
-			acao =>
-				(acao !== 'REENVIAR' && acao !== 'REGISTRAR_CONFORMIDADE') ||
-				!retornos.some(r => r.abrePendencia && !r.resolvidoEm),
+		acoes: comOAssinado(
+			(p.etapa === 'AGUARDANDO_ASSINATURA'
+				? acoesDaAssinatura(assinatura)
+				: (ACOES_DA_ETAPA[p.etapa] ?? [])
+			).filter(
+				acao =>
+					(acao !== 'REENVIAR' && acao !== 'REGISTRAR_CONFORMIDADE') ||
+					!retornos.some(r => r.abrePendencia && !r.resolvidoEm),
+			),
+			assinatura,
 		),
 		limiteDeArquivoMb: await limiteDeArquivoVigenteMb(),
 		simulacoes,
 		retornos,
 		documentos,
+		pedidos,
 		negociacaoId: p.negociacao_id,
 		podeAnotar: p.negociacao_ativa,
+		// o pedido e o anexo de documento personalizado são só da negociação viva (task 89)
+		podePedirDocumento: p.negociacao_ativa,
 		anotacoes: await anotacoesDaNegociacao(p.negociacao_id),
 		financeiro: await financeiroDoProcesso(p.negociacao_id, p.id),
 	}
@@ -600,17 +673,23 @@ export async function documentoEmRevisao(
 			tentativa: number
 			anterior_devolvida_em: string | Date | null
 			processo_id: string | null
+			nome: string | null
+			descricao: string | null
 		}>(sql`
 			select d.id, d.tipo, d.situacao, coalesce(c.nome, 'Cliente sem nome') as cliente, a.nome as anexado_por,
 				d.origem, d.enviado_em, d.tamanho_bytes, d.nome_arquivo,
+				d.nome_personalizado as nome, d.descricao_personalizada as descricao,
 				-- A tentativa conta as devoluções do mesmo cliente e tipo feitas antes deste documento —
 				-- em qualquer par, porque a correção do onboarding volta anexada na negociação (fase 1E).
 				(select count(*) from documento ant
 					where ant.cliente_id = d.cliente_id and ant.tipo = d.tipo and ant.id <> d.id
+					-- o personalizado (task 89) conta só as devoluções da mesma vaga
+					and ant.personalizado_id is not distinct from d.personalizado_id
 					and ant.situacao = 'DEVOLVIDO'
 					and coalesce(ant.revisado_em, ant.created_at) <= d.created_at)::int + 1 as tentativa,
 				(select max(coalesce(ant.revisado_em, ant.updated_at)) from documento ant
 					where ant.cliente_id = d.cliente_id and ant.tipo = d.tipo and ant.id <> d.id
+					and ant.personalizado_id is not distinct from d.personalizado_id
 					and ant.situacao = 'DEVOLVIDO'
 					and coalesce(ant.revisado_em, ant.created_at) <= d.created_at) as anterior_devolvida_em,
 				(select p.id from processo_caixa p join negociacao n on n.id = p.negociacao_id
@@ -650,6 +729,8 @@ export async function documentoEmRevisao(
 		tentativa: Number(d.tentativa),
 		anteriorDevolvidaEm: d.tentativa > 1 ? data(d.anterior_devolvida_em) : null,
 		processoId: d.processo_id,
+		nome: d.nome,
+		descricao: d.descricao,
 	}
 }
 

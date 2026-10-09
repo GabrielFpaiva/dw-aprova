@@ -3,16 +3,26 @@
 import { CircleArrowRight } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { acoesDaNegociacao, type EtapaDaNegociacao, textoSemProcesso } from '@/lib/hub/acoesDaNegociacao'
-import { type CreditoLido, resumoDoCredito } from '@/lib/hub/analiseDeCredito'
+import { baixarPrintDaAnalise, type CreditoLido, resumoDoCredito } from '@/lib/hub/analiseDeCredito'
 import { type AnotacaoLida, comAnotacoes } from '@/lib/hub/anotacao'
 import { baixarArquivo, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { avisoDaAcaoDoFinanciamento } from '@/lib/hub/avisosDeSucesso'
-import { mensagemDoErro, mensagemDoErroDaEntrega } from '@/lib/hub/errosDaNegociacao'
+import {
+	mensagemDoErro,
+	mensagemDoErroDaEntrega,
+	mensagemDoErroDoAssinado,
+} from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { ACAO_DO_PASSO, type FinanceiroLido, proximoPasso, REGISTRADO } from '@/lib/hub/financeiro'
 import { avisoDoCancelamento } from '@/lib/hub/followUp'
 import { diaMes, dinheiro, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
-import { type AssinaturaLida, caminhoDoFormulario, complementoDaAssinatura } from '@/lib/hub/formulario'
+import {
+	type AssinaturaLida,
+	caminhoDoFormulario,
+	complementoDaAssinatura,
+	enviarAssinado,
+	problemaDoFormulario,
+} from '@/lib/hub/formulario'
 import { navegar } from '@/lib/hub/navegacao'
 import {
 	caminhoDaSimulacao,
@@ -58,8 +68,10 @@ interface NegociacaoLida {
 		id: string
 		clienteId: string
 		cliente: string
+		/** "Reserva do Vale · T2 · 411", ou "Reserva do Vale · Térreo" sem unidade (task 93). */
 		unidade: string
-		valor: string
+		/** Nulo sem unidade e sem o valor do empreendimento informado (task 93). */
+		valor: string | null
 		situacao: keyof typeof SITUACAO_NEGOCIACAO
 		iniciadaEm: Date
 	}
@@ -68,10 +80,13 @@ interface NegociacaoLida {
 	/** Completo, para o WhatsApp; não vem na leitura do Gerente. */
 	telefone?: string | null
 	jornada: Passo[]
-	unidade: { empreendimento: string; bloco: string; numero: string }
+	/** Task 93: sem unidade, `bloco` e `numero` ficam nulos (e a API de antes ainda manda os dois). */
+	unidade: { empreendimento: string; bloco: string | null; numero: string | null }
 	financiamento: {
 		processoId: string
 		correspondente: string | null
+		/** Task 92: a API de antes não o traz. */
+		correspondenteWhatsapp?: string | null
 		etapa: EtapaBancaria
 		parcelaEstimada: string | null
 		entrada: string | null
@@ -142,6 +157,7 @@ const SEM_ACOES: ReturnType<typeof acoesDaNegociacao> = {
 	cadastrarSimulacao: false,
 	baixarFormulario: false,
 	registrarEntrevista: false,
+	registrarAssinado: false,
 }
 
 /**
@@ -192,7 +208,7 @@ export function NegociacaoDoCorretorConectada({
 	const [unidadeNovaId, setUnidadeNovaId] = useState<string | null>(null)
 	/** A ação do financiamento em curso; a ref trava o segundo clique no mesmo tick. */
 	const [emCurso, setEmCurso] = useState<
-		'aceite' | 'contrato' | 'sinalizacao' | 'correcao' | 'entrevista' | null
+		'aceite' | 'contrato' | 'sinalizacao' | 'correcao' | 'entrevista' | 'assinado' | null
 	>(null)
 	const financiamentoEmVoo = useRef(false)
 	const enviandoFinanciamento = emCurso !== null
@@ -308,8 +324,54 @@ export function NegociacaoDoCorretorConectada({
 			setEmCurso(null)
 		}
 	}
+	/**
+	 * O formulário assinado pelo corretor (task 88, reunião de 08/10): o PDF escolhido sobe em dois passos
+	 * (`enviarAssinado`) e o marco fecha. O arquivo errado se confere aqui, antes de subir, com o código que
+	 * a API daria; o limite de tamanho é a API que cobra (a B08 não lê o da G05).
+	 */
+	async function enviarFormularioAssinado(processoId: string, arquivo: File) {
+		if (financiamentoEmVoo.current) return
+		financiamentoEmVoo.current = true
+		setEmCurso('assinado')
+		setErroDaTela(undefined)
+		try {
+			const problema = problemaDoFormulario(arquivo, Number.POSITIVE_INFINITY)
+			if (problema) throw new ErroDaApi(422, problema)
+			await enviarAssinado(processoId, arquivo)
+			await leitura.recarregar()
+			setAviso({
+				texto: 'Formulário assinado enviado. O correspondente foi avisado para mandar ao banco.',
+				chave: Date.now(),
+			})
+			aoMudar?.()
+		} catch (e) {
+			setErroDaTela(mensagemDoErroDoAssinado(e))
+			if (e instanceof ErroDaApi && e.status === 409) await leitura.recarregar()
+		} finally {
+			financiamentoEmVoo.current = false
+			setEmCurso(null)
+		}
+	}
 	const [abrindoPdf, setAbrindoPdf] = useState(false)
 	const [baixandoFormulario, setBaixandoFormulario] = useState(false)
+	const [baixandoPrint, setBaixandoPrint] = useState(false)
+	/**
+	 * O print que o correspondente anexou à análise (task 96): `POST …/analise-de-credito/print`, como o
+	 * formulário — sem finalidade nem carimbo, e auditado. Baixa direto.
+	 */
+	async function baixarPrint(processoId: string) {
+		if (baixandoPrint) return
+		setBaixandoPrint(true)
+		setErroDaTela(undefined)
+		try {
+			await baixarPrintDaAnalise(processoId)
+		} catch (e) {
+			setErroDaTela(mensagemDoErro(e))
+			if (e instanceof ErroDaApi && e.status === 404) await leitura.recarregar()
+		} finally {
+			setBaixandoPrint(false)
+		}
+	}
 	/**
 	 * O formulário que o correspondente liberou (task 03): `POST /processos-caixa/:id/formulario/arquivo`,
 	 * como o PDF da simulação — sem finalidade nem carimbo, e auditado. Baixa direto: é para imprimir.
@@ -478,6 +540,13 @@ export function NegociacaoDoCorretorConectada({
 				erro={analise.erro}
 				aoEscolher={analise.escolher}
 				aoMudarCondicao={analise.mudarCondicao}
+				comAnexos={
+					leitura.estado === 'pronta' && (leitura.dados.acoes?.includes('ANEXOS_DA_ANALISE') ?? false)
+				}
+				descricao={analise.descricao}
+				aoMudarDescricao={analise.mudarDescricao}
+				print={analise.print}
+				aoEscolherPrint={analise.escolherPrint}
 				aoCancelar={analise.fechar}
 				aoSalvar={async () => {
 					const texto = await analise.salvar()
@@ -572,9 +641,14 @@ export function NegociacaoDoCorretorConectada({
 			iniciais={iniciais}
 			cliente={{ iniciais: iniciaisDe(negociacao.cliente), nome: negociacao.cliente }}
 			etapa={situacao}
-			dados={`${negociacao.unidade}  ·  ${dinheiro(negociacao.valor)}  ·  negociação iniciada em ${diaMes(negociacao.iniciadaEm)}`}
+			dados={`${negociacao.unidade}  ·  ${negociacao.valor ? dinheiro(negociacao.valor) : 'Valor a informar'}  ·  negociação iniciada em ${diaMes(negociacao.iniciadaEm)}`}
 			abaAtiva={aba}
 			passos={passos}
+			whatsappDoCorrespondente={
+				financiamento?.correspondenteWhatsapp
+					? { telefone: financiamento.correspondenteWhatsapp, nome: financiamento.correspondente }
+					: null
+			}
 			// "Trocar" o correspondente some para o corretor: redistribuir é do administrador.
 			financiamento={
 				financiamento
@@ -589,6 +663,10 @@ export function NegociacaoDoCorretorConectada({
 							// A análise de crédito (task 65): o resultado, a condição, o dia e quem registrou.
 							...(financiamento.credito
 								? [{ rotulo: 'Análise de crédito', valor: resumoDoCredito(financiamento.credito) }]
+								: []),
+							// O que o correspondente escreveu na análise (task 96), quando escreveu.
+							...(financiamento.credito?.descricao
+								? [{ rotulo: 'Descrição da análise', valor: financiamento.credito.descricao }]
 								: []),
 							// Os marcos da etapa de assinatura (task 03), só nela: depois do envio, já passaram.
 							...(financiamento.etapa === 'AGUARDANDO_ASSINATURA' &&
@@ -625,7 +703,11 @@ export function NegociacaoDoCorretorConectada({
 			}
 			semProcesso={textoSemProcesso(leitura.dados.etapa)}
 			somenteLeitura={somenteLeitura}
-			acoes={somenteLeitura ? SEM_ACOES : acoesDaNegociacao(leitura.dados)}
+			acoes={
+				somenteLeitura
+					? SEM_ACOES
+					: acoesDaNegociacao({ ...leitura.dados, comUnidade: Boolean(leitura.dados.unidade.bloco) })
+			}
 			dicaDesligado={mensagemDoErro(new ErroDaApi(409, 'PEDIDO_ANTIGO_PENDENTE'))}
 			telefone={telefone}
 			aoTrocar={() => abrir('trocar')}
@@ -662,6 +744,9 @@ export function NegociacaoDoCorretorConectada({
 			aoRegistrarEntrevista={() =>
 				financiamento && agirNoFinanciamento(`/processos-caixa/${financiamento.processoId}/entrevista`)
 			}
+			aoEnviarAssinado={
+				financiamento ? arquivo => enviarFormularioAssinado(financiamento.processoId, arquivo) : undefined
+			}
 			aoMarcarCorrigido={() =>
 				financiamento?.inconformidade &&
 				agirNoFinanciamento(
@@ -674,6 +759,11 @@ export function NegociacaoDoCorretorConectada({
 			}
 			enviandoFinanciamento={enviandoFinanciamento}
 			financiamentoEmCurso={emCurso}
+			printDaAnalise={
+				financiamento?.credito?.temPrint
+					? { baixando: baixandoPrint, aoBaixar: () => baixarPrint(financiamento.processoId) }
+					: undefined
+			}
 			pdfDaSimulacao={
 				financiamento?.simulacao?.temPdf
 					? {

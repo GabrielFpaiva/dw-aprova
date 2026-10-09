@@ -25,13 +25,14 @@ import {
 	destinoDeAbrirNegociacao,
 	destinoDeRegistrarInteresse,
 } from '@/lib/hub/negociacaoDoCliente'
+import { imovelDoCliente } from '@/lib/hub/preferenciaDeAndar'
 import { type LeituraParaProximoPasso, proximoPasso } from '@/lib/hub/proximoPasso'
 import { useAvisar } from '../../AvisoDoHub'
 import { DocumentosConectada } from '../../corretor/conectadas/DocumentosConectada'
 import { NegociacaoDoCorretorConectada } from '../../corretor/conectadas/NegociacaoConectada'
 import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
 import { EstadoDaTela } from '../../EstadoDaTela'
-import { ETAPA_CLIENTE, type EtapaCliente, rotuloNoCabecalho } from '../../etapas'
+import { type EtapaCliente, etapaDoCliente, rotuloNoCabecalho } from '../../etapas'
 import { AvisoEmConstrucao } from '../../perfil/EmConstrucao'
 import { type AbaCliente, Cliente, type ClienteProps } from '../Cliente'
 import { NAVBAR_DO_GERENTE } from '../navbar'
@@ -50,6 +51,11 @@ interface DetalheLido {
 		telefoneParaContato: string | null
 		/** `EstadoCivil` declarado no cadastro (task 57); nulo para quem não declarou. */
 		estadoCivil: EstadoCivil | null
+		/**
+		 * "É o primeiro imóvel?" (task 84); nulo para quem não respondeu. Opcional: a API de antes não manda,
+		 * e o cabeçalho só não mostra.
+		 */
+		primeiroImovel?: boolean | null
 		desdeEm: Date
 		etapa: EtapaCliente
 		/** A jornada foi bloqueada pelo bureau (antes da task 58): a negociação não abre até o corretor liberar. */
@@ -63,16 +69,18 @@ interface DetalheLido {
 		detalhe: string | null
 	}[]
 	responsaveis: { papel: 'CORRETOR' | 'CORRESPONDENTE'; nome: string }[]
+	/** Task 93: sem unidade, só o empreendimento, a preferência de andar e o valor do prédio. */
 	unidade: {
 		empreendimentoId: string
 		empreendimento: string
-		bloco: string
-		numero: string
-		andar: number
-		quartos: number
-		metragem: string
-		valor: string
-		estado: string
+		preferenciaAndar?: string | null
+		bloco: string | null
+		numero: string | null
+		andar: number | null
+		quartos: number | null
+		metragem: string | null
+		valor: string | null
+		estado: string | null
 	} | null
 	/** A negociação viva do cliente: a B16 do corretor mostra ela nas abas. */
 	negociacaoId: string | null
@@ -85,6 +93,24 @@ const SITUACAO_DA_UNIDADE: Record<string, string> = {
 	VENDIDA: 'Vendida',
 	DISPONIVEL: 'Disponível',
 	BLOQUEADA: 'Bloqueada pelo Gerente',
+}
+
+/**
+ * O painel do imóvel do cliente: a unidade da negociação de antes, que continua só para leitura, ou a
+ * preferência de andar da nova (task 93), com o valor do empreendimento.
+ */
+function dadosDoImovel(u: NonNullable<DetalheLido['unidade']>): { rotulo: string; valor: string }[] {
+	const dados = [{ rotulo: 'Empreendimento', valor: u.empreendimento }]
+	if (u.bloco && u.numero) {
+		dados.push({ rotulo: 'Unidade', valor: `${u.bloco} · ${u.numero} · ${u.andar}º andar` })
+		if (u.metragem)
+			dados.push({ rotulo: 'Metragem', valor: `${Number(u.metragem)} m² · ${u.quartos} quartos` })
+	} else {
+		dados.push({ rotulo: 'Preferência de andar', valor: imovelDoCliente(u) })
+	}
+	dados.push({ rotulo: 'Valor', valor: u.valor ? dinheiro(u.valor) : 'Valor a informar' })
+	if (u.estado) dados.push({ rotulo: 'Situação', valor: SITUACAO_DA_UNIDADE[u.estado] ?? u.estado })
+	return dados
 }
 
 /**
@@ -192,7 +218,7 @@ export function ClienteConectada({
 					titulo: 'Iniciar a negociação',
 					detalhe: cliente.creditoPendente
 						? 'O lead do cliente ainda não foi liberado. A negociação abre depois da liberação, em Meus leads.'
-						: 'Escolha a unidade com o cliente para começar.',
+						: 'Escolha o imóvel e o andar com o cliente para começar.',
 					...(destino
 						? {
 								botao: {
@@ -379,7 +405,7 @@ export function ClienteConectada({
 				nome: cliente.nome,
 				iniciais: iniciaisDe(cliente.nome),
 				dados,
-				etapa: rotuloNoCabecalho(cliente.etapa, ETAPA_CLIENTE[cliente.etapa]),
+				etapa: rotuloNoCabecalho(cliente.etapa, etapaDoCliente(cliente.etapa)),
 			}}
 			contagem={{
 				INTERESSES: contagem.interesses,
@@ -404,19 +430,10 @@ export function ClienteConectada({
 				unidade
 					? {
 							// Sem negociação, a unidade que a API devolve é a do interesse mais recente, ainda livre.
-							...(leitura.dados.negociacaoId ? {} : { titulo: 'Unidade de interesse' }),
+							...(leitura.dados.negociacaoId ? {} : { titulo: 'Imóvel de interesse' }),
 							// A página do empreendimento é do admin de imóveis; o corretor tem a B10.
 							href: doCorretor ? '/dwhub/imoveis' : `/dwhub/imoveis/${unidade.empreendimentoId}`,
-							dados: [
-								{ rotulo: 'Empreendimento', valor: unidade.empreendimento },
-								{
-									rotulo: 'Unidade',
-									valor: `${unidade.bloco} · ${unidade.numero} · ${unidade.andar}º andar`,
-								},
-								{ rotulo: 'Metragem', valor: `${Number(unidade.metragem)} m² · ${unidade.quartos} quartos` },
-								{ rotulo: 'Valor', valor: dinheiro(unidade.valor) },
-								{ rotulo: 'Situação', valor: SITUACAO_DA_UNIDADE[unidade.estado] ?? unidade.estado },
-							],
+							dados: dadosDoImovel(unidade),
 						}
 					: null
 			}

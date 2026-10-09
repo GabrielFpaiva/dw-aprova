@@ -117,7 +117,10 @@ describe('migration 0057 · a venda dos contratos de antes', () => {
 	it('o contrato cuja unidade vale R$ 0 fica sem venda, e a migration não aborta no CHECK do VGV positivo', async () => {
 		const zerada = await negociacaoEm({ etapa: 'CONTRATO_ASSINADO' })
 		await contratoRegistrado(zerada)
-		await db.update(unidade).set({ valor: '0.00' }).where(eq(unidade.id, zerada.unidadeId))
+		await db
+			.update(unidade)
+			.set({ valor: '0.00' })
+			.where(eq(unidade.id, zerada.unidadeId as string))
 		const outra = await negociacaoEm({ etapa: 'CONTRATO_ASSINADO' })
 		await contratoRegistrado(outra)
 
@@ -150,7 +153,10 @@ describe('migration 0057 · a venda dos contratos de antes', () => {
 		const n = await negociacaoEm({ etapa: 'CONTRATO_ASSINADO' })
 		await contratoRegistrado(n)
 		await migrar()
-		await db.update(unidade).set({ valor: '199000.00' }).where(eq(unidade.id, n.unidadeId))
+		await db
+			.update(unidade)
+			.set({ valor: '199000.00' })
+			.where(eq(unidade.id, n.unidadeId as string))
 
 		await migrar()
 

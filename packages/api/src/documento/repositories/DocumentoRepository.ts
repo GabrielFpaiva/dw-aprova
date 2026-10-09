@@ -32,6 +32,12 @@ export abstract class DocumentoRepository {
 
 	abstract findDoCliente(clienteId: string, tx?: Transaction): Promise<Documento[]>
 
+	/** O arquivo vivo da vaga personalizada (task 89): uma vaga, um vivo, como o índice único garante. */
+	abstract findVivoDaVaga(personalizadoId: string, tx?: Transaction): Promise<Documento | null>
+
+	/** `max(tentativa)` da vaga personalizada, devolvidos inclusive; `0` sem nenhum. */
+	abstract ultimaTentativaDaVaga(personalizadoId: string, tx?: Transaction): Promise<number>
+
 	/** Sem recorte, a fila inteira — a do administrador geral. */
 	abstract findPorSituacao(
 		situacoes: SituacaoDocumento[],

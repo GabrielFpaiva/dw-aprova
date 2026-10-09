@@ -11,6 +11,16 @@ import { z } from 'zod'
  * sensível**: nem senha, nem token, nem CPF — o cliente já está em `cliente_id`. Um teste
  * percorre este mapa e falha se aparecer campo com esses nomes.
  */
+/**
+ * Para onde o interesse, a negociação e a visita apontam (task 93): o empreendimento e a preferência de
+ * andar. A unidade só existe no que veio de antes; os eventos de antes guardam só ela.
+ */
+const ALVO = {
+	empreendimentoId: z.string().nullable(),
+	preferenciaAndar: z.string().nullable(),
+	unidadeId: z.string().nullable(),
+}
+
 export const DADOS_POR_ACAO = {
 	// cliente e jornada
 	/**
@@ -128,15 +138,15 @@ export const DADOS_POR_ACAO = {
 		aplicado: z.boolean(),
 		leadId: z.string().nullable(),
 	}),
-	// interesse
-	registrar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
-	registrar_interesse_do_corretor: z.object({ unidadeId: z.string(), estado: z.string() }),
-	abrir_negociacao_direta: z.object({ unidadeId: z.string(), estado: z.string() }),
-	avancar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
-	encerrar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
+	// interesse — o alvo: o empreendimento e a preferência de andar (task 93); a unidade, só o de antes
+	registrar_interesse: z.object({ ...ALVO, estado: z.string() }),
+	registrar_interesse_do_corretor: z.object({ ...ALVO, estado: z.string() }),
+	abrir_negociacao_direta: z.object({ ...ALVO, estado: z.string() }),
+	avancar_interesse: z.object({ ...ALVO, estado: z.string() }),
+	encerrar_interesse: z.object({ ...ALVO, estado: z.string() }),
 	// negociação
 	/** Desde a fase 1D a negociação nasce sem correspondente; eventos antigos guardam o `correspondenteId`. */
-	iniciar_negociacao: z.object({ unidadeId: z.string() }),
+	iniciar_negociacao: z.object(ALVO),
 	/**
 	 * Na assinatura do contrato (task 70), a venda congelada: o VGV e a comissão, em texto decimal
 	 * (nulos sem percentual na G05). Valor do imóvel, não dado pessoal.
@@ -200,6 +210,8 @@ export const DADOS_POR_ACAO = {
 		triagensDevolvidas: z.array(z.string()).optional(),
 	}),
 	definir_disponibilidade: z.object({ disponivel: z.boolean() }),
+	/** O número não entra (dado pessoal): o evento só diz que a pessoa trocou o próprio WhatsApp (task 92). */
+	definir_meu_whatsapp: z.object({}),
 	redistribuir_processos: z.object({ processoIds: z.array(z.string()) }),
 	/** A origem é a `entidade_id`; as contagens dizem o que mudou de mãos (fase 2B). */
 	transferir_carteira: z.object({
@@ -217,6 +229,18 @@ export const DADOS_POR_ACAO = {
 	// documento — `retomada` marca o pedido repetido que não mudou estado
 	iniciar_anexo: z.object({ tipo: z.string(), situacao: z.string(), retomada: z.boolean() }),
 	confirmar_anexo: z.object({ tipo: z.string(), situacao: z.string() }),
+	/**
+	 * Task 89: o documento personalizado. O nome e a descrição ficam na vaga (`documento_personalizado`),
+	 * não aqui: texto livre pode trazer dado pessoal. `vagaNova` quando o anexo abriu a vaga junto.
+	 */
+	pedir_documento_personalizado: z.object({ negociacaoId: z.string() }),
+	/** Task 97: o pedido sem arquivo cancelado por quem pediu (ou pelo Gerente). A vaga some; fica isto. */
+	cancelar_pedido_de_documento: z.object({ negociacaoId: z.string() }),
+	iniciar_anexo_personalizado: z.object({
+		situacao: z.string(),
+		retomada: z.boolean(),
+		vagaNova: z.boolean(),
+	}),
 	enviar_documento_do_onboarding: z.object({ tipo: z.string(), situacao: z.string() }),
 	confirmar_documento_do_onboarding: z.object({
 		tipo: z.string(),
@@ -247,7 +271,17 @@ export const DADOS_POR_ACAO = {
 		 */
 		followUpId: z.string().optional(),
 		followUpNovo: z.boolean().optional(),
+		/**
+		 * Se a análise levou descrição e print (task 96). O texto e o arquivo ficam no processo, não aqui.
+		 * Ausentes nos eventos de antes da task.
+		 */
+		comDescricao: z.boolean().optional(),
+		comPrint: z.boolean().optional(),
 	}),
+	/** O pedido da URL de envio do print da análise (task 96). Sem `etapa`: não é passo da trilha. */
+	iniciar_print_da_analise: z.object({}),
+	/** Evento do download do print da análise (task 96): sem finalidade e sem nada do arquivo. */
+	baixar_print_da_analise: z.object({}),
 	/** O pedido da URL de envio do PDF do simulador. Sem `etapa`: não é passo da trilha do processo. */
 	iniciar_pdf_da_simulacao: z.object({}),
 	/** Evento da `simulacao`: sem finalidade (não é o C07) e sem nada do arquivo. */
@@ -260,6 +294,11 @@ export const DADOS_POR_ACAO = {
 		financeiroId: z.string().optional(),
 	}),
 	registrar_aceite_da_simulacao: z.object({ etapa: z.string() }),
+	/**
+	 * O "Refazer simulação" (task 87): o processo volta à simulação depois do aceite. O motivo é
+	 * obrigatório e só a auditoria o guarda, como o da troca de unidade.
+	 */
+	refazer_simulacao: z.object({ etapa: z.string(), motivo: z.string() }),
 	// A etapa de assinatura (task 03): os marcos 2 a 4. Nada do arquivo nem da renda vai para o evento.
 	/** O pedido da URL de envio do formulário. Sem `etapa`: não é passo da trilha do processo. */
 	iniciar_formulario: z.object({}),
@@ -267,7 +306,12 @@ export const DADOS_POR_ACAO = {
 	/** Evento do download do formulário: sem finalidade e sem nada do arquivo (como o PDF da simulação). */
 	baixar_formulario: z.object({}),
 	registrar_entrevista_da_renda_informal: z.object({ etapa: z.string() }),
-	registrar_assinado_recebido: z.object({ etapa: z.string() }),
+	/** `comArquivo`: o corretor subiu o PDF assinado (task 88); o correspondente registra sem arquivo. */
+	registrar_assinado_recebido: z.object({ etapa: z.string(), comArquivo: z.boolean().optional() }),
+	/** O pedido da URL de envio do PDF assinado pelo corretor (task 88). Sem `etapa`, como o do formulário. */
+	iniciar_assinado: z.object({}),
+	/** Evento do download do PDF assinado (task 88): sem finalidade e sem nada do arquivo. */
+	baixar_assinado: z.object({}),
 	resolver_pendencia: z.object({ retornoId: z.string(), etapa: z.string() }),
 	registrar_contrato_assinado: z.object({ etapa: z.string() }),
 	// financeiro (task 68) — o pós-conformidade; o número da nota fica só na tabela
@@ -313,7 +357,7 @@ export const DADOS_POR_ACAO = {
 	bloquear_unidade: z.object({ de: z.string(), para: z.string(), motivo: z.string().nullable() }),
 	liberar_unidade: z.object({ de: z.string(), para: z.string() }),
 	// visita — datas em ISO; o histórico completo da remarcação fica em `visita_historico`
-	agendar_visita: z.object({ interesseId: z.string(), unidadeId: z.string(), inicioEm: z.string() }),
+	agendar_visita: z.object({ interesseId: z.string(), ...ALVO, inicioEm: z.string() }),
 	reagendar_visita: z.object({
 		inicioAnterior: z.string(),
 		inicioNovo: z.string(),

@@ -19,7 +19,8 @@ const NegociacaoLidaSchema = z.object({
 	cliente: z.string(),
 	unidade: z.string(),
 	corretor: z.string(),
-	valor: z.string(),
+	/** Nulo sem unidade e sem o valor do empreendimento informado (task 93). */
+	valor: z.string().nullable(),
 	atualizadoEm: z.date(),
 	situacao: z.enum(SITUACOES_DA_NEGOCIACAO),
 })
@@ -39,6 +40,9 @@ export const CreditoLidoSchema = z.object({
 	condicao: z.string().nullable(),
 	em: z.date(),
 	por: z.string(),
+	/** A descrição e o print da análise (task 96): o arquivo só sai pelo download, com evento. */
+	descricao: z.string().nullable(),
+	temPrint: z.boolean(),
 })
 
 /** Os marcos da etapa de assinatura (task 03), como `AssinaturaLida`. */
@@ -48,6 +52,8 @@ export const AssinaturaLidaSchema = z.object({
 	formularioPor: z.string().nullable(),
 	entrevistaEm: z.date().nullable(),
 	assinadoEm: z.date().nullable(),
+	/** O corretor subiu o PDF assinado (task 88): o correspondente o baixa na C02. */
+	assinadoComArquivo: z.boolean(),
 	pedeEntrevista: z.boolean(),
 })
 
@@ -63,14 +69,16 @@ export const DetalheDaNegociacaoOutputSchema = z.object({
 			detalhe: z.string().nullable(),
 		}),
 	),
+	/** Task 93: sem unidade, a preferência de andar; os campos da unidade ficam nulos. */
 	unidade: z.object({
 		empreendimentoId: z.string(),
 		empreendimento: z.string(),
-		bloco: z.string(),
-		numero: z.string(),
-		andar: z.number(),
-		quartos: z.number(),
-		metragem: z.string(),
+		preferenciaAndar: z.string().nullable(),
+		bloco: z.string().nullable(),
+		numero: z.string().nullable(),
+		andar: z.number().nullable(),
+		quartos: z.number().nullable(),
+		metragem: z.string().nullable(),
 		desdeEm: z.date(),
 	}),
 	/** A etapa crua: a `situacao` derivada some sob um pedido antigo, e os botões dependem dela. */
@@ -79,6 +87,8 @@ export const DetalheDaNegociacaoOutputSchema = z.object({
 		.object({
 			processoId: z.string(),
 			correspondente: z.string().nullable(),
+			/** Com DDD, só dígitos, para o WhatsApp (task 92); nulo sem número. */
+			correspondenteWhatsapp: z.string().nullable(),
 			etapa: z.enum(etapaProcesso.enumValues),
 			parcelaEstimada: z.string().nullable(),
 			entrada: z.string().nullable(),

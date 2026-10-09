@@ -94,6 +94,7 @@ describe('cliente · POST /clientes com CPF já cadastrado (A14.1)', () => {
 				cpf: CPF,
 				telefone: '83998765432',
 				email: 'thiago@exemplo.com',
+				primeiroImovel: true,
 				...extra,
 			}),
 		})

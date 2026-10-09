@@ -4,12 +4,14 @@ import { ConviteRepository } from '@equipe/repositories'
 import { Papel } from '@shared/auth'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EmailProvider } from '@shared/email'
+import { erroParaOLog } from '@shared/log/erroParaOLog'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
+import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-import { ConvidarUsuarioOutputSchema, corpoDoConvite } from './ConvidarUsuario'
+import { ConvidarUsuarioOutputSchema, htmlDoConvite, linkDoConvite } from './ConvidarUsuario'
 
 export const ReenviarConviteInputSchema = z.object({
 	id: z.uuid(),
@@ -46,7 +48,7 @@ export class ReenviarConvite extends Handler<
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		return this.withTransaction(ctx, async transaction => {
+		const { convite, token } = await this.withTransaction(ctx, async transaction => {
 			const convite = await this.conviteRepository.findByIdParaAtualizar(input.id, transaction)
 			if (!convite) {
 				throw new BaseError<ApplicationErrors>('CONVITE_NAO_ENCONTRADO')
@@ -64,23 +66,34 @@ export class ReenviarConvite extends Handler<
 				dados: { papel: convite.papel },
 			})
 
-			/**
-			 * Dentro da transação, ao contrário do `ConvidarUsuario`: aqui o token novo derruba o
-			 * antigo. Se o envio falhar depois do commit, o link antigo já morreu e o novo não chegou
-			 * a ninguém. Enviando antes, a falha desfaz a troca e o link antigo continua valendo.
-			 *
-			 * Com teto: a linha travada e a conexão ficam presas só até `limiteDoEnvioMs`, e o
-			 * estouro também desfaz a troca. Resta o caso raro de o provedor aceitar e o commit
-			 * falhar: chega um link que não vale, e o antigo continua valendo.
-			 */
-			await this.emailProvider.enviar({
+			return { convite, token }
+		})
+
+		/**
+		 * Depois do commit, como no `ConvidarUsuario`. Antes o envio ficava dentro da transação e a falha
+		 * desfazia a troca, para o link antigo não morrer sem o novo chegar a ninguém. Desde 08/10 o link
+		 * novo volta na resposta para o Gerente copiar, então ele sempre chega a alguém: com o Resend em
+		 * modo de teste em produção, o reenvio falhava sempre e o convite ficava sem link nenhum.
+		 *
+		 * Com teto: o `fetch` do Resend não tem timeout próprio, e o Gerente espera a resposta.
+		 */
+		const link = linkDoConvite(token, convite.email, convite.nome, convite.papel)
+		const envio = await tryCatchAsync(() =>
+			this.emailProvider.enviar({
 				para: convite.email,
 				assunto: 'Seu convite para o DW Hub',
-				html: corpoDoConvite(convite.nome, token, convite.email, convite.expiraEm, convite.papel),
+				html: htmlDoConvite(convite.nome, link, convite.expiraEm),
 				sinal: AbortSignal.timeout(this.limiteDoEnvioMs),
+			}),
+		)
+		if (envio.error) {
+			console.error('[reenviar_convite] e-mail do convite não saiu', {
+				conviteId: convite.id.value,
+				// o erro do Resend pode citar o e-mail do convidado (task 49)
+				erro: erroParaOLog(envio.error),
 			})
+		}
 
-			return { id: convite.id.value, token, expiraEm: convite.expiraEm }
-		})
+		return { id: convite.id.value, token, expiraEm: convite.expiraEm, link, emailEnviado: !envio.error }
 	}
 }

@@ -1,3 +1,4 @@
+import { diaNoNegocio } from '@followup/objects'
 import { AggregateRoot } from '@shared/entities'
 import { Id } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
@@ -9,6 +10,9 @@ import {
 	TipoRetorno,
 } from '../enums'
 
+/** O piso da data do envio à Caixa, o mesmo da tela (`PRIMEIRO_ANO_DIGITAVEL`): ano antes disso é erro de digitação. */
+const PRIMEIRO_DIA_DO_ENVIO = '2000-01-01'
+
 /**
  * A análise de crédito registrada (task 65): o resultado, a condição (só no condicionado), quando e
  * quem. Nula no processo que ainda não foi analisado e no aberto antes da task, que passou dos
@@ -19,7 +23,43 @@ export interface AnaliseDeCredito {
 	condicao: string | null
 	em: Date
 	por: string
+	/**
+	 * O texto livre do correspondente (task 96, reunião de 08/10), em qualquer resultado, opcional.
+	 * Ausente na análise de antes da task: o `restore` lê como nulo.
+	 */
+	descricao?: string | null
+	/** O print da análise no sistema do banco (task 96), opcional. Ausente na análise de antes da task. */
+	print?: PrintDaAnalise | null
 }
+
+/** O arquivo do print: a chave no bucket de documentos e o tipo, conferido no storage antes de gravar. */
+export interface PrintDaAnalise {
+	chave: string
+	contentType: string
+}
+
+/**
+ * O tamanho da descrição da análise, aparada e em pontos de código, como o `char_length` do `CHECK`.
+ * Só de espaços é nenhuma.
+ */
+export const DESCRICAO_DA_ANALISE = { maximo: 1000 } as const
+
+/**
+ * Os tipos que o print aceita, com a extensão da chave: imagem do celular ou do computador, ou PDF. Só
+ * os que o bucket `documentos` aceita (`allowed_mime_types`, migration 0011): o WebP o bucket recusaria
+ * no envio (review da #220).
+ */
+export const TIPOS_DO_PRINT: Readonly<Record<string, string>> = {
+	'image/png': 'png',
+	'image/jpeg': 'jpg',
+	'application/pdf': 'pdf',
+}
+
+const PREFIXO_DO_PRINT = 'analise/'
+
+/** A chave que `IniciarPrintDaAnalise` dá ao arquivo. Não tem o nome do arquivo de quem subiu. */
+export const chaveDoPrintDaAnalise = (processoId: string, arquivoId: string, contentType: string) =>
+	`${PREFIXO_DO_PRINT}${processoId}/${arquivoId}.${TIPOS_DO_PRINT[contentType] ?? 'bin'}`
 
 /**
  * O tamanho da condição do crédito condicionado, depois de aparada e em pontos de código
@@ -29,10 +69,35 @@ export const CONDICAO_DO_CREDITO = { minimo: 2, maximo: 500 } as const
 
 const tamanho = (texto: string) => [...texto].length
 
-/** O crédito coerente em si: resultado da lista, condição só no condicionado e no tamanho. */
-function creditoValido(c: AnaliseDeCredito): boolean {
+/** O print é deste processo, de um tipo aceito, e a extensão da chave é a do tipo. */
+function printValido(print: PrintDaAnalise, processoId: string): boolean {
+	const extensao = TIPOS_DO_PRINT[print.contentType]
+	return (
+		extensao !== undefined &&
+		ehChaveDoPrintDoProcesso(print.chave, processoId) &&
+		print.chave.endsWith(`.${extensao}`)
+	)
+}
+
+/** A descrição, se houver, aparada e no tamanho. */
+function descricaoValida(descricao: string | null): boolean {
+	return (
+		descricao === null ||
+		(descricao.length > 0 &&
+			descricao === descricao.trim() &&
+			tamanho(descricao) <= DESCRICAO_DA_ANALISE.maximo)
+	)
+}
+
+/**
+ * O crédito coerente em si: resultado da lista, condição só no condicionado e no tamanho; a descrição
+ * e o print (task 96), quando há, válidos.
+ */
+function creditoValido(c: AnaliseDeCredito, processoId: string): boolean {
 	if (!Object.values(ResultadoAnaliseCredito).includes(c.resultado)) return false
 	if (!(c.em instanceof Date) || !Number.isFinite(c.em.getTime())) return false
+	if (!descricaoValida(c.descricao ?? null)) return false
+	if (c.print && !printValido(c.print, processoId)) return false
 	if (c.resultado !== ResultadoAnaliseCredito.CONDICIONADO) return c.condicao === null
 	return (
 		c.condicao !== null &&
@@ -47,8 +112,8 @@ function creditoValido(c: AnaliseDeCredito): boolean {
  * na análise de crédito, recusado ou condicionado em crédito não aprovado. Nas etapas seguintes, o
  * aprovado ou nenhum (o processo de antes da task 65).
  */
-function creditoCabeNaEtapa(etapa: E, c: AnaliseDeCredito | null): boolean {
-	if (c && !creditoValido(c)) return false
+function creditoCabeNaEtapa(etapa: E, c: AnaliseDeCredito | null, processoId: string): boolean {
+	if (c && !creditoValido(c, processoId)) return false
 	const aprova = c !== null && RESULTADOS_QUE_APROVAM.has(c.resultado)
 	switch (etapa) {
 		case E.DOCUMENTOS_RECEBIDOS:
@@ -74,6 +139,14 @@ export interface FormularioLiberado extends Marco {
 }
 
 /**
+ * O marco 4: o formulário assinado em mãos. `chave` é o PDF assinado, quando quem registrou o subiu (o
+ * corretor, desde a task 88); o correspondente registra sem arquivo, como na task 03.
+ */
+export interface AssinadoRecebido extends Marco {
+	chave?: string | null
+}
+
+/**
  * Os quatro marcos entre a simulação e o envio à Caixa. Nulos até o registro; o processo que passou
  * por esta etapa antes da task 03 continua sem nenhum, e o envio dele não é travado (`registrarEnvio`).
  */
@@ -84,8 +157,11 @@ export interface MarcosDaAssinatura {
 	formulario: FormularioLiberado | null
 	/** 3. A entrevista da renda informal foi feita: o corretor lança, só em renda informal. */
 	entrevista: Marco | null
-	/** 4. O formulário assinado chegou em mãos: só registro, sem anexo. Destrava o envio à Caixa. */
-	assinadoRecebido: Marco | null
+	/**
+	 * 4. O formulário assinado chegou em mãos. Destrava o envio à Caixa. Com o PDF quando o corretor o
+	 * registra (task 88); só data e quem quando é o correspondente.
+	 */
+	assinadoRecebido: AssinadoRecebido | null
 }
 
 const PREFIXO_DO_FORMULARIO = 'formulario/'
@@ -94,6 +170,11 @@ const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 /** A chave que `IniciarFormulario` dá ao arquivo. Não tem o nome do arquivo de quem subiu. */
 export const chaveDoFormulario = (processoId: string, arquivoId: string) =>
 	`${PREFIXO_DO_FORMULARIO}${processoId}/${arquivoId}.pdf`
+
+/** A chave do print é deste processo? O banco confere de novo (`processo_caixa_print_do_processo`). */
+export function ehChaveDoPrintDoProcesso(chave: string, processoId: string): boolean {
+	return new RegExp(`^${PREFIXO_DO_PRINT}${processoId}/${UUID}\\.(png|jpg|pdf)$`).test(chave)
+}
 
 /** A chave é deste processo? O banco confere de novo (`processo_caixa_formulario_do_processo`). */
 export function ehChaveDoFormularioDoProcesso(chave: string, processoId: string): boolean {
@@ -141,7 +222,7 @@ export interface ProcessoCaixaProps {
 	aceite?: Marco | null
 	formulario?: FormularioLiberado | null
 	entrevista?: Marco | null
-	assinadoRecebido?: Marco | null
+	assinadoRecebido?: AssinadoRecebido | null
 }
 export const TRANSICOES: Record<E, readonly E[]> = {
 	DOCUMENTOS_RECEBIDOS: [E.ANALISE_CREDITO, E.CREDITO_NAO_APROVADO],
@@ -160,18 +241,14 @@ export const TRANSICOES: Record<E, readonly E[]> = {
 const ETAPAS_DA_ANALISE: ReadonlySet<E> = new Set([E.ANALISE_CREDITO, E.CREDITO_NAO_APROVADO])
 
 /**
- * Simulação nova: antes do aceite, e na espera pela assinatura, quando o banco mudou as condições
- * (decisão 1 da supertask de 29/09). Neste último caso o processo volta a `SIMULACAO` e o aceite se
- * perde (`registrarSimulacao`): o cliente assina em cima da simulação que aceitou, e uma nova mudaria
- * os números sem outro aceite. É onde a C02 oferece `CADASTRAR_SIMULACAO` (`ACOES_DA_ETAPA`, na
- * leitura do correspondente), e a B08 e a C04 do corretor também (`etapaAceitaSimulacao`). Depois do
- * envio ao banco, não.
+ * Simulação nova: só antes do aceite. Depois dele o cliente assina em cima da simulação que aceitou, e
+ * uma nova mudaria os números sem outro aceite. Se o banco mudar as condições na espera pela assinatura
+ * (decisão 1 da supertask de 29/09), a volta é o `refazerSimulacao`, com motivo (task 87, reunião de
+ * 08/10): o "Cadastrar nova simulação" sumia da C02 só depois do aceite, e agora some de vez. É onde a
+ * C02 oferece `CADASTRAR_SIMULACAO` (`ACOES_DA_ETAPA`, na leitura do correspondente), e a B08 e a C04 do
+ * corretor também (`etapaAceitaSimulacao`).
  */
-const ETAPAS_QUE_ACEITAM_SIMULACAO: ReadonlySet<string> = new Set([
-	E.ANALISE_CREDITO,
-	E.SIMULACAO,
-	E.AGUARDANDO_ASSINATURA,
-])
+const ETAPAS_QUE_ACEITAM_SIMULACAO: ReadonlySet<string> = new Set([E.ANALISE_CREDITO, E.SIMULACAO])
 
 /**
  * A regra acima para quem só tem a etapa lida do banco: a B08 do corretor e a C04 dele oferecem
@@ -215,20 +292,26 @@ export class ProcessoCaixa extends AggregateRoot {
 			ETAPAS_ENCERRADAS_PROCESSO.has(props.etapa) !== (props.encerradoEm !== null) ||
 			(props.enviadoEm !== null && !props.protocolo?.trim()) ||
 			(props.protocolo !== null && !props.protocolo.trim()) ||
-			!creditoCabeNaEtapa(props.etapa, props.credito ?? null)
+			!creditoCabeNaEtapa(props.etapa, props.credito ?? null, props.id)
 		)
 			throw new BaseError('PROCESSO_CORROMPIDO')
 		const marcos = marcosDe(props)
 		if (
 			!marcosValidos(marcos) ||
 			!marcosCabemNaEtapa(props.etapa, marcos) ||
-			(marcos.formulario && !ehChaveDoFormularioDoProcesso(marcos.formulario.chave, props.id))
+			(marcos.formulario && !ehChaveDoFormularioDoProcesso(marcos.formulario.chave, props.id)) ||
+			(marcos.assinadoRecebido?.chave &&
+				!ehChaveDoFormularioDoProcesso(marcos.assinadoRecebido.chave, props.id))
 		)
 			throw new BaseError('PROCESSO_CORROMPIDO')
 		new Id(props.negociacaoId)
 		new Id(props.abertoPor)
 		if (props.credito) new Id(props.credito.por)
-		return new ProcessoCaixa(structuredClone({ ...props, credito: props.credito ?? null, ...marcos }))
+		// A análise de antes da task 96 não tem descrição nem print: lidos como nulos.
+		const credito = props.credito
+			? { ...props.credito, descricao: props.credito.descricao ?? null, print: props.credito.print ?? null }
+			: null
+		return new ProcessoCaixa(structuredClone({ ...props, credito, ...marcos }))
 	}
 	get negociacaoId() {
 		return new Id(this.props.negociacaoId)
@@ -275,33 +358,49 @@ export class ProcessoCaixa extends AggregateRoot {
 	 * A análise de crédito (task 65): só com os documentos recebidos. Aprovado leva à análise de
 	 * crédito, de onde a simulação segue; recusado ou condicionado encerra em `CREDITO_NAO_APROVADO`.
 	 * A condição é aparada e só existe no condicionado.
+	 *
+	 * `anexos` (task 96): a descrição e o print, em qualquer resultado, os dois opcionais. A descrição é
+	 * aparada, e só de espaços vira nenhuma; o print já foi conferido no storage por quem chama.
 	 */
-	registrarAnaliseDeCredito(resultado: ResultadoAnaliseCredito, condicao: string | null, por: string): void {
+	registrarAnaliseDeCredito(
+		resultado: ResultadoAnaliseCredito,
+		condicao: string | null,
+		por: string,
+		anexos: { descricao?: string | null; print?: PrintDaAnalise | null } = {},
+	): void {
 		if (this.etapa !== E.DOCUMENTOS_RECEBIDOS)
 			throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { de: this.etapa })
+		const descricao = anexos.descricao?.trim() || null
 		const credito: AnaliseDeCredito = {
 			resultado,
 			condicao: condicao === null ? null : condicao.trim(),
 			em: new Date(),
 			por: new Id(por).value,
+			descricao,
+			print: anexos.print ? { chave: anexos.print.chave, contentType: anexos.print.contentType } : null,
 		}
-		if (!creditoValido(credito)) throw new BaseError('ANALISE_DE_CREDITO_INVALIDA', { resultado })
+		if (!creditoValido(credito, this.id.value))
+			throw new BaseError('ANALISE_DE_CREDITO_INVALIDA', { resultado })
 		this.mover(RESULTADOS_QUE_APROVAM.has(resultado) ? E.ANALISE_CREDITO : E.CREDITO_NAO_APROVADO)
 		this.props.credito = { ...credito, em: this.props.atualizadoEm }
 	}
-	/**
-	 * Uma simulação nova. Em `AGUARDANDO_ASSINATURA` é o banco que mudou as condições depois do aceite
-	 * (decisão 1 da supertask, 29/09): o processo volta a `SIMULACAO` e o aceite, o formulário e os
-	 * demais marcos se perdem, porque valiam para os números antigos. Sem `TRANSICOES`, como o
-	 * `cancelar`: a volta não é passo do fluxo, é a correção dele. Depois do envio ao banco não há volta.
-	 */
+	/** Uma simulação nova, antes do aceite: a primeira leva o processo à simulação, as outras o deixam lá. */
 	registrarSimulacao(): void {
 		if (!this.aceitaSimulacao) throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { de: this.etapa })
 		if (this.etapa === E.ANALISE_CREDITO) this.avancar(E.SIMULACAO)
-		else if (this.etapa === E.AGUARDANDO_ASSINATURA) this.voltarParaSimulacao()
 		else this.atualizar()
 	}
-	private voltarParaSimulacao(): void {
+	/**
+	 * O "Refazer simulação" (task 87, reunião de 08/10): na espera pela assinatura, o banco mudou as
+	 * condições depois do aceite (decisão 1 da supertask, 29/09). O processo volta a `SIMULACAO` e o
+	 * aceite, o formulário e os demais marcos se perdem, porque valiam para os números antigos; a
+	 * simulação nova entra depois, pelo caminho de sempre, e pede outro aceite. O motivo é obrigatório e
+	 * só a auditoria o guarda (como a troca de unidade). Sem `TRANSICOES`, como o `cancelar`: a volta não é
+	 * passo do fluxo, é a correção dele. Depois do envio ao banco não há volta.
+	 */
+	refazerSimulacao(): void {
+		if (this.etapa !== E.AGUARDANDO_ASSINATURA)
+			throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { de: this.etapa, para: E.SIMULACAO })
 		this.props.etapa = E.SIMULACAO
 		this.props.aceite = null
 		this.props.formulario = null
@@ -314,8 +413,12 @@ export class ProcessoCaixa extends AggregateRoot {
 	 * etapa antes da task 03 não tem aceite gravado, e então não fica preso por um marco que nunca
 	 * existiu para ele.
 	 */
-	registrarEnvio(protocolo: string, enviadoEm: Date): void {
+	registrarEnvio(protocolo: string, enviadoEm: Date, agora: Date = new Date()): void {
 		if (!protocolo.trim() || !Number.isFinite(enviadoEm.getTime())) throw new BaseError('PROCESSO_CORROMPIDO')
+		// pelo dia de Fortaleza, como a C02 (task 40): o "agora" do navegador pode estar adiantado
+		const dia = diaNoNegocio(enviadoEm)
+		if (dia > diaNoNegocio(agora)) throw new BaseError('ENVIADO_EM_NO_FUTURO')
+		if (dia < PRIMEIRO_DIA_DO_ENVIO) throw new BaseError('ENVIADO_EM_INVALIDO')
 		if (this.etapa === E.AGUARDANDO_ASSINATURA && this.props.aceite && !this.props.assinadoRecebido)
 			throw new BaseError('ASSINADO_NAO_RECEBIDO')
 		this.avancar(E.DOCUMENTACAO_ENVIADA)
@@ -355,14 +458,23 @@ export class ProcessoCaixa extends AggregateRoot {
 		this.atualizar()
 		this.props.entrevista = { em: this.props.atualizadoEm, por: new Id(por).value }
 	}
-	/** O marco 4: o formulário assinado chegou em mãos. Só registro: sem digitalização, sem anexo. */
-	registrarAssinadoRecebido(por: string): void {
+	/**
+	 * O marco 4: o formulário assinado chegou em mãos. O correspondente só registra (task 03); o corretor
+	 * registra subindo o PDF assinado (`chave`, task 88). Quem registra primeiro fecha o marco. O PDF é um
+	 * arquivo novo deste processo: nem o de outro, nem o formulário em branco que o correspondente liberou.
+	 */
+	registrarAssinadoRecebido(por: string, chave: string | null = null): void {
 		this.exigirAssinatura()
 		if (this.props.assinadoRecebido)
 			throw new BaseError('MARCO_JA_REGISTRADO', { marco: 'ASSINADO_RECEBIDO' })
 		if (!this.props.formulario) throw new BaseError('FORMULARIO_NAO_LIBERADO')
+		if (
+			chave !== null &&
+			(!ehChaveDoFormularioDoProcesso(chave, this.id.value) || chave === this.props.formulario.chave)
+		)
+			throw new BaseError('FORMULARIO_INVALIDO', { processoId: this.id.value, motivo: 'assinado' })
 		this.atualizar()
-		this.props.assinadoRecebido = { em: this.props.atualizadoEm, por: new Id(por).value }
+		this.props.assinadoRecebido = { em: this.props.atualizadoEm, por: new Id(por).value, chave }
 	}
 
 	/**

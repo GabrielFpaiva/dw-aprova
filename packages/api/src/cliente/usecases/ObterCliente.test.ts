@@ -77,6 +77,15 @@ describe('ObterCliente', () => {
 		)
 	})
 
+	it('devolve a resposta do primeiro imóvel, e nulo para quem não respondeu (task 84)', async () => {
+		expect((await obterCliente.execute({ id: clienteId }, como(Papel.CORRETOR))).primeiroImovel).toBeNull()
+
+		const cliente = await repository.findById(clienteId)
+		cliente?.declararPrimeiroImovel(false)
+		await repository.save(cliente as Cliente)
+		expect((await obterCliente.execute({ id: clienteId }, como(Papel.CORRETOR))).primeiroImovel).toBe(false)
+	})
+
 	it('o Gerente alcança qualquer um', async () => {
 		const cliente = await obterCliente.execute({ id: clienteId }, como(Papel.GERENTE))
 

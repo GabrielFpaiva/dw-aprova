@@ -1,5 +1,6 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DispositivoRepository } from '@dispositivo/repositories'
+import { erroParaOLog } from '@shared/log/erroParaOLog'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { PushProvider } from '@shared/push'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -144,7 +145,10 @@ export class EnviarLembreteDeVisita extends Handler<
 					else entregues += 1
 				} catch (erro) {
 					falhasTemporarias += 1
-					console.error('lembrete de visita: falha no push', { lembreteId: input.lembreteId, erro })
+					console.error('lembrete de visita: falha no push', {
+						lembreteId: input.lembreteId,
+						erro: erroParaOLog(erro),
+					})
 				}
 			}
 		}

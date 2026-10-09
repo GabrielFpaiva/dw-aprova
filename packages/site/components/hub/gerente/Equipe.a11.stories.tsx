@@ -99,6 +99,17 @@ export const Padrao: StoryObj<typeof Equipe> = {
 	},
 }
 
+/** A resposta atual da API: contato em todos os perfis, nulo no convite (task 92). */
+export const ComContato: StoryObj<typeof Equipe> = {
+	args: {
+		...Padrao.args,
+		pessoas: Padrao.args?.pessoas?.map(p => ({
+			...p,
+			whatsapp: p.id === '6' ? null : '83977776666',
+		})),
+	},
+}
+
 /** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
 export const Carregando = {
 	render: () => (

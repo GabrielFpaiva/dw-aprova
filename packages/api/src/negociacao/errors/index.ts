@@ -4,11 +4,17 @@ export type DomainErrors =
 	| 'MOTIVO_OBRIGATORIO'
 	/** O VGV ou o percentual da comissão fora do formato na assinatura do contrato (task 70). */
 	| 'VENDA_INVALIDA'
+	/** Task 93: a negociação sem unidade (a nova) não troca de unidade. */
+	| 'NEGOCIACAO_SEM_UNIDADE'
 
 export type ApplicationErrors =
 	| 'NEGOCIACAO_NAO_ENCONTRADA'
 	| 'UNIDADE_JA_EM_NEGOCIACAO'
 	| 'UNIDADE_INDISPONIVEL'
+	/** Task 93: a venda sem unidade tira o VGV do valor do empreendimento, e ele não foi informado. */
+	| 'EMPREENDIMENTO_SEM_VALOR'
+	/** Task 93: o prédio do interesse sem unidade saiu de venda depois do interesse (review da #223). */
+	| 'EMPREENDIMENTO_INDISPONIVEL'
 	| 'CLIENTE_JA_NEGOCIA'
 	| 'INTERESSE_NAO_ENCONTRADO'
 	| 'INTERESSE_NAO_ESTA_PRONTO'

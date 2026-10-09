@@ -8,6 +8,8 @@ import { db } from '@shared/db/drizzle'
 import {
 	cliente,
 	documento,
+	documentoPersonalizado,
+	interesse,
 	negociacao,
 	notificacao,
 	preferenciaNotificacao,
@@ -15,7 +17,7 @@ import {
 	retornoCaixa,
 	usuario,
 } from '@shared/db/drizzle/schema'
-import { emailDaNotificacao } from '@shared/notificacao/email'
+import { caminhoNoHub, emailDaNotificacao } from '@shared/notificacao/email'
 import { avisadosDaCorrecao } from '@shared/notificacao/regras'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
@@ -25,6 +27,7 @@ import {
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	criarCorrespondente,
+	EMPREENDIMENTO_ID,
 	NEGOCIACAO_ID,
 	OUTRO_CORRETOR,
 	semearCliente,
@@ -266,7 +269,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 			'registrar_interesse',
 			'interesse',
 			interesse?.id as string,
-			{ unidadeId: randomUUID(), estado: 'ABERTO' },
+			{ unidadeId: randomUUID(), empreendimentoId: null, preferenciaAndar: null, estado: 'ABERTO' },
 			{ clienteId: CLIENTE_ID },
 			true,
 		)
@@ -277,6 +280,37 @@ describe('notificação · derivada do evento de auditoria', () => {
 		expect(linha?.descricao).toBe('Thiago Souza · Parque das Flores · A · 101')
 	})
 
+	/** Task 93 (reunião de 08/10): o interesse novo aponta o empreendimento e a preferência de andar. */
+	it('interesse novo sem unidade descreve o empreendimento e a preferência', async () => {
+		const id = randomUUID()
+		await db.insert(interesse).values({
+			id,
+			clienteId: CLIENTE_ID,
+			empreendimentoId: EMPREENDIMENTO_ID,
+			preferenciaAndar: 'TERREO',
+			corretorId: CORRETOR_ID,
+			estado: 'NAO_SELECIONADO',
+			encerradoEm: new Date(),
+		})
+		await gravar(
+			'registrar_interesse',
+			'interesse',
+			id,
+			{
+				unidadeId: null,
+				empreendimentoId: EMPREENDIMENTO_ID,
+				preferenciaAndar: 'TERREO',
+				estado: 'RECEBIDO',
+			},
+			{ clienteId: CLIENTE_ID },
+			true,
+		)
+
+		const [linha] = await notificacoes()
+		expect(linha?.tipo).toBe('INTERESSE_NOVO')
+		expect(linha?.descricao).toBe('Thiago Souza · Parque das Flores · térreo')
+	})
+
 	it('interesse de corretor inativo vai para os administradores', async () => {
 		await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRETOR_ID))
 		const [interesse] = await db.select({ id: negociacao.interesseId }).from(negociacao)
@@ -284,7 +318,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 			'registrar_interesse',
 			'interesse',
 			interesse?.id as string,
-			{ unidadeId: randomUUID(), estado: 'ABERTO' },
+			{ unidadeId: randomUUID(), empreendimentoId: null, preferenciaAndar: null, estado: 'ABERTO' },
 			{ clienteId: CLIENTE_ID },
 			true,
 		)
@@ -310,6 +344,61 @@ describe('notificação · derivada do evento de auditoria', () => {
 			])
 			expect(linhas[0]?.titulo).toBe('Não está em conformidade')
 			expect(linhas[0]?.descricao).toBe('Thiago Souza · o correspondente pediu correção')
+		})
+
+		/**
+		 * Task 43: o aviso da conformidade abria `processo_caixa`, e o e-mail do corretor (e do Gerente de
+		 * reserva) caía em `/dwhub`, porque a C02 é do correspondente. Agora abre a negociação, como o da
+		 * simulação pronta.
+		 */
+		for (const [caso, dados, inativo] of [
+			['conformidade', { tipoRetorno: 'CONFORMIDADE', abrePendencia: false, etapa: 'CONFORME' }, false],
+			[
+				'correção passada ao corretor',
+				{ tipoRetorno: 'INCONFORMIDADE', abrePendencia: true, etapa: 'INCONFORME' },
+				false,
+			],
+			[
+				'corretor inativo, o Gerente recebe',
+				{ tipoRetorno: 'CONFORMIDADE', abrePendencia: false, etapa: 'CONFORME' },
+				true,
+			],
+		] as const)
+			it(`o aviso do corretor abre a negociação (${caso})`, async () => {
+				if (inativo) await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRETOR_ID))
+				const processo = await semearProcesso()
+				await gravar('registrar_retorno', 'processo_caixa', processo, dados, correspondente)
+
+				const [linha] = await notificacoes()
+				expect(linha?.destinatarioId).toBe(inativo ? ADMIN_ID : CORRETOR_ID)
+				expect(linha).toMatchObject({ entidade: 'negociacao', entidadeId: NEGOCIACAO_ID })
+				const papel = inativo ? Papel.GERENTE : Papel.CORRETOR
+				expect(caminhoNoHub(linha as Parameters<typeof caminhoNoHub>[0], papel)).toBe(
+					`/dwhub/negociacoes/${NEGOCIACAO_ID}`,
+				)
+			})
+
+		it('com o financeiro aberto, o do corretor abre a negociação e o do financeiro segue na fila', async () => {
+			const financeiro = await criarCorrespondente({ papel: 'FINANCEIRO', nome: 'Fernanda' })
+			const processo = await semearProcesso()
+			const financeiroId = randomUUID()
+			await gravar(
+				'registrar_retorno',
+				'processo_caixa',
+				processo,
+				{ tipoRetorno: 'CONFORMIDADE', abrePendencia: false, etapa: 'CONFORME', financeiroId },
+				correspondente,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.find(l => l.destinatarioId === CORRETOR_ID)).toMatchObject({
+				entidade: 'negociacao',
+				entidadeId: NEGOCIACAO_ID,
+			})
+			expect(linhas.find(l => l.destinatarioId === financeiro.id)).toMatchObject({
+				entidade: 'financeiro',
+				entidadeId: financeiroId,
+			})
 		})
 
 		it('não está em conformidade que o correspondente resolve não avisa ninguém', async () => {
@@ -593,6 +682,59 @@ describe('notificação · derivada do evento de auditoria', () => {
 		})
 	})
 
+	/**
+	 * Task 88 (reunião de 08/10): o corretor registrou o assinado subindo o PDF. O correspondente é quem
+	 * manda ao banco: o aviso vai para ele e abre o processo (a C02). O registro do próprio
+	 * correspondente, sem arquivo, não avisa ninguém.
+	 */
+	describe('formulário assinado pelo corretor', () => {
+		const registrar = (processo: string, comArquivo: boolean, ctx: ExecutionContext) =>
+			gravar(
+				'registrar_assinado_recebido',
+				'processo_caixa',
+				processo,
+				{ etapa: 'AGUARDANDO_ASSINATURA', comArquivo },
+				ctx,
+			)
+		const comCorrespondente = () =>
+			db
+				.update(negociacao)
+				.set({ correspondenteId: CORRESPONDENTE_ID })
+				.where(eq(negociacao.id, NEGOCIACAO_ID))
+
+		it('com o PDF, avisa o correspondente da negociação e leva ao processo', async () => {
+			await comCorrespondente()
+			const processo = await semearProcesso()
+			await registrar(processo, true, corretor)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([
+				[CORRESPONDENTE_ID, 'DOCUMENTO_PARA_REVISAR'],
+			])
+			expect(linhas[0]).toMatchObject({
+				titulo: 'Formulário assinado recebido',
+				descricao: 'Thiago Souza · o corretor anexou o PDF assinado',
+				entidade: 'processo_caixa',
+				entidadeId: processo,
+			})
+		})
+
+		it('o registro do correspondente, sem arquivo, não avisa ninguém', async () => {
+			await comCorrespondente()
+			await registrar(await semearProcesso(), false, correspondente)
+			expect(await notificacoes()).toEqual([])
+		})
+
+		it('correspondente inativo: vai para os administradores', async () => {
+			await comCorrespondente()
+			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRESPONDENTE_ID))
+			await registrar(await semearProcesso(), true, corretor)
+			expect((await notificacoes()).map(l => [l.destinatarioId, l.tipo])).toEqual([
+				[ADMIN_ID, 'DOCUMENTO_PARA_REVISAR'],
+			])
+		})
+	})
+
 	describe('documento para revisar', () => {
 		const dados = { tipo: 'COMPROVANTE_RESIDENCIA', situacao: 'AGUARDANDO_REVISAO' }
 
@@ -757,6 +899,58 @@ describe('notificação · derivada do evento de auditoria', () => {
 
 			const linhas = await notificacoes()
 			expect(linhas.map(l => l.destinatarioId)).toEqual([ADMIN_ID])
+		})
+	})
+
+	/**
+	 * Task 89: o pedido de documento personalizado é tarefa do corretor, que fala com o cliente. O nome e
+	 * a descrição vêm da vaga; o evento não os leva.
+	 */
+	describe('documento pedido', () => {
+		const semearVaga = async () => {
+			const id = randomUUID()
+			await db.insert(documentoPersonalizado).values({
+				id,
+				clienteId: CLIENTE_ID,
+				negociacaoId: NEGOCIACAO_ID,
+				nome: 'Declaração do empregador',
+				descricao: 'Com o salário de setembro',
+				criadoPor: CORRESPONDENTE_ID,
+			})
+			return id
+		}
+
+		it('o correspondente pede: avisa o corretor da negociação, com o nome e a descrição', async () => {
+			const vaga = await semearVaga()
+			await gravar(
+				'pedir_documento_personalizado',
+				'documento_personalizado',
+				vaga,
+				{ negociacaoId: NEGOCIACAO_ID },
+				correspondente,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo, l.titulo])).toEqual([
+				[CORRETOR_ID, 'PENDENCIA_DO_CORRESPONDENTE', 'Documento pedido'],
+			])
+			expect(linhas[0]?.descricao).toBe(
+				'Declaração do empregador de Thiago Souza · Com o salário de setembro',
+			)
+			expect([linhas[0]?.entidade, linhas[0]?.entidadeId]).toEqual(['cliente', CLIENTE_ID])
+		})
+
+		it('o próprio corretor pede: ninguém é avisado', async () => {
+			const vaga = await semearVaga()
+			await gravar(
+				'pedir_documento_personalizado',
+				'documento_personalizado',
+				vaga,
+				{ negociacaoId: NEGOCIACAO_ID },
+				corretor,
+			)
+
+			expect(await notificacoes()).toEqual([])
 		})
 	})
 

@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 import { Convite } from '@equipe/entities'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
 import { ConviteRepository, UsuarioRepository } from '@equipe/repositories'
-import { AceitarConvite } from '@equipe/usecases'
+import { AceitarConvite, AceitarConviteInputSchema } from '@equipe/usecases'
 import { Papel } from '@shared/auth'
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { BaseError } from '@shared/types/BaseError'
@@ -11,6 +11,7 @@ import { CORRETOR_ID, DADOS_DE_CORRETOR, dadosDeCorretor, TABELAS, TestBed } fro
 
 const EMAIL = 'novato@dwimoveisjp.com.br'
 const SENHA = 'uma-senha-bem-comprida-1234'
+const WHATSAPP = '83988887777'
 
 /**
  * Modo `mock`: o `ContasDeAcesso` real criaria conta de verdade no Auth local, e `auth.users`
@@ -54,7 +55,7 @@ describe('AceitarConvite', () => {
 	it('cria a pessoa com o papel do convite', async () => {
 		const token = await convidar(Papel.CORRESPONDENTE)
 
-		const { usuarioId, papel } = await aceitar.execute({ token, senha: SENHA })
+		const { usuarioId, papel } = await aceitar.execute({ token, senha: SENHA, whatsapp: WHATSAPP })
 
 		expect(papel).toBe(Papel.CORRESPONDENTE)
 		expect((await usuarios.findById(usuarioId))?.email).toBe(EMAIL)
@@ -137,12 +138,86 @@ describe('AceitarConvite', () => {
 			expect((await usuarios.findById(usuarioId))?.dadosDoCorretor?.value).toEqual(corrigidos)
 		})
 
-		it('outros perfis não pedem nem guardam os dados', async () => {
+		it('outros perfis não pedem nem guardam CRECI e CPF, só o WhatsApp', async () => {
 			const token = await convidar(Papel.CORRESPONDENTE)
 
 			const { usuarioId } = await aceitar.execute({ token, senha: SENHA, ...DADOS_DE_CORRETOR })
 
-			expect((await usuarios.findById(usuarioId))?.dadosDoCorretor).toBeNull()
+			const criado = await usuarios.findById(usuarioId)
+			expect(criado?.dadosDoCorretor).toBeNull()
+			expect(criado?.whatsapp).toBe(DADOS_DE_CORRETOR.whatsapp)
+		})
+	})
+
+	/** Task 92 (reunião de 08/10): todo papel tem WhatsApp, e é no aceite que a pessoa o informa. */
+	describe('WhatsApp de todo papel', () => {
+		for (const papel of [Papel.CORRESPONDENTE, Papel.GERENTE, Papel.FINANCEIRO]) {
+			it(`${papel} nasce com o WhatsApp que informou`, async () => {
+				const token = await convidar(papel)
+
+				const { usuarioId } = await aceitar.execute({ token, senha: SENHA, whatsapp: '(83) 9 8888-7777' })
+
+				expect((await usuarios.findById(usuarioId))?.whatsapp).toBe(WHATSAPP)
+			})
+		}
+
+		/**
+		 * Task 40: o bcrypt do Auth conta bytes e para em 72, e o `max(72)` do Zod conta unidades UTF-16. Uma
+		 * senha de 72 caracteres com acento ou emoji passava aqui e tinha mais de 72 bytes.
+		 */
+		it('a senha cabe em 72 bytes: acento e emoji contam mais de um', () => {
+			const passa = (senha: string) => AceitarConviteInputSchema.safeParse({ token: 't', senha }).success
+			expect(passa('a'.repeat(72))).toBe(true)
+			expect(passa('a'.repeat(12))).toBe(true)
+			expect(passa(`${'a'.repeat(71)}ç`)).toBe(false) // 72 caracteres, 73 bytes
+			expect(passa('🔑'.repeat(36))).toBe(false) // 72 unidades UTF-16, 144 bytes
+			expect(passa('a'.repeat(73))).toBe(false)
+			expect(passa('a'.repeat(11))).toBe(false)
+		})
+
+		it('a senha longa em bytes é recusada antes de criar a conta, e o convite segue valendo', async () => {
+			const token = await convidar(Papel.GERENTE)
+
+			const { error } = await tryCatchAsync(() =>
+				aceitar.execute({ token, senha: `${'a'.repeat(71)}ç`, whatsapp: WHATSAPP }),
+			)
+
+			expect(error).toBeDefined()
+			expect(await usuarios.findByEmail(EMAIL)).toBeNull()
+			expect(await convites.findPendentePorEmail(EMAIL)).not.toBeNull()
+		})
+
+		it('sem o WhatsApp, recusa com WHATSAPP_OBRIGATORIO antes de criar a conta', async () => {
+			const token = await convidar(Papel.GERENTE)
+
+			const { error } = await tryCatchAsync(() => aceitar.execute({ token, senha: SENHA }))
+
+			expect((error as BaseError).code).toBe('WHATSAPP_OBRIGATORIO')
+			expect(await usuarios.findByEmail(EMAIL)).toBeNull()
+			expect(await convites.findPendentePorEmail(EMAIL)).not.toBeNull()
+		})
+
+		/**
+		 * Review da #221 (Codex, P2): o link antigo de corretor, sem `papel`, abre a tela sem CRECI e CPF e manda
+		 * só o WhatsApp. Com os dados guardados no convite (de antes de 06/10), o número guardado vencia o que a
+		 * pessoa acabou de digitar, calado.
+		 */
+		it('no convite de corretor que já traz os dados, vale o WhatsApp digitado no aceite', async () => {
+			const token = await convidar(Papel.CORRETOR)
+
+			const { usuarioId } = await aceitar.execute({ token, senha: SENHA, whatsapp: '(83) 9 8888-7777' })
+
+			const criado = await usuarios.findById(usuarioId)
+			expect(criado?.whatsapp).toBe(WHATSAPP)
+			expect(criado?.dadosDoCorretor?.value).toEqual({ ...DADOS_DE_CORRETOR, whatsapp: WHATSAPP })
+		})
+
+		it('o corretor nasce com o WhatsApp dos dados dele', async () => {
+			const token = await convidar(Papel.CORRETOR)
+
+			const { usuarioId } = await aceitar.execute({ token, senha: SENHA })
+
+			expect((await usuarios.findById(usuarioId))?.whatsapp).toBe(DADOS_DE_CORRETOR.whatsapp)
 		})
 	})
 

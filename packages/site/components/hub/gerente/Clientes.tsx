@@ -8,9 +8,10 @@ import {
 } from '@/lib/hub/creditoNaCarteira'
 import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { Abas } from '../Abas'
+import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
-import { ETAPA_CLIENTE, type EtapaCliente } from '../etapas'
+import { type EtapaCliente, etapaDoCliente } from '../etapas'
 import type { NavbarProps } from '../Navbar'
 import { Painel } from '../Painel'
 import { Seletor } from '../Seletor'
@@ -47,6 +48,11 @@ export interface ClienteNaCarteira {
 	 * "Aguardando análise" ou "Crédito não aprovado". Ausente, o selo da etapa, como no pen.
 	 */
 	credito?: string | null
+	/**
+	 * Task 92: o WhatsApp do cliente, só dígitos; `null` sem telefone. Ausente (a API de antes), a coluna
+	 * CONTATO nem aparece, e a A03 fica como no pen.
+	 */
+	whatsapp?: string | null
 }
 
 export interface ClientesProps {
@@ -82,6 +88,8 @@ export interface ClientesProps {
 
 /** A03 · Admin — clientes (pfG6f). */
 export function Clientes(props: ClientesProps) {
+	// a API da task 92 manda o campo em toda linha (nulo sem telefone); a de antes, em nenhuma
+	const comContato = props.clientes.some(cliente => cliente.whatsapp !== undefined)
 	return (
 		<TelaHub
 			navbar={{
@@ -139,6 +147,7 @@ export function Clientes(props: ClientesProps) {
 					}
 					colunas={[
 						{ rotulo: 'CLIENTE', destaque: true },
+						...(comContato ? [{ rotulo: 'CONTATO', largura: 120 }] : []),
 						{ rotulo: 'CPF', largura: 140 },
 						{ rotulo: 'UNIDADE', largura: 210 },
 						{ rotulo: 'CORRETOR', largura: 140 },
@@ -158,6 +167,16 @@ export function Clientes(props: ClientesProps) {
 							) : (
 								cliente.nome
 							),
+							...(comContato
+								? [
+										<BotaoWhatsApp
+											key="contato"
+											forma="link"
+											telefone={cliente.whatsapp ?? null}
+											de={cliente.nome}
+										/>,
+									]
+								: []),
 							cliente.cpf,
 							cliente.unidade ?? '—',
 							cliente.corretor,
@@ -198,6 +217,6 @@ function SeletorDeCorretor(props: ClientesProps) {
 
 /** O selo da etapa, ou o do crédito (task 72) quando a linha tem um. */
 function SeloDaEtapa({ cliente }: { cliente: ClienteNaCarteira }) {
-	const selo = seloNaCarteira(ETAPA_CLIENTE[cliente.etapa], cliente.credito)
+	const selo = seloNaCarteira(etapaDoCliente(cliente.etapa), cliente.credito)
 	return <Selo tom={selo.tom}>{selo.rotulo}</Selo>
 }

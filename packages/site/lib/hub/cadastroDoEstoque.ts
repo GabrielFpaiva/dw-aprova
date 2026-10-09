@@ -28,6 +28,8 @@ export type CampoDoEmpreendimento =
 	| 'uf'
 	| 'descricao'
 	| 'caracteristicas'
+	/** O valor do prédio (task 93): dele saem simulação, VGV e comissão, já que ninguém cadastra unidade. */
+	| 'valor'
 
 export type ValoresDoEmpreendimento = Record<CampoDoEmpreendimento, string>
 
@@ -48,6 +50,7 @@ export const EMPREENDIMENTO_VAZIO: ValoresDoEmpreendimento = {
 	uf: '',
 	descricao: '',
 	caracteristicas: '',
+	valor: '',
 }
 
 /** "58038-000", montado enquanto se digita. */
@@ -89,6 +92,12 @@ export function validarEmpreendimento(v: ValoresDoEmpreendimento): ErrosDe<Campo
 		erros.uf = v.uf.trim()
 			? { mensagem: 'A UF tem duas letras, como PB.', pendencia: 'UF inválida' }
 			: obrigatorio('UF', 'a')
+	// Opcional, como na API: o empreendimento de antes não tinha. Sem ele, a venda não assina.
+	if (v.valor.trim() && !valorDigitado(v.valor))
+		erros.valor = {
+			mensagem: 'Valor inválido. Use só números, como 281.000,00.',
+			pendencia: 'Valor inválido',
+		}
 	return erros
 }
 
@@ -108,6 +117,8 @@ export function corpoDoEmpreendimento(v: ValoresDoEmpreendimento, galeria: Image
 		caracteristicas: caracteristicasDigitadas(v.caracteristicas),
 		// Chave, nunca URL: a URL da foto antiga expira em 1 h, e a API só aceita `fotos/…` e `galeria/…`.
 		galeria: galeria.map(imagem => imagem.chave),
+		// em branco é null: a edição sem valor apaga o que estava, como o Gerente pediu
+		valor: valorDigitado(v.valor),
 	}
 }
 
@@ -123,6 +134,17 @@ export interface EmpreendimentoLido {
 	/** As chaves, todas. É isto que volta no `PUT`. */
 	galeriaChaves: string[]
 	publicado: boolean
+	/** O valor do prédio (task 93); a API de antes não manda. */
+	valor?: string | null
+}
+
+/** "281000.00" vira "281.000", e "281000.50" vira "281.000,50": o formato de quem digita. */
+function valorNaEdicao(decimal: string): string {
+	const n = Number(decimal)
+	return n.toLocaleString('pt-BR', {
+		minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+		maximumFractionDigits: 2,
+	})
 }
 
 export function valoresDoEmpreendimento(e: EmpreendimentoLido): ValoresDoEmpreendimento {
@@ -136,6 +158,7 @@ export function valoresDoEmpreendimento(e: EmpreendimentoLido): ValoresDoEmpreen
 		uf: e.endereco.uf,
 		descricao: e.descricao,
 		caracteristicas: e.caracteristicas.join('\n'),
+		valor: e.valor ? valorNaEdicao(e.valor) : '',
 	}
 }
 
@@ -195,35 +218,7 @@ export function mensagemDoEnvioDaImagem(nome: string, erro: unknown): string {
 	return `Não deu para enviar ${nome}. Tente de novo.`
 }
 
-// ─── Unidade ───────────────────────────────────────────────────────────────────
-
-export type CampoDaUnidade = 'bloco' | 'numero' | 'andar' | 'planta' | 'quartos' | 'metragem' | 'valor'
-
-export type ValoresDaUnidade = Record<CampoDaUnidade, string>
-
-export const UNIDADE_VAZIA: ValoresDaUnidade = {
-	bloco: '',
-	numero: '',
-	andar: '',
-	planta: '',
-	quartos: '',
-	metragem: '',
-	valor: '',
-}
-
-const INT4 = 2147483647
-
-/**
- * "78,5" ou "78.50" como número com até duas casas; null se não é isso. Com vírgula, o ponto é
- * milhar ("1.200,50"); sem ela, o ponto é a casa decimal.
- */
-export function metragemDigitada(texto: string): number | null {
-	const semUnidade = texto.replace(/\s|m²|m2/gi, '')
-	const limpo = semUnidade.includes(',') ? semUnidade.replace(/\./g, '').replace(',', '.') : semUnidade
-	if (!/^\d+(\.\d{1,2})?$/.test(limpo)) return null
-	const n = Number(limpo)
-	return n > 0 && n <= 999999.99 ? n : null
-}
+// ─── Valor ─────────────────────────────────────────────────────────────────────
 
 /**
  * O valor que a API aceita (`valorDaUnidadeAceito`, em `packages/api/src/estoque/objects`): até 10
@@ -233,140 +228,4 @@ export function metragemDigitada(texto: string): number | null {
 export function valorDigitado(texto: string): string | null {
 	const decimal = decimalDigitado(texto)
 	return decimal && /^\d{1,10}(\.\d{1,2})?$/.test(decimal) && Number(decimal) > 0 ? decimal : null
-}
-
-function inteiroDigitado(texto: string, minimo: number): number | null {
-	const limpo = texto.trim()
-	if (!/^-?\d+$/.test(limpo)) return null
-	const n = Number(limpo)
-	return n >= minimo && n <= INT4 ? n : null
-}
-
-export function validarUnidade(v: ValoresDaUnidade): ErrosDe<CampoDaUnidade> {
-	const erros: ErrosDe<CampoDaUnidade> = {}
-	const texto = (campo: 'bloco' | 'numero' | 'planta', rotulo: string, max: number) => {
-		const valor = v[campo].trim()
-		if (!valor) erros[campo] = obrigatorio(rotulo)
-		else if (valor.length > max)
-			erros[campo] = { mensagem: `Use até ${max} caracteres.`, pendencia: `${rotulo} longo demais` }
-	}
-	texto('bloco', 'Bloco', 32)
-	texto('numero', 'Número', 32)
-	texto('planta', 'Planta', 120)
-
-	if (!v.andar.trim()) erros.andar = obrigatorio('Andar')
-	else if (inteiroDigitado(v.andar, -INT4 - 1) === null)
-		erros.andar = { mensagem: 'O andar é um número inteiro, como 7 ou -1.', pendencia: 'Andar inválido' }
-
-	if (!v.quartos.trim()) erros.quartos = { mensagem: 'Informe os quartos.', pendencia: 'Quartos em branco' }
-	else if (inteiroDigitado(v.quartos, 0) === null)
-		erros.quartos = { mensagem: 'Quartos é um número inteiro, 0 ou mais.', pendencia: 'Quartos inválido' }
-
-	if (!v.metragem.trim()) erros.metragem = obrigatorio('Metragem', 'a')
-	else if (metragemDigitada(v.metragem) === null)
-		erros.metragem = {
-			mensagem: 'Use a área em m², com até duas casas: 78 ou 78,50.',
-			pendencia: 'Metragem inválida',
-		}
-
-	if (!v.valor.trim()) erros.valor = obrigatorio('Valor')
-	else if (decimalDigitado(v.valor) !== null && Number(decimalDigitado(v.valor)) === 0)
-		erros.valor = { mensagem: 'O valor da unidade tem de ser maior que zero.', pendencia: 'Valor zerado' }
-	else if (valorDigitado(v.valor) === null)
-		erros.valor = {
-			mensagem: 'Use reais com até dois centavos: 342.000 ou 342.000,50.',
-			pendencia: 'Valor inválido',
-		}
-	return erros
-}
-
-/** O corpo de `POST /unidades` e de `PUT /unidades/:id` (sem o id). Só chamar depois de validar. */
-export function corpoDaUnidade(empreendimentoId: string, v: ValoresDaUnidade) {
-	return {
-		empreendimentoId,
-		bloco: v.bloco.trim(),
-		numero: v.numero.trim(),
-		andar: Number(v.andar.trim()),
-		planta: v.planta.trim(),
-		quartos: Number(v.quartos.trim()),
-		metragem: metragemDigitada(v.metragem) as number,
-		// String, não número: a API recusa `342000` e aceita `"342000.00"`.
-		valor: valorDigitado(v.valor) as string,
-	}
-}
-
-/** Uma unidade como `GET /empreendimentos-admin/:id/unidades` devolve. */
-export interface UnidadeLida {
-	id: string
-	empreendimentoId: string
-	bloco: string
-	numero: string
-	andar: number
-	planta: string
-	quartos: number
-	metragem: number
-	valor: string
-	estado: 'DISPONIVEL' | 'EM_NEGOCIACAO' | 'RESERVADA' | 'VENDIDA' | 'BLOQUEADA'
-}
-
-const brasileiro = (n: number, casas: number) =>
-	n.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: 2 })
-
-export function valoresDaUnidade(u: UnidadeLida): ValoresDaUnidade {
-	const valor = Number(u.valor)
-	return {
-		bloco: u.bloco,
-		numero: u.numero,
-		andar: String(u.andar),
-		planta: u.planta,
-		quartos: String(u.quartos),
-		metragem: brasileiro(u.metragem, 0),
-		valor: brasileiro(valor, Number.isInteger(valor) ? 0 : 2),
-	}
-}
-
-const VENDA_CONGELADA =
-	'A venda mantém o VGV registrado na assinatura do contrato: mudar aqui muda só o preço atual da unidade.'
-
-/**
- * O aviso da A10 para a unidade presa a uma negociação; o `EditarUnidade` aceita a troca em qualquer
- * estado. Desde a task 70 a negociação congela o VGV no contrato (`negociacao.vgv`): o contrato
- * reserva a unidade e a entrega a vende (`MOVIMENTO_DE_UNIDADE`, na API), então a reservada e a
- * vendida já têm a venda gravada, e a mudança de preço não chega a ela. A em negociação ainda não
- * assinou: o contrato vai levar o valor que estiver salvo na hora.
- */
-const AVISO_DO_VALOR: Partial<Record<UnidadeLida['estado'], string>> = {
-	EM_NEGOCIACAO:
-		'Esta unidade está em negociação e o contrato ainda não foi assinado. O valor salvo aqui é o que a venda vai registrar na assinatura.',
-	RESERVADA: `Esta unidade está reservada: o contrato já foi assinado. ${VENDA_CONGELADA}`,
-	VENDIDA: `Esta unidade já foi vendida. ${VENDA_CONGELADA}`,
-}
-
-export function avisoDoValorDaUnidade(estado: UnidadeLida['estado']): string | undefined {
-	return AVISO_DO_VALOR[estado]
-}
-
-const PENDENCIA_DA_DUPLICATA = 'Bloco e número repetidos'
-
-/** O 409 de unidade repetida vira erro no número, que é o que se corrige. */
-export function erroDeUnidadeDuplicada(v: ValoresDaUnidade): ErrosDe<CampoDaUnidade> {
-	return {
-		numero: {
-			mensagem: `Já existe a unidade ${v.bloco.trim()} · ${v.numero.trim()} neste empreendimento.`,
-			pendencia: PENDENCIA_DA_DUPLICATA,
-		},
-	}
-}
-
-/** O erro do número é o da duplicata (bloco e número), e não um do próprio número? */
-export function ehDuplicata(erro: ErroDoCampo | undefined): boolean {
-	return erro?.pendencia === PENDENCIA_DA_DUPLICATA
-}
-
-/**
- * A leitura da lista de unidades de um empreendimento (A10), na aba Todas. Os formulários voltam a ela
- * depois de salvar e a releem antes de ir, para a lista não abrir sem o que acabou de ser salvo.
- */
-export function caminhoDasUnidades(empreendimentoId: string): string {
-	return `/hub/admin/imoveis/${empreendimentoId}`
 }

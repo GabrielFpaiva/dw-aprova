@@ -120,6 +120,21 @@ describe('mensagemDoErroDoProcesso', () => {
 		expect(new Set(textos).size).toBe(textos.length)
 	})
 
+	/**
+	 * Task 40: a API recusa a data pela mesma regra do campo. Chega aqui o que a tela deixou passar (o dia
+	 * virou com o diálogo aberto), e as duas camadas dizem igual.
+	 */
+	it('a data recusada pela API diz o mesmo que o campo', () => {
+		const agora = new Date('2026-10-09T18:00:00.000Z')
+		const doCampo = (data: string) => (corpoDoEnvio('CX-1', data, agora) as { erro: string }).erro
+		expect(mensagemDoErroDoProcesso(new ErroDaApi(422, 'ENVIADO_EM_NO_FUTURO'), GENERICA)).toBe(
+			doCampo('10/10/2026'),
+		)
+		expect(mensagemDoErroDoProcesso(new ErroDaApi(422, 'ENVIADO_EM_INVALIDO'), GENERICA)).toBe(
+			doCampo('31/12/1999'),
+		)
+	})
+
 	it('erro sem código conhecido, ou que nem veio da API, fica com a genérica de quem chamou', () => {
 		expect(mensagemDoErroDoProcesso(new ErroDaApi(500, 'ERRO_INESPERADO'), GENERICA)).toBe(GENERICA)
 		expect(mensagemDoErroDoProcesso(new TypeError('Failed to fetch'), GENERICA)).toBe(GENERICA)
@@ -184,5 +199,17 @@ describe('encerraOEnvio', () => {
 		])
 			expect(encerraOEnvio(new ErroDaApi(409, codigo))).toBe(false)
 		expect(encerraOEnvio(new TypeError('Failed to fetch'))).toBe(false)
+	})
+})
+
+/**
+ * Review da #219 (Codex): o PDF assinado que sumiu do storage não volta com a releitura (a leitura só vê a
+ * chave gravada). O texto não promete tela atualizada, e diz o que fazer.
+ */
+describe('mensagemDoErroDoProcesso · o PDF assinado que sumiu', () => {
+	it('não diz que a tela foi atualizada, e manda pedir o arquivo ao corretor', () => {
+		const texto = mensagemDoErroDoProcesso(new ErroDaApi(404, 'ASSINADO_INEXISTENTE'), 'genérica')
+		expect(texto).not.toContain('atualizada')
+		expect(texto).toContain('corretor')
 	})
 })

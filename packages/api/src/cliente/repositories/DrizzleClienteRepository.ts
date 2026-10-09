@@ -41,6 +41,7 @@ const toEntity = (row: Row): Cliente =>
 			? { tipo: row.rendaTipo as TipoRenda, valorMensalCentavos: row.rendaValorCentavos }
 			: null,
 		estadoCivil: row.estadoCivil as EstadoCivil | null,
+		primeiroImovel: row.primeiroImovel,
 	})
 
 @injectable()
@@ -177,6 +178,7 @@ export class DrizzleClienteRepository extends ClienteRepository {
 			rendaTipo: entity.renda?.tipo ?? null,
 			rendaValorCentavos: entity.renda?.valorMensalCentavos ?? null,
 			estadoCivil: entity.estadoCivil,
+			primeiroImovel: entity.primeiroImovel,
 			updatedAt: new Date(),
 		}
 
@@ -239,6 +241,7 @@ export class DrizzleClienteRepository extends ClienteRepository {
 				rendaTipo: entity.renda?.tipo ?? null,
 				rendaValorCentavos: entity.renda?.valorMensalCentavos ?? null,
 				estadoCivil: entity.estadoCivil,
+				primeiroImovel: entity.primeiroImovel,
 			})
 			.onConflictDoNothing({ target: clienteTable.cpf })
 			.returning()

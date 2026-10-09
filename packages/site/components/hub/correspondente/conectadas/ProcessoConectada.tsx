@@ -1,10 +1,22 @@
 'use client'
 
+import { RotateCcw } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useSearchParams } from 'next/navigation'
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import { baixarPrintDaAnalise, resumoDoCredito } from '@/lib/hub/analiseDeCredito'
+import { erroDoArquivo } from '@/lib/hub/anexo'
 import { comAnotacoes } from '@/lib/hub/anotacao'
-import { chamarApi, ErroDaApi } from '@/lib/hub/api'
+import { baixarArquivo, chamarApi, ErroDaApi } from '@/lib/hub/api'
+import {
+	cancelarPedidoEAtualizar,
+	encerraOCancelamento,
+	encerrarCancelamentoRecusado,
+	enviarDocumentoPersonalizado,
+	mensagemDoCancelamento,
+	mensagemDoPersonalizado,
+	semPedidoCancelado,
+} from '@/lib/hub/documentoPersonalizado'
 import {
 	corpoDoEnvio,
 	type EnvioDigitado,
@@ -16,13 +28,16 @@ import {
 } from '@/lib/hub/envioAoBanco'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { data, diaMes, diasNaEtapa, iniciais as iniciaisDe } from '@/lib/hub/formatar'
-import { liberarFormulario, problemaDoFormulario } from '@/lib/hub/formulario'
+import { caminhoDoAssinado, liberarFormulario, problemaDoFormulario } from '@/lib/hub/formulario'
 import { useAcao } from '@/lib/hub/useAcao'
 import { ETAPA_ADICIONADA, useAdicionarEtapa } from '@/lib/hub/useAdicionarEtapa'
 import { useAnaliseDeCredito } from '@/lib/hub/useAnaliseDeCredito'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { DialogoDeAnaliseDeCredito } from '../../DialogoDeAnaliseDeCredito'
 import { DialogoDeAnotacao } from '../../DialogoDeAnotacao'
+import { DialogoDeCancelarPedido } from '../../DialogoDeCancelarPedido'
+import { DialogoDeMotivo } from '../../DialogoDeMotivo'
+import { DialogoDoDocumentoPersonalizado } from '../../DialogoDoDocumentoPersonalizado'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { etapaBancaria, rotuloNoCabecalho } from '../../etapas'
 import { HistoricoConectada } from '../../gerente/conectadas/AbasDeLeituraConectadas'
@@ -31,6 +46,7 @@ import { DialogoDeEnvio } from '../DialogoDeEnvio'
 import { type AbaDoProcesso, type AcaoDireta, Processo } from '../Processo'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
 import {
+	acoesNaTela,
 	complementosDasEtapas,
 	dadosDoProcesso,
 	type ProcessoLido,
@@ -64,6 +80,12 @@ const TELA_VELHA = new Set([
 	'ASSINADO_NAO_RECEBIDO',
 ])
 
+/**
+ * Os erros do "Refazer simulação" que nenhuma nova tentativa resolve e que não tiram a ação da leitura
+ * (a negociação encerrada, o processo que sumiu): fecham o diálogo, e o erro fica sobre a tela.
+ */
+const ENCERRA_O_REFAZER = new Set(['NEGOCIACAO_ENCERRADA', 'PROCESSO_NAO_ENCONTRADO'])
+
 function detalheDoRetorno(r: ProcessoLido['retornos'][number]): string {
 	const rotulo = r.tipo === 'CONFORMIDADE' ? 'Em conformidade' : 'Não está em conformidade'
 	if (r.resolvidoEm) return `${rotulo} · ${diaMes(r.recebidoEm)} · corrigida em ${diaMes(r.resolvidoEm)}`
@@ -92,8 +114,41 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 		leitura.estado === 'pronta' ? (leitura.dados.negociacaoId ?? null) : null,
 		leitura.recarregar,
 	)
-	/** A análise de crédito (task 65): o POST relê a C02 antes de fechar o diálogo. */
-	const analise = useAnaliseDeCredito(id, leitura.recarregar)
+	/**
+	 * A análise de crédito (task 65): o POST relê a C02 antes de fechar o diálogo. O print (task 96) acima
+	 * do limite da G05 nem sobe.
+	 */
+	const analise = useAnaliseDeCredito(
+		id,
+		leitura.recarregar,
+		false,
+		leitura.estado === 'pronta' ? leitura.dados.limiteDeArquivoMb : undefined,
+	)
+	/** O "Refazer simulação" (task 87): o motivo digitado, com o diálogo aberto; `null` fechado. */
+	const [refazer, setRefazer] = useState<string | null>(null)
+	/** O PDF assinado respondeu `ASSINADO_INEXISTENTE`: a releitura não tira o botão, isto tira. */
+	const [assinadoIndisponivel, setAssinadoIndisponivel] = useState(false)
+	/** Trava o segundo clique no mesmo instante: o estado `enviando` só chega na próxima renderização. */
+	const outroEmVoo = useRef(false)
+	/** O "Pedir documento" da aba Documentos (task 89): pedido sem arquivo, ou anexo com ele. */
+	const [outro, setOutro] = useState<{
+		nome: string
+		descricao: string
+		arquivo: File | null
+		/** A vaga que uma tentativa com arquivo já abriu: a seguinte anexa nela (review da #222). */
+		vagaId?: string
+		enviando?: boolean
+		erro?: string
+	} | null>(null)
+	/** O "Cancelar pedido" da aba Documentos (task 97): o pedido em confirmação, e a resposta da API. */
+	const [cancelando, setCancelando] = useState<{
+		id: string
+		nome: string
+		enviando?: boolean
+		erro?: string
+	} | null>(null)
+	/** Trava o segundo clique no mesmo instante: o `enviando` só chega na próxima renderização. */
+	const cancelamentoEmVoo = useRef(false)
 	const base = `/dwhub/financiamentos/${id}`
 	const navbar = {
 		ativa: 'financiamentos' as const,
@@ -161,6 +216,31 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 			})
 	}
 
+	/**
+	 * O PDF assinado que o corretor subiu (task 88): `POST /processos-caixa/:id/assinado/arquivo`, como o
+	 * formulário — sem finalidade nem carimbo, e auditado. Baixa direto: é para mandar ao banco.
+	 */
+	async function baixarAssinado() {
+		if (andamento.ocupada) return
+		andamento.limparErro()
+		await andamento.executar('BAIXAR_ASSINADO', async () => {
+			try {
+				const url = URL.createObjectURL(await baixarArquivo(caminhoDoAssinado(id), {}))
+				const link = document.createElement('a')
+				link.href = url
+				link.download = 'formulario-assinado.pdf'
+				link.click()
+				setTimeout(() => URL.revokeObjectURL(url), 60_000)
+			} catch (e) {
+				// o arquivo sumiu: a leitura ainda vê a chave, então o botão sai daqui (review da #219)
+				if (e instanceof ErroDaApi && e.codigo === 'ASSINADO_INEXISTENTE') setAssinadoIndisponivel(true)
+				// o processo mudou: a releitura acerta a tela
+				if (e instanceof ErroDaApi && (e.status === 404 || e.status === 409)) void leitura.recarregar()
+				throw e
+			}
+		})
+	}
+
 	/** Escreve e relê. Se a API diz que a tela está velha, relê do mesmo jeito e devolve o erro. */
 	async function escreverEReler(caminho: string, metodo: 'POST' | 'PATCH', corpo: unknown) {
 		try {
@@ -170,6 +250,50 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 			throw e
 		}
 		await leitura.recarregar()
+	}
+
+	/**
+	 * O print da análise (task 96): baixa direto, com evento na API. Sumido do storage, o erro diz e a
+	 * tela relê.
+	 */
+	async function baixarPrint() {
+		if (andamento.ocupada) return
+		andamento.limparErro()
+		await andamento.executar('BAIXAR_PRINT', async () => {
+			try {
+				await baixarPrintDaAnalise(id)
+			} catch (e) {
+				if (e instanceof ErroDaApi && e.status === 404) void leitura.recarregar()
+				throw e
+			}
+		})
+	}
+
+	/**
+	 * O "Refazer simulação" (task 87): volta o processo à simulação, com o motivo, e relê. Recusado, o
+	 * diálogo fica aberto com a recusa; se a releitura tirou a ação (outra aba já refez ou enviou), ele
+	 * fecha com ela (`refazerAberto`), e o erro terminal que não a tira também o fecha.
+	 */
+	async function refazerSimulacao() {
+		if (refazer === null || !refazer.trim() || andamento.ocupada) return
+		let encerrou = false
+		const refez = await andamento.executar('REFAZER_SIMULACAO', () =>
+			escreverEReler(`/processos-caixa/${id}/simulacao/refazer`, 'POST', { motivo: refazer.trim() }).catch(
+				e => {
+					encerrou = e instanceof ErroDaApi && !!e.codigo && ENCERRA_O_REFAZER.has(e.codigo)
+					throw e
+				},
+			),
+		)
+		if (!refez) {
+			if (encerrou) setRefazer(null)
+			return
+		}
+		setRefazer(null)
+		setAviso({
+			texto: 'O processo voltou para a simulação. Cadastre a nova; o corretor vai registrar outro aceite.',
+			chave: Date.now(),
+		})
 	}
 
 	/**
@@ -206,8 +330,76 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 
 	/** Só com a API que já manda a negociação e diz que ela recebe anotação; o diálogo some com a ação. */
 	const podeAnotar = Boolean(l.negociacaoId && l.podeAnotar)
+
+	/**
+	 * O "Pedir documento" (task 89): sem arquivo, o pedido vai ao corretor, que é avisado e o tem na fila;
+	 * com arquivo, o documento já entra para revisão, como os que o corretor anexa.
+	 */
+	const enviarOutro = async (negociacaoId: string, limiteMb: number) => {
+		if (!outro || outro.enviando || outroEmVoo.current) return
+		if (outro.arquivo) {
+			const invalido = erroDoArquivo(outro.arquivo, limiteMb)
+			if (invalido) return setOutro({ ...outro, erro: invalido })
+		}
+		setOutro({ ...outro, enviando: true, erro: undefined })
+		outroEmVoo.current = true
+		try {
+			await enviarDocumentoPersonalizado({
+				negociacaoId,
+				pedido: outro,
+				arquivo: outro.arquivo,
+				vagaId: outro.vagaId,
+				aoAbrirVaga: vagaId => setOutro(atual => atual && { ...atual, vagaId }),
+			})
+			await leitura.recarregar()
+			setOutro(null)
+			setAviso({
+				texto: outro.arquivo
+					? `${outro.nome.trim()} anexado. Ele está na lista para revisar.`
+					: `Pedido registrado: ${outro.nome.trim()}. O corretor foi avisado.`,
+				chave: Date.now(),
+			})
+		} catch (e) {
+			setOutro(atual => atual && { ...atual, enviando: false, erro: mensagemDoPersonalizado(e) })
+		} finally {
+			outroEmVoo.current = false
+		}
+	}
+	/**
+	 * Cancela o pedido confirmado (task 97). Fecha o diálogo só depois de reler, para a linha não piscar; a
+	 * recusa que diz que a tela está velha (já tem arquivo, sumiu) também fecha e relê.
+	 */
+	const confirmarCancelamento = async () => {
+		if (!cancelando || cancelando.enviando || cancelamentoEmVoo.current) return
+		cancelamentoEmVoo.current = true
+		setCancelando({ ...cancelando, enviando: true, erro: undefined })
+		try {
+			await cancelarPedidoEAtualizar(cancelando, {
+				removerDaLista: id => leitura.atualizarCache(dados => semPedidoCancelado(dados, id)),
+				recarregar: leitura.recarregarComResultado,
+				fechar: () => setCancelando(null),
+				avisar: texto => setAviso({ texto, chave: Date.now() }),
+			})
+		} catch (e) {
+			if (encerraOCancelamento(e)) {
+				await encerrarCancelamentoRecusado(e, {
+					recarregar: leitura.recarregarComResultado,
+					fechar: () => setCancelando(null),
+					avisar: texto => setAviso({ texto, chave: Date.now() }),
+				})
+				return
+			}
+			setCancelando({ ...cancelando, enviando: false, erro: mensagemDoCancelamento(e) })
+		} finally {
+			cancelamentoEmVoo.current = false
+		}
+	}
 	/** A ação vem da API; se a releitura a tirar (outra pessoa registrou), o diálogo some com ela. */
 	const podeAnalisar = l.acoes.includes('REGISTRAR_ANALISE_DE_CREDITO')
+	/** A análise registrada, com a descrição e o print (task 96) quando a API os manda. */
+	const credito = l.complemento.credito ?? null
+	/** O mesmo para o "Refazer simulação": sem a ação na leitura, o diálogo não fica aberto. */
+	const refazerAberto = refazer !== null && l.acoes.includes('REFAZER_SIMULACAO') ? refazer : null
 
 	const mudarEnvio = (campo: 'protocolo' | 'data', valor: string) => {
 		if (!envio) return
@@ -229,8 +421,12 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 						tom: etapa.tom,
 					},
 					dados: dadosDoProcesso(l.processo),
+					cliente: l.processo.cliente,
+					corretor: l.processo.corretor,
+					whatsappDoCliente: l.processo.clienteWhatsapp ?? null,
+					whatsappDoCorretor: l.processo.corretorWhatsapp ?? null,
 				}}
-				acoes={l.acoes}
+				acoes={acoesNaTela(l.acoes, assinadoIndisponivel)}
 				financeiro={l.financeiro ?? null}
 				contagem={l.contagem}
 				abaAtiva={aba}
@@ -264,12 +460,27 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 					titulo: r.descricao,
 					detalhe: detalheDoRetorno(r),
 				}))}
-				documentos={l.documentos.map(d => ({
-					id: d.id,
-					nome: NOME_DO_DOCUMENTO[d.tipo] ?? d.tipo,
-					situacao: d.situacao,
-					href: `/dwhub/documentos/${d.id}`,
-				}))}
+				documentos={[
+					...l.documentos.map(d => ({
+						id: d.id,
+						// o personalizado (task 89) vai pelo nome que alguém deu a ele
+						nome: d.nome ?? NOME_DO_DOCUMENTO[d.tipo] ?? d.tipo,
+						situacao: d.situacao,
+						href: `/dwhub/documentos/${d.id}`,
+					})),
+					...(l.pedidos ?? []).map(v => ({
+						id: v.id,
+						nome: v.nome,
+						situacao: 'PEDIDO' as const,
+						// task 97: a API manda `podeCancelar` só ao correspondente que pediu, sem arquivo nenhum
+						aoCancelar: v.podeCancelar ? () => setCancelando({ id: v.id, nome: v.nome }) : undefined,
+					})),
+				]}
+				aoPedirDocumento={
+					l.podePedirDocumento && l.negociacaoId && !andamento.ocupada
+						? () => setOutro({ nome: '', descricao: '', arquivo: null })
+						: undefined
+				}
 				simulacoes={l.simulacoes.map(s => ({
 					id: s.id,
 					data: data(s.registradaEm),
@@ -282,9 +493,28 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 					pendencia: `${base}/retorno?tipo=INCONFORMIDADE&corretor=1`,
 				}}
 				aoAgir={agir}
-				ocupada={andamento.ocupada as AcaoDireta | 'LIBERAR_FORMULARIO' | null}
+				ocupada={andamento.ocupada as AcaoDireta | 'LIBERAR_FORMULARIO' | 'BAIXAR_ASSINADO' | null}
 				aoLiberarFormulario={andamento.ocupada ? undefined : liberar}
+				aoBaixarAssinado={baixarAssinado}
 				formularioLiberado={l.complemento.assinatura?.formularioEm != null}
+				aoRefazerSimulacao={
+					l.acoes.includes('REFAZER_SIMULACAO') && !andamento.ocupada
+						? () => {
+								andamento.limparErro()
+								setRefazer('')
+							}
+						: undefined
+				}
+				analiseDeCredito={
+					credito && (credito.descricao || credito.temPrint)
+						? {
+								resumo: resumoDoCredito(credito),
+								descricao: credito.descricao ?? null,
+								aoBaixarPrint: credito.temPrint ? baixarPrint : undefined,
+								baixandoPrint: andamento.ocupada === 'BAIXAR_PRINT',
+							}
+						: null
+				}
 				aoRegistrarCredito={
 					podeAnalisar && !andamento.ocupada
 						? () => {
@@ -305,6 +535,11 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 						erro={analise.erro}
 						aoEscolher={analise.escolher}
 						aoMudarCondicao={analise.mudarCondicao}
+						comAnexos={l.acoes.includes('ANEXOS_DA_ANALISE')}
+						descricao={analise.descricao}
+						aoMudarDescricao={analise.mudarDescricao}
+						print={analise.print}
+						aoEscolherPrint={analise.escolherPrint}
 						aoCancelar={analise.fechar}
 						aoSalvar={async () => {
 							const texto = await analise.salvar()
@@ -323,6 +558,59 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 						aoSalvar={async texto => {
 							if (await adicionarEtapa.salvar(texto)) setAviso({ texto: ETAPA_ADICIONADA, chave: Date.now() })
 						}}
+					/>
+				) : refazerAberto !== null ? (
+					<DialogoDeMotivo
+						key="refazer"
+						icone={RotateCcw}
+						tom="warn"
+						titulo="Refazer simulação"
+						subtitulo={`${l.processo.cliente} · ${l.processo.unidade}`}
+						acao={{ rotulo: 'Refazer simulação', icone: RotateCcw }}
+						texto="O processo volta para a simulação. O aceite do cliente e o formulário liberado deixam de valer: cadastre a simulação nova, e o corretor registra outro aceite."
+						motivo={refazerAberto}
+						enviando={andamento.ocupada === 'REFAZER_SIMULACAO'}
+						erro={andamento.erro}
+						aoMudarMotivo={motivo => {
+							andamento.limparErro()
+							setRefazer(motivo)
+						}}
+						aoCancelar={() => {
+							andamento.limparErro()
+							setRefazer(null)
+						}}
+						aoConfirmar={refazerSimulacao}
+					/>
+				) : cancelando ? (
+					<DialogoDeCancelarPedido
+						key="cancelar-pedido"
+						nome={cancelando.nome}
+						enviando={cancelando.enviando}
+						erro={cancelando.erro}
+						aoVoltar={() => setCancelando(null)}
+						aoConfirmar={confirmarCancelamento}
+					/>
+				) : outro && l.negociacaoId ? (
+					<DialogoDoDocumentoPersonalizado
+						key="outro"
+						subtitulo={`${l.processo.cliente} · ${l.processo.unidade}`}
+						nome={outro.nome}
+						descricao={outro.descricao}
+						arquivo={outro.arquivo?.name ?? null}
+						vagaAberta={Boolean(outro.vagaId)}
+						limiteDeArquivoMb={l.limiteDeArquivoMb}
+						enviando={outro.enviando}
+						erro={outro.erro}
+						aoMudarNome={nome => setOutro({ ...outro, nome, erro: undefined })}
+						aoMudarDescricao={descricao => setOutro({ ...outro, descricao, erro: undefined })}
+						aoEscolherArquivo={arquivo => setOutro({ ...outro, arquivo, erro: undefined })}
+						aoCancelar={() => {
+							if (outro.enviando) return
+							// a vaga aberta numa tentativa que falhou fica pendente na lista: relê para ela aparecer
+							if (outro.vagaId) void leitura.recarregar()
+							setOutro(null)
+						}}
+						aoConfirmar={() => enviarOutro(l.negociacaoId as string, l.limiteDeArquivoMb)}
 					/>
 				) : envioAberto ? (
 					<DialogoDeEnvio

@@ -64,7 +64,10 @@ describe('financiamento · RegistrarAnaliseDeCredito', () => {
 		quem: { usuario: typeof correspondente.usuario } = correspondente,
 		condicao?: string | null,
 	) =>
-		new RegistrarAnaliseDeCredito(ps, ns, fs).execute({ id: processoId, resultado, condicao } as never, quem)
+		new RegistrarAnaliseDeCredito(ps, ns, fs, storage).execute(
+			{ id: processoId, resultado, condicao } as never,
+			quem,
+		)
 	const simular = (processoId: string) =>
 		new RegistrarSimulacao(ps, ns, ss, storage).execute(
 			{ id: processoId, ...valores, pdf: subirPdf(storage, processoId) },
@@ -130,6 +133,8 @@ describe('financiamento · RegistrarAnaliseDeCredito', () => {
 		expect(evento?.dados).toEqual({
 			etapa: E.CREDITO_NAO_APROVADO,
 			resultado: R.CONDICIONADO,
+			comDescricao: false,
+			comPrint: false,
 			followUpId: fs.todos()[0]?.id.value,
 			followUpNovo: true,
 		})
@@ -200,7 +205,12 @@ describe('financiamento · RegistrarAnaliseDeCredito', () => {
 			await registrar(processoId, R.APROVADO_30)
 			expect(fs.todos()).toHaveLength(0)
 			const [evento] = await eventosDe('registrar_analise_de_credito')
-			expect(evento?.dados).toEqual({ etapa: E.ANALISE_CREDITO, resultado: R.APROVADO_30 })
+			expect(evento?.dados).toEqual({
+				etapa: E.ANALISE_CREDITO,
+				resultado: R.APROVADO_30,
+				comDescricao: false,
+				comPrint: false,
+			})
 		})
 
 		it('o follow-up vivo do cliente continua; o retomado dá lugar ao novo', async () => {

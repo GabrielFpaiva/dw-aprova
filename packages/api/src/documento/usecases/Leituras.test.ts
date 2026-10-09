@@ -7,6 +7,7 @@ import { Documento } from '@documento/entities'
 import { AcaoDocumento, OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
 import {
 	MockAcessoDocumentoRepository,
+	MockDocumentoPersonalizadoRepository,
 	MockDocumentoRepository,
 	MockEventoDocumentoRepository,
 } from '@documento/repositories'
@@ -131,10 +132,14 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 		new DevolverDocumento(documentos, negociacoes, clientes, acessos).execute({ id, motivo }, ctx)
 
 	const listarDoCliente = (ctx = corretor, clienteId = CLIENTE) =>
-		new ListarDocumentosDoCliente(documentos, negociacoes, clientes, acessos, usuarios).execute(
-			{ id: clienteId },
-			ctx,
-		)
+		new ListarDocumentosDoCliente(
+			documentos,
+			negociacoes,
+			clientes,
+			acessos,
+			usuarios,
+			new MockDocumentoPersonalizadoRepository(),
+		).execute({ id: clienteId }, ctx)
 
 	/** Os itens das duas levas e os de fora da regra, numa lista só: quem procura um tipo não liga para a seção. */
 	const todosOsItens = async (ctx = corretor) => {

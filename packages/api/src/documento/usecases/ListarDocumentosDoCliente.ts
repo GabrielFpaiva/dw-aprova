@@ -5,9 +5,13 @@ import { escopoDe } from '@cliente/objects'
 import { ClienteRepository } from '@cliente/repositories'
 import type { Documento } from '@documento/entities'
 import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
-import { alcanca, checklistDoCliente, type ItemDoChecklist } from '@documento/objects'
+import { alcanca, arquivoDaVaga, checklistDoCliente, type ItemDoChecklist } from '@documento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { AcessoDocumentoRepository, DocumentoRepository } from '@documento/repositories'
+import {
+	AcessoDocumentoRepository,
+	DocumentoPersonalizadoRepository,
+	DocumentoRepository,
+} from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { UsuarioRepository } from '@equipe/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -45,6 +49,8 @@ export const DocumentoResumoSchema = z.object({
 	revisadoEm: z.date().nullable(),
 	motivoDevolucao: z.string().nullable(),
 	enviadoEm: z.date(),
+	/** A vaga do documento personalizado (task 89): o nome e a descrição que a tela escreve no lugar do tipo. */
+	personalizado: z.object({ id: z.string(), nome: z.string(), descricao: z.string() }).nullable(),
 })
 
 export function paraResumo(documento: Documento): z.infer<typeof DocumentoResumoSchema> {
@@ -64,6 +70,13 @@ export function paraResumo(documento: Documento): z.infer<typeof DocumentoResumo
 		revisadoEm: documento.revisadoEm,
 		motivoDevolucao: documento.motivoDevolucao,
 		enviadoEm: documento.enviadoEm,
+		personalizado: documento.personalizado
+			? {
+					id: documento.personalizado.id.value,
+					nome: documento.personalizado.nome,
+					descricao: documento.personalizado.descricao,
+				}
+			: null,
 	}
 }
 
@@ -113,6 +126,25 @@ const ItemSchema = z.object({
 	acessoTerminaEm: z.date().nullable(),
 })
 
+/**
+ * A vaga de um documento personalizado (task 89): o nome e a descrição que alguém pediu, quem pediu e
+ * quando, e o arquivo dela (`arquivoDaVaga`) com o mesmo acesso das outras linhas. `documento` nulo é o
+ * pedido pendente.
+ */
+const PersonalizadoSchema = ItemSchema.omit({ tipo: true }).extend({
+	id: z.string(),
+	nome: z.string(),
+	descricao: z.string(),
+	negociacaoId: z.string(),
+	pedidoPorNome: z.string().nullable(),
+	pedidoEm: z.date(),
+	/**
+	 * Task 97: o pedido da negociação ativa que quem lê pediu (ou qualquer um, para o Gerente), sem
+	 * nenhum documento apontando para a vaga, nem um envio parado. A B09 e a D05 oferecem "Cancelar pedido".
+	 */
+	podeCancelar: z.boolean(),
+})
+
 export const ListarDocumentosDoClienteOutputSchema = z.object({
 	/** Quem é o dono da ficha: a B09 escreve "Documentos de Ana Paula Santos" no título. */
 	cliente: z.object({ id: z.string(), nome: z.string() }),
@@ -135,6 +167,11 @@ export const ListarDocumentosDoClienteOutputSchema = z.object({
 	 * anterior cujo tipo tem vaga (`foraDasVagasVisiveis`); os outros papéis veem todos.
 	 */
 	outros: z.array(ItemSchema),
+	/**
+	 * Os documentos personalizados (task 89), fora das levas e dos `outros`: toda vaga com arquivo, e o
+	 * pedido pendente só da negociação ativa (na encerrada não há mais onde anexar). Não contam no "X de Y".
+	 */
+	personalizados: z.array(PersonalizadoSchema),
 	/** A renda declarada; nula enquanto ninguém declarou, e aí a primeira leva sai sem contracheque. */
 	renda: z.object({ tipo: z.enum(TipoRenda), valorMensalCentavos: z.number().nullable() }).nullable(),
 	/** O tamanho máximo por arquivo que vale agora, em MB: a B09 escreve "até N MB" com ele. */
@@ -179,6 +216,7 @@ export class ListarDocumentosDoCliente extends Handler<
 		private readonly clientes: ClienteRepository,
 		private readonly acessos: AcessoDocumentoRepository,
 		private readonly usuarios: UsuarioRepository,
+		private readonly vagas: DocumentoPersonalizadoRepository,
 	) {
 		super()
 	}
@@ -197,12 +235,16 @@ export class ListarDocumentosDoCliente extends Handler<
 		}
 
 		const documentosDoCliente = await this.documentos.findDoCliente(input.id, ctx.tx)
+		const vagasDoCliente = await this.vagas.findDoCliente(input.id, ctx.tx)
 		const renda = cliente.renda?.tipo ?? null
 		const nomes = await this.usuarios.nomesPorId(
-			documentosDoCliente.flatMap(d => [
-				...(d.revisadoPor ? [d.revisadoPor.value] : []),
-				...(d.anexadoPor ? [d.anexadoPor.value] : []),
-			]),
+			[
+				...documentosDoCliente.flatMap(d => [
+					...(d.revisadoPor ? [d.revisadoPor.value] : []),
+					...(d.anexadoPor ? [d.anexadoPor.value] : []),
+				]),
+				...vagasDoCliente.map(v => v.criadoPor.value),
+			],
 			ctx.tx,
 		)
 		const negociacaoAtiva = await this.negociacoes.findAtivaDoCliente(cliente.id.value, ctx.tx)
@@ -285,10 +327,43 @@ export class ListarDocumentosDoCliente extends Handler<
 			}),
 		)
 
+		const arquivos = documentosDoCliente.map(d => ({
+			documento: d,
+			personalizadoId: d.personalizado?.id.value ?? null,
+			situacao: d.situacao,
+			estaVivo: d.estaVivo,
+		}))
+		const personalizados = await Promise.all(
+			vagasDoCliente.flatMap(vaga => {
+				const arquivo = arquivoDaVaga(vaga.id.value, arquivos)?.documento ?? null
+				if (!arquivo && vaga.negociacaoId.value !== negociacaoAtivaId) return []
+				return [
+					(async () => {
+						const [item] = await comAcesso([{ tipo: TipoDocumento.PERSONALIZADO, documento: arquivo }])
+						const { tipo: _, ...linha } = item as NonNullable<typeof item>
+						return {
+							...linha,
+							id: vaga.id.value,
+							nome: vaga.nome,
+							descricao: vaga.descricao,
+							negociacaoId: vaga.negociacaoId.value,
+							pedidoPorNome: nomes.get(vaga.criadoPor.value) ?? null,
+							pedidoEm: vaga.criadoEm,
+							podeCancelar:
+								vaga.negociacaoId.value === negociacaoAtivaId &&
+								(vaga.criadoPor.value === usuario.id || usuario.papel === Papel.GERENTE) &&
+								!documentosDoCliente.some(d => d.personalizado?.id.value === vaga.id.value),
+						}
+					})(),
+				]
+			}),
+		)
+
 		return {
 			cliente: { id: cliente.id.value, nome: cliente.nome ?? 'Cliente sem nome' },
 			levas,
 			outros: await comAcesso(checklist.outros),
+			personalizados,
 			renda: cliente.renda?.props() ?? null,
 			limiteDeArquivoMb: await limiteDeArquivoVigenteMb(ctx.tx),
 			negociacaoAtivaId,

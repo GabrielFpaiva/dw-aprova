@@ -14,6 +14,7 @@ const meta: Meta<typeof NovoCliente> = {
 			telefone: '(83) 9 9912-4477',
 			email: 'ana.paula.santos@gmail.com',
 			estadoCivil: '',
+			primeiroImovel: '',
 		},
 		estado: { tipo: 'formulario' },
 	},
@@ -29,6 +30,7 @@ const ENVIADO = {
 	telefone: '(83) 9 9912-4477',
 	email: 'ana.paula.santos@gmail.com',
 	estadoCivil: 'CASADO',
+	primeiroImovel: 'SIM',
 }
 
 export const B14NovoCliente: Story = {
@@ -79,6 +81,7 @@ export const ErroDeValidacao: Story = {
 			telefone: '(83) 9 9912-4477',
 			email: 'ana.paula.santos@gmail',
 			estadoCivil: 'CASADO',
+			primeiroImovel: 'SIM',
 		},
 		estado: {
 			tipo: 'invalido',

@@ -1,5 +1,5 @@
-import type { OrigemDocumento, TipoDocumento } from '@documento/enums'
-import { SITUACOES_VIVAS, SituacaoDocumento } from '@documento/enums'
+import type { OrigemDocumento } from '@documento/enums'
+import { SITUACOES_VIVAS, SituacaoDocumento, TipoDocumento } from '@documento/enums'
 import type { DomainErrors } from '@documento/errors'
 import { AggregateRoot } from '@shared/entities'
 import { Id } from '@shared/objects'
@@ -21,6 +21,10 @@ export interface DocumentoProps {
 	revisadoEm: Date | null
 	motivoDevolucao: string | null
 	enviadoEm: Date
+	/** A vaga do personalizado e a cópia do nome e da descrição dela; nulos nos tipos da lista (task 89). */
+	personalizadoId?: string | null
+	nomePersonalizado?: string | null
+	descricaoPersonalizada?: string | null
 	/**
 	 * Quando virou `ABANDONADO`: o `updated_at` da linha, que o `save` grava no relógio da aplicação e
 	 * que não muda mais (o estado é final). Nulo fora dele; opcional para quem restaura sem banco.
@@ -39,6 +43,15 @@ export interface NovoDocumento {
 	/** Nulo quando veio do app: quem enviou foi o próprio cliente. */
 	anexadoPor: string | null
 	tentativa: number
+	/** A vaga que o `PERSONALIZADO` preenche (task 89). Os tipos da lista não têm. */
+	personalizado?: { id: string; nome: string; descricao: string } | null
+}
+
+/** A vaga do documento personalizado, como o arquivo a carrega: o nome e a descrição são cópia. */
+export interface VagaDoDocumento {
+	id: Id
+	nome: string
+	descricao: string
 }
 
 const TRANSICOES: Record<SituacaoDocumento, SituacaoDocumento[]> = {
@@ -80,11 +93,16 @@ export class Documento extends AggregateRoot {
 		private motivo: string | null,
 		readonly enviadoEm: Date,
 		private abandonoData: Date | null = null,
+		readonly personalizado: VagaDoDocumento | null = null,
 	) {
 		super(id)
 	}
 
 	static criar(props: NovoDocumento): Documento {
+		const vaga = props.personalizado ?? null
+		if ((props.tipo === TipoDocumento.PERSONALIZADO) !== (vaga !== null)) {
+			throw new BaseError<DomainErrors>('VAGA_PERSONALIZADA_INCOERENTE', { tipo: props.tipo })
+		}
 		return new Documento(
 			new Id(),
 			new Id(props.clienteId),
@@ -101,6 +119,8 @@ export class Documento extends AggregateRoot {
 			null,
 			null,
 			new Date(),
+			null,
+			vaga ? { id: new Id(vaga.id), nome: vaga.nome, descricao: vaga.descricao } : null,
 		)
 	}
 
@@ -135,6 +155,14 @@ export class Documento extends AggregateRoot {
 			corromper('tentativa fora de 1..n', props.tentativa)
 		}
 
+		const personalizadoId = props.personalizadoId ?? null
+		const nomePersonalizado = props.nomePersonalizado ?? null
+		const descricaoPersonalizada = props.descricaoPersonalizada ?? null
+		const temVaga = personalizadoId !== null && nomePersonalizado !== null && descricaoPersonalizada !== null
+		if ((props.tipo === TipoDocumento.PERSONALIZADO) !== temVaga) {
+			corromper('personalizado exige a vaga com nome e descrição, e só ele', personalizadoId)
+		}
+
 		return new Documento(
 			new Id(props.id),
 			new Id(props.clienteId),
@@ -152,6 +180,13 @@ export class Documento extends AggregateRoot {
 			props.motivoDevolucao,
 			props.enviadoEm,
 			props.situacao === SituacaoDocumento.ABANDONADO ? (props.abandonadoEm ?? null) : null,
+			temVaga
+				? {
+						id: new Id(personalizadoId as string),
+						nome: nomePersonalizado as string,
+						descricao: descricaoPersonalizada as string,
+					}
+				: null,
 		)
 	}
 

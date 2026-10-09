@@ -1,72 +1,50 @@
-import { Building2, Scan } from 'lucide-react'
-import { Abas } from '../Abas'
+import { Building2, Layers } from 'lucide-react'
+import { PREFERENCIAS_DE_ANDAR, type PreferenciaDeAndar } from '@/lib/hub/preferenciaDeAndar'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
+import { CampoDeEscolha } from '../CampoDeEscolha'
 import { LinkDeAcao } from '../LinkDeAcao'
-import { Seletor } from '../Seletor'
-import { Selo, type TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
 import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
 
-export type EstadoDaUnidade = 'DISPONIVEL' | 'EM_NEGOCIACAO' | 'RESERVADA' | 'VENDIDA' | 'BLOQUEADA'
-
-const ESTADO: Record<EstadoDaUnidade, { rotulo: string; tom: TomSelo }> = {
-	DISPONIVEL: { rotulo: 'Disponível', tom: 'green' },
-	EM_NEGOCIACAO: { rotulo: 'Em negociação', tom: 'warn' },
-	RESERVADA: { rotulo: 'Reservada', tom: 'info' },
-	VENDIDA: { rotulo: 'Vendida', tom: 'neutro' },
-	BLOQUEADA: { rotulo: 'Bloqueada', tom: 'danger' },
-}
-
-export type AbaDeImoveis = 'DISPONIVEL' | 'EM_NEGOCIACAO' | 'RESERVADA' | 'VENDIDA'
-
-const ABAS: { id: AbaDeImoveis; rotulo: string }[] = [
-	{ id: 'DISPONIVEL', rotulo: 'Disponíveis' },
-	{ id: 'EM_NEGOCIACAO', rotulo: 'Em negociação' },
-	{ id: 'RESERVADA', rotulo: 'Reservadas' },
-	{ id: 'VENDIDA', rotulo: 'Vendidas' },
-]
-
-export interface UnidadeNoEstoque {
+/** Um cartão da B10 (task 93): o empreendimento à venda, com o valor do prédio. */
+export interface EmpreendimentoAVenda {
 	id: string
-	/** "T2 · 411" */
-	unidade: string
-	/** "4º andar · 3 quartos · 76 m²" */
-	detalhe: string
-	/** "R$ 334.000" */
+	nome: string
+	/** "R$ 281.000", ou "Valor a informar" enquanto o Gerente não informa o valor do prédio. */
 	valor: string
-	estado: EstadoDaUnidade
-	/**
-	 * O que o cartão oferece: "Ver detalhes" na consulta; com um cliente escolhido (`?cliente=`),
-	 * "Registrar interesse" ou "Iniciar negociação" na unidade disponível, e `null` nas outras.
-	 */
-	acao: string | null
+	/** A primeira imagem da galeria, assinada; sem ela, o ícone do prédio. */
+	capa: string | null
 }
+
+const OPCOES_DE_ANDAR = PREFERENCIAS_DE_ANDAR.map(p => ({ valor: p.id, rotulo: p.rotulo }))
 
 export interface ImoveisDoCorretorProps {
 	iniciais: string
-	/** "123 unidades disponíveis · consulta apenas, o estoque é do administrador" */
 	subtitulo: string
-	empreendimento: string
-	/** Os empreendimentos para trocar no seletor; sem eles, o seletor só mostra o atual. */
-	empreendimentos?: readonly { id: string; rotulo: string }[]
-	aoTrocarEmpreendimento?: (id: string) => void
-	/** A capa do empreendimento escolhido, assinada. Sem ela, a faixa não aparece. */
-	capa?: string | null
-	abaAtiva: AbaDeImoveis
-	contagem: Record<AbaDeImoveis, number>
+	empreendimentos: EmpreendimentoAVenda[]
 	busca: string
-	unidades: UnidadeNoEstoque[]
-	aoTrocarAba?: (aba: AbaDeImoveis) => void
 	aoBuscar?: (texto: string) => void
-	aoAgir?: (unidadeId: string) => void
-	/** A unidade sendo aberta ou registrada agora: o link dela gira até a próxima tela. */
+	/**
+	 * Com um cliente escolhido (`?cliente=`): "Registrar interesse" ou "Iniciar negociação", e cada cartão
+	 * pede a preferência de andar antes. Sem cliente, `null`: a B10 é só consulta.
+	 */
+	acao: string | null
+	/** A preferência escolhida em cada cartão, pelo id do empreendimento. */
+	preferencias?: Readonly<Record<string, PreferenciaDeAndar | undefined>>
+	aoEscolherPreferencia?: (empreendimentoId: string, preferencia: PreferenciaDeAndar | undefined) => void
+	aoAgir?: (empreendimentoId: string) => void
+	/** O empreendimento sendo aberto ou registrado agora: o link dele gira até a próxima tela. */
 	agindo?: string | null
 	/** O verde da navbar: abre o diálogo que escolhe o cliente e leva à B07 (`useNegociacaoPeloEstoque`). */
 	aoIniciarNegociacao: () => void
 }
 
-/** B10 · Corretor — imóveis (wcGVg). Só consulta: quem mexe no estoque é o administrador. */
+/**
+ * B10 · Corretor — imóveis (wcGVg). Task 93 (reunião de 08/10): ninguém cadastra unidade, então a B10 lista
+ * os empreendimentos à venda com o valor do prédio, e o cliente escolhe só a preferência de andar. O pen
+ * ainda desenha a grade de unidades com abas por estado: a régua acusa essa diferença até o pen mudar.
+ */
 export function ImoveisDoCorretor(props: ImoveisDoCorretorProps) {
 	return (
 		<TelaHub
@@ -82,53 +60,71 @@ export function ImoveisDoCorretor(props: ImoveisDoCorretorProps) {
 			}}
 		>
 			<Cabecalho titulo="Imóveis" subtitulo={props.subtitulo}>
-				<Seletor
-					icone={Building2}
-					rotulo={props.empreendimento}
-					opcoes={props.empreendimentos}
-					aoEscolher={props.aoTrocarEmpreendimento}
-				/>
-			</Cabecalho>
-			{props.capa ? (
-				<img className="dwhub-capa-faixa" src={props.capa} alt={props.empreendimento} decoding="async" />
-			) : null}
-			<Abas
-				ativa={props.abaAtiva}
-				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDeImoveis)}
-				abas={ABAS.map(aba => ({ ...aba, contagem: props.contagem[aba.id] }))}
-			>
 				<Busca
-					placeholder="Buscar bloco ou número"
+					placeholder="Buscar empreendimento"
 					largura={300}
 					valor={props.busca}
 					aoMudar={props.aoBuscar}
 				/>
-			</Abas>
+			</Cabecalho>
+			{props.empreendimentos.length === 0 ? (
+				<p className="dwhub-estado">Nenhum empreendimento com esse nome.</p>
+			) : null}
 			<div className="dwhub-cartoes">
-				{props.unidades.map(u => (
-					<article key={u.id} className="dwhub-cartao-unidade">
+				{props.empreendimentos.map(e => (
+					<article key={e.id} className="dwhub-cartao-unidade" aria-label={e.nome}>
 						<div className="dwhub-cartao-planta">
-							<Scan size={34} />
+							{e.capa ? <img src={e.capa} alt="" decoding="async" /> : <Building2 size={34} />}
 						</div>
 						<div className="dwhub-cartao-conteudo">
 							<div className="dwhub-cartao-topo">
-								<strong>{u.unidade}</strong>
-								<Selo tom={ESTADO[u.estado].tom}>{ESTADO[u.estado].rotulo}</Selo>
+								<strong>{e.nome}</strong>
 							</div>
-							<p>{u.detalhe}</p>
+							<p>Valor do empreendimento</p>
 							<div className="dwhub-cartao-rodape">
-								<strong>{u.valor}</strong>
-								{u.acao ? (
-									<LinkDeAcao carregando={props.agindo === u.id} aoClicar={() => props.aoAgir?.(u.id)}>
-										{u.acao}
-									</LinkDeAcao>
-								) : null}
+								<strong>{e.valor}</strong>
 							</div>
+							{props.acao ? (
+								<EscolhaDoAndar
+									acao={props.acao}
+									preferencia={props.preferencias?.[e.id]}
+									agindo={props.agindo === e.id}
+									aoEscolher={p => props.aoEscolherPreferencia?.(e.id, p)}
+									aoAgir={() => props.aoAgir?.(e.id)}
+								/>
+							) : null}
 						</div>
 					</article>
 				))}
 			</div>
 		</TelaHub>
+	)
+}
+
+/** A preferência de andar e a ação do cartão: a ação só liga com o andar escolhido. */
+function EscolhaDoAndar(props: {
+	acao: string
+	preferencia: PreferenciaDeAndar | undefined
+	agindo: boolean
+	aoEscolher: (preferencia: PreferenciaDeAndar | undefined) => void
+	aoAgir: () => void
+}) {
+	return (
+		<>
+			<CampoDeEscolha
+				rotulo="Preferência de andar"
+				icone={Layers}
+				vazio="Escolha o andar"
+				opcoes={OPCOES_DE_ANDAR}
+				value={props.preferencia ?? ''}
+				onChange={evento => props.aoEscolher((evento.target.value || undefined) as PreferenciaDeAndar)}
+			/>
+			<div className="dwhub-cartao-rodape">
+				<LinkDeAcao carregando={props.agindo} desabilitado={!props.preferencia} aoClicar={props.aoAgir}>
+					{props.acao}
+				</LinkDeAcao>
+			</div>
+		</>
 	)
 }
 

@@ -91,4 +91,46 @@ describe('ObterJornada', () => {
 		expect(out.tipoRenda).toBe(TipoRenda.INFORMAL)
 		expect(out.documentosEnviados).toBe(1)
 	})
+
+	/**
+	 * Task 85 (reunião de 08/10): com a pré-aprovação em análise, o app leva o cliente a explorar os
+	 * imóveis, e o `estado` diz o que mostrar como aviso. Antes, a tela era a 05G, sem saída.
+	 */
+	/**
+	 * Review da #217 (Codex, P2): o estado que o cliente alcança de verdade depois dos quatro documentos é
+	 * DOCUMENTOS_PENDENTES (ninguém chama `enviarParaAnalise()` em produção). O GET /jornada o manda
+	 * explorar, com o estado e a contagem para o app mostrar o aviso.
+	 */
+	it('com os quatro documentos enviados, manda explorar, com o estado e a contagem', async () => {
+		await repository.save(
+			Jornada.restore({
+				id: '6c7d8e9f-0a1b-4c2d-8e3f-4a5b6c7d8e9f',
+				clienteId: CLIENTE_ID,
+				estado: EstadoJornada.DOCUMENTOS_PENDENTES,
+				documentosEnviados: 4,
+			}),
+		)
+
+		const out = await obterJornada.execute({}, { clienteId: CLIENTE_ID })
+
+		expect(out.estado).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
+		expect(out.documentosEnviados).toBe(4)
+		expect(out.telaAtual).toBe(TelaId.EXPLORAR)
+	})
+
+	it('com a pré-aprovação em análise, manda explorar e diz o estado para o aviso', async () => {
+		await repository.save(
+			Jornada.restore({
+				id: '5b6c7d8e-9f01-4a23-b456-789abcdef012',
+				clienteId: CLIENTE_ID,
+				estado: EstadoJornada.EM_ANALISE,
+				documentosEnviados: 4,
+			}),
+		)
+
+		const out = await obterJornada.execute({}, { clienteId: CLIENTE_ID })
+
+		expect(out.estado).toBe(EstadoJornada.EM_ANALISE)
+		expect(out.telaAtual).toBe(TelaId.EXPLORAR)
+	})
 })

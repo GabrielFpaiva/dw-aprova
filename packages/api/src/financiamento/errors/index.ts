@@ -15,6 +15,10 @@ export type DomainErrors =
 	| 'ANALISE_DE_CREDITO_INVALIDA'
 	/** O envio à Caixa sem o formulário assinado recebido (marco 4, task 03). */
 	| 'ASSINADO_NAO_RECEBIDO'
+	/** O dia do envio à Caixa, em Fortaleza, depois de hoje (task 40). */
+	| 'ENVIADO_EM_NO_FUTURO'
+	/** O envio à Caixa com o ano antes de 2000: erro de digitação (task 40). */
+	| 'ENVIADO_EM_INVALIDO'
 	/** O assinado só chega depois de o correspondente liberar o formulário (marco 2). */
 	| 'FORMULARIO_NAO_LIBERADO'
 	/** A chave do formulário não é deste processo (o arquivo do cliente A nunca vira o do B). */
@@ -24,12 +28,30 @@ export type DomainErrors =
 	/** A entrevista só existe em processo de renda informal (`INFORMAL` ou `FORMAL_E_INFORMAL`). */
 	| 'ENTREVISTA_SO_RENDA_INFORMAL'
 export type ApplicationErrors =
+	/**
+	 * O aceite depois do "Refazer simulação" sem a simulação nova (task 87, review da #215): a antiga vale
+	 * para os números que o banco mudou.
+	 */
+	| 'SIMULACAO_NAO_REFEITA'
 	/** O envio à Caixa sem a segunda leva de documentos: `faltam` diz quais e quantos (task 03). */
 	| 'SEGUNDA_LEVA_INCOMPLETA'
+	/**
+	 * O print da análise de crédito não serve (task 96): a chave não é deste processo, o tipo não é
+	 * imagem nem PDF, o arquivo está vazio ou passa do teto.
+	 */
+	| 'PRINT_INVALIDO'
+	/** A URL de envio do print foi pedida, mas o arquivo não chegou ao storage. */
+	| 'PRINT_NAO_ENVIADO'
+	/** A análise não tem print, ou ele sumiu do storage. */
+	| 'PRINT_INEXISTENTE'
 	/** A URL de envio do formulário foi pedida, mas o arquivo não chegou ao storage. */
 	| 'FORMULARIO_NAO_ENVIADO'
 	/** O formulário liberado aponta para um arquivo que sumiu do storage, ou o processo não tem um. */
 	| 'FORMULARIO_INEXISTENTE'
+	/** O corretor registra o assinado só subindo o PDF dele (task 88): sem a chave, recusa. */
+	| 'ASSINADO_SEM_ARQUIVO'
+	/** O processo não tem o PDF assinado (o correspondente registrou sem arquivo), ou ele sumiu do storage. */
+	| 'ASSINADO_INEXISTENTE'
 	/** O arquivo não é o PDF do simulador da Caixa: sem o título dele na página 1, ou ilegível. */
 	| 'PDF_NAO_RECONHECIDO'
 	/**

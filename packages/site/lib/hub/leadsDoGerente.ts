@@ -77,6 +77,16 @@ export const CREDITOS_DA_FILA = [
 ] as const
 export type CreditoNaFila = (typeof CREDITOS_DA_FILA)[number]['id']
 
+/**
+ * A ordem da lista (task 95, reunião de 08/10). Sem ordem, a de sempre (os vencendo o prazo primeiro); com
+ * `RECENTES`, o lead que entrou por último primeiro. A lista e a ordem do `ORDENS_DA_FILA` da API
+ * (`leadsDoGerente.test.ts` compara). É a API que ordena: a tela só manda a escolha.
+ */
+export const ORDENS_DA_FILA = [{ id: 'RECENTES', rotulo: 'Mais recentes' }] as const
+export type OrdemNaFila = (typeof ORDENS_DA_FILA)[number]['id']
+/** O rótulo do seletor sem ordem escolhida: a de sempre, pelo prazo. */
+export const ORDEM_PADRAO_DA_FILA = 'Por prazo'
+
 export interface FiltrosDosLeads {
 	estado: EstadoNaFilaDoGerente | null
 	/** O id do corretor dono da carteira; null é todos. */
@@ -88,6 +98,8 @@ export interface FiltrosDosLeads {
 	/** Task 76; ausentes são todas. */
 	origem?: OrigemNaFila | null
 	credito?: CreditoNaFila | null
+	/** Task 95; ausente é a de sempre. Não recorta: só ordena a lista. */
+	ordem?: OrdemNaFila | null
 }
 
 const umaDas = <T extends string>(opcoes: readonly { id: T }[], valor: string | null): T | null =>
@@ -118,6 +130,7 @@ export function lerFiltrosDosLeads(consulta: ConsultaDaUrl): FiltrosDosLeads {
 		atribuicao: umaDas(ATRIBUICOES_DA_FILA, consulta.get('atribuicao')),
 		origem: umaDas(ORIGENS_DA_FILA, consulta.get('origem')),
 		credito: umaDas(CREDITOS_DA_FILA, consulta.get('credito')),
+		ordem: umaDas(ORDENS_DA_FILA, consulta.get('ordem')),
 	}
 }
 
@@ -131,6 +144,7 @@ function comFiltros(base: string, filtros: FiltrosDosLeads): string {
 	if (filtros.atribuicao) consulta.set('atribuicao', filtros.atribuicao)
 	if (filtros.origem) consulta.set('origem', filtros.origem)
 	if (filtros.credito) consulta.set('credito', filtros.credito)
+	if (filtros.ordem) consulta.set('ordem', filtros.ordem)
 	const texto = consulta.toString()
 	return texto ? `${base}?${texto}` : base
 }
@@ -168,9 +182,11 @@ export function detalhesDosIndicadores(i: IndicadoresDosLeads) {
 	}
 }
 
-/** O subtítulo do painel diz a ordem e o prazo que a G05 tem agora. */
-export const subtituloDaFila = (prazoDias: number) =>
-	`Vencendo o prazo de ${plural(prazoDias, 'dia', 'dias')} primeiro, depois o mais antigo`
+/** O subtítulo do painel diz a ordem aplicada e, na de sempre, o prazo que a G05 tem agora. */
+export const subtituloDaFila = (prazoDias: number, ordem: OrdemNaFila | null = null) =>
+	ordem === 'RECENTES'
+		? 'Mais recentes primeiro'
+		: `Vencendo o prazo de ${plural(prazoDias, 'dia', 'dias')} primeiro, depois o mais antigo`
 
 /** O que a leitura diz que aplicou da triagem e da atribuição (`recorte`, task 72). */
 export interface RecorteDosLeads {
@@ -179,6 +195,8 @@ export interface RecorteDosLeads {
 	/** Task 76; a API da 72 não manda: sem os dois campos, a tela não oferece a origem nem o crédito. */
 	origem?: string | null
 	credito?: string | null
+	/** Task 95; a API de antes da 95 não manda: sem o campo, a tela não oferece a ordem. */
+	ordem?: string | null
 }
 
 /**
@@ -196,18 +214,25 @@ export function recorteNaTela(
 	credito: CreditoNaFila | null
 	/** A API aplica a origem e o crédito (task 76): é ela que diz, com os dois campos no `recorte`. */
 	comOrigemECredito: boolean
+	/** A ordem da URL que a leitura aplicou (task 95); a leitura velha, à vista enquanto a nova lê, diz a dela. */
+	ordem: OrdemNaFila | null
+	/** A API ordena (task 95): ela diz, com o campo `ordem` no `recorte`. */
+	comOrdem: boolean
 } | null {
 	if (!recorte) return null
 	const triagem = filtros.triagem ?? null
 	const atribuicao = filtros.atribuicao ?? null
 	const origem = filtros.origem ?? null
 	const credito = filtros.credito ?? null
+	const ordem = filtros.ordem ?? null
 	return {
 		triagem: triagem !== null && recorte.triagem === triagem ? triagem : null,
 		atribuicao: atribuicao !== null && recorte.atribuicao === atribuicao ? atribuicao : null,
 		origem: origem !== null && recorte.origem === origem ? origem : null,
 		credito: credito !== null && recorte.credito === credito ? credito : null,
 		comOrigemECredito: recorte.origem !== undefined && recorte.credito !== undefined,
+		ordem: ordem !== null && recorte.ordem === ordem ? ordem : null,
+		comOrdem: recorte.ordem !== undefined,
 	}
 }
 

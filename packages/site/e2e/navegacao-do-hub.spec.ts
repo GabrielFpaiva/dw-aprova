@@ -32,43 +32,12 @@ async function entrar(page: Page, papel: 'GERENTE' | 'CORRETOR') {
 	await expect(page).toHaveURL(/\/dwhub$/)
 }
 
-const unidades = (id: string, nome: string) => ({
-	empreendimento: { id, nome, publicado: true },
-	contagem: { TODAS: 1, DISPONIVEL: 1, EM_NEGOCIACAO: 0, RESERVADA: 0, VENDIDA: 0, BLOQUEADA: 0 },
-	unidades: [
-		{
-			id: '44444444-4444-4444-8444-444444444444',
-			bloco: 'T2',
-			numero: '704',
-			andar: 7,
-			quartos: 2,
-			metragem: '78',
-			valor: '342000',
-			estado: 'DISPONIVEL',
-			// a API manda a ação que a unidade admite; a tela do corretor é que não oferece
-			acao: 'BLOQUEAR',
-		},
-	],
-})
-
 async function mockEstoque(page: Page) {
 	await json(page, /\/hub\/admin\/imoveis$/, {
 		empreendimentos: [
-			{ id: EMPREENDIMENTO, nome: 'Reserva do Vale', disponiveis: 1, capa: null, publicado: true },
-			{ id: OUTRO_EMPREENDIMENTO, nome: 'Jardim das Águas', disponiveis: 1, capa: null, publicado: true },
+			{ id: EMPREENDIMENTO, nome: 'Reserva do Vale', valor: '281000.00', capa: null, publicado: true },
+			{ id: OUTRO_EMPREENDIMENTO, nome: 'Jardim das Águas', valor: null, capa: null, publicado: true },
 		],
-	})
-	await page.route(/\/hub\/admin\/imoveis\/[0-9a-f-]+(\?.*)?$/, route => {
-		const outro = route.request().url().includes(OUTRO_EMPREENDIMENTO)
-		return route.fulfill({
-			status: 200,
-			contentType: 'application/json',
-			body: JSON.stringify(
-				outro
-					? unidades(OUTRO_EMPREENDIMENTO, 'Jardim das Águas')
-					: unidades(EMPREENDIMENTO, 'Reserva do Vale'),
-			),
-		})
 	})
 }
 
@@ -97,53 +66,39 @@ const EQUIPE = {
 	],
 }
 
+/** Task 93 (reunião de 08/10): a B10 lista os empreendimentos, e o cliente escolhe só a preferência de andar. */
 test.describe('Corretor no estoque', () => {
-	test('"Ver detalhes" abre as unidades, sem cair em sem-permissão', async ({ page }) => {
+	test('a B10 mostra cada empreendimento com o valor do prédio, só para consulta', async ({ page }) => {
 		await entrar(page, 'CORRETOR')
 		await mockEstoque(page)
 
 		await page.goto('/dwhub/imoveis')
-		await page.getByRole('button', { name: 'Ver detalhes' }).click()
-
-		await expect(page).toHaveURL(new RegExp(`/dwhub/imoveis/${EMPREENDIMENTO}`))
-		await expect(page.getByRole('heading', { name: 'Reserva do Vale' })).toBeVisible()
-		await expect(page).not.toHaveURL(/sem-permissao/)
+		await expect(page.getByRole('article', { name: 'Reserva do Vale' })).toContainText('R$ 281.000')
+		await expect(page.getByRole('article', { name: 'Jardim das Águas' })).toContainText('Valor a informar')
+		// sem cliente escolhido, nada que escreve: nem a preferência, nem a ação do cartão
+		await expect(page.getByLabel('Preferência de andar')).toHaveCount(0)
+		await expect(page.getByRole('button', { name: 'Registrar interesse' })).toHaveCount(0)
 	})
 
-	test('na tela de unidades, o corretor não vê nada que escreve no estoque', async ({ page }) => {
+	test('a página de um empreendimento, para o corretor, é o estoque, sem cair em sem-permissão', async ({
+		page,
+	}) => {
 		await entrar(page, 'CORRETOR')
 		await mockEstoque(page)
 
 		await page.goto(`/dwhub/imoveis/${EMPREENDIMENTO}`)
-		await expect(page.getByText('T2 · 704')).toBeVisible()
-
-		for (const rotulo of [
-			'Editar',
-			'Ocultar do app',
-			'Publicar no app',
-			'Nova unidade',
-			'Bloquear',
-			'Desbloquear',
-		])
-			await expect(page.getByRole('button', { name: rotulo, exact: true })).toHaveCount(0)
-		// o nome da unidade leva à edição, que é só do Gerente
-		await expect(page.getByRole('button', { name: 'T2 · 704' })).toHaveCount(0)
-		await expect(page.getByRole('link', { name: 'T2 · 704' })).toHaveCount(0)
+		await expect(page.getByRole('heading', { name: 'Imóveis' })).toBeVisible()
+		await expect(page).not.toHaveURL(/sem-permissao/)
 	})
 
-	test('o seletor troca de empreendimento e a lista recarrega', async ({ page }) => {
+	test('a busca recorta pelo nome do empreendimento', async ({ page }) => {
 		await entrar(page, 'CORRETOR')
 		await mockEstoque(page)
 
 		await page.goto('/dwhub/imoveis')
-		const seletor = page.locator('[data-slot="seletor"]')
-		await expect(seletor).toHaveText('Reserva do Vale')
-
-		await seletor.click()
-		await page.getByRole('option', { name: /^Jardim das Águas/ }).click()
-
-		await expect(seletor).toHaveText('Jardim das Águas')
-		await expect(page.getByText('T2 · 704')).toBeVisible()
+		await page.getByPlaceholder('Buscar empreendimento').fill('jardim')
+		await expect(page.getByRole('article', { name: 'Jardim das Águas' })).toBeVisible()
+		await expect(page.getByRole('article', { name: 'Reserva do Vale' })).toHaveCount(0)
 	})
 })
 

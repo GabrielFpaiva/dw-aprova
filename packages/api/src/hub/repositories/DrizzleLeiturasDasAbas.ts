@@ -1,6 +1,7 @@
 import type { TipoRenda } from '@cliente/enums'
 import { SITUACOES_VIVAS, type SituacaoDocumento, type TipoDocumento } from '@documento/enums'
-import { checklistDoCliente, documentosNaLista } from '@documento/objects'
+import { checklistDoCliente, documentosNaLista, personalizadosComArquivo } from '@documento/objects'
+import { alvoDescrito } from '@shared/db/alvoNoSql'
 import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
 import { type SQL, sql } from 'drizzle-orm'
@@ -56,19 +57,21 @@ export async function interessesDoCliente(
 	const { rows } = await db.execute<{
 		id: string
 		unidade: string
-		unidade_id: string
-		metragem: string
-		valor: string
+		unidade_id: string | null
+		preferencia_andar: string | null
+		metragem: string | null
+		valor: string | null
 		estado: EstadoDoInteresse
 		created_at: string | Date
 		updated_at: string | Date
 		corretor: string | null
 	}>(sql`
-		select i.id, e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade, u.id as unidade_id,
-			u.metragem, u.valor, i.estado, i.created_at, i.updated_at, cor.nome as corretor
+		select i.id, ${alvoDescrito('e', 'u', 'i')} as unidade, u.id as unidade_id, i.preferencia_andar,
+			-- sem unidade (task 93), o valor do empreendimento e nenhuma metragem
+			u.metragem, coalesce(u.valor, e.valor) as valor, i.estado, i.created_at, i.updated_at, cor.nome as corretor
 		from interesse i
-			join unidade u on u.id = i.unidade_id
-			join empreendimento e on e.id = u.empreendimento_id
+			left join unidade u on u.id = i.unidade_id
+			join empreendimento e on e.id = i.empreendimento_id
 			left join usuario cor on cor.id = i.corretor_id
 		where i.cliente_id = ${clienteId}
 		order by i.created_at desc
@@ -77,6 +80,7 @@ export async function interessesDoCliente(
 		id: linha.id,
 		unidade: linha.unidade,
 		unidadeId: linha.unidade_id,
+		preferenciaAndar: linha.preferencia_andar,
 		metragem: linha.metragem,
 		valor: linha.valor,
 		estado: linha.estado,
@@ -112,24 +116,36 @@ export async function documentosNaAba(clienteId: string, veTudo: boolean): Promi
 		tipo: TipoDocumento
 		negociacao_id: string | null
 		situacao: SituacaoDocumento
+		personalizado_id: string | null
 	}>(sql`
-		select id, tipo::text as tipo, negociacao_id, situacao::text as situacao from documento
+		select id, tipo::text as tipo, negociacao_id, situacao::text as situacao, personalizado_id from documento
 		where cliente_id = ${clienteId}
 		order by created_at desc, id desc
 	`)
-	return documentosNaLista(
-		checklistDoCliente({
-			renda: cliente.renda,
-			documentos: rows.map(d => ({
-				id: { value: d.id },
-				tipo: d.tipo,
-				negociacaoId: d.negociacao_id ? { value: d.negociacao_id } : null,
-				estaVivo: SITUACOES_VIVAS.has(d.situacao),
-			})),
-			negociacaoAtivaId: cliente.negociacao_ativa_id,
-			abertas: new Set(await devolucoesEmAbertoDe(sql`select ${clienteId}::uuid`)),
-			veTudo,
-		}),
+	/** O personalizado (task 89) soma as vagas com arquivo, como a B09 as mostra (`arquivoDaVaga`). */
+	const personalizados = personalizadosComArquivo(
+		rows.map(d => ({
+			personalizadoId: d.personalizado_id,
+			situacao: d.situacao,
+			estaVivo: SITUACOES_VIVAS.has(d.situacao),
+		})),
+	)
+	return (
+		personalizados +
+		documentosNaLista(
+			checklistDoCliente({
+				renda: cliente.renda,
+				documentos: rows.map(d => ({
+					id: { value: d.id },
+					tipo: d.tipo,
+					negociacaoId: d.negociacao_id ? { value: d.negociacao_id } : null,
+					estaVivo: SITUACOES_VIVAS.has(d.situacao),
+				})),
+				negociacaoAtivaId: cliente.negociacao_ativa_id,
+				abertas: new Set(await devolucoesEmAbertoDe(sql`select ${clienteId}::uuid`)),
+				veTudo,
+			}),
+		)
 	)
 }
 
@@ -177,12 +193,13 @@ export async function visitas(recorte: RecorteDaAba, corretorId?: string): Promi
 		remarcacoes: number
 		corretor: string | null
 	}>(sql`
-		select v.id, e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade, v.inicio_em, v.fim_em,
+		select v.id, ${alvoDescrito('e', 'u', 'vi')} as unidade, v.inicio_em, v.fim_em,
 			v.local, v.estado, v.motivo_encerramento as motivo, cor.nome as corretor,
 			(select count(*) from visita_historico h where h.visita_id = v.id)::int as remarcacoes
 		from visita v
-			join unidade u on u.id = v.unidade_id
-			join empreendimento e on e.id = u.empreendimento_id
+			join interesse vi on vi.id = v.interesse_id
+			left join unidade u on u.id = v.unidade_id
+			join empreendimento e on e.id = v.empreendimento_id
 			left join usuario cor on cor.id = v.corretor_id
 		where ${onde}
 		order by v.inicio_em desc

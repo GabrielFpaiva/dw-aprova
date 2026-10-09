@@ -12,8 +12,9 @@ export enum TriagemDoLead {
 }
 
 /**
- * A triagem que fecha o assunto: o botão "Triar" some da A02 depois dela (alterações de 06/10). "Nome
- * limpável" e "Outro" ficam abertas, para dizer depois que o nome limpou ou o que era o outro.
+ * A triagem que fecha o assunto: o botão "Triar" some da A02 depois dela (alterações de 06/10). O
+ * `NOME_LIMPAVEL` ("Pendente" na tela desde a task 94) e o "Outro" ficam abertos, para dizer depois que o
+ * nome limpou ou o que era o outro.
  */
 export const triagemEncerrada = (triagem: TriagemDoLead | null): boolean =>
 	triagem === TriagemDoLead.NOME_LIMPO ||

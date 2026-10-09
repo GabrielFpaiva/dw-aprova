@@ -73,10 +73,12 @@ describe('financiamento · usecases', () => {
 		)
 	/** A simulação espera a análise de crédito aprovada (task 65). */
 	const simular = async (id: string) => {
-		await new RegistrarAnaliseDeCredito(ps, ns, new MockFollowUpRepository()).execute(
-			{ id, resultado: 'APROVADO_30' },
-			dono,
-		)
+		await new RegistrarAnaliseDeCredito(
+			ps,
+			ns,
+			new MockFollowUpRepository(),
+			new MockDocumentoStorage(),
+		).execute({ id, resultado: 'APROVADO_30' }, dono)
 		return new RegistrarSimulacao(ps, ns, ss, storage).execute(
 			{ id, ...numeros, pdf: subirPdf(storage, id) },
 			dono,

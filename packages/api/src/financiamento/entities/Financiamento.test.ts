@@ -227,6 +227,51 @@ describe('ProcessoCaixa · aceite da simulação', () => {
 	})
 })
 /**
+ * Task 40: a data do envio é conferida pelo dia de Fortaleza, como a tela da C02 faz. O dia, e não o
+ * instante: para "hoje" a tela manda o agora do navegador, que pode estar uns minutos adiantado.
+ */
+describe('ProcessoCaixa · a data do envio à Caixa', () => {
+	// 09/10/2026, 15h em Fortaleza (-03:00)
+	const AGORA = new Date('2026-10-09T18:00:00.000Z')
+	const enviar = (enviadoEm: Date, agora = AGORA) => {
+		const p = naEtapa(E.AGUARDANDO_ASSINATURA)
+		p.registrarEnvio('P-1', enviadoEm, agora)
+		return p
+	}
+
+	it('hoje passa, mesmo com o relógio do navegador 5 minutos adiantado', () => {
+		expect(enviar(new Date(AGORA.getTime() + 5 * 60_000)).etapa).toBe(E.DOCUMENTACAO_ENVIADA)
+	})
+
+	it('23h59 de hoje em Fortaleza passa', () => {
+		expect(enviar(new Date('2026-10-10T02:59:00.000Z')).etapa).toBe(E.DOCUMENTACAO_ENVIADA)
+	})
+
+	it('00h00 de amanhã em Fortaleza é recusado, e o processo fica onde estava', () => {
+		const p = naEtapa(E.AGUARDANDO_ASSINATURA)
+		expect(() => p.registrarEnvio('P-1', new Date('2026-10-10T03:00:00.000Z'), AGORA)).toThrow(
+			'ENVIADO_EM_NO_FUTURO',
+		)
+		expect(p.etapa).toBe(E.AGUARDANDO_ASSINATURA)
+		expect(p.toProps().enviadoEm).toBeNull()
+	})
+
+	/** O mesmo dia em UTC, mas o dia seguinte em Fortaleza: o que conta é o dia de lá. */
+	it('agora às 23h e o envio à 01h do dia seguinte é recusado', () => {
+		const agora = new Date('2026-10-10T02:00:00.000Z') // 23h do dia 9 em Fortaleza
+		expect(() => enviar(new Date('2026-10-10T04:00:00.000Z'), agora)).toThrow('ENVIADO_EM_NO_FUTURO')
+	})
+
+	it('um dia de antes passa', () => {
+		expect(enviar(new Date('2026-09-30T15:00:00.000Z')).etapa).toBe(E.DOCUMENTACAO_ENVIADA)
+	})
+
+	it('o ano antes de 2000 é recusado: o mesmo piso da tela', () => {
+		expect(() => enviar(new Date('1999-12-31T15:00:00.000Z'))).toThrow('ENVIADO_EM_INVALIDO')
+		expect(enviar(new Date('2000-01-01T15:00:00.000Z')).etapa).toBe(E.DOCUMENTACAO_ENVIADA)
+	})
+})
+/**
  * Simulação nova só antes do aceite, onde a C02 oferece `CADASTRAR_SIMULACAO` (spec do Hub do
  * correspondente, tabela da C01). Depois do aceite o cliente assina em cima da simulação aceita: uma
  * nova, registrada pela URL, mudava os números sem novo aceite nem volta de etapa (decisões da
@@ -243,12 +288,17 @@ describe('ProcessoCaixa · em que etapa a simulação nova entra', () => {
 		p.registrarSimulacao()
 		expect(p.etapa).toBe(E.SIMULACAO)
 	})
-	/** Task 03, decisão 1 de 29/09: depois do aceite o banco pode mudar as condições, e o processo volta. */
-	it('aguardando assinatura, a simulação nova volta à simulação', () => {
+	/**
+	 * Task 03, decisão 1 de 29/09: depois do aceite o banco pode mudar as condições, e o processo volta. Desde
+	 * a task 87 (08/10) a volta é o `refazerSimulacao`, com motivo; a simulação nova direto é recusada.
+	 */
+	it('aguardando assinatura, recusa a simulação nova direto: a volta é pelo Refazer', () => {
 		const p = naEtapa(E.AGUARDANDO_ASSINATURA)
-		expect(p.aceitaSimulacao).toBe(true)
-		p.registrarSimulacao()
+		expect(p.aceitaSimulacao).toBe(false)
+		expect(() => p.registrarSimulacao()).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
+		p.refazerSimulacao()
 		expect(p.etapa).toBe(E.SIMULACAO)
+		expect(p.aceitaSimulacao).toBe(true)
 	})
 	for (const etapa of [
 		E.DOCUMENTOS_RECEBIDOS,

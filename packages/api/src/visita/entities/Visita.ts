@@ -11,7 +11,10 @@ export interface VisitaProps {
 	id: string
 	interesseId: string
 	clienteId: string
-	unidadeId: string
+	/** Do banco, sempre; opcional para quem monta a de antes à mão e para o Mock (o banco o derivaria da unidade). */
+	empreendimentoId?: string | null
+	/** Só a visita de antes da task 93 tem unidade. */
+	unidadeId: string | null
 	corretorId: string | null
 	estado: EstadoVisita
 	inicioEm: Date
@@ -25,7 +28,9 @@ export interface VisitaProps {
 export interface NovaVisita {
 	interesseId: string
 	clienteId: string
-	unidadeId: string
+	/** Copiados do interesse (task 93): o empreendimento sempre; a unidade, só no interesse de antes. */
+	empreendimentoId?: string | null
+	unidadeId?: string | null
 	corretorId: string | null
 	inicioEm: Date
 	duracaoMinutos?: number
@@ -48,7 +53,8 @@ export class Visita extends AggregateRoot {
 		id: Id,
 		readonly interesseId: Id,
 		readonly clienteId: Id,
-		readonly unidadeId: Id,
+		readonly empreendimentoId: Id | null,
+		readonly unidadeId: Id | null,
 		readonly corretorId: Id | null,
 		private estadoAtual: EstadoVisita,
 		private inicio: Date,
@@ -70,7 +76,8 @@ export class Visita extends AggregateRoot {
 			new Id(),
 			new Id(props.interesseId),
 			new Id(props.clienteId),
-			new Id(props.unidadeId),
+			props.empreendimentoId ? new Id(props.empreendimentoId) : null,
+			props.unidadeId ? new Id(props.unidadeId) : null,
 			props.corretorId ? new Id(props.corretorId) : null,
 			EstadoVisita.AGENDADA,
 			props.inicioEm,
@@ -111,7 +118,8 @@ export class Visita extends AggregateRoot {
 			new Id(props.id),
 			new Id(props.interesseId),
 			new Id(props.clienteId),
-			new Id(props.unidadeId),
+			props.empreendimentoId ? new Id(props.empreendimentoId) : null,
+			props.unidadeId !== null ? new Id(props.unidadeId) : null,
 			props.corretorId !== null ? new Id(props.corretorId) : null,
 			props.estado,
 			props.inicioEm,

@@ -3,6 +3,7 @@ import { db } from '@shared/db/drizzle'
 import { notificacao, usuario } from '@shared/db/drizzle/schema'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EmailProvider } from '@shared/email'
+import { erroParaOLog } from '@shared/log/erroParaOLog'
 import { comLimite } from '@shared/utils/comLimite'
 import { and, asc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
@@ -57,7 +58,7 @@ export class DespachoDeNotificacoes {
 
 			await Promise.all(linhas.map(linha => this.enviar(linha, 'PENDENTE')))
 		} catch (erro) {
-			console.error('notificacao: falha no despacho', { ids, erro })
+			console.error('notificacao: falha no despacho', { ids, erro: erroParaOLog(erro) })
 		}
 	}
 
@@ -88,14 +89,15 @@ export class DespachoDeNotificacoes {
 		}
 
 		const enviados = await Promise.all(
-			[...porDestinatario.values()].map(async grupo => {
+			[...porDestinatario].map(async ([destinatarioId, grupo]) => {
 				try {
 					await comLimite(
 						this.emailProvider.enviar(emailDoResumo(grupo.para, grupo.titulos)),
 						this.limiteDoEnvioMs,
 					)
 				} catch (erro) {
-					console.error('notificacao: falha no resumo diário', { para: grupo.para, erro })
+					// o id, e não o e-mail de quem recebe (task 49)
+					console.error('notificacao: falha no resumo diário', { destinatarioId, erro: erroParaOLog(erro) })
 					return false
 				}
 				await db
@@ -162,7 +164,10 @@ export class DespachoDeNotificacoes {
 			)
 		} catch (erro) {
 			estado = 'FALHOU'
-			console.error('notificacao: falha no envio do e-mail', { notificacaoId: linha.id, erro })
+			console.error('notificacao: falha no envio do e-mail', {
+				notificacaoId: linha.id,
+				erro: erroParaOLog(erro),
+			})
 		}
 		await db
 			.update(notificacao)
@@ -207,7 +212,9 @@ function despachoDisponivel(motivo: string): DespachoDeNotificacoes | null {
 	try {
 		return fabricaDoDespacho()
 	} catch (erro) {
-		console.error(`notificacao: despacho indisponível (${motivo}); e-mails ficam para depois`, { erro })
+		console.error(`notificacao: despacho indisponível (${motivo}); e-mails ficam para depois`, {
+			erro: erroParaOLog(erro),
+		})
 		return null
 	}
 }

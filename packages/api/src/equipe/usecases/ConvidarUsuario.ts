@@ -6,6 +6,7 @@ import { PAPEIS_CONVIDAVEIS, Papel } from '@shared/auth'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EmailProvider } from '@shared/email'
+import { erroParaOLog } from '@shared/log/erroParaOLog'
 import { EmailSchema } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -20,23 +21,16 @@ import { z } from 'zod'
  * normalmente, só o enroll de MFA não consegue abrir sessão sozinho depois — ver o
  * comentário no topo de `packages/site/app/dwhub/convite/[token]/page.tsx`.
  */
-function linkDoConvite(token: string, email: string, nome: string, papel: string): string {
+export function linkDoConvite(token: string, email: string, nome: string, papel: string): string {
 	const base = process.env.HUB_URL ?? 'http://localhost:3000'
 	// o `papel` só diz à tela se pede CRECI, WhatsApp e CPF; quem recusa a falta deles é a API, no aceite
 	const query = new URLSearchParams({ email, nome, papel })
 	return `${base}/dwhub/convite/${token}?${query.toString()}`
 }
 
-/** O e-mail entrega o que hoje só existia na resposta da API — o administrador copiava e
- * repassava; agora o convidado recebe o link direto, pronto para abrir. */
-export function corpoDoConvite(
-	nome: string,
-	token: string,
-	email: string,
-	expiraEm: Date,
-	papel: string,
-): string {
-	const link = linkDoConvite(token, email, nome, papel)
+/** O e-mail entrega o link direto, pronto para abrir. O mesmo link volta na resposta, para o Gerente
+ * copiar quando o e-mail não sai. */
+export function htmlDoConvite(nome: string, link: string, expiraEm: Date): string {
 	return `<p>Olá, ${nome}.</p>
 <p>Você foi convidado para a equipe do DW Hub. Clique no link abaixo para criar sua senha e ativar a verificação em duas etapas:</p>
 <p><a href="${link}">${link}</a></p>
@@ -62,14 +56,18 @@ export const ConvidarUsuarioOutputSchema = z.object({
 	/** A única vez que o token existe fora do navegador de quem foi convidado. */
 	token: z.string(),
 	expiraEm: z.date(),
+	/** O mesmo link do e-mail, para o Gerente copiar e mandar por outro canal (08/10). */
+	link: z.string(),
+	/** `false` quando o provedor recusou: o convite vale, e o link copiado é o caminho. */
+	emailEnviado: z.boolean(),
 })
 
 /**
  * Abre a vaga na equipe. A conta de acesso não nasce aqui — nasce no aceite, para que
  * convite ignorado não deixe conta órfã ocupando o e-mail no reconvite.
  *
- * O token também volta na resposta, então falha no envio não deixa o administrador sem
- * saída — mas em uso normal é o e-mail que entrega o convite.
+ * O link também volta na resposta, então falha no envio não deixa o Gerente sem saída: ele copia
+ * o link e manda por outro canal.
  */
 @injectable()
 export class ConvidarUsuario extends Handler<
@@ -139,23 +137,25 @@ export class ConvidarUsuario extends Handler<
 
 		/**
 		 * Depois do commit: envio é efeito externo, e não deve fazer o convite já gravado desfazer
-		 * transação. Falhando, a recusa diz que o convite existe e o e-mail não saiu: um 500 genérico
-		 * levava o Gerente a convidar de novo e esbarrar em `EMAIL_JA_CONVIDADO` (anexo B, P2 do N6).
+		 * transação. Falhando, a resposta segue com `emailEnviado: false` e o link para copiar: antes era
+		 * 502, e com o Resend em modo de teste em produção o Gerente ficava sem link nenhum (08/10).
 		 */
+		const link = linkDoConvite(token, convite.email, convite.nome, convite.papel)
 		const envio = await tryCatchAsync(() =>
 			this.emailProvider.enviar({
 				para: convite.email,
 				assunto: 'Você foi convidado para o DW Hub',
-				html: corpoDoConvite(convite.nome, token, convite.email, convite.expiraEm, convite.papel),
+				html: htmlDoConvite(convite.nome, link, convite.expiraEm),
 			}),
 		)
 		if (envio.error) {
-			throw new BaseError<ApplicationErrors>('EMAIL_DO_CONVITE_FALHOU', {
+			console.error('[convidar_usuario] e-mail do convite não saiu', {
 				conviteId: convite.id.value,
-				erro: String(envio.error),
+				// o erro do Resend pode citar o e-mail do convidado (task 49)
+				erro: erroParaOLog(envio.error),
 			})
 		}
 
-		return { id: convite.id.value, token, expiraEm: convite.expiraEm }
+		return { id: convite.id.value, token, expiraEm: convite.expiraEm, link, emailEnviado: !envio.error }
 	}
 }

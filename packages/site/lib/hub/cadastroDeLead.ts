@@ -9,10 +9,11 @@ import {
 	somenteDigitos,
 } from './cadastroDeCliente'
 import { mensagemDaAcao } from './falhas'
+import { erroDoPrimeiroImovel, primeiroImovelDoPedido } from './primeiroImovel'
 
 /**
  * O "Novo lead" da B01 (task 18): o `POST /leads/cadastro` cria o cliente do Hub e o lead dele, na
- * carteira de quem cadastra. Nome, CPF e telefone são obrigatórios; o e-mail, não. Sem análise de
+ * carteira de quem cadastra. Nome, CPF, telefone e o primeiro imóvel (task 84) são obrigatórios; o e-mail, não. Sem análise de
  * crédito desde a task 58 (o Serasa saiu do fluxo): o diálogo não pede autorização de consulta.
  */
 export interface ValoresDoLead {
@@ -24,6 +25,8 @@ export interface ValoresDoLead {
 	origem: string
 	/** O texto livre do corretor, até 500 caracteres (opcional). */
 	observacao: string
+	/** "É o primeiro imóvel?" (task 84): `'SIM'`, `'NAO'` ou `''` enquanto não respondeu. Obrigatório. */
+	primeiroImovel: string
 }
 
 export type CampoDoLead = keyof ValoresDoLead
@@ -60,6 +63,7 @@ export function validarLead(v: ValoresDoLead): Partial<Record<CampoDoLead, strin
 			v.observacao.trim().length > OBSERVACAO_MAXIMA
 				? `Use até ${OBSERVACAO_MAXIMA} caracteres na observação.`
 				: undefined,
+		primeiroImovel: erroDoPrimeiroImovel(v.primeiroImovel)?.mensagem,
 	}
 	const erros: Partial<Record<CampoDoLead, string>> = {}
 	for (const campo of Object.keys(porCampo) as CampoDoLead[]) {
@@ -88,6 +92,7 @@ export function corpoDoLead(v: ValoresDoLead) {
 		consentimento: true as const,
 		...(v.origem ? { origem: v.origem } : {}),
 		...(observacao ? { observacao } : {}),
+		primeiroImovel: primeiroImovelDoPedido(v.primeiroImovel),
 	}
 }
 

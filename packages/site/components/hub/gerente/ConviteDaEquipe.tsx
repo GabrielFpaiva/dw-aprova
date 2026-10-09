@@ -1,4 +1,4 @@
-import { Mail, Send, User, UserPlus, Users } from 'lucide-react'
+import { Check, Copy, Link2, Mail, Send, User, UserPlus, Users } from 'lucide-react'
 import { conviteCompleto } from '@/lib/hub/gerente'
 import { PAPEL_LEGIVEL } from '@/lib/papeis'
 import { Campo } from '../Campo'
@@ -118,6 +118,56 @@ export function ReenviarConvite(props: ReenviarConviteProps) {
 				Um e-mail novo vai para {props.email}, com mais 3 dias para aceitar. O link do e-mail anterior deixa
 				de valer.
 			</p>
+		</Dialogo>
+	)
+}
+
+export interface LinkDoConviteProps {
+	nome: string
+	email: string
+	link: string
+	/** `false` quando o provedor recusou: o convite vale, e o link copiado é o caminho. */
+	emailEnviado: boolean
+	copiado?: boolean
+	/** O navegador recusou a área de transferência: a pessoa seleciona o link e copia à mão. */
+	erro?: string
+	aoCopiar?: () => void
+	aoFechar?: () => void
+}
+
+/**
+ * O link do convite, depois de convidar ou reenviar (08/10). O Gerente copia e manda por outro canal
+ * (WhatsApp, por exemplo), e não depende do e-mail chegar. Sem desenho no pen: usa a casca dos diálogos.
+ */
+export function LinkDoConvite(props: LinkDoConviteProps) {
+	return (
+		<Dialogo
+			topo={199}
+			icone={Link2}
+			tom={props.emailEnviado ? 'green' : 'warn'}
+			titulo="Link do convite"
+			subtitulo={`${props.nome} · ${props.email}`}
+			erro={props.erro}
+			aoCancelar={props.aoFechar}
+			rotuloDoCancelar="Fechar"
+			primario={{
+				rotulo: props.copiado ? 'Link copiado' : 'Copiar link',
+				icone: props.copiado ? Check : Copy,
+				aoClicar: props.aoCopiar,
+			}}
+		>
+			<p className="dwhub-dialogo-explicacao">
+				{props.emailEnviado
+					? `O convite foi enviado para ${props.email}. Se preferir, copie o link e mande por outro canal.`
+					: 'O e-mail não saiu. Copie o link e mande para a pessoa por outro canal. Ele vale por 3 dias.'}
+			</p>
+			<Campo
+				rotulo="Link do convite"
+				icone={Link2}
+				readOnly
+				value={props.link}
+				onFocus={e => e.currentTarget.select()}
+			/>
 		</Dialogo>
 	)
 }

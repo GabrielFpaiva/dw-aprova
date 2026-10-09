@@ -6,7 +6,7 @@ import { Abas } from '../Abas'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
-import { ETAPA_CLIENTE, type EtapaCliente } from '../etapas'
+import { ETAPA_CLIENTE, type EtapaCliente, seloDesconhecido } from '../etapas'
 import { Painel } from '../Painel'
 import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
@@ -48,6 +48,8 @@ const EM_NEGOCIACAO: readonly EtapaDoCliente[] = [
 	'CONFORME',
 	'TROCA_SOLICITADA',
 	'CONTRATO_ASSINADO',
+	// task 41: a aba da API (`ABAS_DA_CARTEIRA_DO_CORRETOR`) põe o entregue com o contrato assinado
+	'IMOVEL_ENTREGUE',
 ]
 const SEM_NEGOCIACAO: readonly EtapaDoCliente[] = [
 	'SEM_CONTATO',
@@ -198,7 +200,8 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 
 /** O selo da etapa (ou do crédito, task 72), com o link da negociação quando há. */
 function EtapaDaLinha({ cliente }: { cliente: ClienteDoCorretor }) {
-	const selo = seloNaCarteira(ETAPA[cliente.etapa], cliente.credito)
+	// a etapa vem da API, que pode subir antes do site com uma etapa nova (task 41)
+	const selo = seloNaCarteira(ETAPA[cliente.etapa] ?? seloDesconhecido(cliente.etapa), cliente.credito)
 	if (!cliente.negociacaoHref) return <Selo tom={selo.tom}>{selo.rotulo}</Selo>
 	return (
 		<Link

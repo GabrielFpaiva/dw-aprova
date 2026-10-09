@@ -1,4 +1,5 @@
 import { RETOMADO } from '@followup/repositories'
+import { alvoDescrito } from '@shared/db/alvoNoSql'
 import { db } from '@shared/db/drizzle'
 import type { TitularDoPedido } from '@titular/entities'
 import { sql } from 'drizzle-orm'
@@ -13,7 +14,8 @@ const texto = (valor: unknown): string | null =>
 	valor === null || valor === undefined ? null : String(valor)
 
 /** "Reserva do Vale · A · 704": o imóvel como o titular o reconhece. */
-const IMOVEL = sql`e.nome || ' · ' || u.bloco || ' · ' || u.numero`
+/** O imóvel da linha: a unidade (o de antes) ou o empreendimento com a preferência de andar (task 93). */
+const imovel = (origem: string) => alvoDescrito('e', 'u', origem)
 
 type Leitor = Pick<typeof db, 'execute'>
 
@@ -112,6 +114,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				renda: null,
 				rendaValorCentavos: null,
 				estadoCivil: null,
+				primeiroImovel: null,
 			},
 			jornada: [],
 			lead: [secaoDoLead(l)],
@@ -137,7 +140,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			(await leitor.execute<Linha>(consulta)).rows
 		const [c] = await linhas(sql`
 			select nome, cpf, email, telefone, endereco, origem, created_at, renda_tipo, renda_valor_centavos,
-				estado_civil
+				estado_civil, primeiro_imovel
 			from cliente where id = ${clienteId}
 		`)
 		if (!c) return null
@@ -169,25 +172,27 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			linhas(sql`select estado, motivo_liberacao, liberado_em, created_at, origem, observacao,
 				campanha, anuncio, link, triagem, triagem_descricao, nome, telefone from lead
 				where cliente_id = ${clienteId} order by created_at`),
-			linhas(sql`select ${IMOVEL} as imovel, i.estado, i.observacao, i.created_at, i.encerrado_em
-				from interesse i join unidade u on u.id = i.unidade_id join empreendimento e on e.id = u.empreendimento_id
+			linhas(sql`select ${imovel('i')} as imovel, i.estado, i.observacao, i.created_at, i.encerrado_em
+				from interesse i left join unidade u on u.id = i.unidade_id join empreendimento e on e.id = i.empreendimento_id
 				where i.cliente_id = ${clienteId} order by i.created_at`),
-			linhas(sql`select v.id, ${IMOVEL} as imovel, v.inicio_em, v.local, v.motivo_encerramento, v.encerrada_em
-				from visita v join unidade u on u.id = v.unidade_id join empreendimento e on e.id = u.empreendimento_id
+			linhas(sql`select v.id, ${imovel('vi')} as imovel, v.inicio_em, v.local, v.motivo_encerramento, v.encerrada_em
+				from visita v join interesse vi on vi.id = v.interesse_id
+				left join unidade u on u.id = v.unidade_id join empreendimento e on e.id = v.empreendimento_id
 				where v.cliente_id = ${clienteId} order by v.inicio_em`),
 			linhas(sql`select h.visita_id, h.inicio_anterior, h.inicio_novo, h.motivo
 				from visita_historico h join visita v on v.id = h.visita_id
 				where v.cliente_id = ${clienteId} order by h.remarcado_em`),
-			linhas(sql`select n.id, ${IMOVEL} as imovel, n.etapa, uc.nome as corretor, us.nome as correspondente,
+			linhas(sql`select n.id, ${imovel('n')} as imovel, n.etapa, uc.nome as corretor, us.nome as correspondente,
 					n.created_at, n.encerrada_em, n.motivo_encerramento
-				from negociacao n join unidade u on u.id = n.unidade_id join empreendimento e on e.id = u.empreendimento_id
+				from negociacao n left join unidade u on u.id = n.unidade_id join empreendimento e on e.id = n.empreendimento_id
 				left join usuario uc on uc.id = n.corretor_id left join usuario us on us.id = n.correspondente_id
 				where n.cliente_id = ${clienteId} order by n.created_at`),
 			linhas(sql`select a.negociacao_id, a.texto, ua.nome as autor, a.em
 				from anotacao_da_negociacao a join negociacao n on n.id = a.negociacao_id
 				join usuario ua on ua.id = a.autor_id
 				where n.cliente_id = ${clienteId} order by a.em, a.id`),
-			linhas(sql`select p.id, p.etapa, p.protocolo, p.criado_em, p.credito_resultado, p.credito_condicao, p.credito_em
+			linhas(sql`select p.id, p.etapa, p.protocolo, p.criado_em, p.credito_resultado, p.credito_condicao, p.credito_em,
+				p.credito_descricao
 				from processo_caixa p join negociacao n on n.id = p.negociacao_id
 				where n.cliente_id = ${clienteId} order by p.criado_em`),
 			linhas(sql`select s.processo_id, s.valor_unidade, s.renda_considerada, s.entrada, s.subsidio,
@@ -204,9 +209,12 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				from consulta_serasa cs join cliente c on c.cpf = cs.cpf
 				left join usuario u on u.id = cs.autor_id
 				where c.id = ${clienteId} order by cs.consultada_em`),
-			linhas(sql`select id, tipo, situacao, origem, nome_arquivo, content_type, enviado_em, motivo_devolucao from documento
-				where cliente_id = ${clienteId} order by created_at`),
-			linhas(sql`select d.tipo as documento, u.nome as quem, ev.acao, ev.finalidade, ev.descricao, ev.em
+			linhas(sql`select id, tipo, nome_personalizado, situacao, origem, nome_arquivo, content_type, enviado_em,
+					motivo_devolucao
+				from documento where cliente_id = ${clienteId} order by created_at`),
+			// o personalizado (task 89) é dito pelo nome da vaga: "Documento personalizado" não diz qual é
+			linhas(sql`select coalesce(d.nome_personalizado, d.tipo::text) as documento, u.nome as quem, ev.acao,
+					ev.finalidade, ev.descricao, ev.em
 				from evento_documento ev join documento d on d.id = ev.documento_id
 				left join usuario u on u.id = ev.usuario_id
 				where d.cliente_id = ${clienteId} order by ev.em`),
@@ -256,6 +264,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				renda: texto(c.renda_tipo),
 				rendaValorCentavos: c.renda_valor_centavos === null ? null : Number(c.renda_valor_centavos),
 				estadoCivil: texto(c.estado_civil),
+				primeiroImovel: c.primeiro_imovel === null ? null : Boolean(c.primeiro_imovel),
 			},
 			jornada: jornada.map(j => ({
 				estado: String(j.estado),
@@ -311,6 +320,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 							resultado: String(p.credito_resultado),
 							condicao: texto(p.credito_condicao),
 							em: data(p.credito_em),
+							descricao: texto(p.credito_descricao),
 						}
 					: null,
 				simulacoes: simulacoes
@@ -342,6 +352,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			})),
 			documentos: documentos.map(d => ({
 				tipo: String(d.tipo),
+				nome: texto(d.nome_personalizado),
 				situacao: String(d.situacao),
 				origem: String(d.origem),
 				nomeArquivo: String(d.nome_arquivo),

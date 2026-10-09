@@ -17,7 +17,7 @@ describe('hub · B07 erro ao confirmar o bloqueio (anexo B, item 2)', () => {
 
 	it('cada recusa da API tem o seu texto, com o nome do cliente', () => {
 		expect(mensagemDaNovaNegociacao(new ErroDaApi(409, 'INTERESSE_NAO_ESTA_PRONTO'), 'Thiago Souza')).toBe(
-			'Thiago ainda não escolheu essa unidade. Registre a escolha em Interesses antes de iniciar.',
+			'Thiago ainda não escolheu esse imóvel. Registre a escolha em Interesses antes de iniciar.',
 		)
 		expect(mensagemDaNovaNegociacao(new ErroDaApi(409, 'CLIENTE_JA_NEGOCIA'), 'Thiago Souza')).toBe(
 			'Thiago já tem uma negociação aberta. Continue por ela, na página do cliente.',

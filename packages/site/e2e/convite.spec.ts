@@ -36,6 +36,7 @@ test.describe('Tela 04 · Convite', () => {
 		})
 
 		await page.goto(`/dwhub/convite/${TOKEN}`)
+		await page.getByLabel('WhatsApp').fill('83988887777')
 		await page.getByLabel('Nova senha').fill('curta1')
 		await page.getByLabel('Confirmar senha').fill('curta1')
 		await page.getByRole('button', { name: /Criar acesso/ }).click()
@@ -57,11 +58,33 @@ test.describe('Tela 04 · Convite', () => {
 		const longa = 'a'.repeat(73)
 
 		await page.goto(`/dwhub/convite/${TOKEN}`)
+		await page.getByLabel('WhatsApp').fill('83988887777')
 		await page.getByLabel('Nova senha').fill(longa)
 		await page.getByLabel('Confirmar senha').fill(longa)
 		await page.getByRole('button', { name: /Criar acesso/ }).click()
 
 		await expect(page.getByText('A senha pode ter no máximo 72 caracteres.')).toBeVisible()
+		expect(chamouApi).toBe(false)
+	})
+
+	/** Task 40: o teto do Auth é de 72 bytes. 72 caracteres com um acento são 73 bytes. */
+	test('senha de 72 caracteres com acento não cabe, e a tela explica sem chamar a API', async ({ page }) => {
+		let chamouApi = false
+		await page.route('**/equipe/convites/**', async route => {
+			chamouApi = true
+			await route.abort()
+		})
+		const comAcento = `${'a'.repeat(71)}ç`
+
+		await page.goto(`/dwhub/convite/${TOKEN}`)
+		await page.getByLabel('WhatsApp').fill('83988887777')
+		await page.getByLabel('Nova senha').fill(comAcento)
+		await page.getByLabel('Confirmar senha').fill(comAcento)
+		await page.getByRole('button', { name: /Criar acesso/ }).click()
+
+		await expect(
+			page.getByText('A senha passou do tamanho máximo. Letras com acento e emojis ocupam mais espaço'),
+		).toBeVisible()
 		expect(chamouApi).toBe(false)
 	})
 
@@ -73,6 +96,7 @@ test.describe('Tela 04 · Convite', () => {
 		})
 
 		await page.goto(`/dwhub/convite/${TOKEN}`)
+		await page.getByLabel('WhatsApp').fill('83988887777')
 		await page.getByLabel('Nova senha').fill('senha-valida-123')
 		await page.getByLabel('Confirmar senha').fill('senha-diferente-123')
 		await page.getByRole('button', { name: /Criar acesso/ }).click()
@@ -91,6 +115,7 @@ test.describe('Tela 04 · Convite', () => {
 		})
 
 		await page.goto(`/dwhub/convite/${TOKEN}`)
+		await page.getByLabel('WhatsApp').fill('83988887777')
 		await page.getByLabel('Nova senha').fill('senha-valida-123')
 		await page.getByLabel('Confirmar senha').fill('senha-valida-123')
 		await page.getByRole('button', { name: /Criar acesso/ }).click()
@@ -118,6 +143,7 @@ test.describe('Tela 04 · Convite', () => {
 				})
 
 				await page.goto(`/dwhub/convite/${TOKEN}`)
+				await page.getByLabel('WhatsApp').fill('83988887777')
 				await page.getByLabel('Nova senha').fill('senha-valida-123')
 				await page.getByLabel('Confirmar senha').fill('senha-valida-123')
 				await page.getByRole('button', { name: /Criar acesso/ }).click()
@@ -133,10 +159,54 @@ test.describe('Tela 04 · Convite', () => {
 		})
 
 		await page.goto(`/dwhub/convite/${TOKEN}`)
+		await page.getByLabel('WhatsApp').fill('83988887777')
 		await page.getByLabel('Nova senha').fill('senha-valida-123')
 		await page.getByLabel('Confirmar senha').fill('senha-valida-123')
 		await page.getByRole('button', { name: /Criar acesso/ }).click()
 
 		await expect(page.getByText('Não foi possível conectar ao servidor.')).toBeVisible()
+	})
+
+	/** Task 92 (reunião de 08/10): todo papel informa o WhatsApp; CRECI e CPF, só o corretor. */
+	test('quem não é corretor informa só o WhatsApp, e sem ele (ou sem o DDD) a API não é chamada', async ({
+		page,
+	}) => {
+		let chamou = false
+		let corpo: unknown = null
+		await page.route(`**/equipe/convites/${TOKEN}/aceitar`, async route => {
+			chamou = true
+			corpo = route.request().postDataJSON()
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({ usuarioId: 'usuario-e2e', papel: 'GERENTE' }),
+			})
+		})
+
+		await page.goto(`/dwhub/convite/${TOKEN}?papel=GERENTE`)
+		await expect(page.getByLabel('CRECI')).toHaveCount(0)
+		await expect(page.getByLabel('CPF')).toHaveCount(0)
+		await page.getByLabel('Nova senha').fill('senha-valida-123')
+		await page.getByLabel('Confirmar senha').fill('senha-valida-123')
+		await page.getByRole('button', { name: /Criar acesso/ }).click()
+
+		// vazio, o `required` do navegador segura o envio e põe o foco no campo (review da #221)
+		const campo = page.getByLabel('WhatsApp')
+		await expect(campo).toBeFocused()
+		expect(await campo.evaluate(el => (el as HTMLInputElement).validity.valueMissing)).toBe(true)
+		expect(chamou).toBe(false)
+
+		// sem o DDD, quem segura é a tela, com a mensagem dela
+		await campo.fill('88887777')
+		await page.getByRole('button', { name: /Criar acesso/ }).click()
+		await expect(page.getByText('Informe o seu WhatsApp com DDD.')).toBeVisible()
+		expect(chamou).toBe(false)
+
+		await page.getByLabel('WhatsApp').fill('83988887777')
+		await page.getByRole('button', { name: /Criar acesso/ }).click()
+
+		await expect(page.getByText('Sua conta foi criada com sucesso.')).toBeVisible()
+		expect(corpo).toMatchObject({ whatsapp: '83988887777' })
+		expect(corpo).not.toHaveProperty('creci')
 	})
 })

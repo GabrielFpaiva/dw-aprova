@@ -315,7 +315,7 @@ describe('casos-limite que o wireframe expôs', () => {
 
 			expect((segunda.error as BaseError).code).toBe('UNIDADE_INDISPONIVEL')
 			expect((await unidades.findById(disputada))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
-			expect((await negociacoes.findById(b.negociacaoId))?.unidadeId.value).toBe(b.unidadeId)
+			expect((await negociacoes.findById(b.negociacaoId))?.unidadeId?.value).toBe(b.unidadeId)
 		})
 
 		it('a troca reaponta a negociação e devolve a unidade antiga ao estoque', async () => {
@@ -325,7 +325,7 @@ describe('casos-limite que o wireframe expôs', () => {
 
 			await trocar(negociacaoId, nova)
 
-			expect((await negociacoes.findById(negociacaoId))?.unidadeId.value).toBe(nova)
+			expect((await negociacoes.findById(negociacaoId))?.unidadeId?.value).toBe(nova)
 			expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.DISPONIVEL)
 			expect((await unidades.findById(nova))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
 		})

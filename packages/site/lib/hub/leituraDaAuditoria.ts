@@ -31,6 +31,14 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	abrir_arquivo_do_documento: { titulo: 'Documento aberto', tipo: 'DOCUMENTO_BAIXADO' },
 	iniciar_anexo: { titulo: 'Envio de documento iniciado', tipo: 'DOCUMENTO_ANEXADO' },
 	confirmar_anexo: { titulo: 'Documento anexado', tipo: 'DOCUMENTO_ANEXADO' },
+	// o documento fora da lista (task 89)
+	pedir_documento_personalizado: { titulo: 'Documento fora da lista pedido', tipo: 'DOCUMENTO_ANEXADO' },
+	// task 97: o pedido sem arquivo cancelado por quem pediu (ou pelo Gerente)
+	cancelar_pedido_de_documento: { titulo: 'Pedido de documento cancelado', tipo: 'DOCUMENTO_ANEXADO' },
+	iniciar_anexo_personalizado: {
+		titulo: 'Envio de documento fora da lista iniciado',
+		tipo: 'DOCUMENTO_ANEXADO',
+	},
 	enviar_documento_do_onboarding: { titulo: 'Documento enviado pelo cliente', tipo: 'DOCUMENTO_ANEXADO' },
 	confirmar_documento_do_onboarding: { titulo: 'Documento enviado pelo cliente', tipo: 'DOCUMENTO_ANEXADO' },
 	aprovar_documento: { titulo: 'Documento aprovado', tipo: 'DOCUMENTO_ANEXADO' },
@@ -42,8 +50,13 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	avancar_etapa_bancaria: { titulo: 'Etapa do financiamento avançada', tipo: 'RETORNO_CAIXA' },
 	registrar_simulacao: { titulo: 'Simulação cadastrada', tipo: 'RETORNO_CAIXA' },
 	registrar_analise_de_credito: { titulo: 'Análise de crédito registrada', tipo: 'RETORNO_CAIXA' },
+	// O print da análise (task 96): o envio, antes do registro, e cada download.
+	iniciar_print_da_analise: { titulo: 'Envio do print da análise iniciado', tipo: 'DOCUMENTO_ANEXADO' },
+	baixar_print_da_analise: { titulo: 'Print da análise aberto', tipo: 'DOCUMENTO_BAIXADO' },
 	baixar_pdf_da_simulacao: { titulo: 'PDF da simulação aberto', tipo: 'DOCUMENTO_BAIXADO' },
 	registrar_aceite_da_simulacao: { titulo: 'Cliente aceitou a simulação', tipo: 'TROCA_APROVADA' },
+	// o "Refazer simulação" da C02 (task 87): o motivo sai na linha, como o da troca de unidade
+	refazer_simulacao: { titulo: 'Simulação reaberta para refazer', tipo: 'RETORNO_CAIXA' },
 	// a etapa de assinatura (task 03)
 	iniciar_formulario: { titulo: 'Envio do formulário iniciado', tipo: 'DOCUMENTO_ANEXADO' },
 	liberar_formulario: { titulo: 'Formulário liberado para assinatura', tipo: 'DOCUMENTO_ANEXADO' },
@@ -53,6 +66,9 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 		tipo: 'CORRESPONDENTE_ATRIBUIDO',
 	},
 	registrar_assinado_recebido: { titulo: 'Formulário assinado recebido', tipo: 'TROCA_APROVADA' },
+	// o assinado com o PDF, pelo corretor (task 88)
+	iniciar_assinado: { titulo: 'Envio do formulário assinado iniciado', tipo: 'DOCUMENTO_ANEXADO' },
+	baixar_assinado: { titulo: 'Formulário assinado aberto', tipo: 'DOCUMENTO_BAIXADO' },
 	resolver_pendencia: { titulo: 'Pendência do financiamento corrigida', tipo: 'RETORNO_CAIXA' },
 	registrar_contrato_assinado: { titulo: 'Contrato assinado', tipo: 'TROCA_APROVADA' },
 	// o pós-conformidade (task 68)
@@ -132,6 +148,8 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	aceitar_convite: { titulo: 'Convite aceito', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	editar_permissoes: { titulo: 'Permissões alteradas', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	definir_disponibilidade: { titulo: 'Disponibilidade alterada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	// o próprio WhatsApp, pelo "Meu perfil" (task 92); o número não vai no evento
+	definir_meu_whatsapp: { titulo: 'WhatsApp do perfil alterado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	criar_empreendimento: { titulo: 'Empreendimento cadastrado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	editar_empreendimento: { titulo: 'Empreendimento editado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	publicar_empreendimento: { titulo: 'Empreendimento publicado', tipo: 'TROCA_APROVADA' },

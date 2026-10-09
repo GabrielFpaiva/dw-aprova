@@ -1,7 +1,7 @@
 import { TipoRenda } from '@cliente/enums'
 import type { SituacaoDocumento } from '@documento/enums'
 import { TipoDocumento } from '@documento/enums'
-import { devolucoesEmAberto, exigencias } from '@documento/objects'
+import { chaveDoPareamento, devolucoesEmAberto, exigencias } from '@documento/objects'
 import { financeiroAnda } from '@financeiro/objects/anda'
 import { etapaAceitaSimulacao } from '@financiamento/entities'
 import { MotivoDoFollowUp } from '@followup/enums'
@@ -9,6 +9,7 @@ import { diaNoNegocio } from '@followup/objects'
 import { DONO_DO_FOLLOW_UP, RETOMADO } from '@followup/repositories'
 import { mascararCpf } from '@hub/objects'
 import { limiteDeArquivoVigenteMb, prazosVigentes } from '@regra/repositories'
+import { alvoDescrito } from '@shared/db/alvoNoSql'
 import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
 import { motivoDoFollowUp, rotuloDocumento } from '@shared/notificacao/textos'
@@ -87,9 +88,10 @@ export async function devolucoesEmAbertoDe(clientes: SQL): Promise<string[]> {
 		situacao: string
 		created_at: string | Date
 		revisado_em: string | Date | null
+		personalizado_id: string | null
 	}>(sql`
 		select d.id, d.cliente_id, d.tipo::text as tipo, d.negociacao_id is not null as com_negociacao,
-			d.situacao::text as situacao, d.created_at, d.revisado_em
+			d.situacao::text as situacao, d.created_at, d.revisado_em, d.personalizado_id
 		from documento d
 		where d.cliente_id in (${clientes})
 	`)
@@ -98,7 +100,7 @@ export async function devolucoesEmAbertoDe(clientes: SQL): Promise<string[]> {
 			rows.map(r => ({
 				id: r.id,
 				clienteId: r.cliente_id,
-				tipo: r.tipo,
+				tipo: chaveDoPareamento(r.tipo, r.personalizado_id),
 				comNegociacao: r.com_negociacao,
 				situacao: r.situacao as SituacaoDocumento,
 				criadoEm: new Date(r.created_at).getTime(),
@@ -113,9 +115,9 @@ export async function devolucoesEmAbertoDe(clientes: SQL): Promise<string[]> {
  * qual documento voltou, e não só "Documento devolvido" (anexo B, item 4).
  */
 const NOME_DO_DOCUMENTO = sql.raw(
-	`case d.tipo::text ${Object.values(TipoDocumento)
+	`coalesce(d.nome_personalizado, case d.tipo::text ${Object.values(TipoDocumento)
 		.map(tipo => `when '${tipo}' then '${rotuloDocumento(tipo).replaceAll("'", "''")}'`)
-		.join(' ')} else 'Documento' end`,
+		.join(' ')} else 'Documento' end)`,
 )
 
 /** O documento de alias `d` é uma das devoluções em aberto. */
@@ -212,10 +214,6 @@ async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoC
 		desde_em: string
 		href: string
 	}>(sql`
-		with unidade_texto as (
-			select u.id, e.nome || ' · ' || u.bloco || ' · ' || u.numero as texto
-			from unidade u join empreendimento e on e.id = u.empreendimento_id
-		)
 		-- O lead sem contato que a fila de leads (B02) resolve: o da captura e o da jornada bloqueada. O de
 		-- entrada do app e do Hub é o cliente novo, abaixo (review da #183).
 		select 'LEAD_SEM_CONTATO' as tipo, c.id as cliente_id, c.nome as cliente,
@@ -228,16 +226,17 @@ async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoC
 
 		union all
 		select 'INTERESSE_NOVO', c.id, c.nome,
-			'Interesse em ' || ut.texto || ' · aguardando seu retorno', i.created_at,
+			'Interesse em ' || ${alvoDescrito('e', 'u', 'i')} || ' · aguardando seu retorno', i.created_at,
 			'/dwhub/interesses'
 		from interesse i
 			join cliente c on c.id = i.cliente_id
-			join unidade_texto ut on ut.id = i.unidade_id
+			join empreendimento e on e.id = i.empreendimento_id
+			left join unidade u on u.id = i.unidade_id
 		where i.corretor_id = ${corretorId} and i.estado = 'RECEBIDO'
 
 		union all
 		select 'UNIDADE_ESCOLHIDA', c.id, c.nome,
-			'Cliente escolheu a unidade · pronto para iniciar', i.updated_at,
+			'Cliente escolheu o imóvel · pronto para iniciar', i.updated_at,
 			'/dwhub/negociacoes/nova?cliente=' || c.id
 		from interesse i join cliente c on c.id = i.cliente_id
 		where i.corretor_id = ${corretorId} and i.estado = 'UNIDADE_ESCOLHIDA'
@@ -262,22 +261,40 @@ async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoC
 			)
 
 		union all
+		-- O pedido de documento personalizado ainda sem arquivo (task 89): é do corretor da negociação, que
+		-- fala com o cliente. O devolvido entra acima, como as outras correções.
+		select 'DOCUMENTO_PEDIDO', c.id, c.nome,
+			'Documento pedido · ' || v.nome || ' · ' || v.descricao, v.created_at,
+			'/dwhub/clientes/' || c.id || '/documentos'
+		from documento_personalizado v
+			join negociacao n on n.id = v.negociacao_id
+			join cliente c on c.id = v.cliente_id
+		where n.corretor_id = ${corretorId} and n.etapa not in (${ENCERRADAS})
+			and not exists (
+				select 1 from documento d
+				where d.personalizado_id = v.id and d.situacao in ('AGUARDANDO_REVISAO', 'APROVADO', 'DEVOLVIDO')
+			)
+
+		union all
 		select 'VISITA_AMANHA', c.id, c.nome,
-			'Visita confirmada · ' || ut.texto, v.inicio_em,
+			'Visita confirmada · ' || ${alvoDescrito('e', 'u', 'vi')}, v.inicio_em,
 			'/dwhub/interesses'
 		from visita v
 			join cliente c on c.id = v.cliente_id
-			join unidade_texto ut on ut.id = v.unidade_id
+			join interesse vi on vi.id = v.interesse_id
+			join empreendimento e on e.id = v.empreendimento_id
+			left join unidade u on u.id = v.unidade_id
 		where v.corretor_id = ${corretorId} and v.estado = 'AGENDADA'
 			and v.inicio_em between ${agora.toISOString()} and ${limiteDaVisita.toISOString()}
 
 		union all
 		select 'VISITA_A_CONFIRMAR', c.id, c.nome,
-			'Visita a confirmar · ' || ut.texto, i.updated_at,
+			'Visita a confirmar · ' || ${alvoDescrito('e', 'u', 'i')}, i.updated_at,
 			'/dwhub/interesses'
 		from interesse i
 			join cliente c on c.id = i.cliente_id
-			join unidade_texto ut on ut.id = i.unidade_id
+			join empreendimento e on e.id = i.empreendimento_id
+			left join unidade u on u.id = i.unidade_id
 		where i.corretor_id = ${corretorId} and i.estado = 'VISITA_AGENDADA'
 			and not exists (select 1 from visita v where v.interesse_id = i.id and v.estado = 'AGENDADA')
 
@@ -536,7 +553,8 @@ const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
 	with ${CTE_DO_PROCESSO_QUE_CONTA},
 	neg as (
 		select distinct on (n.cliente_id)
-			n.id, n.cliente_id, n.corretor_id, n.etapa, n.unidade_id, n.correspondente_id, n.updated_at,
+			n.id, n.cliente_id, n.corretor_id, n.etapa, n.unidade_id, n.empreendimento_id, n.preferencia_andar,
+			n.correspondente_id, n.updated_at,
 			p.etapa as processo_etapa,
 			-- task 72: a etiqueta do crédito, pelo processo que conta (a mesma régua da A03)
 			${CREDITO_DO_PROCESSO} as credito_do_processo,
@@ -567,7 +585,8 @@ const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
 		order by n.cliente_id, n.created_at desc, p.criado_em desc
 	),
 	int as (
-		select distinct on (i.cliente_id) i.cliente_id, i.estado, i.unidade_id, i.updated_at
+		select distinct on (i.cliente_id)
+			i.cliente_id, i.estado, i.unidade_id, i.empreendimento_id, i.preferencia_andar, i.updated_at
 		from interesse i
 		where i.estado not in ('CONVERTIDO', 'NAO_SELECIONADO')
 		order by i.cliente_id, i.updated_at desc
@@ -581,13 +600,17 @@ const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
 			coalesce(c.nome, 'Cliente sem nome') as nome,
 			c.cpf,
 			c.telefone,
-			coalesce(neg.unidade_id, int.unidade_id) as unidade_id,
+			-- o alvo da negociação, ou o do interesse sem ela (task 93: o empreendimento com a preferência)
+			case when neg.cliente_id is null then int.unidade_id else neg.unidade_id end as unidade_id,
+			case when neg.cliente_id is null then int.empreendimento_id else neg.empreendimento_id end as empreendimento_id,
+			case when neg.cliente_id is null then int.preferencia_andar else neg.preferencia_andar end as preferencia_andar,
 			neg.correspondente_id,
 			case when neg.corretor_id = ${corretorId} then neg.id end as negociacao_id,
 			neg.credito_do_processo,
 			greatest(c.updated_at, neg.updated_at, int.updated_at) as atualizado_em,
 			case
-				when neg.etapa in ('CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE') then 'CONTRATO_ASSINADO'
+				when neg.etapa = 'IMOVEL_ENTREGUE' then 'IMOVEL_ENTREGUE'
+				when neg.etapa = 'CONTRATO_ASSINADO' then 'CONTRATO_ASSINADO'
 				when neg.troca_pendente then 'TROCA_SOLICITADA'
 				when neg.processo_etapa = 'INCONFORME' then 'INCONFORME'
 				when neg.processo_etapa = 'CONFORME' then 'CONFORME'
@@ -667,11 +690,11 @@ export async function carteiraDoCorretor(
 		${carteiraDe(corretorId, abertas)}
 		select carteira.id, carteira.nome, carteira.cpf, carteira.telefone, carteira.etapa, carteira.atualizado_em,
 			carteira.negociacao_id, ${CREDITO_DA_LINHA} as credito,
-			case when u.id is null then null else e.nome || ' · ' || u.bloco || ' · ' || u.numero end as unidade,
+			case when e.id is null then null else ${alvoDescrito('e', 'u', 'carteira')} end as unidade,
 			correspondente.nome as correspondente
 		from carteira
 		left join unidade u on u.id = carteira.unidade_id
-		left join empreendimento e on e.id = u.empreendimento_id
+		left join empreendimento e on e.id = carteira.empreendimento_id
 		left join usuario correspondente on correspondente.id = carteira.correspondente_id
 		where true
 			${aba ? sql`and carteira.etapa = any(${etapasDa(aba)})` : sql``}
@@ -720,9 +743,10 @@ export async function interessesDoCorretor(
 		cliente_id: string
 		cliente: string | null
 		unidade: string
-		unidade_id: string
-		metragem: string
-		valor: string
+		unidade_id: string | null
+		preferencia_andar: string | null
+		metragem: string | null
+		valor: string | null
 		desde_em: string
 		estado: InteressesDoCorretorLidos['interesses'][number]['estado']
 		visita_id: string | null
@@ -732,15 +756,16 @@ export async function interessesDoCorretor(
 		novos: number
 	}>(sql`
 		select i.id, c.id as cliente_id, c.nome as cliente, u.id as unidade_id, i.updated_at as desde_em,
-			i.estado,
-			e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
-			u.metragem, u.valor,
+			i.estado, i.preferencia_andar,
+			${alvoDescrito('e', 'u', 'i')} as unidade,
+			-- sem unidade (task 93), o valor do empreendimento e nenhuma metragem
+			u.metragem, coalesce(u.valor, e.valor) as valor,
 			v.id as visita_id, v.inicio_em, v.fim_em, v.local,
 			count(*) filter (where i.estado = 'RECEBIDO') over () as novos
 		from interesse i
 			join cliente c on c.id = i.cliente_id
-			join unidade u on u.id = i.unidade_id
-			join empreendimento e on e.id = u.empreendimento_id
+			left join unidade u on u.id = i.unidade_id
+			join empreendimento e on e.id = i.empreendimento_id
 			left join lateral (
 				select v.id, v.inicio_em, v.fim_em, v.local
 				from visita v
@@ -756,8 +781,7 @@ export async function interessesDoCorretor(
 	const { rows: empreendimentos } = await db.execute<{ id: string; nome: string }>(sql`
 		select distinct e.id, e.nome
 		from interesse i
-			join unidade u on u.id = i.unidade_id
-			join empreendimento e on e.id = u.empreendimento_id
+			join empreendimento e on e.id = i.empreendimento_id
 		where i.corretor_id = ${corretorId} and i.estado::text = any(${estados})
 		order by e.nome
 	`)
@@ -771,6 +795,7 @@ export async function interessesDoCorretor(
 			cliente: linha.cliente ?? 'Cliente sem nome',
 			unidade: linha.unidade,
 			unidadeId: linha.unidade_id,
+			preferenciaAndar: linha.preferencia_andar,
 			metragem: linha.metragem,
 			valor: linha.valor,
 			desdeEm: data(linha.desde_em) as Date,
@@ -815,28 +840,30 @@ export async function novaNegociacao(
 
 	const { rows } = await db.execute<{
 		interesse_id: string
-		unidade_id: string
+		unidade_id: string | null
+		preferencia_andar: string | null
 		unidade: string
-		andar: number
-		quartos: number
-		metragem: string
-		valor: string
-		estado: string
+		andar: number | null
+		quartos: number | null
+		metragem: string | null
+		valor: string | null
+		estado: string | null
 		estado_interesse: string
 		em_negociacao: boolean
 		publicado: boolean
 	}>(sql`
-		select i.id as interesse_id, u.id as unidade_id,
-			e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
-			u.andar, u.quartos, u.metragem, u.valor, u.estado::text as estado,
+		select i.id as interesse_id, u.id as unidade_id, i.preferencia_andar,
+			${alvoDescrito('e', 'u', 'i')} as unidade,
+			-- sem unidade (task 93), o valor do empreendimento e nenhum estado de estoque: nada fica preso
+			u.andar, u.quartos, u.metragem, coalesce(u.valor, e.valor) as valor, u.estado::text as estado,
 			i.estado::text as estado_interesse, e.publicado,
-			exists (
+			u.id is not null and exists (
 				select 1 from negociacao n
 				where n.unidade_id = u.id and n.etapa not in ('IMOVEL_ENTREGUE', 'CANCELADA')
 			) as em_negociacao
 		from interesse i
-			join unidade u on u.id = i.unidade_id
-			join empreendimento e on e.id = u.empreendimento_id
+			left join unidade u on u.id = i.unidade_id
+			join empreendimento e on e.id = i.empreendimento_id
 		where i.cliente_id = ${clienteId}
 			and i.estado not in ('CONVERTIDO', 'NAO_SELECIONADO')
 		order by i.updated_at desc
@@ -860,7 +887,7 @@ export async function novaNegociacao(
 			 */
 			const motivo = linha.em_negociacao
 				? 'Em negociação com outro cliente'
-				: linha.estado !== 'DISPONIVEL'
+				: linha.estado !== null && linha.estado !== 'DISPONIVEL'
 					? (MOTIVO_DA_UNIDADE[linha.estado] ?? 'Indisponível')
 					: !linha.publicado
 						? 'Fora de venda'
@@ -872,9 +899,10 @@ export async function novaNegociacao(
 			return {
 				interesseId: linha.interesse_id,
 				unidadeId: linha.unidade_id,
+				preferenciaAndar: linha.preferencia_andar,
 				unidade: linha.unidade,
-				andar: Number(linha.andar),
-				quartos: Number(linha.quartos),
+				andar: linha.andar === null ? null : Number(linha.andar),
+				quartos: linha.quartos === null ? null : Number(linha.quartos),
 				metragem: linha.metragem,
 				valor: linha.valor,
 				disponivel: motivo === null,
@@ -909,7 +937,8 @@ export function acoesDoGerente(
 ): AcaoDaNegociacaoDoGerente[] {
 	const ativa = !(ETAPAS_ENCERRADAS as readonly string[]).includes(etapaDaNegociacao)
 	const acoes: AcaoDaNegociacaoDoGerente[] = []
-	if (ativa && etapaDoProcesso === 'DOCUMENTOS_RECEBIDOS') acoes.push('REGISTRAR_ANALISE_DE_CREDITO')
+	if (ativa && etapaDoProcesso === 'DOCUMENTOS_RECEBIDOS')
+		acoes.push('REGISTRAR_ANALISE_DE_CREDITO', 'ANEXOS_DA_ANALISE')
 	// O financeiro anda depois da entrega do imóvel, e não na cancelada (task 69): a regra é a dele.
 	if (etapaDoFinanceiro !== null && financeiroAnda(etapaDoFinanceiro, etapaDaNegociacao))
 		acoes.push('REGISTRAR_FINANCEIRO')
@@ -927,11 +956,14 @@ export function acoesDoCorretor(
 	if (etapaAceitaSimulacao(etapaDoProcesso)) acoes.push('CADASTRAR_SIMULACAO')
 	/**
 	 * A etapa de assinatura (task 03): o formulário que o correspondente liberou, para imprimir, e a
-	 * entrevista da renda informal, pela regra de `ProcessoCaixa.registrarEntrevista`.
+	 * entrevista da renda informal, pela regra de `ProcessoCaixa.registrarEntrevista`. Desde a task 88, o
+	 * assinado com o PDF, pela regra de `ProcessoCaixa.registrarAssinadoRecebido`: com o formulário
+	 * liberado, até alguém registrar.
 	 */
 	if (etapaDoProcesso === 'AGUARDANDO_ASSINATURA' && assinatura) {
 		if (assinatura.formularioEm) acoes.push('BAIXAR_FORMULARIO')
 		if (assinatura.pedeEntrevista && !assinatura.entrevistaEm) acoes.push('REGISTRAR_ENTREVISTA')
+		if (assinatura.formularioEm && !assinatura.assinadoEm) acoes.push('REGISTRAR_ASSINADO')
 	}
 	return acoes
 }
@@ -956,12 +988,12 @@ export async function simulacaoDoCorretor(
 		}>(sql`
 			select p.id, n.id as negociacao_id, n.etapa::text as negociacao_etapa,
 				coalesce(c.nome, 'Cliente sem nome') as cliente, p.protocolo, p.etapa::text as etapa,
-				e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade
+				${alvoDescrito('e', 'u', 'n')} as unidade
 			from processo_caixa p
 			join negociacao n on n.id = p.negociacao_id
 			join cliente c on c.id = n.cliente_id
-			join unidade u on u.id = n.unidade_id
-			join empreendimento e on e.id = u.empreendimento_id
+			left join unidade u on u.id = n.unidade_id
+			join empreendimento e on e.id = n.empreendimento_id
 			where p.id = ${id} and n.corretor_id = ${corretorId}
 		`)
 	).rows
@@ -1023,6 +1055,7 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 		etapa: FinanciamentoDaNegociacaoLido['etapa']
 		atualizado_em: string
 		correspondente: string | null
+		correspondente_whatsapp: string | null
 		parcela_estimada: string | null
 		entrada: string | null
 		simulacao_id: string | null
@@ -1030,7 +1063,8 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 		tem_pdf: boolean | null
 		data_simulacao: string | null
 	}>(sql`
-		select p.id as processo_id, p.etapa, p.atualizado_em, u.nome as correspondente, s.parcela_estimada, s.entrada,
+		select p.id as processo_id, p.etapa, p.atualizado_em, u.nome as correspondente,
+			u.whatsapp as correspondente_whatsapp, s.parcela_estimada, s.entrada,
 			s.id as simulacao_id, s.registrada_em, s.pdf_chave is not null as tem_pdf, s.data_simulacao::text as data_simulacao
 		from processo_caixa p
 			join negociacao n on n.id = p.negociacao_id
@@ -1099,6 +1133,7 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 			? {
 					processoId: p.processo_id,
 					correspondente: p.correspondente,
+					correspondenteWhatsapp: p.correspondente_whatsapp,
 					etapa: p.etapa,
 					parcelaEstimada: p.parcela_estimada,
 					entrada: p.entrada,

@@ -14,6 +14,10 @@ export type DomainErrors =
 	| 'DADOS_DO_CORRETOR_INVALIDOS'
 	| 'DISPONIBILIDADE_NAO_SE_APLICA'
 	| 'PAPEL_SEM_USO'
+	/** Todo papel informa o WhatsApp no aceite do convite (task 92, reunião de 08/10). */
+	| 'WHATSAPP_OBRIGATORIO'
+	/** O número sem DDD, ou com dígitos de menos ou de mais (o `TelefoneSchema`). */
+	| 'WHATSAPP_INVALIDO'
 
 /**
  * O que só se descobre consultando o banco ou outro serviço.
@@ -35,8 +39,6 @@ export type ApplicationErrors =
 	| 'CARTEIRA_SEM_DESTINO'
 	/** O correspondente com processo aberto só sai passando os processos a outro (anexo B, item 43). */
 	| 'PROCESSOS_SEM_DESTINO'
-	/** O convite foi gravado, mas o e-mail não saiu: a tela manda reenviar pela linha dele. */
-	| 'EMAIL_DO_CONVITE_FALHOU'
 	| 'CARTEIRA_NAO_VAZIA'
 	/** O correspondente com processo aberto só troca de papel depois de passá-los adiante (task 69). */
 	| 'PROCESSOS_NAO_VAZIOS'

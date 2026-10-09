@@ -233,6 +233,58 @@ export const ComSimulacaoPronta: StoryObj<typeof NegociacaoDoCorretor> = {
 }
 
 /**
+ * A aba Financiamento (teste de 28/09), aguardando a assinatura (task 03): os dados do processo, o PDF da
+ * simulação e as ações do corretor, com o "Enviar formulário assinado" da task 88. Sem frame no pen: é o painel da lateral da Jornada sozinho na aba.
+ */
+export const AbaFinanciamento: StoryObj<typeof NegociacaoDoCorretor> = {
+	args: {
+		...Padrao.args,
+		abaAtiva: 'FINANCIAMENTO',
+		financiamento: [
+			{ rotulo: 'Correspondente', valor: 'Rodrigo Caldas' },
+			{ rotulo: 'Situação', valor: 'Aguardando assinatura' },
+			{ rotulo: 'Parcela estimada', valor: 'R$ 1.847' },
+			{ rotulo: 'Entrada', valor: 'R$ 42.000' },
+			{ rotulo: 'Assinatura', valor: 'formulário liberado em 02/10 · entrevista a fazer' },
+			{ rotulo: 'Última atualização', valor: '02/10 · há 6 dias' },
+		],
+		pendencia: null,
+		pdfDaSimulacao: {},
+		acoes: {
+			trocar: 'ligado',
+			cancelar: 'ligado',
+			avisarDesistencia: false,
+			sinalizarDocumentacao: 'oculto',
+			aceitarSimulacao: false,
+			registrarContrato: false,
+			baixarFormulario: true,
+			registrarEntrevista: true,
+			// task 88: com o formulário liberado, o corretor sobe o PDF assinado
+			registrarAssinado: true,
+		},
+		aoBaixarFormulario: () => {},
+		aoEnviarAssinado: () => {},
+	},
+}
+
+/** A aba Financiamento sem processo e com pendência: o texto à esquerda e o botão ao lado (task 90). */
+export const AbaFinanciamentoSemProcesso: StoryObj<typeof NegociacaoDoCorretor> = {
+	args: {
+		...Padrao.args,
+		abaAtiva: 'FINANCIAMENTO',
+		financiamento: null,
+		acoes: {
+			trocar: 'ligado',
+			cancelar: 'ligado',
+			avisarDesistencia: false,
+			sinalizarDocumentacao: 'ligado',
+			aceitarSimulacao: false,
+			registrarContrato: false,
+		},
+	},
+}
+
+/**
  * As abas Negociação do cliente na visão do Gerente (D05): só leitura, decisão 11 do Hub sem admin.
  * Sem frame no pen: é a B08 embutida sem os botões da barra e das pendências.
  */

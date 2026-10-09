@@ -67,11 +67,11 @@ const ORIGEM_DO_LEAD: Record<string, string> = {
 	OUTRO: 'Outro',
 }
 
-/** A triagem do lead (`TriagemDoLead`, task 62), com os rótulos da A02. */
+/** A triagem do lead (`TriagemDoLead`, task 62), com os rótulos da A02 (os nomes da reunião de 08/10, task 94). */
 const TRIAGEM_DO_LEAD: Record<string, string> = {
-	NOME_LIMPO: 'Nome limpo',
-	NOME_SUJO: 'Nome sujo',
-	NOME_LIMPAVEL: 'Nome limpável',
+	NOME_LIMPO: 'Nada consta',
+	NOME_SUJO: 'Com restrição',
+	NOME_LIMPAVEL: 'Pendente',
 	CARTA_COM_OUTRO_CORRESPONDENTE: 'Carta com outro correspondente',
 	OUTRO: 'Outro',
 }
@@ -158,6 +158,8 @@ function secoes(d: DadosDoTitular): Secao[] {
 						c.rendaValorCentavos === null ? null : reais(String(c.rendaValorCentavos / 100)),
 					),
 					par('Estado civil', c.estadoCivil && (ESTADO_CIVIL[c.estadoCivil] ?? porExtenso(c.estadoCivil))),
+					// task 84: "não" também é resposta; só some para quem não respondeu
+					par('Primeiro imóvel', c.primeiroImovel === null ? null : c.primeiroImovel ? 'Sim' : 'Não'),
 					par('Desde', quando(c.desde)),
 				]),
 			],
@@ -259,6 +261,7 @@ function secoes(d: DadosDoTitular): Secao[] {
 								quando(p.credito.em),
 							),
 						),
+					p.credito?.descricao ? par('Descrição da análise', p.credito.descricao) : null,
 					...p.simulacoes.map(
 						s =>
 							`Simulação de ${quando(s.em)}: imóvel de ${reais(s.valorUnidade)}, renda considerada de ` +
@@ -304,7 +307,8 @@ function secoes(d: DadosDoTitular): Secao[] {
 			titulo: 'Documentos',
 			itens: d.documentos.map(doc =>
 				limpo([
-					rotuloDocumento(doc.tipo),
+					// o personalizado (task 89) vai pelo nome da vaga, que é como o titular o conhece
+					doc.nome ?? rotuloDocumento(doc.tipo),
 					par('Arquivo', doc.nomeArquivo),
 					par('Situação', porExtenso(doc.situacao)),
 					par('Enviado por', porExtenso(doc.origem)),

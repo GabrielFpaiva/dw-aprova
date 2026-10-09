@@ -63,6 +63,31 @@ export const Condicionado: Story = {
 
 export const Registrando: Story = { args: { resultado: 'RECUSADO', salvando: true } }
 
+/** Task 96: com a API que aceita, a descrição e o print, opcionais, em qualquer resultado. */
+export const ComPrintEDescricao: Story = {
+	args: {
+		resultado: 'APROVADO_30',
+		comAnexos: true,
+		descricao: 'Consulta feita no sistema do banco em 08/10. Renda confirmada.',
+		print: new File([new Uint8Array(1)], 'tela-do-banco.png', { type: 'image/png' }),
+	},
+}
+
+/** A C02 depois da análise com descrição e print: o painel da lateral mostra os dois. */
+export const AnaliseComPrintNaTela: StoryObj<typeof Processo> = {
+	render: () => (
+		<Processo
+			{...processoNaAnalise}
+			acoes={[]}
+			analiseDeCredito={{
+				resumo: 'Aprovado · 30% do imóvel · 08/10 · Rodrigo Caldas',
+				descricao: 'Consulta feita no sistema do banco em 08/10. Renda confirmada.',
+				aoBaixarPrint: () => undefined,
+			}}
+		/>
+	),
+}
+
 /** A C02 com a ação, sem o diálogo: o "O que fazer agora" oferece só a análise. */
 export const NaTela: StoryObj<typeof Processo> = {
 	render: () => <Processo {...processoNaAnalise} />,

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { DialogoDeNovoLead } from '../corretor/DialogoDeNovoLead'
 import { EstadoDaTela } from '../EstadoDaTela'
-import { DESEMPENHO, FINANCEIRO, ITENS_DO_GERENTE } from '../menuDoPerfil'
+import { DESEMPENHO, FINANCEIRO, ITENS_DO_GERENTE, MEU_PERFIL } from '../menuDoPerfil'
 import { AutorizarAcesso, RecusarAcesso } from './DecisaoDeAcesso'
 import { NAVBAR_DO_GERENTE } from './navbar'
 import { VisaoGeralGerente } from './VisaoGeral'
@@ -94,7 +94,7 @@ export const NadaEsperando: StoryObj<typeof VisaoGeralGerente> = {
 
 /**
  * D02: o menu do perfil do Gerente aberto — auditoria, configurações e pedidos do titular. Medido
- * contra o pen, que ainda não tem o "Financeiro" (task 69) nem as "Metas e desempenho" (task 73): saem
+ * contra o pen, que ainda não tem o "Financeiro" (task 69), as "Metas e desempenho" (task 73) nem o "Meu perfil" (task 92): saem
  * daqui, e a story de baixo mostra o menu de hoje. Quando o pen desenhar os itens (task 36), esta volta a usar `ITENS_DO_GERENTE` inteiro.
  */
 export const MenuDoPerfil: StoryObj<typeof VisaoGeralGerente> = {
@@ -102,13 +102,15 @@ export const MenuDoPerfil: StoryObj<typeof VisaoGeralGerente> = {
 	args: {
 		...Padrao.args,
 		menuDoPerfil: {
-			itens: ITENS_DO_GERENTE.filter(item => item !== FINANCEIRO && item !== DESEMPENHO),
+			itens: ITENS_DO_GERENTE.filter(
+				item => item !== FINANCEIRO && item !== DESEMPENHO && item !== MEU_PERFIL,
+			),
 			aberto: true,
 		},
 	},
 }
 
-/** O menu de hoje, com o "Financeiro" (task 69) e as "Metas e desempenho" (task 73), que o pen não desenha. */
+/** O menu de hoje, com o "Financeiro" (task 69), as "Metas e desempenho" (task 73) e o "Meu perfil" (task 92), que o pen não desenha. */
 export const MenuDoPerfilComFinanceiro: StoryObj<typeof VisaoGeralGerente> = {
 	args: { ...Padrao.args, menuDoPerfil: { itens: ITENS_DO_GERENTE, aberto: true } },
 }
@@ -176,6 +178,7 @@ export const NovoLead: StoryObj<typeof VisaoGeralGerente> = {
 					email: '',
 					origem: '',
 					observacao: '',
+					primeiroImovel: 'SIM',
 				}}
 				erros={{}}
 			/>

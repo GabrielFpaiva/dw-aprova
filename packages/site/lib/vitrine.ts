@@ -1,7 +1,7 @@
 import { IMOVEIS, type Imovel } from './conteudo'
 
 /**
- * O carrossel da home a partir do catálogo publicado (task 74, decisão 16 da supertask de 29/09).
+ * Os empreendimentos da home a partir do catálogo publicado (task 74, decisão 16 da supertask de 29/09).
  *
  * A landing não tem conta nem token de cliente, então lê a vitrine anônima da API
  * (`GET /vitrine/empreendimentos`), que devolve só o empreendimento publicado e só as fotos do bucket

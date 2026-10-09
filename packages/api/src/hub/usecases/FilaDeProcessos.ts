@@ -39,6 +39,8 @@ export const FilaDeProcessosOutputSchema = z.object({
 			protocolo: z.string().nullable(),
 			paradoDesdeEm: z.date(),
 			etapa: z.string(),
+			/** Com DDD, só dígitos, para o WhatsApp (task 92); nulo sem telefone. */
+			clienteWhatsapp: z.string().nullable(),
 		}),
 	),
 })

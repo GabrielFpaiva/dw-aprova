@@ -38,7 +38,7 @@ export function VisitasConectada({ de, id }: { de: 'clientes' | 'negociacoes'; i
 			subtitulo={
 				de === 'clientes'
 					? 'Todas as visitas do cliente, da mais nova'
-					: 'As visitas à unidade desta negociação, da mais nova'
+					: 'As visitas ao imóvel desta negociação, da mais nova'
 			}
 			visitas={leitura.dados.visitas.map(visitaNaAba)}
 		/>

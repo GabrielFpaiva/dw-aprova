@@ -43,6 +43,11 @@ export const CadastrarClienteInputSchema = z.object({
 	 * vai para a auditoria, como a renda.
 	 */
 	estadoCivil: z.enum(EstadoCivil).optional(),
+	/**
+	 * "É o seu primeiro imóvel?" (task 84, reunião de 08/10): obrigatório, e quem exige é a API. Só fica
+	 * registrado no cliente e aparece nas telas; não muda regra nenhuma. Não vai para a auditoria.
+	 */
+	primeiroImovel: z.boolean(),
 })
 
 const rendaDo = (renda: { tipo: TipoRenda; valorMensalCentavos?: number }) =>
@@ -63,8 +68,8 @@ export const CadastrarClienteOutputSchema = z.object({
 })
 
 /**
- * O cadastro manual do Hub (tela 17 do mapa, botão `Novo cliente`): nome, CPF, telefone, e-mail e,
- * desde a task 57, o estado civil.
+ * O cadastro manual do Hub (tela 17 do mapa, botão `Novo cliente`): nome, CPF, telefone, e-mail, o
+ * estado civil (task 57) e, desde a task 84, se é o primeiro imóvel.
  * O corretor responsável não é um campo do pedido (spec hub-sem-admin): quando o corretor cadastra,
  * é ele; quando o Gerente cadastra (revisão de 28/09), o cliente fica **sem corretor**, com o lead na
  * fila do Gerente, até a atribuição (task 63). Até a task 60 ia para o de menos clientes em atendimento
@@ -114,6 +119,7 @@ export class CadastrarCliente extends Handler<
 			novo.informarDados({ nome: input.nome, telefone: input.telefone, email: input.email })
 			if (input.renda) novo.declararRenda(rendaDo(input.renda))
 			if (input.estadoCivil) novo.declararEstadoCivil(input.estadoCivil)
+			novo.declararPrimeiroImovel(input.primeiroImovel)
 
 			const gravado = await this.clientes.insertOrFind(novo, tx)
 			if (gravado.id.value !== novo.id.value) throw this.cpfJaCadastrado(gravado, ctx)

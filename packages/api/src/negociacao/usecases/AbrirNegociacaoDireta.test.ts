@@ -2,9 +2,9 @@ import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
-import { Unidade } from '@estoque/entities'
-import { EstadoUnidade } from '@estoque/enums'
-import { MockUnidadeRepository } from '@estoque/repositories'
+import { Empreendimento, Unidade } from '@estoque/entities'
+import { EstadoUnidade, PreferenciaAndar } from '@estoque/enums'
+import { MockEmpreendimentoRepository, MockUnidadeRepository } from '@estoque/repositories'
 import { Interesse } from '@interesse/entities'
 import { EstadoInteresse } from '@interesse/enums'
 import { MockInteresseRepository } from '@interesse/repositories'
@@ -41,6 +41,7 @@ describe('AbrirNegociacaoDireta', () => {
 	let jornadas: MockJornadaRepository
 	let leads: MockLeadRepository
 	let visitas: MockVisitaRepository
+	let empreendimentos: MockEmpreendimentoRepository
 	let clienteId: string
 	let unidadeId: string
 
@@ -50,8 +51,8 @@ describe('AbrirNegociacaoDireta', () => {
 			interesses,
 			jornadas,
 			visitas,
-			new RegistrarInteresseDoCorretor(interesses, clientes, unidades),
-			new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, clientes),
+			new RegistrarInteresseDoCorretor(interesses, clientes, unidades, empreendimentos),
+			new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, clientes, empreendimentos),
 		)
 
 	beforeEach(async () => {
@@ -63,6 +64,7 @@ describe('AbrirNegociacaoDireta', () => {
 		jornadas = new MockJornadaRepository()
 		leads = new MockLeadRepository(clientes)
 		visitas = new MockVisitaRepository()
+		empreendimentos = new MockEmpreendimentoRepository()
 
 		const cliente = Cliente.create({ cpf: '52998224725', corretorId: CORRETOR })
 		await clientes.save(cliente)
@@ -192,5 +194,74 @@ describe('AbrirNegociacaoDireta', () => {
 		const { error } = await tryCatchAsync(() => usecase().execute({ clienteId, unidadeId }, gerente))
 
 		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+	})
+
+	/** Task 93 (reunião de 08/10): o corretor escolhe o empreendimento e a preferência de andar, sem unidade. */
+	it('abre pelo empreendimento e a preferência, sem unidade e sem tocar no estoque', async () => {
+		const predio = Empreendimento.criar({
+			nome: 'Residencial Atlântico',
+			endereco: {
+				logradouro: 'Av. A',
+				numero: '1',
+				bairro: 'B',
+				cidade: 'João Pessoa',
+				uf: 'PB',
+				cep: '58000-000',
+			},
+			descricao: '',
+			caracteristicas: [],
+			galeria: [],
+		})
+		predio.publicar()
+		await empreendimentos.save(predio)
+
+		const { id } = await usecase().execute(
+			{ clienteId, empreendimentoId: predio.id.value, preferenciaAndar: PreferenciaAndar.TERREO },
+			corretor,
+		)
+
+		const negociacao = await negociacoes.findById(id)
+		expect(negociacao?.unidadeId).toBeNull()
+		expect(negociacao?.empreendimentoId?.value).toBe(predio.id.value)
+		expect(negociacao?.preferenciaAndar).toBe(PreferenciaAndar.TERREO)
+		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.DISPONIVEL)
+	})
+
+	/**
+	 * Review da #223: o interesse vivo no mesmo prédio é reaproveitado, e a preferência dele ia para a
+	 * negociação. O corretor pedia "último andar" e abria uma negociação de térreo, sem aviso.
+	 */
+	it('reaproveita o interesse vivo no mesmo prédio com a preferência pedida agora', async () => {
+		const predio = Empreendimento.criar({
+			nome: 'Residencial Atlântico',
+			endereco: {
+				logradouro: 'Av. A',
+				numero: '1',
+				bairro: 'B',
+				cidade: 'João Pessoa',
+				uf: 'PB',
+				cep: '58000-000',
+			},
+			descricao: '',
+			caracteristicas: [],
+			galeria: [],
+		})
+		predio.publicar()
+		await empreendimentos.save(predio)
+		const existente = Interesse.criar({
+			clienteId,
+			empreendimentoId: predio.id.value,
+			preferenciaAndar: PreferenciaAndar.TERREO,
+			corretorId: CORRETOR,
+		})
+		await interesses.save(existente)
+
+		const { id } = await usecase().execute(
+			{ clienteId, empreendimentoId: predio.id.value, preferenciaAndar: PreferenciaAndar.ULTIMO },
+			corretor,
+		)
+
+		expect((await negociacoes.findById(id))?.preferenciaAndar).toBe(PreferenciaAndar.ULTIMO)
+		expect((await interesses.findById(existente.id.value))?.estado).toBe(EstadoInteresse.CONVERTIDO)
 	})
 })

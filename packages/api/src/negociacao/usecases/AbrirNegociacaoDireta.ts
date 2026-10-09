@@ -2,10 +2,16 @@ import type { ApplicationErrors as ClienteErrors } from '@cliente/errors'
 import { alcanca, escopoDe } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
+import type { PreferenciaAndar } from '@estoque/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { InteresseRepository } from '@interesse/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { RegistrarInteresseDoCorretor } from '@interesse/usecases'
+import {
+	ALVO_DO_PEDIDO,
+	MENSAGEM_SEM_ALVO,
+	pedidoTemAlvo,
+	RegistrarInteresseDoCorretor,
+} from '@interesse/usecases'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
 import { exigirCreditoLiberado } from '@negociacao/objects'
@@ -21,10 +27,13 @@ import { z } from 'zod'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { IniciarNegociacao } from './IniciarNegociacao'
 
-export const AbrirNegociacaoDiretaInputSchema = z.object({
-	clienteId: z.uuid(),
-	unidadeId: z.uuid(),
-})
+export const AbrirNegociacaoDiretaInputSchema = z
+	.object({
+		clienteId: z.uuid(),
+		/** O empreendimento e a preferência de andar (task 93); a unidade é o pedido do site de antes. */
+		...ALVO_DO_PEDIDO,
+	})
+	.refine(pedidoTemAlvo, MENSAGEM_SEM_ALVO)
 
 export const AbrirNegociacaoDiretaOutputSchema = z.object({ id: z.string() })
 
@@ -88,8 +97,15 @@ export class AbrirNegociacaoDireta extends Handler<
 			 */
 			await exigirNoAlcance()
 
-			const vivoLido = (await this.interesses.findVivosDoCliente(input.clienteId, tx)).find(
-				i => i.unidadeId.value === input.unidadeId,
+			/**
+			 * O interesse vivo no mesmo alvo: no mesmo empreendimento sem unidade (task 93; um só, pelo índice), ou
+			 * na mesma unidade, no pedido de antes.
+			 */
+			const novo = input.empreendimentoId !== undefined && input.preferenciaAndar !== undefined
+			const vivoLido = (await this.interesses.findVivosDoCliente(input.clienteId, tx)).find(i =>
+				novo
+					? i.unidadeId === null && i.empreendimentoId?.value === input.empreendimentoId
+					: i.unidadeId?.value === input.unidadeId,
 			)
 			// Travado antes de conferir a visita: um agendamento em outra aba espera este commit.
 			const vivo = vivoLido ? await this.interesses.findByIdTravado(vivoLido.id.value, tx) : null
@@ -99,20 +115,30 @@ export class AbrirNegociacaoDireta extends Handler<
 				vivo?.id.value ??
 				(
 					await this.registrarInteresse.execute(
-						{ clienteId: input.clienteId, unidadeId: input.unidadeId },
+						novo
+							? {
+									clienteId: input.clienteId,
+									empreendimentoId: input.empreendimentoId,
+									preferenciaAndar: input.preferenciaAndar,
+								}
+							: { clienteId: input.clienteId, unidadeId: input.unidadeId },
 						contexto,
 					)
 				).id
 
 			const interesse = vivo ?? (await this.interesses.findByIdTravado(interesseId, tx))
 			if (!interesse) throw new BaseError('INTERESSE_NAO_ENCONTRADO', { id: interesseId })
+			// O vivo reaproveitado leva a preferência pedida agora, e não a de quando nasceu (review da #223).
+			if (novo && interesse.preferenciaAndar !== input.preferenciaAndar) {
+				interesse.preferir(input.preferenciaAndar as PreferenciaAndar)
+			}
 			interesse.escolherUnidade()
 			await this.interesses.save(interesse, tx)
 			await this.auditar(tx, ctx, {
 				entidade: 'interesse',
 				entidadeId: interesse.id.value,
 				clienteId: input.clienteId,
-				dados: { unidadeId: input.unidadeId, estado: interesse.estado },
+				dados: { ...interesse.alvo, estado: interesse.estado },
 			})
 
 			return this.iniciarNegociacao.execute({ interesseId }, contexto)

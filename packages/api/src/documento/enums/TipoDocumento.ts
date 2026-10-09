@@ -11,6 +11,11 @@ export enum TipoDocumento {
 	CARTEIRA_TRABALHO = 'CARTEIRA_TRABALHO',
 	IMPOSTO_RENDA = 'IMPOSTO_RENDA',
 	FGTS = 'FGTS',
+	/**
+	 * O documento fora da lista padrão (task 89): o nome e a descrição vêm da vaga que alguém abriu na
+	 * negociação (`DocumentoPersonalizado`). Não conta em leva nenhuma.
+	 */
+	PERSONALIZADO = 'PERSONALIZADO',
 }
 
 /** O mesmo número que `DOCUMENTOS_EXIGIDOS` da `Jornada`. */

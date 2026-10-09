@@ -15,7 +15,7 @@ import {
 import { data } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import { pendente } from '@/lib/hub/pendencias'
-import { ETAPA_CLIENTE, type EtapaCliente } from '../../etapas'
+import { type EtapaCliente, etapaDoCliente } from '../../etapas'
 import {
 	type CampoDoCliente,
 	type ClienteExistente,
@@ -44,6 +44,7 @@ const VAZIO: ValoresDoCadastro = {
 	telefone: '',
 	email: '',
 	estadoCivil: '',
+	primeiroImovel: '',
 }
 
 /** Etapas em que o cliente tem uma negociação viva — só pode haver uma por cliente. */
@@ -60,7 +61,7 @@ function cartaoDoExistente(detalhe: DetalheLido, cpf: string): ClienteExistente 
 		detalhe: corretor ? `${cpf} · carteira de ${corretor}` : `${cpf} · sem corretor`,
 		quando: `Cadastrado em ${data(detalhe.cliente.desdeEm)}`,
 		resumo: `${negociacao} · ${interesses === 1 ? '1 interesse' : `${interesses} interesses`}`,
-		etapa: ETAPA_CLIENTE[detalhe.cliente.etapa].rotulo,
+		etapa: etapaDoCliente(detalhe.cliente.etapa).rotulo,
 	}
 }
 

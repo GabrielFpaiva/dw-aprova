@@ -10,6 +10,7 @@ import { AreasDoPapel } from './areasDoPapel'
 import { Botao } from './Botao'
 import { BuscaGlobal, type BuscaGlobalProps } from './BuscaGlobal'
 import { type ItemDoMenuDePerfil, MenuDePerfil } from './MenuDePerfil'
+import { Sino, SinoConectado } from './SinoDeNotificacoes'
 
 /** As áreas do menu do Hub, na ordem do C · Navbar (b001Qn). */
 export type AreaHub =
@@ -103,6 +104,11 @@ export interface NavbarProps {
 	 * a sua, com resposta fixa.
 	 */
 	buscaGlobal?: Omit<BuscaGlobalProps, 'aoEscolher'>
+	/**
+	 * O sino da central (G02, task 23) com contagem fixa, para as stories. Sem isto, o sino lê a contagem
+	 * pelo papel de quem está logado; fora do layout, sem papel, não aparece, como a busca.
+	 */
+	notificacoes?: { naoLidas: number }
 }
 
 /** O rótulo do notch: o tipo de usuário de quem está logado. */
@@ -121,12 +127,13 @@ export type AcaoDaNavbar = { rotulo: string; icone: LucideIcon } & (
 
 /**
  * C · Navbar (b001Qn). À direita, a busca global (G01, `BuscaGlobal`), que acha no recorte do papel de
- * quem busca. O sino da central de notificações (G02) saiu até a tela existir (supertask de 29/09, A6):
- * uma bolinha sempre acesa não diz nada a quem usa.
+ * quem busca, e o sino da central de notificações (G02, task 23), que voltou com a tela: saiu na #134
+ * porque uma bolinha sempre acesa não dizia nada, e agora acende só com não lidas.
  *
  * Abaixo de ~900 px (o bloco "Celular e telas estreitas" no fim do `catalogo.css`) o menu e as ações
- * não cabem na barra: saem dela e ficam atrás do botão de gaveta, que abre a navbar para baixo. O
- * pen não desenha essa versão; no desktop o botão não aparece e a barra é a do nó.
+ * não cabem na barra: saem dela e ficam atrás do botão de gaveta, que abre a navbar para baixo. O sino
+ * fica na barra, ao lado do botão: é aviso, não ação. O pen não desenha essa versão; no desktop o botão
+ * não aparece e a barra é a do nó.
  */
 export function Navbar({
 	ativa,
@@ -137,6 +144,7 @@ export function Navbar({
 	menuDoPerfil,
 	acao,
 	buscaGlobal,
+	notificacoes,
 }: NavbarProps) {
 	const doPapel = useContext(AreasDoPapel)
 	const papel = useContext(PerfilDoHubContext)?.perfil?.papel
@@ -226,6 +234,11 @@ export function Navbar({
 			<div className="dwhub-navbar-espaco" />
 			<div className="dwhub-navbar-acoes" id={`${idDaGaveta}-acoes`}>
 				{busca ? <BuscaGlobal {...busca} aoEscolher={() => setGavetaAberta(false)} /> : null}
+				{notificacoes ? (
+					<Sino naoLidas={notificacoes.naoLidas} aoAbrir={() => setGavetaAberta(false)} />
+				) : papel ? (
+					<SinoConectado papel={papel} aoAbrir={() => setGavetaAberta(false)} />
+				) : null}
 				{acao ? (
 					<Botao
 						variante="primario"

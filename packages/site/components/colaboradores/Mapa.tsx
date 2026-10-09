@@ -6,7 +6,7 @@ import { type ReactNode, useEffect, useRef } from 'react'
  * A trilha do mapa.
  *
  * Acende cada capítulo no instante em que a linha chega nele — como uma linha do tempo se
- * preenchendo.
+ * preenchendo. O trilho é cinza (#e0dbd1) e a parte já percorrida é navy, sem lima (pen L04.3).
  *
  * A linha e os capítulos saem do MESMO número. Um `IntersectionObserver` separado para
  * acender os pontos parece equivalente e não é: são dois mecanismos com limiares
@@ -20,12 +20,13 @@ import { type ReactNode, useEffect, useRef } from 'react'
  * corrigir demais, e deixava quem tem animações desligadas no sistema ver os três capítulos
  * de uma vez. Quem decide o quê anima é o CSS; aqui só se anota qual é o estado.
  */
-export function Mapa({ children }: { children: ReactNode }) {
+export function Mapa({ children, movimento = true }: { children: ReactNode; movimento?: boolean }) {
 	const trilha = useRef<HTMLDivElement>(null)
 
 	useEffect(() => {
 		const alvo = trilha.current
-		if (!alvo) return
+		// `movimento={false}` só existe para a story da régua: fica o estado sem JavaScript, o do pen
+		if (!alvo || !movimento) return
 
 		const preferencia = window.matchMedia('(prefers-reduced-motion: reduce)')
 		const anota = () => {
@@ -45,11 +46,14 @@ export function Mapa({ children }: { children: ReactNode }) {
 
 		const remede = () => {
 			const alturaTrilha = alvo.offsetHeight || 1
-			fracoes = marcos.map(marco => {
+			const centros = marcos.map(marco => {
 				const ponto = marco.querySelector<HTMLElement>('.marco-ponto')
-				const centro = (ponto?.offsetTop ?? 0) + (ponto?.offsetHeight ?? 0) / 2
-				return (marco.offsetTop + centro) / alturaTrilha
+				return marco.offsetTop + (ponto?.offsetTop ?? 0) + (ponto?.offsetHeight ?? 0) / 2
 			})
+			fracoes = centros.map(centro => centro / alturaTrilha)
+			// a parte acesa da linha vai do primeiro ponto ao último, e não da borda da trilha
+			alvo.style.setProperty('--linha-inicio', `${centros[0] ?? 0}px`)
+			alvo.style.setProperty('--linha-fim', `${centros.at(-1) ?? 0}px`)
 		}
 
 		const escreve = () => {
@@ -89,7 +93,7 @@ export function Mapa({ children }: { children: ReactNode }) {
 			delete alvo.dataset.movimento
 			for (const marco of marcos) delete marco.dataset.alcancado
 		}
-	}, [])
+	}, [movimento])
 
 	return (
 		<div className="mapa-trilha" ref={trilha}>

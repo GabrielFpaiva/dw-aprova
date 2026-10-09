@@ -26,6 +26,8 @@ export interface DadosDoTitular {
 		rendaValorCentavos: number | null
 		/** O estado civil declarado no cadastro (task 57), nulo se não declarou. */
 		estadoCivil: string | null
+		/** "É o seu primeiro imóvel?" (task 84), nulo se não respondeu. */
+		primeiroImovel: boolean | null
 	}
 	jornada: { estado: string; documentosEnviados: number; desde: Date }[]
 	lead: {
@@ -98,9 +100,11 @@ export interface DadosDoTitular {
 		desde: Date
 		/**
 		 * A análise de crédito do processo (task 65): o resultado, a condição (só no condicionado) e
-		 * quando. Null antes dela e no processo aberto antes da task.
+		 * quando. Null antes dela e no processo aberto antes da task. A descrição do correspondente
+		 * (task 96) vai junto; o print não, como o PDF da simulação e o formulário: o `.zip` leva os
+		 * documentos do cliente.
 		 */
-		credito: { resultado: string; condicao: string | null; em: Date } | null
+		credito: { resultado: string; condicao: string | null; em: Date; descricao?: string | null } | null
 		/** Todos os valores que a simulação guarda (review do Codex no #67): em reais, como gravados. */
 		simulacoes: {
 			valorUnidade: string
@@ -128,6 +132,8 @@ export interface DadosDoTitular {
 	consultasDeCredito: { em: Date; resultado: string; quem: string | null }[]
 	documentos: {
 		tipo: string
+		/** O nome do documento personalizado (task 89), que o titular reconhece; nulo nos tipos da lista. */
+		nome?: string | null
 		situacao: string
 		origem: string
 		nomeArquivo: string

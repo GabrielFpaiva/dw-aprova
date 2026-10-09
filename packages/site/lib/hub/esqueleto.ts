@@ -110,6 +110,8 @@ export const ESQUELETO_DA_TELA = {
 	// painéis de linhas
 	B11: com('painel', { linhas: 5 }),
 	A12: com('painel', { linhas: 8 }),
+	// a central de notificações (task 23): sem nó no pen, cabeçalho, as duas abas e o painel de linhas
+	G02: com('painel', { abas: true, linhas: 8 }),
 	// detalhes
 	A04: com('detalhe', { linhas: 7 }),
 	B16: com('detalhe', { linhas: 7 }),
@@ -125,6 +127,8 @@ export const ESQUELETO_DA_TELA = {
 	C05: com('formulario', { linhas: 2, lateral: 420 }),
 	C06: com('formulario', { indicadores: 3, lateral: 440 }),
 	G04: com('formulario', { linhas: 3, lateral: 400 }),
+	// Meu perfil (task 92): sem nó no pen, a casca da G04 com uma linha
+	MEU_PERFIL: com('formulario', { linhas: 1, lateral: 400 }),
 	G05: com('formulario', { linhas: 3, lateral: 420 }),
 	EMPREENDIMENTO: com('formulario', { linhas: 4, lateral: 420 }),
 	UNIDADE: com('formulario', { linhas: 3, lateral: 0 }),

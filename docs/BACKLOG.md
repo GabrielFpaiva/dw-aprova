@@ -1,5 +1,7 @@
 # Backlog — ordem de entrega
 
+Atualizado em **08/10/2026**: as tasks entregues até a #211 estão marcadas ✅ aqui e `concluído` no ClickUp.
+
 Revisado em **29/09/2026 (noite)**, depois da supertask da reunião
 (`superpowers/specs/2026-09-29-supertask-reuniao-corretor-correspondente.md`), cruzando cada task com
 a `main` em `1961de7a` (PR #145, a última da supertask). O número na frente do
@@ -51,15 +53,15 @@ uma na fila está dita na seção delas.
 | # | Tarefa | Quem | Situação |
 |---|---|---|---|
 | 01 | [API · Conformidade e inconformidade](https://app.clickup.com/t/86e3de9g5) | Pablo | ✅ #93, #94 |
-| 02 | [API · Documentos em duas levas](https://app.clickup.com/t/86e3cunh8) | Gabriel | ✅ #98 (falta a trava da segunda leva no envio, ver 03) |
-| 03 | [API · Etapa pós-simulação (`AGUARDANDO_ASSINATURA`)](https://app.clickup.com/t/86e3cunjb) | Cauet | 🟡 a etapa existe (#93); faltam os marcos de dentro dela (formulário liberado, entrevista, assinado recebido) e a trava da segunda leva. Ficou fora da supertask de propósito (muda o modelo e pede migration) |
+| 02 | [API · Documentos em duas levas](https://app.clickup.com/t/86e3cunh8) | Gabriel | ✅ #98; a trava da segunda leva no envio entrou com a 03 (#206) |
+| 03 | [API · Etapa pós-simulação (`AGUARDANDO_ASSINATURA`)](https://app.clickup.com/t/86e3cunjb) | Cauet | ✅ #206 (marcos de dentro da etapa, trava da segunda leva e volta à simulação com novo aceite) |
 | 04 | [Hub · Bugs de navegação](https://app.clickup.com/t/86e3dbptv) | Pablo | ✅ #99, #106 |
 | 05 | [Hub · Ligar botões e tirar "Caixa" dos textos](https://app.clickup.com/t/86e3dbpx7) | Cauet | ✅ #91, #96 |
 | 06 | [Hub · Telas de empreendimento e unidade](https://app.clickup.com/t/86e3dbq47) | Pablo | ✅ #105 |
 | 07 | [Hub · Convidar usuário e reenviar convite (D03)](https://app.clickup.com/t/86e3ff5py) | — | ✅ #101, #104 |
 | 08 | [Hub · Visualizador de documento na C03 (mostrar o arquivo real)](https://app.clickup.com/t/86e3ff5xf) | — | ✅ #102 |
 | 09 | [Hub · Abrir documento pelo corretor (B09)](https://app.clickup.com/t/86e3ff5xu) | — | ✅ #107 |
-| 10 | [Landing · Tirar os dados de demonstração](https://app.clickup.com/t/86e3dgpc9) | sem dono | aberta — dados da DW (CRECI, telefone, empreendimentos) |
+| 10 | [Landing · Tirar os dados de demonstração](https://app.clickup.com/t/86e3dgpc9) | sem dono | ❌ não vai mais ser feita (08/10): os dados de demonstração ficam no ar por decisão (`32979808`) |
 
 Do grupo original da Sprint Atual sobram a **03** e a **10**. A 03 é a próxima da trilha crítica: com ela o processo
 anda de `AGUARDANDO_ASSINATURA` até o envio ao banco com marcos, e a segunda leva passa a travar o
@@ -91,7 +93,7 @@ Situação no fim de 29/09: **14** (#150) e **22** (#152) entregues; **18** e **
 | # | Tarefa | Quem | Situação |
 |---|---|---|---|
 | 53 | [Hub · Leads de prioridade do Dono (A02)](https://app.clickup.com/t/86e3gaeef) · [spec](superpowers/specs/2026-09-30-task-53-leads-do-dono-design.md) | Pablo | ✅ #157 |
-| 54 | [Hub · Contagem de documentos menor que os recebidos (8 recebidos, mostra 7)](https://app.clickup.com/t/86e3gb0ew) | Pablo | em andamento (`fix/contagem-de-documentos`). Bug no `documentosNaAba` da #149; a suspeita é a segunda vaga de contracheque |
+| 54 | [Hub · Contagem de documentos menor que os recebidos (8 recebidos, mostra 7)](https://app.clickup.com/t/86e3gb0ew) | Pablo | ✅ #164 (as contagens vêm da lista que elas contam) |
 
 A regra 4 de "Como entra uma task nova" continua valendo para task nova. Estas subiram por decisão do
 Gabriel, e não por mudança de grupo.
@@ -107,16 +109,16 @@ Gabriel, e não por mudança de grupo.
 | 15 | [Hub · Iniciar negociação a partir do estoque (B10)](https://app.clickup.com/t/86e3ff643) | sem dono | ✅ #134 (diálogo escolhe o cliente e abre a B07 com `?cliente=`) |
 | 16 | [Hub · Nova simulação a partir da lista (A03, A07, C01)](https://app.clickup.com/t/86e3ff5ym) | sem dono | ✅ #134 (diálogo escolhe o processo e abre a C04) |
 | 17 | [Hub · Registrar interesse do cliente pelo Hub (B14)](https://app.clickup.com/t/86e3ff64q) | sem dono | ✅ #120 (botão fixo no Resumo da B16, que abre a B10 com `?cliente=` e volta ao cliente) |
-| 18 | [Hub · Cadastrar lead pelo Hub (B01)](https://app.clickup.com/t/86e3ff64d) | sem dono | 🟡 #151 (cadastrar lead pela B01); a consulta de crédito do lead novo está na #158, aberta |
-| 19 | [Hub · Aba Histórico do processo (C02)](https://app.clickup.com/t/86e3ff6ev) | Gabriel | **Entregue (30/09):** a aba voltou, com `GET /hub/correspondente/processos/:id/historico` (sem migration). 32. A aba estava escondida desde a #134. Escopo decidido em `specs/2026-09-29-decisoes-da-supertask.md`, item 6: eventos do processo, das simulações, dos retornos e dos documentos da negociação dele; quem vê é o correspondente atribuído (inclusive a trilha do anterior); quando, quem e a ação pelos rótulos da auditoria, sem `dados` crus; abrir não grava evento. Precisa de leitura nova na API |
-| 20 | [Hub · Filtros e buscas mortos](https://app.clickup.com/t/86e3dbq8w) | Pablo | 🟡 #153, aberta (filtros e buscas de volta e filtrando de verdade) |
+| 18 | [Hub · Cadastrar lead pelo Hub (B01)](https://app.clickup.com/t/86e3ff64d) | sem dono | ✅ #151 (cadastrar lead pela B01) e #158 (consulta de crédito do lead novo) |
+| 19 | [Hub · Aba Histórico do processo (C02)](https://app.clickup.com/t/86e3ff6ev) | Gabriel | ✅ #198 · a aba voltou, com `GET /hub/correspondente/processos/:id/historico` (sem migration). 32. A aba estava escondida desde a #134. Escopo decidido em `specs/2026-09-29-decisoes-da-supertask.md`, item 6: eventos do processo, das simulações, dos retornos e dos documentos da negociação dele; quem vê é o correspondente atribuído (inclusive a trilha do anterior); quando, quem e a ação pelos rótulos da auditoria, sem `dados` crus; abrir não grava evento. Precisa de leitura nova na API |
+| 20 | [Hub · Filtros e buscas mortos](https://app.clickup.com/t/86e3dbq8w) | Pablo | ✅ #153 (filtros e buscas de volta e filtrando de verdade) |
 | 21 | [Hub · Botões da navbar sem função definida: remover ou definir](https://app.clickup.com/t/86e3ff6qe) | sem dono | ✅ #134 (a "Nova ação" sem definição saiu; o sino e a busca ficam com a 22 e a 23) |
 | 22 | [Hub · Busca global da navbar (G01)](https://app.clickup.com/t/86e3ff65f) | sem dono | ✅ #152 (busca global da navbar, recortada por papel) |
 | 23 | [Hub · G02 central de notificações](https://app.clickup.com/t/86e3dbq6d) | Cauet | — (o sino e a bolinha saíram na #134; os e-mails já não prometem a central, #132) |
 | 24 | [Hub · Abas do detalhe do cliente do Dono](https://app.clickup.com/t/86e3dbq00) | Gabriel | 🟡 o site está pronto (#121, #122: as seis abas, só leitura); falta o pen, o FZBr5 ainda desenha a aba em construção. Fecha com a 36 |
 | 25 | [Hub · Permissões do usuário (D03)](https://app.clickup.com/t/86e3ff6p6) | sem dono | melhor depois da 07 |
 | 26 | [Hub · Redistribuir carteira pela linha da equipe (D03)](https://app.clickup.com/t/86e3ff6pj) | sem dono | — (ao desativar, a redistribuição já pede destino: #141) |
-| 27 | [Hub · Detalhe e histórico da unidade (A10)](https://app.clickup.com/t/86e3ff6g0) | sem dono | 06 |
+| 27 | [Hub · Detalhe e histórico da unidade (A10)](https://app.clickup.com/t/86e3ff6g0) | sem dono | ❌ não vai mais ser feita (08/10): a unidade sai do sistema, ver a 93 |
 | 28 | [Hub · Detalhe de um evento da auditoria (A12)](https://app.clickup.com/t/86e3ff6pu) | sem dono | — |
 
 A ordem segue o fluxo principal. **11 a 19** são o que o corretor e o correspondente usam para
@@ -157,7 +159,7 @@ dia. Nenhuma trava o percurso da reunião, que passa de ponta a ponta (A1, #136)
 | 48 | [Hub · Textos e mensagens que sobraram](https://app.clickup.com/t/86e3g512v) · [spec](superpowers/specs/2026-09-30-task-48-textos-que-sobraram-design.md) | sem dono | — (403 genérico, data repetida na C02, aviso da B09 com correspondente inativo, #137, #140) |
 | 49 | [API · Log de erro sem dado pessoal fora do Router](https://app.clickup.com/t/86e3g513x) · [spec](superpowers/specs/2026-09-30-task-49-log-de-erro-no-middleware-design.md) | sem dono | — (`App.onError` e os logs da notificação e das rotinas, #137) |
 | 50 | [Testes · Cobertura que faltou](https://app.clickup.com/t/86e3g5155) · [spec](superpowers/specs/2026-09-30-task-50-cobertura-que-faltou-design.md) | sem dono | um PDF real do simulador com dado inventado (#131, #135, #136) |
-| 51 | [Hub · Dar corretor a um cliente](https://app.clickup.com/t/86e3g516e) · [spec](superpowers/specs/2026-09-30-task-51-dar-corretor-a-um-cliente-design.md) | Gabriel | **absorvida pela 63** (reunião de 29/09 à noite): a atribuição passa a ser do Gerente, com aceite em 5 min |
+| 51 | [Hub · Dar corretor a um cliente](https://app.clickup.com/t/86e3g516e) · [spec](superpowers/specs/2026-09-30-task-51-dar-corretor-a-um-cliente-design.md) | Gabriel | ❌ não vai mais ser feita (08/10): a 63 já cobre |
 | 52 | [Segurança · Emissão do token de cliente](https://app.clickup.com/t/86e3g517y) · [spec](superpowers/specs/2026-09-30-task-52-emissao-do-token-de-cliente-design.md) | Gabriel | camada 3 junto da task 29 (app); camada 1 pode sair já (#141) |
 
 Cada task de 32 a 52 tem uma spec (`superpowers/specs/2026-09-30-task-NN-*-design.md`) com como é hoje
@@ -206,26 +208,51 @@ marcada como absorvida pela 63.
 |---|---|---|---|
 | 55 | A · ajustes rápidos | [Hub · Telas do correspondente: Disponibilidade na navbar, sem botão bloqueado, sem "Nova simulação" na visão geral, um "Registrar conformidade" só](https://app.clickup.com/t/86e3gk3vf) · [spec](superpowers/specs/2026-09-30-task-55-telas-do-correspondente-design.md) | ✅ #172 |
 | 56 | A · ajustes rápidos | [Hub · "Abrir negociação" verde e rótulo do documento de identidade](https://app.clickup.com/t/86e3gk3vm) · [spec](superpowers/specs/2026-09-30-task-56-iniciar-negociacao-verde-e-identidade-design.md) | ✅ #173 |
-| 57 | A · ajustes rápidos | [API · Certidões e FGTS opcionais, estado civil declarado](https://app.clickup.com/t/86e3gk3vn) · [spec](superpowers/specs/2026-09-30-task-57-certidoes-opcionais-e-estado-civil-design.md) | — (migration 0046; a 2ª leva da renda formal fica vazia, e a trava da 03 precisa saber) |
+| 57 | A · ajustes rápidos | [API · Certidões e FGTS opcionais, estado civil declarado](https://app.clickup.com/t/86e3gk3vn) · [spec](superpowers/specs/2026-09-30-task-57-certidoes-opcionais-e-estado-civil-design.md) | ✅ #174, #175 · em produção desde 30/09. — (migration 0046; a 2ª leva da renda formal fica vazia, e a trava da 03 precisa saber) |
 | 58 | B · Serasa | [API · O Serasa sai do fluxo](https://app.clickup.com/t/86e3gk3vp) · [spec](superpowers/specs/2026-09-30-task-58-serasa-fora-do-fluxo-design.md) | ✅ #177 (sem migration) |
-| 59 | C · Gerente | [API + Hub · Dono vira Gerente](https://app.clickup.com/t/86e3gk3vx) · [spec](superpowers/specs/2026-09-30-task-59-dono-vira-gerente-design.md) | — (entra com a fila de PRs vazia; migration) |
-| 60 | D · lead como porta de entrada | [API · Lead para todo cliente, com origem, na fila do Gerente](https://app.clickup.com/t/86e3gk3zp) · [spec](superpowers/specs/2026-09-30-task-60-lead-para-todo-cliente-design.md) | 58, 59 (migration 0050; não vai à produção sem a 63: sem distribuição automática, o cliente sem corretor só sai da fila pela atribuição) |
-| 61 | D · lead como porta de entrada | [Landing · Página de captura com UTM que leva ao WhatsApp](https://app.clickup.com/t/86e3gk40d) · [spec](superpowers/specs/2026-09-30-task-61-pagina-de-captura-design.md) | 60 (sem migration; `/contato` atrás de `CAPTURA_LIGADA`, desligada por padrão. O pré-requisito LGPD — o lead da captura ao alcance dos pedidos do titular: busca da A15.1, `PedidoDoTitular`, cópia, correção, eliminação — está cumprido pela [75](superpowers/specs/2026-09-30-task-75-vincular-lead-ao-cliente-design.md). ⚠️ A flag ainda não se liga em produção: faltam o número real do WhatsApp, a página da política de privacidade, o `CORS_ORIGINS` com a origem do site e o foco depois do 201) |
-| 62 | D · lead como porta de entrada | [Hub · Triagem do lead e delegação ao correspondente](https://app.clickup.com/t/86e3gk40y) · [spec](superpowers/specs/2026-09-30-task-62-triagem-do-lead-design.md) | 60 (migration 0054; o vínculo lead↔cliente da captura fica para a 63) |
-| 63 | E · atribuição | [API + Hub · Atribuir lead ao corretor com aceite em 5 min](https://app.clickup.com/t/86e3gk41d) · [spec](superpowers/specs/2026-09-30-task-63-atribuicao-com-aceite-design.md) | 60 (absorve a 51; migration 0055; o vínculo lead da captura ↔ cliente ficou para uma task nova, proposta na spec) |
-| 64 | E · atribuição | [Hub · Convite de corretor com CRECI, WhatsApp e CPF](https://app.clickup.com/t/86e3gk41q) · [spec](superpowers/specs/2026-09-30-task-64-convite-com-creci-design.md) | — (migration 0051; o site vai numa PR depois da API do lote no ar) |
-| 65 | F · jornada | [API + Hub · Análise de crédito como etapa do processo](https://app.clickup.com/t/86e3gk467) · [spec](superpowers/specs/2026-09-30-task-65-analise-de-credito-design.md) | 59 (migration 0052) |
+| 59 | C · Gerente | [API + Hub · Dono vira Gerente](https://app.clickup.com/t/86e3gk3vx) · [spec](superpowers/specs/2026-09-30-task-59-dono-vira-gerente-design.md) | ✅ #180 · em produção desde 30/09. — (entra com a fila de PRs vazia; migration) |
+| 60 | D · lead como porta de entrada | [API · Lead para todo cliente, com origem, na fila do Gerente](https://app.clickup.com/t/86e3gk3zp) · [spec](superpowers/specs/2026-09-30-task-60-lead-para-todo-cliente-design.md) | ✅ #183 · em produção desde 30/09. 58, 59 (migration 0050; não vai à produção sem a 63: sem distribuição automática, o cliente sem corretor só sai da fila pela atribuição) |
+| 61 | D · lead como porta de entrada | [Landing · Página de captura com UTM que leva ao WhatsApp](https://app.clickup.com/t/86e3gk40d) · [spec](superpowers/specs/2026-09-30-task-61-pagina-de-captura-design.md) | ✅ #186 · em produção desde 30/09. 60 (sem migration; `/contato` atrás de `CAPTURA_LIGADA`, desligada por padrão. O pré-requisito LGPD — o lead da captura ao alcance dos pedidos do titular: busca da A15.1, `PedidoDoTitular`, cópia, correção, eliminação — está cumprido pela [75](superpowers/specs/2026-09-30-task-75-vincular-lead-ao-cliente-design.md). ⚠️ A flag ainda não se liga em produção: faltam o número real do WhatsApp, a página da política de privacidade, o `CORS_ORIGINS` com a origem do site e o foco depois do 201) |
+| 62 | D · lead como porta de entrada | [Hub · Triagem do lead e delegação ao correspondente](https://app.clickup.com/t/86e3gk40y) · [spec](superpowers/specs/2026-09-30-task-62-triagem-do-lead-design.md) | ✅ #187 · em produção desde 30/09. 60 (migration 0054; o vínculo lead↔cliente da captura fica para a 63) |
+| 63 | E · atribuição | [API + Hub · Atribuir lead ao corretor com aceite em 5 min](https://app.clickup.com/t/86e3gk41d) · [spec](superpowers/specs/2026-09-30-task-63-atribuicao-com-aceite-design.md) | ✅ #189 · em produção desde 30/09. 60 (absorve a 51; migration 0055; o vínculo lead da captura ↔ cliente ficou para uma task nova, proposta na spec) |
+| 64 | E · atribuição | [Hub · Convite de corretor com CRECI, WhatsApp e CPF](https://app.clickup.com/t/86e3gk41q) · [spec](superpowers/specs/2026-09-30-task-64-convite-com-creci-design.md) | ✅ #181, #182 (refeita na #204: o corretor informa CRECI, WhatsApp e CPF no aceite) · em produção desde 30/09. — (migration 0051; o site vai numa PR depois da API do lote no ar) |
+| 65 | F · jornada | [API + Hub · Análise de crédito como etapa do processo](https://app.clickup.com/t/86e3gk467) · [spec](superpowers/specs/2026-09-30-task-65-analise-de-credito-design.md) | ✅ #185 · em produção desde 30/09. 59 (migration 0052) |
 | 66 | F · jornada | [Hub · Simulação pelo corretor](https://app.clickup.com/t/86e3gk46b) · [spec](superpowers/specs/2026-09-30-task-66-simulacao-pelo-corretor-design.md) | ✅ #176 |
-| 67 | F · jornada | [API + Hub · Etapas personalizadas na linha do tempo](https://app.clickup.com/t/86e3gk46z) · [spec](superpowers/specs/2026-09-30-task-67-etapas-personalizadas-design.md) | — (migration 0049) |
-| 68 | G · financeiro | [API · Módulo financeiro e papel `FINANCEIRO`](https://app.clickup.com/t/86e3gk47g) · [spec](superpowers/specs/2026-09-30-task-68-modulo-financeiro-design.md) | 59 (migration 0053) |
-| 69 | G · financeiro | [API + Hub · Etapas depois da conformidade](https://app.clickup.com/t/86e3gk484) · [spec](superpowers/specs/2026-09-30-task-69-etapas-depois-da-conformidade-design.md) | 68 (sem migration; o PDF da nota fica para depois) |
-| 70 | G · financeiro | [API + Hub · VGV e comissão](https://app.clickup.com/t/86e3gk4c7) · [spec](superpowers/specs/2026-09-30-task-70-vgv-e-comissao-design.md) | 68 (migration 0057). Fica para depois: o `ObterFinanceiro` expor `negociacao.comissao` para a nota vir preenchida (specs da 69 e da 70) |
-| 71 | H · acompanhamento | [API + Hub · Follow-up mensal](https://app.clickup.com/t/86e3gk4c9) · [spec](superpowers/specs/2026-09-30-task-71-follow-up-mensal-design.md) | 60, 65 (migration 0058; o corretor do follow-up é o de origem, senão o responsável, calculado na leitura — com a 63, `lead.responsavel_id` entra como terceira opção se preciso) |
-| 72 | H · acompanhamento | [Hub · Filtros e etiquetas da fila do Gerente](https://app.clickup.com/t/86e3gk4cb) · [spec](superpowers/specs/2026-09-30-task-72-filtros-da-fila-do-gerente-design.md) | 62, 63, 65 (sem migration) |
-| 73 | H · acompanhamento | [API + Hub · Metas e desempenho dos corretores](https://app.clickup.com/t/86e3gk4ck) · [spec](superpowers/specs/2026-09-30-task-73-metas-e-desempenho-design.md) | 70 (migration 0061: a meta; migration 0062, na #197: o `negociacao.vendedor_id`, o vendedor congelado na assinatura — a venda de quem sai fica com ele). Fica para depois: a meta na B01 do corretor |
-| 74 | H · acompanhamento | [API + Hub · Fotos do empreendimento no Storage](https://app.clickup.com/t/86e3gk4ct) · [spec](superpowers/specs/2026-09-30-task-74-fotos-no-storage-design.md) | — (migration 0047: bucket público `empreendimentos`) |
-| 75 | D · lead como porta de entrada | API + Hub · Vincular o lead da captura ao cliente (sem card no ClickUp ainda) · [spec](superpowers/specs/2026-09-30-task-75-vincular-lead-ao-cliente-design.md) | 60, 62, 63 (migration 0060; é o pré-requisito LGPD da 61: o lead da captura nos fluxos do titular) |
-| 76 | H · acompanhamento | [Hub · Filtros e selos que faltaram na fila do Gerente](https://app.clickup.com/t/86e3gxvhx) | 72 (sem migration; sem a régua de fidelidade: o selo do envio vivo e os filtros novos ficam fora do pen até a task 36). O filtro de crédito lê o resultado da última análise (`credito_resultado`), não a etiqueta da carteira: o lead em recuperação não tem negociação viva |
+| 67 | F · jornada | [API + Hub · Etapas personalizadas na linha do tempo](https://app.clickup.com/t/86e3gk46z) · [spec](superpowers/specs/2026-09-30-task-67-etapas-personalizadas-design.md) | ✅ #179 · em produção desde 30/09. — (migration 0049) |
+| 68 | G · financeiro | [API · Módulo financeiro e papel `FINANCEIRO`](https://app.clickup.com/t/86e3gk47g) · [spec](superpowers/specs/2026-09-30-task-68-modulo-financeiro-design.md) | ✅ #184 · em produção desde 30/09. 59 (migration 0053) |
+| 69 | G · financeiro | [API + Hub · Etapas depois da conformidade](https://app.clickup.com/t/86e3gk484) · [spec](superpowers/specs/2026-09-30-task-69-etapas-depois-da-conformidade-design.md) | ✅ #190 · em produção desde 30/09. 68 (sem migration; o PDF da nota fica para depois) |
+| 70 | G · financeiro | [API + Hub · VGV e comissão](https://app.clickup.com/t/86e3gk4c7) · [spec](superpowers/specs/2026-09-30-task-70-vgv-e-comissao-design.md) | ✅ #188 · em produção desde 30/09. 68 (migration 0057). Fica para depois: o `ObterFinanceiro` expor `negociacao.comissao` para a nota vir preenchida (specs da 69 e da 70) |
+| 71 | H · acompanhamento | [API + Hub · Follow-up mensal](https://app.clickup.com/t/86e3gk4c9) · [spec](superpowers/specs/2026-09-30-task-71-follow-up-mensal-design.md) | ✅ #191 · em produção desde 30/09. 60, 65 (migration 0058; o corretor do follow-up é o de origem, senão o responsável, calculado na leitura — com a 63, `lead.responsavel_id` entra como terceira opção se preciso) |
+| 72 | H · acompanhamento | [Hub · Filtros e etiquetas da fila do Gerente](https://app.clickup.com/t/86e3gk4cb) · [spec](superpowers/specs/2026-09-30-task-72-filtros-da-fila-do-gerente-design.md) | ✅ #192 · em produção desde 30/09. 62, 63, 65 (sem migration) |
+| 73 | H · acompanhamento | [API + Hub · Metas e desempenho dos corretores](https://app.clickup.com/t/86e3gk4ck) · [spec](superpowers/specs/2026-09-30-task-73-metas-e-desempenho-design.md) | ✅ #193 · em produção desde 30/09. 70 (migration 0061: a meta; migration 0062, na #197: o `negociacao.vendedor_id`, o vendedor congelado na assinatura — a venda de quem sai fica com ele). Fica para depois: a meta na B01 do corretor |
+| 74 | H · acompanhamento | [API + Hub · Fotos do empreendimento no Storage](https://app.clickup.com/t/86e3gk4ct) · [spec](superpowers/specs/2026-09-30-task-74-fotos-no-storage-design.md) | ✅ #178 · em produção desde 30/09. — (migration 0047: bucket público `empreendimentos`) |
+| 75 | D · lead como porta de entrada | API + Hub · Vincular o lead da captura ao cliente (sem card no ClickUp ainda) · [spec](superpowers/specs/2026-09-30-task-75-vincular-lead-ao-cliente-design.md) | ✅ #194 · em produção desde 30/09. 60, 62, 63 (migration 0060; é o pré-requisito LGPD da 61: o lead da captura nos fluxos do titular) |
+| 76 | H · acompanhamento | [Hub · Filtros e selos que faltaram na fila do Gerente](https://app.clickup.com/t/86e3gxvhx) | ✅ #197 · em produção desde 30/09. 72 (sem migration; sem a régua de fidelidade: o selo do envio vivo e os filtros novos ficam fora do pen até a task 36). O filtro de crédito lê o resultado da última análise (`credito_resultado`), não a etiqueta da carteira: o lead em recuperação não tem negociação viva |
+
+## Reunião de 08/10
+
+Mudanças pedidas na reunião de 08/10/2026. Todas na `Sprint Atual` do ClickUp, prioridade `high`.
+
+**Ordem de entrega:** 86 → 94 → 90 → 95 → 87 → 84 → 85 → 88 → 96 → 89 → 92 → 91 → 93. Primeiro as correções só de
+tela, depois as que mudam o fluxo, e a 93 por último porque tira a unidade de quase toda a API. A ordem também está
+num comentário de cada task no ClickUp.
+
+| # | Tarefa | Observação |
+|---|---|---|
+| 84 | [API + Hub · Pergunta "É o seu primeiro imóvel?" no cadastro do cliente](https://app.clickup.com/t/86e3n5z7h) | ✅ #216 · Obrigatória, no Hub (A14) e no app. Só registra e mostra; não muda regra nenhuma. Migration |
+| 85 | [API + Hub · Cliente sem triagem não trava: vê os imóveis e registra interesse](https://app.clickup.com/t/86e3n5z8a) | ✅ #217 · A negociação continua esperando o crédito. Sai o texto de "em análise" |
+| 86 | [Hub · Botão "Aprovar documento" duplicado na C03](https://app.clickup.com/t/86e3n5z9b) | ✅ #212 · Sai o da navbar; fica o do painel Decisão |
+| 87 | [API + Hub · "Cadastrar nova simulação" some depois da aprovação; entra "Refazer simulação" escondido](https://app.clickup.com/t/86e3n5zar) | ✅ #215 · A volta à simulação fica num botão "Refazer simulação" escondido na C02 (menu de mais ações), que pede um motivo e exige novo aceite |
+| 88 | [API + Hub · Corretor registra o formulário assinado e sobe o PDF](https://app.clickup.com/t/86e3n5zbe) | ✅ #219 · Hoje só o correspondente registra (#206) |
+| 89 | [API + Hub · Documento personalizado: pedir ou anexar um documento fora da lista](https://app.clickup.com/t/86e3n5zc3) | ✅ #222 · Corretor ou correspondente, com nome e descrição. Migration |
+| 90 | [Hub · Painel de financiamento da negociação do corretor esticado](https://app.clickup.com/t/86e3n5zcv) | ✅ #214 · B08/B16 |
+| 91 | [Hub · Responsivo: listas viram cards no celular](https://app.clickup.com/t/86e3n5zdt) | ✅ #224 · Sem rolagem para o lado. Desenhar o card no pen antes |
+| 92 | [API + Hub · WhatsApp à vista em todas as telas e para todos os papéis](https://app.clickup.com/t/86e3n5zfj) | ✅ #221 · Todos os papéis informam no aceite; quem já tem conta, no perfil sem obrigar; ícone oficial. Migration |
+| 93 | [API + Hub · Sem unidade: o cliente escolhe só a preferência de andar](https://app.clickup.com/t/86e3n5zh0) | ✅ #223 (API), #225 (telas) · Térreo, intermediário ou último. Valor do empreendimento; o cadastro de unidade sai. Absorve a 27. Migration |
+| 94 | [Hub · Novos nomes da triagem: Nada consta, Com restrição, Pendente](https://app.clickup.com/t/86e3n5znw) | ✅ #213 · Nome limpo → Nada consta, Nome sujo → Com restrição, Nome limpável → Pendente. Só o texto; o enum fica |
+| 95 | [Hub · Ordenar a lista de leads pelos mais recentes](https://app.clickup.com/t/86e3n5zp2) | ✅ #218 · Na A02 do Gerente, com a escolha na URL |
+| 96 | [API + Hub · Print e descrição opcionais no resultado da análise de crédito](https://app.clickup.com/t/86e3n5zux) | ✅ #220 · O correspondente anexa um print e escreve uma descrição, inclusive quando aprova. Opcional. Migration |
+| 97 | API + Hub · Cancelar um pedido de documento personalizado (sem card no ClickUp ainda: cota do MCP estourada) | Depende da 89 (#222). Quem pediu (corretor, correspondente ou Gerente) cancela o pedido feito por engano enquanto ninguém anexou; ele some das pendências da B09, da C02 e da fila do corretor, com evento na trilha |
 
 ## Backlog — app do cliente
 
@@ -331,13 +358,13 @@ foram para `Concluídos` com um comentário dizendo onde.
 
 | # | Área | Tarefa | ClickUp |
 |---|---|---|---|
-| 77 | Hub · Convite de equipe | Dono fornece email, sistema gera link copiável, envia por email, convidado se cadastra | [86e3hqawj](https://app.clickup.com/t/86e3hqawj) |
-| 78 | Hub · Tela de financiamentos | Bloqueada para Dono, visível para Gerente na visualização de imóveis | [86e3hqawj](https://app.clickup.com/t/86e3hqawj) |
-| 79 | Hub · Tela de leads (layout) | Compactar, remover CPF, triagem perto do nome, leads sem triagem destacados | [86e3hqawj](https://app.clickup.com/t/86e3hqawj) |
-| 80 | Hub · Tela de leads (ações) | Botões em coluna, Enviar mais preciso/visível, Triar/Delegar mais visíveis | [86e3hqawj](https://app.clickup.com/t/86e3hqawj) |
-| 81 | Hub · Tela de leads (seleção) | Checkbox nas linhas, botões Delegar/Enviar lado esquerdo da search bar (bulk), Delegar some após triagem | [86e3hqawj](https://app.clickup.com/t/86e3hqawj) |
-| 82 | Hub · Tela de leads (filtros) | Remover filtro de Corretores | [86e3hqawj](https://app.clickup.com/t/86e3hqawj) |
-| 83 | API/Hub · Permissões | Gerente pode adicionar documentos | [86e3hqawj](https://app.clickup.com/t/86e3hqawj) |
+| 77 | Hub · Convite de equipe | Dono fornece email, sistema gera link copiável, envia por email, convidado se cadastra | [86e3hqawj](https://app.clickup.com/t/86e3hqawj) · ✅ #201, #204 e `521846ff` (link copiável, 08/10) |
+| 78 | Hub · Tela de financiamentos | Bloqueada para Dono, visível para Gerente na visualização de imóveis | [86e3hqawj](https://app.clickup.com/t/86e3hqawj) · ✅ #201 |
+| 79 | Hub · Tela de leads (layout) | Compactar, remover CPF, triagem perto do nome, leads sem triagem destacados | [86e3hqawj](https://app.clickup.com/t/86e3hqawj) · ✅ #201, #202 |
+| 80 | Hub · Tela de leads (ações) | Botões em coluna, Enviar mais preciso/visível, Triar/Delegar mais visíveis | [86e3hqawj](https://app.clickup.com/t/86e3hqawj) · ✅ #202 |
+| 81 | Hub · Tela de leads (seleção) | Checkbox nas linhas, botões Delegar/Enviar lado esquerdo da search bar (bulk), Delegar some após triagem | [86e3hqawj](https://app.clickup.com/t/86e3hqawj) · ✅ #201 |
+| 82 | Hub · Tela de leads (filtros) | Remover filtro de Corretores | [86e3hqawj](https://app.clickup.com/t/86e3hqawj) · ✅ #201 |
+| 83 | API/Hub · Permissões | Gerente pode adicionar documentos | [86e3hqawj](https://app.clickup.com/t/86e3hqawj) · ✅ #201 |
 
 Task de rastreamento: [Fixes: Alterações de UX/funcionalidade (8 itens)](https://app.clickup.com/t/86e3hqawj) no Backlog.
 

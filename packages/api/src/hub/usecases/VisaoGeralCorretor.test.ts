@@ -5,7 +5,7 @@ import { diaNoNegocio, somarDias } from '@followup/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { followUp, jornada } from '@shared/db/drizzle/schema'
+import { documentoPersonalizado, followUp, jornada } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -174,6 +174,56 @@ describe('hub · B01 visão geral do corretor', () => {
 		expect(fila.find(i => i.tipo === 'DOCUMENTO_DEVOLVIDO')?.detalhe).toBe(
 			'Comprovante de residência · comprovante ilegível',
 		)
+	})
+
+	/**
+	 * Task 89: o pedido de documento personalizado é tarefa do corretor até alguém anexar; o personalizado
+	 * devolvido volta pela correção, com o nome que alguém deu a ele.
+	 */
+	it('o documento pedido entra na fila até ser anexado, e o devolvido diz o nome dele', async () => {
+		const bia = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Bia Rocha' })
+		const negociacao = await criarNegociacao({
+			clienteId: bia.id,
+			unidadeId: (await criarUnidade((await criarEmpreendimento({ nome: 'Vista Norte' })).id)).id,
+			corretorId: CORRETOR_ID,
+		})
+		const vaga = (nome: string) => ({
+			id: randomUUID(),
+			clienteId: bia.id,
+			negociacaoId: negociacao.id,
+			nome,
+			descricao: 'assinada pelo RH',
+			criadoPor: CORRESPONDENTE_ID,
+		})
+		const pedida = vaga('Declaração do empregador')
+		const anexada = vaga('Certidão de casamento')
+		const devolvida = vaga('Comprovante de pensão')
+		await db.insert(documentoPersonalizado).values([pedida, anexada, devolvida])
+		const doc = (v: typeof pedida, situacao: 'AGUARDANDO_REVISAO' | 'DEVOLVIDO') =>
+			criarDocumento({
+				clienteId: bia.id,
+				negociacaoId: negociacao.id,
+				tipo: 'PERSONALIZADO',
+				situacao,
+				personalizadoId: v.id,
+				nomePersonalizado: v.nome,
+				descricaoPersonalizada: v.descricao,
+				...(situacao === 'DEVOLVIDO' ? { motivoDevolucao: 'sem assinatura' } : {}),
+			})
+		await doc(anexada, 'AGUARDANDO_REVISAO')
+		await doc(devolvida, 'DEVOLVIDO')
+
+		const { fila } = await ler()
+
+		expect(fila.filter(i => i.tipo === 'DOCUMENTO_PEDIDO').map(i => [i.detalhe, i.href])).toEqual([
+			[
+				'Documento pedido · Declaração do empregador · assinada pelo RH',
+				`/dwhub/clientes/${bia.id}/documentos`,
+			],
+		])
+		expect(fila.filter(i => i.tipo === 'DOCUMENTO_DEVOLVIDO').map(i => i.detalhe)).toEqual([
+			'Comprovante de pensão · sem assinatura',
+		])
 	})
 
 	/** Teste de 28/09: o cliente recém-criado sumia da visão geral, porque nada ainda esperava ação. */

@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import { Convite, hashDeToken } from '@equipe/entities'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
 import { ConviteRepository, UsuarioRepository } from '@equipe/repositories'
@@ -53,19 +53,49 @@ describe('ConvidarUsuario', () => {
 	})
 
 	/**
-	 * Anexo B, P2 do N6: o e-mail sai depois do commit. Falhando, a resposta era um 500 genérico com o
-	 * convite já gravado — o Gerente tentava de novo e levava "já tem convite esperando". Agora a recusa
-	 * diz que o convite existe e o e-mail não saiu, e a tela manda reenviar.
+	 * Anexo B, P2 do N6: o e-mail sai depois do commit. Falhando, o convite fica gravado e a resposta traz o
+	 * link (08/10): com o Resend em modo de teste em produção, o link copiado era a única saída do Gerente.
 	 */
-	it('se o e-mail falha, o convite fica gravado e a recusa diz isso', async () => {
+	it('se o e-mail falha, o convite fica gravado e o link volta para copiar', async () => {
 		email.enviar = async () => {
 			throw new Error('provedor fora do ar')
 		}
-		const { error } = await tryCatchAsync(() =>
-			convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR }, como(Papel.GERENTE)),
+		const { token, link, emailEnviado } = await convidar.execute(
+			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR },
+			como(Papel.GERENTE),
 		)
-		expect((error as BaseError).code).toBe('EMAIL_DO_CONVITE_FALHOU')
+		expect(emailEnviado).toBe(false)
+		expect(link).toContain(`/dwhub/convite/${token}?`)
 		expect(await convites.findPendentePorEmail(EMAIL)).not.toBeNull()
+	})
+
+	/** Task 49: o erro do provedor pode citar o convidado, e o log do Render não leva o e-mail dele. */
+	it('o log do e-mail que não saiu não leva o endereço do convidado', async () => {
+		email.enviar = async envio => {
+			throw new Error('fetch failed', { cause: new Error(`Invalid \`to\` field: ${envio.para}`) })
+		}
+		const logs: string[] = []
+		const espiao = spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+			logs.push(args.map(a => (typeof a === 'string' ? a : Bun.inspect(a))).join(' '))
+		})
+		try {
+			await convidar.execute({ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR }, como(Papel.GERENTE))
+		} finally {
+			espiao.mockRestore()
+		}
+
+		expect(logs.join('\n')).toContain('e-mail do convite não saiu')
+		expect(logs.join('\n')).toContain('Invalid `to` field')
+		expect(logs.join('\n')).not.toContain(EMAIL)
+	})
+
+	it('devolve o mesmo link que vai no e-mail', async () => {
+		const { link, emailEnviado } = await convidar.execute(
+			{ nome: 'Novato', email: EMAIL, papel: Papel.CORRETOR },
+			como(Papel.GERENTE),
+		)
+		expect(emailEnviado).toBe(true)
+		expect(email.enviados[0]?.html).toContain(`href="${link}"`)
 	})
 
 	/**

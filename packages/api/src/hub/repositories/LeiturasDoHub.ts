@@ -84,14 +84,19 @@ export const ETAPAS_COMERCIAIS = [
 	'INCONFORME',
 	'CONFORME',
 	'CONTRATO_ASSINADO',
+	// a entrega registrada na B08 (task 12); antes da task 41 o cliente seguia "Contrato assinado"
+	'IMOVEL_ENTREGUE',
 ] as const
 export type EtapaComercial = (typeof ETAPAS_COMERCIAIS)[number]
 
-/** As abas da carteira repartem as etapas: todo cliente cai em exatamente uma. */
+/**
+ * As abas da carteira repartem as etapas: todo cliente cai em exatamente uma. O entregue fica com o
+ * contrato assinado (task 41): todo entregue assinou, e o selo da linha diz qual é.
+ */
 export const ABAS_DA_CARTEIRA = {
 	EM_NEGOCIACAO: ['NEGOCIACAO_INICIADA'],
 	FINANCIAMENTO: ['FINANCIAMENTO', 'INCONFORME', 'CONFORME'],
-	CONTRATO_ASSINADO: ['CONTRATO_ASSINADO'],
+	CONTRATO_ASSINADO: ['CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE'],
 	SEM_NEGOCIACAO: ['SEM_NEGOCIACAO', 'INTERESSE_RECEBIDO', 'VISITA_AGENDADA', 'UNIDADE_ESCOLHIDA'],
 } as const satisfies Record<string, readonly EtapaComercial[]>
 export type AbaDaCarteira = keyof typeof ABAS_DA_CARTEIRA
@@ -118,6 +123,8 @@ export interface ClienteNaCarteiraLido {
 	etapa: EtapaComercial
 	/** A etiqueta do crédito (task 72); nula fora do financiamento e sem nada a dizer do crédito. */
 	credito: CreditoNaCarteira | null
+	/** Com DDD, só dígitos, para o WhatsApp (task 92); nulo sem telefone. */
+	whatsapp: string | null
 }
 
 /** O recorte da A03: o do correspondente vem do papel; corretor, crédito e busca, dos filtros da tela. */
@@ -172,6 +179,8 @@ export interface DetalheDoClienteLido {
 		telefoneCompleto: string | null
 		/** `EstadoCivil` de `@cliente/enums`, declarado no cadastro (task 57); nulo sem declaração. */
 		estadoCivil: EstadoCivil | null
+		/** "É o seu primeiro imóvel?" (task 84); nulo para quem não respondeu. */
+		primeiroImovel: boolean | null
 		desdeEm: Date
 		etapa: EtapaComercial
 		/**
@@ -189,16 +198,21 @@ export interface DetalheDoClienteLido {
 	 * Negociação e tira dela o próximo passo (teste de 28/09). Null sem negociação.
 	 */
 	negociacaoId: string | null
+	/**
+	 * O imóvel do cliente. Task 93 (reunião de 08/10): sem unidade, só o empreendimento, a preferência de andar e
+	 * o valor dele; os campos da unidade ficam nulos (eles só existem no que veio de antes).
+	 */
 	unidade: {
 		empreendimentoId: string
 		empreendimento: string
-		bloco: string
-		numero: string
-		andar: number
-		quartos: number
-		metragem: string
-		valor: string
-		estado: string
+		preferenciaAndar: string | null
+		bloco: string | null
+		numero: string | null
+		andar: number | null
+		quartos: number | null
+		metragem: string | null
+		valor: string | null
+		estado: string | null
 	} | null
 }
 
@@ -226,7 +240,8 @@ export interface NegociacaoNaListaLida {
 	cliente: string
 	unidade: string
 	corretor: string
-	valor: string
+	/** Nulo sem unidade e sem o valor do empreendimento informado (task 93). */
+	valor: string | null
 	atualizadoEm: Date
 	situacao: SituacaoDaNegociacao
 }
@@ -234,14 +249,16 @@ export interface NegociacaoNaListaLida {
 export interface DetalheDaNegociacaoLido {
 	negociacao: NegociacaoNaListaLida & { iniciadaEm: Date }
 	jornada: PassoLido[]
+	/** Task 93: sem unidade, os campos dela ficam nulos e vale a preferência de andar. */
 	unidade: {
 		empreendimentoId: string
 		empreendimento: string
-		bloco: string
-		numero: string
-		andar: number
-		quartos: number
-		metragem: string
+		preferenciaAndar: string | null
+		bloco: string | null
+		numero: string | null
+		andar: number | null
+		quartos: number | null
+		metragem: string | null
 		desdeEm: Date
 	}
 }
@@ -295,6 +312,8 @@ export interface FilaDeProcessosLida {
 		paradoDesdeEm: Date
 		/** A etapa do processo, ou AGUARDANDO_TROCA quando a negociação tem troca pendente. */
 		etapa: string
+		/** Com DDD, só dígitos, para o WhatsApp (task 92); nulo sem telefone. */
+		clienteWhatsapp: string | null
 	}[]
 }
 
@@ -336,6 +355,8 @@ export interface EstoqueLido {
 		vendidas: number
 		bloqueadas: number
 		publicado: boolean
+		/** O valor do prédio (task 93), de onde saem simulação, VGV e comissão; null até o Gerente informar. */
+		valor: string | null
 		/** As chaves cruas da galeria; quem assina a capa é o usecase, que tem o storage. */
 		galeria: string[]
 	}[]
@@ -387,10 +408,10 @@ export interface EquipeLida {
 		papel: string
 		/** Clientes na carteira (corretor) ou processos abertos (correspondente); null para os demais. */
 		carga: number | null
-		/** O WhatsApp (só dígitos, com DDD) que o corretor informou ao aceitar o convite; null nos demais. */
-		whatsapp: string | null
 		/** O último evento da auditoria de que a pessoa é autora: atividade, não login (item 8 das decisões de 29/09). */
 		ultimaAtividadeEm: Date | null
+		/** Com DDD, só dígitos (task 92); nulo para quem ainda não informou e para o convite pendente. */
+		whatsapp: string | null
 		situacao: 'ATIVO' | 'SOBRECARREGADO' | 'DESATIVADO' | 'CONVITE_PENDENTE'
 		acoes: (typeof ACOES_DA_EQUIPE)[number][]
 	}[]
@@ -418,7 +439,7 @@ export interface TrilhaLida {
  * fora daqui (dispositivo, notificação) só aparece em "Todos os eventos" — a trilha não esconde.
  */
 export const CATEGORIAS_DA_TRILHA = {
-	DOCUMENTOS: ['documento'],
+	DOCUMENTOS: ['documento', 'documento_personalizado'],
 	FINANCIAMENTO: ['processo_caixa', 'simulacao'],
 	/** O pós-conformidade (prefeitura, nota, pagamento), do módulo `financeiro` (task 68). */
 	FINANCEIRO: ['financeiro'],
@@ -472,6 +493,8 @@ export interface ItemDaFilaDoCorretor {
 		| 'INTERESSE_NOVO'
 		| 'UNIDADE_ESCOLHIDA'
 		| 'DOCUMENTO_DEVOLVIDO'
+		/** O pedido de documento personalizado ainda sem arquivo (task 89). */
+		| 'DOCUMENTO_PEDIDO'
 		| 'VISITA_AMANHA'
 		| 'VISITA_A_CONFIRMAR'
 		| 'CLIENTE_NOVO'
@@ -564,6 +587,8 @@ export const ABAS_DA_CARTEIRA_DO_CORRETOR = {
 		'CONFORME',
 		'TROCA_SOLICITADA',
 		'CONTRATO_ASSINADO',
+		// task 41: com o contrato assinado, por não haver aba melhor; é cliente dele e fica na carteira
+		'IMOVEL_ENTREGUE',
 	],
 	AGUARDANDO_DOCUMENTO: ['DOCUMENTOS'],
 	SEM_NEGOCIACAO: [
@@ -616,10 +641,12 @@ export interface InteresseDoCorretorLido {
 	cliente: string
 	/** "Vista Norte · T1 · 1104" — a tela junta metragem e valor, que são formato de apresentação. */
 	unidade: string
-	unidadeId: string
-	/** Decimal, como o banco guarda: "61.00" e "281000.00". */
-	metragem: string
-	valor: string
+	/** Task 93: o interesse novo não tem unidade; tem a preferência de andar, e o valor é o do empreendimento. */
+	unidadeId: string | null
+	preferenciaAndar: string | null
+	/** Decimal, como o banco guarda: "61.00" e "281000.00". Sem unidade, sem metragem. */
+	metragem: string | null
+	valor: string | null
 	/** Desde quando o interesse espera este corretor. */
 	desdeEm: Date
 	estado: EstadoDoInteresse
@@ -645,9 +672,11 @@ export interface InteresseDoClienteLido {
 	id: string
 	/** "Reserva do Vale · T2 · 704" */
 	unidade: string
-	unidadeId: string
-	metragem: string
-	valor: string
+	/** Task 93: sem unidade, a preferência de andar e o valor do empreendimento. */
+	unidadeId: string | null
+	preferenciaAndar: string | null
+	metragem: string | null
+	valor: string | null
 	estado: EstadoDoInteresse
 	desdeEm: Date
 	atualizadoEm: Date
@@ -681,14 +710,16 @@ export interface HistoricoLido {
 
 export interface OpcaoDeNegociacaoLida {
 	interesseId: string
-	unidadeId: string
-	/** "Reserva do Vale · T2 · 411" */
+	/** Task 93: o interesse novo não tem unidade; tem a preferência de andar, e o valor é o do empreendimento. */
+	unidadeId: string | null
+	preferenciaAndar: string | null
+	/** "Reserva do Vale · T2 · 411", ou "Reserva do Vale · Térreo" sem unidade */
 	unidade: string
-	andar: number
-	quartos: number
+	andar: number | null
+	quartos: number | null
 	/** Decimal, como o banco guarda — a tela decide como escrever m² e R$. */
-	metragem: string
-	valor: string
+	metragem: string | null
+	valor: string | null
 	/**
 	 * Se dá para escolher **agora**. É informação, não garantia: quem decide é `IniciarNegociacao`,
 	 * dentro da transação, e a corrida perdida é o que a B12 mostra.
@@ -715,6 +746,8 @@ export interface AssinaturaLida {
 	formularioPor: string | null
 	entrevistaEm: Date | null
 	assinadoEm: Date | null
+	/** O corretor registrou o assinado subindo o PDF (task 88): o correspondente baixa o arquivo. */
+	assinadoComArquivo: boolean
 	/** A renda declarada do cliente tem parte informal: a entrevista é marco deste processo. */
 	pedeEntrevista: boolean
 }
@@ -723,6 +756,8 @@ export interface FinanciamentoDaNegociacaoLido {
 	/** O processo vivo — "Registrar contrato assinado" chama por ele. */
 	processoId: string
 	correspondente: string | null
+	/** Com DDD, só dígitos, para o WhatsApp entre corretor e correspondente (task 92); nulo sem número. */
+	correspondenteWhatsapp: string | null
 	etapa: EtapaDoProcessoAtual
 	/** Decimais da simulação vigente; null quando ainda não houve uma. */
 	parcelaEstimada: string | null
@@ -751,6 +786,10 @@ export interface CreditoLido {
 	condicao: string | null
 	em: Date
 	por: string
+	/** O texto que o correspondente escreveu na análise (task 96); null sem ele. */
+	descricao: string | null
+	/** A análise tem print para baixar (task 96). O arquivo só sai pelo download, com evento. */
+	temPrint: boolean
 }
 
 /**
@@ -840,6 +879,11 @@ export const ACOES_DA_NEGOCIACAO_DO_CORRETOR = [
 	'BAIXAR_FORMULARIO',
 	/** A entrevista da renda informal feita (task 03): só com renda informal, uma vez por aceite. */
 	'REGISTRAR_ENTREVISTA',
+	/**
+	 * O formulário assinado, com o PDF (task 88): com o formulário liberado, até alguém registrar o
+	 * assinado — quem registra primeiro (ele ou o correspondente) fecha o marco.
+	 */
+	'REGISTRAR_ASSINADO',
 ] as const
 
 /**
@@ -849,6 +893,8 @@ export const ACOES_DA_NEGOCIACAO_DO_CORRETOR = [
  */
 export const ACOES_DA_NEGOCIACAO_DO_GERENTE = [
 	'REGISTRAR_ANALISE_DE_CREDITO',
+	/** Junto da análise: o diálogo aceita o print e a descrição (task 96), como em `ACOES_DO_PROCESSO`. */
+	'ANEXOS_DA_ANALISE',
 	'REGISTRAR_FINANCEIRO',
 ] as const
 export type AcaoDaNegociacaoDoGerente = (typeof ACOES_DA_NEGOCIACAO_DO_GERENTE)[number]
@@ -901,6 +947,11 @@ export interface VisaoGeralDoCorrespondenteLida {
 export const ACOES_DO_PROCESSO = [
 	/** A análise de crédito, com os documentos recebidos (task 65). */
 	'REGISTRAR_ANALISE_DE_CREDITO',
+	/**
+	 * Junto da análise: o diálogo dela aceita o print e a descrição (task 96). É o sinal para a tela, que
+	 * com a API de antes (sem as rotas do print) não oferece os campos.
+	 */
+	'ANEXOS_DA_ANALISE',
 	'REGISTRAR_CONFORMIDADE',
 	/** "Pedir correção ao corretor" e a C05 em não conforme: cabe mesmo com correção aberta. */
 	'REGISTRAR_INCONFORMIDADE',
@@ -912,6 +963,13 @@ export const ACOES_DO_PROCESSO = [
 	'REGISTRAR_ENVIO',
 	'AVANCAR_ETAPA',
 	'REENVIAR',
+	/**
+	 * A volta à simulação depois do aceite (task 87): o banco mudou as condições. Fica escondida na C02,
+	 * e não no "O que fazer agora": é a correção do fluxo, não o próximo passo dele.
+	 */
+	'REFAZER_SIMULACAO',
+	/** O PDF assinado que o corretor subiu (task 88), para o correspondente mandar ao banco. */
+	'BAIXAR_ASSINADO',
 ] as const
 export type AcaoDoProcesso = (typeof ACOES_DO_PROCESSO)[number]
 
@@ -940,8 +998,14 @@ export interface ProcessoDoCorrespondenteLido {
 		etapa: string
 		naEtapaDesdeEm: Date
 		unidade: string
-		/** O corretor da negociação: o contato com o cliente é sempre por ele. */
+		/** O corretor da negociação. */
 		corretor: string
+		/**
+		 * Com DDD, só dígitos, para o WhatsApp (task 92, reunião de 08/10): o contato rápido com o cliente
+		 * e com o corretor. Nulos sem número cadastrado.
+		 */
+		clienteWhatsapp: string | null
+		corretorWhatsapp: string | null
 	}
 	contagem: { documentos: number; simulacoes: number; retornos: number }
 	etapas: {
@@ -971,7 +1035,26 @@ export interface ProcessoDoCorrespondenteLido {
 		recebidoEm: Date
 		resolvidoEm: Date | null
 	}[]
-	documentos: { id: string; tipo: string; situacao: SituacaoDeDocumentoLida; enviadoEm: Date }[]
+	/** `nome`: o do documento personalizado (task 89), que a tela escreve no lugar do tipo; nulo nos outros. */
+	documentos: {
+		id: string
+		tipo: string
+		situacao: SituacaoDeDocumentoLida
+		enviadoEm: Date
+		nome: string | null
+	}[]
+	/** Os pedidos de documento personalizado ainda sem arquivo (task 89). */
+	pedidos: {
+		id: string
+		nome: string
+		descricao: string
+		pedidoEm: Date
+		pedidoPor: string | null
+		/** Task 97: quem lê pediu e ninguém anexou nada, nem um envio parado; a C02 oferece "Cancelar pedido". */
+		podeCancelar: boolean
+	}[]
+	/** Se a C02 oferece "Pedir documento": só com a negociação viva (task 89). */
+	podePedirDocumento: boolean
 	/** A negociação do processo: as anotações são dela, e o "Adicionar etapa" escreve nela. */
 	negociacaoId: string
 	/** A negociação ainda ativa: encerrada, não recebe anotação (`NEGOCIACAO_ENCERRADA`). */
@@ -1015,6 +1098,9 @@ export interface DocumentoEmRevisaoLido {
 	anteriorDevolvidaEm: Date | null
 	/** O processo dele para esse cliente, para o "voltar"; null se não houver processo. */
 	processoId: string | null
+	/** O nome e a descrição do documento personalizado (task 89); nulos nos tipos da lista. */
+	nome: string | null
+	descricao: string | null
 }
 
 export interface DisponibilidadeLida {
@@ -1226,6 +1312,14 @@ export type FiltroDeOrigem = (typeof FILTROS_DE_ORIGEM)[number]
 export const FILTROS_DE_CREDITO_DO_LEAD = Object.values(ResultadoAnaliseCredito)
 export type FiltroDeCreditoDoLead = ResultadoAnaliseCredito
 
+/**
+ * A ordem da A02 (task 95, reunião de 08/10). Sem ordem, a de sempre: os vencendo o prazo primeiro, do mais
+ * parado, depois o mais antigo. `RECENTES`: o lead que entrou por último primeiro (`created_at`), sem olhar o
+ * prazo nem a última mudança de estado.
+ */
+export const ORDENS_DA_FILA = ['RECENTES'] as const
+export type OrdemDaFila = (typeof ORDENS_DA_FILA)[number]
+
 export interface FiltroDosLeadsDoGerente {
 	estado?: EstadoNaFila
 	corretorId?: string
@@ -1235,6 +1329,8 @@ export interface FiltroDosLeadsDoGerente {
 	/** Task 76. */
 	origem?: FiltroDeOrigem
 	credito?: FiltroDeCreditoDoLead
+	/** Task 95: só ordena a lista; não recorta a contagem nem os indicadores. */
+	ordem?: OrdemDaFila
 }
 
 /**
@@ -1262,7 +1358,8 @@ export interface LeadsDoGerenteLidos {
 	corretores: { id: string; nome: string }[]
 	/** Para quem delegar a triagem (task 62): os correspondentes ativos. */
 	correspondentes: { id: string; nome: string }[]
-	/** Os vencendo o prazo primeiro, do mais parado; depois o mais antigo primeiro. Até 50. */
+	/** Os vencendo o prazo primeiro, do mais parado; depois o mais antigo primeiro. Com `RECENTES` (task 95), o
+	 * que entrou por último primeiro. Até 50. */
 	leads: {
 		id: string
 		/** Nulo no lead da captura (task 60), que chega antes do CPF. */

@@ -16,6 +16,8 @@ export const MeuPerfilOutputSchema = z.object({
 	email: z.string(),
 	papel: z.enum(PAPEIS_INTERNOS),
 	ativo: z.boolean(),
+	/** Com DDD, só dígitos; nulo para quem ainda não informou (task 92). */
+	whatsapp: z.string().nullable(),
 })
 
 /**
@@ -53,6 +55,7 @@ export class MeuPerfil extends Handler<typeof MeuPerfilInputSchema, typeof MeuPe
 			email: usuario.email,
 			papel: usuario.papel as PapelInterno,
 			ativo: usuario.ativo,
+			whatsapp: usuario.whatsapp,
 		}
 	}
 }

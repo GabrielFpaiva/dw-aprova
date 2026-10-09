@@ -18,6 +18,7 @@ const valido = {
 	telefone: '(83) 9 9912-4477',
 	email: 'ana.paula.santos@gmail.com',
 	estadoCivil: 'CASADO',
+	primeiroImovel: 'SIM',
 }
 
 describe('cadastro de cliente · validação da A14.2', () => {
@@ -53,12 +54,13 @@ describe('cadastro de cliente · validação da A14.2', () => {
 	})
 
 	it('todos os campos são obrigatórios', () => {
-		const vazio = { nome: '  ', cpf: '', telefone: '', email: '', estadoCivil: '' }
+		const vazio = { nome: '  ', cpf: '', telefone: '', email: '', estadoCivil: '', primeiroImovel: '' }
 		expect(Object.keys(validarCadastro(vazio)).sort()).toEqual([
 			'cpf',
 			'email',
 			'estadoCivil',
 			'nome',
+			'primeiroImovel',
 			'telefone',
 		])
 	})
@@ -80,6 +82,18 @@ describe('cadastro de cliente · validação da A14.2', () => {
 		])
 	})
 
+	/** Task 84 (reunião de 08/10): "É o primeiro imóvel?" é obrigatório, e a pendência vem por último. */
+	it('sem a resposta do primeiro imóvel: pendência depois do estado civil', () => {
+		expect(validarCadastro({ ...valido, primeiroImovel: '' }).primeiroImovel).toEqual({
+			mensagem: 'Responda se é o primeiro imóvel.',
+			pendencia: 'Primeiro imóvel em branco',
+		})
+		expect(Object.keys(validarCadastro({ ...valido, estadoCivil: '', primeiroImovel: '' }))).toEqual([
+			'estadoCivil',
+			'primeiroImovel',
+		])
+	})
+
 	/** Task 58: o Serasa saiu do fluxo, e a caixa da consulta do CPF com ele. */
 	it('não há confirmação de consentimento a cobrar', () => {
 		expect(Object.keys(validarCadastro({ ...valido, cpf: '1', email: 'x' }))).toEqual(['cpf', 'email'])
@@ -95,6 +109,7 @@ describe('cadastro de cliente · o corpo do POST /clientes', () => {
 			telefone: '83999124477',
 			email: 'ana.paula.santos@gmail.com',
 			estadoCivil: 'CASADO',
+			primeiroImovel: true,
 		})
 	})
 })

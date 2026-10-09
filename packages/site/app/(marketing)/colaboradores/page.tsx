@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
+import { CapaColaboradores } from '@/components/colaboradores/CapaColaboradores'
 import { Perfis } from '@/components/colaboradores/Perfis'
 import { Trilha } from '@/components/colaboradores/Trilha'
 import { Barra } from '@/components/hero/Barra'
-import { ABERTURA_COLABORADORES, MIDIA_COLABORADORES } from '@/lib/corretores'
 
 export const metadata: Metadata = {
 	title: 'Diego Sitonio e William Honorio — DW Imóveis JP',
@@ -12,9 +12,9 @@ export const metadata: Metadata = {
 }
 
 /**
- * A página é um mapa: a trilha verde desce ligando os capítulos, e cada corretor é uma
- * parada dela. Mesma gramática de cenas de /como-funciona (capa sangrando, kicker) porque
- * as quatro rotas precisam ler como o mesmo site. O que ela não tem é a faixa navy de
+ * A página é um mapa: a trilha desce ligando os capítulos, e cada corretor é uma parada
+ * dela. Mesma linguagem da home e das outras rotas (pen L04: capa de foto em tela cheia,
+ * títulos em dois tons, faixa bege) porque as quatro rotas precisam ler como o mesmo site. O que ela não tem é a faixa navy de
  * fecho: aqui os dois CTAs já são o corpo da seção `Perfis`, e repeti-los logo abaixo
  * dizia a mesma coisa duas vezes.
  *
@@ -25,24 +25,11 @@ export const metadata: Metadata = {
  */
 export default function Colaboradores() {
 	return (
-		<main className="story-page">
-			<div className="story-nav">
-				<Barra />
+		<main className="lp lp-interna">
+			<div className="lp-barra">
+				<Barra tom="escuro" />
 			</div>
-
-			<section className="story-hero colab-hero" aria-labelledby="colaboradores-titulo">
-				<div className="story-hero-media" style={{ backgroundImage: `url(${MIDIA_COLABORADORES})` }} />
-				<div className="story-hero-scrim" />
-				<div className="shell story-hero-copy">
-					<p className="story-kicker">{ABERTURA_COLABORADORES.kicker}</p>
-					<h1 id="colaboradores-titulo">{ABERTURA_COLABORADORES.titulo}</h1>
-					<p>{ABERTURA_COLABORADORES.frase}</p>
-				</div>
-				<a className="story-scroll-hint" href="#trilha-titulo">
-					<span className="so-leitor">{ABERTURA_COLABORADORES.convite}</span>
-					<span aria-hidden>↓</span>
-				</a>
-			</section>
+			<CapaColaboradores />
 
 			<Trilha />
 			<Perfis />

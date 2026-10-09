@@ -5,6 +5,7 @@ import { Relogio } from '@hub/objects'
 import { RegrasOperacionais } from '@regra/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { Candidatos } from '@rotina/repositories'
+import { erroParaOLog } from '@shared/log/erroParaOLog'
 import { enviarResumoDiario } from '@shared/notificacao/despacho'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -201,7 +202,7 @@ export class RodarRotinaDiaria extends Handler<
 			return 'ok'
 		} catch (erro) {
 			if (erro instanceof BaseError && PULADOS.has(erro.code)) return 'pulados'
-			console.error('rotina diária: falha ao sinalizar', { erro })
+			console.error('rotina diária: falha ao sinalizar', { erro: erroParaOLog(erro) })
 			return 'falhas'
 		}
 	}

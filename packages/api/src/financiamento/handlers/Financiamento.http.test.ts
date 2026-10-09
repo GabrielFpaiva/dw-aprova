@@ -96,6 +96,28 @@ describe('financiamento · HTTP e permissões', () => {
 		usuario = quem
 		return id
 	}
+	/** Task 40: a API recusa pela mesma regra da C02, para quem não passa pela tela (aba velha, `curl`). */
+	it('o envio à Caixa com data de amanhã ou de antes de 2000 responde 422, e o processo não anda', async () => {
+		const id = await abrir()
+		expect((await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))).status).toBe(201)
+		usuario = corretor.usuario
+		expect((await chamar(`/processos-caixa/${id}/aceite`, {})).status).toBe(200)
+		await assinar(id)
+
+		// 36 h adiante é amanhã em Fortaleza, seja qual for a hora em que o teste roda
+		const amanha = new Date(Date.now() + 36 * 60 * 60 * 1000).toISOString()
+		expect(await chamar(`/processos-caixa/${id}/envio`, { protocolo: 'CX-9', enviadoEm: amanha })).toEqual({
+			status: 422,
+			body: { error: 'ENVIADO_EM_NO_FUTURO' },
+		})
+		expect(
+			await chamar(`/processos-caixa/${id}/envio`, { protocolo: 'CX-9', enviadoEm: '1999-12-31T15:00:00Z' }),
+		).toEqual({ status: 422, body: { error: 'ENVIADO_EM_INVALIDO' } })
+		expect((await chamar(`/processos-caixa/${id}`)).body).toMatchObject({
+			processo: { etapa: 'AGUARDANDO_ASSINATURA' },
+		})
+	})
+
 	it('wiring completo, histórico e os cinco campos públicos', async () => {
 		const id = await abrir()
 		expect((await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))).status).toBe(201)
@@ -224,7 +246,7 @@ describe('financiamento · HTTP e permissões', () => {
 			recebidoEm: '2026-09-18T12:00:00Z',
 		}
 		expect((await chamar(`/processos-caixa/${id}/retornos`, conforme)).status).toBe(201)
-		const u = (await env.us.findById(env.n.unidadeId.value))!
+		const u = (await env.us.findById(env.n.unidadeId?.value as string))!
 		await env.us.updateMetadata(
 			Unidade.restore({
 				id: u.id.value,
@@ -359,6 +381,48 @@ describe('financiamento · HTTP e permissões', () => {
 			body: { error: 'PROCESSO_NAO_ENCONTRADO' },
 		})
 		expect((await app.request(`/simulacoes/${simulacaoId}/pdf`, { method: 'POST' })).status).toBe(404)
+	})
+
+	/**
+	 * Task 88 (reunião de 08/10): o corretor registra o assinado subindo o PDF, pelas rotas, e o
+	 * correspondente baixa o arquivo para mandar ao banco. Sem o PDF, o corretor recebe 422.
+	 */
+	it('o corretor sobe o PDF assinado e registra o marco; o correspondente baixa o arquivo', async () => {
+		const id = await abrir()
+		expect((await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))).status).toBe(201)
+		usuario = corretor.usuario
+		expect((await chamar(`/processos-caixa/${id}/aceite`, {})).status).toBe(200)
+		usuario = correspondente.usuario
+		const formulario = await chamar(`/processos-caixa/${id}/formulario/envio`, {
+			contentType: 'application/pdf',
+			tamanhoBytes: PDF_MINIMO.byteLength,
+		})
+		const storage = env.bed.resolve<MockDocumentoStorage>(DocumentoStorage)
+		const emBranco = (formulario.body as { chave: string }).chave
+		storage.enviados.set(emBranco, { bytes: PDF_MINIMO, contentType: 'application/pdf' })
+		expect((await chamar(`/processos-caixa/${id}/formulario`, { chave: emBranco })).status).toBe(200)
+
+		usuario = corretor.usuario
+		expect(await chamar(`/processos-caixa/${id}/assinado-recebido`, {})).toEqual({
+			status: 422,
+			body: { error: 'ASSINADO_SEM_ARQUIVO' },
+		})
+		const envio = await chamar(`/processos-caixa/${id}/assinado/envio`, {
+			contentType: 'application/pdf',
+			tamanhoBytes: PDF_MINIMO.byteLength,
+		})
+		expect(envio.status).toBe(201)
+		const { chave } = envio.body as { chave: string }
+		const assinado = new TextEncoder().encode('%PDF-1.4\n% assinado\n%%EOF')
+		storage.enviados.set(chave, { bytes: assinado, contentType: 'application/pdf' })
+		expect((await chamar(`/processos-caixa/${id}/assinado-recebido`, { chave })).status).toBe(200)
+
+		usuario = correspondente.usuario
+		expect((await chamar(`/processos-caixa/${id}/assinado-recebido`, {})).status).toBe(409)
+		const download = await app.request(`/processos-caixa/${id}/assinado/arquivo`, { method: 'POST' })
+		expect(download.status).toBe(200)
+		expect(download.headers.get('content-type')).toBe('application/pdf')
+		expect(new Uint8Array(await download.arrayBuffer())).toEqual(assinado)
 	})
 
 	/** Task 66: as três rotas da C04 pelo corretor da negociação; o de outra carteira não acha o processo. */

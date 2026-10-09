@@ -1,5 +1,6 @@
 import {
 	AlarmClock,
+	ArrowDownWideNarrow,
 	ClipboardCheck,
 	Landmark,
 	ListChecks,
@@ -111,6 +112,12 @@ export interface FiltrosDaFila {
 	credito?: { rotulo: string; opcoes: readonly { id: string; rotulo: string }[] }
 	aoFiltrarOrigem?: (id: string) => void
 	aoFiltrarCredito?: (id: string) => void
+	/**
+	 * Task 95: a ordem da lista ("Por prazo" ou "Mais recentes"), com a de sempre no topo, de id vazio. Só com a
+	 * API que ordena: a de antes ignoraria o parâmetro.
+	 */
+	ordem?: { rotulo: string; opcoes: readonly { id: string; rotulo: string }[] }
+	aoOrdenar?: (id: string) => void
 }
 
 /** O que a coluna TRIAGEM faz (task 62). Sem ela (a API de antes da 0054), a coluna não tem ação. */
@@ -258,6 +265,15 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 								aoEscolher={props.filtros.aoFiltrarCredito}
 							/>
 						) : null}
+						{props.filtros.ordem ? (
+							<Seletor
+								icone={ArrowDownWideNarrow}
+								nome="Ordenar a fila"
+								rotulo={props.filtros.ordem.rotulo}
+								opcoes={props.filtros.ordem.opcoes}
+								aoEscolher={props.filtros.aoOrdenar}
+							/>
+						) : null}
 					</div>
 				) : null}
 			</Cabecalho>
@@ -348,14 +364,14 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 					respiro={10}
 					vazio={props.vazio}
 					colunas={[
-						...(comCaixa ? [{ rotulo: '', largura: 40 }] : []),
+						...(comCaixa ? [{ rotulo: '', largura: 40, selecao: true }] : []),
 						// o nome com largura fixa e a triagem com a sobra: a triagem fica junto do nome (task 79)
 						{ rotulo: 'LEAD', destaque: true, largura: 320 },
 						{ rotulo: 'TRIAGEM' },
 						{ rotulo: 'CORRETOR', largura: 190 },
 						{ rotulo: 'ESPERA', largura: 90, alinhar: 'right' },
 						{ rotulo: 'STATUS', largura: 170 },
-						...(comAcoes ? [{ rotulo: 'AÇÕES', largura: 180 }] : []),
+						...(comAcoes ? [{ rotulo: 'AÇÕES', largura: 180, acoes: true }] : []),
 					]}
 					linhas={props.leads.map(lead => ({
 						id: lead.id,

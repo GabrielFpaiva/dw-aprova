@@ -230,25 +230,7 @@ test.describe('B10 · Iniciar negociação pelo estoque', () => {
 		await entrarComoCorretor(page)
 		await page.route(new RegExp(`^${API}/hub/admin/imoveis$`), route =>
 			json(route, {
-				empreendimentos: [{ id: 'emp-1', nome: 'Reserva do Vale', disponiveis: 1, capa: null }],
-			}),
-		)
-		await page.route(new RegExp(`^${API}/hub/admin/imoveis/emp-1\\?estado=DISPONIVEL$`), route =>
-			json(route, {
-				empreendimento: { id: 'emp-1', nome: 'Reserva do Vale' },
-				contagem: { TODAS: 1, DISPONIVEL: 1, EM_NEGOCIACAO: 0, RESERVADA: 0, VENDIDA: 0, BLOQUEADA: 0 },
-				unidades: [
-					{
-						id: 'u-411',
-						bloco: 'T2',
-						numero: '411',
-						andar: 4,
-						quartos: 3,
-						metragem: '76',
-						valor: '334000',
-						estado: 'DISPONIVEL',
-					},
-				],
+				empreendimentos: [{ id: 'emp-1', nome: 'Reserva do Vale', valor: '334000.00', capa: null }],
 			}),
 		)
 		const interesse = (id: string, clienteId: string, cliente: string, estado: string) => ({
@@ -296,7 +278,8 @@ test.describe('B10 · Iniciar negociação pelo estoque', () => {
 
 		await page.getByRole('navigation', { name: 'Hub' }).getByRole('link', { name: 'Imóveis' }).click()
 		await expect(page).toHaveURL(/\/dwhub\/imoveis$/, { timeout: COMPILACAO })
-		await expect(page.getByText('T2 · 411')).toBeVisible()
+		// task 93: a B10 lista o empreendimento, não as unidades
+		await expect(page.getByRole('article', { name: 'Reserva do Vale' })).toBeVisible()
 
 		await page.getByRole('button', { name: 'Iniciar negociação' }).click()
 		const dialogo = page.getByRole('dialog', { name: 'Iniciar negociação' })

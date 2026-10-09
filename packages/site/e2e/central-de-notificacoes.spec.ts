@@ -1,0 +1,229 @@
+import { expect, type Page, type Route, test } from '@playwright/test'
+import { mockLoginComSucesso } from './helpers/supabase-mock'
+
+/**
+ * G02 · a central de notificações e o sino da navbar (task 23). A API é falsa (`page.route`), com a caixa
+ * em memória: o recorte por destinatário é provado no Postgres
+ * (`packages/api/src/notificacao/usecases/NotificacaoUsecases.test.ts`); aqui, o que a tela faz: o sino
+ * que acende e apaga, a lista por aba, o "Marcar como lida", o "Marcar todas" e o clique que leva à tela
+ * de onde o aviso veio.
+ */
+
+const API = 'http://localhost:3101'
+const LEAD = '11111111-1111-4111-8111-111111111111'
+const NEGOCIACAO = '22222222-2222-4222-8222-222222222222'
+const PROCESSO = '33333333-3333-4333-8333-333333333333'
+const CLIENTE = '44444444-4444-4444-8444-444444444444'
+
+type Papel = 'CORRETOR' | 'CORRESPONDENTE' | 'GERENTE' | 'FINANCEIRO'
+
+interface Aviso {
+	id: string
+	tipo: string
+	titulo: string
+	descricao: string
+	entidade: string
+	entidadeId: string
+	clienteId: string | null
+	lida: boolean
+	criadaEm: string
+}
+
+function json(route: Route, corpo: unknown, status = 200) {
+	return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(corpo) })
+}
+
+const minutosAtras = (min: number) => new Date(Date.now() - min * 60_000).toISOString()
+
+const DO_CORRETOR: Aviso[] = [
+	{
+		id: 'a1',
+		tipo: 'LEAD_ENVIADO',
+		titulo: 'Lead enviado a você · aceite em 5 minutos',
+		descricao: 'Ana Paula Santos · aceite em até 5 minutos, até 14:32',
+		entidade: 'lead',
+		entidadeId: LEAD,
+		clienteId: null,
+		lida: false,
+		criadaEm: minutosAtras(0),
+	},
+	{
+		id: 'a2',
+		tipo: 'SIMULACAO_PRONTA',
+		titulo: 'Simulação pronta',
+		descricao: 'Carlos Henrique Lima · a simulação foi registrada',
+		entidade: 'negociacao',
+		entidadeId: NEGOCIACAO,
+		clienteId: CLIENTE,
+		lida: false,
+		criadaEm: minutosAtras(40),
+	},
+	{
+		id: 'a3',
+		tipo: 'FOLLOW_UP',
+		titulo: 'Follow-up do mês',
+		descricao: 'Diego Barros · hoje é dia de voltar a falar com ele',
+		entidade: 'follow_up',
+		entidadeId: CLIENTE,
+		clienteId: CLIENTE,
+		lida: true,
+		criadaEm: minutosAtras(60 * 26),
+	},
+]
+
+const DO_CORRESPONDENTE: Aviso[] = [
+	{
+		id: 'b1',
+		tipo: 'PROCESSO_ATRIBUIDO',
+		titulo: 'Processo atribuído a você',
+		descricao: 'Bruna Costa · a documentação foi anexada',
+		entidade: 'processo_caixa',
+		entidadeId: PROCESSO,
+		clienteId: CLIENTE,
+		lida: false,
+		criadaEm: minutosAtras(5),
+	},
+]
+
+/** A caixa de quem entra, em memória, e o que a tela pediu à API. */
+async function montarApi(page: Page, papel: Papel, avisos: Aviso[]) {
+	const caixa = avisos.map(aviso => ({ ...aviso }))
+	const pedidos: { metodo: string; url: string }[] = []
+	await page.route(`${API}/equipe/me`, route => json(route, { id: 'e2e', nome: 'Ana Lima', papel }))
+	// as telas de destino não importam aqui: sem dado, elas mostram o erro dentro do quadro
+	await page.route(new RegExp(`^${API}/(hub|financeiros|follow-ups|leads)(/|\\?|$)`), route =>
+		route.fulfill({ status: 500, body: '' }),
+	)
+	await page.route(new RegExp(`^${API}/notificacoes(\\?.*)?$`), route => {
+		const url = new URL(route.request().url())
+		pedidos.push({ metodo: route.request().method(), url: url.pathname + url.search })
+		const naoLidas = url.searchParams.get('naoLidas') === 'true'
+		const limite = Number(url.searchParams.get('limite') ?? 50)
+		const naAba = caixa.filter(aviso => !naoLidas || !aviso.lida)
+		return json(route, {
+			itens: naAba.slice(0, limite),
+			contagem: { total: caixa.length, naoLidas: caixa.filter(a => !a.lida).length, porTipo: {} },
+			limite,
+			offset: 0,
+		})
+	})
+	await page.route(new RegExp(`^${API}/notificacoes/[^/]+/lida$`), route => {
+		const id = new URL(route.request().url()).pathname.split('/')[2]
+		pedidos.push({ metodo: route.request().method(), url: `/notificacoes/${id}/lida` })
+		const aviso = caixa.find(a => a.id === id)
+		if (aviso) aviso.lida = true
+		return route.fulfill({ status: 204, body: '' })
+	})
+	await page.route(`${API}/notificacoes/lidas`, route => {
+		pedidos.push({ metodo: route.request().method(), url: '/notificacoes/lidas' })
+		const marcadas = caixa.filter(a => !a.lida).length
+		for (const aviso of caixa) aviso.lida = true
+		return json(route, { marcadas })
+	})
+	return pedidos
+}
+
+async function entrar(page: Page) {
+	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
+	await page.goto('/dwhub/login')
+	await page.getByLabel('E-mail').fill('ana.lima@dwaprova.com.br')
+	await page.getByLabel('Senha').fill('senha-correta-123')
+	await page.getByRole('button', { name: /^Entrar$/ }).click()
+	await expect(page).toHaveURL(/\/dwhub$/)
+}
+
+const sino = (page: Page) => page.locator('a.dwhub-notificacoes')
+const marcador = (page: Page) => page.locator('.dwhub-notificacoes-marcador')
+const linha = (page: Page, titulo: string) => page.locator('.dwhub-notificacao', { hasText: titulo })
+
+test.describe('Hub · G02 central de notificações', () => {
+	test('o sino acende com não lidas e leva à central, sem recarregar a página', async ({ page }) => {
+		await montarApi(page, 'CORRETOR', DO_CORRETOR)
+		await entrar(page)
+		let carregamentos = 0
+		page.on('load', () => {
+			carregamentos++
+		})
+
+		await expect(sino(page)).toHaveAttribute('aria-label', 'Notificações, 2 não lidas')
+		await expect(marcador(page)).toBeVisible()
+		await sino(page).click()
+
+		await expect(page).toHaveURL(/\/dwhub\/notificacoes$/)
+		await expect(page.getByRole('heading', { name: 'Notificações' })).toBeVisible()
+		await expect(page.getByRole('tab', { name: /Não lidas\s+2/ })).toHaveAttribute('aria-selected', 'true')
+		await expect(page.getByRole('tab', { name: /Todas\s+3/ })).toBeVisible()
+		await expect(linha(page, 'Lead enviado a você')).toBeVisible()
+		await expect(linha(page, 'Follow-up do mês')).toHaveCount(0)
+		expect(carregamentos).toBe(0)
+	})
+
+	test('"Marcar como lida" tira o aviso das não lidas e apaga o sino sem recarregar', async ({ page }) => {
+		const pedidos = await montarApi(page, 'CORRETOR', DO_CORRETOR)
+		await entrar(page)
+		await sino(page).click()
+
+		await linha(page, 'Simulação pronta').getByRole('button', { name: 'Marcar como lida' }).click()
+		await expect(linha(page, 'Simulação pronta')).toHaveCount(0)
+		await expect(sino(page)).toHaveAttribute('aria-label', 'Notificações, 1 não lida')
+		expect(pedidos).toContainEqual({ metodo: 'PATCH', url: '/notificacoes/a2/lida' })
+
+		await page.getByRole('button', { name: 'Marcar todas como lidas' }).click()
+		await expect(page.getByText('Nenhuma notificação não lida. As lidas ficam em Todas.')).toBeVisible()
+		await expect(marcador(page)).toHaveCount(0)
+		await expect(sino(page)).toHaveAttribute('aria-label', 'Notificações')
+		await expect(page.getByRole('button', { name: 'Marcar todas como lidas' })).toBeDisabled()
+		expect(pedidos).toContainEqual({ metodo: 'POST', url: '/notificacoes/lidas' })
+	})
+
+	test('a aba "Todas" mostra as lidas, sem "Marcar como lida"', async ({ page }) => {
+		const pedidos = await montarApi(page, 'CORRETOR', DO_CORRETOR)
+		await entrar(page)
+		await sino(page).click()
+
+		await page.getByRole('tab', { name: /Todas/ }).click()
+		await expect(linha(page, 'Follow-up do mês')).toBeVisible()
+		await expect(
+			linha(page, 'Follow-up do mês').getByRole('button', { name: 'Marcar como lida' }),
+		).toHaveCount(0)
+		expect(pedidos.map(p => p.url)).toContain('/notificacoes?limite=50')
+	})
+
+	/** O lead enviado tem 5 minutos: o clique leva à B02, onde o "Aceitar" é o primeiro bloco. */
+	test('clicar no lead enviado marca como lido e leva à fila de leads', async ({ page }) => {
+		const pedidos = await montarApi(page, 'CORRETOR', DO_CORRETOR)
+		await entrar(page)
+		await sino(page).click()
+
+		await linha(page, 'Lead enviado a você').getByRole('link').click()
+		await expect(page).toHaveURL(/\/dwhub\/leads$/)
+		await expect.poll(() => pedidos).toContainEqual({ metodo: 'PATCH', url: '/notificacoes/a1/lida' })
+	})
+
+	/** Cada um vê só a sua caixa: a rota não leva destinatário, ele sai da sessão na API. */
+	test('o correspondente vê a caixa dele, e o aviso leva ao processo', async ({ page }) => {
+		const pedidos = await montarApi(page, 'CORRESPONDENTE', DO_CORRESPONDENTE)
+		await entrar(page)
+		await sino(page).click()
+
+		await expect(linha(page, 'Processo atribuído a você')).toBeVisible()
+		await expect(linha(page, 'Lead enviado a você')).toHaveCount(0)
+		for (const pedido of pedidos) expect(pedido.url).not.toMatch(/destinatario/i)
+
+		await linha(page, 'Processo atribuído a você').getByRole('link').click()
+		await expect(page).toHaveURL(new RegExp(`/dwhub/financiamentos/${PROCESSO}$`))
+	})
+
+	test('no celular, o sino fica na barra com a gaveta fechada', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 })
+		await montarApi(page, 'CORRETOR', DO_CORRETOR)
+		await entrar(page)
+
+		await expect(page.getByRole('button', { name: 'Abrir menu' })).toBeVisible()
+		await expect(sino(page)).toBeVisible()
+		await expect(page.locator('.dwhub-navbar-acoes .dwhub-perfil')).toBeHidden()
+		await sino(page).click()
+		await expect(page).toHaveURL(/\/dwhub\/notificacoes$/)
+		expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+	})
+})

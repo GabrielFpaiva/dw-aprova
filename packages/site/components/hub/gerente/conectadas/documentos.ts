@@ -10,4 +10,6 @@ export const NOME_DO_DOCUMENTO: Record<string, string> = {
 	CARTEIRA_TRABALHO: 'Carteira de trabalho',
 	IMPOSTO_RENDA: 'Imposto de renda',
 	FGTS: 'FGTS',
+	/** Task 89: a tela usa o nome que alguém deu ao documento; este é o de quando ele não está à mão. */
+	PERSONALIZADO: 'Documento personalizado',
 }

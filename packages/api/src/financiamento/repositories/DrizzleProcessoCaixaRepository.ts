@@ -15,6 +15,9 @@ const entidade = ({
 	creditoCondicao,
 	creditoEm,
 	creditoPor,
+	creditoDescricao,
+	creditoPrintChave,
+	creditoPrintTipo,
 	aceiteEm,
 	aceitePor,
 	formularioChave,
@@ -24,6 +27,7 @@ const entidade = ({
 	entrevistaPor,
 	assinadoEm,
 	assinadoPor,
+	assinadoChave,
 	...p
 }: typeof tabela.$inferSelect) =>
 	ProcessoCaixa.restore({
@@ -35,7 +39,8 @@ const entidade = ({
 				? { chave: formularioChave, em: formularioEm, por: formularioPor }
 				: null,
 		entrevista: entrevistaEm && entrevistaPor ? { em: entrevistaEm, por: entrevistaPor } : null,
-		assinadoRecebido: assinadoEm && assinadoPor ? { em: assinadoEm, por: assinadoPor } : null,
+		assinadoRecebido:
+			assinadoEm && assinadoPor ? { em: assinadoEm, por: assinadoPor, chave: assinadoChave } : null,
 		etapa: p.etapa as EtapaProcesso,
 		// As quatro andam juntas (`processo_caixa_credito_check`); o `restore` confere o resto.
 		credito:
@@ -45,6 +50,12 @@ const entidade = ({
 						condicao: creditoCondicao,
 						em: creditoEm,
 						por: creditoPor,
+						// Os anexos da task 96: a chave e o tipo andam juntos (`processo_caixa_credito_anexos_check`).
+						descricao: creditoDescricao,
+						print:
+							creditoPrintChave && creditoPrintTipo
+								? { chave: creditoPrintChave, contentType: creditoPrintTipo }
+								: null,
 					}
 				: null,
 	})
@@ -55,6 +66,9 @@ const colunasDoCredito = (c: ProcessoCaixaProps['credito']) => ({
 	creditoCondicao: c?.condicao ?? null,
 	creditoEm: c?.em ?? null,
 	creditoPor: c?.por ?? null,
+	creditoDescricao: c?.descricao ?? null,
+	creditoPrintChave: c?.print?.chave ?? null,
+	creditoPrintTipo: c?.print?.contentType ?? null,
 })
 /** As colunas dos quatro marcos da assinatura (task 03), nulas até o registro. */
 const colunasDosMarcos = (m: ReturnType<ProcessoCaixa['toProps']>) => ({
@@ -67,6 +81,7 @@ const colunasDosMarcos = (m: ReturnType<ProcessoCaixa['toProps']>) => ({
 	entrevistaPor: m.entrevista?.por ?? null,
 	assinadoEm: m.assinadoRecebido?.em ?? null,
 	assinadoPor: m.assinadoRecebido?.por ?? null,
+	assinadoChave: m.assinadoRecebido?.chave ?? null,
 })
 @injectable()
 export class DrizzleProcessoCaixaRepository extends ProcessoCaixaRepository {

@@ -15,6 +15,11 @@ export interface LeituraParaAcoes {
 	 * task 66 e na leitura do Gerente: nenhum botão a mais.
 	 */
 	acoes?: readonly string[]
+	/**
+	 * Se a negociação tem a unidade de antes. Task 93 (reunião de 08/10): a nova não tem, e não há o que
+	 * trocar. Ausente (a leitura que não diz): como antes.
+	 */
+	comUnidade?: boolean
 }
 
 const ANTES_DO_CONTRATO: ReadonlySet<EtapaDaNegociacao> = new Set(['INICIADA', 'FINANCIAMENTO_EM_ANDAMENTO'])
@@ -57,6 +62,7 @@ export function acoesDaNegociacao(leitura: LeituraParaAcoes): {
 	cadastrarSimulacao: boolean
 	baixarFormulario: boolean
 	registrarEntrevista: boolean
+	registrarAssinado: boolean
 } {
 	const antes = ANTES_DO_CONTRATO.has(leitura.etapa)
 	/**
@@ -70,7 +76,7 @@ export function acoesDaNegociacao(leitura: LeituraParaAcoes): {
 	const processoVivo =
 		leitura.financiamento !== null && leitura.financiamento.etapa !== 'CREDITO_NAO_APROVADO'
 	return {
-		trocar: !antes || processoVivo ? 'oculto' : 'ligado',
+		trocar: !antes || processoVivo || leitura.comUnidade === false ? 'oculto' : 'ligado',
 		cancelar: !antes ? 'oculto' : 'ligado',
 		avisarDesistencia: leitura.etapa === 'CONTRATO_ASSINADO',
 		sinalizarDocumentacao: antes && !processoVivo ? 'ligado' : 'oculto',
@@ -81,5 +87,7 @@ export function acoesDaNegociacao(leitura: LeituraParaAcoes): {
 		// A etapa de assinatura (task 03): também vêm prontos da API, pelos marcos do processo.
 		baixarFormulario: leitura.acoes?.includes('BAIXAR_FORMULARIO') ?? false,
 		registrarEntrevista: leitura.acoes?.includes('REGISTRAR_ENTREVISTA') ?? false,
+		// O assinado com o PDF (task 88): a API oferece com o formulário liberado, até alguém registrar.
+		registrarAssinado: leitura.acoes?.includes('REGISTRAR_ASSINADO') ?? false,
 	}
 }

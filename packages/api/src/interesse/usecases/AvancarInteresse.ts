@@ -108,7 +108,7 @@ export class AvancarInteresse extends Handler<
 				entidade: 'interesse',
 				entidadeId: interesse.id.value,
 				clienteId: interesse.clienteId.value,
-				dados: { unidadeId: interesse.unidadeId.value, estado: interesse.estado },
+				dados: { ...interesse.alvo, estado: interesse.estado },
 			})
 
 			return { estado: interesse.estado }

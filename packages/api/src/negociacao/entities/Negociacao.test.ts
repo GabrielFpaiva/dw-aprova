@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { PreferenciaAndar } from '@estoque/enums'
 import { EtapaNegociacao } from '@negociacao/enums'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatch } from '@shared/utils/TryCatch'
@@ -107,7 +108,7 @@ describe('Negociacao', () => {
 
 		negociacao.trocarUnidade(OUTRA_UNIDADE)
 
-		expect(negociacao.unidadeId.value).toBe(OUTRA_UNIDADE)
+		expect(negociacao.unidadeId?.value).toBe(OUTRA_UNIDADE)
 	})
 
 	it('não troca a unidade de negociação encerrada', () => {
@@ -410,5 +411,54 @@ describe('Negociacao', () => {
 			)
 			expect((abertaComAcesso.error as BaseError).code).toBe('NEGOCIACAO_CORROMPIDA')
 		})
+	})
+})
+
+/** Task 93 (reunião de 08/10): a negociação nova tem o empreendimento e a preferência, sem unidade. */
+describe('Negociacao sem unidade', () => {
+	const EMPREENDIMENTO = '7c9e2f10-4b6d-4a83-9f21-5e8a3b7c1d20'
+	const semUnidade = () =>
+		Negociacao.criar({
+			clienteId: CLIENTE,
+			empreendimentoId: EMPREENDIMENTO,
+			preferenciaAndar: PreferenciaAndar.ULTIMO,
+			corretorId: CORRETOR,
+			interesseId: INTERESSE,
+			correspondenteId: CORRESPONDENTE,
+		})
+
+	it('nasce com o empreendimento e a preferência', () => {
+		const negociacao = semUnidade()
+
+		expect(negociacao.unidadeId).toBeNull()
+		expect(negociacao.empreendimentoId?.value).toBe(EMPREENDIMENTO)
+		expect(negociacao.preferenciaAndar).toBe(PreferenciaAndar.ULTIMO)
+	})
+
+	it('não troca de unidade: ela não tem uma', () => {
+		const { error } = tryCatch(() => semUnidade().trocarUnidade(OUTRA_UNIDADE))
+
+		expect((error as BaseError).code).toBe('NEGOCIACAO_SEM_UNIDADE')
+	})
+
+	it('restore recusa a negociação sem unidade e sem preferência', () => {
+		const { error } = tryCatch(() =>
+			Negociacao.restore({
+				id: '11111111-1111-4111-8111-111111111111',
+				clienteId: CLIENTE,
+				empreendimentoId: EMPREENDIMENTO,
+				preferenciaAndar: null,
+				unidadeId: null,
+				corretorId: CORRETOR,
+				interesseId: INTERESSE,
+				correspondenteId: null,
+				etapa: EtapaNegociacao.INICIADA,
+				encerradaEm: null,
+				acessoCorretorAte: null,
+				motivoEncerramento: null,
+			}),
+		)
+
+		expect((error as BaseError).code).toBe('NEGOCIACAO_CORROMPIDA')
 	})
 })

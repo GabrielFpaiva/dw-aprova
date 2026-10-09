@@ -7,7 +7,7 @@ import './catalogo.css'
 /**
  * Os nomes e unidades da G01 do pen (`ysrnR`), como dado fixo. O pen desenha a G01 como página de
  * resultados; aqui ela abre sob o campo da navbar, então não há `fidelity`: a régua mediria outra
- * composição. A navbar é a do b001Qn sem o sino (G02 escondida até existir).
+ * composição. A navbar é a do b001Qn sem o sino: fora do layout não há papel para ler a contagem (task 23).
  */
 const RESULTADO: BuscaGlobalLida = {
 	clientes: {

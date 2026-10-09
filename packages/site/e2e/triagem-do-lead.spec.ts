@@ -178,7 +178,7 @@ test('o Gerente delega a um correspondente e retoma; o "Retomar" velho relê e e
 	await expect(page.locator('.dwhub-erro-flutuante')).toContainText(
 		'A triagem já não estava delegada. A lista foi atualizada.',
 	)
-	await expect(linha).toContainText('Nome sujo')
+	await expect(linha).toContainText('Com restrição')
 })
 
 test('sem correspondente ativo, o "Delegar" diz o que fazer em vez de oferecer uma lista vazia', async ({

@@ -157,3 +157,28 @@ describe('estado civil declarado', () => {
 		)
 	})
 })
+
+/** Task 84 (reunião de 08/10): "É o seu primeiro imóvel?", declarado no cadastro. Só registra. */
+describe('primeiro imóvel declarado', () => {
+	it('nasce sem a resposta', () => {
+		const c = Cliente.create({ cpf: CPF_VALIDO })
+		expect(c.primeiroImovel).toBeNull()
+		expect(c.props().primeiroImovel).toBeNull()
+	})
+
+	it('declara e devolve de e para, também na troca', () => {
+		const c = Cliente.create({ cpf: CPF_VALIDO })
+		expect(c.declararPrimeiroImovel(true)).toEqual({ de: null, para: true })
+		expect(c.declararPrimeiroImovel(false)).toEqual({ de: true, para: false })
+		expect(c.primeiroImovel).toBe(false)
+		expect(c.props().primeiroImovel).toBe(false)
+	})
+
+	it('restaura com sim, com não, com nulo e sem o campo (cliente de antes da task 84)', () => {
+		const { primeiroImovel: _, ...base } = Cliente.create({ cpf: CPF_VALIDO }).props()
+		expect(Cliente.restore(base).primeiroImovel).toBeNull()
+		expect(Cliente.restore({ ...base, primeiroImovel: null }).primeiroImovel).toBeNull()
+		expect(Cliente.restore({ ...base, primeiroImovel: true }).primeiroImovel).toBe(true)
+		expect(Cliente.restore({ ...base, primeiroImovel: false }).primeiroImovel).toBe(false)
+	})
+})

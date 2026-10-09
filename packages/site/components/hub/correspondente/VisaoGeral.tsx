@@ -41,7 +41,7 @@ export interface LeadParaTriar {
 	origem: string
 	/** "2 d" */
 	delegadoHa: string
-	/** A triagem anterior, quando o Gerente pediu outra opinião ("Nome limpável"). */
+	/** A triagem anterior, quando o Gerente pediu outra opinião ("Pendente"). */
 	triagemAnterior: string | null
 }
 
@@ -149,7 +149,7 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 						// 120: o título numa linha só. 220: cabe "Aguardando assinatura" (#93), mais longo que o pen.
 						{ rotulo: 'PARADO HÁ', largura: 120, alinhar: 'right' },
 						{ rotulo: 'ETAPA', largura: 220 },
-						{ rotulo: 'AÇÃO', largura: 150 },
+						{ rotulo: 'AÇÃO', largura: 150, acoes: true },
 					]}
 					linhas={props.processos.map(p => ({
 						id: p.id,
@@ -211,7 +211,7 @@ function PainelDeTriagens({
 					{ rotulo: 'CONTATO', largura: 130 },
 					{ rotulo: 'ORIGEM', largura: 130 },
 					{ rotulo: 'DELEGADO HÁ', largura: 120, alinhar: 'right' },
-					{ rotulo: 'AÇÃO', largura: 150 },
+					{ rotulo: 'AÇÃO', largura: 150, acoes: true },
 				]}
 				linhas={triagens.map(t => ({
 					id: t.id,

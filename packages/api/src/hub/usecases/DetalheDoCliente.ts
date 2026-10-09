@@ -16,10 +16,15 @@ export const DetalheDoClienteOutputSchema = z.object({
 		nome: z.string(),
 		cpf: z.string(),
 		telefone: z.string().nullable(),
-		/** O número inteiro, para o WhatsApp da B16. Só o corretor da carteira recebe; o Gerente, null. */
+		/**
+		 * O número inteiro, para o WhatsApp da B16 e da A04. O corretor da carteira e o Gerente recebem
+		 * (task 92, reunião de 08/10: o contato rápido vale em toda tela).
+		 */
 		telefoneParaContato: z.string().nullable(),
 		/** Declarado no cadastro (task 57); nulo para quem não declarou. */
 		estadoCivil: z.enum(EstadoCivil).nullable(),
+		/** "É o seu primeiro imóvel?", respondido no cadastro (task 84); nulo para quem não respondeu. */
+		primeiroImovel: z.boolean().nullable(),
 		desdeEm: z.date(),
 		etapa: z.enum(ETAPAS_COMERCIAIS),
 		/**
@@ -49,13 +54,15 @@ export const DetalheDoClienteOutputSchema = z.object({
 		.object({
 			empreendimentoId: z.string(),
 			empreendimento: z.string(),
-			bloco: z.string(),
-			numero: z.string(),
-			andar: z.number(),
-			quartos: z.number(),
-			metragem: z.string(),
-			valor: z.string(),
-			estado: z.string(),
+			/** Task 93: sem unidade, a preferência de andar; os campos da unidade ficam nulos. */
+			preferenciaAndar: z.string().nullable(),
+			bloco: z.string().nullable(),
+			numero: z.string().nullable(),
+			andar: z.number().nullable(),
+			quartos: z.number().nullable(),
+			metragem: z.string().nullable(),
+			valor: z.string().nullable(),
+			estado: z.string().nullable(),
 		})
 		.nullable(),
 })
@@ -86,11 +93,8 @@ export class DetalheDoCliente extends Handler<
 			quem.papel === Papel.CORRETOR ? quem.id : undefined,
 		)
 		if (!detalhe) throw new BaseError('CLIENTE_NAO_ENCONTRADO', { id: input.id })
-		// Chegar aqui como corretor já é ser o da carteira (a leitura filtrou por ele); o Gerente só lê.
+		// Chegar aqui como corretor já é ser o da carteira (a leitura filtrou por ele); o Gerente vê todos.
 		const { telefoneCompleto, ...cliente } = detalhe.cliente
-		return {
-			...detalhe,
-			cliente: { ...cliente, telefoneParaContato: quem.papel === Papel.CORRETOR ? telefoneCompleto : null },
-		}
+		return { ...detalhe, cliente: { ...cliente, telefoneParaContato: telefoneCompleto } }
 	}
 }

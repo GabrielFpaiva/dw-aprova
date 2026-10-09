@@ -1,3 +1,4 @@
+import { PreferenciaAndar } from '@estoque/enums'
 import { EtapaNegociacao } from '@negociacao/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
@@ -13,7 +14,10 @@ export const ObterNegociacaoInputSchema = z.object({ id: z.uuid() })
 export const ObterNegociacaoOutputSchema = z.object({
 	id: z.string(),
 	clienteId: z.string(),
-	unidadeId: z.string(),
+	/** O prédio e a preferência de andar (task 93); a unidade, só a negociação de antes. */
+	empreendimentoId: z.string().nullable(),
+	preferenciaAndar: z.enum(PreferenciaAndar).nullable(),
+	unidadeId: z.string().nullable(),
 	corretorId: z.string(),
 	correspondenteId: z.string().nullable(),
 	interesseId: z.string(),
@@ -49,7 +53,7 @@ export class ObterNegociacao extends Handler<
 		return {
 			id: negociacao.id.value,
 			clienteId: negociacao.clienteId.value,
-			unidadeId: negociacao.unidadeId.value,
+			...negociacao.alvo,
 			corretorId: negociacao.corretorId.value,
 			correspondenteId: negociacao.correspondenteId?.value ?? null,
 			interesseId: negociacao.interesseId.value,

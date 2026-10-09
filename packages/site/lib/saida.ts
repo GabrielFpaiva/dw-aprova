@@ -38,25 +38,6 @@ function semMovimento(): boolean {
 	return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-/** O vídeo copiado recomeçaria do zero (ou do pôster): vira o quadro em que estava. */
-function congelarVideos(original: HTMLElement, copia: HTMLElement) {
-	const videos = original.querySelectorAll('video')
-	copia.querySelectorAll('video').forEach((video, i) => {
-		const fonte = videos[i]
-		if (!fonte || fonte.readyState < 2 || !fonte.videoWidth) return
-		const quadro = document.createElement('canvas')
-		quadro.width = fonte.videoWidth
-		quadro.height = fonte.videoHeight
-		quadro.className = video.className
-		try {
-			quadro.getContext('2d')?.drawImage(fonte, 0, 0)
-			video.replaceWith(quadro)
-		} catch {
-			// sem acesso ao quadro, fica o pôster da cópia
-		}
-	})
-}
-
 /** Tira a barra da cópia e a põe numa camada parada, no mesmo lugar em que está na tela. */
 function separarBarra(original: HTMLElement, copia: HTMLElement, de: string, para: string) {
 	const barraReal = original.querySelector<HTMLElement>('.barra')
@@ -124,14 +105,13 @@ export function prepararSaida(de: string, para: string): void {
 	const copia = original.cloneNode(true) as HTMLElement
 	copia.className = 'rota-copia'
 	delete copia.dataset.entrada
-	// O `cloneNode` não leva a rolagem (a faixa de empreendimentos voltaria ao começo), e ela só
+	// O `cloneNode` não leva a rolagem (uma área rolada por dentro voltaria ao começo), e ela só
 	// se escreve com a cópia no documento. O par é pela ordem dos nós, então sai antes de qualquer
-	// mudança na árvore da cópia: o vídeo virar quadro leva junto os `<source>`, e a barra sai dela.
+	// mudança na árvore da cópia: a barra sai dela.
 	const rolados = [...original.querySelectorAll('*')].flatMap((el, i) =>
 		el.scrollLeft || el.scrollTop ? [{ i, x: el.scrollLeft, y: el.scrollTop }] : [],
 	)
 	const nos = [...copia.querySelectorAll('*')]
-	congelarVideos(original, copia)
 	Object.assign(copia.style, {
 		top: `${-window.scrollY}px`,
 		width: `${original.offsetWidth}px`,

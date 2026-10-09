@@ -2,8 +2,12 @@
 
 import { type PointerEvent, useCallback } from 'react'
 import { Retrato } from '@/components/colaboradores/Retrato'
-import { IconeZap } from '@/components/hero/icones'
+import { Escalona } from '@/components/motion/Escalona'
+import { RevelaLinhas } from '@/components/motion/RevelaLinhas'
 import { CONVITE_COLABORADORES, CORRETORES, conversaCom } from '@/lib/corretores'
+import { emDoisTons } from '@/lib/home'
+
+const TITULO = emDoisTons(CONVITE_COLABORADORES.tituloPerfis, 'Quem vai')
 
 /**
  * Escolha com quem conversar.
@@ -30,14 +34,14 @@ export function Perfis() {
 	}, [])
 
 	return (
-		<section className="story-section perfis" aria-labelledby="perfis-titulo">
-			<div className="shell">
-				<div className="story-revela">
-					<p className="story-kicker">Fale com quem atende</p>
-					<h2 id="perfis-titulo">{CONVITE_COLABORADORES.tituloPerfis}</h2>
+		<section className="lp-banda lp-faixa-bege perfis" aria-labelledby="perfis-titulo">
+			<div className="lp-dentro">
+				<div className="lp-cabeca-rota">
+					<RevelaLinhas texto="Fale com quem atende" como="p" className="lp-rotulo" />
+					<RevelaLinhas texto={TITULO} className="lp-titulo" id="perfis-titulo" atraso={0.1} />
 				</div>
 
-				<div className="perfis-grade">
+				<Escalona className="perfis-grade">
 					{CORRETORES.map(corretor => (
 						<article className="perfil" key={corretor.slug} onPointerMove={aoMover} onPointerLeave={aoSair}>
 							<Retrato
@@ -51,16 +55,15 @@ export function Perfis() {
 							<p className="creci">{corretor.creci}</p>
 							<p className="frase-pessoal">{corretor.frase}</p>
 							<a
-								className="btn btn-cta"
+								className="btn btn-cta btn-pill"
 								href={conversaCom(corretor)}
 								aria-label={`Falar com ${corretor.primeiroNome} pelo WhatsApp`}
 							>
-								<IconeZap tamanho={20} />
 								Falar com {corretor.primeiroNome}
 							</a>
 						</article>
 					))}
-				</div>
+				</Escalona>
 			</div>
 		</section>
 	)

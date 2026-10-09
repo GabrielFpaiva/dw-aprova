@@ -435,6 +435,48 @@
       "when": 1791304152673,
       "tag": "0063_marcos_da_assinatura",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1791548501000,
+      "tag": "0064_primeiro_imovel_do_cliente",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1791548502000,
+      "tag": "0065_anexos_da_analise_de_credito",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1791548503000,
+      "tag": "0066_pdf_do_formulario_assinado",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1791548504000,
+      "tag": "0067_whatsapp_de_todos",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1791548505000,
+      "tag": "0068_documento_personalizado",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1791548506000,
+      "tag": "0069_sem_unidade",
+      "breakpoints": true
     }
   ]
 }

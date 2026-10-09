@@ -45,6 +45,7 @@ const pedido = (extra: Record<string, unknown> = {}) => ({
 	cpf: '529.982.247-25',
 	telefone: '(83) 9 9876-5432',
 	email: 'Marcos@Exemplo.com',
+	primeiroImovel: false,
 	...extra,
 })
 
@@ -112,6 +113,24 @@ describe('CadastrarLeadPeloHub', () => {
 		expect(aberto?.estado).toBe(EstadoLead.NOVO)
 		// task 60: quem cadastra é o corretor de origem
 		expect(aberto?.corretorOrigemId?.value).toBe(CORRETOR_ID)
+	})
+
+	/** Task 84 (reunião de 08/10): o "Novo lead" também cadastra o cliente, então pergunta o primeiro imóvel. */
+	it('grava a resposta do primeiro imóvel no cliente', async () => {
+		const nao = await usecase.execute(pedido(), corretor)
+		const sim = await usecase.execute(pedido({ cpf: '15350946056', primeiroImovel: true }), corretor)
+
+		expect((await clientes.findById(nao.clienteId))?.primeiroImovel).toBe(false)
+		expect((await clientes.findById(sim.clienteId))?.primeiroImovel).toBe(true)
+	})
+
+	it('sem a resposta do primeiro imóvel, ou com uma que não é sim ou não, recusa e não cadastra', async () => {
+		const { primeiroImovel: _, ...semResposta } = pedido()
+		expect(await erroDe(usecase.execute(semResposta, corretor))).toBeInstanceOf(ZodError)
+		expect(await erroDe(usecase.execute(pedido({ primeiroImovel: 'sim' }), corretor))).toBeInstanceOf(
+			ZodError,
+		)
+		expect(await db.select().from(cliente)).toHaveLength(0)
 	})
 
 	it('o e-mail é opcional', async () => {

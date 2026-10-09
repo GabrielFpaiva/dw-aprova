@@ -44,14 +44,14 @@ export interface ClienteProps {
 	responsaveis: PessoaResponsavel[]
 	/**
 	 * null quando o cliente não tem unidade em vista: o painel some (ou fica só com o "Registrar
-	 * interesse"). `titulo` troca o "Unidade em negociação" do pen quando a unidade é só do interesse.
+	 * interesse"). `titulo` troca o "Imóvel em negociação" do pen quando a unidade é só do interesse.
 	 */
 	unidade: { titulo?: string; href: string; dados: { rotulo: string; valor: string }[] } | null
 	/** A mesma tela vista pelo corretor (B16): navbar dele e sem as trocas de responsável. */
 	doCorretor?: boolean
 	/**
-	 * O número inteiro, para o WhatsApp no cabeçalho (só o corretor da carteira recebe da API). Fica no
-	 * cabeçalho, e não nas abas, para estar à mão em todas elas.
+	 * O número inteiro, para o WhatsApp no cabeçalho: o corretor da carteira e, desde a task 92, o Gerente
+	 * recebem da API. Fica no cabeçalho, e não nas abas, para estar à mão em todas elas.
 	 */
 	telefoneParaContato?: string | null
 	/** A mesma tela vista pelo Gerente (D05, m4HQL): só leitura, sem botão nem troca de responsável. */
@@ -115,7 +115,10 @@ export function Cliente(props: ClienteProps) {
 				dados={cliente.dados}
 				selo={<Selo tom={cliente.etapa.tom}>{cliente.etapa.rotulo}</Selo>}
 			>
-				{props.doCorretor ? <BotaoWhatsApp telefone={props.telefoneParaContato ?? null} /> : null}
+				{/* o corretor sempre (sem número, "sem telefone cadastrado"); o Gerente, com o número (task 92) */}
+				{props.doCorretor || props.telefoneParaContato ? (
+					<BotaoWhatsApp telefone={props.telefoneParaContato ?? null} de={cliente.nome} />
+				) : null}
 				{props.doCorretor || props.doGerente ? null : (
 					<Botao variante="secundario" icone={UserRoundCog} aoClicar={props.aoTrocarCorretor}>
 						Trocar corretor
@@ -185,7 +188,7 @@ export function Cliente(props: ClienteProps) {
 								)}
 								{props.unidade ? (
 									<Painel
-										titulo={props.unidade.titulo ?? 'Unidade em negociação'}
+										titulo={props.unidade.titulo ?? 'Imóvel em negociação'}
 										acao={{ rotulo: 'Ver imóvel', href: props.unidade.href }}
 									>
 										<ListaDados dados={props.unidade.dados} />
@@ -196,9 +199,9 @@ export function Cliente(props: ClienteProps) {
 										) : null}
 									</Painel>
 								) : registrarInteresse ? (
-									<Painel titulo="Unidade de interesse">
+									<Painel titulo="Imóvel de interesse">
 										<div className="dwhub-pendencia">
-											<p>O cliente ainda não tem unidade em vista.</p>
+											<p>O cliente ainda não tem imóvel em vista.</p>
 											{registrarInteresse}
 										</div>
 									</Painel>

@@ -19,6 +19,8 @@ import { z } from 'zod'
  * aqui que ele os informa. Opcionais no schema porque os outros perfis não os têm; no convite de
  * corretor que ainda não os guarda, a falta de um é `DADOS_DO_CORRETOR_OBRIGATORIOS`.
  *
+ * O WhatsApp é de todo papel desde a task 92 (reunião de 08/10): sem ele, `WHATSAPP_OBRIGATORIO`.
+ *
  * Doze caracteres, sem exigir símbolo nem maiúscula.
  *
  * Regra de composição empurra a pessoa para `Senha@123`, que é curta e previsível. O que
@@ -26,7 +28,12 @@ import { z } from 'zod'
  */
 export const AceitarConviteInputSchema = z.object({
 	token: z.string().min(1),
-	senha: z.string().min(12).max(72),
+	// o bcrypt do Auth conta bytes e para em 72; o `max` do Zod conta unidades UTF-16 (task 40)
+	senha: z
+		.string()
+		.min(12)
+		.max(72)
+		.refine(senha => new TextEncoder().encode(senha).length <= 72, 'A senha passa de 72 bytes'),
 	creci: CreciSchema.optional(),
 	whatsapp: TelefoneSchema.optional(),
 	cpf: CPFSchema.optional(),
@@ -99,6 +106,12 @@ export class AceitarConvite extends Handler<
 			 * não informou nada. Os outros perfis não os guardam.
 			 */
 			const dadosDoCorretor = this.dadosDoCorretorDe(convite, input)
+			// o que a pessoa digitou vem antes do guardado no convite (review da #221: o link antigo de corretor,
+			// sem `papel`, manda só o WhatsApp); sem ele, o dos dados do corretor (task 92)
+			const whatsapp = input.whatsapp ?? dadosDoCorretor?.whatsapp
+			if (!whatsapp) {
+				throw new BaseError<DomainErrors>('WHATSAPP_OBRIGATORIO')
+			}
 
 			const contaId = await this.contasDeAcesso.criar({
 				email: convite.email,
@@ -112,6 +125,7 @@ export class AceitarConvite extends Handler<
 				email: convite.email,
 				papel: convite.papel,
 				dadosDoCorretor,
+				whatsapp,
 			})
 
 			/**

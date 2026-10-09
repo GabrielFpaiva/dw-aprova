@@ -2,7 +2,7 @@ import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Unidade } from '@estoque/entities'
 import { EstadoUnidade } from '@estoque/enums'
-import { MockUnidadeRepository } from '@estoque/repositories'
+import { MockEmpreendimentoRepository, MockUnidadeRepository } from '@estoque/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
@@ -265,13 +265,21 @@ describe('negociacao · usecases', () => {
 			}),
 		)
 
-		const vista = await new ObterMinhaNegociacao(negociacoes, unidades).execute({}, { clienteId: CLIENTE })
+		const vista = await new ObterMinhaNegociacao(
+			negociacoes,
+			unidades,
+			new MockEmpreendimentoRepository(),
+		).execute({}, { clienteId: CLIENTE })
 
 		expect(vista).toMatchObject({ etapa: EtapaNegociacao.CONTRATO_ASSINADO, valor: '180000.00' })
 	})
 
 	it('o app lê a do próprio cliente, sem o correspondente', async () => {
-		const vista = await new ObterMinhaNegociacao(negociacoes, unidades).execute({}, { clienteId: CLIENTE })
+		const vista = await new ObterMinhaNegociacao(
+			negociacoes,
+			unidades,
+			new MockEmpreendimentoRepository(),
+		).execute({}, { clienteId: CLIENTE })
 
 		expect(vista.etapa).toBe(EtapaNegociacao.INICIADA)
 		expect(vista.valor).toBe('180000.00')
@@ -280,7 +288,7 @@ describe('negociacao · usecases', () => {
 
 	it('o app sem token de cliente não lê nada', async () => {
 		const { error } = await tryCatchAsync(() =>
-			new ObterMinhaNegociacao(negociacoes, unidades).execute({}, {}),
+			new ObterMinhaNegociacao(negociacoes, unidades, new MockEmpreendimentoRepository()).execute({}, {}),
 		)
 
 		expect((error as BaseError).code).toBe('NAO_AUTENTICADO')

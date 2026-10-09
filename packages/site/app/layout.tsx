@@ -12,7 +12,7 @@ import './globals.css'
  */
 const nunito = Nunito_Sans({
 	subsets: ['latin'],
-	weight: ['400', '600', '700'],
+	weight: ['400', '600', '700', '800'],
 	display: 'swap',
 	variable: '--fonte',
 })
@@ -50,7 +50,9 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
 	return (
-		<html lang="pt-BR" className={nunito.variable} data-scroll-behavior="smooth">
+		// a landing põe `js-motion` (e às vezes `forca-motion`) no <html> antes de hidratar
+		// (`lib/movimento.ts`): sem isto a classe a mais acusa diferença de hidratação
+		<html lang="pt-BR" className={nunito.variable} data-scroll-behavior="smooth" suppressHydrationWarning>
 			<body style={{ fontFamily: 'var(--fonte), system-ui, sans-serif' }}>
 				<TrocaDeRota>{children}</TrocaDeRota>
 				{process.env.VERCEL_ENV === 'production' && process.env.ANALYTICS_APROVADO === 'true' && (

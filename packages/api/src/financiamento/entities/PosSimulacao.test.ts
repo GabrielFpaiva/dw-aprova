@@ -107,6 +107,42 @@ describe('Etapa pós-simulação (task 03): os quatro marcos', () => {
 			expect(p.marcos.assinadoRecebido?.por).toBe(correspondente)
 			expect(() => p.registrarAssinadoRecebido(id())).toThrow('MARCO_JA_REGISTRADO')
 		})
+
+		/**
+		 * Task 88 (reunião de 08/10): o corretor registra o mesmo marco subindo o PDF assinado. Quem registra
+		 * primeiro fecha o marco; o arquivo fica junto dele, para o correspondente baixar e mandar ao banco.
+		 */
+		it('guarda o PDF assinado junto do marco, quando vem com arquivo', () => {
+			const p = aguardandoAssinatura()
+			p.liberarFormulario(chave(p.id.value), id())
+			const corretor = id()
+			const assinado = chave(p.id.value)
+			p.registrarAssinadoRecebido(corretor, assinado)
+			expect(p.marcos.assinadoRecebido).toMatchObject({ por: corretor, chave: assinado })
+		})
+
+		it('sem arquivo, o marco fica sem chave, como sempre foi', () => {
+			const p = aguardandoAssinatura()
+			p.liberarFormulario(chave(p.id.value), id())
+			p.registrarAssinadoRecebido(id())
+			expect(p.marcos.assinadoRecebido?.chave ?? null).toBeNull()
+		})
+
+		it('recusa o PDF de outro processo e o próprio formulário em branco como assinado', () => {
+			const p = aguardandoAssinatura()
+			const emBranco = chave(p.id.value)
+			p.liberarFormulario(emBranco, id())
+			expect(() => p.registrarAssinadoRecebido(id(), chave(id()))).toThrow('FORMULARIO_INVALIDO')
+			expect(() => p.registrarAssinadoRecebido(id(), emBranco)).toThrow('FORMULARIO_INVALIDO')
+			expect(p.marcos.assinadoRecebido).toBeNull()
+		})
+
+		it('o segundo a registrar, com ou sem arquivo, é recusado: o marco é um só', () => {
+			const p = aguardandoAssinatura()
+			p.liberarFormulario(chave(p.id.value), id())
+			p.registrarAssinadoRecebido(id())
+			expect(() => p.registrarAssinadoRecebido(id(), chave(p.id.value))).toThrow('MARCO_JA_REGISTRADO')
+		})
 	})
 
 	describe('o assinado destrava o envio à Caixa', () => {
@@ -144,22 +180,37 @@ describe('Etapa pós-simulação (task 03): os quatro marcos', () => {
 		})
 	})
 
-	describe('a volta à simulação (decisão 1 de 29/09)', () => {
+	/**
+	 * A volta à simulação (decisão 1 de 29/09): o banco mudou as condições depois do aceite. Desde a task 87
+	 * (reunião de 08/10) ela é o "Refazer simulação", com motivo, e não mais uma simulação nova cadastrada
+	 * direto nesta etapa.
+	 */
+	describe('o "Refazer simulação" (task 87)', () => {
 		it('volta de AGUARDANDO_ASSINATURA e zera o aceite e os marcos que dependiam dele', () => {
 			const p = aguardandoAssinatura()
 			p.liberarFormulario(chave(p.id.value), id())
 			p.registrarEntrevista(id(), true)
-			p.registrarSimulacao()
+			p.refazerSimulacao()
 			expect(p.etapa).toBe(E.SIMULACAO)
 			expect(p.marcos).toEqual({ aceite: null, formulario: null, entrevista: null, assinadoRecebido: null })
 		})
 
-		it('exige novo aceite para voltar a assinar', () => {
+		it('exige novo aceite para voltar a assinar, e a simulação nova entra de novo', () => {
 			const p = aguardandoAssinatura()
-			p.registrarSimulacao()
+			p.refazerSimulacao()
 			expect(() => p.liberarFormulario(chave(p.id.value), id())).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
+			expect(p.aceitaSimulacao).toBe(true)
+			p.registrarSimulacao()
 			p.registrarAceite(id())
 			expect(p.etapa).toBe(E.AGUARDANDO_ASSINATURA)
+		})
+
+		it('depois do aceite, a simulação nova direto é recusada: a volta é só pelo Refazer', () => {
+			const p = aguardandoAssinatura()
+			expect(p.aceitaSimulacao).toBe(false)
+			expect(() => p.registrarSimulacao()).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
+			expect(p.etapa).toBe(E.AGUARDANDO_ASSINATURA)
+			expect(p.marcos.aceite).not.toBeNull()
 		})
 
 		it('não volta depois do envio ao banco', () => {
@@ -167,7 +218,16 @@ describe('Etapa pós-simulação (task 03): os quatro marcos', () => {
 			p.liberarFormulario(chave(p.id.value), id())
 			p.registrarAssinadoRecebido(id())
 			p.registrarEnvio('PROTOCOLO-2', new Date())
-			expect(() => p.registrarSimulacao()).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
+			expect(() => p.refazerSimulacao()).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
+			expect(p.etapa).toBe(E.DOCUMENTACAO_ENVIADA)
+		})
+
+		it('antes do aceite não há o que refazer: a simulação nova entra direto', () => {
+			const p = ProcessoCaixa.criar({ negociacaoId: id(), abertoPor: id() })
+			p.registrarAnaliseDeCredito('APROVADO_30' as never, null, id())
+			expect(() => p.refazerSimulacao()).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
+			p.registrarSimulacao()
+			expect(() => p.refazerSimulacao()).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
 		})
 	})
 
@@ -184,6 +244,18 @@ describe('Etapa pós-simulação (task 03): os quatro marcos', () => {
 			expect(() =>
 				ProcessoCaixa.restore({ ...props, assinadoRecebido: { em: new Date(), por: id() } }),
 			).toThrow('PROCESSO_CORROMPIDO')
+		})
+
+		it('recusa o PDF assinado de outro processo, ou sem o marco', () => {
+			const p = aguardandoAssinatura()
+			p.liberarFormulario(chave(p.id.value), id())
+			p.registrarAssinadoRecebido(id(), chave(p.id.value))
+			const props = p.toProps()
+			const assinado = props.assinadoRecebido!
+			expect(() =>
+				ProcessoCaixa.restore({ ...props, assinadoRecebido: { ...assinado, chave: chave(id()) } }),
+			).toThrow('PROCESSO_CORROMPIDO')
+			expect(() => ProcessoCaixa.restore(props)).not.toThrow()
 		})
 
 		it('o processo sem marcos de antes da task continua legível', () => {

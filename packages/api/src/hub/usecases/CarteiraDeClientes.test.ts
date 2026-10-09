@@ -125,6 +125,30 @@ describe('hub · A03 carteira de clientes', () => {
 		})
 	})
 
+	/**
+	 * Task 41: o entregue saía "Contrato assinado", e a B16 dizia "Imóvel entregue" no card e "Contrato
+	 * assinado" no selo do cabeçalho. A aba continua a de contrato: todo entregue assinou.
+	 */
+	it('o imóvel entregue tem etapa própria, na aba de contrato assinado', async () => {
+		await semearCaminho()
+		const emp = await criarEmpreendimento({ nome: 'Parque das Flores' })
+		const entregue = await criarCliente({ nome: 'Entregue', corretorId: CORRETOR_ID })
+		await criarNegociacao({
+			clienteId: entregue.id,
+			unidadeId: (await criarUnidade(emp.id, { bloco: 'A', numero: '1' })).id,
+			corretorId: CORRETOR_ID,
+			etapa: 'IMOVEL_ENTREGUE',
+		})
+
+		const tela = await ler({ aba: 'CONTRATO_ASSINADO' })
+
+		expect(tela.contagem.CONTRATO_ASSINADO).toBe(2)
+		expect(Object.fromEntries(tela.clientes.map(c => [c.nome, c.etapa]))).toEqual({
+			Contrato: 'CONTRATO_ASSINADO',
+			Entregue: 'IMOVEL_ENTREGUE',
+		})
+	})
+
 	it('as abas repartem a carteira sem sobra nem duplicata, e filtram a lista', async () => {
 		await semearCaminho()
 
@@ -153,6 +177,21 @@ describe('hub · A03 carteira de clientes', () => {
 		})
 		expect(clientes[0]?.cpf).toMatch(/^•••\.\d{3}\.•••-••$/)
 		expect(clientes[0]?.atualizadoEm).toBeInstanceOf(Date)
+	})
+
+	/** Task 92 (reunião de 08/10): o WhatsApp do cliente à vista na A03, para o contato rápido. */
+	it('a linha traz o WhatsApp do cliente, ou nulo', async () => {
+		await criarCliente({ nome: 'Com telefone', corretorId: CORRETOR_ID, telefone: '83999124477' })
+		await criarCliente({ nome: 'Sem telefone', corretorId: CORRETOR_ID })
+
+		const { clientes } = await ler()
+
+		expect(
+			clientes.map(c => [c.nome, c.whatsapp]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+		).toEqual([
+			['Com telefone', '83999124477'],
+			['Sem telefone', null],
+		])
 	})
 
 	it('sem negociação, a unidade vem do interesse; sem nada, é nula', async () => {
@@ -409,5 +448,31 @@ describe('hub · A03 carteira de clientes', () => {
 			const erro = await ler({ corretorId: 'ana' }).catch((e: unknown) => e)
 			expect(erro).toBeInstanceOf(ZodError)
 		})
+	})
+
+	/** Task 93 (reunião de 08/10): sem unidade, o cliente continua na lista, com o empreendimento e a preferência. */
+	it('o cliente sem unidade aparece com o empreendimento e a preferência de andar', async () => {
+		const emp = await criarEmpreendimento({ nome: 'Reserva do Vale' })
+		const comInteresse = await criarCliente({ nome: 'Só interesse', corretorId: CORRETOR_ID })
+		await criarInteresse({
+			clienteId: comInteresse.id,
+			unidadeId: null,
+			empreendimentoId: emp.id,
+			preferenciaAndar: 'TERREO',
+			estado: 'RECEBIDO',
+		})
+		const negociando = await criarCliente({ nome: 'Negociando', corretorId: CORRETOR_ID })
+		await criarNegociacao({
+			clienteId: negociando.id,
+			unidadeId: null,
+			empreendimentoId: emp.id,
+			preferenciaAndar: 'INTERMEDIARIO',
+			corretorId: CORRETOR_ID,
+		})
+
+		const { clientes } = await ler()
+
+		expect(clientes.find(c => c.nome === 'Só interesse')?.unidade).toBe('Reserva do Vale · Térreo')
+		expect(clientes.find(c => c.nome === 'Negociando')?.unidade).toBe('Reserva do Vale · Andar intermediário')
 	})
 })

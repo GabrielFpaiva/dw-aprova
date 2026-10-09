@@ -86,7 +86,7 @@ describe('mensagemDeAbrirNegociacao (B10)', () => {
 			'Este cliente já tem uma negociação aberta. Continue por ela, na página do cliente.',
 		)
 		expect(mensagemDeAbrirNegociacao(new ErroDaApi(409, 'VISITA_AGENDADA_EM_ABERTO'))).toBe(
-			'Há uma visita agendada para essa unidade. Conclua ou cancele a visita em Interesses antes de abrir.',
+			'Há uma visita agendada para esse imóvel. Conclua ou cancele a visita em Interesses antes de abrir.',
 		)
 		expect(mensagemDeAbrirNegociacao(new Error('rede'))).toBe(
 			'Não foi possível abrir a negociação agora. Tente de novo.',
@@ -101,5 +101,17 @@ describe('leiturasDepoisDoInteresse', () => {
 			`/hub/admin/clientes/${ID}`,
 			`/hub/admin/clientes/${ID}/interesses`,
 		])
+	})
+})
+
+/** Task 93 (reunião de 08/10): sem unidade, o que recusa abrir é o empreendimento. */
+describe('mensagemDeAbrirNegociacao sem unidade', () => {
+	it('empreendimento fora da venda e prédio sem valor têm texto próprio', () => {
+		expect(mensagemDeAbrirNegociacao(new ErroDaApi(409, 'EMPREENDIMENTO_INDISPONIVEL'))).toBe(
+			'Esse empreendimento saiu da venda. Escolha outro.',
+		)
+		expect(mensagemDeAbrirNegociacao(new ErroDaApi(409, 'EMPREENDIMENTO_SEM_VALOR'))).toBe(
+			'Este empreendimento está sem valor. Peça ao Gerente para informar o valor em Imóveis.',
+		)
 	})
 })

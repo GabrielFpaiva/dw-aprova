@@ -197,6 +197,14 @@ describe('hub · A04 cliente, jornada única', () => {
 		expect(tela.cliente.desdeEm).toEqual(em('12'))
 	})
 
+	/** Task 41: o cabeçalho da B16 dizia "Contrato assinado" com o card dizendo "Imóvel entregue". */
+	it('a etapa comercial do cliente com o imóvel entregue é a entrega, não o contrato', async () => {
+		const ana = await semearAna()
+		await db.update(negociacao).set({ etapa: 'IMOVEL_ENTREGUE' }).where(eq(negociacao.clienteId, ana.id))
+
+		expect((await ler(ana.id)).cliente.etapa).toBe('IMOVEL_ENTREGUE')
+	})
+
 	it('a jornada: o que já aconteceu tem data; o último passo alcançado é o atual; o resto é futuro', async () => {
 		const ana = await semearAna()
 
@@ -379,13 +387,27 @@ describe('hub · A04 cliente, jornada única', () => {
 		expect((await ler(semDeclarar.id)).cliente.estadoCivil).toBeNull()
 	})
 
+	/** Task 84: a resposta do primeiro imóvel vai para os dados do cabeçalho; nulo para quem não respondeu. */
+	it('devolve a resposta do primeiro imóvel, e nulo sem resposta', async () => {
+		const primeiro = await criarCliente({ nome: 'Ana', primeiroImovel: true, corretorId: CORRETOR_ID })
+		const naoEPrimeiro = await criarCliente({ nome: 'Bia', primeiroImovel: false, corretorId: CORRETOR_ID })
+		const semResposta = await criarCliente({ nome: 'Caio', corretorId: CORRETOR_ID })
+		expect((await ler(primeiro.id)).cliente.primeiroImovel).toBe(true)
+		expect((await ler(naoEPrimeiro.id)).cliente.primeiroImovel).toBe(false)
+		expect((await ler(semResposta.id)).cliente.primeiroImovel).toBeNull()
+	})
+
 	/** O WhatsApp do cabeçalho da B16: o número completo só para o corretor da carteira. */
-	it('o corretor da carteira recebe o telefone completo para contato; o Gerente, não', async () => {
+	/**
+	 * Task 92 (reunião de 08/10): o WhatsApp do cliente à vista em toda tela, também na do Gerente. Antes
+	 * (decisão 11) ele só via; agora fala com o cliente direto.
+	 */
+	it('o corretor da carteira e o Gerente recebem o telefone completo para o WhatsApp', async () => {
 		const ana = await criarCliente({ nome: 'Ana', telefone: '83991234821', corretorId: CORRETOR_ID })
 		const doCorretor = await bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id: ana.id }, corretor)
 		expect(doCorretor.cliente.telefoneParaContato).toBe('83991234821')
 		expect(doCorretor.cliente.telefone).not.toBe('83991234821')
 
-		expect((await ler(ana.id)).cliente.telefoneParaContato).toBeNull()
+		expect((await ler(ana.id)).cliente.telefoneParaContato).toBe('83991234821')
 	})
 })

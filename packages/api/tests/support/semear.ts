@@ -34,6 +34,7 @@ export const TABELAS = [
 	'evento_documento',
 	'acesso_documento',
 	'documento',
+	'documento_personalizado',
 	'solicitacao',
 	'negociacao',
 	'interesse',

@@ -11,66 +11,34 @@ const meta: Meta<typeof ImoveisDoCorretor> = {
 }
 export default meta
 
+/**
+ * Task 93 (reunião de 08/10): a B10 lista os empreendimentos, não as unidades. Sai da régua: o wcGVg ainda
+ * desenha a grade de unidades com abas por estado, até o pen mudar.
+ */
+const EMPREENDIMENTOS = [
+	{ id: '1', nome: 'Reserva do Vale', valor: 'R$ 281.000', capa: null },
+	{ id: '2', nome: 'Alto da Serra', valor: 'R$ 334.000', capa: null },
+	{ id: '3', nome: 'Jardim Atlântico', valor: 'Valor a informar', capa: null },
+]
+
 export const Padrao: StoryObj<typeof ImoveisDoCorretor> = {
-	parameters: { fidelity: { pen: 'wcGVg', kind: 'screens' } },
 	args: {
 		iniciais: 'MS',
 		aoIniciarNegociacao: () => {},
-		subtitulo: '123 unidades disponíveis · consulta apenas, o estoque é do Gerente',
-		empreendimento: 'Reserva do Vale',
-		abaAtiva: 'DISPONIVEL',
+		subtitulo: '3 empreendimentos à venda · consulta apenas, o estoque é do Gerente',
 		busca: '',
-		contagem: { DISPONIVEL: 40, EM_NEGOCIACAO: 18, RESERVADA: 7, VENDIDA: 30 },
-		unidades: [
-			{
-				id: '1',
-				unidade: 'T2 · 411',
-				detalhe: '4º andar · 3 quartos · 76 m²',
-				valor: 'R$ 334.000',
-				estado: 'DISPONIVEL',
-				acao: 'Registrar interesse',
-			},
-			{
-				id: '2',
-				unidade: 'T1 · 205',
-				detalhe: '2º andar · 2 quartos · 58 m²',
-				valor: 'R$ 268.000',
-				estado: 'DISPONIVEL',
-				acao: 'Registrar interesse',
-			},
-			{
-				id: '3',
-				unidade: 'T3 · 1104',
-				detalhe: '11º andar · 4 quartos · 104 m²',
-				valor: 'R$ 419.000',
-				estado: 'DISPONIVEL',
-				acao: 'Registrar interesse',
-			},
-			{
-				id: '4',
-				unidade: 'T2 · 704',
-				detalhe: '7º andar · 3 quartos · 78 m²',
-				valor: 'R$ 342.000',
-				estado: 'EM_NEGOCIACAO',
-				acao: 'Ver detalhes',
-			},
-			{
-				id: '5',
-				unidade: 'T1 · 806',
-				detalhe: '8º andar · 2 quartos · 61 m²',
-				valor: 'R$ 281.000',
-				estado: 'RESERVADA',
-				acao: 'Ver detalhes',
-			},
-			{
-				id: '6',
-				unidade: 'T3 · 1201',
-				detalhe: '12º andar · 4 quartos · 104 m²',
-				valor: 'R$ 415.000',
-				estado: 'BLOQUEADA',
-				acao: 'Ver detalhes',
-			},
-		],
+		acao: null,
+		empreendimentos: EMPREENDIMENTOS,
+	},
+}
+
+/** Com um cliente escolhido (`?cliente=`): cada cartão pede a preferência de andar antes da ação. */
+export const EscolhendoParaOCliente: StoryObj<typeof ImoveisDoCorretor> = {
+	args: {
+		...Padrao.args,
+		subtitulo: 'Escolha o empreendimento e a preferência de andar para registrar o interesse do cliente',
+		acao: 'Registrar interesse',
+		preferencias: { '1': 'TERREO' },
 	},
 }
 

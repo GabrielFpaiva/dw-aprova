@@ -7,6 +7,7 @@ import {
 	cliente as clienteTable,
 	consultaSerasa,
 	dispositivo,
+	documentoPersonalizado,
 	eventoDocumento,
 	eventoPedidoTitular,
 	followUp,
@@ -147,7 +148,12 @@ async function titularCompleto(marca: string) {
 	// A renda é do cliente desde a spec 2026-09-28; a cópia a mostra junto da jornada.
 	await db
 		.update(clienteTable)
-		.set({ rendaTipo: 'FORMAL_E_INFORMAL', rendaValorCentavos: 480000, estadoCivil: 'UNIAO_ESTAVEL' })
+		.set({
+			rendaTipo: 'FORMAL_E_INFORMAL',
+			rendaValorCentavos: 480000,
+			estadoCivil: 'UNIAO_ESTAVEL',
+			primeiroImovel: false,
+		})
 		.where(eq(clienteTable.id, cliente.id))
 	await db.insert(acessoDocumento).values({
 		id: randomUUID(),
@@ -257,6 +263,8 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 		expect(dados?.cadastro).toMatchObject({ renda: 'FORMAL_E_INFORMAL', rendaValorCentavos: 480000 })
 		// O estado civil declarado (task 57) também é dado pessoal do cadastro.
 		expect(dados?.cadastro.estadoCivil).toBe('UNIAO_ESTAVEL')
+		// A resposta do primeiro imóvel (task 84) também: "não" é resposta, e não some.
+		expect(dados?.cadastro.primeiroImovel).toBe(false)
 		expect(dados?.consultasDeCredito).toEqual([
 			{ em: new Date('2026-09-05T12:00:00Z'), resultado: 'LIBERADO', quem: 'Corretor de Teste' },
 		])
@@ -319,6 +327,50 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 		for (const vazado of ['287654', '14382', 'Outro Corretor', OUTRO_CORRETOR, '2026-09-10']) {
 			expect(texto).not.toContain(vazado)
 		}
+	})
+
+	/**
+	 * Task 89 (review da #222): o documento personalizado é dado do titular pelo nome que alguém deu a ele.
+	 * Sem isto, a cópia dizia só "Documento personalizado", e o titular não sabia qual arquivo era.
+	 */
+	it('o documento personalizado vem com o nome da vaga, também em quem o acessou', async () => {
+		const cliente = await criarCliente({ nome: 'Titular com pedido', corretorId: CORRETOR_ID })
+		const unidade = await criarUnidade((await criarEmpreendimento({ nome: 'Residencial Pedido' })).id)
+		const negociacao = await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: unidade.id,
+			corretorId: CORRETOR_ID,
+		})
+		const vagaId = randomUUID()
+		await db.insert(documentoPersonalizado).values({
+			id: vagaId,
+			clienteId: cliente.id,
+			negociacaoId: negociacao.id,
+			nome: 'Declaração do empregador',
+			descricao: 'com o salário de setembro',
+			criadoPor: CORRESPONDENTE_ID,
+		})
+		const arquivo = await criarDocumento({
+			clienteId: cliente.id,
+			negociacaoId: negociacao.id,
+			tipo: 'PERSONALIZADO',
+			situacao: 'APROVADO',
+			personalizadoId: vagaId,
+			nomePersonalizado: 'Declaração do empregador',
+			descricaoPersonalizada: 'com o salário de setembro',
+		})
+		await db.insert(eventoDocumento).values({
+			id: randomUUID(),
+			documentoId: arquivo.id,
+			usuarioId: CORRESPONDENTE_ID,
+			acao: 'DOWNLOAD',
+			finalidade: 'ENVIAR_CAIXA',
+		})
+
+		const dados = await leituras.dadosDoTitular(doCliente(cliente.id))
+
+		expect(dados?.documentos[0]).toMatchObject({ tipo: 'PERSONALIZADO', nome: 'Declaração do empregador' })
+		expect(dados?.acessosAosDocumentos[0]?.documento).toBe('Declaração do empregador')
 	})
 
 	it('seção vazia é lista vazia, e cliente que não existe é null', async () => {
@@ -434,7 +486,7 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 		expect(dados?.followUps.map(f => [f.estado, f.retomado])).toEqual([['ATIVO', true]])
 	})
 
-	it('o processo traz a análise de crédito, com a condição', async () => {
+	it('o processo traz a análise de crédito, com a condição e a descrição (task 96)', async () => {
 		const cliente = await criarCliente({ nome: 'Titular do crédito', corretorId: CORRETOR_ID })
 		const unidade = await criarUnidade((await criarEmpreendimento({ nome: 'Residencial Crédito' })).id)
 		const negociacao = await criarNegociacao({
@@ -453,13 +505,22 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 			creditoCondicao: 'Entrada mínima de R$ 20 mil',
 			creditoEm: em,
 			creditoPor: CORRESPONDENTE_ID,
+			creditoDescricao: 'Consulta no sistema do banco',
 		})
 		await criarProcesso({ negociacaoId: negociacao.id, abertoPor: CORRESPONDENTE_ID })
 
 		const dados = await leituras.dadosDoTitular(doCliente(cliente.id))
 
 		expect(dados?.financiamento.map(p => [p.etapa, p.credito])).toEqual([
-			['CREDITO_NAO_APROVADO', { resultado: 'CONDICIONADO', condicao: 'Entrada mínima de R$ 20 mil', em }],
+			[
+				'CREDITO_NAO_APROVADO',
+				{
+					resultado: 'CONDICIONADO',
+					condicao: 'Entrada mínima de R$ 20 mil',
+					em,
+					descricao: 'Consulta no sistema do banco',
+				},
+			],
 			['DOCUMENTOS_RECEBIDOS', null],
 		])
 	})

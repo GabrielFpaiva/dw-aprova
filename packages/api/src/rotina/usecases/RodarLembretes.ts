@@ -2,6 +2,7 @@
 import { Relogio } from '@hub/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { Candidatos } from '@rotina/repositories'
+import { erroParaOLog } from '@shared/log/erroParaOLog'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -98,7 +99,7 @@ export class RodarLembretes extends Handler<
 				contagem.enviados += 1
 			} catch (erro) {
 				contagem.falhas += 1
-				console.error('lembretes: falha ao entregar', { lembreteId: l.lembreteId, erro })
+				console.error('lembretes: falha ao entregar', { lembreteId: l.lembreteId, erro: erroParaOLog(erro) })
 			}
 		}
 

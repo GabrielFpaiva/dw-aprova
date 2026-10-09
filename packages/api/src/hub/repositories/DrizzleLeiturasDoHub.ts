@@ -1,6 +1,7 @@
 import type { EstadoCivil } from '@cliente/enums'
 import type { EtapaFinanceiro } from '@financeiro/enums'
 import { mascararCpf, mascararTelefone, mesCivil } from '@hub/objects'
+import { alvoDescrito, preferenciaDescrita } from '@shared/db/alvoNoSql'
 import { db } from '@shared/db/drizzle'
 import { cliente } from '@shared/db/drizzle/schema'
 import { eq, type SQL, sql } from 'drizzle-orm'
@@ -80,7 +81,7 @@ const SEMANA_MS = 7 * DIA_MS
 
 /**
  * Uma linha por cliente, com a etapa comercial já reduzida. A redução, do mais avançado para
- * o menos: contrato assinado (ou entregue) > pendência na Caixa > financiamento (processo
+ * o menos: imóvel entregue > contrato assinado > pendência na Caixa > financiamento (processo
  * aberto ou etapa de financiamento) > negociação viva > o estado do interesse vivo mais recente
  * > sem negociação. Unidade e correspondente vêm da negociação que decide a etapa; sem ela, do
  * interesse. É compartilhada pela carteira (A03) e pelo detalhe do cliente (A04).
@@ -89,7 +90,7 @@ const CARTEIRA = sql`
 	with ${CTE_DO_PROCESSO_QUE_CONTA},
 	neg as (
 		select distinct on (n.cliente_id)
-			n.cliente_id, n.etapa, n.unidade_id, n.correspondente_id, n.updated_at,
+			n.cliente_id, n.etapa, n.unidade_id, n.empreendimento_id, n.preferencia_andar, n.correspondente_id, n.updated_at,
 			p.id as processo_id, p.etapa as processo_etapa,
 			-- task 72: a etiqueta do crédito, pelo processo que conta (o recusado conta até um novo)
 			${CREDITO_DO_PROCESSO} as credito_do_processo
@@ -101,7 +102,8 @@ const CARTEIRA = sql`
 		order by n.cliente_id, n.created_at desc, p.criado_em desc
 	),
 	int as (
-		select distinct on (i.cliente_id) i.cliente_id, i.estado, i.unidade_id, i.updated_at
+		select distinct on (i.cliente_id)
+			i.cliente_id, i.estado, i.unidade_id, i.empreendimento_id, i.preferencia_andar, i.updated_at
 		from interesse i
 		where i.estado not in ('CONVERTIDO', 'NAO_SELECIONADO')
 		order by i.cliente_id, i.updated_at desc
@@ -114,13 +116,18 @@ const CARTEIRA = sql`
 			c.created_at,
 			c.telefone,
 			c.corretor_id,
-			coalesce(neg.unidade_id, int.unidade_id) as unidade_id,
+			-- o alvo da negociação, ou o do interesse sem ela: a unidade (o de antes) ou o empreendimento com a
+			-- preferência de andar (task 93)
+			case when neg.cliente_id is null then int.unidade_id else neg.unidade_id end as unidade_id,
+			case when neg.cliente_id is null then int.empreendimento_id else neg.empreendimento_id end as empreendimento_id,
+			case when neg.cliente_id is null then int.preferencia_andar else neg.preferencia_andar end as preferencia_andar,
 			neg.correspondente_id,
 			neg.processo_id,
 			neg.credito_do_processo,
 			greatest(c.updated_at, neg.updated_at, int.updated_at) as atualizado_em,
 			case
-				when neg.etapa in ('CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE') then 'CONTRATO_ASSINADO'
+				when neg.etapa = 'IMOVEL_ENTREGUE' then 'IMOVEL_ENTREGUE'
+				when neg.etapa = 'CONTRATO_ASSINADO' then 'CONTRATO_ASSINADO'
 				when neg.processo_etapa = 'INCONFORME' then 'INCONFORME'
 				when neg.processo_etapa = 'CONFORME' then 'CONFORME'
 				when neg.processo_etapa is not null or neg.etapa = 'FINANCIAMENTO_EM_ANDAMENTO' then 'FINANCIAMENTO'
@@ -139,13 +146,13 @@ const CARTEIRA = sql`
 const LINHA_DA_CARTEIRA = sql`
 	select
 		carteira.id, carteira.nome, carteira.cpf, carteira.etapa, carteira.atualizado_em, carteira.processo_id,
-		${CREDITO_DA_LINHA} as credito,
-		case when u.id is null then null else e.nome || ' · ' || u.bloco || ' · ' || u.numero end as unidade,
+		carteira.telefone as whatsapp, ${CREDITO_DA_LINHA} as credito,
+		case when e.id is null then null else ${alvoDescrito('e', 'u', 'carteira')} end as unidade,
 		corretor.nome as corretor,
 		correspondente.nome as correspondente
 	from carteira
 	left join unidade u on u.id = carteira.unidade_id
-	left join empreendimento e on e.id = u.empreendimento_id
+	left join empreendimento e on e.id = carteira.empreendimento_id
 	left join usuario corretor on corretor.id = carteira.corretor_id
 	left join usuario correspondente on correspondente.id = carteira.correspondente_id
 `
@@ -161,6 +168,7 @@ type LinhaCarteira = {
 	correspondente: string | null
 	processo_id: string | null
 	credito: CreditoNaCarteira | null
+	whatsapp: string | null
 }
 
 const paraCliente = (l: LinhaCarteira): ClienteNaCarteiraLido => ({
@@ -174,6 +182,7 @@ const paraCliente = (l: LinhaCarteira): ClienteNaCarteiraLido => ({
 	atualizadoEm: new Date(l.atualizado_em),
 	etapa: l.etapa,
 	credito: l.credito,
+	whatsapp: l.whatsapp,
 })
 
 /**
@@ -222,9 +231,10 @@ const LINHA_DA_NEGOCIACAO = sql`
 	select
 		neg.id, neg.cliente_id, neg.created_at, neg.updated_at, neg.corretor_id,
 		coalesce(c.nome, 'Cliente sem nome') as cliente,
-		e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
-		-- depois do contrato, o valor da negociação é o VGV congelado (task 70), não o preço de hoje
-		coalesce(neg.vgv, u.valor)::text as valor,
+		${alvoDescrito('e', 'u', 'neg')} as unidade,
+		-- depois do contrato, o valor da negociação é o VGV congelado (task 70), não o preço de hoje; sem
+		-- unidade (task 93), o valor do empreendimento
+		coalesce(neg.vgv, u.valor, e.valor)::text as valor,
 		corretor.nome as corretor,
 		case
 			when neg.pedido = 'TROCA_DE_UNIDADE' then 'TROCA_SOLICITADA'
@@ -244,8 +254,8 @@ const LINHA_DA_NEGOCIACAO = sql`
 		end as situacao
 	from neg
 	join cliente c on c.id = neg.cliente_id
-	join unidade u on u.id = neg.unidade_id
-	join empreendimento e on e.id = u.empreendimento_id
+	left join unidade u on u.id = neg.unidade_id
+	join empreendimento e on e.id = neg.empreendimento_id
 	join usuario corretor on corretor.id = neg.corretor_id
 `
 
@@ -385,13 +395,17 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				created_at: Date
 				etapa: string
 				unidade_id: string | null
+				empreendimento_id: string | null
+				preferencia_andar: string | null
 				corretor_id: string | null
 				credito_pendente: boolean
 				estado_civil: string | null
+				primeiro_imovel: boolean | null
 			}>(sql`
 				${CARTEIRA}
-				select id, nome, cpf, telefone, created_at, etapa, unidade_id, corretor_id,
+				select id, nome, cpf, telefone, created_at, etapa, unidade_id, empreendimento_id, preferencia_andar, corretor_id,
 					(select c.estado_civil::text from cliente c where c.id = carteira.id) as estado_civil,
+					(select c.primeiro_imovel from cliente c where c.id = carteira.id) as primeiro_imovel,
 					(
 						-- a jornada bloqueada pelo bureau antes da task 58; a CPF_INFORMADO não trava mais, e o
 						-- lead vivo também não, desde a task 60 (exigirCreditoLiberado)
@@ -460,8 +474,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				entrega_em: Date | null
 			}>(sql`
 				with primeiro_interesse as (
-					select i.created_at, e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade
-					from interesse i join unidade u on u.id = i.unidade_id join empreendimento e on e.id = u.empreendimento_id
+					select i.created_at, ${alvoDescrito('e', 'u', 'i')} as unidade
+					from interesse i left join unidade u on u.id = i.unidade_id join empreendimento e on e.id = i.empreendimento_id
 					where i.cliente_id = ${id} order by i.created_at limit 1
 				),
 				contato as (
@@ -474,7 +488,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					from visita where cliente_id = ${id} order by created_at limit 1
 				),
 				escolha as (
-					select ev.em, u.bloco || ' · ' || u.numero as unidade
+					-- a unidade (o evento de antes) ou a preferência de andar (task 93)
+					select ev.em, coalesce(u.bloco || ' · ' || u.numero, ${sql.raw(preferenciaDescrita("(ev.dados ->> 'preferenciaAndar')"))}) as unidade
 					from evento_auditoria ev left join unidade u on u.id::text = ev.dados ->> 'unidadeId'
 					where ev.cliente_id = ${id} and ev.acao in ('avancar_interesse', 'abrir_negociacao_direta') and ev.dados ->> 'estado' = 'UNIDADE_ESCOLHIDA'
 					order by ev.em limit 1
@@ -603,8 +618,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		const [uni] = base.unidade_id
 			? (
 					await db.execute<NonNullable<DetalheDoClienteLido['unidade']>>(sql`
-						select e.id as "empreendimentoId", e.nome as empreendimento, u.bloco, u.numero, u.andar, u.quartos,
-							u.metragem::text as metragem,
+						select e.id as "empreendimentoId", e.nome as empreendimento, null as "preferenciaAndar",
+							u.bloco, u.numero, u.andar, u.quartos, u.metragem::text as metragem,
 							coalesce(
 								(select n.vgv from negociacao n where n.id = ${neg?.id ?? null} and n.unidade_id = u.id),
 								u.valor
@@ -613,7 +628,22 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 						from unidade u join empreendimento e on e.id = u.empreendimento_id where u.id = ${base.unidade_id}
 					`)
 				).rows
-			: []
+			: base.empreendimento_id
+				? /**
+					 * Sem unidade (task 93): o empreendimento, a preferência de andar e o valor do prédio (o VGV
+					 * depois do contrato). Os campos da unidade ficam nulos.
+					 */
+					(
+						await db.execute<NonNullable<DetalheDoClienteLido['unidade']>>(sql`
+							select e.id as "empreendimentoId", e.nome as empreendimento,
+								${base.preferencia_andar}::text as "preferenciaAndar",
+								null as bloco, null as numero, null::int as andar, null::int as quartos, null as metragem,
+								coalesce((select n.vgv from negociacao n where n.id = ${neg?.id ?? null}), e.valor)::text as valor,
+								null as estado
+							from empreendimento e where e.id = ${base.empreendimento_id}
+						`)
+					).rows
+				: []
 
 		return {
 			cliente: {
@@ -623,6 +653,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				telefone: mascararTelefone(base.telefone),
 				telefoneCompleto: base.telefone,
 				estadoCivil: base.estado_civil as EstadoCivil | null,
+				primeiroImovel: base.primeiro_imovel,
 				desdeEm: new Date(base.created_at),
 				etapa: base.etapa as DetalheDoClienteLido['cliente']['etapa'],
 				creditoPendente: base.credito_pendente,
@@ -684,17 +715,11 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 
 		const cliente = await this.detalheDoCliente(linha.cliente_id)
 		const [uni] = (
-			await db.execute<{
-				empreendimentoId: string
-				empreendimento: string
-				bloco: string
-				numero: string
-				andar: number
-				quartos: number
-				metragem: string
-			}>(sql`
-				select e.id as "empreendimentoId", e.nome as empreendimento, u.bloco, u.numero, u.andar, u.quartos, u.metragem::text as metragem
-				from negociacao n join unidade u on u.id = n.unidade_id join empreendimento e on e.id = u.empreendimento_id
+			await db.execute<Omit<DetalheDaNegociacaoLido['unidade'], 'desdeEm'>>(sql`
+				-- sem unidade (task 93), os campos dela ficam nulos e vale a preferência de andar
+				select e.id as "empreendimentoId", e.nome as empreendimento, n.preferencia_andar::text as "preferenciaAndar",
+					u.bloco, u.numero, u.andar, u.quartos, u.metragem::text as metragem
+				from negociacao n left join unidade u on u.id = n.unidade_id join empreendimento e on e.id = n.empreendimento_id
 				where n.id = ${id}
 			`)
 		).rows
@@ -762,9 +787,10 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			protocolo: string | null
 			parado_desde: string | Date
 			etapa: string
+			cliente_whatsapp: string | null
 		}>(sql`
-			select p.id, coalesce(c.nome, 'Cliente sem nome') as cliente,
-				e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
+			select p.id, coalesce(c.nome, 'Cliente sem nome') as cliente, c.telefone as cliente_whatsapp,
+				${alvoDescrito('e', 'u', 'n')} as unidade,
 				cor.nome as correspondente, p.protocolo, p.atualizado_em as parado_desde,
 				case when exists (
 					select 1 from solicitacao s
@@ -773,8 +799,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			from processo_caixa p
 			join negociacao n on n.id = p.negociacao_id
 			join cliente c on c.id = n.cliente_id
-			join unidade u on u.id = n.unidade_id
-			join empreendimento e on e.id = u.empreendimento_id
+			left join unidade u on u.id = n.unidade_id
+			join empreendimento e on e.id = n.empreendimento_id
 			left join usuario cor on cor.id = n.correspondente_id
 			where p.encerrado_em is null ${filtro}
 			${correspondenteId ? sql`and n.correspondente_id = ${correspondenteId}` : sql``}
@@ -806,6 +832,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				protocolo: l.protocolo,
 				paradoDesdeEm: data(l.parado_desde) as Date,
 				etapa: l.etapa,
+				clienteWhatsapp: l.cliente_whatsapp,
 			})),
 		}
 	}
@@ -820,7 +847,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		const visivel = soPublicados ? sql`e.publicado` : sql`true`
 		const empreendimentos = (
 			await db.execute<EstoqueLido['empreendimentos'][number]>(sql`
-				select e.id, e.nome, e.publicado, e.galeria,
+				select e.id, e.nome, e.publicado, e.galeria, e.valor::text as valor,
 					count(u.id)::int as unidades,
 					count(u.id) filter (where u.estado = 'DISPONIVEL')::int as disponiveis,
 					count(u.id) filter (where u.estado = 'EM_NEGOCIACAO')::int as "emNegociacao",
@@ -931,8 +958,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			),
 			pessoas as (
 				-- Task 59: a linha do Gerente ainda DONO (antes da 0048) conta e aparece como Gerente.
-				select u.id, u.nome, u.email,
-					(case when u.papel = 'DONO' then 'GERENTE' else u.papel::text end) as papel, u.ativo, carga.carga, u.whatsapp,
+				select u.id, u.nome, u.email, u.whatsapp,
+					(case when u.papel = 'DONO' then 'GERENTE' else u.papel::text end) as papel, u.ativo, carga.carga,
 					(select max(em) from evento_auditoria e where e.autor_id = u.id) as ultima_atividade
 				from usuario u join carga on carga.id = u.id
 			)
@@ -976,8 +1003,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				papel: string
 				ativo: boolean
 				carga: number | null
-				whatsapp: string | null
 				ultima_atividade: string | Date | null
+				whatsapp: string | null
 			}>(sql`
 				${PESSOAS}
 				select * from pessoas ${aba ? sql`where ${filtro[aba]}` : sql``} order by nome
@@ -1008,8 +1035,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					email: l.email,
 					papel: l.papel,
 					carga: l.carga ?? null,
-					whatsapp: l.whatsapp ?? null,
 					ultimaAtividadeEm: data(l.ultima_atividade),
+					whatsapp: l.whatsapp,
 					situacao: (!l.ativo
 						? 'DESATIVADO'
 						: sobrecarregado
@@ -1028,8 +1055,9 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				email: c.email,
 				papel: c.papel,
 				carga: null,
-				whatsapp: null,
 				ultimaAtividadeEm: null,
+				// o convite de hoje não guarda o número: a pessoa o informa no aceite (task 92)
+				whatsapp: null,
 				situacao: 'CONVITE_PENDENTE' as const,
 				acoes: ['REENVIAR_CONVITE' as const],
 			})),
@@ -1150,6 +1178,12 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 							(e.entidade = 'unidade' and bu.id = e.entidade_id)
 							or (e.entidade = 'negociacao' and bu.id = (select bn.unidade_id from negociacao bn where bn.id = e.entidade_id))
 						)
+				)
+				-- a negociação sem unidade (task 93) se acha pelo empreendimento
+				or exists (
+					select 1 from negociacao bn join empreendimento be on be.id = bn.empreendimento_id
+					where e.entidade = 'negociacao' and bn.id = e.entidade_id and bn.unidade_id is null
+						and be.nome ilike ${doCorretor.trecho(texto)}
 				)
 			)`
 			: sql``

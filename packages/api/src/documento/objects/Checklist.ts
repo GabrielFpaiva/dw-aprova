@@ -1,6 +1,6 @@
 import type { TipoRenda } from '@cliente/enums'
 import type { Documento } from '@documento/entities'
-import type { TipoDocumento } from '@documento/enums'
+import { SituacaoDocumento, TipoDocumento } from '@documento/enums'
 import { type Exigencia, ehOpcional, exigencias, type Leva } from './Exigencias'
 
 /**
@@ -133,16 +133,18 @@ export function checklistDoCliente<D extends DocumentoDoChecklist>(dados: {
 	abertas: ReadonlySet<string>
 	veTudo: boolean
 }): ChecklistDoCliente<D> {
+	/** O personalizado (task 89) tem a sua vaga, fora das levas e dos "outros": ver `arquivoDaVaga`. */
+	const documentos = dados.documentos.filter(d => d.tipo !== TipoDocumento.PERSONALIZADO)
 	const levas = LEVAS.map(leva => {
 		const exigidas = exigencias(leva, dados.renda)
 		return {
 			leva,
 			exigidas,
-			vagas: montarChecklist(exigidas, dados.documentos, dados.negociacaoAtivaId, dados.abertas),
+			vagas: montarChecklist(exigidas, documentos, dados.negociacaoAtivaId, dados.abertas),
 		}
 	})
 	const vagas = levas.flatMap(l => l.vagas)
-	const outros = foraDasVagas(vagas, dados.documentos, dados.abertas)
+	const outros = foraDasVagas(vagas, documentos, dados.abertas)
 	return {
 		levas,
 		outros: dados.veTudo
@@ -158,4 +160,31 @@ export function checklistDoCliente<D extends DocumentoDoChecklist>(dados: {
 /** Quantos documentos a B09 mostra: as vagas ocupadas e os de fora delas. A vaga vazia não conta. */
 export function documentosNaLista(checklist: ChecklistDoCliente<DocumentoDoChecklist>): number {
 	return checklist.levas.flatMap(l => l.vagas).filter(v => v.documento).length + checklist.outros.length
+}
+
+/** O que a vaga personalizada lê de um documento (task 89): a entidade e as linhas do banco servem. */
+export interface ArquivoDeVaga {
+	personalizadoId: string | null
+	situacao: SituacaoDocumento
+	estaVivo: boolean
+}
+
+/**
+ * O arquivo que a vaga personalizada mostra (task 89): o vivo; sem vivo, a devolução mais recente, que
+ * diz ao corretor o que corrigir; senão nenhum, e a vaga é um pedido pendente. O envio abandonado não
+ * conta. Os documentos chegam do mais recente para o mais antigo, como em `montarChecklist`.
+ */
+export function arquivoDaVaga<D extends ArquivoDeVaga>(vagaId: string, documentos: readonly D[]): D | null {
+	const daVaga = documentos.filter(d => d.personalizadoId === vagaId)
+	return daVaga.find(d => d.estaVivo) ?? daVaga.find(d => d.situacao === SituacaoDocumento.DEVOLVIDO) ?? null
+}
+
+/**
+ * Quantas vagas personalizadas a lista mostra com arquivo: é o que somam à contagem da aba Documentos,
+ * como as vagas das levas (`documentosNaLista`). O pedido pendente, sem arquivo, não conta, como a vaga
+ * vazia das levas.
+ */
+export function personalizadosComArquivo(documentos: readonly ArquivoDeVaga[]): number {
+	const vagas = new Set(documentos.flatMap(d => (d.personalizadoId ? [d.personalizadoId] : [])))
+	return [...vagas].filter(vaga => arquivoDaVaga(vaga, documentos) !== null).length
 }

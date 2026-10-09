@@ -1,229 +1,288 @@
-import { devices, expect, type Locator, type Page, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { PNG } from 'pngjs'
 import { CAPA_DA_ROTA } from '../lib/capas'
-import { conversaSobreImovel, FRASES, IMOVEIS } from '../lib/conteudo'
+import { conversaSobreImovel, IMOVEIS } from '../lib/conteudo'
 
 /**
- * A9 · Landing (supertask de 29/09): o carrossel de empreendimentos embaixo da dobra e a troca
- * de página pela barra.
+ * A home longa no ritmo do FIND (spec 2026-10-06) e a troca de página pela barra.
  *
- * O carrossel anda pelo `scrollLeft` da faixa, então "andou" e "parou" se leem nele.
+ * Playwright 1.56: o movimento reduzido vai em `contextOptions` (o `reducedMotion` direto no
+ * `test.use` é ignorado).
  */
 
-const janela = (page: Page) => page.getByRole('region', { name: /Empreendimentos à venda/ })
-
-const rolagem = (faixa: Locator) => faixa.evaluate(el => el.scrollLeft)
-
-async function andouEm(faixa: Locator, ms: number) {
-	const antes = await rolagem(faixa)
-	await faixa.page().waitForTimeout(ms)
-	return (await rolagem(faixa)) - antes
-}
-
-test.describe('carrossel de empreendimentos', () => {
+test.describe('home', () => {
 	test('cada card abre o WhatsApp já falando daquele imóvel', async ({ page }) => {
 		await page.goto('/')
+		const grade = page.getByRole('region', { name: /Empreendimentos/ })
 		for (const imovel of IMOVEIS) {
-			const card = janela(page).getByRole('link', { name: new RegExp(imovel.nome) })
+			const card = grade.getByRole('link', { name: new RegExp(imovel.nome) })
 			await expect(card).toHaveCount(1)
 			await expect(card).toHaveAttribute('href', conversaSobreImovel(imovel))
 		}
 	})
 
-	test('a home não tem mais o botão flutuante do WhatsApp', async ({ page }) => {
+	test('a home não tem botão flutuante do WhatsApp', async ({ page }) => {
 		await page.goto('/')
 		await expect(page.locator('.zap')).toHaveCount(0)
 	})
 
-	test('desfila sozinho, da direita para a esquerda', async ({ page }) => {
-		await page.goto('/')
-		const faixa = janela(page)
-		await expect(faixa).toBeVisible()
-		expect(await andouEm(faixa, 1200)).toBeGreaterThan(10)
-	})
-
-	test('o leitor de tela ouve cada empreendimento uma vez: as cópias do laço ficam de fora', async ({
-		page,
-	}) => {
-		await page.goto('/')
-		await expect(janela(page).getByRole('listitem')).toHaveCount(IMOVEIS.length)
-		// e as cópias existem de verdade na tela, só escondidas da árvore de acessibilidade
-		expect(await janela(page).locator('li').count()).toBeGreaterThanOrEqual(IMOVEIS.length * 2)
-	})
-
-	test('para com o mouse em cima e volta a andar quando ele sai', async ({ page }) => {
-		await page.goto('/')
-		const faixa = janela(page)
-		await faixa.hover()
-		await page.waitForTimeout(100)
-		expect(Math.abs(await andouEm(faixa, 900))).toBeLessThanOrEqual(1)
-
-		await page.mouse.move(5, 5)
-		expect(await andouEm(faixa, 900)).toBeGreaterThan(10)
-	})
-
-	test('para com o foco de teclado', async ({ page }) => {
-		await page.goto('/')
-		const faixa = janela(page)
-		await faixa.focus()
-		await page.waitForTimeout(100)
-		expect(Math.abs(await andouEm(faixa, 900))).toBeLessThanOrEqual(1)
-	})
-
-	// o card é link: o Tab entra nele, e um card com foco não pode sair andando da tela
-	test('para com o foco de teclado num card', async ({ page }) => {
-		await page.goto('/')
-		const faixa = janela(page)
-		await faixa.focus()
-		await page.keyboard.press('Tab')
-		await expect(faixa.getByRole('link').first()).toBeFocused()
-		await page.waitForTimeout(100)
-		expect(Math.abs(await andouEm(faixa, 900))).toBeLessThanOrEqual(1)
-	})
-
-	// Numa tela de 120 Hz o passo de um quadro (32 px/s ÷ 120) fica abaixo de meio pixel: na emenda
-	// o laço escrevia ~0,3, o navegador arredondava para 0, a rolagem saltava para o fim do período,
-	// e o laço lia esse salto como "alguém rolou" e recomeçava do fim — para sempre. O relógio dos
-	// quadros é simulado a 120 e 144 Hz; o Chromium sem cabeça pinta a 60.
-	for (const hz of [120, 144]) {
-		test(`passa da emenda do laço numa tela de ${hz} Hz`, async ({ page }) => {
-			await page.addInitScript(hz => {
-				const original = window.requestAnimationFrame.bind(window)
-				let t = 0
-				window.requestAnimationFrame = cb =>
-					original(() => {
-						t += 1000 / hz
-						cb(t)
-					})
-			}, hz)
+	for (const [nome, destino] of [
+		['Ver como funciona', '/como-funciona'],
+		['Conheça os corretores', '/colaboradores'],
+		['Ver todas as dúvidas', '/duvidas'],
+	] as const) {
+		test(`"${nome}" leva a ${destino}`, async ({ page }) => {
 			await page.goto('/')
-			const faixa = janela(page)
-			await expect(faixa).toBeVisible()
-			await expect
-				.poll(() => faixa.evaluate(el => el.querySelectorAll('[data-grupo]').length))
-				.toBeGreaterThan(1)
-			const periodo = await faixa.evaluate(el => {
-				const grupos = el.querySelectorAll<HTMLElement>('[data-grupo]')
-				return grupos[1].offsetLeft - grupos[0].offsetLeft
-			})
-			// alguém deixou a faixa a 4 px da emenda; ela espera 2,5 s do relógio simulado, que anda
-			// mais devagar que o de verdade, e volta a andar
-			await faixa.evaluate((el, p) => {
-				el.scrollLeft = p - 4
-			}, periodo)
-			await expect.poll(() => rolagem(faixa), { timeout: 12_000 }).toBeLessThan(periodo / 2)
-			expect(await andouEm(faixa, 1000)).toBeGreaterThan(5)
+			await page.getByRole('link', { name: new RegExp(nome) }).click()
+			await expect(page).toHaveURL(destino)
 		})
 	}
 
-	test.describe('no celular', () => {
-		const { defaultBrowserType: _, ...pixel7 } = devices['Pixel 7']
-		test.use(pixel7)
+	test('o título do hero está em dois tons', async ({ page }) => {
+		await page.goto('/')
+		const h1 = page.getByRole('heading', { level: 1 })
+		await expect(h1).toHaveText(/Sua casa\s*começa aqui/)
+		const cores = await h1.locator('span').evaluateAll(els => els.map(e => getComputedStyle(e).color))
+		expect(new Set(cores).size).toBe(2)
+	})
 
-		// o toque dá foco ao que tocou: ao card, que é link, ou à própria faixa, que tem `tabIndex`.
-		// Se o foco pausasse, o primeiro toque parava a faixa até a pessoa tocar fora dela. O Chrome
-		// de celular puxa o toque para o link mais perto, então o toque cai num card de qualquer
-		// jeito; a conversa que ele abre numa aba nova fica bloqueada aqui.
-		test('volta a andar depois de soltar o dedo, mesmo com o foco que o toque deu à faixa', async ({
+	// a barra fica fixa por cima do céu: o título tem que começar abaixo dela
+	for (const viewport of [
+		{ width: 1440, height: 900 },
+		{ width: 390, height: 844 },
+	]) {
+		test(`em ${viewport.width}px o título do hero começa abaixo da barra`, async ({ page }) => {
+			await page.setViewportSize(viewport)
+			await page.goto('/?motion=0')
+			const fimDaBarra = await page.locator('.lp-barra').evaluate(el => el.getBoundingClientRect().bottom)
+			const topoDoTitulo = await page
+				.getByRole('heading', { level: 1 })
+				.evaluate(el => el.getBoundingClientRect().top)
+			expect(topoDoTitulo).toBeGreaterThan(fimDaBarra + 16)
+		})
+	}
+
+	// a foto do hero é real e clara: o véu segura o branco do título (4,5:1), o segundo tom a 75%
+	// (texto grande, 3:1) e o subtítulo (4,5:1), no pixel mais claro atrás de cada linha
+	for (const viewport of [
+		{ width: 1440, height: 900 },
+		{ width: 390, height: 844 },
+		{ width: 1280, height: 720 },
+	]) {
+		test(`em ${viewport.width}×${viewport.height} o texto do hero tem contraste sobre o véu`, async ({
 			page,
 		}) => {
-			await page.context().route(/wa\.me/, rota => rota.abort())
-			await page.goto('/')
-			const faixa = janela(page)
-			await faixa.tap()
-			await expect.poll(() => faixa.evaluate(el => el.contains(document.activeElement))).toBe(true)
-			await page.waitForTimeout(3000)
-			expect(await andouEm(faixa, 1200)).toBeGreaterThan(10)
+			await page.setViewportSize(viewport)
+			await page.goto('/?motion=0')
+			await expect(page.locator('.lp-hero[data-movimento="nao"]')).toHaveCount(1)
+			await contrasteSobreFoto(page, '.lp-hero', [
+				{ seletor: '#hero-titulo .lp-forte', minimo: 4.5 },
+				{ seletor: '#hero-titulo .lp-suave', minimo: 3 },
+				{ seletor: '.lp-hero-sub', minimo: 4.5 },
+			])
 		})
+	}
 
-		// A inércia do dedo continua rolando a faixa depois do `touchend`, e no iOS ela passa dos
-		// 2,5 s de espera numa varrida forte. Escrever o `scrollLeft` nesse meio corta a inércia no
-		// Safari e dá o tranco de sentido. O laço só volta quando a rolagem de fora assenta.
-		test('não escreve na rolagem enquanto a inércia do dedo ainda corre', async ({ page }) => {
-			await page.addInitScript(() => {
-				const w = window as unknown as { __escritasDoLaco: number; __inercia: boolean }
-				w.__escritasDoLaco = 0
-				w.__inercia = false
-				const d = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollLeft') as PropertyDescriptor
-				Object.defineProperty(Element.prototype, 'scrollLeft', {
-					...d,
-					set(v: number) {
-						if (!w.__inercia) w.__escritasDoLaco++
-						d.set?.call(this, v)
-					},
-				})
-			})
+	test('o hero mostra o título, o subtítulo e o botão, e a barra é a branca', async ({ page }) => {
+		await page.goto('/')
+		await expect(page.getByRole('heading', { level: 1, name: 'Sua casa começa aqui' })).toBeVisible()
+		await expect(page.locator('.lp-hero-sub')).toBeVisible()
+		await expect(page.getByRole('link', { name: /Falar com um corretor/ }).first()).toBeVisible()
+		await expect(page.locator('.barra')).toHaveAttribute('data-tom', 'escuro')
+		// só um logo à vista, no topo e depois de rolar (o `display: block` da barra mostrava os dois)
+		const logos = () =>
+			page
+				.locator('.barra .marca-dw img')
+				.evaluateAll(els => els.filter(e => getComputedStyle(e).display !== 'none').length)
+		expect(await logos()).toBe(1)
+		await page.evaluate(() => window.scrollTo({ top: window.innerHeight * 2, behavior: 'instant' }))
+		await expect(page.locator('.barra')).toHaveAttribute('data-rolada', '')
+		expect(await logos()).toBe(1)
+	})
+
+	for (const width of [390, 820, 1024, 1440]) {
+		test(`em ${width}px o hero não cria rolagem horizontal, parado ou rolando`, async ({ page }) => {
+			await page.setViewportSize({ width, height: 900 })
+			await page.goto('/?motion=1')
+			for (const y of [0, 450, 900, 1350]) {
+				await page.evaluate(t => window.scrollTo({ top: t, behavior: 'instant' }), y)
+				await page.waitForTimeout(100)
+				const folga = await page.evaluate(
+					() => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+				)
+				expect(folga, `rolagem ${y}`).toBe(0)
+			}
+		})
+	}
+
+	test.describe('em 360px', () => {
+		test.use({ viewport: { width: 360, height: 740 } })
+		test('nada vaza para o lado', async ({ page }) => {
 			await page.goto('/')
-			const faixa = janela(page)
-			await faixa.tap()
-			const escritas = await faixa.evaluate(async el => {
-				const w = window as unknown as { __escritasDoLaco: number; __inercia: boolean }
-				const rolar = (v: number) => {
-					w.__inercia = true
-					el.scrollLeft = v
-					w.__inercia = false
-				}
-				const meio = el.scrollWidth / 4
-				rolar(meio)
-				// 4 s de inércia para trás, 1 px por quadro
-				const inicio = performance.now()
-				let depoisDaEspera = 0
-				await new Promise<void>(fim => {
-					const passo = (agora: number) => {
-						if (agora - inicio > 2600 && !depoisDaEspera) depoisDaEspera = w.__escritasDoLaco
-						if (agora - inicio > 4000) return fim()
-						rolar(meio - (agora - inicio) / 16)
-						requestAnimationFrame(passo)
-					}
-					requestAnimationFrame(passo)
-				})
-				return w.__escritasDoLaco - depoisDaEspera
-			})
-			expect(escritas).toBe(0)
-			// e assentada a rolagem, volta a andar
-			await page.waitForTimeout(2800)
-			expect(await andouEm(faixa, 1200)).toBeGreaterThan(10)
+			const vazamento = await page.evaluate(
+				() => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+			)
+			expect(vazamento).toBe(0)
 		})
 	})
 
 	test.describe('com movimento reduzido', () => {
 		test.use({ contextOptions: { reducedMotion: 'reduce' } })
-
-		test('fica parado e rola à mão', async ({ page }) => {
+		test('o hero é o estado final, parado, e as seções já estão no lugar', async ({ page }) => {
 			await page.goto('/')
-			const faixa = janela(page)
-			await expect(faixa).toBeVisible()
+			await expect(page.locator('.lp-hero[data-movimento="nao"]')).toHaveCount(1)
+			await page.evaluate(() => window.scrollTo({ top: window.innerHeight * 0.6, behavior: 'instant' }))
 			await page.waitForTimeout(300)
-			expect(await andouEm(faixa, 1200)).toBe(0)
-
-			await faixa.evaluate(el => el.scrollBy({ left: 180 }))
-			await expect.poll(() => rolagem(faixa)).toBeGreaterThan(100)
+			const medida = await page.evaluate(() => ({
+				jsMotion: document.documentElement.classList.contains('js-motion'),
+				lenis: document.documentElement.classList.contains('lenis'),
+				alturaHero: (document.querySelector('.lp-hero') as HTMLElement).offsetHeight,
+				tela: window.innerHeight,
+				animacoes: document.querySelector('.lp-casa')?.getAnimations({ subtree: true }).length,
+				deslocados: [...document.querySelectorAll('.lp-hero *, [data-mv], [data-mv] *')].filter(el => {
+					const cs = getComputedStyle(el)
+					return (
+						(cs.transform !== 'none' && cs.transform !== 'matrix(1, 0, 0, 1, 0, 0)') ||
+						cs.translate !== 'none' ||
+						cs.scale !== 'none' ||
+						(cs.clipPath !== 'none' && !el.classList.contains('so-leitor')) ||
+						Number(cs.opacity) < 1
+					)
+				}).length,
+				textura: getComputedStyle(document.querySelector('.lp-hero .mv-textura') as HTMLElement).display,
+			}))
+			expect(medida.jsMotion).toBe(false)
+			expect(medida.lenis).toBe(false)
+			expect(medida.alturaHero).toBe(medida.tela)
+			expect(medida.animacoes).toBe(0)
+			expect(medida.deslocados).toBe(0)
+			expect(medida.textura).toBe('none')
 		})
+
+		for (const rota of ['/como-funciona', '/colaboradores', '/duvidas']) {
+			test(`${rota}: a capa e as seções já estão no lugar, sem textura`, async ({ page }) => {
+				await page.goto(rota)
+				const medida = await page.evaluate(() => ({
+					// só as de CSS: a trilha de /colaboradores tem transições próprias, que o movimento reduzido mantém curtas
+					animacoes: document
+						.querySelector('main')
+						?.getAnimations({ subtree: true })
+						.filter(an => an instanceof CSSAnimation).length,
+					escondidos: [...document.querySelectorAll('[data-mv], [data-mv] *')].filter(el => {
+						const cs = getComputedStyle(el)
+						return cs.translate !== 'none' || cs.scale !== 'none' || Number(cs.opacity) < 1
+					}).length,
+					textura: getComputedStyle(document.querySelector('.lp-capa .mv-textura') as HTMLElement).display,
+				}))
+				expect(medida.animacoes).toBe(0)
+				expect(medida.escondidos).toBe(0)
+				expect(medida.textura).toBe('none')
+			})
+		}
 	})
 
-	test.describe('em 820×760', () => {
-		test.use({ viewport: { width: 820, height: 760 } })
+	// quem revisa com `?motion=0` vê a página parada, como com o movimento reduzido do sistema
+	test('com ?motion=0 as seções já estão no lugar', async ({ page }) => {
+		await page.goto('/?motion=0')
+		await expect(page.locator('.lp-hero[data-movimento="nao"]')).toHaveCount(1)
+		const medida = await page.evaluate(() => ({
+			jsMotion: document.documentElement.classList.contains('js-motion'),
+			kit: document.querySelectorAll('[data-mv]').length,
+			escondidos: [...document.querySelectorAll('[data-mv], [data-mv] *')].filter(el => {
+				const cs = getComputedStyle(el)
+				return cs.translate !== 'none' || cs.scale !== 'none' || Number(cs.opacity) < 1
+			}).length,
+		}))
+		expect(medida.jsMotion).toBe(false)
+		expect(medida.kit).toBeGreaterThan(10)
+		expect(medida.escondidos).toBe(0)
+	})
 
-		// a regra da home: uma tela só, sem rolagem, com a faixa inteira dentro dela — testada com
-		// as três frases, porque a mais longa quebra em mais linhas
-		test('a home cabe inteira, com a faixa, sem rolagem', async ({ page }) => {
-			await page.goto('/')
-			for (const frase of FRASES) {
-				await page.locator('.dobra h1').evaluate((h1, texto) => {
-					h1.textContent = texto
-				}, frase)
-				const medida = await page.evaluate(() => {
-					const dobra = document.querySelector('.dobra') as HTMLElement
-					const faixa = document.querySelector('.carrossel') as HTMLElement
-					return {
-						rolagem: document.documentElement.scrollHeight - window.innerHeight,
-						dobraTransborda: dobra.scrollHeight - dobra.clientHeight,
-						fimDaFaixa: faixa.getBoundingClientRect().bottom - window.innerHeight,
-					}
-				})
-				expect(medida, frase).toEqual({ rolagem: 0, dobraTransborda: 0, fimDaFaixa: 0 })
-			}
+	// o navy da abertura tem a grade que se desenha do centro; ela some quando a foto cobre a tela
+	for (const rota of ['/', '/duvidas']) {
+		test(`${rota}: a textura da abertura existe na carga e some depois dela`, async ({ page }) => {
+			// a primeira visita compila a rota no `next dev`; a medida é da segunda, já hidratada a tempo
+			await page.goto(`${rota}?motion=1`)
+			await page.waitForLoadState('networkidle')
+			await page.goto(`${rota}?motion=1`)
+			const textura = page.locator('.mv-textura').first()
+			await expect(textura).toHaveCount(1)
+			expect(await textura.getAttribute('aria-hidden')).toBe('true')
+			expect(await textura.evaluate(el => getComputedStyle(el).animationName)).toBe('mv-textura')
+			// some no fim da abertura (ou, se a página desistiu do movimento, nem aparece)
+			await expect
+				.poll(
+					() =>
+						textura.evaluate(el => {
+							const cs = getComputedStyle(el)
+							return cs.display === 'none' || Number(cs.opacity) === 0
+						}),
+					{ timeout: 6000 },
+				)
+				.toBe(true)
 		})
+	}
+
+	test('o kit entra uma vez só: subir de volta não esconde o que já entrou', async ({ page }) => {
+		await page.goto('/?motion=1')
+		const titulo = page.locator('#depoimentos-titulo')
+		await titulo.scrollIntoViewIfNeeded()
+		await expect(titulo).toHaveAttribute('data-revelado', '')
+		await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+		await page.waitForTimeout(300)
+		await expect(titulo).toHaveAttribute('data-revelado', '')
+		await expect(page.locator('[data-mv="escalona"][data-revelado]').first()).toBeAttached()
+	})
+
+	test('com movimento, a foto abre na carga e vira cartão ao rolar, sem prender a tela', async ({ page }) => {
+		await page.goto('/?motion=1')
+		await expect(page.locator('html')).toHaveClass(/js-motion/)
+		await expect(page.locator('html')).toHaveClass(/lenis/)
+		const tela = await page.evaluate(() => window.innerHeight)
+		expect(await page.evaluate(() => (document.querySelector('.lp-hero') as HTMLElement).offsetHeight)).toBe(
+			tela,
+		)
+		// a abertura termina com a foto na tela inteira e o título no lugar
+		await expect
+			.poll(
+				() =>
+					page
+						.locator('.lp-hero')
+						// só as de CSS: as presas à rolagem (o motion acelera a opacidade assim) não acabam
+						.evaluate(
+							el =>
+								el
+									.getAnimations({ subtree: true })
+									.filter(a => a instanceof CSSAnimation && a.playState === 'running').length,
+						),
+				{
+					timeout: 6000,
+				},
+			)
+			.toBe(0)
+		await page.evaluate(t => window.scrollTo({ top: t * 0.6, behavior: 'instant' }), tela)
+		await expect
+			.poll(() => page.locator('.lp-hero-moldura').evaluate(el => getComputedStyle(el).clipPath))
+			.toMatch(/inset\(.*round (1\d|2\d)(\.\d+)?px\)/)
+		// as seções de baixo entram ao chegar na tela
+		await page.locator('.lp-grade').scrollIntoViewIfNeeded()
+		await expect(page.locator('.lp-grade')).toHaveAttribute('data-revelado', '')
+		await expect(page.locator('.lp-porque [data-mv="imagem"]')).toHaveAttribute('data-revelado', '')
+	})
+
+	test('dá para chegar a cada "ver mais" pelo teclado', async ({ page }) => {
+		await page.goto('/')
+		const alvos = page.locator('a.lp-mais')
+		const total = await alvos.count()
+		const vistos = new Set<string>()
+		for (let i = 0; i < 80 && vistos.size < total; i++) {
+			await page.keyboard.press('Tab')
+			const texto = await page.evaluate(() =>
+				document.activeElement?.classList.contains('lp-mais') ? document.activeElement.textContent : null,
+			)
+			if (texto) vistos.add(texto)
+		}
+		expect(vistos.size).toBe(total)
 	})
 })
 
@@ -359,28 +418,30 @@ test.describe('troca de página pela barra', () => {
 		await expect(page.locator('.troca-rota')).toHaveCount(1)
 	})
 
-	// a cópia é um `cloneNode`: sem cuidado, as animações dela recomeçam (a frase da home some e
-	// volta) e a rolagem não vem junto (a faixa de empreendimentos pula para o começo)
-	test('a cópia da página que sai fica como estava: frase à vista e faixa no mesmo ponto', async ({
+	// a cópia é um `cloneNode`: sem cuidado, as animações dela recomeçam (a seção que já tinha
+	// surgido some e volta) e ela abre no topo da página, e não no ponto em que a pessoa estava
+	test('a cópia da página que sai fica como estava: no mesmo ponto da rolagem e com a seção à vista', async ({
 		page,
 	}) => {
-		await page.waitForTimeout(1500)
+		await page.evaluate(() =>
+			document.getElementById('empreendimentos-titulo')?.scrollIntoView({ block: 'center' }),
+		)
+		await page.waitForTimeout(500)
 		const copia = (await page.evaluate(() => {
 			return new Promise<{ antes: number; depois: number; opacidade: number }>(resolve => {
-				const faixa = document.querySelector('.troca-rota .carrossel-janela') as HTMLElement
+				const titulo = document.querySelector('.troca-rota #empreendimentos-titulo') as HTMLElement
 				let antes = 0
 				addEventListener(
 					'click',
 					() => {
-						antes = faixa.scrollLeft
+						antes = titulo.getBoundingClientRect().top
 						const passo = () => {
-							const noClone = document.querySelector<HTMLElement>('.rota-saindo .carrossel-janela')
-							const frase = document.querySelector<HTMLElement>('.rota-saindo .dobra h1')
-							if (noClone && frase)
+							const noClone = document.querySelector<HTMLElement>('.rota-saindo #empreendimentos-titulo')
+							if (noClone)
 								resolve({
 									antes,
-									depois: noClone.scrollLeft,
-									opacidade: Number(getComputedStyle(frase).opacity),
+									depois: noClone.getBoundingClientRect().top,
+									opacidade: Number(getComputedStyle(noClone.closest('section') as HTMLElement).opacity),
 								})
 							else requestAnimationFrame(passo)
 						}
@@ -391,7 +452,7 @@ test.describe('troca de página pela barra', () => {
 				document.querySelector<HTMLAnchorElement>('nav[aria-label="Seções"] a[href="/duvidas"]')?.click()
 			})
 		})) as { antes: number; depois: number; opacidade: number }
-		expect(copia.antes).toBeGreaterThan(10)
+		expect(copia.antes).toBeGreaterThan(0)
 		expect(Math.abs(copia.depois - copia.antes)).toBeLessThanOrEqual(1)
 		expect(copia.opacidade).toBe(1)
 	})
@@ -419,68 +480,6 @@ test.describe('troca de página pela barra', () => {
 			expect(await page.evaluate(() => (window as unknown as { __copia: boolean }).__copia)).toBe(false)
 		})
 	})
-})
-
-/**
- * O véu da capa garante 4,5:1 para o texto da dobra seja qual for a mídia atrás. O pior caso é
- * um quadro branco puro, já com o teto de brilho (`--teto`) em cima: a mídia vira branco, e o
- * fundo de cada linha de texto é lido nos pixels da captura, logo ao lado da linha.
- */
-test.describe('contraste do texto da dobra sobre um quadro branco', () => {
-	const luminancia = ([r, g, b]: number[]) => {
-		const lin = (c: number) => {
-			const v = c / 255
-			return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
-		}
-		return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
-	}
-	const contraste = (a: number[], b: number[]) => {
-		const [x, y] = [luminancia(a), luminancia(b)].sort((m, n) => n - m)
-		return (x + 0.05) / (y + 0.05)
-	}
-
-	for (const viewport of [
-		{ width: 375, height: 667 },
-		{ width: 412, height: 915 },
-		{ width: 820, height: 760 },
-		{ width: 1280, height: 800 },
-	]) {
-		test(`${viewport.width}×${viewport.height}`, async ({ page }) => {
-			await page.setViewportSize(viewport)
-			await page.goto('/?motion=0')
-			await page.addStyleTag({
-				content: `.slide { background: #fff !important; opacity: 1 !important; transition: none !important; }
-					.dobra h1 { animation: none !important; } .carrossel { visibility: hidden !important; }`,
-			})
-			await page.waitForTimeout(300)
-			const linhas = await page.evaluate(() =>
-				['.dobra h1', '.dobra-sub', '.cred span > span'].flatMap(seletor =>
-					[...document.querySelectorAll<HTMLElement>(seletor)].flatMap(el => {
-						const cor = (getComputedStyle(el).color.match(/\d+/g) ?? []).slice(0, 3).map(Number)
-						return [...el.getClientRects()].map(r => ({
-							seletor,
-							cor,
-							pontos: [
-								[r.left - 3, r.top + r.height / 2],
-								[r.right + 3, r.top + r.height / 2],
-							],
-						}))
-					}),
-				),
-			)
-			const png = PNG.sync.read(await page.screenshot({ fullPage: true }))
-			const pixel = ([x, y]: number[]) => {
-				const i = (Math.round(y) * png.width + Math.min(png.width - 1, Math.max(0, Math.round(x)))) * 4
-				return [png.data[i], png.data[i + 1], png.data[i + 2]]
-			}
-			const piores = linhas.map(l => ({
-				seletor: l.seletor,
-				contraste: Math.min(...l.pontos.map(p => contraste(l.cor, pixel(p)))),
-			}))
-			const pior = piores.reduce((a, b) => (b.contraste < a.contraste ? b : a))
-			expect(pior.contraste, JSON.stringify(pior)).toBeGreaterThanOrEqual(4.5)
-		})
-	}
 })
 
 /** Os `scrollY` de cada quadro por `ms`, a partir de agora. */
@@ -522,18 +521,6 @@ test.describe('as fotos e a rolagem das rotas internas', () => {
 			.toEqual(outras)
 	})
 
-	test('o botão de descer rola até a seção, e não pula para ela', async ({ page }) => {
-		await page.goto('/colaboradores')
-		await page.waitForLoadState('networkidle')
-		const quadros = rolagemPorQuadro(page, 1200)
-		await page.locator('.story-scroll-hint').click({ force: true })
-		const ys = await quadros
-		const alvo = ys.at(-1) ?? 0
-		expect(alvo).toBeGreaterThan(300)
-		// passou por posições intermediárias: é rolagem, não salto
-		expect(new Set(ys.filter(y => y > 0 && y < alvo)).size).toBeGreaterThan(3)
-	})
-
 	test('trocar de rota pela barra ainda volta ao topo na hora, sem rolar', async ({ page }) => {
 		await page.goto('/duvidas')
 		await page.goto('/colaboradores')
@@ -547,19 +534,332 @@ test.describe('as fotos e a rolagem das rotas internas', () => {
 		const ys = await rolagemPorQuadro(page, 300)
 		expect(ys.every(y => y === 0)).toBe(true)
 	})
+})
+
+/**
+ * A barra fica sem fundo enquanto a imagem do topo está na tela e ganha o branco translúcido
+ * depois (pen "Barra · rolada"). Quem decide é o sentinela do fim da capa, não um ouvinte de rolagem.
+ */
+test.describe('a barra sobre a imagem do topo', () => {
+	for (const rota of ['/?motion=0', '/duvidas']) {
+		test(`em ${rota} ela é transparente no topo e ganha fundo depois da capa`, async ({ page }) => {
+			await page.goto(rota)
+			const barra = page.locator('.barra')
+			await expect(barra).not.toHaveAttribute('data-rolada')
+			expect(await barra.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
+
+			await page.evaluate(() => window.scrollTo({ top: window.innerHeight * 2, behavior: 'instant' }))
+			await expect(barra).toHaveAttribute('data-rolada', '')
+			await expect
+				.poll(() => barra.evaluate(el => getComputedStyle(el).backgroundColor))
+				.toBe('rgba(255, 255, 255, 0.8)')
+
+			await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+			await expect(barra).not.toHaveAttribute('data-rolada')
+		})
+	}
+
+	// a cópia da página que sai (`lib/saida.ts`) fica no topo do `body` com o sentinela dela dentro:
+	// a barra da rota nova tem de vigiar o sentinela da própria página, e não o primeiro do documento
+	test('depois de trocar de rota pela barra, ela segue a capa da página nova', async ({ page }) => {
+		for (const rota of ['/duvidas', '/como-funciona']) await page.goto(rota)
+		await page.waitForLoadState('networkidle')
+		await page
+			.getByRole('navigation', { name: 'Seções' })
+			.getByRole('link', { name: 'Dúvidas', exact: true })
+			.click()
+		await expect(page).toHaveURL(/\/duvidas$/)
+		await expect(page.locator('.rota-saindo')).toHaveCount(0)
+
+		const barra = page.locator('.barra')
+		await expect(barra).not.toHaveAttribute('data-rolada')
+		await page.evaluate(() => window.scrollTo({ top: window.innerHeight * 2, behavior: 'instant' }))
+		await expect(barra).toHaveAttribute('data-rolada', '')
+		await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+		await expect(barra).not.toHaveAttribute('data-rolada')
+	})
+
+	test('nas internas o logo é o branco no topo e o claro depois de rolar', async ({ page }) => {
+		await page.goto('/como-funciona')
+		const visivel = () =>
+			page.evaluate(() =>
+				[...document.querySelectorAll<HTMLImageElement>('.barra .marca-dw img')]
+					.filter(img => getComputedStyle(img).display !== 'none')
+					.map(img => img.getAttribute('src') ?? ''),
+			)
+		expect((await visivel()).join()).toContain('logo-marca-branco')
+		await page.evaluate(() => window.scrollTo({ top: window.innerHeight * 2, behavior: 'instant' }))
+		await expect(page.locator('.barra')).toHaveAttribute('data-rolada', '')
+		expect((await visivel()).join()).toContain('logo-marca-claro')
+	})
+})
+
+/**
+ * Texto branco sobre foto com véu: o branco cheio tem 4,5:1 e o segundo tom (branco a 70%), que é
+ * texto grande, 3:1. O fundo é lido com o texto transparente, no pixel mais claro atrás de cada
+ * linha (percentil 98 da luminância, o mesmo método da medição no pen), e o segundo tom é
+ * composto sobre esse pixel.
+ */
+const lin = (c: number) => {
+	const v = c / 255
+	return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+}
+const luminancia = ([r, g, b]: number[]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+
+async function contrasteSobreFoto(page: Page, secao: string, alvos: { seletor: string; minimo: number }[]) {
+	await page.locator(secao).evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }))
+	await page.waitForLoadState('networkidle')
+	await page.evaluate(async sel => {
+		const imgs = [...document.querySelectorAll<HTMLImageElement>(`${sel} img`)]
+		await Promise.all(imgs.map(img => img.decode().catch(() => undefined)))
+	}, secao)
+	const medidas = await page.evaluate(
+		lista =>
+			lista.map(({ seletor }) => {
+				const el = document.querySelector(seletor) as HTMLElement
+				const [r, g, b, a = 1] = (getComputedStyle(el).color.match(/[\d.]+/g) ?? []).map(Number)
+				return {
+					cor: [r, g, b, a],
+					caixas: [...el.getClientRects()].map(c => ({ x: c.left, y: c.top, w: c.width, h: c.height })),
+				}
+			}),
+		alvos,
+	)
+	const estilo = await page.addStyleTag({
+		// o risco lima do link é desenho, não fundo: sai junto com o texto
+		content: `${secao} * { color: transparent !important; } ${secao} .lp-mais { background: none !important; }`,
+	})
+	const png = PNG.sync.read(await page.screenshot())
+	await estilo.evaluate(el => (el as Element).remove())
+	alvos.forEach(({ seletor, minimo }, k) => {
+		const { cor, caixas } = medidas[k]
+		for (const c of caixas) {
+			const pixels: number[][] = []
+			for (let y = Math.max(0, Math.round(c.y)); y < Math.min(png.height, c.y + c.h); y++)
+				for (let x = Math.max(0, Math.round(c.x)); x < Math.min(png.width, c.x + c.w); x++) {
+					const i = (y * png.width + x) * 4
+					pixels.push([png.data[i], png.data[i + 1], png.data[i + 2]])
+				}
+			expect(pixels.length, seletor).toBeGreaterThan(0)
+			pixels.sort((p, q) => luminancia(p) - luminancia(q))
+			const fundo = pixels[Math.floor(pixels.length * 0.98)]
+			const alfa = cor[3]
+			const texto = cor.slice(0, 3).map((v, i) => v * alfa + fundo[i] * (1 - alfa))
+			const [m, n] = [luminancia(texto), luminancia(fundo)].sort((p, q) => q - p)
+			const razao = (m + 0.05) / (n + 0.05)
+			expect(razao, `${seletor} ${JSON.stringify({ cor, fundo })}`).toBeGreaterThanOrEqual(minimo)
+		}
+	})
+}
+
+const BRANCO = 4.5
+const SEGUNDO_TOM = 3
+
+for (const viewport of [
+	{ width: 1440, height: 900 },
+	{ width: 390, height: 844 },
+]) {
+	test.describe(`contraste do texto sobre as fotos em ${viewport.width}px`, () => {
+		test.use({ viewport })
+
+		test('home: Por que a DW e Quem atende', async ({ page }) => {
+			await page.goto('/?motion=0')
+			await contrasteSobreFoto(page, '.lp-porque', [
+				{ seletor: '.lp-porque .lp-rotulo', minimo: BRANCO },
+				{ seletor: '.lp-porque .lp-forte', minimo: BRANCO },
+				{ seletor: '.lp-porque .lp-suave', minimo: SEGUNDO_TOM },
+			])
+			await contrasteSobreFoto(page, '.lp-quem', [
+				{ seletor: '.lp-quem .lp-rotulo', minimo: BRANCO },
+				{ seletor: '.lp-quem .lp-forte', minimo: BRANCO },
+				{ seletor: '.lp-quem .lp-suave', minimo: SEGUNDO_TOM },
+				{ seletor: '.lp-quem-frase', minimo: BRANCO },
+				{ seletor: '.lp-quem .lp-mais', minimo: BRANCO },
+			])
+		})
+
+		for (const rota of ['/como-funciona', '/colaboradores', '/duvidas']) {
+			test(`${rota}: a capa`, async ({ page }) => {
+				await page.goto(rota)
+				await contrasteSobreFoto(page, '.lp-capa', [
+					{ seletor: '.lp-capa .lp-rotulo', minimo: BRANCO },
+					{ seletor: '.lp-capa .lp-forte', minimo: BRANCO },
+					{ seletor: '.lp-capa .lp-suave', minimo: SEGUNDO_TOM },
+					{ seletor: '.lp-capa-frase', minimo: BRANCO },
+				])
+			})
+		}
+	})
+}
+
+// larguras de tablet: margem fluida, rodapés empilhados e nada estourando para os lados
+test.describe('larguras de tablet', () => {
+	// 390 e 1440 também: a textura da abertura (`inset: -32px`) e a parallax andam além das bordas
+	for (const rota of ['/', '/como-funciona', '/colaboradores', '/duvidas', '/contato']) {
+		for (const width of [390, 820, 1024, 1180, 1280, 1440]) {
+			test(`${rota} em ${width}px não tem rolagem horizontal`, async ({ page }) => {
+				await page.setViewportSize({ width, height: 900 })
+				await page.goto(rota)
+				const folga = await page.evaluate(
+					() => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+				)
+				expect(folga).toBe(0)
+				// nenhum filho do rodapé passa da borda da tela
+				const estoura = await page.evaluate(
+					() =>
+						[...document.querySelectorAll('.lp-fecho *, .lp-fecho-rota *')].filter(
+							e => e.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5,
+						).length,
+				)
+				expect(estoura).toBe(0)
+			})
+		}
+	}
+
+	for (const width of [820, 1024, 1180, 1280]) {
+		test(`/ em ${width}px o rodapé de cada card cabe`, async ({ page }) => {
+			await page.setViewportSize({ width, height: 900 })
+			await page.goto('/')
+			const cortados = await page
+				.locator('.lp-card .imovel-pe')
+				.evaluateAll(els => els.filter(e => e.scrollWidth > e.clientWidth).length)
+			expect(cortados).toBe(0)
+		})
+	}
+
+	test('a grade de imóveis tem 2 colunas de 820 a 1179 e 3 a partir de 1180', async ({ page }) => {
+		const colunas = async (width: number) => {
+			await page.setViewportSize({ width, height: 900 })
+			await page.goto('/')
+			return page
+				.locator('.lp-grade')
+				.first()
+				.evaluate(e => getComputedStyle(e).gridTemplateColumns.split(' ').length)
+		}
+		expect(await colunas(819)).toBe(1)
+		expect(await colunas(820)).toBe(2)
+		expect(await colunas(1179)).toBe(2)
+		expect(await colunas(1180)).toBe(3)
+	})
+
+	test('o logo da barra mede 91×44 e o do /contato não é esticado', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 900 })
+		await page.goto('/')
+		// a home abre com o logo branco (a barra sobre a foto): mede o que está à vista
+		const barra = await page.locator('.barra .marca-dw img').filter({ visible: true }).first().boundingBox()
+		expect(Math.round(barra?.width ?? 0)).toBe(91)
+		expect(Math.round(barra?.height ?? 0)).toBe(44)
+		await page.goto('/contato')
+		const logo = await page.locator('.marca-dw img').first().boundingBox()
+		expect(Math.round(logo?.width ?? 0)).toBe(56)
+		expect(Math.round(logo?.height ?? 0)).toBe(56)
+	})
+})
+
+// review da #209: o kit de movimento (`components/motion`) com a rolagem suave e a troca de rota
+test.describe('o movimento até o fim da página e entre rotas', () => {
+	/** O que do kit ainda está fora do lugar: deslocado, apagado ou recortado. */
+	const foraDoLugar = () =>
+		[...document.querySelectorAll('[data-mv], [data-mv] *, .mv-imagem, .mv-imagem *')]
+			.filter(el => {
+				const cs = getComputedStyle(el)
+				return (
+					!['none', '0px', '0px 0%', '0px 0px'].includes(cs.translate) ||
+					!['none', '1'].includes(cs.scale) ||
+					Number(cs.opacity) < 1 ||
+					cs.clipPath.startsWith('inset(100%')
+				)
+			})
+			.map(el => `${el.tagName}.${el.className}: ${(el.textContent ?? '').slice(0, 30)}`)
+
+	for (const viewport of [
+		{ width: 1440, height: 900 },
+		{ width: 390, height: 844 },
+	]) {
+		for (const rota of ['/', '/como-funciona', '/colaboradores', '/duvidas']) {
+			// o último bloco da página (as credenciais do fecho) nunca passava dos 85% da tela: ficava apagado
+			test(`${rota} em ${viewport.width}px: rolada até o fim, nada do kit fica escondido`, async ({
+				page,
+			}) => {
+				await page.setViewportSize(viewport)
+				await page.goto(`${rota}?motion=1`)
+				await expect(page.locator('html')).toHaveAttribute('data-motion-pronto', '')
+				const fim = await page.evaluate(() => document.documentElement.scrollHeight)
+				for (let y = 0; y <= fim; y += 300) {
+					await page.evaluate(t => window.scrollTo({ top: t, behavior: 'instant' }), y)
+					await page.waitForTimeout(30)
+				}
+				await page.evaluate(() => window.scrollTo({ top: 1e6, behavior: 'instant' }))
+				await expect.poll(() => page.evaluate(foraDoLugar), { timeout: 5000 }).toEqual([])
+			})
+		}
+	}
+
+	// o Lenis tomava toda roda com algum vertical e o gesto de lado do trackpad não rolava a faixa
+	test('o gesto de lado do trackpad rola a faixa de depoimentos', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 900 })
+		await page.goto('/?motion=1')
+		await expect(page.locator('html')).toHaveClass(/lenis/)
+		const faixa = page.locator('.lp-depoimentos')
+		await faixa.scrollIntoViewIfNeeded()
+		const caixa = await faixa.boundingBox()
+		if (!caixa) throw new Error('sem a faixa de depoimentos')
+		await page.mouse.move(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2)
+		for (let i = 0; i < 5; i++) await page.mouse.wheel(120, 8)
+		await expect.poll(() => faixa.evaluate(el => el.scrollLeft)).toBeGreaterThan(0)
+	})
 
 	test.describe('com movimento reduzido', () => {
 		test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
-		test('o botão de descer vai direto, sem animar a rolagem', async ({ page }) => {
-			await page.goto('/colaboradores')
-			await page.waitForLoadState('networkidle')
-			const quadros = rolagemPorQuadro(page, 600)
-			await page.locator('.story-scroll-hint').click({ force: true })
-			const ys = await quadros
-			const alvo = ys.at(-1) ?? 0
-			expect(alvo).toBeGreaterThan(300)
-			expect(ys.filter(y => y > 0 && y < alvo)).toEqual([])
+		// `?motion=1` é do endereço: a rota seguinte, sem ele, volta ao movimento reduzido
+		test('o ?motion=1 não segue para a rota seguinte', async ({ page }) => {
+			await page.goto('/?motion=1')
+			await expect(page.locator('html')).toHaveClass(/forca-motion/)
+			await expect(page.locator('html')).toHaveClass(/lenis/)
+			await page
+				.getByRole('navigation', { name: 'Seções' })
+				.getByRole('link', { name: 'Dúvidas', exact: true })
+				.click()
+			await expect(page).toHaveURL('/duvidas')
+			await expect(page.locator('html')).not.toHaveClass(/forca-motion/)
+			await expect(page.locator('html')).not.toHaveClass(/js-motion/)
+			await expect(page.locator('html')).not.toHaveClass(/lenis/)
 		})
+
+		test('a seta do botão do hero não anda no hover', async ({ page }) => {
+			await page.setViewportSize({ width: 1440, height: 900 })
+			await page.goto('/')
+			await expect(page.locator('html')).toHaveAttribute('data-motion-pronto', '')
+			await page.locator('.lp-hero-acao').hover()
+			await page.waitForTimeout(600)
+			const seta = await page.locator('.lp-hero-seta').evaluate(el => {
+				const cs = getComputedStyle(el)
+				return { translate: cs.translate, duracao: cs.transitionDuration }
+			})
+			expect(seta).toEqual({ translate: 'none', duracao: '0s' })
+		})
+	})
+
+	// a página que desistiu do movimento (JavaScript depois dos 4 s) fica parada, rolagem inclusive.
+	// O `next dev` segura o script em linha atrás dos chunks, então o atraso de rede não reproduz a
+	// corrida: aqui o temporizador "dispara" assim que o script põe a classe, antes de hidratar
+	test('hidratada depois da desistência, a página não liga a rolagem suave', async ({ page }) => {
+		await page.addInitScript(() => {
+			const vigia = new MutationObserver(() => {
+				const html = document.documentElement
+				if (!html.classList.contains('js-motion') || 'motionPronto' in html.dataset) return
+				html.dataset.motionDesistiu = ''
+				html.classList.remove('js-motion')
+				vigia.disconnect()
+			})
+			vigia.observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] })
+		})
+		await page.goto('/?motion=1')
+		await expect(page.locator('html')).toHaveAttribute('data-motion-pronto', '')
+		await expect(page.locator('html')).toHaveAttribute('data-motion-desistiu', '')
+		await page.waitForTimeout(300)
+		await expect(page.locator('html')).not.toHaveClass(/js-motion/)
+		await expect(page.locator('html')).not.toHaveClass(/lenis/)
 	})
 })

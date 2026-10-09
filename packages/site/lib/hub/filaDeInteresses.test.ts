@@ -21,8 +21,8 @@ describe('hub · B05 o que cada linha da fila de interesses oferece', () => {
 	})
 
 	it('depois do contato, ou da visita que já passou: o cliente escolheu a unidade', () => {
-		expect(ids('CONTATO_REALIZADO')).toContain('ATENDER:Cliente escolheu a unidade')
-		expect(ids('VISITA_AGENDADA')).toContain('ATENDER:Cliente escolheu a unidade')
+		expect(ids('CONTATO_REALIZADO')).toContain('ATENDER:Cliente escolheu o imóvel')
+		expect(ids('VISITA_AGENDADA')).toContain('ATENDER:Cliente escolheu o imóvel')
 	})
 
 	it('com a visita marcada, reagendar ou cancelar', () => {

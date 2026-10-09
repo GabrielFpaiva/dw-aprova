@@ -40,6 +40,7 @@ function vazio(): DadosDoTitular {
 			renda: null,
 			rendaValorCentavos: null,
 			estadoCivil: null,
+			primeiroImovel: null,
 		},
 		jornada: [],
 		lead: [],
@@ -67,6 +68,7 @@ function cheio(): DadosDoTitular {
 			renda: 'FORMAL_E_INFORMAL',
 			rendaValorCentavos: 480000,
 			estadoCivil: 'UNIAO_ESTAVEL',
+			primeiroImovel: true,
 		},
 		jornada: [{ estado: 'DOCUMENTOS', documentosEnviados: 3, desde: DIA }],
 		lead: [
@@ -278,6 +280,14 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 		expect(texto).toContain('Campanha: lancamento')
 	})
 
+	/** Task 84: "não é o primeiro" também é resposta; sem resposta (cliente de antes), a linha não aparece. */
+	it('o primeiro imóvel diz Não quando o cliente respondeu não, e some sem resposta', async () => {
+		const nao = vazio()
+		nao.cadastro.primeiroImovel = false
+		expect(corridoDe(await textoDoPdf(await montador.pdf(nao, DIA)))).toContain('Primeiro imóvel: Não')
+		expect(corridoDe(await textoDoPdf(await montador.pdf(vazio(), DIA)))).not.toContain('Primeiro imóvel')
+	})
+
 	it('o documento que não entrou no zip aparece no PDF, com o motivo e sem o conteúdo', async () => {
 		const faltou = { tipo: 'FGTS', nomeArquivo: 'fgts.pdf', motivo: 'o arquivo não foi encontrado.' }
 		const texto = await textoDoPdf(await montador.pdf(vazio(), DIA, [faltou]))
@@ -295,6 +305,8 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 		// O que o "Novo lead" guardou é dado do titular (task 18): origem com rótulo e a observação.
 		expect(texto).toContain('Origem: Plantão/loja')
 		expect(texto).toContain('Observação: liga depois das 18h')
+		// Os nomes da triagem da reunião de 08/10 (task 94): "Nome limpável" virou "Pendente".
+		expect(texto).toContain('Triagem: Pendente')
 		// A etapa personalizada da linha do tempo (task 67): o texto, quem escreveu e quando.
 		expect(corridoDe(texto)).toContain('Anotação na linha do tempo por Rodrigo')
 		expect(corridoDe(texto)).toContain('cliente junta o 13º')
@@ -322,6 +334,8 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 		expect(corrido).toContain('Renda mensal declarada: R$ 4.800,00')
 		// O estado civil declarado (task 57), com o rótulo da A14.
 		expect(corrido).toContain('Estado civil: União estável')
+		// "É o seu primeiro imóvel?" (task 84), respondido no cadastro.
+		expect(corrido).toContain('Primeiro imóvel: Sim')
 		// O follow-up mensal (task 71): o motivo por extenso (o desconhecido, legível), o próximo contato
 		// como dia civil e o encerramento.
 		expect(corrido).toContain('Por crédito condicionado')
@@ -340,6 +354,33 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 	 * Review da #185: o processo encerrado pela análise de crédito saía como "Processo
 	 * CREDITO_NAO_APROVADO", sem o resultado; o cancelado, como "Processo CANCELADO".
 	 */
+	/** Task 89 (review da #222): o personalizado sai pelo nome da vaga, e não pelo rótulo genérico. */
+	it('o documento personalizado aparece pelo nome que alguém deu a ele', async () => {
+		const texto = corridoDe(
+			await textoDoPdf(
+				await montador.pdf(
+					{
+						...vazio(),
+						documentos: [
+							{
+								tipo: 'PERSONALIZADO',
+								nome: 'Declaração do empregador',
+								situacao: 'APROVADO',
+								origem: 'WHATSAPP',
+								nomeArquivo: 'declaracao.pdf',
+								enviadoEm: DIA,
+								motivoDevolucao: null,
+							},
+						],
+					},
+					DIA,
+				),
+			),
+		)
+		expect(texto).toContain('Declaração do empregador')
+		expect(texto).not.toContain('Documento personalizado')
+	})
+
 	it('o processo diz a etapa por extenso e a análise de crédito, com a condição', async () => {
 		const processo = (etapa: string, credito: DadosDoTitular['financiamento'][number]['credito']) => ({
 			etapa,
@@ -362,12 +403,20 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 							}),
 							processo('CANCELADO', null),
 							processo('SIMULACAO', { resultado: 'APROVADO_30', condicao: null, em: DIA }),
+							processo('ANALISE_CREDITO', {
+								resultado: 'APROVADO_25',
+								condicao: null,
+								em: DIA,
+								descricao: 'Consulta no sistema do banco',
+							}),
 						],
 					},
 					DIA,
 				),
 			),
 		)
+		// Task 96: a descrição da análise é dado do titular, e vai à cópia; o print, não (é arquivo do banco).
+		expect(texto).toContain('Descrição da análise: Consulta no sistema do banco')
 		expect(texto).toContain('Processo com o crédito não aprovado')
 		expect(texto).toContain('Análise de crédito: Condicionado · Entrada mínima de R$ 20 mil')
 		expect(texto).toContain('Processo cancelado')

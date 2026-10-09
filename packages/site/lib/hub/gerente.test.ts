@@ -3,6 +3,7 @@ import { ErroDaApi } from './api'
 import {
 	CAMINHOS_DO_GERENTE,
 	conviteCompleto,
+	conviteNestaOrigem,
 	destinosDaCarteira,
 	exigeDestino,
 	mensagemDoErroDaEquipe,
@@ -266,5 +267,20 @@ describe('hub · o Gerente pelos nomes que as duas APIs entendem (task 59)', () 
 		expect(papelDoFiltroNaApi('GERENTE')).toBe('DONO')
 		expect(papelDoFiltroNaApi('CORRETOR')).toBe('CORRETOR')
 		expect(papelDoFiltroNaApi(null)).toBeNull()
+	})
+})
+
+/**
+ * 08/10: o link do convite vem da API, montado com a `HUB_URL` do Render. Faltando ela, a API monta com
+ * `localhost:3000`; a tela troca a origem pela de onde o Gerente está, e o caminho e a query ficam.
+ */
+describe('hub · o link do convite na origem do site', () => {
+	it('troca a origem e mantém o caminho e a query', () => {
+		expect(
+			conviteNestaOrigem(
+				'http://localhost:3000/dwhub/convite/abc?email=ana%40dw.com&nome=Ana',
+				'https://www.dwimoveisjp.com.br',
+			),
+		).toBe('https://www.dwimoveisjp.com.br/dwhub/convite/abc?email=ana%40dw.com&nome=Ana')
 	})
 })

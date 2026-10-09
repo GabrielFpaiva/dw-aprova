@@ -17,6 +17,7 @@ const toEntity = (row: Row): Visita =>
 		id: row.id,
 		interesseId: row.interesseId,
 		clienteId: row.clienteId,
+		empreendimentoId: row.empreendimentoId,
 		unidadeId: row.unidadeId,
 		corretorId: row.corretorId,
 		estado: row.estado as EstadoVisita,
@@ -126,7 +127,9 @@ export class DrizzleVisitaRepository extends VisitaRepository {
 				id: entity.id.value,
 				interesseId: entity.interesseId.value,
 				clienteId: entity.clienteId.value,
-				unidadeId: entity.unidadeId.value,
+				/** Nulo só na de antes, com unidade: o gatilho da 0064 (task 93) o deriva dela. */
+				empreendimentoId: entity.empreendimentoId?.value as string,
+				unidadeId: entity.unidadeId?.value ?? null,
 				corretorId: entity.corretorId?.value ?? null,
 				...valores,
 			})
