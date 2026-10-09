@@ -65,6 +65,29 @@
 	outline-offset: -1px;
 	border-radius: 24px;
 	box-shadow: 0 6px 24px -4px #12284c26;
+	position: relative;
+}
+
+/* reserva o respiro do notch: a tela tem 18px no topo e a aba tem 20px */
+.dwhub-navbar[data-com-notch] {
+	margin-top: var(--espaco-4);
+}
+
+/* O notch: a aba colada no topo da navbar com o tipo de usuário (Gerente, Corretor…) */
+.dwhub-navbar-notch {
+	position: absolute;
+	top: -20px;
+	left: var(--espaco-9);
+	display: flex;
+	align-items: center;
+	height: 20px;
+	padding: 0 var(--espaco-5);
+	border-radius: 10px 12px 0 0;
+	background: var(--green-dark);
+	color: var(--surface);
+	font-size: var(--texto-1);
+	font-weight: 600;
+	white-space: nowrap;
 }
 
 .dwhub-navbar-marca {
@@ -4231,6 +4254,8 @@ button.dwhub-linha-acao[aria-busy="true"]::after,
 /* O lugar da navbar antes do perfil (EstadoSemPerfil): a altura da `.dwhub-navbar` */
 .dwhub-esqueleto-navbar {
 	height: 68px;
+	/* o mesmo respiro da navbar com notch, para o corpo não pular quando ela entra no lugar */
+	margin-top: var(--espaco-4);
 	border-radius: 24px;
 	opacity: 0.6;
 }
@@ -4389,6 +4414,19 @@ html:has(.dwhub-fundo-escurecido) {
 
 	.dwhub-navbar-gaveta {
 		display: flex;
+	}
+
+	/* Alvo de toque: o Enviar/Redistribuir lead da lista do Gerente (A02) ocupa a célula toda */
+	.dwhub-tabela-acoes[data-empilhadas] .dwhub-link[data-forma="botao"][data-destaque="true"] {
+		width: 100%;
+		min-width: 120px;
+		height: 44px;
+		font-size: var(--texto-3, 1rem);
+	}
+
+	.dwhub-tabela-acoes[data-empilhadas] .dwhub-link[data-forma="botao"][data-destaque="true"] svg {
+		width: 18px;
+		height: 18px;
 	}
 
 	.dwhub-navbar > .dwhub-navbar-menu,
