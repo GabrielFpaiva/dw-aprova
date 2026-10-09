@@ -2,6 +2,7 @@ import {
 	AbrirArquivoDoDocumento,
 	AprovarDocumento,
 	BaixarDocumento,
+	CancelarPedidoDeDocumento,
 	ConfirmarAnexo,
 	DevolverDocumento,
 	HistoricoDosDocumentos,
@@ -45,6 +46,14 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.post('/negociacoes/:negociacaoId/documentos-personalizados', PedirDocumentoPersonalizado, {
 		status: 201,
 		erros: { DOCUMENTO_NAO_ENCONTRADO: 404 },
+	})
+	/** Task 97: o pedido sem arquivo, cancelado por quem pediu ou pelo Gerente. */
+	rota.delete('/documentos/personalizados/:id', CancelarPedidoDeDocumento, {
+		erros: {
+			DOCUMENTO_PERSONALIZADO_NAO_ENCONTRADO: 404,
+			PEDIDO_DE_OUTRA_PESSOA: 403,
+			PEDIDO_COM_ANEXO: 409,
+		},
 	})
 
 	/**

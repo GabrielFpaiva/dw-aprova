@@ -566,8 +566,12 @@ export async function processoDoCorrespondente(
 			descricao: string
 			criado_em: string | Date
 			pedido_por: string | null
+			pode_cancelar: boolean
 		}>(sql`
-			select v.id, v.nome, v.descricao, v.created_at as criado_em, u.nome as pedido_por
+			select v.id, v.nome, v.descricao, v.created_at as criado_em, u.nome as pedido_por,
+				-- task 97: quem pediu cancela enquanto nenhum documento aponta para a vaga, nem um envio parado
+				(v.criado_por = ${correspondenteId} and ${p.negociacao_ativa}::boolean
+					and not exists (select 1 from documento d where d.personalizado_id = v.id)) as pode_cancelar
 			from documento_personalizado v
 				left join usuario u on u.id = v.criado_por
 			where v.negociacao_id = ${p.negociacao_id}
@@ -583,6 +587,7 @@ export async function processoDoCorrespondente(
 		descricao: v.descricao,
 		pedidoEm: data(v.criado_em) as Date,
 		pedidoPor: v.pedido_por,
+		podeCancelar: v.pode_cancelar,
 	}))
 	/** Quem anexou o documento mais recente da lista; nulo quando ele veio do app. */
 	const maisRecente = lista.reduce<(typeof lista)[number] | null>(

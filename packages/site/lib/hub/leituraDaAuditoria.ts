@@ -33,6 +33,8 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	confirmar_anexo: { titulo: 'Documento anexado', tipo: 'DOCUMENTO_ANEXADO' },
 	// o documento fora da lista (task 89)
 	pedir_documento_personalizado: { titulo: 'Documento fora da lista pedido', tipo: 'DOCUMENTO_ANEXADO' },
+	// task 97: o pedido sem arquivo cancelado por quem pediu (ou pelo Gerente)
+	cancelar_pedido_de_documento: { titulo: 'Pedido de documento cancelado', tipo: 'DOCUMENTO_ANEXADO' },
 	iniciar_anexo_personalizado: {
 		titulo: 'Envio de documento fora da lista iniciado',
 		tipo: 'DOCUMENTO_ANEXADO',

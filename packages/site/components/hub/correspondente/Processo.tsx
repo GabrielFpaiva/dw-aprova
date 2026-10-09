@@ -100,7 +100,14 @@ export interface ProcessoProps {
 	historico?: ReactNode
 	etapas: PassoLinhaDoTempo[]
 	retornos: { id: string; tipo: TipoRetorno; titulo: string; detalhe: string }[]
-	documentos: { id: string; nome: string; situacao: SituacaoDocumentoLista; href?: string }[]
+	/** `aoCancelar`: o pedido de documento personalizado que o correspondente pode cancelar (task 97). */
+	documentos: {
+		id: string
+		nome: string
+		situacao: SituacaoDocumentoLista
+		href?: string
+		aoCancelar?: () => void
+	}[]
 	/**
 	 * O "Pedir documento" da aba Documentos (task 89): um documento fora da lista, pedido ao corretor ou
 	 * já anexado. Sem a prop (negociação encerrada, ou a API de antes), a aba não oferece.

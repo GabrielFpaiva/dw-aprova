@@ -134,3 +134,24 @@ describe('a linha do documento personalizado na B09', () => {
 		expect(linhaDaVaga(vaga(null), null).acao).toBeUndefined()
 	})
 })
+
+/** Task 97: quem pediu, ou o Gerente, cancela o pedido sem arquivo; a API diz quando (`podeCancelar`). */
+describe('o "Cancelar pedido" na linha do documento personalizado', () => {
+	it('com podeCancelar, o pedido pendente oferece cancelar ao lado do anexar', () => {
+		expect(linhaDaVaga({ ...vaga(null), podeCancelar: true }, ATIVA)).toMatchObject({
+			acao: 'Anexar',
+			acaoSecundaria: 'Cancelar pedido',
+		})
+	})
+
+	it('sem podeCancelar (de outra pessoa, com arquivo, ou a API de antes), nada de cancelar', () => {
+		expect(linhaDaVaga({ ...vaga(null), podeCancelar: false }, ATIVA).acaoSecundaria).toBeUndefined()
+		expect(linhaDaVaga(vaga(null), ATIVA).acaoSecundaria).toBeUndefined()
+	})
+
+	it('o Gerente (somente leitura) também cancela', () => {
+		expect(linhaDaVaga({ ...vaga(null), podeCancelar: true }, ATIVA, true).acaoSecundaria).toBe(
+			'Cancelar pedido',
+		)
+	})
+})

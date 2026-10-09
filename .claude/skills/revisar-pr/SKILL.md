@@ -340,6 +340,24 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 
 ### 3. Estado assíncrono na tela
 
+- **Releitura que falha dentro do catch deixa o diálogo bloqueado.** A recusa terminal do DELETE
+  (403/404/409) relê a tela dentro do `catch`; se esse GET falha, ele lança por fora e pula o fechamento,
+  mantendo `enviando: true`, com Voltar e Esc bloqueados. Trate a falha da releitura também, feche o
+  diálogo depois da tentativa e preserve o motivo da recusa no aviso, sem dizer que atualizou se o GET
+  falhou. Prove os três códigos com a releitura recusada. *#226, `ProcessoConectada` e
+  `DocumentosConectada` (`encerrarCancelamentoRecusado`).*
+- **Callback real que esconde a falha da releitura.** `useLeitura.recarregar` usa `relerSemRepetir`,
+  que resolve mesmo se o GET falhar; `mutate()` do SWR sem dado também devolve o cache anterior no erro.
+  Um `catch` testado só com uma promessa rejeitada não prova o caminho da tela. Quando o aviso depende
+  da atualização, use o GET como dado de `mutate` com `throwOnError` e retorne um resultado explícito,
+  como `recarregarComResultado`; uma releitura global resolvida não comprova este caminho. Teste com
+  o SWR real e dado antigo no cache, conferindo o aviso no erro e o cache atualizado no sucesso.
+  *Novo feedback da #226, `relerComResultado` × cancelamento recusado.*
+- **DELETE confirmado seguido de GET que falha.** O resultado da escrita já vale, mas o cache ainda
+  mostra a linha e oferece a mesma ação. Retire o pedido do cache só depois do DELETE confirmado,
+  espere a tentativa de releitura e avise quando ela falhar; não mande repetir a escrita que já deu
+  certo. Confira o caminho de sucesso além do `catch`, com SWR real, outro pedido preservado no cache
+  e DELETE recusado sem remoção local. *Segundo review da #226, `cancelarPedidoEAtualizar`.*
 - **Resposta velha sobrescreve a nova.** Toda edição do campo invalida a busca em voo (ref/id da
   requisição), inclusive quando o valor fica incompleto; e redigitar o mesmo valor busca de novo.
   *#105, CEP no ViaCEP.*
@@ -625,6 +643,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 
 ### 7. Auditoria e documento
 
+- **Entidade nova fora da categoria da auditoria.** Gravar uma ação de documento com entidade
+  `documento_personalizado` não a põe no filtro DOCUMENTOS da A12: a categoria precisa incluir essa
+  entidade em `CATEGORIAS_DA_TRILHA`. Teste a query filtrada de verdade, a lista e o total, com pedido,
+  cancelamento e documento comum, excluindo os eventos de outros assuntos. *#226.*
 - **Caminho que contorna o download auditado.** O leitor nativo de PDF do navegador tem botão de
   baixar/imprimir que usa o arquivo original: sai sem carimbo e sem evento `DOWNLOAD`. `#toolbar=0`
   só esconde no Chrome/Edge. Prévia carimbada ou pdf.js fecha de vez (decisão pendente). *#102.*

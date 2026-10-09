@@ -234,6 +234,8 @@ export const DADOS_POR_ACAO = {
 	 * não aqui: texto livre pode trazer dado pessoal. `vagaNova` quando o anexo abriu a vaga junto.
 	 */
 	pedir_documento_personalizado: z.object({ negociacaoId: z.string() }),
+	/** Task 97: o pedido sem arquivo cancelado por quem pediu (ou pelo Gerente). A vaga some; fica isto. */
+	cancelar_pedido_de_documento: z.object({ negociacaoId: z.string() }),
 	iniciar_anexo_personalizado: z.object({
 		situacao: z.string(),
 		retomada: z.boolean(),

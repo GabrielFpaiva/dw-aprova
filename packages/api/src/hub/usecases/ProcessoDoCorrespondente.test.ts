@@ -838,6 +838,7 @@ describe('hub · C02 processo do correspondente', () => {
 					descricao: pendente.descricao,
 					pedidoEm: diasAtras(3, AGORA),
 					pedidoPor: 'Correspondente de Teste',
+					podeCancelar: true,
 				},
 			])
 			// dois personalizados vivos na mesma negociação: uma vaga cada, os dois na lista, com o nome
@@ -848,6 +849,47 @@ describe('hub · C02 processo do correspondente', () => {
 				]),
 			)
 			expect(tela.podePedirDocumento).toBe(true)
+		},
+		LENTO,
+	)
+
+	/**
+	 * Task 97: o correspondente cancela o pedido que ele fez, enquanto nenhum documento aponta para a vaga.
+	 * O do corretor, e o que tem um envio parado, aparecem sem a ação.
+	 */
+	it(
+		'"Cancelar pedido" só no pedido do correspondente sem nenhum arquivo',
+		async () => {
+			const { c, n, p } = await processo('DOCUMENTOS_RECEBIDOS')
+			const vaga = (nome: string, criadoPor: string, dias: number) => ({
+				id: randomUUID(),
+				clienteId: c.id,
+				negociacaoId: n.id,
+				nome,
+				descricao: `descrição de ${nome}`,
+				criadoPor,
+				createdAt: diasAtras(dias, AGORA),
+			})
+			const meu = vaga('Declaração do empregador', CORRESPONDENTE_ID, 3)
+			const doCorretor = vaga('Certidão de casamento', CORRETOR_ID, 2)
+			const comEnvioParado = vaga('Comprovante de pensão', CORRESPONDENTE_ID, 1)
+			await db.insert(documentoPersonalizado).values([meu, doCorretor, comEnvioParado])
+			await criarDocumento({
+				clienteId: c.id,
+				negociacaoId: n.id,
+				tipo: 'PERSONALIZADO',
+				situacao: 'ENVIANDO',
+				personalizadoId: comEnvioParado.id,
+				nomePersonalizado: comEnvioParado.nome,
+				descricaoPersonalizada: comEnvioParado.descricao,
+			})
+
+			const tela = await ler(p.id)
+			expect(tela.pedidos.map(v => [v.nome, v.podeCancelar])).toEqual([
+				[meu.nome, true],
+				[doCorretor.nome, false],
+				[comEnvioParado.nome, false],
+			])
 		},
 		LENTO,
 	)

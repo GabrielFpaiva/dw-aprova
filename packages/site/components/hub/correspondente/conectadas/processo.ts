@@ -81,7 +81,15 @@ export interface ProcessoLido {
 		nome?: string | null
 	}[]
 	/** Os pedidos de documento personalizado ainda sem arquivo (task 89); a API de antes não manda. */
-	pedidos?: { id: string; nome: string; descricao: string; pedidoEm: Date; pedidoPor: string | null }[]
+	pedidos?: {
+		id: string
+		nome: string
+		descricao: string
+		pedidoEm: Date
+		pedidoPor: string | null
+		/** Task 97: o correspondente pediu, e ninguém anexou nada; a API de antes não manda. */
+		podeCancelar?: boolean
+	}[]
 	/** Se a C02 oferece "Pedir documento" (task 89): só com a negociação viva. */
 	podePedirDocumento?: boolean
 	/**

@@ -22,3 +22,7 @@ export type ApplicationErrors =
 	| 'ARQUIVO_DO_DOCUMENTO_NAO_ENCONTRADO'
 	/** A vaga personalizada não existe, ou é de outra negociação (task 89). */
 	| 'DOCUMENTO_PERSONALIZADO_NAO_ENCONTRADO'
+	/** Task 97: o pedido já tem arquivo (mesmo um envio em andamento), então não se cancela mais. */
+	| 'PEDIDO_COM_ANEXO'
+	/** Task 97: só quem pediu, ou o Gerente, cancela o pedido de documento personalizado. */
+	| 'PEDIDO_DE_OUTRA_PESSOA'

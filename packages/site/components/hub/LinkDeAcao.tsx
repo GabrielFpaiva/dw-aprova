@@ -15,6 +15,7 @@ export function LinkDeAcao({
 	forma,
 	destaque,
 	icone: Icone,
+	rotulo,
 	children,
 }: {
 	aoClicar?: () => void
@@ -24,6 +25,8 @@ export function LinkDeAcao({
 	forma?: 'botao'
 	destaque?: boolean
 	icone?: LucideIcon
+	/** O nome acessível quando o texto se repete na lista: "Cancelar pedido: Declaração do empregador". */
+	rotulo?: string
 	children: ReactNode
 }) {
 	return (
@@ -34,6 +37,7 @@ export function LinkDeAcao({
 			data-tom={tom}
 			data-forma={forma}
 			data-destaque={destaque || undefined}
+			aria-label={rotulo}
 			disabled={desabilitado}
 			aria-disabled={carregando || undefined}
 			aria-busy={carregando || undefined}
