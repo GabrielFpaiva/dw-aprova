@@ -1,5 +1,5 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { UnidadeRepository } from '@estoque/repositories'
+import { UnidadeRepository, valorDoEmpreendimentoTravado } from '@estoque/repositories'
 import type { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao, MOVIMENTO_DE_UNIDADE } from '@negociacao/enums'
 import type { ApplicationErrors } from '@negociacao/errors'
@@ -139,29 +139,29 @@ export class AvancarEtapa extends Handler<typeof AvancarEtapaInputSchema, typeof
 				})
 			}
 			const de = negociacao.etapa
-			const carregarUnidade = async (travar = false) => {
-				const id = negociacao.unidadeId.value
+			/** Só a negociação de antes da task 93 tem unidade; a nova não mexe no estoque. */
+			const carregarUnidade = async (id: string, travar = false) => {
 				const unidade = travar
 					? await this.unidades.findByIdTravada(id, transaction)
 					: await this.unidades.findById(id, transaction)
 				if (!unidade) {
-					throw new BaseError<ApplicationErrors>('UNIDADE_INDISPONIVEL', {
-						unidadeId: negociacao.unidadeId.value,
-					})
+					throw new BaseError<ApplicationErrors>('UNIDADE_INDISPONIVEL', { unidadeId: id })
 				}
 				return unidade
 			}
 
 			if (destino === EtapaNegociacao.CONTRATO_ASSINADO) {
 				/**
-				 * A venda congela aqui (task 70): o VGV é o valor da unidade agora, e a comissão, o
-				 * percentual da `G05` agora, lido na mesma transação. A unidade sai travada, depois da
-				 * negociação (a ordem do cancelamento; o `EditarUnidade` não trava negociação): uma
-				 * edição de preço em voo termina antes, e o VGV é o valor que ela gravou.
+				 * A venda congela aqui (task 70): o VGV é o valor agora, e a comissão, o percentual da `G05`
+				 * agora, lido na mesma transação. O valor é o do empreendimento (task 93, reunião de 08/10),
+				 * ou o da unidade, na negociação de antes. A linha sai travada, depois da negociação (a ordem
+				 * do cancelamento): uma edição de preço em voo termina antes, e o VGV é o valor que ela gravou.
 				 */
-				const unidade = await carregarUnidade(true)
+				const vgv = negociacao.unidadeId
+					? (await carregarUnidade(negociacao.unidadeId.value, true)).valor
+					: await this.valorDoEmpreendimento(negociacao, transaction)
 				negociacao.assinarContrato({
-					vgv: unidade.valor,
+					vgv,
 					comissaoPercentual: await comissaoPercentualVigente(transaction),
 					em: new Date(),
 				})
@@ -174,8 +174,8 @@ export class AvancarEtapa extends Handler<typeof AvancarEtapaInputSchema, typeof
 			await this.negociacoes.save(negociacao, transaction)
 
 			const movimento = MOVIMENTO_DE_UNIDADE[negociacao.etapa]
-			if (movimento) {
-				const unidade = await carregarUnidade()
+			if (movimento && negociacao.unidadeId) {
+				const unidade = await carregarUnidade(negociacao.unidadeId.value)
 
 				await moverUnidade(
 					this.unidades,
@@ -197,5 +197,15 @@ export class AvancarEtapa extends Handler<typeof AvancarEtapaInputSchema, typeof
 
 			return { etapa: negociacao.etapa }
 		})
+	}
+
+	/** Sem o valor do prédio, a venda não tem VGV: o Gerente informa no cadastro do empreendimento (task 93). */
+	private async valorDoEmpreendimento(negociacao: Negociacao, transaction: Transaction): Promise<string> {
+		const empreendimentoId = negociacao.empreendimentoId?.value as string
+		const valor = await valorDoEmpreendimentoTravado(empreendimentoId, transaction)
+		if (!valor) {
+			throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_SEM_VALOR', { empreendimentoId })
+		}
+		return valor
 	}
 }

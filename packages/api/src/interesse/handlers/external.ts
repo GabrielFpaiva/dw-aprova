@@ -7,6 +7,7 @@ export const rotasExternas: RouteRegistrar = rota => {
 		status: 201,
 		erros: {
 			UNIDADE_INDISPONIVEL: 409,
+			EMPREENDIMENTO_INDISPONIVEL: 409,
 			INTERESSE_JA_REGISTRADO: 409,
 		},
 	})

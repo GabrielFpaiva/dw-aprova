@@ -7,12 +7,14 @@ import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
 	CLIENTE_ID,
 	CORRETOR_ID,
+	EMPREENDIMENTO_ID,
 	semearCliente,
 	semearCorretores,
 	semearUnidade,
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { eq } from 'drizzle-orm'
 
 const UNIDADE_A = '5a1b3c7d-9e2f-4a68-8b31-0c4d6e7f8a92'
 const UNIDADE_B = '6b2c4d8e-0f3a-4b79-9c42-1d5e7f8a9b03'
@@ -220,5 +222,49 @@ describe('constraints do fluxo comercial', () => {
 		expect(
 			ehViolacaoDeUnicidade(mesmaUnidade.error, CONSTRAINT.SOLICITACAO_UNIDADE_NOVA_PENDENTE_UNICA),
 		).toBe(true)
+	})
+
+	/** Task 93 (reunião de 08/10): o interesse sem unidade aponta o empreendimento e a preferência de andar. */
+	describe('sem unidade (0064)', () => {
+		const semUnidade = (estado: 'RECEBIDO' | 'NAO_SELECIONADO' = 'RECEBIDO') => ({
+			id: randomUUID(),
+			clienteId: CLIENTE_ID,
+			empreendimentoId: EMPREENDIMENTO_ID,
+			preferenciaAndar: 'TERREO' as const,
+			corretorId: CORRETOR_ID,
+			estado,
+		})
+
+		it('recusa dois interesses vivos do mesmo cliente no mesmo empreendimento', async () => {
+			await db.insert(interesse).values(semUnidade())
+
+			const { error } = await tryCatchAsync(() => db.insert(interesse).values(semUnidade()))
+
+			expect(ehViolacaoDeUnicidade(error, CONSTRAINT.INTERESSE_CLIENTE_EMPREENDIMENTO_ATIVO_UNICO)).toBe(true)
+		})
+
+		it('o de antes, com duas unidades vivas no mesmo prédio, continua aceito', async () => {
+			await db.insert(interesse).values(umInteresse(UNIDADE_A))
+			await db.insert(interesse).values(umInteresse(UNIDADE_B))
+			await db.insert(interesse).values(semUnidade())
+
+			expect(await db.select().from(interesse)).toHaveLength(3)
+		})
+
+		it('com unidade, o empreendimento é sempre o dela: o gatilho o deriva', async () => {
+			const linha = umInteresse(UNIDADE_A)
+			await db.insert(interesse).values(linha)
+
+			const [gravado] = await db.select().from(interesse).where(eq(interesse.id, linha.id))
+			expect(gravado?.empreendimentoId).toBe(EMPREENDIMENTO_ID)
+		})
+
+		it('sem unidade e sem empreendimento, o banco recusa', async () => {
+			const { error } = await tryCatchAsync(() =>
+				db.insert(interesse).values({ ...semUnidade(), empreendimentoId: undefined }),
+			)
+
+			expect((error as { cause?: { code?: string } })?.cause?.code).toBe('23502')
+		})
 	})
 })

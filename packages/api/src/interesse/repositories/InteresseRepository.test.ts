@@ -50,7 +50,7 @@ describe('InteresseRepository', () => {
 		const interesse = novo()
 		await repository.save(interesse)
 
-		expect((await repository.findById(interesse.id.value))?.unidadeId.value).toBe(UNIDADE_A)
+		expect((await repository.findById(interesse.id.value))?.unidadeId?.value).toBe(UNIDADE_A)
 	})
 
 	it('regrava o mesmo interesse sem duplicar, preservando a etapa', async () => {
@@ -73,7 +73,7 @@ describe('InteresseRepository', () => {
 		const vivos = await repository.findVivosDoCliente(CLIENTE_ID)
 
 		expect(vivos).toHaveLength(1)
-		expect(vivos[0]?.unidadeId.value).toBe(UNIDADE_A)
+		expect(vivos[0]?.unidadeId?.value).toBe(UNIDADE_A)
 	})
 
 	it('lista os vivos da unidade, de clientes diferentes', async () => {

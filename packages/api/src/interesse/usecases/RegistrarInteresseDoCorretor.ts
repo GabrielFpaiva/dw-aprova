@@ -2,27 +2,33 @@ import type { ApplicationErrors as ClienteErrors } from '@cliente/errors'
 import { alcanca, escopoDe } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
-import { EstadoUnidade } from '@estoque/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { UnidadeRepository } from '@estoque/repositories'
+import { EmpreendimentoRepository, UnidadeRepository } from '@estoque/repositories'
 import { Interesse } from '@interesse/entities'
-import type { ApplicationErrors } from '@interesse/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { InteresseRepository } from '@interesse/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
-import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import {
+	ALVO_DO_PEDIDO,
+	ehInteresseRepetido,
+	MENSAGEM_SEM_ALVO,
+	pedidoTemAlvo,
+	resolverAlvo,
+} from './alvoDoPedido'
 
-export const RegistrarInteresseDoCorretorInputSchema = z.object({
-	clienteId: z.uuid(),
-	unidadeId: z.uuid(),
-	observacao: z.string().max(500).nullish(),
-})
+export const RegistrarInteresseDoCorretorInputSchema = z
+	.object({
+		clienteId: z.uuid(),
+		...ALVO_DO_PEDIDO,
+		observacao: z.string().max(500).nullish(),
+	})
+	.refine(pedidoTemAlvo, MENSAGEM_SEM_ALVO)
 
 export const RegistrarInteresseDoCorretorOutputSchema = z.object({
 	id: z.string(),
@@ -32,9 +38,9 @@ export const RegistrarInteresseDoCorretorOutputSchema = z.object({
  * O `Tenho interesse` feito pelo corretor, no Hub (lacuna 3 da spec, fechada em 28/09). O cliente
  * cadastrado no Hub não tem o app aberto, e sem interesse não há negociação.
  *
- * Mesmas regras do `RegistrarInteresse` do app: a unidade tem de estar no estoque e num
- * empreendimento publicado (pré-lançamento não se negocia; decisões da supertask de 29/09, item 3), não é bloqueada,
- * e o índice parcial arbitra o interesse repetido. O que muda é quem fala pelo cliente: o corretor,
+ * Mesmas regras do `RegistrarInteresse` do app: o empreendimento e a preferência de andar (task 93), o
+ * empreendimento publicado (pré-lançamento não se negocia; decisões da supertask de 29/09, item 3), e o
+ * índice parcial arbitra o interesse repetido. O que muda é quem fala pelo cliente: o corretor,
  * só na própria carteira. Cliente de outra carteira responde como inexistente.
  */
 @injectable()
@@ -52,6 +58,7 @@ export class RegistrarInteresseDoCorretor extends Handler<
 		private readonly interesses: InteresseRepository,
 		private readonly clientes: ClienteRepository,
 		private readonly unidades: UnidadeRepository,
+		private readonly empreendimentos: EmpreendimentoRepository,
 	) {
 		super()
 	}
@@ -66,14 +73,15 @@ export class RegistrarInteresseDoCorretor extends Handler<
 				throw new BaseError<ClienteErrors>('CLIENTE_NAO_ENCONTRADO', { id: input.clienteId })
 			}
 
-			const unidade = await this.unidades.findAVenda(input.unidadeId, transaction)
-			if (!unidade || unidade.estado !== EstadoUnidade.DISPONIVEL) {
-				throw new BaseError<ApplicationErrors>('UNIDADE_INDISPONIVEL', { unidadeId: input.unidadeId })
-			}
+			const alvo = await resolverAlvo(
+				input,
+				{ empreendimentos: this.empreendimentos, unidades: this.unidades },
+				transaction,
+			)
 
 			const interesse = Interesse.criar({
+				...alvo,
 				clienteId: cliente.id.value,
-				unidadeId: input.unidadeId,
 				corretorId: (ctx.usuario as AuthenticatedUser).id,
 				observacao: input.observacao ?? null,
 			})
@@ -81,9 +89,7 @@ export class RegistrarInteresseDoCorretor extends Handler<
 			try {
 				await this.interesses.save(interesse, transaction)
 			} catch (erro) {
-				if (ehViolacaoDeUnicidade(erro, CONSTRAINT.INTERESSE_CLIENTE_UNIDADE_ATIVO_UNICO)) {
-					throw new BaseError<ApplicationErrors>('INTERESSE_JA_REGISTRADO')
-				}
+				if (ehInteresseRepetido(erro)) throw new BaseError('INTERESSE_JA_REGISTRADO')
 				throw erro
 			}
 
@@ -91,7 +97,7 @@ export class RegistrarInteresseDoCorretor extends Handler<
 				entidade: 'interesse',
 				entidadeId: interesse.id.value,
 				clienteId: interesse.clienteId.value,
-				dados: { unidadeId: input.unidadeId, estado: interesse.estado },
+				dados: { ...interesse.alvo, estado: interesse.estado },
 			})
 
 			return { id: interesse.id.value }

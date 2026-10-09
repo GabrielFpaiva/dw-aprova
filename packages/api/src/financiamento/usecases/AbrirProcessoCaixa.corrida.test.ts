@@ -127,7 +127,7 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		// A assinatura é comercial: o processo fica em CONFORME, a negociação é que avança.
 		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.CONFORME)
 		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.CONTRATO_ASSINADO)
-		expect((await env.us.findById(env.n.unidadeId.value))?.estado).toBe(EstadoUnidade.RESERVADA)
+		expect((await env.us.findById(env.n.unidadeId?.value as string))?.estado).toBe(EstadoUnidade.RESERVADA)
 		expect((await eventosDe('registrar_contrato_assinado'))[0]).toMatchObject({
 			entidadeId: id,
 			clienteId: env.n.clienteId.value,
@@ -168,7 +168,10 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		})
 
 		// Mudar o preço da unidade e o percentual depois não mexe no que foi assinado.
-		await db.update(unidade).set({ valor: '199000.00' }).where(eq(unidade.id, env.n.unidadeId.value))
+		await db
+			.update(unidade)
+			.set({ valor: '199000.00' })
+			.where(eq(unidade.id, env.n.unidadeId?.value as string))
 		await db.update(regraOperacional).set({ comissaoPercentual: '7.00' })
 		expect((await env.ns.findById(env.n.id.value))?.venda).toMatchObject({
 			vgv: '180000.00',
@@ -185,7 +188,10 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		await retorno(id, 'CONFORMIDADE')
 		let assinatura: Promise<unknown> = Promise.resolve()
 		await db.transaction(async tx => {
-			await tx.update(unidade).set({ valor: '199000.00' }).where(eq(unidade.id, env.n.unidadeId.value))
+			await tx
+				.update(unidade)
+				.set({ valor: '199000.00' })
+				.where(eq(unidade.id, env.n.unidadeId?.value as string))
 			assinatura = env.bed
 				.resolve<RegistrarContratoAssinado>(RegistrarContratoAssinado)
 				.execute({ id }, corretor)
@@ -224,7 +230,7 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 	it('falha ao reservar reverte processo e negociação', async () => {
 		const id = await analisar()
 		await retorno(id, 'CONFORMIDADE')
-		const u = (await env.us.findById(env.n.unidadeId.value))!
+		const u = (await env.us.findById(env.n.unidadeId?.value as string))!
 		u.reservar()
 		await env.us.save(u)
 		expect(
@@ -302,6 +308,41 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		await retorno(id, 'CONFORMIDADE')
 		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.CONFORME)
 		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
-		expect((await env.us.findById(env.n.unidadeId.value))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
+		expect((await env.us.findById(env.n.unidadeId?.value as string))?.estado).toBe(
+			EstadoUnidade.EM_NEGOCIACAO,
+		)
+	})
+
+	/** Task 93 (reunião de 08/10): sem unidade, o VGV é o valor do empreendimento, e nada sai do estoque. */
+	describe('sem unidade', () => {
+		const assinarSemUnidade = async (valorDoEmpreendimento: string | null) => {
+			await env.bed.destroy()
+			env = await prepararFinanciamento('integration', { semUnidade: true, valorDoEmpreendimento })
+			const id = await analisar()
+			await retorno(id, 'CONFORMIDADE')
+			return id
+		}
+
+		it('o contrato congela o valor do empreendimento como VGV', async () => {
+			const id = await assinarSemUnidade('250000.00')
+
+			await env.bed.resolve<RegistrarContratoAssinado>(RegistrarContratoAssinado).execute({ id }, corretor)
+
+			const negociacao = await env.ns.findById(env.n.id.value)
+			expect(negociacao?.etapa).toBe(EtapaNegociacao.CONTRATO_ASSINADO)
+			expect(negociacao?.unidadeId).toBeNull()
+			expect(negociacao?.venda?.vgv).toBe('250000.00')
+		})
+
+		it('sem o valor do empreendimento, o contrato não assina', async () => {
+			const id = await assinarSemUnidade(null)
+
+			const erro = await erroDe(
+				env.bed.resolve<RegistrarContratoAssinado>(RegistrarContratoAssinado).execute({ id }, corretor),
+			)
+
+			expect(erro.code).toBe('EMPREENDIMENTO_SEM_VALOR')
+			expect((await env.ns.findById(env.n.id.value))?.etapa).not.toBe(EtapaNegociacao.CONTRATO_ASSINADO)
+		})
 	})
 })

@@ -1,3 +1,4 @@
+import type { PreferenciaAndar } from '@estoque/enums'
 import { Negociacao } from '@negociacao/entities'
 import { ETAPAS_TERMINAIS, type EtapaNegociacao } from '@negociacao/enums'
 import type { EscopoDeNegociacoes } from '@negociacao/objects'
@@ -15,6 +16,8 @@ const toEntity = (row: Row): Negociacao =>
 	Negociacao.restore({
 		id: row.id,
 		clienteId: row.clienteId,
+		empreendimentoId: row.empreendimentoId,
+		preferenciaAndar: row.preferenciaAndar as PreferenciaAndar | null,
 		unidadeId: row.unidadeId,
 		corretorId: row.corretorId,
 		interesseId: row.interesseId,
@@ -131,7 +134,7 @@ export class DrizzleNegociacaoRepository extends NegociacaoRepository {
 	async save(entity: Negociacao, tx?: Transaction): Promise<void> {
 		const conn = tx ?? db
 		const valores = {
-			unidadeId: entity.unidadeId.value,
+			unidadeId: entity.unidadeId?.value ?? null,
 			correspondenteId: entity.correspondenteId?.value ?? null,
 			etapa: entity.etapa,
 			encerradaEm: entity.encerradaEm,
@@ -150,6 +153,9 @@ export class DrizzleNegociacaoRepository extends NegociacaoRepository {
 			.values({
 				id: entity.id.value,
 				clienteId: entity.clienteId.value,
+				/** Nulo só na de antes, com unidade: o gatilho da 0064 (task 93) o deriva dela. */
+				empreendimentoId: entity.empreendimentoId?.value as string,
+				preferenciaAndar: entity.preferenciaAndar,
 				corretorId: entity.corretorId.value,
 				interesseId: entity.interesseId.value,
 				...valores,

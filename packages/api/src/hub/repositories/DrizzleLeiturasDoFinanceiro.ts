@@ -1,6 +1,7 @@
 import { EtapaFinanceiro, ORDEM_DO_FINANCEIRO } from '@financeiro/enums'
 import { financeiroDaLinha } from '@financeiro/repositories/DrizzleFinanceiroRepository'
 import { vistaDoFinanceiro } from '@financeiro/usecases/schemas'
+import { preferenciaDescrita } from '@shared/db/alvoNoSql'
 import { db } from '@shared/db/drizzle'
 import { cliente, empreendimento, financeiro, negociacao, unidade, usuario } from '@shared/db/drizzle/schema'
 import { and, asc, desc, eq, ne, sql } from 'drizzle-orm'
@@ -58,14 +59,15 @@ export async function filaDoFinanceiro(etapa?: EtapaFinanceiro): Promise<FilaDoF
 			financeiro,
 			clienteId: cliente.id,
 			cliente: sql<string>`coalesce(${cliente.nome}, 'Cliente sem nome')`,
-			unidade: sql<string>`${empreendimento.nome} || ' · ' || ${unidade.bloco} || ' · ' || ${unidade.numero}`,
+			// a unidade (o de antes) ou a preferência de andar (task 93)
+			unidade: sql<string>`${empreendimento.nome} || ' · ' || coalesce(${unidade.bloco} || ' · ' || ${unidade.numero}, ${sql.raw(preferenciaDescrita('negociacao.preferencia_andar'))})`,
 			corretor: usuario.nome,
 		})
 		.from(financeiro)
 		.innerJoin(negociacao, eq(negociacao.id, financeiro.negociacaoId))
 		.innerJoin(cliente, eq(cliente.id, negociacao.clienteId))
-		.innerJoin(unidade, eq(unidade.id, negociacao.unidadeId))
-		.innerJoin(empreendimento, eq(empreendimento.id, unidade.empreendimentoId))
+		.leftJoin(unidade, eq(unidade.id, negociacao.unidadeId))
+		.innerJoin(empreendimento, eq(empreendimento.id, negociacao.empreendimentoId))
 		.innerJoin(usuario, eq(usuario.id, negociacao.corretorId))
 		.where(
 			and(NA_FILA, etapa ? eq(financeiro.etapa, etapa) : ne(financeiro.etapa, EtapaFinanceiro.ENCERRADO)),

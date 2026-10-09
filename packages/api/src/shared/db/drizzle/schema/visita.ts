@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { check, index, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { cliente } from './cliente'
-import { unidade } from './estoque'
+import { empreendimento, unidade } from './estoque'
 import { interesse } from './interesse'
 import { usuario } from './usuario'
 
@@ -39,9 +39,17 @@ export const visita = pgTable(
 		clienteId: uuid('cliente_id')
 			.notNull()
 			.references(() => cliente.id),
-		unidadeId: uuid('unidade_id')
+		/** Copiado do interesse, como a unidade era (task 93: a visita nova não tem unidade). */
+		empreendimentoId: uuid('empreendimento_id')
 			.notNull()
-			.references(() => unidade.id),
+			.references(() => empreendimento.id)
+			/**
+			 * Sem empreendimento na escrita, vai nulo e o gatilho `empreendimento_pela_unidade` (0064) o deriva da
+			 * unidade: é a escrita do que tem unidade (a API de antes, os testes que semeiam unidade). Sem os dois,
+			 * o NOT NULL recusa.
+			 */
+			.$defaultFn(() => null as unknown as string),
+		unidadeId: uuid('unidade_id').references(() => unidade.id),
 		corretorId: uuid('corretor_id').references(() => usuario.id),
 		estado: estadoVisita('estado').notNull().default('AGENDADA'),
 		inicioEm: timestamp('inicio_em', { withTimezone: true }).notNull(),

@@ -5,7 +5,10 @@ import { EtapaFinanceiro } from '@financeiro/enums'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { negociacao as negociacaoTabela } from '@shared/db/drizzle/schema'
+import {
+	empreendimento as empreendimentoTabela,
+	negociacao as negociacaoTabela,
+} from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
@@ -283,5 +286,35 @@ describe('hub · A06 negociação na visão do Gerente', () => {
 		const { negociacao: n } = await negociacao()
 
 		expect(await ler(n.id)).not.toHaveProperty('telefone')
+	})
+
+	/** Task 93 (reunião de 08/10): a negociação sem unidade aparece pelo empreendimento e a preferência. */
+	it('a negociação sem unidade mostra o empreendimento, a preferência e o valor do prédio', async () => {
+		await db
+			.update(empreendimentoTabela)
+			.set({ valor: '250000.00' })
+			.where(eq(empreendimentoTabela.id, empreendimentoId))
+		const cliente = await criarCliente({ corretorId: OUTRO_CORRETOR, nome: 'Ana Paula Santos' })
+		const n = await criarNegociacao({
+			clienteId: cliente.id,
+			unidadeId: null,
+			empreendimentoId,
+			preferenciaAndar: 'ULTIMO',
+			corretorId: OUTRO_CORRETOR,
+			correspondenteId: CORRESPONDENTE_ID,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+		})
+
+		const lida = await ler(n.id)
+
+		expect(lida.negociacao.unidade).toBe('Reserva do Vale · Último andar')
+		expect(lida.negociacao.valor).toBe('250000.00')
+		expect(lida.unidade).toMatchObject({
+			empreendimentoId,
+			empreendimento: 'Reserva do Vale',
+			preferenciaAndar: 'ULTIMO',
+			bloco: null,
+			numero: null,
+		})
 	})
 })

@@ -99,7 +99,8 @@ export class AgendarVisita extends Handler<
 			const visita = Visita.criar({
 				interesseId: interesse.id.value,
 				clienteId: interesse.clienteId.value,
-				unidadeId: interesse.unidadeId.value,
+				empreendimentoId: interesse.empreendimentoId?.value ?? null,
+				unidadeId: interesse.unidadeId?.value ?? null,
 				corretorId: interesse.corretorId?.value ?? null,
 				inicioEm: input.inicioEm,
 				duracaoMinutos: input.duracaoMinutos,
@@ -139,7 +140,7 @@ export class AgendarVisita extends Handler<
 				clienteId: visita.clienteId.value,
 				dados: {
 					interesseId: visita.interesseId.value,
-					unidadeId: visita.unidadeId.value,
+					...interesse.alvo,
 					inicioEm: visita.inicioEm.toISOString(),
 				},
 			})

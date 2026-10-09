@@ -1,3 +1,4 @@
+import { PreferenciaAndar } from '@estoque/enums'
 import { ETAPAS_TERMINAIS, EtapaNegociacao, ORDEM } from '@negociacao/enums'
 import type { DomainErrors } from '@negociacao/errors'
 import { AggregateRoot } from '@shared/entities'
@@ -7,7 +8,14 @@ import { BaseError } from '@shared/types/BaseError'
 export interface NegociacaoProps {
 	id: string
 	clienteId: string
-	unidadeId: string
+	/**
+	 * Do banco, sempre. Opcionais aqui para quem monta a de antes à mão (testes) e para o Mock, que guarda a
+	 * de antes criada sem o empreendimento (o banco o derivaria da unidade).
+	 */
+	empreendimentoId?: string | null
+	preferenciaAndar?: PreferenciaAndar | null
+	/** Só a negociação de antes da task 93 tem unidade. */
+	unidadeId: string | null
 	corretorId: string
 	interesseId: string
 	correspondenteId: string | null
@@ -69,9 +77,16 @@ const ETAPAS_COM_CONTRATO: ReadonlySet<EtapaNegociacao> = new Set([
 	EtapaNegociacao.CANCELADA,
 ])
 
-export interface NovaNegociacao {
+/**
+ * Para onde a negociação aponta, copiado do interesse (task 93): o empreendimento com a preferência de
+ * andar, ou a unidade, no interesse de antes.
+ */
+export type AlvoDaNegociacao =
+	| { empreendimentoId: string; preferenciaAndar: PreferenciaAndar; unidadeId?: undefined }
+	| { unidadeId: string; empreendimentoId?: string | null; preferenciaAndar?: null }
+
+export type NovaNegociacao = AlvoDaNegociacao & {
 	clienteId: string
-	unidadeId: string
 	corretorId: string
 	interesseId: string
 	correspondenteId: string | null
@@ -88,7 +103,9 @@ export class Negociacao extends AggregateRoot {
 	private constructor(
 		id: Id,
 		readonly clienteId: Id,
-		private unidade: Id,
+		readonly empreendimentoId: Id | null,
+		readonly preferenciaAndar: PreferenciaAndar | null,
+		private unidade: Id | null,
 		readonly corretorId: Id,
 		readonly interesseId: Id,
 		private correspondente: Id | null,
@@ -102,10 +119,18 @@ export class Negociacao extends AggregateRoot {
 	}
 
 	static criar(props: NovaNegociacao): Negociacao {
+		if (props.unidadeId === undefined && !Object.values(PreferenciaAndar).includes(props.preferenciaAndar)) {
+			throw new BaseError<DomainErrors>('NEGOCIACAO_CORROMPIDA', {
+				motivo: 'sem unidade exige preferência de andar',
+				valor: props.preferenciaAndar,
+			})
+		}
 		return new Negociacao(
 			new Id(),
 			new Id(props.clienteId),
-			new Id(props.unidadeId),
+			props.empreendimentoId ? new Id(props.empreendimentoId) : null,
+			props.unidadeId === undefined ? props.preferenciaAndar : null,
+			props.unidadeId === undefined ? null : new Id(props.unidadeId),
 			new Id(props.corretorId),
 			new Id(props.interesseId),
 			props.correspondenteId ? new Id(props.correspondenteId) : null,
@@ -125,6 +150,10 @@ export class Negociacao extends AggregateRoot {
 
 		if (!Object.values(EtapaNegociacao).includes(props.etapa)) {
 			corromper('etapa desconhecida', props.etapa)
+		}
+		// A sem unidade (task 93) sempre tem a preferência; a de antes, com unidade, nunca teve.
+		if (props.unidadeId === null && (props.preferenciaAndar ?? null) === null) {
+			corromper('sem unidade exige preferência de andar', props.preferenciaAndar)
 		}
 
 		const terminal = ETAPAS_TERMINAIS.has(props.etapa)
@@ -169,7 +198,9 @@ export class Negociacao extends AggregateRoot {
 		return new Negociacao(
 			new Id(props.id),
 			new Id(props.clienteId),
-			new Id(props.unidadeId),
+			props.empreendimentoId ? new Id(props.empreendimentoId) : null,
+			props.preferenciaAndar ?? null,
+			props.unidadeId !== null ? new Id(props.unidadeId) : null,
 			new Id(props.corretorId),
 			new Id(props.interesseId),
 			props.correspondenteId !== null ? new Id(props.correspondenteId) : null,
@@ -181,8 +212,22 @@ export class Negociacao extends AggregateRoot {
 		)
 	}
 
-	get unidadeId(): Id {
+	/** Só a negociação de antes da task 93; a nova aponta o empreendimento e a preferência de andar. */
+	get unidadeId(): Id | null {
 		return this.unidade
+	}
+
+	/** O que o evento de auditoria e as respostas levam do alvo (task 93). */
+	get alvo(): {
+		empreendimentoId: string | null
+		preferenciaAndar: PreferenciaAndar | null
+		unidadeId: string | null
+	} {
+		return {
+			empreendimentoId: this.empreendimentoId?.value ?? null,
+			preferenciaAndar: this.preferenciaAndar,
+			unidadeId: this.unidade?.value ?? null,
+		}
 	}
 
 	get correspondenteId(): Id | null {
@@ -309,6 +354,10 @@ export class Negociacao extends AggregateRoot {
 	 */
 	trocarUnidade(unidadeId: string): void {
 		this.exigirAtiva(this.etapaAtual)
+		// Task 93: a negociação nova não tem unidade, então não há de qual trocar.
+		if (this.unidade === null) {
+			throw new BaseError<DomainErrors>('NEGOCIACAO_SEM_UNIDADE', { id: this.id.value })
+		}
 		this.unidade = new Id(unidadeId)
 	}
 
@@ -324,5 +373,26 @@ export class Negociacao extends AggregateRoot {
 				para: destino,
 			})
 		}
+	}
+}
+
+/**
+ * O alvo da negociação, copiado do interesse (task 93): o empreendimento com a preferência de andar, ou a
+ * unidade do interesse de antes (o empreendimento dela vem junto, se o interesse já o tem).
+ */
+export function alvoDoInteresse(interesse: {
+	empreendimentoId: Id | null
+	preferenciaAndar: PreferenciaAndar | null
+	unidadeId: Id | null
+}): AlvoDaNegociacao {
+	if (interesse.unidadeId) {
+		return {
+			unidadeId: interesse.unidadeId.value,
+			empreendimentoId: interesse.empreendimentoId?.value ?? null,
+		}
+	}
+	return {
+		empreendimentoId: interesse.empreendimentoId?.value as string,
+		preferenciaAndar: interesse.preferenciaAndar as PreferenciaAndar,
 	}
 }

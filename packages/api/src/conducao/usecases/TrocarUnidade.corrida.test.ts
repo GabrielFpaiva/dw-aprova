@@ -113,7 +113,7 @@ describe('TrocarUnidade · corrida no Postgres', () => {
 
 		expect((await unidades.findById(unidadeLivre))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
 		const apontando = [await negociacoes.findById(primeira), await negociacoes.findById(segunda)].filter(
-			n => n?.unidadeId.value === unidadeLivre,
+			n => n?.unidadeId?.value === unidadeLivre,
 		)
 		expect(apontando).toHaveLength(1)
 	})

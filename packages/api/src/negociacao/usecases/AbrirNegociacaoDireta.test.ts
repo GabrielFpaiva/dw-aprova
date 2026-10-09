@@ -2,9 +2,9 @@ import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
-import { Unidade } from '@estoque/entities'
-import { EstadoUnidade } from '@estoque/enums'
-import { MockUnidadeRepository } from '@estoque/repositories'
+import { Empreendimento, Unidade } from '@estoque/entities'
+import { EstadoUnidade, PreferenciaAndar } from '@estoque/enums'
+import { MockEmpreendimentoRepository, MockUnidadeRepository } from '@estoque/repositories'
 import { Interesse } from '@interesse/entities'
 import { EstadoInteresse } from '@interesse/enums'
 import { MockInteresseRepository } from '@interesse/repositories'
@@ -41,6 +41,7 @@ describe('AbrirNegociacaoDireta', () => {
 	let jornadas: MockJornadaRepository
 	let leads: MockLeadRepository
 	let visitas: MockVisitaRepository
+	let empreendimentos: MockEmpreendimentoRepository
 	let clienteId: string
 	let unidadeId: string
 
@@ -50,7 +51,7 @@ describe('AbrirNegociacaoDireta', () => {
 			interesses,
 			jornadas,
 			visitas,
-			new RegistrarInteresseDoCorretor(interesses, clientes, unidades),
+			new RegistrarInteresseDoCorretor(interesses, clientes, unidades, empreendimentos),
 			new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, clientes),
 		)
 
@@ -63,6 +64,7 @@ describe('AbrirNegociacaoDireta', () => {
 		jornadas = new MockJornadaRepository()
 		leads = new MockLeadRepository(clientes)
 		visitas = new MockVisitaRepository()
+		empreendimentos = new MockEmpreendimentoRepository()
 
 		const cliente = Cliente.create({ cpf: '52998224725', corretorId: CORRETOR })
 		await clientes.save(cliente)
@@ -192,5 +194,36 @@ describe('AbrirNegociacaoDireta', () => {
 		const { error } = await tryCatchAsync(() => usecase().execute({ clienteId, unidadeId }, gerente))
 
 		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+	})
+
+	/** Task 93 (reunião de 08/10): o corretor escolhe o empreendimento e a preferência de andar, sem unidade. */
+	it('abre pelo empreendimento e a preferência, sem unidade e sem tocar no estoque', async () => {
+		const predio = Empreendimento.criar({
+			nome: 'Residencial Atlântico',
+			endereco: {
+				logradouro: 'Av. A',
+				numero: '1',
+				bairro: 'B',
+				cidade: 'João Pessoa',
+				uf: 'PB',
+				cep: '58000-000',
+			},
+			descricao: '',
+			caracteristicas: [],
+			galeria: [],
+		})
+		predio.publicar()
+		await empreendimentos.save(predio)
+
+		const { id } = await usecase().execute(
+			{ clienteId, empreendimentoId: predio.id.value, preferenciaAndar: PreferenciaAndar.TERREO },
+			corretor,
+		)
+
+		const negociacao = await negociacoes.findById(id)
+		expect(negociacao?.unidadeId).toBeNull()
+		expect(negociacao?.empreendimentoId?.value).toBe(predio.id.value)
+		expect(negociacao?.preferenciaAndar).toBe(PreferenciaAndar.TERREO)
+		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.DISPONIVEL)
 	})
 })

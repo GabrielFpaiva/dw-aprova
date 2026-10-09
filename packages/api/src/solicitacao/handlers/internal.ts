@@ -35,6 +35,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 			TRANSICAO_DE_NEGOCIACAO_INVALIDA: 409,
 			TRANSICAO_DE_UNIDADE_INVALIDA: 409,
 			UNIDADE_INDISPONIVEL: 409,
+			NEGOCIACAO_SEM_UNIDADE: 409,
 		},
 	})
 	rota.post('/solicitacoes/:id/recusar', RecusarSolicitacao, {
@@ -42,6 +43,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 			SOLICITACAO_NAO_ENCONTRADA: 404,
 			SOLICITACAO_JA_DECIDIDA: 409,
 			UNIDADE_INDISPONIVEL: 409,
+			NEGOCIACAO_SEM_UNIDADE: 409,
 			TRANSICAO_DE_UNIDADE_INVALIDA: 409,
 			MOTIVO_OBRIGATORIO: 422,
 		},
@@ -51,6 +53,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 			SOLICITACAO_NAO_ENCONTRADA: 404,
 			SOLICITACAO_JA_DECIDIDA: 409,
 			UNIDADE_INDISPONIVEL: 409,
+			NEGOCIACAO_SEM_UNIDADE: 409,
 			TRANSICAO_DE_UNIDADE_INVALIDA: 409,
 		},
 	})

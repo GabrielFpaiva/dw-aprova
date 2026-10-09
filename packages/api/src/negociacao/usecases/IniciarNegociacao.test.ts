@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
 import { Unidade } from '@estoque/entities'
-import { EstadoUnidade } from '@estoque/enums'
+import { EstadoUnidade, PreferenciaAndar } from '@estoque/enums'
 import { MockUnidadeRepository } from '@estoque/repositories'
 import { Interesse } from '@interesse/entities'
 import { EstadoInteresse } from '@interesse/enums'
@@ -122,7 +122,7 @@ describe('IniciarNegociacao', () => {
 
 		const [evento] = await eventosDe('iniciar_negociacao')
 		expect(evento).toMatchObject({ entidade: 'negociacao', entidadeId: id })
-		expect(evento?.dados).toEqual({ unidadeId })
+		expect(evento?.dados).toEqual({ unidadeId, empreendimentoId: null, preferenciaAndar: null })
 		expect(await eventosDe('escolher_correspondente')).toHaveLength(0)
 	})
 
@@ -268,5 +268,44 @@ describe('IniciarNegociacao', () => {
 		const { id } = await usecase().execute({ interesseId: await cenario() }, corretor)
 
 		expect(id).toBeString()
+	})
+
+	/** Task 93 (reunião de 08/10): sem unidade, nada sai do estoque, e outro cliente negocia o mesmo prédio. */
+	describe('sem unidade', () => {
+		const prontoSemUnidade = async (cliente: string, corretorId = CORRETOR) => {
+			const interesse = Interesse.criar({
+				clienteId: cliente,
+				empreendimentoId: EMPREENDIMENTO,
+				preferenciaAndar: PreferenciaAndar.TERREO,
+				corretorId,
+			})
+			interesse.escolherUnidade()
+			await interesses.save(interesse)
+			return interesse.id.value
+		}
+
+		it('nasce com o empreendimento e a preferência, sem tocar no estoque', async () => {
+			const interesseId = await prontoSemUnidade(clienteId)
+
+			const { id } = await usecase().execute({ interesseId }, corretor)
+
+			const negociacao = await negociacoes.findById(id)
+			expect(negociacao?.unidadeId).toBeNull()
+			expect(negociacao?.empreendimentoId?.value).toBe(EMPREENDIMENTO)
+			expect(negociacao?.preferenciaAndar).toBe(PreferenciaAndar.TERREO)
+			expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.DISPONIVEL)
+			expect((await interesses.findById(interesseId))?.estado).toBe(EstadoInteresse.CONVERTIDO)
+		})
+
+		it('o interesse de outro cliente no mesmo prédio continua vivo', async () => {
+			const outro = Cliente.create({ cpf: '11144477735', corretorId: CORRETOR })
+			await clientes.save(outro)
+			const doOutro = await prontoSemUnidade(outro.id.value)
+			const interesseId = await prontoSemUnidade(clienteId)
+
+			await usecase().execute({ interesseId }, corretor)
+
+			expect((await interesses.findById(doOutro))?.estaVivo).toBe(true)
+		})
 	})
 })

@@ -2,8 +2,9 @@ import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
-import { Unidade } from '@estoque/entities'
-import { MockUnidadeRepository } from '@estoque/repositories'
+import { Empreendimento, Unidade } from '@estoque/entities'
+import { PreferenciaAndar } from '@estoque/enums'
+import { MockEmpreendimentoRepository, MockUnidadeRepository } from '@estoque/repositories'
 import { EstadoInteresse } from '@interesse/enums'
 import { MockInteresseRepository } from '@interesse/repositories'
 import { Papel } from '@shared/auth/Papel'
@@ -67,7 +68,10 @@ describe('interesse · usecases', () => {
 	})
 
 	const registrar = () =>
-		new RegistrarInteresse(interesses, clientes, unidades).execute({ unidadeId }, { clienteId })
+		new RegistrarInteresse(interesses, clientes, unidades, new MockEmpreendimentoRepository()).execute(
+			{ unidadeId },
+			{ clienteId },
+		)
 
 	it('o app registra o interesse e ele nasce RECEBIDO', async () => {
 		const { id } = await registrar()
@@ -78,7 +82,10 @@ describe('interesse · usecases', () => {
 	/** O `clienteId` sai do token. Aceitá-lo no corpo deixaria qualquer um falar pelo outro. */
 	it('sem token de cliente, ninguém registra interesse', async () => {
 		const { error } = await tryCatchAsync(() =>
-			new RegistrarInteresse(interesses, clientes, unidades).execute({ unidadeId }, {}),
+			new RegistrarInteresse(interesses, clientes, unidades, new MockEmpreendimentoRepository()).execute(
+				{ unidadeId },
+				{},
+			),
 		)
 
 		expect((error as BaseError).code).toBe('NAO_AUTENTICADO')
@@ -205,10 +212,14 @@ describe('interesse · usecases', () => {
 		})
 		expect((await eventosDe('avancar_interesse'))[0]?.dados).toEqual({
 			unidadeId,
+			empreendimentoId: EMPREENDIMENTO,
+			preferenciaAndar: null,
 			estado: EstadoInteresse.CONTATO_REALIZADO,
 		})
 		expect((await eventosDe('encerrar_interesse'))[0]?.dados).toEqual({
 			unidadeId,
+			empreendimentoId: EMPREENDIMENTO,
+			preferenciaAndar: null,
 			estado: EstadoInteresse.NAO_SELECIONADO,
 		})
 	})
@@ -250,10 +261,12 @@ describe('interesse · usecases', () => {
 	 */
 	describe('o corretor registra o interesse do cliente', () => {
 		const pelo = (ctx: object, extra: Record<string, unknown> = {}) =>
-			new RegistrarInteresseDoCorretor(interesses, clientes, unidades).execute(
-				{ clienteId, unidadeId, ...extra },
-				ctx,
-			)
+			new RegistrarInteresseDoCorretor(
+				interesses,
+				clientes,
+				unidades,
+				new MockEmpreendimentoRepository(),
+			).execute({ clienteId, unidadeId, ...extra }, ctx)
 
 		it('nasce RECEBIDO, na carteira de quem registrou, e deixa evento', async () => {
 			const { id } = await pelo(corretor, { observacao: 'quer andar baixo' })
@@ -299,5 +312,84 @@ describe('interesse · usecases', () => {
 
 			expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 		})
+	})
+})
+
+/** Task 93 (reunião de 08/10): o cliente escolhe o empreendimento e a preferência de andar, sem unidade. */
+describe('interesse · pelo empreendimento', () => {
+	let interesses: MockInteresseRepository
+	let clientes: MockClienteRepository
+	let empreendimentos: MockEmpreendimentoRepository
+	let clienteId: string
+	let publicado: string
+	let oculto: string
+
+	const empreendimento = async (publicar: boolean) => {
+		const e = Empreendimento.criar({
+			nome: 'Residencial Atlântico',
+			endereco: {
+				logradouro: 'Av. A',
+				numero: '1',
+				bairro: 'B',
+				cidade: 'João Pessoa',
+				uf: 'PB',
+				cep: '58000-000',
+			},
+			descricao: '',
+			caracteristicas: [],
+			galeria: [],
+			valor: '250000',
+		})
+		if (publicar) e.publicar()
+		await empreendimentos.save(e)
+		return e.id.value
+	}
+
+	const registrar = (input: Record<string, unknown>) =>
+		new RegistrarInteresse(interesses, clientes, new MockUnidadeRepository(), empreendimentos).execute(
+			input as never,
+			{ clienteId },
+		)
+
+	beforeEach(async () => {
+		await truncar(['evento_auditoria'])
+		interesses = new MockInteresseRepository()
+		clientes = new MockClienteRepository()
+		empreendimentos = new MockEmpreendimentoRepository()
+		const cliente = Cliente.create({ cpf: '52998224725', corretorId: CORRETOR })
+		await clientes.save(cliente)
+		clienteId = cliente.id.value
+		publicado = await empreendimento(true)
+		oculto = await empreendimento(false)
+	})
+
+	it('registra o empreendimento e a preferência, sem unidade', async () => {
+		const { id } = await registrar({ empreendimentoId: publicado, preferenciaAndar: PreferenciaAndar.ULTIMO })
+
+		const interesse = await interesses.findById(id)
+		expect(interesse?.unidadeId).toBeNull()
+		expect(interesse?.empreendimentoId?.value).toBe(publicado)
+		expect(interesse?.preferenciaAndar).toBe(PreferenciaAndar.ULTIMO)
+		expect((await eventosDe('registrar_interesse'))[0]?.dados).toEqual({
+			empreendimentoId: publicado,
+			preferenciaAndar: PreferenciaAndar.ULTIMO,
+			unidadeId: null,
+			estado: EstadoInteresse.RECEBIDO,
+		})
+	})
+
+	it('recusa o empreendimento que o Gerente ocultou', async () => {
+		const { error } = await tryCatchAsync(() =>
+			registrar({ empreendimentoId: oculto, preferenciaAndar: PreferenciaAndar.TERREO }),
+		)
+
+		expect((error as BaseError).code).toBe('EMPREENDIMENTO_INDISPONIVEL')
+	})
+
+	it('recusa o pedido sem a preferência de andar', async () => {
+		const { error } = await tryCatchAsync(() => registrar({ empreendimentoId: publicado }))
+
+		expect(error).toBeDefined()
+		expect(await interesses.findVivosDoCliente(clienteId)).toHaveLength(0)
 	})
 })

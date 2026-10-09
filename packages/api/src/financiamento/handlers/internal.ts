@@ -47,6 +47,7 @@ export const ERROS_FINANCIAMENTO = {
 	/** A venda do contrato com a unidade de valor 0 (review da #188): o Gerente corrige o valor. */
 	VENDA_INVALIDA: 422,
 	UNIDADE_INDISPONIVEL: 409,
+	EMPREENDIMENTO_SEM_VALOR: 409,
 	PDF_INVALIDO: 422,
 	PDF_NAO_RECONHECIDO: 422,
 	PDF_NAO_ENVIADO: 409,

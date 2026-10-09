@@ -2,6 +2,7 @@ import { TipoRenda } from '@cliente/enums'
 import { exigencias } from '@documento/objects'
 import { mesCivil } from '@hub/objects'
 import { limiteDeArquivoVigenteMb } from '@regra/repositories'
+import { alvoDescrito } from '@shared/db/alvoNoSql'
 import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
 import { type SQL, sql } from 'drizzle-orm'
@@ -292,7 +293,7 @@ export async function visaoGeralDoCorrespondente(
 	const MEUS = sql`
 		with meus as (
 			select p.id, e.id as empreendimento_id, e.nome as empreendimento, coalesce(c.nome, 'Cliente sem nome') as cliente,
-				e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
+				${alvoDescrito('e', 'u', 'n')} as unidade,
 				p.protocolo, p.atualizado_em, p.etapa::text as etapa,
 				case p.etapa
 					when 'DOCUMENTOS_RECEBIDOS' then 'ANALISAR_CREDITO'
@@ -305,8 +306,8 @@ export async function visaoGeralDoCorrespondente(
 			from processo_caixa p
 			join negociacao n on n.id = p.negociacao_id
 			join cliente c on c.id = n.cliente_id
-			join unidade u on u.id = n.unidade_id
-			join empreendimento e on e.id = u.empreendimento_id
+			left join unidade u on u.id = n.unidade_id
+			join empreendimento e on e.id = n.empreendimento_id
 			where p.encerrado_em is null and n.correspondente_id = ${correspondenteId}
 		)
 	`
@@ -451,13 +452,13 @@ export async function processoDoCorrespondente(
 				c.telefone as cliente_whatsapp, cor.whatsapp as corretor_whatsapp,
 				n.id as negociacao_id, n.etapa not in (${ENCERRADAS}) as negociacao_ativa,
 				p.enviado_em, p.etapa::text as etapa, p.atualizado_em, p.criado_em, p.credito_em,
-				e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
+				${alvoDescrito('e', 'u', 'n')} as unidade,
 				cor.nome as corretor
 			from processo_caixa p
 			join negociacao n on n.id = p.negociacao_id
 			join cliente c on c.id = n.cliente_id
-			join unidade u on u.id = n.unidade_id
-			join empreendimento e on e.id = u.empreendimento_id
+			left join unidade u on u.id = n.unidade_id
+			join empreendimento e on e.id = n.empreendimento_id
 			join usuario cor on cor.id = n.corretor_id
 			where p.id = ${id} and n.correspondente_id = ${correspondenteId}
 		`)

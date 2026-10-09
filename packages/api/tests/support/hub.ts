@@ -90,7 +90,7 @@ export async function criarCliente(dados: Partial<typeof cliente.$inferInsert> =
 
 export async function criarInteresse(
 	dados: typeof interesse.$inferInsert extends infer T
-		? Partial<T> & { clienteId: string; unidadeId: string }
+		? Partial<T> & { clienteId: string; unidadeId: string | null }
 		: never,
 ) {
 	const [linha] = await db
@@ -103,14 +103,23 @@ export async function criarInteresse(
 export async function criarNegociacao(
 	dados: Partial<typeof negociacao.$inferInsert> & {
 		clienteId: string
-		unidadeId: string
+		unidadeId: string | null
 		corretorId: string
 	},
 ) {
 	const interesseId =
 		dados.interesseId ??
-		(await criarInteresse({ clienteId: dados.clienteId, unidadeId: dados.unidadeId, estado: 'CONVERTIDO' }))
-			.id
+		(
+			await criarInteresse({
+				clienteId: dados.clienteId,
+				unidadeId: dados.unidadeId,
+				// sem unidade (task 93), o interesse aponta o mesmo empreendimento e a mesma preferência
+				...(dados.unidadeId
+					? {}
+					: { empreendimentoId: dados.empreendimentoId, preferenciaAndar: dados.preferenciaAndar }),
+				estado: 'CONVERTIDO',
+			})
+		).id
 	/**
 	 * Encerrada sem data de acesso recebe a que o backfill da migration 0024 daria (30 dias depois
 	 * do fim): o `CHECK` exige as duas juntas, e o teste que se importa com o prazo passa a sua.
@@ -217,7 +226,7 @@ export async function criarVisita(
 	dados: Partial<typeof visita.$inferInsert> & {
 		interesseId: string
 		clienteId: string
-		unidadeId: string
+		unidadeId: string | null
 		inicioEm: Date
 	},
 ) {

@@ -193,16 +193,21 @@ export interface DetalheDoClienteLido {
 	 * Negociação e tira dela o próximo passo (teste de 28/09). Null sem negociação.
 	 */
 	negociacaoId: string | null
+	/**
+	 * O imóvel do cliente. Task 93 (reunião de 08/10): sem unidade, só o empreendimento, a preferência de andar e
+	 * o valor dele; os campos da unidade ficam nulos (eles só existem no que veio de antes).
+	 */
 	unidade: {
 		empreendimentoId: string
 		empreendimento: string
-		bloco: string
-		numero: string
-		andar: number
-		quartos: number
-		metragem: string
-		valor: string
-		estado: string
+		preferenciaAndar: string | null
+		bloco: string | null
+		numero: string | null
+		andar: number | null
+		quartos: number | null
+		metragem: string | null
+		valor: string | null
+		estado: string | null
 	} | null
 }
 
@@ -230,7 +235,8 @@ export interface NegociacaoNaListaLida {
 	cliente: string
 	unidade: string
 	corretor: string
-	valor: string
+	/** Nulo sem unidade e sem o valor do empreendimento informado (task 93). */
+	valor: string | null
 	atualizadoEm: Date
 	situacao: SituacaoDaNegociacao
 }
@@ -238,14 +244,16 @@ export interface NegociacaoNaListaLida {
 export interface DetalheDaNegociacaoLido {
 	negociacao: NegociacaoNaListaLida & { iniciadaEm: Date }
 	jornada: PassoLido[]
+	/** Task 93: sem unidade, os campos dela ficam nulos e vale a preferência de andar. */
 	unidade: {
 		empreendimentoId: string
 		empreendimento: string
-		bloco: string
-		numero: string
-		andar: number
-		quartos: number
-		metragem: string
+		preferenciaAndar: string | null
+		bloco: string | null
+		numero: string | null
+		andar: number | null
+		quartos: number | null
+		metragem: string | null
 		desdeEm: Date
 	}
 }
@@ -624,10 +632,12 @@ export interface InteresseDoCorretorLido {
 	cliente: string
 	/** "Vista Norte · T1 · 1104" — a tela junta metragem e valor, que são formato de apresentação. */
 	unidade: string
-	unidadeId: string
-	/** Decimal, como o banco guarda: "61.00" e "281000.00". */
-	metragem: string
-	valor: string
+	/** Task 93: o interesse novo não tem unidade; tem a preferência de andar, e o valor é o do empreendimento. */
+	unidadeId: string | null
+	preferenciaAndar: string | null
+	/** Decimal, como o banco guarda: "61.00" e "281000.00". Sem unidade, sem metragem. */
+	metragem: string | null
+	valor: string | null
 	/** Desde quando o interesse espera este corretor. */
 	desdeEm: Date
 	estado: EstadoDoInteresse
@@ -653,9 +663,11 @@ export interface InteresseDoClienteLido {
 	id: string
 	/** "Reserva do Vale · T2 · 704" */
 	unidade: string
-	unidadeId: string
-	metragem: string
-	valor: string
+	/** Task 93: sem unidade, a preferência de andar e o valor do empreendimento. */
+	unidadeId: string | null
+	preferenciaAndar: string | null
+	metragem: string | null
+	valor: string | null
 	estado: EstadoDoInteresse
 	desdeEm: Date
 	atualizadoEm: Date
@@ -689,14 +701,16 @@ export interface HistoricoLido {
 
 export interface OpcaoDeNegociacaoLida {
 	interesseId: string
-	unidadeId: string
-	/** "Reserva do Vale · T2 · 411" */
+	/** Task 93: o interesse novo não tem unidade; tem a preferência de andar, e o valor é o do empreendimento. */
+	unidadeId: string | null
+	preferenciaAndar: string | null
+	/** "Reserva do Vale · T2 · 411", ou "Reserva do Vale · Térreo" sem unidade */
 	unidade: string
-	andar: number
-	quartos: number
+	andar: number | null
+	quartos: number | null
 	/** Decimal, como o banco guarda — a tela decide como escrever m² e R$. */
-	metragem: string
-	valor: string
+	metragem: string | null
+	valor: string | null
 	/**
 	 * Se dá para escolher **agora**. É informação, não garantia: quem decide é `IniciarNegociacao`,
 	 * dentro da transação, e a corrida perdida é o que a B12 mostra.

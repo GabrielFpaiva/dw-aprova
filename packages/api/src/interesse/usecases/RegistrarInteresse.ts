@@ -1,36 +1,39 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
-import { EstadoUnidade } from '@estoque/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { UnidadeRepository } from '@estoque/repositories'
+import { EmpreendimentoRepository, UnidadeRepository } from '@estoque/repositories'
 import { Interesse } from '@interesse/entities'
-import type { ApplicationErrors } from '@interesse/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { InteresseRepository } from '@interesse/repositories'
 import type { AuthErrors } from '@shared/auth'
-import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import {
+	ALVO_DO_PEDIDO,
+	ehInteresseRepetido,
+	MENSAGEM_SEM_ALVO,
+	pedidoTemAlvo,
+	resolverAlvo,
+} from './alvoDoPedido'
 
-export const RegistrarInteresseInputSchema = z.object({
-	unidadeId: z.uuid(),
-	observacao: z.string().max(500).nullish(),
-})
+export const RegistrarInteresseInputSchema = z
+	.object({
+		...ALVO_DO_PEDIDO,
+		observacao: z.string().max(500).nullish(),
+	})
+	.refine(pedidoTemAlvo, MENSAGEM_SEM_ALVO)
 
 export const RegistrarInteresseOutputSchema = z.object({
 	id: z.string(),
 })
 
 /**
- * `Tenho interesse`, do app.
- *
- * Não bloqueia a unidade — é a regra que separa interesse de negociação. Exige, sim, que ela
- * esteja no estoque: interesse em imóvel já negociado vira fila que o corretor não tem como
- * atender. E que o empreendimento esteja publicado (`findAVenda`): é o que o app mostra, e pela API
- * dava para registrar interesse no que o Gerente ocultou (decisões da supertask de 29/09, item 10).
+ * `Tenho interesse`, do app: o empreendimento e a preferência de andar (task 93, reunião de 08/10). O
+ * empreendimento tem de estar publicado (`resolverAlvo`). O pedido de antes, com a unidade, segue a regra
+ * de antes até a tela nova subir.
  */
 @injectable()
 export class RegistrarInteresse extends Handler<
@@ -48,6 +51,7 @@ export class RegistrarInteresse extends Handler<
 		private readonly interesses: InteresseRepository,
 		private readonly clientes: ClienteRepository,
 		private readonly unidades: UnidadeRepository,
+		private readonly empreendimentos: EmpreendimentoRepository,
 	) {
 		super()
 	}
@@ -74,14 +78,15 @@ export class RegistrarInteresse extends Handler<
 				throw new BaseError<AuthErrors>('NAO_AUTENTICADO', { motivo: 'cliente do token não existe' })
 			}
 
-			const unidade = await this.unidades.findAVenda(input.unidadeId, transaction)
-			if (!unidade || unidade.estado !== EstadoUnidade.DISPONIVEL) {
-				throw new BaseError<ApplicationErrors>('UNIDADE_INDISPONIVEL', { unidadeId: input.unidadeId })
-			}
+			const alvo = await resolverAlvo(
+				input,
+				{ empreendimentos: this.empreendimentos, unidades: this.unidades },
+				transaction,
+			)
 
 			const interesse = Interesse.criar({
+				...alvo,
 				clienteId: cliente.id.value,
-				unidadeId: input.unidadeId,
 				/** Copiado agora, e não relido depois: a fila diz quem atendeu, não quem atenderia hoje. */
 				corretorId: cliente.corretorId?.value ?? null,
 				observacao: input.observacao ?? null,
@@ -95,9 +100,7 @@ export class RegistrarInteresse extends Handler<
 			try {
 				await this.interesses.save(interesse, transaction)
 			} catch (erro) {
-				if (ehViolacaoDeUnicidade(erro, CONSTRAINT.INTERESSE_CLIENTE_UNIDADE_ATIVO_UNICO)) {
-					throw new BaseError<ApplicationErrors>('INTERESSE_JA_REGISTRADO')
-				}
+				if (ehInteresseRepetido(erro)) throw new BaseError('INTERESSE_JA_REGISTRADO')
 				throw erro
 			}
 
@@ -105,7 +108,7 @@ export class RegistrarInteresse extends Handler<
 				entidade: 'interesse',
 				entidadeId: interesse.id.value,
 				clienteId: interesse.clienteId.value,
-				dados: { unidadeId: input.unidadeId, estado: interesse.estado },
+				dados: { ...interesse.alvo, estado: interesse.estado },
 			})
 
 			return { id: interesse.id.value }

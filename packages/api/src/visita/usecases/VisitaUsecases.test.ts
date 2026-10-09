@@ -99,7 +99,7 @@ describe('visita · usecases', () => {
 		const visita = await visitas.findById(saida.id)
 
 		expect(visita?.clienteId.value).toBe(clienteId)
-		expect(visita?.unidadeId.value).toBe(interesse.unidadeId.value)
+		expect(visita?.unidadeId?.value).toBe(interesse.unidadeId?.value)
 		expect(visita?.corretorId?.value).toBe(CORRETOR)
 	})
 
@@ -268,7 +268,7 @@ describe('visita · usecases', () => {
 			{
 				interesseId: interesse.id.value,
 				clienteId,
-				unidadeId: interesse.unidadeId.value,
+				unidadeId: interesse.unidadeId?.value,
 				corretorId: CORRETOR,
 				inicioEm: daquiA(-2),
 				local: 'Estande de vendas',

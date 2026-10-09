@@ -36,7 +36,7 @@ describe('TrocarUnidade · a troca direta do corretor', () => {
 		const { unidadeId } = await trocar()
 
 		expect(unidadeId).toBe(c.unidadeNova)
-		expect((await c.negociacoes.findById(c.negociacaoId))?.unidadeId.value).toBe(c.unidadeNova)
+		expect((await c.negociacoes.findById(c.negociacaoId))?.unidadeId?.value).toBe(c.unidadeNova)
 		expect((await c.unidades.findById(c.unidadeNova))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
 		expect((await c.unidades.findById(c.unidadeAtual))?.estado).toBe(EstadoUnidade.DISPONIVEL)
 		expect(await c.solicitacoes.findPendenteDaNegociacao(c.negociacaoId)).toBeNull()
@@ -47,7 +47,7 @@ describe('TrocarUnidade · a troca direta do corretor', () => {
 
 		await trocar()
 
-		expect((await c.negociacoes.findById(c.negociacaoId))?.unidadeId.value).toBe(c.unidadeNova)
+		expect((await c.negociacoes.findById(c.negociacaoId))?.unidadeId?.value).toBe(c.unidadeNova)
 	})
 
 	it('audita a unidade de onde saiu, para onde foi e o motivo', async () => {
@@ -73,7 +73,7 @@ describe('TrocarUnidade · a troca direta do corretor', () => {
 		await c.unidades.save(ocupada)
 
 		expect((await erroDe(trocar())).code).toBe('UNIDADE_INDISPONIVEL')
-		expect((await c.negociacoes.findById(c.negociacaoId))?.unidadeId.value).toBe(c.unidadeAtual)
+		expect((await c.negociacoes.findById(c.negociacaoId))?.unidadeId?.value).toBe(c.unidadeAtual)
 		expect((await c.unidades.findById(c.unidadeAtual))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
 	})
 
@@ -82,7 +82,7 @@ describe('TrocarUnidade · a troca direta do corretor', () => {
 		c.unidades.ocultarEmpreendimento(CONDUCAO.EMPREENDIMENTO)
 
 		expect((await erroDe(trocar())).code).toBe('UNIDADE_INDISPONIVEL')
-		expect((await c.negociacoes.findById(c.negociacaoId))?.unidadeId.value).toBe(c.unidadeAtual)
+		expect((await c.negociacoes.findById(c.negociacaoId))?.unidadeId?.value).toBe(c.unidadeAtual)
 		expect((await c.unidades.findById(c.unidadeNova))?.estado).toBe(EstadoUnidade.DISPONIVEL)
 	})
 

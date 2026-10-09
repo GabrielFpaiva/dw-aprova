@@ -10,7 +10,7 @@ import { InteresseRepository } from '@interesse/repositories'
 import { carregarNoAlcance } from '@interesse/usecases'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
-import { Negociacao } from '@negociacao/entities'
+import { alvoDoInteresse, Negociacao } from '@negociacao/entities'
 import type { ApplicationErrors } from '@negociacao/errors'
 import { exigirCreditoLiberado, moverUnidade } from '@negociacao/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -97,24 +97,30 @@ export class IniciarNegociacao extends Handler<
 				travar: false,
 			})
 
-			const unidade = await this.unidades.findAVenda(lido.unidadeId.value, transaction)
-			if (!unidade || unidade.estado !== EstadoUnidade.DISPONIVEL) {
-				throw new BaseError<ApplicationErrors>('UNIDADE_INDISPONIVEL', {
-					unidadeId: lido.unidadeId.value,
-				})
+			/**
+			 * Só o interesse de antes da task 93 tem unidade, e só ele mexe no estoque. O novo aponta o
+			 * empreendimento com a preferência de andar: nada sai do estoque, e vários clientes negociam o
+			 * mesmo prédio ao mesmo tempo (reunião de 08/10).
+			 */
+			if (lido.unidadeId) {
+				const unidadeId = lido.unidadeId.value
+				const unidade = await this.unidades.findAVenda(unidadeId, transaction)
+				if (!unidade || unidade.estado !== EstadoUnidade.DISPONIVEL) {
+					throw new BaseError<ApplicationErrors>('UNIDADE_INDISPONIVEL', { unidadeId })
+				}
+
+				await moverUnidade(
+					this.unidades,
+					unidade,
+					u => u.entrarEmNegociacao(),
+					{ usuarioId: usuario.id, motivo: 'negociação iniciada' },
+					transaction,
+				)
 			}
 
-			await moverUnidade(
-				this.unidades,
-				unidade,
-				u => u.entrarEmNegociacao(),
-				{ usuarioId: usuario.id, motivo: 'negociação iniciada' },
-				transaction,
-			)
-
 			const negociacao = Negociacao.criar({
+				...alvoDoInteresse(lido),
 				clienteId: lido.clienteId.value,
-				unidadeId: lido.unidadeId.value,
 				// Gerente do interesse, não de quem chama: quem inicia é sempre o corretor da própria carteira, mas o interesse já carrega o corretor certo, e é ele quem precisa continuar vendo a negociação.
 				corretorId: lido.corretorId?.value ?? usuario.id,
 				interesseId: lido.id.value,
@@ -154,7 +160,7 @@ export class IniciarNegociacao extends Handler<
 				entidade: 'negociacao',
 				entidadeId: negociacao.id.value,
 				clienteId: negociacao.clienteId.value,
-				dados: { unidadeId: negociacao.unidadeId.value },
+				dados: negociacao.alvo,
 			})
 
 			return { id: negociacao.id.value }
@@ -164,11 +170,14 @@ export class IniciarNegociacao extends Handler<
 	/**
 	 * Os dois lados, decididos em 10/09: os outros interesses do mesmo cliente, porque ele
 	 * escolheu esta unidade, e os interesses de outros clientes nesta unidade, porque ela
-	 * saiu do estoque. O `Map` desduplica quem aparece nas duas listas.
+	 * saiu do estoque. O `Map` desduplica quem aparece nas duas listas. Sem unidade (task 93),
+	 * nada saiu do estoque: os interesses de outros clientes no mesmo prédio continuam.
 	 */
 	private async encerrarConcorrentes(origem: Interesse, tx: Transaction): Promise<void> {
 		const doCliente = await this.interesses.findVivosDoCliente(origem.clienteId.value, tx)
-		const daUnidade = await this.interesses.findVivosDaUnidade(origem.unidadeId.value, tx)
+		const daUnidade = origem.unidadeId
+			? await this.interesses.findVivosDaUnidade(origem.unidadeId.value, tx)
+			: []
 
 		const concorrentes = new Map<string, Interesse>()
 		for (const outro of [...doCliente, ...daUnidade]) {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { PreferenciaAndar } from '@estoque/enums'
 import { EstadoInteresse } from '@interesse/enums'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatch } from '@shared/utils/TryCatch'
@@ -185,5 +186,71 @@ describe('Interesse', () => {
 			Interesse.restore({ ...base, estado: EstadoInteresse.RECEBIDO, encerradoEm: new Date() }),
 		)
 		expect((comData.error as BaseError).code).toBe('INTERESSE_CORROMPIDO')
+	})
+})
+
+/** Task 93 (reunião de 08/10): o cliente escolhe o empreendimento e a preferência de andar, sem unidade. */
+describe('Interesse sem unidade', () => {
+	const EMPREENDIMENTO = '7c9e2f10-4b6d-4a83-9f21-5e8a3b7c1d20'
+
+	it('nasce com o empreendimento e a preferência de andar, sem unidade', () => {
+		const interesse = Interesse.criar({
+			clienteId: CLIENTE,
+			empreendimentoId: EMPREENDIMENTO,
+			preferenciaAndar: PreferenciaAndar.TERREO,
+			corretorId: CORRETOR,
+		})
+
+		expect(interesse.unidadeId).toBeNull()
+		expect(interesse.empreendimentoId?.value).toBe(EMPREENDIMENTO)
+		expect(interesse.preferenciaAndar).toBe(PreferenciaAndar.TERREO)
+	})
+
+	it('sem unidade, não nasce sem a preferência de andar', () => {
+		const { error } = tryCatch(() =>
+			Interesse.criar({
+				clienteId: CLIENTE,
+				empreendimentoId: EMPREENDIMENTO,
+				preferenciaAndar: undefined as unknown as PreferenciaAndar,
+				corretorId: CORRETOR,
+			}),
+		)
+
+		expect((error as BaseError).code).toBe('PREFERENCIA_DE_ANDAR_OBRIGATORIA')
+	})
+
+	it('restore recusa o interesse sem unidade e sem preferência', () => {
+		const { error } = tryCatch(() =>
+			Interesse.restore({
+				id: '11111111-1111-4111-8111-111111111111',
+				clienteId: CLIENTE,
+				empreendimentoId: EMPREENDIMENTO,
+				preferenciaAndar: null,
+				unidadeId: null,
+				corretorId: CORRETOR,
+				estado: EstadoInteresse.RECEBIDO,
+				observacao: null,
+				encerradoEm: null,
+			}),
+		)
+
+		expect((error as BaseError).code).toBe('INTERESSE_CORROMPIDO')
+	})
+
+	it('o de antes, com unidade, continua sem preferência', () => {
+		const interesse = Interesse.restore({
+			id: '11111111-1111-4111-8111-111111111111',
+			clienteId: CLIENTE,
+			empreendimentoId: EMPREENDIMENTO,
+			preferenciaAndar: null,
+			unidadeId: UNIDADE,
+			corretorId: CORRETOR,
+			estado: EstadoInteresse.RECEBIDO,
+			observacao: null,
+			encerradoEm: null,
+		})
+
+		expect(interesse.unidadeId?.value).toBe(UNIDADE)
+		expect(interesse.preferenciaAndar).toBeNull()
 	})
 })

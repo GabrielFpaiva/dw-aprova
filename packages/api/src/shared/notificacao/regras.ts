@@ -95,13 +95,35 @@ async function nomeDoCliente(clienteId: string | null, tx: Transaction): Promise
 	return linha?.nome ?? CLIENTE_SEM_NOME
 }
 
-async function unidadeDescrita(unidadeId: string, tx: Transaction): Promise<string | null> {
+/** O texto da preferência de andar (task 93), como a tela mostra. */
+const PREFERENCIA_DESCRITA: Record<string, string> = {
+	TERREO: 'térreo',
+	INTERMEDIARIO: 'andar intermediário',
+	ULTIMO: 'último andar',
+}
+
+/**
+ * "Residencial Atlântico · A · 101" no que veio de antes, com unidade; "Residencial Atlântico · térreo"
+ * no novo (task 93), que aponta o empreendimento e a preferência de andar.
+ */
+async function alvoDescrito(
+	alvo: { unidadeId: string | null; empreendimentoId: string; preferenciaAndar: string | null },
+	tx: Transaction,
+): Promise<string | null> {
+	if (alvo.unidadeId) {
+		const [linha] = await tx
+			.select({ empreendimento: empreendimento.nome, bloco: unidade.bloco, numero: unidade.numero })
+			.from(unidade)
+			.innerJoin(empreendimento, eq(empreendimento.id, unidade.empreendimentoId))
+			.where(eq(unidade.id, alvo.unidadeId))
+		return linha ? juntar(linha.empreendimento, linha.bloco, linha.numero) : null
+	}
 	const [linha] = await tx
-		.select({ empreendimento: empreendimento.nome, bloco: unidade.bloco, numero: unidade.numero })
-		.from(unidade)
-		.innerJoin(empreendimento, eq(empreendimento.id, unidade.empreendimentoId))
-		.where(eq(unidade.id, unidadeId))
-	return linha ? juntar(linha.empreendimento, linha.bloco, linha.numero) : null
+		.select({ nome: empreendimento.nome })
+		.from(empreendimento)
+		.where(eq(empreendimento.id, alvo.empreendimentoId))
+	const preferencia = alvo.preferenciaAndar ? PREFERENCIA_DESCRITA[alvo.preferenciaAndar] : undefined
+	return linha ? juntar(linha.nome, preferencia ?? null) : null
 }
 
 /**
@@ -246,7 +268,12 @@ const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
 	}
 	if (tipoRetorno === 'INCONFORMIDADE' && !abrePendencia) return null
 	const [linha] = await tx
-		.select({ corretorId: negociacao.corretorId, unidadeId: negociacao.unidadeId })
+		.select({
+			corretorId: negociacao.corretorId,
+			unidadeId: negociacao.unidadeId,
+			empreendimentoId: negociacao.empreendimentoId,
+			preferenciaAndar: negociacao.preferenciaAndar,
+		})
 		.from(processoCaixa)
 		.innerJoin(negociacao, eq(negociacao.id, processoCaixa.negociacaoId))
 		.where(eq(processoCaixa.id, evento.entidadeId))
@@ -262,7 +289,7 @@ const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
 			destinatarios,
 		}
 	}
-	const descricao = juntar(nome, await unidadeDescrita(linha.unidadeId, tx))
+	const descricao = juntar(nome, await alvoDescrito(linha, tx))
 	const doCorretor: Aviso = {
 		tipo: 'RETORNO_DA_CAIXA',
 		titulo: tituloDoRetorno(tipoRetorno),
@@ -346,7 +373,12 @@ const correcaoFeita: Regra = async (evento, _autor, tx) => {
  */
 const interesseNovo: Regra = async (evento, _autor, tx) => {
 	const [linha] = await tx
-		.select({ corretorId: interesse.corretorId, unidadeId: interesse.unidadeId })
+		.select({
+			corretorId: interesse.corretorId,
+			unidadeId: interesse.unidadeId,
+			empreendimentoId: interesse.empreendimentoId,
+			preferenciaAndar: interesse.preferenciaAndar,
+		})
 		.from(interesse)
 		.where(eq(interesse.id, evento.entidadeId))
 	if (!linha) return null
@@ -354,7 +386,7 @@ const interesseNovo: Regra = async (evento, _autor, tx) => {
 	return {
 		tipo: 'INTERESSE_NOVO',
 		titulo: 'Interesse novo',
-		descricao: juntar(await nomeDoCliente(evento.clienteId, tx), await unidadeDescrita(linha.unidadeId, tx)),
+		descricao: juntar(await nomeDoCliente(evento.clienteId, tx), await alvoDescrito(linha, tx)),
 		destinatarios: await responsavelOuGerentes(linha.corretorId, tx),
 	}
 }
@@ -474,6 +506,8 @@ const simulacaoPronta: Regra = async (evento, _autor, tx) => {
 			negociacaoId: negociacao.id,
 			corretorId: negociacao.corretorId,
 			unidadeId: negociacao.unidadeId,
+			empreendimentoId: negociacao.empreendimentoId,
+			preferenciaAndar: negociacao.preferenciaAndar,
 		})
 		.from(processoCaixa)
 		.innerJoin(negociacao, eq(negociacao.id, processoCaixa.negociacaoId))
@@ -483,7 +517,7 @@ const simulacaoPronta: Regra = async (evento, _autor, tx) => {
 	return {
 		tipo: 'SIMULACAO_PRONTA',
 		titulo: 'Simulação pronta',
-		descricao: juntar(await nomeDoCliente(evento.clienteId, tx), await unidadeDescrita(linha.unidadeId, tx)),
+		descricao: juntar(await nomeDoCliente(evento.clienteId, tx), await alvoDescrito(linha, tx)),
 		destinatarios: await responsavelOuGerentes(linha.corretorId, tx),
 		alvo: { entidade: 'negociacao', entidadeId: linha.negociacaoId },
 	}
@@ -500,6 +534,8 @@ const formularioLiberado: Regra = async (evento, _autor, tx) => {
 			negociacaoId: negociacao.id,
 			corretorId: negociacao.corretorId,
 			unidadeId: negociacao.unidadeId,
+			empreendimentoId: negociacao.empreendimentoId,
+			preferenciaAndar: negociacao.preferenciaAndar,
 		})
 		.from(processoCaixa)
 		.innerJoin(negociacao, eq(negociacao.id, processoCaixa.negociacaoId))
@@ -509,7 +545,7 @@ const formularioLiberado: Regra = async (evento, _autor, tx) => {
 	return {
 		tipo: 'FORMULARIO_LIBERADO',
 		titulo: 'Formulário para assinar',
-		descricao: juntar(await nomeDoCliente(evento.clienteId, tx), await unidadeDescrita(linha.unidadeId, tx)),
+		descricao: juntar(await nomeDoCliente(evento.clienteId, tx), await alvoDescrito(linha, tx)),
 		destinatarios: await responsavelOuGerentes(linha.corretorId, tx),
 		alvo: { entidade: 'negociacao', entidadeId: linha.negociacaoId },
 	}

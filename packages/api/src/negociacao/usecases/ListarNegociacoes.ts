@@ -1,3 +1,4 @@
+import { PreferenciaAndar } from '@estoque/enums'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { escopoDeNegociacoes } from '@negociacao/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -16,7 +17,10 @@ export const ListarNegociacoesOutputSchema = z.object({
 		z.object({
 			id: z.string(),
 			clienteId: z.string(),
-			unidadeId: z.string(),
+			/** O prédio e a preferência de andar (task 93); a unidade, só a negociação de antes. */
+			empreendimentoId: z.string().nullable(),
+			preferenciaAndar: z.enum(PreferenciaAndar).nullable(),
+			unidadeId: z.string().nullable(),
 			corretorId: z.string(),
 			correspondenteId: z.string().nullable(),
 			etapa: z.enum(EtapaNegociacao),
@@ -48,7 +52,7 @@ export class ListarNegociacoes extends Handler<
 			negociacoes: encontradas.map(negociacao => ({
 				id: negociacao.id.value,
 				clienteId: negociacao.clienteId.value,
-				unidadeId: negociacao.unidadeId.value,
+				...negociacao.alvo,
 				corretorId: negociacao.corretorId.value,
 				correspondenteId: negociacao.correspondenteId?.value ?? null,
 				etapa: negociacao.etapa,

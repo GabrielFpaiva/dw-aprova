@@ -1,4 +1,5 @@
 export * from './AvancarInteresse'
+export * from './alvoDoPedido'
 export * from './EncerrarInteresse'
 export * from './ListarInteresses'
 export * from './RegistrarInteresse'

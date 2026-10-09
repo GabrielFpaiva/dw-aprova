@@ -9,7 +9,9 @@ const copiar = (negociacao: Negociacao): Negociacao =>
 	Negociacao.restore({
 		id: negociacao.id.value,
 		clienteId: negociacao.clienteId.value,
-		unidadeId: negociacao.unidadeId.value,
+		empreendimentoId: negociacao.empreendimentoId?.value ?? null,
+		preferenciaAndar: negociacao.preferenciaAndar,
+		unidadeId: negociacao.unidadeId?.value ?? null,
 		corretorId: negociacao.corretorId.value,
 		interesseId: negociacao.interesseId.value,
 		correspondenteId: negociacao.correspondenteId?.value ?? null,
@@ -53,7 +55,7 @@ export class MockNegociacaoRepository extends NegociacaoRepository {
 	}
 
 	async findAtivaDaUnidade(unidadeId: string): Promise<Negociacao | null> {
-		return this.ativa(n => n.unidadeId.value === unidadeId)
+		return this.ativa(n => n.unidadeId?.value === unidadeId)
 	}
 
 	/**

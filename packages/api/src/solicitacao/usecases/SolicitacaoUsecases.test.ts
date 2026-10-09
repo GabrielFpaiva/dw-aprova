@@ -172,7 +172,7 @@ describe('solicitacao · usecases', () => {
 
 			await aprovar(id)
 
-			expect((await negociacoes.findById(negociacaoId))?.unidadeId.value).toBe(unidadeNova)
+			expect((await negociacoes.findById(negociacaoId))?.unidadeId?.value).toBe(unidadeNova)
 			expect((await unidades.findById(unidadeAtual))?.estado).toBe(EstadoUnidade.DISPONIVEL)
 			expect((await unidades.findById(unidadeNova))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
 		})
@@ -192,7 +192,7 @@ describe('solicitacao · usecases', () => {
 			await recusar(id, 'a unidade nova é de outro empreendimento')
 
 			expect((await unidades.findById(unidadeNova))?.estado).toBe(EstadoUnidade.DISPONIVEL)
-			expect((await negociacoes.findById(negociacaoId))?.unidadeId.value).toBe(unidadeAtual)
+			expect((await negociacoes.findById(negociacaoId))?.unidadeId?.value).toBe(unidadeAtual)
 		})
 
 		it('aprovar, recusar e cancelar deixam evento no cliente da negociação', async () => {
@@ -335,7 +335,7 @@ describe('solicitacao · usecases', () => {
 			await abrirProcesso()
 
 			expect((await erroDe(aprovar(id))).code).toBe('TROCA_COM_FINANCIAMENTO_VIVO')
-			expect((await negociacoes.findById(negociacaoId))?.unidadeId.value).toBe(unidadeAtual)
+			expect((await negociacoes.findById(negociacaoId))?.unidadeId?.value).toBe(unidadeAtual)
 		})
 
 		it('processo cancelado libera a troca de novo', async () => {
@@ -355,7 +355,7 @@ describe('solicitacao · usecases', () => {
 			const { id } = await troca()
 			await aprovar(id)
 
-			expect((await negociacoes.findById(negociacaoId))?.unidadeId.value).toBe(unidadeNova)
+			expect((await negociacoes.findById(negociacaoId))?.unidadeId?.value).toBe(unidadeNova)
 		})
 	})
 })

@@ -44,6 +44,8 @@ export const CONSTRAINT = {
 	USUARIO_EMAIL_UNICO: 'usuario_email_unique',
 	CONVITE_EMAIL_PENDENTE_UNICO: 'convite_email_pendente_unico',
 	INTERESSE_CLIENTE_UNIDADE_ATIVO_UNICO: 'interesse_cliente_unidade_ativo_unico',
+	/** Task 93: um interesse vivo por cliente e empreendimento, no interesse sem unidade. */
+	INTERESSE_CLIENTE_EMPREENDIMENTO_ATIVO_UNICO: 'interesse_cliente_empreendimento_ativo_unico',
 	NEGOCIACAO_UNIDADE_ATIVA_UNICA: 'negociacao_unidade_ativa_unica',
 	NEGOCIACAO_CLIENTE_ATIVA_UNICA: 'negociacao_cliente_ativa_unica',
 	SOLICITACAO_NEGOCIACAO_PENDENTE_UNICA: 'solicitacao_negociacao_pendente_unica',
