@@ -42,6 +42,21 @@ export const CarteiraComCredito: StoryObj<typeof Clientes> = {
 	},
 }
 
+/**
+ * Task 41: a aba "Contrato assinado" com um assinado e um entregue, cada um com o seu selo. Fora do pen:
+ * as telas A03, B04 e B16 do pen não têm cliente entregue (a task 36 pode acrescentar).
+ */
+export const ContratoEEntrega: StoryObj<typeof Clientes> = {
+	render: args => <Clientes {...args} />,
+	args: {
+		...(Carteira.args as ClientesProps),
+		abaAtiva: 'CONTRATO_ASSINADO',
+		clientes: (Carteira.args as ClientesProps).clientes
+			.slice(0, 2)
+			.map((c, i) => ({ ...c, etapa: i === 0 ? 'CONTRATO_ASSINADO' : 'IMOVEL_ENTREGUE', credito: null })),
+	},
+}
+
 /** D05: a A04 do Gerente — sem trocar corretor, sem abrir negociação, sem trocar responsável. */
 export const Detalhe: StoryObj<typeof Cliente> = {
 	parameters: { fidelity: { pen: 'm4HQL', kind: 'screens' } },
