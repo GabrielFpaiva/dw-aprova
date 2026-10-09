@@ -103,3 +103,15 @@ describe('leiturasDepoisDoInteresse', () => {
 		])
 	})
 })
+
+/** Task 93 (reunião de 08/10): sem unidade, o que recusa abrir é o empreendimento. */
+describe('mensagemDeAbrirNegociacao sem unidade', () => {
+	it('empreendimento fora da venda e prédio sem valor têm texto próprio', () => {
+		expect(mensagemDeAbrirNegociacao(new ErroDaApi(409, 'EMPREENDIMENTO_INDISPONIVEL'))).toBe(
+			'Esse empreendimento saiu da venda. Escolha outro.',
+		)
+		expect(mensagemDeAbrirNegociacao(new ErroDaApi(409, 'EMPREENDIMENTO_SEM_VALOR'))).toBe(
+			'Este empreendimento está sem valor. Peça ao Gerente para informar o valor em Imóveis.',
+		)
+	})
+})
