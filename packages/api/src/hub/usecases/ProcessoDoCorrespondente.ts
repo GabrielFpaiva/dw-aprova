@@ -73,8 +73,27 @@ export const ProcessoDoCorrespondenteOutputSchema = z.object({
 		}),
 	),
 	documentos: z.array(
-		z.object({ id: z.string(), tipo: z.string(), situacao: SITUACAO_DE_DOCUMENTO, enviadoEm: z.date() }),
+		z.object({
+			id: z.string(),
+			tipo: z.string(),
+			situacao: SITUACAO_DE_DOCUMENTO,
+			enviadoEm: z.date(),
+			/** O nome do documento personalizado (task 89), no lugar do tipo; nulo nos outros. */
+			nome: z.string().nullable(),
+		}),
 	),
+	/** Os pedidos de documento personalizado ainda sem arquivo (task 89). */
+	pedidos: z.array(
+		z.object({
+			id: z.string(),
+			nome: z.string(),
+			descricao: z.string(),
+			pedidoEm: z.date(),
+			pedidoPor: z.string().nullable(),
+		}),
+	),
+	/** Se a C02 oferece "Pedir documento": só com a negociação viva (task 89). */
+	podePedirDocumento: z.boolean(),
 	/** A negociação do processo: o "Adicionar etapa" escreve nela (task 67). */
 	negociacaoId: z.string(),
 	/** A negociação ativa; encerrada, a C02 não oferece anotar. */

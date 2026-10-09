@@ -3,6 +3,10 @@ export type DomainErrors =
 	| 'MOTIVO_DE_DEVOLUCAO_OBRIGATORIO'
 	| 'FINALIDADE_EXIGE_DESCRICAO'
 	| 'DOCUMENTO_CORROMPIDO'
+	/** O `PERSONALIZADO` sem a vaga, ou um tipo da lista com vaga (task 89). */
+	| 'VAGA_PERSONALIZADA_INCOERENTE'
+	| 'DOCUMENTO_PERSONALIZADO_SEM_NOME'
+	| 'DOCUMENTO_PERSONALIZADO_SEM_DESCRICAO'
 
 export type ApplicationErrors =
 	| 'DOCUMENTO_NAO_ENCONTRADO'
@@ -16,3 +20,5 @@ export type ApplicationErrors =
 	| 'NEGOCIACAO_NAO_ENCERRADA'
 	/** O documento existe e foi aprovado, mas o arquivo sumiu do storage entre a aprovação e o download. */
 	| 'ARQUIVO_DO_DOCUMENTO_NAO_ENCONTRADO'
+	/** A vaga personalizada não existe, ou é de outra negociação (task 89). */
+	| 'DOCUMENTO_PERSONALIZADO_NAO_ENCONTRADO'

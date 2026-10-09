@@ -1,6 +1,6 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
-import { SituacaoDocumento } from '@documento/enums'
+import { SituacaoDocumento, TipoDocumento } from '@documento/enums'
 import type { ApplicationErrors } from '@documento/errors'
 import { alcancaParaAnexar } from '@documento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -38,7 +38,8 @@ export class ConfirmarAnexo extends Handler<
 > {
 	readonly name = 'confirmar_anexo'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE] as const
+	/** O correspondente confirma só o documento personalizado, o único que ele anexa (task 89). */
+	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE, Papel.CORRESPONDENTE] as const
 	readonly inputSchema = ConfirmarAnexoInputSchema
 	readonly outputSchema = ConfirmarAnexoOutputSchema
 
@@ -64,7 +65,8 @@ export class ConfirmarAnexo extends Handler<
 			usuario,
 		)
 
-		if (!alcancaParaAnexar(usuario, contexto) || documento.negociacaoId === null)
+		const anexaEste = usuario.papel !== Papel.CORRESPONDENTE || documento.tipo === TipoDocumento.PERSONALIZADO
+		if (!anexaEste || !alcancaParaAnexar(usuario, contexto) || documento.negociacaoId === null)
 			throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENCONTRADO', { id: input.id })
 		const negociacaoId = documento.negociacaoId.value
 		await verificarArquivoEnviado(this.storage, documento)

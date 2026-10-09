@@ -93,6 +93,8 @@ describe('hub · C03/C07 documento em revisão', () => {
 				tentativa: 2,
 				anteriorDevolvidaEm: diasAtras(8, AGORA),
 				processoId: p.id,
+				nome: null,
+				descricao: null,
 			})
 		},
 		LENTO,

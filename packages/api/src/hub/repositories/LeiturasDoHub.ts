@@ -478,6 +478,8 @@ export interface ItemDaFilaDoCorretor {
 		| 'INTERESSE_NOVO'
 		| 'UNIDADE_ESCOLHIDA'
 		| 'DOCUMENTO_DEVOLVIDO'
+		/** O pedido de documento personalizado ainda sem arquivo (task 89). */
+		| 'DOCUMENTO_PEDIDO'
 		| 'VISITA_AMANHA'
 		| 'VISITA_A_CONFIRMAR'
 		| 'CLIENTE_NOVO'
@@ -1010,7 +1012,18 @@ export interface ProcessoDoCorrespondenteLido {
 		recebidoEm: Date
 		resolvidoEm: Date | null
 	}[]
-	documentos: { id: string; tipo: string; situacao: SituacaoDeDocumentoLida; enviadoEm: Date }[]
+	/** `nome`: o do documento personalizado (task 89), que a tela escreve no lugar do tipo; nulo nos outros. */
+	documentos: {
+		id: string
+		tipo: string
+		situacao: SituacaoDeDocumentoLida
+		enviadoEm: Date
+		nome: string | null
+	}[]
+	/** Os pedidos de documento personalizado ainda sem arquivo (task 89). */
+	pedidos: { id: string; nome: string; descricao: string; pedidoEm: Date; pedidoPor: string | null }[]
+	/** Se a C02 oferece "Pedir documento": só com a negociação viva (task 89). */
+	podePedirDocumento: boolean
 	/** A negociação do processo: as anotações são dela, e o "Adicionar etapa" escreve nela. */
 	negociacaoId: string
 	/** A negociação ainda ativa: encerrada, não recebe anotação (`NEGOCIACAO_ENCERRADA`). */
@@ -1054,6 +1067,9 @@ export interface DocumentoEmRevisaoLido {
 	anteriorDevolvidaEm: Date | null
 	/** O processo dele para esse cliente, para o "voltar"; null se não houver processo. */
 	processoId: string | null
+	/** O nome e a descrição do documento personalizado (task 89); nulos nos tipos da lista. */
+	nome: string | null
+	descricao: string | null
 }
 
 export interface DisponibilidadeLida {

@@ -525,12 +525,15 @@ export async function processoDoCorrespondente(
 			situacao: SituacaoDeDocumentoLida
 			enviado_em: string | Date
 			anexado_por: string | null
+			nome: string | null
 		}>(sql`
-			select d.id, d.tipo, d.situacao, d.enviado_em, a.nome as anexado_por from (
+			select d.id, d.tipo, d.situacao, d.enviado_em, a.nome as anexado_por, d.nome from (
 				select d.id, d.tipo, d.situacao, d.enviado_em, d.tentativa, d.anexado_por,
+					d.nome_personalizado as nome,
 					d.situacao in ('AGUARDANDO_REVISAO', 'APROVADO') as vivo,
 					row_number() over (
-						partition by d.tipo
+						-- o personalizado (task 89) tem uma vaga por pedido, não por tipo
+						partition by coalesce(d.personalizado_id::text, d.tipo::text)
 						order by d.situacao in ('AGUARDANDO_REVISAO', 'APROVADO') desc, d.enviado_em desc, d.tentativa desc
 					) as ordem
 				from documento d
@@ -548,8 +551,38 @@ export async function processoDoCorrespondente(
 		situacao: d.situacao,
 		enviadoEm: data(d.enviado_em) as Date,
 		anexadoPor: d.anexado_por,
+		nome: d.nome,
 	}))
 	const documentos = lista.map(({ anexadoPor: _, ...documento }) => documento)
+	/**
+	 * Os pedidos de documento personalizado (task 89) desta negociação que ninguém anexou: sem arquivo
+	 * nenhum, ou só com envios que não terminaram. O devolvido já aparece na lista acima.
+	 */
+	const pedidos = (
+		await db.execute<{
+			id: string
+			nome: string
+			descricao: string
+			criado_em: string | Date
+			pedido_por: string | null
+		}>(sql`
+			select v.id, v.nome, v.descricao, v.created_at as criado_em, u.nome as pedido_por
+			from documento_personalizado v
+				left join usuario u on u.id = v.criado_por
+			where v.negociacao_id = ${p.negociacao_id}
+				and not exists (
+					select 1 from documento d
+					where d.personalizado_id = v.id and d.situacao in ('AGUARDANDO_REVISAO', 'APROVADO', 'DEVOLVIDO')
+				)
+			order by v.created_at, v.id
+		`)
+	).rows.map(v => ({
+		id: v.id,
+		nome: v.nome,
+		descricao: v.descricao,
+		pedidoEm: data(v.criado_em) as Date,
+		pedidoPor: v.pedido_por,
+	}))
 	/** Quem anexou o documento mais recente da lista; nulo quando ele veio do app. */
 	const maisRecente = lista.reduce<(typeof lista)[number] | null>(
 		(atual, d) => (!atual || d.enviadoEm > atual.enviadoEm ? d : atual),
@@ -600,8 +633,11 @@ export async function processoDoCorrespondente(
 		simulacoes,
 		retornos,
 		documentos,
+		pedidos,
 		negociacaoId: p.negociacao_id,
 		podeAnotar: p.negociacao_ativa,
+		// o pedido e o anexo de documento personalizado são só da negociação viva (task 89)
+		podePedirDocumento: p.negociacao_ativa,
 		anotacoes: await anotacoesDaNegociacao(p.negociacao_id),
 		financeiro: await financeiroDoProcesso(p.negociacao_id, p.id),
 	}
@@ -631,17 +667,23 @@ export async function documentoEmRevisao(
 			tentativa: number
 			anterior_devolvida_em: string | Date | null
 			processo_id: string | null
+			nome: string | null
+			descricao: string | null
 		}>(sql`
 			select d.id, d.tipo, d.situacao, coalesce(c.nome, 'Cliente sem nome') as cliente, a.nome as anexado_por,
 				d.origem, d.enviado_em, d.tamanho_bytes, d.nome_arquivo,
+				d.nome_personalizado as nome, d.descricao_personalizada as descricao,
 				-- A tentativa conta as devoluções do mesmo cliente e tipo feitas antes deste documento —
 				-- em qualquer par, porque a correção do onboarding volta anexada na negociação (fase 1E).
 				(select count(*) from documento ant
 					where ant.cliente_id = d.cliente_id and ant.tipo = d.tipo and ant.id <> d.id
+					-- o personalizado (task 89) conta só as devoluções da mesma vaga
+					and ant.personalizado_id is not distinct from d.personalizado_id
 					and ant.situacao = 'DEVOLVIDO'
 					and coalesce(ant.revisado_em, ant.created_at) <= d.created_at)::int + 1 as tentativa,
 				(select max(coalesce(ant.revisado_em, ant.updated_at)) from documento ant
 					where ant.cliente_id = d.cliente_id and ant.tipo = d.tipo and ant.id <> d.id
+					and ant.personalizado_id is not distinct from d.personalizado_id
 					and ant.situacao = 'DEVOLVIDO'
 					and coalesce(ant.revisado_em, ant.created_at) <= d.created_at) as anterior_devolvida_em,
 				(select p.id from processo_caixa p join negociacao n on n.id = p.negociacao_id
@@ -681,6 +723,8 @@ export async function documentoEmRevisao(
 		tentativa: Number(d.tentativa),
 		anteriorDevolvidaEm: d.tentativa > 1 ? data(d.anterior_devolvida_em) : null,
 		processoId: d.processo_id,
+		nome: d.nome,
+		descricao: d.descricao,
 	}
 }
 

@@ -1,6 +1,6 @@
 import { Documento } from '@documento/entities'
 import { SituacaoDocumento, type TipoDocumento } from '@documento/enums'
-import { devolucoesEmAberto } from '@documento/objects'
+import { chaveDoPareamento, devolucoesEmAberto } from '@documento/objects'
 import type { Pagina } from '@shared/objects'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { injectable } from 'tsyringe-neo'
@@ -30,6 +30,9 @@ const copiar = (documento: Documento): Documento =>
 		motivoDevolucao: documento.motivoDevolucao,
 		enviadoEm: documento.enviadoEm,
 		abandonadoEm: documento.abandonadoEm,
+		personalizadoId: documento.personalizado?.id.value ?? null,
+		nomePersonalizado: documento.personalizado?.nome ?? null,
+		descricaoPersonalizada: documento.personalizado?.descricao ?? null,
 	})
 
 /** `null` é o onboarding, e é um valor de igualdade como outro qualquer aqui. */
@@ -83,6 +86,19 @@ export class MockDocumentoRepository extends DocumentoRepository {
 			.map(copiar)
 	}
 
+	async findVivoDaVaga(personalizadoId: string): Promise<Documento | null> {
+		const achado = [...this.registros.values()]
+			.reverse()
+			.find(d => d.personalizado?.id.value === personalizadoId && d.estaVivo)
+		return achado ? copiar(achado) : null
+	}
+
+	async ultimaTentativaDaVaga(personalizadoId: string): Promise<number> {
+		return [...this.registros.values()]
+			.filter(d => d.personalizado?.id.value === personalizadoId)
+			.reduce((maior, d) => Math.max(maior, d.tentativa), 0)
+	}
+
 	async findPorSituacao(
 		situacoes: SituacaoDocumento[],
 		pagina: Pagina,
@@ -105,7 +121,7 @@ export class MockDocumentoRepository extends DocumentoRepository {
 			todos.map(d => ({
 				id: d.id.value,
 				clienteId: d.clienteId.value,
-				tipo: d.tipo,
+				tipo: chaveDoPareamento(d.tipo, d.personalizado?.id.value),
 				comNegociacao: d.negociacaoId !== null,
 				situacao: d.situacao,
 				criadoEm: this.criadoEm.get(d.id.value) ?? 0,

@@ -463,6 +463,13 @@
       "when": 1791548504000,
       "tag": "0067_whatsapp_de_todos",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1791548505000,
+      "tag": "0068_documento_personalizado",
+      "breakpoints": true
     }
   ]
 }

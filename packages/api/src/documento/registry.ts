@@ -4,13 +4,16 @@ import { ConcessoesDeAcesso } from '@solicitacao/repositories'
 import {
 	AcessoDocumentoRepository,
 	ConcessoesDeAcessoAoDocumento,
+	DocumentoPersonalizadoRepository,
 	DocumentoRepository,
 	DrizzleAcessoDocumentoRepository,
+	DrizzleDocumentoPersonalizadoRepository,
 	DrizzleDocumentoRepository,
 	DrizzleEventoDocumentoRepository,
 	DrizzleTrilhaDosDocumentos,
 	EventoDocumentoRepository,
 	MockAcessoDocumentoRepository,
+	MockDocumentoPersonalizadoRepository,
 	MockDocumentoRepository,
 	MockEventoDocumentoRepository,
 	TrilhaDosDocumentos,
@@ -24,11 +27,13 @@ import {
 	EnviarDocumentoDoOnboarding,
 	HistoricoDosDocumentos,
 	IniciarAnexo,
+	IniciarAnexoPersonalizado,
 	ListarDevolvidosDoCorretor,
 	ListarDocumentosDoCliente,
 	ListarEventos,
 	ListarParaRevisao,
 	ObterDocumento,
+	PedirDocumentoPersonalizado,
 	PedirLiberacaoDeAcesso,
 } from './usecases'
 
@@ -41,11 +46,13 @@ const usecases: InstanceRegistry['mock'] = [
 	{ token: EnviarDocumentoDoOnboarding, instance: EnviarDocumentoDoOnboarding },
 	{ token: HistoricoDosDocumentos, instance: HistoricoDosDocumentos },
 	{ token: IniciarAnexo, instance: IniciarAnexo },
+	{ token: IniciarAnexoPersonalizado, instance: IniciarAnexoPersonalizado },
 	{ token: ListarDevolvidosDoCorretor, instance: ListarDevolvidosDoCorretor },
 	{ token: ListarDocumentosDoCliente, instance: ListarDocumentosDoCliente },
 	{ token: ListarEventos, instance: ListarEventos },
 	{ token: ListarParaRevisao, instance: ListarParaRevisao },
 	{ token: ObterDocumento, instance: ObterDocumento },
+	{ token: PedirDocumentoPersonalizado, instance: PedirDocumentoPersonalizado },
 	{ token: PedirLiberacaoDeAcesso, instance: PedirLiberacaoDeAcesso },
 ]
 
@@ -66,6 +73,7 @@ const usecases: InstanceRegistry['mock'] = [
 export const INSTANCE_REGISTRY: InstanceRegistry = {
 	mock: [
 		{ token: DocumentoRepository, instance: MockDocumentoRepository },
+		{ token: DocumentoPersonalizadoRepository, instance: MockDocumentoPersonalizadoRepository },
 		{ token: EventoDocumentoRepository, instance: MockEventoDocumentoRepository },
 		{ token: AcessoDocumentoRepository, instance: MockAcessoDocumentoRepository },
 		{ token: ConcessoesDeAcesso, instance: ConcessoesDeAcessoAoDocumento },
@@ -75,6 +83,7 @@ export const INSTANCE_REGISTRY: InstanceRegistry = {
 	],
 	integration: [
 		{ token: DocumentoRepository, instance: DrizzleDocumentoRepository },
+		{ token: DocumentoPersonalizadoRepository, instance: DrizzleDocumentoPersonalizadoRepository },
 		{ token: EventoDocumentoRepository, instance: DrizzleEventoDocumentoRepository },
 		{ token: AcessoDocumentoRepository, instance: DrizzleAcessoDocumentoRepository },
 		{ token: ConcessoesDeAcesso, instance: ConcessoesDeAcessoAoDocumento },
@@ -84,6 +93,7 @@ export const INSTANCE_REGISTRY: InstanceRegistry = {
 	],
 	real: [
 		{ token: DocumentoRepository, instance: DrizzleDocumentoRepository },
+		{ token: DocumentoPersonalizadoRepository, instance: DrizzleDocumentoPersonalizadoRepository },
 		{ token: EventoDocumentoRepository, instance: DrizzleEventoDocumentoRepository },
 		{ token: AcessoDocumentoRepository, instance: DrizzleAcessoDocumentoRepository },
 		{ token: ConcessoesDeAcesso, instance: ConcessoesDeAcessoAoDocumento },

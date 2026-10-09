@@ -5,7 +5,7 @@ import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db, pool } from '@shared/db/drizzle'
-import { cliente, negociacao as negociacaoTabela, usuario } from '@shared/db/drizzle/schema'
+import { cliente, documentoPersonalizado, negociacao as negociacaoTabela, usuario } from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
@@ -201,12 +201,13 @@ describe('hub · C02 processo do correspondente', () => {
 			])
 			// O mais recente de cada tipo, na ordem do enum; o que ainda está subindo não entra.
 			expect(tela.documentos).toEqual([
-				{ id: rg.id, tipo: 'RG_CPF', situacao: 'APROVADO', enviadoEm: diasAtras(12, AGORA) },
+				{ id: rg.id, tipo: 'RG_CPF', situacao: 'APROVADO', enviadoEm: diasAtras(12, AGORA), nome: null },
 				{
 					id: reenviado.id,
 					tipo: 'CERTIDAO_ESTADO_CIVIL',
 					situacao: 'AGUARDANDO_REVISAO',
 					enviadoEm: diasAtras(2, AGORA),
+					nome: null,
 				},
 			])
 			expect(tela.documentos.map(d => d.id)).not.toContain(devolvido.id)
@@ -788,4 +789,61 @@ describe('hub · C02 processo do correspondente', () => {
 		expect(vazio.clienteWhatsapp).toBeNull()
 		expect(vazio.corretorWhatsapp).toBeNull()
 	})
+
+	/**
+	 * Task 89 (reunião de 08/10): o documento personalizado. O pedido sem arquivo aparece à parte, e o
+	 * anexado entra na lista de documentos com o nome que alguém deu a ele, uma vaga por pedido.
+	 */
+	it(
+		'o pedido de documento personalizado sem arquivo, e o anexado com o nome dele',
+		async () => {
+			const { c, n, p } = await processo('DOCUMENTOS_RECEBIDOS')
+			const vaga = (nome: string, dias: number) => ({
+				id: randomUUID(),
+				clienteId: c.id,
+				negociacaoId: n.id,
+				nome,
+				descricao: `descrição de ${nome}`,
+				criadoPor: CORRESPONDENTE_ID,
+				createdAt: diasAtras(dias, AGORA),
+			})
+			const pendente = vaga('Declaração do empregador', 3)
+			const anexada = vaga('Certidão de casamento atualizada', 2)
+			const outraAnexada = vaga('Comprovante de pensão', 1)
+			await db.insert(documentoPersonalizado).values([pendente, anexada, outraAnexada])
+			const doc = (v: typeof anexada) =>
+				criarDocumento({
+					clienteId: c.id,
+					negociacaoId: n.id,
+					tipo: 'PERSONALIZADO',
+					situacao: 'AGUARDANDO_REVISAO',
+					personalizadoId: v.id,
+					nomePersonalizado: v.nome,
+					descricaoPersonalizada: v.descricao,
+					enviadoEm: diasAtras(1, AGORA),
+				})
+			const a = await doc(anexada)
+			const b = await doc(outraAnexada)
+
+			const tela = await ler(p.id)
+			expect(tela.pedidos).toEqual([
+				{
+					id: pendente.id,
+					nome: pendente.nome,
+					descricao: pendente.descricao,
+					pedidoEm: diasAtras(3, AGORA),
+					pedidoPor: 'Correspondente de Teste',
+				},
+			])
+			// dois personalizados vivos na mesma negociação: uma vaga cada, os dois na lista, com o nome
+			expect(tela.documentos.filter(d => d.tipo === 'PERSONALIZADO').map(d => [d.id, d.nome])).toEqual(
+				expect.arrayContaining([
+					[a.id, anexada.nome],
+					[b.id, outraAnexada.nome],
+				]),
+			)
+			expect(tela.podePedirDocumento).toBe(true)
+		},
+		LENTO,
+	)
 })

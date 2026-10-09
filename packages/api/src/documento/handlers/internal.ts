@@ -6,11 +6,13 @@ import {
 	DevolverDocumento,
 	HistoricoDosDocumentos,
 	IniciarAnexo,
+	IniciarAnexoPersonalizado,
 	ListarDevolvidosDoCorretor,
 	ListarDocumentosDoCliente,
 	ListarEventos,
 	ListarParaRevisao,
 	ObterDocumento,
+	PedirDocumentoPersonalizado,
 	PedirLiberacaoDeAcesso,
 } from '@documento/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
@@ -25,6 +27,24 @@ export const rotasInternas: RouteRegistrar = rota => {
 			TIPO_NAO_EXIGIDO: 409,
 			ARQUIVO_ACIMA_DO_LIMITE: 422,
 		},
+	})
+
+	/**
+	 * Task 89: o documento personalizado. `/documentos/personalizados` entra antes de `/documentos/:id`
+	 * pelo mesmo motivo da revisão e dos devolvidos abaixo: o Hono casa na ordem de registro.
+	 */
+	rota.post('/documentos/personalizados', IniciarAnexoPersonalizado, {
+		status: 201,
+		erros: {
+			DOCUMENTO_NAO_ENCONTRADO: 404,
+			DOCUMENTO_PERSONALIZADO_NAO_ENCONTRADO: 404,
+			DOCUMENTO_JA_ANEXADO: 409,
+			ARQUIVO_ACIMA_DO_LIMITE: 422,
+		},
+	})
+	rota.post('/negociacoes/:negociacaoId/documentos-personalizados', PedirDocumentoPersonalizado, {
+		status: 201,
+		erros: { DOCUMENTO_NAO_ENCONTRADO: 404 },
 	})
 
 	/**

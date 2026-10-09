@@ -23,6 +23,9 @@ export const DocumentoEmRevisaoOutputSchema = z.object({
 	tentativa: z.number(),
 	anteriorDevolvidaEm: z.date().nullable(),
 	processoId: z.string().nullable(),
+	/** O nome e a descrição do documento personalizado (task 89); nulos nos tipos da lista. */
+	nome: z.string().nullable(),
+	descricao: z.string().nullable(),
 })
 
 /**

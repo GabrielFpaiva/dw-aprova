@@ -8,6 +8,7 @@ import { db } from '@shared/db/drizzle'
 import {
 	cliente,
 	documento,
+	documentoPersonalizado,
 	negociacao,
 	notificacao,
 	preferenciaNotificacao,
@@ -810,6 +811,58 @@ describe('notificação · derivada do evento de auditoria', () => {
 
 			const linhas = await notificacoes()
 			expect(linhas.map(l => l.destinatarioId)).toEqual([ADMIN_ID])
+		})
+	})
+
+	/**
+	 * Task 89: o pedido de documento personalizado é tarefa do corretor, que fala com o cliente. O nome e
+	 * a descrição vêm da vaga; o evento não os leva.
+	 */
+	describe('documento pedido', () => {
+		const semearVaga = async () => {
+			const id = randomUUID()
+			await db.insert(documentoPersonalizado).values({
+				id,
+				clienteId: CLIENTE_ID,
+				negociacaoId: NEGOCIACAO_ID,
+				nome: 'Declaração do empregador',
+				descricao: 'Com o salário de setembro',
+				criadoPor: CORRESPONDENTE_ID,
+			})
+			return id
+		}
+
+		it('o correspondente pede: avisa o corretor da negociação, com o nome e a descrição', async () => {
+			const vaga = await semearVaga()
+			await gravar(
+				'pedir_documento_personalizado',
+				'documento_personalizado',
+				vaga,
+				{ negociacaoId: NEGOCIACAO_ID },
+				correspondente,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo, l.titulo])).toEqual([
+				[CORRETOR_ID, 'PENDENCIA_DO_CORRESPONDENTE', 'Documento pedido'],
+			])
+			expect(linhas[0]?.descricao).toBe(
+				'Declaração do empregador de Thiago Souza · Com o salário de setembro',
+			)
+			expect([linhas[0]?.entidade, linhas[0]?.entidadeId]).toEqual(['cliente', CLIENTE_ID])
+		})
+
+		it('o próprio corretor pede: ninguém é avisado', async () => {
+			const vaga = await semearVaga()
+			await gravar(
+				'pedir_documento_personalizado',
+				'documento_personalizado',
+				vaga,
+				{ negociacaoId: NEGOCIACAO_ID },
+				corretor,
+			)
+
+			expect(await notificacoes()).toEqual([])
 		})
 	})
 

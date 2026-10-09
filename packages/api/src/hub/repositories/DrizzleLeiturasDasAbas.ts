@@ -1,6 +1,6 @@
 import type { TipoRenda } from '@cliente/enums'
 import { SITUACOES_VIVAS, type SituacaoDocumento, type TipoDocumento } from '@documento/enums'
-import { checklistDoCliente, documentosNaLista } from '@documento/objects'
+import { checklistDoCliente, documentosNaLista, personalizadosComArquivo } from '@documento/objects'
 import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
 import { type SQL, sql } from 'drizzle-orm'
@@ -112,24 +112,36 @@ export async function documentosNaAba(clienteId: string, veTudo: boolean): Promi
 		tipo: TipoDocumento
 		negociacao_id: string | null
 		situacao: SituacaoDocumento
+		personalizado_id: string | null
 	}>(sql`
-		select id, tipo::text as tipo, negociacao_id, situacao::text as situacao from documento
+		select id, tipo::text as tipo, negociacao_id, situacao::text as situacao, personalizado_id from documento
 		where cliente_id = ${clienteId}
 		order by created_at desc, id desc
 	`)
-	return documentosNaLista(
-		checklistDoCliente({
-			renda: cliente.renda,
-			documentos: rows.map(d => ({
-				id: { value: d.id },
-				tipo: d.tipo,
-				negociacaoId: d.negociacao_id ? { value: d.negociacao_id } : null,
-				estaVivo: SITUACOES_VIVAS.has(d.situacao),
-			})),
-			negociacaoAtivaId: cliente.negociacao_ativa_id,
-			abertas: new Set(await devolucoesEmAbertoDe(sql`select ${clienteId}::uuid`)),
-			veTudo,
-		}),
+	/** O personalizado (task 89) soma as vagas com arquivo, como a B09 as mostra (`arquivoDaVaga`). */
+	const personalizados = personalizadosComArquivo(
+		rows.map(d => ({
+			personalizadoId: d.personalizado_id,
+			situacao: d.situacao,
+			estaVivo: SITUACOES_VIVAS.has(d.situacao),
+		})),
+	)
+	return (
+		personalizados +
+		documentosNaLista(
+			checklistDoCliente({
+				renda: cliente.renda,
+				documentos: rows.map(d => ({
+					id: { value: d.id },
+					tipo: d.tipo,
+					negociacaoId: d.negociacao_id ? { value: d.negociacao_id } : null,
+					estaVivo: SITUACOES_VIVAS.has(d.situacao),
+				})),
+				negociacaoAtivaId: cliente.negociacao_ativa_id,
+				abertas: new Set(await devolucoesEmAbertoDe(sql`select ${clienteId}::uuid`)),
+				veTudo,
+			}),
+		)
 	)
 }
 

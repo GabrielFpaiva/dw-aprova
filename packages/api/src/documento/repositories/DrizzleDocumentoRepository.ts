@@ -1,7 +1,7 @@
 import { Documento } from '@documento/entities'
 import type { OrigemDocumento, TipoDocumento } from '@documento/enums'
 import { SituacaoDocumento } from '@documento/enums'
-import { devolucoesEmAberto } from '@documento/objects'
+import { chaveDoPareamento, devolucoesEmAberto } from '@documento/objects'
 import { db } from '@shared/db/drizzle'
 import { documento as documentoTable, SITUACOES_NAO_VIVAS } from '@shared/db/drizzle/schema'
 import type { Pagina } from '@shared/objects'
@@ -29,6 +29,9 @@ const toEntity = (row: Row): Documento =>
 		revisadoEm: row.revisadoEm,
 		motivoDevolucao: row.motivoDevolucao,
 		enviadoEm: row.enviadoEm,
+		personalizadoId: row.personalizadoId,
+		nomePersonalizado: row.nomePersonalizado,
+		descricaoPersonalizada: row.descricaoPersonalizada,
 		// o estado é final: o último `save` foi o do abandono, e ele grava `updated_at` com `new Date()`
 		abandonadoEm: row.situacao === SituacaoDocumento.ABANDONADO ? row.updatedAt : null,
 	})
@@ -119,6 +122,30 @@ export class DrizzleDocumentoRepository extends DocumentoRepository {
 		return rows.map(toEntity)
 	}
 
+	async findVivoDaVaga(personalizadoId: string, tx?: Transaction): Promise<Documento | null> {
+		const conn = tx ?? db
+		const [row] = await conn
+			.select()
+			.from(documentoTable)
+			.where(
+				and(
+					eq(documentoTable.personalizadoId, personalizadoId),
+					notInArray(documentoTable.situacao, NAO_VIVAS),
+				),
+			)
+			.limit(1)
+		return row ? toEntity(row) : null
+	}
+
+	async ultimaTentativaDaVaga(personalizadoId: string, tx?: Transaction): Promise<number> {
+		const conn = tx ?? db
+		const [linha] = await conn
+			.select({ maior: max(documentoTable.tentativa) })
+			.from(documentoTable)
+			.where(eq(documentoTable.personalizadoId, personalizadoId))
+		return linha?.maior ?? 0
+	}
+
 	/** A fila de revisão (C03). Sem recorte, a do administrador geral. */
 	async findPorSituacao(
 		situacoes: SituacaoDocumento[],
@@ -166,6 +193,7 @@ export class DrizzleDocumentoRepository extends DocumentoRepository {
 				id: documentoTable.id,
 				clienteId: documentoTable.clienteId,
 				tipo: documentoTable.tipo,
+				personalizadoId: documentoTable.personalizadoId,
 				negociacaoId: documentoTable.negociacaoId,
 				situacao: documentoTable.situacao,
 				createdAt: documentoTable.createdAt,
@@ -177,7 +205,7 @@ export class DrizzleDocumentoRepository extends DocumentoRepository {
 			linhaDoTempo.map(l => ({
 				id: l.id,
 				clienteId: l.clienteId,
-				tipo: l.tipo,
+				tipo: chaveDoPareamento(l.tipo, l.personalizadoId),
 				comNegociacao: l.negociacaoId !== null,
 				situacao: l.situacao as SituacaoDocumento,
 				criadoEm: l.createdAt.getTime(),
@@ -236,6 +264,9 @@ export class DrizzleDocumentoRepository extends DocumentoRepository {
 				tamanhoBytes: entity.tamanhoBytes,
 				tentativa: entity.tentativa,
 				anexadoPor: entity.anexadoPor?.value ?? null,
+				personalizadoId: entity.personalizado?.id.value ?? null,
+				nomePersonalizado: entity.personalizado?.nome ?? null,
+				descricaoPersonalizada: entity.personalizado?.descricao ?? null,
 				enviadoEm: entity.enviadoEm,
 				/**
 				 * `created_at` no relógio da aplicação, o mesmo de `revisado_em` (`Documento.devolver`):

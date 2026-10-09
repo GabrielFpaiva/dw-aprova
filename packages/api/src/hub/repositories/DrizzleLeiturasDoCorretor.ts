@@ -1,7 +1,7 @@
 import { TipoRenda } from '@cliente/enums'
 import type { SituacaoDocumento } from '@documento/enums'
 import { TipoDocumento } from '@documento/enums'
-import { devolucoesEmAberto, exigencias } from '@documento/objects'
+import { chaveDoPareamento, devolucoesEmAberto, exigencias } from '@documento/objects'
 import { financeiroAnda } from '@financeiro/objects/anda'
 import { etapaAceitaSimulacao } from '@financiamento/entities'
 import { MotivoDoFollowUp } from '@followup/enums'
@@ -87,9 +87,10 @@ export async function devolucoesEmAbertoDe(clientes: SQL): Promise<string[]> {
 		situacao: string
 		created_at: string | Date
 		revisado_em: string | Date | null
+		personalizado_id: string | null
 	}>(sql`
 		select d.id, d.cliente_id, d.tipo::text as tipo, d.negociacao_id is not null as com_negociacao,
-			d.situacao::text as situacao, d.created_at, d.revisado_em
+			d.situacao::text as situacao, d.created_at, d.revisado_em, d.personalizado_id
 		from documento d
 		where d.cliente_id in (${clientes})
 	`)
@@ -98,7 +99,7 @@ export async function devolucoesEmAbertoDe(clientes: SQL): Promise<string[]> {
 			rows.map(r => ({
 				id: r.id,
 				clienteId: r.cliente_id,
-				tipo: r.tipo,
+				tipo: chaveDoPareamento(r.tipo, r.personalizado_id),
 				comNegociacao: r.com_negociacao,
 				situacao: r.situacao as SituacaoDocumento,
 				criadoEm: new Date(r.created_at).getTime(),
@@ -113,9 +114,9 @@ export async function devolucoesEmAbertoDe(clientes: SQL): Promise<string[]> {
  * qual documento voltou, e não só "Documento devolvido" (anexo B, item 4).
  */
 const NOME_DO_DOCUMENTO = sql.raw(
-	`case d.tipo::text ${Object.values(TipoDocumento)
+	`coalesce(d.nome_personalizado, case d.tipo::text ${Object.values(TipoDocumento)
 		.map(tipo => `when '${tipo}' then '${rotuloDocumento(tipo).replaceAll("'", "''")}'`)
-		.join(' ')} else 'Documento' end`,
+		.join(' ')} else 'Documento' end)`,
 )
 
 /** O documento de alias `d` é uma das devoluções em aberto. */
@@ -259,6 +260,21 @@ async function filaDoDia(corretorId: string, agora: Date): Promise<ItemDaFilaDoC
 							and na.etapa not in (${ENCERRADAS})
 					)
 				)
+			)
+
+		union all
+		-- O pedido de documento personalizado ainda sem arquivo (task 89): é do corretor da negociação, que
+		-- fala com o cliente. O devolvido entra acima, como as outras correções.
+		select 'DOCUMENTO_PEDIDO', c.id, c.nome,
+			'Documento pedido · ' || v.nome || ' · ' || v.descricao, v.created_at,
+			'/dwhub/clientes/' || c.id || '/documentos'
+		from documento_personalizado v
+			join negociacao n on n.id = v.negociacao_id
+			join cliente c on c.id = v.cliente_id
+		where n.corretor_id = ${corretorId} and n.etapa not in (${ENCERRADAS})
+			and not exists (
+				select 1 from documento d
+				where d.personalizado_id = v.id and d.situacao in ('AGUARDANDO_REVISAO', 'APROVADO', 'DEVOLVIDO')
 			)
 
 		union all

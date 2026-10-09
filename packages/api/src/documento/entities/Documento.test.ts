@@ -166,3 +166,76 @@ describe('Documento', () => {
 		expect(restaurado(SituacaoDocumento.ENVIANDO)).toBeNull()
 	})
 })
+
+/**
+ * Task 89 (reunião de 08/10): o documento fora da lista padrão. O arquivo é um `PERSONALIZADO` que
+ * aponta para a vaga e leva o nome e a descrição dela; os tipos da lista não têm vaga.
+ */
+describe('Documento personalizado', () => {
+	const VAGA = {
+		id: '7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f',
+		nome: 'Declaração do empregador',
+		descricao: 'Com o salário de setembro',
+	}
+	const base = {
+		clienteId: CLIENTE,
+		negociacaoId: NEGOCIACAO,
+		origem: OrigemDocumento.WHATSAPP,
+		nomeArquivo: 'declaracao.pdf',
+		contentType: 'application/pdf',
+		tamanhoBytes: 10_000,
+		anexadoPor: CORRETOR,
+		tentativa: 1,
+	}
+
+	it('o personalizado nasce com a vaga, o nome e a descrição dela', () => {
+		const documento = Documento.criar({ ...base, tipo: TipoDocumento.PERSONALIZADO, personalizado: VAGA })
+
+		expect(documento.personalizado?.id.value).toBe(VAGA.id)
+		expect(documento.personalizado?.nome).toBe(VAGA.nome)
+		expect(documento.personalizado?.descricao).toBe(VAGA.descricao)
+	})
+
+	it('personalizado sem vaga não nasce', () => {
+		expect(() => Documento.criar({ ...base, tipo: TipoDocumento.PERSONALIZADO })).toThrow()
+	})
+
+	it('tipo da lista com vaga também não', () => {
+		expect(() =>
+			Documento.criar({ ...base, tipo: TipoDocumento.COMPROVANTE_RESIDENCIA, personalizado: VAGA }),
+		).toThrow()
+	})
+
+	it('o tipo da lista nasce sem vaga', () => {
+		expect(novo().personalizado).toBeNull()
+	})
+
+	it('restaurar recusa o personalizado sem o nome da vaga', () => {
+		const props = {
+			id: '8d2f3e4a-5b6c-4d7e-8f90-a1b2c3d4e5f6',
+			...base,
+			tipo: TipoDocumento.PERSONALIZADO,
+			situacao: SituacaoDocumento.AGUARDANDO_REVISAO,
+			revisadoPor: null,
+			revisadoEm: null,
+			motivoDevolucao: null,
+			enviadoEm: new Date(),
+			personalizadoId: VAGA.id,
+			nomePersonalizado: null,
+			descricaoPersonalizada: null,
+		}
+		const { error } = (() => {
+			try {
+				Documento.restore(props)
+				return { error: null }
+			} catch (e) {
+				return { error: e as BaseError }
+			}
+		})()
+		expect(error?.code).toBe('DOCUMENTO_CORROMPIDO')
+		expect(
+			Documento.restore({ ...props, nomePersonalizado: VAGA.nome, descricaoPersonalizada: VAGA.descricao })
+				.personalizado?.nome,
+		).toBe(VAGA.nome)
+	})
+})
