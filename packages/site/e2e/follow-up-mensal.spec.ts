@@ -229,6 +229,32 @@ test('o Gerente chega pela A02 e vê o corretor de cada follow-up', async ({ pag
 	)
 })
 
+/** Task 46: a casca dos diálogos da negociação (B08, A06), feita à mão, ganhou o que o `aria-modal` promete. */
+test('pelo teclado, o cancelamento abre com o foco dentro, o Esc volta sem cancelar e devolve o foco', async ({
+	page,
+}) => {
+	const api = novaApi({ apiDeAntes: false })
+	await entrar(page, 'GERENTE', api)
+	await page.goto(`/dwhub/negociacoes/${NEGOCIACAO}`)
+
+	const botao = page.getByRole('button', { name: 'Cancelar negociação' })
+	await botao.focus()
+	await page.keyboard.press('Enter')
+	const dialogo = page.getByRole('dialog', { name: 'Cancelar negociação' })
+	await expect(dialogo).toBeVisible()
+	const focoDentro = () => dialogo.evaluate(el => el.contains(document.activeElement))
+	await expect.poll(focoDentro).toBe(true)
+	for (let i = 0; i < 6; i++) {
+		await page.keyboard.press('Tab')
+		expect(await focoDentro()).toBe(true)
+	}
+
+	await page.keyboard.press('Escape')
+	await expect(dialogo).toHaveCount(0)
+	await expect(botao).toBeFocused()
+	expect(api.cancelamentos).toEqual([])
+})
+
 for (const apiDeAntes of [false, true])
 	test(`o cancelamento pela parcela ${apiDeAntes ? 'com a API de antes diz que o follow-up não foi agendado' : 'agenda o follow-up e avisa'}`, async ({
 		page,

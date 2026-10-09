@@ -32,8 +32,8 @@ export interface SeletorProps {
 
 /**
  * Gatilho de filtro com seta (A01 · Filtro, XfLGW). O pen desenha só o gatilho; a lista reusa o menu
- * do avatar. Com a lista aberta, Esc fecha e devolve o foco ao gatilho, as setas andam pelas opções e
- * escolher também devolve o foco (task 46, parcial).
+ * do avatar. Com a lista aberta, Esc fecha e devolve o foco ao gatilho, as setas andam pelas opções,
+ * escolher também devolve o foco, e o toque fora fecha (task 46).
  */
 export function Seletor({
 	icone: Icone,
@@ -51,13 +51,14 @@ export function Seletor({
 	const itens = useRef<(HTMLButtonElement | null)[]>([])
 	const idDaLista = useId()
 
+	// `pointerdown`, como o menu do perfil: cobre o toque, que o `mousedown` deixava de fora (task 46)
 	useEffect(() => {
 		if (!aberto) return
-		const fechar = (e: MouseEvent) => {
+		const fechar = (e: PointerEvent) => {
 			if (!raiz.current?.contains(e.target as Node)) setAberto(false)
 		}
-		document.addEventListener('mousedown', fechar)
-		return () => document.removeEventListener('mousedown', fechar)
+		document.addEventListener('pointerdown', fechar)
+		return () => document.removeEventListener('pointerdown', fechar)
 	}, [aberto])
 
 	/**
@@ -187,11 +188,11 @@ export function SeletorDeBusca({
 
 	useEffect(() => {
 		if (!aberto) return
-		const fechar = (e: MouseEvent) => {
+		const fechar = (e: PointerEvent) => {
 			if (!raiz.current?.contains(e.target as Node)) setAberto(false)
 		}
-		document.addEventListener('mousedown', fechar)
-		return () => document.removeEventListener('mousedown', fechar)
+		document.addEventListener('pointerdown', fechar)
+		return () => document.removeEventListener('pointerdown', fechar)
 	}, [aberto])
 
 	const aoTeclar = (evento: KeyboardEvent<HTMLInputElement>) => {

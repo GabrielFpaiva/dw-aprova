@@ -1,3 +1,5 @@
+'use client'
+
 import {
 	Building2,
 	CircleX,
@@ -9,12 +11,12 @@ import {
 	Send,
 	TriangleAlert,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useRef } from 'react'
 import { AreaDeTexto } from './AreaDeTexto'
 import { Botao } from './Botao'
 import { CampoDeConfirmacao } from './CampoDeConfirmacao'
 import { CampoDeEscolha } from './CampoDeEscolha'
-import { CartaoDoDialogo, FundoDoDialogo } from './Dialogo'
+import { CartaoDoDialogo, FundoDoDialogo, useFocoDoDialogo, useIdsDoDialogo } from './Dialogo'
 
 /**
  * Os três diálogos da B08 (fase 1E; pen TEUzt, wJ9yy, dpig6). São da família do B13 (`p63D6Y`):
@@ -45,21 +47,28 @@ interface CascaProps {
 function Casca(props: CascaProps) {
 	const Icone = props.icone
 	const IconeNota = props.nota.icone
+	const cartao = useRef<HTMLDivElement>(null)
+	const ids = useIdsDoDialogo()
+	// task 46: Esc é o "Voltar", menos com o envio em andamento
+	useFocoDoDialogo(cartao, { aoCancelar: props.aoVoltar, bloqueado: props.enviando })
 	return (
 		<FundoDoDialogo topo={props.topo}>
 			<CartaoDoDialogo
+				ref={cartao}
 				className="dwhub-dialogo"
 				role="dialog"
 				aria-modal="true"
-				aria-labelledby="dwhub-dialogo-titulo"
+				aria-labelledby={ids.titulo}
+				aria-describedby={ids.subtitulo}
+				tabIndex={-1}
 			>
 				<header className="dwhub-dialogo-cabecalho">
 					<span className="dwhub-dialogo-icone" data-tom={props.tomIcone}>
 						<Icone size={21} />
 					</span>
 					<div className="dwhub-dialogo-copy">
-						<h2 id="dwhub-dialogo-titulo">{props.titulo}</h2>
-						<p>{props.subtitulo}</p>
+						<h2 id={ids.titulo}>{props.titulo}</h2>
+						<p id={ids.subtitulo}>{props.subtitulo}</p>
 					</div>
 				</header>
 				<div className="dwhub-dialogo-corpo">

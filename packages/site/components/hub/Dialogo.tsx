@@ -2,7 +2,7 @@
 
 import type { LucideIcon } from 'lucide-react'
 import { type HTMLMotionProps, motion, useIsPresent, useReducedMotionConfig } from 'motion/react'
-import { type ReactNode, type Ref, useEffect, useId, useRef } from 'react'
+import { type ReactNode, type Ref, type RefObject, useEffect, useId, useRef } from 'react'
 import { MOVIMENTO_DO_CARTAO, MOVIMENTO_DO_FUNDO, semDeslize } from '@/lib/hub/movimento'
 import { Botao } from './Botao'
 import { useCoberto } from './cobertura'
@@ -48,43 +48,40 @@ export interface DialogoProps {
 const FOCAVEIS =
 	'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]'
 
-/**
- * A casca dos diálogos do Hub (rH3fM), corpo com gap 16, como nos diálogos do titular e no C07. Nasceu com os
- * pedidos do titular (`admin/DialogosDoPedido.tsx`) e passou a ser de todos na fase 1E, com os
- * diálogos da negociação do corretor.
- *
- * O que o `aria-modal` promete (lista do `revisar-pr`, seção 6): o foco entra no diálogo ao abrir,
- * Tab e Shift+Tab ficam dentro dele, Esc cancela, e ao fechar o foco volta para quem abriu.
- *
- * Entra com o fundo em fade e o cartão subindo 12 px, e sai do mesmo jeito ao contrário
- * (`lib/hub/movimento.ts`). A saída precisa de um `AnimatePresence` em volta de quem abre o diálogo;
- * sem ele o diálogo só some. Nas stories o `MotionConfig skipAnimations` desliga isso, e a régua mede o
- * estado final.
- */
-export function Dialogo(props: DialogoProps) {
-	const Icone = props.icone
-	const dialogo = useRef<HTMLDivElement>(null)
-	const { aoCancelar, bloqueado } = props
-	// ids próprios: dois diálogos na página (ou um que abre sobre outro) não disputam o mesmo título
-	const id = useId()
+export interface FocoDoDialogo {
+	/** O que o Esc faz: o botão secundário do diálogo ("Cancelar", "Voltar"…). */
+	aoCancelar?: () => void
+	/** Com a ação em andamento, o Esc não fecha: fechar no meio de um envio deixa a tela sem saber o fim. */
+	bloqueado?: boolean
+	/** Os focáveis do Tab, quando o diálogo tem outros (o visualizador: o `iframe`). */
+	focaveis?: string
+	/** Onde o foco entra ao abrir; sem isto, no próprio cartão (`tabIndex={-1}`). */
+	focoInicial?: RefObject<HTMLElement | null>
+}
 
-	/**
-	 * O foco entra no próprio diálogo ao abrir (o primeiro Tab já cai no primeiro controle) e volta a
-	 * quem abriu ao fechar. No diálogo, e não no primeiro campo: um campo focado acende o anel de
-	 * `:focus-visible` e mudaria a captura da régua em toda story de diálogo aberto.
-	 *
-	 * Aberto debaixo da splash (o F5 em `?registrar=1`), o diálogo está inerte e não recebe foco: pega
-	 * quando ela sai. Antes, o foco ficava no `body` e o leitor de tela não anunciava o diálogo.
-	 */
+/**
+ * O que o `aria-modal` promete (lista do `revisar-pr`, seção 6), para o `Dialogo` e para os diálogos
+ * feitos à mão (a casca da negociação, a visita, a liberação, a unidade tomada, o download da C07, a
+ * desativação; task 46): o foco entra no diálogo ao abrir e volta a quem abriu ao fechar, Tab e
+ * Shift+Tab ficam dentro dele, e o Esc cancela, menos com a ação em andamento.
+ *
+ * O foco entra no próprio diálogo, e não no primeiro campo: um campo focado acende o anel de
+ * `:focus-visible` e mudaria a captura da régua em toda story de diálogo aberto. Aberto debaixo da
+ * splash (o F5 em `?registrar=1`), o diálogo está inerte e não recebe foco: pega quando ela sai. Saindo
+ * (a animação de saída), o diálogo já fechou: o foco volta na hora, e o Esc e o Tab são da tela.
+ */
+export function useFocoDoDialogo(
+	dialogo: RefObject<HTMLElement | null>,
+	{ aoCancelar, bloqueado, focaveis = FOCAVEIS, focoInicial }: FocoDoDialogo = {},
+): void {
 	const coberto = useCoberto()
-	// saindo (a animação de saída), o diálogo já fechou: o foco volta na hora, e o Esc e o Tab são da tela
 	const presente = useIsPresent()
 	useEffect(() => {
 		if (coberto || !presente) return
 		const antes = document.activeElement instanceof HTMLElement ? document.activeElement : null
-		dialogo.current?.focus()
+		;(focoInicial?.current ?? dialogo.current)?.focus()
 		return () => antes?.focus()
-	}, [coberto, presente])
+	}, [coberto, presente, dialogo, focoInicial])
 
 	useEffect(() => {
 		// debaixo da splash, o Esc não fecha o que ninguém vê
@@ -95,9 +92,9 @@ export function Dialogo(props: DialogoProps) {
 				return
 			}
 			if (evento.key !== 'Tab' || !dialogo.current) return
-			const focaveis = [...dialogo.current.querySelectorAll<HTMLElement>(FOCAVEIS)]
-			const primeiro = focaveis[0]
-			const ultimo = focaveis.at(-1)
+			const lista = [...dialogo.current.querySelectorAll<HTMLElement>(focaveis)]
+			const primeiro = lista[0]
+			const ultimo = lista.at(-1)
 			if (!primeiro || !ultimo) return
 			const dentro = dialogo.current.contains(document.activeElement)
 			if (evento.shiftKey && (document.activeElement === primeiro || !dentro)) {
@@ -110,7 +107,32 @@ export function Dialogo(props: DialogoProps) {
 		}
 		document.addEventListener('keydown', aoTeclar)
 		return () => document.removeEventListener('keydown', aoTeclar)
-	}, [aoCancelar, bloqueado, coberto, presente])
+	}, [aoCancelar, bloqueado, coberto, presente, dialogo, focaveis])
+}
+
+/** Os ids do título e do subtítulo de um diálogo: próprios, para dois diálogos não disputarem o mesmo. */
+export function useIdsDoDialogo(): { titulo: string; subtitulo: string } {
+	const id = useId()
+	return { titulo: `${id}-titulo`, subtitulo: `${id}-subtitulo` }
+}
+
+/**
+ * A casca dos diálogos do Hub (rH3fM), corpo com gap 16, como nos diálogos do titular e no C07. Nasceu com os
+ * pedidos do titular (`admin/DialogosDoPedido.tsx`) e passou a ser de todos na fase 1E, com os
+ * diálogos da negociação do corretor. O foco, o Tab e o Esc são do `useFocoDoDialogo`.
+ *
+ * Entra com o fundo em fade e o cartão subindo 12 px, e sai do mesmo jeito ao contrário
+ * (`lib/hub/movimento.ts`). A saída precisa de um `AnimatePresence` em volta de quem abre o diálogo;
+ * sem ele o diálogo só some. Nas stories o `MotionConfig skipAnimations` desliga isso, e a régua mede o
+ * estado final.
+ */
+export function Dialogo(props: DialogoProps) {
+	const Icone = props.icone
+	const dialogo = useRef<HTMLDivElement>(null)
+	const { aoCancelar, bloqueado } = props
+	// ids próprios: dois diálogos na página (ou um que abre sobre outro) não disputam o mesmo título
+	const ids = useIdsDoDialogo()
+	useFocoDoDialogo(dialogo, { aoCancelar, bloqueado })
 
 	return (
 		<FundoDoDialogo topo={props.topo}>
@@ -119,8 +141,8 @@ export function Dialogo(props: DialogoProps) {
 				className="dwhub-dialogo"
 				role="dialog"
 				aria-modal="true"
-				aria-labelledby={`${id}-titulo`}
-				aria-describedby={`${id}-subtitulo`}
+				aria-labelledby={ids.titulo}
+				aria-describedby={ids.subtitulo}
 				aria-busy={props.primario.carregando || undefined}
 				tabIndex={-1}
 			>
@@ -129,8 +151,8 @@ export function Dialogo(props: DialogoProps) {
 						<Icone size={21} />
 					</span>
 					<div className="dwhub-dialogo-copy">
-						<h2 id={`${id}-titulo`}>{props.titulo}</h2>
-						<p id={`${id}-subtitulo`}>{props.subtitulo}</p>
+						<h2 id={ids.titulo}>{props.titulo}</h2>
+						<p id={ids.subtitulo}>{props.subtitulo}</p>
 					</div>
 				</header>
 				<div className="dwhub-dialogo-corpo" data-rolavel={props.rolavel || undefined}>
