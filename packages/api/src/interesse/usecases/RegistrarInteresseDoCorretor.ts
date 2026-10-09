@@ -79,6 +79,31 @@ export class RegistrarInteresseDoCorretor extends Handler<
 				transaction,
 			)
 
+			/**
+			 * O cliente já tem interesse vivo neste prédio (task 93): o corretor escolheu outro andar na B10. O
+			 * índice parcial recusaria um segundo, e a tela tomava a recusa por sucesso, perdendo o andar novo
+			 * (review da #225). O vivo troca de preferência e volta como o registrado.
+			 */
+			if (alvo.preferenciaAndar !== undefined) {
+				const vivoLido = (await this.interesses.findVivosDoCliente(cliente.id.value, transaction)).find(
+					i => i.unidadeId === null && i.empreendimentoId?.value === alvo.empreendimentoId,
+				)
+				const vivo = vivoLido ? await this.interesses.findByIdTravado(vivoLido.id.value, transaction) : null
+				if (vivo?.estaVivo) {
+					if (vivo.preferenciaAndar !== alvo.preferenciaAndar) {
+						vivo.preferir(alvo.preferenciaAndar)
+						await this.interesses.save(vivo, transaction)
+						await this.auditar(transaction, ctx, {
+							entidade: 'interesse',
+							entidadeId: vivo.id.value,
+							clienteId: vivo.clienteId.value,
+							dados: { ...vivo.alvo, estado: vivo.estado },
+						})
+					}
+					return { id: vivo.id.value }
+				}
+			}
+
 			const interesse = Interesse.criar({
 				...alvo,
 				clienteId: cliente.id.value,

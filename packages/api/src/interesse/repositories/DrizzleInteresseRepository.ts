@@ -103,6 +103,8 @@ export class DrizzleInteresseRepository extends InteresseRepository {
 		const conn = tx ?? db
 		const valores = {
 			estado: entity.estado,
+			// muda pelo `preferir` (o `AbrirNegociacaoDireta` com outro andar): sem ela no update, a troca se perdia
+			preferenciaAndar: entity.preferenciaAndar,
 			observacao: entity.observacao,
 			encerradoEm: entity.encerradoEm,
 			updatedAt: new Date(),
@@ -115,7 +117,6 @@ export class DrizzleInteresseRepository extends InteresseRepository {
 				clienteId: entity.clienteId.value,
 				/** Nulo só no de antes, com unidade: o gatilho da 0064 (task 93) o deriva dela. */
 				empreendimentoId: entity.empreendimentoId?.value as string,
-				preferenciaAndar: entity.preferenciaAndar,
 				unidadeId: entity.unidadeId?.value ?? null,
 				corretorId: entity.corretorId?.value ?? null,
 				...valores,

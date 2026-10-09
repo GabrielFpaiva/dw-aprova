@@ -392,4 +392,27 @@ describe('interesse · pelo empreendimento', () => {
 		expect(error).toBeDefined()
 		expect(await interesses.findVivosDoCliente(clienteId)).toHaveLength(0)
 	})
+
+	/**
+	 * Review da #225 (P2 do Codex): o cliente já tinha interesse vivo no prédio e o corretor escolheu outro
+	 * andar na B10. O índice parcial recusava o segundo com `INTERESSE_JA_REGISTRADO`, a tela tratava como
+	 * sucesso, e a preferência nova se perdia. Agora o interesse vivo do mesmo prédio troca de andar.
+	 */
+	it('o corretor escolhe outro andar no mesmo prédio: o interesse vivo troca a preferência', async () => {
+		const pelo = (preferenciaAndar: PreferenciaAndar) =>
+			new RegistrarInteresseDoCorretor(
+				interesses,
+				clientes,
+				new MockUnidadeRepository(),
+				empreendimentos,
+			).execute({ clienteId, empreendimentoId: publicado, preferenciaAndar }, corretor)
+
+		const primeiro = await pelo(PreferenciaAndar.TERREO)
+		const segundo = await pelo(PreferenciaAndar.ULTIMO)
+
+		expect(segundo.id).toBe(primeiro.id)
+		const vivos = await interesses.findVivosDoCliente(clienteId)
+		expect(vivos).toHaveLength(1)
+		expect(vivos[0]?.preferenciaAndar).toBe(PreferenciaAndar.ULTIMO)
+	})
 })
