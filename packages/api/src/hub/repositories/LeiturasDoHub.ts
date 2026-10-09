@@ -199,6 +199,16 @@ export interface DetalheDoClienteLido {
 	 */
 	negociacaoId: string | null
 	/**
+	 * Sem negociação que conta, a mais recente cancelada (task 44): as abas dizem que ela foi cancelada,
+	 * em vez de "ainda não tem negociação". `id` só para quem a abre, pela mesma régua do `negociacaoId`.
+	 */
+	negociacaoCancelada: { id: string | null; unidade: string; canceladaEm: Date } | null
+	/**
+	 * A que conta, quando ficou com o corretor antigo (a troca de carteira não leva a encerrada) e quem lê
+	 * não a abre: as abas dizem que ela ficou com ele, em vez de "ainda não tem" (review da task 44).
+	 */
+	negociacaoDeOutroCorretor: { unidade: string } | null
+	/**
 	 * O imóvel do cliente. Task 93 (reunião de 08/10): sem unidade, só o empreendimento, a preferência de andar e
 	 * o valor dele; os campos da unidade ficam nulos (eles só existem no que veio de antes).
 	 */
@@ -914,11 +924,19 @@ export interface NegociacaoDoGerenteLida extends NegociacaoComFinanciamentoLida 
 }
 export type AcaoDaNegociacaoDoCorretor = (typeof ACOES_DA_NEGOCIACAO_DO_CORRETOR)[number]
 
+/** O último aviso de desistência (task 44): quando, por quem, e se foi quem lê. */
+export interface DesistenciaAvisadaLida {
+	em: Date
+	por: string
+	peloLeitor: boolean
+}
+
 export interface NegociacaoDoCorretorLida extends NegociacaoComFinanciamentoLida {
 	/** Completo, para o WhatsApp. */
 	telefone: string | null
 	contagem: ContagemDaNegociacaoLida
 	acoes: AcaoDaNegociacaoDoCorretor[]
+	desistenciaAvisada: DesistenciaAvisadaLida | null
 }
 
 export interface VisaoGeralDoCorrespondenteLida {

@@ -243,8 +243,11 @@ export function CancelarNegociacao(props: CancelarNegociacaoProps) {
 	)
 }
 
-/** B08.3 · Avisar o Gerente que o cliente quer desistir (dpig6) — depois do contrato (decisão 7a). */
-export function AvisarDesistencia(props: ComMotivo) {
+/**
+ * B08.3 · Avisar o Gerente que o cliente quer desistir (dpig6) — depois do contrato (decisão 7a). Com um
+ * aviso já mandado, a nota diz que o reaviso manda outra notificação (`notaDoReaviso`, task 44).
+ */
+export function AvisarDesistencia(props: ComMotivo & { nota?: string }) {
 	return (
 		<Casca
 			topo={251}
@@ -256,7 +259,7 @@ export function AvisarDesistencia(props: ComMotivo) {
 			nota={{
 				tom: 'warn',
 				icone: TriangleAlert,
-				texto: 'O Gerente é avisado e decide o cancelamento. Nada muda na negociação agora.',
+				texto: props.nota ?? 'O Gerente é avisado e decide o cancelamento. Nada muda na negociação agora.',
 			}}
 			acao={{
 				rotulo: 'Avisar o Gerente',

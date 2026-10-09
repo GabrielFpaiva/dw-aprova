@@ -6,7 +6,8 @@ import { acoesDaNegociacao, type EtapaDaNegociacao, textoSemProcesso } from '@/l
 import { baixarPrintDaAnalise, type CreditoLido, resumoDoCredito } from '@/lib/hub/analiseDeCredito'
 import { type AnotacaoLida, comAnotacoes } from '@/lib/hub/anotacao'
 import { baixarArquivo, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
-import { avisoDaAcaoDoFinanciamento } from '@/lib/hub/avisosDeSucesso'
+import { avisoDaAcaoDoFinanciamento, NEGOCIACAO_CANCELADA, UNIDADE_TROCADA } from '@/lib/hub/avisosDeSucesso'
+import { avisoDaDesistencia, type DesistenciaAvisada, notaDoReaviso } from '@/lib/hub/desistencia'
 import {
 	mensagemDoErro,
 	mensagemDoErroDaEntrega,
@@ -108,6 +109,8 @@ interface NegociacaoLida {
 	 * task não manda o campo, e o site pode ser publicado antes dela.
 	 */
 	anotacoes?: AnotacaoLida[]
+	/** O último aviso de desistência (task 44); não vem na leitura do Gerente nem na API de antes. */
+	desistenciaAvisada?: DesistenciaAvisada | null
 	/**
 	 * O que a API oferece além da etapa crua: `CADASTRAR_SIMULACAO` leva à C04 (task 66), na leitura do
 	 * corretor; `REGISTRAR_ANALISE_DE_CREDITO` (task 65) e `REGISTRAR_FINANCEIRO` (task 69), na do
@@ -585,7 +588,9 @@ export function NegociacaoDoCorretorConectada({
 				aoEscolherUnidade={escolhida => setUnidadeNovaId(escolhida || null)}
 				aoConfirmar={() =>
 					unidadeNovaId &&
-					enviar(`/negociacoes/${id}/troca-de-unidade`, { unidadeNovaId, motivo: motivo.trim() })
+					enviar(`/negociacoes/${id}/troca-de-unidade`, { unidadeNovaId, motivo: motivo.trim() }, () =>
+						setAviso({ texto: UNIDADE_TROCADA, chave: Date.now() }),
+					)
 				}
 			/>
 		) : aberto === 'cancelar' ? (
@@ -599,7 +604,11 @@ export function NegociacaoDoCorretorConectada({
 						// o campo só vai marcado: a API de antes descarta, e o `avisoDoCancelamento` conta
 						pelaParcela ? { motivo: motivo.trim(), desistenciaPelaParcela: true } : { motivo: motivo.trim() },
 						resposta => {
-							const texto = avisoDoCancelamento(pelaParcela, resposta)
+							// sem o follow-up da parcela, o cancelamento fechava calado
+							const texto = avisoDoCancelamento(pelaParcela, resposta) ?? {
+								tom: 'ok' as const,
+								texto: NEGOCIACAO_CANCELADA,
+							}
 							if (texto?.tom === 'ok') setAviso({ texto: texto.texto, chave: Date.now() })
 							else if (texto) setErroDaTela(texto.texto)
 						},
@@ -609,7 +618,12 @@ export function NegociacaoDoCorretorConectada({
 		) : aberto === 'avisar' ? (
 			<AvisarDesistencia
 				{...comMotivo}
-				aoConfirmar={() => enviar(`/negociacoes/${id}/aviso-de-desistencia`, { motivo: motivo.trim() })}
+				nota={notaDoReaviso(leitura.dados.desistenciaAvisada)}
+				aoConfirmar={() =>
+					enviar(`/negociacoes/${id}/aviso-de-desistencia`, { motivo: motivo.trim() }, () =>
+						setAviso({ texto: avisoDaDesistencia, chave: Date.now() }),
+					)
+				}
 			/>
 		) : adicionarEtapa.aberto && podeAnotar ? (
 			<DialogoDeAnotacao
@@ -713,6 +727,7 @@ export function NegociacaoDoCorretorConectada({
 			aoTrocar={() => abrir('trocar')}
 			aoCancelar={() => abrir('cancelar')}
 			aoAvisarDesistencia={() => abrir('avisar')}
+			desistenciaAvisada={leitura.dados.desistenciaAvisada}
 			documentosQueFaltam={leitura.dados.documentacaoQueFalta.map(nomeDoQueFalta)}
 			aoAnexarDocumentos={irAnexar}
 			embutido={embutido}

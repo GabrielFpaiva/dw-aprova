@@ -19,6 +19,7 @@ import {
 	criarCliente,
 	criarDocumento,
 	criarEmpreendimento,
+	criarEvento,
 	criarFinanceiro,
 	criarNegociacao,
 	criarProcesso,
@@ -703,5 +704,55 @@ describe('hub · B08 negociação do corretor', () => {
 		const { pendencia } = await ler(encerrada.id)
 
 		expect(pendencia).toBeNull()
+	})
+
+	/**
+	 * Task 44, item 1: depois de avisar a desistência a B08 não mudava, e um segundo clique mandava
+	 * outra notificação ao Gerente. A leitura diz o último aviso, da trilha (decisão 7a: sem estado).
+	 */
+	describe('o aviso de desistência já mandado', () => {
+		const aviso = (negociacaoId: string, autorId: string, autorNome: string, em: Date) =>
+			criarEvento({
+				acao: 'avisar_desistencia',
+				autorTipo: 'USUARIO',
+				autorId,
+				autorNome,
+				autorPapel: 'CORRETOR',
+				entidade: 'negociacao',
+				entidadeId: negociacaoId,
+				dados: { etapa: 'CONTRATO_ASSINADO', motivo: 'A parcela apertou' },
+				em,
+			})
+
+		it('sem aviso, nulo', async () => {
+			const { negociacao } = await negociacaoDele()
+			expect((await ler(negociacao.id)).desistenciaAvisada).toBeNull()
+		})
+
+		it('com dois avisos, o mais recente, com quem avisou', async () => {
+			const { negociacao } = await negociacaoDele()
+			await aviso(negociacao.id, OUTRO_CORRETOR, 'Outro Corretor', diasAtras(3))
+			const recente = diasAtras(1)
+			await aviso(negociacao.id, CORRETOR_ID, 'Corretor de Teste', recente)
+			// o de outra negociação não conta
+			const { negociacao: outra } = await negociacaoDele('Bruno Lima')
+			await aviso(outra.id, CORRETOR_ID, 'Corretor de Teste', new Date())
+
+			expect((await ler(negociacao.id)).desistenciaAvisada).toEqual({
+				em: recente,
+				por: 'Corretor de Teste',
+				peloLeitor: true,
+			})
+		})
+
+		it('o aviso de outro corretor, antes da troca de carteira, diz o nome dele', async () => {
+			const { negociacao } = await negociacaoDele()
+			await aviso(negociacao.id, OUTRO_CORRETOR, 'Outro Corretor', diasAtras(2))
+
+			expect((await ler(negociacao.id)).desistenciaAvisada).toMatchObject({
+				por: 'Outro Corretor',
+				peloLeitor: false,
+			})
+		})
 	})
 })

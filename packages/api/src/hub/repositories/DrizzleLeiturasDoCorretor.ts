@@ -34,6 +34,7 @@ import {
 	type AssinaturaLida,
 	type CarteiraDoCorretorLida,
 	type CreditoNaCarteira,
+	type DesistenciaAvisadaLida,
 	ESTADOS_DA_FILA_DO_CORRETOR,
 	type EstadoNaFilaDoCorretor,
 	type EtapaDaNegociacaoLida,
@@ -1018,6 +1019,26 @@ export async function negociacaoEhDele(corretorId: string, id: string): Promise<
 		select 1 as um from negociacao where id = ${id} and corretor_id = ${corretorId}
 	`)
 	return rows.length > 0
+}
+
+/**
+ * O último aviso de desistência da negociação (task 44, item 1), de qualquer autor: a B08 diz que já
+ * avisou e o botão vira "Avisar de novo". É leitura da trilha, não estado da negociação (decisão 7a).
+ */
+export async function desistenciaAvisada(
+	negociacaoId: string,
+	leitorId: string,
+): Promise<DesistenciaAvisadaLida | null> {
+	const { rows } = await db.execute<{ em: string | Date; por: string | null; autorId: string | null }>(sql`
+		select e.em, e.autor_nome as por, e.autor_id as "autorId"
+		from evento_auditoria e
+		where e.entidade = 'negociacao' and e.entidade_id = ${negociacaoId} and e.acao = 'avisar_desistencia'
+		order by e.em desc, e.id desc
+		limit 1
+	`)
+	const aviso = rows[0]
+	if (!aviso) return null
+	return { em: new Date(aviso.em), por: aviso.por ?? 'Alguém da equipe', peloLeitor: aviso.autorId === leitorId }
 }
 
 /**

@@ -645,6 +645,42 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					).rows
 				: []
 
+		const abreAB08 = (corretorDaNegociacao: string) =>
+			corretorId === undefined || corretorDaNegociacao === base.corretor_id
+		// A que conta, mas do corretor antigo (a entregue fica com ele na troca de carteira): quem lê não a abre
+		const [deOutro] =
+			neg && !abreAB08(neg.corretor_id)
+				? (
+						await db.execute<{ unidade: string }>(sql`
+							select ${alvoDescrito('e', 'u', 'n')} as unidade
+							from negociacao n
+							left join unidade u on u.id = n.unidade_id
+							join empreendimento e on e.id = n.empreendimento_id
+							where n.id = ${neg.id}
+						`)
+					).rows
+				: []
+		// Sem a que conta, a cancelada mais recente: as abas não dizem "ainda não tem" a quem teve (task 44)
+		const [cancelada] = neg
+			? []
+			: (
+					await db.execute<{
+						id: string
+						corretor_id: string
+						unidade: string
+						cancelada_em: string | Date
+					}>(sql`
+						select n.id, n.corretor_id, ${alvoDescrito('e', 'u', 'n')} as unidade,
+							coalesce(n.encerrada_em, n.updated_at) as cancelada_em
+						from negociacao n
+						left join unidade u on u.id = n.unidade_id
+						join empreendimento e on e.id = n.empreendimento_id
+						where n.cliente_id = ${id} and n.etapa = 'CANCELADA'
+						order by coalesce(n.encerrada_em, n.updated_at) desc, n.id desc
+						limit 1
+					`)
+				).rows
+
 		return {
 			cliente: {
 				id: base.id,
@@ -665,7 +701,15 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			// Para o corretor, só a que ele abre: a B08 autoriza pelo corretor da negociação, e a entregue
 			// antes de uma troca de carteira segue com o corretor antigo (review do Codex na #109). O Gerente
 			// lê pela A06, que não recorta por carteira: para ele, qualquer uma conta.
-			negociacaoId: neg && (corretorId === undefined || neg.corretor_id === base.corretor_id) ? neg.id : null,
+			negociacaoId: neg && abreAB08(neg.corretor_id) ? neg.id : null,
+			negociacaoCancelada: cancelada
+				? {
+						id: abreAB08(cancelada.corretor_id) ? cancelada.id : null,
+						unidade: cancelada.unidade,
+						canceladaEm: new Date(cancelada.cancelada_em),
+					}
+				: null,
+			negociacaoDeOutroCorretor: deOutro ? { unidade: deOutro.unidade } : null,
 		}
 	}
 
@@ -691,7 +735,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 
 	private async negociacaoCompleta(
 		id: string,
-	): Promise<Omit<NegociacaoDoCorretorLida, 'contagem' | 'acoes'> | null> {
+	): Promise<Omit<NegociacaoDoCorretorLida, 'contagem' | 'acoes' | 'desistenciaAvisada'> | null> {
 		const base = await this.cabecalhoDaNegociacao(id)
 		if (!base) return null
 		const { financiamento, pendencia } = await doCorretor.financiamentoEPendencia(id)
@@ -1143,6 +1187,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				lida.financiamento?.etapa ?? null,
 				lida.financiamento?.assinatura ?? null,
 			),
+			desistenciaAvisada: await doCorretor.desistenciaAvisada(id, corretorId),
 		}
 	}
 

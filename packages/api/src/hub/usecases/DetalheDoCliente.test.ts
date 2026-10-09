@@ -183,6 +183,95 @@ describe('hub · A04 cliente, jornada única', () => {
 		expect((await ler(ana.id)).negociacaoId).toBe(daAna?.id ?? 'sem negociação semeada')
 	})
 
+	/**
+	 * Task 44, item 4: sem negociação ativa, as abas Negociação e Financiamento diziam "ainda não tem
+	 * negociação aberta" a quem teve uma, cancelada, e ela está na trilha e na B08/A06.
+	 */
+	describe('a negociação cancelada, sem uma ativa', () => {
+		const cancelarADaAna = async (clienteId: string) => {
+			const canceladaEm = em('20')
+			await db
+				.update(negociacao)
+				.set({
+					etapa: 'CANCELADA',
+					encerradaEm: canceladaEm,
+					acessoCorretorAte: em('27'),
+					motivoEncerramento: 'cliente desistiu',
+				})
+				.where(eq(negociacao.clienteId, clienteId))
+			const [daAna] = await db.select().from(negociacao).where(eq(negociacao.clienteId, clienteId))
+			return { id: daAna?.id ?? 'sem negociação semeada', canceladaEm }
+		}
+
+		it('traz a mais recente, com a unidade e a data', async () => {
+			const ana = await semearAna()
+			const cancelada = await cancelarADaAna(ana.id)
+
+			const lida = await ler(ana.id)
+			expect(lida.negociacaoId).toBeNull()
+			expect(lida.negociacaoCancelada).toEqual({
+				id: cancelada.id,
+				unidade: 'Reserva do Vale · T2 · 704',
+				canceladaEm: cancelada.canceladaEm,
+			})
+		})
+
+		it('com uma ativa depois da cancelada, nula', async () => {
+			const ana = await semearAna()
+			await cancelarADaAna(ana.id)
+			const emp = await criarEmpreendimento({ nome: 'Alto da Serra' })
+			const outra = await criarUnidade(emp.id, { bloco: 'A', numero: '101', valor: '280000.00' })
+			await criarNegociacao({ clienteId: ana.id, unidadeId: outra.id, corretorId: CORRETOR_ID })
+
+			const lida = await ler(ana.id)
+			expect(lida.negociacaoId).not.toBeNull()
+			expect(lida.negociacaoCancelada).toBeNull()
+		})
+
+		it('quem nunca teve negociação, nula', async () => {
+			const semNada = await criarCliente({ nome: 'Sem Nada', corretorId: CORRETOR_ID })
+			expect((await ler(semNada.id)).negociacaoCancelada).toBeNull()
+		})
+
+		/** A B08 autoriza pelo corretor da negociação: o link só vai a quem a abre, como o `negociacaoId`. */
+		it('a do corretor antigo, depois da troca de carteira: o texto vale, o link não', async () => {
+			const ana = await semearAna()
+			await cancelarADaAna(ana.id)
+			await db.update(negociacao).set({ corretorId: OUTRO_CORRETOR }).where(eq(negociacao.clienteId, ana.id))
+
+			const doNovo = await bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id: ana.id }, corretor)
+			expect(doNovo.negociacaoCancelada).toMatchObject({ id: null, unidade: 'Reserva do Vale · T2 · 704' })
+			expect((await ler(ana.id)).negociacaoCancelada?.id).not.toBeNull()
+		})
+
+		/**
+		 * Review da task 44: a troca de carteira deixa a entregue com o corretor antigo (`ETAPAS_ENCERRADAS`).
+		 * Para o novo, nem a que conta (não abre a B08 dela) nem a cancelada (ela existe): a aba dizia "ainda
+		 * não tem negociação" a um cliente com o imóvel entregue.
+		 */
+		it('a entregue que ficou com o corretor antigo: o novo sabe qual, sem o link', async () => {
+			const ana = await semearAna()
+			await db
+				.update(negociacao)
+				.set({
+					corretorId: OUTRO_CORRETOR,
+					etapa: 'IMOVEL_ENTREGUE',
+					contratoAssinadoEm: em('22'),
+					vgv: '342000.00',
+					encerradaEm: em('25'),
+					acessoCorretorAte: em('30'),
+				})
+				.where(eq(negociacao.clienteId, ana.id))
+
+			const doNovo = await bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id: ana.id }, corretor)
+			expect(doNovo.negociacaoId).toBeNull()
+			expect(doNovo.negociacaoCancelada).toBeNull()
+			expect(doNovo.negociacaoDeOutroCorretor).toEqual({ unidade: 'Reserva do Vale · T2 · 704' })
+			// o Gerente a abre pela A06: para ele, ela conta
+			expect((await ler(ana.id)).negociacaoDeOutroCorretor).toBeNull()
+		})
+	})
+
 	it('cabeçalho com CPF e telefone mascarados, cliente desde e a etapa comercial', async () => {
 		const ana = await semearAna()
 

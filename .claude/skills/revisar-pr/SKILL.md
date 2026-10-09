@@ -577,6 +577,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   volta a ele por `destinoDepoisDoLogin` (`lib/auth/destino.ts`), que só aceita caminho do Hub do
   próprio site: o destino vem da URL, e um link com `?destino=//outro.site` seria redirecionamento
   aberto. O "Sair" do menu não leva destino. *Task 43.*
+- **Texto de vazio que esquece o recorte de quem lê.** O "ainda não tem" vale para quem não tem nada, não
+  para quem tem algo que a leitura escondeu deste leitor. A B16 tirava a negociação do corretor antigo
+  (`negociacaoId` nulo, a B08 dele daria 404) e a aba dizia "Este cliente ainda não tem negociação." a um
+  cliente com o imóvel entregue: a troca de carteira não leva a encerrada. Liste cada motivo do nulo e
+  dê a cada um o seu texto (`negociacaoDeOutroCorretor`, `negociacaoCancelada`). *Review da task 44.*
 - **Pasta em `public/` com o nome de uma rota.** A Vercel serve o diretório estático no lugar da
   página, e o redirect de diretório manda a pessoa para o `*.vercel.app`: as fotos em
   `public/colaboradores/` tiravam `/colaboradores` do domínio da DW. `lib/site.test.ts` cruza
