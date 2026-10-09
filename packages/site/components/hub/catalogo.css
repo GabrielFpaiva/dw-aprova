@@ -68,25 +68,25 @@
 	position: relative;
 }
 
-/* reserva o respiro do notch: a tela tem 18px no topo e a aba tem 20px */
+/* reserva o respiro do notch: a tela tem 18px no topo e a aba tem 28px */
 .dwhub-navbar[data-com-notch] {
-	margin-top: var(--espaco-4);
+	margin-top: 14px;
 }
 
 /* O notch: a aba colada no topo da navbar com o tipo de usuário (Gerente, Corretor…) */
 .dwhub-navbar-notch {
 	position: absolute;
-	top: -20px;
+	top: -28px;
 	left: 50%;
 	transform: translateX(-50%);
 	display: flex;
 	align-items: center;
-	height: 20px;
-	padding: 0 var(--espaco-5);
-	border-radius: 10px 12px 0 0;
+	height: 28px;
+	padding: 0 var(--espaco-8);
+	border-radius: 14px 12px 0 0;
 	background: var(--green-dark);
 	color: var(--surface);
-	font-size: var(--texto-1);
+	font-size: var(--texto-3);
 	font-weight: 600;
 	white-space: nowrap;
 }
@@ -4256,7 +4256,7 @@ button.dwhub-linha-acao[aria-busy="true"]::after,
 .dwhub-esqueleto-navbar {
 	height: 68px;
 	/* o mesmo respiro da navbar com notch, para o corpo não pular quando ela entra no lugar */
-	margin-top: var(--espaco-4);
+	margin-top: 14px;
 	border-radius: 24px;
 	opacity: 0.6;
 }
@@ -4459,6 +4459,23 @@ html:has(.dwhub-fundo-escurecido) {
 
 .dwhub-abas > .dwhub-busca {
 	max-width: 100%;
+}
+
+/* #235: a coluna CONTATO não pode espremer PESSOA nem cortar Desativar no desktop estreito.
+   A rolagem fica dentro do painel e recebe foco para funcionar também com as setas do teclado.
+   A 1440 px preserva o desenho do pen; abaixo de 900 px continuam os cartões da task 91. */
+@media (min-width: 901px) and (max-width: 1439px) {
+	.dwhub-equipe-tabela {
+		overflow-x: auto;
+	}
+
+	.dwhub-equipe-tabela > .dwhub-tabela {
+		min-width: 1130px;
+	}
+
+	.dwhub-equipe-tabela[data-com-contato] > .dwhub-tabela {
+		min-width: 1260px;
+	}
 }
 
 @media (max-width: 900px) {

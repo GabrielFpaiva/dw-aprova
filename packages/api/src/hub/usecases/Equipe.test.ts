@@ -1,6 +1,7 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
+import { DrizzleUsuarioRepository } from '@equipe/repositories/DrizzleUsuarioRepository'
 import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
@@ -47,6 +48,27 @@ describe('hub · A11 equipe', () => {
 		await semearEquipeCompleta()
 	})
 	afterAll(() => bed.destroy())
+
+	/** #235: a task 92 tornou WhatsApp contato de todo papel; CRECI e CPF continuam restritos. */
+	for (const papel of [Papel.CORRESPONDENTE, Papel.GERENTE, Papel.FINANCEIRO]) {
+		it(`preserva o contato ao trocar de corretor para ${papel}, sem expor CRECI ou CPF`, async () => {
+			await db
+				.update(usuario)
+				.set({ creci: '12345-PB', cpf: '52998224725', whatsapp: '83977776666' })
+				.where(eq(usuario.id, CORRETOR_ID))
+			const usuarios = new DrizzleUsuarioRepository()
+			const pessoa = await usuarios.findById(CORRETOR_ID)
+			if (!pessoa) throw new Error('Corretor semeado não encontrado')
+			pessoa.trocarPapel(papel)
+			await usuarios.save(pessoa)
+
+			const linha = (await ler()).pessoas.find(p => p.id === CORRETOR_ID)
+			expect(linha).toMatchObject({ papel, whatsapp: '83977776666' })
+			expect(linha).not.toHaveProperty('creci')
+			expect(linha).not.toHaveProperty('cpf')
+			expect((await usuarios.findById(CORRETOR_ID))?.dadosDoCorretor?.creci).toBe('12345-PB')
+		})
+	}
 
 	/** Um segundo correspondente, para a média de carga ter com quem comparar. */
 	async function outroCorrespondente() {

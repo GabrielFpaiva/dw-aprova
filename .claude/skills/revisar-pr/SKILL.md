@@ -702,6 +702,17 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 O pen desenha o Hub a 1440 px; o que muda abaixo disso mora no bloco "Celular e telas estreitas" do
 fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook estático, 390 e 768 px).
 
+- **Coluna fixa nova que corta ações entre o celular e o desktop largo.** Some larguras, gaps,
+  padding e espaço para a coluna flexível; teste também 901, 1024 e 1085 px. Um painel com
+  `overflow: hidden` não dá rolagem à pessoa, mesmo que o Playwright consiga rolar esse painel
+  automaticamente para clicar. Verifique o recorte antes do clique, ofereça rolagem acessível por
+  teclado onde faltar espaço e preserve os cartões abaixo de 900 px. *#235, `Equipe`.*
+- **Apontamento baseado no contrato anterior à main.** Depois de integrar a base, confira a regra
+  atual e os testes antes de aplicar uma restrição antiga. A task 92 tornou o WhatsApp contato de
+  todo perfil, inclusive corretor promovido; CRECI e CPF continuam dados do corretor. Restringir o
+  WhatsApp a `CORRETOR` quebraria o contrato novo. Prove a troca real de papel e documente no thread
+  por que o apontamento ficou superado. *#235, `EquipeComCarga` × `ListarEquipe`.*
+
 - **Gaveta ou menu que some com o foco dentro.** Fechar pelo Esc esconde o controle que tinha o
   foco, e o foco cai no `body`: o próximo Tab continua do meio da página. Devolva o foco ao botão
   que abriu; o Esc de um diálogo aberto por cima é do diálogo, e o de um submenu (perfil) fecha só
