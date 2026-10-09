@@ -34,10 +34,14 @@ export function Sino({ naoLidas, aoAbrir }: { naoLidas: number | undefined; aoAb
 /**
  * O sino que lê a contagem: a leitura viva relê ao abrir a tela, ao voltar o foco e na volta do papel
  * (`intervaloDoSino`), e para com a aba escondida. Marcar como lida é escrita, e toda escrita relê as
- * leituras abertas: o marcador apaga sem esperar a volta.
+ * leituras abertas: o marcador apaga sem esperar a volta. O sino não tem "Tentar de novo": se a primeira
+ * leitura falhar, a volta segue tentando (`releSemDado`).
  */
 export function SinoConectado({ papel, aoAbrir }: { papel: Perfil['papel']; aoAbrir?: () => void }) {
-	const leitura = useLeitura<LeituraDaCentral>(CAMINHO_DO_SINO, { intervalo: intervaloDoSino(papel) })
+	const leitura = useLeitura<LeituraDaCentral>(CAMINHO_DO_SINO, {
+		intervalo: intervaloDoSino(papel),
+		releSemDado: true,
+	})
 	// a navbar está em toda tela: uma resposta fora do formato apaga o marcador, e não derruba a tela
 	const naoLidas = leitura.estado === 'pronta' ? leitura.dados?.contagem?.naoLidas : undefined
 	return <Sino naoLidas={naoLidas} aoAbrir={aoAbrir} />

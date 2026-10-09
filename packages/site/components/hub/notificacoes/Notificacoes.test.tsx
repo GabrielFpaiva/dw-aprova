@@ -66,6 +66,11 @@ describe('hub · G02 a central de notificações', () => {
 		expect(html({ ...padrao, aba: 'todas', itens: [] })).toContain('Nenhuma notificação ainda.')
 	})
 
+	/** Review da #227: a G02 fica fora do menu, e as telas fora dele não destacam nenhuma área. */
+	it('a navbar não marca área nenhuma como a tela atual', () => {
+		expect(html(padrao)).not.toContain('aria-current="page"')
+	})
+
 	it('o erro de uma ação aparece para quem clicou', () => {
 		expect(html({ ...padrao, erro: 'Não foi possível marcar agora. Tente de novo.' })).toContain(
 			'role="alert"',

@@ -50,7 +50,7 @@ export interface NotificacoesProps {
  */
 export function Notificacoes(props: NotificacoesProps) {
 	return (
-		<TelaHub navbar={{ ativa: 'visao-geral', areas: props.areas, iniciais: props.iniciais }}>
+		<TelaHub navbar={{ areas: props.areas, iniciais: props.iniciais }}>
 			<Cabecalho titulo="Notificações" subtitulo="O que chega na sua caixa. Cada aviso leva ao que o gerou.">
 				<Botao
 					variante="secundario"

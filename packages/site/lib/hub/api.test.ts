@@ -125,6 +125,34 @@ describe('hub · o estado da leitura a partir do cache', () => {
 			dados,
 		})
 	})
+
+	/** A lista que mantém o recorte anterior ao trocar de aba ou filtro (`manterAoTrocar`). */
+	it('trocando de recorte, o anterior fica na tela até o novo chegar', () => {
+		const anterior = { unidades: ['B-202'] }
+		expect(estadoDoCache({ data: undefined, error: undefined, isValidating: true, anterior })).toEqual({
+			estado: 'pronta',
+			dados: anterior,
+		})
+		expect(estadoDoCache({ data: dados, error: undefined, isValidating: false, anterior })).toEqual({
+			estado: 'pronta',
+			dados,
+		})
+	})
+
+	/**
+	 * Review da #227: com o `keepPreviousData`, o "Ver mais" da G02 que falhava deixava os 50 de antes
+	 * como se fossem os 100, sem erro e sem o botão para tentar de novo.
+	 */
+	it('o recorte novo que falha é erro, e não o anterior como se fosse ele', () => {
+		const anterior = { unidades: ['B-202'] }
+		expect(estadoDoCache({ data: undefined, error: erro, isValidating: false, anterior })).toEqual({
+			estado: 'erro',
+			erro,
+		})
+		expect(estadoDoCache({ data: undefined, error: erro, isValidating: true, anterior })).toEqual({
+			estado: 'carregando',
+		})
+	})
 })
 
 describe('hub · o que uma chamada faz com o cache', () => {
@@ -284,6 +312,17 @@ describe('hub · quando a leitura viva relê', () => {
 	it('sem dado na tela, não', () => {
 		expect(deveRelerSozinha('intervalo', { ...aberta, temDado: false })).toBe(false)
 		expect(deveRelerSozinha('foco', { ...aberta, temDado: false, msDesdeAUltima: 60_000 })).toBe(false)
+	})
+
+	/**
+	 * Review da #227: o sino não tem "Tentar de novo". Se a primeira leitura falhava, ele ficava apagado
+	 * até um F5, e o lead de 5 minutos passava sem aviso.
+	 */
+	it('sem dado, sim, na leitura sem tela de erro (o sino)', () => {
+		const semDado = { ...aberta, temDado: false, releSemDado: true }
+		expect(deveRelerSozinha('intervalo', semDado)).toBe(true)
+		expect(deveRelerSozinha('foco', { ...semDado, msDesdeAUltima: 60_000 })).toBe(true)
+		expect(deveRelerSozinha('intervalo', { ...semDado, visivel: false })).toBe(false)
 	})
 
 	/** Uma releitura já em curso (a da escrita, a da aba) já traz o dado novo. */

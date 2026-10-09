@@ -323,6 +323,9 @@ const FOLGA_DO_INTERVALO_MS = 1_000
  * novo", e a releitura trocaria o erro pelo esqueleto a cada volta. Com outra releitura em curso, ela
  * já traz o novo.
  *
+ * A leitura sem tela de erro (o sino, `releSemDado`) relê mesmo sem dado: ninguém vê o erro para
+ * tentar de novo.
+ *
  * Abrir a tela com o dado no cache relê: o cache vale `VALIDADE_DA_LEITURA_MS`, e o intervalo recomeça
  * a cada montagem, então quem ia e voltava da lista via o que tinha lido antes até dar F5.
  *
@@ -332,10 +335,16 @@ const FOLGA_DO_INTERVALO_MS = 1_000
  */
 export function deveRelerSozinha(
 	motivo: 'intervalo' | 'foco' | 'abrir',
-	tela: { visivel: boolean; temDado: boolean; relendo: boolean; msDesdeAUltima: number },
+	tela: {
+		visivel: boolean
+		temDado: boolean
+		relendo: boolean
+		msDesdeAUltima: number
+		releSemDado?: boolean
+	},
 	intervaloMs: number = INTERVALO_DA_RELEITURA_MS,
 ): boolean {
-	if (!tela.visivel || !tela.temDado || tela.relendo) return false
+	if (!tela.visivel || (!tela.temDado && !tela.releSemDado) || tela.relendo) return false
 	const minimo = {
 		intervalo: intervaloMs - FOLGA_DO_INTERVALO_MS,
 		foco: INTERVALO_MINIMO_AO_VOLTAR_MS,
@@ -415,15 +424,21 @@ export function acendeABarra(leitura: { relendo: boolean; temDado: boolean; sozi
  * do perfil no layout espera a resposta em vez de sair com o erro antigo.
  *
  * O cache é por caminho: caminho novo (outro empreendimento na troca de unidade da B08) não herda o
- * dado do anterior, para ninguém escolher a unidade de A com B selecionado.
+ * dado do anterior, para ninguém escolher a unidade de A com B selecionado. A lista recortada de outro
+ * jeito (`manterAoTrocar`) mostra o `anterior` enquanto o recorte novo chega — mas, se ele falhar, é
+ * erro: o recorte de antes na tela parecia o pedido, sem como tentar de novo (review da #227).
  */
 export function estadoDoCache<T>(cache: {
 	data: T | undefined
 	error: Error | undefined
 	isValidating: boolean
+	/** O dado do caminho anterior, na lista que o mantém ao trocar (`manterAoTrocar`). */
+	anterior?: T
 }): Leitura<T> {
 	if (cache.data !== undefined) return { estado: 'pronta', dados: cache.data }
-	if (cache.error && !cache.isValidating) return { estado: 'erro', erro: cache.error }
+	if (cache.error)
+		return cache.isValidating ? { estado: 'carregando' } : { estado: 'erro', erro: cache.error }
+	if (cache.anterior !== undefined) return { estado: 'pronta', dados: cache.anterior }
 	return { estado: 'carregando' }
 }
 
@@ -442,9 +457,12 @@ export function estadoDoCache<T>(cache: {
 export interface OpcoesDaLeitura {
 	/**
 	 * A mesma lista recortada de outro jeito (aba, filtro, busca: B02, B10, A03, A15…): trocar de
-	 * caminho mantém o dado anterior na tela até o novo chegar (`keepPreviousData`). Sem isso, cada
-	 * clique numa aba voltava a tela inteira ao esqueleto e desmontava a busca no meio da digitação.
-	 * Não serve para caminho de outra coisa (outro empreendimento na troca de unidade da B08).
+	 * caminho mantém o dado anterior na tela até o novo chegar. Sem isso, cada clique numa aba voltava
+	 * a tela inteira ao esqueleto e desmontava a busca no meio da digitação. Não serve para caminho de
+	 * outra coisa (outro empreendimento na troca de unidade da B08).
+	 *
+	 * Não é o `keepPreviousData` do SWR: com ele o dado anterior chega como se fosse do caminho novo, e
+	 * a falha do recorte novo sumia atrás dele (`estadoDoCache`).
 	 */
 	manterAoTrocar?: boolean
 	/**
@@ -459,6 +477,12 @@ export interface OpcoesDaLeitura {
 	 * para o corretor.
 	 */
 	intervalo?: number
+	/**
+	 * A leitura viva relê sozinha mesmo sem dado, depois de uma falha. Só para a que não tem tela de erro
+	 * com "Tentar de novo": o sino (task 23) que falha na primeira leitura ficava apagado até um F5, e o
+	 * lead de 5 minutos passava (review da #227).
+	 */
+	releSemDado?: boolean
 }
 
 /**
@@ -496,12 +520,17 @@ export function useLeitura<T>(
 			revalidateOnFocus: false,
 			// O layout já tenta de novo o perfil; as telas mostram o erro com o botão de tentar.
 			shouldRetryOnError: false,
-			keepPreviousData: opcoes.manterAoTrocar ?? false,
 		},
 	)
+	const anterior = useRef<T | undefined>(undefined)
+	useEffect(() => {
+		if (data !== undefined) anterior.current = data
+	}, [data])
+	const doAnterior = opcoes.manterAoTrocar && data === undefined ? anterior.current : undefined
 	useReleituraSozinha(
 		caminho,
-		{ temDado: data !== undefined, relendo: isValidating },
+		// o dado do caminho anterior não conta: com o recorte novo em erro, a tela tem o "Tentar de novo"
+		{ temDado: data !== undefined, relendo: isValidating, releSemDado: opcoes.releSemDado },
 		reler,
 		opcoes.intervalo,
 	)
@@ -511,7 +540,11 @@ export function useLeitura<T>(
 		() => estaRelendoSozinha(caminho),
 		() => false,
 	)
-	const recarregando = acendeABarra({ relendo: isValidating, temDado: data !== undefined, sozinha })
+	const recarregando = acendeABarra({
+		relendo: isValidating,
+		temDado: (data ?? doAnterior) !== undefined,
+		sozinha,
+	})
 	useEffect(() => (recarregando ? comecarAtividade() : undefined), [recarregando])
 	/**
 	 * Relê o caminho; a promessa resolve quando o dado novo está no cache (ou a leitura falha). Quem
@@ -522,7 +555,7 @@ export function useLeitura<T>(
 		() => relerSemRepetir(reler, { aEscritaRele: releAposEscrita(caminho) }),
 		[reler, caminho],
 	)
-	return { ...estadoDoCache({ data, error, isValidating }), recarregando, recarregar }
+	return { ...estadoDoCache({ data, error, isValidating, anterior: doAnterior }), recarregando, recarregar }
 }
 
 /**
@@ -538,7 +571,7 @@ export function useLeitura<T>(
  */
 function useReleituraSozinha(
 	caminho: string | null,
-	tela: { temDado: boolean; relendo: boolean },
+	tela: { temDado: boolean; relendo: boolean; releSemDado?: boolean },
 	reler: () => Promise<unknown>,
 	proprio?: number,
 ): void {

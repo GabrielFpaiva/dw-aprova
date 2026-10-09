@@ -52,7 +52,7 @@ export function NotificacoesConectada({ iniciais }: { iniciais: string }) {
 		return (
 			<EstadoDaTela
 				forma={ESQUELETO_DA_TELA.G02}
-				navbar={{ ativa: 'visao-geral', iniciais, areas }}
+				navbar={{ iniciais, areas }}
 				erro={leitura.estado === 'erro' ? leitura.erro : undefined}
 			/>
 		)
