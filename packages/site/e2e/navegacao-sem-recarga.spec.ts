@@ -18,7 +18,6 @@ import { mockLoginComSucesso } from './helpers/supabase-mock'
 const API = 'http://localhost:3101'
 const CLIENTE = '11111111-1111-4111-8111-111111111111'
 const EMPREENDIMENTO = '22222222-2222-4222-8222-222222222222'
-const UNIDADE = '33333333-3333-4333-8333-333333333333'
 
 function json(route: Route, corpo: unknown, status = 200) {
 	return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(corpo) })
@@ -60,29 +59,13 @@ function detalhe(comInteresse: boolean) {
 	}
 }
 
-const UNIDADES = {
-	empreendimento: { id: EMPREENDIMENTO, nome: 'Reserva do Vale' },
-	contagem: { TODAS: 1, DISPONIVEL: 1, EM_NEGOCIACAO: 0, RESERVADA: 0, VENDIDA: 0, BLOQUEADA: 0 },
-	unidades: [
-		{
-			id: UNIDADE,
-			bloco: 'T2',
-			numero: '704',
-			andar: 7,
-			quartos: 2,
-			metragem: '78',
-			valor: '342000',
-			estado: 'DISPONIVEL',
-		},
-	],
-}
-
 /**
  * A API do corretor, com o interesse como estado. `atrasoDaReleitura` segura a leitura do cliente
  * depois do interesse: é a janela em que uma tela sem releitura mostraria o cliente de antes.
  */
-async function montarApi(page: Page, { atrasoDaReleituraMs = 0 } = {}) {
+async function montarApi(page: Page, { atrasoDaReleituraMs = 0 } = {}): Promise<unknown[]> {
 	let comInteresse = false
+	const pedidos: unknown[] = []
 	await page.route(`${API}/equipe/me`, route =>
 		json(route, { id: 'e2e', nome: 'Ana Lima', papel: 'CORRETOR' }),
 	)
@@ -96,19 +79,19 @@ async function montarApi(page: Page, { atrasoDaReleituraMs = 0 } = {}) {
 	await page.route(new RegExp(`^${API}/hub/admin/clientes/${CLIENTE}/interesses$`), route =>
 		json(route, { interesses: [] }),
 	)
+	// task 93: a B10 lista os empreendimentos, com o valor do prédio
 	await page.route(`${API}/hub/admin/imoveis`, route =>
 		json(route, {
-			empreendimentos: [{ id: EMPREENDIMENTO, nome: 'Reserva do Vale', disponiveis: 1, capa: null }],
+			empreendimentos: [{ id: EMPREENDIMENTO, nome: 'Reserva do Vale', valor: '342000.00', capa: null }],
 		}),
-	)
-	await page.route(new RegExp(`^${API}/hub/admin/imoveis/${EMPREENDIMENTO}(\\?.*)?$`), route =>
-		json(route, UNIDADES),
 	)
 	await page.route(`${API}/clientes/${CLIENTE}/interesses`, route => {
 		if (route.request().method() !== 'POST') return route.fallback()
+		pedidos.push(route.request().postDataJSON())
 		comInteresse = true
 		return json(route, { id: 'interesse-1' }, 201)
 	})
+	return pedidos
 }
 
 /** Conta os `load` do documento: cada um é a página inteira carregando de novo. */
@@ -148,8 +131,9 @@ test.describe('Hub · navegação sem recarregar a página', () => {
 		await page.getByRole('button', { name: 'Registrar interesse' }).click()
 		await expect(page).toHaveURL(new RegExp(`/dwhub/imoveis\\?cliente=${CLIENTE}$`))
 
-		// 4. registrar o interesse na unidade escreve e volta ao cliente
-		await page.getByText('Registrar interesse').click()
+		// 4. escolher o andar e registrar o interesse escreve e volta ao cliente (task 93: sem unidade)
+		await page.getByLabel('Preferência de andar').selectOption('TERREO')
+		await page.getByRole('article').getByText('Registrar interesse').click()
 		await expect(page).toHaveURL(new RegExp(`/dwhub/clientes/${CLIENTE}$`))
 		await expect(page.getByText('Interesse recebido').first()).toBeVisible()
 
@@ -169,16 +153,19 @@ test.describe('Hub · navegação sem recarregar a página', () => {
 	test('depois de registrar o interesse, o cliente abre já com ele, sem mostrar o de antes', async ({
 		page,
 	}) => {
-		await montarApi(page, { atrasoDaReleituraMs: 1500 })
+		const pedidos = await montarApi(page, { atrasoDaReleituraMs: 1500 })
 		await entrar(page)
 		await page.goto(`/dwhub/clientes/${CLIENTE}`)
 		await expect(page.getByText('Sem negociação').first()).toBeVisible()
 		await page.getByRole('button', { name: 'Registrar interesse' }).click()
 		await expect(page).toHaveURL(new RegExp(`/dwhub/imoveis\\?cliente=${CLIENTE}$`))
 
-		await page.getByText('Registrar interesse').click()
+		await page.getByLabel('Preferência de andar').selectOption('ULTIMO')
+		await page.getByRole('article').getByText('Registrar interesse').click()
 
 		await expect(page).toHaveURL(new RegExp(`/dwhub/clientes/${CLIENTE}$`))
+		// o pedido leva o empreendimento e o andar, sem unidade (task 93)
+		expect(pedidos).toEqual([{ empreendimentoId: EMPREENDIMENTO, preferenciaAndar: 'ULTIMO' }])
 		// no primeiro quadro do cliente, a etapa já é a nova: nada do "Sem negociação" lido antes
 		await expect(page.getByText('Sem negociação')).toHaveCount(0, { timeout: 200 })
 		await expect(page.getByText('Interesse recebido').first()).toBeVisible({ timeout: 200 })
