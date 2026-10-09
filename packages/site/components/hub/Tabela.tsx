@@ -78,16 +78,47 @@ function aoClicarNaLinha(href: string) {
 	}
 }
 
-/** Tabela do Hub: faixa de colunas em $bg e linhas com divisória (A02 · Corpo, KWGJ8). */
+/** A coluna das ações: fecha o cartão no celular, sem rótulo. É o nome que as listas do Hub usam. */
+const ROTULO_DAS_ACOES = 'AÇÕES'
+
+/**
+ * A largura do pen vai numa variável (`--coluna-largura`), e não num `width` no `style`: abaixo de
+ * 900 px a linha vira cartão (task 91) e a célula ocupa a largura dele, coisa que um estilo fixo na
+ * célula não deixaria o CSS desfazer. No desktop a regra do `catalogo.css` aplica a mesma largura.
+ */
+function atributosDaColuna(coluna: Coluna) {
+	return {
+		style:
+			coluna.largura === undefined
+				? undefined
+				: ({ '--coluna-largura': `${coluna.largura}px` } as CSSProperties),
+		'data-largura': coluna.largura === undefined ? undefined : true,
+		'data-alinhar': coluna.alinhar,
+	}
+}
+
+/**
+ * O título do cartão no celular: a coluna em destaque (o nome) ou, sem ela, a primeira coluna com
+ * rótulo — a da caixa de seleção da A02 não tem rótulo e não serve de título.
+ */
+function indiceDoTitulo(colunas: Coluna[]): number {
+	const destaque = colunas.findIndex(coluna => coluna.destaque)
+	return destaque === -1 ? colunas.findIndex(coluna => coluna.rotulo !== '') : destaque
+}
+
+/**
+ * Tabela do Hub: faixa de colunas em $bg e linhas com divisória (A02 · Corpo, KWGJ8). Abaixo de 900 px
+ * cada linha vira um cartão empilhado (task 91, reunião de 08/10): o cabeçalho sai da vista e cada
+ * célula mostra o próprio rótulo (`data-rotulo`), com o título em cima e as ações embaixo.
+ */
 export function Tabela({ colunas, linhas, respiro = 13, vazio }: TabelaProps) {
-	const estilo = (coluna: Coluna) =>
-		coluna.largura === undefined ? { flex: 1, minWidth: 0 } : { width: coluna.largura, flexShrink: 0 }
+	const titulo = indiceDoTitulo(colunas)
 	return (
 		<table className="dwhub-tabela" style={{ '--tabela-respiro': espaco(respiro) } as CSSProperties}>
 			<thead>
 				<tr className="dwhub-tabela-colunas">
 					{colunas.map(coluna => (
-						<th key={coluna.rotulo} style={{ ...estilo(coluna), textAlign: coluna.alinhar ?? 'left' }}>
+						<th key={coluna.rotulo} {...atributosDaColuna(coluna)}>
 							{coluna.rotulo}
 						</th>
 					))}
@@ -115,8 +146,12 @@ export function Tabela({ colunas, linhas, respiro = 13, vazio }: TabelaProps) {
 							return (
 								<td
 									key={coluna.rotulo}
+									{...atributosDaColuna(coluna)}
 									data-destaque={coluna.destaque || undefined}
-									style={{ ...estilo(coluna), textAlign: coluna.alinhar }}
+									data-rotulo={coluna.rotulo || undefined}
+									data-titulo={i === titulo || undefined}
+									data-acoes={coluna.rotulo === ROTULO_DAS_ACOES || undefined}
+									data-marcador={coluna.rotulo === '' || undefined}
 								>
 									{celula}
 								</td>

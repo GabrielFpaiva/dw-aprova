@@ -114,3 +114,49 @@ describe('hub · Tabela vazia', () => {
 		expect(html).not.toContain('Nenhum cliente')
 	})
 })
+
+/**
+ * Task 91 (reunião de 08/10): abaixo de 900 px cada linha vira um cartão, sem rolagem de lado. O cartão
+ * precisa saber, pela célula, o rótulo dela (o cabeçalho sai da vista), qual é o título e onde estão as
+ * ações; a largura do pen vai para uma variável, que o cartão ignora.
+ */
+describe('hub · Tabela em cartões no celular', () => {
+	const html = (cols = colunas) =>
+		renderToStaticMarkup(
+			<Tabela colunas={cols} linhas={[{ id: '1', celulas: celulas.slice(0, cols.length) }]} />,
+		)
+
+	it('cada célula leva o rótulo da coluna', () => {
+		expect(html()).toContain('data-rotulo="CPF"')
+	})
+
+	it('a coluna em destaque é o título do cartão, e as ações são marcadas', () => {
+		const h = html()
+		expect(h).toMatch(/<td[^>]*data-titulo="true"[^>]*><a /)
+		expect(h).toMatch(/<td[^>]*data-acoes="true"[^>]*><button/)
+	})
+
+	it('sem coluna em destaque, o título é a primeira coluna com rótulo (a da caixa de seleção não conta)', () => {
+		const h = renderToStaticMarkup(
+			<Tabela
+				colunas={[{ rotulo: '', largura: 40 }, { rotulo: 'PESSOA' }, { rotulo: 'PERFIL' }]}
+				linhas={[{ id: '1', celulas: [<input key="c" type="checkbox" />, 'Ana', 'Corretor'] }]}
+			/>,
+		)
+		expect(h).toMatch(/<td[^>]*data-marcador="true"[^>]*><input/)
+		expect(h).toMatch(/<td[^>]*data-titulo="true"[^>]*>Ana</)
+		expect(h).not.toMatch(/data-titulo="true"[^>]*>Corretor/)
+	})
+
+	it('a largura do pen vai numa variável, e não no estilo fixo que o cartão não consegue desfazer', () => {
+		const h = renderToStaticMarkup(
+			<Tabela
+				colunas={[{ rotulo: 'NOME' }, { rotulo: 'VALOR', largura: 120, alinhar: 'right' }]}
+				linhas={[]}
+			/>,
+		)
+		expect(h).toMatch(/<th style="--coluna-largura:120px" data-largura="true" data-alinhar="right">VALOR</)
+		expect(h).toMatch(/<th>NOME</)
+		expect(h).not.toContain('width:120px')
+	})
+})

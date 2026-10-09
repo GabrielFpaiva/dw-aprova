@@ -72,6 +72,42 @@ for (const codigo of TELAS) {
 }
 
 /**
+ * Task 91 (reunião de 08/10): toda lista do Hub vira cartões abaixo de 900 px. A medida acima é a da
+ * página; a tabela rolava de lado por dentro dela (item 11) sem a página passar da janela. Aqui a régua
+ * é a própria tabela: nada dela fica escondido para o lado.
+ */
+const LISTAS = ['A02', 'A07', 'A09', 'A10', 'A15', 'B02', 'B04', 'C01', 'D03', 'D04']
+
+for (const codigo of LISTAS) {
+	test(`${codigo} a 390 px: a lista é de cartões e não rola de lado`, async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 800 })
+		const stories = await storiesDe(page, [codigo])
+		expect(stories.length, `nenhuma story com o código ${codigo}`).toBeGreaterThan(0)
+
+		const falhas: string[] = []
+		for (const story of stories) {
+			await abrir(page, story.id)
+			const medida = await page.evaluate(() => ({
+				pagina: document.documentElement.scrollWidth,
+				tabelas: [...document.querySelectorAll('table.dwhub-tabela')].map(tabela => ({
+					rola: tabela.scrollWidth > tabela.clientWidth + 1,
+					// o cartão: a linha empilha as células, uma embaixo da outra
+					empilhada: [...tabela.querySelectorAll('tr.dwhub-tabela-linha')].every(
+						linha => getComputedStyle(linha).flexDirection === 'column',
+					),
+				})),
+			}))
+			if (medida.pagina > 390) falhas.push(`${story.id}: a página tem ${medida.pagina} px`)
+			medida.tabelas.forEach((tabela, i) => {
+				if (tabela.rola) falhas.push(`${story.id}: a tabela ${i + 1} rola de lado`)
+				if (!tabela.empilhada) falhas.push(`${story.id}: a tabela ${i + 1} não virou cartões`)
+			})
+		}
+		expect(falhas).toEqual([])
+	})
+}
+
+/**
  * Abas com busca ao lado vazavam no desktop estreito (item 69): A07 a 1280 px, B02 e D04 a 1024.
  * A A07 a 1024 fica de fora: a navbar do administrador, com cinco áreas e a ação, não cabe ali.
  */

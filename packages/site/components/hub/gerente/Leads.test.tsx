@@ -338,8 +338,9 @@ describe('hub · A02 · layout e ações', () => {
 	})
 
 	it('o nome tem largura fixa e a triagem fica logo ao lado, com a sobra', () => {
-		expect(html).toMatch(/<th style="width:320px[^"]*">LEAD</)
-		expect(html).toMatch(/<th style="flex:1[^"]*">TRIAGEM</)
+		// a largura do pen vai em `--coluna-largura` (task 91); sem largura, a coluna fica com a sobra
+		expect(html).toMatch(/<th style="--coluna-largura:320px" data-largura="true">LEAD</)
+		expect(html).toMatch(/<th>TRIAGEM</)
 	})
 
 	it('Triar e Delegar são botões, na mesma linha do selo: a triagem não aumenta a linha', () => {
