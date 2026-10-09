@@ -96,6 +96,28 @@ describe('financiamento · HTTP e permissões', () => {
 		usuario = quem
 		return id
 	}
+	/** Task 40: a API recusa pela mesma regra da C02, para quem não passa pela tela (aba velha, `curl`). */
+	it('o envio à Caixa com data de amanhã ou de antes de 2000 responde 422, e o processo não anda', async () => {
+		const id = await abrir()
+		expect((await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))).status).toBe(201)
+		usuario = corretor.usuario
+		expect((await chamar(`/processos-caixa/${id}/aceite`, {})).status).toBe(200)
+		await assinar(id)
+
+		// 36 h adiante é amanhã em Fortaleza, seja qual for a hora em que o teste roda
+		const amanha = new Date(Date.now() + 36 * 60 * 60 * 1000).toISOString()
+		expect(await chamar(`/processos-caixa/${id}/envio`, { protocolo: 'CX-9', enviadoEm: amanha })).toEqual({
+			status: 422,
+			body: { error: 'ENVIADO_EM_NO_FUTURO' },
+		})
+		expect(
+			await chamar(`/processos-caixa/${id}/envio`, { protocolo: 'CX-9', enviadoEm: '1999-12-31T15:00:00Z' }),
+		).toEqual({ status: 422, body: { error: 'ENVIADO_EM_INVALIDO' } })
+		expect((await chamar(`/processos-caixa/${id}`)).body).toMatchObject({
+			processo: { etapa: 'AGUARDANDO_ASSINATURA' },
+		})
+	})
+
 	it('wiring completo, histórico e os cinco campos públicos', async () => {
 		const id = await abrir()
 		expect((await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))).status).toBe(201)

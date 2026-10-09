@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 import { Convite } from '@equipe/entities'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
 import { ConviteRepository, UsuarioRepository } from '@equipe/repositories'
-import { AceitarConvite } from '@equipe/usecases'
+import { AceitarConvite, AceitarConviteInputSchema } from '@equipe/usecases'
 import { Papel } from '@shared/auth'
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { BaseError } from '@shared/types/BaseError'
@@ -160,6 +160,32 @@ describe('AceitarConvite', () => {
 				expect((await usuarios.findById(usuarioId))?.whatsapp).toBe(WHATSAPP)
 			})
 		}
+
+		/**
+		 * Task 40: o bcrypt do Auth conta bytes e para em 72, e o `max(72)` do Zod conta unidades UTF-16. Uma
+		 * senha de 72 caracteres com acento ou emoji passava aqui e tinha mais de 72 bytes.
+		 */
+		it('a senha cabe em 72 bytes: acento e emoji contam mais de um', () => {
+			const passa = (senha: string) => AceitarConviteInputSchema.safeParse({ token: 't', senha }).success
+			expect(passa('a'.repeat(72))).toBe(true)
+			expect(passa('a'.repeat(12))).toBe(true)
+			expect(passa(`${'a'.repeat(71)}ç`)).toBe(false) // 72 caracteres, 73 bytes
+			expect(passa('🔑'.repeat(36))).toBe(false) // 72 unidades UTF-16, 144 bytes
+			expect(passa('a'.repeat(73))).toBe(false)
+			expect(passa('a'.repeat(11))).toBe(false)
+		})
+
+		it('a senha longa em bytes é recusada antes de criar a conta, e o convite segue valendo', async () => {
+			const token = await convidar(Papel.GERENTE)
+
+			const { error } = await tryCatchAsync(() =>
+				aceitar.execute({ token, senha: `${'a'.repeat(71)}ç`, whatsapp: WHATSAPP }),
+			)
+
+			expect(error).toBeDefined()
+			expect(await usuarios.findByEmail(EMAIL)).toBeNull()
+			expect(await convites.findPendentePorEmail(EMAIL)).not.toBeNull()
+		})
 
 		it('sem o WhatsApp, recusa com WHATSAPP_OBRIGATORIO antes de criar a conta', async () => {
 			const token = await convidar(Papel.GERENTE)
