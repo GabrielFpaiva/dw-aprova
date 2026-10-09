@@ -15,6 +15,10 @@ export type DomainErrors =
 	| 'ANALISE_DE_CREDITO_INVALIDA'
 	/** O envio à Caixa sem o formulário assinado recebido (marco 4, task 03). */
 	| 'ASSINADO_NAO_RECEBIDO'
+	/** O dia do envio à Caixa, em Fortaleza, depois de hoje (task 40). */
+	| 'ENVIADO_EM_NO_FUTURO'
+	/** O envio à Caixa com o ano antes de 2000: erro de digitação (task 40). */
+	| 'ENVIADO_EM_INVALIDO'
 	/** O assinado só chega depois de o correspondente liberar o formulário (marco 2). */
 	| 'FORMULARIO_NAO_LIBERADO'
 	/** A chave do formulário não é deste processo (o arquivo do cliente A nunca vira o do B). */
