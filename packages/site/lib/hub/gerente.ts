@@ -1,4 +1,5 @@
 import { ErroDaApi } from './api'
+import { textoGeralDaAcao } from './falhas'
 
 /**
  * Task 59: as leituras do Gerente pelo caminho antigo. A Vercel costuma publicar antes de o Render
@@ -93,6 +94,9 @@ const GENERICA = 'Não foi possível concluir. Tente de novo.'
  * sai, que é o mesmo do destino.
  */
 export function mensagemDoErroDaEquipe(erro: unknown, destino?: string, papel = 'CORRETOR'): string {
+	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
 	if (!(erro instanceof ErroDaApi)) return GENERICA
 	const quem = papel === 'CORRESPONDENTE' ? 'correspondente' : 'corretor'
 	switch (erro.codigo) {
@@ -115,6 +119,9 @@ export function mensagemDoErroDaEquipe(erro: unknown, destino?: string, papel = 
 
 /** O texto que a D01 mostra quando a API recusa liberar ou recusar um pedido de acesso ao documento. */
 export function mensagemDoErroDaLiberacao(erro: unknown): string {
+	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
 	if (!(erro instanceof ErroDaApi)) return GENERICA
 	switch (erro.codigo) {
 		case 'SOLICITACAO_JA_DECIDIDA':
@@ -132,6 +139,9 @@ export function mensagemDoErroDaLiberacao(erro: unknown): string {
 
 /** O texto que a A10 mostra no diálogo quando a API recusa bloquear a unidade (anexo B, item 39). */
 export function mensagemDoErroDoBloqueio(erro: unknown): string {
+	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
 	if (!(erro instanceof ErroDaApi)) return GENERICA
 	switch (erro.codigo) {
 		// Só DISPONIVEL bloqueia: a unidade entrou em negociação ou foi bloqueada por outra aba.
@@ -178,6 +188,9 @@ export function conviteNestaOrigem(link: string, origem: string): string {
 
 /** O texto que a D03 mostra quando a API recusa convidar ou reenviar o convite. */
 export function mensagemDoErroDoConvite(erro: unknown): string {
+	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
 	if (!(erro instanceof ErroDaApi)) return GENERICA
 	switch (erro.codigo) {
 		case 'EMAIL_JA_CADASTRADO':

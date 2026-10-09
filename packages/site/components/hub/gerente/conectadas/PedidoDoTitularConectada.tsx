@@ -5,6 +5,7 @@ import { useRef, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { mascararTelefone } from '@/lib/hub/cadastroDeCliente'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { textoGeralDaAcao } from '@/lib/hub/falhas'
 import { data, diaMes, iniciais, listaPorExtenso } from '@/lib/hub/formatar'
 import { titularNaA16 } from '@/lib/hub/titularDoPedido'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -187,10 +188,10 @@ const LINKS_ANTIGOS_VALENDO = 'Os links antigos podem continuar válidos até a 
 
 const LINK_NAO_CHEGOU = 'O e-mail com os links não chegou: o provedor não respondeu. Tente reenviar o link.'
 
-/** O erro de uma ação da A16 como a tela o diz. */
+/** O erro de uma ação da A16 como a tela o diz; o 401, o 403 e a falha depois do commit antes (task 48). */
 export const mensagemDoErroDoPedido = (falha: unknown) =>
-	(falha instanceof ErroDaApi && falha.codigo && ERRO[falha.codigo]) ||
-	'Não foi possível concluir. Tente de novo.'
+	textoGeralDaAcao(falha) ??
+	((falha instanceof ErroDaApi && falha.codigo && ERRO[falha.codigo]) || 'Não foi possível concluir. Tente de novo.')
 
 const IDENTIDADE_POR_EXTENSO: Record<MeioDeConfirmacao, string> = {
 	CONTATO_CADASTRADO: 'identidade conferida pelo contato cadastrado',

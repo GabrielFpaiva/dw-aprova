@@ -1,4 +1,5 @@
 import { ErroDaApi } from './api'
+import { textoGeralDaAcao } from './falhas'
 
 /**
  * A C05 (registrar conformidade) e o que a C02 oferece dela. A API decide (`acoes` da leitura do
@@ -29,6 +30,9 @@ const MENSAGEM: Record<string, string> = {
 
 /** O texto que a C05 mostra para o erro do registro. */
 export function mensagemDoErroDoRetorno(erro: unknown): string {
+	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
 	return erro instanceof ErroDaApi && erro.codigo ? (MENSAGEM[erro.codigo] ?? GENERICA) : GENERICA
 }
 

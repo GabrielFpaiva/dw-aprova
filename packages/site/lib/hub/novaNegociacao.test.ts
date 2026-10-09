@@ -32,7 +32,8 @@ describe('hub · B07 erro ao confirmar o bloqueio (anexo B, item 2)', () => {
 
 	it('sessão expirada pede para entrar de novo', () => {
 		expect(mensagemDaNovaNegociacao(new ErroDaApi(401, 'NAO_AUTENTICADO'), 'Thiago')).toBe(
-			'Sua sessão expirou. Entre de novo para continuar.',
+			// o texto de toda ação (`textoGeralDaAcao`, task 48)
+			'A sua sessão expirou. Entre de novo.',
 		)
 	})
 

@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 import { baixarArquivo, chamarApi, useLeitura } from '@/lib/hub/api'
 import { avisoDaDecisao } from '@/lib/hub/avisosDeSucesso'
+import { mensagemDaDecisao, mensagemDoDownload } from '@/lib/hub/decisaoDoDocumento'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { dataHora, diaMes, tamanhoDeArquivo } from '@/lib/hub/formatar'
 import { navegar, relerLeituras } from '@/lib/hub/navegacao'
@@ -110,8 +111,9 @@ export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciai
 			await voltar()
 			// o aviso vai junto para a C02, com o documento já na situação nova
 			avisar(avisoDaDecisao(acao, tipo))
-		} catch {
-			setErro('Não foi possível registrar a decisão: o documento pode já ter sido revisado. Recarregue.')
+		} catch (e) {
+			// task 48: o 403 e a sessão com o texto deles; o "pode já ter sido revisado" só no 409 que diz isso
+			setErro(mensagemDaDecisao(e))
 			setOcupado(false)
 			setDecidindo(null)
 			emVoo.current = false
@@ -129,8 +131,8 @@ export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciai
 			})
 			salvarNoComputador(arquivo, comoPdf(d.nomeArquivo))
 			setDownload(null)
-		} catch {
-			setErro('Não foi possível baixar o arquivo. Tente de novo.')
+		} catch (e) {
+			setErro(mensagemDoDownload(e))
 		} finally {
 			setOcupado(false)
 		}

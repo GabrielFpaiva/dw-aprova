@@ -35,14 +35,29 @@ export function textoDaFalhaDeLeitura(motivo: MotivoDaFalha): { texto: string; t
  * caíam no "Tente de novo", que não resolve — e, no segundo, duplica a ação.
  */
 export function mensagemDaAcao(erro: unknown, mensagem: (erro: unknown) => string): string {
+	return textoGeralDaAcao(erro) ?? mensagem(erro)
+}
+
+/**
+ * O texto que vale para qualquer ação, antes do mapa da tela: o 401, o 403 e a falha depois do commit;
+ * `null` para o resto. Todo mapa de erro de ação começa por ele (task 48): as ações com `try/catch`
+ * próprio chamam o mapa direto, sem o `useAcao`, e o 403 caía no "Tente de novo".
+ */
+export function textoGeralDaAcao(erro: unknown): string | null {
 	const motivo = motivoDaFalha(erro)
 	if (motivo === 'sessao') return TEXTO_DA_LEITURA.sessao
-	if (motivo === 'sem-permissao') return 'Você não tem permissão para fazer isso.'
+	// o 403 de papel; o 403 com código de domínio ("só quem pediu cancela", task 97) é o mapa quem explica
+	if (motivo === 'sem-permissao' && !comCodigoDeDominio(erro)) return 'Você não tem permissão para fazer isso.'
 	// falhou depois do commit: "Tente de novo" duplicaria a ação
 	if (aAcaoPodeTerAcontecido(erro)) {
 		return 'O pedido chegou ao servidor e pode já ter sido concluído. Confira a tela antes de tentar de novo.'
 	}
-	return mensagem(erro)
+	return null
+}
+
+/** O 403 que diz mais que "sem permissão": `PEDIDO_DE_OUTRA_PESSOA`, `ACESSO_AO_DOCUMENTO_EXPIRADO`. */
+function comCodigoDeDominio(erro: unknown): boolean {
+	return erro instanceof ErroDaApi && !!erro.codigo && erro.codigo !== 'NAO_AUTORIZADO'
 }
 
 /**

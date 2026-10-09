@@ -49,6 +49,7 @@ import {
 	acoesNaTela,
 	complementosDasEtapas,
 	dadosDoProcesso,
+	detalheDaEtapa,
 	type ProcessoLido,
 	resumoDaSimulacao,
 	useProcessoDoCorrespondente,
@@ -436,10 +437,7 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 					l.etapas.map(e => ({
 						passo: {
 							titulo: TITULO_DA_ETAPA[e.etapa],
-							detalhe:
-								[e.em ? diaMes(e.em) : null, e.estado === 'futuro' ? null : complemento[e.etapa]]
-									.filter(Boolean)
-									.join(' · ') || '—',
+							detalhe: detalheDaEtapa(e, complemento[e.etapa]),
 							estado: e.estado,
 						},
 						em: e.em,

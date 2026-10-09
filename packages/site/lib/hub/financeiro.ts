@@ -1,6 +1,7 @@
 import type { TomSelo } from '@/components/hub/Selo'
 import { ErroDaApi } from './api'
 import { valorDigitado } from './cadastroDoEstoque'
+import { textoGeralDaAcao } from './falhas'
 import { data, dataDigitada, dinheiro, PRIMEIRO_ANO_DIGITAVEL } from './formatar'
 
 /**
@@ -213,6 +214,9 @@ const MENSAGEM: Record<string, string> = {
 
 /** O texto de um erro do registro; o que não tem texto próprio fica com o genérico. */
 export function mensagemDoErroDoFinanceiro(erro: unknown): string {
+	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
 	const generica = 'Não foi possível registrar agora. Tente de novo em instantes.'
 	return erro instanceof ErroDaApi && erro.codigo ? (MENSAGEM[erro.codigo] ?? generica) : generica
 }

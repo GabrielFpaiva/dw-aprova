@@ -1,5 +1,6 @@
 import { enviarAnexo, mensagemDoAnexo } from './anexo'
 import { chamarApi, ErroDaApi } from './api'
+import { textoGeralDaAcao } from './falhas'
 import { diaMes } from './formatar'
 
 /**
@@ -59,6 +60,9 @@ const MENSAGEM: Record<string, string> = {
 
 /** O texto da recusa ao pedir ou anexar; o resto é o do anexo comum (`mensagemDoAnexo`). */
 export function mensagemDoPersonalizado(erro: unknown): string {
+	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
 	if (erro instanceof ErroDaApi && erro.codigo && MENSAGEM[erro.codigo])
 		return MENSAGEM[erro.codigo] as string
 	if (erro instanceof ErroDaApi) return mensagemDoAnexo(erro)
@@ -191,6 +195,9 @@ const RECUSA_DO_CANCELAMENTO: Record<string, string> = {
 
 /** O texto da recusa ao cancelar um pedido (task 97). */
 export function mensagemDoCancelamento(erro: unknown, telaAtualizada = true): string {
+	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
 	if (erro instanceof ErroDaApi && erro.codigo && RECUSA_DO_CANCELAMENTO[erro.codigo]) {
 		const atualizacao = telaAtualizada
 			? 'A tela foi atualizada.'

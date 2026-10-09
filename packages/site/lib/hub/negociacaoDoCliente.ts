@@ -1,5 +1,6 @@
 import type { EtapaCliente } from '@/components/hub/etapas'
 import { ErroDaApi } from './api'
+import { textoGeralDaAcao } from './falhas'
 
 const ANTES_DA_ESCOLHA: ReadonlySet<EtapaCliente> = new Set([
 	'SEM_NEGOCIACAO',
@@ -65,6 +66,9 @@ const MENSAGEM_DE_ABRIR: Record<string, string> = {
  * (anexo B, item 22). O `CREDITO_NAO_LIBERADO` é o lead vivo (task 58), e manda a Meus leads.
  */
 export function mensagemDeAbrirNegociacao(erro: unknown): string {
+	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
 	const texto = erro instanceof ErroDaApi && erro.codigo ? MENSAGEM_DE_ABRIR[erro.codigo] : undefined
 	return texto ?? 'Não foi possível abrir a negociação agora. Tente de novo.'
 }
