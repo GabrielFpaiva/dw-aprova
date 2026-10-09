@@ -483,6 +483,32 @@ const formularioLiberado: Regra = async (evento, _autor, tx) => {
 	}
 }
 
+/**
+ * O corretor registrou o formulário assinado subindo o PDF (task 88, reunião de 08/10): quem manda ao
+ * banco é o correspondente, e o aviso o leva ao processo (a C02, onde ele baixa o arquivo). O registro do
+ * próprio correspondente, sem arquivo, não avisa ninguém: o papel já está com ele.
+ *
+ * O tipo é `DOCUMENTO_PARA_REVISAR`: é um documento que chegou para o correspondente, e um tipo novo
+ * pediria migration de enum e uma linha a mais na G04 (a mesma escolha do `documentoDevolvido`).
+ * Correspondente ausente ou inativo passa o aviso aos Gerentes.
+ */
+const assinadoPeloCorretor: Regra = async (evento, _autor, tx) => {
+	if ((evento.dados as { comArquivo?: boolean }).comArquivo !== true) return null
+	const [linha] = await tx
+		.select({ correspondenteId: negociacao.correspondenteId })
+		.from(processoCaixa)
+		.innerJoin(negociacao, eq(negociacao.id, processoCaixa.negociacaoId))
+		.where(eq(processoCaixa.id, evento.entidadeId))
+	if (!linha) return null
+
+	return {
+		tipo: 'DOCUMENTO_PARA_REVISAR',
+		titulo: 'Formulário assinado recebido',
+		descricao: `${await nomeDoCliente(evento.clienteId, tx)} · o corretor anexou o PDF assinado`,
+		destinatarios: await responsavelOuGerentes(linha.correspondenteId, tx),
+	}
+}
+
 /** O que o corretor lê no aviso da análise de crédito: o desfecho, nunca a condição (texto livre). */
 const AVISO_DA_ANALISE: Record<string, { titulo: string; descricao: string }> = {
 	APROVADO_30: {
@@ -742,6 +768,7 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	resolver_pendencia: correcaoFeita,
 	registrar_simulacao: simulacaoPronta,
 	liberar_formulario: formularioLiberado,
+	registrar_assinado_recebido: assinadoPeloCorretor,
 	registrar_analise_de_credito: analiseDeCredito,
 	registrar_interesse: interesseNovo,
 	abrir_solicitacao: solicitacaoAdministrativa,

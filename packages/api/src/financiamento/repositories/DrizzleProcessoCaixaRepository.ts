@@ -27,6 +27,7 @@ const entidade = ({
 	entrevistaPor,
 	assinadoEm,
 	assinadoPor,
+	assinadoChave,
 	...p
 }: typeof tabela.$inferSelect) =>
 	ProcessoCaixa.restore({
@@ -38,7 +39,8 @@ const entidade = ({
 				? { chave: formularioChave, em: formularioEm, por: formularioPor }
 				: null,
 		entrevista: entrevistaEm && entrevistaPor ? { em: entrevistaEm, por: entrevistaPor } : null,
-		assinadoRecebido: assinadoEm && assinadoPor ? { em: assinadoEm, por: assinadoPor } : null,
+		assinadoRecebido:
+			assinadoEm && assinadoPor ? { em: assinadoEm, por: assinadoPor, chave: assinadoChave } : null,
 		etapa: p.etapa as EtapaProcesso,
 		// As quatro andam juntas (`processo_caixa_credito_check`); o `restore` confere o resto.
 		credito:
@@ -79,6 +81,7 @@ const colunasDosMarcos = (m: ReturnType<ProcessoCaixa['toProps']>) => ({
 	entrevistaPor: m.entrevista?.por ?? null,
 	assinadoEm: m.assinadoRecebido?.em ?? null,
 	assinadoPor: m.assinadoRecebido?.por ?? null,
+	assinadoChave: m.assinadoRecebido?.chave ?? null,
 })
 @injectable()
 export class DrizzleProcessoCaixaRepository extends ProcessoCaixaRepository {

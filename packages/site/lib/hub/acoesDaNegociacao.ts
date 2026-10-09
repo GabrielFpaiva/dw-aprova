@@ -57,6 +57,7 @@ export function acoesDaNegociacao(leitura: LeituraParaAcoes): {
 	cadastrarSimulacao: boolean
 	baixarFormulario: boolean
 	registrarEntrevista: boolean
+	registrarAssinado: boolean
 } {
 	const antes = ANTES_DO_CONTRATO.has(leitura.etapa)
 	/**
@@ -81,5 +82,7 @@ export function acoesDaNegociacao(leitura: LeituraParaAcoes): {
 		// A etapa de assinatura (task 03): também vêm prontos da API, pelos marcos do processo.
 		baixarFormulario: leitura.acoes?.includes('BAIXAR_FORMULARIO') ?? false,
 		registrarEntrevista: leitura.acoes?.includes('REGISTRAR_ENTREVISTA') ?? false,
+		// O assinado com o PDF (task 88): a API oferece com o formulário liberado, até alguém registrar.
+		registrarAssinado: leitura.acoes?.includes('REGISTRAR_ASSINADO') ?? false,
 	}
 }

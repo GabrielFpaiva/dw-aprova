@@ -15,6 +15,7 @@ import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import { PDF_MINIMO, subirPdf, valores } from '@test/support/financiamento'
 import { ZodError } from 'zod'
+import { chaveDoFormulario } from '../entities'
 import { EtapaProcesso } from '../enums'
 import {
 	MockProcessoCaixaRepository,
@@ -23,7 +24,9 @@ import {
 } from '../repositories'
 import {
 	AbrirProcessoCaixa,
+	BaixarAssinado,
 	BaixarFormulario,
+	IniciarAssinado,
 	IniciarFormulario,
 	LiberarFormulario,
 	ObterProcesso,
@@ -41,6 +44,8 @@ const correspondente = { usuario: { id: id(), email: 'c@dw.com', papel: Papel.CO
 const corretor = { usuario: { id: id(), email: 'r@dw.com', papel: Papel.CORRETOR } }
 const outroCorretor = { usuario: { id: id(), email: 'o@dw.com', papel: Papel.CORRETOR } }
 const CPF_VALIDO = '52998224725'
+/** Outro PDF, diferente do formulário em branco: o download prova que veio o assinado. */
+const PDF_ASSINADO = new TextEncoder().encode('%PDF-1.4\n% assinado pelo cliente\n%%EOF')
 
 describe('financiamento · a etapa de assinatura (task 03)', () => {
 	let ns: MockNegociacaoRepository,
@@ -120,7 +125,17 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 	const entrevista = (processoId: string, quem = corretor) =>
 		new RegistrarEntrevistaDaRendaInformal(ps, ns, cs).execute({ id: processoId }, quem)
 	const assinado = (processoId: string, quem = correspondente) =>
-		new RegistrarAssinadoRecebido(ps, ns).execute({ id: processoId }, quem)
+		new RegistrarAssinadoRecebido(ps, ns, storage).execute({ id: processoId }, quem)
+	/** O corretor (task 88): a URL, o navegador sobe o PDF assinado, e o registro com a chave. */
+	const assinadoComPdf = async (processoId: string, quem = corretor, sobe = true) => {
+		const { chave } = await new IniciarAssinado(ps, ns, storage).execute(
+			{ id: processoId, contentType: 'application/pdf', tamanhoBytes: PDF_ASSINADO.byteLength },
+			quem,
+		)
+		if (sobe) storage.enviados.set(chave, { bytes: PDF_ASSINADO, contentType: 'application/pdf' })
+		await new RegistrarAssinadoRecebido(ps, ns, storage).execute({ id: processoId, chave }, quem)
+		return chave
+	}
 	const enviar = (processoId: string) =>
 		new RegistrarEnvioACaixa(ps, ns, cs, ds).execute(
 			{ id: processoId, protocolo: `P-${id()}`, enviadoEm: new Date() },
@@ -233,12 +248,130 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 			expect((await erroDe(assinado(processoId))).message).toContain('FORMULARIO_NAO_LIBERADO')
 		})
 
-		it('o correspondente registra, e o corretor não', async () => {
+		it('o correspondente registra sem arquivo, como na task 03', async () => {
 			const processoId = await aguardandoAssinatura()
 			await liberar(processoId)
-			expect((await erroDe(assinado(processoId, corretor))).message).toContain('NAO_AUTORIZADO')
 			await assinado(processoId)
-			expect((await ps.findById(processoId))?.marcos.assinadoRecebido?.por).toBe(correspondente.usuario.id)
+			const marco = (await ps.findById(processoId))?.marcos.assinadoRecebido
+			expect(marco?.por).toBe(correspondente.usuario.id)
+			expect(marco?.chave ?? null).toBeNull()
+		})
+
+		/** Task 88 (reunião de 08/10): o corretor registra o mesmo marco, subindo o PDF assinado. */
+		describe('pelo corretor, com o PDF assinado (task 88)', () => {
+			it('o corretor sobe e registra; o correspondente baixa o mesmo arquivo', async () => {
+				const processoId = await aguardandoAssinatura()
+				await liberar(processoId)
+				const chave = await assinadoComPdf(processoId)
+				const marco = (await ps.findById(processoId))?.marcos.assinadoRecebido
+				expect(marco).toMatchObject({ por: corretor.usuario.id, chave })
+
+				const baixado = await new BaixarAssinado(ps, ns, storage).execute({ id: processoId }, correspondente)
+				expect(baixado.bytes).toEqual(PDF_ASSINADO)
+				expect(baixado.contentType).toBe('application/pdf')
+				const [registro] = await eventosDe('registrar_assinado_recebido')
+				expect(registro).toMatchObject({
+					autorId: corretor.usuario.id,
+					dados: { etapa: 'AGUARDANDO_ASSINATURA', comArquivo: true },
+				})
+				expect(JSON.stringify(registro)).not.toContain(chave)
+				const [download] = await eventosDe('baixar_assinado')
+				expect(download).toMatchObject({
+					entidade: 'formulario',
+					autorId: correspondente.usuario.id,
+					dados: {},
+				})
+			})
+
+			it('o corretor sem o PDF é recusado: o arquivo é o que ele traz', async () => {
+				const processoId = await aguardandoAssinatura()
+				await liberar(processoId)
+				expect((await erroDe(assinado(processoId, corretor))).message).toContain('ASSINADO_SEM_ARQUIVO')
+				expect((await ps.findById(processoId))?.marcos.assinadoRecebido).toBeNull()
+			})
+
+			it('o PDF que nunca chegou ao storage não fecha o marco', async () => {
+				const processoId = await aguardandoAssinatura()
+				await liberar(processoId)
+				expect((await erroDe(assinadoComPdf(processoId, corretor, false))).message).toContain(
+					'FORMULARIO_NAO_ENVIADO',
+				)
+				expect((await ps.findById(processoId))?.marcos.assinadoRecebido).toBeNull()
+			})
+
+			it('o formulário em branco não vale como assinado', async () => {
+				const processoId = await aguardandoAssinatura()
+				await liberar(processoId)
+				const emBranco = (await ps.findById(processoId))!.marcos.formulario!.chave
+				const erro = await erroDe(
+					new RegistrarAssinadoRecebido(ps, ns, storage).execute(
+						{ id: processoId, chave: emBranco },
+						corretor,
+					),
+				)
+				expect(erro.message).toContain('FORMULARIO_INVALIDO')
+			})
+
+			it('quem registra primeiro fecha o marco: depois do correspondente, nem a URL sai', async () => {
+				const processoId = await aguardandoAssinatura()
+				await liberar(processoId)
+				await assinado(processoId)
+				expect((await erroDe(assinadoComPdf(processoId))).message).toContain('MARCO_JA_REGISTRADO')
+			})
+
+			it('antes do formulário liberado, nem a URL sai', async () => {
+				const processoId = await aguardandoAssinatura()
+				expect((await erroDe(assinadoComPdf(processoId))).message).toContain('FORMULARIO_NAO_LIBERADO')
+			})
+
+			/** Review da #219 (Codex): o correspondente só registra; o arquivo é do corretor. */
+			it('o correspondente não anexa: com chave, é recusado e o marco não fecha', async () => {
+				const processoId = await aguardandoAssinatura()
+				await liberar(processoId)
+				const chave = chaveDoFormulario(processoId, id())
+				storage.enviados.set(chave, { bytes: PDF_ASSINADO, contentType: 'application/pdf' })
+				const erro = await erroDe(
+					new RegistrarAssinadoRecebido(ps, ns, storage).execute({ id: processoId, chave }, correspondente),
+				)
+				expect(erro.message).toContain('NAO_AUTORIZADO')
+				expect((await ps.findById(processoId))?.marcos.assinadoRecebido).toBeNull()
+				expect(await eventosDe('registrar_assinado_recebido')).toHaveLength(0)
+			})
+
+			/**
+			 * Review da #219 (Codex): o tamanho declarado no passo 1 é só do navegador. O que subiu de verdade
+			 * passa pelo limite da G05 no registro, e não só pelo teto global de 50 MB.
+			 */
+			it('o PDF que subiu acima do limite da G05 não fecha o marco, mesmo declarado pequeno', async () => {
+				const processoId = await aguardandoAssinatura()
+				await liberar(processoId)
+				const { chave } = await new IniciarAssinado(ps, ns, storage).execute(
+					{ id: processoId, contentType: 'application/pdf', tamanhoBytes: 1024 },
+					corretor,
+				)
+				storage.enviados.set(chave, {
+					bytes: new Uint8Array(11 * 1024 * 1024),
+					contentType: 'application/pdf',
+				})
+				const erro = await erroDe(
+					new RegistrarAssinadoRecebido(ps, ns, storage).execute({ id: processoId, chave }, corretor),
+				)
+				expect(erro.message).toContain('ARQUIVO_ACIMA_DO_LIMITE')
+				expect((await ps.findById(processoId))?.marcos.assinadoRecebido).toBeNull()
+			})
+
+			it('o outro corretor não alcança; sem PDF assinado, o download não confirma nada', async () => {
+				const processoId = await aguardandoAssinatura()
+				await liberar(processoId)
+				expect((await erroDe(assinadoComPdf(processoId, outroCorretor))).message).toContain(
+					'PROCESSO_NAO_ENCONTRADO',
+				)
+				await assinado(processoId)
+				const semArquivo = await erroDe(
+					new BaixarAssinado(ps, ns, storage).execute({ id: processoId }, corretor),
+				)
+				expect(semArquivo.message).toContain('ASSINADO_INEXISTENTE')
+			})
 		})
 	})
 

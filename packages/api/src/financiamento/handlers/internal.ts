@@ -2,9 +2,11 @@ import type { RouteRegistrar } from '@shared/http/App'
 import {
 	AbrirProcessoCaixa,
 	AvancarEtapaBancaria,
+	BaixarAssinado,
 	BaixarFormulario,
 	BaixarPdfDaSimulacao,
 	BaixarPrintDaAnalise,
+	IniciarAssinado,
 	IniciarFormulario,
 	IniciarPdfDaSimulacao,
 	IniciarPrintDaAnalise,
@@ -66,6 +68,8 @@ export const ERROS_FINANCIAMENTO = {
 	PRINT_INVALIDO: 422,
 	PRINT_NAO_ENVIADO: 409,
 	PRINT_INEXISTENTE: 404,
+	ASSINADO_SEM_ARQUIVO: 422,
+	ASSINADO_INEXISTENTE: 404,
 }
 export const rotasInternas: RouteRegistrar = rota => {
 	const opcoes = { erros: ERROS_FINANCIAMENTO }
@@ -100,13 +104,16 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.post('/processos-caixa/:id/simulacao/refazer', RefazerSimulacao, opcoes)
 	/**
 	 * Os marcos da etapa de assinatura (task 03). O formulário sobe em dois passos, como o PDF da
-	 * simulação: a URL de envio, e depois a liberação com a chave. O assinado é só registro.
+	 * simulação: a URL de envio, e depois a liberação com a chave. O assinado o correspondente só
+	 * registra; o corretor registra subindo o PDF assinado, nos mesmos dois passos (task 88).
 	 */
 	rota.post('/processos-caixa/:id/formulario/envio', IniciarFormulario, { ...opcoes, status: 201 })
 	rota.post('/processos-caixa/:id/formulario', LiberarFormulario, opcoes)
 	rota.post('/processos-caixa/:id/formulario/arquivo', BaixarFormulario, { ...opcoes, resposta: 'arquivo' })
 	rota.post('/processos-caixa/:id/entrevista', RegistrarEntrevistaDaRendaInformal, opcoes)
+	rota.post('/processos-caixa/:id/assinado/envio', IniciarAssinado, { ...opcoes, status: 201 })
 	rota.post('/processos-caixa/:id/assinado-recebido', RegistrarAssinadoRecebido, opcoes)
+	rota.post('/processos-caixa/:id/assinado/arquivo', BaixarAssinado, { ...opcoes, resposta: 'arquivo' })
 	rota.post('/processos-caixa/:id/contrato-assinado', RegistrarContratoAssinado, opcoes)
 	/**
 	 * O PDF da simulação. **Não** é o `/documentos/:id/download` do C07: sem finalidade e sem carimbo,

@@ -928,11 +928,14 @@ export function acoesDoCorretor(
 	if (etapaAceitaSimulacao(etapaDoProcesso)) acoes.push('CADASTRAR_SIMULACAO')
 	/**
 	 * A etapa de assinatura (task 03): o formulário que o correspondente liberou, para imprimir, e a
-	 * entrevista da renda informal, pela regra de `ProcessoCaixa.registrarEntrevista`.
+	 * entrevista da renda informal, pela regra de `ProcessoCaixa.registrarEntrevista`. Desde a task 88, o
+	 * assinado com o PDF, pela regra de `ProcessoCaixa.registrarAssinadoRecebido`: com o formulário
+	 * liberado, até alguém registrar.
 	 */
 	if (etapaDoProcesso === 'AGUARDANDO_ASSINATURA' && assinatura) {
 		if (assinatura.formularioEm) acoes.push('BAIXAR_FORMULARIO')
 		if (assinatura.pedeEntrevista && !assinatura.entrevistaEm) acoes.push('REGISTRAR_ENTREVISTA')
+		if (assinatura.formularioEm && !assinatura.assinadoEm) acoes.push('REGISTRAR_ASSINADO')
 	}
 	return acoes
 }

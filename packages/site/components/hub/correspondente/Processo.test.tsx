@@ -61,6 +61,18 @@ describe('hub · C02 o que fazer agora', () => {
 			expect(painel).toContain('Registrar assinado recebido')
 		})
 
+		/** Task 88: o PDF assinado que o corretor subiu, para o correspondente mandar ao banco. */
+		it('com o PDF assinado do corretor, oferece baixá-lo junto do envio', () => {
+			const painel = comAcoes(['REGISTRAR_ENVIO', 'REFAZER_SIMULACAO', 'BAIXAR_ASSINADO'], {
+				aoBaixarAssinado: () => {},
+			})
+			expect(painel).toContain('Baixar formulário assinado')
+			expect(painel).toContain('Registrar envio externo')
+			expect(
+				comAcoes(['REGISTRAR_ENVIO', 'REFAZER_SIMULACAO'], { aoBaixarAssinado: () => {} }),
+			).not.toContain('Baixar formulário assinado')
+		})
+
 		it('sem quem trate o arquivo, o "Liberar formulário" não aparece', () => {
 			const html = renderToStaticMarkup(
 				<Processo

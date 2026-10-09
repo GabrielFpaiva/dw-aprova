@@ -593,6 +593,59 @@ describe('notificação · derivada do evento de auditoria', () => {
 		})
 	})
 
+	/**
+	 * Task 88 (reunião de 08/10): o corretor registrou o assinado subindo o PDF. O correspondente é quem
+	 * manda ao banco: o aviso vai para ele e abre o processo (a C02). O registro do próprio
+	 * correspondente, sem arquivo, não avisa ninguém.
+	 */
+	describe('formulário assinado pelo corretor', () => {
+		const registrar = (processo: string, comArquivo: boolean, ctx: ExecutionContext) =>
+			gravar(
+				'registrar_assinado_recebido',
+				'processo_caixa',
+				processo,
+				{ etapa: 'AGUARDANDO_ASSINATURA', comArquivo },
+				ctx,
+			)
+		const comCorrespondente = () =>
+			db
+				.update(negociacao)
+				.set({ correspondenteId: CORRESPONDENTE_ID })
+				.where(eq(negociacao.id, NEGOCIACAO_ID))
+
+		it('com o PDF, avisa o correspondente da negociação e leva ao processo', async () => {
+			await comCorrespondente()
+			const processo = await semearProcesso()
+			await registrar(processo, true, corretor)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([
+				[CORRESPONDENTE_ID, 'DOCUMENTO_PARA_REVISAR'],
+			])
+			expect(linhas[0]).toMatchObject({
+				titulo: 'Formulário assinado recebido',
+				descricao: 'Thiago Souza · o corretor anexou o PDF assinado',
+				entidade: 'processo_caixa',
+				entidadeId: processo,
+			})
+		})
+
+		it('o registro do correspondente, sem arquivo, não avisa ninguém', async () => {
+			await comCorrespondente()
+			await registrar(await semearProcesso(), false, correspondente)
+			expect(await notificacoes()).toEqual([])
+		})
+
+		it('correspondente inativo: vai para os administradores', async () => {
+			await comCorrespondente()
+			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRESPONDENTE_ID))
+			await registrar(await semearProcesso(), true, corretor)
+			expect((await notificacoes()).map(l => [l.destinatarioId, l.tipo])).toEqual([
+				[ADMIN_ID, 'DOCUMENTO_PARA_REVISAR'],
+			])
+		})
+	})
+
 	describe('documento para revisar', () => {
 		const dados = { tipo: 'COMPROVANTE_RESIDENCIA', situacao: 'AGUARDANDO_REVISAO' }
 

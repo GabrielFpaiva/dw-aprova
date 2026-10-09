@@ -715,6 +715,8 @@ export interface AssinaturaLida {
 	formularioPor: string | null
 	entrevistaEm: Date | null
 	assinadoEm: Date | null
+	/** O corretor registrou o assinado subindo o PDF (task 88): o correspondente baixa o arquivo. */
+	assinadoComArquivo: boolean
 	/** A renda declarada do cliente tem parte informal: a entrevista é marco deste processo. */
 	pedeEntrevista: boolean
 }
@@ -844,6 +846,11 @@ export const ACOES_DA_NEGOCIACAO_DO_CORRETOR = [
 	'BAIXAR_FORMULARIO',
 	/** A entrevista da renda informal feita (task 03): só com renda informal, uma vez por aceite. */
 	'REGISTRAR_ENTREVISTA',
+	/**
+	 * O formulário assinado, com o PDF (task 88): com o formulário liberado, até alguém registrar o
+	 * assinado — quem registra primeiro (ele ou o correspondente) fecha o marco.
+	 */
+	'REGISTRAR_ASSINADO',
 ] as const
 
 /**
@@ -928,6 +935,8 @@ export const ACOES_DO_PROCESSO = [
 	 * e não no "O que fazer agora": é a correção do fluxo, não o próximo passo dele.
 	 */
 	'REFAZER_SIMULACAO',
+	/** O PDF assinado que o corretor subiu (task 88), para o correspondente mandar ao banco. */
+	'BAIXAR_ASSINADO',
 ] as const
 export type AcaoDoProcesso = (typeof ACOES_DO_PROCESSO)[number]
 

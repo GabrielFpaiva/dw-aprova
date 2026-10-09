@@ -58,6 +58,9 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 		tipo: 'CORRESPONDENTE_ATRIBUIDO',
 	},
 	registrar_assinado_recebido: { titulo: 'Formulário assinado recebido', tipo: 'TROCA_APROVADA' },
+	// o assinado com o PDF, pelo corretor (task 88)
+	iniciar_assinado: { titulo: 'Envio do formulário assinado iniciado', tipo: 'DOCUMENTO_ANEXADO' },
+	baixar_assinado: { titulo: 'Formulário assinado aberto', tipo: 'DOCUMENTO_BAIXADO' },
 	resolver_pendencia: { titulo: 'Pendência do financiamento corrigida', tipo: 'RETORNO_CAIXA' },
 	registrar_contrato_assinado: { titulo: 'Contrato assinado', tipo: 'TROCA_APROVADA' },
 	// o pós-conformidade (task 68)

@@ -52,6 +52,8 @@ export type AcaoDoProcesso =
 	 * painel da aba Simulações, e não no "O que fazer agora": é a correção do fluxo, não o próximo passo.
 	 */
 	| 'REFAZER_SIMULACAO'
+	/** O PDF assinado que o corretor subiu (task 88), para mandar ao banco. Em qualquer etapa. */
+	| 'BAIXAR_ASSINADO'
 
 /** `TipoRetorno` da API: em conformidade ou não. */
 export type TipoRetorno = 'CONFORMIDADE' | 'INCONFORMIDADE'
@@ -94,13 +96,15 @@ export interface ProcessoProps {
 	hrefs: { retorno: string; simulacao: string; pendencia: string }
 	aoAgir?: (acao: AcaoDireta) => void
 	/** A ação em andamento: o botão dela gira e nenhum dispara de novo até ela acabar. */
-	ocupada?: AcaoDireta | 'LIBERAR_FORMULARIO' | null
+	ocupada?: AcaoDireta | 'LIBERAR_FORMULARIO' | 'BAIXAR_ASSINADO' | null
 	/**
 	 * "Liberar formulário" (task 03): o PDF escolhido no seletor do navegador. Sem ele, o botão não
 	 * aparece. `formularioLiberado` troca o rótulo para "Trocar formulário".
 	 */
 	aoLiberarFormulario?: (arquivo: File) => void
 	formularioLiberado?: boolean
+	/** "Baixar formulário assinado" (task 88): o PDF que o corretor subiu. Sem ele, o botão não aparece. */
+	aoBaixarAssinado?: () => void
 	/**
 	 * "Adicionar etapa" no painel Etapas (task 67): uma anotação na linha do tempo da negociação. Sem
 	 * ele (negociação encerrada, API de antes da task), o painel não oferece a ação.
@@ -267,6 +271,16 @@ export function Processo(props: ProcessoProps) {
 										Pedir correção ao corretor
 									</Botao>
 								) : null}
+								{pode(props, 'BAIXAR_ASSINADO') && props.aoBaixarAssinado ? (
+									<Botao
+										variante="secundario"
+										icone={Download}
+										carregando={props.ocupada === 'BAIXAR_ASSINADO'}
+										aoClicar={props.aoBaixarAssinado}
+									>
+										Baixar formulário assinado
+									</Botao>
+								) : null}
 								{pode(props, 'REGISTRAR_ENVIO') ? (
 									<Botao
 										variante="secundario"
@@ -277,8 +291,9 @@ export function Processo(props: ProcessoProps) {
 										Registrar envio externo
 									</Botao>
 								) : null}
-								{/* o "Refazer simulação" mora na aba Simulações: sozinho, o painel não tem o que fazer */}
-								{props.acoes.every(acao => acao === 'REFAZER_SIMULACAO') ? (
+								{/* o "Refazer simulação" mora na aba Simulações, e baixar o assinado não é passo do processo:
+								    sozinhos, o painel não tem o que fazer */}
+								{props.acoes.every(acao => acao === 'REFAZER_SIMULACAO' || acao === 'BAIXAR_ASSINADO') ? (
 									<p className="dwhub-vazio">
 										Nada a fazer agora: o processo espera o corretor, o banco ou já terminou.
 									</p>

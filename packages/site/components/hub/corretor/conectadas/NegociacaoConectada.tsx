@@ -7,12 +7,22 @@ import { baixarPrintDaAnalise, type CreditoLido, resumoDoCredito } from '@/lib/h
 import { type AnotacaoLida, comAnotacoes } from '@/lib/hub/anotacao'
 import { baixarArquivo, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { avisoDaAcaoDoFinanciamento } from '@/lib/hub/avisosDeSucesso'
-import { mensagemDoErro, mensagemDoErroDaEntrega } from '@/lib/hub/errosDaNegociacao'
+import {
+	mensagemDoErro,
+	mensagemDoErroDaEntrega,
+	mensagemDoErroDoAssinado,
+} from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { ACAO_DO_PASSO, type FinanceiroLido, proximoPasso, REGISTRADO } from '@/lib/hub/financeiro'
 import { avisoDoCancelamento } from '@/lib/hub/followUp'
 import { diaMes, dinheiro, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
-import { type AssinaturaLida, caminhoDoFormulario, complementoDaAssinatura } from '@/lib/hub/formulario'
+import {
+	type AssinaturaLida,
+	caminhoDoFormulario,
+	complementoDaAssinatura,
+	enviarAssinado,
+	problemaDoFormulario,
+} from '@/lib/hub/formulario'
 import { navegar } from '@/lib/hub/navegacao'
 import {
 	caminhoDaSimulacao,
@@ -142,6 +152,7 @@ const SEM_ACOES: ReturnType<typeof acoesDaNegociacao> = {
 	cadastrarSimulacao: false,
 	baixarFormulario: false,
 	registrarEntrevista: false,
+	registrarAssinado: false,
 }
 
 /**
@@ -192,7 +203,7 @@ export function NegociacaoDoCorretorConectada({
 	const [unidadeNovaId, setUnidadeNovaId] = useState<string | null>(null)
 	/** A ação do financiamento em curso; a ref trava o segundo clique no mesmo tick. */
 	const [emCurso, setEmCurso] = useState<
-		'aceite' | 'contrato' | 'sinalizacao' | 'correcao' | 'entrevista' | null
+		'aceite' | 'contrato' | 'sinalizacao' | 'correcao' | 'entrevista' | 'assinado' | null
 	>(null)
 	const financiamentoEmVoo = useRef(false)
 	const enviandoFinanciamento = emCurso !== null
@@ -302,6 +313,34 @@ export function NegociacaoDoCorretorConectada({
 			aoMudar?.()
 		} catch (e) {
 			setErroDaTela(mensagemDoErro(e))
+			if (e instanceof ErroDaApi && e.status === 409) await leitura.recarregar()
+		} finally {
+			financiamentoEmVoo.current = false
+			setEmCurso(null)
+		}
+	}
+	/**
+	 * O formulário assinado pelo corretor (task 88, reunião de 08/10): o PDF escolhido sobe em dois passos
+	 * (`enviarAssinado`) e o marco fecha. O arquivo errado se confere aqui, antes de subir, com o código que
+	 * a API daria; o limite de tamanho é a API que cobra (a B08 não lê o da G05).
+	 */
+	async function enviarFormularioAssinado(processoId: string, arquivo: File) {
+		if (financiamentoEmVoo.current) return
+		financiamentoEmVoo.current = true
+		setEmCurso('assinado')
+		setErroDaTela(undefined)
+		try {
+			const problema = problemaDoFormulario(arquivo, Number.POSITIVE_INFINITY)
+			if (problema) throw new ErroDaApi(422, problema)
+			await enviarAssinado(processoId, arquivo)
+			await leitura.recarregar()
+			setAviso({
+				texto: 'Formulário assinado enviado. O correspondente foi avisado para mandar ao banco.',
+				chave: Date.now(),
+			})
+			aoMudar?.()
+		} catch (e) {
+			setErroDaTela(mensagemDoErroDoAssinado(e))
 			if (e instanceof ErroDaApi && e.status === 409) await leitura.recarregar()
 		} finally {
 			financiamentoEmVoo.current = false
@@ -690,6 +729,9 @@ export function NegociacaoDoCorretorConectada({
 			baixandoFormulario={baixandoFormulario}
 			aoRegistrarEntrevista={() =>
 				financiamento && agirNoFinanciamento(`/processos-caixa/${financiamento.processoId}/entrevista`)
+			}
+			aoEnviarAssinado={
+				financiamento ? arquivo => enviarFormularioAssinado(financiamento.processoId, arquivo) : undefined
 			}
 			aoMarcarCorrigido={() =>
 				financiamento?.inconformidade &&

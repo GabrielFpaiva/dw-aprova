@@ -10,6 +10,7 @@ const aceito: AssinaturaLida = {
 	formularioPor: null,
 	entrevistaEm: null,
 	assinadoEm: null,
+	assinadoComArquivo: false,
 	pedeEntrevista: false,
 }
 
@@ -32,6 +33,18 @@ describe('hub · etapa de assinatura (task 03)', () => {
 			expect(complementoDaAssinatura({ ...aceito, formularioEm: dia(2), assinadoEm: dia(5) })).toBe(
 				'formulário liberado em 02/10 · assinado recebido em 05/10',
 			)
+		})
+
+		/** Task 88: o assinado que o corretor registrou subindo o PDF. */
+		it('o assinado com o PDF do corretor diz que o arquivo veio', () => {
+			expect(
+				complementoDaAssinatura({
+					...aceito,
+					formularioEm: dia(2),
+					assinadoEm: dia(5),
+					assinadoComArquivo: true,
+				}),
+			).toBe('formulário liberado em 02/10 · assinado recebido em 05/10, com o PDF')
 		})
 
 		it('sem aceite gravado (processo de antes da task) ou sem o campo (API de antes), nada', () => {
@@ -82,6 +95,12 @@ describe('hub · etapa de assinatura (task 03)', () => {
 				baixarFormulario: false,
 				registrarEntrevista: false,
 			})
+		})
+
+		it('o assinado com o PDF (task 88) também só quando a API oferece', () => {
+			expect(acoesDaNegociacao(leitura(['REGISTRAR_ASSINADO']))).toMatchObject({ registrarAssinado: true })
+			expect(acoesDaNegociacao(leitura(['BAIXAR_FORMULARIO']))).toMatchObject({ registrarAssinado: false })
+			expect(acoesDaNegociacao(leitura())).toMatchObject({ registrarAssinado: false })
 		})
 
 		it('a entrevista registrada ganha o aviso de sucesso', () => {
