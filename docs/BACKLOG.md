@@ -252,6 +252,7 @@ num comentário de cada task no ClickUp.
 | 94 | [Hub · Novos nomes da triagem: Nada consta, Com restrição, Pendente](https://app.clickup.com/t/86e3n5znw) | ✅ #213 · Nome limpo → Nada consta, Nome sujo → Com restrição, Nome limpável → Pendente. Só o texto; o enum fica |
 | 95 | [Hub · Ordenar a lista de leads pelos mais recentes](https://app.clickup.com/t/86e3n5zp2) | ✅ #218 · Na A02 do Gerente, com a escolha na URL |
 | 96 | [API + Hub · Print e descrição opcionais no resultado da análise de crédito](https://app.clickup.com/t/86e3n5zux) | O correspondente anexa um print e escreve uma descrição, inclusive quando aprova. Opcional. Migration |
+| 97 | API + Hub · Cancelar um pedido de documento personalizado (sem card no ClickUp ainda: cota do MCP estourada) | Depende da 89 (#222). Quem pediu (corretor, correspondente ou Gerente) cancela o pedido feito por engano enquanto ninguém anexou; ele some das pendências da B09, da C02 e da fila do corretor, com evento na trilha |
 
 ## Backlog — app do cliente
 
