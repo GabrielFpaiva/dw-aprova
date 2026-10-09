@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
-import useSWR, { mutate } from 'swr'
+import useSWR, { type KeyedMutator, mutate } from 'swr'
 import { obterClienteAuth } from '../auth'
 import { LOGIN_COM_SESSAO_ENCERRADA, sair } from '../auth/sair'
 import { comecarAtividade } from './atividade'
@@ -466,10 +466,33 @@ export function leitorComVazio<T>(vazio: T, ler: (caminho: string) => Promise<T>
 	}
 }
 
+/**
+ * Confere o resultado deste GET e publica o dado no cache. `mutate()` sem dado e `relerSemRepetir`
+ * escondem a falha; a promessa do leitor, com `throwOnError`, preserva o resultado (review da #226).
+ * Uma releitura global em curso não comprova que este caminho foi atualizado.
+ */
+export async function relerComResultado<T>(
+	caminho: string | null,
+	atualizar: KeyedMutator<T>,
+	ler: (caminho: string) => Promise<T> = chamarApi<T>,
+): Promise<boolean> {
+	if (caminho === null) return false
+	try {
+		await atualizar(() => ler(caminho), { revalidate: false, throwOnError: true })
+		return true
+	} catch {
+		return false
+	}
+}
+
 export function useLeitura<T>(
 	caminho: string | null,
 	opcoes: OpcoesDaLeitura = {},
-): Leitura<T> & { recarregando: boolean; recarregar: () => Promise<void> } {
+): Leitura<T> & {
+	recarregando: boolean
+	recarregar: () => Promise<void>
+	recarregarComResultado: () => Promise<boolean>
+} {
 	const {
 		data,
 		error,
@@ -505,7 +528,9 @@ export function useLeitura<T>(
 		() => relerSemRepetir(reler, { aEscritaRele: releAposEscrita(caminho) }),
 		[reler, caminho],
 	)
-	return { ...estadoDoCache({ data, error, isValidating }), recarregando, recarregar }
+	/** A recusa do cancelamento escolhe o aviso pelo resultado real da releitura deste caminho. */
+	const recarregarComResultado = useCallback(() => relerComResultado(caminho, reler), [caminho, reler])
+	return { ...estadoDoCache({ data, error, isValidating }), recarregando, recarregar, recarregarComResultado }
 }
 
 /**

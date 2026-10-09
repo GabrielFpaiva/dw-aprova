@@ -341,6 +341,13 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   diálogo depois da tentativa e preserve o motivo da recusa no aviso, sem dizer que atualizou se o GET
   falhou. Prove os três códigos com a releitura recusada. *#226, `ProcessoConectada` e
   `DocumentosConectada` (`encerrarCancelamentoRecusado`).*
+- **Callback real que esconde a falha da releitura.** `useLeitura.recarregar` usa `relerSemRepetir`,
+  que resolve mesmo se o GET falhar; `mutate()` do SWR sem dado também devolve o cache anterior no erro.
+  Um `catch` testado só com uma promessa rejeitada não prova o caminho da tela. Quando o aviso depende
+  da atualização, use o GET como dado de `mutate` com `throwOnError` e retorne um resultado explícito,
+  como `recarregarComResultado`; uma releitura global resolvida não comprova este caminho. Teste com
+  o SWR real e dado antigo no cache, conferindo o aviso no erro e o cache atualizado no sucesso.
+  *Novo feedback da #226, `relerComResultado` × cancelamento recusado.*
 - **Resposta velha sobrescreve a nova.** Toda edição do campo invalida a busca em voo (ref/id da
   requisição), inclusive quando o valor fica incompleto; e redigitar o mesmo valor busca de novo.
   *#105, CEP no ViaCEP.*

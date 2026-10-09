@@ -172,11 +172,11 @@ export function encerraOCancelamento(erro: unknown): boolean {
 /** A recusa terminal fecha o diálogo depois da tentativa de reler a tela (review da #226). */
 export async function encerrarCancelamentoRecusado(
 	erro: unknown,
-	tela: { recarregar: () => Promise<void>; fechar: () => void; avisar: (texto: string) => void },
+	tela: { recarregar: () => Promise<boolean>; fechar: () => void; avisar: (texto: string) => void },
 ): Promise<void> {
 	let telaAtualizada = true
 	try {
-		await tela.recarregar()
+		telaAtualizada = await tela.recarregar()
 	} catch {
 		// O DELETE já foi recusado: a falha do GET não pode manter o diálogo bloqueado.
 		telaAtualizada = false

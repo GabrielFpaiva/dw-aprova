@@ -380,7 +380,7 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 		} catch (e) {
 			if (encerraOCancelamento(e)) {
 				await encerrarCancelamentoRecusado(e, {
-					recarregar: leitura.recarregar,
+					recarregar: leitura.recarregarComResultado,
 					fechar: () => setCancelando(null),
 					avisar: texto => setAviso({ texto, chave: Date.now() }),
 				})

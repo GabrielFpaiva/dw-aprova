@@ -573,7 +573,7 @@ export function DocumentosConectada({
 		} catch (falha) {
 			if (encerraOCancelamento(falha)) {
 				await encerrarCancelamentoRecusado(falha, {
-					recarregar: leitura.recarregar,
+					recarregar: leitura.recarregarComResultado,
 					fechar: () => setCancelando(null),
 					avisar: texto => setAviso({ texto, chave: Date.now() }),
 				})
