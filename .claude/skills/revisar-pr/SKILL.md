@@ -148,9 +148,14 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   verdade, não com o `ctx` montado à mão. *Telas do Dono, estoque do app (item 42).*
 - **Log de erro com dado pessoal.** Logar `error.stack` não é neutro: o `DrizzleQueryError` põe na
   mensagem `params: ...`, os valores da query (CPF, e-mail, nome de quem se grava), e o erro do `pg`
-  ecoa o valor recusado entre aspas. Todo log de erro passa por `erroParaOLog` (`Router.ts`), que
+  ecoa o valor recusado entre aspas. Todo log de erro passa por `erroParaOLog` (`shared/log/`), que
   tira os dois e mascara CPF e e-mail. E o `stack` do `ZodError` do Zod 4 é só "ZodError": quem quer
   saber o campo lê `issues`. *Erros, vazio e sessão, log de 5xx no `Router`.*
+  Vale fora do `Router` também: `console.error('...', { erro })` imprime o objeto inteiro, com a
+  `cause`, e a causa do erro do Resend cita o destinatário. O `onError` do App, o despacho das
+  notificações, as rotinas e o convite logavam o erro cru; e o resumo diário logava o e-mail de quem
+  recebe no lugar do id. Procure `console.error` com `erro` sem `erroParaOLog` e campo com e-mail no
+  objeto do log. *Task 49.*
 - **Checar alcance antes da trava e usar o valor depois.** O que foi lido antes de esperar a trava pode
   ter mudado — reler depois de travar. O `IniciarNegociacao` conferia o interesse do corretor antigo sem
   trava, esperava o cliente travado pelo aceite do envio, e abria a negociação em nome de quem já não era

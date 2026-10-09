@@ -1,3 +1,5 @@
+import { erroParaOLog } from '@shared/log/erroParaOLog'
+import { BaseError } from '@shared/types/BaseError'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import type { HonoEnv } from './HonoEnv'
@@ -40,8 +42,15 @@ export function createApp(registrars: RouteRegistrar[], opcoes: AppOptions = {})
 
 	app.notFound(c => c.json({ error: 'ROTA_NAO_ENCONTRADA' }, 404))
 
+	/**
+	 * O que não passa pelo `Router` (os middlewares, o `/version`): ele devolve a resposta de erro por
+	 * conta própria, então o que chega aqui é o resto. O log segue o formato do `Router` (uma busca só no
+	 * Render) e o mesmo filtro (task 49): sem o caminho real, que leva o id, e sem o erro cru, que traz os
+	 * `params` da query e a causa com o dado da pessoa.
+	 */
 	app.onError((error, c) => {
-		console.error(error)
+		const codigo = error instanceof BaseError ? error.code : 'ERRO_INESPERADO'
+		console.error(`[api] 500 ${c.req.method} (fora do Router) ${codigo}\n${erroParaOLog(error)}`)
 		return c.json({ error: 'ERRO_INESPERADO' }, 500)
 	})
 

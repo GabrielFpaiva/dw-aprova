@@ -6,6 +6,7 @@ import { PAPEIS_CONVIDAVEIS, Papel } from '@shared/auth'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EmailProvider } from '@shared/email'
+import { erroParaOLog } from '@shared/log/erroParaOLog'
 import { EmailSchema } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -150,7 +151,8 @@ export class ConvidarUsuario extends Handler<
 		if (envio.error) {
 			console.error('[convidar_usuario] e-mail do convite não saiu', {
 				conviteId: convite.id.value,
-				erro: envio.error,
+				// o erro do Resend pode citar o e-mail do convidado (task 49)
+				erro: erroParaOLog(envio.error),
 			})
 		}
 
