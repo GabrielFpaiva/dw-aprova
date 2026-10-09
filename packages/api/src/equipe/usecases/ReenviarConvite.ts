@@ -4,6 +4,7 @@ import { ConviteRepository } from '@equipe/repositories'
 import { Papel } from '@shared/auth'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EmailProvider } from '@shared/email'
+import { erroParaOLog } from '@shared/log/erroParaOLog'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -88,7 +89,8 @@ export class ReenviarConvite extends Handler<
 		if (envio.error) {
 			console.error('[reenviar_convite] e-mail do convite não saiu', {
 				conviteId: convite.id.value,
-				erro: envio.error,
+				// o erro do Resend pode citar o e-mail do convidado (task 49)
+				erro: erroParaOLog(envio.error),
 			})
 		}
 

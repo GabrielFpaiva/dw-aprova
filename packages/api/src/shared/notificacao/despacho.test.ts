@@ -1,5 +1,5 @@
 import 'reflect-metadata'
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
@@ -13,6 +13,7 @@ import {
 } from '@shared/db/drizzle/schema'
 import { EmailProvider, type EnvioDeEmail, MockEmailProvider } from '@shared/email'
 import { SHARED_REGISTRY } from '@shared/registry'
+import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
@@ -283,6 +284,79 @@ describe('notificação · e-mail depois do commit', () => {
 
 		expect(bed.resolve<MockEmailProvider>(EmailProvider).enviados).toHaveLength(1)
 		await bed.destroy()
+	})
+})
+
+/**
+ * O Resend recusa citando o destinatário: o `ResendEmailProvider` põe a mensagem dele no `details` do
+ * `BaseError`, e um erro de rede pode trazê-lo na causa. Este provedor faz os dois.
+ */
+class EmailQueRecusaODestinatario extends EmailProvider {
+	async enviar(envio: EnvioDeEmail): Promise<void> {
+		throw new BaseError('FALHA_NO_ENVIO', { message: `Invalid \`to\` field: ${envio.para}` })
+	}
+}
+
+class EmailQueCaiComODestinatarioNaCausa extends EmailProvider {
+	async enviar(envio: EnvioDeEmail): Promise<void> {
+		throw new Error('fetch failed', { cause: new Error(`connect ECONNRESET para ${envio.para}`) })
+	}
+}
+
+/** Task 49: o log da falha do e-mail não leva o e-mail de quem recebe. */
+describe('notificação · log da falha sem dado pessoal', () => {
+	let logs: unknown[][]
+	let espiao: ReturnType<typeof spyOn>
+	// como o `console.error` imprime: o objeto inteiro, com a causa do erro
+	const texto = () =>
+		logs.map(args => args.map(a => (typeof a === 'string' ? a : Bun.inspect(a))).join(' ')).join('\n')
+
+	beforeEach(async () => {
+		await truncar(TABELAS)
+		await semearEquipeCompleta()
+		await semearCliente()
+		logs = []
+		espiao = spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+			logs.push(args)
+		})
+	})
+
+	afterEach(() => {
+		espiao.mockRestore()
+		definirDespacho(null)
+	})
+
+	afterAll(async () => {
+		await truncar(TABELAS)
+	})
+
+	for (const [caso, provedor] of [
+		['recusa que cita o destinatário', () => new EmailQueRecusaODestinatario()],
+		['causa que cita o destinatário', () => new EmailQueCaiComODestinatarioNaCausa()],
+	] as const)
+		it(`envio que falha (${caso}): o log diz a notificação e o erro, sem o e-mail`, async () => {
+			definirDespacho(() => new DespachoDeNotificacoes(provedor()))
+
+			await new Abrir().execute({}, corretor)
+
+			const [linha] = await notificacoes()
+			expect(linha?.email).toBe('FALHOU')
+			expect(texto()).toContain('notificacao: falha no envio do e-mail')
+			expect(texto()).toContain(linha?.id as string)
+			expect(texto()).not.toContain('admin@dwimoveisjp.com.br')
+		})
+
+	it('o resumo diário que falha diz a quem pelo id, não pelo e-mail', async () => {
+		await new Abrir().execute({}, corretor)
+		await db.update(notificacao).set({ email: 'AGUARDANDO_RESUMO' })
+
+		const enviados = await new DespachoDeNotificacoes(new EmailQueRecusaODestinatario()).enviarResumoDiario()
+
+		expect(enviados).toBe(0)
+		expect(texto()).toContain('notificacao: falha no resumo diário')
+		expect(texto()).toContain(ADMIN_ID)
+		expect(texto()).toContain('FALHA_NO_ENVIO')
+		expect(texto()).not.toContain('admin@dwimoveisjp.com.br')
 	})
 })
 
