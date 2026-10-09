@@ -19,7 +19,7 @@ const CORS = {
 const responder = (route: Route, status: number, corpo: unknown) =>
 	route.fulfill({ status, headers: CORS, contentType: 'application/json', body: JSON.stringify(corpo) })
 
-function leituraDaB16(negociacaoCancelada: unknown) {
+function leituraDaB16(negociacaoCancelada: unknown, negociacaoDeOutroCorretor: unknown = null) {
 	return {
 		cliente: {
 			id: CLIENTE,
@@ -36,6 +36,7 @@ function leituraDaB16(negociacaoCancelada: unknown) {
 		unidade: null,
 		negociacaoId: null,
 		negociacaoCancelada,
+		negociacaoDeOutroCorretor,
 	}
 }
 
@@ -58,7 +59,7 @@ const B08_DA_CANCELADA = {
 	documentacaoQueFalta: [],
 }
 
-async function montar(page: Page, negociacaoCancelada: unknown) {
+async function montar(page: Page, negociacaoCancelada: unknown, negociacaoDeOutroCorretor: unknown = null) {
 	await page.route(`${API}/**`, async route => {
 		const req = route.request()
 		if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
@@ -66,7 +67,7 @@ async function montar(page: Page, negociacaoCancelada: unknown) {
 		if (caminho === '/equipe/me')
 			return responder(route, 200, { id: 'corretor-e2e', nome: 'Marcos Silva', papel: 'CORRETOR' })
 		if (caminho === `/hub/admin/clientes/${CLIENTE}`)
-			return responder(route, 200, leituraDaB16(negociacaoCancelada))
+			return responder(route, 200, leituraDaB16(negociacaoCancelada, negociacaoDeOutroCorretor))
 		if (caminho === `/hub/corretor/negociacoes/${CANCELADA}`) return responder(route, 200, B08_DA_CANCELADA)
 		return responder(route, 404, { error: 'ROTA_NAO_ENCONTRADA' })
 	})
@@ -107,5 +108,19 @@ test('quem nunca teve negociação lê que ainda não tem, sem o "aberta"', asyn
 
 	await page.getByRole('tab', { name: /Financiamento/ }).click()
 	await expect(page.getByText('Este cliente ainda não tem negociação.', { exact: true })).toBeVisible()
+	await expect(page.getByRole('button', { name: 'Ver negociação cancelada' })).toHaveCount(0)
+})
+
+/** Review da task 44: a entregue fica com o corretor antigo na troca de carteira, e o novo não a abre. */
+test('a negociação que ficou com o corretor anterior: a aba diz isso, sem link', async ({ page }) => {
+	await montar(page, null, { unidade: 'Reserva do Vale · T2 · 704' })
+	await entrarComoCorretor(page)
+	await page.goto(`/dwhub/clientes/${CLIENTE}`)
+
+	await page.getByRole('tab', { name: /Negociação/ }).click()
+	await expect(
+		page.getByText('A negociação de Reserva do Vale · T2 · 704 ficou com o corretor anterior deste cliente.'),
+	).toBeVisible()
+	await expect(page.getByText('ainda não tem negociação')).toHaveCount(0)
 	await expect(page.getByRole('button', { name: 'Ver negociação cancelada' })).toHaveCount(0)
 })

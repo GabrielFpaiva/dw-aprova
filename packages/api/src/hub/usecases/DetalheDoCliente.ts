@@ -57,6 +57,8 @@ export const DetalheDoClienteOutputSchema = z.object({
 	negociacaoCancelada: z
 		.object({ id: z.string().nullable(), unidade: z.string(), canceladaEm: z.date() })
 		.nullable(),
+	/** A que conta, com o corretor antigo e fora do alcance de quem lê (a entregue, depois da troca de carteira). */
+	negociacaoDeOutroCorretor: z.object({ unidade: z.string() }).nullable(),
 	unidade: z
 		.object({
 			empreendimentoId: z.string(),

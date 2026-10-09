@@ -243,6 +243,33 @@ describe('hub · A04 cliente, jornada única', () => {
 			expect(doNovo.negociacaoCancelada).toMatchObject({ id: null, unidade: 'Reserva do Vale · T2 · 704' })
 			expect((await ler(ana.id)).negociacaoCancelada?.id).not.toBeNull()
 		})
+
+		/**
+		 * Review da task 44: a troca de carteira deixa a entregue com o corretor antigo (`ETAPAS_ENCERRADAS`).
+		 * Para o novo, nem a que conta (não abre a B08 dela) nem a cancelada (ela existe): a aba dizia "ainda
+		 * não tem negociação" a um cliente com o imóvel entregue.
+		 */
+		it('a entregue que ficou com o corretor antigo: o novo sabe qual, sem o link', async () => {
+			const ana = await semearAna()
+			await db
+				.update(negociacao)
+				.set({
+					corretorId: OUTRO_CORRETOR,
+					etapa: 'IMOVEL_ENTREGUE',
+					contratoAssinadoEm: em('22'),
+					vgv: '342000.00',
+					encerradaEm: em('25'),
+					acessoCorretorAte: em('30'),
+				})
+				.where(eq(negociacao.clienteId, ana.id))
+
+			const doNovo = await bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id: ana.id }, corretor)
+			expect(doNovo.negociacaoId).toBeNull()
+			expect(doNovo.negociacaoCancelada).toBeNull()
+			expect(doNovo.negociacaoDeOutroCorretor).toEqual({ unidade: 'Reserva do Vale · T2 · 704' })
+			// o Gerente a abre pela A06: para ele, ela conta
+			expect((await ler(ana.id)).negociacaoDeOutroCorretor).toBeNull()
+		})
 	})
 
 	it('cabeçalho com CPF e telefone mascarados, cliente desde e a etapa comercial', async () => {

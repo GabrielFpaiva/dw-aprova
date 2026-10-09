@@ -33,8 +33,8 @@ import { DocumentosConectada } from '../../corretor/conectadas/DocumentosConecta
 import { NegociacaoDoCorretorConectada } from '../../corretor/conectadas/NegociacaoConectada'
 import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
 import { EstadoDaTela } from '../../EstadoDaTela'
-import { LinkDeAcao } from '../../LinkDeAcao'
 import { type EtapaCliente, etapaDoCliente, rotuloNoCabecalho } from '../../etapas'
+import { LinkDeAcao } from '../../LinkDeAcao'
 import { AvisoEmConstrucao } from '../../perfil/EmConstrucao'
 import { type AbaCliente, Cliente, type ClienteProps } from '../Cliente'
 import { NAVBAR_DO_GERENTE } from '../navbar'
@@ -88,6 +88,8 @@ interface DetalheLido {
 	negociacaoId: string | null
 	/** Sem a viva, a cancelada mais recente (task 44); a API de antes não manda. */
 	negociacaoCancelada?: NegociacaoCanceladaLida | null
+	/** A que conta, com o corretor antigo e fora do alcance de quem lê; a API de antes não manda. */
+	negociacaoDeOutroCorretor?: { unidade: string } | null
 }
 
 /** Como a situação da unidade se lê do ponto de vista deste cliente. */
@@ -345,7 +347,7 @@ export function ClienteConectada({
 	const cancelada = leitura.dados.negociacaoCancelada
 	const semNegociacao = (
 		<p className="dwhub-estado">
-			{textoSemNegociacao(cancelada)}
+			{textoSemNegociacao(cancelada, leitura.dados.negociacaoDeOutroCorretor)}
 			{cancelada?.id ? (
 				<>
 					{' '}

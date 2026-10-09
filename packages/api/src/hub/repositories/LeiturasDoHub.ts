@@ -204,6 +204,11 @@ export interface DetalheDoClienteLido {
 	 */
 	negociacaoCancelada: { id: string | null; unidade: string; canceladaEm: Date } | null
 	/**
+	 * A que conta, quando ficou com o corretor antigo (a troca de carteira não leva a encerrada) e quem lê
+	 * não a abre: as abas dizem que ela ficou com ele, em vez de "ainda não tem" (review da task 44).
+	 */
+	negociacaoDeOutroCorretor: { unidade: string } | null
+	/**
 	 * O imóvel do cliente. Task 93 (reunião de 08/10): sem unidade, só o empreendimento, a preferência de andar e
 	 * o valor dele; os campos da unidade ficam nulos (eles só existem no que veio de antes).
 	 */

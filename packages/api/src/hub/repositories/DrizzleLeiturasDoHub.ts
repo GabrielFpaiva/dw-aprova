@@ -645,11 +645,31 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					).rows
 				: []
 
+		const abreAB08 = (corretorDaNegociacao: string) =>
+			corretorId === undefined || corretorDaNegociacao === base.corretor_id
+		// A que conta, mas do corretor antigo (a entregue fica com ele na troca de carteira): quem lê não a abre
+		const [deOutro] =
+			neg && !abreAB08(neg.corretor_id)
+				? (
+						await db.execute<{ unidade: string }>(sql`
+							select ${alvoDescrito('e', 'u', 'n')} as unidade
+							from negociacao n
+							left join unidade u on u.id = n.unidade_id
+							join empreendimento e on e.id = n.empreendimento_id
+							where n.id = ${neg.id}
+						`)
+					).rows
+				: []
 		// Sem a que conta, a cancelada mais recente: as abas não dizem "ainda não tem" a quem teve (task 44)
 		const [cancelada] = neg
 			? []
 			: (
-					await db.execute<{ id: string; corretor_id: string; unidade: string; cancelada_em: string | Date }>(sql`
+					await db.execute<{
+						id: string
+						corretor_id: string
+						unidade: string
+						cancelada_em: string | Date
+					}>(sql`
 						select n.id, n.corretor_id, ${alvoDescrito('e', 'u', 'n')} as unidade,
 							coalesce(n.encerrada_em, n.updated_at) as cancelada_em
 						from negociacao n
@@ -660,8 +680,6 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 						limit 1
 					`)
 				).rows
-		const abreAB08 = (corretorDaNegociacao: string) =>
-			corretorId === undefined || corretorDaNegociacao === base.corretor_id
 
 		return {
 			cliente: {
@@ -691,6 +709,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 						canceladaEm: new Date(cancelada.cancelada_em),
 					}
 				: null,
+			negociacaoDeOutroCorretor: deOutro ? { unidade: deOutro.unidade } : null,
 		}
 	}
 
