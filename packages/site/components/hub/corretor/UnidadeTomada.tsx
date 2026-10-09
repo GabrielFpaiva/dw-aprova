@@ -25,6 +25,8 @@ export interface UnidadeTomadaProps {
 	aoEscolher?: (interesseId: string) => void
 	aoVerEstoque?: () => void
 	aoAvisarCliente?: () => void
+	/** O Esc: fecha o diálogo e volta à escolha da B07, sem sair dela. */
+	aoFechar?: () => void
 }
 
 /**
@@ -37,9 +39,10 @@ export function UnidadeTomada(props: UnidadeTomadaProps) {
 	const ids = useIdsDoDialogo()
 	/**
 	 * Task 46, pergunta 2: é `alertdialog` sem "Cancelar", e um que não fecha com Esc prende quem usa
-	 * teclado. O Esc faz o mesmo que o secundário, "Ver estoque completo": volta à escolha.
+	 * teclado. O Esc volta à escolha da B07. Não é o "Ver estoque completo", que sai para a B10 e perde
+	 * o cliente (review da task 46).
 	 */
-	useFocoDoDialogo(cartao, { aoCancelar: props.aoVerEstoque })
+	useFocoDoDialogo(cartao, { aoCancelar: props.aoFechar })
 	return (
 		<FundoDoDialogo topo="152">
 			<CartaoDoDialogo

@@ -610,6 +610,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   feito à mão (com `FundoDoDialogo` + `CartaoDoDialogo`, sem o `Dialogo`): ele usa o `useFocoDoDialogo`
   (Esc = o secundário, `bloqueado` com a ação em andamento) e o `useIdsDoDialogo`, nunca um id fixo no
   título. *Task 46: seis diálogos estavam sem nada disso.*
+  Duas armadilhas da mesma task. Um grupo de radio é uma parada só do Tab, no marcado: a trava que
+  conhece só o primeiro nó da lista deixa o Shift+Tab sair pelo radio marcado (`paradasDoTab`). E o
+  Esc fecha o diálogo; ligado a um secundário que navega ("Ver estoque completo" da B12), ele tira a
+  pessoa da tela. Quando o secundário não é "fechar", o Esc ganha um `aoFechar` próprio. *Review da
+  task 46.*
 - **Linha clicável.** Não duplique alvo de foco: o `<a>` do nome já dá Tab, Enter e "abrir em nova
   aba". Clique num `<a>`/`<button>` dentro da linha não pode navegar pela linha. *#106.*
 

@@ -48,6 +48,37 @@ export interface DialogoProps {
 const FOCAVEIS =
 	'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]'
 
+interface Parada {
+	tagName: string
+	type?: string
+	name?: string
+	checked?: boolean
+}
+
+const radioDoGrupo = (el: Parada): el is Parada & { name: string } =>
+	el.tagName === 'INPUT' && el.type === 'radio' && !!el.name
+
+/**
+ * Os focáveis na ordem em que o Tab para. Um grupo de radio é uma parada só, no marcado (ou no primeiro,
+ * sem marcado): com a finalidade "Outro" da C07, o Shift+Tab saía do diálogo pelo radio marcado, que não
+ * era o primeiro da lista (review da task 46).
+ */
+export function paradasDoTab<T extends Parada>(lista: readonly T[]): T[] {
+	const paradaDoGrupo = new Map<string, T>()
+	for (const el of lista) {
+		if (!radioDoGrupo(el)) continue
+		const atual = paradaDoGrupo.get(el.name)
+		if (!atual || (el.checked && !atual.checked)) paradaDoGrupo.set(el.name, el)
+	}
+	return lista.filter(el => !radioDoGrupo(el) || paradaDoGrupo.get(el.name) === el)
+}
+
+/** O foco está nesta parada: no próprio elemento ou, num grupo de radio, em qualquer radio dele. */
+export function naParada(ativo: Parada | null, parada: Parada): boolean {
+	if (ativo === parada) return true
+	return !!ativo && radioDoGrupo(ativo) && radioDoGrupo(parada) && ativo.name === parada.name
+}
+
 export interface FocoDoDialogo {
 	/** O que o Esc faz: o botão secundário do diálogo ("Cancelar", "Voltar"…). */
 	aoCancelar?: () => void
@@ -92,15 +123,16 @@ export function useFocoDoDialogo(
 				return
 			}
 			if (evento.key !== 'Tab' || !dialogo.current) return
-			const lista = [...dialogo.current.querySelectorAll<HTMLElement>(focaveis)]
+			const lista = paradasDoTab([...dialogo.current.querySelectorAll<HTMLElement>(focaveis)])
 			const primeiro = lista[0]
 			const ultimo = lista.at(-1)
 			if (!primeiro || !ultimo) return
-			const dentro = dialogo.current.contains(document.activeElement)
-			if (evento.shiftKey && (document.activeElement === primeiro || !dentro)) {
+			const ativo = document.activeElement instanceof HTMLElement ? document.activeElement : null
+			const dentro = dialogo.current.contains(ativo)
+			if (evento.shiftKey && (naParada(ativo, primeiro) || !dentro)) {
 				evento.preventDefault()
 				ultimo.focus()
-			} else if (!evento.shiftKey && (document.activeElement === ultimo || !dentro)) {
+			} else if (!evento.shiftKey && (naParada(ativo, ultimo) || !dentro)) {
 				evento.preventDefault()
 				primeiro.focus()
 			}

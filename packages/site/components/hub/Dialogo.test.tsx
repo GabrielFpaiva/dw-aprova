@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { Check, Info } from 'lucide-react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { Dialogo } from './Dialogo'
+import { Dialogo, naParada, paradasDoTab } from './Dialogo'
 
 function dialogo(titulo: string) {
 	return (
@@ -42,5 +42,36 @@ describe('hub · Dialogo', () => {
 		const ids = [...html.matchAll(/aria-labelledby="([^"]+)"/g)].map(m => m[1])
 		expect(ids).toHaveLength(2)
 		expect(new Set(ids).size).toBe(2)
+	})
+})
+
+/**
+ * Review da task 46: um grupo de radio é uma parada só do Tab, no marcado. Com o segundo marcado (a
+ * finalidade "Outro" da C07), o Shift+Tab a partir dele saía do diálogo: a trava só conhecia o primeiro.
+ */
+describe('hub · as paradas do Tab num diálogo', () => {
+	const radio = (name: string, checked = false) => ({ tagName: 'INPUT', type: 'radio', name, checked })
+	const botao = () => ({ tagName: 'BUTTON' })
+
+	it('o grupo de radio para só no marcado', () => {
+		const [a, b, c] = [radio('finalidade'), radio('finalidade', true), radio('finalidade')]
+		const fechar = botao()
+		expect(paradasDoTab([a, b, c, fechar])).toEqual([b, fechar])
+	})
+
+	it('sem marcado, para no primeiro do grupo; grupos diferentes são paradas diferentes', () => {
+		const [a, b] = [radio('finalidade'), radio('finalidade')]
+		const outro = radio('motivo', true)
+		expect(paradasDoTab([a, b, outro])).toEqual([a, outro])
+	})
+
+	it('o foco em qualquer radio do grupo está na parada do grupo', () => {
+		const [a, b] = [radio('finalidade'), radio('finalidade', true)]
+		expect(naParada(a, b)).toBe(true)
+		expect(naParada(radio('motivo'), b)).toBe(false)
+		expect(naParada(null, b)).toBe(false)
+		const fechar = botao()
+		expect(naParada(fechar, fechar)).toBe(true)
+		expect(naParada(botao(), fechar)).toBe(false)
 	})
 })
