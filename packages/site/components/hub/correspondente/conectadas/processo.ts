@@ -82,6 +82,15 @@ export interface ProcessoLido {
 }
 
 /** A chave da leitura: quem escreve no processo e volta para a C02 relê por ela antes de ir. */
+/**
+ * As ações que a C02 mostra. O "Baixar formulário assinado" que já respondeu `ASSINADO_INEXISTENTE` sai:
+ * a API o oferece pela chave gravada, e a releitura não sabe que o arquivo sumiu do storage (review da
+ * #219). O resto é o que a API mandou.
+ */
+export function acoesNaTela(acoes: AcaoDoProcesso[], assinadoIndisponivel: boolean): AcaoDoProcesso[] {
+	return assinadoIndisponivel ? acoes.filter(acao => acao !== 'BAIXAR_ASSINADO') : acoes
+}
+
 export function caminhoDoProcesso(id: string): string {
 	return `/hub/correspondente/processos/${id}`
 }

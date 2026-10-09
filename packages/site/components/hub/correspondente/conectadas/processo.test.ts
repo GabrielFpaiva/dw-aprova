@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { complementosDasEtapas, dadosDoProcesso, type ProcessoLido } from './processo'
+import { acoesNaTela, complementosDasEtapas, dadosDoProcesso, type ProcessoLido } from './processo'
 
 describe('hub · C02 cabeçalho do processo', () => {
 	/** Achado do percurso de 29/09: "corretora … por ela" fixava o gênero de quem atende o cliente. */
@@ -48,5 +48,19 @@ describe('hub · C02 complemento das etapas', () => {
 		const analise = { desdeEm: new Date('2026-09-18T09:00:00-03:00'), ultimoRetornoEm: null }
 		expect(complementosDasEtapas(lido('CONFORME', analise), AGORA).EM_ANALISE).toBe('desde 18/09')
 		expect(complementosDasEtapas(lido('INCONFORME', analise), AGORA).EM_ANALISE).toBe('desde 18/09')
+	})
+})
+
+/**
+ * Review da #219 (Codex): o "Baixar formulário assinado" que respondeu `ASSINADO_INEXISTENTE` sai da tela.
+ * A releitura não o tira, porque a API oferece a ação pela chave gravada, não pelo arquivo no storage.
+ */
+describe('hub · C02 ações na tela', () => {
+	it('sem o PDF assinado no storage, o baixar sai; o resto fica', () => {
+		expect(acoesNaTela(['REGISTRAR_ENVIO', 'BAIXAR_ASSINADO'], true)).toEqual(['REGISTRAR_ENVIO'])
+		expect(acoesNaTela(['REGISTRAR_ENVIO', 'BAIXAR_ASSINADO'], false)).toEqual([
+			'REGISTRAR_ENVIO',
+			'BAIXAR_ASSINADO',
+		])
 	})
 })

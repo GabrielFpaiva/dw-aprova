@@ -15,6 +15,7 @@ import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import { PDF_MINIMO, subirPdf, valores } from '@test/support/financiamento'
 import { ZodError } from 'zod'
+import { chaveDoFormulario } from '../entities'
 import { EtapaProcesso } from '../enums'
 import {
 	MockProcessoCaixaRepository,
@@ -321,6 +322,42 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 			it('antes do formulário liberado, nem a URL sai', async () => {
 				const processoId = await aguardandoAssinatura()
 				expect((await erroDe(assinadoComPdf(processoId))).message).toContain('FORMULARIO_NAO_LIBERADO')
+			})
+
+			/** Review da #219 (Codex): o correspondente só registra; o arquivo é do corretor. */
+			it('o correspondente não anexa: com chave, é recusado e o marco não fecha', async () => {
+				const processoId = await aguardandoAssinatura()
+				await liberar(processoId)
+				const chave = chaveDoFormulario(processoId, id())
+				storage.enviados.set(chave, { bytes: PDF_ASSINADO, contentType: 'application/pdf' })
+				const erro = await erroDe(
+					new RegistrarAssinadoRecebido(ps, ns, storage).execute({ id: processoId, chave }, correspondente),
+				)
+				expect(erro.message).toContain('NAO_AUTORIZADO')
+				expect((await ps.findById(processoId))?.marcos.assinadoRecebido).toBeNull()
+				expect(await eventosDe('registrar_assinado_recebido')).toHaveLength(0)
+			})
+
+			/**
+			 * Review da #219 (Codex): o tamanho declarado no passo 1 é só do navegador. O que subiu de verdade
+			 * passa pelo limite da G05 no registro, e não só pelo teto global de 50 MB.
+			 */
+			it('o PDF que subiu acima do limite da G05 não fecha o marco, mesmo declarado pequeno', async () => {
+				const processoId = await aguardandoAssinatura()
+				await liberar(processoId)
+				const { chave } = await new IniciarAssinado(ps, ns, storage).execute(
+					{ id: processoId, contentType: 'application/pdf', tamanhoBytes: 1024 },
+					corretor,
+				)
+				storage.enviados.set(chave, {
+					bytes: new Uint8Array(11 * 1024 * 1024),
+					contentType: 'application/pdf',
+				})
+				const erro = await erroDe(
+					new RegistrarAssinadoRecebido(ps, ns, storage).execute({ id: processoId, chave }, corretor),
+				)
+				expect(erro.message).toContain('ARQUIVO_ACIMA_DO_LIMITE')
+				expect((await ps.findById(processoId))?.marcos.assinadoRecebido).toBeNull()
 			})
 
 			it('o outro corretor não alcança; sem PDF assinado, o download não confirma nada', async () => {

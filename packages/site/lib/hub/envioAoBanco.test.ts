@@ -186,3 +186,15 @@ describe('encerraOEnvio', () => {
 		expect(encerraOEnvio(new TypeError('Failed to fetch'))).toBe(false)
 	})
 })
+
+/**
+ * Review da #219 (Codex): o PDF assinado que sumiu do storage não volta com a releitura (a leitura só vê a
+ * chave gravada). O texto não promete tela atualizada, e diz o que fazer.
+ */
+describe('mensagemDoErroDoProcesso · o PDF assinado que sumiu', () => {
+	it('não diz que a tela foi atualizada, e manda pedir o arquivo ao corretor', () => {
+		const texto = mensagemDoErroDoProcesso(new ErroDaApi(404, 'ASSINADO_INEXISTENTE'), 'genérica')
+		expect(texto).not.toContain('atualizada')
+		expect(texto).toContain('corretor')
+	})
+})

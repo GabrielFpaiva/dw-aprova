@@ -34,6 +34,7 @@ import { DialogoDeEnvio } from '../DialogoDeEnvio'
 import { type AbaDoProcesso, type AcaoDireta, Processo } from '../Processo'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
 import {
+	acoesNaTela,
 	complementosDasEtapas,
 	dadosDoProcesso,
 	type ProcessoLido,
@@ -113,6 +114,8 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	)
 	/** O "Refazer simulação" (task 87): o motivo digitado, com o diálogo aberto; `null` fechado. */
 	const [refazer, setRefazer] = useState<string | null>(null)
+	/** O PDF assinado respondeu `ASSINADO_INEXISTENTE`: a releitura não tira o botão, isto tira. */
+	const [assinadoIndisponivel, setAssinadoIndisponivel] = useState(false)
 	const base = `/dwhub/financiamentos/${id}`
 	const navbar = {
 		ativa: 'financiamentos' as const,
@@ -196,7 +199,9 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 				link.click()
 				setTimeout(() => URL.revokeObjectURL(url), 60_000)
 			} catch (e) {
-				// o arquivo sumiu ou o processo mudou: a releitura tira o botão
+				// o arquivo sumiu: a leitura ainda vê a chave, então o botão sai daqui (review da #219)
+				if (e instanceof ErroDaApi && e.codigo === 'ASSINADO_INEXISTENTE') setAssinadoIndisponivel(true)
+				// o processo mudou: a releitura acerta a tela
 				if (e instanceof ErroDaApi && (e.status === 404 || e.status === 409)) void leitura.recarregar()
 				throw e
 			}
@@ -320,7 +325,7 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 					},
 					dados: dadosDoProcesso(l.processo),
 				}}
-				acoes={l.acoes}
+				acoes={acoesNaTela(l.acoes, assinadoIndisponivel)}
 				financeiro={l.financeiro ?? null}
 				contagem={l.contagem}
 				abaAtiva={aba}

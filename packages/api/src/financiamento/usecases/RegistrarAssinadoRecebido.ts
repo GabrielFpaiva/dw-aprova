@@ -1,6 +1,7 @@
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { NegociacaoRepository } from '@negociacao/repositories'
-import { Papel } from '@shared/auth'
+import { limiteDeArquivoVigenteMb } from '@regra/repositories'
+import { type AuthErrors, Papel } from '@shared/auth'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { DocumentoStorage } from '@shared/storage'
 import { BaseError } from '@shared/types/BaseError'
@@ -46,11 +47,16 @@ export class RegistrarAssinadoRecebido extends Handler<typeof Input, typeof Outp
 		const chave = input.chave ?? null
 		if (ctx.usuario?.papel === Papel.CORRETOR && !chave)
 			throw new BaseError<ApplicationErrors>('ASSINADO_SEM_ARQUIVO', { id: input.id })
+		// O arquivo é do corretor: o correspondente só registra (review da #219). Com chave, o aviso diria que
+		// o corretor anexou o PDF.
+		if (chave && ctx.usuario?.papel !== Papel.CORRETOR)
+			throw new BaseError<AuthErrors>('NAO_AUTORIZADO', { papel: ctx.usuario?.papel, usecase: this.name })
 		if (chave) {
 			// O alcance antes do storage: fora dele, o erro é o mesmo de processo inexistente.
 			const alcancado = await carregarProcesso(this.processos, this.negociacoes, input.id, ctx, true)
-			// Chamada de rede, fora da transação — a mesma nota do `LiberarFormulario`.
-			await conferirFormulario(this.storage, alcancado.id.value, chave)
+			// Chamada de rede, fora da transação — a mesma nota do `LiberarFormulario`. O tamanho real passa
+			// pelo limite da G05: o declarado no `IniciarAssinado` é só o do navegador.
+			await conferirFormulario(this.storage, alcancado.id.value, chave, await limiteDeArquivoVigenteMb())
 		}
 		return this.withTransaction(ctx, async tx => {
 			const { processo: p, clienteId } = await carregarProcessoDoCliente(
