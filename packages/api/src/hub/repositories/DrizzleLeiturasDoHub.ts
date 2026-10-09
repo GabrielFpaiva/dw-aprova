@@ -846,7 +846,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		const visivel = soPublicados ? sql`e.publicado` : sql`true`
 		const empreendimentos = (
 			await db.execute<EstoqueLido['empreendimentos'][number]>(sql`
-				select e.id, e.nome, e.publicado, e.galeria,
+				select e.id, e.nome, e.publicado, e.galeria, e.valor::text as valor,
 					count(u.id)::int as unidades,
 					count(u.id) filter (where u.estado = 'DISPONIVEL')::int as disponiveis,
 					count(u.id) filter (where u.estado = 'EM_NEGOCIACAO')::int as "emNegociacao",

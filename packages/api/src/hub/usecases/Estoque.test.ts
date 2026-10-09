@@ -122,6 +122,19 @@ describe('hub · A09/A10 estoque', () => {
 		expect((await unidades({ empreendimentoId: serra.id })).unidades).toHaveLength(1)
 	})
 
+	/** Task 93: sem unidade, o valor do prédio é o que o Gerente edita e o corretor vê na B10. */
+	it('A09/B10: cada empreendimento traz o valor dele; sem valor informado, null', async () => {
+		await criarEmpreendimento({ nome: 'Reserva do Vale', publicado: true, valor: '281000.00' })
+		await criarEmpreendimento({ nome: 'Alto da Serra', publicado: true })
+
+		const { empreendimentos } = await estoque(corretor)
+
+		expect(empreendimentos.map(e => [e.nome, e.valor])).toEqual([
+			['Alto da Serra', null],
+			['Reserva do Vale', '281000.00'],
+		])
+	})
+
 	it('A09: contagem por estado em cada empreendimento, e a situação de publicação', async () => {
 		await semear()
 
