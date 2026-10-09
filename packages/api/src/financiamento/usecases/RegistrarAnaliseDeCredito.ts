@@ -4,6 +4,7 @@ import { FollowUpRepository } from '@followup/repositories'
 import { agendarFollowUp } from '@followup/usecases/agendarFollowUp'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { NegociacaoRepository } from '@negociacao/repositories'
+import { limiteDeArquivoVigenteMb } from '@regra/repositories'
 import { Papel } from '@shared/auth'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { DocumentoStorage } from '@shared/storage'
@@ -79,7 +80,12 @@ export class RegistrarAnaliseDeCredito extends Handler<typeof Input, typeof Outp
 			// O alcance antes do storage: fora dele, o erro é o mesmo de processo inexistente.
 			const alcancado = await carregarProcesso(this.processos, this.negociacoes, input.id, ctx, true)
 			// Chamada de rede, fora da transação — a mesma nota do `LiberarFormulario`.
-			print = await conferirPrintDaAnalise(this.storage, alcancado.id.value, input.print.chave)
+			print = await conferirPrintDaAnalise(
+				this.storage,
+				alcancado.id.value,
+				input.print.chave,
+				await limiteDeArquivoVigenteMb(),
+			)
 		}
 		return this.withTransaction(ctx, async tx => {
 			const { processo: p, clienteId } = await carregarProcessoDoCliente(

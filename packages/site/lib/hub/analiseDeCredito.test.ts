@@ -153,6 +153,16 @@ describe('análise de crédito · print e descrição (task 96)', () => {
 		)
 	})
 
+	/**
+	 * Review da #220 (Codex): o arquivo vazio passava aqui e a API o recusava na entrada do passo 1
+	 * (`tamanhoBytes` positivo), com o texto genérico. Agora a tela recusa antes, com o texto do print.
+	 */
+	it('o print vazio é recusado antes de pedir a URL', () => {
+		const vazio = new File([], 'print.png', { type: 'image/png' })
+		expect(problemaDoPrint(vazio, 10)).toBe('PRINT_INVALIDO')
+		expect(mensagemDoErroDaAnalise(new ErroDaApi(422, 'PRINT_INVALIDO'))).toContain('vazio')
+	})
+
 	it('os erros do print têm texto próprio', () => {
 		for (const codigo of ['PRINT_INVALIDO', 'PRINT_NAO_ENVIADO', 'ARQUIVO_ACIMA_DO_LIMITE'])
 			expect(mensagemDoErroDaAnalise(new ErroDaApi(422, codigo))).not.toBe(

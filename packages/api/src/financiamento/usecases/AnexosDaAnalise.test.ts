@@ -176,6 +176,19 @@ describe('financiamento · print e descrição da análise de crédito (task 96)
 			).toBe('PRINT_INVALIDO')
 		})
 
+		/**
+		 * Review da #220 (Codex): o tamanho declarado no passo 1 é só do navegador. O que subiu de verdade
+		 * passa pelo limite da G05 no registro, e não só pelo teto global de 50 MB — como o assinado da #219.
+		 */
+		it('o print que subiu acima do limite da G05 não registra, mesmo declarado pequeno', async () => {
+			const processoId = await abrir()
+			const chave = await subir(processoId, 'image/png', new Uint8Array(11 * 1024 * 1024))
+			expect(
+				(await erroDe(registrar(processoId, { resultado: R.APROVADO_30, print: { chave } })))?.code,
+			).toBe('ARQUIVO_ACIMA_DO_LIMITE')
+			expect((await ps.findById(processoId))?.credito).toBeNull()
+		})
+
 		it('descrição acima do limite é recusada', async () => {
 			const processoId = await abrir()
 			expect(

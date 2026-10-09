@@ -1,5 +1,5 @@
 import type { DocumentoStorage, StorageErrors } from '@shared/storage'
-import { TETO_DE_ARQUIVO_BYTES } from '@shared/storage/LimitesDocumento'
+import { BYTES_POR_MB, TETO_DE_ARQUIVO_BYTES } from '@shared/storage/LimitesDocumento'
 import { BaseError } from '@shared/types/BaseError'
 import { ehChaveDoPrintDoProcesso, type PrintDaAnalise, TIPOS_DO_PRINT } from '../entities'
 import type { ApplicationErrors } from '../errors'
@@ -10,12 +10,16 @@ import type { ApplicationErrors } from '../errors'
  * ou PDF, não vazio, dentro do teto e com a extensão da chave. Só metadados: o arquivo não é lido, e a
  * declaração do navegador não basta para dizer que subiu. O tipo gravado é o do storage.
  *
+ * O tamanho **real** do que subiu passa pelo limite da G05 (`limiteMb`): o declarado no passo 1 é só a
+ * palavra do navegador (review da #220, como o assinado da #219).
+ *
  * Chamada de rede, fora de transação.
  */
 export async function conferirPrintDaAnalise(
 	storage: DocumentoStorage,
 	processoId: string,
 	chave: string,
+	limiteMb: number,
 ): Promise<PrintDaAnalise> {
 	if (!ehChaveDoPrintDoProcesso(chave, processoId))
 		throw new BaseError<ApplicationErrors>('PRINT_INVALIDO', { processoId, motivo: 'chave' })
@@ -35,5 +39,11 @@ export async function conferirPrintDaAnalise(
 		metadados.tamanhoBytes > TETO_DE_ARQUIVO_BYTES
 	)
 		throw new BaseError<ApplicationErrors>('PRINT_INVALIDO', { processoId, motivo: 'arquivo' })
+	if (metadados.tamanhoBytes > limiteMb * BYTES_POR_MB)
+		throw new BaseError<ApplicationErrors>(
+			'ARQUIVO_ACIMA_DO_LIMITE',
+			{ limiteMb, tamanhoBytes: metadados.tamanhoBytes },
+			{ limiteMb: String(limiteMb) },
+		)
 	return { chave, contentType: metadados.contentType }
 }

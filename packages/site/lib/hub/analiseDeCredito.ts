@@ -94,13 +94,14 @@ export function conferirAnaliseDeCredito(
 
 /**
  * O que o print escolhido tem de errado antes de subir, com o código que a API daria: não é imagem nem
- * PDF, ou passa do limite da G05. O texto vem do mesmo mapa dos erros da API.
+ * PDF, está vazio, ou passa do limite da G05. O texto vem do mesmo mapa dos erros da API.
  */
 export function problemaDoPrint(
 	arquivo: File,
 	limiteMb: number,
 ): 'PRINT_INVALIDO' | 'ARQUIVO_ACIMA_DO_LIMITE' | null {
-	if (!(TIPOS_DO_PRINT as readonly string[]).includes(arquivo.type)) return 'PRINT_INVALIDO'
+	if (!(TIPOS_DO_PRINT as readonly string[]).includes(arquivo.type) || arquivo.size <= 0)
+		return 'PRINT_INVALIDO'
 	if (arquivo.size > limiteMb * BYTES_POR_MB) return 'ARQUIVO_ACIMA_DO_LIMITE'
 	return null
 }
@@ -220,7 +221,7 @@ const MENSAGEM: Record<string, string> = {
 	PROCESSO_NAO_ENCONTRADO: 'Este processo não está mais com você.',
 	ANALISE_DE_CREDITO_INVALIDA: 'Confira o resultado: o condicionado pede a condição, e os outros não levam.',
 	// O print da análise (task 96).
-	PRINT_INVALIDO: 'O print precisa ser uma imagem (PNG ou JPG) ou um PDF.',
+	PRINT_INVALIDO: 'O print precisa ser uma imagem (PNG ou JPG) ou um PDF, e não pode estar vazio.',
 	PRINT_NAO_ENVIADO: 'O print não chegou a ser enviado. Escolha o arquivo de novo.',
 	PRINT_INEXISTENTE: 'O print desta análise não está mais disponível.',
 	ARQUIVO_ACIMA_DO_LIMITE: 'O print passa do tamanho máximo de arquivo. Escolha um menor.',
