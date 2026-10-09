@@ -56,3 +56,16 @@ export function numerosDaA09(empreendimentos: readonly { publicado: boolean; val
 		semValor: { valor: semValor, detalhe: semValor > 0 ? 'sem ele, a venda não assina' : 'todos com valor' },
 	}
 }
+
+/**
+ * A tabela da A09 no recorte do `?situacao=`. O recorte é da tela, e não da API: a API recortava a lista, e os
+ * números do Gerente (`numerosDaA09`), contados sobre ela, diziam 0 pré-lançamentos com o filtro "Publicados".
+ * O estoque é curto (um empreendimento por prédio), então a tela lê tudo e recorta aqui.
+ */
+export function recorteDaA09<T extends { publicado: boolean }>(
+	empreendimentos: readonly T[],
+	situacao: 'PUBLICADO' | 'PRE_LANCAMENTO' | null,
+): T[] {
+	if (!situacao) return [...empreendimentos]
+	return empreendimentos.filter(e => e.publicado === (situacao === 'PUBLICADO'))
+}

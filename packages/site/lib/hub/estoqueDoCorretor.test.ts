@@ -4,6 +4,7 @@ import {
 	empreendimentosNaB10,
 	mensagemDoInteressePeloEstoque,
 	numerosDaA09,
+	recorteDaA09,
 	subtituloDaB10,
 } from './estoqueDoCorretor'
 
@@ -69,5 +70,22 @@ describe('hub · A09 sem unidade', () => {
 			valor: 0,
 			detalhe: 'todos com valor',
 		})
+	})
+
+	/**
+	 * A API recorta a lista pelo `?situacao=`, e os números saíam da lista recortada: com "Publicados", o
+	 * Pré-lançamento dava 0. A tela lê a lista inteira, conta sobre ela e recorta só a tabela.
+	 */
+	it('o filtro de situação recorta a tabela, e os números continuam sobre o estoque inteiro', () => {
+		const todos = [
+			{ id: 'p1', publicado: true, valor: '281000.00' },
+			{ id: 'p2', publicado: false, valor: null },
+			{ id: 'p3', publicado: false, valor: '199000.00' },
+		]
+
+		expect(recorteDaA09(todos, 'PUBLICADO').map(e => e.id)).toEqual(['p1'])
+		expect(recorteDaA09(todos, 'PRE_LANCAMENTO').map(e => e.id)).toEqual(['p2', 'p3'])
+		expect(recorteDaA09(todos, null).map(e => e.id)).toEqual(['p1', 'p2', 'p3'])
+		expect(numerosDaA09(todos).preLancamento.valor).toBe(2)
 	})
 })

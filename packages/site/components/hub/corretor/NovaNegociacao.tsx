@@ -18,11 +18,17 @@ export interface OpcaoDeUnidade {
 	disponivel: boolean
 	/** "Em negociação com outro cliente", quando não dá para escolher. */
 	motivo: string | null
+	/**
+	 * O interesse de antes da task 93, que ainda aponta uma unidade: iniciar por ele tira a unidade do estoque
+	 * e encerra os interesses de outros clientes nela. O novo só tem a preferência de andar.
+	 */
+	comUnidade?: boolean
 }
 
 /**
  * O que a confirmação dispara, na ordem em que o pen explica. Task 93 (reunião de 08/10): sem unidade, nada
- * sai do estoque e os interesses de outros clientes no mesmo prédio continuam; o pen ainda fala em bloqueio. O pen ainda promete correspondente
+ * sai do estoque e os interesses de outros clientes no mesmo prédio continuam; só o interesse de antes, com
+ * unidade, ainda a tira do estoque (o aviso de cima diz qual dos dois). O pen ainda promete correspondente
  * atribuído e notificação ao cliente aqui; desde a fase 1D a negociação nasce sem correspondente (é a
  * sinalização "documentação anexada" que atribui), e o app só mostra a etapa (anexo B, item 49).
  */
@@ -92,8 +98,9 @@ export function NovaNegociacao(props: NovaNegociacaoProps) {
 			<p className="dwhub-regra" data-tom="warn">
 				<TriangleAlert size={19} />
 				<span>
-					Ao confirmar, os outros interesses deste cliente são encerrados como Não selecionados. Nada sai do
-					estoque: o andar é a preferência do cliente, e o valor é o do empreendimento.
+					{marcado?.comUnidade
+						? 'Ao confirmar, a unidade sai do estoque, e os outros interesses nela e os outros interesses deste cliente são encerrados como Não selecionados. Desfazer depois depende do Gerente.'
+						: 'Ao confirmar, os outros interesses deste cliente são encerrados como Não selecionados. Nada sai do estoque: o andar é a preferência do cliente, e o valor é o do empreendimento.'}
 				</span>
 			</p>
 			<Colunas

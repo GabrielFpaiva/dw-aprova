@@ -131,6 +131,7 @@ export function NovaNegociacaoConectada({
 					detalhe: descrever(o),
 					disponivel: o.disponivel,
 					motivo: o.motivo,
+					comUnidade: o.unidadeId !== null,
 				}))}
 				aoEscolher={id => {
 					setEscolhido(id)

@@ -5,8 +5,8 @@ import { useRef } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { type CapaNaTela, capasQueFicam } from '@/lib/hub/capaEstavel'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { numerosDaA09 } from '@/lib/hub/estoqueDoCorretor'
-import { caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
+import { numerosDaA09, recorteDaA09 } from '@/lib/hub/estoqueDoCorretor'
+import { lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { dinheiro } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import { useAcao } from '@/lib/hub/useAcao'
@@ -34,12 +34,13 @@ const SITUACOES: readonly SituacaoEmpreendimento[] = ['PUBLICADO', 'PRE_LANCAMEN
 
 /** A09 ligada à API. */
 export function ImoveisConectada({ iniciais }: { iniciais: string }) {
-	/** A situação mora na URL (`?situacao=`, task 20) e vai à API, que recorta a tabela. */
+	/**
+	 * A situação mora na URL (`?situacao=`, task 20) e recorta só a tabela, na tela (`recorteDaA09`): os
+	 * números contam o estoque inteiro, e com o recorte na API eles contavam só o recortado.
+	 */
 	const { consulta, trocar } = useFiltrosNaUrl()
 	const situacao = lerFiltro(consulta, 'situacao', SITUACOES)
-	const leitura = useLeitura<EstoqueLido>(caminhoComFiltros('/hub/admin/imoveis', { situacao }), {
-		manterAoTrocar: true,
-	})
+	const leitura = useLeitura<EstoqueLido>('/hub/admin/imoveis')
 	const andamento = useAcao()
 	const capasNaTela = useRef<ReadonlyMap<string, CapaNaTela>>(new Map())
 	const navbar = {
@@ -86,7 +87,7 @@ export function ImoveisConectada({ iniciais }: { iniciais: string }) {
 				aoFiltrarSituacao={nova => trocar({ situacao: nova })}
 				publicando={andamento.ocupada}
 				{...numerosDaA09(empreendimentos)}
-				empreendimentos={empreendimentos.map(e => ({
+				empreendimentos={recorteDaA09(empreendimentos, situacao).map(e => ({
 					id: e.id,
 					nome: e.nome,
 					href: `/dwhub/imoveis/${e.id}/editar`,
