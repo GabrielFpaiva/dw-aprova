@@ -14,6 +14,10 @@ export type DomainErrors =
 	| 'DADOS_DO_CORRETOR_INVALIDOS'
 	| 'DISPONIBILIDADE_NAO_SE_APLICA'
 	| 'PAPEL_SEM_USO'
+	/** Todo papel informa o WhatsApp no aceite do convite (task 92, reunião de 08/10). */
+	| 'WHATSAPP_OBRIGATORIO'
+	/** O número sem DDD, ou com dígitos de menos ou de mais (o `TelefoneSchema`). */
+	| 'WHATSAPP_INVALIDO'
 
 /**
  * O que só se descobre consultando o banco ou outro serviço.

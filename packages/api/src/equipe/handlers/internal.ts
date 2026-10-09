@@ -2,6 +2,7 @@ import {
 	AceitarConvite,
 	ConvidarUsuario,
 	DefinirDisponibilidade,
+	DefinirMeuWhatsapp,
 	DesativarUsuario,
 	EditarPermissoes,
 	ListarEquipe,
@@ -54,11 +55,15 @@ export const rotasInternas: RouteRegistrar = rota => {
 			EMAIL_JA_CADASTRADO: 409,
 			// o corretor aceita sem CRECI, WhatsApp e CPF (informados no aceite desde 06/10)
 			DADOS_DO_CORRETOR_OBRIGATORIOS: 422,
+			// todo papel informa o WhatsApp no aceite (task 92)
+			WHATSAPP_OBRIGATORIO: 422,
 			FALHA_NA_CONTA_DE_ACESSO: 502,
 		},
 	})
 	rota.get('/equipe', ListarEquipe)
 	rota.get('/equipe/me', MeuPerfil, { erros: { USUARIO_NAO_ENCONTRADO: 404 } })
+	// o próprio WhatsApp, do perfil (task 92): todo papel interno, só o de quem chama
+	rota.patch('/equipe/me/whatsapp', DefinirMeuWhatsapp, { erros: { USUARIO_NAO_ENCONTRADO: 404 } })
 	rota.patch('/equipe/:id/ativo', DesativarUsuario, {
 		erros: {
 			...NAO_ENCONTRADO,

@@ -11,6 +11,7 @@ import { CORRETOR_ID, DADOS_DE_CORRETOR, dadosDeCorretor, TABELAS, TestBed } fro
 
 const EMAIL = 'novato@dwimoveisjp.com.br'
 const SENHA = 'uma-senha-bem-comprida-1234'
+const WHATSAPP = '83988887777'
 
 /**
  * Modo `mock`: o `ContasDeAcesso` real criaria conta de verdade no Auth local, e `auth.users`
@@ -54,7 +55,7 @@ describe('AceitarConvite', () => {
 	it('cria a pessoa com o papel do convite', async () => {
 		const token = await convidar(Papel.CORRESPONDENTE)
 
-		const { usuarioId, papel } = await aceitar.execute({ token, senha: SENHA })
+		const { usuarioId, papel } = await aceitar.execute({ token, senha: SENHA, whatsapp: WHATSAPP })
 
 		expect(papel).toBe(Papel.CORRESPONDENTE)
 		expect((await usuarios.findById(usuarioId))?.email).toBe(EMAIL)
@@ -137,12 +138,45 @@ describe('AceitarConvite', () => {
 			expect((await usuarios.findById(usuarioId))?.dadosDoCorretor?.value).toEqual(corrigidos)
 		})
 
-		it('outros perfis não pedem nem guardam os dados', async () => {
+		it('outros perfis não pedem nem guardam CRECI e CPF, só o WhatsApp', async () => {
 			const token = await convidar(Papel.CORRESPONDENTE)
 
 			const { usuarioId } = await aceitar.execute({ token, senha: SENHA, ...DADOS_DE_CORRETOR })
 
-			expect((await usuarios.findById(usuarioId))?.dadosDoCorretor).toBeNull()
+			const criado = await usuarios.findById(usuarioId)
+			expect(criado?.dadosDoCorretor).toBeNull()
+			expect(criado?.whatsapp).toBe(DADOS_DE_CORRETOR.whatsapp)
+		})
+	})
+
+	/** Task 92 (reunião de 08/10): todo papel tem WhatsApp, e é no aceite que a pessoa o informa. */
+	describe('WhatsApp de todo papel', () => {
+		for (const papel of [Papel.CORRESPONDENTE, Papel.GERENTE, Papel.FINANCEIRO]) {
+			it(`${papel} nasce com o WhatsApp que informou`, async () => {
+				const token = await convidar(papel)
+
+				const { usuarioId } = await aceitar.execute({ token, senha: SENHA, whatsapp: '(83) 9 8888-7777' })
+
+				expect((await usuarios.findById(usuarioId))?.whatsapp).toBe(WHATSAPP)
+			})
+		}
+
+		it('sem o WhatsApp, recusa com WHATSAPP_OBRIGATORIO antes de criar a conta', async () => {
+			const token = await convidar(Papel.GERENTE)
+
+			const { error } = await tryCatchAsync(() => aceitar.execute({ token, senha: SENHA }))
+
+			expect((error as BaseError).code).toBe('WHATSAPP_OBRIGATORIO')
+			expect(await usuarios.findByEmail(EMAIL)).toBeNull()
+			expect(await convites.findPendentePorEmail(EMAIL)).not.toBeNull()
+		})
+
+		it('o corretor nasce com o WhatsApp dos dados dele', async () => {
+			const token = await convidar(Papel.CORRETOR)
+
+			const { usuarioId } = await aceitar.execute({ token, senha: SENHA })
+
+			expect((await usuarios.findById(usuarioId))?.whatsapp).toBe(DADOS_DE_CORRETOR.whatsapp)
 		})
 	})
 

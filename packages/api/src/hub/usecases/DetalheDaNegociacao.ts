@@ -84,6 +84,8 @@ export const DetalheDaNegociacaoOutputSchema = z.object({
 		.object({
 			processoId: z.string(),
 			correspondente: z.string().nullable(),
+			/** Com DDD, só dígitos, para o WhatsApp (task 92); nulo sem número. */
+			correspondenteWhatsapp: z.string().nullable(),
 			etapa: z.enum(etapaProcesso.enumValues),
 			parcelaEstimada: z.string().nullable(),
 			entrada: z.string().nullable(),

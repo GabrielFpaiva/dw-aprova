@@ -118,6 +118,8 @@ export interface ClienteNaCarteiraLido {
 	etapa: EtapaComercial
 	/** A etiqueta do crédito (task 72); nula fora do financiamento e sem nada a dizer do crédito. */
 	credito: CreditoNaCarteira | null
+	/** Com DDD, só dígitos, para o WhatsApp (task 92); nulo sem telefone. */
+	whatsapp: string | null
 }
 
 /** O recorte da A03: o do correspondente vem do papel; corretor, crédito e busca, dos filtros da tela. */
@@ -297,6 +299,8 @@ export interface FilaDeProcessosLida {
 		paradoDesdeEm: Date
 		/** A etapa do processo, ou AGUARDANDO_TROCA quando a negociação tem troca pendente. */
 		etapa: string
+		/** Com DDD, só dígitos, para o WhatsApp (task 92); nulo sem telefone. */
+		clienteWhatsapp: string | null
 	}[]
 }
 
@@ -391,6 +395,8 @@ export interface EquipeLida {
 		carga: number | null
 		/** O último evento da auditoria de que a pessoa é autora: atividade, não login (item 8 das decisões de 29/09). */
 		ultimaAtividadeEm: Date | null
+		/** Com DDD, só dígitos (task 92); nulo para quem ainda não informou e para o convite pendente. */
+		whatsapp: string | null
 		situacao: 'ATIVO' | 'SOBRECARREGADO' | 'DESATIVADO' | 'CONVITE_PENDENTE'
 		acoes: (typeof ACOES_DA_EQUIPE)[number][]
 	}[]
@@ -725,6 +731,8 @@ export interface FinanciamentoDaNegociacaoLido {
 	/** O processo vivo — "Registrar contrato assinado" chama por ele. */
 	processoId: string
 	correspondente: string | null
+	/** Com DDD, só dígitos, para o WhatsApp entre corretor e correspondente (task 92); nulo sem número. */
+	correspondenteWhatsapp: string | null
 	etapa: EtapaDoProcessoAtual
 	/** Decimais da simulação vigente; null quando ainda não houve uma. */
 	parcelaEstimada: string | null
@@ -965,8 +973,14 @@ export interface ProcessoDoCorrespondenteLido {
 		etapa: string
 		naEtapaDesdeEm: Date
 		unidade: string
-		/** O corretor da negociação: o contato com o cliente é sempre por ele. */
+		/** O corretor da negociação. */
 		corretor: string
+		/**
+		 * Com DDD, só dígitos, para o WhatsApp (task 92, reunião de 08/10): o contato rápido com o cliente
+		 * e com o corretor. Nulos sem número cadastrado.
+		 */
+		clienteWhatsapp: string | null
+		corretorWhatsapp: string | null
 	}
 	contagem: { documentos: number; simulacoes: number; retornos: number }
 	etapas: {

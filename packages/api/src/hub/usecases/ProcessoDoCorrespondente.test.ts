@@ -5,7 +5,7 @@ import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db, pool } from '@shared/db/drizzle'
-import { negociacao as negociacaoTabela } from '@shared/db/drizzle/schema'
+import { cliente, negociacao as negociacaoTabela, usuario } from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
@@ -152,6 +152,8 @@ describe('hub · C02 processo do correspondente', () => {
 				naEtapaDesdeEm: diasAtras(10, AGORA),
 				unidade: expect.stringMatching(/^Reserva do Vale · T2 · /),
 				corretor: 'Corretor de Teste',
+				clienteWhatsapp: null,
+				corretorWhatsapp: null,
 			})
 			expect(tela.contagem).toEqual({ documentos: 2, simulacoes: 2, retornos: 2 })
 			// Processo de antes da task 65: passou dos documentos à simulação sem análise de crédito, e a
@@ -208,8 +210,8 @@ describe('hub · C02 processo do correspondente', () => {
 				},
 			])
 			expect(tela.documentos.map(d => d.id)).not.toContain(devolvido.id)
-			// Nenhum contato do cliente sai daqui.
-			expect(JSON.stringify(tela)).not.toMatch(/telefone|email|whatsapp/i)
+			// Do contato, só o WhatsApp (task 92, reunião de 08/10): nem e-mail nem outro telefone.
+			expect(JSON.stringify(tela)).not.toMatch(/telefone|email/i)
 		},
 		LENTO,
 	)
@@ -764,5 +766,26 @@ describe('hub · C02 processo do correspondente', () => {
 	it('traz o limite de arquivo da G05, para a C04 escrever "PDF · até N MB"', async () => {
 		const { p } = await processo('SIMULACAO')
 		expect((await ler(p.id)).limiteDeArquivoMb).toBe(10)
+	})
+
+	/**
+	 * Task 92 (reunião de 08/10): o WhatsApp à vista em toda tela. A C02 passa a trazer o do cliente e o
+	 * do corretor da negociação — antes o contato com o cliente era só pelo corretor.
+	 */
+	it('traz o WhatsApp do cliente e o do corretor da negociação, ou nulos', async () => {
+		const { c, p } = await processo('SIMULACAO')
+		await db.update(cliente).set({ telefone: '83999124477' }).where(eq(cliente.id, c.id))
+		await db.update(usuario).set({ whatsapp: '83988887777' }).where(eq(usuario.id, CORRETOR_ID))
+
+		const { processo: lido } = await ler(p.id)
+
+		expect(lido.clienteWhatsapp).toBe('83999124477')
+		expect(lido.corretorWhatsapp).toBe('83988887777')
+
+		const { p: semNada } = await processo('SIMULACAO')
+		await db.update(usuario).set({ whatsapp: null }).where(eq(usuario.id, CORRETOR_ID))
+		const { processo: vazio } = await ler(semNada.id)
+		expect(vazio.clienteWhatsapp).toBeNull()
+		expect(vazio.corretorWhatsapp).toBeNull()
 	})
 })

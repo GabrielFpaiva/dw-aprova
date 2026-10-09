@@ -200,6 +200,8 @@ export const DADOS_POR_ACAO = {
 		triagensDevolvidas: z.array(z.string()).optional(),
 	}),
 	definir_disponibilidade: z.object({ disponivel: z.boolean() }),
+	/** O número não entra (dado pessoal): o evento só diz que a pessoa trocou o próprio WhatsApp (task 92). */
+	definir_meu_whatsapp: z.object({}),
 	redistribuir_processos: z.object({ processoIds: z.array(z.string()) }),
 	/** A origem é a `entidade_id`; as contagens dizem o que mudou de mãos (fase 2B). */
 	transferir_carteira: z.object({

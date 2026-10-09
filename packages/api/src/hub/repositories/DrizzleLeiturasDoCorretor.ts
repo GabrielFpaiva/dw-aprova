@@ -1027,6 +1027,7 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 		etapa: FinanciamentoDaNegociacaoLido['etapa']
 		atualizado_em: string
 		correspondente: string | null
+		correspondente_whatsapp: string | null
 		parcela_estimada: string | null
 		entrada: string | null
 		simulacao_id: string | null
@@ -1034,7 +1035,8 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 		tem_pdf: boolean | null
 		data_simulacao: string | null
 	}>(sql`
-		select p.id as processo_id, p.etapa, p.atualizado_em, u.nome as correspondente, s.parcela_estimada, s.entrada,
+		select p.id as processo_id, p.etapa, p.atualizado_em, u.nome as correspondente,
+			u.whatsapp as correspondente_whatsapp, s.parcela_estimada, s.entrada,
 			s.id as simulacao_id, s.registrada_em, s.pdf_chave is not null as tem_pdf, s.data_simulacao::text as data_simulacao
 		from processo_caixa p
 			join negociacao n on n.id = p.negociacao_id
@@ -1103,6 +1105,7 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
 			? {
 					processoId: p.processo_id,
 					correspondente: p.correspondente,
+					correspondenteWhatsapp: p.correspondente_whatsapp,
 					etapa: p.etapa,
 					parcelaEstimada: p.parcela_estimada,
 					entrada: p.entrada,

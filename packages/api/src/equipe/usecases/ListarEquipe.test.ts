@@ -99,7 +99,27 @@ describe('ListarEquipe', () => {
 		expect((await usuarios.findById(promovido.id.value))?.dadosDoCorretor?.creci).toBe(
 			DADOS_DE_CORRETOR.creci,
 		)
-		expect(equipe.map(p => [p.papel, p.creci, p.whatsapp])).toEqual([[Papel.GERENTE, null, null]])
+		// o WhatsApp é de todo papel desde a task 92: o do promovido continua na lista
+		expect(equipe.map(p => [p.papel, p.creci, p.whatsapp])).toEqual([
+			[Papel.GERENTE, null, DADOS_DE_CORRETOR.whatsapp],
+		])
+	})
+
+	/** Task 92 (reunião de 08/10): todo papel tem WhatsApp, e a lista da equipe o mostra. */
+	it('lista o WhatsApp de quem não é corretor', async () => {
+		await usuarios.insert(
+			Usuario.create({
+				id: randomUUID(),
+				nome: 'Pessoa c',
+				email: 'c@dwimoveisjp.com.br',
+				papel: Papel.CORRESPONDENTE,
+				whatsapp: '83988887777',
+			}),
+		)
+
+		const { equipe } = await listar.execute({}, como(Papel.GERENTE))
+
+		expect(equipe.map(p => [p.creci, p.whatsapp])).toEqual([[null, '83988887777']])
 	})
 
 	it('a carga listada é a contagem real de processos abertos', async () => {

@@ -442,10 +442,13 @@ export async function processoDoCorrespondente(
 			credito_em: string | Date | null
 			unidade: string
 			corretor: string
+			cliente_whatsapp: string | null
+			corretor_whatsapp: string | null
 			negociacao_id: string
 			negociacao_ativa: boolean
 		}>(sql`
 			select p.id, c.id as cliente_id, coalesce(c.nome, 'Cliente sem nome') as cliente, p.protocolo,
+				c.telefone as cliente_whatsapp, cor.whatsapp as corretor_whatsapp,
 				n.id as negociacao_id, n.etapa not in (${ENCERRADAS}) as negociacao_ativa,
 				p.enviado_em, p.etapa::text as etapa, p.atualizado_em, p.criado_em, p.credito_em,
 				e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
@@ -564,6 +567,8 @@ export async function processoDoCorrespondente(
 			naEtapaDesdeEm: naEtapaDesdeEm ?? (data(p.atualizado_em) as Date),
 			unidade: p.unidade,
 			corretor: p.corretor,
+			clienteWhatsapp: p.cliente_whatsapp,
+			corretorWhatsapp: p.corretor_whatsapp,
 		},
 		contagem: { documentos: documentos.length, simulacoes: simulacoes.length, retornos: retornos.length },
 		etapas,

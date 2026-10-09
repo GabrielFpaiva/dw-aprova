@@ -155,6 +155,23 @@ describe('hub · A03 carteira de clientes', () => {
 		expect(clientes[0]?.atualizadoEm).toBeInstanceOf(Date)
 	})
 
+	/** Task 92 (reunião de 08/10): o WhatsApp do cliente à vista na A03, para o contato rápido. */
+	it('a linha traz o WhatsApp do cliente, ou nulo', async () => {
+		await criarCliente({ nome: 'Com telefone', corretorId: CORRETOR_ID, telefone: '83999124477' })
+		await criarCliente({ nome: 'Sem telefone', corretorId: CORRETOR_ID })
+
+		const { clientes } = await ler()
+
+		expect(
+			clientes
+				.map(c => [c.nome, c.whatsapp])
+				.sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+		).toEqual([
+			['Com telefone', '83999124477'],
+			['Sem telefone', null],
+		])
+	})
+
 	it('sem negociação, a unidade vem do interesse; sem nada, é nula', async () => {
 		await semearCaminho()
 

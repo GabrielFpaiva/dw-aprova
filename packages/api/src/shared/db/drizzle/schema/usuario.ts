@@ -59,10 +59,13 @@ export const usuario = pgTable(
 		 * corretor, como a decisão 15 pedia: o corretor de antes da 0051 não os tem, e quem vira
 		 * corretor pela troca de papel (`EditarPermissoes`) também não. Um `CHECK` recusaria
 		 * qualquer `UPDATE` na linha deles, até o de desativar.
+		 *
+		 * O WhatsApp é de todo papel desde a task 92 (reunião de 08/10): informado no aceite do convite
+		 * ou no perfil. Anulável pelo mesmo motivo — quem entrou antes não o tem.
 		 */
 		...colunasDosDadosDoCorretor(),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},
-	table => [index('usuario_papel_idx').on(table.papel), ...checksDosDadosDoCorretor('usuario', table)],
+	table => [index('usuario_papel_idx').on(table.papel), ...checksDosDadosDoCorretor('usuario', table, { whatsappDeTodos: true })],
 ).enableRLS()

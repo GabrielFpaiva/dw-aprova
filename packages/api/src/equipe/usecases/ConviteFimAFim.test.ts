@@ -123,9 +123,10 @@ describe('convite de ponta a ponta', () => {
 			{ nome: 'Correspondente', email, papel: Papel.CORRESPONDENTE },
 			admin,
 		)
-		const { usuarioId } = await aceitar.execute({ token, senha: SENHA })
+		const { usuarioId } = await aceitar.execute({ token, senha: SENHA, whatsapp: '83988887777' })
 
 		const criado = await usuarios.findById(usuarioId)
+		expect(criado?.whatsapp).toBe('83988887777')
 		expect(criado?.codigoCorretor).toBeNull()
 		expect(criado?.disponivel).toBe(true)
 		expect((await usuarios.findCorrespondentesDisponiveis()).map(p => p.id.value)).toContain(usuarioId)

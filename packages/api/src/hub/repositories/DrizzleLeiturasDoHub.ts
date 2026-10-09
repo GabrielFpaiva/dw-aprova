@@ -139,7 +139,7 @@ const CARTEIRA = sql`
 const LINHA_DA_CARTEIRA = sql`
 	select
 		carteira.id, carteira.nome, carteira.cpf, carteira.etapa, carteira.atualizado_em, carteira.processo_id,
-		${CREDITO_DA_LINHA} as credito,
+		carteira.telefone as whatsapp, ${CREDITO_DA_LINHA} as credito,
 		case when u.id is null then null else e.nome || ' · ' || u.bloco || ' · ' || u.numero end as unidade,
 		corretor.nome as corretor,
 		correspondente.nome as correspondente
@@ -161,6 +161,7 @@ type LinhaCarteira = {
 	correspondente: string | null
 	processo_id: string | null
 	credito: CreditoNaCarteira | null
+	whatsapp: string | null
 }
 
 const paraCliente = (l: LinhaCarteira): ClienteNaCarteiraLido => ({
@@ -174,6 +175,7 @@ const paraCliente = (l: LinhaCarteira): ClienteNaCarteiraLido => ({
 	atualizadoEm: new Date(l.atualizado_em),
 	etapa: l.etapa,
 	credito: l.credito,
+	whatsapp: l.whatsapp,
 })
 
 /**
@@ -765,8 +767,9 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			protocolo: string | null
 			parado_desde: string | Date
 			etapa: string
+			cliente_whatsapp: string | null
 		}>(sql`
-			select p.id, coalesce(c.nome, 'Cliente sem nome') as cliente,
+			select p.id, coalesce(c.nome, 'Cliente sem nome') as cliente, c.telefone as cliente_whatsapp,
 				e.nome || ' · ' || u.bloco || ' · ' || u.numero as unidade,
 				cor.nome as correspondente, p.protocolo, p.atualizado_em as parado_desde,
 				case when exists (
@@ -809,6 +812,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				protocolo: l.protocolo,
 				paradoDesdeEm: data(l.parado_desde) as Date,
 				etapa: l.etapa,
+				clienteWhatsapp: l.cliente_whatsapp,
 			})),
 		}
 	}
@@ -934,7 +938,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			),
 			pessoas as (
 				-- Task 59: a linha do Gerente ainda DONO (antes da 0048) conta e aparece como Gerente.
-				select u.id, u.nome, u.email,
+				select u.id, u.nome, u.email, u.whatsapp,
 					(case when u.papel = 'DONO' then 'GERENTE' else u.papel::text end) as papel, u.ativo, carga.carga,
 					(select max(em) from evento_auditoria e where e.autor_id = u.id) as ultima_atividade
 				from usuario u join carga on carga.id = u.id
@@ -980,6 +984,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				ativo: boolean
 				carga: number | null
 				ultima_atividade: string | Date | null
+				whatsapp: string | null
 			}>(sql`
 				${PESSOAS}
 				select * from pessoas ${aba ? sql`where ${filtro[aba]}` : sql``} order by nome
@@ -1011,6 +1016,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					papel: l.papel,
 					carga: l.carga ?? null,
 					ultimaAtividadeEm: data(l.ultima_atividade),
+					whatsapp: l.whatsapp,
 					situacao: (!l.ativo
 						? 'DESATIVADO'
 						: sobrecarregado
@@ -1030,6 +1036,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				papel: c.papel,
 				carga: null,
 				ultimaAtividadeEm: null,
+				// o convite de hoje não guarda o número: a pessoa o informa no aceite (task 92)
+				whatsapp: null,
 				situacao: 'CONVITE_PENDENTE' as const,
 				acoes: ['REENVIAR_CONVITE' as const],
 			})),

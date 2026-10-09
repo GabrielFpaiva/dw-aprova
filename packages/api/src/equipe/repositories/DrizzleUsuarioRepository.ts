@@ -22,6 +22,7 @@ const toEntity = (row: Row): Usuario =>
 		ativo: row.ativo,
 		disponivel: row.disponivel,
 		dadosDoCorretor: dadosDoCorretorDaLinha(row),
+		whatsapp: row.whatsapp,
 	})
 
 @injectable()
@@ -125,6 +126,8 @@ export class DrizzleUsuarioRepository extends UsuarioRepository {
 			ativo: entity.ativo,
 			disponivel: entity.disponivel,
 			...linhaDosDadosDoCorretor(entity.dadosDoCorretor),
+			// depois dos dados: o WhatsApp é de todo papel (task 92), e no corretor é o mesmo dos dados
+			whatsapp: entity.whatsapp,
 		})
 	}
 
@@ -141,6 +144,8 @@ export class DrizzleUsuarioRepository extends UsuarioRepository {
 				papel: entity.papel,
 				ativo: entity.ativo,
 				disponivel: entity.disponivel,
+				// o do perfil (task 92); CRECI e CPF não mudam depois do aceite
+				whatsapp: entity.whatsapp,
 				updatedAt: new Date(),
 			})
 			.where(eq(usuarioTable.id, entity.id.value))

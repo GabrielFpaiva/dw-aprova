@@ -107,7 +107,41 @@ describe('constraints de convite', () => {
 				}),
 			)
 			expect((error as { cause?: { constraint?: string } } | null)?.cause?.constraint).toBe(
-				'usuario_dados_do_corretor_juntos',
+				'usuario_creci_e_cpf_juntos',
+			)
+		})
+
+		/** Task 92 (reunião de 08/10): todo papel tem WhatsApp; só o CRECI e o CPF andam juntos. */
+		it('no usuário, aceita o WhatsApp sozinho, de qualquer papel', async () => {
+			const id = randomUUID()
+			await semearContaDeAcesso(id)
+			const { error } = await tryCatchAsync(() =>
+				db.insert(usuario).values({
+					id,
+					nome: 'Fulana',
+					email: 'fulana3@dwimoveisjp.com.br',
+					papel: 'CORRESPONDENTE',
+					whatsapp: DADOS_DE_CORRETOR.whatsapp,
+				}),
+			)
+			expect(error).toBeNull()
+		})
+
+		it('no usuário, recusa CRECI e CPF sem o WhatsApp', async () => {
+			const id = randomUUID()
+			await semearContaDeAcesso(id)
+			const { error } = await tryCatchAsync(() =>
+				db.insert(usuario).values({
+					id,
+					nome: 'Fulano',
+					email: 'fulano4@dwimoveisjp.com.br',
+					papel: 'CORRETOR',
+					creci: DADOS_DE_CORRETOR.creci,
+					cpf: DADOS_DE_CORRETOR.cpf,
+				}),
+			)
+			expect((error as { cause?: { constraint?: string } } | null)?.cause?.constraint).toBe(
+				'usuario_creci_e_cpf_juntos',
 			)
 		})
 	})

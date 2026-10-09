@@ -3,12 +3,12 @@ import { randomUUID } from 'node:crypto'
 import { Usuario } from '@equipe/entities'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
 import { UsuarioRepository } from '@equipe/repositories'
-import { MeuPerfil } from '@equipe/usecases'
+import { DefinirMeuWhatsapp, MeuPerfil } from '@equipe/usecases'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { semearContaDeAcesso, TABELAS, TestBed } from '@test/support'
+import { eventosDe, semearContaDeAcesso, TABELAS, TestBed } from '@test/support'
 
 const como = (id: string, papel: Papel): { usuario: AuthenticatedUser } => ({
 	usuario: { id, email: 'quem@dwimoveisjp.com.br', papel },
@@ -57,6 +57,7 @@ describe('MeuPerfil', () => {
 			email: correspondente.email,
 			papel: Papel.CORRESPONDENTE,
 			ativo: true,
+			whatsapp: null,
 		})
 	})
 
@@ -90,5 +91,65 @@ describe('MeuPerfil', () => {
 		const { error } = await tryCatchAsync(() => meuPerfil.execute({}, como(randomUUID(), Papel.CORRETOR)))
 
 		expect((error as BaseError).code).toBe('USUARIO_NAO_ENCONTRADO')
+	})
+
+	/** Task 92 (reunião de 08/10): quem já tinha conta informa o WhatsApp no perfil, sem obrigar. */
+	describe('WhatsApp no perfil', () => {
+		let definir: DefinirMeuWhatsapp
+
+		beforeEach(() => {
+			definir = testBed.resolve(DefinirMeuWhatsapp)
+		})
+
+		it('define o próprio WhatsApp, e o perfil o devolve', async () => {
+			const correspondente = await criar(Papel.CORRESPONDENTE, 'corresp')
+			const ctx = como(correspondente.id.value, Papel.CORRESPONDENTE)
+
+			const { whatsapp } = await definir.execute({ whatsapp: '(83) 9 9912-4477' }, ctx)
+
+			expect(whatsapp).toBe('83999124477')
+			expect((await meuPerfil.execute({}, ctx)).whatsapp).toBe('83999124477')
+		})
+
+		it('vale para todo papel interno', async () => {
+			for (const papel of [Papel.CORRETOR, Papel.GERENTE, Papel.FINANCEIRO]) {
+				const pessoa = await criar(papel, papel.toLowerCase())
+
+				const { whatsapp } = await definir.execute({ whatsapp: '83988887777' }, como(pessoa.id.value, papel))
+
+				expect(whatsapp).toBe('83988887777')
+			}
+		})
+
+		it('ignora um id na entrada: só muda o de quem está chamando', async () => {
+			const eu = await criar(Papel.CORRETOR, 'eu')
+			const outro = await criar(Papel.CORRETOR, 'outro')
+
+			// biome-ignore lint/suspicious/noExplicitAny: prova que um `id` na entrada não desvia a escrita
+			await definir.execute({ id: outro.id.value, whatsapp: '83988887777' } as any, como(eu.id.value, Papel.CORRETOR))
+
+			expect((await usuarios.findById(eu.id.value))?.whatsapp).toBe('83988887777')
+			expect((await usuarios.findById(outro.id.value))?.whatsapp).toBeNull()
+		})
+
+		it('recusa número sem DDD', async () => {
+			const eu = await criar(Papel.GERENTE, 'eu')
+
+			const { error } = await tryCatchAsync(() =>
+				definir.execute({ whatsapp: '9912-4477' }, como(eu.id.value, Papel.GERENTE)),
+			)
+
+			expect((error as Error).name).toBe('ZodError')
+		})
+
+		it('deixa o evento sem o número', async () => {
+			const eu = await criar(Papel.GERENTE, 'eu')
+
+			await definir.execute({ whatsapp: '83988887777' }, como(eu.id.value, Papel.GERENTE))
+
+			const [evento] = await eventosDe('definir_meu_whatsapp')
+			expect(evento).toMatchObject({ entidade: 'usuario', entidadeId: eu.id.value, clienteId: null })
+			expect(JSON.stringify(evento)).not.toContain('83988887777')
+		})
 	})
 })

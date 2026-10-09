@@ -19,6 +19,8 @@ import { z } from 'zod'
  * aqui que ele os informa. Opcionais no schema porque os outros perfis não os têm; no convite de
  * corretor que ainda não os guarda, a falta de um é `DADOS_DO_CORRETOR_OBRIGATORIOS`.
  *
+ * O WhatsApp é de todo papel desde a task 92 (reunião de 08/10): sem ele, `WHATSAPP_OBRIGATORIO`.
+ *
  * Doze caracteres, sem exigir símbolo nem maiúscula.
  *
  * Regra de composição empurra a pessoa para `Senha@123`, que é curta e previsível. O que
@@ -99,6 +101,11 @@ export class AceitarConvite extends Handler<
 			 * não informou nada. Os outros perfis não os guardam.
 			 */
 			const dadosDoCorretor = this.dadosDoCorretorDe(convite, input)
+			// o do corretor vem dos dados dele; o dos outros papéis, daqui (task 92)
+			const whatsapp = dadosDoCorretor?.whatsapp ?? input.whatsapp
+			if (!whatsapp) {
+				throw new BaseError<DomainErrors>('WHATSAPP_OBRIGATORIO')
+			}
 
 			const contaId = await this.contasDeAcesso.criar({
 				email: convite.email,
@@ -112,6 +119,7 @@ export class AceitarConvite extends Handler<
 				email: convite.email,
 				papel: convite.papel,
 				dadosDoCorretor,
+				whatsapp,
 			})
 
 			/**

@@ -1,8 +1,8 @@
 import type { DomainErrors } from '@equipe/errors'
-import { CodigoCorretor, type DadosDoCorretor } from '@equipe/objects'
+import { CodigoCorretor, DadosDoCorretor } from '@equipe/objects'
 import { PAPEIS_INTERNOS, Papel } from '@shared/auth'
 import { AggregateRoot } from '@shared/entities'
-import { Id } from '@shared/objects'
+import { Id, TelefoneSchema } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 
 export interface UsuarioProps {
@@ -18,6 +18,18 @@ export interface UsuarioProps {
 	 * e para quem vira corretor pela troca de papel: a troca não pede os dados.
 	 */
 	dadosDoCorretor?: DadosDoCorretor | null
+	/**
+	 * Com DDD, só dígitos (task 92). De todo papel: o do corretor é o mesmo dos dados dele. Nulo para
+	 * quem entrou antes e ainda não informou no perfil.
+	 */
+	whatsapp?: string | null
+}
+
+/** O WhatsApp só com dígitos e DDD, ou `WHATSAPP_INVALIDO`. */
+function whatsappValido(numero: string): string {
+	const lido = TelefoneSchema.safeParse(numero)
+	if (!lido.success) throw new BaseError<DomainErrors>('WHATSAPP_INVALIDO')
+	return lido.data
 }
 
 /**
@@ -36,7 +48,8 @@ export class Usuario extends AggregateRoot {
 		private readonly codigo: CodigoCorretor | null,
 		private estaAtivo: boolean,
 		private estaDisponivel: boolean,
-		readonly dadosDoCorretor: DadosDoCorretor | null,
+		private dados: DadosDoCorretor | null,
+		private whatsappAtual: string | null,
 	) {
 		super(id)
 	}
@@ -46,7 +59,8 @@ export class Usuario extends AggregateRoot {
 	 * depois não ganha código: emitir mais tarde daria um link novo a alguém cujos leads já
 	 * chegam por outro caminho, e o campo existe para o link, não para o cargo.
 	 *
-	 * Os dados do corretor vêm do convite (`AceitarConvite`), que é quem os exige.
+	 * Os dados do corretor vêm do convite (`AceitarConvite`), que é quem os exige. O WhatsApp é de
+	 * todo papel (task 92): o do corretor vem dos dados dele quando não vem à parte.
 	 */
 	static create({
 		id,
@@ -54,13 +68,16 @@ export class Usuario extends AggregateRoot {
 		email,
 		papel,
 		dadosDoCorretor = null,
+		whatsapp = null,
 	}: {
 		id: string
 		nome: string
 		email: string
 		papel: Papel
 		dadosDoCorretor?: DadosDoCorretor | null
+		whatsapp?: string | null
 	}): Usuario {
+		const dados = papel === Papel.CORRETOR ? dadosDoCorretor : null
 		return new Usuario(
 			new Id(id),
 			nome,
@@ -69,7 +86,8 @@ export class Usuario extends AggregateRoot {
 			papel === Papel.CORRETOR ? CodigoCorretor.gerar() : null,
 			true,
 			true,
-			papel === Papel.CORRETOR ? dadosDoCorretor : null,
+			dados,
+			whatsapp === null ? (dados?.whatsapp ?? null) : whatsappValido(whatsapp),
 		)
 	}
 
@@ -84,6 +102,7 @@ export class Usuario extends AggregateRoot {
 			props.ativo,
 			props.disponivel,
 			props.dadosDoCorretor ?? null,
+			props.whatsapp ?? props.dadosDoCorretor?.whatsapp ?? null,
 		)
 	}
 
@@ -105,6 +124,28 @@ export class Usuario extends AggregateRoot {
 
 	get disponivel(): boolean {
 		return this.estaDisponivel
+	}
+
+	/** CRECI, WhatsApp e CPF do corretor (task 64), ou nulo. */
+	get dadosDoCorretor(): DadosDoCorretor | null {
+		return this.dados
+	}
+
+	get whatsapp(): string | null {
+		return this.whatsappAtual
+	}
+
+	/**
+	 * O WhatsApp do perfil (task 92). No corretor, o dos dados dele acompanha: a coluna é uma só, e o
+	 * `CHECK` da 0064 exige WhatsApp de quem tem CRECI. Sem "apagar": o campo não é obrigatório, mas
+	 * quem informou troca, não some do contato rápido.
+	 */
+	definirWhatsapp(numero: string): void {
+		const whatsapp = whatsappValido(numero)
+		this.whatsappAtual = whatsapp
+		if (this.dados) {
+			this.dados = new DadosDoCorretor({ creci: this.dados.creci, whatsapp, cpf: this.dados.cpf })
+		}
 	}
 
 	renomear(nome: string): void {
