@@ -6,6 +6,7 @@ import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { AreaDeTexto } from '../AreaDeTexto'
 import { Botao } from '../Botao'
+import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { CartaoDoDialogo, FundoDoDialogo } from '../Dialogo'
@@ -227,18 +228,29 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 						{ rotulo: 'AÇÕES', largura: 190 },
 					]}
 					linhas={props.leads.map(lead => {
-						const nome = lead.href ? (
+						const titulo = lead.href ? (
 							<Link key="nome" className="dwhub-celula-link" href={lead.href}>
 								{lead.nome}
 							</Link>
-						) : lead.whatsapp ? (
-							// o lead da captura (task 63): sem cliente para abrir, o WhatsApp é o caminho até a pessoa
+						) : (
+							<span key="nome">{lead.nome}</span>
+						)
+						// O WhatsApp abaixo do nome, como link para a conversa (task 92): no lead da captura (task 63),
+						// sem cliente para abrir, é o caminho até a pessoa; nos outros, o contato rápido.
+						const nome = lead.whatsapp ? (
 							<span key="nome" className="dwhub-celula-em-duas-linhas">
-								<span>{lead.nome}</span>
-								<span data-slot="segunda-linha">WhatsApp {lead.whatsapp}</span>
+								{titulo}
+								<span data-slot="segunda-linha">
+									<BotaoWhatsApp
+										forma="link"
+										telefone={lead.whatsapp}
+										rotulo={`WhatsApp ${lead.whatsapp}`}
+										de={lead.nome}
+									/>
+								</span>
 							</span>
 						) : (
-							lead.nome
+							titulo
 						)
 						return {
 							id: lead.id,

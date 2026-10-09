@@ -90,7 +90,7 @@ export function Alertas(props: AlertasProps) {
 						<p className="dwhub-regra" data-respiro="16">
 							<MessageSquareOff size={19} />
 							<span>
-								Nenhum alerta operacional sai por WhatsApp. O WhatsApp é só o canal do cliente com o corretor.
+								Nenhum alerta operacional sai por WhatsApp. Ele é o contato direto da equipe e com o cliente.
 							</span>
 						</p>
 					</>

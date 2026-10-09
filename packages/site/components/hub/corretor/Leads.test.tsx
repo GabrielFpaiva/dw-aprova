@@ -115,4 +115,15 @@ describe('hub · B02 · envios do Gerente', () => {
 		expect(html).toContain('WhatsApp (83) 9 9999-8888')
 		expect(html).not.toContain('dwhub-celula-link')
 	})
+
+	/** Task 92 (reunião de 08/10): o WhatsApp do lead vira o link do contato rápido, em todo lead. */
+	it('o WhatsApp do lead é um link para a conversa, também no lead que abre o cliente', () => {
+		const primeiro = base.leads[0]!
+		const html = renderToStaticMarkup(
+			<Leads {...base} leads={[{ ...primeiro, whatsapp: '(83) 9 9999-8888' }]} />,
+		)
+		expect(html).toContain('href="https://wa.me/5583999998888"')
+		expect(html).toContain('WhatsApp (83) 9 9999-8888')
+		if (primeiro.href) expect(html).toContain('dwhub-celula-link')
+	})
 })

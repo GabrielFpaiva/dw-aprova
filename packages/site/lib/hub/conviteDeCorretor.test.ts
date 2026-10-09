@@ -2,7 +2,9 @@ import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+	aceiteCompleto,
 	corpoDoConvite,
+	dadosDoAceite,
 	dadosDoCorretorCompletos,
 	dadosParaAceitar,
 	errosDoCorretor,
@@ -67,6 +69,27 @@ describe('hub · dados do corretor no aceite do convite (task 64)', () => {
 			whatsapp: '83999124477',
 			cpf: '52998224725',
 		})
+	})
+})
+
+/** Task 92 (reunião de 08/10): todo papel informa o WhatsApp no aceite; CRECI e CPF, só o corretor. */
+describe('hub · WhatsApp de todo papel no aceite do convite', () => {
+	const SO_WHATSAPP = { creci: '', whatsapp: '(83) 9 8888-7777', cpf: '' }
+
+	it('quem não é corretor manda só o WhatsApp, sem máscara', () => {
+		expect(dadosDoAceite(false, SO_WHATSAPP)).toEqual({ whatsapp: '83988887777' })
+	})
+
+	it('o corretor manda os três', () => {
+		expect(dadosDoAceite(true, CORRETOR)).toEqual(dadosParaAceitar(CORRETOR))
+	})
+
+	it('completo: o WhatsApp com DDD para todos; CRECI e CPF só para o corretor', () => {
+		expect(aceiteCompleto(false, SO_WHATSAPP)).toBe(true)
+		expect(aceiteCompleto(false, { ...SO_WHATSAPP, whatsapp: '9 8888-7777' })).toBe(false)
+		expect(aceiteCompleto(false, { ...SO_WHATSAPP, whatsapp: '' })).toBe(false)
+		expect(aceiteCompleto(true, SO_WHATSAPP)).toBe(false)
+		expect(aceiteCompleto(true, CORRETOR)).toBe(true)
 	})
 })
 

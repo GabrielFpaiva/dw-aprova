@@ -1,4 +1,4 @@
-import { Bell, Landmark, ScrollText, Settings, ShieldUser, Target } from 'lucide-react'
+import { Bell, Landmark, ScrollText, Settings, ShieldUser, Target, UserRound } from 'lucide-react'
 import type { Perfil } from '@/lib/hub/perfil'
 import type { ItemDoMenuDePerfil } from './MenuDePerfil'
 
@@ -21,6 +21,16 @@ export const PEDIDOS_DO_TITULAR: ItemDoMenuDePerfil = {
 	rotulo: 'Pedidos do titular',
 	href: '/dwhub/pedidos-do-titular',
 	icone: ShieldUser,
+}
+
+/**
+ * "Meu perfil" (task 92, reunião de 08/10): de todo papel interno, para informar o próprio WhatsApp. O pen
+ * não desenha o item nem a tela.
+ */
+export const MEU_PERFIL: ItemDoMenuDePerfil = {
+	rotulo: 'Meu perfil',
+	href: '/dwhub/perfil',
+	icone: UserRound,
 }
 
 /** "Alertas por e-mail" (G04, ANxCt): de todo papel interno, porque cada um escolhe os seus. */
@@ -61,11 +71,12 @@ export const ITENS_DO_GERENTE: ItemDoMenuDePerfil[] = [
 	DESEMPENHO,
 	CONFIGURACOES,
 	PEDIDOS_DO_TITULAR,
+	MEU_PERFIL,
 	ALERTAS_POR_EMAIL,
 ]
 
 /** Os destinos que cada papel ganha no menu do avatar. */
 export function itensDoMenuDePerfil(papel: Perfil['papel']): ItemDoMenuDePerfil[] {
 	if (papel === 'GERENTE') return ITENS_DO_GERENTE
-	return [ALERTAS_POR_EMAIL]
+	return [MEU_PERFIL, ALERTAS_POR_EMAIL]
 }

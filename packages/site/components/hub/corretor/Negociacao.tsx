@@ -46,6 +46,11 @@ export interface NegociacaoDoCorretorProps {
 	/** O que o correspondente registrou; null enquanto não há processo aberto. */
 	financiamento: { rotulo: string; valor: string }[] | null
 	/**
+	 * O WhatsApp do correspondente do processo (task 92, reunião de 08/10): o contato rápido entre os dois.
+	 * Sem número, ou com a API de antes, o link não aparece.
+	 */
+	whatsappDoCorrespondente?: { telefone: string; nome: string | null } | null
+	/**
 	 * O pós-conformidade (task 69), abaixo do financiamento; sem ele (antes da conformidade, ou a API de
 	 * antes), nada. O corretor lê; a `acao` é do Gerente na D05, quando a API a oferece.
 	 */
@@ -307,6 +312,15 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 				{props.financiamento ? (
 					<>
 						<ListaDados dados={props.financiamento} />
+						{props.whatsappDoCorrespondente ? (
+							<div className="dwhub-pendencia" data-continua>
+								<BotaoWhatsApp
+									telefone={props.whatsappDoCorrespondente.telefone}
+									rotulo="WhatsApp do correspondente"
+									de={props.whatsappDoCorrespondente.nome ?? undefined}
+								/>
+							</div>
+						) : null}
 						{props.pdfDaSimulacao || props.printDaAnalise ? (
 							<div className="dwhub-pendencia" data-continua>
 								{props.pdfDaSimulacao ? (

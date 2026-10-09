@@ -19,6 +19,7 @@ const copiar = (usuario: Usuario): Usuario =>
 		ativo: usuario.ativo,
 		disponivel: usuario.disponivel,
 		dadosDoCorretor: usuario.dadosDoCorretor,
+		whatsapp: usuario.whatsapp,
 	})
 
 @injectable()

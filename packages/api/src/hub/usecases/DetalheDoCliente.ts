@@ -16,7 +16,10 @@ export const DetalheDoClienteOutputSchema = z.object({
 		nome: z.string(),
 		cpf: z.string(),
 		telefone: z.string().nullable(),
-		/** O número inteiro, para o WhatsApp da B16. Só o corretor da carteira recebe; o Gerente, null. */
+		/**
+		 * O número inteiro, para o WhatsApp da B16 e da A04. O corretor da carteira e o Gerente recebem
+		 * (task 92, reunião de 08/10: o contato rápido vale em toda tela).
+		 */
 		telefoneParaContato: z.string().nullable(),
 		/** Declarado no cadastro (task 57); nulo para quem não declarou. */
 		estadoCivil: z.enum(EstadoCivil).nullable(),
@@ -88,11 +91,8 @@ export class DetalheDoCliente extends Handler<
 			quem.papel === Papel.CORRETOR ? quem.id : undefined,
 		)
 		if (!detalhe) throw new BaseError('CLIENTE_NAO_ENCONTRADO', { id: input.id })
-		// Chegar aqui como corretor já é ser o da carteira (a leitura filtrou por ele); o Gerente só lê.
+		// Chegar aqui como corretor já é ser o da carteira (a leitura filtrou por ele); o Gerente vê todos.
 		const { telefoneCompleto, ...cliente } = detalhe.cliente
-		return {
-			...detalhe,
-			cliente: { ...cliente, telefoneParaContato: quem.papel === Papel.CORRETOR ? telefoneCompleto : null },
-		}
+		return { ...detalhe, cliente: { ...cliente, telefoneParaContato: telefoneCompleto } }
 	}
 }

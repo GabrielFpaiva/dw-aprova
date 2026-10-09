@@ -33,6 +33,8 @@ export const EquipeComCargaOutputSchema = z.object({
 			papel: z.string(),
 			carga: z.number().nullable(),
 			ultimaAtividadeEm: z.date().nullable(),
+			/** Com DDD, só dígitos, para o WhatsApp (task 92); nulo sem número. */
+			whatsapp: z.string().nullable(),
 			situacao: z.enum(['ATIVO', 'SOBRECARREGADO', 'DESATIVADO', 'CONVITE_PENDENTE']),
 			acoes: z.array(z.enum(ACOES_DA_EQUIPE)),
 		}),

@@ -204,4 +204,17 @@ describe('hub · A11 equipe', () => {
 		expect(acoes['Admin Geral de Teste']).toEqual(['PERMISSOES', 'DESATIVAR'])
 		expect(acoes['Outro Corretor']).toEqual(['REATIVAR'])
 	})
+
+	/** Task 92 (reunião de 08/10): todo papel tem WhatsApp, e a A11 o põe à vista para o Gerente. */
+	it('a linha traz o WhatsApp da pessoa; o convite pendente, ainda não', async () => {
+		await db.update(usuario).set({ whatsapp: '83977776666' }).where(eq(usuario.id, CORRESPONDENTE_ID))
+		await criarConvite({ criadoPor: ADMIN_ID, nome: 'Paulo Nunes', email: 'paulo.nunes@dwaprova.com.br' })
+
+		const { pessoas } = await ler()
+		const whatsapp = Object.fromEntries(pessoas.map(p => [p.nome, p.whatsapp]))
+
+		expect(whatsapp['Correspondente de Teste']).toBe('83977776666')
+		expect(whatsapp['Corretor de Teste']).toBeNull()
+		expect(whatsapp['Paulo Nunes']).toBeNull()
+	})
 })

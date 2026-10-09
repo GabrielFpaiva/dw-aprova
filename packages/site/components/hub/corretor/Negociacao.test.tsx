@@ -323,3 +323,24 @@ describe('hub · B08 print da análise de crédito', () => {
 		expect(html).not.toContain('Ver PDF')
 	})
 })
+
+/** Task 92 (reunião de 08/10): o corretor e o correspondente se falam pelo WhatsApp, à vista no painel. */
+describe('hub · B08 WhatsApp do correspondente', () => {
+	it('o painel do financiamento tem o WhatsApp do correspondente, dizendo de quem é', () => {
+		const html = renderToStaticMarkup(
+			<NegociacaoDoCorretor
+				{...comSimulacao({ whatsappDoCorrespondente: { telefone: '83977776666', nome: 'Rodrigo Caldas' } })}
+			/>,
+		)
+
+		expect(html).toContain('href="https://wa.me/5583977776666"')
+		expect(html).toContain('aria-label="WhatsApp do correspondente (Rodrigo Caldas)"')
+		expect(html).toContain('WhatsApp do correspondente')
+	})
+
+	it('sem o número (ou a API de antes), não há link', () => {
+		expect(renderToStaticMarkup(<NegociacaoDoCorretor {...comSimulacao({})} />)).not.toContain(
+			'WhatsApp do correspondente',
+		)
+	})
+})

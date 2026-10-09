@@ -3,6 +3,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
+import { db } from '@shared/db/drizzle'
+import { cliente } from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
@@ -22,6 +24,7 @@ import {
 	TestBed,
 } from '@test/support'
 import { erroDe } from '@test/support/erro'
+import { eq } from 'drizzle-orm'
 import type { InjectionToken } from 'tsyringe-neo'
 import { ZodError } from 'zod'
 import { FilaDeProcessos } from './FilaDeProcessos'
@@ -210,6 +213,20 @@ describe('hub · A07 financiamentos Caixa, a fila do correspondente', () => {
 		expect(daImobiliaria.contagem).toMatchObject({ TODOS: 2, INCONFORME: 1, EM_ANALISE: 1 })
 		expect(daImobiliaria.indicadores).toMatchObject({ abertos: 2, emPendencia: 1 })
 	}, 60_000)
+
+	/** Task 92 (reunião de 08/10): o WhatsApp do cliente à vista na fila, para o contato rápido. */
+	it('a linha traz o WhatsApp do cliente, ou nulo', async () => {
+		const { c } = await processo('Ana Paula Santos', 'EM_ANALISE', 3)
+		await db.update(cliente).set({ telefone: '83999124477' }).where(eq(cliente.id, c.id))
+		await processo('Sem Telefone', 'EM_ANALISE', 1)
+
+		const tela = await listar()
+
+		expect(tela.processos.map(p => [p.cliente, p.clienteWhatsapp])).toEqual([
+			['Ana Paula Santos', '83999124477'],
+			['Sem Telefone', null],
+		])
+	})
 
 	it('o corretor não abre a fila', async () => {
 		const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }

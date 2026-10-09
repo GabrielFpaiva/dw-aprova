@@ -16,11 +16,12 @@ export const MembroDaEquipeSchema = z.object({
 	papel: z.enum(PAPEIS_INTERNOS),
 	codigoCorretor: z.string().nullable(),
 	/**
-	 * Do convite de corretor (task 64); nulos para o corretor de antes da 0051 e para quem não é
+	 * Do convite de corretor (task 64); nulo para o corretor de antes da 0051 e para quem não é
 	 * corretor agora. O corretor promovido guarda os dados no banco (`Usuario.trocarPapel`), mas a
 	 * lista não os mostra fora do papel. O CPF não sai na lista: ninguém o lê por aqui.
 	 */
 	creci: z.string().nullable(),
+	/** De todo papel desde a task 92; nulo para quem ainda não informou. */
 	whatsapp: z.string().nullable(),
 	ativo: z.boolean(),
 	disponivel: z.boolean(),
@@ -80,7 +81,7 @@ export class ListarEquipe extends Handler<typeof ListarEquipeInputSchema, typeof
 					papel: pessoa.papel as PapelInterno,
 					codigoCorretor: pessoa.codigoCorretor?.value ?? null,
 					creci: dadosDoCorretor?.creci ?? null,
-					whatsapp: dadosDoCorretor?.whatsapp ?? null,
+					whatsapp: pessoa.whatsapp,
 					ativo: pessoa.ativo,
 					disponivel: pessoa.disponivel,
 					/** Zero, e não nulo: a tela mostra um número, e nulo viraria um traço a explicar. */

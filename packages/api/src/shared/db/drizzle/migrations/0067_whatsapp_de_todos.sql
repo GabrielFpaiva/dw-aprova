@@ -1,0 +1,2 @@
+ALTER TABLE "usuario" DROP CONSTRAINT "usuario_dados_do_corretor_juntos";--> statement-breakpoint
+ALTER TABLE "usuario" ADD CONSTRAINT "usuario_creci_e_cpf_juntos" CHECK (("usuario"."creci" is null) = ("usuario"."cpf" is null) and ("usuario"."creci" is null or "usuario"."whatsapp" is not null));

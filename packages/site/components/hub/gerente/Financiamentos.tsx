@@ -1,6 +1,7 @@
 import { BadgeCheck, FolderOpen, TriangleAlert } from 'lucide-react'
 import Link from 'next/link'
 import { Abas } from '../Abas'
+import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { ETAPA_BANCARIA, type EtapaBancaria, etapaBancaria } from '../etapas'
@@ -43,6 +44,11 @@ export interface ProcessoNaFila {
 	/** "11 d" */
 	paradoHa: string
 	etapa: EtapaBancaria
+	/**
+	 * Task 92: o WhatsApp do cliente, só dígitos; `null` sem telefone. Ausente (a API de antes), a coluna
+	 * CONTATO nem aparece, e a A07 fica como no pen.
+	 */
+	whatsapp?: string | null
 }
 
 export interface FinanciamentosProps {
@@ -70,6 +76,8 @@ export interface FinanciamentosProps {
 
 /** A07 · Admin — financiamentos (s1u8HC). */
 export function Financiamentos(props: FinanciamentosProps) {
+	// a API da task 92 manda o campo em toda linha (nulo sem telefone); a de antes, em nenhuma
+	const comContato = props.processos.some(p => p.whatsapp !== undefined)
 	return (
 		<TelaHub
 			navbar={{
@@ -127,6 +135,7 @@ export function Financiamentos(props: FinanciamentosProps) {
 					}
 					colunas={[
 						{ rotulo: 'CLIENTE', destaque: true },
+						...(comContato ? [{ rotulo: 'CONTATO', largura: 120 }] : []),
 						{ rotulo: 'UNIDADE', largura: 210 },
 						{ rotulo: 'CORRESPONDENTE', largura: 150 },
 						{ rotulo: 'PROTOCOLO', largura: 130 },
@@ -145,6 +154,9 @@ export function Financiamentos(props: FinanciamentosProps) {
 							) : (
 								p.cliente
 							),
+							...(comContato
+								? [<BotaoWhatsApp key="contato" forma="link" telefone={p.whatsapp ?? null} de={p.cliente} />]
+								: []),
 							p.unidade,
 							p.correspondente,
 							p.protocolo ?? '—',

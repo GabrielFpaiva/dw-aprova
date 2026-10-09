@@ -19,3 +19,31 @@ describe('hub · A07 financiamentos', () => {
 		expect(html).not.toContain('Não está em conformidade')
 	})
 })
+
+/** Task 92 (reunião de 08/10): o WhatsApp do cliente à vista na fila de financiamentos. */
+describe('hub · A07 WhatsApp do cliente', () => {
+	type Props = ComponentProps<typeof Financiamentos>
+	const base = Padrao.args as Props
+
+	it('com a API que manda o número, a coluna CONTATO leva ao WhatsApp', () => {
+		const [primeiro, ...resto] = base.processos
+		const html = renderToStaticMarkup(
+			<Financiamentos
+				{...base}
+				processos={[
+					{ ...(primeiro as (typeof base.processos)[number]), whatsapp: '83999124477' },
+					...resto.map(p => ({ ...p, whatsapp: null })),
+				]}
+			/>,
+		)
+
+		expect(html).toContain('CONTATO')
+		expect(html).toContain('href="https://wa.me/5583999124477"')
+	})
+
+	it('com a API de antes (sem o campo), a A07 fica como no pen', () => {
+		const html = renderToStaticMarkup(<Financiamentos {...base} />)
+
+		expect(html).not.toContain('CONTATO')
+	})
+})

@@ -49,3 +49,32 @@ describe('hub · crédito na carteira (A03 e B04)', () => {
 		expect(html).toContain('data-tom="danger">Crédito não aprovado')
 	})
 })
+
+/** Task 92 (reunião de 08/10): o WhatsApp do cliente à vista na A03, para o contato rápido. */
+describe('hub · A03 WhatsApp do cliente', () => {
+	const base = Carteira.args as Props
+
+	it('com a API que manda o número, a coluna CONTATO leva ao WhatsApp, e o sem número fica com o travessão', () => {
+		const [primeiro, segundo, ...resto] = base.clientes
+		const html = renderToStaticMarkup(
+			<Clientes
+				{...base}
+				clientes={[
+					{ ...(primeiro as (typeof base.clientes)[number]), whatsapp: '83999124477' },
+					{ ...(segundo as (typeof base.clientes)[number]), whatsapp: null },
+					...resto,
+				]}
+			/>,
+		)
+
+		expect(html).toContain('CONTATO')
+		expect(html).toContain('href="https://wa.me/5583999124477"')
+	})
+
+	it('com a API de antes (sem o campo), a A03 fica como no pen', () => {
+		const html = renderToStaticMarkup(<Clientes {...base} />)
+
+		expect(html).not.toContain('CONTATO')
+		expect(html).not.toContain('wa.me')
+	})
+})

@@ -390,12 +390,16 @@ describe('hub · A04 cliente, jornada única', () => {
 	})
 
 	/** O WhatsApp do cabeçalho da B16: o número completo só para o corretor da carteira. */
-	it('o corretor da carteira recebe o telefone completo para contato; o Gerente, não', async () => {
+	/**
+	 * Task 92 (reunião de 08/10): o WhatsApp do cliente à vista em toda tela, também na do Gerente. Antes
+	 * (decisão 11) ele só via; agora fala com o cliente direto.
+	 */
+	it('o corretor da carteira e o Gerente recebem o telefone completo para o WhatsApp', async () => {
 		const ana = await criarCliente({ nome: 'Ana', telefone: '83991234821', corretorId: CORRETOR_ID })
 		const doCorretor = await bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id: ana.id }, corretor)
 		expect(doCorretor.cliente.telefoneParaContato).toBe('83991234821')
 		expect(doCorretor.cliente.telefone).not.toBe('83991234821')
 
-		expect((await ler(ana.id)).cliente.telefoneParaContato).toBeNull()
+		expect((await ler(ana.id)).cliente.telefoneParaContato).toBe('83991234821')
 	})
 })

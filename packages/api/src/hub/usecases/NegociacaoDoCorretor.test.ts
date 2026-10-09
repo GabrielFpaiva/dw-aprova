@@ -7,6 +7,7 @@ import {
 	cliente as clienteTabela,
 	negociacao as negociacaoTabela,
 	retornoCaixa,
+	usuario,
 } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
@@ -178,6 +179,17 @@ describe('hub · B08 negociação do corretor', () => {
 		expect(financiamento?.etapa).toBe('EM_ANALISE')
 		expect(financiamento?.parcelaEstimada).toBe('1847.00')
 		expect(financiamento?.entrada).toBe('42000.00')
+	})
+
+	/** Task 92 (reunião de 08/10): o corretor e o correspondente se falam pelo WhatsApp, à vista no painel. */
+	it('o bloco do financiamento traz o WhatsApp do correspondente, ou nulo', async () => {
+		const { negociacao } = await negociacaoDele()
+		await criarProcesso({ negociacaoId: negociacao.id, etapa: 'EM_ANALISE', abertoPor: CORRESPONDENTE_ID })
+
+		expect((await ler(negociacao.id)).financiamento?.correspondenteWhatsapp).toBeNull()
+
+		await db.update(usuario).set({ whatsapp: '83977776666' }).where(eq(usuario.id, CORRESPONDENTE_ID))
+		expect((await ler(negociacao.id)).financiamento?.correspondenteWhatsapp).toBe('83977776666')
 	})
 
 	describe('a simulação no bloco do financiamento (spec da simulação por PDF, §5)', () => {
