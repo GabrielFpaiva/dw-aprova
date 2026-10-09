@@ -182,6 +182,22 @@ export function Navbar({
 	}, [medir])
 	// fora da gaveta, ela não fica "aberta" para quando a barra voltar a apertar
 	if (!emGaveta && gavetaAberta) setGavetaAberta(false)
+	/**
+	 * A barra que entra ou sai da gaveta sozinha (a janela mudou de largura) esconde o que tinha o foco: o
+	 * menu e as ações, ou o botão da gaveta. O foco de teclado não cai no `body`: vai ao botão, ou ao item
+	 * da tela no menu (review da #233). O sino fica à vista nas duas barras, e o foco nele fica.
+	 */
+	useLayoutEffect(() => {
+		const nav = barra.current
+		const foco = document.activeElement
+		if (!nav || !(foco instanceof HTMLElement) || !nav.contains(foco)) return
+		if (foco.getClientRects().length > 0) return
+		const destino = emGaveta
+			? botaoDaGaveta.current
+			: (nav.querySelector<HTMLElement>('.dwhub-item-menu[aria-current="page"]') ??
+				nav.querySelector<HTMLElement>('.dwhub-item-menu'))
+		destino?.focus()
+	}, [emGaveta])
 
 	useEffect(() => {
 		if (!gavetaAberta) return

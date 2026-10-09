@@ -107,4 +107,37 @@ test.describe('Hub · a navbar entre 1024 e 1440 px (task 47)', () => {
 		await page.setViewportSize({ width: 1024, height: 800 })
 		await expect.poll(async () => (await medir(page)).gaveta).toBe(true)
 	})
+	/**
+	 * Review da #233: a barra que vira gaveta sozinha esconde o menu e as ações; o foco de teclado que estava
+	 * neles não pode cair no `body`. Ele vai ao botão da gaveta, e volta ao menu quando a barra se abre.
+	 */
+	test('o foco não se perde quando a barra entra ou sai da gaveta sozinha', async ({ page }) => {
+		const focoNaNavbar = () =>
+			page.evaluate(() => {
+				const foco = document.activeElement as HTMLElement | null
+				return {
+					naNavbar: !!foco?.closest('nav.dwhub-navbar'),
+					rotulo: foco?.getAttribute('aria-label') ?? foco?.textContent?.trim() ?? '',
+					aVista: !!foco && foco.getClientRects().length > 0,
+				}
+			})
+
+		await page.setViewportSize({ width: 1440, height: 900 })
+		await entrar(page, 'GERENTE', '/dwhub/equipe')
+		await page.locator('.dwhub-navbar-menu .dwhub-item-menu').first().focus()
+
+		await page.setViewportSize({ width: 1024, height: 800 })
+		await expect.poll(async () => (await medir(page)).gaveta).toBe(true)
+		await expect(page.getByRole('button', { name: 'Abrir menu' })).toBeFocused()
+
+		await page.setViewportSize({ width: 1440, height: 900 })
+		await expect.poll(async () => (await medir(page)).gaveta).toBe(false)
+		await expect.poll(focoNaNavbar).toMatchObject({ naNavbar: true, aVista: true })
+
+		// o sino fica à vista nas duas barras: o foco nele fica onde está
+		await page.locator('a.dwhub-notificacoes').focus()
+		await page.setViewportSize({ width: 1024, height: 800 })
+		await expect.poll(async () => (await medir(page)).gaveta).toBe(true)
+		await expect(page.locator('a.dwhub-notificacoes')).toBeFocused()
+	})
 })

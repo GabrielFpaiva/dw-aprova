@@ -4300,6 +4300,11 @@ button.dwhub-linha-acao[aria-busy="true"]::after,
  * Navbar em gaveta (item 13): a barra mostra a marca e o botão; o menu e as ações descem ao abrir. Vale
  * pelo `data-gaveta`, que a `Navbar` liga abaixo de 900 px e quando a barra inteira não cabe (task 47:
  * a do Gerente a 1024), e não mais só pela media query.
+ *
+ * Sem a media query como piso (a spec da task 47 a previa): a navbar nunca vem no HTML do servidor. O
+ * layout `(protegido)` só monta as telas no cliente, depois da sessão, e embaixo da splash; a `Navbar`
+ * mede num `useLayoutEffect`, antes da primeira pintura. O piso repetiria este bloco inteiro sem
+ * mudar o que alguém vê (review da #233).
  */
 .dwhub-navbar[data-gaveta] {
 	flex-wrap: wrap;
