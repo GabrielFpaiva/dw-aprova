@@ -196,7 +196,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   review da #192, `financiamentoEPendencia` da B08.*
 - **Limite técnico no lugar do limite vigente.** Valor configurável pelo Dono (G05,
   `RegrasOperacionais`) vale sobre o teto fixo do código. A API aceitava, o storage recusava
-  depois. *#105, tamanho da imagem × limite do bucket.*
+  depois. *#105, tamanho da imagem × limite do bucket.* O mesmo vale para o **tipo**: a lista de tipos
+  que a API e o `accept` da tela aceitam tem de caber no `allowed_mime_types` do bucket de destino
+  (`supabase/config.toml` e a migration que o define em produção). O WebP passava na API e no diálogo, e
+  o bucket `documentos` recusava o PUT. *Review da #220, print da análise de crédito.*
 - **Limite do banco só na tela.** Coluna `integer` (32 bits), `varchar(n)`: se a tela recusa acima
   do limite, o schema zod da API recusa também, ou a chamada direta (ou a outra tela que manda o
   mesmo campo) vira um 500 do Postgres. *Varredura do corretor, renda em `DeclararRenda` e
