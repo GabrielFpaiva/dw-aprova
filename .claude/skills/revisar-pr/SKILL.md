@@ -461,6 +461,14 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   a falha como "sem painel" (a rota que a API de antes do deploy não tem) fica no erro de vez: o
   `useLeitura` não repete no erro e a leitura viva só relê com dado na tela. Faça a falha virar o
   vazio (`vazioNaFalha`), e a releitura segue até a rota responder. *#187, triagens da C01.*
+  O mesmo vale para a leitura que não tem tela de erro nenhuma: o sino da navbar que falhava na primeira
+  leitura virava um sino apagado, sem "Tentar de novo", e ficava assim até um F5 — o lead de 5 minutos
+  passava sem aviso. Ela relê sem dado (`releSemDado`). *#227, `SinoConectado`.*
+- **Recorte anterior no lugar do erro do recorte novo.** Com o `keepPreviousData` do SWR, o dado da aba
+  ou do limite anterior chega como se fosse do caminho novo, e o `estadoDoCache` esconde o erro quando há
+  dado: o "Ver mais" que falhava deixava os 50 de antes como se fossem os 100, sem o botão para tentar
+  de novo. O `manterAoTrocar` guarda o anterior à parte (`anterior`), e o erro do recorte novo vale.
+  *#227, G02.*
 
 ### 4. Instrução que o usuário não consegue seguir
 
@@ -606,6 +614,9 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   o `EstadoDaTela` (carregando e erro). Quem muda a área ativa ou a ação da tela pronta muda essa
   também, ou o menu pisca na área errada enquanto lê e fica errado se a leitura falha. *#172,
   `DisponibilidadeConectada`.*
+- **Tela fora do menu com área ativa.** `ativa` põe `aria-current="page"` no item: a tela que não é
+  dele (a central de notificações) não destaca nenhum (`NavbarProps.ativa`). A Auditoria destaca a
+  Visão geral só porque o pen a desenha assim. *#227, G02.*
 
 ### 7. Auditoria e documento
 
