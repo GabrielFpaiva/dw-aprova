@@ -158,7 +158,9 @@ export function ImoveisConectada({
 				aoBuscar={setBusca}
 				acao={clienteId ? (abrir ? 'Iniciar negociação' : 'Registrar interesse') : null}
 				preferencias={preferencias}
-				aoEscolherPreferencia={(id, preferencia) => setPreferencias(atual => ({ ...atual, [id]: preferencia }))}
+				aoEscolherPreferencia={(id, preferencia) =>
+					setPreferencias(atual => ({ ...atual, [id]: preferencia }))
+				}
 				agindo={registrando}
 				aoAgir={id => (abrir ? abrirNegociacao(id) : registrarInteresse(id))}
 			/>

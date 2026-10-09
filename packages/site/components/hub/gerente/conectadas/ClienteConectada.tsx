@@ -19,13 +19,13 @@ import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import type { EstadoCivil } from '@/lib/hub/estadoCivil'
 import { diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
-import { imovelDoCliente } from '@/lib/hub/preferenciaDeAndar'
 import { navegar } from '@/lib/hub/navegacao'
 import {
 	caminhoDoCliente,
 	destinoDeAbrirNegociacao,
 	destinoDeRegistrarInteresse,
 } from '@/lib/hub/negociacaoDoCliente'
+import { imovelDoCliente } from '@/lib/hub/preferenciaDeAndar'
 import { type LeituraParaProximoPasso, proximoPasso } from '@/lib/hub/proximoPasso'
 import { useAvisar } from '../../AvisoDoHub'
 import { DocumentosConectada } from '../../corretor/conectadas/DocumentosConectada'
@@ -103,7 +103,8 @@ function dadosDoImovel(u: NonNullable<DetalheLido['unidade']>): { rotulo: string
 	const dados = [{ rotulo: 'Empreendimento', valor: u.empreendimento }]
 	if (u.bloco && u.numero) {
 		dados.push({ rotulo: 'Unidade', valor: `${u.bloco} · ${u.numero} · ${u.andar}º andar` })
-		if (u.metragem) dados.push({ rotulo: 'Metragem', valor: `${Number(u.metragem)} m² · ${u.quartos} quartos` })
+		if (u.metragem)
+			dados.push({ rotulo: 'Metragem', valor: `${Number(u.metragem)} m² · ${u.quartos} quartos` })
 	} else {
 		dados.push({ rotulo: 'Preferência de andar', valor: imovelDoCliente(u) })
 	}

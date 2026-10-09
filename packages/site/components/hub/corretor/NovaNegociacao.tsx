@@ -88,15 +88,12 @@ export function NovaNegociacao(props: NovaNegociacaoProps) {
 							},
 			}}
 		>
-			<Cabecalho
-				titulo="Iniciar negociação"
-				subtitulo={`${props.cliente} · escolha o imóvel do interesse`}
-			/>
+			<Cabecalho titulo="Iniciar negociação" subtitulo={`${props.cliente} · escolha o imóvel do interesse`} />
 			<p className="dwhub-regra" data-tom="warn">
 				<TriangleAlert size={19} />
 				<span>
-					Ao confirmar, os outros interesses deste cliente são encerrados como Não selecionados. Nada sai
-					do estoque: o andar é a preferência do cliente, e o valor é o do empreendimento.
+					Ao confirmar, os outros interesses deste cliente são encerrados como Não selecionados. Nada sai do
+					estoque: o andar é a preferência do cliente, e o valor é o do empreendimento.
 				</span>
 			</p>
 			<Colunas
@@ -113,8 +110,7 @@ export function NovaNegociacao(props: NovaNegociacaoProps) {
 										<span className="dwhub-linha-acao-copy">
 											<strong>{passo.titulo}</strong>
 											<span>
-												{passo.detalhe ??
-													'Os outros interesses deste cliente recebem Não selecionado'}
+												{passo.detalhe ?? 'Os outros interesses deste cliente recebem Não selecionado'}
 											</span>
 										</span>
 									</div>

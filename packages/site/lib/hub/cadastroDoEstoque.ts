@@ -94,7 +94,10 @@ export function validarEmpreendimento(v: ValoresDoEmpreendimento): ErrosDe<Campo
 			: obrigatorio('UF', 'a')
 	// Opcional, como na API: o empreendimento de antes não tinha. Sem ele, a venda não assina.
 	if (v.valor.trim() && !valorDigitado(v.valor))
-		erros.valor = { mensagem: 'Valor inválido. Use só números, como 281.000,00.', pendencia: 'Valor inválido' }
+		erros.valor = {
+			mensagem: 'Valor inválido. Use só números, como 281.000,00.',
+			pendencia: 'Valor inválido',
+		}
 	return erros
 }
 
@@ -138,7 +141,10 @@ export interface EmpreendimentoLido {
 /** "281000.00" vira "281.000", e "281000.50" vira "281.000,50": o formato de quem digita. */
 function valorNaEdicao(decimal: string): string {
 	const n = Number(decimal)
-	return n.toLocaleString('pt-BR', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })
+	return n.toLocaleString('pt-BR', {
+		minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+		maximumFractionDigits: 2,
+	})
 }
 
 export function valoresDoEmpreendimento(e: EmpreendimentoLido): ValoresDoEmpreendimento {

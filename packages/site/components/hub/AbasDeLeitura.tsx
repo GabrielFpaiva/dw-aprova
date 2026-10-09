@@ -24,10 +24,7 @@ export interface InteresseNaAba {
 
 export function AbaInteresses({ interesses }: { interesses: InteresseNaAba[] }) {
 	return (
-		<Painel
-			titulo="Interesses"
-			subtitulo="Os imóveis em que o cliente manifestou interesse, do mais recente"
-		>
+		<Painel titulo="Interesses" subtitulo="Os imóveis em que o cliente manifestou interesse, do mais recente">
 			{interesses.length === 0 ? (
 				<p className="dwhub-estado">O cliente ainda não manifestou interesse em nenhum imóvel.</p>
 			) : (

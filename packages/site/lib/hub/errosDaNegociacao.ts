@@ -14,7 +14,8 @@ const MENSAGEM: Record<string, string> = {
 	TROCA_PELA_MESMA_UNIDADE: 'Escolha uma unidade diferente da atual.',
 	// task 93: a negociação sem unidade não troca, e assina com o valor do prédio
 	NEGOCIACAO_SEM_UNIDADE: 'Esta negociação não tem unidade para trocar.',
-	EMPREENDIMENTO_SEM_VALOR: 'Este empreendimento está sem valor. Peça ao Gerente para informar o valor em Imóveis.',
+	EMPREENDIMENTO_SEM_VALOR:
+		'Este empreendimento está sem valor. Peça ao Gerente para informar o valor em Imóveis.',
 	ETAPA_NAO_ADMITE_TROCA: MUDOU_DE_ETAPA,
 	ETAPA_NAO_ADMITE_CANCELAMENTO: MUDOU_DE_ETAPA,
 	ETAPA_NAO_ADMITE_AVISO_DE_DESISTENCIA: MUDOU_DE_ETAPA,

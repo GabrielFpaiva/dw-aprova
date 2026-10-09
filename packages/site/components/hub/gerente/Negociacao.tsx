@@ -75,7 +75,9 @@ export function Negociacao(props: NegociacaoProps) {
 				lateral={
 					<>
 						<Painel
-							titulo={props.unidade.semUnidade ? 'Imóvel da negociação' : tituloDaUnidade(negociacao.situacao)}
+							titulo={
+								props.unidade.semUnidade ? 'Imóvel da negociação' : tituloDaUnidade(negociacao.situacao)
+							}
 							acao={{ rotulo: 'Ver imóvel', href: props.unidade.href }}
 						>
 							<ListaDados dados={props.unidade.dados} />

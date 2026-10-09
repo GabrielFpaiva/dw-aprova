@@ -30,7 +30,9 @@ describe('hub · B10 sem unidade', () => {
 	})
 
 	it('o subtítulo diz o que a tela pede', () => {
-		expect(subtituloDaB10(3, null)).toBe('3 empreendimentos à venda · consulta apenas, o estoque é do Gerente')
+		expect(subtituloDaB10(3, null)).toBe(
+			'3 empreendimentos à venda · consulta apenas, o estoque é do Gerente',
+		)
 		expect(subtituloDaB10(1, null)).toBe('1 empreendimento à venda · consulta apenas, o estoque é do Gerente')
 		expect(subtituloDaB10(3, 'INTERESSE')).toBe(
 			'Escolha o empreendimento e a preferência de andar para registrar o interesse do cliente',

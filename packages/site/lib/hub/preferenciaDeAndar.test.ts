@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'bun:test'
-import { detalheDoImovel, imovelDoCliente, PREFERENCIAS_DE_ANDAR, rotuloDaPreferencia } from './preferenciaDeAndar'
+import {
+	detalheDoImovel,
+	imovelDoCliente,
+	PREFERENCIAS_DE_ANDAR,
+	rotuloDaPreferencia,
+} from './preferenciaDeAndar'
 
 /** Task 93 (reunião de 08/10): o cliente não escolhe unidade, só a preferência de andar. */
 describe('hub · preferência de andar', () => {

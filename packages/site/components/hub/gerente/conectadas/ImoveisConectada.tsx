@@ -5,8 +5,8 @@ import { useRef } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { type CapaNaTela, capasQueFicam } from '@/lib/hub/capaEstavel'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { numerosDaA09 } from '@/lib/hub/estoqueDoCorretor'
+import { caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { dinheiro } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import { useAcao } from '@/lib/hub/useAcao'
@@ -21,7 +21,13 @@ import { Imoveis, type SituacaoEmpreendimento } from '../Imoveis'
  * ficam de fora.
  */
 interface EstoqueLido {
-	empreendimentos: { id: string; nome: string; publicado: boolean; valor?: string | null; capa: string | null }[]
+	empreendimentos: {
+		id: string
+		nome: string
+		publicado: boolean
+		valor?: string | null
+		capa: string | null
+	}[]
 }
 
 const SITUACOES: readonly SituacaoEmpreendimento[] = ['PUBLICADO', 'PRE_LANCAMENTO']

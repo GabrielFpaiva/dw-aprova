@@ -4,6 +4,8 @@ import { VisaoGeral as VisaoGeralCorrespondente } from './correspondente/VisaoGe
 import * as VisaoGeralCorrespondenteStories from './correspondente/VisaoGeral.stories'
 import { ClientesDoCorretor } from './corretor/Clientes'
 import * as ClientesDoCorretorStories from './corretor/Clientes.stories'
+import { ImoveisDoCorretor } from './corretor/Imoveis'
+import * as ImoveisDoCorretorStories from './corretor/Imoveis.stories'
 import { Interesses } from './corretor/Interesses'
 import * as InteressesStories from './corretor/Interesses.stories'
 import { LeadsDoCorretor } from './corretor/Leads'
@@ -20,8 +22,6 @@ import { Financiamentos } from './gerente/Financiamentos'
 import * as FinanciamentosStories from './gerente/Financiamentos.stories'
 import { Imoveis } from './gerente/Imoveis'
 import * as ImoveisStories from './gerente/Imoveis.stories'
-import { ImoveisDoCorretor } from './corretor/Imoveis'
-import * as ImoveisDoCorretorStories from './corretor/Imoveis.stories'
 
 const args = <T,>(story: { args?: unknown }) => story.args as T
 
