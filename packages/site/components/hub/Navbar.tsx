@@ -178,6 +178,7 @@ export function Navbar({
 			data-slot="navbar"
 			aria-label="Hub"
 			data-gaveta-aberta={gavetaAberta || undefined}
+			data-com-notch={papel ? true : undefined}
 		>
 			{papel ? (
 				<div className="dwhub-navbar-notch" data-slot="notch">
