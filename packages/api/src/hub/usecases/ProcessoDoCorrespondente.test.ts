@@ -5,7 +5,12 @@ import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db, pool } from '@shared/db/drizzle'
-import { cliente, documentoPersonalizado, negociacao as negociacaoTabela, usuario } from '@shared/db/drizzle/schema'
+import {
+	cliente,
+	documentoPersonalizado,
+	negociacao as negociacaoTabela,
+	usuario,
+} from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
