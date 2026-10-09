@@ -379,6 +379,26 @@ describe('hub · o intervalo de cada leitura viva', () => {
 		])
 			expect({ chave, ms: intervaloDaReleitura(chave) }).toEqual({ chave, ms: INTERVALO_DA_RELEITURA_MS })
 	})
+
+	/** O sino do corretor (task 23) relê na volta da B02: o lead enviado tem 5 minutos para o aceite. */
+	it('a leitura que pede o próprio intervalo fica com ele', () => {
+		expect(
+			intervaloDaReleitura('/notificacoes?naoLidas=true&limite=1', INTERVALO_DAS_LISTAS_DE_CHEGADA_MS),
+		).toBe(INTERVALO_DAS_LISTAS_DE_CHEGADA_MS)
+		expect(intervaloDaReleitura('/notificacoes?naoLidas=true&limite=1')).toBe(INTERVALO_DA_RELEITURA_MS)
+	})
+})
+
+describe('hub · a central de notificações relê sozinha (task 23)', () => {
+	it('o sino e a lista da G02, em qualquer aba', () => {
+		expect(releSozinha('/notificacoes?naoLidas=true&limite=1')).toBe(true)
+		expect(releSozinha('/notificacoes?limite=50')).toBe(true)
+		expect(releSozinha('/notificacoes')).toBe(true)
+	})
+
+	it('as preferências da G04 não: só mudam por quem está nela', () => {
+		expect(releSozinha('/notificacoes/preferencias')).toBe(false)
+	})
 })
 
 describe('hub · a resposta que encerra a sessão', () => {

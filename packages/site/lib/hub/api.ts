@@ -286,6 +286,8 @@ const LEITURAS_VIVAS: readonly RegExp[] = [
 	/^\/hub\/correspondente\/triagens$/,
 	// o follow-up mensal (task 71): o Gerente e o corretor de origem registram no mesmo cliente
 	/^\/follow-ups$/,
+	// o sino e a G02 (task 23): o aviso nasce da ação de outra pessoa; as preferências da G04 ficam de fora
+	/^\/notificacoes(\?.*)?$/,
 ]
 
 export function releSozinha(chave: string | null): boolean {
@@ -298,8 +300,12 @@ const LISTAS_DE_CHEGADA: readonly RegExp[] = [
 	/^\/hub\/(corretor|admin)\/clientes(\?.*)?$/,
 ]
 
-/** De quanto em quanto tempo a leitura viva relê com a tela aberta. */
-export function intervaloDaReleitura(chave: string): number {
+/**
+ * De quanto em quanto tempo a leitura viva relê com a tela aberta. A leitura que pede o próprio intervalo
+ * (`OpcoesDaLeitura.intervalo`) fica com ele: o sino do corretor relê na volta da B02 (task 23).
+ */
+export function intervaloDaReleitura(chave: string, proprio?: number): number {
+	if (proprio !== undefined) return proprio
 	return LISTAS_DE_CHEGADA.some(lista => lista.test(chave))
 		? INTERVALO_DAS_LISTAS_DE_CHEGADA_MS
 		: INTERVALO_DA_RELEITURA_MS
@@ -447,6 +453,12 @@ export interface OpcoesDaLeitura {
 	 * sozinha; com o vazio, a releitura segue, e o painel aparece quando a rota responder.
 	 */
 	vazioNaFalha?: unknown
+	/**
+	 * A volta da releitura sozinha, no lugar da que o caminho tem (`intervaloDaReleitura`). Só vale para
+	 * leitura viva (`releSozinha`). O sino (task 23) é o mesmo caminho para todo papel e relê mais depressa
+	 * para o corretor.
+	 */
+	intervalo?: number
 }
 
 /**
@@ -487,7 +499,12 @@ export function useLeitura<T>(
 			keepPreviousData: opcoes.manterAoTrocar ?? false,
 		},
 	)
-	useReleituraSozinha(caminho, { temDado: data !== undefined, relendo: isValidating }, reler)
+	useReleituraSozinha(
+		caminho,
+		{ temDado: data !== undefined, relendo: isValidating },
+		reler,
+		opcoes.intervalo,
+	)
 	// a marca é do caminho, não desta tela: quem só monta a mesma leitura também não acende a barra
 	const sozinha = useSyncExternalStore(
 		assinarReleitura,
@@ -523,12 +540,13 @@ function useReleituraSozinha(
 	caminho: string | null,
 	tela: { temDado: boolean; relendo: boolean },
 	reler: () => Promise<unknown>,
+	proprio?: number,
 ): void {
 	const agora = useRef({ caminho, ...tela })
 	agora.current = { caminho, ...tela }
 	const viva = releSozinha(caminho)
 	// a troca de aba fica na mesma lista, com a mesma volta: não reinicia o intervalo
-	const intervalo = caminho === null ? INTERVALO_DA_RELEITURA_MS : intervaloDaReleitura(caminho)
+	const intervalo = caminho === null ? INTERVALO_DA_RELEITURA_MS : intervaloDaReleitura(caminho, proprio)
 	useEffect(() => {
 		if (!viva) return
 		const tentar = (motivo: 'intervalo' | 'foco' | 'abrir') => {
