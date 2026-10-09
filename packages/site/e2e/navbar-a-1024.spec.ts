@@ -1,0 +1,110 @@
+import { expect, type Page, type Route, test } from '@playwright/test'
+import { mockLoginComSucesso } from './helpers/supabase-mock'
+
+/**
+ * Task 47: a navbar de verdade de cada papel, com a busca global, o sino e a ação verde da tela, entre 1024
+ * e 1440 px. Medida em 09/10, antes da task: a 1024 a do Gerente passava 27 a 78 px do padding, a página
+ * rolava de lado e a busca sumia (0 px); a do correspondente nos Financiamentos cabia, mas também sem a
+ * busca. A API é falsa: as telas mostram o erro dentro do quadro, e a navbar é a do papel.
+ */
+
+const API = 'http://localhost:3101'
+const json = (route: Route, corpo: unknown, status = 200) =>
+	route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(corpo) })
+
+async function entrar(page: Page, papel: string, tela: string) {
+	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
+	await page.route(`${API}/equipe/me`, r => json(r, { id: 'e2e', nome: 'Ana Lima', papel }))
+	await page.route(new RegExp(`^${API}/notificacoes`), r =>
+		json(r, { itens: [], contagem: { total: 3, naoLidas: 2, porTipo: {} }, limite: 1, offset: 0 }),
+	)
+	await page.route(new RegExp(`^${API}/(?!equipe/me|notificacoes)`), r =>
+		r.fulfill({ status: 500, body: '' }),
+	)
+	await page.goto('/dwhub/login')
+	await page.getByLabel('E-mail').fill('ana.lima@dwaprova.com.br')
+	await page.getByLabel('Senha').fill('senha-correta-123')
+	await page.getByRole('button', { name: /^Entrar$/ }).click()
+	await expect(page).toHaveURL(/\/dwhub$/)
+	if (tela !== '/dwhub') await page.goto(tela)
+	await page.waitForSelector('nav.dwhub-navbar')
+}
+
+/** O que a barra mostra e se algo passa dela ou da janela. */
+function medir(page: Page) {
+	return page.evaluate(() => {
+		const nav = document.querySelector('nav.dwhub-navbar') as HTMLElement
+		const busca = nav.querySelector('.dwhub-busca-global') as HTMLElement | null
+		const visivel = (el: Element | null) => !!el && getComputedStyle(el).display !== 'none'
+		return {
+			gaveta: nav.hasAttribute('data-gaveta'),
+			vaza: nav.scrollWidth > nav.clientWidth + 1,
+			paginaRola: document.documentElement.scrollWidth > window.innerWidth,
+			busca: busca && visivel(busca) ? busca.getBoundingClientRect().width : null,
+		}
+	})
+}
+
+const QUEM_VAZAVA: [string, string, string][] = [
+	['GERENTE', '/dwhub', 'Novo lead'],
+	['GERENTE', '/dwhub/imoveis', 'Novo empreendimento'],
+	['GERENTE', '/dwhub/equipe', 'Convidar usuário'],
+	['CORRESPONDENTE', '/dwhub/financiamentos', 'Nova simulação'],
+]
+
+test.describe('Hub · a navbar entre 1024 e 1440 px (task 47)', () => {
+	for (const [papel, tela, acao] of QUEM_VAZAVA)
+		test(`${papel} em ${tela} a 1024: vira gaveta, nada vaza, e a gaveta abre com a busca e "${acao}"`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width: 1024, height: 800 })
+			await entrar(page, papel, tela)
+
+			await expect.poll(async () => (await medir(page)).gaveta).toBe(true)
+			const fechada = await medir(page)
+			expect(fechada.vaza).toBe(false)
+			expect(fechada.paginaRola).toBe(false)
+			// o sino fica na barra, ao lado do botão da gaveta (task 23)
+			await expect(page.locator('a.dwhub-notificacoes')).toBeVisible()
+
+			await page.getByRole('button', { name: 'Abrir menu' }).click()
+			await expect(page.locator('.dwhub-navbar-menu .dwhub-item-menu').first()).toBeVisible()
+			await expect(page.getByRole('button', { name: acao })).toBeVisible()
+			expect((await medir(page)).paginaRola).toBe(false)
+		})
+
+	test('o corretor a 1024 continua com a barra inteira e a busca apertada, como o pen', async ({ page }) => {
+		await page.setViewportSize({ width: 1024, height: 800 })
+		await entrar(page, 'CORRETOR', '/dwhub/clientes')
+
+		await expect(page.getByRole('button', { name: 'Novo cliente' })).toBeVisible()
+		const medida = await medir(page)
+		expect(medida.gaveta).toBe(false)
+		expect(medida.vaza).toBe(false)
+		expect(medida.busca).toBeGreaterThanOrEqual(120)
+	})
+
+	for (const [papel, tela] of QUEM_VAZAVA)
+		test(`${papel} em ${tela} a 1440: a barra inteira, como no pen`, async ({ page }) => {
+			await page.setViewportSize({ width: 1440, height: 900 })
+			await entrar(page, papel, tela)
+
+			await expect(page.locator('.dwhub-navbar-menu .dwhub-item-menu').first()).toBeVisible()
+			const medida = await medir(page)
+			expect(medida.gaveta).toBe(false)
+			expect(medida.vaza).toBe(false)
+		})
+
+	/** Ao alargar a janela, a barra sai da gaveta; ao estreitar, volta: a medida acompanha a largura. */
+	test('a gaveta acompanha a largura da janela', async ({ page }) => {
+		await page.setViewportSize({ width: 1024, height: 800 })
+		await entrar(page, 'GERENTE', '/dwhub/equipe')
+		await expect.poll(async () => (await medir(page)).gaveta).toBe(true)
+
+		await page.setViewportSize({ width: 1440, height: 900 })
+		await expect.poll(async () => (await medir(page)).gaveta).toBe(false)
+
+		await page.setViewportSize({ width: 1024, height: 800 })
+		await expect.poll(async () => (await medir(page)).gaveta).toBe(true)
+	})
+})

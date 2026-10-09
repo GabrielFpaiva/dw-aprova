@@ -3,7 +3,8 @@
 import { Building2, type LucideIcon, Menu, X } from 'lucide-react'
 import { motion, useReducedMotionConfig } from 'motion/react'
 import Link from 'next/link'
-import { useContext, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { LARGURA_DA_GAVETA, navbarEmGaveta } from '@/lib/hub/gavetaDaNavbar'
 import { TRANSICAO_DO_SUBLINHADO } from '@/lib/hub/movimento'
 import { PerfilDoHubContext } from '@/lib/hub/perfil'
 import { AreasDoPapel } from './areasDoPapel'
@@ -122,10 +123,9 @@ export type AcaoDaNavbar = { rotulo: string; icone: LucideIcon } & (
  * quem busca, e o sino da central de notificações (G02, task 23), que voltou com a tela: saiu na #134
  * porque uma bolinha sempre acesa não dizia nada, e agora acende só com não lidas.
  *
- * Abaixo de ~900 px (o bloco "Celular e telas estreitas" no fim do `catalogo.css`) o menu e as ações
- * não cabem na barra: saem dela e ficam atrás do botão de gaveta, que abre a navbar para baixo. O sino
- * fica na barra, ao lado do botão: é aviso, não ação. O pen não desenha essa versão; no desktop o botão
- * não aparece e a barra é a do nó.
+ * Abaixo de 900 px, ou quando a barra inteira não cabe (task 47: a do Gerente a 1024), o menu e as ações
+ * saem dela e ficam atrás do botão de gaveta (`data-gaveta`), que abre a navbar para baixo. O sino fica
+ * na barra, ao lado do botão: é aviso, não ação. O pen não desenha essa versão; a 1440 a barra é a do nó.
  */
 export function Navbar({
 	ativa,
@@ -153,6 +153,36 @@ export function Navbar({
 	const barra = useRef<HTMLElement>(null)
 	const botaoDaGaveta = useRef<HTMLButtonElement>(null)
 
+	// A gaveta vale abaixo de 900 px e também quando a barra inteira não cabe (task 47): ver `navbarEmGaveta`.
+	const [emGaveta, setEmGaveta] = useState(false)
+	const medir = useCallback(() => {
+		const nav = barra.current
+		if (!nav) return
+		// mede a barra inteira: sem a gaveta por um instante, na mesma volta, antes da pintura
+		const tinha = nav.hasAttribute('data-gaveta')
+		if (tinha) nav.removeAttribute('data-gaveta')
+		const busca = nav.querySelector<HTMLElement>(':scope > .dwhub-navbar-acoes > .dwhub-busca-global')
+		const medida = {
+			estreita: window.matchMedia(`(max-width: ${LARGURA_DA_GAVETA}px)`).matches,
+			conteudo: nav.scrollWidth,
+			busca: busca ? busca.getBoundingClientRect().width : null,
+			disponivel: nav.clientWidth,
+		}
+		if (tinha) nav.setAttribute('data-gaveta', '')
+		setEmGaveta(navbarEmGaveta(medida))
+	}, [])
+	// a cada render (a ação da tela chega depois, sem a barra mudar de tamanho) e a cada largura nova
+	useLayoutEffect(() => medir())
+	useLayoutEffect(() => {
+		const nav = barra.current
+		if (!nav || typeof ResizeObserver === 'undefined') return
+		const observador = new ResizeObserver(() => medir())
+		observador.observe(nav)
+		return () => observador.disconnect()
+	}, [medir])
+	// fora da gaveta, ela não fica "aberta" para quando a barra voltar a apertar
+	if (!emGaveta && gavetaAberta) setGavetaAberta(false)
+
 	useEffect(() => {
 		if (!gavetaAberta) return
 		const aoTeclar = (evento: KeyboardEvent) => {
@@ -177,6 +207,7 @@ export function Navbar({
 			className="dwhub-navbar"
 			data-slot="navbar"
 			aria-label="Hub"
+			data-gaveta={emGaveta || undefined}
 			data-gaveta-aberta={gavetaAberta || undefined}
 		>
 			<Link className="dwhub-navbar-marca" href="/dwhub">
