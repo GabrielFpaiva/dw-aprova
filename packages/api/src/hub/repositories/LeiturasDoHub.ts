@@ -199,6 +199,11 @@ export interface DetalheDoClienteLido {
 	 */
 	negociacaoId: string | null
 	/**
+	 * Sem negociação que conta, a mais recente cancelada (task 44): as abas dizem que ela foi cancelada,
+	 * em vez de "ainda não tem negociação". `id` só para quem a abre, pela mesma régua do `negociacaoId`.
+	 */
+	negociacaoCancelada: { id: string | null; unidade: string; canceladaEm: Date } | null
+	/**
 	 * O imóvel do cliente. Task 93 (reunião de 08/10): sem unidade, só o empreendimento, a preferência de andar e
 	 * o valor dele; os campos da unidade ficam nulos (eles só existem no que veio de antes).
 	 */

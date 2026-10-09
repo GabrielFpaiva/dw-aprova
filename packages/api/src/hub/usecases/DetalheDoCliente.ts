@@ -50,6 +50,13 @@ export const DetalheDoClienteOutputSchema = z.object({
 	responsaveis: z.array(z.object({ papel: z.enum(['CORRETOR', 'CORRESPONDENTE']), nome: z.string() })),
 	/** A negociação que conta (a mais recente não cancelada); null sem negociação. */
 	negociacaoId: z.string().nullable(),
+	/**
+	 * Sem negociação que conta, a mais recente cancelada (task 44), para as abas Negociação e
+	 * Financiamento. `id` nulo quando quem lê não abre a B08 dela (a do corretor antigo).
+	 */
+	negociacaoCancelada: z
+		.object({ id: z.string().nullable(), unidade: z.string(), canceladaEm: z.date() })
+		.nullable(),
 	unidade: z
 		.object({
 			empreendimentoId: z.string(),

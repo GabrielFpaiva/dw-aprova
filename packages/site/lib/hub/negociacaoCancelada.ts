@@ -1,0 +1,18 @@
+import { data } from './formatar'
+
+/**
+ * A negociação cancelada mais recente do cliente sem negociação que conta (`negociacaoCancelada` do
+ * detalhe do cliente, task 44). `id` nulo quando quem lê não abre a B08 dela.
+ */
+export interface NegociacaoCanceladaLida {
+	id: string | null
+	unidade: string
+	/** Texto ISO no JSON da leitura. */
+	canceladaEm: Date | string
+}
+
+/** O texto das abas Negociação e Financiamento sem negociação que conta. */
+export function textoSemNegociacao(cancelada: NegociacaoCanceladaLida | null | undefined): string {
+	if (!cancelada) return 'Este cliente ainda não tem negociação.'
+	return `A negociação de ${cancelada.unidade} foi cancelada em ${data(new Date(cancelada.canceladaEm))}.`
+}

@@ -20,6 +20,7 @@ import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import type { EstadoCivil } from '@/lib/hub/estadoCivil'
 import { diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
+import { type NegociacaoCanceladaLida, textoSemNegociacao } from '@/lib/hub/negociacaoCancelada'
 import {
 	caminhoDoCliente,
 	destinoDeAbrirNegociacao,
@@ -32,6 +33,7 @@ import { DocumentosConectada } from '../../corretor/conectadas/DocumentosConecta
 import { NegociacaoDoCorretorConectada } from '../../corretor/conectadas/NegociacaoConectada'
 import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
 import { EstadoDaTela } from '../../EstadoDaTela'
+import { LinkDeAcao } from '../../LinkDeAcao'
 import { type EtapaCliente, etapaDoCliente, rotuloNoCabecalho } from '../../etapas'
 import { AvisoEmConstrucao } from '../../perfil/EmConstrucao'
 import { type AbaCliente, Cliente, type ClienteProps } from '../Cliente'
@@ -84,6 +86,8 @@ interface DetalheLido {
 	} | null
 	/** A negociação viva do cliente: a B16 do corretor mostra ela nas abas. */
 	negociacaoId: string | null
+	/** Sem a viva, a cancelada mais recente (task 44); a API de antes não manda. */
+	negociacaoCancelada?: NegociacaoCanceladaLida | null
 }
 
 /** Como a situação da unidade se lê do ponto de vista deste cliente. */
@@ -337,6 +341,21 @@ export function ClienteConectada({
 				})
 		}
 	}
+	// Task 44: a cancelada não é "ainda não tem"; o link vai à B08 (corretor) ou à A06 (Gerente), pela mesma rota
+	const cancelada = leitura.dados.negociacaoCancelada
+	const semNegociacao = (
+		<p className="dwhub-estado">
+			{textoSemNegociacao(cancelada)}
+			{cancelada?.id ? (
+				<>
+					{' '}
+					<LinkDeAcao aoClicar={() => navegar(`/dwhub/negociacoes/${cancelada.id}`)}>
+						Ver negociação cancelada
+					</LinkDeAcao>
+				</>
+			) : null}
+		</p>
+	)
 	const conteudoDaAba = (): ReactNode => {
 		// As abas de leitura, para os dois papéis: a API recorta o corretor pela carteira.
 		if (aba === 'INTERESSES') return <InteressesDoClienteConectada clienteId={id} />
@@ -368,7 +387,7 @@ export function ClienteConectada({
 					aoAtenderEntrega={() => setPedirEntrega(false)}
 				/>
 			) : (
-				<p className="dwhub-estado">Este cliente ainda não tem negociação aberta.</p>
+				semNegociacao
 			)
 		// O Gerente vê as mesmas abas, só leitura (decisão 11 do Hub sem admin): a negociação pela A06 dele.
 		if (!doCorretor && aba === 'DOCUMENTOS')
@@ -385,7 +404,7 @@ export function ClienteConectada({
 					aoMudar={recarregar}
 				/>
 			) : (
-				<p className="dwhub-estado">Este cliente ainda não tem negociação aberta.</p>
+				semNegociacao
 			)
 		return <AvisoEmConstrucao id="abas-do-cliente" />
 	}
