@@ -116,7 +116,7 @@ export function Imoveis(props: ImoveisProps) {
 						{ rotulo: 'EMPREENDIMENTO', destaque: true },
 						{ rotulo: 'VALOR', largura: 170, alinhar: 'right' },
 						{ rotulo: 'SITUAÇÃO', largura: 150 },
-						{ rotulo: 'AÇÕES', largura: 200 },
+						{ rotulo: 'AÇÕES', largura: 200, acoes: true },
 					]}
 					linhas={props.empreendimentos.map(e => ({
 						id: e.id,
