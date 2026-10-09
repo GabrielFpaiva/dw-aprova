@@ -1037,7 +1037,15 @@ export interface ProcessoDoCorrespondenteLido {
 		nome: string | null
 	}[]
 	/** Os pedidos de documento personalizado ainda sem arquivo (task 89). */
-	pedidos: { id: string; nome: string; descricao: string; pedidoEm: Date; pedidoPor: string | null }[]
+	pedidos: {
+		id: string
+		nome: string
+		descricao: string
+		pedidoEm: Date
+		pedidoPor: string | null
+		/** Task 97: quem lê pediu e ninguém anexou nada, nem um envio parado; a C02 oferece "Cancelar pedido". */
+		podeCancelar: boolean
+	}[]
 	/** Se a C02 oferece "Pedir documento": só com a negociação viva (task 89). */
 	podePedirDocumento: boolean
 	/** A negociação do processo: as anotações são dela, e o "Adicionar etapa" escreve nela. */

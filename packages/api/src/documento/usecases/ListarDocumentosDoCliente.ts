@@ -138,6 +138,11 @@ const PersonalizadoSchema = ItemSchema.omit({ tipo: true }).extend({
 	negociacaoId: z.string(),
 	pedidoPorNome: z.string().nullable(),
 	pedidoEm: z.date(),
+	/**
+	 * Task 97: o pedido da negociação ativa que quem lê pediu (ou qualquer um, para o Gerente), sem
+	 * nenhum documento apontando para a vaga, nem um envio parado. A B09 e a D05 oferecem "Cancelar pedido".
+	 */
+	podeCancelar: z.boolean(),
 })
 
 export const ListarDocumentosDoClienteOutputSchema = z.object({
@@ -344,6 +349,10 @@ export class ListarDocumentosDoCliente extends Handler<
 							negociacaoId: vaga.negociacaoId.value,
 							pedidoPorNome: nomes.get(vaga.criadoPor.value) ?? null,
 							pedidoEm: vaga.criadoEm,
+							podeCancelar:
+								vaga.negociacaoId.value === negociacaoAtivaId &&
+								(vaga.criadoPor.value === usuario.id || usuario.papel === Papel.GERENTE) &&
+								!documentosDoCliente.some(d => d.personalizado?.id.value === vaga.id.value),
 						}
 					})(),
 				]

@@ -8,7 +8,13 @@ import { baixarPrintDaAnalise, resumoDoCredito } from '@/lib/hub/analiseDeCredit
 import { erroDoArquivo } from '@/lib/hub/anexo'
 import { comAnotacoes } from '@/lib/hub/anotacao'
 import { baixarArquivo, chamarApi, ErroDaApi } from '@/lib/hub/api'
-import { enviarDocumentoPersonalizado, mensagemDoPersonalizado } from '@/lib/hub/documentoPersonalizado'
+import {
+	cancelarPedido,
+	encerraOCancelamento,
+	enviarDocumentoPersonalizado,
+	mensagemDoCancelamento,
+	mensagemDoPersonalizado,
+} from '@/lib/hub/documentoPersonalizado'
 import {
 	corpoDoEnvio,
 	type EnvioDigitado,
@@ -27,6 +33,7 @@ import { useAnaliseDeCredito } from '@/lib/hub/useAnaliseDeCredito'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { DialogoDeAnaliseDeCredito } from '../../DialogoDeAnaliseDeCredito'
 import { DialogoDeAnotacao } from '../../DialogoDeAnotacao'
+import { DialogoDeCancelarPedido } from '../../DialogoDeCancelarPedido'
 import { DialogoDeMotivo } from '../../DialogoDeMotivo'
 import { DialogoDoDocumentoPersonalizado } from '../../DialogoDoDocumentoPersonalizado'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -131,6 +138,15 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 		enviando?: boolean
 		erro?: string
 	} | null>(null)
+	/** O "Cancelar pedido" da aba Documentos (task 97): o pedido em confirmação, e a resposta da API. */
+	const [cancelando, setCancelando] = useState<{
+		id: string
+		nome: string
+		enviando?: boolean
+		erro?: string
+	} | null>(null)
+	/** Trava o segundo clique no mesmo instante: o `enviando` só chega na próxima renderização. */
+	const cancelamentoEmVoo = useRef(false)
 	const base = `/dwhub/financiamentos/${id}`
 	const navbar = {
 		ativa: 'financiamentos' as const,
@@ -347,6 +363,31 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 			outroEmVoo.current = false
 		}
 	}
+	/**
+	 * Cancela o pedido confirmado (task 97). Fecha o diálogo só depois de reler, para a linha não piscar; a
+	 * recusa que diz que a tela está velha (já tem arquivo, sumiu) também fecha e relê.
+	 */
+	const confirmarCancelamento = async () => {
+		if (!cancelando || cancelando.enviando || cancelamentoEmVoo.current) return
+		cancelamentoEmVoo.current = true
+		setCancelando({ ...cancelando, enviando: true, erro: undefined })
+		try {
+			await cancelarPedido(cancelando.id)
+			await leitura.recarregar()
+			setCancelando(null)
+			setAviso({ texto: `O pedido de ${cancelando.nome} foi cancelado.`, chave: Date.now() })
+		} catch (e) {
+			if (encerraOCancelamento(e)) {
+				await leitura.recarregar()
+				setCancelando(null)
+				setAviso({ texto: mensagemDoCancelamento(e), chave: Date.now() })
+				return
+			}
+			setCancelando({ ...cancelando, enviando: false, erro: mensagemDoCancelamento(e) })
+		} finally {
+			cancelamentoEmVoo.current = false
+		}
+	}
 	/** A ação vem da API; se a releitura a tirar (outra pessoa registrou), o diálogo some com ela. */
 	const podeAnalisar = l.acoes.includes('REGISTRAR_ANALISE_DE_CREDITO')
 	/** A análise registrada, com a descrição e o print (task 96) quando a API os manda. */
@@ -421,7 +462,13 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 						situacao: d.situacao,
 						href: `/dwhub/documentos/${d.id}`,
 					})),
-					...(l.pedidos ?? []).map(v => ({ id: v.id, nome: v.nome, situacao: 'PEDIDO' as const })),
+					...(l.pedidos ?? []).map(v => ({
+						id: v.id,
+						nome: v.nome,
+						situacao: 'PEDIDO' as const,
+						// task 97: a API manda `podeCancelar` só ao correspondente que pediu, sem arquivo nenhum
+						aoCancelar: v.podeCancelar ? () => setCancelando({ id: v.id, nome: v.nome }) : undefined,
+					})),
 				]}
 				aoPedirDocumento={
 					l.podePedirDocumento && l.negociacaoId && !andamento.ocupada
@@ -527,6 +574,15 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 							setRefazer(null)
 						}}
 						aoConfirmar={refazerSimulacao}
+					/>
+				) : cancelando ? (
+					<DialogoDeCancelarPedido
+						key="cancelar-pedido"
+						nome={cancelando.nome}
+						enviando={cancelando.enviando}
+						erro={cancelando.erro}
+						aoVoltar={() => setCancelando(null)}
+						aoConfirmar={confirmarCancelamento}
 					/>
 				) : outro && l.negociacaoId ? (
 					<DialogoDoDocumentoPersonalizado

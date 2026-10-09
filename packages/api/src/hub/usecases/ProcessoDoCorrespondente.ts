@@ -90,6 +90,8 @@ export const ProcessoDoCorrespondenteOutputSchema = z.object({
 			descricao: z.string(),
 			pedidoEm: z.date(),
 			pedidoPor: z.string().nullable(),
+			/** Task 97: quem lê pediu, e ninguém anexou nada (nem um envio parado). */
+			podeCancelar: z.boolean(),
 		}),
 	),
 	/** Se a C02 oferece "Pedir documento": só com a negociação viva (task 89). */

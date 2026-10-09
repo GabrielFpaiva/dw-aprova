@@ -149,6 +149,18 @@ describe('rotas do documento', () => {
 		expect(await anexo.json()).toEqual({ error: 'DOCUMENTO_NAO_ENCONTRADO' })
 	})
 
+	/**
+	 * Task 97: o cancelamento do pedido chega ao usecase (só ele lança este 404), com a injeção dos quatro
+	 * repositórios resolvida pelo container.
+	 */
+	it('DELETE /documentos/personalizados/:id chega em CancelarPedidoDeDocumento', async () => {
+		usuarioAtual = { id: CORRESPONDENTE, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE }
+		const resposta = await app.request(`/documentos/personalizados/${randomUUID()}`, { method: 'DELETE' })
+
+		expect(resposta.status).toBe(404)
+		expect(await resposta.json()).toEqual({ error: 'DOCUMENTO_PERSONALIZADO_NAO_ENCONTRADO' })
+	})
+
 	/** A B09 ganhou a vaga personalizada (task 89) no construtor: a injeção ainda resolve. */
 	it('GET /clientes/:id/documentos chega em ListarDocumentosDoCliente', async () => {
 		usuarioAtual = { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR }

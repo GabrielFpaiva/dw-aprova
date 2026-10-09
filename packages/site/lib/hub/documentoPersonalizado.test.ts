@@ -5,6 +5,8 @@ import {
 	corpoDoAnexoPersonalizado,
 	corpoDoPersonalizado,
 	detalheDoPedido,
+	encerraOCancelamento,
+	mensagemDoCancelamento,
 	mensagemDoPersonalizado,
 	pedidoCompleto,
 	vagaDaChave,
@@ -85,5 +87,24 @@ describe('hub · documento personalizado', () => {
 		)
 		expect(mensagemDoPersonalizado(new ErroDaApi(409, 'DOCUMENTO_JA_ANEXADO'))).toContain('já foi anexado')
 		expect(mensagemDoPersonalizado(new Error('rede'))).toBe('Não foi possível enviar agora. Tente de novo.')
+	})
+})
+
+/** Task 97: a recusa ao cancelar um pedido de documento personalizado. */
+describe('hub · cancelar pedido de documento', () => {
+	it('cada recusa da API tem o seu texto', () => {
+		expect(mensagemDoCancelamento(new ErroDaApi(409, 'PEDIDO_COM_ANEXO'))).toContain('já tem arquivo')
+		expect(mensagemDoCancelamento(new ErroDaApi(403, 'PEDIDO_DE_OUTRA_PESSOA'))).toContain('quem pediu')
+		expect(mensagemDoCancelamento(new ErroDaApi(404, 'DOCUMENTO_PERSONALIZADO_NAO_ENCONTRADO'))).toContain(
+			'não existe mais',
+		)
+		expect(mensagemDoCancelamento(new Error('rede'))).toBe('Não foi possível cancelar agora. Tente de novo.')
+	})
+
+	it('o que muda a tela fecha o diálogo e relê; a falha de rede deixa tentar de novo', () => {
+		expect(encerraOCancelamento(new ErroDaApi(409, 'PEDIDO_COM_ANEXO'))).toBe(true)
+		expect(encerraOCancelamento(new ErroDaApi(404, 'DOCUMENTO_PERSONALIZADO_NAO_ENCONTRADO'))).toBe(true)
+		expect(encerraOCancelamento(new ErroDaApi(403, 'PEDIDO_DE_OUTRA_PESSOA'))).toBe(true)
+		expect(encerraOCancelamento(new Error('rede'))).toBe(false)
 	})
 })

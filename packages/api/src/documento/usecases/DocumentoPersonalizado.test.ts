@@ -318,6 +318,22 @@ describe('documento personalizado', () => {
 			})
 		})
 
+		/** Task 97: a B09 e a D05 oferecem "Cancelar pedido" a quem pediu e ao Gerente, só sem arquivo nenhum. */
+		it('"Cancelar pedido" para quem pediu e para o Gerente, enquanto nenhum documento aponta para a vaga', async () => {
+			const { id } = await pedir(corretor)
+			const doCorrespondente = await pedir(correspondente)
+
+			expect((await listar(corretor)).personalizados[0]?.podeCancelar).toBe(true)
+			expect((await listar(gerente)).personalizados[0]?.podeCancelar).toBe(true)
+			// o pedido de outra pessoa: o corretor vê, mas não cancela
+			const outro = (await listar(corretor)).personalizados.find(v => v.id === doCorrespondente.id)
+			expect(outro?.podeCancelar).toBe(false)
+
+			// um envio que ainda não terminou já prende a vaga: a FK não deixaria apagá-la
+			await anexar(corretor, { personalizadoId: id })
+			expect((await listar(corretor)).personalizados[0]?.podeCancelar).toBe(false)
+		})
+
 		it('o pedido pendente de uma negociação encerrada sai: não há mais onde anexar', async () => {
 			await pedir(correspondente)
 			negociacao.cancelar('cliente desistiu', 30)

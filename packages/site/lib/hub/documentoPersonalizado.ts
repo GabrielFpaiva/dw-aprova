@@ -138,3 +138,29 @@ export async function enviarDocumentoPersonalizado(dados: {
 		},
 	})
 }
+
+/** Task 97: cancela o pedido sem arquivo (`DELETE /documentos/personalizados/:id`). */
+export async function cancelarPedido(id: string): Promise<void> {
+	await chamarApi(`/documentos/personalizados/${id}`, { metodo: 'DELETE' })
+}
+
+const RECUSA_DO_CANCELAMENTO: Record<string, string> = {
+	PEDIDO_COM_ANEXO: 'Este pedido já tem arquivo, então não dá mais para cancelar. A tela foi atualizada.',
+	PEDIDO_DE_OUTRA_PESSOA: 'Só quem pediu, ou o Gerente, cancela este pedido. A tela foi atualizada.',
+	DOCUMENTO_PERSONALIZADO_NAO_ENCONTRADO: 'Este pedido não existe mais. A tela foi atualizada.',
+}
+
+/** O texto da recusa ao cancelar um pedido (task 97). */
+export function mensagemDoCancelamento(erro: unknown): string {
+	if (erro instanceof ErroDaApi && erro.codigo && RECUSA_DO_CANCELAMENTO[erro.codigo])
+		return RECUSA_DO_CANCELAMENTO[erro.codigo] as string
+	return 'Não foi possível cancelar agora. Tente de novo.'
+}
+
+/**
+ * A recusa que diz que a tela está velha (o pedido ganhou arquivo, sumiu, ou não é de quem lê): o diálogo
+ * fecha e a tela relê, em vez de deixar um "Cancelar pedido" que nunca vai dar certo. A falha de rede fica.
+ */
+export function encerraOCancelamento(erro: unknown): boolean {
+	return erro instanceof ErroDaApi && erro.codigo !== null && erro.codigo in RECUSA_DO_CANCELAMENTO
+}

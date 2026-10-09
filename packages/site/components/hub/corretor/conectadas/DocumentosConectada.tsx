@@ -15,10 +15,13 @@ import {
 } from '@/lib/hub/anexo'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import {
+	cancelarPedido,
 	chaveDaVaga,
 	corpoDoPersonalizado,
 	detalheDoPedido,
+	encerraOCancelamento,
 	enviarDocumentoPersonalizado,
+	mensagemDoCancelamento,
 	mensagemDoPersonalizado,
 	vagaDaChave,
 } from '@/lib/hub/documentoPersonalizado'
@@ -38,6 +41,7 @@ import {
 	valorDaRendaNoCampo,
 } from '@/lib/hub/rendaDeclarada'
 import { useAcao } from '@/lib/hub/useAcao'
+import { DialogoDeCancelarPedido } from '../../DialogoDeCancelarPedido'
 import { DialogoDoDocumentoPersonalizado } from '../../DialogoDoDocumentoPersonalizado'
 import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
 import { DialogoDoDocumento } from '../../Visualizador'
@@ -115,6 +119,8 @@ interface VagaLida extends Omit<ItemLido, 'tipo'> {
 	negociacaoId: string
 	pedidoPorNome: string | null
 	pedidoEm: Date
+	/** Task 97: quem lê pode cancelar o pedido (pediu, ou é o Gerente, e nada foi anexado); a API de antes não manda. */
+	podeCancelar?: boolean
 }
 
 interface DocumentosLidos {
@@ -283,6 +289,7 @@ export function linhaDaVaga(
 			!d || d.situacao === 'ENVIANDO' ? detalheDoPedido(vaga) : detalheDaLinha(item, somenteLeitura, euId),
 		situacao,
 		acao,
+		acaoSecundaria: vaga.podeCancelar ? 'Cancelar pedido' : undefined,
 	}
 }
 
@@ -353,6 +360,15 @@ export function DocumentosConectada({
 	const euId = usePerfil().perfil?.id ?? null
 	/** O "Ver histórico" (task 14): a leitura só vai à API com o histórico aberto. */
 	const [historicoAberto, setHistoricoAberto] = useState(false)
+	/** O "Cancelar pedido" do personalizado (task 97): a vaga em confirmação, e a resposta da API. */
+	const [cancelando, setCancelando] = useState<{
+		id: string
+		nome: string
+		enviando?: boolean
+		erro?: string
+	} | null>(null)
+	/** Trava o segundo clique no mesmo instante: o `enviando` só chega na próxima renderização. */
+	const cancelamentoEmVoo = useRef(false)
 	const leituraDoHistorico = useLeitura<{ eventos: EventoDoHistoricoLido[]; foraDoAlcance: number }>(
 		historicoAberto ? `/clientes/${clienteId}/documentos/historico` : null,
 	)
@@ -540,6 +556,32 @@ export function DocumentosConectada({
 		if (acao === 'Anexar') abrirOAnexo(tipo)
 	}
 
+	/**
+	 * Cancela o pedido confirmado (task 97). Fecha o diálogo só depois de reler, para a linha não piscar ainda
+	 * na lista; a recusa que diz que a tela está velha (já tem arquivo, sumiu) também fecha e relê.
+	 */
+	const confirmarCancelamento = async () => {
+		if (!cancelando || cancelando.enviando || cancelamentoEmVoo.current) return
+		cancelamentoEmVoo.current = true
+		setCancelando({ ...cancelando, enviando: true, erro: undefined })
+		try {
+			await cancelarPedido(cancelando.id)
+			await leitura.recarregar()
+			setCancelando(null)
+			setAviso({ texto: `O pedido de ${cancelando.nome} foi cancelado.`, chave: Date.now() })
+		} catch (falha) {
+			if (encerraOCancelamento(falha)) {
+				await leitura.recarregar()
+				setCancelando(null)
+				setAviso({ texto: mensagemDoCancelamento(falha), chave: Date.now() })
+				return
+			}
+			setCancelando({ ...cancelando, enviando: false, erro: mensagemDoCancelamento(falha) })
+		} finally {
+			cancelamentoEmVoo.current = false
+		}
+	}
+
 	/** A linha de um documento personalizado (task 89): abre o arquivo, anexa na vaga ou pede o acesso. */
 	const agirNaVaga = async (vaga: VagaLida, chave: string, acao: string) => {
 		if (acao === 'Abrir' && vaga.documento) {
@@ -547,6 +589,9 @@ export function DocumentosConectada({
 			return
 		}
 		if (acao === 'Anexar') return abrirOAnexo(chave)
+		// a API só manda `podeCancelar` a quem pediu e ao Gerente, e só sem arquivo (task 97)
+		if (acao === 'Cancelar pedido' && vaga.podeCancelar)
+			return setCancelando({ id: vaga.id, nome: vaga.nome })
 		if (acao === 'Pedir acesso ao Gerente' && !somenteLeitura) {
 			const pediu = await pedido.executar(chave, async () => {
 				await chamarApi(`/negociacoes/${vaga.negociacaoId}/liberacao-de-acesso`, {
@@ -777,6 +822,16 @@ export function DocumentosConectada({
 							setOutro(null)
 						}}
 						aoConfirmar={enviarOutro}
+					/>
+				) : null}
+				{cancelando ? (
+					<DialogoDeCancelarPedido
+						key="cancelar-pedido"
+						nome={cancelando.nome}
+						enviando={cancelando.enviando}
+						erro={cancelando.erro}
+						aoVoltar={() => setCancelando(null)}
+						aoConfirmar={confirmarCancelamento}
 					/>
 				) : null}
 				{renda ? (

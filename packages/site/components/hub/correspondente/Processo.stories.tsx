@@ -126,6 +126,23 @@ export const AssinadoPeloCorretor: StoryObj<typeof Processo> = {
 	},
 }
 
+/**
+ * Task 97: a aba Documentos com dois pedidos de documento personalizado; o que o correspondente pediu, sem
+ * arquivo, tem o "Cancelar pedido". Fora da régua: o pen não desenha o pedido.
+ */
+export const PedidoParaCancelar: StoryObj<typeof Processo> = {
+	args: {
+		...Padrao.args,
+		abaAtiva: 'DOCUMENTOS',
+		aoPedirDocumento: () => {},
+		documentos: [
+			{ id: 'd1', nome: 'Documento de identidade', situacao: 'APROVADO' },
+			{ id: 'v1', nome: 'Declaração do empregador', situacao: 'PEDIDO', aoCancelar: () => {} },
+			{ id: 'v2', nome: 'Certidão de casamento', situacao: 'PEDIDO' },
+		],
+	},
+}
+
 /** A leitura a caminho: o esqueleto com a forma desta tela (supertask de 29/09, A7). */
 export const Carregando = {
 	render: () => (

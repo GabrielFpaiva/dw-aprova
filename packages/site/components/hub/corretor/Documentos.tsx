@@ -60,6 +60,8 @@ export interface DocumentoNaChecklist {
 	acao?: string
 	/** Com ela, a ação da linha vem desabilitada com esta dica — hoje só "Pedir ao admin" sem negociação. */
 	dica?: string
+	/** A segunda ação da linha, ao lado da primeira: hoje só o "Cancelar pedido" do personalizado (task 97). */
+	acaoSecundaria?: string
 }
 
 /**
@@ -281,6 +283,15 @@ function ListaDeDocumentos(props: DocumentosDoClienteProps) {
 									{acao}
 								</LinkDeAcao>
 							)}
+							{doc.acaoSecundaria ? (
+								<LinkDeAcao
+									tom="danger"
+									rotulo={`${doc.acaoSecundaria}: ${doc.nome}`}
+									aoClicar={() => props.aoAgir?.(doc.chave, doc.acaoSecundaria as string)}
+								>
+									{doc.acaoSecundaria}
+								</LinkDeAcao>
+							) : null}
 						</div>
 					)
 				})}
