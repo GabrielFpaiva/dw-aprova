@@ -197,6 +197,14 @@ describe('hub · A04 cliente, jornada única', () => {
 		expect(tela.cliente.desdeEm).toEqual(em('12'))
 	})
 
+	/** Task 41: o cabeçalho da B16 dizia "Contrato assinado" com o card dizendo "Imóvel entregue". */
+	it('a etapa comercial do cliente com o imóvel entregue é a entrega, não o contrato', async () => {
+		const ana = await semearAna()
+		await db.update(negociacao).set({ etapa: 'IMOVEL_ENTREGUE' }).where(eq(negociacao.clienteId, ana.id))
+
+		expect((await ler(ana.id)).cliente.etapa).toBe('IMOVEL_ENTREGUE')
+	})
+
 	it('a jornada: o que já aconteceu tem data; o último passo alcançado é o atual; o resto é futuro', async () => {
 		const ana = await semearAna()
 

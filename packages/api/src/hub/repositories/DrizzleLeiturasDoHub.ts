@@ -81,7 +81,7 @@ const SEMANA_MS = 7 * DIA_MS
 
 /**
  * Uma linha por cliente, com a etapa comercial já reduzida. A redução, do mais avançado para
- * o menos: contrato assinado (ou entregue) > pendência na Caixa > financiamento (processo
+ * o menos: imóvel entregue > contrato assinado > pendência na Caixa > financiamento (processo
  * aberto ou etapa de financiamento) > negociação viva > o estado do interesse vivo mais recente
  * > sem negociação. Unidade e correspondente vêm da negociação que decide a etapa; sem ela, do
  * interesse. É compartilhada pela carteira (A03) e pelo detalhe do cliente (A04).
@@ -126,7 +126,8 @@ const CARTEIRA = sql`
 			neg.credito_do_processo,
 			greatest(c.updated_at, neg.updated_at, int.updated_at) as atualizado_em,
 			case
-				when neg.etapa in ('CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE') then 'CONTRATO_ASSINADO'
+				when neg.etapa = 'IMOVEL_ENTREGUE' then 'IMOVEL_ENTREGUE'
+				when neg.etapa = 'CONTRATO_ASSINADO' then 'CONTRATO_ASSINADO'
 				when neg.processo_etapa = 'INCONFORME' then 'INCONFORME'
 				when neg.processo_etapa = 'CONFORME' then 'CONFORME'
 				when neg.processo_etapa is not null or neg.etapa = 'FINANCIAMENTO_EM_ANDAMENTO' then 'FINANCIAMENTO'

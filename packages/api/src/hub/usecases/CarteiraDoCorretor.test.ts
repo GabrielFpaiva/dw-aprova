@@ -143,6 +143,22 @@ describe('hub · B04 carteira do corretor', () => {
 		expect(clientes[0]?.correspondente).not.toBeNull()
 	})
 
+	/** Task 41: o entregue tem etapa própria, e fica em "Em negociação", como o contrato assinado. */
+	it('o imóvel entregue tem etapa própria, na aba em negociação', async () => {
+		const { negociacao: assinada } = await comNegociacao('Contrato')
+		const { negociacao: entregue } = await comNegociacao('Entregue')
+		await db.update(negociacao).set({ etapa: 'CONTRATO_ASSINADO' }).where(eq(negociacao.id, assinada.id))
+		await db.update(negociacao).set({ etapa: 'IMOVEL_ENTREGUE' }).where(eq(negociacao.id, entregue.id))
+
+		const { clientes, contagem } = await ler({ aba: 'EM_NEGOCIACAO' })
+
+		expect(contagem.EM_NEGOCIACAO).toBe(2)
+		expect(Object.fromEntries(clientes.map(c => [c.nome, c.etapa]))).toEqual({
+			Contrato: 'CONTRATO_ASSINADO',
+			Entregue: 'IMOVEL_ENTREGUE',
+		})
+	})
+
 	it('as três abas repartem a carteira inteira', async () => {
 		await comNegociacao('Em negociação')
 		const { cliente, negociacao } = await comNegociacao('Faltando documento')
