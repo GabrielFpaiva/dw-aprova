@@ -34,6 +34,8 @@ interface FilaLida {
 		protocolo: string | null
 		paradoDesdeEm: Date
 		etapa: EtapaBancaria
+		/** Task 92; a API de antes não manda, e a A07 fica sem a coluna CONTATO. */
+		clienteWhatsapp?: string | null
 	}[]
 }
 
@@ -128,6 +130,7 @@ export function FinanciamentosConectada({
 					protocolo: p.protocolo,
 					paradoHa: duracaoDesde(p.paradoDesdeEm, agora),
 					etapa: p.etapa,
+					whatsapp: p.clienteWhatsapp,
 				}))}
 			/>
 			<AnimatePresence>{novaSimulacao.dialogo}</AnimatePresence>

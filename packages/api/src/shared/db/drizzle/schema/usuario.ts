@@ -67,5 +67,8 @@ export const usuario = pgTable(
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},
-	table => [index('usuario_papel_idx').on(table.papel), ...checksDosDadosDoCorretor('usuario', table, { whatsappDeTodos: true })],
+	table => [
+		index('usuario_papel_idx').on(table.papel),
+		...checksDosDadosDoCorretor('usuario', table, { whatsappDeTodos: true }),
+	],
 ).enableRLS()

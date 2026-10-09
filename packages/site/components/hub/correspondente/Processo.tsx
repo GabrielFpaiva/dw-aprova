@@ -18,6 +18,7 @@ import { CONFORMIDADE_ESPERA_O_CORRETOR, correcaoComOCorretor } from '@/lib/hub/
 import { Abas } from '../Abas'
 import { AbaHistorico } from '../AbasDeLeitura'
 import { Botao } from '../Botao'
+import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { CabecalhoEntidade } from '../CabecalhoEntidade'
 import { Colunas } from '../Colunas'
 import { EntraAoTrocar } from '../EntraAoTrocar'
@@ -79,8 +80,17 @@ export interface ProcessoProps {
 		titulo: string
 		iniciais: string
 		situacao: { rotulo: string; tom: TomSelo }
-		/** Unidade e quem cuida do cliente: o contato com ele é sempre pelo corretor. */
+		/** Unidade e quem cuida do cliente. */
 		dados: string
+		/** O nome do cliente e o do corretor, para o nome acessível de cada WhatsApp (task 92). */
+		cliente?: string
+		corretor?: string
+		/**
+		 * Com DDD, só dígitos (task 92, reunião de 08/10): o contato rápido com o cliente e com o corretor.
+		 * Sem número (ou com a API de antes), o botão não aparece.
+		 */
+		whatsappDoCliente?: string | null
+		whatsappDoCorretor?: string | null
 	}
 	acoes: AcaoDoProcesso[]
 	contagem: { documentos: number; simulacoes: number; retornos: number }
@@ -159,6 +169,20 @@ export function Processo(props: ProcessoProps) {
 				dados={processo.dados}
 				selo={<Selo tom={processo.situacao.tom}>{processo.situacao.rotulo}</Selo>}
 			>
+				{processo.whatsappDoCliente ? (
+					<BotaoWhatsApp
+						telefone={processo.whatsappDoCliente}
+						rotulo="WhatsApp do cliente"
+						de={processo.cliente}
+					/>
+				) : null}
+				{processo.whatsappDoCorretor ? (
+					<BotaoWhatsApp
+						telefone={processo.whatsappDoCorretor}
+						rotulo="WhatsApp do corretor"
+						de={processo.corretor}
+					/>
+				) : null}
 				{pode(props, 'REGISTRAR_INCONFORMIDADE') ? (
 					<Botao variante="secundario" icone={TriangleAlert} aoClicar={ir(props.hrefs.pendencia)}>
 						Pedir correção ao corretor

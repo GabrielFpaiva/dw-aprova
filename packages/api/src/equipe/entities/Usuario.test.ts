@@ -180,7 +180,11 @@ describe('Usuario', () => {
 				nome: 'Fulano',
 				email: 'fulano@dwimoveisjp.com.br',
 				papel: Papel.CORRETOR,
-				dadosDoCorretor: new DadosDoCorretor({ creci: '12345-F', whatsapp: '83988887777', cpf: '52998224725' }),
+				dadosDoCorretor: new DadosDoCorretor({
+					creci: '12345-F',
+					whatsapp: '83988887777',
+					cpf: '52998224725',
+				}),
 			})
 
 			expect(corretor.whatsapp).toBe('83988887777')
@@ -201,7 +205,11 @@ describe('Usuario', () => {
 				nome: 'Fulano',
 				email: 'fulano@dwimoveisjp.com.br',
 				papel: Papel.CORRETOR,
-				dadosDoCorretor: new DadosDoCorretor({ creci: '12345-F', whatsapp: '83988887777', cpf: '52998224725' }),
+				dadosDoCorretor: new DadosDoCorretor({
+					creci: '12345-F',
+					whatsapp: '83988887777',
+					cpf: '52998224725',
+				}),
 			})
 
 			corretor.definirWhatsapp('83999124477')

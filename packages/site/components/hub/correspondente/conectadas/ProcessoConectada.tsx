@@ -324,6 +324,10 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 						tom: etapa.tom,
 					},
 					dados: dadosDoProcesso(l.processo),
+					cliente: l.processo.cliente,
+					corretor: l.processo.corretor,
+					whatsappDoCliente: l.processo.clienteWhatsapp ?? null,
+					whatsappDoCorretor: l.processo.corretorWhatsapp ?? null,
 				}}
 				acoes={acoesNaTela(l.acoes, assinadoIndisponivel)}
 				financeiro={l.financeiro ?? null}

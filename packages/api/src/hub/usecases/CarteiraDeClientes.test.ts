@@ -163,9 +163,7 @@ describe('hub · A03 carteira de clientes', () => {
 		const { clientes } = await ler()
 
 		expect(
-			clientes
-				.map(c => [c.nome, c.whatsapp])
-				.sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+			clientes.map(c => [c.nome, c.whatsapp]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
 		).toEqual([
 			['Com telefone', '83999124477'],
 			['Sem telefone', null],

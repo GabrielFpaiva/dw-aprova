@@ -206,3 +206,33 @@ describe('hub · C02 a análise de crédito com print e descrição', () => {
 		expect(renderToStaticMarkup(<Processo {...base} />)).not.toContain('Baixar print')
 	})
 })
+
+/** Task 92 (reunião de 08/10): o contato rápido com o cliente e com o corretor, no cabeçalho da C02. */
+describe('hub · C02 WhatsApp do cliente e do corretor', () => {
+	const base = Padrao.args as Props
+
+	it('com os dois números, o cabeçalho tem os dois links, cada um dizendo de quem é', () => {
+		const html = renderToStaticMarkup(
+			<Processo
+				{...base}
+				processo={{
+					...base.processo,
+					cliente: 'Ana Paula Santos',
+					corretor: 'Marina Souza',
+					whatsappDoCliente: '83999124477',
+					whatsappDoCorretor: '83988887777',
+				}}
+			/>,
+		)
+
+		expect(html).toContain('href="https://wa.me/5583999124477"')
+		expect(html).toContain('aria-label="WhatsApp de Ana Paula Santos"')
+		expect(html).toContain('href="https://wa.me/5583988887777"')
+		expect(html).toContain('aria-label="WhatsApp de Marina Souza"')
+		expect(html).toContain('WhatsApp do corretor')
+	})
+
+	it('sem os números (a API de antes), não há link nenhum', () => {
+		expect(renderToStaticMarkup(<Processo {...base} />)).not.toContain('wa.me')
+	})
+})

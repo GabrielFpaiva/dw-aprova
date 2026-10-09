@@ -35,6 +35,8 @@ interface CarteiraLida {
 		etapa: EtapaCliente
 		/** Task 72; a API de antes não manda. */
 		credito?: string | null
+		/** Task 92; a API de antes não manda, e a A03 fica sem a coluna CONTATO. */
+		whatsapp?: string | null
 	}[]
 	/**
 	 * O recorte do crédito que a API aplicou (task 72). A API de antes não manda e ignora o parâmetro: sem
@@ -151,6 +153,8 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 					atualizado: tempoDesde(c.atualizadoEm, agora),
 					etapa: c.etapa,
 					credito: c.credito ?? null,
+					// `undefined` (a API de antes) segue `undefined`: é o que diz à A03 que não há coluna
+					whatsapp: c.whatsapp,
 				}))}
 			/>
 			<AnimatePresence>{novaSimulacao.dialogo}</AnimatePresence>

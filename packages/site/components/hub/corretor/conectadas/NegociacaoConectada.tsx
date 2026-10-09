@@ -82,6 +82,8 @@ interface NegociacaoLida {
 	financiamento: {
 		processoId: string
 		correspondente: string | null
+		/** Task 92: a API de antes não o traz. */
+		correspondenteWhatsapp?: string | null
 		etapa: EtapaBancaria
 		parcelaEstimada: string | null
 		entrada: string | null
@@ -639,6 +641,11 @@ export function NegociacaoDoCorretorConectada({
 			dados={`${negociacao.unidade}  ·  ${dinheiro(negociacao.valor)}  ·  negociação iniciada em ${diaMes(negociacao.iniciadaEm)}`}
 			abaAtiva={aba}
 			passos={passos}
+			whatsappDoCorrespondente={
+				financiamento?.correspondenteWhatsapp
+					? { telefone: financiamento.correspondenteWhatsapp, nome: financiamento.correspondente }
+					: null
+			}
 			// "Trocar" o correspondente some para o corretor: redistribuir é do administrador.
 			financiamento={
 				financiamento

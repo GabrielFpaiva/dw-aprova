@@ -29,6 +29,9 @@ export interface ProcessoLido {
 		naEtapaDesdeEm: Date
 		unidade: string
 		corretor: string
+		/** Task 92: a API de antes não os traz. */
+		clienteWhatsapp?: string | null
+		corretorWhatsapp?: string | null
 	}
 	contagem: { documentos: number; simulacoes: number; retornos: number }
 	etapas: { etapa: EtapaDaLinha; estado: 'feito' | 'atual' | 'futuro'; em: Date | null }[]

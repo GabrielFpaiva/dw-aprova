@@ -88,3 +88,27 @@ describe('hub · B16 cliente do corretor', () => {
 		})
 	})
 })
+
+/** Task 92 (reunião de 08/10): o WhatsApp do cliente à vista também na D05 do Gerente. */
+describe('hub · D05 WhatsApp do cliente para o Gerente', () => {
+	it('com o número, o cabeçalho do Gerente tem o WhatsApp do cliente', () => {
+		const html = renderToStaticMarkup(
+			<Cliente
+				{...(Padrao.args as ComponentProps<typeof Cliente>)}
+				doGerente
+				telefoneParaContato="83991234821"
+			/>,
+		)
+
+		expect(html).toContain('href="https://wa.me/5583991234821"')
+	})
+
+	it('sem o número (a API de antes não o manda ao Gerente), nada', () => {
+		const html = renderToStaticMarkup(
+			<Cliente {...(Padrao.args as ComponentProps<typeof Cliente>)} doGerente />,
+		)
+
+		expect(html).not.toContain('wa.me')
+		expect(html).not.toContain('sem telefone cadastrado')
+	})
+})

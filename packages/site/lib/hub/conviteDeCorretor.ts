@@ -92,3 +92,19 @@ export function corpoDoConvite(v: { nome: string; email: string; papel: string }
 export function dadosParaAceitar(v: DadosDoCorretorDigitados): DadosDoCorretorDigitados {
 	return { creci: normalizarCreci(v.creci), whatsapp: somenteDigitos(v.whatsapp), cpf: somenteDigitos(v.cpf) }
 }
+
+/**
+ * O que o aceite manda (task 92, reunião de 08/10): todo papel informa o WhatsApp; o corretor, também o
+ * CRECI e o CPF. Quem recusa a falta é a API (`WHATSAPP_OBRIGATORIO`, `DADOS_DO_CORRETOR_OBRIGATORIOS`).
+ */
+export function dadosDoAceite(
+	pedeDadosDoCorretor: boolean,
+	v: DadosDoCorretorDigitados,
+): DadosDoCorretorDigitados | { whatsapp: string } {
+	return pedeDadosDoCorretor ? dadosParaAceitar(v) : { whatsapp: somenteDigitos(v.whatsapp) }
+}
+
+/** O botão de criar o acesso só liga com o que o aceite pede preenchido. */
+export function aceiteCompleto(pedeDadosDoCorretor: boolean, v: DadosDoCorretorDigitados): boolean {
+	return pedeDadosDoCorretor ? dadosDoCorretorCompletos(v) : whatsappCompleto(v.whatsapp)
+}

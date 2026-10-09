@@ -126,7 +126,10 @@ describe('MeuPerfil', () => {
 			const outro = await criar(Papel.CORRETOR, 'outro')
 
 			// biome-ignore lint/suspicious/noExplicitAny: prova que um `id` na entrada não desvia a escrita
-			await definir.execute({ id: outro.id.value, whatsapp: '83988887777' } as any, como(eu.id.value, Papel.CORRETOR))
+			await definir.execute(
+				{ id: outro.id.value, whatsapp: '83988887777' } as any,
+				como(eu.id.value, Papel.CORRETOR),
+			)
 
 			expect((await usuarios.findById(eu.id.value))?.whatsapp).toBe('83988887777')
 			expect((await usuarios.findById(outro.id.value))?.whatsapp).toBeNull()

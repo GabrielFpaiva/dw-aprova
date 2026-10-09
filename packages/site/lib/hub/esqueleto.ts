@@ -125,6 +125,8 @@ export const ESQUELETO_DA_TELA = {
 	C05: com('formulario', { linhas: 2, lateral: 420 }),
 	C06: com('formulario', { indicadores: 3, lateral: 440 }),
 	G04: com('formulario', { linhas: 3, lateral: 400 }),
+	// Meu perfil (task 92): sem nó no pen, a casca da G04 com uma linha
+	MEU_PERFIL: com('formulario', { linhas: 1, lateral: 400 }),
 	G05: com('formulario', { linhas: 3, lateral: 420 }),
 	EMPREENDIMENTO: com('formulario', { linhas: 4, lateral: 420 }),
 	UNIDADE: com('formulario', { linhas: 3, lateral: 0 }),

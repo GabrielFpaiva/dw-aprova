@@ -19,8 +19,7 @@ export const Padrao: StoryObj<typeof Processo> = {
 			titulo: 'Ana Paula Santos · 2026-0841',
 			iniciais: 'AS',
 			situacao: { rotulo: 'Em análise há 11 dias', tom: 'info' },
-			dados:
-				'Reserva do Vale · T2 · 704  ·  corretora Marina Souza  ·  contato com o cliente é sempre por ela',
+			dados: 'Reserva do Vale · T2 · 704  ·  quem cuida do cliente é Marina Souza',
 		},
 		// O pen desenha as quatro ações e o "Avançar etapa" ligado; a API só liga o que a etapa admite.
 		acoes: [

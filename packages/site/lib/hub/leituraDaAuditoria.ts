@@ -140,6 +140,8 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	aceitar_convite: { titulo: 'Convite aceito', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	editar_permissoes: { titulo: 'Permissões alteradas', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	definir_disponibilidade: { titulo: 'Disponibilidade alterada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	// o próprio WhatsApp, pelo "Meu perfil" (task 92); o número não vai no evento
+	definir_meu_whatsapp: { titulo: 'WhatsApp do perfil alterado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	criar_empreendimento: { titulo: 'Empreendimento cadastrado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	editar_empreendimento: { titulo: 'Empreendimento editado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	publicar_empreendimento: { titulo: 'Empreendimento publicado', tipo: 'TROCA_APROVADA' },

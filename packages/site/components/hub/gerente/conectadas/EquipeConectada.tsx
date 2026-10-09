@@ -49,6 +49,8 @@ interface EquipeLida {
 		papel: string
 		carga: number | null
 		ultimaAtividadeEm: Date | null
+		/** Task 92; a API de antes não manda, e a A11 fica sem a coluna CONTATO. */
+		whatsapp?: string | null
 		situacao: SituacaoPessoa
 		acoes: AcaoDaEquipe[]
 	}[]
@@ -354,6 +356,7 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 						perfil: papelLegivel(p.papel),
 						carga: carga(p.papel, p.carga),
 						ultimaAtividade: p.ultimaAtividadeEm ? duracaoDesde(p.ultimaAtividadeEm, agora) : null,
+						whatsapp: p.whatsapp,
 						situacao: SITUACAO[p.situacao],
 						acoes: p.acoes.map(acao => ({
 							id: acao,

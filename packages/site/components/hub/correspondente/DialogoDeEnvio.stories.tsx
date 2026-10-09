@@ -19,8 +19,7 @@ const meta: Meta<typeof DialogoDeEnvio> = {
 					titulo: 'Ana Paula Santos',
 					iniciais: 'AS',
 					situacao: { rotulo: 'Aguardando assinatura há 2 dias', tom: 'warn' },
-					dados:
-						'Reserva do Vale · T2 · 704  ·  corretora Marina Souza  ·  contato com o cliente é sempre por ela',
+					dados: 'Reserva do Vale · T2 · 704  ·  quem cuida do cliente é Marina Souza',
 				}}
 				acoes={['REGISTRAR_ENVIO']}
 				etapas={[
