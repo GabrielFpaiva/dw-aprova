@@ -26,8 +26,10 @@ export function eventoDoHistorico(linha: LinhaDaTrilha): EventoDoHistorico | nul
 			return EventoDoHistorico.CORRECAO_SOLICITADA
 		case 'recolher_anexo_abandonado':
 			return EventoDoHistorico.ABANDONADO
-		// O anexo novo que toma a vaga de um envio preso grava o abandono do preso nesta ação.
+		// O anexo novo que toma a vaga de um envio preso grava o abandono do preso nesta ação; o do
+		// documento personalizado (task 89), na dele.
 		case 'iniciar_anexo':
+		case 'iniciar_anexo_personalizado':
 			return linha.situacao === 'ABANDONADO' ? EventoDoHistorico.ABANDONADO : null
 		case 'obter_documento':
 		case 'abrir_arquivo_do_documento':
@@ -47,6 +49,7 @@ export const ACOES_DO_HISTORICO = [
 	'devolver_documento',
 	'recolher_anexo_abandonado',
 	'iniciar_anexo',
+	'iniciar_anexo_personalizado',
 	'obter_documento',
 	'abrir_arquivo_do_documento',
 	'baixar_documento',

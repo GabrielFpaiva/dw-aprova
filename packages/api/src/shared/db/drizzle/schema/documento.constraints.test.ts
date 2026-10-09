@@ -2,7 +2,12 @@ import 'reflect-metadata'
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { db } from '@shared/db/drizzle'
-import { acessoDocumento, documento, eventoDocumento } from '@shared/db/drizzle/schema'
+import {
+	acessoDocumento,
+	documento,
+	documentoPersonalizado,
+	eventoDocumento,
+} from '@shared/db/drizzle/schema'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -68,6 +73,64 @@ describe('documento · constraints', () => {
 
 	afterAll(async () => {
 		await truncar(TABELAS)
+	})
+
+	/** Task 89: o documento personalizado — uma negociação tem quantos quiser, um vivo por vaga. */
+	describe('documento personalizado', () => {
+		const vaga = async (nome = 'Declaração do empregador') => {
+			const id = randomUUID()
+			await db.insert(documentoPersonalizado).values({
+				id,
+				clienteId: CLIENTE_ID,
+				negociacaoId: NEGOCIACAO_ID,
+				nome,
+				descricao: 'Com o salário de setembro',
+				criadoPor: CORRETOR_ID,
+			})
+			return { id, nome }
+		}
+		const doVaga = (v: { id: string; nome: string }) =>
+			linha({
+				tipo: 'PERSONALIZADO',
+				personalizadoId: v.id,
+				nomePersonalizado: v.nome,
+				descricaoPersonalizada: 'Com o salário de setembro',
+			})
+
+		it('dois personalizados vivos na mesma negociação, em vagas diferentes', async () => {
+			await db.insert(documento).values(doVaga(await vaga()))
+			const outra = await vaga('Outro')
+			const { error } = await tryCatchAsync(() => db.insert(documento).values(doVaga(outra)))
+
+			expect(error).toBeNull()
+		})
+
+		it('a mesma vaga recusa um segundo vivo', async () => {
+			const v = await vaga()
+			await db.insert(documento).values(doVaga(v))
+			const { error } = await tryCatchAsync(() => db.insert(documento).values(doVaga(v)))
+
+			expect(ehViolacaoDeUnicidade(error, CONSTRAINT.DOCUMENTO_PERSONALIZADO_VIVO_UNICO)).toBe(true)
+		})
+
+		it('a vaga sem a cópia do nome, ou o nome sem a vaga, não entra', async () => {
+			const v = await vaga()
+			const semNome = await tryCatchAsync(() =>
+				db.insert(documento).values({ ...doVaga(v), nomePersonalizado: null }),
+			)
+			const semVaga = await tryCatchAsync(() =>
+				db.insert(documento).values(linha({ nomePersonalizado: 'Solto', descricaoPersonalizada: 'Solta' })),
+			)
+
+			expect(codigoPostgres(semNome.error)).toBe(CHECK_VIOLATION)
+			expect(codigoPostgres(semVaga.error)).toBe(CHECK_VIOLATION)
+		})
+
+		it('nome em branco não abre vaga', async () => {
+			const { error } = await tryCatchAsync(() => vaga('   '))
+
+			expect(codigoPostgres(error)).toBe(CHECK_VIOLATION)
+		})
 	})
 
 	it('recusa dois documentos vivos do mesmo tipo na mesma negociação', async () => {

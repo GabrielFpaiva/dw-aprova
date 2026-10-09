@@ -14,6 +14,14 @@ import {
 	tiposParaAnexar,
 } from '@/lib/hub/anexo'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import {
+	chaveDaVaga,
+	corpoDoPersonalizado,
+	detalheDoPedido,
+	enviarDocumentoPersonalizado,
+	mensagemDoPersonalizado,
+	vagaDaChave,
+} from '@/lib/hub/documentoPersonalizado'
 import { achatarLevas, chaveDaLinha, resumoDaB09, seloDoAcesso } from '@/lib/hub/documentosPorLeva'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { diaMes } from '@/lib/hub/formatar'
@@ -30,6 +38,7 @@ import {
 	valorDaRendaNoCampo,
 } from '@/lib/hub/rendaDeclarada'
 import { useAcao } from '@/lib/hub/useAcao'
+import { DialogoDoDocumentoPersonalizado } from '../../DialogoDoDocumentoPersonalizado'
 import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
 import { DialogoDoDocumento } from '../../Visualizador'
 import { DialogoDeRenda } from '../DialogoDeRenda'
@@ -48,6 +57,7 @@ type Tipo =
 	| 'CARTEIRA_TRABALHO'
 	| 'IMPOSTO_RENDA'
 	| 'FGTS'
+	| 'PERSONALIZADO'
 
 /** Como cada tipo aparece na tela; os nomes vêm do pen. */
 const NOME: Record<Tipo, string> = {
@@ -61,6 +71,8 @@ const NOME: Record<Tipo, string> = {
 	CARTEIRA_TRABALHO: 'Carteira de trabalho',
 	IMPOSTO_RENDA: 'Imposto de renda',
 	FGTS: 'FGTS',
+	/** Task 89: a linha usa o nome da vaga; este é o de quando ele não está à mão (o histórico). */
+	PERSONALIZADO: 'Documento personalizado',
 }
 
 interface Resumo {
@@ -92,12 +104,27 @@ interface ItemLido {
 	acessoTerminaEm: Date | null
 }
 
+/**
+ * A vaga de um documento personalizado (task 89): o pedido com nome e descrição e o arquivo dela, com o
+ * acesso das outras linhas. `documento` nulo é o pedido pendente.
+ */
+interface VagaLida extends Omit<ItemLido, 'tipo'> {
+	id: string
+	nome: string
+	descricao: string
+	negociacaoId: string
+	pedidoPorNome: string | null
+	pedidoEm: Date
+}
+
 interface DocumentosLidos {
 	cliente: { id: string; nome: string }
 	/** As duas levas (spec 2026-09-28); a tela ainda as mostra numa lista só (`achatarLevas`). */
 	levas: { leva: 'PRIMEIRA' | 'SEGUNDA'; itens: ItemLido[]; aprovados: number; exigidos: number }[]
 	/** Documentos de tipo que a regra não pede a este cliente: aparecem, não contam. */
 	outros: ItemLido[]
+	/** Os documentos personalizados (task 89); a API de antes não manda. */
+	personalizados?: VagaLida[]
 	/** O tamanho máximo por arquivo que vale agora, em MB (G05). */
 	limiteDeArquivoMb: number
 	/** A negociação ativa do cliente, onde o anexo pendura (fase 1E, decisão 4). */
@@ -218,6 +245,47 @@ export function linhaDoGerente(
 	}
 }
 
+/**
+ * A linha de um documento personalizado (task 89), depois das levas. Pendente, diz o que pedir, quem
+ * pediu e quando, e oferece anexar na negociação ativa; com arquivo, é a linha de sempre, com o nome da
+ * vaga no lugar do tipo. A chave da linha é a da vaga (`chaveDaVaga`), e é ela que o anexo escolhe.
+ */
+export function linhaDaVaga(
+	vaga: VagaLida,
+	ativa: string | null,
+	somenteLeitura = false,
+	euId: string | null = null,
+): DocumentoNaChecklist {
+	const item: ItemLido = {
+		tipo: 'PERSONALIZADO',
+		documento: vaga.documento,
+		acesso: vaga.acesso,
+		acessoTerminaEm: vaga.acessoTerminaEm,
+	}
+	const chave = chaveDaVaga(vaga.id)
+	const d = vaga.documento
+	const situacao = d?.situacao === 'ENVIANDO' ? 'PENDENTE' : situacaoDaLinha(item)
+	const naAtiva = ativa !== null && vaga.negociacaoId === ativa
+	const falta = situacao === 'PENDENTE' || situacao === 'CORRIGIR'
+	const acao =
+		falta && naAtiva
+			? 'Anexar'
+			: d && d.situacao !== 'ENVIANDO' && vaga.acesso?.alcanca
+				? 'Abrir'
+				: !somenteLeitura && situacao === 'SEM_ACESSO'
+					? 'Pedir acesso ao Gerente'
+					: undefined
+	return {
+		chave,
+		tipo: chave,
+		nome: vaga.nome,
+		detalhe:
+			!d || d.situacao === 'ENVIANDO' ? detalheDoPedido(vaga) : detalheDaLinha(item, somenteLeitura, euId),
+		situacao,
+		acao,
+	}
+}
+
 /** B09 ligada à API. Com `somenteLeitura`, a aba Documentos do cliente na visão do Gerente (D05). */
 export function DocumentosConectada({
 	iniciais,
@@ -249,7 +317,8 @@ export function DocumentosConectada({
 	aoAtenderRenda?: () => void
 }) {
 	/** O modal aberto: o tipo fixo da linha (ou nenhum, para escolher) e o escolhido. */
-	const [anexo, setAnexo] = useState<{ fixo: Tipo | null; escolhido: Tipo | null } | null>(null)
+	/** O tipo, ou a chave da vaga personalizada (`chaveDaVaga`, task 89). */
+	const [anexo, setAnexo] = useState<{ fixo: string | null; escolhido: string | null } | null>(null)
 	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
 	/** O pedido do próximo passo, aceito: o modal abre na próxima renderização, com os tipos lidos. */
 	const [querAbrir, setQuerAbrir] = useState(false)
@@ -259,7 +328,19 @@ export function DocumentosConectada({
 	const [anexando, setAnexando] = useState(false)
 	const [erro, setErro] = useState<string | undefined>()
 	/** O documento aberto no visualizador, por cima da B09. */
-	const [aberto, setAberto] = useState<{ id: string; tipo: Tipo; nomeArquivo: string } | null>(null)
+	const [aberto, setAberto] = useState<{ id: string; titulo: string; nomeArquivo: string } | null>(null)
+	/** Trava o segundo clique no mesmo instante: o estado `enviando` só chega na próxima renderização. */
+	const outroEmVoo = useRef(false)
+	/** O "Documento fora da lista" (task 89): pedido sem arquivo, ou anexo com ele. */
+	const [outro, setOutro] = useState<{
+		nome: string
+		descricao: string
+		arquivo: File | null
+		/** A vaga que uma tentativa com arquivo já abriu: a seguinte anexa nela (review da #222). */
+		vagaId?: string
+		enviando?: boolean
+		erro?: string
+	} | null>(null)
 	/** O diálogo de renda: aberto com o que já foi declarado, para trocar. */
 	const [renda, setRenda] = useState<{
 		tipo: TipoRenda | ''
@@ -353,6 +434,14 @@ export function DocumentosConectada({
 	/** A negociação de onde o anexo pendura: a mesma dos documentos que já existem. */
 	const negociacaoId = itens.find(i => i.documento?.negociacaoId)?.documento?.negociacaoId ?? null
 
+	const vagas = leitura.dados.personalizados ?? []
+	const vagaDa = (chave: string | null | undefined) => {
+		const id = vagaDaChave(chave)
+		return id ? (vagas.find(v => v.id === id) ?? null) : null
+	}
+	/** O nome do que o anexo escolheu: o da vaga personalizada, ou o do tipo. */
+	const nomeDe = (valor: string) => vagaDa(valor)?.nome ?? NOME[valor as Tipo] ?? valor
+
 	const documentos: DocumentoNaChecklist[] = itens.map((item, indice) => {
 		if (somenteLeitura) return linhaDoGerente(item, indice, negociacaoAtivaId, euId)
 		/**
@@ -394,13 +483,15 @@ export function DocumentosConectada({
 		}
 	})
 
+	documentos.push(...vagas.map(v => linhaDaVaga(v, negociacaoAtivaId, somenteLeitura, euId)))
+
 	const tipos = tiposParaAnexar(documentos)
 	const dica = dicaDoAnexar(Boolean(negociacaoAtivaId), tipos)
 
 	/** Abre o modal: da linha, com o tipo fixo; sem tipo, para escolher (com um só, já escolhido). */
-	const abrirOAnexo = (tipo?: Tipo) => {
+	const abrirOAnexo = (tipo?: string) => {
 		if (dica) return
-		const unico = tipos.length === 1 ? (tipos[0]?.valor as Tipo) : null
+		const unico = tipos.length === 1 ? (tipos[0]?.valor ?? null) : null
 		setArquivo(null)
 		setErro(undefined)
 		setAnexo({ fixo: tipo ?? null, escolhido: tipo ?? unico })
@@ -415,7 +506,7 @@ export function DocumentosConectada({
 	}
 	const anexoAberto: AnexoAberto | null = anexo
 		? {
-				fixo: anexo.fixo ? { valor: anexo.fixo, nome: NOME[anexo.fixo] } : null,
+				fixo: anexo.fixo ? { valor: anexo.fixo, nome: nomeDe(anexo.fixo) } : null,
 				tipos,
 				escolhido: anexo.escolhido,
 				nota: notaDoAnexo(correspondenteNaNegociacao),
@@ -423,11 +514,13 @@ export function DocumentosConectada({
 		: null
 
 	const agir = async (chave: string, acao: string) => {
+		const vaga = vagaDa(chave)
+		if (vaga) return agirNaVaga(vaga, chave, acao)
 		const item = itens.find((i, indice) => chaveDaLinha(i, indice) === chave)
 		if (!item) return
 		const tipo = item.tipo
 		if (acao === 'Abrir' && item?.documento) {
-			setAberto({ id: item.documento.id, tipo: item.tipo, nomeArquivo: item.documento.nomeArquivo })
+			setAberto({ id: item.documento.id, titulo: NOME[item.tipo], nomeArquivo: item.documento.nomeArquivo })
 			return
 		}
 		if (somenteLeitura && acao !== 'Anexar') return
@@ -444,7 +537,65 @@ export function DocumentosConectada({
 			if (pediu) setAviso({ texto: AVISO_DO_PEDIDO_DE_ACESSO, chave: Date.now() })
 			return
 		}
-		if (acao === 'Anexar') abrirOAnexo(tipo as Tipo)
+		if (acao === 'Anexar') abrirOAnexo(tipo)
+	}
+
+	/** A linha de um documento personalizado (task 89): abre o arquivo, anexa na vaga ou pede o acesso. */
+	const agirNaVaga = async (vaga: VagaLida, chave: string, acao: string) => {
+		if (acao === 'Abrir' && vaga.documento) {
+			setAberto({ id: vaga.documento.id, titulo: vaga.nome, nomeArquivo: vaga.documento.nomeArquivo })
+			return
+		}
+		if (acao === 'Anexar') return abrirOAnexo(chave)
+		if (acao === 'Pedir acesso ao Gerente' && !somenteLeitura) {
+			const pediu = await pedido.executar(chave, async () => {
+				await chamarApi(`/negociacoes/${vaga.negociacaoId}/liberacao-de-acesso`, {
+					metodo: 'POST',
+					corpo: { motivo: `Preciso rever ${vaga.nome} deste cliente.` },
+				})
+				await leitura.recarregar()
+			})
+			if (pediu) setAviso({ texto: AVISO_DO_PEDIDO_DE_ACESSO, chave: Date.now() })
+		}
+	}
+
+	/**
+	 * O "Documento fora da lista" (task 89): sem arquivo, `POST /negociacoes/:id/documentos-personalizados`
+	 * abre o pedido; com arquivo, o anexo do personalizado abre a vaga e o envio juntos, nos mesmos dois
+	 * passos do anexo comum.
+	 */
+	const enviarOutro = async () => {
+		if (!outro || outro.enviando || !negociacaoAtivaId || outroEmVoo.current) return
+		const corpo = corpoDoPersonalizado(outro)
+		const comArquivo = outro.arquivo
+		if (comArquivo) {
+			const invalido = erroDoArquivo(comArquivo, limiteDeArquivoMb)
+			if (invalido) return setOutro({ ...outro, erro: invalido })
+		}
+		setOutro({ ...outro, enviando: true, erro: undefined })
+		outroEmVoo.current = true
+		try {
+			await enviarDocumentoPersonalizado({
+				negociacaoId: negociacaoAtivaId,
+				pedido: corpo,
+				arquivo: comArquivo,
+				vagaId: outro.vagaId,
+				aoAbrirVaga: vagaId => setOutro(atual => atual && { ...atual, vagaId }),
+			})
+			await leitura.recarregar()
+			setOutro(null)
+			setAviso({
+				texto: comArquivo
+					? textoDoAviso(corpo.nome, correspondenteNaNegociacao)
+					: `Pedido registrado: ${corpo.nome}. Fica pendente na lista até alguém anexar.`,
+				chave: Date.now(),
+			})
+			aoMudar?.()
+		} catch (e) {
+			setOutro(atual => atual && { ...atual, enviando: false, erro: mensagemDoPersonalizado(e) })
+		} finally {
+			outroEmVoo.current = false
+		}
 	}
 
 	/**
@@ -471,19 +622,32 @@ export function DocumentosConectada({
 		}
 		setAnexando(true)
 		setErro(undefined)
+		/** A vaga personalizada (task 89) anexa pela rota dela, na negociação da vaga. */
+		const vaga = vagaDa(tipoEscolhido)
 		try {
 			await enviarAnexo({
 				iniciar: () =>
-					chamarApi<{ documentoId: string; uploadUrl: string }>('/documentos', {
-						metodo: 'POST',
-						corpo: {
-							negociacaoId: negociacaoAtivaId,
-							tipo: tipoEscolhido,
-							nomeArquivo: arquivo.name,
-							contentType: arquivo.type,
-							tamanhoBytes: arquivo.size,
-						},
-					}),
+					vaga
+						? chamarApi<{ documentoId: string; uploadUrl: string }>('/documentos/personalizados', {
+								metodo: 'POST',
+								corpo: {
+									negociacaoId: vaga.negociacaoId,
+									personalizadoId: vaga.id,
+									nomeArquivo: arquivo.name,
+									contentType: arquivo.type,
+									tamanhoBytes: arquivo.size,
+								},
+							})
+						: chamarApi<{ documentoId: string; uploadUrl: string }>('/documentos', {
+								metodo: 'POST',
+								corpo: {
+									negociacaoId: negociacaoAtivaId,
+									tipo: tipoEscolhido,
+									nomeArquivo: arquivo.name,
+									contentType: arquivo.type,
+									tamanhoBytes: arquivo.size,
+								},
+							}),
 				subir: url =>
 					fetch(url, { method: 'PUT', headers: { 'Content-Type': arquivo.type }, body: arquivo }).then(
 						r => r.ok,
@@ -498,7 +662,7 @@ export function DocumentosConectada({
 			await leitura.recarregar()
 			setArquivo(null)
 			setAnexo(null)
-			setAviso({ texto: textoDoAviso(NOME[tipoEscolhido], correspondenteNaNegociacao), chave: Date.now() })
+			setAviso({ texto: textoDoAviso(nomeDe(tipoEscolhido), correspondenteNaNegociacao), chave: Date.now() })
 			aoMudar?.()
 		} catch (e) {
 			// O limite pode ter baixado entre a leitura da tela e o envio: a API responde com o limite novo.
@@ -512,7 +676,7 @@ export function DocumentosConectada({
 						: 'O arquivo passa do limite de tamanho por arquivo. Recarregue a página para ver o limite atual.',
 				)
 			} else {
-				setErro(mensagemDoAnexo(e))
+				setErro(vaga ? mensagemDoPersonalizado(e) : mensagemDoAnexo(e))
 			}
 		} finally {
 			setAnexando(false)
@@ -564,7 +728,7 @@ export function DocumentosConectada({
 				aviso={aviso}
 				aoAgir={agir}
 				aoAbrirAnexo={() => abrirOAnexo()}
-				aoEscolherTipo={tipo => anexo && setAnexo({ ...anexo, escolhido: (tipo || null) as Tipo | null })}
+				aoEscolherTipo={tipo => anexo && setAnexo({ ...anexo, escolhido: tipo || null })}
 				aoFecharAnexo={() => !anexando && setAnexo(null)}
 				aoEscolherArquivo={escolhido => {
 					setErro(undefined)
@@ -574,15 +738,45 @@ export function DocumentosConectada({
 				aoSumirAviso={sumirAviso}
 				ocupada={pedido.ocupada}
 				erroDaLinha={pedido.erro}
+				// só com a API que conhece o documento personalizado (ela manda `personalizados`): a Vercel
+				// publica antes do Render, e a de antes responderia 404 de rota
+				aoPedirOutro={
+					negociacaoAtivaId && leitura.dados.personalizados
+						? () => setOutro({ nome: '', descricao: '', arquivo: null })
+						: undefined
+				}
 			/>
 			<AnimatePresence>
 				{aberto ? (
 					<DialogoDoDocumento
 						key="documento"
 						id={aberto.id}
-						titulo={NOME[aberto.tipo]}
+						titulo={aberto.titulo}
 						nomeArquivo={aberto.nomeArquivo}
 						aoFechar={() => setAberto(null)}
+					/>
+				) : null}
+				{outro ? (
+					<DialogoDoDocumentoPersonalizado
+						key="outro"
+						subtitulo={cliente.nome}
+						nome={outro.nome}
+						descricao={outro.descricao}
+						arquivo={outro.arquivo?.name ?? null}
+						vagaAberta={Boolean(outro.vagaId)}
+						limiteDeArquivoMb={limiteDeArquivoMb}
+						enviando={outro.enviando}
+						erro={outro.erro}
+						aoMudarNome={nome => setOutro({ ...outro, nome, erro: undefined })}
+						aoMudarDescricao={descricao => setOutro({ ...outro, descricao, erro: undefined })}
+						aoEscolherArquivo={arquivo => setOutro({ ...outro, arquivo, erro: undefined })}
+						aoCancelar={() => {
+							if (outro.enviando) return
+							// a vaga aberta numa tentativa que falhou fica pendente na lista: relê para ela aparecer
+							if (outro.vagaId) void leitura.recarregar()
+							setOutro(null)
+						}}
+						aoConfirmar={enviarOutro}
 					/>
 				) : null}
 				{renda ? (

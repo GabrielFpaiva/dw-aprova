@@ -3,7 +3,7 @@ import { escopoDe } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import { EventoDoHistorico, FinalidadeDownload, SituacaoDocumento, TipoDocumento } from '@documento/enums'
-import { alcanca, ehAcesso, eventoDoHistorico, vagasDoHistorico } from '@documento/objects'
+import { alcanca, chaveDoPareamento, ehAcesso, eventoDoHistorico, vagasDoHistorico } from '@documento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { AcessoDocumentoRepository, DocumentoRepository, TrilhaDosDocumentos } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -120,7 +120,8 @@ export class HistoricoDosDocumentos extends Handler<
 		const vagas = vagasDoHistorico(
 			[...porId.values()].map(d => ({
 				id: d.id.value,
-				tipo: d.tipo,
+				// o personalizado (task 89) pareia pela vaga, não pelo tipo (Codex na #222)
+				tipo: chaveDoPareamento(d.tipo, d.personalizado?.id.value),
 				comNegociacao: d.negociacaoId !== null,
 				situacao: d.situacao,
 				criadoEm: d.enviadoEm.getTime(),

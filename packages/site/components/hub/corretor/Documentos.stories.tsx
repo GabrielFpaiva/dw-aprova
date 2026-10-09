@@ -81,6 +81,36 @@ export const Padrao: StoryObj<typeof DocumentosDoCliente> = {
  * Negociação já encerrada: o selo mostra a data real em que o acesso termina, gravada no
  * encerramento com o prazo da G05 daquele instante. Sem régua: o pen desenha só a aberta.
  */
+/**
+ * Task 89: o documento fora da lista — um pedido pendente e um anexado, depois das levas, e o botão de
+ * pedir outro embaixo. Fora da régua: o pen não desenha o documento personalizado.
+ */
+export const ComDocumentoPersonalizado: StoryObj<typeof DocumentosDoCliente> = {
+	args: {
+		...Padrao.args,
+		documentos: [
+			...(Padrao.args?.documentos ?? []),
+			{
+				chave: 'vaga:v1',
+				tipo: 'vaga:v1',
+				nome: 'Declaração do empregador',
+				detalhe: 'Com o salário de setembro, assinada pelo RH · pedido por Rodrigo Caldas em 08/10',
+				situacao: 'PENDENTE',
+				acao: 'Anexar',
+			},
+			{
+				chave: 'vaga:v2',
+				tipo: 'vaga:v2',
+				nome: 'Certidão de casamento atualizada',
+				detalhe: 'Recebido por WhatsApp · anexado por você em 08/10 · aguardando o correspondente',
+				situacao: 'EM_REVISAO',
+				acao: 'Abrir',
+			},
+		],
+		aoPedirOutro: () => {},
+	},
+}
+
 export const NegociacaoEncerrada: StoryObj<typeof DocumentosDoCliente> = {
 	name: 'B09 · Negociação encerrada, acesso até a data',
 	args: { ...Padrao.args, prazo: 'Acesso até 25/10' },

@@ -101,6 +101,11 @@ export interface ProcessoProps {
 	etapas: PassoLinhaDoTempo[]
 	retornos: { id: string; tipo: TipoRetorno; titulo: string; detalhe: string }[]
 	documentos: { id: string; nome: string; situacao: SituacaoDocumentoLista; href?: string }[]
+	/**
+	 * O "Pedir documento" da aba Documentos (task 89): um documento fora da lista, pedido ao corretor ou
+	 * já anexado. Sem a prop (negociação encerrada, ou a API de antes), a aba não oferece.
+	 */
+	aoPedirDocumento?: () => void
 	simulacoes: SimulacaoNaLista[]
 	/** Para onde cada ação leva; a que não é navegação (envio, avançar) chega por `aoAgir`. */
 	hrefs: { retorno: string; simulacao: string; pendencia: string }
@@ -393,7 +398,15 @@ function ConteudoDaAba(props: ProcessoProps) {
 	switch (props.abaAtiva) {
 		case 'DOCUMENTOS':
 			return (
-				<Painel titulo="Documentos" subtitulo="Os que valem de cada tipo · abra para revisar ou baixar">
+				<Painel
+					titulo="Documentos"
+					subtitulo="Os que valem de cada tipo · abra para revisar ou baixar"
+					acao={
+						props.aoPedirDocumento
+							? { rotulo: 'Pedir documento', aoClicar: props.aoPedirDocumento }
+							: undefined
+					}
+				>
 					<ListaDocumentos documentos={props.documentos} />
 				</Painel>
 			)

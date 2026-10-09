@@ -4,6 +4,7 @@ import { GERENTE_NO_BANCO, Papel, type PapelInterno, papelVigente } from '@share
 import {
 	cliente,
 	documento,
+	documentoPersonalizado,
 	ETAPAS_ENCERRADAS,
 	empreendimento,
 	interesse,
@@ -138,6 +139,7 @@ const documentoParaRevisar: Regra = async (evento, autor, tx) => {
 			negociacaoId: documento.negociacaoId,
 			clienteId: documento.clienteId,
 			correspondenteId: negociacao.correspondenteId,
+			nomePersonalizado: documento.nomePersonalizado,
 		})
 		.from(documento)
 		.leftJoin(negociacao, eq(negociacao.id, documento.negociacaoId))
@@ -154,7 +156,8 @@ const documentoParaRevisar: Regra = async (evento, autor, tx) => {
 	return {
 		tipo: 'DOCUMENTO_PARA_REVISAR',
 		titulo: 'Documento para revisar',
-		descricao: `${rotuloDocumento(tipo)} de ${await nomeDoCliente(evento.clienteId, tx)}, ${quem}`,
+		// o personalizado (task 89) vai pelo nome que alguém deu a ele
+		descricao: `${linha.nomePersonalizado ?? rotuloDocumento(tipo)} de ${await nomeDoCliente(evento.clienteId, tx)}, ${quem}`,
 		destinatarios: await responsavelOuGerentes(correspondenteId, tx),
 	}
 }
@@ -180,6 +183,7 @@ const documentoDevolvido: Regra = async (evento, _autor, tx) => {
 			clienteId: documento.clienteId,
 			negociacaoId: documento.negociacaoId,
 			corretorDaNegociacao: negociacao.corretorId,
+			nomePersonalizado: documento.nomePersonalizado,
 		})
 		.from(documento)
 		.leftJoin(negociacao, eq(negociacao.id, documento.negociacaoId))
@@ -194,8 +198,36 @@ const documentoDevolvido: Regra = async (evento, _autor, tx) => {
 	return {
 		tipo: 'PENDENCIA_DO_CORRESPONDENTE',
 		titulo: 'Correção de documento solicitada',
-		descricao: `${rotuloDocumento(tipo)} de ${await nomeDoCliente(evento.clienteId, tx)} · ${motivo}`,
+		descricao: `${linha.nomePersonalizado ?? rotuloDocumento(tipo)} de ${await nomeDoCliente(evento.clienteId, tx)} · ${motivo}`,
 		destinatarios: await responsavelOuGerentes(corretorId, tx),
+		alvo: { entidade: 'cliente', entidadeId: linha.clienteId },
+	}
+}
+
+/**
+ * O "Pedir documento" (task 89): o pedido de documento personalizado é tarefa do corretor da negociação,
+ * que fala com o cliente, e ele "é avisado" como na correção (`documentoDevolvido`, o mesmo tipo
+ * `PENDENCIA_DO_CORRESPONDENTE`). Quem pediu foi o próprio corretor: a derivação tira o autor, e ninguém
+ * mais é avisado. O nome e a descrição vêm da vaga, e não do evento (texto livre fica fora da auditoria).
+ */
+const documentoPedido: Regra = async (evento, _autor, tx) => {
+	const [linha] = await tx
+		.select({
+			clienteId: documentoPersonalizado.clienteId,
+			nome: documentoPersonalizado.nome,
+			descricao: documentoPersonalizado.descricao,
+			corretorId: negociacao.corretorId,
+		})
+		.from(documentoPersonalizado)
+		.innerJoin(negociacao, eq(negociacao.id, documentoPersonalizado.negociacaoId))
+		.where(eq(documentoPersonalizado.id, evento.entidadeId))
+	if (!linha) return null
+
+	return {
+		tipo: 'PENDENCIA_DO_CORRESPONDENTE',
+		titulo: 'Documento pedido',
+		descricao: `${linha.nome} de ${await nomeDoCliente(linha.clienteId, tx)} · ${linha.descricao}`,
+		destinatarios: await responsavelOuGerentes(linha.corretorId, tx),
 		alvo: { entidade: 'cliente', entidadeId: linha.clienteId },
 	}
 }
@@ -764,6 +796,8 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	confirmar_anexo: documentoParaRevisar,
 	confirmar_documento_do_onboarding: documentoParaRevisar,
 	devolver_documento: documentoDevolvido,
+	pedir_documento_personalizado: documentoPedido,
+	// o anexo do personalizado confirma pelo `confirmar_anexo` de sempre, que já avisa o correspondente
 	registrar_retorno: retornoDaCaixa,
 	resolver_pendencia: correcaoFeita,
 	registrar_simulacao: simulacaoPronta,

@@ -72,7 +72,18 @@ export interface ProcessoLido {
 		recebidoEm: Date
 		resolvidoEm: Date | null
 	}[]
-	documentos: { id: string; tipo: string; situacao: SituacaoDocumentoLista; enviadoEm: Date }[]
+	/** `nome`: o do documento personalizado (task 89); a API de antes não manda. */
+	documentos: {
+		id: string
+		tipo: string
+		situacao: SituacaoDocumentoLista
+		enviadoEm: Date
+		nome?: string | null
+	}[]
+	/** Os pedidos de documento personalizado ainda sem arquivo (task 89); a API de antes não manda. */
+	pedidos?: { id: string; nome: string; descricao: string; pedidoEm: Date; pedidoPor: string | null }[]
+	/** Se a C02 oferece "Pedir documento" (task 89): só com a negociação viva. */
+	podePedirDocumento?: boolean
 	/**
 	 * A negociação do processo, se ela ainda recebe anotação e as anotações dela (task 67). Opcionais:
 	 * a API de antes da task não manda, e sem eles a C02 não oferece o "Adicionar etapa".

@@ -25,6 +25,7 @@ export const tipoDocumento = pgEnum('tipo_documento', [
 	'CARTEIRA_TRABALHO',
 	'IMPOSTO_RENDA',
 	'FGTS',
+	'PERSONALIZADO',
 ])
 
 export const origemDocumento = pgEnum('origem_documento', ['APP', 'WHATSAPP'])
@@ -71,9 +72,55 @@ export const SITUACOES_VIVAS_NO_INDICE = [
 /** O mesmo texto que o índice parcial carrega no snapshot da migration. */
 const SITUACOES_VIVAS_SQL = SITUACOES_VIVAS_NO_INDICE.map(situacao => `'${situacao}'`).join(', ')
 
+/** Os limites do nome e da descrição do documento personalizado, os mesmos da entidade e do `CHECK`. */
+export const MAXIMO_DO_NOME_PERSONALIZADO = 120
+export const MAXIMO_DA_DESCRICAO_PERSONALIZADA = 500
+
 export const acaoDocumento = pgEnum('acao_documento', ['ABERTURA', 'DOWNLOAD'])
 
 export const finalidadeDownload = pgEnum('finalidade_download', ['ENVIAR_CAIXA', 'ANEXAR_EXIGENCIA', 'OUTRO'])
+
+/**
+ * O documento personalizado (task 89, reunião de 08/10): a vaga fora da lista padrão que o corretor, o
+ * correspondente ou o Gerente abre numa negociação, com nome e descrição. Aberta sem arquivo, é um
+ * **pedido**: fica pendente até alguém anexar. Aberta com arquivo, o anexo nasce junto. O arquivo é um
+ * `documento` comum, de tipo `PERSONALIZADO`, que aponta para cá (`documento.personalizado_id`) e segue a
+ * mesma revisão, a mesma correção e o mesmo download dos outros.
+ *
+ * Imutável: sem edição de nome nem de descrição. Por isso o `documento` copia os dois
+ * (`nome_personalizado`, `descricao_personalizada`), e toda leitura de documento escreve o nome sem
+ * juntar esta tabela. Não conta em leva nenhuma: o envio ao banco não espera por ele.
+ */
+export const documentoPersonalizado = pgTable(
+	'documento_personalizado',
+	{
+		id: uuid('id').primaryKey(),
+		clienteId: uuid('cliente_id')
+			.notNull()
+			.references(() => cliente.id),
+		negociacaoId: uuid('negociacao_id')
+			.notNull()
+			.references(() => negociacao.id),
+		nome: text('nome').notNull(),
+		descricao: text('descricao').notNull(),
+		criadoPor: uuid('criado_por')
+			.notNull()
+			.references(() => usuario.id),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+	},
+	table => [
+		index('documento_personalizado_negociacao_idx').on(table.negociacaoId),
+		index('documento_personalizado_cliente_idx').on(table.clienteId),
+		check(
+			'documento_personalizado_nome_preenchido',
+			sql`length(btrim(${table.nome})) between 1 and ${sql.raw(String(MAXIMO_DO_NOME_PERSONALIZADO))}`,
+		),
+		check(
+			'documento_personalizado_descricao_preenchida',
+			sql`length(btrim(${table.descricao})) between 1 and ${sql.raw(String(MAXIMO_DA_DESCRICAO_PERSONALIZADA))}`,
+		),
+	],
+).enableRLS()
 
 /**
  * O arquivo do cliente, e o que aconteceu com ele.
@@ -106,6 +153,13 @@ export const documento = pgTable(
 		revisadoPor: uuid('revisado_por').references(() => usuario.id),
 		revisadoEm: timestamp('revisado_em', { withTimezone: true }),
 		motivoDevolucao: text('motivo_devolucao'),
+		/**
+		 * A vaga personalizada que este arquivo preenche (task 89), e a cópia do nome e da descrição dela.
+		 * Os três juntos, nulos nos tipos da lista padrão: ver o `CHECK` abaixo.
+		 */
+		personalizadoId: uuid('personalizado_id').references(() => documentoPersonalizado.id),
+		nomePersonalizado: text('nome_personalizado'),
+		descricaoPersonalizada: text('descricao_personalizada'),
 		enviadoEm: timestamp('enviado_em', { withTimezone: true }).notNull().defaultNow(),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -131,8 +185,24 @@ export const documento = pgTable(
 		uniqueIndex('documento_tipo_vivo_unico')
 			.on(table.clienteId, table.tipo, table.negociacaoId)
 			.where(
-				sql`${table.situacao} in (${sql.raw(SITUACOES_VIVAS_SQL)}) and ${table.negociacaoId} is not null and ${table.tipo} <> 'CONTRACHEQUE'`,
+				sql`${table.situacao} in (${sql.raw(SITUACOES_VIVAS_SQL)}) and ${table.negociacaoId} is not null and ${table.tipo} <> 'CONTRACHEQUE' and ${table.personalizadoId} is null`,
 			),
+		/**
+		 * O documento personalizado também sai do índice acima (`personalizado_id is null`): uma negociação
+		 * tem quantos quiser. O que vale para ele é um vivo **por vaga**, aqui. O recorte é pela coluna e
+		 * não pelo rótulo `'PERSONALIZADO'`, que nasce na mesma migration e não pode ser usado na mesma
+		 * transação (ver `SITUACOES_VIVAS_NO_INDICE`).
+		 */
+		uniqueIndex('documento_personalizado_vivo_unico')
+			.on(table.personalizadoId)
+			.where(
+				sql`${table.situacao} in (${sql.raw(SITUACOES_VIVAS_SQL)}) and ${table.personalizadoId} is not null`,
+			),
+		/** A vaga e a cópia do nome e da descrição andam juntas: as três nulas ou as três preenchidas. */
+		check(
+			'documento_personalizado_completo',
+			sql`(${table.personalizadoId} is null) = (${table.nomePersonalizado} is null) and (${table.personalizadoId} is null) = (${table.descricaoPersonalizada} is null)`,
+		),
 		index('documento_cliente_idx').on(table.clienteId),
 		index('documento_negociacao_idx').on(table.negociacaoId),
 		/** A fila da tela 46 filtra por situação. */

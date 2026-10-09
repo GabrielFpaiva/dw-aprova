@@ -307,7 +307,8 @@ function secoes(d: DadosDoTitular): Secao[] {
 			titulo: 'Documentos',
 			itens: d.documentos.map(doc =>
 				limpo([
-					rotuloDocumento(doc.tipo),
+					// o personalizado (task 89) vai pelo nome da vaga, que é como o titular o conhece
+					doc.nome ?? rotuloDocumento(doc.tipo),
 					par('Arquivo', doc.nomeArquivo),
 					par('Situação', porExtenso(doc.situacao)),
 					par('Enviado por', porExtenso(doc.origem)),

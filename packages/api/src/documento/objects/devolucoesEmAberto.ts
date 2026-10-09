@@ -1,9 +1,18 @@
 import { SituacaoDocumento } from '@documento/enums'
 
+/**
+ * O que pareia devolução e reenvio: o tipo, e no documento personalizado (task 89) a vaga, porque dois
+ * personalizados da mesma negociação são documentos diferentes. É o `tipo` de `DocumentoNaLinhaDoTempo`.
+ */
+export function chaveDoPareamento(tipo: string, personalizadoId: string | null | undefined): string {
+	return personalizadoId ? `${tipo}:${personalizadoId}` : tipo
+}
+
 /** O mínimo de um documento para parear devolução e reenvio. */
 export interface DocumentoNaLinhaDoTempo {
 	id: string
 	clienteId: string
+	/** O tipo, ou o tipo com a vaga do personalizado (`chaveDoPareamento`). */
 	tipo: string
 	/** Com negociação, é anexo do corretor — o único caminho de reenvio (`IniciarAnexo`). */
 	comNegociacao: boolean

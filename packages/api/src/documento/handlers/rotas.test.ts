@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { rotasExternas, rotasInternas } from '@documento/handlers'
 import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
+import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import type { AuthenticatedUser } from '@shared/auth/AuthenticatedUser'
@@ -65,6 +66,7 @@ describe('rotas do documento', () => {
 		registerAll(container, CLIENTE_REGISTRY.mock)
 		registerAll(container, NEGOCIACAO_REGISTRY.mock)
 		registerAll(container, JORNADA_REGISTRY.mock)
+		registerAll(container, EQUIPE_REGISTRY.mock)
 		registerAll(container, SHARED_REGISTRY.mock)
 		app = montarApp()
 	})
@@ -112,6 +114,48 @@ describe('rotas do documento', () => {
 
 		usuarioAtual = { id: CORRESPONDENTE, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE }
 		expect((await app.request(`/clientes/${randomUUID()}/documentos/historico`)).status).toBe(403)
+	})
+
+	/**
+	 * Task 89: as duas portas do documento personalizado chegam aos usecases (só eles lançam este 404), e
+	 * `/documentos/personalizados` não cai em `/documentos/:id`. Resolver pelo container também prova que
+	 * a injeção não perdeu o tipo de nenhum repositório (o `import type` do Biome, ver o CLAUDE.md).
+	 */
+	it('pedir e anexar documento personalizado chegam aos usecases', async () => {
+		usuarioAtual = { id: CORRESPONDENTE, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE }
+		const negociacaoId = randomUUID()
+
+		const pedido = await app.request(`/negociacoes/${negociacaoId}/documentos-personalizados`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ nome: 'Declaração do empregador', descricao: 'Com o salário de setembro' }),
+		})
+		expect(pedido.status).toBe(404)
+		expect(await pedido.json()).toEqual({ error: 'DOCUMENTO_NAO_ENCONTRADO' })
+
+		const anexo = await app.request('/documentos/personalizados', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({
+				negociacaoId,
+				nome: 'Declaração do empregador',
+				descricao: 'Com o salário de setembro',
+				nomeArquivo: 'declaracao.pdf',
+				contentType: 'application/pdf',
+				tamanhoBytes: 1000,
+			}),
+		})
+		expect(anexo.status).toBe(404)
+		expect(await anexo.json()).toEqual({ error: 'DOCUMENTO_NAO_ENCONTRADO' })
+	})
+
+	/** A B09 ganhou a vaga personalizada (task 89) no construtor: a injeção ainda resolve. */
+	it('GET /clientes/:id/documentos chega em ListarDocumentosDoCliente', async () => {
+		usuarioAtual = { id: CORRETOR, email: 'corretor@dw.com', papel: Papel.CORRETOR }
+		const resposta = await app.request(`/clientes/${randomUUID()}/documentos`)
+
+		expect(resposta.status).toBe(404)
+		expect(await resposta.json()).toMatchObject({ error: 'CLIENTE_NAO_ENCONTRADO' })
 	})
 
 	/** `:id` continua funcionando para um uuid de verdade — a rota fixa não engoliu ela. */

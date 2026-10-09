@@ -132,6 +132,8 @@ export interface DadosDoTitular {
 	consultasDeCredito: { em: Date; resultado: string; quem: string | null }[]
 	documentos: {
 		tipo: string
+		/** O nome do documento personalizado (task 89), que o titular reconhece; nulo nos tipos da lista. */
+		nome?: string | null
 		situacao: string
 		origem: string
 		nomeArquivo: string

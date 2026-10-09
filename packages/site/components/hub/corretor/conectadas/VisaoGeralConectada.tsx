@@ -17,6 +17,7 @@ type TipoDaFila =
 	| 'INTERESSE_NOVO'
 	| 'UNIDADE_ESCOLHIDA'
 	| 'DOCUMENTO_DEVOLVIDO'
+	| 'DOCUMENTO_PEDIDO'
 	| 'VISITA_AMANHA'
 	| 'VISITA_A_CONFIRMAR'
 	| 'CLIENTE_NOVO'
@@ -44,6 +45,8 @@ const SELO: Record<TipoDaFila, { tom: TomSelo; rotulo: string }> = {
 	INTERESSE_NOVO: { tom: 'warn', rotulo: 'Interesse novo' },
 	UNIDADE_ESCOLHIDA: { tom: 'green', rotulo: 'Pode avançar' },
 	DOCUMENTO_DEVOLVIDO: { tom: 'danger', rotulo: 'Corrigir documento' },
+	/** O pedido de documento fora da lista (task 89): fora do pen, no tom do interesse novo. */
+	DOCUMENTO_PEDIDO: { tom: 'warn', rotulo: 'Documento pedido' },
 	VISITA_AMANHA: { tom: 'info', rotulo: 'Visita agendada' },
 	VISITA_A_CONFIRMAR: { tom: 'warn', rotulo: 'Confirmar visita' },
 	CLIENTE_NOVO: { tom: 'info', rotulo: 'Cliente novo' },

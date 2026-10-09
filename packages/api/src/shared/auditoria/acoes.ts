@@ -219,6 +219,16 @@ export const DADOS_POR_ACAO = {
 	// documento — `retomada` marca o pedido repetido que não mudou estado
 	iniciar_anexo: z.object({ tipo: z.string(), situacao: z.string(), retomada: z.boolean() }),
 	confirmar_anexo: z.object({ tipo: z.string(), situacao: z.string() }),
+	/**
+	 * Task 89: o documento personalizado. O nome e a descrição ficam na vaga (`documento_personalizado`),
+	 * não aqui: texto livre pode trazer dado pessoal. `vagaNova` quando o anexo abriu a vaga junto.
+	 */
+	pedir_documento_personalizado: z.object({ negociacaoId: z.string() }),
+	iniciar_anexo_personalizado: z.object({
+		situacao: z.string(),
+		retomada: z.boolean(),
+		vagaNova: z.boolean(),
+	}),
 	enviar_documento_do_onboarding: z.object({ tipo: z.string(), situacao: z.string() }),
 	confirmar_documento_do_onboarding: z.object({
 		tipo: z.string(),

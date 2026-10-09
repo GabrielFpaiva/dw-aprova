@@ -1,7 +1,7 @@
 import { describe, expect, it, mock } from 'bun:test'
 
 mock.module('next/navigation', () => ({ usePathname: () => '/dwhub/clientes/c1', useRouter: () => ({}) }))
-const { detalheDaLinha, linhaDoGerente } = await import('./DocumentosConectada')
+const { detalheDaLinha, linhaDaVaga, linhaDoGerente } = await import('./DocumentosConectada')
 
 type Item = Parameters<typeof linhaDoGerente>[0]
 const ATIVA = 'n-ativa'
@@ -82,5 +82,55 @@ describe('quem anexou, na frase da linha', () => {
 	it('sem o nome (a API de antes), o corretor segue com "por você" e o Gerente lê "no Hub"', () => {
 		expect(detalheDaLinha(doHub({}), false, RAFAEL)).toContain('anexado por você')
 		expect(linhaDoGerente(doHub({}), 0, ATIVA, 'u-gerente').detalhe).toContain('anexado no Hub')
+	})
+})
+
+type Vaga = Parameters<typeof linhaDaVaga>[0]
+const vaga = (doc: Item['documento'], negociacaoId = ATIVA): Vaga => ({
+	id: 'v1',
+	nome: 'Declaração do empregador',
+	descricao: 'Com o salário de setembro',
+	negociacaoId,
+	pedidoPorNome: 'Rodrigo Caldas',
+	pedidoEm: new Date('2026-10-08T12:00:00-03:00'),
+	documento: doc,
+	acesso: doc ? { alcanca: true, porque: 'NEGOCIACAO_ABERTA' } : null,
+	acessoTerminaEm: null,
+})
+
+/** Task 89: o documento personalizado, pedido ou anexado, com o nome que alguém deu a ele. */
+describe('a linha do documento personalizado na B09', () => {
+	it('o pedido pendente diz o que pedir e oferece anexar na negociação ativa', () => {
+		const linha = linhaDaVaga(vaga(null), ATIVA)
+
+		expect(linha).toMatchObject({
+			chave: 'vaga:v1',
+			tipo: 'vaga:v1',
+			nome: 'Declaração do empregador',
+			situacao: 'PENDENTE',
+			acao: 'Anexar',
+		})
+		expect(linha.detalhe).toBe('Com o salário de setembro · pedido por Rodrigo Caldas em 08/10')
+	})
+
+	it('anexado, abre; devolvido, anexa de novo; o envio preso volta a pedir', () => {
+		expect(linhaDaVaga(vaga(documento()), ATIVA)).toMatchObject({ situacao: 'EM_REVISAO', acao: 'Abrir' })
+		expect(
+			linhaDaVaga(vaga(documento({ situacao: 'DEVOLVIDO', motivoDevolucao: 'Sem assinatura' })), ATIVA),
+		).toMatchObject({
+			situacao: 'CORRIGIR',
+			acao: 'Anexar',
+			detalhe: 'Devolvido: Sem assinatura',
+		})
+		expect(linhaDaVaga(vaga(documento({ situacao: 'ENVIANDO' })), ATIVA)).toMatchObject({
+			situacao: 'PENDENTE',
+			acao: 'Anexar',
+		})
+	})
+
+	it('da negociação encerrada, o arquivo abre, e não há onde anexar', () => {
+		expect(linhaDaVaga(vaga(documento({ situacao: 'APROVADO' }), 'n-anterior'), ATIVA).acao).toBe('Abrir')
+		expect(linhaDaVaga(vaga(documento({ situacao: 'DEVOLVIDO' }), 'n-anterior'), ATIVA).acao).toBe('Abrir')
+		expect(linhaDaVaga(vaga(null), null).acao).toBeUndefined()
 	})
 })

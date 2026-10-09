@@ -3,10 +3,12 @@
 import { RotateCcw } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useSearchParams } from 'next/navigation'
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { baixarPrintDaAnalise, resumoDoCredito } from '@/lib/hub/analiseDeCredito'
+import { erroDoArquivo } from '@/lib/hub/anexo'
 import { comAnotacoes } from '@/lib/hub/anotacao'
 import { baixarArquivo, chamarApi, ErroDaApi } from '@/lib/hub/api'
+import { enviarDocumentoPersonalizado, mensagemDoPersonalizado } from '@/lib/hub/documentoPersonalizado'
 import {
 	corpoDoEnvio,
 	type EnvioDigitado,
@@ -26,6 +28,7 @@ import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { DialogoDeAnaliseDeCredito } from '../../DialogoDeAnaliseDeCredito'
 import { DialogoDeAnotacao } from '../../DialogoDeAnotacao'
 import { DialogoDeMotivo } from '../../DialogoDeMotivo'
+import { DialogoDoDocumentoPersonalizado } from '../../DialogoDoDocumentoPersonalizado'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { etapaBancaria, rotuloNoCabecalho } from '../../etapas'
 import { HistoricoConectada } from '../../gerente/conectadas/AbasDeLeituraConectadas'
@@ -116,6 +119,18 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	const [refazer, setRefazer] = useState<string | null>(null)
 	/** O PDF assinado respondeu `ASSINADO_INEXISTENTE`: a releitura não tira o botão, isto tira. */
 	const [assinadoIndisponivel, setAssinadoIndisponivel] = useState(false)
+	/** Trava o segundo clique no mesmo instante: o estado `enviando` só chega na próxima renderização. */
+	const outroEmVoo = useRef(false)
+	/** O "Pedir documento" da aba Documentos (task 89): pedido sem arquivo, ou anexo com ele. */
+	const [outro, setOutro] = useState<{
+		nome: string
+		descricao: string
+		arquivo: File | null
+		/** A vaga que uma tentativa com arquivo já abriu: a seguinte anexa nela (review da #222). */
+		vagaId?: string
+		enviando?: boolean
+		erro?: string
+	} | null>(null)
 	const base = `/dwhub/financiamentos/${id}`
 	const navbar = {
 		ativa: 'financiamentos' as const,
@@ -297,6 +312,41 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 
 	/** Só com a API que já manda a negociação e diz que ela recebe anotação; o diálogo some com a ação. */
 	const podeAnotar = Boolean(l.negociacaoId && l.podeAnotar)
+
+	/**
+	 * O "Pedir documento" (task 89): sem arquivo, o pedido vai ao corretor, que é avisado e o tem na fila;
+	 * com arquivo, o documento já entra para revisão, como os que o corretor anexa.
+	 */
+	const enviarOutro = async (negociacaoId: string, limiteMb: number) => {
+		if (!outro || outro.enviando || outroEmVoo.current) return
+		if (outro.arquivo) {
+			const invalido = erroDoArquivo(outro.arquivo, limiteMb)
+			if (invalido) return setOutro({ ...outro, erro: invalido })
+		}
+		setOutro({ ...outro, enviando: true, erro: undefined })
+		outroEmVoo.current = true
+		try {
+			await enviarDocumentoPersonalizado({
+				negociacaoId,
+				pedido: outro,
+				arquivo: outro.arquivo,
+				vagaId: outro.vagaId,
+				aoAbrirVaga: vagaId => setOutro(atual => atual && { ...atual, vagaId }),
+			})
+			await leitura.recarregar()
+			setOutro(null)
+			setAviso({
+				texto: outro.arquivo
+					? `${outro.nome.trim()} anexado. Ele está na lista para revisar.`
+					: `Pedido registrado: ${outro.nome.trim()}. O corretor foi avisado.`,
+				chave: Date.now(),
+			})
+		} catch (e) {
+			setOutro(atual => atual && { ...atual, enviando: false, erro: mensagemDoPersonalizado(e) })
+		} finally {
+			outroEmVoo.current = false
+		}
+	}
 	/** A ação vem da API; se a releitura a tirar (outra pessoa registrou), o diálogo some com ela. */
 	const podeAnalisar = l.acoes.includes('REGISTRAR_ANALISE_DE_CREDITO')
 	/** A análise registrada, com a descrição e o print (task 96) quando a API os manda. */
@@ -363,12 +413,21 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 					titulo: r.descricao,
 					detalhe: detalheDoRetorno(r),
 				}))}
-				documentos={l.documentos.map(d => ({
-					id: d.id,
-					nome: NOME_DO_DOCUMENTO[d.tipo] ?? d.tipo,
-					situacao: d.situacao,
-					href: `/dwhub/documentos/${d.id}`,
-				}))}
+				documentos={[
+					...l.documentos.map(d => ({
+						id: d.id,
+						// o personalizado (task 89) vai pelo nome que alguém deu a ele
+						nome: d.nome ?? NOME_DO_DOCUMENTO[d.tipo] ?? d.tipo,
+						situacao: d.situacao,
+						href: `/dwhub/documentos/${d.id}`,
+					})),
+					...(l.pedidos ?? []).map(v => ({ id: v.id, nome: v.nome, situacao: 'PEDIDO' as const })),
+				]}
+				aoPedirDocumento={
+					l.podePedirDocumento && l.negociacaoId && !andamento.ocupada
+						? () => setOutro({ nome: '', descricao: '', arquivo: null })
+						: undefined
+				}
 				simulacoes={l.simulacoes.map(s => ({
 					id: s.id,
 					data: data(s.registradaEm),
@@ -468,6 +527,28 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 							setRefazer(null)
 						}}
 						aoConfirmar={refazerSimulacao}
+					/>
+				) : outro && l.negociacaoId ? (
+					<DialogoDoDocumentoPersonalizado
+						key="outro"
+						subtitulo={`${l.processo.cliente} · ${l.processo.unidade}`}
+						nome={outro.nome}
+						descricao={outro.descricao}
+						arquivo={outro.arquivo?.name ?? null}
+						vagaAberta={Boolean(outro.vagaId)}
+						limiteDeArquivoMb={l.limiteDeArquivoMb}
+						enviando={outro.enviando}
+						erro={outro.erro}
+						aoMudarNome={nome => setOutro({ ...outro, nome, erro: undefined })}
+						aoMudarDescricao={descricao => setOutro({ ...outro, descricao, erro: undefined })}
+						aoEscolherArquivo={arquivo => setOutro({ ...outro, arquivo, erro: undefined })}
+						aoCancelar={() => {
+							if (outro.enviando) return
+							// a vaga aberta numa tentativa que falhou fica pendente na lista: relê para ela aparecer
+							if (outro.vagaId) void leitura.recarregar()
+							setOutro(null)
+						}}
+						aoConfirmar={() => enviarOutro(l.negociacaoId as string, l.limiteDeArquivoMb)}
 					/>
 				) : envioAberto ? (
 					<DialogoDeEnvio
