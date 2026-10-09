@@ -1,7 +1,12 @@
 -- Task 93 (reunião de 08/10): a unidade sai do funil; o cliente escolhe o empreendimento e a preferência de
 -- andar. Só acrescenta: nada de unidade é apagado, e o que tinha unidade continua com ela.
+-- ⚠️ SQL escrito à mão (backfills, gatilho, a ordem do NOT NULL). No rebase, renumere o arquivo e ajuste o
+-- `when` e o snapshot à mão; um `drizzle-kit generate` do zero perderia tudo isto.
 CREATE TYPE "public"."preferencia_andar" AS ENUM('TERREO', 'INTERMEDIARIO', 'ULTIMO');--> statement-breakpoint
 ALTER TABLE "empreendimento" ADD COLUMN "valor" numeric(12, 2);--> statement-breakpoint
+-- O valor do prédio começa no "a partir de": o menor preço das unidades à venda, senão o menor de todas. Sem
+-- ele, a venda sem unidade não assina (EMPREENDIMENTO_SEM_VALOR); o Gerente confirma ou corrige no cadastro.
+UPDATE "empreendimento" e SET "valor" = x."valor" FROM (SELECT "empreendimento_id", coalesce(min("valor") FILTER (WHERE "estado" = 'DISPONIVEL'), min("valor")) AS "valor" FROM "unidade" GROUP BY "empreendimento_id") x WHERE x."empreendimento_id" = e."id" AND e."valor" IS NULL;--> statement-breakpoint
 ALTER TABLE "interesse" ALTER COLUMN "unidade_id" DROP NOT NULL;--> statement-breakpoint
 ALTER TABLE "negociacao" ALTER COLUMN "unidade_id" DROP NOT NULL;--> statement-breakpoint
 ALTER TABLE "visita" ALTER COLUMN "unidade_id" DROP NOT NULL;--> statement-breakpoint
