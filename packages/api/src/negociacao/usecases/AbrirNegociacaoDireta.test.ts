@@ -52,7 +52,7 @@ describe('AbrirNegociacaoDireta', () => {
 			jornadas,
 			visitas,
 			new RegistrarInteresseDoCorretor(interesses, clientes, unidades, empreendimentos),
-			new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, clientes),
+			new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, clientes, empreendimentos),
 		)
 
 	beforeEach(async () => {
@@ -225,5 +225,43 @@ describe('AbrirNegociacaoDireta', () => {
 		expect(negociacao?.empreendimentoId?.value).toBe(predio.id.value)
 		expect(negociacao?.preferenciaAndar).toBe(PreferenciaAndar.TERREO)
 		expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.DISPONIVEL)
+	})
+
+	/**
+	 * Review da #223: o interesse vivo no mesmo prédio é reaproveitado, e a preferência dele ia para a
+	 * negociação. O corretor pedia "último andar" e abria uma negociação de térreo, sem aviso.
+	 */
+	it('reaproveita o interesse vivo no mesmo prédio com a preferência pedida agora', async () => {
+		const predio = Empreendimento.criar({
+			nome: 'Residencial Atlântico',
+			endereco: {
+				logradouro: 'Av. A',
+				numero: '1',
+				bairro: 'B',
+				cidade: 'João Pessoa',
+				uf: 'PB',
+				cep: '58000-000',
+			},
+			descricao: '',
+			caracteristicas: [],
+			galeria: [],
+		})
+		predio.publicar()
+		await empreendimentos.save(predio)
+		const existente = Interesse.criar({
+			clienteId,
+			empreendimentoId: predio.id.value,
+			preferenciaAndar: PreferenciaAndar.TERREO,
+			corretorId: CORRETOR,
+		})
+		await interesses.save(existente)
+
+		const { id } = await usecase().execute(
+			{ clienteId, empreendimentoId: predio.id.value, preferenciaAndar: PreferenciaAndar.ULTIMO },
+			corretor,
+		)
+
+		expect((await negociacoes.findById(id))?.preferenciaAndar).toBe(PreferenciaAndar.ULTIMO)
+		expect((await interesses.findById(existente.id.value))?.estado).toBe(EstadoInteresse.CONVERTIDO)
 	})
 })

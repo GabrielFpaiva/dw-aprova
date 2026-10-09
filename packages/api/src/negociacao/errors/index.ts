@@ -13,6 +13,8 @@ export type ApplicationErrors =
 	| 'UNIDADE_INDISPONIVEL'
 	/** Task 93: a venda sem unidade tira o VGV do valor do empreendimento, e ele não foi informado. */
 	| 'EMPREENDIMENTO_SEM_VALOR'
+	/** Task 93: o prédio do interesse sem unidade saiu de venda depois do interesse (review da #223). */
+	| 'EMPREENDIMENTO_INDISPONIVEL'
 	| 'CLIENTE_JA_NEGOCIA'
 	| 'INTERESSE_NAO_ENCONTRADO'
 	| 'INTERESSE_NAO_ESTA_PRONTO'

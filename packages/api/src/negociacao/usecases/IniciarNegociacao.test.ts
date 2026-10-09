@@ -2,9 +2,9 @@ import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
-import { Unidade } from '@estoque/entities'
+import { Empreendimento, Unidade } from '@estoque/entities'
 import { EstadoUnidade, PreferenciaAndar } from '@estoque/enums'
-import { MockUnidadeRepository } from '@estoque/repositories'
+import { MockEmpreendimentoRepository, MockUnidadeRepository } from '@estoque/repositories'
 import { Interesse } from '@interesse/entities'
 import { EstadoInteresse } from '@interesse/enums'
 import { MockInteresseRepository } from '@interesse/repositories'
@@ -32,6 +32,7 @@ describe('IniciarNegociacao', () => {
 	let negociacoes: MockNegociacaoRepository
 	let interesses: MockInteresseRepository
 	let unidades: MockUnidadeRepository
+	let empreendimentos: MockEmpreendimentoRepository
 	let clientes: MockClienteRepository
 	let jornadas: MockJornadaRepository
 	let leads: MockLeadRepository
@@ -55,7 +56,8 @@ describe('IniciarNegociacao', () => {
 		return interesse.id.value
 	}
 
-	const usecase = () => new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, clientes)
+	const usecase = () =>
+		new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, clientes, empreendimentos)
 
 	beforeEach(async () => {
 		// Repositórios Mock, mas o evento vai ao Postgres pela transação do `Handler`.
@@ -63,6 +65,25 @@ describe('IniciarNegociacao', () => {
 		negociacoes = new MockNegociacaoRepository()
 		interesses = new MockInteresseRepository()
 		unidades = new MockUnidadeRepository()
+		empreendimentos = new MockEmpreendimentoRepository()
+		await empreendimentos.save(
+			Empreendimento.restore({
+				id: EMPREENDIMENTO,
+				nome: 'Parque das Flores',
+				endereco: {
+					logradouro: 'Rua das Flores',
+					numero: '10',
+					bairro: 'Centro',
+					cidade: 'João Pessoa',
+					uf: 'PB',
+					cep: '58000-000',
+				},
+				descricao: '',
+				caracteristicas: [],
+				galeria: [],
+				publicado: true,
+			}),
+		)
 		clientes = new MockClienteRepository()
 		jornadas = new MockJornadaRepository()
 		leads = new MockLeadRepository(clientes)
@@ -295,6 +316,20 @@ describe('IniciarNegociacao', () => {
 			expect(negociacao?.preferenciaAndar).toBe(PreferenciaAndar.TERREO)
 			expect((await unidades.findById(unidadeId))?.estado).toBe(EstadoUnidade.DISPONIVEL)
 			expect((await interesses.findById(interesseId))?.estado).toBe(EstadoInteresse.CONVERTIDO)
+		})
+
+		/**
+		 * Review da #223: o interesse nasceu com o prédio publicado, e o Gerente o tirou de venda depois. A
+		 * B07 já o mostra "Fora de venda"; sem unidade, era o prédio que ninguém mais conferia.
+		 */
+		it('recusa o prédio que o Gerente tirou de venda depois do interesse', async () => {
+			const interesseId = await prontoSemUnidade(clienteId)
+			await empreendimentos.updatePublicacao(EMPREENDIMENTO, false)
+
+			const { error } = await tryCatchAsync(() => usecase().execute({ interesseId }, corretor))
+
+			expect((error as BaseError).code).toBe('EMPREENDIMENTO_INDISPONIVEL')
+			expect((await interesses.findById(interesseId))?.estado).toBe(EstadoInteresse.UNIDADE_ESCOLHIDA)
 		})
 
 		it('o interesse de outro cliente no mesmo prédio continua vivo', async () => {

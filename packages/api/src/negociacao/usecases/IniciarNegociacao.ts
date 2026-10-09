@@ -2,7 +2,7 @@
 import { ClienteRepository } from '@cliente/repositories'
 import { EstadoUnidade } from '@estoque/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { UnidadeRepository } from '@estoque/repositories'
+import { EmpreendimentoRepository, UnidadeRepository } from '@estoque/repositories'
 import type { Interesse } from '@interesse/entities'
 import { EstadoInteresse } from '@interesse/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -57,6 +57,7 @@ export class IniciarNegociacao extends Handler<
 		private readonly unidades: UnidadeRepository,
 		private readonly jornadas: JornadaRepository,
 		private readonly clientes: ClienteRepository,
+		private readonly empreendimentos: EmpreendimentoRepository,
 	) {
 		super()
 	}
@@ -116,6 +117,16 @@ export class IniciarNegociacao extends Handler<
 					{ usuarioId: usuario.id, motivo: 'negociação iniciada' },
 					transaction,
 				)
+			} else {
+				/**
+				 * Sem unidade, quem diz se está à venda é o prédio: o Gerente pode tê-lo tirado de venda depois do
+				 * interesse, e a B07 já o mostra "Fora de venda" (review da #223). A unidade confere isso no `findAVenda`.
+				 */
+				const empreendimentoId = lido.empreendimentoId?.value as string
+				const predio = await this.empreendimentos.findById(empreendimentoId, transaction)
+				if (!predio?.publicado) {
+					throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_INDISPONIVEL', { empreendimentoId })
+				}
 			}
 
 			const negociacao = Negociacao.criar({

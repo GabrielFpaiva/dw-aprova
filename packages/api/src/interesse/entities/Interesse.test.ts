@@ -253,4 +253,19 @@ describe('Interesse sem unidade', () => {
 		expect(interesse.unidadeId?.value).toBe(UNIDADE)
 		expect(interesse.preferenciaAndar).toBeNull()
 	})
+
+	/** Review da #223: o pedido novo no mesmo prédio leva a preferência dele, no interesse vivo sem unidade. */
+	it('troca a preferência de andar só no vivo sem unidade', () => {
+		const interesse = Interesse.criar({
+			clienteId: CLIENTE,
+			empreendimentoId: EMPREENDIMENTO,
+			preferenciaAndar: PreferenciaAndar.TERREO,
+			corretorId: CORRETOR,
+		})
+		interesse.preferir(PreferenciaAndar.ULTIMO)
+		expect(interesse.preferenciaAndar).toBe(PreferenciaAndar.ULTIMO)
+
+		const { error } = tryCatch(() => novo().preferir(PreferenciaAndar.ULTIMO))
+		expect((error as BaseError).code).toBe('TRANSICAO_DE_INTERESSE_INVALIDA')
+	})
 })

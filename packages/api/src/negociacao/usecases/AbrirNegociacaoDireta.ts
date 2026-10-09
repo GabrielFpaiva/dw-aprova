@@ -2,6 +2,7 @@ import type { ApplicationErrors as ClienteErrors } from '@cliente/errors'
 import { alcanca, escopoDe } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
+import type { PreferenciaAndar } from '@estoque/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { InteresseRepository } from '@interesse/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -127,6 +128,10 @@ export class AbrirNegociacaoDireta extends Handler<
 
 			const interesse = vivo ?? (await this.interesses.findByIdTravado(interesseId, tx))
 			if (!interesse) throw new BaseError('INTERESSE_NAO_ENCONTRADO', { id: interesseId })
+			// O vivo reaproveitado leva a preferência pedida agora, e não a de quando nasceu (review da #223).
+			if (novo && interesse.preferenciaAndar !== input.preferenciaAndar) {
+				interesse.preferir(input.preferenciaAndar as PreferenciaAndar)
+			}
 			interesse.escolherUnidade()
 			await this.interesses.save(interesse, tx)
 			await this.auditar(tx, ctx, {

@@ -49,7 +49,7 @@ export class Interesse extends AggregateRoot {
 		readonly clienteId: Id,
 		/** Nulo só no de antes criado agora e ainda não gravado: o banco o deriva da unidade. */
 		readonly empreendimentoId: Id | null,
-		readonly preferenciaAndar: PreferenciaAndar | null,
+		private preferencia: PreferenciaAndar | null,
 		readonly unidadeId: Id | null,
 		readonly corretorId: Id | null,
 		private estadoAtual: EstadoInteresse,
@@ -124,6 +124,23 @@ export class Interesse extends AggregateRoot {
 			preferenciaAndar: this.preferenciaAndar,
 			unidadeId: this.unidadeId?.value ?? null,
 		}
+	}
+
+	get preferenciaAndar(): PreferenciaAndar | null {
+		return this.preferencia
+	}
+
+	/**
+	 * A preferência de andar pedida de novo no mesmo prédio (review da #223): o pedido mais novo vale. Só no
+	 * interesse vivo sem unidade; o de antes aponta a unidade, e não tem preferência.
+	 */
+	preferir(preferencia: PreferenciaAndar): void {
+		if (this.unidadeId !== null || !this.estaVivo) {
+			throw new BaseError<DomainErrors>('TRANSICAO_DE_INTERESSE_INVALIDA', {
+				motivo: 'só o interesse vivo sem unidade troca a preferência de andar',
+			})
+		}
+		this.preferencia = preferencia
 	}
 
 	get estado(): EstadoInteresse {
