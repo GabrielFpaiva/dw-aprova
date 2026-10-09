@@ -334,7 +334,7 @@ describe('hub · B08 WhatsApp do correspondente', () => {
 		)
 
 		expect(html).toContain('href="https://wa.me/5583977776666"')
-		expect(html).toContain('aria-label="WhatsApp de Rodrigo Caldas"')
+		expect(html).toContain('aria-label="WhatsApp do correspondente (Rodrigo Caldas)"')
 		expect(html).toContain('WhatsApp do correspondente')
 	})
 

@@ -27,7 +27,23 @@ describe('hub · BotaoWhatsApp', () => {
 		)
 
 		expect(html).toContain('WhatsApp do corretor')
-		expect(html).toContain('aria-label="WhatsApp de Carlos"')
+		expect(html).toContain('aria-label="WhatsApp do corretor (Carlos)"')
+	})
+
+	/**
+	 * Rótulo no nome (WCAG 2.5.3): o nome acessível começa pelo texto que a tela mostra, para quem usa
+	 * comando de voz dizer o que vê. "WhatsApp de Carlos" num botão escrito "WhatsApp do corretor" não acha.
+	 */
+	it('o nome acessível começa pelo texto visível', () => {
+		for (const rotulo of ['WhatsApp', 'WhatsApp do cliente', 'WhatsApp (83) 9 9912-4477']) {
+			const html = renderToStaticMarkup(
+				<BotaoWhatsApp telefone="83999124477" forma="link" rotulo={rotulo} de="Ana Paula" />,
+			)
+			const nome = html.match(/aria-label="([^"]*)"/)?.[1] ?? ''
+
+			expect(nome.startsWith(rotulo)).toBe(true)
+			expect(nome).toContain('Ana Paula')
+		}
 	})
 
 	it('sem telefone, não há link', () => {

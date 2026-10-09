@@ -40,6 +40,16 @@ export function IconeWhatsApp({ size = 18 }: { size?: number }) {
 }
 
 /**
+ * O nome acessível começa pelo texto visível (WCAG 2.5.3, rótulo no nome): quem usa comando de voz diz o que
+ * vê. "WhatsApp de Ana Paula" quando o texto é só "WhatsApp"; "WhatsApp do corretor (Carlos)" quando a tela já
+ * diz de quem (a C02 tem dois). Sem `de`, o texto visível basta.
+ */
+function nomeAcessivel(rotulo: string, de?: string): string | undefined {
+	if (!de) return undefined
+	return rotulo === 'WhatsApp' ? `WhatsApp de ${de}` : `${rotulo} (${de})`
+}
+
+/**
  * O WhatsApp de alguém (spec do Hub sem admin, Telas → Corretor; fase 1E, decisão 3; task 92: em toda
  * tela, de todo papel). Sem telefone utilizável não há botão: no cabeçalho a tela diz "sem telefone
  * cadastrado", como a spec pede, e na lista (`link`) fica o travessão do pen.
@@ -52,7 +62,7 @@ export function BotaoWhatsApp({ telefone, forma = 'botao', de, rotulo = 'WhatsAp
 		) : (
 			<span className="dwhub-sem-telefone">sem telefone cadastrado</span>
 		)
-	const nome = de ? `WhatsApp de ${de}` : undefined
+	const nome = nomeAcessivel(rotulo, de)
 	return forma === 'link' ? (
 		<a
 			className="dwhub-link-whatsapp"

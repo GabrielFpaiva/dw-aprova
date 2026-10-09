@@ -226,9 +226,9 @@ describe('hub · C02 WhatsApp do cliente e do corretor', () => {
 		)
 
 		expect(html).toContain('href="https://wa.me/5583999124477"')
-		expect(html).toContain('aria-label="WhatsApp de Ana Paula Santos"')
+		expect(html).toContain('aria-label="WhatsApp do cliente (Ana Paula Santos)"')
 		expect(html).toContain('href="https://wa.me/5583988887777"')
-		expect(html).toContain('aria-label="WhatsApp de Marina Souza"')
+		expect(html).toContain('aria-label="WhatsApp do corretor (Marina Souza)"')
 		expect(html).toContain('WhatsApp do corretor')
 	})
 

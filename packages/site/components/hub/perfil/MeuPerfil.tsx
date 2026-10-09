@@ -83,7 +83,7 @@ export function MeuPerfil(props: MeuPerfilProps) {
 					/>
 					{props.salvo ? (
 						<p className="dwhub-dialogo-explicacao">
-							Gravado: <BotaoWhatsApp telefone={props.salvo} forma="link" de="você" />
+							Gravado: <BotaoWhatsApp telefone={props.salvo} forma="link" />
 						</p>
 					) : null}
 					{props.erro ? (
