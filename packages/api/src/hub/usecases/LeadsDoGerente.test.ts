@@ -510,7 +510,13 @@ describe('hub · A02 leads do Gerente', () => {
 
 			expect(tela.leads.map(l => l.cliente)).toEqual(['Qualquer'])
 			expect(tela.contagem.TODOS).toBe(1)
-			expect(tela.recorte).toEqual({ triagem: null, atribuicao: null, origem: null, credito: null })
+			expect(tela.recorte).toEqual({
+				triagem: null,
+				atribuicao: null,
+				origem: null,
+				credito: null,
+				ordem: null,
+			})
 		})
 
 		it('a leitura diz o recorte que aplicou: é por ele que o site sabe que a API filtra', async () => {
@@ -519,8 +525,15 @@ describe('hub · A02 leads do Gerente', () => {
 				atribuicao: 'SEM_CORRETOR',
 				origem: null,
 				credito: null,
+				ordem: null,
 			})
-			expect((await ler()).recorte).toEqual({ triagem: null, atribuicao: null, origem: null, credito: null })
+			expect((await ler()).recorte).toEqual({
+				triagem: null,
+				atribuicao: null,
+				origem: null,
+				credito: null,
+				ordem: null,
+			})
 		})
 	})
 
@@ -828,7 +841,13 @@ describe('hub · A02 leads do Gerente', () => {
 
 			const ignorado = await ler({ origem: 'ORIGEM_DO_FUTURO', credito: 'CREDITO_DO_FUTURO' })
 			expect(ignorado.leads.map(l => l.cliente)).toEqual(['Qualquer'])
-			expect(ignorado.recorte).toEqual({ triagem: null, atribuicao: null, origem: null, credito: null })
+			expect(ignorado.recorte).toEqual({
+				triagem: null,
+				atribuicao: null,
+				origem: null,
+				credito: null,
+				ordem: null,
+			})
 
 			const aplicado = await ler({ origem: 'INSTAGRAM', credito: 'RECUSADO', atribuicao: 'ACEITO' })
 			expect(aplicado.recorte).toEqual({
@@ -836,7 +855,64 @@ describe('hub · A02 leads do Gerente', () => {
 				atribuicao: 'ACEITO',
 				origem: OrigemDoLead.INSTAGRAM,
 				credito: ResultadoAnaliseCredito.RECUSADO,
+				ordem: null,
 			})
+		})
+	})
+
+	/**
+	 * Task 95 (reunião de 08/10): o Gerente organiza a fila pelos mais recentes. "Recente" é a entrada do lead
+	 * (`created_at`), não a última mudança de estado: um lead antigo que alguém acabou de mexer não é novo. A
+	 * ordem não recorta nada: a contagem e os indicadores são os mesmos.
+	 */
+	describe('ordem da fila (task 95)', () => {
+		const semear = async () => {
+			await lead('Antigo vencido', 'CONTATO_PENDENTE', 10)
+			await lead('Novo de ontem', 'NOVO', 1)
+			await lead('Criado há 3, mexido hoje', 'CONTATO_REALIZADO', 0, {
+				extra: { createdAt: diasAtras(3, AGORA) },
+			})
+		}
+
+		it('sem ordem, a de antes: os vencendo o prazo primeiro, depois o mais parado', async () => {
+			await semear()
+
+			expect((await ler()).leads.map(l => l.cliente)).toEqual([
+				'Antigo vencido',
+				'Novo de ontem',
+				'Criado há 3, mexido hoje',
+			])
+		})
+
+		it('"RECENTES": o lead que entrou por último primeiro, sem olhar o prazo nem a última mudança', async () => {
+			await semear()
+
+			const recentes = await ler({ ordem: 'RECENTES' })
+			expect(recentes.leads.map(l => l.cliente)).toEqual([
+				'Novo de ontem',
+				'Criado há 3, mexido hoje',
+				'Antigo vencido',
+			])
+			const padrao = await ler()
+			expect(recentes.contagem).toEqual(padrao.contagem)
+			expect(recentes.indicadores).toEqual(padrao.indicadores)
+		})
+
+		it('soma com os filtros e a aba', async () => {
+			await semear()
+			await lead('Outro novo, de hoje', 'NOVO', 0)
+
+			const tela = await ler({ ordem: 'RECENTES', estado: 'NOVO' })
+			expect(tela.leads.map(l => l.cliente)).toEqual(['Outro novo, de hoje', 'Novo de ontem'])
+		})
+
+		it('ordem desconhecida é ignorada (fica a de antes), e a leitura diz a ordem que aplicou', async () => {
+			await semear()
+
+			const ignorada = await ler({ ordem: 'ORDEM_DO_FUTURO' })
+			expect(ignorada.leads.map(l => l.cliente)[0]).toBe('Antigo vencido')
+			expect(ignorada.recorte.ordem).toBeNull()
+			expect((await ler({ ordem: 'RECENTES' })).recorte.ordem).toBe('RECENTES')
 		})
 	})
 })

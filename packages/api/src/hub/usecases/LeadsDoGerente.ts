@@ -8,6 +8,7 @@ import {
 	FILTROS_DE_ORIGEM,
 	FILTROS_DE_TRIAGEM,
 	LeiturasDoHub,
+	ORDENS_DA_FILA,
 	SITUACOES_DO_ENVIO_NA_FILA,
 } from '@hub/repositories'
 import { TriagemDoLead } from '@lead/enums'
@@ -32,6 +33,11 @@ export const LeadsDoGerenteInputSchema = z.object({
 	/** Task 76: a origem do lead (ou `SEM_ORIGEM`) e o resultado da última análise de crédito do cliente. */
 	origem: z.enum(FILTROS_DE_ORIGEM).optional().catch(undefined),
 	credito: z.enum(FILTROS_DE_CREDITO_DO_LEAD).optional().catch(undefined),
+	/**
+	 * Task 95: a ordem da lista. Sem ela, a de sempre (prazo); `RECENTES`, o lead que entrou por último
+	 * primeiro. Uma ordem que esta API não conhece é ignorada, como os filtros.
+	 */
+	ordem: z.enum(ORDENS_DA_FILA).optional().catch(undefined),
 })
 
 const contagem = z.object({
@@ -107,6 +113,8 @@ export const LeadsDoGerenteOutputSchema = z.object({
 		atribuicao: z.enum(FILTROS_DE_ATRIBUICAO).nullable(),
 		origem: z.enum(FILTROS_DE_ORIGEM).nullable(),
 		credito: z.enum(FILTROS_DE_CREDITO_DO_LEAD).nullable(),
+		/** Task 95: a ordem aplicada; é pela presença do campo que o site sabe que a API ordena. */
+		ordem: z.enum(ORDENS_DA_FILA).nullable(),
 	}),
 })
 
@@ -144,6 +152,7 @@ export class LeadsDoGerente extends Handler<
 			atribuicao: input.atribuicao,
 			origem: input.origem,
 			credito: input.credito,
+			ordem: input.ordem,
 		})
 		return {
 			...lidos,
@@ -153,6 +162,7 @@ export class LeadsDoGerente extends Handler<
 				atribuicao: input.atribuicao ?? null,
 				origem: input.origem ?? null,
 				credito: input.credito ?? null,
+				ordem: input.ordem ?? null,
 			},
 		}
 	}

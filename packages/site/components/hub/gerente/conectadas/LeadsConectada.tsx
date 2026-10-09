@@ -38,7 +38,10 @@ import {
 	type FiltrosDosLeads,
 	type IndicadoresDosLeads,
 	lerFiltrosDosLeads,
+	ORDEM_PADRAO_DA_FILA,
+	ORDENS_DA_FILA,
 	ORIGENS_DA_FILA,
+	type OrdemNaFila,
 	type OrigemNaFila,
 	recorteNaTela,
 	responsavelDeTodos,
@@ -133,6 +136,8 @@ interface LeadsLidos {
 		/** Task 76; a API da 72 não manda. */
 		origem?: string | null
 		credito?: string | null
+		/** Task 95: a ordem aplicada; a API de antes da 95 não manda, e a tela não oferece a ordem. */
+		ordem?: string | null
 	}
 }
 
@@ -597,7 +602,7 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 				aoFiltrarCorretor={id => trocar({ corretor: id || null })}
 				busca={texto}
 				aoBuscar={buscar}
-				subtituloDaFila={subtituloDaFila(prazoDeContatoDias)}
+				subtituloDaFila={subtituloDaFila(prazoDeContatoDias, aplicado?.ordem ?? null)}
 				vazio={vazioDaFila({
 					...filtros,
 					triagem: aplicado?.triagem ?? null,
@@ -634,6 +639,16 @@ export function LeadsDoGerenteConectada({ iniciais }: { iniciais: string }) {
 												trocar({ origem: (id || null) as OrigemNaFila | null }),
 											aoFiltrarCredito: (id: string) =>
 												trocar({ credito: (id || null) as CreditoNaFila | null }),
+										}
+									: {}),
+								// task 95: a ordem só com a API que ordena (o `recorte` traz o campo `ordem`)
+								...(aplicado.comOrdem
+									? {
+											ordem: {
+												rotulo: rotuloDoFiltro(ORDENS_DA_FILA, aplicado.ordem, ORDEM_PADRAO_DA_FILA),
+												opcoes: comTodos(ORDEM_PADRAO_DA_FILA, ORDENS_DA_FILA),
+											},
+											aoOrdenar: (id: string) => trocar({ ordem: (id || null) as OrdemNaFila | null }),
 										}
 									: {}),
 							}

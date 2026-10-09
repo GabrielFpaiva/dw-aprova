@@ -124,6 +124,38 @@ test('a A02 filtra pela triagem e pela atribuição, na URL e na API, e o recarr
 	await expect(page).toHaveURL(/\/dwhub\/leads\?atribuicao=AGUARDANDO_ACEITE$/)
 })
 
+/**
+ * Task 95 (reunião de 08/10): a A02 organiza pelos mais recentes. A ordem mora na URL e vai à API, que ordena;
+ * o seletor só aparece quando a leitura diz a ordem que aplicou (`recorte.ordem`).
+ */
+test('a A02 ordena pelos mais recentes, na URL e na API, e o recarregar mantém', async ({ page }) => {
+	await entrarComoGerente(page)
+	const pedidos: string[] = []
+	await page.route(/\/hub\/dono\/leads(\?.*)?$/, route => {
+		const url = new URL(route.request().url())
+		pedidos.push(`${url.pathname}${url.search}`)
+		const ordem = url.searchParams.get('ordem') === 'RECENTES' ? 'RECENTES' : null
+		return json(route, {
+			...FILA,
+			leads: ordem ? [...FILA.leads].reverse() : FILA.leads,
+			recorte: { triagem: null, atribuicao: null, origem: null, credito: null, ordem },
+		})
+	})
+	await page.goto('/dwhub/leads')
+	await expect(linhas(page).first()).toContainText('Ana Não Triada')
+	await expect(page.getByRole('button', { name: 'Ordenar a fila' })).toContainText('Por prazo')
+
+	await page.getByRole('button', { name: 'Ordenar a fila' }).click()
+	await page.getByRole('option', { name: 'Mais recentes' }).click()
+	await expect(page).toHaveURL(/\/dwhub\/leads\?ordem=RECENTES$/)
+	await expect.poll(() => pedidos.at(-1)).toBe('/hub/dono/leads?ordem=RECENTES')
+	await expect(linhas(page).first()).toContainText('Bruno Triado')
+	await expect(page.getByText('Mais recentes primeiro')).toBeVisible()
+
+	await page.reload()
+	await expect(page.getByRole('button', { name: 'Ordenar a fila' })).toContainText('Mais recentes')
+})
+
 /** Site antes da API: sem o `recorte` na leitura, a API ignora os filtros, e a tela não os oferece. */
 test('com a API de antes, a A02 não oferece os filtros que ela ignoraria', async ({ page }) => {
 	await entrarComoGerente(page)
@@ -132,6 +164,7 @@ test('com a API de antes, a A02 não oferece os filtros que ela ignoraria', asyn
 	await expect(linhas(page)).toHaveCount(1)
 
 	await expect(page.getByRole('button', { name: 'Filtrar por triagem' })).toHaveCount(0)
+	await expect(page.getByRole('button', { name: 'Ordenar a fila' })).toHaveCount(0)
 })
 
 /**
