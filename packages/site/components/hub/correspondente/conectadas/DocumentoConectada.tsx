@@ -28,6 +28,9 @@ interface DocumentoLido {
 	tentativa: number
 	anteriorDevolvidaEm: Date | null
 	processoId: string | null
+	/** O nome e a descrição do documento personalizado (task 89); a API de antes não manda. */
+	nome?: string | null
+	descricao?: string | null
 }
 
 const ORIGEM = { APP: 'App', WHATSAPP: 'WhatsApp' } as const
@@ -84,7 +87,8 @@ export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciai
 		)
 
 	const d = leitura.dados
-	const tipo = NOME_DO_DOCUMENTO[d.tipo] ?? d.tipo
+	// o personalizado (task 89) vai pelo nome que alguém deu a ele
+	const tipo = d.nome ?? NOME_DO_DOCUMENTO[d.tipo] ?? d.tipo
 	/** Depois da decisão: a C02 abre com o documento já na situação nova, não com a de antes. */
 	const voltar = async () => {
 		if (!d.processoId) return navegar('/dwhub')
@@ -148,7 +152,7 @@ export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciai
 				].join(' · ')}
 				nomeArquivo={d.nomeArquivo}
 				dados={[
-					{ rotulo: 'Tipo', valor: tipo },
+					d.descricao ? { rotulo: 'Pedido', valor: d.descricao } : { rotulo: 'Tipo', valor: tipo },
 					{
 						rotulo: 'Origem',
 						valor: d.anexadoPor ? `${ORIGEM[d.origem]} · anexado por ${d.anexadoPor}` : ORIGEM[d.origem],

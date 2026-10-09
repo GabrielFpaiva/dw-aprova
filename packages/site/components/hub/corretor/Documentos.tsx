@@ -4,6 +4,7 @@ import {
 	Eye,
 	FileCheck,
 	FileClock,
+	FilePlus,
 	FileText,
 	FileX,
 	Info,
@@ -114,6 +115,11 @@ export interface DocumentosDoClienteProps {
 	ocupada?: string | null
 	/** O erro de uma ação da linha, no aviso flutuante. */
 	erroDaLinha?: string
+	/**
+	 * O "Documento fora da lista" (task 89): pedir ou anexar um documento que a lista padrão não tem. Sem
+	 * a prop (sem negociação ativa), o botão não aparece.
+	 */
+	aoPedirOutro?: () => void
 	/**
 	 * A renda do cliente, que decide se a primeira leva pede contracheque: `rotulo` nulo enquanto
 	 * ninguém declarou (a sinalização recusa assim). Sem a prop, o painel não aparece.
@@ -279,6 +285,13 @@ function ListaDeDocumentos(props: DocumentosDoClienteProps) {
 					)
 				})}
 			</div>
+			{props.aoPedirOutro ? (
+				<div className="dwhub-rodape-da-lista">
+					<Botao variante="secundario" compacto icone={FilePlus} aoClicar={props.aoPedirOutro}>
+						Pedir ou anexar outro documento
+					</Botao>
+				</div>
+			) : null}
 		</Painel>
 	)
 }

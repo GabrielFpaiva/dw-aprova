@@ -1166,6 +1166,14 @@
 	border-top: 1px solid var(--border-soft);
 }
 
+/** O "Pedir ou anexar outro documento" da B09 (task 89), embaixo da lista, fora do pen. */
+.dwhub-rodape-da-lista {
+	display: flex;
+	justify-content: flex-start;
+	padding-top: var(--espaco-4);
+	border-top: 1px solid var(--border-soft);
+}
+
 .dwhub-pessoa {
 	display: flex;
 	gap: var(--espaco-4);

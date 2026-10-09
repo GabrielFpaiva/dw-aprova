@@ -1,8 +1,11 @@
-import { Check, Hourglass, type LucideIcon, X } from 'lucide-react'
+import { Check, FilePlus, Hourglass, type LucideIcon, X } from 'lucide-react'
 import Link from 'next/link'
 
-/** Os estados de `SituacaoDocumento` (packages/api/src/documento) que a checklist mostra. */
-export type SituacaoDocumentoLista = 'APROVADO' | 'AGUARDANDO_REVISAO' | 'DEVOLVIDO'
+/**
+ * Os estados de `SituacaoDocumento` (packages/api/src/documento) que a checklist mostra, e o `PEDIDO`: o
+ * documento personalizado que alguém pediu e ninguém anexou ainda (task 89).
+ */
+export type SituacaoDocumentoLista = 'APROVADO' | 'AGUARDANDO_REVISAO' | 'DEVOLVIDO' | 'PEDIDO'
 
 const SITUACAO: Record<
 	SituacaoDocumentoLista,
@@ -11,6 +14,7 @@ const SITUACAO: Record<
 	APROVADO: { rotulo: 'Aprovado', icone: Check, tom: 'green' },
 	AGUARDANDO_REVISAO: { rotulo: 'Em revisão', icone: Hourglass, tom: 'warn' },
 	DEVOLVIDO: { rotulo: 'Correção', icone: X, tom: 'danger' },
+	PEDIDO: { rotulo: 'Pedido', icone: FilePlus, tom: 'warn' },
 }
 
 /** Checklist de documentos (A08 · Itens, F47qj). */

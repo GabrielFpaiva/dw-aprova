@@ -31,6 +31,12 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	abrir_arquivo_do_documento: { titulo: 'Documento aberto', tipo: 'DOCUMENTO_BAIXADO' },
 	iniciar_anexo: { titulo: 'Envio de documento iniciado', tipo: 'DOCUMENTO_ANEXADO' },
 	confirmar_anexo: { titulo: 'Documento anexado', tipo: 'DOCUMENTO_ANEXADO' },
+	// o documento fora da lista (task 89)
+	pedir_documento_personalizado: { titulo: 'Documento fora da lista pedido', tipo: 'DOCUMENTO_ANEXADO' },
+	iniciar_anexo_personalizado: {
+		titulo: 'Envio de documento fora da lista iniciado',
+		tipo: 'DOCUMENTO_ANEXADO',
+	},
 	enviar_documento_do_onboarding: { titulo: 'Documento enviado pelo cliente', tipo: 'DOCUMENTO_ANEXADO' },
 	confirmar_documento_do_onboarding: { titulo: 'Documento enviado pelo cliente', tipo: 'DOCUMENTO_ANEXADO' },
 	aprovar_documento: { titulo: 'Documento aprovado', tipo: 'DOCUMENTO_ANEXADO' },
