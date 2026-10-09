@@ -354,6 +354,33 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 	 * Review da #185: o processo encerrado pela análise de crédito saía como "Processo
 	 * CREDITO_NAO_APROVADO", sem o resultado; o cancelado, como "Processo CANCELADO".
 	 */
+	/** Task 89 (review da #222): o personalizado sai pelo nome da vaga, e não pelo rótulo genérico. */
+	it('o documento personalizado aparece pelo nome que alguém deu a ele', async () => {
+		const texto = corridoDe(
+			await textoDoPdf(
+				await montador.pdf(
+					{
+						...vazio(),
+						documentos: [
+							{
+								tipo: 'PERSONALIZADO',
+								nome: 'Declaração do empregador',
+								situacao: 'APROVADO',
+								origem: 'WHATSAPP',
+								nomeArquivo: 'declaracao.pdf',
+								enviadoEm: DIA,
+								motivoDevolucao: null,
+							},
+						],
+					},
+					DIA,
+				),
+			),
+		)
+		expect(texto).toContain('Declaração do empregador')
+		expect(texto).not.toContain('Documento personalizado')
+	})
+
 	it('o processo diz a etapa por extenso e a análise de crédito, com a condição', async () => {
 		const processo = (etapa: string, credito: DadosDoTitular['financiamento'][number]['credito']) => ({
 			etapa,

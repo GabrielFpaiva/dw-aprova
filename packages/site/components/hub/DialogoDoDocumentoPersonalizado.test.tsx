@@ -44,6 +44,26 @@ describe('hub · diálogo do documento personalizado', () => {
 		expect(botao(semDescricao, 'Pedir documento')).toContain('disabled')
 	})
 
+	/**
+	 * Review da #222: a vaga aberta numa tentativa que falhou no envio não muda mais de nome (a API não
+	 * edita), então o nome e a descrição travam, e o diálogo diz que só falta o arquivo.
+	 */
+	it('com a vaga já aberta, nome e descrição travam e falta só o arquivo', () => {
+		const html = renderToStaticMarkup(
+			<DialogoDoDocumentoPersonalizado
+				{...base}
+				nome="Declaração"
+				descricao="Assinada"
+				arquivo="declaracao.pdf"
+				vagaAberta
+			/>,
+		)
+
+		expect(html.match(/<input[^>]*value="Declaração"[^>]*>/)?.[0]).toContain('readOnly')
+		expect(html.match(/<textarea[^>]*>/)?.[0]).toContain('readOnly')
+		expect(html).toContain('falta só o arquivo')
+	})
+
 	it('mostra a recusa da API', () => {
 		const html = renderToStaticMarkup(
 			<DialogoDoDocumentoPersonalizado

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
 import {
 	chaveDaVaga,
+	corpoDoAnexoPersonalizado,
 	corpoDoPersonalizado,
 	detalheDoPedido,
 	mensagemDoPersonalizado,
@@ -29,6 +30,32 @@ describe('hub · documento personalizado', () => {
 		expect(corpoDoPersonalizado({ nome: '  Declaração ', descricao: ' assinada  ' })).toEqual({
 			nome: 'Declaração',
 			descricao: 'assinada',
+		})
+	})
+
+	/**
+	 * Review da #222: o primeiro passo do anexo abre a vaga. Se o envio do arquivo falha depois disso, a
+	 * nova tentativa tem de ir na mesma vaga — mandando nome e descrição de novo, a API abria um segundo
+	 * pedido igual, e o primeiro ficava pendente para sempre.
+	 */
+	it('a nova tentativa vai na vaga que a primeira abriu, sem nome nem descrição', () => {
+		const arquivo = { name: 'declaracao.pdf', type: 'application/pdf', size: 1200 }
+		const pedido = { nome: ' Declaração ', descricao: 'assinada ' }
+
+		expect(corpoDoAnexoPersonalizado({ negociacaoId: 'n1', pedido, arquivo, vagaId: null })).toEqual({
+			negociacaoId: 'n1',
+			nome: 'Declaração',
+			descricao: 'assinada',
+			nomeArquivo: 'declaracao.pdf',
+			contentType: 'application/pdf',
+			tamanhoBytes: 1200,
+		})
+		expect(corpoDoAnexoPersonalizado({ negociacaoId: 'n1', pedido, arquivo, vagaId: 'v1' })).toEqual({
+			negociacaoId: 'n1',
+			personalizadoId: 'v1',
+			nomeArquivo: 'declaracao.pdf',
+			contentType: 'application/pdf',
+			tamanhoBytes: 1200,
 		})
 	})
 

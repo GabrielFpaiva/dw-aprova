@@ -13,6 +13,11 @@ export interface DialogoDoDocumentoPersonalizadoProps {
 	descricao: string
 	/** O nome do arquivo escolhido; nulo é pedido, sem anexo. */
 	arquivo: string | null
+	/**
+	 * A vaga já existe: uma tentativa anterior a abriu e o envio do arquivo falhou depois (review da #222).
+	 * Nome e descrição travam, porque a API não os edita, e a nova tentativa anexa nela.
+	 */
+	vagaAberta?: boolean
 	limiteDeArquivoMb: number
 	enviando?: boolean
 	/** A recusa da API, acima do rodapé; o diálogo continua aberto. */
@@ -35,6 +40,7 @@ export interface DialogoDoDocumentoPersonalizadoProps {
 export function DialogoDoDocumentoPersonalizado(props: DialogoDoDocumentoPersonalizadoProps) {
 	const completo = pedidoCompleto({ nome: props.nome, descricao: props.descricao })
 	const comArquivo = props.arquivo !== null
+	const travado = props.enviando || props.vagaAberta
 	return (
 		<Dialogo
 			topo={112}
@@ -56,8 +62,9 @@ export function DialogoDoDocumentoPersonalizado(props: DialogoDoDocumentoPersona
 			}}
 		>
 			<p className="dwhub-dialogo-texto">
-				Sem arquivo, o documento fica pedido: aparece na lista como pendente, e o corretor é avisado. Com o
-				arquivo, ele já vai para revisão. Não conta nas levas e não trava o envio ao banco.
+				{props.vagaAberta
+					? 'O pedido já foi aberto com este nome e esta descrição, e falta só o arquivo: anexe de novo.'
+					: 'Sem arquivo, o documento fica pedido: aparece na lista como pendente, e o corretor é avisado. Com o arquivo, ele já vai para revisão. Não conta nas levas e não trava o envio ao banco.'}
 			</p>
 			<Campo
 				rotulo="Nome do documento"
@@ -65,7 +72,7 @@ export function DialogoDoDocumentoPersonalizado(props: DialogoDoDocumentoPersona
 				maxLength={MAXIMO_DO_NOME}
 				placeholder="Ex.: Declaração do empregador"
 				value={props.nome}
-				readOnly={props.enviando}
+				readOnly={travado}
 				onChange={e => props.aoMudarNome?.(e.target.value)}
 			/>
 			<AreaDeTexto
@@ -74,7 +81,7 @@ export function DialogoDoDocumentoPersonalizado(props: DialogoDoDocumentoPersona
 				maxLength={MAXIMO_DA_DESCRICAO}
 				placeholder="Ex.: com o salário de setembro, assinada pelo RH"
 				value={props.descricao}
-				readOnly={props.enviando}
+				readOnly={travado}
 				onChange={e => props.aoMudarDescricao?.(e.target.value)}
 			/>
 			<label

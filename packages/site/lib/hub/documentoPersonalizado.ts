@@ -66,33 +66,68 @@ export function mensagemDoPersonalizado(erro: unknown): string {
 }
 
 /**
+ * O corpo do primeiro passo do anexo (`POST /documentos/personalizados`). Sem `vagaId`, abre a vaga com o
+ * nome e a descrição; com ela, anexa na vaga que uma tentativa anterior já abriu (review da #222): mandar
+ * nome e descrição de novo abriria um segundo pedido igual, e o primeiro ficaria pendente para sempre.
+ */
+export function corpoDoAnexoPersonalizado(dados: {
+	negociacaoId: string
+	pedido: PedidoDeDocumento
+	arquivo: { name: string; type: string; size: number }
+	vagaId: string | null
+}) {
+	const arquivo = {
+		nomeArquivo: dados.arquivo.name,
+		contentType: dados.arquivo.type,
+		tamanhoBytes: dados.arquivo.size,
+	}
+	return dados.vagaId
+		? { negociacaoId: dados.negociacaoId, personalizadoId: dados.vagaId, ...arquivo }
+		: { negociacaoId: dados.negociacaoId, ...corpoDoPersonalizado(dados.pedido), ...arquivo }
+}
+
+/**
  * Pede ou anexa o documento fora da lista (task 89). Sem arquivo, `POST /negociacoes/:id/documentos-personalizados`
  * abre o pedido; com arquivo, `POST /documentos/personalizados` abre a vaga e o envio juntos, e o resto
  * são os dois passos do anexo comum (o arquivo vai direto ao storage, depois `confirmar`).
+ *
+ * `aoAbrirVaga` diz a vaga assim que a API a abre, para a tentativa seguinte (se o envio falhar depois)
+ * mandar `vagaId` e anexar nela.
  */
 export async function enviarDocumentoPersonalizado(dados: {
 	negociacaoId: string
 	pedido: PedidoDeDocumento
 	arquivo: File | null
+	vagaId?: string | null
+	aoAbrirVaga?: (vagaId: string) => void
 }): Promise<void> {
-	const corpo = corpoDoPersonalizado(dados.pedido)
 	const arquivo = dados.arquivo
 	if (!arquivo) {
-		await chamarApi(`/negociacoes/${dados.negociacaoId}/documentos-personalizados`, { metodo: 'POST', corpo })
+		// a vaga já existe (uma tentativa com arquivo a abriu): o pedido está feito
+		if (dados.vagaId) return
+		await chamarApi(`/negociacoes/${dados.negociacaoId}/documentos-personalizados`, {
+			metodo: 'POST',
+			corpo: corpoDoPersonalizado(dados.pedido),
+		})
 		return
 	}
 	await enviarAnexo({
-		iniciar: () =>
-			chamarApi<{ documentoId: string; uploadUrl: string }>('/documentos/personalizados', {
-				metodo: 'POST',
-				corpo: {
-					negociacaoId: dados.negociacaoId,
-					...corpo,
-					nomeArquivo: arquivo.name,
-					contentType: arquivo.type,
-					tamanhoBytes: arquivo.size,
+		iniciar: async () => {
+			const aberto = await chamarApi<{ documentoId: string; personalizadoId: string; uploadUrl: string }>(
+				'/documentos/personalizados',
+				{
+					metodo: 'POST',
+					corpo: corpoDoAnexoPersonalizado({
+						negociacaoId: dados.negociacaoId,
+						pedido: dados.pedido,
+						arquivo,
+						vagaId: dados.vagaId ?? null,
+					}),
 				},
-			}),
+			)
+			if (aberto.personalizadoId) dados.aoAbrirVaga?.(aberto.personalizadoId)
+			return aberto
+		},
 		subir: url =>
 			fetch(url, { method: 'PUT', headers: { 'Content-Type': arquivo.type }, body: arquivo }).then(
 				r => r.ok,

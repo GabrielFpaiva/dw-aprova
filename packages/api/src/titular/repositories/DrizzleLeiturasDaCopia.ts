@@ -206,9 +206,12 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				from consulta_serasa cs join cliente c on c.cpf = cs.cpf
 				left join usuario u on u.id = cs.autor_id
 				where c.id = ${clienteId} order by cs.consultada_em`),
-			linhas(sql`select id, tipo, situacao, origem, nome_arquivo, content_type, enviado_em, motivo_devolucao from documento
-				where cliente_id = ${clienteId} order by created_at`),
-			linhas(sql`select d.tipo as documento, u.nome as quem, ev.acao, ev.finalidade, ev.descricao, ev.em
+			linhas(sql`select id, tipo, nome_personalizado, situacao, origem, nome_arquivo, content_type, enviado_em,
+					motivo_devolucao
+				from documento where cliente_id = ${clienteId} order by created_at`),
+			// o personalizado (task 89) é dito pelo nome da vaga: "Documento personalizado" não diz qual é
+			linhas(sql`select coalesce(d.nome_personalizado, d.tipo::text) as documento, u.nome as quem, ev.acao,
+					ev.finalidade, ev.descricao, ev.em
 				from evento_documento ev join documento d on d.id = ev.documento_id
 				left join usuario u on u.id = ev.usuario_id
 				where d.cliente_id = ${clienteId} order by ev.em`),
@@ -346,6 +349,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			})),
 			documentos: documentos.map(d => ({
 				tipo: String(d.tipo),
+				nome: texto(d.nome_personalizado),
 				situacao: String(d.situacao),
 				origem: String(d.origem),
 				nomeArquivo: String(d.nome_arquivo),

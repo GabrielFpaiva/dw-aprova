@@ -336,6 +336,8 @@ export function DocumentosConectada({
 		nome: string
 		descricao: string
 		arquivo: File | null
+		/** A vaga que uma tentativa com arquivo já abriu: a seguinte anexa nela (review da #222). */
+		vagaId?: string
 		enviando?: boolean
 		erro?: string
 	} | null>(null)
@@ -577,6 +579,8 @@ export function DocumentosConectada({
 				negociacaoId: negociacaoAtivaId,
 				pedido: corpo,
 				arquivo: comArquivo,
+				vagaId: outro.vagaId,
+				aoAbrirVaga: vagaId => setOutro(atual => atual && { ...atual, vagaId }),
 			})
 			await leitura.recarregar()
 			setOutro(null)
@@ -759,13 +763,19 @@ export function DocumentosConectada({
 						nome={outro.nome}
 						descricao={outro.descricao}
 						arquivo={outro.arquivo?.name ?? null}
+						vagaAberta={Boolean(outro.vagaId)}
 						limiteDeArquivoMb={limiteDeArquivoMb}
 						enviando={outro.enviando}
 						erro={outro.erro}
 						aoMudarNome={nome => setOutro({ ...outro, nome, erro: undefined })}
 						aoMudarDescricao={descricao => setOutro({ ...outro, descricao, erro: undefined })}
 						aoEscolherArquivo={arquivo => setOutro({ ...outro, arquivo, erro: undefined })}
-						aoCancelar={() => !outro.enviando && setOutro(null)}
+						aoCancelar={() => {
+							if (outro.enviando) return
+							// a vaga aberta numa tentativa que falhou fica pendente na lista: relê para ela aparecer
+							if (outro.vagaId) void leitura.recarregar()
+							setOutro(null)
+						}}
 						aoConfirmar={enviarOutro}
 					/>
 				) : null}
