@@ -23,7 +23,7 @@ export function mensagemDaNovaNegociacao(erro: unknown, cliente: string): string
 	if (erro.status === 401) return 'Sua sessão expirou. Entre de novo para continuar.'
 	switch (erro.codigo) {
 		case 'INTERESSE_NAO_ESTA_PRONTO':
-			return `${nome} ainda não escolheu essa unidade. Registre a escolha em Interesses antes de iniciar.`
+			return `${nome} ainda não escolheu esse imóvel. Registre a escolha em Interesses antes de iniciar.`
 		case 'CLIENTE_JA_NEGOCIA':
 			return `${nome} já tem uma negociação aberta. Continue por ela, na página do cliente.`
 		case 'CREDITO_NAO_LIBERADO':

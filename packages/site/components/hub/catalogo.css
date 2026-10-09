@@ -3189,6 +3189,13 @@ button.dwhub-painel-acao:disabled {
 	color: var(--navy);
 }
 
+/* B10 sem unidade (task 93): a capa do empreendimento ocupa o lugar da planta */
+.dwhub-cartao-planta img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
 .dwhub-cartao-conteudo {
 	display: flex;
 	flex-direction: column;
@@ -4482,6 +4489,11 @@ html:has(.dwhub-fundo-escurecido) {
 
 	.dwhub-indicador {
 		flex-basis: 100%;
+	}
+
+	/* B10 (task 93): o cartão do empreendimento leva a preferência de andar; um por linha no celular */
+	.dwhub-cartoes {
+		grid-template-columns: 1fr;
 	}
 
 	/* O título fica com a largura; o filtro ou a ação ao lado desce quando não cabe. */

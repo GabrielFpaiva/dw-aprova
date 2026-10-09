@@ -11,73 +11,23 @@ const meta: Meta<typeof Imoveis> = {
 }
 export default meta
 
+/**
+ * Task 93 (reunião de 08/10): sem unidade, a A09 mostra o valor do prédio e a publicação. Sai da régua: o
+ * P3K8d ainda desenha as contagens por estado de unidade e o painel de bloqueadas, até o pen mudar.
+ */
 export const Padrao: StoryObj<typeof Imoveis> = {
-	parameters: { fidelity: { pen: 'P3K8d', kind: 'screens' } },
 	args: {
 		aoNovoEmpreendimento: () => {},
+		aoEditar: () => {},
+		aoAlternarPublicacao: () => {},
 		iniciais: 'GF',
-		disponiveis: { valor: 123, detalhe: '46% do estoque' },
-		emNegociacao: { valor: 42, detalhe: '16 reservadas' },
-		vendidasNoMes: { valor: 9, detalhe: '84 no total' },
+		publicados: { valor: 2, detalhe: 'à venda no app' },
+		preLancamento: { valor: 1, detalhe: 'fora do app e da venda' },
+		semValor: { valor: 1, detalhe: 'sem ele, a venda não assina' },
 		empreendimentos: [
-			{
-				id: '1',
-				nome: 'Reserva do Vale',
-				unidades: 96,
-				disponiveis: 40,
-				emNegociacao: 18,
-				reservadas: 7,
-				vendidas: 30,
-				bloqueadas: 1,
-				situacao: 'PUBLICADO',
-			},
-			{
-				id: '2',
-				nome: 'Vista Norte',
-				unidades: 78,
-				disponiveis: 34,
-				emNegociacao: 12,
-				reservadas: 4,
-				vendidas: 27,
-				bloqueadas: 1,
-				situacao: 'PUBLICADO',
-			},
-			{
-				id: '3',
-				nome: 'Parque das Águas',
-				unidades: 62,
-				disponiveis: 27,
-				emNegociacao: 9,
-				reservadas: 5,
-				vendidas: 20,
-				bloqueadas: 1,
-				situacao: 'PUBLICADO',
-			},
-			{
-				id: '4',
-				nome: 'Alto da Serra',
-				unidades: 32,
-				disponiveis: 22,
-				emNegociacao: 3,
-				reservadas: 0,
-				vendidas: 7,
-				bloqueadas: 0,
-				situacao: 'PRE_LANCAMENTO',
-			},
-		],
-		bloqueadas: [
-			{
-				id: 'b1',
-				unidade: 'Reserva do Vale · T3 · 1201',
-				motivo: 'Laudo de vistoria pendente',
-				quando: 'há 6 d',
-			},
-			{
-				id: 'b2',
-				unidade: 'Vista Norte · T1 · 208',
-				motivo: 'Permuta com o terreno · não comercializar',
-				quando: 'há 22 d',
-			},
+			{ id: '1', nome: 'Reserva do Vale', valor: 'R$ 281.000', situacao: 'PUBLICADO' },
+			{ id: '2', nome: 'Alto da Serra', valor: 'Valor a informar', situacao: 'PUBLICADO' },
+			{ id: '3', nome: 'Vista Norte', valor: 'R$ 334.000', situacao: 'PRE_LANCAMENTO' },
 		],
 	},
 }

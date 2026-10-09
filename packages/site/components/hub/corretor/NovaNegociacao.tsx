@@ -1,4 +1,4 @@
-import { Check, CircleX, Handshake, Lock, Smartphone, TriangleAlert, UserRoundCog } from 'lucide-react'
+import { Check, CircleX, Handshake, Smartphone, TriangleAlert, UserRoundCog } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
@@ -18,18 +18,25 @@ export interface OpcaoDeUnidade {
 	disponivel: boolean
 	/** "Em negociação com outro cliente", quando não dá para escolher. */
 	motivo: string | null
+	/**
+	 * O interesse de antes da task 93, que ainda aponta uma unidade: iniciar por ele tira a unidade do estoque
+	 * e encerra os interesses de outros clientes nela. O novo só tem a preferência de andar.
+	 */
+	comUnidade?: boolean
 }
 
 /**
- * O que o bloqueio dispara, na ordem em que o pen explica. O pen ainda promete correspondente
+ * O que a confirmação dispara, na ordem em que o pen explica. Task 93 (reunião de 08/10): sem unidade, nada
+ * sai do estoque e os interesses de outros clientes no mesmo prédio continuam; só o interesse de antes, com
+ * unidade, ainda a tira do estoque (o aviso de cima diz qual dos dois). O pen ainda promete correspondente
  * atribuído e notificação ao cliente aqui; desde a fase 1D a negociação nasce sem correspondente (é a
  * sinalização "documentação anexada" que atribui), e o app só mostra a etapa (anexo B, item 49).
  */
 const PASSOS = [
 	{
-		icone: Lock,
-		titulo: 'A unidade é bloqueada',
-		detalhe: 'Sai do estoque na hora, para todos os corretores',
+		icone: Handshake,
+		titulo: 'A negociação começa',
+		detalhe: 'O interesse escolhido vira a negociação do cliente',
 	},
 	{
 		icone: CircleX,
@@ -65,8 +72,6 @@ export interface NovaNegociacaoProps {
 /** B07 · Corretor — iniciar negociação (rvS1t). */
 export function NovaNegociacao(props: NovaNegociacaoProps) {
 	const marcado = props.opcoes.find(o => o.interesseId === props.escolhido)
-	/** O número da unidade escolhida, que o segundo passo cita ("na 411"). */
-	const numero = marcado?.unidade.split('·').pop()?.trim()
 	return (
 		<TelaHub
 			navbar={{
@@ -84,20 +89,18 @@ export function NovaNegociacao(props: NovaNegociacaoProps) {
 								dica: props.confirmando
 									? undefined
 									: !marcado
-										? 'Escolha a unidade primeiro'
-										: 'Esta unidade não está disponível',
+										? 'Escolha o imóvel primeiro'
+										: 'Este imóvel não está disponível',
 							},
 			}}
 		>
-			<Cabecalho
-				titulo="Iniciar negociação"
-				subtitulo={`${props.cliente} · a unidade escolhida fica bloqueada para os demais`}
-			/>
+			<Cabecalho titulo="Iniciar negociação" subtitulo={`${props.cliente} · escolha o imóvel do interesse`} />
 			<p className="dwhub-regra" data-tom="warn">
 				<TriangleAlert size={19} />
 				<span>
-					Ao confirmar, a unidade sai do estoque e os outros interesses nela são encerrados como Não
-					selecionados. Desfazer depois depende do Gerente.
+					{marcado?.comUnidade
+						? 'Ao confirmar, a unidade sai do estoque, e os outros interesses nela e os outros interesses deste cliente são encerrados como Não selecionados. Desfazer depois depende do Gerente.'
+						: 'Ao confirmar, os outros interesses deste cliente são encerrados como Não selecionados. Nada sai do estoque: o andar é a preferência do cliente, e o valor é o do empreendimento.'}
 				</span>
 			</p>
 			<Colunas
@@ -114,8 +117,7 @@ export function NovaNegociacao(props: NovaNegociacaoProps) {
 										<span className="dwhub-linha-acao-copy">
 											<strong>{passo.titulo}</strong>
 											<span>
-												{passo.detalhe ??
-													`Quem tinha interesse ${numero ? `na ${numero}` : 'na unidade'} recebe Não selecionado`}
+												{passo.detalhe ?? 'Os outros interesses deste cliente recebem Não selecionado'}
 											</span>
 										</span>
 									</div>
@@ -128,18 +130,18 @@ export function NovaNegociacao(props: NovaNegociacaoProps) {
 							</Botao>
 							<Botao
 								variante="primario"
-								icone={Lock}
+								icone={Handshake}
 								desabilitado={!marcado?.disponivel || props.confirmando}
 								aoClicar={props.aoConfirmar}
 							>
-								{props.confirmando ? 'Bloqueando…' : 'Confirmar bloqueio'}
+								{props.confirmando ? 'Iniciando…' : 'Iniciar negociação'}
 							</Botao>
 						</div>
 					</>
 				}
 			>
 				<Painel
-					titulo="Escolha a unidade"
+					titulo="Escolha o imóvel"
 					subtitulo="Interesses ativos deste cliente"
 					acao={{ rotulo: 'Ver estoque completo', href: '/dwhub/imoveis' }}
 				>

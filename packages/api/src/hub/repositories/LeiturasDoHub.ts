@@ -350,6 +350,8 @@ export interface EstoqueLido {
 		vendidas: number
 		bloqueadas: number
 		publicado: boolean
+		/** O valor do prédio (task 93), de onde saem simulação, VGV e comissão; null até o Gerente informar. */
+		valor: string | null
 		/** As chaves cruas da galeria; quem assina a capa é o usecase, que tem o storage. */
 		galeria: string[]
 	}[]

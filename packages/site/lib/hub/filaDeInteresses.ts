@@ -30,7 +30,7 @@ export function acoesDaLinha(estado: EstadoDoInteresse, temVisita: boolean): Aca
 	if (estado === 'RECEBIDO') return [{ id: 'ATENDER', rotulo: 'Registrar contato' }]
 	return [
 		{ id: 'AGENDAR', rotulo: 'Agendar visita' },
-		{ id: 'ATENDER', rotulo: 'Cliente escolheu a unidade' },
+		{ id: 'ATENDER', rotulo: 'Cliente escolheu o imóvel' },
 	]
 }
 

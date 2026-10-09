@@ -4,6 +4,8 @@ import { VisaoGeral as VisaoGeralCorrespondente } from './correspondente/VisaoGe
 import * as VisaoGeralCorrespondenteStories from './correspondente/VisaoGeral.stories'
 import { ClientesDoCorretor } from './corretor/Clientes'
 import * as ClientesDoCorretorStories from './corretor/Clientes.stories'
+import { ImoveisDoCorretor } from './corretor/Imoveis'
+import * as ImoveisDoCorretorStories from './corretor/Imoveis.stories'
 import { Interesses } from './corretor/Interesses'
 import * as InteressesStories from './corretor/Interesses.stories'
 import { LeadsDoCorretor } from './corretor/Leads'
@@ -20,8 +22,6 @@ import { Financiamentos } from './gerente/Financiamentos'
 import * as FinanciamentosStories from './gerente/Financiamentos.stories'
 import { Imoveis } from './gerente/Imoveis'
 import * as ImoveisStories from './gerente/Imoveis.stories'
-import { Unidades } from './gerente/Unidades'
-import * as UnidadesStories from './gerente/Unidades.stories'
 
 const args = <T,>(story: { args?: unknown }) => story.args as T
 
@@ -128,11 +128,12 @@ describe('hub · filtros e buscas das listas', () => {
 		expect(html).toContain('Nenhum empreendimento em &quot;Pré-lançamento&quot;.')
 	})
 
-	it('A10 · a busca volta, com o vazio dela', () => {
-		const props = args<Parameters<typeof Unidades>[0]>(UnidadesStories.Padrao)
-		const html = renderToStaticMarkup(<Unidades {...props} busca="T9" unidades={[]} />)
-		expect(html).toContain('placeholder="Buscar bloco ou número"')
-		expect(html).toContain('Nenhuma unidade com esse bloco ou número.')
+	/** Task 93: a A10 (unidades) saiu; a busca do estoque agora é a do corretor, pelo nome do empreendimento. */
+	it('B10 · a busca pelo nome do empreendimento, com o vazio dela', () => {
+		const props = args<Parameters<typeof ImoveisDoCorretor>[0]>(ImoveisDoCorretorStories.Padrao)
+		const html = renderToStaticMarkup(<ImoveisDoCorretor {...props} busca="Zz" empreendimentos={[]} />)
+		expect(html).toContain('placeholder="Buscar empreendimento"')
+		expect(html).toContain('Nenhum empreendimento com esse nome.')
 	})
 
 	it('A11 · o perfil do seletor é o da aba, e a busca volta com o vazio dela', () => {

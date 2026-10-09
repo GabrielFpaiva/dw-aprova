@@ -68,8 +68,10 @@ interface NegociacaoLida {
 		id: string
 		clienteId: string
 		cliente: string
+		/** "Reserva do Vale · T2 · 411", ou "Reserva do Vale · Térreo" sem unidade (task 93). */
 		unidade: string
-		valor: string
+		/** Nulo sem unidade e sem o valor do empreendimento informado (task 93). */
+		valor: string | null
 		situacao: keyof typeof SITUACAO_NEGOCIACAO
 		iniciadaEm: Date
 	}
@@ -78,7 +80,8 @@ interface NegociacaoLida {
 	/** Completo, para o WhatsApp; não vem na leitura do Gerente. */
 	telefone?: string | null
 	jornada: Passo[]
-	unidade: { empreendimento: string; bloco: string; numero: string }
+	/** Task 93: sem unidade, `bloco` e `numero` ficam nulos (e a API de antes ainda manda os dois). */
+	unidade: { empreendimento: string; bloco: string | null; numero: string | null }
 	financiamento: {
 		processoId: string
 		correspondente: string | null
@@ -638,7 +641,7 @@ export function NegociacaoDoCorretorConectada({
 			iniciais={iniciais}
 			cliente={{ iniciais: iniciaisDe(negociacao.cliente), nome: negociacao.cliente }}
 			etapa={situacao}
-			dados={`${negociacao.unidade}  ·  ${dinheiro(negociacao.valor)}  ·  negociação iniciada em ${diaMes(negociacao.iniciadaEm)}`}
+			dados={`${negociacao.unidade}  ·  ${negociacao.valor ? dinheiro(negociacao.valor) : 'Valor a informar'}  ·  negociação iniciada em ${diaMes(negociacao.iniciadaEm)}`}
 			abaAtiva={aba}
 			passos={passos}
 			whatsappDoCorrespondente={
@@ -700,7 +703,11 @@ export function NegociacaoDoCorretorConectada({
 			}
 			semProcesso={textoSemProcesso(leitura.dados.etapa)}
 			somenteLeitura={somenteLeitura}
-			acoes={somenteLeitura ? SEM_ACOES : acoesDaNegociacao(leitura.dados)}
+			acoes={
+				somenteLeitura
+					? SEM_ACOES
+					: acoesDaNegociacao({ ...leitura.dados, comUnidade: Boolean(leitura.dados.unidade.bloco) })
+			}
 			dicaDesligado={mensagemDoErro(new ErroDaApi(409, 'PEDIDO_ANTIGO_PENDENTE'))}
 			telefone={telefone}
 			aoTrocar={() => abrir('trocar')}

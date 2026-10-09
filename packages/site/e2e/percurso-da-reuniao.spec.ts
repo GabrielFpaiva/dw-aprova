@@ -22,7 +22,8 @@ const SENHA = 'Percurso#2026'
 const CORRETOR = { email: 'corretor.percurso@dwaprova.dev', nome: 'Marcos Corretor' }
 const CORRESPONDENTE = { email: 'correspondente.percurso@dwaprova.dev', nome: 'Rita Correspondente' }
 const EMPREENDIMENTO = 'Residencial Percurso'
-const UNIDADE = 'A · 101'
+/** Task 93: sem unidade, o imóvel do cliente é o empreendimento com a preferência de andar. */
+const ANDAR = 'Térreo'
 const PROTOCOLO = 'PROTO-2026-0001'
 
 const CLIENTE = {
@@ -103,41 +104,38 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 		clienteUrl = corretor.url()
 	})
 
-	test('3 · registra interesse numa unidade (B16 → B10)', async () => {
+	/** Task 93 (reunião de 08/10): sem unidade, o corretor escolhe o empreendimento e a preferência de andar. */
+	test('3 · registra interesse no empreendimento, com a preferência de andar (B16 → B10)', async () => {
 		await corretor
-			.getByRole('region', { name: 'Unidade de interesse' })
+			.getByRole('region', { name: 'Imóvel de interesse' })
 			.getByRole('button', { name: 'Registrar interesse' })
 			.click()
 		await expect(corretor.getByRole('heading', { level: 1, name: 'Imóveis' })).toBeVisible()
-		await corretor
-			.getByRole('article')
-			.filter({ hasText: UNIDADE })
-			.getByRole('button', { name: 'Registrar interesse' })
-			.click()
+		const cartao = corretor.getByRole('article', { name: EMPREENDIMENTO })
+		await cartao.getByLabel('Preferência de andar').selectOption('TERREO')
+		await cartao.getByRole('button', { name: 'Registrar interesse' }).click()
 
 		await expect(corretor).toHaveURL(clienteUrl)
-		const unidade = corretor.getByRole('region', { name: 'Unidade de interesse' })
-		await expect(unidade).toContainText(EMPREENDIMENTO)
-		await expect(unidade).toContainText(UNIDADE)
+		const imovel = corretor.getByRole('region', { name: 'Imóvel de interesse' })
+		await expect(imovel).toContainText(EMPREENDIMENTO)
+		await expect(imovel).toContainText(ANDAR)
 		await expect(corretor.getByRole('tab', { name: 'Interesses 1' })).toBeVisible()
 	})
 
-	test('4 · abre a negociação na unidade (B07 → B08)', async () => {
+	test('4 · abre a negociação no empreendimento (B10 → B08)', async () => {
 		await corretor
 			.getByRole('region', { name: 'Próximo passo' })
 			.getByRole('button', { name: 'Iniciar negociação' })
 			.click()
 		await expect(corretor.getByRole('heading', { level: 1, name: 'Imóveis' })).toBeVisible()
-		await corretor
-			.getByRole('article')
-			.filter({ hasText: UNIDADE })
-			.getByRole('button', { name: 'Iniciar negociação' })
-			.click()
+		const cartao = corretor.getByRole('article', { name: EMPREENDIMENTO })
+		await cartao.getByLabel('Preferência de andar').selectOption('TERREO')
+		await cartao.getByRole('button', { name: 'Iniciar negociação' }).click()
 
 		await expect(corretor).toHaveURL(/\/dwhub\/negociacoes\/[0-9a-f-]{36}$/)
 		negociacaoUrl = corretor.url()
 		await expect(corretor.getByRole('banner')).toContainText('Negociação iniciada')
-		await expect(corretor.getByRole('banner')).toContainText(`${EMPREENDIMENTO} · ${UNIDADE}`)
+		await expect(corretor.getByRole('banner')).toContainText(`${EMPREENDIMENTO} · ${ANDAR}`)
 	})
 
 	test('5 · declara a renda e anexa a primeira leva no modal (B16 → Documentos)', async () => {
@@ -189,7 +187,7 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 		await expect(correspondente.getByRole('heading', { level: 1, name: /Rita/ })).toBeVisible()
 		const fila = correspondente.getByRole('region', { name: 'Sua fila' })
 		await expect(fila.getByRole('row', { name: new RegExp(CLIENTE.nome) })).toContainText(
-			`${EMPREENDIMENTO} · ${UNIDADE}`,
+			`${EMPREENDIMENTO} · ${ANDAR}`,
 		)
 
 		// o processo em documentos recebidos espera a análise de crédito (task 65): a fila o põe em "Analisar
@@ -198,7 +196,7 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 		await correspondente.getByRole('link', { name: CLIENTE.nome }).click()
 		await expect(correspondente).toHaveURL(/\/dwhub\/financiamentos\/[0-9a-f-]{36}$/)
 		await expect(correspondente.getByRole('heading', { level: 1, name: CLIENTE.nome })).toBeVisible()
-		await expect(correspondente.getByRole('banner')).toContainText(`${EMPREENDIMENTO} · ${UNIDADE}`)
+		await expect(correspondente.getByRole('banner')).toContainText(`${EMPREENDIMENTO} · ${ANDAR}`)
 		processoUrl = correspondente.url()
 	})
 
@@ -445,7 +443,7 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 		await corretor.goto(negociacaoUrl)
 		await corretor.getByRole('navigation').getByRole('button', { name: 'Atualizar etapa' }).click()
 		const dialogo = corretor.getByRole('dialog', { name: 'Confirmar entrega do imóvel' })
-		await expect(dialogo).toContainText(`${CLIENTE.nome} · ${EMPREENDIMENTO} · ${UNIDADE}`)
+		await expect(dialogo).toContainText(`${CLIENTE.nome} · ${EMPREENDIMENTO} · ${ANDAR}`)
 		await dialogo.getByRole('button', { name: 'Confirmar entrega' }).click()
 		await expect(dialogo).toHaveCount(0)
 

@@ -35,7 +35,7 @@ export const B16SemUnidade: StoryObj<typeof Cliente> = {
 		unidade: null,
 		proximoPasso: {
 			titulo: 'Abrir a negociação',
-			detalhe: 'Escolha a unidade com o cliente para começar.',
+			detalhe: 'Escolha o imóvel e o andar com o cliente para começar.',
 			botao: { rotulo: 'Iniciar negociação', icone: Handshake, aoClicar: () => {} },
 		},
 		aoRegistrarInteresse: () => {},
@@ -58,7 +58,7 @@ export const B16ComInteresse: StoryObj<typeof Cliente> = {
 				: { ...p, detalhe: '—', estado: 'futuro' as const },
 		),
 		unidade: {
-			titulo: 'Unidade de interesse',
+			titulo: 'Imóvel de interesse',
 			href: '/dwhub/imoveis',
 			dados: [
 				{ rotulo: 'Empreendimento', valor: 'Reserva do Vale' },

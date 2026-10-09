@@ -2,21 +2,15 @@ import { describe, expect, it } from 'bun:test'
 import { valorDaUnidadeAceito } from '../../../api/src/estoque/objects/valorDaUnidade'
 import { ErroDaApi } from './api'
 import {
-	avisoDoValorDaUnidade,
-	caminhoDasUnidades,
-	corpoDaUnidade,
 	corpoDoEmpreendimento,
 	EMPREENDIMENTO_VAZIO,
 	enderecoDoViaCep,
 	galeriaDoEmpreendimento,
 	mascararCep,
 	mensagemDoEnvioDaImagem,
-	metragemDigitada,
-	UNIDADE_VAZIA,
 	validarEmpreendimento,
-	validarUnidade,
 	valorDigitado,
-	valoresDaUnidade,
+	valoresDoEmpreendimento,
 } from './cadastroDoEstoque'
 
 const empreendimento = {
@@ -29,16 +23,6 @@ const empreendimento = {
 	cidade: 'João Pessoa',
 	uf: 'pb',
 	caracteristicas: 'Piscina\n\n  Academia  \n',
-}
-
-const unidade = {
-	bloco: 'T2',
-	numero: '704',
-	andar: '7',
-	planta: '3Q suíte',
-	quartos: '3',
-	metragem: '78,5',
-	valor: 'R$ 342.000,50',
 }
 
 describe('cadastro do estoque · empreendimento', () => {
@@ -64,7 +48,46 @@ describe('cadastro do estoque · empreendimento', () => {
 			descricao: '',
 			caracteristicas: ['Piscina', 'Academia'],
 			galeria: ['galeria/a.png'],
+			valor: null,
 		})
+	})
+
+	/** Task 93 (reunião de 08/10): sem unidade, o valor do prédio é de onde saem simulação, VGV e comissão. */
+	it('o valor do empreendimento vai como a string de duas casas; em branco, null', () => {
+		expect(corpoDoEmpreendimento({ ...empreendimento, valor: 'R$ 281.000' }, []).valor).toBe('281000.00')
+		expect(corpoDoEmpreendimento({ ...empreendimento, valor: '  ' }, []).valor).toBeNull()
+	})
+
+	it('valor do empreendimento é opcional, mas digitado tem de valer', () => {
+		expect(validarEmpreendimento({ ...empreendimento, valor: '' }).valor).toBeUndefined()
+		expect(validarEmpreendimento({ ...empreendimento, valor: 'trezentos mil' }).valor?.mensagem).toBe(
+			'Valor inválido. Use só números, como 281.000,00.',
+		)
+	})
+
+	it('a edição mostra o valor lido no formato de quem digita; sem valor, em branco', () => {
+		const lido = {
+			id: 'e1',
+			nome: 'Reserva do Vale',
+			endereco: {
+				logradouro: 'Av. Cabo Branco',
+				numero: '1200',
+				bairro: 'Cabo Branco',
+				cidade: 'João Pessoa',
+				uf: 'PB',
+				cep: '58038000',
+			},
+			descricao: '',
+			caracteristicas: [],
+			galeria: [],
+			galeriaChaves: [],
+			publicado: true,
+		}
+		expect(valoresDoEmpreendimento({ ...lido, valor: '281000.00' }).valor).toBe('281.000')
+		expect(valoresDoEmpreendimento({ ...lido, valor: '281000.50' }).valor).toBe('281.000,50')
+		expect(valoresDoEmpreendimento({ ...lido, valor: null }).valor).toBe('')
+		// a API de antes da task 93 não manda o campo
+		expect(valoresDoEmpreendimento(lido).valor).toBe('')
 	})
 
 	it('a galeria vai como chave, nunca como URL', () => {
@@ -115,7 +138,7 @@ describe('cadastro do estoque · empreendimento', () => {
 	})
 })
 
-describe('cadastro do estoque · unidade', () => {
+describe('cadastro do estoque · valor', () => {
 	it('valor vira a string de duas casas que a API aceita', () => {
 		expect(valorDigitado('R$ 342.000')).toBe('342000.00')
 		expect(valorDigitado('342.000,5')).toBe('342000.50')
@@ -130,9 +153,6 @@ describe('cadastro do estoque · unidade', () => {
 		expect(valorDigitado('0')).toBeNull()
 		expect(valorDigitado('R$ 0,00')).toBeNull()
 		expect(valorDigitado('0,01')).toBe('0.01')
-		expect(validarUnidade({ ...UNIDADE_VAZIA, valor: '0' }).valor?.mensagem).toBe(
-			'O valor da unidade tem de ser maior que zero.',
-		)
 		for (const texto of ['0', '0,00', '0,01', '1', '342.000', '342000.5', '9999999999,99', '12345678901']) {
 			const decimal = valorDigitado(texto)
 			const naApi = decimal !== null && valorDaUnidadeAceito(decimal)
@@ -144,95 +164,8 @@ describe('cadastro do estoque · unidade', () => {
 				aceito: valorDaUnidadeAceito(naApi),
 			})
 	})
-
-	/**
-	 * Review da #188: a venda congela o VGV no contrato (task 70). A unidade reservada ou vendida já
-	 * passou do contrato (`MOVIMENTO_DE_UNIDADE`: o contrato reserva, a entrega vende), e a mudança de
-	 * preço não chega à venda; a em negociação ainda não assinou, e o contrato leva o valor de hoje.
-	 */
-	it('o aviso do valor diz o que a mudança de preço alcança em cada estado', () => {
-		expect(avisoDoValorDaUnidade('EM_NEGOCIACAO')).toBe(
-			'Esta unidade está em negociação e o contrato ainda não foi assinado. O valor salvo aqui é o que a venda vai registrar na assinatura.',
-		)
-		for (const estado of ['RESERVADA', 'VENDIDA'] as const)
-			expect(avisoDoValorDaUnidade(estado)).toContain(
-				'A venda mantém o VGV registrado na assinatura do contrato: mudar aqui muda só o preço atual da unidade.',
-			)
-		expect(avisoDoValorDaUnidade('RESERVADA')).toStartWith(
-			'Esta unidade está reservada: o contrato já foi assinado.',
-		)
-		expect(avisoDoValorDaUnidade('VENDIDA')).toStartWith('Esta unidade já foi vendida.')
-		for (const estado of ['DISPONIVEL', 'BLOQUEADA'] as const)
-			expect(avisoDoValorDaUnidade(estado)).toBeUndefined()
-	})
-
-	it('metragem aceita vírgula e ponto, com até duas casas', () => {
-		expect(metragemDigitada('78,5')).toBe(78.5)
-		expect(metragemDigitada('78.50 m²')).toBe(78.5)
-		expect(metragemDigitada('1.200,25')).toBe(1200.25)
-		expect(metragemDigitada('78,555')).toBeNull()
-		expect(metragemDigitada('0')).toBeNull()
-		expect(metragemDigitada('1000000')).toBeNull()
-	})
-
-	it('corpo: números como número e valor como string', () => {
-		expect(validarUnidade(unidade)).toEqual({})
-		expect(corpoDaUnidade('e1', unidade)).toEqual({
-			empreendimentoId: 'e1',
-			bloco: 'T2',
-			numero: '704',
-			andar: 7,
-			planta: '3Q suíte',
-			quartos: 3,
-			metragem: 78.5,
-			valor: '342000.50',
-		})
-	})
-
-	it('aponta o campo que a API recusaria', () => {
-		expect(Object.keys(validarUnidade(UNIDADE_VAZIA)).sort()).toEqual(
-			['andar', 'bloco', 'metragem', 'numero', 'planta', 'quartos', 'valor'].sort(),
-		)
-		const erros = validarUnidade({ ...unidade, valor: '342000,555', andar: '7,5', quartos: '-1' })
-		expect(erros.valor?.mensagem).toContain('dois centavos')
-		expect(erros.andar).toBeDefined()
-		expect(erros.quartos).toBeDefined()
-		expect(validarUnidade({ ...unidade, andar: '-1', quartos: '0' })).toEqual({})
-		expect(validarUnidade({ ...unidade, bloco: 'x'.repeat(33) }).bloco).toBeDefined()
-	})
-
-	it('a edição mostra o que está salvo no formato brasileiro, e volta igual', () => {
-		const lida = {
-			id: 'u1',
-			empreendimentoId: 'e1',
-			bloco: 'T2',
-			numero: '704',
-			andar: 7,
-			planta: '3Q',
-			quartos: 3,
-			metragem: 78.5,
-			valor: '342000.00',
-			estado: 'DISPONIVEL' as const,
-		}
-		const valores = valoresDaUnidade(lida)
-		expect(valores).toMatchObject({ metragem: '78,5', valor: '342.000' })
-		expect(corpoDaUnidade('e1', valores)).toMatchObject({ metragem: 78.5, valor: '342000.00' })
-		expect(valoresDaUnidade({ ...lida, valor: '342000.50' }).valor).toBe('342.000,50')
-	})
 })
 
-describe('caminhoDasUnidades', () => {
-	/** Salvar no formulário volta à lista, que relê por esta chave antes (N1): sem ela, a unidade nova faltava. */
-	it('é a leitura da aba Todas, que é onde a lista abre', () => {
-		expect(caminhoDasUnidades('e1')).toBe('/hub/admin/imoveis/e1')
-	})
-})
-
-/**
- * Anexo B, P2 do N6: foto acima de 50 MB caía em "Tente de novo" (o zod da API recusa acima do teto
- * com ENTRADA_INVALIDA, antes de olhar o limite da G05), e com várias fotos a última falha apagava as
- * outras. Cada falha tem a sua frase, e a tela junta todas.
- */
 describe('cadastro do estoque · falha no envio de imagem da galeria', () => {
 	it('acima do limite da G05, diz o limite', () => {
 		expect(

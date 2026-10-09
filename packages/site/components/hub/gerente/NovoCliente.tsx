@@ -361,7 +361,7 @@ export function NovoCliente(props: NovoClienteProps) {
 										}
 									: {
 											titulo: 'Registrar um interesse',
-											detalhe: 'Quando o cliente já tem unidade em vista',
+											detalhe: 'Quando o cliente já tem imóvel em vista',
 											selo: ['neutro', 'Opcional'],
 											aoClicar: props.aoRegistrarInteresse,
 										},

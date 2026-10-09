@@ -18,7 +18,8 @@ export interface NegociacaoProps {
 	iniciaisUsuario: string
 	negociacao: { titulo: string; iniciais: string; dados: string; situacao: SituacaoNegociacao }
 	etapas: PassoLinhaDoTempo[]
-	unidade: { href: string; dados: { rotulo: string; valor: string }[] }
+	/** `semUnidade` (task 93): a negociação só tem o empreendimento e a preferência de andar. */
+	unidade: { href: string; dados: { rotulo: string; valor: string }[]; semUnidade?: boolean }
 	/**
 	 * A venda congelada no contrato (task 70): VGV, data e comissão, já formatados. Ausente antes do
 	 * contrato (e com a API de antes): o painel não aparece. O pen ainda não o desenha.
@@ -74,7 +75,9 @@ export function Negociacao(props: NegociacaoProps) {
 				lateral={
 					<>
 						<Painel
-							titulo={tituloDaUnidade(negociacao.situacao)}
+							titulo={
+								props.unidade.semUnidade ? 'Imóvel da negociação' : tituloDaUnidade(negociacao.situacao)
+							}
 							acao={{ rotulo: 'Ver imóvel', href: props.unidade.href }}
 						>
 							<ListaDados dados={props.unidade.dados} />

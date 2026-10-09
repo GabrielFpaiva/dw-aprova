@@ -173,3 +173,15 @@ describe('hub · erros da entrega do imóvel (task 12 do backlog)', () => {
 		expect(mensagemDoErro(new ErroDaApi(409, 'TRANSICAO_DE_UNIDADE_INVALIDA'))).not.toContain('entrega')
 	})
 })
+
+/** Task 93: a venda sem unidade assina com o valor do prédio; sem ele, a API recusa o contrato. */
+describe('erros da negociação sem unidade', () => {
+	it('prédio sem valor e troca de unidade numa negociação sem unidade', () => {
+		expect(mensagemDoErro(new ErroDaApi(409, 'EMPREENDIMENTO_SEM_VALOR'))).toBe(
+			'Este empreendimento está sem valor. Peça ao Gerente para informar o valor em Imóveis.',
+		)
+		expect(mensagemDoErro(new ErroDaApi(409, 'NEGOCIACAO_SEM_UNIDADE'))).toBe(
+			'Esta negociação não tem unidade para trocar.',
+		)
+	})
+})

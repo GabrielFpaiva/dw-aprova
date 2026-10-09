@@ -36,6 +36,8 @@ export const EstoquePorEmpreendimentoOutputSchema = z.object({
 			vendidas: z.number(),
 			bloqueadas: z.number(),
 			publicado: z.boolean(),
+			/** O valor do prédio (task 93); null até o Gerente informar. */
+			valor: z.string().nullable(),
 			/** A primeira imagem da galeria que existe: pública, ou a antiga assinada por 1 h; `null` sem imagem. */
 			capa: z.string().nullable(),
 		}),

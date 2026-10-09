@@ -1,4 +1,5 @@
 import {
+	Banknote,
 	Building2,
 	Hash,
 	ImagePlus,
@@ -41,6 +42,7 @@ const ROTULO: Record<CampoDoEmpreendimento, string> = {
 	uf: 'UF',
 	descricao: 'Descrição',
 	caracteristicas: 'Características',
+	valor: 'Valor do empreendimento',
 }
 
 const ICONE: Record<CampoDeLinha, LucideIcon> = {
@@ -51,6 +53,7 @@ const ICONE: Record<CampoDeLinha, LucideIcon> = {
 	bairro: MapaIcone,
 	cidade: MapaIcone,
 	uf: MapaIcone,
+	valor: Banknote,
 }
 
 export type EstadoDoFormulario<C extends string> =
@@ -90,7 +93,7 @@ export function FormularioDeEmpreendimento(props: FormularioDeEmpreendimentoProp
 	const erros: ErrosDe<CampoDoEmpreendimento> = estado.tipo === 'invalido' ? estado.erros : {}
 	const enviando = props.enviandoImagens ?? 0
 
-	const campo = (nome: CampoDeLinha, extra: { ajuda?: string; inputMode?: 'numeric' } = {}) => (
+	const campo = (nome: CampoDeLinha, extra: { ajuda?: string; inputMode?: 'numeric' | 'decimal' } = {}) => (
 		<Campo
 			key={nome}
 			rotulo={ROTULO[nome]}
@@ -126,7 +129,7 @@ export function FormularioDeEmpreendimento(props: FormularioDeEmpreendimentoProp
 							detalhe: editando
 								? 'Publicado continua publicado; oculto continua oculto'
 								: // Pré-lançamento não está à venda: o corretor não vê nem negocia (decisões da supertask de 29/09, item 3).
-									'Em pré-lançamento, fora do app e da venda, até você publicar na tela de unidades',
+									'Em pré-lançamento, fora do app e da venda, até você publicar na lista de imóveis',
 							selo: ['info-neutro', 'Automático'],
 						},
 						{
@@ -225,6 +228,11 @@ export function FormularioDeEmpreendimento(props: FormularioDeEmpreendimentoProp
 				<Painel titulo="Dados do empreendimento" subtitulo="Nome, endereço e o que o app mostra">
 					<form className="dwhub-formulario" noValidate onSubmit={e => e.preventDefault()}>
 						{campo('nome')}
+						{campo('valor', {
+							inputMode: 'decimal',
+							// task 93: ninguém cadastra unidade, e a simulação, o VGV e a comissão saem deste valor
+							ajuda: 'De onde saem a simulação, o VGV e a comissão. Sem ele, a venda não assina.',
+						})}
 						<div className="dwhub-formulario-linha">
 							{campo('cep', {
 								inputMode: 'numeric',
