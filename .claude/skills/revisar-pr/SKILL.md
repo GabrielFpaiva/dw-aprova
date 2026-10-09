@@ -570,6 +570,13 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   API escreve (e-mail de notificação) escapa dele, e foi assim que `/dwhub/notificacoes` saiu 404.
   Cruze com `app/dwhub` **e** com o `ExigePapel` da página, pelo papel de quem recebe: rota certa
   para o papel errado cai em `/dwhub/sem-permissao`. *Textos P0, `caminhoNoHub` (`email.test.ts`).*
+  E a rota certa para o papel só serve se o aviso aponta para ela: a regra que não devolve `alvo` fica
+  com a entidade do evento, e o `processo_caixa` (a C02, do correspondente) mandava o corretor a
+  `/dwhub`. Aviso a quem não abre a entidade do evento leva `alvo`. *Task 43, `retornoDaCaixa`.*
+- **Destino depois do login.** Rota nova de entrada (login, 2FA, sessão que caiu) leva o `?destino=` e
+  volta a ele por `destinoDepoisDoLogin` (`lib/auth/destino.ts`), que só aceita caminho do Hub do
+  próprio site: o destino vem da URL, e um link com `?destino=//outro.site` seria redirecionamento
+  aberto. O "Sair" do menu não leva destino. *Task 43.*
 - **Pasta em `public/` com o nome de uma rota.** A Vercel serve o diretório estático no lugar da
   página, e o redirect de diretório manda a pessoa para o `*.vercel.app`: as fotos em
   `public/colaboradores/` tiravam `/colaboradores` do domínio da DW. `lib/site.test.ts` cruza

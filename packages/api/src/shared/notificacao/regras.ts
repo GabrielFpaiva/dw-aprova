@@ -259,6 +259,9 @@ const documentoPedido: Regra = async (evento, _autor, tx) => {
  * ("pendência do correspondente") quando o correspondente passa a correção a ele
  * (`abrePendencia`); a que o correspondente resolve sozinho não avisa ninguém. Corretor inativo
  * passa o aviso aos Gerentes.
+ *
+ * O aviso do corretor abre a negociação (a B08, onde estão o painel do financiamento e a correção), como
+ * o da simulação pronta; o processo (a C02) é do correspondente, e o e-mail caía em `/dwhub` (task 43).
  */
 const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
 	const { tipoRetorno, abrePendencia, financeiroId } = evento.dados as {
@@ -269,6 +272,7 @@ const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
 	if (tipoRetorno === 'INCONFORMIDADE' && !abrePendencia) return null
 	const [linha] = await tx
 		.select({
+			negociacaoId: negociacao.id,
 			corretorId: negociacao.corretorId,
 			unidadeId: negociacao.unidadeId,
 			empreendimentoId: negociacao.empreendimentoId,
@@ -281,12 +285,14 @@ const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
 
 	const nome = await nomeDoCliente(evento.clienteId, tx)
 	const destinatarios = await responsavelOuGerentes(linha.corretorId, tx)
+	const daNegociacao = { entidade: 'negociacao', entidadeId: linha.negociacaoId }
 	if (tipoRetorno === 'INCONFORMIDADE') {
 		return {
 			tipo: 'PENDENCIA_DO_CORRESPONDENTE',
 			titulo: 'Não está em conformidade',
 			descricao: `${nome} · o correspondente pediu correção`,
 			destinatarios,
+			alvo: daNegociacao,
 		}
 	}
 	const descricao = juntar(nome, await alvoDescrito(linha, tx))
@@ -295,6 +301,7 @@ const retornoDaCaixa: Regra = async (evento, _autor, tx) => {
 		titulo: tituloDoRetorno(tipoRetorno),
 		descricao,
 		destinatarios,
+		alvo: daNegociacao,
 	}
 	if (!financeiroId) return doCorretor
 	/**

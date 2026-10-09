@@ -1,3 +1,4 @@
+import { diaNoNegocio } from '@followup/objects'
 import { AggregateRoot } from '@shared/entities'
 import { Id } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
@@ -8,6 +9,9 @@ import {
 	ResultadoAnaliseCredito,
 	TipoRetorno,
 } from '../enums'
+
+/** O piso da data do envio à Caixa, o mesmo da tela (`PRIMEIRO_ANO_DIGITAVEL`): ano antes disso é erro de digitação. */
+const PRIMEIRO_DIA_DO_ENVIO = '2000-01-01'
 
 /**
  * A análise de crédito registrada (task 65): o resultado, a condição (só no condicionado), quando e
@@ -409,8 +413,12 @@ export class ProcessoCaixa extends AggregateRoot {
 	 * etapa antes da task 03 não tem aceite gravado, e então não fica preso por um marco que nunca
 	 * existiu para ele.
 	 */
-	registrarEnvio(protocolo: string, enviadoEm: Date): void {
+	registrarEnvio(protocolo: string, enviadoEm: Date, agora: Date = new Date()): void {
 		if (!protocolo.trim() || !Number.isFinite(enviadoEm.getTime())) throw new BaseError('PROCESSO_CORROMPIDO')
+		// pelo dia de Fortaleza, como a C02 (task 40): o "agora" do navegador pode estar adiantado
+		const dia = diaNoNegocio(enviadoEm)
+		if (dia > diaNoNegocio(agora)) throw new BaseError('ENVIADO_EM_NO_FUTURO')
+		if (dia < PRIMEIRO_DIA_DO_ENVIO) throw new BaseError('ENVIADO_EM_INVALIDO')
 		if (this.etapa === E.AGUARDANDO_ASSINATURA && this.props.aceite && !this.props.assinadoRecebido)
 			throw new BaseError('ASSINADO_NAO_RECEBIDO')
 		this.avancar(E.DOCUMENTACAO_ENVIADA)

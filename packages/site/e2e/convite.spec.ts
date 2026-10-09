@@ -67,6 +67,27 @@ test.describe('Tela 04 · Convite', () => {
 		expect(chamouApi).toBe(false)
 	})
 
+	/** Task 40: o teto do Auth é de 72 bytes. 72 caracteres com um acento são 73 bytes. */
+	test('senha de 72 caracteres com acento não cabe, e a tela explica sem chamar a API', async ({ page }) => {
+		let chamouApi = false
+		await page.route('**/equipe/convites/**', async route => {
+			chamouApi = true
+			await route.abort()
+		})
+		const comAcento = `${'a'.repeat(71)}ç`
+
+		await page.goto(`/dwhub/convite/${TOKEN}`)
+		await page.getByLabel('WhatsApp').fill('83988887777')
+		await page.getByLabel('Nova senha').fill(comAcento)
+		await page.getByLabel('Confirmar senha').fill(comAcento)
+		await page.getByRole('button', { name: /Criar acesso/ }).click()
+
+		await expect(
+			page.getByText('A senha passou do tamanho máximo. Letras com acento e emojis ocupam mais espaço'),
+		).toBeVisible()
+		expect(chamouApi).toBe(false)
+	})
+
 	test('valida senhas diferentes no client, sem chamar a API', async ({ page }) => {
 		let chamouApi = false
 		await page.route('**/equipe/convites/**', async route => {

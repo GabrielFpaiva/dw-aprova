@@ -84,14 +84,19 @@ export const ETAPAS_COMERCIAIS = [
 	'INCONFORME',
 	'CONFORME',
 	'CONTRATO_ASSINADO',
+	// a entrega registrada na B08 (task 12); antes da task 41 o cliente seguia "Contrato assinado"
+	'IMOVEL_ENTREGUE',
 ] as const
 export type EtapaComercial = (typeof ETAPAS_COMERCIAIS)[number]
 
-/** As abas da carteira repartem as etapas: todo cliente cai em exatamente uma. */
+/**
+ * As abas da carteira repartem as etapas: todo cliente cai em exatamente uma. O entregue fica com o
+ * contrato assinado (task 41): todo entregue assinou, e o selo da linha diz qual é.
+ */
 export const ABAS_DA_CARTEIRA = {
 	EM_NEGOCIACAO: ['NEGOCIACAO_INICIADA'],
 	FINANCIAMENTO: ['FINANCIAMENTO', 'INCONFORME', 'CONFORME'],
-	CONTRATO_ASSINADO: ['CONTRATO_ASSINADO'],
+	CONTRATO_ASSINADO: ['CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE'],
 	SEM_NEGOCIACAO: ['SEM_NEGOCIACAO', 'INTERESSE_RECEBIDO', 'VISITA_AGENDADA', 'UNIDADE_ESCOLHIDA'],
 } as const satisfies Record<string, readonly EtapaComercial[]>
 export type AbaDaCarteira = keyof typeof ABAS_DA_CARTEIRA
@@ -582,6 +587,8 @@ export const ABAS_DA_CARTEIRA_DO_CORRETOR = {
 		'CONFORME',
 		'TROCA_SOLICITADA',
 		'CONTRATO_ASSINADO',
+		// task 41: com o contrato assinado, por não haver aba melhor; é cliente dele e fica na carteira
+		'IMOVEL_ENTREGUE',
 	],
 	AGUARDANDO_DOCUMENTO: ['DOCUMENTOS'],
 	SEM_NEGOCIACAO: [

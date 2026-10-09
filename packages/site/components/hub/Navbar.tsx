@@ -112,6 +112,14 @@ export interface NavbarProps {
 	notificacoes?: { naoLidas: number }
 }
 
+/** O rótulo do notch: o tipo de usuário de quem está logado. */
+const ROTULO_DO_PAPEL = {
+	GERENTE: 'Gerente',
+	CORRETOR: 'Corretor',
+	CORRESPONDENTE: 'Correspondente',
+	FINANCEIRO: 'Financeiro',
+} as const
+
 /** Com botão, ele age ou está desligado de propósito: nunca mudo (spec 2026-09-25, decisão 3). */
 export type AcaoDaNavbar = { rotulo: string; icone: LucideIcon } & (
 	| { aoClicar: () => void; desabilitado?: never; dica?: never }
@@ -225,7 +233,13 @@ export function Navbar({
 			aria-label="Hub"
 			data-gaveta={emGaveta || undefined}
 			data-gaveta-aberta={gavetaAberta || undefined}
+			data-com-notch={papel ? true : undefined}
 		>
+			{papel ? (
+				<div className="dwhub-navbar-notch" data-slot="notch">
+					{ROTULO_DO_PAPEL[papel]}
+				</div>
+			) : null}
 			<Link className="dwhub-navbar-marca" href="/dwhub">
 				<span className="dwhub-navbar-simbolo">
 					<Building2 size={18} />

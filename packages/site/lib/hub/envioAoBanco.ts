@@ -35,10 +35,15 @@ export function mascararData(texto: string): string {
 	return [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join('/')
 }
 
+/** Os textos da data recusada: o mesmo no campo e na recusa da API, que confere pela mesma regra (task 40). */
+const DATA_NO_FUTURO = 'A data do envio não pode ser depois de hoje.'
+const ANO_ANTES_DO_PISO = `Confira o ano: o envio ao banco não é de antes de ${PRIMEIRO_ANO_DIGITAVEL}.`
+
 /**
  * O corpo de `POST /processos-caixa/:id/envio` (C02 · Registrar envio), validado antes de chamar a API.
  *
- * A API aceita qualquer data (`z.coerce.date()`), então quem barra o envio no futuro é a tela. Como no
+ * A API recusa pela mesma regra, o dia de Fortaleza (`ENVIADO_EM_NO_FUTURO`, `ENVIADO_EM_INVALIDO`, task
+ * 40); a tela confere antes para dizer o erro no campo, sem a ida à API. Como no
  * `recebimento.ts`, `dataDigitada` devolve o meio-dia de Fortaleza, que de manhã ainda é futuro: hoje
  * vai com o instante do registro, e outro dia com o meio-dia dele, longe da virada em qualquer fuso.
  */
@@ -50,16 +55,11 @@ export function corpoDoEnvio(protocolo: string, quando: string, agora = new Date
 	// `dataDigitada` recusa o ano antes de 2000 (que `Date.UTC` leria como 19xx, segunda review da #129);
 	// aqui o ano digitado é conferido antes, para dizer o que está errado em vez de "data inválida".
 	const ano = Number(/\/(\d{4})$/.exec(quando.trim())?.[1])
-	if (ano < PRIMEIRO_ANO_DIGITAVEL)
-		return {
-			erro: `Confira o ano: o envio ao banco não é de antes de ${PRIMEIRO_ANO_DIGITAVEL}.`,
-			campo: 'data',
-		}
+	if (ano < PRIMEIRO_ANO_DIGITAVEL) return { erro: ANO_ANTES_DO_PISO, campo: 'data' }
 	const dia = dataDigitada(quando)
 	if (!dia) return { erro: 'Data inválida. Use dd/mm/aaaa.', campo: 'data' }
 	const hoje = dataDigitada(hojeDigitado(agora)) as Date
-	if (dia.getTime() > hoje.getTime())
-		return { erro: 'A data do envio não pode ser depois de hoje.', campo: 'data' }
+	if (dia.getTime() > hoje.getTime()) return { erro: DATA_NO_FUTURO, campo: 'data' }
 	const enviadoEm = dia.getTime() === hoje.getTime() ? agora : dia
 	return { corpo: { protocolo: p, enviadoEm: enviadoEm.toISOString() } }
 }
@@ -77,6 +77,9 @@ const MENSAGEM: Record<string, string> = {
 	NEGOCIACAO_ENCERRADA: 'A negociação deste processo foi encerrada: não há mais o que registrar nele.',
 	PROCESSO_NAO_ENCONTRADO: 'Este processo não está mais com você. Volte para a lista de financiamentos.',
 	ENTRADA_INVALIDA: 'Confira o protocolo e a data do envio e tente de novo.',
+	// a data que o campo deixou passar (o dia virou com o diálogo aberto) e a API recusou (task 40)
+	ENVIADO_EM_NO_FUTURO: DATA_NO_FUTURO,
+	ENVIADO_EM_INVALIDO: ANO_ANTES_DO_PISO,
 	// A etapa de assinatura (task 03)
 	ASSINADO_NAO_RECEBIDO:
 		'O envio ao banco espera o formulário assinado: registre o assinado recebido antes. A tela já foi atualizada.',

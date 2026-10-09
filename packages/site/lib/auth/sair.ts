@@ -1,4 +1,5 @@
 import { obterClienteAuth } from './cliente'
+import { comDestino } from './destino'
 
 /**
  * Encerra a sessão do Hub e volta para o login.
@@ -31,6 +32,14 @@ export async function sair(destino = '/dwhub/login'): Promise<void> {
  * é também o de conta desativada: sem aviso, a pessoa entrava, caía e voltava ao login em silêncio.
  */
 export const LOGIN_COM_SESSAO_ENCERRADA = '/dwhub/login?sessao=encerrada'
+
+/**
+ * O login da sessão encerrada com a tela em que a pessoa estava (task 43): entrando de novo, ela volta lá.
+ * A conta desativada não entra, e a tela que abre lê com a sessão de quem entrou.
+ */
+export function loginComSessaoEncerrada(aqui: string): string {
+	return comDestino(LOGIN_COM_SESSAO_ENCERRADA, aqui)
+}
 
 /** O aviso que o login mostra ao chegar, pela query (`location.search`); `null` é nenhum. */
 export function avisoDoLogin(busca: string): string | null {

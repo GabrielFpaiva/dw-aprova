@@ -28,7 +28,12 @@ import { z } from 'zod'
  */
 export const AceitarConviteInputSchema = z.object({
 	token: z.string().min(1),
-	senha: z.string().min(12).max(72),
+	// o bcrypt do Auth conta bytes e para em 72; o `max` do Zod conta unidades UTF-16 (task 40)
+	senha: z
+		.string()
+		.min(12)
+		.max(72)
+		.refine(senha => new TextEncoder().encode(senha).length <= 72, 'A senha passa de 72 bytes'),
 	creci: CreciSchema.optional(),
 	whatsapp: TelefoneSchema.optional(),
 	cpf: CPFSchema.optional(),

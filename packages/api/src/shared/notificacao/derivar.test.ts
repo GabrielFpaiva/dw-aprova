@@ -17,7 +17,7 @@ import {
 	retornoCaixa,
 	usuario,
 } from '@shared/db/drizzle/schema'
-import { emailDaNotificacao } from '@shared/notificacao/email'
+import { caminhoNoHub, emailDaNotificacao } from '@shared/notificacao/email'
 import { avisadosDaCorrecao } from '@shared/notificacao/regras'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
@@ -344,6 +344,61 @@ describe('notificação · derivada do evento de auditoria', () => {
 			])
 			expect(linhas[0]?.titulo).toBe('Não está em conformidade')
 			expect(linhas[0]?.descricao).toBe('Thiago Souza · o correspondente pediu correção')
+		})
+
+		/**
+		 * Task 43: o aviso da conformidade abria `processo_caixa`, e o e-mail do corretor (e do Gerente de
+		 * reserva) caía em `/dwhub`, porque a C02 é do correspondente. Agora abre a negociação, como o da
+		 * simulação pronta.
+		 */
+		for (const [caso, dados, inativo] of [
+			['conformidade', { tipoRetorno: 'CONFORMIDADE', abrePendencia: false, etapa: 'CONFORME' }, false],
+			[
+				'correção passada ao corretor',
+				{ tipoRetorno: 'INCONFORMIDADE', abrePendencia: true, etapa: 'INCONFORME' },
+				false,
+			],
+			[
+				'corretor inativo, o Gerente recebe',
+				{ tipoRetorno: 'CONFORMIDADE', abrePendencia: false, etapa: 'CONFORME' },
+				true,
+			],
+		] as const)
+			it(`o aviso do corretor abre a negociação (${caso})`, async () => {
+				if (inativo) await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRETOR_ID))
+				const processo = await semearProcesso()
+				await gravar('registrar_retorno', 'processo_caixa', processo, dados, correspondente)
+
+				const [linha] = await notificacoes()
+				expect(linha?.destinatarioId).toBe(inativo ? ADMIN_ID : CORRETOR_ID)
+				expect(linha).toMatchObject({ entidade: 'negociacao', entidadeId: NEGOCIACAO_ID })
+				const papel = inativo ? Papel.GERENTE : Papel.CORRETOR
+				expect(caminhoNoHub(linha as Parameters<typeof caminhoNoHub>[0], papel)).toBe(
+					`/dwhub/negociacoes/${NEGOCIACAO_ID}`,
+				)
+			})
+
+		it('com o financeiro aberto, o do corretor abre a negociação e o do financeiro segue na fila', async () => {
+			const financeiro = await criarCorrespondente({ papel: 'FINANCEIRO', nome: 'Fernanda' })
+			const processo = await semearProcesso()
+			const financeiroId = randomUUID()
+			await gravar(
+				'registrar_retorno',
+				'processo_caixa',
+				processo,
+				{ tipoRetorno: 'CONFORMIDADE', abrePendencia: false, etapa: 'CONFORME', financeiroId },
+				correspondente,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.find(l => l.destinatarioId === CORRETOR_ID)).toMatchObject({
+				entidade: 'negociacao',
+				entidadeId: NEGOCIACAO_ID,
+			})
+			expect(linhas.find(l => l.destinatarioId === financeiro.id)).toMatchObject({
+				entidade: 'financeiro',
+				entidadeId: financeiroId,
+			})
 		})
 
 		it('não está em conformidade que o correspondente resolve não avisa ninguém', async () => {

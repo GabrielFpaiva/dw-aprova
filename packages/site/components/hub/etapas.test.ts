@@ -1,13 +1,44 @@
 import { describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { situacaoNaFila } from './correspondente/situacoes'
 import {
 	ETAPA_BANCARIA,
 	ETAPA_CLIENTE,
 	etapaBancaria,
+	etapaDoCliente,
 	rotuloNoCabecalho,
 	SITUACAO_NEGOCIACAO,
 	situacaoDaNegociacao,
 } from './etapas'
+
+/**
+ * Task 41: o cliente com o imóvel entregue ganhou etapa própria na API. Site e API sobem separados, e a
+ * etapa que o site ainda não conhece não pode derrubar a A03, a A04 e a B16 (`undefined.rotulo`).
+ */
+describe('hub · a etapa comercial do cliente', () => {
+	it('o imóvel entregue tem o mesmo selo do entregue da negociação', () => {
+		expect(ETAPA_CLIENTE.IMOVEL_ENTREGUE).toEqual({ rotulo: 'Imóvel entregue', tom: 'green' })
+		expect(ETAPA_CLIENTE.IMOVEL_ENTREGUE).toEqual(SITUACAO_NEGOCIACAO.ENTREGUE)
+		expect(etapaDoCliente('IMOVEL_ENTREGUE')).toEqual(ETAPA_CLIENTE.IMOVEL_ENTREGUE)
+	})
+
+	it('a etapa que o site não conhece vira um selo neutro, e não quebra a tela', () => {
+		expect(etapaDoCliente('ETAPA_NOVA')).toEqual({ rotulo: 'Etapa nova', tom: 'neutro' })
+	})
+
+	/** A lista da API (`ETAPAS_COMERCIAIS`), lida do arquivo dela: site e API não se importam. */
+	it('o site tem selo para toda etapa comercial da API', () => {
+		const fonte = readFileSync(
+			join(import.meta.dir, '..', '..', '..', 'api', 'src', 'hub', 'repositories', 'LeiturasDoHub.ts'),
+			'utf8',
+		)
+		const bloco = /export const ETAPAS_COMERCIAIS = \[([\s\S]*?)\] as const/.exec(fonte)?.[1] ?? ''
+		const daApi = [...bloco.matchAll(/'([A-Z_]+)'/g)].map(([, etapa]) => etapa)
+		expect(daApi).toContain('IMOVEL_ENTREGUE')
+		expect(Object.keys(ETAPA_CLIENTE).sort()).toEqual([...daApi].sort())
+	})
+})
 
 describe('hub · rótulo da etapa no cabeçalho de detalhe', () => {
 	/** O pen escreve "Financiamento" nas listas (A03, A05, B04) e o nome longo nos cabeçalhos (A04, B08). */
