@@ -272,7 +272,7 @@ export function RegrasOperacionais(props: RegrasOperacionaisProps) {
 					/>
 				</Painel>
 				{props.comissao ? (
-					<Painel titulo="Comissão" subtitulo="Calculada sobre o VGV, o valor da unidade no contrato">
+					<Painel titulo="Comissão" subtitulo="Calculada sobre o VGV, o valor do imóvel no contrato">
 						<CampoDaComissao
 							valor={props.comissao.valor}
 							erro={props.comissao.erro}

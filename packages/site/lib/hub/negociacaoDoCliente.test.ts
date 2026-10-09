@@ -86,7 +86,7 @@ describe('mensagemDeAbrirNegociacao (B10)', () => {
 			'Este cliente já tem uma negociação aberta. Continue por ela, na página do cliente.',
 		)
 		expect(mensagemDeAbrirNegociacao(new ErroDaApi(409, 'VISITA_AGENDADA_EM_ABERTO'))).toBe(
-			'Há uma visita agendada para essa unidade. Conclua ou cancele a visita em Interesses antes de abrir.',
+			'Há uma visita agendada para esse imóvel. Conclua ou cancele a visita em Interesses antes de abrir.',
 		)
 		expect(mensagemDeAbrirNegociacao(new Error('rede'))).toBe(
 			'Não foi possível abrir a negociação agora. Tente de novo.',

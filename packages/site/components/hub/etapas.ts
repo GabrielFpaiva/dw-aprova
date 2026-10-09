@@ -18,7 +18,7 @@ export const ETAPA_DO_INTERESSE: Record<EstadoDoInteresse, { rotulo: string; tom
 	RECEBIDO: { rotulo: 'Interesse recebido', tom: 'warn' },
 	CONTATO_REALIZADO: { rotulo: 'Contato realizado', tom: 'info' },
 	VISITA_AGENDADA: { rotulo: 'Visita agendada', tom: 'info' },
-	UNIDADE_ESCOLHIDA: { rotulo: 'Cliente escolheu a unidade', tom: 'green' },
+	UNIDADE_ESCOLHIDA: { rotulo: 'Cliente escolheu o imóvel', tom: 'green' },
 	CONVERTIDO: { rotulo: 'Virou negociação', tom: 'green' },
 	NAO_SELECIONADO: { rotulo: 'Não selecionado', tom: 'neutro' },
 }

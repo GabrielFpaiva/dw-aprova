@@ -167,6 +167,7 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 			)}
 			unidade={{
 				href: `/dwhub/imoveis/${u.empreendimentoId}`,
+				semUnidade: !u.bloco,
 				dados: [
 					{ rotulo: 'Empreendimento', valor: u.empreendimento },
 					...(u.bloco && u.numero
