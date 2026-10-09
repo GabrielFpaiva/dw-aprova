@@ -54,13 +54,15 @@ export const DetalheDoClienteOutputSchema = z.object({
 		.object({
 			empreendimentoId: z.string(),
 			empreendimento: z.string(),
-			bloco: z.string(),
-			numero: z.string(),
-			andar: z.number(),
-			quartos: z.number(),
-			metragem: z.string(),
-			valor: z.string(),
-			estado: z.string(),
+			/** Task 93: sem unidade, a preferência de andar; os campos da unidade ficam nulos. */
+			preferenciaAndar: z.string().nullable(),
+			bloco: z.string().nullable(),
+			numero: z.string().nullable(),
+			andar: z.number().nullable(),
+			quartos: z.number().nullable(),
+			metragem: z.string().nullable(),
+			valor: z.string().nullable(),
+			estado: z.string().nullable(),
 		})
 		.nullable(),
 })

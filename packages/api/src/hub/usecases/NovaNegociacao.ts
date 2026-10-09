@@ -15,12 +15,14 @@ export const NovaNegociacaoOutputSchema = z.object({
 	opcoes: z.array(
 		z.object({
 			interesseId: z.string(),
-			unidadeId: z.string(),
+			/** Task 93: sem unidade, a preferência de andar e o valor do empreendimento. */
+			unidadeId: z.string().nullable(),
+			preferenciaAndar: z.string().nullable(),
 			unidade: z.string(),
-			andar: z.number(),
-			quartos: z.number(),
-			metragem: z.string(),
-			valor: z.string(),
+			andar: z.number().nullable(),
+			quartos: z.number().nullable(),
+			metragem: z.string().nullable(),
+			valor: z.string().nullable(),
 			disponivel: z.boolean(),
 			motivo: z.string().nullable(),
 		}),

@@ -153,19 +153,19 @@ export class CancelarNegociacao extends Handler<
 			const { acessoAposFimDias } = await prazosVigentes(transaction)
 			negociacao.cancelar(input.motivo, acessoAposFimDias)
 
-			const unidade = await this.unidades.findById(negociacao.unidadeId.value, transaction)
-			if (!unidade) {
-				throw new BaseError<ApplicationErrors>('UNIDADE_INDISPONIVEL', {
-					unidadeId: negociacao.unidadeId.value,
-				})
+			// Só a negociação de antes da task 93 tirou uma unidade do estoque; a nova não tem o que devolver.
+			if (negociacao.unidadeId) {
+				const unidadeId = negociacao.unidadeId.value
+				const unidade = await this.unidades.findById(unidadeId, transaction)
+				if (!unidade) throw new BaseError<ApplicationErrors>('UNIDADE_INDISPONIVEL', { unidadeId })
+				await moverUnidade(
+					this.unidades,
+					unidade,
+					u => u.cancelarNegociacao(),
+					{ usuarioId: usuario.id, motivo: 'negociação cancelada' },
+					transaction,
+				)
 			}
-			await moverUnidade(
-				this.unidades,
-				unidade,
-				u => u.cancelarNegociacao(),
-				{ usuarioId: usuario.id, motivo: 'negociação cancelada' },
-				transaction,
-			)
 			await this.negociacoes.save(negociacao, transaction)
 
 			let processoEncerradoId: string | null = null

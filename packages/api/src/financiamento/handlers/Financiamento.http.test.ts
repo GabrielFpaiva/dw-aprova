@@ -224,7 +224,7 @@ describe('financiamento · HTTP e permissões', () => {
 			recebidoEm: '2026-09-18T12:00:00Z',
 		}
 		expect((await chamar(`/processos-caixa/${id}/retornos`, conforme)).status).toBe(201)
-		const u = (await env.us.findById(env.n.unidadeId.value))!
+		const u = (await env.us.findById(env.n.unidadeId?.value as string))!
 		await env.us.updateMetadata(
 			Unidade.restore({
 				id: u.id.value,

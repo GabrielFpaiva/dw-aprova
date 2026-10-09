@@ -9,6 +9,7 @@ import {
 	cliente,
 	documento,
 	documentoPersonalizado,
+	interesse,
 	negociacao,
 	notificacao,
 	preferenciaNotificacao,
@@ -26,6 +27,7 @@ import {
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	criarCorrespondente,
+	EMPREENDIMENTO_ID,
 	NEGOCIACAO_ID,
 	OUTRO_CORRETOR,
 	semearCliente,
@@ -267,7 +269,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 			'registrar_interesse',
 			'interesse',
 			interesse?.id as string,
-			{ unidadeId: randomUUID(), estado: 'ABERTO' },
+			{ unidadeId: randomUUID(), empreendimentoId: null, preferenciaAndar: null, estado: 'ABERTO' },
 			{ clienteId: CLIENTE_ID },
 			true,
 		)
@@ -278,6 +280,37 @@ describe('notificação · derivada do evento de auditoria', () => {
 		expect(linha?.descricao).toBe('Thiago Souza · Parque das Flores · A · 101')
 	})
 
+	/** Task 93 (reunião de 08/10): o interesse novo aponta o empreendimento e a preferência de andar. */
+	it('interesse novo sem unidade descreve o empreendimento e a preferência', async () => {
+		const id = randomUUID()
+		await db.insert(interesse).values({
+			id,
+			clienteId: CLIENTE_ID,
+			empreendimentoId: EMPREENDIMENTO_ID,
+			preferenciaAndar: 'TERREO',
+			corretorId: CORRETOR_ID,
+			estado: 'NAO_SELECIONADO',
+			encerradoEm: new Date(),
+		})
+		await gravar(
+			'registrar_interesse',
+			'interesse',
+			id,
+			{
+				unidadeId: null,
+				empreendimentoId: EMPREENDIMENTO_ID,
+				preferenciaAndar: 'TERREO',
+				estado: 'RECEBIDO',
+			},
+			{ clienteId: CLIENTE_ID },
+			true,
+		)
+
+		const [linha] = await notificacoes()
+		expect(linha?.tipo).toBe('INTERESSE_NOVO')
+		expect(linha?.descricao).toBe('Thiago Souza · Parque das Flores · térreo')
+	})
+
 	it('interesse de corretor inativo vai para os administradores', async () => {
 		await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRETOR_ID))
 		const [interesse] = await db.select({ id: negociacao.interesseId }).from(negociacao)
@@ -285,7 +318,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 			'registrar_interesse',
 			'interesse',
 			interesse?.id as string,
-			{ unidadeId: randomUUID(), estado: 'ABERTO' },
+			{ unidadeId: randomUUID(), empreendimentoId: null, preferenciaAndar: null, estado: 'ABERTO' },
 			{ clienteId: CLIENTE_ID },
 			true,
 		)

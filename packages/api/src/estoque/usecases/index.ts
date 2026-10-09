@@ -40,6 +40,11 @@ const empreendimentoInput = {
 	descricao: z.string(),
 	caracteristicas: z.array(z.string()),
 	galeria: z.array(galeriaKey),
+	/**
+	 * O valor do prédio (task 93), de onde saem a simulação, o VGV e a comissão. Opcional: o site de antes
+	 * não manda, e a edição sem ele mantém o que estava.
+	 */
+	valor: z.string().refine(valorDaUnidadeAceito).nullish(),
 }
 const unidadeInput = {
 	empreendimentoId: z.uuid(),
@@ -114,6 +119,7 @@ const viewEmpreendimento = async (e: Empreendimento, documentos: DocumentoStorag
 	galeria: await urlsDaGaleria(e.galeria, { documentos, fotos }),
 	galeriaChaves: chavesDaGaleria(e.galeria),
 	publicado: e.publicado,
+	valor: e.valor,
 })
 
 export const CriarEmpreendimentoInputSchema = z.object(empreendimentoInput)
@@ -157,6 +163,7 @@ export const EditarEmpreendimentoOutputSchema = z.object({
 		caracteristicas: z.array(z.string()),
 		galeria: z.array(z.string()),
 		publicado: z.boolean(),
+		valor: z.string().nullable(),
 	}),
 })
 @injectable()
@@ -176,7 +183,11 @@ export class EditarEmpreendimento extends Handler<
 		const op = async (tx: Transaction) => {
 			const atual = await this.repo.findById(input.id, tx)
 			if (!atual) throw new BaseError<ApplicationErrors>('EMPREENDIMENTO_NAO_ENCONTRADO')
-			const e = Empreendimento.restore({ ...input, publicado: atual.publicado })
+			const e = Empreendimento.restore({
+				...input,
+				publicado: atual.publicado,
+				valor: input.valor === undefined ? atual.valor : input.valor,
+			})
 			await this.repo.updateMetadata(e, tx)
 			await this.auditar(tx, ctx, {
 				entidade: 'empreendimento',
@@ -196,6 +207,7 @@ export class EditarEmpreendimento extends Handler<
 				caracteristicas: e.caracteristicas,
 				galeria: e.galeria,
 				publicado: e.publicado,
+				valor: e.valor,
 			},
 		}
 	}
@@ -299,6 +311,8 @@ const empreendimentoViewSchema = z.object({
 	galeria: z.array(z.string()),
 	galeriaChaves: z.array(z.string()),
 	publicado: z.boolean(),
+	/** O valor do prédio (task 93). */
+	valor: z.string().nullable(),
 })
 export const ListarEmpreendimentosOutputSchema = z.object({
 	empreendimentos: z.array(empreendimentoViewSchema),

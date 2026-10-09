@@ -75,6 +75,10 @@ export class TrocarUnidade extends Handler<
 			exigirEtapaQueAdmiteTroca(negociacao.etapa)
 			await exigirSemFinanciamentoVivo(this.processos, negociacao.id.value, transaction)
 
+			// Task 93: a negociação nova não tem unidade, então não há de qual trocar.
+			if (!negociacao.unidadeId) {
+				throw new BaseError('NEGOCIACAO_SEM_UNIDADE', { id: negociacao.id.value })
+			}
 			const unidadeDe = negociacao.unidadeId.value
 			if (input.unidadeNovaId === unidadeDe) {
 				throw new BaseError<ApplicationErrors>('TROCA_PELA_MESMA_UNIDADE', {
@@ -108,7 +112,7 @@ export class TrocarUnidade extends Handler<
 				dados: { unidadeDe, unidadePara: nova.id.value, motivo: input.motivo },
 			})
 
-			return { unidadeId: negociacao.unidadeId.value }
+			return { unidadeId: nova.id.value }
 		})
 	}
 }

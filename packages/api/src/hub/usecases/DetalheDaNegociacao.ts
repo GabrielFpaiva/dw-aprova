@@ -19,7 +19,8 @@ const NegociacaoLidaSchema = z.object({
 	cliente: z.string(),
 	unidade: z.string(),
 	corretor: z.string(),
-	valor: z.string(),
+	/** Nulo sem unidade e sem o valor do empreendimento informado (task 93). */
+	valor: z.string().nullable(),
 	atualizadoEm: z.date(),
 	situacao: z.enum(SITUACOES_DA_NEGOCIACAO),
 })
@@ -68,14 +69,16 @@ export const DetalheDaNegociacaoOutputSchema = z.object({
 			detalhe: z.string().nullable(),
 		}),
 	),
+	/** Task 93: sem unidade, a preferência de andar; os campos da unidade ficam nulos. */
 	unidade: z.object({
 		empreendimentoId: z.string(),
 		empreendimento: z.string(),
-		bloco: z.string(),
-		numero: z.string(),
-		andar: z.number(),
-		quartos: z.number(),
-		metragem: z.string(),
+		preferenciaAndar: z.string().nullable(),
+		bloco: z.string().nullable(),
+		numero: z.string().nullable(),
+		andar: z.number().nullable(),
+		quartos: z.number().nullable(),
+		metragem: z.string().nullable(),
 		desdeEm: z.date(),
 	}),
 	/** A etapa crua: a `situacao` derivada some sob um pedido antigo, e os botões dependem dela. */

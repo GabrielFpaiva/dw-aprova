@@ -23,9 +23,11 @@ export const InteressesDoCorretorOutputSchema = z.object({
 			clienteId: z.string(),
 			cliente: z.string(),
 			unidade: z.string(),
-			unidadeId: z.string(),
-			metragem: z.string(),
-			valor: z.string(),
+			/** Task 93: sem unidade, a preferência de andar e o valor do empreendimento. */
+			unidadeId: z.string().nullable(),
+			preferenciaAndar: z.string().nullable(),
+			metragem: z.string().nullable(),
+			valor: z.string().nullable(),
 			desdeEm: z.date(),
 			estado: z.enum(ESTADOS_DO_INTERESSE),
 			visita: z

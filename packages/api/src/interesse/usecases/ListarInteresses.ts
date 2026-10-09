@@ -1,4 +1,5 @@
 import { escopoDe } from '@cliente/objects'
+import { PreferenciaAndar } from '@estoque/enums'
 import { EstadoInteresse } from '@interesse/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { InteresseRepository } from '@interesse/repositories'
@@ -16,7 +17,10 @@ export const ListarInteressesOutputSchema = z.object({
 		z.object({
 			id: z.string(),
 			clienteId: z.string(),
-			unidadeId: z.string(),
+			/** Task 93: o interesse novo tem o empreendimento e a preferência; a unidade só o de antes. */
+			empreendimentoId: z.string().nullable(),
+			preferenciaAndar: z.enum(PreferenciaAndar).nullable(),
+			unidadeId: z.string().nullable(),
 			corretorId: z.string().nullable(),
 			estado: z.enum(EstadoInteresse),
 			observacao: z.string().nullable(),
@@ -48,7 +52,7 @@ export class ListarInteresses extends Handler<
 			interesses: encontrados.map(interesse => ({
 				id: interesse.id.value,
 				clienteId: interesse.clienteId.value,
-				unidadeId: interesse.unidadeId.value,
+				...interesse.alvo,
 				corretorId: interesse.corretorId?.value ?? null,
 				estado: interesse.estado,
 				observacao: interesse.observacao,

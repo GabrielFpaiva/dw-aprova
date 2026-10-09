@@ -206,14 +206,15 @@ export class AprovarSolicitacao extends Handler<
 				return { estado: solicitacao.estado, etapa: negociacao.etapa }
 			}
 
-			const atual = await this.unidades.findById(negociacao.unidadeId.value, transaction)
-			if (!atual) {
-				throw new BaseError<ApplicationErrors>('UNIDADE_INDISPONIVEL', {
-					unidadeId: negociacao.unidadeId.value,
-				})
+			/** Só a negociação de antes da task 93 tem unidade no estoque para devolver ou trocar. */
+			const unidadeAtualId = negociacao.unidadeId?.value ?? null
+			const atual = unidadeAtualId ? await this.unidades.findById(unidadeAtualId, transaction) : null
+			if (unidadeAtualId && !atual) {
+				throw new BaseError<ApplicationErrors>('UNIDADE_INDISPONIVEL', { unidadeId: unidadeAtualId })
 			}
 
 			if (solicitacao.tipo === TipoSolicitacao.TROCA_DE_UNIDADE) {
+				if (!atual) throw new BaseError('NEGOCIACAO_SEM_UNIDADE', { id: negociacao.id.value })
 				if (!solicitacao.unidadeNovaId) {
 					throw new BaseError<DomainErrors>('SOLICITACAO_CORROMPIDA', {
 						id: solicitacao.id.value,
@@ -236,13 +237,15 @@ export class AprovarSolicitacao extends Handler<
 				 */
 				const { acessoAposFimDias } = await prazosVigentes(transaction)
 				negociacao.cancelar(solicitacao.motivo, acessoAposFimDias)
-				await moverUnidade(
-					this.unidades,
-					atual,
-					u => u.cancelarNegociacao(),
-					{ usuarioId: usuario.id, motivo: 'cancelamento aprovado' },
-					transaction,
-				)
+				if (atual) {
+					await moverUnidade(
+						this.unidades,
+						atual,
+						u => u.cancelarNegociacao(),
+						{ usuarioId: usuario.id, motivo: 'cancelamento aprovado' },
+						transaction,
+					)
+				}
 			}
 
 			await this.negociacoes.save(negociacao, transaction)

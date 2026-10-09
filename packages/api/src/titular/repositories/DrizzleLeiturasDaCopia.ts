@@ -1,4 +1,5 @@
 import { RETOMADO } from '@followup/repositories'
+import { alvoDescrito } from '@shared/db/alvoNoSql'
 import { db } from '@shared/db/drizzle'
 import type { TitularDoPedido } from '@titular/entities'
 import { sql } from 'drizzle-orm'
@@ -13,7 +14,8 @@ const texto = (valor: unknown): string | null =>
 	valor === null || valor === undefined ? null : String(valor)
 
 /** "Reserva do Vale · A · 704": o imóvel como o titular o reconhece. */
-const IMOVEL = sql`e.nome || ' · ' || u.bloco || ' · ' || u.numero`
+/** O imóvel da linha: a unidade (o de antes) ou o empreendimento com a preferência de andar (task 93). */
+const imovel = (origem: string) => alvoDescrito('e', 'u', origem)
 
 type Leitor = Pick<typeof db, 'execute'>
 
@@ -170,18 +172,19 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			linhas(sql`select estado, motivo_liberacao, liberado_em, created_at, origem, observacao,
 				campanha, anuncio, link, triagem, triagem_descricao, nome, telefone from lead
 				where cliente_id = ${clienteId} order by created_at`),
-			linhas(sql`select ${IMOVEL} as imovel, i.estado, i.observacao, i.created_at, i.encerrado_em
-				from interesse i join unidade u on u.id = i.unidade_id join empreendimento e on e.id = u.empreendimento_id
+			linhas(sql`select ${imovel('i')} as imovel, i.estado, i.observacao, i.created_at, i.encerrado_em
+				from interesse i left join unidade u on u.id = i.unidade_id join empreendimento e on e.id = i.empreendimento_id
 				where i.cliente_id = ${clienteId} order by i.created_at`),
-			linhas(sql`select v.id, ${IMOVEL} as imovel, v.inicio_em, v.local, v.motivo_encerramento, v.encerrada_em
-				from visita v join unidade u on u.id = v.unidade_id join empreendimento e on e.id = u.empreendimento_id
+			linhas(sql`select v.id, ${imovel('vi')} as imovel, v.inicio_em, v.local, v.motivo_encerramento, v.encerrada_em
+				from visita v join interesse vi on vi.id = v.interesse_id
+				left join unidade u on u.id = v.unidade_id join empreendimento e on e.id = v.empreendimento_id
 				where v.cliente_id = ${clienteId} order by v.inicio_em`),
 			linhas(sql`select h.visita_id, h.inicio_anterior, h.inicio_novo, h.motivo
 				from visita_historico h join visita v on v.id = h.visita_id
 				where v.cliente_id = ${clienteId} order by h.remarcado_em`),
-			linhas(sql`select n.id, ${IMOVEL} as imovel, n.etapa, uc.nome as corretor, us.nome as correspondente,
+			linhas(sql`select n.id, ${imovel('n')} as imovel, n.etapa, uc.nome as corretor, us.nome as correspondente,
 					n.created_at, n.encerrada_em, n.motivo_encerramento
-				from negociacao n join unidade u on u.id = n.unidade_id join empreendimento e on e.id = u.empreendimento_id
+				from negociacao n left join unidade u on u.id = n.unidade_id join empreendimento e on e.id = n.empreendimento_id
 				left join usuario uc on uc.id = n.corretor_id left join usuario us on us.id = n.correspondente_id
 				where n.cliente_id = ${clienteId} order by n.created_at`),
 			linhas(sql`select a.negociacao_id, a.texto, ua.nome as autor, a.em

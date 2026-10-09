@@ -14,7 +14,9 @@ const copiar = (interesse: Interesse): Interesse =>
 	Interesse.restore({
 		id: interesse.id.value,
 		clienteId: interesse.clienteId.value,
-		unidadeId: interesse.unidadeId.value,
+		empreendimentoId: interesse.empreendimentoId?.value ?? null,
+		preferenciaAndar: interesse.preferenciaAndar,
+		unidadeId: interesse.unidadeId?.value ?? null,
 		corretorId: interesse.corretorId?.value ?? null,
 		estado: interesse.estado,
 		observacao: interesse.observacao,
@@ -40,7 +42,7 @@ export class MockInteresseRepository extends InteresseRepository {
 	}
 
 	async findVivosDaUnidade(unidadeId: string): Promise<Interesse[]> {
-		return this.vivos(i => i.unidadeId.value === unidadeId)
+		return this.vivos(i => i.unidadeId?.value === unidadeId)
 	}
 
 	/**

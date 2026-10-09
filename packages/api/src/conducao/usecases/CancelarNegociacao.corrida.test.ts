@@ -102,7 +102,7 @@ describe('CancelarNegociacao · corrida no Postgres', () => {
 		expect(((resultados[1] as PromiseRejectedResult).reason as BaseError).code).toBe('NEGOCIACAO_ENCERRADA')
 		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.CANCELADA)
 		expect(await processos().findVivoDaNegociacao(env.n.id.value)).toBeNull()
-		expect((await env.us.findById(env.n.unidadeId.value))?.estado).toBe(EstadoUnidade.DISPONIVEL)
+		expect((await env.us.findById(env.n.unidadeId?.value as string))?.estado).toBe(EstadoUnidade.DISPONIVEL)
 	})
 
 	it('abrir primeiro: o cancelamento que não viu o processo recusa, e a nova tentativa o encerra', async () => {
@@ -125,7 +125,9 @@ describe('CancelarNegociacao · corrida no Postgres', () => {
 		)
 		expect((await env.ns.findById(env.n.id.value))?.etapa).toBe(EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO)
 		expect(await processos().findVivoDaNegociacao(env.n.id.value)).not.toBeNull()
-		expect((await env.us.findById(env.n.unidadeId.value))?.estado).toBe(EstadoUnidade.EM_NEGOCIACAO)
+		expect((await env.us.findById(env.n.unidadeId?.value as string))?.estado).toBe(
+			EstadoUnidade.EM_NEGOCIACAO,
+		)
 
 		const segunda = await cancelar()
 		expect(segunda.etapa).toBe(EtapaNegociacao.CANCELADA)

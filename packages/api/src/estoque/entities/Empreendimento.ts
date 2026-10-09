@@ -1,6 +1,6 @@
 import type { DomainErrors } from '@estoque/errors'
 import { AggregateRoot } from '@shared/entities'
-import { Id } from '@shared/objects'
+import { dinheiroNormalizado, Id } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 
 export interface Endereco {
@@ -20,9 +20,24 @@ export interface EmpreendimentoProps {
 	caracteristicas: string[]
 	galeria: string[]
 	publicado: boolean
+	/**
+	 * O valor do prédio (task 93): dele saem a simulação, o VGV e a comissão, já que ninguém cadastra
+	 * unidade. Texto decimal com duas casas, positivo. Nulo no empreendimento de antes, até o Gerente
+	 * informar; opcional aqui para quem monta empreendimento sem ele.
+	 */
+	valor?: string | null
 }
 
 export type NovoEmpreendimento = Omit<EmpreendimentoProps, 'id' | 'publicado'>
+
+function validarValor(valor: string | null): string | null {
+	if (valor === null) return null
+	const normalizado = dinheiroNormalizado(valor)
+	if (!normalizado) {
+		throw new BaseError<DomainErrors>('EMPREENDIMENTO_CORROMPIDO', { motivo: 'valor inválido', valor })
+	}
+	return normalizado
+}
 
 function validarEndereco(endereco: Endereco): void {
 	if (!endereco.uf || endereco.uf.length !== 2 || !/^\d{5}-?\d{3}$/.test(endereco.cep)) {
@@ -45,6 +60,7 @@ export class Empreendimento extends AggregateRoot {
 		readonly caracteristicas: string[],
 		readonly galeria: string[],
 		private publicadoAtual: boolean,
+		readonly valor: string | null,
 	) {
 		super(id)
 	}
@@ -60,6 +76,7 @@ export class Empreendimento extends AggregateRoot {
 			[...props.caracteristicas],
 			[...props.galeria],
 			false,
+			validarValor(props.valor ?? null),
 		)
 	}
 
@@ -79,6 +96,7 @@ export class Empreendimento extends AggregateRoot {
 			[...props.caracteristicas],
 			[...props.galeria],
 			props.publicado,
+			validarValor(props.valor ?? null),
 		)
 	}
 

@@ -425,4 +425,30 @@ describe('hub · A03 carteira de clientes', () => {
 			expect(erro).toBeInstanceOf(ZodError)
 		})
 	})
+
+	/** Task 93 (reunião de 08/10): sem unidade, o cliente continua na lista, com o empreendimento e a preferência. */
+	it('o cliente sem unidade aparece com o empreendimento e a preferência de andar', async () => {
+		const emp = await criarEmpreendimento({ nome: 'Reserva do Vale' })
+		const comInteresse = await criarCliente({ nome: 'Só interesse', corretorId: CORRETOR_ID })
+		await criarInteresse({
+			clienteId: comInteresse.id,
+			unidadeId: null,
+			empreendimentoId: emp.id,
+			preferenciaAndar: 'TERREO',
+			estado: 'RECEBIDO',
+		})
+		const negociando = await criarCliente({ nome: 'Negociando', corretorId: CORRETOR_ID })
+		await criarNegociacao({
+			clienteId: negociando.id,
+			unidadeId: null,
+			empreendimentoId: emp.id,
+			preferenciaAndar: 'INTERMEDIARIO',
+			corretorId: CORRETOR_ID,
+		})
+
+		const { clientes } = await ler()
+
+		expect(clientes.find(c => c.nome === 'Só interesse')?.unidade).toBe('Reserva do Vale · Térreo')
+		expect(clientes.find(c => c.nome === 'Negociando')?.unidade).toBe('Reserva do Vale · Andar intermediário')
+	})
 })

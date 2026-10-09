@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { index, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { cliente } from './cliente'
-import { unidade } from './estoque'
+import { empreendimento, preferenciaAndar, unidade } from './estoque'
 import { usuario } from './usuario'
 
 export const estadoInteresse = pgEnum('estado_interesse', [
@@ -34,9 +34,21 @@ export const interesse = pgTable(
 		clienteId: uuid('cliente_id')
 			.notNull()
 			.references(() => cliente.id),
-		unidadeId: uuid('unidade_id')
+		/**
+		 * O prédio (task 93). A unidade saiu do funil: o interesse novo tem só o empreendimento e a
+		 * preferência de andar; o de antes guarda a unidade, e o empreendimento veio dela na migration.
+		 */
+		empreendimentoId: uuid('empreendimento_id')
 			.notNull()
-			.references(() => unidade.id),
+			.references(() => empreendimento.id)
+			/**
+			 * Sem empreendimento na escrita, vai nulo e o gatilho `empreendimento_pela_unidade` (0064) o deriva da
+			 * unidade: é a escrita do que tem unidade (a API de antes, os testes que semeiam unidade). Sem os dois,
+			 * o NOT NULL recusa.
+			 */
+			.$defaultFn(() => null as unknown as string),
+		preferenciaAndar: preferenciaAndar('preferencia_andar'),
+		unidadeId: uuid('unidade_id').references(() => unidade.id),
 		corretorId: uuid('corretor_id').references(() => usuario.id),
 		estado: estadoInteresse('estado').notNull().default('RECEBIDO'),
 		observacao: text('observacao'),
@@ -48,7 +60,15 @@ export const interesse = pgTable(
 		uniqueIndex('interesse_cliente_unidade_ativo_unico')
 			.on(table.clienteId, table.unidadeId)
 			.where(sql`${table.estado} not in ('CONVERTIDO', 'NAO_SELECIONADO')`),
+		/**
+		 * O par do índice de cima para o interesse sem unidade (task 93). Só sobre eles: o de antes pode ter
+		 * dois interesses vivos em unidades do mesmo prédio, e o índice não pode recusá-los.
+		 */
+		uniqueIndex('interesse_cliente_empreendimento_ativo_unico')
+			.on(table.clienteId, table.empreendimentoId)
+			.where(sql`${table.unidadeId} is null and ${table.estado} not in ('CONVERTIDO', 'NAO_SELECIONADO')`),
 		index('interesse_unidade_idx').on(table.unidadeId),
+		index('interesse_empreendimento_idx').on(table.empreendimentoId),
 		index('interesse_corretor_idx').on(table.corretorId),
 	],
 ).enableRLS()

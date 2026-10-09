@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
+import { PreferenciaAndar } from '@estoque/enums'
 import { Interesse } from '@interesse/entities'
 import { INSTANCE_REGISTRY } from '@interesse/registry'
 import {
 	CLIENTE_ID,
 	CORRETOR_ID,
+	EMPREENDIMENTO_ID,
 	OUTRO_CORRETOR,
 	PAGINA_INTEIRA,
 	semearCliente,
@@ -50,7 +52,7 @@ describe('InteresseRepository', () => {
 		const interesse = novo()
 		await repository.save(interesse)
 
-		expect((await repository.findById(interesse.id.value))?.unidadeId.value).toBe(UNIDADE_A)
+		expect((await repository.findById(interesse.id.value))?.unidadeId?.value).toBe(UNIDADE_A)
 	})
 
 	it('regrava o mesmo interesse sem duplicar, preservando a etapa', async () => {
@@ -63,6 +65,25 @@ describe('InteresseRepository', () => {
 		expect(lido?.estado).toBe(interesse.estado)
 	})
 
+	/**
+	 * Review da #225 (P1 do Codex): o `AbrirNegociacaoDireta` troca a preferência do interesse vivo e o
+	 * `IniciarNegociacao` relê o interesse do banco. O update do `save` não levava a preferência, e a
+	 * negociação nascia com a de antes. O teste do usecase passava com o repositório falso.
+	 */
+	it('regrava a preferência de andar trocada no interesse sem unidade', async () => {
+		const interesse = Interesse.criar({
+			clienteId: CLIENTE_ID,
+			empreendimentoId: EMPREENDIMENTO_ID,
+			preferenciaAndar: PreferenciaAndar.TERREO,
+			corretorId: CORRETOR_ID,
+		})
+		await repository.save(interesse)
+		interesse.preferir(PreferenciaAndar.ULTIMO)
+		await repository.save(interesse)
+
+		expect((await repository.findById(interesse.id.value))?.preferenciaAndar).toBe(PreferenciaAndar.ULTIMO)
+	})
+
 	it('lista os vivos do cliente e ignora os encerrados', async () => {
 		const vivo = novo(UNIDADE_A)
 		const morto = novo(UNIDADE_B)
@@ -73,7 +94,7 @@ describe('InteresseRepository', () => {
 		const vivos = await repository.findVivosDoCliente(CLIENTE_ID)
 
 		expect(vivos).toHaveLength(1)
-		expect(vivos[0]?.unidadeId.value).toBe(UNIDADE_A)
+		expect(vivos[0]?.unidadeId?.value).toBe(UNIDADE_A)
 	})
 
 	it('lista os vivos da unidade, de clientes diferentes', async () => {

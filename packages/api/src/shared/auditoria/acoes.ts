@@ -11,6 +11,16 @@ import { z } from 'zod'
  * sensível**: nem senha, nem token, nem CPF — o cliente já está em `cliente_id`. Um teste
  * percorre este mapa e falha se aparecer campo com esses nomes.
  */
+/**
+ * Para onde o interesse, a negociação e a visita apontam (task 93): o empreendimento e a preferência de
+ * andar. A unidade só existe no que veio de antes; os eventos de antes guardam só ela.
+ */
+const ALVO = {
+	empreendimentoId: z.string().nullable(),
+	preferenciaAndar: z.string().nullable(),
+	unidadeId: z.string().nullable(),
+}
+
 export const DADOS_POR_ACAO = {
 	// cliente e jornada
 	/**
@@ -128,15 +138,15 @@ export const DADOS_POR_ACAO = {
 		aplicado: z.boolean(),
 		leadId: z.string().nullable(),
 	}),
-	// interesse
-	registrar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
-	registrar_interesse_do_corretor: z.object({ unidadeId: z.string(), estado: z.string() }),
-	abrir_negociacao_direta: z.object({ unidadeId: z.string(), estado: z.string() }),
-	avancar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
-	encerrar_interesse: z.object({ unidadeId: z.string(), estado: z.string() }),
+	// interesse — o alvo: o empreendimento e a preferência de andar (task 93); a unidade, só o de antes
+	registrar_interesse: z.object({ ...ALVO, estado: z.string() }),
+	registrar_interesse_do_corretor: z.object({ ...ALVO, estado: z.string() }),
+	abrir_negociacao_direta: z.object({ ...ALVO, estado: z.string() }),
+	avancar_interesse: z.object({ ...ALVO, estado: z.string() }),
+	encerrar_interesse: z.object({ ...ALVO, estado: z.string() }),
 	// negociação
 	/** Desde a fase 1D a negociação nasce sem correspondente; eventos antigos guardam o `correspondenteId`. */
-	iniciar_negociacao: z.object({ unidadeId: z.string() }),
+	iniciar_negociacao: z.object(ALVO),
 	/**
 	 * Na assinatura do contrato (task 70), a venda congelada: o VGV e a comissão, em texto decimal
 	 * (nulos sem percentual na G05). Valor do imóvel, não dado pessoal.
@@ -345,7 +355,7 @@ export const DADOS_POR_ACAO = {
 	bloquear_unidade: z.object({ de: z.string(), para: z.string(), motivo: z.string().nullable() }),
 	liberar_unidade: z.object({ de: z.string(), para: z.string() }),
 	// visita — datas em ISO; o histórico completo da remarcação fica em `visita_historico`
-	agendar_visita: z.object({ interesseId: z.string(), unidadeId: z.string(), inicioEm: z.string() }),
+	agendar_visita: z.object({ interesseId: z.string(), ...ALVO, inicioEm: z.string() }),
 	reagendar_visita: z.object({
 		inicioAnterior: z.string(),
 		inicioNovo: z.string(),

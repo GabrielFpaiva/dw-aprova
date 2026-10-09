@@ -14,9 +14,11 @@ export const InteressesDoClienteOutputSchema = z.object({
 		z.object({
 			id: z.string(),
 			unidade: z.string(),
-			unidadeId: z.string(),
-			metragem: z.string(),
-			valor: z.string(),
+			/** Task 93: sem unidade, a preferência de andar e o valor do empreendimento. */
+			unidadeId: z.string().nullable(),
+			preferenciaAndar: z.string().nullable(),
+			metragem: z.string().nullable(),
+			valor: z.string().nullable(),
 			estado: z.enum(ESTADOS_DO_INTERESSE),
 			desdeEm: z.date(),
 			atualizadoEm: z.date(),

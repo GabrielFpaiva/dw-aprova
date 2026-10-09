@@ -73,7 +73,7 @@ describe('NegociacaoRepository', () => {
 		const negociacao = await nova(UNIDADE_A)
 		await repository.save(negociacao)
 
-		expect((await repository.findById(negociacao.id.value))?.unidadeId.value).toBe(UNIDADE_A)
+		expect((await repository.findById(negociacao.id.value))?.unidadeId?.value).toBe(UNIDADE_A)
 	})
 
 	it('acha a ativa do cliente e da unidade', async () => {
@@ -197,7 +197,7 @@ describe('NegociacaoRepository', () => {
 		negociacao.trocarUnidade(UNIDADE_B)
 		await repository.save(negociacao)
 
-		expect((await repository.findById(negociacao.id.value))?.unidadeId.value).toBe(UNIDADE_B)
+		expect((await repository.findById(negociacao.id.value))?.unidadeId?.value).toBe(UNIDADE_B)
 	})
 
 	it('o corretor só enxerga as suas', async () => {

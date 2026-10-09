@@ -11,7 +11,7 @@ import {
 	uuid,
 } from 'drizzle-orm/pg-core'
 import { cliente } from './cliente'
-import { unidade } from './estoque'
+import { empreendimento, preferenciaAndar, unidade } from './estoque'
 import { interesse } from './interesse'
 import { usuario } from './usuario'
 
@@ -81,9 +81,21 @@ export const negociacao = pgTable(
 		clienteId: uuid('cliente_id')
 			.notNull()
 			.references(() => cliente.id),
-		unidadeId: uuid('unidade_id')
+		/**
+		 * Task 93: a negociação nova tem o prédio e a preferência de andar, sem unidade; a de antes guarda
+		 * a unidade (só leitura), e o empreendimento veio dela na migration. Sem unidade, nada sai do estoque.
+		 */
+		empreendimentoId: uuid('empreendimento_id')
 			.notNull()
-			.references(() => unidade.id),
+			.references(() => empreendimento.id)
+			/**
+			 * Sem empreendimento na escrita, vai nulo e o gatilho `empreendimento_pela_unidade` (0064) o deriva da
+			 * unidade: é a escrita do que tem unidade (a API de antes, os testes que semeiam unidade). Sem os dois,
+			 * o NOT NULL recusa.
+			 */
+			.$defaultFn(() => null as unknown as string),
+		preferenciaAndar: preferenciaAndar('preferencia_andar'),
+		unidadeId: uuid('unidade_id').references(() => unidade.id),
 		corretorId: uuid('corretor_id')
 			.notNull()
 			.references(() => usuario.id),
@@ -113,6 +125,7 @@ export const negociacao = pgTable(
 		/** A carga do correspondente é `count(*)` por este id, e é lida a cada distribuição. */
 		index('negociacao_correspondente_idx').on(table.correspondenteId),
 		index('negociacao_corretor_idx').on(table.corretorId),
+		index('negociacao_empreendimento_idx').on(table.empreendimentoId),
 		check(
 			'negociacao_acesso_do_corretor_no_encerramento',
 			sql`(${table.encerradaEm} is null) = (${table.acessoCorretorAte} is null)`,
