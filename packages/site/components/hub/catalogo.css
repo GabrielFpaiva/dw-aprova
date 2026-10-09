@@ -77,7 +77,8 @@
 .dwhub-navbar-notch {
 	position: absolute;
 	top: -20px;
-	left: var(--espaco-9);
+	left: 50%;
+	transform: translateX(-50%);
 	display: flex;
 	align-items: center;
 	height: 20px;
