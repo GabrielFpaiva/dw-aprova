@@ -74,11 +74,7 @@ export function ImoveisDoCorretor(props: ImoveisDoCorretorProps) {
 				{props.empreendimentos.map(e => (
 					<article key={e.id} className="dwhub-cartao-unidade" aria-label={e.nome}>
 						<div className="dwhub-cartao-planta">
-							{e.capa ? (
-								<img className="dwhub-capa-faixa" src={e.capa} alt="" decoding="async" />
-							) : (
-								<Building2 size={34} />
-							)}
+							{e.capa ? <img src={e.capa} alt="" decoding="async" /> : <Building2 size={34} />}
 						</div>
 						<div className="dwhub-cartao-conteudo">
 							<div className="dwhub-cartao-topo">
