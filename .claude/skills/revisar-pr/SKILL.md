@@ -606,7 +606,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 ### 6. Acessibilidade
 
 - **Modal sem foco.** `aria-modal` promete: foco vai para dentro ao abrir, Tab/Shift+Tab ficam
-  dentro, e ao fechar o foco volta para quem abriu. *#107, `Visualizador`.*
+  dentro, e ao fechar o foco volta para quem abriu. *#107, `Visualizador`.* Vale também para o diálogo
+  feito à mão (com `FundoDoDialogo` + `CartaoDoDialogo`, sem o `Dialogo`): ele usa o `useFocoDoDialogo`
+  (Esc = o secundário, `bloqueado` com a ação em andamento) e o `useIdsDoDialogo`, nunca um id fixo no
+  título. *Task 46: seis diálogos estavam sem nada disso.*
 - **Linha clicável.** Não duplique alvo de foco: o `<a>` do nome já dá Tab, Enter e "abrir em nova
   aba". Clique num `<a>`/`<button>` dentro da linha não pode navegar pela linha. *#106.*
 
