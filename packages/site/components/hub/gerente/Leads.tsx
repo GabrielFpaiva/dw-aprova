@@ -364,14 +364,14 @@ export function LeadsParaRecuperar(props: LeadsParaRecuperarProps) {
 					respiro={10}
 					vazio={props.vazio}
 					colunas={[
-						...(comCaixa ? [{ rotulo: '', largura: 40 }] : []),
+						...(comCaixa ? [{ rotulo: '', largura: 40, selecao: true }] : []),
 						// o nome com largura fixa e a triagem com a sobra: a triagem fica junto do nome (task 79)
 						{ rotulo: 'LEAD', destaque: true, largura: 320 },
 						{ rotulo: 'TRIAGEM' },
 						{ rotulo: 'CORRETOR', largura: 190 },
 						{ rotulo: 'ESPERA', largura: 90, alinhar: 'right' },
 						{ rotulo: 'STATUS', largura: 170 },
-						...(comAcoes ? [{ rotulo: 'AÇÕES', largura: 180 }] : []),
+						...(comAcoes ? [{ rotulo: 'AÇÕES', largura: 180, acoes: true }] : []),
 					]}
 					linhas={props.leads.map(lead => ({
 						id: lead.id,

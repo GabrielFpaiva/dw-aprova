@@ -9,6 +9,10 @@ export interface Coluna {
 	alinhar?: 'right'
 	/** A coluna do nome: texto primário em negrito. */
 	destaque?: boolean
+	/** A coluna dos botões da linha: no celular ela fecha o cartão, sem rótulo (task 91). */
+	acoes?: boolean
+	/** A coluna da caixa de seleção em lote (A02): no celular ela vai para o canto do cartão. */
+	selecao?: boolean
 }
 
 export interface LinhaDaTabela {
@@ -78,9 +82,6 @@ function aoClicarNaLinha(href: string) {
 	}
 }
 
-/** A coluna das ações: fecha o cartão no celular, sem rótulo. É o nome que as listas do Hub usam. */
-const ROTULO_DAS_ACOES = 'AÇÕES'
-
 /**
  * A largura do pen vai numa variável (`--coluna-largura`), e não num `width` no `style`: abaixo de
  * 900 px a linha vira cartão (task 91) e a célula ocupa a largura dele, coisa que um estilo fixo na
@@ -99,11 +100,12 @@ function atributosDaColuna(coluna: Coluna) {
 
 /**
  * O título do cartão no celular: a coluna em destaque (o nome) ou, sem ela, a primeira coluna com
- * rótulo — a da caixa de seleção da A02 não tem rótulo e não serve de título.
+ * rótulo que não é a caixa de seleção nem a das ações.
  */
 function indiceDoTitulo(colunas: Coluna[]): number {
 	const destaque = colunas.findIndex(coluna => coluna.destaque)
-	return destaque === -1 ? colunas.findIndex(coluna => coluna.rotulo !== '') : destaque
+	if (destaque !== -1) return destaque
+	return colunas.findIndex(coluna => coluna.rotulo !== '' && !coluna.selecao && !coluna.acoes)
 }
 
 /**
@@ -150,8 +152,8 @@ export function Tabela({ colunas, linhas, respiro = 13, vazio }: TabelaProps) {
 									data-destaque={coluna.destaque || undefined}
 									data-rotulo={coluna.rotulo || undefined}
 									data-titulo={i === titulo || undefined}
-									data-acoes={coluna.rotulo === ROTULO_DAS_ACOES || undefined}
-									data-marcador={coluna.rotulo === '' || undefined}
+									data-acoes={coluna.acoes || undefined}
+									data-marcador={coluna.selecao || undefined}
 								>
 									{celula}
 								</td>

@@ -152,7 +152,7 @@ export function Unidades(props: UnidadesProps) {
 						{ rotulo: 'METRAGEM', largura: 100, alinhar: 'right' },
 						{ rotulo: 'VALOR', largura: 120, alinhar: 'right' },
 						{ rotulo: 'SITUAÇÃO', largura: 170 },
-						{ rotulo: 'AÇÕES', largura: 170 },
+						{ rotulo: 'AÇÕES', largura: 170, acoes: true },
 					]}
 					linhas={props.unidades.map(u => ({
 						id: u.id,

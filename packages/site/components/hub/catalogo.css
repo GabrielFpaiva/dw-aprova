@@ -4429,6 +4429,8 @@ html:has(.dwhub-fundo-escurecido) {
 
 	.dwhub-tabela-linha > td[data-rotulo]:not([data-titulo], [data-acoes])::before {
 		content: attr(data-rotulo);
+		/* biome-ignore lint/suspicious/noDuplicateProperties: o leitor de tela ja le o cabecalho da coluna, e o texto alternativo vazio impede o rotulo desenhado de ser lido de novo; a declaracao de cima fica para o navegador que nao entende a barra */
+		content: attr(data-rotulo) / "";
 		display: block;
 		margin-bottom: var(--espaco-1);
 		color: var(--text-muted);

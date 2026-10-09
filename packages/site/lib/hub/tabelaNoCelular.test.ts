@@ -34,6 +34,15 @@ describe('hub · tabela no celular', () => {
 		expect(celular).toMatch(/content:\s*attr\(data-rotulo\)/)
 	})
 
+	/**
+	 * Revisão da #224: o leitor de tela já anuncia o cabeçalho da coluna (o `thead` só sai da vista). O
+	 * rótulo desenhado pelo `::before` leva texto alternativo vazio, para não ser lido duas vezes; a
+	 * declaração sem ele fica antes, para o navegador que não entende a barra.
+	 */
+	it('o rótulo desenhado não é lido de novo pelo leitor de tela', () => {
+		expect(celular).toMatch(/content:\s*attr\(data-rotulo\);[^}]*content:\s*attr\(data-rotulo\)\s*\/\s*""/)
+	})
+
 	it('a tabela não rola mais de lado', () => {
 		expect(celular).not.toMatch(/\.dwhub-tabela\s*\{[^}]*overflow-x:\s*auto/)
 	})

@@ -168,7 +168,7 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 							{ rotulo: 'LEAD', destaque: true },
 							{ rotulo: 'ENVIADO POR', largura: 220 },
 							{ rotulo: 'PRAZO', largura: 150 },
-							{ rotulo: 'AÇÕES', largura: 190 },
+							{ rotulo: 'AÇÕES', largura: 190, acoes: true },
 						]}
 						linhas={props.enviados.map(enviado => ({
 							id: enviado.id,
@@ -225,7 +225,7 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 						{ rotulo: 'MOTIVO DO BLOQUEIO', largura: 220 },
 						{ rotulo: 'ESPERA', largura: 90, alinhar: 'right' },
 						{ rotulo: 'STATUS', largura: 170 },
-						{ rotulo: 'AÇÕES', largura: 190 },
+						{ rotulo: 'AÇÕES', largura: 190, acoes: true },
 					]}
 					linhas={props.leads.map(lead => {
 						const titulo = lead.href ? (

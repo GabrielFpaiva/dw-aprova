@@ -88,7 +88,7 @@ export function FollowUps(props: FollowUpsProps) {
 						...(props.doGerente ? [{ rotulo: 'CORRETOR', largura: 150 }] : []),
 						{ rotulo: 'PRÓXIMO CONTATO', largura: 190 },
 						{ rotulo: 'CONTATOS', largura: 90, alinhar: 'right' as const },
-						{ rotulo: '', largura: 150, alinhar: 'right' as const },
+						{ rotulo: '', largura: 150, alinhar: 'right' as const, acoes: true },
 					]}
 					linhas={props.followUps.map(f => ({
 						id: f.id,
