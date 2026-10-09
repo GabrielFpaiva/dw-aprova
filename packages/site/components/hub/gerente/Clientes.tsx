@@ -11,7 +11,7 @@ import { Abas } from '../Abas'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
-import { ETAPA_CLIENTE, type EtapaCliente } from '../etapas'
+import { type EtapaCliente, etapaDoCliente } from '../etapas'
 import type { NavbarProps } from '../Navbar'
 import { Painel } from '../Painel'
 import { Seletor } from '../Seletor'
@@ -217,6 +217,6 @@ function SeletorDeCorretor(props: ClientesProps) {
 
 /** O selo da etapa, ou o do crédito (task 72) quando a linha tem um. */
 function SeloDaEtapa({ cliente }: { cliente: ClienteNaCarteira }) {
-	const selo = seloNaCarteira(ETAPA_CLIENTE[cliente.etapa], cliente.credito)
+	const selo = seloNaCarteira(etapaDoCliente(cliente.etapa), cliente.credito)
 	return <Selo tom={selo.tom}>{selo.rotulo}</Selo>
 }

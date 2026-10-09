@@ -32,7 +32,7 @@ import { DocumentosConectada } from '../../corretor/conectadas/DocumentosConecta
 import { NegociacaoDoCorretorConectada } from '../../corretor/conectadas/NegociacaoConectada'
 import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
 import { EstadoDaTela } from '../../EstadoDaTela'
-import { ETAPA_CLIENTE, type EtapaCliente, rotuloNoCabecalho } from '../../etapas'
+import { type EtapaCliente, etapaDoCliente, rotuloNoCabecalho } from '../../etapas'
 import { AvisoEmConstrucao } from '../../perfil/EmConstrucao'
 import { type AbaCliente, Cliente, type ClienteProps } from '../Cliente'
 import { NAVBAR_DO_GERENTE } from '../navbar'
@@ -405,7 +405,7 @@ export function ClienteConectada({
 				nome: cliente.nome,
 				iniciais: iniciaisDe(cliente.nome),
 				dados,
-				etapa: rotuloNoCabecalho(cliente.etapa, ETAPA_CLIENTE[cliente.etapa]),
+				etapa: rotuloNoCabecalho(cliente.etapa, etapaDoCliente(cliente.etapa)),
 			}}
 			contagem={{
 				INTERESSES: contagem.interesses,

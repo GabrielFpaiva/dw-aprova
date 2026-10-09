@@ -125,6 +125,30 @@ describe('hub · A03 carteira de clientes', () => {
 		})
 	})
 
+	/**
+	 * Task 41: o entregue saía "Contrato assinado", e a B16 dizia "Imóvel entregue" no card e "Contrato
+	 * assinado" no selo do cabeçalho. A aba continua a de contrato: todo entregue assinou.
+	 */
+	it('o imóvel entregue tem etapa própria, na aba de contrato assinado', async () => {
+		await semearCaminho()
+		const emp = await criarEmpreendimento({ nome: 'Parque das Flores' })
+		const entregue = await criarCliente({ nome: 'Entregue', corretorId: CORRETOR_ID })
+		await criarNegociacao({
+			clienteId: entregue.id,
+			unidadeId: (await criarUnidade(emp.id, { bloco: 'A', numero: '1' })).id,
+			corretorId: CORRETOR_ID,
+			etapa: 'IMOVEL_ENTREGUE',
+		})
+
+		const tela = await ler({ aba: 'CONTRATO_ASSINADO' })
+
+		expect(tela.contagem.CONTRATO_ASSINADO).toBe(2)
+		expect(Object.fromEntries(tela.clientes.map(c => [c.nome, c.etapa]))).toEqual({
+			Contrato: 'CONTRATO_ASSINADO',
+			Entregue: 'IMOVEL_ENTREGUE',
+		})
+	})
+
 	it('as abas repartem a carteira sem sobra nem duplicata, e filtram a lista', async () => {
 		await semearCaminho()
 

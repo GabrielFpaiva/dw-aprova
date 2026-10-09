@@ -609,7 +609,8 @@ const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
 			neg.credito_do_processo,
 			greatest(c.updated_at, neg.updated_at, int.updated_at) as atualizado_em,
 			case
-				when neg.etapa in ('CONTRATO_ASSINADO', 'IMOVEL_ENTREGUE') then 'CONTRATO_ASSINADO'
+				when neg.etapa = 'IMOVEL_ENTREGUE' then 'IMOVEL_ENTREGUE'
+				when neg.etapa = 'CONTRATO_ASSINADO' then 'CONTRATO_ASSINADO'
 				when neg.troca_pendente then 'TROCA_SOLICITADA'
 				when neg.processo_etapa = 'INCONFORME' then 'INCONFORME'
 				when neg.processo_etapa = 'CONFORME' then 'CONFORME'
