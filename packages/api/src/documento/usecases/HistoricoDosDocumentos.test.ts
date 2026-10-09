@@ -6,6 +6,7 @@ import { EventoDoHistorico, FinalidadeDownload, TipoDocumento } from '@documento
 import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
 import {
 	AcessoDocumentoRepository,
+	DocumentoPersonalizadoRepository,
 	DocumentoRepository,
 	EventoDocumentoRepository,
 	TrilhaDosDocumentos,
@@ -43,6 +44,7 @@ import { ConfirmarAnexo } from './ConfirmarAnexo'
 import { DevolverDocumento } from './DevolverDocumento'
 import { HistoricoDosDocumentos } from './HistoricoDosDocumentos'
 import { IniciarAnexo } from './IniciarAnexo'
+import { IniciarAnexoPersonalizado } from './IniciarAnexoPersonalizado'
 
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
@@ -464,6 +466,67 @@ describe('HistoricoDosDocumentos — a linha do tempo da B09', () => {
 			[paralelo.id, EventoDoHistorico.ANEXADO, paralelo.id],
 			[preso.id, EventoDoHistorico.ABANDONADO, preso.id],
 		])
+	})
+
+	/** Task 89 (Codex na #222): o documento personalizado, uma vaga por pedido e não uma por tipo. */
+	describe('documento personalizado', () => {
+		const iniciarPersonalizado = async (
+			vaga: { personalizadoId: string } | { nome: string; descricao: string },
+			nomeArquivo = 'declaracao.pdf',
+		) => {
+			const r = repos()
+			return new IniciarAnexoPersonalizado(
+				r.documentos,
+				bed.resolve<DocumentoPersonalizadoRepository>(DocumentoPersonalizadoRepository),
+				r.negociacoes,
+				r.clientes,
+				storage,
+			).execute(
+				{ negociacaoId, ...vaga, nomeArquivo, contentType: 'application/pdf', tamanhoBytes: 1_000 },
+				corretor,
+			)
+		}
+		const confirmarPersonalizado = async (documentoId: string) => {
+			const r = repos()
+			storage.enviados.set(`documento/${documentoId}`, {
+				bytes: new Uint8Array(1_000),
+				contentType: 'application/pdf',
+			})
+			await new ConfirmarAnexo(r.documentos, r.negociacoes, r.clientes, storage, r.acessos).execute(
+				{ id: documentoId },
+				corretor,
+			)
+		}
+
+		it('dois pedidos devolvidos: o reenvio do mais novo segue na vaga dele, e não na do mais antigo', async () => {
+			const antigo = await iniciarPersonalizado({ nome: 'Declaração do empregador', descricao: 'assinada' })
+			await confirmarPersonalizado(antigo.documentoId)
+			const novo = await iniciarPersonalizado({ nome: 'Extrato do aluguel', descricao: 'de setembro' })
+			await confirmarPersonalizado(novo.documentoId)
+			await devolver(antigo.documentoId, 'Sem a assinatura')
+			await devolver(novo.documentoId, 'Ilegível')
+
+			const reenvio = await iniciarPersonalizado({ personalizadoId: novo.personalizadoId }, 'extrato.pdf')
+			await confirmarPersonalizado(reenvio.documentoId)
+
+			const { eventos } = await historico()
+			const doReenvio = eventos.find(e => e.documentoId === reenvio.documentoId)
+			expect(doReenvio?.vaga).toBe(novo.documentoId)
+		})
+
+		it('o arquivo novo que toma a vaga de um envio preso deixa o abandono na linha do tempo', async () => {
+			const preso = await iniciarPersonalizado({ nome: 'Declaração do empregador', descricao: 'assinada' })
+			const novo = await iniciarPersonalizado({ personalizadoId: preso.personalizadoId }, 'outra.pdf')
+			await confirmarPersonalizado(novo.documentoId)
+
+			const { eventos } = await historico()
+			expect(eventos.map(e => [e.documentoId, e.evento])).toEqual(
+				expect.arrayContaining([
+					[preso.documentoId, EventoDoHistorico.ABANDONADO],
+					[novo.documentoId, EventoDoHistorico.ANEXADO],
+				]),
+			)
+		})
 	})
 
 	describe('com o relógio da aplicação atrás do banco', () => {

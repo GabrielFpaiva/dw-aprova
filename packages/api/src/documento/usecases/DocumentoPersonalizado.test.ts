@@ -243,6 +243,23 @@ describe('documento personalizado', () => {
 		expect((error as BaseError).code).toBe('DOCUMENTO_NAO_ENCONTRADO')
 	})
 
+	/**
+	 * Codex na #222: o personalizado só se anexa na negociação viva, e a confirmação tem de conferir isso de
+	 * novo. Sem isso, o envio aberto antes do encerramento entrava para revisão depois dele (o correspondente
+	 * alcança o documento para sempre, e o corretor durante o prazo de acesso).
+	 */
+	it('a confirmação depois do encerramento recusa, mesmo com o envio aberto antes', async () => {
+		const { documentoId } = await anexar(correspondente, PEDIDO)
+		negociacao.cancelar('cliente desistiu', 30)
+		await negociacoes.save(negociacao)
+
+		for (const ctx of [correspondente, corretor]) {
+			const { error } = await tryCatchAsync(() => confirmar(documentoId, ctx))
+			expect((error as BaseError).code).toBe('DOCUMENTO_NAO_ENCONTRADO')
+		}
+		expect((await documentos.findById(documentoId))?.situacao).toBe(SituacaoDocumento.ENVIANDO)
+	})
+
 	describe('nas leituras', () => {
 		const listar = (ctx: ReturnType<typeof como> = corretor) =>
 			new ListarDocumentosDoCliente(

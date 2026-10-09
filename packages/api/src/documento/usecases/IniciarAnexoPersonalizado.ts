@@ -128,6 +128,13 @@ export class IniciarAnexoPersonalizado extends Handler<
 				// o envio preso de outro arquivo não prende a vaga, como no anexo comum (review do Codex na #103)
 				existente.abandonar()
 				await this.documentos.save(existente, transaction)
+				// e deixa o abandono na trilha, como o `IniciarAnexo`: a B09 conta o "Envio não concluído" dele
+				await this.auditar(transaction, ctx, {
+					entidade: 'documento',
+					entidadeId: existente.id.value,
+					clienteId: existente.clienteId.value,
+					dados: { situacao: existente.situacao, retomada: false, vagaNova },
+				})
 			} else if (existente) {
 				throw new BaseError<ApplicationErrors>('DOCUMENTO_JA_ANEXADO', {
 					tipo: TipoDocumento.PERSONALIZADO,

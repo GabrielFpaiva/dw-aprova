@@ -91,6 +91,14 @@ export class ConfirmarAnexo extends Handler<
 			)
 			if (!alcancaParaAnexar(usuario, contextoAtual))
 				throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENCONTRADO', { id: input.id })
+			/**
+			 * O personalizado só se anexa na negociação viva (`negociacaoParaVaga`), e a confirmação confere de
+			 * novo, com a linha travada (Codex na #222): o correspondente alcança o documento para sempre, e o
+			 * corretor durante o prazo de acesso, então só o `alcancaParaAnexar` deixava entrar para revisão o
+			 * envio aberto antes do encerramento.
+			 */
+			if (atual.tipo === TipoDocumento.PERSONALIZADO && contextoAtual.acessoDoCorretorAte !== null)
+				throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENCONTRADO', { id: input.id })
 
 			atual.confirmarEnvio()
 			await this.documentos.save(atual, transaction)
