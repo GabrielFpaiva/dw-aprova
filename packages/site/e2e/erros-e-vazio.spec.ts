@@ -114,7 +114,13 @@ test('a sessão que cai no meio do uso, ao trocar de tela, leva ao login', async
 	await page.getByRole('navigation').getByRole('link', { name: 'Clientes' }).click()
 
 	await expect.poll(() => logout.total).toBe(1)
-	await expect(page).toHaveURL(/\/dwhub\/login\?sessao=encerrada$/)
+	// task 43: o login leva a tela em que a pessoa estava, e entrar de novo volta a ela
+	await expect(page).toHaveURL(/\/dwhub\/login\?sessao=encerrada&destino=%2Fdwhub%2Fclientes$/)
+	sessaoValendo = true
+	await page.getByLabel('E-mail').fill('ana.lima@dwaprova.com.br')
+	await page.getByLabel('Senha').fill('senha-correta-123')
+	await page.getByRole('button', { name: /^Entrar$/ }).click()
+	await expect(page).toHaveURL(/\/dwhub\/clientes$/)
 })
 
 test('403 numa leitura diz que falta permissão, sem "Tentar de novo"', async ({ page }) => {

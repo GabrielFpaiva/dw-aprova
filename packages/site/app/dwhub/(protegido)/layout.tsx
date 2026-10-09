@@ -9,6 +9,7 @@ import { QuadroDoHub } from '@/components/hub/TelaHub'
 import { useNavegacaoDoHub } from '@/lib/hub/navegacao'
 import { esperaDaNovaTentativa, PerfilDoHubContext, useLeituraDoPerfil } from '@/lib/hub/perfil'
 import { EXIGIR_2FA, obterClienteAuth } from '../../../lib/auth'
+import { comDestino } from '../../../lib/auth/destino'
 import '@/components/hub/catalogo.css'
 
 /**
@@ -127,9 +128,12 @@ export default function DwHubProtegidoLayout({ children }: { children: React.Rea
 		async function verificar() {
 			const supabase = obterClienteAuth()
 			const { data: sessaoData } = await supabase.auth.getSession()
+			// a tela que a pessoa tentou abrir (o link do e-mail), para o login devolvê-la a ela (task 43)
+			const aqui = `${window.location.pathname}${window.location.search}`
+			const paraOLogin = comDestino('/dwhub/login', aqui)
 
 			if (!sessaoData.session) {
-				if (!cancelado) router.replace('/dwhub/login')
+				if (!cancelado) router.replace(paraOLogin)
 				return
 			}
 
@@ -140,19 +144,19 @@ export default function DwHubProtegidoLayout({ children }: { children: React.Rea
 
 			const { data: aalData, error: erroAal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
 			if (erroAal || !aalData) {
-				if (!cancelado) router.replace('/dwhub/login')
+				if (!cancelado) router.replace(paraOLogin)
 				return
 			}
 
 			if (aalData.nextLevel !== 'aal2') {
 				await supabase.auth.signOut()
-				if (!cancelado) router.replace('/dwhub/login')
+				if (!cancelado) router.replace(paraOLogin)
 				return
 			}
 
 			const mfaPendente = aalData.currentLevel === 'aal1'
 			if (mfaPendente) {
-				if (!cancelado) router.replace('/dwhub/duas-etapas')
+				if (!cancelado) router.replace(comDestino('/dwhub/duas-etapas', aqui))
 				return
 			}
 

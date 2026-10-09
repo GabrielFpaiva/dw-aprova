@@ -5,6 +5,7 @@ import { AlertCircle, Lock, LogIn, Mail } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useEffect, useState } from 'react'
 import { type AuthErrors, entrar } from '@/lib/auth'
+import { comDestino, destinoDaBusca } from '@/lib/auth/destino'
 import { avisoDoLogin } from '@/lib/auth/sair'
 import { AuthLayout } from '../components/AuthLayout'
 import './login.css'
@@ -16,7 +17,8 @@ import './login.css'
  *
  * Auth 100% client-side contra o Supabase via `entrar()` — ver packages/site/lib/auth.
  * O contrato de navegacao pos-login (precisaMfa -> /dwhub/duas-etapas, senao -> /dwhub) e
- * responsabilidade desta tela mesmo que as rotas de destino ainda nao existam.
+ * responsabilidade desta tela mesmo que as rotas de destino ainda nao existam. Com `?destino=` (o
+ * layout protegido manda quem chegou sem sessao), vai a ele, e o 2FA o leva adiante (task 43).
  */
 
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -44,9 +46,13 @@ export default function LoginPage() {
 
 	// Chegou aqui porque a API encerrou a sessão (401 no Hub): diz por quê. Lido depois da montagem
 	// para o HTML do servidor, que não tem a query, bater com o primeiro render.
+	// A tela de onde a pessoa veio (o link do e-mail, a sessão que caiu), lida também depois da montagem
+	// e validada: só volta a uma tela do Hub (task 43).
+	const [destino, setDestino] = useState('/dwhub')
 	useEffect(() => {
 		const aviso = avisoDoLogin(window.location.search)
 		if (aviso) setErro(aviso)
+		setDestino(destinoDaBusca(window.location.search))
 	}, [])
 
 	async function aoSubmeter(evento: FormEvent<HTMLFormElement>) {
@@ -69,7 +75,7 @@ export default function LoginPage() {
 			return
 		}
 
-		router.push(resultado.precisaMfa ? '/dwhub/duas-etapas' : '/dwhub')
+		router.push(resultado.precisaMfa ? comDestino('/dwhub/duas-etapas', destino) : destino)
 	}
 
 	return (

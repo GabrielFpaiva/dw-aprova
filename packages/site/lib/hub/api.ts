@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import useSWR, { mutate } from 'swr'
 import { obterClienteAuth } from '../auth'
-import { LOGIN_COM_SESSAO_ENCERRADA, sair } from '../auth/sair'
+import { loginComSessaoEncerrada, sair } from '../auth/sair'
 import { comecarAtividade } from './atividade'
 import { acompanharReleituraDaEscrita, relerSemRepetir } from './releituraDaEscrita'
 
@@ -94,7 +94,7 @@ let saindoPorSessaoPerdida = false
 function sairPorSessaoPerdida(): void {
 	if (saindoPorSessaoPerdida) return
 	saindoPorSessaoPerdida = true
-	void sair(LOGIN_COM_SESSAO_ENCERRADA)
+	void sair(loginComSessaoEncerrada(`${window.location.pathname}${window.location.search}`))
 }
 
 async function tokenDaSessao(): Promise<string> {
