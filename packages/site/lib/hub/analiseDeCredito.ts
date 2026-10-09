@@ -1,5 +1,5 @@
 import type { TomSelo } from '@/components/hub/Selo'
-import { ErroDaApi } from './api'
+import { baixarArquivo, chamarApi, ErroDaApi } from './api'
 import { mensagemDaAcao } from './falhas'
 import { diaMes } from './formatar'
 
@@ -13,6 +13,16 @@ import { diaMes } from './formatar'
  */
 export const CONDICAO_DO_CREDITO = { minimo: 2, maximo: 500 } as const
 
+/**
+ * O que o correspondente anexa à análise (task 96, reunião de 08/10), em qualquer resultado e opcional:
+ * a descrição, até este tamanho, e o print, num destes tipos. Os dois são os da entidade
+ * `ProcessoCaixa` da API (`DESCRICAO_DA_ANALISE` e `TIPOS_DO_PRINT`), e um teste lê o arquivo dela.
+ */
+export const DESCRICAO_DA_ANALISE = { maximo: 1000 } as const
+export const TIPOS_DO_PRINT = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'] as const
+
+const BYTES_POR_MB = 1024 * 1024
+
 /** O `ResultadoAnaliseCredito` da API. `APROVADO_30`/`_25`: o percentual do imóvel que o banco financia. */
 export type ResultadoDoCredito = 'APROVADO_30' | 'APROVADO_25' | 'RECUSADO' | 'CONDICIONADO'
 
@@ -23,6 +33,10 @@ export interface CreditoLido {
 	em: Date
 	/** O nome de quem registrou. */
 	por: string
+	/** A descrição do correspondente (task 96). Ausente com a API de antes da task. */
+	descricao?: string | null
+	/** A análise tem print para baixar (task 96). Ausente com a API de antes da task. */
+	temPrint?: boolean
 }
 
 export const RESULTADO_DO_CREDITO: Record<ResultadoDoCredito, { rotulo: string; tom: TomSelo }> = {
@@ -46,19 +60,109 @@ export const caracteresDaCondicao = (texto: string): number => [...texto.trim()]
 
 /**
  * Confere antes de chamar a API. A condição só existe no condicionado, aparada; nos outros resultados
- * ela não vai, nem se o campo tiver sobrado preenchido de uma escolha anterior.
+ * ela não vai, nem se o campo tiver sobrado preenchido de uma escolha anterior. A descrição (task 96)
+ * vai em qualquer resultado, aparada; só de espaços, não vai.
  */
 export function conferirAnaliseDeCredito(
 	resultado: ResultadoDoCredito | '',
 	condicao: string,
-): { corpo: { resultado: ResultadoDoCredito; condicao?: string } } | { erro: string } {
+	descricao = '',
+): { corpo: { resultado: ResultadoDoCredito; condicao?: string; descricao?: string } } | { erro: string } {
 	if (!resultado) return { erro: 'Escolha o resultado da análise.' }
-	if (resultado !== 'CONDICIONADO') return { corpo: { resultado } }
+	const tamanhoDaDescricao = caracteresDaCondicao(descricao)
+	if (tamanhoDaDescricao > DESCRICAO_DA_ANALISE.maximo)
+		return {
+			erro: `Use até ${DESCRICAO_DA_ANALISE.maximo} caracteres na descrição (tem ${tamanhoDaDescricao}).`,
+		}
+	const comDescricao = tamanhoDaDescricao > 0 ? { descricao: descricao.trim() } : {}
+	if (resultado !== 'CONDICIONADO') return { corpo: { resultado, ...comDescricao } }
 	const tamanho = caracteresDaCondicao(condicao)
 	if (tamanho < CONDICAO_DO_CREDITO.minimo) return { erro: 'Escreva a condição do crédito.' }
 	if (tamanho > CONDICAO_DO_CREDITO.maximo)
 		return { erro: `Use até ${CONDICAO_DO_CREDITO.maximo} caracteres (tem ${tamanho}).` }
-	return { corpo: { resultado, condicao: condicao.trim() } }
+	return { corpo: { resultado, condicao: condicao.trim(), ...comDescricao } }
+}
+
+/**
+ * O que o print escolhido tem de errado antes de subir, com o código que a API daria: não é imagem nem
+ * PDF, ou passa do limite da G05. O texto vem do mesmo mapa dos erros da API.
+ */
+export function problemaDoPrint(
+	arquivo: File,
+	limiteMb: number,
+): 'PRINT_INVALIDO' | 'ARQUIVO_ACIMA_DO_LIMITE' | null {
+	if (!(TIPOS_DO_PRINT as readonly string[]).includes(arquivo.type)) return 'PRINT_INVALIDO'
+	if (arquivo.size > limiteMb * BYTES_POR_MB) return 'ARQUIVO_ACIMA_DO_LIMITE'
+	return null
+}
+
+/** As duas saídas de rede do envio, trocáveis no teste. */
+interface SaidasDoEnvio {
+	chamarApi: <T>(caminho: string, init?: { metodo?: 'POST'; corpo?: unknown }) => Promise<T>
+	subir: (
+		url: string,
+		init: { method: 'PUT'; headers: Record<string, string>; body: File },
+	) => Promise<Response>
+}
+
+/**
+ * Registra a análise (task 65) e, com print (task 96), sobe ele antes, em dois passos como o formulário
+ * da task 03: a URL assinada, o navegador manda o arquivo direto ao storage, e o registro leva a chave.
+ * A API confere que o arquivo chegou (`PRINT_NAO_ENVIADO`). Sem print, é a chamada de sempre.
+ */
+export async function enviarAnaliseDeCredito(
+	processoId: string,
+	corpo: { resultado: ResultadoDoCredito; condicao?: string; descricao?: string },
+	print: File | null,
+	saidas: SaidasDoEnvio = { chamarApi, subir: (url, init) => fetch(url, init) },
+): Promise<void> {
+	let chave: string | undefined
+	if (print) {
+		const envio = await saidas.chamarApi<{ chave: string; url: string }>(
+			`/processos-caixa/${processoId}/analise-de-credito/print/envio`,
+			{ metodo: 'POST', corpo: { contentType: print.type, tamanhoBytes: print.size } },
+		)
+		const subida = await saidas.subir(envio.url, {
+			method: 'PUT',
+			headers: { 'Content-Type': print.type },
+			body: print,
+		})
+		if (!subida.ok) throw new ErroDaApi(subida.status, 'PRINT_NAO_ENVIADO')
+		chave = envio.chave
+	}
+	await saidas.chamarApi(`/processos-caixa/${processoId}/analise-de-credito`, {
+		metodo: 'POST',
+		corpo: chave ? { ...corpo, print: { chave } } : corpo,
+	})
+}
+
+/** O caminho do download do print (POST, como o formulário: deixa evento). */
+export const caminhoDoPrintDaAnalise = (processoId: string) =>
+	`/processos-caixa/${processoId}/analise-de-credito/print`
+
+const EXTENSAO_DO_PRINT: Record<string, string> = {
+	'image/png': 'png',
+	'image/jpeg': 'jpg',
+	'image/webp': 'webp',
+	'application/pdf': 'pdf',
+}
+
+/** O nome do arquivo baixado, pela extensão do tipo que o storage devolveu. */
+export const nomeDoPrint = (contentType: string) =>
+	`print-da-analise.${EXTENSAO_DO_PRINT[contentType] ?? 'bin'}`
+
+/**
+ * Baixa o print da análise (task 96): `POST …/analise-de-credito/print`, como o formulário da task 03 —
+ * sem finalidade nem carimbo, e auditado. Baixa direto, com o nome pelo tipo do arquivo.
+ */
+export async function baixarPrintDaAnalise(processoId: string): Promise<void> {
+	const arquivo = await baixarArquivo(caminhoDoPrintDaAnalise(processoId), {})
+	const url = URL.createObjectURL(arquivo)
+	const link = document.createElement('a')
+	link.href = url
+	link.download = nomeDoPrint(arquivo.type)
+	link.click()
+	setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
 /**
@@ -107,6 +211,11 @@ const MENSAGEM: Record<string, string> = {
 	NEGOCIACAO_ENCERRADA: 'A negociação foi encerrada, e o processo não recebe mais a análise.',
 	PROCESSO_NAO_ENCONTRADO: 'Este processo não está mais com você.',
 	ANALISE_DE_CREDITO_INVALIDA: 'Confira o resultado: o condicionado pede a condição, e os outros não levam.',
+	// O print da análise (task 96).
+	PRINT_INVALIDO: 'O print precisa ser uma imagem (PNG, JPG ou WebP) ou um PDF.',
+	PRINT_NAO_ENVIADO: 'O print não chegou a ser enviado. Escolha o arquivo de novo.',
+	PRINT_INEXISTENTE: 'O print desta análise não está mais disponível.',
+	ARQUIVO_ACIMA_DO_LIMITE: 'O print passa do tamanho máximo de arquivo. Escolha um menor.',
 }
 
 /**

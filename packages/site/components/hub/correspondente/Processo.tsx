@@ -3,6 +3,7 @@ import {
 	Calculator,
 	Check,
 	CircleArrowRight,
+	Download,
 	FileCheck,
 	FileUp,
 	Landmark,
@@ -33,6 +34,8 @@ import { type SimulacaoNaLista, Simulacoes } from './Simulacoes'
 export type AcaoDoProcesso =
 	/** A análise de crédito, com os documentos recebidos (task 65). */
 	| 'REGISTRAR_ANALISE_DE_CREDITO'
+	/** Junto da análise: o diálogo dela aceita o print e a descrição (task 96). Com a API de antes, não vem. */
+	| 'ANEXOS_DA_ANALISE'
 	| 'REGISTRAR_CONFORMIDADE'
 	/** Outra inconformidade: cabe mesmo com a correção do corretor aberta, que tira a conformidade. */
 	| 'REGISTRAR_INCONFORMIDADE'
@@ -109,6 +112,17 @@ export interface ProcessoProps {
 	aoRefazerSimulacao?: () => void
 	/** O pós-conformidade que este processo abriu (task 69): o correspondente lê, na lateral. */
 	financeiro?: FinanceiroLido | null
+	/**
+	 * A análise de crédito com o que o correspondente anexou (task 96): o resumo, a descrição e o
+	 * download do print. Só com descrição ou print; sem eles, o resumo já está na linha da etapa.
+	 */
+	analiseDeCredito?: {
+		resumo: string
+		descricao: string | null
+		/** Sem ele, a análise não tem print. */
+		aoBaixarPrint?: () => void
+		baixandoPrint?: boolean
+	} | null
 }
 
 /** As ações que a C02 dispara direto, sem navegar nem escolher arquivo. */
@@ -271,6 +285,23 @@ export function Processo(props: ProcessoProps) {
 								) : null}
 							</div>
 						</Painel>
+						{props.analiseDeCredito ? (
+							<Painel titulo="Análise de crédito" subtitulo={props.analiseDeCredito.resumo}>
+								<div className="dwhub-pendencia">
+									{props.analiseDeCredito.descricao ? <p>{props.analiseDeCredito.descricao}</p> : null}
+									{props.analiseDeCredito.aoBaixarPrint ? (
+										<Botao
+											variante="secundario"
+											icone={Download}
+											carregando={props.analiseDeCredito.baixandoPrint}
+											aoClicar={props.analiseDeCredito.aoBaixarPrint}
+										>
+											Baixar print
+										</Botao>
+									) : null}
+								</div>
+							</Painel>
+						) : null}
 						{/* Com quem troca a aba, troca aqui mesmo: o link para `?aba=RETORNOS` na mesma rota não
 						    remonta a tela sem recarregar a página, e a aba ficava onde estava (revisão da N1). */}
 						<Painel

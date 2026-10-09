@@ -87,6 +87,8 @@ const MENSAGEM: Record<string, string> = {
 	FORMULARIO_INVALIDO: 'O arquivo do formulário não é um PDF válido. Escolha outro.',
 	FORMULARIO_NAO_ENVIADO: 'O formulário não chegou ao Hub. Tente de novo.',
 	ARQUIVO_ACIMA_DO_LIMITE: 'O formulário passa do limite de tamanho de arquivo. Escolha um PDF menor.',
+	// O print da análise de crédito (task 96)
+	PRINT_INEXISTENTE: 'O print desta análise não está mais disponível.',
 }
 
 /**

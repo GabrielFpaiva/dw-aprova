@@ -42,6 +42,9 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	avancar_etapa_bancaria: { titulo: 'Etapa do financiamento avançada', tipo: 'RETORNO_CAIXA' },
 	registrar_simulacao: { titulo: 'Simulação cadastrada', tipo: 'RETORNO_CAIXA' },
 	registrar_analise_de_credito: { titulo: 'Análise de crédito registrada', tipo: 'RETORNO_CAIXA' },
+	// O print da análise (task 96): o envio, antes do registro, e cada download.
+	iniciar_print_da_analise: { titulo: 'Envio do print da análise iniciado', tipo: 'DOCUMENTO_ANEXADO' },
+	baixar_print_da_analise: { titulo: 'Print da análise aberto', tipo: 'DOCUMENTO_BAIXADO' },
 	baixar_pdf_da_simulacao: { titulo: 'PDF da simulação aberto', tipo: 'DOCUMENTO_BAIXADO' },
 	registrar_aceite_da_simulacao: { titulo: 'Cliente aceitou a simulação', tipo: 'TROCA_APROVADA' },
 	// o "Refazer simulação" da C02 (task 87): o motivo sai na linha, como o da troca de unidade

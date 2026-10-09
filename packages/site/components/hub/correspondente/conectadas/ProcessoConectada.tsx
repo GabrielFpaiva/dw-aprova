@@ -4,6 +4,7 @@ import { RotateCcw } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useSearchParams } from 'next/navigation'
 import { useCallback, useState } from 'react'
+import { baixarPrintDaAnalise, resumoDoCredito } from '@/lib/hub/analiseDeCredito'
 import { comAnotacoes } from '@/lib/hub/anotacao'
 import { chamarApi, ErroDaApi } from '@/lib/hub/api'
 import {
@@ -100,8 +101,16 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 		leitura.estado === 'pronta' ? (leitura.dados.negociacaoId ?? null) : null,
 		leitura.recarregar,
 	)
-	/** A análise de crédito (task 65): o POST relê a C02 antes de fechar o diálogo. */
-	const analise = useAnaliseDeCredito(id, leitura.recarregar)
+	/**
+	 * A análise de crédito (task 65): o POST relê a C02 antes de fechar o diálogo. O print (task 96) acima
+	 * do limite da G05 nem sobe.
+	 */
+	const analise = useAnaliseDeCredito(
+		id,
+		leitura.recarregar,
+		false,
+		leitura.estado === 'pronta' ? leitura.dados.limiteDeArquivoMb : undefined,
+	)
 	/** O "Refazer simulação" (task 87): o motivo digitado, com o diálogo aberto; `null` fechado. */
 	const [refazer, setRefazer] = useState<string | null>(null)
 	const base = `/dwhub/financiamentos/${id}`
@@ -183,6 +192,23 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	}
 
 	/**
+	 * O print da análise (task 96): baixa direto, com evento na API. Sumido do storage, o erro diz e a
+	 * tela relê.
+	 */
+	async function baixarPrint() {
+		if (andamento.ocupada) return
+		andamento.limparErro()
+		await andamento.executar('BAIXAR_PRINT', async () => {
+			try {
+				await baixarPrintDaAnalise(id)
+			} catch (e) {
+				if (e instanceof ErroDaApi && e.status === 404) void leitura.recarregar()
+				throw e
+			}
+		})
+	}
+
+	/**
 	 * O "Refazer simulação" (task 87): volta o processo à simulação, com o motivo, e relê. Recusado, o
 	 * diálogo fica aberto com a recusa; se a releitura tirou a ação (outra aba já refez ou enviou), ele
 	 * fecha com ela (`refazerAberto`), e o erro terminal que não a tira também o fecha.
@@ -245,6 +271,8 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	const podeAnotar = Boolean(l.negociacaoId && l.podeAnotar)
 	/** A ação vem da API; se a releitura a tirar (outra pessoa registrou), o diálogo some com ela. */
 	const podeAnalisar = l.acoes.includes('REGISTRAR_ANALISE_DE_CREDITO')
+	/** A análise registrada, com a descrição e o print (task 96) quando a API os manda. */
+	const credito = l.complemento.credito ?? null
 	/** O mesmo para o "Refazer simulação": sem a ação na leitura, o diálogo não fica aberto. */
 	const refazerAberto = refazer !== null && l.acoes.includes('REFAZER_SIMULACAO') ? refazer : null
 
@@ -332,6 +360,16 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 							}
 						: undefined
 				}
+				analiseDeCredito={
+					credito && (credito.descricao || credito.temPrint)
+						? {
+								resumo: resumoDoCredito(credito),
+								descricao: credito.descricao ?? null,
+								aoBaixarPrint: credito.temPrint ? baixarPrint : undefined,
+								baixandoPrint: andamento.ocupada === 'BAIXAR_PRINT',
+							}
+						: null
+				}
 				aoRegistrarCredito={
 					podeAnalisar && !andamento.ocupada
 						? () => {
@@ -352,6 +390,11 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 						erro={analise.erro}
 						aoEscolher={analise.escolher}
 						aoMudarCondicao={analise.mudarCondicao}
+						comAnexos={l.acoes.includes('ANEXOS_DA_ANALISE')}
+						descricao={analise.descricao}
+						aoMudarDescricao={analise.mudarDescricao}
+						print={analise.print}
+						aoEscolherPrint={analise.escolherPrint}
 						aoCancelar={analise.fechar}
 						aoSalvar={async () => {
 							const texto = await analise.salvar()

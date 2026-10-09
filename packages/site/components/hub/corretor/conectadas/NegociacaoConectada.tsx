@@ -3,7 +3,7 @@
 import { CircleArrowRight } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { acoesDaNegociacao, type EtapaDaNegociacao, textoSemProcesso } from '@/lib/hub/acoesDaNegociacao'
-import { type CreditoLido, resumoDoCredito } from '@/lib/hub/analiseDeCredito'
+import { baixarPrintDaAnalise, type CreditoLido, resumoDoCredito } from '@/lib/hub/analiseDeCredito'
 import { type AnotacaoLida, comAnotacoes } from '@/lib/hub/anotacao'
 import { baixarArquivo, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { avisoDaAcaoDoFinanciamento } from '@/lib/hub/avisosDeSucesso'
@@ -310,6 +310,24 @@ export function NegociacaoDoCorretorConectada({
 	}
 	const [abrindoPdf, setAbrindoPdf] = useState(false)
 	const [baixandoFormulario, setBaixandoFormulario] = useState(false)
+	const [baixandoPrint, setBaixandoPrint] = useState(false)
+	/**
+	 * O print que o correspondente anexou à análise (task 96): `POST …/analise-de-credito/print`, como o
+	 * formulário — sem finalidade nem carimbo, e auditado. Baixa direto.
+	 */
+	async function baixarPrint(processoId: string) {
+		if (baixandoPrint) return
+		setBaixandoPrint(true)
+		setErroDaTela(undefined)
+		try {
+			await baixarPrintDaAnalise(processoId)
+		} catch (e) {
+			setErroDaTela(mensagemDoErro(e))
+			if (e instanceof ErroDaApi && e.status === 404) await leitura.recarregar()
+		} finally {
+			setBaixandoPrint(false)
+		}
+	}
 	/**
 	 * O formulário que o correspondente liberou (task 03): `POST /processos-caixa/:id/formulario/arquivo`,
 	 * como o PDF da simulação — sem finalidade nem carimbo, e auditado. Baixa direto: é para imprimir.
@@ -478,6 +496,13 @@ export function NegociacaoDoCorretorConectada({
 				erro={analise.erro}
 				aoEscolher={analise.escolher}
 				aoMudarCondicao={analise.mudarCondicao}
+				comAnexos={
+					leitura.estado === 'pronta' && (leitura.dados.acoes?.includes('ANEXOS_DA_ANALISE') ?? false)
+				}
+				descricao={analise.descricao}
+				aoMudarDescricao={analise.mudarDescricao}
+				print={analise.print}
+				aoEscolherPrint={analise.escolherPrint}
 				aoCancelar={analise.fechar}
 				aoSalvar={async () => {
 					const texto = await analise.salvar()
@@ -590,6 +615,10 @@ export function NegociacaoDoCorretorConectada({
 							...(financiamento.credito
 								? [{ rotulo: 'Análise de crédito', valor: resumoDoCredito(financiamento.credito) }]
 								: []),
+							// O que o correspondente escreveu na análise (task 96), quando escreveu.
+							...(financiamento.credito?.descricao
+								? [{ rotulo: 'Descrição da análise', valor: financiamento.credito.descricao }]
+								: []),
 							// Os marcos da etapa de assinatura (task 03), só nela: depois do envio, já passaram.
 							...(financiamento.etapa === 'AGUARDANDO_ASSINATURA' &&
 							complementoDaAssinatura(financiamento.assinatura)
@@ -674,6 +703,11 @@ export function NegociacaoDoCorretorConectada({
 			}
 			enviandoFinanciamento={enviandoFinanciamento}
 			financiamentoEmCurso={emCurso}
+			printDaAnalise={
+				financiamento?.credito?.temPrint
+					? { baixando: baixandoPrint, aoBaixar: () => baixarPrint(financiamento.processoId) }
+					: undefined
+			}
 			pdfDaSimulacao={
 				financiamento?.simulacao?.temPdf
 					? {

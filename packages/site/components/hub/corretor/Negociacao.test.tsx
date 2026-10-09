@@ -252,3 +252,40 @@ describe('hub · B08 painel do financeiro', () => {
 		expect(html).toContain('Registrar pagamento da prefeitura')
 	})
 })
+
+/** Task 96: o print da análise de crédito sai no mesmo bloco do PDF da simulação, sem linha nova. */
+describe('hub · B08 print da análise de crédito', () => {
+	const blocos = (html: string) => (html.match(/class="dwhub-pendencia" data-continua/g) ?? []).length
+
+	it('com print, o botão de baixar entra no bloco dos arquivos', () => {
+		const sem = renderToStaticMarkup(
+			<NegociacaoDoCorretor {...comSimulacao({ soFinanciamento: true, embutido: true })} />,
+		)
+		const com = renderToStaticMarkup(
+			<NegociacaoDoCorretor
+				{...comSimulacao({
+					soFinanciamento: true,
+					embutido: true,
+					printDaAnalise: { aoBaixar: () => undefined },
+				})}
+			/>,
+		)
+		expect(com).toContain('Baixar print da análise')
+		expect(blocos(com)).toBe(blocos(sem))
+	})
+
+	it('só o print, sem PDF da simulação, também aparece', () => {
+		const html = renderToStaticMarkup(
+			<NegociacaoDoCorretor
+				{...comSimulacao({
+					soFinanciamento: true,
+					embutido: true,
+					pdfDaSimulacao: undefined,
+					printDaAnalise: { aoBaixar: () => undefined },
+				})}
+			/>,
+		)
+		expect(html).toContain('Baixar print da análise')
+		expect(html).not.toContain('Ver PDF')
+	})
+})

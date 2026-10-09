@@ -115,6 +115,12 @@ export interface NegociacaoDoCorretorProps {
 	 * numa aba e "Baixar PDF" salva. Sem finalidade e sem carimbo — não é o C07.
 	 */
 	pdfDaSimulacao?: { aoVer?: () => void; aoBaixar?: () => void; abrindo?: boolean }
+	/**
+	 * O print que o correspondente anexou à análise de crédito (task 96), quando ela tem um: baixa direto,
+	 * sem finalidade e sem carimbo, como o formulário. No mesmo bloco do PDF da simulação: os arquivos do
+	 * processo ficam juntos, e o painel largo da aba Financiamento não ganha mais uma linha de ação.
+	 */
+	printDaAnalise?: { aoBaixar?: () => void; baixando?: boolean }
 	/** O erro de uma ação da tela, no aviso flutuante (`mensagemDoErro`). */
 	erro?: string
 	aoAnexar?: () => void
@@ -250,24 +256,38 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 				{props.financiamento ? (
 					<>
 						<ListaDados dados={props.financiamento} />
-						{props.pdfDaSimulacao ? (
+						{props.pdfDaSimulacao || props.printDaAnalise ? (
 							<div className="dwhub-pendencia" data-continua>
-								<Botao
-									variante="secundario"
-									icone={Eye}
-									desabilitado={props.pdfDaSimulacao.abrindo}
-									aoClicar={props.pdfDaSimulacao.aoVer}
-								>
-									Ver PDF
-								</Botao>
-								<Botao
-									variante="secundario"
-									icone={Download}
-									desabilitado={props.pdfDaSimulacao.abrindo}
-									aoClicar={props.pdfDaSimulacao.aoBaixar}
-								>
-									Baixar PDF
-								</Botao>
+								{props.pdfDaSimulacao ? (
+									<>
+										<Botao
+											variante="secundario"
+											icone={Eye}
+											desabilitado={props.pdfDaSimulacao.abrindo}
+											aoClicar={props.pdfDaSimulacao.aoVer}
+										>
+											Ver PDF
+										</Botao>
+										<Botao
+											variante="secundario"
+											icone={Download}
+											desabilitado={props.pdfDaSimulacao.abrindo}
+											aoClicar={props.pdfDaSimulacao.aoBaixar}
+										>
+											Baixar PDF
+										</Botao>
+									</>
+								) : null}
+								{props.printDaAnalise ? (
+									<Botao
+										variante="secundario"
+										icone={Download}
+										carregando={props.printDaAnalise.baixando}
+										aoClicar={props.printDaAnalise.aoBaixar}
+									>
+										Baixar print da análise
+									</Botao>
+								) : null}
 							</div>
 						) : null}
 						{props.aoRegistrarCredito ? (
