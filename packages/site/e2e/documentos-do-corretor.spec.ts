@@ -34,7 +34,9 @@ type Item = {
 	acessoTerminaEm: null
 }
 
-function leituraDaB09(opcoes: { anexado?: boolean; negociacaoAtiva?: boolean } = {}) {
+function leituraDaB09(
+	opcoes: { anexado?: boolean; negociacaoAtiva?: boolean; correspondenteInativo?: boolean } = {},
+) {
 	const aprovado = (tipo: string): Item => ({
 		tipo,
 		documento: {
@@ -84,6 +86,8 @@ function leituraDaB09(opcoes: { anexado?: boolean; negociacaoAtiva?: boolean } =
 		limiteDeArquivoMb: 1,
 		negociacaoAtivaId: opcoes.negociacaoAtiva === false ? null : NEGOCIACAO,
 		correspondenteNaNegociacao: opcoes.negociacaoAtiva !== false,
+		avisoDoAnexo:
+			opcoes.negociacaoAtiva === false ? null : opcoes.correspondenteInativo ? 'GERENTE' : 'CORRESPONDENTE',
 		telefone: '83999994821',
 		renda: null,
 	}
@@ -100,12 +104,25 @@ function json(route: Route, corpo: unknown, status = 200) {
  */
 async function mockarB09(
 	page: Page,
-	opcoes: { falharEnvio?: boolean; jaNoStorage?: boolean; atrasoMs?: number; negociacaoAtiva?: boolean } = {},
+	opcoes: {
+		falharEnvio?: boolean
+		jaNoStorage?: boolean
+		atrasoMs?: number
+		negociacaoAtiva?: boolean
+		correspondenteInativo?: boolean
+	} = {},
 ) {
 	let anexado = false
 	const iniciados: unknown[] = []
 	await page.route(new RegExp(`^${API}/clientes/${CLIENTE}/documentos$`), route =>
-		json(route, leituraDaB09({ anexado, negociacaoAtiva: opcoes.negociacaoAtiva })),
+		json(
+			route,
+			leituraDaB09({
+				anexado,
+				negociacaoAtiva: opcoes.negociacaoAtiva,
+				correspondenteInativo: opcoes.correspondenteInativo,
+			}),
+		),
 	)
 	await page.route(new RegExp(`^${API}/documentos$`), async route => {
 		if (route.request().method() !== 'POST') return route.fallback()
@@ -216,6 +233,24 @@ test.describe('B09 · Anexar documento em modal', () => {
 				nomeArquivo: 'residencia.pdf',
 			}),
 		])
+	})
+
+	/** Task 48: com o correspondente inativo, o anexo avisa os Gerentes, e a B09 dizia que avisou ele. */
+	test('com o correspondente inativo, o modal e o aviso dizem que o Gerente soube', async ({ page }) => {
+		await entrarComoCorretor(page)
+		await mockarB09(page, { correspondenteInativo: true })
+		await page.goto(`/dwhub/clientes/${CLIENTE}/documentos`)
+
+		await linha(page, 'Comprovante de residência').getByRole('button', { name: 'Anexar' }).click()
+		await expect(modal(page)).toContainText(
+			'O correspondente deste cliente está inativo. O Gerente é avisado assim que você anexar.',
+		)
+		await modal(page).locator('input[type="file"]').setInputFiles(arquivoPdf)
+		await modal(page).getByRole('button', { name: 'Anexar ao processo' }).click()
+
+		await expect(page.getByRole('status')).toContainText(
+			'Comprovante de residência anexado. O correspondente está inativo, e o Gerente foi avisado.',
+		)
 	})
 
 	test('falha no envio deixa o modal aberto, com o erro e o arquivo', async ({ page }) => {
