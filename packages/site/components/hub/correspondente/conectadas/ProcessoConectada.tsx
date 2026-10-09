@@ -11,6 +11,7 @@ import { baixarArquivo, chamarApi, ErroDaApi } from '@/lib/hub/api'
 import {
 	cancelarPedido,
 	encerraOCancelamento,
+	encerrarCancelamentoRecusado,
 	enviarDocumentoPersonalizado,
 	mensagemDoCancelamento,
 	mensagemDoPersonalizado,
@@ -378,9 +379,11 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 			setAviso({ texto: `O pedido de ${cancelando.nome} foi cancelado.`, chave: Date.now() })
 		} catch (e) {
 			if (encerraOCancelamento(e)) {
-				await leitura.recarregar()
-				setCancelando(null)
-				setAviso({ texto: mensagemDoCancelamento(e), chave: Date.now() })
+				await encerrarCancelamentoRecusado(e, {
+					recarregar: leitura.recarregar,
+					fechar: () => setCancelando(null),
+					avisar: texto => setAviso({ texto, chave: Date.now() }),
+				})
 				return
 			}
 			setCancelando({ ...cancelando, enviando: false, erro: mensagemDoCancelamento(e) })

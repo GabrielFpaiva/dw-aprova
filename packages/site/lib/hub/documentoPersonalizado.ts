@@ -145,15 +145,19 @@ export async function cancelarPedido(id: string): Promise<void> {
 }
 
 const RECUSA_DO_CANCELAMENTO: Record<string, string> = {
-	PEDIDO_COM_ANEXO: 'Este pedido já tem arquivo, então não dá mais para cancelar. A tela foi atualizada.',
-	PEDIDO_DE_OUTRA_PESSOA: 'Só quem pediu, ou o Gerente, cancela este pedido. A tela foi atualizada.',
-	DOCUMENTO_PERSONALIZADO_NAO_ENCONTRADO: 'Este pedido não existe mais. A tela foi atualizada.',
+	PEDIDO_COM_ANEXO: 'Este pedido já tem arquivo, então não dá mais para cancelar.',
+	PEDIDO_DE_OUTRA_PESSOA: 'Só quem pediu, ou o Gerente, cancela este pedido.',
+	DOCUMENTO_PERSONALIZADO_NAO_ENCONTRADO: 'Este pedido não existe mais.',
 }
 
 /** O texto da recusa ao cancelar um pedido (task 97). */
-export function mensagemDoCancelamento(erro: unknown): string {
-	if (erro instanceof ErroDaApi && erro.codigo && RECUSA_DO_CANCELAMENTO[erro.codigo])
-		return RECUSA_DO_CANCELAMENTO[erro.codigo] as string
+export function mensagemDoCancelamento(erro: unknown, telaAtualizada = true): string {
+	if (erro instanceof ErroDaApi && erro.codigo && RECUSA_DO_CANCELAMENTO[erro.codigo]) {
+		const atualizacao = telaAtualizada
+			? 'A tela foi atualizada.'
+			: 'Não foi possível atualizar a tela. Atualize a página.'
+		return `${RECUSA_DO_CANCELAMENTO[erro.codigo]} ${atualizacao}`
+	}
 	return 'Não foi possível cancelar agora. Tente de novo.'
 }
 
@@ -163,4 +167,20 @@ export function mensagemDoCancelamento(erro: unknown): string {
  */
 export function encerraOCancelamento(erro: unknown): boolean {
 	return erro instanceof ErroDaApi && erro.codigo !== null && erro.codigo in RECUSA_DO_CANCELAMENTO
+}
+
+/** A recusa terminal fecha o diálogo depois da tentativa de reler a tela (review da #226). */
+export async function encerrarCancelamentoRecusado(
+	erro: unknown,
+	tela: { recarregar: () => Promise<void>; fechar: () => void; avisar: (texto: string) => void },
+): Promise<void> {
+	let telaAtualizada = true
+	try {
+		await tela.recarregar()
+	} catch {
+		// O DELETE já foi recusado: a falha do GET não pode manter o diálogo bloqueado.
+		telaAtualizada = false
+	}
+	tela.fechar()
+	tela.avisar(mensagemDoCancelamento(erro, telaAtualizada))
 }

@@ -20,6 +20,7 @@ import {
 	corpoDoPersonalizado,
 	detalheDoPedido,
 	encerraOCancelamento,
+	encerrarCancelamentoRecusado,
 	enviarDocumentoPersonalizado,
 	mensagemDoCancelamento,
 	mensagemDoPersonalizado,
@@ -571,9 +572,11 @@ export function DocumentosConectada({
 			setAviso({ texto: `O pedido de ${cancelando.nome} foi cancelado.`, chave: Date.now() })
 		} catch (falha) {
 			if (encerraOCancelamento(falha)) {
-				await leitura.recarregar()
-				setCancelando(null)
-				setAviso({ texto: mensagemDoCancelamento(falha), chave: Date.now() })
+				await encerrarCancelamentoRecusado(falha, {
+					recarregar: leitura.recarregar,
+					fechar: () => setCancelando(null),
+					avisar: texto => setAviso({ texto, chave: Date.now() }),
+				})
 				return
 			}
 			setCancelando({ ...cancelando, enviando: false, erro: mensagemDoCancelamento(falha) })

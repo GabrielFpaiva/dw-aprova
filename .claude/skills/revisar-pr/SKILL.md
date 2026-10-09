@@ -335,6 +335,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 
 ### 3. Estado assíncrono na tela
 
+- **Releitura que falha dentro do catch deixa o diálogo bloqueado.** A recusa terminal do DELETE
+  (403/404/409) relê a tela dentro do `catch`; se esse GET falha, ele lança por fora e pula o fechamento,
+  mantendo `enviando: true`, com Voltar e Esc bloqueados. Trate a falha da releitura também, feche o
+  diálogo depois da tentativa e preserve o motivo da recusa no aviso, sem dizer que atualizou se o GET
+  falhou. Prove os três códigos com a releitura recusada. *#226, `ProcessoConectada` e
+  `DocumentosConectada` (`encerrarCancelamentoRecusado`).*
 - **Resposta velha sobrescreve a nova.** Toda edição do campo invalida a busca em voo (ref/id da
   requisição), inclusive quando o valor fica incompleto; e redigitar o mesmo valor busca de novo.
   *#105, CEP no ViaCEP.*
