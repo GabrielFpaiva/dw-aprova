@@ -101,8 +101,9 @@ export class AceitarConvite extends Handler<
 			 * não informou nada. Os outros perfis não os guardam.
 			 */
 			const dadosDoCorretor = this.dadosDoCorretorDe(convite, input)
-			// o do corretor vem dos dados dele; o dos outros papéis, daqui (task 92)
-			const whatsapp = dadosDoCorretor?.whatsapp ?? input.whatsapp
+			// o que a pessoa digitou vem antes do guardado no convite (review da #221: o link antigo de corretor,
+			// sem `papel`, manda só o WhatsApp); sem ele, o dos dados do corretor (task 92)
+			const whatsapp = input.whatsapp ?? dadosDoCorretor?.whatsapp
 			if (!whatsapp) {
 				throw new BaseError<DomainErrors>('WHATSAPP_OBRIGATORIO')
 			}

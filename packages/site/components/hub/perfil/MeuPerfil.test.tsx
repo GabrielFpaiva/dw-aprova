@@ -49,3 +49,44 @@ describe('hub · Meu perfil', () => {
 		expect(html).toContain('Não foi possível salvar.')
 	})
 })
+
+/**
+ * Review da #221 (Codex, P1): o número copiado do WhatsApp vem com o país ("+55 83 99912-4477"). A
+ * `mascararTelefone` ficava com os 11 primeiros dígitos, "(55) 8 3999-1244", que passava na validação e
+ * gravava o número errado. O campo usa a máscara do aceite do convite, que tira o 55 colado.
+ */
+describe('hub · Meu perfil, número colado com o país', () => {
+	/** O `onChange` do campo WhatsApp, achado na árvore que a tela devolve (a tela não tem hook). */
+	function onChangeDoWhatsapp(whatsapp: string): (e: { target: { value: string } }) => void {
+		const pilha: unknown[] = [MeuPerfil({ ...BASE, whatsapp, aoMudarWhatsapp: v => recebido.push(v) })]
+		while (pilha.length) {
+			const no = pilha.pop() as { props?: Record<string, unknown> } | null
+			if (!no || typeof no !== 'object') continue
+			if (Array.isArray(no)) {
+				pilha.push(...no)
+				continue
+			}
+			const props = no.props
+			if (!props) continue
+			if (props.rotulo === 'WhatsApp' && typeof props.onChange === 'function')
+				return props.onChange as (e: { target: { value: string } }) => void
+			pilha.push(...Object.values(props))
+		}
+		throw new Error('campo WhatsApp não encontrado')
+	}
+	const recebido: string[] = []
+
+	it('tira o 55 da frente ao colar o número com o país', () => {
+		recebido.length = 0
+		onChangeDoWhatsapp('')({ target: { value: '+55 83 99912-4477' } })
+
+		expect(recebido).toEqual(['(83) 9 9912-4477'])
+	})
+
+	it('a tecla a mais no campo cheio com DDD 55 não vira país', () => {
+		recebido.length = 0
+		onChangeDoWhatsapp('(55) 9 9912-4477')({ target: { value: '(55) 9 9912-44771' } })
+
+		expect(recebido).toEqual(['(55) 9 9912-4477'])
+	})
+})

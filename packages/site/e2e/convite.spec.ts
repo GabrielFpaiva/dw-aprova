@@ -36,6 +36,7 @@ test.describe('Tela 04 · Convite', () => {
 		})
 
 		await page.goto(`/dwhub/convite/${TOKEN}`)
+		await page.getByLabel('WhatsApp').fill('83988887777')
 		await page.getByLabel('Nova senha').fill('curta1')
 		await page.getByLabel('Confirmar senha').fill('curta1')
 		await page.getByRole('button', { name: /Criar acesso/ }).click()
@@ -57,6 +58,7 @@ test.describe('Tela 04 · Convite', () => {
 		const longa = 'a'.repeat(73)
 
 		await page.goto(`/dwhub/convite/${TOKEN}`)
+		await page.getByLabel('WhatsApp').fill('83988887777')
 		await page.getByLabel('Nova senha').fill(longa)
 		await page.getByLabel('Confirmar senha').fill(longa)
 		await page.getByRole('button', { name: /Criar acesso/ }).click()
@@ -73,6 +75,7 @@ test.describe('Tela 04 · Convite', () => {
 		})
 
 		await page.goto(`/dwhub/convite/${TOKEN}`)
+		await page.getByLabel('WhatsApp').fill('83988887777')
 		await page.getByLabel('Nova senha').fill('senha-valida-123')
 		await page.getByLabel('Confirmar senha').fill('senha-diferente-123')
 		await page.getByRole('button', { name: /Criar acesso/ }).click()
@@ -144,7 +147,9 @@ test.describe('Tela 04 · Convite', () => {
 	})
 
 	/** Task 92 (reunião de 08/10): todo papel informa o WhatsApp; CRECI e CPF, só o corretor. */
-	test('quem não é corretor informa só o WhatsApp, e sem ele a API não é chamada', async ({ page }) => {
+	test('quem não é corretor informa só o WhatsApp, e sem ele (ou sem o DDD) a API não é chamada', async ({
+		page,
+	}) => {
 		let chamou = false
 		let corpo: unknown = null
 		await page.route(`**/equipe/convites/${TOKEN}/aceitar`, async route => {
@@ -164,6 +169,15 @@ test.describe('Tela 04 · Convite', () => {
 		await page.getByLabel('Confirmar senha').fill('senha-valida-123')
 		await page.getByRole('button', { name: /Criar acesso/ }).click()
 
+		// vazio, o `required` do navegador segura o envio e põe o foco no campo (review da #221)
+		const campo = page.getByLabel('WhatsApp')
+		await expect(campo).toBeFocused()
+		expect(await campo.evaluate(el => (el as HTMLInputElement).validity.valueMissing)).toBe(true)
+		expect(chamou).toBe(false)
+
+		// sem o DDD, quem segura é a tela, com a mensagem dela
+		await campo.fill('88887777')
+		await page.getByRole('button', { name: /Criar acesso/ }).click()
 		await expect(page.getByText('Informe o seu WhatsApp com DDD.')).toBeVisible()
 		expect(chamou).toBe(false)
 

@@ -1,5 +1,6 @@
 import { Check, Phone } from 'lucide-react'
-import { mascararTelefone, somenteDigitos } from '@/lib/hub/cadastroDeCliente'
+import { somenteDigitos } from '@/lib/hub/cadastroDeCliente'
+import { mascararWhatsapp } from '@/lib/hub/conviteDeCorretor'
 import { Botao } from '../Botao'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Cabecalho } from '../Cabecalho'
@@ -79,7 +80,8 @@ export function MeuPerfil(props: MeuPerfilProps) {
 						ajuda="Com DDD. Não é obrigatório, mas sem ele ninguém fala com você pelo Hub."
 						value={props.whatsapp}
 						readOnly={props.salvando}
-						onChange={e => props.aoMudarWhatsapp?.(mascararTelefone(e.target.value))}
+						// a máscara do aceite do convite: tira o 55 de quem cola o número copiado do WhatsApp (review da #221)
+						onChange={e => props.aoMudarWhatsapp?.(mascararWhatsapp(e.target.value, props.whatsapp))}
 					/>
 					{props.salvo ? (
 						<p className="dwhub-dialogo-explicacao">

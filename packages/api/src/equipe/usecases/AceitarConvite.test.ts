@@ -171,6 +171,21 @@ describe('AceitarConvite', () => {
 			expect(await convites.findPendentePorEmail(EMAIL)).not.toBeNull()
 		})
 
+		/**
+		 * Review da #221 (Codex, P2): o link antigo de corretor, sem `papel`, abre a tela sem CRECI e CPF e manda
+		 * só o WhatsApp. Com os dados guardados no convite (de antes de 06/10), o número guardado vencia o que a
+		 * pessoa acabou de digitar, calado.
+		 */
+		it('no convite de corretor que já traz os dados, vale o WhatsApp digitado no aceite', async () => {
+			const token = await convidar(Papel.CORRETOR)
+
+			const { usuarioId } = await aceitar.execute({ token, senha: SENHA, whatsapp: '(83) 9 8888-7777' })
+
+			const criado = await usuarios.findById(usuarioId)
+			expect(criado?.whatsapp).toBe(WHATSAPP)
+			expect(criado?.dadosDoCorretor?.value).toEqual({ ...DADOS_DE_CORRETOR, whatsapp: WHATSAPP })
+		})
+
 		it('o corretor nasce com o WhatsApp dos dados dele', async () => {
 			const token = await convidar(Papel.CORRETOR)
 

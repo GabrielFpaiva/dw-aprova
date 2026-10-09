@@ -77,7 +77,13 @@ export class Usuario extends AggregateRoot {
 		dadosDoCorretor?: DadosDoCorretor | null
 		whatsapp?: string | null
 	}): Usuario {
-		const dados = papel === Papel.CORRETOR ? dadosDoCorretor : null
+		const doCorretor = papel === Papel.CORRETOR ? dadosDoCorretor : null
+		const numero = whatsapp === null ? (doCorretor?.whatsapp ?? null) : whatsappValido(whatsapp)
+		// a coluna é uma só: o WhatsApp à parte (o digitado no aceite) vale também nos dados do corretor
+		const dados =
+			doCorretor && numero && doCorretor.whatsapp !== numero
+				? new DadosDoCorretor({ creci: doCorretor.creci, whatsapp: numero, cpf: doCorretor.cpf })
+				: doCorretor
 		return new Usuario(
 			new Id(id),
 			nome,
@@ -87,7 +93,7 @@ export class Usuario extends AggregateRoot {
 			true,
 			true,
 			dados,
-			whatsapp === null ? (dados?.whatsapp ?? null) : whatsappValido(whatsapp),
+			numero,
 		)
 	}
 
