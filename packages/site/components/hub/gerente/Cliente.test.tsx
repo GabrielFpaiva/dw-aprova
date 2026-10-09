@@ -37,20 +37,20 @@ describe('hub · B16 cliente do corretor', () => {
 
 		it('sem unidade em vista, o painel da unidade aparece só com o botão', () => {
 			const html = renderToStaticMarkup(<Cliente {...base} unidade={null} aoRegistrarInteresse={() => {}} />)
-			expect(html).toContain('Unidade de interesse')
+			expect(html).toContain('Imóvel de interesse')
 			expect(vezes(html, 'Registrar interesse')).toBe(1)
-			expect(html).not.toContain('Unidade em negociação')
+			expect(html).not.toContain('Imóvel em negociação')
 		})
 
 		it('com a unidade do interesse, o botão vem abaixo dos dados, sob o título que o painel recebe', () => {
 			const html = renderToStaticMarkup(
 				<Cliente
 					{...base}
-					unidade={{ ...(base.unidade as NonNullable<typeof base.unidade>), titulo: 'Unidade de interesse' }}
+					unidade={{ ...(base.unidade as NonNullable<typeof base.unidade>), titulo: 'Imóvel de interesse' }}
 					aoRegistrarInteresse={() => {}}
 				/>,
 			)
-			expect(html).toContain('Unidade de interesse')
+			expect(html).toContain('Imóvel de interesse')
 			expect(html).toContain('Reserva do Vale')
 			expect(vezes(html, 'Registrar interesse')).toBe(1)
 		})
@@ -58,8 +58,8 @@ describe('hub · B16 cliente do corretor', () => {
 		it('sem a ação (negociação viva, ou o Gerente), não há botão', () => {
 			const html = renderToStaticMarkup(<Cliente {...base} />)
 			expect(html).not.toContain('Registrar interesse')
-			expect(html).toContain('Unidade em negociação')
-			expect(renderToStaticMarkup(<Cliente {...base} unidade={null} />)).not.toContain('Unidade de interesse')
+			expect(html).toContain('Imóvel em negociação')
+			expect(renderToStaticMarkup(<Cliente {...base} unidade={null} />)).not.toContain('Imóvel de interesse')
 		})
 	})
 

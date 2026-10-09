@@ -44,7 +44,7 @@ export interface ClienteProps {
 	responsaveis: PessoaResponsavel[]
 	/**
 	 * null quando o cliente não tem unidade em vista: o painel some (ou fica só com o "Registrar
-	 * interesse"). `titulo` troca o "Unidade em negociação" do pen quando a unidade é só do interesse.
+	 * interesse"). `titulo` troca o "Imóvel em negociação" do pen quando a unidade é só do interesse.
 	 */
 	unidade: { titulo?: string; href: string; dados: { rotulo: string; valor: string }[] } | null
 	/** A mesma tela vista pelo corretor (B16): navbar dele e sem as trocas de responsável. */
@@ -188,7 +188,7 @@ export function Cliente(props: ClienteProps) {
 								)}
 								{props.unidade ? (
 									<Painel
-										titulo={props.unidade.titulo ?? 'Unidade em negociação'}
+										titulo={props.unidade.titulo ?? 'Imóvel em negociação'}
 										acao={{ rotulo: 'Ver imóvel', href: props.unidade.href }}
 									>
 										<ListaDados dados={props.unidade.dados} />
@@ -199,9 +199,9 @@ export function Cliente(props: ClienteProps) {
 										) : null}
 									</Painel>
 								) : registrarInteresse ? (
-									<Painel titulo="Unidade de interesse">
+									<Painel titulo="Imóvel de interesse">
 										<div className="dwhub-pendencia">
-											<p>O cliente ainda não tem unidade em vista.</p>
+											<p>O cliente ainda não tem imóvel em vista.</p>
 											{registrarInteresse}
 										</div>
 									</Painel>

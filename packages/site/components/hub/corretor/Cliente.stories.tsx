@@ -58,7 +58,7 @@ export const B16ComInteresse: StoryObj<typeof Cliente> = {
 				: { ...p, detalhe: '—', estado: 'futuro' as const },
 		),
 		unidade: {
-			titulo: 'Unidade de interesse',
+			titulo: 'Imóvel de interesse',
 			href: '/dwhub/imoveis',
 			dados: [
 				{ rotulo: 'Empreendimento', valor: 'Reserva do Vale' },

@@ -58,6 +58,9 @@ await db.insert(empreendimento).values({
 	caracteristicas: ['Piscina', 'Portaria 24h'],
 	galeria: [],
 	publicado: true,
+	// Task 93: sem unidade, o valor do prédio é o da venda. Bate com o "Valor de Compra e Venda" do PDF
+	// sintético da simulação (e2e/fixtures), como o da unidade abaixo, que ficou só para o dado de antes.
+	valor: '180000.00',
 })
 
 // O valor bate com o "Valor de Compra e Venda" do PDF sintético da simulação (e2e/fixtures).
