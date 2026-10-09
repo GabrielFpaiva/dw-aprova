@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
-import { empreendimentosNaB10, mensagemDoInteressePeloEstoque, subtituloDaB10 } from './estoqueDoCorretor'
+import {
+	empreendimentosNaB10,
+	mensagemDoInteressePeloEstoque,
+	numerosDaA09,
+	subtituloDaB10,
+} from './estoqueDoCorretor'
 
 const LIDOS = [
 	{ id: 'e1', nome: 'Reserva do Vale', valor: '281000.00', capa: null },
@@ -42,5 +47,25 @@ describe('hub · B10 sem unidade', () => {
 		expect(mensagemDoInteressePeloEstoque(new Error('rede'))).toBe(
 			'Não foi possível registrar o interesse agora. Tente de novo.',
 		)
+	})
+})
+
+describe('hub · A09 sem unidade', () => {
+	it('os números do Gerente: publicados, pré-lançamento e sem valor informado', () => {
+		expect(
+			numerosDaA09([
+				{ publicado: true, valor: '281000.00' },
+				{ publicado: true, valor: null },
+				{ publicado: false },
+			]),
+		).toEqual({
+			publicados: { valor: 2, detalhe: 'à venda no app' },
+			preLancamento: { valor: 1, detalhe: 'fora do app e da venda' },
+			semValor: { valor: 2, detalhe: 'sem ele, a venda não assina' },
+		})
+		expect(numerosDaA09([{ publicado: true, valor: '1.00' }]).semValor).toEqual({
+			valor: 0,
+			detalhe: 'todos com valor',
+		})
 	})
 })

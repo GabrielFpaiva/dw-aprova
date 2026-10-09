@@ -41,3 +41,18 @@ export function mensagemDoInteressePeloEstoque(falha: unknown): string {
 		return 'Esse empreendimento saiu da venda. Escolha outro.'
 	return 'Não foi possível registrar o interesse agora. Tente de novo.'
 }
+
+/**
+ * Os três números da A09 do Gerente (task 93): sem unidade, as contagens por estado de unidade perdem o
+ * sentido. Fica o que ele precisa agir: o que está à venda, o que está fora, e o que não tem valor (sem o
+ * valor do prédio, a venda não assina).
+ */
+export function numerosDaA09(empreendimentos: readonly { publicado: boolean; valor?: string | null }[]) {
+	const publicados = empreendimentos.filter(e => e.publicado).length
+	const semValor = empreendimentos.filter(e => !e.valor).length
+	return {
+		publicados: { valor: publicados, detalhe: 'à venda no app' },
+		preLancamento: { valor: empreendimentos.length - publicados, detalhe: 'fora do app e da venda' },
+		semValor: { valor: semValor, detalhe: semValor > 0 ? 'sem ele, a venda não assina' : 'todos com valor' },
+	}
+}

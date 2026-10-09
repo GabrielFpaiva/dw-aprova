@@ -32,10 +32,10 @@ describe('hub · listas vazias dizem que não há nada', () => {
 		)
 	})
 
-	it('A04 · as unidades bloqueadas', () => {
+	it('A09 · os empreendimentos', () => {
 		const args = ImoveisStories.Padrao.args as Parameters<typeof Imoveis>[0]
-		expect(renderToStaticMarkup(<Imoveis {...args} bloqueadas={[]} />)).toContain(
-			'Nenhuma unidade bloqueada.',
+		expect(renderToStaticMarkup(<Imoveis {...args} empreendimentos={[]} />)).toContain(
+			'Nenhum empreendimento cadastrado ainda.',
 		)
 	})
 

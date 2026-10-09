@@ -6,7 +6,8 @@ import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { type CapaNaTela, capasQueFicam } from '@/lib/hub/capaEstavel'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
-import { tempoDesde } from '@/lib/hub/formatar'
+import { numerosDaA09 } from '@/lib/hub/estoqueDoCorretor'
+import { dinheiro } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import { useAcao } from '@/lib/hub/useAcao'
 import { useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
@@ -14,29 +15,13 @@ import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { Imoveis, type SituacaoEmpreendimento } from '../Imoveis'
 
-/** O que `GET /hub/admin/imoveis` devolve (EstoquePorEmpreendimentoOutputSchema, na API). */
+/**
+ * O que `GET /hub/admin/imoveis` devolve (EstoquePorEmpreendimentoOutputSchema, na API). Task 93: a A09 lê
+ * só o empreendimento, o valor do prédio e a publicação; as contagens de unidade que a API ainda manda
+ * ficam de fora.
+ */
 interface EstoqueLido {
-	indicadores: {
-		unidades: number
-		disponiveis: number
-		emNegociacao: number
-		reservadas: number
-		vendidasNoMes: number
-		vendidasNoTotal: number
-	}
-	empreendimentos: {
-		id: string
-		nome: string
-		unidades: number
-		disponiveis: number
-		emNegociacao: number
-		reservadas: number
-		vendidas: number
-		bloqueadas: number
-		publicado: boolean
-		capa: string | null
-	}[]
-	bloqueadas: { id: string; unidade: string; motivo: string | null; desdeEm: Date }[]
+	empreendimentos: { id: string; nome: string; publicado: boolean; valor?: string | null; capa: string | null }[]
 }
 
 const SITUACOES: readonly SituacaoEmpreendimento[] = ['PUBLICADO', 'PRE_LANCAMENTO']
@@ -65,20 +50,24 @@ export function ImoveisConectada({ iniciais }: { iniciais: string }) {
 			/>
 		)
 
-	const { indicadores: i, empreendimentos, bloqueadas } = leitura.dados
-	const agora = new Date()
-	const porcentagem = i.unidades ? Math.round((100 * i.disponiveis) / i.unidades) : 0
+	const { empreendimentos } = leitura.dados
 	// A API assina as miniaturas de novo a cada leitura: sem guardar a URL, cada releitura (a volta à
-	// tela, o "Liberar") baixava e redesenhava todas, e elas piscavam (anexo B, P2 da frente A8).
+	// tela, o "Publicar") baixava e redesenhava todas, e elas piscavam (anexo B, P2 da frente A8).
 	capasNaTela.current = capasQueFicam(
 		capasNaTela.current,
 		empreendimentos.map(e => ({ empreendimentoId: e.id, url: e.capa })),
 		Date.now(),
 	)
 
-	async function liberar(id: string) {
+	/** Publicar e ocultar são a mesma rota: o `PATCH` leva o estado que se quer (era o botão da antiga A10). */
+	async function alternarPublicacao(id: string) {
+		const atual = empreendimentos.find(e => e.id === id)
+		if (!atual) return
 		await andamento.executar(id, async () => {
-			await chamarApi(`/unidades/${id}/liberacao`, { metodo: 'PATCH', corpo: {} })
+			await chamarApi(`/empreendimentos/${id}/publicacao`, {
+				metodo: 'PATCH',
+				corpo: { publicado: !atual.publicado },
+			})
 			await leitura.recarregar()
 		})
 	}
@@ -89,33 +78,18 @@ export function ImoveisConectada({ iniciais }: { iniciais: string }) {
 				iniciais={iniciais}
 				situacao={situacao}
 				aoFiltrarSituacao={nova => trocar({ situacao: nova })}
-				liberando={andamento.ocupada}
-				disponiveis={{ valor: i.disponiveis, detalhe: `${porcentagem}% do estoque` }}
-				emNegociacao={{
-					valor: i.emNegociacao,
-					detalhe: `${i.reservadas} ${i.reservadas === 1 ? 'reservada' : 'reservadas'}`,
-				}}
-				vendidasNoMes={{ valor: i.vendidasNoMes, detalhe: `${i.vendidasNoTotal} no total` }}
+				publicando={andamento.ocupada}
+				{...numerosDaA09(empreendimentos)}
 				empreendimentos={empreendimentos.map(e => ({
 					id: e.id,
 					nome: e.nome,
-					href: `/dwhub/imoveis/${e.id}`,
+					href: `/dwhub/imoveis/${e.id}/editar`,
 					capa: capasNaTela.current.get(e.id)?.url ?? e.capa,
-					unidades: e.unidades,
-					disponiveis: e.disponiveis,
-					emNegociacao: e.emNegociacao,
-					reservadas: e.reservadas,
-					vendidas: e.vendidas,
-					bloqueadas: e.bloqueadas,
+					valor: e.valor ? dinheiro(e.valor) : 'Valor a informar',
 					situacao: e.publicado ? 'PUBLICADO' : 'PRE_LANCAMENTO',
 				}))}
-				bloqueadas={bloqueadas.map(b => ({
-					id: b.id,
-					unidade: b.unidade,
-					motivo: b.motivo ?? 'Sem motivo registrado',
-					quando: tempoDesde(b.desdeEm, agora),
-				}))}
-				aoLiberar={liberar}
+				aoEditar={id => navegar(`/dwhub/imoveis/${id}/editar`)}
+				aoAlternarPublicacao={alternarPublicacao}
 				aoNovoEmpreendimento={() => navegar('/dwhub/imoveis/novo')}
 			/>
 			<ErroFlutuante texto={andamento.erro} />

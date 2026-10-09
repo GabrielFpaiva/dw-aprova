@@ -1,9 +1,9 @@
-import { BadgeCheck, Building2, CircleCheck, Funnel, Handshake, Lock } from 'lucide-react'
+import { Banknote, Building2, CircleCheck, EyeOff, Funnel } from 'lucide-react'
 import Link from 'next/link'
 import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
-import { LinhaComAcao } from '../LinhaComAcao'
+import { LinkDeAcao } from '../LinkDeAcao'
 import { AREAS_DO_GERENTE } from '../Navbar'
 import { Painel } from '../Painel'
 import { Seletor } from '../Seletor'
@@ -25,38 +25,19 @@ const SITUACOES = comTodos(
 )
 
 /**
- * "Ver unidades" e "Gerenciar" levam à lista de todas as unidades, sem empreendimento fixo: a
- * tela 56 do mapa (docs/dw-hub-wireframe-map.md), que ainda não existe. A `[empreendimentoId]`
- * não serve, porque é de um empreendimento só. Até a 56 nascer, a ação aparece desligada em vez
- * de apontar para uma rota que não existe — e não some, para a lacuna continuar à vista.
- * É a tela 56 que destrava as duas.
+ * Uma linha do estoque. Task 93 (reunião de 08/10): ninguém cadastra unidade, então a linha é o
+ * empreendimento com o valor do prédio, e não as contagens por estado de unidade.
  */
-const SEM_LISTA_DE_UNIDADES = (rotulo: string) =>
-	({ rotulo, desabilitada: true, dica: 'A lista de todas as unidades ainda não existe' }) as const
-
-/** Uma linha do estoque: contagens por `EstadoUnidade`. */
 export interface EmpreendimentoNoEstoque {
 	id: string
 	nome: string
-	/** Para onde a capa leva (as unidades, A10). */
+	/** Para onde a capa leva (a edição do empreendimento). */
 	href?: string
 	/** A primeira imagem da galeria, assinada; sem ela, a capa é o ícone do prédio. */
 	capa?: string | null
-	unidades: number
-	disponiveis: number
-	emNegociacao: number
-	reservadas: number
-	vendidas: number
-	bloqueadas: number
+	/** "R$ 281.000", ou "Valor a informar". */
+	valor: string
 	situacao: SituacaoEmpreendimento
-}
-
-export interface UnidadeBloqueada {
-	id: string
-	/** "Reserva do Vale · T3 · 1201" */
-	unidade: string
-	motivo: string
-	quando: string
 }
 
 export interface ImoveisProps {
@@ -64,21 +45,22 @@ export interface ImoveisProps {
 	/** A situação escolhida no seletor; null é todas. Recorta só a tabela de empreendimentos. */
 	situacao?: SituacaoEmpreendimento | null
 	aoFiltrarSituacao?: (situacao: SituacaoEmpreendimento | null) => void
-	disponiveis: { valor: number; detalhe: string }
-	emNegociacao: { valor: number; detalhe: string }
-	vendidasNoMes: { valor: number; detalhe: string }
+	publicados: { valor: number; detalhe: string }
+	preLancamento: { valor: number; detalhe: string }
+	/** Sem o valor do prédio, a venda não assina (task 93): o número que o Gerente tem de zerar. */
+	semValor: { valor: number; detalhe: string }
 	empreendimentos: EmpreendimentoNoEstoque[]
-	bloqueadas: UnidadeBloqueada[]
-	aoLiberar?: (id: string) => void
-	/** A unidade sendo desbloqueada agora: o link dela gira. */
-	liberando?: string | null
+	aoEditar?: (id: string) => void
+	/** Publica ou oculta no app, conforme a situação da linha (a mesma rota da antiga A10). */
+	aoAlternarPublicacao?: (id: string) => void
+	/** O empreendimento sendo publicado ou ocultado agora: o link dele gira. */
+	publicando?: string | null
 	/** Sem ela (a story), o botão da navbar sai desligado. */
 	aoNovoEmpreendimento?: () => void
 }
 
 /** A09 · Admin — imóveis (P3K8d). */
 export function Imoveis(props: ImoveisProps) {
-	const total = props.empreendimentos.reduce((soma, e) => soma + e.unidades, 0)
 	return (
 		<TelaHub
 			navbar={{
@@ -92,7 +74,7 @@ export function Imoveis(props: ImoveisProps) {
 		>
 			<Cabecalho
 				titulo="Imóveis"
-				subtitulo={`${props.empreendimentos.length} empreendimentos · ${total} unidades · estoque individual por unidade`}
+				subtitulo={`${props.empreendimentos.length} ${props.empreendimentos.length === 1 ? 'empreendimento' : 'empreendimentos'} · o cliente escolhe o andar, o valor é o do prédio`}
 			>
 				<Seletor
 					icone={Funnel}
@@ -104,29 +86,25 @@ export function Imoveis(props: ImoveisProps) {
 			</Cabecalho>
 			<div className="dwhub-indicadores">
 				<Indicador
-					rotulo="UNIDADES DISPONÍVEIS"
+					rotulo="PUBLICADOS"
 					icone={CircleCheck}
-					valor={String(props.disponiveis.valor)}
-					detalhe={props.disponiveis.detalhe}
+					valor={String(props.publicados.valor)}
+					detalhe={props.publicados.detalhe}
 				/>
 				<Indicador
-					rotulo="EM NEGOCIAÇÃO"
-					icone={Handshake}
-					valor={String(props.emNegociacao.valor)}
-					detalhe={props.emNegociacao.detalhe}
+					rotulo="PRÉ-LANÇAMENTO"
+					icone={EyeOff}
+					valor={String(props.preLancamento.valor)}
+					detalhe={props.preLancamento.detalhe}
 				/>
 				<Indicador
-					rotulo="VENDIDAS NO MÊS"
-					icone={BadgeCheck}
-					valor={String(props.vendidasNoMes.valor)}
-					detalhe={props.vendidasNoMes.detalhe}
+					rotulo="SEM VALOR INFORMADO"
+					icone={Banknote}
+					valor={String(props.semValor.valor)}
+					detalhe={props.semValor.detalhe}
 				/>
 			</div>
-			<Painel
-				titulo="Empreendimentos"
-				subtitulo="Situação das unidades por empreendimento"
-				acao={SEM_LISTA_DE_UNIDADES('Ver unidades')}
-			>
+			<Painel titulo="Empreendimentos" subtitulo="O valor do prédio e a situação no app">
 				<Tabela
 					respiro={12}
 					vazio={
@@ -136,13 +114,9 @@ export function Imoveis(props: ImoveisProps) {
 					}
 					colunas={[
 						{ rotulo: 'EMPREENDIMENTO', destaque: true },
-						{ rotulo: 'UNIDADES', largura: 90, alinhar: 'right' },
-						{ rotulo: 'DISPONÍVEIS', largura: 100, alinhar: 'right' },
-						{ rotulo: 'EM NEGOCIAÇÃO', largura: 132, alinhar: 'right' },
-						{ rotulo: 'RESERVADAS', largura: 110, alinhar: 'right' },
-						{ rotulo: 'VENDIDAS', largura: 90, alinhar: 'right' },
-						{ rotulo: 'BLOQUEADAS', largura: 110, alinhar: 'right' },
+						{ rotulo: 'VALOR', largura: 170, alinhar: 'right' },
 						{ rotulo: 'SITUAÇÃO', largura: 150 },
+						{ rotulo: 'AÇÕES', largura: 200 },
 					]}
 					linhas={props.empreendimentos.map(e => ({
 						id: e.id,
@@ -160,41 +134,26 @@ export function Imoveis(props: ImoveisProps) {
 								)}
 								{e.nome}
 							</span>,
-							String(e.unidades),
-							String(e.disponiveis),
-							String(e.emNegociacao),
-							String(e.reservadas),
-							String(e.vendidas),
-							String(e.bloqueadas),
+							e.valor,
 							<Selo key="situacao" tom={SITUACAO[e.situacao].tom}>
 								{SITUACAO[e.situacao].rotulo}
 							</Selo>,
+							<span key="acoes" className="dwhub-acoes-linha">
+								{props.aoEditar ? (
+									<LinkDeAcao aoClicar={() => props.aoEditar?.(e.id)}>Editar</LinkDeAcao>
+								) : null}
+								{props.aoAlternarPublicacao ? (
+									<LinkDeAcao
+										carregando={props.publicando === e.id}
+										aoClicar={() => props.aoAlternarPublicacao?.(e.id)}
+									>
+										{e.situacao === 'PUBLICADO' ? 'Ocultar do app' : 'Publicar no app'}
+									</LinkDeAcao>
+								) : null}
+							</span>,
 						],
 					}))}
 				/>
-			</Painel>
-			<Painel
-				titulo="Unidades bloqueadas"
-				subtitulo="Fora do estoque por decisão do Gerente"
-				acao={SEM_LISTA_DE_UNIDADES('Gerenciar')}
-				compacto
-			>
-				{props.bloqueadas.length === 0 ? <p className="dwhub-vazio">Nenhuma unidade bloqueada.</p> : null}
-				{props.bloqueadas.map(b => (
-					<LinhaComAcao
-						key={b.id}
-						icone={Lock}
-						tom="danger"
-						titulo={b.unidade}
-						detalhe={b.motivo}
-						quando={b.quando}
-						acao={{
-							rotulo: 'Desbloquear',
-							carregando: props.liberando === b.id,
-							aoClicar: () => props.aoLiberar?.(b.id),
-						}}
-					/>
-				))}
 			</Painel>
 		</TelaHub>
 	)
