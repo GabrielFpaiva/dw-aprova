@@ -109,10 +109,13 @@ for (const codigo of LISTAS) {
 
 /**
  * Abas com busca ao lado vazavam no desktop estreito (item 69): A07 a 1280 px, B02 e D04 a 1024.
- * A A07 a 1024 fica de fora: a navbar do administrador, com cinco áreas e a ação, não cabe ali.
+ * A A07 a 1024 ficava de fora: a navbar do administrador, com cinco áreas e a ação, não cabia ali. Desde
+ * a task 47 a navbar vira gaveta quando não cabe, e a A07 a 1024 entra. A navbar real de cada papel, com
+ * a busca e o sino, é medida no app em `e2e/navbar-a-1024.spec.ts`.
  */
 for (const [codigo, largura] of [
 	['A07', 1280],
+	['A07', 1024],
 	['B02', 1024],
 	['D04', 1024],
 ] as const) {

@@ -644,6 +644,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   o `EstadoDaTela` (carregando e erro). Quem muda a área ativa ou a ação da tela pronta muda essa
   também, ou o menu pisca na área errada enquanto lê e fica errado se a leitura falha. *#172,
   `DisponibilidadeConectada`.*
+- **Foco num pedaço que some sem clique.** O Esc que fecha a gaveta devolve o foco ao botão, mas a
+  barra que vira gaveta sozinha (a janela estreitou) também esconde o menu e as ações: o foco de
+  teclado caía no `body`. Quando a troca é automática, quem tinha o foco e saiu de vista passa o foco
+  adiante (ao botão da gaveta, ou ao item da tela ao sair dela). *#233, `Navbar` com `data-gaveta`.*
 - **Tela fora do menu com área ativa.** `ativa` põe `aria-current="page"` no item: a tela que não é
   dele (a central de notificações) não destaca nenhum (`NavbarProps.ativa`). A Auditoria destaca a
   Visão geral só porque o pen a desenha assim. *#227, G02.*
