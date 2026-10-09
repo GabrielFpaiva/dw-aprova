@@ -906,6 +906,27 @@
 	font-weight: inherit;
 }
 
+/* A largura da coluna vem do pen (`Coluna.largura`, em `--coluna-largura`); sem ela a coluna ocupa o
+   que sobra (fill_container). Numa variável, e não no `style` da célula, para o cartão do celular poder
+   desfazê-la (task 91). */
+.dwhub-tabela :is(th, td)[data-largura] {
+	width: var(--coluna-largura);
+	flex-shrink: 0;
+}
+
+.dwhub-tabela :is(th, td):not([data-largura]) {
+	flex: 1;
+	min-width: 0;
+}
+
+.dwhub-tabela th {
+	text-align: left;
+}
+
+.dwhub-tabela :is(th, td)[data-alinhar="right"] {
+	text-align: right;
+}
+
 .dwhub-tabela-colunas {
 	display: flex;
 	gap: var(--espaco-4);
@@ -4359,14 +4380,87 @@ html:has(.dwhub-fundo-escurecido) {
 	}
 
 	/*
-	 * Tabela com rolagem de lado (item 11). A `<table>` vira a área de rolagem, e a grade de uma coluna
-	 * só (`minmax(max-content, 1fr)`) dá ao cabeçalho e ao corpo a mesma largura: a do conteúdo, ou a
-	 * do painel se o conteúdo couber. As colunas fluidas mantêm o texto inteiro em vez de ir a 0 px.
+	 * Tabela em cartões (task 91, reunião de 08/10), no lugar da rolagem de lado do item 11: cada linha
+	 * vira um cartão empilhado, e nada rola de lado. O cabeçalho sai da vista mas fica para o leitor de
+	 * tela; cada célula mostra o próprio rótulo (`data-rotulo`) em cima do valor. O título (a coluna em
+	 * destaque) abre o cartão sem rótulo, a caixa de seleção vai para o canto e as ações fecham o cartão.
 	 */
-	.dwhub-tabela {
-		display: grid;
-		grid-template-columns: minmax(max-content, 1fr);
-		overflow-x: auto;
+	.dwhub-tabela tbody {
+		gap: var(--espaco-8);
+		padding: var(--espaco-8);
+	}
+
+	.dwhub-tabela thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	.dwhub-tabela tbody tr,
+	.dwhub-tabela tbody tr:first-child {
+		border: 1px solid var(--border-soft);
+		border-radius: var(--radius-card);
+	}
+
+	.dwhub-tabela tbody tr:not(.dwhub-tabela-linha) {
+		border: 0;
+	}
+
+	.dwhub-tabela-linha {
+		position: relative;
+		flex-direction: column;
+		align-items: stretch;
+		gap: var(--espaco-5);
+		padding: var(--espaco-10);
+	}
+
+	.dwhub-tabela-linha > td,
+	.dwhub-tabela-linha > td[data-largura],
+	.dwhub-tabela-linha > td:not([data-largura]) {
+		width: auto;
+		flex: none;
+		min-width: 0;
+		text-align: left;
+		overflow-wrap: anywhere;
+	}
+
+	.dwhub-tabela-linha > td[data-rotulo]:not([data-titulo], [data-acoes])::before {
+		content: attr(data-rotulo);
+		/* biome-ignore lint/suspicious/noDuplicateProperties: o leitor de tela ja le o cabecalho da coluna, e o texto alternativo vazio impede o rotulo desenhado de ser lido de novo; a declaracao de cima fica para o navegador que nao entende a barra */
+		content: attr(data-rotulo) / "";
+		display: block;
+		margin-bottom: var(--espaco-1);
+		color: var(--text-muted);
+		font-size: var(--texto-1);
+		font-weight: 700;
+		letter-spacing: 0.4px;
+	}
+
+	.dwhub-tabela-linha > td[data-titulo] {
+		font-size: var(--texto-4);
+	}
+
+	/* O título não passa por baixo da caixa de seleção do canto. */
+	.dwhub-tabela-linha:has(> td[data-marcador]) > td[data-titulo] {
+		padding-right: var(--espaco-16);
+	}
+
+	.dwhub-tabela-linha > td[data-marcador] {
+		position: absolute;
+		top: var(--espaco-10);
+		right: var(--espaco-10);
+	}
+
+	.dwhub-tabela-linha > td[data-acoes] {
+		padding-top: var(--espaco-5);
+		border-top: 1px solid var(--border-soft);
+	}
+
+	.dwhub-tabela-linha > td[data-acoes] .dwhub-tabela-acoes {
+		flex-wrap: wrap;
 	}
 
 	/* Cabeçalho de página, de entidade e abas: o que não cabe desce de linha. */

@@ -231,6 +231,14 @@ export const OrdenadoPorRecentes: StoryObj<typeof LeadsParaRecuperar> = {
 	},
 }
 
+/**
+ * A seleção em lote ligada (alterações de 01/10): o "Selecionar" abre a coluna das caixas. Fora da régua;
+ * existe para a e2e de celular medir o cartão com a caixa no canto (task 91).
+ */
+export const ComSelecaoEmLote: StoryObj<typeof LeadsParaRecuperar> = {
+	args: { ...Padrao.args, aoDelegarEmLote: () => {}, aoEnviarEmLote: () => {} },
+}
+
 /** Ninguém para recuperar: a frase no lugar das linhas. */
 export const Vazia: StoryObj<typeof LeadsParaRecuperar> = {
 	args: {

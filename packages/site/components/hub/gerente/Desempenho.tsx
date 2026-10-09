@@ -96,7 +96,7 @@ export function Desempenho(props: DesempenhoProps) {
 						{ rotulo: 'VENDAS / META', largura: 180, alinhar: 'right' },
 						{ rotulo: 'VGV', largura: 170, alinhar: 'right' },
 						{ rotulo: 'COMISSÃO', largura: 210, alinhar: 'right' },
-						{ rotulo: 'AÇÕES', largura: 150 },
+						{ rotulo: 'AÇÕES', largura: 150, acoes: true },
 					]}
 					linhas={props.corretores.map(c => ({
 						id: c.id,

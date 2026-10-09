@@ -9,6 +9,10 @@ export interface Coluna {
 	alinhar?: 'right'
 	/** A coluna do nome: texto primário em negrito. */
 	destaque?: boolean
+	/** A coluna dos botões da linha: no celular ela fecha o cartão, sem rótulo (task 91). */
+	acoes?: boolean
+	/** A coluna da caixa de seleção em lote (A02): no celular ela vai para o canto do cartão. */
+	selecao?: boolean
 }
 
 export interface LinhaDaTabela {
@@ -78,16 +82,45 @@ function aoClicarNaLinha(href: string) {
 	}
 }
 
-/** Tabela do Hub: faixa de colunas em $bg e linhas com divisória (A02 · Corpo, KWGJ8). */
+/**
+ * A largura do pen vai numa variável (`--coluna-largura`), e não num `width` no `style`: abaixo de
+ * 900 px a linha vira cartão (task 91) e a célula ocupa a largura dele, coisa que um estilo fixo na
+ * célula não deixaria o CSS desfazer. No desktop a regra do `catalogo.css` aplica a mesma largura.
+ */
+function atributosDaColuna(coluna: Coluna) {
+	return {
+		style:
+			coluna.largura === undefined
+				? undefined
+				: ({ '--coluna-largura': `${coluna.largura}px` } as CSSProperties),
+		'data-largura': coluna.largura === undefined ? undefined : true,
+		'data-alinhar': coluna.alinhar,
+	}
+}
+
+/**
+ * O título do cartão no celular: a coluna em destaque (o nome) ou, sem ela, a primeira coluna com
+ * rótulo que não é a caixa de seleção nem a das ações.
+ */
+function indiceDoTitulo(colunas: Coluna[]): number {
+	const destaque = colunas.findIndex(coluna => coluna.destaque)
+	if (destaque !== -1) return destaque
+	return colunas.findIndex(coluna => coluna.rotulo !== '' && !coluna.selecao && !coluna.acoes)
+}
+
+/**
+ * Tabela do Hub: faixa de colunas em $bg e linhas com divisória (A02 · Corpo, KWGJ8). Abaixo de 900 px
+ * cada linha vira um cartão empilhado (task 91, reunião de 08/10): o cabeçalho sai da vista e cada
+ * célula mostra o próprio rótulo (`data-rotulo`), com o título em cima e as ações embaixo.
+ */
 export function Tabela({ colunas, linhas, respiro = 13, vazio }: TabelaProps) {
-	const estilo = (coluna: Coluna) =>
-		coluna.largura === undefined ? { flex: 1, minWidth: 0 } : { width: coluna.largura, flexShrink: 0 }
+	const titulo = indiceDoTitulo(colunas)
 	return (
 		<table className="dwhub-tabela" style={{ '--tabela-respiro': espaco(respiro) } as CSSProperties}>
 			<thead>
 				<tr className="dwhub-tabela-colunas">
 					{colunas.map(coluna => (
-						<th key={coluna.rotulo} style={{ ...estilo(coluna), textAlign: coluna.alinhar ?? 'left' }}>
+						<th key={coluna.rotulo} {...atributosDaColuna(coluna)}>
 							{coluna.rotulo}
 						</th>
 					))}
@@ -115,8 +148,12 @@ export function Tabela({ colunas, linhas, respiro = 13, vazio }: TabelaProps) {
 							return (
 								<td
 									key={coluna.rotulo}
+									{...atributosDaColuna(coluna)}
 									data-destaque={coluna.destaque || undefined}
-									style={{ ...estilo(coluna), textAlign: coluna.alinhar }}
+									data-rotulo={coluna.rotulo || undefined}
+									data-titulo={i === titulo || undefined}
+									data-acoes={coluna.acoes || undefined}
+									data-marcador={coluna.selecao || undefined}
 								>
 									{celula}
 								</td>

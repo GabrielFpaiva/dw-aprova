@@ -177,7 +177,7 @@ export function Equipe(props: EquipeProps) {
 						{ rotulo: 'CARTEIRA / CARGA', largura: 170, alinhar: 'right' },
 						{ rotulo: 'ÚLTIMA ATIVIDADE', largura: 140, alinhar: 'right' },
 						{ rotulo: 'SITUAÇÃO', largura: 175 },
-						{ rotulo: 'AÇÕES', largura: 190 },
+						{ rotulo: 'AÇÕES', largura: 190, acoes: true },
 					]}
 					linhas={props.pessoas.map(p => ({
 						id: p.id,
