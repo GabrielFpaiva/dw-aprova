@@ -20,6 +20,11 @@ export const NegociacaoDoCorretorOutputSchema = DetalheDaNegociacaoOutputSchema.
 	 * a API de antes (sem o campo) não mostra nada.
 	 */
 	acoes: z.array(z.enum(ACOES_DA_NEGOCIACAO_DO_CORRETOR)),
+	/**
+	 * O último aviso de desistência (task 44): a B08 diz que já avisou e o botão vira "Avisar de novo".
+	 * `peloLeitor` escolhe entre "Você avisou" e o nome de quem avisou antes de uma troca de carteira.
+	 */
+	desistenciaAvisada: z.object({ em: z.date(), por: z.string(), peloLeitor: z.boolean() }).nullable(),
 })
 
 /**

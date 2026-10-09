@@ -29,6 +29,10 @@ const DO_FINANCIAMENTO: [RegExp, string][] = [
 	[/\/entrevista$/, 'Entrevista da renda informal registrada.'],
 ]
 
+/** A troca e o cancelamento da B08 fechavam o diálogo calados (task 44, pergunta 1). */
+export const UNIDADE_TROCADA = 'Unidade trocada.'
+export const NEGOCIACAO_CANCELADA = 'Negociação cancelada.'
+
 export function avisoDaAcaoDoFinanciamento(caminho: string): string | null {
 	return DO_FINANCIAMENTO.find(([rota]) => rota.test(caminho))?.[1] ?? null
 }

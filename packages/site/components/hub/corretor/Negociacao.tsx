@@ -18,6 +18,7 @@ import { AnimatePresence } from 'motion/react'
 import { type ReactNode, useRef } from 'react'
 import type { EstadoDoBotao } from '@/lib/hub/acoesDaNegociacao'
 import type { FinanceiroLido } from '@/lib/hub/financeiro'
+import { type DesistenciaAvisada, notaDaDesistencia, rotuloDoAvisar } from '@/lib/hub/desistencia'
 import { listaPorExtenso } from '@/lib/hub/formatar'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
@@ -27,6 +28,7 @@ import { Colunas } from '../Colunas'
 import { EntraAoTrocar } from '../EntraAoTrocar'
 import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
 import { ListaDados } from '../ListaDados'
+import { Nota } from '../Nota'
 import { Painel } from '../Painel'
 import { PainelDoFinanceiro } from '../PainelDoFinanceiro'
 import { Selo, type TomSelo } from '../Selo'
@@ -117,6 +119,8 @@ export interface NegociacaoDoCorretorProps {
 	aoTrocar?: () => void
 	aoCancelar?: () => void
 	aoAvisarDesistencia?: () => void
+	/** O último aviso de desistência (task 44): a nota abaixo do cabeçalho e o "Avisar de novo". */
+	desistenciaAvisada?: DesistenciaAvisada | null
 	aoSinalizarDocumentacao?: () => void
 	/** Os documentos obrigatórios que faltam (nomes). Com algum faltando, o painel leva a anexá-los. */
 	documentosQueFaltam?: readonly string[]
@@ -228,6 +232,16 @@ function EnviarAssinado(props: {
 
 /** B08 · Corretor — negociação (P8i5D; em contrato assinado, XHcq3). */
 export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
+	// só junto do botão de avisar: a nota diz o que o botão já fez
+	const textoDoAviso =
+		props.acoes.avisarDesistencia && !props.somenteLeitura
+			? notaDaDesistencia(props.desistenciaAvisada)
+			: null
+	const jaAvisou = textoDoAviso ? (
+		<Nota tom="warn" icone={TriangleAlert}>
+			{textoDoAviso}
+		</Nota>
+	) : null
 	const botoes = props.somenteLeitura ? null : (
 		<>
 			{/* Na aba do cliente (B16), o WhatsApp mora no cabeçalho do cliente, não aqui. */}
@@ -256,7 +270,7 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 			)}
 			{props.acoes.avisarDesistencia ? (
 				<Botao variante="secundario" icone={TriangleAlert} aoClicar={props.aoAvisarDesistencia}>
-					Avisar o Gerente que o cliente quer desistir
+					{rotuloDoAvisar(props.desistenciaAvisada)}
 				</Botao>
 			) : null}
 			{/* Na página, a entrega é o "Atualizar etapa" da navbar; na aba do cliente não há navbar. */}
@@ -538,6 +552,7 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 					<span>{props.dados}</span>
 					{botoes ? <div className="dwhub-barra-da-aba-acoes">{botoes}</div> : null}
 				</div>
+				{jaAvisou}
 				{jornada}
 				{avisos}
 			</>
@@ -566,6 +581,7 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 			>
 				{botoes}
 			</CabecalhoEntidade>
+			{jaAvisou}
 			<Abas
 				ativa={props.abaAtiva}
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDaNegociacao)}

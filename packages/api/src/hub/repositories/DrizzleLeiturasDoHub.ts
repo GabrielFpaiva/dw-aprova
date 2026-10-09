@@ -691,7 +691,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 
 	private async negociacaoCompleta(
 		id: string,
-	): Promise<Omit<NegociacaoDoCorretorLida, 'contagem' | 'acoes'> | null> {
+	): Promise<Omit<NegociacaoDoCorretorLida, 'contagem' | 'acoes' | 'desistenciaAvisada'> | null> {
 		const base = await this.cabecalhoDaNegociacao(id)
 		if (!base) return null
 		const { financiamento, pendencia } = await doCorretor.financiamentoEPendencia(id)
@@ -1143,6 +1143,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				lida.financiamento?.etapa ?? null,
 				lida.financiamento?.assinatura ?? null,
 			),
+			desistenciaAvisada: await doCorretor.desistenciaAvisada(id, corretorId),
 		}
 	}
 

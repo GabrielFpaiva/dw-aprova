@@ -914,11 +914,19 @@ export interface NegociacaoDoGerenteLida extends NegociacaoComFinanciamentoLida 
 }
 export type AcaoDaNegociacaoDoCorretor = (typeof ACOES_DA_NEGOCIACAO_DO_CORRETOR)[number]
 
+/** O último aviso de desistência (task 44): quando, por quem, e se foi quem lê. */
+export interface DesistenciaAvisadaLida {
+	em: Date
+	por: string
+	peloLeitor: boolean
+}
+
 export interface NegociacaoDoCorretorLida extends NegociacaoComFinanciamentoLida {
 	/** Completo, para o WhatsApp. */
 	telefone: string | null
 	contagem: ContagemDaNegociacaoLida
 	acoes: AcaoDaNegociacaoDoCorretor[]
+	desistenciaAvisada: DesistenciaAvisadaLida | null
 }
 
 export interface VisaoGeralDoCorrespondenteLida {
