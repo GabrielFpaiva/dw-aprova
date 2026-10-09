@@ -19,10 +19,11 @@ const valido = {
 	email: '',
 	origem: '',
 	observacao: '',
+	primeiroImovel: 'NAO',
 }
 
 describe('novo lead · validação (a mesma régua do POST /leads/cadastro)', () => {
-	it('nome, CPF e telefone bastam: o e-mail é opcional', () => {
+	it('nome, CPF, telefone e o primeiro imóvel bastam: o e-mail é opcional', () => {
 		expect(validarLead(valido)).toEqual({})
 	})
 
@@ -57,6 +58,20 @@ describe('novo lead · validação (a mesma régua do POST /leads/cadastro)', ()
 	})
 })
 
+/** Task 84 (reunião de 08/10): o "Novo lead" também cadastra o cliente, e pergunta o primeiro imóvel. */
+describe('novo lead · primeiro imóvel', () => {
+	it('é obrigatório', () => {
+		expect(validarLead({ ...valido, primeiroImovel: '' }).primeiroImovel).toBe(
+			'Responda se é o primeiro imóvel.',
+		)
+	})
+
+	it('vai no corpo como sim ou não', () => {
+		expect(corpoDoLead(valido).primeiroImovel).toBe(false)
+		expect(corpoDoLead({ ...valido, primeiroImovel: 'SIM' }).primeiroImovel).toBe(true)
+	})
+})
+
 describe('novo lead · corpo do POST /leads/cadastro', () => {
 	it('sem máscara e sem espaço nas pontas', () => {
 		expect(corpoDoLead({ ...valido, nome: ' Marcos Vieira ', email: ' marcos@exemplo.com ' })).toEqual({
@@ -65,6 +80,7 @@ describe('novo lead · corpo do POST /leads/cadastro', () => {
 			telefone: '83998765432',
 			email: 'marcos@exemplo.com',
 			consentimento: true,
+			primeiroImovel: false,
 		})
 	})
 

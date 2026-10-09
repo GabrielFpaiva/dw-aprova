@@ -15,6 +15,7 @@ const base: Props = {
 		telefone: '(83) 9 9912-4477',
 		email: 'ana.paula.santos@gmail.com',
 		estadoCivil: 'UNIAO_ESTAVEL',
+		primeiroImovel: 'NAO',
 	},
 	estado: { tipo: 'formulario' },
 }
@@ -87,6 +88,34 @@ describe('hub · novo cliente · estado civil', () => {
 		})
 		expect(html).toContain('Escolha o estado civil.')
 		expect(html).toContain('Estado civil em branco')
+		expect(html).toContain('aria-invalid="true"')
+	})
+})
+
+/** Task 84 (reunião de 08/10): "É o primeiro imóvel do cliente?", obrigatório no cadastro. */
+describe('hub · novo cliente · primeiro imóvel', () => {
+	it('a pergunta tem Sim e Não e mostra a resposta escolhida', () => {
+		const html = tela({})
+		expect(html).toContain('É o primeiro imóvel do cliente?')
+		expect(html).toMatch(/<option value="SIM">Sim<\/option>/)
+		expect(html).toMatch(/<option value="NAO" selected="">Não<\/option>/)
+	})
+
+	it('sem resposta, o erro vai embaixo do campo e a pendência entra na lista', () => {
+		const html = tela({
+			valores: { ...base.valores, primeiroImovel: '' },
+			estado: {
+				tipo: 'invalido',
+				erros: {
+					primeiroImovel: {
+						mensagem: 'Responda se é o primeiro imóvel.',
+						pendencia: 'Primeiro imóvel em branco',
+					},
+				},
+			},
+		})
+		expect(html).toContain('Responda se é o primeiro imóvel.')
+		expect(html).toContain('Primeiro imóvel em branco')
 		expect(html).toContain('aria-invalid="true"')
 	})
 })

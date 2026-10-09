@@ -1,7 +1,8 @@
 import type { CampoComErro, CampoDoCliente, ErroDoCampo } from '@/components/hub/gerente/NovoCliente'
 import { ehEstadoCivil } from './estadoCivil'
+import { erroDoPrimeiroImovel, primeiroImovelDoPedido } from './primeiroImovel'
 
-/** Os quatro campos. A caixa de autorização da consulta saiu com a task 58 (o Serasa saiu do fluxo). */
+/** Os campos do formulário. A caixa de autorização da consulta saiu com a task 58 (o Serasa saiu do fluxo). */
 export type ValoresDoCadastro = Record<CampoDoCliente, string>
 
 export function somenteDigitos(valor: string): string {
@@ -119,6 +120,7 @@ export function validarCadastro(v: ValoresDoCadastro): Partial<Record<CampoComEr
 		telefone: erroDoTelefone(v.telefone),
 		email: erroDoEmail(v.email),
 		estadoCivil: erroDoEstadoCivil(v.estadoCivil),
+		primeiroImovel: erroDoPrimeiroImovel(v.primeiroImovel),
 	}
 	for (const [campo, erro] of Object.entries(porCampo)) if (erro) erros[campo as CampoComErro] = erro
 	return erros
@@ -136,6 +138,7 @@ export function corpoDoCadastro(v: ValoresDoCadastro) {
 		telefone: somenteDigitos(v.telefone),
 		email: v.email.trim(),
 		estadoCivil: v.estadoCivil,
+		primeiroImovel: primeiroImovelDoPedido(v.primeiroImovel),
 	}
 }
 

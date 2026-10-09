@@ -26,4 +26,17 @@ describe('cabeçalho da A04/B16/D05', () => {
 			'CPF •••.482.•••-••  ·  Viúvo(a)  ·  cliente desde 12/08/2026',
 		)
 	})
+
+	/** Task 84: a resposta do primeiro imóvel vai depois do estado civil; some para quem não respondeu. */
+	it('com o primeiro imóvel respondido, ele entra depois do estado civil', () => {
+		expect(dadosDoCabecalhoDoCliente({ ...base, estadoCivil: 'CASADO', primeiroImovel: true })).toBe(
+			'CPF •••.482.•••-••  ·  (83) 9••••-4821  ·  Casado(a)  ·  Primeiro imóvel  ·  cliente desde 12/08/2026',
+		)
+		expect(dadosDoCabecalhoDoCliente({ ...base, estadoCivil: null, primeiroImovel: false })).toBe(
+			'CPF •••.482.•••-••  ·  (83) 9••••-4821  ·  Não é o primeiro imóvel  ·  cliente desde 12/08/2026',
+		)
+		expect(dadosDoCabecalhoDoCliente({ ...base, estadoCivil: null, primeiroImovel: null })).toBe(
+			'CPF •••.482.•••-••  ·  (83) 9••••-4821  ·  cliente desde 12/08/2026',
+		)
+	})
 })

@@ -15,9 +15,13 @@ export const ObterClienteInputSchema = z.object({
 	id: z.uuid(),
 })
 
-/** O resumo da lista e, só no detalhe, o estado civil declarado (task 57); nulo para quem não declarou. */
+/**
+ * O resumo da lista e, só no detalhe, o estado civil declarado (task 57) e a resposta do primeiro imóvel
+ * (task 84); os dois nulos para quem não declarou.
+ */
 export const ObterClienteOutputSchema = ClienteResumoSchema.extend({
 	estadoCivil: z.enum(EstadoCivil).nullable(),
+	primeiroImovel: z.boolean().nullable(),
 })
 
 @injectable()
@@ -55,6 +59,7 @@ export class ObterCliente extends Handler<typeof ObterClienteInputSchema, typeof
 			telefone: cliente.telefone,
 			corretorId: cliente.corretorId?.value ?? null,
 			estadoCivil: cliente.estadoCivil,
+			primeiroImovel: cliente.primeiroImovel,
 		}
 	}
 }

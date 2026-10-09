@@ -1,5 +1,15 @@
 import { sql } from 'drizzle-orm'
-import { check, index, integer, pgEnum, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
+import {
+	boolean,
+	check,
+	index,
+	integer,
+	pgEnum,
+	pgTable,
+	timestamp,
+	uuid,
+	varchar,
+} from 'drizzle-orm/pg-core'
 import { usuario } from './usuario'
 
 /**
@@ -55,6 +65,11 @@ export const cliente = pgTable(
 		rendaValorCentavos: integer('renda_valor_centavos'),
 		/** Nulo para quem não declarou: todo cliente de antes da task 57 e o do app, que não pergunta. */
 		estadoCivil: estadoCivil('estado_civil'),
+		/**
+		 * "É o seu primeiro imóvel?" (task 84, reunião de 08/10): obrigatório no cadastro do Hub, só registra.
+		 * Nulo para quem não respondeu: todo cliente de antes da task 84, o da captura e o do app.
+		 */
+		primeiroImovel: boolean('primeiro_imovel'),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},

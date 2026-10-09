@@ -1,5 +1,6 @@
-import { IdCard, Mail, Megaphone, Phone, User, UserPlus } from 'lucide-react'
+import { Home, IdCard, Mail, Megaphone, Phone, User, UserPlus } from 'lucide-react'
 import { type CampoDoLead, ORIGENS_DO_LEAD, type ValoresDoLead } from '@/lib/hub/cadastroDeLead'
+import { OPCOES_DO_PRIMEIRO_IMOVEL } from '@/lib/hub/primeiroImovel'
 import { AreaDeTexto } from '../AreaDeTexto'
 import { Campo } from '../Campo'
 import { CampoDeEscolha } from '../CampoDeEscolha'
@@ -90,6 +91,17 @@ export function DialogoDeNovoLead(props: DialogoDeNovoLeadProps) {
 				inputMode="email"
 				placeholder="nome@exemplo.com"
 				{...campo('email')}
+			/>
+			{/* Task 84 (reunião de 08/10): obrigatório, como na A14; só fica registrado no cliente. */}
+			<CampoDeEscolha
+				rotulo="É o primeiro imóvel do cliente?"
+				icone={Home}
+				vazio="Escolha sim ou não"
+				opcoes={OPCOES_DO_PRIMEIRO_IMOVEL}
+				value={valores.primeiroImovel}
+				erro={erros.primeiroImovel}
+				disabled={enviando}
+				onChange={e => props.aoMudar?.('primeiroImovel', e.target.value)}
 			/>
 			{/* De onde veio e o que o corretor anotou: opcionais (decisão do Gabriel, 30/09). */}
 			<CampoDeEscolha

@@ -96,6 +96,7 @@ describe('lead · POST /leads/cadastro', () => {
 				cpf: CPF,
 				telefone: '83998765432',
 				consentimento: true,
+				primeiroImovel: true,
 				...extra,
 			}),
 		})

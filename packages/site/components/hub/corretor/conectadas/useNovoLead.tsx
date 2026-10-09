@@ -25,6 +25,7 @@ const LEAD_VAZIO: ValoresDoLead = {
 	email: '',
 	origem: '',
 	observacao: '',
+	primeiroImovel: '',
 }
 
 /**

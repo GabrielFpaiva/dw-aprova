@@ -93,6 +93,9 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 		await corretor.getByRole('textbox', { name: 'Telefone' }).fill(CLIENTE.telefone)
 		await corretor.getByRole('textbox', { name: 'E-mail' }).fill(CLIENTE.email)
 		await corretor.getByRole('combobox', { name: 'Estado civil' }).selectOption({ label: 'Solteiro(a)' })
+		await corretor
+			.getByRole('combobox', { name: 'É o primeiro imóvel do cliente?' })
+			.selectOption({ label: 'Sim' })
 		await corretor.getByRole('button', { name: 'Criar cliente' }).click()
 
 		await expect(corretor.getByRole('heading', { level: 1, name: CLIENTE.nome })).toBeVisible()

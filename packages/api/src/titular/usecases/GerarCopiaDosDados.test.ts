@@ -34,6 +34,7 @@ const DADOS: DadosDoTitular = {
 		renda: null,
 		rendaValorCentavos: null,
 		estadoCivil: null,
+		primeiroImovel: null,
 	},
 	jornada: [],
 	lead: [],
