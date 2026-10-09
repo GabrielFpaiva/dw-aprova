@@ -12,9 +12,9 @@ services:
     region: virginia
     plan: starter
     healthCheckPath: /health
-    autoDeployTrigger: commit
-    # Roda a migration antes de trocar para a nova versão, contra o mesmo DATABASE_URL da API.
-    preDeployCommand: bun x drizzle-kit migrate --config=packages/api/drizzle.config.ts
+    # O deploy é comandado pelo GitHub Actions (.github/workflows/release.yml), depois da migration: com o
+    # auto-deploy ligado, a API nova podia subir antes do banco. Ver docs/release-pipeline.md.
+    autoDeployTrigger: off
     envVars:
       - key: PORT
         value: 3333

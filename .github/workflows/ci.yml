@@ -5,6 +5,16 @@ on:
     branches: [main]
 
 jobs:
+  # Os workflows de release mexem em produção: um erro de sintaxe ou de expressão só apareceria no merge.
+  actionlint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash <(curl -s https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash) 1.7.7
+      - run: ./actionlint -color
+
   # O mesmo build que o Render faz a cada deploy. Sem ele, um Dockerfile quebrado so aparece
   # depois do merge, com a API da main fora do ar.
   api-docker-build:
