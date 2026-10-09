@@ -26,6 +26,10 @@ export class MockDocumentoPersonalizadoRepository extends DocumentoPersonalizado
 		return guardada ? copiar(guardada) : null
 	}
 
+	async delete(id: string): Promise<void> {
+		this.registros.delete(id)
+	}
+
 	async findDoCliente(clienteId: string): Promise<DocumentoPersonalizado[]> {
 		return [...this.registros.values()].filter(v => v.clienteId.value === clienteId).map(copiar)
 	}

@@ -36,6 +36,10 @@ export class DrizzleDocumentoPersonalizadoRepository extends DocumentoPersonaliz
 		return row ? toEntity(row) : null
 	}
 
+	async delete(id: string, tx?: Transaction): Promise<void> {
+		await (tx ?? db).delete(vagaTable).where(eq(vagaTable.id, id))
+	}
+
 	async findDoCliente(clienteId: string, tx?: Transaction): Promise<DocumentoPersonalizado[]> {
 		const rows = await (tx ?? db)
 			.select()

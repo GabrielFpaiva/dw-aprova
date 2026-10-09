@@ -1,6 +1,7 @@
 export * from './AbrirArquivoDoDocumento'
 export * from './AprovarDocumento'
 export * from './BaixarDocumento'
+export * from './CancelarPedidoDeDocumento'
 export * from './ConfirmarAnexo'
 export * from './ConfirmarDocumentoDoOnboarding'
 export * from './carregarNoAlcance'
