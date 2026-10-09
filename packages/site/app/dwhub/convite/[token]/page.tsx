@@ -6,6 +6,7 @@ import type { ClipboardEvent, FormEvent, KeyboardEvent } from 'react'
 import { use, useEffect, useRef, useState } from 'react'
 import { IconeWhatsApp } from '@/components/hub/BotaoWhatsApp'
 import { type AuthErrors, confirmarEnrollMfa, EXIGIR_2FA, entrar, iniciarEnrollMfa } from '@/lib/auth'
+import { erroDoTamanhoDaSenha } from '@/lib/auth/senha'
 import { mascararCpf } from '@/lib/hub/cadastroDeCliente'
 import { aceiteCompleto, dadosDoAceite, errosDoCorretor, mascararWhatsapp } from '@/lib/hub/conviteDeCorretor'
 import { AuthLayout } from '../../components/AuthLayout'
@@ -162,14 +163,10 @@ export default function ConvitePage({ params }: PageProps) {
 			return
 		}
 
-		if (senha.length < 12) {
-			setErroSenha('A senha precisa ter pelo menos 12 caracteres.')
-			return
-		}
-		// o teto da API (`AceitarConvite`), que é o do bcrypt no Auth: acima dele, a API recusava e a
-		// tela dizia "pelo menos 12" a quem tinha digitado demais
-		if (senha.length > 72) {
-			setErroSenha('A senha pode ter no máximo 72 caracteres.')
+		// o teto da API (`AceitarConvite`), que é o do bcrypt no Auth, em bytes (task 40)
+		const tamanho = erroDoTamanhoDaSenha(senha)
+		if (tamanho) {
+			setErroSenha(tamanho)
 			return
 		}
 		if (senha !== confirmarSenha) {
