@@ -337,6 +337,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   "Reanexado"). A B09 já separa as linhas pela chave (`chaveDaLinha`); toda leitura nova por documento
   agrupa por documento ou por vaga, com o pareamento de `devolucoesEmAberto` (`vagasDoHistorico`), e
   testa com dois contracheques. *#150, histórico dos documentos.*
+- **A tela promete o aviso pela regra, esquecendo quem lê.** A B09 dizia "o Gerente foi avisado" com o
+  correspondente inativo, pela mesma régua do `responsavelOuGerentes`, mas o Gerente também anexa por
+  ela, e o `derivar` tira o autor dos destinatários: com um Gerente só, o aviso não ia a ninguém. A
+  leitura que diz "quem foi avisado" aplica a regra inteira, filtro do autor incluso, para quem lê
+  (`avisoDoAnexo`, com `NINGUEM`). *Review da task 48.*
 
 ### 3. Estado assíncrono na tela
 
@@ -573,6 +578,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   E a rota certa para o papel só serve se o aviso aponta para ela: a regra que não devolve `alvo` fica
   com a entidade do evento, e o `processo_caixa` (a C02, do correspondente) mandava o corretor a
   `/dwhub`. Aviso a quem não abre a entidade do evento leva `alvo`. *Task 43, `retornoDaCaixa`.*
+- **"Tente de novo" no erro que se repete.** Um `catch` que trocou o texto único por um mapa precisa
+  mapear também o código que a recusa permanente usa: na C03, o documento que passou a outro
+  correspondente volta 404 `DOCUMENTO_NAO_ENCONTRADO` (`carregarNoAlcance`), e o novo mapa caía no
+  "Tente de novo", que repete o 404. *Review da task 48, `decisaoDoDocumento.ts`.*
 - **Destino depois do login.** Rota nova de entrada (login, 2FA, sessão que caiu) leva o `?destino=` e
   volta a ele por `destinoDepoisDoLogin` (`lib/auth/destino.ts`), que só aceita caminho do Hub do
   próprio site: o destino vem da URL, e um link com `?destino=//outro.site` seria redirecionamento

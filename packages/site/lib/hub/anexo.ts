@@ -40,9 +40,10 @@ export function dicaDoAnexar(negociacaoAtiva: boolean, tipos: readonly unknown[]
 
 /**
  * Quem o anexo avisa (`documentoParaRevisar` e `responsavelOuGerentes`, na API): o correspondente
- * ativo, os Gerentes com ele inativo (task 48), ninguém antes da sinalização.
+ * ativo; com ele inativo, os Gerentes além de quem anexa (task 48), ou ninguém (`NINGUEM`); nulo
+ * antes da sinalização.
  */
-export type AvisoDoAnexo = 'CORRESPONDENTE' | 'GERENTE' | null
+export type AvisoDoAnexo = 'CORRESPONDENTE' | 'GERENTE' | 'NINGUEM' | null
 
 /** A API de antes da task 48 só manda `correspondenteNaNegociacao`. */
 export function avisoDaLeitura(l: {
@@ -65,6 +66,7 @@ export function notaDoAnexo(aviso: AvisoDoAnexo): string {
 	if (aviso === 'CORRESPONDENTE') return 'O correspondente é avisado assim que você anexar.'
 	if (aviso === 'GERENTE')
 		return 'O correspondente deste cliente está inativo. O Gerente é avisado assim que você anexar.'
+	if (aviso === 'NINGUEM') return 'O correspondente deste cliente está inativo, e o anexo não avisa ninguém.'
 	return 'O correspondente vê o documento quando for atribuído a este cliente.'
 }
 

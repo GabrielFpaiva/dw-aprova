@@ -140,6 +140,18 @@ for (const modo of ['mock', 'integration'] as TestMode[]) {
 			expect(travados).toEqual([admin.id.value])
 		})
 
+		/** Task 48: a B09 diz se o anexo avisa algum Gerente; a mesma régua, sem lock. */
+		it('lê os Gerentes ativos sem transação', async () => {
+			const admin = await criar(Papel.GERENTE, 'o')
+			const outro = await criar(Papel.GERENTE, 'p')
+			outro.desativar()
+			await usuarios.insert(admin)
+			await usuarios.insert(outro)
+			await usuarios.insert(await criar(Papel.CORRESPONDENTE, 'q'))
+
+			expect(await usuarios.gerentesAtivos()).toEqual([admin.id.value])
+		})
+
 		/** "aprovado por <UUID>" na B09 (anexo B, item 6): a tela precisa do nome de quem decidiu. */
 		it('devolve o nome de cada id pedido, e ignora quem não existe', async () => {
 			const correspondente = await criar(Papel.CORRESPONDENTE, 'm')

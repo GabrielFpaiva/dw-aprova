@@ -1,7 +1,9 @@
 import { describe, expect, it, mock } from 'bun:test'
 
 mock.module('next/navigation', () => ({ usePathname: () => '/dwhub', useRouter: () => ({}) }))
-const { mensagemDoErroDoPedido } = await import('@/components/hub/gerente/conectadas/PedidoDoTitularConectada')
+const { mensagemDoErroDoPedido } = await import(
+	'@/components/hub/gerente/conectadas/PedidoDoTitularConectada'
+)
 
 import { mensagemDoAnexo } from './anexo'
 import { mensagemDoErroDaAnotacao } from './anotacao'
@@ -65,7 +67,9 @@ const MAPAS: [string, (erro: unknown) => string][] = [
 describe('hub · o texto geral de uma ação', () => {
 	/** O 403 com código de domínio diz mais que "sem permissão": quem explica é o mapa da tela. */
 	it('o 403 de papel é "sem permissão"; o 403 com código de domínio fica com o mapa', () => {
-		expect(textoGeralDaAcao(new ErroDaApi(403, 'NAO_AUTORIZADO'))).toBe('Você não tem permissão para fazer isso.')
+		expect(textoGeralDaAcao(new ErroDaApi(403, 'NAO_AUTORIZADO'))).toBe(
+			'Você não tem permissão para fazer isso.',
+		)
 		expect(textoGeralDaAcao(new ErroDaApi(403, null))).toBe('Você não tem permissão para fazer isso.')
 		expect(textoGeralDaAcao(new ErroDaApi(403, 'PEDIDO_DE_OUTRA_PESSOA'))).toBeNull()
 		expect(mensagemDoCancelamento(new ErroDaApi(403, 'PEDIDO_DE_OUTRA_PESSOA'))).toContain('quem pediu')
@@ -76,7 +80,23 @@ describe('hub · o texto geral de uma ação', () => {
 		expect(mensagemDaDecisao(new ErroDaApi(500, 'ERRO_INESPERADO'))).toBe(
 			'Não foi possível registrar a decisão. Tente de novo.',
 		)
-		expect(mensagemDoDownload(new ErroDaApi(403, 'NAO_AUTORIZADO'))).toBe('Você não tem permissão para fazer isso.')
+		expect(mensagemDoDownload(new ErroDaApi(403, 'NAO_AUTORIZADO'))).toBe(
+			'Você não tem permissão para fazer isso.',
+		)
+	})
+
+	/**
+	 * Review da 48: o processo passou a outro correspondente com a C03 aberta, e a API responde 404
+	 * (`carregarNoAlcance`). "Tente de novo" repetia o 404; recarregar leva à tela de não encontrado.
+	 */
+	it('a C03 com o documento fora do alcance manda recarregar, não tentar de novo', () => {
+		const foraDoAlcance = new ErroDaApi(404, 'DOCUMENTO_NAO_ENCONTRADO')
+		expect(mensagemDaDecisao(foraDoAlcance)).toBe(
+			'Este documento não está mais com você. Recarregue a página.',
+		)
+		expect(mensagemDoDownload(foraDoAlcance)).toBe(
+			'Este documento não está mais com você. Recarregue a página.',
+		)
 	})
 })
 

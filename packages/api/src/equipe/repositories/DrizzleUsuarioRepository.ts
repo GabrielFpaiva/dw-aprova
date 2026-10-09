@@ -107,6 +107,14 @@ export class DrizzleUsuarioRepository extends UsuarioRepository {
 		return rows.map(row => row.id)
 	}
 
+	async gerentesAtivos(tx?: Transaction): Promise<string[]> {
+		const rows = await (tx ?? db)
+			.select({ id: usuarioTable.id })
+			.from(usuarioTable)
+			.where(and(inArray(usuarioTable.papel, [...GERENTE_NO_BANCO]), eq(usuarioTable.ativo, true)))
+		return rows.map(row => row.id)
+	}
+
 	async nomesPorId(ids: readonly string[], tx?: Transaction): Promise<Map<string, string>> {
 		if (ids.length === 0) return new Map()
 		const rows = await (tx ?? db)

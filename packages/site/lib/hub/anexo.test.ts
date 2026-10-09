@@ -80,6 +80,17 @@ describe('hub · anexo da B09', () => {
 		)
 	})
 
+	/**
+	 * Review da 48: o Gerente também anexa pela B09, e a notificação não avisa o autor. Com o
+	 * correspondente inativo e sem outro Gerente, o anexo não avisa ninguém.
+	 */
+	it('sem ninguém a avisar, o aviso e a nota não prometem aviso', () => {
+		expect(textoDoAviso('RG e CPF', 'NINGUEM')).toBe('RG e CPF anexado.')
+		expect(notaDoAnexo('NINGUEM')).toBe(
+			'O correspondente deste cliente está inativo, e o anexo não avisa ninguém.',
+		)
+	})
+
 	/** A API de antes da task 48 só manda `correspondenteNaNegociacao`. */
 	it('sem o campo novo, segue o de antes', () => {
 		expect(avisoDaLeitura({ correspondenteNaNegociacao: true })).toBe('CORRESPONDENTE')

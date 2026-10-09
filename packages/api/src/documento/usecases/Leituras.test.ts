@@ -272,7 +272,25 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 
 			rodrigo.desativar()
 			await usuarios.save(rodrigo)
+			// sem Gerente ativo, o aviso não vai a ninguém
+			expect((await listarDoCliente(corretor)).avisoDoAnexo).toBe('NINGUEM')
+
+			await usuarios.insert(
+				Usuario.create({ id: ADMIN_ID, nome: 'Ana Lima', email: 'gerente@dw.com', papel: Papel.GERENTE }),
+			)
 			expect((await listarDoCliente(corretor)).avisoDoAnexo).toBe('GERENTE')
+			// o Gerente também anexa pela B09, e a notificação não avisa quem fez (`derivar`)
+			expect((await listarDoCliente(gerente)).avisoDoAnexo).toBe('NINGUEM')
+
+			await usuarios.insert(
+				Usuario.create({
+					id: '3e9b7c14-6a2d-4f81-9c53-8d0e2a4b6f17',
+					nome: 'Bruno Dias',
+					email: 'bruno@dw.com',
+					papel: Papel.GERENTE,
+				}),
+			)
+			expect((await listarDoCliente(gerente)).avisoDoAnexo).toBe('GERENTE')
 
 			await encerrarANegociacao()
 			expect((await listarDoCliente(corretor)).avisoDoAnexo).toBeNull()
