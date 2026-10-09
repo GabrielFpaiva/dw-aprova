@@ -261,6 +261,7 @@ function secoes(d: DadosDoTitular): Secao[] {
 								quando(p.credito.em),
 							),
 						),
+					p.credito?.descricao ? par('Descrição da análise', p.credito.descricao) : null,
 					...p.simulacoes.map(
 						s =>
 							`Simulação de ${quando(s.em)}: imóvel de ${reais(s.valorUnidade)}, renda considerada de ` +

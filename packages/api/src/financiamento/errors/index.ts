@@ -31,6 +31,15 @@ export type ApplicationErrors =
 	| 'SIMULACAO_NAO_REFEITA'
 	/** O envio à Caixa sem a segunda leva de documentos: `faltam` diz quais e quantos (task 03). */
 	| 'SEGUNDA_LEVA_INCOMPLETA'
+	/**
+	 * O print da análise de crédito não serve (task 96): a chave não é deste processo, o tipo não é
+	 * imagem nem PDF, o arquivo está vazio ou passa do teto.
+	 */
+	| 'PRINT_INVALIDO'
+	/** A URL de envio do print foi pedida, mas o arquivo não chegou ao storage. */
+	| 'PRINT_NAO_ENVIADO'
+	/** A análise não tem print, ou ele sumiu do storage. */
+	| 'PRINT_INEXISTENTE'
 	/** A URL de envio do formulário foi pedida, mas o arquivo não chegou ao storage. */
 	| 'FORMULARIO_NAO_ENVIADO'
 	/** O formulário liberado aponta para um arquivo que sumiu do storage, ou o processo não tem um. */

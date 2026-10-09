@@ -247,7 +247,17 @@ export const DADOS_POR_ACAO = {
 		 */
 		followUpId: z.string().optional(),
 		followUpNovo: z.boolean().optional(),
+		/**
+		 * Se a análise levou descrição e print (task 96). O texto e o arquivo ficam no processo, não aqui.
+		 * Ausentes nos eventos de antes da task.
+		 */
+		comDescricao: z.boolean().optional(),
+		comPrint: z.boolean().optional(),
 	}),
+	/** O pedido da URL de envio do print da análise (task 96). Sem `etapa`: não é passo da trilha. */
+	iniciar_print_da_analise: z.object({}),
+	/** Evento do download do print da análise (task 96): sem finalidade e sem nada do arquivo. */
+	baixar_print_da_analise: z.object({}),
 	/** O pedido da URL de envio do PDF do simulador. Sem `etapa`: não é passo da trilha do processo. */
 	iniciar_pdf_da_simulacao: z.object({}),
 	/** Evento da `simulacao`: sem finalidade (não é o C07) e sem nada do arquivo. */

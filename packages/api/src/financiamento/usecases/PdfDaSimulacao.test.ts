@@ -63,10 +63,12 @@ describe('financiamento · o PDF da simulação', () => {
 			)
 		).id
 		// A simulação espera a análise de crédito aprovada (task 65).
-		await new RegistrarAnaliseDeCredito(ps, ns, new MockFollowUpRepository()).execute(
-			{ id: processoId, resultado: 'APROVADO_30' },
-			correspondente,
-		)
+		await new RegistrarAnaliseDeCredito(
+			ps,
+			ns,
+			new MockFollowUpRepository(),
+			new MockDocumentoStorage(),
+		).execute({ id: processoId, resultado: 'APROVADO_30' }, correspondente)
 	})
 
 	const iniciar = (quem = correspondente, tamanhoBytes = PDF.byteLength, para = processoId) =>
@@ -236,10 +238,12 @@ describe('financiamento · o PDF da simulação', () => {
 				ns,
 				new AvancarEtapa(ns, new MockUnidadeRepository()),
 			).execute({ negociacaoId: b.id.value }, correspondente)
-			await new RegistrarAnaliseDeCredito(ps, ns, new MockFollowUpRepository()).execute(
-				{ id: processoDeB, resultado: 'APROVADO_30' },
-				correspondente,
-			)
+			await new RegistrarAnaliseDeCredito(
+				ps,
+				ns,
+				new MockFollowUpRepository(),
+				new MockDocumentoStorage(),
+			).execute({ id: processoDeB, resultado: 'APROVADO_30' }, correspondente)
 			expect((await erroDe(registrar({ pdf: chaveDeA }, processoDeB))).message).toContain('PDF_INVALIDO')
 			expect(await ss.listarDoProcesso(processoDeB)).toHaveLength(0)
 		})

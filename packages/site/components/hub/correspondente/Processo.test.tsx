@@ -161,3 +161,36 @@ describe('hub · C02 aba Histórico', () => {
 		expect(html).not.toContain('Eventos do processo')
 	})
 })
+
+/** Task 96: a descrição e o print da análise de crédito, num painel da lateral, só quando há. */
+describe('hub · C02 a análise de crédito com print e descrição', () => {
+	const base = Padrao.args as Props
+
+	it('mostra a descrição e o botão de baixar o print', () => {
+		const html = renderToStaticMarkup(
+			<Processo
+				{...base}
+				analiseDeCredito={{
+					resumo: 'Aprovado · 30% do imóvel · 08/10 · Rodrigo Caldas',
+					descricao: 'Consulta no sistema do banco',
+					aoBaixarPrint: () => undefined,
+				}}
+			/>,
+		)
+		expect(html).toContain('Análise de crédito')
+		expect(html).toContain('Consulta no sistema do banco')
+		expect(html).toContain('Baixar print')
+	})
+
+	it('sem print, sem o botão', () => {
+		const html = renderToStaticMarkup(
+			<Processo {...base} analiseDeCredito={{ resumo: 'Recusado', descricao: 'Renda insuficiente' }} />,
+		)
+		expect(html).toContain('Renda insuficiente')
+		expect(html).not.toContain('Baixar print')
+	})
+
+	it('sem a análise com anexos, nenhum painel novo', () => {
+		expect(renderToStaticMarkup(<Processo {...base} />)).not.toContain('Baixar print')
+	})
+})

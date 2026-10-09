@@ -39,6 +39,9 @@ export const CreditoLidoSchema = z.object({
 	condicao: z.string().nullable(),
 	em: z.date(),
 	por: z.string(),
+	/** A descrição e o print da análise (task 96): o arquivo só sai pelo download, com evento. */
+	descricao: z.string().nullable(),
+	temPrint: z.boolean(),
 })
 
 /** Os marcos da etapa de assinatura (task 03), como `AssinaturaLida`. */

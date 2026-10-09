@@ -93,10 +93,12 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 			ns,
 			new AvancarEtapa(ns, new MockUnidadeRepository()),
 		).execute({ negociacaoId: n.id.value }, correspondente)
-		await new RegistrarAnaliseDeCredito(ps, ns, new MockFollowUpRepository()).execute(
-			{ id: processoId, resultado: 'APROVADO_30' },
-			correspondente,
-		)
+		await new RegistrarAnaliseDeCredito(
+			ps,
+			ns,
+			new MockFollowUpRepository(),
+			new MockDocumentoStorage(),
+		).execute({ id: processoId, resultado: 'APROVADO_30' }, correspondente)
 		await new RegistrarSimulacao(ps, ns, ss, storage).execute(
 			{ id: processoId, ...valores, pdf: subirPdf(storage, processoId) },
 			correspondente,

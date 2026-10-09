@@ -68,14 +68,24 @@ export async function creditoDoProcesso(id: string): Promise<CreditoLido | null>
 			condicao: string | null
 			em: string | Date | null
 			por: string | null
+			descricao: string | null
+			tem_print: boolean
 		}>(sql`
-			select p.credito_resultado as resultado, p.credito_condicao as condicao, p.credito_em as em, u.nome as por
+			select p.credito_resultado as resultado, p.credito_condicao as condicao, p.credito_em as em, u.nome as por,
+				p.credito_descricao as descricao, p.credito_print_chave is not null as tem_print
 			from processo_caixa p left join usuario u on u.id = p.credito_por
 			where p.id = ${id}
 		`)
 	).rows
 	if (!c?.resultado || !c.em) return null
-	return { resultado: c.resultado, condicao: c.condicao, em: data(c.em) as Date, por: c.por ?? '—' }
+	return {
+		resultado: c.resultado,
+		condicao: c.condicao,
+		em: data(c.em) as Date,
+		por: c.por ?? '—',
+		descricao: c.descricao,
+		temPrint: c.tem_print,
+	}
 }
 
 /**
@@ -254,7 +264,7 @@ const ACAO_DA_SITUACAO: Record<
  * - `AvancarEtapaBancaria` leva DOCUMENTACAO_ENVIADA → EM_ANALISE, e reenvia o INCONFORME.
  */
 const ACOES_DA_ETAPA: Record<string, AcaoDoProcesso[]> = {
-	DOCUMENTOS_RECEBIDOS: ['REGISTRAR_ANALISE_DE_CREDITO'],
+	DOCUMENTOS_RECEBIDOS: ['REGISTRAR_ANALISE_DE_CREDITO', 'ANEXOS_DA_ANALISE'],
 	ANALISE_CREDITO: ['CADASTRAR_SIMULACAO'],
 	SIMULACAO: ['CADASTRAR_SIMULACAO'],
 	AGUARDANDO_ASSINATURA: ['REGISTRAR_ENVIO', 'REFAZER_SIMULACAO'],

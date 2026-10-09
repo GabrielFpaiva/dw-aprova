@@ -751,6 +751,10 @@ export interface CreditoLido {
 	condicao: string | null
 	em: Date
 	por: string
+	/** O texto que o correspondente escreveu na análise (task 96); null sem ele. */
+	descricao: string | null
+	/** A análise tem print para baixar (task 96). O arquivo só sai pelo download, com evento. */
+	temPrint: boolean
 }
 
 /**
@@ -849,6 +853,8 @@ export const ACOES_DA_NEGOCIACAO_DO_CORRETOR = [
  */
 export const ACOES_DA_NEGOCIACAO_DO_GERENTE = [
 	'REGISTRAR_ANALISE_DE_CREDITO',
+	/** Junto da análise: o diálogo aceita o print e a descrição (task 96), como em `ACOES_DO_PROCESSO`. */
+	'ANEXOS_DA_ANALISE',
 	'REGISTRAR_FINANCEIRO',
 ] as const
 export type AcaoDaNegociacaoDoGerente = (typeof ACOES_DA_NEGOCIACAO_DO_GERENTE)[number]
@@ -901,6 +907,11 @@ export interface VisaoGeralDoCorrespondenteLida {
 export const ACOES_DO_PROCESSO = [
 	/** A análise de crédito, com os documentos recebidos (task 65). */
 	'REGISTRAR_ANALISE_DE_CREDITO',
+	/**
+	 * Junto da análise: o diálogo dela aceita o print e a descrição (task 96). É o sinal para a tela, que
+	 * com a API de antes (sem as rotas do print) não oferece os campos.
+	 */
+	'ANEXOS_DA_ANALISE',
 	'REGISTRAR_CONFORMIDADE',
 	/** "Pedir correção ao corretor" e a C05 em não conforme: cabe mesmo com correção aberta. */
 	'REGISTRAR_INCONFORMIDADE',

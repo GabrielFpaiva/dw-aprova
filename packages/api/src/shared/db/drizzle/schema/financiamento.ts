@@ -86,6 +86,14 @@ export const processoCaixa = pgTable(
 		creditoEm: timestamp('credito_em', { withTimezone: true }),
 		creditoPor: uuid('credito_por').references(() => usuario.id),
 		/**
+		 * O que o correspondente anexa à análise (task 96, reunião de 08/10), em qualquer resultado e
+		 * opcional: a descrição, aparada, até 1000 caracteres (`DESCRICAO_DA_ANALISE`), e o print, com a
+		 * chave no bucket de documentos e o tipo. Só existem com a análise registrada.
+		 */
+		creditoDescricao: text('credito_descricao'),
+		creditoPrintChave: text('credito_print_chave'),
+		creditoPrintTipo: text('credito_print_tipo'),
+		/**
 		 * Os quatro marcos da etapa de assinatura (task 03), cada um com quando e quem. Nulos até o
 		 * registro, e no processo de antes da task. 1: o corretor registrou o aceite do cliente.
 		 */
@@ -133,6 +141,18 @@ export const processoCaixa = pgTable(
 		check(
 			'processo_caixa_marcos_etapa_check',
 			sql`(${t.aceiteEm} is null and ${t.formularioEm} is null and ${t.entrevistaEm} is null and ${t.assinadoEm} is null or ${t.etapa} in ('AGUARDANDO_ASSINATURA', 'DOCUMENTACAO_ENVIADA', 'EM_ANALISE', 'INCONFORME', 'CONFORME', 'CANCELADO')) and (${t.assinadoEm} is null or ${t.formularioEm} is not null)`,
+		),
+		/**
+		 * Os anexos da análise (task 96): só com a análise registrada, a chave e o tipo juntos, a descrição
+		 * aparada e no tamanho, e o print deste processo. O formato inteiro da chave é do domínio.
+		 */
+		check(
+			'processo_caixa_credito_anexos_check',
+			sql`(${t.creditoPrintChave} is null) = (${t.creditoPrintTipo} is null) and (${t.creditoResultado} is not null or (${t.creditoDescricao} is null and ${t.creditoPrintChave} is null)) and (${t.creditoDescricao} is null or (${t.creditoDescricao} = trim(${t.creditoDescricao}) and char_length(${t.creditoDescricao}) between 1 and 1000))`,
+		),
+		check(
+			'processo_caixa_print_do_processo',
+			sql`${t.creditoPrintChave} is null or ${t.creditoPrintChave} like 'analise/' || ${t.id}::text || '/%'`,
 		),
 		/** O arquivo é deste processo: o do cliente A nunca vira o formulário do B. O formato inteiro é do domínio. */
 		check(

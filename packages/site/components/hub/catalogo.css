@@ -3024,6 +3024,21 @@ button.dwhub-painel-acao:disabled {
 	height: 46px;
 }
 
+/* O print da análise de crédito no diálogo (task 96): o nome do arquivo escolhido e os dois botões */
+.dwhub-print-da-analise {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--espaco-2);
+}
+
+.dwhub-print-da-analise-nome {
+	flex: 1 0 100%;
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+	overflow-wrap: anywhere;
+}
+
 /* B09 · a coluna lateral empilha a renda do cliente e o anexo */
 .dwhub-coluna-da-b09 {
 	display: flex;

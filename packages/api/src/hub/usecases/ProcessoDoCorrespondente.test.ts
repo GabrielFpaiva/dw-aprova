@@ -27,7 +27,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import type { InjectionToken } from 'tsyringe-neo'
 import { ProcessoDoCorrespondente } from './ProcessoDoCorrespondente'
 
@@ -220,7 +220,10 @@ describe('hub · C02 processo do correspondente', () => {
 				(await ler((await processo(etapa, extra)).p.id)).acoes
 
 			// Nos documentos recebidos, a análise de crédito; aprovada, a simulação (task 65).
-			expect(await acoes('DOCUMENTOS_RECEBIDOS')).toEqual(['REGISTRAR_ANALISE_DE_CREDITO'])
+			expect(await acoes('DOCUMENTOS_RECEBIDOS')).toEqual([
+				'REGISTRAR_ANALISE_DE_CREDITO',
+				'ANEXOS_DA_ANALISE',
+			])
 			expect(await acoes('ANALISE_CREDITO')).toEqual(['CADASTRAR_SIMULACAO'])
 			expect(await acoes('CREDITO_NAO_APROVADO', { encerradoEm: diasAtras(1, AGORA) })).toEqual([])
 			// Em simulação quem age é o corretor (o aceite do cliente).
@@ -411,7 +414,20 @@ describe('hub · C02 processo do correspondente', () => {
 				condicao: null,
 				em: diasAtras(8, AGORA),
 				por: 'Admin Geral de Teste',
+				descricao: null,
+				temPrint: false,
 			})
+
+			// Task 96: a descrição e o print da análise; o arquivo não vem, só se há um.
+			await db.execute(
+				sql`update processo_caixa set credito_descricao = 'Print do sistema do banco', credito_print_chave = ${`analise/${aprovado.id}/${randomUUID()}.png`}, credito_print_tipo = 'image/png' where id = ${aprovado.id}`,
+			)
+			const comAnexos = await ler(aprovado.id)
+			expect(comAnexos.complemento.credito).toMatchObject({
+				descricao: 'Print do sistema do banco',
+				temPrint: true,
+			})
+			expect(JSON.stringify(comAnexos)).not.toContain('analise/')
 
 			const { p: condicionado } = await processo('CREDITO_NAO_APROVADO', {
 				criadoEm: diasAtras(5, AGORA),

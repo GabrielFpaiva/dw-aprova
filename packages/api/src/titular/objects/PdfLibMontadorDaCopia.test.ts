@@ -376,12 +376,20 @@ describe('PdfLibMontadorDaCopia · o dados.pdf', () => {
 							}),
 							processo('CANCELADO', null),
 							processo('SIMULACAO', { resultado: 'APROVADO_30', condicao: null, em: DIA }),
+							processo('ANALISE_CREDITO', {
+								resultado: 'APROVADO_25',
+								condicao: null,
+								em: DIA,
+								descricao: 'Consulta no sistema do banco',
+							}),
 						],
 					},
 					DIA,
 				),
 			),
 		)
+		// Task 96: a descrição da análise é dado do titular, e vai à cópia; o print, não (é arquivo do banco).
+		expect(texto).toContain('Descrição da análise: Consulta no sistema do banco')
 		expect(texto).toContain('Processo com o crédito não aprovado')
 		expect(texto).toContain('Análise de crédito: Condicionado · Entrada mínima de R$ 20 mil')
 		expect(texto).toContain('Processo cancelado')

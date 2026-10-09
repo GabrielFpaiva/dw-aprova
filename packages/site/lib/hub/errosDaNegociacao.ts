@@ -57,6 +57,8 @@ const MENSAGEM: Record<string, string> = {
 	/** O aceite depois do "Refazer simulação" sem a simulação nova (task 87, review da #215). */
 	SIMULACAO_NAO_REFEITA:
 		'O correspondente refez a simulação. Espere a nova para registrar o aceite do cliente.',
+	/** O print da análise de crédito (task 96) sumiu do storage. */
+	PRINT_INEXISTENTE: 'O print desta análise não foi encontrado. Avise o correspondente.',
 }
 
 const GENERICA = 'Não foi possível concluir. Tente de novo.'

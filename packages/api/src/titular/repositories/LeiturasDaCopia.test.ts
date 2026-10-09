@@ -441,7 +441,7 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 		expect(dados?.followUps.map(f => [f.estado, f.retomado])).toEqual([['ATIVO', true]])
 	})
 
-	it('o processo traz a análise de crédito, com a condição', async () => {
+	it('o processo traz a análise de crédito, com a condição e a descrição (task 96)', async () => {
 		const cliente = await criarCliente({ nome: 'Titular do crédito', corretorId: CORRETOR_ID })
 		const unidade = await criarUnidade((await criarEmpreendimento({ nome: 'Residencial Crédito' })).id)
 		const negociacao = await criarNegociacao({
@@ -460,13 +460,22 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 			creditoCondicao: 'Entrada mínima de R$ 20 mil',
 			creditoEm: em,
 			creditoPor: CORRESPONDENTE_ID,
+			creditoDescricao: 'Consulta no sistema do banco',
 		})
 		await criarProcesso({ negociacaoId: negociacao.id, abertoPor: CORRESPONDENTE_ID })
 
 		const dados = await leituras.dadosDoTitular(doCliente(cliente.id))
 
 		expect(dados?.financiamento.map(p => [p.etapa, p.credito])).toEqual([
-			['CREDITO_NAO_APROVADO', { resultado: 'CONDICIONADO', condicao: 'Entrada mínima de R$ 20 mil', em }],
+			[
+				'CREDITO_NAO_APROVADO',
+				{
+					resultado: 'CONDICIONADO',
+					condicao: 'Entrada mínima de R$ 20 mil',
+					em,
+					descricao: 'Consulta no sistema do banco',
+				},
+			],
 			['DOCUMENTOS_RECEBIDOS', null],
 		])
 	})
