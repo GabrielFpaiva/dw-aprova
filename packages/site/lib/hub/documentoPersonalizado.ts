@@ -144,6 +144,45 @@ export async function cancelarPedido(id: string): Promise<void> {
 	await chamarApi(`/documentos/personalizados/${id}`, { metodo: 'DELETE' })
 }
 
+/** Retira só o pedido apagado das leituras B09/D05 (`personalizados`) e C02 (`pedidos`). */
+export function semPedidoCancelado<
+	T extends { personalizados?: { id: string }[]; pedidos?: { id: string }[] },
+>(dados: T | undefined, id: string): T | undefined {
+	if (dados === undefined) return dados
+	return {
+		...dados,
+		...(dados.personalizados === undefined
+			? {}
+			: { personalizados: dados.personalizados.filter(pedido => pedido.id !== id) }),
+		...(dados.pedidos === undefined ? {} : { pedidos: dados.pedidos.filter(pedido => pedido.id !== id) }),
+	}
+}
+
+/** DELETE confirmado não se repete por causa da falha do GET que vem depois (review da #226). */
+export async function cancelarPedidoEAtualizar(
+	pedido: { id: string; nome: string },
+	tela: {
+		removerDaLista: (id: string) => Promise<void>
+		recarregar: () => Promise<boolean>
+		fechar: () => void
+		avisar: (texto: string) => void
+	},
+	cancelar: (id: string) => Promise<void> = cancelarPedido,
+): Promise<void> {
+	await cancelar(pedido.id)
+	let telaAtualizada = false
+	try {
+		await tela.removerDaLista(pedido.id)
+		telaAtualizada = await tela.recarregar()
+	} catch {
+		// O pedido já foi apagado: feche sem sugerir outra tentativa de DELETE.
+	}
+	tela.fechar()
+	tela.avisar(
+		`O pedido de ${pedido.nome} foi cancelado.${telaAtualizada ? '' : ' Não foi possível atualizar a tela. Atualize a página.'}`,
+	)
+}
+
 const RECUSA_DO_CANCELAMENTO: Record<string, string> = {
 	PEDIDO_COM_ANEXO: 'Este pedido já tem arquivo, então não dá mais para cancelar.',
 	PEDIDO_DE_OUTRA_PESSOA: 'Só quem pediu, ou o Gerente, cancela este pedido.',

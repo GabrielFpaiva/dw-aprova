@@ -15,7 +15,7 @@ import {
 } from '@/lib/hub/anexo'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import {
-	cancelarPedido,
+	cancelarPedidoEAtualizar,
 	chaveDaVaga,
 	corpoDoPersonalizado,
 	detalheDoPedido,
@@ -24,6 +24,7 @@ import {
 	enviarDocumentoPersonalizado,
 	mensagemDoCancelamento,
 	mensagemDoPersonalizado,
+	semPedidoCancelado,
 	vagaDaChave,
 } from '@/lib/hub/documentoPersonalizado'
 import { achatarLevas, chaveDaLinha, resumoDaB09, seloDoAcesso } from '@/lib/hub/documentosPorLeva'
@@ -566,10 +567,12 @@ export function DocumentosConectada({
 		cancelamentoEmVoo.current = true
 		setCancelando({ ...cancelando, enviando: true, erro: undefined })
 		try {
-			await cancelarPedido(cancelando.id)
-			await leitura.recarregar()
-			setCancelando(null)
-			setAviso({ texto: `O pedido de ${cancelando.nome} foi cancelado.`, chave: Date.now() })
+			await cancelarPedidoEAtualizar(cancelando, {
+				removerDaLista: id => leitura.atualizarCache(dados => semPedidoCancelado(dados, id)),
+				recarregar: leitura.recarregarComResultado,
+				fechar: () => setCancelando(null),
+				avisar: texto => setAviso({ texto, chave: Date.now() }),
+			})
 		} catch (falha) {
 			if (encerraOCancelamento(falha)) {
 				await encerrarCancelamentoRecusado(falha, {

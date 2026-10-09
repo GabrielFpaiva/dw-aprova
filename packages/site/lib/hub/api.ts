@@ -528,6 +528,7 @@ export function useLeitura<T>(
 	recarregando: boolean
 	recarregar: () => Promise<void>
 	recarregarComResultado: () => Promise<boolean>
+	atualizarCache: (transformar: (dados: T | undefined) => T | undefined) => Promise<void>
 } {
 	const {
 		data,
@@ -580,11 +581,19 @@ export function useLeitura<T>(
 	)
 	/** A recusa do cancelamento escolhe o aviso pelo resultado real da releitura deste caminho. */
 	const recarregarComResultado = useCallback(() => relerComResultado(caminho, reler), [caminho, reler])
+	/** Aplica uma escrita confirmada ao dado local, sem depender de outro GET (cancelamento da #226). */
+	const atualizarCache = useCallback(
+		async (transformar: (dados: T | undefined) => T | undefined) => {
+			await reler(transformar, { revalidate: false })
+		},
+		[reler],
+	)
 	return {
 		...estadoDoCache({ data, error, isValidating, anterior: doAnterior }),
 		recarregando,
 		recarregar,
 		recarregarComResultado,
+		atualizarCache,
 	}
 }
 

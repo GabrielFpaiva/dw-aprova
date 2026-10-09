@@ -434,7 +434,7 @@ export interface TrilhaLida {
  * fora daqui (dispositivo, notificação) só aparece em "Todos os eventos" — a trilha não esconde.
  */
 export const CATEGORIAS_DA_TRILHA = {
-	DOCUMENTOS: ['documento'],
+	DOCUMENTOS: ['documento', 'documento_personalizado'],
 	FINANCIAMENTO: ['processo_caixa', 'simulacao'],
 	/** O pós-conformidade (prefeitura, nota, pagamento), do módulo `financeiro` (task 68). */
 	FINANCEIRO: ['financeiro'],

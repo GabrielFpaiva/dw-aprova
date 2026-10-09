@@ -9,12 +9,13 @@ import { erroDoArquivo } from '@/lib/hub/anexo'
 import { comAnotacoes } from '@/lib/hub/anotacao'
 import { baixarArquivo, chamarApi, ErroDaApi } from '@/lib/hub/api'
 import {
-	cancelarPedido,
+	cancelarPedidoEAtualizar,
 	encerraOCancelamento,
 	encerrarCancelamentoRecusado,
 	enviarDocumentoPersonalizado,
 	mensagemDoCancelamento,
 	mensagemDoPersonalizado,
+	semPedidoCancelado,
 } from '@/lib/hub/documentoPersonalizado'
 import {
 	corpoDoEnvio,
@@ -373,10 +374,12 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 		cancelamentoEmVoo.current = true
 		setCancelando({ ...cancelando, enviando: true, erro: undefined })
 		try {
-			await cancelarPedido(cancelando.id)
-			await leitura.recarregar()
-			setCancelando(null)
-			setAviso({ texto: `O pedido de ${cancelando.nome} foi cancelado.`, chave: Date.now() })
+			await cancelarPedidoEAtualizar(cancelando, {
+				removerDaLista: id => leitura.atualizarCache(dados => semPedidoCancelado(dados, id)),
+				recarregar: leitura.recarregarComResultado,
+				fechar: () => setCancelando(null),
+				avisar: texto => setAviso({ texto, chave: Date.now() }),
+			})
 		} catch (e) {
 			if (encerraOCancelamento(e)) {
 				await encerrarCancelamentoRecusado(e, {

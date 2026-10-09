@@ -1,16 +1,21 @@
 import { describe, expect, it, mock } from 'bun:test'
 import { type KeyedMutator, mutate } from 'swr'
 import { ErroDaApi, relerComResultado } from './api'
-import { encerrarCancelamentoRecusado, mensagemDoCancelamento } from './documentoPersonalizado'
+import {
+	cancelarPedidoEAtualizar,
+	encerrarCancelamentoRecusado,
+	mensagemDoCancelamento,
+	semPedidoCancelado,
+} from './documentoPersonalizado'
 import { acompanharReleituraDaEscrita } from './releituraDaEscrita'
 
-type Dados = { podeCancelar: boolean }
+type Dados = { podeCancelar: boolean; personalizados?: { id: string }[]; pedidos?: { id: string }[] }
 
 /** O mesmo mutate do SWR usado pelo hook, com o cache isolado por caminho. */
-async function leituraDoPedido() {
+async function leituraDoPedido(dados: Dados = { podeCancelar: true }) {
 	const caminho = `/clientes/${crypto.randomUUID()}/documentos`
 	const atualizar = mutate.bind(null, caminho) as KeyedMutator<Dados>
-	await atualizar({ podeCancelar: true }, { revalidate: false })
+	await atualizar(dados, { revalidate: false })
 	return { caminho, atualizar, lerCache: () => mutate<Dados>(caminho) }
 }
 
@@ -101,5 +106,73 @@ describe('hub · recusa do cancelamento e releitura', () => {
 		const ler = mock(async (_caminho: string): Promise<Dados> => ({ podeCancelar: false }))
 		expect(await relerComResultado(null, leitura.atualizar, ler)).toBe(false)
 		expect(ler).not.toHaveBeenCalled()
+	})
+})
+
+/** Review da #226: DELETE bem-sucedido com GET que falha também precisa de um aviso verdadeiro. */
+describe('hub · cancelamento confirmado e releitura', () => {
+	for (const campo of ['personalizados', 'pedidos'] as const) {
+		for (const falha of [false, true]) {
+			it(`${campo}: remove só o pedido cancelado do cache com GET ${falha ? 'falhando' : 'bem-sucedido'}`, async () => {
+				const leitura = await leituraDoPedido({ podeCancelar: true, [campo]: [{ id: 'v1' }, { id: 'v2' }] })
+				const pedido = { id: 'v1', nome: 'Declaração do empregador' }
+				const cancelar = mock(async (_id: string) => {})
+				const fechar = mock(() => {})
+				const avisar = mock((_texto: string) => {})
+				const ler = mock(async (_caminho: string): Promise<Dados> => {
+					// O pedido sai do cache antes de esperar pela rede.
+					expect((await leitura.lerCache())?.[campo]).toEqual([{ id: 'v2' }])
+					if (falha) throw new Error('rede indisponível')
+					return { podeCancelar: false, [campo]: [{ id: 'v2' }] }
+				})
+				await cancelarPedidoEAtualizar(
+					pedido,
+					{
+						removerDaLista: async id => {
+							await leitura.atualizar(dados => semPedidoCancelado(dados, id), { revalidate: false })
+						},
+						recarregar: () => relerComResultado(leitura.caminho, leitura.atualizar, ler),
+						fechar,
+						avisar,
+					},
+					cancelar,
+				)
+
+				expect(cancelar).toHaveBeenCalledWith('v1')
+				expect(cancelar).toHaveBeenCalledTimes(1)
+				expect(ler).toHaveBeenCalledTimes(1)
+				expect((await leitura.lerCache())?.[campo]).toEqual([{ id: 'v2' }])
+				expect(fechar).toHaveBeenCalledTimes(1)
+				expect(avisar).toHaveBeenCalledWith(
+					`O pedido de Declaração do empregador foi cancelado.${falha ? ' Não foi possível atualizar a tela. Atualize a página.' : ''}`,
+				)
+			})
+		}
+	}
+
+	for (const { status, codigo } of recusas) {
+		it(`${status}: DELETE recusado não retira o pedido do cache nem avisa sucesso`, async () => {
+			const erro = new ErroDaApi(status, codigo)
+			const tela = {
+				removerDaLista: mock(async (_id: string) => {}),
+				recarregar: mock(async () => true),
+				fechar: mock(() => {}),
+				avisar: mock((_texto: string) => {}),
+			}
+			await expect(
+				cancelarPedidoEAtualizar({ id: 'v1', nome: 'Declaração' }, tela, async () => {
+					throw erro
+				}),
+			).rejects.toBe(erro)
+			expect(tela.removerDaLista).not.toHaveBeenCalled()
+			expect(tela.recarregar).not.toHaveBeenCalled()
+			expect(tela.fechar).not.toHaveBeenCalled()
+			expect(tela.avisar).not.toHaveBeenCalled()
+		})
+	}
+
+	it('sem dado no cache, remover o pedido não inventa uma lista nem um sinal de suporte da API', () => {
+		expect(semPedidoCancelado(undefined, 'v1')).toBeUndefined()
+		expect(semPedidoCancelado({}, 'v1')).toEqual({})
 	})
 })

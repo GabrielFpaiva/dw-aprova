@@ -213,6 +213,31 @@ describe('hub · A12 auditoria', () => {
 			expect(await erroDe(ler({ categoria: 'TUDO' }))).toBeInstanceOf(ZodError)
 		})
 
+		/** Review da #226: pedido e cancelamento usam documento_personalizado, e sumiam deste filtro. */
+		it('Documentos inclui pedido e cancelamento do personalizado na lista e no total', async () => {
+			await criarEvento({ acao: 'aprovar_documento', entidade: 'documento', em: diasAtras(3, AGORA) })
+			await criarEvento({
+				acao: 'pedir_documento_personalizado',
+				entidade: 'documento_personalizado',
+				em: diasAtras(2, AGORA),
+			})
+			await criarEvento({
+				acao: 'cancelar_pedido_de_documento',
+				entidade: 'documento_personalizado',
+				em: diasAtras(1, AGORA),
+			})
+			await criarEvento({ acao: 'registrar_simulacao', entidade: 'simulacao', em: diasAtras(1, AGORA) })
+			await criarEvento({ acao: 'abrir_lead', entidade: 'lead', em: diasAtras(1, AGORA) })
+
+			const tela = await ler({ categoria: 'DOCUMENTOS' })
+			expect(tela.eventos.map(e => e.acao)).toEqual([
+				'cancelar_pedido_de_documento',
+				'pedir_documento_personalizado',
+				'aprovar_documento',
+			])
+			expect(tela.total).toBe(3)
+		})
+
 		it('a busca acha pelo cliente (nome ou CPF) ou pela unidade', async () => {
 			const ana = await criarCliente({ nome: 'Ana Paula Santos', cpf: '52998224725' })
 			const emp = await criarEmpreendimento({ nome: 'Reserva do Vale' })
