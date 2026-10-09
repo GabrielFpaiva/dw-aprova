@@ -93,7 +93,7 @@ Situação no fim de 29/09: **14** (#150) e **22** (#152) entregues; **18** e **
 | # | Tarefa | Quem | Situação |
 |---|---|---|---|
 | 53 | [Hub · Leads de prioridade do Dono (A02)](https://app.clickup.com/t/86e3gaeef) · [spec](superpowers/specs/2026-09-30-task-53-leads-do-dono-design.md) | Pablo | ✅ #157 |
-| 54 | [Hub · Contagem de documentos menor que os recebidos (8 recebidos, mostra 7)](https://app.clickup.com/t/86e3gb0ew) | Pablo | em andamento (`fix/contagem-de-documentos`). Bug no `documentosNaAba` da #149; a suspeita é a segunda vaga de contracheque |
+| 54 | [Hub · Contagem de documentos menor que os recebidos (8 recebidos, mostra 7)](https://app.clickup.com/t/86e3gb0ew) | Pablo | ✅ #164 (as contagens vêm da lista que elas contam) |
 
 A regra 4 de "Como entra uma task nova" continua valendo para task nova. Estas subiram por decisão do
 Gabriel, e não por mudança de grupo.
@@ -110,7 +110,7 @@ Gabriel, e não por mudança de grupo.
 | 16 | [Hub · Nova simulação a partir da lista (A03, A07, C01)](https://app.clickup.com/t/86e3ff5ym) | sem dono | ✅ #134 (diálogo escolhe o processo e abre a C04) |
 | 17 | [Hub · Registrar interesse do cliente pelo Hub (B14)](https://app.clickup.com/t/86e3ff64q) | sem dono | ✅ #120 (botão fixo no Resumo da B16, que abre a B10 com `?cliente=` e volta ao cliente) |
 | 18 | [Hub · Cadastrar lead pelo Hub (B01)](https://app.clickup.com/t/86e3ff64d) | sem dono | ✅ #151 (cadastrar lead pela B01) e #158 (consulta de crédito do lead novo) |
-| 19 | [Hub · Aba Histórico do processo (C02)](https://app.clickup.com/t/86e3ff6ev) | Gabriel | **Entregue (30/09):** a aba voltou, com `GET /hub/correspondente/processos/:id/historico` (sem migration). 32. A aba estava escondida desde a #134. Escopo decidido em `specs/2026-09-29-decisoes-da-supertask.md`, item 6: eventos do processo, das simulações, dos retornos e dos documentos da negociação dele; quem vê é o correspondente atribuído (inclusive a trilha do anterior); quando, quem e a ação pelos rótulos da auditoria, sem `dados` crus; abrir não grava evento. Precisa de leitura nova na API |
+| 19 | [Hub · Aba Histórico do processo (C02)](https://app.clickup.com/t/86e3ff6ev) | Gabriel | ✅ #198 · a aba voltou, com `GET /hub/correspondente/processos/:id/historico` (sem migration). 32. A aba estava escondida desde a #134. Escopo decidido em `specs/2026-09-29-decisoes-da-supertask.md`, item 6: eventos do processo, das simulações, dos retornos e dos documentos da negociação dele; quem vê é o correspondente atribuído (inclusive a trilha do anterior); quando, quem e a ação pelos rótulos da auditoria, sem `dados` crus; abrir não grava evento. Precisa de leitura nova na API |
 | 20 | [Hub · Filtros e buscas mortos](https://app.clickup.com/t/86e3dbq8w) | Pablo | ✅ #153 (filtros e buscas de volta e filtrando de verdade) |
 | 21 | [Hub · Botões da navbar sem função definida: remover ou definir](https://app.clickup.com/t/86e3ff6qe) | sem dono | ✅ #134 (a "Nova ação" sem definição saiu; o sino e a busca ficam com a 22 e a 23) |
 | 22 | [Hub · Busca global da navbar (G01)](https://app.clickup.com/t/86e3ff65f) | sem dono | ✅ #152 (busca global da navbar, recortada por papel) |

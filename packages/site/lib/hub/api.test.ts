@@ -125,6 +125,34 @@ describe('hub · o estado da leitura a partir do cache', () => {
 			dados,
 		})
 	})
+
+	/** A lista que mantém o recorte anterior ao trocar de aba ou filtro (`manterAoTrocar`). */
+	it('trocando de recorte, o anterior fica na tela até o novo chegar', () => {
+		const anterior = { unidades: ['B-202'] }
+		expect(estadoDoCache({ data: undefined, error: undefined, isValidating: true, anterior })).toEqual({
+			estado: 'pronta',
+			dados: anterior,
+		})
+		expect(estadoDoCache({ data: dados, error: undefined, isValidating: false, anterior })).toEqual({
+			estado: 'pronta',
+			dados,
+		})
+	})
+
+	/**
+	 * Review da #227: com o `keepPreviousData`, o "Ver mais" da G02 que falhava deixava os 50 de antes
+	 * como se fossem os 100, sem erro e sem o botão para tentar de novo.
+	 */
+	it('o recorte novo que falha é erro, e não o anterior como se fosse ele', () => {
+		const anterior = { unidades: ['B-202'] }
+		expect(estadoDoCache({ data: undefined, error: erro, isValidating: false, anterior })).toEqual({
+			estado: 'erro',
+			erro,
+		})
+		expect(estadoDoCache({ data: undefined, error: erro, isValidating: true, anterior })).toEqual({
+			estado: 'carregando',
+		})
+	})
 })
 
 describe('hub · o que uma chamada faz com o cache', () => {
@@ -286,6 +314,17 @@ describe('hub · quando a leitura viva relê', () => {
 		expect(deveRelerSozinha('foco', { ...aberta, temDado: false, msDesdeAUltima: 60_000 })).toBe(false)
 	})
 
+	/**
+	 * Review da #227: o sino não tem "Tentar de novo". Se a primeira leitura falhava, ele ficava apagado
+	 * até um F5, e o lead de 5 minutos passava sem aviso.
+	 */
+	it('sem dado, sim, na leitura sem tela de erro (o sino)', () => {
+		const semDado = { ...aberta, temDado: false, releSemDado: true }
+		expect(deveRelerSozinha('intervalo', semDado)).toBe(true)
+		expect(deveRelerSozinha('foco', { ...semDado, msDesdeAUltima: 60_000 })).toBe(true)
+		expect(deveRelerSozinha('intervalo', { ...semDado, visivel: false })).toBe(false)
+	})
+
 	/** Uma releitura já em curso (a da escrita, a da aba) já traz o dado novo. */
 	it('com outra releitura em curso, não', () => {
 		expect(deveRelerSozinha('intervalo', { ...aberta, relendo: true })).toBe(false)
@@ -378,6 +417,26 @@ describe('hub · o intervalo de cada leitura viva', () => {
 			'/financeiros',
 		])
 			expect({ chave, ms: intervaloDaReleitura(chave) }).toEqual({ chave, ms: INTERVALO_DA_RELEITURA_MS })
+	})
+
+	/** O sino do corretor (task 23) relê na volta da B02: o lead enviado tem 5 minutos para o aceite. */
+	it('a leitura que pede o próprio intervalo fica com ele', () => {
+		expect(
+			intervaloDaReleitura('/notificacoes?naoLidas=true&limite=1', INTERVALO_DAS_LISTAS_DE_CHEGADA_MS),
+		).toBe(INTERVALO_DAS_LISTAS_DE_CHEGADA_MS)
+		expect(intervaloDaReleitura('/notificacoes?naoLidas=true&limite=1')).toBe(INTERVALO_DA_RELEITURA_MS)
+	})
+})
+
+describe('hub · a central de notificações relê sozinha (task 23)', () => {
+	it('o sino e a lista da G02, em qualquer aba', () => {
+		expect(releSozinha('/notificacoes?naoLidas=true&limite=1')).toBe(true)
+		expect(releSozinha('/notificacoes?limite=50')).toBe(true)
+		expect(releSozinha('/notificacoes')).toBe(true)
+	})
+
+	it('as preferências da G04 não: só mudam por quem está nela', () => {
+		expect(releSozinha('/notificacoes/preferencias')).toBe(false)
 	})
 })
 

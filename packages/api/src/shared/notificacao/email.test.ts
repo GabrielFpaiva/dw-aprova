@@ -142,7 +142,8 @@ describe('o link do e-mail bate com as rotas do site', () => {
 	it('a árvore do site foi lida', () => {
 		expect(paginaDe('/dwhub')).toBeDefined()
 		expect(paginaDe(`/dwhub/negociacoes/${ID}`)).toBeDefined()
-		expect(paginaDe('/dwhub/notificacoes')).toBeUndefined()
+		// a central existe desde a task 23; os e-mails continuam levando à tela do aviso, não a ela
+		expect(paginaDe('/dwhub/rota-que-nao-existe')).toBeUndefined()
 	})
 
 	for (const papel of PAPEIS_INTERNOS)

@@ -381,6 +381,55 @@
 	border-radius: 14px;
 	color: var(--text-secondary);
 	cursor: pointer;
+	/* é link para a central (G02, task 23), não botão */
+	text-decoration: none;
+}
+
+/*
+ * G02 · a central (task 23), sem nó no pen: a linha do C · Linha de lista (respiro 14), com o ponto do não
+ * lido no lugar do avatar. O texto e o quando são o link para a tela de origem; o "Marcar como lida" fica
+ * ao lado, fora dele.
+ */
+.dwhub-notificacoes-lista {
+	padding: 0;
+	list-style: none;
+}
+
+.dwhub-notificacao-abrir {
+	display: flex;
+	flex: 1;
+	gap: var(--espaco-6);
+	align-items: center;
+	min-width: 0;
+	color: inherit;
+	text-decoration: none;
+}
+
+.dwhub-notificacao-ponto {
+	flex-shrink: 0;
+	width: 8px;
+	height: 8px;
+	background: var(--danger);
+	border-radius: 50%;
+}
+
+.dwhub-notificacao[data-lida] .dwhub-notificacao-ponto {
+	background: transparent;
+}
+
+.dwhub-notificacao[data-lida] .dwhub-linha-acao-copy strong {
+	font-weight: 500;
+}
+
+a.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
+	text-decoration: underline;
+}
+
+.dwhub-notificacoes-mais {
+	display: flex;
+	justify-content: center;
+	padding: var(--espaco-6) var(--espaco-10);
+	border-top: 1px solid var(--border-soft);
 }
 
 .dwhub-notificacoes-marcador {
@@ -4365,6 +4414,26 @@ html:has(.dwhub-fundo-escurecido) {
 		flex-basis: 100%;
 		flex-wrap: wrap;
 		padding-bottom: var(--espaco-2);
+	}
+
+	/*
+	 * O sino (task 23) fica na barra com a gaveta fechada, ao lado do botão: é aviso, e o corretor tem 5
+	 * minutos para aceitar o lead enviado. Das ações, só ele aparece; aberta a gaveta, ele desce com as outras.
+	 */
+	.dwhub-navbar:not([data-gaveta-aberta]) > .dwhub-navbar-acoes:has(> .dwhub-notificacoes) {
+		display: flex;
+		order: 1;
+		margin-left: auto;
+	}
+
+	.dwhub-navbar:not([data-gaveta-aberta]) > .dwhub-navbar-acoes > :not(.dwhub-notificacoes) {
+		display: none;
+	}
+
+	.dwhub-navbar:not([data-gaveta-aberta]):has(> .dwhub-navbar-acoes > .dwhub-notificacoes)
+		> .dwhub-navbar-gaveta {
+		order: 2;
+		margin-left: 0;
 	}
 
 	/* Na gaveta, a busca global ocupa a linha inteira e a lista desce no fluxo, sob o campo. */
