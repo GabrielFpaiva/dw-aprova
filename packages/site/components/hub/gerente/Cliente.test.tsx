@@ -79,7 +79,7 @@ describe('hub · B16 cliente do corretor', () => {
 					doCorretor
 					proximoPasso={{
 						titulo: 'Iniciar a negociação',
-						detalhe: 'Escolha a unidade com o cliente para começar.',
+						detalhe: 'Escolha o imóvel e o andar com o cliente para começar.',
 						botao: { rotulo: 'Iniciar negociação', icone: Paperclip, aoClicar: () => {}, variante: 'verde' },
 					}}
 				/>,

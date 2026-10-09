@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { imovelDoCliente, PREFERENCIAS_DE_ANDAR, rotuloDaPreferencia } from './preferenciaDeAndar'
+import { detalheDoImovel, imovelDoCliente, PREFERENCIAS_DE_ANDAR, rotuloDaPreferencia } from './preferenciaDeAndar'
 
 /** Task 93 (reunião de 08/10): o cliente não escolhe unidade, só a preferência de andar. */
 describe('hub · preferência de andar', () => {
@@ -23,5 +23,16 @@ describe('hub · preferência de andar', () => {
 		expect(imovelDoCliente({ bloco: null, numero: null, preferenciaAndar: 'TERREO' })).toBe('Térreo')
 		// a API de antes ainda no ar não traz a preferência; a nova sem unidade, também não
 		expect(imovelDoCliente({ bloco: null, numero: null })).toBe('Andar a combinar')
+	})
+})
+
+describe('hub · detalhe do imóvel sem unidade', () => {
+	it('junta só o que existe: a negociação nova não tem metragem nem quartos', () => {
+		expect(detalheDoImovel({ metragem: '61.00', quartos: 2, valor: '281000.00' })).toBe(
+			'61 m² · 2 quartos · R$ 281.000',
+		)
+		expect(detalheDoImovel({ metragem: null, quartos: null, valor: '281000.00' })).toBe('R$ 281.000')
+		expect(detalheDoImovel({ metragem: '45.00', quartos: 1, valor: null })).toBe('45 m² · 1 quarto')
+		expect(detalheDoImovel({ metragem: null, valor: null })).toBe('Valor a informar')
 	})
 })

@@ -152,3 +152,14 @@ describe('hub · "Cadastrar simulação" na B08 (task 66)', () => {
 		)
 	})
 })
+
+/** Task 93 (reunião de 08/10): a negociação sem unidade não tem o que trocar; a API recusa (`NEGOCIACAO_SEM_UNIDADE`). */
+describe('hub · B08 sem unidade', () => {
+	it('sem unidade, o "Trocar unidade" some; com a unidade de antes, segue', () => {
+		const semProcesso = { etapa: 'INICIADA' as const, financiamento: null }
+		expect(acoesDaNegociacao({ ...semProcesso, comUnidade: false }).trocar).toBe('oculto')
+		expect(acoesDaNegociacao({ ...semProcesso, comUnidade: true }).trocar).toBe('ligado')
+		// a leitura que não diz (a do Gerente, a API de antes): como antes
+		expect(acoesDaNegociacao(semProcesso).trocar).toBe('ligado')
+	})
+})

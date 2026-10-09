@@ -2,8 +2,9 @@ import type { InteresseNaAba, VisitaNaAba } from '@/components/hub/AbasDeLeitura
 import { type EstadoDoInteresse, ETAPA_DO_INTERESSE } from '@/components/hub/etapas'
 import type { EventoAuditado } from '@/components/hub/ListaDeEventos'
 import type { TomSelo } from '@/components/hub/Selo'
-import { data, diaMes, dinheiro, hora } from './formatar'
+import { data, diaMes, hora } from './formatar'
 import { alvoDoEvento, autorDoEvento, leituraDaAcao } from './leituraDaAuditoria'
+import { detalheDoImovel } from './preferenciaDeAndar'
 
 /**
  * As abas Interesses, Visitas e Histórico do cliente (D05, B16) e da negociação (B08): o que a API
@@ -14,10 +15,11 @@ export type { EstadoDoInteresse }
 
 export interface InteresseLido {
 	id: string
+	/** "Reserva do Vale · T2 · 411", ou "Reserva do Vale · Térreo" sem unidade (task 93). */
 	unidade: string
-	unidadeId: string
-	metragem: string
-	valor: string
+	unidadeId: string | null
+	metragem: string | null
+	valor: string | null
 	estado: EstadoDoInteresse
 	desdeEm: Date
 	atualizadoEm: Date
@@ -64,7 +66,7 @@ export function interesseNaAba(lido: InteresseLido): InteresseNaAba {
 	return {
 		id: lido.id,
 		unidade: lido.unidade,
-		detalhe: `${Number(lido.metragem)} m² · ${dinheiro(lido.valor)}`,
+		detalhe: detalheDoImovel(lido),
 		// Na B05 a visita viva decide a linha; aqui, só leitura, vale o estado do interesse.
 		situacao: ETAPA_DO_INTERESSE[lido.estado],
 		desde: data(lido.desdeEm),

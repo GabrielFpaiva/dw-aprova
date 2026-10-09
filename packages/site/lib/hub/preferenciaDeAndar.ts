@@ -1,3 +1,5 @@
+import { dinheiro } from './formatar'
+
 /**
  * A preferência de andar do cliente (task 93, reunião de 08/10). Ninguém cadastra unidade: o cliente diz só
  * se prefere o térreo, um andar intermediário ou o último andar, e o valor vem do empreendimento. Os ids são
@@ -27,4 +29,21 @@ export function imovelDoCliente(imovel: {
 }): string {
 	if (imovel.bloco && imovel.numero) return `${imovel.bloco} · ${imovel.numero}`
 	return rotuloDaPreferencia(imovel.preferenciaAndar) ?? 'Andar a combinar'
+}
+
+/**
+ * Metragem, quartos e valor numa linha, só com o que existe: a negociação de antes tem tudo da unidade; a
+ * nova (task 93) só o valor do empreendimento, e nem ele enquanto o Gerente não informa.
+ */
+export function detalheDoImovel(imovel: {
+	metragem?: string | null
+	quartos?: number | null
+	valor?: string | null
+}): string {
+	const partes = [
+		imovel.metragem ? `${Number(imovel.metragem)} m²` : null,
+		imovel.quartos ? `${imovel.quartos} ${imovel.quartos === 1 ? 'quarto' : 'quartos'}` : null,
+		imovel.valor ? dinheiro(imovel.valor) : null,
+	].filter(Boolean)
+	return partes.length > 0 ? partes.join(' · ') : 'Valor a informar'
 }

@@ -8,6 +8,7 @@ import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { ACAO_DO_PASSO, type FinanceiroLido, proximoPasso } from '@/lib/hub/financeiro'
 import { avisoDoCancelamento } from '@/lib/hub/followUp'
 import { data, diaMes, dinheiro, iniciais as iniciaisDe, percentual } from '@/lib/hub/formatar'
+import { imovelDoCliente } from '@/lib/hub/preferenciaDeAndar'
 import { useRegistrarFinanceiro } from '@/lib/hub/useRegistrarFinanceiro'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { DialogoDoFinanceiro } from '../../DialogoDoFinanceiro'
@@ -25,7 +26,8 @@ interface DetalheLido {
 		cliente: string
 		unidade: string
 		corretor: string
-		valor: string
+		/** Nulo sem unidade e sem o valor do empreendimento informado (task 93). */
+		valor: string | null
 		situacao: SituacaoNegociacao
 		iniciadaEm: Date
 	}
@@ -35,14 +37,16 @@ interface DetalheLido {
 		em: Date | null
 		detalhe: string | null
 	}[]
+	/** Task 93: sem unidade, só o empreendimento e a preferência de andar; os campos da unidade ficam nulos. */
 	unidade: {
 		empreendimentoId: string
 		empreendimento: string
-		bloco: string
-		numero: string
-		andar: number
-		quartos: number
-		metragem: string
+		preferenciaAndar?: string | null
+		bloco: string | null
+		numero: string | null
+		andar: number | null
+		quartos: number | null
+		metragem: string | null
 		desdeEm: Date
 	}
 	/** As etapas personalizadas (task 67); a API de antes não manda o campo. O Gerente lê, não escreve. */
@@ -147,7 +151,7 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 			negociacao={{
 				titulo: `Negociação · ${n.cliente}`,
 				iniciais: iniciaisDe(n.cliente),
-				dados: `${n.unidade}  ·  ${dinheiro(n.valor)}  ·  iniciada em ${diaMes(n.iniciadaEm)} por ${n.corretor}`,
+				dados: `${n.unidade}  ·  ${n.valor ? dinheiro(n.valor) : 'Valor a informar'}  ·  iniciada em ${diaMes(n.iniciadaEm)} por ${n.corretor}`,
 				situacao: n.situacao,
 			}}
 			etapas={comAnotacoes(
@@ -165,12 +169,17 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 				href: `/dwhub/imoveis/${u.empreendimentoId}`,
 				dados: [
 					{ rotulo: 'Empreendimento', valor: u.empreendimento },
-					{ rotulo: 'Unidade', valor: `${u.bloco} · ${u.numero} · ${u.andar}º andar` },
-					{ rotulo: 'Metragem', valor: `${Number(u.metragem)} m² · ${u.quartos} quartos` },
+					...(u.bloco && u.numero
+						? [
+								{ rotulo: 'Unidade', valor: `${u.bloco} · ${u.numero} · ${u.andar}º andar` },
+								{ rotulo: 'Metragem', valor: `${Number(u.metragem)} m² · ${u.quartos} quartos` },
+							]
+						: [{ rotulo: 'Preferência de andar', valor: imovelDoCliente(u) }]),
 					{
-						// encerrada, a unidade já não está bloqueada por esta negociação
+						// encerrada, a unidade já não está bloqueada por esta negociação; sem unidade (task 93),
+						// nada fica bloqueado
 						rotulo:
-							n.situacao === 'CANCELADA' || n.situacao === 'ENTREGUE'
+							!u.bloco || n.situacao === 'CANCELADA' || n.situacao === 'ENTREGUE'
 								? 'Negociação desde'
 								: 'Bloqueada desde',
 						valor: data(u.desdeEm),

@@ -19,6 +19,7 @@ import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import type { EstadoCivil } from '@/lib/hub/estadoCivil'
 import { diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
+import { imovelDoCliente } from '@/lib/hub/preferenciaDeAndar'
 import { navegar } from '@/lib/hub/navegacao'
 import {
 	caminhoDoCliente,
@@ -68,16 +69,18 @@ interface DetalheLido {
 		detalhe: string | null
 	}[]
 	responsaveis: { papel: 'CORRETOR' | 'CORRESPONDENTE'; nome: string }[]
+	/** Task 93: sem unidade, só o empreendimento, a preferência de andar e o valor do prédio. */
 	unidade: {
 		empreendimentoId: string
 		empreendimento: string
-		bloco: string
-		numero: string
-		andar: number
-		quartos: number
-		metragem: string
-		valor: string
-		estado: string
+		preferenciaAndar?: string | null
+		bloco: string | null
+		numero: string | null
+		andar: number | null
+		quartos: number | null
+		metragem: string | null
+		valor: string | null
+		estado: string | null
 	} | null
 	/** A negociação viva do cliente: a B16 do corretor mostra ela nas abas. */
 	negociacaoId: string | null
@@ -90,6 +93,23 @@ const SITUACAO_DA_UNIDADE: Record<string, string> = {
 	VENDIDA: 'Vendida',
 	DISPONIVEL: 'Disponível',
 	BLOQUEADA: 'Bloqueada pelo Gerente',
+}
+
+/**
+ * O painel do imóvel do cliente: a unidade da negociação de antes, que continua só para leitura, ou a
+ * preferência de andar da nova (task 93), com o valor do empreendimento.
+ */
+function dadosDoImovel(u: NonNullable<DetalheLido['unidade']>): { rotulo: string; valor: string }[] {
+	const dados = [{ rotulo: 'Empreendimento', valor: u.empreendimento }]
+	if (u.bloco && u.numero) {
+		dados.push({ rotulo: 'Unidade', valor: `${u.bloco} · ${u.numero} · ${u.andar}º andar` })
+		if (u.metragem) dados.push({ rotulo: 'Metragem', valor: `${Number(u.metragem)} m² · ${u.quartos} quartos` })
+	} else {
+		dados.push({ rotulo: 'Preferência de andar', valor: imovelDoCliente(u) })
+	}
+	dados.push({ rotulo: 'Valor', valor: u.valor ? dinheiro(u.valor) : 'Valor a informar' })
+	if (u.estado) dados.push({ rotulo: 'Situação', valor: SITUACAO_DA_UNIDADE[u.estado] ?? u.estado })
+	return dados
 }
 
 /**
@@ -197,7 +217,7 @@ export function ClienteConectada({
 					titulo: 'Iniciar a negociação',
 					detalhe: cliente.creditoPendente
 						? 'O lead do cliente ainda não foi liberado. A negociação abre depois da liberação, em Meus leads.'
-						: 'Escolha a unidade com o cliente para começar.',
+						: 'Escolha o imóvel e o andar com o cliente para começar.',
 					...(destino
 						? {
 								botao: {
@@ -409,19 +429,10 @@ export function ClienteConectada({
 				unidade
 					? {
 							// Sem negociação, a unidade que a API devolve é a do interesse mais recente, ainda livre.
-							...(leitura.dados.negociacaoId ? {} : { titulo: 'Unidade de interesse' }),
+							...(leitura.dados.negociacaoId ? {} : { titulo: 'Imóvel de interesse' }),
 							// A página do empreendimento é do admin de imóveis; o corretor tem a B10.
 							href: doCorretor ? '/dwhub/imoveis' : `/dwhub/imoveis/${unidade.empreendimentoId}`,
-							dados: [
-								{ rotulo: 'Empreendimento', valor: unidade.empreendimento },
-								{
-									rotulo: 'Unidade',
-									valor: `${unidade.bloco} · ${unidade.numero} · ${unidade.andar}º andar`,
-								},
-								{ rotulo: 'Metragem', valor: `${Number(unidade.metragem)} m² · ${unidade.quartos} quartos` },
-								{ rotulo: 'Valor', valor: dinheiro(unidade.valor) },
-								{ rotulo: 'Situação', valor: SITUACAO_DA_UNIDADE[unidade.estado] ?? unidade.estado },
-							],
+							dados: dadosDoImovel(unidade),
 						}
 					: null
 			}

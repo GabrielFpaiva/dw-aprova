@@ -12,7 +12,8 @@ import {
 	mensagemDoAtendimento,
 } from '@/lib/hub/filaDeInteresses'
 import { caminhoComFiltros, lerId, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
-import { data as dataPorExtenso, dinheiro, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
+import { data as dataPorExtenso, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
+import { detalheDoImovel } from '@/lib/hub/preferenciaDeAndar'
 import { navegar } from '@/lib/hub/navegacao'
 import { destinoDaNovaNegociacao } from '@/lib/hub/novaNegociacao'
 import { useAcao } from '@/lib/hub/useAcao'
@@ -41,10 +42,11 @@ interface InteressesLidos {
 		id: string
 		clienteId: string
 		cliente: string
+		/** "Reserva do Vale · T2 · 411", ou "Reserva do Vale · Térreo" sem unidade (task 93). */
 		unidade: string
-		unidadeId: string
-		metragem: string
-		valor: string
+		unidadeId: string | null
+		metragem: string | null
+		valor: string | null
 		desdeEm: Date
 		estado: EstadoDoInteresse
 		visita: VisitaLida | null
@@ -138,7 +140,7 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 	const escolhido = interesses.find(i => i.id === aberto?.interesseId)
 
 	const descrever = (i: InteressesLidos['interesses'][number]) =>
-		`${i.unidade} · ${Number(i.metragem)} m² · ${dinheiro(i.valor)}`
+		`${i.unidade} · ${detalheDoImovel(i)}`
 
 	const fechar = () => {
 		setAberto(null)

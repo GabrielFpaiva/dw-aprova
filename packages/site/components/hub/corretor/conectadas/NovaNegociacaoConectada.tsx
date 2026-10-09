@@ -4,7 +4,7 @@ import { Handshake } from 'lucide-react'
 import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { dinheiro } from '@/lib/hub/formatar'
+import { detalheDoImovel, rotuloDaPreferencia } from '@/lib/hub/preferenciaDeAndar'
 import { navegar } from '@/lib/hub/navegacao'
 import { ehCorridaPelaUnidade, mensagemDaNovaNegociacao, unidadeMarcada } from '@/lib/hub/novaNegociacao'
 import { ErroFlutuante } from '../../AvisoFlutuante'
@@ -19,20 +19,24 @@ interface NovaNegociacaoLida {
 	cliente: string
 	opcoes: {
 		interesseId: string
-		unidadeId: string
+		/** Task 93: o interesse novo não tem unidade; tem a preferência de andar e o valor do prédio. */
+		unidadeId: string | null
+		preferenciaAndar?: string | null
 		unidade: string
-		andar: number
-		quartos: number
-		metragem: string
-		valor: string
+		andar: number | null
+		quartos: number | null
+		metragem: string | null
+		valor: string | null
 		disponivel: boolean
 		motivo: string | null
 	}[]
 }
 
-/** "4º andar · 3 quartos · 76 m² · R$ 334.000" */
-const descrever = (o: NovaNegociacaoLida['opcoes'][number]) =>
-	`${o.andar}º andar · ${o.quartos} ${o.quartos === 1 ? 'quarto' : 'quartos'} · ${Number(o.metragem)} m² · ${dinheiro(o.valor)}`
+/** "4º andar · 76 m² · 3 quartos · R$ 334.000", ou "Térreo · R$ 281.000" sem unidade (task 93). */
+const descrever = (o: NovaNegociacaoLida['opcoes'][number]) => {
+	const andar = o.andar !== null ? `${o.andar}º andar` : rotuloDaPreferencia(o.preferenciaAndar)
+	return [andar, detalheDoImovel(o)].filter(Boolean).join(' · ')
+}
 
 /** B07, com a B12 quando a unidade é bloqueada entre a tela e a confirmação. */
 export function NovaNegociacaoConectada({

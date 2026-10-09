@@ -85,3 +85,22 @@ describe('hub · a rota de cada histórico', () => {
 		expect(caminhoDoHistorico('processos', 'p1')).toBe('/hub/correspondente/processos/p1/historico')
 	})
 })
+
+/** Task 93 (reunião de 08/10): o interesse novo não tem unidade, metragem nem, às vezes, valor. */
+describe('hub · aba Interesses sem unidade', () => {
+	it('a linha mostra o valor do prédio, sem "NaN m²"', () => {
+		const linha = interesseNaAba({
+			id: 'i1',
+			unidade: 'Reserva do Vale · Térreo',
+			unidadeId: null,
+			metragem: null,
+			valor: '281000.00',
+			estado: 'VISITA_AGENDADA',
+			desdeEm: new Date('2026-10-01T12:00:00Z'),
+			atualizadoEm: new Date('2026-10-01T12:00:00Z'),
+			corretor: null,
+		})
+		expect(linha.unidade).toBe('Reserva do Vale · Térreo')
+		expect(linha.detalhe).toBe('R$ 281.000')
+	})
+})
