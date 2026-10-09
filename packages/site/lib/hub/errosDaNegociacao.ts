@@ -59,13 +59,6 @@ const MENSAGEM: Record<string, string> = {
 		'O correspondente refez a simulação. Espere a nova para registrar o aceite do cliente.',
 	/** O print da análise de crédito (task 96) sumiu do storage. */
 	PRINT_INEXISTENTE: 'O print desta análise não foi encontrado. Avise o correspondente.',
-	/** O formulário assinado que o corretor sobe (task 88): o marco é um só, e o arquivo é PDF. */
-	MARCO_JA_REGISTRADO: 'O formulário assinado já foi registrado. A tela já foi atualizada.',
-	FORMULARIO_NAO_LIBERADO: 'O correspondente ainda não liberou o formulário. A tela já foi atualizada.',
-	FORMULARIO_INVALIDO: 'O arquivo não é um PDF válido. Escolha o PDF do formulário assinado.',
-	FORMULARIO_NAO_ENVIADO: 'O PDF não chegou ao Hub. Tente de novo.',
-	ARQUIVO_ACIMA_DO_LIMITE: 'O PDF passa do limite de tamanho de arquivo. Escolha um arquivo menor.',
-	ASSINADO_SEM_ARQUIVO: 'Escolha o PDF do formulário assinado.',
 }
 
 const GENERICA = 'Não foi possível concluir. Tente de novo.'
@@ -79,6 +72,28 @@ export function mensagemDoErro(erro: unknown): string {
 	return mensagemDaAcao(erro, e =>
 		e instanceof ErroDaApi && e.codigo ? (MENSAGEM[e.codigo] ?? GENERICA) : GENERICA,
 	)
+}
+
+/**
+ * O formulário assinado que o corretor sobe (task 88): o marco é um só, e o arquivo é PDF. Fora do mapa
+ * comum porque `MARCO_JA_REGISTRADO` também é a recusa da entrevista da renda informal, e lá o texto não
+ * pode falar do formulário assinado (review da #219), como os da entrega em `mensagemDoErroDaEntrega`.
+ */
+const MENSAGEM_DO_ASSINADO: Record<string, string> = {
+	MARCO_JA_REGISTRADO: 'O formulário assinado já foi registrado. A tela já foi atualizada.',
+	FORMULARIO_NAO_LIBERADO: 'O correspondente ainda não liberou o formulário. A tela já foi atualizada.',
+	FORMULARIO_INVALIDO: 'O arquivo não é um PDF válido. Escolha o PDF do formulário assinado.',
+	FORMULARIO_NAO_ENVIADO: 'O PDF não chegou ao Hub. Tente de novo.',
+	ARQUIVO_ACIMA_DO_LIMITE: 'O PDF passa do limite de tamanho de arquivo. Escolha um arquivo menor.',
+	ASSINADO_SEM_ARQUIVO: 'Escolha o PDF do formulário assinado.',
+}
+
+/** O texto do erro do "Enviar formulário assinado" da B08; o que não é dele, pelo mapa comum. */
+export function mensagemDoErroDoAssinado(erro: unknown): string {
+	return mensagemDaAcao(erro, e => {
+		const proprio = e instanceof ErroDaApi && e.codigo ? MENSAGEM_DO_ASSINADO[e.codigo] : undefined
+		return proprio ?? mensagemDoErro(e)
+	})
 }
 
 /** A entrega vende a unidade, que precisa estar reservada; fora disso é com o Gerente. */

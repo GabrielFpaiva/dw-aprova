@@ -7,7 +7,11 @@ import { baixarPrintDaAnalise, type CreditoLido, resumoDoCredito } from '@/lib/h
 import { type AnotacaoLida, comAnotacoes } from '@/lib/hub/anotacao'
 import { baixarArquivo, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { avisoDaAcaoDoFinanciamento } from '@/lib/hub/avisosDeSucesso'
-import { mensagemDoErro, mensagemDoErroDaEntrega } from '@/lib/hub/errosDaNegociacao'
+import {
+	mensagemDoErro,
+	mensagemDoErroDaEntrega,
+	mensagemDoErroDoAssinado,
+} from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { ACAO_DO_PASSO, type FinanceiroLido, proximoPasso, REGISTRADO } from '@/lib/hub/financeiro'
 import { avisoDoCancelamento } from '@/lib/hub/followUp'
@@ -336,7 +340,7 @@ export function NegociacaoDoCorretorConectada({
 			})
 			aoMudar?.()
 		} catch (e) {
-			setErroDaTela(mensagemDoErro(e))
+			setErroDaTela(mensagemDoErroDoAssinado(e))
 			if (e instanceof ErroDaApi && e.status === 409) await leitura.recarregar()
 		} finally {
 			financiamentoEmVoo.current = false

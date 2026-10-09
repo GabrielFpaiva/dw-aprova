@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
-import { mensagemDoErro, mensagemDoErroDaEntrega } from './errosDaNegociacao'
+import { mensagemDoErro, mensagemDoErroDaEntrega, mensagemDoErroDoAssinado } from './errosDaNegociacao'
 
 describe('hub · texto do erro das ações da negociação', () => {
 	it('os textos fixados pelas fases 1A–1D', () => {
@@ -23,18 +23,34 @@ describe('hub · texto do erro das ações da negociação', () => {
 	})
 	/** Task 88: o formulário assinado que o corretor sobe na B08. */
 	it('o assinado pelo corretor diz o que houve com o PDF ou com o marco', () => {
-		expect(mensagemDoErro(new ErroDaApi(409, 'MARCO_JA_REGISTRADO'))).toBe(
+		expect(mensagemDoErroDoAssinado(new ErroDaApi(409, 'MARCO_JA_REGISTRADO'))).toBe(
 			'O formulário assinado já foi registrado. A tela já foi atualizada.',
 		)
-		expect(mensagemDoErro(new ErroDaApi(422, 'FORMULARIO_INVALIDO'))).toBe(
+		expect(mensagemDoErroDoAssinado(new ErroDaApi(422, 'FORMULARIO_INVALIDO'))).toBe(
 			'O arquivo não é um PDF válido. Escolha o PDF do formulário assinado.',
 		)
-		expect(mensagemDoErro(new ErroDaApi(409, 'FORMULARIO_NAO_ENVIADO'))).toBe(
+		expect(mensagemDoErroDoAssinado(new ErroDaApi(409, 'FORMULARIO_NAO_ENVIADO'))).toBe(
 			'O PDF não chegou ao Hub. Tente de novo.',
 		)
-		expect(mensagemDoErro(new ErroDaApi(422, 'ARQUIVO_ACIMA_DO_LIMITE'))).toBe(
+		expect(mensagemDoErroDoAssinado(new ErroDaApi(422, 'ARQUIVO_ACIMA_DO_LIMITE'))).toBe(
 			'O PDF passa do limite de tamanho de arquivo. Escolha um arquivo menor.',
 		)
+		// o resto é o mapa comum da negociação
+		expect(mensagemDoErroDoAssinado(new ErroDaApi(409, 'NEGOCIACAO_ENCERRADA'))).toBe(
+			mensagemDoErro(new ErroDaApi(409, 'NEGOCIACAO_ENCERRADA')),
+		)
+	})
+
+	/**
+	 * Review da #219: `MARCO_JA_REGISTRADO` também é a recusa da entrevista da renda informal (marcada em
+	 * outra aba), que passa pelo mapa comum. Lá ele não pode falar do formulário assinado.
+	 */
+	it('os textos do assinado não vazam para as outras ações do financiamento', () => {
+		for (const codigo of ['MARCO_JA_REGISTRADO', 'FORMULARIO_INVALIDO', 'ARQUIVO_ACIMA_DO_LIMITE']) {
+			const texto = mensagemDoErro(new ErroDaApi(409, codigo))
+			expect(texto).not.toContain('assinado')
+			expect(texto).not.toContain('PDF')
+		}
 	})
 
 	it('código sem texto próprio, ou erro que não é da API, cai no genérico', () => {
