@@ -32,6 +32,7 @@ export const EquipeComCargaOutputSchema = z.object({
 			email: z.string(),
 			papel: z.string(),
 			carga: z.number().nullable(),
+			whatsapp: z.string().nullable(),
 			ultimaAtividadeEm: z.date().nullable(),
 			situacao: z.enum(['ATIVO', 'SOBRECARREGADO', 'DESATIVADO', 'CONVITE_PENDENTE']),
 			acoes: z.array(z.enum(ACOES_DA_EQUIPE)),

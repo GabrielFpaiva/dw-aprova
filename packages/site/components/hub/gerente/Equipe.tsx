@@ -1,8 +1,10 @@
 import { BriefcaseBusiness, Landmark, Mail, UserPlus, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
+import { linkDoWhatsApp } from '@/lib/hub/whatsapp'
 import { Abas } from '../Abas'
 import { Avatar } from '../Avatar'
+import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { Indicador } from '../Indicador'
@@ -33,6 +35,8 @@ export interface PessoaDaEquipe {
 	perfil: string
 	/** "32 clientes", "23 processos"; null vira travessão. */
 	carga: string | null
+	/** O WhatsApp do corretor (só dígitos); sem ele a linha não tem o link. */
+	whatsapp?: string | null
 	/**
 	 * Há quanto tempo a pessoa fez algo no Hub: o último evento da auditoria de que ela é autora. Não é
 	 * o último login, e a coluna dizia "último acesso" (decisões da supertask de 29/09, item 8).
@@ -168,7 +172,7 @@ export function Equipe(props: EquipeProps) {
 						{ rotulo: 'CARTEIRA / CARGA', largura: 170, alinhar: 'right' },
 						{ rotulo: 'ÚLTIMA ATIVIDADE', largura: 140, alinhar: 'right' },
 						{ rotulo: 'SITUAÇÃO', largura: 175 },
-						{ rotulo: 'AÇÕES', largura: 190 },
+						{ rotulo: 'AÇÕES', largura: 290 },
 					]}
 					linhas={props.pessoas.map(p => ({
 						id: p.id,
@@ -187,6 +191,9 @@ export function Equipe(props: EquipeProps) {
 								{p.situacao.rotulo}
 							</Selo>,
 							<span key="acoes" className="dwhub-acoes-linha">
+								{linkDoWhatsApp(p.whatsapp) ? (
+									<BotaoWhatsApp telefone={p.whatsapp ?? null} forma="link" />
+								) : null}
 								{p.acoes.map(acao => (
 									<LinkDeAcao
 										key={acao.id}

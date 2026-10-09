@@ -932,7 +932,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			pessoas as (
 				-- Task 59: a linha do Gerente ainda DONO (antes da 0048) conta e aparece como Gerente.
 				select u.id, u.nome, u.email,
-					(case when u.papel = 'DONO' then 'GERENTE' else u.papel::text end) as papel, u.ativo, carga.carga,
+					(case when u.papel = 'DONO' then 'GERENTE' else u.papel::text end) as papel, u.ativo, carga.carga, u.whatsapp,
 					(select max(em) from evento_auditoria e where e.autor_id = u.id) as ultima_atividade
 				from usuario u join carga on carga.id = u.id
 			)
@@ -976,6 +976,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				papel: string
 				ativo: boolean
 				carga: number | null
+				whatsapp: string | null
 				ultima_atividade: string | Date | null
 			}>(sql`
 				${PESSOAS}
@@ -1007,6 +1008,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					email: l.email,
 					papel: l.papel,
 					carga: l.carga ?? null,
+					whatsapp: l.whatsapp ?? null,
 					ultimaAtividadeEm: data(l.ultima_atividade),
 					situacao: (!l.ativo
 						? 'DESATIVADO'
@@ -1026,6 +1028,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				email: c.email,
 				papel: c.papel,
 				carga: null,
+				whatsapp: null,
 				ultimaAtividadeEm: null,
 				situacao: 'CONVITE_PENDENTE' as const,
 				acoes: ['REENVIAR_CONVITE' as const],
