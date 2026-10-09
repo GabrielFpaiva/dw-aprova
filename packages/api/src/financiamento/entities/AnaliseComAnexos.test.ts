@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { EtapaProcesso as E, ResultadoAnaliseCredito as R } from '../enums'
 import { ProcessoCaixa } from './index'
-import { chaveDoPrintDaAnalise, DESCRICAO_DA_ANALISE, ehChaveDoPrintDoProcesso } from './ProcessoCaixa'
+import {
+	chaveDoPrintDaAnalise,
+	DESCRICAO_DA_ANALISE,
+	ehChaveDoPrintDoProcesso,
+	TIPOS_DO_PRINT,
+} from './ProcessoCaixa'
 
 const id = () => crypto.randomUUID()
 const novo = () => ProcessoCaixa.criar({ negociacaoId: id(), abertoPor: id() })
@@ -123,4 +130,50 @@ describe('ProcessoCaixa · print e descrição da análise de crédito (task 96)
 				'PROCESSO_CORROMPIDO',
 			)
 	})
+})
+
+/**
+ * Review da #220: o print sobe para o bucket `documentos`, que só aceita os tipos do `allowed_mime_types`
+ * (config local e migration 0011, a de produção). Tipo aceito aqui e recusado pelo bucket era envio que
+ * falhava no PUT com "o print não chegou a ser enviado" — o WebP caía assim. O mesmo caso da galeria
+ * (`EXTENSAO_DA_IMAGEM`, #105).
+ */
+describe('ProcessoCaixa · os tipos do print são os que o bucket de documentos aceita (review da #220)', () => {
+	const raiz = join(import.meta.dir, '..', '..', '..', '..', '..')
+	const doConfig = (() => {
+		const config = readFileSync(join(raiz, 'supabase', 'config.toml'), 'utf-8')
+		const bloco = config.split('[storage.buckets.documentos]')[1]?.split('\n[')[0] ?? ''
+		return [...(bloco.match(/allowed_mime_types = \[([^\]]*)\]/)?.[1] ?? '').matchAll(/"([^"]+)"/g)].map(
+			m => m[1],
+		)
+	})()
+	const daMigration = (() => {
+		const sql = readFileSync(
+			join(
+				import.meta.dir,
+				'..',
+				'..',
+				'shared',
+				'db',
+				'drizzle',
+				'migrations',
+				'0011_document_storage_limits.sql',
+			),
+			'utf-8',
+		)
+		return [...(sql.match(/allowed_mime_types = ARRAY\[([^\]]*)\]/)?.[1] ?? '').matchAll(/'([^']+)'/g)].map(
+			m => m[1],
+		)
+	})()
+
+	it('o bucket foi lido', () => {
+		expect(doConfig).toContain('application/pdf')
+		expect(daMigration).toContain('application/pdf')
+	})
+
+	for (const tipo of Object.keys(TIPOS_DO_PRINT))
+		it(`${tipo} cabe no bucket local e no de produção`, () => {
+			expect(doConfig).toContain(tipo)
+			expect(daMigration).toContain(tipo)
+		})
 })

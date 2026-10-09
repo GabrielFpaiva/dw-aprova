@@ -62,7 +62,7 @@ describe('hub · diálogo da análise · print e descrição (task 96)', () => {
 		const html = dialogo()
 		expect(html).toContain('Descrição (opcional)')
 		expect(html).toContain('Anexar print (opcional)')
-		expect(html).toContain('accept="image/png,image/jpeg,image/webp,application/pdf"')
+		expect(html).toContain('accept="image/png,image/jpeg,application/pdf"')
 		expect(html).not.toMatch(/<button[^>]*disabled[^>]*>.*Registrar análise/)
 	})
 
@@ -84,5 +84,26 @@ describe('hub · diálogo da análise · print e descrição (task 96)', () => {
 		const longa = dialogo({ descricao: 'x'.repeat(1001) })
 		expect(longa).toContain('Use até 1000 caracteres na descrição (tem 1001).')
 		expect(longa).toMatch(/<button[^>]*disabled[^>]*title="Use até 1000 caracteres na descrição/)
+	})
+
+	/**
+	 * Review da #220: cada campo mostra o próprio erro. O `conferirAnaliseDeCredito` devolve um erro só, o
+	 * primeiro; sem resultado escolhido, a descrição longa dizia "Escolha o resultado da análise.", e com a
+	 * condição e a descrição longas a condição dizia o erro da descrição.
+	 */
+	it('a descrição longa diz o próprio erro, mesmo sem resultado escolhido', () => {
+		const html = dialogo({ resultado: '', descricao: 'x'.repeat(1001) })
+		expect(html).toContain('Use até 1000 caracteres na descrição (tem 1001).')
+		expect(html.match(/Escolha o resultado da análise\./g) ?? []).toHaveLength(1)
+	})
+
+	it('a condição e a descrição longas dizem cada uma o seu erro', () => {
+		const html = dialogo({
+			resultado: 'CONDICIONADO',
+			condicao: 'y'.repeat(501),
+			descricao: 'x'.repeat(1001),
+		})
+		expect(html).toContain('Use até 500 caracteres (tem 501).')
+		expect(html).toContain('Use até 1000 caracteres na descrição (tem 1001).')
 	})
 })

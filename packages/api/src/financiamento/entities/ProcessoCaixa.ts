@@ -40,11 +40,14 @@ export interface PrintDaAnalise {
  */
 export const DESCRICAO_DA_ANALISE = { maximo: 1000 } as const
 
-/** Os tipos que o print aceita, com a extensão da chave: imagem do celular ou do computador, ou PDF. */
+/**
+ * Os tipos que o print aceita, com a extensão da chave: imagem do celular ou do computador, ou PDF. Só
+ * os que o bucket `documentos` aceita (`allowed_mime_types`, migration 0011): o WebP o bucket recusaria
+ * no envio (review da #220).
+ */
 export const TIPOS_DO_PRINT: Readonly<Record<string, string>> = {
 	'image/png': 'png',
 	'image/jpeg': 'jpg',
-	'image/webp': 'webp',
 	'application/pdf': 'pdf',
 }
 
@@ -155,7 +158,7 @@ export const chaveDoFormulario = (processoId: string, arquivoId: string) =>
 
 /** A chave do print é deste processo? O banco confere de novo (`processo_caixa_print_do_processo`). */
 export function ehChaveDoPrintDoProcesso(chave: string, processoId: string): boolean {
-	return new RegExp(`^${PREFIXO_DO_PRINT}${processoId}/${UUID}\\.(png|jpg|webp|pdf)$`).test(chave)
+	return new RegExp(`^${PREFIXO_DO_PRINT}${processoId}/${UUID}\\.(png|jpg|pdf)$`).test(chave)
 }
 
 /** A chave é deste processo? O banco confere de novo (`processo_caixa_formulario_do_processo`). */

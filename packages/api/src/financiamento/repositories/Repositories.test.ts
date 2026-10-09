@@ -103,8 +103,8 @@ for (const mode of ['mock', 'integration'] as const)
 		/** Task 96: a descrição e o print da análise voltam do banco como foram gravados. */
 		it('a análise com descrição e print ida e volta', async () => {
 			const print = {
-				chave: chaveDoPrintDaAnalise(p.id.value, crypto.randomUUID(), 'image/webp'),
-				contentType: 'image/webp',
+				chave: chaveDoPrintDaAnalise(p.id.value, crypto.randomUUID(), 'image/png'),
+				contentType: 'image/png',
 			}
 			p.registrarAnaliseDeCredito(R.APROVADO_25, null, correspondente.usuario.id, {
 				descricao: 'Print do sistema do banco',

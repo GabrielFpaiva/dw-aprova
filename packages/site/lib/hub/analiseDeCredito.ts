@@ -19,7 +19,7 @@ export const CONDICAO_DO_CREDITO = { minimo: 2, maximo: 500 } as const
  * `ProcessoCaixa` da API (`DESCRICAO_DA_ANALISE` e `TIPOS_DO_PRINT`), e um teste lê o arquivo dela.
  */
 export const DESCRICAO_DA_ANALISE = { maximo: 1000 } as const
-export const TIPOS_DO_PRINT = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'] as const
+export const TIPOS_DO_PRINT = ['image/png', 'image/jpeg', 'application/pdf'] as const
 
 const BYTES_POR_MB = 1024 * 1024
 
@@ -59,6 +59,18 @@ export const aprova = (resultado: ResultadoDoCredito) =>
 export const caracteresDaCondicao = (texto: string): number => [...texto.trim()].length
 
 /**
+ * O erro de tamanho de um campo, só dele: a condição e a descrição mostram cada uma o seu (review da
+ * #220). `null` dentro do limite.
+ */
+export function textoLongo(texto: string, maximo: number, onde = ''): string | null {
+	const n = caracteresDaCondicao(texto)
+	return n > maximo ? `Use até ${maximo} caracteres${onde} (tem ${n}).` : null
+}
+
+export const descricaoLonga = (descricao: string) =>
+	textoLongo(descricao, DESCRICAO_DA_ANALISE.maximo, ' na descrição')
+
+/**
  * Confere antes de chamar a API. A condição só existe no condicionado, aparada; nos outros resultados
  * ela não vai, nem se o campo tiver sobrado preenchido de uma escolha anterior. A descrição (task 96)
  * vai em qualquer resultado, aparada; só de espaços, não vai.
@@ -69,17 +81,14 @@ export function conferirAnaliseDeCredito(
 	descricao = '',
 ): { corpo: { resultado: ResultadoDoCredito; condicao?: string; descricao?: string } } | { erro: string } {
 	if (!resultado) return { erro: 'Escolha o resultado da análise.' }
-	const tamanhoDaDescricao = caracteresDaCondicao(descricao)
-	if (tamanhoDaDescricao > DESCRICAO_DA_ANALISE.maximo)
-		return {
-			erro: `Use até ${DESCRICAO_DA_ANALISE.maximo} caracteres na descrição (tem ${tamanhoDaDescricao}).`,
-		}
-	const comDescricao = tamanhoDaDescricao > 0 ? { descricao: descricao.trim() } : {}
+	const longa = descricaoLonga(descricao)
+	if (longa) return { erro: longa }
+	const comDescricao = caracteresDaCondicao(descricao) > 0 ? { descricao: descricao.trim() } : {}
 	if (resultado !== 'CONDICIONADO') return { corpo: { resultado, ...comDescricao } }
 	const tamanho = caracteresDaCondicao(condicao)
 	if (tamanho < CONDICAO_DO_CREDITO.minimo) return { erro: 'Escreva a condição do crédito.' }
-	if (tamanho > CONDICAO_DO_CREDITO.maximo)
-		return { erro: `Use até ${CONDICAO_DO_CREDITO.maximo} caracteres (tem ${tamanho}).` }
+	const condicaoLonga = textoLongo(condicao, CONDICAO_DO_CREDITO.maximo)
+	if (condicaoLonga) return { erro: condicaoLonga }
 	return { corpo: { resultado, condicao: condicao.trim(), ...comDescricao } }
 }
 
@@ -143,7 +152,6 @@ export const caminhoDoPrintDaAnalise = (processoId: string) =>
 const EXTENSAO_DO_PRINT: Record<string, string> = {
 	'image/png': 'png',
 	'image/jpeg': 'jpg',
-	'image/webp': 'webp',
 	'application/pdf': 'pdf',
 }
 
@@ -212,7 +220,7 @@ const MENSAGEM: Record<string, string> = {
 	PROCESSO_NAO_ENCONTRADO: 'Este processo não está mais com você.',
 	ANALISE_DE_CREDITO_INVALIDA: 'Confira o resultado: o condicionado pede a condição, e os outros não levam.',
 	// O print da análise (task 96).
-	PRINT_INVALIDO: 'O print precisa ser uma imagem (PNG, JPG ou WebP) ou um PDF.',
+	PRINT_INVALIDO: 'O print precisa ser uma imagem (PNG ou JPG) ou um PDF.',
 	PRINT_NAO_ENVIADO: 'O print não chegou a ser enviado. Escolha o arquivo de novo.',
 	PRINT_INEXISTENTE: 'O print desta análise não está mais disponível.',
 	ARQUIVO_ACIMA_DO_LIMITE: 'O print passa do tamanho máximo de arquivo. Escolha um menor.',

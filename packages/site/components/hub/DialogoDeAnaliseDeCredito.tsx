@@ -8,9 +8,11 @@ import {
 	caracteresDaCondicao,
 	conferirAnaliseDeCredito,
 	DESCRICAO_DA_ANALISE,
+	descricaoLonga,
 	OPCOES_DO_CREDITO,
 	type ResultadoDoCredito,
 	TIPOS_DO_PRINT,
+	textoLongo,
 } from '@/lib/hub/analiseDeCredito'
 import { AreaDeTexto } from './AreaDeTexto'
 import { Botao } from './Botao'
@@ -57,7 +59,6 @@ export function DialogoDeAnaliseDeCredito(props: DialogoDeAnaliseDeCreditoProps)
 	const conferido = conferirAnaliseDeCredito(props.resultado, props.condicao, descricao)
 	const condicionado = props.resultado === 'CONDICIONADO'
 	const tamanho = caracteresDaCondicao(props.condicao)
-	const longo = tamanho > CONDICAO_DO_CREDITO.maximo
 	const tamanhoDaDescricao = caracteresDaCondicao(descricao)
 	const seletorDoPrint = useRef<HTMLInputElement>(null)
 	return (
@@ -103,7 +104,7 @@ export function DialogoDeAnaliseDeCredito(props: DialogoDeAnaliseDeCreditoProps)
 					value={props.condicao}
 					readOnly={props.salvando}
 					ajuda={`${tamanho} de ${CONDICAO_DO_CREDITO.maximo} caracteres`}
-					erro={longo && 'erro' in conferido ? conferido.erro : undefined}
+					erro={textoLongo(props.condicao, CONDICAO_DO_CREDITO.maximo) ?? undefined}
 					onChange={e => props.aoMudarCondicao?.(e.target.value)}
 				/>
 			) : null}
@@ -116,11 +117,7 @@ export function DialogoDeAnaliseDeCredito(props: DialogoDeAnaliseDeCreditoProps)
 						value={descricao}
 						readOnly={props.salvando}
 						ajuda={`${tamanhoDaDescricao} de ${DESCRICAO_DA_ANALISE.maximo} caracteres`}
-						erro={
-							tamanhoDaDescricao > DESCRICAO_DA_ANALISE.maximo && 'erro' in conferido
-								? conferido.erro
-								: undefined
-						}
+						erro={descricaoLonga(descricao) ?? undefined}
 						onChange={e => props.aoMudarDescricao?.(e.target.value)}
 					/>
 					<div className="dwhub-print-da-analise">
