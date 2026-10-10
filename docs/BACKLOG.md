@@ -1,6 +1,6 @@
 # Backlog — ordem de entrega
 
-Atualizado em **08/10/2026**: as tasks entregues até a #211 estão marcadas ✅ aqui e `concluído` no ClickUp.
+Atualizado em **10/10/2026**: as tasks entregues até a #238 estão marcadas ✅ aqui e `concluído` no ClickUp.
 
 Revisado em **29/09/2026 (noite)**, depois da supertask da reunião
 (`superpowers/specs/2026-09-29-supertask-reuniao-corretor-correspondente.md`), cruzando cada task com
@@ -47,6 +47,26 @@ cara depois que houver processo gravado em produção.
 As tasks que saíram da supertask (32 a 39) pegaram os números livres do fim, sem renumerar as de
 cima, porque o ClickUp está atrasado e renumerar lá agora faria os dois divergirem. A posição de cada
 uma na fila está dita na seção delas.
+
+## Sprint Atual — ordem de pegada (10/10)
+
+Tudo na `Sprint Atual`. Primeiro 36 → 37 → 24 (as três são do pen/régua; a 24 fecha com a 36). Depois, nesta ordem
+(as quatro primeiras `high`, as outras `normal`). O ClickUp não ordena por API: a posição é esta lista.
+
+1. **45**: aceite com documento faltando. Decisão do Gabriel (travar o aceite ou mover a checagem para o envio); destrava o resto do fluxo.
+2. **42**: paginação das listas. Hoje A03, B04, A07 e A12 cortam em 50 sem avisar; com dado real isso esconde linha. Pede desenho no pen.
+3. **33**: banco que analisa o processo. Muda o modelo e pede migration, mais barata agora do que com processo gravado.
+4. **34**: abrir o documento já carimbado pela API (resolve o PDF da B09 no celular).
+5. **38**: CI do GitHub sem runner.
+6. **35**: "Manter venda" no aviso de desistência (A01); diálogo no pen antes.
+7. **25**: permissões do usuário (D03).
+8. **26**: redistribuir carteira pela linha da equipe (D03).
+
+Backlog, por ordem: **28** (evento da auditoria, A12) · **50** (cobertura de testes) · **52** (token de cliente; camada 1 pode sair já) ·
+**39** (limite de deploy da Vercel) · **30 → 29 → 31** (app do cliente, `low`).
+
+Entregue em 09/10 sem task própria: `release-pipeline` (#210), o notch do papel na navbar e o envio no celular
+(#231, #234, #235) e o link de WhatsApp dos membros da equipe (#235).
 
 ## Sprint Atual — o que trava a operação
 
@@ -114,7 +134,7 @@ Gabriel, e não por mudança de grupo.
 | 20 | [Hub · Filtros e buscas mortos](https://app.clickup.com/t/86e3dbq8w) | Pablo | ✅ #153 (filtros e buscas de volta e filtrando de verdade) |
 | 21 | [Hub · Botões da navbar sem função definida: remover ou definir](https://app.clickup.com/t/86e3ff6qe) | sem dono | ✅ #134 (a "Nova ação" sem definição saiu; o sino e a busca ficam com a 22 e a 23) |
 | 22 | [Hub · Busca global da navbar (G01)](https://app.clickup.com/t/86e3ff65f) | sem dono | ✅ #152 (busca global da navbar, recortada por papel) |
-| 23 | [Hub · G02 central de notificações](https://app.clickup.com/t/86e3dbq6d) | Cauet | — (o sino e a bolinha saíram na #134; os e-mails já não prometem a central, #132) |
+| 23 | [Hub · G02 central de notificações](https://app.clickup.com/t/86e3dbq6d) | Cauet | ✅ #227 (central de notificações e o sino da navbar) (09/10) |
 | 24 | [Hub · Abas do detalhe do cliente do Dono](https://app.clickup.com/t/86e3dbq00) | Gabriel | 🟡 o site está pronto (#121, #122: as seis abas, só leitura); falta o pen, o FZBr5 ainda desenha a aba em construção. Fecha com a 36 |
 | 25 | [Hub · Permissões do usuário (D03)](https://app.clickup.com/t/86e3ff6p6) | sem dono | melhor depois da 07 |
 | 26 | [Hub · Redistribuir carteira pela linha da equipe (D03)](https://app.clickup.com/t/86e3ff6pj) | sem dono | — (ao desativar, a redistribuição já pede destino: #141) |
@@ -148,16 +168,16 @@ dia. Nenhuma trava o percurso da reunião, que passa de ponta a ponta (A1, #136)
 | 37 | [Hub · Régua de fidelidade dos grupos `corretor` e `correspondente`](https://app.clickup.com/t/86e3g4un2) · [spec](superpowers/specs/2026-09-30-task-37-regua-corretor-correspondente-design.md) | sem dono | 36; app Pen aberto. `bun fidelity --group corretor` e `--group correspondente` saindo com código 0 |
 | 38 | [Infra · CI do GitHub sem runner](https://app.clickup.com/t/86e3g4unv) · [spec](superpowers/specs/2026-09-30-task-38-ci-sem-runner-design.md) | sem dono | — (as PRs de 29/09 foram validadas só localmente; a #138 pôs no `ci.yml` a suíte do celular, cerca de 3 min) |
 | 39 | [Infra · Limite diário de deploy da Vercel](https://app.clickup.com/t/86e3g4upb) · [spec](superpowers/specs/2026-09-30-task-39-limite-de-deploy-da-vercel-design.md) | Gabriel | — (o plano Hobby limita os deploys por dia; num dia de muitos merges, como 29/09, a ponta da `main` pode ficar sem publicar) |
-| 40 | [API · Validações que só a tela faz](https://app.clickup.com/t/86e3g50y5) · [spec](superpowers/specs/2026-09-30-task-40-validacoes-que-so-a-tela-faz-design.md) | sem dono | — (`enviadoEm` no futuro no envio ao banco, #129; senha do convite medida em bytes, #137) |
-| 41 | [API · Selo "Imóvel entregue" na carteira](https://app.clickup.com/t/86e3g50yg) · [spec](superpowers/specs/2026-09-30-task-41-selo-imovel-entregue-design.md) | sem dono | — (a leitura `CARTEIRA` junta entregue com contrato assinado, #130) |
+| 40 | [API · Validações que só a tela faz](https://app.clickup.com/t/86e3g50y5) · [spec](superpowers/specs/2026-09-30-task-40-validacoes-que-so-a-tela-faz-design.md) | sem dono | ✅ #229 (09/10) |
+| 41 | [API · Selo "Imóvel entregue" na carteira](https://app.clickup.com/t/86e3g50yg) · [spec](superpowers/specs/2026-09-30-task-41-selo-imovel-entregue-design.md) | sem dono | ✅ #232 (09/10) |
 | 42 | [Hub · Paginação das listas](https://app.clickup.com/t/86e3g50z8) · [spec](superpowers/specs/2026-09-30-task-42-paginacao-das-listas-design.md) | sem dono | desenho da paginação no pen (A03, B04, A07, A12 cortam em 50 sem aviso, #131) |
-| 43 | [Hub · Link do e-mail leva à tela certa](https://app.clickup.com/t/86e3g50zp) · [spec](superpowers/specs/2026-09-30-task-43-link-do-email-leva-a-tela-certa-design.md) | sem dono | — (login sem destino; notificação da conformidade sem a negociação, #132) |
-| 44 | [Hub · P2 restantes do corretor](https://app.clickup.com/t/86e3g5103) · [spec](superpowers/specs/2026-09-30-task-44-p2-restantes-do-corretor-design.md) | sem dono | desenho do encerrar lead no pen (#133) |
+| 43 | [Hub · Link do e-mail leva à tela certa](https://app.clickup.com/t/86e3g50zp) · [spec](superpowers/specs/2026-09-30-task-43-link-do-email-leva-a-tela-certa-design.md) | sem dono | ✅ #230 (09/10) |
+| 44 | [Hub · P2 restantes do corretor](https://app.clickup.com/t/86e3g5103) · [spec](superpowers/specs/2026-09-30-task-44-p2-restantes-do-corretor-design.md) | sem dono | ✅ #238 (09/10) |
 | 45 | [Produto · Aceite com documento faltando](https://app.clickup.com/t/86e3g510t) · [spec](superpowers/specs/2026-09-30-task-45-aceite-com-documento-faltando-design.md) | Gabriel | decisão entre travar o aceite (A, recomendada) ou mover a checagem para o envio (B) (#133) |
-| 46 | [Hub · Acessibilidade dos diálogos feitos à mão e do Seletor](https://app.clickup.com/t/86e3g5119) · [spec](superpowers/specs/2026-09-30-task-46-acessibilidade-dos-dialogos-design.md) | sem dono | — (#138, #142, #145) |
-| 47 | [Hub · Navbar a 1024 px](https://app.clickup.com/t/86e3g511w) · [spec](superpowers/specs/2026-09-30-task-47-navbar-a-1024-design.md) | sem dono | — (medir primeiro; o menu de 5 áreas é o das stories de admin, #138) |
-| 48 | [Hub · Textos e mensagens que sobraram](https://app.clickup.com/t/86e3g512v) · [spec](superpowers/specs/2026-09-30-task-48-textos-que-sobraram-design.md) | sem dono | — (403 genérico, data repetida na C02, aviso da B09 com correspondente inativo, #137, #140) |
-| 49 | [API · Log de erro sem dado pessoal fora do Router](https://app.clickup.com/t/86e3g513x) · [spec](superpowers/specs/2026-09-30-task-49-log-de-erro-no-middleware-design.md) | sem dono | — (`App.onError` e os logs da notificação e das rotinas, #137) |
+| 46 | [Hub · Acessibilidade dos diálogos feitos à mão e do Seletor](https://app.clickup.com/t/86e3g5119) · [spec](superpowers/specs/2026-09-30-task-46-acessibilidade-dos-dialogos-design.md) | sem dono | ✅ #236 (09/10) |
+| 47 | [Hub · Navbar a 1024 px](https://app.clickup.com/t/86e3g511w) · [spec](superpowers/specs/2026-09-30-task-47-navbar-a-1024-design.md) | sem dono | ✅ #233 (09/10) |
+| 48 | [Hub · Textos e mensagens que sobraram](https://app.clickup.com/t/86e3g512v) · [spec](superpowers/specs/2026-09-30-task-48-textos-que-sobraram-design.md) | sem dono | ✅ #237 (09/10) |
+| 49 | [API · Log de erro sem dado pessoal fora do Router](https://app.clickup.com/t/86e3g513x) · [spec](superpowers/specs/2026-09-30-task-49-log-de-erro-no-middleware-design.md) | sem dono | ✅ #228 (09/10) |
 | 50 | [Testes · Cobertura que faltou](https://app.clickup.com/t/86e3g5155) · [spec](superpowers/specs/2026-09-30-task-50-cobertura-que-faltou-design.md) | sem dono | um PDF real do simulador com dado inventado (#131, #135, #136) |
 | 51 | [Hub · Dar corretor a um cliente](https://app.clickup.com/t/86e3g516e) · [spec](superpowers/specs/2026-09-30-task-51-dar-corretor-a-um-cliente-design.md) | Gabriel | ❌ não vai mais ser feita (08/10): a 63 já cobre |
 | 52 | [Segurança · Emissão do token de cliente](https://app.clickup.com/t/86e3g517y) · [spec](superpowers/specs/2026-09-30-task-52-emissao-do-token-de-cliente-design.md) | Gabriel | camada 3 junto da task 29 (app); camada 1 pode sair já (#141) |
@@ -252,7 +272,7 @@ num comentário de cada task no ClickUp.
 | 94 | [Hub · Novos nomes da triagem: Nada consta, Com restrição, Pendente](https://app.clickup.com/t/86e3n5znw) | ✅ #213 · Nome limpo → Nada consta, Nome sujo → Com restrição, Nome limpável → Pendente. Só o texto; o enum fica |
 | 95 | [Hub · Ordenar a lista de leads pelos mais recentes](https://app.clickup.com/t/86e3n5zp2) | ✅ #218 · Na A02 do Gerente, com a escolha na URL |
 | 96 | [API + Hub · Print e descrição opcionais no resultado da análise de crédito](https://app.clickup.com/t/86e3n5zux) | ✅ #220 · O correspondente anexa um print e escreve uma descrição, inclusive quando aprova. Opcional. Migration |
-| 97 | API + Hub · Cancelar um pedido de documento personalizado (sem card no ClickUp ainda: cota do MCP estourada) | Depende da 89 (#222). Quem pediu (corretor, correspondente ou Gerente) cancela o pedido feito por engano enquanto ninguém anexou; ele some das pendências da B09, da C02 e da fila do corretor, com evento na trilha |
+| 97 | [API + Hub · Cancelar um pedido de documento personalizado](https://app.clickup.com/t/86e3nutbu) | ✅ #226 · Quem pediu cancela o pedido feito por engano enquanto ninguém anexou; some das pendências da B09, da C02 e da fila do corretor, com evento na trilha |
 
 ## Backlog — app do cliente
 
