@@ -22,7 +22,8 @@ describe('hub · "Pedir acesso ao Gerente" da B09', () => {
 			'A negociação deste documento não está mais com você.',
 		)
 		expect(mensagemDoPedidoDeAcesso(new ErroDaApi(401, 'NAO_AUTENTICADO'))).toBe(
-			'Sua sessão expirou. Entre de novo para continuar.',
+			// o texto de toda ação (`textoGeralDaAcao`, task 48)
+			'A sua sessão expirou. Entre de novo.',
 		)
 	})
 

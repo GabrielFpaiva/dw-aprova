@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import {
+	avisoDaLeitura,
 	dicaDoAnexar,
 	enviarAnexo,
 	erroDoArquivo,
@@ -53,7 +54,7 @@ describe('hub · anexo da B09', () => {
 	})
 
 	it('o aviso diz o que entrou e que o correspondente soube', () => {
-		expect(textoDoAviso('RG e CPF', true)).toBe('RG e CPF anexado. O correspondente foi avisado.')
+		expect(textoDoAviso('RG e CPF', 'CORRESPONDENTE')).toBe('RG e CPF anexado. O correspondente foi avisado.')
 	})
 
 	/**
@@ -61,9 +62,41 @@ describe('hub · anexo da B09', () => {
 	 * anexo não avisa ninguém, e o aviso e a nota do modal diziam que avisava.
 	 */
 	it('sem correspondente na negociação, nem o aviso nem a nota dizem que ele soube', () => {
-		expect(textoDoAviso('RG e CPF', false)).toBe('RG e CPF anexado.')
-		expect(notaDoAnexo(false)).not.toMatch(/avisad/)
-		expect(notaDoAnexo(true)).toBe('O correspondente é avisado assim que você anexar.')
+		expect(textoDoAviso('RG e CPF', null)).toBe('RG e CPF anexado.')
+		expect(notaDoAnexo(null)).not.toMatch(/avisad/)
+		expect(notaDoAnexo('CORRESPONDENTE')).toBe('O correspondente é avisado assim que você anexar.')
+	})
+
+	/**
+	 * Task 48: com o correspondente inativo, o aviso vai aos Gerentes (`responsavelOuGerentes`), e a B09
+	 * dizia que o correspondente foi avisado.
+	 */
+	it('com o correspondente inativo, o aviso e a nota dizem que o Gerente soube', () => {
+		expect(textoDoAviso('RG e CPF', 'GERENTE')).toBe(
+			'RG e CPF anexado. O correspondente está inativo, e o Gerente foi avisado.',
+		)
+		expect(notaDoAnexo('GERENTE')).toBe(
+			'O correspondente deste cliente está inativo. O Gerente é avisado assim que você anexar.',
+		)
+	})
+
+	/**
+	 * Review da 48: o Gerente também anexa pela B09, e a notificação não avisa o autor. Com o
+	 * correspondente inativo e sem outro Gerente, o anexo não avisa ninguém.
+	 */
+	it('sem ninguém a avisar, o aviso e a nota não prometem aviso', () => {
+		expect(textoDoAviso('RG e CPF', 'NINGUEM')).toBe('RG e CPF anexado.')
+		expect(notaDoAnexo('NINGUEM')).toBe(
+			'O correspondente deste cliente está inativo, e o anexo não avisa ninguém.',
+		)
+	})
+
+	/** A API de antes da task 48 só manda `correspondenteNaNegociacao`. */
+	it('sem o campo novo, segue o de antes', () => {
+		expect(avisoDaLeitura({ correspondenteNaNegociacao: true })).toBe('CORRESPONDENTE')
+		expect(avisoDaLeitura({ correspondenteNaNegociacao: false })).toBeNull()
+		expect(avisoDaLeitura({ correspondenteNaNegociacao: true, avisoDoAnexo: 'GERENTE' })).toBe('GERENTE')
+		expect(avisoDaLeitura({ correspondenteNaNegociacao: true, avisoDoAnexo: null })).toBeNull()
 	})
 })
 
@@ -130,7 +163,8 @@ describe('hub · envio do anexo e os erros dele (anexo B, item 26)', () => {
 			'A negociação deste cliente não aceita mais anexos. Atualize a página.',
 		)
 		expect(mensagemDoAnexo(new ErroDaApi(401, 'NAO_AUTENTICADO'))).toBe(
-			'Sua sessão expirou. Entre de novo para continuar.',
+			// o texto de toda ação (`textoGeralDaAcao`, task 48)
+			'A sua sessão expirou. Entre de novo.',
 		)
 	})
 

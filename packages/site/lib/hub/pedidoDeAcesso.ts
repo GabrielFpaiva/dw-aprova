@@ -1,3 +1,4 @@
+import { textoGeralDaAcao } from './falhas'
 import { ErroDaApi } from './api'
 
 /** O retorno do "Pedir acesso ao Gerente" (anexo B, item 32): antes, o clique não dizia nada. */
@@ -12,8 +13,10 @@ const MENSAGEM: Record<string, string> = {
 
 /** O texto do erro do pedido de acesso da B09, por código. Quem aprova o pedido não muda aqui. */
 export function mensagemDoPedidoDeAcesso(erro: unknown): string {
+	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
 	if (erro instanceof ErroDaApi) {
-		if (erro.status === 401) return 'Sua sessão expirou. Entre de novo para continuar.'
 		const texto = erro.codigo ? MENSAGEM[erro.codigo] : undefined
 		if (texto) return texto
 	}

@@ -1,4 +1,5 @@
 import { ErroDaApi } from './api'
+import { textoGeralDaAcao } from './falhas'
 import { dataDigitada, decimalDigitado, dinheiro } from './formatar'
 
 /**
@@ -321,6 +322,9 @@ export function mensagemDoErroAoSalvar(
 	erro: unknown,
 	pelo: 'CORRESPONDENTE' | 'CORRETOR' = 'CORRESPONDENTE',
 ): string {
+	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
 	if (!(erro instanceof ErroDaApi && erro.codigo)) return NAO_SALVOU
 	const doCorretor = pelo === 'CORRETOR' ? ERRO_AO_SALVAR_PELO_CORRETOR[erro.codigo] : undefined
 	return doCorretor ?? ERRO_AO_SALVAR[erro.codigo] ?? NAO_SALVOU
@@ -335,6 +339,9 @@ export function mensagemDoErroDoPdf(
 	erro: unknown,
 	pelo: 'CORRESPONDENTE' | 'CORRETOR' = 'CORRESPONDENTE',
 ): string {
+	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
 	if (!(erro instanceof ErroDaApi)) return 'Não foi possível ler o PDF. Tente de novo.'
 	switch (erro.codigo) {
 		case 'PROCESSO_NAO_ENCONTRADO':

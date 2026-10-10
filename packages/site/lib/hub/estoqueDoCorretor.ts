@@ -1,4 +1,5 @@
 import { ErroDaApi } from './api'
+import { textoGeralDaAcao } from './falhas'
 import { casaComTexto } from './filtrosNaUrl'
 import { dinheiro } from './formatar'
 
@@ -37,6 +38,9 @@ export function subtituloDaB10(empreendimentos: number, modo: 'INTERESSE' | 'ABR
 
 /** A recusa do "Registrar interesse" da B10. */
 export function mensagemDoInteressePeloEstoque(falha: unknown): string {
+	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
+	const geral = textoGeralDaAcao(falha)
+	if (geral) return geral
 	if (falha instanceof ErroDaApi && falha.codigo === 'EMPREENDIMENTO_INDISPONIVEL')
 		return 'Esse empreendimento saiu da venda. Escolha outro.'
 	return 'Não foi possível registrar o interesse agora. Tente de novo.'

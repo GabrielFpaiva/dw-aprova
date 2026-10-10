@@ -1,4 +1,5 @@
 import { ErroDaApi } from './api'
+import { textoGeralDaAcao } from './falhas'
 
 /**
  * O modal de anexo da B09 (spec `2026-09-28-b09-anexar-em-modal-design.md`): que tipos aceitam anexo
@@ -38,18 +39,35 @@ export function dicaDoAnexar(negociacaoAtiva: boolean, tipos: readonly unknown[]
 }
 
 /**
- * O aviso depois de anexar. O anexo só avisa o correspondente quando a negociação já tem um
- * (`documentoParaRevisar`, na API); antes da sinalização não tem, e dizer que avisou seria mentira.
+ * Quem o anexo avisa (`documentoParaRevisar` e `responsavelOuGerentes`, na API): o correspondente
+ * ativo; com ele inativo, os Gerentes além de quem anexa (task 48), ou ninguém (`NINGUEM`); nulo
+ * antes da sinalização.
  */
-export function textoDoAviso(nome: string, comCorrespondente: boolean): string {
-	return comCorrespondente ? `${nome} anexado. O correspondente foi avisado.` : `${nome} anexado.`
+export type AvisoDoAnexo = 'CORRESPONDENTE' | 'GERENTE' | 'NINGUEM' | null
+
+/** A API de antes da task 48 só manda `correspondenteNaNegociacao`. */
+export function avisoDaLeitura(l: {
+	correspondenteNaNegociacao: boolean
+	avisoDoAnexo?: AvisoDoAnexo
+}): AvisoDoAnexo {
+	if (l.avisoDoAnexo !== undefined) return l.avisoDoAnexo
+	return l.correspondenteNaNegociacao ? 'CORRESPONDENTE' : null
+}
+
+/** O aviso depois de anexar: sem correspondente, dizer que avisou seria mentira. */
+export function textoDoAviso(nome: string, aviso: AvisoDoAnexo): string {
+	if (aviso === 'CORRESPONDENTE') return `${nome} anexado. O correspondente foi avisado.`
+	if (aviso === 'GERENTE') return `${nome} anexado. O correspondente está inativo, e o Gerente foi avisado.`
+	return `${nome} anexado.`
 }
 
 /** A nota do modal de anexo, com a mesma condição de `textoDoAviso`. */
-export function notaDoAnexo(comCorrespondente: boolean): string {
-	return comCorrespondente
-		? 'O correspondente é avisado assim que você anexar.'
-		: 'O correspondente vê o documento quando for atribuído a este cliente.'
+export function notaDoAnexo(aviso: AvisoDoAnexo): string {
+	if (aviso === 'CORRESPONDENTE') return 'O correspondente é avisado assim que você anexar.'
+	if (aviso === 'GERENTE')
+		return 'O correspondente deste cliente está inativo. O Gerente é avisado assim que você anexar.'
+	if (aviso === 'NINGUEM') return 'O correspondente deste cliente está inativo, e o anexo não avisa ninguém.'
+	return 'O correspondente vê o documento quando for atribuído a este cliente.'
 }
 
 /**
@@ -86,8 +104,10 @@ const MENSAGEM_DO_ANEXO: Record<string, string> = {
  * porque relê o limite novo.
  */
 export function mensagemDoAnexo(erro: unknown): string {
+	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
 	if (erro instanceof ErroDaApi) {
-		if (erro.status === 401) return 'Sua sessão expirou. Entre de novo para continuar.'
 		const texto = erro.codigo ? MENSAGEM_DO_ANEXO[erro.codigo] : undefined
 		if (texto) return texto
 	}

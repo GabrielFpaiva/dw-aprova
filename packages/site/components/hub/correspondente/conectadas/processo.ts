@@ -137,6 +137,21 @@ export function dadosDoProcesso(p: Pick<ProcessoLido['processo'], 'unidade' | 'c
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
 /**
+ * A linha de uma etapa na C02: a data na frente e o complemento depois. Em análise é a exceção (task 48):
+ * o complemento já começa com "desde DD/MM", então a atual mostra só ele, como o pen, e a feita mostra só a
+ * data, como toda etapa feita.
+ */
+export function detalheDaEtapa(
+	e: Pick<ProcessoLido['etapas'][number], 'etapa' | 'estado' | 'em'>,
+	complemento: string | undefined,
+): string {
+	const data = e.em ? diaMes(e.em) : null
+	if (e.etapa === 'EM_ANALISE' && e.estado === 'atual') return complemento ?? data ?? '—'
+	if (e.etapa === 'EM_ANALISE' && e.estado === 'feito') return data ?? '—'
+	return [data, e.estado === 'futuro' ? null : complemento].filter(Boolean).join(' · ') || '—'
+}
+
+/**
  * O complemento de cada etapa alcançada, sem a data — a data vem da trilha, na frente. O "sem
  * resposta" só vale com o processo em análise: depois dela o banco já respondeu, e a conta crescia
  * para sempre na linha da etapa feita.

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'bun:test'
-import { acoesNaTela, complementosDasEtapas, dadosDoProcesso, type ProcessoLido } from './processo'
+import {
+	acoesNaTela,
+	complementosDasEtapas,
+	dadosDoProcesso,
+	detalheDaEtapa,
+	type ProcessoLido,
+} from './processo'
 
 describe('hub · C02 cabeçalho do processo', () => {
 	/** Achado do percurso de 29/09: "corretora … por ela" fixava o gênero de quem atende o cliente. */
@@ -7,6 +13,31 @@ describe('hub · C02 cabeçalho do processo', () => {
 		const dados = dadosDoProcesso({ unidade: 'Reserva do Vale · T2 · 704', corretor: 'Marcos Lima' })
 		expect(dados).toBe('Reserva do Vale · T2 · 704  ·  quem cuida do cliente é Marcos Lima')
 		expect(dados).not.toMatch(/corretora|por ela/)
+	})
+})
+
+/**
+ * Task 48: a linha "Em análise" saía "18/09 · desde 18/09 · sem resposta há 3 dias": a data da etapa na
+ * frente e a mesma data no complemento. O pen (Processo.stories) escreve só "desde 23/08 · sem resposta…".
+ */
+describe('hub · C02 a linha de cada etapa', () => {
+	const EM = new Date('2026-09-18T09:00:00-03:00')
+
+	it('em análise, atual: o complemento, sem a data repetida na frente', () => {
+		expect(detalheDaEtapa({ etapa: 'EM_ANALISE', estado: 'atual', em: EM }, 'desde 18/09 · sem resposta há 3 dias')).toBe(
+			'desde 18/09 · sem resposta há 3 dias',
+		)
+	})
+
+	it('em análise, feita: só a data, como toda etapa feita', () => {
+		expect(detalheDaEtapa({ etapa: 'EM_ANALISE', estado: 'feito', em: EM }, 'desde 18/09')).toBe('18/09')
+	})
+
+	it('as outras etapas seguem com a data na frente e o complemento depois', () => {
+		expect(detalheDaEtapa({ etapa: 'DOCUMENTACAO_ENVIADA', estado: 'feito', em: EM }, 'protocolo 2026-0841')).toBe(
+			'18/09 · protocolo 2026-0841',
+		)
+		expect(detalheDaEtapa({ etapa: 'SIMULACAO', estado: 'futuro', em: null }, 'parcela')).toBe('—')
 	})
 })
 

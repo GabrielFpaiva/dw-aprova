@@ -131,6 +131,24 @@ test.describe('Hub · desativar alguém da equipe', () => {
 		expect(patches).toEqual([{ id: 'c1', corpo: { ativo: false } }])
 	})
 
+	/** Task 48: o 403 da desativação dizia "Não foi possível concluir. Tente de novo.", e tentar não resolve. */
+	test('a API recusando por papel, o diálogo diz que falta permissão', async ({ page }) => {
+		await montar(page, equipe())
+		await page.route(`${API}/equipe/c1/ativo`, route =>
+			route.request().method() === 'OPTIONS'
+				? route.fulfill({ status: 204, headers: CORS })
+				: responder(route, 403, { error: 'NAO_AUTORIZADO' }),
+		)
+		await entrar(page)
+		await page.goto('/dwhub/equipe')
+
+		await desativarDe(page, 'Caio Rocha').click()
+		const dialogo = page.getByRole('dialog', { name: 'Desativar Caio Rocha' })
+		await dialogo.getByRole('button', { name: 'Desativar', exact: true }).click()
+
+		await expect(dialogo.getByRole('alert')).toHaveText('Você não tem permissão para fazer isso.')
+	})
+
 	test('a confirmação só fecha com a lista já relida', async ({ page }) => {
 		await montar(page, equipe(), {}, 1_500)
 		await entrar(page)

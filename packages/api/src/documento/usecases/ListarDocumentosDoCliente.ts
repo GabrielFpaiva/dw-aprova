@@ -188,6 +188,13 @@ export const ListarDocumentosDoClienteOutputSchema = z.object({
 	 */
 	correspondenteNaNegociacao: z.boolean(),
 	/**
+	 * Quem o anexo de quem lê avisa (task 48), pelo critério da notificação (`responsavelOuGerentes`,
+	 * menos o autor, que o `derivar` tira): o correspondente ativo; com ele inativo, os Gerentes ativos
+	 * além de quem lê, ou `NINGUEM` se não houver; nulo sem correspondente. A B09 dizia "o
+	 * correspondente foi avisado" com a conta dele desativada.
+	 */
+	avisoDoAnexo: z.enum(['CORRESPONDENTE', 'GERENTE', 'NINGUEM']).nullable(),
+	/**
 	 * O telefone completo, para o WhatsApp do cabeçalho da B09 (fase 1E). Só chega a quem passou no
 	 * gate do cliente (`findNoEscopo`), como o resto da tela.
 	 */
@@ -249,6 +256,7 @@ export class ListarDocumentosDoCliente extends Handler<
 		)
 		const negociacaoAtiva = await this.negociacoes.findAtivaDoCliente(cliente.id.value, ctx.tx)
 		const negociacaoAtivaId = negociacaoAtiva?.id.value ?? null
+		const avisoDoAnexo = await this.avisoDoAnexo(negociacaoAtiva?.correspondenteId?.value ?? null, ctx)
 
 		/**
 		 * `FORA_DE_ESCOPO` fica na lista como um item, não vira exceção como em
@@ -368,7 +376,19 @@ export class ListarDocumentosDoCliente extends Handler<
 			limiteDeArquivoMb: await limiteDeArquivoVigenteMb(ctx.tx),
 			negociacaoAtivaId,
 			correspondenteNaNegociacao: Boolean(negociacaoAtiva?.correspondenteId),
+			avisoDoAnexo,
 			telefone: cliente.telefone,
 		}
+	}
+
+	private async avisoDoAnexo(
+		correspondenteId: string | null,
+		ctx: ExecutionContext,
+	): Promise<'CORRESPONDENTE' | 'GERENTE' | 'NINGUEM' | null> {
+		if (!correspondenteId) return null
+		const correspondente = await this.usuarios.findById(correspondenteId, ctx.tx)
+		if (correspondente?.ativo) return 'CORRESPONDENTE'
+		const gerentes = await this.usuarios.gerentesAtivos(ctx.tx)
+		return gerentes.some(id => id !== ctx.usuario?.id) ? 'GERENTE' : 'NINGUEM'
 	}
 }

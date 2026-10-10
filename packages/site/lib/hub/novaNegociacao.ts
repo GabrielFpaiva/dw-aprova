@@ -1,3 +1,4 @@
+import { textoGeralDaAcao } from './falhas'
 import { ErroDaApi } from './api'
 
 /**
@@ -18,9 +19,11 @@ const GENERICA = 'Não foi possível iniciar a negociação. Tente de novo.'
  * `throw` sumia calado e o botão só voltava a "Confirmar bloqueio".
  */
 export function mensagemDaNovaNegociacao(erro: unknown, cliente: string): string {
+	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
 	if (!(erro instanceof ErroDaApi)) return GENERICA
 	const nome = cliente.split(' ')[0] || 'cliente'
-	if (erro.status === 401) return 'Sua sessão expirou. Entre de novo para continuar.'
 	switch (erro.codigo) {
 		case 'INTERESSE_NAO_ESTA_PRONTO':
 			return `${nome} ainda não escolheu esse imóvel. Registre a escolha em Interesses antes de iniciar.`

@@ -39,6 +39,8 @@ export abstract class UsuarioRepository {
 	 * passam, deixando o sistema sem ninguém que administre gente.
 	 */
 	abstract travarGerentesAtivos(tx: Transaction): Promise<string[]>
+	/** Os mesmos Gerentes, sem lock: para dizer na tela a quem um aviso vai (task 48). */
+	abstract gerentesAtivos(tx?: Transaction): Promise<string[]>
 	/**
 	 * O nome de cada id pedido, numa leitura só: a tela escreve "aprovado por Rodrigo Caldas", não o
 	 * id de quem decidiu. Quem não existe fica fora do mapa, e o chamador decide o que escrever.

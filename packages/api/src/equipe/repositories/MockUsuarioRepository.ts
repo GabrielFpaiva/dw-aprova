@@ -76,6 +76,10 @@ export class MockUsuarioRepository extends UsuarioRepository {
 		return [...this.registros.values()].filter(p => p.papel === Papel.GERENTE && p.ativo).map(p => p.id.value)
 	}
 
+	async gerentesAtivos(): Promise<string[]> {
+		return this.travarGerentesAtivos()
+	}
+
 	async nomesPorId(ids: readonly string[]): Promise<Map<string, string>> {
 		const nomes = new Map<string, string>()
 		for (const id of ids) {

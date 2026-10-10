@@ -1,4 +1,5 @@
 import { ErroDaApi } from './api'
+import { textoGeralDaAcao } from './falhas'
 
 /**
  * A triagem do lead (task 62, decisão 5 da supertask de 29/09): o que o Gerente, ou o correspondente a
@@ -68,6 +69,9 @@ const GENERICA = 'Não foi possível concluir. Tente de novo.'
  * Gerente retomou, o lead saiu da fila): a tela relê a lista e diz o que houve sobre ela.
  */
 export function mensagemDoErroDaTriagem(erro: unknown): string {
+	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
 	if (!(erro instanceof ErroDaApi)) return GENERICA
 	switch (erro.codigo) {
 		case 'DESCRICAO_OBRIGATORIA':

@@ -4,6 +4,8 @@ import { Paperclip } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+	type AvisoDoAnexo,
+	avisoDaLeitura,
 	dicaDoAnexar,
 	enviarAnexo,
 	erroDoArquivo,
@@ -29,6 +31,7 @@ import {
 } from '@/lib/hub/documentoPersonalizado'
 import { achatarLevas, chaveDaLinha, resumoDaB09, seloDoAcesso } from '@/lib/hub/documentosPorLeva'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { mensagemDaAcao } from '@/lib/hub/falhas'
 import { diaMes } from '@/lib/hub/formatar'
 import { type EventoDoHistoricoLido, montarHistoricoDosDocumentos } from '@/lib/hub/historicoDosDocumentos'
 import { AVISO_DO_PEDIDO_DE_ACESSO, mensagemDoPedidoDeAcesso } from '@/lib/hub/pedidoDeAcesso'
@@ -139,6 +142,8 @@ interface DocumentosLidos {
 	negociacaoAtivaId: string | null
 	/** Se a negociação ativa já tem correspondente: só então o anexo avisa alguém. */
 	correspondenteNaNegociacao: boolean
+	/** Quem o anexo avisa (task 48); a API de antes não manda, e vale `correspondenteNaNegociacao`. */
+	avisoDoAnexo?: AvisoDoAnexo
 	/** Completo, para o WhatsApp. */
 	telefone: string | null
 	/** Nula enquanto ninguém declarou: a sinalização recusa com `RENDA_NAO_DECLARADA`. */
@@ -418,8 +423,8 @@ export function DocumentosConectada({
 			/>
 		)
 
-	const { cliente, limiteDeArquivoMb, negociacaoAtivaId, correspondenteNaNegociacao, telefone } =
-		leitura.dados
+	const { cliente, limiteDeArquivoMb, negociacaoAtivaId, telefone } = leitura.dados
+	const quemAvisa = avisoDaLeitura(leitura.dados)
 	const declarada = leitura.dados.renda
 
 	const abrirRenda = () =>
@@ -442,8 +447,10 @@ export function DocumentosConectada({
 			// fecha com a renda nova já na tela
 			await leitura.recarregar()
 			setRenda(null)
-		} catch {
-			setRenda({ ...renda, salvando: false, erro: 'Não foi possível salvar a renda. Tente de novo.' })
+		} catch (e) {
+			// task 48: o 403 e a sessão com o texto deles, e não o "Tente de novo"
+			const erro = mensagemDaAcao(e, () => 'Não foi possível salvar a renda. Tente de novo.')
+			setRenda({ ...renda, salvando: false, erro })
 		}
 	}
 	// A API já manda os de fora das vagas como quem lê os vê: o corretor não recebe a negociação
@@ -527,7 +534,7 @@ export function DocumentosConectada({
 				fixo: anexo.fixo ? { valor: anexo.fixo, nome: nomeDe(anexo.fixo) } : null,
 				tipos,
 				escolhido: anexo.escolhido,
-				nota: notaDoAnexo(correspondenteNaNegociacao),
+				nota: notaDoAnexo(quemAvisa),
 			}
 		: null
 
@@ -637,7 +644,7 @@ export function DocumentosConectada({
 			setOutro(null)
 			setAviso({
 				texto: comArquivo
-					? textoDoAviso(corpo.nome, correspondenteNaNegociacao)
+					? textoDoAviso(corpo.nome, quemAvisa)
 					: `Pedido registrado: ${corpo.nome}. Fica pendente na lista até alguém anexar.`,
 				chave: Date.now(),
 			})
@@ -713,7 +720,7 @@ export function DocumentosConectada({
 			await leitura.recarregar()
 			setArquivo(null)
 			setAnexo(null)
-			setAviso({ texto: textoDoAviso(nomeDe(tipoEscolhido), correspondenteNaNegociacao), chave: Date.now() })
+			setAviso({ texto: textoDoAviso(nomeDe(tipoEscolhido), quemAvisa), chave: Date.now() })
 			aoMudar?.()
 		} catch (e) {
 			// O limite pode ter baixado entre a leitura da tela e o envio: a API responde com o limite novo.

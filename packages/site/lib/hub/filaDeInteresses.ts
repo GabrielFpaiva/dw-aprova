@@ -1,5 +1,6 @@
 import type { EstadoDoInteresse } from '@/components/hub/etapas'
 import { ErroDaApi } from './api'
+import { textoGeralDaAcao } from './falhas'
 
 export type { EstadoDoInteresse }
 
@@ -36,6 +37,9 @@ export function acoesDaLinha(estado: EstadoDoInteresse, temVisita: boolean): Aca
 
 /** O erro do "Atender": a etapa que a tela mostrava já não é a do interesse (outra aba chegou antes). */
 export function mensagemDoAtendimento(erro: unknown): string {
+	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
 	if (erro instanceof ErroDaApi && erro.codigo === 'INTERESSE_MUDOU_DE_ETAPA')
 		return 'Este interesse mudou de etapa em outra tela. A lista foi atualizada.'
 	return 'Não foi possível concluir. Tente de novo.'
@@ -52,6 +56,9 @@ const MENSAGEM_DA_VISITA: Record<string, string> = {
 
 /** O texto do erro de agendar, reagendar ou cancelar a visita (anexo B, item 20): antes, um só para tudo. */
 export function mensagemDaVisita(erro: unknown): string {
+	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
 	const texto = erro instanceof ErroDaApi && erro.codigo ? MENSAGEM_DA_VISITA[erro.codigo] : undefined
 	return texto ?? 'Não foi possível salvar agora. Tente de novo.'
 }

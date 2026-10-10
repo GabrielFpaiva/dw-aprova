@@ -256,6 +256,46 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			expect((await listarDoCliente(corretor)).correspondenteNaNegociacao).toBe(false)
 		})
 
+		/**
+		 * Task 48: com o correspondente inativo, o aviso do anexo vai aos Gerentes (`responsavelOuGerentes`),
+		 * e a B09 dizia "O correspondente foi avisado". A leitura diz quem o anexo avisa, pelo mesmo critério.
+		 */
+		it('diz quem o anexo avisa: o correspondente ativo, os Gerentes com ele inativo, ninguém sem ele', async () => {
+			const rodrigo = Usuario.create({
+				id: CORRESPONDENTE,
+				nome: 'Rodrigo Caldas',
+				email: 'correspondente@dw.com',
+				papel: Papel.CORRESPONDENTE,
+			})
+			await usuarios.insert(rodrigo)
+			expect((await listarDoCliente(corretor)).avisoDoAnexo).toBe('CORRESPONDENTE')
+
+			rodrigo.desativar()
+			await usuarios.save(rodrigo)
+			// sem Gerente ativo, o aviso não vai a ninguém
+			expect((await listarDoCliente(corretor)).avisoDoAnexo).toBe('NINGUEM')
+
+			await usuarios.insert(
+				Usuario.create({ id: ADMIN_ID, nome: 'Ana Lima', email: 'gerente@dw.com', papel: Papel.GERENTE }),
+			)
+			expect((await listarDoCliente(corretor)).avisoDoAnexo).toBe('GERENTE')
+			// o Gerente também anexa pela B09, e a notificação não avisa quem fez (`derivar`)
+			expect((await listarDoCliente(gerente)).avisoDoAnexo).toBe('NINGUEM')
+
+			await usuarios.insert(
+				Usuario.create({
+					id: '3e9b7c14-6a2d-4f81-9c53-8d0e2a4b6f17',
+					nome: 'Bruno Dias',
+					email: 'bruno@dw.com',
+					papel: Papel.GERENTE,
+				}),
+			)
+			expect((await listarDoCliente(gerente)).avisoDoAnexo).toBe('GERENTE')
+
+			await encerrarANegociacao()
+			expect((await listarDoCliente(corretor)).avisoDoAnexo).toBeNull()
+		})
+
 		/** O WhatsApp do cabeçalho da B09: o telefone completo, para quem passou no gate do cliente. */
 		it('traz o telefone do cliente', async () => {
 			expect((await listarDoCliente(corretor)).telefone).toBeNull()

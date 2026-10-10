@@ -1,5 +1,6 @@
 import type { TomSelo } from '@/components/hub/Selo'
 import { ErroDaApi } from './api'
+import { textoGeralDaAcao } from './falhas'
 
 /**
  * O follow-up mensal (task 71, decisão 13 da supertask de 29/09): o cliente que não seguiu — crédito
@@ -59,6 +60,9 @@ const GENERICA = 'Não foi possível registrar o contato. Tente de novo.'
  * houve sobre ela.
  */
 export function mensagemDoErroDoFollowUp(erro: unknown): string {
+	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
 	if (!(erro instanceof ErroDaApi)) return GENERICA
 	switch (erro.codigo) {
 		case 'FOLLOW_UP_ENCERRADO':

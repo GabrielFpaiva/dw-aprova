@@ -1,5 +1,6 @@
 import { ErroDaApi } from './api'
 import { somenteDigitos } from './cadastroDeCliente'
+import { textoGeralDaAcao } from './falhas'
 import { decimalDigitado } from './formatar'
 
 /**
@@ -211,6 +212,9 @@ export const TETO_DA_IMAGEM_BYTES = TETO_DA_IMAGEM_MB * 1024 * 1024
  * última falha apagava as outras, e a foto grande demais caía em "Tente de novo").
  */
 export function mensagemDoEnvioDaImagem(nome: string, erro: unknown): string {
+	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
 	if (erro instanceof ErroDaApi && erro.codigo === 'ARQUIVO_ACIMA_DO_LIMITE')
 		return `${nome} passa do limite de ${erro.detalhes.limiteMb ?? '?'} MB por arquivo.`
 	if (erro === 'acima-do-teto' || (erro instanceof ErroDaApi && erro.codigo === 'ENTRADA_INVALIDA'))

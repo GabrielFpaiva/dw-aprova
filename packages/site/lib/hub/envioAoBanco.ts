@@ -1,4 +1,5 @@
 import { ErroDaApi } from './api'
+import { textoGeralDaAcao } from './falhas'
 import { data, dataDigitada, PRIMEIRO_ANO_DIGITAVEL } from './formatar'
 
 /** O `max(200)` do `protocolo` em `RegistrarEnvioACaixa` (API), contado depois do trim, como lá. */
@@ -118,5 +119,8 @@ export function encerraOEnvio(erro: unknown): boolean {
 
 /** O texto de um erro de ação da C02; o que não tem texto próprio fica com a `generica` de quem chamou. */
 export function mensagemDoErroDoProcesso(erro: unknown, generica: string): string {
+	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
 	return erro instanceof ErroDaApi && erro.codigo ? (MENSAGEM[erro.codigo] ?? generica) : generica
 }
