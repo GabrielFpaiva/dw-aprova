@@ -35,7 +35,6 @@ import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { type EtapaCliente, etapaDoCliente, rotuloNoCabecalho } from '../../etapas'
 import { LinkDeAcao } from '../../LinkDeAcao'
-import { AvisoEmConstrucao } from '../../perfil/EmConstrucao'
 import { type AbaCliente, Cliente, type ClienteProps } from '../Cliente'
 import { NAVBAR_DO_GERENTE } from '../navbar'
 import { HistoricoConectada, InteressesDoClienteConectada, VisitasConectada } from './AbasDeLeituraConectadas'
@@ -408,7 +407,7 @@ export function ClienteConectada({
 			) : (
 				semNegociacao
 			)
-		return <AvisoEmConstrucao id="abas-do-cliente" />
+		return null
 	}
 	const dados = dadosDoCabecalhoDoCliente(cliente)
 	return (

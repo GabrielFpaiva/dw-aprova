@@ -62,7 +62,7 @@ const ROTULO_DA_PENDENCIA: Record<CampoComErro, string> = ROTULO_DO_CAMPO
 /**
  * O desfecho da consulta de crédito que o `POST /clientes` devolvia (`resultado`). Desde a task 58 (o
  * Serasa saiu do fluxo) é sempre `null`, e a tela ligada abre o cliente direto: os estados com crédito
- * ficam só como as histórias do pen (B14.4, B14.6, B15) até a revisão do pen (task 36).
+ * ficam como histórias legadas (B14.4, B14.6, B15), com os desenhos arquivados na task 36.
  */
 export type CreditoDoCadastro = 'LIBERADO' | 'BLOQUEADO' | 'FALHOU' | null
 

@@ -49,10 +49,6 @@
 				"label": "A09 · Imóveis"
 			},
 			{
-				"node": "E7L41C",
-				"label": "A10 · Unidades do empreendimento"
-			},
-			{
 				"node": "JK41B",
 				"label": "A11 · Equipe"
 			},
@@ -116,7 +112,7 @@
 			},
 			{
 				"node": "LigPx",
-				"label": "B08 · Corretor — negociação (detalhe) (aba Documentos, em construção)"
+				"label": "B08 · Negociação — Documentos"
 			},
 			{
 				"node": "XHcq3",
@@ -171,24 +167,28 @@
 				"label": "B14.3 · Criando cliente"
 			},
 			{
-				"node": "nWxbY",
-				"label": "B14.4 · Cliente criado e liberado"
-			},
-			{
 				"node": "WWQvn",
-				"label": "B14.5 · Cliente criado sem consulta (bureau desligado)"
-			},
-			{
-				"node": "L4JZLu",
-				"label": "B14.6 · Consulta sem resposta"
-			},
-			{
-				"node": "TpWaq",
-				"label": "B15 · Cliente criado e bloqueado"
+				"label": "B14.4 · Cliente criado"
 			},
 			{
 				"node": "RAxNU",
 				"label": "B16 · Cliente (detalhe)"
+			},
+			{
+				"node": "qzOpN",
+				"label": "N · Navbar no celular — gaveta aberta"
+			},
+			{
+				"node": "Emr9e",
+				"label": "B09 · Documento PDF no celular"
+			},
+			{
+				"node": "A9mrx",
+				"label": "B09.1 · Anexar documento"
+			},
+			{
+				"node": "QaeNe",
+				"label": "B09.2 · Documento anexado"
 			}
 		],
 		"correspondente": [
@@ -227,6 +227,10 @@
 			{
 				"node": "EZdkb",
 				"label": "C07 · Baixar documento (LGPD)"
+			},
+			{
+				"node": "CrnpO",
+				"label": "C03 · Documento PDF em revisão no celular"
 			}
 		],
 		"titular": [
@@ -352,7 +356,7 @@
 			},
 			{
 				"node": "FZBr5",
-				"label": "D05 · Gerente — cliente (A04) (aba Interesses, em construção)"
+				"label": "D05 · Cliente — Interesses (só leitura)"
 			},
 			{
 				"node": "xU4S6",

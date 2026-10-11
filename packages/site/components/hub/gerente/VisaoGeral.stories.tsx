@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { DialogoDeNovoLead } from '../corretor/DialogoDeNovoLead'
 import { EstadoDaTela } from '../EstadoDaTela'
-import { DESEMPENHO, FINANCEIRO, ITENS_DO_GERENTE, MEU_PERFIL } from '../menuDoPerfil'
+import { ITENS_DO_GERENTE } from '../menuDoPerfil'
 import { AutorizarAcesso, RecusarAcesso } from './DecisaoDeAcesso'
 import { NAVBAR_DO_GERENTE } from './navbar'
 import { VisaoGeralGerente } from './VisaoGeral'
@@ -92,25 +92,19 @@ export const NadaEsperando: StoryObj<typeof VisaoGeralGerente> = {
 	},
 }
 
-/**
- * D02: o menu do perfil do Gerente aberto — auditoria, configurações e pedidos do titular. Medido
- * contra o pen, que ainda não tem o "Financeiro" (task 69), as "Metas e desempenho" (task 73) nem o "Meu perfil" (task 92): saem
- * daqui, e a story de baixo mostra o menu de hoje. Quando o pen desenhar os itens (task 36), esta volta a usar `ITENS_DO_GERENTE` inteiro.
- */
+/** D02: menu atual do Gerente, com Financeiro, Metas e desempenho e Meu perfil (task 36). */
 export const MenuDoPerfil: StoryObj<typeof VisaoGeralGerente> = {
 	parameters: { fidelity: { pen: 'Vnnm7', kind: 'screens' } },
 	args: {
 		...Padrao.args,
 		menuDoPerfil: {
-			itens: ITENS_DO_GERENTE.filter(
-				item => item !== FINANCEIRO && item !== DESEMPENHO && item !== MEU_PERFIL,
-			),
+			itens: ITENS_DO_GERENTE,
 			aberto: true,
 		},
 	},
 }
 
-/** O menu de hoje, com o "Financeiro" (task 69), as "Metas e desempenho" (task 73) e o "Meu perfil" (task 92), que o pen não desenha. */
+/** Variante do menu completo, mantida para os links existentes do Storybook. */
 export const MenuDoPerfilComFinanceiro: StoryObj<typeof VisaoGeralGerente> = {
 	args: { ...Padrao.args, menuDoPerfil: { itens: ITENS_DO_GERENTE, aberto: true } },
 }

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { AvisoEmConstrucao } from '../perfil/EmConstrucao'
+import { Interesses } from './AbasDeLeitura.stories'
 import { Cliente, type ClienteProps } from './Cliente'
 import { Padrao as ClienteDoAdmin } from './Cliente.stories'
 import { Clientes, type ClientesProps } from './Clientes'
@@ -64,14 +64,14 @@ export const Detalhe: StoryObj<typeof Cliente> = {
 	args: { ...(ClienteDoAdmin.args as ClienteProps), doGerente: true },
 }
 
-/** FZBr5: a D05 com a aba Interesses ativa, em construção (spec, "Pen"). As contagens continuam. */
-export const AbaInteressesEmConstrucao: StoryObj<typeof Cliente> = {
+/** FZBr5: os interesses do cliente, só leitura, como as outras abas do Gerente (task 24/36). */
+export const AbaInteresses: StoryObj<typeof Cliente> = {
 	parameters: { fidelity: { pen: 'FZBr5', kind: 'screens' } },
 	render: args => <Cliente {...args} />,
 	args: {
 		...(ClienteDoAdmin.args as ClienteProps),
 		doGerente: true,
 		abaAtiva: 'INTERESSES',
-		conteudoDaAba: <AvisoEmConstrucao id="abas-do-cliente" />,
+		conteudoDaAba: Interesses.args?.conteudoDaAba,
 	},
 }

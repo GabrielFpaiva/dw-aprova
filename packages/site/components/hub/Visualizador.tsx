@@ -383,6 +383,7 @@ export function DialogoDoVisualizador(props: {
 						ref={fechar}
 						type="button"
 						className="dwhub-dialogo-fechar"
+						data-slot="visualizador-fechar"
 						aria-label="Fechar"
 						onClick={aoFechar}
 					>

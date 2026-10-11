@@ -11,11 +11,9 @@ const meta: Meta<typeof Imoveis> = {
 }
 export default meta
 
-/**
- * Task 93 (reunião de 08/10): sem unidade, a A09 mostra o valor do prédio e a publicação. Sai da régua: o
- * P3K8d ainda desenha as contagens por estado de unidade e o painel de bloqueadas, até o pen mudar.
- */
+/** Task 36: desenho atualizado para os empreendimentos sem unidades da task 93. */
 export const Padrao: StoryObj<typeof Imoveis> = {
+	parameters: { fidelity: { pen: 'P3K8d', kind: 'screens' } },
 	args: {
 		aoNovoEmpreendimento: () => {},
 		aoEditar: () => {},

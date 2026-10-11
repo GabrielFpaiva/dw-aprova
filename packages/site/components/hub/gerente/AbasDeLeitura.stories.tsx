@@ -5,8 +5,8 @@ import { Cliente } from './Cliente'
 import { Padrao } from './Cliente.stories'
 
 /**
- * As abas Interesses, Visitas e Histórico do cliente (D05, B16). Fora da régua: o pen só desenhou o
- * aviso "em construção" delas (FZBr5); o conteúdo é montado com o catálogo.
+ * As abas Interesses, Visitas e Histórico do cliente (D05, B16). Os interesses são medidos na D05 (FZBr5, task 36); Visitas e Histórico seguem fora da régua.
+ * O conteúdo é montado com o catálogo.
  */
 const meta: Meta<typeof Cliente> = {
 	title: 'Hub/Admin/A04 Cliente · abas de leitura',

@@ -40,14 +40,12 @@ export const B14NovoCliente: Story = {
 
 export const B15ClienteCriadoEBloqueado: Story = {
 	name: 'B15 · Cliente criado e bloqueado',
-	parameters: { fidelity: { pen: 'TpWaq', kind: 'screens' } },
 	args: { valores: ENVIADO, estado: { tipo: 'criado', credito: 'BLOQUEADO' } },
 }
 
 /*
  * B15, B14.4 e B14.6 (o desfecho da consulta de crédito) não têm mais caminho na tela desde a task 58:
- * a API devolve `resultado: null`, e a tela ligada abre o cliente. Ficam como histórias do pen até a
- * revisão dele (task 36).
+ * a API devolve `resultado: null`, e a tela ligada abre o cliente. Ficam como histórias legadas, sem régua; os três desenhos foram arquivados na task 36.
  *
  * Os outros estados da B14. O pen os desenhou primeiro na versão do admin (A14.1 a A14.6), que saiu
  * na fase 2E; na limpeza do pen da fase 3 eles viraram B14.1 a B14.6, na versão do corretor.
@@ -101,26 +99,24 @@ export const CriandoCliente: Story = {
 
 export const ClienteCriado: Story = {
 	name: 'B14 · Cliente criado e liberado',
-	parameters: { fidelity: { pen: 'nWxbY', kind: 'screens' } },
 	args: { valores: ENVIADO, estado: { tipo: 'criado', credito: 'LIBERADO' } },
 }
 
 /** Sem bureau configurado: o cliente nasce sem consulta, e a tela não tem linha de crédito. */
 export const SemBureau: Story = {
-	name: 'B14 · Cliente criado sem consulta (bureau desligado)',
+	name: 'B14 · Cliente criado',
 	parameters: { fidelity: { pen: 'WWQvn', kind: 'screens' } },
 	args: { valores: ENVIADO, estado: { tipo: 'criado', credito: null } },
 }
 
 export const ConsultaSemResposta: Story = {
 	name: 'B14 · Consulta sem resposta',
-	parameters: { fidelity: { pen: 'L4JZLu', kind: 'screens' } },
 	args: { valores: ENVIADO, estado: { tipo: 'criado', credito: 'FALHOU' } },
 }
 
 /**
- * Task 57: o estado civil, declarado no cadastro no lugar da certidão. O pen ainda não tem o campo:
- * sem régua de fidelidade até ele ser desenhado.
+ * Task 57: o estado civil, declarado no cadastro no lugar da certidão. O campo está no pen;
+ * esta variante de erro ainda não tem um frame próprio.
  */
 export const SemEstadoCivil: Story = {
 	name: 'B14 · Sem estado civil',

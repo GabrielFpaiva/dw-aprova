@@ -19,7 +19,8 @@ export const Padrao: StoryObj<typeof Cliente> = {
 		cliente: {
 			nome: 'Ana Paula Santos',
 			iniciais: 'AS',
-			dados: 'CPF •••.482.•••-••  ·  (83) 9••••-4821  ·  cliente desde 12/08/2026',
+			dados:
+				'CPF •••.482.•••-••  ·  (83) 9••••-4821  ·  Casado(a)  ·  Primeiro imóvel  ·  cliente desde 12/08/2026',
 			etapa: rotuloNoCabecalho('FINANCIAMENTO', ETAPA_CLIENTE.FINANCIAMENTO),
 		},
 		contagem: { INTERESSES: 3, DOCUMENTOS: 7, VISITAS: 2, HISTORICO: 41 },

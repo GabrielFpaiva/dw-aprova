@@ -12,8 +12,8 @@ const meta: Meta<typeof ImoveisDoCorretor> = {
 export default meta
 
 /**
- * Task 93 (reunião de 08/10): a B10 lista os empreendimentos, não as unidades. Sai da régua: o wcGVg ainda
- * desenha a grade de unidades com abas por estado, até o pen mudar.
+ * Task 93 (reunião de 08/10): a B10 lista os empreendimentos, não as unidades. O desenho wcGVg foi atualizado
+ * na task 36 para voltar à régua.
  */
 const EMPREENDIMENTOS = [
 	{ id: '1', nome: 'Reserva do Vale', valor: 'R$ 281.000', capa: null },
@@ -22,6 +22,7 @@ const EMPREENDIMENTOS = [
 ]
 
 export const Padrao: StoryObj<typeof ImoveisDoCorretor> = {
+	parameters: { fidelity: { pen: 'wcGVg', kind: 'screens' } },
 	args: {
 		iniciais: 'MS',
 		aoIniciarNegociacao: () => {},
