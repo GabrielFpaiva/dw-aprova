@@ -5,8 +5,8 @@ import { Tabela } from './Tabela'
 
 /**
  * As abas de leitura do cliente (D05, B16) e da negociação (B08): Interesses, Visitas e Histórico.
- * O pen não desenhou o conteúdo delas (só o aviso "em construção", FZBr5 e LigPx): são montadas com
- * o catálogo — `Painel` com `Tabela`, e a lista de eventos da A12. Só leitura para os dois papéis:
+ * Os interesses (FZBr5) e os documentos da negociação (LigPx) foram desenhados na task 36.
+ * As outras abas são montadas com o catálogo — `Painel` com `Tabela`, e a lista de eventos da A12. Só leitura para os dois papéis:
  * o atendimento do interesse e da visita é na B05.
  */
 

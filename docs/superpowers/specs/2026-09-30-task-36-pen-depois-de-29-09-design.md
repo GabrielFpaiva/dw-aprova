@@ -1,271 +1,68 @@
-# 36 · Pen · Atualizar o `dw-hub.pen` com o que mudou em 29/09 — design
+# 36 · Pen atualizado para o Hub atual
 
-> Vem da lista "O que a 36 leva ao pen" do `docs/BACKLOG.md` (linhas 124-134) e das PRs #131, #134,
-> #138, #140, #141, #143 e #144. Nenhuma PR de 29/09 rodou a régua: o app Pen não estava no
-> ambiente. Linha 36 do `docs/BACKLOG.md`.
->
-> **Estado:** proposta, não implementada. **Dono sugerido:** Gabriel (tem o app Pen).
->
-> **Como os nós foram achados.** O `.pen` é JSON; li `design/dw-hub.pen` direto (a mesma leitura que
-> `bun fidelity:pen node` faz offline, `scripts/fidelity/pen.ts:8-10`), sem o app. Os ids abaixo são
-> os da `main` em `dd3dd749`. Onde a mudança está numa instância (`ref`), o id é o da instância e a
-> chave em `descendants` é o nó do componente.
+**Estado em 11/10/2026:** implementação na branch `design/task-36-pen-atualizado`, aguardando revisão e integração. Task: [86e3g4um1](https://app.clickup.com/t/86e3g4um1). Base: `origin/main` em `0cf690a6`.
 
-## Como é hoje
+A proposta de 30/09 precisava ser reconciliada com as mudanças já integradas. Esta entrega atualiza o desenho pelo estado atual do código, preserva os controles que voltaram e identifica os fluxos retirados. O arquivo foi lido e editado pelo MCP do Pen; os PNGs foram exportados do próprio desenho. `design/_backup/` permanece intacto.
 
-O pen desenha o Hub como era antes de 29/09. As telas mudaram no código, e as stories que medem
-contra o pen (`parameters.fidelity`) ou já mudaram junto com o código (e reprovariam a régua), ou
-ainda reproduzem o texto velho do pen para passar. Os dois casos estão marcados em cada item.
+## O que foi atualizado
 
-O que a régua mede: `fidelity.config.json`, grupos `admin`, `corretor`, `correspondente`, `titular`,
-`perfil`, `dono`, `acesso`. Os alvos em `design/telas/<id>.png` são de 25 a 28/09.
+- Primário `fsoOG`: fundo `$green-dark` (#157A45), rótulo e ícone brancos, incluindo os overrides que mantinham a cor antiga. O “Iniciar negociação” da B16 também está em verde cheio.
+- `text-muted` #667085 e `warn-dark` #995c00; texto dos selos de alerta usa o segundo, enquanto o ponto conserva `warn`.
+- Navbar: Gerente no lugar de Dono, Leads e Financiamentos no menu dele, Equipe na posição atual e menu de perfil completo (Financeiro, Metas e desempenho, Meu perfil). Correspondente com Disponibilidade e sem as ações contextuais retiradas pela task 55.
+- Busca e sino preservados como camadas desligadas no componente base; a gaveta mobile desenha os dois ligados como no código. A ação Novo lead permanece na B01, pois voltou na task 18.
+- Filtros e buscas que voltaram na task 20 preservados. Só “Todos os correspondentes” (`nCRt7`, A07) saiu. A aba Histórico da C02 permanece, pois voltou na task 19.
+- “Última atividade” e regra de atribuição por documentação sinalizada na Equipe, B07/B12 e C06. C02 usa “quem cuida do cliente é Marina Souza”; C06 mede da análise à primeira resposta. G06 não promete notificação no app ao bloquear uma unidade.
+- B01 usa “5 entraram nos últimos 30 dias”. Retiradas as exceções antigas de tiles para esse texto e para Leads do Gerente. Nenhuma exceção nova nem redução de limiar.
+- B09 com renda na lateral e anexo em modal; B09.2 mostra o comprovante em revisão e o aviso de envio.
+- LigPx: Documentos embutidos na negociação, acesso e renda, com contagens de Documentos/Visitas. FZBr5: tabela de Interesses em somente leitura, substituindo o aviso de construção. Retirada a pendência “abas-do-cliente” (task 24) do site.
+- Rótulo completo “Documento de identidade (RG, CPF ou carteira de motorista)”.
+- Estado civil e primeiro imóvel no cadastro e no cabeçalho do cliente. Campos travados acompanham os estados de envio/criado. Consentimento da consulta removido dos estados atuais.
+- A09 e B10 redesenhadas para listar empreendimentos, sem unidades, conforme a task 93; voltaram à régua.
 
-## O que muda
+As stories usam dados fixos compatíveis com esses desenhos. O botão de fechar o visualizador ganhou `data-slot` para a auditoria do catálogo.
 
-Cada item: **o quê**, **onde (nós)**, **o que o código faz hoje (arquivo:linha)**, e **a story** que
-muda junto.
+## Novos alvos
 
-### 1. Tokens (N2, #138, commit `8ea4d1f8`)
+| Nó | Desenho / grupo |
+|---|---|
+| qzOpN | Navbar com gaveta aberta, 390 × 844 / corretor |
+| Emr9e | B09 PDF no celular, 390 × 844 / corretor |
+| CrnpO | C03 PDF em revisão no celular, 390 × 844 / correspondente |
+| A9mrx | B09.1 anexo em modal / corretor |
+| QaeNe | B09.2 documento anexado / corretor |
 
-| Variável | Pen hoje | Código hoje | Mudança no pen |
-|---|---|---|---|
-| `text-muted` | `#8A93A5` (3,09:1 no branco) | `#667085` (`site/app/dwhub/tokens.css:17-18`) | trocar o valor para `#667085` |
-| `warn-dark` | não existe | `#995c00` (`tokens.css:23-24`), usado no texto do selo `warn` (`components/hub/catalogo.css:593-597`) | criar a variável |
+Os cinco têm `parameters.fidelity`, PNG e entrada no `fidelity.config.json`. No PDF mobile do correspondente, o aviso continua encaminhando para o download com marca d’água.
 
-- `text-muted` é usado em 311 `fill` do pen; trocar a variável basta, nenhum nó muda.
-- `warn-dark`: o texto do selo em tom `warn` passa de `$warn` para `$warn-dark`. No pen o selo é o
-  componente `C · Selo` (`uOouB`), com o texto no nó `WKzlG`; cada instância em tom warn sobrescreve
-  `descendants.WKzlG.fill = "$warn"`. São **37 instâncias em 26 frames**. As dos grupos medidos:
-  - admin: `pfG6f` (`GCHkI`), `s1u8HC` (`ico5x`, `RAQce`), `E7L41C` (`UTbmU`, `Ed7BD`), `JK41B` (`qdy7B`);
-  - corretor: `K18Emj` (`JrXYl`, `mfaUC`), `ZcQjY` (`UPl2d`, `RAwQh`), `nHnV7` (`v7g8bQ`, `p4XXW`),
-    `n4Lt8X` (`dJUWh`, `B3lpK`), `ywYcV` (`BqNTz`, `bmx4h`), `sM7kR` (`ghTFy`, `VmaTc`), `KEwwl`
-    (`fHOXL`, `DkLM1`), `jPMvw` (`tjjqw`, `IXi9N`), `wcGVg` (`eVVF9`), `TpWaq` (`GPqN4`);
-  - correspondente: `P4p8F` (`WrsWS`, `Vt7WV`);
-  - titular: `LlKRv` (`TeViZ`), `j7t56h` (`syDFH`), `cjkut` (`W41Xd`);
-  - dono: `Hznv4` (`Ty32w`), `xjBPH` (`idvCx`), `MPaej` (`X4RAKD`), `bMO7v` (`wKWAe`), `bQnOe`
-    (`Bgomm`), `NqphL` (`M7ppn`), `yr68K` (`a49Gy2`);
-  - fora dos grupos: `ysrnR` G01 (`P8Jm4`).
-  O ponto do selo (`qdCQD`) continua `$warn`, como no CSS (`--selo-ponto: var(--warn)`).
-- **Não mexer** nos 13 textos com `fill: $warn` fora do selo (avisos em `GHKRH`, `rvS1t`, `JD0Ua`,
-  `EZdkb`, `AUSgi`, `RbIGx`, `prOQ7`, `TpWaq`, `YnG4w`, `iYymZ`): o CSS só trocou o selo.
-- Achado ao conferir: as telas de acesso (`site/app/dwhub/login/login.css:70,86`,
-  `recuperar-senha/recuperar-senha.css:66,82`, `duas-etapas/duas-etapas.css:134,145`,
-  `convite/[token]/convite.css:73`) ainda escrevem `#8a93a5` em hex, com o comentário `$text-muted`.
-  Com o pen em `#667085`, o grupo `acesso` passa a divergir delas. Não é pen: é código, e fica
-  anotado para quem rodar `--group acesso` (fora desta task).
+Na revisão da PR #239, a barra do C03 em 390 × 844 foi corrigida antes de gravar novamente os alvos: nome do arquivo em linha própria, download na linha seguinte e zoom/rotação desativados ocultos. Controles ativos de imagem têm 48 × 48 px. A B09 usa a mesma regra. `CrnpO` e `Emr9e` foram ajustados no Pen e exportados novamente, sem exceção na régua. Seis testes de regressão medem corte, sobreposição e ponto de toque em 390 e 768 px, para PDF e imagem; falham com o CSS anterior.
 
-### 2. Navbar sem sino e sem busca global (A6, #134, commit `a9e679c9`)
+## Decisões superadas na proposta de 30/09
 
-- Componente `C · Navbar` (`b001Qn`), grupo `Ações` (`AsqIv`): **apagar** a instância `g7l2Vp`
-  ("Busca global", ref `GJprx`) e o frame `D6DlQD` ("Notificações", com `zfcl9` e o marcador
-  `m4tWXR`). Ficam `bvIel` (ação contextual) e `IZKCa` (perfil).
-- Código: `components/hub/Navbar.tsx:72-79` (o comentário diz que o pen ainda desenha os dois).
-- Todas as telas usam o componente e nenhuma instância sobrescreve esses nós; muda tudo de uma vez.
-- O frame `ysrnR` (G01, busca global) e o `C · Busca` (`GJprx`) ficam: G01 e as buscas de lista
-  voltam com as tasks 20 e 22.
+- A10 (`E7L41C`) foi identificada como arquivo, pois unidades foram retiradas na task 93. Seus botões “Bloquear” de linhas não disponíveis também foram removidos. Ela não representa uma tela atual e saiu do grupo ativo.
+- `TpWaq`, `nWxbY` e `L4JZLu` são arquivos dos resultados do bureau, retirado do fluxo pela task 58. Stories legadas conservadas sem associação à régua. `WWQvn` mede “Cliente criado”, sem consulta.
+- CRECI, WhatsApp e CPF não voltaram ao formulário de convite do Gerente: desde a mudança de 06/10, quem aceita o convite preenche esses dados. Os dois convites medidos usam o formulário atual.
+- Os três desenhos mobile entraram. Os controles que voltaram permanecem. “Última atividade” cabe na coluna atual. O texto de G06 registra o bloqueio sem prometer aviso no app.
 
-### 3. Filtros e buscas de lista escondidos (A6, #134, commits `c5370fba`, `df5efe57`)
+## Validação
 
-O código tirou os seletores e buscas sem função. O pen segue com eles. **Apagar** do pen só os que
-saíram do código; os que continuam no código (com função) ficam.
+- Storybook estático construído com sucesso.
+- TypeScript do site sem erros. Biome nos arquivos alterados sem erros; aviso preexistente de `noImgElement` no visualizador.
+- 1.697 testes do site passaram, em 166 arquivos executados em processos separados. A execução conjunta sofre interferência entre mocks globais de `next/navigation`; não foi usada como evidência de aprovação. Os 11 testes de pendências/controles também passaram juntos.
+- `bun fidelity --group admin --skip-build`: **7/7**, zero tiles reprovados.
+- `bun fidelity --group gerente --skip-build`: **14/14**, zero tiles reprovados.
+- `bun fidelity --group titular --skip-build`: **14/14**, zero tiles reprovados.
+- Novos alvos: qzOpN 0,9942; Emr9e 0,9872; CrnpO 0,9879; A9mrx 0,9853; QaeNe 0,9817. Todos passaram sem tiles reprovados. Emr9e/CrnpO medidos novamente após a correção da barra mobile.
+- Correção da barra: 13 testes E2E selecionados de C03/B09 e oito testes unitários do visualizador passaram; TypeScript e Biome sem erros. Storybook reconstruído para conferir o CSS novo.
+- LigPx 0,9924; FZBr5 0,989; B10 wcGVg 0,9976; A09 P3K8d 0,9942.
+- Busca no documento pelo MCP não encontrou os textos antigos “ÚLTIMO ACESSO”, “corretora Marina Souza”, “Um correspondente é atribuído” ou “Só entra depois da negociação”.
 
-| Tela | Nó do frame | Apagar (filtro · busca) | Continua no código |
-|---|---|---|---|
-| A03 · Clientes (admin) | `pfG6f` | `Rvxzj` ("Todos os corretores") · `fcSZb` | — |
-| D04 · Clientes (dono) | `yr68K` | `W3b5rq` · `D9NwP` | — |
-| A07 · Financiamentos | `s1u8HC` | `nCRt7` ("Todos os correspondentes") · `OmfME` | — |
-| A09 · Imóveis | `P3K8d` | `ybp9R` ("Todas as situações") | — |
-| A10 · Unidades | `E7L41C` | busca `T5Qw0` | — |
-| A11 · Equipe | `JK41B` | `cCsQJ` ("Todos os perfis") · `jkNoO` | — |
-| D03 · Equipe e D03.1–D03.5 | `Hznv4`, `xjBPH`, `MPaej`, `bMO7v`, `bQnOe`, `NqphL` | filtros `JFflC`, `Xsk4S`, `AHCcW`, `PCrTP`, `VNqJN`, `skPow` · buscas `k2eVY`, `kDTtm`, `YQD8x`, `ac3EO`, `dnAbj`, `w8wqE` | — |
-| A12 · Auditoria | `s8Vq40` | `FlkSu` ("Últimos 7 dias"), `Htc13`, `ji0iT`, `UzptT`, `TUDRW` | — |
-| B01 · Visão geral | `xaHtp` | `TP69k` ("Últimos 30 dias") | — |
-| B02 · Meus leads | `K18Emj` | `QeOlN` ("Todos os status") | busca "Buscar lead" (`Leads.tsx:109`) fica |
-| B03 · Liberar continuação | `ZcQjY` | `ZQw8d` | busca `H7Mmy` fica (mesma tela de leads) |
-| B04 · Meus clientes (e simulação pronta) | `nHnV7`, `n4Lt8X` | `n09I0`, `UWgNJ` ("Todas as etapas") | busca (`corretor/Clientes.tsx:93-97`) fica |
-| B05 · Interesses; B06; B11 | `ywYcV`, `sM7kR`, `KEwwl` | `kfEuk`, `CNHrG`, `cHYcz` ("Todos os empreendimentos") | — |
-| C01 · Visão geral | `P4p8F` | `y6tDg` ("Todos os empreendimentos") | — |
+O relatório local é `design/fidelity/report.html` e é substituído a cada execução. A task 37 continua aberta: fechar os grupos completos `corretor` e `correspondente` é seu critério próprio, não o desta entrega. A medição exploratória do corretor e suas divergências estão registradas abaixo antes da integração.
 
-Continuam no código e no pen: o seletor e a busca da B10 (`corretor/Imoveis.tsx:85,100`) e os da
-A15 (`dono/PedidosDoTitular.tsx:84,112`). Antes de apagar cada um, conferir o componente da tela: a
-tabela vem dos diffs de `c5370fba` e `df5efe57` e da busca por `<Busca`/`<Seletor` na `main`.
+Medição final do corretor: **24/32 passaram**. Os cinco estados atuais da B14 e a B16 passaram. Para a 37 restam AUSgi (12 tiles), rvS1t (19), KEwwl (9), jPMvw (9), ywYcV (9), sM7kR (9), n4Lt8X (4) e nHnV7 (4). O limiar global foi atendido nos oito; as divergências locais de layout/conteúdo continuam reprovando, sem exceção adicionada.
 
-Também saíram da navbar na #134 (`c3f1aad3`): "Novo lead" da B01 e as "Nova ação" sem definição
-(A04/B16, G04, G05). Cada frame dá o rótulo da ação contextual pela instância da navbar
-(`descendants["bvIel/JHnmN"]`); os do Dono já vêm com `bvIel: { enabled: false }`. Desligar
-(`"bvIel": { "enabled": false }`) na instância da navbar de:
+Medição exploratória do correspondente: **4/10 passaram**. Restam EZdkb (9 tiles), YjEGi (121), JD0Ua (17), P4p8F (19), RB0YL (9) e D9JHcC (9), também sem exceção adicionada. C05, as duas leituras do anexo C04 e o novo PDF mobile passaram. A 37 deve conferir esses desenhos contra as stories antes de corrigir o que procede.
 
-- `xaHtp` B01 ("Novo lead", instância `M8sWBf`);
-- `M6Ly8` A04 e `RAxNU` B16 ("Nova ação");
-- `ANxCt` G04 e `RbIGx` G05 ("Nova ação").
+A base foi atualizada para `origin/main` em `213e843f` antes da PR; o commit acrescenta apenas atualizações de backlog. O conflito nas linhas adjacentes das tasks 23/24 foi resolvido preservando a 23 entregue e o novo estado da 24.
 
-Antes, conferir no componente da tela que a ação não voltou com outra função
-(`corretor/VisaoGeral.tsx`, `dono/Cliente.tsx`, `perfil/Alertas.tsx`, `dono/RegrasOperacionais.tsx`).
+## Fora desta entrega
 
-#### Texto da B01: últimos 30 dias (task 20, #153)
-
-- `xaHtp` (B01), indicador "SEUS CLIENTES": o detalhe "5 entraram este mês" vira "5 entraram nos
-  últimos 30 dias". O seletor de período do cabeçalho (`TP69k`, "Últimos 30 dias") voltou com a task 20
-  e troca a janela; o padrão de 30 dias é decisão do Gabriel. Até o pen mudar, os tiles do detalhe estão
-  em `ITEM_TILE_ALLOWLIST.xaHtp` (`scripts/fidelity/allowlists.ts`); saem de lá junto com esta troca.
-- Os seletores e buscas da tabela acima voltaram ao código com a task 20 (#153): **não apagar**, salvo
-  `nCRt7` ("Todos os correspondentes", A07), que continua fora.
-
-### 4. Aba Histórico da C02 escondida (A6, #134, `c1f417aa`)
-
-- `D9JHcC` (C02): apagar a aba `PcHO8` ("Histórico"). Código: `correspondente/Processo.tsx:43-47`.
-- As abas "Histórico" da B08 (`bExQz`, `Y0OPb3`, `vJHdj`, `F10w2M`, `J5YyP`, `G5qFF`, `PiSUQ`,
-  `xnsVu`, `BfiQM`), da B16 (`xf5Tg`) e da A04/D05 (`GmYry`, `vNFgg`, `D8qMhy`) **ficam**: o código
-  ainda as tem (`corretor/Negociacao.tsx:124`, `dono/Cliente.tsx:34`).
-
-### 5. Celular e telas estreitas (N2, #138)
-
-O pen só tem frames de 1440 px. Três frames novos, de **390 px** de largura (a régua mede tela na
-dimensão do PNG alvo, `scripts/fidelity/run.ts:239-242`, então um frame de 390 é medido a 390):
-
-- **N · Navbar com a gaveta aberta** (390): a barra com a marca, o botão de gaveta (`Menu`/`X` do
-  lucide, 48×48, `$bg`, raio `$radius-ctrl`, cor `$text-secondary`) e a gaveta aberta abaixo com o
-  menu em coluna e a ação. Código: `components/hub/Navbar.tsx:92-145` e `catalogo.css:3768-3850`
-  (`.dwhub-navbar-gaveta`).
-- **B09 · Documento aberto no celular** (390): o diálogo do visualizador com "O celular não mostra o
-  PDF dentro da página." e o link "Abrir o PDF em outra aba" (ícone `ExternalLink`)
-  (`components/hub/Visualizador.tsx:153-166`).
-- **C03 · Documento em revisão no celular** (390): o mesmo aviso com "Use 'Baixar para enviar ao
-  banco': o arquivo sai com a sua marca d'água." (`Visualizador.tsx:153-158`). Se a task 34 mudar o
-  texto, desenhar o dela.
-
-Cada frame novo ganha story com dado fixo e `parameters.fidelity = { pen }` e entra no grupo do
-`fidelity.config.json` (a navbar em `corretor`, B09 em `corretor`, C03 em `correspondente`).
-
-### 6. "Última atividade" na Equipe (decisão 8, #143, `138cb7ee`)
-
-Trocar "ÚLTIMO ACESSO" por **"ÚLTIMA ATIVIDADE"** em `AzD7V` (A11 `JK41B`), `Cqb6S` (`Hznv4`),
-`fQnxo` (`xjBPH`), `UaNln` (`MPaej`), `saPtf` (`bMO7v`), `ew3Xg` (`bQnOe`), `UXPIY` (`NqphL`).
-Código: `dono/Equipe.tsx:127`. A largura da coluna no código é 140; conferir se o texto novo cabe no
-nó (é mais longo).
-
-### 7. Textos neutros da C02 e da C05 (#140, `b42e7b1b`)
-
-- `eYcHu` (C02 `D9JHcC`, dados do cabeçalho): de "Reserva do Vale · T2 · 704 · corretora Marina
-  Souza · contato com o cliente é sempre por ela" para **"Reserva do Vale · T2 · 704 · quem cuida do
-  cliente é Marina Souza"** (dois espaços em volta do ·, como o código:
-  `correspondente/conectadas/processo.ts:75-79`).
-- **Story junto:** `correspondente/Processo.stories.tsx:22-23` ainda tem o texto velho, para bater
-  com o pen. Muda na mesma PR.
-- C05 (`S8M8LB`): o código diz "`<corretor>` recebe o aviso por e-mail" / "O corretor não é avisado"
-  (`correspondente/RegistrarRetorno.tsx:74-81`). No pen achei `lwCDJ` "O corretor não é avisado"; não
-  achei o texto com e-mail no frame (a story mede `INCONFORMIDADE`). Conferir no app se há outro
-  estado desenhado.
-
-### 8. Regra de atribuição da fase 1D (N4, #144, `f6e8c713`) e tempo médio da C06 (#131)
-
-- **C06 `JD0Ua`**, painel "Como a distribuição funciona" (código: `correspondente/Disponibilidade.tsx:10-27`):
-  - `tWD45` "Só entra depois da negociação" → **"Só entra com a documentação"**;
-  - `F5N2z0` "O correspondente é atribuído quando a unidade é bloqueada" → **"O processo é atribuído
-    quando o corretor sinaliza a documentação anexada"**;
-  - `SdDrA` "Corretor ou Dono pode trocar" → **"Só o Dono redistribui"** (`sQE1j` fica);
-  - `H38mlD`/`Z1dtS` ficam.
-- **C06, indicador "TEMPO MÉDIO DE ANÁLISE"** (instância `p3tR3f` do `C · Indicador`): o detalhe
-  `descendants.kGQFN` "meta: 15 dias" → **"da análise à primeira resposta"**
-  (`correspondente/conectadas/DisponibilidadeConectada.tsx:120-127`: a conta vai até a primeira
-  resposta, conforme ou não). **Story junto:** `Disponibilidade.stories.tsx:20` diz "da análise à
-  conformidade"; muda para o mesmo texto.
-- **B07 `rvS1t`** e **B12 `AUSgi`** (mesmo bloco de passos; código `corretor/NovaNegociacao.tsx:28-49`):
-  - `oUNAx`/`M5UoW` "Um correspondente é atribuído" → **"O correspondente entra depois"**, e o
-    detalhe `SDciL` (e o par na B12) "O sistema escolhe quem tem menos processos ativos" → **"É
-    atribuído quando você sinalizar a documentação anexada"**;
-  - `EFJly`/`vWQSo` "O cliente é avisado no app" → **"O cliente vê a etapa no app"**, e `C5oi0` (e o
-    par na B12) "Notificação com a etapa Negociação iniciada" → **"Negociação iniciada aparece quando
-    ele abrir o app"**;
-  - `irNCI`/`qSlHF` e "Os outros interesses são encerrados" (`k7unL9`/`y6IFWf`) ficam. No código o
-    segundo passo não tem detalhe (`detalhe: null`, `NovaNegociacao.tsx:37`), e o pen tem `JAgbC`
-    "Quem tinha interesse na 411 recebe Não selecionado" (B07; o par na B12 é o irmão de `y6IFWf`).
-    Esta diferença é anterior a 29/09; conferir no git se foi de propósito antes de apagar.
-- **A11/D03**, subtítulo "14 pessoas · correspondente entra só quando o imóvel vai para negociação"
-  → **"14 pessoas · correspondente entra quando o corretor sinaliza a documentação anexada"**
-  (`dono/Equipe.tsx:84`): `isk0J` (`JK41B`), `HfR7b` (`Hznv4`), `zFIIX` (`xjBPH`), `lXjhU`
-  (`MPaej`), `erXBg` (`bMO7v`), `MO3FI` (`bQnOe`), `NZQhC` (`NqphL`).
-- **G06 `Z2Wlf9`** (catálogo de estados `RytHd`, fora dos grupos): "…e o cliente já foi avisado no
-  app." contradiz a 1D; trocar por "A unidade T2 · 411 foi bloqueada." (proposta).
-- **G05 `A2ZQy`** "Corretor pode trocar correspondente": o código ainda tem o interruptor com esse
-  título (`dono/RegrasOperacionais.tsx:150`); **não muda** aqui.
-
-### 9. "Bloquear" só em unidade disponível (N6, #141)
-
-A10 `E7L41C`, coluna de ações da tabela de unidades (código: `dono/Unidades.tsx:170-192`):
-
-- linha `PNwOn` (T2 · 704, "Em negociação"): apagar `ns9Uy` "Bloquear";
-- linha `hCZBb` (T2 · 411, "Em negociação"): apagar `HO3L2` "Bloquear";
-- linha `w7d9O2` (T1 · 806, "Reservada"): apagar `EU9Fo` "Bloquear";
-- linha `UCQWt` (T1 · 205, "Disponível"): `Xwv06` fica;
-- `LQe2Q` (Bloqueada) mantém "Desbloquear"; `HEPD7` (Vendida) já só tem "Histórico".
-
-### 10. Pendente de antes de 29/09: B09 em modal (#114)
-
-A spec `2026-09-28-b09-anexar-em-modal-design.md` pediu dois frames e a `UpAcZ` sem a coluna lateral;
-o pen **ainda tem** o painel "Anexar novo documento" (`iIbpi`, na "Coluna direita" `MZNlM`) com a
-nota `POvMI` "O correspondente é avisado assim que você anexar.". Entra aqui porque a task 37 mede o
-grupo `corretor`:
-
-- `UpAcZ`: a coluna direita fica só com a renda do cliente (#98), sem `iIbpi`;
-- **B09.1 · Anexar documento** e **B09.2 · Documento anexado**, clonados da B09, e o texto do aviso
-  do #140 (`07e283cc`: só diz que o correspondente foi avisado quando a negociação tem um);
-- as stories `AnexarNoModal` e `Anexado` (`corretor/Documentos.stories.tsx:96,131`) ganham
-  `parameters.fidelity` e os nós entram no grupo `corretor`.
-
-### 11. Ligar Leads no menu do Dono (task 53, #157)
-
-O Dono ganhou a aba Leads (`AREAS_DO_DONO`, `components/hub/Navbar.tsx`). No pen, o item Leads da
-navbar `b001Qn` (`VbuHa`) está com `enabled: false` nas telas do Dono e na G06. Ligar Leads no menu do
-Dono nos 11 nós que a régua mede (`GdHgq`, `zJlsH`, `Vnnm7`, `Hznv4`, `xjBPH`, `MPaej`, `yr68K`,
-`m4HQL`, `FZBr5`, `xU4S6`, `R3Y4K`) e nos 3 da G06 (`DzIRS`, `E5xGb`, `wJTBY`): tirar o
-`enabled: false` do `VbuHa`. Os sem alvo (`bMO7v`, `bQnOe`, `NqphL`, `bYhNi`) vão junto. Reexportados
-os alvos, sai a entrada da task 53 do `ITEM_TILE_ALLOWLIST` (`scripts/fidelity/allowlists.ts`).
-
-### 12. CRECI, WhatsApp e CPF no convite de corretor (task 64, #181/#182)
-
-- **D03.3 (`bMO7v`) / D03.4 (`bQnOe`)**: desenhar CRECI, WhatsApp e CPF no convite de corretor. O
-  código mostra os três quando o perfil é Corretor, com a máscara da B14 (no WhatsApp,
-  `mascararWhatsapp`, que também tira o +55 colado; `components/hub/gerente/ConviteDaEquipe.tsx`;
-  spec `2026-09-30-task-64-convite-com-creci-design.md`).
-
-### Depois de editar
-
-- `bun fidelity:pen export <id…>` de cada frame mudado (com o app Pen aberto no `.pen`), para os
-  PNGs em `design/telas/`;
-- `design/_backup/` não se toca.
-
-## Fora do escopo
-
-- Rodar e fechar a régua (`--group corretor`/`correspondente`): é a task 37.
-- Desenhar a G01 e a G02 de verdade (tasks 22 e 23) e os filtros que voltarem (task 20).
-- Telas novas das tasks 33, 34 e 35 (cada uma leva o seu frame).
-- Trocar o hex das telas de acesso por token (achado do item 1; é código).
-
-## Perguntas em aberto
-
-1. **Frames de celular:** entram no pen (proposta, itens 5) ou o celular fica sem desenho e medido só
-   pelo `e2e/storybook/celular.spec.ts`? Proposta: entram só os três acima; o resto do celular segue
-   pelo teste de `scrollWidth`.
-2. **Filtros escondidos:** apagar do pen (proposta) ou esconder com `enabled: false` para voltarem
-   fácil com a task 20? Proposta: `enabled: false`, que a régua não desenha e que a task 20 liga de
-   volta sem redesenhar.
-3. **"ÚLTIMA ATIVIDADE" não cabe em 140 px?** Proposta: alargar a coluna no pen e no código juntos,
-   com token de largura se houver.
-4. **G06 `Z2Wlf9`:** o texto proposto serve?
-
-## Pronto quando
-
-- Cada item acima feito no `design/dw-hub.pen`, com os PNGs re-exportados dos frames mudados.
-- As stories citadas nos itens 7, 8 e 10 com o texto novo, e as dos frames novos com
-  `parameters.fidelity`.
-- `bun fidelity --pen <id>` passando em cada frame mudado dos grupos `admin`, `dono` e `titular`
-  (os de `corretor` e `correspondente` fecham na 37).
-- `fidelity.config.json` com os nós novos (B09.1, B09.2, os três de celular).
-- Um `grep` no `.pen` por "ÚLTIMO ACESSO", "corretora Marina Souza", "depois da negociação",
-  "Um correspondente é atribuído" não acha nada.
-
-## Tamanho e dependências
-
-Média (muita edição manual, nenhuma lógica). Depende do app Pen, que só roda no Mac do Gabriel
-(`scripts/fidelity/pen.ts:26-28`). Vem antes da 37. As tasks 33, 34 e 35 acrescentam frames depois.
+Novos fluxos das tasks 33–35, desenhos próprios de G01/G02 e troca dos hex das telas de acesso por token continuam nas tarefas correspondentes. Não houve mudança de API, migration ou deploy.

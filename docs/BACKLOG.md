@@ -135,7 +135,7 @@ Gabriel, e não por mudança de grupo.
 | 21 | [Hub · Botões da navbar sem função definida: remover ou definir](https://app.clickup.com/t/86e3ff6qe) | sem dono | ✅ #134 (a "Nova ação" sem definição saiu; o sino e a busca ficam com a 22 e a 23) |
 | 22 | [Hub · Busca global da navbar (G01)](https://app.clickup.com/t/86e3ff65f) | sem dono | ✅ #152 (busca global da navbar, recortada por papel) |
 | 23 | [Hub · G02 central de notificações](https://app.clickup.com/t/86e3dbq6d) | Cauet | ✅ #227 (central de notificações e o sino da navbar) (09/10) |
-| 24 | [Hub · Abas do detalhe do cliente do Dono](https://app.clickup.com/t/86e3dbq00) | Gabriel | 🟡 o site está pronto (#121, #122: as seis abas, só leitura); falta o pen, o FZBr5 ainda desenha a aba em construção. Fecha com a 36 |
+| 24 | [Hub · Abas do detalhe do cliente do Dono](https://app.clickup.com/t/86e3dbq00) | Gabriel | 🟡 site pronto (#121, #122) e FZBr5 desenhado e medido na branch da 36; aguarda integração da PR |
 | 25 | [Hub · Permissões do usuário (D03)](https://app.clickup.com/t/86e3ff6p6) | sem dono | melhor depois da 07 |
 | 26 | [Hub · Redistribuir carteira pela linha da equipe (D03)](https://app.clickup.com/t/86e3ff6pj) | sem dono | — (ao desativar, a redistribuição já pede destino: #141) |
 | 27 | [Hub · Detalhe e histórico da unidade (A10)](https://app.clickup.com/t/86e3ff6g0) | sem dono | ❌ não vai mais ser feita (08/10): a unidade sai do sistema, ver a 93 |
@@ -146,9 +146,7 @@ levar um cliente do cadastro à entrega; das que sobram, a 19 é a primeira, log
 32. **20 a 23** são a navegação comum (filtros, navbar, busca, notificações), hoje escondida na tela
 até existir. **24 a 28** são telas que só o Dono vê, e ele só lê.
 
-Depois da #134 e das contagens da B08, `packages/site/lib/hub/pendencias.ts` tem 8 itens, e só o
-`abas-do-cliente` traz o id da task (a 24, que espera o pen); os das tasks 14 e 25 a 28 estão lá com
-`task: null`. O que foi escondido saiu
+Com o desenho das abas do cliente na 36, `packages/site/lib/hub/pendencias.ts` fica com cinco itens, todos com `task: null`. A pendência da 24 saiu; seu FZBr5 foi desenhado e passou na régua. O que foi escondido saiu
 da lista junto com o controle. Ao entregar uma pendência,
 liga-se o controle e tira-se o item: o teste `pendenciasEmUso` falha se sobrar item sem uso, e agora
 também se aparecer `<Busca>` sem `aoMudar`.
@@ -164,7 +162,7 @@ dia. Nenhuma trava o percurso da reunião, que passa de ponta a ponta (A1, #136)
 | 33 | [API · Guardar qual banco analisa o processo](https://app.clickup.com/t/86e3g4uej) · [spec](superpowers/specs/2026-09-30-task-33-banco-do-processo-design.md) | sem dono | muda o modelo e pede migration. Com o banco no processo, a resposta ao titular (A16) sai com o nome preenchido, e o `[nome do banco]` fica só para o pedido sem processo (decisão 12) |
 | 34 | [API · Abrir documento já carimbado pela API](https://app.clickup.com/t/86e3g4ug6) · [spec](superpowers/specs/2026-09-30-task-34-abrir-documento-carimbado-design.md) | sem dono | ok do Gabriel no texto da marca. A rota do arquivo devolve o PDF com a marca de abertura (imagem segue sem carimbo), sem migration. É o que resolve o PDF da B09 no celular, que abre em outra aba (decisão 7; #138) |
 | 35 | [Hub · "Manter venda" no aviso de desistência (A01)](https://app.clickup.com/t/86e3g4uhc) · [spec](superpowers/specs/2026-09-30-task-35-manter-venda-design.md) | Gabriel | diálogo no pen antes. Usecase `ManterVenda` do Gerente que só grava auditoria, e a A01 esconde o aviso mais antigo que ele; sem migration (decisão 9). Só se o Gabriel quiser: a decisão 7a do Hub sem admin recusou estado no aviso |
-| 36 | [Pen · Atualizar o `dw-hub.pen` com o que mudou em 29/09](https://app.clickup.com/t/86e3g4um1) · [spec](superpowers/specs/2026-09-30-task-36-pen-depois-de-29-09-design.md) | Gabriel | — (ver a lista abaixo) |
+| 36 | [Pen · Atualizar o `dw-hub.pen` com o que mudou em 29/09](https://app.clickup.com/t/86e3g4um1) · [spec](superpowers/specs/2026-09-30-task-36-pen-depois-de-29-09-design.md) | Gabriel | 🟡 implementada na branch `design/task-36-pen-atualizado`, aguardando revisão e integração; admin 7/7, Gerente 14/14 e titular 14/14 passando (11/10) |
 | 37 | [Hub · Régua de fidelidade dos grupos `corretor` e `correspondente`](https://app.clickup.com/t/86e3g4un2) · [spec](superpowers/specs/2026-09-30-task-37-regua-corretor-correspondente-design.md) | sem dono | 36; app Pen aberto. `bun fidelity --group corretor` e `--group correspondente` saindo com código 0 |
 | 38 | [Infra · CI do GitHub sem runner](https://app.clickup.com/t/86e3g4unv) · [spec](superpowers/specs/2026-09-30-task-38-ci-sem-runner-design.md) | sem dono | — (as PRs de 29/09 foram validadas só localmente; a #138 pôs no `ci.yml` a suíte do celular, cerca de 3 min) |
 | 39 | [Infra · Limite diário de deploy da Vercel](https://app.clickup.com/t/86e3g4upb) · [spec](superpowers/specs/2026-09-30-task-39-limite-de-deploy-da-vercel-design.md) | Gabriel | — (o plano Hobby limita os deploys por dia; num dia de muitos merges, como 29/09, a ponta da `main` pode ficar sem publicar) |
@@ -191,17 +189,17 @@ régua das telas da supertask, que nenhuma PR de 29/09 rodou (o app Pen não est
 entram antes de qualquer tela nova do corretor ou do correspondente. A **33** e a **35** esperam o
 Gabriel.
 
-O que a **36** leva ao pen:
+O que a **36** levou ao pen (11/10, aguardando integração):
 
 - os tokens `$text-muted` mais escuro (4,5:1) e `$warn-dark`, do selo de alerta (N2, #138);
 - a gaveta da navbar abaixo de 900 px e o link do PDF no celular, na B09 e na C03 (N2, #138);
-- a navbar sem o sino e sem a busca global, e as telas sem os filtros e buscas escondidos (A6, #134);
+- os controles sem função retirados; filtros que voltaram na 20 e Histórico da C02 que voltou na 19 preservados; busca e sino ligados no desenho mobile atual;
 - "Última atividade" no lugar de "Último acesso" na A11 (decisão 8, #143);
 - os textos neutros da C02 ("quem cuida do cliente é X", sem "corretora … por ela"), que as stories
   reproduzem e mudam junto (#140);
 - a regra de atribuição da fase 1D na B07, na C06 e na D03 (N4, #144), e o rótulo do tempo médio
   da C06, que mede até a primeira resposta (#131);
-- "Bloquear" só em unidade disponível, na A10 (N6, #141);
+- A10 identificada como arquivo da task 93, com Bloquear retirado das linhas não disponíveis; A09/B10 atualizadas para empreendimentos;
 - o LigPx, a B08 com a aba Documentos, que hoje é a B09 embutida (#121), e os números de Documentos
   e Visitas na linha de abas (task 13);
 - o FZBr5, as abas do cliente do Dono, que funcionam no site em somente leitura (#121, #122). Com ele,
@@ -211,8 +209,8 @@ O que a **36** leva ao pen:
   bloqueado no cabeçalho.
 - o "Iniciar negociação" da B16 em verde cheio com texto branco, e o rótulo "Documento de identidade
   (RG, CPF ou carteira de motorista)" onde o pen escreve "RG e CPF" (task 56).
-- o campo "Estado civil" na B14 (A14 do corretor e do Dono), obrigatório, e o estado civil no cabeçalho
-  do cliente (task 57).
+- Estado civil e primeiro imóvel na B14 e no cabeçalho do cliente (tasks 57/84), sem o consentimento de consulta retirado na 58;
+- B09 com renda na lateral, anexo em modal e aviso; cinco alvos novos com stories/PNGs; menu completo do Gerente e tokens dos botões atualizados. A spec da 36 registra a validação e as divergências para a 37.
 
 ## Backlog — reunião de 29/09 (noite)
 

@@ -280,6 +280,65 @@ test.describe('no toque', () => {
 	}
 })
 
+test.describe('barra do visualizador no celular', () => {
+	test.use({ hasTouch: true })
+
+	for (const largura of LARGURAS) {
+		for (const [id, pdf] of [
+			['hub-correspondente-c03-documento-em-revisão--com-pdf-no-celular', true],
+			['hub-correspondente-c03-documento-em-revisão--com-imagem', false],
+			['hub-corretor-b09-abrir-documento--com-pdf-no-celular', true],
+		] as const) {
+			test(`${id} a ${largura} px: nome legível e ações sem sobreposição`, async ({ page }) => {
+				await page.setViewportSize({ width: largura, height: 844 })
+				await abrir(page, id)
+				const barra = page.locator('.dwhub-visualizador-barra')
+				await barra.scrollIntoViewIfNeeded()
+				const controles = barra.locator('.dwhub-visualizador-icone')
+				for (const controle of await controles.all()) {
+					if (pdf) await expect(controle).toBeHidden()
+					else {
+						await expect(controle).toBeEnabled()
+						const caixa = await controle.boundingBox()
+						expect(caixa?.width).toBeGreaterThanOrEqual(44)
+						expect(caixa?.height).toBeGreaterThanOrEqual(44)
+					}
+				}
+				const falhas = await barra.evaluate(el => {
+					const falhas: string[] = []
+					const limite = el.getBoundingClientRect()
+					const nome = el.querySelector('strong') as HTMLElement
+					if (nome.clientWidth === 0 || nome.scrollWidth > nome.clientWidth + 1)
+						falhas.push('nome do arquivo cortado')
+					const alvos = [nome, ...el.querySelectorAll('button')].filter(
+						alvo => alvo.getClientRects().length > 0,
+					)
+					for (const [i, alvo] of alvos.entries()) {
+						const a = alvo.getBoundingClientRect()
+						if (a.left < limite.left || a.right > limite.right + 1) falhas.push('nome ou ação fora da barra')
+						for (const outro of alvos.slice(i + 1)) {
+							const b = outro.getBoundingClientRect()
+							if (
+								Math.min(a.right, b.right) > Math.max(a.left, b.left) &&
+								Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top)
+							)
+								falhas.push('nome ou ações sobrepostos')
+						}
+						if (alvo.tagName === 'BUTTON') {
+							const atingido = document.elementFromPoint(a.left + a.width / 2, a.top + a.height / 2)
+							if (!alvo.contains(atingido)) falhas.push('ação encoberta no ponto de toque')
+						}
+					}
+					return falhas
+				})
+				expect(falhas).toEqual([])
+				if (id.startsWith('hub-correspondente'))
+					await expect(barra.getByRole('button', { name: 'Baixar para enviar ao banco' })).toBeVisible()
+			})
+		}
+	}
+})
+
 /**
  * O PDF no celular (item 65): o `iframe` com o leitor do navegador não aparece no Chrome do Android e
  * mostra só a primeira página no iOS. Abaixo de 900 px, o visualizador oferece abrir o arquivo em

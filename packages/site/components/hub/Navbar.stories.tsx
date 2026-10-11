@@ -1,0 +1,53 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { UserPlus } from 'lucide-react'
+import { userEvent, within } from 'storybook/test'
+import { PerfilDoHubContext } from '@/lib/hub/perfil'
+import { AREAS_DO_CORRETOR, Navbar } from './Navbar'
+import './catalogo.css'
+
+const meta: Meta<typeof Navbar> = {
+	title: 'Hub/Corretor/Navbar no celular',
+	component: Navbar,
+	parameters: { layout: 'fullscreen' },
+	decorators: [
+		Story => (
+			<PerfilDoHubContext.Provider
+				value={{
+					perfil: { id: 'story-corretor', nome: 'Marina Souza', papel: 'CORRETOR' },
+					iniciais: 'MS',
+					carregando: false,
+					erro: false,
+					recarregar: () => {},
+				}}
+			>
+				<div className="dwhub-tela">
+					<Story />
+				</div>
+			</PerfilDoHubContext.Provider>
+		),
+	],
+}
+export default meta
+
+export const GavetaAberta: StoryObj<typeof Navbar> = {
+	parameters: { fidelity: { pen: 'qzOpN', kind: 'screens' } },
+	args: {
+		areas: AREAS_DO_CORRETOR,
+		ativa: 'visao-geral',
+		iniciais: 'MS',
+		acao: { rotulo: 'Novo lead', icone: UserPlus, aoClicar: () => {} },
+		notificacoes: { naoLidas: 3 },
+		buscaGlobal: {
+			papel: 'CORRETOR',
+			buscar: async () => ({
+				clientes: { itens: [], temMais: false },
+				negociacoes: { itens: [], temMais: false },
+				processos: { itens: [], temMais: false },
+			}),
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const abrir = within(canvasElement).queryByRole('button', { name: 'Abrir menu' })
+		if (abrir) await userEvent.click(abrir)
+	},
+}

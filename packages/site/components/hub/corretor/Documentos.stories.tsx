@@ -22,6 +22,7 @@ export const Padrao: StoryObj<typeof DocumentosDoCliente> = {
 		prazo: 'Acesso ativo enquanto a negociação estiver aberta',
 		limiteDeArquivoMb: 10,
 		anexo: null,
+		renda: { rotulo: 'Formal · R$ 4.200,00', leva: 'Formal pede dois contracheques na primeira leva.' },
 		arquivo: null,
 		historico: { aberto: false, grupos: null, aoAlternar: () => {} },
 		documentos: [
@@ -204,10 +205,11 @@ const TIPOS_PARA_ANEXAR = [
 ]
 
 /**
- * O "Anexar" da linha do comprovante: o modal com o tipo fixo e o arquivo já escolhido. Sem régua
- * ainda — o frame B09.1 não existe no pen (ver a spec do anexo em modal).
+ * O "Anexar" da linha do comprovante: o modal com o tipo fixo e o arquivo já escolhido.
+ * O frame B09.1, da task 36, mede o modal sobre a B09 com a renda na lateral.
  */
 export const AnexarNoModal: StoryObj<typeof DocumentosDoCliente> = {
+	parameters: { fidelity: { pen: 'A9mrx', kind: 'screens' } },
 	name: 'B09.1 · Anexar documento (modal)',
 	args: {
 		...Padrao.args,
@@ -243,6 +245,7 @@ export const Anexando: StoryObj<typeof DocumentosDoCliente> = {
 
 /** Depois de anexar: o modal fechou, a linha está em revisão e o aviso sobe embaixo. */
 export const Anexado: StoryObj<typeof DocumentosDoCliente> = {
+	parameters: { fidelity: { pen: 'QaeNe', kind: 'screens' } },
 	name: 'B09.2 · Documento anexado (aviso)',
 	args: {
 		...Padrao.args,

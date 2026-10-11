@@ -17,7 +17,7 @@ export const Padrao: StoryObj<typeof Disponibilidade> = {
 		iniciais: 'RC',
 		processosAtivos: { valor: 23, detalhe: 'maior carga da equipe' },
 		concluidosNoMes: { valor: 7, detalhe: 'média da equipe: 5' },
-		tempoMedio: { valor: '19 dias', detalhe: 'da análise à conformidade' },
+		tempoMedio: { valor: '19 dias', detalhe: 'da análise à primeira resposta' },
 		disponivel: true,
 		avisarPorEmail: true,
 		maiorCarga: true,

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { EstadoDaTela } from '../EstadoDaTela'
+import { ComPdf } from '../Visualizador.stories'
 import { NAVBAR_DO_CORRESPONDENTE } from './conectadas/navbar'
 import { Documento, type DocumentoProps } from './Documento'
 
@@ -57,6 +58,15 @@ export const ComImagem: StoryObj<typeof Documento> = {
 		...base,
 		nomeArquivo: 'conta-de-luz.jpg',
 		arquivo: { estado: 'pronto', url: FOTO, como: 'imagem' },
+	},
+}
+
+/** C03 a 390 px: o download para o banco continua com a marca d'água do correspondente. */
+export const ComPdfNoCelular: StoryObj<typeof Documento> = {
+	parameters: { fidelity: { pen: 'CrnpO', kind: 'screens' } },
+	args: {
+		...base,
+		arquivo: ComPdf.args?.arquivo,
 	},
 }
 

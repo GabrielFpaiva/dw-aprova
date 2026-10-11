@@ -4685,6 +4685,43 @@ html:has(.dwhub-fundo-escurecido) {
 		white-space: normal;
 	}
 
+	/* Nome e ações em linhas próprias: não comprimir o arquivo contra o download ou os ícones. */
+	.dwhub-visualizador-barra {
+		flex-wrap: wrap;
+	}
+
+	.dwhub-visualizador-barra > svg:first-child {
+		flex-shrink: 0;
+	}
+
+	.dwhub-visualizador-barra strong {
+		flex-basis: calc(100% - 18px - var(--espaco-4));
+		overflow-wrap: anywhere;
+	}
+
+	.dwhub-visualizador-icone {
+		align-items: center;
+		justify-content: center;
+		width: 48px;
+		height: 48px;
+	}
+
+	.dwhub-visualizador-icone:disabled {
+		display: none;
+	}
+
+	.dwhub-visualizador-barra > .dwhub-visualizador-baixar {
+		flex-basis: 100%;
+		height: auto;
+		min-height: 48px;
+		padding-block: var(--espaco-2);
+		text-align: center;
+	}
+
+	.dwhub-visualizador-barra > .dwhub-visualizador-baixar > svg {
+		flex-shrink: 0;
+	}
+
 	/* PDF no celular: o link no lugar do leitor embutido. */
 	.dwhub-visualizador-pdf {
 		display: none;

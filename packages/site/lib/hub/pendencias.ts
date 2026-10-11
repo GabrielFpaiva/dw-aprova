@@ -51,13 +51,6 @@ export const PENDENCIAS = {
 		falta: 'A tela de perfil e permissões do usuário (63 do mapa).',
 		task: null,
 	},
-	'abas-do-cliente': {
-		titulo: 'Abas do cliente',
-		telas: ['D05', 'B16'],
-		falta:
-			'Nada no site: as seis abas estão ligadas. No pen, o frame FZBr5 ainda desenha a aba em construção.',
-		task: '86e3dbq00',
-	},
 } as const satisfies Record<string, Pendencia>
 
 export type IdDaPendencia = keyof typeof PENDENCIAS

@@ -44,6 +44,12 @@ export const ComPdf: StoryObj<typeof DialogoDoVisualizador> = {
 	},
 }
 
+/** B09 a 390 px: o PDF abre em outra aba, sem depender do leitor embutido do aparelho. */
+export const ComPdfNoCelular: StoryObj<typeof DialogoDoVisualizador> = {
+	parameters: { fidelity: { pen: 'Emr9e', kind: 'screens' } },
+	args: ComPdf.args,
+}
+
 /**
  * A mesma tela com o movimento ligado (supertask de 29/09, A8): a entrada do corpo, as linhas em
  * cascata e o diálogo. Fora da régua — ela mede as stories paradas —, e com o movimento reduzido do
