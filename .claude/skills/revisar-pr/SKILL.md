@@ -724,6 +724,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 O pen desenha o Hub a 1440 px; o que muda abaixo disso mora no bloco "Celular e telas estreitas" do
 fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook estático, 390 e 768 px).
 
+- **Snapshot novo que consagra uma barra ilegível.** Antes de exportar um alvo mobile, confira
+  nome do arquivo e ações sem sobreposição, inclusive no ponto de toque. Controles desativados de
+  PDF não devem comprimir o download; os ativos de imagem precisam de área de toque suficiente.
+  Prove em 390 e 768 px com caixas e hit testing, pois a régua aceita um layout ruim quando o
+  próprio alvo contém o erro. *#239, C03/B09, barra do `Visualizador`.*
+
 - **Coluna fixa nova que corta ações entre o celular e o desktop largo.** Some larguras, gaps,
   padding e espaço para a coluna flexível; teste também 901, 1024 e 1085 px. Um painel com
   `overflow: hidden` não dá rolagem à pessoa, mesmo que o Playwright consiga rolar esse painel

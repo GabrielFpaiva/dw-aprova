@@ -33,6 +33,8 @@ As stories usam dados fixos compatíveis com esses desenhos. O botão de fechar 
 
 Os cinco têm `parameters.fidelity`, PNG e entrada no `fidelity.config.json`. No PDF mobile do correspondente, o aviso continua encaminhando para o download com marca d’água.
 
+Na revisão da PR #239, a barra do C03 em 390 × 844 foi corrigida antes de gravar novamente os alvos: nome do arquivo em linha própria, download na linha seguinte e zoom/rotação desativados ocultos. Controles ativos de imagem têm 48 × 48 px. A B09 usa a mesma regra. `CrnpO` e `Emr9e` foram ajustados no Pen e exportados novamente, sem exceção na régua. Seis testes de regressão medem corte, sobreposição e ponto de toque em 390 e 768 px, para PDF e imagem; falham com o CSS anterior.
+
 ## Decisões superadas na proposta de 30/09
 
 - A10 (`E7L41C`) foi identificada como arquivo, pois unidades foram retiradas na task 93. Seus botões “Bloquear” de linhas não disponíveis também foram removidos. Ela não representa uma tela atual e saiu do grupo ativo.
@@ -48,7 +50,8 @@ Os cinco têm `parameters.fidelity`, PNG e entrada no `fidelity.config.json`. No
 - `bun fidelity --group admin --skip-build`: **7/7**, zero tiles reprovados.
 - `bun fidelity --group gerente --skip-build`: **14/14**, zero tiles reprovados.
 - `bun fidelity --group titular --skip-build`: **14/14**, zero tiles reprovados.
-- Novos alvos: qzOpN 0,9942; Emr9e 0,986; CrnpO 0,9463; A9mrx 0,9853; QaeNe 0,9817. Todos passaram sem tiles reprovados.
+- Novos alvos: qzOpN 0,9942; Emr9e 0,9872; CrnpO 0,9879; A9mrx 0,9853; QaeNe 0,9817. Todos passaram sem tiles reprovados. Emr9e/CrnpO medidos novamente após a correção da barra mobile.
+- Correção da barra: 13 testes E2E selecionados de C03/B09 e oito testes unitários do visualizador passaram; TypeScript e Biome sem erros. Storybook reconstruído para conferir o CSS novo.
 - LigPx 0,9924; FZBr5 0,989; B10 wcGVg 0,9976; A09 P3K8d 0,9942.
 - Busca no documento pelo MCP não encontrou os textos antigos “ÚLTIMO ACESSO”, “corretora Marina Souza”, “Um correspondente é atribuído” ou “Só entra depois da negociação”.
 
