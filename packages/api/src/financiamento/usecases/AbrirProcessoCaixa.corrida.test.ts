@@ -64,7 +64,7 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		await assinarFormulario(env.bed, id)
 		await env.bed
 			.resolve<RegistrarEnvioACaixa>(RegistrarEnvioACaixa)
-			.execute({ id, protocolo: 'protocolo-' + id, enviadoEm: new Date() }, correspondente)
+			.execute({ id, protocolo: 'protocolo-' + id, enviadoEm: new Date(), banco: 'CAIXA' }, correspondente)
 		await env.bed.resolve<AvancarEtapaBancaria>(AvancarEtapaBancaria).execute({ id }, correspondente)
 		return id
 	}

@@ -78,6 +78,7 @@ describe('hub · C02 processo do correspondente', () => {
 			const { c, p } = await processo('EM_ANALISE', {
 				protocolo: '2026-0841',
 				enviadoEm: diasAtras(11, AGORA),
+				banco: 'BANCO_DO_BRASIL',
 				criadoEm: diasAtras(15, AGORA),
 				atualizadoEm: diasAtras(10, AGORA),
 			})
@@ -176,7 +177,12 @@ describe('hub · C02 processo do correspondente', () => {
 				// os dois da aba: o devolvido já reenviado e o que ainda sobe não contam (task 54)
 				documentos: { quantidade: 2, ultimoAnexadoPor: 'Outro Corretor' },
 				simulacao: { parcelaEstimada: '1847.00' },
-				envio: { protocolo: '2026-0841', enviadoEm: diasAtras(11, AGORA) },
+				envio: {
+					protocolo: '2026-0841',
+					enviadoEm: diasAtras(11, AGORA),
+					banco: 'BANCO_DO_BRASIL',
+					bancoNome: 'Banco do Brasil',
+				},
 				analise: { desdeEm: diasAtras(10, AGORA), ultimoRetornoEm: diasAtras(3, AGORA) },
 				credito: null,
 				// processo de antes da task 03: nenhum marco gravado
@@ -259,6 +265,22 @@ describe('hub · C02 processo do correspondente', () => {
 			const { p: comCorrecao } = await processo('INCONFORME', { protocolo: 'P-4' })
 			await criarRetorno({ processoId: comCorrecao.id, registradoPor: CORRESPONDENTE_ID })
 			expect((await ler(comCorrecao.id)).acoes).toEqual(['REGISTRAR_INCONFORMIDADE'])
+		},
+		LENTO,
+	)
+
+	/**
+	 * Review da #245: o site só oferece o campo Banco quando a leitura traz a chave `banco`, o sinal de que
+	 * a API no ar grava o banco. Antes do envio ela vai nula, mas vai: sem a chave, o site trataria esta
+	 * API como a de antes e mandaria o envio sem banco, que o zod recusa.
+	 */
+	it(
+		'antes do envio, a C02 manda as chaves do banco, nulas',
+		async () => {
+			const { p } = await processo('AGUARDANDO_ASSINATURA')
+			const envio = JSON.parse(JSON.stringify((await ler(p.id)).complemento.envio))
+			expect(envio).toEqual({ protocolo: null, enviadoEm: null, banco: null, bancoNome: null })
+			expect('banco' in envio).toBe(true)
 		},
 		LENTO,
 	)
