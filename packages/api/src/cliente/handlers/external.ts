@@ -1,5 +1,6 @@
 import { IdentificarCliente } from '@cliente/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
+import { portaDoApp } from '@shared/http/middlewares/PortaDoApp'
 import { criarRateLimit } from '@shared/http/middlewares/RateLimit'
 
 /**
@@ -19,9 +20,9 @@ import { criarRateLimit } from '@shared/http/middlewares/RateLimit'
  */
 const limiteDeIdentificacao = criarRateLimit()
 
-/** Rotas que o app do cliente chama. */
+/** Rotas que o app do cliente chama. Fechadas enquanto não há app (`portaDoApp`, task 52). */
 export const rotasExternas: RouteRegistrar = rota => {
 	rota.post('/clientes/identificacao', IdentificarCliente, {
-		middlewares: [limiteDeIdentificacao],
+		middlewares: [portaDoApp, limiteDeIdentificacao],
 	})
 }
