@@ -15564,7 +15564,7 @@
                       "name": "ETAPA",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 190,
+                      "width": 220,
                       "content": "ETAPA",
                       "fontFamily": "$font",
                       "fontSize": "$texto-3",
@@ -15671,7 +15671,7 @@
                       "type": "frame",
                       "id": "vDXpx",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 220,
                       "children": [
                         {
                           "id": "S7GA9I",
@@ -15827,7 +15827,7 @@
                       "type": "frame",
                       "id": "j63NU",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 220,
                       "children": [
                         {
                           "id": "v7g8bQ",
@@ -15983,20 +15983,20 @@
                       "type": "frame",
                       "id": "g4A7jb",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 220,
                       "children": [
                         {
                           "id": "ErOUJ",
                           "type": "ref",
                           "ref": "uOouB",
-                          "name": "Escolheu a unidade",
+                          "name": "Cliente escolheu o imóvel",
                           "fill": "$info-soft",
                           "descendants": {
                             "qdCQD": {
                               "fill": "$info"
                             },
                             "WKzlG": {
-                              "content": "Escolheu a unidade",
+                              "content": "Cliente escolheu o imóvel",
                               "fill": "$info"
                             }
                           }
@@ -16139,7 +16139,7 @@
                       "type": "frame",
                       "id": "KMdqj",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 220,
                       "children": [
                         {
                           "id": "rwBXs",
@@ -16295,7 +16295,7 @@
                       "type": "frame",
                       "id": "UgIGz",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 220,
                       "children": [
                         {
                           "id": "WOVAs",
@@ -16451,7 +16451,7 @@
                       "type": "frame",
                       "id": "akNpK",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 220,
                       "children": [
                         {
                           "id": "p4XXW",
@@ -16607,7 +16607,7 @@
                       "type": "frame",
                       "id": "Qp2vX",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 220,
                       "children": [
                         {
                           "id": "cJkaG",
@@ -17018,14 +17018,14 @@
                       "id": "BqNTz",
                       "type": "ref",
                       "ref": "uOouB",
-                      "name": "Aguardando contato",
+                      "name": "Interesse recebido",
                       "fill": "$warn-soft",
                       "descendants": {
                         "qdCQD": {
                           "fill": "$warn"
                         },
                         "WKzlG": {
-                          "content": "Aguardando contato",
+                          "content": "Interesse recebido",
                           "fill": "$warn-dark"
                         }
                       }
@@ -17181,14 +17181,14 @@
                       "id": "Kyfy5",
                       "type": "ref",
                       "ref": "uOouB",
-                      "name": "Cliente escolheu",
+                      "name": "Cliente escolheu o imóvel",
                       "fill": "$green-soft",
                       "descendants": {
                         "qdCQD": {
                           "fill": "$green"
                         },
                         "WKzlG": {
-                          "content": "Cliente escolheu",
+                          "content": "Cliente escolheu o imóvel",
                           "fill": "$green-dark"
                         }
                       }
@@ -17205,9 +17205,9 @@
                           "id": "Tt7NQ",
                           "name": "Iniciar negociação",
                           "height": 48,
-                          "fill": "$green-soft",
+                          "fill": "$green-dark",
                           "cornerRadius": 12,
-                          "stroke": "$green-soft",
+                          "stroke": "$green-dark",
                           "strokeWidth": 1,
                           "strokeAlignment": "inner",
                           "padding": [
@@ -17221,7 +17221,7 @@
                               "type": "text",
                               "id": "D6NiV",
                               "name": "Rótulo",
-                              "fill": "$green-dark",
+                              "fill": "$surface",
                               "content": "Iniciar negociação",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
@@ -17315,14 +17315,14 @@
                       "id": "h7HT14",
                       "type": "ref",
                       "ref": "uOouB",
-                      "name": "Contato feito",
+                      "name": "Contato realizado",
                       "fill": "$info-soft",
                       "descendants": {
                         "qdCQD": {
                           "fill": "$info"
                         },
                         "WKzlG": {
-                          "content": "Contato feito",
+                          "content": "Contato realizado",
                           "fill": "$info"
                         }
                       }
@@ -17478,14 +17478,14 @@
                       "id": "XOomO",
                       "type": "ref",
                       "ref": "uOouB",
-                      "name": "Visita marcada",
+                      "name": "Visita agendada",
                       "fill": "$info-soft",
                       "descendants": {
                         "qdCQD": {
                           "fill": "$info"
                         },
                         "WKzlG": {
-                          "content": "Visita marcada",
+                          "content": "Visita agendada",
                           "fill": "$info"
                         }
                       }
@@ -17641,14 +17641,14 @@
                       "id": "bmx4h",
                       "type": "ref",
                       "ref": "uOouB",
-                      "name": "Aguardando contato",
+                      "name": "Interesse recebido",
                       "fill": "$warn-soft",
                       "descendants": {
                         "qdCQD": {
                           "fill": "$warn"
                         },
                         "WKzlG": {
-                          "content": "Aguardando contato",
+                          "content": "Interesse recebido",
                           "fill": "$warn-dark"
                         }
                       }
@@ -18099,14 +18099,14 @@
                       "id": "ghTFy",
                       "type": "ref",
                       "ref": "uOouB",
-                      "name": "Aguardando contato",
+                      "name": "Interesse recebido",
                       "fill": "$warn-soft",
                       "descendants": {
                         "qdCQD": {
                           "fill": "$warn"
                         },
                         "WKzlG": {
-                          "content": "Aguardando contato",
+                          "content": "Interesse recebido",
                           "fill": "$warn-dark"
                         }
                       }
@@ -18262,14 +18262,14 @@
                       "id": "m9Qrk",
                       "type": "ref",
                       "ref": "uOouB",
-                      "name": "Cliente escolheu",
+                      "name": "Cliente escolheu o imóvel",
                       "fill": "$green-soft",
                       "descendants": {
                         "qdCQD": {
                           "fill": "$green"
                         },
                         "WKzlG": {
-                          "content": "Cliente escolheu",
+                          "content": "Cliente escolheu o imóvel",
                           "fill": "$green-dark"
                         }
                       }
@@ -18286,9 +18286,9 @@
                           "id": "NkMvk",
                           "name": "Iniciar negociação",
                           "height": 48,
-                          "fill": "$green-soft",
+                          "fill": "$green-dark",
                           "cornerRadius": 12,
-                          "stroke": "$green-soft",
+                          "stroke": "$green-dark",
                           "strokeWidth": 1,
                           "strokeAlignment": "inner",
                           "padding": [
@@ -18302,7 +18302,7 @@
                               "type": "text",
                               "id": "PfmeA",
                               "name": "Rótulo",
-                              "fill": "$green-dark",
+                              "fill": "$surface",
                               "content": "Iniciar negociação",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
@@ -18396,14 +18396,14 @@
                       "id": "vzSr4",
                       "type": "ref",
                       "ref": "uOouB",
-                      "name": "Contato feito",
+                      "name": "Contato realizado",
                       "fill": "$info-soft",
                       "descendants": {
                         "qdCQD": {
                           "fill": "$info"
                         },
                         "WKzlG": {
-                          "content": "Contato feito",
+                          "content": "Contato realizado",
                           "fill": "$info"
                         }
                       }
@@ -18559,14 +18559,14 @@
                       "id": "ZZuPn",
                       "type": "ref",
                       "ref": "uOouB",
-                      "name": "Visita marcada",
+                      "name": "Visita agendada",
                       "fill": "$info-soft",
                       "descendants": {
                         "qdCQD": {
                           "fill": "$info"
                         },
                         "WKzlG": {
-                          "content": "Visita marcada",
+                          "content": "Visita agendada",
                           "fill": "$info"
                         }
                       }
@@ -18722,14 +18722,14 @@
                       "id": "VmaTc",
                       "type": "ref",
                       "ref": "uOouB",
-                      "name": "Aguardando contato",
+                      "name": "Interesse recebido",
                       "fill": "$warn-soft",
                       "descendants": {
                         "qdCQD": {
                           "fill": "$warn"
                         },
                         "WKzlG": {
-                          "content": "Aguardando contato",
+                          "content": "Interesse recebido",
                           "fill": "$warn-dark"
                         }
                       }
@@ -19265,7 +19265,7 @@
                   "fill": "$text-secondary",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Thiago Souza · a unidade escolhida fica bloqueada para os demais",
+                  "content": "Thiago Souza · escolha o imóvel do interesse",
                   "fontFamily": "$font",
                   "fontSize": "$texto-4",
                   "fontWeight": "normal"
@@ -19305,7 +19305,7 @@
               "fill": "$warn",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Ao confirmar, a unidade sai do estoque e os outros interesses nela são encerrados como Não selecionados. Desfazer depois depende do Gerente.",
+              "content": "Ao confirmar, os outros interesses deste cliente são encerrados como Não selecionados. Nada sai do estoque: o andar é a preferência do cliente, e o valor é o do empreendimento.",
               "fontFamily": "$font",
               "fontSize": "$texto-3",
               "fontWeight": "normal"
@@ -19369,7 +19369,7 @@
                               "fill": "$text-primary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Escolha a unidade",
+                              "content": "Escolha o imóvel",
                               "fontFamily": "$font",
                               "fontSize": "$texto-6",
                               "fontWeight": "700"
@@ -19768,7 +19768,7 @@
                             {
                               "type": "frame",
                               "id": "Irduj",
-                              "name": "A unidade é bloqueada",
+                              "name": "A negociação começa",
                               "width": "fill_container",
                               "gap": "$espaco-4",
                               "padding": [
@@ -19794,7 +19794,7 @@
                                       "name": "Símbolo",
                                       "width": 16,
                                       "height": 16,
-                                      "icon": "lock",
+                                      "icon": "handshake",
                                       "library": "lucide",
                                       "fill": "$navy"
                                     }
@@ -19815,7 +19815,7 @@
                                       "fill": "$text-primary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "A unidade é bloqueada",
+                                      "content": "A negociação começa",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "700"
@@ -19827,7 +19827,7 @@
                                       "fill": "$text-secondary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Sai do estoque na hora, para todos os corretores",
+                                      "content": "O interesse escolhido vira a negociação do cliente",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "normal"
@@ -19898,6 +19898,18 @@
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "700"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "xt5OG",
+                                      "name": "Detalhe",
+                                      "fill": "$text-secondary",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "Os outros interesses deste cliente recebem Não selecionado",
+                                      "fontFamily": "$font",
+                                      "fontSize": "$texto-3",
+                                      "fontWeight": "normal"
                                     }
                                   ]
                                 }
@@ -20019,7 +20031,7 @@
                                       "name": "Símbolo",
                                       "width": 16,
                                       "height": 16,
-                                      "icon": "bell",
+                                      "icon": "smartphone",
                                       "library": "lucide",
                                       "fill": "$navy"
                                     }
@@ -20094,15 +20106,15 @@
                       "id": "iPWlw",
                       "type": "ref",
                       "ref": "fsoOG",
-                      "name": "Confirmar bloqueio",
+                      "name": "Iniciar negociação",
                       "width": "fill_container",
                       "height": 52,
                       "descendants": {
                         "k8d8NU": {
-                          "icon": "lock"
+                          "icon": "handshake"
                         },
                         "JHnmN": {
-                          "content": "Confirmar bloqueio"
+                          "content": "Iniciar negociação"
                         }
                       }
                     }
@@ -23679,7 +23691,7 @@
                       "name": "PARADO HÁ",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 100,
+                      "width": 120,
                       "content": "PARADO HÁ",
                       "textAlign": "right",
                       "fontFamily": "$font",
@@ -23693,7 +23705,7 @@
                       "name": "ETAPA",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 170,
+                      "width": 220,
                       "content": "ETAPA",
                       "fontFamily": "$font",
                       "fontSize": "$texto-3",
@@ -23777,7 +23789,7 @@
                       "name": "Célula",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 100,
+                      "width": 120,
                       "content": "2 d",
                       "textAlign": "right",
                       "fontFamily": "$font",
@@ -23788,7 +23800,7 @@
                       "type": "frame",
                       "id": "caZr5",
                       "name": "Célula",
-                      "width": 170,
+                      "width": 220,
                       "children": [
                         {
                           "id": "WrsWS",
@@ -23893,7 +23905,7 @@
                       "name": "Célula",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 100,
+                      "width": 120,
                       "content": "6 h",
                       "textAlign": "right",
                       "fontFamily": "$font",
@@ -23904,7 +23916,7 @@
                       "type": "frame",
                       "id": "hWwoC",
                       "name": "Célula",
-                      "width": 170,
+                      "width": 220,
                       "children": [
                         {
                           "id": "Vt7WV",
@@ -24009,7 +24021,7 @@
                       "name": "Célula",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 100,
+                      "width": 120,
                       "content": "hoje",
                       "textAlign": "right",
                       "fontFamily": "$font",
@@ -24020,7 +24032,7 @@
                       "type": "frame",
                       "id": "bgejb",
                       "name": "Célula",
-                      "width": 170,
+                      "width": 220,
                       "children": [
                         {
                           "id": "fnq7t",
@@ -24125,7 +24137,7 @@
                       "name": "Célula",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 100,
+                      "width": 120,
                       "content": "11 d",
                       "textAlign": "right",
                       "fontFamily": "$font",
@@ -24136,7 +24148,7 @@
                       "type": "frame",
                       "id": "OS2ob",
                       "name": "Célula",
-                      "width": 170,
+                      "width": 220,
                       "children": [
                         {
                           "id": "v554s1",
@@ -24241,7 +24253,7 @@
                       "name": "Célula",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 100,
+                      "width": 120,
                       "content": "2 d",
                       "textAlign": "right",
                       "fontFamily": "$font",
@@ -24252,7 +24264,7 @@
                       "type": "frame",
                       "id": "NZA9r",
                       "name": "Célula",
-                      "width": 170,
+                      "width": 220,
                       "children": [
                         {
                           "id": "AQ6bP",
@@ -24357,7 +24369,7 @@
                       "name": "Célula",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 100,
+                      "width": 120,
                       "content": "1 d",
                       "textAlign": "right",
                       "fontFamily": "$font",
@@ -24368,7 +24380,7 @@
                       "type": "frame",
                       "id": "S9tDLo",
                       "name": "Célula",
-                      "width": 170,
+                      "width": 220,
                       "children": [
                         {
                           "id": "c3EWW0",
@@ -25418,8 +25430,9 @@
                               "type": "ref",
                               "ref": "D17x6v",
                               "name": "Corrigido: reenviar para análise",
-                              "width": "fill_container",
+                              "width": "fill_container(370)",
                               "height": 48,
+                              "enabled": false,
                               "descendants": {
                                 "kQudk": {
                                   "icon": "circle-arrow-right"
@@ -25434,8 +25447,9 @@
                               "type": "ref",
                               "ref": "D17x6v",
                               "name": "Cadastrar nova simulação",
-                              "width": "fill_container",
+                              "width": "fill_container(370)",
                               "height": 48,
+                              "enabled": false,
                               "descendants": {
                                 "kQudk": {
                                   "icon": "calculator"
@@ -25466,8 +25480,9 @@
                               "type": "ref",
                               "ref": "D17x6v",
                               "name": "Registrar envio externo",
-                              "width": "fill_container",
+                              "width": "fill_container(370)",
                               "height": 48,
+                              "enabled": false,
                               "descendants": {
                                 "kQudk": {
                                   "icon": "send"
@@ -25790,6 +25805,9 @@
             "YAT3f/sDFwD": {
               "fill": "$text-secondary",
               "fontWeight": "600"
+            },
+            "bvIel": {
+              "enabled": false
             },
             "bvIel/k8d8NU": {
               "icon": "check"
@@ -27256,9 +27274,12 @@
                 {
                   "type": "frame",
                   "id": "s7dfHY",
+                  "x": 0,
+                  "y": 1203,
                   "name": "Proponentes",
+                  "enabled": false,
                   "clip": true,
-                  "width": "fill_container",
+                  "width": "fill_container(972)",
                   "fill": "$surface",
                   "cornerRadius": "$radius-card",
                   "stroke": "$border-soft",
@@ -29434,7 +29455,7 @@
                                       "fill": "$text-secondary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Além da notificação no Hub",
+                                      "content": "Um e-mail a cada processo que chegar para você",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "normal"
@@ -29456,83 +29477,6 @@
                                     {
                                       "type": "ellipse",
                                       "id": "P7wX7",
-                                      "name": "Botão",
-                                      "fill": "$surface",
-                                      "width": 22,
-                                      "height": 22
-                                    }
-                                  ]
-                                }
-                              ]
-                            },
-                            {
-                              "type": "rectangle",
-                              "id": "WPNro",
-                              "name": "Divisória",
-                              "fill": "$border-soft",
-                              "width": "fill_container",
-                              "height": 1
-                            },
-                            {
-                              "type": "frame",
-                              "id": "ClOfY",
-                              "name": "Receber processos fora do horário",
-                              "width": "fill_container",
-                              "gap": "$espaco-4",
-                              "padding": [
-                                "$espaco-4",
-                                "$espaco-10"
-                              ],
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "frame",
-                                  "id": "eEDWY",
-                                  "name": "Copy",
-                                  "width": "fill_container",
-                                  "layout": "vertical",
-                                  "gap": 2,
-                                  "children": [
-                                    {
-                                      "type": "text",
-                                      "id": "Q2vc9",
-                                      "name": "Título",
-                                      "fill": "$text-primary",
-                                      "textGrowth": "fixed-width",
-                                      "width": "fill_container",
-                                      "content": "Receber processos fora do horário",
-                                      "fontFamily": "$font",
-                                      "fontSize": "$texto-4",
-                                      "fontWeight": "700"
-                                    },
-                                    {
-                                      "type": "text",
-                                      "id": "D0iIt",
-                                      "name": "Detalhe",
-                                      "fill": "$text-secondary",
-                                      "textGrowth": "fixed-width",
-                                      "width": "fill_container",
-                                      "content": "Entre 19 h e 8 h e nos fins de semana",
-                                      "fontFamily": "$font",
-                                      "fontSize": "$texto-3",
-                                      "fontWeight": "normal"
-                                    }
-                                  ]
-                                },
-                                {
-                                  "type": "frame",
-                                  "id": "x4M7sC",
-                                  "name": "Interruptor",
-                                  "width": 48,
-                                  "height": 28,
-                                  "fill": "$border",
-                                  "cornerRadius": 14,
-                                  "padding": 3,
-                                  "alignItems": "center",
-                                  "children": [
-                                    {
-                                      "type": "ellipse",
-                                      "id": "PKQm0",
                                       "name": "Botão",
                                       "fill": "$surface",
                                       "width": 22,
@@ -30352,6 +30296,9 @@
             "YAT3f/sDFwD": {
               "fill": "$text-secondary",
               "fontWeight": "600"
+            },
+            "bvIel": {
+              "enabled": false
             },
             "bvIel/k8d8NU": {
               "icon": "check"
@@ -31989,14 +31936,14 @@
                       "id": "fHOXL",
                       "type": "ref",
                       "ref": "uOouB",
-                      "name": "Aguardando contato",
+                      "name": "Interesse recebido",
                       "fill": "$warn-soft",
                       "descendants": {
                         "qdCQD": {
                           "fill": "$warn"
                         },
                         "WKzlG": {
-                          "content": "Aguardando contato",
+                          "content": "Interesse recebido",
                           "fill": "$warn-dark"
                         }
                       }
@@ -32152,14 +32099,14 @@
                       "id": "P7bfJu",
                       "type": "ref",
                       "ref": "uOouB",
-                      "name": "Cliente escolheu",
+                      "name": "Cliente escolheu o imóvel",
                       "fill": "$green-soft",
                       "descendants": {
                         "qdCQD": {
                           "fill": "$green"
                         },
                         "WKzlG": {
-                          "content": "Cliente escolheu",
+                          "content": "Cliente escolheu o imóvel",
                           "fill": "$green-dark"
                         }
                       }
@@ -32176,9 +32123,9 @@
                           "id": "NWFHX",
                           "name": "Iniciar negociação",
                           "height": 48,
-                          "fill": "$green-soft",
+                          "fill": "$green-dark",
                           "cornerRadius": 12,
-                          "stroke": "$green-soft",
+                          "stroke": "$green-dark",
                           "strokeWidth": 1,
                           "strokeAlignment": "inner",
                           "padding": [
@@ -32192,7 +32139,7 @@
                               "type": "text",
                               "id": "k2nrz",
                               "name": "Rótulo",
-                              "fill": "$green-dark",
+                              "fill": "$surface",
                               "content": "Iniciar negociação",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
@@ -32286,14 +32233,14 @@
                       "id": "gnOqk",
                       "type": "ref",
                       "ref": "uOouB",
-                      "name": "Contato feito",
+                      "name": "Contato realizado",
                       "fill": "$info-soft",
                       "descendants": {
                         "qdCQD": {
                           "fill": "$info"
                         },
                         "WKzlG": {
-                          "content": "Contato feito",
+                          "content": "Contato realizado",
                           "fill": "$info"
                         }
                       }
@@ -32449,14 +32396,14 @@
                       "id": "InSOq",
                       "type": "ref",
                       "ref": "uOouB",
-                      "name": "Visita marcada",
+                      "name": "Visita agendada",
                       "fill": "$info-soft",
                       "descendants": {
                         "qdCQD": {
                           "fill": "$info"
                         },
                         "WKzlG": {
-                          "content": "Visita marcada",
+                          "content": "Visita agendada",
                           "fill": "$info"
                         }
                       }
@@ -32612,14 +32559,14 @@
                       "id": "DkLM1",
                       "type": "ref",
                       "ref": "uOouB",
-                      "name": "Aguardando contato",
+                      "name": "Interesse recebido",
                       "fill": "$warn-soft",
                       "descendants": {
                         "qdCQD": {
                           "fill": "$warn"
                         },
                         "WKzlG": {
-                          "content": "Aguardando contato",
+                          "content": "Interesse recebido",
                           "fill": "$warn-dark"
                         }
                       }
@@ -33277,7 +33224,7 @@
                   "fill": "$text-secondary",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Thiago Souza · a unidade escolhida fica bloqueada para os demais",
+                  "content": "Thiago Souza · escolha o imóvel do interesse",
                   "fontFamily": "$font",
                   "fontSize": "$texto-4",
                   "fontWeight": "normal"
@@ -33317,7 +33264,7 @@
               "fill": "$warn",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Ao confirmar, a unidade sai do estoque e os outros interesses nela são encerrados como Não selecionados. Desfazer depois depende do Gerente.",
+              "content": "Ao confirmar, os outros interesses deste cliente são encerrados como Não selecionados. Nada sai do estoque: o andar é a preferência do cliente, e o valor é o do empreendimento.",
               "fontFamily": "$font",
               "fontSize": "$texto-3",
               "fontWeight": "normal"
@@ -33381,7 +33328,7 @@
                               "fill": "$text-primary",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Escolha a unidade",
+                              "content": "Escolha o imóvel",
                               "fontFamily": "$font",
                               "fontSize": "$texto-6",
                               "fontWeight": "700"
@@ -33780,7 +33727,7 @@
                             {
                               "type": "frame",
                               "id": "BbP8e",
-                              "name": "A unidade é bloqueada",
+                              "name": "A negociação começa",
                               "width": "fill_container",
                               "gap": "$espaco-4",
                               "padding": [
@@ -33806,7 +33753,7 @@
                                       "name": "Símbolo",
                                       "width": 16,
                                       "height": 16,
-                                      "icon": "lock",
+                                      "icon": "handshake",
                                       "library": "lucide",
                                       "fill": "$navy"
                                     }
@@ -33827,7 +33774,7 @@
                                       "fill": "$text-primary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "A unidade é bloqueada",
+                                      "content": "A negociação começa",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "700"
@@ -33839,7 +33786,7 @@
                                       "fill": "$text-secondary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Sai do estoque na hora, para todos os corretores",
+                                      "content": "O interesse escolhido vira a negociação do cliente",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "normal"
@@ -33910,6 +33857,18 @@
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "700"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "Y7HOJe",
+                                      "name": "Detalhe",
+                                      "fill": "$text-secondary",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "Os outros interesses deste cliente recebem Não selecionado",
+                                      "fontFamily": "$font",
+                                      "fontSize": "$texto-3",
+                                      "fontWeight": "normal"
                                     }
                                   ]
                                 }
@@ -34031,7 +33990,7 @@
                                       "name": "Símbolo",
                                       "width": 16,
                                       "height": 16,
-                                      "icon": "bell",
+                                      "icon": "smartphone",
                                       "library": "lucide",
                                       "fill": "$navy"
                                     }
@@ -34106,15 +34065,15 @@
                       "id": "dxXtu",
                       "type": "ref",
                       "ref": "fsoOG",
-                      "name": "Confirmar bloqueio",
+                      "name": "Iniciar negociação",
                       "width": "fill_container",
                       "height": 52,
                       "descendants": {
                         "k8d8NU": {
-                          "icon": "lock"
+                          "icon": "handshake"
                         },
                         "JHnmN": {
-                          "content": "Confirmar bloqueio"
+                          "content": "Iniciar negociação"
                         }
                       }
                     }
@@ -38223,14 +38182,14 @@
                       "id": "tjjqw",
                       "type": "ref",
                       "ref": "uOouB",
-                      "name": "Aguardando contato",
+                      "name": "Interesse recebido",
                       "fill": "$warn-soft",
                       "descendants": {
                         "qdCQD": {
                           "fill": "$warn"
                         },
                         "WKzlG": {
-                          "content": "Aguardando contato",
+                          "content": "Interesse recebido",
                           "fill": "$warn-dark"
                         }
                       }
@@ -38386,14 +38345,14 @@
                       "id": "w8xVk",
                       "type": "ref",
                       "ref": "uOouB",
-                      "name": "Cliente escolheu",
+                      "name": "Cliente escolheu o imóvel",
                       "fill": "$green-soft",
                       "descendants": {
                         "qdCQD": {
                           "fill": "$green"
                         },
                         "WKzlG": {
-                          "content": "Cliente escolheu",
+                          "content": "Cliente escolheu o imóvel",
                           "fill": "$green-dark"
                         }
                       }
@@ -38410,9 +38369,9 @@
                           "id": "i0otZC",
                           "name": "Iniciar negociação",
                           "height": 48,
-                          "fill": "$green-soft",
+                          "fill": "$green-dark",
                           "cornerRadius": 12,
-                          "stroke": "$green-soft",
+                          "stroke": "$green-dark",
                           "strokeWidth": 1,
                           "strokeAlignment": "inner",
                           "padding": [
@@ -38426,7 +38385,7 @@
                               "type": "text",
                               "id": "BZlWv",
                               "name": "Rótulo",
-                              "fill": "$green-dark",
+                              "fill": "$surface",
                               "content": "Iniciar negociação",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
@@ -38520,14 +38479,14 @@
                       "id": "mrf8Y",
                       "type": "ref",
                       "ref": "uOouB",
-                      "name": "Contato feito",
+                      "name": "Contato realizado",
                       "fill": "$info-soft",
                       "descendants": {
                         "qdCQD": {
                           "fill": "$info"
                         },
                         "WKzlG": {
-                          "content": "Contato feito",
+                          "content": "Contato realizado",
                           "fill": "$info"
                         }
                       }
@@ -38683,14 +38642,14 @@
                       "id": "TAEhL",
                       "type": "ref",
                       "ref": "uOouB",
-                      "name": "Visita marcada",
+                      "name": "Visita agendada",
                       "fill": "$info-soft",
                       "descendants": {
                         "qdCQD": {
                           "fill": "$info"
                         },
                         "WKzlG": {
-                          "content": "Visita marcada",
+                          "content": "Visita agendada",
                           "fill": "$info"
                         }
                       }
@@ -38846,14 +38805,14 @@
                       "id": "IXi9N",
                       "type": "ref",
                       "ref": "uOouB",
-                      "name": "Aguardando contato",
+                      "name": "Interesse recebido",
                       "fill": "$warn-soft",
                       "descendants": {
                         "qdCQD": {
                           "fill": "$warn"
                         },
                         "WKzlG": {
-                          "content": "Aguardando contato",
+                          "content": "Interesse recebido",
                           "fill": "$warn-dark"
                         }
                       }
@@ -81892,7 +81851,7 @@
                       "name": "ETAPA",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 190,
+                      "width": 220,
                       "content": "ETAPA",
                       "fontFamily": "$font",
                       "fontSize": "$texto-3",
@@ -81999,7 +81958,7 @@
                       "type": "frame",
                       "id": "hvGoy",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 220,
                       "children": [
                         {
                           "id": "Z824zZ",
@@ -82155,7 +82114,7 @@
                       "type": "frame",
                       "id": "pS3LF",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 220,
                       "children": [
                         {
                           "id": "dJUWh",
@@ -82311,20 +82270,20 @@
                       "type": "frame",
                       "id": "q0Ykv",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 220,
                       "children": [
                         {
                           "id": "yM24z",
                           "type": "ref",
                           "ref": "uOouB",
-                          "name": "Escolheu a unidade",
+                          "name": "Cliente escolheu o imóvel",
                           "fill": "$info-soft",
                           "descendants": {
                             "qdCQD": {
                               "fill": "$info"
                             },
                             "WKzlG": {
-                              "content": "Escolheu a unidade",
+                              "content": "Cliente escolheu o imóvel",
                               "fill": "$info"
                             }
                           }
@@ -82467,7 +82426,7 @@
                       "type": "frame",
                       "id": "KMBkk",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 220,
                       "children": [
                         {
                           "id": "hCGQh",
@@ -82623,7 +82582,7 @@
                       "type": "frame",
                       "id": "f3YtdQ",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 220,
                       "children": [
                         {
                           "id": "c3SYP",
@@ -82779,7 +82738,7 @@
                       "type": "frame",
                       "id": "Stnv2",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 220,
                       "children": [
                         {
                           "id": "B3lpK",
@@ -82935,7 +82894,7 @@
                       "type": "frame",
                       "id": "h786l",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 220,
                       "children": [
                         {
                           "id": "y2Yf9q",

@@ -21,15 +21,8 @@ export const Padrao: StoryObj<typeof Processo> = {
 			situacao: { rotulo: 'Em análise há 11 dias', tom: 'info' },
 			dados: 'Reserva do Vale · T2 · 704  ·  quem cuida do cliente é Marina Souza',
 		},
-		// O pen desenha as quatro ações e o "Avançar etapa" ligado; a API só liga o que a etapa admite.
-		acoes: [
-			'REGISTRAR_CONFORMIDADE',
-			'REGISTRAR_INCONFORMIDADE',
-			'CADASTRAR_SIMULACAO',
-			'REENVIAR',
-			'REGISTRAR_ENVIO',
-			'AVANCAR_ETAPA',
-		],
+		// As ações que a API liga em EM_ANALISE (`ACOES_DA_ETAPA`): o pen desliga o "Reenviar para análise".
+		acoes: ['REGISTRAR_CONFORMIDADE', 'REGISTRAR_INCONFORMIDADE'],
 		contagem: { documentos: 9, simulacoes: 2, retornos: 3 },
 		abaAtiva: 'ETAPAS',
 		etapas: [

@@ -5,8 +5,8 @@
 > telas fecha com `bun fidelity --group <g>` saindo com código 0"). O passo final da supertask pedia
 > os dois grupos (`2026-09-29-supertask-reuniao-corretor-correspondente.md:306`).
 >
-> **Estado:** proposta, não implementada. **Dono sugerido:** sem dono; precisa do Mac com o app Pen,
-> então na prática Gabriel ou quem ele sentar na máquina.
+> **Estado (12/10):** feita. `bun fidelity --group corretor` 32/32 e `--group correspondente` 10/10,
+> sem entrada nova em `allowlists.ts`. Ver "Como fechou", no fim.
 
 ## Como é hoje
 
@@ -114,3 +114,22 @@ Nada de código de produto por princípio. A task é **rodar, corrigir e fechar*
 Média: o tempo é o de corrigir o que reprovar, que não dá para saber antes de rodar. Depende da 36 e
 do Mac com o app Pen. Vem antes de qualquer tela nova do corretor ou do correspondente (BACKLOG,
 parágrafo depois da tabela).
+
+## Como fechou (12/10)
+
+Os 14 itens que a 36 deixou reprovando eram, todos, pen atrás de decisão já registrada no código, ou
+story com dado que a API não manda. Nenhum token nem CSS mudou.
+
+| Item | Divergência | Lado corrigido |
+|---|---|---|
+| B07 `rvS1t`, `AUSgi` | ainda "Confirmar bloqueio" e "A unidade é bloqueada"; a task 93 tirou o bloqueio de unidade | pen: "Iniciar negociação", "A negociação começa", aviso sem estoque, detalhe dos interesses encerrados, ícone do app |
+| B05/B06/B11/B13 `ywYcV`, `sM7kR`, `KEwwl`, `jPMvw` | selos com os nomes antigos; "Iniciar negociação" em `$green-soft` (task 56 pôs verde cheio) | pen: nomes de `ETAPA_DO_INTERESSE`, botão `$green-dark` com rótulo `$surface` |
+| B04 `nHnV7`, `n4Lt8X` | "Escolheu a unidade"; coluna ETAPA em 190 (o código usa 220 desde `6ded194d`) | pen |
+| C01 `P4p8F` | story sem `href`, então a ação saía como texto apagado; PARADO HÁ em duas linhas e ETAPA estreita | story com `href`; pen com 120 e 220 |
+| C02 `D9JHcC` | story ligava `REENVIAR` e `AVANCAR_ETAPA` em EM_ANALISE, o que a API não faz (`ACOES_DA_ETAPA`); pen com as cinco ações na lateral | story com as duas da etapa; pen desliga as três que a etapa não admite |
+| C03 `RB0YL`, `EZdkb` | "Aprovar documento" na navbar; a #212 (task 86) deixou um só, no painel | pen |
+| C04 `YjEGi` | bloco Proponentes; a #116 tirou os proponentes da simulação | pen (camada desligada) |
+| C06 `JD0Ua` | interruptor "fora do horário" e detalhe do e-mail antigos (`65542ce2`) | pen |
+
+O `.pen` foi editado pelo MCP do app e gravado por frame de topo (só os 14 frames mudaram; o resto do
+arquivo é byte a byte o da `main`). Os PNGs desses 14 foram exportados do desenho novo, em escala 1.

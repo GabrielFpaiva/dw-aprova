@@ -20,6 +20,7 @@ export const Padrao: StoryObj<typeof VisaoGeral> = {
 		esperamVoce: { valor: 9, detalhe: '5 simulações, 4 envios' },
 		emAnalise: { valor: 8, detalhe: 'mais antigo: 11 dias' },
 		pendencias: { valor: 6, detalhe: '2 há mais de 3 dias' },
+		// Com destino, como na API: sem `href` a ação vira texto apagado (o caso raro), e o pen desenha o link.
 		processos: [
 			{
 				id: '1',
@@ -29,6 +30,7 @@ export const Padrao: StoryObj<typeof VisaoGeral> = {
 				paradoHa: '2 d',
 				situacao: 'SIMULAR',
 				acao: 'CADASTRAR_SIMULACAO',
+				href: '#',
 			},
 			{
 				id: '2',
@@ -38,6 +40,7 @@ export const Padrao: StoryObj<typeof VisaoGeral> = {
 				paradoHa: '6 h',
 				situacao: 'ENVIAR',
 				acao: 'REGISTRAR_ENVIO',
+				href: '#',
 			},
 			{
 				id: '3',
@@ -47,6 +50,7 @@ export const Padrao: StoryObj<typeof VisaoGeral> = {
 				paradoHa: 'hoje',
 				situacao: 'INCONFORME',
 				acao: 'ABRIR',
+				href: '#',
 			},
 			{
 				id: '4',
@@ -56,6 +60,7 @@ export const Padrao: StoryObj<typeof VisaoGeral> = {
 				paradoHa: '11 d',
 				situacao: 'EM_ANALISE',
 				acao: 'REGISTRAR_CONFORMIDADE',
+				href: '#',
 			},
 			{
 				id: '5',
@@ -65,6 +70,7 @@ export const Padrao: StoryObj<typeof VisaoGeral> = {
 				paradoHa: '2 d',
 				situacao: 'SIMULADO',
 				acao: 'ABRIR',
+				href: '#',
 			},
 			{
 				id: '6',
@@ -74,6 +80,7 @@ export const Padrao: StoryObj<typeof VisaoGeral> = {
 				paradoHa: '1 d',
 				situacao: 'AGUARDANDO_ASSINATURA',
 				acao: 'ABRIR',
+				href: '#',
 			},
 		],
 	},
