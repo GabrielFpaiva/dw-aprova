@@ -5,8 +5,11 @@ import { CampoDeEscolha } from '../CampoDeEscolha'
 import { Dialogo } from '../Dialogo'
 
 export interface DialogoDeEnvioProps {
-	/** O código do banco (task 33); quem abre o diálogo começa com a Caixa (`BANCO_PADRAO`). */
-	banco: string
+	/**
+	 * O código do banco (task 33); quem abre o diálogo começa com a Caixa (`BANCO_PADRAO`). `null` quando a
+	 * API no ar ainda não grava o banco (`bancoInicialDoEnvio`, review da #245): o campo não aparece.
+	 */
+	banco: string | null
 	protocolo: string
 	/** "29/09/2026"; quem liga passa pelo `mascararData`. */
 	data: string
@@ -54,18 +57,20 @@ export function DialogoDeEnvio(props: DialogoDeEnvioProps) {
 				aoClicar: props.aoSalvar,
 			}}
 		>
-			<CampoDeEscolha
-				rotulo="Banco"
-				icone={Landmark}
-				opcoes={[...BANCOS]}
-				// salvando não troca, mas não perde o foco, que `disabled` tiraria (como os campos de texto)
-				aria-disabled={props.salvando || undefined}
-				erro={erroDe('banco')}
-				value={props.banco}
-				onChange={e => {
-					if (!props.salvando) props.aoMudarBanco?.(e.target.value)
-				}}
-			/>
+			{props.banco !== null && (
+				<CampoDeEscolha
+					rotulo="Banco"
+					icone={Landmark}
+					opcoes={[...BANCOS]}
+					// salvando não troca, mas não perde o foco, que `disabled` tiraria (como os campos de texto)
+					aria-disabled={props.salvando || undefined}
+					erro={erroDe('banco')}
+					value={props.banco}
+					onChange={e => {
+						if (!props.salvando) props.aoMudarBanco?.(e.target.value)
+					}}
+				/>
+			)}
 			<Campo
 				rotulo="Protocolo"
 				icone={Hash}

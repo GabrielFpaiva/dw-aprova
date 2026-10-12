@@ -270,6 +270,22 @@ describe('hub · C02 processo do correspondente', () => {
 	)
 
 	/**
+	 * Review da #245: o site só oferece o campo Banco quando a leitura traz a chave `banco`, o sinal de que
+	 * a API no ar grava o banco. Antes do envio ela vai nula, mas vai: sem a chave, o site trataria esta
+	 * API como a de antes e mandaria o envio sem banco, que o zod recusa.
+	 */
+	it(
+		'antes do envio, a C02 manda as chaves do banco, nulas',
+		async () => {
+			const { p } = await processo('AGUARDANDO_ASSINATURA')
+			const envio = JSON.parse(JSON.stringify((await ler(p.id)).complemento.envio))
+			expect(envio).toEqual({ protocolo: null, enviadoEm: null, banco: null, bancoNome: null })
+			expect('banco' in envio).toBe(true)
+		},
+		LENTO,
+	)
+
+	/**
 	 * Task 88 (reunião de 08/10): o corretor registrou o assinado subindo o PDF. A C02 diz que há arquivo
 	 * e oferece baixá-lo, antes e depois do envio; sem o arquivo (o correspondente só registrou), não.
 	 */

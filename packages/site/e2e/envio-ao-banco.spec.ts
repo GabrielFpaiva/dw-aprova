@@ -36,7 +36,8 @@ const hoje = () =>
 /** Os nomes que a API manda em `bancoNome` (task 33). */
 const NOME: Record<string, string> = { CAIXA: 'Caixa Econômica Federal', BANCO_DO_BRASIL: 'Banco do Brasil' }
 
-function leitura(envio: { protocolo: string; enviadoEm: string; banco?: string } | null) {
+/** `apiDeAntes`: a leitura da API sem a task 33, sem as chaves `banco` e `bancoNome` (review da #245). */
+function leitura(envio: { protocolo: string; enviadoEm: string; banco?: string } | null, apiDeAntes = false) {
 	const etapa = envio ? 'DOCUMENTACAO_ENVIADA' : 'AGUARDANDO_ASSINATURA'
 	const ordem = [
 		'DOCUMENTOS_RECEBIDOS',
@@ -66,12 +67,14 @@ function leitura(envio: { protocolo: string; enviadoEm: string; banco?: string }
 		complemento: {
 			documentos: { quantidade: 7, ultimoAnexadoPor: 'Marina Souza' },
 			simulacao: null,
-			envio: {
-				protocolo: envio?.protocolo ?? null,
-				enviadoEm: envio?.enviadoEm ?? null,
-				banco: envio?.banco ?? null,
-				bancoNome: envio?.banco ? (NOME[envio.banco] ?? envio.banco) : null,
-			},
+			envio: apiDeAntes
+				? { protocolo: envio?.protocolo ?? null, enviadoEm: envio?.enviadoEm ?? null }
+				: {
+						protocolo: envio?.protocolo ?? null,
+						enviadoEm: envio?.enviadoEm ?? null,
+						banco: envio?.banco ?? null,
+						bancoNome: envio?.banco ? (NOME[envio.banco] ?? envio.banco) : null,
+					},
 			analise: { desdeEm: null, ultimoRetornoEm: null },
 		},
 		acoes: envio ? ['AVANCAR_ETAPA'] : ['REGISTRAR_ENVIO'],
@@ -93,6 +96,8 @@ async function montarApi(page: Page) {
 		/** Segura a resposta do `POST`, para o duplo clique cair enquanto a API trabalha. */
 		atrasoMs: 0,
 		leituras: 0,
+		/** A API no ar ainda é a de antes da task 33 (o site sobe antes dela). */
+		apiDeAntes: false,
 	}
 	await page.route(`${API}/**`, async route => {
 		const req = route.request()
@@ -102,7 +107,7 @@ async function montarApi(page: Page) {
 		if (caminho === '/equipe/me') return responder(route, 200, CORRESPONDENTE)
 		if (caminho === `/hub/correspondente/processos/${PROCESSO}`) {
 			estado.leituras++
-			return responder(route, 200, leitura(estado.envio))
+			return responder(route, 200, leitura(estado.envio, estado.apiDeAntes))
 		}
 		if (caminho === `/processos-caixa/${PROCESSO}/envio` && req.method() === 'POST') {
 			const corpo = JSON.parse(req.postData() as string)
@@ -120,9 +125,10 @@ async function montarApi(page: Page) {
 	return estado
 }
 
-async function entrarNaC02(page: Page) {
+async function entrarNaC02(page: Page, apiDeAntes = false) {
 	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
 	const api = await montarApi(page)
+	api.apiDeAntes = apiDeAntes
 	await page.goto('/dwhub/login')
 	await page.getByLabel('E-mail').fill('bruno.sales@dwaprova.com.br')
 	await page.getByLabel('Senha').fill('senha-correta-123')
@@ -163,6 +169,26 @@ test.describe('C02 · Registrar envio ao banco', () => {
 		await expect(page.getByText(/^\d{2}\/\d{2} · Banco do Brasil · protocolo 2026-0841$/)).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Registrar envio externo' })).toHaveCount(0)
 		expect(prompts).toBe(0)
+	})
+
+	/**
+	 * Review da #245: o site sobe no merge e a API com a 0070 só depois. A API de antes descarta o `banco`,
+	 * e o backfill marcaria como Caixa um envio feito ao Banco do Brasil. Sem a chave `banco` na leitura,
+	 * o diálogo fica como era: sem o campo e sem `banco` no corpo.
+	 */
+	test('com a API de antes no ar, o diálogo não oferece o banco e o corpo vai sem ele', async ({ page }) => {
+		const api = await entrarNaC02(page, true)
+		await page.getByRole('button', { name: 'Registrar envio externo' }).click()
+		const dialogo = page.getByRole('dialog', { name: 'Registrar envio ao banco' })
+		await expect(dialogo.getByLabel('Protocolo')).toBeVisible()
+		await expect(dialogo.getByLabel('Banco')).toHaveCount(0)
+		await dialogo.getByLabel('Protocolo').fill('2026-0841')
+		await dialogo.getByRole('button', { name: 'Registrar envio' }).click()
+
+		await expect(dialogo).toBeHidden()
+		expect(api.posts).toHaveLength(1)
+		expect('banco' in (api.posts[0] as object)).toBe(false)
+		await expect(page.getByText(/^\d{2}\/\d{2} · protocolo 2026-0841$/)).toBeVisible()
 	})
 
 	test('valida no diálogo antes de chamar a API: sem protocolo e data no futuro', async ({ page }) => {

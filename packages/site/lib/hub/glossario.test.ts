@@ -151,7 +151,9 @@ function numeroDaLinha(fonte: string, indice: number): number {
  * - "30 minutos" no link de recuperação de senha: o `otp_expiry` do Supabase é 3600 s, 1 hora.
  */
 const TERMOS_PROIBIDOS: { regex: RegExp; certo: string }[] = [
-	{ regex: /Caixa/, certo: 'banco' },
+	// Task 33: "Caixa Econômica Federal" é o nome do banco na lista do envio (`BANCOS`), ao lado dos
+	// outros quatro; o proibido é "Caixa" no lugar de "banco".
+	{ regex: /Caixa(?! Econômica Federal)/, certo: 'banco' },
 	{ regex: /admin\w*/i, certo: 'Gerente' },
 	// Task 59: o papel. Com maiúscula e palavra inteira — "dono da carteira" (quem responde pelo
 	// cliente) e "abandono" não são o papel.
@@ -190,6 +192,13 @@ function violacoesDoArquivo(caminho: string): Violacao[] {
 }
 
 describe('hub · glossário (Caixa, administrador, Dono e os nomes unificados fora do texto visível)', () => {
+	it('"Caixa" sozinha continua proibida; o nome do banco na lista do envio, não (task 33)', () => {
+		const caixa = TERMOS_PROIBIDOS[0]?.regex as RegExp
+		expect(caixa.test('Enviado à Caixa')).toBe(true)
+		expect(caixa.test('Caixa Econômica')).toBe(true)
+		expect(caixa.test('Caixa Econômica Federal')).toBe(false)
+	})
+
 	it('nenhum arquivo de tela usa "Caixa", a família de "administrador", "Dono" ou um nome já unificado', () => {
 		const arquivos = ALVOS.flatMap(({ dir, ext }) => listarArquivos(dir, ext))
 		const violacoes = arquivos.flatMap(violacoesDoArquivo)

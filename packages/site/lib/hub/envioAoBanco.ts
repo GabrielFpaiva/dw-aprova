@@ -18,15 +18,27 @@ export const BANCOS = [
 ] as const
 export const BANCO_PADRAO = 'CAIXA'
 
+/**
+ * O banco com que o diálogo abre: a Caixa quando a API no ar grava o banco, `null` quando não grava
+ * (review da #245, seção 4 da `revisar-pr`). O site sobe no merge e a API com a 0070 só depois, pelo
+ * `approve_hold`. A API de antes descarta o `banco` do corpo (o `z.object` tira a chave desconhecida), e o
+ * backfill da 0070 marcaria como Caixa o envio feito a outro banco. O sinal é a chave `banco` na leitura
+ * da C02, que a API nova sempre manda (nula antes do envio) e a de antes não manda.
+ */
+export function bancoInicialDoEnvio(envio: object): string | null {
+	return 'banco' in envio ? BANCO_PADRAO : null
+}
+
 export type CampoDoEnvio = 'banco' | 'protocolo' | 'data'
 
 export type PedidoDeEnvio =
-	| { corpo: { protocolo: string; enviadoEm: string; banco: string } }
+	| { corpo: { protocolo: string; enviadoEm: string; banco?: string } }
 	| { erro: string; campo: CampoDoEnvio }
 
 /** O que o diálogo de envio tem digitado, com o erro da validação no campo que ele aponta. */
 export interface EnvioDigitado {
-	banco: string
+	/** `null`: a API no ar ainda não grava o banco (`bancoInicialDoEnvio`); sem campo e sem chave no corpo. */
+	banco: string | null
 	protocolo: string
 	data: string
 	erroNoCampo?: { campo: CampoDoEnvio; texto: string }
@@ -67,11 +79,11 @@ const ANO_ANTES_DO_PISO = `Confira o ano: o envio ao banco não é de antes de $
 export function corpoDoEnvio(
 	protocolo: string,
 	quando: string,
-	banco: string,
+	banco: string | null,
 	agora = new Date(),
 ): PedidoDeEnvio {
 	// o banco vem primeiro, como no diálogo; a API recusaria fora da lista (task 33)
-	if (!BANCOS.some(b => b.valor === banco))
+	if (banco !== null && !BANCOS.some(b => b.valor === banco))
 		return { erro: 'Escolha o banco para onde a documentação foi.', campo: 'banco' }
 	const p = protocolo.trim()
 	if (!p) return { erro: 'Escreva o protocolo que o banco deu ao envio.', campo: 'protocolo' }
@@ -86,7 +98,8 @@ export function corpoDoEnvio(
 	const hoje = dataDigitada(hojeDigitado(agora)) as Date
 	if (dia.getTime() > hoje.getTime()) return { erro: DATA_NO_FUTURO, campo: 'data' }
 	const enviadoEm = dia.getTime() === hoje.getTime() ? agora : dia
-	return { corpo: { protocolo: p, enviadoEm: enviadoEm.toISOString(), banco } }
+	const corpo = { protocolo: p, enviadoEm: enviadoEm.toISOString() }
+	return { corpo: banco === null ? corpo : { ...corpo, banco } }
 }
 
 const MUDOU =

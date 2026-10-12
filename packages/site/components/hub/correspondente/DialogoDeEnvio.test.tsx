@@ -82,6 +82,13 @@ describe('hub · C02 diálogo de envio · o banco (task 33)', () => {
 		expect(select(html)).toContain('aria-invalid="true"')
 	})
 	/** Como os outros campos (review da #129): salvando não troca, mas não perde o foco, que `disabled` tiraria. */
+	/** Review da #245: com a API de antes no ar, o banco não tem para onde ir; o diálogo fica como era. */
+	it('sem banco (a API de antes), o diálogo não mostra o campo', () => {
+		const html = renderToStaticMarkup(<DialogoDeEnvio banco={null} protocolo="" data="29/09/2026" />)
+		expect(html).not.toContain('>Banco<')
+		expect(select(html)).toBe('')
+		expect(html).toContain('>Protocolo<')
+	})
 	it('salvando, o banco fica travado sem `disabled`', () => {
 		const html = renderToStaticMarkup(
 			<DialogoDeEnvio banco="CAIXA" protocolo="1" data="29/09/2026" salvando />,

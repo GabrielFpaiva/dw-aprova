@@ -3,6 +3,7 @@ import { ErroDaApi } from './api'
 import {
 	BANCO_PADRAO,
 	BANCOS,
+	bancoInicialDoEnvio,
 	corpoDoEnvio,
 	editarEnvio,
 	encerraOEnvio,
@@ -250,5 +251,27 @@ describe('o banco do envio (task 33)', () => {
 			protocolo: 'CX-1',
 			data: '29/09/2026',
 		})
+	})
+})
+
+/**
+ * Review da #245 (seção 4 da `revisar-pr`, #174): o site sobe antes da API. A API de antes descarta o
+ * `banco` do corpo, e a 0070 marcaria como Caixa o envio feito ao Banco do Brasil. O campo só aparece
+ * quando a leitura da C02 traz a chave `banco`, o sinal de que a API no ar já grava.
+ */
+describe('o banco só com a API que o grava (review da #245)', () => {
+	it('a leitura com a chave `banco` (mesmo nula, antes do envio) abre o diálogo com a Caixa', () => {
+		expect(bancoInicialDoEnvio({ protocolo: null, enviadoEm: null, banco: null, bancoNome: null })).toBe(
+			'CAIXA',
+		)
+	})
+	it('a leitura sem a chave (a API de antes) abre sem banco', () => {
+		expect(bancoInicialDoEnvio({ protocolo: null, enviadoEm: null })).toBeNull()
+	})
+	it('sem banco, o corpo vai como antes da task 33, sem a chave `banco`', () => {
+		const MANHA_33 = new Date('2026-09-29T09:00:00-03:00')
+		const pedido = corpoDoEnvio('CX-1', '29/09/2026', null, MANHA_33)
+		expect(pedido).toEqual({ corpo: { protocolo: 'CX-1', enviadoEm: MANHA_33.toISOString() } })
+		expect('banco' in (pedido as { corpo: object }).corpo).toBe(false)
 	})
 })

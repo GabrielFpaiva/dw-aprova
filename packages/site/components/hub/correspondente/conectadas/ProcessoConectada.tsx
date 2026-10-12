@@ -18,7 +18,7 @@ import {
 	semPedidoCancelado,
 } from '@/lib/hub/documentoPersonalizado'
 import {
-	BANCO_PADRAO,
+	bancoInicialDoEnvio,
 	type CampoDoEnvio,
 	corpoDoEnvio,
 	type EnvioDigitado,
@@ -177,7 +177,11 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 		andamento.limparErro()
 		// os dados do envio vêm antes, no diálogo: o anel só gira enquanto a API trabalha
 		if (qual === 'REGISTRAR_ENVIO')
-			return setEnvio({ banco: BANCO_PADRAO, protocolo: '', data: hojeDigitado() })
+			return setEnvio({
+				banco: bancoInicialDoEnvio(l.complemento.envio),
+				protocolo: '',
+				data: hojeDigitado(),
+			})
 		if (qual === 'REGISTRAR_ASSINADO_RECEBIDO') {
 			const registrou = await andamento.executar(qual, () =>
 				escreverEReler(`/processos-caixa/${id}/assinado-recebido`, 'POST', {}),
