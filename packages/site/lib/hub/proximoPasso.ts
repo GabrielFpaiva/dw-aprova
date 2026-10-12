@@ -95,7 +95,7 @@ export function proximoPasso(leitura: LeituraParaProximoPasso | null): ProximoPa
 		return leitura.documentacaoQueFalta.length > 0
 			? { tipo: 'ANEXAR_DOCUMENTOS', faltam: leitura.documentacaoQueFalta }
 			: { tipo: 'SINALIZAR' }
-	if (financiamento && acoes.aceitarSimulacao)
+	if (financiamento && acoes.aceitarSimulacao === 'ligado')
 		return { tipo: 'ACEITAR_SIMULACAO', processoId: financiamento.processoId }
 	if (financiamento && acoes.registrarContrato)
 		return { tipo: 'REGISTRAR_CONTRATO', processoId: financiamento.processoId }

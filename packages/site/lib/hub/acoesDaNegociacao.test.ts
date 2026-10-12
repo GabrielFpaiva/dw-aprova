@@ -37,7 +37,7 @@ describe('hub · ações da B08 pela etapa (fase 1E, decisão 13)', () => {
 			trocar: 'ligado',
 			cancelar: 'ligado',
 			sinalizarDocumentacao: 'ligado',
-			aceitarSimulacao: false,
+			aceitarSimulacao: 'oculto',
 			registrarContrato: false,
 			cadastrarSimulacao: false,
 		})
@@ -86,9 +86,27 @@ describe('hub · ações da 1D na B08 (fase 1E-b, decisão 13)', () => {
 		expect(acoesDaNegociacao(base).registrarContrato).toBe(false)
 	})
 	it('o aceite da simulação só com o processo em SIMULACAO', () => {
-		expect(acoesDaNegociacao({ ...base, financiamento: { etapa: 'SIMULACAO' } }).aceitarSimulacao).toBe(true)
+		expect(acoesDaNegociacao({ ...base, financiamento: { etapa: 'SIMULACAO' } }).aceitarSimulacao).toBe(
+			'ligado',
+		)
 		for (const etapa of ['DOCUMENTOS_RECEBIDOS', 'AGUARDANDO_ASSINATURA', 'EM_ANALISE'])
-			expect(acoesDaNegociacao({ ...base, financiamento: { etapa } }).aceitarSimulacao).toBe(false)
+			expect(acoesDaNegociacao({ ...base, financiamento: { etapa } }).aceitarSimulacao).toBe('oculto')
+	})
+	/** Task 45, opção A: o aceite espera a primeira leva, como a API (`DOCUMENTACAO_INCOMPLETA`). */
+	it('com documento da primeira leva faltando, o aceite aparece desligado', () => {
+		const simulacao = { ...base, financiamento: { etapa: 'SIMULACAO' } }
+		expect(acoesDaNegociacao({ ...simulacao, documentacaoQueFalta: ['RG_CPF'] }).aceitarSimulacao).toBe(
+			'desligado',
+		)
+		expect(acoesDaNegociacao({ ...simulacao, documentacaoQueFalta: ['RENDA'] }).aceitarSimulacao).toBe(
+			'desligado',
+		)
+		expect(acoesDaNegociacao({ ...simulacao, documentacaoQueFalta: [] }).aceitarSimulacao).toBe('ligado')
+		// fora da simulação, faltar documento não traz o botão de volta
+		expect(
+			acoesDaNegociacao({ ...base, financiamento: { etapa: 'EM_ANALISE' }, documentacaoQueFalta: ['RG_CPF'] })
+				.aceitarSimulacao,
+		).toBe('oculto')
 	})
 })
 
@@ -103,7 +121,7 @@ describe('hub · o processo em conformidade depois do contrato', () => {
 				trocar: 'oculto',
 				cancelar: 'oculto',
 				sinalizarDocumentacao: 'oculto',
-				aceitarSimulacao: false,
+				aceitarSimulacao: 'oculto',
 				registrarContrato: false,
 				registrarEntrega: etapa === 'CONTRATO_ASSINADO',
 			})

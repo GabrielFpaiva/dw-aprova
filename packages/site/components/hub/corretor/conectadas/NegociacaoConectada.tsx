@@ -154,7 +154,7 @@ const SEM_ACOES: ReturnType<typeof acoesDaNegociacao> = {
 	cancelar: 'oculto',
 	avisarDesistencia: false,
 	sinalizarDocumentacao: 'oculto',
-	aceitarSimulacao: false,
+	aceitarSimulacao: 'oculto',
 	registrarContrato: false,
 	registrarEntrega: false,
 	cadastrarSimulacao: false,
