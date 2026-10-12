@@ -5,22 +5,38 @@ import { data, dataDigitada, PRIMEIRO_ANO_DIGITAVEL } from './formatar'
 /** O `max(200)` do `protocolo` em `RegistrarEnvioACaixa` (API), contado depois do trim, como lá. */
 export const PROTOCOLO_MAXIMO = 200
 
+/**
+ * Os bancos do envio (task 33), na ordem do diálogo: o código é o `Banco` da API, e o rótulo, o nome por
+ * extenso de lá (`NOME_DO_BANCO`). A Caixa vem primeiro e escolhida: é o caso de quase todos hoje.
+ */
+export const BANCOS = [
+	{ valor: 'CAIXA', rotulo: 'Caixa Econômica Federal' },
+	{ valor: 'BANCO_DO_BRASIL', rotulo: 'Banco do Brasil' },
+	{ valor: 'BRADESCO', rotulo: 'Bradesco' },
+	{ valor: 'ITAU', rotulo: 'Itaú Unibanco' },
+	{ valor: 'SANTANDER', rotulo: 'Santander' },
+] as const
+export const BANCO_PADRAO = 'CAIXA'
+
+export type CampoDoEnvio = 'banco' | 'protocolo' | 'data'
+
 export type PedidoDeEnvio =
-	| { corpo: { protocolo: string; enviadoEm: string } }
-	| { erro: string; campo: 'protocolo' | 'data' }
+	| { corpo: { protocolo: string; enviadoEm: string; banco: string } }
+	| { erro: string; campo: CampoDoEnvio }
 
 /** O que o diálogo de envio tem digitado, com o erro da validação no campo que ele aponta. */
 export interface EnvioDigitado {
+	banco: string
 	protocolo: string
 	data: string
-	erroNoCampo?: { campo: 'protocolo' | 'data'; texto: string }
+	erroNoCampo?: { campo: CampoDoEnvio; texto: string }
 }
 
 /**
  * Uma edição no diálogo de envio. O erro da validação só some quando se mexe no campo dele: o do
  * outro campo continua valendo (review da #129).
  */
-export function editarEnvio(envio: EnvioDigitado, campo: 'protocolo' | 'data', valor: string): EnvioDigitado {
+export function editarEnvio(envio: EnvioDigitado, campo: CampoDoEnvio, valor: string): EnvioDigitado {
 	const erroNoCampo = envio.erroNoCampo?.campo === campo ? undefined : envio.erroNoCampo
 	return { ...envio, [campo]: valor, erroNoCampo }
 }
@@ -48,7 +64,15 @@ const ANO_ANTES_DO_PISO = `Confira o ano: o envio ao banco não é de antes de $
  * `recebimento.ts`, `dataDigitada` devolve o meio-dia de Fortaleza, que de manhã ainda é futuro: hoje
  * vai com o instante do registro, e outro dia com o meio-dia dele, longe da virada em qualquer fuso.
  */
-export function corpoDoEnvio(protocolo: string, quando: string, agora = new Date()): PedidoDeEnvio {
+export function corpoDoEnvio(
+	protocolo: string,
+	quando: string,
+	banco: string,
+	agora = new Date(),
+): PedidoDeEnvio {
+	// o banco vem primeiro, como no diálogo; a API recusaria fora da lista (task 33)
+	if (!BANCOS.some(b => b.valor === banco))
+		return { erro: 'Escolha o banco para onde a documentação foi.', campo: 'banco' }
 	const p = protocolo.trim()
 	if (!p) return { erro: 'Escreva o protocolo que o banco deu ao envio.', campo: 'protocolo' }
 	if (p.length > PROTOCOLO_MAXIMO)
@@ -62,7 +86,7 @@ export function corpoDoEnvio(protocolo: string, quando: string, agora = new Date
 	const hoje = dataDigitada(hojeDigitado(agora)) as Date
 	if (dia.getTime() > hoje.getTime()) return { erro: DATA_NO_FUTURO, campo: 'data' }
 	const enviadoEm = dia.getTime() === hoje.getTime() ? agora : dia
-	return { corpo: { protocolo: p, enviadoEm: enviadoEm.toISOString() } }
+	return { corpo: { protocolo: p, enviadoEm: enviadoEm.toISOString(), banco } }
 }
 
 const MUDOU =
@@ -77,7 +101,7 @@ const MENSAGEM: Record<string, string> = {
 		'A correção pedida ao corretor ainda está em aberto: o processo só volta para análise quando ele resolver.',
 	NEGOCIACAO_ENCERRADA: 'A negociação deste processo foi encerrada: não há mais o que registrar nele.',
 	PROCESSO_NAO_ENCONTRADO: 'Este processo não está mais com você. Volte para a lista de financiamentos.',
-	ENTRADA_INVALIDA: 'Confira o protocolo e a data do envio e tente de novo.',
+	ENTRADA_INVALIDA: 'Confira o banco, o protocolo e a data do envio e tente de novo.',
 	// a data que o campo deixou passar (o dia virou com o diálogo aberto) e a API recusou (task 40)
 	ENVIADO_EM_NO_FUTURO: DATA_NO_FUTURO,
 	ENVIADO_EM_INVALIDO: ANO_ANTES_DO_PISO,

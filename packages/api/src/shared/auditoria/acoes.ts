@@ -255,7 +255,12 @@ export const DADOS_POR_ACAO = {
 	// financiamento — o texto livre do retorno fica no próprio retorno, não aqui
 	abrir_processo_caixa: z.object({ etapa: z.string() }),
 	avancar_etapa_bancaria: z.object({ etapa: z.string() }),
-	registrar_envio_a_caixa: z.object({ etapa: z.string(), protocolo: z.string() }),
+	/** O banco entrou com a task 33; o evento de antes dela não tem o campo. */
+	registrar_envio_a_caixa: z.object({
+		etapa: z.string(),
+		protocolo: z.string(),
+		banco: z.string().optional(),
+	}),
 	/** `comPdf` fica gravado para a simulação sem PDF, se um dia o cadastro à mão voltar (spec, "Em aberto" 1). */
 	registrar_simulacao: z.object({ etapa: z.string(), comPdf: z.boolean() }),
 	/**

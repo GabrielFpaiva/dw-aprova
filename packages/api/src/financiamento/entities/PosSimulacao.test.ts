@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { EtapaProcesso as E } from '../enums'
+import { Banco, EtapaProcesso as E } from '../enums'
 import { ProcessoCaixa } from './index'
 
 const id = () => crypto.randomUUID()
@@ -146,7 +146,7 @@ describe('Etapa pós-simulação (task 03): os quatro marcos', () => {
 	})
 
 	describe('o assinado destrava o envio à Caixa', () => {
-		const enviar = (p: ProcessoCaixa) => p.registrarEnvio('PROTOCOLO-1', new Date())
+		const enviar = (p: ProcessoCaixa) => p.registrarEnvio('PROTOCOLO-1', new Date(), Banco.CAIXA)
 
 		it('recusa o envio sem o assinado recebido', () => {
 			const p = aguardandoAssinatura()
@@ -217,7 +217,7 @@ describe('Etapa pós-simulação (task 03): os quatro marcos', () => {
 			const p = aguardandoAssinatura()
 			p.liberarFormulario(chave(p.id.value), id())
 			p.registrarAssinadoRecebido(id())
-			p.registrarEnvio('PROTOCOLO-2', new Date())
+			p.registrarEnvio('PROTOCOLO-2', new Date(), Banco.CAIXA)
 			expect(() => p.refazerSimulacao()).toThrow('TRANSICAO_DE_PROCESSO_INVALIDA')
 			expect(p.etapa).toBe(E.DOCUMENTACAO_ENVIADA)
 		})

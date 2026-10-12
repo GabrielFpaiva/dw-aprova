@@ -138,7 +138,7 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 	}
 	const enviar = (processoId: string) =>
 		new RegistrarEnvioACaixa(ps, ns, cs, ds).execute(
-			{ id: processoId, protocolo: `P-${id()}`, enviadoEm: new Date() },
+			{ id: processoId, protocolo: `P-${id()}`, enviadoEm: new Date(), banco: 'CAIXA' },
 			correspondente,
 		)
 

@@ -11,7 +11,7 @@ import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import { valores } from '@test/support/financiamento'
 import { chaveDoFormulario } from '../entities'
-import { EtapaProcesso } from '../enums'
+import { Banco, EtapaProcesso } from '../enums'
 import { MockLeitorDeSimulacaoCaixa } from '../objects/leitor'
 import { MockProcessoCaixaRepository, MockSimulacaoRepository } from '../repositories'
 import {
@@ -130,7 +130,7 @@ describe('financiamento · o PDF da simulação', () => {
 			p!.registrarAceite(corretor.usuario.id)
 			p!.liberarFormulario(chaveDoFormulario(processoId, id()), correspondente.usuario.id)
 			p!.registrarAssinadoRecebido(correspondente.usuario.id)
-			p!.registrarEnvio('P-1', new Date())
+			p!.registrarEnvio('P-1', new Date(), Banco.CAIXA)
 			await ps.salvar(p!)
 			expect((await erroDe(iniciar())).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
 		})

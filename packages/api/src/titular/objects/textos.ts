@@ -1,3 +1,4 @@
+import { Banco, NOME_DO_BANCO } from '@financiamento/enums'
 import { MotivoRecusa } from '@titular/enums'
 
 /**
@@ -16,6 +17,27 @@ export const RESPOSTA_COMPARTILHAMENTO =
 	`Seus dados pessoais e os documentos que você enviou são compartilhados com ${MARCADOR_DO_BANCO}, ` +
 	'para a análise de crédito do seu financiamento imobiliário. Não compartilhamos seus dados com ' +
 	'mais ninguém.'
+
+/** O artigo de cada banco, para a frase do titular: "com a Caixa…", "com o Banco do Brasil". */
+const ARTIGO_DO_BANCO: Record<Banco, 'a' | 'o'> = {
+	[Banco.CAIXA]: 'a',
+	[Banco.BANCO_DO_BRASIL]: 'o',
+	[Banco.BRADESCO]: 'o',
+	[Banco.ITAU]: 'o',
+	[Banco.SANTANDER]: 'o',
+}
+
+/**
+ * A sugestão de "com quem compartilhamos" com os bancos dos processos já enviados (task 33): o banco fica
+ * gravado no envio, que é quando os documentos saem da DW. Sem banco, a resposta de sempre, com o
+ * marcador: a trava do envio da resposta segue valendo. Com dois ou mais, "e" só antes do último.
+ */
+export function respostaDeCompartilhamento(bancos: readonly Banco[]): string {
+	const nomes = [...new Set(bancos)].map(b => `${ARTIGO_DO_BANCO[b]} ${NOME_DO_BANCO[b]}`)
+	if (nomes.length === 0) return RESPOSTA_COMPARTILHAMENTO
+	const lista = nomes.length === 1 ? nomes[0] : `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}`
+	return RESPOSTA_COMPARTILHAMENTO.replace(MARCADOR_DO_BANCO, lista as string)
+}
 
 /** O texto ainda tem o marcador do banco, em qualquer caixa de letra: não está pronto para sair. */
 export function faltaNomearOBanco(texto: string): boolean {

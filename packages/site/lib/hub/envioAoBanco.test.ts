@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
 import {
+	BANCO_PADRAO,
+	BANCOS,
 	corpoDoEnvio,
 	editarEnvio,
 	encerraOEnvio,
@@ -15,26 +17,26 @@ const MANHA = new Date('2026-09-29T08:30:00-03:00')
 
 describe('corpoDoEnvio', () => {
 	it('envio de hoje vai com o instante do registro, não com o meio-dia (que de manhã é futuro)', () => {
-		expect(corpoDoEnvio('  2026-0841 ', '29/09/2026', MANHA)).toEqual({
-			corpo: { protocolo: '2026-0841', enviadoEm: MANHA.toISOString() },
+		expect(corpoDoEnvio('  2026-0841 ', '29/09/2026', 'CAIXA', MANHA)).toEqual({
+			corpo: { protocolo: '2026-0841', enviadoEm: MANHA.toISOString(), banco: 'CAIXA' },
 		})
 	})
 
 	it('envio de outro dia vai como o meio-dia de Fortaleza daquele dia', () => {
-		expect(corpoDoEnvio('2026-0841', '25/09/2026', MANHA)).toEqual({
-			corpo: { protocolo: '2026-0841', enviadoEm: '2026-09-25T15:00:00.000Z' },
+		expect(corpoDoEnvio('2026-0841', '25/09/2026', 'CAIXA', MANHA)).toEqual({
+			corpo: { protocolo: '2026-0841', enviadoEm: '2026-09-25T15:00:00.000Z', banco: 'CAIXA' },
 		})
 	})
 
 	it('à noite em Fortaleza (já amanhã em UTC), hoje ainda é hoje', () => {
 		const noite = new Date('2026-09-29T23:30:00-03:00')
-		expect(corpoDoEnvio('2026-0841', '29/09/2026', noite)).toEqual({
-			corpo: { protocolo: '2026-0841', enviadoEm: noite.toISOString() },
+		expect(corpoDoEnvio('2026-0841', '29/09/2026', 'CAIXA', noite)).toEqual({
+			corpo: { protocolo: '2026-0841', enviadoEm: noite.toISOString(), banco: 'CAIXA' },
 		})
 	})
 
 	it('sem protocolo, recusa no campo do protocolo', () => {
-		expect(corpoDoEnvio('   ', '29/09/2026', MANHA)).toEqual({
+		expect(corpoDoEnvio('   ', '29/09/2026', 'CAIXA', MANHA)).toEqual({
 			erro: 'Escreva o protocolo que o banco deu ao envio.',
 			campo: 'protocolo',
 		})
@@ -42,8 +44,8 @@ describe('corpoDoEnvio', () => {
 
 	it('protocolo acima do que a API aceita (200, depois do trim) recusa antes de chamar', () => {
 		expect(PROTOCOLO_MAXIMO).toBe(200)
-		expect(corpoDoEnvio(` ${'1'.repeat(200)} `, '29/09/2026', MANHA)).toHaveProperty('corpo')
-		expect(corpoDoEnvio('1'.repeat(201), '29/09/2026', MANHA)).toEqual({
+		expect(corpoDoEnvio(` ${'1'.repeat(200)} `, '29/09/2026', 'CAIXA', MANHA)).toHaveProperty('corpo')
+		expect(corpoDoEnvio('1'.repeat(201), '29/09/2026', 'CAIXA', MANHA)).toEqual({
 			erro: 'O protocolo tem no máximo 200 caracteres.',
 			campo: 'protocolo',
 		})
@@ -51,7 +53,7 @@ describe('corpoDoEnvio', () => {
 
 	it('data que não existe ou fora do formato recusa no campo da data', () => {
 		for (const texto of ['', '31/02/2026', '29/9/2026', 'ontem']) {
-			expect(corpoDoEnvio('2026-0841', texto, MANHA)).toEqual({
+			expect(corpoDoEnvio('2026-0841', texto, 'CAIXA', MANHA)).toEqual({
 				erro: 'Data inválida. Use dd/mm/aaaa.',
 				campo: 'data',
 			})
@@ -64,18 +66,18 @@ describe('corpoDoEnvio', () => {
 	 */
 	it('ano antes de 2000 recusa no campo da data, em vez de virar 19xx', () => {
 		for (const texto of ['29/09/0026', '29/09/0099', '29/09/1999', '01/01/0000']) {
-			expect(corpoDoEnvio('2026-0841', texto, MANHA)).toEqual({
+			expect(corpoDoEnvio('2026-0841', texto, 'CAIXA', MANHA)).toEqual({
 				erro: 'Confira o ano: o envio ao banco não é de antes de 2000.',
 				campo: 'data',
 			})
 		}
-		expect(corpoDoEnvio('2026-0841', '01/01/2000', MANHA)).toEqual({
-			corpo: { protocolo: '2026-0841', enviadoEm: '2000-01-01T15:00:00.000Z' },
+		expect(corpoDoEnvio('2026-0841', '01/01/2000', 'CAIXA', MANHA)).toEqual({
+			corpo: { protocolo: '2026-0841', enviadoEm: '2000-01-01T15:00:00.000Z', banco: 'CAIXA' },
 		})
 	})
 
 	it('data no futuro recusa: o envio já aconteceu', () => {
-		expect(corpoDoEnvio('2026-0841', '30/09/2026', MANHA)).toEqual({
+		expect(corpoDoEnvio('2026-0841', '30/09/2026', 'CAIXA', MANHA)).toEqual({
 			erro: 'A data do envio não pode ser depois de hoje.',
 			campo: 'data',
 		})
@@ -126,7 +128,7 @@ describe('mensagemDoErroDoProcesso', () => {
 	 */
 	it('a data recusada pela API diz o mesmo que o campo', () => {
 		const agora = new Date('2026-10-09T18:00:00.000Z')
-		const doCampo = (data: string) => (corpoDoEnvio('CX-1', data, agora) as { erro: string }).erro
+		const doCampo = (data: string) => (corpoDoEnvio('CX-1', data, 'CAIXA', agora) as { erro: string }).erro
 		expect(mensagemDoErroDoProcesso(new ErroDaApi(422, 'ENVIADO_EM_NO_FUTURO'), GENERICA)).toBe(
 			doCampo('10/10/2026'),
 		)
@@ -156,6 +158,7 @@ describe('mensagemDoErroDoProcesso', () => {
 
 describe('editarEnvio', () => {
 	const comErroNa = (campo: 'protocolo' | 'data') => ({
+		banco: 'CAIXA',
 		protocolo: '',
 		data: '01/01/2099',
 		erroNoCampo: { campo, texto: 'o erro' },
@@ -169,6 +172,7 @@ describe('editarEnvio', () => {
 	/** Review da #129: toda edição limpava o erro, mesmo o do outro campo, que continuava errado. */
 	it('mexer no outro campo mantém o erro onde ele está', () => {
 		expect(editarEnvio(comErroNa('data'), 'protocolo', '2026-0841')).toEqual({
+			banco: 'CAIXA',
 			protocolo: '2026-0841',
 			data: '01/01/2099',
 			erroNoCampo: { campo: 'data', texto: 'o erro' },
@@ -211,5 +215,40 @@ describe('mensagemDoErroDoProcesso · o PDF assinado que sumiu', () => {
 		const texto = mensagemDoErroDoProcesso(new ErroDaApi(404, 'ASSINADO_INEXISTENTE'), 'genérica')
 		expect(texto).not.toContain('atualizada')
 		expect(texto).toContain('corretor')
+	})
+})
+
+/** Task 33 (decidida pelo Gabriel em 12/10): o banco do envio, obrigatório, fica gravado no processo. */
+describe('o banco do envio (task 33)', () => {
+	const MANHA_33 = new Date('2026-09-29T09:00:00-03:00')
+	it('vai no corpo, com o código da lista', () => {
+		expect(corpoDoEnvio('CX-1', '29/09/2026', 'BANCO_DO_BRASIL', MANHA_33)).toEqual({
+			corpo: { protocolo: 'CX-1', enviadoEm: MANHA_33.toISOString(), banco: 'BANCO_DO_BRASIL' },
+		})
+	})
+	it('sem escolha, ou fora da lista, o erro fica no campo do banco', () => {
+		for (const banco of ['', 'NUBANK'])
+			expect(corpoDoEnvio('CX-1', '29/09/2026', banco, MANHA_33)).toEqual({
+				erro: 'Escolha o banco para onde a documentação foi.',
+				campo: 'banco',
+			})
+	})
+	it('a lista é a da API, com a Caixa como padrão do diálogo', () => {
+		expect(BANCOS.map(b => b.valor)).toEqual(['CAIXA', 'BANCO_DO_BRASIL', 'BRADESCO', 'ITAU', 'SANTANDER'])
+		expect(BANCOS[0]).toEqual({ valor: 'CAIXA', rotulo: 'Caixa Econômica Federal' })
+		expect(BANCO_PADRAO).toBe('CAIXA')
+	})
+	it('mexer no banco limpa o erro dele', () => {
+		const comErro = {
+			banco: '',
+			protocolo: 'CX-1',
+			data: '29/09/2026',
+			erroNoCampo: { campo: 'banco' as const, texto: 'x' },
+		}
+		expect(editarEnvio(comErro, 'banco', 'CAIXA')).toEqual({
+			banco: 'CAIXA',
+			protocolo: 'CX-1',
+			data: '29/09/2026',
+		})
 	})
 })

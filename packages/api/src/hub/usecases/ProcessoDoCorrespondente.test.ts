@@ -78,6 +78,7 @@ describe('hub · C02 processo do correspondente', () => {
 			const { c, p } = await processo('EM_ANALISE', {
 				protocolo: '2026-0841',
 				enviadoEm: diasAtras(11, AGORA),
+				banco: 'BANCO_DO_BRASIL',
 				criadoEm: diasAtras(15, AGORA),
 				atualizadoEm: diasAtras(10, AGORA),
 			})
@@ -176,7 +177,12 @@ describe('hub · C02 processo do correspondente', () => {
 				// os dois da aba: o devolvido já reenviado e o que ainda sobe não contam (task 54)
 				documentos: { quantidade: 2, ultimoAnexadoPor: 'Outro Corretor' },
 				simulacao: { parcelaEstimada: '1847.00' },
-				envio: { protocolo: '2026-0841', enviadoEm: diasAtras(11, AGORA) },
+				envio: {
+					protocolo: '2026-0841',
+					enviadoEm: diasAtras(11, AGORA),
+					banco: 'BANCO_DO_BRASIL',
+					bancoNome: 'Banco do Brasil',
+				},
 				analise: { desdeEm: diasAtras(10, AGORA), ultimoRetornoEm: diasAtras(3, AGORA) },
 				credito: null,
 				// processo de antes da task 03: nenhum marco gravado

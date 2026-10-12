@@ -582,7 +582,10 @@ async function conduzirAtePendencia(processoCaixaId: string, ctx: ExecutionConte
 				// TRANSICAO_DE_PROCESSO_INVALIDA. Fica anotado na spec da task 65.
 				await container
 					.resolve(RegistrarEnvioACaixa)
-					.execute({ id: processoCaixaId, protocolo: `DEMO-${Date.now()}`, enviadoEm: new Date() }, ctx)
+					.execute(
+						{ id: processoCaixaId, protocolo: `DEMO-${Date.now()}`, enviadoEm: new Date(), banco: 'CAIXA' },
+						ctx,
+					)
 				console.log('envio à Caixa registrado (DOCUMENTACAO_ENVIADA)')
 				break
 			case EtapaProcesso.DOCUMENTACAO_ENVIADA:

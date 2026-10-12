@@ -5,8 +5,12 @@
 > Econômica Federal"). Implementação anterior do marcador: `5ffce82f` e `41c6f9ff` (#144). Linha 33
 > do `docs/BACKLOG.md`.
 >
-> **Estado:** proposta, não implementada. **Dono sugerido:** sem dono; a regra do "quando o banco
-> fica gravado" é do Gabriel (pergunta 1).
+> **Estado (12/10):** decidida pelo Gabriel (todas as propostas: banco no envio, os cinco bancos,
+> backfill `CAIXA`, Caixa pré-escolhida, processo cancelado conta) e implementada. A migration é a
+> **0070** (a 0045 da spec já estava ocupada), com `-- release: hold`: o release para e espera o
+> `approve_hold` do Gabriel. Ela vai junto do deploy da API: a API de antes, sem banco, teria o envio
+> recusado pelo `CHECK` do enviado sem banco. O site pode subir antes (manda o `banco`, que a API de
+> antes ignora), nunca depois da API.
 
 ## Como é hoje
 
