@@ -21,6 +21,8 @@ describe('mudancas', () => {
 				'design/dw-hub.pen',
 				'design/telas/AUSgi.png',
 				'.claude/skills/revisar-pr/SKILL.md',
+				'docs/consulta-aceites.sql',
+				'.claude/settings.json',
 			]),
 		).toEqual(NADA)
 	})
@@ -47,7 +49,7 @@ describe('mudancas', () => {
 		})
 	})
 
-	it('o Dockerfile e os manifestos que ele copia ligam o Docker', () => {
+	it('o Dockerfile, os manifestos que ele copia e o .dockerignore (que decide o contexto) ligam o Docker', () => {
 		for (const arquivo of [
 			'packages/api/Dockerfile',
 			'bun.lock',
@@ -55,6 +57,7 @@ describe('mudancas', () => {
 			'nx.json',
 			'tsconfig.json',
 			'packages/site/package.json',
+			'.dockerignore',
 		])
 			expect(mudancas('pull_request', [arquivo]).api).toBe(true)
 	})

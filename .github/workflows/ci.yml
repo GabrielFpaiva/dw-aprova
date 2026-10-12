@@ -35,7 +35,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           if [ "$EVENTO" = pull_request ]; then
-            git diff --name-only "$BASE"...HEAD > "$RUNNER_TEMP/arquivos"
+            git diff --name-only --no-renames "$BASE"...HEAD > "$RUNNER_TEMP/arquivos"
           else
             : > "$RUNNER_TEMP/arquivos"
           fi

@@ -4,8 +4,8 @@
  *
  * - `codigo`: o `verify` (Biome, tsc, testes, e2e). Desliga só quando tudo é docs, markdown, desenho
  *   ou skill — nada disso entra em build ou teste.
- * - `api`: o `docker build` da API. Liga com `packages/api/**` e com os manifestos que o Dockerfile
- *   copia da raiz e do site.
+ * - `api`: o `docker build` da API. Liga com `packages/api/**`, com os manifestos que o Dockerfile
+ *   copia da raiz e do site, e com o `.dockerignore`.
  * - `site`: a suíte do celular (`test:e2e:celular`). Liga com `packages/site/**` e com o que muda a
  *   instalação (lockfile e `package.json` da raiz).
  * - `workflows`: o `actionlint`. Mudar um workflow liga tudo, para a própria PR exercitar o CI.
@@ -13,7 +13,10 @@
  * Push na `main` liga tudo, sempre: o release (`release.yml`) só sobe o commit cujo CI de push passou,
  * e um CI com jobs pulados também termina verde. Evento desconhecido também liga tudo.
  *
- * Uso no CI: `git diff --name-only <base>...HEAD | bun scripts/ci/mudancas.ts <evento> >> $GITHUB_OUTPUT`.
+ * `--no-renames` porque, com detecção de renome, um `git mv packages/api/x.ts docs/x.md` sai só como
+ * `docs/x.md` e a PR que apaga código passaria por "só docs".
+ *
+ * Uso no CI: `git diff --name-only --no-renames <base>...HEAD | bun scripts/ci/mudancas.ts <evento> >> $GITHUB_OUTPUT`.
  */
 export interface Mudancas {
 	codigo: boolean
@@ -34,8 +37,12 @@ function soDocumento(arquivo: string): boolean {
 	)
 }
 
-/** O que o `packages/api/Dockerfile` copia além de `packages/api`. */
+/**
+ * O que o `packages/api/Dockerfile` copia além de `packages/api`, e o `.dockerignore`, que decide o
+ * contexto do build (ignorar um manifesto por engano quebra o `COPY`).
+ */
 const MANIFESTOS_DO_DOCKER = new Set([
+	'.dockerignore',
 	'package.json',
 	'bun.lock',
 	'nx.json',
