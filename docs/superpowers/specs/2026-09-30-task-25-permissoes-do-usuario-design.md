@@ -79,3 +79,18 @@
 ## Tamanho
 
 Pequena-média: a API existe; tela, leitura e pen.
+
+## Como fechou (12/10)
+
+As quatro propostas foram decididas pelo Gabriel em 12/10.
+
+- **Diálogo D03.6 · Trocar papel** (`ifutS`, `gerente/TrocarPapel.tsx`): os quatro papéis, com o de hoje
+  marcado. O botão desliga enquanto o papel escolhido é o mesmo. O texto diz que a troca vale no próximo
+  clique, porque a API lê o papel do banco a cada requisição.
+- **Toda linha ativa** tem "Trocar papel" (`PERMISSOES` na leitura da equipe). O corretor com carteira e o
+  correspondente com processo abrem o diálogo com o campo e o botão desligados, e o texto manda passar a
+  carga pelo "Redistribuir". As recusas da API (`CARTEIRA_NAO_VAZIA`, `PROCESSOS_NAO_VAZIOS`,
+  `ULTIMO_GERENTE`) também viram texto, como rede de segurança.
+- **O próprio Gerente** troca o próprio papel. Se deixa de ser Gerente, volta ao início do Hub.
+- Com três ações na linha, a coluna AÇÕES do D03 vai de 190 a 280 px. Os seis frames D03 mudaram junto, e
+  a rolagem do desktop estreito (#235) aumentou o mesmo tanto. A A11 do admin continua com duas ações.

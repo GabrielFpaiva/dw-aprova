@@ -3,6 +3,7 @@ import { ConvidarUsuario, ReenviarConvite } from './ConviteDaEquipe'
 import { ConfirmarDesativacao, DesativarCorretor } from './DesativarCorretor'
 import { Equipe, type EquipeProps } from './Equipe'
 import { Padrao as DoAdmin } from './Equipe.a11.stories'
+import { TrocarPapel } from './TrocarPapel'
 
 const meta: Meta<typeof Equipe> = {
 	title: 'Hub/Gerente/D03 Equipe',
@@ -13,12 +14,30 @@ export default meta
 
 const doAdmin = DoAdmin.args as EquipeProps
 
-/** A A11 do admin com o que muda para o Gerente: o menu dele e o Sérgio, antes admin de imóveis, Gerente. */
+const trocarPapel = { id: 'permissoes', rotulo: 'Trocar papel' }
+
+/**
+ * A A11 do admin com o que muda para o Gerente: o menu dele, o Sérgio, antes admin de imóveis, Gerente, e o
+ * "Trocar papel" em toda linha ativa (task 25), entre o "Redistribuir" e o "Desativar".
+ */
 const args: EquipeProps = {
 	...doAdmin,
 	doGerente: true,
 	corretores: { valor: 8, detalhe: '2 sem cliente novo há 7 dias' },
-	pessoas: doAdmin.pessoas.map(p => (p.id === '5' ? { ...p, perfil: 'Gerente' } : p)),
+	pessoas: doAdmin.pessoas.map(p => {
+		const comPapel =
+			p.acoes.length > 1
+				? {
+						...p,
+						acoes: [
+							...p.acoes.slice(0, -1).filter(a => a.id !== 'permissoes'),
+							trocarPapel,
+							...p.acoes.slice(-1),
+						],
+					}
+				: p
+		return p.id === '5' ? { ...comPapel, perfil: 'Gerente' } : comPapel
+	}),
 }
 
 export const Padrao: StoryObj<typeof Equipe> = {
@@ -145,5 +164,38 @@ export const Reenviar: StoryObj<typeof Equipe> = {
 	args: {
 		...args,
 		sobreposicao: <ReenviarConvite nome="Paulo Nunes" email="paulo.nunes@dwimoveisjp.com.br" />,
+	},
+}
+
+/** D03.6 (task 25): "Trocar papel" na linha do Sérgio, com o Financeiro escolhido. */
+export const TrocarOPapel: StoryObj<typeof Equipe> = {
+	parameters: { fidelity: { pen: 'ifutS', kind: 'screens' } },
+	args: {
+		...args,
+		sobreposicao: (
+			<TrocarPapel
+				nome="Sérgio Prado"
+				subtitulo="Gerente · sergio.prado@dwaprova.com.br"
+				papelAtual="GERENTE"
+				papel="FINANCEIRO"
+			/>
+		),
+	},
+}
+
+/** Corretor com carteira: o diálogo abre, diz que a carteira passa antes, e o botão fica desligado. Sem nó no pen. */
+export const TrocarOPapelComCarteira: StoryObj<typeof Equipe> = {
+	name: 'D03 · Trocar papel de quem tem carteira',
+	args: {
+		...args,
+		sobreposicao: (
+			<TrocarPapel
+				nome="Diego Barros"
+				subtitulo="Corretor · diego.barros@dwaprova.com.br"
+				papelAtual="CORRETOR"
+				papel="CORRETOR"
+				bloqueio='Diego Barros tem 27 clientes na carteira. Passe a carteira pelo "Redistribuir" da linha antes de trocar o papel.'
+			/>
+		),
 	},
 }

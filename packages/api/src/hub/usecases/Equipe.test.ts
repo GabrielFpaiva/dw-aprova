@@ -216,13 +216,15 @@ describe('hub · A11 equipe', () => {
 		expect(tela.contagem.ADMINISTRADORES).toBe(1)
 	})
 
-	it('as ações de cada linha saem daqui: redistribuir quem tem carga, permissões para admin, reativar desativado', async () => {
+	/** Task 25 (decisão de 12/10): "Trocar papel" (`PERMISSOES`) em toda linha ativa, corretor e correspondente inclusive. */
+	it('as ações de cada linha saem daqui: redistribuir quem tem carga, trocar papel de todo ativo, reativar desativado', async () => {
 		await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, OUTRO_CORRETOR))
 
 		const { pessoas } = await ler()
 		const acoes = Object.fromEntries(pessoas.map(p => [p.nome, p.acoes]))
 
-		expect(acoes['Corretor de Teste']).toEqual(['REDISTRIBUIR', 'DESATIVAR'])
+		expect(acoes['Corretor de Teste']).toEqual(['REDISTRIBUIR', 'PERMISSOES', 'DESATIVAR'])
+		expect(acoes['Correspondente de Teste']).toEqual(['REDISTRIBUIR', 'PERMISSOES', 'DESATIVAR'])
 		expect(acoes['Admin Geral de Teste']).toEqual(['PERMISSOES', 'DESATIVAR'])
 		expect(acoes['Outro Corretor']).toEqual(['REATIVAR'])
 	})

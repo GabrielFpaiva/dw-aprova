@@ -8,12 +8,15 @@ import {
 	exigeDestino,
 	mensagemDoErroDaEquipe,
 	mensagemDoErroDaLiberacao,
+	mensagemDoErroDaTrocaDePapel,
 	mensagemDoErroDoBloqueio,
 	mensagemDoErroDoConvite,
 	papelDoFiltroNaApi,
 	pedeDestino,
 	prazoDoPedido,
+	quemSegueATrocaDePapel,
 	subtituloDaVisaoGeral,
+	textoDaTrocaDePapel,
 } from './gerente'
 
 describe('hub · prazo do pedido do titular (A15 e visão geral do Gerente)', () => {
@@ -282,5 +285,54 @@ describe('hub · o link do convite na origem do site', () => {
 				'https://www.dwimoveisjp.com.br',
 			),
 		).toBe('https://www.dwimoveisjp.com.br/dwhub/convite/abc?email=ana%40dw.com&nome=Ana')
+	})
+})
+
+/** Task 25 (decisão de 12/10): "Trocar papel" em toda linha ativa da D03. */
+describe('hub · trocar o papel de alguém da equipe (D03.6)', () => {
+	const pessoa = (papel: string, carga: number | null) => ({ nome: 'Diego Barros', papel, carga })
+
+	it('corretor com carteira e correspondente com processo não trocam: o diálogo diz o que fazer antes', () => {
+		expect(quemSegueATrocaDePapel(pessoa('CORRETOR', 27))).toBe(
+			'Diego Barros tem 27 clientes na carteira. Passe a carteira pelo "Redistribuir" da linha antes de trocar o papel.',
+		)
+		expect(quemSegueATrocaDePapel(pessoa('CORRETOR', 1))).toBe(
+			'Diego Barros tem 1 cliente na carteira. Passe a carteira pelo "Redistribuir" da linha antes de trocar o papel.',
+		)
+		expect(quemSegueATrocaDePapel(pessoa('CORRESPONDENTE', 3))).toBe(
+			'Diego Barros tem 3 processos abertos. Passe os processos pelo "Redistribuir" da linha antes de trocar o papel.',
+		)
+	})
+
+	it('sem carga, e o Gerente e o financeiro, trocam', () => {
+		expect(quemSegueATrocaDePapel(pessoa('CORRETOR', 0))).toBeNull()
+		expect(quemSegueATrocaDePapel(pessoa('CORRESPONDENTE', null))).toBeNull()
+		expect(quemSegueATrocaDePapel(pessoa('GERENTE', null))).toBeNull()
+		expect(quemSegueATrocaDePapel(pessoa('FINANCEIRO', null))).toBeNull()
+	})
+
+	it('o texto diz o papel novo, e nada antes de escolher', () => {
+		expect(textoDaTrocaDePapel('Sérgio Prado', 'FINANCEIRO')).toBe(
+			'Sérgio Prado passa a usar o Hub como Financeiro já no próximo clique. A troca fica na auditoria.',
+		)
+		expect(textoDaTrocaDePapel('Sérgio Prado', '')).toBeNull()
+	})
+
+	it('as recusas da API viram texto', () => {
+		expect(mensagemDoErroDaTrocaDePapel(new ErroDaApi(409, 'ULTIMO_GERENTE'), 'Sérgio Prado')).toBe(
+			'A equipe precisa de pelo menos um Gerente. Troque o papel de outra pessoa para Gerente antes.',
+		)
+		expect(mensagemDoErroDaTrocaDePapel(new ErroDaApi(409, 'CARTEIRA_NAO_VAZIA'), 'Diego Barros')).toBe(
+			'Diego Barros ainda tem carteira (clientes, negociações ou visitas). Passe a carteira pelo "Redistribuir" da linha antes de trocar o papel.',
+		)
+		expect(mensagemDoErroDaTrocaDePapel(new ErroDaApi(409, 'PROCESSOS_NAO_VAZIOS'), 'Rodrigo Caldas')).toBe(
+			'Rodrigo Caldas ainda tem processos abertos. Passe os processos pelo "Redistribuir" da linha antes de trocar o papel.',
+		)
+		expect(mensagemDoErroDaTrocaDePapel(new ErroDaApi(404, 'USUARIO_NAO_ENCONTRADO'), 'Diego Barros')).toBe(
+			'Diego Barros não está mais na equipe. Recarregue a página.',
+		)
+		expect(mensagemDoErroDaTrocaDePapel(new Error('rede'), 'Diego Barros')).toBe(
+			'Não foi possível concluir. Tente de novo.',
+		)
 	})
 })

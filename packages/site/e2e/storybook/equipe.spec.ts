@@ -22,7 +22,10 @@ for (const tela of ['admin-a11', 'gerente-d03']) {
 					return true
 				}),
 			).toBe(true)
-			for (const nome of ['Redistribuir', 'Desativar']) {
+			// o D03 tem três ações por linha desde a task 25
+			for (const nome of tela === 'gerente-d03'
+				? ['Redistribuir', 'Trocar papel', 'Desativar']
+				: ['Redistribuir', 'Desativar']) {
 				const botao = linha.getByRole('button', { name: nome, exact: true })
 				await botao.click({ trial: true, timeout: 3_000 })
 				// Visível no DOM não basta: o centro não pode estar atrás do overflow:hidden do painel.

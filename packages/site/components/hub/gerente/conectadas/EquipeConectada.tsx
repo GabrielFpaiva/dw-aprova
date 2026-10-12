@@ -13,10 +13,13 @@ import {
 	destinosDaCarteira,
 	exigeDestino,
 	mensagemDoErroDaEquipe,
+	mensagemDoErroDaTrocaDePapel,
 	mensagemDoErroDoConvite,
 	pedeDestino,
+	quemSegueATrocaDePapel,
 } from '@/lib/hub/gerente'
 import { pendente } from '@/lib/hub/pendencias'
+import { usePerfil } from '@/lib/hub/perfil'
 import { useAcao } from '@/lib/hub/useAcao'
 import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { papelLegivel } from '@/lib/papeis'
@@ -27,6 +30,7 @@ import { ConvidarUsuario, LinkDoConvite, ReenviarConvite, type ValoresDoConvite 
 import { ConfirmarDesativacao, DesativarCorretor } from '../DesativarCorretor'
 import { type AbaEquipe, Equipe } from '../Equipe'
 import { NAVBAR_DO_GERENTE } from '../navbar'
+import { TrocarPapel } from '../TrocarPapel'
 
 type AcaoDaEquipe = 'REDISTRIBUIR' | 'PERMISSOES' | 'DESATIVAR' | 'REATIVAR' | 'REENVIAR_CONVITE'
 type SituacaoPessoa = 'ATIVO' | 'SOBRECARREGADO' | 'DESATIVADO' | 'CONVITE_PENDENTE'
@@ -65,7 +69,7 @@ const SITUACAO: Record<SituacaoPessoa, { rotulo: string; tom: TomSelo }> = {
 
 const ROTULO_DA_ACAO: Record<AcaoDaEquipe, string> = {
 	REDISTRIBUIR: 'Redistribuir',
-	PERMISSOES: 'Permissões',
+	PERMISSOES: 'Trocar papel',
 	DESATIVAR: 'Desativar',
 	REATIVAR: 'Reativar',
 	REENVIAR_CONVITE: 'Reenviar convite',
@@ -145,6 +149,12 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 	const [reenviando, setReenviando] = useState<EquipeLida['pessoas'][number] | null>(null)
 	/** Depois de convidar ou reenviar: o link para o Gerente copiar (08/10). */
 	const [linkAberto, setLinkAberto] = useState<LinkAberto | null>(null)
+	/** "Trocar papel" da linha (D03.6, task 25): quem e o papel escolhido. */
+	const [trocandoPapel, setTrocandoPapel] = useState<{
+		pessoa: EquipeLida['pessoas'][number]
+		papel: string
+	} | null>(null)
+	const { perfil } = usePerfil()
 	const navbar = {
 		...NAVBAR_DO_GERENTE,
 		ativa: 'equipe' as const,
@@ -165,9 +175,12 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 
 	async function agir(pessoaId: string, acaoId: string) {
 		if (acaoId === 'REDISTRIBUIR') return pendente('redistribuir-carteira-pela-linha')()
-		if (acaoId === 'PERMISSOES') return pendente('permissoes-do-usuario')()
 		setErro(undefined)
 		const pessoa = pessoas.find(p => p.id === pessoaId)
+		if (acaoId === 'PERMISSOES' && pessoa) {
+			setErroDoDialogo(undefined)
+			return setTrocandoPapel({ pessoa, papel: pessoa.papel })
+		}
 		if (acaoId === 'REENVIAR_CONVITE' && pessoa) {
 			setErroDoDialogo(undefined)
 			return setReenviando(pessoa)
@@ -229,6 +242,28 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 			setErroDoDialogo(
 				mensagemDoErroDaEquipe(e, pessoas.find(p => p.id === destinoId)?.nome, desativando.papel),
 			)
+		} finally {
+			setEnviando(false)
+		}
+	}
+
+	async function trocarPapel() {
+		if (!trocandoPapel) return
+		const { pessoa, papel } = trocandoPapel
+		setEnviando(true)
+		setErroDoDialogo(undefined)
+		try {
+			await chamarApi(`/equipe/${pessoa.id}/papel`, { metodo: 'PATCH', corpo: { papel } })
+			// o próprio Gerente que deixou de ser Gerente não lê mais esta tela: volta ao início do Hub
+			if (pessoa.id === perfil?.id && papel !== 'GERENTE') {
+				window.location.assign('/dwhub')
+				return
+			}
+			// fecha com a lista já relida, como a desativação
+			await leitura.recarregar()
+			setTrocandoPapel(null)
+		} catch (e) {
+			setErroDoDialogo(mensagemDoErroDaTrocaDePapel(e, pessoa.nome))
 		} finally {
 			setEnviando(false)
 		}
@@ -401,6 +436,21 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 								aoMudar={(campo, valor) => setConvite({ ...convite, [campo]: valor })}
 								aoCancelar={() => setConvite(null)}
 								aoEnviar={enviarConvite}
+							/>
+						) : null}
+						{trocandoPapel ? (
+							<TrocarPapel
+								key="trocar-papel"
+								nome={trocandoPapel.pessoa.nome}
+								subtitulo={`${papelLegivel(trocandoPapel.pessoa.papel)} · ${trocandoPapel.pessoa.email}`}
+								papelAtual={trocandoPapel.pessoa.papel}
+								papel={trocandoPapel.papel}
+								bloqueio={quemSegueATrocaDePapel(trocandoPapel.pessoa)}
+								enviando={enviando}
+								erro={erroDoDialogo}
+								aoEscolher={papel => setTrocandoPapel({ ...trocandoPapel, papel })}
+								aoCancelar={() => setTrocandoPapel(null)}
+								aoConfirmar={trocarPapel}
 							/>
 						) : null}
 						{reenviando ? (
