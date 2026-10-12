@@ -42,15 +42,26 @@ export function estadoDaPaginacao(
 /**
  * A página para onde a tela volta quando a pedida veio vazia depois do fim (o link antigo, um filtro que
  * encolheu o recorte): a última que tem linha. `null` quando não há para onde voltar.
+ *
+ * `relendo`: a leitura ainda vai à API. A página vazia pode ser a do cache, de quando a lista era menor;
+ * voltar por ela levava para trás antes de a resposta da vez mostrar a página já com linhas (review da #247).
  */
-export function paginaDeVolta(pagina: PaginaDaLista | undefined, linhas: number): number | null {
-	if (!pagina || linhas > 0 || pagina.atual <= 1) return null
+export function paginaDeVolta(
+	pagina: PaginaDaLista | undefined,
+	linhas: number,
+	relendo = false,
+): number | null {
+	if (relendo || !pagina || linhas > 0 || pagina.atual <= 1) return null
 	const ultima = ultimaPagina(pagina)
 	return pagina.atual > ultima ? ultima : null
 }
 
-/** A `?pagina=` da URL: inteiro a partir de 1, como a API aceita. O resto é a primeira. */
+/**
+ * A `?pagina=` da URL: inteiro a partir de 1, como a API aceita. O resto é a primeira, inclusive o número
+ * acima do inteiro seguro, que a API recusa (`z.number().int()`) e derrubava a tela (review da #247).
+ */
 export function lerPagina(consulta: ConsultaDaUrl): number {
 	const valor = consulta.get('pagina') ?? ''
-	return /^[1-9]\d*$/.test(valor) ? Number(valor) : 1
+	const n = /^[1-9]\d*$/.test(valor) ? Number(valor) : 1
+	return Number.isSafeInteger(n) ? n : 1
 }

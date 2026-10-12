@@ -47,10 +47,21 @@ describe('hub · a paginação das listas (task 42)', () => {
 		expect(paginaDeVolta(P(1, 0), 0)).toBeNull()
 		expect(paginaDeVolta(undefined, 0)).toBeNull()
 	})
+	/**
+	 * Review da #247: a página vazia pode ser do cache, com a releitura a caminho e a lista já maior. A
+	 * volta espera a resposta da vez: relendo, nada.
+	 */
+	it('relendo, a página vazia do cache não manda voltar', () => {
+		expect(paginaDeVolta(P(4, 132), 0, true)).toBeNull()
+		expect(paginaDeVolta(P(4, 132), 0, false)).toBe(3)
+	})
 	it('a página da URL: inteiro a partir de 1; o resto é a primeira', () => {
 		const da = (valor: string | null) =>
 			lerPagina(new URLSearchParams(valor === null ? '' : `pagina=${valor}`))
 		expect(da('2')).toBe(2)
 		for (const valor of [null, '', '0', '-1', '1.5', 'abc', '2abc']) expect(da(valor)).toBe(1)
+		// review da #247: acima do inteiro seguro a API recusa (`z.number().int()`) e a tela caía no erro
+		expect(da(String(Number.MAX_SAFE_INTEGER))).toBe(Number.MAX_SAFE_INTEGER)
+		for (const valor of ['100000000000000000000', '9'.repeat(400)]) expect(da(valor)).toBe(1)
 	})
 })

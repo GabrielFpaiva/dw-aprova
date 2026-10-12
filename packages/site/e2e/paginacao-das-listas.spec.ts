@@ -120,3 +120,29 @@ test('o link de uma página depois do fim volta para a última', async ({ page }
 	await expect(page).toHaveURL(/\/dwhub\/clientes\?pagina=3$/, { timeout: 30_000 })
 	await expect(paginacao(page)).toContainText('Mostrando 101–132 de 132')
 })
+
+/**
+ * Review da #247 (seção 6 da `revisar-pr`): chegar à última página pelo teclado desliga a Próxima, e o
+ * botão `disabled` perde o foco, que caía no começo da tela. O foco passa ao outro botão; o mesmo ao
+ * chegar à primeira pela Anterior.
+ */
+test('pelo teclado, chegar à primeira ou à última página deixa o foco na paginação', async ({ page }) => {
+	await carteira(page)
+	await entrarComoGerente(page)
+	await page.goto('/dwhub/clientes?pagina=2')
+	await expect(paginacao(page)).toContainText('Mostrando 51–100 de 132', { timeout: 30_000 })
+
+	await paginacao(page).getByRole('button', { name: 'Próxima' }).focus()
+	await page.keyboard.press('Enter')
+	await expect(paginacao(page)).toContainText('Mostrando 101–132 de 132')
+	await expect(paginacao(page).getByRole('button', { name: 'Próxima' })).toBeDisabled()
+	await expect(paginacao(page).getByRole('button', { name: 'Anterior' })).toBeFocused()
+
+	await page.keyboard.press('Enter')
+	await expect(paginacao(page)).toContainText('Mostrando 51–100 de 132')
+	await expect(paginacao(page).getByRole('button', { name: 'Anterior' })).toBeFocused()
+	await page.keyboard.press('Enter')
+	await expect(paginacao(page)).toContainText('Mostrando 1–50 de 132')
+	await expect(paginacao(page).getByRole('button', { name: 'Anterior' })).toBeDisabled()
+	await expect(paginacao(page).getByRole('button', { name: 'Próxima' })).toBeFocused()
+})

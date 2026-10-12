@@ -69,7 +69,7 @@ export function AuditoriaConectada({ iniciais }: { iniciais: string }) {
 		{ manterAoTrocar: true },
 	)
 	const lida = leitura.estado === 'pronta' ? leitura.dados : undefined
-	const paginas = usePaginaNaUrl(consulta, trocar, lida?.pagina, lida?.eventos.length ?? 0)
+	const paginas = usePaginaNaUrl(consulta, trocar, lida?.pagina, lida?.eventos.length ?? 0, leitura.relendo)
 	const navbar = { ativa: undefined, iniciais, acao: { rotulo: 'Ver detalhe', icone: ScanSearch } }
 	if (leitura.estado !== 'pronta')
 		return (

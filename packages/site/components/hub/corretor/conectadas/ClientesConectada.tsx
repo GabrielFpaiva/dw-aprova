@@ -53,7 +53,7 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 		manterAoTrocar: true,
 	})
 	const lida = leitura.estado === 'pronta' ? leitura.dados : undefined
-	const paginas = usePaginaNaUrl(consulta, trocar, lida?.pagina, lida?.clientes.length ?? 0)
+	const paginas = usePaginaNaUrl(consulta, trocar, lida?.pagina, lida?.clientes.length ?? 0, leitura.relendo)
 	const aoNovoCliente = () => navegar('/dwhub/clientes/novo')
 	const navbar = {
 		ativa: 'clientes' as const,

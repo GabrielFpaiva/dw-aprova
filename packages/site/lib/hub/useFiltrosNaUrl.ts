@@ -90,17 +90,19 @@ export function useBuscaNaUrl(
  * A página da lista na URL (`?pagina=`, task 42): o que vai à API (nada na primeira, que é o caminho de
  * sempre e a chave do cache), o ir para outra página, que entra no histórico (o Voltar volta à página de
  * antes), e a volta para a última quando a pedida veio vazia depois do fim (o link antigo, o recorte que
- * encolheu), que substitui.
+ * encolheu), que substitui. `relendo` (o da `useLeitura`): a volta espera a resposta da vez, e não age
+ * sobre a página vazia do cache (review da #247).
  */
 export function usePaginaNaUrl(
 	consulta: ConsultaDaUrl,
 	trocar: TrocarFiltros,
 	lida: PaginaDaLista | undefined,
 	linhas: number,
+	relendo: boolean,
 ): { naApi: string | null; aoIrPara: (pagina: number) => void } {
 	const pagina = lerPagina(consulta)
 	const naUrl = (n: number) => (n === 1 ? null : String(n))
-	const volta = paginaDeVolta(lida, linhas)
+	const volta = paginaDeVolta(lida, linhas, relendo)
 	const trocarAtual = useRef(trocar)
 	trocarAtual.current = trocar
 	useEffect(() => {
