@@ -8,10 +8,13 @@ import {
 	MockDocumentoRepository,
 	MockEventoDocumentoRepository,
 } from '@documento/repositories'
+import { Usuario } from '@equipe/entities'
+import { MockUsuarioRepository } from '@equipe/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
+import { Carimbador, type Marca, MockCarimbador } from '@shared/pdf'
 import { MockDocumentoStorage } from '@shared/storage'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
@@ -32,6 +35,14 @@ const correspondente = {
 }
 
 const FOTO = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])
+const PDF = new TextEncoder().encode('%PDF-1.7\n% o PDF do cliente\n')
+
+/** O carimbador que não consegue carimbar (PDF protegido por senha, corrompido). */
+class CarimbadorQueFalha extends Carimbador {
+	async carimbar(_bytes: Uint8Array, _contentType: string, _marca: Marca): Promise<Uint8Array> {
+		throw new Error('Input document to `PDFDocument.load` is encrypted')
+	}
+}
 
 describe('AbrirArquivoDoDocumento — o visualizador da C03', () => {
 	let documentos: MockDocumentoRepository
@@ -40,6 +51,8 @@ describe('AbrirArquivoDoDocumento — o visualizador da C03', () => {
 	let eventos: MockEventoDocumentoRepository
 	let storage: MockDocumentoStorage
 	let acessos: MockAcessoDocumentoRepository
+	let usuarios: MockUsuarioRepository
+	let carimbador: Carimbador
 	let negociacaoId: string
 	let documentoId: string
 
@@ -52,6 +65,19 @@ describe('AbrirArquivoDoDocumento — o visualizador da C03', () => {
 		eventos = new MockEventoDocumentoRepository()
 		storage = new MockDocumentoStorage()
 		acessos = new MockAcessoDocumentoRepository()
+		usuarios = new MockUsuarioRepository()
+		carimbador = new MockCarimbador()
+		await usuarios.save(
+			Usuario.restore({
+				id: CORRESPONDENTE,
+				nome: 'Rodrigo Caldas',
+				email: 'correspondente@dw.com',
+				papel: Papel.CORRESPONDENTE,
+				codigoCorretor: null,
+				ativo: true,
+				disponivel: true,
+			}),
+		)
 
 		await clientes.save(
 			Cliente.restore({
@@ -90,10 +116,33 @@ describe('AbrirArquivoDoDocumento — o visualizador da C03', () => {
 	})
 
 	const abrir = (ctx: typeof corretor = corretor, id = documentoId) =>
-		new AbrirArquivoDoDocumento(documentos, negociacoes, clientes, eventos, storage, acessos).execute(
-			{ id },
-			ctx,
+		new AbrirArquivoDoDocumento(
+			documentos,
+			negociacoes,
+			clientes,
+			eventos,
+			storage,
+			acessos,
+			usuarios,
+			carimbador,
+		).execute({ id }, ctx)
+
+	/** Um PDF anexado pelo corretor na mesma negociação. */
+	const anexarPdf = async () => {
+		const { documentoId: id } = await new IniciarAnexo(documentos, negociacoes, clientes, storage).execute(
+			{
+				negociacaoId,
+				tipo: TipoDocumento.RG_CPF,
+				nomeArquivo: 'rg.pdf',
+				contentType: 'application/pdf',
+				tamanhoBytes: PDF.length,
+			},
+			corretor,
 		)
+		storage.enviados.set(`documento/${id}`, { bytes: PDF, contentType: 'application/pdf' })
+		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage, acessos).execute({ id }, corretor)
+		return id
+	}
 
 	/** Negociação encerrada há mais de 30 dias — o corretor perdeu o acesso. */
 	const encerrarHaMuitoTempo = async () => {
@@ -114,12 +163,80 @@ describe('AbrirArquivoDoDocumento — o visualizador da C03', () => {
 		)
 	}
 
-	it('devolve o arquivo original, sem carimbo, com o tipo e o nome de verdade', async () => {
+	/** Task 34: a imagem segue imagem, sem carimbo: a C03 precisa do zoom e do giro. */
+	it('a imagem sai como foi enviada, byte a byte, sem passar pelo carimbador', async () => {
 		const arquivo = await abrir(correspondente)
 
 		expect(arquivo.bytes).toEqual(FOTO)
 		expect(arquivo.contentType).toBe('image/jpeg')
 		expect(arquivo.nomeArquivo).toBe('conta de luz.jpg')
+		expect((carimbador as MockCarimbador).ultimaMarca).toBeUndefined()
+	})
+
+	/**
+	 * Task 34 (decisão 7 da supertask, Gabriel em 12/10): todo PDF que sai desta rota sai carimbado com a
+	 * marca da abertura, que aponta para o evento `ABERTURA` daquela chamada. O leitor do navegador e a
+	 * aba do celular não mostram mais o original sem marca.
+	 */
+	it('o PDF sai carimbado com a marca da abertura, que aponta para o evento gravado', async () => {
+		const id = await anexarPdf()
+		const arquivo = await abrir(correspondente, id)
+
+		const [evento] = await eventos.listarPorDocumento(id)
+		expect(evento?.acao).toBe(AcaoDocumento.ABERTURA)
+		expect((carimbador as MockCarimbador).ultimaMarca).toEqual({
+			acao: 'ABERTURA',
+			nome: 'Rodrigo Caldas',
+			papel: Papel.CORRESPONDENTE,
+			em: evento?.em as Date,
+			registroId: evento?.id as string,
+		})
+		expect(new TextDecoder().decode(arquivo.bytes)).toBe(`CARIMBADO:Rodrigo Caldas|${evento?.id}`)
+		expect(arquivo.contentType).toBe('application/pdf')
+		expect(arquivo.nomeArquivo).toBe('rg.pdf')
+	})
+
+	/**
+	 * Review da #249 (P1, seção 7 da `revisar-pr`): o `baixar` do storage devolve o `content-type` cru, com
+	 * parâmetro, ou `application/octet-stream` sem cabeçalho. Decidir por ele mandava o PDF original, sem
+	 * marca. Quem decide é o tipo que o documento validou na confirmação.
+	 */
+	it('o tipo cru do storage não decide: PDF com parâmetro ou sem cabeçalho sai carimbado', async () => {
+		const id = await anexarPdf()
+		for (const cru of ['application/pdf; charset=binary', 'application/octet-stream']) {
+			storage.enviados.set(`documento/${id}`, { bytes: PDF, contentType: cru })
+			;(carimbador as MockCarimbador).ultimaMarca = undefined
+			const arquivo = await abrir(correspondente, id)
+			expect((carimbador as MockCarimbador).ultimaMarca?.acao).toBe('ABERTURA')
+			expect(new TextDecoder().decode(arquivo.bytes)).toStartWith('CARIMBADO:')
+			expect(arquivo.contentType).toBe('application/pdf')
+		}
+	})
+
+	it('a imagem servida sem cabeçalho sai com o tipo validado, sem carimbo', async () => {
+		storage.enviados.set(`documento/${documentoId}`, { bytes: FOTO, contentType: 'application/octet-stream' })
+		const arquivo = await abrir(correspondente)
+		expect(arquivo.bytes).toEqual(FOTO)
+		expect(arquivo.contentType).toBe('image/jpeg')
+		expect((carimbador as MockCarimbador).ultimaMarca).toBeUndefined()
+	})
+
+	it('sem o nome de quem abre (usuário sumido), a marca leva o e-mail', async () => {
+		const id = await anexarPdf()
+		await abrir(corretor, id)
+		expect((carimbador as MockCarimbador).ultimaMarca?.nome).toBe('corretor@dw.com')
+	})
+
+	/**
+	 * Nada sai sem marca: o PDF que não carimba é recusado. A abertura fica registrada (o evento é o que a
+	 * marca citaria, e foi gravado antes de carimbar), como a janela que o `BaixarDocumento` aceita.
+	 */
+	it('o PDF que não carimba responde DOCUMENTO_NAO_CARIMBAVEL, sem devolver o original', async () => {
+		const id = await anexarPdf()
+		carimbador = new CarimbadorQueFalha()
+
+		expect(await erroDe(abrir(correspondente, id))).toMatchObject({ code: 'DOCUMENTO_NAO_CARIMBAVEL' })
+		expect((await eventos.listarPorDocumento(id)).map(e => e.acao)).toEqual([AcaoDocumento.ABERTURA])
 	})
 
 	it('registra uma abertura, e não um download', async () => {

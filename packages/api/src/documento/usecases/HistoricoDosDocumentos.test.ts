@@ -127,6 +127,8 @@ describe('HistoricoDosDocumentos — a linha do tempo da B09', () => {
 			r.eventos,
 			storage,
 			r.acessos,
+			r.usuarios,
+			new MockCarimbador(),
 		).execute({ id }, quem)
 	}
 

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { rotasExternas, rotasInternas } from '@documento/handlers'
 import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
+import { AbrirArquivoDoDocumento } from '@documento/usecases'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
@@ -11,6 +12,7 @@ import { Papel } from '@shared/auth/Papel'
 import type { HonoEnv } from '@shared/http/HonoEnv'
 import { createRouter } from '@shared/http/Router'
 import { SHARED_REGISTRY } from '@shared/registry'
+import { BaseError } from '@shared/types/BaseError'
 import { registerAll } from '@shared/types/Registry'
 import { Hono } from 'hono'
 import { container } from 'tsyringe-neo'
@@ -190,6 +192,30 @@ describe('rotas do documento', () => {
 
 		expect(resposta.status).toBe(404)
 		expect(await resposta.json()).toEqual({ error: 'DOCUMENTO_NAO_ENCONTRADO' })
+	})
+
+	/** Task 34: o PDF que não carimba não sai; a rota responde 409 com o código, e a tela o explica. */
+	it('GET /documentos/:id/arquivo mapeia DOCUMENTO_NAO_CARIMBAVEL para 409', async () => {
+		const recusa = {
+			name: 'abrir_arquivo_do_documento',
+			execute: async () => {
+				throw new BaseError('DOCUMENTO_NAO_CARIMBAVEL')
+			},
+		}
+		const appComRecusa = new Hono<HonoEnv>()
+		appComRecusa.use('*', async (c, next) => {
+			c.set('usuario', { id: CORRESPONDENTE, email: 'correspondente@dw.com', papel: Papel.CORRESPONDENTE })
+			await next()
+		})
+		container.register(AbrirArquivoDoDocumento, { useValue: recusa as unknown as AbrirArquivoDoDocumento })
+		try {
+			rotasInternas(createRouter(appComRecusa))
+			const resposta = await appComRecusa.request(`/documentos/${randomUUID()}/arquivo`)
+			expect(resposta.status).toBe(409)
+			expect(await resposta.json()).toEqual({ error: 'DOCUMENTO_NAO_CARIMBAVEL' })
+		} finally {
+			container.register(AbrirArquivoDoDocumento, { useClass: AbrirArquivoDoDocumento })
+		}
 	})
 
 	it('a confirmação externa exige token de cliente e usa o id da rota', async () => {

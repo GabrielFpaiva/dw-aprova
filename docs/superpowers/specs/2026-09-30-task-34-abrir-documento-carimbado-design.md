@@ -5,8 +5,11 @@
 > que trocou o `iframe` por "Abrir o PDF em outra aba" abaixo de 900 px. Linha 34 do
 > `docs/BACKLOG.md`.
 >
-> **Estado:** proposta, não implementada. **Dono sugerido:** sem dono. **Pede o ok do Gabriel no
-> texto da marca** (pergunta 1) antes do código.
+> **Estado (12/10):** decidida pelo Gabriel (todas as propostas) e implementada. A marca da abertura é
+> "Aberto por <nome> (<papel>) · <data hora> · DW Hub · registro <id>", com o papel por extenso e sem
+> gênero fixo nas duas marcas. O PDF que não carimba é recusado (409 `DOCUMENTO_NAO_CARIMBAVEL`), e o
+> correspondente ganhou "Abrir o PDF em outra aba" no celular. O pen acompanhou: `CrnpO` (o link) e
+> `Emr9e` (o rodapé novo).
 
 ## Como é hoje
 

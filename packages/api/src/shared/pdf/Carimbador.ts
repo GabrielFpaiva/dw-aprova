@@ -1,5 +1,5 @@
 /**
- * A marca que vai no rodapé de cada página do arquivo baixado.
+ * A marca que vai no rodapé de cada página do arquivo baixado, ou do PDF aberto no Hub (task 34).
  *
  * Não carrega CPF: a tabela `usuario` não tem esse dado — CPF pertence a `cliente`, não a
  * quem baixa. `registroId` é o id da linha em `evento_documento` que registrou este
@@ -9,6 +9,11 @@
  * acrescentar dado pessoal novo ao sistema.
  */
 export interface Marca {
+	/**
+	 * O verbo do rodapé (task 34): `ABERTURA` é o PDF lido no Hub ("Aberto por"), `DOWNLOAD` é o arquivo
+	 * que sai para fora ("Baixado por"). O `registroId` aponta para o evento da mesma ação.
+	 */
+	readonly acao: 'ABERTURA' | 'DOWNLOAD'
 	readonly nome: string
 	readonly papel: string
 	readonly em: Date

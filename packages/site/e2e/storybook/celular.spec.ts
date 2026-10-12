@@ -361,6 +361,22 @@ test('o PDF abre em outra aba no celular e no iframe no desktop', async ({ page 
 	await expect(link).toBeHidden()
 })
 
+/**
+ * Task 34: o PDF chega da API com a marca da abertura, e o correspondente também o abre em outra aba no
+ * celular, ao lado do "Baixar para enviar ao banco" (que pede a finalidade e registra o download).
+ */
+test('na C03 a 390 px, o correspondente abre o PDF em outra aba e ainda baixa para o banco', async ({
+	page,
+}) => {
+	const [pdf] = (await storiesDe(page, ['C03'])).filter(s => s.id.endsWith('--com-pdf-no-celular'))
+	await page.setViewportSize({ width: 390, height: 844 })
+	await abrir(page, (pdf as Entrada).id)
+	const link = page.getByRole('link', { name: 'Abrir o PDF em outra aba' })
+	await expect(link).toBeVisible()
+	await expect(link).toHaveAttribute('target', '_blank')
+	await expect(page.getByRole('button', { name: 'Baixar para enviar ao banco' })).toBeVisible()
+})
+
 /** Com o diálogo aberto, a tela de trás não rola junto (P2 da frente N2 no anexo B). */
 test('a página atrás do diálogo não rola', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 667 })
