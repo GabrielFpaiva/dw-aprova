@@ -23691,7 +23691,7 @@
                       "name": "PARADO HÁ",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 100,
+                      "width": 120,
                       "content": "PARADO HÁ",
                       "textAlign": "right",
                       "fontFamily": "$font",
@@ -23705,7 +23705,7 @@
                       "name": "ETAPA",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 170,
+                      "width": 220,
                       "content": "ETAPA",
                       "fontFamily": "$font",
                       "fontSize": "$texto-3",
@@ -23789,7 +23789,7 @@
                       "name": "Célula",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 100,
+                      "width": 120,
                       "content": "2 d",
                       "textAlign": "right",
                       "fontFamily": "$font",
@@ -23800,7 +23800,7 @@
                       "type": "frame",
                       "id": "caZr5",
                       "name": "Célula",
-                      "width": 170,
+                      "width": 220,
                       "children": [
                         {
                           "id": "WrsWS",
@@ -23905,7 +23905,7 @@
                       "name": "Célula",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 100,
+                      "width": 120,
                       "content": "6 h",
                       "textAlign": "right",
                       "fontFamily": "$font",
@@ -23916,7 +23916,7 @@
                       "type": "frame",
                       "id": "hWwoC",
                       "name": "Célula",
-                      "width": 170,
+                      "width": 220,
                       "children": [
                         {
                           "id": "Vt7WV",
@@ -24021,7 +24021,7 @@
                       "name": "Célula",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 100,
+                      "width": 120,
                       "content": "hoje",
                       "textAlign": "right",
                       "fontFamily": "$font",
@@ -24032,7 +24032,7 @@
                       "type": "frame",
                       "id": "bgejb",
                       "name": "Célula",
-                      "width": 170,
+                      "width": 220,
                       "children": [
                         {
                           "id": "fnq7t",
@@ -24137,7 +24137,7 @@
                       "name": "Célula",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 100,
+                      "width": 120,
                       "content": "11 d",
                       "textAlign": "right",
                       "fontFamily": "$font",
@@ -24148,7 +24148,7 @@
                       "type": "frame",
                       "id": "OS2ob",
                       "name": "Célula",
-                      "width": 170,
+                      "width": 220,
                       "children": [
                         {
                           "id": "v554s1",
@@ -24253,7 +24253,7 @@
                       "name": "Célula",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 100,
+                      "width": 120,
                       "content": "2 d",
                       "textAlign": "right",
                       "fontFamily": "$font",
@@ -24264,7 +24264,7 @@
                       "type": "frame",
                       "id": "NZA9r",
                       "name": "Célula",
-                      "width": 170,
+                      "width": 220,
                       "children": [
                         {
                           "id": "AQ6bP",
@@ -24369,7 +24369,7 @@
                       "name": "Célula",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 100,
+                      "width": 120,
                       "content": "1 d",
                       "textAlign": "right",
                       "fontFamily": "$font",
@@ -24380,7 +24380,7 @@
                       "type": "frame",
                       "id": "S9tDLo",
                       "name": "Célula",
-                      "width": 170,
+                      "width": 220,
                       "children": [
                         {
                           "id": "c3EWW0",
@@ -25430,8 +25430,9 @@
                               "type": "ref",
                               "ref": "D17x6v",
                               "name": "Corrigido: reenviar para análise",
-                              "width": "fill_container",
+                              "width": "fill_container(370)",
                               "height": 48,
+                              "enabled": false,
                               "descendants": {
                                 "kQudk": {
                                   "icon": "circle-arrow-right"
@@ -25446,8 +25447,9 @@
                               "type": "ref",
                               "ref": "D17x6v",
                               "name": "Cadastrar nova simulação",
-                              "width": "fill_container",
+                              "width": "fill_container(370)",
                               "height": 48,
+                              "enabled": false,
                               "descendants": {
                                 "kQudk": {
                                   "icon": "calculator"
@@ -25478,8 +25480,9 @@
                               "type": "ref",
                               "ref": "D17x6v",
                               "name": "Registrar envio externo",
-                              "width": "fill_container",
+                              "width": "fill_container(370)",
                               "height": 48,
+                              "enabled": false,
                               "descendants": {
                                 "kQudk": {
                                   "icon": "send"
@@ -25802,6 +25805,9 @@
             "YAT3f/sDFwD": {
               "fill": "$text-secondary",
               "fontWeight": "600"
+            },
+            "bvIel": {
+              "enabled": false
             },
             "bvIel/k8d8NU": {
               "icon": "check"
@@ -27268,9 +27274,12 @@
                 {
                   "type": "frame",
                   "id": "s7dfHY",
+                  "x": 0,
+                  "y": 1203,
                   "name": "Proponentes",
+                  "enabled": false,
                   "clip": true,
-                  "width": "fill_container",
+                  "width": "fill_container(972)",
                   "fill": "$surface",
                   "cornerRadius": "$radius-card",
                   "stroke": "$border-soft",
@@ -29446,7 +29455,7 @@
                                       "fill": "$text-secondary",
                                       "textGrowth": "fixed-width",
                                       "width": "fill_container",
-                                      "content": "Além da notificação no Hub",
+                                      "content": "Um e-mail a cada processo que chegar para você",
                                       "fontFamily": "$font",
                                       "fontSize": "$texto-3",
                                       "fontWeight": "normal"
@@ -29468,83 +29477,6 @@
                                     {
                                       "type": "ellipse",
                                       "id": "P7wX7",
-                                      "name": "Botão",
-                                      "fill": "$surface",
-                                      "width": 22,
-                                      "height": 22
-                                    }
-                                  ]
-                                }
-                              ]
-                            },
-                            {
-                              "type": "rectangle",
-                              "id": "WPNro",
-                              "name": "Divisória",
-                              "fill": "$border-soft",
-                              "width": "fill_container",
-                              "height": 1
-                            },
-                            {
-                              "type": "frame",
-                              "id": "ClOfY",
-                              "name": "Receber processos fora do horário",
-                              "width": "fill_container",
-                              "gap": "$espaco-4",
-                              "padding": [
-                                "$espaco-4",
-                                "$espaco-10"
-                              ],
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "frame",
-                                  "id": "eEDWY",
-                                  "name": "Copy",
-                                  "width": "fill_container",
-                                  "layout": "vertical",
-                                  "gap": 2,
-                                  "children": [
-                                    {
-                                      "type": "text",
-                                      "id": "Q2vc9",
-                                      "name": "Título",
-                                      "fill": "$text-primary",
-                                      "textGrowth": "fixed-width",
-                                      "width": "fill_container",
-                                      "content": "Receber processos fora do horário",
-                                      "fontFamily": "$font",
-                                      "fontSize": "$texto-4",
-                                      "fontWeight": "700"
-                                    },
-                                    {
-                                      "type": "text",
-                                      "id": "D0iIt",
-                                      "name": "Detalhe",
-                                      "fill": "$text-secondary",
-                                      "textGrowth": "fixed-width",
-                                      "width": "fill_container",
-                                      "content": "Entre 19 h e 8 h e nos fins de semana",
-                                      "fontFamily": "$font",
-                                      "fontSize": "$texto-3",
-                                      "fontWeight": "normal"
-                                    }
-                                  ]
-                                },
-                                {
-                                  "type": "frame",
-                                  "id": "x4M7sC",
-                                  "name": "Interruptor",
-                                  "width": 48,
-                                  "height": 28,
-                                  "fill": "$border",
-                                  "cornerRadius": 14,
-                                  "padding": 3,
-                                  "alignItems": "center",
-                                  "children": [
-                                    {
-                                      "type": "ellipse",
-                                      "id": "PKQm0",
                                       "name": "Botão",
                                       "fill": "$surface",
                                       "width": 22,
@@ -30364,6 +30296,9 @@
             "YAT3f/sDFwD": {
               "fill": "$text-secondary",
               "fontWeight": "600"
+            },
+            "bvIel": {
+              "enabled": false
             },
             "bvIel/k8d8NU": {
               "icon": "check"
