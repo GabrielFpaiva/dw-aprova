@@ -1,3 +1,4 @@
+import type { Banco } from '@financiamento/enums'
 import { mascararCpf, mesCivil } from '@hub/objects'
 import { db } from '@shared/db/drizzle'
 import { ETAPAS_ENCERRADAS } from '@shared/db/drizzle/schema'
@@ -13,7 +14,7 @@ import {
 	TipoEventoPedido,
 	TipoPedido,
 } from '@titular/enums'
-import { RESPOSTA_COMPARTILHAMENTO } from '@titular/objects'
+import { respostaDeCompartilhamento } from '@titular/objects'
 import { sql } from 'drizzle-orm'
 import type {
 	AbaDePedidos,
@@ -305,6 +306,21 @@ function copiaDoPedido(
 type Leitor = Pick<typeof db, 'execute'>
 
 /**
+ * Os bancos que já receberam documentos do titular (task 33): o de cada processo enviado, de qualquer
+ * negociação, viva ou encerrada — os dados já foram compartilhados, e a LGPD pergunta o que aconteceu. Na
+ * ordem do primeiro envio, sem repetir.
+ */
+async function bancosDoTitular(leitor: Leitor, clienteId: string): Promise<Banco[]> {
+	const { rows } = await leitor.execute<{ banco: Banco }>(sql`
+		select p.banco from processo_caixa p join negociacao n on n.id = p.negociacao_id
+		where n.cliente_id = ${clienteId} and p.enviado_em is not null and p.banco is not null
+		group by p.banco
+		order by min(p.enviado_em), p.banco
+	`)
+	return rows.map(r => r.banco)
+}
+
+/**
  * O pedido, o histórico e a situação numa transação só de leitura, em `repeatable read`: lidos em
  * consultas soltas, uma geração da cópia entre elas mostraria a cópia nova com o prazo da antiga — e
  * ela apareceria expirada (review do Codex no #67).
@@ -420,7 +436,11 @@ async function lerDetalhe(leitor: Leitor, agora: Date, id: string): Promise<Deta
 						correspondente: null,
 					},
 		},
-		respostaSugerida: p.tipo === TipoPedido.COMPARTILHAMENTO ? RESPOSTA_COMPARTILHAMENTO : null,
+		// task 33: com os bancos dos processos enviados; sem nenhum, o marcador, e a trava do envio vale
+		respostaSugerida:
+			p.tipo === TipoPedido.COMPARTILHAMENTO
+				? respostaDeCompartilhamento(p.cliente_id ? await bancosDoTitular(leitor, p.cliente_id) : [])
+				: null,
 		copia: copiaDoPedido(agora, eventos, dataOuNulo(p.copia_expira_em)),
 		historico: eventos.map(e => ({
 			id: e.id,

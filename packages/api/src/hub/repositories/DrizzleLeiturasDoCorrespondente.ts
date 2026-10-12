@@ -1,5 +1,6 @@
 import { TipoRenda } from '@cliente/enums'
 import { exigencias } from '@documento/objects'
+import { type Banco, NOME_DO_BANCO } from '@financiamento/enums'
 import { mesCivil } from '@hub/objects'
 import { limiteDeArquivoVigenteMb } from '@regra/repositories'
 import { alvoDescrito } from '@shared/db/alvoNoSql'
@@ -437,6 +438,7 @@ export async function processoDoCorrespondente(
 			cliente: string
 			protocolo: string | null
 			enviado_em: string | Date | null
+			banco: string | null
 			etapa: string
 			atualizado_em: string | Date
 			criado_em: string | Date
@@ -451,7 +453,7 @@ export async function processoDoCorrespondente(
 			select p.id, c.id as cliente_id, coalesce(c.nome, 'Cliente sem nome') as cliente, p.protocolo,
 				c.telefone as cliente_whatsapp, cor.whatsapp as corretor_whatsapp,
 				n.id as negociacao_id, n.etapa not in (${ENCERRADAS}) as negociacao_ativa,
-				p.enviado_em, p.etapa::text as etapa, p.atualizado_em, p.criado_em, p.credito_em,
+				p.enviado_em, p.banco, p.etapa::text as etapa, p.atualizado_em, p.criado_em, p.credito_em,
 				${alvoDescrito('e', 'u', 'n')} as unidade,
 				cor.nome as corretor
 			from processo_caixa p
@@ -614,7 +616,13 @@ export async function processoDoCorrespondente(
 		complemento: {
 			documentos: { quantidade: documentos.length, ultimoAnexadoPor: maisRecente?.anexadoPor ?? null },
 			simulacao: vigente ? { parcelaEstimada: vigente.parcelaEstimada } : null,
-			envio: { protocolo: p.protocolo, enviadoEm: data(p.enviado_em) },
+			// task 33: o banco do envio, com o nome que a C02 mostra; nulo antes dele
+			envio: {
+				protocolo: p.protocolo,
+				enviadoEm: data(p.enviado_em),
+				banco: p.banco,
+				bancoNome: p.banco ? (NOME_DO_BANCO[p.banco as Banco] ?? p.banco) : null,
+			},
 			analise: {
 				desdeEm: quando.get('EM_ANALISE') ?? null,
 				ultimoRetornoEm: retornos[0]?.recebidoEm ?? null,

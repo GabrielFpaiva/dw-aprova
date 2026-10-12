@@ -26,7 +26,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
-import { RESPOSTA_COMPARTILHAMENTO } from '@titular/objects'
+import { MARCADOR_DO_BANCO, RESPOSTA_COMPARTILHAMENTO } from '@titular/objects'
 import { eq } from 'drizzle-orm'
 import type { InjectionToken } from 'tsyringe-neo'
 import { DetalheDoPedidoDoTitular, FilaDePedidosDoTitular, TitularesParaPedido } from './PedidosDoTitular'
@@ -267,6 +267,58 @@ describe('hub · A15/A16 pedidos do titular', () => {
 				},
 			})
 		})
+	})
+
+	/**
+	 * Task 33: o banco fica gravado no envio. A sugestão nomeia os bancos dos processos já enviados do
+	 * titular, de qualquer negociação, viva ou encerrada (os dados já foram compartilhados), sem repetir.
+	 */
+	it('a resposta sugerida nomeia os bancos dos processos enviados, inclusive o da negociação cancelada', async () => {
+		const ana = await criarCliente({ nome: 'Ana Paula Santos', cpf: '52998224725' })
+		const emp = await criarEmpreendimento()
+		const negociacao = (etapa: 'CANCELADA' | 'FINANCIAMENTO_EM_ANDAMENTO') =>
+			criarNegociacao({
+				clienteId: ana.id,
+				unidadeId: null,
+				empreendimentoId: emp.id,
+				preferenciaAndar: 'TERREO',
+				corretorId: CORRETOR_ID,
+				correspondenteId: CORRESPONDENTE_ID,
+				etapa,
+			})
+		const cancelada = await negociacao('CANCELADA')
+		await criarProcesso({
+			negociacaoId: cancelada.id,
+			abertoPor: CORRESPONDENTE_ID,
+			etapa: 'CANCELADO',
+			encerradoEm: diasAtras(20, AGORA),
+			protocolo: 'BB-1',
+			enviadoEm: diasAtras(30, AGORA),
+			banco: 'BANCO_DO_BRASIL',
+		})
+		const viva = await negociacao('FINANCIAMENTO_EM_ANDAMENTO')
+		await criarProcesso({
+			negociacaoId: viva.id,
+			abertoPor: CORRESPONDENTE_ID,
+			etapa: 'EM_ANALISE',
+			protocolo: 'CX-1',
+			enviadoEm: diasAtras(10, AGORA),
+			banco: 'CAIXA',
+		})
+		const ler = async (tipo: 'COMPARTILHAMENTO' | 'COPIA') => {
+			const pedido = await criarPedidoTitular({
+				clienteId: ana.id,
+				...CONFIRMADO,
+				tipo,
+				estado: 'EM_ANALISE',
+			})
+			return bed.resolve<DetalheDoPedidoDoTitular>(DetalheDoPedidoDoTitular).execute({ id: pedido.id }, admin)
+		}
+
+		const detalhe = await ler('COMPARTILHAMENTO')
+		expect(detalhe.respostaSugerida).toContain('com o Banco do Brasil e a Caixa Econômica Federal, para')
+		expect(detalhe.respostaSugerida).not.toContain(MARCADOR_DO_BANCO)
+		expect((await ler('COPIA')).respostaSugerida).toBeNull()
 	})
 
 	it('o detalhe traz o histórico com o autor, o processo ativo e a resposta sugerida', async () => {

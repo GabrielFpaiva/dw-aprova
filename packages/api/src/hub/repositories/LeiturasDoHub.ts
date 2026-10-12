@@ -1047,7 +1047,13 @@ export interface ProcessoDoCorrespondenteLido {
 	complemento: {
 		documentos: { quantidade: number; ultimoAnexadoPor: string | null }
 		simulacao: { parcelaEstimada: string } | null
-		envio: { protocolo: string | null; enviadoEm: Date | null }
+		/** `banco` e `bancoNome` (task 33): para onde a documentação foi; nulos antes do envio. */
+		envio: {
+			protocolo: string | null
+			enviadoEm: Date | null
+			banco: string | null
+			bancoNome: string | null
+		}
 		analise: { desdeEm: Date | null; ultimoRetornoEm: Date | null }
 		/** A análise de crédito registrada (task 65); null antes dela e no processo de antes da task. */
 		credito: CreditoLido | null

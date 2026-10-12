@@ -16,8 +16,9 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import { anexarPrimeiraLevaEm, comRendaFormal, subirPdf, valores } from '@test/support/financiamento'
+import { ZodError } from 'zod'
 import { chaveDoFormulario } from '../entities'
-import { EtapaProcesso, SituacaoNoApp } from '../enums'
+import { Banco, EtapaProcesso, SituacaoNoApp } from '../enums'
 import {
 	MockProcessoCaixaRepository,
 	MockRetornoCaixaRepository,
@@ -108,7 +109,7 @@ describe('financiamento · usecases', () => {
 			ns,
 			new MockClienteRepository(),
 			new MockDocumentoRepository(),
-		).execute({ id, protocolo: '123', enviadoEm: new Date() }, dono)
+		).execute({ id, protocolo: '123', enviadoEm: new Date(), banco: 'CAIXA' }, dono)
 		await new AvancarEtapaBancaria(ps, ns, rs).execute({ id }, dono)
 		return id
 	}
@@ -135,11 +136,49 @@ describe('financiamento · usecases', () => {
 				clienteId,
 			})
 		}
-		expect((await eventosDe('registrar_envio_a_caixa'))[0]?.dados).toMatchObject({ protocolo: '123' })
+		expect((await eventosDe('registrar_envio_a_caixa'))[0]?.dados).toMatchObject({
+			protocolo: '123',
+			banco: 'CAIXA',
+		})
 		// A negociação empurrada por `abrir` fica registrada como ela mesma, na mesma transação.
 		expect((await eventosDe('avancar_etapa'))[0]).toMatchObject({
 			entidadeId: n.id.value,
 			dados: { de: EtapaNegociacao.INICIADA, para: EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO },
+		})
+	})
+
+	/** Task 33: o banco do envio é obrigatório, fica no processo e no evento. */
+	describe('o banco do envio (task 33)', () => {
+		const ateOEnvio = async () => {
+			const { id } = await abrir()
+			await simular(id)
+			await new RegistrarAceiteDaSimulacao(ps, ns, cs, ds).execute({ id }, corretor)
+			await assinar(id)
+			return id
+		}
+		const enviar = (input: Record<string, unknown>) =>
+			new RegistrarEnvioACaixa(ps, ns, new MockClienteRepository(), new MockDocumentoRepository()).execute(
+				input as never,
+				dono,
+			)
+
+		it('sem banco, ou com um fora da lista, a entrada é recusada e o processo não anda', async () => {
+			const id = await ateOEnvio()
+			for (const banco of [undefined, 'NUBANK', 'caixa'])
+				expect(await erroDe(enviar({ id, protocolo: '123', enviadoEm: new Date(), banco }))).toBeInstanceOf(
+					ZodError,
+				)
+			expect((await ps.findById(id))?.etapa).toBe(EtapaProcesso.AGUARDANDO_ASSINATURA)
+		})
+
+		it('com banco, o processo e o evento de auditoria levam o banco', async () => {
+			const id = await ateOEnvio()
+			await enviar({ id, protocolo: '123', enviadoEm: new Date(), banco: 'BANCO_DO_BRASIL' })
+			expect((await ps.findById(id))?.banco).toBe(Banco.BANCO_DO_BRASIL)
+			expect((await eventosDe('registrar_envio_a_caixa'))[0]?.dados).toMatchObject({
+				protocolo: '123',
+				banco: 'BANCO_DO_BRASIL',
+			})
 		})
 	})
 

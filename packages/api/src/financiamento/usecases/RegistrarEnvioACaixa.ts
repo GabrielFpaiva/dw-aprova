@@ -11,18 +11,24 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-import { EtapaProcesso } from '../enums'
+import { Banco, EtapaProcesso } from '../enums'
 import type { ApplicationErrors } from '../errors'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { ProcessoCaixaRepository } from '../repositories'
 import { carregarProcessoDoCliente } from './carregarProcesso'
 import { EtapaOutput, IdInput } from './schemas'
 
-const Input = IdInput.extend({ protocolo: z.string().trim().min(1).max(200), enviadoEm: z.coerce.date() })
+const Input = IdInput.extend({
+	protocolo: z.string().trim().min(1).max(200),
+	enviadoEm: z.coerce.date(),
+	/** Task 33: o banco para onde a documentação foi, obrigatório. Fora da lista é 400 do zod. */
+	banco: z.enum(Banco),
+})
 const Output = EtapaOutput
 
 /**
- * O envio à Caixa. Duas travas da task 03, nesta ordem: a segunda leva de documentos completa para
+ * O envio ao banco (o nome ficou da Caixa; o banco é escolhido desde a task 33 e fica gravado no processo).
+ * Duas travas da task 03, nesta ordem: a segunda leva de documentos completa para
  * a renda do cliente (`exigencias('SEGUNDA', renda)`, a função que a task 02 deixou pronta), e o
  * formulário assinado recebido (`ProcessoCaixa.registrarEnvio`). Para a renda formal a segunda leva
  * é vazia e passa sem documento nenhum.
@@ -62,13 +68,13 @@ export class RegistrarEnvioACaixa extends Handler<typeof Input, typeof Output> {
 				)
 				if (faltam.length > 0) throw new BaseError<ApplicationErrors>('SEGUNDA_LEVA_INCOMPLETA', { faltam })
 			}
-			p.registrarEnvio(input.protocolo, input.enviadoEm)
+			p.registrarEnvio(input.protocolo, input.enviadoEm, input.banco)
 			await this.processos.salvar(p, tx)
 			await this.auditar(tx, ctx, {
 				entidade: 'processo_caixa',
 				entidadeId: p.id.value,
 				clienteId: clienteId,
-				dados: { etapa: p.etapa, protocolo: input.protocolo },
+				dados: { etapa: p.etapa, protocolo: input.protocolo, banco: input.banco },
 			})
 			return { etapa: p.etapa }
 		})

@@ -130,12 +130,18 @@ describe('financiamento · HTTP e permissões', () => {
 
 		// 36 h adiante é amanhã em Fortaleza, seja qual for a hora em que o teste roda
 		const amanha = new Date(Date.now() + 36 * 60 * 60 * 1000).toISOString()
-		expect(await chamar(`/processos-caixa/${id}/envio`, { protocolo: 'CX-9', enviadoEm: amanha })).toEqual({
+		expect(
+			await chamar(`/processos-caixa/${id}/envio`, { protocolo: 'CX-9', enviadoEm: amanha, banco: 'CAIXA' }),
+		).toEqual({
 			status: 422,
 			body: { error: 'ENVIADO_EM_NO_FUTURO' },
 		})
 		expect(
-			await chamar(`/processos-caixa/${id}/envio`, { protocolo: 'CX-9', enviadoEm: '1999-12-31T15:00:00Z' }),
+			await chamar(`/processos-caixa/${id}/envio`, {
+				protocolo: 'CX-9',
+				enviadoEm: '1999-12-31T15:00:00Z',
+				banco: 'CAIXA',
+			}),
 		).toEqual({ status: 422, body: { error: 'ENVIADO_EM_INVALIDO' } })
 		expect((await chamar(`/processos-caixa/${id}`)).body).toMatchObject({
 			processo: { etapa: 'AGUARDANDO_ASSINATURA' },
@@ -154,6 +160,7 @@ describe('financiamento · HTTP e permissões', () => {
 				await chamar(`/processos-caixa/${id}/envio`, {
 					protocolo: 'CX-123',
 					enviadoEm: '2026-09-18T12:00:00Z',
+					banco: 'CAIXA',
 				})
 			).status,
 		).toBe(200)
@@ -262,7 +269,11 @@ describe('financiamento · HTTP e permissões', () => {
 		usuario = corretor.usuario
 		expect((await chamar(`/processos-caixa/${id}/aceite`, {})).status).toBe(200)
 		await assinar(id)
-		await chamar(`/processos-caixa/${id}/envio`, { protocolo: 'CX-0', enviadoEm: '2026-09-18T12:00:00Z' })
+		await chamar(`/processos-caixa/${id}/envio`, {
+			protocolo: 'CX-0',
+			enviadoEm: '2026-09-18T12:00:00Z',
+			banco: 'CAIXA',
+		})
 		expect((await chamar(`/processos-caixa/${id}/etapa`, {}, 'PATCH')).status).toBe(200)
 		const conforme = {
 			tipo: 'CONFORMIDADE',
@@ -334,7 +345,11 @@ describe('financiamento · HTTP e permissões', () => {
 		usuario = corretor.usuario
 		await chamar(`/processos-caixa/${id}/aceite`, {})
 		await assinar(id)
-		await chamar(`/processos-caixa/${id}/envio`, { protocolo: 'CX-123', enviadoEm: new Date() })
+		await chamar(`/processos-caixa/${id}/envio`, {
+			protocolo: 'CX-123',
+			enviadoEm: new Date(),
+			banco: 'CAIXA',
+		})
 		await chamar(`/processos-caixa/${id}/etapa`, {}, 'PATCH')
 		const r = await chamar(`/processos-caixa/${id}/retornos`, {
 			tipo: 'INCONFORMIDADE',

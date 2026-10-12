@@ -60,6 +60,13 @@ export const ETAPAS_VIVAS_PROCESSO = [
 	'INCONFORME',
 ] as const satisfies readonly (typeof etapaProcesso.enumValues)[number][]
 const vivas = sql.raw(ETAPAS_VIVAS_PROCESSO.map(e => `'${e}'`).join(', '))
+
+/**
+ * Os bancos do envio (task 33). O domínio (`Banco` em `@financiamento/enums`) é espelho disto. `text` com
+ * `CHECK`, e não `pgEnum`: acrescentar banco é trocar o check, sem `ALTER TYPE` fora de transação.
+ */
+export const BANCOS_DO_PROCESSO = ['CAIXA', 'BANCO_DO_BRASIL', 'BRADESCO', 'ITAU', 'SANTANDER'] as const
+const bancos = sql.raw(BANCOS_DO_PROCESSO.map(b => `'${b}'`).join(', '))
 export const processoCaixa = pgTable(
 	'processo_caixa',
 	{
@@ -70,6 +77,8 @@ export const processoCaixa = pgTable(
 		etapa: etapaProcesso('etapa').notNull(),
 		protocolo: text('protocolo'),
 		enviadoEm: timestamp('enviado_em', { withTimezone: true }),
+		/** O banco para onde a documentação foi (task 33): gravado no envio, nulo antes dele. */
+		banco: text('banco'),
 		abertoPor: uuid('aberto_por')
 			.notNull()
 			.references(() => usuario.id),
@@ -125,6 +134,9 @@ export const processoCaixa = pgTable(
 			'processo_caixa_envio_check',
 			sql`(${t.enviadoEm} is null or ${t.protocolo} is not null) and (${t.protocolo} is null or length(trim(${t.protocolo})) > 0)`,
 		),
+		/** Task 33: um banco da lista, e todo processo enviado tem o seu. */
+		check('processo_caixa_banco_check', sql`${t.banco} is null or ${t.banco} in (${bancos})`),
+		check('processo_caixa_banco_no_envio_check', sql`${t.enviadoEm} is null or ${t.banco} is not null`),
 		check(
 			'processo_caixa_credito_check',
 			sql`(${t.creditoResultado} is null) = (${t.creditoEm} is null) and (${t.creditoResultado} is null) = (${t.creditoPor} is null) and (${t.creditoCondicao} is not null) = coalesce(${t.creditoResultado} = 'CONDICIONADO', false) and (${t.creditoCondicao} is null or (${t.creditoCondicao} = trim(${t.creditoCondicao}) and char_length(${t.creditoCondicao}) between 2 and 500))`,

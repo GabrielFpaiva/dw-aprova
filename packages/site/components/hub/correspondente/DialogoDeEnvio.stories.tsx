@@ -38,7 +38,7 @@ const meta: Meta<typeof DialogoDeEnvio> = {
 			<DialogoDeEnvio {...args} />
 		</>
 	),
-	args: { protocolo: '', data: '29/09/2026' },
+	args: { banco: 'CAIXA', protocolo: '', data: '29/09/2026' },
 }
 export default meta
 

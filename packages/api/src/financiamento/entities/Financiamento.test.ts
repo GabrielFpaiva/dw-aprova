@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'bun:test'
 import {
+	BANCOS_DO_PROCESSO,
 	ETAPAS_ENCERRADAS_PROCESSO as ENCERRADAS_NO_SCHEMA,
 	ETAPAS_VIVAS_PROCESSO,
 	etapaProcesso,
 } from '@shared/db/drizzle/schema'
 import { pdfDoProcesso, valores } from '@test/support/financiamento'
 import {
+	Banco,
 	EtapaProcesso as E,
 	ETAPAS_ENCERRADAS_PROCESSO,
+	NOME_DO_BANCO,
 	ResultadoAnaliseCredito as R,
 	SITUACAO_NO_APP,
 	TipoRetorno,
@@ -218,14 +221,60 @@ describe('ProcessoCaixa · aceite da simulação', () => {
 				'TRANSICAO_DE_PROCESSO_INVALIDA',
 			))
 	it('o envio à Caixa só sai de AGUARDANDO_ASSINATURA', () => {
-		expect(() => naEtapa(E.SIMULACAO).registrarEnvio('P-1', new Date())).toThrow(
+		expect(() => naEtapa(E.SIMULACAO).registrarEnvio('P-1', new Date(), Banco.CAIXA)).toThrow(
 			'TRANSICAO_DE_PROCESSO_INVALIDA',
 		)
 		const p = naEtapa(E.AGUARDANDO_ASSINATURA)
-		p.registrarEnvio('P-1', new Date())
+		p.registrarEnvio('P-1', new Date(), Banco.CAIXA)
 		expect(p.etapa).toBe(E.DOCUMENTACAO_ENVIADA)
 	})
 })
+/**
+ * Task 33 (decidida pelo Gabriel em 12/10): o banco que analisa o processo fica gravado no envio, quando os
+ * documentos saem da DW para ele. É o que a resposta ao titular (art. 18, VII da LGPD) diz.
+ */
+describe('ProcessoCaixa · o banco do envio', () => {
+	const enviadoAo = (banco: Banco) => {
+		const p = naEtapa(E.AGUARDANDO_ASSINATURA)
+		p.registrarEnvio('P-1', new Date(), banco)
+		return p
+	}
+
+	it('nasce sem banco, e o envio grava o banco escolhido', () => {
+		expect(novo().toProps().banco).toBeNull()
+		expect(enviadoAo(Banco.BANCO_DO_BRASIL).toProps().banco).toBe(Banco.BANCO_DO_BRASIL)
+		expect(enviadoAo(Banco.BANCO_DO_BRASIL).banco).toBe(Banco.BANCO_DO_BRASIL)
+	})
+
+	it('o envio com banco fora da lista é recusado, e o processo fica onde estava', () => {
+		const p = naEtapa(E.AGUARDANDO_ASSINATURA)
+		expect(() => p.registrarEnvio('P-1', new Date(), 'NUBANK' as Banco)).toThrow('PROCESSO_CORROMPIDO')
+		expect(p.etapa).toBe(E.AGUARDANDO_ASSINATURA)
+		expect(p.toProps().banco).toBeNull()
+	})
+
+	it('recusa restaurar processo enviado sem banco, ou com banco fora da lista', () => {
+		const enviado = enviadoAo(Banco.CAIXA).toProps()
+		expect(() => ProcessoCaixa.restore({ ...enviado, banco: null })).toThrow('PROCESSO_CORROMPIDO')
+		expect(() => ProcessoCaixa.restore({ ...enviado, banco: 'CEF' as Banco })).toThrow('PROCESSO_CORROMPIDO')
+		expect(ProcessoCaixa.restore(enviado).banco).toBe(Banco.CAIXA)
+	})
+
+	it('o processo de antes da task, sem o campo, lê como sem banco', () => {
+		const { banco: _, ...semCampo } = novo().toProps()
+		expect(ProcessoCaixa.restore(semCampo).banco).toBeNull()
+	})
+
+	it('a lista do domínio é a do CHECK do banco', () => {
+		expect([...BANCOS_DO_PROCESSO].sort()).toEqual(Object.values(Banco).sort())
+	})
+
+	it('cada banco da lista tem o nome por extenso que o titular lê', () => {
+		expect(Object.keys(NOME_DO_BANCO).sort()).toEqual(Object.values(Banco).sort())
+		expect(NOME_DO_BANCO[Banco.CAIXA]).toBe('Caixa Econômica Federal')
+	})
+})
+
 /**
  * Task 40: a data do envio é conferida pelo dia de Fortaleza, como a tela da C02 faz. O dia, e não o
  * instante: para "hoje" a tela manda o agora do navegador, que pode estar uns minutos adiantado.
@@ -235,7 +284,7 @@ describe('ProcessoCaixa · a data do envio à Caixa', () => {
 	const AGORA = new Date('2026-10-09T18:00:00.000Z')
 	const enviar = (enviadoEm: Date, agora = AGORA) => {
 		const p = naEtapa(E.AGUARDANDO_ASSINATURA)
-		p.registrarEnvio('P-1', enviadoEm, agora)
+		p.registrarEnvio('P-1', enviadoEm, Banco.CAIXA, agora)
 		return p
 	}
 
@@ -249,7 +298,7 @@ describe('ProcessoCaixa · a data do envio à Caixa', () => {
 
 	it('00h00 de amanhã em Fortaleza é recusado, e o processo fica onde estava', () => {
 		const p = naEtapa(E.AGUARDANDO_ASSINATURA)
-		expect(() => p.registrarEnvio('P-1', new Date('2026-10-10T03:00:00.000Z'), AGORA)).toThrow(
+		expect(() => p.registrarEnvio('P-1', new Date('2026-10-10T03:00:00.000Z'), Banco.CAIXA, AGORA)).toThrow(
 			'ENVIADO_EM_NO_FUTURO',
 		)
 		expect(p.etapa).toBe(E.AGUARDANDO_ASSINATURA)

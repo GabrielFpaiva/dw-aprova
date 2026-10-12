@@ -477,6 +477,13 @@
       "when": 1791548506000,
       "tag": "0069_sem_unidade",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1791811830524,
+      "tag": "0070_banco_do_processo",
+      "breakpoints": true
     }
   ]
 }

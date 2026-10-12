@@ -24,9 +24,12 @@ describe('hub · C02 a linha de cada etapa', () => {
 	const EM = new Date('2026-09-18T09:00:00-03:00')
 
 	it('em análise, atual: o complemento, sem a data repetida na frente', () => {
-		expect(detalheDaEtapa({ etapa: 'EM_ANALISE', estado: 'atual', em: EM }, 'desde 18/09 · sem resposta há 3 dias')).toBe(
-			'desde 18/09 · sem resposta há 3 dias',
-		)
+		expect(
+			detalheDaEtapa(
+				{ etapa: 'EM_ANALISE', estado: 'atual', em: EM },
+				'desde 18/09 · sem resposta há 3 dias',
+			),
+		).toBe('desde 18/09 · sem resposta há 3 dias')
 	})
 
 	it('em análise, feita: só a data, como toda etapa feita', () => {
@@ -34,9 +37,9 @@ describe('hub · C02 a linha de cada etapa', () => {
 	})
 
 	it('as outras etapas seguem com a data na frente e o complemento depois', () => {
-		expect(detalheDaEtapa({ etapa: 'DOCUMENTACAO_ENVIADA', estado: 'feito', em: EM }, 'protocolo 2026-0841')).toBe(
-			'18/09 · protocolo 2026-0841',
-		)
+		expect(
+			detalheDaEtapa({ etapa: 'DOCUMENTACAO_ENVIADA', estado: 'feito', em: EM }, 'protocolo 2026-0841'),
+		).toBe('18/09 · protocolo 2026-0841')
 		expect(detalheDaEtapa({ etapa: 'SIMULACAO', estado: 'futuro', em: null }, 'parcela')).toBe('—')
 	})
 })
@@ -53,6 +56,26 @@ describe('hub · C02 complemento das etapas', () => {
 				analise,
 			},
 		}) as ProcessoLido
+
+	/** Task 33: o banco do envio na linha da etapa, antes do protocolo. */
+	it('documentação enviada: o banco e o protocolo; sem o banco (a API de antes), só o protocolo', () => {
+		const comBanco = {
+			...lido('EM_ANALISE', { desdeEm: null, ultimoRetornoEm: null }),
+		}
+		comBanco.complemento.envio = {
+			protocolo: 'CX-123',
+			enviadoEm: null,
+			banco: 'BANCO_DO_BRASIL',
+			bancoNome: 'Banco do Brasil',
+		}
+		expect(complementosDasEtapas(comBanco, AGORA).DOCUMENTACAO_ENVIADA).toBe(
+			'Banco do Brasil · protocolo CX-123',
+		)
+		expect(
+			complementosDasEtapas(lido('EM_ANALISE', { desdeEm: null, ultimoRetornoEm: null }), AGORA)
+				.DOCUMENTACAO_ENVIADA,
+		).toBe('protocolo 2026-0841')
+	})
 
 	/** Achado do percurso de 29/09: "sem resposta há 0 dias" no dia em que entrou em análise. */
 	it('em análise desde hoje: "sem resposta desde hoje"', () => {

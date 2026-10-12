@@ -18,6 +18,8 @@ import {
 	semPedidoCancelado,
 } from '@/lib/hub/documentoPersonalizado'
 import {
+	bancoInicialDoEnvio,
+	type CampoDoEnvio,
 	corpoDoEnvio,
 	type EnvioDigitado,
 	editarEnvio,
@@ -174,7 +176,12 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 		if (andamento.ocupada) return
 		andamento.limparErro()
 		// os dados do envio vêm antes, no diálogo: o anel só gira enquanto a API trabalha
-		if (qual === 'REGISTRAR_ENVIO') return setEnvio({ protocolo: '', data: hojeDigitado() })
+		if (qual === 'REGISTRAR_ENVIO')
+			return setEnvio({
+				banco: bancoInicialDoEnvio(l.complemento.envio),
+				protocolo: '',
+				data: hojeDigitado(),
+			})
 		if (qual === 'REGISTRAR_ASSINADO_RECEBIDO') {
 			const registrou = await andamento.executar(qual, () =>
 				escreverEReler(`/processos-caixa/${id}/assinado-recebido`, 'POST', {}),
@@ -304,7 +311,7 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	 */
 	async function registrarEnvio() {
 		if (!envio || andamento.ocupada) return
-		const pedido = corpoDoEnvio(envio.protocolo, envio.data)
+		const pedido = corpoDoEnvio(envio.protocolo, envio.data, envio.banco)
 		if ('erro' in pedido)
 			return setEnvio({ ...envio, erroNoCampo: { campo: pedido.campo, texto: pedido.erro } })
 		let encerrou = false
@@ -402,7 +409,7 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 	/** O mesmo para o "Refazer simulação": sem a ação na leitura, o diálogo não fica aberto. */
 	const refazerAberto = refazer !== null && l.acoes.includes('REFAZER_SIMULACAO') ? refazer : null
 
-	const mudarEnvio = (campo: 'protocolo' | 'data', valor: string) => {
+	const mudarEnvio = (campo: CampoDoEnvio, valor: string) => {
 		if (!envio) return
 		andamento.limparErro()
 		setEnvio(editarEnvio(envio, campo, valor))
@@ -613,11 +620,13 @@ export function ProcessoCorrespondenteConectada({ id, iniciais }: { id: string; 
 				) : envioAberto ? (
 					<DialogoDeEnvio
 						key="envio"
+						banco={envioAberto.banco}
 						protocolo={envioAberto.protocolo}
 						data={envioAberto.data}
 						erroNoCampo={envioAberto.erroNoCampo}
 						erro={andamento.erro}
 						salvando={andamento.ocupada === 'REGISTRAR_ENVIO'}
+						aoMudarBanco={b => mudarEnvio('banco', b)}
 						aoMudarProtocolo={p => mudarEnvio('protocolo', p)}
 						aoMudarData={d => mudarEnvio('data', mascararData(d))}
 						aoCancelar={() => {

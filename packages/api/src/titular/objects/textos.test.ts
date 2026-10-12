@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'bun:test'
-import { faltaNomearOBanco, MARCADOR_DO_BANCO, RESPOSTA_COMPARTILHAMENTO } from './textos'
+import { Banco } from '@financiamento/enums'
+import {
+	faltaNomearOBanco,
+	MARCADOR_DO_BANCO,
+	RESPOSTA_COMPARTILHAMENTO,
+	respostaDeCompartilhamento,
+} from './textos'
 
 describe('titular · a resposta sugerida de "com quem compartilhamos"', () => {
 	/**
@@ -26,5 +32,30 @@ describe('titular · a resposta sugerida de "com quem compartilhamos"', () => {
 
 	it('o marcador conta mesmo com outra caixa de letra', () => {
 		expect(faltaNomearOBanco('Compartilhamos com [Nome do Banco].')).toBe(true)
+	})
+})
+
+/**
+ * Task 33: com o banco gravado no envio, a sugestão já sai com o nome de quem recebeu os documentos. Sem
+ * processo enviado, fica o marcador, e a trava da decisão 12 segue valendo.
+ */
+describe('titular · a sugestão com os bancos dos processos enviados (task 33)', () => {
+	it('sem banco, é a resposta de hoje, com o marcador', () => {
+		expect(respostaDeCompartilhamento([])).toBe(RESPOSTA_COMPARTILHAMENTO)
+		expect(faltaNomearOBanco(respostaDeCompartilhamento([]))).toBe(true)
+	})
+	it('com um banco, o nome por extenso com o artigo, e pronta para sair', () => {
+		const texto = respostaDeCompartilhamento([Banco.CAIXA])
+		expect(texto).toContain('são compartilhados com a Caixa Econômica Federal, para a análise')
+		expect(faltaNomearOBanco(texto)).toBe(false)
+		expect(respostaDeCompartilhamento([Banco.BANCO_DO_BRASIL])).toContain('com o Banco do Brasil, para')
+	})
+	it('com dois ou mais, "e" só antes do último, e sem repetir', () => {
+		expect(respostaDeCompartilhamento([Banco.CAIXA, Banco.BANCO_DO_BRASIL, Banco.CAIXA])).toContain(
+			'com a Caixa Econômica Federal e o Banco do Brasil, para',
+		)
+		expect(respostaDeCompartilhamento([Banco.CAIXA, Banco.ITAU, Banco.SANTANDER])).toContain(
+			'com a Caixa Econômica Federal, o Itaú Unibanco e o Santander, para',
+		)
 	})
 })
