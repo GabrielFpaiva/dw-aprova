@@ -7,8 +7,8 @@ import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { tempoDesde } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
-import { avisoDoCorte, type PaginaDaLista } from '@/lib/hub/paginacao'
-import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
+import { lerPagina, type PaginaDaLista } from '@/lib/hub/paginacao'
+import { useBuscaNaUrl, useFiltrosNaUrl, usePaginaNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
 import type { AbaDeClientes, ClienteDoCorretor, EtapaDoCliente } from '../Clientes'
@@ -47,9 +47,13 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 	const etapa = lerFiltro(consulta, 'etapa', ETAPAS_DA_ABA[aba])
 	/** A busca vai à API depois de parar de digitar. */
 	const busca = useBuscaNaUrl(consulta, trocar)
-	const leitura = useLeitura<CarteiraLida>(caminhoDaCarteira(aba, busca.aplicada, etapa), {
+	// task 42: a página também mora na URL
+	const pagina = lerPagina(consulta)
+	const leitura = useLeitura<CarteiraLida>(caminhoDaCarteira(aba, busca.aplicada, etapa, pagina), {
 		manterAoTrocar: true,
 	})
+	const lida = leitura.estado === 'pronta' ? leitura.dados : undefined
+	const paginas = usePaginaNaUrl(consulta, trocar, lida?.pagina, lida?.clientes.length ?? 0)
 	const aoNovoCliente = () => navegar('/dwhub/clientes/novo')
 	const navbar = {
 		ativa: 'clientes' as const,
@@ -84,7 +88,7 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 	return (
 		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<ClientesDoCorretor
-				corte={avisoDoCorte(leitura.dados.pagina, 'aba')}
+				paginacao={{ pagina: leitura.dados.pagina, aoIrPara: paginas.aoIrPara }}
 				iniciais={iniciais}
 				contagem={leitura.dados.contagem}
 				abaAtiva={aba}

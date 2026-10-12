@@ -8,9 +8,9 @@ import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, lerFiltro, lerId, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
 import { tempoDesde } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
-import { avisoDoCorte, type PaginaDaLista } from '@/lib/hub/paginacao'
+import { lerPagina, type PaginaDaLista } from '@/lib/hub/paginacao'
 import type { Perfil } from '@/lib/hub/perfil'
-import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
+import { useBuscaNaUrl, useFiltrosNaUrl, usePaginaNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { NAVBAR_DO_CORRESPONDENTE } from '../../correspondente/conectadas/navbar'
 import { useNovaSimulacao } from '../../correspondente/conectadas/useNovaSimulacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -101,16 +101,21 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 	const busca = useBuscaNaUrl(consulta, trocar)
 	// task 72: a fila de quem espera a análise de crédito (ou com o crédito não aprovado)
 	const credito = lerFiltro(consulta, 'credito', IDS_DOS_CREDITOS)
+	// task 42: a página também mora na URL; o hook abaixo, depois da leitura, cuida da volta
+	const pagina = lerPagina(consulta)
 	const leitura = useLeitura<CarteiraLida>(
 		caminhoComFiltros('/hub/admin/clientes', {
 			aba: aba === 'TODOS' ? null : aba,
 			corretorId,
 			busca: busca.aplicada,
 			credito,
+			pagina: pagina === 1 ? null : String(pagina),
 		}),
 		// a mesma lista recortada: a troca mantém a tela e a barra do topo avisa
 		{ manterAoTrocar: true },
 	)
+	const lida = leitura.estado === 'pronta' ? leitura.dados : undefined
+	const paginas = usePaginaNaUrl(consulta, trocar, lida?.pagina, lida?.clientes.length ?? 0)
 	const navbar = { ativa: 'clientes' as const, iniciais, ...navbarDoPapel }
 	if (leitura.estado !== 'pronta')
 		return (
@@ -125,7 +130,7 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 	return (
 		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<Clientes
-				corte={avisoDoCorte(leitura.dados.pagina, 'aba')}
+				paginacao={{ pagina: leitura.dados.pagina, aoIrPara: paginas.aoIrPara }}
 				iniciais={iniciais}
 				escopo={correspondente ? 'clientes dos seus processos' : undefined}
 				navbarDoPapel={navbarDoPapel}

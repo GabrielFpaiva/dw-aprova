@@ -151,6 +151,8 @@ export function opcoesDaLeitura(
  * Voltar) descarta a fila inteira, mesmo que volte ao que era antes da primeira escrita (revisar-pr
  * da #165).
  *
+ * Toda troca que não é de página tira a `?pagina=` (task 42): a página 3 de uma aba não é a 3 de outra.
+ *
  * Devolve o destino, ou null quando a troca não muda nada.
  */
 export interface TrocaDeFiltros {
@@ -169,8 +171,10 @@ export function criarTrocaDeFiltros(): TrocaDeFiltros {
 		const chegou = fila.lastIndexOf(naUrl)
 		fila = chegou >= 0 ? fila.slice(chegou + 1) : []
 	}
-	const trocar = (rota: string, consulta: ConsultaDaUrl, mudancas: MudancaDeFiltros) => {
+	const trocar = (rota: string, consulta: ConsultaDaUrl, pedidas: MudancaDeFiltros) => {
 		observar(consulta)
+		// task 42: trocar aba, filtro ou busca volta à primeira página; a página só muda por ela
+		const mudancas = 'pagina' in pedidas ? pedidas : { ...pedidas, pagina: null }
 		const ultimo = fila.at(-1)
 		const base = ultimo === undefined ? consulta : new URLSearchParams(ultimo)
 		const destino = comFiltros(rota, base, mudancas)

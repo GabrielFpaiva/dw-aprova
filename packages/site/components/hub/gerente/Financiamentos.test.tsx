@@ -48,14 +48,14 @@ describe('hub · A07 WhatsApp do cliente', () => {
 	})
 })
 
-/** Task 42, primeira PR: a fila que passou de 50 diz que parou, abaixo da tabela. */
-describe('hub · A07 com a lista cortada', () => {
-	it('mostra o aviso que recebe, e sem ele nada', () => {
+/** Task 42: a paginação abaixo da fila (C · Paginação). */
+describe('hub · A07 com mais de uma página', () => {
+	it('mostra a paginação que recebe, e sem ela nada', () => {
 		const args = Padrao.args as ComponentProps<typeof Financiamentos>
-		const corte = 'Mostrando 50 de 132. Refine pela aba.'
-		expect(renderToStaticMarkup(<Financiamentos {...args} corte={corte} />)).toContain(
-			`<p class="dwhub-corte">${corte}</p>`,
+		const pagina = { atual: 1, porPagina: 50, total: 132 }
+		expect(renderToStaticMarkup(<Financiamentos {...args} paginacao={{ pagina }} />)).toContain(
+			'<p>Mostrando 1–50 de 132</p>',
 		)
-		expect(renderToStaticMarkup(<Financiamentos {...args} />)).not.toContain('dwhub-corte')
+		expect(renderToStaticMarkup(<Financiamentos {...args} />)).not.toContain('dwhub-paginacao')
 	})
 })
