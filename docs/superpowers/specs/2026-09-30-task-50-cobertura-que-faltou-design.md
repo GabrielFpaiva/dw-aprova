@@ -146,3 +146,22 @@ Um segundo PDF **real** do simulador, sem dado pessoal, com as perguntas na pág
 
 **Média.** Três frentes independentes, que podem sair em PRs separadas. O item 1 muda se a task 45
 (aceite com documento faltando) mudar a regra do aceite; o item 2 depende de nada.
+
+## Como fechou o item 2 (12/10)
+
+Dois casos novos em `e2e/releitura-entre-usuarios.spec.ts`, na C02, com a releitura sozinha pendurada
+pela API falsa:
+
+- **Sucesso:** "Avançar etapa" no meio da sozinha; a releitura da escrita traz "Em análise", e a resposta
+  velha, solta depois, não volta a tela (o SWR descarta a revalidação mais antiga). Sem bug: nenhuma
+  correção de código. Vermelho provado com uma sozinha que grava no cache o que chega por último.
+- **Falha depois do commit** (`AUDITORIA_NAO_REGISTRADA`): a ação acaba na hora e a releitura segue; a
+  barra do topo fica acesa por ela, porque a escrita esqueceu a marca da sozinha. Vermelho provado tirando
+  o `esquecerReleiturasSozinhas` do caminho de erro do `chamarApi`.
+- No sucesso a marca esquecida não aparece na tela: quem acende a barra é a ação (`useAcao`), que espera a
+  releitura da escrita. Por isso o segundo caso.
+- A sozinha sai pela volta à aba, e não pelo intervalo: o `fastForward` do relógio adianta o
+  `performance.now` da página, e a saída animada da barra (motion, WAAPI) ficava ~30 s no DOM depois de
+  a atividade acabar. Quem medir "a barra apagou" depois de um `fastForward` cai nisso.
+
+Os itens 1 (percurso) e 3 (PDF real) seguem abertos.

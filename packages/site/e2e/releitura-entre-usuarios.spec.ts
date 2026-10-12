@@ -314,3 +314,114 @@ test('a mesma leitura viva montada duas vezes relê uma vez só, sem acender a b
 	expect(leituras.total - antes).toBe(3)
 	expect(await barras.total()).toBe(0)
 })
+
+/**
+ * Task 50, item 2: uma escrita no meio de uma releitura sozinha, na C02. O que o unitário de `api.ts` não
+ * vê: a resposta velha da sozinha, que chega depois, não pode apagar da tela o dado novo que a releitura
+ * da escrita trouxe; e a releitura da escrita acende a barra do topo mesmo com a sozinha ainda marcada no
+ * caminho (`esquecerReleiturasSozinhas`).
+ *
+ * A sozinha sai pela volta à aba, e não pelo intervalo: o `fastForward` adianta o `performance.now` da
+ * página, e a saída animada da barra (motion) ficava ~30 s na tela depois de a atividade acabar.
+ */
+async function escritaDuranteASozinha(page: Page, patch: { status: number; corpo: unknown }) {
+	servir(page, /\/equipe\/me$/, () => PERFIL)
+	servir(page, /\/hub\/correspondente\/visao-geral$/, () => visaoGeral([ANA]))
+	const enviado = { ...processo('8.7654.3210'), acoes: ['AVANCAR_ETAPA'] }
+	enviado.processo.etapa = 'ENVIADO'
+	let estado: unknown = enviado
+	/** Quantas das próximas leituras ficam penduradas; cada uma responde o estado do instante do pedido. */
+	const api = { segurar: 0, leituras: 0, avancos: 0, soltar: [] as (() => void)[] }
+	await page.route(new RegExp(`/hub/correspondente/processos/${ANA.id}$`), async route => {
+		api.leituras++
+		const corpo = JSON.stringify(estado)
+		if (api.segurar > 0) {
+			api.segurar--
+			await new Promise<void>(r => api.soltar.push(r))
+		} else await new Promise(r => setTimeout(r, 300))
+		return route.fulfill({ status: 200, contentType: 'application/json', body: corpo })
+	})
+	await page.route(new RegExp(`/processos-caixa/${ANA.id}/etapa$`), route => {
+		api.avancos++
+		estado = processo('8.7654.3210')
+		return route.fulfill({
+			status: patch.status,
+			contentType: 'application/json',
+			body: JSON.stringify(patch.corpo),
+		})
+	})
+	const barras = await contarBarrasDoTopo(page)
+
+	await entrar(page)
+	await page.goto(`/dwhub/financiamentos/${ANA.id}`)
+	// o do cabeçalho; o painel "O que fazer agora" repete o botão
+	const avancar = page.getByRole('banner').getByRole('button', { name: 'Avançar etapa' })
+	await expect(avancar).toBeVisible()
+	const antes = api.leituras
+
+	// a volta à aba dispara a releitura sozinha, e a API segura a resposta, com o estado velho
+	api.segurar = 1
+	await page.clock.setSystemTime((await page.evaluate(() => Date.now())) + 10_000)
+	await sairEVoltarAAba(page)
+	await expect.poll(() => api.leituras).toBe(antes + 1)
+	await barras.zerar()
+	return {
+		api,
+		antes,
+		avancar,
+		barras,
+		conformidade: page.getByRole('button', { name: 'Registrar conformidade' }),
+		barra: page.getByRole('progressbar', { name: 'Atualizando' }),
+	}
+}
+
+test('a resposta velha da releitura sozinha, chegando depois da escrita, não volta a tela', async ({
+	page,
+}) => {
+	const c = await escritaDuranteASozinha(page, { status: 200, corpo: {} })
+
+	// com a sozinha pendurada, o correspondente avança a etapa, e a releitura da escrita traz a nova
+	await c.avancar.click()
+	await expect.poll(() => c.api.avancos).toBe(1)
+	await expect(c.conformidade).toBeVisible()
+	await expect(c.avancar).toHaveCount(0)
+	expect(c.api.leituras).toBe(c.antes + 2)
+	expect(await c.barras.total()).toBeGreaterThan(0)
+
+	// a resposta velha chega por último: a tela continua na etapa nova, e a barra apaga
+	c.api.soltar[0]()
+	await page.waitForTimeout(1_000)
+	await expect(c.avancar).toHaveCount(0)
+	await expect(c.conformidade).toBeVisible()
+	await expect(c.barra).toHaveCount(0)
+})
+
+/**
+ * No sucesso, quem acende a barra é a ação (`useAcao`), que espera a releitura. A falha depois do commit
+ * (`AUDITORIA_NAO_REGISTRADA`) encerra a ação na hora e relê por trás: aí a barra é só da releitura, e
+ * ela acende porque a escrita esqueceu a marca da sozinha.
+ */
+test('a falha depois do commit relê com a barra acesa, mesmo com a sozinha em curso', async ({ page }) => {
+	const c = await escritaDuranteASozinha(page, { status: 500, corpo: { error: 'AUDITORIA_NAO_REGISTRADA' } })
+
+	// a releitura da escrita também fica pendurada: é com ela em curso que a barra tem de estar acesa
+	c.api.segurar = 1
+	await c.avancar.click()
+	await expect(
+		page.getByText(
+			'O pedido chegou ao servidor e pode já ter sido concluído. Confira a tela antes de tentar de novo.',
+		),
+	).toBeVisible()
+	await expect.poll(() => c.api.leituras).toBe(c.antes + 2)
+	// a ação acabou; a barra que segue acesa é a da releitura
+	await page.waitForTimeout(1_000)
+	await expect(c.barra).toBeVisible()
+
+	// a releitura da escrita traz a etapa nova; a velha chega depois e não a desfaz
+	c.api.soltar[1]()
+	await expect(c.conformidade).toBeVisible()
+	c.api.soltar[0]()
+	await page.waitForTimeout(1_000)
+	await expect(c.avancar).toHaveCount(0)
+	await expect(c.barra).toHaveCount(0)
+})
