@@ -24,16 +24,28 @@ interface Pessoa {
 	carga: number | null
 }
 
+/** Cada GET à API falsa, em ordem (o perfil relido conta para o rebaixamento); `montar` zera. */
+let leituras: string[] = []
+
 async function montar(page: Page, pessoas: Pessoa[], recusa?: string) {
 	const trocas: { id: string; corpo: unknown }[] = []
+	leituras = []
+	/** O papel do próprio Gerente, que a API passa a dizer depois que ele se rebaixa. */
+	const eu = { papel: 'GERENTE' }
 	await page.route(`${API}/**`, async route => {
 		const req = route.request()
 		if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
 		const caminho = new URL(req.url()).pathname
+		if (req.method() === 'GET') leituras.push(caminho)
 		if (caminho === '/equipe/me')
-			return responder(route, 200, { id: 'gerente-e2e', nome: 'Ana Lima', papel: 'GERENTE' })
+			return responder(route, 200, { id: 'gerente-e2e', nome: 'Ana Lima', papel: eu.papel })
+		// a raiz do corretor não importa aqui: o que se afirma é a saída, o aviso e o histórico
+		if (caminho.startsWith('/hub/corretor/')) return responder(route, 500, { error: 'FORA_DO_TESTE' })
 		if (caminho === '/hub/dono/visao-geral')
 			return responder(route, 200, { equipe: {}, liberacoes: [], desistencias: [], pedidosDoTitular: [] })
+		// como a API: quem deixou de ser Gerente não lê mais a equipe
+		if (caminho === '/hub/admin/equipe' && eu.papel !== 'GERENTE')
+			return responder(route, 403, { error: 'NAO_AUTORIZADO' })
 		if (caminho === '/hub/admin/equipe')
 			return responder(route, 200, {
 				indicadores: {
@@ -68,6 +80,7 @@ async function montar(page: Page, pessoas: Pessoa[], recusa?: string) {
 			if (recusa) return responder(route, 409, { error: recusa })
 			const p = pessoas.find(x => x.id === papel[1])
 			if (p) p.papel = corpo.papel
+			if (papel[1] === 'gerente-e2e') eu.papel = corpo.papel
 			return responder(route, 200, { id: papel[1], papel: corpo.papel })
 		}
 		return responder(route, 404, { error: 'ROTA_FALSA_INEXISTENTE' })
@@ -90,6 +103,52 @@ const equipe = (): Pessoa[] => [
 ]
 
 test.describe('Hub · trocar o papel de alguém da equipe', () => {
+	/**
+	 * Spec da 25 (review da #255): o Gerente que se rebaixa já não lê a D03 (daria 403). Relê o perfil, sai
+	 * para a raiz do papel novo **substituindo** a entrada (o Voltar não o devolve à D03, que cairia no "sem
+	 * permissão") e vê o aviso.
+	 */
+	test('o Gerente que se rebaixa sai para a raiz do papel novo, com o aviso, e a D03 sai do histórico', async ({
+		page,
+	}) => {
+		await montar(page, [
+			...equipe(),
+			{ id: 'gerente-e2e', nome: 'Ana Lima', email: 'ana@dw.com', papel: 'GERENTE', carga: null },
+		])
+
+		await linha(page, 'Ana Lima').getByRole('button', { name: 'Trocar papel' }).click()
+		const dialogo = page.getByRole('dialog', { name: 'Trocar o papel de Ana Lima' })
+		await dialogo.getByLabel('Papel').selectOption('CORRETOR')
+		const antes = leituras.length
+		await dialogo.getByRole('button', { name: 'Trocar papel' }).click()
+
+		await expect(page).toHaveURL(/\/dwhub$/)
+		await expect(page.getByText('Agora você usa o Hub como Corretor.')).toBeVisible()
+		// o perfil relido diz o papel novo; a D03 não fica na tela com o 403 dela
+		expect(leituras.slice(antes)).toContain('/equipe/me')
+		await expect(linha(page, 'Caio Rocha')).toHaveCount(0)
+		// a entrada da D03 foi substituída: o Voltar não leva a ela
+		await page.goBack()
+		await expect(page).not.toHaveURL(/\/dwhub\/equipe/)
+	})
+
+	/** Review da #255: outro Gerente trocou antes; a API recusa o mesmo papel, e a D03 relê e fecha. */
+	test('o diálogo velho: a recusa do mesmo papel fecha o diálogo e relê a lista', async ({ page }) => {
+		await montar(page, equipe(), 'PAPEL_SEM_MUDANCA')
+
+		await linha(page, 'Caio Rocha').getByRole('button', { name: 'Trocar papel' }).click()
+		const dialogo = page.getByRole('dialog', { name: 'Trocar o papel de Caio Rocha' })
+		await dialogo.getByLabel('Papel').selectOption('CORRESPONDENTE')
+		const antes = leituras.filter(c => c === '/hub/admin/equipe').length
+		await dialogo.getByRole('button', { name: 'Trocar papel' }).click()
+
+		await expect(dialogo).toHaveCount(0)
+		await expect(
+			page.getByText('Caio Rocha já está com esse papel: outra pessoa trocou antes. A lista foi atualizada.'),
+		).toBeVisible()
+		expect(leituras.filter(c => c === '/hub/admin/equipe').length).toBeGreaterThan(antes)
+	})
+
 	test('o corretor sem carteira vira correspondente, e a linha relida diz isso', async ({ page }) => {
 		const trocas = await montar(page, equipe())
 

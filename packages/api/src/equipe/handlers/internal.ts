@@ -77,7 +77,13 @@ export const rotasInternas: RouteRegistrar = rota => {
 		},
 	})
 	rota.patch('/equipe/:id/papel', EditarPermissoes, {
-		erros: { ...NAO_ENCONTRADO, ULTIMO_GERENTE: 409, CARTEIRA_NAO_VAZIA: 409, PROCESSOS_NAO_VAZIOS: 409 },
+		erros: {
+			...NAO_ENCONTRADO,
+			ULTIMO_GERENTE: 409,
+			CARTEIRA_NAO_VAZIA: 409,
+			PROCESSOS_NAO_VAZIOS: 409,
+			PAPEL_SEM_MUDANCA: 409,
+		},
 	})
 	rota.patch('/equipe/:id/disponibilidade', DefinirDisponibilidade, {
 		erros: { ...NAO_ENCONTRADO, DISPONIBILIDADE_NAO_SE_APLICA: 422 },

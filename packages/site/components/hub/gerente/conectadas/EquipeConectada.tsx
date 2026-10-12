@@ -9,6 +9,7 @@ import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, casaComTexto, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { duracaoDesde, esperaDesde } from '@/lib/hub/formatar'
 import {
+	avisoDoProprioPapel,
 	conviteNestaOrigem,
 	destinosDaCarteira,
 	exigeDestino,
@@ -18,11 +19,13 @@ import {
 	pedeDestino,
 	quemSegueATrocaDePapel,
 } from '@/lib/hub/gerente'
+import { navegar } from '@/lib/hub/navegacao'
 import { pendente } from '@/lib/hub/pendencias'
 import { usePerfil } from '@/lib/hub/perfil'
 import { useAcao } from '@/lib/hub/useAcao'
 import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { papelLegivel } from '@/lib/papeis'
+import { useAvisar } from '../../AvisoDoHub'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { TomSelo } from '../../Selo'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
@@ -154,7 +157,8 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 		pessoa: EquipeLida['pessoas'][number]
 		papel: string
 	} | null>(null)
-	const { perfil } = usePerfil()
+	const { perfil, recarregar: recarregarPerfil } = usePerfil()
+	const avisar = useAvisar()
 	const navbar = {
 		...NAVBAR_DO_GERENTE,
 		ativa: 'equipe' as const,
@@ -254,15 +258,29 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 		setErroDoDialogo(undefined)
 		try {
 			await chamarApi(`/equipe/${pessoa.id}/papel`, { metodo: 'PATCH', corpo: { papel } })
-			// o próprio Gerente que deixou de ser Gerente não lê mais esta tela: volta ao início do Hub
+			/**
+			 * O próprio Gerente que deixou de ser Gerente não lê mais esta tela (reler a D03 daria 403). Relê o
+			 * perfil, sai para a raiz do papel novo substituindo a entrada (o Voltar não o devolve a uma tela
+			 * que cairia no "sem permissão", seção 3 da `revisar-pr`) e avisa pelo aviso do layout, que
+			 * atravessa a troca de tela (spec da 25, review da #255).
+			 */
 			if (pessoa.id === perfil?.id && papel !== 'GERENTE') {
-				window.location.assign('/dwhub')
+				await recarregarPerfil()
+				navegar('/dwhub', { substituir: true })
+				avisar(avisoDoProprioPapel(papel))
 				return
 			}
 			// fecha com a lista já relida, como a desativação
 			await leitura.recarregar()
 			setTrocandoPapel(null)
 		} catch (e) {
+			// o diálogo velho (outro Gerente trocou antes): relê a D03 e fecha, com o texto por cima
+			if (e instanceof ErroDaApi && e.codigo === 'PAPEL_SEM_MUDANCA') {
+				await leitura.recarregar()
+				setTrocandoPapel(null)
+				setErro(mensagemDoErroDaTrocaDePapel(e, pessoa.nome))
+				return
+			}
 			setErroDoDialogo(mensagemDoErroDaTrocaDePapel(e, pessoa.nome))
 		} finally {
 			setEnviando(false)

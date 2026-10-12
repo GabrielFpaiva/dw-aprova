@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
 import {
+	avisoDoProprioPapel,
 	CAMINHOS_DO_GERENTE,
 	conviteCompleto,
 	conviteNestaOrigem,
@@ -334,5 +335,18 @@ describe('hub · trocar o papel de alguém da equipe (D03.6)', () => {
 		expect(mensagemDoErroDaTrocaDePapel(new Error('rede'), 'Diego Barros')).toBe(
 			'Não foi possível concluir. Tente de novo.',
 		)
+	})
+
+	/** Review da #255: o diálogo velho (outro Gerente trocou antes) recebe `PAPEL_SEM_MUDANCA`. */
+	it('o mesmo papel: a tela estava velha, e a lista relida mostra o papel de agora', () => {
+		expect(mensagemDoErroDaTrocaDePapel(new ErroDaApi(409, 'PAPEL_SEM_MUDANCA'), 'Diego Barros')).toBe(
+			'Diego Barros já está com esse papel: outra pessoa trocou antes. A lista foi atualizada.',
+		)
+	})
+
+	/** Spec da 25: o Gerente que se rebaixa sai para a raiz do papel novo, com o aviso. */
+	it('o aviso de quem trocou o próprio papel', () => {
+		expect(avisoDoProprioPapel('CORRETOR')).toBe('Agora você usa o Hub como Corretor.')
+		expect(avisoDoProprioPapel('FINANCEIRO')).toBe('Agora você usa o Hub como Financeiro.')
 	})
 })

@@ -162,9 +162,17 @@ export function mensagemDoErroDaTrocaDePapel(erro: unknown, nome: string): strin
 			return `${nome} ainda tem processos abertos. ${PASSE_OS_PROCESSOS}`
 		case 'USUARIO_NAO_ENCONTRADO':
 			return `${nome} não está mais na equipe. Recarregue a página.`
+		// review da #255: o diálogo velho; quem chama relê a D03 e fecha o diálogo
+		case 'PAPEL_SEM_MUDANCA':
+			return `${nome} já está com esse papel: outra pessoa trocou antes. A lista foi atualizada.`
 		default:
 			return GENERICA
 	}
+}
+
+/** O aviso de quem trocou o próprio papel e saiu da D03 para a raiz do papel novo (spec da 25). */
+export function avisoDoProprioPapel(papel: string): string {
+	return `Agora você usa o Hub como ${papelLegivel(papel)}.`
 }
 
 /** O texto que a D01 mostra quando a API recusa liberar ou recusar um pedido de acesso ao documento. */
