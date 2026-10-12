@@ -7,6 +7,7 @@ import { BotaoWhatsApp } from '../BotaoWhatsApp'
 import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { ETAPA_CLIENTE, type EtapaCliente, seloDesconhecido } from '../etapas'
+import { Paginacao, type PaginacaoProps } from '../Paginacao'
 import { Painel } from '../Painel'
 import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
@@ -98,8 +99,8 @@ export interface ClienteDoCorretor {
 }
 
 export interface ClientesDoCorretorProps {
-	/** Task 42: a lista passou de uma página e parou na primeira; o texto diz isso (`avisoDoCorte`). */
-	corte?: string | null
+	/** Task 42: a paginação abaixo da lista (C · Paginação); só aparece com mais de uma página. */
+	paginacao?: PaginacaoProps
 	iniciais: string
 	contagem: Record<AbaDeClientes, number>
 	abaAtiva: AbaDeClientes
@@ -195,7 +196,7 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 						],
 					}))}
 				/>
-				{props.corte ? <p className="dwhub-corte">{props.corte}</p> : null}
+				{props.paginacao ? <Paginacao {...props.paginacao} /> : null}
 			</Painel>
 		</TelaHub>
 	)

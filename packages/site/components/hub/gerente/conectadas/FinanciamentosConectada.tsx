@@ -6,8 +6,8 @@ import { useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { duracaoDesde } from '@/lib/hub/formatar'
-import { avisoDoCorte, type PaginaDaLista } from '@/lib/hub/paginacao'
-import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
+import { lerPagina, type PaginaDaLista } from '@/lib/hub/paginacao'
+import { useBuscaNaUrl, useFiltrosNaUrl, usePaginaNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { NAVBAR_DO_CORRESPONDENTE } from '../../correspondente/conectadas/navbar'
 import { useNovaSimulacao } from '../../correspondente/conectadas/useNovaSimulacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -76,14 +76,19 @@ export function FinanciamentosConectada({
 	const { consulta, trocar } = useFiltrosNaUrl()
 	const aba = lerFiltro(consulta, 'etapa', ETAPAS) ?? 'TODOS'
 	const busca = useBuscaNaUrl(consulta, trocar)
+	// task 42: a página também mora na URL
+	const pagina = lerPagina(consulta)
 	const leitura = useLeitura<FilaLida>(
 		caminhoComFiltros('/hub/admin/financiamentos', {
 			etapa: aba === 'TODOS' ? null : aba,
 			busca: busca.aplicada,
+			pagina: pagina === 1 ? null : String(pagina),
 		}),
 		// a mesma lista recortada: a troca mantém a tela e a barra do topo avisa
 		{ manterAoTrocar: true },
 	)
+	const lida = leitura.estado === 'pronta' ? leitura.dados : undefined
+	const paginas = usePaginaNaUrl(consulta, trocar, lida?.pagina, lida?.processos.length ?? 0, leitura.relendo)
 	const navbar = {
 		ativa: 'financiamentos' as const,
 		iniciais,
@@ -105,7 +110,7 @@ export function FinanciamentosConectada({
 	return (
 		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<Financiamentos
-				corte={avisoDoCorte(leitura.dados.pagina, 'aba')}
+				paginacao={{ pagina: leitura.dados.pagina, aoIrPara: paginas.aoIrPara }}
 				iniciais={iniciais}
 				navbarDoPapel={navbarDoPapel}
 				ativos={{

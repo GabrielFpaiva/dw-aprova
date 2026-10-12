@@ -5,11 +5,13 @@ import { caminhoComFiltros } from './filtrosNaUrl'
  * trecho, CPF pelos dígitos): antes era local, sobre as 50 linhas lidas, e comparava o CPF mascarado
  * (anexo B, item 33).
  */
-export function caminhoDaCarteira(aba: string, busca: string, etapa?: string | null): string {
+export function caminhoDaCarteira(aba: string, busca: string, etapa?: string | null, pagina = 1): string {
 	return caminhoComFiltros('/hub/corretor/clientes', {
 		aba: aba === 'TODOS' ? null : aba,
 		etapa,
 		busca,
+		// task 42: a primeira página não vai, e o caminho fica o de sempre (a chave do cache)
+		pagina: pagina === 1 ? null : String(pagina),
 	})
 }
 
