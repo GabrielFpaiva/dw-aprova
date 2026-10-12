@@ -196,6 +196,31 @@ describe('AbrirArquivoDoDocumento — o visualizador da C03', () => {
 		expect(arquivo.nomeArquivo).toBe('rg.pdf')
 	})
 
+	/**
+	 * Review da #249 (P1, seção 7 da `revisar-pr`): o `baixar` do storage devolve o `content-type` cru, com
+	 * parâmetro, ou `application/octet-stream` sem cabeçalho. Decidir por ele mandava o PDF original, sem
+	 * marca. Quem decide é o tipo que o documento validou na confirmação.
+	 */
+	it('o tipo cru do storage não decide: PDF com parâmetro ou sem cabeçalho sai carimbado', async () => {
+		const id = await anexarPdf()
+		for (const cru of ['application/pdf; charset=binary', 'application/octet-stream']) {
+			storage.enviados.set(`documento/${id}`, { bytes: PDF, contentType: cru })
+			;(carimbador as MockCarimbador).ultimaMarca = undefined
+			const arquivo = await abrir(correspondente, id)
+			expect((carimbador as MockCarimbador).ultimaMarca?.acao).toBe('ABERTURA')
+			expect(new TextDecoder().decode(arquivo.bytes)).toStartWith('CARIMBADO:')
+			expect(arquivo.contentType).toBe('application/pdf')
+		}
+	})
+
+	it('a imagem servida sem cabeçalho sai com o tipo validado, sem carimbo', async () => {
+		storage.enviados.set(`documento/${documentoId}`, { bytes: FOTO, contentType: 'application/octet-stream' })
+		const arquivo = await abrir(correspondente)
+		expect(arquivo.bytes).toEqual(FOTO)
+		expect(arquivo.contentType).toBe('image/jpeg')
+		expect((carimbador as MockCarimbador).ultimaMarca).toBeUndefined()
+	})
+
 	it('sem o nome de quem abre (usuário sumido), a marca leva o e-mail', async () => {
 		const id = await anexarPdf()
 		await abrir(corretor, id)

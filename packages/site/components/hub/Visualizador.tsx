@@ -14,6 +14,7 @@ import {
 import { motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { abrirArquivo, ErroDaApi } from '@/lib/hub/api'
+import { type Perfil, usePerfil } from '@/lib/hub/perfil'
 import {
 	afastar,
 	aproximar,
@@ -289,14 +290,22 @@ function AvisoNoVisualizador({ mensagem, podeBaixar }: { mensagem: string; podeB
 	)
 }
 
-/** O que o visualizador diz quando o arquivo não vem, pelo código que a API devolveu. */
-function mensagemDoArquivo(erro: unknown): string {
+/**
+ * O que o visualizador diz quando o arquivo não vem, pelo código que a API devolveu. `papel`: quem lê. O
+ * PDF que não aceita a marca se resolve com um arquivo novo, e quem anexa é o corretor: ele pede ao
+ * cliente; os outros, a ele (review da #249).
+ */
+export function mensagemDoArquivo(erro: unknown, papel?: Perfil['papel']): string {
 	const codigo = erro instanceof ErroDaApi ? erro.codigo : null
 	if (codigo === 'ACESSO_AO_DOCUMENTO_EXPIRADO') return 'O seu acesso a este documento expirou.'
 	if (codigo === 'ARQUIVO_DO_DOCUMENTO_NAO_ENCONTRADO') return 'O arquivo não está mais no armazenamento.'
 	// task 34: nada sai sem marca, e o PDF protegido ou corrompido não aceita a da abertura
 	if (codigo === 'DOCUMENTO_NAO_CARIMBAVEL')
-		return "Não foi possível abrir este PDF com a marca d'água. Peça ao corretor um novo arquivo."
+		return `Não foi possível abrir este PDF com a marca d'água. ${
+			papel === 'CORRETOR'
+				? 'Peça ao cliente um novo arquivo, sem senha, e anexe de novo.'
+				: 'Peça ao corretor um novo arquivo, sem senha.'
+		}`
 	return 'Não foi possível abrir o arquivo. Recarregue a página.'
 }
 
@@ -307,6 +316,10 @@ function mensagemDoArquivo(erro: unknown): string {
  */
 export function useArquivo(id: string): ArquivoNaTela {
 	const [arquivo, setArquivo] = useState<ArquivoNaTela>({ estado: 'carregando' })
+	const papel = usePerfil().perfil?.papel
+	/** O papel só muda o texto do erro: lido na hora do erro, sem reabrir (e registrar) o arquivo de novo. */
+	const papelAgora = useRef(papel)
+	papelAgora.current = papel
 	useEffect(() => {
 		let url: string | null = null
 		let vivo = true
@@ -323,7 +336,7 @@ export function useArquivo(id: string): ArquivoNaTela {
 				setArquivo({ estado: 'pronto', url, como })
 			})
 			.catch(erro => {
-				if (vivo) setArquivo({ estado: 'erro', mensagem: mensagemDoArquivo(erro) })
+				if (vivo) setArquivo({ estado: 'erro', mensagem: mensagemDoArquivo(erro, papelAgora.current) })
 			})
 		return () => {
 			vivo = false

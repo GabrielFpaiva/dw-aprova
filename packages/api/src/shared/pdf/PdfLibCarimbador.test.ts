@@ -191,6 +191,35 @@ describe('PdfLibCarimbador', () => {
 		}
 	})
 
+	/**
+	 * Review da #249: a Helvetica padrão só codifica o WinAnsi, e o convite aceita qualquer nome. "Łukasz",
+	 * um emoji ou um nome em chinês lançavam `WinAnsi cannot encode` e a pessoa não via PDF nenhum (nem
+	 * abria nem baixava). O que a fonte não desenha vira "?"; acento que ela tem, ou que se decompõe numa
+	 * letra que ela tem, fica.
+	 */
+	it('nome fora do que a fonte desenha carimba assim mesmo, com "?" no lugar do que ela não tem', async () => {
+		const casos: [string, string][] = [
+			['João Ação', 'João Ação'],
+			['Łukasz', '?ukasz'],
+			['Ana 😀', 'Ana ?'],
+			['李雷', '??'],
+			// acento combinado (NFD) volta a ser a letra acentuada que a fonte tem
+			['Jose\u0301', 'José'],
+			// letra com acento que o WinAnsi não tem perde só o acento
+			['Đorđe Ăna', '?or?e Ana'],
+		]
+		for (const [nome, desenhado] of casos) {
+			for (const contentType of ['application/pdf', 'image/png'] as const) {
+				const bytes = contentType === 'image/png' ? PNG_1X1 : await pdfDeUmaPagina('x')
+				const carimbado = await new PdfLibCarimbador().carimbar(bytes, contentType, { ...MARCA, nome })
+				const lido = await PDFDocument.load(carimbado)
+				expect(textoVisivelDaPagina(lido.getPages()[0] as PDFPage)).toContain(
+					`Baixado por ${desenhado} (correspondente)`,
+				)
+			}
+		}
+	})
+
 	it('recusa o que não sabe carimbar em vez de devolver o arquivo cru', async () => {
 		const promessa = new PdfLibCarimbador().carimbar(PNG_1X1, 'application/zip', MARCA)
 		expect(await erroDe(promessa)).toBeInstanceOf(Error)

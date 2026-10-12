@@ -124,7 +124,14 @@ export class AbrirArquivoDoDocumento extends Handler<
 			return registrado
 		})
 
-		const { bytes, contentType } = resultado.data
+		const { bytes } = resultado.data
+		/**
+		 * O tipo é o que o documento validou na confirmação (`verificarArquivoEnviado`), e não o cabeçalho do
+		 * `baixar`: o storage devolve o `content-type` cru (`application/pdf; charset=binary`) ou
+		 * `application/octet-stream` sem cabeçalho, e decidir por ele mandava o PDF original, sem marca (review
+		 * da #249). Os bytes que não forem PDF de fato não carimbam e caem no `DOCUMENTO_NAO_CARIMBAVEL`.
+		 */
+		const contentType = documento.contentType === 'image/jpg' ? 'image/jpeg' : documento.contentType
 		// Mesmo cast do `BaixarDocumento`: o genérico do `Handler` não fecha sozinho com `Uint8Array`.
 		if (contentType !== 'application/pdf')
 			return { bytes, nomeArquivo: documento.nomeArquivo, contentType } as this['output']

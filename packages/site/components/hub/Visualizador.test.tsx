@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { Visualizador } from './Visualizador'
+import { ErroDaApi } from '@/lib/hub/api'
+import { mensagemDoArquivo, Visualizador } from './Visualizador'
 
 const PDF = { estado: 'pronto', url: 'blob:http://localhost/arquivo-original', como: 'pdf' } as const
 
@@ -44,5 +45,23 @@ describe('hub · Visualizador · o rodapé da marca', () => {
 		expect(
 			rodape(renderToStaticMarkup(<Visualizador nomeArquivo="rg.pdf" arquivo={PDF} baixar={{}} />)),
 		).toMatch(/Marca d(&#x27;|')água com seu nome no arquivo/)
+	})
+})
+
+/**
+ * Review da #249 (seção 4 da `revisar-pr`, "Instrução que o usuário não consegue seguir"): o mesmo
+ * `useArquivo` serve o correspondente (C03), o Gerente (B16) e o corretor (B08 e B09). Quem anexa é o
+ * corretor: "Peça ao corretor" para ele mesmo não tem saída.
+ */
+describe('hub · Visualizador · o PDF que não aceita a marca, por quem lê', () => {
+	const erro = new ErroDaApi(409, 'DOCUMENTO_NAO_CARIMBAVEL')
+	it('o corretor pede ao cliente e anexa de novo', () => {
+		const texto = mensagemDoArquivo(erro, 'CORRETOR')
+		expect(texto).toContain('Peça ao cliente um novo arquivo, sem senha, e anexe de novo.')
+		expect(texto).not.toContain('Peça ao corretor')
+	})
+	it('o correspondente e o Gerente pedem ao corretor', () => {
+		for (const papel of ['CORRESPONDENTE', 'GERENTE', undefined] as const)
+			expect(mensagemDoArquivo(erro, papel)).toContain('Peça ao corretor um novo arquivo, sem senha.')
 	})
 })
