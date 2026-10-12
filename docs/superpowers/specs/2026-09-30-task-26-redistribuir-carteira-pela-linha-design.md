@@ -93,3 +93,20 @@
 
 Média: um usecase novo (pela origem, com o miolo do `DesativarUsuario`), a recusa da carteira vazia, a
 regra do `REDISTRIBUIR` na leitura, dois diálogos e o pen.
+
+## Como fechou (12/10)
+
+As quatro propostas foram decididas pelo Gabriel em 12/10.
+
+- **D03.7 · Passar a carteira** (`OdCdp`) e **D03.8 · Passar os processos** (`ywAkd`) são o mesmo
+  componente (`gerente/PassarCarga.tsx`), na casca do D03.1, mas a nota é navy: a pessoa continua na
+  equipe.
+- **Corretor:** `POST /equipe/:id/carteira`, a carteira inteira. O aviso verde conta o que a API moveu
+  (clientes, negociações, interesses, visitas, leads), e não só os clientes da linha.
+- **Correspondente:** `POST /equipe/redistribuicao` ganhou `origemId`, como alternativa a `processoIds`.
+  A API lê os processos abertos da origem dentro da transação, e não pela tela, então o processo que
+  chegou depois da leitura também vai. Isso dispensou o campo novo na leitura da equipe. Recusas novas:
+  `ORIGEM_INVALIDA` (422, origem que não é correspondente) e `SEM_PROCESSOS_ABERTOS` (409). A
+  auditoria do `redistribuir_processos` guarda o `origemId`.
+- **Aviso a quem recebe:** fica para uma task à parte, como foi decidido. Está anotado na linha da 26 do
+  BACKLOG, ainda sem número.

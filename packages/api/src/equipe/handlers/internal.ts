@@ -89,7 +89,13 @@ export const rotasInternas: RouteRegistrar = rota => {
 		erros: { ...NAO_ENCONTRADO, DISPONIBILIDADE_NAO_SE_APLICA: 422 },
 	})
 	rota.post('/equipe/redistribuicao', RedistribuirProcessos, {
-		erros: { ...NAO_ENCONTRADO, PROCESSO_NAO_ENCONTRADO: 404, DESTINO_INVALIDO: 422 },
+		erros: {
+			...NAO_ENCONTRADO,
+			PROCESSO_NAO_ENCONTRADO: 404,
+			DESTINO_INVALIDO: 422,
+			ORIGEM_INVALIDA: 422,
+			SEM_PROCESSOS_ABERTOS: 409,
+		},
 	})
 	rota.post('/equipe/:id/carteira', TransferirCarteira, {
 		erros: { ...NAO_ENCONTRADO, DESTINO_INVALIDO: 422, ORIGEM_INVALIDA: 422 },

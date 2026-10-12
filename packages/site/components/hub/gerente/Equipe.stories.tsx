@@ -3,6 +3,7 @@ import { ConvidarUsuario, ReenviarConvite } from './ConviteDaEquipe'
 import { ConfirmarDesativacao, DesativarCorretor } from './DesativarCorretor'
 import { Equipe, type EquipeProps } from './Equipe'
 import { Padrao as DoAdmin } from './Equipe.a11.stories'
+import { PassarCarga } from './PassarCarga'
 import { TrocarPapel } from './TrocarPapel'
 
 const meta: Meta<typeof Equipe> = {
@@ -195,6 +196,42 @@ export const TrocarOPapelComCarteira: StoryObj<typeof Equipe> = {
 				papelAtual="CORRETOR"
 				papel="CORRETOR"
 				bloqueio='Diego Barros tem 27 clientes na carteira. Passe a carteira pelo "Redistribuir" da linha antes de trocar o papel.'
+			/>
+		),
+	},
+}
+
+/** D03.7 (task 26): "Redistribuir" na linha da Marina passa a carteira inteira, e ela fica na equipe. */
+export const PassarACarteira: StoryObj<typeof Equipe> = {
+	parameters: { fidelity: { pen: 'OdCdp', kind: 'screens' } },
+	args: {
+		...args,
+		sobreposicao: (
+			<PassarCarga
+				nome="Marina Souza"
+				subtitulo="Corretora · 32 clientes na carteira"
+				destinos={destinos}
+				destinoId="2"
+			/>
+		),
+	},
+}
+
+/** D03.8 (task 26): do Rodrigo vão todos os processos abertos. */
+export const PassarOsProcessos: StoryObj<typeof Equipe> = {
+	parameters: { fidelity: { pen: 'ywAkd', kind: 'screens' } },
+	args: {
+		...args,
+		sobreposicao: (
+			<PassarCarga
+				doCorrespondente
+				nome="Rodrigo Caldas"
+				subtitulo="Correspondente · 23 processos abertos"
+				destinos={[
+					{ valor: '4', rotulo: 'Fernanda Melo' },
+					{ valor: '9', rotulo: 'Beatriz Melo' },
+				]}
+				destinoId="4"
 			/>
 		),
 	},

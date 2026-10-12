@@ -175,6 +175,72 @@ export function avisoDoProprioPapel(papel: string): string {
 	return `Agora você usa o Hub como ${papelLegivel(papel)}.`
 }
 
+/** O que `POST /equipe/:id/carteira` devolve em `movidos` (TransferirCarteiraOutputSchema, na API). */
+export interface CarteiraMovida {
+	clientes: number
+	negociacoes: number
+	interesses: number
+	visitas: number
+	leads: number
+}
+
+function contar(n: number, um: string, varios: string): string | null {
+	return n > 0 ? `${n} ${n === 1 ? um : varios}` : null
+}
+
+function emLista(partes: string[]): string {
+	return partes.length <= 1 ? (partes[0] ?? '') : `${partes.slice(0, -1).join(', ')} e ${partes.at(-1)}`
+}
+
+/**
+ * O aviso depois de passar a carteira ou os processos pela linha (task 26): de quem, para quem e quanto.
+ * A carteira conta o que a API moveu; a linha só conhecia os clientes.
+ */
+export function avisoDaRedistribuicao(
+	origem: { nome: string; papel: string },
+	destino: string,
+	movidos: CarteiraMovida | number,
+): string {
+	if (typeof movidos === 'number')
+		return `${movidos} ${movidos === 1 ? 'processo' : 'processos'} de ${origem.nome} ${movidos === 1 ? 'passou' : 'passaram'} para ${destino}.`
+	const partes = [
+		contar(movidos.clientes, 'cliente', 'clientes'),
+		contar(movidos.negociacoes, 'negociação', 'negociações'),
+		contar(movidos.interesses, 'interesse', 'interesses'),
+		contar(movidos.visitas, 'visita', 'visitas'),
+		contar(movidos.leads, 'lead', 'leads'),
+	].filter((p): p is string => p !== null)
+	if (partes.length === 0) return `A carteira de ${origem.nome} estava vazia: nada passou para ${destino}.`
+	return `A carteira de ${origem.nome} passou para ${destino}: ${emLista(partes)}.`
+}
+
+/** A recusa de `POST /equipe/:id/carteira` e de `POST /equipe/redistribuicao` pela linha (task 26). */
+export function mensagemDoErroDaRedistribuicao(
+	erro: unknown,
+	origem: { nome: string; papel: string },
+	destino?: string,
+): string {
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
+	if (!(erro instanceof ErroDaApi)) return GENERICA
+	const quem = origem.papel === 'CORRESPONDENTE' ? 'correspondente' : 'corretor'
+	switch (erro.codigo) {
+		case 'DESTINO_INVALIDO':
+			return `${destino ?? `O ${quem} escolhido`} não é mais ${quem} ativo. Escolha outro ${quem}.`
+		case 'ORIGEM_INVALIDA':
+			return `${origem.nome} não é mais ${quem}. Recarregue a página.`
+		case 'SEM_PROCESSOS_ABERTOS':
+			return `${origem.nome} não tem processos abertos para passar.`
+		case 'USUARIO_NAO_ENCONTRADO':
+			return 'Alguém da transferência não está mais na equipe. Recarregue a página.'
+		// a lista é lida na transação; só um processo encerrado no mesmo instante cai aqui
+		case 'PROCESSO_NAO_ENCONTRADO':
+			return 'Um processo mudou enquanto você escolhia. Tente de novo.'
+		default:
+			return GENERICA
+	}
+}
+
 /** O texto que a D01 mostra quando a API recusa liberar ou recusar um pedido de acesso ao documento. */
 export function mensagemDoErroDaLiberacao(erro: unknown): string {
 	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)

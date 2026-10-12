@@ -39,12 +39,6 @@ export const PENDENCIAS = {
 		task: null,
 		talvezRemover: true,
 	},
-	'redistribuir-carteira-pela-linha': {
-		titulo: 'Redistribuir carteira',
-		telas: ['D03'],
-		falta: 'A redistribuição avulsa pela linha da equipe; hoje ela só acontece ao desativar.',
-		task: null,
-	},
 } as const satisfies Record<string, Pendencia>
 
 export type IdDaPendencia = keyof typeof PENDENCIAS

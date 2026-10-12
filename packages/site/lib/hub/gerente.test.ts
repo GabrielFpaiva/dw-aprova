@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
 import {
 	avisoDoProprioPapel,
+	avisoDaRedistribuicao,
 	CAMINHOS_DO_GERENTE,
 	conviteCompleto,
 	conviteNestaOrigem,
@@ -9,6 +10,7 @@ import {
 	exigeDestino,
 	mensagemDoErroDaEquipe,
 	mensagemDoErroDaLiberacao,
+	mensagemDoErroDaRedistribuicao,
 	mensagemDoErroDaTrocaDePapel,
 	mensagemDoErroDoBloqueio,
 	mensagemDoErroDoConvite,
@@ -348,5 +350,61 @@ describe('hub · trocar o papel de alguém da equipe (D03.6)', () => {
 	it('o aviso de quem trocou o próprio papel', () => {
 		expect(avisoDoProprioPapel('CORRETOR')).toBe('Agora você usa o Hub como Corretor.')
 		expect(avisoDoProprioPapel('FINANCEIRO')).toBe('Agora você usa o Hub como Financeiro.')
+	})
+})
+
+/** Task 26 (decisão de 12/10): passar a carteira ou os processos pela linha da equipe (D03.7 e D03.8). */
+describe('hub · redistribuir pela linha da equipe', () => {
+	it('o aviso diz de quem, para quem e quanto', () => {
+		expect(
+			avisoDaRedistribuicao({ nome: 'Marina Souza', papel: 'CORRETOR' }, 'Diego Barros', {
+				clientes: 32,
+				negociacoes: 1,
+				interesses: 0,
+				visitas: 2,
+				leads: 0,
+			}),
+		).toBe('A carteira de Marina Souza passou para Diego Barros: 32 clientes, 1 negociação e 2 visitas.')
+		expect(
+			avisoDaRedistribuicao({ nome: 'Marina Souza', papel: 'CORRETOR' }, 'Diego Barros', {
+				clientes: 0,
+				negociacoes: 0,
+				interesses: 0,
+				visitas: 0,
+				leads: 0,
+			}),
+		).toBe('A carteira de Marina Souza estava vazia: nada passou para Diego Barros.')
+		expect(
+			avisoDaRedistribuicao({ nome: 'Rodrigo Caldas', papel: 'CORRESPONDENTE' }, 'Fernanda Melo', 1),
+		).toBe('1 processo de Rodrigo Caldas passou para Fernanda Melo.')
+		expect(
+			avisoDaRedistribuicao({ nome: 'Rodrigo Caldas', papel: 'CORRESPONDENTE' }, 'Fernanda Melo', 23),
+		).toBe('23 processos de Rodrigo Caldas passaram para Fernanda Melo.')
+	})
+
+	it('as recusas da API viram texto', () => {
+		const corretora = { nome: 'Marina Souza', papel: 'CORRETOR' }
+		const correspondente = { nome: 'Rodrigo Caldas', papel: 'CORRESPONDENTE' }
+		expect(
+			mensagemDoErroDaRedistribuicao(new ErroDaApi(422, 'DESTINO_INVALIDO'), corretora, 'Diego Barros'),
+		).toBe('Diego Barros não é mais corretor ativo. Escolha outro corretor.')
+		expect(
+			mensagemDoErroDaRedistribuicao(new ErroDaApi(422, 'DESTINO_INVALIDO'), correspondente, 'Fernanda Melo'),
+		).toBe('Fernanda Melo não é mais correspondente ativo. Escolha outro correspondente.')
+		expect(mensagemDoErroDaRedistribuicao(new ErroDaApi(422, 'ORIGEM_INVALIDA'), corretora)).toBe(
+			'Marina Souza não é mais corretor. Recarregue a página.',
+		)
+		expect(mensagemDoErroDaRedistribuicao(new ErroDaApi(409, 'SEM_PROCESSOS_ABERTOS'), correspondente)).toBe(
+			'Rodrigo Caldas não tem processos abertos para passar.',
+		)
+		expect(mensagemDoErroDaRedistribuicao(new ErroDaApi(404, 'USUARIO_NAO_ENCONTRADO'), corretora)).toBe(
+			'Alguém da transferência não está mais na equipe. Recarregue a página.',
+		)
+		expect(
+			mensagemDoErroDaRedistribuicao(new ErroDaApi(404, 'PROCESSO_NAO_ENCONTRADO'), correspondente),
+		).toBe('Um processo mudou enquanto você escolhia. Tente de novo.')
+		expect(mensagemDoErroDaRedistribuicao(new Error('rede'), corretora)).toBe(
+			'Não foi possível concluir. Tente de novo.',
+		)
 	})
 })
