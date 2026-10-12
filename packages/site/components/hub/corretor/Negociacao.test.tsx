@@ -12,7 +12,7 @@ const comSimulacao = (extra: Partial<Props>): Props => {
 	return {
 		...base,
 		financiamento: [{ rotulo: 'Parcela estimada', valor: 'R$ 735,61' }],
-		acoes: { ...base.acoes, aceitarSimulacao: true },
+		acoes: { ...base.acoes, aceitarSimulacao: 'ligado' },
 		pdfDaSimulacao: {},
 		...extra,
 	}
@@ -104,13 +104,50 @@ describe('hub · B08 formulário assinado pelo corretor', () => {
 	})
 })
 
+/** Task 45, opção A: o aceite espera a primeira leva completa, como a API. */
+describe('hub · B08 aceite com documento faltando', () => {
+	const faltando = (extra: Partial<Props> = {}) =>
+		renderToStaticMarkup(
+			<NegociacaoDoCorretor
+				{...comSimulacao({
+					acoes: { ...(Padrao.args as Props).acoes, aceitarSimulacao: 'desligado' },
+					documentosQueFaltam: ['comprovante de residência', 'RG ou CNH'],
+					aoAnexarDocumentos: () => {},
+					...extra,
+				})}
+			/>,
+		)
+	const botaoDoAceite = (html: string) =>
+		html.match(/<button[^>]*>(?:(?!<\/button>).)*Cliente aceitou a simulação<\/button>/)?.[0] ?? ''
+
+	it('o botão aparece desligado, com a dica no title', () => {
+		const botao = botaoDoAceite(faltando())
+		expect(botao).toContain('disabled')
+		expect(botao).toContain(
+			'title="Falta anexar: comprovante de residência e RG ou CNH. O aceite espera a documentação completa."',
+		)
+	})
+	it('a dica também fica à vista, com o "Anexar documentos" ao lado: no celular não há title', () => {
+		const html = faltando()
+		expect(html).toContain(
+			'<p>Falta anexar: comprovante de residência e RG ou CNH. O aceite espera a documentação completa.</p>',
+		)
+		expect(html).toContain('Anexar documentos')
+	})
+	it('ligado, sem dica e sem o anexar', () => {
+		const html = renderToStaticMarkup(<NegociacaoDoCorretor {...comSimulacao({})} />)
+		expect(botaoDoAceite(html)).not.toContain('disabled')
+		expect(html).not.toContain('O aceite espera a documentação completa')
+	})
+})
+
 /** Task 66 (decisão 8 de 29/09): o corretor simula na carteira dele, pela C04. */
 describe('hub · B08 "Cadastrar simulação"', () => {
 	it('aparece no painel do financiamento quando a leitura admite, ao lado do aceite', () => {
 		const html = renderToStaticMarkup(
 			<NegociacaoDoCorretor
 				{...comSimulacao({
-					acoes: { ...(Padrao.args as Props).acoes, aceitarSimulacao: true, cadastrarSimulacao: true },
+					acoes: { ...(Padrao.args as Props).acoes, aceitarSimulacao: 'ligado', cadastrarSimulacao: true },
 				})}
 			/>,
 		)
@@ -144,7 +181,7 @@ describe('hub · B08 depois do crédito não aprovado', () => {
 		return {
 			...base,
 			financiamento: [{ rotulo: 'Análise de crédito', valor: 'Recusado · 28/09 · Rodrigo Caldas' }],
-			acoes: { ...base.acoes, sinalizarDocumentacao: 'ligado', aceitarSimulacao: false },
+			acoes: { ...base.acoes, sinalizarDocumentacao: 'ligado', aceitarSimulacao: 'oculto' },
 			abaAtiva: 'FINANCIAMENTO',
 			...extra,
 		}
@@ -180,7 +217,7 @@ describe('hub · B08 embutida na visão do Gerente', () => {
 		cancelar: 'oculto',
 		avisarDesistencia: false,
 		sinalizarDocumentacao: 'oculto',
-		aceitarSimulacao: false,
+		aceitarSimulacao: 'oculto',
 		registrarContrato: false,
 	}
 	const doGerente = (extra: Partial<Props>) =>

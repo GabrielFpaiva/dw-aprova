@@ -68,8 +68,11 @@ export interface NegociacaoDoCorretorProps {
 		avisarDesistencia: boolean
 		/** Os dois da 1D, no painel do financiamento (B08.4 zq3Jp, B08.5 bLAhK). */
 		sinalizarDocumentacao: EstadoDoBotao
-		/** O cliente viu a simulação e aceitou: o processo passa a aguardar a assinatura. */
-		aceitarSimulacao: boolean
+		/**
+		 * O cliente viu a simulação e aceitou: o processo passa a aguardar a assinatura. Desligado enquanto
+		 * falta documento da primeira leva (task 45), com o que falta à vista.
+		 */
+		aceitarSimulacao: EstadoDoBotao
 		registrarContrato: boolean
 		/**
 		 * Contrato assinado: confirmar a entrega (task 12). Na página, é o "Atualizar etapa" da navbar
@@ -287,6 +290,10 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 	 * leva a anexá-lo antes.
 	 */
 	const recomeco = Boolean(props.financiamento)
+	/** Task 45: por que o aceite está desligado, no `title` e à vista (no celular não há `title`). */
+	const dicaDoAceite = props.documentosQueFaltam?.length
+		? `Falta anexar: ${listaPorExtenso(props.documentosQueFaltam)}. O aceite espera a documentação completa.`
+		: undefined
 	const sinalizacao = props.documentosQueFaltam?.length ? (
 		<div className="dwhub-pendencia" data-continua={recomeco || undefined}>
 			<p>
@@ -380,7 +387,7 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 							<div className="dwhub-pendencia" data-continua>
 								<Botao
 									// com o aceite na tela, o primário é o aceite: simular de novo é o desvio
-									variante={props.acoes.aceitarSimulacao ? 'secundario' : 'primario'}
+									variante={props.acoes.aceitarSimulacao !== 'oculto' ? 'secundario' : 'primario'}
 									icone={FilePlus}
 									desabilitado={props.enviandoFinanciamento}
 									aoClicar={props.aoCadastrarSimulacao}
@@ -389,12 +396,23 @@ export function NegociacaoDoCorretor(props: NegociacaoDoCorretorProps) {
 								</Botao>
 							</div>
 						) : null}
-						{props.acoes.aceitarSimulacao ? (
+						{props.acoes.aceitarSimulacao === 'desligado' && props.documentosQueFaltam?.length ? (
+							<div className="dwhub-pendencia" data-continua>
+								<p>{dicaDoAceite}</p>
+								{props.aoAnexarDocumentos && !props.somenteLeitura ? (
+									<Botao variante="primario" icone={Paperclip} aoClicar={props.aoAnexarDocumentos}>
+										Anexar documentos
+									</Botao>
+								) : null}
+							</div>
+						) : null}
+						{props.acoes.aceitarSimulacao !== 'oculto' ? (
 							<div className="dwhub-pendencia" data-continua>
 								<Botao
-									variante="primario"
+									variante={props.acoes.aceitarSimulacao === 'desligado' ? 'secundario' : 'primario'}
 									icone={Stamp}
-									desabilitado={props.enviandoFinanciamento}
+									desabilitado={props.acoes.aceitarSimulacao === 'desligado' || props.enviandoFinanciamento}
+									dica={props.acoes.aceitarSimulacao === 'desligado' ? dicaDoAceite : undefined}
 									carregando={props.financiamentoEmCurso === 'aceite'}
 									aoClicar={props.aoAceitarSimulacao}
 								>

@@ -13,7 +13,7 @@ import { Papel } from '@shared/auth'
 import { MockDocumentoStorage } from '@shared/storage'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
-import { PDF_MINIMO, subirPdf, valores } from '@test/support/financiamento'
+import { anexarPrimeiraLevaEm, PDF_MINIMO, subirPdf, valores } from '@test/support/financiamento'
 import { ZodError } from 'zod'
 import { chaveDoFormulario } from '../entities'
 import { EtapaProcesso } from '../enums'
@@ -89,6 +89,8 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 			correspondenteId: correspondente.usuario.id,
 		})
 		await ns.save(n)
+		// A primeira leva que a sinalização conferiu: o aceite confere de novo (task 45).
+		await anexarPrimeiraLevaEm(ds, clienteId, n.id.value)
 	})
 
 	/** Um processo com a simulação aceita pelo cliente: onde a task 03 começa. */
@@ -108,7 +110,7 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 			{ id: processoId, ...valores, pdf: subirPdf(storage, processoId) },
 			correspondente,
 		)
-		await new RegistrarAceiteDaSimulacao(ps, ns).execute({ id: processoId }, corretor)
+		await new RegistrarAceiteDaSimulacao(ps, ns, cs, ds).execute({ id: processoId }, corretor)
 		return processoId
 	}
 	const iniciar = (processoId: string, quem = correspondente) =>
@@ -227,8 +229,9 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 		})
 
 		it('é recusada para o cliente que não declarou renda', async () => {
-			await comRenda(null)
+			// O aceite pede a renda (task 45): ela sai do cadastro depois dele.
 			const processoId = await aguardandoAssinatura()
+			await comRenda(null)
 			expect((await erroDe(entrevista(processoId))).message).toContain('ENTREVISTA_SO_RENDA_INFORMAL')
 		})
 
@@ -429,7 +432,7 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 			const processoId = await aguardandoAssinatura()
 			await refazer(processoId)
 			await simular(processoId)
-			await new RegistrarAceiteDaSimulacao(ps, ns).execute({ id: processoId }, corretor)
+			await new RegistrarAceiteDaSimulacao(ps, ns, cs, ds).execute({ id: processoId }, corretor)
 			expect((await ps.findById(processoId))?.etapa).toBe(EtapaProcesso.AGUARDANDO_ASSINATURA)
 		})
 
@@ -441,7 +444,8 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 		it('depois dele, o aceite espera a simulação nova', async () => {
 			const processoId = await aguardandoAssinatura()
 			await refazer(processoId)
-			const aceite = () => new RegistrarAceiteDaSimulacao(ps, ns).execute({ id: processoId }, corretor)
+			const aceite = () =>
+				new RegistrarAceiteDaSimulacao(ps, ns, cs, ds).execute({ id: processoId }, corretor)
 
 			expect((await erroDe(aceite())).message).toContain('SIMULACAO_NAO_REFEITA')
 			expect((await ps.findById(processoId))?.etapa).toBe(EtapaProcesso.SIMULACAO)
@@ -454,11 +458,11 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 			const processoId = await aguardandoAssinatura()
 			await refazer(processoId)
 			await simular(processoId)
-			await new RegistrarAceiteDaSimulacao(ps, ns).execute({ id: processoId }, corretor)
+			await new RegistrarAceiteDaSimulacao(ps, ns, cs, ds).execute({ id: processoId }, corretor)
 			await refazer(processoId)
 
 			const recusa = await erroDe(
-				new RegistrarAceiteDaSimulacao(ps, ns).execute({ id: processoId }, corretor),
+				new RegistrarAceiteDaSimulacao(ps, ns, cs, ds).execute({ id: processoId }, corretor),
 			)
 			expect(recusa.message).toContain('SIMULACAO_NAO_REFEITA')
 		})

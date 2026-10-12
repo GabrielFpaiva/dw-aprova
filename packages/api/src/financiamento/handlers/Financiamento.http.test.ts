@@ -1,5 +1,7 @@
 import 'reflect-metadata'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { TipoDocumento } from '@documento/enums'
+import { DocumentoRepository } from '@documento/repositories'
 import { Unidade } from '@estoque/entities'
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
@@ -12,6 +14,7 @@ import { registerAll } from '@shared/types/Registry'
 import { CLIENTE_ID } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import {
+	anexarPrimeiraLeva,
 	correspondente,
 	corretor,
 	gerente,
@@ -89,6 +92,8 @@ describe('financiamento · HTTP e permissões', () => {
 	const abrir = async ({ semCredito = false } = {}) => {
 		const quem = usuario
 		usuario = correspondente.usuario
+		// A renda e a primeira leva que a sinalização conferiu: o aceite confere de novo (task 45).
+		await anexarPrimeiraLeva(env.bed, env.n)
 		const res = await chamar('/processos-caixa', { negociacaoId: env.n.id.value })
 		expect(res.status).toBe(201)
 		const id = (res.body as { id: string }).id
@@ -96,6 +101,25 @@ describe('financiamento · HTTP e permissões', () => {
 		usuario = quem
 		return id
 	}
+	/** Task 45: o aceite espera a primeira leva; um documento devolvido depois da sinalização trava. */
+	it('o aceite com um documento da primeira leva devolvido responde 409 DOCUMENTACAO_INCOMPLETA', async () => {
+		const id = await abrir()
+		expect((await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))).status).toBe(201)
+		const documentos = env.bed.resolve<DocumentoRepository>(DocumentoRepository)
+		const rg = (await documentos.findDoCliente(env.n.clienteId.value)).find(
+			d => d.tipo === TipoDocumento.RG_CPF,
+		)
+		rg?.devolver(correspondente.usuario.id, 'ilegível')
+		await documentos.save(rg!)
+
+		usuario = corretor.usuario
+		expect(await chamar(`/processos-caixa/${id}/aceite`, {})).toEqual({
+			status: 409,
+			body: { error: 'DOCUMENTACAO_INCOMPLETA' },
+		})
+		expect((await chamar(`/processos-caixa/${id}`)).body).toMatchObject({ processo: { etapa: 'SIMULACAO' } })
+	})
+
 	/** Task 40: a API recusa pela mesma regra da C02, para quem não passa pela tela (aba velha, `curl`). */
 	it('o envio à Caixa com data de amanhã ou de antes de 2000 responde 422, e o processo não anda', async () => {
 		const id = await abrir()
