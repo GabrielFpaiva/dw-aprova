@@ -10,6 +10,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { PaginaInput, PaginaOutput } from './pagina'
 
 const ABAS = Object.keys(ABAS_DA_CARTEIRA_DO_CORRETOR) as [
 	keyof typeof ABAS_DA_CARTEIRA_DO_CORRETOR,
@@ -22,6 +23,7 @@ export const CarteiraDoCorretorInputSchema = z.object({
 	busca: z.string().trim().max(100).optional(),
 	/** O seletor "Todas as etapas": uma etapa só, somada à aba e à busca. */
 	etapa: z.enum(ETAPAS_DO_CLIENTE).optional(),
+	pagina: PaginaInput,
 })
 
 export const CarteiraDoCorretorOutputSchema = z.object({
@@ -46,6 +48,8 @@ export const CarteiraDoCorretorOutputSchema = z.object({
 			credito: z.enum(CREDITOS_NA_CARTEIRA).nullable(),
 		}),
 	),
+	/** Task 42: a lista pára em 50; o total é o do recorte dela (aba, etapa e busca). */
+	pagina: PaginaOutput,
 })
 
 /**
@@ -68,6 +72,12 @@ export class CarteiraDoCorretor extends Handler<
 	}
 
 	protected handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		return this.leituras.carteiraDoCorretor(ctx.usuario!.id, input.aba, input.busca, input.etapa)
+		return this.leituras.carteiraDoCorretor(
+			ctx.usuario!.id,
+			input.aba,
+			input.busca,
+			input.etapa,
+			input.pagina,
+		)
 	}
 }

@@ -14,6 +14,7 @@ import type {
 	TipoEventoPedido,
 	TipoPedido,
 } from '@titular/enums'
+import type { PaginaLida } from './paginacao'
 
 /** A etapa crua da negociação — a B08 decide os botões por ela, não pela `situacao` derivada. */
 export type EtapaDaNegociacaoLida = (typeof etapaNegociacao.enumValues)[number]
@@ -135,12 +136,16 @@ export interface FiltroDaCarteira {
 	busca?: string
 	/** Task 72: a fila de quem espera a análise de crédito, ou do crédito não aprovado. */
 	credito?: CreditoNaCarteira
+	/** Task 42: a página, a partir de 1; sem ela, a primeira. */
+	pagina?: number
 }
 
 export interface CarteiraLida {
 	contagem: Record<'TODOS' | AbaDaCarteira, number>
 	corretores: { id: string; nome: string }[]
 	clientes: ClienteNaCarteiraLido[]
+	/** Task 42: o total é o do recorte da lista (aba, filtros e busca), não o da aba. */
+	pagina: PaginaLida
 }
 
 export const PASSOS_DA_JORNADA = [
@@ -313,6 +318,8 @@ export interface FilaDeProcessosLida {
 		contratosNoMes: number
 	}
 	contagem: Record<'TODOS' | AbaDeFinanciamento, number>
+	/** Task 42: o total é o do recorte da lista (aba e busca). */
+	pagina: PaginaLida
 	processos: {
 		id: string
 		cliente: string
@@ -428,7 +435,9 @@ export interface EquipeLida {
 }
 
 export interface TrilhaLida {
+	/** O de antes da task 42, igual a `pagina.total`: o site de antes do deploy ainda lê este. */
 	total: number
+	pagina: PaginaLida
 	/** As opções de "Todas as pessoas": quem agiu no período, sem o recorte de pessoa. */
 	autores: { id: string; nome: string }[]
 	eventos: {
@@ -471,6 +480,8 @@ export interface FiltroDaTrilha {
 	categoria?: CategoriaDaTrilha
 	/** Cliente (nome ou dígitos do CPF) ou unidade ("Reserva do Vale · T2 · 704"), por trecho. */
 	busca?: string
+	/** Task 42: a página, a partir de 1; sem ela, a primeira. */
+	pagina?: number
 }
 
 /**
@@ -633,6 +644,8 @@ export interface ClienteDoCorretorLido {
 export interface CarteiraDoCorretorLida {
 	contagem: Record<'TODOS' | AbaDaCarteiraDoCorretor, number>
 	clientes: ClienteDoCorretorLido[]
+	/** Task 42: o total é o do recorte da lista (aba, etapa e busca), não o da aba. */
+	pagina: PaginaLida
 }
 
 export const ESTADOS_DO_INTERESSE = [
@@ -1521,6 +1534,7 @@ export abstract class LeiturasDoHub {
 		correspondenteId: string | undefined,
 		aba?: AbaDeFinanciamento,
 		busca?: string,
+		pagina?: number,
 	): Promise<FilaDeProcessosLida>
 	/** `soPublicados`: o estoque do corretor (B10), sem o pré-lançamento. */
 	/** `situacao`: o seletor da A09, que recorta só a lista de empreendimentos. */
@@ -1550,6 +1564,7 @@ export abstract class LeiturasDoHub {
 		aba?: AbaDaCarteiraDoCorretor,
 		busca?: string,
 		etapa?: EtapaDoCliente,
+		pagina?: number,
 	): Promise<CarteiraDoCorretorLida>
 	/** `encerrados` troca a lista ativa pelos `CONVERTIDO`/`NAO_SELECIONADO` ("Ver encerrados"). */
 	abstract interessesDoCorretor(

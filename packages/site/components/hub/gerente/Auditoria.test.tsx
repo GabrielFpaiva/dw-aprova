@@ -20,3 +20,15 @@ describe('hub · A12 auditoria', () => {
 		expect(PERIODOS_DA_A12).toEqual(['1', '7', '30', '90'])
 	})
 })
+
+/** Task 42, primeira PR: a trilha que passou de 50 eventos diz que parou, abaixo da lista. */
+describe('hub · A12 com a lista cortada', () => {
+	it('mostra o aviso que recebe, e sem ele nada', () => {
+		const args = Padrao.args as ComponentProps<typeof Auditoria>
+		const corte = 'Mostrando 50 de 132 eventos. Refine pelos filtros.'
+		expect(renderToStaticMarkup(<Auditoria {...args} corte={corte} />)).toContain(
+			`<p class="dwhub-corte">${corte}</p>`,
+		)
+		expect(renderToStaticMarkup(<Auditoria {...args} />)).not.toContain('dwhub-corte')
+	})
+})
