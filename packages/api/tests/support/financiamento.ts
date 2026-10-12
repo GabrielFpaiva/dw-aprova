@@ -1,5 +1,11 @@
+import { Cliente } from '@cliente/entities'
+import { TipoRenda } from '@cliente/enums'
 import { INSTANCE_REGISTRY as CLIENTE } from '@cliente/registry'
+import { ClienteRepository } from '@cliente/repositories'
+import { Documento } from '@documento/entities'
+import { OrigemDocumento, TipoDocumento } from '@documento/enums'
 import { INSTANCE_REGISTRY as DOCUMENTO } from '@documento/registry'
+import { DocumentoRepository } from '@documento/repositories'
 import { Unidade } from '@estoque/entities'
 import { PreferenciaAndar } from '@estoque/enums'
 import { INSTANCE_REGISTRY as ESTOQUE } from '@estoque/registry'
@@ -138,6 +144,64 @@ export async function assinarFormulario(bed: TestBed, processoId: string): Promi
 	await bed
 		.resolve<RegistrarAssinadoRecebido>(RegistrarAssinadoRecebido)
 		.execute({ id: processoId }, correspondente)
+}
+
+/** Um documento da negociação que chegou (`AGUARDANDO_REVISAO`), anexado pelo corretor. */
+export function documentoChegado(clienteId: string, negociacaoId: string, tipo: TipoDocumento): Documento {
+	const d = Documento.criar({
+		clienteId,
+		negociacaoId,
+		tipo,
+		origem: OrigemDocumento.WHATSAPP,
+		nomeArquivo: 'arquivo.pdf',
+		contentType: 'application/pdf',
+		tamanhoBytes: 1000,
+		anexadoPor: CORRETOR_ID,
+		tentativa: 1,
+	})
+	d.confirmarEnvio()
+	return d
+}
+
+/** O cliente com a renda formal declarada, que pede os contracheques na primeira leva e nada na segunda. */
+export function comRendaFormal(clienteId: string): Cliente {
+	return Cliente.restore({
+		id: clienteId,
+		cpf: '52998224725',
+		nome: 'Ana Paula Santos',
+		email: null,
+		telefone: null,
+		corretorId: CORRETOR_ID,
+		renda: { tipo: TipoRenda.FORMAL, valorMensalCentavos: null },
+	})
+}
+
+/** A primeira leva completa para qualquer renda: identidade, residência e os dois contracheques. */
+export async function anexarPrimeiraLevaEm(
+	documentos: DocumentoRepository,
+	clienteId: string,
+	negociacaoId: string,
+): Promise<void> {
+	for (const tipo of [
+		TipoDocumento.RG_CPF,
+		TipoDocumento.COMPROVANTE_RESIDENCIA,
+		TipoDocumento.CONTRACHEQUE,
+		TipoDocumento.CONTRACHEQUE,
+	])
+		await documentos.save(documentoChegado(clienteId, negociacaoId, tipo))
+}
+
+/**
+ * O que a sinalização conferiu antes de o processo nascer, e o aceite confere de novo (task 45): a renda
+ * declarada e a primeira leva dela anexada. Renda formal: o envio à Caixa segue passando sem a segunda leva.
+ */
+export async function anexarPrimeiraLeva(bed: TestBed, n: Negociacao): Promise<void> {
+	await bed.resolve<ClienteRepository>(ClienteRepository).save(comRendaFormal(n.clienteId.value))
+	await anexarPrimeiraLevaEm(
+		bed.resolve<DocumentoRepository>(DocumentoRepository),
+		n.clienteId.value,
+		n.id.value,
+	)
 }
 
 /**
