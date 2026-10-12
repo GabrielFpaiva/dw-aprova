@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { ALERTAS, TIPOS_DA_G04, tipoNaG04Do } from './alertas'
+import { ALERTAS, alertaDo, TIPOS_DA_G04, tipoNaG04Do } from './alertas'
 
 describe('hub · G04', () => {
 	/** Espelha `TIPOS_COM_PREFERENCIA` da API; um tipo novo lá sem rótulo aqui sumiria da tela. */
@@ -123,5 +123,22 @@ describe('hub · G04 com o financeiro (task 69)', () => {
 	it('a "Conformidade" diz que avisa quem registra o financeiro', () => {
 		expect(ALERTAS.RETORNO_DA_CAIXA.titulo).toBe('Conformidade')
 		expect(ALERTAS.RETORNO_DA_CAIXA.detalhe).toContain('para quem registra o financeiro')
+	})
+})
+
+/**
+ * Review da #250: o "Venda mantida" (task 35) chega ao corretor com o tipo `DESISTENCIA_AVISADA`. Na G04 dele,
+ * a linha dizia o aviso do corretor ao Gerente, e quem a desligasse achando que não era com ele perdia o
+ * "Venda mantida". O Gerente segue com o texto do pen.
+ */
+describe('hub · G04 a desistência por quem lê (task 35)', () => {
+	it('o corretor lê a resposta do Gerente; o Gerente, o aviso do corretor, como no pen', () => {
+		expect(alertaDo('DESISTENCIA_AVISADA', 'CORRETOR')).toEqual({
+			titulo: 'Desistência avisada',
+			detalhe: 'O Gerente manteve a venda depois do seu aviso de desistência',
+		})
+		expect(alertaDo('DESISTENCIA_AVISADA', 'GERENTE')).toEqual(ALERTAS.DESISTENCIA_AVISADA)
+		expect(alertaDo('DESISTENCIA_AVISADA', undefined)).toEqual(ALERTAS.DESISTENCIA_AVISADA)
+		expect(alertaDo('LEAD_ENVIADO', 'CORRETOR')).toEqual(ALERTAS.LEAD_ENVIADO)
 	})
 })

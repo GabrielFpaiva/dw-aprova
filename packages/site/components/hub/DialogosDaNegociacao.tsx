@@ -2,6 +2,7 @@
 
 import {
 	Building2,
+	CircleCheck,
 	CircleX,
 	DoorOpen,
 	Info,
@@ -29,10 +30,12 @@ interface CascaProps {
 	topo: 204 | 251
 	icone: LucideIcon
 	/** Tom do ícone do cabeçalho; sem tom é o navy padrão. */
-	tomIcone?: 'danger' | 'warn'
+	tomIcone?: 'danger' | 'warn' | 'green'
 	titulo: string
 	subtitulo: string
 	motivo: string
+	/** O rótulo do campo do motivo; o padrão é o dos três da B08. */
+	rotuloDoMotivo?: string
 	nota: { tom: 'info' | 'danger' | 'warn'; icone: LucideIcon; texto: string }
 	acao: { rotulo: string; icone: LucideIcon; variante: 'primario' | 'destrutivo'; desabilitado: boolean }
 	enviando?: boolean
@@ -74,7 +77,7 @@ function Casca(props: CascaProps) {
 				<div className="dwhub-dialogo-corpo">
 					{props.children}
 					<AreaDeTexto
-						rotulo="Motivo (fica na auditoria)"
+						rotulo={props.rotuloDoMotivo ?? 'Motivo (fica na auditoria)'}
 						icone={MessageSquareText}
 						altura={72}
 						maxLength={500}
@@ -264,6 +267,41 @@ export function AvisarDesistencia(props: ComMotivo & { nota?: string }) {
 			acao={{
 				rotulo: 'Avisar o Gerente',
 				icone: Send,
+				variante: 'primario',
+				desabilitado: semMotivo(props.motivo),
+			}}
+			enviando={props.enviando}
+			erro={props.erro}
+			aoMudarMotivo={props.aoMudarMotivo}
+			aoVoltar={props.aoVoltar}
+			aoConfirmar={props.aoConfirmar}
+		/>
+	)
+}
+
+/**
+ * D06.2 · Manter a venda (H1ikZ, task 35): o Gerente conversou com o cliente depois do aviso de desistência e
+ * a venda segue. O que foi combinado é obrigatório e fica na trilha.
+ */
+export function ManterVenda(props: ComMotivo) {
+	return (
+		<Casca
+			topo={251}
+			icone={CircleCheck}
+			tomIcone="green"
+			titulo="Manter a venda"
+			subtitulo={props.subtitulo}
+			motivo={props.motivo}
+			rotuloDoMotivo="O que foi combinado"
+			nota={{
+				tom: 'info',
+				icone: Info,
+				texto:
+					'O aviso sai da sua visão geral e o corretor é avisado de que a venda segue. Se ele avisar de novo, o aviso volta.',
+			}}
+			acao={{
+				rotulo: 'Manter venda',
+				icone: CircleCheck,
 				variante: 'primario',
 				desabilitado: semMotivo(props.motivo),
 			}}

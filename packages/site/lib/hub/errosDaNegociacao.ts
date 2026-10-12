@@ -19,6 +19,11 @@ const MENSAGEM: Record<string, string> = {
 	ETAPA_NAO_ADMITE_TROCA: MUDOU_DE_ETAPA,
 	ETAPA_NAO_ADMITE_CANCELAMENTO: MUDOU_DE_ETAPA,
 	ETAPA_NAO_ADMITE_AVISO_DE_DESISTENCIA: MUDOU_DE_ETAPA,
+	// task 35: o "Manter venda" do Gerente
+	ETAPA_NAO_ADMITE_MANTER_VENDA: MUDOU_DE_ETAPA,
+	SEM_AVISO_DE_DESISTENCIA: 'O aviso já foi tratado.',
+	// review da #250: o corretor avisou de novo com o diálogo aberto; a A06 relê e mostra o aviso novo
+	AVISO_DE_DESISTENCIA_MUDOU: 'O corretor mandou um aviso novo. Leia o aviso antes de decidir.',
 	NEGOCIACAO_ENCERRADA: MUDOU_DE_ETAPA,
 	PROCESSO_ABERTO_DURANTE_O_CANCELAMENTO:
 		'O processo de financiamento foi aberto agora. Tente cancelar de novo.',

@@ -1,4 +1,4 @@
-import { CircleX } from 'lucide-react'
+import { CircleCheck, CircleX, TriangleAlert } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import type { ReactNode } from 'react'
 import type { FinanceiroLido } from '@/lib/hub/financeiro'
@@ -28,6 +28,14 @@ export interface NegociacaoProps {
 	/** O Gerente só cancela em `CONTRATO_ASSINADO` (decisão 7a); nas outras etapas é do corretor. */
 	podeCancelar?: boolean
 	aoCancelar?: () => void
+	/**
+	 * Task 35: o aviso de desistência que o Gerente ainda não tratou, já em texto ("Marina Souza avisou em
+	 * 22/09 que o cliente quer desistir: …"), acima da linha do tempo. Nulo sem aviso pendente.
+	 */
+	avisoDeDesistencia?: string | null
+	/** Com o aviso pendente, "Manter venda" ao lado do "Cancelar negociação" (D06, D06.2). */
+	podeManter?: boolean
+	aoManter?: () => void
 	/**
 	 * O pós-conformidade (task 69), abaixo da unidade; sem ele (antes da conformidade, ou a API de antes),
 	 * nada. A `acao` é o registro da próxima etapa, quando a API a oferece (`REGISTRAR_FINANCEIRO`).
@@ -64,6 +72,11 @@ export function Negociacao(props: NegociacaoProps) {
 				dados={negociacao.dados}
 				selo={<Selo tom={situacao.tom}>{situacao.rotulo}</Selo>}
 			>
+				{props.podeManter ? (
+					<Botao variante="secundario" icone={CircleCheck} aoClicar={props.aoManter}>
+						Manter venda
+					</Botao>
+				) : null}
 				{props.podeCancelar ? (
 					<Botao variante="secundario" icone={CircleX} aoClicar={props.aoCancelar}>
 						Cancelar negociação
@@ -93,6 +106,12 @@ export function Negociacao(props: NegociacaoProps) {
 					</>
 				}
 			>
+				{props.avisoDeDesistencia ? (
+					<p className="dwhub-regra" data-tom="warn">
+						<TriangleAlert size={19} />
+						<span>{props.avisoDeDesistencia}</span>
+					</p>
+				) : null}
 				<Painel titulo="Etapa comercial" subtitulo="Fluxo do interesse até a entrega do imóvel">
 					<LinhaDoTempo passos={props.etapas} />
 				</Painel>

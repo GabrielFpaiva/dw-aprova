@@ -100,3 +100,22 @@ describe('hub · A06 painel do financeiro', () => {
 		expect(comAcao).toContain('Registrar pagamento')
 	})
 })
+
+/** Task 35: com aviso de desistência pendente, a A06 mostra o aviso e o "Manter venda" ao lado do "Cancelar". */
+describe('hub · A06 manter a venda', () => {
+	const base = Padrao.args as Props
+	const AVISO =
+		'Marina Souza avisou em 22/09 que o cliente quer desistir: as parcelas não cabem mais no orçamento.'
+	it('com aviso pendente: o aviso acima da linha do tempo e o botão antes do "Cancelar negociação"', () => {
+		const html = renderToStaticMarkup(<Negociacao {...base} avisoDeDesistencia={AVISO} podeManter />)
+		expect(html).toContain(AVISO)
+		expect(html.indexOf('Manter venda')).toBeGreaterThan(-1)
+		expect(html.indexOf('Manter venda')).toBeLessThan(html.indexOf('Cancelar negociação'))
+		expect(html.indexOf(AVISO)).toBeLessThan(html.indexOf('Etapa comercial'))
+	})
+	it('sem aviso, nem o aviso nem o botão', () => {
+		const html = renderToStaticMarkup(<Negociacao {...base} avisoDeDesistencia={null} podeManter={false} />)
+		expect(html).not.toContain('Manter venda')
+		expect(html).not.toContain('quer desistir:')
+	})
+})

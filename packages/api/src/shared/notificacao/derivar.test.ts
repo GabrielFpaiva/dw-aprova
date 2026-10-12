@@ -189,6 +189,38 @@ describe('notificação · derivada do evento de auditoria', () => {
 			})
 		})
 
+		/** Task 35: o Gerente manteve a venda depois do aviso; o corretor que avisou fica sabendo que ela segue. */
+		it('a venda mantida avisa o corretor da negociação, com o combinado, e leva à negociação', async () => {
+			await gravar(
+				'manter_venda',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ etapa: 'CONTRATO_ASSINADO', motivo: 'renegociamos a entrada', avisoId: crypto.randomUUID() },
+				admin,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([[CORRETOR_ID, 'DESISTENCIA_AVISADA']])
+			expect(linhas[0]).toMatchObject({
+				titulo: 'Venda mantida',
+				descricao: 'Admin Geral de Teste manteve a venda de Thiago Souza: renegociamos a entrada',
+				entidade: 'negociacao',
+				entidadeId: NEGOCIACAO_ID,
+			})
+		})
+
+		it('corretor inativo não recebe a venda mantida, e ninguém recebe no lugar dele', async () => {
+			await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRETOR_ID))
+			await gravar(
+				'manter_venda',
+				'negociacao',
+				NEGOCIACAO_ID,
+				{ etapa: 'CONTRATO_ASSINADO', motivo: 'renegociamos a entrada', avisoId: crypto.randomUUID() },
+				admin,
+			)
+			expect(await notificacoes()).toHaveLength(0)
+		})
+
 		it('o Gerente cancelando depois do contrato assinado avisa o corretor, e leva à negociação', async () => {
 			await gravar(
 				'cancelar_negociacao',

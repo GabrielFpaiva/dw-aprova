@@ -1,4 +1,5 @@
 import type { EstadoCivil } from '@cliente/enums'
+import { avisoPendente } from '@conducao/repositories'
 import type { EtapaFinanceiro } from '@financeiro/enums'
 import { mascararCpf, mascararTelefone, mesCivil } from '@hub/objects'
 import { alvoDescrito, preferenciaDescrita } from '@shared/db/alvoNoSql'
@@ -28,6 +29,7 @@ import {
 	type AbaDaCarteiraDoCorretor,
 	type AbaDaEquipe,
 	type AbaDeFinanciamento,
+	type AvisoDeDesistenciaLido,
 	type BuscaGlobalLida,
 	CATEGORIAS_DA_TRILHA,
 	type CarteiraLida,
@@ -204,6 +206,22 @@ const NEGOCIACOES = sql`
 		from negociacao n
 	)
 `
+
+/** O aviso de desistência pendente da negociação (task 35), pela regra única de `avisoPendente`. */
+async function avisoDeDesistenciaDe(id: string): Promise<AvisoDeDesistenciaLido | null> {
+	const { rows } = await db.execute<{ id: string; motivo: string; por: string | null; em: string | Date }>(
+		avisoPendente(sql`${id}::uuid`),
+	)
+	const aviso = rows[0]
+	return aviso
+		? {
+				id: aviso.id,
+				motivo: aviso.motivo,
+				corretor: aviso.por ?? 'O corretor',
+				avisadoEm: new Date(aviso.em),
+			}
+		: null
+}
 
 /** A venda gravada no contrato (task 70), ou nula. O dinheiro sai como o Postgres o guarda. */
 async function vendaDaNegociacao(id: string): Promise<VendaLida | null> {
@@ -732,6 +750,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				lida.financeiro?.etapa ?? null,
 			),
 			venda: await vendaDaNegociacao(id),
+			avisoDeDesistencia: lida.etapa === 'CONTRATO_ASSINADO' ? await avisoDeDesistenciaDe(id) : null,
 		}
 	}
 

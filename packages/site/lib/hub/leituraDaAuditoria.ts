@@ -122,6 +122,8 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	trocar_unidade: { titulo: 'Unidade trocada pelo corretor', tipo: 'TROCA_APROVADA' },
 	cancelar_negociacao: { titulo: 'Negociação cancelada', tipo: 'ACESSO_NEGADO' },
 	avisar_desistencia: { titulo: 'Aviso de desistência ao Gerente', tipo: 'ACESSO_NEGADO' },
+	/** Task 35: o Gerente manteve a venda depois do aviso. */
+	manter_venda: { titulo: 'Venda mantida pelo Gerente', tipo: 'TROCA_APROVADA' },
 	sinalizar_documentacao_anexada: {
 		titulo: 'Documentação anexada pelo corretor',
 		tipo: 'CORRESPONDENTE_ATRIBUIDO',

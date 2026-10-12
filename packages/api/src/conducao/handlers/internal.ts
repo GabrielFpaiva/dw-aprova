@@ -1,6 +1,7 @@
 import {
 	AvisarDesistencia,
 	CancelarNegociacao,
+	ManterVenda,
 	SinalizarDocumentacaoAnexada,
 	TrocarUnidade,
 } from '@conducao/usecases'
@@ -44,6 +45,15 @@ export const rotasInternas: RouteRegistrar = rota => {
 		erros: {
 			NEGOCIACAO_NAO_ENCONTRADA: 404,
 			ETAPA_NAO_ADMITE_AVISO_DE_DESISTENCIA: 409,
+		},
+	})
+	// Task 35: o Gerente mantém a venda depois do aviso, com o que foi combinado.
+	rota.post('/negociacoes/:id/manter-venda', ManterVenda, {
+		erros: {
+			NEGOCIACAO_NAO_ENCONTRADA: 404,
+			ETAPA_NAO_ADMITE_MANTER_VENDA: 409,
+			SEM_AVISO_DE_DESISTENCIA: 409,
+			AVISO_DE_DESISTENCIA_MUDOU: 409,
 		},
 	})
 	rota.post('/negociacoes/:id/documentacao-anexada', SinalizarDocumentacaoAnexada, {
