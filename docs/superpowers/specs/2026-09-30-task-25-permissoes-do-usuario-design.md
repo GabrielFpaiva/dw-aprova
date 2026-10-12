@@ -17,6 +17,12 @@
   Gerente e do financeiro (`DrizzleLeiturasDoHub.ts`, `acoes` da equipe), e o clique leva à G06
   (`EquipeConectada.tsx`, `pendente('permissoes-do-usuario')`). Corretor e correspondente têm
   `REDISTRIBUIR` no lugar (task 26).
+- **O papel vale na requisição seguinte.** O token só diz quem é; o middleware lê o papel e o `ativo` em
+  `usuario` a cada requisição (`shared/http/middlewares/Authentication.ts`, `shared/auth/PerfilDeAcesso.ts`).
+  Trocado o papel, a pessoa logada já age com o novo na próxima chamada à API: a tela aberta segue com o
+  menu do papel antigo até reler o `/equipe/me`, e as ações do papel antigo passam a dar 403.
+- **A API aceita o mesmo papel.** `EditarPermissoes` não confere se `papel` mudou: grava, e audita
+  `{ de, para }` iguais.
 - **Não há "permissão" além do papel.** O Hub não tem permissão por ação; o que a pessoa faz sai do papel
   (`papeis` de cada usecase). A tela 63 do mapa ("perfil/permissões") é, na prática, trocar o papel.
 - **Pen:** não há nó da tela 63. A D03 tem os diálogos D03.1 a D03.5 (desativar, convidar, reenviar).
@@ -25,14 +31,19 @@
 
 - **Diálogo "Trocar papel"** sobre a D03, na casca dos diálogos da equipe (como o D03.1), e não uma tela
   nova: título "Trocar o papel de <nome>", um seletor de papel (os quatro de `PAPEIS_CONVIDAVEIS`, com o
-  atual marcado), uma nota do que muda ("<nome> passa a ver o Hub como <papel>. A sessão dele muda no próximo
-  acesso.") e "Voltar" / "Trocar papel".
+  atual marcado), uma nota do que muda ("<nome> passa a usar o Hub como <papel> na próxima tela que abrir.")
+  e "Voltar" / "Trocar papel". O botão fica desligado enquanto o papel escolhido for o atual.
+- **A API recusa a troca vazia:** `EditarPermissoes` com o papel atual responde `PAPEL_SEM_MUDANCA` (409),
+  sem gravar nem auditar. Hoje ela grava e deixa na trilha um `editar_permissoes` com `de` e `para` iguais
+  (review da #251). O botão desligado é o caminho; a recusa é a rede.
 - **Em toda linha ativa**, e não só na do Gerente e do financeiro: a leitura passa a oferecer `PERMISSOES`
   para os quatro papéis (pergunta 2). O corretor com carteira e o correspondente com processo abrem o
   diálogo com a nota de que precisam passar a carteira/os processos antes, e o botão desligado; a recusa da
   API (`CARTEIRA_NAO_VAZIA`, `PROCESSOS_NAO_VAZIOS`) fica como rede.
 - **A própria linha** (o Gerente trocando o próprio papel): oferecer, porque `ULTIMO_GERENTE` já protege o
-  caso perigoso (pergunta 3).
+  caso perigoso (pergunta 3). Depois do `PATCH` ele já não é Gerente, e reler a D03 daria 403. Por isso o
+  sucesso na própria linha **não relê a equipe**: relê o perfil (`/equipe/me`) e leva à raiz do Hub do
+  papel novo, com o aviso "Agora você usa o Hub como <papel>." (review da #251).
 - Erros: `ULTIMO_GERENTE` → "A equipe precisa de pelo menos um Gerente."; carteira/processos → o texto da
   nota; os de sempre pelo `mensagemDoErro` da equipe.
 - Sai a pendência `permissoes-do-usuario` (o `pendencias.test.ts` a usa de exemplo: trocar por outra que fica).
@@ -55,8 +66,13 @@
 ## Pronto quando
 
 - Story do D03.6 com `fidelity`, e `bun fidelity --group gerente` com 0.
-- Teste de componente do diálogo (papel atual marcado; botão desligado com carteira); e2e com `page.route`
-  (abre, troca, a linha relida com o papel novo; `ULTIMO_GERENTE` com o texto).
+- Teste de componente do diálogo (papel atual marcado; botão desligado com carteira e com o papel atual
+  escolhido); e2e com `page.route` (abre, troca, a linha relida com o papel novo; `ULTIMO_GERENTE` com o
+  texto; o Gerente que se rebaixa sai para a raiz do papel novo, sem reler a D03).
+- Teste do usecase: o mesmo papel é `PAPEL_SEM_MUDANCA`, sem evento na trilha.
+- **O que a pessoa com a sessão aberta vê:** na próxima chamada, o papel novo. A ação que era do papel
+  antigo volta 403 e a tela cai no "sem permissão" de sempre; ao reler o `/equipe/me` (navegar, F5), o menu
+  é o do papel novo. Um teste do middleware (ou do e2e com a API falsa) afirma o 403 na chamada seguinte.
 - Teste da leitura da equipe (as `acoes` novas por papel), se a pergunta 2 for sim.
 - `/revisar-pr`.
 

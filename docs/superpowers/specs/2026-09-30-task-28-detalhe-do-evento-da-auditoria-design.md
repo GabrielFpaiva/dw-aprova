@@ -19,16 +19,25 @@
 ## O que muda (proposta)
 
 - **Painel lateral (ou diálogo) "Evento"** aberto pela linha, sem rota nova, com o que a linha já tem:
-  quando (data e hora), quem (nome e papel da época), a ação por extenso, o cliente, o alvo com link para
-  a tela dele (negociação, processo, documento, cliente), e os **dados** do evento em pares rótulo/valor
+  quando (data e hora), quem (nome e papel da época), a ação por extenso, o cliente, o alvo, e os **dados** do evento em pares rótulo/valor
   (`motivo`, `de`/`para`, `protocolo`, `banco`, `finalidade`…), com rótulos por chave conhecida e o nome
   cru para chave nova. Sem nada além do que a trilha gravou.
+- **Links só para tela que o Gerente abre** (review da #251): a negociação (`/dwhub/negociacoes/:id`, a
+  A06) quando o alvo é uma negociação, e o cliente do evento (`/dwhub/clientes/:id`, a B16) quando há
+  `cliente`. Processo e documento ficam sem link: a C02 e a C03 são só do correspondente
+  (`ExigePapel papeis={['CORRESPONDENTE']}`), e o evento só traz o id deles, não a negociação. O cliente,
+  que quase todo evento de processo e documento tem, é o caminho até eles. Link para o processo dentro da
+  A06 pediria o id da negociação no evento, e fica fora desta versão.
 - **Sem API nova:** os dados vêm da página da lista. Se o evento não estiver mais na página (link colado),
   não há detalhe por URL na primeira versão (pergunta 2).
 - A ação "Ver detalhe" da navbar sai (ela não tem evento escolhido); a pendência sai.
 - **Pen antes do código:** frame **A12.1 · Detalhe do evento** no grupo `admin` (onde a A12
   mora no `fidelity.config.json`).
 - O que não é exibível (ids crus) aparece encurtado com cópia.
+- **Quem lê:** a A12 é só do Gerente, e é isso que deixa os `dados` crus aparecerem inteiros, chave sem
+  rótulo inclusive (pergunta 4). Se o painel for parar em outra tela ou papel, vale a seção 7 da
+  `revisar-pr` ("Dado restrito que entra num evento lido por outro papel"): filtrar pelo papel de quem lê
+  antes de mostrar.
 
 ## Fora do escopo
 
@@ -48,7 +57,8 @@
 
 - Story do A12.1 com `fidelity`, e `bun fidelity --group admin` com 0.
 - Teste da função que monta os pares a partir de `dados` (chaves conhecidas, desconhecidas, valores
-  vazios), teste de componente do painel e e2e com `page.route` (abre pela linha, mostra os dados, fecha
+  vazios) e da que escolhe o link (negociação e cliente com link; processo e documento sem), teste de
+  componente do painel e e2e com `page.route` (abre pela linha, mostra os dados, fecha
   com Esc).
 - `/revisar-pr`.
 
