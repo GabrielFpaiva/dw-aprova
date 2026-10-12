@@ -3,6 +3,7 @@ import { comTodos, opcoesDePeriodo, rotuloDoFiltro } from '@/lib/hub/filtrosNaUr
 import { pendente } from '@/lib/hub/pendencias'
 import { Cabecalho } from '../Cabecalho'
 import { type EventoAuditado, ListaDeEventos } from '../ListaDeEventos'
+import { Paginacao, type PaginacaoProps } from '../Paginacao'
 import { Painel } from '../Painel'
 import { Seletor, SeletorDeBusca } from '../Seletor'
 import { TelaHub } from '../TelaHub'
@@ -59,8 +60,8 @@ export interface FiltrosDaAuditoria {
 }
 
 export interface AuditoriaProps {
-	/** Task 42: a trilha passou de uma página e parou na primeira; o texto diz isso (`avisoDoCorte`). */
-	corte?: string | null
+	/** Task 42: a paginação abaixo da lista (C · Paginação); só aparece com mais de uma página. */
+	paginacao?: PaginacaoProps
 	iniciais: string
 	filtros: FiltrosDaAuditoria
 	/** "1.284 eventos no período" */
@@ -150,7 +151,7 @@ export function Auditoria(props: AuditoriaProps) {
 					</p>
 				) : null}
 				<ListaDeEventos eventos={props.eventos} aoVerDetalhe={id => props.aoVerDetalhe?.(id)} />
-				{props.corte ? <p className="dwhub-corte">{props.corte}</p> : null}
+				{props.paginacao ? <Paginacao {...props.paginacao} /> : null}
 			</Painel>
 		</TelaHub>
 	)

@@ -526,6 +526,11 @@ export function useLeitura<T>(
 	opcoes: OpcoesDaLeitura = {},
 ): Leitura<T> & {
 	recarregando: boolean
+	/**
+	 * A leitura vai à API agora, por qualquer motivo, inclusive a releitura sozinha que não acende a barra.
+	 * O dado à vista pode ser o do cache (a volta da paginação espera por ela, review da #247).
+	 */
+	relendo: boolean
 	recarregar: () => Promise<void>
 	recarregarComResultado: () => Promise<boolean>
 	atualizarCache: (transformar: (dados: T | undefined) => T | undefined) => Promise<void>
@@ -591,6 +596,7 @@ export function useLeitura<T>(
 	return {
 		...estadoDoCache({ data, error, isValidating, anterior: doAnterior }),
 		recarregando,
+		relendo: isValidating,
 		recarregar,
 		recarregarComResultado,
 		atualizarCache,

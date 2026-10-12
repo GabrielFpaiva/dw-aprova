@@ -1656,11 +1656,25 @@ a.dwhub-capa-mini:focus-visible {
 	padding: 0;
 }
 
-/* Task 42: a lista que passou de uma página diz que parou na primeira, abaixo da tabela */
-.dwhub-corte {
+/* C · Paginação (u3vQjz, task 42): abaixo da tabela, com a divisória do painel em cima */
+.dwhub-paginacao {
+	display: flex;
+	gap: var(--espaco-4);
+	align-items: center;
+	justify-content: space-between;
 	padding: var(--espaco-8) var(--espaco-10);
+	border-top: 1px solid var(--border-soft);
+	background: var(--surface);
+}
+
+.dwhub-paginacao p {
 	color: var(--text-secondary);
 	font-size: var(--texto-3);
+}
+
+.dwhub-paginacao-botoes {
+	display: flex;
+	gap: var(--espaco-4);
 }
 
 /* C · Campo (TVu4U) */
@@ -4486,6 +4500,19 @@ html:has(.dwhub-fundo-escurecido) {
 }
 
 @media (max-width: 900px) {
+	/* C · Paginação (task 42): o texto em cima, os dois botões embaixo, cada um com metade da largura */
+	.dwhub-paginacao {
+		flex-wrap: wrap;
+	}
+
+	.dwhub-paginacao-botoes {
+		width: 100%;
+	}
+
+	.dwhub-paginacao-botoes .dwhub-botao {
+		flex: 1;
+	}
+
 	/* A aba Financiamento (task 90) volta à pilha da lateral: dados em cima, botões largos embaixo. */
 	.dwhub-coluna[data-financiamento-largo] .dwhub-painel-corpo:has(> .dwhub-dados ~ .dwhub-pendencia) {
 		display: flex;

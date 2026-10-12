@@ -204,6 +204,16 @@ describe('hub · filtros na URL', () => {
 			expect(trocar('/r', antes, { etapa: 'X' })).toBe('/r?aba=A&busca=Ana&etapa=X')
 		})
 
+		/** Task 42: trocar de aba, de filtro ou de busca volta à primeira página; a página só anda por ela. */
+		it('trocar um filtro tira a página; trocar a página a mantém com os filtros', () => {
+			const trocar = nova()
+			expect(trocar('/r', consulta('aba=A&pagina=3'), { aba: 'B' })).toBe('/r?aba=B')
+			expect(nova()('/r', consulta('aba=A&pagina=3'), { busca: 'Ana' })).toBe('/r?aba=A&busca=Ana')
+			expect(nova()('/r', consulta('aba=A'), { pagina: '2' })).toBe('/r?aba=A&pagina=2')
+			// a primeira página não vai na URL
+			expect(nova()('/r', consulta('aba=A&pagina=2'), { pagina: null })).toBe('/r?aba=A')
+		})
+
 		it('quando a URL chega, é dela que a próxima troca parte', () => {
 			const trocar = nova()
 			trocar('/r', consulta('aba=A'), { busca: 'Ana' })

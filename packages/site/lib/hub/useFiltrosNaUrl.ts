@@ -10,6 +10,7 @@ import {
 	textoDaBusca,
 } from './filtrosNaUrl'
 import { navegar } from './navegacao'
+import { lerPagina, type PaginaDaLista, paginaDeVolta } from './paginacao'
 import { useAtrasado } from './useAtrasado'
 
 /**
@@ -18,7 +19,13 @@ import { useAtrasado } from './useAtrasado'
  *
  * Usa `useSearchParams`: a página que monta a tela embrulha em `<Suspense>`.
  */
-export function useFiltrosNaUrl(): { consulta: ConsultaDaUrl; trocar: (mudancas: MudancaDeFiltros) => void } {
+/**
+ * `empilhar` (task 42): a troca de página entra no histórico, e o Voltar do navegador volta à página
+ * anterior. Filtro, aba e busca substituem, como sempre.
+ */
+export type TrocarFiltros = (mudancas: MudancaDeFiltros, opcoes?: { empilhar?: boolean }) => void
+
+export function useFiltrosNaUrl(): { consulta: ConsultaDaUrl; trocar: TrocarFiltros } {
 	const consulta = useSearchParams()
 	const rota = usePathname()
 	/** A consulta da vez: a troca que chega atrasada (a busca) não pode apagar um filtro trocado antes. */
@@ -29,9 +36,9 @@ export function useFiltrosNaUrl(): { consulta: ConsultaDaUrl; trocar: (mudancas:
 	// cada URL nova chega à troca: é como ela sabe o que das escritas dela já chegou
 	useEffect(() => troca.current.observar(consulta), [consulta])
 	const trocar = useCallback(
-		(mudancas: MudancaDeFiltros) => {
+		(mudancas: MudancaDeFiltros, opcoes?: { empilhar?: boolean }) => {
 			const destino = troca.current(rota, atual.current, mudancas)
-			if (destino) navegar(destino, { substituir: true, rolar: false })
+			if (destino) navegar(destino, { substituir: !opcoes?.empilhar, rolar: false })
 		},
 		[rota],
 	)
@@ -77,4 +84,32 @@ export function useBuscaNaUrl(
 		trocarAtual.current({ [chave]: aplicada || null })
 	}, [aplicada, chave])
 	return { texto, aoMudar, aplicada }
+}
+
+/**
+ * A página da lista na URL (`?pagina=`, task 42): o que vai à API (nada na primeira, que é o caminho de
+ * sempre e a chave do cache), o ir para outra página, que entra no histórico (o Voltar volta à página de
+ * antes), e a volta para a última quando a pedida veio vazia depois do fim (o link antigo, o recorte que
+ * encolheu), que substitui. `relendo` (o da `useLeitura`): a volta espera a resposta da vez, e não age
+ * sobre a página vazia do cache (review da #247).
+ */
+export function usePaginaNaUrl(
+	consulta: ConsultaDaUrl,
+	trocar: TrocarFiltros,
+	lida: PaginaDaLista | undefined,
+	linhas: number,
+	relendo: boolean,
+): { naApi: string | null; aoIrPara: (pagina: number) => void } {
+	const pagina = lerPagina(consulta)
+	const naUrl = (n: number) => (n === 1 ? null : String(n))
+	const volta = paginaDeVolta(lida, linhas, relendo)
+	const trocarAtual = useRef(trocar)
+	trocarAtual.current = trocar
+	useEffect(() => {
+		if (volta !== null) trocarAtual.current({ pagina: volta === 1 ? null : String(volta) })
+	}, [volta])
+	return {
+		naApi: naUrl(pagina),
+		aoIrPara: n => trocar({ pagina: naUrl(n) }, { empilhar: true }),
+	}
 }

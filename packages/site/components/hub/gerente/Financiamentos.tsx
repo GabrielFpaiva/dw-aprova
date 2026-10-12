@@ -7,6 +7,7 @@ import { Cabecalho } from '../Cabecalho'
 import { ETAPA_BANCARIA, type EtapaBancaria, etapaBancaria } from '../etapas'
 import { Indicador } from '../Indicador'
 import type { NavbarProps } from '../Navbar'
+import { Paginacao, type PaginacaoProps } from '../Paginacao'
 import { Painel } from '../Painel'
 import { Selo } from '../Selo'
 import { Tabela } from '../Tabela'
@@ -52,8 +53,8 @@ export interface ProcessoNaFila {
 }
 
 export interface FinanciamentosProps {
-	/** Task 42: a lista passou de uma página e parou na primeira; o texto diz isso (`avisoDoCorte`). */
-	corte?: string | null
+	/** Task 42: a paginação abaixo da lista (C · Paginação); só aparece com mais de uma página. */
+	paginacao?: PaginacaoProps
 	iniciais: string
 	ativos: { valor: number; detalhe: string }
 	pendencias: { valor: number; detalhe: string }
@@ -169,7 +170,7 @@ export function Financiamentos(props: FinanciamentosProps) {
 						],
 					}))}
 				/>
-				{props.corte ? <p className="dwhub-corte">{props.corte}</p> : null}
+				{props.paginacao ? <Paginacao {...props.paginacao} /> : null}
 			</Painel>
 		</TelaHub>
 	)
