@@ -178,7 +178,7 @@ dia. Nenhuma trava o percurso da reunião, que passa de ponta a ponta (A1, #136)
 | 49 | [API · Log de erro sem dado pessoal fora do Router](https://app.clickup.com/t/86e3g513x) · [spec](superpowers/specs/2026-09-30-task-49-log-de-erro-no-middleware-design.md) | sem dono | ✅ #228 (09/10) |
 | 50 | [Testes · Cobertura que faltou](https://app.clickup.com/t/86e3g5155) · [spec](superpowers/specs/2026-09-30-task-50-cobertura-que-faltou-design.md) | sem dono | 🟡 item 2 em #252 (escrita durante a releitura automática); item 1 em andamento; item 3 fica o PDF sintético (decisão de 12/10) |
 | 51 | [Hub · Dar corretor a um cliente](https://app.clickup.com/t/86e3g516e) · [spec](superpowers/specs/2026-09-30-task-51-dar-corretor-a-um-cliente-design.md) | Gabriel | ❌ não vai mais ser feita (08/10): a 63 já cobre |
-| 52 | [Segurança · Emissão do token de cliente](https://app.clickup.com/t/86e3g517y) · [spec](superpowers/specs/2026-09-30-task-52-emissao-do-token-de-cliente-design.md) | Gabriel | camada 3 junto da task 29 (app); camada 1 pode sair já (#141) |
+| 52 | [Segurança · Emissão do token de cliente](https://app.clickup.com/t/86e3g517y) · [spec](superpowers/specs/2026-09-30-task-52-emissao-do-token-de-cliente-design.md) | Gabriel | camada 1 (rotas do app fechadas por `APP_DO_CLIENTE_ABERTO`) em PR; camadas 2 e 3 junto da task 29 (app) |
 
 Cada task de 32 a 52 tem uma spec (`superpowers/specs/2026-09-30-task-NN-*-design.md`) com como é hoje
 (arquivo:linha), o que muda, o que fica fora, as perguntas para o Gabriel e o critério de pronto. As

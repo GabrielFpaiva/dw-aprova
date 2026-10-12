@@ -1,0 +1,139 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { rotasExternas as clienteExterno } from '@cliente/handlers'
+import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { rotasExternas as dispositivoExterno } from '@dispositivo/handlers'
+import { INSTANCE_REGISTRY as DISPOSITIVO_REGISTRY } from '@dispositivo/registry'
+import { rotasExternas as documentoExterno } from '@documento/handlers'
+import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
+import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { rotasExternas as interesseExterno } from '@interesse/handlers'
+import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
+import { rotasExternas as jornadaExterno } from '@jornada/handlers'
+import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
+import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
+import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
+import { db } from '@shared/db/drizzle'
+import type { HonoEnv } from '@shared/http/HonoEnv'
+import { createRouter } from '@shared/http/Router'
+import { semearCorretores, TABELAS, TestBed } from '@test/support'
+import { sql } from 'drizzle-orm'
+import { Hono } from 'hono'
+import { container } from 'tsyringe-neo'
+
+/**
+ * Task 52, camada 1: enquanto não há app do cliente, as rotas de escrita dele respondem como rota que
+ * não existe, sem chegar ao usecase. É o que fecha a criação de clientes em massa por CPF gerado e a
+ * leitura da jornada de outra pessoa (o token só sai da identificação).
+ *
+ * Com as rotas e os middlewares reais de cada `external.ts`; o `app` é só o `Router`, sem a autenticação
+ * do `createApp`, que pede o Supabase.
+ */
+const CPF = '52998224725'
+const DOCUMENTO = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+
+const ESCRITAS_DO_APP: { caminho: string; corpo: Record<string, unknown> }[] = [
+	{ caminho: '/clientes/identificacao', corpo: { cpf: CPF } },
+	{ caminho: '/jornada/credito', corpo: {} },
+	{ caminho: '/documentos/onboarding', corpo: { tipo: 'RG', nomeArquivo: 'rg.pdf', tamanhoBytes: 10 } },
+	{ caminho: `/documentos/onboarding/${DOCUMENTO}/confirmar`, corpo: {} },
+	{ caminho: '/interesses', corpo: { unidadeId: DOCUMENTO } },
+	{ caminho: '/dispositivos', corpo: { token: 'push-token', plataforma: 'ANDROID' } },
+	{ caminho: '/dispositivos/remocao', corpo: { token: 'push-token' } },
+]
+
+describe('porta do app do cliente (APP_DO_CLIENTE_ABERTO)', () => {
+	let testBed: TestBed
+	let app: Hono<HonoEnv>
+	const antes = process.env.APP_DO_CLIENTE_ABERTO
+
+	beforeAll(async () => {
+		testBed = await TestBed.create('integration', {
+			registries: [
+				CLIENTE_REGISTRY,
+				EQUIPE_REGISTRY,
+				LEAD_REGISTRY,
+				JORNADA_REGISTRY,
+				DOCUMENTO_REGISTRY,
+				NEGOCIACAO_REGISTRY,
+				INTERESSE_REGISTRY,
+				DISPOSITIVO_REGISTRY,
+			],
+			tables: TABELAS,
+			// o `Router` resolve o usecase no container raiz, como nos outros testes de rota
+			testContainer: container,
+		})
+		app = new Hono<HonoEnv>()
+		const rota = createRouter(app)
+		for (const registrar of [
+			jornadaExterno,
+			dispositivoExterno,
+			clienteExterno,
+			documentoExterno,
+			interesseExterno,
+		])
+			registrar(rota)
+	})
+
+	beforeEach(async () => {
+		await testBed.reset()
+		await semearCorretores()
+	})
+
+	afterEach(() => {
+		if (antes === undefined) delete process.env.APP_DO_CLIENTE_ABERTO
+		else process.env.APP_DO_CLIENTE_ABERTO = antes
+	})
+
+	afterAll(async () => {
+		await testBed.destroy()
+	})
+
+	const postar = async (caminho: string, corpo: Record<string, unknown>) => {
+		const resposta = await app.request(caminho, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify(corpo),
+		})
+		return { status: resposta.status, body: (await resposta.json()) as Record<string, unknown> }
+	}
+
+	const linhas = async (tabela: 'cliente' | 'evento_auditoria' | 'lead') =>
+		Number((await db.execute<{ n: string }>(sql.raw(`select count(*) as n from ${tabela}`))).rows[0]?.n)
+
+	for (const fechado of [undefined, '', 'false', 'TRUE', '1']) {
+		it(`fechado (${JSON.stringify(fechado)}): as escritas do app dão 404, sem cliente nem auditoria`, async () => {
+			if (fechado === undefined) delete process.env.APP_DO_CLIENTE_ABERTO
+			else process.env.APP_DO_CLIENTE_ABERTO = fechado
+
+			for (const { caminho, corpo } of ESCRITAS_DO_APP)
+				expect({ caminho, ...(await postar(caminho, corpo)) }).toEqual({
+					caminho,
+					status: 404,
+					body: { error: 'ROTA_NAO_ENCONTRADA' },
+				})
+			expect(await linhas('cliente')).toBe(0)
+			expect(await linhas('lead')).toBe(0)
+			expect(await linhas('evento_auditoria')).toBe(0)
+		})
+	}
+
+	it('aberto: a identificação cria o cliente e devolve o token, como antes', async () => {
+		process.env.APP_DO_CLIENTE_ABERTO = 'true'
+
+		const { status, body } = await postar('/clientes/identificacao', { cpf: CPF })
+
+		expect(status).toBe(200)
+		expect(body).toMatchObject({ clienteId: expect.any(String), token: expect.any(String) })
+		expect(await linhas('cliente')).toBe(1)
+		expect(await linhas('evento_auditoria')).toBeGreaterThan(0)
+	})
+
+	it('aberto: as outras escritas chegam ao usecase (sem token, a recusa é dele)', async () => {
+		process.env.APP_DO_CLIENTE_ABERTO = 'true'
+
+		for (const { caminho, corpo } of ESCRITAS_DO_APP.slice(1)) {
+			const { body } = await postar(caminho, corpo)
+			expect({ caminho, erro: body.error }).not.toEqual({ caminho, erro: 'ROTA_NAO_ENCONTRADA' })
+		}
+	})
+})

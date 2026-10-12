@@ -46,6 +46,7 @@ import { rotasInternas as rotinaInterno } from '@rotina/handlers'
 import { INSTANCE_REGISTRY as ROTINA_REGISTRY } from '@rotina/registry'
 import { pool } from '@shared/db/drizzle/client'
 import { createApp } from '@shared/http/App'
+import { appDoClienteAberto } from '@shared/http/middlewares/PortaDoApp'
 import { lerVersao } from '@shared/http/versao'
 import { DespachoDeNotificacoes, definirDespacho } from '@shared/notificacao/despacho'
 import { SHARED_REGISTRY } from '@shared/registry'
@@ -124,3 +125,4 @@ const port = Number(process.env.PORT ?? 3333)
 const server = Bun.serve({ port, fetch: app.fetch })
 
 console.log(`api ouvindo em http://localhost:${server.port}`)
+console.info(`[api] rotas de escrita do app do cliente: ${appDoClienteAberto() ? 'abertas' : 'fechadas'}`)

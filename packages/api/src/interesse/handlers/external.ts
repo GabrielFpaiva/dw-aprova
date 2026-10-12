@@ -1,10 +1,12 @@
 import { RegistrarInteresse } from '@interesse/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
+import { portaDoApp } from '@shared/http/middlewares/PortaDoApp'
 
-/** Rotas que o app do cliente chama. */
+/** Rotas que o app do cliente chama. Fechadas enquanto não há app (`portaDoApp`, task 52). */
 export const rotasExternas: RouteRegistrar = rota => {
 	rota.post('/interesses', RegistrarInteresse, {
 		status: 201,
+		middlewares: [portaDoApp],
 		erros: {
 			UNIDADE_INDISPONIVEL: 409,
 			EMPREENDIMENTO_INDISPONIVEL: 409,

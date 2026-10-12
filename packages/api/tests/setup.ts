@@ -43,6 +43,9 @@ exigirLocal('SUPABASE_URL', 'cria conta de teste')
 process.env.DATABASE_URL ??= 'postgres://postgres:postgres@127.0.0.1:5437/postgres'
 process.env.AUTH_JWT_SECRET ??= 'segredo-de-teste-com-tamanho-suficiente-para-hmac'
 process.env.CLIENTE_TOKEN_SECRET ??= 'segredo-de-teste-do-token-de-cliente-com-tamanho-para-hmac'
+// As rotas do app abertas na bateria; o teste da porta fechada (`PortaDoApp.http.test.ts`) troca. Imposto,
+// e não `??=`: o `.env.example` traz `false`, e um `.env` copiado dele fecharia as rotas de outros testes.
+process.env.APP_DO_CLIENTE_ABERTO = 'true'
 
 // Storage local do Supabase CLI. Os valores sao os mesmos em toda maquina e so existem
 // dentro do `supabase start`, entao sao default e nao segredo.

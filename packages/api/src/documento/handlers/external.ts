@@ -1,7 +1,8 @@
 import { ConfirmarDocumentoDoOnboarding, EnviarDocumentoDoOnboarding } from '@documento/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
+import { portaDoApp } from '@shared/http/middlewares/PortaDoApp'
 
-/** Rotas que o app do cliente chama. */
+/** Rotas que o app do cliente chama. Fechadas enquanto não há app (`portaDoApp`, task 52). */
 export const rotasExternas: RouteRegistrar = rota => {
 	/**
 	 * `/documentos/onboarding`, e não `/documentos` como `handlers/internal.ts` já usa para
@@ -21,6 +22,7 @@ export const rotasExternas: RouteRegistrar = rota => {
 	 */
 	rota.post('/documentos/onboarding', EnviarDocumentoDoOnboarding, {
 		status: 201,
+		middlewares: [portaDoApp],
 		erros: {
 			JORNADA_NAO_ENCONTRADA: 404,
 			TIPO_RENDA_NAO_ESCOLHIDO: 409,
@@ -29,6 +31,7 @@ export const rotasExternas: RouteRegistrar = rota => {
 		},
 	})
 	rota.post('/documentos/onboarding/:id/confirmar', ConfirmarDocumentoDoOnboarding, {
+		middlewares: [portaDoApp],
 		erros: {
 			DOCUMENTO_NAO_ENCONTRADO: 404,
 			JORNADA_NAO_ENCONTRADA: 404,
