@@ -49,6 +49,20 @@ describe('financiamento · constraints no Postgres', () => {
 		expect(ehViolacaoDeUnicidade(error, 'processo_caixa_protocolo_unico')).toBe(true)
 		await db.insert(processoCaixa).values({ ...p.toProps(), id: crypto.randomUUID() })
 	})
+	/** Task 33: o banco é da lista, e o processo enviado tem o seu. */
+	it('o banco: fora da lista fere o CHECK, e o enviado sem banco também', async () => {
+		const enviar = (dados: { banco: string | null }) =>
+			tryCatchAsync(() =>
+				db
+					.update(processoCaixa)
+					.set({ protocolo: 'CX-33', enviadoEm: new Date(), ...dados })
+					.where(eq(processoCaixa.id, p.id.value)),
+			)
+		const restricao = (error: unknown) => (error as { cause: { constraint: string } }).cause.constraint
+		expect(restricao((await enviar({ banco: 'NUBANK' })).error)).toBe('processo_caixa_banco_check')
+		expect(restricao((await enviar({ banco: null })).error)).toBe('processo_caixa_banco_no_envio_check')
+		expect((await enviar({ banco: 'BANCO_DO_BRASIL' })).error).toBeFalsy()
+	})
 	for (const tipo of ['CONFORMIDADE', 'INCONFORMIDADE'] as const)
 		it(`check impede resolução de ${tipo} sem pendência`, async () => {
 			const { error } = await tryCatchAsync(() =>

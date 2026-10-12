@@ -38,7 +38,13 @@ export interface ProcessoLido {
 	complemento: {
 		documentos: { quantidade: number; ultimoAnexadoPor: string | null }
 		simulacao: { parcelaEstimada: string } | null
-		envio: { protocolo: string | null; enviadoEm: Date | null }
+		/** `bancoNome` (task 33): para onde a documentação foi. A API de antes não manda. */
+		envio: {
+			protocolo: string | null
+			enviadoEm: Date | null
+			banco?: string | null
+			bancoNome?: string | null
+		}
 		analise: { desdeEm: Date | null; ultimoRetornoEm: Date | null }
 		/**
 		 * A análise de crédito registrada (task 65); null antes dela e no processo de antes da task.
@@ -168,7 +174,10 @@ export function complementosDasEtapas(
 		ANALISE_CREDITO: credito ? [resumoDoCredito(credito, false), credito.por].join(' · ') : undefined,
 		SIMULACAO: simulacao ? `parcela estimada de ${dinheiro(simulacao.parcelaEstimada)}` : undefined,
 		AGUARDANDO_ASSINATURA: complementoDaAssinatura(assinatura),
-		DOCUMENTACAO_ENVIADA: envio.protocolo ? `protocolo ${envio.protocolo}` : undefined,
+		// "Banco do Brasil · protocolo CX-123" (task 33); nada de "Caixa" fixo
+		DOCUMENTACAO_ENVIADA: envio.protocolo
+			? [envio.bancoNome, `protocolo ${envio.protocolo}`].filter(Boolean).join(' · ')
+			: undefined,
 		EM_ANALISE: analise.desdeEm
 			? [
 					`desde ${diaMes(analise.desdeEm)}`,

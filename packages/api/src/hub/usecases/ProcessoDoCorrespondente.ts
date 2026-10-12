@@ -38,7 +38,13 @@ export const ProcessoDoCorrespondenteOutputSchema = z.object({
 	complemento: z.object({
 		documentos: z.object({ quantidade: z.number(), ultimoAnexadoPor: z.string().nullable() }),
 		simulacao: z.object({ parcelaEstimada: z.string() }).nullable(),
-		envio: z.object({ protocolo: z.string().nullable(), enviadoEm: z.date().nullable() }),
+		/** `banco` e `bancoNome` (task 33): para onde a documentação foi; nulos antes do envio. */
+		envio: z.object({
+			protocolo: z.string().nullable(),
+			enviadoEm: z.date().nullable(),
+			banco: z.string().nullable(),
+			bancoNome: z.string().nullable(),
+		}),
 		analise: z.object({ desdeEm: z.date().nullable(), ultimoRetornoEm: z.date().nullable() }),
 		/** A análise de crédito registrada (task 65). */
 		credito: CreditoLidoSchema.nullable(),

@@ -7,7 +7,12 @@ import type { Transaction } from '@shared/types/UnitOfWork'
 import { and, desc, eq, notInArray, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { ProcessoCaixa, type ProcessoCaixaProps } from '../entities'
-import { ETAPAS_ENCERRADAS_PROCESSO, type EtapaProcesso, type ResultadoAnaliseCredito } from '../enums'
+import {
+	type Banco,
+	ETAPAS_ENCERRADAS_PROCESSO,
+	type EtapaProcesso,
+	type ResultadoAnaliseCredito,
+} from '../enums'
 import { type FiltroProcessos, ProcessoCaixaRepository } from './ProcessoCaixaRepository'
 
 const entidade = ({
@@ -42,6 +47,8 @@ const entidade = ({
 		assinadoRecebido:
 			assinadoEm && assinadoPor ? { em: assinadoEm, por: assinadoPor, chave: assinadoChave } : null,
 		etapa: p.etapa as EtapaProcesso,
+		// task 33: o `CHECK` prende à lista; o `restore` confere de novo
+		banco: p.banco as Banco | null,
 		// As quatro andam juntas (`processo_caixa_credito_check`); o `restore` confere o resto.
 		credito:
 			creditoResultado && creditoEm && creditoPor
@@ -147,6 +154,7 @@ export class DrizzleProcessoCaixaRepository extends ProcessoCaixaRepository {
 						etapa: props.etapa,
 						protocolo: props.protocolo,
 						enviadoEm: props.enviadoEm,
+						banco: props.banco,
 						atualizadoEm: props.atualizadoEm,
 						encerradoEm: props.encerradoEm,
 						...colunasDoCredito(credito),

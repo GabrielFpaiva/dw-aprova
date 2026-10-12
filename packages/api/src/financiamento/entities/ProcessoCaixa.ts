@@ -3,12 +3,15 @@ import { AggregateRoot } from '@shared/entities'
 import { Id } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import {
+	Banco,
 	EtapaProcesso as E,
 	ETAPAS_ENCERRADAS_PROCESSO,
 	RESULTADOS_QUE_APROVAM,
 	ResultadoAnaliseCredito,
 	TipoRetorno,
 } from '../enums'
+
+const BANCOS: ReadonlySet<string> = new Set(Object.values(Banco))
 
 /** O piso da data do envio à Caixa, o mesmo da tela (`PRIMEIRO_ANO_DIGITAVEL`): ano antes disso é erro de digitação. */
 const PRIMEIRO_DIA_DO_ENVIO = '2000-01-01'
@@ -213,6 +216,8 @@ export interface ProcessoCaixaProps {
 	etapa: E
 	protocolo: string | null
 	enviadoEm: Date | null
+	/** O banco do envio (task 33): nulo até ele. Ausente no processo de antes da task, que lê como nulo. */
+	banco?: Banco | null
 	abertoPor: string
 	criadoEm: Date
 	atualizadoEm: Date
@@ -280,6 +285,7 @@ export class ProcessoCaixa extends AggregateRoot {
 			etapa: E.DOCUMENTOS_RECEBIDOS,
 			protocolo: null,
 			enviadoEm: null,
+			banco: null,
 			criadoEm: agora,
 			atualizadoEm: agora,
 			encerradoEm: null,
@@ -292,6 +298,9 @@ export class ProcessoCaixa extends AggregateRoot {
 			ETAPAS_ENCERRADAS_PROCESSO.has(props.etapa) !== (props.encerradoEm !== null) ||
 			(props.enviadoEm !== null && !props.protocolo?.trim()) ||
 			(props.protocolo !== null && !props.protocolo.trim()) ||
+			// o banco é do envio (task 33): enviado sem ele, ou um que a lista não tem, não se lê
+			(props.enviadoEm !== null && !props.banco) ||
+			(props.banco != null && !BANCOS.has(props.banco)) ||
 			!creditoCabeNaEtapa(props.etapa, props.credito ?? null, props.id)
 		)
 			throw new BaseError('PROCESSO_CORROMPIDO')
@@ -311,7 +320,7 @@ export class ProcessoCaixa extends AggregateRoot {
 		const credito = props.credito
 			? { ...props.credito, descricao: props.credito.descricao ?? null, print: props.credito.print ?? null }
 			: null
-		return new ProcessoCaixa(structuredClone({ ...props, credito, ...marcos }))
+		return new ProcessoCaixa(structuredClone({ ...props, banco: props.banco ?? null, credito, ...marcos }))
 	}
 	get negociacaoId() {
 		return new Id(this.props.negociacaoId)
@@ -324,6 +333,10 @@ export class ProcessoCaixa extends AggregateRoot {
 	}
 	get estaVivo() {
 		return !ETAPAS_ENCERRADAS_PROCESSO.has(this.etapa)
+	}
+	/** O banco para onde a documentação foi (task 33); nulo antes do envio. */
+	get banco(): Banco | null {
+		return this.props.banco ?? null
 	}
 	get credito(): AnaliseDeCredito | null {
 		return this.props.credito ? structuredClone(this.props.credito) : null
@@ -413,8 +426,9 @@ export class ProcessoCaixa extends AggregateRoot {
 	 * etapa antes da task 03 não tem aceite gravado, e então não fica preso por um marco que nunca
 	 * existiu para ele.
 	 */
-	registrarEnvio(protocolo: string, enviadoEm: Date, agora: Date = new Date()): void {
-		if (!protocolo.trim() || !Number.isFinite(enviadoEm.getTime())) throw new BaseError('PROCESSO_CORROMPIDO')
+	registrarEnvio(protocolo: string, enviadoEm: Date, banco: Banco, agora: Date = new Date()): void {
+		if (!protocolo.trim() || !Number.isFinite(enviadoEm.getTime()) || !BANCOS.has(banco))
+			throw new BaseError('PROCESSO_CORROMPIDO')
 		// pelo dia de Fortaleza, como a C02 (task 40): o "agora" do navegador pode estar adiantado
 		const dia = diaNoNegocio(enviadoEm)
 		if (dia > diaNoNegocio(agora)) throw new BaseError('ENVIADO_EM_NO_FUTURO')
@@ -424,6 +438,7 @@ export class ProcessoCaixa extends AggregateRoot {
 		this.avancar(E.DOCUMENTACAO_ENVIADA)
 		this.props.protocolo = protocolo.trim()
 		this.props.enviadoEm = new Date(enviadoEm)
+		this.props.banco = banco
 	}
 	/** O corretor mostrou a simulação e o cliente aceitou (marco 1): começa a espera pelo papel assinado. */
 	registrarAceite(por: string): void {

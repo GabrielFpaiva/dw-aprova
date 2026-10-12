@@ -65,6 +65,29 @@ export enum TipoRetorno {
 	INCONFORMIDADE = 'INCONFORMIDADE',
 }
 
+/**
+ * O banco que analisa o processo (task 33, decidida pelo Gabriel em 12/10). Gravado no envio, quando os
+ * documentos saem da DW para ele. Lista fechada: texto livre aceitaria "caixa", "CEF" e "Caixa Econômica",
+ * e a resposta ao titular sairia com o que foi digitado. O `CHECK` do banco (`processo_caixa_banco_check`)
+ * é escrito a partir desta lista.
+ */
+export enum Banco {
+	CAIXA = 'CAIXA',
+	BANCO_DO_BRASIL = 'BANCO_DO_BRASIL',
+	BRADESCO = 'BRADESCO',
+	ITAU = 'ITAU',
+	SANTANDER = 'SANTANDER',
+}
+
+/** O nome por extenso, como o titular lê na resposta e o correspondente escolhe no envio. */
+export const NOME_DO_BANCO: Record<Banco, string> = {
+	[Banco.CAIXA]: 'Caixa Econômica Federal',
+	[Banco.BANCO_DO_BRASIL]: 'Banco do Brasil',
+	[Banco.BRADESCO]: 'Bradesco',
+	[Banco.ITAU]: 'Itaú Unibanco',
+	[Banco.SANTANDER]: 'Santander',
+}
+
 /** O que o app mostra do financiamento. */
 export enum SituacaoNoApp {
 	EM_ANDAMENTO = 'EM_ANDAMENTO',
