@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'bun:test'
-import { avisoDaDesistencia, notaDaDesistencia, notaDoReaviso, rotuloDoAvisar } from './desistencia'
+import {
+	avisoDaDesistencia,
+	avisoDaVendaMantida,
+	notaDaDesistencia,
+	notaDoReaviso,
+	rotuloDoAvisar,
+	textoDoAvisoPendente,
+} from './desistencia'
 
 /**
  * Task 44, item 1: depois de avisar a desistência, a B08 não mudava e um segundo clique mandava outra
@@ -43,5 +50,27 @@ describe('hub · B08 o aviso de desistência já mandado', () => {
 
 	it('o aviso verde depois de enviar', () => {
 		expect(avisoDaDesistencia).toBe('Aviso enviado. O Gerente decide o cancelamento.')
+	})
+})
+
+/** Task 35: a A06 do Gerente diz o aviso que ele ainda não tratou, e o que aconteceu depois do "Manter venda". */
+describe('hub · A06 o aviso de desistência pendente', () => {
+	const em = new Date('2026-09-22T15:00:00-03:00')
+	it('quem avisou, quando e o motivo, numa frase', () => {
+		expect(
+			textoDoAvisoPendente({ corretor: 'Marina Souza', avisadoEm: em, motivo: 'as parcelas não cabem' }),
+		).toBe('Marina Souza avisou em 22/09 que o cliente quer desistir: as parcelas não cabem.')
+	})
+	it('o motivo que já termina em ponto não ganha outro', () => {
+		expect(
+			textoDoAvisoPendente({ corretor: 'Marina Souza', avisadoEm: em, motivo: 'perdeu o emprego.' }),
+		).toBe('Marina Souza avisou em 22/09 que o cliente quer desistir: perdeu o emprego.')
+	})
+	it('sem aviso (a API de antes, ou já tratado), nada', () => {
+		expect(textoDoAvisoPendente(null)).toBeNull()
+		expect(textoDoAvisoPendente(undefined)).toBeNull()
+	})
+	it('o aviso verde depois de manter', () => {
+		expect(avisoDaVendaMantida).toBe('Venda mantida. O corretor foi avisado.')
 	})
 })

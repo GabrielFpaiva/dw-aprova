@@ -17,6 +17,7 @@ import {
 	criarCliente,
 	criarDocumento,
 	criarEmpreendimento,
+	criarEvento,
 	criarFinanceiro,
 	criarNegociacao,
 	criarProcesso,
@@ -182,6 +183,53 @@ describe('hub · A06 negociação na visão do Gerente', () => {
 		await criarProcesso({ negociacaoId: n.id, abertoPor: CORRESPONDENTE_ID })
 		await db.update(negociacaoTabela).set({ etapa: 'CANCELADA' }).where(eq(negociacaoTabela.id, n.id))
 		expect((await ler(n.id)).acoes).toEqual([])
+	})
+
+	/** Task 35: o aviso de desistência que o Gerente ainda não tratou, para o "Manter venda" da A06. */
+	describe('o aviso de desistência pendente (task 35)', () => {
+		const emContrato = async () => {
+			const { negociacao: n } = await negociacao()
+			await db
+				.update(negociacaoTabela)
+				.set({ etapa: 'CONTRATO_ASSINADO', contratoAssinadoEm: new Date(), vgv: '175000.00' })
+				.where(eq(negociacaoTabela.id, n.id))
+			return n
+		}
+		const evento = (n: { id: string; clienteId: string }, acao: string, em: Date, motivo: string) =>
+			criarEvento({
+				acao,
+				entidade: 'negociacao',
+				entidadeId: n.id,
+				clienteId: n.clienteId,
+				autorTipo: 'USUARIO',
+				autorId: acao === 'manter_venda' ? ADMIN_ID : OUTRO_CORRETOR,
+				autorNome: acao === 'manter_venda' ? 'Gabriel Paiva' : 'Marina Souza',
+				dados: { etapa: 'CONTRATO_ASSINADO', motivo },
+				em,
+			})
+
+		it('sem aviso, nulo; com aviso, o motivo, quem avisou e quando', async () => {
+			const n = await emContrato()
+			expect((await ler(n.id)).avisoDeDesistencia).toBeNull()
+
+			const em = new Date('2026-09-22T15:00:00.000Z')
+			await evento(n, 'avisar_desistencia', em, 'as parcelas não cabem')
+			expect((await ler(n.id)).avisoDeDesistencia).toEqual({
+				motivo: 'as parcelas não cabem',
+				corretor: 'Marina Souza',
+				avisadoEm: em,
+			})
+		})
+
+		it('mantida a venda, nulo; um aviso novo volta', async () => {
+			const n = await emContrato()
+			await evento(n, 'avisar_desistencia', new Date('2026-09-22T15:00:00.000Z'), 'as parcelas não cabem')
+			await evento(n, 'manter_venda', new Date('2026-09-23T15:00:00.000Z'), 'renegociamos a entrada')
+			expect((await ler(n.id)).avisoDeDesistencia).toBeNull()
+
+			await evento(n, 'avisar_desistencia', new Date('2026-09-24T15:00:00.000Z'), 'perdeu o emprego')
+			expect((await ler(n.id)).avisoDeDesistencia?.motivo).toBe('perdeu o emprego')
+		})
 	})
 
 	describe('a venda (task 70)', () => {

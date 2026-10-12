@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import { ManterVenda } from '../DialogosDaNegociacao'
 import { EstadoDaTela } from '../EstadoDaTela'
 import { Negociacao, type NegociacaoProps } from './Negociacao'
 import { NAVBAR_DO_GERENTE } from './navbar'
@@ -45,6 +46,10 @@ export const ContratoAssinado: StoryObj<typeof Negociacao> = {
 	args: {
 		...daNegociacao,
 		podeCancelar: true,
+		// task 35: o aviso pendente e o "Manter venda" ao lado do "Cancelar"
+		podeManter: true,
+		avisoDeDesistencia:
+			'Marina Souza avisou em 22/09 que o cliente quer desistir: as parcelas não cabem mais no orçamento.',
 		negociacao: { ...daNegociacao.negociacao, situacao: 'CONTRATO_ASSINADO' },
 		etapas: [
 			...passos,
@@ -56,6 +61,20 @@ export const ContratoAssinado: StoryObj<typeof Negociacao> = {
 			},
 			{ titulo: 'Imóvel entregue', detalhe: '—', estado: 'futuro' },
 		],
+	},
+}
+
+/** D06.2 (task 35): o diálogo "Manter a venda" aberto sobre a D06, com o combinado escrito. */
+export const ManterAVenda: StoryObj<typeof Negociacao> = {
+	parameters: { fidelity: { pen: 'H1ikZ', kind: 'screens' } },
+	args: {
+		...(ContratoAssinado.args as NegociacaoProps),
+		sobreposicao: (
+			<ManterVenda
+				subtitulo="Carlos Henrique Lima · Vista Norte · T1 · 302"
+				motivo="Renegociamos a entrada; o cliente segue com a compra."
+			/>
+		),
 	},
 }
 

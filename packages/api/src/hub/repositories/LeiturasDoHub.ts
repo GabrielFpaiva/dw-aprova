@@ -934,6 +934,18 @@ export interface VendaLida {
 export interface NegociacaoDoGerenteLida extends NegociacaoComFinanciamentoLida {
 	acoes: AcaoDaNegociacaoDoGerente[]
 	venda: VendaLida | null
+	/**
+	 * O aviso de desistência que o Gerente ainda não tratou (task 35): com ele, a A06 oferece "Manter venda".
+	 * Só em `CONTRATO_ASSINADO`; nulo sem aviso, ou com o último já mantido.
+	 */
+	avisoDeDesistencia: AvisoDeDesistenciaLido | null
+}
+
+export interface AvisoDeDesistenciaLido {
+	motivo: string
+	/** O nome de quem avisou, como a trilha guardou. */
+	corretor: string
+	avisadoEm: Date
 }
 export type AcaoDaNegociacaoDoCorretor = (typeof ACOES_DA_NEGOCIACAO_DO_CORRETOR)[number]
 

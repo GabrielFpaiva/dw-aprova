@@ -1,3 +1,4 @@
+import { avisoPendente } from '@conducao/repositories'
 import { mascararCpf, mesCivil } from '@hub/objects'
 import { type OrigemDoLead, type TriagemDoLead, triagemEncerrada } from '@lead/enums'
 import { Mes } from '@meta/objects'
@@ -355,17 +356,19 @@ export async function visaoGeralDoGerente(
 		`)
 	).rows
 
-	/** O aviso mais recente de cada negociação que ainda está em contrato assinado. */
+	/**
+	 * O aviso mais recente de cada negociação que ainda está em contrato assinado, se o Gerente ainda não
+	 * manteve a venda depois dele (task 35, `avisoPendente`): um aviso novo do corretor volta a aparecer.
+	 */
 	const desistencias = (
 		await db.execute<VisaoGeralDoGerenteLida['desistencias'][number]>(sql`
-			select distinct on (n.id) n.id as "negociacaoId", coalesce(c.nome, 'Cliente sem nome') as cliente,
-				u.nome as corretor, e.dados ->> 'motivo' as motivo, e.em as "avisadaEm"
-			from evento_auditoria e
-			join negociacao n on n.id = e.entidade_id
+			select n.id as "negociacaoId", coalesce(c.nome, 'Cliente sem nome') as cliente,
+				u.nome as corretor, aviso.motivo, aviso.em as "avisadaEm"
+			from negociacao n
 			join cliente c on c.id = n.cliente_id
 			join usuario u on u.id = n.corretor_id
-			where e.acao = 'avisar_desistencia' and n.etapa = 'CONTRATO_ASSINADO'
-			order by n.id, e.em desc
+			cross join lateral (${avisoPendente(sql`n.id`)}) aviso
+			where n.etapa = 'CONTRATO_ASSINADO'
 		`)
 	).rows.sort((a, b) => new Date(a.avisadaEm).getTime() - new Date(b.avisadaEm).getTime())
 

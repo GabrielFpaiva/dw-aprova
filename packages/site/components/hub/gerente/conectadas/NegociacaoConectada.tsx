@@ -3,6 +3,7 @@
 import { useCallback, useState } from 'react'
 import { type AnotacaoLida, comAnotacoes } from '@/lib/hub/anotacao'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { type AvisoPendente, avisoDaVendaMantida, textoDoAvisoPendente } from '@/lib/hub/desistencia'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { ACAO_DO_PASSO, type FinanceiroLido, proximoPasso } from '@/lib/hub/financeiro'
@@ -12,7 +13,7 @@ import { imovelDoCliente } from '@/lib/hub/preferenciaDeAndar'
 import { useRegistrarFinanceiro } from '@/lib/hub/useRegistrarFinanceiro'
 import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { DialogoDoFinanceiro } from '../../DialogoDoFinanceiro'
-import { CancelarNegociacao } from '../../DialogosDaNegociacao'
+import { CancelarNegociacao, ManterVenda } from '../../DialogosDaNegociacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { SituacaoNegociacao } from '../../etapas'
 import { Negociacao } from '../Negociacao'
@@ -65,6 +66,8 @@ interface DetalheLido {
 		comissaoPercentual: string | null
 		comissao: string | null
 	} | null
+	/** O aviso de desistência ainda não tratado (task 35); nulo sem ele, e a API de antes não manda o campo. */
+	avisoDeDesistencia?: AvisoPendente | null
 }
 
 /** O painel "Venda" da A06: o VGV, a data do contrato e a comissão, como a API gravou. */
@@ -90,6 +93,9 @@ export function dadosDaVenda(venda: NonNullable<DetalheLido['venda']>): { rotulo
 export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: string }) {
 	const leitura = useLeitura<DetalheLido>(`/hub/admin/negociacoes/${id}`)
 	const [cancelando, setCancelando] = useState(false)
+	/** Task 35: o diálogo do "Manter venda", com o combinado (o motivo é outro estado: um diálogo por vez). */
+	const [mantendo, setMantendo] = useState(false)
+	const [combinado, setCombinado] = useState('')
 	const [motivo, setMotivo] = useState('')
 	const [enviando, setEnviando] = useState(false)
 	const [erroDoDialogo, setErroDoDialogo] = useState<string | undefined>()
@@ -121,6 +127,25 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 			? proximoPasso(financeiro.etapa)
 			: null
 	const subtitulo = `${n.cliente} · ${n.unidade}`
+
+	/** Task 35: mantém a venda depois do aviso; fecha com a A06 relida, já sem o aviso e sem o botão. */
+	async function manter() {
+		setEnviando(true)
+		setErroDoDialogo(undefined)
+		try {
+			await chamarApi<unknown>(`/negociacoes/${id}/manter-venda`, {
+				metodo: 'POST',
+				corpo: { motivo: combinado.trim() },
+			})
+			await leitura.recarregar()
+			setMantendo(false)
+			setDepois({ tom: 'ok', texto: avisoDaVendaMantida, chave: Date.now() })
+		} catch (e) {
+			setErroDoDialogo(mensagemDoErro(e))
+		} finally {
+			setEnviando(false)
+		}
+	}
 
 	async function cancelar() {
 		setEnviando(true)
@@ -189,6 +214,18 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 			}}
 			venda={leitura.dados.venda ? dadosDaVenda(leitura.dados.venda) : undefined}
 			podeCancelar={n.situacao === 'CONTRATO_ASSINADO'}
+			avisoDeDesistencia={textoDoAvisoPendente(leitura.dados.avisoDeDesistencia)}
+			podeManter={n.situacao === 'CONTRATO_ASSINADO' && Boolean(leitura.dados.avisoDeDesistencia)}
+			aoManter={() => {
+				// um diálogo e um aviso por vez, como no cancelar
+				registro.fechar()
+				registro.limparAviso()
+				setCancelando(false)
+				setCombinado('')
+				setDepois(null)
+				setErroDoDialogo(undefined)
+				setMantendo(true)
+			}}
 			aoCancelar={() => {
 				// um aviso por vez no mesmo lugar (review do merge da #191): o do financeiro sai com o cancelamento
 				registro.fechar()
@@ -197,6 +234,7 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 				setPelaParcela(false)
 				setDepois(null)
 				setErroDoDialogo(undefined)
+				setMantendo(false)
 				setCancelando(true)
 			}}
 			financeiro={
@@ -219,6 +257,19 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 			}
 			// uma lista, e não um fragmento: o `AnimatePresence` acompanha cada diálogo pela chave
 			sobreposicao={[
+				// some com o aviso: a releitura que tirou o "Manter venda" (outro Gerente manteve, cancelou) o fecha
+				mantendo && leitura.dados.avisoDeDesistencia ? (
+					<ManterVenda
+						key="manter"
+						subtitulo={subtitulo}
+						motivo={combinado}
+						enviando={enviando}
+						erro={erroDoDialogo}
+						aoMudarMotivo={setCombinado}
+						aoVoltar={() => setMantendo(false)}
+						aoConfirmar={manter}
+					/>
+				) : null,
 				cancelando ? (
 					<CancelarNegociacao
 						key="cancelar"

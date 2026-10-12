@@ -144,6 +144,8 @@ export const NegociacaoDoGerenteOutputSchema = DetalheDaNegociacaoOutputSchema.e
 	acoes: z.array(z.enum(ACOES_DA_NEGOCIACAO_DO_GERENTE)),
 	/** Nula antes do contrato, e no contrato de antes da 0057 sem evento de auditoria. */
 	venda: VendaLidaSchema.nullable(),
+	/** Task 35: o aviso de desistência ainda não tratado; com ele, a A06 oferece "Manter venda". */
+	avisoDeDesistencia: z.object({ motivo: z.string(), corretor: z.string(), avisadoEm: z.date() }).nullable(),
 })
 
 /**

@@ -175,6 +175,8 @@ export const DADOS_POR_ACAO = {
 		followUpNovo: z.boolean().optional(),
 	}),
 	avisar_desistencia: z.object({ etapa: z.string(), motivo: z.string() }),
+	/** Task 35: o Gerente manteve a venda depois do aviso; `motivo` é o que foi combinado. */
+	manter_venda: z.object({ etapa: z.string(), motivo: z.string() }),
 	// documentação anexada (fase 1D) — `atribuido` é falso quando a negociação já tinha correspondente
 	sinalizar_documentacao_anexada: z.object({
 		processoId: z.string(),

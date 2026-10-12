@@ -363,6 +363,10 @@
 				"label": "D06 · Negociação em contrato assinado (A06)"
 			},
 			{
+				"node": "H1ikZ",
+				"label": "D06.2 · Manter a venda (A06)"
+			},
+			{
 				"node": "R3Y4K",
 				"label": "D06.1 · Negociação só leitura (A06)"
 			}

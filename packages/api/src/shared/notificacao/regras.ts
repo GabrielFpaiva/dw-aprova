@@ -433,6 +433,29 @@ const desistenciaAvisada: Regra = async (evento, autor, tx) => {
 }
 
 /**
+ * Task 35: o Gerente manteve a venda depois do aviso de desistência. Avisa o corretor da negociação, que
+ * avisou, de que a venda segue, com o que foi combinado; o aviso abre a negociação (a B08). Corretor inativo
+ * não recebe, e ninguém recebe no lugar dele: não há o que fazer. O tipo é o do aviso de desistência (o
+ * mesmo assunto, sem um tipo novo no banco); o título diz o que aconteceu.
+ */
+const vendaMantida: Regra = async (evento, autor, tx) => {
+	const { motivo } = evento.dados as { motivo: string }
+	const [linha] = await tx
+		.select({ corretorId: usuario.id })
+		.from(negociacao)
+		.innerJoin(usuario, eq(usuario.id, negociacao.corretorId))
+		.where(and(eq(negociacao.id, evento.entidadeId), eq(usuario.ativo, true)))
+	if (!linha) return null
+
+	return {
+		tipo: 'DESISTENCIA_AVISADA',
+		titulo: 'Venda mantida',
+		descricao: `${autor.nome ?? 'O Gerente'} manteve a venda de ${await nomeDoCliente(evento.clienteId, tx)}: ${motivo}`,
+		destinatarios: [linha.corretorId],
+	}
+}
+
+/**
  * O cancelamento avisa quem perde trabalho com ele, cada um levado ao que é seu:
  * - O correspondente, quando o cancelamento encerrou um processo na Caixa — o aviso abre o
  *   processo (a C02), que é onde ele trabalha; a negociação ele não abre. Sem processo encerrado
@@ -850,6 +873,7 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	registrar_interesse: interesseNovo,
 	abrir_solicitacao: solicitacaoAdministrativa,
 	avisar_desistencia: desistenciaAvisada,
+	manter_venda: vendaMantida,
 	cancelar_negociacao: negociacaoCancelada,
 	sinalizar_documentacao_anexada: processoAtribuido,
 	sinalizar_processo_parado: processoParado,

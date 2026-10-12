@@ -137,6 +137,39 @@ describe('hub · visão geral do Gerente', () => {
 		])
 	})
 
+	/**
+	 * Task 35: o "Manter venda" do Gerente tira o aviso da A01, sem estado novo. Um aviso novo do corretor
+	 * depois dele volta a aparecer; com dois avisos e um "manter" entre eles, só o mais novo conta.
+	 */
+	it('o aviso some depois do "manter venda", e volta com um aviso novo', async () => {
+		const { n, c } = await negociacaoDe('Marcos Vieira', 'CONTRATO_ASSINADO')
+		const evento = (acao: string, dias: number, motivo: string) =>
+			criarEvento({
+				acao,
+				entidade: 'negociacao',
+				entidadeId: n.id,
+				clienteId: c.id,
+				autorTipo: 'USUARIO',
+				autorId: acao === 'manter_venda' ? ADMIN_ID : CORRETOR_ID,
+				dados: { etapa: 'CONTRATO_ASSINADO', motivo },
+				em: diasAtras(dias, AGORA),
+			})
+		await evento('avisar_desistencia', 3, 'perdeu o emprego')
+		await evento('manter_venda', 2, 'renegociamos a entrada')
+		expect((await ler()).desistencias).toEqual([])
+
+		await evento('avisar_desistencia', 1, 'a parcela subiu')
+		expect((await ler()).desistencias).toEqual([
+			{
+				negociacaoId: n.id,
+				cliente: 'Marcos Vieira',
+				corretor: 'Corretor de Teste',
+				motivo: 'a parcela subiu',
+				avisadaEm: diasAtras(1, AGORA),
+			},
+		])
+	})
+
 	it('os pedidos do titular que vencem em até 3 dias, vencidos inclusive', async () => {
 		const c = await criarCliente({ nome: 'Ana Paula Santos' })
 		const vencendo = await criarPedidoTitular({

@@ -1,4 +1,5 @@
 export * from './AvisarDesistencia'
 export * from './CancelarNegociacao'
+export * from './ManterVenda'
 export * from './SinalizarDocumentacaoAnexada'
 export * from './TrocarUnidade'

@@ -32,3 +32,22 @@ export function notaDoReaviso(aviso: Aviso): string {
 
 /** O aviso verde depois de enviar: antes, o diálogo fechava calado. */
 export const avisoDaDesistencia = 'Aviso enviado. O Gerente decide o cancelamento.'
+
+/** O aviso de desistência que o Gerente ainda não tratou (`avisoDeDesistencia` da A06, task 35). */
+export interface AvisoPendente {
+	motivo: string
+	corretor: string
+	/** Texto ISO no JSON da leitura. */
+	avisadoEm: Date | string
+}
+
+/** "Marina Souza avisou em 22/09 que o cliente quer desistir: as parcelas não cabem." (task 35, A06). */
+export function textoDoAvisoPendente(aviso: AvisoPendente | null | undefined): string | null {
+	if (!aviso) return null
+	const motivo = aviso.motivo.trim()
+	const fim = /[.!?]$/.test(motivo) ? '' : '.'
+	return `${aviso.corretor} avisou em ${diaMes(new Date(aviso.avisadoEm))} que o cliente quer desistir: ${motivo}${fim}`
+}
+
+/** O aviso verde depois do "Manter venda" (task 35). */
+export const avisoDaVendaMantida = 'Venda mantida. O corretor foi avisado.'
