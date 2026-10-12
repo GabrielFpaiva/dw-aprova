@@ -15,7 +15,7 @@ import { MockDocumentoStorage } from '@shared/storage'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
-import { subirPdf, valores } from '@test/support/financiamento'
+import { anexarPrimeiraLevaEm, comRendaFormal, subirPdf, valores } from '@test/support/financiamento'
 import { ZodError } from 'zod'
 import { chaveDoFormulario } from '../entities'
 import { Banco, EtapaProcesso, SituacaoNoApp } from '../enums'
@@ -48,6 +48,8 @@ describe('financiamento · usecases', () => {
 		rs: MockRetornoCaixaRepository,
 		storage: MockDocumentoStorage,
 		fs: MockFinanceiroRepository,
+		cs: MockClienteRepository,
+		ds: MockDocumentoRepository,
 		n: Negociacao
 	beforeEach(async () => {
 		// Repositórios Mock, mas o evento vai ao Postgres pela transação do usecase.
@@ -66,6 +68,11 @@ describe('financiamento · usecases', () => {
 			correspondenteId: dono.usuario.id,
 		})
 		await ns.save(n)
+		// A renda e a primeira leva que a sinalização conferiu: o aceite confere de novo (task 45).
+		cs = new MockClienteRepository()
+		ds = new MockDocumentoRepository()
+		await cs.save(comRendaFormal(n.clienteId.value))
+		await anexarPrimeiraLevaEm(ds, n.clienteId.value, n.id.value)
 	})
 	const abrir = () =>
 		new AbrirProcessoCaixa(ps, ns, new AvancarEtapa(ns, new MockUnidadeRepository())).execute(
@@ -95,7 +102,7 @@ describe('financiamento · usecases', () => {
 	const analisar = async () => {
 		const { id } = await abrir()
 		await simular(id)
-		await new RegistrarAceiteDaSimulacao(ps, ns).execute({ id }, corretor)
+		await new RegistrarAceiteDaSimulacao(ps, ns, cs, ds).execute({ id }, corretor)
 		await assinar(id)
 		await new RegistrarEnvioACaixa(
 			ps,
@@ -145,7 +152,7 @@ describe('financiamento · usecases', () => {
 		const ateOEnvio = async () => {
 			const { id } = await abrir()
 			await simular(id)
-			await new RegistrarAceiteDaSimulacao(ps, ns).execute({ id }, corretor)
+			await new RegistrarAceiteDaSimulacao(ps, ns, cs, ds).execute({ id }, corretor)
 			await assinar(id)
 			return id
 		}

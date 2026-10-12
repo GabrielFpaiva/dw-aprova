@@ -59,6 +59,8 @@ export interface FiltrosDaAuditoria {
 }
 
 export interface AuditoriaProps {
+	/** Task 42: a trilha passou de uma página e parou na primeira; o texto diz isso (`avisoDoCorte`). */
+	corte?: string | null
 	iniciais: string
 	filtros: FiltrosDaAuditoria
 	/** "1.284 eventos no período" */
@@ -148,6 +150,7 @@ export function Auditoria(props: AuditoriaProps) {
 					</p>
 				) : null}
 				<ListaDeEventos eventos={props.eventos} aoVerDetalhe={id => props.aoVerDetalhe?.(id)} />
+				{props.corte ? <p className="dwhub-corte">{props.corte}</p> : null}
 			</Painel>
 		</TelaHub>
 	)

@@ -47,3 +47,15 @@ describe('hub · A07 WhatsApp do cliente', () => {
 		expect(html).not.toContain('CONTATO')
 	})
 })
+
+/** Task 42, primeira PR: a fila que passou de 50 diz que parou, abaixo da tabela. */
+describe('hub · A07 com a lista cortada', () => {
+	it('mostra o aviso que recebe, e sem ele nada', () => {
+		const args = Padrao.args as ComponentProps<typeof Financiamentos>
+		const corte = 'Mostrando 50 de 132. Refine pela aba.'
+		expect(renderToStaticMarkup(<Financiamentos {...args} corte={corte} />)).toContain(
+			`<p class="dwhub-corte">${corte}</p>`,
+		)
+		expect(renderToStaticMarkup(<Financiamentos {...args} />)).not.toContain('dwhub-corte')
+	})
+})

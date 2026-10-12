@@ -7,6 +7,7 @@ import { caminhoComFiltros, lerFiltro, lerId, opcoesDaLeitura } from '@/lib/hub/
 import { hora } from '@/lib/hub/formatar'
 import { papelDoFiltroNaApi } from '@/lib/hub/gerente'
 import { alvoDoEvento, autorDoEvento, leituraDaAcao } from '@/lib/hub/leituraDaAuditoria'
+import { avisoDoCorte, type PaginaDaLista } from '@/lib/hub/paginacao'
 import { pendente } from '@/lib/hub/pendencias'
 import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -22,6 +23,8 @@ import {
 /** O que `GET /hub/admin/auditoria` devolve (TrilhaDeAuditoriaOutputSchema, na API). */
 interface TrilhaLida {
 	total: number
+	/** Task 42; a API de antes não manda, e a lista não avisa o corte. */
+	pagina?: PaginaDaLista
 	/** Opcional só enquanto a API de antes do deploy não manda (`opcoesDaLeitura`). */
 	autores?: { id: string; nome: string }[]
 	eventos: {
@@ -75,6 +78,7 @@ export function AuditoriaConectada({ iniciais }: { iniciais: string }) {
 	const { total, eventos, autores } = leitura.dados
 	return (
 		<Auditoria
+			corte={avisoDoCorte(leitura.dados.pagina, 'filtros')}
 			iniciais={iniciais}
 			filtros={{
 				periodo,

@@ -10,6 +10,7 @@ import type { BaseError } from '@shared/types/BaseError'
 import { eventosDe } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import {
+	anexarPrimeiraLeva,
 	assinarFormulario,
 	correspondente,
 	corretor,
@@ -58,6 +59,7 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		await env.bed
 			.resolve<RegistrarSimulacao>(RegistrarSimulacao)
 			.execute({ id, ...simulacaoComPdf(env.bed, id) }, correspondente)
+		await anexarPrimeiraLeva(env.bed, env.n)
 		await env.bed.resolve<RegistrarAceiteDaSimulacao>(RegistrarAceiteDaSimulacao).execute({ id }, corretor)
 		await assinarFormulario(env.bed, id)
 		await env.bed

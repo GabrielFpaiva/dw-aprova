@@ -33,6 +33,14 @@ export type ApplicationErrors =
 	 * para os números que o banco mudou.
 	 */
 	| 'SIMULACAO_NAO_REFEITA'
+	/**
+	 * O aceite da simulação sem a primeira leva completa (task 45): um documento devolvido depois da
+	 * sinalização, ou a renda que passou a pedir contracheque. `faltam` diz quais e quantos. O mesmo código
+	 * da sinalização, que o site já traduz.
+	 */
+	| 'DOCUMENTACAO_INCOMPLETA'
+	/** O aceite sem a renda declarada: sem ela não se sabe se a primeira leva pede contracheque (task 45). */
+	| 'RENDA_NAO_DECLARADA'
 	/** O envio à Caixa sem a segunda leva de documentos: `faltam` diz quais e quantos (task 03). */
 	| 'SEGUNDA_LEVA_INCOMPLETA'
 	/**

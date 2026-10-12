@@ -6,6 +6,7 @@ import { useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { duracaoDesde } from '@/lib/hub/formatar'
+import { avisoDoCorte, type PaginaDaLista } from '@/lib/hub/paginacao'
 import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { NAVBAR_DO_CORRESPONDENTE } from '../../correspondente/conectadas/navbar'
 import { useNovaSimulacao } from '../../correspondente/conectadas/useNovaSimulacao'
@@ -26,6 +27,8 @@ interface FilaLida {
 		contratosNoMes: number
 	}
 	contagem: Record<AbaFinanciamentos, number>
+	/** Task 42; a API de antes não manda, e a lista não avisa o corte. */
+	pagina?: PaginaDaLista
 	processos: {
 		id: string
 		cliente: string
@@ -102,6 +105,7 @@ export function FinanciamentosConectada({
 	return (
 		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<Financiamentos
+				corte={avisoDoCorte(leitura.dados.pagina, 'aba')}
 				iniciais={iniciais}
 				navbarDoPapel={navbarDoPapel}
 				ativos={{

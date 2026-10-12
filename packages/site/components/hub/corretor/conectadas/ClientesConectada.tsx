@@ -7,6 +7,7 @@ import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { tempoDesde } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
+import { avisoDoCorte, type PaginaDaLista } from '@/lib/hub/paginacao'
 import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
@@ -17,6 +18,8 @@ import { NAVBAR_DO_CORRETOR } from './navbar'
 /** O que `GET /hub/corretor/clientes` devolve (CarteiraDoCorretorOutputSchema, na API). */
 interface CarteiraLida {
 	contagem: Record<AbaDeClientes, number>
+	/** Task 42; a API de antes não manda, e a lista não avisa o corte. */
+	pagina?: PaginaDaLista
 	clientes: {
 		id: string
 		nome: string
@@ -81,6 +84,7 @@ export function ClientesDoCorretorConectada({ iniciais }: { iniciais: string }) 
 	return (
 		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<ClientesDoCorretor
+				corte={avisoDoCorte(leitura.dados.pagina, 'aba')}
 				iniciais={iniciais}
 				contagem={leitura.dados.contagem}
 				abaAtiva={aba}

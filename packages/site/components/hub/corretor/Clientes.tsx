@@ -98,6 +98,8 @@ export interface ClienteDoCorretor {
 }
 
 export interface ClientesDoCorretorProps {
+	/** Task 42: a lista passou de uma página e parou na primeira; o texto diz isso (`avisoDoCorte`). */
+	corte?: string | null
 	iniciais: string
 	contagem: Record<AbaDeClientes, number>
 	abaAtiva: AbaDeClientes
@@ -193,6 +195,7 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 						],
 					}))}
 				/>
+				{props.corte ? <p className="dwhub-corte">{props.corte}</p> : null}
 			</Painel>
 		</TelaHub>
 	)

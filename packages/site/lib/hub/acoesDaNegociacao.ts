@@ -20,6 +20,12 @@ export interface LeituraParaAcoes {
 	 * trocar. Ausente (a leitura que não diz): como antes.
 	 */
 	comUnidade?: boolean
+	/**
+	 * O que falta da primeira leva (`documentacaoQueFalta` da leitura, com `RENDA` na frente quando ela não
+	 * foi declarada). Com o processo em `SIMULACAO`, desliga o aceite (task 45): a API recusa com
+	 * `DOCUMENTACAO_INCOMPLETA`. Ausente: nada falta.
+	 */
+	documentacaoQueFalta?: readonly string[]
 }
 
 const ANTES_DO_CONTRATO: ReadonlySet<EtapaDaNegociacao> = new Set(['INICIADA', 'FINANCIAMENTO_EM_ANDAMENTO'])
@@ -29,9 +35,9 @@ const ANTES_DO_CONTRATO: ReadonlySet<EtapaDaNegociacao> = new Set(['INICIADA', '
  * troca (`TROCA_COM_FINANCIAMENTO_VIVO`).
  *
  * "Documentação anexada" antes do contrato e sem processo vivo (o crédito não aprovado recomeça por
- * ela); "Cliente aceitou a simulação" com o
- * processo em `SIMULACAO`; "Registrar contrato assinado" com o processo em conformidade
- * (`CONFORME`), a etapa final. "Registrar entrega" com o contrato assinado (task 12 do backlog):
+ * ela); "Cliente aceitou a simulação" com o processo em `SIMULACAO`, desligado enquanto falta documento
+ * da primeira leva (task 45); "Registrar contrato assinado" com o processo em conformidade (`CONFORME`), a
+ * etapa final. "Registrar entrega" com o contrato assinado (task 12 do backlog):
  * é o único passo comercial que sobrou (`PATCH /negociacoes/:id/etapa`). "Cadastrar simulação" (task
  * 66) não se deduz aqui: vem pronto da API, em `acoes`.
  */
@@ -56,7 +62,7 @@ export function acoesDaNegociacao(leitura: LeituraParaAcoes): {
 	cancelar: EstadoDoBotao
 	avisarDesistencia: boolean
 	sinalizarDocumentacao: EstadoDoBotao
-	aceitarSimulacao: boolean
+	aceitarSimulacao: EstadoDoBotao
 	registrarContrato: boolean
 	registrarEntrega: boolean
 	cadastrarSimulacao: boolean
@@ -80,7 +86,12 @@ export function acoesDaNegociacao(leitura: LeituraParaAcoes): {
 		cancelar: !antes ? 'oculto' : 'ligado',
 		avisarDesistencia: leitura.etapa === 'CONTRATO_ASSINADO',
 		sinalizarDocumentacao: antes && !processoVivo ? 'ligado' : 'oculto',
-		aceitarSimulacao: leitura.financiamento?.etapa === 'SIMULACAO',
+		aceitarSimulacao:
+			leitura.financiamento?.etapa !== 'SIMULACAO'
+				? 'oculto'
+				: (leitura.documentacaoQueFalta?.length ?? 0) > 0
+					? 'desligado'
+					: 'ligado',
 		registrarContrato: antes && leitura.financiamento?.etapa === 'CONFORME',
 		registrarEntrega: leitura.etapa === 'CONTRATO_ASSINADO',
 		cadastrarSimulacao: leitura.acoes?.includes('CADASTRAR_SIMULACAO') ?? false,

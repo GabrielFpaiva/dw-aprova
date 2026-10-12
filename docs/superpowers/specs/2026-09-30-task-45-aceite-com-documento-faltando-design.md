@@ -5,8 +5,14 @@
 > `lib/hub/acoesDaNegociacao.ts:53` (decisão de produto)"
 > (`2026-09-29-supertask-anexo-b-auditoria.md:112`). Task 45 no ClickUp.
 >
-> **Proposta, não implementada. Pede decisão do Gabriel.** Dono sugerido: Gabriel decide; quem
-> implementar a regra escolhida é sem dono.
+> **Decidido e implementado (12/10).** O Gabriel escolheu a **opção A** com a dica proposta. Para os
+> aceites antigos com documento faltando, ele revisa caso a caso: nada é corrigido sozinho, e a consulta
+> só-leitura que os lista está em `docs/aceites-com-documento-faltando.sql`.
+>
+> Além da spec: sem renda declarada o aceite recusa `RENDA_NAO_DECLARADA`, como a sinalização (a leitura
+> já põe `RENDA` no que falta, e a B08 desligava o botão; sem a recusa, a API aceitaria o que a tela
+> recusa). E a dica fica à vista, ao lado do "Anexar documentos", além do `title`: no celular não há
+> `title`.
 
 ## Como é hoje
 
