@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ALERTAS, TIPOS_DA_G04, type TipoDaG04, tipoNaG04Do } from '@/lib/hub/alertas'
+import { alertaDo, TIPOS_DA_G04, type TipoDaG04, tipoNaG04Do } from '@/lib/hub/alertas'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { mensagemAoSalvar } from '@/lib/hub/falhas'
@@ -68,7 +68,7 @@ export function AlertasConectada({ iniciais }: { iniciais: string }) {
 	const linhas: LinhaDeAlerta[] = [
 		...conhecidas.map(tipo => ({
 			tipo,
-			...ALERTAS[tipo as TipoDaG04],
+			...alertaDo(tipo as TipoDaG04, papel),
 			ligado: rascunho.emailPorTipo[tipo] ?? true,
 		})),
 		...desconhecidas.map(tipo => ({

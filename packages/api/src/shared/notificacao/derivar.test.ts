@@ -195,7 +195,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 				'manter_venda',
 				'negociacao',
 				NEGOCIACAO_ID,
-				{ etapa: 'CONTRATO_ASSINADO', motivo: 'renegociamos a entrada' },
+				{ etapa: 'CONTRATO_ASSINADO', motivo: 'renegociamos a entrada', avisoId: crypto.randomUUID() },
 				admin,
 			)
 
@@ -215,7 +215,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 				'manter_venda',
 				'negociacao',
 				NEGOCIACAO_ID,
-				{ etapa: 'CONTRATO_ASSINADO', motivo: 'renegociamos a entrada' },
+				{ etapa: 'CONTRATO_ASSINADO', motivo: 'renegociamos a entrada', avisoId: crypto.randomUUID() },
 				admin,
 			)
 			expect(await notificacoes()).toHaveLength(0)

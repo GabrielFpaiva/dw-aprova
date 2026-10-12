@@ -195,7 +195,14 @@ describe('hub · A06 negociação na visão do Gerente', () => {
 				.where(eq(negociacaoTabela.id, n.id))
 			return n
 		}
-		const evento = (n: { id: string; clienteId: string }, acao: string, em: Date, motivo: string) =>
+		/** `avisoId`: o aviso que o "manter" tratou (review da #250). */
+		const evento = (
+			n: { id: string; clienteId: string },
+			acao: string,
+			em: Date,
+			motivo: string,
+			avisoId?: string,
+		) =>
 			criarEvento({
 				acao,
 				entidade: 'negociacao',
@@ -204,7 +211,7 @@ describe('hub · A06 negociação na visão do Gerente', () => {
 				autorTipo: 'USUARIO',
 				autorId: acao === 'manter_venda' ? ADMIN_ID : OUTRO_CORRETOR,
 				autorNome: acao === 'manter_venda' ? 'Gabriel Paiva' : 'Marina Souza',
-				dados: { etapa: 'CONTRATO_ASSINADO', motivo },
+				dados: { etapa: 'CONTRATO_ASSINADO', motivo, ...(avisoId ? { avisoId } : {}) },
 				em,
 			})
 
@@ -213,8 +220,9 @@ describe('hub · A06 negociação na visão do Gerente', () => {
 			expect((await ler(n.id)).avisoDeDesistencia).toBeNull()
 
 			const em = new Date('2026-09-22T15:00:00.000Z')
-			await evento(n, 'avisar_desistencia', em, 'as parcelas não cabem')
+			const aviso = await evento(n, 'avisar_desistencia', em, 'as parcelas não cabem')
 			expect((await ler(n.id)).avisoDeDesistencia).toEqual({
+				id: aviso.id,
 				motivo: 'as parcelas não cabem',
 				corretor: 'Marina Souza',
 				avisadoEm: em,
@@ -223,8 +231,13 @@ describe('hub · A06 negociação na visão do Gerente', () => {
 
 		it('mantida a venda, nulo; um aviso novo volta', async () => {
 			const n = await emContrato()
-			await evento(n, 'avisar_desistencia', new Date('2026-09-22T15:00:00.000Z'), 'as parcelas não cabem')
-			await evento(n, 'manter_venda', new Date('2026-09-23T15:00:00.000Z'), 'renegociamos a entrada')
+			const a = await evento(
+				n,
+				'avisar_desistencia',
+				new Date('2026-09-22T15:00:00.000Z'),
+				'as parcelas não cabem',
+			)
+			await evento(n, 'manter_venda', new Date('2026-09-23T15:00:00.000Z'), 'renegociamos a entrada', a.id)
 			expect((await ler(n.id)).avisoDeDesistencia).toBeNull()
 
 			await evento(n, 'avisar_desistencia', new Date('2026-09-24T15:00:00.000Z'), 'perdeu o emprego')

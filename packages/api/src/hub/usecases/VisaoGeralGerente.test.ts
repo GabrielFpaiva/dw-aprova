@@ -143,7 +143,7 @@ describe('hub · visão geral do Gerente', () => {
 	 */
 	it('o aviso some depois do "manter venda", e volta com um aviso novo', async () => {
 		const { n, c } = await negociacaoDe('Marcos Vieira', 'CONTRATO_ASSINADO')
-		const evento = (acao: string, dias: number, motivo: string) =>
+		const evento = (acao: string, dias: number, motivo: string, avisoId?: string) =>
 			criarEvento({
 				acao,
 				entidade: 'negociacao',
@@ -151,11 +151,12 @@ describe('hub · visão geral do Gerente', () => {
 				clienteId: c.id,
 				autorTipo: 'USUARIO',
 				autorId: acao === 'manter_venda' ? ADMIN_ID : CORRETOR_ID,
-				dados: { etapa: 'CONTRATO_ASSINADO', motivo },
+				// o "manter" cita o aviso que tratou (review da #250)
+				dados: { etapa: 'CONTRATO_ASSINADO', motivo, ...(avisoId ? { avisoId } : {}) },
 				em: diasAtras(dias, AGORA),
 			})
-		await evento('avisar_desistencia', 3, 'perdeu o emprego')
-		await evento('manter_venda', 2, 'renegociamos a entrada')
+		const aviso = await evento('avisar_desistencia', 3, 'perdeu o emprego')
+		await evento('manter_venda', 2, 'renegociamos a entrada', aviso.id)
 		expect((await ler()).desistencias).toEqual([])
 
 		await evento('avisar_desistencia', 1, 'a parcela subiu')

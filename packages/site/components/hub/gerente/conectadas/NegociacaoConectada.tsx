@@ -1,9 +1,15 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { type AnotacaoLida, comAnotacoes } from '@/lib/hub/anotacao'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
-import { type AvisoPendente, avisoDaVendaMantida, textoDoAvisoPendente } from '@/lib/hub/desistencia'
+import {
+	type AvisoPendente,
+	avisoDaVendaMantida,
+	corpoDoManter,
+	manterEsbarrouEmTelaVelha,
+	textoDoAvisoPendente,
+} from '@/lib/hub/desistencia'
 import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { ACAO_DO_PASSO, type FinanceiroLido, proximoPasso } from '@/lib/hub/financeiro'
@@ -94,8 +100,14 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 	const leitura = useLeitura<DetalheLido>(`/hub/admin/negociacoes/${id}`)
 	const [cancelando, setCancelando] = useState(false)
 	/** Task 35: o diálogo do "Manter venda", com o combinado (o motivo é outro estado: um diálogo por vez). */
-	const [mantendo, setMantendo] = useState(false)
+	/**
+	 * O aviso sobre o qual o diálogo abriu (review da #250): é ele que vai no "Manter venda", e não o da
+	 * leitura na hora do clique, que a releitura por trás pode ter trocado sem o Gerente ler.
+	 */
+	const [mantendo, setMantendo] = useState<AvisoPendente | null>(null)
 	const [combinado, setCombinado] = useState('')
+	/** O `enviando` só chega na próxima renderização: o segundo clique no mesmo instante passava (review da #250). */
+	const mantendoEmVoo = useRef(false)
 	const [motivo, setMotivo] = useState('')
 	const [enviando, setEnviando] = useState(false)
 	const [erroDoDialogo, setErroDoDialogo] = useState<string | undefined>()
@@ -128,21 +140,32 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 			: null
 	const subtitulo = `${n.cliente} · ${n.unidade}`
 
-	/** Task 35: mantém a venda depois do aviso; fecha com a A06 relida, já sem o aviso e sem o botão. */
-	async function manter() {
+	/**
+	 * Task 35: mantém a venda depois do aviso; fecha com a A06 relida, já sem o aviso e sem o botão. Leva o
+	 * aviso que a tela mostra (review da #250): se o corretor avisou de novo, a API recusa, e a A06 relê e
+	 * fecha com o aviso novo à vista.
+	 */
+	async function manter(aviso: AvisoPendente) {
+		if (mantendoEmVoo.current) return
+		mantendoEmVoo.current = true
 		setEnviando(true)
 		setErroDoDialogo(undefined)
 		try {
 			await chamarApi<unknown>(`/negociacoes/${id}/manter-venda`, {
 				metodo: 'POST',
-				corpo: { motivo: combinado.trim() },
+				corpo: corpoDoManter(combinado, aviso),
 			})
 			await leitura.recarregar()
-			setMantendo(false)
+			setMantendo(null)
 			setDepois({ tom: 'ok', texto: avisoDaVendaMantida, chave: Date.now() })
 		} catch (e) {
-			setErroDoDialogo(mensagemDoErro(e))
+			if (manterEsbarrouEmTelaVelha(e)) {
+				await leitura.recarregar()
+				setMantendo(null)
+				setDepois({ tom: 'falha', texto: mensagemDoErro(e), chave: Date.now() })
+			} else setErroDoDialogo(mensagemDoErro(e))
 		} finally {
+			mantendoEmVoo.current = false
 			setEnviando(false)
 		}
 	}
@@ -224,7 +247,7 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 				setCombinado('')
 				setDepois(null)
 				setErroDoDialogo(undefined)
-				setMantendo(true)
+				setMantendo(leitura.dados.avisoDeDesistencia ?? null)
 			}}
 			aoCancelar={() => {
 				// um aviso por vez no mesmo lugar (review do merge da #191): o do financeiro sai com o cancelamento
@@ -234,7 +257,7 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 				setPelaParcela(false)
 				setDepois(null)
 				setErroDoDialogo(undefined)
-				setMantendo(false)
+				setMantendo(null)
 				setCancelando(true)
 			}}
 			financeiro={
@@ -266,8 +289,8 @@ export function NegociacaoConectada({ id, iniciais }: { id: string; iniciais: st
 						enviando={enviando}
 						erro={erroDoDialogo}
 						aoMudarMotivo={setCombinado}
-						aoVoltar={() => setMantendo(false)}
-						aoConfirmar={manter}
+						aoVoltar={() => setMantendo(null)}
+						aoConfirmar={() => manter(mantendo)}
 					/>
 				) : null,
 				cancelando ? (

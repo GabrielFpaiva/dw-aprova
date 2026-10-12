@@ -942,6 +942,8 @@ export interface NegociacaoDoGerenteLida extends NegociacaoComFinanciamentoLida 
 }
 
 export interface AvisoDeDesistenciaLido {
+	/** O id do aviso: o "Manter venda" o manda de volta, e a API recusa se outro estiver pendente. */
+	id: string
 	motivo: string
 	/** O nome de quem avisou, como a trilha guardou. */
 	corretor: string

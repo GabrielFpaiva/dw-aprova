@@ -53,6 +53,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 			NEGOCIACAO_NAO_ENCONTRADA: 404,
 			ETAPA_NAO_ADMITE_MANTER_VENDA: 409,
 			SEM_AVISO_DE_DESISTENCIA: 409,
+			AVISO_DE_DESISTENCIA_MUDOU: 409,
 		},
 	})
 	rota.post('/negociacoes/:id/documentacao-anexada', SinalizarDocumentacaoAnexada, {

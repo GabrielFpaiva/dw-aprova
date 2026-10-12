@@ -10,6 +10,8 @@ export type ApplicationErrors =
 	| 'ETAPA_NAO_ADMITE_MANTER_VENDA'
 	/** Sem aviso de desistência pendente (nenhum, ou o último já foi mantido): não há o que manter (task 35). */
 	| 'SEM_AVISO_DE_DESISTENCIA'
+	/** O aviso pendente não é o que a A06 mostrou: o corretor avisou de novo com o diálogo aberto (review da #250). */
+	| 'AVISO_DE_DESISTENCIA_MUDOU'
 	/**
 	 * Um processo nasceu na Caixa entre a leitura e a trava da negociação. Travá-lo agora
 	 * inverteria a ordem das travas do financiamento; a resposta é 409, e a nova tentativa o

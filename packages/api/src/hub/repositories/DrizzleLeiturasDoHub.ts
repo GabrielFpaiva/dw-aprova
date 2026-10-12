@@ -209,12 +209,17 @@ const NEGOCIACOES = sql`
 
 /** O aviso de desistência pendente da negociação (task 35), pela regra única de `avisoPendente`. */
 async function avisoDeDesistenciaDe(id: string): Promise<AvisoDeDesistenciaLido | null> {
-	const { rows } = await db.execute<{ motivo: string; por: string | null; em: string | Date }>(
+	const { rows } = await db.execute<{ id: string; motivo: string; por: string | null; em: string | Date }>(
 		avisoPendente(sql`${id}::uuid`),
 	)
 	const aviso = rows[0]
 	return aviso
-		? { motivo: aviso.motivo, corretor: aviso.por ?? 'O corretor', avisadoEm: new Date(aviso.em) }
+		? {
+				id: aviso.id,
+				motivo: aviso.motivo,
+				corretor: aviso.por ?? 'O corretor',
+				avisadoEm: new Date(aviso.em),
+			}
 		: null
 }
 

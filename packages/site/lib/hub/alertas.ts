@@ -102,6 +102,20 @@ const SO_PARA: Partial<Record<string, readonly Perfil['papel'][]>> = {
 	FORMULARIO_LIBERADO: ['CORRETOR', 'GERENTE'],
 }
 
+/**
+ * O rótulo de um tipo na G04 de quem lê. O `DESISTENCIA_AVISADA` vai ao Gerente como o aviso do corretor, e ao
+ * corretor só como o "Venda mantida" (task 35), que reusa o tipo sem um novo no banco: na G04 do corretor, a
+ * linha diz o que ele recebe (review da #250). Os outros, e o Gerente, ficam com o texto do pen (`ALERTAS`).
+ */
+export function alertaDo(
+	tipo: TipoDaG04,
+	papel: Perfil['papel'] | undefined,
+): { titulo: string; detalhe: string } {
+	if (tipo === 'DESISTENCIA_AVISADA' && papel === 'CORRETOR')
+		return { ...ALERTAS[tipo], detalhe: 'O Gerente manteve a venda depois do seu aviso de desistência' }
+	return ALERTAS[tipo]
+}
+
 export function tipoNaG04Do(tipo: string, papel: Perfil['papel'] | undefined): boolean {
 	const papeis = SO_PARA[tipo]
 	return !papeis || (!!papel && papeis.includes(papel))
