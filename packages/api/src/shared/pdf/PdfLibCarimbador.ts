@@ -36,9 +36,23 @@ const FORMATADOR_DE_DATA = new Intl.DateTimeFormat('pt-BR', {
 	timeStyle: 'short',
 })
 
+/**
+ * O papel por extenso e sem gênero fixo, como sai para fora (task 34, decidido em 12/10). O que não é papel
+ * do Hub (o rótulo da cópia do titular) sai como veio.
+ */
+const PAPEL_POR_EXTENSO: Readonly<Record<string, string>> = {
+	CORRETOR: 'corretor',
+	CORRESPONDENTE: 'correspondente',
+	GERENTE: 'Gerente',
+	FINANCEIRO: 'financeiro',
+	CLIENTE: 'cliente',
+}
+
 function textoDoRodape(marca: Marca): string {
 	const data = FORMATADOR_DE_DATA.format(marca.em)
-	return `Baixado por ${marca.nome} (${marca.papel}) · ${data} · DW Hub · registro ${marca.registroId}`
+	const verbo = marca.acao === 'ABERTURA' ? 'Aberto' : 'Baixado'
+	const papel = PAPEL_POR_EXTENSO[marca.papel] ?? marca.papel
+	return `${verbo} por ${marca.nome} (${papel}) · ${data} · DW Hub · registro ${marca.registroId}`
 }
 
 /** Divide também palavras longas; nomes e UUIDs nunca ultrapassam a área visível. */

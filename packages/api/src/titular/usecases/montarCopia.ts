@@ -61,7 +61,13 @@ export async function montarESubirCopia(
 	const geracao = randomUUID()
 	const chavePdf = `copia/${pedido.id}/${geracao}.pdf`
 	const chaveZip = `copia/${pedido.id}/${geracao}.zip`
-	const marca = { nome: 'Cópia do titular', papel: 'Pedido do titular', em: agora, registroId: pedido.id }
+	const marca = {
+		acao: 'DOWNLOAD' as const,
+		nome: 'Cópia do titular',
+		papel: 'Pedido do titular',
+		em: agora,
+		registroId: pedido.id,
+	}
 
 	/**
 	 * Um documento que não sai — sumido do storage, PDF protegido por senha, imagem corrompida — não

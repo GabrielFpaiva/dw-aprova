@@ -5,6 +5,7 @@ import { PDFArray, PDFDocument, type PDFPage, StandardFonts } from 'pdf-lib'
 import { PdfLibCarimbador } from './PdfLibCarimbador'
 
 const MARCA = {
+	acao: 'DOWNLOAD' as const,
 	nome: 'Rodrigo Caldas',
 	papel: 'CORRESPONDENTE',
 	em: new Date('2026-09-03T12:51:00Z'),
@@ -19,7 +20,7 @@ const MARCA = {
  * próprio arquivo testado faria um bug nela produzir a mesma resposta errada dos dois lados.
  */
 const RODAPE_ESPERADO =
-	'Baixado por Rodrigo Caldas (CORRESPONDENTE) · 03/09/2026, 09:51 · DW Hub · registro 8f14e45f-ceea-467e-9b83-cf3a2e2f2b2f'
+	'Baixado por Rodrigo Caldas (correspondente) · 03/09/2026, 09:51 · DW Hub · registro 8f14e45f-ceea-467e-9b83-cf3a2e2f2b2f'
 
 async function pdfDeUmaPagina(texto: string): Promise<Uint8Array> {
 	const doc = await PDFDocument.create()
@@ -93,6 +94,32 @@ describe('PdfLibCarimbador', () => {
 		expect(lido.getPageCount()).toBe(1)
 		expect(carimbado.byteLength).toBeGreaterThan(original.byteLength)
 		expect(textoVisivelDaPagina(lido.getPages()[0] as PDFPage)).toContain(RODAPE_ESPERADO)
+	})
+
+	/** Task 34 (Gabriel, 12/10): o PDF aberto no Hub também sai carimbado, com o verbo da abertura. */
+	it('a marca da abertura diz "Aberto por", com o mesmo resto do download', async () => {
+		const carimbado = await new PdfLibCarimbador().carimbar(await pdfDeUmaPagina('x'), 'application/pdf', {
+			...MARCA,
+			acao: 'ABERTURA',
+		})
+		const lido = await PDFDocument.load(carimbado)
+		expect(textoVisivelDaPagina(lido.getPages()[0] as PDFPage)).toContain(
+			'Aberto por Rodrigo Caldas (correspondente) · 03/09/2026, 09:51 · DW Hub · registro 8f14e45f-ceea-467e-9b83-cf3a2e2f2b2f',
+		)
+	})
+
+	/** Task 34: o papel sai por extenso e sem gênero fixo; o que não é papel do Hub sai como veio. */
+	it('o papel por extenso: corretor, correspondente, Gerente; o rótulo livre (a cópia do titular) fica', async () => {
+		const rodape = async (papel: string) => {
+			const carimbado = await new PdfLibCarimbador().carimbar(await pdfDeUmaPagina('x'), 'application/pdf', {
+				...MARCA,
+				papel,
+			})
+			return textoVisivelDaPagina((await PDFDocument.load(carimbado)).getPages()[0] as PDFPage)
+		}
+		expect(await rodape('CORRETOR')).toContain('Rodrigo Caldas (corretor)')
+		expect(await rodape('GERENTE')).toContain('Rodrigo Caldas (Gerente)')
+		expect(await rodape('Pedido do titular')).toContain('Rodrigo Caldas (Pedido do titular)')
 	})
 
 	it('carimba todas as páginas, não só a primeira, com o texto certo em cada uma', async () => {

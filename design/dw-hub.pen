@@ -127851,7 +127851,6 @@
                       "name": "p",
                       "context": "p",
                       "width": "fill_container",
-                      "height": 40.8,
                       "fill": "#ffffff14",
                       "gap": 6,
                       "padding": [
@@ -127906,8 +127905,11 @@
                           "id": "PU2By",
                           "name": "Toda abertura vai para a auditoria",
                           "fill": "#ffffffb8",
-                          "content": "Toda abertura vai para a auditoria",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "O PDF abre com o seu nome no rodapé · toda abertura vai para a auditoria",
                           "lineHeight": 1.55,
+                          "textAlign": "center",
                           "fontFamily": "$font",
                           "fontSize": "$texto-3",
                           "fontWeight": "normal"
@@ -128282,29 +128284,91 @@
                         },
                         {
                           "type": "frame",
-                          "id": "bf48I",
+                          "id": "W4T3RB",
                           "name": "div",
                           "context": "div",
                           "width": "fill_container",
                           "layout": "vertical",
+                          "gap": 12,
                           "padding": 23,
                           "justifyContent": "center",
                           "alignItems": "center",
                           "children": [
                             {
                               "type": "text",
-                              "id": "ZKwjz",
+                              "id": "rs9CI",
                               "name": "O celular não mostra o PDF dentro da pág",
                               "context": "p",
                               "fill": "#ffffffb8",
                               "textGrowth": "fixed-width-height",
                               "width": "fill_container",
-                              "height": 66,
-                              "content": "O celular não mostra o PDF dentro da página. Use “Baixar para enviar ao banco”: o arquivo sai com a sua marca d'água.",
+                              "height": 49.59,
+                              "content": "O celular não mostra o PDF dentro da página.",
+                              "lineHeight": 1.55,
                               "textAlign": "center",
                               "fontFamily": "$font",
                               "fontSize": "$texto-3",
                               "fontWeight": "normal"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "Lh8TG",
+                              "name": "a",
+                              "context": "a",
+                              "width": 234.94,
+                              "height": 48,
+                              "fill": "#ffffff1f",
+                              "cornerRadius": 10,
+                              "stroke": "#ffffff4d",
+                              "strokeWidth": 1,
+                              "strokeAlignment": "outer",
+                              "gap": 6,
+                              "padding": [
+                                0,
+                                12
+                              ],
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "sV5uj",
+                                  "name": "svg",
+                                  "context": "ExternalLink - svg",
+                                  "clip": true,
+                                  "width": 15,
+                                  "height": 15,
+                                  "layout": "none",
+                                  "children": [
+                                    {
+                                      "type": "path",
+                                      "id": "mwWxB",
+                                      "x": 1.875,
+                                      "y": 1.875,
+                                      "name": "Traço do ícone",
+                                      "geometry": "M7.5 0l3.75 0 0 3.75m-6.875 3.125l6.875-6.875m-1.875 6.25l0 3.75c0 0.69036-0.55964 1.25-1.25 1.25l-6.875 0c-0.69036 0-1.25-0.55964-1.25-1.25l0-6.875c0-0.69036 0.55964-1.25 1.25-1.25l3.75 0",
+                                      "width": 11.25,
+                                      "height": 11.25,
+                                      "stroke": "#FFF",
+                                      "strokeWidth": 1.25,
+                                      "strokeLinejoin": "round",
+                                      "strokeLinecap": "round"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "b21B7N",
+                                  "name": "Abrir o PDF em outra aba",
+                                  "fill": "$surface",
+                                  "content": "Abrir o PDF em outra aba",
+                                  "lineHeight": 1.55,
+                                  "textAlign": "center",
+                                  "fontFamily": "$font",
+                                  "fontSize": "$texto-3",
+                                  "fontWeight": "700"
+                                }
+                              ]
                             }
                           ]
                         },
