@@ -4,8 +4,9 @@
 > `ci.yml` a suíte do celular, cerca de 3 min") e da nota do ClickUp ("Os jobs terminam em 2 s sem
 > runner (`runner_id: 0`)").
 >
-> **Estado:** proposta, não implementada. **Dono sugerido:** Gabriel — o que resolve está nas
-> configurações de cobrança da conta dele, a que nenhum agente tem acesso.
+> **Estado (12/10):** a parte de código do bloco 3 está no `ci.yml` (itens 1 a 4; o 5 não, ver
+> abaixo). Diagnóstico e cobrança (blocos 1 e 2) continuam com o Gabriel — estão nas configurações de
+> cobrança da conta dele, a que nenhum agente tem acesso.
 
 ## Como é hoje
 
@@ -100,6 +101,19 @@ Mudanças no `ci.yml`, todas sem tirar cobertura do código que mudou:
    só com o `api-docker-build` (o Render faz o mesmo build logo depois) e o `verify` num `schedule`
    diário. Ou manter como está, se o Gabriel preferir a garantia (pergunta 2).
 6. **`Claude Review`:** já roda só na abertura; fica.
+
+### Como ficou o bloco 3 (12/10)
+
+- Job `mudancas` no começo: `git diff --name-only` da PR passa por
+  `packages/api/scripts/ci/mudancas.ts` (com teste), que liga `codigo` (o `verify`), `api` (o Docker),
+  `site` (a suíte do celular) e `workflows` (o `actionlint`). Docs, `*.md`, `design/**` e `.claude/**`
+  não ligam nada; mudar `.github/**` liga tudo. Os outros jobs têm `needs: mudancas` e `if:`; pulado
+  conta como sucesso no check, então uma proteção de branch não trava a PR de docs.
+- `concurrency` por PR com `cancel-in-progress`; na `main`, um grupo por commit e nada cancelado.
+- **Item 5 não entrou.** Desde 07/10 o `release.yml` sobe para produção o commit cujo CI de `push`
+  na `main` terminou verde (`githubCiPassed`), e um CI com jobs pulados também termina verde. Pular o
+  `verify` no push da `main` faria o release aplicar migration e subir um merge que ninguém testou
+  junto. O push da `main` segue rodando tudo; mudar isso é decisão do Gabriel (`perguntas.md`).
 
 ### 4. O custo da suíte do celular (#138)
 

@@ -4,9 +4,47 @@ on:
   push:
     branches: [main]
 
+# Push novo numa PR cancela a execução anterior dela (task 38: em 29/09 várias PRs tiveram 2 a 4
+# execuções seguidas). Na main cada commit tem o seu grupo e nada é cancelado: o release
+# (release.yml) só sobe o commit cujo CI de push terminou verde.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  # O que a PR mudou decide quais jobs rodam (packages/api/scripts/ci/mudancas.ts, com teste). PR só de
+  # docs, markdown, desenho ou skill termina aqui, verde. Push na main liga tudo. Os jobs pulados por
+  # `if:` contam como sucesso no check, então uma proteção de branch não fica esperando para sempre.
+  mudancas:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      codigo: ${{ steps.filtro.outputs.codigo }}
+      api: ${{ steps.filtro.outputs.api }}
+      site: ${{ steps.filtro.outputs.site }}
+      workflows: ${{ steps.filtro.outputs.workflows }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: latest }
+      - id: filtro
+        env:
+          EVENTO: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENTO" = pull_request ]; then
+            git diff --name-only --no-renames "$BASE"...HEAD > "$RUNNER_TEMP/arquivos"
+          else
+            : > "$RUNNER_TEMP/arquivos"
+          fi
+          bun packages/api/scripts/ci/mudancas.ts "$EVENTO" < "$RUNNER_TEMP/arquivos" >> "$GITHUB_OUTPUT"
+
   # Os workflows de release mexem em produção: um erro de sintaxe ou de expressão só apareceria no merge.
   actionlint:
+    needs: mudancas
+    if: needs.mudancas.outputs.workflows == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -16,8 +54,10 @@ jobs:
       - run: ./actionlint -color
 
   # O mesmo build que o Render faz a cada deploy. Sem ele, um Dockerfile quebrado so aparece
-  # depois do merge, com a API da main fora do ar.
+  # depois do merge, com a API da main fora do ar. Só quando a API ou o que o Dockerfile copia mudou.
   api-docker-build:
+    needs: mudancas
+    if: needs.mudancas.outputs.api == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -26,6 +66,8 @@ jobs:
       - run: docker build -f packages/api/Dockerfile .
 
   verify:
+    needs: mudancas
+    if: needs.mudancas.outputs.codigo == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -81,6 +123,8 @@ jobs:
         working-directory: packages/site
 
       # As telas do percurso a 390 e 768 px, no Storybook estático (playwright.celular.config.ts):
-      # nenhuma rola de lado, o diálogo mostra o rodapé, a navbar vira gaveta.
-      - run: bun run test:e2e:celular
+      # nenhuma rola de lado, o diálogo mostra o rodapé, a navbar vira gaveta. Só quando o site mudou:
+      # refaz o build do Storybook, e uma PR só da API não muda nada do que ela mede.
+      - if: needs.mudancas.outputs.site == 'true'
+        run: bun run test:e2e:celular
         working-directory: packages/site
