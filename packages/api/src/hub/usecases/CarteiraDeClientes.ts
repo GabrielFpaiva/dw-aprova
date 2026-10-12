@@ -5,6 +5,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { PaginaInput, PaginaOutput } from './pagina'
 import { recorteDoCorrespondente } from './recorte'
 
 const ABAS = Object.keys(ABAS_DA_CARTEIRA) as (keyof typeof ABAS_DA_CARTEIRA)[]
@@ -20,6 +21,7 @@ export const CarteiraDeClientesInputSchema = z.object({
 	 * site mais novo) é ignorado, e não um 400 que derruba a A03.
 	 */
 	credito: z.enum(CREDITOS_NA_CARTEIRA).optional().catch(undefined),
+	pagina: PaginaInput,
 })
 
 export const CarteiraDeClientesOutputSchema = z.object({
@@ -54,6 +56,8 @@ export const CarteiraDeClientesOutputSchema = z.object({
 	 * antes), o site não oferece o filtro, que ela ignoraria calada.
 	 */
 	recorte: z.object({ credito: z.enum(CREDITOS_NA_CARTEIRA).nullable() }),
+	/** Task 42: a lista pára em 50; o total é o do recorte dela (aba, corretor, crédito e busca). */
+	pagina: PaginaOutput,
 })
 
 /**
@@ -82,6 +86,7 @@ export class CarteiraDeClientes extends Handler<
 			corretorId: input.corretorId,
 			busca: input.busca,
 			credito: input.credito,
+			pagina: input.pagina,
 		})
 		return { ...lida, recorte: { credito: input.credito ?? null } }
 	}

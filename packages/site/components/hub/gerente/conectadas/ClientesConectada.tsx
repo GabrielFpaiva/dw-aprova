@@ -8,6 +8,7 @@ import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, lerFiltro, lerId, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
 import { tempoDesde } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
+import { avisoDoCorte, type PaginaDaLista } from '@/lib/hub/paginacao'
 import type { Perfil } from '@/lib/hub/perfil'
 import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { NAVBAR_DO_CORRESPONDENTE } from '../../correspondente/conectadas/navbar'
@@ -21,6 +22,8 @@ import { NAVBAR_DO_GERENTE } from '../navbar'
 /** O que `GET /hub/admin/clientes` devolve (CarteiraDeClientesOutputSchema, na API). */
 interface CarteiraLida {
 	contagem: Record<AbaClientes, number>
+	/** Task 42; a API de antes não manda, e a lista não avisa o corte. */
+	pagina?: PaginaDaLista
 	/** Opcional só enquanto a API de antes do deploy não manda (`opcoesDaLeitura`). */
 	corretores?: { id: string; nome: string }[]
 	clientes: {
@@ -122,6 +125,7 @@ export function ClientesConectada({ iniciais, papel }: { iniciais: string; papel
 	return (
 		<EsmaeceAoRecarregar recarregando={leitura.recarregando}>
 			<Clientes
+				corte={avisoDoCorte(leitura.dados.pagina, 'aba')}
 				iniciais={iniciais}
 				escopo={correspondente ? 'clientes dos seus processos' : undefined}
 				navbarDoPapel={navbarDoPapel}

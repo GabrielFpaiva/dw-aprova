@@ -1656,6 +1656,13 @@ a.dwhub-capa-mini:focus-visible {
 	padding: 0;
 }
 
+/* Task 42: a lista que passou de uma página diz que parou na primeira, abaixo da tabela */
+.dwhub-corte {
+	padding: var(--espaco-8) var(--espaco-10);
+	color: var(--text-secondary);
+	font-size: var(--texto-3);
+}
+
 /* C · Campo (TVu4U) */
 .dwhub-campo,
 .dwhub-area-texto {

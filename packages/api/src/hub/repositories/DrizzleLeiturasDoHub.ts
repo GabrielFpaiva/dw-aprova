@@ -75,6 +75,7 @@ import {
 	type VisaoGeralDoGerenteLida,
 	type VisitaLida,
 } from './LeiturasDoHub'
+import { lerPagina } from './paginacao'
 
 const DIA_MS = 24 * 60 * 60 * 1000
 const SEMANA_MS = 7 * DIA_MS
@@ -329,6 +330,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		corretorId,
 		busca,
 		credito,
+		pagina = 1,
 	}: FiltroDaCarteira): Promise<CarteiraLida> {
 		const abas = Object.entries(ABAS_DA_CARTEIRA) as [AbaDaCarteira, readonly string[]][]
 		/**
@@ -358,13 +360,12 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		const filtro = sql`where ${recorte}
 			${aba ? sql`and carteira.etapa in (${lista(ABAS_DA_CARTEIRA[aba])})` : sql``}
 			${doCorretor.filtroDaBusca(busca)}`
-		const linhas = await db.execute<LinhaCarteira>(sql`
-			${CARTEIRA}
-			${LINHA_DA_CARTEIRA}
-			${filtro}
-			order by carteira.atualizado_em desc
-			limit 50
-		`)
+		// task 42: a página, com o total do recorte (a busca inclusive) e o desempate por id
+		const lida = await lerPagina<LinhaCarteira>(
+			sql`${CARTEIRA} ${LINHA_DA_CARTEIRA} ${filtro}`,
+			sql`order by carteira.atualizado_em desc, carteira.id`,
+			pagina,
+		)
 		// As opções do seletor saem do recorte do papel, não do filtro: dá para trocar de corretor.
 		const corretores = await db.execute<{ id: string; nome: string }>(sql`
 			${CARTEIRA}
@@ -376,7 +377,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return {
 			contagem: contagens.rows[0] as CarteiraLida['contagem'],
 			corretores: corretores.rows,
-			clientes: linhas.rows.map(paraCliente),
+			clientes: lida.linhas.map(paraCliente),
+			pagina: lida.pagina,
 		}
 	}
 
@@ -780,6 +782,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		correspondenteId: string | undefined,
 		aba?: AbaDeFinanciamento,
 		busca?: string,
+		pagina = 1,
 	): Promise<FilaDeProcessosLida> {
 		const mes = mesCivil(agora)
 		// Com o correspondente, só os processos dele: contagens, indicadores e lista. Sem, os de todos.
@@ -823,7 +826,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		const texto = busca?.trim()
 		const filtro = sql`${aba ? sql`and p.etapa in (${lista(ABAS_DE_FINANCIAMENTO[aba])})` : sql``}
 			${texto ? sql`and (c.nome ilike ${doCorretor.trecho(texto)} or p.protocolo ilike ${doCorretor.trecho(texto)})` : sql``}`
-		const linhas = await db.execute<{
+		// task 42: a página, com o total do recorte (aba e busca) e o desempate por id
+		const lida = await lerPagina<{
 			id: string
 			cliente: string
 			unidade: string
@@ -832,7 +836,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			parado_desde: string | Date
 			etapa: string
 			cliente_whatsapp: string | null
-		}>(sql`
+		}>(
+			sql`
 			select p.id, coalesce(c.nome, 'Cliente sem nome') as cliente, c.telefone as cliente_whatsapp,
 				${alvoDescrito('e', 'u', 'n')} as unidade,
 				cor.nome as correspondente, p.protocolo, p.atualizado_em as parado_desde,
@@ -847,10 +852,10 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			join empreendimento e on e.id = n.empreendimento_id
 			left join usuario cor on cor.id = n.correspondente_id
 			where p.encerrado_em is null ${filtro}
-			${correspondenteId ? sql`and n.correspondente_id = ${correspondenteId}` : sql``}
-			order by p.atualizado_em asc
-			limit 50
-		`)
+			${correspondenteId ? sql`and n.correspondente_id = ${correspondenteId}` : sql``}`,
+			sql`order by p.atualizado_em asc, p.id`,
+			pagina,
+		)
 
 		return {
 			indicadores: {
@@ -868,7 +873,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					number
 				>),
 			},
-			processos: linhas.rows.map(l => ({
+			pagina: lida.pagina,
+			processos: lida.linhas.map(l => ({
 				id: l.id,
 				cliente: l.cliente,
 				unidade: l.unidade,
@@ -1141,8 +1147,9 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		aba?: AbaDaCarteiraDoCorretor,
 		busca?: string,
 		etapa?: EtapaDoCliente,
+		pagina?: number,
 	) {
-		return doCorretor.carteiraDoCorretor(corretorId, aba, busca, etapa)
+		return doCorretor.carteiraDoCorretor(corretorId, aba, busca, etapa, pagina)
 	}
 
 	async interessesDoCorretor(corretorId: string, encerrados?: boolean, empreendimentoId?: string) {
@@ -1239,32 +1246,28 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			${filtro.categoria ? sql`and e.entidade in (${lista(CATEGORIAS_DA_TRILHA[filtro.categoria])})` : sql``}
 			${busca}
 		`
-		const [total] = (
-			await db.execute<{ total: number }>(
-				sql`select count(*)::int as total from evento_auditoria e where ${onde}`,
-			)
-		).rows
-		const eventos = (
-			await db.execute<{
-				id: string
-				em: string | Date
-				acao: string
-				entidade: string
-				entidade_id: string
-				autor: string | null
-				papel: string | null
-				cliente: string | null
-				dados: Record<string, unknown>
-			}>(sql`
+		// task 42: a página, com o total do recorte e o desempate por id
+		const lida = await lerPagina<{
+			id: string
+			em: string | Date
+			acao: string
+			entidade: string
+			entidade_id: string
+			autor: string | null
+			papel: string | null
+			cliente: string | null
+			dados: Record<string, unknown>
+		}>(
+			sql`
 				select e.id, e.em, e.acao, e.entidade, e.entidade_id, e.autor_nome as autor, e.autor_papel as papel,
 					c.nome as cliente, e.dados
 				from evento_auditoria e
 				left join cliente c on c.id = e.cliente_id
-				where ${onde}
-				order by e.em desc
-				limit 50
-			`)
-		).rows
+				where ${onde}`,
+			sql`order by e.em desc, e.id desc`,
+			filtro.pagina ?? 1,
+		)
+		const eventos = lida.linhas
 		// O nome mais recente de cada pessoa: o evento guarda o nome da época.
 		const autores = (
 			await db.execute<{ id: string; nome: string }>(sql`
@@ -1278,7 +1281,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			`)
 		).rows
 		return {
-			total: total?.total ?? 0,
+			total: lida.pagina.total,
+			pagina: lida.pagina,
 			autores,
 			eventos: eventos.map(e => ({
 				id: e.id,

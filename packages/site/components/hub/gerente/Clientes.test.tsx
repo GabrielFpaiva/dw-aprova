@@ -112,3 +112,22 @@ describe('hub · A03 WhatsApp do cliente', () => {
 		expect(html).not.toContain('wa.me')
 	})
 })
+
+/** Task 42, primeira PR: a lista que passou de 50 diz que parou, abaixo da tabela. */
+describe('hub · A03 e B04 com a lista cortada', () => {
+	const CORTE = 'Mostrando 50 de 132. Refine pela aba.'
+	it('a A03 mostra o aviso que recebe, e sem ele nada', () => {
+		const args = Carteira.args as Props
+		expect(renderToStaticMarkup(<Clientes {...args} corte={CORTE} />)).toContain(
+			`<p class="dwhub-corte">${CORTE}</p>`,
+		)
+		expect(renderToStaticMarkup(<Clientes {...args} />)).not.toContain('dwhub-corte')
+	})
+	it('a B04 também', () => {
+		const args = DoCorretor.args as PropsDoCorretor
+		expect(renderToStaticMarkup(<ClientesDoCorretor {...args} corte={CORTE} />)).toContain(
+			`<p class="dwhub-corte">${CORTE}</p>`,
+		)
+		expect(renderToStaticMarkup(<ClientesDoCorretor {...args} />)).not.toContain('dwhub-corte')
+	})
+})

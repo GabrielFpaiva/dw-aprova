@@ -56,6 +56,8 @@ export interface ClienteNaCarteira {
 }
 
 export interface ClientesProps {
+	/** Task 42: a lista passou de uma página e parou na primeira; o texto diz isso (`avisoDoCorte`). */
+	corte?: string | null
 	iniciais: string
 	/** "carteira de todos os corretores" para o administrador. */
 	escopo?: string
@@ -186,6 +188,7 @@ export function Clientes(props: ClientesProps) {
 						],
 					}))}
 				/>
+				{props.corte ? <p className="dwhub-corte">{props.corte}</p> : null}
 			</Painel>
 		</TelaHub>
 	)

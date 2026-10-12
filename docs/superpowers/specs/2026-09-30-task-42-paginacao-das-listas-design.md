@@ -4,8 +4,15 @@
 > correspondente): "Listas cortadas em 50 sem aviso (fila, clientes, auditoria): pedem um contrato de
 > paginação". Task 42 no ClickUp.
 >
-> **Proposta, não implementada.** Dono sugerido: sem dono no ClickUp. Pede desenho no pen antes da
-> tela.
+> **Decidida em 12/10 (Gabriel: todas as propostas), em duas PRs.** A primeira está feita: o contrato da
+> API nas quatro rotas e o aviso "Mostrando 50 de 132. Refine pela aba." abaixo da tabela, sem botões. A
+> segunda traz o componente `Paginacao` com os botões, depois do desenho no pen.
+>
+> Na primeira, duas escolhas além do texto da spec: o `total` é o do recorte da lista com a busca
+> aplicada nas quatro (na A03 e na A07 a contagem das abas ignora a busca, então `contagem[aba]` não
+> serviria), por um `count` do mesmo recorte; e a A12, que não tem aba, diz "Mostrando 50 de 132
+> eventos. Refine pelos filtros."
+
 
 ## Como é hoje
 

@@ -7,6 +7,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { PaginaInput, PaginaOutput } from './pagina'
 import { recorteDoCorrespondente } from './recorte'
 
 const ABAS = Object.keys(ABAS_DE_FINANCIAMENTO) as (keyof typeof ABAS_DE_FINANCIAMENTO)[]
@@ -15,6 +16,7 @@ export const FilaDeProcessosInputSchema = z.object({
 	etapa: z.enum(ABAS).optional(),
 	/** "Buscar cliente ou protocolo" (task 20): recorta só a lista, como a aba. */
 	busca: z.string().trim().max(100).optional(),
+	pagina: PaginaInput,
 })
 
 export const FilaDeProcessosOutputSchema = z.object({
@@ -43,6 +45,8 @@ export const FilaDeProcessosOutputSchema = z.object({
 			clienteWhatsapp: z.string().nullable(),
 		}),
 	),
+	/** Task 42: a lista pára em 50; o total é o do recorte dela (aba e busca). */
+	pagina: PaginaOutput,
 })
 
 /**
@@ -74,6 +78,7 @@ export class FilaDeProcessos extends Handler<
 			recorteDoCorrespondente(ctx),
 			input.etapa,
 			input.busca,
+			input.pagina,
 		)
 	}
 }

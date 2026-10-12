@@ -7,6 +7,7 @@ import { Papel } from '@shared/auth/Papel'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { PaginaInput, PaginaOutput } from './pagina'
 
 const DIA_MS = 24 * 60 * 60 * 1000
 const SEMANA_MS = 7 * DIA_MS
@@ -47,10 +48,14 @@ export const TrilhaDeAuditoriaInputSchema = z.object({
 	 * 0036 e 0048 não tocam `evento_auditoria`, que guarda o papel da época.
 	 */
 	papel: z.enum([...PAPEIS_INTERNOS, 'DONO', 'ADMIN_GERAL', 'ADMIN_IMOVEIS']).optional(),
+	pagina: PaginaInput,
 })
 
 export const TrilhaDeAuditoriaOutputSchema = z.object({
+	/** Igual a `pagina.total`; fica pelo site de antes da task 42, e sai numa PR seguinte. */
 	total: z.number(),
+	/** Task 42: a trilha pára em 50 eventos por página. */
+	pagina: PaginaOutput,
 	autores: z.array(z.object({ id: z.string(), nome: z.string() })),
 	eventos: z.array(
 		z.object({
@@ -100,6 +105,7 @@ export class TrilhaDeAuditoria extends Handler<
 			papeis: input.papel ? (PAPEIS_DO_FILTRO[input.papel] ?? [input.papel]) : undefined,
 			categoria: input.categoria,
 			busca: input.busca,
+			pagina: input.pagina,
 		})
 	}
 }

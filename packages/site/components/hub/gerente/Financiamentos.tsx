@@ -52,6 +52,8 @@ export interface ProcessoNaFila {
 }
 
 export interface FinanciamentosProps {
+	/** Task 42: a lista passou de uma página e parou na primeira; o texto diz isso (`avisoDoCorte`). */
+	corte?: string | null
 	iniciais: string
 	ativos: { valor: number; detalhe: string }
 	pendencias: { valor: number; detalhe: string }
@@ -167,6 +169,7 @@ export function Financiamentos(props: FinanciamentosProps) {
 						],
 					}))}
 				/>
+				{props.corte ? <p className="dwhub-corte">{props.corte}</p> : null}
 			</Painel>
 		</TelaHub>
 	)

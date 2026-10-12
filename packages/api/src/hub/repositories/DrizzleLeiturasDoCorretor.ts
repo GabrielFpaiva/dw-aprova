@@ -48,6 +48,7 @@ import {
 	type SimulacaoDoCorretorLida,
 	type VisaoGeralDoCorretorLida,
 } from './LeiturasDoHub'
+import { lerPagina } from './paginacao'
 
 /**
  * As consultas das telas do corretor (B01–B10), fora de `DrizzleLeiturasDoHub` pela mesma razão
@@ -657,6 +658,7 @@ export async function carteiraDoCorretor(
 	aba?: AbaDaCarteiraDoCorretor,
 	busca?: string,
 	etapa?: EtapaDoCliente,
+	pagina = 1,
 ): Promise<CarteiraDoCorretorLida> {
 	const abertas = await devolucoesEmAbertoDe(
 		sql`select cliente_id from negociacao where corretor_id = ${corretorId}`,
@@ -676,7 +678,8 @@ export async function carteiraDoCorretor(
 		`)
 	).rows
 
-	const { rows } = await db.execute<{
+	// task 42: a página, com o total do recorte (aba, etapa e busca) e o desempate por id
+	const { linhas: rows, pagina: lida } = await lerPagina<{
 		id: string
 		nome: string
 		cpf: string
@@ -687,7 +690,8 @@ export async function carteiraDoCorretor(
 		etapa: EtapaDoCliente
 		negociacao_id: string | null
 		credito: CreditoNaCarteira | null
-	}>(sql`
+	}>(
+		sql`
 		${carteiraDe(corretorId, abertas)}
 		select carteira.id, carteira.nome, carteira.cpf, carteira.telefone, carteira.etapa, carteira.atualizado_em,
 			carteira.negociacao_id, ${CREDITO_DA_LINHA} as credito,
@@ -700,13 +704,14 @@ export async function carteiraDoCorretor(
 		where true
 			${aba ? sql`and carteira.etapa = any(${etapasDa(aba)})` : sql``}
 			${etapa ? sql`and carteira.etapa = ${etapa}` : sql``}
-			${filtroDaBusca(busca)}
-		order by carteira.atualizado_em desc
-		limit 50
-	`)
+			${filtroDaBusca(busca)}`,
+		sql`order by carteira.atualizado_em desc, carteira.id`,
+		pagina,
+	)
 
 	return {
 		contagem: contagens as CarteiraDoCorretorLida['contagem'],
+		pagina: lida,
 		clientes: rows.map(linha => ({
 			id: linha.id,
 			nome: linha.nome,
@@ -1038,7 +1043,11 @@ export async function desistenciaAvisada(
 	`)
 	const aviso = rows[0]
 	if (!aviso) return null
-	return { em: new Date(aviso.em), por: aviso.por ?? 'Alguém da equipe', peloLeitor: aviso.autorId === leitorId }
+	return {
+		em: new Date(aviso.em),
+		por: aviso.por ?? 'Alguém da equipe',
+		peloLeitor: aviso.autorId === leitorId,
+	}
 }
 
 /**
