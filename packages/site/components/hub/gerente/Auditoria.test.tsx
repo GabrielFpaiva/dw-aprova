@@ -21,14 +21,14 @@ describe('hub · A12 auditoria', () => {
 	})
 })
 
-/** Task 42, primeira PR: a trilha que passou de 50 eventos diz que parou, abaixo da lista. */
-describe('hub · A12 com a lista cortada', () => {
-	it('mostra o aviso que recebe, e sem ele nada', () => {
+/** Task 42: a paginação abaixo da trilha, contando eventos (C · Paginação). */
+describe('hub · A12 com mais de uma página', () => {
+	it('mostra a paginação que recebe, e sem ela nada', () => {
 		const args = Padrao.args as ComponentProps<typeof Auditoria>
-		const corte = 'Mostrando 50 de 132 eventos. Refine pelos filtros.'
-		expect(renderToStaticMarkup(<Auditoria {...args} corte={corte} />)).toContain(
-			`<p class="dwhub-corte">${corte}</p>`,
-		)
-		expect(renderToStaticMarkup(<Auditoria {...args} />)).not.toContain('dwhub-corte')
+		const pagina = { atual: 3, porPagina: 50, total: 132 }
+		expect(
+			renderToStaticMarkup(<Auditoria {...args} paginacao={{ pagina, unidade: 'eventos' }} />),
+		).toContain('<p>Mostrando 101–132 de 132 eventos</p>')
+		expect(renderToStaticMarkup(<Auditoria {...args} />)).not.toContain('dwhub-paginacao')
 	})
 })

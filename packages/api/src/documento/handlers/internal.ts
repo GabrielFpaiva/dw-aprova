@@ -93,13 +93,17 @@ export const rotasInternas: RouteRegistrar = rota => {
 		},
 	})
 
-	/** O visualizador da C03: o arquivo original, sem carimbo, para ler na tela. Registra a abertura. */
+	/**
+	 * O visualizador da C03 e da B09: o arquivo para ler na tela. Registra a abertura; o PDF sai com a
+	 * marca dela (task 34), e a imagem como veio.
+	 */
 	rota.get('/documentos/:id/arquivo', AbrirArquivoDoDocumento, {
 		resposta: 'arquivo',
 		erros: {
 			DOCUMENTO_NAO_ENCONTRADO: 404,
 			ACESSO_AO_DOCUMENTO_EXPIRADO: 403,
 			ARQUIVO_DO_DOCUMENTO_NAO_ENCONTRADO: 409,
+			DOCUMENTO_NAO_CARIMBAVEL: 409,
 		},
 	})
 

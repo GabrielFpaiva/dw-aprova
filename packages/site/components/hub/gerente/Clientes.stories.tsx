@@ -23,6 +23,19 @@ export const Carteira: StoryObj<typeof Clientes> = {
 }
 
 /**
+ * Task 42: a carteira na página 2 de 7, com a paginação abaixo da tabela (D04.1, C · Paginação). As linhas
+ * são as do yr68K: a story mede o desenho, não a conta das 50.
+ */
+export const CarteiraNaPagina2: StoryObj<typeof Clientes> = {
+	parameters: { fidelity: { pen: 'BGJkG', kind: 'screens' } },
+	render: args => <Clientes {...args} />,
+	args: {
+		...(Carteira.args as ClientesProps),
+		paginacao: { pagina: { atual: 2, porPagina: 50, total: 342 } },
+	},
+}
+
+/**
  * Task 72: a carteira do Gerente com o filtro do crédito e as etiquetas — a primeira linha espera a análise
  * de crédito, a segunda teve o crédito recusado. Fora do pen (vai para a task 36): a `Carteira`, sem
  * `filtroDeCredito` nem `credito`, fica como o yr68K.

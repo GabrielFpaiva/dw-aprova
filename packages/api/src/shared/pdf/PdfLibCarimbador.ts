@@ -36,9 +36,49 @@ const FORMATADOR_DE_DATA = new Intl.DateTimeFormat('pt-BR', {
 	timeStyle: 'short',
 })
 
+/**
+ * O papel por extenso e sem gênero fixo, como sai para fora (task 34, decidido em 12/10). O que não é papel
+ * do Hub (o rótulo da cópia do titular) sai como veio.
+ */
+const PAPEL_POR_EXTENSO: Readonly<Record<string, string>> = {
+	CORRETOR: 'corretor',
+	CORRESPONDENTE: 'correspondente',
+	GERENTE: 'Gerente',
+	FINANCEIRO: 'financeiro',
+	CLIENTE: 'cliente',
+}
+
 function textoDoRodape(marca: Marca): string {
 	const data = FORMATADOR_DE_DATA.format(marca.em)
-	return `Baixado por ${marca.nome} (${marca.papel}) · ${data} · DW Hub · registro ${marca.registroId}`
+	const verbo = marca.acao === 'ABERTURA' ? 'Aberto' : 'Baixado'
+	const papel = PAPEL_POR_EXTENSO[marca.papel] ?? marca.papel
+	return `${verbo} por ${marca.nome} (${papel}) · ${data} · DW Hub · registro ${marca.registroId}`
+}
+
+/**
+ * O texto que a fonte consegue desenhar. A Helvetica padrão só codifica o WinAnsi, e o nome de quem abre
+ * ou baixa é livre (o convite aceita qualquer texto): "Łukasz", um emoji ou um nome em chinês lançavam
+ * `WinAnsi cannot encode`, e a pessoa ficava sem ver PDF nenhum (review da #249). Acento combinado volta a
+ * ser a letra acentuada (NFC); a letra com um acento que a fonte não tem perde só o acento (NFKD); o resto
+ * vira "?", que diz que ali havia uma letra. A marca continua apontando o registro, que tem o nome inteiro.
+ */
+function desenhavel(texto: string, fonte: PDFFont): string {
+	const temNaFonte = new Set(fonte.getCharacterSet())
+	const tem = (c: string) => temNaFonte.has(c.codePointAt(0) as number)
+	let saida = ''
+	for (const caractere of texto.normalize('NFC')) {
+		if (tem(caractere)) {
+			saida += caractere
+			continue
+		}
+		const decomposto = caractere.normalize('NFKD')
+		const semMarca = decomposto.replace(/\p{M}/gu, '')
+		// marca combinante solta, sem letra antes: some
+		if (!semMarca) continue
+		const base = [...semMarca]
+		saida += base.every(tem) ? base.join('') : '?'
+	}
+	return saida
 }
 
 /** Divide também palavras longas; nomes e UUIDs nunca ultrapassam a área visível. */
@@ -69,7 +109,7 @@ function linhasDoRodape(texto: string, fonte: PDFFont, largura: number): string[
 function desenharRodape(pagina: PDFPage, fonte: PDFFont, marca: Marca): void {
 	const crop = pagina.getCropBox()
 	const largura = Math.max(crop.width, 200)
-	const linhas = linhasDoRodape(textoDoRodape(marca), fonte, largura - X_DO_RODAPE * 2)
+	const linhas = linhasDoRodape(desenhavel(textoDoRodape(marca), fonte), fonte, largura - X_DO_RODAPE * 2)
 	const entrelinha = 11
 	const altura = Math.max(crop.height, DISTANCIA_DA_BASE + linhas.length * entrelinha + 10)
 	// PDFs minúsculos ganham espaço visível. O conteúdo original mantém suas coordenadas.

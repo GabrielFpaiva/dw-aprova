@@ -16,7 +16,7 @@ import { chamarApi } from './api'
  * (`useNavegacaoDoHub`) e quem navega chama `navegar`.
  */
 export interface Navegador {
-	push(href: string): void
+	push(href: string, opcoes?: { scroll?: boolean }): void
 	replace(href: string, opcoes?: { scroll?: boolean }): void
 }
 
@@ -32,7 +32,8 @@ export function registrarNavegador(novo: Navegador): () => void {
 
 /**
  * `rolar: false` mantém a rolagem: a troca de filtro (task 20) muda só a consulta da mesma tela, e
- * voltar ao topo a cada letra digitada na busca tirava a lista de vista.
+ * voltar ao topo a cada letra digitada na busca tirava a lista de vista. Vale também no `push`: a troca
+ * de página (task 42) empilha e fica onde está, com o foco no botão da paginação (review da #247).
  */
 export function navegar(
 	href: string,
@@ -40,7 +41,7 @@ export function navegar(
 ): void {
 	if (navegador) {
 		if (substituir) navegador.replace(href, rolar ? undefined : { scroll: false })
-		else navegador.push(href)
+		else navegador.push(href, rolar ? undefined : { scroll: false })
 		return
 	}
 	// De propósito: fora do layout do Hub (uma story, a régua) não há router, e carregar a página é o

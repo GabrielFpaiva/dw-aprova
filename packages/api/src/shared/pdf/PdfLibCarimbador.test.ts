@@ -5,6 +5,7 @@ import { PDFArray, PDFDocument, type PDFPage, StandardFonts } from 'pdf-lib'
 import { PdfLibCarimbador } from './PdfLibCarimbador'
 
 const MARCA = {
+	acao: 'DOWNLOAD' as const,
 	nome: 'Rodrigo Caldas',
 	papel: 'CORRESPONDENTE',
 	em: new Date('2026-09-03T12:51:00Z'),
@@ -19,7 +20,7 @@ const MARCA = {
  * próprio arquivo testado faria um bug nela produzir a mesma resposta errada dos dois lados.
  */
 const RODAPE_ESPERADO =
-	'Baixado por Rodrigo Caldas (CORRESPONDENTE) · 03/09/2026, 09:51 · DW Hub · registro 8f14e45f-ceea-467e-9b83-cf3a2e2f2b2f'
+	'Baixado por Rodrigo Caldas (correspondente) · 03/09/2026, 09:51 · DW Hub · registro 8f14e45f-ceea-467e-9b83-cf3a2e2f2b2f'
 
 async function pdfDeUmaPagina(texto: string): Promise<Uint8Array> {
 	const doc = await PDFDocument.create()
@@ -95,6 +96,32 @@ describe('PdfLibCarimbador', () => {
 		expect(textoVisivelDaPagina(lido.getPages()[0] as PDFPage)).toContain(RODAPE_ESPERADO)
 	})
 
+	/** Task 34 (Gabriel, 12/10): o PDF aberto no Hub também sai carimbado, com o verbo da abertura. */
+	it('a marca da abertura diz "Aberto por", com o mesmo resto do download', async () => {
+		const carimbado = await new PdfLibCarimbador().carimbar(await pdfDeUmaPagina('x'), 'application/pdf', {
+			...MARCA,
+			acao: 'ABERTURA',
+		})
+		const lido = await PDFDocument.load(carimbado)
+		expect(textoVisivelDaPagina(lido.getPages()[0] as PDFPage)).toContain(
+			'Aberto por Rodrigo Caldas (correspondente) · 03/09/2026, 09:51 · DW Hub · registro 8f14e45f-ceea-467e-9b83-cf3a2e2f2b2f',
+		)
+	})
+
+	/** Task 34: o papel sai por extenso e sem gênero fixo; o que não é papel do Hub sai como veio. */
+	it('o papel por extenso: corretor, correspondente, Gerente; o rótulo livre (a cópia do titular) fica', async () => {
+		const rodape = async (papel: string) => {
+			const carimbado = await new PdfLibCarimbador().carimbar(await pdfDeUmaPagina('x'), 'application/pdf', {
+				...MARCA,
+				papel,
+			})
+			return textoVisivelDaPagina((await PDFDocument.load(carimbado)).getPages()[0] as PDFPage)
+		}
+		expect(await rodape('CORRETOR')).toContain('Rodrigo Caldas (corretor)')
+		expect(await rodape('GERENTE')).toContain('Rodrigo Caldas (Gerente)')
+		expect(await rodape('Pedido do titular')).toContain('Rodrigo Caldas (Pedido do titular)')
+	})
+
 	it('carimba todas as páginas, não só a primeira, com o texto certo em cada uma', async () => {
 		const doc = await PDFDocument.create()
 		doc.addPage([595, 842])
@@ -161,6 +188,35 @@ describe('PdfLibCarimbador', () => {
 			}
 			expect(textoVisivelDaPagina(pagina)).toContain(marca.registroId)
 			expect(textoVisivelDaPagina(pagina)).toContain(marca.nome)
+		}
+	})
+
+	/**
+	 * Review da #249: a Helvetica padrão só codifica o WinAnsi, e o convite aceita qualquer nome. "Łukasz",
+	 * um emoji ou um nome em chinês lançavam `WinAnsi cannot encode` e a pessoa não via PDF nenhum (nem
+	 * abria nem baixava). O que a fonte não desenha vira "?"; acento que ela tem, ou que se decompõe numa
+	 * letra que ela tem, fica.
+	 */
+	it('nome fora do que a fonte desenha carimba assim mesmo, com "?" no lugar do que ela não tem', async () => {
+		const casos: [string, string][] = [
+			['João Ação', 'João Ação'],
+			['Łukasz', '?ukasz'],
+			['Ana 😀', 'Ana ?'],
+			['李雷', '??'],
+			// acento combinado (NFD) volta a ser a letra acentuada que a fonte tem
+			['Jose\u0301', 'José'],
+			// letra com acento que o WinAnsi não tem perde só o acento
+			['Đorđe Ăna', '?or?e Ana'],
+		]
+		for (const [nome, desenhado] of casos) {
+			for (const contentType of ['application/pdf', 'image/png'] as const) {
+				const bytes = contentType === 'image/png' ? PNG_1X1 : await pdfDeUmaPagina('x')
+				const carimbado = await new PdfLibCarimbador().carimbar(bytes, contentType, { ...MARCA, nome })
+				const lido = await PDFDocument.load(carimbado)
+				expect(textoVisivelDaPagina(lido.getPages()[0] as PDFPage)).toContain(
+					`Baixado por ${desenhado} (correspondente)`,
+				)
+			}
 		}
 	})
 

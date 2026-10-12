@@ -4,14 +4,15 @@
 > correspondente): "Listas cortadas em 50 sem aviso (fila, clientes, auditoria): pedem um contrato de
 > paginação". Task 42 no ClickUp.
 >
-> **Decidida em 12/10 (Gabriel: todas as propostas), em duas PRs.** A primeira está feita: o contrato da
-> API nas quatro rotas e o aviso "Mostrando 50 de 132. Refine pela aba." abaixo da tabela, sem botões. A
-> segunda traz o componente `Paginacao` com os botões, depois do desenho no pen.
+> **Decidida em 12/10 (Gabriel: todas as propostas), feita em duas PRs.** A primeira (#244) pôs o contrato
+> da API nas quatro rotas e um aviso de lista cortada. A segunda trocou o aviso pelo componente
+> `Paginacao` (C · Paginação, `u3vQjz` no pen), com "Mostrando 51–100 de 132" e os botões Anterior e
+> Próxima, nas quatro telas. A página mora na URL (`?pagina=`) e entra no histórico. Trocar de aba,
+> filtro ou busca volta à página 1, e uma página depois do fim volta para a última. A A03 do Gerente na
+> página 2 é o frame `BGJkG` (D04.1), medido no grupo `gerente`.
 >
-> Na primeira, duas escolhas além do texto da spec: o `total` é o do recorte da lista com a busca
-> aplicada nas quatro (na A03 e na A07 a contagem das abas ignora a busca, então `contagem[aba]` não
-> serviria), por um `count` do mesmo recorte; e a A12, que não tem aba, diz "Mostrando 50 de 132
-> eventos. Refine pelos filtros."
+> Escolhas além do texto: o `total` é o do recorte com a busca aplicada, e a A12, que conta eventos, diz
+> "Mostrando 51–100 de 132 eventos".
 
 
 ## Como é hoje

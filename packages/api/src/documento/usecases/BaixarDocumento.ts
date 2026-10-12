@@ -170,6 +170,7 @@ export class BaixarDocumento extends Handler<
 		// 5. carimba em memória — o nome vem de `usuario`, que o token não carrega
 		const quemBaixou = await this.usuarios.findById(usuario.id, ctx.tx)
 		const marca: Marca = {
+			acao: 'DOWNLOAD',
 			nome: quemBaixou?.nome ?? usuario.email,
 			papel: usuario.papel,
 			em: evento.em,

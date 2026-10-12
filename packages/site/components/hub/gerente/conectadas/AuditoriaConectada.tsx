@@ -7,9 +7,9 @@ import { caminhoComFiltros, lerFiltro, lerId, opcoesDaLeitura } from '@/lib/hub/
 import { hora } from '@/lib/hub/formatar'
 import { papelDoFiltroNaApi } from '@/lib/hub/gerente'
 import { alvoDoEvento, autorDoEvento, leituraDaAcao } from '@/lib/hub/leituraDaAuditoria'
-import { avisoDoCorte, type PaginaDaLista } from '@/lib/hub/paginacao'
+import { lerPagina, type PaginaDaLista } from '@/lib/hub/paginacao'
 import { pendente } from '@/lib/hub/pendencias'
-import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
+import { useBuscaNaUrl, useFiltrosNaUrl, usePaginaNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import {
 	Auditoria,
@@ -55,6 +55,8 @@ export function AuditoriaConectada({ iniciais }: { iniciais: string }) {
 	const pessoa = lerId(consulta, 'pessoa')
 	const perfil = lerFiltro(consulta, 'perfil', PERFIS)
 	const busca = useBuscaNaUrl(consulta, trocar)
+	// task 42: a página também mora na URL
+	const pagina = lerPagina(consulta)
 	const leitura = useLeitura<TrilhaLida>(
 		caminhoComFiltros('/hub/admin/auditoria', {
 			dias: periodo === '7' ? null : periodo,
@@ -62,9 +64,12 @@ export function AuditoriaConectada({ iniciais }: { iniciais: string }) {
 			autorId: pessoa,
 			papel: papelDoFiltroNaApi(perfil),
 			busca: busca.aplicada,
+			pagina: pagina === 1 ? null : String(pagina),
 		}),
 		{ manterAoTrocar: true },
 	)
+	const lida = leitura.estado === 'pronta' ? leitura.dados : undefined
+	const paginas = usePaginaNaUrl(consulta, trocar, lida?.pagina, lida?.eventos.length ?? 0, leitura.relendo)
 	const navbar = { ativa: undefined, iniciais, acao: { rotulo: 'Ver detalhe', icone: ScanSearch } }
 	if (leitura.estado !== 'pronta')
 		return (
@@ -78,7 +83,7 @@ export function AuditoriaConectada({ iniciais }: { iniciais: string }) {
 	const { total, eventos, autores } = leitura.dados
 	return (
 		<Auditoria
-			corte={avisoDoCorte(leitura.dados.pagina, 'filtros')}
+			paginacao={{ pagina: leitura.dados.pagina, unidade: 'eventos', aoIrPara: paginas.aoIrPara }}
 			iniciais={iniciais}
 			filtros={{
 				periodo,

@@ -11,7 +11,7 @@ import {
 function navegadorDeTeste() {
 	const idas: string[] = []
 	const navegador: Navegador = {
-		push: href => idas.push(`push ${href}`),
+		push: (href, opcoes) => idas.push(`push ${href}${opcoes?.scroll === false ? ' sem rolar' : ''}`),
 		replace: (href, opcoes) => idas.push(`replace ${href}${opcoes?.scroll === false ? ' sem rolar' : ''}`),
 	}
 	return { navegador, idas }
@@ -59,6 +59,18 @@ describe('hub · navegar sem recarregar a página', () => {
 		desfazer.push(registrarNavegador(navegador))
 		navegar('/dwhub/clientes?busca=Ana', { substituir: true, rolar: false })
 		expect(idas).toEqual(['replace /dwhub/clientes?busca=Ana sem rolar'])
+	})
+
+	/**
+	 * Review da #247: a troca de página (task 42) empilha e pede para não rolar. O `push` ignorava o
+	 * `rolar: false` calado, e o Anterior/Próxima levava ao topo, longe do botão que tinha o foco.
+	 */
+	it('a troca que empilha também respeita o não rolar', () => {
+		const { navegador, idas } = navegadorDeTeste()
+		desfazer.push(registrarNavegador(navegador))
+		navegar('/dwhub/clientes?pagina=2', { rolar: false })
+		navegar('/dwhub/clientes/c1')
+		expect(idas).toEqual(['push /dwhub/clientes?pagina=2 sem rolar', 'push /dwhub/clientes/c1'])
 	})
 
 	it('sem router (story, fora do layout do Hub), cai no carregamento da página', () => {

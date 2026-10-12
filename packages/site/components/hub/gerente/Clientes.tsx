@@ -13,6 +13,7 @@ import { Busca } from '../Busca'
 import { Cabecalho } from '../Cabecalho'
 import { type EtapaCliente, etapaDoCliente } from '../etapas'
 import type { NavbarProps } from '../Navbar'
+import { Paginacao, type PaginacaoProps } from '../Paginacao'
 import { Painel } from '../Painel'
 import { Seletor } from '../Seletor'
 import { Selo } from '../Selo'
@@ -56,8 +57,8 @@ export interface ClienteNaCarteira {
 }
 
 export interface ClientesProps {
-	/** Task 42: a lista passou de uma página e parou na primeira; o texto diz isso (`avisoDoCorte`). */
-	corte?: string | null
+	/** Task 42: a paginação abaixo da lista (C · Paginação); só aparece com mais de uma página. */
+	paginacao?: PaginacaoProps
 	iniciais: string
 	/** "carteira de todos os corretores" para o administrador. */
 	escopo?: string
@@ -188,7 +189,7 @@ export function Clientes(props: ClientesProps) {
 						],
 					}))}
 				/>
-				{props.corte ? <p className="dwhub-corte">{props.corte}</p> : null}
+				{props.paginacao ? <Paginacao {...props.paginacao} /> : null}
 			</Painel>
 		</TelaHub>
 	)
