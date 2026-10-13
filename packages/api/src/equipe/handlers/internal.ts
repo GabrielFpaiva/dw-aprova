@@ -98,6 +98,6 @@ export const rotasInternas: RouteRegistrar = rota => {
 		},
 	})
 	rota.post('/equipe/:id/carteira', TransferirCarteira, {
-		erros: { ...NAO_ENCONTRADO, DESTINO_INVALIDO: 422, ORIGEM_INVALIDA: 422 },
+		erros: { ...NAO_ENCONTRADO, DESTINO_INVALIDO: 422, ORIGEM_INVALIDA: 422, CARTEIRA_VAZIA: 409 },
 	})
 }

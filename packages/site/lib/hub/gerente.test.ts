@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
 import {
-	avisoDoProprioPapel,
 	avisoDaRedistribuicao,
+	avisoDoProprioPapel,
 	CAMINHOS_DO_GERENTE,
 	conviteCompleto,
 	conviteNestaOrigem,
@@ -18,6 +18,7 @@ import {
 	pedeDestino,
 	prazoDoPedido,
 	quemSegueATrocaDePapel,
+	redistribuicaoEmTelaVelha,
 	subtituloDaVisaoGeral,
 	textoDaTrocaDePapel,
 } from './gerente'
@@ -394,9 +395,16 @@ describe('hub · redistribuir pela linha da equipe', () => {
 		expect(mensagemDoErroDaRedistribuicao(new ErroDaApi(422, 'ORIGEM_INVALIDA'), corretora)).toBe(
 			'Marina Souza não é mais corretor. Recarregue a página.',
 		)
+		// review da #256: a origem ficou vazia com o diálogo aberto; a D03 relê e fecha (`redistribuicaoEmTelaVelha`)
 		expect(mensagemDoErroDaRedistribuicao(new ErroDaApi(409, 'SEM_PROCESSOS_ABERTOS'), correspondente)).toBe(
-			'Rodrigo Caldas não tem processos abertos para passar.',
+			'Não há mais o que passar: Rodrigo Caldas não tem processos abertos. A lista foi atualizada.',
 		)
+		expect(mensagemDoErroDaRedistribuicao(new ErroDaApi(409, 'CARTEIRA_VAZIA'), corretora)).toBe(
+			'Não há mais o que passar: a carteira de Marina Souza já está vazia. A lista foi atualizada.',
+		)
+		for (const codigo of ['SEM_PROCESSOS_ABERTOS', 'CARTEIRA_VAZIA'])
+			expect(redistribuicaoEmTelaVelha(new ErroDaApi(409, codigo))).toBe(true)
+		expect(redistribuicaoEmTelaVelha(new ErroDaApi(422, 'DESTINO_INVALIDO'))).toBe(false)
 		expect(mensagemDoErroDaRedistribuicao(new ErroDaApi(404, 'USUARIO_NAO_ENCONTRADO'), corretora)).toBe(
 			'Alguém da transferência não está mais na equipe. Recarregue a página.',
 		)

@@ -214,6 +214,16 @@ export function avisoDaRedistribuicao(
 	return `A carteira de ${origem.nome} passou para ${destino}: ${emLista(partes)}.`
 }
 
+/**
+ * A recusa do "Redistribuir" que vem da tela velha: a origem já não tem o que passar (review da #256). A D03
+ * relê e fecha o diálogo, com o texto por cima, em vez de deixar um botão que só falharia de novo.
+ */
+export function redistribuicaoEmTelaVelha(erro: unknown): boolean {
+	return (
+		erro instanceof ErroDaApi && (erro.codigo === 'SEM_PROCESSOS_ABERTOS' || erro.codigo === 'CARTEIRA_VAZIA')
+	)
+}
+
 /** A recusa de `POST /equipe/:id/carteira` e de `POST /equipe/redistribuicao` pela linha (task 26). */
 export function mensagemDoErroDaRedistribuicao(
 	erro: unknown,
@@ -229,8 +239,11 @@ export function mensagemDoErroDaRedistribuicao(
 			return `${destino ?? `O ${quem} escolhido`} não é mais ${quem} ativo. Escolha outro ${quem}.`
 		case 'ORIGEM_INVALIDA':
 			return `${origem.nome} não é mais ${quem}. Recarregue a página.`
+		// review da #256: a origem ficou vazia com o diálogo aberto (outra pessoa passou antes); a D03 relê
 		case 'SEM_PROCESSOS_ABERTOS':
-			return `${origem.nome} não tem processos abertos para passar.`
+			return `Não há mais o que passar: ${origem.nome} não tem processos abertos. A lista foi atualizada.`
+		case 'CARTEIRA_VAZIA':
+			return `Não há mais o que passar: a carteira de ${origem.nome} já está vazia. A lista foi atualizada.`
 		case 'USUARIO_NAO_ENCONTRADO':
 			return 'Alguém da transferência não está mais na equipe. Recarregue a página.'
 		// a lista é lida na transação; só um processo encerrado no mesmo instante cai aqui

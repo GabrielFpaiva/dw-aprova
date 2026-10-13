@@ -16,39 +16,64 @@ const JORNADA_CONCLUIDA = ['CONTA_CRIADA', 'RECUSADA']
 @injectable()
 export class DrizzleCarteiraDoCorretor extends CarteiraDoCorretor {
 	async tamanho(corretorId: string, tx?: Transaction): Promise<number> {
+		return (await this.tamanhosPorCorretor([corretorId], tx)).get(corretorId) ?? 0
+	}
+
+	/**
+	 * Uma régua só para o `tamanho` e para a D03 (task 26): clientes, negociações ativas, interesses vivos,
+	 * visitas agendadas e os leads da captura sem cliente de que cada um é responsável, somados.
+	 */
+	async tamanhosPorCorretor(corretorIds: string[], tx?: Transaction): Promise<Map<string, number>> {
+		const tamanhos = new Map(corretorIds.map(id => [id, 0]))
+		if (corretorIds.length === 0) return tamanhos
 		const conn = tx ?? db
-		const contar = async (consulta: Promise<{ total: number }[]>) => (await consulta)[0]?.total ?? 0
-		const partes = await Promise.all([
-			contar(conn.select({ total: count() }).from(cliente).where(eq(cliente.corretorId, corretorId))),
-			contar(
+		const somar = async (consulta: Promise<{ id: string | null; total: number }[]>) => {
+			for (const { id, total } of await consulta) if (id) tamanhos.set(id, (tamanhos.get(id) ?? 0) + total)
+		}
+		await Promise.all([
+			somar(
 				conn
-					.select({ total: count() })
-					.from(negociacao)
-					.where(and(eq(negociacao.corretorId, corretorId), notInArray(negociacao.etapa, ENCERRADAS))),
+					.select({ id: cliente.corretorId, total: count() })
+					.from(cliente)
+					.where(inArray(cliente.corretorId, corretorIds))
+					.groupBy(cliente.corretorId),
 			),
-			contar(
+			somar(
 				conn
-					.select({ total: count() })
+					.select({ id: negociacao.corretorId, total: count() })
+					.from(negociacao)
+					.where(and(inArray(negociacao.corretorId, corretorIds), notInArray(negociacao.etapa, ENCERRADAS)))
+					.groupBy(negociacao.corretorId),
+			),
+			somar(
+				conn
+					.select({ id: interesse.corretorId, total: count() })
 					.from(interesse)
 					.where(
-						and(eq(interesse.corretorId, corretorId), notInArray(interesse.estado, [...INTERESSE_ENCERRADO])),
-					),
+						and(
+							inArray(interesse.corretorId, corretorIds),
+							notInArray(interesse.estado, [...INTERESSE_ENCERRADO]),
+						),
+					)
+					.groupBy(interesse.corretorId),
 			),
-			contar(
+			somar(
 				conn
-					.select({ total: count() })
+					.select({ id: visita.corretorId, total: count() })
 					.from(visita)
-					.where(and(eq(visita.corretorId, corretorId), eq(visita.estado, 'AGENDADA'))),
+					.where(and(inArray(visita.corretorId, corretorIds), eq(visita.estado, 'AGENDADA')))
+					.groupBy(visita.corretorId),
 			),
 			// o lead da captura de que ele é responsável (task 63): sem cliente, ninguém mais o levaria
-			contar(
+			somar(
 				conn
-					.select({ total: count() })
+					.select({ id: lead.responsavelId, total: count() })
 					.from(lead)
-					.where(and(eq(lead.responsavelId, corretorId), isNull(lead.clienteId))),
+					.where(and(inArray(lead.responsavelId, corretorIds), isNull(lead.clienteId)))
+					.groupBy(lead.responsavelId),
 			),
 		])
-		return partes.reduce((soma, parte) => soma + parte, 0)
+		return tamanhos
 	}
 
 	async emAtendimento(corretorIds: string[], tx?: Transaction): Promise<Map<string, number>> {

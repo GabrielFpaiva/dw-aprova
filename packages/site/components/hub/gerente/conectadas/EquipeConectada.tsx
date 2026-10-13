@@ -9,8 +9,8 @@ import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, casaComTexto, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { duracaoDesde, esperaDesde } from '@/lib/hub/formatar'
 import {
-	avisoDoProprioPapel,
 	avisoDaRedistribuicao,
+	avisoDoProprioPapel,
 	type CarteiraMovida,
 	conviteNestaOrigem,
 	destinosDaCarteira,
@@ -21,6 +21,7 @@ import {
 	mensagemDoErroDoConvite,
 	pedeDestino,
 	quemSegueATrocaDePapel,
+	redistribuicaoEmTelaVelha,
 } from '@/lib/hub/gerente'
 import { navegar } from '@/lib/hub/navegacao'
 import { pendente } from '@/lib/hub/pendencias'
@@ -302,6 +303,12 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 			setRedistribuindo(null)
 			setAviso({ texto, chave: Date.now() })
 		} catch (e) {
+			if (redistribuicaoEmTelaVelha(e)) {
+				await leitura.recarregar()
+				setRedistribuindo(null)
+				setErro(mensagemDoErroDaRedistribuicao(e, origem))
+				return
+			}
 			setErroDoDialogo(mensagemDoErroDaRedistribuicao(e, origem, destino || undefined))
 		} finally {
 			setEnviando(false)

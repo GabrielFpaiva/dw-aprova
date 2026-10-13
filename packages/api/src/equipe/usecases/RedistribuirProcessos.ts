@@ -1,3 +1,4 @@
+import type { Usuario } from '@equipe/entities'
 import type { ApplicationErrors } from '@equipe/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ProcessosDoCorrespondente, RedistribuicaoRepository, UsuarioRepository } from '@equipe/repositories'
@@ -80,7 +81,21 @@ export class RedistribuirProcessos extends Handler<
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return this.withTransaction(ctx, async transaction => {
-			const destino = await this.usuarioRepository.findById(input.destinoId, transaction)
+			/**
+			 * Pela origem (task 26), origem e destino travados na ordem do id, a mesma do `DesativarUsuario` e
+			 * da `transferirCarteira`, antes de ler os abertos (review da #256, seção 1 da `revisar-pr`, "Trava
+			 * de linha pela metade"). Sem isso, a desativação da origem ou outro "Redistribuir" dela, que travam
+			 * a origem, terminavam e este passava por cima com a lista lida antes. Pela lista (a tela 66/67), sem
+			 * trava, como sempre: os ids vêm escolhidos.
+			 */
+			const travados = new Map<string, Usuario | null>()
+			if (input.origemId) {
+				for (const id of [...new Set([input.origemId, input.destinoId])].sort())
+					travados.set(id, await this.usuarioRepository.findByIdTravado(id, transaction))
+			}
+			const destino = input.origemId
+				? (travados.get(input.destinoId) ?? null)
+				: await this.usuarioRepository.findById(input.destinoId, transaction)
 			if (!destino) {
 				throw new BaseError<ApplicationErrors>('USUARIO_NAO_ENCONTRADO')
 			}
@@ -93,7 +108,12 @@ export class RedistribuirProcessos extends Handler<
 			}
 
 			const processoIds = input.origemId
-				? await this.abertosDaOrigem(input.origemId, destino.id.value, transaction)
+				? await this.abertosDaOrigem(
+						travados.get(input.origemId) ?? null,
+						input.origemId,
+						destino.id.value,
+						transaction,
+					)
 				: (input.processoIds ?? [])
 
 			/** Falha com `PROCESSO_NAO_ENCONTRADO` sem mover nada se algum id não serve. */
@@ -127,12 +147,13 @@ export class RedistribuirProcessos extends Handler<
 	}
 
 	/** A origem é correspondente (ativo ou não, como a da carteira), não é o destino, e tem o que passar. */
+	/** `origem` já travada pelo `handle`: a lista lida aqui é a de depois de quem a segurava. */
 	private async abertosDaOrigem(
+		origem: Usuario | null,
 		origemId: string,
 		destinoId: string,
 		transaction: Transaction,
 	): Promise<string[]> {
-		const origem = await this.usuarioRepository.findById(origemId, transaction)
 		if (!origem) throw new BaseError<ApplicationErrors>('USUARIO_NAO_ENCONTRADO')
 		if (origem.papel !== Papel.CORRESPONDENTE) {
 			throw new BaseError<ApplicationErrors>('ORIGEM_INVALIDA', { papel: origem.papel })

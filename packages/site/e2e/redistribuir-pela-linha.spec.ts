@@ -24,7 +24,7 @@ interface Pessoa {
 	carga: number
 }
 
-async function montar(page: Page, recusa?: string) {
+async function montar(page: Page, recusa?: string, status = 422) {
 	const pessoas: Pessoa[] = [
 		{ id: 'c1', nome: 'Marina Souza', email: 'marina@dw.com', papel: 'CORRETOR', carga: 32 },
 		{ id: 'c2', nome: 'Diego Barros', email: 'diego@dw.com', papel: 'CORRETOR', carga: 27 },
@@ -62,7 +62,11 @@ async function montar(page: Page, recusa?: string) {
 		if ((carteira || caminho === '/equipe/redistribuicao') && req.method() === 'POST') {
 			const corpo = req.postDataJSON() as { destinoId: string; origemId?: string }
 			chamadas.push({ caminho, corpo })
-			if (recusa) return responder(route, 422, { error: recusa })
+			if (recusa) {
+				// a outra pessoa já passou: a carga relida é zero
+				if (recusa === 'CARTEIRA_VAZIA') for (const p of pessoas) if (p.id === carteira?.[1]) p.carga = 0
+				return responder(route, status, { error: recusa })
+			}
 			const origem = pessoas.find(p => p.id === (carteira?.[1] ?? corpo.origemId)) as Pessoa
 			const destino = pessoas.find(p => p.id === corpo.destinoId) as Pessoa
 			const n = origem.carga
@@ -91,6 +95,26 @@ async function montar(page: Page, recusa?: string) {
 const linha = (page: Page, nome: string) => page.getByRole('row').filter({ hasText: nome })
 
 test.describe('Hub · redistribuir pela linha da equipe', () => {
+	/**
+	 * Review da #256: outro Gerente passou a carteira com o diálogo aberto. A API recusa a carteira vazia
+	 * (`CARTEIRA_VAZIA`) em vez do "sucesso" com tudo zero, e a D03 relê e fecha o diálogo, com o texto.
+	 */
+	test('a carteira já foi passada por outra pessoa: a D03 relê e fecha, com o texto', async ({ page }) => {
+		await montar(page, 'CARTEIRA_VAZIA', 409)
+
+		await linha(page, 'Marina Souza').getByRole('button', { name: 'Redistribuir' }).click()
+		const dialogo = page.getByRole('dialog', { name: 'Passar a carteira de Marina Souza' })
+		await dialogo.getByLabel('Quem recebe a carteira').selectOption({ label: 'Diego Barros' })
+		await dialogo.getByRole('button', { name: 'Passar a carteira' }).click()
+
+		await expect(dialogo).toHaveCount(0)
+		await expect(
+			page.getByText(
+				'Não há mais o que passar: a carteira de Marina Souza já está vazia. A lista foi atualizada.',
+			),
+		).toBeVisible()
+	})
+
 	test('a carteira da Marina vai inteira para o Diego, e as duas linhas relidas mostram a carga nova', async ({
 		page,
 	}) => {
