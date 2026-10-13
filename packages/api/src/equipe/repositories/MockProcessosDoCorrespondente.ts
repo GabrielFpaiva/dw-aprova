@@ -42,6 +42,13 @@ export class MockProcessosDoCorrespondente extends ProcessosDoCorrespondente {
 	 * banco: se ele movesse enquanto valida, o teste do lote com um id inválido passaria com
 	 * metade dos processos já trocados.
 	 */
+	async transferirDaOrigem(origemId: string, destinoId: string): Promise<MovimentoDeProcesso[]> {
+		const ids = await this.listarAbertosDe(origemId)
+		for (const processoId of ids)
+			this.processos.set(processoId, { correspondenteId: destinoId, aberto: true })
+		return ids.map(processoId => ({ processoId, origemId }))
+	}
+
 	async transferir(processoIds: string[], destinoId: string): Promise<MovimentoDeProcesso[]> {
 		const movimentos: MovimentoDeProcesso[] = []
 

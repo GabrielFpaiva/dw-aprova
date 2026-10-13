@@ -6,7 +6,6 @@ import { Papel } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
-import type { Transaction } from '@shared/types/UnitOfWork'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
@@ -107,17 +106,18 @@ export class RedistribuirProcessos extends Handler<
 				})
 			}
 
-			const processoIds = input.origemId
-				? await this.abertosDaOrigem(
-						travados.get(input.origemId) ?? null,
-						input.origemId,
-						destino.id.value,
-						transaction,
-					)
-				: (input.processoIds ?? [])
-
-			/** Falha com `PROCESSO_NAO_ENCONTRADO` sem mover nada se algum id não serve. */
-			const movimentos = await this.processos.transferir(processoIds, destino.id.value, transaction)
+			const origem = input.origemId
+				? this.origemValida(travados.get(input.origemId) ?? null, input.origemId, destino.id.value)
+				: null
+			/**
+			 * Pela origem, as linhas são lidas `for update` pela origem e movidas só se ainda forem dela (review da
+			 * #256, Codex P1): quem move pela lista não trava a origem, e o processo que ele passou adiante não volta.
+			 * Pela lista, falha com `PROCESSO_NAO_ENCONTRADO` sem mover nada se algum id não serve.
+			 */
+			const movimentos = origem
+				? await this.processos.transferirDaOrigem(origem.id.value, destino.id.value, transaction)
+				: await this.processos.transferir(input.processoIds ?? [], destino.id.value, transaction)
+			if (origem && movimentos.length === 0) throw new BaseError<ApplicationErrors>('SEM_PROCESSOS_ABERTOS')
 
 			await this.redistribuicaoRepository.registrar(
 				movimentos.map(movimento => ({
@@ -136,9 +136,11 @@ export class RedistribuirProcessos extends Handler<
 				entidade: 'usuario',
 				entidadeId: destino.id.value,
 				clienteId: null,
+				// os nomes da época, como na `transferir_carteira`: a A12 diz de quem para quem sem outra leitura
 				dados: {
 					processoIds: movimentos.map(m => m.processoId),
-					...(input.origemId ? { origemId: input.origemId } : {}),
+					destinoNome: destino.nome,
+					...(origem ? { origemId: origem.id.value, origemNome: origem.nome } : {}),
 				},
 			})
 
@@ -147,20 +149,13 @@ export class RedistribuirProcessos extends Handler<
 	}
 
 	/** A origem é correspondente (ativo ou não, como a da carteira), não é o destino, e tem o que passar. */
-	/** `origem` já travada pelo `handle`: a lista lida aqui é a de depois de quem a segurava. */
-	private async abertosDaOrigem(
-		origem: Usuario | null,
-		origemId: string,
-		destinoId: string,
-		transaction: Transaction,
-	): Promise<string[]> {
+	/** `origem` já travada pelo `handle`: quem a segurava (a desativação, outro "Redistribuir") terminou. */
+	private origemValida(origem: Usuario | null, origemId: string, destinoId: string): Usuario {
 		if (!origem) throw new BaseError<ApplicationErrors>('USUARIO_NAO_ENCONTRADO')
 		if (origem.papel !== Papel.CORRESPONDENTE) {
 			throw new BaseError<ApplicationErrors>('ORIGEM_INVALIDA', { papel: origem.papel })
 		}
 		if (origemId === destinoId) throw new BaseError<ApplicationErrors>('DESTINO_INVALIDO')
-		const abertos = await this.processos.listarAbertosDe(origemId, transaction)
-		if (abertos.length === 0) throw new BaseError<ApplicationErrors>('SEM_PROCESSOS_ABERTOS')
-		return abertos
+		return origem
 	}
 }

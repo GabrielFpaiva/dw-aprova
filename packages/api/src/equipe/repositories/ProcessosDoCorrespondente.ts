@@ -43,4 +43,15 @@ export abstract class ProcessosDoCorrespondente {
 		destinoId: string,
 		tx?: Transaction,
 	): Promise<MovimentoDeProcesso[]>
+
+	/**
+	 * Move todos os abertos da origem para o destino (task 26, "Redistribuir" pela linha). Lê as linhas
+	 * `for update` pela origem e só move as que ainda são dela: o processo que outra transação passou
+	 * adiante não volta (review da #256). Lista vazia quando a origem não tem nada aberto.
+	 */
+	abstract transferirDaOrigem(
+		origemId: string,
+		destinoId: string,
+		tx: Transaction,
+	): Promise<MovimentoDeProcesso[]>
 }

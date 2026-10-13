@@ -118,4 +118,37 @@ describe('RedistribuirProcessos pela origem · corrida no Postgres', () => {
 		expect(await correspondenteDe(movidoPorFora)).toBe(OUTRO)
 		expect(await correspondenteDe(fica)).toBe(DESTINO)
 	})
+
+	/**
+	 * Review da #256 (Codex, P1): quem move pela lista (a tela 66/67, `processoIds`) não trava a origem. A trava
+	 * da origem não o segura: o "Redistribuir" lia a lista antes do commit dele e depois movia pelo id, sem
+	 * conferir de quem a linha era, tirando o processo do dono novo. Agora as linhas são lidas `for update`
+	 * pela origem e o `update` exige a origem esperada.
+	 */
+	it('quem move pela lista sem travar a origem: o processo dele não é levado de volta', async () => {
+		const movidoPorFora = await negociacaoDa(ORIGEM, '101', CPFS[0] as string)
+		const fica = await negociacaoDa(ORIGEM, '102', CPFS[1] as string)
+
+		const fora = await pool.connect()
+		let resultado: PromiseSettledResult<{ movidos: number }> | undefined
+		try {
+			await fora.query('begin')
+			// só a linha do processo, como o `transferir` da lista; a origem fica livre
+			await fora.query('update negociacao set correspondente_id = $1 where id = $2', [OUTRO, movidoPorFora])
+
+			const redistribuindo = testBed
+				.resolve<RedistribuirProcessos>(RedistribuirProcessos)
+				.execute({ origemId: ORIGEM, destinoId: DESTINO }, gerente)
+			await Bun.sleep(300)
+			await fora.query('commit')
+			;[resultado] = await Promise.allSettled([redistribuindo])
+		} finally {
+			fora.release()
+		}
+
+		expect(resultado?.status).toBe('fulfilled')
+		expect((resultado as PromiseFulfilledResult<{ movidos: number }>).value.movidos).toBe(1)
+		expect(await correspondenteDe(movidoPorFora)).toBe(OUTRO)
+		expect(await correspondenteDe(fica)).toBe(DESTINO)
+	})
 })

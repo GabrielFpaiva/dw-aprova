@@ -130,6 +130,11 @@ export async function chamarApi<T>(
 		corpo?: unknown
 		/** Cancela a leitura em voo: a busca da navbar (G01) cancela a anterior a cada tecla. */
 		sinal?: AbortSignal
+		/**
+		 * A escrita não relê as telas abertas (`invalidaOCache`): o Gerente que se rebaixa sai da D03, e reler a
+		 * D03 com o papel novo dava 403 por baixo da saída (review da #256). Quem pede cuida do que vem depois.
+		 */
+		semReler?: boolean
 	} = {},
 ): Promise<T> {
 	const base = process.env.NEXT_PUBLIC_API_URL
@@ -150,13 +155,13 @@ export async function chamarApi<T>(
 	if (!resposta.ok) {
 		const erro = new ErroDaApi(resposta.status, codigoDoErro(corpo), detalhesDoErro(corpo))
 		// a escrita pode estar gravada: as telas releem, para a pessoa conferir antes de repetir
-		if (invalidaOCache(init.metodo) && aAcaoPodeTerAcontecido(erro)) {
+		if (invalidaOCache(init.metodo, init.semReler) && aAcaoPodeTerAcontecido(erro)) {
 			esquecerReleiturasSozinhas()
 			void relerAsLeituras()
 		}
 		throw erro
 	}
-	if (invalidaOCache(init.metodo)) {
+	if (invalidaOCache(init.metodo, init.semReler)) {
 		// a releitura que a escrita dispara é de alguém que clicou: acende a barra mesmo se uma
 		// releitura sozinha do caminho ainda está em curso
 		esquecerReleiturasSozinhas()
@@ -170,8 +175,11 @@ export async function chamarApi<T>(
  * e na visão geral), e mapear cada ação às leituras que ela afeta seria frágil. Então toda escrita
  * invalida o cache inteiro: as telas abertas releem por trás, as outras releem ao abrir.
  */
-export function invalidaOCache(metodo: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE' | undefined): boolean {
-	return metodo !== undefined && metodo !== 'GET'
+export function invalidaOCache(
+	metodo: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE' | undefined,
+	semReler = false,
+): boolean {
+	return !semReler && metodo !== undefined && metodo !== 'GET'
 }
 
 /**

@@ -266,9 +266,15 @@ describe('RedistribuirProcessos', () => {
 			const evento = (await eventosDe('redistribuir_processos')).find(
 				e => (e.dados as { origemId?: string }).origemId === origem.id.value,
 			)
+			// os nomes da época (review da #256, Codex): a A12 diz de quem para quem sem outra leitura
 			expect(evento).toMatchObject({
 				entidadeId: destino.id.value,
-				dados: { processoIds: [P1, P2], origemId: origem.id.value },
+				dados: {
+					processoIds: [P1, P2],
+					origemId: origem.id.value,
+					origemNome: 'Pessoa origem',
+					destinoNome: 'Pessoa destino',
+				},
 			})
 		})
 

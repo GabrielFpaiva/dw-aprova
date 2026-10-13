@@ -126,6 +126,8 @@ test.describe('Hub · trocar o papel de alguém da equipe', () => {
 		await expect(page.getByText('Agora você usa o Hub como Corretor.')).toBeVisible()
 		// o perfil relido diz o papel novo; a D03 não fica na tela com o 403 dela
 		expect(leituras.slice(antes)).toContain('/equipe/me')
+		// e a D03 não é relida com o papel novo, que daria 403 por baixo da saída (review da #256)
+		expect(leituras.slice(antes)).not.toContain('/hub/admin/equipe')
 		await expect(linha(page, 'Caio Rocha')).toHaveCount(0)
 		// a entrada da D03 foi substituída: o Voltar não leva a ela
 		await page.goBack()
