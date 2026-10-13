@@ -34,7 +34,13 @@ const VAZIO: ValoresDaCaptura = { nome: '', whatsapp: '' }
  * - **Depois do 201**, os campos esvaziam antes de a página sair para o `wa.me`, e a mensagem de lá não
  *   leva nome nem telefone.
  */
-export function FormularioDeCaptura() {
+export function FormularioDeCaptura({
+	aoReceber,
+	campanha = false,
+}: {
+	aoReceber?: () => Promise<void>
+	campanha?: boolean
+} = {}) {
 	const [valores, setValores] = useState<ValoresDaCaptura>(VAZIO)
 	const [erros, setErros] = useState<Partial<Record<CampoDaCaptura, string>>>({})
 	const [etapa, setEtapa] = useState<Etapa>('pronto')
@@ -69,6 +75,12 @@ export function FormularioDeCaptura() {
 		if (resultado === 'recebido') {
 			setValores(VAZIO)
 			setEtapa('recebido')
+			// Medição nunca pode impedir o contato já gravado de seguir ao WhatsApp.
+			try {
+				await aoReceber?.()
+			} catch {
+				// Bloqueador de anúncios ou falha da Meta não é falha de cadastro.
+			}
 			window.location.assign(CONVERSA_DA_CAPTURA)
 			return
 		}
@@ -93,11 +105,18 @@ export function FormularioDeCaptura() {
 
 	return (
 		<div className="captura-cartao">
+			{campanha && (
+				<div className="campanha-form-intro">
+					<span className="campanha-etiqueta">SEU PRIMEIRO PASSO</span>
+					<h2 id="campanha-form-titulo">Vamos encontrar seu apê?</h2>
+					<p>Só seu nome e WhatsApp. A conversa continua por lá.</p>
+				</div>
+			)}
 			<form
 				method="post"
 				noValidate
 				onSubmit={enviar}
-				aria-labelledby="captura-titulo"
+				aria-labelledby={campanha ? 'campanha-form-titulo' : 'captura-titulo'}
 				aria-busy={enviando || undefined}
 			>
 				<div className="captura-campo">
@@ -109,6 +128,7 @@ export function FormularioDeCaptura() {
 						type="text"
 						autoComplete="name"
 						autoCapitalize="words"
+						placeholder={campanha ? 'Como podemos chamar você?' : undefined}
 						required
 						readOnly={enviando}
 						value={valores.nome}
@@ -163,12 +183,28 @@ export function FormularioDeCaptura() {
 					{enviando ? TEXTOS_DA_CAPTURA.enviando : TEXTOS_DA_CAPTURA.acao}
 				</button>
 
-				<p className="captura-aviso">{TEXTOS_DA_CAPTURA.aviso}</p>
+				<p className="captura-aviso">
+					{TEXTOS_DA_CAPTURA.aviso}
+					{campanha && (
+						<>
+							{' '}
+							<a href="#privacidade">Como usamos seus dados</a>.
+						</>
+					)}
+				</p>
 			</form>
 
-			<a className="captura-direto" href={CONVERSA_DIRETA}>
-				{TEXTOS_DA_CAPTURA.direto}
-			</a>
+			{(!campanha || falha) && (
+				<a className="captura-direto" href={CONVERSA_DIRETA}>
+					{TEXTOS_DA_CAPTURA.direto}
+				</a>
+			)}
+			{campanha && (
+				<noscript>
+					Ative o JavaScript para cadastrar seu contato ou{' '}
+					<a href={CONVERSA_DIRETA}>converse com a DW no WhatsApp</a>.
+				</noscript>
+			)}
 		</div>
 	)
 }

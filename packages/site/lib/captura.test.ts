@@ -248,6 +248,7 @@ describe('captura · envio', () => {
 		expect(await enviarCaptura(corpo, { api: 'http://api', buscar: respondendo(400) })).toBe('recusado')
 		expect(await enviarCaptura(corpo, { api: 'http://api', buscar: respondendo(500) })).toBe('falha')
 		expect(await enviarCaptura(corpo, { api: 'http://api', buscar: respondendo(200) })).toBe('falha')
+		expect(await enviarCaptura(corpo, { api: 'http://api', buscar: respondendo(201) })).toBe('falha')
 	})
 
 	it('sem rede, ou sem resposta no prazo, é rede; sem a URL da API, falha', async () => {
