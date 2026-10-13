@@ -43,6 +43,8 @@ function baseDe(agoraDoServidor: string | Date | undefined): BaseDoRelogio | nul
  * do envio do lead não depende do relógio do aparelho. Sem o `agora` (a API de antes), o do aparelho.
  */
 export function useAgoraDoServidor(agoraDoServidor: string | Date | undefined, intervaloMs: number): Date {
-	const local = useAgora(intervaloMs)
-	return agoraPeloServidor(baseDe(agoraDoServidor), performance.now(), local)
+	// o `useAgora` só faz a tela andar a cada volta; o instante é o do render. O dele chegava até uma volta
+	// atrasado, e logo depois de um envio a A02 mostrava "6 min" para um prazo de 5 (task 100)
+	useAgora(intervaloMs)
+	return agoraPeloServidor(baseDe(agoraDoServidor), performance.now(), new Date())
 }

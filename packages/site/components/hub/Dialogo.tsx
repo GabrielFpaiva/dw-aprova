@@ -110,8 +110,10 @@ export function useFocoDoDialogo(
 	useEffect(() => {
 		if (coberto || !presente) return
 		const antes = document.activeElement instanceof HTMLElement ? document.activeElement : null
-		;(focoInicial?.current ?? dialogo.current)?.focus()
-		return () => antes?.focus()
+		// sem rolar a página: o diálogo está num fundo fixo, e o `focus()` padrão rolava a tela de trás até a
+		// altura dele (757 px na B05 a 390 px), deixando a lista fora do lugar ao fechar (task 100)
+		;(focoInicial?.current ?? dialogo.current)?.focus({ preventScroll: true })
+		return () => antes?.focus({ preventScroll: true })
 	}, [coberto, presente, dialogo, focoInicial])
 
 	useEffect(() => {

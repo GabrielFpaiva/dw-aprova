@@ -10,7 +10,7 @@ import { mockLoginComSucesso } from './helpers/supabase-mock'
  * da API.
  */
 
-const API = 'http://localhost:3171'
+const API = 'http://localhost:3101'
 const NEGOCIACAO = '00000000-0000-4000-8000-00000000070a'
 const CLIENTE = '00000000-0000-4000-8000-00000000070c'
 const GERENTE = { id: 'gerente-e2e', nome: 'Gabriel Paiva', papel: 'GERENTE' }

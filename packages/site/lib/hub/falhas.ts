@@ -47,7 +47,8 @@ export function textoGeralDaAcao(erro: unknown): string | null {
 	const motivo = motivoDaFalha(erro)
 	if (motivo === 'sessao') return TEXTO_DA_LEITURA.sessao
 	// o 403 de papel; o 403 com código de domínio ("só quem pediu cancela", task 97) é o mapa quem explica
-	if (motivo === 'sem-permissao' && !comCodigoDeDominio(erro)) return 'Você não tem permissão para fazer isso.'
+	if (motivo === 'sem-permissao' && !comCodigoDeDominio(erro))
+		return 'Você não tem permissão para fazer isso.'
 	// falhou depois do commit: "Tente de novo" duplicaria a ação
 	if (aAcaoPodeTerAcontecido(erro)) {
 		return 'O pedido chegou ao servidor e pode já ter sido concluído. Confira a tela antes de tentar de novo.'

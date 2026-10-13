@@ -316,6 +316,11 @@ const PNG = Buffer.from(
 )
 
 test.describe('Hub · cadastro do estoque', () => {
+	/**
+	 * Na largura do pen (1440): a 1280 do "Desktop Chrome" a navbar da A09, com a ação longa "Novo
+	 * empreendimento", não cabe e vira gaveta (#233), e a ação fica dentro dela (task 100).
+	 */
+	test.use({ viewport: { width: 1440, height: 900 } })
 	/** Task 93 (reunião de 08/10): sem unidade, o empreendimento leva o valor do prédio, e a A09 mostra. */
 	test('caminho feliz: cria o empreendimento com galeria e valor, e vê na lista', async ({ page }) => {
 		const api = await entrar(page, PERFIL.GERENTE)
