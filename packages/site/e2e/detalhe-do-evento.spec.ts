@@ -109,4 +109,63 @@ test.describe('A12 · detalhe de um evento', () => {
 		await abrirAuditoria(page)
 		await expect(page.getByRole('navigation').getByRole('button', { name: 'Ver detalhe' })).toHaveCount(0)
 	})
+
+	/**
+	 * Review da #257 (Codex): o painel guardava o id do evento. A página trocada o escondia, mas voltar a uma
+	 * lista com o evento (Voltar/Avançar) o reabria sozinho, tomando o foco. Fora da lista, a escolha some.
+	 */
+	test('o painel fechado pela troca de página não volta sozinho', async ({ page }) => {
+		await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
+		await page.route(`${API}/equipe/me`, route =>
+			json(route, { id: 'e2e', nome: 'Ana Lima', papel: 'GERENTE' }),
+		)
+		await page.route(/\/hub\/(gerente|dono)\/visao-geral/, route => route.fulfill({ status: 500, body: '' }))
+		const ev = (id: string) => ({
+			id,
+			em: '2026-08-20T11:20:00.000Z',
+			acao: 'trocar_unidade',
+			entidade: 'negociacao',
+			entidadeId: NEGOCIACAO,
+			autor: 'Gabriel Ferreira',
+			papel: 'GERENTE',
+			cliente: `Cliente ${id}`,
+			dados: { motivo: `motivo ${id}` },
+		})
+		await page.route(new RegExp(`^${API}/hub/admin/auditoria`), route => {
+			const atual = Number(new URL(route.request().url()).searchParams.get('pagina') ?? '1')
+			return json(route, {
+				total: 4,
+				autores: [],
+				eventos: atual === 1 ? [ev('ev1'), ev('ev2')] : [ev('ev3'), ev('ev4')],
+				pagina: { atual, porPagina: 2, total: 4 },
+			})
+		})
+		await page.goto('/dwhub/login')
+		await page.getByLabel('E-mail').fill('ana@dwaprova.com.br')
+		await page.getByLabel('Senha').fill('senha-correta-123')
+		await page.getByRole('button', { name: /^Entrar$/ }).click()
+		await expect(page).toHaveURL(/\/dwhub$/, { timeout: 30_000 })
+		await page.goto('/dwhub/auditoria')
+		await expect(page.getByText('Cliente ev1')).toBeVisible({ timeout: 30_000 })
+
+		// a página 2 entra no histórico, e o Voltar traz a 1
+		await page
+			.getByRole('navigation', { name: 'Páginas da lista' })
+			.getByRole('button', { name: 'Próxima' })
+			.click()
+		await expect(page.getByText('Cliente ev3')).toBeVisible()
+		await page.goBack()
+		await expect(page.getByText('Cliente ev1')).toBeVisible()
+
+		await page.getByRole('button', { name: 'Ver detalhe' }).first().click()
+		await expect(page.getByRole('dialog')).toBeVisible()
+		// o Avançar tira o evento da lista, e o painel some
+		await page.goForward()
+		await expect(page.getByText('Cliente ev3')).toBeVisible()
+		await expect(page.getByRole('dialog')).toHaveCount(0)
+		// voltar à lista que tem o evento não reabre o painel
+		await page.goBack()
+		await expect(page.getByText('Cliente ev1').first()).toBeVisible()
+		await expect(page.getByRole('dialog')).toHaveCount(0)
+	})
 })

@@ -10,6 +10,7 @@ import { MOTIVO_DE_RECUSA } from '@/components/hub/gerente/rotulosDoPedido'
 import type { TipoEventoAuditoria } from '@/components/hub/ListaDeEventos'
 import { ehPapelConhecido, papelLegivel } from '@/lib/papeis'
 import { rotuloDoMes } from './desempenho'
+import { BANCOS } from './envioAoBanco'
 import { ETAPA_DO_FINANCEIRO, type EtapaDoFinanceiro } from './financeiro'
 import { diaDoContato, motivoDoFollowUp } from './followUp'
 import { dataHora, dinheiro, percentual } from './formatar'
@@ -575,6 +576,27 @@ const ROTULO_DO_DADO: Record<string, string> = {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const CODIGO = /^[A-Z][A-Z0-9_]*$/
+/**
+ * As chaves de `dados` que guardam código de lista fechada (etapa, estado, papel…), e só elas viram rótulo
+ * (review da #257). Texto livre e identificador em maiúsculas (`protocolo: 'ABC123'`, `motivo: 'FGTS'`)
+ * saem como a trilha gravou: o painel mostra o registro, não uma versão dele.
+ */
+const CHAVES_DE_CODIGO = new Set([
+	'de',
+	'para',
+	'etapa',
+	'etapas',
+	'estado',
+	'situacao',
+	'resultado',
+	'tipo',
+	'finalidade',
+	'papel',
+	'forma',
+	'triagem',
+])
+/** O banco do envio (task 33) pelo nome, como na C02. */
+const NOME_DO_BANCO: Record<string, string> = Object.fromEntries(BANCOS.map(b => [b.valor, b.rotulo]))
 
 export interface ParDoEvento {
 	rotulo: string
@@ -585,18 +607,20 @@ export interface ParDoEvento {
 
 const comInicialMaiuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1)
 
-function valorDoDado(entidade: string, valor: unknown): Omit<ParDoEvento, 'rotulo'> {
+function valorDoDado(entidade: string, chave: string, valor: unknown): Omit<ParDoEvento, 'rotulo'> {
 	if (valor === null || valor === undefined || valor === '') return { valor: '—' }
 	if (typeof valor === 'boolean') return { valor: valor ? 'Sim' : 'Não' }
 	if (typeof valor === 'number') return { valor: valor.toLocaleString('pt-BR') }
 	if (valor instanceof Date) return { valor: dataHora(valor) }
 	if (typeof valor === 'string') {
 		if (UUID.test(valor)) return { valor: `${valor.slice(0, 8)}…`, inteiro: valor }
-		if (CODIGO.test(valor)) return { valor: comInicialMaiuscula(rotuloDoValor(entidade, valor)) }
+		if (chave === 'banco' && NOME_DO_BANCO[valor]) return { valor: NOME_DO_BANCO[valor] as string }
+		if (CHAVES_DE_CODIGO.has(chave) && CODIGO.test(valor))
+			return { valor: comInicialMaiuscula(rotuloDoValor(entidade, valor)) }
 		return { valor }
 	}
 	if (Array.isArray(valor)) {
-		const itens = valor.map(item => valorDoDado(entidade, item))
+		const itens = valor.map(item => valorDoDado(entidade, chave, item))
 		const inteiro = itens.some(i => i.inteiro) ? valor.map(String).join(', ') : undefined
 		return { valor: itens.map(i => i.valor).join(', '), ...(inteiro ? { inteiro } : {}) }
 	}
@@ -610,16 +634,19 @@ function valorDoDado(entidade: string, valor: unknown): Omit<ParDoEvento, 'rotul
 export function paresDoEvento(evento: { entidade: string; dados: Record<string, unknown> }): ParDoEvento[] {
 	return Object.entries(evento.dados).map(([chave, valor]) => ({
 		rotulo: ROTULO_DO_DADO[chave] ?? chave,
-		...valorDoDado(evento.entidade, valor),
+		...valorDoDado(evento.entidade, chave, valor),
 	}))
 }
 
-/** As telas que o Gerente abre por id: o registro do evento leva a elas (A12.1). */
+/**
+ * As telas que o Gerente abre por id: o registro do evento leva a elas (A12.1). Processo e documento ficam
+ * de fora: a C02 e a C03 são só do correspondente (`ExigePapel`), e o Gerente cairia no "sem permissão"
+ * (spec da 28, review da #257). O `rotasDoHub.test.ts` confere que a rota existe, não o papel.
+ */
 // o caminho inteiro, com o id: o teste de rotas (`rotasDoHub.test.ts`) confere cada um contra `app/`
 const TELA_DA_ENTIDADE: Record<string, { rotulo: string; caminho: (id: string) => string }> = {
 	cliente: { rotulo: 'Abrir o cliente', caminho: id => `/dwhub/clientes/${id}` },
 	negociacao: { rotulo: 'Abrir a negociação', caminho: id => `/dwhub/negociacoes/${id}` },
-	processo_caixa: { rotulo: 'Abrir o financiamento', caminho: id => `/dwhub/financiamentos/${id}` },
 	pedido_titular: { rotulo: 'Abrir o pedido do titular', caminho: id => `/dwhub/pedidos-do-titular/${id}` },
 }
 

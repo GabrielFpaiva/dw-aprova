@@ -540,6 +540,19 @@ describe('hub · detalhe de um evento da auditoria (A12.1)', () => {
 		expect(mudanca).toEqual({ rotulo: 'Depois', valor: '{"prazo":3}' })
 	})
 
+	/**
+	 * Review da #257: só as chaves de código viram rótulo. Texto livre e identificador em maiúsculas saem como
+	 * a trilha gravou; o banco sai pelo nome dele.
+	 */
+	it('maiúsculas fora das chaves de código saem como foram gravadas', () => {
+		expect(
+			paresDoEvento({
+				entidade: 'processo_caixa',
+				dados: { protocolo: 'ABC123', motivo: 'FGTS', banco: 'BANCO_DO_BRASIL', etapa: 'EM_ANALISE' },
+			}).map(p => p.valor),
+		).toEqual(['ABC123', 'FGTS', 'Banco do Brasil', 'Em análise'])
+	})
+
 	it('sem dado, nenhum par', () => {
 		expect(paresDoEvento({ entidade: 'cliente', dados: {} })).toEqual([])
 	})
@@ -551,9 +564,9 @@ describe('hub · detalhe de um evento da auditoria (A12.1)', () => {
 			href: `/dwhub/negociacoes/${ID}`,
 		})
 		expect(destinoDoEvento({ entidade: 'cliente', entidadeId: ID })?.href).toBe(`/dwhub/clientes/${ID}`)
-		expect(destinoDoEvento({ entidade: 'processo_caixa', entidadeId: ID })?.href).toBe(
-			`/dwhub/financiamentos/${ID}`,
-		)
+		// review da #257: a C02 e a C03 são só do correspondente; o Gerente cairia no "sem permissão"
+		expect(destinoDoEvento({ entidade: 'processo_caixa', entidadeId: ID })).toBeNull()
+		expect(destinoDoEvento({ entidade: 'documento', entidadeId: ID })).toBeNull()
 		expect(destinoDoEvento({ entidade: 'pedido_titular', entidadeId: ID })?.href).toBe(
 			`/dwhub/pedidos-do-titular/${ID}`,
 		)

@@ -78,7 +78,7 @@ export function AuditoriaConectada({ iniciais }: { iniciais: string }) {
 	const lida = leitura.estado === 'pronta' ? leitura.dados : undefined
 	const paginas = usePaginaNaUrl(consulta, trocar, lida?.pagina, lida?.eventos.length ?? 0, leitura.relendo)
 	const navbar = { ativa: undefined, iniciais }
-	/** O evento do painel (A12.1, task 28); some se a página ou o filtro o tirou da lista. */
+	/** O evento do painel (A12.1, task 28); a escolha some se a página ou o filtro o tirou da lista. */
 	const [aberto, setAberto] = useState<string | null>(null)
 	if (leitura.estado !== 'pronta')
 		return (
@@ -91,6 +91,12 @@ export function AuditoriaConectada({ iniciais }: { iniciais: string }) {
 
 	const { total, eventos, autores } = leitura.dados
 	const evento = aberto ? eventos.find(e => e.id === aberto) : undefined
+	/**
+	 * A página ou o filtro tirou o evento da lista: a escolha some junto (review da #257). Guardada, ela
+	 * reabria o painel sozinho ao voltar a uma lista com o evento, tomando o foco sem ninguém pedir. Ajuste
+	 * de estado no render, sem efeito: o React refaz este render antes de pintar.
+	 */
+	if (aberto && !evento) setAberto(null)
 	return (
 		<Auditoria
 			paginacao={{ pagina: leitura.dados.pagina, unidade: 'eventos', aoIrPara: paginas.aoIrPara }}
