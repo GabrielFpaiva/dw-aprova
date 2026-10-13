@@ -50,6 +50,11 @@ export const tipoNotificacao = pgEnum('tipo_notificacao', [
 	 * e imprime. Desligável como os outros.
 	 */
 	'FORMULARIO_LIBERADO',
+	/**
+	 * O Gerente passou a carteira de outro corretor para este (task 98, redistribuição pela linha da D03). O
+	 * correspondente que recebe processos é avisado pelo `PROCESSO_ATRIBUIDO`. Desligável como os outros.
+	 */
+	'CARTEIRA_RECEBIDA',
 ])
 
 /**

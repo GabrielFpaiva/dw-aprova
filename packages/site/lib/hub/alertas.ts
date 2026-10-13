@@ -21,6 +21,7 @@ export const TIPOS_DA_G04 = [
 	'LEAD_ENVIADO',
 	'FOLLOW_UP',
 	'FORMULARIO_LIBERADO',
+	'CARTEIRA_RECEBIDA',
 ] as const
 export type TipoDaG04 = (typeof TIPOS_DA_G04)[number]
 
@@ -88,6 +89,10 @@ export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
 		titulo: 'Formulário para assinar',
 		detalhe: 'O correspondente liberou o formulário de um cliente seu: baixe, imprima e leve para assinar',
 	},
+	CARTEIRA_RECEBIDA: {
+		titulo: 'Carteira recebida',
+		detalhe: 'O Gerente passou para você a carteira de outro corretor',
+	},
 }
 
 /**
@@ -100,6 +105,8 @@ const SO_PARA: Partial<Record<string, readonly Perfil['papel'][]>> = {
 	FOLLOW_UP: ['CORRETOR', 'GERENTE'],
 	// ao corretor da negociação; inativo, aos Gerentes (`responsavelOuGerentes`, task 03)
 	FORMULARIO_LIBERADO: ['CORRETOR', 'GERENTE'],
+	// a carteira de outro corretor, na redistribuição (task 98)
+	CARTEIRA_RECEBIDA: ['CORRETOR'],
 }
 
 /**

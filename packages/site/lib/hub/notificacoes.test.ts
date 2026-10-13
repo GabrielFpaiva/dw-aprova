@@ -64,6 +64,17 @@ describe('destinoDaNotificacao · cada aviso leva à tela de onde veio', () => {
 		expect(destinoDaNotificacao(item('documento'), 'CORRETOR')).toBe(`/dwhub/clientes/${CLIENTE}/documentos`)
 	})
 
+	/** Task 98: quem recebeu a carteira ou os processos vai à lista dele; o Gerente que passou não recebe. */
+	it('a carteira ou os processos recebidos levam à lista de quem recebeu', () => {
+		expect(destinoDaNotificacao(item('usuario', { tipo: 'CARTEIRA_RECEBIDA' }), 'CORRETOR')).toBe(
+			'/dwhub/clientes',
+		)
+		expect(destinoDaNotificacao(item('usuario', { tipo: 'PROCESSO_ATRIBUIDO' }), 'CORRESPONDENTE')).toBe(
+			'/dwhub/financiamentos',
+		)
+		expect(destinoDaNotificacao(item('usuario'), 'GERENTE')).toBeNull()
+	})
+
 	it('a solicitação leva o Gerente à visão geral, onde ele decide', () => {
 		expect(destinoDaNotificacao(item('solicitacao'), 'GERENTE')).toBe('/dwhub')
 	})
@@ -131,6 +142,8 @@ describe('destinoDaNotificacao · todo destino existe e abre para o papel', () =
 
 	const PAPEIS: Perfil['papel'][] = ['CORRETOR', 'CORRESPONDENTE', 'GERENTE', 'FINANCEIRO']
 	const ENTIDADES = [
+		// quem recebeu a carteira ou os processos (task 98)
+		'usuario',
 		'negociacao',
 		'cliente',
 		'processo_caixa',
