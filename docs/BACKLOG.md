@@ -139,8 +139,9 @@ Gabriel, e não por mudança de grupo.
 | 25 | [Hub · Permissões do usuário (D03)](https://app.clickup.com/t/86e3ff6p6) | sem dono | ✅ #255 (trocar o papel em toda linha da D03, D03.6; o Gerente que se rebaixa sai da D03) (13/10) |
 | 26 | [Hub · Redistribuir carteira pela linha da equipe (D03)](https://app.clickup.com/t/86e3ff6pj) | sem dono | ✅ #256 (passar a carteira ou os processos pela linha da D03, D03.7 e D03.8). O aviso a quem recebe ficou para a 98 (13/10) |
 | 27 | [Hub · Detalhe e histórico da unidade (A10)](https://app.clickup.com/t/86e3ff6g0) | sem dono | ❌ não vai mais ser feita (08/10): a unidade sai do sistema, ver a 93 |
-| 28 | [Hub · Detalhe de um evento da auditoria (A12)](https://app.clickup.com/t/86e3ff6pu) | sem dono | spec em #251, decidida em 12/10 (propostas da spec) |
+| 28 | [Hub · Detalhe de um evento da auditoria (A12)](https://app.clickup.com/t/86e3ff6pu) | sem dono | ✅ #257 (painel A12.1 com o detalhe do evento, sem leitura nova; o "Ver detalhe" saiu da navbar) (13/10) |
 | 98 | [Hub · Avisar quem recebe a carteira ou os processos redistribuídos](https://app.clickup.com/t/86e3pen6d) | sem dono | 26 (decisão de 12/10: task à parte) |
+| 99 | [Testes · `FollowUpDoDia` depende do relógio real](https://app.clickup.com/t/86e3ppynk) | sem dono | — (o teste fixa `agora` em 20/10 e semeia no relógio real; vermelho na `main` desde 13/10) |
 
 A ordem segue o fluxo principal. **11 a 19** são o que o corretor e o correspondente usam para
 levar um cliente do cadastro à entrega; das que sobram, a 19 é a primeira, logo depois do índice da
