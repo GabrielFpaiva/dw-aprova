@@ -63,6 +63,10 @@ export function destinoDaNotificacao(alvo: Alvo, papel: Papel): string | null {
 			return corretorOuGerente(papel) ? '/dwhub/leads' : null
 		case 'follow_up':
 			return corretorOuGerente(papel) ? '/dwhub/follow-ups' : null
+		// quem recebeu a carteira ou os processos de outra pessoa (task 98): a lista dele
+		case 'usuario':
+			if (papel === 'CORRETOR') return '/dwhub/clientes'
+			return papel === 'CORRESPONDENTE' ? '/dwhub/financiamentos' : null
 		case 'interesse':
 			return papel === 'CORRETOR' ? '/dwhub/interesses' : doCliente(clienteId, papel)
 		// o Gerente decide a solicitação na visão geral dele (`decidirSolicitacao`)

@@ -220,6 +220,9 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   resolve esperando (unidade vendida, em outra negociação) e depois o que se resolve (crédito
   pendente); senão o corretor espera uma liberação que não destrava nada. *#133, B07
   `novaNegociacao`.*
+- **O aviso conta uma coisa, a trava deixou passar outra.** O aviso da carteira dizia "N clientes", mas a
+  recusa da carteira vazia conta também os leads da captura: a carteira só com leads passava e o aviso dizia
+  "0 clientes". O número do texto tem que cobrir tudo que a trava aceita como "não vazio". *#264.*
 - **Contagem que não é a da lista.** O número de uma aba conta o que a lista da aba mostra, pela
   mesma regra, e não pelas linhas da tabela. Na B09 isso são os documentos vivos e mais as
   devoluções ainda sem reenvio, que o checklist põe de volta na vaga (`devolucoesEmAberto`). O

@@ -853,6 +853,87 @@ const leadEnviado: Regra = async (evento, _autor, tx) => {
 	}
 }
 
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
+
+/**
+ * Task 98: quem recebe a carteira ou os processos de outra pessoa é avisado. A carteira do corretor vai pelo
+ * `CARTEIRA_RECEBIDA` e leva à carteira dele (a B04); os processos do correspondente, pelo
+ * `PROCESSO_ATRIBUIDO`, à fila dele (a A07). O alvo é o próprio destinatário (`usuario`), e o site e o
+ * e-mail escolhem a tela pelo papel de quem lê. Destino inativo não acontece (a API recusa) e, se
+ * acontecer, a derivação o tira; o Gerente que passou é o autor e também sai.
+ */
+function avisoDeCarteira(
+	destinoId: string,
+	origemNome: string,
+	movidos: { clientes: number; leads: number } | null,
+): Aviso {
+	/** O número é o do que mudou de mãos: a carteira só com leads da captura passa a regra da vazia (#264). */
+	const partes = movidos
+		? [
+				movidos.clientes > 0 ? plural(movidos.clientes, 'cliente', 'clientes') : null,
+				movidos.leads > 0 ? plural(movidos.leads, 'lead', 'leads') : null,
+			].filter(Boolean)
+		: []
+	return {
+		tipo: 'CARTEIRA_RECEBIDA',
+		titulo: 'Carteira recebida',
+		descricao:
+			partes.length === 0
+				? `A carteira de ${origemNome} passou para você`
+				: `A carteira de ${origemNome} passou para você: ${partes.join(' e ')}`,
+		destinatarios: [destinoId],
+		alvo: { entidade: 'usuario', entidadeId: destinoId },
+	}
+}
+
+function avisoDeProcessos(destinoId: string, origemNome: string | null, quantos: number): Aviso | null {
+	if (quantos === 0) return null
+	return {
+		tipo: 'PROCESSO_ATRIBUIDO',
+		titulo: 'Processos recebidos',
+		descricao: `${plural(quantos, 'processo passou', 'processos passaram')} ${origemNome ? `de ${origemNome} ` : ''}para você`,
+		destinatarios: [destinoId],
+		alvo: { entidade: 'usuario', entidadeId: destinoId },
+	}
+}
+
+const carteiraRecebida: Regra = async evento => {
+	const { destinoId, origemNome, clientes, leads } = evento.dados as {
+		destinoId: string
+		origemNome: string
+		clientes: number
+		leads?: number
+	}
+	return avisoDeCarteira(destinoId, origemNome, { clientes, leads: leads ?? 0 })
+}
+
+/** Pela linha da equipe (com a origem) ou pela lista; o destino é a entidade do evento. */
+const processosRecebidos: Regra = async evento => {
+	const { processoIds, origemNome } = evento.dados as { processoIds: string[]; origemNome?: string }
+	return avisoDeProcessos(evento.entidadeId, origemNome ?? null, processoIds.length)
+}
+
+/**
+ * A desativação também passa a carteira ou os processos (#141, item 43): quem recebe é avisado do mesmo
+ * jeito. O evento não traz a contagem da carteira (ela fica no `transferir_carteira`, que aqui não se grava).
+ */
+const saidaComDestino: Regra = async (evento, _autor, tx) => {
+	const { ativo, destinoId, processoIds } = evento.dados as {
+		ativo: boolean
+		destinoId?: string
+		processoIds?: string[]
+	}
+	if (ativo || !destinoId) return null
+	const [quemSaiu] = await tx
+		.select({ nome: usuario.nome, papel: usuario.papel })
+		.from(usuario)
+		.where(eq(usuario.id, evento.entidadeId))
+	if (!quemSaiu) return null
+	if (quemSaiu.papel === Papel.CORRESPONDENTE)
+		return avisoDeProcessos(destinoId, quemSaiu.nome, processoIds?.length ?? 0)
+	return avisoDeCarteira(destinoId, quemSaiu.nome, null)
+}
+
 /**
  * As ações que avisam alguém, pelo `name` do usecase. Ação fora deste mapa não notifica. Os dois
  * sinais das rotinas periódicas (parte 3) entram pelo mesmo caminho.
@@ -881,4 +962,7 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	avisar_follow_up_do_dia: followUpDoDia,
 	aplicar_resultado_de_credito: resultadoDeCredito,
 	enviar_lead: leadEnviado,
+	transferir_carteira: carteiraRecebida,
+	redistribuir_processos: processosRecebidos,
+	desativar_usuario: saidaComDestino,
 }
