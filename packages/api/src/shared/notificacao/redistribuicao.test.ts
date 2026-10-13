@@ -58,12 +58,36 @@ describe('notificação · quem recebe a carteira ou os processos (task 98)', ()
 		expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([[OUTRO_CORRETOR, 'CARTEIRA_RECEBIDA']])
 		expect(linhas[0]).toMatchObject({
 			titulo: 'Carteira recebida',
-			descricao: 'A carteira de Corretor de Teste passou para você: 12 clientes',
+			descricao: 'A carteira de Corretor de Teste passou para você: 12 clientes e 2 leads',
 			entidade: 'usuario',
 			entidadeId: OUTRO_CORRETOR,
 		})
 		const alvo = { entidade: 'usuario', entidadeId: OUTRO_CORRETOR, clienteId: null }
 		expect(caminhoNoHub(alvo, Papel.CORRETOR)).toBe('/dwhub/clientes')
+	})
+
+	it('a carteira só com leads da captura conta os leads, não "0 clientes" (review da #264)', async () => {
+		const movidos = { clientes: 0, negociacoes: 0, interesses: 0, visitas: 0 }
+		await gravar('transferir_carteira', CORRETOR_ID, {
+			destinoId: OUTRO_CORRETOR,
+			origemNome: 'Corretor de Teste',
+			destinoNome: 'Outro Corretor',
+			...movidos,
+			leads: 2,
+		})
+		await gravar('transferir_carteira', CORRETOR_ID, {
+			destinoId: OUTRO_CORRETOR,
+			origemNome: 'Corretor de Teste',
+			destinoNome: 'Outro Corretor',
+			...movidos,
+			clientes: 1,
+			leads: 0,
+		})
+
+		expect((await notificacoes()).map(l => l.descricao).sort()).toEqual([
+			'A carteira de Corretor de Teste passou para você: 1 cliente',
+			'A carteira de Corretor de Teste passou para você: 2 leads',
+		])
 	})
 
 	it('os processos passados pela linha avisam o correspondente que recebe, de quem vieram, e levam à fila dele', async () => {

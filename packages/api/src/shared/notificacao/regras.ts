@@ -862,14 +862,25 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
  * e-mail escolhem a tela pelo papel de quem lê. Destino inativo não acontece (a API recusa) e, se
  * acontecer, a derivação o tira; o Gerente que passou é o autor e também sai.
  */
-function avisoDeCarteira(destinoId: string, origemNome: string, clientes: number | null): Aviso {
+function avisoDeCarteira(
+	destinoId: string,
+	origemNome: string,
+	movidos: { clientes: number; leads: number } | null,
+): Aviso {
+	/** O número é o do que mudou de mãos: a carteira só com leads da captura passa a regra da vazia (#264). */
+	const partes = movidos
+		? [
+				movidos.clientes > 0 ? plural(movidos.clientes, 'cliente', 'clientes') : null,
+				movidos.leads > 0 ? plural(movidos.leads, 'lead', 'leads') : null,
+			].filter(Boolean)
+		: []
 	return {
 		tipo: 'CARTEIRA_RECEBIDA',
 		titulo: 'Carteira recebida',
 		descricao:
-			clientes === null
+			partes.length === 0
 				? `A carteira de ${origemNome} passou para você`
-				: `A carteira de ${origemNome} passou para você: ${plural(clientes, 'cliente', 'clientes')}`,
+				: `A carteira de ${origemNome} passou para você: ${partes.join(' e ')}`,
 		destinatarios: [destinoId],
 		alvo: { entidade: 'usuario', entidadeId: destinoId },
 	}
@@ -887,12 +898,13 @@ function avisoDeProcessos(destinoId: string, origemNome: string | null, quantos:
 }
 
 const carteiraRecebida: Regra = async evento => {
-	const { destinoId, origemNome, clientes } = evento.dados as {
+	const { destinoId, origemNome, clientes, leads } = evento.dados as {
 		destinoId: string
 		origemNome: string
 		clientes: number
+		leads?: number
 	}
-	return avisoDeCarteira(destinoId, origemNome, clientes)
+	return avisoDeCarteira(destinoId, origemNome, { clientes, leads: leads ?? 0 })
 }
 
 /** Pela linha da equipe (com a origem) ou pela lista; o destino é a entidade do evento. */
