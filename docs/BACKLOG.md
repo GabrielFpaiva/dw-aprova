@@ -141,7 +141,7 @@ Gabriel, e não por mudança de grupo.
 | 27 | [Hub · Detalhe e histórico da unidade (A10)](https://app.clickup.com/t/86e3ff6g0) | sem dono | ❌ não vai mais ser feita (08/10): a unidade sai do sistema, ver a 93 |
 | 28 | [Hub · Detalhe de um evento da auditoria (A12)](https://app.clickup.com/t/86e3ff6pu) | sem dono | ✅ #257 (painel A12.1 com o detalhe do evento, sem leitura nova; o "Ver detalhe" saiu da navbar) (13/10) |
 | 98 | [Hub · Avisar quem recebe a carteira ou os processos redistribuídos](https://app.clickup.com/t/86e3pen6d) | sem dono | 26 (decisão de 12/10: task à parte) |
-| 99 | [Testes · `FollowUpDoDia` depende do relógio real](https://app.clickup.com/t/86e3ppynk) | sem dono | — (o teste fixa `agora` em 20/10 e semeia no relógio real; vermelho na `main` desde 13/10) |
+| 99 | [Testes · `FollowUpDoDia` depende do relógio real](https://app.clickup.com/t/86e3ppynk) | sem dono | ✅ #261 (o cliente do teste nasce numa data fixa; a regra não mudou) (13/10) |
 
 A ordem segue o fluxo principal. **11 a 19** são o que o corretor e o correspondente usam para
 levar um cliente do cadastro à entrega; das que sobram, a 19 é a primeira, logo depois do índice da
@@ -178,7 +178,7 @@ dia. Nenhuma trava o percurso da reunião, que passa de ponta a ponta (A1, #136)
 | 47 | [Hub · Navbar a 1024 px](https://app.clickup.com/t/86e3g511w) · [spec](superpowers/specs/2026-09-30-task-47-navbar-a-1024-design.md) | sem dono | ✅ #233 (09/10) |
 | 48 | [Hub · Textos e mensagens que sobraram](https://app.clickup.com/t/86e3g512v) · [spec](superpowers/specs/2026-09-30-task-48-textos-que-sobraram-design.md) | sem dono | ✅ #237 (09/10) |
 | 49 | [API · Log de erro sem dado pessoal fora do Router](https://app.clickup.com/t/86e3g513x) · [spec](superpowers/specs/2026-09-30-task-49-log-de-erro-no-middleware-design.md) | sem dono | ✅ #228 (09/10) |
-| 50 | [Testes · Cobertura que faltou](https://app.clickup.com/t/86e3g5155) · [spec](superpowers/specs/2026-09-30-task-50-cobertura-que-faltou-design.md) | sem dono | 🟡 item 2 em #252 (escrita durante a releitura automática); item 1 em andamento; item 3 fica o PDF sintético (decisão de 12/10) |
+| 50 | [Testes · Cobertura que faltou](https://app.clickup.com/t/86e3g5155) · [spec](superpowers/specs/2026-09-30-task-50-cobertura-que-faltou-design.md) | sem dono | ✅ #252 (escrita durante a releitura automática) e #259 (devolução e inconformidade no percurso); o item 3 fica com o PDF sintético (decisão de 12/10) (13/10) |
 | 51 | [Hub · Dar corretor a um cliente](https://app.clickup.com/t/86e3g516e) · [spec](superpowers/specs/2026-09-30-task-51-dar-corretor-a-um-cliente-design.md) | Gabriel | ❌ não vai mais ser feita (08/10): a 63 já cobre |
 | 52 | [Segurança · Emissão do token de cliente](https://app.clickup.com/t/86e3g517y) · [spec](superpowers/specs/2026-09-30-task-52-emissao-do-token-de-cliente-design.md) | Gabriel | 🟡 camada 1 ✅ #254 (rotas de escrita do app fechadas por `APP_DO_CLIENTE_ABERTO`); camadas 2 e 3 junto da task 29 (app) |
 
