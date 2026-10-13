@@ -287,6 +287,19 @@ function saidaComDestino(dados: Record<string, unknown>): string | undefined {
 	return `${n} ${n === 1 ? 'processo' : 'processos'} para ${dados.destinoNome}`
 }
 
+/**
+ * O "Redistribuir" de processos (task 26): quantos, de quem e para quem, pelos nomes da época que o evento
+ * grava desde a review da #256. O evento de antes, só com ids, fica com o alvo genérico da entidade.
+ */
+function processosRedistribuidos(dados: Record<string, unknown>): string | undefined {
+	if (typeof dados.destinoNome !== 'string' || !Array.isArray(dados.processoIds)) return undefined
+	const n = dados.processoIds.length
+	const quantos = `${n} ${n === 1 ? 'processo' : 'processos'}`
+	return typeof dados.origemNome === 'string'
+		? `${dados.origemNome} → ${dados.destinoNome} · ${quantos}`
+		: `${quantos} para ${dados.destinoNome}`
+}
+
 /** A triagem (task 62): o resultado, quem triou quando foi delegada, e para quem foi delegada. */
 function daTriagem(acao: string, dados: Record<string, unknown>): string | undefined {
 	if (acao === 'triar_lead' && typeof dados.triagem === 'string') {
@@ -484,6 +497,7 @@ export function alvoDoEvento(evento: EventoParaLer): string {
 	const partes = [
 		evento.acao === 'transferir_carteira' ? carteiraMovida(evento.dados) : undefined,
 		evento.acao === 'desativar_usuario' ? saidaComDestino(evento.dados) : undefined,
+		evento.acao === 'redistribuir_processos' ? processosRedistribuidos(evento.dados) : undefined,
 		evento.acao === 'enviar_lead' && texto(dados.corretorNome) ? `para ${dados.corretorNome}` : undefined,
 		evento.acao === 'editar_unidade' && dados.bloco && dados.numero
 			? `unidade ${dados.numero} do bloco ${dados.bloco}`

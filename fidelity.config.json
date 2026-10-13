@@ -351,6 +351,14 @@
 				"label": "D03.6 · Trocar papel"
 			},
 			{
+				"node": "OdCdp",
+				"label": "D03.7 · Passar a carteira"
+			},
+			{
+				"node": "ywAkd",
+				"label": "D03.8 · Passar os processos"
+			},
+			{
 				"node": "yr68K",
 				"label": "D04 · Clientes (A03)"
 			},

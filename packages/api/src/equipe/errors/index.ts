@@ -44,3 +44,7 @@ export type ApplicationErrors =
 	| 'PROCESSOS_NAO_VAZIOS'
 	/** A troca de papel para o que a pessoa já tem (task 25): nada a gravar nem a auditar. */
 	| 'PAPEL_SEM_MUDANCA'
+	/** Passar os processos pela linha (task 26) de quem não tem nenhum aberto. */
+	| 'SEM_PROCESSOS_ABERTOS'
+	/** Passar a carteira pela linha (task 26) de quem não tem nada nela, conferido depois da trava. */
+	| 'CARTEIRA_VAZIA'

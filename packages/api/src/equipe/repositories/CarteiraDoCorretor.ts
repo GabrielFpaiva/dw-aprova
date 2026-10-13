@@ -35,6 +35,13 @@ export abstract class CarteiraDoCorretor {
 	abstract tamanho(corretorId: string, tx?: Transaction): Promise<number>
 
 	/**
+	 * O `tamanho` de vários corretores de uma vez, pela mesma régua (task 26): a D03 só oferece o
+	 * "Redistribuir" a quem tem o que passar, e é isto que a transferência e a troca de papel conferem.
+	 * Todo id pedido volta no mapa, com zero quando a carteira está vazia.
+	 */
+	abstract tamanhosPorCorretor(corretorIds: string[], tx?: Transaction): Promise<Map<string, number>>
+
+	/**
 	 * A carga que a distribuição do cliente do app compara (fase 2C, decisão 1): quantos clientes cada
 	 * corretor está atendendo — negociação ativa, interesse vivo, lead aberto ou jornada não concluída.
 	 * Todo id pedido volta no mapa, com zero quando não atende ninguém (o molde de

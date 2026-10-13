@@ -137,7 +137,7 @@ Gabriel, e não por mudança de grupo.
 | 23 | [Hub · G02 central de notificações](https://app.clickup.com/t/86e3dbq6d) | Cauet | ✅ #227 (central de notificações e o sino da navbar) (09/10) |
 | 24 | [Hub · Abas do detalhe do cliente do Dono](https://app.clickup.com/t/86e3dbq00) | Gabriel | ✅ #239 (site pronto em #121 e #122; FZBr5 no pen, na story e na régua) (12/10) |
 | 25 | [Hub · Permissões do usuário (D03)](https://app.clickup.com/t/86e3ff6p6) | sem dono | spec em #251, decidida em 12/10 (propostas da spec) |
-| 26 | [Hub · Redistribuir carteira pela linha da equipe (D03)](https://app.clickup.com/t/86e3ff6pj) | sem dono | spec em #251, decidida em 12/10 (propostas da spec) |
+| 26 | [Hub · Redistribuir carteira pela linha da equipe (D03)](https://app.clickup.com/t/86e3ff6pj) | sem dono | spec em #251, decidida em 12/10 (propostas da spec); em PR. O aviso a quem recebe a carteira ou os processos fica para uma task à parte (decisão de 12/10), ainda sem número |
 | 27 | [Hub · Detalhe e histórico da unidade (A10)](https://app.clickup.com/t/86e3ff6g0) | sem dono | ❌ não vai mais ser feita (08/10): a unidade sai do sistema, ver a 93 |
 | 28 | [Hub · Detalhe de um evento da auditoria (A12)](https://app.clickup.com/t/86e3ff6pu) | sem dono | spec em #251, decidida em 12/10 (propostas da spec) |
 
@@ -146,7 +146,7 @@ levar um cliente do cadastro à entrega; das que sobram, a 19 é a primeira, log
 32. **20 a 23** são a navegação comum (filtros, navbar, busca, notificações), hoje escondida na tela
 até existir. **24 a 28** são telas que só o Dono vê, e ele só lê.
 
-Com o desenho das abas do cliente na 36, `packages/site/lib/hub/pendencias.ts` fica com cinco itens, todos com `task: null`. A pendência da 24 saiu; seu FZBr5 foi desenhado e passou na régua. O que foi escondido saiu
+Com o desenho das abas do cliente na 36, `packages/site/lib/hub/pendencias.ts` ficou com cinco itens, todos com `task: null`; a 25 e a 26 tiraram o "Permissões" e o "Redistribuir" da D03, e restam três. A pendência da 24 saiu; seu FZBr5 foi desenhado e passou na régua. O que foi escondido saiu
 da lista junto com o controle. Ao entregar uma pendência,
 liga-se o controle e tira-se o item: o teste `pendenciasEmUso` falha se sobrar item sem uso, e agora
 também se aparecer `<Busca>` sem `aoMudar`.

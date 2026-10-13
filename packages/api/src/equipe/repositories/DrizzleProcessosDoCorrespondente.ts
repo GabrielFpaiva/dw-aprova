@@ -52,6 +52,30 @@ export class DrizzleProcessosDoCorrespondente extends ProcessosDoCorrespondente 
 		return linhas.map(l => l.id)
 	}
 
+	async transferirDaOrigem(
+		origemId: string,
+		destinoId: string,
+		tx: Transaction,
+	): Promise<MovimentoDeProcesso[]> {
+		/**
+		 * `for update`: a linha que outra transação está mudando espera o commit dela e é reavaliada pelo
+		 * `where`; se deixou de ser da origem, fica de fora. O `update` repete a condição da origem.
+		 */
+		const linhas = await tx
+			.select({ id: negociacao.id })
+			.from(negociacao)
+			.where(and(eq(negociacao.correspondenteId, origemId), notInArray(negociacao.etapa, TERMINAIS)))
+			.orderBy(negociacao.id)
+			.for('update')
+		const ids = linhas.map(l => l.id)
+		if (ids.length === 0) return []
+		await tx
+			.update(negociacao)
+			.set({ correspondenteId: destinoId, updatedAt: new Date() })
+			.where(and(inArray(negociacao.id, ids), eq(negociacao.correspondenteId, origemId)))
+		return ids.map(processoId => ({ processoId, origemId }))
+	}
+
 	/**
 	 * Valida o lote inteiro antes de mover qualquer coisa, e move tudo num `UPDATE` só. Lote
 	 * parcial deixaria a carga inconsistente sem como reconstruir quem estava com o quê.

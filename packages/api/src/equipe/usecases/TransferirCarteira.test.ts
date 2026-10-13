@@ -71,6 +71,22 @@ describe('TransferirCarteira', () => {
 		})
 	})
 
+	/**
+	 * Spec da 26 (review da #256): a carteira vazia (a linha velha, ou outro Gerente que já passou) respondia
+	 * 200 com tudo zero, e a tela dizia "carteira passada". Agora recusa, conferido depois da trava, sem auditar.
+	 */
+	it('a carteira vazia é CARTEIRA_VAZIA, sem evento na trilha', async () => {
+		const origem = await criar(Papel.CORRETOR, 'origem')
+		const destino = await criar(Papel.CORRETOR, 'destino')
+
+		expect(
+			await erro(() =>
+				transferir.execute({ id: origem.id.value, destinoId: destino.id.value }, como(Papel.GERENTE)),
+			),
+		).toBe('CARTEIRA_VAZIA')
+		expect(await eventosDe('transferir_carteira')).toHaveLength(0)
+	})
+
 	/** É assim que se destrava a carteira de quem saiu antes desta fase. */
 	it('a origem pode estar inativa', async () => {
 		const origem = await criar(Papel.CORRETOR, 'saiu', u => u.desativar())
