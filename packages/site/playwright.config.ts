@@ -50,7 +50,7 @@ export default defineConfig({
 	// as stories no celular têm config própria (`playwright.celular.config.ts`), sem o `next dev`;
 	// o percurso da reunião sobe a API de verdade e um banco semeado: também tem config própria
 	// (`playwright.percurso.config.ts`). Aqui, sem API na 3101, ele reprovaria o `test-e2e` do CI.
-	testIgnore: ['storybook/**', 'percurso-da-reuniao.spec.ts'],
+	testIgnore: ['storybook/**', 'percurso-da-reuniao.spec.ts', 'percurso-com-correcoes.spec.ts'],
 	fullyParallel: true,
 	forbidOnly: !!process.env.CI,
 	retries: process.env.CI ? 1 : 0,

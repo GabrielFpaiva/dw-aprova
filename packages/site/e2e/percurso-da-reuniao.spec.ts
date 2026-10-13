@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { type BrowserContext, expect, type Page, test } from '@playwright/test'
+import { ANDAR, CORRESPONDENTE, CORRETOR, EMPREENDIMENTO, entrar, PRIMEIRA_LEVA, pdf } from './percurso/comum'
 
 /**
  * O percurso da reunião de 29/09, de ponta a ponta (spec
@@ -17,13 +16,6 @@ import { type BrowserContext, expect, type Page, test } from '@playwright/test'
  * navegador (contexto), abertos uma vez e usados até o fim, como duas pessoas na mesma reunião.
  */
 
-/** As contas de `packages/api/scripts/percurso/contas.ts`, que a semente grava. */
-const SENHA = 'Percurso#2026'
-const CORRETOR = { email: 'corretor.percurso@dwaprova.dev', nome: 'Marcos Corretor' }
-const CORRESPONDENTE = { email: 'correspondente.percurso@dwaprova.dev', nome: 'Rita Correspondente' }
-const EMPREENDIMENTO = 'Residencial Percurso'
-/** Task 93: sem unidade, o imóvel do cliente é o empreendimento com a preferência de andar. */
-const ANDAR = 'Térreo'
 const PROTOCOLO = 'PROTO-2026-0001'
 
 const CLIENTE = {
@@ -31,28 +23,6 @@ const CLIENTE = {
 	cpf: '52998224725',
 	telefone: '83999994821',
 	email: 'ana.percurso@example.com',
-}
-
-const pdf = (arquivo: string) => ({
-	name: arquivo,
-	mimeType: 'application/pdf',
-	buffer: readFileSync(join(__dirname, 'fixtures', arquivo)),
-})
-
-/** A primeira leva de quem declara renda formal: o que a sinalização do passo 6 exige. */
-const PRIMEIRA_LEVA = [
-	'Documento de identidade (RG, CPF ou carteira de motorista)',
-	'Comprovante de residência',
-	'Contracheque',
-	'Contracheque',
-] as const
-
-async function entrar(page: Page, email: string): Promise<void> {
-	await page.goto('/dwhub/login')
-	await page.getByLabel('E-mail').fill(email)
-	await page.getByLabel('Senha').fill(SENHA)
-	await page.getByRole('button', { name: /^Entrar$/ }).click()
-	await expect(page).toHaveURL(/\/dwhub$/)
 }
 
 test.describe.configure({ mode: 'serial' })
@@ -193,7 +163,7 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 		// o processo em documentos recebidos espera a análise de crédito (task 65): a fila o põe em "Analisar
 		// crédito". O percurso entra pela lista de financiamentos, como antes
 		await correspondente.getByRole('link', { name: 'Financiamentos' }).click()
-		await correspondente.getByRole('link', { name: CLIENTE.nome }).click()
+		await correspondente.getByRole('link', { name: CLIENTE.nome, exact: true }).click()
 		await expect(correspondente).toHaveURL(/\/dwhub\/financiamentos\/[0-9a-f-]{36}$/)
 		await expect(correspondente.getByRole('heading', { level: 1, name: CLIENTE.nome })).toBeVisible()
 		await expect(correspondente.getByRole('banner')).toContainText(`${EMPREENDIMENTO} · ${ANDAR}`)

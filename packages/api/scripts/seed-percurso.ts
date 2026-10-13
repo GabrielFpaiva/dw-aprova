@@ -30,12 +30,16 @@ const { db } = await import('@shared/db/drizzle')
 const { pool } = await import('@shared/db/drizzle/client')
 const { empreendimento, unidade, usuario } = await import('@shared/db/drizzle/schema')
 const { Papel } = await import('@shared/auth')
-const { TABELAS, truncar } = await import('../tests/support/semear')
+const { TABELAS, semearContaDeAcesso, truncar } = await import('../tests/support/semear')
 
 const EMPREENDIMENTO_ID = '8d4a3f6b-5e7c-4b9d-9e2f-3a4b5c6d7e8f'
 const UNIDADE_ID = '9e5b4a7c-6f8d-4c0e-8f3a-4b5c6d7e8f9a'
 
 await truncar(TABELAS)
+
+// No Supabase local da 5437, `usuario.id` tem FK para `auth.users` (migration 0003): a conta do outro lado
+// vem antes. Num Postgres puro, sem `auth.users`, não há FK e nada é semeado ali.
+for (const conta of [CORRETOR, CORRESPONDENTE, GERENTE]) await semearContaDeAcesso(conta.id)
 
 await db.insert(usuario).values([
 	{ ...CORRETOR, papel: Papel.CORRETOR },
