@@ -7,6 +7,11 @@ export type DomainErrors = 'CLIENTE_JA_TEM_CORRETOR' | 'RENDA_INVALIDA'
  */
 export type ApplicationErrors =
 	| 'CLIENTE_NAO_ENCONTRADO'
+	/**
+	 * A identificação do app passou do limite (task 52, camada 2): o mesmo CPF mais de 5 vezes na hora, ou o
+	 * teto de clientes novos pelo app. 429, sem dizer qual dos dois: a resposta não ajuda quem testa CPFs.
+	 */
+	| 'IDENTIFICACAO_EM_EXCESSO'
 	| 'CLIENTE_NAO_INSERIDO_NEM_ENCONTRADO'
 	/**
 	 * O cadastro manual do Hub achou o CPF **no alcance** de quem cadastra: é o estado "CPF já

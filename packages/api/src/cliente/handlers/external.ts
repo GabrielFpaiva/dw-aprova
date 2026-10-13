@@ -24,5 +24,7 @@ const limiteDeIdentificacao = criarRateLimit()
 export const rotasExternas: RouteRegistrar = rota => {
 	rota.post('/clientes/identificacao', IdentificarCliente, {
 		middlewares: [portaDoApp, limiteDeIdentificacao],
+		// task 52, camada 2: o mesmo CPF demais na hora, ou o teto de clientes novos pelo app
+		erros: { IDENTIFICACAO_EM_EXCESSO: 429 },
 	})
 }

@@ -1,4 +1,7 @@
 import { Cliente } from '@cliente/entities'
+import type { ApplicationErrors } from '@cliente/errors'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { LimiteDeIdentificacao } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -8,6 +11,7 @@ import { Lead } from '@lead/entities'
 import { LeadRepository } from '@lead/repositories'
 import { emitirTokenDeCliente } from '@shared/auth'
 import { CPFSchema } from '@shared/objects'
+import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import type { Transaction } from '@shared/types/UnitOfWork'
@@ -50,6 +54,11 @@ export const IdentificarClienteOutputSchema = z.object({
  *
  * É também a única porta que emite o token do app. Achar e criar devolvem o mesmo formato de
  * propósito: resposta diferente para CPF conhecido diria de fora quem já é cliente.
+ *
+ * **O atrito** (task 52, camada 2, `LimiteDeIdentificacao`): no máximo 5 identificações por CPF por hora, e
+ * um teto de clientes novos pelo app por hora, com alarme no log. Os dois respondem
+ * `IDENTIFICACAO_EM_EXCESSO` (429): o por CPF antes de tocar o banco, o teto só na hora de criar, e quem já
+ * é cliente segue entrando.
  */
 @injectable()
 export class IdentificarCliente extends Handler<
@@ -67,11 +76,14 @@ export class IdentificarCliente extends Handler<
 		private readonly clienteRepository: ClienteRepository,
 		private readonly corretorDoLink: CorretorDoLink,
 		private readonly leads: LeadRepository,
+		private readonly limite: LimiteDeIdentificacao,
 	) {
 		super()
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		if (this.limite.tentativa(input.cpf) === 'excesso')
+			throw new BaseError<ApplicationErrors>('IDENTIFICACAO_EM_EXCESSO')
 		return this.withTransaction(ctx, async transaction => {
 			const existente = await this.clienteRepository.findByCpf(input.cpf, transaction)
 
@@ -94,6 +106,9 @@ export class IdentificarCliente extends Handler<
 				return this.comToken(existente.id.value)
 			}
 
+			// o teto conta só quem seria criado agora: identificar quem já é cliente não para
+			if (this.limite.clienteNovo() === 'excesso')
+				throw new BaseError<ApplicationErrors>('IDENTIFICACAO_EM_EXCESSO')
 			const corretorId = await this.corretor(input.codigoCorretor, ctx, transaction)
 			/**
 			 * `insertOrFind` porque entre a procura acima e a inserção cabe outra chamada:
