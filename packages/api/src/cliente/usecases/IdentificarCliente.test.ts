@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
+import { LimiteDeIdentificacao } from '@cliente/objects'
 import { INSTANCE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
@@ -47,6 +48,10 @@ describe('IdentificarCliente', () => {
 	beforeEach(async () => {
 		await testBed.reset()
 		await semearCorretores()
+		// o limite é singleton e em memória: cada teste começa com as contagens zeradas e os limites padrão
+		testBed
+			.resolve<LimiteDeIdentificacao>(LimiteDeIdentificacao)
+			.configurar({ limitePorCpf: 5, limiteDeNovos: 100 })
 	})
 
 	afterAll(async () => {
@@ -357,6 +362,33 @@ describe('IdentificarCliente', () => {
 			} finally {
 				saida.release()
 			}
+		})
+	})
+
+	/** Task 52, camada 2: o atrito da identificação que vale também com o app no ar. */
+	describe('o limite da identificação (task 52, camada 2)', () => {
+		it('o mesmo CPF passa 5 vezes na hora; a sexta é IDENTIFICACAO_EM_EXCESSO, sem evento, e outro CPF segue', async () => {
+			for (let i = 0; i < 5; i++) await identificarCliente.execute({ cpf: CPF_VALIDO })
+			const { error } = await tryCatchAsync(() => identificarCliente.execute({ cpf: CPF_VALIDO }))
+
+			expect((error as { code?: string }).code).toBe('IDENTIFICACAO_EM_EXCESSO')
+			expect(await eventosDe('identificar_cliente')).toHaveLength(5)
+			expect((await identificarCliente.execute({ cpf: '11144477735' })).clienteId).toBeString()
+		})
+
+		it('acima do teto de clientes novos, criar para com o alarme; quem já é cliente segue entrando', async () => {
+			const alarmes: string[] = []
+			testBed
+				.resolve<LimiteDeIdentificacao>(LimiteDeIdentificacao)
+				.configurar({ limiteDeNovos: 1, alarme: (mensagem: string) => alarmes.push(mensagem) })
+			const { clienteId } = await identificarCliente.execute({ cpf: CPF_VALIDO })
+
+			const { error } = await tryCatchAsync(() => identificarCliente.execute({ cpf: '11144477735' }))
+			expect((error as { code?: string }).code).toBe('IDENTIFICACAO_EM_EXCESSO')
+			expect(await repository.findByCpf('11144477735')).toBeNull()
+			expect(alarmes).toHaveLength(1)
+
+			expect((await identificarCliente.execute({ cpf: CPF_VALIDO })).clienteId).toBe(clienteId)
 		})
 	})
 })

@@ -1,4 +1,5 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
+import { LimiteDeIdentificacao } from './objects'
 import { ClienteRepository, DrizzleClienteRepository, MockClienteRepository } from './repositories'
 import { CadastrarCliente, DeclararRenda, IdentificarCliente, ListarClientes, ObterCliente } from './usecases'
 
@@ -8,6 +9,8 @@ const usecases: InstanceRegistry['mock'] = [
 	{ token: IdentificarCliente, instance: IdentificarCliente },
 	{ token: ListarClientes, instance: ListarClientes },
 	{ token: ObterCliente, instance: ObterCliente },
+	// em memória e singleton no container: o atrito da identificação do app (task 52, camada 2)
+	{ token: LimiteDeIdentificacao, instance: LimiteDeIdentificacao },
 ]
 
 export const INSTANCE_REGISTRY: InstanceRegistry = {

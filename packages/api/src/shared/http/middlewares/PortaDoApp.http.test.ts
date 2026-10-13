@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { rotasExternas as clienteExterno } from '@cliente/handlers'
+import { LimiteDeIdentificacao } from '@cliente/objects'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { rotasExternas as dispositivoExterno } from '@dispositivo/handlers'
 import { INSTANCE_REGISTRY as DISPOSITIVO_REGISTRY } from '@dispositivo/registry'
@@ -77,6 +78,9 @@ describe('porta do app do cliente (APP_DO_CLIENTE_ABERTO)', () => {
 	beforeEach(async () => {
 		await testBed.reset()
 		await semearCorretores()
+		container
+			.resolve<LimiteDeIdentificacao>(LimiteDeIdentificacao)
+			.configurar({ limitePorCpf: 5, limiteDeNovos: 100 })
 	})
 
 	afterEach(() => {
@@ -135,5 +139,16 @@ describe('porta do app do cliente (APP_DO_CLIENTE_ABERTO)', () => {
 			const { body } = await postar(caminho, corpo)
 			expect({ caminho, erro: body.error }).not.toEqual({ caminho, erro: 'ROTA_NAO_ENCONTRADA' })
 		}
+	})
+
+	it('aberto: o sexto pedido do mesmo CPF na hora é 429 IDENTIFICACAO_EM_EXCESSO (task 52, camada 2)', async () => {
+		process.env.APP_DO_CLIENTE_ABERTO = 'true'
+
+		for (let i = 0; i < 5; i++)
+			expect((await postar('/clientes/identificacao', { cpf: CPF })).status).toBe(200)
+		expect(await postar('/clientes/identificacao', { cpf: CPF })).toEqual({
+			status: 429,
+			body: { error: 'IDENTIFICACAO_EM_EXCESSO' },
+		})
 	})
 })
