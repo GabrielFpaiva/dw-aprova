@@ -165,3 +165,19 @@ pela API falsa:
   a atividade acabar. Quem medir "a barra apagou" depois de um `fastForward` cai nisso.
 
 Os itens 1 (percurso) e 3 (PDF real) seguem abertos.
+
+## Como fechou o item 1 (13/10)
+
+Pela decisão de 12/10, ficou num spec à parte, `e2e/percurso-com-correcoes.spec.ts`, na mesma config
+(`playwright.percurso.config.ts`) e com outro cliente. Os passos estão no `README-percurso.md`.
+
+- As constantes e a entrada dos dois percursos foram para `e2e/percurso/comum.ts`.
+- A config padrão ignora o spec novo, como já ignora o da reunião. Conferido com `playwright test --list`.
+- A semente (`scripts/seed-percurso.ts`) cria as contas em `auth.users` antes de inserir em `usuario`.
+  Sem isso, ela falhava na 5437 de hoje, que é o Supabase local (FK da migration 0003).
+- O passo 7 do percurso da reunião procura o link do cliente pelo nome exato. Com dois processos, a A07
+  mostra a coluna de contato, e o link do WhatsApp também casava.
+- Os dois specs passaram duas vezes seguidas (29/29, cerca de 1 min). Vermelho provado no 12a com
+  `correcaoComOCorretor` sempre falso.
+
+Com isso, a task 50 fecha: o item 2 entrou na #252, e o item 3 fica com o PDF sintético (decisão de 12/10).

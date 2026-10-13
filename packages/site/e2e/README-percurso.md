@@ -10,6 +10,21 @@ aprovado. O correspondente registra "Aprovado · 30% do imóvel" pelo "Registrar
 logo depois de aprovar os documentos (passo 8), e o passo 9 segue como antes. Entrou como 8b, e não
 renumerando, para os passos seguirem os da tabela da spec.
 
+## As correções (task 50)
+
+`percurso-com-correcoes.spec.ts` roda na mesma config e na mesma semente, com outro cliente (outro CPF).
+Ele refaz o caminho com as duas voltas que o percurso da reunião não tem:
+
+- **8a** · o correspondente devolve o documento de identidade com um motivo (C03), o corretor vê o
+  motivo na B09 e reanexa, e o aviso diz que o correspondente foi avisado. Na C02, o novo toma a vaga do
+  devolvido (#140), e os quatro são aprovados.
+- **12a** · inconformidade com "A correção é do corretor" (C05). A C02 e a C05 travam a conformidade até
+  o corretor marcar "Corrigido" na B08. Depois, o correspondente usa "Reenviar para análise" na C02 e o
+  passo 13 segue como antes.
+
+Os dois specs rodam juntos em cerca de 1 min. Se a C02 e a C05 ignorarem a correção pendente, o 12a
+falha.
+
 ## Como rodar
 
 Postgres local na 5437, com um banco **local** já migrado. De dentro de `packages/site`:
@@ -21,6 +36,10 @@ PERCURSO_DATABASE_URL='postgres://postgres:postgres@127.0.0.1:5437/<banco local>
 ```
 
 Sem `PERCURSO_DATABASE_URL`, usa o banco `postgres` local (o mesmo que a bateria da API trunca).
+Na 5437 de hoje, o Postgres é o do Supabase local. Lá, `usuario.id` tem FK para `auth.users` (migration
+0003), e a semente cria antes as contas do outro lado (`semearContaDeAcesso`). Um banco à parte no mesmo
+servidor não serve, porque a migration do `pg_cron` só cria a extensão no banco `postgres`. A semente
+trunca o banco: rode com o mutex da 5437, como a bateria da API.
 
 A config (`playwright.percurso.config.ts`) sobe três coisas e derruba as três no fim:
 

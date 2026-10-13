@@ -17,7 +17,8 @@ const SUPABASE = 'http://localhost:3202'
 
 export default defineConfig({
 	testDir: './e2e',
-	testMatch: 'percurso-da-reuniao.spec.ts',
+	// task 50: a devolução e a inconformidade vão num spec à parte, na mesma semente e no mesmo ambiente
+	testMatch: ['percurso-da-reuniao.spec.ts', 'percurso-com-correcoes.spec.ts'],
 	fullyParallel: false,
 	workers: 1,
 	retries: 0,
