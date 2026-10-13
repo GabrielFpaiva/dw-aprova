@@ -136,10 +136,11 @@ Gabriel, e não por mudança de grupo.
 | 22 | [Hub · Busca global da navbar (G01)](https://app.clickup.com/t/86e3ff65f) | sem dono | ✅ #152 (busca global da navbar, recortada por papel) |
 | 23 | [Hub · G02 central de notificações](https://app.clickup.com/t/86e3dbq6d) | Cauet | ✅ #227 (central de notificações e o sino da navbar) (09/10) |
 | 24 | [Hub · Abas do detalhe do cliente do Dono](https://app.clickup.com/t/86e3dbq00) | Gabriel | ✅ #239 (site pronto em #121 e #122; FZBr5 no pen, na story e na régua) (12/10) |
-| 25 | [Hub · Permissões do usuário (D03)](https://app.clickup.com/t/86e3ff6p6) | sem dono | spec em #251, decidida em 12/10 (propostas da spec) |
-| 26 | [Hub · Redistribuir carteira pela linha da equipe (D03)](https://app.clickup.com/t/86e3ff6pj) | sem dono | spec em #251, decidida em 12/10 (propostas da spec); em PR. O aviso a quem recebe a carteira ou os processos fica para uma task à parte (decisão de 12/10), ainda sem número |
+| 25 | [Hub · Permissões do usuário (D03)](https://app.clickup.com/t/86e3ff6p6) | sem dono | ✅ #255 (trocar o papel em toda linha da D03, D03.6; o Gerente que se rebaixa sai da D03) (13/10) |
+| 26 | [Hub · Redistribuir carteira pela linha da equipe (D03)](https://app.clickup.com/t/86e3ff6pj) | sem dono | ✅ #256 (passar a carteira ou os processos pela linha da D03, D03.7 e D03.8). O aviso a quem recebe ficou para a 98 (13/10) |
 | 27 | [Hub · Detalhe e histórico da unidade (A10)](https://app.clickup.com/t/86e3ff6g0) | sem dono | ❌ não vai mais ser feita (08/10): a unidade sai do sistema, ver a 93 |
 | 28 | [Hub · Detalhe de um evento da auditoria (A12)](https://app.clickup.com/t/86e3ff6pu) | sem dono | spec em #251, decidida em 12/10 (propostas da spec) |
+| 98 | [Hub · Avisar quem recebe a carteira ou os processos redistribuídos](https://app.clickup.com/t/86e3pen6d) | sem dono | 26 (decisão de 12/10: task à parte) |
 
 A ordem segue o fluxo principal. **11 a 19** são o que o corretor e o correspondente usam para
 levar um cliente do cadastro à entrega; das que sobram, a 19 é a primeira, logo depois do índice da
@@ -178,7 +179,7 @@ dia. Nenhuma trava o percurso da reunião, que passa de ponta a ponta (A1, #136)
 | 49 | [API · Log de erro sem dado pessoal fora do Router](https://app.clickup.com/t/86e3g513x) · [spec](superpowers/specs/2026-09-30-task-49-log-de-erro-no-middleware-design.md) | sem dono | ✅ #228 (09/10) |
 | 50 | [Testes · Cobertura que faltou](https://app.clickup.com/t/86e3g5155) · [spec](superpowers/specs/2026-09-30-task-50-cobertura-que-faltou-design.md) | sem dono | 🟡 item 2 em #252 (escrita durante a releitura automática); item 1 em andamento; item 3 fica o PDF sintético (decisão de 12/10) |
 | 51 | [Hub · Dar corretor a um cliente](https://app.clickup.com/t/86e3g516e) · [spec](superpowers/specs/2026-09-30-task-51-dar-corretor-a-um-cliente-design.md) | Gabriel | ❌ não vai mais ser feita (08/10): a 63 já cobre |
-| 52 | [Segurança · Emissão do token de cliente](https://app.clickup.com/t/86e3g517y) · [spec](superpowers/specs/2026-09-30-task-52-emissao-do-token-de-cliente-design.md) | Gabriel | camada 1 (rotas do app fechadas por `APP_DO_CLIENTE_ABERTO`) em PR; camadas 2 e 3 junto da task 29 (app) |
+| 52 | [Segurança · Emissão do token de cliente](https://app.clickup.com/t/86e3g517y) · [spec](superpowers/specs/2026-09-30-task-52-emissao-do-token-de-cliente-design.md) | Gabriel | 🟡 camada 1 ✅ #254 (rotas de escrita do app fechadas por `APP_DO_CLIENTE_ABERTO`); camadas 2 e 3 junto da task 29 (app) |
 
 Cada task de 32 a 52 tem uma spec (`superpowers/specs/2026-09-30-task-NN-*-design.md`) com como é hoje
 (arquivo:linha), o que muda, o que fica fora, as perguntas para o Gabriel e o critério de pronto. As
