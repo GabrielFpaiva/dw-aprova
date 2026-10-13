@@ -59,6 +59,15 @@ export class EditarPermissoes extends Handler<
 				throw new BaseError<ApplicationErrors>('USUARIO_NAO_ENCONTRADO')
 			}
 
+			/**
+			 * O papel que a pessoa já tem não é troca (spec da 25, review da #255). Conferido com a linha
+			 * travada: o diálogo velho (outro Gerente trocou antes) gravava e deixava na trilha um evento com
+			 * `de` e `para` iguais.
+			 */
+			if (alvo.papel === input.papel) {
+				throw new BaseError<ApplicationErrors>('PAPEL_SEM_MUDANCA', { papel: alvo.papel })
+			}
+
 			/** Rebaixar o último Gerente deixa a casa sem Gerente, igual a desativá-lo. */
 			if (input.papel !== Papel.GERENTE) {
 				await garantirQueNaoEOUltimoGerente(this.usuarioRepository, alvo, transaction)

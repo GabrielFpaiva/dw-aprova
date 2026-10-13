@@ -42,3 +42,5 @@ export type ApplicationErrors =
 	| 'CARTEIRA_NAO_VAZIA'
 	/** O correspondente com processo aberto só troca de papel depois de passá-los adiante (task 69). */
 	| 'PROCESSOS_NAO_VAZIOS'
+	/** A troca de papel para o que a pessoa já tem (task 25): nada a gravar nem a auditar. */
+	| 'PAPEL_SEM_MUDANCA'

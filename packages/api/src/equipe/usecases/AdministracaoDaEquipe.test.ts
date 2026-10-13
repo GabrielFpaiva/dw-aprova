@@ -312,6 +312,24 @@ describe('administração da equipe', () => {
 		})
 	})
 
+	/**
+	 * Spec da 25 (review da #255): a troca para o papel que a pessoa já tem não é troca. Com um diálogo velho
+	 * (outro Gerente trocou antes), a API gravava e deixava na trilha um `editar_permissoes` com `de` e `para`
+	 * iguais. Agora recusa, sem gravar nem auditar.
+	 */
+	it('o mesmo papel é PAPEL_SEM_MUDANCA, sem evento na trilha', async () => {
+		const admin = await criar(Papel.GERENTE, 'admin')
+		const corretor = await criar(Papel.CORRETOR, 'corretor')
+
+		const { error } = await tryCatchAsync(() =>
+			editar.execute({ id: corretor.id.value, papel: Papel.CORRETOR }, como(admin.id.value, Papel.GERENTE)),
+		)
+
+		expect((error as BaseError<string>).code).toBe('PAPEL_SEM_MUDANCA')
+		expect(await eventosDe('editar_permissoes')).toHaveLength(0)
+		expect((await usuarios.findById(corretor.id.value))?.papel).toBe(Papel.CORRETOR)
+	})
+
 	it('trocar de papel não devolve nem retira o código do corretor', async () => {
 		const admin = await criar(Papel.GERENTE, 'admin')
 		const corretor = await criar(Papel.CORRETOR, 'corretor')

@@ -86,6 +86,7 @@ export interface EquipeProps {
 export function Equipe(props: EquipeProps) {
 	// a API da task 92 manda o campo em toda linha (nulo sem número); a de antes, em nenhuma
 	const comContato = props.pessoas.some(p => p.whatsapp !== undefined)
+	const maisAcoes = Math.max(0, ...props.pessoas.map(p => p.acoes.length))
 	const rotuloDaAba = (aba: { id: AbaEquipe; rotulo: string }) =>
 		props.doGerente && aba.id === 'ADMINISTRADORES' ? 'Gerentes' : aba.rotulo
 	// "Desativados" é a situação do acesso, não um perfil: fica só na aba
@@ -164,6 +165,7 @@ export function Equipe(props: EquipeProps) {
 				<section
 					className="dwhub-equipe-tabela"
 					data-com-contato={comContato || undefined}
+					data-acoes-largas={maisAcoes > 2 || undefined}
 					aria-label="Pessoas da equipe"
 					// biome-ignore lint/a11y/noNoninteractiveTabindex: região rolável precisa receber foco para as setas do teclado
 					tabIndex={0}
@@ -184,7 +186,8 @@ export function Equipe(props: EquipeProps) {
 							{ rotulo: 'CARTEIRA / CARGA', largura: 170, alinhar: 'right' },
 							{ rotulo: 'ÚLTIMA ATIVIDADE', largura: 140, alinhar: 'right' },
 							{ rotulo: 'SITUAÇÃO', largura: 175 },
-							{ rotulo: 'AÇÕES', largura: 190, acoes: true },
+							// três ações na linha (Redistribuir, Trocar papel, Desativar: task 25) pedem a coluna do D03
+							{ rotulo: 'AÇÕES', largura: maisAcoes > 2 ? 280 : 190, acoes: true },
 						]}
 						linhas={props.pessoas.map(p => ({
 							id: p.id,

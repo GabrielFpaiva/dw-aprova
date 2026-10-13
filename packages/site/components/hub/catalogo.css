@@ -4497,6 +4497,15 @@ html:has(.dwhub-fundo-escurecido) {
 	.dwhub-equipe-tabela[data-com-contato] > .dwhub-tabela {
 		min-width: 1260px;
 	}
+
+	/* Task 25: com "Trocar papel", a coluna AÇÕES do D03 vai de 190 a 280 px, e a tabela cresce o mesmo */
+	.dwhub-equipe-tabela[data-acoes-largas] > .dwhub-tabela {
+		min-width: 1220px;
+	}
+
+	.dwhub-equipe-tabela[data-com-contato][data-acoes-largas] > .dwhub-tabela {
+		min-width: 1350px;
+	}
 }
 
 @media (max-width: 900px) {

@@ -1,3 +1,4 @@
+import { papelLegivel } from '../papeis'
 import { ErroDaApi } from './api'
 import { textoGeralDaAcao } from './falhas'
 
@@ -115,6 +116,63 @@ export function mensagemDoErroDaEquipe(erro: unknown, destino?: string, papel = 
 		default:
 			return GENERICA
 	}
+}
+
+const PASSE_A_CARTEIRA = 'Passe a carteira pelo "Redistribuir" da linha antes de trocar o papel.'
+const PASSE_OS_PROCESSOS = 'Passe os processos pelo "Redistribuir" da linha antes de trocar o papel.'
+
+/**
+ * Task 25 (D03.6): o que impede a troca de papel, pela carga que a linha mostra. O corretor com carteira
+ * e o correspondente com processo aberto só podem sair do papel depois de passar o que têm (a API recusa
+ * com `CARTEIRA_NAO_VAZIA`/`PROCESSOS_NAO_VAZIOS`); como qualquer troca tira a pessoa do papel, o
+ * diálogo abre com o botão desligado e diz o que fazer antes. `null`: pode trocar.
+ */
+export function quemSegueATrocaDePapel(p: {
+	nome: string
+	papel: string
+	carga: number | null
+}): string | null {
+	const n = p.carga ?? 0
+	if (n <= 0) return null
+	if (p.papel === 'CORRETOR')
+		return `${p.nome} tem ${n} ${n === 1 ? 'cliente' : 'clientes'} na carteira. ${PASSE_A_CARTEIRA}`
+	if (p.papel === 'CORRESPONDENTE')
+		return `${p.nome} tem ${n} ${n === 1 ? 'processo aberto' : 'processos abertos'}. ${PASSE_OS_PROCESSOS}`
+	return null
+}
+
+/** O que muda com o papel escolhido (D03.6); nada antes de escolher. O papel vem do banco a cada requisição. */
+export function textoDaTrocaDePapel(nome: string, papel: string): string | null {
+	if (!papel) return null
+	return `${nome} passa a usar o Hub como ${papelLegivel(papel)} já no próximo clique. A troca fica na auditoria.`
+}
+
+/** A recusa de `PATCH /equipe/:id/papel` (task 25). */
+export function mensagemDoErroDaTrocaDePapel(erro: unknown, nome: string): string {
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
+	if (!(erro instanceof ErroDaApi)) return GENERICA
+	switch (erro.codigo) {
+		case 'ULTIMO_GERENTE':
+			return 'A equipe precisa de pelo menos um Gerente. Troque o papel de outra pessoa para Gerente antes.'
+		// a carteira da API conta mais que os clientes da linha: negociações, interesses e visitas
+		case 'CARTEIRA_NAO_VAZIA':
+			return `${nome} ainda tem carteira (clientes, negociações ou visitas). ${PASSE_A_CARTEIRA}`
+		case 'PROCESSOS_NAO_VAZIOS':
+			return `${nome} ainda tem processos abertos. ${PASSE_OS_PROCESSOS}`
+		case 'USUARIO_NAO_ENCONTRADO':
+			return `${nome} não está mais na equipe. Recarregue a página.`
+		// review da #255: o diálogo velho; quem chama relê a D03 e fecha o diálogo
+		case 'PAPEL_SEM_MUDANCA':
+			return `${nome} já está com esse papel: outra pessoa trocou antes. A lista foi atualizada.`
+		default:
+			return GENERICA
+	}
+}
+
+/** O aviso de quem trocou o próprio papel e saiu da D03 para a raiz do papel novo (spec da 25). */
+export function avisoDoProprioPapel(papel: string): string {
+	return `Agora você usa o Hub como ${papelLegivel(papel)}.`
 }
 
 /** O texto que a D01 mostra quando a API recusa liberar ou recusar um pedido de acesso ao documento. */

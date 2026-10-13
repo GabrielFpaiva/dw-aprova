@@ -347,6 +347,10 @@
 				"label": "D03.5 · Reenviar convite"
 			},
 			{
+				"node": "ifutS",
+				"label": "D03.6 · Trocar papel"
+			},
+			{
 				"node": "yr68K",
 				"label": "D04 · Clientes (A03)"
 			},

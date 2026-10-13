@@ -1114,7 +1114,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					acoes: !l.ativo
 						? (['REATIVAR'] as const)
 						: l.papel === 'CORRETOR' || l.papel === 'CORRESPONDENTE'
-							? (['REDISTRIBUIR', 'DESATIVAR'] as const)
+							? (['REDISTRIBUIR', 'PERMISSOES', 'DESATIVAR'] as const)
 							: (['PERMISSOES', 'DESATIVAR'] as const),
 				}
 			}),
