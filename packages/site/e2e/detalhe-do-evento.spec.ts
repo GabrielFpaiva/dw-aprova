@@ -1,0 +1,112 @@
+import { expect, type Page, type Route, test } from '@playwright/test'
+import { mockLoginComSucesso } from './helpers/supabase-mock'
+
+/**
+ * Task 28 (decisão de 12/10): o "Ver detalhe" de cada linha da A12 abre o painel à direita com o que a
+ * trilha gravou; Esc e "Fechar" voltam à lista. Sem leitura nova: a API é falsa e só serve a lista.
+ */
+
+const API = 'http://localhost:3101'
+const NEGOCIACAO = '4f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+
+const json = (route: Route, corpo: unknown) =>
+	route.fulfill({
+		status: 200,
+		contentType: 'application/json',
+		headers: { 'access-control-allow-origin': '*' },
+		body: JSON.stringify(corpo),
+	})
+
+async function abrirAuditoria(page: Page) {
+	const leituras: string[] = []
+	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
+	await page.route(`${API}/equipe/me`, route =>
+		json(route, { id: 'e2e', nome: 'Ana Lima', papel: 'GERENTE' }),
+	)
+	await page.route(/\/hub\/(gerente|dono)\/visao-geral/, route => route.fulfill({ status: 500, body: '' }))
+	await page.route(new RegExp(`^${API}/hub/admin/auditoria`), route => {
+		leituras.push(route.request().url())
+		return json(route, {
+			total: 2,
+			autores: [],
+			eventos: [
+				{
+					id: 'ev1',
+					em: '2026-08-20T11:20:00.000Z',
+					acao: 'trocar_unidade',
+					entidade: 'negociacao',
+					entidadeId: NEGOCIACAO,
+					autor: 'Gabriel Ferreira',
+					papel: 'GERENTE',
+					cliente: 'Carlos Henrique Lima',
+					dados: { motivo: 'o cliente pediu um andar mais alto', campoNovo: 'valor novo' },
+				},
+				{
+					id: 'ev2',
+					em: '2026-08-20T10:00:00.000Z',
+					acao: 'aprovar_documento',
+					entidade: 'documento',
+					entidadeId: 'd1',
+					autor: null,
+					papel: null,
+					cliente: null,
+					dados: {},
+				},
+			],
+		})
+	})
+	await page.goto('/dwhub/login')
+	await page.getByLabel('E-mail').fill('ana@dwaprova.com.br')
+	await page.getByLabel('Senha').fill('senha-correta-123')
+	await page.getByRole('button', { name: /^Entrar$/ }).click()
+	await expect(page).toHaveURL(/\/dwhub$/, { timeout: 30_000 })
+	await page.goto('/dwhub/auditoria')
+	await expect(page.getByText('2 eventos no período')).toBeVisible({ timeout: 30_000 })
+	return leituras
+}
+
+test.describe('A12 · detalhe de um evento', () => {
+	test('a linha abre o painel com o que a trilha gravou, e o Esc devolve o foco à linha', async ({
+		page,
+	}) => {
+		const leituras = await abrirAuditoria(page)
+		const antes = leituras.length
+		const verDetalhe = page.getByRole('button', { name: 'Ver detalhe' }).first()
+
+		await verDetalhe.click()
+		const painel = page.getByRole('dialog')
+		await expect(painel).toBeVisible()
+		await expect(painel.getByText('20/08/2026 · 08:20')).toBeVisible()
+		await expect(painel.getByText('Gabriel Ferreira · Gerente')).toBeVisible()
+		await expect(painel.getByRole('link', { name: 'Abrir a negociação' })).toHaveAttribute(
+			'href',
+			`/dwhub/negociacoes/${NEGOCIACAO}`,
+		)
+		await expect(painel.getByText('o cliente pediu um andar mais alto', { exact: true })).toBeVisible()
+		// a chave sem rótulo sai com o nome cru (decisão de 12/10)
+		await expect(painel.getByText('campoNovo')).toBeVisible()
+		// sem leitura nova: o painel usa o que a lista trouxe
+		expect(leituras.length).toBe(antes)
+
+		await page.keyboard.press('Escape')
+		await expect(painel).toHaveCount(0)
+		await expect(verDetalhe).toBeFocused()
+	})
+
+	test('o evento do sistema, sem cliente nem dados, fecha pelo botão', async ({ page }) => {
+		await abrirAuditoria(page)
+
+		await page.getByRole('button', { name: 'Ver detalhe' }).nth(1).click()
+		const painel = page.getByRole('dialog')
+		await expect(painel.getByText('Sistema', { exact: true })).toBeVisible()
+		await expect(painel.getByText('Dados registrados')).toHaveCount(0)
+		await expect(painel.getByRole('link')).toHaveCount(0)
+		await painel.getByRole('button', { name: 'Fechar' }).click()
+		await expect(painel).toHaveCount(0)
+	})
+
+	test('a navbar não tem mais o "Ver detalhe" solto', async ({ page }) => {
+		await abrirAuditoria(page)
+		await expect(page.getByRole('navigation').getByRole('button', { name: 'Ver detalhe' })).toHaveCount(0)
+	})
+})

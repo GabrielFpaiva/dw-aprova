@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { alvoDoEvento, autorDoEvento, leituraDaAcao } from './leituraDaAuditoria'
+import {
+	alvoDoEvento,
+	autorDoEvento,
+	destinoDoEvento,
+	leituraDaAcao,
+	paresDoEvento,
+} from './leituraDaAuditoria'
 
 const evento = (
 	acao: string,
@@ -483,5 +489,75 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 				),
 			),
 		).toBe('motivo novo · contato de 30/10/2026')
+	})
+})
+
+/** Task 28 (decisão de 12/10): o painel do evento mostra o que a trilha gravou, sem nada além. */
+describe('hub · detalhe de um evento da auditoria (A12.1)', () => {
+	it('cada dado vira um par; a chave conhecida tem rótulo, a nova sai com o nome cru', () => {
+		expect(
+			paresDoEvento({
+				entidade: 'documento',
+				dados: { motivo: 'renda por extrato', protocolo: '8.7654.3210', chaveNova: 'x' },
+			}),
+		).toEqual([
+			{ rotulo: 'Motivo', valor: 'renda por extrato' },
+			{ rotulo: 'Protocolo', valor: '8.7654.3210' },
+			{ rotulo: 'chaveNova', valor: 'x' },
+		])
+	})
+
+	it('os valores saem legíveis: código pelo rótulo da tela, sim e não, vazio como travessão, lista', () => {
+		expect(
+			paresDoEvento({
+				entidade: 'negociacao',
+				dados: {
+					de: 'EM_NEGOCIACAO',
+					ativo: false,
+					descricao: null,
+					vazio: '',
+					clientes: 12,
+					etapas: ['UM', 'DOIS'],
+				},
+			}).map(p => p.valor),
+		).toEqual(['Em negociação', 'Não', '—', '—', '12', 'Um, Dois'])
+	})
+
+	it('id cru sai encurtado, com o inteiro à parte para quem precisa', () => {
+		expect(
+			paresDoEvento({ entidade: 'usuario', dados: { destinoId: '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731' } }),
+		).toEqual([
+			{ rotulo: 'Destino (id)', valor: '3f1a9c62…', inteiro: '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731' },
+		])
+	})
+
+	it('data sai com dia e hora; objeto, como texto', () => {
+		const [quando, mudanca] = paresDoEvento({
+			entidade: 'regra_operacional',
+			dados: { expiraEm: new Date('2026-10-12T12:51:00Z'), depois: { prazo: 3 } },
+		})
+		expect(quando).toEqual({ rotulo: 'Expira em', valor: '12/10/2026 · 09:51' })
+		expect(mudanca).toEqual({ rotulo: 'Depois', valor: '{"prazo":3}' })
+	})
+
+	it('sem dado, nenhum par', () => {
+		expect(paresDoEvento({ entidade: 'cliente', dados: {} })).toEqual([])
+	})
+
+	it('o registro leva à tela dele quando ela existe para o Gerente', () => {
+		const ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+		expect(destinoDoEvento({ entidade: 'negociacao', entidadeId: ID })).toEqual({
+			rotulo: 'Abrir a negociação',
+			href: `/dwhub/negociacoes/${ID}`,
+		})
+		expect(destinoDoEvento({ entidade: 'cliente', entidadeId: ID })?.href).toBe(`/dwhub/clientes/${ID}`)
+		expect(destinoDoEvento({ entidade: 'processo_caixa', entidadeId: ID })?.href).toBe(
+			`/dwhub/financiamentos/${ID}`,
+		)
+		expect(destinoDoEvento({ entidade: 'pedido_titular', entidadeId: ID })?.href).toBe(
+			`/dwhub/pedidos-do-titular/${ID}`,
+		)
+		expect(destinoDoEvento({ entidade: 'usuario', entidadeId: ID })).toBeNull()
+		expect(destinoDoEvento({ entidade: 'regra_operacional', entidadeId: 'unica' })).toBeNull()
 	})
 })

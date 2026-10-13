@@ -1,6 +1,6 @@
-import { Calendar, List, ScanSearch, Search, Shield, User } from 'lucide-react'
+import { Calendar, List, Search, Shield, User } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { comTodos, opcoesDePeriodo, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
-import { pendente } from '@/lib/hub/pendencias'
 import { Cabecalho } from '../Cabecalho'
 import { type EventoAuditado, ListaDeEventos } from '../ListaDeEventos'
 import { Paginacao, type PaginacaoProps } from '../Paginacao'
@@ -75,6 +75,8 @@ export interface AuditoriaProps {
 		perfil?: PerfilDaA12 | null
 	}) => void
 	aoBuscar?: (texto: string) => void
+	/** O painel do evento aberto (A12.1, task 28), por cima da lista. */
+	detalhe?: ReactNode
 }
 
 /** A12 · Admin — auditoria (s8Vq40). */
@@ -83,19 +85,9 @@ export function Auditoria(props: AuditoriaProps) {
 	const pessoas = comTodos('Todas as pessoas', filtros.pessoas)
 	const filtrando = Boolean(filtros.categoria || filtros.pessoa || filtros.perfil || filtros.busca.trim())
 	return (
-		// O pen destaca "Visão geral" e põe "Ver detalhe" como ação da navbar nesta tela — achados
-		// contra o pen, espelhados até o desenho decidir.
-		<TelaHub
-			navbar={{
-				ativa: 'visao-geral',
-				iniciais: props.iniciais,
-				acao: {
-					rotulo: 'Ver detalhe',
-					icone: ScanSearch,
-					aoClicar: pendente('detalhe-do-evento-de-auditoria'),
-				},
-			}}
-		>
+		// O pen destaca "Visão geral" nesta tela — achado contra o pen, espelhado até o desenho decidir. O
+		// "Ver detalhe" da navbar saiu com a task 28: ele não tinha evento escolhido; o detalhe é o da linha.
+		<TelaHub navbar={{ ativa: 'visao-geral', iniciais: props.iniciais }}>
 			<Cabecalho
 				titulo="Auditoria"
 				subtitulo="Registro imutável de quem fez o quê, quando e sobre qual cliente ou unidade"
@@ -153,6 +145,7 @@ export function Auditoria(props: AuditoriaProps) {
 				<ListaDeEventos eventos={props.eventos} aoVerDetalhe={id => props.aoVerDetalhe?.(id)} />
 				{props.paginacao ? <Paginacao {...props.paginacao} /> : null}
 			</Painel>
+			{props.detalhe}
 		</TelaHub>
 	)
 }

@@ -24,7 +24,7 @@ export type TipoEventoAuditoria =
 	| 'CORRESPONDENTE_ATRIBUIDO'
 	| 'NEGOCIACAO_INICIADA'
 
-const TIPO: Record<
+export const TIPO_DO_EVENTO: Record<
 	TipoEventoAuditoria,
 	{ icone: LucideIcon; tom: 'info' | 'danger' | 'warn' | 'green' | 'neutro' }
 > = {
@@ -64,7 +64,7 @@ export function ListaDeEventos({
 	aoVerDetalhe?: (id: string) => void
 }) {
 	return eventos.map(evento => {
-		const tipo = TIPO[evento.tipo]
+		const tipo = TIPO_DO_EVENTO[evento.tipo]
 		return (
 			<div key={evento.id} className="dwhub-evento">
 				{evento.dia ? (

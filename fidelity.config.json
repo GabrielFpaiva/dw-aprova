@@ -57,6 +57,10 @@
 				"label": "A12 · Auditoria"
 			},
 			{
+				"node": "Fl2H2",
+				"label": "A12.1 · Detalhe do evento"
+			},
+			{
 				"node": "RbIGx",
 				"label": "G05 · Regras operacionais"
 			}

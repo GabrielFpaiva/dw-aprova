@@ -12,7 +12,7 @@ import { ehPapelConhecido, papelLegivel } from '@/lib/papeis'
 import { rotuloDoMes } from './desempenho'
 import { ETAPA_DO_FINANCEIRO, type EtapaDoFinanceiro } from './financeiro'
 import { diaDoContato, motivoDoFollowUp } from './followUp'
-import { dinheiro, percentual } from './formatar'
+import { dataHora, dinheiro, percentual } from './formatar'
 import { rotuloDaTriagem } from './triagem'
 
 /** Só a inicial desce; o nome que começa por sigla ("FGTS") fica como está. */
@@ -525,4 +525,109 @@ export function autorDoEvento(evento: {
 	if (evento.autor) return { nome: evento.autor, perfil: evento.papel ? papelLegivel(evento.papel) : null }
 	if (evento.autorTipo === 'CLIENTE') return { nome: 'Cliente', perfil: 'pelo app' }
 	return { nome: 'Sistema', perfil: null }
+}
+
+/**
+ * Os rótulos das chaves de `dados` que a trilha mais grava (`shared/auditoria/acoes.ts`, na API). A chave
+ * que não está aqui sai com o nome cru (decisão de 12/10): esconder seria perder o que a trilha guardou.
+ */
+const ROTULO_DO_DADO: Record<string, string> = {
+	motivo: 'Motivo',
+	de: 'De',
+	para: 'Para',
+	etapa: 'Etapa',
+	estado: 'Estado',
+	situacao: 'Situação',
+	resultado: 'Resultado',
+	tipo: 'Tipo',
+	finalidade: 'Finalidade',
+	descricao: 'Descrição',
+	protocolo: 'Protocolo',
+	banco: 'Banco',
+	valor: 'Valor',
+	forma: 'Forma',
+	ativo: 'Ativo',
+	papel: 'Papel',
+	destinoId: 'Destino (id)',
+	destinoNome: 'Destino',
+	origemId: 'Origem (id)',
+	origemNome: 'Origem',
+	corretorId: 'Corretor (id)',
+	corretorNome: 'Corretor',
+	correspondenteId: 'Correspondente (id)',
+	processoId: 'Processo (id)',
+	processoIds: 'Processos (ids)',
+	leadId: 'Lead (id)',
+	clientes: 'Clientes',
+	negociacoes: 'Negociações',
+	interesses: 'Interesses',
+	visitas: 'Visitas',
+	leads: 'Leads',
+	triagensDevolvidas: 'Triagens devolvidas',
+	consentimento: 'Consentimento',
+	plataforma: 'Plataforma',
+	expiraEm: 'Expira em',
+	numero: 'Número',
+	bloco: 'Bloco',
+	depois: 'Depois',
+	antes: 'Antes',
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const CODIGO = /^[A-Z][A-Z0-9_]*$/
+
+export interface ParDoEvento {
+	rotulo: string
+	valor: string
+	/** O id inteiro, quando o valor é ele encurtado. */
+	inteiro?: string
+}
+
+const comInicialMaiuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1)
+
+function valorDoDado(entidade: string, valor: unknown): Omit<ParDoEvento, 'rotulo'> {
+	if (valor === null || valor === undefined || valor === '') return { valor: '—' }
+	if (typeof valor === 'boolean') return { valor: valor ? 'Sim' : 'Não' }
+	if (typeof valor === 'number') return { valor: valor.toLocaleString('pt-BR') }
+	if (valor instanceof Date) return { valor: dataHora(valor) }
+	if (typeof valor === 'string') {
+		if (UUID.test(valor)) return { valor: `${valor.slice(0, 8)}…`, inteiro: valor }
+		if (CODIGO.test(valor)) return { valor: comInicialMaiuscula(rotuloDoValor(entidade, valor)) }
+		return { valor }
+	}
+	if (Array.isArray(valor)) {
+		const itens = valor.map(item => valorDoDado(entidade, item))
+		const inteiro = itens.some(i => i.inteiro) ? valor.map(String).join(', ') : undefined
+		return { valor: itens.map(i => i.valor).join(', '), ...(inteiro ? { inteiro } : {}) }
+	}
+	return { valor: JSON.stringify(valor) }
+}
+
+/**
+ * O painel do evento (A12.1, task 28): cada chave de `dados` vira um par rótulo/valor, na ordem gravada.
+ * Só o que a trilha guardou, sem leitura nova.
+ */
+export function paresDoEvento(evento: { entidade: string; dados: Record<string, unknown> }): ParDoEvento[] {
+	return Object.entries(evento.dados).map(([chave, valor]) => ({
+		rotulo: ROTULO_DO_DADO[chave] ?? chave,
+		...valorDoDado(evento.entidade, valor),
+	}))
+}
+
+/** As telas que o Gerente abre por id: o registro do evento leva a elas (A12.1). */
+// o caminho inteiro, com o id: o teste de rotas (`rotasDoHub.test.ts`) confere cada um contra `app/`
+const TELA_DA_ENTIDADE: Record<string, { rotulo: string; caminho: (id: string) => string }> = {
+	cliente: { rotulo: 'Abrir o cliente', caminho: id => `/dwhub/clientes/${id}` },
+	negociacao: { rotulo: 'Abrir a negociação', caminho: id => `/dwhub/negociacoes/${id}` },
+	processo_caixa: { rotulo: 'Abrir o financiamento', caminho: id => `/dwhub/financiamentos/${id}` },
+	pedido_titular: { rotulo: 'Abrir o pedido do titular', caminho: id => `/dwhub/pedidos-do-titular/${id}` },
+}
+
+export function destinoDoEvento(evento: {
+	entidade: string
+	entidadeId: string
+}): { rotulo: string; href: string } | null {
+	const tela = TELA_DA_ENTIDADE[evento.entidade]
+	if (!tela || !UUID.test(evento.entidadeId)) return null
+	return { rotulo: tela.rotulo, href: tela.caminho(evento.entidadeId) }
 }

@@ -1,14 +1,20 @@
 'use client'
 
-import { ScanSearch } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
+import { useState } from 'react'
 import { useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, lerFiltro, lerId, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
-import { hora } from '@/lib/hub/formatar'
+import { dataHora, hora } from '@/lib/hub/formatar'
 import { papelDoFiltroNaApi } from '@/lib/hub/gerente'
-import { alvoDoEvento, autorDoEvento, leituraDaAcao } from '@/lib/hub/leituraDaAuditoria'
+import {
+	alvoDoEvento,
+	autorDoEvento,
+	destinoDoEvento,
+	leituraDaAcao,
+	paresDoEvento,
+} from '@/lib/hub/leituraDaAuditoria'
 import { lerPagina, type PaginaDaLista } from '@/lib/hub/paginacao'
-import { pendente } from '@/lib/hub/pendencias'
 import { useBuscaNaUrl, useFiltrosNaUrl, usePaginaNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import {
@@ -19,6 +25,7 @@ import {
 	PERIODOS_DA_A12,
 	type PerfilDaA12,
 } from '../Auditoria'
+import { DetalheDoEvento } from '../DetalheDoEvento'
 
 /** O que `GET /hub/admin/auditoria` devolve (TrilhaDeAuditoriaOutputSchema, na API). */
 interface TrilhaLida {
@@ -70,7 +77,9 @@ export function AuditoriaConectada({ iniciais }: { iniciais: string }) {
 	)
 	const lida = leitura.estado === 'pronta' ? leitura.dados : undefined
 	const paginas = usePaginaNaUrl(consulta, trocar, lida?.pagina, lida?.eventos.length ?? 0, leitura.relendo)
-	const navbar = { ativa: undefined, iniciais, acao: { rotulo: 'Ver detalhe', icone: ScanSearch } }
+	const navbar = { ativa: undefined, iniciais }
+	/** O evento do painel (A12.1, task 28); some se a página ou o filtro o tirou da lista. */
+	const [aberto, setAberto] = useState<string | null>(null)
 	if (leitura.estado !== 'pronta')
 		return (
 			<EstadoDaTela
@@ -81,6 +90,7 @@ export function AuditoriaConectada({ iniciais }: { iniciais: string }) {
 		)
 
 	const { total, eventos, autores } = leitura.dados
+	const evento = aberto ? eventos.find(e => e.id === aberto) : undefined
 	return (
 		<Auditoria
 			paginacao={{ pagina: leitura.dados.pagina, unidade: 'eventos', aoIrPara: paginas.aoIrPara }}
@@ -104,7 +114,24 @@ export function AuditoriaConectada({ iniciais }: { iniciais: string }) {
 			}
 			aoBuscar={busca.aoMudar}
 			contagem={`${total} ${total === 1 ? 'evento' : 'eventos'} no período`}
-			aoVerDetalhe={pendente('detalhe-do-evento-de-auditoria')}
+			aoVerDetalhe={setAberto}
+			detalhe={
+				<AnimatePresence>
+					{evento ? (
+						<DetalheDoEvento
+							key={evento.id}
+							{...leituraDaAcao(evento.acao, evento.dados)}
+							quando={dataHora(evento.em)}
+							autor={autorDoEvento(evento)}
+							cliente={evento.cliente}
+							alvo={alvoDoEvento(evento)}
+							destino={destinoDoEvento(evento)}
+							pares={paresDoEvento(evento)}
+							aoFechar={() => setAberto(null)}
+						/>
+					) : null}
+				</AnimatePresence>
+			}
 			eventos={eventos.map(e => ({
 				id: e.id,
 				hora: hora(e.em),

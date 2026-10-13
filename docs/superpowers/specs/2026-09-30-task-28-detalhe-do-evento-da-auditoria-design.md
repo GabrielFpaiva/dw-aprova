@@ -65,3 +65,19 @@
 ## Tamanho
 
 Pequena-média: tela e pen; sem API.
+
+## Como fechou (12/10)
+
+As quatro propostas foram decididas pelo Gabriel em 12/10.
+
+- **Painel à direita** (A12.1, `Fl2H2`, `gerente/DetalheDoEvento.tsx`), aberto pelo "Ver detalhe" da linha.
+  Mostra quem, o cliente, sobre o quê, um link para a tela do registro (cliente, negociação, financiamento
+  ou pedido do titular) e os dados gravados. Tem foco preso e Esc, e o foco volta à linha ao fechar.
+  Não faz leitura nova: usa o evento que a lista já trouxe. Se a página ou o filtro tira o evento da
+  lista, o painel fecha.
+- Os pares vêm de `paresDoEvento` (`leituraDaAuditoria.ts`):
+  - a chave conhecida ganha rótulo, e a nova aparece com o nome cru;
+  - código vira o rótulo da tela, booleano vira sim/não e data sai com dia e hora;
+  - id aparece encurtado, com o valor inteiro no `title`.
+- O "Ver detalhe" da navbar da A12 saiu do código e do pen (`s8Vq40`).
+- Não há URL própria. Fica para quando houver uma leitura de um evento por id.
