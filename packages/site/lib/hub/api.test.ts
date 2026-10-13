@@ -170,6 +170,16 @@ describe('hub · o que uma chamada faz com o cache', () => {
 	})
 
 	/**
+	 * Review da #256 (Codex): o Gerente que se rebaixa sai da D03, mas a escrita relia a D03 já com o papel
+	 * novo, e o 403 podia trocar a tela pelo erro enquanto a saída carregava. A escrita que pede `semReler`
+	 * não relê as telas abertas; quem pediu cuida do que vem depois.
+	 */
+	it('a escrita que pede para não reler não invalida', () => {
+		expect(invalidaOCache('PATCH', true)).toBe(false)
+		expect(invalidaOCache('PATCH', false)).toBe(true)
+	})
+
+	/**
 	 * Auditoria de 29/09: o perfil (`/equipe/me`) não muda com as ações do Hub, e relê-lo a cada
 	 * escrita só dava chance de a falha dele desmontar a tela pelo `ExigePapel`.
 	 */

@@ -2,24 +2,35 @@
 
 import { UserPlus } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { corpoDoConvite } from '@/lib/hub/conviteDeCorretor'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, casaComTexto, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { duracaoDesde, esperaDesde } from '@/lib/hub/formatar'
 import {
+	avisoDaRedistribuicao,
+	avisoDoProprioPapel,
+	type CarteiraMovida,
 	conviteNestaOrigem,
 	destinosDaCarteira,
 	exigeDestino,
 	mensagemDoErroDaEquipe,
+	mensagemDoErroDaRedistribuicao,
+	mensagemDoErroDaTrocaDePapel,
 	mensagemDoErroDoConvite,
 	pedeDestino,
+	quemSegueATrocaDePapel,
+	redistribuicaoEmTelaVelha,
 } from '@/lib/hub/gerente'
+import { navegar } from '@/lib/hub/navegacao'
 import { pendente } from '@/lib/hub/pendencias'
+import { usePerfil } from '@/lib/hub/perfil'
 import { useAcao } from '@/lib/hub/useAcao'
 import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { papelLegivel } from '@/lib/papeis'
+import { useAvisar } from '../../AvisoDoHub'
+import { AvisoFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { TomSelo } from '../../Selo'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
@@ -27,6 +38,8 @@ import { ConvidarUsuario, LinkDoConvite, ReenviarConvite, type ValoresDoConvite 
 import { ConfirmarDesativacao, DesativarCorretor } from '../DesativarCorretor'
 import { type AbaEquipe, Equipe } from '../Equipe'
 import { NAVBAR_DO_GERENTE } from '../navbar'
+import { PassarCarga } from '../PassarCarga'
+import { TrocarPapel } from '../TrocarPapel'
 
 type AcaoDaEquipe = 'REDISTRIBUIR' | 'PERMISSOES' | 'DESATIVAR' | 'REATIVAR' | 'REENVIAR_CONVITE'
 type SituacaoPessoa = 'ATIVO' | 'SOBRECARREGADO' | 'DESATIVADO' | 'CONVITE_PENDENTE'
@@ -65,7 +78,7 @@ const SITUACAO: Record<SituacaoPessoa, { rotulo: string; tom: TomSelo }> = {
 
 const ROTULO_DA_ACAO: Record<AcaoDaEquipe, string> = {
 	REDISTRIBUIR: 'Redistribuir',
-	PERMISSOES: 'Permissões',
+	PERMISSOES: 'Trocar papel',
 	DESATIVAR: 'Desativar',
 	REATIVAR: 'Reativar',
 	REENVIAR_CONVITE: 'Reenviar convite',
@@ -145,6 +158,17 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 	const [reenviando, setReenviando] = useState<EquipeLida['pessoas'][number] | null>(null)
 	/** Depois de convidar ou reenviar: o link para o Gerente copiar (08/10). */
 	const [linkAberto, setLinkAberto] = useState<LinkAberto | null>(null)
+	/** "Trocar papel" da linha (D03.6, task 25): quem e o papel escolhido. */
+	const [trocandoPapel, setTrocandoPapel] = useState<{
+		pessoa: EquipeLida['pessoas'][number]
+		papel: string
+	} | null>(null)
+	const { perfil, recarregar: recarregarPerfil } = usePerfil()
+	const avisar = useAvisar()
+	/** "Redistribuir" da linha (D03.7 e D03.8, task 26): de quem saem a carteira ou os processos. */
+	const [redistribuindo, setRedistribuindo] = useState<EquipeLida['pessoas'][number] | null>(null)
+	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
+	const semAviso = useCallback(() => setAviso(null), [])
 	const navbar = {
 		...NAVBAR_DO_GERENTE,
 		ativa: 'equipe' as const,
@@ -164,10 +188,17 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 	const agora = new Date()
 
 	async function agir(pessoaId: string, acaoId: string) {
-		if (acaoId === 'REDISTRIBUIR') return pendente('redistribuir-carteira-pela-linha')()
-		if (acaoId === 'PERMISSOES') return pendente('permissoes-do-usuario')()
 		setErro(undefined)
 		const pessoa = pessoas.find(p => p.id === pessoaId)
+		if (acaoId === 'REDISTRIBUIR' && pessoa) {
+			setDestinoId('')
+			setErroDoDialogo(undefined)
+			return setRedistribuindo(pessoa)
+		}
+		if (acaoId === 'PERMISSOES' && pessoa) {
+			setErroDoDialogo(undefined)
+			return setTrocandoPapel({ pessoa, papel: pessoa.papel })
+		}
 		if (acaoId === 'REENVIAR_CONVITE' && pessoa) {
 			setErroDoDialogo(undefined)
 			return setReenviando(pessoa)
@@ -229,6 +260,98 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 			setErroDoDialogo(
 				mensagemDoErroDaEquipe(e, pessoas.find(p => p.id === destinoId)?.nome, desativando.papel),
 			)
+		} finally {
+			setEnviando(false)
+		}
+	}
+
+	/**
+	 * Tudo de uma vez (decisão de 12/10): a carteira inteira do corretor, ou todos os processos abertos do
+	 * correspondente, que a API lê na transação (`origemId`), e não da tela.
+	 */
+	async function redistribuir() {
+		if (!redistribuindo) return
+		const origem = redistribuindo
+		const destino = pessoas.find(p => p.id === destinoId)?.nome ?? ''
+		setEnviando(true)
+		setErroDoDialogo(undefined)
+		try {
+			const texto =
+				origem.papel === 'CORRESPONDENTE'
+					? avisoDaRedistribuicao(
+							origem,
+							destino,
+							(
+								await chamarApi<{ movidos: number }>('/equipe/redistribuicao', {
+									metodo: 'POST',
+									corpo: { origemId: origem.id, destinoId },
+								})
+							).movidos,
+						)
+					: avisoDaRedistribuicao(
+							origem,
+							destino,
+							(
+								await chamarApi<{ movidos: CarteiraMovida }>(`/equipe/${origem.id}/carteira`, {
+									metodo: 'POST',
+									corpo: { destinoId },
+								})
+							).movidos,
+						)
+			// fecha com a lista já relida: a carga das duas linhas muda junto
+			await leitura.recarregar()
+			setRedistribuindo(null)
+			setAviso({ texto, chave: Date.now() })
+		} catch (e) {
+			if (redistribuicaoEmTelaVelha(e)) {
+				await leitura.recarregar()
+				setRedistribuindo(null)
+				setErro(mensagemDoErroDaRedistribuicao(e, origem))
+				return
+			}
+			setErroDoDialogo(mensagemDoErroDaRedistribuicao(e, origem, destino || undefined))
+		} finally {
+			setEnviando(false)
+		}
+	}
+
+	async function trocarPapel() {
+		if (!trocandoPapel) return
+		const { pessoa, papel } = trocandoPapel
+		setEnviando(true)
+		setErroDoDialogo(undefined)
+		try {
+			const sairDaD03 = pessoa.id === perfil?.id && papel !== 'GERENTE'
+			// quem se rebaixa sai da D03: a escrita não a relê, que já daria 403 por baixo da saída (#256)
+			await chamarApi(`/equipe/${pessoa.id}/papel`, {
+				metodo: 'PATCH',
+				corpo: { papel },
+				semReler: sairDaD03,
+			})
+			/**
+			 * O próprio Gerente que deixou de ser Gerente não lê mais esta tela (reler a D03 daria 403). Relê o
+			 * perfil, sai para a raiz do papel novo substituindo a entrada (o Voltar não o devolve a uma tela
+			 * que cairia no "sem permissão", seção 3 da `revisar-pr`) e avisa pelo aviso do layout, que
+			 * atravessa a troca de tela (spec da 25, review da #255).
+			 */
+			if (sairDaD03) {
+				await recarregarPerfil()
+				navegar('/dwhub', { substituir: true })
+				avisar(avisoDoProprioPapel(papel))
+				return
+			}
+			// fecha com a lista já relida, como a desativação
+			await leitura.recarregar()
+			setTrocandoPapel(null)
+		} catch (e) {
+			// o diálogo velho (outro Gerente trocou antes): relê a D03 e fecha, com o texto por cima
+			if (e instanceof ErroDaApi && e.codigo === 'PAPEL_SEM_MUDANCA') {
+				await leitura.recarregar()
+				setTrocandoPapel(null)
+				setErro(mensagemDoErroDaTrocaDePapel(e, pessoa.nome))
+				return
+			}
+			setErroDoDialogo(mensagemDoErroDaTrocaDePapel(e, pessoa.nome))
 		} finally {
 			setEnviando(false)
 		}
@@ -403,6 +526,36 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 								aoEnviar={enviarConvite}
 							/>
 						) : null}
+						{redistribuindo ? (
+							<PassarCarga
+								key="redistribuir"
+								nome={redistribuindo.nome}
+								doCorrespondente={redistribuindo.papel === 'CORRESPONDENTE'}
+								subtitulo={subtituloDeQuemSai(redistribuindo)}
+								destinos={destinosDaCarteira(pessoas, redistribuindo.id)}
+								destinoId={destinoId}
+								enviando={enviando}
+								erro={erroDoDialogo}
+								aoEscolherDestino={setDestinoId}
+								aoVoltar={() => setRedistribuindo(null)}
+								aoConfirmar={redistribuir}
+							/>
+						) : null}
+						{trocandoPapel ? (
+							<TrocarPapel
+								key="trocar-papel"
+								nome={trocandoPapel.pessoa.nome}
+								subtitulo={`${papelLegivel(trocandoPapel.pessoa.papel)} · ${trocandoPapel.pessoa.email}`}
+								papelAtual={trocandoPapel.pessoa.papel}
+								papel={trocandoPapel.papel}
+								bloqueio={quemSegueATrocaDePapel(trocandoPapel.pessoa)}
+								enviando={enviando}
+								erro={erroDoDialogo}
+								aoEscolher={papel => setTrocandoPapel({ ...trocandoPapel, papel })}
+								aoCancelar={() => setTrocandoPapel(null)}
+								aoConfirmar={trocarPapel}
+							/>
+						) : null}
 						{reenviando ? (
 							<ReenviarConvite
 								key="reenviar"
@@ -435,6 +588,7 @@ export function EquipeConectada({ iniciais }: { iniciais: string }) {
 					</AnimatePresence>
 				}
 			/>
+			<AvisoFlutuante texto={aviso?.texto ?? null} chave={aviso?.chave} aoSumir={semAviso} />
 		</EsmaeceAoRecarregar>
 	)
 }

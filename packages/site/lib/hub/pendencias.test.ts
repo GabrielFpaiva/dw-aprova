@@ -3,11 +3,13 @@ import { PENDENCIAS, pendenciaPorId, pendenciasEmOrdem, rotaDaPendencia, urlDaTa
 
 describe('hub · pendências', () => {
 	it('a rota da G06 leva o id', () =>
-		expect(rotaDaPendencia('permissoes-do-usuario')).toBe('/dwhub/em-construcao/permissoes-do-usuario'))
+		expect(rotaDaPendencia('agendar-visita-pela-navbar')).toBe(
+			'/dwhub/em-construcao/agendar-visita-pela-navbar',
+		))
 	it('id desconhecido não quebra: devolve nulo', () => expect(pendenciaPorId('xyz')).toBeNull())
 	it('id conhecido devolve o item com o id', () =>
-		expect(pendenciaPorId('permissoes-do-usuario')).toMatchObject({
-			id: 'permissoes-do-usuario',
+		expect(pendenciaPorId('agendar-visita-pela-navbar')).toMatchObject({
+			id: 'agendar-visita-pela-navbar',
 			task: null,
 		}))
 	it('a ordem põe as sem task primeiro, e dentro de cada grupo pelo título', () => {
@@ -28,9 +30,9 @@ describe('hub · pendências', () => {
 			expect(p.falta.length).toBeGreaterThan(0)
 		}
 	})
-	it('restam quatro sem task, depois que o detalhe do evento da A12 saiu da lista (task 28)', () => {
+	it('restam duas sem task, depois que o "Trocar papel" e o "Redistribuir" da D03 (tasks 25 e 26) e o detalhe do evento da A12 (task 28) saíram da lista', () => {
 		const lista = Object.values(PENDENCIAS)
-		expect(lista).toHaveLength(4)
-		expect(lista.filter(p => p.task === null)).toHaveLength(4)
+		expect(lista).toHaveLength(2)
+		expect(lista.filter(p => p.task === null)).toHaveLength(2)
 	})
 })

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
 import {
+	avisoDaRedistribuicao,
+	avisoDoProprioPapel,
 	CAMINHOS_DO_GERENTE,
 	conviteCompleto,
 	conviteNestaOrigem,
@@ -8,12 +10,17 @@ import {
 	exigeDestino,
 	mensagemDoErroDaEquipe,
 	mensagemDoErroDaLiberacao,
+	mensagemDoErroDaRedistribuicao,
+	mensagemDoErroDaTrocaDePapel,
 	mensagemDoErroDoBloqueio,
 	mensagemDoErroDoConvite,
 	papelDoFiltroNaApi,
 	pedeDestino,
 	prazoDoPedido,
+	quemSegueATrocaDePapel,
+	redistribuicaoEmTelaVelha,
 	subtituloDaVisaoGeral,
+	textoDaTrocaDePapel,
 } from './gerente'
 
 describe('hub · prazo do pedido do titular (A15 e visão geral do Gerente)', () => {
@@ -282,5 +289,130 @@ describe('hub · o link do convite na origem do site', () => {
 				'https://www.dwimoveisjp.com.br',
 			),
 		).toBe('https://www.dwimoveisjp.com.br/dwhub/convite/abc?email=ana%40dw.com&nome=Ana')
+	})
+})
+
+/** Task 25 (decisão de 12/10): "Trocar papel" em toda linha ativa da D03. */
+describe('hub · trocar o papel de alguém da equipe (D03.6)', () => {
+	const pessoa = (papel: string, carga: number | null) => ({ nome: 'Diego Barros', papel, carga })
+
+	it('corretor com carteira e correspondente com processo não trocam: o diálogo diz o que fazer antes', () => {
+		expect(quemSegueATrocaDePapel(pessoa('CORRETOR', 27))).toBe(
+			'Diego Barros tem 27 clientes na carteira. Passe a carteira pelo "Redistribuir" da linha antes de trocar o papel.',
+		)
+		expect(quemSegueATrocaDePapel(pessoa('CORRETOR', 1))).toBe(
+			'Diego Barros tem 1 cliente na carteira. Passe a carteira pelo "Redistribuir" da linha antes de trocar o papel.',
+		)
+		expect(quemSegueATrocaDePapel(pessoa('CORRESPONDENTE', 3))).toBe(
+			'Diego Barros tem 3 processos abertos. Passe os processos pelo "Redistribuir" da linha antes de trocar o papel.',
+		)
+	})
+
+	it('sem carga, e o Gerente e o financeiro, trocam', () => {
+		expect(quemSegueATrocaDePapel(pessoa('CORRETOR', 0))).toBeNull()
+		expect(quemSegueATrocaDePapel(pessoa('CORRESPONDENTE', null))).toBeNull()
+		expect(quemSegueATrocaDePapel(pessoa('GERENTE', null))).toBeNull()
+		expect(quemSegueATrocaDePapel(pessoa('FINANCEIRO', null))).toBeNull()
+	})
+
+	it('o texto diz o papel novo, e nada antes de escolher', () => {
+		expect(textoDaTrocaDePapel('Sérgio Prado', 'FINANCEIRO')).toBe(
+			'Sérgio Prado passa a usar o Hub como Financeiro já no próximo clique. A troca fica na auditoria.',
+		)
+		expect(textoDaTrocaDePapel('Sérgio Prado', '')).toBeNull()
+	})
+
+	it('as recusas da API viram texto', () => {
+		expect(mensagemDoErroDaTrocaDePapel(new ErroDaApi(409, 'ULTIMO_GERENTE'), 'Sérgio Prado')).toBe(
+			'A equipe precisa de pelo menos um Gerente. Troque o papel de outra pessoa para Gerente antes.',
+		)
+		expect(mensagemDoErroDaTrocaDePapel(new ErroDaApi(409, 'CARTEIRA_NAO_VAZIA'), 'Diego Barros')).toBe(
+			'Diego Barros ainda tem carteira (clientes, negociações ou visitas). Passe a carteira pelo "Redistribuir" da linha antes de trocar o papel.',
+		)
+		expect(mensagemDoErroDaTrocaDePapel(new ErroDaApi(409, 'PROCESSOS_NAO_VAZIOS'), 'Rodrigo Caldas')).toBe(
+			'Rodrigo Caldas ainda tem processos abertos. Passe os processos pelo "Redistribuir" da linha antes de trocar o papel.',
+		)
+		expect(mensagemDoErroDaTrocaDePapel(new ErroDaApi(404, 'USUARIO_NAO_ENCONTRADO'), 'Diego Barros')).toBe(
+			'Diego Barros não está mais na equipe. Recarregue a página.',
+		)
+		expect(mensagemDoErroDaTrocaDePapel(new Error('rede'), 'Diego Barros')).toBe(
+			'Não foi possível concluir. Tente de novo.',
+		)
+	})
+
+	/** Review da #255: o diálogo velho (outro Gerente trocou antes) recebe `PAPEL_SEM_MUDANCA`. */
+	it('o mesmo papel: a tela estava velha, e a lista relida mostra o papel de agora', () => {
+		expect(mensagemDoErroDaTrocaDePapel(new ErroDaApi(409, 'PAPEL_SEM_MUDANCA'), 'Diego Barros')).toBe(
+			'Diego Barros já está com esse papel: outra pessoa trocou antes. A lista foi atualizada.',
+		)
+	})
+
+	/** Spec da 25: o Gerente que se rebaixa sai para a raiz do papel novo, com o aviso. */
+	it('o aviso de quem trocou o próprio papel', () => {
+		expect(avisoDoProprioPapel('CORRETOR')).toBe('Agora você usa o Hub como Corretor.')
+		expect(avisoDoProprioPapel('FINANCEIRO')).toBe('Agora você usa o Hub como Financeiro.')
+	})
+})
+
+/** Task 26 (decisão de 12/10): passar a carteira ou os processos pela linha da equipe (D03.7 e D03.8). */
+describe('hub · redistribuir pela linha da equipe', () => {
+	it('o aviso diz de quem, para quem e quanto', () => {
+		expect(
+			avisoDaRedistribuicao({ nome: 'Marina Souza', papel: 'CORRETOR' }, 'Diego Barros', {
+				clientes: 32,
+				negociacoes: 1,
+				interesses: 0,
+				visitas: 2,
+				leads: 0,
+			}),
+		).toBe('A carteira de Marina Souza passou para Diego Barros: 32 clientes, 1 negociação e 2 visitas.')
+		expect(
+			avisoDaRedistribuicao({ nome: 'Marina Souza', papel: 'CORRETOR' }, 'Diego Barros', {
+				clientes: 0,
+				negociacoes: 0,
+				interesses: 0,
+				visitas: 0,
+				leads: 0,
+			}),
+		).toBe('A carteira de Marina Souza estava vazia: nada passou para Diego Barros.')
+		expect(
+			avisoDaRedistribuicao({ nome: 'Rodrigo Caldas', papel: 'CORRESPONDENTE' }, 'Fernanda Melo', 1),
+		).toBe('1 processo de Rodrigo Caldas passou para Fernanda Melo.')
+		expect(
+			avisoDaRedistribuicao({ nome: 'Rodrigo Caldas', papel: 'CORRESPONDENTE' }, 'Fernanda Melo', 23),
+		).toBe('23 processos de Rodrigo Caldas passaram para Fernanda Melo.')
+	})
+
+	it('as recusas da API viram texto', () => {
+		const corretora = { nome: 'Marina Souza', papel: 'CORRETOR' }
+		const correspondente = { nome: 'Rodrigo Caldas', papel: 'CORRESPONDENTE' }
+		expect(
+			mensagemDoErroDaRedistribuicao(new ErroDaApi(422, 'DESTINO_INVALIDO'), corretora, 'Diego Barros'),
+		).toBe('Diego Barros não é mais corretor ativo. Escolha outro corretor.')
+		expect(
+			mensagemDoErroDaRedistribuicao(new ErroDaApi(422, 'DESTINO_INVALIDO'), correspondente, 'Fernanda Melo'),
+		).toBe('Fernanda Melo não é mais correspondente ativo. Escolha outro correspondente.')
+		expect(mensagemDoErroDaRedistribuicao(new ErroDaApi(422, 'ORIGEM_INVALIDA'), corretora)).toBe(
+			'Marina Souza não é mais corretor. Recarregue a página.',
+		)
+		// review da #256: a origem ficou vazia com o diálogo aberto; a D03 relê e fecha (`redistribuicaoEmTelaVelha`)
+		expect(mensagemDoErroDaRedistribuicao(new ErroDaApi(409, 'SEM_PROCESSOS_ABERTOS'), correspondente)).toBe(
+			'Não há mais o que passar: Rodrigo Caldas não tem processos abertos. A lista foi atualizada.',
+		)
+		expect(mensagemDoErroDaRedistribuicao(new ErroDaApi(409, 'CARTEIRA_VAZIA'), corretora)).toBe(
+			'Não há mais o que passar: a carteira de Marina Souza já está vazia. A lista foi atualizada.',
+		)
+		for (const codigo of ['SEM_PROCESSOS_ABERTOS', 'CARTEIRA_VAZIA'])
+			expect(redistribuicaoEmTelaVelha(new ErroDaApi(409, codigo))).toBe(true)
+		expect(redistribuicaoEmTelaVelha(new ErroDaApi(422, 'DESTINO_INVALIDO'))).toBe(false)
+		expect(mensagemDoErroDaRedistribuicao(new ErroDaApi(404, 'USUARIO_NAO_ENCONTRADO'), corretora)).toBe(
+			'Alguém da transferência não está mais na equipe. Recarregue a página.',
+		)
+		expect(
+			mensagemDoErroDaRedistribuicao(new ErroDaApi(404, 'PROCESSO_NAO_ENCONTRADO'), correspondente),
+		).toBe('Um processo mudou enquanto você escolhia. Tente de novo.')
+		expect(mensagemDoErroDaRedistribuicao(new Error('rede'), corretora)).toBe(
+			'Não foi possível concluir. Tente de novo.',
+		)
 	})
 })

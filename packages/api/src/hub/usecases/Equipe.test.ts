@@ -216,15 +216,49 @@ describe('hub · A11 equipe', () => {
 		expect(tela.contagem.ADMINISTRADORES).toBe(1)
 	})
 
-	it('as ações de cada linha saem daqui: redistribuir quem tem carga, permissões para admin, reativar desativado', async () => {
+	/** Task 25 (decisão de 12/10): "Trocar papel" (`PERMISSOES`) em toda linha ativa, corretor e correspondente inclusive. */
+	it('as ações de cada linha saem daqui: redistribuir quem tem carga, trocar papel de todo ativo, reativar desativado', async () => {
 		await db.update(usuario).set({ ativo: false }).where(eq(usuario.id, OUTRO_CORRETOR))
+		// os dois com o que passar adiante: a negociação é do corretor e está com o correspondente
+		await processosDe(CORRESPONDENTE_ID, 1)
 
 		const { pessoas } = await ler()
 		const acoes = Object.fromEntries(pessoas.map(p => [p.nome, p.acoes]))
 
-		expect(acoes['Corretor de Teste']).toEqual(['REDISTRIBUIR', 'DESATIVAR'])
+		expect(acoes['Corretor de Teste']).toEqual(['REDISTRIBUIR', 'PERMISSOES', 'DESATIVAR'])
+		expect(acoes['Correspondente de Teste']).toEqual(['REDISTRIBUIR', 'PERMISSOES', 'DESATIVAR'])
 		expect(acoes['Admin Geral de Teste']).toEqual(['PERMISSOES', 'DESATIVAR'])
 		expect(acoes['Outro Corretor']).toEqual(['REATIVAR'])
+	})
+
+	/**
+	 * Spec da 26 (review da #256): o "Redistribuir" só aparece com o que mover, pela régua da transferência
+	 * (`CarteiraDoCorretor.tamanhos`, `contarAbertosPorCorrespondente`), e não pela `carga` da linha. Sem
+	 * nada, o diálogo abria para uma recusa (correspondente) ou um "sucesso" vazio (corretor).
+	 */
+	it('sem o que passar, sem o "Redistribuir"; a régua é a da transferência, não a carga da linha', async () => {
+		const acoesDe = async (nome: string) => (await ler()).pessoas.find(p => p.nome === nome)?.acoes
+		expect(await acoesDe('Corretor de Teste')).toEqual(['PERMISSOES', 'DESATIVAR'])
+		expect(await acoesDe('Correspondente de Teste')).toEqual(['PERMISSOES', 'DESATIVAR'])
+
+		// a negociação sem processo na Caixa: a carga do correspondente é zero, mas ela passa adiante
+		const emp = await criarEmpreendimento()
+		const c = await criarCliente({ corretorId: OUTRO_CORRETOR })
+		const u = await criarUnidade(emp.id)
+		await criarNegociacao({
+			clienteId: c.id,
+			unidadeId: u.id,
+			corretorId: CORRETOR_ID,
+			correspondenteId: CORRESPONDENTE_ID,
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+		})
+		const correspondente = (await ler()).pessoas.find(p => p.nome === 'Correspondente de Teste')
+		expect(correspondente?.carga).toBe(0)
+		expect(correspondente?.acoes).toEqual(['REDISTRIBUIR', 'PERMISSOES', 'DESATIVAR'])
+		// e a do corretor: nenhum cliente dele (a linha diz 0), mas a negociação ativa é carteira
+		const corretor = (await ler()).pessoas.find(p => p.nome === 'Corretor de Teste')
+		expect(corretor?.carga).toBe(0)
+		expect(corretor?.acoes).toEqual(['REDISTRIBUIR', 'PERMISSOES', 'DESATIVAR'])
 	})
 
 	/** Task 92 (reunião de 08/10): todo papel tem WhatsApp, e a A11 o põe à vista para o Gerente. */

@@ -198,7 +198,8 @@ export class DesativarUsuario extends Handler<
 				ativo: destino.ativo,
 			})
 		}
-		const movimentos = await this.processos.transferir(processoIds, destinoId, transaction)
+		// pela origem, como o "Redistribuir" da linha: só o que ainda é dela (review da #256)
+		const movimentos = await this.processos.transferirDaOrigem(alvo.id.value, destinoId, transaction)
 		await this.redistribuicoes.registrar(
 			movimentos.map(m => ({
 				processoId: m.processoId,

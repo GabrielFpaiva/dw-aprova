@@ -38,6 +38,12 @@ export async function transferirCarteira(
 	origemId: string,
 	destinoId: string,
 	transaction: Transaction,
+	/**
+	 * Recusar a carteira vazia, conferida depois da trava (task 26, review da #256): a linha da D03 velha, ou
+	 * outro Gerente que já passou, recebia 200 com tudo zero. A desativação não pede: ela já pula a carteira
+	 * vazia antes de chamar.
+	 */
+	opcoes: { recusarVazia?: boolean } = {},
 ): Promise<{ movidos: CarteiraMovida; origemNome: string; destinoNome: string }> {
 	/**
 	 * As duas linhas travadas até o fim da transação, sempre na mesma ordem (a do id), para duas
@@ -59,6 +65,10 @@ export async function transferirCarteira(
 	if (!destino) throw new BaseError<ApplicationErrors>('USUARIO_NAO_ENCONTRADO')
 	if (destino.papel !== Papel.CORRETOR || !destino.ativo || destino.id.value === origemId) {
 		throw new BaseError<ApplicationErrors>('DESTINO_INVALIDO', { papel: destino.papel, ativo: destino.ativo })
+	}
+
+	if (opcoes.recusarVazia && (await carteira.tamanho(origemId, transaction)) === 0) {
+		throw new BaseError<ApplicationErrors>('CARTEIRA_VAZIA', { origemId })
 	}
 
 	const movidos = await carteira.transferir(origemId, destinoId, transaction)
@@ -97,6 +107,7 @@ export class TransferirCarteira extends Handler<
 				input.id,
 				input.destinoId,
 				transaction,
+				{ recusarVazia: true },
 			)
 
 			await this.auditar(transaction, ctx, {

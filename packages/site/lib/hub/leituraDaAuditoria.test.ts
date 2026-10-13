@@ -194,6 +194,26 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		expect(transferir({ leads: 1 })).toBe('Ana → Bruno · 2 clientes · 1 lead da captura')
 	})
 
+	/**
+	 * Review da #256 (Codex): o "Redistribuir" pela linha gravava só ids, e a A12 mostrava "Processos
+	 * redistribuídos" sem alvo. O evento novo traz os nomes da época; o de antes, sem nome, fica com o alvo genérico.
+	 */
+	it('a redistribuição de processos diz quantos, de quem e para quem', () => {
+		const redistribuir = (dados: Record<string, unknown>) =>
+			alvoDoEvento(evento('redistribuir_processos', dados, null, 'usuario'))
+		expect(
+			redistribuir({
+				processoIds: ['p1', 'p2'],
+				origemId: 'o',
+				origemNome: 'Rodrigo',
+				destinoNome: 'Fernanda',
+			}),
+		).toBe('Rodrigo → Fernanda · 2 processos')
+		expect(redistribuir({ processoIds: ['p1'], destinoNome: 'Fernanda' })).toBe('1 processo para Fernanda')
+		// o evento de antes, sem nome: o alvo genérico da entidade, como hoje
+		expect(redistribuir({ processoIds: ['p1'] })).toBe('usuário')
+	})
+
 	it('a edição de unidade tem título e mostra o estado e o antes e depois do que mudou', () => {
 		expect(leituraDaAcao('editar_unidade').titulo).toBe('Unidade editada')
 		expect(

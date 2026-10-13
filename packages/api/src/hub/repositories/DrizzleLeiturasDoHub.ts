@@ -1,5 +1,7 @@
 import type { EstadoCivil } from '@cliente/enums'
 import { avisoPendente } from '@conducao/repositories'
+import { DrizzleCarteiraDoCorretor } from '@equipe/repositories/DrizzleCarteiraDoCorretor'
+import { DrizzleProcessosDoCorrespondente } from '@equipe/repositories/DrizzleProcessosDoCorrespondente'
 import type { EtapaFinanceiro } from '@financeiro/enums'
 import { mascararCpf, mascararTelefone, mesCivil } from '@hub/objects'
 import { alvoDescrito, preferenciaDescrita } from '@shared/db/alvoNoSql'
@@ -1095,6 +1097,20 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 						`)
 					).rows
 
+		/**
+		 * O que cada um tem a passar adiante, pela régua da transferência (task 26, review da #256), e não pela
+		 * `carga` da linha: a carteira inteira do corretor (`CarteiraDoCorretor.tamanhosPorCorretor`, a mesma
+		 * do `TransferirCarteira`) e as negociações abertas do correspondente (`contarAbertosPorCorrespondente`,
+		 * a mesma do `listarAbertosDe` que o "Redistribuir" move). Sem nada, a linha não oferece o botão.
+		 */
+		const ativosDo = (papel: string) => linhas.filter(l => l.ativo && l.papel === papel).map(l => l.id)
+		const [carteiras, processosAbertos] = await Promise.all([
+			new DrizzleCarteiraDoCorretor().tamanhosPorCorretor(ativosDo('CORRETOR')),
+			new DrizzleProcessosDoCorrespondente().contarAbertosPorCorrespondente(ativosDo('CORRESPONDENTE')),
+		])
+		const temOQuePassar = (l: { id: string; papel: string }) =>
+			((l.papel === 'CORRETOR' ? carteiras : processosAbertos).get(l.id) ?? 0) > 0
+
 		const pessoas: EquipeLida['pessoas'] = [
 			...linhas.map(l => {
 				const sobrecarregado = l.ativo && l.papel === 'CORRESPONDENTE' && (l.carga ?? 0) > cargaMedia
@@ -1113,8 +1129,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 							: 'ATIVO') as EquipeLida['pessoas'][number]['situacao'],
 					acoes: !l.ativo
 						? (['REATIVAR'] as const)
-						: l.papel === 'CORRETOR' || l.papel === 'CORRESPONDENTE'
-							? (['REDISTRIBUIR', 'DESATIVAR'] as const)
+						: (l.papel === 'CORRETOR' || l.papel === 'CORRESPONDENTE') && temOQuePassar(l)
+							? (['REDISTRIBUIR', 'PERMISSOES', 'DESATIVAR'] as const)
 							: (['PERMISSOES', 'DESATIVAR'] as const),
 				}
 			}),
