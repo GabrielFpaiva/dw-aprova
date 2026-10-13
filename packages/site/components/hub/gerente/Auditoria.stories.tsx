@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { EstadoDaTela } from '../EstadoDaTela'
 import { Auditoria } from './Auditoria'
+import { DetalheDoEvento } from './DetalheDoEvento'
 import { NAVBAR_DO_GERENTE } from './navbar'
 
 const meta: Meta<typeof Auditoria> = {
@@ -83,6 +84,36 @@ export const Padrao: StoryObj<typeof Auditoria> = {
 				autor: { nome: 'Diego Barros', perfil: 'Corretor' },
 			},
 		],
+	},
+}
+
+/** A12.1 (task 28): o "Ver detalhe" da troca de unidade abre o painel à direita, com o que a trilha gravou. */
+export const DetalheDoEventoAberto: StoryObj<typeof Auditoria> = {
+	name: 'A12.1 · Detalhe do evento',
+	parameters: { fidelity: { pen: 'Fl2H2', kind: 'screens' } },
+	args: {
+		...Padrao.args,
+		detalhe: (
+			<DetalheDoEvento
+				tipo="TROCA_APROVADA"
+				titulo="Troca de unidade aprovada"
+				quando="20/08/2026 · 08:20"
+				autor={{ nome: 'Gabriel Ferreira', perfil: 'Gerente' }}
+				cliente="Carlos Henrique Lima"
+				alvo="Carlos Henrique Lima · 302 → 610"
+				destino={{ rotulo: 'Abrir a negociação', href: '/dwhub/negociacoes/1' }}
+				pares={[
+					{ rotulo: 'De', valor: '302' },
+					{ rotulo: 'Para', valor: '610' },
+					{ rotulo: 'Motivo', valor: 'o cliente pediu um andar mais alto' },
+					{
+						rotulo: 'Solicitação (id)',
+						valor: '8f80bb97…',
+						inteiro: '8f80bb97-0c4d-4e05-9783-e7a8d9fc4bdd',
+					},
+				]}
+			/>
+		),
 	},
 }
 

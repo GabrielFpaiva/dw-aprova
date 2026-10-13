@@ -19,12 +19,6 @@ export interface Pendencia {
 }
 
 export const PENDENCIAS = {
-	'detalhe-do-evento-de-auditoria': {
-		titulo: 'Detalhe de um evento da auditoria',
-		telas: ['A12'],
-		falta: 'A tela de detalhe do evento (tela 70 do mapa).',
-		task: null,
-	},
 	'registrar-contato-pela-navbar': {
 		titulo: 'Registrar contato pela barra',
 		telas: ['B02'],

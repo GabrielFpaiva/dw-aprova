@@ -30,9 +30,9 @@ describe('hub · pendências', () => {
 			expect(p.falta.length).toBeGreaterThan(0)
 		}
 	})
-	it('restam três sem task, depois que o "Trocar papel" e o "Redistribuir" da D03 saíram da lista (tasks 25 e 26)', () => {
+	it('restam duas sem task, depois que o "Trocar papel" e o "Redistribuir" da D03 (tasks 25 e 26) e o detalhe do evento da A12 (task 28) saíram da lista', () => {
 		const lista = Object.values(PENDENCIAS)
-		expect(lista).toHaveLength(3)
-		expect(lista.filter(p => p.task === null)).toHaveLength(3)
+		expect(lista).toHaveLength(2)
+		expect(lista.filter(p => p.task === null)).toHaveLength(2)
 	})
 })
