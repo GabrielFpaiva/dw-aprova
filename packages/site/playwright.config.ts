@@ -67,7 +67,10 @@ export default defineConfig({
 	projects: [
 		{
 			name: 'chromium',
-			use: { ...devices['Desktop Chrome'] },
+			use: {
+				...devices['Desktop Chrome'],
+				...(process.env.PLAYWRIGHT_CHANNEL === 'chrome' ? { channel: 'chrome' as const } : {}),
+			},
 		},
 	],
 
@@ -83,6 +86,9 @@ export default defineConfig({
 			NEXT_PUBLIC_SITE_URL: 'http://localhost:3100',
 			// a página de captura (task 61) é desligada por padrão; o `e2e/captura.spec.ts` a testa ligada
 			CAPTURA_LIGADA: 'true',
+			// Falso e interceptado em campanha.spec.ts: nenhum evento vai à Meta nos testes.
+			META_PIXEL_ID: '123456789012345',
+			META_PIXEL_TESTE: 'true',
 			...(COM_2FA ? { NEXT_PUBLIC_EXIGIR_2FA: 'true' } : {}),
 		},
 	},

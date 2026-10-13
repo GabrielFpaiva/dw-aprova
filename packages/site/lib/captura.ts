@@ -252,7 +252,13 @@ export async function enviarCaptura(
 	} catch {
 		return 'rede'
 	}
-	if (resposta.status === 201) return 'recebido'
+	if (resposta.status === 201) {
+		try {
+			return (await resposta.json())?.recebido === true ? 'recebido' : 'falha'
+		} catch {
+			return 'falha'
+		}
+	}
 	if (resposta.status === 429) return 'limite'
 	if (resposta.status === 400) return 'recusado'
 	return 'falha'
