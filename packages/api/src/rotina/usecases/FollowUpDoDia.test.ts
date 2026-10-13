@@ -51,6 +51,12 @@ const sistema = { sistema: true as const }
  */
 const ANTES_DO_FOLLOW_UP = { createdAt: new Date('2026-09-01T12:00:00.000Z') }
 const PROCESSO_ANTES = { criadoEm: new Date('2026-09-01T12:00:00.000Z') }
+/**
+ * O cliente também (task 99): o "sem contato" conta desde o `created_at` dele. Com o do relógio real, a
+ * partir de 13/10 ele caía dentro do prazo antes do 20/10 fixo do teste, e o cliente deixava de ser "sem
+ * contato" — o teste do follow-up passava a afirmar o 0 de graça.
+ */
+const CLIENTE_ANTES = new Date('2026-09-01T12:00:00.000Z')
 
 /** Nasce em 30/09: vence em 30/10. */
 const CRIADO = new Date('2026-09-30T15:00:00.000Z')
@@ -88,6 +94,7 @@ describe('rotina · o follow-up do dia (task 71)', () => {
 			correspondenteId: CORRESPONDENTE_ID,
 			corretorId: CORRETOR_ID,
 			cliente: 'Jéssica Oliveira',
+			clienteCriadoEm: CLIENTE_ANTES,
 			negociacao: ANTES_DO_FOLLOW_UP,
 			processo: {
 				etapa: 'CREDITO_NAO_APROVADO',
@@ -139,6 +146,7 @@ describe('rotina · o follow-up do dia (task 71)', () => {
 		cenario = await criarProcessoCompleto({
 			correspondenteId: CORRESPONDENTE_ID,
 			corretorId: CORRETOR_ID,
+			clienteCriadoEm: CLIENTE_ANTES,
 			negociacao: ANTES_DO_FOLLOW_UP,
 			processo: PROCESSO_ANTES,
 		})
@@ -211,6 +219,7 @@ describe('rotina · o follow-up do dia (task 71)', () => {
 		cenario = await criarProcessoCompleto({
 			correspondenteId: CORRESPONDENTE_ID,
 			corretorId: CORRETOR_ID,
+			clienteCriadoEm: CLIENTE_ANTES,
 			negociacao: ANTES_DO_FOLLOW_UP,
 			processo: PROCESSO_ANTES,
 		})
@@ -238,6 +247,7 @@ describe('rotina · o follow-up do dia (task 71)', () => {
 		cenario = await criarProcessoCompleto({
 			correspondenteId: CORRESPONDENTE_ID,
 			corretorId: CORRETOR_ID,
+			clienteCriadoEm: CLIENTE_ANTES,
 			negociacao: ANTES_DO_FOLLOW_UP,
 			processo: PROCESSO_ANTES,
 		})
