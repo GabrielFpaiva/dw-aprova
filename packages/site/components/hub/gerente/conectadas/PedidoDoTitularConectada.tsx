@@ -191,7 +191,8 @@ const LINK_NAO_CHEGOU = 'O e-mail com os links não chegou: o provedor não resp
 /** O erro de uma ação da A16 como a tela o diz; o 401, o 403 e a falha depois do commit antes (task 48). */
 export const mensagemDoErroDoPedido = (falha: unknown) =>
 	textoGeralDaAcao(falha) ??
-	((falha instanceof ErroDaApi && falha.codigo && ERRO[falha.codigo]) || 'Não foi possível concluir. Tente de novo.')
+	((falha instanceof ErroDaApi && falha.codigo && ERRO[falha.codigo]) ||
+		'Não foi possível concluir. Tente de novo.')
 
 const IDENTIDADE_POR_EXTENSO: Record<MeioDeConfirmacao, string> = {
 	CONTATO_CADASTRADO: 'identidade conferida pelo contato cadastrado',

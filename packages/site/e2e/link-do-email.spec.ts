@@ -57,13 +57,14 @@ test.describe('Hub · o link do e-mail atravessa o login (task 43)', () => {
 
 	/** O destino é entrada de qualquer um: um link de phishing não sai do domínio depois do login. */
 	for (const destino of ['//evil.com', 'https://evil.com', '/%2F%2Fevil.com', '/dwhub/login'])
-		test(`destino ${destino} leva ao início do Hub`, async ({ page }) => {
+		test(`destino ${destino} leva ao início do Hub`, async ({ page, baseURL }) => {
 			await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
 			await montarApi(page)
 
 			await page.goto(`/dwhub/login?destino=${encodeURIComponent(destino)}`)
 			await preencherLogin(page)
-			await expect(page).toHaveURL(/localhost:3100\/dwhub$/)
+			// o próprio site, na porta em que ele roda (a 3100 fixa reprovava fora da config padrão, task 100)
+			await expect(page).toHaveURL(`${baseURL}/dwhub`)
 		})
 })
 

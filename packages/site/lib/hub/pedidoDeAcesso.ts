@@ -1,5 +1,5 @@
-import { textoGeralDaAcao } from './falhas'
 import { ErroDaApi } from './api'
+import { textoGeralDaAcao } from './falhas'
 
 /** O retorno do "Pedir acesso ao Gerente" (anexo B, item 32): antes, o clique não dizia nada. */
 export const AVISO_DO_PEDIDO_DE_ACESSO = 'Pedido de acesso enviado ao Gerente.'

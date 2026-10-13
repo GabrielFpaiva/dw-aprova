@@ -108,7 +108,8 @@ test('o Gerente tria o lead: "Outro" pede a descrição, e a linha volta com o s
 	await linha.getByRole('button', { name: 'Triar' }).click()
 
 	const dialogo = page.getByRole('dialog')
-	await expect(dialogo).toContainText('Ana Paula Moreira · CPF •••.318.•••-••')
+	// o subtítulo traz o WhatsApp, e o CPF inteiro tem linha própria quando a API o manda (task 94)
+	await expect(dialogo).toContainText('Ana Paula Moreira · WhatsApp (83) 9 8888-7777')
 	await dialogo.getByLabel('Resultado').selectOption('OUTRO')
 	await expect(dialogo.getByRole('button', { name: 'Salvar triagem' })).toBeDisabled()
 	await dialogo.getByLabel(/Descrição/).fill('Mora em outra cidade')

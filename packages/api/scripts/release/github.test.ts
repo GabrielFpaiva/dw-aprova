@@ -20,7 +20,9 @@ describe('githubMainTip', () => {
 		const { chamadas, fetchFn } = fetchCom({ status: 200, body: { commit: { sha: 'abc123' } } })
 		expect(await githubMainTip('dono/repo', 'TOKEN', fetchFn)).toBe('abc123')
 		expect(chamadas[0]?.url).toBe('https://api.github.com/repos/dono/repo/branches/main')
-		expect((chamadas[0]?.init.headers as Record<string, string>).authorization).toBe('Bearer TOKEN')
+		expect((chamadas[0]?.init.headers as Record<string, string> | undefined)?.authorization).toBe(
+			'Bearer TOKEN',
+		)
 	})
 
 	it('erro da API vira exceção sem vazar o token', async () => {
@@ -51,7 +53,9 @@ describe('githubCiPassed', () => {
 		expect(chamadas[0]?.url).toBe(
 			'https://api.github.com/repos/dono/repo/actions/workflows/ci.yml/runs?head_sha=abc&event=push&per_page=10',
 		)
-		expect((chamadas[0]?.init.headers as Record<string, string>).authorization).toBe('Bearer TOKEN')
+		expect((chamadas[0]?.init.headers as Record<string, string> | undefined)?.authorization).toBe(
+			'Bearer TOKEN',
+		)
 	})
 
 	it('recusa quando a execução mais nova falhou, mesmo que uma mais velha tenha passado', async () => {

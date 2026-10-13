@@ -76,7 +76,8 @@ for (const codigo of TELAS) {
  * página; a tabela rolava de lado por dentro dela (item 11) sem a página passar da janela. Aqui a régua
  * é a própria tabela: nada dela fica escondido para o lado.
  */
-const LISTAS = ['A02', 'A07', 'A09', 'A10', 'A15', 'B02', 'B04', 'C01', 'D03', 'D04']
+// a A10 (unidades) saiu com a task 93 (`a9667a95`): o estoque não tem mais unidade (task 100)
+const LISTAS = ['A02', 'A07', 'A09', 'A15', 'B02', 'B04', 'C01', 'D03', 'D04']
 
 for (const codigo of LISTAS) {
 	test(`${codigo} a 390 px: a lista é de cartões e não rola de lado`, async ({ page }) => {

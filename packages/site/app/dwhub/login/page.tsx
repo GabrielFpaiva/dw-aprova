@@ -49,10 +49,18 @@ export default function LoginPage() {
 	// A tela de onde a pessoa veio (o link do e-mail, a sessão que caiu), lida também depois da montagem
 	// e validada: só volta a uma tela do Hub (task 43).
 	const [destino, setDestino] = useState('/dwhub')
+	/**
+	 * Os campos e o "Entrar" só ligam depois da hidratação (task 100). Antes dela, o que se digitava sumia
+	 * quando o React assumia os campos controlados, e o clique fazia o envio nativo do formulário: um GET
+	 * para `/dwhub/login?` que recarregava a tela e perdia o `?destino=` (a sessão que caiu voltava ao início
+	 * do Hub, não à tela de onde a pessoa saiu).
+	 */
+	const [pronto, setPronto] = useState(false)
 	useEffect(() => {
 		const aviso = avisoDoLogin(window.location.search)
 		if (aviso) setErro(aviso)
 		setDestino(destinoDaBusca(window.location.search))
+		setPronto(true)
 	}, [])
 
 	async function aoSubmeter(evento: FormEvent<HTMLFormElement>) {
@@ -110,6 +118,7 @@ export default function LoginPage() {
 								type="email"
 								autoComplete="email"
 								placeholder="marina.souza@dwaprova.com.br"
+								disabled={!pronto}
 								value={email}
 								onChange={evento => {
 									setEmail(evento.target.value)
@@ -131,6 +140,7 @@ export default function LoginPage() {
 								type="password"
 								autoComplete="current-password"
 								placeholder="••••••••••"
+								disabled={!pronto}
 								value={senha}
 								onChange={evento => setSenha(evento.target.value)}
 								required
@@ -141,7 +151,7 @@ export default function LoginPage() {
 						</a>
 					</div>
 
-					<Button className="dwhub-login-botao" type="submit" isDisabled={carregando}>
+					<Button className="dwhub-login-botao" type="submit" isDisabled={carregando || !pronto}>
 						<LogIn size={18} />
 						{carregando ? 'Entrando…' : 'Entrar'}
 					</Button>

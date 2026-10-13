@@ -2,9 +2,13 @@ import { expect, type Page, test } from '@playwright/test'
 import { mockLoginComSucesso } from './helpers/supabase-mock'
 
 /**
- * Voltar a uma tela do Hub já lida não vai à API de novo nem mostra o carregando: a leitura fica em
- * cache por `VALIDADE_DA_LEITURA_MS` (`lib/hub/api.ts`). A navegação é pela navbar, que troca de
- * rota no client — `page.goto` recarrega a página e leva o cache junto, como o "Sair".
+ * Voltar a uma tela do Hub já lida mostra o que estava em cache no primeiro quadro, sem o carregando: a
+ * leitura fica em cache por `VALIDADE_DA_LEITURA_MS` (`lib/hub/api.ts`). A navegação é pela navbar, que troca
+ * de rota no client — `page.goto` recarrega a página e leva o cache junto, como o "Sair".
+ *
+ * A lista de clientes é leitura viva e, desde 06/10 (`23ffd1a4`, "reread the leads and clients lists on open"),
+ * relê por trás ao abrir: o cliente que outra pessoa cadastrou aparece sem F5. A volta faz uma leitura a mais,
+ * mas a tela não espera por ela (task 100: o teste ainda afirmava a regra de antes).
  */
 
 const CLIENTES = {
@@ -57,6 +61,7 @@ test('voltar a Clientes pela navbar usa o que já foi lido', async ({ page }) =>
 	await navbar.getByRole('link', { name: 'Clientes' }).click()
 	// o dado já está na tela no primeiro quadro, sem esqueleto de carregando
 	await expect(page.getByText('Bruno Sales')).toBeVisible({ timeout: 500 })
-	expect(clientes.total).toBe(1)
+	// a releitura da leitura viva vai por trás, uma vez só; o perfil continua o do cache
+	await expect.poll(() => clientes.total).toBe(2)
 	expect(perfil.total).toBe(1)
 })
