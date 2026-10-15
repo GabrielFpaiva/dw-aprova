@@ -39,12 +39,12 @@ describe('identificação do app por HTTP', () => {
 	 * daqui, e a bateria inteira vem do mesmo "desconhecido". Os limites por CPF e por desafio seguem valendo.
 	 */
 	let ip = 0
-	const post = (caminho: string, corpo: unknown, token?: string) =>
+	const post = (caminho: string, corpo: unknown, token?: string, ipFixo?: string) =>
 		app.request(caminho, {
 			method: 'POST',
 			headers: {
 				'content-type': 'application/json',
-				'x-forwarded-for': `10.0.${Math.floor(++ip / 250)}.${ip % 250}`,
+				'x-forwarded-for': ipFixo ?? `10.0.${Math.floor(++ip / 250)}.${ip % 250}`,
 				...(token ? { authorization: `Bearer ${token}` } : {}),
 			},
 			body: JSON.stringify(corpo),
@@ -177,5 +177,22 @@ describe('identificação do app por HTTP', () => {
 			cpf: CPF_NOVO,
 		})
 		expect(await segundo.json()).toMatchObject({ error: 'CODIGO_INVALIDO', tentativasRestantes: '3' })
+	})
+
+	it('esgotar o limite da identificação num IP não derruba a renovação do mesmo IP', async () => {
+		const mesmoIp = '192.168.7.7'
+		let ultima: Response | undefined
+		for (let i = 0; i < 11; i++)
+			ultima = await post('/clientes/identificacao', { cpf: CPF_NOVO }, undefined, mesmoIp)
+		// 429 do limite por IP (e não o por CPF, que é IDENTIFICACAO_EM_EXCESSO)
+		expect(await ultima?.json()).toEqual({ error: 'MUITAS_REQUISICOES' })
+
+		const renovar = await post(
+			'/clientes/sessao/renovar',
+			{ refreshToken: 'x'.repeat(43) },
+			undefined,
+			mesmoIp,
+		)
+		expect(renovar.status).toBe(401)
 	})
 })

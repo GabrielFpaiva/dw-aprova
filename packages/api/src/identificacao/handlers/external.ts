@@ -20,6 +20,12 @@ import { criarRateLimit } from '@shared/http/middlewares/RateLimit'
 const limite = criarRateLimit()
 const middlewares = [portaDoApp, limite]
 
+/**
+ * A renovação tem contador próprio e teto maior: ela roda com o app já logado, e um 429 ali devolve a pessoa à
+ * tela de CPF. Atrás de NAT compartilhado, os logins dos outros comeriam o orçamento dela se dividissem a janela.
+ */
+const limiteDaRenovacao = criarRateLimit({ limite: 30 })
+
 const ERROS_DO_DESAFIO = {
 	IDENTIFICACAO_EM_EXCESSO: 429,
 	DESAFIO_INVALIDO: 404,
@@ -44,5 +50,8 @@ export const rotasExternas: RouteRegistrar = rota => {
 		erros: ERROS_DO_DESAFIO,
 	})
 	rota.post('/clientes/identificacao/codigo', VerificarCodigo, { middlewares, erros: ERROS_DO_DESAFIO })
-	rota.post('/clientes/sessao/renovar', RenovarSessao, { middlewares, erros: { SESSAO_INVALIDA: 401 } })
+	rota.post('/clientes/sessao/renovar', RenovarSessao, {
+		middlewares: [portaDoApp, limiteDaRenovacao],
+		erros: { SESSAO_INVALIDA: 401 },
+	})
 }
