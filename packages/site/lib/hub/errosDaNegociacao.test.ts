@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
-import { mensagemDoErro, mensagemDoErroDaEntrega, mensagemDoErroDoAssinado } from './errosDaNegociacao'
+import {
+	mensagemDoErro,
+	mensagemDoErroDaEntrega,
+	mensagemDoErroDoAssinado,
+	mensagemDoErroDoContato,
+} from './errosDaNegociacao'
 
 describe('hub · texto do erro das ações da negociação', () => {
 	it('os textos fixados pelas fases 1A–1D', () => {
@@ -183,5 +188,22 @@ describe('erros da negociação sem unidade', () => {
 		expect(mensagemDoErro(new ErroDaApi(409, 'NEGOCIACAO_SEM_UNIDADE'))).toBe(
 			'Esta negociação não tem unidade para trocar.',
 		)
+	})
+})
+
+describe('hub · erros do Editar contato (task 29)', () => {
+	it('e-mail ou telefone recusado pela API manda conferir os campos', () => {
+		expect(mensagemDoErroDoContato(new ErroDaApi(400, 'ENTRADA_INVALIDA'))).toBe(
+			'Confira o e-mail e o telefone.',
+		)
+		expect(mensagemDoErroDoContato(new ErroDaApi(400, null))).toBe('Confira o e-mail e o telefone.')
+	})
+	it('cliente inexistente ou fora da carteira diz que saiu do alcance', () => {
+		expect(mensagemDoErroDoContato(new ErroDaApi(404, 'CLIENTE_NAO_ENCONTRADO'))).toBe(
+			'Este cliente não está mais no seu alcance. Atualize a página.',
+		)
+	})
+	it('o resto é o mapa comum', () => {
+		expect(mensagemDoErroDoContato(new ErroDaApi(500, null))).toBe(mensagemDoErro(new ErroDaApi(500, null)))
 	})
 })

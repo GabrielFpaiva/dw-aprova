@@ -15,7 +15,7 @@ import { detalheDoCreditoNaoAprovado } from '@/lib/hub/analiseDeCredito'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { avisoDaAcaoDoFinanciamento } from '@/lib/hub/avisosDeSucesso'
 import { dadosDoCabecalhoDoCliente } from '@/lib/hub/cabecalhoDoCliente'
-import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
+import { mensagemDoErro, mensagemDoErroDoContato } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import type { EstadoCivil } from '@/lib/hub/estadoCivil'
 import { diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
@@ -156,18 +156,30 @@ export function ClienteConectada({
 	const [editandoContato, setEditandoContato] = useState(false)
 	const [salvandoContato, setSalvandoContato] = useState(false)
 	const [erroDoContato, setErroDoContato] = useState<string | undefined>()
+	const salvandoAgora = useRef(false)
 	async function salvarContato(dados: DadosDoContato) {
+		// a ref trava o segundo clique no mesmo tick, que o estado `salvandoContato` deixava passar
+		if (salvandoAgora.current) return
+		salvandoAgora.current = true
 		setSalvandoContato(true)
 		setErroDoContato(undefined)
 		try {
 			await chamarApi(`/clientes/${id}/contato`, { metodo: 'PATCH', corpo: dados })
-			setEditandoContato(false)
-			await recarregar()
-			avisar('Contato salvo')
 		} catch (e) {
-			setErroDoContato(mensagemDoErro(e))
-		} finally {
+			setErroDoContato(mensagemDoErroDoContato(e))
+			salvandoAgora.current = false
 			setSalvandoContato(false)
+			return
+		}
+		// salvo: o diálogo fecha e o aviso sai antes da releitura, que não desfaz o que a API já gravou
+		setEditandoContato(false)
+		avisar('Contato salvo')
+		salvandoAgora.current = false
+		setSalvandoContato(false)
+		try {
+			await recarregar()
+		} catch {
+			// a tela fica com os dados de antes até o próximo recarregar; o contato já está salvo
 		}
 	}
 	const recarregar = async () => {
