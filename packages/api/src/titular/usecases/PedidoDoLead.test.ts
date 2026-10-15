@@ -2,6 +2,7 @@ import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
+import { MockSessaoRepository } from '@identificacao/repositories'
 import { Lead } from '@lead/entities'
 import { MockLeadRepository } from '@lead/repositories'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
@@ -53,10 +54,13 @@ describe('titular · o lead da captura como titular (task 75)', () => {
 	}
 
 	const corrigir = (id: string, dados: Record<string, string>) =>
-		new CorrigirDados(pedidos, clientes, new MockNegociacaoRepository(), leads).execute(
-			{ id, ...dados },
-			admin,
-		)
+		new CorrigirDados(
+			pedidos,
+			clientes,
+			new MockNegociacaoRepository(),
+			leads,
+			new MockSessaoRepository(),
+		).execute({ id, ...dados }, admin)
 
 	describe('RegistrarPedido', () => {
 		it('registra o pedido do lead sem cliente, e o evento não tem cliente', async () => {

@@ -3,6 +3,8 @@ import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { MockClienteRepository } from '@cliente/repositories'
+import { SessaoDoApp } from '@identificacao/entities'
+import { MockSessaoRepository } from '@identificacao/repositories'
 import { Lead } from '@lead/entities'
 import { MockLeadRepository } from '@lead/repositories'
 import { Negociacao } from '@negociacao/entities'
@@ -34,6 +36,7 @@ describe('titular · CorrigirDados', () => {
 	let clientes: MockClienteRepository
 	let negociacoes: MockNegociacaoRepository
 	let leads: MockLeadRepository
+	let sessoes: MockSessaoRepository
 	let cliente: Cliente
 
 	beforeEach(async () => {
@@ -43,6 +46,7 @@ describe('titular · CorrigirDados', () => {
 		clientes = new MockClienteRepository()
 		negociacoes = new MockNegociacaoRepository()
 		leads = new MockLeadRepository(clientes)
+		sessoes = new MockSessaoRepository()
 		cliente = Cliente.restore({
 			id: '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731',
 			cpf: '52998224725',
@@ -82,7 +86,17 @@ describe('titular · CorrigirDados', () => {
 	}
 
 	const corrigir = (id: string, dados: Record<string, string>) =>
-		new CorrigirDados(pedidos, clientes, negociacoes, leads).execute({ id, ...dados }, admin)
+		new CorrigirDados(pedidos, clientes, negociacoes, leads, sessoes).execute({ id, ...dados }, admin)
+
+	it('corrigir o e-mail derruba as sessões do app; corrigir só o telefone não', async () => {
+		await sessoes.save(SessaoDoApp.abrir(cliente.id.value, new Date()).sessao)
+		await corrigir(await pedidoEmAnalise(), { telefone: '83988887777' })
+		// a sessão segue viva: revogar agora ainda acha uma
+		await sessoes.save(SessaoDoApp.abrir(cliente.id.value, new Date()).sessao)
+		await corrigir(await pedidoEmAnalise(), { email: 'nova@dw.com' })
+		// as duas caíram na correção do e-mail: nada sobrou para revogar
+		expect(await sessoes.revogarDoCliente(cliente.id.value, new Date())).toBe(0)
+	})
 
 	it('corrige o cadastro e registra só os nomes dos campos', async () => {
 		const id = await pedidoEmAnalise()

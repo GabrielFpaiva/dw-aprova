@@ -1,4 +1,10 @@
-import { CadastrarCliente, DeclararRenda, ListarClientes, ObterCliente } from '@cliente/usecases'
+import {
+	CadastrarCliente,
+	DeclararRenda,
+	EditarContatoDoCliente,
+	ListarClientes,
+	ObterCliente,
+} from '@cliente/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
 
 /**
@@ -24,4 +30,6 @@ export const rotasInternas: RouteRegistrar = rota => {
 	rota.put('/clientes/:id/renda', DeclararRenda, {
 		erros: { CLIENTE_NAO_ENCONTRADO: 404 },
 	})
+	/** O e-mail e o telefone pelo Hub (task 29). Mudar o e-mail derruba as sessões do app. */
+	rota.patch('/clientes/:id/contato', EditarContatoDoCliente, { erros: { CLIENTE_NAO_ENCONTRADO: 404 } })
 }

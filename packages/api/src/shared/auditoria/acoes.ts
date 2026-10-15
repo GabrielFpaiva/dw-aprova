@@ -64,6 +64,11 @@ export const DADOS_POR_ACAO = {
 		de: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }).nullable(),
 		para: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }),
 	}),
+	/** Os campos de contato que mudaram (nunca os valores) e quantas sessões do app caíram com a troca do e-mail. */
+	editar_contato_do_cliente: z.object({
+		campos: z.array(z.enum(['email', 'telefone'])),
+		sessoesRevogadas: z.number(),
+	}),
 	iniciar_jornada: z.object({}),
 	/**
 	 * O passo de crédito do app sem o bureau (task 58): a jornada saiu de `de` (`CPF_INFORMADO`) para

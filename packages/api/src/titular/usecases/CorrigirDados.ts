@@ -1,6 +1,8 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { SessaoRepository } from '@identificacao/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { LeadRepository } from '@lead/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
@@ -75,6 +77,7 @@ export class CorrigirDados extends Handler<
 		private readonly clientes: ClienteRepository,
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly leads: LeadRepository,
+		private readonly sessoes: SessaoRepository,
 	) {
 		super()
 	}
@@ -118,6 +121,8 @@ export class CorrigirDados extends Handler<
 			pedido.registrarAviso(avisados, usuario.id)
 
 			await this.clientes.save(cliente, tx)
+			// o código do app vai para o e-mail do cadastro: com ele trocado, quem entrou antes sai (task 29)
+			if (noCadastro.includes('email')) await this.sessoes.revogarDoCliente(cliente.id.value, new Date(), tx)
 			if (leadDoCliente && naCopia.length > 0) await this.leads.gravarContato(leadDoCliente, tx)
 			await this.pedidos.save(pedido, tx)
 			await this.auditar(tx, ctx, {

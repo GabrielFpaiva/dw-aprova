@@ -200,6 +200,11 @@ export class Cliente extends AggregateRoot {
 		return mudaram
 	}
 
+	/** O contato pelo Hub (task 29, frente 1). Devolve só o que mudou de fato, como a correção do titular. */
+	editarContato({ email, telefone }: { email?: string; telefone?: string }): ('email' | 'telefone')[] {
+		return this.corrigirDados({ email, telefone }) as ('email' | 'telefone')[]
+	}
+
 	/**
 	 * Só preenche carteira vazia. Trocar o dono é redistribuição, que é ação de
 	 * administrador e não pode acontecer como efeito colateral de alguém abrir o app com

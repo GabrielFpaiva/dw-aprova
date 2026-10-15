@@ -5,7 +5,13 @@ import { EstadoCivil } from '@cliente/enums'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { jornada as jornadaTable, lead as leadTable, negociacao, unidade } from '@shared/db/drizzle/schema'
+import {
+	cliente,
+	jornada as jornadaTable,
+	lead as leadTable,
+	negociacao,
+	unidade,
+} from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
@@ -491,6 +497,18 @@ describe('hub · A04 cliente, jornada única', () => {
 	 * Task 92 (reunião de 08/10): o WhatsApp do cliente à vista em toda tela, também na do Gerente. Antes
 	 * (decisão 11) ele só via; agora fala com o cliente direto.
 	 */
+	it('temEmail diz se há e-mail, sem nunca devolver o e-mail', async () => {
+		const sem = await criarCliente({ nome: 'Sem Email', corretorId: CORRETOR_ID })
+		await db.update(cliente).set({ email: null }).where(eq(cliente.id, sem.id))
+		const com = await criarCliente({ nome: 'Com Email', corretorId: CORRETOR_ID })
+		await db.update(cliente).set({ email: 'segredo@dw.com' }).where(eq(cliente.id, com.id))
+		const a = await ler(sem.id)
+		const b = await ler(com.id)
+		expect(a.cliente.temEmail).toBe(false)
+		expect(b.cliente.temEmail).toBe(true)
+		expect(JSON.stringify(b)).not.toContain('segredo@dw.com')
+	})
+
 	it('o corretor da carteira e o Gerente recebem o telefone completo para o WhatsApp', async () => {
 		const ana = await criarCliente({ nome: 'Ana', telefone: '83991234821', corretorId: CORRETOR_ID })
 		const doCorretor = await bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id: ana.id }, corretor)
