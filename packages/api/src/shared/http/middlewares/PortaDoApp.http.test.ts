@@ -1,5 +1,4 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
-import { rotasExternas as clienteExterno } from '@cliente/handlers'
 import { LimiteDeIdentificacao } from '@cliente/objects'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { rotasExternas as dispositivoExterno } from '@dispositivo/handlers'
@@ -7,6 +6,8 @@ import { INSTANCE_REGISTRY as DISPOSITIVO_REGISTRY } from '@dispositivo/registry
 import { rotasExternas as documentoExterno } from '@documento/handlers'
 import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { rotasExternas as clienteExterno } from '@identificacao/handlers'
+import { INSTANCE_REGISTRY as IDENTIFICACAO_REGISTRY } from '@identificacao/registry'
 import { rotasExternas as interesseExterno } from '@interesse/handlers'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { rotasExternas as jornadaExterno } from '@jornada/handlers'
@@ -34,6 +35,10 @@ const DOCUMENTO = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
 
 const ESCRITAS_DO_APP: { caminho: string; corpo: Record<string, unknown> }[] = [
 	{ caminho: '/clientes/identificacao', corpo: { cpf: CPF } },
+	{ caminho: '/clientes/identificacao/contato', corpo: { desafioId: DOCUMENTO, email: 'a@b.com' } },
+	{ caminho: '/clientes/identificacao/reenviar', corpo: { desafioId: DOCUMENTO } },
+	{ caminho: '/clientes/identificacao/codigo', corpo: { desafioId: DOCUMENTO, codigo: '123456', cpf: CPF } },
+	{ caminho: '/clientes/sessao/renovar', corpo: { refreshToken: 'x'.repeat(43) } },
 	{ caminho: '/jornada/credito', corpo: {} },
 	{ caminho: '/documentos/onboarding', corpo: { tipo: 'RG', nomeArquivo: 'rg.pdf', tamanhoBytes: 10 } },
 	{ caminho: `/documentos/onboarding/${DOCUMENTO}/confirmar`, corpo: {} },
@@ -51,6 +56,7 @@ describe('porta do app do cliente (APP_DO_CLIENTE_ABERTO)', () => {
 		testBed = await TestBed.create('integration', {
 			registries: [
 				CLIENTE_REGISTRY,
+				IDENTIFICACAO_REGISTRY,
 				EQUIPE_REGISTRY,
 				LEAD_REGISTRY,
 				JORNADA_REGISTRY,
@@ -92,10 +98,12 @@ describe('porta do app do cliente (APP_DO_CLIENTE_ABERTO)', () => {
 		await testBed.destroy()
 	})
 
+	// Um IP por pedido: o rate limit por IP das rotas do app não é o assunto aqui (e a bateria toda é "desconhecido").
+	let ip = 0
 	const postar = async (caminho: string, corpo: Record<string, unknown>) => {
 		const resposta = await app.request(caminho, {
 			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
+			headers: { 'Content-Type': 'application/json', 'x-forwarded-for': `10.1.0.${++ip % 250}` },
 			body: JSON.stringify(corpo),
 		})
 		return { status: resposta.status, body: (await resposta.json()) as Record<string, unknown> }
@@ -121,14 +129,16 @@ describe('porta do app do cliente (APP_DO_CLIENTE_ABERTO)', () => {
 		})
 	}
 
-	it('aberto: a identificação cria o cliente e devolve o token, como antes', async () => {
+	it('aberto: a identificação abre o desafio (202) e não devolve token nem cria cliente', async () => {
 		process.env.APP_DO_CLIENTE_ABERTO = 'true'
 
 		const { status, body } = await postar('/clientes/identificacao', { cpf: CPF })
 
-		expect(status).toBe(200)
-		expect(body).toMatchObject({ clienteId: expect.any(String), token: expect.any(String) })
-		expect(await linhas('cliente')).toBe(1)
+		expect(status).toBe(202)
+		expect(body).toHaveProperty('desafioId')
+		expect(body).not.toHaveProperty('token')
+		expect(body).not.toHaveProperty('clienteId')
+		expect(await linhas('cliente')).toBe(0)
 		expect(await linhas('evento_auditoria')).toBeGreaterThan(0)
 	})
 
@@ -145,7 +155,7 @@ describe('porta do app do cliente (APP_DO_CLIENTE_ABERTO)', () => {
 		process.env.APP_DO_CLIENTE_ABERTO = 'true'
 
 		for (let i = 0; i < 5; i++)
-			expect((await postar('/clientes/identificacao', { cpf: CPF })).status).toBe(200)
+			expect((await postar('/clientes/identificacao', { cpf: CPF })).status).toBe(202)
 		expect(await postar('/clientes/identificacao', { cpf: CPF })).toEqual({
 			status: 429,
 			body: { error: 'IDENTIFICACAO_EM_EXCESSO' },

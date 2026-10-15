@@ -1,0 +1,48 @@
+import {
+	IdentificarCliente,
+	InformarContato,
+	ReenviarCodigo,
+	RenovarSessao,
+	VerificarCodigo,
+} from '@identificacao/usecases'
+import type { RouteRegistrar } from '@shared/http/App'
+import { portaDoApp } from '@shared/http/middlewares/PortaDoApp'
+import { criarRateLimit } from '@shared/http/middlewares/RateLimit'
+
+/**
+ * A porta do app do cliente (task 29, frente 1): CPF → desafio → código → token. Uma instância de rate limit
+ * por IP para as cinco rotas, como a identificação já tinha (o que ele segura e o que não segura está em
+ * `RateLimit.ts`). Fechadas enquanto não há app (`portaDoApp`, task 52).
+ *
+ * O Router não abre transação em volta dos handlers: `VerificarCodigo` e `RenovarSessao` gravam a tentativa
+ * errada / a revogação e só depois lançam o erro, e uma transação externa desfaria isso no rollback.
+ */
+const limite = criarRateLimit()
+const middlewares = [portaDoApp, limite]
+
+const ERROS_DO_DESAFIO = {
+	IDENTIFICACAO_EM_EXCESSO: 429,
+	DESAFIO_INVALIDO: 404,
+	DESAFIO_EXPIRADO: 410,
+	CODIGO_INVALIDO: 422,
+} as const
+
+export const rotasExternas: RouteRegistrar = rota => {
+	rota.post('/clientes/identificacao', IdentificarCliente, {
+		middlewares,
+		status: 202,
+		erros: ERROS_DO_DESAFIO,
+	})
+	rota.post('/clientes/identificacao/contato', InformarContato, {
+		middlewares,
+		status: 202,
+		erros: ERROS_DO_DESAFIO,
+	})
+	rota.post('/clientes/identificacao/reenviar', ReenviarCodigo, {
+		middlewares,
+		status: 202,
+		erros: ERROS_DO_DESAFIO,
+	})
+	rota.post('/clientes/identificacao/codigo', VerificarCodigo, { middlewares, erros: ERROS_DO_DESAFIO })
+	rota.post('/clientes/sessao/renovar', RenovarSessao, { middlewares, erros: { SESSAO_INVALIDA: 401 } })
+}
