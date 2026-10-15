@@ -1,0 +1,89 @@
+// packages/api/src/identificacao/usecases/RenovarSessao.ts
+import type { ApplicationErrors } from '@identificacao/errors'
+import { hashDe } from '@identificacao/objects'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { SessaoRepository } from '@identificacao/repositories'
+import { emitirTokenDeCliente } from '@shared/auth'
+import { BaseError } from '@shared/types/BaseError'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+
+export const RenovarSessaoInputSchema = z.object({ refreshToken: z.string().min(20).max(200) })
+
+export const RenovarSessaoOutputSchema = z.object({
+	token: z.string(),
+	expiraEm: z.date(),
+	refreshToken: z.string(),
+	refreshExpiraEm: z.date(),
+})
+
+/**
+ * Token curto novo sem código (rota 5, decisão de 15/10), com rotação do refresh.
+ *
+ * Um refresh já substituído usado de novo quer dizer que duas partes têm o mesmo token: o dono legítimo e um
+ * ladrão. Não dá para saber qual é qual, então **todas** as sessões do cliente caem, e as duas partes voltam ao
+ * código por e-mail. O revogar roda numa transação própria, que termina antes de o erro subir; senão o rollback
+ * o desfaria.
+ */
+@injectable()
+export class RenovarSessao extends Handler<
+	typeof RenovarSessaoInputSchema,
+	typeof RenovarSessaoOutputSchema
+> {
+	readonly name = 'renovar_sessao'
+	readonly auditoria = 'registra'
+	override readonly publico = true
+	readonly inputSchema = RenovarSessaoInputSchema
+	readonly outputSchema = RenovarSessaoOutputSchema
+
+	constructor(private readonly sessoes: SessaoRepository) {
+		super()
+	}
+
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const agora = new Date()
+		const resultado = await this.withTransaction(ctx, async tx => {
+			const sessao = await this.sessoes.findByRefreshHashForUpdate(hashDe(input.refreshToken), tx)
+			if (!sessao) return { invalida: true as const, reaproveitada: false }
+			if (sessao.foiSubstituida) {
+				const revogadas = await this.sessoes.revogarDoCliente(sessao.clienteId, agora, tx)
+				await this.auditar(tx, ctx, {
+					entidade: 'cliente',
+					entidadeId: sessao.clienteId,
+					clienteId: sessao.clienteId,
+					dados: { revogadas },
+				})
+				return { invalida: true as const, reaproveitada: true }
+			}
+			const { seguinte, refreshToken } = sessao.renovar(agora)
+			await this.sessoes.save(sessao, tx)
+			await this.sessoes.save(seguinte, tx)
+			await this.auditar(tx, ctx, {
+				entidade: 'cliente',
+				entidadeId: sessao.clienteId,
+				clienteId: sessao.clienteId,
+				dados: { sessaoId: seguinte.id.value },
+			})
+			return {
+				invalida: false as const,
+				clienteId: sessao.clienteId,
+				refreshToken,
+				refreshExpiraEm: seguinte.expiraEm,
+			}
+		})
+		if (resultado.invalida) {
+			if (resultado.reaproveitada)
+				console.warn('[api] alarme: refresh do app reaproveitado; sessões revogadas')
+			throw new BaseError<ApplicationErrors>('SESSAO_INVALIDA')
+		}
+		const { token, expiraEm } = await emitirTokenDeCliente(resultado.clienteId)
+		return {
+			token,
+			expiraEm,
+			refreshToken: resultado.refreshToken,
+			refreshExpiraEm: resultado.refreshExpiraEm,
+		}
+	}
+}

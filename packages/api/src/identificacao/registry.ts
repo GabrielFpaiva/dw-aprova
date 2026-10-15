@@ -8,13 +8,20 @@ import {
 	MockSessaoRepository,
 	SessaoRepository,
 } from './repositories'
-import { IdentificarCliente, InformarContato, ReenviarCodigo, VerificarCodigo } from './usecases'
+import {
+	IdentificarCliente,
+	InformarContato,
+	ReenviarCodigo,
+	RenovarSessao,
+	VerificarCodigo,
+} from './usecases'
 
 const usecases: InstanceRegistry['real'] = [
 	{ token: IdentificarCliente, instance: IdentificarCliente },
 	{ token: VerificarCodigo, instance: VerificarCodigo },
 	{ token: InformarContato, instance: InformarContato },
 	{ token: ReenviarCodigo, instance: ReenviarCodigo },
+	{ token: RenovarSessao, instance: RenovarSessao },
 ]
 
 const envio = { token: EnvioDeCodigo, instance: EnvioDeCodigoPorEmail }
