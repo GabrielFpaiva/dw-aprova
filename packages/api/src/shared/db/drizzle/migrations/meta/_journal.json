@@ -491,6 +491,13 @@
       "when": 1791914672673,
       "tag": "0071_carteira_recebida",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1792106104620,
+      "tag": "0072_identificacao",
+      "breakpoints": true
     }
   ]
 }

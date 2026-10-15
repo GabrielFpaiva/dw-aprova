@@ -27,6 +27,8 @@ export const TABELAS = [
 	'meta_de_venda',
 	'regra_operacional',
 	'evento_auditoria',
+	'sessao_do_app',
+	'desafio_de_identificacao',
 	'dispositivo',
 	'visita_lembrete',
 	'visita_historico',
