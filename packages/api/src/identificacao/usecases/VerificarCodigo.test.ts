@@ -155,4 +155,18 @@ describe('VerificarCodigo', () => {
 		const r = await verificar.execute({ desafioId: conhecido, codigo: '123456', cpf: CPF_CONHECIDO }, {})
 		expect(r.clienteId).toBe(CLIENTE_ID)
 	})
+
+	it('o teto não queima o código: o mesmo desafio e o mesmo código valem depois', async () => {
+		const limite = bed.resolve<LimiteDeIdentificacao>(LimiteDeIdentificacao)
+		limite.configurar({ limitePorCpf: 5, limiteDeNovos: 0 })
+		const desafioId = await desafio(CPF_NOVO, null, 'maria@gmail.com')
+		expect(await codigoDo(verificar.execute({ desafioId, codigo: '123456', cpf: CPF_NOVO }, {}))).toBe(
+			'IDENTIFICACAO_EM_EXCESSO',
+		)
+		expect(await db.select().from(cliente)).toHaveLength(0)
+
+		limite.configurar({ limitePorCpf: 5, limiteDeNovos: 100 })
+		const r = await verificar.execute({ desafioId, codigo: '123456', cpf: CPF_NOVO }, {})
+		expect(await db.select().from(cliente).where(eq(cliente.id, r.clienteId))).toHaveLength(1)
+	})
 })

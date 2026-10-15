@@ -48,8 +48,11 @@ export const VerificarCodigoOutputSchema = z.object({
  * o lead (task 60) e o corretor do link, se houver. Sem link, fica sem corretor até o Gerente atribuir (task 63).
  * O conhecido ganha o corretor do link só se não tiver um (`atribuirCorretorSeVazio`), como antes.
  *
- * **O código errado conta a tentativa antes de o erro subir.** A primeira transação salva o desafio e termina; o
- * erro é relançado depois. Sem isso, o rollback desfaria a tentativa, e as 5 tentativas não valeriam nada.
+ * **Uma transação só.** Código certo e cliente nascem juntos: se algo falhar depois (o teto de clientes novos, por
+ * exemplo), o rollback desfaz também a verificação, e o mesmo código ainda vale na nova tentativa.
+ *
+ * **O código errado conta a tentativa antes de o erro subir.** A transação devolve o erro (não lança) para
+ * gravar o desafio, e o erro é lançado depois. Sem isso, o rollback desfaria a tentativa.
  *
  * `insertOrFind` porque dois desafios do mesmo CPF desconhecido podem ser verificados em seguida (o app chamou a
  * identificação duas vezes): o segundo acha o cliente que o primeiro criou, e o lead só nasce com o cliente novo.
@@ -78,28 +81,31 @@ export class VerificarCodigo extends Handler<
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const agora = new Date()
-		const errado = await this.withTransaction(ctx, async tx => {
+		const resultado = await this.withTransaction(ctx, async tx => {
 			const desafio = await this.desafios.findByIdForUpdate(input.desafioId, tx)
 			if (!desafio || desafio.cpfHash !== hashDe(input.cpf))
 				throw new BaseError<ApplicationErrors>('DESAFIO_INVALIDO')
 			const { error: erro } = tryCatch(() => desafio.verificar(input.codigo, agora))
-			if (erro && (erro as BaseError).code !== 'CODIGO_INVALIDO') throw erro
+			if (erro) {
+				if ((erro as BaseError).code !== 'CODIGO_INVALIDO') throw erro
+				// Devolvido, e não lançado: a transação termina e grava a tentativa; o erro sobe depois.
+				await this.desafios.save(desafio, tx)
+				return { errado: erro }
+			}
 			await this.desafios.save(desafio, tx)
-			return erro
-		})
-		if (errado) throw errado
 
-		return this.withTransaction(ctx, async tx => {
-			const desafio = await this.desafios.findByIdForUpdate(input.desafioId, tx)
-			if (!desafio) throw new BaseError<ApplicationErrors>('DESAFIO_INVALIDO')
 			const { corretorId: doLink } = await this.corretorDoLink.execute(
 				{ codigoCorretor: input.codigoCorretor },
 				{ ...ctx, tx },
 			)
 
-			const { clienteId, novo } = desafio.clienteId
-				? await this.doConhecido(desafio.clienteId, doLink, tx)
-				: await this.doDesconhecido(input.cpf, desafio.destino as string, doLink, tx)
+			let alvo: { clienteId: string; novo: boolean }
+			if (desafio.clienteId) alvo = await this.doConhecido(desafio.clienteId, doLink, tx)
+			else {
+				if (!desafio.destino) throw new BaseError<ApplicationErrors>('DESAFIO_INVALIDO')
+				alvo = await this.doDesconhecido(input.cpf, desafio.destino, doLink, tx)
+			}
+			const { clienteId, novo } = alvo
 
 			const { sessao, refreshToken } = SessaoDoApp.abrir(clienteId, agora)
 			await this.sessoes.save(sessao, tx)
@@ -109,9 +115,12 @@ export class VerificarCodigo extends Handler<
 				clienteId,
 				dados: { desafioId: desafio.id.value, novo, ...(novo && doLink ? { corretorId: doLink } : {}) },
 			})
-			const { token, expiraEm } = await emitirTokenDeCliente(clienteId)
-			return { clienteId, token, expiraEm, refreshToken, refreshExpiraEm: sessao.expiraEm }
+			return { clienteId, refreshToken, refreshExpiraEm: sessao.expiraEm }
 		})
+		if ('errado' in resultado) throw resultado.errado
+
+		const { token, expiraEm } = await emitirTokenDeCliente(resultado.clienteId)
+		return { ...resultado, token, expiraEm }
 	}
 
 	private async doConhecido(clienteId: string, doLink: string | null, tx: Transaction) {
