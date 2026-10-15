@@ -26,6 +26,8 @@ services:
         sync: false
       - key: CLIENTE_TOKEN_SECRET
         sync: false
+      - key: IDENTIFICACAO_PEPPER
+        sync: false
       - key: CLIENTE_TOKEN_TTL_SEGUNDOS
         value: "1800"
       # As rotas de escrita do app do cliente ficam fechadas (404) até o app existir com prova de posse

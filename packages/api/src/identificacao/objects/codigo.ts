@@ -1,4 +1,4 @@
-import { createHash, randomInt } from 'node:crypto'
+import { createHmac, randomInt } from 'node:crypto'
 import { z } from 'zod'
 
 export const VALIDADE_DO_CODIGO_MS = 10 * 60_000
@@ -16,8 +16,24 @@ export function gerarCodigo(): string {
 	return randomInt(0, 1_000_000).toString().padStart(6, '0')
 }
 
+/**
+ * O pepper do servidor: o código tem 10^6 valores e o CPF 10^9, então um sha256 puro de qualquer um dos dois cai
+ * em força bruta (ou tabela pronta) com o banco vazado. Com a chave só no servidor, o vazamento do banco não basta.
+ * Falha fechado, como `CLIENTE_TOKEN_SECRET`: sem a variável não há hash, e o erro diz qual falta.
+ */
+function pepper(): string {
+	const valor = process.env.IDENTIFICACAO_PEPPER
+	if (!valor) throw new Error('Defina IDENTIFICACAO_PEPPER para gravar o código e o CPF da identificação')
+	return valor
+}
+
+/**
+ * HMAC-SHA256 em hex (64 caracteres) do código, do CPF e do refresh token. O refresh (256 bits aleatórios) não
+ * precisaria do pepper, mas passa pela mesma função para haver um caminho de hash só; o custo é que trocar o pepper
+ * derruba as sessões abertas, o mesmo efeito que trocar o `CLIENTE_TOKEN_SECRET` tem nos tokens curtos.
+ */
 export function hashDe(valor: string): string {
-	return createHash('sha256').update(valor).digest('hex')
+	return createHmac('sha256', pepper()).update(valor).digest('hex')
 }
 
 /** "m***@gmail.com": a primeira letra e o domínio, para a pessoa reconhecer o próprio e-mail e mais ninguém. */

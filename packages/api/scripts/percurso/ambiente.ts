@@ -18,6 +18,7 @@ export function prepararAmbienteDoPercurso(
 
 	env.AUTH_JWT_SECRET = SEGREDO_JWT_DO_PERCURSO
 	env.CLIENTE_TOKEN_SECRET = 'segredo-do-token-de-cliente-do-percurso-local'
+	env.IDENTIFICACAO_PEPPER = 'pepper-da-identificacao-do-percurso-local'
 	env.SUPABASE_URL = `http://localhost:${portaSupabase}`
 	env.SUPABASE_SERVICE_ROLE_KEY = 'service-role-do-supabase-local'
 	env.SUPABASE_BUCKET_DOCUMENTOS = 'documentos'
