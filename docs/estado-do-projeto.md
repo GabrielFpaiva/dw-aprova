@@ -239,7 +239,7 @@ Não vaza: os documentos, a foto, nem a capacidade de avançar a jornada de algu
 Ninguém está exposto hoje porque `packages/app` não existe. A decisão está registrada como
 requisito da task **`App do cliente · Onboarding até criar a conta`** (ClickUp `86e34a903`).
 
-**Contenção atual (task 52, camada 1):** sem `APP_DO_CLIENTE_ABERTO=true`, as rotas de escrita do app,
+**Contenção atual (task 52, camadas 1 e 2; a 3 é da task 29):** sem `APP_DO_CLIENTE_ABERTO=true`, as rotas de escrita do app,
 a identificação inclusive, respondem 404 (`shared/http/middlewares/PortaDoApp.ts`). Sem token novo, a
 leitura fecha junto. Abrir a variável volta o risco: só com a prova de posse da camada 3.
 
