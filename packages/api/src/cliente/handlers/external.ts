@@ -1,4 +1,4 @@
-import { IdentificarCliente } from '@cliente/usecases'
+import { IdentificarCliente } from '@identificacao/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
 import { portaDoApp } from '@shared/http/middlewares/PortaDoApp'
 import { criarRateLimit } from '@shared/http/middlewares/RateLimit'

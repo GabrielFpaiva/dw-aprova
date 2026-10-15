@@ -24,13 +24,14 @@ const ALVO = {
 export const DADOS_POR_ACAO = {
 	// cliente e jornada
 	/**
-	 * `corretorId` quando esta identificação deu corretor ao cliente (o do link; até a task 60, também o
-	 * sorteado). `leadId`: o lead que o cliente novo ganhou (task 60).
+	 * Desde a task 29 a identificação só abre um desafio e nunca cria cliente nem emite token. `situacao` diz o
+	 * caminho; `desafioId` e `canal` só existem quando um desafio foi aberto. Os eventos de antes (`novo`,
+	 * `corretorId`, `leadId`) ficam gravados como estão e não são relidos por este formato.
 	 */
 	identificar_cliente: z.object({
-		novo: z.boolean(),
-		corretorId: z.string().optional(),
-		leadId: z.string().optional(),
+		situacao: z.enum(['CODIGO_ENVIADO', 'INFORME_CONTATO', 'FALE_COM_A_DW']),
+		desafioId: z.string().optional(),
+		canal: z.string().optional(),
 	}),
 	/**
 	 * `consentimento` só nos eventos de antes da task 58: era a autorização da consulta de crédito,

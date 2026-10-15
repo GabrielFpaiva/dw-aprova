@@ -8,9 +8,10 @@ import {
 	MockSessaoRepository,
 	SessaoRepository,
 } from './repositories'
+import { IdentificarCliente } from './usecases'
 
-/** As Tasks 6 a 9 acrescentam aqui o usecase de cada uma. */
-const usecases: InstanceRegistry['real'] = []
+/** As Tasks 7 a 9 acrescentam aqui o usecase de cada uma. */
+const usecases: InstanceRegistry['real'] = [{ token: IdentificarCliente, instance: IdentificarCliente }]
 
 const envio = { token: EnvioDeCodigo, instance: EnvioDeCodigoPorEmail }
 

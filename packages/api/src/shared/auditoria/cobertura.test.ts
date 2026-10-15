@@ -11,6 +11,7 @@ import * as estoque from '@estoque/usecases'
 import * as financeiro from '@financeiro/usecases'
 import * as financiamento from '@financiamento/usecases'
 import * as followup from '@followup/usecases'
+import * as identificacao from '@identificacao/usecases'
 import * as interesse from '@interesse/usecases'
 import * as jornada from '@jornada/usecases'
 import * as lead from '@lead/usecases'
@@ -38,6 +39,7 @@ const MODULOS = [
 	financeiro,
 	financiamento,
 	followup,
+	identificacao,
 	interesse,
 	jornada,
 	lead,

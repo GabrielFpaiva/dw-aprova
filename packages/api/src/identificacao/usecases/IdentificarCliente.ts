@@ -1,0 +1,128 @@
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { LimiteDeIdentificacao } from '@cliente/objects'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ClienteRepository } from '@cliente/repositories'
+import { DesafioDeIdentificacao } from '@identificacao/entities'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { EnvioDeCodigo } from '@identificacao/envio'
+import type { ApplicationErrors } from '@identificacao/errors'
+import { ENVIOS_POR_CPF_POR_HORA, gerarCodigo, hashDe, mascararEmail } from '@identificacao/objects'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { DesafioRepository } from '@identificacao/repositories'
+import { CPFSchema } from '@shared/objects'
+import { BaseError } from '@shared/types/BaseError'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+
+export const IdentificarClienteInputSchema = z.object({
+	cpf: CPFSchema,
+	/** Aceito para o app de antes não quebrar; quem usa é o `VerificarCodigo`, onde o cliente nasce. */
+	codigoCorretor: z.string().min(1).max(16).optional(),
+})
+
+export const IdentificarClienteOutputSchema = z.discriminatedUnion('situacao', [
+	z.object({ situacao: z.literal('CODIGO_ENVIADO'), desafioId: z.string(), destino: z.string() }),
+	z.object({ situacao: z.literal('INFORME_CONTATO'), desafioId: z.string() }),
+	z.object({ situacao: z.literal('FALE_COM_A_DW') }),
+])
+
+const UMA_HORA_MS = 60 * 60_000
+
+/**
+ * A porta do app (task 29, frente 1): o CPF entra, e **nenhum token sai**. Antes, saber o CPF de alguém bastava
+ * para ler a jornada dessa pessoa.
+ *
+ * - CPF com e-mail no cadastro: o código vai para **esse** e-mail, nunca para um que o chamador escolha.
+ * - CPF cadastrado sem e-mail: "fale com a DW" (decisão de 15/10). O corretor cadastra o e-mail no Hub.
+ * - CPF desconhecido: o app pede um e-mail (`InformarContato`). O cliente só nasce na verificação.
+ *
+ * O `situacao` revela a quem digita o CPF se ele tem cadastro, e isso não tem como evitar: o desconhecido segue
+ * outro caminho. É o mesmo vazamento que a spec da 52 aceitou no destino mascarado.
+ *
+ * Os limites: os 5 por CPF por hora da camada 2 (`LimiteDeIdentificacao`) antes de tocar o banco, e os 3 envios
+ * por CPF por hora antes de mandar e-mail.
+ *
+ * Auditoria: o `Handler` exige um evento por execução de usecase `registra`, então os três caminhos deixam um.
+ * Só o que mandou código tem `clienteId` no evento; nos outros dois ele é nulo. O CPF nunca entra.
+ */
+@injectable()
+export class IdentificarCliente extends Handler<
+	typeof IdentificarClienteInputSchema,
+	typeof IdentificarClienteOutputSchema
+> {
+	readonly name = 'identificar_cliente'
+	readonly auditoria = 'registra'
+	override readonly publico = true
+	readonly inputSchema = IdentificarClienteInputSchema
+	readonly outputSchema = IdentificarClienteOutputSchema
+
+	constructor(
+		private readonly clientes: ClienteRepository,
+		private readonly desafios: DesafioRepository,
+		private readonly envio: EnvioDeCodigo,
+		private readonly limite: LimiteDeIdentificacao,
+	) {
+		super()
+	}
+
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		if (this.limite.tentativa(input.cpf) === 'excesso')
+			throw new BaseError<ApplicationErrors>('IDENTIFICACAO_EM_EXCESSO')
+		const agora = new Date()
+		return this.withTransaction(ctx, async tx => {
+			const existente = await this.clientes.findByCpf(input.cpf, tx)
+			if (existente && !existente.email) {
+				await this.auditar(tx, ctx, {
+					entidade: 'cliente',
+					entidadeId: existente.id.value,
+					clienteId: null,
+					dados: { situacao: 'FALE_COM_A_DW' },
+				})
+				return { situacao: 'FALE_COM_A_DW' as const }
+			}
+
+			const desafio = DesafioDeIdentificacao.abrir({
+				cpf: input.cpf,
+				clienteId: existente?.id.value ?? null,
+				destino: existente?.email ?? null,
+				agora,
+			})
+			if (!existente) {
+				await this.desafios.save(desafio, tx)
+				await this.auditar(tx, ctx, {
+					entidade: 'desafio_de_identificacao',
+					entidadeId: desafio.id.value,
+					clienteId: null,
+					dados: { situacao: 'INFORME_CONTATO', desafioId: desafio.id.value, canal: desafio.canal },
+				})
+				return { situacao: 'INFORME_CONTATO' as const, desafioId: desafio.id.value }
+			}
+
+			const envios = await this.desafios.enviosDesde(
+				hashDe(input.cpf),
+				new Date(agora.getTime() - UMA_HORA_MS),
+				tx,
+			)
+			if (envios >= ENVIOS_POR_CPF_POR_HORA)
+				throw new BaseError<ApplicationErrors>('IDENTIFICACAO_EM_EXCESSO')
+
+			const codigo = gerarCodigo()
+			desafio.enviarCodigo(codigo, agora)
+			await this.desafios.save(desafio, tx)
+			await this.envio.enviar(desafio.canal, existente.email as string, codigo)
+			await this.auditar(tx, ctx, {
+				entidade: 'cliente',
+				entidadeId: existente.id.value,
+				clienteId: existente.id.value,
+				dados: { situacao: 'CODIGO_ENVIADO', desafioId: desafio.id.value, canal: desafio.canal },
+			})
+			return {
+				situacao: 'CODIGO_ENVIADO' as const,
+				desafioId: desafio.id.value,
+				destino: mascararEmail(existente.email as string),
+			}
+		})
+	}
+}
