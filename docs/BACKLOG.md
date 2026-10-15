@@ -1,6 +1,6 @@
 # Backlog — ordem de entrega
 
-Atualizado em **10/10/2026**: as tasks entregues até a #238 estão marcadas ✅ aqui e `concluído` no ClickUp.
+Atualizado em **15/10/2026**: as tasks entregues até a #266 estão marcadas ✅ aqui e `concluído` no ClickUp.
 
 Revisado em **29/09/2026 (noite)**, depois da supertask da reunião
 (`superpowers/specs/2026-09-29-supertask-reuniao-corretor-correspondente.md`), cruzando cada task com
@@ -62,8 +62,7 @@ Tudo na `Sprint Atual`. Primeiro 36 → 37 → 24 (as três são do pen/régua; 
 7. **25**: permissões do usuário (D03).
 8. **26**: redistribuir carteira pela linha da equipe (D03).
 
-Backlog, por ordem: **28** (evento da auditoria, A12) · **50** (cobertura de testes) · **52** (token de cliente; camada 1 pode sair já) ·
-**39** (limite de deploy da Vercel) · **30 → 29 → 31** (app do cliente, `low`).
+Backlog, por ordem: **39** (limite de deploy da Vercel) · **30 → 29 → 31** (app do cliente, `low`).
 
 Entregue em 09/10 sem task própria: `release-pipeline` (#210), o notch do papel na navbar e o envio no celular
 (#231, #234, #235) e o link de WhatsApp dos membros da equipe (#235).
@@ -140,7 +139,7 @@ Gabriel, e não por mudança de grupo.
 | 26 | [Hub · Redistribuir carteira pela linha da equipe (D03)](https://app.clickup.com/t/86e3ff6pj) | sem dono | ✅ #256 (passar a carteira ou os processos pela linha da D03, D03.7 e D03.8). O aviso a quem recebe ficou para a 98 (13/10) |
 | 27 | [Hub · Detalhe e histórico da unidade (A10)](https://app.clickup.com/t/86e3ff6g0) | sem dono | ❌ não vai mais ser feita (08/10): a unidade sai do sistema, ver a 93 |
 | 28 | [Hub · Detalhe de um evento da auditoria (A12)](https://app.clickup.com/t/86e3ff6pu) | sem dono | ✅ #257 (painel A12.1 com o detalhe do evento, sem leitura nova; o "Ver detalhe" saiu da navbar) (13/10) |
-| 98 | [Hub · Avisar quem recebe a carteira ou os processos redistribuídos](https://app.clickup.com/t/86e3pen6d) | sem dono | 26 (decisão de 12/10: task à parte) |
+| 98 | [Hub · Avisar quem recebe a carteira ou os processos redistribuídos](https://app.clickup.com/t/86e3pen6d) | sem dono | ✅ #264 (13/10) |
 | 99 | [Testes · `FollowUpDoDia` depende do relógio real](https://app.clickup.com/t/86e3ppynk) | sem dono | ✅ #261 (o cliente do teste nasce numa data fixa; a regra não mudou) (13/10) |
 
 A ordem segue o fluxo principal. **11 a 19** são o que o corretor e o correspondente usam para
@@ -164,7 +163,7 @@ dia. Nenhuma trava o percurso da reunião, que passa de ponta a ponta (A1, #136)
 | 33 | [API · Guardar qual banco analisa o processo](https://app.clickup.com/t/86e3g4uej) · [spec](superpowers/specs/2026-09-30-task-33-banco-do-processo-design.md) | sem dono | ✅ #245 (banco gravado no envio; migration 0070 com `release: hold`, falta aplicar em produção) (12/10) |
 | 34 | [API · Abrir documento já carimbado pela API](https://app.clickup.com/t/86e3g4ug6) · [spec](superpowers/specs/2026-09-30-task-34-abrir-documento-carimbado-design.md) | sem dono | ✅ #249 (o PDF abre com a marca da abertura; imagem segue sem carimbo) (12/10) |
 | 35 | [Hub · "Manter venda" no aviso de desistência (A01)](https://app.clickup.com/t/86e3g4uhc) · [spec](superpowers/specs/2026-09-30-task-35-manter-venda-design.md) | Gabriel | ✅ #250 (Gerente mantém a venda depois do aviso de desistência; A01, A06 e aviso ao corretor) (12/10) |
-| 36 | [Pen · Atualizar o `dw-hub.pen` com o que mudou em 29/09](https://app.clickup.com/t/86e3g4um1) · [spec](superpowers/specs/2026-09-30-task-36-pen-depois-de-29-09-design.md) | Gabriel | 🟡 implementada na branch `design/task-36-pen-atualizado`, aguardando revisão e integração; admin 7/7, Gerente 14/14 e titular 14/14 passando (11/10) |
+| 36 | [Pen · Atualizar o `dw-hub.pen` com o que mudou em 29/09](https://app.clickup.com/t/86e3g4um1) · [spec](superpowers/specs/2026-09-30-task-36-pen-depois-de-29-09-design.md) | Gabriel | ✅ #239 (admin 7/7, Gerente 14/14 e titular 14/14 na régua) (11/10) |
 | 37 | [Hub · Régua de fidelidade dos grupos `corretor` e `correspondente`](https://app.clickup.com/t/86e3g4un2) · [spec](superpowers/specs/2026-09-30-task-37-regua-corretor-correspondente-design.md) | sem dono | ✅ #241 (corretor 32/32 e correspondente 10/10 na régua; pen e 14 PNGs atualizados) (12/10) |
 | 38 | [Infra · CI do GitHub sem runner](https://app.clickup.com/t/86e3g4unv) · [spec](superpowers/specs/2026-09-30-task-38-ci-sem-runner-design.md) | sem dono | ✅ #240 (só o código: job `mudancas` liga o que a PR precisa, `concurrency` cancela o run velho; o push da `main` segue completo e a cobrança do Actions é do Gabriel) (12/10) |
 | 39 | [Infra · Limite diário de deploy da Vercel](https://app.clickup.com/t/86e3g4upb) · [spec](superpowers/specs/2026-09-30-task-39-limite-de-deploy-da-vercel-design.md) | Gabriel | — (o plano Hobby limita os deploys por dia; num dia de muitos merges, como 29/09, a ponta da `main` pode ficar sem publicar) |
@@ -180,7 +179,7 @@ dia. Nenhuma trava o percurso da reunião, que passa de ponta a ponta (A1, #136)
 | 49 | [API · Log de erro sem dado pessoal fora do Router](https://app.clickup.com/t/86e3g513x) · [spec](superpowers/specs/2026-09-30-task-49-log-de-erro-no-middleware-design.md) | sem dono | ✅ #228 (09/10) |
 | 50 | [Testes · Cobertura que faltou](https://app.clickup.com/t/86e3g5155) · [spec](superpowers/specs/2026-09-30-task-50-cobertura-que-faltou-design.md) | sem dono | ✅ #252 (escrita durante a releitura automática) e #259 (devolução e inconformidade no percurso); o item 3 fica com o PDF sintético (decisão de 12/10) (13/10) |
 | 51 | [Hub · Dar corretor a um cliente](https://app.clickup.com/t/86e3g516e) · [spec](superpowers/specs/2026-09-30-task-51-dar-corretor-a-um-cliente-design.md) | Gabriel | ❌ não vai mais ser feita (08/10): a 63 já cobre |
-| 52 | [Segurança · Emissão do token de cliente](https://app.clickup.com/t/86e3g517y) · [spec](superpowers/specs/2026-09-30-task-52-emissao-do-token-de-cliente-design.md) | Gabriel | 🟡 camada 1 ✅ #254 (rotas de escrita do app fechadas por `APP_DO_CLIENTE_ABERTO`); camadas 2 e 3 junto da task 29 (app) |
+| 52 | [Segurança · Emissão do token de cliente](https://app.clickup.com/t/86e3g517y) · [spec](superpowers/specs/2026-09-30-task-52-emissao-do-token-de-cliente-design.md) | Gabriel | ✅ camada 1 #254 (rotas de escrita do app fechadas por `APP_DO_CLIENTE_ABERTO`) e camada 2 #265 (limite por CPF e teto de clientes novos). O que sobrou passou para a 29 (15/10) |
 
 Cada task de 32 a 52 tem uma spec (`superpowers/specs/2026-09-30-task-NN-*-design.md`) com como é hoje
 (arquivo:linha), o que muda, o que fica fora, as perguntas para o Gabriel e o critério de pronto. As
@@ -278,7 +277,7 @@ num comentário de cada task no ClickUp.
 
 | # | Tarefa | Quem |
 |---|---|---|
-| 29 | [App · Onboarding até criar a conta](https://app.clickup.com/t/86e34a903) | Gabriel |
+| 29 | [App · Onboarding até criar a conta](https://app.clickup.com/t/86e34a903) · herda da 52 a camada 3 (código no contato antes do token) e o cliente sem verificação fora da carteira (pergunta 3 da spec) | Gabriel |
 | 30 | [Infra · Firebase e push no celular](https://app.clickup.com/t/86e3dq508) | Gabriel |
 | 31 | [App · Catálogo, interesse, acompanhamento e push](https://app.clickup.com/t/86e34a90r) | Gabriel |
 
