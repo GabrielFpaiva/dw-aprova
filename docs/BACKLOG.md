@@ -62,7 +62,7 @@ Tudo na `Sprint Atual`. Primeiro 36 → 37 → 24 (as três são do pen/régua; 
 7. **25**: permissões do usuário (D03).
 8. **26**: redistribuir carteira pela linha da equipe (D03).
 
-Backlog, por ordem: **39** (limite de deploy da Vercel) · **30 → 29 → 31** (app do cliente, `low`).
+Backlog, por ordem: **30 → 29 → 31** (app do cliente, `low`).
 
 Entregue em 09/10 sem task própria: `release-pipeline` (#210), o notch do papel na navbar e o envio no celular
 (#231, #234, #235) e o link de WhatsApp dos membros da equipe (#235).
@@ -166,7 +166,7 @@ dia. Nenhuma trava o percurso da reunião, que passa de ponta a ponta (A1, #136)
 | 36 | [Pen · Atualizar o `dw-hub.pen` com o que mudou em 29/09](https://app.clickup.com/t/86e3g4um1) · [spec](superpowers/specs/2026-09-30-task-36-pen-depois-de-29-09-design.md) | Gabriel | ✅ #239 (admin 7/7, Gerente 14/14 e titular 14/14 na régua) (11/10) |
 | 37 | [Hub · Régua de fidelidade dos grupos `corretor` e `correspondente`](https://app.clickup.com/t/86e3g4un2) · [spec](superpowers/specs/2026-09-30-task-37-regua-corretor-correspondente-design.md) | sem dono | ✅ #241 (corretor 32/32 e correspondente 10/10 na régua; pen e 14 PNGs atualizados) (12/10) |
 | 38 | [Infra · CI do GitHub sem runner](https://app.clickup.com/t/86e3g4unv) · [spec](superpowers/specs/2026-09-30-task-38-ci-sem-runner-design.md) | sem dono | ✅ #240 (só o código: job `mudancas` liga o que a PR precisa, `concurrency` cancela o run velho; o push da `main` segue completo e a cobrança do Actions é do Gabriel) (12/10) |
-| 39 | [Infra · Limite diário de deploy da Vercel](https://app.clickup.com/t/86e3g4upb) · [spec](superpowers/specs/2026-09-30-task-39-limite-de-deploy-da-vercel-design.md) | Gabriel | — (o plano Hobby limita os deploys por dia; num dia de muitos merges, como 29/09, a ponta da `main` pode ficar sem publicar) |
+| 39 | [Infra · Limite diário de deploy da Vercel](https://app.clickup.com/t/86e3g4upb) · [spec](superpowers/specs/2026-09-30-task-39-limite-de-deploy-da-vercel-design.md) | Gabriel | ✅ alavancas 1 e 2 da spec (15/10): regra no CLAUDE.md e `packages/site/vercel.json` pulando a prévia que não mexe no site. Falta o Gabriel conferir no painel o teto e se o build pulado conta |
 | 40 | [API · Validações que só a tela faz](https://app.clickup.com/t/86e3g50y5) · [spec](superpowers/specs/2026-09-30-task-40-validacoes-que-so-a-tela-faz-design.md) | sem dono | ✅ #229 (09/10) |
 | 41 | [API · Selo "Imóvel entregue" na carteira](https://app.clickup.com/t/86e3g50yg) · [spec](superpowers/specs/2026-09-30-task-41-selo-imovel-entregue-design.md) | sem dono | ✅ #232 (09/10) |
 | 42 | [Hub · Paginação das listas](https://app.clickup.com/t/86e3g50z8) · [spec](superpowers/specs/2026-09-30-task-42-paginacao-das-listas-design.md) | sem dono | ✅ #244 e #247 (contrato de página nas 4 rotas, aviso de lista cortada, botões da paginação e o desenho no pen) (12/10) |

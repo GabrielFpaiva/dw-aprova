@@ -22,8 +22,13 @@
 		"test": {
 			"executor": "nx:run-commands",
 			"cache": true,
-			"inputs": ["{projectRoot}/lib/**/*", "{projectRoot}/components/**/*", "{projectRoot}/app/**/*"],
-			"options": { "command": "bun test app lib components", "cwd": "packages/site" }
+			"inputs": [
+				"{projectRoot}/lib/**/*",
+				"{projectRoot}/components/**/*",
+				"{projectRoot}/app/**/*",
+				"{projectRoot}/scripts/**/*"
+			],
+			"options": { "command": "bun test app lib components scripts", "cwd": "packages/site" }
 		},
 		"test-e2e": {
 			"executor": "nx:run-commands",
