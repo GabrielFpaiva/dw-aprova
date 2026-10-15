@@ -56,6 +56,10 @@ export const VerificarCodigoOutputSchema = z.object({
  *
  * `insertOrFind` porque dois desafios do mesmo CPF desconhecido podem ser verificados em seguida (o app chamou a
  * identificação duas vezes): o segundo acha o cliente que o primeiro criou, e o lead só nasce com o cliente novo.
+ *
+ * **O token só sai para o cliente cujo e-mail de cadastro é, agora, o destino do desafio.** O segundo desafio, se o
+ * e-mail for outro, e o desafio aberto antes de o corretor cadastrar o cliente (ou de o e-mail mudar) acabam em
+ * `DESAFIO_EXPIRADO`; senão o código de um e-mail abriria a conta de quem tem outro.
  */
 @injectable()
 export class VerificarCodigo extends Handler<
@@ -100,11 +104,9 @@ export class VerificarCodigo extends Handler<
 			)
 
 			let alvo: { clienteId: string; novo: boolean }
-			if (desafio.clienteId) alvo = await this.doConhecido(desafio.clienteId, doLink, tx)
-			else {
-				if (!desafio.destino) throw new BaseError<ApplicationErrors>('DESAFIO_INVALIDO')
-				alvo = await this.doDesconhecido(input.cpf, desafio.destino, doLink, tx)
-			}
+			if (!desafio.destino) throw new BaseError<ApplicationErrors>('DESAFIO_INVALIDO')
+			if (desafio.clienteId) alvo = await this.doConhecido(desafio.clienteId, desafio.destino, doLink, tx)
+			else alvo = await this.doDesconhecido(input.cpf, desafio.destino, doLink, tx)
 			const { clienteId, novo } = alvo
 
 			const { sessao, refreshToken } = SessaoDoApp.abrir(clienteId, agora)
@@ -123,7 +125,10 @@ export class VerificarCodigo extends Handler<
 		return { ...resultado, token, expiraEm }
 	}
 
-	private async doConhecido(clienteId: string, doLink: string | null, tx: Transaction) {
+	/** O e-mail do cadastro mudou depois de o código sair: o código foi para um endereço que não é mais o dele. */
+	private async doConhecido(clienteId: string, destino: string, doLink: string | null, tx: Transaction) {
+		const atual = await this.clientes.findByIdForUpdate(clienteId, tx)
+		if (!atual || atual.email !== destino) throw new BaseError<ApplicationErrors>('DESAFIO_EXPIRADO')
 		if (doLink) await this.clientes.atribuirCorretorSeVazio(clienteId, doLink, tx)
 		return { clienteId, novo: false }
 	}
@@ -135,6 +140,10 @@ export class VerificarCodigo extends Handler<
 		candidato.informarDados({ email })
 		const persistido = await this.clientes.insertOrFind(candidato, tx)
 		const novo = persistido.id.value === candidato.id.value
+		// O cliente já existia (o corretor o cadastrou, ou outro desafio o criou com outro e-mail) depois de o
+		// código sair: o código provou o e-mail do desafio, não o do cadastro. O rollback desfaz tudo e o app
+		// recomeça no CPF, agora pela rota certa.
+		if (!novo && persistido.email !== email) throw new BaseError<ApplicationErrors>('DESAFIO_EXPIRADO')
 		if (novo)
 			await this.leads.insertOrFind(
 				Lead.create({ clienteId: persistido.id.value, corretorOrigemId: doLink }),

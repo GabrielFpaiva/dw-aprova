@@ -79,6 +79,7 @@ describe('VerificarCodigo', () => {
 
 	it('CPF conhecido: devolve o mesmo cliente, sem lead novo', async () => {
 		await semearCliente()
+		await db.update(cliente).set({ email: 'maria@gmail.com' }).where(eq(cliente.id, CLIENTE_ID))
 		const desafioId = await desafio(CPF_CONHECIDO, CLIENTE_ID, 'maria@gmail.com')
 		const r = await verificar.execute({ desafioId, codigo: '123456', cpf: CPF_CONHECIDO }, {})
 		expect(r.clienteId).toBe(CLIENTE_ID)
@@ -151,6 +152,7 @@ describe('VerificarCodigo', () => {
 		expect(await db.select().from(cliente)).toHaveLength(0)
 
 		await semearCliente()
+		await db.update(cliente).set({ email: 'maria@gmail.com' }).where(eq(cliente.id, CLIENTE_ID))
 		const conhecido = await desafio(CPF_CONHECIDO, CLIENTE_ID, 'maria@gmail.com')
 		const r = await verificar.execute({ desafioId: conhecido, codigo: '123456', cpf: CPF_CONHECIDO }, {})
 		expect(r.clienteId).toBe(CLIENTE_ID)
@@ -168,5 +170,42 @@ describe('VerificarCodigo', () => {
 		limite.configurar({ limitePorCpf: 5, limiteDeNovos: 100 })
 		const r = await verificar.execute({ desafioId, codigo: '123456', cpf: CPF_NOVO }, {})
 		expect(await db.select().from(cliente).where(eq(cliente.id, r.clienteId))).toHaveLength(1)
+	})
+
+	describe('o token só sai para o e-mail que o código provou', () => {
+		it('dois desafios do mesmo CPF desconhecido com e-mails diferentes: o segundo é recusado, sem sessão', async () => {
+			const a = await desafio(CPF_NOVO, null, 'maria@gmail.com')
+			const b = await desafio(CPF_NOVO, null, 'outra@gmail.com')
+			const ra = await verificar.execute({ desafioId: a, codigo: '123456', cpf: CPF_NOVO }, {})
+			expect(await codigoDo(verificar.execute({ desafioId: b, codigo: '123456', cpf: CPF_NOVO }, {}))).toBe(
+				'DESAFIO_EXPIRADO',
+			)
+			const sessoes = await db.select().from(sessaoDoApp)
+			expect(sessoes).toHaveLength(1)
+			expect(sessoes[0]?.clienteId).toBe(ra.clienteId)
+			const [c] = await db.select().from(cliente)
+			expect(c?.email).toBe('maria@gmail.com')
+		})
+
+		it('o corretor cadastra o cliente depois de o desafio abrir: o código do e-mail velho não abre a conta', async () => {
+			const desafioId = await desafio(CPF_NOVO, null, 'maria@gmail.com')
+			await db.insert(cliente).values({ id: CLIENTE_ID, cpf: CPF_NOVO, email: 'do-corretor@dw.com' })
+			expect(await codigoDo(verificar.execute({ desafioId, codigo: '123456', cpf: CPF_NOVO }, {}))).toBe(
+				'DESAFIO_EXPIRADO',
+			)
+			expect(await db.select().from(sessaoDoApp)).toHaveLength(0)
+			expect(await db.select().from(lead)).toHaveLength(0)
+		})
+
+		it('o e-mail do cadastro muda depois de o desafio abrir: recusado, sem sessão', async () => {
+			await semearCliente()
+			await db.update(cliente).set({ email: 'maria@gmail.com' }).where(eq(cliente.id, CLIENTE_ID))
+			const desafioId = await desafio(CPF_CONHECIDO, CLIENTE_ID, 'maria@gmail.com')
+			await db.update(cliente).set({ email: 'nova@gmail.com' }).where(eq(cliente.id, CLIENTE_ID))
+			expect(await codigoDo(verificar.execute({ desafioId, codigo: '123456', cpf: CPF_CONHECIDO }, {}))).toBe(
+				'DESAFIO_EXPIRADO',
+			)
+			expect(await db.select().from(sessaoDoApp)).toHaveLength(0)
+		})
 	})
 })
