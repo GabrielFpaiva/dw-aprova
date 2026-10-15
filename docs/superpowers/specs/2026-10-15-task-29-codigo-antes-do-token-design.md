@@ -46,7 +46,8 @@ A 29 junta quatro frentes. Cada uma tem spec, plano e PR próprios, nesta ordem:
 2. `POST /clientes/identificacao/contato { desafioId, email }`: só para o desafio de CPF desconhecido.
    Guarda o e-mail no desafio e manda o código. Desafio de CPF conhecido recusa sempre
    (`DESAFIO_INVALIDO`): o código nunca vai para um contato que o chamador escolheu.
-3. `POST /clientes/identificacao/codigo { desafioId, codigo }` →
+3. `POST /clientes/identificacao/codigo { desafioId, codigo, cpf }` (o `cpf` de novo, porque o desafio
+   guarda só o hash; tem que bater com ele) →
    `{ clienteId, token, expiraEm, refreshToken, refreshExpiraEm }`. Na mesma transação: o desafio fica
    verificado. Para CPF desconhecido, o cliente nasce com o e-mail do desafio, o lead (task 60) e o
    corretor do link (`CorretorDoLink`). Para CPF conhecido, o corretor do link só entra se o cliente não
