@@ -1,4 +1,4 @@
-import { Handshake, HousePlus, type LucideIcon, UserRoundCog } from 'lucide-react'
+import { Handshake, HousePlus, type LucideIcon, UserPen, UserRoundCog } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
@@ -64,6 +64,8 @@ export interface ClienteProps {
 	 * corretor e sem negociação viva; sem ela, o botão não aparece.
 	 */
 	aoRegistrarInteresse?: () => void
+	/** O "Editar contato" do cabeçalho (task 29): e-mail e telefone do cadastro. */
+	aoEditarContato?: () => void
 	/** O corpo de hoje é só da aba Resumo; nas outras, o aviso de "ainda não implementado". */
 	conteudoDaAba?: ReactNode
 	/**
@@ -118,6 +120,11 @@ export function Cliente(props: ClienteProps) {
 				{/* o corretor sempre (sem número, "sem telefone cadastrado"); o Gerente, com o número (task 92) */}
 				{props.doCorretor || props.telefoneParaContato ? (
 					<BotaoWhatsApp telefone={props.telefoneParaContato ?? null} de={cliente.nome} />
+				) : null}
+				{props.aoEditarContato ? (
+					<Botao variante="secundario" icone={UserPen} aoClicar={props.aoEditarContato}>
+						Editar contato
+					</Botao>
 				) : null}
 				{props.doCorretor || props.doGerente ? null : (
 					<Botao variante="secundario" icone={UserRoundCog} aoClicar={props.aoTrocarCorretor}>
