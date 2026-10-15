@@ -277,7 +277,7 @@ num comentário de cada task no ClickUp.
 
 | # | Tarefa | Quem |
 |---|---|---|
-| 29 | [App · Onboarding até criar a conta](https://app.clickup.com/t/86e34a903) · herda da 52 a camada 3 (código no contato antes do token) e o cliente sem verificação fora da carteira (pergunta 3 da spec) | Gabriel |
+| 29 | [App · Onboarding até criar a conta](https://app.clickup.com/t/86e34a903) · herda da 52 a camada 3 (código no contato antes do token) e o cliente sem verificação fora da carteira (pergunta 3 da spec) | Gabriel · **frente 1 (API) entregue (15/10), PR a abrir**: `POST /clientes/identificacao` agora responde 202 sem token e o token só sai em `/clientes/identificacao/codigo`, com o código de 6 dígitos enviado ao e-mail (também `/contato`, `/reenviar` e `/clientes/sessao/renovar`); refresh de 30 dias; cliente do app fica sem corretor até verificar; troca de e-mail revoga as sessões; Hub ganhou "Editar contato" (`PATCH /clientes/:id/contato`). Migration `0072`, só aditiva. As rotas seguem atrás de `APP_DO_CLIENTE_ABERTO=false` até o app existir. Falta o nó do pen do diálogo e a régua dele (Gabriel). A frente do app em si continua aberta |
 | 30 | [Infra · Firebase e push no celular](https://app.clickup.com/t/86e3dq508) | Gabriel |
 | 31 | [App · Catálogo, interesse, acompanhamento e push](https://app.clickup.com/t/86e34a90r) | Gabriel |
 
