@@ -65,9 +65,16 @@ export class SessaoDoApp extends AggregateRoot {
 		return this.substituidaPor !== null
 	}
 
+	/**
+	 * Nem revogada nem vencida (no instante exato do vencimento ainda vale). Não olha a substituição: é o que o
+	 * `RenovarSessao` pergunta a uma sessão já substituída para saber se o reuso ainda é um alarme.
+	 */
+	vigente(agora: Date): boolean {
+		return this.revogadaEm === null && agora <= this.expiraEm
+	}
+
 	renovar(agora: Date): { seguinte: SessaoDoApp; refreshToken: string } {
-		if (this.foiSubstituida || this.revogadaEm !== null || agora > this.expiraEm)
-			throw new BaseError<ApplicationErrors>('SESSAO_INVALIDA')
+		if (this.foiSubstituida || !this.vigente(agora)) throw new BaseError<ApplicationErrors>('SESSAO_INVALIDA')
 		const { sessao: seguinte, refreshToken } = SessaoDoApp.abrir(this.clienteId, agora)
 		this.substituidaPor = seguinte.id.value
 		return { seguinte, refreshToken }

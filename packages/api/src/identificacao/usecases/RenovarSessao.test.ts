@@ -1,13 +1,13 @@
 // packages/api/src/identificacao/usecases/RenovarSessao.test.ts
 import 'reflect-metadata'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import { SessaoDoApp } from '@identificacao/entities'
 import { INSTANCE_REGISTRY } from '@identificacao/registry'
 import { SessaoRepository } from '@identificacao/repositories'
 import { verificarTokenDeCliente } from '@shared/auth'
 import { SHARED_REGISTRY } from '@shared/registry'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CLIENTE_ID, semearCliente, TABELAS, TestBed } from '@test/support'
+import { CLIENTE_ID, eventosDe, semearCliente, TABELAS, TestBed } from '@test/support'
 import { RenovarSessao } from './RenovarSessao'
 
 const codigoDo = async (p: Promise<unknown>) =>
@@ -74,5 +74,47 @@ describe('RenovarSessao', () => {
 
 	it('refresh desconhecido é SESSAO_INVALIDA', async () => {
 		expect(await codigoDo(renovar.execute({ refreshToken: 'x'.repeat(43) }, {}))).toBe('SESSAO_INVALIDA')
+	})
+
+	describe('reuso de um refresh já substituído', () => {
+		it('derruba todas as sessões do cliente, inclusive as de outros aparelhos, e deixa um evento', async () => {
+			const outroAparelho = await aberta()
+			const antigo = await aberta()
+			await renovar.execute({ refreshToken: antigo }, {})
+			expect(await codigoDo(renovar.execute({ refreshToken: antigo }, {}))).toBe('SESSAO_INVALIDA')
+			expect(await codigoDo(renovar.execute({ refreshToken: outroAparelho }, {}))).toBe('SESSAO_INVALIDA')
+			const eventos = await eventosDe('renovar_sessao')
+			const revogou = eventos.filter(e => 'revogadas' in (e.dados as object))
+			expect(revogou).toHaveLength(1)
+			expect(revogou[0]?.dados).toEqual({ revogadas: 3 })
+		})
+
+		it('o mesmo refresh velho uma segunda vez é só SESSAO_INVALIDA: sem evento novo, sem alarme', async () => {
+			const antigo = await aberta()
+			await renovar.execute({ refreshToken: antigo }, {})
+			await codigoDo(renovar.execute({ refreshToken: antigo }, {}))
+			const antes = (await eventosDe('renovar_sessao')).length
+			const alarmes = spyOn(console, 'warn').mockImplementation(() => {})
+			try {
+				expect(await codigoDo(renovar.execute({ refreshToken: antigo }, {}))).toBe('SESSAO_INVALIDA')
+				expect(alarmes).not.toHaveBeenCalled()
+			} finally {
+				alarmes.mockRestore()
+			}
+			expect(await eventosDe('renovar_sessao')).toHaveLength(antes)
+		})
+
+		it('um refresh substituído que já venceu é SESSAO_INVALIDA e não derruba as outras sessões', async () => {
+			const longe = new Date(Date.now() - 40 * 24 * 60 * 60_000)
+			const { sessao, refreshToken: velho } = SessaoDoApp.abrir(CLIENTE_ID, longe)
+			sessao.renovar(new Date(longe.getTime() + 24 * 60 * 60_000))
+			await sessoes.save(sessao)
+			const irma = await aberta()
+
+			expect(await codigoDo(renovar.execute({ refreshToken: velho }, {}))).toBe('SESSAO_INVALIDA')
+			expect(await eventosDe('renovar_sessao')).toHaveLength(0)
+			const r = await renovar.execute({ refreshToken: irma }, {})
+			expect(await verificarTokenDeCliente(r.token)).toBe(CLIENTE_ID)
+		})
 	})
 })

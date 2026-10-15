@@ -24,8 +24,12 @@ export const RenovarSessaoOutputSchema = z.object({
  *
  * Um refresh já substituído usado de novo quer dizer que duas partes têm o mesmo token: o dono legítimo e um
  * ladrão. Não dá para saber qual é qual, então **todas** as sessões do cliente caem, e as duas partes voltam ao
- * código por e-mail. O revogar roda numa transação própria, que termina antes de o erro subir; senão o rollback
- * o desfaria.
+ * código por e-mail. A transação devolve um marcador (não lança) para que a revogação seja gravada, e o erro é
+ * lançado fora dela; senão o rollback a desfaria.
+ *
+ * **O alarme dispara uma vez.** Só reaproveitar uma substituída que ainda está vigente (nem revogada, nem vencida)
+ * derruba as sessões. A mesma chamada de novo, ou uma substituída que já venceu, é só `SESSAO_INVALIDA`, sem efeito
+ * nem alarme: senão quem tem um refresh velho no bolso poderia derrubar o cliente de novo a cada tentativa.
  */
 @injectable()
 export class RenovarSessao extends Handler<
@@ -48,6 +52,7 @@ export class RenovarSessao extends Handler<
 			const sessao = await this.sessoes.findByRefreshHashForUpdate(hashDe(input.refreshToken), tx)
 			if (!sessao) return { invalida: true as const, reaproveitada: false }
 			if (sessao.foiSubstituida) {
+				if (!sessao.vigente(agora)) return { invalida: true as const, reaproveitada: false }
 				const revogadas = await this.sessoes.revogarDoCliente(sessao.clienteId, agora, tx)
 				await this.auditar(tx, ctx, {
 					entidade: 'cliente',
