@@ -5,11 +5,12 @@ import { LimiteDeIdentificacao } from '@cliente/objects'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
 import { INSTANCE_REGISTRY } from '@identificacao/registry'
+import { EstadoJornada } from '@jornada/enums'
 import { rotasExternas as jornadaExterno } from '@jornada/handlers'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { db } from '@shared/db/drizzle'
-import { cliente } from '@shared/db/drizzle/schema'
+import { cliente, jornada as jornadaTabela } from '@shared/db/drizzle/schema'
 import { EmailProvider, type MockEmailProvider } from '@shared/email'
 import type { HonoEnv } from '@shared/http/HonoEnv'
 import { identidadeDeCliente } from '@shared/http/middlewares/IdentidadeDeCliente'
@@ -122,11 +123,25 @@ describe('identificação do app por HTTP', () => {
 			cpf: CPF_NOVO,
 		})
 		expect(certo.status).toBe(200)
-		const { token, refreshToken } = (await certo.json()) as { token: string; refreshToken: string }
+		const { token, refreshToken, clienteId } = (await certo.json()) as {
+			token: string
+			refreshToken: string
+			clienteId: string
+		}
 		expect(refreshToken).toBeTruthy()
 
+		// O cliente que nasce na verificação ainda não tem jornada (desde a task 58 ela nasce depois): sem uma
+		// semeada, a rota responde 404 JORNADA_NAO_ENCONTRADA, que prova a identidade mas não a leitura.
+		const semJornada = await app.request('/jornada', { headers: { authorization: `Bearer ${token}` } })
+		expect(semJornada.status).toBe(404)
+		await db.insert(jornadaTabela).values({
+			id: crypto.randomUUID(),
+			clienteId,
+			estado: EstadoJornada.CPF_INFORMADO,
+		})
 		const jornada = await app.request('/jornada', { headers: { authorization: `Bearer ${token}` } })
-		expect(jornada.status).not.toBe(401)
+		expect(jornada.status).toBe(200)
+		expect(await jornada.json()).toMatchObject({ estado: 'CPF_INFORMADO' })
 	})
 
 	it('o refresh renova, e o antigo usado de novo dá 401 e derruba o novo', async () => {

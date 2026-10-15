@@ -46,6 +46,25 @@ describe('DesafioDeIdentificacao', () => {
 		expect(codigoDoErro(() => d.verificar('123456', depois(10 * 60_000 + 1)))).toBe('DESAFIO_EXPIRADO')
 	})
 
+	it('vale no instante exato dos 10 minutos e deixa de valer 1 ms depois', () => {
+		const d = comCodigo()
+		d.verificar('123456', depois(10 * 60_000))
+		expect(codigoDoErro(() => comCodigo().verificar('123456', depois(10 * 60_000 + 1)))).toBe(
+			'DESAFIO_EXPIRADO',
+		)
+	})
+
+	it('o reenvio não zera as tentativas: 3 erradas, reenvio e mais 2 esgotam', () => {
+		const d = comCodigo('111111')
+		for (let i = 0; i < 3; i++) codigoDoErro(() => d.verificar('000000', depois(1000)))
+		d.enviarCodigo('222222', depois(2000))
+		expect(d.tentativasRestantes).toBe(2)
+		for (let i = 0; i < 2; i++)
+			expect(codigoDoErro(() => d.verificar('000000', depois(3000)))).toBe('CODIGO_INVALIDO')
+		expect(d.tentativasRestantes).toBe(0)
+		expect(codigoDoErro(() => d.verificar('222222', depois(4000)))).toBe('DESAFIO_EXPIRADO')
+	})
+
 	it('o reenvio invalida o código anterior e renova a validade', () => {
 		const d = comCodigo('111111')
 		d.enviarCodigo('222222', depois(9 * 60_000))

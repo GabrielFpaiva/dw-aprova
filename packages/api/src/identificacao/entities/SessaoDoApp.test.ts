@@ -37,4 +37,20 @@ describe('SessaoDoApp', () => {
 		const c = SessaoDoApp.abrir(CLIENTE, T0).sessao
 		expect(codigoDoErro(() => c.renovar(new Date(T0.getTime() + 30 * dia + 1)))).toBe('SESSAO_INVALIDA')
 	})
+
+	it('renova no instante exato dos 30 dias e recusa 1 ms depois', () => {
+		const a = SessaoDoApp.abrir(CLIENTE, T0).sessao
+		expect(a.vigente(new Date(T0.getTime() + 30 * dia))).toBe(true)
+		a.renovar(new Date(T0.getTime() + 30 * dia))
+		expect(a.foiSubstituida).toBe(true)
+
+		const b = SessaoDoApp.abrir(CLIENTE, T0).sessao
+		expect(b.vigente(new Date(T0.getTime() + 30 * dia + 1))).toBe(false)
+	})
+
+	it('vigente é falso depois de revogada, mesmo dentro do prazo', () => {
+		const a = SessaoDoApp.abrir(CLIENTE, T0).sessao
+		a.revogar(T0)
+		expect(a.vigente(T0)).toBe(false)
+	})
 })

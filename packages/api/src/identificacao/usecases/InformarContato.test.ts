@@ -7,7 +7,7 @@ import { INSTANCE_REGISTRY } from '@identificacao/registry'
 import { DesafioRepository } from '@identificacao/repositories'
 import { EmailProvider, type MockEmailProvider } from '@shared/email'
 import { SHARED_REGISTRY } from '@shared/registry'
-import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { tryCatch, tryCatchAsync } from '@shared/utils/TryCatch'
 import { CLIENTE_ID, semearCliente, TABELAS, TestBed } from '@test/support'
 import { InformarContato } from './InformarContato'
 import { ReenviarCodigo } from './ReenviarCodigo'
@@ -84,5 +84,42 @@ describe('InformarContato e ReenviarCodigo', () => {
 		expect(await codigoDo(reenviar.execute({ desafioId }, {}))).toBe('IDENTIFICACAO_EM_EXCESSO')
 		expect(email.enviados.map(e => e.para)).toEqual(['maria@gmail.com', 'maria@gmail.com', 'maria@gmail.com'])
 		expect(email.enviados[1]?.html).not.toBe(email.enviados[0]?.html)
+	})
+
+	describe('reenvio de um desafio que já não vale não envia e-mail', () => {
+		const agora = () => new Date()
+		const aberto = (quando: Date) => {
+			const d = DesafioDeIdentificacao.abrir({
+				cpf: '11144477735',
+				clienteId: null,
+				destino: 'maria@gmail.com',
+				agora: quando,
+			})
+			d.enviarCodigo('123456', quando)
+			return d
+		}
+
+		it('expirado', async () => {
+			const d = aberto(new Date(Date.now() - 11 * 60_000))
+			await desafios.save(d)
+			expect(await codigoDo(reenviar.execute({ desafioId: d.id.value }, {}))).toBe('DESAFIO_EXPIRADO')
+			expect(email.enviados).toHaveLength(0)
+		})
+
+		it('esgotado', async () => {
+			const d = aberto(agora())
+			for (let i = 0; i < 5; i++) tryCatch(() => d.verificar('000000', agora()))
+			await desafios.save(d)
+			expect(await codigoDo(reenviar.execute({ desafioId: d.id.value }, {}))).toBe('DESAFIO_EXPIRADO')
+			expect(email.enviados).toHaveLength(0)
+		})
+
+		it('já verificado', async () => {
+			const d = aberto(agora())
+			d.verificar('123456', agora())
+			await desafios.save(d)
+			expect(await codigoDo(reenviar.execute({ desafioId: d.id.value }, {}))).toBe('DESAFIO_EXPIRADO')
+			expect(email.enviados).toHaveLength(0)
+		})
 	})
 })
