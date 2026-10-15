@@ -1,0 +1,6 @@
+export * from './DesafioRepository'
+export * from './DrizzleDesafioRepository'
+export * from './DrizzleSessaoRepository'
+export * from './MockDesafioRepository'
+export * from './MockSessaoRepository'
+export * from './SessaoRepository'
