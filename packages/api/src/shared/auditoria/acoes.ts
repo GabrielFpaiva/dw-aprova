@@ -33,6 +33,9 @@ export const DADOS_POR_ACAO = {
 		desafioId: z.string().optional(),
 		canal: z.string().optional(),
 	}),
+	/** Envio do código ao e-mail informado (CPF desconhecido) ou reenvio (task 29). Nunca o e-mail, o código ou o CPF. */
+	informar_contato: z.object({ desafioId: z.string(), canal: z.string() }),
+	reenviar_codigo: z.object({ desafioId: z.string(), canal: z.string() }),
 	/**
 	 * O código certo (task 29): `novo` é o cliente que nasceu agora; `corretorId` é o do link, só quando nasceu com um.
 	 * Nunca o código, o CPF ou o token.

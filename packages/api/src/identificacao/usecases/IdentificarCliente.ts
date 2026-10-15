@@ -6,7 +6,6 @@ import { DesafioDeIdentificacao } from '@identificacao/entities'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EnvioDeCodigo } from '@identificacao/envio'
 import type { ApplicationErrors } from '@identificacao/errors'
-import { ENVIOS_POR_CPF_POR_HORA, gerarCodigo, hashDe, mascararEmail } from '@identificacao/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DesafioRepository } from '@identificacao/repositories'
 import { CPFSchema } from '@shared/objects'
@@ -15,6 +14,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { enviarCodigoDoDesafio } from './enviarCodigoDoDesafio'
 
 export const IdentificarClienteInputSchema = z.object({
 	cpf: CPFSchema,
@@ -27,8 +27,6 @@ export const IdentificarClienteOutputSchema = z.discriminatedUnion('situacao', [
 	z.object({ situacao: z.literal('INFORME_CONTATO'), desafioId: z.string() }),
 	z.object({ situacao: z.literal('FALE_COM_A_DW') }),
 ])
-
-const UMA_HORA_MS = 60 * 60_000
 
 /**
  * A porta do app (task 29, frente 1): o CPF entra, e **nenhum token sai**. Antes, saber o CPF de alguém bastava
@@ -100,29 +98,14 @@ export class IdentificarCliente extends Handler<
 				return { situacao: 'INFORME_CONTATO' as const, desafioId: desafio.id.value }
 			}
 
-			const envios = await this.desafios.enviosDesde(
-				hashDe(input.cpf),
-				new Date(agora.getTime() - UMA_HORA_MS),
-				tx,
-			)
-			if (envios >= ENVIOS_POR_CPF_POR_HORA)
-				throw new BaseError<ApplicationErrors>('IDENTIFICACAO_EM_EXCESSO')
-
-			const codigo = gerarCodigo()
-			desafio.enviarCodigo(codigo, agora)
-			await this.desafios.save(desafio, tx)
-			await this.envio.enviar(desafio.canal, existente.email as string, codigo)
+			const resposta = await enviarCodigoDoDesafio(desafio, this.desafios, this.envio, agora, tx)
 			await this.auditar(tx, ctx, {
 				entidade: 'cliente',
 				entidadeId: existente.id.value,
 				clienteId: existente.id.value,
 				dados: { situacao: 'CODIGO_ENVIADO', desafioId: desafio.id.value, canal: desafio.canal },
 			})
-			return {
-				situacao: 'CODIGO_ENVIADO' as const,
-				desafioId: desafio.id.value,
-				destino: mascararEmail(existente.email as string),
-			}
+			return resposta
 		})
 	}
 }
