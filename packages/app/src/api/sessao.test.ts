@@ -45,6 +45,33 @@ describe('Sessao', () => {
 		expect(usados).toEqual(['r-da-outra-aba'])
 	})
 
+	it('depois de entrar, a renovação manda o refresh que está no cofre agora, não o que entrou (RF1)', async () => {
+		const cofre = cofreEmMemoria(null)
+		const usados: string[] = []
+		const sessao = new Sessao(cofre, async refresh => {
+			usados.push(refresh)
+			return { token: 't4', refreshToken: 'r4' }
+		})
+		await sessao.entrar({ token: 't2', refreshToken: 'r2' })
+		// outra aba renovou e girou o refresh
+		cofre.valor = 'r3'
+		await sessao.renovarUmaVez()
+		expect(usados).toEqual(['r3'])
+	})
+
+	it('duas renovações seguidas leem o cofre cada uma: o refresh não fica guardado da primeira leitura', async () => {
+		const cofre = cofreEmMemoria('r1')
+		const usados: string[] = []
+		const sessao = new Sessao(cofre, async refresh => {
+			usados.push(refresh)
+			return { token: 't', refreshToken: `${refresh}+` }
+		})
+		await sessao.renovarUmaVez()
+		cofre.valor = 'r-da-outra-aba'
+		await sessao.renovarUmaVez()
+		expect(usados).toEqual(['r1', 'r-da-outra-aba'])
+	})
+
 	it('SESSAO_INVALIDA apaga a sessão e devolve null', async () => {
 		const cofre = cofreEmMemoria('r1')
 		const sessao = new Sessao(cofre, async () => {
