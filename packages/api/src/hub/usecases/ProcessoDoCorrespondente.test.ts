@@ -622,8 +622,8 @@ describe('hub · C02 processo do correspondente', () => {
 	)
 
 	/**
-	 * O onboarding do app pede quatro contracheques ao cliente CLT (`DOCUMENTOS_EXIGIDOS`), mais que as
-	 * duas vagas da leva: nenhum documento vivo pode ficar fora da lista, ou ninguém o abre para revisar.
+	 * Os contracheques do onboarding do app somam com os do Hub e podem passar das duas vagas da leva:
+	 * nenhum documento vivo pode ficar fora da lista, ou ninguém o abre para revisar.
 	 */
 	it(
 		'todo documento vivo aparece, mesmo além das vagas do tipo',

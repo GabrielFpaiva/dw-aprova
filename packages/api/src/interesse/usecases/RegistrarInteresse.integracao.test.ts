@@ -65,7 +65,7 @@ describe('RegistrarInteresse · integração', () => {
 				id: '7d1e2f30-4a5b-4c6d-8e9f-0a1b2c3d4e5f',
 				clienteId: CLIENTE_ID,
 				estado,
-				documentosEnviados: estado === 'EM_ANALISE' ? 4 : 0,
+				documentosEnviados: estado === 'EM_ANALISE' ? 2 : 0,
 			})
 
 			const { id } = await registrarInteresse.execute({ unidadeId: UNIDADE_ID }, { clienteId: CLIENTE_ID })
