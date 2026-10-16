@@ -50,8 +50,11 @@ export function mensagemDoErro(erro: unknown): string {
 	if (!(erro instanceof ErroDaApi)) return GENERICA
 	if (erro.codigo === 'CODIGO_INVALIDO') {
 		const n = Number(erro.extras.tentativasRestantes)
-		if (erro.extras.tentativasRestantes !== undefined && Number.isFinite(n))
+		if (erro.extras.tentativasRestantes !== undefined && Number.isFinite(n)) {
+			// sem tentativa, o desafio está esgotado: só um código novo serve
+			if (n <= 0) return 'Código errado. Peça um código novo.'
 			return `Código errado. ${n === 1 ? 'Resta 1 tentativa' : `Restam ${n} tentativas`}.`
+		}
 	}
 	return MENSAGENS[erro.codigo] ?? GENERICA
 }

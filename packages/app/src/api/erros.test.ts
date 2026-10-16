@@ -43,6 +43,12 @@ describe('mensagemDoErro', () => {
 		expect(mensagemDoErro(new ErroDaApi(422, 'CODIGO_INVALIDO'))).toBe('Código errado.')
 	})
 
+	it('com zero tentativas, manda pedir outro código, nunca "Restam 0 tentativas"', () => {
+		expect(mensagemDoErro(new ErroDaApi(422, 'CODIGO_INVALIDO', { tentativasRestantes: '0' }))).toBe(
+			'Código errado. Peça um código novo.',
+		)
+	})
+
 	it('o erro depois do commit não manda repetir: pode ter dado certo', () => {
 		for (const codigo of ['SAIDA_INVALIDA', 'AUDITORIA_NAO_REGISTRADA'])
 			expect(mensagemDoErro(new ErroDaApi(500, codigo))).toBe(

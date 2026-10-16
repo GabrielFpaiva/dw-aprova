@@ -11,9 +11,18 @@ cp .env.example .env.local      # VITE_API_URL e VITE_SITE_URL
 bun run dev                     # http://localhost:3300
 ```
 
-A API local sobe na 3333 (`bun run dev` da raiz, ou `bun src/index.ts` de dentro de `packages/api`). Com
-`APP_DO_CLIENTE_ABERTO=false` as rotas do app respondem 404 `ROTA_NAO_ENCONTRADA`, e o CORS tem de aceitar
-`http://localhost:3300` (`CORS_ORIGINS`).
+A API sobe **de dentro de `packages/api`**, com o banco local (5437) e o e-mail de mentira:
+
+```bash
+cd packages/api
+DATABASE_URL='postgres://postgres:postgres@127.0.0.1:5437/postgres' PORT=3333 \
+  CORS_ORIGINS=http://localhost:3300 APP_DO_CLIENTE_ABERTO=true bun scripts/api-percurso.ts
+```
+
+⚠️ **Nunca `bun run dev` da raiz.** Ele passa pelo `nx`, que injeta o `.env` da raiz, e o `DATABASE_URL` de lá é o
+banco **remoto** (ver o `CLAUDE.md` da raiz). O `api-percurso.ts` recusa banco que não seja local, impõe os segredos
+de teste e troca o envio de e-mail por um de mentira. Sem `APP_DO_CLIENTE_ABERTO=true`, as rotas do app respondem
+404 `ROTA_NAO_ENCONTRADA`.
 
 ## Testes
 

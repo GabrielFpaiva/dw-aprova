@@ -9,6 +9,7 @@ const TENTAR: AcaoDoErro = { tipo: 'tentar', rotulo: 'Tentar de novo' }
 /** Erro que se repete não ganha "Tentar de novo": repetir daria o mesmo 404 (revisar-pr §4, M7 da revisão do plano). */
 const ACAO_POR_CODIGO: Record<string, AcaoDoErro> = {
 	JORNADA_NAO_ENCONTRADA: ENTRAR,
+	SESSAO_INVALIDA: ENTRAR,
 	EMPREENDIMENTO_NAO_ENCONTRADO: EXPLORAR,
 	EMPREENDIMENTO_INDISPONIVEL: EXPLORAR,
 	UNIDADE_INDISPONIVEL: EXPLORAR,

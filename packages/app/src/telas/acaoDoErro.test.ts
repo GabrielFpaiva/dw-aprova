@@ -19,6 +19,13 @@ describe('acaoDoErro (o botão da tela de erro)', () => {
 			})
 	})
 
+	it('a sessão que terminou leva a entrar de novo', () => {
+		expect(acaoDoErro(new ErroDaApi(401, 'SESSAO_INVALIDA'))).toEqual({
+			tipo: 'entrar',
+			rotulo: 'Entrar de novo',
+		})
+	})
+
 	it('rede, 5xx e código desconhecido tentam de novo', () => {
 		for (const erro of [
 			new ErroDeRede(),

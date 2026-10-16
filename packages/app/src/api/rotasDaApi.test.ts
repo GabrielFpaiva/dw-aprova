@@ -5,13 +5,14 @@ import type { Cofre } from './cofre'
 import { criarApi } from './rotasDaApi'
 import { Sessao } from './sessao'
 
-const semCofre: Cofre = { ler: async () => null, gravar: async () => {}, apagar: async () => {} }
+/** Com um refresh guardado: as rotas autenticadas renovam (sem rede) e seguem. */
+const cofre: Cofre = { ler: async () => 'r1', gravar: async () => {}, apagar: async () => {} }
 
 function apiQueAnota() {
 	const pedidos: { url: string; corpo: unknown; metodo: string }[] = []
 	const cliente = criarCliente({
 		base: 'http://api',
-		sessao: new Sessao(semCofre, async () => ({ token: '', refreshToken: '' })),
+		sessao: new Sessao(cofre, async () => ({ token: 't', refreshToken: 'r2' })),
 		fetch: async (url, init) => {
 			pedidos.push({
 				url: String(url),
@@ -48,6 +49,12 @@ describe('criarApi', () => {
 	})
 
 	it('o caminho com id escapa o id', async () => {
+		const { api, pedidos } = apiQueAnota()
+		await api.obterEmpreendimento('a/b?c')
+		expect(pedidos[0]?.url).toBe('http://api/empreendimentos/a%2Fb%3Fc')
+	})
+
+	it('a vitrine é pública', async () => {
 		const { api, pedidos } = apiQueAnota()
 		await api.vitrine()
 		expect(pedidos[0]?.url).toBe('http://api/vitrine/empreendimentos')
