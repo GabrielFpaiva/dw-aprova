@@ -30,7 +30,10 @@ explorar os imóveis, registrando interesse.
    "fica registrada no meu histórico de crédito" é falso). O aceite vai para a API com a versão dos termos.
 7. **Termos: página `/termos` no site**, com um rascunho escrito aqui e aprovado pelo Gabriel. Antes de abrir o
    app em produção, o texto passa por alguém da DW ou por um advogado.
-8. **Execução pelo pipeline de cinco agentes** (implementador, revisor, aprovador que vigia as reviews,
+8. **A jornada nasce na verificação.** Desde a task 58 nada chama o `IniciarJornada`: o cliente que entra pelo
+   código fica sem jornada, e o `GET /jornada` dá 404. O `VerificarCodigo` passa a iniciá-la na mesma transação,
+   para o cliente novo e para o que já existe sem jornada (o cadastrado no Hub começa na primeira entrada no app).
+9. **Execução pelo pipeline de cinco agentes** (implementador, revisor, aprovador que vigia as reviews,
    comunicação e testes), depois do plano aprovado.
 
 ## API
@@ -43,8 +46,11 @@ explorar os imóveis, registrando interesse.
   copia para o cliente, o novo e o que já existe (o aceite mais recente vale). O desafio de `FALE_COM_A_DW` não
   existe, então esse aceite fica só na auditoria.
 - **Auditoria:** o evento da identificação passa a levar `termosVersao`. Nunca o CPF nem o e-mail.
-- **CORS:** a origem do app entra na lista que o `App.ts` recebe (`opcoes.origens`): o domínio do projeto novo na
-  Vercel e `https://localhost`, que é a origem do Capacitor no Android.
+- **Jornada na verificação (decisão 8):** `JornadaRepository.iniciarSeAusente(jornada, tx)` grava com
+  `on conflict (cliente_id) do nothing` e diz se gravou; o `VerificarCodigo` chama na mesma transação e o evento
+  dele leva `jornadaIniciada`. Sem exceção dentro da transação, que no Postgres a abortaria.
+- **CORS:** não muda código. A lista vem de `CORS_ORIGINS` (`src/index.ts`); o Gabriel acrescenta no Render o
+  domínio do projeto novo na Vercel e `https://localhost`, que é a origem do Capacitor no Android.
 - Nenhuma rota nova.
 
 ## Site
@@ -143,8 +149,9 @@ Toda mensagem mora num mapa só (`src/api/erros.ts`), com teste que cobre cada c
 devolver; código desconhecido cai na mensagem genérica, nunca na tela em branco.
 
 **Fidelidade.** Storybook no app, com story de dado fixo para cada tela e `parameters.fidelity = { pen }`. O
-`fidelity.config.json` passa a aceitar mais de um alvo (pen, raiz das stories e build do Storybook por alvo), sem
-mudar o alvo do Hub. Grupos novos: `app-entrada` (01, 03, 04, E-mail, Código, Fale com a DW) e `app-explorar`
+app ganha o próprio `packages/app/fidelity.config.json` (pen do app, alvos em `design/telas-app`, stories em
+`src`, build do Storybook do app). O motor já procura o config subindo a partir da pasta atual, então rodado de
+dentro de `packages/app` ele mede o app, e da raiz continua medindo o Hub, sem mudar uma linha do motor. Grupos novos: `app-entrada` (01, 03, 04, E-mail, Código, Fale com a DW) e `app-explorar`
 (05, 06, 07, 13 com e sem faixa, 16, 17, barra de baixo).
 
 **Deploy**
@@ -158,7 +165,7 @@ mudar o alvo do Hub. Grupos novos: `app-entrada` (01, 03, 04, E-mail, Código, F
 
 | PR | O que entra | Depende de |
 |---|---|---|
-| A | API: aceite dos termos, migration 0074, CORS. Site: `/termos` | — |
+| A | API: aceite dos termos, migration 0074, jornada na verificação. Site: `/termos` | — |
 | B | Pen: as quatro telas novas, o texto da 03 e a faixa (aprovação do Gabriel) | — |
 | C | Esqueleto: Vite, Router, Query, tokens, Capacitor, cliente com refresh e `Cofre`, guarda `/`, mapa de telas, Storybook, fidelity com segundo alvo, Vercel | A |
 | D | Entrada: 01, 03, 04, E-mail, Código, Fale com a DW; grupo `app-entrada` | B, C |
