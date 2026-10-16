@@ -70,6 +70,12 @@ export const cliente = pgTable(
 		 * Nulo para quem não respondeu: todo cliente de antes da task 84, o da captura e o do app.
 		 */
 		primeiroImovel: boolean('primeiro_imovel'),
+		/**
+		 * O último aceite dos termos do app, copiado do desafio na verificação (task 29, frente 3). Nulo para quem
+		 * nunca entrou no app.
+		 */
+		termosVersao: varchar('termos_versao', { length: 16 }),
+		termosAceitosEm: timestamp('termos_aceitos_em', { withTimezone: true }),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},

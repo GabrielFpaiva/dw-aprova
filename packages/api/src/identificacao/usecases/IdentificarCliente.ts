@@ -6,6 +6,7 @@ import { DesafioDeIdentificacao } from '@identificacao/entities'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EnvioDeCodigo } from '@identificacao/envio'
 import type { ApplicationErrors } from '@identificacao/errors'
+import { TERMOS_VIGENTES } from '@identificacao/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DesafioRepository } from '@identificacao/repositories'
 import { CPFSchema } from '@shared/objects'
@@ -94,6 +95,7 @@ export class IdentificarCliente extends Handler<
 					clienteId: existente?.id.value ?? null,
 					destino: existente?.email ?? null,
 					agora,
+					termosVersao: TERMOS_VIGENTES,
 				})
 				if (!existente) {
 					await this.desafios.save(desafio, tx)

@@ -5,6 +5,7 @@ import { LimiteDeIdentificacao } from '@cliente/objects'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
 import { DesafioDeIdentificacao } from '@identificacao/entities'
+import { TERMOS_VIGENTES } from '@identificacao/objects'
 import { INSTANCE_REGISTRY } from '@identificacao/registry'
 import { DesafioRepository, SessaoRepository } from '@identificacao/repositories'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
@@ -29,7 +30,13 @@ describe('VerificarCodigo', () => {
 
 	/** Um desafio com o código já enviado, como o `IdentificarCliente` e o `InformarContato` deixam. */
 	async function desafio(cpf: string, clienteId: string | null, destino: string, codigo = '123456') {
-		const d = DesafioDeIdentificacao.abrir({ cpf, clienteId, destino, agora: new Date() })
+		const d = DesafioDeIdentificacao.abrir({
+			cpf,
+			clienteId,
+			destino,
+			agora: new Date(),
+			termosVersao: TERMOS_VIGENTES,
+		})
 		d.enviarCodigo(codigo, new Date())
 		await desafios.save(d)
 		return d.id.value

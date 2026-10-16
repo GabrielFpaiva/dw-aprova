@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 import { db } from '@shared/db/drizzle'
 import { CLIENTE_ID, semearCliente, TABELAS, truncar } from '@test/support'
 import { DesafioDeIdentificacao, SessaoDoApp } from '../entities'
-import { hashDe } from '../objects'
+import { hashDe, TERMOS_VIGENTES } from '../objects'
 import {
 	type DesafioRepository,
 	DrizzleDesafioRepository,
@@ -36,12 +36,14 @@ for (const [nome, criar] of [
 				clienteId: null,
 				destino: 'm@x.com',
 				agora: T0,
+				termosVersao: TERMOS_VIGENTES,
 			})
 			d.enviarCodigo('123456', T0)
 			await desafios.save(d)
 			await db.transaction(tx => desafios.registrarEnvio(d, T0, tx))
 			const lido = await db.transaction(tx => desafios.findByIdForUpdate(d.id.value, tx))
 			expect(lido?.props()).toEqual(d.props())
+			expect(lido?.aceite?.versao).toBe(TERMOS_VIGENTES)
 			expect(await desafios.enviosDesde(hashDe('52998224725'), new Date(T0.getTime() - 1))).toBe(1)
 			expect(await desafios.enviosDesde(hashDe('52998224725'), new Date(T0.getTime() + 1))).toBe(0)
 		})
@@ -53,6 +55,7 @@ for (const [nome, criar] of [
 				clienteId: null,
 				destino: 'm@x.com',
 				agora: T0,
+				termosVersao: TERMOS_VIGENTES,
 			})
 			for (const m of [0, 9, 18]) {
 				d.enviarCodigo('123456', minuto(m))

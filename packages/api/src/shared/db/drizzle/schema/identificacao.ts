@@ -28,6 +28,9 @@ export const desafioDeIdentificacao = pgTable(
 		criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
 		/** O último envio, para a contagem de envios por CPF por hora. */
 		enviadoEm: timestamp('enviado_em', { withTimezone: true }),
+		/** A versão dos termos aceita na 03 · Consentimento (task 29, frente 3). Nula nos desafios de antes. */
+		termosVersao: varchar('termos_versao', { length: 16 }),
+		termosAceitosEm: timestamp('termos_aceitos_em', { withTimezone: true }),
 	},
 	table => [index('desafio_cpf_enviado_idx').on(table.cpfHash, table.enviadoEm)],
 ).enableRLS()

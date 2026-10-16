@@ -505,6 +505,13 @@
       "when": 1792147252601,
       "tag": "0073_envio_do_codigo",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1792169098018,
+      "tag": "0074_termos_aceitos",
+      "breakpoints": true
     }
   ]
 }

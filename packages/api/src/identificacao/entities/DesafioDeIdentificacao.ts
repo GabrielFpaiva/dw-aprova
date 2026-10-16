@@ -17,6 +17,9 @@ export interface DesafioProps {
 	expiraEm: Date
 	verificadoEm: Date | null
 	enviadoEm: Date | null
+	/** A versão dos termos aceita na 03 · Consentimento (task 29, frente 3). Nula nos desafios de antes. */
+	termosVersao: string | null
+	termosAceitosEm: Date | null
 }
 
 /**
@@ -40,6 +43,8 @@ export class DesafioDeIdentificacao extends AggregateRoot {
 		private expiraEm: Date,
 		private verificadoEm: Date | null,
 		private enviadoEm: Date | null,
+		private readonly termosVersao: string | null,
+		private readonly termosAceitosEm: Date | null,
 	) {
 		super(id)
 	}
@@ -49,11 +54,13 @@ export class DesafioDeIdentificacao extends AggregateRoot {
 		clienteId,
 		destino,
 		agora,
+		termosVersao,
 	}: {
 		cpf: string
 		clienteId: string | null
 		destino: string | null
 		agora: Date
+		termosVersao: string
 	}): DesafioDeIdentificacao {
 		return new DesafioDeIdentificacao(
 			new Id(),
@@ -67,6 +74,8 @@ export class DesafioDeIdentificacao extends AggregateRoot {
 			new Date(agora.getTime() + VALIDADE_DO_CODIGO_MS),
 			null,
 			null,
+			termosVersao,
+			agora,
 		)
 	}
 
@@ -83,11 +92,20 @@ export class DesafioDeIdentificacao extends AggregateRoot {
 			p.expiraEm,
 			p.verificadoEm,
 			p.enviadoEm,
+			p.termosVersao,
+			p.termosAceitosEm,
 		)
 	}
 
 	get destino(): string | null {
 		return this.destinoAtual
+	}
+
+	/** O aceite que abriu o desafio. Nulo só nos desafios de antes da frente 3. */
+	get aceite(): { versao: string; em: Date } | null {
+		return this.termosVersao && this.termosAceitosEm
+			? { versao: this.termosVersao, em: this.termosAceitosEm }
+			: null
 	}
 
 	get tentativasRestantes(): number {
@@ -147,6 +165,8 @@ export class DesafioDeIdentificacao extends AggregateRoot {
 			expiraEm: this.expiraEm,
 			verificadoEm: this.verificadoEm,
 			enviadoEm: this.enviadoEm,
+			termosVersao: this.termosVersao,
+			termosAceitosEm: this.termosAceitosEm,
 		}
 	}
 }
