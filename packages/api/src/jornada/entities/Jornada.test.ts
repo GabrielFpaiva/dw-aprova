@@ -19,7 +19,7 @@ const ateIdentidadeConfirmada = () => {
 const ateEmAnalise = () => {
 	const j = ateIdentidadeConfirmada()
 	j.rendaInformada(TipoRenda.FORMAL)
-	for (let i = 0; i < 2; i++) j.registrarDocumentoDeRenda(TipoRenda.FORMAL)
+	for (let i = 0; i < 2; i++) j.registrarDocumentoDeRenda()
 	j.enviarParaAnalise(TipoRenda.FORMAL)
 	return j
 }
@@ -182,21 +182,21 @@ describe('Jornada', () => {
 		it('conta cada documento de renda enviado', () => {
 			const j = ateIdentidadeConfirmada()
 			j.rendaInformada(TipoRenda.FORMAL)
-			j.registrarDocumentoDeRenda(TipoRenda.FORMAL)
-			j.registrarDocumentoDeRenda(TipoRenda.FORMAL)
+			j.registrarDocumentoDeRenda()
+			j.registrarDocumentoDeRenda()
 			expect(j.documentosEnviados).toBe(2)
 			expect(j.estado).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
 		})
 
 		it('não deixa enviar documento sem passar pelo passo da renda', () => {
 			const j = ateIdentidadeConfirmada()
-			expect(() => j.registrarDocumentoDeRenda(TipoRenda.FORMAL)).toThrow(BaseError)
+			expect(() => j.registrarDocumentoDeRenda()).toThrow(BaseError)
 		})
 
 		it('não deixa mandar para análise com documento faltando', () => {
 			const j = ateIdentidadeConfirmada()
 			j.rendaInformada(TipoRenda.FORMAL)
-			j.registrarDocumentoDeRenda(TipoRenda.FORMAL)
+			j.registrarDocumentoDeRenda()
 			expect(() => j.enviarParaAnalise(TipoRenda.FORMAL)).toThrow(BaseError)
 		})
 
@@ -343,9 +343,9 @@ describe('Jornada', () => {
 				j.rendaInformada(renda)
 				expect(j.estado).toBe(EstadoJornada.TIPO_RENDA_ESCOLHIDO)
 				expect(j.telaAtual(renda)).toBe(TelaId.DOCUMENTOS_CLT)
-				j.registrarDocumentoDeRenda(renda)
+				j.registrarDocumentoDeRenda()
 				expect(j.telaAtual(renda)).toBe(TelaId.DOCUMENTOS_CLT)
-				j.registrarDocumentoDeRenda(renda)
+				j.registrarDocumentoDeRenda()
 				expect(j.estado).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
 				expect(j.telaAtual(renda)).toBe(TelaId.EXPLORAR)
 			}
@@ -354,24 +354,24 @@ describe('Jornada', () => {
 		it('o reenvio depois de 2 não passa de 2', () => {
 			const j = ateIdentidadeConfirmada()
 			j.rendaInformada(TipoRenda.FORMAL)
-			for (let i = 0; i < 3; i++) j.registrarDocumentoDeRenda(TipoRenda.FORMAL)
+			for (let i = 0; i < 3; i++) j.registrarDocumentoDeRenda()
 			expect(j.documentosEnviados).toBe(2)
 		})
 
 		it('o formal com 1 não vai para análise', () => {
 			const j = ateIdentidadeConfirmada()
 			j.rendaInformada(TipoRenda.FORMAL)
-			j.registrarDocumentoDeRenda(TipoRenda.FORMAL)
+			j.registrarDocumentoDeRenda()
 			expect(() => j.enviarParaAnalise(TipoRenda.FORMAL)).toThrow(BaseError)
 		})
 
-		it('confirmação que chega com a renda já informal não apaga o que foi contado', () => {
+		it('contracheque confirmado com a renda já informal conta, e a volta para formal não pede um terceiro', () => {
 			const j = ateIdentidadeConfirmada()
 			j.rendaInformada(TipoRenda.FORMAL)
-			j.registrarDocumentoDeRenda(TipoRenda.FORMAL)
-			j.registrarDocumentoDeRenda(TipoRenda.INFORMAL)
-			expect(j.documentosEnviados).toBe(1)
-			expect(j.telaAtual(TipoRenda.FORMAL)).toBe(TelaId.DOCUMENTOS_CLT)
+			j.registrarDocumentoDeRenda()
+			j.registrarDocumentoDeRenda()
+			expect(j.documentosEnviados).toBe(2)
+			expect(j.telaAtual(TipoRenda.FORMAL)).toBe(TelaId.EXPLORAR)
 		})
 
 		it('formal no app e informal no Hub antes do primeiro envio: a lista está completa e ele vai explorar', () => {
@@ -386,8 +386,8 @@ describe('Jornada', () => {
 			const j = ateIdentidadeConfirmada()
 			j.rendaInformada(TipoRenda.INFORMAL)
 			expect(j.telaAtual(TipoRenda.FORMAL)).toBe(TelaId.DOCUMENTOS_CLT)
-			j.registrarDocumentoDeRenda(TipoRenda.FORMAL)
-			j.registrarDocumentoDeRenda(TipoRenda.FORMAL)
+			j.registrarDocumentoDeRenda()
+			j.registrarDocumentoDeRenda()
 			expect(j.telaAtual(TipoRenda.FORMAL)).toBe(TelaId.EXPLORAR)
 		})
 	})

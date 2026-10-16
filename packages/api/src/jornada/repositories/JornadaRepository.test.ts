@@ -55,7 +55,7 @@ describe('JornadaRepository', () => {
 		jornada.documentoEnviado()
 		jornada.faceConfirmada()
 		jornada.rendaInformada(TipoRenda.FORMAL)
-		jornada.registrarDocumentoDeRenda(TipoRenda.FORMAL)
+		jornada.registrarDocumentoDeRenda()
 		await repository.save(jornada)
 
 		const lida = await repository.findByClienteId(CLIENTE_ID)

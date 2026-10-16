@@ -62,10 +62,10 @@ export class ConfirmarDocumentoDoOnboarding extends Handler<typeof InputSchema, 
 			if (!jornada) throw new BaseError<JornadaErrors>('JORNADA_NAO_ENCONTRADA')
 			const confirmaAgora = atual.situacao === SituacaoDocumento.ENVIANDO
 			if (confirmaAgora) {
-				// conta até o que a renda pede (task 29, frente 2): sem renda, não há quanto contar
+				// sem renda, o envio já teria sido recusado (task 29, frente 2): a confirmação recusa igual
 				const renda = (await this.clientes.findById(clienteId, tx))?.renda?.tipo
 				if (!renda) throw new BaseError<JornadaDomainErrors>('TIPO_RENDA_NAO_ESCOLHIDO')
-				jornada.registrarDocumentoDeRenda(renda)
+				jornada.registrarDocumentoDeRenda()
 				atual.confirmarEnvio()
 				await this.documentos.save(atual, tx)
 				await this.jornadas.save(jornada, tx)

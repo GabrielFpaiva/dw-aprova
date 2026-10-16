@@ -99,7 +99,7 @@ describe('ObterJornada', () => {
 
 	it('o formal: documentosExigidos 2, e com 1 continua na lista de contracheques', async () => {
 		const jornada = await comRenda(TipoRenda.FORMAL)
-		jornada.registrarDocumentoDeRenda(TipoRenda.FORMAL)
+		jornada.registrarDocumentoDeRenda()
 		await repository.save(jornada)
 
 		const out = await obterJornada.execute({}, { clienteId: CLIENTE_ID })
@@ -120,8 +120,8 @@ describe('ObterJornada', () => {
 	 */
 	it('com os dois contracheques enviados, manda explorar, com o estado e a contagem', async () => {
 		const jornada = await comRenda(TipoRenda.FORMAL)
-		jornada.registrarDocumentoDeRenda(TipoRenda.FORMAL)
-		jornada.registrarDocumentoDeRenda(TipoRenda.FORMAL)
+		jornada.registrarDocumentoDeRenda()
+		jornada.registrarDocumentoDeRenda()
 		await repository.save(jornada)
 
 		const out = await obterJornada.execute({}, { clienteId: CLIENTE_ID })

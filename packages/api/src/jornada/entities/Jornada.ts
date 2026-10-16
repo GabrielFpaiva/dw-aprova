@@ -225,12 +225,15 @@ export class Jornada extends AggregateRoot {
 		}
 	}
 
-	/** Conta até o exigido da renda: o reenvio depois de uma devolução não passa dele, e nada desconta. */
-	registrarDocumentoDeRenda(renda: TipoRenda | null): void {
+	/**
+	 * Conta até o máximo da entrada, não até o exigido da renda de agora: o contracheque confirmado enquanto o
+	 * Hub deixou a renda informal fica gravado, e conta quando ela volta a formal. O reenvio depois de uma
+	 * devolução não passa do máximo.
+	 */
+	registrarDocumentoDeRenda(): void {
 		this.validarEnvioDeDocumentoDeRenda()
 		this.transicionar(EstadoJornada.DOCUMENTOS_PENDENTES)
-		// a contagem nunca desce: o contracheque confirmado depois de a renda virar informal não apaga os de antes
-		this.enviados = Math.max(this.enviados, Math.min(this.enviados + 1, this.documentosExigidos(renda)))
+		this.enviados = Math.min(this.enviados + 1, MAXIMO_DE_DOCUMENTOS_NA_ENTRADA)
 	}
 
 	enviarParaAnalise(renda: TipoRenda | null): void {
