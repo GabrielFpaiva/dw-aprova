@@ -43,7 +43,8 @@ export const IdentificarClienteOutputSchema = z.discriminatedUnion('situacao', [
  * por CPF por hora antes de mandar e-mail.
  *
  * Auditoria: o `Handler` exige um evento por execução de usecase `registra`, então os três caminhos deixam um.
- * Só o que mandou código tem `clienteId` no evento; nos outros dois ele é nulo. O CPF nunca entra.
+ * Só o que mandou código tem `clienteId` no evento; nos outros dois ele é nulo. O CPF nunca entra. O autor é o
+ * sistema (`semPosse`): sem o código, quem digitou o CPF não é o cliente.
  */
 @injectable()
 export class IdentificarCliente extends Handler<
@@ -103,6 +104,8 @@ export class IdentificarCliente extends Handler<
 				entidade: 'cliente',
 				entidadeId: existente.id.value,
 				clienteId: existente.id.value,
+				// o evento entra no histórico do cliente, mas quem pediu o código ainda não provou ser ele
+				semPosse: true,
 				dados: { situacao: 'CODIGO_ENVIADO', desafioId: desafio.id.value, canal: desafio.canal },
 			})
 			return resposta

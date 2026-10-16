@@ -55,6 +55,16 @@ describe('IdentificarCliente (abre o desafio)', () => {
 		expect(JSON.stringify(r)).not.toContain('token')
 	})
 
+	it('o pedido de código fica no histórico do cliente, mas o autor é o sistema: ninguém provou ser ele', async () => {
+		await semearCliente()
+		await db.update(cliente).set({ email: 'maria@gmail.com' }).where(eq(cliente.id, CLIENTE_ID))
+		await identificar.execute({ cpf: CPF_CONHECIDO }, {})
+		const [evento] = await eventosDe('identificar_cliente')
+		expect(evento?.clienteId).toBe(CLIENTE_ID)
+		expect(evento?.autorTipo).toBe('SISTEMA')
+		expect(evento?.autorId).toBeNull()
+	})
+
 	it('CPF cadastrado sem e-mail: fala com a DW, sem desafio e sem envio', async () => {
 		await semearCliente()
 		const r = await identificar.execute({ cpf: CPF_CONHECIDO }, {})

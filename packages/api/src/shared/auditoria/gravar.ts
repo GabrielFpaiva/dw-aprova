@@ -20,6 +20,11 @@ export interface EventoPendente {
 	 * código, nunca da entrada, e só vale sem sessão nem token.
 	 */
 	autorUsuarioId?: string
+	/**
+	 * O evento aponta o cliente, mas quem chamou ainda não provou ser ele: o pedido de código do app (task 29),
+	 * que qualquer um com o CPF faz. O autor é o sistema, nunca o cliente do evento (review do Codex na #269).
+	 */
+	semPosse?: true
 }
 
 interface Autor {
@@ -71,6 +76,7 @@ async function autorDe(
 			papel: linha?.papel ?? null,
 		}
 	}
+	if (publico && evento.semPosse) return { tipo: 'SISTEMA', id: null, nome: null, papel: null }
 	if (publico && evento.clienteId) return { tipo: 'CLIENTE', id: evento.clienteId, nome: null, papel: null }
 	return { tipo: 'SISTEMA', id: null, nome: null, papel: null }
 }

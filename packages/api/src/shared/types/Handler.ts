@@ -135,6 +135,7 @@ export abstract class Handler<TInput extends ZodType, TOutput extends ZodType> {
 			clienteId: string | null
 			dados: DadosDe<A>
 			autorUsuarioId?: string
+			semPosse?: true
 		},
 	): Promise<void> {
 		if (this.auditoria !== 'registra') {
