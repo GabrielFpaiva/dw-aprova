@@ -130,8 +130,10 @@ export class Jornada extends AggregateRoot {
 	 * trocada no Hub depois do passo muda a conta: o informal que vira formal volta à lista de contracheques.
 	 */
 	telaAtual(renda: TipoRenda | null): TelaId {
+		// também no passo da renda: o formal do app que o Hub trocou para informal não tem o que mandar
 		if (
-			this.estadoAtual === EstadoJornada.DOCUMENTOS_PENDENTES &&
+			(this.estadoAtual === EstadoJornada.DOCUMENTOS_PENDENTES ||
+				this.estadoAtual === EstadoJornada.TIPO_RENDA_ESCOLHIDO) &&
 			this.enviados >= this.documentosExigidos(renda)
 		) {
 			return TelaId.EXPLORAR
@@ -223,11 +225,12 @@ export class Jornada extends AggregateRoot {
 		}
 	}
 
-	/** Conta até o exigido da renda: o reenvio depois de uma devolução não passa dele. */
+	/** Conta até o exigido da renda: o reenvio depois de uma devolução não passa dele, e nada desconta. */
 	registrarDocumentoDeRenda(renda: TipoRenda | null): void {
 		this.validarEnvioDeDocumentoDeRenda()
 		this.transicionar(EstadoJornada.DOCUMENTOS_PENDENTES)
-		this.enviados = Math.min(this.enviados + 1, this.documentosExigidos(renda))
+		// a contagem nunca desce: o contracheque confirmado depois de a renda virar informal não apaga os de antes
+		this.enviados = Math.max(this.enviados, Math.min(this.enviados + 1, this.documentosExigidos(renda)))
 	}
 
 	enviarParaAnalise(renda: TipoRenda | null): void {

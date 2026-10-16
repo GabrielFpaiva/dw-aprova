@@ -365,6 +365,23 @@ describe('Jornada', () => {
 			expect(() => j.enviarParaAnalise(TipoRenda.FORMAL)).toThrow(BaseError)
 		})
 
+		it('confirmação que chega com a renda já informal não apaga o que foi contado', () => {
+			const j = ateIdentidadeConfirmada()
+			j.rendaInformada(TipoRenda.FORMAL)
+			j.registrarDocumentoDeRenda(TipoRenda.FORMAL)
+			j.registrarDocumentoDeRenda(TipoRenda.INFORMAL)
+			expect(j.documentosEnviados).toBe(1)
+			expect(j.telaAtual(TipoRenda.FORMAL)).toBe(TelaId.DOCUMENTOS_CLT)
+		})
+
+		it('formal no app e informal no Hub antes do primeiro envio: a lista está completa e ele vai explorar', () => {
+			const j = ateIdentidadeConfirmada()
+			j.rendaInformada(TipoRenda.FORMAL)
+			expect(j.estado).toBe(EstadoJornada.TIPO_RENDA_ESCOLHIDO)
+			expect(j.telaAtual(TipoRenda.INFORMAL)).toBe(TelaId.EXPLORAR)
+			expect(j.telaAtual(TipoRenda.FORMAL)).toBe(TelaId.DOCUMENTOS_CLT)
+		})
+
 		it('a renda trocada no Hub de informal para formal volta a pedir os 2 contracheques', () => {
 			const j = ateIdentidadeConfirmada()
 			j.rendaInformada(TipoRenda.INFORMAL)
