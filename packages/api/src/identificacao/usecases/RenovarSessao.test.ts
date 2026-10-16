@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bu
 import { SessaoDoApp } from '@identificacao/entities'
 import { INSTANCE_REGISTRY } from '@identificacao/registry'
 import { SessaoRepository } from '@identificacao/repositories'
+import { DADOS_POR_ACAO } from '@shared/auditoria/acoes'
 import { verificarTokenDeCliente } from '@shared/auth'
 import { SHARED_REGISTRY } from '@shared/registry'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
@@ -116,5 +117,13 @@ describe('RenovarSessao', () => {
 			const r = await renovar.execute({ refreshToken: irma }, {})
 			expect(await verificarTokenDeCliente(r.token)).toBe(CLIENTE_ID)
 		})
+	})
+
+	it('o formato do evento exige exatamente um de sessaoId ou revogadas', () => {
+		const formato = DADOS_POR_ACAO.renovar_sessao.strict()
+		expect(formato.safeParse({ sessaoId: 'a' }).success).toBe(true)
+		expect(formato.safeParse({ revogadas: 2 }).success).toBe(true)
+		expect(formato.safeParse({}).success).toBe(false)
+		expect(formato.safeParse({ sessaoId: 'a', revogadas: 2 }).success).toBe(false)
 	})
 })

@@ -14,10 +14,11 @@ import { CodigoEnviadoSchema, enviarCodigoDoDesafio } from './enviarCodigoDoDesa
 export const ReenviarCodigoInputSchema = z.object({ desafioId: z.uuid() })
 
 /**
+ * Código novo no mesmo desafio e ao mesmo destino (rota 4). O anterior deixa de valer; conta nos 3 por hora.
+ *
  * Auditoria: o `Handler` não tem opção "não registra" (só `registra` e `somente-leitura`), então o envio deixa um
  * evento sem `clienteId` (o desconhecido ainda não existe). Nunca o e-mail, o código ou o CPF.
  */
-/** Código novo no mesmo desafio e ao mesmo destino (rota 4). O anterior deixa de valer; conta nos 3 por hora. */
 @injectable()
 export class ReenviarCodigo extends Handler<typeof ReenviarCodigoInputSchema, typeof CodigoEnviadoSchema> {
 	readonly name = 'reenviar_codigo'

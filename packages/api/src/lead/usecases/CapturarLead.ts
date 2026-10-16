@@ -52,7 +52,7 @@ export const CapturarLeadOutputSchema = z.object({
  * corretor (decisão 3 da supertask de 29/09). Nome e WhatsApp, e de onde a pessoa veio. O lead nasce em
  * `NOVO`, sem cliente (o CPF vem depois), e cai na fila do Gerente, que tria (task 62) e atribui (63).
  *
- * **Público, como o `IdentificarCliente`**, e pelo mesmo motivo com o limite por origem na rota
+ * **Público, como a identificação do app**, e pelo mesmo motivo com o limite por origem na rota
  * (`handlers/external.ts`). Não emite credencial nenhuma e não lê dado de ninguém: só grava.
  *
  * **O mesmo WhatsApp de novo** (o formulário reenviado, dois cliques) não vira um segundo lead: o

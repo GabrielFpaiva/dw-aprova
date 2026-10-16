@@ -64,7 +64,7 @@ export class RegistrarInteresse extends Handler<
 		return this.withTransaction(ctx, async transaction => {
 			const lido = await this.clientes.findById(ctx.clienteId as string, transaction)
 			/**
-			 * Sem corretor, o cliente pode estar ganhando um agora (`IdentificarCliente`), e o interesse
+			 * Sem corretor, o cliente pode estar ganhando um agora (`VerificarCodigo`, no cliente que nasce com o link de um corretor), e o interesse
 			 * copiaria o `null` depois de a atribuição já ter levado os filhos: ficaria sem dono (review
 			 * da #84). Relido com a linha travada, ele espera a atribuição ou é esperado por ela. Só nesse
 			 * caso: com corretor, a trava do cliente antes da do corretor (trigger da 0038) cruzaria com a

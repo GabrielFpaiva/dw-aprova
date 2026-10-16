@@ -6,10 +6,10 @@ import type { AuthErrors } from './AuthErrors'
 /**
  * O token que o app do cliente carrega entre a identificação e o resto da jornada.
  *
- * Existe porque `IdentificarCliente` é público e devolve um `clienteId` estável: sem token,
- * qualquer um com um CPF — dado praticamente público no Brasil — obteria o `clienteId` de
- * outra pessoa e leria a jornada dela. O CPF prova quem a pessoa diz ser; o token é o que
- * prova que ela passou por essa porta, e vale por pouco tempo.
+ * Existe porque o CPF — dado praticamente público no Brasil — não prova quem é a pessoa: sem token, qualquer um
+ * com o CPF de outra leria a jornada dela. Quem emite é o `VerificarCodigo`, e só depois do código certo enviado ao
+ * e-mail do cadastro (task 29); o `RenovarSessao` emite outro com o refresh token. O token prova que a pessoa passou
+ * por essa porta, e vale por pouco tempo.
  *
  * Não é sessão: não tem papel, não vale para nenhuma rota do Hub, e o `aud` fecha a troca
  * nos dois sentidos — sessão do Supabase não abre a jornada, token de cliente não abre o

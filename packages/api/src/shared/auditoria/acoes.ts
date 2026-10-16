@@ -37,14 +37,18 @@ export const DADOS_POR_ACAO = {
 	informar_contato: z.object({ desafioId: z.string(), canal: z.string() }),
 	reenviar_codigo: z.object({ desafioId: z.string(), canal: z.string() }),
 	/**
-	 * O código certo (task 29): `novo` é o cliente que nasceu agora; `corretorId` é o do link, só quando nasceu com um.
-	 * Nunca o código, o CPF ou o token.
-	 */
-	/**
 	 * Renovação do token do app (task 29): `sessaoId` é a sessão nova; `revogadas` é quantas caíram quando um refresh
 	 * já substituído voltou (reuso). Nunca o refresh nem o hash.
 	 */
-	renovar_sessao: z.object({ sessaoId: z.string().optional(), revogadas: z.number().optional() }),
+	renovar_sessao: z
+		.object({ sessaoId: z.string().optional(), revogadas: z.number().optional() })
+		.refine(d => (d.sessaoId === undefined) !== (d.revogadas === undefined), {
+			message: 'renovar_sessao leva exatamente um de sessaoId (renovou) ou revogadas (reuso)',
+		}),
+	/**
+	 * O código certo (task 29): `novo` é o cliente que nasceu agora; `corretorId` é o do link, só quando nasceu com um.
+	 * Nunca o código, o CPF ou o token.
+	 */
 	verificar_codigo: z.object({ desafioId: z.string(), novo: z.boolean(), corretorId: z.string().optional() }),
 	/**
 	 * `consentimento` só nos eventos de antes da task 58: era a autorização da consulta de crédito,

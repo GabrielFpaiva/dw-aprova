@@ -10,9 +10,9 @@ import { portaDoApp } from '@shared/http/middlewares/PortaDoApp'
 import { criarRateLimit } from '@shared/http/middlewares/RateLimit'
 
 /**
- * A porta do app do cliente (task 29, frente 1): CPF → desafio → código → token. Uma instância de rate limit
- * por IP para as cinco rotas, como a identificação já tinha (o que ele segura e o que não segura está em
- * `RateLimit.ts`). Fechadas enquanto não há app (`portaDoApp`, task 52).
+ * A porta do app do cliente (task 29, frente 1): CPF → desafio → código → token. Duas instâncias de rate
+ * limit por IP: uma para as quatro rotas da identificação e outra, abaixo, para a renovação (o que o limite segura
+ * e o que não segura está em `RateLimit.ts`). Fechadas enquanto não há app (`portaDoApp`, task 52).
  *
  * O Router não abre transação em volta dos handlers: `VerificarCodigo` e `RenovarSessao` gravam a tentativa
  * errada / a revogação e só depois lançam o erro, e uma transação externa desfaria isso no rollback.
