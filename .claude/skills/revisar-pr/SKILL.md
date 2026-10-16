@@ -365,6 +365,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   leitura que diz "quem foi avisado" aplica a regra inteira, filtro do autor incluso, para quem lê
   (`avisoDoAnexo`, com `NINGUEM`). *Review da task 48.*
 
+- **Contador limitado pelo valor que outro papel muda.** Se o teto da contagem depende de algo que outra
+  tela troca (a renda que o Hub declara), a confirmação que chega no meio da troca usa o teto errado e o
+  registro gravado deixa de contar: o contracheque confirmado com a renda informal ficava fora, e a volta
+  para formal pedia um terceiro. Limite pelo teto fixo e deixe a regra de agora só para "está completo?".
+  *#270, `registrarDocumentoDeRenda`.*
+
 ### 3. Estado assíncrono na tela
 
 - **Releitura que falha dentro do catch deixa o diálogo bloqueado.** A recusa terminal do DELETE
