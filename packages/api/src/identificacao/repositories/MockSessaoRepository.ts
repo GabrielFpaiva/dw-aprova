@@ -21,6 +21,16 @@ export class MockSessaoRepository extends SessaoRepository {
 		return p ? SessaoDoApp.restore({ ...p }) : null
 	}
 
+	async apagarVencidasDoCliente(clienteId: string, agora: Date, _tx?: Transaction): Promise<number> {
+		let n = 0
+		for (const [id, p] of this.linhas)
+			if (p.clienteId === clienteId && p.expiraEm < agora) {
+				this.linhas.delete(id)
+				n++
+			}
+		return n
+	}
+
 	async revogarDoCliente(clienteId: string, agora: Date, _tx?: Transaction): Promise<number> {
 		let n = 0
 		for (const [id, p] of this.linhas)

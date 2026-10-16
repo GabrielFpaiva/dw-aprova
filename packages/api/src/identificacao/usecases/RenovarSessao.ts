@@ -89,6 +89,7 @@ export class RenovarSessao extends Handler<
 			const { seguinte, refreshToken } = sessao.renovar(agora)
 			await this.sessoes.save(sessao, tx)
 			await this.sessoes.save(seguinte, tx)
+			await this.sessoes.apagarVencidasDoCliente(sessao.clienteId, agora, tx)
 			await this.auditar(tx, ctx, {
 				entidade: 'cliente',
 				entidadeId: sessao.clienteId,

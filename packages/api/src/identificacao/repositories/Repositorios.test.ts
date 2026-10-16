@@ -62,6 +62,22 @@ for (const [nome, criar] of [
 			expect(await desafios.enviosDesde(hashDe('52998224725'), minuto(61 - 60))).toBe(2)
 		})
 
+		it('apagar as vencidas do cliente tira só as que passaram do prazo', async () => {
+			const velha = SessaoDoApp.abrir(CLIENTE_ID, new Date(T0.getTime() - 31 * 24 * 60 * 60_000))
+			const viva = SessaoDoApp.abrir(CLIENTE_ID, T0)
+			await sessoes.save(velha.sessao)
+			await sessoes.save(viva.sessao)
+			expect(await sessoes.apagarVencidasDoCliente(CLIENTE_ID, T0)).toBe(1)
+			const sobrou = await db.transaction(tx =>
+				sessoes.findByRefreshHashForUpdate(hashDe(viva.refreshToken), tx),
+			)
+			expect(sobrou?.id.value).toBe(viva.sessao.id.value)
+			const foi = await db.transaction(tx =>
+				sessoes.findByRefreshHashForUpdate(hashDe(velha.refreshToken), tx),
+			)
+			expect(foi).toBeNull()
+		})
+
 		it('a sessão volta pelo hash, e revogar do cliente derruba as vivas', async () => {
 			const { sessao, refreshToken } = SessaoDoApp.abrir(CLIENTE_ID, T0)
 			await sessoes.save(sessao)

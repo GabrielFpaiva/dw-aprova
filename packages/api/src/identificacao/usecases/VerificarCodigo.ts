@@ -126,6 +126,7 @@ export class VerificarCodigo extends Handler<
 
 			const { sessao, refreshToken } = SessaoDoApp.abrir(clienteId, agora)
 			await this.sessoes.save(sessao, tx)
+			await this.sessoes.apagarVencidasDoCliente(clienteId, agora, tx)
 			await this.auditar(tx, ctx, {
 				entidade: 'cliente',
 				entidadeId: clienteId,

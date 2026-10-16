@@ -16,6 +16,8 @@ import { INSTANCE_REGISTRY } from '@identificacao/registry'
 import { SessaoRepository } from '@identificacao/repositories'
 import { DADOS_POR_ACAO } from '@shared/auditoria/acoes'
 import { verificarTokenDeCliente } from '@shared/auth'
+import { db } from '@shared/db/drizzle'
+import { sessaoDoApp } from '@shared/db/drizzle/schema'
 import { SHARED_REGISTRY } from '@shared/registry'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { CLIENTE_ID, eventosDe, semearCliente, TABELAS, TestBed } from '@test/support'
@@ -129,6 +131,15 @@ describe('RenovarSessao', () => {
 			expect(await codigoDo(renovar.execute({ refreshToken: antigo }, {}))).toBe('SESSAO_INVALIDA')
 			expect(await codigoDo(renovar.execute({ refreshToken: novo }, {}))).toBe('SESSAO_INVALIDA')
 		})
+	})
+
+	it('renovar apaga as sessões vencidas do cliente: a tabela não só cresce', async () => {
+		const longe = new Date(Date.now() - 31 * 24 * 60 * 60_000)
+		await sessoes.save(SessaoDoApp.abrir(CLIENTE_ID, longe).sessao)
+		await renovar.execute({ refreshToken: await aberta() }, {})
+		const linhas = await db.select().from(sessaoDoApp)
+		expect(linhas).toHaveLength(2)
+		expect(linhas.every(l => l.expiraEm > new Date())).toBe(true)
 	})
 
 	it('refresh desconhecido é SESSAO_INVALIDA', async () => {
