@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+/* Os tokens do `design/dw-aprova-e-hub.pen`, com os nomes do pen (23 cores e a fonte). */
+@theme {
+	--color-navy: #12284c;
+	--color-navy-soft: #eaeff7;
+	--color-navy-deep: #0e1b33;
+	--color-green: #1e9e5a;
+	--color-green-dark: #157a45;
+	--color-green-soft: #e4f4ec;
+	--color-bg: #f6f7f9;
+	--color-bg-warm: #f4f1ec;
+	--color-surface: #ffffff;
+	--color-surface-warm: #ede9e1;
+	--color-text-primary: #16203a;
+	--color-text-secondary: #5c6679;
+	--color-text-muted: #8a93a5;
+	--color-ink: #14213a;
+	--color-ink-soft: #5e6577;
+	--color-ink-mute: #8b909e;
+	--color-border: #d7dce5;
+	--color-divider: #e0dbd1;
+	--color-ph: #c6ccd6;
+	--color-ph-deep: #aeb6c2;
+	--color-ph-warm: #dfdad0;
+	--color-warn-soft: #fff3df;
+	--color-warn-text: #7a5510;
+	--font-sans: "Nunito Sans", system-ui, sans-serif;
+}
+
+html,
+body,
+#raiz {
+	height: 100%;
+	background: var(--color-bg-warm);
+	color: var(--color-ink);
+	font-family: var(--font-sans);
+	-webkit-text-size-adjust: 100%;
+}
+
+/* O app ocupa a tela inteira do aparelho: o topo e o pé respeitam o entalhe e a barra de gestos. */
+.topo-seguro {
+	padding-top: env(safe-area-inset-top);
+}
+.pe-seguro {
+	padding-bottom: env(safe-area-inset-bottom);
+}

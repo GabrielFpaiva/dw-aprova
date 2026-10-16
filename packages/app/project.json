@@ -1,0 +1,29 @@
+{
+	"$schema": "../../node_modules/nx/schemas/project-schema.json",
+	"name": "app",
+	"sourceRoot": "packages/app/src",
+	"projectType": "application",
+	"targets": {
+		"dev": {
+			"executor": "nx:run-commands",
+			"cache": false,
+			"options": { "command": "bun x vite --port 3300", "cwd": "packages/app" }
+		},
+		"build": {
+			"executor": "nx:run-commands",
+			"cache": true,
+			"options": { "command": "bun x vite build", "cwd": "packages/app" }
+		},
+		"tsc": {
+			"executor": "nx:run-commands",
+			"cache": true,
+			"options": { "command": "bun x tsc --noEmit", "cwd": "packages/app" }
+		},
+		"test": {
+			"executor": "nx:run-commands",
+			"cache": true,
+			"inputs": ["{projectRoot}/src/**/*"],
+			"options": { "command": "bun test src", "cwd": "packages/app" }
+		}
+	}
+}
