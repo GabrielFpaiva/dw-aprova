@@ -10,7 +10,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-import { CodigoEnviadoSchema, enviarCodigoDoDesafio } from './enviarCodigoDoDesafio'
+import { CodigoEnviadoSchema, entregarCodigo, prepararEnvioDoCodigo } from './enviarCodigoDoDesafio'
 
 export const InformarContatoInputSchema = z.object({ desafioId: z.uuid(), email: EmailSchema })
 
@@ -33,20 +33,22 @@ export class InformarContato extends Handler<typeof InformarContatoInputSchema, 
 		super()
 	}
 
-	protected handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const agora = new Date()
-		return this.withTransaction(ctx, async tx => {
+		const { resposta, entrega } = await this.withTransaction(ctx, async tx => {
 			const desafio = await this.desafios.findByIdForUpdate(input.desafioId, tx)
 			if (!desafio) throw new BaseError<ApplicationErrors>('DESAFIO_INVALIDO')
 			desafio.informarContato(input.email, agora)
-			const resposta = await enviarCodigoDoDesafio(desafio, this.desafios, this.envio, agora, tx)
+			const preparado = await prepararEnvioDoCodigo(desafio, this.desafios, agora, tx)
 			await this.auditar(tx, ctx, {
 				entidade: 'desafio_de_identificacao',
 				entidadeId: desafio.id.value,
 				clienteId: null,
 				dados: { desafioId: desafio.id.value, canal: desafio.canal },
 			})
-			return resposta
+			return preparado
 		})
+		await entregarCodigo(this.envio, entrega)
+		return resposta
 	}
 }

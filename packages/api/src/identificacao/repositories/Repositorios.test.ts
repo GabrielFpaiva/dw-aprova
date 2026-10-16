@@ -39,10 +39,27 @@ for (const [nome, criar] of [
 			})
 			d.enviarCodigo('123456', T0)
 			await desafios.save(d)
+			await db.transaction(tx => desafios.registrarEnvio(d, T0, tx))
 			const lido = await db.transaction(tx => desafios.findByIdForUpdate(d.id.value, tx))
 			expect(lido?.props()).toEqual(d.props())
 			expect(await desafios.enviosDesde(hashDe('52998224725'), new Date(T0.getTime() - 1))).toBe(1)
 			expect(await desafios.enviosDesde(hashDe('52998224725'), new Date(T0.getTime() + 1))).toBe(0)
+		})
+
+		it('conta cada envio pela própria hora: reenvios aos 0, 9 e 18 minutos, aos 61 só contam dois', async () => {
+			const minuto = (m: number) => new Date(T0.getTime() + m * 60_000)
+			const d = DesafioDeIdentificacao.abrir({
+				cpf: '52998224725',
+				clienteId: null,
+				destino: 'm@x.com',
+				agora: T0,
+			})
+			for (const m of [0, 9, 18]) {
+				d.enviarCodigo('123456', minuto(m))
+				await desafios.save(d)
+				await db.transaction(tx => desafios.registrarEnvio(d, minuto(m), tx))
+			}
+			expect(await desafios.enviosDesde(hashDe('52998224725'), minuto(61 - 60))).toBe(2)
 		})
 
 		it('a sessão volta pelo hash, e revogar do cliente derruba as vivas', async () => {

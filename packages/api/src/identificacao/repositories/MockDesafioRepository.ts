@@ -6,6 +6,7 @@ import { DesafioRepository } from './DesafioRepository'
 @injectable()
 export class MockDesafioRepository extends DesafioRepository {
 	private readonly linhas = new Map<string, DesafioProps>()
+	private readonly envios: { cpfHash: string; em: Date }[] = []
 
 	async save(desafio: DesafioDeIdentificacao, _tx?: Transaction): Promise<void> {
 		this.linhas.set(desafio.id.value, desafio.props())
@@ -17,8 +18,13 @@ export class MockDesafioRepository extends DesafioRepository {
 	}
 
 	async enviosDesde(cpfHash: string, desde: Date, _tx?: Transaction): Promise<number> {
-		return [...this.linhas.values()]
-			.filter(p => p.cpfHash === cpfHash && p.enviadoEm !== null && p.enviadoEm >= desde)
-			.reduce((soma, p) => soma + p.envios, 0)
+		return this.envios.filter(e => e.cpfHash === cpfHash && e.em >= desde).length
 	}
+
+	async registrarEnvio(desafio: DesafioDeIdentificacao, em: Date, _tx: Transaction): Promise<void> {
+		this.envios.push({ cpfHash: desafio.cpfHash, em })
+	}
+
+	/** Em memória não há concorrência entre transações. */
+	async travarEnviosDoCpf(_cpfHash: string, _tx: Transaction): Promise<void> {}
 }

@@ -31,6 +31,7 @@ const ERROS_DO_DESAFIO = {
 	DESAFIO_INVALIDO: 404,
 	DESAFIO_EXPIRADO: 410,
 	CODIGO_INVALIDO: 422,
+	ENVIO_INDISPONIVEL: 503,
 } as const
 
 export const rotasExternas: RouteRegistrar = rota => {

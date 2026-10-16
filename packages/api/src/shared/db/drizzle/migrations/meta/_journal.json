@@ -498,6 +498,13 @@
       "when": 1792106104620,
       "tag": "0072_identificacao",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1792147252601,
+      "tag": "0073_envio_do_codigo",
+      "breakpoints": true
     }
   ]
 }

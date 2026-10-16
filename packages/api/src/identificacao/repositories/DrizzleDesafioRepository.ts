@@ -1,7 +1,7 @@
 import { DesafioDeIdentificacao } from '@identificacao/entities'
 import type { CanalDoCodigo } from '@identificacao/enums'
 import { db } from '@shared/db/drizzle'
-import { desafioDeIdentificacao } from '@shared/db/drizzle/schema'
+import { desafioDeIdentificacao, envioDoCodigo } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { and, eq, gte, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
@@ -39,9 +39,20 @@ export class DrizzleDesafioRepository extends DesafioRepository {
 
 	async enviosDesde(cpfHash: string, desde: Date, tx?: Transaction): Promise<number> {
 		const [row] = await (tx ?? db)
-			.select({ total: sql<number>`coalesce(sum(${desafioDeIdentificacao.envios}), 0)::int` })
-			.from(desafioDeIdentificacao)
-			.where(and(eq(desafioDeIdentificacao.cpfHash, cpfHash), gte(desafioDeIdentificacao.enviadoEm, desde)))
+			.select({ total: sql<number>`count(*)::int` })
+			.from(envioDoCodigo)
+			.where(and(eq(envioDoCodigo.cpfHash, cpfHash), gte(envioDoCodigo.enviadoEm, desde)))
 		return row?.total ?? 0
+	}
+
+	async registrarEnvio(desafio: DesafioDeIdentificacao, em: Date, tx: Transaction): Promise<void> {
+		await tx
+			.insert(envioDoCodigo)
+			.values({ desafioId: desafio.id.value, cpfHash: desafio.cpfHash, enviadoEm: em })
+	}
+
+	/** Trava consultiva da transação, pela chave do CPF em hash: some sozinha no commit ou no rollback. */
+	async travarEnviosDoCpf(cpfHash: string, tx: Transaction): Promise<void> {
+		await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`envio-do-codigo:${cpfHash}`}, 0))`)
 	}
 }

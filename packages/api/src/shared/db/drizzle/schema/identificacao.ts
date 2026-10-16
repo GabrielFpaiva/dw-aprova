@@ -33,6 +33,23 @@ export const desafioDeIdentificacao = pgTable(
 ).enableRLS()
 
 /**
+ * Cada envio de código, com a hora dele (review do Codex na #269): o limite de 3 por CPF por hora conta envio a
+ * envio. Contar pelo `enviado_em` do desafio dava a hora do último reenvio a todos os anteriores.
+ */
+export const envioDoCodigo = pgTable(
+	'envio_do_codigo',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		desafioId: uuid('desafio_id')
+			.notNull()
+			.references(() => desafioDeIdentificacao.id),
+		cpfHash: varchar('cpf_hash', { length: 64 }).notNull(),
+		enviadoEm: timestamp('enviado_em', { withTimezone: true }).notNull(),
+	},
+	table => [index('envio_do_codigo_cpf_idx').on(table.cpfHash, table.enviadoEm)],
+).enableRLS()
+
+/**
  * A sessão do app: o refresh token de 30 dias, em hash. Renovar cria a seguinte e marca esta como substituída;
  * usar de novo uma substituída é sinal de token roubado e revoga todas as do cliente (`SessaoDoApp`).
  */

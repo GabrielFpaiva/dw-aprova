@@ -28,6 +28,7 @@ export const TABELAS = [
 	'regra_operacional',
 	'evento_auditoria',
 	'sessao_do_app',
+	'envio_do_codigo',
 	'desafio_de_identificacao',
 	'dispositivo',
 	'visita_lembrete',

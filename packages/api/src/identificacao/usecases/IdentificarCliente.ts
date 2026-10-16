@@ -14,7 +14,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-import { enviarCodigoDoDesafio } from './enviarCodigoDoDesafio'
+import { type EntregaDoCodigo, entregarCodigo, prepararEnvioDoCodigo } from './enviarCodigoDoDesafio'
 
 export const IdentificarClienteInputSchema = z.object({
 	cpf: CPFSchema,
@@ -70,45 +70,56 @@ export class IdentificarCliente extends Handler<
 		if (this.limite.tentativa(input.cpf) === 'excesso')
 			throw new BaseError<ApplicationErrors>('IDENTIFICACAO_EM_EXCESSO')
 		const agora = new Date()
-		return this.withTransaction(ctx, async tx => {
-			const existente = await this.clientes.findByCpf(input.cpf, tx)
-			if (existente && !existente.email) {
+		const { resposta, entrega } = await this.withTransaction(
+			ctx,
+			async (
+				tx,
+			): Promise<{
+				resposta: z.infer<typeof IdentificarClienteOutputSchema>
+				entrega?: EntregaDoCodigo
+			}> => {
+				const existente = await this.clientes.findByCpf(input.cpf, tx)
+				if (existente && !existente.email) {
+					await this.auditar(tx, ctx, {
+						entidade: 'cliente',
+						entidadeId: existente.id.value,
+						clienteId: null,
+						dados: { situacao: 'FALE_COM_A_DW' },
+					})
+					return { resposta: { situacao: 'FALE_COM_A_DW' as const } }
+				}
+
+				const desafio = DesafioDeIdentificacao.abrir({
+					cpf: input.cpf,
+					clienteId: existente?.id.value ?? null,
+					destino: existente?.email ?? null,
+					agora,
+				})
+				if (!existente) {
+					await this.desafios.save(desafio, tx)
+					await this.auditar(tx, ctx, {
+						entidade: 'desafio_de_identificacao',
+						entidadeId: desafio.id.value,
+						clienteId: null,
+						dados: { situacao: 'INFORME_CONTATO', desafioId: desafio.id.value, canal: desafio.canal },
+					})
+					return { resposta: { situacao: 'INFORME_CONTATO' as const, desafioId: desafio.id.value } }
+				}
+
+				const preparado = await prepararEnvioDoCodigo(desafio, this.desafios, agora, tx)
 				await this.auditar(tx, ctx, {
 					entidade: 'cliente',
 					entidadeId: existente.id.value,
-					clienteId: null,
-					dados: { situacao: 'FALE_COM_A_DW' },
+					clienteId: existente.id.value,
+					// o evento entra no histórico do cliente, mas quem pediu o código ainda não provou ser ele
+					semPosse: true,
+					dados: { situacao: 'CODIGO_ENVIADO', desafioId: desafio.id.value, canal: desafio.canal },
 				})
-				return { situacao: 'FALE_COM_A_DW' as const }
-			}
-
-			const desafio = DesafioDeIdentificacao.abrir({
-				cpf: input.cpf,
-				clienteId: existente?.id.value ?? null,
-				destino: existente?.email ?? null,
-				agora,
-			})
-			if (!existente) {
-				await this.desafios.save(desafio, tx)
-				await this.auditar(tx, ctx, {
-					entidade: 'desafio_de_identificacao',
-					entidadeId: desafio.id.value,
-					clienteId: null,
-					dados: { situacao: 'INFORME_CONTATO', desafioId: desafio.id.value, canal: desafio.canal },
-				})
-				return { situacao: 'INFORME_CONTATO' as const, desafioId: desafio.id.value }
-			}
-
-			const resposta = await enviarCodigoDoDesafio(desafio, this.desafios, this.envio, agora, tx)
-			await this.auditar(tx, ctx, {
-				entidade: 'cliente',
-				entidadeId: existente.id.value,
-				clienteId: existente.id.value,
-				// o evento entra no histórico do cliente, mas quem pediu o código ainda não provou ser ele
-				semPosse: true,
-				dados: { situacao: 'CODIGO_ENVIADO', desafioId: desafio.id.value, canal: desafio.canal },
-			})
-			return resposta
-		})
+				return preparado
+			},
+		)
+		// depois do commit: o provedor não segura a transação, e o código entregue é um código gravado
+		if (entrega) await entregarCodigo(this.envio, entrega)
+		return resposta
 	}
 }

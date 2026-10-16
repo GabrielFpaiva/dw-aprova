@@ -1,12 +1,12 @@
 import 'reflect-metadata'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import { LimiteDeIdentificacao } from '@cliente/objects'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
 import { INSTANCE_REGISTRY } from '@identificacao/registry'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { db } from '@shared/db/drizzle'
-import { cliente, desafioDeIdentificacao } from '@shared/db/drizzle/schema'
+import { cliente, desafioDeIdentificacao, envioDoCodigo } from '@shared/db/drizzle/schema'
 import { EmailProvider, type MockEmailProvider } from '@shared/email'
 import { SHARED_REGISTRY } from '@shared/registry'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
@@ -63,6 +63,49 @@ describe('IdentificarCliente (abre o desafio)', () => {
 		expect(evento?.clienteId).toBe(CLIENTE_ID)
 		expect(evento?.autorTipo).toBe('SISTEMA')
 		expect(evento?.autorId).toBeNull()
+	})
+
+	describe('o envio do código (review do Codex na #269)', () => {
+		beforeEach(async () => {
+			await semearCliente()
+			await db.update(cliente).set({ email: 'maria@gmail.com' }).where(eq(cliente.id, CLIENTE_ID))
+		})
+
+		it('o e-mail sai depois do commit: o desafio já está gravado quando o provedor é chamado', async () => {
+			let visiveis = -1
+			const espiao = spyOn(email, 'enviar').mockImplementation(async () => {
+				// outra conexão: só vê o desafio se a transação já terminou
+				visiveis = (await db.select().from(desafioDeIdentificacao)).length
+			})
+			try {
+				await identificar.execute({ cpf: CPF_CONHECIDO }, {})
+			} finally {
+				espiao.mockRestore()
+			}
+			expect(visiveis).toBe(1)
+		})
+
+		it('o provedor falhou: ENVIO_INDISPONIVEL, e o desafio e o envio ficam gravados', async () => {
+			const espiao = spyOn(email, 'enviar').mockImplementation(() => Promise.reject(new Error('resend caiu')))
+			const erros = spyOn(console, 'error').mockImplementation(() => {})
+			try {
+				const { error } = await tryCatchAsync(() => identificar.execute({ cpf: CPF_CONHECIDO }, {}))
+				expect((error as { code?: string } | null)?.code).toBe('ENVIO_INDISPONIVEL')
+			} finally {
+				espiao.mockRestore()
+				erros.mockRestore()
+			}
+			expect(await db.select().from(desafioDeIdentificacao)).toHaveLength(1)
+			expect(await db.select().from(envioDoCodigo)).toHaveLength(1)
+		})
+
+		it('cinco pedidos do mesmo CPF ao mesmo tempo: só três e-mails saem', async () => {
+			const resultados = await Promise.allSettled(
+				Array.from({ length: 5 }, () => identificar.execute({ cpf: CPF_CONHECIDO }, {})),
+			)
+			expect(resultados.filter(r => r.status === 'fulfilled')).toHaveLength(3)
+			expect(email.enviados).toHaveLength(3)
+		})
 	})
 
 	it('CPF cadastrado sem e-mail: fala com a DW, sem desafio e sem envio', async () => {
