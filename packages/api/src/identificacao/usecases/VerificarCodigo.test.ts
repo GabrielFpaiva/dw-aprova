@@ -1,12 +1,12 @@
 // packages/api/src/identificacao/usecases/VerificarCodigo.test.ts
 import 'reflect-metadata'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import { LimiteDeIdentificacao } from '@cliente/objects'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
 import { DesafioDeIdentificacao } from '@identificacao/entities'
 import { INSTANCE_REGISTRY } from '@identificacao/registry'
-import { DesafioRepository } from '@identificacao/repositories'
+import { DesafioRepository, SessaoRepository } from '@identificacao/repositories'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { verificarTokenDeCliente } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
@@ -170,6 +170,33 @@ describe('VerificarCodigo', () => {
 		limite.configurar({ limitePorCpf: 5, limiteDeNovos: 100 })
 		const r = await verificar.execute({ desafioId, codigo: '123456', cpf: CPF_NOVO }, {})
 		expect(await db.select().from(cliente).where(eq(cliente.id, r.clienteId))).toHaveLength(1)
+	})
+
+	it('só o cliente que nasceu gasta vaga do teto: achar o que já existia não gasta', async () => {
+		const limite = bed.resolve<LimiteDeIdentificacao>(LimiteDeIdentificacao)
+		limite.configurar({ limitePorCpf: 5, limiteDeNovos: 1 })
+		const a = await desafio(CPF_NOVO, null, 'maria@gmail.com')
+		const b = await desafio(CPF_NOVO, null, 'maria@gmail.com')
+		await verificar.execute({ desafioId: a, codigo: '123456', cpf: CPF_NOVO }, {})
+		// a vaga de 1 já foi, e o segundo desafio do mesmo CPF acha o cliente sem pedir outra
+		const rb = await verificar.execute({ desafioId: b, codigo: '123456', cpf: CPF_NOVO }, {})
+		expect(rb.token).toBeTruthy()
+	})
+
+	it('a transação que desfaz o cliente novo devolve a vaga do teto', async () => {
+		const limite = bed.resolve<LimiteDeIdentificacao>(LimiteDeIdentificacao)
+		limite.configurar({ limitePorCpf: 5, limiteDeNovos: 1 })
+		const desafioId = await desafio(CPF_NOVO, null, 'maria@gmail.com')
+		const sessoes = bed.resolve<SessaoRepository>(SessaoRepository)
+		const falha = spyOn(sessoes, 'save').mockImplementationOnce(() => Promise.reject(new Error('caiu')))
+		try {
+			await tryCatchAsync(() => verificar.execute({ desafioId, codigo: '123456', cpf: CPF_NOVO }, {}))
+		} finally {
+			falha.mockRestore()
+		}
+		expect(await db.select().from(cliente)).toHaveLength(0)
+		const r = await verificar.execute({ desafioId, codigo: '123456', cpf: CPF_NOVO }, {})
+		expect(r.token).toBeTruthy()
 	})
 
 	describe('o token só sai para o e-mail que o código provou', () => {

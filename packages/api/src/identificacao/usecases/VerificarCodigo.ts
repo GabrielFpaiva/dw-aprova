@@ -85,6 +85,21 @@ export class VerificarCodigo extends Handler<
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const agora = new Date()
+		// a vaga do teto de clientes novos é reservada antes do insert e devolvida se não virou cliente novo
+		const vaga = { reservada: false, usada: false }
+		try {
+			return await this.verificar(input, ctx, agora, vaga)
+		} finally {
+			if (vaga.reservada && !vaga.usada) this.limite.devolverClienteNovo()
+		}
+	}
+
+	private async verificar(
+		input: this['input'],
+		ctx: ExecutionContext,
+		agora: Date,
+		vaga: { reservada: boolean; usada: boolean },
+	): Promise<this['output']> {
 		const resultado = await this.withTransaction(ctx, async tx => {
 			const desafio = await this.desafios.findByIdForUpdate(input.desafioId, tx)
 			if (!desafio || desafio.cpfHash !== hashDe(input.cpf))
@@ -106,7 +121,7 @@ export class VerificarCodigo extends Handler<
 			let alvo: { clienteId: string; novo: boolean }
 			if (!desafio.destino) throw new BaseError<ApplicationErrors>('DESAFIO_INVALIDO')
 			if (desafio.clienteId) alvo = await this.doConhecido(desafio.clienteId, desafio.destino, doLink, tx)
-			else alvo = await this.doDesconhecido(input.cpf, desafio.destino, doLink, tx)
+			else alvo = await this.doDesconhecido(input.cpf, desafio.destino, doLink, vaga, tx)
 			const { clienteId, novo } = alvo
 
 			const { sessao, refreshToken } = SessaoDoApp.abrir(clienteId, agora)
@@ -117,12 +132,15 @@ export class VerificarCodigo extends Handler<
 				clienteId,
 				dados: { desafioId: desafio.id.value, novo, ...(novo && doLink ? { corretorId: doLink } : {}) },
 			})
-			return { clienteId, refreshToken, refreshExpiraEm: sessao.expiraEm }
+			return { clienteId, novo, refreshToken, refreshExpiraEm: sessao.expiraEm }
 		})
 		if ('errado' in resultado) throw resultado.errado
+		const { novo, ...sessao } = resultado
+		// commit feito: a vaga só fica gasta se o cliente nasceu agora
+		vaga.usada = novo
 
-		const { token, expiraEm } = await emitirTokenDeCliente(resultado.clienteId)
-		return { ...resultado, token, expiraEm }
+		const { token, expiraEm } = await emitirTokenDeCliente(sessao.clienteId)
+		return { ...sessao, token, expiraEm }
 	}
 
 	/** O e-mail do cadastro mudou depois de o código sair: o código foi para um endereço que não é mais o dele. */
@@ -133,9 +151,20 @@ export class VerificarCodigo extends Handler<
 		return { clienteId, novo: false }
 	}
 
-	private async doDesconhecido(cpf: string, email: string, doLink: string | null, tx: Transaction) {
-		if (this.limite.clienteNovo() === 'excesso')
-			throw new BaseError<ApplicationErrors>('IDENTIFICACAO_EM_EXCESSO')
+	private async doDesconhecido(
+		cpf: string,
+		email: string,
+		doLink: string | null,
+		vaga: { reservada: boolean },
+		tx: Transaction,
+	) {
+		// o CPF que já virou cliente (outro desafio, ou o corretor) não reserva vaga; a corrida entre dois
+		// desconhecidos reserva nos dois, e o que achar o cliente do outro devolve
+		if (!(await this.clientes.findByCpf(cpf, tx))) {
+			vaga.reservada = true
+			if (this.limite.clienteNovo() === 'excesso')
+				throw new BaseError<ApplicationErrors>('IDENTIFICACAO_EM_EXCESSO')
+		}
 		const candidato = Cliente.create({ cpf, corretorId: doLink })
 		candidato.informarDados({ email })
 		const persistido = await this.clientes.insertOrFind(candidato, tx)
