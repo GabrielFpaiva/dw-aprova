@@ -30,6 +30,10 @@ registry.ts    wiring mock / integration / real
 - O último commit de cada push tem autor e committer `Gabriel Fernandes Paiva
   <gabrielpurse006@gmail.com>`: o Vercel (plano Hobby) só faz o deploy quando o autor do commit da
   ponta é membro do time. Os commits anteriores podem ser de quem fez o trabalho.
+- A Vercel só publica a `main` (`git.deploymentEnabled` em `packages/site/vercel.json`, task 39): branch e PR
+  não ganham prévia, porque build cancelado também conta no teto diário do plano Hobby. Tela se confere na
+  story ou no `bun run dev`. O site declara `@dw-aprova/api` como dependência porque importa arquivos de lá:
+  sem isso, o "Skip deployment" de monorepo pularia o site quando um desses arquivos mudasse.
 - Postgres local na porta 5437. Não usar 5432 nem 5433, que são de outros projetos.
 - Teste antes da implementação nas entidades e nos usecases.
 - Nenhum arquivo vem do repositório `Medscall/monorepo`: é de outra empresa.
