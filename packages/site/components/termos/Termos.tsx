@@ -29,7 +29,7 @@ export function Termos() {
 			<h2>Para que servem</h2>
 			<ul>
 				<li>Confirmar que é você, com um código mandado para o seu e-mail.</li>
-				<li>Mostrar os imóveis que combinam com o seu perfil.</li>
+				<li>Mostrar os imóveis da DW.</li>
 				<li>Levar o seu interesse num imóvel ao corretor e ao correspondente bancário da DW.</li>
 			</ul>
 
