@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'bun:test'
+import { ErroDaApi, ErroDeRede } from '../api/erros'
+import { acaoDoErro } from './acaoDoErro'
+
+describe('acaoDoErro (o botão da tela de erro)', () => {
+	it('erro que se repete não oferece "Tentar de novo"', () => {
+		expect(acaoDoErro(new ErroDaApi(404, 'JORNADA_NAO_ENCONTRADA'))).toEqual({
+			tipo: 'entrar',
+			rotulo: 'Entrar de novo',
+		})
+		for (const codigo of [
+			'EMPREENDIMENTO_NAO_ENCONTRADO',
+			'EMPREENDIMENTO_INDISPONIVEL',
+			'UNIDADE_INDISPONIVEL',
+		])
+			expect(acaoDoErro(new ErroDaApi(404, codigo))).toEqual({
+				tipo: 'explorar',
+				rotulo: 'Ver outros imóveis',
+			})
+	})
+
+	it('rede, 5xx e código desconhecido tentam de novo', () => {
+		for (const erro of [
+			new ErroDeRede(),
+			new ErroDaApi(502, 'ERRO_INESPERADO'),
+			new ErroDaApi(500, 'NOVO'),
+			new Error(),
+		])
+			expect(acaoDoErro(erro)).toEqual({ tipo: 'tentar', rotulo: 'Tentar de novo' })
+	})
+})
