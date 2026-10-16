@@ -1,5 +1,5 @@
 {
-  "version": "2.17",
+  "version": "2.19",
   "children": [
     {
       "type": "frame",
@@ -409,7 +409,7 @@
                   "id": "S4syJ",
                   "name": "Saudacao",
                   "fill": "$ink",
-                  "content": "Olá, Maria",
+                  "content": "Olá!",
                   "fontFamily": "$font",
                   "fontSize": 32,
                   "fontWeight": "700",
@@ -433,46 +433,11 @@
                       "height": 20,
                       "icon": "bell",
                       "library": "lucide",
-                      "fill": "$ink"
-                    },
-                    {
-                      "type": "frame",
-                      "id": "QJriM",
-                      "x": 19,
-                      "y": 2,
-                      "name": "Badge",
-                      "width": 20,
-                      "height": 20,
-                      "fill": "$green",
-                      "cornerRadius": 999,
-                      "justifyContent": "center",
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "iv9Wp",
-                          "name": "Contador",
-                          "fill": "#FFFFFF",
-                          "content": "3",
-                          "fontFamily": "$font",
-                          "fontSize": 12,
-                          "fontWeight": "700"
-                        }
-                      ]
+                      "fill": "$ink-mute"
                     }
                   ]
                 }
               ]
-            },
-            {
-              "type": "text",
-              "id": "biOg9",
-              "name": "Nivel",
-              "fill": "$ink-soft",
-              "content": "Nível Prata",
-              "fontFamily": "$font",
-              "fontSize": 16,
-              "fontWeight": "600"
             }
           ]
         },
@@ -526,29 +491,6 @@
                   "fontWeight": "normal"
                 }
               ]
-            },
-            {
-              "type": "frame",
-              "id": "PMHZ5",
-              "name": "Filtros",
-              "width": 52,
-              "height": 52,
-              "fill": "$ink",
-              "cornerRadius": 14,
-              "justifyContent": "center",
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "icon",
-                  "id": "O1sb0",
-                  "name": "Icone",
-                  "width": 20,
-                  "height": 20,
-                  "icon": "sliders-horizontal",
-                  "library": "lucide",
-                  "fill": "$bg-warm"
-                }
-              ]
             }
           ]
         },
@@ -558,7 +500,7 @@
           "name": "Catalogo",
           "clip": true,
           "width": "fill_container",
-          "height": 554,
+          "height": "fill_container",
           "layout": "vertical",
           "gap": 24,
           "padding": [
@@ -568,139 +510,6 @@
             0
           ],
           "children": [
-            {
-              "type": "frame",
-              "id": "r7Bvy",
-              "name": "Secao Compatíveis com você",
-              "width": "fill_container",
-              "layout": "vertical",
-              "gap": 14,
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "RlAhe",
-                  "name": "Cabecalho",
-                  "width": "fill_container",
-                  "padding": [
-                    0,
-                    24
-                  ],
-                  "justifyContent": "space_between",
-                  "alignItems": "end",
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "G9bY3b",
-                      "name": "Titulo",
-                      "fill": "$ink",
-                      "content": "Compatíveis com você",
-                      "fontFamily": "$font",
-                      "fontSize": 21,
-                      "fontWeight": "700"
-                    },
-                    {
-                      "type": "text",
-                      "id": "p0gqza",
-                      "name": "Contagem",
-                      "fill": "$ink-mute",
-                      "content": "6 imóveis",
-                      "fontFamily": "$font",
-                      "fontSize": 15,
-                      "fontWeight": "normal"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "aQvZz",
-                  "name": "Carrossel",
-                  "gap": 14,
-                  "padding": [
-                    0,
-                    0,
-                    0,
-                    24
-                  ],
-                  "children": [
-                    {
-                      "id": "hJZ4J",
-                      "type": "ref",
-                      "ref": "SToJ3",
-                      "name": "Imóvel · Residencial Jardim Sul",
-                      "width": 242,
-                      "descendants": {
-                        "WT5NX": {
-                          "content": "Residencial Jardim Sul"
-                        },
-                        "xwy2l": {
-                          "content": "Mangabeira · 2 quartos · 45 m²"
-                        },
-                        "rDWYK": {
-                          "content": "R$ 620/mês"
-                        },
-                        "sfTN1": {
-                          "content": "Em obras"
-                        }
-                      }
-                    },
-                    {
-                      "id": "vSlWO",
-                      "type": "ref",
-                      "ref": "SToJ3",
-                      "name": "Imóvel · Parque das Águas",
-                      "width": 242,
-                      "descendants": {
-                        "mBcXs": {
-                          "enabled": true,
-                          "fill": "#FFFFFF"
-                        },
-                        "yWymv": {
-                          "icon": "check",
-                          "fill": "$green-dark"
-                        },
-                        "FP1gK": {
-                          "content": "Interesse enviado",
-                          "fill": "$green-dark"
-                        },
-                        "WT5NX": {
-                          "content": "Parque das Águas"
-                        },
-                        "xwy2l": {
-                          "content": "Valentina · 2 quartos · 48 m²"
-                        },
-                        "rDWYK": {
-                          "content": "R$ 690/mês"
-                        },
-                        "sfTN1": {
-                          "content": "Pronto"
-                        }
-                      }
-                    },
-                    {
-                      "id": "KeLYq",
-                      "type": "ref",
-                      "ref": "SToJ3",
-                      "name": "Imóvel · Morada do Sol",
-                      "width": 242,
-                      "descendants": {
-                        "WT5NX": {
-                          "content": "Morada do Sol"
-                        },
-                        "xwy2l": {
-                          "content": "Cristo Redentor · 2 quartos · 44 m²"
-                        },
-                        "rDWYK": {
-                          "content": "R$ 580/mês"
-                        },
-                        "sfTN1": {
-                          "content": "Na planta"
-                        }
-                      }
-                    }
-                  ]
-                }
-              ]
-            },
             {
               "type": "frame",
               "id": "Ar1a1",
@@ -745,55 +554,42 @@
                 },
                 {
                   "type": "frame",
-                  "id": "mIlR3",
-                  "name": "Carrossel",
+                  "id": "Gr3Cy",
+                  "name": "Lista",
+                  "width": "fill_container",
+                  "layout": "vertical",
                   "gap": 14,
                   "padding": [
                     0,
-                    0,
-                    0,
+                    24,
+                    24,
                     24
                   ],
                   "children": [
                     {
-                      "id": "HBqvD",
+                      "id": "Yyarx",
                       "type": "ref",
                       "ref": "SToJ3",
-                      "name": "Imóvel · Vila Nova Torres",
-                      "width": 242,
+                      "name": "Imóvel · Residencial Jardim Sul",
+                      "width": "fill_container",
                       "descendants": {
-                        "mBcXs": {
-                          "enabled": true,
-                          "fill": "#F7EEDB"
-                        },
-                        "yWymv": {
-                          "icon": "info",
-                          "fill": "#7A5510"
-                        },
-                        "FP1gK": {
-                          "content": "Pode exigir renda maior",
-                          "fill": "#7A5510"
-                        },
                         "WT5NX": {
-                          "content": "Vila Nova Torres"
+                          "content": "Residencial Jardim Sul"
                         },
                         "xwy2l": {
-                          "content": "Bancários · 3 quartos · 58 m²"
+                          "content": "Mangabeira · 2 quartos · 45 m²"
                         },
-                        "rDWYK": {
-                          "content": "R$ 980/mês"
-                        },
-                        "sfTN1": {
-                          "content": "Entrega 2027"
+                        "M5Oj6": {
+                          "enabled": false
                         }
                       }
                     },
                     {
-                      "id": "uFbGa",
+                      "id": "ATmwp",
                       "type": "ref",
                       "ref": "SToJ3",
                       "name": "Imóvel · Recanto Verde",
-                      "width": 242,
+                      "width": "fill_container",
                       "descendants": {
                         "WT5NX": {
                           "content": "Recanto Verde"
@@ -801,20 +597,17 @@
                         "xwy2l": {
                           "content": "Geisel · 2 quartos · 46 m²"
                         },
-                        "rDWYK": {
-                          "content": "R$ 650/mês"
-                        },
-                        "sfTN1": {
-                          "content": "Em obras"
+                        "M5Oj6": {
+                          "enabled": false
                         }
                       }
                     },
                     {
-                      "id": "gmfI9",
+                      "id": "S4l5YP",
                       "type": "ref",
                       "ref": "SToJ3",
                       "name": "Imóvel · Alto do Mangueiral",
-                      "width": 242,
+                      "width": "fill_container",
                       "descendants": {
                         "WT5NX": {
                           "content": "Alto do Mangueiral"
@@ -822,11 +615,8 @@
                         "xwy2l": {
                           "content": "Mangabeira · 2 quartos · 42 m²"
                         },
-                        "rDWYK": {
-                          "content": "R$ 610/mês"
-                        },
-                        "sfTN1": {
-                          "content": "Pronto"
+                        "M5Oj6": {
+                          "enabled": false
                         }
                       }
                     }
@@ -837,23 +627,11 @@
           ]
         },
         {
-          "id": "aiVmX",
+          "id": "g9ocE",
           "type": "ref",
-          "ref": "zr7Nu",
+          "ref": "i0RHZW",
           "name": "Tab Bar",
-          "width": "fill_container",
-          "descendants": {
-            "Y44DG2": {
-              "fill": "$green-soft"
-            },
-            "DZdKg": {
-              "fill": "$green-dark"
-            },
-            "tzf6B": {
-              "fill": "$green-dark",
-              "fontWeight": "800"
-            }
-          }
+          "width": "fill_container"
         }
       ]
     },
@@ -1074,7 +852,7 @@
                   "fill": "$ink-soft",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "2 quartos · 45 m² · Em obras, entrega em 2026",
+                  "content": "2 quartos · 45 m²",
                   "lineHeight": 1.4,
                   "fontFamily": "$font",
                   "fontSize": 16,
@@ -1092,50 +870,40 @@
             },
             {
               "type": "frame",
-              "id": "FK5sP",
-              "name": "Parcela",
+              "id": "gChud",
+              "name": "Valor",
               "width": "fill_container",
               "layout": "vertical",
               "gap": 4,
               "children": [
                 {
-                  "type": "frame",
-                  "id": "b37T5",
-                  "name": "Linha",
-                  "gap": 8,
-                  "alignItems": "end",
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "hT5B3",
-                      "name": "Valor",
-                      "fill": "$ink",
-                      "content": "R$ 620",
-                      "fontFamily": "$font",
-                      "fontSize": 36,
-                      "fontWeight": "700",
-                      "letterSpacing": -0.8
-                    },
-                    {
-                      "type": "text",
-                      "id": "l6bF0",
-                      "name": "Sufixo",
-                      "fill": "$ink-soft",
-                      "content": "por mês",
-                      "fontFamily": "$font",
-                      "fontSize": 17,
-                      "fontWeight": "normal"
-                    }
-                  ]
+                  "type": "text",
+                  "id": "f1PoR",
+                  "name": "Rotulo",
+                  "fill": "$ink-soft",
+                  "content": "A partir de",
+                  "fontFamily": "$font",
+                  "fontSize": 15,
+                  "fontWeight": "600"
                 },
                 {
                   "type": "text",
-                  "id": "n4pTQ",
+                  "id": "t7BAun",
+                  "name": "Valor",
+                  "fill": "$ink",
+                  "content": "R$ 189.000",
+                  "fontFamily": "$font",
+                  "fontSize": 36,
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "text",
+                  "id": "k3bY5",
                   "name": "Nota",
                   "fill": "$ink-mute",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Parcela estimada, informada pela construtora. As condições finais dependem da sua análise.",
+                  "content": "O valor final depende da sua análise.",
                   "lineHeight": 1.45,
                   "fontFamily": "$font",
                   "fontSize": 14,
@@ -1212,27 +980,8 @@
                   "content": "Tenho interesse"
                 }
               }
-            },
-            {
-              "type": "text",
-              "id": "hH3Qk",
-              "name": "Nota",
-              "fill": "$ink-mute",
-              "content": "Abre o WhatsApp da Ana Paula com a mensagem pronta",
-              "fontFamily": "$font",
-              "fontSize": 13,
-              "fontWeight": "normal"
             }
           ]
-        },
-        {
-          "id": "See6j",
-          "type": "ref",
-          "ref": "sOnAM",
-          "name": "Assistente",
-          "layoutPosition": "absolute",
-          "x": 288,
-          "y": 612
         }
       ]
     },
@@ -1746,7 +1495,8 @@
               "content": "Apartamentos do Minha Casa Minha Vida em João Pessoa, com apoio dos programas do governo.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
-              "fontSize": 17
+              "fontSize": 17,
+              "fontWeight": "normal"
             },
             {
               "type": "frame",
@@ -1899,10 +1649,11 @@
               "fill": "$ink-soft",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Para mostrar imóveis que cabem no seu bolso, precisamos consultar o seu CPF.",
+              "content": "Antes de começar, veja o que pedimos e para que serve.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
-              "fontSize": 17
+              "fontSize": 17,
+              "fontWeight": "normal"
             },
             {
               "type": "frame",
@@ -1949,10 +1700,11 @@
                       "fill": "$ink-soft",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
-                      "content": "Somente o seu CPF.",
+                      "content": "Seu CPF e o seu e-mail.",
                       "lineHeight": 1.45,
                       "fontFamily": "$font",
-                      "fontSize": 16
+                      "fontSize": 16,
+                      "fontWeight": "normal"
                     }
                   ]
                 },
@@ -1996,10 +1748,11 @@
                       "fill": "$ink-soft",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
-                      "content": "Ver se você já pode seguir com a compra e mostrar imóveis compatíveis com o seu perfil.",
+                      "content": "Confirmar que é você e mostrar imóveis do seu perfil.",
                       "lineHeight": 1.45,
                       "fontFamily": "$font",
-                      "fontSize": 16
+                      "fontSize": 16,
+                      "fontWeight": "normal"
                     }
                   ]
                 },
@@ -2046,7 +1799,8 @@
                       "content": "Ficam protegidos. Não vendemos nem repassamos suas informações.",
                       "lineHeight": 1.45,
                       "fontFamily": "$font",
-                      "fontSize": 16
+                      "fontSize": 16,
+                      "fontWeight": "normal"
                     }
                   ]
                 }
@@ -2091,10 +1845,11 @@
                   "fill": "$ink",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Autorizo a consulta do meu CPF. Ela fica registrada no meu histórico de crédito.",
+                  "content": "Autorizo o uso do meu CPF para me identificar e mostrar imóveis do meu perfil.",
                   "lineHeight": 1.45,
                   "fontFamily": "$font",
-                  "fontSize": 17
+                  "fontSize": 17,
+                  "fontWeight": "normal"
                 }
               ]
             }
@@ -2213,7 +1968,8 @@
               "content": "Em poucos segundos você já sabe se pode seguir com a compra.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
-              "fontSize": 17
+              "fontSize": 17,
+              "fontWeight": "normal"
             },
             {
               "id": "T73PNg",
@@ -2255,10 +2011,11 @@
                   "fill": "$ink-mute",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Consulta segura, autorizada por você.",
+                  "content": "Usamos o seu CPF só para identificar você.",
                   "lineHeight": 1.45,
                   "fontFamily": "$font",
-                  "fontSize": 15
+                  "fontSize": 15,
+                  "fontWeight": "normal"
                 }
               ]
             }
@@ -2366,7 +2123,8 @@
               "content": "Leva alguns segundos. Pode deixar o aplicativo aberto.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
-              "fontSize": 17
+              "fontSize": 17,
+              "fontWeight": "normal"
             },
             {
               "type": "frame",
@@ -2474,67 +2232,11 @@
               "fill": "$ink-soft",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Sua análise foi aprovada. Agora é só criar seu cadastro para ver os apartamentos disponíveis.",
+              "content": "Você já pode ver os apartamentos disponíveis.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
-              "fontSize": 17
-            },
-            {
-              "type": "rectangle",
-              "id": "Vlf7l",
-              "name": "Divisor",
-              "fill": "$divider",
-              "width": "fill_container",
-              "height": 1
-            },
-            {
-              "type": "frame",
-              "id": "Pggxf",
-              "name": "Nivel",
-              "width": "fill_container",
-              "justifyContent": "space_between",
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "text",
-                  "id": "tWHO7",
-                  "name": "Rotulo",
-                  "fill": "$ink-soft",
-                  "content": "Seu nível inicial",
-                  "fontFamily": "$font",
-                  "fontSize": 16,
-                  "fontWeight": "normal"
-                },
-                {
-                  "type": "frame",
-                  "id": "OIdgZ",
-                  "name": "Valor",
-                  "gap": 7,
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "icon",
-                      "id": "R7lgW",
-                      "name": "Icone",
-                      "width": 20,
-                      "height": 20,
-                      "icon": "award",
-                      "library": "lucide",
-                      "fill": "$ink"
-                    },
-                    {
-                      "type": "text",
-                      "id": "cDHMt",
-                      "name": "Texto",
-                      "fill": "$ink",
-                      "content": "Prata",
-                      "fontFamily": "$font",
-                      "fontSize": 18,
-                      "fontWeight": "700"
-                    }
-                  ]
-                }
-              ]
+              "fontSize": 17,
+              "fontWeight": "normal"
             }
           ]
         },
@@ -2566,7 +2268,7 @@
               "width": "fill_container",
               "descendants": {
                 "FBgdH": {
-                  "content": "Criar meu cadastro"
+                  "content": "Ver apartamentos"
                 }
               }
             }
@@ -2640,35 +2342,7 @@
               "content": "Sua análise precisa de uma olhada mais atenta. Isso não é um não: muita gente consegue comprar com outras condições.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
-              "fontSize": 17
-            },
-            {
-              "type": "rectangle",
-              "id": "ADxT8",
-              "name": "Divisor",
-              "fill": "$divider",
-              "width": "fill_container",
-              "height": 1
-            },
-            {
-              "id": "QRu0Z",
-              "type": "ref",
-              "ref": "ffgdr",
-              "name": "Corretor",
-              "width": "fill_container",
-              "descendants": {
-                "XmJtp": {
-                  "content": "Vai te ajudar a ver as alternativas"
-                }
-              }
-            },
-            {
-              "type": "text",
-              "id": "Qtjrn",
-              "fill": "#000000",
-              "content": "#F4AD85",
-              "fontFamily": "Inter",
-              "fontSize": 12,
+              "fontSize": 17,
               "fontWeight": "normal"
             }
           ]
@@ -2696,6 +2370,20 @@
           "alignItems": "center",
           "children": [
             {
+              "type": "text",
+              "id": "ItS5W",
+              "name": "Nota",
+              "fill": "$ink-mute",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Enquanto isso, você já pode ver os apartamentos.",
+              "lineHeight": 1.45,
+              "textAlign": "center",
+              "fontFamily": "$font",
+              "fontSize": 14,
+              "fontWeight": "normal"
+            },
+            {
               "id": "yM0Mx",
               "type": "ref",
               "ref": "YNOPv",
@@ -2703,34 +2391,9 @@
               "width": "fill_container",
               "descendants": {
                 "FBgdH": {
-                  "content": "Falar com Ana Paula"
+                  "content": "Ver apartamentos"
                 }
               }
-            },
-            {
-              "id": "T0Zs2v",
-              "type": "ref",
-              "ref": "NFhlI",
-              "name": "Bloqueado",
-              "width": "fill_container",
-              "descendants": {
-                "SmcsC": {
-                  "content": "Criar cadastro"
-                }
-              }
-            },
-            {
-              "type": "text",
-              "id": "ItS5W",
-              "name": "Nota",
-              "fill": "$ink-mute",
-              "textGrowth": "fixed-width",
-              "width": "fill_container",
-              "content": "O cadastro fica disponível depois dessa conversa.",
-              "lineHeight": 1.45,
-              "textAlign": "center",
-              "fontFamily": "$font",
-              "fontSize": 14
             }
           ]
         }
@@ -2867,7 +2530,8 @@
               "content": "É por aí que a corretora vai falar com você.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
-              "fontSize": 17
+              "fontSize": 17,
+              "fontWeight": "normal"
             },
             {
               "id": "Dx9lt",
@@ -3072,7 +2736,8 @@
               "content": "Vamos usar para recuperar sua senha, se precisar.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
-              "fontSize": 17
+              "fontSize": 17,
+              "fontWeight": "normal"
             },
             {
               "id": "G7wAIP",
@@ -3294,7 +2959,8 @@
               "content": "Você vai entrar no aplicativo com o seu CPF e essa senha.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
-              "fontSize": 17
+              "fontSize": 17,
+              "fontWeight": "normal"
             },
             {
               "id": "YoCJb",
@@ -3322,7 +2988,8 @@
               "content": "Use pelo menos 6 letras ou números.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
-              "fontSize": 15
+              "fontSize": 15,
+              "fontWeight": "normal"
             }
           ]
         },
@@ -3462,7 +3129,8 @@
                   "lineHeight": 1.45,
                   "textAlign": "center",
                   "fontFamily": "$font",
-                  "fontSize": 14
+                  "fontSize": 14,
+                  "fontWeight": "normal"
                 }
               ]
             }
@@ -3654,7 +3322,8 @@
               "content": "Enviamos 6 números para você criar uma senha nova.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
-              "fontSize": 17
+              "fontSize": 17,
+              "fontWeight": "normal"
             },
             {
               "type": "frame",
@@ -4313,7 +3982,7 @@
       "children": [
         {
           "type": "frame",
-          "id": "dmCdU",
+          "id": "ClbPL",
           "name": "Confirmacao",
           "width": "fill_container",
           "fill": "$bg-warm",
@@ -4329,7 +3998,7 @@
           "children": [
             {
               "type": "text",
-              "id": "m6MVY",
+              "id": "sYyr2",
               "name": "Titulo",
               "fill": "$ink",
               "textGrowth": "fixed-width",
@@ -4343,31 +4012,175 @@
             },
             {
               "type": "text",
-              "id": "eEFKV",
+              "id": "hsL9k",
               "name": "Texto",
               "fill": "$ink-soft",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Vamos avisar a Ana Paula e abrir o WhatsApp com uma mensagem pronta sobre este imóvel.",
+              "content": "Vamos avisar a equipe da DW, e um corretor fala com você pelo WhatsApp.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
-              "fontSize": 17
+              "fontSize": 17,
+              "fontWeight": "normal"
             },
             {
-              "id": "Nt0Lw",
+              "type": "frame",
+              "id": "z7xUw0",
+              "name": "Andar",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 8,
+              "padding": [
+                4,
+                0,
+                6,
+                0
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "edKPK",
+                  "name": "Pergunta",
+                  "fill": "$ink",
+                  "content": "Qual andar você prefere?",
+                  "fontFamily": "$font",
+                  "fontSize": 17,
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "frame",
+                  "id": "nLOS1",
+                  "name": "Opcao Térreo",
+                  "width": "fill_container",
+                  "height": 52,
+                  "fill": "$surface",
+                  "cornerRadius": 14,
+                  "stroke": "$divider",
+                  "strokeWidth": 1,
+                  "gap": 12,
+                  "padding": [
+                    0,
+                    16
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "ellipse",
+                      "id": "tOgrM",
+                      "name": "Marcador",
+                      "fill": "$surface",
+                      "width": 20,
+                      "height": 20,
+                      "stroke": "$ink-mute",
+                      "strokeWidth": 1.5
+                    },
+                    {
+                      "type": "text",
+                      "id": "HnLqw",
+                      "name": "Rotulo",
+                      "fill": "$ink",
+                      "content": "Térreo",
+                      "fontFamily": "$font",
+                      "fontSize": 17,
+                      "fontWeight": "600"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "GoVZG",
+                  "name": "Opcao Andar intermediário",
+                  "width": "fill_container",
+                  "height": 52,
+                  "fill": "$green-soft",
+                  "cornerRadius": 14,
+                  "stroke": "$green-dark",
+                  "strokeWidth": 2,
+                  "gap": 12,
+                  "padding": [
+                    0,
+                    16
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "ellipse",
+                      "id": "zhAdj",
+                      "name": "Marcador",
+                      "fill": "$green-dark",
+                      "width": 20,
+                      "height": 20,
+                      "stroke": "$green-dark",
+                      "strokeWidth": 6
+                    },
+                    {
+                      "type": "text",
+                      "id": "hfyCk",
+                      "name": "Rotulo",
+                      "fill": "$ink",
+                      "content": "Andar intermediário",
+                      "fontFamily": "$font",
+                      "fontSize": 17,
+                      "fontWeight": "700"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "V8Rhp",
+                  "name": "Opcao Último andar",
+                  "width": "fill_container",
+                  "height": 52,
+                  "fill": "$surface",
+                  "cornerRadius": 14,
+                  "stroke": "$divider",
+                  "strokeWidth": 1,
+                  "gap": 12,
+                  "padding": [
+                    0,
+                    16
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "ellipse",
+                      "id": "iUpkT",
+                      "name": "Marcador",
+                      "fill": "$surface",
+                      "width": 20,
+                      "height": 20,
+                      "stroke": "$ink-mute",
+                      "strokeWidth": 1.5
+                    },
+                    {
+                      "type": "text",
+                      "id": "EeOnc",
+                      "name": "Rotulo",
+                      "fill": "$ink",
+                      "content": "Último andar",
+                      "fontFamily": "$font",
+                      "fontSize": 17,
+                      "fontWeight": "600"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "IvCa2",
               "type": "ref",
               "ref": "YNOPv",
               "name": "CTA",
               "width": "fill_container",
               "descendants": {
                 "FBgdH": {
-                  "content": "Sim, tenho interesse"
+                  "content": "Enviar interesse"
                 }
               }
             },
             {
               "type": "text",
-              "id": "A76Bw",
+              "id": "mzem8",
               "name": "Cancelar",
               "fill": "$ink-soft",
               "textGrowth": "fixed-width",
@@ -4489,7 +4302,8 @@
               "content": "Quando você tocar em “Tenho interesse”, a gente passa a acompanhar cada etapa por aqui.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
-              "fontSize": 17
+              "fontSize": 17,
+              "fontWeight": "normal"
             },
             {
               "id": "NEgjb",
@@ -4684,7 +4498,8 @@
                       "content": "Mangabeira · R$ 620/mês",
                       "lineHeight": 1.45,
                       "fontFamily": "$font",
-                      "fontSize": 16
+                      "fontSize": 16,
+                      "fontWeight": "normal"
                     }
                   ]
                 }
@@ -4717,7 +4532,8 @@
                   "content": "Para trocar de imóvel, fale com a Ana Paula.",
                   "lineHeight": 1.45,
                   "fontFamily": "$font",
-                  "fontSize": 15
+                  "fontSize": 15,
+                  "fontWeight": "normal"
                 }
               ]
             },
@@ -4836,7 +4652,8 @@
                           "content": "Concluído em 12/03",
                           "lineHeight": 1.45,
                           "fontFamily": "$font",
-                          "fontSize": 15
+                          "fontSize": 15,
+                          "fontWeight": "normal"
                         }
                       ]
                     }
@@ -4929,7 +4746,8 @@
                           "content": "A Ana Paula vai pedir seus documentos pelo WhatsApp",
                           "lineHeight": 1.45,
                           "fontFamily": "$font",
-                          "fontSize": 15
+                          "fontSize": 15,
+                          "fontWeight": "normal"
                         }
                       ]
                     }
@@ -5361,7 +5179,8 @@
                       "content": "A Ana Paula confirmou o recebimento dos seus documentos.",
                       "lineHeight": 1.45,
                       "fontFamily": "$font",
-                      "fontSize": 15
+                      "fontSize": 15,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -5373,7 +5192,8 @@
                       "content": "há 2 horas",
                       "lineHeight": 1.45,
                       "fontFamily": "$font",
-                      "fontSize": 14
+                      "fontSize": 14,
+                      "fontWeight": "normal"
                     }
                   ]
                 },
@@ -5460,7 +5280,8 @@
                       "content": "Seu processo entrou na etapa de análise no banco.",
                       "lineHeight": 1.45,
                       "fontFamily": "$font",
-                      "fontSize": 15
+                      "fontSize": 15,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -5472,7 +5293,8 @@
                       "content": "ontem",
                       "lineHeight": 1.45,
                       "fontFamily": "$font",
-                      "fontSize": 14
+                      "fontSize": 14,
+                      "fontWeight": "normal"
                     }
                   ]
                 },
@@ -5559,7 +5381,8 @@
                       "content": "Você tem uma mensagem nova no WhatsApp.",
                       "lineHeight": 1.45,
                       "fontFamily": "$font",
-                      "fontSize": 15
+                      "fontSize": 15,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -5571,7 +5394,8 @@
                       "content": "ontem",
                       "lineHeight": 1.45,
                       "fontFamily": "$font",
-                      "fontSize": 14
+                      "fontSize": 14,
+                      "fontWeight": "normal"
                     }
                   ]
                 },
@@ -5658,7 +5482,8 @@
                       "content": "Residencial Jardim Sul, Mangabeira.",
                       "lineHeight": 1.45,
                       "fontFamily": "$font",
-                      "fontSize": 15
+                      "fontSize": 15,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -5670,7 +5495,8 @@
                       "content": "12/03",
                       "lineHeight": 1.45,
                       "fontFamily": "$font",
-                      "fontSize": 14
+                      "fontSize": 14,
+                      "fontWeight": "normal"
                     }
                   ]
                 }
@@ -6094,7 +5920,8 @@
               "content": "Última em 12/03 · Próxima em 12/04",
               "lineHeight": 1.45,
               "fontFamily": "$font",
-              "fontSize": 15
+              "fontSize": 15,
+              "fontWeight": "normal"
             },
             {
               "id": "W65RQ4",
@@ -6119,7 +5946,8 @@
               "lineHeight": 1.45,
               "textAlign": "center",
               "fontFamily": "$font",
-              "fontSize": 14
+              "fontSize": 14,
+              "fontWeight": "normal"
             }
           ]
         },
@@ -6266,7 +6094,8 @@
                           "lineHeight": 1.45,
                           "textAlign": "center",
                           "fontFamily": "$font",
-                          "fontSize": 14
+                          "fontSize": 14,
+                          "fontWeight": "normal"
                         }
                       ]
                     }
@@ -6310,7 +6139,8 @@
                       "content": "Apartamentos do Minha Casa Minha Vida em João Pessoa, com apoio dos programas do governo.",
                       "lineHeight": 1.45,
                       "fontFamily": "$font",
-                      "fontSize": 17
+                      "fontSize": 17,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "frame",
@@ -6495,7 +6325,8 @@
                           "lineHeight": 1.45,
                           "textAlign": "center",
                           "fontFamily": "$font",
-                          "fontSize": 14
+                          "fontSize": 14,
+                          "fontWeight": "normal"
                         }
                       ]
                     }
@@ -6539,7 +6370,8 @@
                       "content": "Apartamentos do Minha Casa Minha Vida em João Pessoa, com apoio dos programas do governo.",
                       "lineHeight": 1.45,
                       "fontFamily": "$font",
-                      "fontSize": 17
+                      "fontSize": 17,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "frame",
@@ -15564,7 +15396,8 @@
               "content": "Some tudo o que entra por mês na sua casa.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
-              "fontSize": 17
+              "fontSize": 17,
+              "fontWeight": "normal"
             },
             {
               "id": "yQCXL",
@@ -24992,8 +24825,8 @@
               "type": "text",
               "id": "title",
               "name": "Título",
-              "content": "DW HUB · PAINEL OPERACIONAL",
               "fill": "#102A43",
+              "content": "DW HUB · PAINEL OPERACIONAL",
               "fontFamily": "Inter",
               "fontSize": 36,
               "fontWeight": "800"
@@ -25002,8 +24835,8 @@
               "type": "text",
               "id": "subti",
               "name": "Subtítulo",
-              "content": "Wireframes MVP · corretores e administradores · 1440 × 900",
               "fill": "#52606D",
+              "content": "Wireframes MVP · corretores e administradores · 1440 × 900",
               "fontFamily": "Inter",
               "fontSize": 16,
               "fontWeight": "500"
@@ -25020,11 +24853,11 @@
               "type": "frame",
               "id": "dash1",
               "name": "01 · Visão geral",
+              "clip": true,
               "width": 1440,
               "height": 900,
               "fill": "#F7F9F8",
               "cornerRadius": 24,
-              "clip": true,
               "children": [
                 {
                   "type": "frame",
@@ -25044,8 +24877,8 @@
                       "type": "text",
                       "id": "logo1",
                       "name": "Marca",
-                      "content": "DW  HUB",
                       "fill": "#FFFFFF",
+                      "content": "DW  HUB",
                       "fontFamily": "Inter",
                       "fontSize": 24,
                       "fontWeight": "800"
@@ -25054,8 +24887,8 @@
                       "type": "text",
                       "id": "role1",
                       "name": "Perfil",
-                      "content": "PAINEL DO CORRETOR",
                       "fill": "#9FB3C8",
+                      "content": "PAINEL DO CORRETOR",
                       "fontFamily": "Inter",
                       "fontSize": 11,
                       "fontWeight": "700"
@@ -25064,6 +24897,7 @@
                       "type": "frame",
                       "id": "spc01",
                       "name": "Espaço",
+                      "width": "fit_content(0)",
                       "height": 24
                     },
                     {
@@ -25084,8 +24918,8 @@
                           "type": "text",
                           "id": "mtx01",
                           "name": "Texto",
-                          "content": "Visão geral",
                           "fill": "#FFFFFF",
+                          "content": "Visão geral",
                           "fontFamily": "Inter",
                           "fontSize": 15,
                           "fontWeight": "700"
@@ -25096,8 +24930,8 @@
                       "type": "text",
                       "id": "men02",
                       "name": "Menu",
-                      "content": "Clientes",
                       "fill": "#D9E2EC",
+                      "content": "Clientes",
                       "fontFamily": "Inter",
                       "fontSize": 15,
                       "fontWeight": "600"
@@ -25106,8 +24940,8 @@
                       "type": "text",
                       "id": "men03",
                       "name": "Menu",
-                      "content": "Documentos",
                       "fill": "#D9E2EC",
+                      "content": "Documentos",
                       "fontFamily": "Inter",
                       "fontSize": 15,
                       "fontWeight": "600"
@@ -25116,8 +24950,8 @@
                       "type": "text",
                       "id": "men04",
                       "name": "Menu",
-                      "content": "Negociações",
                       "fill": "#D9E2EC",
+                      "content": "Negociações",
                       "fontFamily": "Inter",
                       "fontSize": 15,
                       "fontWeight": "600"
@@ -25126,8 +24960,8 @@
                       "type": "text",
                       "id": "men05",
                       "name": "Menu",
-                      "content": "Imóveis",
                       "fill": "#D9E2EC",
+                      "content": "Imóveis",
                       "fontFamily": "Inter",
                       "fontSize": 15,
                       "fontWeight": "600"
@@ -25136,14 +24970,15 @@
                       "type": "frame",
                       "id": "grow1",
                       "name": "Espaço flexível",
+                      "width": "fit_content(0)",
                       "height": "fill_container"
                     },
                     {
                       "type": "text",
                       "id": "user1",
                       "name": "Usuário",
-                      "content": "Marina Souza\nCorretora",
                       "fill": "#FFFFFF",
+                      "content": "Marina Souza\nCorretora",
                       "fontFamily": "Inter",
                       "fontSize": 14,
                       "fontWeight": "600"
@@ -25182,8 +25017,8 @@
                               "type": "text",
                               "id": "h1txt",
                               "name": "Título",
-                              "content": "Bom dia, Marina",
                               "fill": "#102A43",
+                              "content": "Bom dia, Marina",
                               "fontFamily": "Inter",
                               "fontSize": 30,
                               "fontWeight": "800"
@@ -25192,8 +25027,8 @@
                               "type": "text",
                               "id": "hsub1",
                               "name": "Subtítulo",
-                              "content": "O que precisa da sua atenção hoje",
                               "fill": "#627D98",
+                              "content": "O que precisa da sua atenção hoje",
                               "fontFamily": "Inter",
                               "fontSize": 15,
                               "fontWeight": "500"
@@ -25220,11 +25055,10 @@
                               "type": "text",
                               "id": "srtx1",
                               "name": "Placeholder",
-                              "content": "Buscar cliente por nome ou CPF",
                               "fill": "#829AB1",
+                              "content": "Buscar cliente por nome ou CPF",
                               "fontFamily": "Inter",
-                              "fontSize": 14,
-                              "fontWeight": "400"
+                              "fontSize": 14
                             }
                           ]
                         }
@@ -25253,8 +25087,8 @@
                               "type": "text",
                               "id": "stl01",
                               "name": "Label",
-                              "content": "AGUARDANDO ANÁLISE",
                               "fill": "#627D98",
+                              "content": "AGUARDANDO ANÁLISE",
                               "fontFamily": "Inter",
                               "fontSize": 11,
                               "fontWeight": "700"
@@ -25263,8 +25097,8 @@
                               "type": "text",
                               "id": "stv01",
                               "name": "Valor",
-                              "content": "12",
                               "fill": "#102A43",
+                              "content": "12",
                               "fontFamily": "Inter",
                               "fontSize": 34,
                               "fontWeight": "800"
@@ -25273,8 +25107,8 @@
                               "type": "text",
                               "id": "std01",
                               "name": "Detalhe",
-                              "content": "4 novos hoje",
                               "fill": "#19A974",
+                              "content": "4 novos hoje",
                               "fontFamily": "Inter",
                               "fontSize": 13,
                               "fontWeight": "600"
@@ -25297,8 +25131,8 @@
                               "type": "text",
                               "id": "stl02",
                               "name": "Label",
-                              "content": "DOCUMENTOS PENDENTES",
                               "fill": "#627D98",
+                              "content": "DOCUMENTOS PENDENTES",
                               "fontFamily": "Inter",
                               "fontSize": 11,
                               "fontWeight": "700"
@@ -25307,8 +25141,8 @@
                               "type": "text",
                               "id": "stv02",
                               "name": "Valor",
-                              "content": "8",
                               "fill": "#102A43",
+                              "content": "8",
                               "fontFamily": "Inter",
                               "fontSize": 34,
                               "fontWeight": "800"
@@ -25317,8 +25151,8 @@
                               "type": "text",
                               "id": "std02",
                               "name": "Detalhe",
-                              "content": "3 há mais de 48h",
                               "fill": "#D97706",
+                              "content": "3 há mais de 48h",
                               "fontFamily": "Inter",
                               "fontSize": 13,
                               "fontWeight": "600"
@@ -25341,8 +25175,8 @@
                               "type": "text",
                               "id": "stl03",
                               "name": "Label",
-                              "content": "EM NEGOCIAÇÃO",
                               "fill": "#627D98",
+                              "content": "EM NEGOCIAÇÃO",
                               "fontFamily": "Inter",
                               "fontSize": 11,
                               "fontWeight": "700"
@@ -25351,8 +25185,8 @@
                               "type": "text",
                               "id": "stv03",
                               "name": "Valor",
-                              "content": "21",
                               "fill": "#102A43",
+                              "content": "21",
                               "fontFamily": "Inter",
                               "fontSize": 34,
                               "fontWeight": "800"
@@ -25361,8 +25195,8 @@
                               "type": "text",
                               "id": "std03",
                               "name": "Detalhe",
-                              "content": "6 avançaram na semana",
                               "fill": "#19A974",
+                              "content": "6 avançaram na semana",
                               "fontFamily": "Inter",
                               "fontSize": 13,
                               "fontWeight": "600"
@@ -25385,8 +25219,8 @@
                               "type": "text",
                               "id": "stl04",
                               "name": "Label",
-                              "content": "CONTRATOS NO MÊS",
                               "fill": "#627D98",
+                              "content": "CONTRATOS NO MÊS",
                               "fontFamily": "Inter",
                               "fontSize": 11,
                               "fontWeight": "700"
@@ -25395,8 +25229,8 @@
                               "type": "text",
                               "id": "stv04",
                               "name": "Valor",
-                              "content": "7",
                               "fill": "#102A43",
+                              "content": "7",
                               "fontFamily": "Inter",
                               "fontSize": 34,
                               "fontWeight": "800"
@@ -25405,8 +25239,8 @@
                               "type": "text",
                               "id": "std04",
                               "name": "Detalhe",
-                              "content": "Meta: 10",
                               "fill": "#627D98",
+                              "content": "Meta: 10",
                               "fontFamily": "Inter",
                               "fontSize": 13,
                               "fontWeight": "600"
@@ -25439,8 +25273,8 @@
                               "type": "text",
                               "id": "qtitle",
                               "name": "Título",
-                              "content": "Fila prioritária",
                               "fill": "#102A43",
+                              "content": "Fila prioritária",
                               "fontFamily": "Inter",
                               "fontSize": 20,
                               "fontWeight": "800"
@@ -25449,8 +25283,8 @@
                               "type": "text",
                               "id": "qsubt",
                               "name": "Subtítulo",
-                              "content": "Ordenada por urgência e tempo de espera",
                               "fill": "#829AB1",
+                              "content": "Ordenada por urgência e tempo de espera",
                               "fontFamily": "Inter",
                               "fontSize": 13,
                               "fontWeight": "500"
@@ -25467,15 +25301,15 @@
                                 12,
                                 16
                               ],
-                              "alignItems": "center",
                               "justifyContent": "space_between",
+                              "alignItems": "center",
                               "children": [
                                 {
                                   "type": "text",
                                   "id": "qr1a",
                                   "name": "Cliente",
-                                  "content": "Ana Paula Santos\nCPF •••.482.•••-••",
                                   "fill": "#102A43",
+                                  "content": "Ana Paula Santos\nCPF •••.482.•••-••",
                                   "fontFamily": "Inter",
                                   "fontSize": 14,
                                   "fontWeight": "700"
@@ -25484,8 +25318,8 @@
                                   "type": "text",
                                   "id": "qr1b",
                                   "name": "Status",
-                                  "content": "Documento ilegível · 2 dias",
                                   "fill": "#B45309",
+                                  "content": "Documento ilegível · 2 dias",
                                   "fontFamily": "Inter",
                                   "fontSize": 13,
                                   "fontWeight": "700"
@@ -25504,15 +25338,15 @@
                                 12,
                                 16
                               ],
-                              "alignItems": "center",
                               "justifyContent": "space_between",
+                              "alignItems": "center",
                               "children": [
                                 {
                                   "type": "text",
                                   "id": "qr2a",
                                   "name": "Cliente",
-                                  "content": "Carlos Henrique Lima\nCPF •••.927.•••-••",
                                   "fill": "#102A43",
+                                  "content": "Carlos Henrique Lima\nCPF •••.927.•••-••",
                                   "fontFamily": "Inter",
                                   "fontSize": 14,
                                   "fontWeight": "700"
@@ -25521,8 +25355,8 @@
                                   "type": "text",
                                   "id": "qr2b",
                                   "name": "Status",
-                                  "content": "Análise de renda · 5h",
                                   "fill": "#486581",
+                                  "content": "Análise de renda · 5h",
                                   "fontFamily": "Inter",
                                   "fontSize": 13,
                                   "fontWeight": "700"
@@ -25541,15 +25375,15 @@
                                 12,
                                 16
                               ],
-                              "alignItems": "center",
                               "justifyContent": "space_between",
+                              "alignItems": "center",
                               "children": [
                                 {
                                   "type": "text",
                                   "id": "qr3a",
                                   "name": "Cliente",
-                                  "content": "Jéssica Oliveira\nCPF •••.104.•••-••",
                                   "fill": "#102A43",
+                                  "content": "Jéssica Oliveira\nCPF •••.104.•••-••",
                                   "fontFamily": "Inter",
                                   "fontSize": 14,
                                   "fontWeight": "700"
@@ -25558,8 +25392,8 @@
                                   "type": "text",
                                   "id": "qr3b",
                                   "name": "Status",
-                                  "content": "Definir imóvel ativo · 1h",
                                   "fill": "#486581",
+                                  "content": "Definir imóvel ativo · 1h",
                                   "fontFamily": "Inter",
                                   "fontSize": 13,
                                   "fontWeight": "700"
@@ -25584,8 +25418,8 @@
                               "type": "text",
                               "id": "futit",
                               "name": "Título",
-                              "content": "Jornada dos clientes",
                               "fill": "#102A43",
+                              "content": "Jornada dos clientes",
                               "fontFamily": "Inter",
                               "fontSize": 20,
                               "fontWeight": "800"
@@ -25594,8 +25428,8 @@
                               "type": "text",
                               "id": "fu01a",
                               "name": "Etapa",
-                              "content": "CPF informado                         84",
                               "fill": "#334E68",
+                              "content": "CPF informado                         84",
                               "fontFamily": "Inter",
                               "fontSize": 14,
                               "fontWeight": "600"
@@ -25604,8 +25438,8 @@
                               "type": "text",
                               "id": "fu02a",
                               "name": "Etapa",
-                              "content": "Identidade confirmada             46",
                               "fill": "#334E68",
+                              "content": "Identidade confirmada             46",
                               "fontFamily": "Inter",
                               "fontSize": 14,
                               "fontWeight": "600"
@@ -25614,8 +25448,8 @@
                               "type": "text",
                               "id": "fu03a",
                               "name": "Etapa",
-                              "content": "Documentos enviados              31",
                               "fill": "#334E68",
+                              "content": "Documentos enviados              31",
                               "fontFamily": "Inter",
                               "fontSize": 14,
                               "fontWeight": "600"
@@ -25624,8 +25458,8 @@
                               "type": "text",
                               "id": "fu04a",
                               "name": "Etapa",
-                              "content": "Pré-aprovados                         24",
                               "fill": "#19A974",
+                              "content": "Pré-aprovados                         24",
                               "fontFamily": "Inter",
                               "fontSize": 14,
                               "fontWeight": "700"
@@ -25634,8 +25468,8 @@
                               "type": "text",
                               "id": "fu05a",
                               "name": "Etapa",
-                              "content": "Negociação ativa                    21",
                               "fill": "#334E68",
+                              "content": "Negociação ativa                    21",
                               "fontFamily": "Inter",
                               "fontSize": 14,
                               "fontWeight": "600"
@@ -25652,11 +25486,11 @@
               "type": "frame",
               "id": "list1",
               "name": "02 · Clientes",
+              "clip": true,
               "width": 1440,
               "height": 900,
               "fill": "#F7F9F8",
               "cornerRadius": 24,
-              "clip": true,
               "layout": "vertical",
               "gap": 24,
               "padding": [
@@ -25668,8 +25502,8 @@
                   "type": "text",
                   "id": "lttl1",
                   "name": "Título",
-                  "content": "Clientes",
                   "fill": "#102A43",
+                  "content": "Clientes",
                   "fontFamily": "Inter",
                   "fontSize": 30,
                   "fontWeight": "800"
@@ -25678,8 +25512,8 @@
                   "type": "text",
                   "id": "ldesc",
                   "name": "Descrição",
-                  "content": "Acompanhe todos os leads da entrada à entrega do imóvel",
                   "fill": "#627D98",
+                  "content": "Acompanhe todos os leads da entrada à entrega do imóvel",
                   "fontFamily": "Inter",
                   "fontSize": 15,
                   "fontWeight": "500"
@@ -25712,11 +25546,10 @@
                           "type": "text",
                           "id": "btxt1",
                           "name": "Placeholder",
-                          "content": "Buscar por nome, CPF ou telefone",
                           "fill": "#829AB1",
+                          "content": "Buscar por nome, CPF ou telefone",
                           "fontFamily": "Inter",
-                          "fontSize": 14,
-                          "fontWeight": "400"
+                          "fontSize": 14
                         }
                       ]
                     },
@@ -25740,8 +25573,8 @@
                           "type": "text",
                           "id": "fstxt",
                           "name": "Texto",
-                          "content": "Todos os status",
                           "fill": "#334E68",
+                          "content": "Todos os status",
                           "fontFamily": "Inter",
                           "fontSize": 14,
                           "fontWeight": "600"
@@ -25768,8 +25601,8 @@
                           "type": "text",
                           "id": "fotxt",
                           "name": "Texto",
-                          "content": "Meus clientes",
                           "fill": "#334E68",
+                          "content": "Meus clientes",
                           "fontFamily": "Inter",
                           "fontSize": 14,
                           "fontWeight": "600"
@@ -25782,13 +25615,12 @@
                   "type": "frame",
                   "id": "table",
                   "name": "Tabela",
+                  "clip": true,
                   "width": "fill_container",
                   "height": "fill_container",
                   "fill": "#FFFFFF",
                   "cornerRadius": 16,
                   "layout": "vertical",
-                  "gap": 0,
-                  "clip": true,
                   "children": [
                     {
                       "type": "frame",
@@ -25807,8 +25639,8 @@
                           "type": "text",
                           "id": "thtxt",
                           "name": "Colunas",
-                          "content": "CLIENTE                                  JORNADA                         RESPONSÁVEL                 ÚLTIMA ATIVIDADE              AÇÃO",
                           "fill": "#52606D",
+                          "content": "CLIENTE                                  JORNADA                         RESPONSÁVEL                 ÚLTIMA ATIVIDADE              AÇÃO",
                           "fontFamily": "Inter",
                           "fontSize": 12,
                           "fontWeight": "700"
@@ -25831,8 +25663,8 @@
                           "type": "text",
                           "id": "td001",
                           "name": "Dados",
-                          "content": "Ana Paula Santos                       DOCUMENTO PENDENTE         Marina Souza                 há 2 dias                          Revisar →",
                           "fill": "#102A43",
+                          "content": "Ana Paula Santos                       DOCUMENTO PENDENTE         Marina Souza                 há 2 dias                          Revisar →",
                           "fontFamily": "Inter",
                           "fontSize": 14,
                           "fontWeight": "600"
@@ -25856,8 +25688,8 @@
                           "type": "text",
                           "id": "td002",
                           "name": "Dados",
-                          "content": "Carlos Henrique Lima                 EM ANÁLISE                     Marina Souza                 há 5 horas                         Abrir →",
                           "fill": "#102A43",
+                          "content": "Carlos Henrique Lima                 EM ANÁLISE                     Marina Souza                 há 5 horas                         Abrir →",
                           "fontFamily": "Inter",
                           "fontSize": 14,
                           "fontWeight": "600"
@@ -25880,8 +25712,8 @@
                           "type": "text",
                           "id": "td003",
                           "name": "Dados",
-                          "content": "Jéssica Oliveira                         PRÉ-APROVADA                 Marina Souza                 há 1 hora                           Negociar →",
                           "fill": "#102A43",
+                          "content": "Jéssica Oliveira                         PRÉ-APROVADA                 Marina Souza                 há 1 hora                           Negociar →",
                           "fontFamily": "Inter",
                           "fontSize": 14,
                           "fontWeight": "600"
@@ -25905,8 +25737,8 @@
                           "type": "text",
                           "id": "td004",
                           "name": "Dados",
-                          "content": "Roberto Alves                           NEGOCIAÇÃO ATIVA            Paulo Lima                    há 18 minutos                    Abrir →",
                           "fill": "#102A43",
+                          "content": "Roberto Alves                           NEGOCIAÇÃO ATIVA            Paulo Lima                    há 18 minutos                    Abrir →",
                           "fontFamily": "Inter",
                           "fontSize": 14,
                           "fontWeight": "600"
@@ -25923,11 +25755,11 @@
           "type": "frame",
           "id": "detal",
           "name": "03 · Cliente / análise",
+          "clip": true,
           "width": 1440,
           "height": 900,
           "fill": "#F7F9F8",
           "cornerRadius": 24,
-          "clip": true,
           "layout": "vertical",
           "gap": 22,
           "padding": [
@@ -25939,8 +25771,8 @@
               "type": "text",
               "id": "back1",
               "name": "Voltar",
-              "content": "← Clientes",
               "fill": "#486581",
+              "content": "← Clientes",
               "fontFamily": "Inter",
               "fontSize": 14,
               "fontWeight": "700"
@@ -25964,8 +25796,8 @@
                       "type": "text",
                       "id": "dnm01",
                       "name": "Nome",
-                      "content": "Ana Paula Santos",
                       "fill": "#102A43",
+                      "content": "Ana Paula Santos",
                       "fontFamily": "Inter",
                       "fontSize": 30,
                       "fontWeight": "800"
@@ -25974,8 +25806,8 @@
                       "type": "text",
                       "id": "dmeta",
                       "name": "Metadados",
-                      "content": "CPF •••.482.•••-••  ·  (83) 9 9999-1234  ·  Cliente de Marina Souza",
                       "fill": "#627D98",
+                      "content": "CPF •••.482.•••-••  ·  (83) 9 9999-1234  ·  Cliente de Marina Souza",
                       "fontFamily": "Inter",
                       "fontSize": 14,
                       "fontWeight": "500"
@@ -25999,8 +25831,8 @@
                       "type": "text",
                       "id": "wptxt",
                       "name": "Texto",
-                      "content": "Falar no WhatsApp",
                       "fill": "#FFFFFF",
+                      "content": "Falar no WhatsApp",
                       "fontFamily": "Inter",
                       "fontSize": 14,
                       "fontWeight": "700"
@@ -26033,8 +25865,8 @@
                       "type": "text",
                       "id": "jrttl",
                       "name": "Título",
-                      "content": "Jornada",
                       "fill": "#102A43",
+                      "content": "Jornada",
                       "fontFamily": "Inter",
                       "fontSize": 20,
                       "fontWeight": "800"
@@ -26043,8 +25875,8 @@
                       "type": "text",
                       "id": "jr001",
                       "name": "Etapa",
-                      "content": "✓ CPF e crédito consultados",
                       "fill": "#198754",
+                      "content": "✓ CPF e crédito consultados",
                       "fontFamily": "Inter",
                       "fontSize": 14,
                       "fontWeight": "600"
@@ -26053,8 +25885,8 @@
                       "type": "text",
                       "id": "jr002",
                       "name": "Etapa",
-                      "content": "✓ Identidade confirmada",
                       "fill": "#198754",
+                      "content": "✓ Identidade confirmada",
                       "fontFamily": "Inter",
                       "fontSize": 14,
                       "fontWeight": "600"
@@ -26063,8 +25895,8 @@
                       "type": "text",
                       "id": "jr003",
                       "name": "Etapa",
-                      "content": "● Documentos pendentes",
                       "fill": "#D97706",
+                      "content": "● Documentos pendentes",
                       "fontFamily": "Inter",
                       "fontSize": 14,
                       "fontWeight": "700"
@@ -26073,8 +25905,8 @@
                       "type": "text",
                       "id": "jr004",
                       "name": "Etapa",
-                      "content": "○ Análise de financiamento",
                       "fill": "#829AB1",
+                      "content": "○ Análise de financiamento",
                       "fontFamily": "Inter",
                       "fontSize": 14,
                       "fontWeight": "600"
@@ -26083,8 +25915,8 @@
                       "type": "text",
                       "id": "jr005",
                       "name": "Etapa",
-                      "content": "○ Aprovado",
                       "fill": "#829AB1",
+                      "content": "○ Aprovado",
                       "fontFamily": "Inter",
                       "fontSize": 14,
                       "fontWeight": "600"
@@ -26093,8 +25925,8 @@
                       "type": "text",
                       "id": "jr006",
                       "name": "Etapa",
-                      "content": "○ Contrato",
                       "fill": "#829AB1",
+                      "content": "○ Contrato",
                       "fontFamily": "Inter",
                       "fontSize": 14,
                       "fontWeight": "600"
@@ -26103,8 +25935,8 @@
                       "type": "text",
                       "id": "jr007",
                       "name": "Etapa",
-                      "content": "○ Imóvel entregue",
                       "fill": "#829AB1",
+                      "content": "○ Imóvel entregue",
                       "fontFamily": "Inter",
                       "fontSize": 14,
                       "fontWeight": "600"
@@ -26127,8 +25959,8 @@
                       "type": "text",
                       "id": "doctl",
                       "name": "Título",
-                      "content": "Documentos para revisar",
                       "fill": "#102A43",
+                      "content": "Documentos para revisar",
                       "fontFamily": "Inter",
                       "fontSize": 20,
                       "fontWeight": "800"
@@ -26149,8 +25981,8 @@
                           "type": "text",
                           "id": "dc1tx",
                           "name": "Documento",
-                          "content": "Contracheque · agosto/2026\nEnviado há 2 dias · possível imagem ilegível",
                           "fill": "#102A43",
+                          "content": "Contracheque · agosto/2026\nEnviado há 2 dias · possível imagem ilegível",
                           "fontFamily": "Inter",
                           "fontSize": 14,
                           "fontWeight": "700"
@@ -26159,8 +25991,8 @@
                           "type": "text",
                           "id": "dc1st",
                           "name": "Status",
-                          "content": "REVISAR",
                           "fill": "#B45309",
+                          "content": "REVISAR",
                           "fontFamily": "Inter",
                           "fontSize": 12,
                           "fontWeight": "800"
@@ -26183,8 +26015,8 @@
                           "type": "text",
                           "id": "dc2tx",
                           "name": "Documento",
-                          "content": "Contracheque · julho/2026",
                           "fill": "#102A43",
+                          "content": "Contracheque · julho/2026",
                           "fontFamily": "Inter",
                           "fontSize": 14,
                           "fontWeight": "700"
@@ -26193,8 +26025,8 @@
                           "type": "text",
                           "id": "dc2st",
                           "name": "Status",
-                          "content": "APROVADO",
                           "fill": "#198754",
+                          "content": "APROVADO",
                           "fontFamily": "Inter",
                           "fontSize": 12,
                           "fontWeight": "800"
@@ -26217,8 +26049,8 @@
                           "type": "text",
                           "id": "dc3tx",
                           "name": "Documento",
-                          "content": "Comprovante de residência",
                           "fill": "#102A43",
+                          "content": "Comprovante de residência",
                           "fontFamily": "Inter",
                           "fontSize": 14,
                           "fontWeight": "700"
@@ -26227,8 +26059,8 @@
                           "type": "text",
                           "id": "dc3st",
                           "name": "Status",
-                          "content": "APROVADO",
                           "fill": "#198754",
+                          "content": "APROVADO",
                           "fontFamily": "Inter",
                           "fontSize": 12,
                           "fontWeight": "800"
@@ -26251,11 +26083,10 @@
                           "type": "text",
                           "id": "ntxt1",
                           "name": "Placeholder",
-                          "content": "Explique ao cliente o que precisa ser reenviado...",
                           "fill": "#829AB1",
+                          "content": "Explique ao cliente o que precisa ser reenviado...",
                           "fontFamily": "Inter",
-                          "fontSize": 14,
-                          "fontWeight": "400"
+                          "fontSize": 14
                         }
                       ]
                     },
@@ -26286,8 +26117,8 @@
                               "type": "text",
                               "id": "rejtx",
                               "name": "Texto",
-                              "content": "Solicitar reenvio",
                               "fill": "#B45309",
+                              "content": "Solicitar reenvio",
                               "fontFamily": "Inter",
                               "fontSize": 14,
                               "fontWeight": "700"
@@ -26311,8 +26142,8 @@
                               "type": "text",
                               "id": "aprtx",
                               "name": "Texto",
-                              "content": "Aprovar documento",
                               "fill": "#FFFFFF",
+                              "content": "Aprovar documento",
                               "fontFamily": "Inter",
                               "fontSize": 14,
                               "fontWeight": "700"
@@ -26347,8 +26178,8 @@
                           "type": "text",
                           "id": "sclbl",
                           "name": "Label",
-                          "content": "PERFIL INTERNO",
                           "fill": "#9FB3C8",
+                          "content": "PERFIL INTERNO",
                           "fontFamily": "Inter",
                           "fontSize": 11,
                           "fontWeight": "700"
@@ -26357,8 +26188,8 @@
                           "type": "text",
                           "id": "scval",
                           "name": "Nível",
-                          "content": "PRATA",
                           "fill": "#FFFFFF",
+                          "content": "PRATA",
                           "fontFamily": "Inter",
                           "fontSize": 24,
                           "fontWeight": "800"
@@ -26367,8 +26198,8 @@
                           "type": "text",
                           "id": "scren",
                           "name": "Renda",
-                          "content": "Renda informada: R$ 2.480",
                           "fill": "#D9E2EC",
+                          "content": "Renda informada: R$ 2.480",
                           "fontFamily": "Inter",
                           "fontSize": 13,
                           "fontWeight": "500"
@@ -26390,8 +26221,8 @@
                           "type": "text",
                           "id": "ngttl",
                           "name": "Título",
-                          "content": "Negociação",
                           "fill": "#102A43",
+                          "content": "Negociação",
                           "fontFamily": "Inter",
                           "fontSize": 18,
                           "fontWeight": "800"
@@ -26400,8 +26231,8 @@
                           "type": "text",
                           "id": "ngemp",
                           "name": "Estado vazio",
-                          "content": "Nenhum imóvel ativo\n\n2 interesses enviados pelo cliente",
                           "fill": "#627D98",
+                          "content": "Nenhum imóvel ativo\n\n2 interesses enviados pelo cliente",
                           "fontFamily": "Inter",
                           "fontSize": 14,
                           "fontWeight": "500"
@@ -26410,8 +26241,8 @@
                           "type": "text",
                           "id": "ngact",
                           "name": "Ação",
-                          "content": "Definir imóvel ativo →",
                           "fill": "#07885D",
+                          "content": "Definir imóvel ativo →",
                           "fontFamily": "Inter",
                           "fontSize": 14,
                           "fontWeight": "700"
@@ -26421,6 +26252,1180 @@
                   ]
                 }
               ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "a2gvrA",
+      "x": 13702,
+      "y": 1000,
+      "name": "C2 · Caixa do código",
+      "reusable": true,
+      "width": 48,
+      "height": 56,
+      "fill": "$surface-warm",
+      "cornerRadius": 14,
+      "justifyContent": "center",
+      "alignItems": "center",
+      "children": [
+        {
+          "type": "text",
+          "id": "bhSI7",
+          "name": "Digito",
+          "fill": "$ink",
+          "content": " ",
+          "fontFamily": "$font",
+          "fontSize": 24,
+          "fontWeight": "700"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "i0RHZW",
+      "x": 13810,
+      "y": 1000,
+      "name": "C2 · Tab Bar — só Explorar",
+      "reusable": true,
+      "width": 390,
+      "fill": "$surface",
+      "cornerRadius": [
+        24,
+        24,
+        0,
+        0
+      ],
+      "stroke": "$divider",
+      "strokeWidth": {
+        "top": 1
+      },
+      "padding": [
+        12,
+        8,
+        22,
+        8
+      ],
+      "children": [
+        {
+          "type": "frame",
+          "id": "Q2DgNg",
+          "name": "Tab Explorar",
+          "width": "fill_container",
+          "fill": "$green-soft",
+          "cornerRadius": 14,
+          "layout": "vertical",
+          "gap": 5,
+          "padding": [
+            7,
+            8
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "icon",
+              "id": "x88f8Z",
+              "name": "Icone",
+              "width": 20,
+              "height": 20,
+              "icon": "search",
+              "library": "lucide",
+              "fill": "$green-dark"
+            },
+            {
+              "type": "text",
+              "id": "PDtrA",
+              "name": "Rotulo",
+              "fill": "$green-dark",
+              "content": "Explorar",
+              "fontFamily": "$font",
+              "fontSize": 13,
+              "fontWeight": "800"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "W5Q1Ix",
+          "name": "Tab Minha compra",
+          "width": "fill_container",
+          "cornerRadius": 14,
+          "layout": "vertical",
+          "gap": 3,
+          "padding": [
+            7,
+            8
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "icon",
+              "id": "KvmMl",
+              "name": "Icone",
+              "width": 20,
+              "height": 20,
+              "icon": "clipboard-list",
+              "library": "lucide",
+              "fill": "$ink-mute"
+            },
+            {
+              "type": "text",
+              "id": "WKNYN",
+              "name": "Rotulo",
+              "fill": "$ink-mute",
+              "content": "Minha compra",
+              "fontFamily": "$font",
+              "fontSize": 13,
+              "fontWeight": "500"
+            },
+            {
+              "type": "text",
+              "id": "j5bFSv",
+              "name": "Em breve",
+              "fill": "$ink-mute",
+              "content": "em breve",
+              "fontFamily": "$font",
+              "fontSize": 11,
+              "fontWeight": "600"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "f1Xji",
+          "name": "Tab Perfil",
+          "width": "fill_container",
+          "cornerRadius": 14,
+          "layout": "vertical",
+          "gap": 3,
+          "padding": [
+            7,
+            8
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "icon",
+              "id": "s2CTZn",
+              "name": "Icone",
+              "width": 20,
+              "height": 20,
+              "icon": "user",
+              "library": "lucide",
+              "fill": "$ink-mute"
+            },
+            {
+              "type": "text",
+              "id": "BBdBi",
+              "name": "Rotulo",
+              "fill": "$ink-mute",
+              "content": "Perfil",
+              "fontFamily": "$font",
+              "fontSize": 13,
+              "fontWeight": "500"
+            },
+            {
+              "type": "text",
+              "id": "xEpsQ",
+              "name": "Em breve",
+              "fill": "$ink-mute",
+              "content": "em breve",
+              "fontFamily": "$font",
+              "fontSize": 11,
+              "fontWeight": "600"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "b5q7L",
+      "x": 3160,
+      "y": 2477,
+      "name": "13 · Explorar — com aviso",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "b0TKXB",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "type": "frame",
+          "id": "ro0gU",
+          "name": "Cabecalho",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 2,
+          "padding": [
+            4,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "JDSXi",
+              "name": "Linha",
+              "width": "fill_container",
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "AGQzC",
+                  "name": "Saudacao",
+                  "fill": "$ink",
+                  "content": "Olá!",
+                  "fontFamily": "$font",
+                  "fontSize": 32,
+                  "fontWeight": "700",
+                  "letterSpacing": -0.5
+                },
+                {
+                  "type": "frame",
+                  "id": "A95tI",
+                  "name": "Sino",
+                  "width": 40,
+                  "height": 40,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "kSe7z",
+                      "x": 4,
+                      "y": 7,
+                      "name": "Icone",
+                      "width": 20,
+                      "height": 20,
+                      "icon": "bell",
+                      "library": "lucide",
+                      "fill": "$ink-mute"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "Vr0au",
+          "name": "Faixa",
+          "width": "fill_container",
+          "layout": "vertical",
+          "padding": [
+            14,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "id": "iGVrA",
+              "type": "ref",
+              "ref": "J5DP1Q",
+              "name": "Aviso — identidade em breve",
+              "width": "fill_container",
+              "fill": "$warn-soft",
+              "descendants": {
+                "XjHah": {
+                  "fill": "$warn-text",
+                  "icon": "shield-check"
+                },
+                "fZvsg": {
+                  "content": "Em breve você confirma sua identidade por aqui. Enquanto isso, veja os imóveis.",
+                  "fill": "$warn-text"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "hoeAs",
+          "name": "Busca",
+          "width": "fill_container",
+          "gap": 12,
+          "padding": [
+            18,
+            24,
+            0,
+            24
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "id": "Ogax8",
+              "name": "Campo",
+              "width": "fill_container",
+              "height": 52,
+              "fill": "$surface-warm",
+              "cornerRadius": 14,
+              "gap": 10,
+              "padding": [
+                0,
+                16
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "wkSCZ",
+                  "name": "Icone",
+                  "width": 20,
+                  "height": 20,
+                  "icon": "search",
+                  "library": "lucide",
+                  "fill": "$ink-mute"
+                },
+                {
+                  "type": "text",
+                  "id": "krUsf",
+                  "name": "Placeholder",
+                  "fill": "$ink-mute",
+                  "content": "Buscar por bairro",
+                  "fontFamily": "$font",
+                  "fontSize": 17,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "iNibu",
+          "name": "Catalogo",
+          "clip": true,
+          "width": "fill_container",
+          "height": "fill_container",
+          "layout": "vertical",
+          "gap": 24,
+          "padding": [
+            22,
+            0,
+            0,
+            0
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "NOPmm",
+              "name": "Secao Todos os apartamentos",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 14,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "bMSqg",
+                  "name": "Cabecalho",
+                  "width": "fill_container",
+                  "padding": [
+                    0,
+                    24
+                  ],
+                  "justifyContent": "space_between",
+                  "alignItems": "end",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "r22J3h",
+                      "name": "Titulo",
+                      "fill": "$ink",
+                      "content": "Todos os apartamentos",
+                      "fontFamily": "$font",
+                      "fontSize": 21,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "s42QJ4",
+                      "name": "Contagem",
+                      "fill": "$ink-mute",
+                      "content": "18 imóveis",
+                      "fontFamily": "$font",
+                      "fontSize": 15,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "hclzV",
+                  "name": "Lista",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": [
+                    0,
+                    24,
+                    24,
+                    24
+                  ],
+                  "children": [
+                    {
+                      "id": "SdJXs",
+                      "type": "ref",
+                      "ref": "SToJ3",
+                      "name": "Imóvel · Residencial Jardim Sul",
+                      "width": "fill_container",
+                      "descendants": {
+                        "WT5NX": {
+                          "content": "Residencial Jardim Sul"
+                        },
+                        "xwy2l": {
+                          "content": "Mangabeira · 2 quartos · 45 m²"
+                        },
+                        "M5Oj6": {
+                          "enabled": false
+                        }
+                      }
+                    },
+                    {
+                      "id": "vxeSu",
+                      "type": "ref",
+                      "ref": "SToJ3",
+                      "name": "Imóvel · Recanto Verde",
+                      "width": "fill_container",
+                      "descendants": {
+                        "WT5NX": {
+                          "content": "Recanto Verde"
+                        },
+                        "xwy2l": {
+                          "content": "Geisel · 2 quartos · 46 m²"
+                        },
+                        "M5Oj6": {
+                          "enabled": false
+                        }
+                      }
+                    },
+                    {
+                      "id": "H5oPC",
+                      "type": "ref",
+                      "ref": "SToJ3",
+                      "name": "Imóvel · Alto do Mangueiral",
+                      "width": "fill_container",
+                      "descendants": {
+                        "WT5NX": {
+                          "content": "Alto do Mangueiral"
+                        },
+                        "xwy2l": {
+                          "content": "Mangabeira · 2 quartos · 42 m²"
+                        },
+                        "M5Oj6": {
+                          "enabled": false
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "LjMCP",
+          "type": "ref",
+          "ref": "i0RHZW",
+          "name": "Tab Bar",
+          "width": "fill_container"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "xk62A",
+      "x": 3610,
+      "y": 1500,
+      "name": "04.1 · E-mail",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "cL5pL",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "id": "Y9KyU",
+          "type": "ref",
+          "ref": "Z3qyw",
+          "name": "App Bar",
+          "width": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "a16fx4",
+          "name": "Conteudo",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": [
+            16,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "Zv1ic",
+              "name": "Titulo",
+              "fill": "$ink",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Qual é o seu e-mail?",
+              "lineHeight": 1.15,
+              "fontFamily": "$font",
+              "fontSize": 32,
+              "fontWeight": "700",
+              "letterSpacing": -0.7
+            },
+            {
+              "type": "text",
+              "id": "BLMTS",
+              "name": "Apoio",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "É para lá que vamos mandar o código de acesso.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 17,
+              "fontWeight": "normal"
+            },
+            {
+              "id": "EZNxl",
+              "type": "ref",
+              "ref": "O7k1C",
+              "name": "Campo E-mail",
+              "width": "fill_container",
+              "descendants": {
+                "Wl0Sz": {
+                  "content": "E-mail"
+                },
+                "D7m6ra": {
+                  "content": "voce@exemplo.com"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "T7gJ4",
+          "name": "Espaco",
+          "width": "fill_container",
+          "height": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "zrXoG",
+          "name": "Acoes",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 12,
+          "padding": [
+            0,
+            24,
+            28,
+            24
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "id": "qITIQ",
+              "type": "ref",
+              "ref": "YNOPv",
+              "name": "CTA",
+              "width": "fill_container",
+              "descendants": {
+                "FBgdH": {
+                  "content": "Continuar"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "sdlnV",
+      "x": 4060,
+      "y": 1500,
+      "name": "04.2 · Código",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "P5AOn",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "id": "wMIAB",
+          "type": "ref",
+          "ref": "Z3qyw",
+          "name": "App Bar",
+          "width": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "tnNGA",
+          "name": "Conteudo",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": [
+            16,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "m7zXy",
+              "name": "Titulo",
+              "fill": "$ink",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Digite o código",
+              "lineHeight": 1.15,
+              "fontFamily": "$font",
+              "fontSize": 32,
+              "fontWeight": "700",
+              "letterSpacing": -0.7
+            },
+            {
+              "type": "text",
+              "id": "x0SAJ7",
+              "name": "Apoio",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Mandamos 6 números para m***@gmail.com. Ele vale por 10 minutos.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 17,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "QaCgi",
+              "name": "Caixas do codigo",
+              "width": "fill_container",
+              "padding": [
+                8,
+                0,
+                0,
+                0
+              ],
+              "justifyContent": "space_between",
+              "children": [
+                {
+                  "id": "i4VSQ",
+                  "type": "ref",
+                  "ref": "a2gvrA",
+                  "name": "Caixa 1",
+                  "stroke": "$ink",
+                  "strokeWidth": 2,
+                  "descendants": {
+                    "bhSI7": {
+                      "content": " "
+                    }
+                  }
+                },
+                {
+                  "id": "jqLc7",
+                  "type": "ref",
+                  "ref": "a2gvrA",
+                  "name": "Caixa 2",
+                  "descendants": {
+                    "bhSI7": {
+                      "content": " "
+                    }
+                  }
+                },
+                {
+                  "id": "QREz1",
+                  "type": "ref",
+                  "ref": "a2gvrA",
+                  "name": "Caixa 3",
+                  "descendants": {
+                    "bhSI7": {
+                      "content": " "
+                    }
+                  }
+                },
+                {
+                  "id": "cpY81",
+                  "type": "ref",
+                  "ref": "a2gvrA",
+                  "name": "Caixa 4",
+                  "descendants": {
+                    "bhSI7": {
+                      "content": " "
+                    }
+                  }
+                },
+                {
+                  "id": "KPUGp",
+                  "type": "ref",
+                  "ref": "a2gvrA",
+                  "name": "Caixa 5",
+                  "descendants": {
+                    "bhSI7": {
+                      "content": " "
+                    }
+                  }
+                },
+                {
+                  "id": "Kj7GX",
+                  "type": "ref",
+                  "ref": "a2gvrA",
+                  "name": "Caixa 6",
+                  "descendants": {
+                    "bhSI7": {
+                      "content": " "
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "JJ60H",
+              "name": "Reenviar",
+              "fill": "$ink-mute",
+              "content": "Reenviar em 0:24",
+              "fontFamily": "$font",
+              "fontSize": 16,
+              "fontWeight": "600"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "pYBeE",
+          "name": "Espaco",
+          "width": "fill_container",
+          "height": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "gEGoM",
+          "name": "Acoes",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 12,
+          "padding": [
+            0,
+            24,
+            28,
+            24
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "id": "d2MbEE",
+              "type": "ref",
+              "ref": "NFhlI",
+              "name": "CTA bloqueado",
+              "width": "fill_container",
+              "descendants": {
+                "SmcsC": {
+                  "content": "Entrar"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "aUzdz",
+      "x": 4510,
+      "y": 1500,
+      "name": "04.2 · Código — erro",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "ToOH4",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "id": "fJXMD",
+          "type": "ref",
+          "ref": "Z3qyw",
+          "name": "App Bar",
+          "width": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "kMiy0",
+          "name": "Conteudo",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": [
+            16,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "GPmUa",
+              "name": "Titulo",
+              "fill": "$ink",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Digite o código",
+              "lineHeight": 1.15,
+              "fontFamily": "$font",
+              "fontSize": 32,
+              "fontWeight": "700",
+              "letterSpacing": -0.7
+            },
+            {
+              "type": "text",
+              "id": "xntk5",
+              "name": "Apoio",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Mandamos 6 números para m***@gmail.com. Ele vale por 10 minutos.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 17,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "A7lRVk",
+              "name": "Caixas do codigo",
+              "width": "fill_container",
+              "padding": [
+                8,
+                0,
+                0,
+                0
+              ],
+              "justifyContent": "space_between",
+              "children": [
+                {
+                  "id": "C3JZt0",
+                  "type": "ref",
+                  "ref": "a2gvrA",
+                  "name": "Caixa 1",
+                  "stroke": "$warn-text",
+                  "strokeWidth": 2,
+                  "descendants": {
+                    "bhSI7": {
+                      "content": "4"
+                    }
+                  }
+                },
+                {
+                  "id": "BFpJX",
+                  "type": "ref",
+                  "ref": "a2gvrA",
+                  "name": "Caixa 2",
+                  "stroke": "$warn-text",
+                  "strokeWidth": 2,
+                  "descendants": {
+                    "bhSI7": {
+                      "content": "8"
+                    }
+                  }
+                },
+                {
+                  "id": "D7E4vK",
+                  "type": "ref",
+                  "ref": "a2gvrA",
+                  "name": "Caixa 3",
+                  "stroke": "$warn-text",
+                  "strokeWidth": 2,
+                  "descendants": {
+                    "bhSI7": {
+                      "content": "2"
+                    }
+                  }
+                },
+                {
+                  "id": "j7phC",
+                  "type": "ref",
+                  "ref": "a2gvrA",
+                  "name": "Caixa 4",
+                  "stroke": "$warn-text",
+                  "strokeWidth": 2,
+                  "descendants": {
+                    "bhSI7": {
+                      "content": "9"
+                    }
+                  }
+                },
+                {
+                  "id": "QYyVb",
+                  "type": "ref",
+                  "ref": "a2gvrA",
+                  "name": "Caixa 5",
+                  "stroke": "$warn-text",
+                  "strokeWidth": 2,
+                  "descendants": {
+                    "bhSI7": {
+                      "content": "1"
+                    }
+                  }
+                },
+                {
+                  "id": "IuVUs",
+                  "type": "ref",
+                  "ref": "a2gvrA",
+                  "name": "Caixa 6",
+                  "stroke": "$warn-text",
+                  "strokeWidth": 2,
+                  "descendants": {
+                    "bhSI7": {
+                      "content": "7"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "V5Sk8b",
+              "name": "Erro",
+              "width": "fill_container",
+              "gap": 8,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "NuDFt",
+                  "name": "Icone",
+                  "width": 20,
+                  "height": 20,
+                  "icon": "circle-alert",
+                  "library": "lucide",
+                  "fill": "$warn-text"
+                },
+                {
+                  "type": "text",
+                  "id": "iyIBb",
+                  "name": "Texto",
+                  "fill": "$warn-text",
+                  "content": "Código errado. Restam 4 tentativas.",
+                  "fontFamily": "$font",
+                  "fontSize": 16,
+                  "fontWeight": "600"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "NwFEr",
+              "name": "Reenviar",
+              "fill": "$green-dark",
+              "content": "Reenviar código",
+              "fontFamily": "$font",
+              "fontSize": 16,
+              "fontWeight": "700"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "KJIP3",
+          "name": "Espaco",
+          "width": "fill_container",
+          "height": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "NvnXZ",
+          "name": "Acoes",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 12,
+          "padding": [
+            0,
+            24,
+            28,
+            24
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "id": "WxMl9",
+              "type": "ref",
+              "ref": "YNOPv",
+              "name": "CTA",
+              "width": "fill_container",
+              "descendants": {
+                "FBgdH": {
+                  "content": "Entrar"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "J6jWy",
+      "x": 4960,
+      "y": 1500,
+      "name": "04.3 · Fale com a DW",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "odpAp",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "id": "Q1jhyo",
+          "type": "ref",
+          "ref": "Z3qyw",
+          "name": "App Bar",
+          "width": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "CiDUf",
+          "name": "Conteudo",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": [
+            16,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "NSaSB",
+              "name": "Titulo",
+              "fill": "$ink",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Falta um passo com a nossa equipe",
+              "lineHeight": 1.15,
+              "fontFamily": "$font",
+              "fontSize": 32,
+              "fontWeight": "700",
+              "letterSpacing": -0.7
+            },
+            {
+              "type": "text",
+              "id": "QUgcJ",
+              "name": "Apoio",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Seu CPF já está com a DW, mas sem e-mail cadastrado. Fale com a gente pelo WhatsApp e cadastramos para você.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 17,
+              "fontWeight": "normal"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "b6LXY",
+          "name": "Espaco",
+          "width": "fill_container",
+          "height": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "ZbVty",
+          "name": "Acoes",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 12,
+          "padding": [
+            0,
+            24,
+            28,
+            24
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "id": "wZ1yf",
+              "type": "ref",
+              "ref": "YNOPv",
+              "name": "CTA",
+              "width": "fill_container",
+              "descendants": {
+                "FBgdH": {
+                  "content": "Falar no WhatsApp"
+                }
+              }
+            },
+            {
+              "id": "yak7b",
+              "type": "ref",
+              "ref": "vrLoE",
+              "name": "Voltar",
+              "width": "fill_container",
+              "descendants": {
+                "GMizc": {
+                  "content": "Voltar"
+                }
+              }
             }
           ]
         }
