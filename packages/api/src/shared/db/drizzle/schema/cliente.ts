@@ -53,8 +53,9 @@ export const cliente = pgTable(
 		corretorId: uuid('corretor_id').references(() => usuario.id),
 		/**
 		 * Por onde o cliente entrou: `APP` (o CPF digitado na primeira tela) ou `HUB` (o cadastro
-		 * manual da A14). Cliente do Hub não tem jornada, e o lead dele é o acompanhamento no funil
-		 * comercial, não a recuperação de um bloqueio — ver `AbrirLead` e `LiberarContinuacao`.
+		 * manual da A14). Cliente do Hub nasce sem jornada (ganha uma na primeira entrada no app, pela
+		 * verificação do código: task 29, frente 3), e o lead dele é o acompanhamento no funil comercial,
+		 * não a recuperação de um bloqueio — ver `AbrirLead` e `LiberarContinuacao`.
 		 */
 		origem: origemCliente('origem').notNull().default('APP'),
 		/**
@@ -70,6 +71,12 @@ export const cliente = pgTable(
 		 * Nulo para quem não respondeu: todo cliente de antes da task 84, o da captura e o do app.
 		 */
 		primeiroImovel: boolean('primeiro_imovel'),
+		/**
+		 * O último aceite dos termos do app, copiado do desafio na verificação (task 29, frente 3). Nulo para quem
+		 * nunca entrou no app.
+		 */
+		termosVersao: varchar('termos_versao', { length: 16 }),
+		termosAceitosEm: timestamp('termos_aceitos_em', { withTimezone: true }),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 	},

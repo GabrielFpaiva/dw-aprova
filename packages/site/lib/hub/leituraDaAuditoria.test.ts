@@ -75,6 +75,23 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 			expect(leituraDaAcao(acao, dados).titulo).toBe('Passo do app depois do CPF')
 	})
 
+	/**
+	 * Task 29, frente 3: a jornada nasce na verificação do código, e o `iniciar_jornada` não é mais gravado.
+	 * O histórico segue dizendo quando ela começou, pelo `jornadaIniciada` do evento da verificação.
+	 */
+	it('a verificação do código que inicia a jornada se lê "Jornada iniciada no app"', () => {
+		const acao = 'verificar_codigo'
+		expect(leituraDaAcao(acao, { desafioId: 'd', novo: true, jornadaIniciada: true }).titulo).toBe(
+			'Jornada iniciada no app',
+		)
+		for (const dados of [
+			{ desafioId: 'd', novo: false, jornadaIniciada: false },
+			{ desafioId: 'd', novo: true },
+			{},
+		])
+			expect(leituraDaAcao(acao, dados).titulo).toBe('Código de acesso confirmado no app')
+	})
+
 	it('as ações do atendimento do cliente têm título próprio', () => {
 		for (const acao of [
 			'registrar_interesse',

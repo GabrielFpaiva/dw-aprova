@@ -32,6 +32,8 @@ export const DADOS_POR_ACAO = {
 		situacao: z.enum(['CODIGO_ENVIADO', 'INFORME_CONTATO', 'FALE_COM_A_DW']),
 		desafioId: z.string().optional(),
 		canal: z.string().optional(),
+		/** A versão dos termos aceita (task 29, frente 3). Opcional: os eventos de antes não têm. */
+		termosVersao: z.string().optional(),
 	}),
 	/** Envio do código ao e-mail informado (CPF desconhecido) ou reenvio (task 29). Nunca o e-mail, o código ou o CPF. */
 	informar_contato: z.object({ desafioId: z.string(), canal: z.string() }),
@@ -55,9 +57,15 @@ export const DADOS_POR_ACAO = {
 		}),
 	/**
 	 * O código certo (task 29): `novo` é o cliente que nasceu agora; `corretorId` é o do link, só quando nasceu com um.
-	 * Nunca o código, o CPF ou o token.
+	 * `jornadaIniciada` (frente 3): se a jornada nasceu nesta verificação; os eventos de antes não têm. Nunca o
+	 * código, o CPF ou o token.
 	 */
-	verificar_codigo: z.object({ desafioId: z.string(), novo: z.boolean(), corretorId: z.string().optional() }),
+	verificar_codigo: z.object({
+		desafioId: z.string(),
+		novo: z.boolean(),
+		corretorId: z.string().optional(),
+		jornadaIniciada: z.boolean().optional(),
+	}),
 	/**
 	 * `consentimento` só nos eventos de antes da task 58: era a autorização da consulta de crédito,
 	 * que o cadastro não faz mais (o Serasa saiu do fluxo).

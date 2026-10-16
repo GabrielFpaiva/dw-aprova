@@ -5,15 +5,32 @@ import { LimiteDeIdentificacao } from '@cliente/objects'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
 import { DesafioDeIdentificacao } from '@identificacao/entities'
+import { TERMOS_VIGENTES } from '@identificacao/objects'
 import { INSTANCE_REGISTRY } from '@identificacao/registry'
 import { DesafioRepository, SessaoRepository } from '@identificacao/repositories'
+import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { verificarTokenDeCliente } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
-import { cliente, lead, sessaoDoApp, usuario } from '@shared/db/drizzle/schema'
+import {
+	cliente,
+	desafioDeIdentificacao,
+	jornada,
+	lead,
+	sessaoDoApp,
+	usuario,
+} from '@shared/db/drizzle/schema'
 import { SHARED_REGISTRY } from '@shared/registry'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CLIENTE_ID, CORRETOR_ID, semearCliente, semearCorretores, TABELAS, TestBed } from '@test/support'
+import {
+	CLIENTE_ID,
+	CORRETOR_ID,
+	eventosDe,
+	semearCliente,
+	semearCorretores,
+	TABELAS,
+	TestBed,
+} from '@test/support'
 import { eq } from 'drizzle-orm'
 import { VerificarCodigo } from './VerificarCodigo'
 
@@ -29,7 +46,13 @@ describe('VerificarCodigo', () => {
 
 	/** Um desafio com o código já enviado, como o `IdentificarCliente` e o `InformarContato` deixam. */
 	async function desafio(cpf: string, clienteId: string | null, destino: string, codigo = '123456') {
-		const d = DesafioDeIdentificacao.abrir({ cpf, clienteId, destino, agora: new Date() })
+		const d = DesafioDeIdentificacao.abrir({
+			cpf,
+			clienteId,
+			destino,
+			agora: new Date(),
+			termosVersao: TERMOS_VIGENTES,
+		})
 		d.enviarCodigo(codigo, new Date())
 		await desafios.save(d)
 		return d.id.value
@@ -37,7 +60,14 @@ describe('VerificarCodigo', () => {
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', {
-			registries: [SHARED_REGISTRY, CLIENTE_REGISTRY, EQUIPE_REGISTRY, LEAD_REGISTRY, INSTANCE_REGISTRY],
+			registries: [
+				SHARED_REGISTRY,
+				CLIENTE_REGISTRY,
+				EQUIPE_REGISTRY,
+				LEAD_REGISTRY,
+				JORNADA_REGISTRY,
+				INSTANCE_REGISTRY,
+			],
 			tables: TABELAS,
 		})
 		verificar = bed.resolve(VerificarCodigo)
@@ -233,6 +263,107 @@ describe('VerificarCodigo', () => {
 				'DESAFIO_EXPIRADO',
 			)
 			expect(await db.select().from(sessaoDoApp)).toHaveLength(0)
+		})
+	})
+
+	describe('aceite e jornada (task 29, frente 3)', () => {
+		it('CPF desconhecido: o cliente nasce com o aceite e com a jornada em CPF_INFORMADO', async () => {
+			const desafioId = await desafio(CPF_NOVO, null, 'maria@gmail.com')
+			const r = await verificar.execute({ desafioId, codigo: '123456', cpf: CPF_NOVO }, {})
+			const [novo] = await db.select().from(cliente).where(eq(cliente.id, r.clienteId))
+			expect(novo?.termosVersao).toBe(TERMOS_VIGENTES)
+			expect(novo?.termosAceitosEm).toBeInstanceOf(Date)
+			const [j] = await db.select().from(jornada).where(eq(jornada.clienteId, r.clienteId))
+			expect(j?.estado).toBe('CPF_INFORMADO')
+		})
+
+		it('CPF conhecido sem jornada (cadastrado no Hub): ganha a jornada e o aceite', async () => {
+			await semearCliente()
+			await db.update(cliente).set({ email: 'maria@gmail.com' }).where(eq(cliente.id, CLIENTE_ID))
+			const desafioId = await desafio(CPF_CONHECIDO, CLIENTE_ID, 'maria@gmail.com')
+			await verificar.execute({ desafioId, codigo: '123456', cpf: CPF_CONHECIDO }, {})
+			const [j] = await db.select().from(jornada).where(eq(jornada.clienteId, CLIENTE_ID))
+			expect(j?.estado).toBe('CPF_INFORMADO')
+			const [c] = await db.select().from(cliente).where(eq(cliente.id, CLIENTE_ID))
+			expect(c?.termosVersao).toBe(TERMOS_VIGENTES)
+		})
+
+		it('CPF conhecido com jornada adiantada: a jornada não volta ao começo', async () => {
+			await semearCliente()
+			await db.update(cliente).set({ email: 'maria@gmail.com' }).where(eq(cliente.id, CLIENTE_ID))
+			await db
+				.insert(jornada)
+				.values({ id: crypto.randomUUID(), clienteId: CLIENTE_ID, estado: 'PODE_CONTINUAR' })
+			const desafioId = await desafio(CPF_CONHECIDO, CLIENTE_ID, 'maria@gmail.com')
+			await verificar.execute({ desafioId, codigo: '123456', cpf: CPF_CONHECIDO }, {})
+			const linhas = await db.select().from(jornada).where(eq(jornada.clienteId, CLIENTE_ID))
+			expect(linhas).toHaveLength(1)
+			expect(linhas[0]?.estado).toBe('PODE_CONTINUAR')
+		})
+
+		it('o código errado não inicia jornada', async () => {
+			const desafioId = await desafio(CPF_NOVO, null, 'maria@gmail.com')
+			await tryCatchAsync(() => verificar.execute({ desafioId, codigo: '000000', cpf: CPF_NOVO }, {}))
+			expect(await db.select().from(jornada)).toHaveLength(0)
+		})
+
+		/**
+		 * Review do Codex na #272: o desafio aberto com outra versão dos termos (a de antes de uma troca do texto) ou
+		 * sem aceite (os de antes da 0074) não emite sessão, e a recusa não conta tentativa. O app volta à 03.
+		 */
+		describe('desafio sem o aceite vigente', () => {
+			async function desafioCom(cpf: string, clienteId: string | null, termosVersao: string | null) {
+				const aberto = DesafioDeIdentificacao.abrir({
+					cpf,
+					clienteId,
+					destino: 'maria@gmail.com',
+					agora: new Date(),
+					termosVersao: termosVersao ?? TERMOS_VIGENTES,
+				})
+				const d =
+					termosVersao === null
+						? DesafioDeIdentificacao.restore({ ...aberto.props(), termosVersao: null, termosAceitosEm: null })
+						: aberto
+				d.enviarCodigo('123456', new Date())
+				await desafios.save(d)
+				return d.id.value
+			}
+
+			const tentativas = async (id: string) =>
+				(await db.select().from(desafioDeIdentificacao).where(eq(desafioDeIdentificacao.id, id)))[0]
+					?.tentativas
+
+			it('versão velha e o código certo: TERMOS_DESATUALIZADOS, sem cliente, sessão, jornada nem tentativa', async () => {
+				const desafioId = await desafioCom(CPF_NOVO, null, '2025-01')
+				expect(await codigoDo(verificar.execute({ desafioId, codigo: '123456', cpf: CPF_NOVO }, {}))).toBe(
+					'TERMOS_DESATUALIZADOS',
+				)
+				expect(await tentativas(desafioId)).toBe(0)
+				expect(await db.select().from(cliente)).toHaveLength(0)
+				expect(await db.select().from(sessaoDoApp)).toHaveLength(0)
+				expect(await db.select().from(jornada)).toHaveLength(0)
+			})
+
+			it('CPF conhecido com desafio sem aceite (de antes da 0074): TERMOS_DESATUALIZADOS, e o cliente fica sem aceite', async () => {
+				await semearCliente()
+				await db.update(cliente).set({ email: 'maria@gmail.com' }).where(eq(cliente.id, CLIENTE_ID))
+				const desafioId = await desafioCom(CPF_CONHECIDO, CLIENTE_ID, null)
+				expect(
+					await codigoDo(verificar.execute({ desafioId, codigo: '123456', cpf: CPF_CONHECIDO }, {})),
+				).toBe('TERMOS_DESATUALIZADOS')
+				expect(await tentativas(desafioId)).toBe(0)
+				const [c] = await db.select().from(cliente).where(eq(cliente.id, CLIENTE_ID))
+				expect(c?.termosVersao).toBeNull()
+				expect(await db.select().from(sessaoDoApp)).toHaveLength(0)
+				expect(await db.select().from(jornada)).toHaveLength(0)
+			})
+		})
+
+		it('o evento diz se a jornada nasceu', async () => {
+			const desafioId = await desafio(CPF_NOVO, null, 'maria@gmail.com')
+			await verificar.execute({ desafioId, codigo: '123456', cpf: CPF_NOVO }, {})
+			const [evento] = await eventosDe('verificar_codigo')
+			expect(evento?.dados).toMatchObject({ jornadaIniciada: true })
 		})
 	})
 })

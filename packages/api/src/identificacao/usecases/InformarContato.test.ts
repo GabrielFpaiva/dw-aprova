@@ -3,6 +3,7 @@ import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { DesafioDeIdentificacao } from '@identificacao/entities'
+import { TERMOS_VIGENTES } from '@identificacao/objects'
 import { INSTANCE_REGISTRY } from '@identificacao/registry'
 import { DesafioRepository } from '@identificacao/repositories'
 import { EmailProvider, type MockEmailProvider } from '@shared/email'
@@ -49,6 +50,7 @@ describe('InformarContato e ReenviarCodigo', () => {
 			clienteId: null,
 			destino: null,
 			agora: new Date(),
+			termosVersao: TERMOS_VIGENTES,
 		})
 		await desafios.save(d)
 		return d.id.value
@@ -68,6 +70,7 @@ describe('InformarContato e ReenviarCodigo', () => {
 			clienteId: CLIENTE_ID,
 			destino: 'cadastro@gmail.com',
 			agora: new Date(),
+			termosVersao: TERMOS_VIGENTES,
 		})
 		await desafios.save(d)
 		expect(await codigoDo(informar.execute({ desafioId: d.id.value, email: 'ladrao@x.com' }, {}))).toBe(
@@ -94,6 +97,7 @@ describe('InformarContato e ReenviarCodigo', () => {
 				clienteId: null,
 				destino: 'maria@gmail.com',
 				agora: quando,
+				termosVersao: TERMOS_VIGENTES,
 			})
 			d.enviarCodigo('123456', quando)
 			return d

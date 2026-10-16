@@ -457,3 +457,13 @@ describe('histórico: o veredito das migrations até a 0063 está travado', () =
 		expect(retidas).toEqual(RETIDAS)
 	})
 })
+
+describe('a 0074 dos termos (task 29, frente 3)', () => {
+	it('só acrescenta colunas anuláveis: o release aplica sozinho', () => {
+		const sql = readFileSync(
+			join(import.meta.dir, '../../src/shared/db/drizzle/migrations/0074_termos_aceitos.sql'),
+			'utf8',
+		)
+		expect(classifyMigration(sql)).toEqual({ verdict: 'auto', reasons: [] })
+	})
+})

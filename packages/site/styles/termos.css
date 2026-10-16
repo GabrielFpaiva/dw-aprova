@@ -1,0 +1,46 @@
+/*
+ * /termos (task 29, frente 3): o texto que a 03 · Consentimento do app linka. Sem capa de foto e sem
+ * desenho no pen: uma coluna de leitura no branco das rotas internas, com a escala do handoff
+ * (32 / 17 / 14) e as cores de texto que a landing já usa. Nenhuma cor nova.
+ */
+.termos {
+	width: min(100% - 32px, 42rem);
+	margin-inline: auto;
+	padding-block: calc(var(--altura-barra) + 48px) var(--spacing-secao-celular);
+	color: var(--color-ink);
+	font-size: var(--text-corpo);
+	line-height: 1.6;
+}
+.termos-topo {
+	position: relative;
+}
+.termos h1 {
+	margin: 0 0 24px;
+	font-size: var(--text-titulo);
+}
+.termos h2 {
+	margin: 40px 0 8px;
+	font-size: var(--text-corpo);
+}
+.termos p,
+.termos ul {
+	margin: 0 0 16px;
+	color: var(--color-ink-soft);
+}
+.termos ul {
+	padding-left: 1.25em;
+	list-style: disc;
+}
+.termos li + li {
+	margin-top: 8px;
+}
+.termos a {
+	color: var(--color-green-dark);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.termos .termos-versao {
+	margin-top: 48px;
+	color: var(--color-ink-mute);
+	font-size: var(--text-legenda);
+}

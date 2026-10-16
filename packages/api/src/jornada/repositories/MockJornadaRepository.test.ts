@@ -59,4 +59,12 @@ describe('MockJornadaRepository', () => {
 		const { repo } = await salva()
 		expect(await repo.findById('0f0a1b2c-3d4e-4f60-8a91-b2c3d4e5f607')).toBeNull()
 	})
+
+	it('iniciarSeAusente grava só a primeira jornada do cliente', async () => {
+		const repo = new MockJornadaRepository()
+		const primeira = Jornada.create({ clienteId: CLIENTE_ID })
+		expect(await repo.iniciarSeAusente(primeira)).toBe(true)
+		expect(await repo.iniciarSeAusente(Jornada.create({ clienteId: CLIENTE_ID }))).toBe(false)
+		expect((await repo.findByClienteId(CLIENTE_ID))?.id.value).toBe(primeira.id.value)
+	})
 })

@@ -8,9 +8,12 @@ import { ClienteRepository } from '@cliente/repositories'
 import { CorretorDoLink } from '@equipe/usecases'
 import { SessaoDoApp } from '@identificacao/entities'
 import type { ApplicationErrors, DomainErrors } from '@identificacao/errors'
-import { CodigoSchema, hashDe } from '@identificacao/objects'
+import { CodigoSchema, hashDe, TERMOS_VIGENTES } from '@identificacao/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DesafioRepository, SessaoRepository } from '@identificacao/repositories'
+import { Jornada } from '@jornada/entities'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { JornadaRepository } from '@jornada/repositories'
 import { Lead } from '@lead/entities'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { LeadRepository } from '@lead/repositories'
@@ -48,6 +51,10 @@ export const VerificarCodigoOutputSchema = z.object({
  * o lead (task 60) e o corretor do link, se houver. Sem link, fica sem corretor até o Gerente atribuir (task 63).
  * O conhecido ganha o corretor do link só se não tiver um (`atribuirCorretorSeVazio`), como antes.
  *
+ * **A jornada nasce aqui** (frente 3): para o cliente novo e para o que já existe sem jornada (o cadastrado no Hub
+ * começa na primeira entrada no app); a que já existe não volta ao começo. O aceite dos termos que abriu o desafio
+ * vai para o cliente na mesma transação, e o mais recente vale.
+ *
  * **Uma transação só.** Código certo e cliente nascem juntos: se algo falhar depois (o teto de clientes novos, por
  * exemplo), o rollback desfaz também a verificação, e o mesmo código ainda vale na nova tentativa.
  *
@@ -79,6 +86,7 @@ export class VerificarCodigo extends Handler<
 		private readonly leads: LeadRepository,
 		private readonly corretorDoLink: CorretorDoLink,
 		private readonly limite: LimiteDeIdentificacao,
+		private readonly jornadas: JornadaRepository,
 	) {
 		super()
 	}
@@ -104,6 +112,10 @@ export class VerificarCodigo extends Handler<
 			const desafio = await this.desafios.findByIdForUpdate(input.desafioId, tx)
 			if (!desafio || desafio.cpfHash !== hashDe(input.cpf))
 				throw new BaseError<ApplicationErrors>('DESAFIO_INVALIDO')
+			// Antes do código, e sem contar tentativa: o desafio aberto com outra versão dos termos, ou sem aceite (os de
+			// antes da 0074), não emite sessão, jornada nem aceite. O app volta à 03 (review do Codex na #272).
+			if (desafio.aceite?.versao !== TERMOS_VIGENTES)
+				throw new BaseError<ApplicationErrors>('TERMOS_DESATUALIZADOS')
 			const { error: erro } = tryCatch(() => desafio.verificar(input.codigo, agora))
 			if (erro) {
 				if ((erro as BaseError).code !== 'CODIGO_INVALIDO') throw erro
@@ -123,6 +135,10 @@ export class VerificarCodigo extends Handler<
 			if (desafio.clienteId) alvo = await this.doConhecido(desafio.clienteId, desafio.destino, doLink, tx)
 			else alvo = await this.doDesconhecido(input.cpf, desafio.destino, doLink, vaga, tx)
 			const { clienteId, novo } = alvo
+			const aceite = desafio.aceite
+			if (aceite) await this.clientes.registrarAceiteDosTermos(clienteId, aceite, tx)
+			// desde a task 58 nada mais inicia a jornada: sem ela, o GET /jornada do app dá 404 (frente 3, decisão 8)
+			const jornadaIniciada = await this.jornadas.iniciarSeAusente(Jornada.create({ clienteId }), tx)
 
 			const { sessao, refreshToken } = SessaoDoApp.abrir(clienteId, agora)
 			await this.sessoes.save(sessao, tx)
@@ -131,7 +147,12 @@ export class VerificarCodigo extends Handler<
 				entidade: 'cliente',
 				entidadeId: clienteId,
 				clienteId,
-				dados: { desafioId: desafio.id.value, novo, ...(novo && doLink ? { corretorId: doLink } : {}) },
+				dados: {
+					desafioId: desafio.id.value,
+					novo,
+					...(novo && doLink ? { corretorId: doLink } : {}),
+					jornadaIniciada,
+				},
 			})
 			return { clienteId, novo, sessaoId: sessao.id.value, refreshToken, refreshExpiraEm: sessao.expiraEm }
 		})

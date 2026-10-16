@@ -7,6 +7,8 @@ import { ClienteRepository } from './ClienteRepository'
 @injectable()
 export class MockClienteRepository extends ClienteRepository {
 	private readonly registros = new Map<string, Cliente>()
+	/** O aceite dos termos não está na entidade: só o banco o guarda, e o mock, aqui. */
+	readonly aceites = new Map<string, { versao: string; em: Date }>()
 
 	async findById(id: string): Promise<Cliente | null> {
 		return this.registros.get(id) ?? null
@@ -79,5 +81,11 @@ export class MockClienteRepository extends ClienteRepository {
 
 		await this.save(cliente)
 		return cliente
+	}
+
+	async registrarAceiteDosTermos(clienteId: string, aceite: { versao: string; em: Date }): Promise<void> {
+		const atual = this.aceites.get(clienteId)
+		if (atual && atual.em >= aceite.em) return
+		this.aceites.set(clienteId, aceite)
 	}
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { tryCatch } from '@shared/utils/TryCatch'
-import { hashDe } from '../objects'
+import { hashDe, TERMOS_VIGENTES } from '../objects'
 import { DesafioDeIdentificacao } from './DesafioDeIdentificacao'
 
 const T0 = new Date('2026-10-15T12:00:00Z')
@@ -8,7 +8,13 @@ const depois = (ms: number) => new Date(T0.getTime() + ms)
 const CPF = '52998224725'
 
 function comCodigo(codigo = '123456') {
-	const d = DesafioDeIdentificacao.abrir({ cpf: CPF, clienteId: null, destino: 'maria@gmail.com', agora: T0 })
+	const d = DesafioDeIdentificacao.abrir({
+		cpf: CPF,
+		clienteId: null,
+		destino: 'maria@gmail.com',
+		agora: T0,
+		termosVersao: TERMOS_VIGENTES,
+	})
 	d.enviarCodigo(codigo, T0)
 	return d
 }
@@ -84,7 +90,13 @@ describe('DesafioDeIdentificacao', () => {
 	})
 
 	it('verificar sem código enviado é desafio inválido', () => {
-		const d = DesafioDeIdentificacao.abrir({ cpf: CPF, clienteId: null, destino: null, agora: T0 })
+		const d = DesafioDeIdentificacao.abrir({
+			cpf: CPF,
+			clienteId: null,
+			destino: null,
+			agora: T0,
+			termosVersao: TERMOS_VIGENTES,
+		})
 		expect(codigoDoErro(() => d.verificar('123456', depois(1000)))).toBe('DESAFIO_INVALIDO')
 	})
 
@@ -94,12 +106,49 @@ describe('DesafioDeIdentificacao', () => {
 			clienteId: '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731',
 			destino: 'cadastro@gmail.com',
 			agora: T0,
+			termosVersao: TERMOS_VIGENTES,
 		})
 		expect(codigoDoErro(() => conhecido.informarContato('outro@gmail.com', T0))).toBe('DESAFIO_INVALIDO')
 
-		const novo = DesafioDeIdentificacao.abrir({ cpf: CPF, clienteId: null, destino: null, agora: T0 })
+		const novo = DesafioDeIdentificacao.abrir({
+			cpf: CPF,
+			clienteId: null,
+			destino: null,
+			agora: T0,
+			termosVersao: TERMOS_VIGENTES,
+		})
 		novo.informarContato('maria@gmail.com', T0)
 		expect(novo.destino).toBe('maria@gmail.com')
 		expect(codigoDoErro(() => novo.informarContato('outra@gmail.com', T0))).toBe('DESAFIO_INVALIDO')
+	})
+})
+
+describe('aceite dos termos (task 29, frente 3)', () => {
+	it('o desafio nasce com a versão aceita e a hora do aceite', () => {
+		const agora = new Date('2026-10-16T12:00:00Z')
+		const d = DesafioDeIdentificacao.abrir({
+			cpf: '52998224725',
+			clienteId: null,
+			destino: null,
+			agora,
+			termosVersao: TERMOS_VIGENTES,
+		})
+		expect(d.aceite).toEqual({ versao: '2026-10', em: agora })
+		expect(d.props()).toMatchObject({ termosVersao: '2026-10', termosAceitosEm: agora })
+	})
+
+	it('o desafio de antes da frente 3, restaurado sem aceite, não inventa um', () => {
+		const d = DesafioDeIdentificacao.restore({
+			...DesafioDeIdentificacao.abrir({
+				cpf: '52998224725',
+				clienteId: null,
+				destino: null,
+				agora: new Date(),
+				termosVersao: TERMOS_VIGENTES,
+			}).props(),
+			termosVersao: null,
+			termosAceitosEm: null,
+		})
+		expect(d.aceite).toBeNull()
 	})
 })

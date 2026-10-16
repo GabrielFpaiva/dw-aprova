@@ -22,7 +22,8 @@ export const AvaliarCreditoDaJornadaOutputSchema = z.object({
 })
 
 /**
- * O passo de crédito do app, chamado logo depois de `IniciarJornada` (`POST /jornada/credito`).
+ * O passo de crédito do app (`POST /jornada/credito`), chamado na 05 logo depois de a jornada nascer
+ * na verificação do código (`VerificarCodigo`, task 29, frente 3).
  *
  * **Sem o Serasa** (task 58, decisão 2 da supertask de 29/09): a jornada sai de `CPF_INFORMADO`
  * direto para `PODE_CONTINUAR` (`liberadaSemConsulta`), sem ir ao bureau, mesmo com ele configurado.

@@ -207,6 +207,9 @@ export function leituraDaAcao(
 	// só a saída de CPF_INFORMADO é a liberação; o resto é o passo sem mudança (review da #177)
 	if (acao === 'liberar_jornada_sem_consulta' && dados.de === 'CPF_INFORMADO' && dados.para !== dados.de)
 		return { ...leitura, titulo: 'Jornada liberada no app' }
+	// desde a task 29, frente 3, a jornada nasce na verificação do código, e não há mais `iniciar_jornada`
+	if (acao === 'verificar_codigo' && dados.jornadaIniciada === true)
+		return { ...leitura, titulo: 'Jornada iniciada no app' }
 	return leitura
 }
 

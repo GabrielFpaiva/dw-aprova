@@ -173,8 +173,10 @@ const LEAD_SEM_CONTATO_DA_FILA = sql`(
 /**
  * O lead de alias `l` que a B02 resolve e que por isso não é "cliente novo" na fila do dia: o que já é
  * item de lead sem contato, e o em atendimento com a jornada bloqueada, que a B02 libera. O em
- * atendimento sem jornada (o do app e o do Hub, desde a task 60) não tem "Liberar" na B02, e o
- * `EM_AVALIACAO` nem "Registrar": é o cliente novo, que leva ao cliente (re-review da #183).
+ * atendimento sem jornada bloqueada não é dela: o do Hub, que nasce sem jornada (task 60), não tem
+ * "Liberar", e o do app, cuja jornada nasce na verificação do código (task 29, frente 3), só o tem nos
+ * segundos entre o código e a 05, em `CPF_INFORMADO`. O `EM_AVALIACAO` nem "Registrar": é o cliente
+ * novo, que leva ao cliente (re-review da #183).
  */
 const LEAD_QUE_A_B02_RESOLVE = sql`(
 	${LEAD_SEM_CONTATO_DA_FILA}
@@ -414,9 +416,9 @@ const JORNADA_A_LIBERAR: ReadonlySet<string> = new Set(['BLOQUEADO_CORRETOR', 'C
 /**
  * Liberar (task 18) só aparece onde há o que liberar: a jornada bloqueada pelo bureau (antes da task 58)
  * ou parada em `CPF_INFORMADO`, que o `LiberarContinuacao` destrava. Desde a task 60 todo cliente nasce
- * com lead e o lead vivo não segura a negociação: sem jornada (o app não a cria mais, o Hub nunca criou)
- * liberar não destrava nada, e a rota responde `NADA_A_LIBERAR` (review da #183). `RECUPERADO` já
- * continuou; `SEM_POSSIBILIDADE` volta para a fila antes.
+ * com lead e o lead vivo não segura a negociação: sem jornada (o Hub não cria; o app cria na verificação do
+ * código desde a task 29, frente 3) liberar não destrava nada, e a rota responde `NADA_A_LIBERAR` (review da
+ * #183). `RECUPERADO` já continuou; `SEM_POSSIBILIDADE` volta para a fila antes.
  */
 function podeLiberar(estado: EstadoNaFilaDoCorretor, jornada: string | null): boolean {
 	return (
