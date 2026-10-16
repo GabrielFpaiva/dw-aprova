@@ -2,8 +2,8 @@ import {
 	createRootRouteWithContext,
 	createRoute,
 	createRouter,
-	type RouterHistory,
 	Outlet,
+	type RouterHistory,
 	redirect,
 	useRouter,
 } from '@tanstack/react-router'
