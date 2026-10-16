@@ -7,7 +7,6 @@ export enum TelaId {
 	IDENTIDADE_CONFIRMADA = '04G-identidade-confirmada',
 	PREAPROVACAO_INTRO = '05A-preaprovacao-introducao',
 	DOCUMENTOS_CLT = '05C-documentos-clt',
-	DOCUMENTOS_AUTONOMO = '05D-documentos-autonomo',
 	PREAPROVACAO_EM_ANALISE = '05G-preaprovacao-em-analise',
 	PREAPROVACAO_APROVADA = '05H-preaprovacao-aprovada',
 	PREAPROVACAO_PENDENTE = '05I-preaprovacao-pendente',

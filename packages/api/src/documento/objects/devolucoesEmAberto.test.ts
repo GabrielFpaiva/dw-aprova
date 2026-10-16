@@ -26,8 +26,9 @@ const doc = (
 
 describe('devolucoesEmAberto', () => {
 	/**
-	 * O onboarding pede quatro contracheques do mesmo tipo (`QUANTIDADE_NO_ONBOARDING`). Devolvido o
-	 * primeiro, os outros três — mais novos, do mesmo tipo — não são reenvio dele: são do onboarding.
+	 * O onboarding pede mais de um contracheque (dois desde a task 29, frente 2; eram quatro, e o caso de
+	 * quatro segue valendo). Devolvido o primeiro, os outros — mais novos, do mesmo tipo — não são reenvio
+	 * dele: são do onboarding.
 	 */
 	it('quatro contracheques do onboarding, o primeiro devolvido: a devolução fica aberta', () => {
 		const c1 = doc(SituacaoDocumento.DEVOLVIDO, false)

@@ -27,6 +27,7 @@ export const rotasExternas: RouteRegistrar = rota => {
 			JORNADA_NAO_ENCONTRADA: 404,
 			TIPO_RENDA_NAO_ESCOLHIDO: 409,
 			TRANSICAO_INVALIDA: 409,
+			TIPO_NAO_EXIGIDO: 409,
 			ARQUIVO_ACIMA_DO_LIMITE: 422,
 		},
 	})

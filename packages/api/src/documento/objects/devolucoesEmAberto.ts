@@ -43,9 +43,8 @@ const REENVIO: ReadonlySet<SituacaoDocumento> = new Set([
  * devolução mais antiga ainda aberta **cujo momento de devolução (`devolvidoEm`) não é posterior à
  * criação dele**. Documento anexado antes de o correspondente devolver não corrige aquela devolução
  * (review do Codex no #69): foi anexado sem saber dela. Reenvio é documento **com negociação**: o
- * do onboarding nunca conta, porque o onboarding pede quatro contracheques do mesmo tipo
- * (`QUANTIDADE_NO_ONBOARDING`) — sem essa regra, devolvido o primeiro, os outros três o fechariam
- * na hora. E um reenvio fecha uma devolução só: duas devoluções pedem dois reenvios.
+ * do onboarding nunca conta, porque o onboarding pede mais de um contracheque (dois desde a task 29,
+ * frente 2; eram quatro) — sem essa regra, devolvido o primeiro, os outros o fechariam na hora. E um reenvio fecha uma devolução só: duas devoluções pedem dois reenvios.
  *
  * Compara cliente e tipo, e não o par com a negociação, porque a devolução do onboarding volta
  * anexada na negociação. Um reenvio que é devolvido de novo fecha a anterior e abre a sua.

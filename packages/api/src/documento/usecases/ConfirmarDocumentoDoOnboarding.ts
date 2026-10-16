@@ -1,9 +1,11 @@
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ClienteRepository } from '@cliente/repositories'
 import type { Documento } from '@documento/entities'
 import { OrigemDocumento, SituacaoDocumento } from '@documento/enums'
 import type { ApplicationErrors } from '@documento/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoRepository } from '@documento/repositories'
-import type { ApplicationErrors as JornadaErrors } from '@jornada/errors'
+import type { DomainErrors as JornadaDomainErrors, ApplicationErrors as JornadaErrors } from '@jornada/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
 import type { AuthErrors } from '@shared/auth'
@@ -42,6 +44,7 @@ export class ConfirmarDocumentoDoOnboarding extends Handler<typeof InputSchema, 
 		private readonly documentos: DocumentoRepository,
 		private readonly jornadas: JornadaRepository,
 		private readonly storage: DocumentoStorage,
+		private readonly clientes: ClienteRepository,
 	) {
 		super()
 	}
@@ -59,7 +62,10 @@ export class ConfirmarDocumentoDoOnboarding extends Handler<typeof InputSchema, 
 			if (!jornada) throw new BaseError<JornadaErrors>('JORNADA_NAO_ENCONTRADA')
 			const confirmaAgora = atual.situacao === SituacaoDocumento.ENVIANDO
 			if (confirmaAgora) {
-				jornada.registrarDocumentoDeRenda()
+				// conta até o que a renda pede (task 29, frente 2): sem renda, não há quanto contar
+				const renda = (await this.clientes.findById(clienteId, tx))?.renda?.tipo
+				if (!renda) throw new BaseError<JornadaDomainErrors>('TIPO_RENDA_NAO_ESCOLHIDO')
+				jornada.registrarDocumentoDeRenda(renda)
 				atual.confirmarEnvio()
 				await this.documentos.save(atual, tx)
 				await this.jornadas.save(jornada, tx)

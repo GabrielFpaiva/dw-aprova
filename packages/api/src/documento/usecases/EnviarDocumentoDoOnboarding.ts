@@ -1,7 +1,8 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import { Documento } from '@documento/entities'
-import { exigidosNoOnboarding, OrigemDocumento, type TipoDocumento } from '@documento/enums'
+import { OrigemDocumento, TipoDocumento } from '@documento/enums'
+import type { ApplicationErrors } from '@documento/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoRepository } from '@documento/repositories'
 import type {
@@ -71,8 +72,10 @@ export class EnviarDocumentoDoOnboarding extends Handler<
 			}
 			jornada.validarEnvioDeDocumentoDeRenda()
 
-			/** Sempre um elemento só — ver `exigidosNoOnboarding`. */
-			const tipo = exigidosNoOnboarding(renda)[0] as TipoDocumento
+			// a entrada pede só contracheques, e o informal nenhum: o extrato é da segunda leva (task 29, frente 2)
+			if (jornada.documentosExigidos(renda) === 0)
+				throw new BaseError<ApplicationErrors>('TIPO_NAO_EXIGIDO', { tipo: TipoDocumento.EXTRATO_BANCARIO })
+			const tipo = TipoDocumento.CONTRACHEQUE
 
 			const tentativa = (await this.documentos.ultimaTentativa(clienteId, tipo, null, transaction)) + 1
 
