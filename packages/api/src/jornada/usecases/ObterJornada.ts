@@ -15,9 +15,9 @@ import { z } from 'zod'
 /**
  * Sem entrada: de quem é a jornada vem do token, nunca do corpo nem da query.
  *
- * Era `{ clienteId }`, e a rota é pública. Como `IdentificarCliente` troca CPF por
- * `clienteId` e CPF no Brasil é dado praticamente público, aceitar o id na entrada fazia do
- * CPF de qualquer pessoa a chave da jornada dela.
+ * Era `{ clienteId }`, e a rota é pública. Como CPF no Brasil é dado
+ * praticamente público, aceitar o id na entrada fazia do CPF de qualquer pessoa a chave da
+ * jornada dela. O `clienteId` do token só existe depois do código enviado ao e-mail (task 29).
  */
 export const ObterJornadaInputSchema = z.object({})
 

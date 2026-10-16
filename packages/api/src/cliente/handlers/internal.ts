@@ -1,4 +1,10 @@
-import { CadastrarCliente, DeclararRenda, ListarClientes, ObterCliente } from '@cliente/usecases'
+import {
+	CadastrarCliente,
+	DeclararRenda,
+	EditarContatoDoCliente,
+	ListarClientes,
+	ObterCliente,
+} from '@cliente/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
 
 /**
@@ -23,5 +29,9 @@ export const rotasInternas: RouteRegistrar = rota => {
 	/** A renda declarada, que a checklist de documentos usa (spec 2026-09-28). Só o corretor da carteira. */
 	rota.put('/clientes/:id/renda', DeclararRenda, {
 		erros: { CLIENTE_NAO_ENCONTRADO: 404 },
+	})
+	/** O e-mail e o telefone pelo Hub (task 29). Mudar o e-mail derruba as sessões do app. */
+	rota.patch('/clientes/:id/contato', EditarContatoDoCliente, {
+		erros: { CLIENTE_NAO_ENCONTRADO: 404, TELEFONE_DE_OUTRO_LEAD: 409 },
 	})
 }

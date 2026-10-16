@@ -423,11 +423,13 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				credito_pendente: boolean
 				estado_civil: string | null
 				primeiro_imovel: boolean | null
+				tem_email: boolean
 			}>(sql`
 				${CARTEIRA}
 				select id, nome, cpf, telefone, created_at, etapa, unidade_id, empreendimento_id, preferencia_andar, corretor_id,
 					(select c.estado_civil::text from cliente c where c.id = carteira.id) as estado_civil,
 					(select c.primeiro_imovel from cliente c where c.id = carteira.id) as primeiro_imovel,
+					(select c.email is not null from cliente c where c.id = carteira.id) as tem_email,
 					(
 						-- a jornada bloqueada pelo bureau antes da task 58; a CPF_INFORMADO não trava mais, e o
 						-- lead vivo também não, desde a task 60 (exigirCreditoLiberado)
@@ -710,6 +712,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				cpf: mascararCpf(base.cpf),
 				telefone: mascararTelefone(base.telefone),
 				telefoneCompleto: base.telefone,
+				temEmail: base.tem_email,
 				estadoCivil: base.estado_civil as EstadoCivil | null,
 				primeiroImovel: base.primeiro_imovel,
 				desdeEm: new Date(base.created_at),

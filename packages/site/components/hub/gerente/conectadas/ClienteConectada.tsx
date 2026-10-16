@@ -15,7 +15,7 @@ import { detalheDoCreditoNaoAprovado } from '@/lib/hub/analiseDeCredito'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { avisoDaAcaoDoFinanciamento } from '@/lib/hub/avisosDeSucesso'
 import { dadosDoCabecalhoDoCliente } from '@/lib/hub/cabecalhoDoCliente'
-import { mensagemDoErro } from '@/lib/hub/errosDaNegociacao'
+import { mensagemDoErro, mensagemDoErroDoContato } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import type { EstadoCivil } from '@/lib/hub/estadoCivil'
 import { diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
@@ -32,6 +32,7 @@ import { useAvisar } from '../../AvisoDoHub'
 import { DocumentosConectada } from '../../corretor/conectadas/DocumentosConectada'
 import { NegociacaoDoCorretorConectada } from '../../corretor/conectadas/NegociacaoConectada'
 import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
+import { type DadosDoContato, DialogoDeContato } from '../../DialogoDeContato'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { type EtapaCliente, etapaDoCliente, rotuloNoCabecalho } from '../../etapas'
 import { LinkDeAcao } from '../../LinkDeAcao'
@@ -50,6 +51,8 @@ interface DetalheLido {
 		telefone: string | null
 		/** Inteiro, para o WhatsApp; só o corretor da carteira recebe. */
 		telefoneParaContato: string | null
+		/** O cadastro tem e-mail (nunca o e-mail em si); a API de antes não manda. */
+		temEmail?: boolean
 		/** `EstadoCivil` declarado no cadastro (task 57); nulo para quem não declarou. */
 		estadoCivil: EstadoCivil | null
 		/**
@@ -150,6 +153,36 @@ export function ClienteConectada({
 	const agindoAgora = useRef(false)
 	const [erroDoPasso, setErroDoPasso] = useState<string | undefined>()
 	const avisar = useAvisar()
+	const [editandoContato, setEditandoContato] = useState(false)
+	const [salvandoContato, setSalvandoContato] = useState(false)
+	const [erroDoContato, setErroDoContato] = useState<string | undefined>()
+	const salvandoAgora = useRef(false)
+	async function salvarContato(dados: DadosDoContato) {
+		// a ref trava o segundo clique no mesmo tick, que o estado `salvandoContato` deixava passar
+		if (salvandoAgora.current) return
+		salvandoAgora.current = true
+		setSalvandoContato(true)
+		setErroDoContato(undefined)
+		try {
+			await chamarApi(`/clientes/${id}/contato`, { metodo: 'PATCH', corpo: dados })
+		} catch (e) {
+			setErroDoContato(mensagemDoErroDoContato(e))
+			salvandoAgora.current = false
+			setSalvandoContato(false)
+			return
+		}
+		// salvo: relê antes de fechar, para a tela atrás do diálogo já estar com o contato novo; a falha da
+		// releitura não desfaz o que a API gravou, então o diálogo fecha do mesmo jeito
+		try {
+			await recarregar()
+		} catch {
+			// a tela fica com os dados de antes até o próximo recarregar; o contato já está salvo
+		}
+		setEditandoContato(false)
+		avisar('Contato salvo')
+		salvandoAgora.current = false
+		setSalvandoContato(false)
+	}
 	const recarregar = async () => {
 		await Promise.all([leitura.recarregar(), negociacao.recarregar()])
 	}
@@ -411,52 +444,68 @@ export function ClienteConectada({
 	}
 	const dados = dadosDoCabecalhoDoCliente(cliente)
 	return (
-		<Cliente
-			iniciaisUsuario={iniciais}
-			doCorretor={doCorretor}
-			doGerente={!doCorretor}
-			telefoneParaContato={cliente.telefoneParaContato}
-			// Quem inicia negociação é o corretor da carteira; o administrador não tem essa tela. Antes
-			// da unidade escolhida, ou com negociação viva, a B07 não teria o que confirmar.
-			proximoPasso={passoDoCorretor()}
-			aoAbrirNegociacao={doCorretor && destino ? () => navegar(destino) : undefined}
-			aoRegistrarInteresse={destinoDoInteresse ? () => navegar(destinoDoInteresse) : undefined}
-			cliente={{
-				nome: cliente.nome,
-				iniciais: iniciaisDe(cliente.nome),
-				dados,
-				etapa: rotuloNoCabecalho(cliente.etapa, etapaDoCliente(cliente.etapa)),
-			}}
-			contagem={{
-				INTERESSES: contagem.interesses,
-				DOCUMENTOS: contagem.documentos,
-				VISITAS: contagem.visitas,
-				HISTORICO: contagem.historico,
-			}}
-			abaAtiva={aba}
-			aoTrocarAba={setAba}
-			conteudoDaAba={aba === 'RESUMO' ? undefined : conteudoDaAba()}
-			jornada={jornada.map(p => ({
-				titulo: TITULO_DO_PASSO[p.passo],
-				detalhe: [p.em ? diaMes(p.em) : null, p.detalhe].filter(Boolean).join(' · ') || '—',
-				estado: p.estado,
-			}))}
-			responsaveis={responsaveis.map(r => ({
-				papel: r.papel === 'CORRETOR' ? 'Corretor' : 'Correspondente',
-				nome: r.nome,
-				iniciais: iniciaisDe(r.nome),
-			}))}
-			unidade={
-				unidade
-					? {
-							// Sem negociação, a unidade que a API devolve é a do interesse mais recente, ainda livre.
-							...(leitura.dados.negociacaoId ? {} : { titulo: 'Imóvel de interesse' }),
-							// A página do empreendimento é do admin de imóveis; o corretor tem a B10.
-							href: doCorretor ? '/dwhub/imoveis' : `/dwhub/imoveis/${unidade.empreendimentoId}`,
-							dados: dadosDoImovel(unidade),
-						}
-					: null
-			}
-		/>
+		<>
+			<Cliente
+				iniciaisUsuario={iniciais}
+				doCorretor={doCorretor}
+				doGerente={!doCorretor}
+				telefoneParaContato={cliente.telefoneParaContato}
+				// Quem inicia negociação é o corretor da carteira; o administrador não tem essa tela. Antes
+				// da unidade escolhida, ou com negociação viva, a B07 não teria o que confirmar.
+				proximoPasso={passoDoCorretor()}
+				aoAbrirNegociacao={doCorretor && destino ? () => navegar(destino) : undefined}
+				aoRegistrarInteresse={destinoDoInteresse ? () => navegar(destinoDoInteresse) : undefined}
+				aoEditarContato={() => {
+					setErroDoContato(undefined)
+					setEditandoContato(true)
+				}}
+				cliente={{
+					nome: cliente.nome,
+					iniciais: iniciaisDe(cliente.nome),
+					dados,
+					etapa: rotuloNoCabecalho(cliente.etapa, etapaDoCliente(cliente.etapa)),
+				}}
+				contagem={{
+					INTERESSES: contagem.interesses,
+					DOCUMENTOS: contagem.documentos,
+					VISITAS: contagem.visitas,
+					HISTORICO: contagem.historico,
+				}}
+				abaAtiva={aba}
+				aoTrocarAba={setAba}
+				conteudoDaAba={aba === 'RESUMO' ? undefined : conteudoDaAba()}
+				jornada={jornada.map(p => ({
+					titulo: TITULO_DO_PASSO[p.passo],
+					detalhe: [p.em ? diaMes(p.em) : null, p.detalhe].filter(Boolean).join(' · ') || '—',
+					estado: p.estado,
+				}))}
+				responsaveis={responsaveis.map(r => ({
+					papel: r.papel === 'CORRETOR' ? 'Corretor' : 'Correspondente',
+					nome: r.nome,
+					iniciais: iniciaisDe(r.nome),
+				}))}
+				unidade={
+					unidade
+						? {
+								// Sem negociação, a unidade que a API devolve é a do interesse mais recente, ainda livre.
+								...(leitura.dados.negociacaoId ? {} : { titulo: 'Imóvel de interesse' }),
+								// A página do empreendimento é do admin de imóveis; o corretor tem a B10.
+								href: doCorretor ? '/dwhub/imoveis' : `/dwhub/imoveis/${unidade.empreendimentoId}`,
+								dados: dadosDoImovel(unidade),
+							}
+						: null
+				}
+			/>
+			{editandoContato && (
+				<DialogoDeContato
+					temEmail={cliente.temEmail ?? false}
+					subtitulo={cliente.nome}
+					enviando={salvandoContato}
+					erro={erroDoContato}
+					aoCancelar={() => setEditandoContato(false)}
+					aoSalvar={salvarContato}
+				/>
+			)}
+		</>
 	)
 }

@@ -123,3 +123,17 @@ export function mensagemDoErroDaEntrega(erro: unknown): string {
 		return UNIDADE_NA_ENTREGA
 	return mensagemDoErro(erro)
 }
+
+/**
+ * O texto do erro do "Editar contato" (task 29). O 400 é e-mail ou telefone que o schema da API recusou
+ * (qualquer código: o texto não depende dele); o 404 vale para o cliente que não existe e para o que a
+ * carteira do corretor não alcança. O resto, pelo mapa comum.
+ */
+export function mensagemDoErroDoContato(erro: unknown): string {
+	if (erro instanceof ErroDaApi && erro.status === 400) return 'Confira o e-mail e o telefone.'
+	if (erro instanceof ErroDaApi && erro.codigo === 'TELEFONE_DE_OUTRO_LEAD')
+		return 'Este telefone já está em outro lead.'
+	if (erro instanceof ErroDaApi && erro.status === 404)
+		return 'Este cliente não está mais no seu alcance. Atualize a página.'
+	return mensagemDoErro(erro)
+}

@@ -179,6 +179,25 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   registros do mesmo milissegundo em ordem ao acaso: o mais velho passa por último. Ordem de nascimento
   é do banco (identidade). *#189, `envio_de_lead.ordem`.*
 
+- **Rede dentro da transação.** O avesso do primeiro item: mandar o e-mail com a transação aberta segura a
+  conexão e as travas enquanto o provedor demora (sem prazo, para sempre), e o e-mail entregue antes de um
+  rollback leva um código que nunca verifica. Grave, faça o commit, entregue depois com prazo (`entregarCodigo`),
+  e diga o que acontece quando a entrega falha. *#269, `enviarCodigoDoDesafio`.*
+- **Orçamento conferido em linhas diferentes.** A trava de linha não serializa quem conta "quantos deste CPF"
+  e grava cada um no seu registro novo: cinco pedidos leem a mesma contagem e passam todos. Trave a chave comum
+  (`pg_advisory_xact_lock` pelo hash) antes de contar. *#269, envios do código.*
+- **Janela contada pela hora do último evento.** Um contador acumulado numa linha com só a hora do último
+  envio dá essa hora a todos os anteriores, e a janela de uma hora vira "uma hora desde o último". Cada evento
+  com a sua hora, numa linha própria. *#269, `envio_do_codigo`.*
+- **Cota reservada e não devolvida.** O teto que conta antes de saber se a coisa nasce (o cliente que já
+  existia, a transação que desfez) gasta vaga à toa. Não reserve para o que já existe, e devolva no `finally`
+  o que não se usou. *#269, `VerificarCodigo` × `LimiteDeIdentificacao`.*
+- **Revogação que não alcança o token já emitido.** Revogar a sessão no banco não derruba um JWT que só
+  confere assinatura e `sub`. O token leva a sessão (`sid`) e quem identifica confere que ela está viva.
+  *#269, `verificarClienteDaSessao`.*
+- **Tabela que só cresce.** Toda renovação que grava uma linha nova precisa de quem apague a vencida.
+  *#269, `apagarVencidasDoCliente`.*
+
 ### 2. A mesma regra em dois lugares
 
 - **Front mais frouxo que a API.** Validação do formulário tem que bater com o schema zod
@@ -708,6 +727,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   B16). Campo novo num evento que só um papel pode ver (a comissão do contrato, só do Gerente) sai
   do histórico dos outros papéis no servidor, e o site diz a linha sem ele. Procure todo leitor de
   `evento_auditoria.dados` e os papéis de cada um. *#188, `historicoPara`.*
+
+- **Autor do evento antes da prova de posse.** O usecase público que põe `clienteId` no evento faz o cliente
+  autor dele (`autorDe`). Pedir o código pelo CPF de outra pessoa não é ser ela: o evento leva `semPosse` e o
+  autor é o sistema. *#269, `IdentificarCliente`.*
 
 ### 8. Stories e régua de fidelidade
 

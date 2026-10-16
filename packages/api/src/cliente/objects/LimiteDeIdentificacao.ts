@@ -69,7 +69,10 @@ export class LimiteDeIdentificacao {
 		return this.porCpf.registrar(chave, this.agora()).contagem > this.limitePorCpf ? 'excesso' : 'segue'
 	}
 
-	/** Conta um cliente novo criado pelo app; `excesso` passou do teto da hora, com o alarme no log. */
+	/**
+	 * Reserva a vaga de um cliente novo criado pelo app; `excesso` passou do teto da hora, com o alarme no log. Quem
+	 * reserva e acaba não criando (achou um cliente que já existia, ou a transação desfez) chama `devolverClienteNovo`.
+	 */
 	clienteNovo(): ResultadoDoLimite {
 		const momento = this.agora()
 		const janela = this.novos.registrar(CHAVE_GLOBAL, momento)
@@ -81,5 +84,10 @@ export class LimiteDeIdentificacao {
 			)
 		}
 		return 'excesso'
+	}
+
+	/** Devolve a vaga reservada por `clienteNovo` que não virou cliente (review do Codex na #269). */
+	devolverClienteNovo(): void {
+		this.novos.devolver(CHAVE_GLOBAL, this.agora())
 	}
 }

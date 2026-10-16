@@ -17,7 +17,7 @@ import { criarRateLimit } from '@shared/http/middlewares/RateLimit'
 const NAO_ENCONTRADO = { USUARIO_NAO_ENCONTRADO: 404 }
 
 /**
- * Instância própria, só para o aceite — mesma decisão de `cliente/handlers/external.ts`.
+ * Instância própria, só para o aceite — mesma decisão de `identificacao/handlers/external.ts`.
  *
  * É a única rota de escrita do módulo sem sessão, e o que a protege é um token de 32 bytes.
  * Sem limite, um anônimo tem orçamento ilimitado para chutar token e uma consulta ao banco

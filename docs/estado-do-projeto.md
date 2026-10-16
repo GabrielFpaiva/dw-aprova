@@ -239,9 +239,16 @@ Não vaza: os documentos, a foto, nem a capacidade de avançar a jornada de algu
 Ninguém está exposto hoje porque `packages/app` não existe. A decisão está registrada como
 requisito da task **`App do cliente · Onboarding até criar a conta`** (ClickUp `86e34a903`).
 
-**Contenção atual (task 52, camadas 1 e 2; a 3 é da task 29):** sem `APP_DO_CLIENTE_ABERTO=true`, as rotas de escrita do app,
+**Código antes do token (task 29, frente 1, 15/10; PR a abrir):** a camada 3 existe na API.
+`POST /clientes/identificacao` responde 202 sem token e manda um código de 6 dígitos ao e-mail; o token
+só sai em `POST /clientes/identificacao/codigo`, com refresh de 30 dias (`/clientes/sessao/renovar`).
+Completam o fluxo `/clientes/identificacao/contato` e `/reenviar`. O cliente do app fica sem corretor
+até verificar, e trocar o e-mail revoga as sessões do app. Código e refresh só em hash sha256.
+
+**Contenção atual (task 52, camadas 1 e 2):** sem `APP_DO_CLIENTE_ABERTO=true`, as rotas de escrita do app,
 a identificação inclusive, respondem 404 (`shared/http/middlewares/PortaDoApp.ts`). Sem token novo, a
-leitura fecha junto. Abrir a variável volta o risco: só com a prova de posse da camada 3.
+leitura fecha junto. A porta continua fechada até o app existir; com a frente 1 o risco acima está
+coberto para quando ela abrir.
 
 ### 🟡 Três decisões sem dono
 

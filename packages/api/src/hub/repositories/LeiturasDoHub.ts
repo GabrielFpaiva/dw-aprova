@@ -182,6 +182,8 @@ export interface DetalheDoClienteLido {
 		telefone: string | null
 		/** O número inteiro, para o WhatsApp. Quem decide se sai é o usecase (só o corretor da carteira). */
 		telefoneCompleto: string | null
+		/** O cadastro tem e-mail; o endereço em si não sai da leitura. */
+		temEmail: boolean
 		/** `EstadoCivil` de `@cliente/enums`, declarado no cadastro (task 57); nulo sem declaração. */
 		estadoCivil: EstadoCivil | null
 		/** "É o seu primeiro imóvel?" (task 84); nulo para quem não respondeu. */

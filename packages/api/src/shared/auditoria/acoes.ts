@@ -24,14 +24,40 @@ const ALVO = {
 export const DADOS_POR_ACAO = {
 	// cliente e jornada
 	/**
-	 * `corretorId` quando esta identificação deu corretor ao cliente (o do link; até a task 60, também o
-	 * sorteado). `leadId`: o lead que o cliente novo ganhou (task 60).
+	 * Desde a task 29 a identificação só abre um desafio e nunca cria cliente nem emite token. `situacao` diz o
+	 * caminho; `desafioId` e `canal` só existem quando um desafio foi aberto. Os eventos de antes (`novo`,
+	 * `corretorId`, `leadId`) ficam gravados como estão e não são relidos por este formato.
 	 */
 	identificar_cliente: z.object({
-		novo: z.boolean(),
-		corretorId: z.string().optional(),
-		leadId: z.string().optional(),
+		situacao: z.enum(['CODIGO_ENVIADO', 'INFORME_CONTATO', 'FALE_COM_A_DW']),
+		desafioId: z.string().optional(),
+		canal: z.string().optional(),
 	}),
+	/** Envio do código ao e-mail informado (CPF desconhecido) ou reenvio (task 29). Nunca o e-mail, o código ou o CPF. */
+	informar_contato: z.object({ desafioId: z.string(), canal: z.string() }),
+	reenviar_codigo: z.object({ desafioId: z.string(), canal: z.string() }),
+	/**
+	 * Renovação do token do app (task 29): `sessaoId` é a sessão nova; `revogadas` é quantas caíram quando um refresh
+	 * já substituído voltou (reuso). Nunca o refresh nem o hash.
+	 */
+	renovar_sessao: z
+		.object({
+			sessaoId: z.string().optional(),
+			revogadas: z.number().optional(),
+			/** A repetição tolerada de 30 s: renovou de novo com o mesmo refresh, sem alarme. */
+			repetida: z.literal(true).optional(),
+		})
+		.refine(d => (d.sessaoId === undefined) !== (d.revogadas === undefined), {
+			message: 'renovar_sessao leva exatamente um de sessaoId (renovou) ou revogadas (reuso)',
+		})
+		.refine(d => d.repetida === undefined || d.sessaoId !== undefined, {
+			message: 'repetida só acompanha sessaoId',
+		}),
+	/**
+	 * O código certo (task 29): `novo` é o cliente que nasceu agora; `corretorId` é o do link, só quando nasceu com um.
+	 * Nunca o código, o CPF ou o token.
+	 */
+	verificar_codigo: z.object({ desafioId: z.string(), novo: z.boolean(), corretorId: z.string().optional() }),
 	/**
 	 * `consentimento` só nos eventos de antes da task 58: era a autorização da consulta de crédito,
 	 * que o cadastro não faz mais (o Serasa saiu do fluxo).
@@ -49,6 +75,11 @@ export const DADOS_POR_ACAO = {
 	declarar_renda: z.object({
 		de: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }).nullable(),
 		para: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }),
+	}),
+	/** Os campos de contato que mudaram (nunca os valores) e quantas sessões do app caíram com a troca do e-mail. */
+	editar_contato_do_cliente: z.object({
+		campos: z.array(z.enum(['email', 'telefone'])),
+		sessoesRevogadas: z.number(),
 	}),
 	iniciar_jornada: z.object({}),
 	/**

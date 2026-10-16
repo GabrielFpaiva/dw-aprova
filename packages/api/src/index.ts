@@ -1,7 +1,7 @@
 import 'reflect-metadata'
 import { rotasInternas as anotacaoInterno } from '@anotacao/handlers'
 import { INSTANCE_REGISTRY as ANOTACAO_REGISTRY } from '@anotacao/registry'
-import { rotasExternas as clienteExterno, rotasInternas as clienteInterno } from '@cliente/handlers'
+import { rotasInternas as clienteInterno } from '@cliente/handlers'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { rotasInternas as conducaoInterno } from '@conducao/handlers'
 import { INSTANCE_REGISTRY as CONDUCAO_REGISTRY } from '@conducao/registry'
@@ -28,6 +28,8 @@ import { rotasInternas as followUpInterno } from '@followup/handlers'
 import { INSTANCE_REGISTRY as FOLLOWUP_REGISTRY } from '@followup/registry'
 import { rotasInternas as hubInterno } from '@hub/handlers'
 import { INSTANCE_REGISTRY as HUB_REGISTRY } from '@hub/registry'
+import { rotasExternas as identificacaoExterno } from '@identificacao/handlers'
+import { INSTANCE_REGISTRY as IDENTIFICACAO_REGISTRY } from '@identificacao/registry'
 import { rotasExternas as interesseExterno, rotasInternas as interesseInterno } from '@interesse/handlers'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { rotasExternas as rotasJornada } from '@jornada/handlers'
@@ -63,6 +65,7 @@ registerAll(container, SHARED_REGISTRY.real)
 registerAll(container, INSTANCE_REGISTRY.real)
 registerAll(container, CREDITO_REGISTRY.real)
 registerAll(container, CLIENTE_REGISTRY.real)
+registerAll(container, IDENTIFICACAO_REGISTRY.real)
 registerAll(container, DISPOSITIVO_REGISTRY.real)
 registerAll(container, DOCUMENTO_REGISTRY.real)
 registerAll(container, LEAD_REGISTRY.real)
@@ -90,7 +93,7 @@ const app = createApp(
 	[
 		rotasJornada,
 		dispositivoExterno,
-		clienteExterno,
+		identificacaoExterno,
 		clienteInterno,
 		documentoExterno,
 		documentoInterno,

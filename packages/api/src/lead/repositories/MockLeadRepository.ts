@@ -102,6 +102,10 @@ export class MockLeadRepository extends LeadRepository {
 		this.registros.set(lead.id.value, lead)
 	}
 
+	async existeOutroComTelefone(telefone: string, excetoId: string | null): Promise<boolean> {
+		return [...this.registros.values()].some(l => l.id.value !== excetoId && l.telefone === telefone)
+	}
+
 	/** O mock guarda a própria entidade: o responsável já está nela. */
 	async gravarResponsavel(lead: Lead): Promise<void> {
 		this.registros.set(lead.id.value, lead)

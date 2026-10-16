@@ -1,0 +1,5 @@
+export * from './IdentificarCliente'
+export * from './InformarContato'
+export * from './ReenviarCodigo'
+export * from './RenovarSessao'
+export * from './VerificarCodigo'

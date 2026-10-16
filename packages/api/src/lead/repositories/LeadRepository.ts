@@ -67,6 +67,15 @@ export abstract class LeadRepository {
 	 */
 	abstract gravarContato(lead: Lead, tx?: Transaction): Promise<void>
 	/**
+	 * Algum lead, vinculado ou da captura, além de `excetoId`, tem este telefone (só dígitos)? O "Editar contato"
+	 * do Hub (task 29) recusa o telefone que já é de outro lead.
+	 */
+	abstract existeOutroComTelefone(
+		telefone: string,
+		excetoId: string | null,
+		tx?: Transaction,
+	): Promise<boolean>
+	/**
 	 * Insere e devolve o lead que ficou na tabela: o recebido, ou o que outra chamada
 	 * simultânea abriu antes para o mesmo cliente. Um lead por cliente é regra do banco —
 	 * `cliente_id` é unique —, e `AbrirLead` compara os ids para saber qual dos dois foi.

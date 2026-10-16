@@ -9,7 +9,7 @@ import type { Transaction } from './UnitOfWork'
  * usecases dentro da mesma transação.
  *
  * `clienteId` é a outra identidade possível, a do app: não tem papel nem conta, só diz de
- * quem é a jornada. Vem do token curto que `IdentificarCliente` emite, e nunca da entrada —
+ * quem é a jornada. Vem do token curto que `VerificarCodigo` e `RenovarSessao` emitem, e nunca da entrada —
  * `clienteId` no corpo da requisição seria o CPF de qualquer um virando chave da jornada
  * dos outros.
  *

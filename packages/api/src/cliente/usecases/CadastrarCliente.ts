@@ -78,8 +78,8 @@ export const CadastrarClienteOutputSchema = z.object({
  * **O lead nasce junto** (task 60: o lead é a porta de entrada de todo cliente), na mesma transação,
  * com quem cadastrou como corretor de origem quando é corretor.
  *
- * Não é o `IdentificarCliente`. Aquele é a porta do app — público, só CPF, devolve o cliente que já
- * existe sem erro (resposta diferente diria de fora quem é cliente) e emite o token da jornada. Aqui
+ * Não é o `IdentificarCliente`. Aquele é a porta do app — público, só CPF, abre um desafio com código por
+ * e-mail sem dizer de fora quem é cliente (o token só sai no `VerificarCodigo`). Aqui
  * quem cadastra é alguém da equipe: CPF repetido **é** erro, e nenhum token do app sai para o Hub.
  * O erro tem o alcance de quem cadastra (`cpfJaCadastrado`): da carteira dele, `CLIENTE_JA_CADASTRADO`
  * com o id, e a tela abre o cliente (A14.1); de outra, `CLIENTE_FORA_DA_CARTEIRA`, sem dado nenhum.

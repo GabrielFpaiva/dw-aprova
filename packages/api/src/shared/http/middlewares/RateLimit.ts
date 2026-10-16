@@ -76,6 +76,12 @@ export class ContadorDeJanelas {
 		return this.janelas.size
 	}
 
+	/** Desfaz uma contagem da janela vigente da chave (a reserva que não se usou). Sem janela vigente, nada. */
+	devolver(chave: string, momento: number): void {
+		const janela = this.janelas.get(chave)
+		if (janela && janela.expiraEm > momento && janela.contagem > 0) janela.contagem -= 1
+	}
+
 	/** Conta mais uma requisição da chave e devolve a janela dela depois da contagem. */
 	registrar(chave: string, momento: number): Janela {
 		if (this.janelas.size >= this.maxChaves) this.limpar(momento)

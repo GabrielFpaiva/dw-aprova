@@ -21,6 +21,8 @@ export const DetalheDoClienteOutputSchema = z.object({
 		 * (task 92, reunião de 08/10: o contato rápido vale em toda tela).
 		 */
 		telefoneParaContato: z.string().nullable(),
+		/** Há e-mail no cadastro? Só o fato: o e-mail não sai (task 29, o "Editar contato" mostra o aviso quando falta). */
+		temEmail: z.boolean(),
 		/** Declarado no cadastro (task 57); nulo para quem não declarou. */
 		estadoCivil: z.enum(EstadoCivil).nullable(),
 		/** "É o seu primeiro imóvel?", respondido no cadastro (task 84); nulo para quem não respondeu. */

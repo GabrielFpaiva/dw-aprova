@@ -141,6 +141,7 @@ Gabriel, e não por mudança de grupo.
 | 28 | [Hub · Detalhe de um evento da auditoria (A12)](https://app.clickup.com/t/86e3ff6pu) | sem dono | ✅ #257 (painel A12.1 com o detalhe do evento, sem leitura nova; o "Ver detalhe" saiu da navbar) (13/10) |
 | 98 | [Hub · Avisar quem recebe a carteira ou os processos redistribuídos](https://app.clickup.com/t/86e3pen6d) | sem dono | ✅ #264 (13/10) |
 | 99 | [Testes · `FollowUpDoDia` depende do relógio real](https://app.clickup.com/t/86e3ppynk) | sem dono | ✅ #261 (o cliente do teste nasce numa data fixa; a regra não mudou) (13/10) |
+| 100 | Hub · Desenho e régua do diálogo "Editar contato" (task 29): nó no `dw-hub.pen`, story com `parameters.fidelity` e `bun fidelity --group` | Gabriel | aberta (a #269 entrou sem o desenho, decisão de 16/10) |
 
 A ordem segue o fluxo principal. **11 a 19** são o que o corretor e o correspondente usam para
 levar um cliente do cadastro à entrega; das que sobram, a 19 é a primeira, logo depois do índice da
@@ -277,7 +278,7 @@ num comentário de cada task no ClickUp.
 
 | # | Tarefa | Quem |
 |---|---|---|
-| 29 | [App · Onboarding até criar a conta](https://app.clickup.com/t/86e34a903) · herda da 52 a camada 3 (código no contato antes do token) e o cliente sem verificação fora da carteira (pergunta 3 da spec) | Gabriel |
+| 29 | [App · Onboarding até criar a conta](https://app.clickup.com/t/86e34a903) · herda da 52 a camada 3 (código no contato antes do token) e o cliente sem verificação fora da carteira (pergunta 3 da spec) | Gabriel · **frente 1 (API) entregue, #269 (16/10)**: `POST /clientes/identificacao` agora responde 202 sem token e o token só sai em `/clientes/identificacao/codigo`, com o código de 6 dígitos enviado ao e-mail (também `/contato`, `/reenviar` e `/clientes/sessao/renovar`); refresh de 30 dias; cliente do app fica sem corretor até verificar; troca de e-mail revoga as sessões; Hub ganhou "Editar contato" (`PATCH /clientes/:id/contato`). Migration `0072`, só aditiva. As rotas seguem atrás de `APP_DO_CLIENTE_ABERTO=false` até o app existir. O "Editar contato" também atualiza o telefone na cópia do lead e recusa o telefone que já está em outro lead; o refresh repetido em até 30 s ganha um par novo sem derrubar as sessões. O desenho do diálogo foi para a task 100. A frente do app em si continua aberta |
 | 30 | [Infra · Firebase e push no celular](https://app.clickup.com/t/86e3dq508) | Gabriel |
 | 31 | [App · Catálogo, interesse, acompanhamento e push](https://app.clickup.com/t/86e34a90r) | Gabriel |
 
