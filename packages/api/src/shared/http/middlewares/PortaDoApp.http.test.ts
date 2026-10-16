@@ -7,6 +7,7 @@ import { rotasExternas as documentoExterno } from '@documento/handlers'
 import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
 import { rotasExternas as clienteExterno } from '@identificacao/handlers'
+import { TERMOS_VIGENTES } from '@identificacao/objects'
 import { INSTANCE_REGISTRY as IDENTIFICACAO_REGISTRY } from '@identificacao/registry'
 import { rotasExternas as interesseExterno } from '@interesse/handlers'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
@@ -32,9 +33,10 @@ import { container } from 'tsyringe-neo'
  */
 const CPF = '52998224725'
 const DOCUMENTO = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+const ACEITE = { versao: TERMOS_VIGENTES }
 
 const ESCRITAS_DO_APP: { caminho: string; corpo: Record<string, unknown> }[] = [
-	{ caminho: '/clientes/identificacao', corpo: { cpf: CPF } },
+	{ caminho: '/clientes/identificacao', corpo: { cpf: CPF, aceite: ACEITE } },
 	{ caminho: '/clientes/identificacao/contato', corpo: { desafioId: DOCUMENTO, email: 'a@b.com' } },
 	{ caminho: '/clientes/identificacao/reenviar', corpo: { desafioId: DOCUMENTO } },
 	{ caminho: '/clientes/identificacao/codigo', corpo: { desafioId: DOCUMENTO, codigo: '123456', cpf: CPF } },
@@ -132,7 +134,7 @@ describe('porta do app do cliente (APP_DO_CLIENTE_ABERTO)', () => {
 	it('aberto: a identificação abre o desafio (202) e não devolve token nem cria cliente', async () => {
 		process.env.APP_DO_CLIENTE_ABERTO = 'true'
 
-		const { status, body } = await postar('/clientes/identificacao', { cpf: CPF })
+		const { status, body } = await postar('/clientes/identificacao', { cpf: CPF, aceite: ACEITE })
 
 		expect(status).toBe(202)
 		expect(body).toHaveProperty('desafioId')
@@ -155,8 +157,8 @@ describe('porta do app do cliente (APP_DO_CLIENTE_ABERTO)', () => {
 		process.env.APP_DO_CLIENTE_ABERTO = 'true'
 
 		for (let i = 0; i < 5; i++)
-			expect((await postar('/clientes/identificacao', { cpf: CPF })).status).toBe(202)
-		expect(await postar('/clientes/identificacao', { cpf: CPF })).toEqual({
+			expect((await postar('/clientes/identificacao', { cpf: CPF, aceite: ACEITE })).status).toBe(202)
+		expect(await postar('/clientes/identificacao', { cpf: CPF, aceite: ACEITE })).toEqual({
 			status: 429,
 			body: { error: 'IDENTIFICACAO_EM_EXCESSO' },
 		})

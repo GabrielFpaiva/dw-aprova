@@ -6,7 +6,7 @@ import { DesafioDeIdentificacao } from '@identificacao/entities'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EnvioDeCodigo } from '@identificacao/envio'
 import type { ApplicationErrors } from '@identificacao/errors'
-import { TERMOS_VIGENTES } from '@identificacao/objects'
+import { AceiteSchema, TERMOS_VIGENTES } from '@identificacao/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DesafioRepository } from '@identificacao/repositories'
 import { CPFSchema } from '@shared/objects'
@@ -21,6 +21,11 @@ export const IdentificarClienteInputSchema = z.object({
 	cpf: CPFSchema,
 	/** Aceito para o app de antes não quebrar; quem usa é o `VerificarCodigo`, onde o cliente nasce. */
 	codigoCorretor: z.string().min(1).max(16).optional(),
+	/**
+	 * O aceite da 03 · Consentimento. Opcional no schema de propósito: a ausência é a mesma recusa da versão velha
+	 * (`TERMOS_DESATUALIZADOS`, 422), e não um 400 `ENTRADA_INVALIDA` que o app não saberia tratar.
+	 */
+	aceite: AceiteSchema.optional(),
 })
 
 export const IdentificarClienteOutputSchema = z.discriminatedUnion('situacao', [
@@ -39,6 +44,10 @@ export const IdentificarClienteOutputSchema = z.discriminatedUnion('situacao', [
  *
  * O `situacao` revela a quem digita o CPF se ele tem cadastro, e isso não tem como evitar: o desconhecido segue
  * outro caminho. É o mesmo vazamento que a spec da 52 aceitou no destino mascarado.
+ *
+ * O aceite dos termos (task 29, frente 3) vem antes de tudo: sem ele, ou com outra versão que não a vigente, a
+ * resposta é `TERMOS_DESATUALIZADOS` e nada se grava nem se conta no limite. O desafio guarda a versão aceita, e o
+ * `VerificarCodigo` a copia para o cliente. O `FALE_COM_A_DW` não abre desafio: o aceite dele fica só no evento.
  *
  * Os limites: os 5 por CPF por hora da camada 2 (`LimiteDeIdentificacao`) antes de tocar o banco, e os 3 envios
  * por CPF por hora antes de mandar e-mail.
@@ -68,6 +77,8 @@ export class IdentificarCliente extends Handler<
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const termosVersao = input.aceite?.versao
+		if (termosVersao !== TERMOS_VIGENTES) throw new BaseError<ApplicationErrors>('TERMOS_DESATUALIZADOS')
 		if (this.limite.tentativa(input.cpf) === 'excesso')
 			throw new BaseError<ApplicationErrors>('IDENTIFICACAO_EM_EXCESSO')
 		const agora = new Date()
@@ -85,7 +96,7 @@ export class IdentificarCliente extends Handler<
 						entidade: 'cliente',
 						entidadeId: existente.id.value,
 						clienteId: null,
-						dados: { situacao: 'FALE_COM_A_DW' },
+						dados: { situacao: 'FALE_COM_A_DW', termosVersao },
 					})
 					return { resposta: { situacao: 'FALE_COM_A_DW' as const } }
 				}
@@ -95,7 +106,7 @@ export class IdentificarCliente extends Handler<
 					clienteId: existente?.id.value ?? null,
 					destino: existente?.email ?? null,
 					agora,
-					termosVersao: TERMOS_VIGENTES,
+					termosVersao,
 				})
 				if (!existente) {
 					await this.desafios.save(desafio, tx)
@@ -103,7 +114,12 @@ export class IdentificarCliente extends Handler<
 						entidade: 'desafio_de_identificacao',
 						entidadeId: desafio.id.value,
 						clienteId: null,
-						dados: { situacao: 'INFORME_CONTATO', desafioId: desafio.id.value, canal: desafio.canal },
+						dados: {
+							situacao: 'INFORME_CONTATO',
+							desafioId: desafio.id.value,
+							canal: desafio.canal,
+							termosVersao,
+						},
 					})
 					return { resposta: { situacao: 'INFORME_CONTATO' as const, desafioId: desafio.id.value } }
 				}
@@ -115,7 +131,12 @@ export class IdentificarCliente extends Handler<
 					clienteId: existente.id.value,
 					// o evento entra no histórico do cliente, mas quem pediu o código ainda não provou ser ele
 					semPosse: true,
-					dados: { situacao: 'CODIGO_ENVIADO', desafioId: desafio.id.value, canal: desafio.canal },
+					dados: {
+						situacao: 'CODIGO_ENVIADO',
+						desafioId: desafio.id.value,
+						canal: desafio.canal,
+						termosVersao,
+					},
 				})
 				return preparado
 			},

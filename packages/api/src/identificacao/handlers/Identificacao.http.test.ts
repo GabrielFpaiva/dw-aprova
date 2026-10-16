@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, setSystemTime } 
 import { LimiteDeIdentificacao } from '@cliente/objects'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { TERMOS_VIGENTES } from '@identificacao/objects'
 import { INSTANCE_REGISTRY } from '@identificacao/registry'
 import { EstadoJornada } from '@jornada/enums'
 import { rotasExternas as jornadaExterno } from '@jornada/handlers'
@@ -24,6 +25,7 @@ import { rotasExternas } from './index'
 
 const CPF_CONHECIDO = '52998224725'
 const CPF_NOVO = '11144477735'
+const ACEITE = { versao: TERMOS_VIGENTES }
 
 /**
  * O aceite da task 29: saber o CPF de alguém não basta para receber token. Pela rota, com o Router e os
@@ -93,19 +95,29 @@ describe('identificação do app por HTTP', () => {
 	it('nenhum dos três caminhos da identificação devolve token', async () => {
 		await semearCliente()
 		for (const cpf of [CPF_CONHECIDO, CPF_NOVO]) {
-			const r = await post('/clientes/identificacao', { cpf })
+			const r = await post('/clientes/identificacao', { cpf, aceite: ACEITE })
 			expect(r.status).toBe(202)
 			const corpo = await r.json()
 			expect(corpo).not.toHaveProperty('token')
 			expect(corpo).not.toHaveProperty('clienteId')
 		}
 		await db.update(cliente).set({ email: 'maria@gmail.com' }).where(eq(cliente.id, CLIENTE_ID))
-		const comEmail = await (await post('/clientes/identificacao', { cpf: CPF_CONHECIDO })).json()
+		const comEmail = await (
+			await post('/clientes/identificacao', { cpf: CPF_CONHECIDO, aceite: ACEITE })
+		).json()
 		expect(comEmail).not.toHaveProperty('token')
 	})
 
+	it('sem aceite: 422 TERMOS_DESATUALIZADOS', async () => {
+		const r = await post('/clientes/identificacao', { cpf: CPF_NOVO })
+		expect(r.status).toBe(422)
+		expect(await r.json()).toEqual({ error: 'TERMOS_DESATUALIZADOS' })
+	})
+
 	it('só o código certo dá o token, e ele abre a jornada como antes', async () => {
-		const { desafioId } = (await (await post('/clientes/identificacao', { cpf: CPF_NOVO })).json()) as {
+		const { desafioId } = (await (
+			await post('/clientes/identificacao', { cpf: CPF_NOVO, aceite: ACEITE })
+		).json()) as {
 			desafioId: string
 		}
 		await post('/clientes/identificacao/contato', { desafioId, email: 'maria@gmail.com' })
@@ -145,7 +157,9 @@ describe('identificação do app por HTTP', () => {
 	})
 
 	it('o refresh renova, e o antigo usado de novo depois de 30 s dá 401 e derruba o novo, token curto inclusive', async () => {
-		const { desafioId } = (await (await post('/clientes/identificacao', { cpf: CPF_NOVO })).json()) as {
+		const { desafioId } = (await (
+			await post('/clientes/identificacao', { cpf: CPF_NOVO, aceite: ACEITE })
+		).json()) as {
 			desafioId: string
 		}
 		await post('/clientes/identificacao/contato', { desafioId, email: 'maria@gmail.com' })
@@ -178,7 +192,9 @@ describe('identificação do app por HTTP', () => {
 	it('o desafio de CPF conhecido não aceita contato do chamador', async () => {
 		await semearCliente()
 		await db.update(cliente).set({ email: 'maria@gmail.com' }).where(eq(cliente.id, CLIENTE_ID))
-		const { desafioId } = (await (await post('/clientes/identificacao', { cpf: CPF_CONHECIDO })).json()) as {
+		const { desafioId } = (await (
+			await post('/clientes/identificacao', { cpf: CPF_CONHECIDO, aceite: ACEITE })
+		).json()) as {
 			desafioId: string
 		}
 		const r = await post('/clientes/identificacao/contato', { desafioId, email: 'ladrao@x.com' })
@@ -187,7 +203,9 @@ describe('identificação do app por HTTP', () => {
 	})
 
 	it('o código errado por HTTP conta: a tentativa fica gravada, não some com o erro', async () => {
-		const { desafioId } = (await (await post('/clientes/identificacao', { cpf: CPF_NOVO })).json()) as {
+		const { desafioId } = (await (
+			await post('/clientes/identificacao', { cpf: CPF_NOVO, aceite: ACEITE })
+		).json()) as {
 			desafioId: string
 		}
 		await post('/clientes/identificacao/contato', { desafioId, email: 'maria@gmail.com' })
@@ -212,7 +230,7 @@ describe('identificação do app por HTTP', () => {
 		const mesmoIp = '192.168.7.7'
 		let ultima: Response | undefined
 		for (let i = 0; i < 11; i++)
-			ultima = await post('/clientes/identificacao', { cpf: CPF_NOVO }, undefined, mesmoIp)
+			ultima = await post('/clientes/identificacao', { cpf: CPF_NOVO, aceite: ACEITE }, undefined, mesmoIp)
 		// 429 do limite por IP (e não o por CPF, que é IDENTIFICACAO_EM_EXCESSO)
 		expect(await ultima?.json()).toEqual({ error: 'MUITAS_REQUISICOES' })
 

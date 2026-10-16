@@ -32,6 +32,8 @@ export const DADOS_POR_ACAO = {
 		situacao: z.enum(['CODIGO_ENVIADO', 'INFORME_CONTATO', 'FALE_COM_A_DW']),
 		desafioId: z.string().optional(),
 		canal: z.string().optional(),
+		/** A versão dos termos aceita (task 29, frente 3). Opcional: os eventos de antes não têm. */
+		termosVersao: z.string().optional(),
 	}),
 	/** Envio do código ao e-mail informado (CPF desconhecido) ou reenvio (task 29). Nunca o e-mail, o código ou o CPF. */
 	informar_contato: z.object({ desafioId: z.string(), canal: z.string() }),

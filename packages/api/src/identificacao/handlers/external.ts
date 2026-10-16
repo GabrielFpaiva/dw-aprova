@@ -38,7 +38,7 @@ export const rotasExternas: RouteRegistrar = rota => {
 	rota.post('/clientes/identificacao', IdentificarCliente, {
 		middlewares,
 		status: 202,
-		erros: ERROS_DO_DESAFIO,
+		erros: { ...ERROS_DO_DESAFIO, TERMOS_DESATUALIZADOS: 422 },
 	})
 	rota.post('/clientes/identificacao/contato', InformarContato, {
 		middlewares,

@@ -13,3 +13,5 @@ export type ApplicationErrors =
 	 * app oferece o "Reenviar".
 	 */
 	| 'ENVIO_INDISPONIVEL'
+	/** Sem aceite, ou aceite de outra versão dos termos (task 29, frente 3): o app mostra a 03 de novo. */
+	| 'TERMOS_DESATUALIZADOS'
