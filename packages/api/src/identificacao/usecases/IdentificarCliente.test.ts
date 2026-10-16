@@ -166,6 +166,7 @@ describe('IdentificarCliente (abre o desafio)', () => {
 		expect(JSON.stringify(eventos)).not.toContain(CPF_CONHECIDO)
 		expect(JSON.stringify(eventos)).not.toContain(CPF_NOVO)
 	})
+
 	describe('aceite dos termos (task 29, frente 3)', () => {
 		it('sem aceite: TERMOS_DESATUALIZADOS, e nenhum desafio nasce', async () => {
 			const erro = (await tryCatchAsync(() => identificar.execute({ cpf: CPF_NOVO }, {}))).error as {
@@ -180,6 +181,29 @@ describe('IdentificarCliente (abre o desafio)', () => {
 				await tryCatchAsync(() => identificar.execute({ cpf: CPF_NOVO, aceite: { versao: '2025-01' } }, {}))
 			).error as { code?: string }
 			expect(erro?.code).toBe('TERMOS_DESATUALIZADOS')
+		})
+
+		it('os três caminhos levam a versão ao evento: no FALE_COM_A_DW, sem desafio, ela fica só ali', async () => {
+			await semearCliente()
+			await db.update(cliente).set({ email: 'maria@gmail.com' }).where(eq(cliente.id, CLIENTE_ID))
+			await identificar.execute({ cpf: CPF_CONHECIDO, aceite: ACEITE }, {})
+			await identificar.execute({ cpf: CPF_NOVO, aceite: ACEITE }, {})
+			await db.update(cliente).set({ email: null }).where(eq(cliente.id, CLIENTE_ID))
+			await identificar.execute({ cpf: CPF_CONHECIDO, aceite: ACEITE }, {})
+
+			const eventos = await eventosDe('identificar_cliente')
+			expect(
+				eventos
+					.map(e => [
+						(e.dados as { situacao: string }).situacao,
+						(e.dados as { termosVersao?: string }).termosVersao,
+					])
+					.sort(),
+			).toEqual([
+				['CODIGO_ENVIADO', TERMOS_VIGENTES],
+				['FALE_COM_A_DW', TERMOS_VIGENTES],
+				['INFORME_CONTATO', TERMOS_VIGENTES],
+			])
 		})
 
 		it('o desafio guarda a versão, e a auditoria também', async () => {
