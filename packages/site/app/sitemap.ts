@@ -7,6 +7,8 @@ const PRIORIDADE: Record<string, number> = {
 	'/como-funciona': 0.8,
 	'/duvidas': 0.7,
 	'/colaboradores': 0.6,
+	// o texto que a 03 · Consentimento do app linka (task 29, frente 3)
+	'/termos': 0.3,
 }
 
 export default function sitemap(): MetadataRoute.Sitemap {
