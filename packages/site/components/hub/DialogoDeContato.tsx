@@ -2,6 +2,7 @@
 
 import { Mail, Phone, UserPen } from 'lucide-react'
 import { useState } from 'react'
+import { erroDoEmail, erroDoTelefone } from '@/lib/hub/cadastroDeCliente'
 import { Campo } from './Campo'
 import { Dialogo } from './Dialogo'
 
@@ -31,6 +32,22 @@ export function dadosDoContato(email: string, telefone: string): DadosDoContato 
 }
 
 /**
+ * O que a API recusaria, campo a campo: o e-mail pela regra do Zod dela (`EMAIL_DA_API`) e o telefone com
+ * 10 ou 11 dígitos (`TelefoneSchema`). Campo em branco não é erro: ele só não muda.
+ */
+export function errosDoContato(email: string, telefone: string): DadosDoContato {
+	const digitos = telefone.replace(/\D/g, '')
+	return {
+		email: email.trim() ? erroDoEmail(email)?.mensagem : undefined,
+		telefone: !telefone.trim()
+			? undefined
+			: digitos.length > 11
+				? 'Telefone longo demais. Use o DDD e o número.'
+				: erroDoTelefone(telefone)?.mensagem,
+	}
+}
+
+/**
  * O "Editar contato" do detalhe do cliente (task 29, frente 1). O app manda o código de acesso para o
  * e-mail do cadastro; o cliente que o corretor cadastrou sem e-mail não entra até alguém pôr um aqui.
  * Trocar o e-mail desconecta o app (a API revoga as sessões). Os campos nascem vazios: o e-mail do
@@ -43,6 +60,9 @@ export function DialogoDeContato(props: DialogoDeContatoProps) {
 	const [telefone, setTelefone] = useState('')
 	const dados = dadosDoContato(email, telefone)
 	const vazio = Object.keys(dados).length === 0
+	// os erros aparecem depois do primeiro Salvar, e cada um some quando o próprio campo fica certo
+	const [tentou, setTentou] = useState(false)
+	const erros = tentou ? errosDoContato(email, telefone) : {}
 	return (
 		<Dialogo
 			topo={112}
@@ -57,9 +77,15 @@ export function DialogoDeContato(props: DialogoDeContatoProps) {
 				rotulo: props.enviando ? 'Salvando…' : 'Salvar contato',
 				icone: UserPen,
 				carregando: props.enviando,
-				desabilitado: vazio || props.enviando,
+				desabilitado: vazio,
 				dica: vazio ? 'Preencha o e-mail ou o telefone' : undefined,
-				aoClicar: vazio ? undefined : () => props.aoSalvar?.(dados),
+				aoClicar: vazio
+					? undefined
+					: () => {
+							setTentou(true)
+							const recusa = errosDoContato(email, telefone)
+							if (!recusa.email && !recusa.telefone) props.aoSalvar?.(dados)
+						},
 			}}
 		>
 			<p className="dwhub-dialogo-texto">
@@ -72,7 +98,8 @@ export function DialogoDeContato(props: DialogoDeContatoProps) {
 				icone={Mail}
 				type="email"
 				value={email}
-				disabled={props.enviando}
+				erro={erros.email}
+				readOnly={props.enviando}
 				onChange={e => setEmail(e.target.value)}
 			/>
 			<Campo
@@ -80,7 +107,8 @@ export function DialogoDeContato(props: DialogoDeContatoProps) {
 				icone={Phone}
 				type="tel"
 				value={telefone}
-				disabled={props.enviando}
+				erro={erros.telefone}
+				readOnly={props.enviando}
 				onChange={e => setTelefone(e.target.value)}
 			/>
 		</Dialogo>

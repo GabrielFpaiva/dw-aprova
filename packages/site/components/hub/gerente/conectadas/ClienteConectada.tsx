@@ -171,16 +171,17 @@ export function ClienteConectada({
 			setSalvandoContato(false)
 			return
 		}
-		// salvo: o diálogo fecha e o aviso sai antes da releitura, que não desfaz o que a API já gravou
-		setEditandoContato(false)
-		avisar('Contato salvo')
-		salvandoAgora.current = false
-		setSalvandoContato(false)
+		// salvo: relê antes de fechar, para a tela atrás do diálogo já estar com o contato novo; a falha da
+		// releitura não desfaz o que a API gravou, então o diálogo fecha do mesmo jeito
 		try {
 			await recarregar()
 		} catch {
 			// a tela fica com os dados de antes até o próximo recarregar; o contato já está salvo
 		}
+		setEditandoContato(false)
+		avisar('Contato salvo')
+		salvandoAgora.current = false
+		setSalvandoContato(false)
 	}
 	const recarregar = async () => {
 		await Promise.all([leitura.recarregar(), negociacao.recarregar()])

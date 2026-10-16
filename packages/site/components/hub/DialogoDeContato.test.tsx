@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { DialogoDeContato, dadosDoContato } from './DialogoDeContato'
+import { DialogoDeContato, dadosDoContato, errosDoContato } from './DialogoDeContato'
 
 const dialogo = (temEmail: boolean) =>
 	renderToStaticMarkup(<DialogoDeContato temEmail={temEmail} subtitulo="Maria Souza" />)
@@ -31,5 +31,34 @@ describe('hub · diálogo de editar contato (task 29)', () => {
 		expect(dadosDoContato(' maria@gmail.com ', '')).toEqual({ email: 'maria@gmail.com' })
 		expect(dadosDoContato('', ' 83999990000 ')).toEqual({ telefone: '83999990000' })
 		expect(dadosDoContato('  ', '')).toEqual({})
+	})
+
+	it('recusa o e-mail que o Zod da API recusaria, e o telefone fora de 10 ou 11 dígitos', () => {
+		expect(errosDoContato('marcos..vieira@example.com', '').email).toBe(
+			'E-mail inválido. Confira o endereço.',
+		)
+		expect(errosDoContato('marcos@example.c', '').email).toBeDefined()
+		expect(errosDoContato('', '(83) 9999-000').telefone).toBe('Telefone incompleto. Inclua o DDD.')
+		expect(errosDoContato('', '+55 83 99999-0000').telefone).toBe(
+			'Telefone longo demais. Use o DDD e o número.',
+		)
+		expect(errosDoContato('maria@gmail.com', '(83) 99999-0000')).toEqual({
+			email: undefined,
+			telefone: undefined,
+		})
+	})
+
+	it('campo em branco não é erro: ele só não muda', () => {
+		expect(errosDoContato('', '')).toEqual({ email: undefined, telefone: undefined })
+	})
+
+	it('salvando, os campos ficam só leitura, sem disabled (o foco fica no diálogo)', () => {
+		const html = renderToStaticMarkup(<DialogoDeContato temEmail subtitulo="Maria Souza" enviando />)
+		const inputs = html.match(/<input[^>]*>/g) ?? []
+		expect(inputs).toHaveLength(2)
+		for (const input of inputs) {
+			expect(input).toContain('readOnly')
+			expect(input).not.toMatch(/\sdisabled/)
+		}
 	})
 })
