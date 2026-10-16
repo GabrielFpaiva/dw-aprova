@@ -7,7 +7,7 @@ import { ClienteRepository } from '@cliente/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { CorretorDoLink } from '@equipe/usecases'
 import { SessaoDoApp } from '@identificacao/entities'
-import type { ApplicationErrors } from '@identificacao/errors'
+import type { ApplicationErrors, DomainErrors } from '@identificacao/errors'
 import { CodigoSchema, hashDe } from '@identificacao/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DesafioRepository, SessaoRepository } from '@identificacao/repositories'
@@ -128,7 +128,7 @@ export class VerificarCodigo extends Handler<
 	/** O e-mail do cadastro mudou depois de o código sair: o código foi para um endereço que não é mais o dele. */
 	private async doConhecido(clienteId: string, destino: string, doLink: string | null, tx: Transaction) {
 		const atual = await this.clientes.findByIdForUpdate(clienteId, tx)
-		if (!atual || atual.email !== destino) throw new BaseError<ApplicationErrors>('DESAFIO_EXPIRADO')
+		if (!atual || atual.email !== destino) throw new BaseError<DomainErrors>('DESAFIO_EXPIRADO')
 		if (doLink) await this.clientes.atribuirCorretorSeVazio(clienteId, doLink, tx)
 		return { clienteId, novo: false }
 	}
@@ -143,7 +143,7 @@ export class VerificarCodigo extends Handler<
 		// O cliente já existia (o corretor o cadastrou, ou outro desafio o criou com outro e-mail) depois de o
 		// código sair: o código provou o e-mail do desafio, não o do cadastro. O rollback desfaz tudo e o app
 		// recomeça no CPF, agora pela rota certa.
-		if (!novo && persistido.email !== email) throw new BaseError<ApplicationErrors>('DESAFIO_EXPIRADO')
+		if (!novo && persistido.email !== email) throw new BaseError<DomainErrors>('DESAFIO_EXPIRADO')
 		if (novo)
 			await this.leads.insertOrFind(
 				Lead.create({ clienteId: persistido.id.value, corretorOrigemId: doLink }),
