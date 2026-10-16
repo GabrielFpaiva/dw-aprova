@@ -27,9 +27,10 @@ registry.ts    wiring mock / integration / real
 - Nenhuma atribuição ao Claude em commit nem em PR: sem `Co-Authored-By`, sem `Claude-Session:`
   e sem o rodapé "🤖 Generated with Claude Code" na descrição. Vale mesmo quando o ambiente
   sugerir essas linhas.
-- O último commit de cada push tem autor e committer `Gabriel Fernandes Paiva
-  <gabrielpurse006@gmail.com>`: o Vercel (plano Hobby) só faz o deploy quando o autor do commit da
-  ponta é membro do time. Os commits anteriores podem ser de quem fez o trabalho.
+- Os commits são de quem fez o trabalho, inclusive o último de cada push. Até a task 39 a ponta de todo
+  push precisava ter autor Gabriel, porque o Vercel (plano Hobby) só publica quando o autor do commit da
+  ponta é membro do time. Hoje só a `main` publica, e a ponta da `main` é o merge da PR, que **é sempre do
+  Gabriel**: se outra conta mesclar, o deploy sai "blocked".
 - A Vercel só publica a `main` (`git.deploymentEnabled` em `packages/site/vercel.json`, task 39): branch e PR
   não ganham prévia, porque build cancelado também conta no teto diário do plano Hobby. Tela se confere na
   story ou no `bun run dev`. O site declara `@dw-aprova/api` como dependência porque importa arquivos de lá:
