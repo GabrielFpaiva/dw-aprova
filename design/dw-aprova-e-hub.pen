@@ -2096,7 +2096,7 @@
               "fill": "$ink",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Estamos analisando seu perfil com segurança",
+              "content": "Só um instante, estamos preparando tudo para você",
               "lineHeight": 1.15,
               "fontFamily": "$font",
               "fontSize": 30,
