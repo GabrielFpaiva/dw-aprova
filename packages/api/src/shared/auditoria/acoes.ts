@@ -59,7 +59,13 @@ export const DADOS_POR_ACAO = {
 	 * O código certo (task 29): `novo` é o cliente que nasceu agora; `corretorId` é o do link, só quando nasceu com um.
 	 * Nunca o código, o CPF ou o token.
 	 */
-	verificar_codigo: z.object({ desafioId: z.string(), novo: z.boolean(), corretorId: z.string().optional() }),
+	/** `jornadaIniciada` (task 29, frente 3): se a jornada nasceu nesta verificação. Os eventos de antes não têm. */
+	verificar_codigo: z.object({
+		desafioId: z.string(),
+		novo: z.boolean(),
+		corretorId: z.string().optional(),
+		jornadaIniciada: z.boolean().optional(),
+	}),
 	/**
 	 * `consentimento` só nos eventos de antes da task 58: era a autorização da consulta de crédito,
 	 * que o cadastro não faz mais (o Serasa saiu do fluxo).

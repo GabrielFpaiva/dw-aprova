@@ -8,13 +8,22 @@ import { DesafioDeIdentificacao } from '@identificacao/entities'
 import { TERMOS_VIGENTES } from '@identificacao/objects'
 import { INSTANCE_REGISTRY } from '@identificacao/registry'
 import { DesafioRepository, SessaoRepository } from '@identificacao/repositories'
+import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { verificarTokenDeCliente } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
-import { cliente, lead, sessaoDoApp, usuario } from '@shared/db/drizzle/schema'
+import { cliente, jornada, lead, sessaoDoApp, usuario } from '@shared/db/drizzle/schema'
 import { SHARED_REGISTRY } from '@shared/registry'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CLIENTE_ID, CORRETOR_ID, semearCliente, semearCorretores, TABELAS, TestBed } from '@test/support'
+import {
+	CLIENTE_ID,
+	CORRETOR_ID,
+	eventosDe,
+	semearCliente,
+	semearCorretores,
+	TABELAS,
+	TestBed,
+} from '@test/support'
 import { eq } from 'drizzle-orm'
 import { VerificarCodigo } from './VerificarCodigo'
 
@@ -44,7 +53,14 @@ describe('VerificarCodigo', () => {
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', {
-			registries: [SHARED_REGISTRY, CLIENTE_REGISTRY, EQUIPE_REGISTRY, LEAD_REGISTRY, INSTANCE_REGISTRY],
+			registries: [
+				SHARED_REGISTRY,
+				CLIENTE_REGISTRY,
+				EQUIPE_REGISTRY,
+				LEAD_REGISTRY,
+				JORNADA_REGISTRY,
+				INSTANCE_REGISTRY,
+			],
 			tables: TABELAS,
 		})
 		verificar = bed.resolve(VerificarCodigo)
@@ -240,6 +256,55 @@ describe('VerificarCodigo', () => {
 				'DESAFIO_EXPIRADO',
 			)
 			expect(await db.select().from(sessaoDoApp)).toHaveLength(0)
+		})
+	})
+
+	describe('aceite e jornada (task 29, frente 3)', () => {
+		it('CPF desconhecido: o cliente nasce com o aceite e com a jornada em CPF_INFORMADO', async () => {
+			const desafioId = await desafio(CPF_NOVO, null, 'maria@gmail.com')
+			const r = await verificar.execute({ desafioId, codigo: '123456', cpf: CPF_NOVO }, {})
+			const [novo] = await db.select().from(cliente).where(eq(cliente.id, r.clienteId))
+			expect(novo?.termosVersao).toBe(TERMOS_VIGENTES)
+			expect(novo?.termosAceitosEm).toBeInstanceOf(Date)
+			const [j] = await db.select().from(jornada).where(eq(jornada.clienteId, r.clienteId))
+			expect(j?.estado).toBe('CPF_INFORMADO')
+		})
+
+		it('CPF conhecido sem jornada (cadastrado no Hub): ganha a jornada e o aceite', async () => {
+			await semearCliente()
+			await db.update(cliente).set({ email: 'maria@gmail.com' }).where(eq(cliente.id, CLIENTE_ID))
+			const desafioId = await desafio(CPF_CONHECIDO, CLIENTE_ID, 'maria@gmail.com')
+			await verificar.execute({ desafioId, codigo: '123456', cpf: CPF_CONHECIDO }, {})
+			const [j] = await db.select().from(jornada).where(eq(jornada.clienteId, CLIENTE_ID))
+			expect(j?.estado).toBe('CPF_INFORMADO')
+			const [c] = await db.select().from(cliente).where(eq(cliente.id, CLIENTE_ID))
+			expect(c?.termosVersao).toBe(TERMOS_VIGENTES)
+		})
+
+		it('CPF conhecido com jornada adiantada: a jornada não volta ao começo', async () => {
+			await semearCliente()
+			await db.update(cliente).set({ email: 'maria@gmail.com' }).where(eq(cliente.id, CLIENTE_ID))
+			await db
+				.insert(jornada)
+				.values({ id: crypto.randomUUID(), clienteId: CLIENTE_ID, estado: 'PODE_CONTINUAR' })
+			const desafioId = await desafio(CPF_CONHECIDO, CLIENTE_ID, 'maria@gmail.com')
+			await verificar.execute({ desafioId, codigo: '123456', cpf: CPF_CONHECIDO }, {})
+			const linhas = await db.select().from(jornada).where(eq(jornada.clienteId, CLIENTE_ID))
+			expect(linhas).toHaveLength(1)
+			expect(linhas[0]?.estado).toBe('PODE_CONTINUAR')
+		})
+
+		it('o código errado não inicia jornada', async () => {
+			const desafioId = await desafio(CPF_NOVO, null, 'maria@gmail.com')
+			await tryCatchAsync(() => verificar.execute({ desafioId, codigo: '000000', cpf: CPF_NOVO }, {}))
+			expect(await db.select().from(jornada)).toHaveLength(0)
+		})
+
+		it('o evento diz se a jornada nasceu', async () => {
+			const desafioId = await desafio(CPF_NOVO, null, 'maria@gmail.com')
+			await verificar.execute({ desafioId, codigo: '123456', cpf: CPF_NOVO }, {})
+			const [evento] = await eventosDe('verificar_codigo')
+			expect(evento?.dados).toMatchObject({ jornadaIniciada: true })
 		})
 	})
 })

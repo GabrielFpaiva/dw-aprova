@@ -3,6 +3,7 @@ import { TipoRenda } from '@cliente/enums'
 import { Jornada } from '@jornada/entities'
 import { EstadoJornada } from '@jornada/enums'
 import { INSTANCE_REGISTRY } from '@jornada/registry'
+import { db } from '@shared/db/drizzle'
 import { CLIENTE_ID, semearCliente, TABELAS, TestBed } from '@test/support'
 import { JornadaRepository } from './JornadaRepository'
 
@@ -74,5 +75,23 @@ describe('JornadaRepository', () => {
 
 		expect(lida?.id.value).toBe(jornada.id.value)
 		expect(lida?.estado).toBe(EstadoJornada.PODE_CONTINUAR)
+	})
+
+	it('iniciarSeAusente grava a primeira e ignora a segunda do mesmo cliente', async () => {
+		const primeira = Jornada.create({ clienteId: CLIENTE_ID })
+		const segunda = Jornada.create({ clienteId: CLIENTE_ID })
+		expect(await db.transaction(tx => repository.iniciarSeAusente(primeira, tx))).toBe(true)
+		expect(await db.transaction(tx => repository.iniciarSeAusente(segunda, tx))).toBe(false)
+		expect((await repository.findByClienteId(CLIENTE_ID))?.id.value).toBe(primeira.id.value)
+	})
+
+	it('iniciarSeAusente não aborta a transação de quem chama quando a jornada já existe', async () => {
+		await repository.save(Jornada.create({ clienteId: CLIENTE_ID }))
+		const depois = await db.transaction(async tx => {
+			await repository.iniciarSeAusente(Jornada.create({ clienteId: CLIENTE_ID }), tx)
+			// no Postgres, uma violação de unicidade abortaria a transação e este select falharia
+			return repository.findByClienteId(CLIENTE_ID, tx)
+		})
+		expect(depois?.estado).toBe(EstadoJornada.CPF_INFORMADO)
 	})
 })

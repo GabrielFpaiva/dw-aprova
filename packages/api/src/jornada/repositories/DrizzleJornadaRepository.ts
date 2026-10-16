@@ -61,4 +61,18 @@ export class DrizzleJornadaRepository extends JornadaRepository {
 				},
 			})
 	}
+
+	async iniciarSeAusente(entity: Jornada, tx: Transaction): Promise<boolean> {
+		const linhas = await tx
+			.insert(jornadaTable)
+			.values({
+				id: entity.id.value,
+				clienteId: entity.clienteId.value,
+				estado: entity.estado,
+				documentosEnviados: entity.documentosEnviados,
+			})
+			.onConflictDoNothing({ target: jornadaTable.clienteId })
+			.returning({ id: jornadaTable.id })
+		return linhas.length > 0
+	}
 }

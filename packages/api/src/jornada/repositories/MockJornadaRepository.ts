@@ -35,4 +35,10 @@ export class MockJornadaRepository extends JornadaRepository {
 	async save(jornada: Jornada): Promise<void> {
 		this.registros.set(jornada.id.value, copiar(jornada))
 	}
+
+	async iniciarSeAusente(jornada: Jornada): Promise<boolean> {
+		if (await this.findByClienteId(jornada.clienteId.value)) return false
+		await this.save(jornada)
+		return true
+	}
 }

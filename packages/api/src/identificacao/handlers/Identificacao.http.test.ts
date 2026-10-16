@@ -6,12 +6,11 @@ import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
 import { TERMOS_VIGENTES } from '@identificacao/objects'
 import { INSTANCE_REGISTRY } from '@identificacao/registry'
-import { EstadoJornada } from '@jornada/enums'
 import { rotasExternas as jornadaExterno } from '@jornada/handlers'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { db } from '@shared/db/drizzle'
-import { cliente, jornada as jornadaTabela } from '@shared/db/drizzle/schema'
+import { cliente } from '@shared/db/drizzle/schema'
 import { EmailProvider, type MockEmailProvider } from '@shared/email'
 import type { HonoEnv } from '@shared/http/HonoEnv'
 import { identidadeDeCliente } from '@shared/http/middlewares/IdentidadeDeCliente'
@@ -135,25 +134,16 @@ describe('identificação do app por HTTP', () => {
 			cpf: CPF_NOVO,
 		})
 		expect(certo.status).toBe(200)
-		const { token, refreshToken, clienteId } = (await certo.json()) as {
+		const { token, refreshToken } = (await certo.json()) as {
 			token: string
 			refreshToken: string
-			clienteId: string
 		}
 		expect(refreshToken).toBeTruthy()
 
-		// O cliente que nasce na verificação ainda não tem jornada (desde a task 58 ela nasce depois): sem uma
-		// semeada, a rota responde 404 JORNADA_NAO_ENCONTRADA, que prova a identidade mas não a leitura.
-		const semJornada = await app.request('/jornada', { headers: { authorization: `Bearer ${token}` } })
-		expect(semJornada.status).toBe(404)
-		await db.insert(jornadaTabela).values({
-			id: crypto.randomUUID(),
-			clienteId,
-			estado: EstadoJornada.CPF_INFORMADO,
-		})
+		// Desde a frente 3 a jornada nasce na verificação: o token abre o GET /jornada direto.
 		const jornada = await app.request('/jornada', { headers: { authorization: `Bearer ${token}` } })
 		expect(jornada.status).toBe(200)
-		expect(await jornada.json()).toMatchObject({ estado: 'CPF_INFORMADO' })
+		expect(await jornada.json()).toMatchObject({ estado: 'CPF_INFORMADO', telaAtual: '05-analisando' })
 	})
 
 	it('o refresh renova, e o antigo usado de novo depois de 30 s dá 401 e derruba o novo, token curto inclusive', async () => {
@@ -174,8 +164,8 @@ describe('identificação do app por HTTP', () => {
 			token: string
 		}
 		const jornada = () => app.request('/jornada', { headers: { authorization: `Bearer ${curto}` } })
-		// vivo, o token curto identifica o cliente: 404 é "sem jornada", não 401
-		expect((await jornada()).status).toBe(404)
+		// vivo, o token curto identifica o cliente e lê a jornada que nasceu na verificação (frente 3)
+		expect((await jornada()).status).toBe(200)
 
 		// passados os 30 s da repetição tolerada, o reuso é alarme
 		setSystemTime(new Date(Date.now() + 31_000))

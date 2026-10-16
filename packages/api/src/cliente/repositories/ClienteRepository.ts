@@ -69,4 +69,11 @@ export abstract class ClienteRepository {
 	 * existe em vez de um 500.
 	 */
 	abstract insertOrFind(cliente: Cliente, tx?: Transaction): Promise<Cliente>
+
+	/** O aceite mais recente dos termos do app (task 29, frente 3). Sobrescreve o anterior. */
+	abstract registrarAceiteDosTermos(
+		clienteId: string,
+		aceite: { versao: string; em: Date },
+		tx: Transaction,
+	): Promise<void>
 }

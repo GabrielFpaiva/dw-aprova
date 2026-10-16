@@ -414,9 +414,9 @@ const JORNADA_A_LIBERAR: ReadonlySet<string> = new Set(['BLOQUEADO_CORRETOR', 'C
 /**
  * Liberar (task 18) só aparece onde há o que liberar: a jornada bloqueada pelo bureau (antes da task 58)
  * ou parada em `CPF_INFORMADO`, que o `LiberarContinuacao` destrava. Desde a task 60 todo cliente nasce
- * com lead e o lead vivo não segura a negociação: sem jornada (o app não a cria mais, o Hub nunca criou)
- * liberar não destrava nada, e a rota responde `NADA_A_LIBERAR` (review da #183). `RECUPERADO` já
- * continuou; `SEM_POSSIBILIDADE` volta para a fila antes.
+ * com lead e o lead vivo não segura a negociação: sem jornada (o Hub não cria; o app cria na verificação do
+ * código desde a task 29, frente 3) liberar não destrava nada, e a rota responde `NADA_A_LIBERAR` (review da
+ * #183). `RECUPERADO` já continuou; `SEM_POSSIBILIDADE` volta para a fila antes.
  */
 function podeLiberar(estado: EstadoNaFilaDoCorretor, jornada: string | null): boolean {
 	return (

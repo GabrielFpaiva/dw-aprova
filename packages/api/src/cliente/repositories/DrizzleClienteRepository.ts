@@ -260,4 +260,15 @@ export class DrizzleClienteRepository extends ClienteRepository {
 		}
 		return existente
 	}
+
+	async registrarAceiteDosTermos(
+		clienteId: string,
+		aceite: { versao: string; em: Date },
+		tx: Transaction,
+	): Promise<void> {
+		await tx
+			.update(clienteTable)
+			.set({ termosVersao: aceite.versao, termosAceitosEm: aceite.em, updatedAt: new Date() })
+			.where(eq(clienteTable.id, clienteId))
+	}
 }
