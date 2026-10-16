@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'bun:test'
+import type { Cofre } from './cofre'
+import { ErroDaApi, ErroDeRede } from './erros'
+import { Sessao } from './sessao'
+
+function cofreEmMemoria(inicial: string | null = null): Cofre & { valor: string | null } {
+	return {
+		valor: inicial,
+		async ler() {
+			return this.valor
+		},
+		async gravar(v) {
+			this.valor = v
+		},
+		async apagar() {
+			this.valor = null
+		},
+	}
+}
+
+describe('Sessao', () => {
+	it('dois pedidos com o token vencido fazem uma renovação só', async () => {
+		let chamadas = 0
+		const cofre = cofreEmMemoria('r1')
+		const sessao = new Sessao(cofre, async () => {
+			chamadas++
+			await new Promise(r => setTimeout(r, 10))
+			return { token: 't2', refreshToken: 'r2' }
+		})
+		const [a, b] = await Promise.all([sessao.renovarUmaVez(), sessao.renovarUmaVez()])
+		expect([a, b]).toEqual(['t2', 't2'])
+		expect(chamadas).toBe(1)
+		expect(cofre.valor).toBe('r2')
+	})
+
+	it('lê o refresh do cofre na hora de renovar: outra aba pode ter trocado', async () => {
+		const cofre = cofreEmMemoria('r1')
+		const usados: string[] = []
+		const sessao = new Sessao(cofre, async refresh => {
+			usados.push(refresh)
+			return { token: 't', refreshToken: `${refresh}+` }
+		})
+		cofre.valor = 'r-da-outra-aba'
+		await sessao.renovarUmaVez()
+		expect(usados).toEqual(['r-da-outra-aba'])
+	})
+
+	it('SESSAO_INVALIDA apaga a sessão e devolve null', async () => {
+		const cofre = cofreEmMemoria('r1')
+		const sessao = new Sessao(cofre, async () => {
+			throw new ErroDaApi(401, 'SESSAO_INVALIDA')
+		})
+		expect(await sessao.renovarUmaVez()).toBeNull()
+		expect(cofre.valor).toBeNull()
+		expect(await sessao.temSessao()).toBe(false)
+	})
+
+	it('erro de rede na renovação não apaga a sessão', async () => {
+		const cofre = cofreEmMemoria('r1')
+		const sessao = new Sessao(cofre, async () => {
+			throw new ErroDeRede()
+		})
+		await expect(sessao.renovarUmaVez()).rejects.toBeInstanceOf(ErroDeRede)
+		expect(cofre.valor).toBe('r1')
+	})
+
+	it('outro erro da API na renovação (5xx, limite) também não apaga a sessão', async () => {
+		const cofre = cofreEmMemoria('r1')
+		const sessao = new Sessao(cofre, async () => {
+			throw new ErroDaApi(429, 'MUITAS_REQUISICOES')
+		})
+		await expect(sessao.renovarUmaVez()).rejects.toBeInstanceOf(ErroDaApi)
+		expect(cofre.valor).toBe('r1')
+	})
+
+	it('sem refresh guardado, não há sessão e não chama a API', async () => {
+		let chamou = false
+		const sessao = new Sessao(cofreEmMemoria(), async () => {
+			chamou = true
+			return { token: 't', refreshToken: 'r' }
+		})
+		expect(await sessao.renovarUmaVez()).toBeNull()
+		expect(chamou).toBe(false)
+	})
+
+	it('depois de uma renovação terminada, a próxima chama de novo', async () => {
+		let chamadas = 0
+		const sessao = new Sessao(cofreEmMemoria('r1'), async () => {
+			chamadas++
+			return { token: `t${chamadas}`, refreshToken: `r${chamadas + 1}` }
+		})
+		await sessao.renovarUmaVez()
+		await sessao.renovarUmaVez()
+		expect(chamadas).toBe(2)
+	})
+})
