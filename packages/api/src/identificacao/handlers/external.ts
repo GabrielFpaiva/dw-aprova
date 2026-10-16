@@ -50,7 +50,10 @@ export const rotasExternas: RouteRegistrar = rota => {
 		status: 202,
 		erros: ERROS_DO_DESAFIO,
 	})
-	rota.post('/clientes/identificacao/codigo', VerificarCodigo, { middlewares, erros: ERROS_DO_DESAFIO })
+	rota.post('/clientes/identificacao/codigo', VerificarCodigo, {
+		middlewares,
+		erros: { ...ERROS_DO_DESAFIO, TERMOS_DESATUALIZADOS: 422 },
+	})
 	rota.post('/clientes/sessao/renovar', RenovarSessao, {
 		middlewares: [portaDoApp, limiteDaRenovacao],
 		erros: { SESSAO_INVALIDA: 401 },

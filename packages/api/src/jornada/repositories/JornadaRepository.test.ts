@@ -85,6 +85,18 @@ describe('JornadaRepository', () => {
 		expect((await repository.findByClienteId(CLIENTE_ID))?.id.value).toBe(primeira.id.value)
 	})
 
+	it('iniciarSeAusente duas vezes na mesma transação: a segunda devolve false e a transação segue lendo', async () => {
+		const primeira = Jornada.create({ clienteId: CLIENTE_ID })
+		const resultado = await db.transaction(async tx => {
+			const gravou = await repository.iniciarSeAusente(primeira, tx)
+			const deNovo = await repository.iniciarSeAusente(Jornada.create({ clienteId: CLIENTE_ID }), tx)
+			// no Postgres, uma violação de unicidade abortaria a transação e esta leitura falharia
+			const lida = await repository.findByClienteId(CLIENTE_ID, tx)
+			return { gravou, deNovo, lidaId: lida?.id.value }
+		})
+		expect(resultado).toEqual({ gravou: true, deNovo: false, lidaId: primeira.id.value })
+	})
+
 	it('iniciarSeAusente não aborta a transação de quem chama quando a jornada já existe', async () => {
 		await repository.save(Jornada.create({ clienteId: CLIENTE_ID }))
 		const depois = await db.transaction(async tx => {

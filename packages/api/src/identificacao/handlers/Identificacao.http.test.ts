@@ -4,8 +4,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, setSystemTime } 
 import { LimiteDeIdentificacao } from '@cliente/objects'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { DesafioDeIdentificacao } from '@identificacao/entities'
 import { TERMOS_VIGENTES } from '@identificacao/objects'
 import { INSTANCE_REGISTRY } from '@identificacao/registry'
+import { DesafioRepository } from '@identificacao/repositories'
 import { rotasExternas as jornadaExterno } from '@jornada/handlers'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
@@ -109,6 +111,26 @@ describe('identificação do app por HTTP', () => {
 
 	it('sem aceite: 422 TERMOS_DESATUALIZADOS', async () => {
 		const r = await post('/clientes/identificacao', { cpf: CPF_NOVO })
+		expect(r.status).toBe(422)
+		expect(await r.json()).toEqual({ error: 'TERMOS_DESATUALIZADOS' })
+	})
+
+	it('o desafio aberto com outra versão dos termos: 422 TERMOS_DESATUALIZADOS no código certo, sem token', async () => {
+		const velho = DesafioDeIdentificacao.abrir({
+			cpf: CPF_NOVO,
+			clienteId: null,
+			destino: 'maria@gmail.com',
+			agora: new Date(),
+			termosVersao: '2025-01',
+		})
+		velho.enviarCodigo('123456', new Date())
+		await bed.resolve<DesafioRepository>(DesafioRepository).save(velho)
+
+		const r = await post('/clientes/identificacao/codigo', {
+			desafioId: velho.id.value,
+			codigo: '123456',
+			cpf: CPF_NOVO,
+		})
 		expect(r.status).toBe(422)
 		expect(await r.json()).toEqual({ error: 'TERMOS_DESATUALIZADOS' })
 	})

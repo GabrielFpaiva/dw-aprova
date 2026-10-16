@@ -8,7 +8,7 @@ import { ClienteRepository } from '@cliente/repositories'
 import { CorretorDoLink } from '@equipe/usecases'
 import { SessaoDoApp } from '@identificacao/entities'
 import type { ApplicationErrors, DomainErrors } from '@identificacao/errors'
-import { CodigoSchema, hashDe } from '@identificacao/objects'
+import { CodigoSchema, hashDe, TERMOS_VIGENTES } from '@identificacao/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DesafioRepository, SessaoRepository } from '@identificacao/repositories'
 import { Jornada } from '@jornada/entities'
@@ -112,6 +112,10 @@ export class VerificarCodigo extends Handler<
 			const desafio = await this.desafios.findByIdForUpdate(input.desafioId, tx)
 			if (!desafio || desafio.cpfHash !== hashDe(input.cpf))
 				throw new BaseError<ApplicationErrors>('DESAFIO_INVALIDO')
+			// Antes do código, e sem contar tentativa: o desafio aberto com outra versão dos termos, ou sem aceite (os de
+			// antes da 0074), não emite sessão, jornada nem aceite. O app volta à 03 (review do Codex na #272).
+			if (desafio.aceite?.versao !== TERMOS_VIGENTES)
+				throw new BaseError<ApplicationErrors>('TERMOS_DESATUALIZADOS')
 			const { error: erro } = tryCatch(() => desafio.verificar(input.codigo, agora))
 			if (erro) {
 				if ((erro as BaseError).code !== 'CODIGO_INVALIDO') throw erro

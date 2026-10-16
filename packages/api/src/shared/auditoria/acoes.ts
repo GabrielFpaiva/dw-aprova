@@ -57,9 +57,9 @@ export const DADOS_POR_ACAO = {
 		}),
 	/**
 	 * O código certo (task 29): `novo` é o cliente que nasceu agora; `corretorId` é o do link, só quando nasceu com um.
-	 * Nunca o código, o CPF ou o token.
+	 * `jornadaIniciada` (frente 3): se a jornada nasceu nesta verificação; os eventos de antes não têm. Nunca o
+	 * código, o CPF ou o token.
 	 */
-	/** `jornadaIniciada` (task 29, frente 3): se a jornada nasceu nesta verificação. Os eventos de antes não têm. */
 	verificar_codigo: z.object({
 		desafioId: z.string(),
 		novo: z.boolean(),

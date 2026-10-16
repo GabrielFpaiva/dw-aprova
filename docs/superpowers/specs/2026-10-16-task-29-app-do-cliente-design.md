@@ -40,7 +40,9 @@ explorar os imóveis, registrando interesse.
 
 - `POST /clientes/identificacao { cpf, codigoCorretor?, aceite: { versao } }`. `aceite` é obrigatório; a versão
   aceita é só a vigente, `TERMOS_VIGENTES = '2026-10'` (constante na API, exportada para o app e o site). Outra
-  versão, ou `aceite` ausente, dá **422 `TERMOS_DESATUALIZADOS`**. Nada mais no contrato muda.
+  versão, ou `aceite` ausente, dá **422 `TERMOS_DESATUALIZADOS`**. A verificação do código
+  (`/clientes/identificacao/codigo`) dá o mesmo 422 ao desafio aberto com outra versão ou sem aceite, antes de contar
+  tentativa (review do Codex na #272). Nada mais no contrato muda.
 - **Migration 0074, só aditiva:** `termos_versao text` e `termos_aceitos_em timestamptz`, anuláveis, em
   `desafio_de_identificacao` e em `cliente`. O `IdentificarCliente` grava o aceite no desafio; o `VerificarCodigo`
   copia para o cliente, o novo e o que já existe (o aceite mais recente vale). O desafio de `FALE_COM_A_DW` não
@@ -137,7 +139,7 @@ renderizado cru. O cookie `httpOnly` seria mais seguro, mas exige a API no mesmo
 
 | Código | Onde | O que a tela faz |
 |---|---|---|
-| `TERMOS_DESATUALIZADOS` | CPF | volta à 03 para aceitar de novo |
+| `TERMOS_DESATUALIZADOS` | CPF, Código | volta à 03 para aceitar de novo |
 | `CODIGO_INVALIDO` | Código | "Código errado. Restam N tentativas." |
 | `DESAFIO_EXPIRADO`, `DESAFIO_INVALIDO` | Código, E-mail | volta ao CPF: "O código venceu. Peça outro." |
 | `IDENTIFICACAO_EM_EXCESSO` | CPF, Reenviar | "Muitas tentativas. Espere alguns minutos." |

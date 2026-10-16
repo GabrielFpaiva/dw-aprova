@@ -84,6 +84,8 @@ export class MockClienteRepository extends ClienteRepository {
 	}
 
 	async registrarAceiteDosTermos(clienteId: string, aceite: { versao: string; em: Date }): Promise<void> {
+		const atual = this.aceites.get(clienteId)
+		if (atual && atual.em >= aceite.em) return
 		this.aceites.set(clienteId, aceite)
 	}
 }

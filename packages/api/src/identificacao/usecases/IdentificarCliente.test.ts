@@ -176,6 +176,16 @@ describe('IdentificarCliente (abre o desafio)', () => {
 			expect(await db.select().from(desafioDeIdentificacao)).toHaveLength(0)
 		})
 
+		it('a recusa por termos não gasta a cota do CPF: 5 sem aceite, e o pedido válido seguinte passa', async () => {
+			for (let i = 0; i < 5; i++)
+				expect((await tryCatchAsync(() => identificar.execute({ cpf: CPF_NOVO }, {}))).error).toMatchObject({
+					code: 'TERMOS_DESATUALIZADOS',
+				})
+			expect((await identificar.execute({ cpf: CPF_NOVO, aceite: ACEITE }, {})).situacao).toBe(
+				'INFORME_CONTATO',
+			)
+		})
+
 		it('versão velha: TERMOS_DESATUALIZADOS', async () => {
 			const erro = (
 				await tryCatchAsync(() => identificar.execute({ cpf: CPF_NOVO, aceite: { versao: '2025-01' } }, {}))

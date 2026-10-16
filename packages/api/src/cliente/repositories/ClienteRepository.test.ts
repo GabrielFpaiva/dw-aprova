@@ -6,7 +6,7 @@ import { RendaDeclarada } from '@cliente/objects'
 import { INSTANCE_REGISTRY } from '@cliente/registry'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
-import { interesse, negociacao, usuario } from '@shared/db/drizzle/schema'
+import { cliente as clienteTabela, interesse, negociacao, usuario } from '@shared/db/drizzle/schema'
 import {
 	CORRETOR_ID,
 	OUTRO_CORRETOR,
@@ -17,6 +17,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { eq } from 'drizzle-orm'
 import { ClienteRepository } from './ClienteRepository'
 
 const CPF_A = '52998224725'
@@ -408,6 +409,37 @@ describe('ClienteRepository', () => {
 			const inexistente = '00000000-0000-4000-8000-000000000000'
 
 			expect(await repository.findNoEscopo(inexistente, { tipo: 'TODOS' })).toBeNull()
+		})
+	})
+
+	describe('aceite dos termos do app (task 29, frente 3)', () => {
+		const T1 = new Date('2026-10-16T12:00:00Z')
+		const T2 = new Date('2026-10-16T12:05:00Z')
+		const aceiteGravado = async (id: string) => {
+			const [linha] = await db.select().from(clienteTabela).where(eq(clienteTabela.id, id))
+			return { versao: linha?.termosVersao, em: linha?.termosAceitosEm }
+		}
+
+		it('grava o aceite de quem não tinha nenhum', async () => {
+			const c = Cliente.create({ cpf: CPF_A })
+			await repository.save(c)
+			await db.transaction(tx =>
+				repository.registrarAceiteDosTermos(c.id.value, { versao: '2026-10', em: T1 }, tx),
+			)
+			expect(await aceiteGravado(c.id.value)).toEqual({ versao: '2026-10', em: T1 })
+		})
+
+		it('dois aceites fora de ordem: fica o mais recente (review do Codex na #272)', async () => {
+			const c = Cliente.create({ cpf: CPF_A })
+			await repository.save(c)
+			await db.transaction(tx =>
+				repository.registrarAceiteDosTermos(c.id.value, { versao: '2026-10', em: T2 }, tx),
+			)
+			// o desafio mais velho verificado depois do mais novo não volta o aceite no tempo
+			await db.transaction(tx =>
+				repository.registrarAceiteDosTermos(c.id.value, { versao: '2026-09', em: T1 }, tx),
+			)
+			expect(await aceiteGravado(c.id.value)).toEqual({ versao: '2026-10', em: T2 })
 		})
 	})
 })

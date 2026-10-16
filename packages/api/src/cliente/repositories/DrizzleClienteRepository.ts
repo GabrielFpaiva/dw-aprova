@@ -13,7 +13,7 @@ import {
 import type { Pagina } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, asc, desc, eq, inArray, isNull, notInArray } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, lt, notInArray, or } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { ClienteRepository } from './ClienteRepository'
 
@@ -266,9 +266,15 @@ export class DrizzleClienteRepository extends ClienteRepository {
 		aceite: { versao: string; em: Date },
 		tx: Transaction,
 	): Promise<void> {
+		// o desafio mais velho verificado depois do mais novo não volta o aceite no tempo (review do Codex na #272)
 		await tx
 			.update(clienteTable)
 			.set({ termosVersao: aceite.versao, termosAceitosEm: aceite.em, updatedAt: new Date() })
-			.where(eq(clienteTable.id, clienteId))
+			.where(
+				and(
+					eq(clienteTable.id, clienteId),
+					or(isNull(clienteTable.termosAceitosEm), lt(clienteTable.termosAceitosEm, aceite.em)),
+				),
+			)
 	}
 }
