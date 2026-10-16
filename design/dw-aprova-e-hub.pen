@@ -414,28 +414,6 @@
                   "fontSize": 32,
                   "fontWeight": "700",
                   "letterSpacing": -0.5
-                },
-                {
-                  "type": "frame",
-                  "id": "FcTTO",
-                  "name": "Sino",
-                  "width": 40,
-                  "height": 40,
-                  "layout": "none",
-                  "children": [
-                    {
-                      "type": "icon",
-                      "id": "Q9UrZ",
-                      "x": 4,
-                      "y": 7,
-                      "name": "Icone",
-                      "width": 20,
-                      "height": 20,
-                      "icon": "bell",
-                      "library": "lucide",
-                      "fill": "$ink-mute"
-                    }
-                  ]
                 }
               ]
             }
@@ -573,6 +551,9 @@
                       "name": "Imóvel · Residencial Jardim Sul",
                       "width": "fill_container",
                       "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
                         "WT5NX": {
                           "content": "Residencial Jardim Sul"
                         },
@@ -591,6 +572,9 @@
                       "name": "Imóvel · Recanto Verde",
                       "width": "fill_container",
                       "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
                         "WT5NX": {
                           "content": "Recanto Verde"
                         },
@@ -609,6 +593,9 @@
                       "name": "Imóvel · Alto do Mangueiral",
                       "width": "fill_container",
                       "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
                         "WT5NX": {
                           "content": "Alto do Mangueiral"
                         },
@@ -736,9 +723,12 @@
             {
               "type": "frame",
               "id": "w4qkc",
+              "x": 16,
+              "y": 58,
               "name": "Placeholder",
-              "width": "fill_container",
-              "height": "fill_container",
+              "enabled": false,
+              "width": "fill_container(358)",
+              "height": "fill_container(204)",
               "justifyContent": "center",
               "alignItems": "center",
               "children": [
@@ -1427,8 +1417,8 @@
           "fill": {
             "type": "image",
             "enabled": true,
-            "url": "images/ChatGPT%20Image%20Aug%2028%2C%202026%2C%2005_33_03%20PM.png",
-            "mode": "fill"
+            "url": "images/logo-dw-claro.png",
+            "mode": "fit"
           },
           "width": 85,
           "height": 77
@@ -1748,7 +1738,7 @@
                       "fill": "$ink-soft",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
-                      "content": "Confirmar que é você e mostrar imóveis do seu perfil.",
+                      "content": "Confirmar que é você e mostrar os imóveis da DW.",
                       "lineHeight": 1.45,
                       "fontFamily": "$font",
                       "fontSize": 16,
@@ -1845,7 +1835,7 @@
                   "fill": "$ink",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Autorizo o uso do meu CPF para me identificar e mostrar imóveis do meu perfil.",
+                  "content": "Autorizo o uso do meu CPF para me identificar e mostrar os imóveis da DW.",
                   "lineHeight": 1.45,
                   "fontFamily": "$font",
                   "fontSize": 17,
@@ -2011,7 +2001,7 @@
                   "fill": "$ink-mute",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Usamos o seu CPF só para identificar você.",
+                  "content": "Usamos o seu CPF para identificar você e mostrar os imóveis da DW.",
                   "lineHeight": 1.45,
                   "fontFamily": "$font",
                   "fontSize": 15,
@@ -3073,8 +3063,8 @@
               "fill": {
                 "type": "image",
                 "enabled": true,
-                "url": "images/ChatGPT%20Image%20Aug%2028%2C%202026%2C%2005_33_03%20PM.png",
-                "mode": "fill"
+                "url": "images/logo-dw-claro.png",
+                "mode": "fit"
               },
               "width": 85,
               "height": 77
@@ -4017,7 +4007,7 @@
               "fill": "$ink-soft",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Vamos avisar a equipe da DW, e um corretor fala com você pelo WhatsApp.",
+              "content": "Vamos avisar a equipe da DW, e um corretor entra em contato com você.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
               "fontSize": 17,
@@ -6039,8 +6029,8 @@
                       "fill": {
                         "type": "image",
                         "enabled": true,
-                        "url": "images/ChatGPT%20Image%20Aug%2028%2C%202026%2C%2005_33_03%20PM.png",
-                        "mode": "fill"
+                        "url": "images/logo-dw-claro.png",
+                        "mode": "fit"
                       },
                       "width": 85,
                       "height": 77
@@ -6270,8 +6260,8 @@
                       "fill": {
                         "type": "image",
                         "enabled": true,
-                        "url": "images/ChatGPT%20Image%20Aug%2028%2C%202026%2C%2005_33_03%20PM.png",
-                        "mode": "fill"
+                        "url": "images/logo-dw-claro.png",
+                        "mode": "fit"
                       },
                       "width": 85,
                       "height": 77
@@ -26492,28 +26482,6 @@
                   "fontSize": 32,
                   "fontWeight": "700",
                   "letterSpacing": -0.5
-                },
-                {
-                  "type": "frame",
-                  "id": "A95tI",
-                  "name": "Sino",
-                  "width": 40,
-                  "height": 40,
-                  "layout": "none",
-                  "children": [
-                    {
-                      "type": "icon",
-                      "id": "kSe7z",
-                      "x": 4,
-                      "y": 7,
-                      "name": "Icone",
-                      "width": 20,
-                      "height": 20,
-                      "icon": "bell",
-                      "library": "lucide",
-                      "fill": "$ink-mute"
-                    }
-                  ]
                 }
               ]
             }
@@ -26684,6 +26652,9 @@
                       "name": "Imóvel · Residencial Jardim Sul",
                       "width": "fill_container",
                       "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
                         "WT5NX": {
                           "content": "Residencial Jardim Sul"
                         },
@@ -26702,6 +26673,9 @@
                       "name": "Imóvel · Recanto Verde",
                       "width": "fill_container",
                       "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
                         "WT5NX": {
                           "content": "Recanto Verde"
                         },
@@ -26720,6 +26694,9 @@
                       "name": "Imóvel · Alto do Mangueiral",
                       "width": "fill_container",
                       "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
                         "WT5NX": {
                           "content": "Alto do Mangueiral"
                         },
@@ -27424,6 +27401,752 @@
               "descendants": {
                 "GMizc": {
                   "content": "Voltar"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "qBToN",
+      "x": 5410,
+      "y": 1500,
+      "name": "01 · Abertura — sessão terminou",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "justifyContent": "center",
+      "alignItems": "center",
+      "children": [
+        {
+          "id": "i3877D",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "type": "frame",
+          "id": "x9NF0",
+          "name": "Faixa",
+          "width": "fill_container",
+          "layout": "vertical",
+          "padding": [
+            8,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "id": "BKEge",
+              "type": "ref",
+              "ref": "J5DP1Q",
+              "name": "Aviso",
+              "width": "fill_container",
+              "fill": "$warn-soft",
+              "descendants": {
+                "XjHah": {
+                  "fill": "$warn-text",
+                  "icon": "info"
+                },
+                "fZvsg": {
+                  "content": "Sua sessão terminou. Entre de novo com o seu CPF.",
+                  "fill": "$warn-text"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "rectangle",
+          "id": "QVVk2",
+          "fill": {
+            "type": "image",
+            "enabled": true,
+            "url": "images/logo-dw-claro.png",
+            "mode": "fit"
+          },
+          "width": 85,
+          "height": 77
+        },
+        {
+          "type": "frame",
+          "id": "AiLdx",
+          "name": "Imagem",
+          "width": "fill_container",
+          "layout": "vertical",
+          "padding": [
+            18,
+            24,
+            0,
+            24
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "id": "C9K2N",
+              "type": "ref",
+              "ref": "ItjRS",
+              "name": "Mascote abertura — pose acenando",
+              "width": 342,
+              "height": 300
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "FeDCF",
+          "name": "Mensagem",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 10,
+          "padding": [
+            26,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "q4uzaO",
+              "name": "Frase",
+              "fill": "$ink",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Sua casa começa aqui",
+              "lineHeight": 1.15,
+              "fontFamily": "$font",
+              "fontSize": 34,
+              "fontWeight": "700",
+              "letterSpacing": -0.8
+            },
+            {
+              "type": "text",
+              "id": "iuqAy",
+              "name": "Apoio",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Apartamentos do Minha Casa Minha Vida em João Pessoa, com apoio dos programas do governo.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 17,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "fhLux",
+              "name": "Indicador",
+              "gap": 7,
+              "padding": [
+                6,
+                0,
+                0,
+                0
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "ellipse",
+                  "id": "nSVfW",
+                  "name": "Ponto ativo",
+                  "fill": "$ink",
+                  "width": 9,
+                  "height": 9
+                },
+                {
+                  "type": "ellipse",
+                  "id": "n0F0Y",
+                  "name": "Ponto",
+                  "fill": "$divider",
+                  "width": 7,
+                  "height": 7
+                },
+                {
+                  "type": "ellipse",
+                  "id": "l9EL4",
+                  "name": "Ponto",
+                  "fill": "$divider",
+                  "width": 7,
+                  "height": 7
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "u1yEmY",
+          "name": "Espaco",
+          "width": "fill_container",
+          "height": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "XKUCp",
+          "name": "Acoes",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": [
+            0,
+            24,
+            28,
+            24
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "id": "vglC4",
+              "type": "ref",
+              "ref": "YNOPv",
+              "name": "CTA",
+              "width": "fill_container",
+              "descendants": {
+                "FBgdH": {
+                  "content": "Encontrar meu imóvel"
+                }
+              }
+            },
+            {
+              "type": "text",
+              "id": "qyYNo",
+              "name": "Entrar",
+              "fill": "$ink",
+              "content": "Já tenho conta — Entrar",
+              "fontFamily": "$font",
+              "fontSize": 16,
+              "fontWeight": "700"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "q8S1BS",
+      "x": 5860,
+      "y": 1500,
+      "name": "03 · Consentimento — termos mudaram",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "sjCQb",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "id": "MN2Wc",
+          "type": "ref",
+          "ref": "Z3qyw",
+          "name": "App Bar",
+          "width": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "D04q1",
+          "name": "Faixa",
+          "width": "fill_container",
+          "layout": "vertical",
+          "padding": [
+            4,
+            24
+          ],
+          "children": [
+            {
+              "id": "xwJ6H",
+              "type": "ref",
+              "ref": "J5DP1Q",
+              "name": "Aviso",
+              "width": "fill_container",
+              "fill": "$warn-soft",
+              "descendants": {
+                "XjHah": {
+                  "fill": "$warn-text",
+                  "icon": "info"
+                },
+                "fZvsg": {
+                  "content": "Os termos mudaram. Leia e autorize de novo para continuar.",
+                  "fill": "$warn-text"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "zmzKI",
+          "name": "Conteudo",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 14,
+          "padding": [
+            12,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "y4gFc",
+              "name": "Titulo",
+              "fill": "$ink",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Precisamos da sua autorização",
+              "lineHeight": 1.15,
+              "fontFamily": "$font",
+              "fontSize": 30,
+              "fontWeight": "700",
+              "letterSpacing": -0.6
+            },
+            {
+              "type": "frame",
+              "id": "S6I2VR",
+              "name": "Explicacao",
+              "width": "fill_container",
+              "layout": "vertical",
+              "padding": [
+                8,
+                0,
+                0,
+                0
+              ],
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "JV5LK",
+                  "name": "O que pedimos",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "padding": [
+                    16,
+                    0
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "theKp",
+                      "name": "Titulo",
+                      "fill": "$ink",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "O que pedimos",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font",
+                      "fontSize": 18,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "f0gs9",
+                      "name": "Descricao",
+                      "fill": "$ink-soft",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Seu CPF e o seu e-mail.",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "DkmBG",
+                  "name": "Divisor",
+                  "fill": "$divider",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "R6u4b",
+                  "name": "Para que serve",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "padding": [
+                    16,
+                    0
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "zFTfD",
+                      "name": "Titulo",
+                      "fill": "$ink",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Para que serve",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font",
+                      "fontSize": 18,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "b2tz2",
+                      "name": "Descricao",
+                      "fill": "$ink-soft",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Confirmar que é você e mostrar os imóveis da DW.",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "G5X30q",
+                  "name": "Divisor",
+                  "fill": "$divider",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "nBFTr",
+                  "name": "Seus dados",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "padding": [
+                    16,
+                    0
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "h6sVT",
+                      "name": "Titulo",
+                      "fill": "$ink",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Seus dados",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font",
+                      "fontSize": 18,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Ey8OO",
+                      "name": "Descricao",
+                      "fill": "$ink-soft",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Ficam protegidos. Não vendemos nem repassamos suas informações.",
+                      "lineHeight": 1.45,
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "wlWiS",
+              "name": "Divisor",
+              "fill": "$divider",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "type": "frame",
+              "id": "Kadyo",
+              "name": "Autorizacao",
+              "width": "fill_container",
+              "gap": 13,
+              "padding": [
+                6,
+                0,
+                0,
+                0
+              ],
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "N9Tslx",
+                  "name": "Caixa de Marcar",
+                  "width": 26,
+                  "height": 26,
+                  "fill": "$bg-warm",
+                  "cornerRadius": 7,
+                  "stroke": "$ink",
+                  "strokeWidth": 2
+                },
+                {
+                  "type": "text",
+                  "id": "uHiPS",
+                  "name": "Texto",
+                  "fill": "$ink",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Autorizo o uso do meu CPF para me identificar e mostrar os imóveis da DW.",
+                  "lineHeight": 1.45,
+                  "fontFamily": "$font",
+                  "fontSize": 17,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "FtDkf",
+          "name": "Espaco",
+          "width": "fill_container",
+          "height": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "xq6Kd",
+          "name": "Acoes",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 14,
+          "padding": [
+            0,
+            24,
+            28,
+            24
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "id": "X5Hxh",
+              "type": "ref",
+              "ref": "YNOPv",
+              "name": "CTA",
+              "width": "fill_container",
+              "descendants": {
+                "FBgdH": {
+                  "content": "Autorizar e continuar"
+                }
+              }
+            },
+            {
+              "type": "text",
+              "id": "Dm6Yy",
+              "name": "Termos",
+              "fill": "$ink-soft",
+              "content": "Ler os termos completos",
+              "fontFamily": "$font",
+              "fontSize": 16,
+              "fontWeight": "600"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "Jojj8",
+      "x": 6310,
+      "y": 1500,
+      "name": "04 · CPF — erro",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "VGUN9",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "id": "tDfh5",
+          "type": "ref",
+          "ref": "Z3qyw",
+          "name": "App Bar",
+          "width": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "WIoC2",
+          "name": "Conteudo",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": [
+            16,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "sFt6G",
+              "name": "Titulo",
+              "fill": "$ink",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Vamos começar pelo seu CPF",
+              "lineHeight": 1.15,
+              "fontFamily": "$font",
+              "fontSize": 32,
+              "fontWeight": "700",
+              "letterSpacing": -0.7
+            },
+            {
+              "type": "text",
+              "id": "aDezU",
+              "name": "Apoio",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Em poucos segundos você já sabe se pode seguir com a compra.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 17,
+              "fontWeight": "normal"
+            },
+            {
+              "id": "D4d2d",
+              "type": "ref",
+              "ref": "O7k1C",
+              "name": "Campo CPF",
+              "width": "fill_container",
+              "descendants": {
+                "Wl0Sz": {
+                  "content": "CPF"
+                },
+                "hzaU2": {
+                  "stroke": "$warn-text",
+                  "strokeWidth": 2
+                },
+                "D7m6ra": {
+                  "content": "529.982.247-25",
+                  "fill": "$ink"
+                }
+              }
+            },
+            {
+              "type": "frame",
+              "id": "rwBQf",
+              "name": "Erro",
+              "width": "fill_container",
+              "gap": 8,
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "PotBb",
+                  "name": "Icone",
+                  "width": 20,
+                  "height": 20,
+                  "icon": "circle-alert",
+                  "library": "lucide",
+                  "fill": "$warn-text"
+                },
+                {
+                  "type": "text",
+                  "id": "ViLvb",
+                  "name": "Texto",
+                  "fill": "$warn-text",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Muitas tentativas. Espere alguns minutos e tente de novo.",
+                  "lineHeight": 1.35,
+                  "fontFamily": "$font",
+                  "fontSize": 16,
+                  "fontWeight": "600"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "HNVj7",
+              "name": "Nota",
+              "width": "fill_container",
+              "gap": 9,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "ZXKQw",
+                  "name": "Icone",
+                  "width": 20,
+                  "height": 20,
+                  "icon": "lock",
+                  "library": "lucide",
+                  "fill": "$ink-mute"
+                },
+                {
+                  "type": "text",
+                  "id": "PMLYF",
+                  "name": "Texto",
+                  "fill": "$ink-mute",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Usamos o seu CPF para identificar você e mostrar os imóveis da DW.",
+                  "lineHeight": 1.45,
+                  "fontFamily": "$font",
+                  "fontSize": 15,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "vDBT1",
+          "name": "Espaco",
+          "width": "fill_container",
+          "height": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "ieNKE",
+          "name": "Acoes",
+          "width": "fill_container",
+          "layout": "vertical",
+          "padding": [
+            0,
+            24,
+            28,
+            24
+          ],
+          "children": [
+            {
+              "id": "r46oq",
+              "type": "ref",
+              "ref": "YNOPv",
+              "name": "CTA",
+              "width": "fill_container",
+              "descendants": {
+                "FBgdH": {
+                  "content": "Iniciar análise"
                 }
               }
             }
