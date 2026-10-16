@@ -54,6 +54,7 @@
       "devDependencies": {
         "@capacitor/android": "8.5.3",
         "@capacitor/cli": "8.5.3",
+        "@dw-aprova/api": "workspace:*",
         "@playwright/test": "1.56.1",
         "@storybook/react-vite": "10.6.0",
         "@tailwindcss/vite": "4.3.3",
