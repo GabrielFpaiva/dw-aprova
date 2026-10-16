@@ -1,0 +1,45 @@
+import { TERMOS_VIGENTES } from '../../../api/src/identificacao/objects/termos'
+import type { Cliente } from './cliente'
+import type {
+	Empreendimento,
+	ItemDaVitrine,
+	Jornada,
+	PreferenciaAndar,
+	RespostaDaIdentificacao,
+	RespostaDaVerificacao,
+	RespostaDoContato,
+	RespostaDoCredito,
+} from './tipos'
+
+const post = (corpo: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(corpo) })
+const publico = { autenticado: false }
+
+/**
+ * As rotas que o app chama. O `codigoCorretor` vai na verificação, que é onde a API o usa: é lá que o cliente novo
+ * nasce com o corretor do link (`VerificarCodigo`). Na identificação ele é aceito e ignorado.
+ */
+export function criarApi(c: Cliente) {
+	return {
+		identificar: (cpf: string) =>
+			c.pedir<RespostaDaIdentificacao>(
+				'/clientes/identificacao',
+				post({ cpf, aceite: { versao: TERMOS_VIGENTES } }),
+				publico,
+			),
+		informarContato: (desafioId: string, email: string) =>
+			c.pedir<RespostaDoContato>('/clientes/identificacao/contato', post({ desafioId, email }), publico),
+		reenviar: (desafioId: string) =>
+			c.pedir<RespostaDoContato>('/clientes/identificacao/reenviar', post({ desafioId }), publico),
+		verificarCodigo: (p: { desafioId: string; codigo: string; cpf: string; codigoCorretor?: string }) =>
+			c.pedir<RespostaDaVerificacao>('/clientes/identificacao/codigo', post(p), publico),
+		obterJornada: () => c.pedir<Jornada>('/jornada'),
+		avaliarCredito: () => c.pedir<RespostaDoCredito>('/jornada/credito', post({})),
+		vitrine: () => c.pedir<{ empreendimentos: ItemDaVitrine[] }>('/vitrine/empreendimentos', {}, publico),
+		obterEmpreendimento: (id: string) =>
+			c.pedir<{ empreendimento: Empreendimento }>(`/empreendimentos/${encodeURIComponent(id)}`),
+		registrarInteresse: (p: { empreendimentoId: string; preferenciaAndar: PreferenciaAndar }) =>
+			c.pedir<{ id: string }>('/interesses', post(p)),
+	}
+}
+
+export type Api = ReturnType<typeof criarApi>

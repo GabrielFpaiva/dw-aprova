@@ -1,0 +1,35 @@
+{
+	"pen": "../../design/dw-aprova-e-hub.pen",
+	"targetsDir": "../../design/telas-app",
+	"outDir": "../../design/fidelity-app",
+	"storyRoots": ["src"],
+	"storybook": {
+		"build": ["bun", "run", "storybook:build"],
+		"static": "../../design/fidelity-app/storybook-static"
+	},
+	"catalogSelector": null,
+	"groups": {
+		"app-entrada": [
+			{ "node": "vHulV", "label": "01 · Abertura" },
+			{ "node": "qBToN", "label": "01 · Abertura — sessão terminou" },
+			{ "node": "oG4QT", "label": "03 · Consentimento" },
+			{ "node": "q8S1BS", "label": "03 · Consentimento — termos mudaram" },
+			{ "node": "cRRk4", "label": "04 · CPF" },
+			{ "node": "Jojj8", "label": "04 · CPF — erro" },
+			{ "node": "xk62A", "label": "04.1 · E-mail" },
+			{ "node": "sdlnV", "label": "04.2 · Código" },
+			{ "node": "aUzdz", "label": "04.2 · Código — erro" },
+			{ "node": "J6jWy", "label": "04.3 · Fale com a DW" }
+		],
+		"app-explorar": [
+			{ "node": "BFXIr", "label": "05 · Analisando" },
+			{ "node": "A96eq", "label": "06 · Resultado — pode continuar" },
+			{ "node": "LFONu", "label": "07 · Resultado — precisa avaliar" },
+			{ "node": "m4I76", "label": "13 · Explorar" },
+			{ "node": "b5q7L", "label": "13 · Explorar — com aviso" },
+			{ "node": "y8fQz", "label": "16 · Detalhe do imóvel" },
+			{ "node": "Yhmcp", "label": "17 · Confirmar interesse" },
+			{ "node": "i0RHZW", "label": "C2 · Tab Bar — só Explorar" }
+		]
+	}
+}

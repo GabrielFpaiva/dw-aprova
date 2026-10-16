@@ -13,6 +13,9 @@
 			"!**/exports",
 			// placar, capturas e Storybook estático da régua de fidelidade: tudo gerado
 			"!**/design/fidelity",
+			// o mesmo, do app do cliente (task 29, frente 3), e o projeto Android que o `cap add` gera
+			"!**/design/fidelity-app",
+			"!**/packages/app/android",
 			"!**/src/shared/db/drizzle/migrations",
 			// escrito pelo `supabase link`. E ignorado pelo git, mas o Biome nao le .gitignore
 			// aninhado, entao sem isto o lint quebra na maquina de quem linkou o projeto — e nao

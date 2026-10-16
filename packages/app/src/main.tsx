@@ -1,0 +1,42 @@
+import '@fontsource/nunito-sans/400.css'
+import '@fontsource/nunito-sans/600.css'
+import '@fontsource/nunito-sans/700.css'
+import '@fontsource/nunito-sans/800.css'
+import './estilos.css'
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { RouterProvider } from '@tanstack/react-router'
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { ErroDaApi } from './api/erros'
+import { criarDependencias } from './contexto'
+import { criarAoErroDeSessao } from './lib/sessaoCaiu'
+import { criarRouterDoApp } from './rotas/arvore'
+
+const { sessao, api } = criarDependencias()
+
+const aoErro = (erro: unknown) => aoErroDeSessao(erro)
+const queryClient = new QueryClient({
+	queryCache: new QueryCache({ onError: aoErro }),
+	mutationCache: new MutationCache({ onError: aoErro }),
+	defaultOptions: {
+		queries: {
+			retry: (falhas, erro) => !(erro instanceof ErroDaApi) && falhas < 2,
+			refetchOnWindowFocus: false,
+		},
+	},
+})
+const router = criarRouterDoApp({ queryClient, sessao, api })
+const aoErroDeSessao = criarAoErroDeSessao({
+	queryClient,
+	irParaAbertura: () => void router.navigate({ to: '/abertura', search: { aviso: 'sessao' }, replace: true }),
+})
+
+const raiz = document.getElementById('raiz')
+if (!raiz) throw new Error('index.html sem #raiz')
+createRoot(raiz).render(
+	<StrictMode>
+		<QueryClientProvider client={queryClient}>
+			<RouterProvider router={router} />
+		</QueryClientProvider>
+	</StrictMode>,
+)

@@ -1,0 +1,6 @@
+dist/
+android/app/build/
+android/build/
+android/.gradle/
+test-results/
+playwright-report/
