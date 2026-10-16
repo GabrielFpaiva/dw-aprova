@@ -4,6 +4,9 @@ import { alcanca, escopoDe } from '@cliente/objects'
 import { ClienteRepository } from '@cliente/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { SessaoRepository } from '@identificacao/repositories'
+import type { ApplicationErrors as ErrosDoLead } from '@lead/errors'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { LeadRepository } from '@lead/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
 import { EmailSchema } from '@shared/objects/Email'
@@ -32,6 +35,11 @@ export const EditarContatoDoClienteOutputSchema = z.object({
  * **O e-mail mudou, as sessões do app caem.** O código de acesso vai para o e-mail do cadastro; quem entrou com o
  * e-mail de antes não pode seguir dentro.
  *
+ * **O telefone vai também à cópia do lead** (decisão do Gabriel, 16/10), como na correção do titular
+ * (`corrigirCopiaDoContato`), e é recusado (`TELEFONE_DE_OUTRO_LEAD`) quando já está em outro lead: seriam a mesma
+ * pessoa, e quem junta é o vínculo do Gerente. Travas: o cliente e depois o lead dele, a ordem do `CorrigirDados`.
+ * A conferência não trava a captura: um lead novo com o mesmo WhatsApp no mesmo instante passa (aceito).
+ *
  * Pode o corretor da carteira e o Gerente (o mesmo alcance de `DeclararRenda`, mais o Gerente). A auditoria diz os
  * campos, nunca os valores.
  */
@@ -49,6 +57,7 @@ export class EditarContatoDoCliente extends Handler<
 	constructor(
 		private readonly clientes: ClienteRepository,
 		private readonly sessoes: SessaoRepository,
+		private readonly leads: LeadRepository,
 	) {
 		super()
 	}
@@ -59,8 +68,22 @@ export class EditarContatoDoCliente extends Handler<
 			if (!cliente || !alcanca(escopoDe(ctx.usuario as AuthenticatedUser), cliente.corretorId?.value ?? null))
 				throw new BaseError<ApplicationErrors>('CLIENTE_NAO_ENCONTRADO')
 
-			const campos = cliente.editarContato({ email: input.email, telefone: input.telefone })
+			const noCadastro = cliente.editarContato({ email: input.email, telefone: input.telefone })
+			const lead =
+				input.telefone !== undefined ? await this.leads.findByClienteIdForUpdate(cliente.id.value, tx) : null
+			const naCopia = lead ? lead.corrigirCopiaDoContato({ telefone: input.telefone }) : []
+			const campos = (['email', 'telefone'] as const).filter(
+				c => noCadastro.includes(c) || (naCopia as string[]).includes(c),
+			)
+			if (
+				input.telefone !== undefined &&
+				campos.includes('telefone') &&
+				(await this.leads.existeOutroComTelefone(input.telefone, lead?.id.value ?? null, tx))
+			)
+				throw new BaseError<ErrosDoLead>('TELEFONE_DE_OUTRO_LEAD')
+
 			await this.clientes.save(cliente, tx)
+			if (lead && naCopia.length > 0) await this.leads.gravarContato(lead, tx)
 			const sessoesRevogadas = campos.includes('email')
 				? await this.sessoes.revogarDoCliente(cliente.id.value, new Date(), tx)
 				: 0

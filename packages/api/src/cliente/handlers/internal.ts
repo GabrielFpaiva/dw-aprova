@@ -31,5 +31,7 @@ export const rotasInternas: RouteRegistrar = rota => {
 		erros: { CLIENTE_NAO_ENCONTRADO: 404 },
 	})
 	/** O e-mail e o telefone pelo Hub (task 29). Mudar o e-mail derruba as sessões do app. */
-	rota.patch('/clientes/:id/contato', EditarContatoDoCliente, { erros: { CLIENTE_NAO_ENCONTRADO: 404 } })
+	rota.patch('/clientes/:id/contato', EditarContatoDoCliente, {
+		erros: { CLIENTE_NAO_ENCONTRADO: 404, TELEFONE_DE_OUTRO_LEAD: 409 },
+	})
 }

@@ -7,7 +7,7 @@ import { cliente as clienteTable, lead as leadTable } from '@shared/db/drizzle/s
 import type { Pagina } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, asc, desc, eq, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, ne, or, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { LeadRepository } from './LeadRepository'
 
@@ -268,6 +268,19 @@ export class DrizzleLeadRepository extends LeadRepository {
 	 * O índice parcial arbitra o WhatsApp repetido; o erro dele vira `TELEFONE_DE_OUTRO_LEAD` dentro de um
 	 * savepoint, para a transação de quem chama não ficar abortada (a correção é recusada inteira).
 	 */
+	async existeOutroComTelefone(
+		telefone: string,
+		excetoId: string | null,
+		tx?: Transaction,
+	): Promise<boolean> {
+		const [linha] = await (tx ?? db)
+			.select({ id: leadTable.id })
+			.from(leadTable)
+			.where(and(eq(leadTable.telefone, telefone), excetoId ? ne(leadTable.id, excetoId) : undefined))
+			.limit(1)
+		return linha !== undefined
+	}
+
 	async gravarContato(entity: Lead, tx?: Transaction): Promise<void> {
 		const gravar = (conn: Transaction) =>
 			conn

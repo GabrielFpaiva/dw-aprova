@@ -131,6 +131,8 @@ export function mensagemDoErroDaEntrega(erro: unknown): string {
  */
 export function mensagemDoErroDoContato(erro: unknown): string {
 	if (erro instanceof ErroDaApi && erro.status === 400) return 'Confira o e-mail e o telefone.'
+	if (erro instanceof ErroDaApi && erro.codigo === 'TELEFONE_DE_OUTRO_LEAD')
+		return 'Este telefone já está em outro lead.'
 	if (erro instanceof ErroDaApi && erro.status === 404)
 		return 'Este cliente não está mais no seu alcance. Atualize a página.'
 	return mensagemDoErro(erro)

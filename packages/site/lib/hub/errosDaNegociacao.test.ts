@@ -197,6 +197,9 @@ describe('hub · erros do Editar contato (task 29)', () => {
 			'Confira o e-mail e o telefone.',
 		)
 		expect(mensagemDoErroDoContato(new ErroDaApi(400, null))).toBe('Confira o e-mail e o telefone.')
+		expect(mensagemDoErroDoContato(new ErroDaApi(409, 'TELEFONE_DE_OUTRO_LEAD'))).toBe(
+			'Este telefone já está em outro lead.',
+		)
 	})
 	it('cliente inexistente ou fora da carteira diz que saiu do alcance', () => {
 		expect(mensagemDoErroDoContato(new ErroDaApi(404, 'CLIENTE_NAO_ENCONTRADO'))).toBe(
