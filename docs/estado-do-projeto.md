@@ -239,11 +239,17 @@ Não vaza: os documentos, a foto, nem a capacidade de avançar a jornada de algu
 Ninguém está exposto hoje porque `packages/app` não existe. A decisão está registrada como
 requisito da task **`App do cliente · Onboarding até criar a conta`** (ClickUp `86e34a903`).
 
-**Código antes do token (task 29, frente 1, 15/10; PR a abrir):** a camada 3 existe na API.
+**Código antes do token (task 29, frente 1, #269, em produção desde 16/10):** a camada 3 existe na API.
 `POST /clientes/identificacao` responde 202 sem token e manda um código de 6 dígitos ao e-mail; o token
 só sai em `POST /clientes/identificacao/codigo`, com refresh de 30 dias (`/clientes/sessao/renovar`).
 Completam o fluxo `/clientes/identificacao/contato` e `/reenviar`. O cliente do app fica sem corretor
-até verificar, e trocar o e-mail revoga as sessões do app. Código e refresh só em hash sha256.
+até verificar, e trocar o e-mail revoga as sessões do app. Código e refresh só em hash (HMAC com pepper).
+
+**Documentos da entrada (task 29, frente 2, 16/10; PR a abrir):** o onboarding do app segue a régua da primeira
+leva do Hub (`documentosDeRendaNaEntrada`, em `documento/objects/Exigencias.ts`): 2 contracheques para a renda
+formal e para as duas rendas, nenhum para a informal, que passa direto a "documentos completos" e vai explorar os
+imóveis. O extrato do informal fica na segunda leva. O passo em que o cliente escolhe a renda no app ainda não tem
+endpoint: vai com as telas do app (frente 3).
 
 **Contenção atual (task 52, camadas 1 e 2):** sem `APP_DO_CLIENTE_ABERTO=true`, as rotas de escrita do app,
 a identificação inclusive, respondem 404 (`shared/http/middlewares/PortaDoApp.ts`). Sem token novo, a

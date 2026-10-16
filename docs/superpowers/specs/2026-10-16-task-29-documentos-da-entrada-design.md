@@ -54,10 +54,12 @@ depende da quantidade: o documento do onboarding nunca conta como reenvio.
 
 ## API
 
-- `EnviarDocumentoDoOnboarding`: renda que não pede documento (informal) é `DOCUMENTO_NAO_EXIGIDO`, 409. As outras
+- `EnviarDocumentoDoOnboarding`: renda que não pede documento (informal) é `TIPO_NAO_EXIGIDO`, 409, o código que o
+  anexo do Hub já usa para tipo que a leva não pede. As outras
   mandam `CONTRACHEQUE`. Reenviar depois de uma devolução continua valendo: a contagem para no exigido, como hoje
   para no 4.
-- `ConfirmarDocumentoDoOnboarding`: passa a renda do cliente a `registrarDocumentoDeRenda`.
+- `ConfirmarDocumentoDoOnboarding`: passa a renda do cliente a `registrarDocumentoDeRenda`; sem renda, recusa com
+  `TIPO_RENDA_NAO_ESCOLHIDO`, como o envio.
 - `ObterJornada`: `documentosExigidos` pela renda do cliente (0 ou 2). A renda nula conta 0.
 - `AvaliarCreditoDaJornada` e `AplicarResultadoDeCredito` já passam a renda a `telaAtual`; não mudam.
 
@@ -78,7 +80,7 @@ Todos de dentro de `packages/api` (`bun test`), com o Postgres na 5437.
 - **`Jornada`:** o informal cai em `DOCUMENTOS_PENDENTES` com a tela de explorar ao escolher a renda; o formal
   completa com 2 e a tela vira a de explorar; o terceiro envio do formal não passa de 2; `enviarParaAnalise` recusa
   o formal com 1 e aceita o informal com 0; `restore` recusa 3.
-- **`EnviarDocumentoDoOnboarding`:** o informal recebe `DOCUMENTO_NAO_EXIGIDO` e nenhum documento é criado; o
+- **`EnviarDocumentoDoOnboarding`:** o informal recebe `TIPO_NAO_EXIGIDO` e nenhum documento é criado; o
   formal cria um contracheque.
 - **`ObterJornada`:** `documentosExigidos` 0 para o informal e 2 para o formal.
 - **Prova do vermelho:** com a quantidade de volta a 4, o teste da tela de explorar do formal com 2 falha.
