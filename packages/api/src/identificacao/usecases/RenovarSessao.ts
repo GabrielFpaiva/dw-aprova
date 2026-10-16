@@ -72,6 +72,7 @@ export class RenovarSessao extends Handler<
 					return {
 						invalida: false as const,
 						clienteId: sessao.clienteId,
+						sessaoId: seguinte.id.value,
 						refreshToken,
 						refreshExpiraEm: seguinte.expiraEm,
 					}
@@ -97,6 +98,7 @@ export class RenovarSessao extends Handler<
 			return {
 				invalida: false as const,
 				clienteId: sessao.clienteId,
+				sessaoId: seguinte.id.value,
 				refreshToken,
 				refreshExpiraEm: seguinte.expiraEm,
 			}
@@ -106,7 +108,7 @@ export class RenovarSessao extends Handler<
 				console.warn('[api] alarme: refresh do app reaproveitado; sessões revogadas')
 			throw new BaseError<ApplicationErrors>('SESSAO_INVALIDA')
 		}
-		const { token, expiraEm } = await emitirTokenDeCliente(resultado.clienteId)
+		const { token, expiraEm } = await emitirTokenDeCliente(resultado.clienteId, resultado.sessaoId)
 		return {
 			token,
 			expiraEm,

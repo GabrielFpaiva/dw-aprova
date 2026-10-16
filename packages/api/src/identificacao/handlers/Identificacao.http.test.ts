@@ -144,7 +144,7 @@ describe('identificação do app por HTTP', () => {
 		expect(await jornada.json()).toMatchObject({ estado: 'CPF_INFORMADO' })
 	})
 
-	it('o refresh renova, e o antigo usado de novo depois de 30 s dá 401 e derruba o novo', async () => {
+	it('o refresh renova, e o antigo usado de novo depois de 30 s dá 401 e derruba o novo, token curto inclusive', async () => {
 		const { desafioId } = (await (await post('/clientes/identificacao', { cpf: CPF_NOVO })).json()) as {
 			desafioId: string
 		}
@@ -155,13 +155,21 @@ describe('identificação do app por HTTP', () => {
 
 		const renovado = await post('/clientes/sessao/renovar', { refreshToken: antigo })
 		expect(renovado.status).toBe(200)
-		const { refreshToken: novo } = (await renovado.json()) as { refreshToken: string }
+		const { refreshToken: novo, token: curto } = (await renovado.json()) as {
+			refreshToken: string
+			token: string
+		}
+		const jornada = () => app.request('/jornada', { headers: { authorization: `Bearer ${curto}` } })
+		// vivo, o token curto identifica o cliente: 404 é "sem jornada", não 401
+		expect((await jornada()).status).toBe(404)
 
 		// passados os 30 s da repetição tolerada, o reuso é alarme
 		setSystemTime(new Date(Date.now() + 31_000))
 		try {
 			expect((await post('/clientes/sessao/renovar', { refreshToken: antigo })).status).toBe(401)
 			expect((await post('/clientes/sessao/renovar', { refreshToken: novo })).status).toBe(401)
+			// a sessão caiu, e o token curto que saiu dela cai junto, antes dos 30 minutos
+			expect((await jornada()).status).toBe(401)
 		} finally {
 			setSystemTime()
 		}

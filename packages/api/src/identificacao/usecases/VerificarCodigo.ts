@@ -132,14 +132,14 @@ export class VerificarCodigo extends Handler<
 				clienteId,
 				dados: { desafioId: desafio.id.value, novo, ...(novo && doLink ? { corretorId: doLink } : {}) },
 			})
-			return { clienteId, novo, refreshToken, refreshExpiraEm: sessao.expiraEm }
+			return { clienteId, novo, sessaoId: sessao.id.value, refreshToken, refreshExpiraEm: sessao.expiraEm }
 		})
 		if ('errado' in resultado) throw resultado.errado
-		const { novo, ...sessao } = resultado
+		const { novo, sessaoId, ...sessao } = resultado
 		// commit feito: a vaga só fica gasta se o cliente nasceu agora
 		vaga.usada = novo
 
-		const { token, expiraEm } = await emitirTokenDeCliente(sessao.clienteId)
+		const { token, expiraEm } = await emitirTokenDeCliente(sessao.clienteId, sessaoId)
 		return { ...sessao, token, expiraEm }
 	}
 

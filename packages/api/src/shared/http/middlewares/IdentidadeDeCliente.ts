@@ -1,4 +1,4 @@
-import { verificarTokenDeCliente } from '@shared/auth/tokenDeCliente'
+import { verificarClienteDaSessao } from '@shared/auth/tokenDeCliente'
 import { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { createMiddleware } from 'hono/factory'
@@ -31,7 +31,7 @@ function tokenDoHeader(header: string | undefined): string | null {
  * falha que não seja de autenticação — segredo ausente, por exemplo — sobe e vira 500.
  */
 export function criarIdentidadeDeCliente(opcoes: IdentidadeDeClienteOptions = {}) {
-	const verificar = opcoes.verificar ?? verificarTokenDeCliente
+	const verificar = opcoes.verificar ?? verificarClienteDaSessao
 
 	return createMiddleware<HonoEnv>(async (c, next) => {
 		if (c.get('usuario')) return next()
