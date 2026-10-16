@@ -33,6 +33,22 @@ export function exigencias(leva: Leva, renda: TipoRenda | null): Exigencia[] {
 	return renda && INFORMAL.has(renda) ? [{ tipo: TipoDocumento.EXTRATO_BANCARIO, quantidade: 1 }] : []
 }
 
+/**
+ * Quantos documentos de renda o app pede na entrada (task 29, frente 2): os contracheques da primeira leva, a mesma
+ * régua do Hub. Formal e as duas rendas, 2; informal, nenhum (o extrato fica na segunda leva); sem renda, nenhum.
+ * O RG e o comprovante de residência da primeira leva não entram: no app, a identidade é outro passo.
+ */
+export function documentosDeRendaNaEntrada(renda: TipoRenda | null): number {
+	return exigencias('PRIMEIRA', renda)
+		.filter(e => e.tipo === TipoDocumento.CONTRACHEQUE)
+		.reduce((soma, e) => soma + e.quantidade, 0)
+}
+
+/** O maior número que uma jornada pode ter contado: o limite do `restore` da `Jornada`. */
+export const MAXIMO_DE_DOCUMENTOS_NA_ENTRADA = Math.max(
+	...Object.values(TipoRenda).map(documentosDeRendaNaEntrada),
+)
+
 const LEVA: Partial<Record<TipoDocumento, Leva>> = {
 	[TipoDocumento.RG_CPF]: 'PRIMEIRA',
 	[TipoDocumento.COMPROVANTE_RESIDENCIA]: 'PRIMEIRA',
