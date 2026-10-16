@@ -4,10 +4,12 @@ import { Documento } from '@documento/entities'
 import { OrigemDocumento, TipoDocumento } from '@documento/enums'
 import {
 	aceitaAnexo,
+	documentosDeRendaNaEntrada,
 	type Exigencia,
 	exigencias,
 	type Leva,
 	levaDo,
+	MAXIMO_DE_DOCUMENTOS_NA_ENTRADA,
 	oQueFalta,
 	segundaLevaCompleta,
 } from './Exigencias'
@@ -160,5 +162,27 @@ describe('segundaLevaCompleta', () => {
 	it('renda formal (ou não declarada): a segunda leva está completa sem nenhum documento', () => {
 		expect(segundaLevaCompleta(TipoRenda.FORMAL, [], NEG)).toBe(true)
 		expect(segundaLevaCompleta(null, [], NEG)).toBe(true)
+	})
+})
+
+describe('documentos de renda na entrada do app (task 29, frente 2)', () => {
+	it('formal e as duas rendas mandam 2 contracheques; informal e sem renda, nenhum', () => {
+		expect(documentosDeRendaNaEntrada(TipoRenda.FORMAL)).toBe(2)
+		expect(documentosDeRendaNaEntrada(TipoRenda.FORMAL_E_INFORMAL)).toBe(2)
+		expect(documentosDeRendaNaEntrada(TipoRenda.INFORMAL)).toBe(0)
+		expect(documentosDeRendaNaEntrada(null)).toBe(0)
+	})
+
+	it('é a quantidade de contracheques da primeira leva, para toda renda', () => {
+		for (const renda of [null, ...Object.values(TipoRenda)]) {
+			const daLeva = exigencias('PRIMEIRA', renda)
+				.filter(e => e.tipo === TipoDocumento.CONTRACHEQUE)
+				.reduce((soma, e) => soma + e.quantidade, 0)
+			expect(documentosDeRendaNaEntrada(renda)).toBe(daLeva)
+		}
+	})
+
+	it('o máximo é o da renda que mais pede', () => {
+		expect(MAXIMO_DE_DOCUMENTOS_NA_ENTRADA).toBe(2)
 	})
 })

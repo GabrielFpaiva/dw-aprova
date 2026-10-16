@@ -169,10 +169,10 @@ export const documento = pgTable(
 		 * Um documento vivo por tipo, por negociação. Duplo clique no botão anexar reproduz
 		 * isso no primeiro dia de uso.
 		 *
-		 * **`negociacao_id is not null` não é detalhe.** O onboarding exige QUATRO documentos
-		 * do mesmo tipo — quatro contracheques para CLT, quatro extratos para autônomo, que é
-		 * o que `DOCUMENTOS_EXIGIDOS = 4` da Jornada conta. Sem este recorte, o segundo
-		 * contracheque de todo cliente seria recusado. Onde não há negociação não há checklist
+		 * **`negociacao_id is not null` não é detalhe.** O onboarding pede mais de um documento
+		 * do mesmo tipo — dois contracheques para a renda formal, o que
+		 * `documentosDeRendaNaEntrada` conta. Sem este recorte, o segundo contracheque de todo
+		 * cliente seria recusado. Onde não há negociação não há checklist
 		 * de tipos distintos, e sim uma sequência.
 		 *
 		 * De quebra, o índice nunca vê nulo em `negociacao_id`, então não precisa de

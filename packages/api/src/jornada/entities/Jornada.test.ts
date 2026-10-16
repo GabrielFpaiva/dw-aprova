@@ -18,9 +18,9 @@ const ateIdentidadeConfirmada = () => {
 
 const ateEmAnalise = () => {
 	const j = ateIdentidadeConfirmada()
-	j.rendaInformada()
-	for (let i = 0; i < 4; i++) j.registrarDocumentoDeRenda()
-	j.enviarParaAnalise()
+	j.rendaInformada(TipoRenda.FORMAL)
+	for (let i = 0; i < 2; i++) j.registrarDocumentoDeRenda()
+	j.enviarParaAnalise(TipoRenda.FORMAL)
 	return j
 }
 
@@ -38,8 +38,8 @@ describe('Jornada', () => {
 			expect(novaJornada().documentosEnviados).toBe(0)
 		})
 
-		it('exige quatro documentos de renda', () => {
-			expect(novaJornada().documentosExigidos).toBe(4)
+		it('o formal exige dois contracheques', () => {
+			expect(novaJornada().documentosExigidos(TipoRenda.FORMAL)).toBe(2)
 		})
 	})
 
@@ -175,13 +175,13 @@ describe('Jornada', () => {
 	describe('pré-aprovação', () => {
 		it('o passo da renda leva a TIPO_RENDA_ESCOLHIDO; a renda em si é do cliente', () => {
 			const j = ateIdentidadeConfirmada()
-			j.rendaInformada()
+			j.rendaInformada(TipoRenda.FORMAL)
 			expect(j.estado).toBe(EstadoJornada.TIPO_RENDA_ESCOLHIDO)
 		})
 
 		it('conta cada documento de renda enviado', () => {
 			const j = ateIdentidadeConfirmada()
-			j.rendaInformada()
+			j.rendaInformada(TipoRenda.FORMAL)
 			j.registrarDocumentoDeRenda()
 			j.registrarDocumentoDeRenda()
 			expect(j.documentosEnviados).toBe(2)
@@ -195,17 +195,17 @@ describe('Jornada', () => {
 
 		it('não deixa mandar para análise com documento faltando', () => {
 			const j = ateIdentidadeConfirmada()
-			j.rendaInformada()
+			j.rendaInformada(TipoRenda.FORMAL)
 			j.registrarDocumentoDeRenda()
-			expect(() => j.enviarParaAnalise()).toThrow(BaseError)
+			expect(() => j.enviarParaAnalise(TipoRenda.FORMAL)).toThrow(BaseError)
 		})
 
-		it('manda para análise com os quatro documentos', () => {
+		it('manda para análise com os dois contracheques', () => {
 			expect(ateEmAnalise().estado).toBe(EstadoJornada.EM_ANALISE)
 		})
 
-		it('não conta mais que quatro documentos', () => {
-			expect(ateEmAnalise().documentosEnviados).toBe(4)
+		it('não conta mais que dois contracheques', () => {
+			expect(ateEmAnalise().documentosEnviados).toBe(2)
 		})
 	})
 
@@ -225,7 +225,7 @@ describe('Jornada', () => {
 		it('pendente devolve uma vaga de documento', () => {
 			const j = ateEmAnalise()
 			j.preAprovacaoPendente()
-			expect(j.documentosEnviados).toBe(3)
+			expect(j.documentosEnviados).toBe(1)
 		})
 
 		it('recusada encerra a jornada', () => {
@@ -270,32 +270,6 @@ describe('Jornada', () => {
 			expect(ateEmAnalise().telaAtual(TipoRenda.INFORMAL)).toBe(TelaId.EXPLORAR)
 		})
 
-		/**
-		 * Review da #217 (Codex, P2): em produção ninguém chama `enviarParaAnalise()` — o
-		 * `ConfirmarDocumentoDoOnboarding` só chama `registrarDocumentoDeRenda()`. Com os quatro documentos
-		 * enviados a jornada fica em DOCUMENTOS_PENDENTES, e é aí que o cliente esperava outra pessoa sem nada
-		 * para fazer, na tela de documentos. Pelo caminho real, ele vai explorar.
-		 */
-		it('com os quatro documentos enviados pelo caminho real, o cliente vai explorar', () => {
-			for (const renda of [TipoRenda.FORMAL, TipoRenda.INFORMAL, TipoRenda.FORMAL_E_INFORMAL]) {
-				const j = ateIdentidadeConfirmada()
-				j.rendaInformada()
-				for (let i = 0; i < 4; i++) j.registrarDocumentoDeRenda()
-
-				expect(j.estado).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
-				expect(j.telaAtual(renda)).toBe(TelaId.EXPLORAR)
-			}
-		})
-
-		it('faltando documento, continua na lista do passo', () => {
-			const j = ateIdentidadeConfirmada()
-			j.rendaInformada()
-			for (let i = 0; i < 3; i++) j.registrarDocumentoDeRenda()
-
-			expect(j.telaAtual(TipoRenda.FORMAL)).toBe(TelaId.DOCUMENTOS_CLT)
-			expect(j.telaAtual(TipoRenda.INFORMAL)).toBe(TelaId.DOCUMENTOS_AUTONOMO)
-		})
-
 		it('nenhum estado devolve tela de espera por outra pessoa (05G em análise, 07 precisa avaliar)', () => {
 			for (const estado of Object.values(EstadoJornada)) {
 				const j = Jornada.restore({
@@ -322,22 +296,9 @@ describe('Jornada', () => {
 
 		it('formal, e formal e informal, abrem a lista de contracheques', () => {
 			const j = ateIdentidadeConfirmada()
-			j.rendaInformada()
+			j.rendaInformada(TipoRenda.FORMAL)
 			expect(j.telaAtual(TipoRenda.FORMAL)).toBe(TelaId.DOCUMENTOS_CLT)
 			expect(j.telaAtual(TipoRenda.FORMAL_E_INFORMAL)).toBe(TelaId.DOCUMENTOS_CLT)
-		})
-
-		it('informal abre a lista de extratos', () => {
-			const j = ateIdentidadeConfirmada()
-			j.rendaInformada()
-			expect(j.telaAtual(TipoRenda.INFORMAL)).toBe(TelaId.DOCUMENTOS_AUTONOMO)
-		})
-
-		it('informal com documento pendente continua na lista de extratos', () => {
-			const j = ateIdentidadeConfirmada()
-			j.rendaInformada()
-			j.registrarDocumentoDeRenda()
-			expect(j.telaAtual(TipoRenda.INFORMAL)).toBe(TelaId.DOCUMENTOS_AUTONOMO)
 		})
 
 		it('CONTA_CRIADA manda para Explorar', () => {
@@ -360,18 +321,89 @@ describe('Jornada', () => {
 		})
 	})
 
+	describe('documentos da entrada pela renda (task 29, frente 2)', () => {
+		it('o informal não tem documento: ao escolher a renda, a lista está completa e ele vai explorar', () => {
+			const j = ateIdentidadeConfirmada()
+			j.rendaInformada(TipoRenda.INFORMAL)
+			expect(j.estado).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
+			expect(j.documentosExigidos(TipoRenda.INFORMAL)).toBe(0)
+			expect(j.telaAtual(TipoRenda.INFORMAL)).toBe(TelaId.EXPLORAR)
+		})
+
+		it('o informal não manda documento de renda e segue para análise com 0', () => {
+			const j = ateIdentidadeConfirmada()
+			j.rendaInformada(TipoRenda.INFORMAL)
+			j.enviarParaAnalise(TipoRenda.INFORMAL)
+			expect(j.estado).toBe(EstadoJornada.EM_ANALISE)
+		})
+
+		it('o formal e as duas rendas completam com 2 contracheques', () => {
+			for (const renda of [TipoRenda.FORMAL, TipoRenda.FORMAL_E_INFORMAL]) {
+				const j = ateIdentidadeConfirmada()
+				j.rendaInformada(renda)
+				expect(j.estado).toBe(EstadoJornada.TIPO_RENDA_ESCOLHIDO)
+				expect(j.telaAtual(renda)).toBe(TelaId.DOCUMENTOS_CLT)
+				j.registrarDocumentoDeRenda()
+				expect(j.telaAtual(renda)).toBe(TelaId.DOCUMENTOS_CLT)
+				j.registrarDocumentoDeRenda()
+				expect(j.estado).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
+				expect(j.telaAtual(renda)).toBe(TelaId.EXPLORAR)
+			}
+		})
+
+		it('o reenvio depois de 2 não passa de 2', () => {
+			const j = ateIdentidadeConfirmada()
+			j.rendaInformada(TipoRenda.FORMAL)
+			for (let i = 0; i < 3; i++) j.registrarDocumentoDeRenda()
+			expect(j.documentosEnviados).toBe(2)
+		})
+
+		it('o formal com 1 não vai para análise', () => {
+			const j = ateIdentidadeConfirmada()
+			j.rendaInformada(TipoRenda.FORMAL)
+			j.registrarDocumentoDeRenda()
+			expect(() => j.enviarParaAnalise(TipoRenda.FORMAL)).toThrow(BaseError)
+		})
+
+		it('contracheque confirmado com a renda já informal conta, e a volta para formal não pede um terceiro', () => {
+			const j = ateIdentidadeConfirmada()
+			j.rendaInformada(TipoRenda.FORMAL)
+			j.registrarDocumentoDeRenda()
+			j.registrarDocumentoDeRenda()
+			expect(j.documentosEnviados).toBe(2)
+			expect(j.telaAtual(TipoRenda.FORMAL)).toBe(TelaId.EXPLORAR)
+		})
+
+		it('formal no app e informal no Hub antes do primeiro envio: a lista está completa e ele vai explorar', () => {
+			const j = ateIdentidadeConfirmada()
+			j.rendaInformada(TipoRenda.FORMAL)
+			expect(j.estado).toBe(EstadoJornada.TIPO_RENDA_ESCOLHIDO)
+			expect(j.telaAtual(TipoRenda.INFORMAL)).toBe(TelaId.EXPLORAR)
+			expect(j.telaAtual(TipoRenda.FORMAL)).toBe(TelaId.DOCUMENTOS_CLT)
+		})
+
+		it('a renda trocada no Hub de informal para formal volta a pedir os 2 contracheques', () => {
+			const j = ateIdentidadeConfirmada()
+			j.rendaInformada(TipoRenda.INFORMAL)
+			expect(j.telaAtual(TipoRenda.FORMAL)).toBe(TelaId.DOCUMENTOS_CLT)
+			j.registrarDocumentoDeRenda()
+			j.registrarDocumentoDeRenda()
+			expect(j.telaAtual(TipoRenda.FORMAL)).toBe(TelaId.EXPLORAR)
+		})
+	})
+
 	describe('restore', () => {
 		it('reconstrói mantendo o estado e o id', () => {
 			const j = Jornada.restore({
 				id: '9c2b8e41-77a3-4f6d-b0e5-1a2c3d4e5f60',
 				clienteId: CLIENTE_ID,
 				estado: EstadoJornada.EM_ANALISE,
-				documentosEnviados: 4,
+				documentosEnviados: 2,
 			})
 
 			expect(j.id.value).toBe('9c2b8e41-77a3-4f6d-b0e5-1a2c3d4e5f60')
 			expect(j.estado).toBe(EstadoJornada.EM_ANALISE)
-			expect(j.documentosEnviados).toBe(4)
+			expect(j.documentosEnviados).toBe(2)
 		})
 	})
 
@@ -382,7 +414,7 @@ describe('Jornada', () => {
 			id: '9c2b8e41-77a3-4f6d-b0e5-1a2c3d4e5f60',
 			clienteId: CLIENTE_ID,
 			estado: EstadoJornada.EM_ANALISE,
-			documentosEnviados: 4,
+			documentosEnviados: 2,
 			...over,
 		})
 
@@ -406,7 +438,7 @@ describe('Jornada', () => {
 		})
 
 		it('recusa documentos enviados acima do exigido', () => {
-			esperaCorrompida({ documentosEnviados: 5 })
+			esperaCorrompida({ documentosEnviados: 3 })
 		})
 
 		it('recusa documentos enviados fracionado', () => {

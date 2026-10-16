@@ -209,8 +209,8 @@ function contrato(nome: string, repositorio: () => DocumentoRepository, preparar
 		})
 
 		/**
-		 * O onboarding pede quatro contracheques do mesmo tipo (`QUANTIDADE_NO_ONBOARDING`): os três
-		 * que vieram depois do devolvido não são reenvio dele. Só documento com negociação fecha.
+		 * O onboarding pede mais de um contracheque (dois desde a task 29, frente 2; eram quatro): os que
+		 * vieram depois do devolvido não são reenvio dele. Só documento com negociação fecha.
 		 */
 		it('quatro contracheques do onboarding com o primeiro devolvido: a devolução fica aberta', async () => {
 			const repo = repositorio()

@@ -68,28 +68,45 @@ describe('ObterJornada', () => {
 		expect(out.telaAtual).toBe(TelaId.ANALISANDO)
 		expect(out.tipoRenda).toBeNull()
 		expect(out.documentosEnviados).toBe(0)
-		expect(out.documentosExigidos).toBe(4)
+		// sem renda declarada, a entrada ainda não pede nada
+		expect(out.documentosExigidos).toBe(0)
 	})
 
-	it('devolve a tela de extratos para informal com documento pendente, com a renda do cliente', async () => {
+	const comRenda = async (tipo: TipoRenda) => {
 		const clientes = testBed.resolve<ClienteRepository>(ClienteRepository)
 		const cliente = await clientes.findById(CLIENTE_ID)
 		if (!cliente) throw new Error('cliente do cenário não semeado')
-		cliente.declararRenda(RendaDeclarada.criar({ tipo: TipoRenda.INFORMAL }))
+		cliente.declararRenda(RendaDeclarada.criar({ tipo }))
 		await clientes.save(cliente)
 		const jornada = Jornada.create({ clienteId: CLIENTE_ID })
 		jornada.serasaLiberou()
 		jornada.documentoEnviado()
 		jornada.faceConfirmada()
-		jornada.rendaInformada()
+		jornada.rendaInformada(tipo)
+		return jornada
+	}
+
+	it('o informal: documentosExigidos 0 e a tela de explorar, já ao escolher a renda', async () => {
+		await repository.save(await comRenda(TipoRenda.INFORMAL))
+
+		const out = await obterJornada.execute({}, { clienteId: CLIENTE_ID })
+
+		expect(out.tipoRenda).toBe(TipoRenda.INFORMAL)
+		expect(out.estado).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
+		expect(out.documentosExigidos).toBe(0)
+		expect(out.telaAtual).toBe(TelaId.EXPLORAR)
+	})
+
+	it('o formal: documentosExigidos 2, e com 1 continua na lista de contracheques', async () => {
+		const jornada = await comRenda(TipoRenda.FORMAL)
 		jornada.registrarDocumentoDeRenda()
 		await repository.save(jornada)
 
 		const out = await obterJornada.execute({}, { clienteId: CLIENTE_ID })
 
-		expect(out.telaAtual).toBe(TelaId.DOCUMENTOS_AUTONOMO)
-		expect(out.tipoRenda).toBe(TipoRenda.INFORMAL)
+		expect(out.documentosExigidos).toBe(2)
 		expect(out.documentosEnviados).toBe(1)
+		expect(out.telaAtual).toBe(TelaId.DOCUMENTOS_CLT)
 	})
 
 	/**
@@ -97,24 +114,20 @@ describe('ObterJornada', () => {
 	 * imóveis, e o `estado` diz o que mostrar como aviso. Antes, a tela era a 05G, sem saída.
 	 */
 	/**
-	 * Review da #217 (Codex, P2): o estado que o cliente alcança de verdade depois dos quatro documentos é
+	 * Review da #217 (Codex, P2): o estado que o cliente alcança de verdade depois dos dois contracheques é
 	 * DOCUMENTOS_PENDENTES (ninguém chama `enviarParaAnalise()` em produção). O GET /jornada o manda
 	 * explorar, com o estado e a contagem para o app mostrar o aviso.
 	 */
-	it('com os quatro documentos enviados, manda explorar, com o estado e a contagem', async () => {
-		await repository.save(
-			Jornada.restore({
-				id: '6c7d8e9f-0a1b-4c2d-8e3f-4a5b6c7d8e9f',
-				clienteId: CLIENTE_ID,
-				estado: EstadoJornada.DOCUMENTOS_PENDENTES,
-				documentosEnviados: 4,
-			}),
-		)
+	it('com os dois contracheques enviados, manda explorar, com o estado e a contagem', async () => {
+		const jornada = await comRenda(TipoRenda.FORMAL)
+		jornada.registrarDocumentoDeRenda()
+		jornada.registrarDocumentoDeRenda()
+		await repository.save(jornada)
 
 		const out = await obterJornada.execute({}, { clienteId: CLIENTE_ID })
 
 		expect(out.estado).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
-		expect(out.documentosEnviados).toBe(4)
+		expect(out.documentosEnviados).toBe(2)
 		expect(out.telaAtual).toBe(TelaId.EXPLORAR)
 	})
 
@@ -124,7 +137,7 @@ describe('ObterJornada', () => {
 				id: '5b6c7d8e-9f01-4a23-b456-789abcdef012',
 				clienteId: CLIENTE_ID,
 				estado: EstadoJornada.EM_ANALISE,
-				documentosEnviados: 4,
+				documentosEnviados: 2,
 			}),
 		)
 

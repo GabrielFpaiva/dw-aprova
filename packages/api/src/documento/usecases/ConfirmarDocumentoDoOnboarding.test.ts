@@ -19,6 +19,7 @@ const OUTRO = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
 describe('confirmação do onboarding', () => {
 	let documentos: MockDocumentoRepository
 	let jornadas: MockJornadaRepository
+	let clientes: MockClienteRepository
 	let storage: MockDocumentoStorage
 	let handler: ConfirmarDocumentoDoOnboarding
 	let id: string
@@ -32,9 +33,9 @@ describe('confirmação do onboarding', () => {
 		jornada.serasaLiberou()
 		jornada.documentoEnviado()
 		jornada.faceConfirmada()
-		jornada.rendaInformada()
+		jornada.rendaInformada(TipoRenda.FORMAL)
 		await jornadas.save(jornada)
-		const clientes = new MockClienteRepository()
+		clientes = new MockClienteRepository()
 		await clientes.save(
 			Cliente.restore({
 				id: CLIENTE,
@@ -51,7 +52,7 @@ describe('confirmação do onboarding', () => {
 			{ clienteId: CLIENTE },
 		)
 		id = inicio.documentoId
-		handler = new ConfirmarDocumentoDoOnboarding(documentos, jornadas, storage)
+		handler = new ConfirmarDocumentoDoOnboarding(documentos, jornadas, storage, clientes)
 	})
 	it('não conta URL assinada sem arquivo', async () => {
 		expect(await erroDe(handler.execute({ id }, { clienteId: CLIENTE }))).toMatchObject({
@@ -91,5 +92,24 @@ describe('confirmação do onboarding', () => {
 		}
 		expect((await jornadas.findByClienteId(CLIENTE))?.documentosEnviados).toBe(0)
 		expect((await documentos.findById(id))?.situacao).toBe(SituacaoDocumento.ENVIANDO)
+	})
+	it('sem renda no cliente, a confirmação recusa com TIPO_RENDA_NAO_ESCOLHIDO e não conta', async () => {
+		// a renda some depois do envio (o documento ficou ENVIANDO): sem ela, não há quanto contar
+		await clientes.save(
+			Cliente.restore({
+				id: CLIENTE,
+				cpf: '52998224725',
+				nome: null,
+				email: null,
+				telefone: null,
+				corretorId: null,
+				renda: null,
+			}),
+		)
+		storage.enviados.set(`documento/${id}`, { bytes: new Uint8Array(1000), contentType: 'application/pdf' })
+		expect(await erroDe(handler.execute({ id }, { clienteId: CLIENTE }))).toMatchObject({
+			code: 'TIPO_RENDA_NAO_ESCOLHIDO',
+		})
+		expect((await jornadas.findByClienteId(CLIENTE))?.documentosEnviados).toBe(0)
 	})
 })

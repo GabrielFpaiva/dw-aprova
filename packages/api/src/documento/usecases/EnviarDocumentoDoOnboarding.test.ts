@@ -70,7 +70,7 @@ describe('envio de documento do onboarding', () => {
 		if (tipoRenda !== null) {
 			jornada.documentoEnviado()
 			jornada.faceConfirmada()
-			jornada.rendaInformada()
+			jornada.rendaInformada(tipoRenda)
 		}
 
 		await jornadas.save(jornada)
@@ -103,12 +103,13 @@ describe('envio de documento do onboarding', () => {
 		})
 	})
 
-	it('o informal manda extrato', async () => {
+	it('o informal não manda documento na entrada: TIPO_NAO_EXIGIDO, sem documento criado', async () => {
 		await semear(TipoRenda.INFORMAL)
 
-		const { documentoId } = await enviar()
+		const { error } = await tryCatchAsync(() => enviar())
 
-		expect((await documentos.findById(documentoId))?.tipo).toBe(TipoDocumento.EXTRATO_BANCARIO)
+		expect((error as BaseError).code).toBe('TIPO_NAO_EXIGIDO')
+		expect(await documentos.findDoCliente(CLIENTE)).toHaveLength(0)
 	})
 
 	/** Este é o contador que nunca foi alimentado. Antes desta task, `ObterJornada` devolvia 0 para sempre. */
@@ -121,16 +122,16 @@ describe('envio de documento do onboarding', () => {
 	})
 
 	/**
-	 * Quatro do MESMO tipo, sem negociação. É o que o índice único parcial deixa passar de
+	 * Dois do MESMO tipo, sem negociação. É o que o índice único parcial deixa passar de
 	 * propósito — a prova contra o Postgres de verdade está em
 	 * `EnviarDocumentoDoOnboarding.integracao.test.ts`.
 	 */
-	it('aceita os quatro documentos que o onboarding exige', async () => {
+	it('aceita os dois contracheques que a entrada exige', async () => {
 		await semear(TipoRenda.FORMAL)
 
-		for (let i = 0; i < 4; i++) await enviar()
+		for (let i = 0; i < 2; i++) await enviar()
 
-		expect(await documentos.findDoCliente(CLIENTE)).toHaveLength(4)
+		expect(await documentos.findDoCliente(CLIENTE)).toHaveLength(2)
 		expect((await jornadas.findByClienteId(CLIENTE))?.documentosEnviados).toBe(0)
 	})
 

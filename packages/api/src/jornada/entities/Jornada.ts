@@ -1,11 +1,10 @@
-import { TipoRenda } from '@cliente/enums'
+import type { TipoRenda } from '@cliente/enums'
+import { documentosDeRendaNaEntrada, MAXIMO_DE_DOCUMENTOS_NA_ENTRADA } from '@documento/objects'
 import { EstadoJornada, TelaId } from '@jornada/enums'
 import type { DomainErrors } from '@jornada/errors'
 import { AggregateRoot } from '@shared/entities'
 import { Id } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
-
-const DOCUMENTOS_EXIGIDOS = 4
 
 const TRANSICOES: Record<EstadoJornada, EstadoJornada[]> = {
 	[EstadoJornada.CPF_INFORMADO]: [EstadoJornada.PODE_CONTINUAR, EstadoJornada.BLOQUEADO_CORRETOR],
@@ -60,11 +59,6 @@ const TELAS: Record<EstadoJornada, TelaId> = {
 	[EstadoJornada.CONTA_CRIADA]: TelaId.EXPLORAR,
 }
 
-const TELAS_DE_DOCUMENTO: EstadoJornada[] = [
-	EstadoJornada.TIPO_RENDA_ESCOLHIDO,
-	EstadoJornada.DOCUMENTOS_PENDENTES,
-]
-
 export interface JornadaProps {
 	id: string
 	clienteId: string
@@ -104,9 +98,9 @@ export class Jornada extends AggregateRoot {
 		if (
 			!Number.isInteger(props.documentosEnviados) ||
 			props.documentosEnviados < 0 ||
-			props.documentosEnviados > DOCUMENTOS_EXIGIDOS
+			props.documentosEnviados > MAXIMO_DE_DOCUMENTOS_NA_ENTRADA
 		) {
-			corromper(`documentos enviados fora de 0..${DOCUMENTOS_EXIGIDOS}`, props.documentosEnviados)
+			corromper(`documentos enviados fora de 0..${MAXIMO_DE_DOCUMENTOS_NA_ENTRADA}`, props.documentosEnviados)
 		}
 
 		return new Jornada(new Id(props.id), new Id(props.clienteId), props.estado, props.documentosEnviados)
@@ -120,25 +114,29 @@ export class Jornada extends AggregateRoot {
 		return this.enviados
 	}
 
-	get documentosExigidos(): number {
-		return DOCUMENTOS_EXIGIDOS
+	/** Quantos documentos de renda a entrada pede para esta renda (task 29, frente 2): 2, ou 0 para o informal. */
+	documentosExigidos(renda: TipoRenda | null): number {
+		return documentosDeRendaNaEntrada(renda)
 	}
 
 	/**
-	 * A renda vem do cliente: só o informal faz a lista de extratos. Esperando outra pessoa, a tela é a
-	 * de explorar os imóveis (task 85): a jornada não prende o cliente.
+	 * A renda vem do cliente. Esperando outra pessoa, a tela é a de explorar os imóveis (task 85): a jornada não
+	 * prende o cliente.
 	 *
-	 * Com os quatro documentos enviados, a jornada fica em DOCUMENTOS_PENDENTES: em produção ninguém chama
-	 * `enviarParaAnalise()` (o `ConfirmarDocumentoDoOnboarding` só registra o documento). Sem nada para o
-	 * cliente fazer, a tela também é a de explorar (review da #217); o `documentosEnviados` do GET /jornada
-	 * diz ao app que a lista está completa.
+	 * Com os documentos da renda enviados (2 contracheques, ou nenhum para o informal, task 29 frente 2), a jornada
+	 * fica em DOCUMENTOS_PENDENTES: em produção ninguém chama `enviarParaAnalise()` (o
+	 * `ConfirmarDocumentoDoOnboarding` só registra o documento). Sem nada para o cliente fazer, a tela também é a de
+	 * explorar (review da #217); o `documentosEnviados` do GET /jornada diz ao app que a lista está completa. A renda
+	 * trocada no Hub depois do passo muda a conta: o informal que vira formal volta à lista de contracheques.
 	 */
 	telaAtual(renda: TipoRenda | null): TelaId {
-		if (this.estadoAtual === EstadoJornada.DOCUMENTOS_PENDENTES && this.enviados >= DOCUMENTOS_EXIGIDOS) {
+		// também no passo da renda: o formal do app que o Hub trocou para informal não tem o que mandar
+		if (
+			(this.estadoAtual === EstadoJornada.DOCUMENTOS_PENDENTES ||
+				this.estadoAtual === EstadoJornada.TIPO_RENDA_ESCOLHIDO) &&
+			this.enviados >= this.documentosExigidos(renda)
+		) {
 			return TelaId.EXPLORAR
-		}
-		if (TELAS_DE_DOCUMENTO.includes(this.estadoAtual) && renda === TipoRenda.INFORMAL) {
-			return TelaId.DOCUMENTOS_AUTONOMO
 		}
 		return TELAS[this.estadoAtual]
 	}
@@ -211,11 +209,13 @@ export class Jornada extends AggregateRoot {
 	}
 
 	/**
-	 * Só o passo. A renda é do cliente (`Cliente.declararRenda`), gravada na mesma transação por quem
-	 * chama (spec `2026-09-28-documentos-em-duas-levas-design.md`).
+	 * Só o passo. A renda é do cliente (`Cliente.declararRenda`), gravada na mesma transação por quem chama (spec
+	 * `2026-09-28-documentos-em-duas-levas-design.md`). A renda que não pede documento na entrada (o informal, task
+	 * 29 frente 2) passa direto a `DOCUMENTOS_PENDENTES` com a lista completa: transição dupla, salva uma vez.
 	 */
-	rendaInformada(): void {
+	rendaInformada(renda: TipoRenda): void {
 		this.transicionar(EstadoJornada.TIPO_RENDA_ESCOLHIDO)
+		if (this.documentosExigidos(renda) === 0) this.transicionar(EstadoJornada.DOCUMENTOS_PENDENTES)
 	}
 
 	/** Só o passo da máquina: quem chama confere `cliente.renda` antes (`TIPO_RENDA_NAO_ESCOLHIDO`). */
@@ -225,14 +225,19 @@ export class Jornada extends AggregateRoot {
 		}
 	}
 
+	/**
+	 * Conta até o máximo da entrada, não até o exigido da renda de agora: o contracheque confirmado enquanto o
+	 * Hub deixou a renda informal fica gravado, e conta quando ela volta a formal. O reenvio depois de uma
+	 * devolução não passa do máximo.
+	 */
 	registrarDocumentoDeRenda(): void {
 		this.validarEnvioDeDocumentoDeRenda()
 		this.transicionar(EstadoJornada.DOCUMENTOS_PENDENTES)
-		this.enviados = Math.min(this.enviados + 1, DOCUMENTOS_EXIGIDOS)
+		this.enviados = Math.min(this.enviados + 1, MAXIMO_DE_DOCUMENTOS_NA_ENTRADA)
 	}
 
-	enviarParaAnalise(): void {
-		if (this.enviados < DOCUMENTOS_EXIGIDOS) {
+	enviarParaAnalise(renda: TipoRenda | null): void {
+		if (this.enviados < this.documentosExigidos(renda)) {
 			throw new BaseError<DomainErrors>('DOCUMENTOS_INCOMPLETOS')
 		}
 		this.transicionar(EstadoJornada.EM_ANALISE)

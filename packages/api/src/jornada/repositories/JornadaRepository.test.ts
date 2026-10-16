@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { TipoRenda } from '@cliente/enums'
 import { Jornada } from '@jornada/entities'
 import { EstadoJornada } from '@jornada/enums'
 import { INSTANCE_REGISTRY } from '@jornada/registry'
@@ -53,7 +54,7 @@ describe('JornadaRepository', () => {
 		jornada.serasaLiberou()
 		jornada.documentoEnviado()
 		jornada.faceConfirmada()
-		jornada.rendaInformada()
+		jornada.rendaInformada(TipoRenda.FORMAL)
 		jornada.registrarDocumentoDeRenda()
 		await repository.save(jornada)
 
