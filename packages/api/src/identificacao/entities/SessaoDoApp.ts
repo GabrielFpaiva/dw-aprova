@@ -7,6 +7,13 @@ import { BaseError } from '@shared/types/BaseError'
 
 export const VALIDADE_DA_SESSAO_MS = 30 * 24 * 60 * 60_000
 
+/**
+ * A renovação repetida que não é alarme (decisão do Gabriel, 16/10): o app manda o refresh, a resposta se perde
+ * na rede e ele tenta de novo com o mesmo. Nesses 30 segundos, se a seguinte ainda não foi usada, a repetição
+ * ganha um par novo e a seguinte de antes cai, sem derrubar as outras sessões.
+ */
+export const TOLERANCIA_DA_REPETICAO_MS = 30_000
+
 export interface SessaoProps {
 	id: string
 	clienteId: string
@@ -14,6 +21,7 @@ export interface SessaoProps {
 	expiraEm: Date
 	revogadaEm: Date | null
 	substituidaPor: string | null
+	criadaEm: Date
 }
 
 const novoRefresh = () => randomBytes(32).toString('base64url')
@@ -33,6 +41,7 @@ export class SessaoDoApp extends AggregateRoot {
 		readonly expiraEm: Date,
 		private revogadaEm: Date | null,
 		private substituidaPor: string | null,
+		readonly criadaEm: Date,
 	) {
 		super(id)
 	}
@@ -46,6 +55,7 @@ export class SessaoDoApp extends AggregateRoot {
 			new Date(agora.getTime() + VALIDADE_DA_SESSAO_MS),
 			null,
 			null,
+			agora,
 		)
 		return { sessao, refreshToken }
 	}
@@ -58,11 +68,40 @@ export class SessaoDoApp extends AggregateRoot {
 			p.expiraEm,
 			p.revogadaEm,
 			p.substituidaPor,
+			p.criadaEm,
 		)
 	}
 
 	get foiSubstituida(): boolean {
 		return this.substituidaPor !== null
+	}
+
+	/** O id da sessão que substituiu esta, ou `null`. */
+	get seguinteId(): string | null {
+		return this.substituidaPor
+	}
+
+	/**
+	 * Esta já foi substituída por `seguinte`, e a repetição cabe na tolerância: as duas vigentes, a seguinte nunca
+	 * usada (não foi substituída) e nascida há no máximo 30 segundos. Fora disso, o reuso é alarme.
+	 */
+	toleraRepeticao(seguinte: SessaoDoApp, agora: Date): boolean {
+		return (
+			this.substituidaPor === seguinte.id.value &&
+			this.vigente(agora) &&
+			seguinte.vigente(agora) &&
+			!seguinte.foiSubstituida &&
+			agora.getTime() - seguinte.criadaEm.getTime() <= TOLERANCIA_DA_REPETICAO_MS
+		)
+	}
+
+	/** A repetição tolerada: a seguinte de antes cai e esta passa a apontar para uma nova. */
+	renovarNaRepeticao(seguinte: SessaoDoApp, agora: Date): { seguinte: SessaoDoApp; refreshToken: string } {
+		if (!this.toleraRepeticao(seguinte, agora)) throw new BaseError<ApplicationErrors>('SESSAO_INVALIDA')
+		seguinte.revogar(agora)
+		const { sessao: nova, refreshToken } = SessaoDoApp.abrir(this.clienteId, agora)
+		this.substituidaPor = nova.id.value
+		return { seguinte: nova, refreshToken }
 	}
 
 	/**
@@ -92,6 +131,7 @@ export class SessaoDoApp extends AggregateRoot {
 			expiraEm: this.expiraEm,
 			revogadaEm: this.revogadaEm,
 			substituidaPor: this.substituidaPor,
+			criadaEm: this.criadaEm,
 		}
 	}
 }

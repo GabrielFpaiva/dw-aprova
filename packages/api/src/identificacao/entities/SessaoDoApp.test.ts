@@ -53,4 +53,47 @@ describe('SessaoDoApp', () => {
 		a.revogar(T0)
 		expect(a.vigente(T0)).toBe(false)
 	})
+
+	describe('repetição tolerada (30 s)', () => {
+		const em = (ms: number) => new Date(T0.getTime() + ms)
+
+		it('tolera até 30 s depois da seguinte nascer, se ela não foi usada', () => {
+			const a = SessaoDoApp.abrir(CLIENTE, T0).sessao
+			const { seguinte } = a.renovar(T0)
+			expect(a.toleraRepeticao(seguinte, em(30_000))).toBe(true)
+			expect(a.toleraRepeticao(seguinte, em(30_001))).toBe(false)
+		})
+
+		it('não tolera se a seguinte já foi usada ou revogada, nem para outra sessão que não a seguinte', () => {
+			const a = SessaoDoApp.abrir(CLIENTE, T0).sessao
+			const { seguinte } = a.renovar(T0)
+			seguinte.renovar(T0)
+			expect(a.toleraRepeticao(seguinte, T0)).toBe(false)
+
+			const b = SessaoDoApp.abrir(CLIENTE, T0).sessao
+			const { seguinte: s2 } = b.renovar(T0)
+			s2.revogar(T0)
+			expect(b.toleraRepeticao(s2, T0)).toBe(false)
+
+			const c = SessaoDoApp.abrir(CLIENTE, T0).sessao
+			c.renovar(T0)
+			expect(c.toleraRepeticao(SessaoDoApp.abrir(CLIENTE, T0).sessao, T0)).toBe(false)
+		})
+
+		it('renovar na repetição revoga a seguinte de antes e aponta para uma nova', () => {
+			const a = SessaoDoApp.abrir(CLIENTE, T0).sessao
+			const { seguinte } = a.renovar(T0)
+			const { seguinte: nova, refreshToken } = a.renovarNaRepeticao(seguinte, em(5_000))
+			expect(seguinte.vigente(em(5_000))).toBe(false)
+			expect(a.seguinteId).toBe(nova.id.value)
+			expect(nova.refreshHash).toBe(hashDe(refreshToken))
+			expect(nova.criadaEm).toEqual(em(5_000))
+		})
+
+		it('fora da tolerância, renovar na repetição é sessão inválida', () => {
+			const a = SessaoDoApp.abrir(CLIENTE, T0).sessao
+			const { seguinte } = a.renovar(T0)
+			expect(codigoDoErro(() => a.renovarNaRepeticao(seguinte, em(31_000)))).toBe('SESSAO_INVALIDA')
+		})
+	})
 })

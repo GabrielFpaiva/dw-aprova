@@ -1,6 +1,6 @@
 // packages/api/src/identificacao/handlers/Identificacao.http.test.ts
 import 'reflect-metadata'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, setSystemTime } from 'bun:test'
 import { LimiteDeIdentificacao } from '@cliente/objects'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
@@ -144,7 +144,7 @@ describe('identificação do app por HTTP', () => {
 		expect(await jornada.json()).toMatchObject({ estado: 'CPF_INFORMADO' })
 	})
 
-	it('o refresh renova, e o antigo usado de novo dá 401 e derruba o novo', async () => {
+	it('o refresh renova, e o antigo usado de novo depois de 30 s dá 401 e derruba o novo', async () => {
 		const { desafioId } = (await (await post('/clientes/identificacao', { cpf: CPF_NOVO })).json()) as {
 			desafioId: string
 		}
@@ -157,8 +157,14 @@ describe('identificação do app por HTTP', () => {
 		expect(renovado.status).toBe(200)
 		const { refreshToken: novo } = (await renovado.json()) as { refreshToken: string }
 
-		expect((await post('/clientes/sessao/renovar', { refreshToken: antigo })).status).toBe(401)
-		expect((await post('/clientes/sessao/renovar', { refreshToken: novo })).status).toBe(401)
+		// passados os 30 s da repetição tolerada, o reuso é alarme
+		setSystemTime(new Date(Date.now() + 31_000))
+		try {
+			expect((await post('/clientes/sessao/renovar', { refreshToken: antigo })).status).toBe(401)
+			expect((await post('/clientes/sessao/renovar', { refreshToken: novo })).status).toBe(401)
+		} finally {
+			setSystemTime()
+		}
 	})
 
 	it('o desafio de CPF conhecido não aceita contato do chamador', async () => {

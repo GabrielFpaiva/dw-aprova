@@ -5,6 +5,8 @@ export abstract class SessaoRepository {
 	abstract save(sessao: SessaoDoApp, tx?: Transaction): Promise<void>
 	/** Trava a linha: duas renovações com o mesmo refresh ao mesmo tempo, a segunda vê a primeira. */
 	abstract findByRefreshHashForUpdate(hash: string, tx: Transaction): Promise<SessaoDoApp | null>
+	/** Trava a linha pelo id: a seguinte de uma sessão, na repetição tolerada do `RenovarSessao`. */
+	abstract findByIdForUpdate(id: string, tx: Transaction): Promise<SessaoDoApp | null>
 	/** Revoga todas as sessões vivas do cliente. Devolve quantas revogou. */
 	abstract revogarDoCliente(clienteId: string, agora: Date, tx?: Transaction): Promise<number>
 }

@@ -30,6 +30,10 @@ export const RenovarSessaoOutputSchema = z.object({
  * **O alarme dispara uma vez.** Só reaproveitar uma substituída que ainda está vigente (nem revogada, nem vencida)
  * derruba as sessões. A mesma chamada de novo, ou uma substituída que já venceu, é só `SESSAO_INVALIDA`, sem efeito
  * nem alarme: senão quem tem um refresh velho no bolso poderia derrubar o cliente de novo a cada tentativa.
+ *
+ * **A repetição de 30 segundos não é alarme** (`TOLERANCIA_DA_REPETICAO_MS`): o app que perdeu a resposta tenta de
+ * novo com o mesmo refresh. Se a seguinte ainda não foi usada, sai um par novo e a seguinte cai. O custo aceito:
+ * quem roubar o refresh e usar nesses 30 segundos derruba a seguinte do dono, que volta ao código sem alarme.
  */
 @injectable()
 export class RenovarSessao extends Handler<
@@ -53,6 +57,25 @@ export class RenovarSessao extends Handler<
 			if (!sessao) return { invalida: true as const, reaproveitada: false }
 			if (sessao.foiSubstituida) {
 				if (!sessao.vigente(agora)) return { invalida: true as const, reaproveitada: false }
+				const anterior = await this.sessoes.findByIdForUpdate(sessao.seguinteId as string, tx)
+				if (anterior && sessao.toleraRepeticao(anterior, agora)) {
+					const { seguinte, refreshToken } = sessao.renovarNaRepeticao(anterior, agora)
+					await this.sessoes.save(anterior, tx)
+					await this.sessoes.save(sessao, tx)
+					await this.sessoes.save(seguinte, tx)
+					await this.auditar(tx, ctx, {
+						entidade: 'cliente',
+						entidadeId: sessao.clienteId,
+						clienteId: sessao.clienteId,
+						dados: { sessaoId: seguinte.id.value, repetida: true },
+					})
+					return {
+						invalida: false as const,
+						clienteId: sessao.clienteId,
+						refreshToken,
+						refreshExpiraEm: seguinte.expiraEm,
+					}
+				}
 				const revogadas = await this.sessoes.revogarDoCliente(sessao.clienteId, agora, tx)
 				await this.auditar(tx, ctx, {
 					entidade: 'cliente',

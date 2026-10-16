@@ -41,9 +41,17 @@ export const DADOS_POR_ACAO = {
 	 * já substituído voltou (reuso). Nunca o refresh nem o hash.
 	 */
 	renovar_sessao: z
-		.object({ sessaoId: z.string().optional(), revogadas: z.number().optional() })
+		.object({
+			sessaoId: z.string().optional(),
+			revogadas: z.number().optional(),
+			/** A repetição tolerada de 30 s: renovou de novo com o mesmo refresh, sem alarme. */
+			repetida: z.literal(true).optional(),
+		})
 		.refine(d => (d.sessaoId === undefined) !== (d.revogadas === undefined), {
 			message: 'renovar_sessao leva exatamente um de sessaoId (renovou) ou revogadas (reuso)',
+		})
+		.refine(d => d.repetida === undefined || d.sessaoId !== undefined, {
+			message: 'repetida só acompanha sessaoId',
 		}),
 	/**
 	 * O código certo (task 29): `novo` é o cliente que nasceu agora; `corretorId` é o do link, só quando nasceu com um.

@@ -1,6 +1,16 @@
 // packages/api/src/identificacao/usecases/RenovarSessao.test.ts
 import 'reflect-metadata'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
+import {
+	afterAll,
+	afterEach,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	setSystemTime,
+	spyOn,
+} from 'bun:test'
 import { SessaoDoApp } from '@identificacao/entities'
 import { INSTANCE_REGISTRY } from '@identificacao/registry'
 import { SessaoRepository } from '@identificacao/repositories'
@@ -10,6 +20,9 @@ import { SHARED_REGISTRY } from '@shared/registry'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { CLIENTE_ID, eventosDe, semearCliente, TABELAS, TestBed } from '@test/support'
 import { RenovarSessao } from './RenovarSessao'
+
+/** Passa da tolerância da repetição (30 s): o reuso volta a ser alarme. */
+const passarDaTolerancia = () => setSystemTime(new Date(Date.now() + 31_000))
 
 const codigoDo = async (p: Promise<unknown>) =>
 	((await tryCatchAsync(() => p)).error as { code?: string } | null)?.code
@@ -33,6 +46,10 @@ describe('RenovarSessao', () => {
 		await semearCliente()
 	})
 
+	afterEach(() => {
+		setSystemTime()
+	})
+
 	afterAll(async () => {
 		await bed.reset()
 		await bed.destroy()
@@ -54,23 +71,64 @@ describe('RenovarSessao', () => {
 	it('o refresh antigo usado de novo é SESSAO_INVALIDA e derruba o novo também', async () => {
 		const antigo = await aberta()
 		const { refreshToken: novo } = await renovar.execute({ refreshToken: antigo }, {})
+		passarDaTolerancia()
 		expect(await codigoDo(renovar.execute({ refreshToken: antigo }, {}))).toBe('SESSAO_INVALIDA')
 		expect(await codigoDo(renovar.execute({ refreshToken: novo }, {}))).toBe('SESSAO_INVALIDA')
 	})
 
-	it('o mesmo refresh duas vezes em paralelo: um passa, o outro derruba tudo', async () => {
+	it('o mesmo refresh duas vezes em paralelo: as duas renovam, e só o último par vale', async () => {
 		const r = await aberta()
-		const resultados = await Promise.allSettled([
+		const [a, b] = await Promise.all([
 			renovar.execute({ refreshToken: r }, {}),
 			renovar.execute({ refreshToken: r }, {}),
 		])
-		expect(resultados.filter(x => x.status === 'fulfilled')).toHaveLength(1)
-		const ok = resultados.find(x => x.status === 'fulfilled') as PromiseFulfilledResult<{
-			refreshToken: string
-		}>
-		expect(await codigoDo(renovar.execute({ refreshToken: ok.value.refreshToken }, {}))).toBe(
-			'SESSAO_INVALIDA',
+		const vale = await Promise.all(
+			[a, b].map(
+				async x => (await codigoDo(renovar.execute({ refreshToken: x.refreshToken }, {}))) === undefined,
+			),
 		)
+		expect(vale.filter(Boolean)).toHaveLength(1)
+	})
+
+	describe('repetição em até 30 segundos (a resposta se perdeu)', () => {
+		it('ganha um par novo, a seguinte de antes cai, e as outras sessões seguem', async () => {
+			const outroAparelho = await aberta()
+			const antigo = await aberta()
+			const perdida = await renovar.execute({ refreshToken: antigo }, {})
+			setSystemTime(new Date(Date.now() + 29_000))
+			const alarmes = spyOn(console, 'warn').mockImplementation(() => {})
+			try {
+				const repetida = await renovar.execute({ refreshToken: antigo }, {})
+				expect(await verificarTokenDeCliente(repetida.token)).toBe(CLIENTE_ID)
+				expect(alarmes).not.toHaveBeenCalled()
+				expect(await codigoDo(renovar.execute({ refreshToken: perdida.refreshToken }, {}))).toBe(
+					'SESSAO_INVALIDA',
+				)
+				expect(await codigoDo(renovar.execute({ refreshToken: repetida.refreshToken }, {}))).toBeUndefined()
+				expect(await codigoDo(renovar.execute({ refreshToken: outroAparelho }, {}))).toBeUndefined()
+			} finally {
+				alarmes.mockRestore()
+			}
+			const eventos = await eventosDe('renovar_sessao')
+			expect(eventos.filter(e => (e.dados as { repetida?: true }).repetida)).toHaveLength(1)
+			expect(eventos.filter(e => 'revogadas' in (e.dados as object))).toHaveLength(0)
+		})
+
+		it('se a seguinte já foi usada, a repetição é alarme mesmo dentro dos 30 segundos', async () => {
+			const antigo = await aberta()
+			const { refreshToken: seguinte } = await renovar.execute({ refreshToken: antigo }, {})
+			const { refreshToken: atual } = await renovar.execute({ refreshToken: seguinte }, {})
+			expect(await codigoDo(renovar.execute({ refreshToken: antigo }, {}))).toBe('SESSAO_INVALIDA')
+			expect(await codigoDo(renovar.execute({ refreshToken: atual }, {}))).toBe('SESSAO_INVALIDA')
+		})
+
+		it('aos 31 segundos já é alarme', async () => {
+			const antigo = await aberta()
+			const { refreshToken: novo } = await renovar.execute({ refreshToken: antigo }, {})
+			passarDaTolerancia()
+			expect(await codigoDo(renovar.execute({ refreshToken: antigo }, {}))).toBe('SESSAO_INVALIDA')
+			expect(await codigoDo(renovar.execute({ refreshToken: novo }, {}))).toBe('SESSAO_INVALIDA')
+		})
 	})
 
 	it('refresh desconhecido é SESSAO_INVALIDA', async () => {
@@ -82,6 +140,7 @@ describe('RenovarSessao', () => {
 			const outroAparelho = await aberta()
 			const antigo = await aberta()
 			await renovar.execute({ refreshToken: antigo }, {})
+			passarDaTolerancia()
 			expect(await codigoDo(renovar.execute({ refreshToken: antigo }, {}))).toBe('SESSAO_INVALIDA')
 			expect(await codigoDo(renovar.execute({ refreshToken: outroAparelho }, {}))).toBe('SESSAO_INVALIDA')
 			const eventos = await eventosDe('renovar_sessao')
@@ -93,6 +152,7 @@ describe('RenovarSessao', () => {
 		it('o mesmo refresh velho uma segunda vez é só SESSAO_INVALIDA: sem evento novo, sem alarme', async () => {
 			const antigo = await aberta()
 			await renovar.execute({ refreshToken: antigo }, {})
+			passarDaTolerancia()
 			await codigoDo(renovar.execute({ refreshToken: antigo }, {}))
 			const antes = (await eventosDe('renovar_sessao')).length
 			const alarmes = spyOn(console, 'warn').mockImplementation(() => {})
@@ -125,5 +185,7 @@ describe('RenovarSessao', () => {
 		expect(formato.safeParse({ revogadas: 2 }).success).toBe(true)
 		expect(formato.safeParse({}).success).toBe(false)
 		expect(formato.safeParse({ sessaoId: 'a', revogadas: 2 }).success).toBe(false)
+		expect(formato.safeParse({ sessaoId: 'a', repetida: true }).success).toBe(true)
+		expect(formato.safeParse({ revogadas: 2, repetida: true }).success).toBe(false)
 	})
 })

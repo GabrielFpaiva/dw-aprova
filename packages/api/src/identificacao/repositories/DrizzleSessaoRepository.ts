@@ -24,6 +24,11 @@ export class DrizzleSessaoRepository extends SessaoRepository {
 		return row ? SessaoDoApp.restore(row) : null
 	}
 
+	async findByIdForUpdate(id: string, tx: Transaction): Promise<SessaoDoApp | null> {
+		const [row] = await tx.select().from(sessaoDoApp).where(eq(sessaoDoApp.id, id)).for('update')
+		return row ? SessaoDoApp.restore(row) : null
+	}
+
 	async revogarDoCliente(clienteId: string, agora: Date, tx?: Transaction): Promise<number> {
 		const linhas = await (tx ?? db)
 			.update(sessaoDoApp)

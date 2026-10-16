@@ -16,6 +16,11 @@ export class MockSessaoRepository extends SessaoRepository {
 		return p ? SessaoDoApp.restore({ ...p }) : null
 	}
 
+	async findByIdForUpdate(id: string, _tx: Transaction): Promise<SessaoDoApp | null> {
+		const p = this.linhas.get(id)
+		return p ? SessaoDoApp.restore({ ...p }) : null
+	}
+
 	async revogarDoCliente(clienteId: string, agora: Date, _tx?: Transaction): Promise<number> {
 		let n = 0
 		for (const [id, p] of this.linhas)
