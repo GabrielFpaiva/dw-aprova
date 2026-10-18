@@ -454,6 +454,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   o diálogo vai `bloqueado` (Cancelar desliga, Esc não faz nada), ou a pessoa fecha, segue na tela e
   o `router.push` a leva embora depois. Girar só o primário não trava o resto do rodapé. *#134,
   `DialogoDeEscolha`.*
+- **A correção de um padrão de diálogo esquece o diálogo antigo da mesma tela.** Conte todos os
+  diálogos da tela, não só os que o diff criou: o `disabled` nativo durante o envio saiu do desfecho
+  e do encerrar interesse da B05, mas o `Visita.tsx` (o terceiro diálogo da tela) ficou com ele e
+  com o secundário clicável — e a mesma correção passou a esperar a releitura com esse diálogo
+  aberto, então um "Voltar" na espera deixava o `fechar()` atrasado fechar o diálogo seguinte. *#276.*
 - **Diálogo que fecha antes da releitura.** Fechar e só então reler deixa a linha velha à vista, com
   a ação ligada, por uma ida à API: a unidade bloqueada seguia com "Bloquear", o pedido decidido com
   "Autorizar acesso", e o segundo clique voltava 409. Depois da escrita, `await leitura.recarregar()`
@@ -549,6 +554,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 - **Tela cobra o que a regra deixou de exigir.** Quando um campo vira opcional, procure todo lugar
   que o marca como faltando, não só a validação do "Salvar": a leitura do PDF pintava de vermelho
   "Preencha" e listava em "Complete: …" os campos que a entidade já aceitava vazios. *#116, C04.*
+- **Flag local que esconde um controle depois do 404 de um arquivo que pode voltar.** Um booleano
+  que só zera ao remontar (o `assinadoIndisponivel` da C02) serve quando o marco é único. O formulário
+  da B08 se libera de novo, e o texto manda pedir isso, mas o botão nunca voltava: amarre a flag à
+  versão do dado que a releitura traz (o `formularioEm`) ou zere-a quando a leitura muda. *#276, B08.*
 - **Falha depois do commit que manda "tente de novo".** Erro que o usecase só descobre depois do
   `handle` (`SAIDA_INVALIDA`, `AUDITORIA_NAO_REGISTRADA`) chega com a escrita já gravada. Como 500
   genérico, a tela dizia "Tente de novo" e a pessoa duplicava a ação: a resposta leva o código, a tela
