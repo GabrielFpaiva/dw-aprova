@@ -46,7 +46,7 @@ export function mensagemDaAcao(erro: unknown, mensagem: (erro: unknown) => strin
 export function textoGeralDaAcao(erro: unknown): string | null {
 	// task 101, A14: o 422 de toda rota de `/processos-caixa`; repetir devolve o mesmo dado
 	if (erro instanceof ErroDaApi && erro.codigo === 'PROCESSO_CORROMPIDO')
-		return 'Este processo tem um dado inconsistente, e tentar de novo não resolve. Avise o Gerente.'
+		return 'Este processo tem um dado inconsistente, e tentar de novo não resolve. Avise o suporte técnico.'
 	const motivo = motivoDaFalha(erro)
 	if (motivo === 'sessao') return TEXTO_DA_LEITURA.sessao
 	// o 403 de papel; o 403 com código de domínio ("só quem pediu cancela", task 97) é o mapa quem explica

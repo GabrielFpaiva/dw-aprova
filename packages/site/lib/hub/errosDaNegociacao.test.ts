@@ -135,6 +135,13 @@ describe('hub · códigos das ações que não podem cair no genérico', () => {
 		)
 	})
 
+	/** A25: o Gerente que lê a B16 não pode ser mandado avisar a si mesmo. */
+	it('a venda inválida do contrato, lida pelo Gerente, não pede ao Gerente', () => {
+		expect(mensagemDoContrato(new ErroDaApi(422, 'VENDA_INVALIDA'), true)).toBe(
+			'O valor desta venda é inválido. Confira o valor do imóvel e a comissão e registre o contrato de novo.',
+		)
+	})
+
 	/** A25: a venda inválida do contrato fala do valor do imóvel e da comissão, não só da unidade. */
 	it('a venda inválida do contrato pede ao Gerente o valor do imóvel e a comissão', () => {
 		expect(mensagemDoContrato(new ErroDaApi(422, 'VENDA_INVALIDA'))).toBe(

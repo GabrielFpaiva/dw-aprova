@@ -71,7 +71,8 @@ describe('hub · o texto de uma ação que falhou', () => {
 
 /** A14: o dado do processo está inconsistente em qualquer rota de `/processos-caixa`. */
 describe('hub · o processo corrompido', () => {
-	const texto = 'Este processo tem um dado inconsistente, e tentar de novo não resolve. Avise o Gerente.'
+	const texto =
+		'Este processo tem um dado inconsistente, e tentar de novo não resolve. Avise o suporte técnico.'
 	it('vale em toda tela e não oferece nova tentativa', () => {
 		expect(textoGeralDaAcao(new ErroDaApi(422, 'PROCESSO_CORROMPIDO'))).toBe(texto)
 		expect(mensagemDaAcao(new ErroDaApi(422, 'PROCESSO_CORROMPIDO'), GENERICA)).toBe(texto)

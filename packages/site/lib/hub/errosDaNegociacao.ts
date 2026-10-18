@@ -119,12 +119,14 @@ export function mensagemDoErroDoAssinado(erro: unknown): string {
  * unidade que mudou no estoque: o "Escolha outra" do mapa comum pede um seletor que o contrato não tem.
  * O resto, como o `VENDA_INVALIDA`, pelo mapa comum.
  */
-export function mensagemDoContrato(erro: unknown): string {
+export function mensagemDoContrato(erro: unknown, paraOGerente = false): string {
 	return mensagemDaAcao(erro, e => {
 		const codigo = e instanceof ErroDaApi ? e.codigo : null
 		if (codigo === 'UNIDADE_INDISPONIVEL')
 			return 'A unidade desta negociação mudou de situação no estoque, e o contrato não foi registrado. Avise o Gerente.'
 		// A25: o valor do imóvel e a comissão são os dois que o contrato congela
+		if (codigo === 'VENDA_INVALIDA' && paraOGerente)
+			return 'O valor desta venda é inválido. Confira o valor do imóvel e a comissão e registre o contrato de novo.'
 		if (codigo === 'VENDA_INVALIDA')
 			return 'O valor desta venda é inválido. Peça ao Gerente para conferir o valor do imóvel e a comissão, e registre o contrato de novo.'
 		return mensagemDoErro(e)

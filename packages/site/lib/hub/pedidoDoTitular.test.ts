@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { ErroDaApi } from './api'
 import { textoGeralDaAcao } from './falhas'
 import {
@@ -67,14 +69,27 @@ describe('hub · A15.1 o erro ao registrar o pedido do titular', () => {
 	})
 })
 
+/**
+ * Os usecases da API puxam o banco e os aliases dela, que o site não carrega: o limite sai do texto do
+ * zod no arquivo da API, na linha do campo, e não de um literal repetido aqui.
+ */
+function limiteNaApi(arquivo: string, campo: RegExp): number {
+	const fonte = readFileSync(join(import.meta.dir, '../../../api/src/titular/usecases', arquivo), 'utf8')
+	const achado = fonte.split(/\r?\n/).find(linha => campo.test(linha))
+	const max = achado?.match(/\.max\((\d+)\)/)
+	if (!max) throw new Error(`o limite de ${campo} não está em ${arquivo}`)
+	return Number(max[1])
+}
+
 describe('hub · A16 os limites dos campos são os do zod da API', () => {
-	it('descrição, pausa e comentário: 2000 (`TextoSchema`, titular/usecases/carregarPedido.ts)', () => {
-		expect(LIMITE_DO_TEXTO).toBe(2000)
+	it('descrição, pausa e comentário: `TextoSchema` (titular/usecases/carregarPedido.ts)', () => {
+		expect(LIMITE_DO_TEXTO).toBe(limiteNaApi('carregarPedido.ts', /export const TextoSchema =/))
 	})
-	it('resposta e texto da recusa: 5000 (ResponderPedido.ts, RecusarPedido.ts)', () => {
-		expect(LIMITE_DO_TEXTO_DA_RESPOSTA).toBe(5000)
+	it('resposta e texto da recusa: ResponderPedido.ts e RecusarPedido.ts', () => {
+		expect(LIMITE_DO_TEXTO_DA_RESPOSTA).toBe(limiteNaApi('ResponderPedido.ts', /^\s*texto:/))
+		expect(LIMITE_DO_TEXTO_DA_RESPOSTA).toBe(limiteNaApi('RecusarPedido.ts', /^\s*texto:/))
 	})
-	it('complemento da recusa: 1000 (RecusarPedido.ts)', () => {
-		expect(LIMITE_DO_COMPLEMENTO).toBe(1000)
+	it('complemento da recusa: RecusarPedido.ts', () => {
+		expect(LIMITE_DO_COMPLEMENTO).toBe(limiteNaApi('RecusarPedido.ts', /^\s*complemento:/))
 	})
 })
