@@ -65,3 +65,12 @@ describe('hub · Visualizador · o PDF que não aceita a marca, por quem lê', (
 			expect(mensagemDoArquivo(erro, papel)).toContain('Peça ao corretor um novo arquivo, sem senha.')
 	})
 })
+
+/** A28: o documento saiu do alcance de quem lê (404), e abrir de novo repete o 404. */
+describe('hub · Visualizador · o documento que não está mais ao alcance', () => {
+	it('manda recarregar a página', () => {
+		expect(mensagemDoArquivo(new ErroDaApi(404, 'DOCUMENTO_NAO_ENCONTRADO'))).toBe(
+			'Este documento não está mais disponível para você. Recarregue a página.',
+		)
+	})
+})

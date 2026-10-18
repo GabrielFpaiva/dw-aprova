@@ -299,6 +299,9 @@ export function mensagemDoArquivo(erro: unknown, papel?: Perfil['papel']): strin
 	const codigo = erro instanceof ErroDaApi ? erro.codigo : null
 	if (codigo === 'ACESSO_AO_DOCUMENTO_EXPIRADO') return 'O seu acesso a este documento expirou.'
 	if (codigo === 'ARQUIVO_DO_DOCUMENTO_NAO_ENCONTRADO') return 'O arquivo não está mais no armazenamento.'
+	// task 101, A28: o documento saiu do alcance de quem lê (404); abrir de novo repete o 404
+	if (codigo === 'DOCUMENTO_NAO_ENCONTRADO')
+		return 'Este documento não está mais disponível para você. Recarregue a página.'
 	// task 34: nada sai sem marca, e o PDF protegido ou corrompido não aceita a da abertura
 	if (codigo === 'DOCUMENTO_NAO_CARIMBAVEL')
 		return `Não foi possível abrir este PDF com a marca d'água. ${

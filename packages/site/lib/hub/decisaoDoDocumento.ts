@@ -25,9 +25,17 @@ export function mensagemDaDecisao(erro: unknown): string {
 	return 'Não foi possível registrar a decisão. Tente de novo.'
 }
 
+/** Task 101, A15 e A27: o arquivo sumiu do storage, e a finalidade "Outro" pede a descrição. */
+const DOWNLOAD_POR_CODIGO: Record<string, string> = {
+	ARQUIVO_DO_DOCUMENTO_NAO_ENCONTRADO:
+		'O arquivo deste documento não está mais no armazenamento. Peça ao corretor para anexar de novo.',
+	FINALIDADE_EXIGE_DESCRICAO: 'Descreva o motivo do download: a opção Outro motivo pede a descrição.',
+}
+
 export function mensagemDoDownload(erro: unknown): string {
-	return (
-		textoGeralDaAcao(erro) ??
-		(foraDoAlcance(erro) ? FORA_DO_ALCANCE : 'Não foi possível baixar o arquivo. Tente de novo.')
-	)
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
+	if (foraDoAlcance(erro)) return FORA_DO_ALCANCE
+	const proprio = erro instanceof ErroDaApi && erro.codigo ? DOWNLOAD_POR_CODIGO[erro.codigo] : undefined
+	return proprio ?? 'Não foi possível baixar o arquivo. Tente de novo.'
 }

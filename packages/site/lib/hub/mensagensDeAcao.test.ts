@@ -85,6 +85,16 @@ describe('hub · o texto geral de uma ação', () => {
 		)
 	})
 
+	/** A15 e A27: o arquivo sumiu do storage e a finalidade "Outro" sem descrição. */
+	it('o arquivo que sumiu e a finalidade sem descrição têm texto próprio', () => {
+		expect(mensagemDoDownload(new ErroDaApi(409, 'ARQUIVO_DO_DOCUMENTO_NAO_ENCONTRADO'))).toBe(
+			'O arquivo deste documento não está mais no armazenamento. Peça ao corretor para anexar de novo.',
+		)
+		expect(mensagemDoDownload(new ErroDaApi(400, 'FINALIDADE_EXIGE_DESCRICAO'))).toBe(
+			'Descreva o motivo do download: a opção Outro motivo pede a descrição.',
+		)
+	})
+
 	/**
 	 * Review da 48: o processo passou a outro correspondente com a C03 aberta, e a API responde 404
 	 * (`carregarNoAlcance`). "Tente de novo" repetia o 404; recarregar leva à tela de não encontrado.
