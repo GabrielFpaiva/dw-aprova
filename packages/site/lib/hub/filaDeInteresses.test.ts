@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
-import { acoesDaLinha, erroDoCancelamento, mensagemDaVisita, mensagemDoAtendimento } from './filaDeInteresses'
+import {
+	acoesDaLinha,
+	erroDoCancelamento,
+	mensagemDaVisita,
+	mensagemDoAtendimento,
+	mensagemDoDesfecho,
+	mensagemDoEncerramento,
+	releDepoisDe,
+} from './filaDeInteresses'
 
-const ids = (estado: Parameters<typeof acoesDaLinha>[0], temVisita = false) =>
-	acoesDaLinha(estado, temVisita).map(a => `${a.id}:${a.rotulo}`)
+const AGORA = new Date('2026-10-18T12:00:00Z')
+const VISITA_FUTURA = { inicioEm: new Date('2026-10-18T12:01:00Z') }
+const VISITA_NA_HORA = { inicioEm: AGORA }
+
+const ids = (estado: Parameters<typeof acoesDaLinha>[0], visita: { inicioEm: Date } | null = null) =>
+	acoesDaLinha(estado, visita, AGORA).map(a => `${a.id}:${a.rotulo}`)
 
 /**
  * Anexo B, item 21: o "Atender" avançava uma etapa por clique, e o segundo marcava "visita agendada"
@@ -16,7 +28,7 @@ describe('hub · B05 o que cada linha da fila de interesses oferece', () => {
 
 	/** Anexo B, item 20: a API recusa agendar antes do contato (INTERESSE_SEM_CONTATO). */
 	it('recebido não oferece agendar visita; depois do contato, oferece', () => {
-		expect(ids('RECEBIDO')).toEqual(['ATENDER:Registrar contato'])
+		expect(ids('RECEBIDO')).toEqual(['ATENDER:Registrar contato', 'ENCERRAR:Encerrar'])
 		expect(ids('CONTATO_REALIZADO')).toContain('AGENDAR:Agendar visita')
 	})
 
@@ -25,12 +37,41 @@ describe('hub · B05 o que cada linha da fila de interesses oferece', () => {
 		expect(ids('VISITA_AGENDADA')).toContain('ATENDER:Cliente escolheu o imóvel')
 	})
 
-	it('com a visita marcada, reagendar ou cancelar', () => {
-		expect(ids('VISITA_AGENDADA', true)).toEqual(['REAGENDAR:Reagendar', 'CANCELAR:Cancelar'])
+	it('regra 2: visita que ainda não começou, reagendar ou cancelar', () => {
+		expect(ids('VISITA_AGENDADA', VISITA_FUTURA)).toEqual(['REAGENDAR:Reagendar', 'CANCELAR:Cancelar'])
+		expect(acoesDaLinha('VISITA_AGENDADA', VISITA_FUTURA, AGORA)[1]?.tom).toBe('danger')
 	})
 
-	it('unidade escolhida: iniciar a negociação; encerrado: nada', () => {
-		expect(ids('UNIDADE_ESCOLHIDA')).toEqual(['INICIAR_NEGOCIACAO:Iniciar negociação'])
+	it('regra 1: visita que já começou, registrar o desfecho (na hora exata também)', () => {
+		expect(ids('VISITA_AGENDADA', VISITA_NA_HORA)).toEqual([
+			'DESFECHO:Registrar desfecho',
+			'REAGENDAR:Reagendar',
+		])
+		const passada = { inicioEm: new Date('2026-10-17T12:00:00Z') }
+		expect(ids('VISITA_AGENDADA', passada)).toEqual(['DESFECHO:Registrar desfecho', 'REAGENDAR:Reagendar'])
+	})
+
+	it('regra 3: unidade escolhida, iniciar a negociação ou encerrar', () => {
+		expect(ids('UNIDADE_ESCOLHIDA')).toEqual(['INICIAR_NEGOCIACAO:Iniciar negociação', 'ENCERRAR:Encerrar'])
+		const acoes = acoesDaLinha('UNIDADE_ESCOLHIDA', null, AGORA)
+		expect(acoes[0]?.tom).toBe('green')
+		expect(acoes[1]?.tom).toBe('danger')
+	})
+
+	it('regra 6: sem visita viva, agendar, escolher o imóvel ou encerrar', () => {
+		expect(ids('CONTATO_REALIZADO')).toEqual([
+			'AGENDAR:Agendar visita',
+			'ATENDER:Cliente escolheu o imóvel',
+			'ENCERRAR:Encerrar',
+		])
+		expect(ids('VISITA_AGENDADA')).toEqual([
+			'AGENDAR:Agendar visita',
+			'ATENDER:Cliente escolheu o imóvel',
+			'ENCERRAR:Encerrar',
+		])
+	})
+
+	it('encerrado: nada', () => {
 		expect(ids('CONVERTIDO')).toEqual([])
 		expect(ids('NAO_SELECIONADO')).toEqual([])
 	})
@@ -40,6 +81,51 @@ describe('hub · B05 o que cada linha da fila de interesses oferece', () => {
 			'Este interesse mudou de etapa em outra tela. A lista foi atualizada.',
 		)
 		expect(mensagemDoAtendimento(new Error('rede'))).toBe('Não foi possível concluir. Tente de novo.')
+	})
+
+	it('A3: interesse que saiu da fila tem texto próprio no atendimento', () => {
+		expect(mensagemDoAtendimento(new ErroDaApi(404, 'INTERESSE_NAO_ENCONTRADO'))).toBe(
+			'Este interesse não está mais na sua lista. A lista foi atualizada.',
+		)
+	})
+})
+
+describe('hub · B05 desfecho, encerramento e releitura', () => {
+	it('desfecho: um texto por código', () => {
+		expect(mensagemDoDesfecho(new ErroDaApi(409, 'TRANSICAO_DE_VISITA_INVALIDA'))).toBe(
+			'Esta visita ainda não começou ou já foi encerrada. A lista foi atualizada.',
+		)
+		expect(mensagemDoDesfecho(new ErroDaApi(404, 'VISITA_NAO_ENCONTRADA'))).toBe(
+			'Esta visita mudou em outra tela. A lista foi atualizada.',
+		)
+		expect(mensagemDoDesfecho(new ErroDaApi(500, 'OUTRO'))).toBe(
+			'Não foi possível registrar o desfecho. Tente de novo.',
+		)
+		expect(mensagemDoDesfecho(new Error('rede'))).toBe(
+			'Não foi possível registrar o desfecho. Tente de novo.',
+		)
+	})
+
+	it('encerramento: um texto por código', () => {
+		expect(mensagemDoEncerramento(new ErroDaApi(409, 'TRANSICAO_DE_INTERESSE_INVALIDA'))).toBe(
+			'Este interesse já foi encerrado. A lista foi atualizada.',
+		)
+		expect(mensagemDoEncerramento(new ErroDaApi(404, 'INTERESSE_NAO_ENCONTRADO'))).toBe(
+			'Este interesse não está mais na sua fila. A lista foi atualizada.',
+		)
+		expect(mensagemDoEncerramento(new ErroDaApi(500, 'OUTRO'))).toBe(
+			'Não foi possível encerrar o interesse. Tente de novo.',
+		)
+		expect(mensagemDoEncerramento(new Error('rede'))).toBe(
+			'Não foi possível encerrar o interesse. Tente de novo.',
+		)
+	})
+
+	it('relê a lista em 404 e 409, não em 422 nem em erro comum', () => {
+		expect(releDepoisDe(new ErroDaApi(404, 'X'))).toBe(true)
+		expect(releDepoisDe(new ErroDaApi(409, null))).toBe(true)
+		expect(releDepoisDe(new ErroDaApi(422, 'X'))).toBe(false)
+		expect(releDepoisDe(new Error('rede'))).toBe(false)
 	})
 })
 
@@ -60,6 +146,9 @@ describe('hub · B06/B13 erros da visita', () => {
 		)
 		expect(mensagemDaVisita(new ErroDaApi(409, 'TRANSICAO_DE_VISITA_INVALIDA'))).toBe(
 			'Esta visita mudou em outra tela. A lista foi atualizada.',
+		)
+		expect(mensagemDaVisita(new ErroDaApi(404, 'INTERESSE_NAO_ENCONTRADO'))).toBe(
+			'Este interesse não está mais na sua lista. A lista foi atualizada.',
 		)
 		expect(mensagemDaVisita(new Error('rede'))).toBe('Não foi possível salvar agora. Tente de novo.')
 	})
