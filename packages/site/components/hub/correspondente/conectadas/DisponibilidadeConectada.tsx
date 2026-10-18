@@ -2,7 +2,8 @@
 
 import { Pause } from 'lucide-react'
 import { useState } from 'react'
-import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { mensagemDaDisponibilidade } from '@/lib/hub/disponibilidade'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { mensagemAoSalvar } from '@/lib/hub/falhas'
 import { iniciais as iniciaisDe } from '@/lib/hub/formatar'
@@ -72,7 +73,9 @@ export function DisponibilidadeConectada({ iniciais, id }: { iniciais: string; i
 			})
 			await leitura.recarregar()
 		} catch (e) {
-			setErro(mensagemAoSalvar(e))
+			setErro(mensagemDaDisponibilidade(e))
+			// A17: a pessoa deixou de ser correspondente; relê para a tela não seguir com o dado velho
+			if (e instanceof ErroDaApi && e.codigo === 'DISPONIBILIDADE_NAO_SE_APLICA') void leitura.recarregar()
 		} finally {
 			setDisponivelPedido(null)
 			setSalvando(false)

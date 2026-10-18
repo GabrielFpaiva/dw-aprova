@@ -78,6 +78,8 @@ export interface FormularioDeEmpreendimentoProps {
 	aoEscolherImagens?: (arquivos: File[]) => void
 	aoRemoverImagem?: (chave: string) => void
 	aoSalvar?: () => void
+	/** Cadastro que pode já ter nascido (500 depois do commit): "Criar" fica desligado até a pessoa sair. */
+	salvarTravado?: boolean
 	aoCancelar?: () => void
 	/** Na edição, o botão da navbar abre um cadastro novo; no cadastro, fica desligado. */
 	aoNovoEmpreendimento?: () => void
@@ -213,7 +215,8 @@ export function FormularioDeEmpreendimento(props: FormularioDeEmpreendimentoProp
 							<Botao
 								variante="primario"
 								icone={salvando || enviando ? LoaderCircle : Save}
-								desabilitado={salvando || enviando > 0}
+								desabilitado={salvando || enviando > 0 || props.salvarTravado}
+								dica={props.salvarTravado ? 'Confira em Imóveis antes de criar de novo.' : undefined}
 								aoClicar={props.aoSalvar}
 							>
 								{rotuloSalvar}

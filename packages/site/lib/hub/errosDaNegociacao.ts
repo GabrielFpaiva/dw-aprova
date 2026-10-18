@@ -43,7 +43,8 @@ const MENSAGEM: Record<string, string> = {
 	ETAPA_NAO_ADMITE_SINALIZACAO: MUDOU_DE_ETAPA,
 	DOCUMENTACAO_JA_SINALIZADA: MUDOU_DE_ETAPA,
 	TRANSICAO_DE_PROCESSO_INVALIDA: MUDOU_DE_ETAPA,
-	PROCESSO_NAO_ENCONTRADO: MUDOU_DE_ETAPA,
+	// task 101, A24: o processo saiu do alcance; não é a etapa que mudou
+	PROCESSO_NAO_ENCONTRADO: 'Este processo não está mais ao seu alcance. Atualize a página.',
 	ENTRADA_INVALIDA: 'Escreva o motivo.',
 	/**
 	 * Os que as rotas da negociação e do financiamento mapeiam e caíam no "Tente de novo" (anexo B,
@@ -116,14 +117,19 @@ export function mensagemDoErroDoAssinado(erro: unknown): string {
 /**
  * O texto do erro do "Contrato assinado" (B08 e B16, task 101, A13). `UNIDADE_INDISPONIVEL` aqui é a
  * unidade que mudou no estoque: o "Escolha outra" do mapa comum pede um seletor que o contrato não tem.
- * O resto, como o `VENDA_INVALIDA`, pelo mapa comum.
+ * O resto, pelo mapa comum.
  */
 export function mensagemDoContrato(erro: unknown): string {
-	return mensagemDaAcao(erro, e =>
-		e instanceof ErroDaApi && e.codigo === 'UNIDADE_INDISPONIVEL'
-			? 'A unidade desta negociação mudou de situação no estoque, e o contrato não foi registrado. Avise o Gerente.'
-			: mensagemDoErro(e),
-	)
+	return mensagemDaAcao(erro, e => {
+		const codigo = e instanceof ErroDaApi ? e.codigo : null
+		if (codigo === 'UNIDADE_INDISPONIVEL')
+			return 'A unidade desta negociação mudou de situação no estoque, e o contrato não foi registrado. Avise o Gerente.'
+		// A25: o valor do imóvel e a comissão são os dois que o contrato congela. Quem registra o contrato é
+		// sempre o corretor (B08 e B16), então o texto pede ao Gerente.
+		if (codigo === 'VENDA_INVALIDA')
+			return 'O valor desta venda é inválido. Peça ao Gerente para conferir o valor do imóvel e a comissão, e registre o contrato de novo.'
+		return mensagemDoErro(e)
+	})
 }
 
 /** A entrega vende a unidade, que precisa estar reservada; fora disso é com o Gerente. */

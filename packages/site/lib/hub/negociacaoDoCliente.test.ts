@@ -128,4 +128,10 @@ describe('mensagemDeAbrirNegociacao, cliente e interesse fora da carteira (A6, A
 		expect(texto).toBe('Este interesse não está mais na sua carteira. Atualize a página do cliente.')
 		expect(texto).not.toBe('Não foi possível abrir a negociação agora. Tente de novo.')
 	})
+
+	it('A29: INTERESSE_JA_REGISTRADO manda abrir de novo', () => {
+		const texto = mensagemDeAbrirNegociacao(new ErroDaApi(409, 'INTERESSE_JA_REGISTRADO'))
+		expect(texto).toBe('Este interesse acabou de ser registrado em outra tela. Tente abrir de novo.')
+		expect(texto).not.toBe('Não foi possível abrir a negociação agora. Tente de novo.')
+	})
 })

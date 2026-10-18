@@ -2,7 +2,7 @@
 
 import { Building2 } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { aAcaoPodeTerAcontecido, chamarApi, useLeitura } from '@/lib/hub/api'
 import { somenteDigitos } from '@/lib/hub/cadastroDeCliente'
 import {
 	type CampoDoEmpreendimento,
@@ -21,6 +21,7 @@ import {
 	validarEmpreendimento,
 	valoresDoEmpreendimento,
 } from '@/lib/hub/cadastroDoEstoque'
+import { mensagemAoSalvarEmpreendimento } from '@/lib/hub/empreendimento'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { navegar } from '@/lib/hub/navegacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -81,6 +82,11 @@ function Formulario({
 	const [erro, setErro] = useState<string>()
 	const [enviando, setEnviando] = useState(0)
 	const [buscandoCep, setBuscandoCep] = useState(false)
+	// Cadastro com falha depois do commit: um segundo POST criaria o empreendimento em dobro.
+	// Só sair da tela (Cancelar ou Imóveis) destrava. O aviso fica fora do `erro` (A22): as falhas da
+	// galeria e a validação limpam o `erro`, e o "Confira em Imóveis" não pode sumir com elas.
+	const [avisoDaCriacao, setAvisoDaCriacao] = useState<string>()
+	const criacaoIncerta = avisoDaCriacao !== undefined
 	const ultimoCep = useRef(lido ? somenteDigitos(lido.endereco.cep) : '')
 
 	const tirarPendencias = (campos: CampoDoEmpreendimento[]) =>
@@ -143,6 +149,7 @@ function Formulario({
 	}
 
 	const salvar = async () => {
+		if (criacaoIncerta) return
 		setErro(undefined)
 		const erros = validarEmpreendimento(valores)
 		if (Object.keys(erros).length) {
@@ -161,15 +168,10 @@ function Formulario({
 			// invalida as leituras, e a A09 relê ao abrir.
 			navegar('/dwhub/imoveis')
 		} catch (e) {
-			const codigo = e instanceof ErroDaApi ? e.codigo : null
 			setEstado({ tipo: 'formulario' })
-			setErro(
-				codigo === 'ENTRADA_INVALIDA'
-					? 'A API recusou algum campo. Confira os dados e tente de novo.'
-					: codigo === 'EMPREENDIMENTO_NAO_ENCONTRADO'
-						? 'Esse empreendimento não existe mais. Volte para Imóveis.'
-						: 'Não deu para salvar agora. Nada foi salvo — tente de novo.',
-			)
+			const mensagem = mensagemAoSalvarEmpreendimento(e, { novo: !lido })
+			if (!lido && aAcaoPodeTerAcontecido(e)) setAvisoDaCriacao(mensagem)
+			else setErro(mensagem)
 		}
 	}
 
@@ -180,13 +182,14 @@ function Formulario({
 			valores={valores}
 			galeria={galeria}
 			estado={estado}
-			erro={erro}
+			erro={[avisoDaCriacao, erro].filter(Boolean).join(' ') || undefined}
 			buscandoCep={buscandoCep}
 			enviandoImagens={enviando}
 			aoMudar={mudar}
 			aoEscolherImagens={escolherImagens}
 			aoRemoverImagem={chave => setGaleria(g => g.filter(i => i.chave !== chave))}
 			aoSalvar={salvar}
+			salvarTravado={criacaoIncerta}
 			aoCancelar={() => navegar('/dwhub/imoveis')}
 			aoNovoEmpreendimento={lido ? () => navegar('/dwhub/imoveis/novo') : undefined}
 		/>

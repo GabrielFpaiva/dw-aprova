@@ -22,4 +22,16 @@ describe('mensagemDaFalhaAoSalvarRegras', () => {
 				'Não deu para salvar agora. Nada foi alterado — tente de novo.',
 			)
 	})
+
+	it('A18: REGRAS_SEM_MUDANCA (422) diz que nada mudou', () => {
+		expect(mensagemDaFalhaAoSalvarRegras(new ErroDaApi(422, 'REGRAS_SEM_MUDANCA'))).toBe(
+			'Nada mudou em relação ao que já está salvo.',
+		)
+	})
+
+	it('A19: REGRA_FORA_DO_INTERVALO (422) manda recarregar e conferir os campos', () => {
+		expect(mensagemDaFalhaAoSalvarRegras(new ErroDaApi(422, 'REGRA_FORA_DO_INTERVALO'))).toBe(
+			'Um dos valores está fora do intervalo aceito. Recarregue a página para ver os limites atuais e confira os campos.',
+		)
+	})
 })

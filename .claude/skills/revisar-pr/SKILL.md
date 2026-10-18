@@ -543,6 +543,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   várias telas (B16, B05, B10): confira pelo código da tela e pelo `ExigePapel` da rota qual é a da
   ata, e mude todas as que a ata cobre. A primeira mudança da #173 pegou a B05 no lugar da B16.
   *#173.*
+- **Quem lê a mensagem decidido pela pasta do componente.** O texto de uma ação diz a quem pedir
+  ("Peça ao Gerente…"); confira quem a lê pelo `papeis` do usecase da rota e pela condição que mostra
+  o controle, não pela pasta (`gerente/conectadas/`) nem pelo nome de uma flag. `ClienteConectada`
+  serve Gerente e corretor; o "Contrato assinado" só aparece ao corretor, e uma correção passou o
+  texto "para o Gerente" ali: o corretor seria mandado conferir valores que só o Gerente muda, em
+  laço. *#277, A25.*
 - **Botão que leva a um destino que não resolve.** O aviso diz "falta documento", o botão abre a
   B09, e a B09 não oferece anexar para aquela negociação. Leve o contexto (negociação, tipo) e
   garanta a ação no destino. *#103.*

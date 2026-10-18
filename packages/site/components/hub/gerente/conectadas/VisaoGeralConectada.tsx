@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { CANAL_DO_PEDIDO, TIPO_DO_PEDIDO, type TipoDoPedido } from '@/components/hub/gerente/rotulosDoPedido'
 import { decidirSolicitacao } from '@/lib/hub/acoes'
 import { useLeitura } from '@/lib/hub/api'
@@ -63,6 +63,11 @@ export function VisaoGeralGerenteConectada({ iniciais }: { iniciais: string }) {
 	} | null>(null)
 	const [motivo, setMotivo] = useState('')
 	const [erroDoDialogo, setErroDoDialogo] = useState<string | undefined>()
+	/**
+	 * Qual diálogo está aberto (`id:decisao`), lido quando a releitura volta: o 409 de um pedido caía no
+	 * diálogo de outro aberto enquanto a fila era relida (review da PR E da task 101).
+	 */
+	const dialogoAberto = useRef<string | null>(null)
 	const novoLead = useNovoLead(leitura.recarregar, true)
 	const navbar = {
 		...NAVBAR_DO_GERENTE,
@@ -91,15 +96,22 @@ export function VisaoGeralGerenteConectada({ iniciais }: { iniciais: string }) {
 		setErro(undefined)
 		setErroDoDialogo(undefined)
 		setMotivo('')
+		dialogoAberto.current = `${id}:${decisao}`
 		setDecidindo({ id, decisao, cliente: l.cliente, solicitante: l.solicitante })
+	}
+
+	function fecharDecisao() {
+		dialogoAberto.current = null
+		setDecidindo(null)
 	}
 
 	async function confirmarDecisao() {
 		if (!decidindo) return
 		const { id, decisao } = decidindo
+		const chave = `${id}:${decisao}`
 		setErroDoDialogo(undefined)
-		let falhou: unknown
-		await andamento.executar(`${id}:${decisao}`, async () => {
+		// a releitura depois da falha roda dentro da ação: o primário segue ocupado até ela voltar (review da PR E da task 101)
+		await andamento.executar(chave, async () => {
 			try {
 				const enviada = await decidirSolicitacao(
 					id,
@@ -108,17 +120,14 @@ export function VisaoGeralGerenteConectada({ iniciais }: { iniciais: string }) {
 				if (!enviada) return
 				// fecha com a fila já relida: fechado antes, o pedido decidido seguia com os botões ligados
 				await leitura.recarregar()
-				setDecidindo(null)
-			} catch (e) {
-				falhou = e
+				fecharDecisao()
+			} catch (falhou) {
+				// já decidido ou sumido: a lista relida já não traz o pedido; o texto só promete a lista nova se ela veio
+				const relida = await leitura.recarregarComResultado()
+				// a recusa aparece no diálogo, onde a pessoa está olhando, e só se ele ainda é o deste pedido
+				if (dialogoAberto.current === chave) setErroDoDialogo(mensagemDoErroDaLiberacao(falhou, relida))
 			}
 		})
-		// a recusa aparece no diálogo, onde a pessoa está olhando, e não no aviso flutuante
-		if (falhou) {
-			setErroDoDialogo(mensagemDoErroDaLiberacao(falhou))
-			// já decidido ou sumido: a lista relida já não traz o pedido
-			leitura.recarregar()
-		}
 	}
 
 	const dialogo = decidindo && {
@@ -126,7 +135,7 @@ export function VisaoGeralGerenteConectada({ iniciais }: { iniciais: string }) {
 		solicitante: decidindo.solicitante,
 		enviando: andamento.ocupada === `${decidindo.id}:${decidindo.decisao}`,
 		erro: erroDoDialogo,
-		aoCancelar: () => setDecidindo(null),
+		aoCancelar: fecharDecisao,
 		aoConfirmar: confirmarDecisao,
 	}
 

@@ -179,6 +179,22 @@ describe('hub · texto da recusa ao decidir uma liberação de acesso (D01)', ()
 		)
 		expect(mensagemDoErroDaLiberacao(new Error('rede'))).toBe('Não foi possível concluir. Tente de novo.')
 	})
+
+	it('B1: todo 409 fora do mapa diz que o pedido mudou; o 409 do mapa segue o seu texto', () => {
+		const mudou = 'Este pedido mudou e não pode mais ser decidido. A lista foi atualizada.'
+		expect(mensagemDoErroDaLiberacao(new ErroDaApi(409, 'ESTADO_QUALQUER'))).toBe(mudou)
+		expect(mensagemDoErroDaLiberacao(new ErroDaApi(409, null))).toBe(mudou)
+		expect(mensagemDoErroDaLiberacao(new ErroDaApi(409, 'SOLICITACAO_JA_DECIDIDA'))).toBe(
+			'Este pedido já foi decidido.',
+		)
+		// a lista só "foi atualizada" quando a releitura voltou; senão manda atualizar a página
+		expect(mensagemDoErroDaLiberacao(new ErroDaApi(409, 'ESTADO_QUALQUER'), false)).toBe(
+			'Este pedido mudou e não pode mais ser decidido. Atualize a página para ver a situação de agora.',
+		)
+		expect(mensagemDoErroDaLiberacao(new ErroDaApi(500, 'ERRO_INESPERADO'))).toBe(
+			'Não foi possível concluir. Tente de novo.',
+		)
+	})
 })
 
 describe('hub · convite da equipe (D03)', () => {
@@ -413,6 +429,15 @@ describe('hub · redistribuir pela linha da equipe', () => {
 		).toBe('Um processo mudou enquanto você escolhia. Tente de novo.')
 		expect(mensagemDoErroDaRedistribuicao(new Error('rede'), corretora)).toBe(
 			'Não foi possível concluir. Tente de novo.',
+		)
+	})
+})
+
+describe('hub · A16: reativar conta de papel sem uso', () => {
+	it('PAPEL_SEM_USO (409) manda avisar o suporte, não o genérico', () => {
+		const texto = mensagemDoErroDaEquipe(new ErroDaApi(409, 'PAPEL_SEM_USO'))
+		expect(texto).toBe(
+			'Esta conta é de um papel que o Hub não usa mais e não pode ser reativada. Avise o suporte técnico.',
 		)
 	})
 })

@@ -83,7 +83,6 @@ describe('hub · erros das ações do financiamento (fase 1E-b)', () => {
 			'ETAPA_NAO_ADMITE_SINALIZACAO',
 			'DOCUMENTACAO_JA_SINALIZADA',
 			'TRANSICAO_DE_PROCESSO_INVALIDA',
-			'PROCESSO_NAO_ENCONTRADO',
 		])
 			expect(mensagemDoErro(new ErroDaApi(409, codigo))).toBe(
 				'A negociação mudou de etapa. Atualize a página.',
@@ -115,6 +114,9 @@ describe('hub · códigos das ações que não podem cair no genérico', () => {
 		[422, 'ENTREVISTA_SO_RENDA_INFORMAL'],
 		[409, 'MARCO_JA_REGISTRADO'],
 		[404, 'FORMULARIO_INEXISTENTE'],
+		// task 101, item 5 (A24, A25)
+		[404, 'PROCESSO_NAO_ENCONTRADO'],
+		[422, 'VENDA_INVALIDA'],
 	] as const) {
 		it(`${codigo} tem texto próprio`, () => {
 			expect(mensagemDoErro(new ErroDaApi(status, codigo))).not.toBe(GENERICA)
@@ -124,6 +126,20 @@ describe('hub · códigos das ações que não podem cair no genérico', () => {
 	/** Task 101, item 5 (A13): o contrato tem o próprio texto para a unidade que mudou. */
 	it('UNIDADE_INDISPONIVEL no contrato tem texto próprio', () => {
 		expect(mensagemDoContrato(new ErroDaApi(409, 'UNIDADE_INDISPONIVEL'))).not.toBe(GENERICA)
+	})
+
+	/** A24: o processo saiu do alcance; recarregar leva à tela de não encontrado, não a outra etapa. */
+	it('o processo que saiu do alcance diz que não está mais ao alcance', () => {
+		expect(mensagemDoErro(new ErroDaApi(404, 'PROCESSO_NAO_ENCONTRADO'))).toBe(
+			'Este processo não está mais ao seu alcance. Atualize a página.',
+		)
+	})
+
+	/** A25: a venda inválida do contrato fala do valor do imóvel e da comissão, não só da unidade. */
+	it('a venda inválida do contrato pede ao Gerente o valor do imóvel e a comissão', () => {
+		expect(mensagemDoContrato(new ErroDaApi(422, 'VENDA_INVALIDA'))).toBe(
+			'O valor desta venda é inválido. Peça ao Gerente para conferir o valor do imóvel e a comissão, e registre o contrato de novo.',
+		)
 	})
 
 	/** A10: a entrevista é só da renda informal; a B08 relê junto. */
@@ -160,9 +176,9 @@ describe('hub · códigos das ações que não podem cair no genérico', () => {
 		)
 	})
 
-	it('o contrato usa o mapa comum para o resto, como o VENDA_INVALIDA de hoje', () => {
-		expect(mensagemDoContrato(new ErroDaApi(422, 'VENDA_INVALIDA'))).toBe(
-			mensagemDoErro(new ErroDaApi(422, 'VENDA_INVALIDA')),
+	it('o contrato usa o mapa comum para o resto, como o PROCESSO_JA_ABERTO', () => {
+		expect(mensagemDoContrato(new ErroDaApi(409, 'PROCESSO_JA_ABERTO'))).toBe(
+			mensagemDoErro(new ErroDaApi(409, 'PROCESSO_JA_ABERTO')),
 		)
 		expect(mensagemDoContrato(new ErroDaApi(403, 'NAO_AUTORIZADO'))).toBe(
 			'Você não tem permissão para fazer isso.',

@@ -90,6 +90,26 @@ describe('hub · documento personalizado', () => {
 	})
 })
 
+describe('hub · A23, o arquivo acima do limite no personalizado', () => {
+	const erro = new ErroDaApi(422, 'ARQUIVO_ACIMA_DO_LIMITE')
+
+	it('com a tela relida, diz que foi atualizada', () => {
+		expect(mensagemDoPersonalizado(erro, true)).toBe(
+			'O arquivo passa do limite de tamanho, que mudou. A tela foi atualizada: escolha um arquivo menor.',
+		)
+	})
+
+	it('sem a releitura, nao diz que atualizou', () => {
+		expect(mensagemDoPersonalizado(erro, false)).toBe(
+			'O arquivo passa do limite de tamanho, que mudou. Atualize a página para ver a situação de agora.',
+		)
+	})
+
+	it('sem informar a releitura, nao afirma que atualizou', () => {
+		expect(mensagemDoPersonalizado(erro)).not.toContain('A tela foi atualizada')
+	})
+})
+
 /** Task 97: a recusa ao cancelar um pedido de documento personalizado. */
 describe('hub · cancelar pedido de documento', () => {
 	it('cada recusa da API tem o seu texto', () => {

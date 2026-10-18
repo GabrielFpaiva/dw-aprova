@@ -113,6 +113,8 @@ export function mensagemDoErroDaEquipe(erro: unknown, destino?: string, papel = 
 			return 'Este é o último Gerente ativo. Convide outro Gerente antes de desativá-lo.'
 		case 'NAO_PODE_DESATIVAR_A_SI_MESMO':
 			return 'Você não pode desativar o próprio acesso.'
+		case 'PAPEL_SEM_USO':
+			return 'Esta conta é de um papel que o Hub não usa mais e não pode ser reativada. Avise o suporte técnico.'
 		default:
 			return GENERICA
 	}
@@ -254,8 +256,11 @@ export function mensagemDoErroDaRedistribuicao(
 	}
 }
 
-/** O texto que a D01 mostra quando a API recusa liberar ou recusar um pedido de acesso ao documento. */
-export function mensagemDoErroDaLiberacao(erro: unknown): string {
+/**
+ * O texto que a D01 mostra quando a API recusa liberar ou recusar um pedido de acesso ao documento.
+ * `relida`: a releitura da fila voltou; só então o texto diz que a lista foi atualizada.
+ */
+export function mensagemDoErroDaLiberacao(erro: unknown, relida = true): string {
 	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
 	const geral = textoGeralDaAcao(erro)
 	if (geral) return geral
@@ -270,6 +275,11 @@ export function mensagemDoErroDaLiberacao(erro: unknown): string {
 		case 'MOTIVO_OBRIGATORIO':
 			return 'Escreva o motivo da recusa.'
 		default:
+			// B1, regra por status: qualquer outro 409 é o pedido ter mudado de estado por baixo da tela
+			if (erro.status === 409)
+				return `Este pedido mudou e não pode mais ser decidido. ${
+					relida ? 'A lista foi atualizada.' : 'Atualize a página para ver a situação de agora.'
+				}`
 			return GENERICA
 	}
 }
