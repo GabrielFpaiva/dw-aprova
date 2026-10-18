@@ -46,6 +46,32 @@ copiados aqui.
 
 ---
 
+### Task 0: O `migrar-no-schema.ts` cria um schema novo do zero (achado no pré-voo, 18/10)
+
+**Agente:** dw-implementador-api
+**Modelo:** haiku — duas substituições de texto num script de teste, com a prova pronta.
+**Files:** Modify `packages/api/scripts/migrar-no-schema.ts`
+**Interfaces:** nenhuma.
+**Por quê:** num schema novo do database `pablo`, o script cai na 0058 com `type "motivo_follow_up" does not exist`
+(42704). As migrations 0050–0068 testam a existência por nome — `FROM pg_type WHERE typname = …` (3 vezes) e
+`FROM pg_constraint WHERE conname = …` (31 vezes) — e acham o tipo ou a constraint de **outro** schema do mesmo
+database, então pulam a criação. É o achado "Idempotência pelo nome num banco com vários schemas" do `revisar-pr`
+(#197); em produção (um schema só) não muda nada, e as migrations não são editadas (o hash delas é o controle).
+
+- [ ] **Passo 1 — a prova do vermelho** já existe: `cd packages/api && bun --env-file=.env.test.local
+  scripts/migrar-no-schema.ts` na worktree, com `search_path` em `dw_aprova_101_a`, falha em `0058_follow_up_mensal`.
+- [ ] **Passo 2 — a correção.** No laço, depois do `replaceAll('"public".', …)`, reescrever as duas formas para olhar
+  só o schema do `search_path`:
+  ```ts
+  sql = sql
+  	.replaceAll('FROM pg_type WHERE typname = ', `FROM pg_type WHERE typnamespace = '"${schema}"'::regnamespace AND typname = `)
+  	.replaceAll('FROM pg_constraint WHERE conname = ', `FROM pg_constraint WHERE connamespace = '"${schema}"'::regnamespace AND conname = `)
+  ```
+  com um comentário curto dizendo o porquê (o mesmo parágrafo acima, resumido), no estilo dos comentários do script.
+- [ ] **Passo 3 — verde.** O mesmo comando termina com `schema "dw_aprova_101_a" em dia`.
+
+---
+
 ### Task 1: O teste das migrations 0040/0041 olha só o schema corrente (item 9)
 
 **Agente:** dw-implementador-api
