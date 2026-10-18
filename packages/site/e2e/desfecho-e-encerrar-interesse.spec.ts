@@ -1,4 +1,4 @@
-import { expect, type Page, type Route, test } from '@playwright/test'
+import { expect, type Locator, type Page, type Route, test } from '@playwright/test'
 import { mockLoginComSucesso } from './helpers/supabase-mock'
 
 /**
@@ -91,6 +91,11 @@ async function montar(page: Page, fila: Fila): Promise<Falsa> {
 			if (api.releituraFalha && api.posts.length > 0) return responder(route, 500, { error: 'ERRO_INTERNO' })
 			return responder(route, 200, leituraDaFila(api.fila))
 		}
+		if (caminho === '/visitas' && req.method() === 'POST') {
+			api.posts.push({ caminho, corpo: req.postDataJSON() })
+			api.fila = { interesses: [{ estado: 'VISITA_AGENDADA', visita: visitaEm(24 * HORA) }] }
+			return responder(route, 200, { id: VISITA })
+		}
 		const desfecho = caminho === `/visitas/${VISITA}/desfecho`
 		const encerrar = caminho === `/interesses/${INTERESSE}/encerrar`
 		if ((desfecho || encerrar) && req.method() === 'POST') {
@@ -108,6 +113,15 @@ async function montar(page: Page, fila: Fila): Promise<Falsa> {
 		return responder(route, 500, { error: 'ROTA_NAO_PREVISTA', caminho })
 	})
 	return api
+}
+
+/** Só teclado: Tab até o controle ficar com o foco (o limite evita laço infinito se ele não for alcançável). */
+async function tabAte(page: Page, alvo: Locator) {
+	for (let i = 0; i < 80; i++) {
+		if (await alvo.evaluate(el => el === document.activeElement).catch(() => false)) return
+		await page.keyboard.press('Tab')
+	}
+	throw new Error('o Tab não chegou ao controle')
 }
 
 async function entrarEIrParaInteresses(page: Page) {
@@ -414,3 +428,134 @@ for (const recusa of RECUSAS_TERMINAIS_DO_DESFECHO) {
 		expect(posts).toHaveLength(1)
 	})
 }
+
+/* ------------------------------------------------------------------------------------------------
+ * Revisão da PR B (P2s): foco depois de fechar, releitura que falha depois do sucesso e falha depois do commit.
+ * ---------------------------------------------------------------------------------------------- */
+
+const painelDosInteresses = (page: Page) => page.getByRole('region', { name: 'Interesses recebidos' })
+
+test('só com o teclado: fechar o diálogo do Encerrar interesse deixa o foco na fila, não no body', async ({
+	page,
+}) => {
+	await montar(page, { interesses: [{ estado: 'CONTATO_REALIZADO', visita: null }] })
+	await entrarEIrParaInteresses(page)
+
+	await tabAte(page, page.getByRole('button', { name: 'Encerrar', exact: true }))
+	await page.keyboard.press('Enter')
+	const dialogo = page.getByRole('dialog', { name: 'Encerrar interesse' })
+	await expect(dialogo).toBeVisible()
+	await tabAte(page, dialogo.getByRole('button', { name: 'Encerrar interesse' }))
+	await page.keyboard.press('Enter')
+
+	await expect(dialogo).toHaveCount(0)
+	await expect(page.getByText('Interesse encerrado.')).toBeVisible()
+	await expect
+		.poll(() => page.evaluate(() => document.activeElement !== document.body), {
+			message: 'o foco não pode cair no body depois de fechar',
+		})
+		.toBe(true)
+	expect(await painelDosInteresses(page).evaluate(el => el.contains(document.activeElement))).toBe(true)
+})
+
+test('só com o teclado: agendar a visita deixa o foco na fila, não no seletor do topo', async ({ page }) => {
+	await montar(page, { interesses: [{ estado: 'CONTATO_REALIZADO', visita: null }] })
+	await entrarEIrParaInteresses(page)
+
+	const linha = page.locator('.dwhub-linha-interesse')
+	await tabAte(page, linha.getByRole('button', { name: 'Agendar visita' }))
+	await page.keyboard.press('Enter')
+	const dialogo = page.getByRole('dialog', { name: 'Agendar visita' })
+	await expect(dialogo).toBeVisible()
+	await dialogo.getByRole('textbox', { name: 'Data', exact: true }).fill('05/09/2030')
+	await dialogo.getByRole('textbox', { name: 'Hora', exact: true }).fill('15:00')
+	await tabAte(page, dialogo.getByRole('button', { name: 'Agendar e avisar cliente' }))
+	await page.keyboard.press('Enter')
+
+	await expect(dialogo).toHaveCount(0)
+	await expect(linha.getByRole('button', { name: 'Reagendar' })).toBeVisible()
+	await expect
+		.poll(() => page.evaluate(() => document.activeElement !== document.body), {
+			message: 'o foco não pode cair no body depois de fechar',
+		})
+		.toBe(true)
+	expect(await painelDosInteresses(page).evaluate(el => el.contains(document.activeElement))).toBe(true)
+})
+
+test('só com o teclado: fechar o diálogo do desfecho deixa o foco na fila, não no body', async ({ page }) => {
+	await montar(page, { interesses: [{ estado: 'VISITA_AGENDADA', visita: visitaEm(-2 * HORA) }] })
+	await entrarEIrParaInteresses(page)
+
+	await tabAte(page, page.getByRole('button', { name: 'Registrar desfecho' }))
+	await page.keyboard.press('Enter')
+	const dialogo = page.getByRole('dialog', { name: 'Como foi a visita?' })
+	await expect(dialogo).toBeVisible()
+	await dialogo.getByText('O cliente compareceu', { exact: true }).click()
+	await tabAte(page, dialogo.getByRole('button', { name: 'Registrar', exact: true }))
+	await page.keyboard.press('Enter')
+
+	await expect(dialogo).toHaveCount(0)
+	await expect(page.getByText('Desfecho registrado.')).toBeVisible()
+	await expect
+		.poll(() => page.evaluate(() => document.activeElement !== document.body), {
+			message: 'o foco não pode cair no body depois de fechar',
+		})
+		.toBe(true)
+	expect(await painelDosInteresses(page).evaluate(el => el.contains(document.activeElement))).toBe(true)
+})
+
+test('encerrou (POST 200) mas a releitura da fila falha: avisa para atualizar a página, não só "Interesse encerrado."', async ({
+	page,
+}) => {
+	const api = await montar(page, { interesses: [{ estado: 'CONTATO_REALIZADO', visita: null }] })
+	api.releituraFalha = true
+	await entrarEIrParaInteresses(page)
+
+	await page.getByRole('button', { name: 'Encerrar', exact: true }).click()
+	const dialogo = page.getByRole('dialog', { name: 'Encerrar interesse' })
+	await dialogo.getByRole('button', { name: 'Encerrar interesse' }).click()
+
+	await expect(dialogo).toHaveCount(0)
+	await expect(page.getByText(/Atualize a página/)).toBeVisible()
+})
+
+test('desfecho registrado (POST 200) mas a releitura da fila falha: avisa para atualizar a página', async ({
+	page,
+}) => {
+	const api = await montar(page, {
+		interesses: [{ estado: 'VISITA_AGENDADA', visita: visitaEm(-2 * HORA) }],
+	})
+	api.releituraFalha = true
+	await entrarEIrParaInteresses(page)
+
+	await page.getByRole('button', { name: 'Registrar desfecho' }).click()
+	const dialogo = page.getByRole('dialog', { name: 'Como foi a visita?' })
+	await dialogo.getByText('O cliente compareceu', { exact: true }).click()
+	await dialogo.getByRole('button', { name: 'Registrar', exact: true }).click()
+
+	await expect(dialogo).toHaveCount(0)
+	await expect(page.getByText(/Atualize a página/)).toBeVisible()
+})
+
+test('500 AUDITORIA_NAO_REGISTRADA no encerramento do interesse: o diálogo fecha, a fila é relida e o texto fica no aviso, fora do diálogo', async ({
+	page,
+}) => {
+	const api = await montar(page, { interesses: [{ estado: 'CONTATO_REALIZADO', visita: null }] })
+	await entrarEIrParaInteresses(page)
+	// o encerramento já foi gravado; só a auditoria falhou
+	await page.route(`${API}/interesses/${INTERESSE}/encerrar`, route => {
+		api.posts.push({ caminho: `/interesses/${INTERESSE}/encerrar`, corpo: null })
+		api.fila = { interesses: [] }
+		return responder(route, 500, { error: 'AUDITORIA_NAO_REGISTRADA' })
+	})
+	const leiturasAntes = api.leituras
+
+	await page.getByRole('button', { name: 'Encerrar', exact: true }).click()
+	const dialogo = page.getByRole('dialog', { name: 'Encerrar interesse' })
+	await dialogo.getByRole('button', { name: 'Encerrar interesse' }).click()
+
+	await expect(dialogo).toHaveCount(0)
+	await expect.poll(() => api.leituras).toBeGreaterThan(leiturasAntes)
+	await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible()
+	await expect(page.getByText('Ana Paula Santos')).toHaveCount(0)
+})

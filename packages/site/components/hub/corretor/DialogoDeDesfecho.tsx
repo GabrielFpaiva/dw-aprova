@@ -15,6 +15,8 @@ export interface DialogoDeDesfechoProps {
 	aoEscolher?: (compareceu: boolean) => void
 	aoVoltar?: () => void
 	aoConfirmar?: () => void
+	/** Onde o foco cai ao fechar se o botão da linha que abriu saiu da página (`Dialogo`). */
+	focoDeRetorno?: () => HTMLElement | null
 }
 
 const OPCOES = [
@@ -38,6 +40,7 @@ export function DialogoDeDesfecho(props: DialogoDeDesfechoProps) {
 			aoCancelar={props.aoVoltar}
 			rotuloDoCancelar="Voltar"
 			bloqueado={props.enviando}
+			focoDeRetorno={props.focoDeRetorno}
 			primario={{
 				rotulo: props.enviando ? 'Registrando…' : 'Registrar',
 				icone: Check,

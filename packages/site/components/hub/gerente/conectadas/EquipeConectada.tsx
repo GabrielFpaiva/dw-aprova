@@ -24,7 +24,6 @@ import {
 	redistribuicaoEmTelaVelha,
 } from '@/lib/hub/gerente'
 import { navegar } from '@/lib/hub/navegacao'
-import { pendente } from '@/lib/hub/pendencias'
 import { usePerfil } from '@/lib/hub/perfil'
 import { useAcao } from '@/lib/hub/useAcao'
 import { useBuscaNaUrl, useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'

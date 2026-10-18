@@ -34,6 +34,7 @@ const FILA: LeadsDoCorretorProps = {
 			espera: '2 d',
 			estado: 'CONTATO_PENDENTE',
 			podeLiberar: true,
+			podeEncerrar: true,
 			contato: 'Registrar',
 		},
 		{
@@ -44,6 +45,7 @@ const FILA: LeadsDoCorretorProps = {
 			espera: '1 d',
 			estado: 'NOVO',
 			podeLiberar: true,
+			podeEncerrar: true,
 			contato: 'Registrar',
 		},
 		{
@@ -54,6 +56,7 @@ const FILA: LeadsDoCorretorProps = {
 			espera: '4 h',
 			estado: 'CONTATO_REALIZADO',
 			podeLiberar: true,
+			podeEncerrar: true,
 			contato: 'Registrar',
 		},
 		{
@@ -64,6 +67,7 @@ const FILA: LeadsDoCorretorProps = {
 			espera: '6 d',
 			estado: 'EM_AVALIACAO',
 			podeLiberar: true,
+			podeEncerrar: true,
 			contato: 'Registrar',
 		},
 		{
@@ -74,6 +78,7 @@ const FILA: LeadsDoCorretorProps = {
 			espera: '3 h',
 			estado: 'NOVO',
 			podeLiberar: true,
+			podeEncerrar: true,
 			contato: 'Registrar',
 		},
 		{
@@ -94,11 +99,17 @@ export const Padrao: StoryObj<typeof LeadsDoCorretor> = {
 	args: FILA,
 }
 
+/** O fundo da B03 e da B03.1 no pen: a mesma fila, sem o "Encerrar". */
+const FILA_SEM_ENCERRAR: LeadsDoCorretorProps = {
+	...FILA,
+	leads: FILA.leads.map(({ podeEncerrar: _, ...lead }) => lead),
+}
+
 /** B03 · o diálogo de liberação, por cima da mesma fila. */
 export const Liberando: StoryObj<typeof LeadsDoCorretor> = {
 	parameters: { fidelity: { pen: 'ZcQjY', kind: 'screens' } },
 	args: {
-		...FILA,
+		...FILA_SEM_ENCERRAR,
 		liberacao: {
 			lead: 'Ana Paula Moreira · CPF •••.318.•••-••',
 			explicacao:
@@ -106,6 +117,15 @@ export const Liberando: StoryObj<typeof LeadsDoCorretor> = {
 			motivo: 'Cliente comprovou renda por extrato bancário dos últimos 6 meses.',
 			registro: 'Registro imutável · 3 de setembro, 09:48 · Marina Souza',
 		},
+	},
+}
+
+/** B03.1 · o diálogo de encerrar o lead (task 101), por cima da fila. */
+export const Encerrando: StoryObj<typeof LeadsDoCorretor> = {
+	parameters: { fidelity: { pen: 'C7IQs', kind: 'screens' } },
+	args: {
+		...FILA_SEM_ENCERRAR,
+		encerramento: { nome: 'Ana Paula Moreira', detalhe: 'CPF •••.318.•••-••' },
 	},
 }
 

@@ -1,13 +1,19 @@
 'use client'
 
-import { PhoneCall } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { avisoDoSucesso } from '@/lib/hub/avisoDoSucesso'
 import { casaComABusca } from '@/lib/hub/buscaNaCarteira'
 import { mascararTelefone } from '@/lib/hub/cadastroDeCliente'
 import { rotuloDaOrigem } from '@/lib/hub/cadastroDeLead'
 import { enviadosNoPrazo, mensagemDaResposta, prazoRestante } from '@/lib/hub/envioDoLead'
-import { liberacaoComLinhaVelha, mensagemDaLiberacao, mensagemDoContato } from '@/lib/hub/errosDoLead'
+import {
+	encerramentoFechaODialogo,
+	liberacaoComLinhaVelha,
+	mensagemDaLiberacao,
+	mensagemDoContato,
+	mensagemDoEncerramentoDoLead,
+} from '@/lib/hub/errosDoLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, lerFiltro } from '@/lib/hub/filtrosNaUrl'
 import { dataHora, duracaoDesde } from '@/lib/hub/formatar'
@@ -37,6 +43,8 @@ interface LeadsLidos {
 		esperandoDesdeEm: Date
 		estado: EstadoDoLead
 		podeLiberar: boolean
+		/** Pode sair da fila como Sem possibilidade (task 101); a API de antes não manda. */
+		podeEncerrar?: boolean
 		proximoContato: EstadoDoLead | null
 		/** O que o "Novo lead" guardou (`OrigemDoLead` e o texto livre); o lead do app não tem. */
 		origem: string | null
@@ -85,7 +93,7 @@ const ESTADOS: readonly EstadoDoLead[] = [
 
 /**
  * Confirmar a B03. Liberou: relê a fila e só então fecha (fechado antes, o lead liberado ficava na lista
- * por um instante). Recusa de linha velha (`NADA_A_LIBERAR` e as outras de `liberacaoComLinhaVelha`):
+ * por um instante). Recusa de linha velha ou falha depois do commit (`NADA_A_LIBERAR`, `AUDITORIA_NAO_REGISTRADA` e as outras de `liberacaoComLinhaVelha`):
  * relê, fecha e deixa o erro sobre a lista relida — o diálogo aberto dizia "Atualize a página" com o
  * Liberar ainda habilitado (re-review da #183). O resto se corrige no diálogo e fica nele.
  */
@@ -117,9 +125,23 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 	const [liberando, setLiberando] = useState<string | null>(null)
 	const [motivo, setMotivo] = useState('')
 	const [enviando, setEnviando] = useState(false)
+	/**
+	 * A trava da B03 é uma ref, como a da B03.1: dois toques no mesmo tick passariam pelo `enviando` antes de
+	 * ele mudar, e o primário que gira não usa mais `disabled` (task 101).
+	 */
+	const travaDaLiberacao = useRef(false)
 	const [erro, setErro] = useState<string | undefined>()
-	/** A recusa que fechou a B03 (`confirmarLiberacao`), sobre a lista relida até a próxima ação. */
+	/**
+	 * A recusa que fechou a B03 (`confirmarLiberacao`) ou a B03.1 (`confirmarEncerramento`), sobre a lista
+	 * relida até a próxima ação.
+	 */
 	const [erroDaLiberacao, setErroDaLiberacao] = useState<string | undefined>()
+	/** O lead da B03.1 aberta, guardado ao abrir: a releitura pode tirar a linha antes de o diálogo fechar. */
+	const [encerrando, setEncerrando] = useState<{ id: string; nome: string; detalhe: string } | null>(null)
+	const [enviandoEncerramento, setEnviandoEncerramento] = useState(false)
+	const [erroDoEncerramento, setErroDoEncerramento] = useState<string | undefined>()
+	/** A trava é uma ref: dois toques no mesmo tick passariam pelo estado antes de ele mudar. */
+	const travaDoEncerramento = useRef(false)
 	/** Registrar o contato avança o lead: um clique, um registro, com o anel no link. */
 	const contato = useAcao(mensagemDoContato)
 	/** Aceitar e recusar o envio do Gerente (task 63): toda recusa é de envio que mudou, e a fila relê. */
@@ -139,7 +161,6 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 		ativa: 'leads' as const,
 		iniciais,
 		...NAVBAR_DO_CORRETOR,
-		acao: { rotulo: 'Registrar contato', icone: PhoneCall },
 	}
 
 	const dados = leitura.estado === 'pronta' ? leitura.dados : null
@@ -160,6 +181,7 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 				espera: duracaoDesde(l.esperandoDesdeEm, agora),
 				estado: l.estado,
 				podeLiberar: l.podeLiberar,
+				podeEncerrar: l.podeEncerrar ?? false,
 				contato: rotuloDoContato(l.estado, l.proximoContato),
 				origem: rotuloDaOrigem(l.origem),
 				// o lead em atendimento sem jornada não tem outra ação na linha (re-review da #183)
@@ -184,7 +206,8 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 	}
 
 	const confirmar = async () => {
-		if (!escolhido) return
+		if (!escolhido || travaDaLiberacao.current) return
+		travaDaLiberacao.current = true
 		setEnviando(true)
 		setErro(undefined)
 		try {
@@ -196,6 +219,8 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 				errarNaTela: setErroDaLiberacao,
 			})
 		} finally {
+			// só solta depois de `confirmarLiberacao` reler e fechar
+			travaDaLiberacao.current = false
 			setEnviando(false)
 		}
 	}
@@ -206,6 +231,64 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 		resposta.limparErro()
 		setErroDaLiberacao(undefined)
 		setLiberando(id)
+	}
+
+	const abrirEncerramento = (id: string) => {
+		const lead = dados.leads.find(l => l.id === id)
+		if (!lead) return
+		contato.limparErro()
+		resposta.limparErro()
+		setErroDaLiberacao(undefined)
+		setErroDoEncerramento(undefined)
+		setEncerrando({
+			id,
+			nome: lead.cliente,
+			// o lead da captura não tem CPF (task 63): o contato dele é o WhatsApp
+			detalhe: lead.cpf
+				? `CPF ${lead.cpf}`
+				: lead.telefone
+					? `WhatsApp ${mascararTelefone(lead.telefone)}`
+					: 'Sem CPF cadastrado',
+		})
+	}
+
+	const fecharEncerramento = () => {
+		setEncerrando(null)
+		setErroDoEncerramento(undefined)
+	}
+
+	/**
+	 * Confirma a B03.1 (task 101). Encerrou: relê, fecha e avisa, dizendo se a lista não foi relida
+	 * (`avisoDoSucesso`). Recusa de linha velha ou falha depois do commit (`encerramentoFechaODialogo`):
+	 * relê, fecha e deixa o texto sobre a lista relida, com "A lista foi atualizada." só se a releitura deu
+	 * certo (padrão do `confirmarOutro` da B05). Outra recusa: o texto fica no diálogo, aberto. A trava só
+	 * solta depois da releitura e do fechamento.
+	 */
+	const confirmarEncerramento = async () => {
+		if (!encerrando || travaDoEncerramento.current) return
+		travaDoEncerramento.current = true
+		setEnviandoEncerramento(true)
+		setErroDoEncerramento(undefined)
+		try {
+			try {
+				await chamarApi(`/leads/${encerrando.id}/encerramento`, { metodo: 'POST' })
+			} catch (falha) {
+				if (encerramentoFechaODialogo(falha)) {
+					const relida = await leitura.recarregarComResultado()
+					fecharEncerramento()
+					setErroDaLiberacao(mensagemDoEncerramentoDoLead(falha, relida))
+				} else {
+					setErroDoEncerramento(mensagemDoEncerramentoDoLead(falha))
+				}
+				return
+			}
+			const relida = await leitura.recarregarComResultado()
+			fecharEncerramento()
+			setAviso({ texto: avisoDoSucesso('Lead encerrado.', relida), chave: Date.now() })
+		} finally {
+			travaDoEncerramento.current = false
+			setEnviandoEncerramento(false)
+		}
 	}
 
 	/**
@@ -256,6 +339,19 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 				aoTrocarAba={nova => trocar({ estado: nova === 'TODOS' ? null : nova })}
 				aoBuscar={busca.aoMudar}
 				aoLiberar={abrirLiberacao}
+				aoEncerrar={abrirEncerramento}
+				encerramento={
+					encerrando
+						? {
+								nome: encerrando.nome,
+								detalhe: encerrando.detalhe,
+								enviando: enviandoEncerramento,
+								erro: erroDoEncerramento,
+								aoCancelar: fecharEncerramento,
+								aoConfirmar: confirmarEncerramento,
+							}
+						: undefined
+				}
 				aoRegistrarContato={registrarContato}
 				registrandoContato={contato.ocupada}
 				enviados={enviadosNoPrazo(dados.enviados ?? [], agora).map(e => ({

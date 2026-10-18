@@ -106,10 +106,13 @@ test.describe('Hub · a gaveta da navbar entre as telas, a 390 px', () => {
 		// sem rolagem de lado a 390 px
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 
-		// a ação da navbar é a dos leads, ligada, quando a tela chega
+		// a navbar é a dos leads, ligada, quando a tela chega: o perfil responde e nenhuma ação da
+		// tela anterior sobrou nela (a B02 não tem ação própria; "Registrar contato" não existe mais)
 		await botao.click()
 		await expect(navbar.getByRole('link', { name: 'Leads' })).toHaveAttribute('aria-current', 'page')
-		const acao = navbar.getByRole('button', { name: 'Registrar contato' })
+		await expect(navbar.getByRole('button', { name: 'Registrar contato' })).toHaveCount(0)
+		await expect(navbar.getByRole('button', { name: 'Novo lead' })).toHaveCount(0)
+		const acao = navbar.getByRole('button', { name: 'Perfil' })
 		await expect(acao).toBeVisible()
 		await expect(acao).toBeEnabled()
 
@@ -132,7 +135,7 @@ test.describe('Hub · a gaveta da navbar entre as telas, a 390 px', () => {
 		// reabre durante a leitura (600 ms): a navbar da tela que chega não remonta a gaveta
 		await botao.click()
 		await expect(botao).toHaveAttribute('aria-expanded', 'true')
-		await expect(navbar.getByRole('button', { name: 'Registrar contato' })).toBeEnabled()
+		await expect(navbar.getByRole('button', { name: 'Perfil' })).toBeEnabled()
 		await expect(botao).toHaveAttribute('aria-expanded', 'true')
 	})
 })

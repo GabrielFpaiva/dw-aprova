@@ -35,6 +35,7 @@ export const LeadsDoCorretorOutputSchema = z.object({
 			origem: z.string().nullable(),
 			observacao: z.string().nullable(),
 			podeLiberar: z.boolean(),
+			podeEncerrar: z.boolean(),
 			proximoContato: z.enum(ESTADOS_DA_FILA_DO_CORRETOR).nullable(),
 		}),
 	),

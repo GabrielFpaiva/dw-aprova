@@ -86,11 +86,18 @@ site tolera a API de antes.
 | PR | Branch | Conteúdo | Depende de |
 |---|---|---|---|
 | A | `feat/task-101-a-corretor` | itens 9, 10, 1, 2 e o item 5 do corretor (A1–A13) | nada: só site, mais um teste da API |
-| B | `design/task-101-b-telas` | pen: "Encerrar" e diálogo na B02; botões fora da barra da B02 e da B05; links nos painéis da B02 e da B04; aba "Financeiro" na D03/A11; os diálogos novos da B05 (desfecho e encerrar interesse), se o Gabriel quiser o nó | aprovação do desenho pelo Gabriel |
-| C | `feat/task-101-c-telas-do-pen` | itens 3 (leitura `podeEncerrar` na API + tela), 4 e 6 | B. O site trata `podeEncerrar` ausente como `false`, para não depender do release |
-| D | `feat/task-101-d-financeiro` | item 7: API primeiro (aba, contagem, papel do convite); site só depois do release | B (o desenho da aba) e o release da API |
+| B (= B+C) | `feat/task-101-b-telas` | pen e código juntos: "Encerrar" e diálogo na B02 (item 3, com a leitura `podeEncerrar` na API), botões fora da barra da B02 e da B05 (item 4), links nos painéis da B02 e da B04 (item 6) | A (empilhada sobre a #276: mexe na B05 que ela reescreveu). O site trata `podeEncerrar` ausente como `false` |
+| D1 | `feat/task-101-d1-financeiro-api` | item 7, só a API (aba, contagem, papel do convite) | nada |
 | E | `feat/task-101-e-mensagens` | item 5, A14–A29 e B1 | nada |
-| F | `feat/task-101-f-2fa` | item 8, atrás das flags | nada; vai por último |
+| F | `feat/task-101-f-2fa` | item 8, atrás das flags | nada |
+| D2 | `feat/task-101-d2-financeiro-tela` | item 7, a aba no pen (D03/A11) e no site | D1 **no ar** (release do Gabriel; a CI está parada) — por isso vai por último |
+
+**Mudança de 18/10 (o Pablo aprova o desenho).** A divisão original separava o pen (B, aprovado pelo Gabriel) do
+código (C). Com o Pablo aprovando o desenho, B e C viram uma PR: uma PR só de pen deixaria a régua da `main` vermelha
+(o pen muda e as stories não). O desenho é feito pela CLI do Pen em modo headless (`pen interactive --in/--out`, sem o
+app e sem Ctrl+S), com cada edição guardada como arquivo de comandos para poder ser reaplicada. A aba "Financeiro" da
+D03/A11 vai com o site do item 7 (D2), pela mesma razão. A D4 (tirar os botões) continua **CONTESTÁVEL PELO P.O.**: a
+decisão de 25/09 punha a remoção com o Gabriel, e o review da PR é onde ele pode discordar.
 
 Cada PR tem o seu plano em `docs/superpowers/plans/`, escrito quando ela for a próxima. Um plano único das dez passaria
 de 3000 linhas, e metade depende do pen.
