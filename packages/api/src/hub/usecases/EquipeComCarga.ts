@@ -23,6 +23,7 @@ export const EquipeComCargaOutputSchema = z.object({
 		CORRETORES: z.number(),
 		CORRESPONDENTES: z.number(),
 		ADMINISTRADORES: z.number(),
+		FINANCEIRO: z.number(),
 		DESATIVADOS: z.number(),
 	}),
 	pessoas: z.array(
