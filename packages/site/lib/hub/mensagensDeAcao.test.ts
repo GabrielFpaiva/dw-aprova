@@ -12,6 +12,7 @@ import { mensagemDoEnvioDaImagem } from './cadastroDoEstoque'
 import { mensagemDaDecisao, mensagemDoDownload } from './decisaoDoDocumento'
 import { mensagemDoCancelamento, mensagemDoPersonalizado } from './documentoPersonalizado'
 import { mensagemDoErroDoProcesso } from './envioAoBanco'
+import { mensagemDaLiberacao } from './errosDoLead'
 import { mensagemDoInteressePeloEstoque } from './estoqueDoCorretor'
 import { mensagemDaFalhaAoSalvarRegras } from './falhaAoSalvarRegras'
 import { textoGeralDaAcao } from './falhas'
@@ -51,6 +52,7 @@ const MAPAS: [string, (erro: unknown) => string][] = [
 	['follow-up', mensagemDoErroDoFollowUp],
 	['equipe (A11)', erro => mensagemDoErroDaEquipe(erro)],
 	['liberação (Gerente)', mensagemDoErroDaLiberacao],
+	['liberação (B03)', mensagemDaLiberacao],
 	['bloqueio', mensagemDoErroDoBloqueio],
 	['convite', mensagemDoErroDoConvite],
 	['decisão do documento (C03)', mensagemDaDecisao],
