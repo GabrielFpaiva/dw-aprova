@@ -176,8 +176,8 @@ describe('hub · A11 equipe', () => {
 	})
 
 	/**
-	 * Review da #184: "Todos" é a contagem da lista sem filtro. O FINANCEIRO (task 68) não tem aba
-	 * própria, mas aparece em "Todos" e tem que contar lá, como qualquer papel que venha depois.
+	 * Review da #184: "Todos" é a contagem da lista sem filtro. O FINANCEIRO (task 68) aparece em
+	 * "Todos" e tem que contar lá, como qualquer papel que venha depois (a aba própria vem da task 101).
 	 */
 	it('"Todos" conta o que a lista sem filtro mostra, FINANCEIRO incluído', async () => {
 		const id = randomUUID()
@@ -199,12 +199,22 @@ describe('hub · A11 equipe', () => {
 		await db
 			.insert(usuario)
 			.values({ id, nome: 'Fábio Financeiro', email: 'fabio@dw.com', papel: Papel.FINANCEIRO })
+		const idDesativado = randomUUID()
+		await semearContaDeAcesso(idDesativado)
+		await db.insert(usuario).values({
+			id: idDesativado,
+			nome: 'Fausto Desativado',
+			email: 'fausto@dw.com',
+			papel: Papel.FINANCEIRO,
+			ativo: false,
+		})
 		await criarConvite({ criadoPor: ADMIN_ID, nome: 'Convite Financeiro', papel: 'FINANCEIRO' })
 		await criarConvite({ criadoPor: ADMIN_ID, nome: 'Convite Gerente', papel: 'GERENTE' })
 
 		const tela = await ler({ aba: 'FINANCEIRO' })
 
 		expect(tela.contagem.FINANCEIRO).toBe(1)
+		expect(tela.pessoas.map(p => p.nome)).not.toContain('Fausto Desativado')
 		expect(tela.pessoas.map(p => p.nome).sort()).toEqual(['Convite Financeiro', 'Fábio Financeiro'])
 	})
 
