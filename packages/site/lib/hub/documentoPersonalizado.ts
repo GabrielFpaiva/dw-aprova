@@ -58,11 +58,20 @@ const MENSAGEM: Record<string, string> = {
 	DOCUMENTO_NAO_ENCONTRADO: 'A negociação deste cliente não recebe mais documentos. Atualize a página.',
 }
 
-/** O texto da recusa ao pedir ou anexar; o resto é o do anexo comum (`mensagemDoAnexo`). */
-export function mensagemDoPersonalizado(erro: unknown): string {
+/**
+ * O texto da recusa ao pedir ou anexar; o resto é o do anexo comum (`mensagemDoAnexo`).
+ * `telaAtualizada` diz se a releitura do limite novo deu certo: só então o texto afirma que a tela mudou.
+ */
+export function mensagemDoPersonalizado(erro: unknown, telaAtualizada = false): string {
 	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
 	const geral = textoGeralDaAcao(erro)
 	if (geral) return geral
+	if (erro instanceof ErroDaApi && erro.codigo === 'ARQUIVO_ACIMA_DO_LIMITE')
+		return `O arquivo passa do limite de tamanho, que mudou. ${
+			telaAtualizada
+				? 'A tela foi atualizada: escolha um arquivo menor.'
+				: 'Atualize a página para ver a situação de agora.'
+		}`
 	if (erro instanceof ErroDaApi && erro.codigo && MENSAGEM[erro.codigo])
 		return MENSAGEM[erro.codigo] as string
 	if (erro instanceof ErroDaApi) return mensagemDoAnexo(erro)

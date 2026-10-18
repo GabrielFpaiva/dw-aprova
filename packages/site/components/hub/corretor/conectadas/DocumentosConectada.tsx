@@ -649,7 +649,11 @@ export function DocumentosConectada({
 			})
 			aoMudar?.()
 		} catch (e) {
-			setOutro(atual => atual && { ...atual, enviando: false, erro: mensagemDoPersonalizado(e) })
+			const atualizada =
+				e instanceof ErroDaApi && e.codigo === 'ARQUIVO_ACIMA_DO_LIMITE'
+					? await leitura.recarregarComResultado().catch(() => false)
+					: false
+			setOutro(atual => atual && { ...atual, enviando: false, erro: mensagemDoPersonalizado(e, atualizada) })
 		} finally {
 			outroEmVoo.current = false
 		}

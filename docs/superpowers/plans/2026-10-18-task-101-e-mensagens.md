@@ -78,7 +78,7 @@ commit não sugere "Tente de novo"; `maxLength` com o limite do zod da API (conf
 
 **Agente:** dw-implementador-tela
 **Files:** `lib/hub/anexo.ts` / `lib/hub/documentoPersonalizado.ts` (+ testes), `components/hub/corretor/conectadas/DocumentosConectada.tsx`
-e `components/hub/correspondente/conectadas/ProcessoConectada.tsx` (reler no A23, com resultado), `lib/hub/negociacaoDoCliente.ts` (+ teste).
+e `components/hub/correspondente/conectadas/ProcessoConectada.tsx` (reler no A23, com resultado), `lib/hub/negociacaoDoCliente.ts` (+ teste). Decidido na conferência (18/10): o envio pela vaga personalizada já existente (B09) tem texto próprio, "O arquivo passa do limite de X MB.", que mostra o limite novo e não promete releitura — fica como está; o A23 vale para o envio de "outro documento" (B09 e C02), que é o caminho da subtask.
 
 ### Task 5: e2e
 
