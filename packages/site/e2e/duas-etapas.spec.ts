@@ -296,6 +296,19 @@ test.describe('Ativar duas etapas — conta sem fator', { tag: '@2fa' }, () => {
 		await expect(page).toHaveURL(/\/dwhub\/login/)
 	})
 
+	test('"Não é você? Sair" leva o destino da URL ao login', async ({ page }) => {
+		await mockEnrollDeFatorMfa(page, { factorId: 'fator-novo-e2e', codigoCerto: CODIGO })
+		await page.route(/\/auth\/v1\/logout/, route => route.fulfill({ status: 204, body: '' }))
+		await entrarSemFator(page)
+		await page.goto('/dwhub/imoveis')
+		await expect(page).toHaveURL(/\/dwhub\/ativar-duas-etapas\?destino=%2Fdwhub%2Fimoveis/)
+		await expect(page.getByRole('img', { name: /QR code/ })).toBeVisible()
+
+		await page.getByRole('button', { name: /Sair/ }).click()
+
+		await expect(page).toHaveURL(/\/dwhub\/login\?destino=%2Fdwhub%2Fimoveis/)
+	})
+
 	test('sem sessão, a ativação manda ao login', async ({ page }) => {
 		await page.goto('/dwhub/ativar-duas-etapas')
 		await expect(page).toHaveURL(/\/dwhub\/login/)

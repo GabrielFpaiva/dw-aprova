@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import type { AuthErrors } from '@/lib/auth'
-import { destinoDaBusca } from '@/lib/auth/destino'
+import { comDestino, destinoDaBusca } from '@/lib/auth/destino'
 import { emailDaSessao, rumoDoHub, telaDoRumo } from '@/lib/auth/login'
 import { sair } from '@/lib/auth/sair'
 import { AtivacaoDuasEtapas } from '../components/AtivacaoDuasEtapas'
@@ -78,7 +78,7 @@ export default function AtivarDuasEtapasPage() {
 				<AtivacaoDuasEtapas
 					mensagens={MENSAGENS}
 					aoAtivar={() => router.replace(destino)}
-					conta={{ email: ativacao.email, aoSair: () => sair() }}
+					conta={{ email: ativacao.email, aoSair: () => sair(comDestino('/dwhub/login', destino)) }}
 				/>
 			) : (
 				<p className="dwhub-convite-ajuda">Verificando a sua sessão…</p>

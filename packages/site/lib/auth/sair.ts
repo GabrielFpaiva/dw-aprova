@@ -15,8 +15,8 @@ import { comDestino } from './destino'
  * A falha do `signOut` é engolida de propósito, e o `catch` precisa existir de verdade: o SDK
  * normalmente devolve o erro em `{ error }` em vez de rejeitar, mas rejeita quando a rede cai
  * antes da resposta. Sem o `catch`, essa rejeição deixaria a pessoa presa no Hub com o botão
- * em "Saindo…" — e é justamente quando ela mais quer sair. O `localStorage` é limpo pelo SDK
- * antes da chamada remota, então a sessão local já morreu quando chegamos aqui.
+ * em "Saindo…" — e é justamente quando ela mais quer sair. O SDK limpa o `localStorage` (`_removeSession`)
+ * depois do /logout, mesmo quando ele falha, então a sessão local já morreu quando chegamos aqui.
  */
 export async function sair(destino = '/dwhub/login'): Promise<void> {
 	try {
