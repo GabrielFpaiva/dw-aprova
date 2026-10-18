@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'bun:test'
+import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { LIMITE_DO_COMPLEMENTO, LIMITE_DO_TEXTO_DA_RESPOSTA } from '@/lib/hub/pedidoDoTitular'
-import { RecusarPedido } from './DialogosDoPedido'
+import {
+	ComentarPedido,
+	ConfirmarIdentidade,
+	PausarPedido,
+	RecusarPedido,
+	RegistrarPedido,
+	ResponderPedido,
+} from './DialogosDoPedido'
 
 const desligado = /<button[^>]*disabled[^>]*>(?:(?!<\/button>).)*Recusar e responder/
 
@@ -35,5 +43,80 @@ describe('hub · A16.5 recusar pedido: o limite dos campos', () => {
 
 	it('o campo não corta a colagem: sem maxLength nativo', () => {
 		expect(renderToStaticMarkup(<RecusarPedido {...base} />)).not.toContain('maxLength')
+	})
+})
+
+/** A tag de abertura do botão cujo texto é `rotulo`. */
+function botao(html: string, rotulo: string): string {
+	const achado = html.match(new RegExp(`<button([^>]*)>(?:(?!</button>).)*${rotulo}`))
+	if (!achado) throw new Error(`sem o botão ${rotulo}`)
+	return achado[1]
+}
+
+/**
+ * 2ª revisão da PR E (A21): durante o envio o primário fica `carregando` (aria-busy, clique ignorado pelo
+ * `Botao`), sem `disabled` nativo: o botão desligado perde o foco no meio da ida (#134).
+ */
+describe('hub · diálogos do pedido do titular: o primário durante o envio', () => {
+	const casos: [string, ReactElement][] = [
+		[
+			'Registrando…',
+			<RegistrarPedido
+				key="r"
+				registrando
+				podeRegistrar
+				ajudaDoRecebimento="Quando o titular pediu."
+				valores={{
+					titular: 'Ana Paula Santos',
+					tipo: 'COPIA',
+					canal: 'WHATSAPP',
+					recebidoEm: '01/10/2026',
+					descricao: 'Quer uma cópia dos dados',
+				}}
+			/>,
+		],
+		['Confirmando…', <ConfirmarIdentidade key="c" titular="Ana" meio="CONTATO_CADASTRADO" confirmando />],
+		[
+			'Pausando…',
+			<PausarPedido key="p" titular="Ana" texto="Pedimos o documento." aviso="Faltam 13 dias." pausando />,
+		],
+		[
+			'Enviando…',
+			<ResponderPedido key="e" titular="Ana" email="ana@exemplo.com" texto="Segue." canal={null} enviando />,
+		],
+		[
+			'Recusando…',
+			<RecusarPedido
+				key="x"
+				titular="Ana"
+				motivo="IDENTIDADE_NAO_CONFIRMADA"
+				complemento="Sem documento."
+				texto="Não conseguimos confirmar."
+				recusando
+			/>,
+		],
+		['Comentando…', <ComentarPedido key="m" titular="Ana" texto="Liguei para o titular." comentando />],
+	]
+
+	for (const [rotulo, dialogo] of casos) {
+		it(`"${rotulo}" tem aria-busy e não tem disabled`, () => {
+			const tag = botao(renderToStaticMarkup(dialogo), rotulo)
+			expect(tag).toContain('aria-busy="true"')
+			expect(tag).not.toMatch(/\sdisabled=/)
+		})
+	}
+
+	it('o registro que não pode seguir continua desligado', () => {
+		const tag = botao(
+			renderToStaticMarkup(
+				<RegistrarPedido
+					podeRegistrar={false}
+					ajudaDoRecebimento="Quando o titular pediu."
+					valores={{ titular: '', tipo: 'COPIA', canal: 'WHATSAPP', recebidoEm: '', descricao: '' }}
+				/>,
+			),
+			'Registrar pedido',
+		)
+		expect(tag).toMatch(/\sdisabled=/)
 	})
 })

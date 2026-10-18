@@ -44,12 +44,14 @@ describe('hub · A16 o erro de uma ação do pedido do titular', () => {
 
 describe('hub · A15.1 o erro ao registrar o pedido do titular', () => {
 	/** Task 101, A21: o mapa próprio não passava pelo texto geral, e o "Tente de novo" registrava o pedido em dobro. */
-	it('o 500 depois do commit não manda tentar de novo', () => {
-		const erro = new ErroDaApi(500, 'SAIDA_INVALIDA')
-		const texto = mensagemDoRegistroDoPedido(erro)
-		expect(texto).toBe(textoGeralDaAcao(erro) as string)
-		expect(texto).not.toMatch(/^Não foi possível registrar/)
-		expect(texto).toContain('pode já ter sido concluído')
+	/** 2ª revisão da PR E (A21): o texto manda fechar e conferir a lista, que é onde o pedido aparece. */
+	it.each([
+		[500, 'SAIDA_INVALIDA'],
+		[500, 'AUDITORIA_NAO_REGISTRADA'],
+	] as const)('o %i %s depois do commit manda conferir a lista, sem tentar de novo', (status, codigo) => {
+		expect(mensagemDoRegistroDoPedido(new ErroDaApi(status, codigo))).toBe(
+			'O pedido chegou ao servidor e pode já ter sido registrado. Feche e confira a lista antes de registrar de novo.',
+		)
 	})
 
 	it('o 403 de papel vem pelo texto geral', () => {

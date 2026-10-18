@@ -129,8 +129,7 @@ export function RegistrarPedido(props: RegistrarPedidoProps) {
 				carregando: props.registrando,
 				rotulo: props.registrando ? 'Registrando…' : 'Registrar pedido',
 				icone: Plus,
-				desabilitado:
-					props.podeRegistrar === false || !!erroDoLimite(v.descricao, LIMITE_DO_TEXTO) || props.registrando,
+				desabilitado: props.podeRegistrar === false || !!erroDoLimite(v.descricao, LIMITE_DO_TEXTO),
 				aoClicar: props.aoRegistrar,
 			}}
 		>
@@ -236,7 +235,7 @@ export function ConfirmarIdentidade(props: {
 				carregando: props.confirmando,
 				rotulo: props.confirmando ? 'Confirmando…' : 'Confirmar identidade',
 				icone: ShieldCheck,
-				desabilitado: !props.meio || props.confirmando,
+				desabilitado: !props.meio,
 				aoClicar: props.aoConfirmar,
 			}}
 		>
@@ -283,7 +282,7 @@ export function PausarPedido(props: {
 				carregando: props.pausando,
 				rotulo: props.pausando ? 'Pausando…' : 'Pausar prazo',
 				icone: Pause,
-				desabilitado: !props.texto.trim() || !!erroDoLimite(props.texto, LIMITE_DO_TEXTO) || props.pausando,
+				desabilitado: !props.texto.trim() || !!erroDoLimite(props.texto, LIMITE_DO_TEXTO),
 				aoClicar: props.aoPausar,
 			}}
 		>
@@ -342,8 +341,7 @@ export function ResponderPedido(props: {
 				desabilitado:
 					!props.texto.trim() ||
 					!!erroDoLimite(props.texto, LIMITE_DO_TEXTO_DA_RESPOSTA) ||
-					(semEmail && !props.canal) ||
-					props.enviando,
+					(semEmail && !props.canal),
 				aoClicar: props.aoEnviar,
 			}}
 		>
@@ -430,8 +428,7 @@ export function RecusarPedido(props: {
 					!props.texto.trim() ||
 					!!erroDoLimite(props.complemento, LIMITE_DO_COMPLEMENTO) ||
 					!!erroDoLimite(props.texto, LIMITE_DO_TEXTO_DA_RESPOSTA) ||
-					(props.semEmail && !props.canal) ||
-					props.recusando,
+					(props.semEmail && !props.canal),
 				aoClicar: props.aoRecusar,
 			}}
 		>
@@ -497,7 +494,7 @@ export function ComentarPedido(props: {
 				carregando: props.comentando,
 				rotulo: props.comentando ? 'Comentando…' : 'Comentar',
 				icone: MessageSquare,
-				desabilitado: !props.texto.trim() || !!erroDoLimite(props.texto, LIMITE_DO_TEXTO) || props.comentando,
+				desabilitado: !props.texto.trim() || !!erroDoLimite(props.texto, LIMITE_DO_TEXTO),
 				aoClicar: props.aoComentar,
 			}}
 		>

@@ -218,7 +218,7 @@ test('D01: enquanto a fila é relida depois do 409, o primário segue ocupado e 
 	expect(api.posts.s1).toBe(1)
 })
 
-test('D01: o texto do 409 de um pedido não aparece no diálogo de outro aberto durante a releitura', async ({
+test('D01: durante a releitura depois do 409 o diálogo fica bloqueado, e terminada ela o texto aparece nesse mesmo diálogo', async ({
 	page,
 }) => {
 	const api = await montarD01Lento(page, 1500)
@@ -227,19 +227,22 @@ test('D01: o texto do 409 de um pedido não aparece no diálogo de outro aberto 
 	await expect(page.getByText('Beatriz Almeida')).toBeVisible()
 
 	await page.getByRole('button', { name: 'Autorizar acesso' }).first().click()
-	const primeiro = page.getByRole('dialog', { name: 'Autorizar acesso' })
-	await primeiro.getByRole('button', { name: 'Autorizar acesso' }).click()
+	const dialogo = page.getByRole('dialog', { name: 'Autorizar acesso' })
+	await expect(dialogo.getByText(/Carlos Henrique Lima/)).toBeVisible()
+	await dialogo.getByRole('button', { name: 'Autorizar acesso' }).click()
 	await expect.poll(() => api.posts.s1).toBe(1)
 
-	// durante a releitura o Gerente volta e abre o pedido de outra pessoa
-	await primeiro.getByRole('button', { name: /^(Cancelar|Voltar)$/ }).click()
-	await page.getByRole('button', { name: 'Autorizar acesso' }).nth(1).click()
-	const segundo = page.getByRole('dialog', { name: 'Autorizar acesso' })
-	await expect(segundo.getByText(/Beatriz Almeida/)).toBeVisible()
+	// a releitura está em voo (1500 ms): não há como trocar de pedido, nem pelo botão nem pelo Esc
+	await expect(dialogo.getByRole('button', { name: /^(Cancelar|Voltar)$/ })).toBeDisabled({ timeout: 500 })
+	await page.keyboard.press('Escape')
+	await expect(dialogo).toBeVisible()
+	await expect(dialogo.getByText(/Carlos Henrique Lima/)).toBeVisible()
+	await expect(dialogo.getByText(/Este pedido mudou/)).toHaveCount(0)
 
-	// a releitura do primeiro termina (~1500 ms) e o texto dele não pode cair aqui
-	await page.evaluate(() => new Promise(r => setTimeout(r, 2000)))
-	await expect(segundo.getByText(/Este pedido mudou/)).toHaveCount(0)
+	// terminada a releitura, o texto aparece no diálogo do pedido que foi decidido, e nada foi mandado do outro
+	await expect(dialogo.getByText(/Este pedido mudou e não pode mais ser decidido/)).toBeVisible()
+	await expect(dialogo.getByText(/Carlos Henrique Lima/)).toBeVisible()
+	expect(api.posts.s1).toBe(1)
 	expect(api.posts.s2).toBe(0)
 })
 
@@ -375,4 +378,110 @@ test('novo empreendimento: depois do 500 pós-commit, um segundo clique em "Cria
 test('novo empreendimento: depois do 500 pós-commit, o texto manda conferir em Imóveis', async ({ page }) => {
 	await criarEmpreendimentoComSaidaInvalida(page)
 	await expect(page.getByText(/pode já ter sido concluído.*Imóveis/)).toBeVisible({ timeout: 1000 })
+})
+
+/* ---------------------------------------------------------------- R4 · A22, a galeria depois do 500 */
+
+test('novo empreendimento: escolher imagem na galeria depois do 500 pós-commit não apaga o aviso nem religa o primário', async ({
+	page,
+}) => {
+	await criarEmpreendimentoComSaidaInvalida(page)
+	await page.route('https://storage.e2e.test/**', route =>
+		route.fulfill({ status: 200, headers: CORS, body: '' }),
+	)
+	await page.route(`${API}/empreendimentos/galeria`, async route => {
+		if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+		return responder(route, 200, { chave: 'galeria/e2e-1.png', uploadUrl: 'https://storage.e2e.test/up' })
+	})
+	const aviso = page.getByText(/Confira em Imóveis/)
+	await expect(aviso).toBeVisible()
+
+	await page.getByLabel('Adicionar imagens').setInputFiles({
+		name: 'fachada.png',
+		mimeType: 'image/png',
+		buffer: Buffer.from(
+			'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+			'base64',
+		),
+	})
+	// a imagem entra na galeria: o envio terminou e é aí que o aviso era apagado
+	await expect(page.getByRole('img', { name: 'Imagem 1 da galeria' })).toBeVisible()
+
+	await expect(aviso).toBeVisible()
+	await expect(page.getByRole('button', { name: 'Criar empreendimento' })).toBeDisabled()
+})
+
+/* ---------------------------------------------------------------- R5 · A21, o clique depois do 500 */
+
+test('registrar pedido do titular: depois do 500 pós-commit o primário não religa e o texto diz que o pedido pode já ter sido registrado', async ({
+	page,
+}) => {
+	const posts: unknown[] = []
+	await page.route(`${API}/**`, async route => {
+		const req = route.request()
+		if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+		const caminho = new URL(req.url()).pathname
+		if (caminho === '/equipe/me')
+			return responder(route, 200, { id: 'gerente-e2e', nome: 'Ana Lima', papel: 'GERENTE' })
+		if (caminho === '/titular/pedidos' && req.method() === 'POST') {
+			posts.push(req.postDataJSON())
+			return responder(route, 500, { error: 'SAIDA_INVALIDA' })
+		}
+		return responder(route, 500, { error: 'ROTA_NAO_PREVISTA' })
+	})
+	await page.route(/\/hub\/admin\/pedidos-do-titular\/titulares\?.*$/, route =>
+		responder(route, 200, {
+			titulares: [
+				{
+					clienteId: 'c1',
+					leadId: null,
+					nome: 'Ana Paula Santos',
+					cpf: '529.982.247-25',
+					telefone: null,
+					ehLead: false,
+				},
+			],
+		}),
+	)
+	await page.route(/\/hub\/admin\/pedidos-do-titular(\?.*)?$/, route =>
+		responder(route, 200, {
+			indicadores: {
+				abertos: 0,
+				aguardandoTitular: 0,
+				vencemEmAte3Dias: 0,
+				proximoVencimento: null,
+				respondidosNoMes: 0,
+				recusadosNoMes: 0,
+			},
+			abas: { TODOS: 0, ABERTOS: 0, AGUARDANDO_TITULAR: 0, RESPONDIDOS: 0, RECUSADOS: 0 },
+			pedidos: [],
+		}),
+	)
+	await entrarComoGerente(page)
+	await page.goto('/dwhub/pedidos-do-titular?registrar=1')
+	const dialogo = page.getByRole('dialog', { name: 'Registrar pedido do titular' })
+	await dialogo.getByLabel('Titular', { exact: true }).fill('ana')
+	await dialogo.getByRole('button', { name: /Ana Paula Santos/ }).click()
+	await dialogo.getByLabel('O que o titular pediu').fill('Quer uma cópia dos dados')
+	await dialogo.getByRole('button', { name: 'Registrar pedido' }).click()
+	await expect(dialogo.getByRole('alert')).toBeVisible()
+	expect(posts).toHaveLength(1)
+
+	// um POST a mais chegaria em milissegundos (a API é falsa): 1 s sem ele é o "não mandou"
+	const segundo = page
+		.waitForRequest(r => r.method() === 'POST' && new URL(r.url()).pathname === '/titular/pedidos', {
+			timeout: 1000,
+		})
+		.then(
+			() => true,
+			() => false,
+		)
+	await dialogo
+		.getByRole('button', { name: 'Registrar pedido' })
+		.click({ force: true, timeout: 1000 })
+		.catch(() => {})
+
+	expect.soft(await segundo, 'um segundo clique mandou outro POST /titular/pedidos').toBe(false)
+	expect.soft(posts).toHaveLength(1)
+	await expect.soft(dialogo.getByText(/pode já ter sido registrado/)).toBeVisible({ timeout: 1000 })
 })

@@ -83,8 +83,10 @@ function Formulario({
 	const [enviando, setEnviando] = useState(0)
 	const [buscandoCep, setBuscandoCep] = useState(false)
 	// Cadastro com falha depois do commit: um segundo POST criaria o empreendimento em dobro.
-	// Só sair da tela (Cancelar ou Imóveis) destrava.
-	const [criacaoIncerta, setCriacaoIncerta] = useState(false)
+	// Só sair da tela (Cancelar ou Imóveis) destrava. O aviso fica fora do `erro` (A22): as falhas da
+	// galeria e a validação limpam o `erro`, e o "Confira em Imóveis" não pode sumir com elas.
+	const [avisoDaCriacao, setAvisoDaCriacao] = useState<string>()
+	const criacaoIncerta = avisoDaCriacao !== undefined
 	const ultimoCep = useRef(lido ? somenteDigitos(lido.endereco.cep) : '')
 
 	const tirarPendencias = (campos: CampoDoEmpreendimento[]) =>
@@ -167,8 +169,9 @@ function Formulario({
 			navegar('/dwhub/imoveis')
 		} catch (e) {
 			setEstado({ tipo: 'formulario' })
-			if (!lido && aAcaoPodeTerAcontecido(e)) setCriacaoIncerta(true)
-			setErro(mensagemAoSalvarEmpreendimento(e, { novo: !lido }))
+			const mensagem = mensagemAoSalvarEmpreendimento(e, { novo: !lido })
+			if (!lido && aAcaoPodeTerAcontecido(e)) setAvisoDaCriacao(mensagem)
+			else setErro(mensagem)
 		}
 	}
 
@@ -179,7 +182,7 @@ function Formulario({
 			valores={valores}
 			galeria={galeria}
 			estado={estado}
-			erro={erro}
+			erro={[avisoDaCriacao, erro].filter(Boolean).join(' ') || undefined}
 			buscandoCep={buscandoCep}
 			enviandoImagens={enviando}
 			aoMudar={mudar}

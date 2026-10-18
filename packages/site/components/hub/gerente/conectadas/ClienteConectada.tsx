@@ -201,7 +201,7 @@ export function ClienteConectada({
 			if (aviso) avisar(aviso)
 		} catch (e) {
 			// o contrato tem texto próprio para a unidade que mudou (task 101, A13)
-			setErroDoPasso(caminho.endsWith('/contrato-assinado') ? mensagemDoContrato(e, true) : mensagemDoErro(e))
+			setErroDoPasso(caminho.endsWith('/contrato-assinado') ? mensagemDoContrato(e) : mensagemDoErro(e))
 			if (e instanceof ErroDaApi && e.status === 409) await recarregar()
 		} finally {
 			agindoAgora.current = false

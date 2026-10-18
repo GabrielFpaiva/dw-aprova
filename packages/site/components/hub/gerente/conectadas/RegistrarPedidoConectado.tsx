@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { chamarApi } from '@/lib/hub/api'
+import { aAcaoPodeTerAcontecido, chamarApi } from '@/lib/hub/api'
 import { data, dataDigitada } from '@/lib/hub/formatar'
 import { mensagemDoRegistroDoPedido } from '@/lib/hub/pedidoDoTitular'
 import { recebidoEmParaApi } from '@/lib/hub/recebimento'
@@ -35,6 +35,9 @@ export function RegistrarPedidoConectado({ aoFechar }: { aoFechar: () => void })
 	const termo = useAtrasado(valores.titular.trim(), 250)
 	const [registrando, setRegistrando] = useState(false)
 	const [erro, setErro] = useState<string>()
+	// Falha depois do commit (A21): o pedido pode já existir, e um segundo POST o registraria em dobro.
+	// O primário fica desligado até o diálogo fechar; o texto do erro diz por quê.
+	const [registroIncerto, setRegistroIncerto] = useState(false)
 
 	useEffect(() => {
 		if (escolhido || termo.length < 2) {
@@ -69,7 +72,7 @@ export function RegistrarPedidoConectado({ aoFechar }: { aoFechar: () => void })
 
 	const registrar = async () => {
 		const quando = recebidoEmParaApi(valores.recebidoEm)
-		if (!escolhido || !quando) return
+		if (!escolhido || !quando || registrando || registroIncerto) return
 		setRegistrando(true)
 		setErro(undefined)
 		try {
@@ -85,6 +88,7 @@ export function RegistrarPedidoConectado({ aoFechar }: { aoFechar: () => void })
 			})
 			router.push(`/dwhub/pedidos-do-titular/${pedidoId}`)
 		} catch (falha) {
+			if (aAcaoPodeTerAcontecido(falha)) setRegistroIncerto(true)
 			setErro(mensagemDoRegistroDoPedido(falha))
 			setRegistrando(false)
 		}
@@ -98,7 +102,7 @@ export function RegistrarPedidoConectado({ aoFechar }: { aoFechar: () => void })
 			situacaoDaBusca={situacaoDaBusca}
 			registrando={registrando}
 			erro={erro}
-			podeRegistrar={Boolean(escolhido && recebido && valores.descricao.trim())}
+			podeRegistrar={!registroIncerto && Boolean(escolhido && recebido && valores.descricao.trim())}
 			aoMudar={(campo, valor) => {
 				if (campo === 'titular') setEscolhido(null)
 				setValores(atual => ({ ...atual, [campo]: valor }))

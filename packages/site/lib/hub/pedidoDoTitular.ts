@@ -1,4 +1,4 @@
-import { ErroDaApi } from './api'
+import { aAcaoPodeTerAcontecido, ErroDaApi } from './api'
 import { textoGeralDaAcao } from './falhas'
 
 /**
@@ -72,12 +72,13 @@ const ERRO_DO_REGISTRO: Record<string, string> = {
 
 /**
  * O erro ao registrar o pedido (A15.1). Task 101, A21: o mapa não passava pelo texto geral, e o
- * "Tente de novo" de um 500 depois do commit registrava o pedido em dobro.
+ * "Tente de novo" de um 500 depois do commit registrava o pedido em dobro. Na 2ª revisão da PR E, o texto
+ * da falha depois do commit manda à lista, onde o pedido novo aparece; a tela trava o primário junto.
  */
 export function mensagemDoRegistroDoPedido(erro: unknown): string {
+	const geral = textoGeralDaAcao(erro)
+	if (geral && aAcaoPodeTerAcontecido(erro))
+		return 'O pedido chegou ao servidor e pode já ter sido registrado. Feche e confira a lista antes de registrar de novo.'
 	const codigo = codigoDe(erro)
-	return (
-		textoGeralDaAcao(erro) ??
-		((codigo && ERRO_DO_REGISTRO[codigo]) || 'Não foi possível registrar. Tente de novo.')
-	)
+	return geral ?? ((codigo && ERRO_DO_REGISTRO[codigo]) || 'Não foi possível registrar. Tente de novo.')
 }
