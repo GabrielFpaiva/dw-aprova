@@ -1,0 +1,219 @@
+import { expect, type Page, type Route, test } from '@playwright/test'
+import { mockLoginComSucesso } from './helpers/supabase-mock'
+
+/**
+ * B05 · Interesses do corretor: o desfecho da visita e o encerrar interesse (task 101, itens 1 e 2).
+ *
+ * A API é falsa (`page.route`): a fila é um estado em memória que as ações mudam, como a leitura real faria,
+ * e um pega-tudo responde 500 para qualquer rota que o teste não previu.
+ */
+
+const API = 'http://localhost:3101'
+const INTERESSE = '00000000-0000-4000-8000-0000000000a1'
+const VISITA = '00000000-0000-4000-8000-0000000000b1'
+const CORS = {
+	'access-control-allow-origin': '*',
+	'access-control-allow-headers': 'authorization, content-type',
+	'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS',
+}
+
+const responder = (route: Route, status: number, corpo: unknown) =>
+	route.fulfill({ status, headers: CORS, contentType: 'application/json', body: JSON.stringify(corpo) })
+
+const HORA = 3_600_000
+
+interface Visita {
+	id: string
+	inicioEm: string
+	fimEm: string
+	local: string
+}
+
+interface Fila {
+	interesses: { estado: string; visita: Visita | null }[]
+}
+
+function visitaEm(deslocamentoMs: number): Visita {
+	const inicio = Date.now() + deslocamentoMs
+	return {
+		id: VISITA,
+		inicioEm: new Date(inicio).toISOString(),
+		fimEm: new Date(inicio + HORA).toISOString(),
+		local: 'Stand do Reserva do Vale',
+	}
+}
+
+function leituraDaFila(fila: Fila) {
+	return {
+		novos: 0,
+		empreendimentos: [{ id: '00000000-0000-4000-8000-0000000000e1', nome: 'Reserva do Vale' }],
+		interesses: fila.interesses.map(i => ({
+			id: INTERESSE,
+			clienteId: '00000000-0000-4000-8000-0000000000c1',
+			cliente: 'Ana Paula Santos',
+			unidade: 'Reserva do Vale · T2 · 411',
+			unidadeId: '00000000-0000-4000-8000-0000000000d1',
+			metragem: null,
+			valor: null,
+			desdeEm: new Date(Date.now() - 24 * HORA).toISOString(),
+			estado: i.estado,
+			visita: i.visita,
+		})),
+	}
+}
+
+interface Falsa {
+	leituras: number
+	posts: { caminho: string; corpo: unknown }[]
+	fila: Fila
+	/** Se definido, o POST do caminho (`desfecho` ou `encerrar`) responde 409 com este código. */
+	recusa: { sufixo: string; codigo: string } | null
+	/** O que a fila vira depois da recusa (a releitura mostra a verdade do servidor). */
+	aposRecusa: Fila | null
+}
+
+async function montar(page: Page, fila: Fila): Promise<Falsa> {
+	const api: Falsa = { leituras: 0, posts: [], fila, recusa: null, aposRecusa: null }
+	await page.route(`${API}/**`, async route => {
+		const req = route.request()
+		if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+		const caminho = new URL(req.url()).pathname
+		if (caminho === '/equipe/me')
+			return responder(route, 200, { id: 'corretor-e2e', nome: 'Marcos Silva', papel: 'CORRETOR' })
+		if (caminho === '/hub/corretor/interesses' && req.method() === 'GET') {
+			api.leituras += 1
+			return responder(route, 200, leituraDaFila(api.fila))
+		}
+		const desfecho = caminho === `/visitas/${VISITA}/desfecho`
+		const encerrar = caminho === `/interesses/${INTERESSE}/encerrar`
+		if ((desfecho || encerrar) && req.method() === 'POST') {
+			api.posts.push({ caminho, corpo: req.postDataJSON() })
+			if (api.recusa && caminho.endsWith(api.recusa.sufixo)) {
+				if (api.aposRecusa) api.fila = api.aposRecusa
+				return responder(route, 409, { error: api.recusa.codigo })
+			}
+			// feito: o desfecho tira a visita viva; o encerrar tira o interesse da fila
+			api.fila = desfecho
+				? { interesses: api.fila.interesses.map(i => ({ ...i, visita: null })) }
+				: { interesses: [] }
+			return responder(route, 200, {})
+		}
+		return responder(route, 500, { error: 'ROTA_NAO_PREVISTA', caminho })
+	})
+	return api
+}
+
+async function entrarEIrParaInteresses(page: Page) {
+	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
+	await page.goto('/dwhub/login')
+	await page.getByLabel('E-mail').fill('marcos@dwaprova.com.br')
+	await page.getByLabel('Senha').fill('senha-correta-123')
+	await page.getByRole('button', { name: /^Entrar$/ }).click()
+	await expect(page).toHaveURL(/\/dwhub$/)
+	await page.goto('/dwhub/interesses')
+	await expect(page.getByText('Ana Paula Santos')).toBeVisible()
+}
+
+test('visita que já começou: registrar que o cliente compareceu manda o desfecho e a linha volta a "Agendar visita"', async ({
+	page,
+}) => {
+	const api = await montar(page, {
+		interesses: [{ estado: 'VISITA_AGENDADA', visita: visitaEm(-2 * HORA) }],
+	})
+	await entrarEIrParaInteresses(page)
+
+	await expect(page.getByRole('button', { name: 'Registrar desfecho' })).toBeVisible()
+	await expect(page.getByRole('button', { name: 'Reagendar' })).toBeVisible()
+	await expect(page.getByRole('button', { name: 'Cancelar' })).toHaveCount(0)
+
+	await page.getByRole('button', { name: 'Registrar desfecho' }).click()
+	const dialogo = page.getByRole('dialog', { name: 'Como foi a visita?' })
+	await expect(dialogo).toBeVisible()
+	// sem escolher, o primário fica desligado
+	await expect(dialogo.getByRole('button', { name: 'Registrar', exact: true })).toBeDisabled()
+
+	await dialogo.getByText('O cliente compareceu', { exact: true }).click()
+	await expect(dialogo.getByLabel('O cliente compareceu')).toBeChecked()
+	await dialogo.getByRole('button', { name: 'Registrar', exact: true }).click()
+
+	await expect(dialogo).toHaveCount(0)
+	expect(api.posts).toEqual([{ caminho: `/visitas/${VISITA}/desfecho`, corpo: { compareceu: true } }])
+	await expect(page.getByText('Desfecho registrado.')).toBeVisible()
+	await expect(page.getByRole('button', { name: 'Agendar visita' }).first()).toBeVisible()
+	await expect(page.getByRole('button', { name: 'Registrar desfecho' })).toHaveCount(0)
+})
+
+test('desfecho recusado com 409: o diálogo mostra o texto e a fila é relida', async ({ page }) => {
+	const api = await montar(page, {
+		interesses: [{ estado: 'VISITA_AGENDADA', visita: visitaEm(-2 * HORA) }],
+	})
+	api.recusa = { sufixo: '/desfecho', codigo: 'TRANSICAO_DE_VISITA_INVALIDA' }
+	api.aposRecusa = { interesses: [{ estado: 'CONTATO_REALIZADO', visita: null }] }
+	await entrarEIrParaInteresses(page)
+	const leiturasAntes = api.leituras
+
+	await page.getByRole('button', { name: 'Registrar desfecho' }).click()
+	const dialogo = page.getByRole('dialog', { name: 'Como foi a visita?' })
+	await dialogo.getByText('O cliente não compareceu', { exact: true }).click()
+	await dialogo.getByRole('button', { name: 'Registrar', exact: true }).click()
+
+	await expect(dialogo.getByRole('alert')).toHaveText(
+		'Esta visita ainda não começou ou já foi encerrada. A lista foi atualizada.',
+	)
+	expect(api.posts).toEqual([{ caminho: `/visitas/${VISITA}/desfecho`, corpo: { compareceu: false } }])
+	await expect.poll(() => api.leituras).toBeGreaterThan(leiturasAntes)
+	// o diálogo segue aberto para o corretor ler; por trás, a fila já é a nova
+	await expect(page.getByRole('button', { name: 'Registrar desfecho' })).toHaveCount(0)
+})
+
+test('interesse sem visita: Encerrar pede confirmação, encerra e a linha sai da fila', async ({ page }) => {
+	const api = await montar(page, { interesses: [{ estado: 'CONTATO_REALIZADO', visita: null }] })
+	await entrarEIrParaInteresses(page)
+
+	await page.getByRole('button', { name: 'Encerrar', exact: true }).click()
+	const dialogo = page.getByRole('dialog', { name: 'Encerrar interesse' })
+	await expect(dialogo).toContainText('Ana Paula Santos')
+	await expect(dialogo).toContainText('O interesse sai da fila como Não selecionado e não volta.')
+	// pedir e voltar não encerra nada
+	await dialogo.getByRole('button', { name: 'Voltar' }).click()
+	await expect(dialogo).toHaveCount(0)
+	expect(api.posts).toEqual([])
+
+	await page.getByRole('button', { name: 'Encerrar', exact: true }).click()
+	await dialogo.getByRole('button', { name: 'Encerrar interesse' }).click()
+
+	await expect(dialogo).toHaveCount(0)
+	expect(api.posts).toEqual([{ caminho: `/interesses/${INTERESSE}/encerrar`, corpo: null }])
+	await expect(page.getByText('Interesse encerrado.')).toBeVisible()
+	await expect(page.getByText('Ana Paula Santos')).toHaveCount(0)
+	await expect(page.getByText('Nenhum interesse recebido agora.')).toBeVisible()
+})
+
+test('encerrar recusado com 409: o diálogo fecha, a fila é relida e o texto aparece', async ({ page }) => {
+	const api = await montar(page, { interesses: [{ estado: 'CONTATO_REALIZADO', visita: null }] })
+	api.recusa = { sufixo: '/encerrar', codigo: 'TRANSICAO_DE_INTERESSE_INVALIDA' }
+	api.aposRecusa = { interesses: [] }
+	await entrarEIrParaInteresses(page)
+	const leiturasAntes = api.leituras
+
+	await page.getByRole('button', { name: 'Encerrar', exact: true }).click()
+	const dialogo = page.getByRole('dialog', { name: 'Encerrar interesse' })
+	await dialogo.getByRole('button', { name: 'Encerrar interesse' }).click()
+
+	await expect(dialogo).toHaveCount(0)
+	await expect(page.getByText('Este interesse já foi encerrado. A lista foi atualizada.')).toBeVisible()
+	expect(api.leituras).toBeGreaterThan(leiturasAntes)
+	await expect(page.getByText('Ana Paula Santos')).toHaveCount(0)
+})
+
+test('interesse com visita viva no futuro: a linha não oferece Encerrar', async ({ page }) => {
+	await montar(page, {
+		interesses: [{ estado: 'VISITA_AGENDADA', visita: visitaEm(2 * 24 * HORA) }],
+	})
+	await entrarEIrParaInteresses(page)
+
+	await expect(page.getByRole('button', { name: 'Reagendar' })).toBeVisible()
+	await expect(page.getByRole('button', { name: 'Cancelar' })).toBeVisible()
+	await expect(page.getByRole('button', { name: 'Encerrar', exact: true })).toHaveCount(0)
+	await expect(page.getByRole('button', { name: 'Registrar desfecho' })).toHaveCount(0)
+})
