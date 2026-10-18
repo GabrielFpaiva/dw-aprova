@@ -61,3 +61,16 @@ export function unidadeMarcada(
 	const doPedido = opcoes.find(o => o.interesseId === pedido && o.disponivel)
 	return doPedido?.interesseId ?? opcoes.find(o => o.disponivel)?.interesseId ?? null
 }
+
+/**
+ * A mesma regra do `z.uuid()` do zod 4 que a API aplica ao `clienteId` (`NovaNegociacaoInputSchema`).
+ * O site não declara `zod`, então a expressão é a de `uuid()` em `zod/v4/core/regexes.js` (zod 4.5.4):
+ * versão 1–8 no 13º dígito, variante 8–b no 17º, mais o UUID nulo e o máximo.
+ */
+const UUID_DO_ZOD =
+	/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/
+
+/** O `?cliente=` da B07 só vale se a API o aceitaria; senão a tela nem chama (item 10). */
+export function clienteDaUrl(valor: string | null | undefined): string | null {
+	return valor && UUID_DO_ZOD.test(valor) ? valor : null
+}

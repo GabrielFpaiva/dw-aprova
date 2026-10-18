@@ -5,10 +5,17 @@ import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { navegar } from '@/lib/hub/navegacao'
-import { ehCorridaPelaUnidade, mensagemDaNovaNegociacao, unidadeMarcada } from '@/lib/hub/novaNegociacao'
+import {
+	clienteDaUrl,
+	ehCorridaPelaUnidade,
+	mensagemDaNovaNegociacao,
+	unidadeMarcada,
+} from '@/lib/hub/novaNegociacao'
 import { detalheDoImovel, rotuloDaPreferencia } from '@/lib/hub/preferenciaDeAndar'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
+import { Painel } from '../../Painel'
+import { TelaHub } from '../../TelaHub'
 import { NovaNegociacao } from '../NovaNegociacao'
 import type { UnidadeTomadaProps } from '../UnidadeTomada'
 import { NAVBAR_DO_CORRETOR } from './navbar'
@@ -45,7 +52,8 @@ export function NovaNegociacaoConectada({
 	interesseId = null,
 }: {
 	iniciais: string
-	clienteId: string
+	/** O `?cliente=` cru: sem ele, ou fora do formato de UUID, a tela não chama a API. */
+	clienteId: string | null
 	/** `?interesse=`: a linha clicada na B05. */
 	interesseId?: string | null
 }) {
@@ -54,8 +62,9 @@ export function NovaNegociacaoConectada({
 	const [tomada, setTomada] = useState<UnidadeTomadaProps | null>(null)
 	const [erro, setErro] = useState<string | undefined>()
 
+	const clienteDaTela = clienteDaUrl(clienteId)
 	const leitura = useLeitura<NovaNegociacaoLida>(
-		`/hub/corretor/negociacao/nova?clienteId=${encodeURIComponent(clienteId)}`,
+		clienteDaTela ? `/hub/corretor/negociacao/nova?clienteId=${encodeURIComponent(clienteDaTela)}` : null,
 	)
 	const navbar = {
 		ativa: 'clientes' as const,
@@ -63,6 +72,15 @@ export function NovaNegociacaoConectada({
 		...NAVBAR_DO_CORRETOR,
 		acao: { rotulo: 'Iniciar negociação', icone: Handshake },
 	}
+	const navbarSemCliente = { ...navbar, acao: { ...navbar.acao, desabilitado: true as const } }
+	if (!clienteDaTela)
+		return (
+			<TelaHub navbar={navbarSemCliente}>
+				<Painel titulo="Iniciar negociação" acao={{ rotulo: 'Ir para Clientes', href: '/dwhub/clientes' }}>
+					<p className="dwhub-vazio">Escolha o cliente para iniciar a negociação.</p>
+				</Painel>
+			</TelaHub>
+		)
 	if (leitura.estado !== 'pronta')
 		return (
 			<EstadoDaTela
@@ -110,7 +128,7 @@ export function NovaNegociacaoConectada({
 					leitura.recarregar()
 				},
 				aoVerEstoque: () => navegar('/dwhub/imoveis'),
-				aoAvisarCliente: () => navegar(`/dwhub/clientes/${clienteId}`),
+				aoAvisarCliente: () => navegar(`/dwhub/clientes/${clienteDaTela}`),
 				// a unidade saiu do estoque: relida, a B07 já a mostra indisponível
 				aoFechar: () => {
 					setTomada(null)

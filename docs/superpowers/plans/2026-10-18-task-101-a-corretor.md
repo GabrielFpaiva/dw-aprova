@@ -121,7 +121,8 @@ com a navbar do corretor; com UUID, como hoje.
 - [ ] **Passo 3 — a tela.** A `page.tsx` passa o valor cru; a conectada usa `clienteDaUrl`, lê com caminho `null`
   quando não há cliente e, nesse caso, mostra o `Painel` com a classe `dwhub-vazio` que as listas já usam, dentro da
   mesma casca da tela (navbar do corretor). O link usa `Link` do Next para `/dwhub/clientes` (rota existe:
-  `rotasDoHub.test.ts` verde).
+  `rotasDoHub.test.ts` verde). Sem cliente, a ação "Iniciar negociação" da navbar fica desligada, como o
+  `EstadoDaTela` já faz no carregamento: ligada, seria um botão sem destino (promovido na conferência, 18/10).
 - [ ] **Passo 4 —** `bun test lib/hub/novaNegociacao lib/hub/rotasDoHub` e `bun x tsc --noEmit` verdes.
 
 ---

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
 import {
+	clienteDaUrl,
 	destinoDaNovaNegociacao,
 	ehCorridaPelaUnidade,
 	mensagemDaNovaNegociacao,
@@ -72,5 +73,21 @@ describe('hub · B07 qual unidade vem marcada (anexo B, item 3)', () => {
 		expect(unidadeMarcada(opcoes, null, 'sumiu')).toBe('a')
 		expect(unidadeMarcada(opcoes, null, null)).toBe('a')
 		expect(unidadeMarcada([{ interesseId: 'c', disponivel: false }], null, null)).toBeNull()
+	})
+})
+
+describe('hub · B07 sem cliente válido na URL (item 10)', () => {
+	it('sem valor, vazio ou fora do formato de UUID, não há cliente', () => {
+		for (const valor of [undefined, null, '', 'abc']) expect(clienteDaUrl(valor)).toBeNull()
+	})
+
+	it('UUID v4 e v7 passam como vieram', () => {
+		for (const v of ['0b8c2f4e-5d6a-4b7c-8e9f-0a1b2c3d4e5f', '01890a5d-ac96-774b-bcce-b302099a8057'])
+			expect(clienteDaUrl(v)).toBe(v)
+	})
+
+	it('versão 0 e variante c não passam, como no z.uuid() da API', () => {
+		expect(clienteDaUrl('0b8c2f4e-5d6a-0b7c-8e9f-0a1b2c3d4e5f')).toBeNull()
+		expect(clienteDaUrl('0b8c2f4e-5d6a-4b7c-ce9f-0a1b2c3d4e5f')).toBeNull()
 	})
 })
