@@ -36,6 +36,8 @@ export interface DialogoProps {
 	bloqueado?: boolean
 	/** A mensagem de erro da API, acima do rodapé. */
 	erro?: string
+	/** Onde o foco cai ao fechar se quem abriu saiu da página (`FocoDoDialogo.focoDeRetorno`). */
+	focoDeRetorno?: () => HTMLElement | null
 	/**
 	 * O corpo rola também no desktop. O diálogo de formulário longo (o "Novo lead") passa da janela de
 	 * 900 px, e sem isso o rodapé ficava fora, sem rolagem. Os do pen cabem e não precisam.
@@ -88,6 +90,42 @@ export interface FocoDoDialogo {
 	focaveis?: string
 	/** Onde o foco entra ao abrir; sem isto, no próprio cartão (`tabIndex={-1}`). */
 	focoInicial?: RefObject<HTMLElement | null>
+	/**
+	 * Onde o foco cai ao fechar quando quem abriu saiu da página: a ação tirou a linha (ou o botão dela) da
+	 * lista relida, e o foco ia para o body (revisão da PR B, task 101). A tela passa a região da lista
+	 * (`tabIndex={-1}`); sem isto, o primeiro focável do conteúdo da tela (`primeiroFocavelDaTela`).
+	 */
+	focoDeRetorno?: () => HTMLElement | null
+}
+
+interface Focavel {
+	isConnected: boolean
+	focus(opcoes?: FocusOptions): void
+}
+
+/**
+ * Para onde o foco volta ao fechar: a quem abriu, se ele continua na página; senão ao retorno que a tela
+ * passou e, sem ele, ao primeiro focável da tela. Separado do hook para o teste não precisar de DOM.
+ */
+export function paraOndeOFocoVolta<T extends Focavel>(
+	antes: T | null,
+	{ retorno, primeiroDaTela }: { retorno?: () => T | null; primeiroDaTela?: () => T | null },
+): T | null {
+	if (antes?.isConnected) return antes
+	return retorno?.() ?? primeiroDaTela?.() ?? null
+}
+
+/**
+ * O primeiro focável do conteúdo da tela, fora de qualquer diálogo (o que fecha ainda está na página,
+ * saindo). O Hub não tem `main`: o conteúdo é o `.dwhub-tela-corpo` do `TelaHub`, abaixo da navbar.
+ */
+function primeiroFocavelDaTela(): HTMLElement | null {
+	const conteudo = document.querySelector('main') ?? document.querySelector('.dwhub-tela-corpo')
+	if (!conteudo) return null
+	for (const el of conteudo.querySelectorAll<HTMLElement>(FOCAVEIS)) {
+		if (!el.closest('.dwhub-fundo-escurecido, [inert]')) return el
+	}
+	return null
 }
 
 /**
@@ -103,17 +141,24 @@ export interface FocoDoDialogo {
  */
 export function useFocoDoDialogo(
 	dialogo: RefObject<HTMLElement | null>,
-	{ aoCancelar, bloqueado, focaveis = FOCAVEIS, focoInicial }: FocoDoDialogo = {},
+	{ aoCancelar, bloqueado, focaveis = FOCAVEIS, focoInicial, focoDeRetorno }: FocoDoDialogo = {},
 ): void {
 	const coberto = useCoberto()
 	const presente = useIsPresent()
+	// numa ref, e não nas dependências: a função nasce a cada render, e o efeito refocaria o diálogo
+	const retorno = useRef(focoDeRetorno)
+	retorno.current = focoDeRetorno
 	useEffect(() => {
 		if (coberto || !presente) return
 		const antes = document.activeElement instanceof HTMLElement ? document.activeElement : null
 		// sem rolar a página: o diálogo está num fundo fixo, e o `focus()` padrão rolava a tela de trás até a
 		// altura dele (757 px na B05 a 390 px), deixando a lista fora do lugar ao fechar (task 100)
 		;(focoInicial?.current ?? dialogo.current)?.focus({ preventScroll: true })
-		return () => antes?.focus({ preventScroll: true })
+		return () =>
+			paraOndeOFocoVolta(antes, {
+				retorno: retorno.current,
+				primeiroDaTela: primeiroFocavelDaTela,
+			})?.focus({ preventScroll: true })
 	}, [coberto, presente, dialogo, focoInicial])
 
 	useEffect(() => {
@@ -166,7 +211,7 @@ export function Dialogo(props: DialogoProps) {
 	const { aoCancelar, bloqueado } = props
 	// ids próprios: dois diálogos na página (ou um que abre sobre outro) não disputam o mesmo título
 	const ids = useIdsDoDialogo()
-	useFocoDoDialogo(dialogo, { aoCancelar, bloqueado })
+	useFocoDoDialogo(dialogo, { aoCancelar, bloqueado, focoDeRetorno: props.focoDeRetorno })
 
 	return (
 		<FundoDoDialogo topo={props.topo}>

@@ -1,4 +1,4 @@
-import { ErroDaApi } from './api'
+import { aAcaoPodeTerAcontecido, ErroDaApi } from './api'
 import { mensagemDaAcao } from './falhas'
 
 /**
@@ -62,6 +62,14 @@ const DO_ENCERRAMENTO: Record<string, string> = {
 
 export const encerramentoComLinhaVelha = (erro: unknown): boolean =>
 	erro instanceof ErroDaApi && !!erro.codigo && Object.hasOwn(DO_ENCERRAMENTO, erro.codigo)
+
+/**
+ * O que fecha a B03.1 e relê a fila: a recusa de linha velha e a falha depois do commit
+ * (`aAcaoPodeTerAcontecido`), em que o lead pode já ter sido encerrado e o diálogo aberto oferecia repetir
+ * (revisão da PR B, task 101). O texto da segunda vem do `textoGeralDaAcao`.
+ */
+export const encerramentoFechaODialogo = (erro: unknown): boolean =>
+	encerramentoComLinhaVelha(erro) || aAcaoPodeTerAcontecido(erro)
 
 const doEncerramento = pelo(DO_ENCERRAMENTO, 'Não foi possível encerrar o lead. Tente de novo.')
 

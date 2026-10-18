@@ -200,6 +200,22 @@ test.describe('Hub · navegação sem recarregar a página', () => {
 		expect(carregamentos.total).toBe(1)
 	})
 	/**
+	 * A G06 só se alcança pelo endereço (nenhum controle do Hub leva a ela desde a task 101). Aberta assim, o
+	 * "Voltar" não tem passo anterior do Hub e vai ao início pelo router: o documento não carrega de novo.
+	 */
+	test('o Voltar da G06, aberta pelo endereço, vai ao início sem recarregar a página', async ({ page }) => {
+		await montarApi(page)
+		await entrar(page)
+		await page.goto('/dwhub/em-construcao/registrar-contato-pela-navbar')
+		await expect(page.getByRole('button', { name: 'Voltar' })).toBeVisible()
+
+		const carregamentos = contarCarregamentos(page)
+		await page.getByRole('button', { name: 'Voltar' }).click()
+		await expect(page).toHaveURL(/\/dwhub$/)
+
+		expect(carregamentos.total).toBe(0)
+	})
+	/**
 	 * A sessão cai com a pessoa no Hub e a "sem permissão" manda para o login. Sem recarregar, o cache
 	 * das leituras ia junto para a próxima pessoa que entrasse na mesma aba: o perfil de quem saiu
 	 * (`/equipe/me`, relido só depois de 60 s) e as telas dela. O caminho até o login recarrega a página,

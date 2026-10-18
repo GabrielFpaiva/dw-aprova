@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { Check, Info } from 'lucide-react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { Dialogo, naParada, paradasDoTab } from './Dialogo'
+import { Dialogo, naParada, paradasDoTab, paraOndeOFocoVolta } from './Dialogo'
 
 function dialogo(titulo: string) {
 	return (
@@ -73,5 +73,34 @@ describe('hub · as paradas do Tab num diálogo', () => {
 		const fechar = botao()
 		expect(naParada(fechar, fechar)).toBe(true)
 		expect(naParada(botao(), fechar)).toBe(false)
+	})
+})
+
+/** Revisão da PR B (task 101): fechar com o controle que abriu já fora da página deixava o foco no body. */
+describe('hub · Dialogo · para onde o foco volta ao fechar', () => {
+	const no = (isConnected: boolean) => ({ isConnected, focus() {} })
+
+	it('volta a quem abriu, se ele continua na página', () => {
+		const antes = no(true)
+		expect(paraOndeOFocoVolta(antes, { retorno: () => no(true), primeiroDaTela: () => no(true) })).toBe(antes)
+	})
+
+	it('quem abriu saiu da página (a linha relida perdeu o botão): vai ao retorno que a tela passou', () => {
+		const retorno = no(true)
+		expect(paraOndeOFocoVolta(no(false), { retorno: () => retorno, primeiroDaTela: () => no(true) })).toBe(
+			retorno,
+		)
+	})
+
+	it('sem retorno, vai ao primeiro focável da tela', () => {
+		const primeiro = no(true)
+		expect(paraOndeOFocoVolta(no(false), { primeiroDaTela: () => primeiro })).toBe(primeiro)
+		expect(paraOndeOFocoVolta(no(false), { retorno: () => null, primeiroDaTela: () => primeiro })).toBe(
+			primeiro,
+		)
+	})
+
+	it('sem nada para receber, não foca nada', () => {
+		expect(paraOndeOFocoVolta(no(false), {})).toBeNull()
 	})
 })

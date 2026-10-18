@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
 import {
 	encerramentoComLinhaVelha,
+	encerramentoFechaODialogo,
 	liberacaoComLinhaVelha,
 	mensagemDaLiberacao,
 	mensagemDoContato,
@@ -141,5 +142,17 @@ describe('hub · o texto do erro ao encerrar um lead (B02)', () => {
 		expect(encerramentoComLinhaVelha(erro(404, 'LEAD_NAO_ENCONTRADO'))).toBe(true)
 		expect(encerramentoComLinhaVelha(erro(500, null))).toBe(false)
 		expect(encerramentoComLinhaVelha(new TypeError('Failed to fetch'))).toBe(false)
+	})
+
+	it('a falha depois do commit também fecha e relê: o lead pode já ter sido encerrado (revisão da PR B)', () => {
+		expect(encerramentoFechaODialogo(erro(500, 'AUDITORIA_NAO_REGISTRADA'))).toBe(true)
+		expect(encerramentoFechaODialogo(erro(500, 'SAIDA_INVALIDA'))).toBe(true)
+		expect(encerramentoFechaODialogo(erro(409, 'TRANSICAO_INVALIDA'))).toBe(true)
+		expect(encerramentoFechaODialogo(erro(404, 'LEAD_NAO_ENCONTRADO'))).toBe(true)
+		expect(encerramentoFechaODialogo(erro(500, null))).toBe(false)
+		expect(encerramentoFechaODialogo(new TypeError('Failed to fetch'))).toBe(false)
+		expect(mensagemDoEncerramentoDoLead(erro(500, 'AUDITORIA_NAO_REGISTRADA'), true)).toBe(
+			'O pedido chegou ao servidor e pode já ter sido concluído. Confira a tela antes de tentar de novo.',
+		)
 	})
 })

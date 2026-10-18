@@ -180,6 +180,19 @@ describe('hub · B03 · liberando', () => {
 		expect(html).toMatch(/role="dialog"[^>]*aria-busy="true"|aria-busy="true"[^>]*role="dialog"/)
 	})
 
+	it('enviando com o motivo vazio, o primário só gira (sem disabled nativo) e o motivo fica só leitura', () => {
+		const html = renderToStaticMarkup(<Liberacao {...liberacao} liberando motivo="" />)
+		const primario = botaoCom(html, 'Liberando…')
+		expect(primario).toContain('aria-busy="true"')
+		expect(primario).not.toMatch(/\sdisabled=""/)
+		expect(html).toMatch(/<textarea[^>]*readOnly=""|<textarea[^>]*readonly=""/)
+	})
+
+	it('parado, o motivo é editável', () => {
+		const html = renderToStaticMarkup(<Liberacao {...liberacao} />)
+		expect(html).not.toMatch(/<textarea[^>]*readonly=""/i)
+	})
+
 	it('sem motivo, o primário desliga; parado, o Cancelar não', () => {
 		const html = renderToStaticMarkup(<Liberacao {...liberacao} motivo="  " />)
 		expect(botaoCom(html, 'Liberar continuação')).toMatch(/\sdisabled=""/)

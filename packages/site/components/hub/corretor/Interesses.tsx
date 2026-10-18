@@ -1,5 +1,6 @@
 import { Building2, Info } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
+import { useRef } from 'react'
 import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { Avatar } from '../Avatar'
 import { Botao } from '../Botao'
@@ -84,6 +85,9 @@ export interface InteressesProps {
 
 /** B05 · Corretor — interesses (ywYcV). */
 export function Interesses(props: InteressesProps) {
+	/** A lista recebe o foco quando o diálogo fecha sem o botão que o abriu (a linha relida perdeu a ação). */
+	const lista = useRef<HTMLDivElement>(null)
+	const focoDeRetorno = () => lista.current
 	const empreendimentos = comTodos('Todos os empreendimentos', props.empreendimentos ?? [])
 	return (
 		<TelaHub
@@ -122,7 +126,7 @@ export function Interesses(props: InteressesProps) {
 					aoClicar: props.aoAlternarEncerrados,
 				}}
 			>
-				<div className="dwhub-lista">
+				<div ref={lista} className="dwhub-lista" tabIndex={-1}>
 					{props.interesses.length === 0 ? (
 						<p className="dwhub-vazio">
 							{props.empreendimentoId
@@ -165,8 +169,10 @@ export function Interesses(props: InteressesProps) {
 			</Painel>
 			<AnimatePresence>
 				{props.visita ? <Visita {...props.visita} /> : null}
-				{props.desfecho ? <DialogoDeDesfecho {...props.desfecho} /> : null}
-				{props.encerrar ? <DialogoDeEncerrarInteresse {...props.encerrar} /> : null}
+				{props.desfecho ? <DialogoDeDesfecho {...props.desfecho} focoDeRetorno={focoDeRetorno} /> : null}
+				{props.encerrar ? (
+					<DialogoDeEncerrarInteresse {...props.encerrar} focoDeRetorno={focoDeRetorno} />
+				) : null}
 			</AnimatePresence>
 		</TelaHub>
 	)

@@ -14,6 +14,8 @@ export interface DialogoDeEncerrarLeadProps {
 	erro?: string
 	aoCancelar?: () => void
 	aoConfirmar?: () => void
+	/** Onde o foco cai ao fechar: o lead encerrado perde o "Encerrar" que abriu o diálogo (`useFocoDoDialogo`). */
+	focoDeRetorno?: () => HTMLElement | null
 }
 
 /**
@@ -25,7 +27,11 @@ export interface DialogoDeEncerrarLeadProps {
 export function DialogoDeEncerrarLead(props: DialogoDeEncerrarLeadProps) {
 	const cartao = useRef<HTMLDivElement>(null)
 	const ids = useIdsDoDialogo()
-	useFocoDoDialogo(cartao, { aoCancelar: props.aoCancelar, bloqueado: props.enviando })
+	useFocoDoDialogo(cartao, {
+		aoCancelar: props.aoCancelar,
+		bloqueado: props.enviando,
+		focoDeRetorno: props.focoDeRetorno,
+	})
 	return (
 		<FundoDoDialogo topo="195">
 			<CartaoDoDialogo

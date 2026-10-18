@@ -11,6 +11,8 @@ export interface DialogoDeEncerrarInteresseProps {
 	erro?: string
 	aoVoltar?: () => void
 	aoConfirmar?: () => void
+	/** Onde o foco cai ao fechar se o botão da linha que abriu saiu da página (`Dialogo`). */
+	focoDeRetorno?: () => HTMLElement | null
 }
 
 /**
@@ -30,6 +32,7 @@ export function DialogoDeEncerrarInteresse(props: DialogoDeEncerrarInteresseProp
 			aoCancelar={props.aoVoltar}
 			rotuloDoCancelar="Voltar"
 			bloqueado={props.enviando}
+			focoDeRetorno={props.focoDeRetorno}
 			primario={{
 				rotulo: props.enviando ? 'Encerrando…' : 'Encerrar interesse',
 				icone: CircleX,

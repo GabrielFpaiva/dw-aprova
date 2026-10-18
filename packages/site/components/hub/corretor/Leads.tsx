@@ -128,6 +128,9 @@ export interface LeadsDoCorretorProps {
 /** B02 · Corretor — meus leads (K18Emj). */
 export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 	const { contagem } = props
+	/** A fila recebe o foco quando o diálogo fecha sem o botão que o abriu (o lead encerrado perde o "Encerrar"). */
+	const fila = useRef<HTMLDivElement>(null)
+	const focoDeRetorno = () => fila.current
 	return (
 		<TelaHub
 			navbar={{
@@ -214,102 +217,108 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 				subtitulo="Sua carteira · liberar a continuação não precisa de aprovação"
 				acao={{ rotulo: 'Follow-up mensal', href: '/dwhub/follow-ups' }}
 			>
-				<Tabela
-					respiro={12}
-					vazio={
-						props.busca
-							? 'Nenhum lead com esse nome ou CPF.'
-							: props.abaAtiva === 'TODOS'
-								? 'Nenhum lead na sua fila.'
-								: `Nenhum lead em "${ESTADO[props.abaAtiva].rotulo}".`
-					}
-					colunas={[
-						{ rotulo: 'LEAD', destaque: true },
-						{ rotulo: 'CPF', largura: 140 },
-						{ rotulo: 'MOTIVO DO BLOQUEIO', largura: 220 },
-						{ rotulo: 'ESPERA', largura: 90, alinhar: 'right' },
-						{ rotulo: 'STATUS', largura: 170 },
-						// 230 (era 190): cabe o "Encerrar" depois do "Liberar" (task 101)
-						{ rotulo: 'AÇÕES', largura: 230, acoes: true },
-					]}
-					linhas={props.leads.map(lead => {
-						const titulo = lead.href ? (
-							<Link key="nome" className="dwhub-celula-link" href={lead.href}>
-								{lead.nome}
-							</Link>
-						) : (
-							<span key="nome">{lead.nome}</span>
-						)
-						// O WhatsApp abaixo do nome, como link para a conversa (task 92): no lead da captura (task 63),
-						// sem cliente para abrir, é o caminho até a pessoa; nos outros, o contato rápido.
-						const nome = lead.whatsapp ? (
-							<span key="nome" className="dwhub-celula-em-duas-linhas">
-								{titulo}
-								<span data-slot="segunda-linha">
-									<BotaoWhatsApp
-										forma="link"
-										telefone={lead.whatsapp}
-										rotulo={`WhatsApp ${lead.whatsapp}`}
-										de={lead.nome}
-									/>
-								</span>
-							</span>
-						) : (
-							titulo
-						)
-						return {
-							id: lead.id,
-							celulas: [
-								// a origem só aparece quando existe: sem ela, a linha fica como no pen (ZcQjY)
-								lead.origem ? (
-									<span key="lead" className="dwhub-lead-com-origem">
-										{nome}
-										<span data-slot="origem-do-lead">
-											<Selo tom="neutro">{lead.origem}</Selo>
-										</span>
-									</span>
-								) : (
-									nome
-								),
-								lead.cpf,
-								lead.motivo,
-								lead.espera,
-								<Selo key="estado" tom={ESTADO[lead.estado].tom}>
-									{ESTADO[lead.estado].rotulo}
-								</Selo>,
-								<span key="acoes" className="dwhub-tabela-acoes">
-									{lead.contato ? (
-										<LinkDeAcao
-											carregando={props.registrandoContato === lead.id}
-											aoClicar={() => props.aoRegistrarContato?.(lead.id)}
-										>
-											{lead.contato}
-										</LinkDeAcao>
-									) : null}
-									{lead.podeLiberar ? (
-										<button
-											type="button"
-											className="dwhub-link"
-											data-slot="link"
-											onClick={() => props.aoLiberar?.(lead.id)}
-										>
-											Liberar
-										</button>
-									) : null}
-									{lead.podeEncerrar ? (
-										<LinkDeAcao tom="danger" aoClicar={() => props.aoEncerrar?.(lead.id)}>
-											Encerrar
-										</LinkDeAcao>
-									) : null}
-								</span>,
-							],
+				<div ref={fila} className="dwhub-fila-de-leads" tabIndex={-1}>
+					<Tabela
+						respiro={12}
+						vazio={
+							props.busca
+								? 'Nenhum lead com esse nome ou CPF.'
+								: props.abaAtiva === 'TODOS'
+									? 'Nenhum lead na sua fila.'
+									: `Nenhum lead em "${ESTADO[props.abaAtiva].rotulo}".`
 						}
-					})}
-				/>
+						colunas={[
+							{ rotulo: 'LEAD', destaque: true },
+							{ rotulo: 'CPF', largura: 140 },
+							{ rotulo: 'MOTIVO DO BLOQUEIO', largura: 220 },
+							{ rotulo: 'ESPERA', largura: 90, alinhar: 'right' },
+							{ rotulo: 'STATUS', largura: 170 },
+							// 230 (era 190): cabe o "Encerrar" depois do "Liberar" (task 101)
+							{ rotulo: 'AÇÕES', largura: 230, acoes: true },
+						]}
+						linhas={props.leads.map(lead => {
+							const titulo = lead.href ? (
+								<Link key="nome" className="dwhub-celula-link" href={lead.href}>
+									{lead.nome}
+								</Link>
+							) : (
+								<span key="nome">{lead.nome}</span>
+							)
+							// O WhatsApp abaixo do nome, como link para a conversa (task 92): no lead da captura (task 63),
+							// sem cliente para abrir, é o caminho até a pessoa; nos outros, o contato rápido.
+							const nome = lead.whatsapp ? (
+								<span key="nome" className="dwhub-celula-em-duas-linhas">
+									{titulo}
+									<span data-slot="segunda-linha">
+										<BotaoWhatsApp
+											forma="link"
+											telefone={lead.whatsapp}
+											rotulo={`WhatsApp ${lead.whatsapp}`}
+											de={lead.nome}
+										/>
+									</span>
+								</span>
+							) : (
+								titulo
+							)
+							return {
+								id: lead.id,
+								celulas: [
+									// a origem só aparece quando existe: sem ela, a linha fica como no pen (ZcQjY)
+									lead.origem ? (
+										<span key="lead" className="dwhub-lead-com-origem">
+											{nome}
+											<span data-slot="origem-do-lead">
+												<Selo tom="neutro">{lead.origem}</Selo>
+											</span>
+										</span>
+									) : (
+										nome
+									),
+									lead.cpf,
+									lead.motivo,
+									lead.espera,
+									<Selo key="estado" tom={ESTADO[lead.estado].tom}>
+										{ESTADO[lead.estado].rotulo}
+									</Selo>,
+									<span key="acoes" className="dwhub-tabela-acoes">
+										{lead.contato ? (
+											<LinkDeAcao
+												carregando={props.registrandoContato === lead.id}
+												aoClicar={() => props.aoRegistrarContato?.(lead.id)}
+											>
+												{lead.contato}
+											</LinkDeAcao>
+										) : null}
+										{lead.podeLiberar ? (
+											<button
+												type="button"
+												className="dwhub-link"
+												data-slot="link"
+												onClick={() => props.aoLiberar?.(lead.id)}
+											>
+												Liberar
+											</button>
+										) : null}
+										{lead.podeEncerrar ? (
+											<LinkDeAcao tom="danger" aoClicar={() => props.aoEncerrar?.(lead.id)}>
+												Encerrar
+											</LinkDeAcao>
+										) : null}
+									</span>,
+								],
+							}
+						})}
+					/>
+				</div>
 			</Painel>
-			<AnimatePresence>{props.liberacao ? <Liberacao {...props.liberacao} /> : null}</AnimatePresence>
 			<AnimatePresence>
-				{props.encerramento ? <DialogoDeEncerrarLead {...props.encerramento} /> : null}
+				{props.liberacao ? <Liberacao {...props.liberacao} focoDeRetorno={focoDeRetorno} /> : null}
+			</AnimatePresence>
+			<AnimatePresence>
+				{props.encerramento ? (
+					<DialogoDeEncerrarLead {...props.encerramento} focoDeRetorno={focoDeRetorno} />
+				) : null}
 			</AnimatePresence>
 		</TelaHub>
 	)
@@ -331,6 +340,8 @@ export interface LiberacaoProps {
 	aoEscrever?: (motivo: string) => void
 	aoCancelar?: () => void
 	aoConfirmar?: () => void
+	/** Onde o foco cai ao fechar se o "Liberar" que abriu saiu da página (`useFocoDoDialogo`). */
+	focoDeRetorno?: () => HTMLElement | null
 }
 
 /**
@@ -342,7 +353,11 @@ export function Liberacao(props: LiberacaoProps) {
 	const cartao = useRef<HTMLDivElement>(null)
 	const ids = useIdsDoDialogo()
 	// task 46: Esc é o "Cancelar", menos com a liberação em andamento
-	useFocoDoDialogo(cartao, { aoCancelar: props.aoCancelar, bloqueado: props.liberando })
+	useFocoDoDialogo(cartao, {
+		aoCancelar: props.aoCancelar,
+		bloqueado: props.liberando,
+		focoDeRetorno: props.focoDeRetorno,
+	})
 	return (
 		<FundoDoDialogo topo="195">
 			<CartaoDoDialogo
@@ -390,6 +405,8 @@ export function Liberacao(props: LiberacaoProps) {
 						altura={88}
 						ajuda={props.erro ?? 'Registrado na auditoria · visível ao Gerente.'}
 						value={props.motivo}
+						// enviando, o motivo que foi para a API não muda na tela (o diálogo está bloqueado)
+						readOnly={props.liberando}
 						onChange={e => props.aoEscrever?.(e.target.value)}
 					/>
 					<Nota icone={ShieldCheck}>{props.registro}</Nota>
@@ -402,7 +419,8 @@ export function Liberacao(props: LiberacaoProps) {
 					<Botao
 						variante="primario"
 						icone={KeyRound}
-						desabilitado={faltaMotivo}
+						// enviando, só gira: o `disabled` nativo tirava o foco do botão, mesmo com o motivo apagado
+						desabilitado={faltaMotivo && !props.liberando}
 						carregando={props.liberando}
 						aoClicar={props.aoConfirmar}
 					>

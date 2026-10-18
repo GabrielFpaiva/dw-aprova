@@ -1,4 +1,4 @@
-import { expect, type Page, type Route, test } from '@playwright/test'
+import { expect, type Locator, type Page, type Route, test } from '@playwright/test'
 import { mockLoginComSucesso } from './helpers/supabase-mock'
 
 /**
@@ -75,6 +75,15 @@ async function montarFila(page: Page, fila: Fila) {
 		const aba = new URL(route.request().url()).searchParams.get('estado')
 		return json(route, leitura(fila.estado, aba))
 	})
+}
+
+/** Só teclado: Tab até o controle ficar com o foco (o limite evita laço infinito se ele não for alcançável). */
+async function tabAte(page: Page, alvo: Locator) {
+	for (let i = 0; i < 80; i++) {
+		if (await alvo.evaluate(el => el === document.activeElement).catch(() => false)) return
+		await page.keyboard.press('Tab')
+	}
+	throw new Error('o Tab não chegou ao controle')
 }
 
 const linhas = (page: Page) => page.locator('.dwhub-tabela-linha')
@@ -172,6 +181,77 @@ test('dois toques em "Encerrar" do diálogo, com a releitura atrasada, mandam um
 	await expect(dialogo).toHaveCount(0)
 	await expect(page.getByRole('status').filter({ hasText: 'Lead encerrado.' })).toBeVisible()
 	expect(posts).toBe(1)
+})
+
+test('só com o teclado: fechar o diálogo de encerrar deixa o foco na fila, não no body', async ({ page }) => {
+	await entrar(page)
+	const fila: Fila = { estado: 'NOVO', leituras: 0 }
+	await montarFila(page, fila)
+	await page.route(`${API}/leads/l1/encerramento`, route => {
+		fila.estado = 'SEM_POSSIBILIDADE'
+		return json(route, {})
+	})
+
+	await page.goto('/dwhub/leads')
+	const painel = page.getByRole('region', { name: 'Fila de leads' })
+	await expect(linhas(page).first()).toContainText('Ana Paula Moreira')
+	await tabAte(page, linhas(page).first().getByRole('button', { name: 'Encerrar' }))
+	await page.keyboard.press('Enter')
+	const dialogo = page.getByRole('dialog', { name: 'Encerrar o lead de Ana Paula Moreira?' })
+	await expect(dialogo).toBeVisible()
+	await tabAte(page, dialogo.getByRole('button', { name: 'Encerrar' }))
+	await page.keyboard.press('Enter')
+
+	await expect(dialogo).toHaveCount(0)
+	await expect(page.getByRole('status').filter({ hasText: 'Lead encerrado.' })).toBeVisible()
+	await expect
+		.poll(() => page.evaluate(() => document.activeElement !== document.body), {
+			message: 'o foco não pode cair no body depois de fechar',
+		})
+		.toBe(true)
+	expect(await painel.evaluate(el => el.contains(document.activeElement))).toBe(true)
+})
+
+test('encerrou (POST 200) mas a releitura da fila falha: avisa para atualizar a página, não só "Lead encerrado."', async ({
+	page,
+}) => {
+	await entrar(page)
+	const fila: Fila = { estado: 'NOVO', leituras: 0, leituraEm500: true }
+	await montarFila(page, fila)
+	await page.route(`${API}/leads/l1/encerramento`, route => {
+		fila.estado = 'SEM_POSSIBILIDADE'
+		return json(route, {})
+	})
+
+	await page.goto('/dwhub/leads')
+	const dialogo = await abrirDialogo(page)
+	await dialogo.getByRole('button', { name: 'Encerrar' }).click()
+
+	await expect(dialogo).toHaveCount(0)
+	await expect(page.getByText(/Atualize a página/)).toBeVisible()
+})
+
+test('500 AUDITORIA_NAO_REGISTRADA depois do commit: o diálogo fecha, a fila é relida e o texto fica no aviso, fora do diálogo', async ({
+	page,
+}) => {
+	await entrar(page)
+	const fila: Fila = { estado: 'NOVO', leituras: 0 }
+	await montarFila(page, fila)
+	await page.route(`${API}/leads/l1/encerramento`, route => {
+		// o encerramento já foi gravado; só a auditoria falhou
+		fila.estado = 'SEM_POSSIBILIDADE'
+		return json(route, { error: 'AUDITORIA_NAO_REGISTRADA' }, 500)
+	})
+
+	await page.goto('/dwhub/leads')
+	const dialogo = await abrirDialogo(page)
+	const antes = fila.leituras
+	await dialogo.getByRole('button', { name: 'Encerrar' }).click()
+
+	await expect(dialogo).toHaveCount(0)
+	await expect.poll(() => fila.leituras).toBeGreaterThan(antes)
+	await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible()
+	await expect(linhas(page).first().getByRole('button', { name: 'Encerrar' })).toHaveCount(0)
 })
 
 test.describe('a 390 px', () => {

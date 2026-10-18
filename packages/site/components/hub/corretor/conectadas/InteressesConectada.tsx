@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { avisoDoSucesso } from '@/lib/hub/avisoDoSucesso'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import {
 	acoesDaLinha,
@@ -220,8 +221,9 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 	}
 
 	/**
-	 * Confirma o desfecho ou o encerramento. Feito: relê, fecha e avisa. Recusa de linha velha (`releDepoisDe`):
-	 * relê, fecha e deixa o texto sobre a lista relida (padrão do `confirmarLiberacao`; "Diálogo que sobrevive
+	 * Confirma o desfecho ou o encerramento. Feito: relê, fecha e avisa, dizendo se a lista não foi relida
+	 * (`avisoDoSucesso`). Recusa de linha velha ou falha depois do commit (`releDepoisDe`): relê, fecha e
+	 * deixa o texto sobre a lista relida (padrão do `confirmarLiberacao`; "Diálogo que sobrevive
 	 * à ação que o abriu", #129). Outra recusa: o texto fica no diálogo, aberto. A trava só solta depois da
 	 * releitura e do fechamento: um segundo toque durante a releitura mandava o POST de novo.
 	 */
@@ -250,10 +252,13 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 				}
 				return
 			}
-			await leitura.recarregar()
+			const relida = await leitura.recarregarComResultado()
 			fecharOutro()
 			setAviso({
-				texto: outro.tipo === 'DESFECHO' ? 'Desfecho registrado.' : 'Interesse encerrado.',
+				texto: avisoDoSucesso(
+					outro.tipo === 'DESFECHO' ? 'Desfecho registrado.' : 'Interesse encerrado.',
+					relida,
+				),
 				chave: Date.now(),
 			})
 		} finally {
@@ -300,8 +305,10 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 			fechar()
 		} catch (falha) {
 			if (releDepoisDe(falha)) {
-				// A visita ou o interesse mudou em outra tela: o diálogo depende da linha, que a releitura pode tirar
-				// ou deixar sem visita (e o Reagendar mandaria /visitas/undefined). Fecha e deixa o texto na tela.
+				// A visita ou o interesse mudou em outra tela (404/409), ou a falha veio depois do commit e a ação pode
+				// já estar gravada (o diálogo aberto oferecia repeti-la; revisão da PR B, task 101). O diálogo depende
+				// da linha, que a releitura pode tirar ou deixar sem visita (e o Reagendar mandaria /visitas/undefined).
+				// Fecha e deixa o texto na tela.
 				const relida = await leitura.recarregarComResultado()
 				fechar()
 				setErroDaTela(mensagemDaVisita(falha, relida))

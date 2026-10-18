@@ -182,6 +182,13 @@ describe('hub · B05 desfecho, encerramento e releitura', () => {
 		expect(releDepoisDe(new ErroDaApi(422, 'X'))).toBe(false)
 		expect(releDepoisDe(new Error('rede'))).toBe(false)
 	})
+
+	it('relê também na falha depois do commit: a ação pode já ter acontecido (revisão da PR B)', () => {
+		expect(releDepoisDe(new ErroDaApi(500, 'AUDITORIA_NAO_REGISTRADA'))).toBe(true)
+		expect(releDepoisDe(new ErroDaApi(500, 'SAIDA_INVALIDA'))).toBe(true)
+		expect(releDepoisDe(new ErroDaApi(500, 'ERRO_INESPERADO'))).toBe(false)
+		expect(releDepoisDe(new ErroDaApi(500, null))).toBe(false)
+	})
 })
 
 /** Anexo B, item 20: todo erro da visita era "Não foi possível salvar agora". */

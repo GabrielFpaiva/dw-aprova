@@ -2,12 +2,13 @@
 
 import { useCallback, useRef, useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { avisoDoSucesso } from '@/lib/hub/avisoDoSucesso'
 import { casaComABusca } from '@/lib/hub/buscaNaCarteira'
 import { mascararTelefone } from '@/lib/hub/cadastroDeCliente'
 import { rotuloDaOrigem } from '@/lib/hub/cadastroDeLead'
 import { enviadosNoPrazo, mensagemDaResposta, prazoRestante } from '@/lib/hub/envioDoLead'
 import {
-	encerramentoComLinhaVelha,
+	encerramentoFechaODialogo,
 	liberacaoComLinhaVelha,
 	mensagemDaLiberacao,
 	mensagemDoContato,
@@ -257,10 +258,11 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 	}
 
 	/**
-	 * Confirma a B03.1 (task 101). Encerrou: relê, fecha e avisa. Recusa de linha velha
-	 * (`encerramentoComLinhaVelha`): relê, fecha e deixa o texto sobre a lista relida, com "A lista foi
-	 * atualizada." só se a releitura deu certo (padrão do `confirmarOutro` da B05). Outra recusa: o texto
-	 * fica no diálogo, aberto. A trava só solta depois da releitura e do fechamento.
+	 * Confirma a B03.1 (task 101). Encerrou: relê, fecha e avisa, dizendo se a lista não foi relida
+	 * (`avisoDoSucesso`). Recusa de linha velha ou falha depois do commit (`encerramentoFechaODialogo`):
+	 * relê, fecha e deixa o texto sobre a lista relida, com "A lista foi atualizada." só se a releitura deu
+	 * certo (padrão do `confirmarOutro` da B05). Outra recusa: o texto fica no diálogo, aberto. A trava só
+	 * solta depois da releitura e do fechamento.
 	 */
 	const confirmarEncerramento = async () => {
 		if (!encerrando || travaDoEncerramento.current) return
@@ -271,7 +273,7 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 			try {
 				await chamarApi(`/leads/${encerrando.id}/encerramento`, { metodo: 'POST' })
 			} catch (falha) {
-				if (encerramentoComLinhaVelha(falha)) {
+				if (encerramentoFechaODialogo(falha)) {
 					const relida = await leitura.recarregarComResultado()
 					fecharEncerramento()
 					setErroDaLiberacao(mensagemDoEncerramentoDoLead(falha, relida))
@@ -280,9 +282,9 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 				}
 				return
 			}
-			await leitura.recarregar()
+			const relida = await leitura.recarregarComResultado()
 			fecharEncerramento()
-			setAviso({ texto: 'Lead encerrado.', chave: Date.now() })
+			setAviso({ texto: avisoDoSucesso('Lead encerrado.', relida), chave: Date.now() })
 		} finally {
 			travaDoEncerramento.current = false
 			setEnviandoEncerramento(false)

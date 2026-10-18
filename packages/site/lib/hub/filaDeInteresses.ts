@@ -1,5 +1,5 @@
 import type { EstadoDoInteresse } from '@/components/hub/etapas'
-import { ErroDaApi } from './api'
+import { aAcaoPodeTerAcontecido, ErroDaApi } from './api'
 import { textoGeralDaAcao } from './falhas'
 
 export type { EstadoDoInteresse }
@@ -124,7 +124,14 @@ export function mensagemDoEncerramento(erro: unknown, relida = true): string {
 	return 'Não foi possível encerrar o interesse. Tente de novo.'
 }
 
-/** 404 e 409: a tela estava velha, então relê a lista depois de mostrar o erro. */
+/**
+ * 404 e 409: a tela estava velha, então relê a lista depois de mostrar o erro. E a falha depois do commit
+ * (`aAcaoPodeTerAcontecido`): a ação pode estar gravada, e o diálogo aberto oferecia repeti-la (revisão da
+ * PR B, task 101).
+ */
 export function releDepoisDe(erro: unknown): boolean {
-	return erro instanceof ErroDaApi && (erro.status === 404 || erro.status === 409)
+	return (
+		(erro instanceof ErroDaApi && (erro.status === 404 || erro.status === 409)) ||
+		aAcaoPodeTerAcontecido(erro)
+	)
 }
