@@ -14198,7 +14198,7 @@
                       "name": "AÇÕES",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 190,
+                      "width": 230,
                       "content": "AÇÕES",
                       "fontFamily": "$font",
                       "fontSize": "$texto-3",
@@ -14304,7 +14304,7 @@
                       "type": "frame",
                       "id": "X3n7u",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 230,
                       "gap": "$espaco-6",
                       "children": [
                         {
@@ -14428,7 +14428,7 @@
                       "type": "frame",
                       "id": "H76gxD",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 230,
                       "gap": "$espaco-6",
                       "children": [
                         {
@@ -14552,7 +14552,7 @@
                       "type": "frame",
                       "id": "v9XAr",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 230,
                       "gap": "$espaco-6",
                       "children": [
                         {
@@ -14676,7 +14676,7 @@
                       "type": "frame",
                       "id": "bQIBm",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 230,
                       "gap": "$espaco-6",
                       "children": [
                         {
@@ -14800,7 +14800,7 @@
                       "type": "frame",
                       "id": "K5olK",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 230,
                       "gap": "$espaco-6",
                       "children": [
                         {
@@ -14924,7 +14924,7 @@
                       "type": "frame",
                       "id": "uYwzZ",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 230,
                       "gap": "$espaco-6",
                       "children": [
                         {
@@ -143938,7 +143938,7 @@
                       "name": "AÇÕES",
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
-                      "width": 190,
+                      "width": 230,
                       "content": "AÇÕES",
                       "fontFamily": "$font",
                       "fontSize": "$texto-3",
@@ -144044,7 +144044,7 @@
                       "type": "frame",
                       "id": "keuLF",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 230,
                       "gap": "$espaco-6",
                       "children": [
                         {
@@ -144168,7 +144168,7 @@
                       "type": "frame",
                       "id": "l49w5R",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 230,
                       "gap": "$espaco-6",
                       "children": [
                         {
@@ -144292,7 +144292,7 @@
                       "type": "frame",
                       "id": "Y22o8",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 230,
                       "gap": "$espaco-6",
                       "children": [
                         {
@@ -144416,7 +144416,7 @@
                       "type": "frame",
                       "id": "Rru9B",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 230,
                       "gap": "$espaco-6",
                       "children": [
                         {
@@ -144540,7 +144540,7 @@
                       "type": "frame",
                       "id": "rMPeK",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 230,
                       "gap": "$espaco-6",
                       "children": [
                         {
@@ -144664,7 +144664,7 @@
                       "type": "frame",
                       "id": "WVtFw",
                       "name": "Célula",
-                      "width": 190,
+                      "width": 230,
                       "gap": "$espaco-6",
                       "children": [
                         {
