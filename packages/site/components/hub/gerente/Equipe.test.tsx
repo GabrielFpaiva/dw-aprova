@@ -48,10 +48,12 @@ describe('hub · A11 aba Financeiro', () => {
 		const desativados = html.indexOf('Desativados')
 		expect(financeiro).toBeGreaterThan(gerentes)
 		expect(desativados).toBeGreaterThan(financeiro)
-		expect(html).toMatch(/Financeiro[\s\S]*?3/)
+		const aba = html.match(/<button[^>]*data-aba="FINANCEIRO"[^>]*>([\s\S]*?)<\/button>/)
+		const textoDaAba = (aba?.[1] ?? '').replace(/<!--[\s\S]*?-->|<[^>]+>/g, '')
+		expect(textoDaAba).toMatch(/^Financeiro\s+3$/)
 	})
 
-	it('sem a chave (API de antes), nem a aba nem a opção do seletor aparecem', () => {
+	it('sem a chave (API de antes), a aba não aparece', () => {
 		const html = renderToStaticMarkup(<Equipe {...base} contagem={semFinanceiro()} />)
 		expect(html).not.toContain('Financeiro')
 	})

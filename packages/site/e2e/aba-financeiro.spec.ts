@@ -84,7 +84,7 @@ test.describe('Aba Financeiro da Equipe', () => {
 
 		await page.goto('/dwhub/equipe')
 		const abas = page.getByRole('tab')
-		await expect(abas.nth(4)).toHaveText(/Financeiro/)
+		await expect(abas.nth(4)).toHaveText(/Financeiro\s+1/)
 		await expect(abas.nth(3)).toHaveText(/Gerentes/)
 		await expect(abas.nth(5)).toHaveText(/Desativados/)
 
@@ -125,5 +125,20 @@ test.describe('Aba Financeiro da Equipe', () => {
 		await expect(page.getByRole('tab', { name: /Todos/ })).toHaveAttribute('aria-selected', 'true')
 		expect(pedidos.length).toBeGreaterThan(0)
 		expect(pedidos.filter(u => u.includes('aba=FINANCEIRO'))).toEqual([])
+	})
+
+	test('com a chave, ?aba=FINANCEIRO na URL abre a aba Financeiro e a lista dela', async ({ page }) => {
+		await entrarComoGerente(page)
+		const pedidos = await montarEquipe(page, true)
+
+		await page.goto('/dwhub/equipe?aba=FINANCEIRO')
+		await expect(page.getByRole('tab', { name: /Financeiro/ })).toHaveAttribute('aria-selected', 'true')
+		await expect(page.getByText('Fabio Costa')).toBeVisible()
+		await expect(page.getByText('Flavia Nunes')).toBeVisible()
+		// 1º pedido sem a aba (descobre a contagem), 2º com ela
+		await expect.poll(() => pedidos.length).toBe(2)
+		expect(pedidos[0]).not.toContain('aba=')
+		expect(pedidos[1]).toContain('aba=FINANCEIRO')
+		expect(new URL(pedidos[0] as string).pathname).toBe('/hub/admin/equipe')
 	})
 })
