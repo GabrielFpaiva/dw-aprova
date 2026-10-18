@@ -169,6 +169,7 @@ describe('hub · A11 equipe', () => {
 			CORRETORES: 1,
 			CORRESPONDENTES: 1,
 			ADMINISTRADORES: 1,
+			FINANCEIRO: 0,
 			DESATIVADOS: 1,
 		})
 		expect((await ler({ aba: 'DESATIVADOS' })).pessoas.map(p => p.nome)).toEqual(['Outro Corretor'])
@@ -190,6 +191,31 @@ describe('hub · A11 equipe', () => {
 
 		expect(tela.pessoas.find(p => p.nome === 'Fábio Financeiro')).toMatchObject({ papel: 'FINANCEIRO' })
 		expect(tela.contagem.TODOS).toBe(tela.pessoas.length)
+	})
+
+	it('a aba Financeiro conta e lista só os Financeiros ativos e os convites de Financeiro', async () => {
+		const id = randomUUID()
+		await semearContaDeAcesso(id)
+		await db
+			.insert(usuario)
+			.values({ id, nome: 'Fábio Financeiro', email: 'fabio@dw.com', papel: Papel.FINANCEIRO })
+		await criarConvite({ criadoPor: ADMIN_ID, nome: 'Convite Financeiro', papel: 'FINANCEIRO' })
+		await criarConvite({ criadoPor: ADMIN_ID, nome: 'Convite Gerente', papel: 'GERENTE' })
+
+		const tela = await ler({ aba: 'FINANCEIRO' })
+
+		expect(tela.contagem.FINANCEIRO).toBe(1)
+		expect(tela.pessoas.map(p => p.nome).sort()).toEqual(['Convite Financeiro', 'Fábio Financeiro'])
+	})
+
+	it('o convite de Financeiro não aparece na aba de Administradores', async () => {
+		await criarConvite({ criadoPor: ADMIN_ID, nome: 'Convite Financeiro', papel: 'FINANCEIRO' })
+		await criarConvite({ criadoPor: ADMIN_ID, nome: 'Convite Gerente', papel: 'GERENTE' })
+
+		const tela = await ler({ aba: 'ADMINISTRADORES' })
+
+		expect(tela.pessoas.map(p => p.nome)).not.toContain('Convite Financeiro')
+		expect(tela.pessoas.map(p => p.nome)).toContain('Convite Gerente')
 	})
 
 	/** Task 59: a API nova pode subir antes da 0048, com a linha do Gerente ainda `DONO`. */

@@ -399,7 +399,13 @@ export interface UnidadesLidas {
 	}[]
 }
 
-export const ABAS_DA_EQUIPE = ['CORRETORES', 'CORRESPONDENTES', 'ADMINISTRADORES', 'DESATIVADOS'] as const
+export const ABAS_DA_EQUIPE = [
+	'CORRETORES',
+	'CORRESPONDENTES',
+	'ADMINISTRADORES',
+	'FINANCEIRO',
+	'DESATIVADOS',
+] as const
 export type AbaDaEquipe = (typeof ABAS_DA_EQUIPE)[number]
 
 export const ACOES_DA_EQUIPE = [
