@@ -49,23 +49,25 @@ copiados aqui.
 ### Task 1: O teste das migrations 0040/0041 olha só o schema corrente (item 9)
 
 **Agente:** dw-implementador-api
-**Modelo:** haiku — uma condição numa consulta, com a prova do vermelho.
+**Modelo:** haiku — uma condição numa consulta.
 **Files:** Modify `packages/api/src/cliente/migracaoRenda.test.ts`
 **Interfaces:** nenhuma.
 **Critério:** 101.9 — o teste passa com e sem um schema extra que tenha `jornada.tipo_renda`.
 
-- [ ] **Passo 1 — prova do vermelho.** Antes de mudar: no database `pablo`, criar um schema de nome único com a coluna,
-  rodar o teste e ver falhar:
-  ```sql
-  create schema dw_aprova_101_prova; create table dw_aprova_101_prova.jornada (tipo_renda text);
-  ```
-  `cd packages/api && bun C:/Users/detup/Desktop/dw-aprova-ferramentas/bateria.ts src/cliente/migracaoRenda --sem-esperar`
-  → esperado: FALHA na asserção da coluna. (Se já falhava antes de criar o schema, por um `dw_aprova_*` antigo, anote
-  e pule a criação.)
-- [ ] **Passo 2 — a correção.** Na consulta ao `information_schema.columns`, acrescentar `and table_schema =
+A DDL no database `pablo` (compartilhado com outros projetos) é da **orquestradora**, nunca do executor:
+
+- [ ] **Passo 0 (orquestradora) — o vermelho.** Consulta só de leitura:
+  `select table_schema from information_schema.columns where table_name='jornada' and column_name='tipo_renda'`.
+  Se aparecer outro schema além do da worktree, o vermelho já existe. Senão, a orquestradora cria
+  `create schema dw_aprova_101_prova; create table dw_aprova_101_prova.jornada (tipo_renda text);` e roda a bateria de
+  `src/cliente/migracaoRenda` → esperado: FALHA.
+- [ ] **Passo 1 (executor) — a correção.** Na consulta ao `information_schema.columns`, acrescentar `and table_schema =
   current_schema()`, como em `packages/api/src/financiamento/FgtsEmDesuso.test.ts`.
-- [ ] **Passo 3 — verde.** Mesma bateria → PASSA.
-- [ ] **Passo 4 — limpeza.** `drop schema dw_aprova_101_prova cascade;` e confirmar que não existe mais.
+- [ ] **Passo 2 (executor) — verde.**
+  `cd packages/api && bun C:/Users/detup/Desktop/dw-aprova-ferramentas/bateria.ts src/cliente/migracaoRenda --sem-esperar`
+  → PASSA, com o schema extra ainda lá.
+- [ ] **Passo 3 (orquestradora) — limpeza.** Se criou: conferir o nome exato na lista de schemas e
+  `drop schema dw_aprova_101_prova cascade;`.
 
 ---
 
@@ -76,15 +78,19 @@ copiados aqui.
 `app/dwhub/(protegido)/negociacoes/nova/page.tsx`, `components/hub/corretor/conectadas/NovaNegociacaoConectada.tsx`
 **Interfaces:**
 - Produces: `clienteDaUrl(valor: string | null | undefined): string | null` em `lib/hub/novaNegociacao.ts` — devolve o
-  valor só se `z.uuid().safeParse(valor).success`; senão `null`. Usa `zod` (o mesmo `z.uuid()` da API,
-  `packages/api/src/hub/usecases/NovaNegociacao.ts`).
+  valor só se ele passa na mesma regra do `z.uuid()` do zod 4 que a API usa
+  (`packages/api/src/hub/usecases/NovaNegociacao.ts`); senão `null`. O site **não declara `zod`**: a regra é uma
+  expressão regular copiada da do `z.uuid()` do zod 4 (conferir no fonte do zod instalado pela API): versão 1–8 no
+  13º dígito, variante `8`–`b` no 17º, mais o UUID nulo e o máximo. Comentário no código citando a origem.
 - Consumes: `useLeitura` aceita caminho `null` e não chama (`lib/hub/api.ts`).
 **Critério (D8, 101.10):** sem `?cliente=` e com `?cliente=abc`, nenhuma chamada a `/hub/corretor/negociacao/nova`, e um
 painel com o texto "Escolha o cliente para iniciar a negociação." e o link "Ir para Clientes" (`/dwhub/clientes`),
 com a navbar do corretor; com UUID, como hoje.
 
 - [ ] **Passo 1 — teste.** Em `novaNegociacao.test.ts`: `clienteDaUrl(undefined)`, `(null)`, `('')`, `('abc')` → `null`;
-  `('0b8c2f4e-5d6a-4b7c-8e9f-0a1b2c3d4e5f')` → o mesmo valor. Ver falhar (função não existe).
+  um v4 (`'0b8c2f4e-5d6a-4b7c-8e9f-0a1b2c3d4e5f'`) e um v7 (`'01890a5d-ac96-774b-bcce-b302099a8057'`) → o mesmo valor;
+  versão 0 (`'0b8c2f4e-5d6a-0b7c-8e9f-0a1b2c3d4e5f'`) e variante `c` (`'0b8c2f4e-5d6a-4b7c-ce9f-0a1b2c3d4e5f'`) → `null`.
+  Ver falhar (função não existe).
 - [ ] **Passo 2 — a função** e ver passar.
 - [ ] **Passo 3 — a tela.** A `page.tsx` passa o valor cru; a conectada usa `clienteDaUrl`, lê com caminho `null`
   quando não há cliente e, nesse caso, mostra o `Painel` com a classe `dwhub-vazio` que as listas já usam, dentro da
@@ -173,7 +179,8 @@ secundário "Voltar"; bloqueado enquanto envia.
 
 **Agente:** dw-implementador-tela
 **Files:** Modify `components/hub/corretor/Interesses.tsx` (o `AcaoDaLinha['id']` aceita `DESFECHO` e `ENCERRAR`, e a
-prop do aviso verde, se a tela ainda não tiver), `components/hub/corretor/conectadas/InteressesConectada.tsx`
+prop do aviso verde, se a tela ainda não tiver), `components/hub/corretor/conectadas/InteressesConectada.tsx`,
+`components/hub/catalogo.css` (só o bloco `@media (max-width: 900px)`)
 **Interfaces:**
 - Consumes: tudo o que a Task 3 e a Task 4 produzem; `AvisoFlutuante` (o da B02, `components/hub/AvisoFlutuante.tsx`,
   como em `LeadsConectada.tsx`).
@@ -190,7 +197,12 @@ prop do aviso verde, se a tela ainda não tiver), `components/hub/corretor/conec
   (padrão do `confirmarLiberacao` de `LeadsConectada.tsx`); outra recusa: texto no diálogo, que fica aberto.
 - [ ] **Passo 4 — A1/A2.** No `confirmar` da visita existente, trocar a releitura `status === 409` por
   `releDepoisDe(falha)` (404 também relê).
-- [ ] **Passo 5 —** `bun test components/hub/corretor lib/hub` e `bun x tsc --noEmit` verdes; a story `ywYcV` não muda.
+- [ ] **Passo 5 — telas estreitas.** A linha passa a ter até três ações ("Agendar visita", "Cliente escolheu o
+  imóvel", "Encerrar"), e `.dwhub-linha-interesse` não quebra. No bloco `@media (max-width: 900px)` de `catalogo.css`:
+  `.dwhub-linha-interesse { flex-wrap: wrap }` e `.dwhub-linha-interesse-acoes { flex-basis: 100%; flex-wrap: wrap }`,
+  para as ações irem a uma segunda linha. Acima de 900 px nada muda (a régua mede a tela larga). Conferir a 390 px sem
+  rolagem horizontal.
+- [ ] **Passo 6 —** `bun test components/hub/corretor lib/hub` e `bun x tsc --noEmit` verdes; a story `ywYcV` não muda.
 
 ---
 
@@ -242,9 +254,12 @@ diálogo fecha, a fila é relida e o texto aparece; (5) interesse com visita viv
 **Modelo:** opus — `NegociacaoConectada.tsx` é a maior tela do corretor, e o A12 e o A13 mudam comportamento com dois
 contextos do mesmo código.
 **Files:** Create `lib/hub/rendaDoCliente.ts` (+ `.test.ts`); Modify `components/hub/corretor/conectadas/DocumentosConectada.tsx`,
-`lib/hub/errosDaNegociacao.ts`, `lib/hub/errosDaNegociacao.test.ts`, `components/hub/corretor/conectadas/NegociacaoConectada.tsx`
+`lib/hub/errosDaNegociacao.ts`, `lib/hub/errosDaNegociacao.test.ts`, `components/hub/corretor/conectadas/NegociacaoConectada.tsx`,
+`components/hub/gerente/conectadas/ClienteConectada.tsx` (B16: o mesmo contrato assinado)
 **Interfaces:**
-- Produces: `mensagemDaRenda(erro: unknown): string` em `lib/hub/rendaDoCliente.ts` (começa por `textoGeralDaAcao`).
+- Produces: `mensagemDaRenda(erro: unknown): string` em `lib/hub/rendaDoCliente.ts` (começa por `textoGeralDaAcao`);
+  `mensagemDoContrato(erro: unknown): string` em `lib/hub/errosDaNegociacao.ts`, usada pela B08 e pela B16 no
+  `contrato-assinado` (A13 e o `VENDA_INVALIDA` de hoje).
 **Critérios:** A9–A13; o teste de regressão do item 5.
 
 | # | Código | Onde | Texto / comportamento |
@@ -278,6 +293,16 @@ link "Ir para Clientes".
 - [ ] **Passo 1 —** escrever e rodar os dois specs com `--reporter=line`.
 
 ---
+
+## Levas e commits
+
+- Leva 1 (em paralelo): Tasks 1, 2, 3 e 4. Leva 2 (depois da 1): Tasks 5, 7 e 8 — a 7 vem depois da 2 porque as duas
+  mexem em `novaNegociacao.ts` e `NovaNegociacaoConectada.tsx`. Leva 3: Tasks 6 e 9, **uma de cada vez** (os e2e
+  disputam as portas do `next dev`).
+- Toda mensagem de commit termina com o marcador `(101-A task N)`, que o `/goal` usa para casar commit e task.
+- A orquestradora faz um commit de docs na PR: a linha da 101 e a do risco aceito da D2 em `docs/BACKLOG.md`.
+- A worktree sai da `main` de antes da #275: o `CLAUDE.md` dela ainda manda o último commit ser do Gabriel. A #275
+  revoga isso; o `dw-conferente` e o `dw-revisor` são avisados no despacho, para não virar achado falso.
 
 ## Portões finais (dw-verificador)
 
