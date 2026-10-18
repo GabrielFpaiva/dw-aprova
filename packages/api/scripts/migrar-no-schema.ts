@@ -54,6 +54,18 @@ for (const { tag } of jornal.entries) {
 	if (feitas.has(tag)) continue
 	const original = readFileSync(join(pasta, `${tag}.sql`), 'utf8')
 	let sql = original.replaceAll('"public".', `"${schema}".`)
+	// As migrations 0050–0068 testam a existência por nome (pg_type/pg_constraint) e acham o objeto
+	// de outro schema do mesmo database. Restringe ao schema do search_path; em produção (um schema
+	// só) não muda nada.
+	sql = sql
+		.replaceAll(
+			'FROM pg_type WHERE typname = ',
+			`FROM pg_type WHERE typnamespace = '"${schema}"'::regnamespace AND typname = `,
+		)
+		.replaceAll(
+			'FROM pg_constraint WHERE conname = ',
+			`FROM pg_constraint WHERE connamespace = '"${schema}"'::regnamespace AND conname = `,
+		)
 	if (!temRolesDoSupabase)
 		sql = sql.replace(REVOKE_DAS_ROLES_DO_SUPABASE, '-- (sem roles do Supabase neste servidor)')
 	await cliente.query('BEGIN')
