@@ -2,7 +2,7 @@
 
 import { Building2 } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { somenteDigitos } from '@/lib/hub/cadastroDeCliente'
 import {
 	type CampoDoEmpreendimento,
@@ -21,6 +21,7 @@ import {
 	validarEmpreendimento,
 	valoresDoEmpreendimento,
 } from '@/lib/hub/cadastroDoEstoque'
+import { mensagemAoSalvarEmpreendimento } from '@/lib/hub/empreendimento'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { navegar } from '@/lib/hub/navegacao'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -161,15 +162,8 @@ function Formulario({
 			// invalida as leituras, e a A09 relê ao abrir.
 			navegar('/dwhub/imoveis')
 		} catch (e) {
-			const codigo = e instanceof ErroDaApi ? e.codigo : null
 			setEstado({ tipo: 'formulario' })
-			setErro(
-				codigo === 'ENTRADA_INVALIDA'
-					? 'A API recusou algum campo. Confira os dados e tente de novo.'
-					: codigo === 'EMPREENDIMENTO_NAO_ENCONTRADO'
-						? 'Esse empreendimento não existe mais. Volte para Imóveis.'
-						: 'Não deu para salvar agora. Nada foi salvo — tente de novo.',
-			)
+			setErro(mensagemAoSalvarEmpreendimento(e))
 		}
 	}
 

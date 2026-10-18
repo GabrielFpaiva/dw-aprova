@@ -18,6 +18,11 @@ import {
 	ShieldCheck,
 	Timer,
 } from 'lucide-react'
+import {
+	LIMITE_DO_COMPLEMENTO,
+	LIMITE_DO_TEXTO,
+	LIMITE_DO_TEXTO_DA_RESPOSTA,
+} from '@/lib/hub/pedidoDoTitular'
 import { AreaDeTexto } from '../AreaDeTexto'
 import { Botao } from '../Botao'
 import { Campo } from '../Campo'
@@ -187,6 +192,7 @@ export function RegistrarPedido(props: RegistrarPedidoProps) {
 				rotulo="O que o titular pediu"
 				icone={MessageSquareText}
 				altura={88}
+				maxLength={LIMITE_DO_TEXTO}
 				value={v.descricao}
 				onChange={e => props.aoMudar?.('descricao', e.target.value)}
 			/>
@@ -287,6 +293,7 @@ export function PausarPedido(props: {
 				icone={MessageSquareText}
 				altura={88}
 				ajuda="Fica no histórico do pedido."
+				maxLength={LIMITE_DO_TEXTO}
 				value={props.texto}
 				onChange={e => props.aoEscrever?.(e.target.value)}
 			/>
@@ -361,6 +368,7 @@ export function ResponderPedido(props: {
 				rotulo="Resposta ao titular"
 				icone={MessageSquareText}
 				altura={88}
+				maxLength={LIMITE_DO_TEXTO_DA_RESPOSTA}
 				value={props.texto}
 				onChange={e => props.aoEscrever?.(e.target.value)}
 			/>
@@ -429,6 +437,7 @@ export function RecusarPedido(props: {
 			<Campo
 				rotulo="Complemento (obrigatório)"
 				icone={Info}
+				maxLength={LIMITE_DO_COMPLEMENTO}
 				value={props.complemento}
 				onChange={e => props.aoComplementar?.(e.target.value)}
 			/>
@@ -446,6 +455,7 @@ export function RecusarPedido(props: {
 				rotulo="Resposta ao titular"
 				icone={MessageSquareText}
 				altura={88}
+				maxLength={LIMITE_DO_TEXTO_DA_RESPOSTA}
 				value={props.texto}
 				onChange={e => props.aoEscrever?.(e.target.value)}
 			/>
@@ -490,6 +500,7 @@ export function ComentarPedido(props: {
 				rotulo="Comentário (obrigatório)"
 				icone={MessageSquareText}
 				altura={88}
+				maxLength={LIMITE_DO_TEXTO}
 				value={props.texto}
 				onChange={e => props.aoEscrever?.(e.target.value)}
 			/>

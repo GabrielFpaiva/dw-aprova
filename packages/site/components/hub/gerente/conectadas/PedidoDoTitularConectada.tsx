@@ -2,11 +2,11 @@
 
 import { Ban, FileDown, Pause, Play, Plus, RefreshCw, RotateCcw, Send, ShieldCheck } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { mascararTelefone } from '@/lib/hub/cadastroDeCliente'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { textoGeralDaAcao } from '@/lib/hub/falhas'
 import { data, diaMes, iniciais, listaPorExtenso } from '@/lib/hub/formatar'
+import { mensagemDoErroDoPedido } from '@/lib/hub/pedidoDoTitular'
 import { titularNaA16 } from '@/lib/hub/titularDoPedido'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { ItemDoHistorico } from '../../Historico'
@@ -162,37 +162,13 @@ function situacaoDoTitular(
 	]
 }
 
-const ERRO: Record<string, string> = {
-	PEDIDO_EM_ESTADO_INVALIDO: 'O pedido mudou enquanto você estava aqui. Recarregue a página.',
-	RESPOSTA_SEM_CANAL: 'O titular não tem e-mail: escolha por onde a resposta foi entregue.',
-	RESPOSTA_SEM_NOME_DO_BANCO:
-		'Troque "[nome do banco]" pelo banco que analisa o crédito deste titular antes de enviar.',
-	CORRECAO_SEM_CAMPOS: 'Nada mudou: altere pelo menos um campo antes de salvar.',
-	CORRECAO_EM_PEDIDO_DE_OUTRO_TIPO: 'Só pedido de correção altera o cadastro.',
-	RECUSA_SEM_IDENTIDADE_EXIGE_MOTIVO:
-		'Sem identidade confirmada, ou com o prazo pausado, só dá para recusar por identidade não confirmada.',
-	REENVIO_SEM_FALHA: 'A resposta já foi entregue.',
-	COPIA_NAO_GERADA: 'Gere a cópia antes de responder: os links vão junto com a resposta.',
-	COPIA_EXPIRADA: 'A cópia expirou. Gere de novo antes de continuar.',
-	COPIA_GRANDE_DEMAIS: 'Os documentos do titular passam de 50 MB e não cabem numa cópia só.',
-	TITULAR_SEM_EMAIL: 'O titular não tem e-mail: copie os links e mande pelo telefone cadastrado.',
-	TITULAR_TEM_EMAIL: 'O titular tem e-mail: os links vão pela resposta.',
-	CAMPO_FORA_DO_LEAD: 'O lead da página de contato só tem o nome e o WhatsApp: são os dois que se corrigem.',
-	TELEFONE_DE_OUTRO_LEAD:
-		'Outro lead da página de contato já tem esse WhatsApp. Se for a mesma pessoa, vincule os dois ao cliente na fila de leads.',
-	LEAD_NAO_ENCONTRADO: 'O lead deste pedido não está mais na fila. Recarregue a página.',
-}
-
 /** Mesmo tom do "envio falhou" da A16.7: o que aconteceu e o que fazer. */
 const LINKS_ANTIGOS_VALENDO = 'Os links antigos podem continuar válidos até a limpeza diária.'
 
 const LINK_NAO_CHEGOU = 'O e-mail com os links não chegou: o provedor não respondeu. Tente reenviar o link.'
 
-/** O erro de uma ação da A16 como a tela o diz; o 401, o 403 e a falha depois do commit antes (task 48). */
-export const mensagemDoErroDoPedido = (falha: unknown) =>
-	textoGeralDaAcao(falha) ??
-	((falha instanceof ErroDaApi && falha.codigo && ERRO[falha.codigo]) ||
-		'Não foi possível concluir. Tente de novo.')
+/** O mapa mudou para `lib/hub/pedidoDoTitular.ts` (task 101); o export fica para quem já o importa daqui. */
+export { mensagemDoErroDoPedido }
 
 const IDENTIDADE_POR_EXTENSO: Record<MeioDeConfirmacao, string> = {
 	CONTATO_CADASTRADO: 'identidade conferida pelo contato cadastrado',
@@ -520,7 +496,7 @@ export function PedidoDoTitularConectada({
 			setCorrecao(null)
 			return resposta
 		} catch (falha) {
-			setErro(mensagemDoErroDoPedido(falha))
+			setErro(mensagemDoErroDoPedido(falha, acao))
 			return undefined
 		} finally {
 			emVoo.current = false

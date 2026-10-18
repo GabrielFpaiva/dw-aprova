@@ -2,8 +2,9 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { chamarApi, ErroDaApi } from '@/lib/hub/api'
+import { chamarApi } from '@/lib/hub/api'
 import { data, dataDigitada } from '@/lib/hub/formatar'
+import { mensagemDoRegistroDoPedido } from '@/lib/hub/pedidoDoTitular'
 import { recebidoEmParaApi } from '@/lib/hub/recebimento'
 import { chaveDoTitular, corpoDoTitular, rotuloDoTitular, type TitularLido } from '@/lib/hub/titularDoPedido'
 import { useAtrasado } from '@/lib/hub/useAtrasado'
@@ -11,13 +12,6 @@ import { RegistrarPedido, type RegistrarPedidoValores } from '../DialogosDoPedid
 
 const DIA = 24 * 60 * 60 * 1000
 const PRAZO_EM_DIAS = 15
-
-const ERRO: Record<string, string> = {
-	CLIENTE_NAO_ENCONTRADO: 'Esse titular não está mais no cadastro. Busque de novo.',
-	LEAD_NAO_ENCONTRADO:
-		'Esse lead não está mais na fila: pode ter sido vinculado a um cliente. Busque de novo.',
-	RECEBIDO_EM_NO_FUTURO: 'A data do pedido não pode ser futura.',
-}
 
 /**
  * A15.1 ligado à API. O campo "Titular" busca em `/hub/admin/pedidos-do-titular/titulares` a cada
@@ -91,10 +85,7 @@ export function RegistrarPedidoConectado({ aoFechar }: { aoFechar: () => void })
 			})
 			router.push(`/dwhub/pedidos-do-titular/${pedidoId}`)
 		} catch (falha) {
-			setErro(
-				(falha instanceof ErroDaApi && falha.codigo && ERRO[falha.codigo]) ||
-					'Não foi possível registrar. Tente de novo.',
-			)
+			setErro(mensagemDoRegistroDoPedido(falha))
 			setRegistrando(false)
 		}
 	}

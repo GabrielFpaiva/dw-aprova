@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'bun:test'
+import { ErroDaApi } from './api'
+import { textoGeralDaAcao } from './falhas'
+import {
+	LIMITE_DO_COMPLEMENTO,
+	LIMITE_DO_TEXTO,
+	LIMITE_DO_TEXTO_DA_RESPOSTA,
+	mensagemDoErroDoPedido,
+	mensagemDoRegistroDoPedido,
+} from './pedidoDoTitular'
+
+const ACIMA_DO_LIMITE = 'O texto passou do limite de caracteres. Encurte e envie de novo.'
+
+describe('hub · A16 o erro de uma ação do pedido do titular', () => {
+	/** Task 101, A20: o 400 do zod caía no "Não foi possível concluir. Tente de novo.", e repetir dá o mesmo 400. */
+	it.each(['pausa', 'resposta', 'recusa', 'comentarios'])(
+		'na ação de texto %s, a entrada inválida diz que o texto passou do limite',
+		acao => {
+			expect(mensagemDoErroDoPedido(new ErroDaApi(400, 'ENTRADA_INVALIDA'), acao)).toBe(ACIMA_DO_LIMITE)
+		},
+	)
+
+	/** Na correção, o 400 é e-mail, telefone ou nome fora do formato: "passou do limite" mandaria encurtar à toa. */
+	it('na correção, a entrada inválida não fala em limite de caracteres', () => {
+		expect(mensagemDoErroDoPedido(new ErroDaApi(400, 'ENTRADA_INVALIDA'), 'correcao')).not.toBe(
+			ACIMA_DO_LIMITE,
+		)
+	})
+
+	it('o código do mapa continua com o texto dele', () => {
+		expect(mensagemDoErroDoPedido(new ErroDaApi(422, 'COPIA_EXPIRADA'), 'resposta')).toBe(
+			'A cópia expirou. Gere de novo antes de continuar.',
+		)
+	})
+
+	it('o 403 de papel vem pelo texto geral', () => {
+		const erro = new ErroDaApi(403, 'NAO_AUTORIZADO')
+		expect(mensagemDoErroDoPedido(erro, 'pausa')).toBe(textoGeralDaAcao(erro) as string)
+	})
+})
+
+describe('hub · A15.1 o erro ao registrar o pedido do titular', () => {
+	/** Task 101, A21: o mapa próprio não passava pelo texto geral, e o "Tente de novo" registrava o pedido em dobro. */
+	it('o 500 depois do commit não manda tentar de novo', () => {
+		const erro = new ErroDaApi(500, 'SAIDA_INVALIDA')
+		const texto = mensagemDoRegistroDoPedido(erro)
+		expect(texto).toBe(textoGeralDaAcao(erro) as string)
+		expect(texto).not.toMatch(/^Não foi possível registrar/)
+		expect(texto).toContain('pode já ter sido concluído')
+	})
+
+	it('o 403 de papel vem pelo texto geral', () => {
+		const erro = new ErroDaApi(403, 'NAO_AUTORIZADO')
+		expect(mensagemDoRegistroDoPedido(erro)).toBe(textoGeralDaAcao(erro) as string)
+	})
+
+	it('o código do mapa continua com o texto dele', () => {
+		expect(mensagemDoRegistroDoPedido(new ErroDaApi(422, 'RECEBIDO_EM_NO_FUTURO'))).toBe(
+			'A data do pedido não pode ser futura.',
+		)
+	})
+
+	it('a falha antes do commit ainda deixa tentar de novo', () => {
+		expect(mensagemDoRegistroDoPedido(new ErroDaApi(500, 'ERRO_INESPERADO'))).toBe(
+			'Não foi possível registrar. Tente de novo.',
+		)
+	})
+})
+
+describe('hub · A16 os limites dos campos são os do zod da API', () => {
+	it('descrição, pausa e comentário: 2000 (`TextoSchema`, titular/usecases/carregarPedido.ts)', () => {
+		expect(LIMITE_DO_TEXTO).toBe(2000)
+	})
+	it('resposta e texto da recusa: 5000 (ResponderPedido.ts, RecusarPedido.ts)', () => {
+		expect(LIMITE_DO_TEXTO_DA_RESPOSTA).toBe(5000)
+	})
+	it('complemento da recusa: 1000 (RecusarPedido.ts)', () => {
+		expect(LIMITE_DO_COMPLEMENTO).toBe(1000)
+	})
+})
