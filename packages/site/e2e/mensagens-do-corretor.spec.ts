@@ -236,7 +236,9 @@ test('B05: agendar visita para um interesse que saiu da fila (404) fecha o diál
 	await expect(dialogo).toHaveCount(0)
 	// fora do diálogo: o diálogo que sai de cena ainda mostra o texto por um instante, e o alerta da tela fica
 	await expect(
-		page.getByRole('alert').filter({ hasText: 'Este interesse não está mais na sua lista. A lista foi atualizada.' }),
+		page
+			.getByRole('alert')
+			.filter({ hasText: 'Este interesse não está mais na sua lista. A lista foi atualizada.' }),
 	).toBeVisible()
 	await expect(page.getByText('Ana Paula Santos')).toHaveCount(0)
 })

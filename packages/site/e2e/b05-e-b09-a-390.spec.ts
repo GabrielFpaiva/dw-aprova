@@ -37,7 +37,10 @@ async function botoesPraForaDaTela(page: Page) {
 	return page.evaluate(largura => {
 		return [...document.querySelectorAll('button')]
 			.filter(b => b.getClientRects().length > 0)
-			.map(b => ({ texto: (b.textContent ?? '').trim(), direita: Math.round(b.getBoundingClientRect().right) }))
+			.map(b => ({
+				texto: (b.textContent ?? '').trim(),
+				direita: Math.round(b.getBoundingClientRect().right),
+			}))
 			.filter(b => b.direita > largura)
 	}, LARGURA)
 }

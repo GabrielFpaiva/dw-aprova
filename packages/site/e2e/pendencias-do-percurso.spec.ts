@@ -293,7 +293,9 @@ test.describe('B10 · Iniciar negociação pelo estoque', () => {
 		await marcarDocumento(page)
 		await dialogo.getByRole('button', { name: 'Continuar' }).click()
 
-		await expect(page).toHaveURL(new RegExp(`/dwhub/negociacoes/nova\\?cliente=${CLIENTE}$`), { timeout: COMPILACAO })
+		await expect(page).toHaveURL(new RegExp(`/dwhub/negociacoes/nova\\?cliente=${CLIENTE}$`), {
+			timeout: COMPILACAO,
+		})
 		await expect(page.getByText('Reserva do Vale · T2 · 411')).toBeVisible()
 		expect(await documentoMarcado(page)).toBe(true)
 	})
