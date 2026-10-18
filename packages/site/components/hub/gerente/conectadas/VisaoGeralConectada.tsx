@@ -115,9 +115,9 @@ export function VisaoGeralGerenteConectada({ iniciais }: { iniciais: string }) {
 		})
 		// a recusa aparece no diálogo, onde a pessoa está olhando, e não no aviso flutuante
 		if (falhou) {
-			setErroDoDialogo(mensagemDoErroDaLiberacao(falhou))
-			// já decidido ou sumido: a lista relida já não traz o pedido
-			leitura.recarregar()
+			// já decidido ou sumido: a lista relida já não traz o pedido; o texto só promete a lista nova se ela veio
+			const relida = await leitura.recarregarComResultado()
+			setErroDoDialogo(mensagemDoErroDaLiberacao(falhou, relida))
 		}
 	}
 
