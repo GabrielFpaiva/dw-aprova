@@ -53,9 +53,9 @@ function usuarioFalso(fatores: Fator[]) {
 /**
  * Intercepta `POST .../auth/v1/token?grant_type=password` (chamado por `entrar()`,
  * `lib/auth/login.ts`) com uma sessão de sucesso. `comFatorMfaVerificado` decide se a conta
- * simulada já tem 2FA ativo — controla se `entrar()` resolve `precisaMfa: true` (redireciona
- * para `/dwhub/duas-etapas`) ou `false` (redireciona direto para `/dwhub`), o mesmo cálculo
- * de `GoTrueClient._getAuthenticatorAssuranceLevel` (local, sem chamada de rede extra: lê o
+ * simulada já tem 2FA ativo — controla o `rumo` que `entrar()` resolve com o 2FA exigido
+ * (`duas-etapas` com fator, `ativar-duas-etapas` sem; com a flag desligada, sempre `liberado`),
+ * o mesmo cálculo de `GoTrueClient._getAuthenticatorAssuranceLevel` (local, sem chamada de rede extra: lê o
  * `aal` do JWT e os `factors` já presentes no corpo da própria resposta de login).
  */
 export async function mockLoginComSucesso(
@@ -144,4 +144,86 @@ export async function mockDesafioMfaDisponivel(page: Page, { factorId }: { facto
 			}),
 		})
 	})
+}
+
+/**
+ * Intercepta o enroll de um fator novo numa sessão já aberta por `mockLoginComSucesso({
+ * comFatorMfaVerificado: false })`: `GET .../auth/v1/user` (o `listFactors()` que limpa fatores
+ * órfãos), `POST .../auth/v1/factors` (enroll), `.../factors/:id/challenge` e `.../factors/:id/verify`
+ * (`challengeAndVerify`). O verify devolve a sessão `aal2` com o fator verificado, que o próprio SDK
+ * grava. `codigoCerto` é o único código aceito; outro volta `mfa_verification_failed` (400).
+ * Devolve o que a tela chamou, para o teste conferir.
+ */
+export async function mockEnrollDeFatorMfa(
+	page: Page,
+	{ factorId, codigoCerto }: { factorId: string; codigoCerto: string },
+) {
+	const chamadas = { enroll: 0, verify: 0 }
+	let verificado = false
+	const fator = (status: Fator['status']): Fator => ({ id: factorId, status, factor_type: 'totp' })
+
+	await page.route(/\/auth\/v1\/user(\?|$)/, async route => {
+		await route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify(usuarioFalso(verificado ? [fator('verified')] : [])),
+		})
+	})
+
+	await page.route(/\/auth\/v1\/factors(\?|$)/, async route => {
+		chamadas.enroll++
+		await route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({
+				id: factorId,
+				type: 'totp',
+				totp: {
+					qr_code:
+						'data:image/svg+xml;utf-8,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="black"/></svg>',
+					secret: 'SEGREDOE2E',
+					uri: 'otpauth://totp/DW:e2e?secret=SEGREDOE2E',
+				},
+			}),
+		})
+	})
+
+	await page.route(new RegExp(`/auth/v1/factors/${factorId}/challenge`), async route => {
+		await route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({
+				id: 'desafio-e2e',
+				type: 'totp',
+				expires_at: Math.floor(Date.now() / 1000) + 300,
+			}),
+		})
+	})
+
+	await page.route(new RegExp(`/auth/v1/factors/${factorId}/verify`), async route => {
+		chamadas.verify++
+		const { code } = route.request().postDataJSON() as { code: string }
+		if (code !== codigoCerto) {
+			await route.fulfill({
+				status: 400,
+				contentType: 'application/json',
+				body: JSON.stringify({ error_code: 'mfa_verification_failed', msg: 'codigo incorreto (e2e)' }),
+			})
+			return
+		}
+		verificado = true
+		await route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({
+				access_token: jwtFalso('aal2'),
+				token_type: 'bearer',
+				expires_in: 3600,
+				refresh_token: 'refresh-token-aal2-e2e',
+				user: usuarioFalso([fator('verified')]),
+			}),
+		})
+	})
+
+	return chamadas
 }

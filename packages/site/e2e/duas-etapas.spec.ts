@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test'
-import { mockDesafioMfaDisponivel, mockLoginComSucesso } from './helpers/supabase-mock'
+import { expect, type Page, test } from '@playwright/test'
+import { mockDesafioMfaDisponivel, mockEnrollDeFatorMfa, mockLoginComSucesso } from './helpers/supabase-mock'
 
 /**
  * Tela 02 — Verificação em duas etapas (MFA/TOTP). Task 14.
@@ -129,5 +129,146 @@ test.describe('Tela 02 · Duas etapas — com desafio de MFA aberto (login mocka
 		// O desafio inicial (mount) já teve sucesso neste describe (`mockDesafioMfaDisponivel`),
 		// então a contagem de 30s começa imediatamente — não precisa clicar em nada.
 		await expect(page.getByRole('button', { name: /Reenviar código \(\d+s\)/ })).toBeDisabled()
+	})
+})
+
+/**
+ * Task 101-F — quem já tem conta e não tem fator ativa o fator (`/dwhub/ativar-duas-etapas`), com
+ * `NEXT_PUBLIC_EXIGIR_2FA` ligado. Antes, essa sessão era encerrada com `MFA_NAO_CONFIGURADO`.
+ */
+test.describe('Ativar duas etapas — conta sem fator', { tag: '@2fa' }, () => {
+	const CODIGO = '123456'
+	const PERFIL = { id: 'admin-e2e', nome: 'Ana Lima', papel: 'GERENTE' }
+	const VISAO_GERAL = {
+		equipe: { corretoresAtivos: 0, correspondentesAtivos: 0, convitesPendentes: 0 },
+		liberacoes: [],
+		desistencias: [],
+		pedidosDoTitular: [],
+	}
+
+	async function prepararHub(page: Page) {
+		for (const [caminho, corpo] of [
+			['**/equipe/me', PERFIL],
+			['**/hub/dono/visao-geral', VISAO_GERAL],
+		] as const) {
+			await page.route(caminho, route =>
+				route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(corpo) }),
+			)
+		}
+	}
+
+	async function entrarSemFator(page: Page, comFator = false) {
+		await mockLoginComSucesso(page, { comFatorMfaVerificado: comFator })
+		await page.goto('/dwhub/login')
+		await page.getByLabel('E-mail').fill('marina.souza@dwaprova.com.br')
+		await page.getByLabel('Senha').fill('senha-correta-123')
+		await page.getByRole('button', { name: /^Entrar$/ }).click()
+	}
+
+	async function digitar(page: Page, codigo: string) {
+		await page.getByLabel('Código de 6 dígitos').click()
+		await page.keyboard.type(codigo)
+	}
+
+	test('conta sem fator entra, ativa o fator e chega ao Hub sem convite', async ({ page }) => {
+		const chamadas = await mockEnrollDeFatorMfa(page, { factorId: 'fator-novo-e2e', codigoCerto: CODIGO })
+		await prepararHub(page)
+		await entrarSemFator(page)
+
+		await expect(page).toHaveURL(/\/dwhub\/ativar-duas-etapas/)
+		await expect(page.getByRole('img', { name: /QR code/ })).toBeVisible()
+		expect(chamadas.enroll).toBe(1)
+
+		await digitar(page, CODIGO)
+		await page.getByRole('button', { name: 'Confirmar e ativar' }).click()
+
+		await expect(page).toHaveURL(/\/dwhub$/)
+		await expect(page.locator('.dwhub-estado')).toHaveCount(0)
+	})
+
+	test('código incorreto mostra a mensagem e fica na ativação', async ({ page }) => {
+		await mockEnrollDeFatorMfa(page, { factorId: 'fator-novo-e2e', codigoCerto: CODIGO })
+		await entrarSemFator(page)
+		await expect(page.getByRole('img', { name: /QR code/ })).toBeVisible()
+
+		await digitar(page, '000000')
+		await page.getByRole('button', { name: 'Confirmar e ativar' }).click()
+
+		await expect(page.getByText(/Código incorreto/)).toBeVisible()
+		await expect(page).toHaveURL(/\/dwhub\/ativar-duas-etapas/)
+	})
+
+	test('duplo clique em "Confirmar e ativar" confirma uma vez só', async ({ page }) => {
+		const chamadas = await mockEnrollDeFatorMfa(page, { factorId: 'fator-novo-e2e', codigoCerto: CODIGO })
+		await prepararHub(page)
+		await entrarSemFator(page)
+		await expect(page.getByRole('img', { name: /QR code/ })).toBeVisible()
+
+		await digitar(page, CODIGO)
+		await page.getByRole('button', { name: 'Confirmar e ativar' }).dblclick()
+
+		await expect(page).toHaveURL(/\/dwhub$/)
+		expect(chamadas.verify).toBe(1)
+	})
+
+	test('abrir uma rota protegida direto, com sessão sem fator, leva à ativação com o destino', async ({
+		page,
+	}) => {
+		await mockEnrollDeFatorMfa(page, { factorId: 'fator-novo-e2e', codigoCerto: CODIGO })
+		await entrarSemFator(page)
+		await expect(page).toHaveURL(/\/dwhub\/ativar-duas-etapas/)
+
+		await page.goto('/dwhub/imoveis')
+
+		await expect(page).toHaveURL(/\/dwhub\/ativar-duas-etapas\?destino=%2Fdwhub%2Fimoveis/)
+		await expect(page.getByRole('heading', { name: 'Ative a verificação em duas etapas' })).toBeVisible()
+	})
+
+	test('depois de ativar, segue ao destino que veio na URL', async ({ page }) => {
+		await mockEnrollDeFatorMfa(page, { factorId: 'fator-novo-e2e', codigoCerto: CODIGO })
+		await prepararHub(page)
+		await entrarSemFator(page)
+		await page.goto('/dwhub/imoveis')
+		await expect(page.getByRole('img', { name: /QR code/ })).toBeVisible()
+
+		await digitar(page, CODIGO)
+		await page.getByRole('button', { name: 'Confirmar e ativar' }).click()
+
+		await expect(page).toHaveURL(/\/dwhub\/imoveis/)
+	})
+
+	test('?destino=/dwhub/ativar-duas-etapas não prende quem já ativou o fator', async ({ page }) => {
+		await mockEnrollDeFatorMfa(page, { factorId: 'fator-novo-e2e', codigoCerto: CODIGO })
+		await prepararHub(page)
+		await entrarSemFator(page)
+		await expect(page.getByRole('img', { name: /QR code/ })).toBeVisible()
+		await digitar(page, CODIGO)
+		await page.getByRole('button', { name: 'Confirmar e ativar' }).click()
+		await expect(page).toHaveURL(/\/dwhub$/)
+
+		await page.goto('/dwhub/ativar-duas-etapas?destino=/dwhub/ativar-duas-etapas')
+
+		await expect(page).toHaveURL(/\/dwhub$/)
+		await expect(page.getByRole('heading', { name: 'Ative a verificação em duas etapas' })).toHaveCount(0)
+	})
+
+	test('quem já tem fator não abre a ativação: vai ao código, e o fluxo do código segue igual', async ({
+		page,
+	}) => {
+		await mockDesafioMfaDisponivel(page, { factorId: 'fator-totp-e2e' })
+		await entrarSemFator(page, true)
+		await expect(page).toHaveURL(/\/dwhub\/duas-etapas/)
+		await expect(page.locator('.dwhub-mfa-digito').first()).toBeEnabled()
+
+		await page.goto('/dwhub/ativar-duas-etapas?destino=/dwhub/ativar-duas-etapas')
+
+		await expect(page).toHaveURL(/\/dwhub\/duas-etapas/)
+		await expect(page.getByRole('heading', { name: 'Confirme que é você' })).toBeVisible()
+		await expect(page.getByRole('heading', { name: 'Ative a verificação em duas etapas' })).toHaveCount(0)
+	})
+
+	test('sem sessão, a ativação manda ao login', async ({ page }) => {
+		await page.goto('/dwhub/ativar-duas-etapas')
+		await expect(page).toHaveURL(/\/dwhub\/login/)
 	})
 })
