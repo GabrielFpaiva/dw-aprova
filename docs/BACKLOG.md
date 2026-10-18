@@ -316,6 +316,8 @@ tasks **40 a 52** (tabela acima, cada uma com spec). Ficam sem task própria: o 
 | #141 | Risco aceito: o token de cliente sai para qualquer CPF válido, e o catálogo publicado, com preço, pode ser raspado |
 | 101, D2 | Risco aceito: a visita viva fica órfã quando o interesse encerra (pelo corretor ou pelo `IniciarNegociacao`), e o cliente segue recebendo lembrete. Se um dia travar, a checagem vai no usecase, nunca na entidade |
 | #142 | Diálogos que não usam o `Dialogo` seguem sem gestão de foco |
+| 101-A | A B05 decide entre "Registrar desfecho" e "Cancelar" pelo relógio do aparelho: adiantado, o desfecho aparece antes da hora e a API recusa. Pede `agora` na leitura `/hub/corretor/interesses` (como o `agoraPeloServidor` da #189), que é mudança de API |
+| 101-A | O `DialogoDeCancelarPedido` liga o `disabled` nativo do primário enquanto envia (#134): o foco cai no `body` ao confirmar pelo teclado. Os dois diálogos novos da B05 já não fazem isso |
 | #144 | A spec de 23/09 dos pedidos do titular ainda cita a resposta fixa com o banco; a decisão 12 a substitui |
 | decisão 2 | O Dono não tem ação de "dar corretor a este cliente" (só a transferência da carteira inteira); entra se o "fale com o Dono" virar rotina |
 
