@@ -605,7 +605,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   só quando o eco diz o mesmo valor, senão "Todas". *#192, `recorteNaTela` e `creditoNaTela`.* E opção
   nova num seletor que já existia é filtro novo: o "aceito", "expirado" e "recusado" da atribuição iam à API
   de antes, que os descartava, e o seletor voltava a "Toda atribuição" sem filtrar. A opção entra pelo mesmo
-  sinal de suporte do filtro novo (`atribuicoesDaFila(comOrigemECredito)`). *#197.*
+  sinal de suporte do filtro novo (`atribuicoesDaFila(comOrigemECredito)`). *#197.* Quando a API de
+  antes **recusa** o valor com 400 (em vez de descartar calada), o site não o manda antes de saber que
+  ela o aceita: a opção só aparece com o sinal na resposta, e um valor que já está na URL espera a
+  primeira leitura — o primeiro pedido vai sem ele, e o filtro só vale quando a resposta traz o sinal.
+  *#281, `financeiroConhecido` com `?aba=FINANCEIRO` e `'FINANCEIRO' in contagem`.*
 - **Enum novo chega na cópia do titular e nos rótulos de todas as telas.** Valor novo de enum (etapa,
   situação, resultado) passa por todo mapa de rótulo: o PDF da cópia do titular (`etapaDoProcesso`,
   que devolve o valor cru), a A16, a A05, a G04. E lookup sem fallback quebra a tela antiga: com a API

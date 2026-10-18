@@ -9139,6 +9139,19 @@
               }
             },
             {
+              "id": "F0vQv0",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Financeiro  0",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Financeiro  0",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
               "id": "HSxZm",
               "type": "ref",
               "ref": "f89ylV",
@@ -89258,6 +89271,19 @@
               "descendants": {
                 "mJ1pX": {
                   "content": "Gerentes  2",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "EceYh",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Financeiro  0",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Financeiro  0",
                   "fill": "$text-secondary"
                 }
               }

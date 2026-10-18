@@ -51,7 +51,14 @@ const EQUIPE = {
 		convitesPendentes: 0,
 		conviteMaisAntigoEm: null,
 	},
-	contagem: { TODOS: 1, CORRETORES: 1, CORRESPONDENTES: 0, ADMINISTRADORES: 0, DESATIVADOS: 0 },
+	contagem: {
+		TODOS: 1,
+		CORRETORES: 1,
+		CORRESPONDENTES: 0,
+		ADMINISTRADORES: 0,
+		FINANCEIRO: 0,
+		DESATIVADOS: 0,
+	},
 	pessoas: [
 		{
 			id: 'p1',
