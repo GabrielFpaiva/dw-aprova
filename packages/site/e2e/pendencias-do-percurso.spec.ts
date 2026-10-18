@@ -40,6 +40,7 @@ async function entrar(page: Page, perfil: { id: string; nome: string; papel: str
  * padrão do `expect`: a troca de tela espera mais.
  */
 const COMPILACAO = 30_000
+const CLIENTE = '22222222-2222-4222-8222-222222222222'
 
 async function fazerLogin(page: Page) {
 	await page.goto('/dwhub/login')
@@ -249,16 +250,16 @@ test.describe('B10 · Iniciar negociação pelo estoque', () => {
 			json(route, {
 				novos: 1,
 				interesses: [
-					interesse('411', 'c-thiago', 'Thiago Souza', 'UNIDADE_ESCOLHIDA'),
+					interesse('411', CLIENTE, 'Thiago Souza', 'UNIDADE_ESCOLHIDA'),
 					// ainda sem escolha: o IniciarNegociacao recusaria (INTERESSE_NAO_ESTA_PRONTO)
 					interesse('302', 'c-ana', 'Ana Paula Santos', 'RECEBIDO'),
 					interesse('704', 'c-davi', 'Davi Moura', 'VISITA_AGENDADA'),
 				],
 			}),
 		)
-		await page.route(new RegExp(`^${API}/hub/corretor/negociacao/nova\\?clienteId=c-thiago$`), route =>
+		await page.route(new RegExp(`^${API}/hub/corretor/negociacao/nova\\?clienteId=${CLIENTE}$`), route =>
 			json(route, {
-				clienteId: 'c-thiago',
+				clienteId: CLIENTE,
 				cliente: 'Thiago Souza',
 				opcoes: [
 					{
@@ -288,11 +289,11 @@ test.describe('B10 · Iniciar negociação pelo estoque', () => {
 			'Escolha o cliente',
 			'Thiago Souza · Reserva do Vale · T2 · 411',
 		])
-		await campo.selectOption('c-thiago')
+		await campo.selectOption(CLIENTE)
 		await marcarDocumento(page)
 		await dialogo.getByRole('button', { name: 'Continuar' }).click()
 
-		await expect(page).toHaveURL(/\/dwhub\/negociacoes\/nova\?cliente=c-thiago$/, { timeout: COMPILACAO })
+		await expect(page).toHaveURL(new RegExp(`/dwhub/negociacoes/nova\\?cliente=${CLIENTE}$`), { timeout: COMPILACAO })
 		await expect(page.getByText('Reserva do Vale · T2 · 411')).toBeVisible()
 		expect(await documentoMarcado(page)).toBe(true)
 	})
