@@ -50,3 +50,30 @@ function pelo(mapa: Record<string, string>, generica: string) {
 
 export const mensagemDaLiberacao = pelo(DA_LIBERACAO, 'Não foi possível liberar agora. Tente de novo.')
 export const mensagemDoContato = pelo(DO_CONTATO, 'Não foi possível registrar o contato. Tente de novo.')
+
+/**
+ * O "Encerrar" da B02 (task 101, item 3): as duas recusas dizem que a linha estava velha, e a tela relê,
+ * fecha o diálogo e mostra o texto sobre a lista relida (padrão do `confirmarOutro` da B05, PR A).
+ */
+const DO_ENCERRAMENTO: Record<string, string> = {
+	TRANSICAO_INVALIDA: 'Este lead mudou de situação. A lista foi atualizada.',
+	LEAD_NAO_ENCONTRADO: 'Este lead não está mais na sua fila. A lista foi atualizada.',
+}
+
+export const encerramentoComLinhaVelha = (erro: unknown): boolean =>
+	erro instanceof ErroDaApi && !!erro.codigo && Object.hasOwn(DO_ENCERRAMENTO, erro.codigo)
+
+const doEncerramento = pelo(DO_ENCERRAMENTO, 'Não foi possível encerrar o lead. Tente de novo.')
+
+const FRASE_DA_RELEITURA = 'A lista foi atualizada.'
+const FRASE_SEM_RELEITURA = 'Atualize a página para ver a situação de agora.'
+
+/**
+ * O texto da recusa do "Encerrar". "A lista foi atualizada." só vale se a releitura deu certo
+ * (`recarregarComResultado`): com ela caída, a tela ainda mostra a linha velha e a frase manda atualizar
+ * a página (#226). O `pelo` começa por `textoGeralDaAcao`, cujos textos não têm a frase.
+ */
+export function mensagemDoEncerramentoDoLead(erro: unknown, relida = true): string {
+	const texto = doEncerramento(erro)
+	return relida ? texto : texto.replace(FRASE_DA_RELEITURA, FRASE_SEM_RELEITURA)
+}

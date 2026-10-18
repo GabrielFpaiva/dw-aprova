@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
-import { liberacaoComLinhaVelha, mensagemDaLiberacao, mensagemDoContato } from './errosDoLead'
+import {
+	encerramentoComLinhaVelha,
+	liberacaoComLinhaVelha,
+	mensagemDaLiberacao,
+	mensagemDoContato,
+	mensagemDoEncerramentoDoLead,
+} from './errosDoLead'
 
 const erro = (status: number, codigo: string | null) => new ErroDaApi(status, codigo)
 
@@ -89,5 +95,51 @@ describe('hub · o texto do erro ao registrar o contato de um lead (B02)', () =>
 
 	it('o resto é a falha genérica', () => {
 		expect(mensagemDoContato(erro(500, null))).toBe('Não foi possível registrar o contato. Tente de novo.')
+	})
+})
+
+/** Task 101 (item 3): encerrar o lead como Sem possibilidade na B02. As duas recusas relêem e fecham. */
+describe('hub · o texto do erro ao encerrar um lead (B02)', () => {
+	it('o lead que mudou de situação diz que a lista foi atualizada', () => {
+		expect(mensagemDoEncerramentoDoLead(erro(409, 'TRANSICAO_INVALIDA'))).toBe(
+			'Este lead mudou de situação. A lista foi atualizada.',
+		)
+	})
+
+	it('o lead que saiu da fila diz que a lista foi atualizada', () => {
+		expect(mensagemDoEncerramentoDoLead(erro(404, 'LEAD_NAO_ENCONTRADO'))).toBe(
+			'Este lead não está mais na sua fila. A lista foi atualizada.',
+		)
+	})
+
+	it('com a releitura caída, as duas mandam atualizar a página em vez de dizer que a lista mudou', () => {
+		expect(mensagemDoEncerramentoDoLead(erro(409, 'TRANSICAO_INVALIDA'), false)).toBe(
+			'Este lead mudou de situação. Atualize a página para ver a situação de agora.',
+		)
+		expect(mensagemDoEncerramentoDoLead(erro(404, 'LEAD_NAO_ENCONTRADO'), false)).toBe(
+			'Este lead não está mais na sua fila. Atualize a página para ver a situação de agora.',
+		)
+	})
+
+	it('o 403 de papel e a falha depois do commit vêm antes do mapa (textoGeralDaAcao)', () => {
+		expect(mensagemDoEncerramentoDoLead(erro(403, 'NAO_AUTORIZADO'))).toBe(
+			'Você não tem permissão para fazer isso.',
+		)
+	})
+
+	it('o resto é a falha genérica', () => {
+		expect(mensagemDoEncerramentoDoLead(erro(500, null))).toBe(
+			'Não foi possível encerrar o lead. Tente de novo.',
+		)
+		expect(mensagemDoEncerramentoDoLead(new TypeError('Failed to fetch'), false)).toBe(
+			'Não foi possível encerrar o lead. Tente de novo.',
+		)
+	})
+
+	it('só as duas recusas de linha velha fecham o diálogo e relêem', () => {
+		expect(encerramentoComLinhaVelha(erro(409, 'TRANSICAO_INVALIDA'))).toBe(true)
+		expect(encerramentoComLinhaVelha(erro(404, 'LEAD_NAO_ENCONTRADO'))).toBe(true)
+		expect(encerramentoComLinhaVelha(erro(500, null))).toBe(false)
+		expect(encerramentoComLinhaVelha(new TypeError('Failed to fetch'))).toBe(false)
 	})
 })

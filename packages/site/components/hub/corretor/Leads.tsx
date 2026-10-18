@@ -20,6 +20,7 @@ import { Selo, type TomSelo } from '../Selo'
 import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
 import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
+import { DialogoDeEncerrarLead, type DialogoDeEncerrarLeadProps } from './DialogoDeEncerrarLead'
 
 /** Os estados que a fila do corretor mostra — a A02 troca `SEM_POSSIBILIDADE` por `RECUPERADO`. */
 export type EstadoDoLead =
@@ -70,6 +71,8 @@ export interface LeadDoCorretor {
 	espera: string
 	estado: EstadoDoLead
 	podeLiberar: boolean
+	/** Pode sair da fila como Sem possibilidade (task 101); a API de antes não manda, e ausente conta como não. */
+	podeEncerrar?: boolean
 	/** O rótulo do próximo passo ("Marcar contato realizado"…) ou "Reabrir", ou null quando o lead não tem próximo contato. */
 	contato: string | null
 	/** De onde veio, já com o rótulo ("Instagram"); o lead do app e o antigo não têm. */
@@ -105,9 +108,12 @@ export interface LeadsDoCorretorProps {
 	leads: LeadDoCorretor[]
 	/** Aberto, vira a B03 por cima da lista. */
 	liberacao?: LiberacaoProps
+	/** Aberto, vira a B03.1 por cima da lista (task 101). */
+	encerramento?: DialogoDeEncerrarLeadProps
 	aoTrocarAba?: (aba: AbaDeLeads) => void
 	aoBuscar?: (texto: string) => void
 	aoLiberar?: (id: string) => void
+	aoEncerrar?: (id: string) => void
 	aoRegistrarContato?: (id: string) => void
 	/** O lead com o contato sendo registrado agora: o link dele gira. */
 	registrandoContato?: string | null
@@ -223,7 +229,8 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 						{ rotulo: 'MOTIVO DO BLOQUEIO', largura: 220 },
 						{ rotulo: 'ESPERA', largura: 90, alinhar: 'right' },
 						{ rotulo: 'STATUS', largura: 170 },
-						{ rotulo: 'AÇÕES', largura: 190, acoes: true },
+						// 230 (era 190): cabe o "Encerrar" depois do "Liberar" (task 101)
+						{ rotulo: 'AÇÕES', largura: 230, acoes: true },
 					]}
 					linhas={props.leads.map(lead => {
 						const titulo = lead.href ? (
@@ -289,6 +296,11 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 											Liberar
 										</button>
 									) : null}
+									{lead.podeEncerrar ? (
+										<LinkDeAcao tom="danger" aoClicar={() => props.aoEncerrar?.(lead.id)}>
+											Encerrar
+										</LinkDeAcao>
+									) : null}
 								</span>,
 							],
 						}
@@ -296,6 +308,9 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 				/>
 			</Painel>
 			<AnimatePresence>{props.liberacao ? <Liberacao {...props.liberacao} /> : null}</AnimatePresence>
+			<AnimatePresence>
+				{props.encerramento ? <DialogoDeEncerrarLead {...props.encerramento} /> : null}
+			</AnimatePresence>
 		</TelaHub>
 	)
 }
@@ -337,6 +352,7 @@ export function Liberacao(props: LiberacaoProps) {
 				aria-modal="true"
 				aria-labelledby={ids.titulo}
 				aria-describedby={ids.subtitulo}
+				aria-busy={props.liberando || undefined}
 				tabIndex={-1}
 			>
 				<header className="dwhub-dialogo-cabecalho">
@@ -379,13 +395,15 @@ export function Liberacao(props: LiberacaoProps) {
 					<Nota icone={ShieldCheck}>{props.registro}</Nota>
 				</div>
 				<footer className="dwhub-dialogo-rodape">
-					<Botao variante="secundario" aoClicar={props.aoCancelar}>
+					{/* enviando (task 101, padrão da PR A): o diálogo fica bloqueado e o primário gira sem `disabled` */}
+					<Botao variante="secundario" desabilitado={props.liberando} aoClicar={props.aoCancelar}>
 						Cancelar
 					</Botao>
 					<Botao
 						variante="primario"
 						icone={KeyRound}
-						desabilitado={faltaMotivo || props.liberando}
+						desabilitado={faltaMotivo}
+						carregando={props.liberando}
 						aoClicar={props.aoConfirmar}
 					>
 						{props.liberando ? 'Liberando…' : 'Liberar continuação'}
