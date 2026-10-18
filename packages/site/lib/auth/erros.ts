@@ -18,8 +18,10 @@ export type AuthErrors =
 	| 'CODIGO_MFA_EXPIRADO'
 	/** Usuário não tem fator TOTP verificado para abrir o challenge (tela 02). */
 	| 'FATOR_MFA_NAO_ENCONTRADO'
-	/** Conta sem 2FA configurado tentando entrar (tela 01) — convite abandonado antes da
-	 * tela 04b. Nunca libera o Hub sem o segundo fator; ver nota em `lib/auth/login.ts`. */
+	/** Conta sem 2FA configurado. Nenhuma função emite mais este código: desde a task 101-F, o
+	 * login e o guard mandam a conta sem fator a `/dwhub/ativar-duas-etapas` em vez de recusar
+	 * (ver `lib/auth/login.ts`). Fica porque os mapas de mensagens das telas (`Record<AuthErrors,
+	 * string>`) o listam, entre eles o da tela 02 (`duas-etapas/page.tsx`). */
 	| 'MFA_NAO_CONFIGURADO'
 	/** Rate limit do Supabase (login, envio de e-mail ou tentativas de MFA). */
 	| 'MUITAS_TENTATIVAS'
