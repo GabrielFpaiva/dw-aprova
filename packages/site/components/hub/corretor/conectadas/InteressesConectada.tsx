@@ -118,7 +118,7 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 	const [compareceu, setCompareceu] = useState<boolean | null>(null)
 	const [enviandoOutro, setEnviandoOutro] = useState(false)
 	const [erroDoOutro, setErroDoOutro] = useState<string | undefined>()
-	/** A recusa que fechou o diálogo de encerrar, sobre a lista relida até a próxima ação. */
+	/** A recusa de linha velha que fechou um diálogo, sobre a lista relida até a próxima ação. */
 	const [erroDaTela, setErroDaTela] = useState<string | undefined>()
 	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
 	const limparAviso = useCallback(() => setAviso(null), [])
@@ -223,8 +223,9 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 
 	/**
 	 * Confirma o desfecho ou o encerramento. Feito: relê, fecha e avisa. Recusa de linha velha (`releDepoisDe`):
-	 * relê por trás; o desfecho mostra o texto no diálogo, o encerramento fecha e deixa o texto sobre a lista
-	 * relida (padrão do `confirmarLiberacao`). Outra recusa: o texto fica no diálogo, aberto.
+	 * relê, fecha e deixa o texto sobre a lista relida (padrão do `confirmarLiberacao`; "Diálogo que sobrevive
+	 * à ação que o abriu", #129). Outra recusa: o texto fica no diálogo, aberto. A trava só solta depois da
+	 * releitura e do fechamento: um segundo toque durante a releitura mandava o POST de novo.
 	 */
 	const confirmarOutro = async () => {
 		if (!outro || travaDoOutro.current) return
@@ -232,34 +233,34 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 		travaDoOutro.current = true
 		setEnviandoOutro(true)
 		setErroDoOutro(undefined)
+		const mensagem = outro.tipo === 'DESFECHO' ? mensagemDoDesfecho : mensagemDoEncerramento
 		try {
-			if (outro.tipo === 'DESFECHO') {
-				await chamarApi(`/visitas/${outro.visitaId}/desfecho`, { metodo: 'POST', corpo: { compareceu } })
-			} else {
-				await chamarApi(`/interesses/${outro.interesseId}/encerrar`, { metodo: 'POST' })
+			try {
+				if (outro.tipo === 'DESFECHO') {
+					await chamarApi(`/visitas/${outro.visitaId}/desfecho`, { metodo: 'POST', corpo: { compareceu } })
+				} else {
+					await chamarApi(`/interesses/${outro.interesseId}/encerrar`, { metodo: 'POST' })
+				}
+			} catch (falha) {
+				if (releDepoisDe(falha)) {
+					await leitura.recarregar()
+					fecharOutro()
+					setErroDaTela(mensagem(falha))
+				} else {
+					setErroDoOutro(mensagem(falha))
+				}
+				return
 			}
-		} catch (falha) {
-			if (outro.tipo === 'DESFECHO') {
-				setErroDoOutro(mensagemDoDesfecho(falha))
-				if (releDepoisDe(falha)) leitura.recarregar()
-			} else if (releDepoisDe(falha)) {
-				await leitura.recarregar()
-				fecharOutro()
-				setErroDaTela(mensagemDoEncerramento(falha))
-			} else {
-				setErroDoOutro(mensagemDoEncerramento(falha))
-			}
-			return
+			await leitura.recarregar()
+			fecharOutro()
+			setAviso({
+				texto: outro.tipo === 'DESFECHO' ? 'Desfecho registrado.' : 'Interesse encerrado.',
+				chave: Date.now(),
+			})
 		} finally {
 			travaDoOutro.current = false
 			setEnviandoOutro(false)
 		}
-		await leitura.recarregar()
-		fecharOutro()
-		setAviso({
-			texto: outro.tipo === 'DESFECHO' ? 'Desfecho registrado.' : 'Interesse encerrado.',
-			chave: Date.now(),
-		})
 	}
 
 	const confirmar = async () => {
@@ -299,9 +300,15 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 			await leitura.recarregar()
 			fechar()
 		} catch (falha) {
-			setErro(mensagemDaVisita(falha))
-			// A lista pode estar velha (visita ou interesse mudou em outra tela): relê por trás do diálogo.
-			if (releDepoisDe(falha)) leitura.recarregar()
+			if (releDepoisDe(falha)) {
+				// A visita ou o interesse mudou em outra tela: o diálogo depende da linha, que a releitura pode tirar
+				// ou deixar sem visita (e o Reagendar mandaria /visitas/undefined). Fecha e deixa o texto na tela.
+				await leitura.recarregar()
+				fechar()
+				setErroDaTela(mensagemDaVisita(falha))
+			} else {
+				setErro(mensagemDaVisita(falha))
+			}
 		} finally {
 			setSalvando(false)
 		}

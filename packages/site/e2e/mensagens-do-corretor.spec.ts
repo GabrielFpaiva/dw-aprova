@@ -157,25 +157,98 @@ function leituraDaFila(comVisita: boolean) {
 	}
 }
 
-test('B05: reagendar uma visita que sumiu (404) mostra o texto da visita e relê a fila', async ({ page }) => {
-	const api = { leituras: 0, patches: [] as unknown[], comVisita: true }
+/* ------------------------------------------------------------------------------------------------
+ * Revisão interna da PR A (P2s): o comportamento CERTO esperado. Enquanto a correção não entra,
+ * estes casos reprovam de propósito.
+ * ---------------------------------------------------------------------------------------------- */
+
+type EstadoDaFila = 'COM_LINHA_SEM_VISITA' | 'VAZIA' | 'COM_VISITA'
+
+interface FilaFalsa {
+	leituras: number
+	/** Corpos de POST /visitas (agendar). */
+	agendamentos: unknown[]
+	patches: string[]
+	/** Qualquer requisição a /visitas/undefined, em qualquer método. */
+	paraUndefined: string[]
+	fila: EstadoDaFila
+}
+
+function leituraDaFilaFalsa(estado: EstadoDaFila) {
+	if (estado === 'VAZIA') return { ...leituraDaFila(false), interesses: [] }
+	return leituraDaFila(estado === 'COM_VISITA')
+}
+
+async function montarFilaDeVisitas(
+	page: Page,
+	inicial: EstadoDaFila,
+	recusa: { metodo: 'POST' | 'PATCH'; status: number; codigo: string; aposRecusa: EstadoDaFila },
+) {
+	const api: FilaFalsa = { leituras: 0, agendamentos: [], patches: [], paraUndefined: [], fila: inicial }
 	await page.route(`${API}/**`, async route => {
 		const req = route.request()
 		if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
 		const caminho = new URL(req.url()).pathname
+		if (caminho.includes('/visitas/undefined')) api.paraUndefined.push(`${req.method()} ${caminho}`)
 		if (caminho === '/equipe/me')
 			return responder(route, 200, { id: 'corretor-e2e', nome: 'Marcos Silva', papel: 'CORRETOR' })
 		if (caminho === '/hub/corretor/interesses' && req.method() === 'GET') {
 			api.leituras += 1
-			return responder(route, 200, leituraDaFila(api.comVisita))
+			return responder(route, 200, leituraDaFilaFalsa(api.fila))
 		}
-		if (caminho === `/visitas/${VISITA}` && req.method() === 'PATCH') {
-			api.patches.push(req.postDataJSON())
-			// a visita foi encerrada em outra tela: a releitura já não a traz
-			api.comVisita = false
-			return responder(route, 404, { error: 'VISITA_NAO_ENCONTRADA' })
+		if (recusa.metodo === 'POST' && caminho === '/visitas' && req.method() === 'POST') {
+			api.agendamentos.push(req.postDataJSON())
+			api.fila = recusa.aposRecusa
+			return responder(route, recusa.status, { error: recusa.codigo })
+		}
+		if (recusa.metodo === 'PATCH' && caminho === `/visitas/${VISITA}` && req.method() === 'PATCH') {
+			api.patches.push(caminho)
+			api.fila = recusa.aposRecusa
+			return responder(route, recusa.status, { error: recusa.codigo })
 		}
 		return responder(route, 500, { error: 'ROTA_NAO_PREVISTA', caminho })
+	})
+	return api
+}
+
+test('B05: agendar visita para um interesse que saiu da fila (404) fecha o diálogo e deixa o texto da lista atualizada na tela', async ({
+	page,
+}) => {
+	const api = await montarFilaDeVisitas(page, 'COM_LINHA_SEM_VISITA', {
+		metodo: 'POST',
+		status: 404,
+		codigo: 'INTERESSE_NAO_ENCONTRADO',
+		aposRecusa: 'VAZIA',
+	})
+	await entrarComoCorretor(page)
+	await page.goto('/dwhub/interesses')
+	await expect(page.getByText('Ana Paula Santos')).toBeVisible()
+
+	// o "Agendar visita" da navbar existe também: o da linha é o que está dentro dela
+	await page.locator('.dwhub-linha-interesse').getByRole('button', { name: 'Agendar visita' }).click()
+	const dialogo = page.getByRole('dialog', { name: 'Agendar visita' })
+	await dialogo.getByRole('textbox', { name: 'Data', exact: true }).fill('05/09/2030')
+	await dialogo.getByRole('textbox', { name: 'Hora', exact: true }).fill('15:00')
+	await dialogo.getByRole('button', { name: 'Agendar e avisar cliente' }).click()
+
+	await expect.poll(() => api.agendamentos.length).toBe(1)
+	await expect.poll(() => api.leituras).toBeGreaterThan(1)
+	await expect(dialogo).toHaveCount(0)
+	// fora do diálogo: o diálogo que sai de cena ainda mostra o texto por um instante, e o alerta da tela fica
+	await expect(
+		page.getByRole('alert').filter({ hasText: 'Este interesse não está mais na sua lista. A lista foi atualizada.' }),
+	).toBeVisible()
+	await expect(page.getByText('Ana Paula Santos')).toHaveCount(0)
+})
+
+test('B05: reagendar uma visita que sumiu (404) e a linha voltou sem visita fecha o diálogo, mostra o texto e nunca chama /visitas/undefined', async ({
+	page,
+}) => {
+	const api = await montarFilaDeVisitas(page, 'COM_VISITA', {
+		metodo: 'PATCH',
+		status: 404,
+		codigo: 'VISITA_NAO_ENCONTRADA',
+		aposRecusa: 'COM_LINHA_SEM_VISITA',
 	})
 	await entrarComoCorretor(page)
 	await page.goto('/dwhub/interesses')
@@ -187,14 +260,83 @@ test('B05: reagendar uma visita que sumiu (404) mostra o texto da visita e relê
 	await dialogo.getByRole('textbox', { name: 'Nova hora' }).fill('15:00')
 	await dialogo.getByLabel(/^Motivo/).fill('O cliente pediu outro horário')
 	const leiturasAntes = api.leituras
-	await dialogo.getByRole('button', { name: 'Salvar e avisar cliente' }).click()
+	const salvar = dialogo.getByRole('button', { name: 'Salvar e avisar cliente' })
+	await salvar.click()
 
-	await expect(dialogo.getByRole('textbox', { name: /^Motivo/ })).toHaveAccessibleDescription(
-		'Esta visita mudou em outra tela. A lista foi atualizada.',
-	)
-	expect(api.patches).toHaveLength(1)
+	await expect.poll(() => api.patches.length).toBe(1)
+	// a releitura trouxe a linha sem visita: a linha perdeu o "Reagendar"
 	await expect.poll(() => api.leituras).toBeGreaterThan(leiturasAntes)
-	// por trás do diálogo, a fila já é a nova: a linha ficou sem visita, então perdeu o "Reagendar"
-	// (o "Agendar visita" da navbar existe com ou sem visita, e não prova a linha)
 	await expect(page.getByRole('button', { name: 'Reagendar', exact: true })).toHaveCount(0)
+	// se o diálogo ainda estiver aberto, um novo toque no primário não pode ir a /visitas/undefined
+	await salvar.click({ timeout: 1_000 }).catch(() => undefined)
+
+	expect.soft(api.paraUndefined, 'nenhuma requisição a /visitas/undefined').toEqual([])
+	await expect(dialogo).toHaveCount(0)
+	await expect(
+		page.getByRole('alert').filter({ hasText: 'Esta visita mudou em outra tela. A lista foi atualizada.' }),
+	).toBeVisible()
+})
+
+/* ---------------------------------------------------------------- B08, formulário */
+
+function leituraDaB08ComFormulario(formularioEm: string) {
+	const base = leituraDaB08(false)
+	return {
+		...base,
+		financiamento: {
+			...base.financiamento,
+			assinatura: {
+				aceiteEm: '2026-09-18T12:00:00.000Z',
+				formularioEm,
+				formularioPor: 'Rodrigo Caldas',
+				entrevistaEm: null,
+				assinadoEm: null,
+				pedeEntrevista: false,
+			},
+		},
+		acoes: ['BAIXAR_FORMULARIO'],
+	}
+}
+
+test('B08: o formulário sumiu (404 FORMULARIO_INEXISTENTE) e o botão sai; quando o correspondente libera outro e a tela relê, o botão volta', async ({
+	page,
+}) => {
+	test.setTimeout(60_000)
+	const api = { leituras: 0, downloads: 0, formularioEm: '2026-09-20T12:00:00.000Z' }
+	await page.route(`${API}/**`, async route => {
+		const req = route.request()
+		if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+		const caminho = new URL(req.url()).pathname
+		if (caminho === '/equipe/me')
+			return responder(route, 200, { id: 'corretor-e2e', nome: 'Marcos Silva', papel: 'CORRETOR' })
+		if (caminho === `/hub/corretor/negociacoes/${NEGOCIACAO}` && req.method() === 'GET') {
+			api.leituras += 1
+			return responder(route, 200, leituraDaB08ComFormulario(api.formularioEm))
+		}
+		if (caminho === `/processos-caixa/${PROCESSO}/formulario/arquivo` && req.method() === 'POST') {
+			api.downloads += 1
+			return responder(route, 404, { error: 'FORMULARIO_INEXISTENTE' })
+		}
+		return responder(route, 500, { error: 'ROTA_NAO_PREVISTA', caminho })
+	})
+	await entrarComoCorretor(page)
+	await page.goto(`/dwhub/negociacoes/${NEGOCIACAO}`)
+
+	await page.getByRole('tab', { name: 'Financiamento' }).click()
+	const botao = page.getByRole('button', { name: 'Baixar formulário para assinar' })
+	await expect(botao).toBeVisible()
+
+	await botao.click()
+	await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible()
+	await expect(botao).toHaveCount(0)
+	expect(api.downloads).toBe(1)
+
+	// o correspondente liberou outro formulário; a tela relê ao voltar o foco (no mínimo 5 s depois da última)
+	api.formularioEm = '2026-09-25T12:00:00.000Z'
+	const leiturasAntes = api.leituras
+	await expect(async () => {
+		await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+		await expect(botao).toBeVisible({ timeout: 1_000 })
+	}, 'depois da releitura com outro formulário, o botão volta').toPass({ timeout: 20_000 })
+	expect(api.leituras).toBeGreaterThan(leiturasAntes)
 })

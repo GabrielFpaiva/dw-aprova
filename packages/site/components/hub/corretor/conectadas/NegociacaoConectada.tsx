@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { acoesDaNegociacao, type EtapaDaNegociacao, textoSemProcesso } from '@/lib/hub/acoesDaNegociacao'
 import { baixarPrintDaAnalise, type CreditoLido, resumoDoCredito } from '@/lib/hub/analiseDeCredito'
 import { type AnotacaoLida, comAnotacoes } from '@/lib/hub/anotacao'
-import { baixarArquivo, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { baixarArquivo, chamarApi, ErroDaApi, type Leitura, useLeitura } from '@/lib/hub/api'
 import { avisoDaAcaoDoFinanciamento, NEGOCIACAO_CANCELADA, UNIDADE_TROCADA } from '@/lib/hub/avisosDeSucesso'
 import { avisoDaDesistencia, type DesistenciaAvisada, notaDoReaviso } from '@/lib/hub/desistencia'
 import {
@@ -148,6 +148,13 @@ type Aberto = 'trocar' | 'cancelar' | 'avisar' | 'entrega' | null
 
 /** O aviso verde depois de confirmar a entrega. */
 const ENTREGA_REGISTRADA = 'Entrega registrada. A negociação foi concluída.'
+
+/** A versão do formulário na leitura (`formularioEm`); vazia sem leitura pronta ou sem formulário liberado. */
+function versaoLida(leitura: Leitura<NegociacaoLida>): string {
+	if (leitura.estado !== 'pronta') return ''
+	const em = leitura.dados.financiamento?.assinatura?.formularioEm
+	return em == null ? '' : String(em)
+}
 
 /** Na visão do Gerente, nenhum botão que escreve: ele vê, não opera (decisão 11 do Hub sem admin). */
 const SEM_ACOES: ReturnType<typeof acoesDaNegociacao> = {
@@ -361,8 +368,13 @@ export function NegociacaoDoCorretorConectada({
 	}
 	const [abrindoPdf, setAbrindoPdf] = useState(false)
 	const [baixandoFormulario, setBaixandoFormulario] = useState(false)
-	/** O formulário respondeu `FORMULARIO_INEXISTENTE` (A12): a releitura não tira o botão, isto tira. */
-	const [formularioIndisponivel, setFormularioIndisponivel] = useState(false)
+	/**
+	 * O formulário respondeu `FORMULARIO_INEXISTENTE` (A12): a releitura não tira o botão, isto tira — só
+	 * enquanto a leitura trouxer a mesma versão (`formularioEm`) que tinha no 404; outra liberação a devolve.
+	 */
+	const [formularioIndisponivelNaVersao, setFormularioIndisponivelNaVersao] = useState<{
+		versao: string
+	} | null>(null)
 	const [baixandoPrint, setBaixandoPrint] = useState(false)
 	/**
 	 * O print que o correspondente anexou à análise (task 96): `POST …/analise-de-credito/print`, como o
@@ -387,6 +399,8 @@ export function NegociacaoDoCorretorConectada({
 	 */
 	async function baixarFormulario(processoId: string) {
 		if (baixandoFormulario) return
+		// a versão que a leitura trazia quando o download foi pedido
+		const versaoDoFormulario = versaoLida(leitura)
 		setBaixandoFormulario(true)
 		setErroDaTela(undefined)
 		try {
@@ -399,7 +413,8 @@ export function NegociacaoDoCorretorConectada({
 		} catch (e) {
 			setErroDaTela(mensagemDoErro(e))
 			// o arquivo sumiu: a leitura ainda oferece a ação, então o botão sai daqui, como na C02
-			if (e instanceof ErroDaApi && e.codigo === 'FORMULARIO_INEXISTENTE') setFormularioIndisponivel(true)
+			if (e instanceof ErroDaApi && e.codigo === 'FORMULARIO_INEXISTENTE')
+				setFormularioIndisponivelNaVersao({ versao: versaoDoFormulario })
 			if (e instanceof ErroDaApi && (e.status === 404 || e.status === 409)) await leitura.recarregar()
 		} finally {
 			setBaixandoFormulario(false)
@@ -728,7 +743,12 @@ export function NegociacaoDoCorretorConectada({
 			}
 			semProcesso={textoSemProcesso(leitura.dados.etapa)}
 			somenteLeitura={somenteLeitura}
-			acoes={{ ...acoes, baixarFormulario: acoes.baixarFormulario && !formularioIndisponivel }}
+			acoes={{
+				...acoes,
+				baixarFormulario:
+					acoes.baixarFormulario &&
+					!(formularioIndisponivelNaVersao && formularioIndisponivelNaVersao.versao === versaoLida(leitura)),
+			}}
 			dicaDesligado={mensagemDoErro(new ErroDaApi(409, 'PEDIDO_ANTIGO_PENDENTE'))}
 			telefone={telefone}
 			aoTrocar={() => abrir('trocar')}

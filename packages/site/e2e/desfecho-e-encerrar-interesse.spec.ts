@@ -143,7 +143,9 @@ test('visita que já começou: registrar que o cliente compareceu manda o desfec
 	await expect(page.getByRole('button', { name: 'Registrar desfecho' })).toHaveCount(0)
 })
 
-test('desfecho recusado com 409: o diálogo mostra o texto e a fila é relida', async ({ page }) => {
+test('desfecho recusado com 409: o diálogo fecha, a fila é relida e o texto aparece na tela', async ({
+	page,
+}) => {
 	const api = await montar(page, {
 		interesses: [{ estado: 'VISITA_AGENDADA', visita: visitaEm(-2 * HORA) }],
 	})
@@ -157,12 +159,15 @@ test('desfecho recusado com 409: o diálogo mostra o texto e a fila é relida', 
 	await dialogo.getByText('O cliente não compareceu', { exact: true }).click()
 	await dialogo.getByRole('button', { name: 'Registrar', exact: true }).click()
 
-	await expect(dialogo.getByRole('alert')).toHaveText(
-		'Esta visita ainda não começou ou já foi encerrada. A lista foi atualizada.',
-	)
+	// a recusa é terminal: o diálogo fecha e o texto fica sobre a fila relida
+	await expect(dialogo).toHaveCount(0)
+	await expect(
+		page
+			.getByRole('alert')
+			.filter({ hasText: 'Esta visita ainda não começou ou já foi encerrada. A lista foi atualizada.' }),
+	).toBeVisible()
 	expect(api.posts).toEqual([{ caminho: `/visitas/${VISITA}/desfecho`, corpo: { compareceu: false } }])
 	await expect.poll(() => api.leituras).toBeGreaterThan(leiturasAntes)
-	// o diálogo segue aberto para o corretor ler; por trás, a fila já é a nova
 	await expect(page.getByRole('button', { name: 'Registrar desfecho' })).toHaveCount(0)
 })
 
@@ -217,3 +222,167 @@ test('interesse com visita viva no futuro: a linha não oferece Encerrar', async
 	await expect(page.getByRole('button', { name: 'Encerrar', exact: true })).toHaveCount(0)
 	await expect(page.getByRole('button', { name: 'Registrar desfecho' })).toHaveCount(0)
 })
+
+/* ------------------------------------------------------------------------------------------------
+ * Revisão interna da PR A (P2s): o comportamento CERTO esperado. Estes casos descrevem o que a tela
+ * deve fazer; enquanto a correção não entra, eles reprovam de propósito.
+ * ---------------------------------------------------------------------------------------------- */
+
+const dormir = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+
+interface FalsaComAtraso {
+	leituras: number
+	posts: { caminho: string; corpo: unknown }[]
+	fila: Fila
+}
+
+/**
+ * Uma API falsa que atrasa a releitura que vem DEPOIS do primeiro POST, e que recusa com 409 um segundo
+ * POST do mesmo pedido (a API real já não aceita o desfecho nem o encerramento duas vezes).
+ */
+async function montarComReleituraLenta(
+	page: Page,
+	fila: Fila,
+	atrasoMs: number,
+	codigoDaSegunda: string,
+): Promise<FalsaComAtraso> {
+	const api: FalsaComAtraso = { leituras: 0, posts: [], fila }
+	await page.route(`${API}/**`, async route => {
+		const req = route.request()
+		if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+		const caminho = new URL(req.url()).pathname
+		if (caminho === '/equipe/me')
+			return responder(route, 200, { id: 'corretor-e2e', nome: 'Marcos Silva', papel: 'CORRETOR' })
+		if (caminho === '/hub/corretor/interesses' && req.method() === 'GET') {
+			api.leituras += 1
+			const corpo = leituraDaFila(api.fila)
+			if (api.posts.length > 0) await dormir(atrasoMs)
+			return responder(route, 200, corpo)
+		}
+		const desfecho = caminho === `/visitas/${VISITA}/desfecho`
+		const encerrar = caminho === `/interesses/${INTERESSE}/encerrar`
+		if ((desfecho || encerrar) && req.method() === 'POST') {
+			api.posts.push({ caminho, corpo: req.postDataJSON() })
+			if (api.posts.length > 1) return responder(route, 409, { error: codigoDaSegunda })
+			api.fila = desfecho
+				? { interesses: api.fila.interesses.map(i => ({ ...i, visita: null })) }
+				: { interesses: [] }
+			return responder(route, 200, {})
+		}
+		return responder(route, 500, { error: 'ROTA_NAO_PREVISTA', caminho })
+	})
+	return api
+}
+
+/** O segundo toque no primário, durante a releitura: se a tela o impede (desliga ou fecha), o clique não sai. */
+async function tocarDeNovo(botao: ReturnType<Page['getByRole']>) {
+	await botao.click({ force: true, timeout: 1_000 }).catch(() => undefined)
+}
+
+const ALERTAS_COM_TEXTO = (page: Page) => page.getByRole('alert').filter({ hasText: /\S/ })
+
+test('duplo toque no Registrar durante a releitura: só um POST do desfecho, e erro vermelho e aviso verde não aparecem juntos', async ({
+	page,
+}) => {
+	const api = await montarComReleituraLenta(
+		page,
+		{ interesses: [{ estado: 'VISITA_AGENDADA', visita: visitaEm(-2 * HORA) }] },
+		800,
+		'TRANSICAO_DE_VISITA_INVALIDA',
+	)
+	await entrarEIrParaInteresses(page)
+
+	await page.getByRole('button', { name: 'Registrar desfecho' }).click()
+	const dialogo = page.getByRole('dialog', { name: 'Como foi a visita?' })
+	await dialogo.getByText('O cliente compareceu', { exact: true }).click()
+	const primario = dialogo.getByRole('button', { name: 'Registrar', exact: true })
+	await primario.click()
+	await expect.poll(() => api.posts.length).toBe(1)
+	await tocarDeNovo(primario)
+
+	await expect(page.getByText('Desfecho registrado.')).toBeVisible()
+	expect.soft(api.posts, 'o segundo toque não pode mandar o desfecho de novo').toHaveLength(1)
+	await expect.soft(ALERTAS_COM_TEXTO(page), 'sem texto de erro junto do aviso verde').toHaveCount(0)
+	await expect(dialogo).toHaveCount(0)
+})
+
+test('duplo toque no Encerrar interesse durante a releitura: só um POST do encerramento, e erro vermelho e aviso verde não aparecem juntos', async ({
+	page,
+}) => {
+	const api = await montarComReleituraLenta(
+		page,
+		{ interesses: [{ estado: 'CONTATO_REALIZADO', visita: null }] },
+		800,
+		'TRANSICAO_DE_INTERESSE_INVALIDA',
+	)
+	await entrarEIrParaInteresses(page)
+
+	await page.getByRole('button', { name: 'Encerrar', exact: true }).click()
+	const dialogo = page.getByRole('dialog', { name: 'Encerrar interesse' })
+	const primario = dialogo.getByRole('button', { name: 'Encerrar interesse' })
+	await primario.click()
+	await expect.poll(() => api.posts.length).toBe(1)
+	await tocarDeNovo(primario)
+
+	await expect(page.getByText('Interesse encerrado.')).toBeVisible()
+	expect.soft(api.posts, 'o segundo toque não pode encerrar de novo').toHaveLength(1)
+	await expect.soft(ALERTAS_COM_TEXTO(page), 'sem texto de erro junto do aviso verde').toHaveCount(0)
+	await expect(dialogo).toHaveCount(0)
+})
+
+const RECUSAS_TERMINAIS_DO_DESFECHO = [
+	{
+		status: 409,
+		codigo: 'TRANSICAO_DE_VISITA_INVALIDA',
+		texto: 'Esta visita ainda não começou ou já foi encerrada. A lista foi atualizada.',
+	},
+	{
+		status: 404,
+		codigo: 'VISITA_NAO_ENCONTRADA',
+		texto: 'Esta visita mudou em outra tela. A lista foi atualizada.',
+	},
+]
+
+for (const recusa of RECUSAS_TERMINAIS_DO_DESFECHO) {
+	test(`desfecho recusado com ${recusa.status} ${recusa.codigo}: o diálogo fecha, a fila é relida e o texto aparece fora do diálogo, sem como tocar de novo`, async ({
+		page,
+	}) => {
+		let leituras = 0
+		const posts: string[] = []
+		let fila: Fila = { interesses: [{ estado: 'VISITA_AGENDADA', visita: visitaEm(-2 * HORA) }] }
+		await page.route(`${API}/**`, async route => {
+			const req = route.request()
+			if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+			const caminho = new URL(req.url()).pathname
+			if (caminho === '/equipe/me')
+				return responder(route, 200, { id: 'corretor-e2e', nome: 'Marcos Silva', papel: 'CORRETOR' })
+			if (caminho === '/hub/corretor/interesses' && req.method() === 'GET') {
+				leituras += 1
+				return responder(route, 200, leituraDaFila(fila))
+			}
+			if (caminho === `/visitas/${VISITA}/desfecho` && req.method() === 'POST') {
+				posts.push(caminho)
+				// a visita mudou em outra tela: a releitura mostra o interesse sem visita viva
+				fila = { interesses: [{ estado: 'CONTATO_REALIZADO', visita: null }] }
+				return responder(route, recusa.status, { error: recusa.codigo })
+			}
+			return responder(route, 500, { error: 'ROTA_NAO_PREVISTA', caminho })
+		})
+		await entrarEIrParaInteresses(page)
+		const leiturasAntes = leituras
+
+		await page.getByRole('button', { name: 'Registrar desfecho' }).click()
+		const dialogo = page.getByRole('dialog', { name: 'Como foi a visita?' })
+		await dialogo.getByText('O cliente compareceu', { exact: true }).click()
+		const primario = dialogo.getByRole('button', { name: 'Registrar', exact: true })
+		await primario.click()
+
+		// o diálogo fecha: a recusa é terminal, não há o que tentar de novo com a mesma visita
+		await expect(dialogo).toHaveCount(0)
+		await expect(page.getByRole('alert').filter({ hasText: recusa.texto })).toBeVisible()
+		await expect.poll(() => leituras).toBeGreaterThan(leiturasAntes)
+		await expect(page.getByRole('button', { name: 'Registrar desfecho' })).toHaveCount(0)
+		await tocarDeNovo(primario)
+		expect(posts).toHaveLength(1)
+	})
+}
