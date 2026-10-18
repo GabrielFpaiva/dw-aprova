@@ -15,13 +15,26 @@ import { Tabela } from '../Tabela'
 import { TelaHub } from '../TelaHub'
 import { NAVBAR_DO_GERENTE } from './navbar'
 
-export type AbaEquipe = 'TODOS' | 'CORRETORES' | 'CORRESPONDENTES' | 'ADMINISTRADORES' | 'DESATIVADOS'
+export type AbaEquipe =
+	| 'TODOS'
+	| 'CORRETORES'
+	| 'CORRESPONDENTES'
+	| 'ADMINISTRADORES'
+	| 'FINANCEIRO'
+	| 'DESATIVADOS'
+
+/**
+ * A contagem que a API manda. `FINANCEIRO` é opcional: a API de antes não o conta (e responde 400 a
+ * `?aba=FINANCEIRO`), e sem a chave a aba e a opção do seletor não aparecem.
+ */
+export type ContagemDaEquipe = Record<Exclude<AbaEquipe, 'FINANCEIRO'>, number> & { FINANCEIRO?: number }
 
 const ABAS: { id: AbaEquipe; rotulo: string }[] = [
 	{ id: 'TODOS', rotulo: 'Todos' },
 	{ id: 'CORRETORES', rotulo: 'Corretores' },
 	{ id: 'CORRESPONDENTES', rotulo: 'Correspondentes' },
 	{ id: 'ADMINISTRADORES', rotulo: 'Gerentes' },
+	{ id: 'FINANCEIRO', rotulo: 'Financeiro' },
 	{ id: 'DESATIVADOS', rotulo: 'Desativados' },
 ]
 
@@ -54,7 +67,7 @@ export interface EquipeProps {
 	corretores: { valor: number; detalhe: string }
 	correspondentes: { valor: number; detalhe: string }
 	convites: { valor: number; detalhe: string }
-	contagem: Record<AbaEquipe, number>
+	contagem: ContagemDaEquipe
 	abaAtiva: AbaEquipe
 	pessoas: PessoaDaEquipe[]
 	/** "Buscar pessoa" (task 20): local, pelo nome ou e-mail — a equipe vem inteira e é curta. */
@@ -87,15 +100,18 @@ export function Equipe(props: EquipeProps) {
 	// a API da task 92 manda o campo em toda linha (nulo sem número); a de antes, em nenhuma
 	const comContato = props.pessoas.some(p => p.whatsapp !== undefined)
 	const maisAcoes = Math.max(0, ...props.pessoas.map(p => p.acoes.length))
+	const abas = ABAS.filter(aba => aba.id !== 'FINANCEIRO' || 'FINANCEIRO' in props.contagem)
 	const rotuloDaAba = (aba: { id: AbaEquipe; rotulo: string }) =>
 		props.doGerente && aba.id === 'ADMINISTRADORES' ? 'Gerentes' : aba.rotulo
 	// "Desativados" é a situação do acesso, não um perfil: fica só na aba
 	const perfis = comTodos(
 		'Todos os perfis',
-		ABAS.filter(aba => aba.id !== 'TODOS' && aba.id !== 'DESATIVADOS').map(aba => ({
-			id: aba.id,
-			rotulo: rotuloDaAba(aba),
-		})),
+		abas
+			.filter(aba => aba.id !== 'TODOS' && aba.id !== 'DESATIVADOS')
+			.map(aba => ({
+				id: aba.id,
+				rotulo: rotuloDaAba(aba),
+			})),
 	)
 	return (
 		// O pen do admin destaca "Visão geral" nesta tela, que não é item do menu dele — achado contra
@@ -143,10 +159,10 @@ export function Equipe(props: EquipeProps) {
 			<Abas
 				ativa={props.abaAtiva}
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaEquipe)}
-				abas={ABAS.map(aba => ({
+				abas={abas.map(aba => ({
 					...aba,
 					rotulo: rotuloDaAba(aba),
-					contagem: props.contagem[aba.id],
+					contagem: props.contagem[aba.id] ?? 0,
 				}))}
 			>
 				<Busca

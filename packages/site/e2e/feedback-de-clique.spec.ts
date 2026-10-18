@@ -51,7 +51,14 @@ const equipe = (pessoas: ReturnType<typeof pessoa>[]) => ({
 		convitesPendentes: 0,
 		conviteMaisAntigoEm: null,
 	},
-	contagem: { TODOS: 2, CORRETORES: 1, CORRESPONDENTES: 1, ADMINISTRADORES: 0, DESATIVADOS: 0 },
+	contagem: {
+		TODOS: 2,
+		CORRETORES: 1,
+		CORRESPONDENTES: 1,
+		ADMINISTRADORES: 0,
+		FINANCEIRO: 0,
+		DESATIVADOS: 0,
+	},
 	pessoas,
 })
 

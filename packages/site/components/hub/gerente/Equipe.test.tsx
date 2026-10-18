@@ -32,3 +32,27 @@ describe('hub · A11 WhatsApp da equipe', () => {
 		expect(renderToStaticMarkup(<Equipe {...base} />)).not.toContain('CONTATO')
 	})
 })
+
+/** Task 101 (D2): a aba "Financeiro" só aparece quando a API a conta; a de antes responde 400 a ela. */
+describe('hub · A11 aba Financeiro', () => {
+	const base = Padrao.args as Props
+	const semFinanceiro = () => {
+		const { FINANCEIRO: _fora, ...resto } = base.contagem
+		return resto as Props['contagem']
+	}
+
+	it('com a chave FINANCEIRO na contagem, a aba fica entre Gerentes e Desativados, com o número', () => {
+		const html = renderToStaticMarkup(<Equipe {...base} contagem={{ ...base.contagem, FINANCEIRO: 3 }} />)
+		const gerentes = html.indexOf('Gerentes')
+		const financeiro = html.indexOf('Financeiro')
+		const desativados = html.indexOf('Desativados')
+		expect(financeiro).toBeGreaterThan(gerentes)
+		expect(desativados).toBeGreaterThan(financeiro)
+		expect(html).toMatch(/Financeiro[\s\S]*?3/)
+	})
+
+	it('sem a chave (API de antes), nem a aba nem a opção do seletor aparecem', () => {
+		const html = renderToStaticMarkup(<Equipe {...base} contagem={semFinanceiro()} />)
+		expect(html).not.toContain('Financeiro')
+	})
+})

@@ -2,7 +2,7 @@
 
 import { UserPlus } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { corpoDoConvite } from '@/lib/hub/conviteDeCorretor'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
@@ -36,7 +36,7 @@ import type { TomSelo } from '../../Selo'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
 import { ConvidarUsuario, LinkDoConvite, ReenviarConvite, type ValoresDoConvite } from '../ConviteDaEquipe'
 import { ConfirmarDesativacao, DesativarCorretor } from '../DesativarCorretor'
-import { type AbaEquipe, Equipe } from '../Equipe'
+import { type AbaEquipe, type ContagemDaEquipe, Equipe } from '../Equipe'
 import { NAVBAR_DO_GERENTE } from '../navbar'
 import { PassarCarga } from '../PassarCarga'
 import { TrocarPapel } from '../TrocarPapel'
@@ -54,7 +54,7 @@ interface EquipeLida {
 		convitesPendentes: number
 		conviteMaisAntigoEm: Date | null
 	}
-	contagem: Record<AbaEquipe, number>
+	contagem: ContagemDaEquipe
 	pessoas: {
 		id: string
 		nome: string
@@ -125,6 +125,7 @@ const ABAS_DA_EQUIPE: readonly AbaEquipe[] = [
 	'CORRETORES',
 	'CORRESPONDENTES',
 	'ADMINISTRADORES',
+	'FINANCEIRO',
 	'DESATIVADOS',
 ]
 
@@ -138,13 +139,28 @@ const ABAS_DA_EQUIPE: readonly AbaEquipe[] = [
 export function EquipeConectada({ iniciais }: { iniciais: string }) {
 	/** A aba (e o perfil) e a busca moram na URL (`?aba=&busca=`, task 20). */
 	const { consulta, trocar } = useFiltrosNaUrl()
-	const aba = lerFiltro(consulta, 'aba', ABAS_DA_EQUIPE) ?? 'TODOS'
+	/**
+	 * A API que conta `FINANCEIRO` (PR #278) aceita `?aba=FINANCEIRO`; a de antes responde 400. Só a primeira
+	 * leitura diz qual é, então a aba só vale depois dela: `?aba=FINANCEIRO` colado na URL abre "Todos" e, se a
+	 * contagem trouxer a chave, passa a ser a aba Financeiro.
+	 */
+	const [financeiroConhecido, setFinanceiroConhecido] = useState(false)
+	const aba =
+		lerFiltro(
+			consulta,
+			'aba',
+			financeiroConhecido ? ABAS_DA_EQUIPE : ABAS_DA_EQUIPE.filter(a => a !== 'FINANCEIRO'),
+		) ?? 'TODOS'
 	const busca = useBuscaNaUrl(consulta, trocar)
 	const leitura = useLeitura<EquipeLida>(
 		caminhoComFiltros('/hub/admin/equipe', { aba: aba === 'TODOS' ? null : aba }),
 		// a mesma lista recortada: a troca mantém a tela e a barra do topo avisa
 		{ manterAoTrocar: true },
 	)
+	const contagemLida = leitura.estado === 'pronta' ? leitura.dados.contagem : undefined
+	useEffect(() => {
+		if (contagemLida) setFinanceiroConhecido('FINANCEIRO' in contagemLida)
+	}, [contagemLida])
 	const [erro, setErro] = useState<string | undefined>()
 	/** Desativar e reativar direto: uma por vez, com o anel no link (varredura de 28/09). */
 	const andamento = useAcao(mensagemDoErroDaEquipe)

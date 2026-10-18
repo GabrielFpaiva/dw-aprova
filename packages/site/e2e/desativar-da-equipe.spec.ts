@@ -56,7 +56,14 @@ async function montar(
 					convitesPendentes: 0,
 					conviteMaisAntigoEm: null,
 				},
-				contagem: { TODOS: pessoas.length, CORRETORES: 1, CORRESPONDENTES: 2, CONVITES: 0, DESATIVADOS: 0 },
+				contagem: {
+					TODOS: pessoas.length,
+					CORRETORES: 1,
+					CORRESPONDENTES: 2,
+					ADMINISTRADORES: 0,
+					FINANCEIRO: 0,
+					DESATIVADOS: 0,
+				},
 				pessoas: pessoas.map(p => ({
 					...p,
 					ultimaAtividadeEm: null,
