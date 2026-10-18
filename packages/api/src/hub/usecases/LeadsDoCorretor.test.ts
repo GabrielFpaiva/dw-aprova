@@ -112,6 +112,24 @@ describe('hub · B02 leads do corretor', () => {
 		expect(contagem.TODOS).toBe(2)
 	})
 
+	it('podeEncerrar: verdadeiro nas etapas vivas, falso no sem possibilidade', async () => {
+		await lead('Novo', 'NOVO')
+		await lead('Pendente', 'CONTATO_PENDENTE')
+		await lead('Realizado', 'CONTATO_REALIZADO')
+		await lead('Avaliacao', 'EM_AVALIACAO')
+		await lead('Encerrado', 'SEM_POSSIBILIDADE')
+
+		const { leads } = await ler()
+
+		expect(leads.map(l => [l.cliente, l.podeEncerrar]).sort()).toEqual([
+			['Avaliacao', true],
+			['Encerrado', false],
+			['Novo', true],
+			['Pendente', true],
+			['Realizado', true],
+		])
+	})
+
 	it('o lead sem possibilidade não pode ser liberado: só reaberto', async () => {
 		await lead('Encerrado', 'SEM_POSSIBILIDADE')
 		await lead('Pendente', 'CONTATO_PENDENTE')

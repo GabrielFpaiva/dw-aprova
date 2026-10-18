@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { EstadoLead, OrigemDoLead, TriagemDoLead } from '@lead/enums'
 import { BaseError } from '@shared/types/BaseError'
-import { Lead } from './Lead'
+import { Lead, podeEncerrarSemPossibilidade } from './Lead'
 
 const CLIENTE_ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
 const CORRETOR_ID = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
@@ -731,3 +731,16 @@ function propsDe(lead: Lead) {
 		triagemDelegadaEm: lead.triagemDelegadaEm,
 	}
 }
+
+describe('podeEncerrarSemPossibilidade', () => {
+	it.each([
+		[EstadoLead.NOVO, true],
+		[EstadoLead.CONTATO_PENDENTE, true],
+		[EstadoLead.CONTATO_REALIZADO, true],
+		[EstadoLead.EM_AVALIACAO, true],
+		[EstadoLead.RECUPERADO, false],
+		[EstadoLead.SEM_POSSIBILIDADE, false],
+	])('%s: %p', (estado, esperado) => {
+		expect(podeEncerrarSemPossibilidade(estado)).toBe(esperado)
+	})
+})
