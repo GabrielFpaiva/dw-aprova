@@ -459,6 +459,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   e do encerrar interesse da B05, mas o `Visita.tsx` (o terceiro diálogo da tela) ficou com ele e
   com o secundário clicável — e a mesma correção passou a esperar a releitura com esse diálogo
   aberto, então um "Voltar" na espera deixava o `fechar()` atrasado fechar o diálogo seguinte. *#276.*
+  Aconteceu de novo na #280: a correção do foco chegou ao desfecho e ao encerrar, não à `Visita`; o
+  fechamento no 500 pós-commit chegou ao encerrar lead, não à liberação (B03). Quem despacha a
+  correção escreve a lista dos diálogos da tela, e quem corrige devolve a tabela diálogo × correção.
+  *#280.*
 - **Diálogo que fecha antes da releitura.** Fechar e só então reler deixa a linha velha à vista, com
   a ação ligada, por uma ida à API: a unidade bloqueada seguia com "Bloquear", o pedido decidido com
   "Autorizar acesso", e o segundo clique voltava 409. Depois da escrita, `await leitura.recarregar()`
@@ -656,6 +660,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 
 ### 6. Acessibilidade
 
+- **Diálogo cuja ação tira da página o botão que o abriu.** O `useFocoDoDialogo` devolve o foco a
+  quem estava ativo na abertura; quando a escrita, relida antes de fechar, remove esse botão (o
+  "Encerrar" com `podeEncerrar` falso, o "Liberar" do lead recuperado, a ação da linha que troca de
+  chave), o `focus()` age sobre um nó solto e o teclado volta ao começo da página. Quem abre passa
+  `focoDeRetorno` (a região da lista, com `tabIndex={-1}`); sem ele, o `Dialogo` cai no primeiro
+  focável da tela, não no `body`. *#280, B02 e B05.*
 - **Modal sem foco.** `aria-modal` promete: foco vai para dentro ao abrir, Tab/Shift+Tab ficam
   dentro, e ao fechar o foco volta para quem abriu. *#107, `Visualizador`.* Vale também para o diálogo
   feito à mão (com `FundoDoDialogo` + `CartaoDoDialogo`, sem o `Dialogo`): ele usa o `useFocoDoDialogo`
