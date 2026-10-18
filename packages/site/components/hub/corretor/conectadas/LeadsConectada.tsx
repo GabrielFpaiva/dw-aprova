@@ -1,6 +1,5 @@
 'use client'
 
-import { PhoneCall } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { casaComABusca } from '@/lib/hub/buscaNaCarteira'
@@ -139,7 +138,6 @@ export function LeadsDoCorretorConectada({ iniciais, nome }: { iniciais: string;
 		ativa: 'leads' as const,
 		iniciais,
 		...NAVBAR_DO_CORRETOR,
-		acao: { rotulo: 'Registrar contato', icone: PhoneCall },
 	}
 
 	const dados = leitura.estado === 'pronta' ? leitura.dados : null

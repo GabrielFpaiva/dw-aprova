@@ -171,7 +171,7 @@ test.describe('Hub · navegação sem recarregar a página', () => {
 		await expect(page.getByText('Interesse recebido').first()).toBeVisible({ timeout: 200 })
 	})
 
-	test('um controle ainda sem destino leva à G06 sem recarregar, e o Voltar volta', async ({ page }) => {
+	test('o link do painel da B02 leva ao follow-up mensal sem recarregar', async ({ page }) => {
 		const carregamentos = contarCarregamentos(page)
 		await montarApi(page)
 		await entrar(page)
@@ -192,14 +192,10 @@ test.describe('Hub · navegação sem recarregar a página', () => {
 		)
 		await page.getByRole('navigation').getByRole('link', { name: 'Leads' }).click()
 		await expect(page).toHaveURL(/\/dwhub\/leads$/)
-		// a ação da navbar dos leads do corretor ainda é uma pendência (`pendente()`); o "Iniciar
-		// negociação" do estoque, o exemplo de antes, ganhou diálogo em 29/09 (A6)
-		await page.getByRole('button', { name: 'Registrar contato' }).click()
-		await expect(page).toHaveURL(/\/dwhub\/em-construcao\/registrar-contato-pela-navbar$/)
-
-		// o `referrer` é o do login; quem diz que o passo anterior é do Hub é a navegação no client
-		await page.getByRole('button', { name: 'Voltar' }).click()
-		await expect(page).toHaveURL(/\/dwhub\/leads$/)
+		// nenhum controle do Hub leva mais à G06 (task 101); o link do painel "Fila de leads" é um `Link`,
+		// que navega pelo router: o documento não carrega de novo
+		await page.getByRole('link', { name: 'Follow-up mensal' }).click()
+		await expect(page).toHaveURL(/\/dwhub\/follow-ups$/)
 
 		expect(carregamentos.total).toBe(1)
 	})

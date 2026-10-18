@@ -1,11 +1,10 @@
 'use client'
 
-import { Funnel, KeyRound, MessageSquareText, PhoneCall, ShieldCheck } from 'lucide-react'
+import { Funnel, KeyRound, MessageSquareText, ShieldCheck } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import Link from 'next/link'
 import { useRef } from 'react'
 import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
-import { pendente } from '@/lib/hub/pendencias'
 import { Abas } from '../Abas'
 import { AreaDeTexto } from '../AreaDeTexto'
 import { Botao } from '../Botao'
@@ -129,11 +128,6 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 				...NAVBAR_DO_CORRETOR,
 				ativa: 'leads',
 				iniciais: props.iniciais,
-				acao: {
-					rotulo: 'Registrar contato',
-					icone: PhoneCall,
-					aoClicar: pendente('registrar-contato-pela-navbar'),
-				},
 			}}
 		>
 			<Cabecalho titulo="Meus leads" subtitulo={props.subtitulo}>
@@ -212,6 +206,7 @@ export function LeadsDoCorretor(props: LeadsDoCorretorProps) {
 			<Painel
 				titulo="Fila de leads"
 				subtitulo="Sua carteira · liberar a continuação não precisa de aprovação"
+				acao={{ rotulo: 'Follow-up mensal', href: '/dwhub/follow-ups' }}
 			>
 				<Tabela
 					respiro={12}

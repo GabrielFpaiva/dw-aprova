@@ -1,6 +1,5 @@
 'use client'
 
-import { CalendarPlus } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
@@ -142,7 +141,6 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 		ativa: 'clientes' as const,
 		iniciais,
 		...NAVBAR_DO_CORRETOR,
-		acao: { rotulo: 'Agendar visita', icone: CalendarPlus },
 	}
 	if (leitura.estado !== 'pronta')
 		return (

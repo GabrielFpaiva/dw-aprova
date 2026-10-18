@@ -1,7 +1,6 @@
-import { Building2, CalendarPlus, Info } from 'lucide-react'
+import { Building2, Info } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { comTodos, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
-import { pendente } from '@/lib/hub/pendencias'
 import { Avatar } from '../Avatar'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
@@ -92,11 +91,6 @@ export function Interesses(props: InteressesProps) {
 				...NAVBAR_DO_CORRETOR,
 				ativa: 'clientes',
 				iniciais: props.iniciais,
-				acao: {
-					rotulo: 'Agendar visita',
-					icone: CalendarPlus,
-					aoClicar: pendente('agendar-visita-pela-navbar'),
-				},
 			}}
 		>
 			<Cabecalho titulo="Interesses" subtitulo={props.subtitulo}>

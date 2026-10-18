@@ -18,24 +18,14 @@ export interface Pendencia {
 	talvezRemover?: true
 }
 
-export const PENDENCIAS = {
-	'registrar-contato-pela-navbar': {
-		titulo: 'Registrar contato pela barra',
-		telas: ['B02'],
-		falta: 'Escolher o lead antes; a ação já existe na linha de cada lead.',
-		task: null,
-		talvezRemover: true,
-	},
-	'agendar-visita-pela-navbar': {
-		titulo: 'Agendar visita pela barra',
-		telas: ['B05'],
-		falta: 'Escolher o interesse antes; o agendamento já existe na linha de cada interesse.',
-		task: null,
-		talvezRemover: true,
-	},
-} as const satisfies Record<string, Pendencia>
+/**
+ * Vazia desde 18/10 (task 101): as duas barras redundantes saíram do desenho. A próxima pendência entra aqui
+ * (e o tipo de `PENDENCIAS` volta a `{...} as const satisfies Record<string, Pendencia>`).
+ */
+export const PENDENCIAS: Readonly<Record<string, Pendencia>> = {}
 
-export type IdDaPendencia = keyof typeof PENDENCIAS
+/** `never` com a lista vazia; quando a próxima pendência entrar, troque por a união dos ids (`keyof typeof`). */
+export type IdDaPendencia = never
 
 export function rotaDaPendencia(id: IdDaPendencia): string {
 	return `/dwhub/em-construcao/${id}`
@@ -54,7 +44,7 @@ export function pendenciaPorId(id: string): (Pendencia & { id: IdDaPendencia }) 
 
 /** A lista da página: primeiro o que não tem task, que é o que falta criar no backlog. */
 export function pendenciasEmOrdem(): (Pendencia & { id: IdDaPendencia })[] {
-	return (Object.keys(PENDENCIAS) as IdDaPendencia[])
+	return Object.keys(PENDENCIAS)
 		.map(id => ({ id, ...PENDENCIAS[id] }) as Pendencia & { id: IdDaPendencia })
 		.sort(
 			(a, b) =>
