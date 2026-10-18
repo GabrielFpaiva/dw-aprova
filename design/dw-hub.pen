@@ -1,5 +1,5 @@
 {
-  "version": "2.19",
+  "version": "2.20",
   "children": [
     {
       "type": "frame",
@@ -9134,6 +9134,19 @@
               "descendants": {
                 "mJ1pX": {
                   "content": "Gerentes  2",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
+              "id": "VeQcg",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Financeiro  0",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Financeiro  0",
                   "fill": "$text-secondary"
                 }
               }
@@ -89175,6 +89188,19 @@
               }
             },
             {
+              "id": "kDA6u",
+              "type": "ref",
+              "ref": "f89ylV",
+              "name": "Financeiro  0",
+              "stroke": "#00000000",
+              "descendants": {
+                "mJ1pX": {
+                  "content": "Financeiro  0",
+                  "fill": "$text-secondary"
+                }
+              }
+            },
+            {
               "id": "es6kO",
               "type": "ref",
               "ref": "f89ylV",
@@ -116729,7 +116755,7 @@
             "type": "image",
             "enabled": true,
             "url": "../packages/site/public/hero/ceu.jpg",
-            "mode": "fill"
+            "mode": "cover"
           },
           "layout": "none",
           "children": [
@@ -116743,7 +116769,7 @@
                 "type": "image",
                 "enabled": true,
                 "url": "../packages/site/public/hero/predio.png",
-                "mode": "fill"
+                "mode": "cover"
               },
               "width": 806,
               "height": 560
@@ -116758,7 +116784,7 @@
                 "type": "image",
                 "enabled": true,
                 "url": "../packages/site/public/hero/nuvens-frente.png",
-                "mode": "fill"
+                "mode": "cover"
               },
               "width": 1440,
               "height": 800
@@ -116880,7 +116906,7 @@
               "type": "image",
               "enabled": true,
               "url": "../packages/site/public/empreendimentos/capa-pergolado-e-fachada.jpg",
-              "mode": "fill"
+              "mode": "cover"
             },
             {
               "type": "gradient",
@@ -117103,7 +117129,7 @@
                         "type": "image",
                         "enabled": true,
                         "url": "../packages/site/public/empreendimentos/imovel-vista-aerea-blocos.jpg",
-                        "mode": "fill"
+                        "mode": "cover"
                       },
                       "layout": "none",
                       "children": [
@@ -117348,7 +117374,7 @@
                         "type": "image",
                         "enabled": true,
                         "url": "../packages/site/public/empreendimentos/imovel-fachada-topo.jpg",
-                        "mode": "fill"
+                        "mode": "cover"
                       },
                       "layout": "none"
                     },
@@ -117531,7 +117557,7 @@
                         "type": "image",
                         "enabled": true,
                         "url": "../packages/site/public/empreendimentos/imovel-vista-aerea-estrutura.jpg",
-                        "mode": "fill"
+                        "mode": "cover"
                       },
                       "layout": "none"
                     },
@@ -118055,7 +118081,7 @@
               "type": "image",
               "enabled": true,
               "url": "../packages/site/public/empreendimentos/colaboradores-redario.jpg",
-              "mode": "fill"
+              "mode": "cover"
             },
             {
               "type": "gradient",
@@ -118912,7 +118938,7 @@
                 "type": "image",
                 "enabled": true,
                 "url": "../packages/site/public/brand/logo-marca-claro.png",
-                "mode": "fill"
+                "mode": "cover"
               },
               "width": 91,
               "height": 44
@@ -119036,7 +119062,7 @@
             "type": "image",
             "enabled": true,
             "url": "../packages/site/public/hero/ceu.jpg",
-            "mode": "fill"
+            "mode": "cover"
           },
           "layout": "none",
           "children": [
@@ -119050,7 +119076,7 @@
                 "type": "image",
                 "enabled": true,
                 "url": "../packages/site/public/hero/predio.png",
-                "mode": "fill"
+                "mode": "cover"
               },
               "width": 475,
               "height": 330
@@ -119065,7 +119091,7 @@
                 "type": "image",
                 "enabled": true,
                 "url": "../packages/site/public/hero/nuvens-frente.png",
-                "mode": "fill"
+                "mode": "cover"
               },
               "width": 780,
               "height": 433
@@ -119188,7 +119214,7 @@
               "type": "image",
               "enabled": true,
               "url": "../packages/site/public/empreendimentos/capa-pergolado-e-fachada.jpg",
-              "mode": "fill"
+              "mode": "cover"
             },
             {
               "type": "gradient",
@@ -119388,7 +119414,7 @@
                         "type": "image",
                         "enabled": true,
                         "url": "../packages/site/public/empreendimentos/imovel-vista-aerea-blocos.jpg",
-                        "mode": "fill"
+                        "mode": "cover"
                       },
                       "layout": "none",
                       "children": [
@@ -119633,7 +119659,7 @@
                         "type": "image",
                         "enabled": true,
                         "url": "../packages/site/public/empreendimentos/imovel-fachada-topo.jpg",
-                        "mode": "fill"
+                        "mode": "cover"
                       },
                       "layout": "none"
                     },
@@ -119816,7 +119842,7 @@
                         "type": "image",
                         "enabled": true,
                         "url": "../packages/site/public/empreendimentos/imovel-vista-aerea-estrutura.jpg",
-                        "mode": "fill"
+                        "mode": "cover"
                       },
                       "layout": "none"
                     },
@@ -120313,7 +120339,7 @@
               "type": "image",
               "enabled": true,
               "url": "../packages/site/public/empreendimentos/colaboradores-redario.jpg",
-              "mode": "fill"
+              "mode": "cover"
             },
             {
               "type": "gradient",
@@ -121090,7 +121116,7 @@
                 "type": "image",
                 "enabled": true,
                 "url": "../packages/site/public/brand/logo-marca-claro.png",
-                "mode": "fill"
+                "mode": "cover"
               },
               "width": 91,
               "height": 44
@@ -121156,7 +121182,7 @@
         "type": "image",
         "enabled": true,
         "url": "../packages/site/public/hero/ceu.jpg",
-        "mode": "fill"
+        "mode": "cover"
       },
       "layout": "none",
       "children": [
@@ -121179,7 +121205,7 @@
                 "type": "image",
                 "enabled": true,
                 "url": "../packages/site/public/hero/marca-predio.png",
-                "mode": "fill"
+                "mode": "cover"
               },
               "width": 700,
               "height": 339
@@ -121196,7 +121222,7 @@
             "type": "image",
             "enabled": true,
             "url": "../packages/site/public/hero/nuvens-frente.png",
-            "mode": "fill"
+            "mode": "cover"
           },
           "width": 1440,
           "height": 800
@@ -121225,7 +121251,7 @@
               "type": "image",
               "enabled": true,
               "url": "../packages/site/public/empreendimentos/como-funciona-abertura.jpg",
-              "mode": "fill"
+              "mode": "cover"
             },
             {
               "type": "gradient",
@@ -121445,7 +121471,7 @@
                     "type": "image",
                     "enabled": true,
                     "url": "../packages/site/public/empreendimentos/como-funciona-modelo.jpg",
-                    "mode": "fill"
+                    "mode": "cover"
                   },
                   "width": 480,
                   "height": 600
@@ -121975,7 +122001,7 @@
                         "type": "image",
                         "enabled": true,
                         "url": "../packages/site/public/empreendimentos/passo-redario-e-playground.jpg",
-                        "mode": "fill"
+                        "mode": "cover"
                       },
                       "width": "fill_container",
                       "height": 400
@@ -122139,7 +122165,7 @@
                 "type": "image",
                 "enabled": true,
                 "url": "../packages/site/public/brand/logo-marca-branco.png",
-                "mode": "fill"
+                "mode": "cover"
               },
               "width": 91,
               "height": 44
@@ -122280,7 +122306,7 @@
               "type": "image",
               "enabled": true,
               "url": "../packages/site/public/empreendimentos/como-funciona-abertura.jpg",
-              "mode": "fill"
+              "mode": "cover"
             },
             {
               "type": "gradient",
@@ -122476,7 +122502,7 @@
                 "type": "image",
                 "enabled": true,
                 "url": "../packages/site/public/empreendimentos/como-funciona-modelo.jpg",
-                "mode": "fill"
+                "mode": "cover"
               },
               "width": "fill_container",
               "height": 440
@@ -122954,7 +122980,7 @@
                 "type": "image",
                 "enabled": true,
                 "url": "../packages/site/public/empreendimentos/passo-redario-e-playground.jpg",
-                "mode": "fill"
+                "mode": "cover"
               },
               "width": "fill_container",
               "height": 240
@@ -123114,7 +123140,7 @@
                 "type": "image",
                 "enabled": true,
                 "url": "../packages/site/public/brand/logo-marca-branco.png",
-                "mode": "fill"
+                "mode": "cover"
               },
               "width": 91,
               "height": 44
@@ -123189,7 +123215,7 @@
               "type": "image",
               "enabled": true,
               "url": "../packages/site/public/empreendimentos/duvidas-piscina-e-espreguicadeiras.jpg",
-              "mode": "fill"
+              "mode": "cover"
             },
             {
               "type": "gradient",
@@ -124101,7 +124127,7 @@
                 "type": "image",
                 "enabled": true,
                 "url": "../packages/site/public/brand/logo-marca-branco.png",
-                "mode": "fill"
+                "mode": "cover"
               },
               "width": 91,
               "height": 44
@@ -124242,7 +124268,7 @@
               "type": "image",
               "enabled": true,
               "url": "../packages/site/public/empreendimentos/duvidas-piscina-e-espreguicadeiras.jpg",
-              "mode": "fill"
+              "mode": "cover"
             },
             {
               "type": "gradient",
@@ -125103,7 +125129,7 @@
                 "type": "image",
                 "enabled": true,
                 "url": "../packages/site/public/brand/logo-marca-branco.png",
-                "mode": "fill"
+                "mode": "cover"
               },
               "width": 91,
               "height": 44
@@ -125178,7 +125204,7 @@
               "type": "image",
               "enabled": true,
               "url": "../packages/site/public/empreendimentos/colaboradores-redario.jpg",
-              "mode": "fill"
+              "mode": "cover"
             },
             {
               "type": "gradient",
@@ -125411,7 +125437,7 @@
                             "type": "image",
                             "enabled": true,
                             "url": "../packages/site/public/corretores/diego-sitonio.jpeg",
-                            "mode": "fill"
+                            "mode": "cover"
                           },
                           "width": 240,
                           "height": 360
@@ -125618,7 +125644,7 @@
                             "type": "image",
                             "enabled": true,
                             "url": "../packages/site/public/corretores/william-honorio.jpeg",
-                            "mode": "fill"
+                            "mode": "cover"
                           },
                           "width": 240,
                           "height": 360
@@ -125966,7 +125992,7 @@
                         "type": "image",
                         "enabled": true,
                         "url": "../packages/site/public/corretores/diego-sitonio.jpeg",
-                        "mode": "fill"
+                        "mode": "cover"
                       },
                       "width": 213,
                       "height": 320
@@ -126099,7 +126125,7 @@
                         "type": "image",
                         "enabled": true,
                         "url": "../packages/site/public/corretores/william-honorio.jpeg",
-                        "mode": "fill"
+                        "mode": "cover"
                       },
                       "width": 213,
                       "height": 320
@@ -126234,7 +126260,7 @@
                 "type": "image",
                 "enabled": true,
                 "url": "../packages/site/public/brand/logo-marca-branco.png",
-                "mode": "fill"
+                "mode": "cover"
               },
               "width": 91,
               "height": 44
@@ -126375,7 +126401,7 @@
               "type": "image",
               "enabled": true,
               "url": "../packages/site/public/empreendimentos/colaboradores-redario.jpg",
-              "mode": "fill"
+              "mode": "cover"
             },
             {
               "type": "gradient",
@@ -126645,7 +126671,7 @@
                             "type": "image",
                             "enabled": true,
                             "url": "../packages/site/public/corretores/diego-sitonio.jpeg",
-                            "mode": "fill"
+                            "mode": "cover"
                           },
                           "width": 200,
                           "height": 300
@@ -126797,7 +126823,7 @@
                             "type": "image",
                             "enabled": true,
                             "url": "../packages/site/public/corretores/william-honorio.jpeg",
-                            "mode": "fill"
+                            "mode": "cover"
                           },
                           "width": 200,
                           "height": 300
@@ -127134,7 +127160,7 @@
                         "type": "image",
                         "enabled": true,
                         "url": "../packages/site/public/corretores/diego-sitonio.jpeg",
-                        "mode": "fill"
+                        "mode": "cover"
                       },
                       "width": 213,
                       "height": 320
@@ -127267,7 +127293,7 @@
                         "type": "image",
                         "enabled": true,
                         "url": "../packages/site/public/corretores/william-honorio.jpeg",
-                        "mode": "fill"
+                        "mode": "cover"
                       },
                       "width": 213,
                       "height": 320
@@ -127402,7 +127428,7 @@
                 "type": "image",
                 "enabled": true,
                 "url": "../packages/site/public/brand/logo-marca-branco.png",
-                "mode": "fill"
+                "mode": "cover"
               },
               "width": 91,
               "height": 44
@@ -127484,7 +127510,7 @@
             "type": "image",
             "enabled": true,
             "url": "../packages/site/public/brand/logo-marca-claro.png",
-            "mode": "fill"
+            "mode": "cover"
           },
           "width": 91,
           "height": 44
