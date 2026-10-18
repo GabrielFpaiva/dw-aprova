@@ -63,7 +63,7 @@ test('novo empreendimento: o 500 depois do commit diz que pode ter sido concluí
 
 	await expect(
 		page.getByText(
-			'O pedido chegou ao servidor e pode já ter sido concluído. Confira a tela antes de tentar de novo.',
+			'O pedido chegou ao servidor e pode já ter sido concluído. Confira em Imóveis antes de criar de novo.',
 		),
 	).toBeVisible()
 	expect(posts).toHaveLength(1)
