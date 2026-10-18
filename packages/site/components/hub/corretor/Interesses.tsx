@@ -11,6 +11,11 @@ import { Seletor } from '../Seletor'
 import { Selo, type TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
 import { NAVBAR_DO_CORRETOR } from './conectadas/navbar'
+import { DialogoDeDesfecho, type DialogoDeDesfechoProps } from './DialogoDeDesfecho'
+import {
+	DialogoDeEncerrarInteresse,
+	type DialogoDeEncerrarInteresseProps,
+} from './DialogoDeEncerrarInteresse'
 import { Visita, type VisitaProps } from './Visita'
 
 export type SituacaoDoInteresse =
@@ -33,7 +38,7 @@ export const SITUACAO_DO_INTERESSE: Record<SituacaoDoInteresse, { rotulo: string
 
 /** O que a linha oferece. `null` no rótulo desliga o botão (ver as lacunas na spec). */
 export interface AcaoDaLinha {
-	id: 'AGENDAR' | 'ATENDER' | 'REAGENDAR' | 'CANCELAR' | 'INICIAR_NEGOCIACAO'
+	id: 'AGENDAR' | 'ATENDER' | 'REAGENDAR' | 'CANCELAR' | 'INICIAR_NEGOCIACAO' | 'DESFECHO' | 'ENCERRAR'
 	rotulo: string
 	/**
 	 * "Cancelar" sai em $danger. "Iniciar negociação" sai em verde cheio com texto branco desde a
@@ -68,6 +73,10 @@ export interface InteressesProps {
 	interesses: InteresseNaFila[]
 	/** Aberto, vira a B06 (agendar), a B11 (reagendar) ou a B13 (cancelar), por cima da lista. */
 	visita?: VisitaProps
+	/** Aberto, o diálogo do desfecho da visita, por cima da lista. */
+	desfecho?: DialogoDeDesfechoProps
+	/** Aberto, a confirmação de encerrar o interesse, por cima da lista. */
+	encerrar?: DialogoDeEncerrarInteresseProps
 	aoAlternarEncerrados?: () => void
 	aoAgir?: (interesseId: string, acao: AcaoDaLinha['id']) => void
 	/** A ação em andamento (`"<id>:<acao>"`): o botão dela gira. */
@@ -160,7 +169,11 @@ export function Interesses(props: InteressesProps) {
 					))}
 				</div>
 			</Painel>
-			<AnimatePresence>{props.visita ? <Visita {...props.visita} /> : null}</AnimatePresence>
+			<AnimatePresence>
+				{props.visita ? <Visita {...props.visita} /> : null}
+				{props.desfecho ? <DialogoDeDesfecho {...props.desfecho} /> : null}
+				{props.encerrar ? <DialogoDeEncerrarInteresse {...props.encerrar} /> : null}
+			</AnimatePresence>
 		</TelaHub>
 	)
 }

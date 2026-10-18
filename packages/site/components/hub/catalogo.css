@@ -4795,6 +4795,21 @@ html:has(.dwhub-fundo-escurecido) {
 		max-width: 100%;
 		max-height: calc(100dvh - 32px);
 	}
+
+	/* B05 (itens 1 e 2): até três ações por linha; descem para uma segunda linha em vez de estourar a largura. */
+	.dwhub-linha-interesse {
+		flex-wrap: wrap;
+	}
+
+	/* Base mínima: sem ela o `flex: 1` (base 0) nunca quebra a linha e o nome espreme; o que não cabe desce. */
+	.dwhub-linha-interesse-copy {
+		flex-basis: 160px;
+	}
+
+	.dwhub-linha-interesse-acoes {
+		flex-basis: 100%;
+		flex-wrap: wrap;
+	}
 }
 
 /*

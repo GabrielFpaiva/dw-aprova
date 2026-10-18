@@ -1,8 +1,8 @@
 'use client'
 
 import { CalendarPlus } from 'lucide-react'
-import { useState } from 'react'
-import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { useCallback, useRef, useState } from 'react'
+import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import {
 	acoesDaLinha,
@@ -10,6 +10,9 @@ import {
 	erroDoCancelamento,
 	mensagemDaVisita,
 	mensagemDoAtendimento,
+	mensagemDoDesfecho,
+	mensagemDoEncerramento,
+	releDepoisDe,
 } from '@/lib/hub/filaDeInteresses'
 import { caminhoComFiltros, lerId, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
 import { data as dataPorExtenso, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
@@ -18,7 +21,7 @@ import { destinoDaNovaNegociacao } from '@/lib/hub/novaNegociacao'
 import { detalheDoImovel } from '@/lib/hub/preferenciaDeAndar'
 import { useAcao } from '@/lib/hub/useAcao'
 import { useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
-import { ErroFlutuante } from '../../AvisoFlutuante'
+import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
 import type { AcaoDaLinha, InteresseNaFila, SituacaoDoInteresse } from '../Interesses'
@@ -96,6 +99,11 @@ function quandoPorExtenso(visita: VisitaLida, unidade: string): string {
 	return `${dia.charAt(0).toUpperCase() + dia.slice(1)}, ${data.slice(0, 5)} às ${hora} · ${unidade}`
 }
 
+/** O diálogo de desfecho ou de encerrar aberto. Guarda o que o diálogo mostra: a releitura pode tirar a linha. */
+type Outro =
+	| { tipo: 'DESFECHO'; visitaId: string; detalhe: string }
+	| { tipo: 'ENCERRAR'; interesseId: string; cliente: string; unidade: string }
+
 /** B05, com os diálogos B06, B11 e B13. */
 export function InteressesConectada({ iniciais }: { iniciais: string }) {
 	const [encerrados, setEncerrados] = useState(false)
@@ -106,6 +114,16 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 	const [texto, setTexto] = useState('')
 	const [salvando, setSalvando] = useState(false)
 	const [erro, setErro] = useState<string | undefined>()
+	const [outro, setOutro] = useState<Outro | null>(null)
+	const [compareceu, setCompareceu] = useState<boolean | null>(null)
+	const [enviandoOutro, setEnviandoOutro] = useState(false)
+	const [erroDoOutro, setErroDoOutro] = useState<string | undefined>()
+	/** A recusa que fechou o diálogo de encerrar, sobre a lista relida até a próxima ação. */
+	const [erroDaTela, setErroDaTela] = useState<string | undefined>()
+	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
+	const limparAviso = useCallback(() => setAviso(null), [])
+	/** A trava é uma ref: dois toques no mesmo tick passariam pelo estado antes de ele mudar. */
+	const travaDoOutro = useRef(false)
 	/** "Atender" avança o interesse: um duplo clique avançava duas vezes (varredura de 28/09). */
 	const andamento = useAcao(mensagemDoAtendimento)
 
@@ -159,7 +177,31 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 		setAberto({ interesseId, modo })
 	}
 
+	const fecharOutro = () => {
+		setOutro(null)
+		setCompareceu(null)
+		setErroDoOutro(undefined)
+	}
+
 	const agir = async (interesseId: string, acao: AcaoDaLinha['id']) => {
+		setErroDaTela(undefined)
+		if (acao === 'DESFECHO') {
+			const alvo = interesses.find(i => i.id === interesseId)
+			if (!alvo?.visita) return
+			setCompareceu(null)
+			setErroDoOutro(undefined)
+			return setOutro({
+				tipo: 'DESFECHO',
+				visitaId: alvo.visita.id,
+				detalhe: quandoPorExtenso(alvo.visita, alvo.unidade),
+			})
+		}
+		if (acao === 'ENCERRAR') {
+			const alvo = interesses.find(i => i.id === interesseId)
+			if (!alvo) return
+			setErroDoOutro(undefined)
+			return setOutro({ tipo: 'ENCERRAR', interesseId, cliente: alvo.cliente, unidade: alvo.unidade })
+		}
 		if (acao === 'AGENDAR') return abrir(interesseId, 'AGENDAR')
 		if (acao === 'REAGENDAR') return abrir(interesseId, 'REAGENDAR')
 		if (acao === 'CANCELAR') return abrir(interesseId, 'CANCELAR')
@@ -176,6 +218,47 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 			} finally {
 				await leitura.recarregar()
 			}
+		})
+	}
+
+	/**
+	 * Confirma o desfecho ou o encerramento. Feito: relê, fecha e avisa. Recusa de linha velha (`releDepoisDe`):
+	 * relê por trás; o desfecho mostra o texto no diálogo, o encerramento fecha e deixa o texto sobre a lista
+	 * relida (padrão do `confirmarLiberacao`). Outra recusa: o texto fica no diálogo, aberto.
+	 */
+	const confirmarOutro = async () => {
+		if (!outro || travaDoOutro.current) return
+		if (outro.tipo === 'DESFECHO' && compareceu === null) return
+		travaDoOutro.current = true
+		setEnviandoOutro(true)
+		setErroDoOutro(undefined)
+		try {
+			if (outro.tipo === 'DESFECHO') {
+				await chamarApi(`/visitas/${outro.visitaId}/desfecho`, { metodo: 'POST', corpo: { compareceu } })
+			} else {
+				await chamarApi(`/interesses/${outro.interesseId}/encerrar`, { metodo: 'POST' })
+			}
+		} catch (falha) {
+			if (outro.tipo === 'DESFECHO') {
+				setErroDoOutro(mensagemDoDesfecho(falha))
+				if (releDepoisDe(falha)) leitura.recarregar()
+			} else if (releDepoisDe(falha)) {
+				await leitura.recarregar()
+				fecharOutro()
+				setErroDaTela(mensagemDoEncerramento(falha))
+			} else {
+				setErroDoOutro(mensagemDoEncerramento(falha))
+			}
+			return
+		} finally {
+			travaDoOutro.current = false
+			setEnviandoOutro(false)
+		}
+		await leitura.recarregar()
+		fecharOutro()
+		setAviso({
+			texto: outro.tipo === 'DESFECHO' ? 'Desfecho registrado.' : 'Interesse encerrado.',
+			chave: Date.now(),
 		})
 	}
 
@@ -218,7 +301,7 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 		} catch (falha) {
 			setErro(mensagemDaVisita(falha))
 			// A lista pode estar velha (visita ou interesse mudou em outra tela): relê por trás do diálogo.
-			if (falha instanceof ErroDaApi && falha.status === 409) leitura.recarregar()
+			if (releDepoisDe(falha)) leitura.recarregar()
 		} finally {
 			setSalvando(false)
 		}
@@ -231,7 +314,7 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 		unidade: descrever(i),
 		quando: esperaDesde(i.desdeEm, agora),
 		situacao: i.visita ? 'VISITA_MARCADA' : SITUACAO[i.estado],
-		acoes: acoesDaLinha(i.estado, i.visita !== null),
+		acoes: acoesDaLinha(i.estado, i.visita, agora),
 	}))
 
 	return (
@@ -252,6 +335,31 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 				}}
 				aoAgir={agir}
 				ocupada={andamento.ocupada}
+				desfecho={
+					outro?.tipo === 'DESFECHO'
+						? {
+								detalhe: outro.detalhe,
+								escolha: compareceu,
+								enviando: enviandoOutro,
+								erro: erroDoOutro,
+								aoEscolher: setCompareceu,
+								aoVoltar: fecharOutro,
+								aoConfirmar: confirmarOutro,
+							}
+						: undefined
+				}
+				encerrar={
+					outro?.tipo === 'ENCERRAR'
+						? {
+								cliente: outro.cliente,
+								unidade: outro.unidade,
+								enviando: enviandoOutro,
+								erro: erroDoOutro,
+								aoVoltar: fecharOutro,
+								aoConfirmar: confirmarOutro,
+							}
+						: undefined
+				}
 				visita={
 					escolhido && aberto
 						? {
@@ -280,7 +388,8 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 						: undefined
 				}
 			/>
-			<ErroFlutuante texto={andamento.erro} />
+			<ErroFlutuante texto={erroDaTela ?? andamento.erro} />
+			<AvisoFlutuante texto={aviso?.texto ?? null} chave={aviso?.chave} aoSumir={limparAviso} />
 		</EsmaeceAoRecarregar>
 	)
 }
