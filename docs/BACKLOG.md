@@ -318,6 +318,7 @@ tasks **40 a 52** (tabela acima, cada uma com spec). Ficam sem task própria: o 
 | #142 | Diálogos que não usam o `Dialogo` seguem sem gestão de foco |
 | 101-A | A B05 decide entre "Registrar desfecho" e "Cancelar" pelo relógio do aparelho: adiantado, o desfecho aparece antes da hora e a API recusa. Pede `agora` na leitura `/hub/corretor/interesses` (como o `agoraPeloServidor` da #189), que é mudança de API |
 | 101-A | O `DialogoDeCancelarPedido` liga o `disabled` nativo do primário enquanto envia (#134): o foco cai no `body` ao confirmar pelo teclado. Os dois diálogos novos da B05 já não fazem isso |
+| 101-A | O "Atender" da B05 (`mensagemDoAtendimento`, pelo `useAcao`) e os mapas de follow-up, Gerente e triagem dizem "A lista foi atualizada" depois de um `recarregar()` que esconde a falha (#226). A B07 e o resto da B05 já usam o `recarregarComResultado` |
 | #144 | A spec de 23/09 dos pedidos do titular ainda cita a resposta fixa com o banco; a decisão 12 a substitui |
 | decisão 2 | O Dono não tem ação de "dar corretor a este cliente" (só a transferência da carteira inteira); entra se o "fale com o Dono" virar rotina |
 
