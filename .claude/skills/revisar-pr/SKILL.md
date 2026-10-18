@@ -549,6 +549,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   serve Gerente e corretor; o "Contrato assinado" só aparece ao corretor, e uma correção passou o
   texto "para o Gerente" ali: o corretor seria mandado conferir valores que só o Gerente muda, em
   laço. *#277, A25.*
+- **Flag em dois lados com ordem obrigatória de ligar.** A PR documenta a ordem e também o **sintoma
+  de cada ordem errada** e como desfazer. Com `AUTH_EXIGIR_AAL2=true` na API e o
+  `NEXT_PUBLIC_EXIGIR_2FA` desligado no site, todo papel interno entra, o `/equipe/me` volta 401, o
+  site manda ao login com "sessão encerrada" e o laço se repete sem caminho para ativar o fator;
+  desfaz desligando a flag da API. *#279.*
 - **Botão que leva a um destino que não resolve.** O aviso diz "falta documento", o botão abre a
   B09, e a B09 não oferece anexar para aquela negociação. Leve o contexto (negociação, tipo) e
   garanta a ação no destino. *#103.*
@@ -633,6 +638,14 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   volta a ele por `destinoDepoisDoLogin` (`lib/auth/destino.ts`), que só aceita caminho do Hub do
   próprio site: o destino vem da URL, e um link com `?destino=//outro.site` seria redirecionamento
   aberto. O "Sair" do menu não leva destino. *Task 43.*
+- **Saída de uma tela de entrada que traz `?destino=`.** O "Sair" de uma tela de entrada (o "Não é
+  você? Sair" da ativação do 2FA) é o caminho de **outra pessoa** até o login, e o destino é de quem
+  está no teclado: leve-o (`sair(comDestino('/dwhub/login', destino))`). O "Sair do menu sem destino"
+  vale para quem encerra o próprio trabalho. *#279.*
+- **Tela de entrada que monta sobre a sessão que ficou no navegador.** Uma tela que age na conta da
+  sessão guardada (ativar o 2FA, trocar a senha) mostra de quem é a conta e oferece sair antes de
+  agir: num computador compartilhado, a próxima pessoa cadastraria o próprio celular na conta de
+  outra. *#279, `/dwhub/ativar-duas-etapas`.*
 - **Texto de vazio que esquece o recorte de quem lê.** O "ainda não tem" vale para quem não tem nada, não
   para quem tem algo que a leitura escondeu deste leitor. A B16 tirava a negociação do corretor antigo
   (`negociacaoId` nulo, a B08 dele daria 404) e a aba dizia "Este cliente ainda não tem negociação." a um

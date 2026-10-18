@@ -32,6 +32,7 @@ interface Claims {
 	email?: string
 	papel?: unknown
 	app_metadata?: Record<string, unknown>
+	aal?: unknown
 }
 
 async function assinar(claims: Claims, opcoes: { expira?: string; segredo?: string } = {}) {
@@ -199,5 +200,29 @@ describe('verifyToken', () => {
 	it('aceita GERENTE', async () => {
 		const token = await assinar({ sub: ID, email: 'gerente@dw.com', app_metadata: { papel: 'GERENTE' } })
 		expect((await verifyToken(token)).papel).toBe(Papel.GERENTE)
+	})
+
+	/**
+	 * Task 101-F: o nível da sessão (`aal`) é o que diz se o segundo fator foi conferido. O middleware o
+	 * usa para recusar o Hub sem 2FA quando `AUTH_EXIGIR_AAL2=true`.
+	 */
+	it('lê o aal2 da sessão que passou pelo segundo fator', async () => {
+		const token = await assinar({ sub: ID, email: 'ana@dwaprova.com.br', papel: Papel.CORRETOR, aal: 'aal2' })
+		expect((await verifyToken(token)).aal).toBe('aal2')
+	})
+
+	it('lê o aal1 da sessão só com senha', async () => {
+		const token = await assinar({ sub: ID, email: 'ana@dwaprova.com.br', papel: Papel.CORRETOR, aal: 'aal1' })
+		expect((await verifyToken(token)).aal).toBe('aal1')
+	})
+
+	it('deixa o aal indefinido quando o token não traz', async () => {
+		const token = await assinar({ sub: ID, email: 'ana@dwaprova.com.br', papel: Papel.CORRETOR })
+		expect((await verifyToken(token)).aal).toBeUndefined()
+	})
+
+	it('deixa o aal indefinido quando o valor não é um nível conhecido', async () => {
+		const token = await assinar({ sub: ID, email: 'ana@dwaprova.com.br', papel: Papel.CORRETOR, aal: 'aal3' })
+		expect((await verifyToken(token)).aal).toBeUndefined()
 	})
 })

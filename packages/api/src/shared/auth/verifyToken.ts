@@ -82,5 +82,7 @@ export async function verifyToken(token: string): Promise<AuthenticatedUser> {
 	const papel = papelVigente(bruto)
 	if (!papel) throw naoAutenticado('token sem papel conhecido')
 
-	return { id, email, papel }
+	const aal = payload.aal === 'aal1' || payload.aal === 'aal2' ? payload.aal : undefined
+
+	return { id, email, papel, aal }
 }

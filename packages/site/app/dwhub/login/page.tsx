@@ -5,7 +5,8 @@ import { AlertCircle, Lock, LogIn, Mail } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useEffect, useState } from 'react'
 import { type AuthErrors, entrar } from '@/lib/auth'
-import { comDestino, destinoDaBusca } from '@/lib/auth/destino'
+import { destinoDaBusca } from '@/lib/auth/destino'
+import { telaDoRumo } from '@/lib/auth/login'
 import { avisoDoLogin } from '@/lib/auth/sair'
 import { AuthLayout } from '../components/AuthLayout'
 import './login.css'
@@ -16,9 +17,10 @@ import './login.css'
  * textos padrao do componente (secao "Lateral" do doc).
  *
  * Auth 100% client-side contra o Supabase via `entrar()` — ver packages/site/lib/auth.
- * O contrato de navegacao pos-login (precisaMfa -> /dwhub/duas-etapas, senao -> /dwhub) e
- * responsabilidade desta tela mesmo que as rotas de destino ainda nao existam. Com `?destino=` (o
- * layout protegido manda quem chegou sem sessao), vai a ele, e o 2FA o leva adiante (task 43).
+ * A tela seguinte vem do `rumo` de `entrar()`: o Hub, o codigo do 2FA (/dwhub/duas-etapas) ou, para
+ * a conta sem fator com o 2FA exigido, a ativacao (/dwhub/ativar-duas-etapas, task 101-F). Com
+ * `?destino=` (o layout protegido manda quem chegou sem sessao), vai a ele, e o 2FA o leva adiante
+ * (task 43).
  */
 
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -27,8 +29,6 @@ const MENSAGENS_ERRO: Partial<Record<AuthErrors, string>> = {
 	CREDENCIAIS_INVALIDAS: 'E-mail ou senha incorretos.',
 	EMAIL_NAO_CONFIRMADO: 'Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada.',
 	MUITAS_TENTATIVAS: 'Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.',
-	MFA_NAO_CONFIGURADO:
-		'Sua conta ainda não concluiu a verificação em duas etapas. Abra o link de convite que você recebeu por e-mail para terminar a configuração, ou peça ajuda ao Gerente.',
 	ERRO_DESCONHECIDO: 'Não foi possível entrar agora. Tente novamente em instantes.',
 }
 
@@ -83,7 +83,7 @@ export default function LoginPage() {
 			return
 		}
 
-		router.push(resultado.precisaMfa ? comDestino('/dwhub/duas-etapas', destino) : destino)
+		router.push(telaDoRumo(resultado.rumo, destino))
 	}
 
 	return (

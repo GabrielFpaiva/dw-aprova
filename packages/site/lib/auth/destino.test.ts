@@ -35,6 +35,9 @@ describe('destinoDepoisDoLogin', () => {
 		'/dwhub/duas-etapas',
 		'/dwhub/convite/tok',
 		'/dwhub/recuperar-senha',
+		// task 101-F: a ativação do 2FA também é entrada; como destino, mandaria a pessoa a ela mesma
+		'/dwhub/ativar-duas-etapas',
+		'/dwhub/ativar-duas-etapas?destino=/dwhub/leads',
 	])
 		it(`${JSON.stringify(bruto)} vira o início do Hub`, () => {
 			expect(destinoDepoisDoLogin(bruto)).toBe('/dwhub')
