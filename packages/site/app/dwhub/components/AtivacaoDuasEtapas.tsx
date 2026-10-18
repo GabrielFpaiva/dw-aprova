@@ -5,6 +5,7 @@ import type { ClipboardEvent, FormEvent, KeyboardEvent } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { type AuthErrors, confirmarEnrollMfa, iniciarEnrollMfa } from '@/lib/auth'
 import '../convite/[token]/convite.css'
+import '../duas-etapas/duas-etapas.css'
 
 const TAMANHO_CODIGO = 6
 
@@ -13,6 +14,12 @@ interface AtivacaoDuasEtapasProps {
 	mensagens: Record<AuthErrors, string>
 	/** O fator foi confirmado e a sessão subiu para `aal2`. */
 	aoAtivar: () => void
+	/**
+	 * De quem é a sessão, com a saída. Só a `/dwhub/ativar-duas-etapas` passa: a sessão `aal1` sem fator
+	 * fica no navegador, e num computador compartilhado outra pessoa cairia na ativação da conta alheia.
+	 * No convite (04b) a conta acabou de ser criada no próprio link, e o markup da 04b não muda.
+	 */
+	conta?: { email: string | null; aoSair: () => void }
 }
 
 /**
@@ -22,7 +29,7 @@ interface AtivacaoDuasEtapasProps {
  *
  * Ao montar, abre o enroll e busca o QR — uma vez só.
  */
-export function AtivacaoDuasEtapas({ mensagens, aoAtivar }: AtivacaoDuasEtapasProps) {
+export function AtivacaoDuasEtapas({ mensagens, aoAtivar, conta }: AtivacaoDuasEtapasProps) {
 	const [factorId, setFactorId] = useState<string | null>(null)
 	const [qrCodeSvg, setQrCodeSvg] = useState<string | null>(null)
 	const [carregandoQr, setCarregandoQr] = useState(false)
@@ -36,6 +43,13 @@ export function AtivacaoDuasEtapas({ mensagens, aoAtivar }: AtivacaoDuasEtapasPr
 	// da pessoa (loop de retry infinito contra o Supabase, que limita a 10 fatores por conta — cada
 	// tentativa cria um fator `unverified` novo).
 	const jaTentouEnrollRef = useRef(false)
+	const [saindo, setSaindo] = useState(false)
+
+	function aoSair() {
+		if (!conta || saindo) return
+		setSaindo(true)
+		conta.aoSair()
+	}
 
 	function tentarEnrollMfa() {
 		setCarregandoQr(true)
@@ -114,6 +128,15 @@ export function AtivacaoDuasEtapas({ mensagens, aoAtivar }: AtivacaoDuasEtapasPr
 
 	return (
 		<form className="dwhub-convite-form" onSubmit={aoConfirmarMfa}>
+			{conta ? (
+				<div className="dwhub-mfa-rodape">
+					{conta.email ? <p className="dwhub-convite-ajuda">Ativando para {conta.email}</p> : null}
+					{/* `type="button"`: dentro do form, o Enter numa caixa de dígito não pode virar "sair" */}
+					<button type="button" className="dwhub-mfa-reenviar" disabled={saindo} onClick={aoSair}>
+						{saindo ? 'Saindo…' : 'Não é você? Sair'}
+					</button>
+				</div>
+			) : null}
 			<div className="dwhub-convite-cartao">
 				<div className="dwhub-convite-cartao-cabecalho">
 					<span className="dwhub-convite-cartao-icone">

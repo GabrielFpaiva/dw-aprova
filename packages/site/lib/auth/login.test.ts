@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { entrar, rumoDoHub, telaDoRumo } from './login'
+import { emailDaSessao, entrar, rumoDoHub, telaDoRumo } from './login'
 
 /**
  * Task 101-F: com o 2FA exigido, quem já tem conta e não tem fator ia embora com a sessão encerrada
@@ -19,7 +19,9 @@ function clienteFalso({ nivel, comSessao = true }: { nivel: Nivel; comSessao?: b
 	const cliente = {
 		auth: {
 			signInWithPassword: async () => ({ error: null }),
-			getSession: async () => ({ data: { session: comSessao ? { access_token: 't' } : null } }),
+			getSession: async () => ({
+				data: { session: comSessao ? { access_token: 't', user: { email: 'ana@dwaprova.com.br' } } : null },
+			}),
 			signOut: async () => {
 				chamadas.signOut++
 				return { error: null }
@@ -132,5 +134,17 @@ describe('auth · a tela de cada rumo leva o destino', () => {
 
 	it('liberado é o próprio destino', () => {
 		expect(telaDoRumo('liberado', '/dwhub/clientes')).toBe('/dwhub/clientes')
+	})
+})
+
+describe('auth · o e-mail da sessão, para a ativação dizer de quem é a conta', () => {
+	it('com sessão, o e-mail dela', async () => {
+		const { cliente } = clienteFalso({ nivel: SEM_FATOR })
+		expect(await emailDaSessao({ cliente })).toBe('ana@dwaprova.com.br')
+	})
+
+	it('sem sessão, nenhum', async () => {
+		const { cliente } = clienteFalso({ nivel: SEM_FATOR, comSessao: false })
+		expect(await emailDaSessao({ cliente })).toBeNull()
 	})
 })

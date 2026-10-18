@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import type { AuthErrors } from '@/lib/auth'
 import { destinoDaBusca } from '@/lib/auth/destino'
-import { rumoDoHub, telaDoRumo } from '@/lib/auth/login'
+import { emailDaSessao, rumoDoHub, telaDoRumo } from '@/lib/auth/login'
+import { sair } from '@/lib/auth/sair'
 import { AtivacaoDuasEtapas } from '../components/AtivacaoDuasEtapas'
 import { AuthLayout } from '../components/AuthLayout'
 
@@ -19,6 +20,10 @@ import { AuthLayout } from '../components/AuthLayout'
  * Fica fora do `(protegido)`, senão o guard mandaria a própria tela para cá de novo. Por isso confere a
  * sessão ela mesma, com o mesmo `rumoDoHub`: sem sessão vai ao login; já com fator, ao código ou ao
  * destino (não cria um segundo fator); com o 2FA desligado, direto ao destino.
+ *
+ * A sessão `aal1` sem fator fica no navegador: num computador compartilhado, quem abrisse o Hub depois
+ * cairia aqui na conta alheia e cadastraria o próprio celular. Por isso a tela diz de quem é a conta e
+ * oferece "Não é você? Sair", e o passo (que abre o enroll ao montar) só monta depois de lido o e-mail.
  */
 
 const MENSAGENS: Record<AuthErrors, string> = {
@@ -40,7 +45,8 @@ export default function AtivarDuasEtapasPage() {
 	const router = useRouter()
 	const [destino, setDestino] = useState('/dwhub')
 	// O passo só aparece depois de conferida a sessão: abrir o enroll de quem já tem fator criaria outro.
-	const [podeAtivar, setPodeAtivar] = useState(false)
+	// E com o e-mail já lido, para a tela nunca abrir o enroll sem dizer de quem é a conta.
+	const [ativacao, setAtivacao] = useState<{ email: string | null } | null>(null)
 
 	useEffect(() => {
 		let cancelado = false
@@ -48,9 +54,9 @@ export default function AtivarDuasEtapasPage() {
 		const destinoDaUrl = destinoDaBusca(window.location.search)
 		setDestino(destinoDaUrl)
 
-		rumoDoHub().then(rumo => {
+		Promise.all([rumoDoHub(), emailDaSessao()]).then(([rumo, email]) => {
 			if (cancelado) return
-			if (rumo === 'ativar-duas-etapas') setPodeAtivar(true)
+			if (rumo === 'ativar-duas-etapas') setAtivacao({ email })
 			else router.replace(telaDoRumo(rumo, destinoDaUrl))
 		})
 		return () => {
@@ -68,8 +74,12 @@ export default function AtivarDuasEtapasPage() {
 				<p>O DW Hub passou a pedir um código do aplicativo autenticador para entrar. Ative uma vez e siga.</p>
 			</div>
 
-			{podeAtivar ? (
-				<AtivacaoDuasEtapas mensagens={MENSAGENS} aoAtivar={() => router.replace(destino)} />
+			{ativacao ? (
+				<AtivacaoDuasEtapas
+					mensagens={MENSAGENS}
+					aoAtivar={() => router.replace(destino)}
+					conta={{ email: ativacao.email, aoSair: () => sair() }}
+				/>
 			) : (
 				<p className="dwhub-convite-ajuda">Verificando a sua sessão…</p>
 			)}

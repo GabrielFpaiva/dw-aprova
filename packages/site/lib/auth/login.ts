@@ -84,3 +84,15 @@ export async function rumoDoHub({ cliente, exigir2fa = EXIGIR_2FA }: Dependencia
 
 	return rumoDaSessao(data)
 }
+
+/**
+ * O e-mail da sessão aberta no navegador, ou `null` sem sessão. A ativação do 2FA o mostra antes do QR
+ * (task 101-F): a sessão `aal1` de uma conta sem fator fica no navegador, e num computador compartilhado
+ * quem abrisse o Hub em seguida cairia na ativação da conta alheia e cadastraria o próprio celular.
+ * Lido da sessão local (`getSession`), sem ida à rede.
+ */
+export async function emailDaSessao({ cliente }: Pick<Dependencias, 'cliente'> = {}): Promise<string | null> {
+	const supabase = cliente ?? obterClienteAuth()
+	const { data } = await supabase.auth.getSession()
+	return data.session?.user?.email ?? null
+}

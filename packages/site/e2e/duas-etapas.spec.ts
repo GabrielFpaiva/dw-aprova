@@ -267,6 +267,35 @@ test.describe('Ativar duas etapas — conta sem fator', { tag: '@2fa' }, () => {
 		await expect(page.getByRole('heading', { name: 'Ative a verificação em duas etapas' })).toHaveCount(0)
 	})
 
+	test('a ativação mostra de quem é a conta e oferece sair', async ({ page }) => {
+		await mockEnrollDeFatorMfa(page, { factorId: 'fator-novo-e2e', codigoCerto: CODIGO })
+		await entrarSemFator(page)
+		await expect(page).toHaveURL(/\/dwhub\/ativar-duas-etapas/)
+		await expect(page.getByRole('img', { name: /QR code/ })).toBeVisible()
+
+		await expect(page.getByText(/e2e@dwaprova\.com\.br/)).toBeVisible()
+		await expect(page.getByRole('button', { name: /Sair/ })).toBeVisible()
+	})
+
+	test('"Não é você? Sair" encerra a sessão e o Hub volta a pedir login', async ({ page }) => {
+		await mockEnrollDeFatorMfa(page, { factorId: 'fator-novo-e2e', codigoCerto: CODIGO })
+		await page.route(/\/auth\/v1\/logout/, route => route.fulfill({ status: 204, body: '' }))
+		await entrarSemFator(page)
+		await expect(page.getByRole('img', { name: /QR code/ })).toBeVisible()
+
+		await page.getByRole('button', { name: /Sair/ }).click()
+
+		await expect(page).toHaveURL(/\/dwhub\/login/)
+		expect(
+			await page.evaluate(() =>
+				Object.keys(localStorage).some(k => k.startsWith('sb-') && k.includes('auth-token')),
+			),
+		).toBe(false)
+
+		await page.goto('/dwhub')
+		await expect(page).toHaveURL(/\/dwhub\/login/)
+	})
+
 	test('sem sessão, a ativação manda ao login', async ({ page }) => {
 		await page.goto('/dwhub/ativar-duas-etapas')
 		await expect(page).toHaveURL(/\/dwhub\/login/)
