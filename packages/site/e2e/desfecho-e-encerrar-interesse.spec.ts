@@ -74,10 +74,12 @@ interface Falsa {
 	recusa: { sufixo: string; codigo: string } | null
 	/** O que a fila vira depois da recusa (a releitura mostra a verdade do servidor). */
 	aposRecusa: Fila | null
+	/** Se verdadeiro, a releitura da fila depois da recusa responde 500. */
+	releituraFalha: boolean
 }
 
 async function montar(page: Page, fila: Fila): Promise<Falsa> {
-	const api: Falsa = { leituras: 0, posts: [], fila, recusa: null, aposRecusa: null }
+	const api: Falsa = { leituras: 0, posts: [], fila, recusa: null, aposRecusa: null, releituraFalha: false }
 	await page.route(`${API}/**`, async route => {
 		const req = route.request()
 		if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
@@ -86,6 +88,7 @@ async function montar(page: Page, fila: Fila): Promise<Falsa> {
 			return responder(route, 200, { id: 'corretor-e2e', nome: 'Marcos Silva', papel: 'CORRETOR' })
 		if (caminho === '/hub/corretor/interesses' && req.method() === 'GET') {
 			api.leituras += 1
+			if (api.releituraFalha && api.posts.length > 0) return responder(route, 500, { error: 'ERRO_INTERNO' })
 			return responder(route, 200, leituraDaFila(api.fila))
 		}
 		const desfecho = caminho === `/visitas/${VISITA}/desfecho`
@@ -213,6 +216,26 @@ test('encerrar recusado com 409: o diálogo fecha, a fila é relida e o texto ap
 	await expect(page.getByText('Este interesse já foi encerrado. A lista foi atualizada.')).toBeVisible()
 	expect(api.leituras).toBeGreaterThan(leiturasAntes)
 	await expect(page.getByText('Ana Paula Santos')).toHaveCount(0)
+})
+
+test('encerrar recusado com 409 e releitura que falha (500): o texto não diz que a lista foi atualizada e manda atualizar a página', async ({
+	page,
+}) => {
+	const api = await montar(page, { interesses: [{ estado: 'CONTATO_REALIZADO', visita: null }] })
+	api.recusa = { sufixo: '/encerrar', codigo: 'TRANSICAO_DE_INTERESSE_INVALIDA' }
+	api.releituraFalha = true
+	await entrarEIrParaInteresses(page)
+	const leiturasAntes = api.leituras
+
+	await page.getByRole('button', { name: 'Encerrar', exact: true }).click()
+	const dialogo = page.getByRole('dialog', { name: 'Encerrar interesse' })
+	await dialogo.getByRole('button', { name: 'Encerrar interesse' }).click()
+
+	await expect(dialogo).toHaveCount(0)
+	await expect.poll(() => api.leituras).toBeGreaterThan(leiturasAntes)
+	await expect(page.getByText('Este interesse já foi encerrado.')).toBeVisible()
+	await expect(page.getByText('A lista foi atualizada')).toHaveCount(0)
+	await expect(page.getByText('Atualize a página para ver a situação de agora.')).toBeVisible()
 })
 
 test('interesse com visita viva no futuro: a linha não oferece Encerrar', async ({ page }) => {

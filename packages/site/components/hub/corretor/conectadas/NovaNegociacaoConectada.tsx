@@ -114,7 +114,6 @@ export function NovaNegociacaoConectada({
 			 * texto na tela: antes o `throw` sumia calado (anexo B, item 2).
 			 */
 			if (!ehCorridaPelaUnidade(falha)) {
-				setErro(mensagemDaNovaNegociacao(falha, cliente))
 				/**
 				 * O empreendimento saiu da venda: relida, a B07 já o mostra indisponível. A escolha se
 				 * fixa no alvo antes: sem ela, a marcação cairia na primeira opção disponível (outra
@@ -123,8 +122,12 @@ export function NovaNegociacaoConectada({
 				 */
 				if (empreendimentoSaiuDaVenda(falha)) {
 					setEscolhido(alvo.interesseId)
-					await leitura.recarregar()
+					// o texto só diz "lista atualizada" se a releitura deu certo; o erro entra depois dela
+					const relida = await leitura.recarregarComResultado()
+					setErro(mensagemDaNovaNegociacao(falha, cliente, relida))
+					return
 				}
+				setErro(mensagemDaNovaNegociacao(falha, cliente))
 				return
 			}
 			setTomada({

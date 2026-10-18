@@ -33,6 +33,16 @@ describe('hub · B07 erro ao confirmar o bloqueio (anexo B, item 2)', () => {
 		)
 	})
 
+	it('empreendimento fora da venda: "A lista foi atualizada." só com a releitura feita', () => {
+		const falha = new ErroDaApi(409, 'EMPREENDIMENTO_INDISPONIVEL')
+		expect(mensagemDaNovaNegociacao(falha, 'Thiago Souza', true)).toBe(
+			'Esse empreendimento saiu da venda. A lista foi atualizada.',
+		)
+		expect(mensagemDaNovaNegociacao(falha, 'Thiago Souza', false)).toBe(
+			'Esse empreendimento saiu da venda. Atualize a página para ver a situação de agora.',
+		)
+	})
+
 	it('sessão expirada pede para entrar de novo', () => {
 		expect(mensagemDaNovaNegociacao(new ErroDaApi(401, 'NAO_AUTENTICADO'), 'Thiago')).toBe(
 			// o texto de toda ação (`textoGeralDaAcao`, task 48)

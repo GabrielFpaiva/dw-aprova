@@ -243,9 +243,10 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 				}
 			} catch (falha) {
 				if (releDepoisDe(falha)) {
-					await leitura.recarregar()
+					// "A lista foi atualizada." só se a releitura deu certo (#226)
+					const relida = await leitura.recarregarComResultado()
 					fecharOutro()
-					setErroDaTela(mensagem(falha))
+					setErroDaTela(mensagem(falha, relida))
 				} else {
 					setErroDoOutro(mensagem(falha))
 				}
@@ -303,9 +304,9 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 			if (releDepoisDe(falha)) {
 				// A visita ou o interesse mudou em outra tela: o diálogo depende da linha, que a releitura pode tirar
 				// ou deixar sem visita (e o Reagendar mandaria /visitas/undefined). Fecha e deixa o texto na tela.
-				await leitura.recarregar()
+				const relida = await leitura.recarregarComResultado()
 				fechar()
-				setErroDaTela(mensagemDaVisita(falha))
+				setErroDaTela(mensagemDaVisita(falha, relida))
 			} else {
 				setErro(mensagemDaVisita(falha))
 			}

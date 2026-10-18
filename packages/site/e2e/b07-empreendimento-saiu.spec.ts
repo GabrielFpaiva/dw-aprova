@@ -51,7 +51,7 @@ function leitura(xDisponivel: boolean) {
 }
 
 async function montar(page: Page) {
-	const api = { leituras: 0, posts: [] as unknown[], xDisponivel: true }
+	const api = { leituras: 0, posts: [] as unknown[], xDisponivel: true, releituraFalha: false }
 	await page.route(`${API}/**`, async route => {
 		const req = route.request()
 		if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
@@ -60,6 +60,8 @@ async function montar(page: Page) {
 			return responder(route, 200, { id: 'corretor-e2e', nome: 'Marcos Silva', papel: 'CORRETOR' })
 		if (caminho === '/hub/corretor/negociacao/nova' && req.method() === 'GET') {
 			api.leituras += 1
+			// a releitura depois da recusa cai (500): a tela não pode dizer que a lista foi atualizada
+			if (api.releituraFalha && !api.xDisponivel) return responder(route, 500, { error: 'ERRO_INTERNO' })
 			return responder(route, 200, leitura(api.xDisponivel))
 		}
 		if (caminho === '/negociacoes' && req.method() === 'POST') {
@@ -111,4 +113,23 @@ test('B07: empreendimento de X sai da venda no POST (409): a marcação não pul
 	for (const botao of await page.getByRole('button', { name: 'Iniciar negociação' }).all())
 		await botao.click({ force: true, timeout: 1_000 }).catch(() => undefined)
 	expect.soft(api.posts, 'nenhum segundo POST').toHaveLength(1)
+})
+
+test('B07: o 409 seguido de releitura que falha (500) não diz que a lista foi atualizada e manda atualizar a página', async ({
+	page,
+}) => {
+	const api = await montar(page)
+	api.releituraFalha = true
+	await page.goto(`/dwhub/negociacoes/nova?cliente=${CLIENTE}&interesse=${INTERESSE_X}`)
+	await expect(page.getByRole('radio', { name: /Reserva do Vale/ })).toBeChecked()
+
+	await page.getByRole('button', { name: 'Iniciar negociação' }).last().click()
+	await expect.poll(() => api.posts.length).toBe(1)
+	// a releitura foi tentada e falhou
+	await expect.poll(() => api.leituras).toBeGreaterThan(1)
+
+	const alerta = page.getByRole('alert').filter({ hasText: 'Esse empreendimento saiu da venda.' })
+	await expect(alerta).toBeVisible()
+	await expect(alerta).not.toContainText('A lista foi atualizada')
+	await expect(alerta).toContainText('Atualize a página para ver a situação de agora.')
 })

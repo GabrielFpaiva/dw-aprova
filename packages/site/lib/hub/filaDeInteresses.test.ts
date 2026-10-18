@@ -121,6 +121,61 @@ describe('hub · B05 desfecho, encerramento e releitura', () => {
 		)
 	})
 
+	it('releitura que falhou: a frase "A lista foi atualizada." vira o pedido de atualizar a página', () => {
+		const pede = 'Atualize a página para ver a situação de agora.'
+		const visita = (codigo: string, status: number, relida: boolean) =>
+			mensagemDaVisita(new ErroDaApi(status, codigo), relida)
+		expect(visita('INTERESSE_ENCERRADO', 409, true)).toBe(
+			'Este interesse foi encerrado. A lista foi atualizada.',
+		)
+		expect(visita('INTERESSE_ENCERRADO', 409, false)).toBe(`Este interesse foi encerrado. ${pede}`)
+		expect(visita('TRANSICAO_DE_VISITA_INVALIDA', 409, true)).toBe(
+			'Esta visita mudou em outra tela. A lista foi atualizada.',
+		)
+		expect(visita('TRANSICAO_DE_VISITA_INVALIDA', 409, false)).toBe(
+			`Esta visita mudou em outra tela. ${pede}`,
+		)
+		expect(visita('VISITA_NAO_ENCONTRADA', 404, false)).toBe(`Esta visita mudou em outra tela. ${pede}`)
+		expect(visita('INTERESSE_NAO_ENCONTRADO', 404, true)).toBe(
+			'Este interesse não está mais na sua lista. A lista foi atualizada.',
+		)
+		expect(visita('INTERESSE_NAO_ENCONTRADO', 404, false)).toBe(
+			`Este interesse não está mais na sua lista. ${pede}`,
+		)
+		// texto sem a frase não muda
+		expect(visita('VISITA_NO_PASSADO', 422, false)).toBe(
+			'Essa data e hora já passaram. Escolha um horário futuro.',
+		)
+
+		const desfecho = (codigo: string, status: number, relida: boolean) =>
+			mensagemDoDesfecho(new ErroDaApi(status, codigo), relida)
+		expect(desfecho('TRANSICAO_DE_VISITA_INVALIDA', 409, true)).toBe(
+			'Esta visita ainda não começou ou já foi encerrada. A lista foi atualizada.',
+		)
+		expect(desfecho('TRANSICAO_DE_VISITA_INVALIDA', 409, false)).toBe(
+			`Esta visita ainda não começou ou já foi encerrada. ${pede}`,
+		)
+		expect(desfecho('VISITA_NAO_ENCONTRADA', 404, true)).toBe(
+			'Esta visita mudou em outra tela. A lista foi atualizada.',
+		)
+		expect(desfecho('VISITA_NAO_ENCONTRADA', 404, false)).toBe(`Esta visita mudou em outra tela. ${pede}`)
+
+		const encerra = (codigo: string, status: number, relida: boolean) =>
+			mensagemDoEncerramento(new ErroDaApi(status, codigo), relida)
+		expect(encerra('TRANSICAO_DE_INTERESSE_INVALIDA', 409, true)).toBe(
+			'Este interesse já foi encerrado. A lista foi atualizada.',
+		)
+		expect(encerra('TRANSICAO_DE_INTERESSE_INVALIDA', 409, false)).toBe(
+			`Este interesse já foi encerrado. ${pede}`,
+		)
+		expect(encerra('INTERESSE_NAO_ENCONTRADO', 404, true)).toBe(
+			'Este interesse não está mais na sua fila. A lista foi atualizada.',
+		)
+		expect(encerra('INTERESSE_NAO_ENCONTRADO', 404, false)).toBe(
+			`Este interesse não está mais na sua fila. ${pede}`,
+		)
+	})
+
 	it('relê a lista em 404 e 409, não em 422 nem em erro comum', () => {
 		expect(releDepoisDe(new ErroDaApi(404, 'X'))).toBe(true)
 		expect(releDepoisDe(new ErroDaApi(409, null))).toBe(true)

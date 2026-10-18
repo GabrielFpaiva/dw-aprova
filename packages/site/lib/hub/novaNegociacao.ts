@@ -34,7 +34,7 @@ const GENERICA = 'Não foi possível iniciar a negociação. Tente de novo.'
  * O texto de cada recusa do `POST /negociacoes` que não é a corrida (anexo B, item 2): antes, o
  * `throw` sumia calado e o botão só voltava a "Confirmar bloqueio".
  */
-export function mensagemDaNovaNegociacao(erro: unknown, cliente: string): string {
+export function mensagemDaNovaNegociacao(erro: unknown, cliente: string, relida = true): string {
 	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
 	const geral = textoGeralDaAcao(erro)
 	if (geral) return geral
@@ -51,7 +51,10 @@ export function mensagemDaNovaNegociacao(erro: unknown, cliente: string): string
 		case 'INTERESSE_NAO_ENCONTRADO':
 			return 'Esse interesse não está mais ativo. Atualize a página.'
 		case 'EMPREENDIMENTO_INDISPONIVEL':
-			return 'Esse empreendimento saiu da venda. A lista foi atualizada.'
+			// só diz "atualizada" se a releitura deu certo; com ela caída, a tela ainda mostra o dado velho
+			return relida
+				? 'Esse empreendimento saiu da venda. A lista foi atualizada.'
+				: 'Esse empreendimento saiu da venda. Atualize a página para ver a situação de agora.'
 		default:
 			return GENERICA
 	}

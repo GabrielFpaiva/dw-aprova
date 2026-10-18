@@ -49,6 +49,17 @@ export function acoesDaLinha(
 	]
 }
 
+const FRASE_DA_RELEITURA = 'A lista foi atualizada.'
+const FRASE_SEM_RELEITURA = 'Atualize a página para ver a situação de agora.'
+
+/**
+ * "A lista foi atualizada." só vale se a releitura deu certo: com ela caída, a tela ainda mostra o dado
+ * velho e a frase troca por mandar atualizar a página (#226, callback real que esconde a falha da releitura).
+ */
+function conforme(texto: string, relida: boolean): string {
+	return relida ? texto : texto.replace(FRASE_DA_RELEITURA, FRASE_SEM_RELEITURA)
+}
+
 const TEXTO_INTERESSE_FORA_DA_LISTA = 'Este interesse não está mais na sua lista. A lista foi atualizada.'
 
 /** O erro do "Atender": a etapa que a tela mostrava já não é a do interesse (outra aba chegou antes). */
@@ -74,12 +85,12 @@ const MENSAGEM_DA_VISITA: Record<string, string> = {
 }
 
 /** O texto do erro de agendar, reagendar ou cancelar a visita (anexo B, item 20): antes, um só para tudo. */
-export function mensagemDaVisita(erro: unknown): string {
+export function mensagemDaVisita(erro: unknown, relida = true): string {
 	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
 	const geral = textoGeralDaAcao(erro)
 	if (geral) return geral
 	const texto = erro instanceof ErroDaApi && erro.codigo ? MENSAGEM_DA_VISITA[erro.codigo] : undefined
-	return texto ?? 'Não foi possível salvar agora. Tente de novo.'
+	return texto ? conforme(texto, relida) : 'Não foi possível salvar agora. Tente de novo.'
 }
 
 /** O `CancelarVisita` exige 3 letras de motivo; a tela cobra antes, em vez de um `ENTRADA_INVALIDA` mudo. */
@@ -88,27 +99,27 @@ export function erroDoCancelamento(motivo: string): string | undefined {
 }
 
 /** O erro de registrar o desfecho da visita (D1). */
-export function mensagemDoDesfecho(erro: unknown): string {
+export function mensagemDoDesfecho(erro: unknown, relida = true): string {
 	const geral = textoGeralDaAcao(erro)
 	if (geral) return geral
 	if (erro instanceof ErroDaApi) {
 		if (erro.codigo === 'TRANSICAO_DE_VISITA_INVALIDA')
-			return 'Esta visita ainda não começou ou já foi encerrada. A lista foi atualizada.'
+			return conforme('Esta visita ainda não começou ou já foi encerrada. A lista foi atualizada.', relida)
 		if (erro.codigo === 'VISITA_NAO_ENCONTRADA')
-			return 'Esta visita mudou em outra tela. A lista foi atualizada.'
+			return conforme('Esta visita mudou em outra tela. A lista foi atualizada.', relida)
 	}
 	return 'Não foi possível registrar o desfecho. Tente de novo.'
 }
 
 /** O erro de encerrar o interesse (D2). */
-export function mensagemDoEncerramento(erro: unknown): string {
+export function mensagemDoEncerramento(erro: unknown, relida = true): string {
 	const geral = textoGeralDaAcao(erro)
 	if (geral) return geral
 	if (erro instanceof ErroDaApi) {
 		if (erro.codigo === 'TRANSICAO_DE_INTERESSE_INVALIDA')
-			return 'Este interesse já foi encerrado. A lista foi atualizada.'
+			return conforme('Este interesse já foi encerrado. A lista foi atualizada.', relida)
 		if (erro.codigo === 'INTERESSE_NAO_ENCONTRADO')
-			return 'Este interesse não está mais na sua fila. A lista foi atualizada.'
+			return conforme('Este interesse não está mais na sua fila. A lista foi atualizada.', relida)
 	}
 	return 'Não foi possível encerrar o interesse. Tente de novo.'
 }
