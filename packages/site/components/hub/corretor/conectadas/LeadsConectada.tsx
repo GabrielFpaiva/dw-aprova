@@ -93,7 +93,7 @@ const ESTADOS: readonly EstadoDoLead[] = [
 
 /**
  * Confirmar a B03. Liberou: relê a fila e só então fecha (fechado antes, o lead liberado ficava na lista
- * por um instante). Recusa de linha velha (`NADA_A_LIBERAR` e as outras de `liberacaoComLinhaVelha`):
+ * por um instante). Recusa de linha velha ou falha depois do commit (`NADA_A_LIBERAR`, `AUDITORIA_NAO_REGISTRADA` e as outras de `liberacaoComLinhaVelha`):
  * relê, fecha e deixa o erro sobre a lista relida — o diálogo aberto dizia "Atualize a página" com o
  * Liberar ainda habilitado (re-review da #183). O resto se corrige no diálogo e fica nele.
  */

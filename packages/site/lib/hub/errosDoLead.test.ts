@@ -61,6 +61,9 @@ describe('hub · o texto do erro ao liberar um lead (B03)', () => {
 			expect(liberacaoComLinhaVelha(erro(status, codigo))).toBe(true)
 			expect(mensagemDaLiberacao(erro(status, codigo))).not.toContain('Atualize')
 		}
+		// a falha depois do commit: a liberação pode já ter sido gravada, o diálogo não pode oferecer repetir
+		expect(liberacaoComLinhaVelha(erro(500, 'AUDITORIA_NAO_REGISTRADA'))).toBe(true)
+		expect(liberacaoComLinhaVelha(erro(500, 'SAIDA_INVALIDA'))).toBe(true)
 		expect(liberacaoComLinhaVelha(erro(422, 'MOTIVO_OBRIGATORIO'))).toBe(false)
 		expect(liberacaoComLinhaVelha(erro(409, 'JORNADA_NAO_ENCONTRADA'))).toBe(false)
 		expect(liberacaoComLinhaVelha(erro(500, null))).toBe(false)

@@ -91,6 +91,11 @@ async function montar(page: Page, fila: Fila): Promise<Falsa> {
 			if (api.releituraFalha && api.posts.length > 0) return responder(route, 500, { error: 'ERRO_INTERNO' })
 			return responder(route, 200, leituraDaFila(api.fila))
 		}
+		if (caminho === '/visitas' && req.method() === 'POST') {
+			api.posts.push({ caminho, corpo: req.postDataJSON() })
+			api.fila = { interesses: [{ estado: 'VISITA_AGENDADA', visita: visitaEm(24 * HORA) }] }
+			return responder(route, 200, { id: VISITA })
+		}
 		const desfecho = caminho === `/visitas/${VISITA}/desfecho`
 		const encerrar = caminho === `/interesses/${INTERESSE}/encerrar`
 		if ((desfecho || encerrar) && req.method() === 'POST') {
@@ -445,6 +450,30 @@ test('só com o teclado: fechar o diálogo do Encerrar interesse deixa o foco na
 
 	await expect(dialogo).toHaveCount(0)
 	await expect(page.getByText('Interesse encerrado.')).toBeVisible()
+	await expect
+		.poll(() => page.evaluate(() => document.activeElement !== document.body), {
+			message: 'o foco não pode cair no body depois de fechar',
+		})
+		.toBe(true)
+	expect(await painelDosInteresses(page).evaluate(el => el.contains(document.activeElement))).toBe(true)
+})
+
+test('só com o teclado: agendar a visita deixa o foco na fila, não no seletor do topo', async ({ page }) => {
+	await montar(page, { interesses: [{ estado: 'CONTATO_REALIZADO', visita: null }] })
+	await entrarEIrParaInteresses(page)
+
+	const linha = page.locator('.dwhub-linha-interesse')
+	await tabAte(page, linha.getByRole('button', { name: 'Agendar visita' }))
+	await page.keyboard.press('Enter')
+	const dialogo = page.getByRole('dialog', { name: 'Agendar visita' })
+	await expect(dialogo).toBeVisible()
+	await dialogo.getByRole('textbox', { name: 'Data', exact: true }).fill('05/09/2030')
+	await dialogo.getByRole('textbox', { name: 'Hora', exact: true }).fill('15:00')
+	await tabAte(page, dialogo.getByRole('button', { name: 'Agendar e avisar cliente' }))
+	await page.keyboard.press('Enter')
+
+	await expect(dialogo).toHaveCount(0)
+	await expect(linha.getByRole('button', { name: 'Reagendar' })).toBeVisible()
 	await expect
 		.poll(() => page.evaluate(() => document.activeElement !== document.body), {
 			message: 'o foco não pode cair no body depois de fechar',

@@ -21,8 +21,12 @@ const LINHA_VELHA: ReadonlySet<string> = new Set([
 	'LEAD_NAO_ENCONTRADO',
 ])
 
+/**
+ * Inclui a falha depois do commit (`aAcaoPodeTerAcontecido`): a liberação pode já estar gravada, e o diálogo
+ * aberto oferecia repetir (re-review da PR B, task 101). O texto dela vem do `textoGeralDaAcao`.
+ */
 export const liberacaoComLinhaVelha = (erro: unknown): boolean =>
-	erro instanceof ErroDaApi && !!erro.codigo && LINHA_VELHA.has(erro.codigo)
+	(erro instanceof ErroDaApi && !!erro.codigo && LINHA_VELHA.has(erro.codigo)) || aAcaoPodeTerAcontecido(erro)
 
 const DA_LIBERACAO: Record<string, string> = {
 	// sem jornada a destravar (review da #183): o lead vivo não segura mais a negociação (task 60)

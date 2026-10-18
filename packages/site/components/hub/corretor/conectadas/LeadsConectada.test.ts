@@ -52,6 +52,17 @@ describe('hub · B03 confirmar a liberação', () => {
 		}
 	})
 
+	it('a falha depois do commit também relê e fecha, com o texto da tela', async () => {
+		for (const codigo of ['AUDITORIA_NAO_REGISTRADA', 'SAIDA_INVALIDA']) {
+			const t = tela(async () => {
+				throw new ErroDaApi(500, codigo)
+			})
+			await confirmarLiberacao(t)
+			expect(t.passos.slice(0, 2)).toEqual(['reler', 'fechar'])
+			expect(t.passos[2]).toStartWith('na tela: ')
+		}
+	})
+
 	it('o que se corrige no diálogo fica nele, sem reler', async () => {
 		for (const falha of [new ErroDaApi(422, 'MOTIVO_OBRIGATORIO'), new TypeError('Failed to fetch')]) {
 			const t = tela(async () => {

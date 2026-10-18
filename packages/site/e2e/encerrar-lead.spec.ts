@@ -14,18 +14,20 @@ function json(route: Route, corpo: unknown, status = 200) {
 	return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(corpo) })
 }
 
-type Estado = 'NOVO' | 'SEM_POSSIBILIDADE'
+type Estado = 'NOVO' | 'SEM_POSSIBILIDADE' | 'RECUPERADO'
 
 interface Fila {
 	estado: Estado
 	leituras: number
+	/** O "Liberar" à vista na linha (B03). */
+	podeLiberar?: boolean
 	/** Derruba com 500 toda leitura depois da primeira. */
 	leituraEm500?: boolean
 	/** Segura toda leitura depois da primeira. */
 	atrasoMs?: number
 }
 
-const lead = (estado: Estado) => ({
+const lead = (estado: Estado, podeLiberar = false) => ({
 	id: 'l1',
 	clienteId: null,
 	cliente: 'Ana Paula Moreira',
@@ -33,24 +35,24 @@ const lead = (estado: Estado) => ({
 	motivoDoBloqueio: null,
 	esperandoDesdeEm: new Date(Date.now() - 2 * 3_600_000).toISOString(),
 	estado,
-	podeLiberar: false,
+	podeLiberar,
 	podeEncerrar: estado === 'NOVO',
 	proximoContato: estado === 'NOVO' ? 'CONTATO_PENDENTE' : 'NOVO',
 	origem: null,
 	observacao: null,
 })
 
-const leitura = (estado: Estado, aba: string | null) => ({
+const leitura = (estado: Estado, aba: string | null, podeLiberar = false) => ({
 	contagem: {
 		TODOS: 1,
 		NOVO: estado === 'NOVO' ? 1 : 0,
 		CONTATO_PENDENTE: 0,
 		CONTATO_REALIZADO: 0,
 		EM_AVALIACAO: 0,
-		RECUPERADO: 0,
+		RECUPERADO: estado === 'RECUPERADO' ? 1 : 0,
 		SEM_POSSIBILIDADE: estado === 'SEM_POSSIBILIDADE' ? 1 : 0,
 	},
-	leads: aba === null || aba === estado ? [lead(estado)] : [],
+	leads: aba === null || aba === estado ? [lead(estado, podeLiberar)] : [],
 })
 
 async function entrar(page: Page) {
@@ -73,7 +75,7 @@ async function montarFila(page: Page, fila: Fila) {
 		if (fila.leituraEm500 && fila.leituras > 1) return route.fulfill({ status: 500, body: '' })
 		if (fila.atrasoMs && fila.leituras > 1) await new Promise(r => setTimeout(r, fila.atrasoMs))
 		const aba = new URL(route.request().url()).searchParams.get('estado')
-		return json(route, leitura(fila.estado, aba))
+		return json(route, leitura(fila.estado, aba, fila.podeLiberar))
 	})
 }
 
@@ -252,6 +254,32 @@ test('500 AUDITORIA_NAO_REGISTRADA depois do commit: o diálogo fecha, a fila é
 	await expect.poll(() => fila.leituras).toBeGreaterThan(antes)
 	await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible()
 	await expect(linhas(page).first().getByRole('button', { name: 'Encerrar' })).toHaveCount(0)
+})
+
+test('500 AUDITORIA_NAO_REGISTRADA na liberação, depois do commit: a B03 fecha, a fila é relida e o texto fica no aviso, fora do diálogo', async ({
+	page,
+}) => {
+	await entrar(page)
+	const fila: Fila = { estado: 'NOVO', leituras: 0, podeLiberar: true }
+	await montarFila(page, fila)
+	await page.route(`${API}/leads/l1/liberacao`, route => {
+		// a liberação já foi gravada; só a auditoria falhou
+		fila.estado = 'RECUPERADO'
+		fila.podeLiberar = false
+		return json(route, { error: 'AUDITORIA_NAO_REGISTRADA' }, 500)
+	})
+
+	await page.goto('/dwhub/leads')
+	await linhas(page).first().getByRole('button', { name: 'Liberar', exact: true }).click()
+	const dialogo = page.getByRole('dialog', { name: 'Liberar continuação' })
+	await dialogo.getByLabel('Motivo da liberação (obrigatório)').fill('Cliente pediu para seguir')
+	const antes = fila.leituras
+	await dialogo.getByRole('button', { name: 'Liberar continuação' }).click()
+
+	await expect(dialogo).toHaveCount(0)
+	await expect.poll(() => fila.leituras).toBeGreaterThan(antes)
+	await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible()
+	await expect(page.getByRole('button', { name: 'Liberar', exact: true })).toHaveCount(0)
 })
 
 test.describe('a 390 px', () => {

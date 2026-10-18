@@ -168,7 +168,7 @@ export function Interesses(props: InteressesProps) {
 				</div>
 			</Painel>
 			<AnimatePresence>
-				{props.visita ? <Visita {...props.visita} /> : null}
+				{props.visita ? <Visita {...props.visita} focoDeRetorno={focoDeRetorno} /> : null}
 				{props.desfecho ? <DialogoDeDesfecho {...props.desfecho} focoDeRetorno={focoDeRetorno} /> : null}
 				{props.encerrar ? (
 					<DialogoDeEncerrarInteresse {...props.encerrar} focoDeRetorno={focoDeRetorno} />
