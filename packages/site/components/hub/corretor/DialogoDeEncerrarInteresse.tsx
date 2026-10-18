@@ -34,7 +34,6 @@ export function DialogoDeEncerrarInteresse(props: DialogoDeEncerrarInteresseProp
 				rotulo: props.enviando ? 'Encerrando…' : 'Encerrar interesse',
 				icone: CircleX,
 				carregando: props.enviando,
-				desabilitado: props.enviando,
 				aoClicar: props.aoConfirmar,
 			}}
 		>

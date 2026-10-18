@@ -42,7 +42,7 @@ export function DialogoDeDesfecho(props: DialogoDeDesfechoProps) {
 				rotulo: props.enviando ? 'Registrando…' : 'Registrar',
 				icone: Check,
 				carregando: props.enviando,
-				desabilitado: props.escolha === null || props.enviando,
+				desabilitado: props.escolha === null,
 				aoClicar: props.aoConfirmar,
 			}}
 		>

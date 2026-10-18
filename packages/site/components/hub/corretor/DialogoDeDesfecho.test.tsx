@@ -37,8 +37,8 @@ describe('corretor · diálogo de desfecho da visita', () => {
 		const sem = renderToStaticMarkup(<DialogoDeDesfecho detalhe={DETALHE} escolha={null} />)
 		const com = renderToStaticMarkup(<DialogoDeDesfecho detalhe={DETALHE} escolha={false} />)
 
-		expect(sem).toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>)[\s\S])*Registrar/)
-		expect(com).not.toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>)[\s\S])*Registrar/)
+		expect(botaoCom(sem, 'Registrar')).toMatch(/\sdisabled=""/)
+		expect(botaoCom(com, 'Registrar')).not.toMatch(/\sdisabled=""/)
 		expect(com).toContain('checked=""')
 	})
 
@@ -60,7 +60,10 @@ describe('corretor · diálogo de desfecho da visita', () => {
 		expect(html).toContain('aria-busy="true"')
 		expect(html).toContain('Registrando…')
 		expect(html).toContain('Tente de novo.')
-		expect(botaoCom(html, 'Registrando…')).toContain('disabled')
-		expect(botaoCom(html, 'Voltar')).toContain('disabled')
+		const primario = botaoCom(html, 'Registrando…')
+		expect(primario).not.toMatch(/\sdisabled=""/)
+		expect(primario).toContain('aria-disabled="true"')
+		expect(primario).toContain('aria-busy="true"')
+		expect(botaoCom(html, 'Voltar')).toMatch(/\sdisabled=""/)
 	})
 })
