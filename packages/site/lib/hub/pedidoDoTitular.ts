@@ -13,6 +13,15 @@ export const LIMITE_DO_TEXTO_DA_RESPOSTA = 5000
 export const LIMITE_DO_COMPLEMENTO = 1000
 
 /**
+ * O aviso de um campo que passou do limite. Conta o texto aparado, como a API (`.trim().max(N)`), e não
+ * corta nada: o `maxLength` nativo descartava a colagem em silêncio (a resposta saía cortada no meio).
+ */
+export function erroDoLimite(texto: string, limite: number): string | undefined {
+	if (texto.trim().length <= limite) return undefined
+	return `Passou do limite de ${limite.toLocaleString('pt-BR')} caracteres. Encurte o texto.`
+}
+
+/**
  * Task 101, A20: nas ações de texto, o 400 do zod é o texto que passou do limite — os outros campos
  * delas são escolhas da tela. Na correção não: lá o 400 é e-mail, telefone ou nome fora do formato.
  */

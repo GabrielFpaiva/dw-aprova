@@ -19,6 +19,7 @@ import {
 	Timer,
 } from 'lucide-react'
 import {
+	erroDoLimite,
 	LIMITE_DO_COMPLEMENTO,
 	LIMITE_DO_TEXTO,
 	LIMITE_DO_TEXTO_DA_RESPOSTA,
@@ -128,7 +129,8 @@ export function RegistrarPedido(props: RegistrarPedidoProps) {
 				carregando: props.registrando,
 				rotulo: props.registrando ? 'Registrando…' : 'Registrar pedido',
 				icone: Plus,
-				desabilitado: props.podeRegistrar === false || props.registrando,
+				desabilitado:
+					props.podeRegistrar === false || !!erroDoLimite(v.descricao, LIMITE_DO_TEXTO) || props.registrando,
 				aoClicar: props.aoRegistrar,
 			}}
 		>
@@ -192,7 +194,7 @@ export function RegistrarPedido(props: RegistrarPedidoProps) {
 				rotulo="O que o titular pediu"
 				icone={MessageSquareText}
 				altura={88}
-				maxLength={LIMITE_DO_TEXTO}
+				erro={erroDoLimite(v.descricao, LIMITE_DO_TEXTO)}
 				value={v.descricao}
 				onChange={e => props.aoMudar?.('descricao', e.target.value)}
 			/>
@@ -281,7 +283,7 @@ export function PausarPedido(props: {
 				carregando: props.pausando,
 				rotulo: props.pausando ? 'Pausando…' : 'Pausar prazo',
 				icone: Pause,
-				desabilitado: !props.texto.trim() || props.pausando,
+				desabilitado: !props.texto.trim() || !!erroDoLimite(props.texto, LIMITE_DO_TEXTO) || props.pausando,
 				aoClicar: props.aoPausar,
 			}}
 		>
@@ -293,7 +295,7 @@ export function PausarPedido(props: {
 				icone={MessageSquareText}
 				altura={88}
 				ajuda="Fica no histórico do pedido."
-				maxLength={LIMITE_DO_TEXTO}
+				erro={erroDoLimite(props.texto, LIMITE_DO_TEXTO)}
 				value={props.texto}
 				onChange={e => props.aoEscrever?.(e.target.value)}
 			/>
@@ -337,7 +339,11 @@ export function ResponderPedido(props: {
 				carregando: props.enviando,
 				rotulo: props.enviando ? 'Enviando…' : 'Enviar resposta',
 				icone: Send,
-				desabilitado: !props.texto.trim() || (semEmail && !props.canal) || props.enviando,
+				desabilitado:
+					!props.texto.trim() ||
+					!!erroDoLimite(props.texto, LIMITE_DO_TEXTO_DA_RESPOSTA) ||
+					(semEmail && !props.canal) ||
+					props.enviando,
 				aoClicar: props.aoEnviar,
 			}}
 		>
@@ -368,7 +374,7 @@ export function ResponderPedido(props: {
 				rotulo="Resposta ao titular"
 				icone={MessageSquareText}
 				altura={88}
-				maxLength={LIMITE_DO_TEXTO_DA_RESPOSTA}
+				erro={erroDoLimite(props.texto, LIMITE_DO_TEXTO_DA_RESPOSTA)}
 				value={props.texto}
 				onChange={e => props.aoEscrever?.(e.target.value)}
 			/>
@@ -422,6 +428,8 @@ export function RecusarPedido(props: {
 					!props.motivo ||
 					!props.complemento.trim() ||
 					!props.texto.trim() ||
+					!!erroDoLimite(props.complemento, LIMITE_DO_COMPLEMENTO) ||
+					!!erroDoLimite(props.texto, LIMITE_DO_TEXTO_DA_RESPOSTA) ||
 					(props.semEmail && !props.canal) ||
 					props.recusando,
 				aoClicar: props.aoRecusar,
@@ -437,7 +445,7 @@ export function RecusarPedido(props: {
 			<Campo
 				rotulo="Complemento (obrigatório)"
 				icone={Info}
-				maxLength={LIMITE_DO_COMPLEMENTO}
+				erro={erroDoLimite(props.complemento, LIMITE_DO_COMPLEMENTO)}
 				value={props.complemento}
 				onChange={e => props.aoComplementar?.(e.target.value)}
 			/>
@@ -455,7 +463,7 @@ export function RecusarPedido(props: {
 				rotulo="Resposta ao titular"
 				icone={MessageSquareText}
 				altura={88}
-				maxLength={LIMITE_DO_TEXTO_DA_RESPOSTA}
+				erro={erroDoLimite(props.texto, LIMITE_DO_TEXTO_DA_RESPOSTA)}
 				value={props.texto}
 				onChange={e => props.aoEscrever?.(e.target.value)}
 			/>
@@ -489,7 +497,7 @@ export function ComentarPedido(props: {
 				carregando: props.comentando,
 				rotulo: props.comentando ? 'Comentando…' : 'Comentar',
 				icone: MessageSquare,
-				desabilitado: !props.texto.trim() || props.comentando,
+				desabilitado: !props.texto.trim() || !!erroDoLimite(props.texto, LIMITE_DO_TEXTO) || props.comentando,
 				aoClicar: props.aoComentar,
 			}}
 		>
@@ -500,7 +508,7 @@ export function ComentarPedido(props: {
 				rotulo="Comentário (obrigatório)"
 				icone={MessageSquareText}
 				altura={88}
-				maxLength={LIMITE_DO_TEXTO}
+				erro={erroDoLimite(props.texto, LIMITE_DO_TEXTO)}
 				value={props.texto}
 				onChange={e => props.aoEscrever?.(e.target.value)}
 			/>

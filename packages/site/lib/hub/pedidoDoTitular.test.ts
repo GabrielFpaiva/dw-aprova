@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { ErroDaApi } from './api'
 import { textoGeralDaAcao } from './falhas'
 import {
+	erroDoLimite,
 	LIMITE_DO_COMPLEMENTO,
 	LIMITE_DO_TEXTO,
 	LIMITE_DO_TEXTO_DA_RESPOSTA,
@@ -91,5 +92,21 @@ describe('hub · A16 os limites dos campos são os do zod da API', () => {
 	})
 	it('complemento da recusa: RecusarPedido.ts', () => {
 		expect(LIMITE_DO_COMPLEMENTO).toBe(limiteNaApi('RecusarPedido.ts', /^\s*complemento:/))
+	})
+})
+
+describe('hub · A16 o aviso de limite conta o texto aparado, como a API', () => {
+	it('no limite ou abaixo não há aviso', () => {
+		expect(erroDoLimite('a'.repeat(5000), 5000)).toBeUndefined()
+		expect(erroDoLimite('', 5000)).toBeUndefined()
+	})
+	it('espaço nas pontas não conta: a API faz trim antes do max', () => {
+		expect(erroDoLimite(`  ${'a'.repeat(2000)}  \n`, 2000)).toBeUndefined()
+	})
+	it('acima do limite diz o número, com ponto de milhar', () => {
+		expect(erroDoLimite('a'.repeat(5001), 5000)).toBe(
+			'Passou do limite de 5.000 caracteres. Encurte o texto.',
+		)
+		expect(erroDoLimite('a'.repeat(1001), 1000)).toContain('1.000')
 	})
 })

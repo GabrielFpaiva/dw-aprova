@@ -2,7 +2,7 @@
 
 import { Building2 } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { aAcaoPodeTerAcontecido, chamarApi, useLeitura } from '@/lib/hub/api'
 import { somenteDigitos } from '@/lib/hub/cadastroDeCliente'
 import {
 	type CampoDoEmpreendimento,
@@ -82,6 +82,9 @@ function Formulario({
 	const [erro, setErro] = useState<string>()
 	const [enviando, setEnviando] = useState(0)
 	const [buscandoCep, setBuscandoCep] = useState(false)
+	// Cadastro com falha depois do commit: um segundo POST criaria o empreendimento em dobro.
+	// Só sair da tela (Cancelar ou Imóveis) destrava.
+	const [criacaoIncerta, setCriacaoIncerta] = useState(false)
 	const ultimoCep = useRef(lido ? somenteDigitos(lido.endereco.cep) : '')
 
 	const tirarPendencias = (campos: CampoDoEmpreendimento[]) =>
@@ -144,6 +147,7 @@ function Formulario({
 	}
 
 	const salvar = async () => {
+		if (criacaoIncerta) return
 		setErro(undefined)
 		const erros = validarEmpreendimento(valores)
 		if (Object.keys(erros).length) {
@@ -163,7 +167,8 @@ function Formulario({
 			navegar('/dwhub/imoveis')
 		} catch (e) {
 			setEstado({ tipo: 'formulario' })
-			setErro(mensagemAoSalvarEmpreendimento(e))
+			if (!lido && aAcaoPodeTerAcontecido(e)) setCriacaoIncerta(true)
+			setErro(mensagemAoSalvarEmpreendimento(e, { novo: !lido }))
 		}
 	}
 
@@ -181,6 +186,7 @@ function Formulario({
 			aoEscolherImagens={escolherImagens}
 			aoRemoverImagem={chave => setGaleria(g => g.filter(i => i.chave !== chave))}
 			aoSalvar={salvar}
+			salvarTravado={criacaoIncerta}
 			aoCancelar={() => navegar('/dwhub/imoveis')}
 			aoNovoEmpreendimento={lido ? () => navegar('/dwhub/imoveis/novo') : undefined}
 		/>
