@@ -31,7 +31,6 @@ import {
 } from '@/lib/hub/documentoPersonalizado'
 import { achatarLevas, chaveDaLinha, resumoDaB09, seloDoAcesso } from '@/lib/hub/documentosPorLeva'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import { mensagemDaAcao } from '@/lib/hub/falhas'
 import { diaMes } from '@/lib/hub/formatar'
 import { type EventoDoHistoricoLido, montarHistoricoDosDocumentos } from '@/lib/hub/historicoDosDocumentos'
 import { AVISO_DO_PEDIDO_DE_ACESSO, mensagemDoPedidoDeAcesso } from '@/lib/hub/pedidoDeAcesso'
@@ -45,6 +44,7 @@ import {
 	textoDaPrimeiraLeva,
 	valorDaRendaNoCampo,
 } from '@/lib/hub/rendaDeclarada'
+import { mensagemDaRenda } from '@/lib/hub/rendaDoCliente'
 import { useAcao } from '@/lib/hub/useAcao'
 import { DialogoDeCancelarPedido } from '../../DialogoDeCancelarPedido'
 import { DialogoDoDocumentoPersonalizado } from '../../DialogoDoDocumentoPersonalizado'
@@ -448,9 +448,8 @@ export function DocumentosConectada({
 			await leitura.recarregar()
 			setRenda(null)
 		} catch (e) {
-			// task 48: o 403 e a sessão com o texto deles, e não o "Tente de novo"
-			const erro = mensagemDaAcao(e, () => 'Não foi possível salvar a renda. Tente de novo.')
-			setRenda({ ...renda, salvando: false, erro })
+			// task 48: o 403 e a sessão com o texto deles; task 101 (A9): o cliente que saiu da carteira
+			setRenda({ ...renda, salvando: false, erro: mensagemDaRenda(e) })
 		}
 	}
 	// A API já manda os de fora das vagas como quem lê os vê: o corretor não recebe a negociação

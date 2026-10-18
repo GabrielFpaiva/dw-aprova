@@ -68,6 +68,14 @@ const MENSAGEM: Record<string, string> = {
 		'O correspondente refez a simulação. Espere a nova para registrar o aceite do cliente.',
 	/** O print da análise de crédito (task 96) sumiu do storage. */
 	PRINT_INEXISTENTE: 'O print desta análise não foi encontrado. Avise o correspondente.',
+	/** A entrevista é só da renda informal (task 101, A10): a B08 relê neste código. */
+	ENTREVISTA_SO_RENDA_INFORMAL:
+		'Este cliente não tem renda informal declarada, então o processo não pede entrevista. A tela foi atualizada.',
+	/** O marco da entrevista (A11); o do formulário assinado tem texto no `MENSAGEM_DO_ASSINADO`. */
+	MARCO_JA_REGISTRADO: 'A entrevista já foi registrada neste processo. A tela foi atualizada.',
+	/** O formulário liberado sumiu do storage (A12): a B08 tira o botão, como a C02 com o assinado. */
+	FORMULARIO_INEXISTENTE:
+		'O formulário não está mais disponível no Hub. Peça ao correspondente para liberar de novo.',
 }
 
 const GENERICA = 'Não foi possível concluir. Tente de novo.'
@@ -103,6 +111,19 @@ export function mensagemDoErroDoAssinado(erro: unknown): string {
 		const proprio = e instanceof ErroDaApi && e.codigo ? MENSAGEM_DO_ASSINADO[e.codigo] : undefined
 		return proprio ?? mensagemDoErro(e)
 	})
+}
+
+/**
+ * O texto do erro do "Contrato assinado" (B08 e B16, task 101, A13). `UNIDADE_INDISPONIVEL` aqui é a
+ * unidade que mudou no estoque: o "Escolha outra" do mapa comum pede um seletor que o contrato não tem.
+ * O resto, como o `VENDA_INVALIDA`, pelo mapa comum.
+ */
+export function mensagemDoContrato(erro: unknown): string {
+	return mensagemDaAcao(erro, e =>
+		e instanceof ErroDaApi && e.codigo === 'UNIDADE_INDISPONIVEL'
+			? 'A unidade desta negociação mudou de situação no estoque, e o contrato não foi registrado. Avise o Gerente.'
+			: mensagemDoErro(e),
+	)
 }
 
 /** A entrega vende a unidade, que precisa estar reservada; fora disso é com o Gerente. */

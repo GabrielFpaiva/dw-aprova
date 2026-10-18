@@ -15,7 +15,7 @@ import { detalheDoCreditoNaoAprovado } from '@/lib/hub/analiseDeCredito'
 import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { avisoDaAcaoDoFinanciamento } from '@/lib/hub/avisosDeSucesso'
 import { dadosDoCabecalhoDoCliente } from '@/lib/hub/cabecalhoDoCliente'
-import { mensagemDoErro, mensagemDoErroDoContato } from '@/lib/hub/errosDaNegociacao'
+import { mensagemDoContrato, mensagemDoErro, mensagemDoErroDoContato } from '@/lib/hub/errosDaNegociacao'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import type { EstadoCivil } from '@/lib/hub/estadoCivil'
 import { diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
@@ -200,7 +200,8 @@ export function ClienteConectada({
 			const aviso = avisoDaAcaoDoFinanciamento(caminho)
 			if (aviso) avisar(aviso)
 		} catch (e) {
-			setErroDoPasso(mensagemDoErro(e))
+			// o contrato tem texto próprio para a unidade que mudou (task 101, A13)
+			setErroDoPasso(caminho.endsWith('/contrato-assinado') ? mensagemDoContrato(e) : mensagemDoErro(e))
 			if (e instanceof ErroDaApi && e.status === 409) await recarregar()
 		} finally {
 			agindoAgora.current = false
