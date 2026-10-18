@@ -5,7 +5,9 @@ import { mockLoginComSucesso } from './helpers/supabase-mock'
  * As mensagens do corretor que antes caíam no texto genérico (task 101, itens 5 e 10):
  *   - B08: a entrevista recusada com 422 `ENTREVISTA_SO_RENDA_INFORMAL` (A10);
  *   - B05: o Reagendar com 404 `VISITA_NAO_ENCONTRADA`.
- * Nos dois, a tela mostra o texto do código e relê a leitura, porque estava velha.
+ * Nos dois, a tela mostra o texto do código e relê a leitura, porque estava velha. Os casos provam também a
+ * B05 durante a releitura lenta de uma recusa: o diálogo da visita fica bloqueado (primário ocupado por aria,
+ * sem `disabled` nativo, sem Voltar) e a releitura que volta não fecha o diálogo aberto depois.
  *
  * A API é falsa (`page.route`), com um pega-tudo que responde 500 para o que o teste não previu.
  */
@@ -158,8 +160,8 @@ function leituraDaFila(comVisita: boolean) {
 }
 
 /* ------------------------------------------------------------------------------------------------
- * Revisão interna da PR A (P2s): o comportamento CERTO esperado. Enquanto a correção não entra,
- * estes casos reprovam de propósito.
+ * Revisão interna da PR A (P2s): a recusa de linha velha na B05 (agendar e reagendar). Cada caso prova que o
+ * diálogo fecha, o texto da lista atualizada fica na tela e nada é chamado com uma visita que não existe.
  * ---------------------------------------------------------------------------------------------- */
 
 type EstadoDaFila = 'COM_LINHA_SEM_VISITA' | 'VAZIA' | 'COM_VISITA'
@@ -341,4 +343,102 @@ test('B08: o formulário sumiu (404 FORMULARIO_INEXISTENTE) e o botão sai; quan
 		await expect(botao).toBeVisible({ timeout: 1_000 })
 	}, 'depois da releitura com outro formulário, o botão volta').toPass({ timeout: 20_000 })
 	expect(api.leituras).toBeGreaterThan(leiturasAntes)
+})
+
+/* ---------------------------------------------------------------- B05, o diálogo da visita durante a releitura */
+
+const INTERESSE_B = '00000000-0000-4000-8000-0000000000a2'
+const dormirAte = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+
+function filaComDuasLinhas() {
+	const base = leituraDaFila(true)
+	const [com] = base.interesses
+	return {
+		...base,
+		interesses: [
+			com,
+			{
+				...com,
+				id: INTERESSE_B,
+				clienteId: '00000000-0000-4000-8000-0000000000c2',
+				cliente: 'Bruno Lima',
+				unidade: 'Vista Norte · T1 · 1104',
+				estado: 'CONTATO_REALIZADO',
+				visita: null,
+			},
+		],
+	}
+}
+
+test('B05: reagendar recusado com 409 e releitura lenta: o diálogo fica bloqueado (sem Voltar, sem `disabled` nativo) e nenhum fechar atrasado fecha o diálogo seguinte', async ({
+	page,
+}) => {
+	const api = { patches: 0, leituras: 0, leituraLentaRespondida: false }
+	await page.route(`${API}/**`, async route => {
+		const req = route.request()
+		if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+		const caminho = new URL(req.url()).pathname
+		if (caminho === '/equipe/me')
+			return responder(route, 200, { id: 'corretor-e2e', nome: 'Marcos Silva', papel: 'CORRETOR' })
+		if (caminho === '/hub/corretor/interesses' && req.method() === 'GET') {
+			api.leituras += 1
+			const corpo = filaComDuasLinhas()
+			if (api.patches > 0) {
+				await dormirAte(2_500)
+				api.leituraLentaRespondida = true
+			}
+			return responder(route, 200, corpo)
+		}
+		if (caminho === `/visitas/${VISITA}` && req.method() === 'PATCH') {
+			api.patches += 1
+			return responder(route, 409, { error: 'TRANSICAO_DE_VISITA_INVALIDA' })
+		}
+		return responder(route, 500, { error: 'ROTA_NAO_PREVISTA', caminho })
+	})
+	await entrarComoCorretor(page)
+	await page.goto('/dwhub/interesses')
+	await expect(page.getByText('Bruno Lima')).toBeVisible()
+
+	await page.getByRole('button', { name: 'Reagendar' }).click()
+	const dialogo = page.getByRole('dialog', { name: 'Visita de Ana Paula Santos' })
+	await dialogo.getByRole('textbox', { name: 'Nova data' }).fill('05/09/2030')
+	await dialogo.getByRole('textbox', { name: 'Nova hora' }).fill('15:00')
+	await dialogo.getByLabel(/^Motivo/).fill('O cliente pediu outro horário')
+	const primario = dialogo.locator('footer button').last()
+	await primario.click()
+	await expect.poll(() => api.patches).toBe(1)
+
+	// salvando: o primário anuncia ocupado sem o `disabled` nativo (que tira o foco de quem está no teclado).
+	// Leituras instantâneas, sem repetir: a releitura lenta é a janela, e uma espera de 5 s a gastaria.
+	expect.soft(await primario.getAttribute('disabled'), 'sem `disabled` nativo enquanto salva').toBeNull()
+	expect.soft(await primario.getAttribute('aria-busy'), 'ocupado, anunciado por aria').toBe('true')
+
+	// o "Voltar" do diálogo não está disponível enquanto a releitura não volta
+	const voltar = dialogo.getByRole('button', { name: 'Voltar' })
+	const voltarBloqueado =
+		(await voltar.count()) === 0 ||
+		(await voltar.isDisabled()) ||
+		(await voltar.getAttribute('aria-disabled')) === 'true'
+	expect.soft(voltarBloqueado, 'o Voltar fica bloqueado durante a releitura').toBe(true)
+
+	// se mesmo assim deu para voltar, abre o diálogo de outra linha e espera a releitura atrasada voltar
+	await voltar.click({ timeout: 1_000 }).catch(() => undefined)
+	await page
+		.locator('.dwhub-linha-interesse')
+		.filter({ hasText: 'Bruno Lima' })
+		.getByRole('button', { name: 'Agendar visita' })
+		.click({ timeout: 1_000 })
+		.catch(() => undefined)
+	const novo = page.getByRole('dialog', { name: 'Agendar visita' })
+	const abriuOutro = (await novo.count()) > 0
+	await expect.poll(() => api.leituraLentaRespondida).toBe(true)
+	// o texto da recusa só entra depois que a releitura voltou e o fechar atrasado rodou
+	await expect(
+		page.getByRole('alert').filter({ hasText: 'Esta visita mudou em outra tela. A lista foi atualizada.' }),
+	).toBeVisible()
+	if (abriuOutro)
+		await expect(novo, 'o fechar atrasado do diálogo velho não fecha o novo').toBeVisible({
+			timeout: 1_500,
+		})
+	expect.soft(abriuOutro, 'não deveria ser possível abrir outro diálogo durante a releitura').toBe(false)
 })

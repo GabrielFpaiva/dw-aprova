@@ -115,8 +115,16 @@ export function NovaNegociacaoConectada({
 			 */
 			if (!ehCorridaPelaUnidade(falha)) {
 				setErro(mensagemDaNovaNegociacao(falha, cliente))
-				// o empreendimento saiu da venda: relida, a B07 já o mostra indisponível
-				if (empreendimentoSaiuDaVenda(falha)) leitura.recarregar()
+				/**
+				 * O empreendimento saiu da venda: relida, a B07 já o mostra indisponível. A escolha se
+				 * fixa no alvo antes: sem ela, a marcação cairia na primeira opção disponível (outra
+				 * unidade que o corretor não escolheu) e o iniciar voltaria ligado. A releitura se espera,
+				 * para o botão só soltar com a tela já atualizada.
+				 */
+				if (empreendimentoSaiuDaVenda(falha)) {
+					setEscolhido(alvo.interesseId)
+					await leitura.recarregar()
+				}
 				return
 			}
 			setTomada({

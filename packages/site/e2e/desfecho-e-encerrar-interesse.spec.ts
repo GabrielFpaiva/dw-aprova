@@ -2,7 +2,11 @@ import { expect, type Page, type Route, test } from '@playwright/test'
 import { mockLoginComSucesso } from './helpers/supabase-mock'
 
 /**
- * B05 · Interesses do corretor: o desfecho da visita e o encerrar interesse (task 101, itens 1 e 2).
+ * B05 · Interesses do corretor: o desfecho da visita e o encerrar interesse (task 101, itens 1 e 2). Os casos
+ * provam: o desfecho (compareceu ou não) e o encerramento mandam o POST certo e atualizam a fila; a recusa 409
+ * fecha o diálogo, relê a fila e mostra o texto; a linha só oferece o desfecho depois que a visita começou e só
+ * oferece Encerrar sem visita viva; o segundo toque durante a releitura não manda a ação de novo; e a recusa
+ * terminal (409 ou 404) fecha o diálogo sem como tocar de novo.
  *
  * A API é falsa (`page.route`): a fila é um estado em memória que as ações mudam, como a leitura real faria,
  * e um pega-tudo responde 500 para qualquer rota que o teste não previu.
@@ -224,8 +228,9 @@ test('interesse com visita viva no futuro: a linha não oferece Encerrar', async
 })
 
 /* ------------------------------------------------------------------------------------------------
- * Revisão interna da PR A (P2s): o comportamento CERTO esperado. Estes casos descrevem o que a tela
- * deve fazer; enquanto a correção não entra, eles reprovam de propósito.
+ * Revisão interna da PR A (P2s): o duplo toque durante a releitura e a recusa terminal. Cada caso prova
+ * que a ação sai uma vez só, que erro e aviso verde não aparecem juntos e que, recusada a linha velha, o
+ * diálogo fecha e o texto fica sobre a lista relida.
  * ---------------------------------------------------------------------------------------------- */
 
 const dormir = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
