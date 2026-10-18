@@ -12,6 +12,22 @@ export function ehCorridaPelaUnidade(erro: unknown): boolean {
 	)
 }
 
+/** A4: o empreendimento saiu da venda; a B07 relê a lista, que passa a mostrá-lo indisponível. */
+export function empreendimentoSaiuDaVenda(erro: unknown): boolean {
+	return erro instanceof ErroDaApi && erro.codigo === 'EMPREENDIMENTO_INDISPONIVEL'
+}
+
+/**
+ * O texto da B12, por código (A5): `UNIDADE_JA_EM_NEGOCIACAO` é a corrida; `UNIDADE_INDISPONIVEL` é a unidade
+ * que saiu do estoque por outro motivo, e não se promete "outra negociação".
+ */
+export function explicacaoDaCorrida(erro: unknown, cliente: string): string {
+	const nome = cliente.split(' ')[0] || 'cliente'
+	if (erro instanceof ErroDaApi && erro.codigo === 'UNIDADE_INDISPONIVEL')
+		return `Essa unidade saiu do estoque antes de você confirmar. Nada foi registrado para o ${nome}.`
+	return `Outra negociação foi iniciada nessa unidade antes de você confirmar. A unidade saiu do estoque e nada foi registrado para o ${nome}.`
+}
+
 const GENERICA = 'Não foi possível iniciar a negociação. Tente de novo.'
 
 /**
@@ -34,6 +50,8 @@ export function mensagemDaNovaNegociacao(erro: unknown, cliente: string): string
 			return `O lead de ${nome} ainda não foi liberado. A negociação abre depois da liberação, em Meus leads.`
 		case 'INTERESSE_NAO_ENCONTRADO':
 			return 'Esse interesse não está mais ativo. Atualize a página.'
+		case 'EMPREENDIMENTO_INDISPONIVEL':
+			return 'Esse empreendimento saiu da venda. A lista foi atualizada.'
 		default:
 			return GENERICA
 	}

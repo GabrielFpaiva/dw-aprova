@@ -57,6 +57,8 @@ const MENSAGEM_DE_ABRIR: Record<string, string> = {
 	EMPREENDIMENTO_INDISPONIVEL: 'Esse empreendimento saiu da venda. Escolha outro.',
 	EMPREENDIMENTO_SEM_VALOR:
 		'Este empreendimento está sem valor. Peça ao Gerente para informar o valor em Imóveis.',
+	CLIENTE_NAO_ENCONTRADO: 'Este cliente não está mais na sua carteira. Volte a Clientes e atualize a página.',
+	INTERESSE_NAO_ENCONTRADO: 'Este interesse não está mais na sua carteira. Atualize a página do cliente.',
 	VISITA_AGENDADA_EM_ABERTO:
 		'Há uma visita agendada para esse imóvel. Conclua ou cancele a visita em Interesses antes de abrir.',
 }

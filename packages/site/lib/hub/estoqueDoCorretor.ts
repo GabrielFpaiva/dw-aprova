@@ -43,6 +43,8 @@ export function mensagemDoInteressePeloEstoque(falha: unknown): string {
 	if (geral) return geral
 	if (falha instanceof ErroDaApi && falha.codigo === 'EMPREENDIMENTO_INDISPONIVEL')
 		return 'Esse empreendimento saiu da venda. Escolha outro.'
+	if (falha instanceof ErroDaApi && falha.codigo === 'CLIENTE_NAO_ENCONTRADO')
+		return 'Este cliente não está mais na sua carteira. Volte a Clientes e atualize a página.'
 	return 'Não foi possível registrar o interesse agora. Tente de novo.'
 }
 

@@ -115,3 +115,17 @@ describe('mensagemDeAbrirNegociacao sem unidade', () => {
 		)
 	})
 })
+
+describe('mensagemDeAbrirNegociacao, cliente e interesse fora da carteira (A6, A7)', () => {
+	it('A6: CLIENTE_NAO_ENCONTRADO manda voltar a Clientes', () => {
+		const texto = mensagemDeAbrirNegociacao(new ErroDaApi(404, 'CLIENTE_NAO_ENCONTRADO'))
+		expect(texto).toBe('Este cliente não está mais na sua carteira. Volte a Clientes e atualize a página.')
+		expect(texto).not.toBe('Não foi possível abrir a negociação agora. Tente de novo.')
+	})
+
+	it('A7: INTERESSE_NAO_ENCONTRADO manda atualizar a página do cliente', () => {
+		const texto = mensagemDeAbrirNegociacao(new ErroDaApi(404, 'INTERESSE_NAO_ENCONTRADO'))
+		expect(texto).toBe('Este interesse não está mais na sua carteira. Atualize a página do cliente.')
+		expect(texto).not.toBe('Não foi possível abrir a negociação agora. Tente de novo.')
+	})
+})

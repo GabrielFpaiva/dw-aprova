@@ -8,6 +8,8 @@ import { navegar } from '@/lib/hub/navegacao'
 import {
 	clienteDaUrl,
 	ehCorridaPelaUnidade,
+	empreendimentoSaiuDaVenda,
+	explicacaoDaCorrida,
 	mensagemDaNovaNegociacao,
 	unidadeMarcada,
 } from '@/lib/hub/novaNegociacao'
@@ -113,11 +115,13 @@ export function NovaNegociacaoConectada({
 			 */
 			if (!ehCorridaPelaUnidade(falha)) {
 				setErro(mensagemDaNovaNegociacao(falha, cliente))
+				// o empreendimento saiu da venda: relida, a B07 já o mostra indisponível
+				if (empreendimentoSaiuDaVenda(falha)) leitura.recarregar()
 				return
 			}
 			setTomada({
 				unidade: alvo.unidade,
-				explicacao: `Outra negociação foi iniciada nessa unidade antes de você confirmar. A unidade saiu do estoque e nada foi registrado para o ${cliente.split(' ')[0]}.`,
+				explicacao: explicacaoDaCorrida(falha, cliente),
 				quemFicou: null,
 				alternativas: opcoes
 					.filter(o => o.disponivel && o.interesseId !== alvo.interesseId)

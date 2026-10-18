@@ -271,7 +271,10 @@ diálogo fecha, a fila é relida e o texto aparece; (5) interesse com visita viv
 - [ ] **Passo 1 — testes primeiro:** um caso por código no teste de cada mapa, conferindo o texto (e que não é o
   genérico). Ver falhar.
 - [ ] **Passo 2 —** os textos e a releitura do A4 na `NovaNegociacaoConectada` (relocalize a corrida da unidade, que já
-  relê, e siga o mesmo caminho). Ver passar: `bun test lib/hub`.
+  relê, e siga o mesmo caminho). Ver passar: `bun test lib/hub`. Promovido na conferência (18/10): duas funções puras
+  em `novaNegociacao.ts` — `empreendimentoSaiuDaVenda(erro)` (a decisão de reler do A4, no padrão do
+  `ehCorridaPelaUnidade`) e `explicacaoDaCorrida(erro, cliente)` (o texto da B12 por código, que estava no componente
+  e sem ela não teria teste).
 
 ---
 
