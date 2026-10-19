@@ -40,6 +40,48 @@ dados com sentido novo, por exemplo), escreva `-- release: hold` em qualquer lin
 Se acusar **divergência**, produção e repositório não contam a mesma história (por exemplo, migration aplicada à mão sem
 registro em `drizzle.__drizzle_migrations`): nada roda até alguém alinhar o registro, com o ok do Gabriel.
 
+## Migração à mão enquanto o Actions está parado
+
+Desde 09/10 o Actions está parado por cobrança, e o Render publica a `main` sozinho (auto-deploy ligado, decisão do
+Gabriel em 19/10), sem rodar migration. A API nova sobe assim que a PR entra, então **a migration da PR vai para
+produção antes do merge**, pelo `scripts/release/manual.ts`: o release acima até o passo 4, sem Render e sem GitHub.
+Quem roda é o Gabriel, ou alguém com o ok dele.
+
+1. Baixe a CA da Supabase (uma vez): `curl -sL -o /tmp/supabase-ca.crt https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt`.
+2. No checkout da branch da PR, **atualizada com a `main`**, de dentro de `packages/api`, o ensaio:
+
+   ```bash
+   RELEASE_DATABASE_URL='postgresql://postgres.<ref>:<senha>@aws-0-sa-east-1.pooler.supabase.com:5432/postgres?sslmode=verify-full&sslrootcert=/tmp/supabase-ca.crt' \
+     EXPECT_MIGRATION=<tag da migration da PR> DRY_RUN=true bun scripts/release/manual.ts
+   ```
+
+   Ele mostra as pendentes e o veredito de cada uma, sem tocar no banco.
+3. O mesmo comando sem `DRY_RUN` aplica. Só segue se **todas** as pendentes forem `auto`, com os mesmos prazos do
+   release (10 s esperando lock, 2 minutos por comando, 5 minutos para a transação inteira). Depois de aplicar, confere
+   cada uma pelo `created_at` e pelo hash do arquivo.
+4. **Só mescle com a saída 0 e a linha "`<tag>` (created_at N) está aplicada em produção, com o mesmo SQL do journal".**
+   O número de migrations no `/version` não basta: uma migration de outra PR já aplicada deixa a contagem igual sem a
+   desta. Depois do merge, o Render publica sozinho; confira o `/version` (commit novo, migrations = o journal).
+
+O script **para sem aplicar nada** (saída 1) quando:
+- alguma pendente é `hold`, inclusive `CHECK`, `UNIQUE`, chave estrangeira, trigger, policy e o resto de "O que o
+  verificador segura". A retida espera o Gabriel, e com uma retida na fila nenhuma vai (o drizzle aplica todas as
+  pendentes de uma vez);
+- produção tem migration que o journal da branch não tem (de outra PR, ou aplicada à mão). Atualize a branch com a
+  `main`;
+- produção e journal divergem: migration que pela data já deveria estar aplicada e não está, contagem que não bate,
+  banco sem registro;
+- a migration da PR está em produção com outro SQL (a PR mudou a migration depois de aplicada), ou o nome em
+  `EXPECT_MIGRATION` não está no journal.
+
+Ele só aceita `RELEASE_DATABASE_URL` (nunca `DATABASE_URL`, nem o `.env` da raiz), recusa banco local, o pooler de
+transação (6543) e URL sem `sslmode=verify-full` com um `sslrootcert` que exista. No `pg` 8.23, `verify-full` confere a
+cadeia e o nome com ou sem `uselibpqcompat=true`, que só muda o sentido de `require` e `verify-ca`.
+
+**Saída deste modo:** antes de religar o Actions ou de criar a `RELEASE_ENABLED`, desligue o auto-deploy do Render
+(passo 3 de "Configuração"). Senão o primeiro merge depois disso sobe a API antes de o release aplicar a migration, que
+é o incidente da 0074 de novo.
+
 ## Configuração (uma vez)
 
 Segredos do repositório: `PROD_DATABASE_URL` (pooler do Supabase em modo sessão, porta 5432), `RENDER_API_KEY`,
