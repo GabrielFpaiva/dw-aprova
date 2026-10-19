@@ -895,6 +895,12 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   no `include` do `tsconfig`, e o `execute` não tipa pelo schema zod: um `tipo: 'EXIGENCIA'` fora do
   `TipoRetorno` ficou lá até o zod recusar. Quem muda o construtor ou o input de um usecase procura
   os scripts que o chamam (`grep -rl <Usecase> scripts`). *#184.*
+- **Regra de processo removida leva junto a proteção que dava sem querer.** Antes de apagar uma regra
+  do `CLAUDE.md`, liste os casos que ela cobria além do motivo escrito nela, e confira cada um contra a
+  configuração real do repo (métodos de merge, proteção de branch: `gh api repos/<dono>/<repo>` e
+  `…/branches/main/protection`). "Último commit de cada push do Gabriel" existia pelo deploy de branch,
+  que a task 39 tirou, mas também garantia a ponta da `main` sob "Rebase and merge", "Squash" e push
+  direto, que o repo aceita sem proteção. *#275.*
 
 ## Responder na PR
 
