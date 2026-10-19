@@ -6,6 +6,13 @@ import { CHAVES, type Contexto } from '../contexto'
 import { useAcaoUnica } from '../lib/acaoUnica'
 import { erroDoImovel } from '../lib/imovel'
 import { enviarInteresse } from '../lib/interesse'
+import {
+	abrirImovel,
+	abrirInteresse,
+	sairDaAnalise,
+	voltarAoExplorar,
+	voltarAoImovel,
+} from '../lib/navegacao'
 import { type ResultadoDoCredito, resultadoDoCredito } from '../lib/resultado'
 import { pedeAvisoDeIdentidade } from '../lib/telas'
 import { Analisando } from '../telas/Analisando'
@@ -32,6 +39,7 @@ const esperar = (ms: number) => new Promise<void>(ok => setTimeout(ok, ms))
 
 export function RotaDaAnalise(): JSX.Element {
 	const { api, queryClient } = useContexto()
+	const router = useRouter()
 	const navegar = useNavigate()
 	const [resultado, setResultado] = useState<ResultadoDoCredito | null>(null)
 	const credito = useMutation({
@@ -57,7 +65,7 @@ export function RotaDaAnalise(): JSX.Element {
 	}, [mutate])
 
 	if (credito.error) throw credito.error
-	const verApartamentos = () => void navegar({ to: '/explorar' })
+	const verApartamentos = () => void sairDaAnalise(router)
 	if (resultado === 'pode-continuar') return <ResultadoPodeContinuar aoVer={verApartamentos} />
 	if (resultado === 'precisa-avaliar') return <ResultadoPrecisaAvaliar aoVer={verApartamentos} />
 	return <Analisando />
@@ -65,7 +73,7 @@ export function RotaDaAnalise(): JSX.Element {
 
 export function RotaDoExplorar(): JSX.Element {
 	const { api } = useContexto()
-	const navegar = useNavigate()
+	const router = useRouter()
 	// a busca fica na tela, sem ir à URL nesta frente
 	const [busca, setBusca] = useState('')
 	const vitrine = useQuery({ queryKey: CHAVES.vitrine, queryFn: () => api.vitrine() })
@@ -78,7 +86,7 @@ export function RotaDoExplorar(): JSX.Element {
 			busca={busca}
 			aoBuscar={setBusca}
 			avisoDeIdentidade={jornada.data ? pedeAvisoDeIdentidade(jornada.data.telaAtual) : false}
-			aoAbrir={id => void navegar({ to: '/imoveis/$id', params: { id } })}
+			aoAbrir={id => void abrirImovel(router, id)}
 		/>
 	)
 }
@@ -92,7 +100,7 @@ const useIdDoImovel = (): string => (useParams({ strict: false }) as { id?: stri
  */
 export function RotaDoImovel(): JSX.Element {
 	const { api } = useContexto()
-	const navegar = useNavigate()
+	const router = useRouter()
 	const id = useIdDoImovel()
 	const imovel = useQuery({ queryKey: CHAVES.imovel(id), queryFn: () => api.obterEmpreendimento(id) })
 	const vitrine = useQuery({ queryKey: CHAVES.vitrine, queryFn: () => api.vitrine() })
@@ -102,8 +110,8 @@ export function RotaDoImovel(): JSX.Element {
 		<Detalhe
 			empreendimento={imovel.data?.empreendimento}
 			faixa={item ? { quartos: item.quartos, metragem: item.metragem } : undefined}
-			aoVoltar={() => void navegar({ to: '/explorar' })}
-			aoTerInteresse={() => void navegar({ to: '/imoveis/$id/interesse', params: { id } })}
+			aoVoltar={() => void voltarAoExplorar(router)}
+			aoTerInteresse={() => void abrirInteresse(router, id)}
 		/>
 	)
 }
@@ -115,7 +123,7 @@ export function RotaDoImovel(): JSX.Element {
  */
 export function RotaDoInteresse(): JSX.Element {
 	const { api } = useContexto()
-	const navegar = useNavigate()
+	const router = useRouter()
 	const id = useIdDoImovel()
 	const [preferencia, setPreferencia] = useState<PreferenciaAndar | null>(null)
 	const [erro, setErro] = useState<string>()
@@ -136,8 +144,8 @@ export function RotaDoInteresse(): JSX.Element {
 		else setSaida({ erro: r.erro })
 	})
 	if (saida) throw saida.erro
-	const voltarAoImovel = () => {
-		if (!enviar.ocupado) void navegar({ to: '/imoveis/$id', params: { id } })
+	const desistir = () => {
+		if (!enviar.ocupado) void voltarAoImovel(router, id)
 	}
 	return (
 		<ConfirmarInteresse
@@ -152,11 +160,11 @@ export function RotaDoInteresse(): JSX.Element {
 				setErro(undefined)
 				void enviar.executar(preferencia)
 			}}
-			aoDesistir={voltarAoImovel}
+			aoDesistir={desistir}
 			ocupado={enviar.ocupado}
 			erro={erro}
 			enviado={enviado}
-			aoVoltarAosImoveis={() => void navegar({ to: '/explorar' })}
+			aoVoltarAosImoveis={() => void voltarAoExplorar(router)}
 		/>
 	)
 }
