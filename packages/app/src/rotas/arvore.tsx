@@ -7,12 +7,14 @@ import {
 	redirect,
 	useRouter,
 } from '@tanstack/react-router'
+import type { JSX } from 'react'
 import { CHAVES, type Contexto } from '../contexto'
 import { codigoDoLink } from '../lib/link'
 import { rotaDaTela } from '../lib/telas'
 import type { AcaoDoErro } from '../telas/acaoDoErro'
 import { TelaDeErro } from '../telas/Erro'
 import { Provisoria } from '../telas/Provisoria'
+import { RotaDaAnalise } from './explorar'
 
 function ErroDaRota({ error }: { error: unknown }) {
 	const router = useRouter()
@@ -72,13 +74,9 @@ const abertura = createRoute({
 
 const publica = <P extends string>(path: P, nome: string) =>
 	createRoute({ getParentRoute: () => raiz, path, component: () => <Provisoria nome={nome} /> })
-const protegida = <P extends string>(path: P, nome: string) =>
-	createRoute({
-		getParentRoute: () => raiz,
-		path,
-		beforeLoad: exigirSessao,
-		component: () => <Provisoria nome={nome} />,
-	})
+const provisoria = (nome: string) => () => <Provisoria nome={nome} />
+const protegida = <P extends string>(path: P, component: () => JSX.Element) =>
+	createRoute({ getParentRoute: () => raiz, path, beforeLoad: exigirSessao, component })
 
 export const rotas = {
 	inicio,
@@ -88,10 +86,10 @@ export const rotas = {
 	email: publica('/email', '04.1 · E-mail'),
 	codigo: publica('/codigo', '04.2 · Código'),
 	faleComADw: publica('/fale-com-a-dw', '04.3 · Fale com a DW'),
-	analisando: protegida('/analisando', '05 · Analisando'),
-	explorar: protegida('/explorar', '13 · Explorar'),
-	imovel: protegida('/imoveis/$id', '16 · Detalhe'),
-	interesse: protegida('/imoveis/$id/interesse', '17 · Confirmar interesse'),
+	analisando: protegida('/analisando', RotaDaAnalise),
+	explorar: protegida('/explorar', provisoria('13 · Explorar')),
+	imovel: protegida('/imoveis/$id', provisoria('16 · Detalhe')),
+	interesse: protegida('/imoveis/$id/interesse', provisoria('17 · Confirmar interesse')),
 }
 
 /** `history` e `isServer` só nos testes, que rodam sem `document` e com o histórico em memória. */
