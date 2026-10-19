@@ -802,6 +802,40 @@ describe('notificação · derivada do evento de auditoria', () => {
 			expect(linhas.map(l => l.destinatarioId)).toEqual([ADMIN_ID])
 		})
 
+		it('o envio do app na negociação (task 31) avisa o correspondente, como o anexo do Hub', async () => {
+			await db.update(negociacao).set({ correspondenteId: CORRESPONDENTE_ID })
+			const doc = await semearDocumento(NEGOCIACAO_ID)
+			await gravar(
+				'confirmar_documento_da_leva',
+				'documento',
+				doc,
+				{ ...dados, retomada: false },
+				{ clienteId: CLIENTE_ID },
+				true,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([
+				[CORRESPONDENTE_ID, 'DOCUMENTO_PARA_REVISAR'],
+			])
+			expect(linhas[0]?.descricao).toBe('Comprovante de residência de Thiago Souza, enviado pelo cliente')
+		})
+
+		it('a confirmação repetida do app não avisa de novo', async () => {
+			await db.update(negociacao).set({ correspondenteId: CORRESPONDENTE_ID })
+			const doc = await semearDocumento(NEGOCIACAO_ID)
+			await gravar(
+				'confirmar_documento_da_leva',
+				'documento',
+				doc,
+				{ ...dados, retomada: true },
+				{ clienteId: CLIENTE_ID },
+				true,
+			)
+
+			expect(await notificacoes()).toEqual([])
+		})
+
 		it('sem negociação, vai para o correspondente da negociação ativa do cliente', async () => {
 			await db.update(negociacao).set({ correspondenteId: CORRESPONDENTE_ID })
 			const doc = await semearDocumento(null)

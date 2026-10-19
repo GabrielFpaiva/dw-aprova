@@ -14,6 +14,7 @@ import { regraOperacional } from '@shared/db/drizzle/schema'
 import { MockDocumentoStorage } from '@shared/storage'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
+import { ConfirmarEnvioDaLeva } from './ConfirmarEnvioDaLeva'
 import { IniciarEnvioDaLeva } from './IniciarEnvioDaLeva'
 import { ListarMeusDocumentos } from './ListarMeusDocumentos'
 
@@ -250,6 +251,76 @@ describe('POST /meus-documentos', () => {
 			await erroDe(
 				new IniciarEnvioDaLeva(m.documentos, m.negociacoes, m.clientes, m.storage).execute(EXTRATO, {}),
 			),
+		).toMatchObject({ code: 'NAO_AUTENTICADO' })
+	})
+})
+
+describe('POST /meus-documentos/:id/confirmar', () => {
+	let m: Awaited<ReturnType<typeof montar>>
+	let id: string
+	beforeEach(async () => {
+		m = await montar()
+		id = (
+			await new IniciarEnvioDaLeva(m.documentos, m.negociacoes, m.clientes, m.storage).execute(EXTRATO, {
+				clienteId: CLIENTE,
+			})
+		).documentoId
+	})
+	const confirmar = (clienteId = CLIENTE) =>
+		new ConfirmarEnvioDaLeva(m.documentos, m.negociacoes, m.storage).execute({ id }, { clienteId })
+	const enviarArquivo = () =>
+		m.storage.enviados.set(`documento/${id}`, {
+			bytes: new Uint8Array(120_000),
+			contentType: 'application/pdf',
+		})
+
+	it('sem o arquivo no storage: DOCUMENTO_NAO_ENVIADO', async () => {
+		expect(await erroDe(confirmar())).toMatchObject({ code: 'DOCUMENTO_NAO_ENVIADO' })
+	})
+
+	it('confirma uma vez; a repetição não muda nada e fica marcada', async () => {
+		enviarArquivo()
+		expect(await confirmar()).toEqual({ situacao: SituacaoDocumento.AGUARDANDO_REVISAO })
+		expect(await confirmar()).toEqual({ situacao: SituacaoDocumento.AGUARDANDO_REVISAO })
+		expect((await eventosDe('confirmar_documento_da_leva')).map(e => e.dados.retomada)).toEqual([false, true])
+	})
+
+	it('o envio abandonado antes da confirmação: ENVIO_ABANDONADO, e nada muda (I2)', async () => {
+		enviarArquivo()
+		const doc = await m.documentos.findById(id)
+		doc?.abandonar()
+		if (doc) await m.documentos.save(doc)
+		expect(await erroDe(confirmar())).toMatchObject({ code: 'ENVIO_ABANDONADO' })
+		expect((await m.documentos.findById(id))?.situacao).toBe(SituacaoDocumento.ABANDONADO)
+		expect(await eventosDe('confirmar_documento_da_leva')).toEqual([])
+	})
+
+	it('a negociação encerrou no meio: NEGOCIACAO_NAO_ENCONTRADA, e o documento não entra em revisão', async () => {
+		enviarArquivo()
+		const negociacao = await m.negociacoes.findAtivaDoCliente(CLIENTE)
+		negociacao?.cancelar('desistiu', 30)
+		if (negociacao) await m.negociacoes.save(negociacao)
+		expect(await erroDe(confirmar())).toMatchObject({ code: 'NEGOCIACAO_NAO_ENCONTRADA' })
+		expect((await m.documentos.findById(id))?.situacao).toBe(SituacaoDocumento.ENVIANDO)
+	})
+
+	it('o documento de outro cliente: DOCUMENTO_NAO_ENCONTRADO', async () => {
+		enviarArquivo()
+		expect(await erroDe(confirmar('1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'))).toMatchObject({
+			code: 'DOCUMENTO_NAO_ENCONTRADO',
+		})
+	})
+
+	it('o documento que o corretor anexou não se confirma por aqui: DOCUMENTO_NAO_ENCONTRADO', async () => {
+		const [doCorretor] = await devolvidosNa(m, TipoDocumento.COMPROVANTE_RESIDENCIA)
+		id = doCorretor?.id.value as string
+		enviarArquivo()
+		expect(await erroDe(confirmar())).toMatchObject({ code: 'DOCUMENTO_NAO_ENCONTRADO' })
+	})
+
+	it('sem token de cliente: NAO_AUTENTICADO', async () => {
+		expect(
+			await erroDe(new ConfirmarEnvioDaLeva(m.documentos, m.negociacoes, m.storage).execute({ id }, {})),
 		).toMatchObject({ code: 'NAO_AUTENTICADO' })
 	})
 })

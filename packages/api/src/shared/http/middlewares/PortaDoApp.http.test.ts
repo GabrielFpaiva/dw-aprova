@@ -54,6 +54,7 @@ const ESCRITAS_DO_APP: { caminho: string; corpo: Record<string, unknown> }[] = [
 			tamanhoBytes: 10,
 		},
 	},
+	{ caminho: `/meus-documentos/${DOCUMENTO}/confirmar`, corpo: {} },
 	{ caminho: '/dispositivos', corpo: { token: 'push-token', plataforma: 'ANDROID' } },
 	{ caminho: '/dispositivos/remocao', corpo: { token: 'push-token' } },
 ]

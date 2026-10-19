@@ -1,5 +1,6 @@
 import {
 	ConfirmarDocumentoDoOnboarding,
+	ConfirmarEnvioDaLeva,
 	EnviarDocumentoDoOnboarding,
 	IniciarEnvioDaLeva,
 	ListarMeusDocumentos,
@@ -62,6 +63,16 @@ export const rotasExternas: RouteRegistrar = rota => {
 			ENVIO_PELO_CORRETOR: 409,
 			DOCUMENTO_JA_ANEXADO: 409,
 			ARQUIVO_ACIMA_DO_LIMITE: 422,
+		},
+	})
+	rota.post('/meus-documentos/:id/confirmar', ConfirmarEnvioDaLeva, {
+		middlewares: [portaDoApp],
+		erros: {
+			DOCUMENTO_NAO_ENCONTRADO: 404,
+			NEGOCIACAO_NAO_ENCONTRADA: 404,
+			DOCUMENTO_NAO_ENVIADO: 409,
+			ENVIO_ABANDONADO: 409,
+			ARQUIVO_DO_DOCUMENTO_INVALIDO: 422,
 		},
 	})
 }
