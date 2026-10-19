@@ -1,9 +1,11 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useNavigate, useRouter } from '@tanstack/react-router'
 import { type JSX, useEffect, useRef, useState } from 'react'
 import { CHAVES, type Contexto } from '../contexto'
 import { type ResultadoDoCredito, resultadoDoCredito } from '../lib/resultado'
+import { pedeAvisoDeIdentidade } from '../lib/telas'
 import { Analisando } from '../telas/Analisando'
+import { Explorar } from '../telas/Explorar'
 import { ResultadoPodeContinuar } from '../telas/ResultadoPodeContinuar'
 import { ResultadoPrecisaAvaliar } from '../telas/ResultadoPrecisaAvaliar'
 
@@ -13,6 +15,8 @@ import { ResultadoPrecisaAvaliar } from '../telas/ResultadoPrecisaAvaliar'
  *
  * Erro de leitura ou do crédito sobe para a tela de erro da rota (`ErroDaRota`), que escolhe a ação pelo código:
  * tentar de novo, entrar de novo ou ver outros imóveis. A sessão que acaba vai para a abertura pelo `QueryClient`.
+ * O erro sobe por `throw` no render, e não pelo `throwOnError` do Query: com ele, a leitura que falhou não repete ao
+ * remontar (sem um `QueryErrorResetBoundary`), e o "Tentar de novo" daria o mesmo erro sem ir à API.
  */
 const useContexto = (): Contexto => useRouter().options.context as Contexto
 
@@ -51,4 +55,24 @@ export function RotaDaAnalise(): JSX.Element {
 	if (resultado === 'pode-continuar') return <ResultadoPodeContinuar aoVer={verApartamentos} />
 	if (resultado === 'precisa-avaliar') return <ResultadoPrecisaAvaliar aoVer={verApartamentos} />
 	return <Analisando />
+}
+
+export function RotaDoExplorar(): JSX.Element {
+	const { api } = useContexto()
+	const navegar = useNavigate()
+	// a busca fica na tela, sem ir à URL nesta frente
+	const [busca, setBusca] = useState('')
+	const vitrine = useQuery({ queryKey: CHAVES.vitrine, queryFn: () => api.vitrine() })
+	const jornada = useQuery({ queryKey: CHAVES.jornada, queryFn: () => api.obterJornada() })
+	if (vitrine.error) throw vitrine.error
+	if (jornada.error) throw jornada.error
+	return (
+		<Explorar
+			itens={vitrine.data ? (vitrine.data.empreendimentos ?? []) : undefined}
+			busca={busca}
+			aoBuscar={setBusca}
+			avisoDeIdentidade={jornada.data ? pedeAvisoDeIdentidade(jornada.data.telaAtual) : false}
+			aoAbrir={id => void navegar({ to: '/imoveis/$id', params: { id } })}
+		/>
+	)
 }

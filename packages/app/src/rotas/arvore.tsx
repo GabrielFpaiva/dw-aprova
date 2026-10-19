@@ -14,7 +14,7 @@ import { rotaDaTela } from '../lib/telas'
 import type { AcaoDoErro } from '../telas/acaoDoErro'
 import { TelaDeErro } from '../telas/Erro'
 import { Provisoria } from '../telas/Provisoria'
-import { RotaDaAnalise } from './explorar'
+import { RotaDaAnalise, RotaDoExplorar } from './explorar'
 
 function ErroDaRota({ error }: { error: unknown }) {
 	const router = useRouter()
@@ -87,7 +87,7 @@ export const rotas = {
 	codigo: publica('/codigo', '04.2 · Código'),
 	faleComADw: publica('/fale-com-a-dw', '04.3 · Fale com a DW'),
 	analisando: protegida('/analisando', RotaDaAnalise),
-	explorar: protegida('/explorar', provisoria('13 · Explorar')),
+	explorar: protegida('/explorar', RotaDoExplorar),
 	imovel: protegida('/imoveis/$id', provisoria('16 · Detalhe')),
 	interesse: protegida('/imoveis/$id/interesse', provisoria('17 · Confirmar interesse')),
 }

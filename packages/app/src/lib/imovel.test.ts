@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'bun:test'
+import { contagemDeImoveis, resumoDoCartao, textoDaFaixa } from './imovel'
+
+/** A faixa da vitrine é `{ de, ate }` (I3): um texto errado aqui dizia "undefined a undefined quartos". */
+describe('texto da faixa de quartos e metragem', () => {
+	it('uma faixa de um valor só', () => {
+		expect(textoDaFaixa({ de: 2, ate: 2 }, { de: 45, ate: 45 })).toBe('2 quartos · 45 m²')
+	})
+	it('faixa de verdade', () => {
+		expect(textoDaFaixa({ de: 2, ate: 3 }, { de: 42, ate: 60 })).toBe('2 a 3 quartos · 42 a 60 m²')
+	})
+	it('singular', () => expect(textoDaFaixa({ de: 1, ate: 1 }, null)).toBe('1 quarto'))
+	it('metragem com centavo, em português', () => {
+		expect(textoDaFaixa(null, { de: 45.5, ate: 45.5 })).toBe('45,5 m²')
+	})
+	it('sem faixa (nenhuma unidade disponível), some', () => expect(textoDaFaixa(null, null)).toBe(''))
+})
+
+describe('resumo do cartão', () => {
+	it('bairro e faixa', () => {
+		expect(
+			resumoDoCartao({ bairro: 'Mangabeira', quartos: { de: 2, ate: 2 }, metragem: { de: 45, ate: 45 } }),
+		).toBe('Mangabeira · 2 quartos · 45 m²')
+	})
+	it('sem faixa, só o bairro', () => {
+		expect(resumoDoCartao({ bairro: 'Geisel', quartos: null, metragem: null })).toBe('Geisel')
+	})
+})
+
+describe('contagem', () => {
+	it('plural, singular e zero', () => {
+		expect(contagemDeImoveis(18)).toBe('18 imóveis')
+		expect(contagemDeImoveis(1)).toBe('1 imóvel')
+		expect(contagemDeImoveis(0)).toBe('0 imóveis')
+	})
+})
