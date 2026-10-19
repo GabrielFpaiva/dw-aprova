@@ -55,6 +55,8 @@ export const DADOS_POR_ACAO = {
 		.refine(d => d.repetida === undefined || d.sessaoId !== undefined, {
 			message: 'repetida só acompanha sessaoId',
 		}),
+	/** O "Sair" do app (task 31): a sessão daquele refresh foi revogada. Nunca o refresh nem o hash. */
+	encerrar_sessao: z.object({ sessaoId: z.string() }),
 	/**
 	 * O código certo (task 29): `novo` é o cliente que nasceu agora; `corretorId` é o do link, só quando nasceu com um.
 	 * `jornadaIniciada` (frente 3): se a jornada nasceu nesta verificação; os eventos de antes não têm. Nunca o

@@ -1,4 +1,5 @@
 import {
+	EncerrarSessao,
 	IdentificarCliente,
 	InformarContato,
 	ReenviarCodigo,
@@ -55,6 +56,11 @@ export const rotasExternas: RouteRegistrar = rota => {
 		erros: { ...ERROS_DO_DESAFIO, TERMOS_DESATUALIZADOS: 422 },
 	})
 	rota.post('/clientes/sessao/renovar', RenovarSessao, {
+		middlewares: [portaDoApp, limiteDaRenovacao],
+		erros: { SESSAO_INVALIDA: 401 },
+	})
+	/** O "Sair" (task 31): no contador da renovação, que também roda com o app logado. */
+	rota.post('/clientes/sessao/encerrar', EncerrarSessao, {
 		middlewares: [portaDoApp, limiteDaRenovacao],
 		erros: { SESSAO_INVALIDA: 401 },
 	})

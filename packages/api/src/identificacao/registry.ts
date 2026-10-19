@@ -9,6 +9,7 @@ import {
 	SessaoRepository,
 } from './repositories'
 import {
+	EncerrarSessao,
 	IdentificarCliente,
 	InformarContato,
 	ReenviarCodigo,
@@ -22,6 +23,7 @@ const usecases: InstanceRegistry['real'] = [
 	{ token: InformarContato, instance: InformarContato },
 	{ token: ReenviarCodigo, instance: ReenviarCodigo },
 	{ token: RenovarSessao, instance: RenovarSessao },
+	{ token: EncerrarSessao, instance: EncerrarSessao },
 ]
 
 const envio = { token: EnvioDeCodigo, instance: EnvioDeCodigoPorEmail }
