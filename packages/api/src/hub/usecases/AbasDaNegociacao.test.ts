@@ -222,7 +222,7 @@ describe('hub · B08 abas da negociação: visitas e histórico, recortados na n
 	describe('contagem das abas (B08)', () => {
 		it('cada número bate com a lista da aba: documentos do cliente como a aba os lista e visitas da negociação', async () => {
 			const { ana, n } = await semearAna()
-			// renda informal também: a segunda leva tem a vaga do extrato bancário
+			// renda informal também: a primeira leva tem a vaga do extrato bancário (task 105)
 			await db.update(cliente).set({ rendaTipo: 'FORMAL_E_INFORMAL' }).where(eq(cliente.id, ana.id))
 			await criarDocumento({ clienteId: ana.id, negociacaoId: n.id, tipo: 'RG_CPF', situacao: 'APROVADO' })
 			// a aba Documentos da B08 é a do cliente: o documento de antes da negociação conta
@@ -245,12 +245,13 @@ describe('hub · B08 abas da negociação: visitas e histórico, recortados na n
 			expect(lida.contagem).toEqual({ documentos: 3, visitas: (await visitas(n.id)).visitas.length })
 			expect(lida.contagem).toEqual({ documentos: 3, visitas: 1 })
 
-			// sem renda declarada não há vaga de extrato, e a B09 não mostra a devolução (task 54)
+			// sem renda declarada não há vaga de extrato, mas a devolução segue na aba como "Corrigir": a fila do
+			// dia leva a ela (task 105, a regra da review da #174 para todo tipo sem vaga que o anexo aceita)
 			await db.update(cliente).set({ rendaTipo: null }).where(eq(cliente.id, ana.id))
 			expect(
 				(await bed.resolve<NegociacaoDoCorretor>(NegociacaoDoCorretor).execute({ id: n.id }, corretor))
 					.contagem.documentos,
-			).toBe(2)
+			).toBe(3)
 		})
 	})
 

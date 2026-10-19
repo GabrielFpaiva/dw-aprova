@@ -173,7 +173,7 @@ describe('conducao · HTTP', () => {
 		const rota = `/negociacoes/${negociacaoId}/documentacao-anexada`
 		expect(await chamar(rota, {})).toEqual({ status: 409, body: { error: 'RENDA_NAO_DECLARADA' } })
 
-		// Renda informal: a primeira leva é identidade e residência, sem contracheque.
+		// Renda informal: a primeira leva é identidade, residência e o extrato (task 105), sem contracheque.
 		await bed.resolve<ClienteRepository>(ClienteRepository).save(
 			Cliente.restore({
 				id: CONDUCAO.CLIENTE,
@@ -188,7 +188,11 @@ describe('conducao · HTTP', () => {
 		expect(await chamar(rota, {})).toEqual({ status: 409, body: { error: 'DOCUMENTACAO_INCOMPLETA' } })
 
 		const documentos = bed.resolve<DocumentoRepository>(DocumentoRepository)
-		for (const tipo of [TipoDocumento.RG_CPF, TipoDocumento.COMPROVANTE_RESIDENCIA]) {
+		for (const tipo of [
+			TipoDocumento.RG_CPF,
+			TipoDocumento.COMPROVANTE_RESIDENCIA,
+			TipoDocumento.EXTRATO_BANCARIO,
+		]) {
 			const d = Documento.criar({
 				clienteId: CONDUCAO.CLIENTE,
 				negociacaoId,

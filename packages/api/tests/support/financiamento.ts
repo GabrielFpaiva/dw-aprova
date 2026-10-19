@@ -1,11 +1,11 @@
 import { Cliente } from '@cliente/entities'
-import { TipoRenda } from '@cliente/enums'
+import { EstadoCivil, TipoRenda } from '@cliente/enums'
 import { INSTANCE_REGISTRY as CLIENTE } from '@cliente/registry'
-import { ClienteRepository } from '@cliente/repositories'
+import { ClienteRepository, MockClienteRepository } from '@cliente/repositories'
 import { Documento } from '@documento/entities'
 import { OrigemDocumento, TipoDocumento } from '@documento/enums'
 import { INSTANCE_REGISTRY as DOCUMENTO } from '@documento/registry'
-import { DocumentoRepository } from '@documento/repositories'
+import { DocumentoRepository, MockDocumentoRepository } from '@documento/repositories'
 import { Unidade } from '@estoque/entities'
 import { PreferenciaAndar } from '@estoque/enums'
 import { INSTANCE_REGISTRY as ESTOQUE } from '@estoque/registry'
@@ -163,7 +163,17 @@ export function documentoChegado(clienteId: string, negociacaoId: string, tipo: 
 	return d
 }
 
-/** O cliente com a renda formal declarada, que pede os contracheques na primeira leva e nada na segunda. */
+/** O documento que o correspondente aprovou (task 105): é o que destrava a análise, o aceite e o envio. */
+export function documentoAprovado(clienteId: string, negociacaoId: string, tipo: TipoDocumento): Documento {
+	const d = documentoChegado(clienteId, negociacaoId, tipo)
+	d.aprovar(OUTRO_CORRETOR)
+	return d
+}
+
+/**
+ * O cliente com a renda formal e o estado civil declarados: a primeira leva pede os contracheques, e a
+ * segunda, a certidão de nascimento e o FGTS (task 105).
+ */
 export function comRendaFormal(clienteId: string): Cliente {
 	return Cliente.restore({
 		id: clienteId,
@@ -173,31 +183,80 @@ export function comRendaFormal(clienteId: string): Cliente {
 		telefone: null,
 		corretorId: CORRETOR_ID,
 		renda: { tipo: TipoRenda.FORMAL, valorMensalCentavos: null },
+		estadoCivil: EstadoCivil.SOLTEIRO,
 	})
 }
 
-/** A primeira leva completa para qualquer renda: identidade, residência e os dois contracheques. */
+const documentosDe = (
+	tipos: readonly TipoDocumento[],
+	clienteId: string,
+	negociacaoId: string,
+	aprovada: boolean,
+) => tipos.map(tipo => (aprovada ? documentoAprovado : documentoChegado)(clienteId, negociacaoId, tipo))
+
+/**
+ * A primeira leva completa para qualquer renda: identidade, residência, os dois contracheques e o extrato.
+ * Aprovada por padrão, como o correspondente a deixa antes da análise de crédito (task 105).
+ */
 export async function anexarPrimeiraLevaEm(
 	documentos: DocumentoRepository,
 	clienteId: string,
 	negociacaoId: string,
+	{ aprovada = true }: { aprovada?: boolean } = {},
 ): Promise<void> {
-	for (const tipo of [
+	const tipos = [
 		TipoDocumento.RG_CPF,
 		TipoDocumento.COMPROVANTE_RESIDENCIA,
 		TipoDocumento.CONTRACHEQUE,
 		TipoDocumento.CONTRACHEQUE,
-	])
-		await documentos.save(documentoChegado(clienteId, negociacaoId, tipo))
+		TipoDocumento.EXTRATO_BANCARIO,
+	]
+	for (const d of documentosDe(tipos, clienteId, negociacaoId, aprovada)) await documentos.save(d)
+}
+
+/** A segunda leva completa para qualquer perfil: as duas certidões e o FGTS. Aprovada por padrão (task 105). */
+export async function anexarSegundaLevaEm(
+	documentos: DocumentoRepository,
+	clienteId: string,
+	negociacaoId: string,
+	{ aprovada = true }: { aprovada?: boolean } = {},
+): Promise<void> {
+	const tipos = [TipoDocumento.CERTIDAO_NASCIMENTO, TipoDocumento.CERTIDAO_ESTADO_CIVIL, TipoDocumento.FGTS]
+	for (const d of documentosDe(tipos, clienteId, negociacaoId, aprovada)) await documentos.save(d)
 }
 
 /**
- * O que a sinalização conferiu antes de o processo nascer, e o aceite confere de novo (task 45): a renda
- * declarada e a primeira leva dela anexada. Renda formal: o envio à Caixa segue passando sem a segunda leva.
+ * O que a sinalização conferiu antes de o processo nascer, e a análise e o aceite conferem aprovado (tasks
+ * 45 e 105): a renda e o estado civil declarados e a primeira leva anexada e aprovada.
  */
 export async function anexarPrimeiraLeva(bed: TestBed, n: Negociacao): Promise<void> {
 	await bed.resolve<ClienteRepository>(ClienteRepository).save(comRendaFormal(n.clienteId.value))
 	await anexarPrimeiraLevaEm(
+		bed.resolve<DocumentoRepository>(DocumentoRepository),
+		n.clienteId.value,
+		n.id.value,
+	)
+}
+
+/**
+ * Os repositórios de cliente e documento de quem já passou pelas levas (task 105): renda formal, solteiro e
+ * as duas levas aprovadas. Para o teste que passa pela análise, pelo aceite ou pelo envio sem olhar documento.
+ */
+export async function comAsLevasAprovadas(
+	n: Negociacao,
+): Promise<[MockClienteRepository, MockDocumentoRepository]> {
+	const clientes = new MockClienteRepository()
+	const documentos = new MockDocumentoRepository()
+	await clientes.save(comRendaFormal(n.clienteId.value))
+	await anexarPrimeiraLevaEm(documentos, n.clienteId.value, n.id.value)
+	await anexarSegundaLevaEm(documentos, n.clienteId.value, n.id.value)
+	return [clientes, documentos]
+}
+
+/** As duas levas aprovadas: o que o envio ao banco confere (task 105). */
+export async function anexarAsDuasLevas(bed: TestBed, n: Negociacao): Promise<void> {
+	await anexarPrimeiraLeva(bed, n)
+	await anexarSegundaLevaEm(
 		bed.resolve<DocumentoRepository>(DocumentoRepository),
 		n.clienteId.value,
 		n.id.value,

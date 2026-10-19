@@ -1,7 +1,7 @@
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
-import { TipoRenda } from '@cliente/enums'
+import { EstadoCivil, TipoRenda } from '@cliente/enums'
 import { MockClienteRepository } from '@cliente/repositories'
 import { Documento } from '@documento/entities'
 import { AcaoDocumento, OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
@@ -147,8 +147,8 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 		return [...levas.flatMap(l => l.itens), ...outros]
 	}
 
-	/** A renda declarada do cliente do cenário (spec 2026-09-28). */
-	const declararRenda = (tipo: TipoRenda | null) =>
+	/** A renda declarada do cliente do cenário (spec 2026-09-28) e o estado civil (task 105). */
+	const declararRenda = (tipo: TipoRenda | null, estadoCivil: EstadoCivil | null = null) =>
 		clientes.save(
 			Cliente.restore({
 				id: CLIENTE,
@@ -158,6 +158,7 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 				telefone: null,
 				corretorId: CORRETOR,
 				renda: tipo ? { tipo, valorMensalCentavos: null } : null,
+				estadoCivil,
 			}),
 		)
 
@@ -396,8 +397,8 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			expect(comprovante?.acesso).toBeNull()
 		})
 
-		/** Task 57: FGTS e certidões saíram das levas; a segunda leva da renda formal é vazia. */
-		it('formal: primeira leva com 4 vagas, segunda vazia, e o contador bate com os itens', async () => {
+		/** Task 105: o FGTS de quem tem carteira assinada é da segunda leva; sem estado civil, ela não pede certidão. */
+		it('formal sem estado civil: primeira leva com 4 vagas, a segunda só com o FGTS, e o contador bate', async () => {
 			await declararRenda(TipoRenda.FORMAL)
 			const rg = await anexarEConfirmar(TipoDocumento.RG_CPF)
 			await aprovar(rg)
@@ -405,10 +406,11 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			await anexarEConfirmar(TipoDocumento.CARTEIRA_TRABALHO)
 			await anexarEConfirmar(TipoDocumento.FGTS)
 
-			const { levas, outros, renda } = await listarDoCliente(corretor)
+			const { levas, outros, renda, estadoCivil } = await listarDoCliente(corretor)
 			const [primeira, segunda] = levas
 
 			expect(renda).toEqual({ tipo: TipoRenda.FORMAL, valorMensalCentavos: null })
+			expect(estadoCivil).toBeNull()
 			expect(levas.map(l => l.leva)).toEqual(['PRIMEIRA', 'SEGUNDA'])
 			expect(primeira?.exigidos).toBe(4)
 			expect(primeira?.itens).toHaveLength(4)
@@ -419,12 +421,25 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			expect(
 				primeira?.itens.filter(i => i.tipo === TipoDocumento.CONTRACHEQUE).map(i => i.documento !== null),
 			).toEqual([true, false])
-			expect(segunda?.exigidos).toBe(0)
-			expect(segunda?.itens).toEqual([])
+			expect(segunda?.exigidos).toBe(1)
+			expect(segunda?.itens.map(i => [i.tipo, i.documento !== null])).toEqual([[TipoDocumento.FGTS, true]])
 			expect(segunda?.aprovados).toBe(0)
-			expect(outros.map(i => i.tipo).sort()).toEqual(
-				[TipoDocumento.CARTEIRA_TRABALHO, TipoDocumento.FGTS].sort(),
-			)
+			expect(outros.map(i => i.tipo)).toEqual([TipoDocumento.CARTEIRA_TRABALHO])
+		})
+
+		it('casado com carteira assinada: a segunda leva pede a certidão de estado civil e o FGTS', async () => {
+			await declararRenda(TipoRenda.FORMAL, EstadoCivil.CASADO)
+			await anexarEConfirmar(TipoDocumento.CERTIDAO_NASCIMENTO)
+
+			const { levas, outros, estadoCivil } = await listarDoCliente(corretor)
+
+			expect(estadoCivil).toBe(EstadoCivil.CASADO)
+			expect(levas[1]?.itens.map(i => [i.tipo, i.documento !== null])).toEqual([
+				[TipoDocumento.CERTIDAO_ESTADO_CIVIL, false],
+				[TipoDocumento.FGTS, false],
+			])
+			// a certidão de nascimento não é a da vaga dele: fica de fora, sem sumir
+			expect(outros.map(i => i.tipo)).toEqual([TipoDocumento.CERTIDAO_NASCIMENTO])
 		})
 
 		/**
@@ -519,8 +534,9 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 
 			const { levas, outros } = await listarDoCliente(corretor)
 
-			expect(levas[0]?.exigidos).toBe(2)
-			expect(levas[1]?.itens.map(i => i.tipo)).toContain(TipoDocumento.EXTRATO_BANCARIO)
+			// identidade, residência e o extrato, que o informal manda na primeira leva (task 105)
+			expect(levas[0]?.exigidos).toBe(3)
+			expect(levas[0]?.itens.map(i => i.tipo)).toContain(TipoDocumento.EXTRATO_BANCARIO)
 			expect(outros.map(i => i.tipo)).toEqual([TipoDocumento.CONTRACHEQUE, TipoDocumento.CONTRACHEQUE])
 		})
 

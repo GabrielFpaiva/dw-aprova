@@ -1,5 +1,7 @@
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
+import type { MockClienteRepository } from '@cliente/repositories'
+import type { MockDocumentoRepository } from '@documento/repositories'
 import { MockUnidadeRepository } from '@estoque/repositories'
 import { MockFollowUpRepository } from '@followup/repositories'
 import { Negociacao } from '@negociacao/entities'
@@ -9,7 +11,7 @@ import { Papel } from '@shared/auth'
 import { MockDocumentoStorage } from '@shared/storage'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
-import { PDF_MINIMO } from '@test/support/financiamento'
+import { comAsLevasAprovadas, PDF_MINIMO } from '@test/support/financiamento'
 import { ZodError } from 'zod'
 import { EtapaProcesso as E, ResultadoAnaliseCredito as R } from '../enums'
 import { MockProcessoCaixaRepository } from '../repositories'
@@ -37,6 +39,7 @@ describe('financiamento · print e descrição da análise de crédito (task 96)
 	let ns: MockNegociacaoRepository,
 		ps: MockProcessoCaixaRepository,
 		storage: MockDocumentoStorage,
+		levas: [MockClienteRepository, MockDocumentoRepository],
 		n: Negociacao
 
 	beforeEach(async () => {
@@ -53,6 +56,7 @@ describe('financiamento · print e descrição da análise de crédito (task 96)
 			correspondenteId: correspondente.usuario.id,
 		})
 		await ns.save(n)
+		levas = await comAsLevasAprovadas(n)
 	})
 
 	const abrir = async () =>
@@ -74,7 +78,7 @@ describe('financiamento · print e descrição da análise de crédito (task 96)
 		return chave
 	}
 	const registrar = (processoId: string, corpo: Record<string, unknown>, quem = correspondente) =>
-		new RegistrarAnaliseDeCredito(ps, ns, new MockFollowUpRepository(), storage).execute(
+		new RegistrarAnaliseDeCredito(ps, ns, new MockFollowUpRepository(), storage, ...levas).execute(
 			{ id: processoId, ...corpo } as never,
 			quem,
 		)

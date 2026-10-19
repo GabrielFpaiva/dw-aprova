@@ -10,6 +10,7 @@ import type { BaseError } from '@shared/types/BaseError'
 import { eventosDe } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import {
+	anexarAsDuasLevas,
 	anexarPrimeiraLeva,
 	assinarFormulario,
 	correspondente,
@@ -53,13 +54,14 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 			)
 	const analisar = async () => {
 		const { id } = await abrir()
+		// as duas levas aprovadas: a análise, o aceite e o envio as conferem (tasks 45 e 105)
+		await anexarAsDuasLevas(env.bed, env.n)
 		await env.bed
 			.resolve<RegistrarAnaliseDeCredito>(RegistrarAnaliseDeCredito)
 			.execute({ id, resultado: 'APROVADO_30' }, correspondente)
 		await env.bed
 			.resolve<RegistrarSimulacao>(RegistrarSimulacao)
 			.execute({ id, ...simulacaoComPdf(env.bed, id) }, correspondente)
-		await anexarPrimeiraLeva(env.bed, env.n)
 		await env.bed.resolve<RegistrarAceiteDaSimulacao>(RegistrarAceiteDaSimulacao).execute({ id }, corretor)
 		await assinarFormulario(env.bed, id)
 		await env.bed
@@ -255,6 +257,7 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		const { id } = await abrir()
 		expect((await erroDe(retorno(id, 'CONFORMIDADE'))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
 		expect(await retornos().listarDoProcesso(id)).toHaveLength(0)
+		await anexarPrimeiraLeva(env.bed, env.n)
 		await env.bed
 			.resolve<RegistrarAnaliseDeCredito>(RegistrarAnaliseDeCredito)
 			.execute({ id, resultado: 'APROVADO_30' }, correspondente)

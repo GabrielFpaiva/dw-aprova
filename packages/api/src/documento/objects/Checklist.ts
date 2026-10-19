@@ -1,7 +1,7 @@
-import type { TipoRenda } from '@cliente/enums'
+import type { EstadoCivil, TipoRenda } from '@cliente/enums'
 import type { Documento } from '@documento/entities'
 import { SituacaoDocumento, TipoDocumento } from '@documento/enums'
-import { type Exigencia, ehOpcional, exigencias, type Leva } from './Exigencias'
+import { aceitaAnexo, type Exigencia, exigencias, type Leva } from './Exigencias'
 
 /**
  * O que o checklist lê de um documento. A entidade serve, e a leitura do Hub monta o mesmo formato
@@ -68,12 +68,13 @@ const contaNaLeva = (documento: DocumentoDoChecklist, negociacaoId: string | nul
  * um tipo pedido e o de negociação anterior. Não somem: o arquivo está no storage e alguém o anexou.
  * Um item por documento, na ordem em que chegam.
  *
- * Também a **devolução em aberto de um opcional** (`ehOpcional`: FGTS, certidões e carteira de
- * trabalho, desde a task 57): é a única linha que diz ao corretor o que corrigir, e a tarefa da fila
- * do dia leva a ela (review do Codex na #174). IR e comprovante de renda genérico, não: o anexo os
- * recusa, e a linha "Corrigir" não teria como ser corrigida (revisão independente da #174). A de um tipo das levas, não: quem a
- * mostra é a vaga; a que não coube nela (as vagas já cheias) e a que a renda não pede (o extrato sem
- * renda declarada, task 54) ficam de fora, como antes.
+ * Também a **devolução em aberto de um tipo sem vaga neste checklist** que o anexo aceita: a carteira
+ * de trabalho, o FGTS de quem não tem carteira assinada, a certidão que não é a do estado civil (task
+ * 105). É a única linha que diz ao corretor o que corrigir, e a tarefa da fila do dia leva a ela
+ * (review do Codex na #174, quando o FGTS era opcional). IR e comprovante de renda genérico, não: o
+ * anexo os recusa, e a linha "Corrigir" não teria como ser corrigida (revisão independente da #174). A
+ * de um tipo que tem vaga, não: quem a mostra é a vaga, e a que não coube nela (as vagas já cheias)
+ * fica de fora, como antes.
  */
 export function foraDasVagas<D extends DocumentoDoChecklist>(
 	vagas: readonly ItemDoChecklist<D>[],
@@ -81,7 +82,9 @@ export function foraDasVagas<D extends DocumentoDoChecklist>(
 	abertas: ReadonlySet<string> = new Set(),
 ): ItemDoChecklist<D>[] {
 	const ocupados = new Set(vagas.flatMap(v => (v.documento ? [v.documento.id.value] : [])))
-	const aparece = (d: D) => d.estaVivo || (abertas.has(d.id.value) && ehOpcional(d.tipo))
+	const comVaga = new Set(vagas.map(v => v.tipo))
+	const aparece = (d: D) =>
+		d.estaVivo || (abertas.has(d.id.value) && aceitaAnexo(d.tipo) && !comVaga.has(d.tipo))
 	return documentos
 		.filter(d => aparece(d) && !ocupados.has(d.id.value))
 		.map(d => ({ tipo: d.tipo, documento: d }))
@@ -119,15 +122,16 @@ export interface ChecklistDoCliente<D extends DocumentoDoChecklist = Documento> 
 const LEVAS: readonly Leva[] = ['PRIMEIRA', 'SEGUNDA']
 
 /**
- * A B09 de um cliente: as duas levas com as vagas da renda dele e os documentos de fora das vagas,
- * como quem lê os vê. O Gerente (`veTudo`) vê todos os de fora; o corretor, sem os de negociação
- * anterior que a vaga atual já pede (`foraDasVagasVisiveis`).
+ * A B09 de um cliente: as duas levas com as vagas da renda e do estado civil dele e os documentos de
+ * fora das vagas, como quem lê os vê. O Gerente (`veTudo`) vê todos os de fora; o corretor, sem os de
+ * negociação anterior que a vaga atual já pede (`foraDasVagasVisiveis`).
  *
  * É a regra da lista **e** da contagem da aba Documentos (B16, B08): as duas saem daqui, e o número
  * da aba é `documentosNaLista` do mesmo resultado (task 54).
  */
 export function checklistDoCliente<D extends DocumentoDoChecklist>(dados: {
 	renda: TipoRenda | null
+	estadoCivil: EstadoCivil | null
 	documentos: readonly D[]
 	negociacaoAtivaId: string | null
 	abertas: ReadonlySet<string>
@@ -136,7 +140,7 @@ export function checklistDoCliente<D extends DocumentoDoChecklist>(dados: {
 	/** O personalizado (task 89) tem a sua vaga, fora das levas e dos "outros": ver `arquivoDaVaga`. */
 	const documentos = dados.documentos.filter(d => d.tipo !== TipoDocumento.PERSONALIZADO)
 	const levas = LEVAS.map(leva => {
-		const exigidas = exigencias(leva, dados.renda)
+		const exigidas = exigencias(leva, { renda: dados.renda, estadoCivil: dados.estadoCivil })
 		return {
 			leva,
 			exigidas,

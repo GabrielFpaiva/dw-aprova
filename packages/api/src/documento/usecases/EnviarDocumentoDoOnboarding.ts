@@ -72,7 +72,8 @@ export class EnviarDocumentoDoOnboarding extends Handler<
 			}
 			jornada.validarEnvioDeDocumentoDeRenda()
 
-			// a entrada pede só contracheques, e o informal nenhum: o extrato é da segunda leva (task 29, frente 2)
+			// a entrada pede só contracheques, e o informal nenhum (task 29, frente 2): o extrato dele é da
+			// primeira leva (task 105), mas chega pelo corretor
 			if (jornada.documentosExigidos(renda) === 0)
 				throw new BaseError<ApplicationErrors>('TIPO_NAO_EXIGIDO', { tipo: TipoDocumento.EXTRATO_BANCARIO })
 			const tipo = TipoDocumento.CONTRACHEQUE

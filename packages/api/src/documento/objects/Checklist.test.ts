@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { TipoRenda } from '@cliente/enums'
+import { EstadoCivil, TipoRenda } from '@cliente/enums'
 import { Documento } from '@documento/entities'
 import { OrigemDocumento, TipoDocumento } from '@documento/enums'
 import {
@@ -212,6 +212,18 @@ describe('foraDasVagas', () => {
 		expect(foraDasVagas([], [ir], new Set([ir.id.value]))).toEqual([])
 	})
 
+	/** Task 105: o casado anexou a certidão de nascimento; ela não é a da vaga, e a devolução fica para corrigir. */
+	it('a devolução em aberto de um tipo das levas sem vaga neste checklist fica, para o corretor corrigir', () => {
+		const nascimento = doc(TipoDocumento.CERTIDAO_NASCIMENTO)
+		nascimento.confirmarEnvio()
+		nascimento.devolver(CORRETOR, 'é a certidão de casamento que vale')
+		const abertas = new Set([nascimento.id.value])
+		const vagas = montarChecklist([um(TipoDocumento.CERTIDAO_ESTADO_CIVIL)], [nascimento], null, abertas)
+		expect(foraDasVagas(vagas, [nascimento], abertas).map(i => i.documento?.id.value)).toEqual([
+			nascimento.id.value,
+		])
+	})
+
 	it('a devolução em aberto de um tipo das levas não sobra para fora: a vaga é quem a mostra', () => {
 		const [c2, c1] = [doc(TipoDocumento.CONTRACHEQUE), doc(TipoDocumento.CONTRACHEQUE)]
 		c1.confirmarEnvio()
@@ -285,6 +297,7 @@ describe('checklistDoCliente e documentosNaLista', () => {
 		]
 		const checklist = checklistDoCliente({
 			renda: TipoRenda.FORMAL,
+			estadoCivil: null,
 			documentos,
 			negociacaoAtivaId: ATIVA,
 			abertas: new Set(['c1']),
@@ -297,6 +310,7 @@ describe('checklistDoCliente e documentosNaLista', () => {
 	it('a devolução aberta numa vaga livre conta, como a linha "Corrigir"', () => {
 		const checklist = checklistDoCliente({
 			renda: TipoRenda.FORMAL,
+			estadoCivil: null,
 			documentos: [linha('c2', C, ATIVA), linha('c1', C, ATIVA, false)],
 			negociacaoAtivaId: ATIVA,
 			abertas: new Set(['c1']),
@@ -308,6 +322,7 @@ describe('checklistDoCliente e documentosNaLista', () => {
 	it('o corretor não conta o de negociação anterior que a vaga atual já pede; o Gerente conta', () => {
 		const dados = {
 			renda: TipoRenda.FORMAL,
+			estadoCivil: null,
 			documentos: [
 				linha('rg', TipoDocumento.RG_CPF, ATIVA),
 				linha('rg-velho', TipoDocumento.RG_CPF, 'neg-velha'),
@@ -319,9 +334,11 @@ describe('checklistDoCliente e documentosNaLista', () => {
 		expect(documentosNaLista(checklistDoCliente({ ...dados, veTudo: false }))).toBe(1)
 	})
 
-	it('a devolução aberta de um tipo que nenhuma leva pede aparece e conta, como a linha "Corrigir" (task 57)', () => {
+	/** Task 105: o FGTS do informal é um tipo das levas sem vaga para ele; a devolução segue com a linha "Corrigir". */
+	it('a devolução aberta de um tipo que a leva deste cliente não pede aparece e conta, como a linha "Corrigir"', () => {
 		const checklist = checklistDoCliente({
-			renda: TipoRenda.FORMAL,
+			renda: TipoRenda.INFORMAL,
+			estadoCivil: null,
 			documentos: [linha('f1', TipoDocumento.FGTS, ATIVA, false)],
 			negociacaoAtivaId: ATIVA,
 			abertas: new Set(['f1']),
@@ -331,16 +348,48 @@ describe('checklistDoCliente e documentosNaLista', () => {
 		expect(documentosNaLista(checklist)).toBe(1)
 	})
 
-	it('a vaga vazia não conta', () => {
+	it('com carteira assinada, a devolução aberta do FGTS ocupa a vaga dele na segunda leva', () => {
 		const checklist = checklistDoCliente({
 			renda: TipoRenda.FORMAL,
+			estadoCivil: null,
+			documentos: [linha('f1', TipoDocumento.FGTS, ATIVA, false)],
+			negociacaoAtivaId: ATIVA,
+			abertas: new Set(['f1']),
+			veTudo: false,
+		})
+		const segunda = checklist.levas.find(l => l.leva === 'SEGUNDA')
+		expect(segunda?.vagas.map(v => [v.tipo, v.documento?.id.value ?? null])).toEqual([
+			[TipoDocumento.FGTS, 'f1'],
+		])
+		expect(checklist.outros).toEqual([])
+	})
+
+	it('a segunda leva do casado com carteira assinada: a certidão de estado civil e o FGTS', () => {
+		const checklist = checklistDoCliente({
+			renda: TipoRenda.FORMAL,
+			estadoCivil: EstadoCivil.CASADO,
 			documentos: [],
 			negociacaoAtivaId: null,
 			abertas: new Set(),
 			veTudo: true,
 		})
-		// Renda formal: RG, comprovante e dois contracheques; a segunda leva é vazia (task 57).
-		expect(checklist.levas.flatMap(l => l.vagas)).toHaveLength(4)
+		expect(checklist.levas.find(l => l.leva === 'SEGUNDA')?.vagas.map(v => v.tipo)).toEqual([
+			TipoDocumento.CERTIDAO_ESTADO_CIVIL,
+			TipoDocumento.FGTS,
+		])
+	})
+
+	it('a vaga vazia não conta', () => {
+		const checklist = checklistDoCliente({
+			renda: TipoRenda.FORMAL,
+			estadoCivil: EstadoCivil.SOLTEIRO,
+			documentos: [],
+			negociacaoAtivaId: null,
+			abertas: new Set(),
+			veTudo: true,
+		})
+		// Renda formal, solteiro: RG, comprovante e dois contracheques; certidão de nascimento e FGTS (task 105).
+		expect(checklist.levas.flatMap(l => l.vagas)).toHaveLength(6)
 		expect(documentosNaLista(checklist)).toBe(0)
 	})
 })

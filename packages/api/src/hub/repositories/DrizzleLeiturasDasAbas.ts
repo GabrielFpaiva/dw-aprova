@@ -1,4 +1,4 @@
-import type { TipoRenda } from '@cliente/enums'
+import type { EstadoCivil, TipoRenda } from '@cliente/enums'
 import { SITUACOES_VIVAS, type SituacaoDocumento, type TipoDocumento } from '@documento/enums'
 import { checklistDoCliente, documentosNaLista, personalizadosComArquivo } from '@documento/objects'
 import { alvoDescrito } from '@shared/db/alvoNoSql'
@@ -102,8 +102,12 @@ export async function interessesDoCliente(
  */
 export async function documentosNaAba(clienteId: string, veTudo: boolean): Promise<number> {
 	const [cliente] = (
-		await db.execute<{ renda: TipoRenda | null; negociacao_ativa_id: string | null }>(sql`
-			select c.renda_tipo::text as renda,
+		await db.execute<{
+			renda: TipoRenda | null
+			estado_civil: EstadoCivil | null
+			negociacao_ativa_id: string | null
+		}>(sql`
+			select c.renda_tipo::text as renda, c.estado_civil::text as estado_civil,
 				(select n.id from negociacao n
 					where n.cliente_id = c.id and n.etapa not in (${ENCERRADAS}) limit 1) as negociacao_ativa_id
 			from cliente c where c.id = ${clienteId}
@@ -135,6 +139,7 @@ export async function documentosNaAba(clienteId: string, veTudo: boolean): Promi
 		documentosNaLista(
 			checklistDoCliente({
 				renda: cliente.renda,
+				estadoCivil: cliente.estado_civil,
 				documentos: rows.map(d => ({
 					id: { value: d.id },
 					tipo: d.tipo,

@@ -1,6 +1,7 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
-import { TipoRenda } from '@cliente/enums'
+import { EstadoCivil, TipoRenda } from '@cliente/enums'
+import { TipoDocumento } from '@documento/enums'
 import { exigencias } from '@documento/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
@@ -46,17 +47,24 @@ describe('hub · B04 carteira do corretor', () => {
 
 	/**
 	 * Cliente da carteira, de renda formal, com negociação viva e as duas levas completas (spec
-	 * 2026-09-28). `faltando` deixa de criar uma cópia daquele tipo.
+	 * 2026-09-28 e task 105). `faltando` deixa de criar uma cópia daquele tipo; `estadoCivil` decide a
+	 * certidão da segunda leva.
 	 */
-	const comNegociacao = async (nome: string, faltando?: string) => {
-		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome, rendaTipo: TipoRenda.FORMAL })
+	const comNegociacao = async (nome: string, faltando?: string, estadoCivil: EstadoCivil | null = null) => {
+		const cliente = await criarCliente({
+			corretorId: CORRETOR_ID,
+			nome,
+			rendaTipo: TipoRenda.FORMAL,
+			estadoCivil,
+		})
 		const negociacao = await criarNegociacao({
 			clienteId: cliente.id,
 			unidadeId: (await unidade()).id,
 			corretorId: CORRETOR_ID,
 			correspondenteId: CORRESPONDENTE_ID,
 		})
-		const exigidas = [...exigencias('PRIMEIRA', TipoRenda.FORMAL), ...exigencias('SEGUNDA', TipoRenda.FORMAL)]
+		const perfil = { renda: TipoRenda.FORMAL, estadoCivil }
+		const exigidas = [...exigencias('PRIMEIRA', perfil), ...exigencias('SEGUNDA', perfil)]
 		for (const { tipo, quantidade } of exigidas) {
 			const copias = tipo === faltando ? quantidade - 1 : quantidade
 			for (let i = 0; i < copias; i++) {
@@ -200,6 +208,16 @@ describe('hub · B04 carteira do corretor', () => {
 
 		expect(contagem.AGUARDANDO_DOCUMENTO).toBe(1)
 		expect(clientes[0]?.etapa).toBe('DOCUMENTOS')
+	})
+
+	/** Task 105: a certidão da segunda leva sai do estado civil do cliente, também na carteira. */
+	it('casado sem a certidão de estado civil aguarda documento; com ela e o resto, não', async () => {
+		await comNegociacao('Casado sem certidão', TipoDocumento.CERTIDAO_ESTADO_CIVIL, EstadoCivil.CASADO)
+		await comNegociacao('Casado completo', undefined, EstadoCivil.CASADO)
+
+		const { contagem } = await ler()
+
+		expect(contagem.AGUARDANDO_DOCUMENTO).toBe(1)
 	})
 
 	describe('simulação pronta (spec da simulação por PDF, §5)', () => {

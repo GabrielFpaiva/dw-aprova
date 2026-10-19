@@ -65,6 +65,9 @@ export const ERROS_FINANCIAMENTO = {
 	// O aceite espera a primeira leva (task 45).
 	DOCUMENTACAO_INCOMPLETA: 409,
 	RENDA_NAO_DECLARADA: 409,
+	// A análise, o aceite e o envio esperam a leva aprovada e o envio, o estado civil (task 105).
+	DOCUMENTOS_NAO_APROVADOS: 409,
+	ESTADO_CIVIL_NAO_DECLARADO: 409,
 	FORMULARIO_NAO_LIBERADO: 409,
 	FORMULARIO_NAO_ENVIADO: 409,
 	MARCO_JA_REGISTRADO: 409,

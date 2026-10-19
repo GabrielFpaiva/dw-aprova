@@ -15,7 +15,13 @@ import { MockDocumentoStorage } from '@shared/storage'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
-import { anexarPrimeiraLevaEm, comRendaFormal, subirPdf, valores } from '@test/support/financiamento'
+import {
+	anexarPrimeiraLevaEm,
+	anexarSegundaLevaEm,
+	comRendaFormal,
+	subirPdf,
+	valores,
+} from '@test/support/financiamento'
 import { ZodError } from 'zod'
 import { chaveDoFormulario } from '../entities'
 import { Banco, EtapaProcesso, SituacaoNoApp } from '../enums'
@@ -68,11 +74,12 @@ describe('financiamento · usecases', () => {
 			correspondenteId: dono.usuario.id,
 		})
 		await ns.save(n)
-		// A renda e a primeira leva que a sinalização conferiu: o aceite confere de novo (task 45).
+		// A renda, o estado civil e as duas levas aprovadas: a análise, o aceite e o envio as conferem (tasks 45 e 105).
 		cs = new MockClienteRepository()
 		ds = new MockDocumentoRepository()
 		await cs.save(comRendaFormal(n.clienteId.value))
 		await anexarPrimeiraLevaEm(ds, n.clienteId.value, n.id.value)
+		await anexarSegundaLevaEm(ds, n.clienteId.value, n.id.value)
 	})
 	const abrir = () =>
 		new AbrirProcessoCaixa(ps, ns, new AvancarEtapa(ns, new MockUnidadeRepository())).execute(
@@ -86,6 +93,8 @@ describe('financiamento · usecases', () => {
 			ns,
 			new MockFollowUpRepository(),
 			new MockDocumentoStorage(),
+			cs,
+			ds,
 		).execute({ id, resultado: 'APROVADO_30' }, dono)
 		return new RegistrarSimulacao(ps, ns, ss, storage).execute(
 			{ id, ...numeros, pdf: subirPdf(storage, id) },
@@ -104,12 +113,10 @@ describe('financiamento · usecases', () => {
 		await simular(id)
 		await new RegistrarAceiteDaSimulacao(ps, ns, cs, ds).execute({ id }, corretor)
 		await assinar(id)
-		await new RegistrarEnvioACaixa(
-			ps,
-			ns,
-			new MockClienteRepository(),
-			new MockDocumentoRepository(),
-		).execute({ id, protocolo: '123', enviadoEm: new Date(), banco: 'CAIXA' }, dono)
+		await new RegistrarEnvioACaixa(ps, ns, cs, ds).execute(
+			{ id, protocolo: '123', enviadoEm: new Date(), banco: 'CAIXA' },
+			dono,
+		)
 		await new AvancarEtapaBancaria(ps, ns, rs).execute({ id }, dono)
 		return id
 	}
@@ -157,10 +164,7 @@ describe('financiamento · usecases', () => {
 			return id
 		}
 		const enviar = (input: Record<string, unknown>) =>
-			new RegistrarEnvioACaixa(ps, ns, new MockClienteRepository(), new MockDocumentoRepository()).execute(
-				input as never,
-				dono,
-			)
+			new RegistrarEnvioACaixa(ps, ns, cs, ds).execute(input as never, dono)
 
 		it('sem banco, ou com um fora da lista, a entrada é recusada e o processo não anda', async () => {
 			const id = await ateOEnvio()

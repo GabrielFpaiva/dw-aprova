@@ -1,4 +1,4 @@
-import { TipoRenda } from '@cliente/enums'
+import { EstadoCivil, TipoRenda } from '@cliente/enums'
 import type { SituacaoDocumento } from '@documento/enums'
 import { TipoDocumento } from '@documento/enums'
 import { chaveDoPareamento, devolucoesEmAberto, exigencias } from '@documento/objects'
@@ -128,14 +128,17 @@ const NOME_DO_DOCUMENTO = sql.raw(
 const umaDas = (abertas: readonly string[]) => sql`d.id::text = any(${arrayDeTexto(abertas)})`
 
 /**
- * As exigências das duas levas por renda (spec 2026-09-28-documentos-em-duas-levas), como tabela
- * para a carteira: `renda` nula é o cliente que ainda não declarou. Sai de `exigencias`, a mesma
- * regra da B09 e da sinalização, para as três nunca discordarem.
+ * As exigências das duas levas por renda e estado civil (spec 2026-09-28-documentos-em-duas-levas e a
+ * da task 105), como tabela para a carteira: nulo é o dado que o cliente ainda não declarou. Sai de
+ * `exigencias`, a mesma regra da B09 e da sinalização, para as três nunca discordarem.
  */
-const EXIGENCIAS_POR_RENDA = sql.join(
+const EXIGENCIAS_DO_PERFIL = sql.join(
 	[null, ...Object.values(TipoRenda)].flatMap(renda =>
-		[...exigencias('PRIMEIRA', renda), ...exigencias('SEGUNDA', renda)].map(
-			e => sql`(${renda}::text, ${e.tipo}::text, ${e.quantidade}::int)`,
+		[null, ...Object.values(EstadoCivil)].flatMap(estadoCivil =>
+			[
+				...exigencias('PRIMEIRA', { renda, estadoCivil }),
+				...exigencias('SEGUNDA', { renda, estadoCivil }),
+			].map(e => sql`(${renda}::text, ${estadoCivil}::text, ${e.tipo}::text, ${e.quantidade}::int)`),
 		),
 	),
 	sql`, `,
@@ -577,8 +580,10 @@ const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
 					)
 					and ${umaDas(abertas)}
 			) or exists (
-				select 1 from (values ${EXIGENCIAS_POR_RENDA}) as e(renda, tipo, quantidade)
-				where e.renda is not distinct from (select c.renda_tipo::text from cliente c where c.id = n.cliente_id)
+				select 1 from (values ${EXIGENCIAS_DO_PERFIL}) as e(renda, estado_civil, tipo, quantidade)
+				join cliente c on c.id = n.cliente_id
+				where e.renda is not distinct from c.renda_tipo::text
+					and e.estado_civil is not distinct from c.estado_civil::text
 					and (
 						select count(*) from documento d
 						where d.negociacao_id = n.id and d.tipo::text = e.tipo and d.situacao <> 'DEVOLVIDO'
@@ -1213,12 +1218,16 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
  * resolve é o "Declarar renda" da B09, para onde o passo do B08 leva.
  */
 export async function documentacaoQueFalta(negociacaoId: string): Promise<string[]> {
-	const { rows: clientes } = await db.execute<{ renda: TipoRenda | null }>(sql`
-		select c.renda_tipo::text as renda
+	const { rows: clientes } = await db.execute<{
+		renda: TipoRenda | null
+		estado_civil: EstadoCivil | null
+	}>(sql`
+		select c.renda_tipo::text as renda, c.estado_civil::text as estado_civil
 		from negociacao n join cliente c on c.id = n.cliente_id
 		where n.id = ${negociacaoId}
 	`)
 	const renda = clientes[0]?.renda ?? null
+	const estadoCivil = clientes[0]?.estado_civil ?? null
 	const { rows } = await db.execute<{ tipo: string; chegados: number }>(sql`
 		select d.tipo::text as tipo, count(*)::int as chegados
 		from documento d join negociacao n on n.cliente_id = d.cliente_id
@@ -1228,7 +1237,7 @@ export async function documentacaoQueFalta(negociacaoId: string): Promise<string
 		group by d.tipo
 	`)
 	const chegados = new Map(rows.map(r => [r.tipo, r.chegados]))
-	const documentos = exigencias('PRIMEIRA', renda)
+	const documentos = exigencias('PRIMEIRA', { renda, estadoCivil })
 		.filter(e => (chegados.get(e.tipo) ?? 0) < e.quantidade)
 		.map(e => e.tipo as string)
 	return renda === null ? ['RENDA', ...documentos] : documentos

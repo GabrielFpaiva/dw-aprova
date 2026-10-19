@@ -525,12 +525,23 @@ describe('hub · B08 negociação do corretor', () => {
 	it('diz o que falta para a documentação anexada, com a regra da sinalização', async () => {
 		const { cliente, negociacao } = await negociacaoDele()
 		await db.update(clienteTabela).set({ rendaTipo: 'INFORMAL' }).where(eq(clienteTabela.id, cliente.id))
-		expect((await ler(negociacao.id)).documentacaoQueFalta).toEqual(['RG_CPF', 'COMPROVANTE_RESIDENCIA'])
+		// o informal manda o extrato na primeira leva (task 105)
+		expect((await ler(negociacao.id)).documentacaoQueFalta).toEqual([
+			'RG_CPF',
+			'COMPROVANTE_RESIDENCIA',
+			'EXTRATO_BANCARIO',
+		])
 
 		await criarDocumento({
 			clienteId: cliente.id,
 			negociacaoId: negociacao.id,
 			tipo: 'RG_CPF',
+			situacao: 'AGUARDANDO_REVISAO',
+		})
+		await criarDocumento({
+			clienteId: cliente.id,
+			negociacaoId: negociacao.id,
+			tipo: 'EXTRATO_BANCARIO',
 			situacao: 'AGUARDANDO_REVISAO',
 		})
 		// Devolvido não ocupa a vaga do tipo.

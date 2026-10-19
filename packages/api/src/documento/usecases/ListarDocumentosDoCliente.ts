@@ -1,4 +1,4 @@
-import { TipoRenda } from '@cliente/enums'
+import { EstadoCivil, TipoRenda } from '@cliente/enums'
 import type { ApplicationErrors as ClienteApplicationErrors } from '@cliente/errors'
 import { escopoDe } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -174,6 +174,8 @@ export const ListarDocumentosDoClienteOutputSchema = z.object({
 	personalizados: z.array(PersonalizadoSchema),
 	/** A renda declarada; nula enquanto ninguém declarou, e aí a primeira leva sai sem contracheque. */
 	renda: z.object({ tipo: z.enum(TipoRenda), valorMensalCentavos: z.number().nullable() }).nullable(),
+	/** O estado civil declarado (task 105): decide a certidão da segunda leva; nulo, a leva sai sem certidão. */
+	estadoCivil: z.enum(EstadoCivil).nullable(),
 	/** O tamanho máximo por arquivo que vale agora, em MB: a B09 escreve "até N MB" com ele. */
 	limiteDeArquivoMb: z.number(),
 	/**
@@ -318,6 +320,7 @@ export class ListarDocumentosDoCliente extends Handler<
 		 */
 		const checklist = checklistDoCliente({
 			renda,
+			estadoCivil: cliente.estadoCivil,
 			documentos: documentosDoCliente,
 			negociacaoAtivaId,
 			abertas,
@@ -373,6 +376,7 @@ export class ListarDocumentosDoCliente extends Handler<
 			outros: await comAcesso(checklist.outros),
 			personalizados,
 			renda: cliente.renda?.props() ?? null,
+			estadoCivil: cliente.estadoCivil,
 			limiteDeArquivoMb: await limiteDeArquivoVigenteMb(ctx.tx),
 			negociacaoAtivaId,
 			correspondenteNaNegociacao: Boolean(negociacaoAtiva?.correspondenteId),

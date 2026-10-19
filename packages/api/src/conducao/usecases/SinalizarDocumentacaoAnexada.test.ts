@@ -207,6 +207,7 @@ describe('SinalizarDocumentacaoAnexada · a leva entregue ao correspondente', ()
 		const c = await montar({ renda: TipoRenda.INFORMAL })
 		await c.anexar(TipoDocumento.RG_CPF, null)
 		await c.anexar(TipoDocumento.COMPROVANTE_RESIDENCIA)
+		await c.anexar(TipoDocumento.EXTRATO_BANCARIO)
 
 		expect((await c.sinalizar()).correspondenteId).toBe(CONDUCAO.CORRESPONDENTE)
 	})
@@ -232,11 +233,17 @@ describe('SinalizarDocumentacaoAnexada · a leva entregue ao correspondente', ()
 		expect(erro.details).toEqual({ faltam: [{ tipo: TipoDocumento.CONTRACHEQUE, faltam: 1 }] })
 	})
 
-	it('renda informal passa sem contracheque', async () => {
+	/** Task 105: o extrato do informal é da primeira leva; contracheque, não. */
+	it('renda informal passa sem contracheque, mas não sem o extrato', async () => {
 		const c = await montar({ renda: TipoRenda.INFORMAL })
 		await c.anexar(TipoDocumento.RG_CPF)
 		await c.anexar(TipoDocumento.COMPROVANTE_RESIDENCIA)
 
+		const erro = (await erroDe(c.sinalizar())) as BaseError
+		expect(erro.code).toBe('DOCUMENTACAO_INCOMPLETA')
+		expect(erro.details).toEqual({ faltam: [{ tipo: TipoDocumento.EXTRATO_BANCARIO, faltam: 1 }] })
+
+		await c.anexar(TipoDocumento.EXTRATO_BANCARIO)
 		expect((await c.sinalizar()).correspondenteId).toBe(CONDUCAO.CORRESPONDENTE)
 	})
 

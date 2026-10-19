@@ -1,6 +1,7 @@
 import 'reflect-metadata'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
-import { TipoDocumento } from '@documento/enums'
+import { Cliente } from '@cliente/entities'
+import { ClienteRepository } from '@cliente/repositories'
 import { DocumentoRepository } from '@documento/repositories'
 import { Unidade } from '@estoque/entities'
 import { Negociacao } from '@negociacao/entities'
@@ -14,7 +15,9 @@ import { registerAll } from '@shared/types/Registry'
 import { CLIENTE_ID } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import {
-	anexarPrimeiraLeva,
+	anexarAsDuasLevas,
+	anexarPrimeiraLevaEm,
+	comRendaFormal,
 	correspondente,
 	corretor,
 	gerente,
@@ -92,8 +95,8 @@ describe('financiamento · HTTP e permissões', () => {
 	const abrir = async ({ semCredito = false } = {}) => {
 		const quem = usuario
 		usuario = correspondente.usuario
-		// A renda e a primeira leva que a sinalização conferiu: o aceite confere de novo (task 45).
-		await anexarPrimeiraLeva(env.bed, env.n)
+		// A renda, o estado civil e as duas levas aprovadas: a análise, o aceite e o envio as conferem (tasks 45 e 105).
+		await anexarAsDuasLevas(env.bed, env.n)
 		const res = await chamar('/processos-caixa', { negociacaoId: env.n.id.value })
 		expect(res.status).toBe(201)
 		const id = (res.body as { id: string }).id
@@ -101,23 +104,43 @@ describe('financiamento · HTTP e permissões', () => {
 		usuario = quem
 		return id
 	}
-	/** Task 45: o aceite espera a primeira leva; um documento devolvido depois da sinalização trava. */
-	it('o aceite com um documento da primeira leva devolvido responde 409 DOCUMENTACAO_INCOMPLETA', async () => {
+	/** Task 105: a análise espera a primeira leva aprovada pelo correspondente, e a rota traduz a recusa. */
+	it('a análise com a primeira leva ainda em revisão responde 409 DOCUMENTOS_NAO_APROVADOS', async () => {
+		await env.bed.resolve<ClienteRepository>(ClienteRepository).save(comRendaFormal(env.n.clienteId.value))
+		await anexarPrimeiraLevaEm(
+			env.bed.resolve<DocumentoRepository>(DocumentoRepository),
+			env.n.clienteId.value,
+			env.n.id.value,
+			{ aprovada: false },
+		)
+		const { id } = (await chamar('/processos-caixa', { negociacaoId: env.n.id.value })).body as { id: string }
+
+		expect(await chamar(`/processos-caixa/${id}/analise-de-credito`, { resultado: 'APROVADO_30' })).toEqual({
+			status: 409,
+			body: { error: 'DOCUMENTOS_NAO_APROVADOS' },
+		})
+		expect((await chamar(`/processos-caixa/${id}`)).body).toMatchObject({
+			processo: { etapa: 'DOCUMENTOS_RECEBIDOS' },
+		})
+	})
+
+	/** Task 105: sem o estado civil não se sabe qual certidão a segunda leva pede, e o envio não sai. */
+	it('o envio sem o estado civil do cliente responde 409 ESTADO_CIVIL_NAO_DECLARADO', async () => {
 		const id = await abrir()
 		expect((await chamar(`/processos-caixa/${id}/simulacoes`, simulacaoComPdf(env.bed, id))).status).toBe(201)
-		const documentos = env.bed.resolve<DocumentoRepository>(DocumentoRepository)
-		const rg = (await documentos.findDoCliente(env.n.clienteId.value)).find(
-			d => d.tipo === TipoDocumento.RG_CPF,
-		)
-		rg?.devolver(correspondente.usuario.id, 'ilegível')
-		await documentos.save(rg!)
-
 		usuario = corretor.usuario
-		expect(await chamar(`/processos-caixa/${id}/aceite`, {})).toEqual({
-			status: 409,
-			body: { error: 'DOCUMENTACAO_INCOMPLETA' },
-		})
-		expect((await chamar(`/processos-caixa/${id}`)).body).toMatchObject({ processo: { etapa: 'SIMULACAO' } })
+		expect((await chamar(`/processos-caixa/${id}/aceite`, {})).status).toBe(200)
+		await assinar(id)
+		const { estadoCivil: _, ...semEstadoCivil } = comRendaFormal(env.n.clienteId.value).props()
+		await env.bed.resolve<ClienteRepository>(ClienteRepository).save(Cliente.restore(semEstadoCivil))
+
+		expect(
+			await chamar(`/processos-caixa/${id}/envio`, {
+				protocolo: 'CX-9',
+				enviadoEm: new Date(),
+				banco: 'CAIXA',
+			}),
+		).toEqual({ status: 409, body: { error: 'ESTADO_CIVIL_NAO_DECLARADO' } })
 	})
 
 	/** Task 40: a API recusa pela mesma regra da C02, para quem não passa pela tela (aba velha, `curl`). */

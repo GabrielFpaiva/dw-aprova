@@ -1,5 +1,8 @@
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
+import { MockClienteRepository } from '@cliente/repositories'
+import { TipoDocumento } from '@documento/enums'
+import { MockDocumentoRepository } from '@documento/repositories'
 import { MockUnidadeRepository } from '@estoque/repositories'
 import { EstadoDoFollowUp, MotivoDoFollowUp } from '@followup/enums'
 import { diaNoNegocio, somarDias } from '@followup/objects'
@@ -12,7 +15,14 @@ import { Papel } from '@shared/auth'
 import { MockDocumentoStorage } from '@shared/storage'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
-import { subirPdf, valores } from '@test/support/financiamento'
+import {
+	anexarPrimeiraLevaEm,
+	comRendaFormal,
+	documentoAprovado,
+	documentoChegado,
+	subirPdf,
+	valores,
+} from '@test/support/financiamento'
 import { EtapaProcesso as E, ResultadoAnaliseCredito as R } from '../enums'
 import { MockProcessoCaixaRepository, MockSimulacaoRepository } from '../repositories'
 import { AbrirProcessoCaixa, RegistrarAnaliseDeCredito, RegistrarSimulacao } from './index'
@@ -33,6 +43,8 @@ describe('financiamento · RegistrarAnaliseDeCredito', () => {
 		ss: MockSimulacaoRepository,
 		storage: MockDocumentoStorage,
 		fs: MockFollowUpRepository,
+		cs: MockClienteRepository,
+		ds: MockDocumentoRepository,
 		n: Negociacao
 	beforeEach(async () => {
 		// Repositórios Mock, mas o evento vai ao Postgres pela transação do usecase.
@@ -42,6 +54,8 @@ describe('financiamento · RegistrarAnaliseDeCredito', () => {
 		ss = new MockSimulacaoRepository()
 		storage = new MockDocumentoStorage()
 		fs = new MockFollowUpRepository()
+		cs = new MockClienteRepository()
+		ds = new MockDocumentoRepository()
 		n = Negociacao.criar({
 			clienteId: id(),
 			unidadeId: id(),
@@ -50,6 +64,9 @@ describe('financiamento · RegistrarAnaliseDeCredito', () => {
 			correspondenteId: correspondente.usuario.id,
 		})
 		await ns.save(n)
+		// A renda declarada e a primeira leva aprovada pelo correspondente: o que a análise confere (task 105).
+		await cs.save(comRendaFormal(n.clienteId.value))
+		await anexarPrimeiraLevaEm(ds, n.clienteId.value, n.id.value)
 	})
 	const abrir = async () =>
 		(
@@ -64,7 +81,7 @@ describe('financiamento · RegistrarAnaliseDeCredito', () => {
 		quem: { usuario: typeof correspondente.usuario } = correspondente,
 		condicao?: string | null,
 	) =>
-		new RegistrarAnaliseDeCredito(ps, ns, fs, storage).execute(
+		new RegistrarAnaliseDeCredito(ps, ns, fs, storage, cs, ds).execute(
 			{ id: processoId, resultado, condicao } as never,
 			quem,
 		)
@@ -240,6 +257,69 @@ describe('financiamento · RegistrarAnaliseDeCredito', () => {
 				'ANALISE_DE_CREDITO_INVALIDA',
 			)
 			expect(fs.todos()).toHaveLength(0)
+		})
+	})
+
+	/**
+	 * Task 105 (Cauet, 19/10): "o correspondente DEVE aprovar todos os documentos". A primeira leva aprovada
+	 * destrava a análise, qualquer que seja o resultado e quem registra; só o correspondente aprova.
+	 */
+	describe('a primeira leva aprovada (task 105)', () => {
+		const clienteId = () => n.clienteId.value
+		const recusa = async (processoId: string, resultado: string, quem = correspondente) => {
+			const erro = (await erroDe(registrar(processoId, resultado, quem))) as Error & {
+				code?: string
+				details?: unknown
+			}
+			return { code: erro.code, details: erro.details }
+		}
+
+		it('anexada e ainda em revisão: recusa com o que falta aprovar, para o correspondente e o Gerente', async () => {
+			ds = new MockDocumentoRepository()
+			await anexarPrimeiraLevaEm(ds, clienteId(), n.id.value, { aprovada: false })
+			await ds.save(documentoAprovado(clienteId(), n.id.value, TipoDocumento.RG_CPF))
+			const processoId = await abrir()
+
+			const esperado = {
+				code: 'DOCUMENTOS_NAO_APROVADOS',
+				details: {
+					faltam: [
+						{ tipo: TipoDocumento.COMPROVANTE_RESIDENCIA, faltam: 1 },
+						{ tipo: TipoDocumento.CONTRACHEQUE, faltam: 2 },
+					],
+				},
+			}
+			expect(await recusa(processoId, R.APROVADO_30)).toEqual(esperado)
+			expect(await recusa(processoId, R.RECUSADO, gerente)).toEqual(esperado)
+			expect((await ps.findById(processoId))?.etapa).toBe(E.DOCUMENTOS_RECEBIDOS)
+			expect(await eventosDe('registrar_analise_de_credito')).toHaveLength(0)
+			expect(fs.todos()).toHaveLength(0)
+		})
+
+		it('faltando documento: recusa com o que falta anexar, antes do que falta aprovar', async () => {
+			ds = new MockDocumentoRepository()
+			await ds.save(documentoChegado(clienteId(), n.id.value, TipoDocumento.RG_CPF))
+			const processoId = await abrir()
+
+			expect(await recusa(processoId, R.APROVADO_30)).toEqual({
+				code: 'DOCUMENTACAO_INCOMPLETA',
+				details: {
+					faltam: [
+						{ tipo: TipoDocumento.COMPROVANTE_RESIDENCIA, faltam: 1 },
+						{ tipo: TipoDocumento.CONTRACHEQUE, faltam: 2 },
+					],
+				},
+			})
+		})
+
+		it('sem renda declarada: recusa como a sinalização', async () => {
+			cs = new MockClienteRepository()
+			const processoId = await abrir()
+
+			expect(await recusa(processoId, R.APROVADO_30)).toEqual({
+				code: 'RENDA_NAO_DECLARADA',
+				details: undefined,
+			})
 		})
 	})
 })

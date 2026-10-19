@@ -9,7 +9,7 @@ import { Papel } from '@shared/auth'
 import { MockDocumentoStorage } from '@shared/storage'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
-import { valores } from '@test/support/financiamento'
+import { comAsLevasAprovadas, valores } from '@test/support/financiamento'
 import { chaveDoFormulario } from '../entities'
 import { Banco, EtapaProcesso } from '../enums'
 import { MockLeitorDeSimulacaoCaixa } from '../objects/leitor'
@@ -68,6 +68,7 @@ describe('financiamento · o PDF da simulação', () => {
 			ns,
 			new MockFollowUpRepository(),
 			new MockDocumentoStorage(),
+			...(await comAsLevasAprovadas(n)),
 		).execute({ id: processoId, resultado: 'APROVADO_30' }, correspondente)
 	})
 
@@ -243,6 +244,7 @@ describe('financiamento · o PDF da simulação', () => {
 				ns,
 				new MockFollowUpRepository(),
 				new MockDocumentoStorage(),
+				...(await comAsLevasAprovadas(b)),
 			).execute({ id: processoDeB, resultado: 'APROVADO_30' }, correspondente)
 			expect((await erroDe(registrar({ pdf: chaveDeA }, processoDeB))).message).toContain('PDF_INVALIDO')
 			expect(await ss.listarDoProcesso(processoDeB)).toHaveLength(0)

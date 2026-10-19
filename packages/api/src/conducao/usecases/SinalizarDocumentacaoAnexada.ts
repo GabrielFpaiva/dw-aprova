@@ -100,13 +100,13 @@ export class SinalizarDocumentacaoAnexada extends Handler<
 			 * A primeira leva depende da renda (spec `2026-09-28-documentos-em-duas-levas-design.md`):
 			 * sem ela não se sabe se o cliente deve contracheque, então a renda vem antes da contagem.
 			 */
-			const renda =
-				(await this.clientes.findById(negociacao.clienteId.value, transaction))?.renda?.tipo ?? null
+			const cliente = await this.clientes.findById(negociacao.clienteId.value, transaction)
+			const renda = cliente?.renda?.tipo ?? null
 			if (renda === null) {
 				throw new BaseError<ApplicationErrors>('RENDA_NAO_DECLARADA')
 			}
 			const faltam = oQueFalta(
-				exigencias('PRIMEIRA', renda),
+				exigencias('PRIMEIRA', { renda, estadoCivil: cliente?.estadoCivil ?? null }),
 				await this.documentos.findDoCliente(negociacao.clienteId.value, transaction),
 				negociacao.id.value,
 			)

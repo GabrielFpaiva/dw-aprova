@@ -36,9 +36,9 @@ describe('SinalizarDocumentacaoAnexada · corrida no Postgres', () => {
 	beforeEach(async () => {
 		env = await prepararFinanciamento()
 		await db.update(negociacao).set({ correspondenteId: null }).where(eq(negociacao.id, env.n.id.value))
-		// Renda informal: a primeira leva é identidade e residência, sem contracheque.
+		// Renda informal: a primeira leva é identidade, residência e o extrato (task 105), sem contracheque.
 		await db.update(cliente).set({ rendaTipo: 'INFORMAL' }).where(eq(cliente.id, CLIENTE_ID))
-		for (const tipo of ['RG_CPF', 'COMPROVANTE_RESIDENCIA'] as const)
+		for (const tipo of ['RG_CPF', 'COMPROVANTE_RESIDENCIA', 'EXTRATO_BANCARIO'] as const)
 			await criarDocumento({
 				clienteId: CLIENTE_ID,
 				negociacaoId: env.n.id.value,
