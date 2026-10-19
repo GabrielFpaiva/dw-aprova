@@ -2,7 +2,7 @@
 
 **Escrito em:** 2026-09-09, a partir de `main` em `cd59109`.
 **Atualizado em:** 2026-09-23, a partir de `main` em `f0e185e`.
-**Atualização parcial de 2026-10-19**, a partir de `main` em `33cf49f6`: só o que a frente 3 da task 29 mudou (o
+**Atualização parcial de 2026-10-19**, a partir de `main` em `4e669d39`: só o que a frente 3 da task 29 mudou (o
 `packages/app`, o deploy da API e a seção 5 sobre o app). O resto segue como estava em 23/09.
 **Regra deste documento:** só entra o que foi verificado rodando comando ou lendo arquivo.
 O que não deu para verificar está marcado como **não verificado**, não omitido.
@@ -29,7 +29,7 @@ confira contra o código antes de agir: ela descreve o estado de 09/09, não o d
 | Board | ClickUp, GPC Tech > DW Aprova (pasta `901711177302`) |
 | API em produção | Render, serviço `dw-aprova-z2lo` (`https://dw-aprova-z2lo.onrender.com`). **O Render publica a `main` sozinho a cada merge e não aplica migration.** `GET /version` mostra o commit no ar e quantas migrations o banco tem. A migration entra em produção **antes** do merge da PR que a usa (incidente de 19/10, no `BACKLOG.md`) |
 | Site em produção | Vercel, só a `main` publica (`packages/site/vercel.json`) |
-| App em produção | **ainda não publicado**: o projeto do app na Vercel está por criar (pendência do Gabriel, `BACKLOG.md`, linha 29). O `packages/app/vercel.json` já traz a configuração |
+| App em produção | Vercel, `https://dw-aprova-app.vercel.app`, só a `main` publica (`packages/app/vercel.json`, com a CSP). Conferido em 19/10: responde 200 com a CSP do `vercel.json`. A API em produção estava em `4e669d39` com 73 migrations (`GET /version`). As rotas do app seguem fechadas (`APP_DO_CLIENTE_ABERTO=false`) |
 
 O time são três pessoas: **Cauet Nunes** (o usuário), **Gabriel Fernandes** e **Pablo Rocha**.
 
@@ -71,10 +71,12 @@ Em 09/09 o `packages/site` era só a landing. Hoje ele carrega o Hub inteiro: **
 sob `/dwhub` e **28 telas conectadas** em `components/hub`, divididas em acesso,
 administrador, corretor e correspondente.
 
-**`packages/app` existe desde a #274 (16/10).** É o app do cliente, em construção: o esqueleto (sessão, cliente da
-API, guarda pela jornada, Storybook, Capacitor) está na `main`; as telas da entrada (PR D) e o explorar (PR E) ainda
-não. Como rodar, testar e publicar: `packages/app/README.md`. Sem `APP_DO_CLIENTE_ABERTO=true` as rotas de escrita
-do app respondem 404, então ninguém usa o app em produção ainda.
+**`packages/app` existe desde a #274 (16/10).** É o app do cliente: a entrada pelo CPF com o código do e-mail (#285),
+a análise, o explorar, o detalhe e o registro de interesse (#284), sobre o esqueleto da #274 (sessão com uma
+renovação por vez, cliente da API, guarda pela jornada, Storybook com a régua do app, Capacitor). Publicado na Vercel
+em `https://dw-aprova-app.vercel.app`; o APK de teste é gerado à mão (`packages/app/README.md`, "APK de teste").
+Como rodar, testar e publicar: `packages/app/README.md`. Sem `APP_DO_CLIENTE_ABERTO=true` as rotas de escrita do app
+respondem 404, então ninguém usa o app em produção ainda.
 
 ### Como um agregado é organizado
 
@@ -260,10 +262,12 @@ formal e para as duas rendas, nenhum para a informal, que passa direto a "docume
 imóveis. O extrato do informal fica na segunda leva. O passo em que o cliente escolhe a renda no app ainda não tem
 endpoint: vai com as telas do app (frente 3).
 
-**Frente 3, o app (task 29, em andamento):** a PR A (#272) trouxe o aceite dos termos, a migration `0074`, a jornada que
-nasce na verificação do código e a página `/termos` do site; a B (#273) o desenho das telas da entrada no pen; a C
-(#274) o esqueleto do `packages/app`. A D (telas da entrada), a E (explorar e interesse) e a F (APK e registro)
-seguem a fazer. A linha da 29 no `BACKLOG.md` tem o detalhe e o incidente da `0074` (19/10).
+**Frente 3, o app (task 29, entregue em 19/10):** a PR A (#272) trouxe o aceite dos termos, a migration `0074`, a
+jornada que nasce na verificação do código e a página `/termos` do site; a B (#273) o desenho das telas no pen; a C
+(#274) o esqueleto do `packages/app`; a D (#285) a entrada; a E (#284) o explorar e o interesse; a F o passo a passo
+do APK e o registro. A linha da 29 no `BACKLOG.md` tem o detalhe, o que fica fora e o incidente da `0074` (19/10).
+Para abrir aos clientes falta o `APP_DO_CLIENTE_ABERTO=true` no Render (decisão do Gabriel, depois do texto dos
+termos revisado).
 
 **Contenção atual (task 52, camadas 1 e 2):** sem `APP_DO_CLIENTE_ABERTO=true`, as rotas de escrita do app,
 a identificação inclusive, respondem 404 (`shared/http/middlewares/PortaDoApp.ts`). Sem token novo, a

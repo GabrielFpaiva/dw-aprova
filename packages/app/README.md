@@ -63,9 +63,59 @@ bun run fidelity --group app-entrada       # e app-explorar
 
 ## Deploy
 
-- **Web:** projeto próprio na Vercel, raiz `packages/app`, só a `main` publica (`vercel.json`). Envs:
-  `VITE_API_URL` (a API do Render) e `VITE_SITE_URL`. O `vercel.json` traz a CSP: só scripts do próprio domínio e
-  `connect-src` só para a API, porque o refresh token mora no `localStorage`.
-- **Android (APK de teste):** `bun x vite build && bun x cap sync android && (cd android && ./gradlew assembleDebug)`,
-  com o Android SDK instalado. O APK sai em `android/app/build/outputs/apk/debug/app-debug.apk`. A origem do app no
-  Android é `https://localhost`, que entra no `CORS_ORIGINS` da API.
+- **Web:** projeto próprio na Vercel, raiz `packages/app`, publicado em `https://dw-aprova-app.vercel.app`. Só a
+  `main` publica (`vercel.json`). Envs: `VITE_API_URL` (a API do Render) e `VITE_SITE_URL`. O `vercel.json` traz a
+  CSP: só scripts do próprio domínio e `connect-src` só para a API, porque o refresh token mora no `localStorage`.
+- **Android:** o APK de teste, gerado à mão (abaixo). Loja fica para quando houver conta paga.
+
+## APK de teste
+
+Nada disto roda na máquina sem o Android SDK. O `android/` commitado é o projeto que o `bun x cap add android`
+gerou; o `bun x cap sync android` só copia o `dist/` e reescreve os arquivos gerados (`capacitor.settings.gradle`,
+`capacitor.build.gradle`, `assets/`), sem precisar do SDK, e não deixa diferença no git.
+
+### 1. Uma vez: Android Studio e o SDK
+
+1. Instale o [Android Studio](https://developer.android.com/studio). Na primeira abertura, o assistente baixa o
+   Android SDK (Platform, Build-Tools, Platform-Tools) em `~/Library/Android/sdk`.
+2. No terminal (no `~/.zshrc`, para valer sempre):
+
+   ```bash
+   export ANDROID_HOME="$HOME/Library/Android/sdk"
+   export PATH="$PATH:$ANDROID_HOME/platform-tools"
+   # o Gradle do Capacitor 8 pede o JDK 21, que vem dentro do Android Studio:
+   export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+   ```
+
+3. Confira: `adb version` responde, e `"$JAVA_HOME/bin/java" -version` diz 21.
+
+### 2. Gerar o APK
+
+De dentro de `packages/app`, com a API de **produção** (o APK conversa com ela de verdade):
+
+```bash
+VITE_API_URL=https://dw-aprova-z2lo.onrender.com VITE_SITE_URL=https://dwimoveisjp.com.br bun x vite build
+bun x cap sync android
+(cd android && ./gradlew assembleDebug)
+```
+
+O APK sai em `android/app/build/outputs/apk/debug/app-debug.apk` (fica fora do git). É um build de debug,
+assinado com a chave de debug do Android Studio: serve para teste, não para a loja.
+
+### 3. Instalar num Android
+
+- **Pelo cabo:** ative "Opções do desenvolvedor" e "Depuração USB" no aparelho, conecte e rode
+  `adb install -r android/app/build/outputs/apk/debug/app-debug.apk`.
+- **Sem cabo:** mande o `.apk` para o aparelho (Drive, WhatsApp, e-mail), abra o arquivo e permita "instalar apps
+  desta fonte" quando o Android pedir.
+
+### 4. O que conferir
+
+- A origem do app no Android é `https://localhost`: ela precisa estar no `CORS_ORIGINS` da API no Render, junto do
+  domínio da Vercel. Sem isso, todo pedido falha como "Sem conexão".
+- Com `APP_DO_CLIENTE_ABERTO=false` na API de produção, a abertura carrega e o CPF responde "O aplicativo ainda não
+  está disponível. Volte em breve." (o 404 `ROTA_NAO_ENCONTRADA`). Isso é o esperado até o Gabriel abrir o app.
+- O refresh token fica no Keystore do aparelho (`@aparajita/capacitor-secure-storage`): desinstalar o app apaga a
+  sessão.
+- Mudou dependência do app (`bun install`)? Rode o `bun x cap sync android` de novo: o `capacitor.settings.gradle`
+  aponta para a pasta do plugin dentro do `node_modules` e é regenerado por ele.
