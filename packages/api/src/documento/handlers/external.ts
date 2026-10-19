@@ -1,6 +1,7 @@
 import {
 	ConfirmarDocumentoDoOnboarding,
 	EnviarDocumentoDoOnboarding,
+	IniciarEnvioDaLeva,
 	ListarMeusDocumentos,
 } from '@documento/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
@@ -52,4 +53,15 @@ export const rotasExternas: RouteRegistrar = rota => {
 	 * (o comentário de cima explica por que isso quebra em silêncio). Leitura, sem `portaDoApp`, como `/negociacao`.
 	 */
 	rota.get('/meus-documentos', ListarMeusDocumentos, { erros: { NEGOCIACAO_NAO_ENCONTRADA: 404 } })
+	rota.post('/meus-documentos', IniciarEnvioDaLeva, {
+		status: 201,
+		middlewares: [portaDoApp],
+		erros: {
+			NEGOCIACAO_NAO_ENCONTRADA: 404,
+			TIPO_NAO_EXIGIDO: 409,
+			ENVIO_PELO_CORRETOR: 409,
+			DOCUMENTO_JA_ANEXADO: 409,
+			ARQUIVO_ACIMA_DO_LIMITE: 422,
+		},
+	})
 }
