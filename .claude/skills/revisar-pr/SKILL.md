@@ -197,6 +197,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   *#269, `verificarClienteDaSessao`.*
 - **Tabela que só cresce.** Toda renovação que grava uma linha nova precisa de quem apague a vencida.
   *#269, `apagarVencidasDoCliente`.*
+- **Consentimento conferido só na porta, e não onde a credencial sai.** O `IdentificarCliente` exigia o aceite
+  vigente dos termos, mas o `VerificarCodigo` emitia o token para o desafio aberto com a versão velha ou sem aceite
+  (os de antes da 0074), e o reenvio estendia o prazo. A condição que libera a credencial é conferida no passo que
+  a emite, depois de travar a linha e antes de contar tentativa. *Codex na #272, `VerificarCodigo` →
+  `TERMOS_DESATUALIZADOS`.*
 
 ### 2. A mesma regra em dois lugares
 
@@ -370,6 +375,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   registro gravado deixa de contar: o contracheque confirmado com a renda informal ficava fora, e a volta
   para formal pedia um terceiro. Limite pelo teto fixo e deixe a regra de agora só para "está completo?".
   *#270, `registrarDocumentoDeRenda`.*
+- **"O mais recente" gravado por ordem de chegada.** O `registrarAceiteDosTermos` sobrescrevia sem condição: o
+  desafio antigo verificado por último apagava o aceite mais novo, e o contrato do repositório dizia "o aceite
+  mais recente". Quem promete "o mais recente" compara o instante na escrita (`where … is null or … < novo`), no
+  Drizzle e no mock. *Codex na #272, `DrizzleClienteRepository.registrarAceiteDosTermos`.*
 
 ### 3. Estado assíncrono na tela
 
@@ -526,6 +535,17 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   de novo. O `manterAoTrocar` guarda o anterior à parte (`anterior`), e o erro do recorte novo vale.
   *#227, G02.*
 
+- **"Voltar" que empilha.** O botão de voltar, o "Agora não" e a saída de um passo encerrado que fazem `navigate`
+  com push deixam a tela anterior na pilha: o Voltar do aparelho reabria o detalhe, o diálogo ou a análise, que
+  chamava o crédito de novo. Passo encerrado sai com `replace`, e voltar é `history.back()`, com saída por
+  `replace` para quem abriu o link direto. *Codex na #284, app do cliente.* O mesmo vale para a porta de entrada:
+  com sessão ativa, as rotas de quem ainda não entrou (CPF, código) vão para a tela da jornada com `replace`, ou o
+  Voltar depois de entrar cai de novo no código. *Review da #285, `soSemSessao`.*
+- **Duas ações da mesma tela em voo ao mesmo tempo.** A trava de cada botão (`useAcaoUnica`) não impede o outro:
+  com o "Entrar" a caminho, o "Reenviar" trocava o código que estava sendo verificado. Ações que mexem no mesmo
+  recurso (o desafio) passam pela mesma trava, e a tela deixa a outra sem ação (`aria-disabled`) enquanto uma está
+  em voo. *Review da #285, tela do código.*
+
 ### 4. Instrução que o usuário não consegue seguir
 
 - **Mensagem pede um controle que não existe naquela tela.** "Baixe para ver" num visualizador
@@ -623,6 +643,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   página, e o redirect de diretório manda a pessoa para o `*.vercel.app`: as fotos em
   `public/colaboradores/` tiravam `/colaboradores` do domínio da DW. `lib/site.test.ts` cruza
   `public/` com `ROTAS_PUBLICAS`. *#124.*
+- **Promessa de canal que o dado não sustenta.** A 17 dizia "um corretor fala com você pelo WhatsApp", mas o
+  cliente que nasce no app só tem e-mail: o corretor não teria para onde mandar. Antes de prometer um canal num
+  texto (WhatsApp, ligação, SMS), confira que o cadastro de quem lê tem o dado. *Review da #273, 17 · Confirmar
+  interesse.*
 
 ### 5. CSS e layout
 
@@ -761,6 +785,11 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   PDF não devem comprimir o download; os ativos de imagem precisam de área de toque suficiente.
   Prove em 390 e 768 px com caixas e hit testing, pois a régua aceita um layout ruim quando o
   próprio alvo contém o erro. *#239, C03/B09, barra do `Visualizador`.*
+- **Alvo da régua que consagra artefato do desenho.** O nó do logo da 01 apontava para uma imagem fora do
+  repositório, e o PNG exportado gravou o xadrez de imagem quebrada; os cards tinham o ícone de placeholder ligado
+  sobre a foto carregada. Com esse alvo, a régua obrigaria o app a reproduzir o defeito. Antes de exportar, confira
+  imagens que o pen não acha e estados que o app só mostra no erro (placeholder, sem foto). *Codex na #273,
+  `vHulV`, `m4I76`, `y8fQz`.*
 
 - **Coluna fixa nova que corta ações entre o celular e o desktop largo.** Some larguras, gaps,
   padding e espaço para a coluna flexível; teste também 901, 1024 e 1085 px. Um painel com
@@ -859,6 +888,22 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   `…/branches/main/protection`). "Último commit de cada push do Gabriel" existia pelo deploy de branch,
   que a task 39 tirou, mas também garantia a ponta da `main` sob "Rebase and merge", "Squash" e push
   direto, que o repo aceita sem proteção. *#275.*
+- **README que manda subir a API pela raiz.** O `bun run dev` da raiz passa pelo `nx`, que injeta o `.env` da raiz
+  (o banco remoto). Todo README ou passo a passo novo que sobe a API, roda migration ou teste manda de dentro de
+  `packages/api`, com a URL local. *Review da #274, README do app.*
+- **Procedimento manual que contorna o caminho automatizado perde as travas dele.** O texto mandava
+  `drizzle-kit migrate` direto (sem o classificador e sem os prazos de lock do release), com `sslmode=require` sem
+  CA, conferindo só a contagem do `/version` e sem dizer como voltar ao auto-deploy desligado. O caminho de exceção
+  reusa os módulos do caminho normal (ou herda cada trava dele por escrito) e diz como sair do modo. *Codex na
+  #283, `scripts/release/manual.ts`.*
+- **Código de saída que diz "pode" num modo de ensaio.** O `manual.ts` saía com 0 no `DRY_RUN` mesmo com a
+  migration da PR pendente, e o `CLAUDE.md` punha "DRY_RUN" e "saída 0" na mesma frase: quem gateia pelo código de
+  saída mesclaria antes da migration. Quando a saída é o sinal de uma decisão, ela vale o mesmo em todo modo.
+  *Review da #283.*
+- **Trava de recurso compartilhado solta só no caminho feliz.** O wrapper do e2e soltava a trava do 5437 no fim e
+  no Ctrl+C, mas um agente encerrado por tempo (`SIGTERM`) a deixaria presa, e todos os outros esperariam para
+  sempre. Quem toma uma trava entre processos a solta em todo sinal de encerramento, e o teste usa uma trava de
+  mentira, nunca a de verdade. *Review da #285, `packages/app/e2e/rodar.ts`.*
 
 ## Responder na PR
 
