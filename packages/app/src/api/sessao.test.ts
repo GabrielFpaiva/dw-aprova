@@ -120,4 +120,12 @@ describe('Sessao', () => {
 		await sessao.renovarUmaVez()
 		expect(chamadas).toBe(2)
 	})
+
+	it('refreshGuardado lê o cofre na hora', async () => {
+		const cofre = cofreEmMemoria('r1')
+		const sessao = new Sessao(cofre, async () => ({ token: 't', refreshToken: 'r2' }))
+		expect(await sessao.refreshGuardado()).toBe('r1')
+		cofre.valor = 'r9'
+		expect(await sessao.refreshGuardado()).toBe('r9')
+	})
 })

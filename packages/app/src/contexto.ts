@@ -10,6 +10,9 @@ export const CHAVES = {
 	jornada: ['jornada'] as const,
 	vitrine: ['vitrine'] as const,
 	imovel: (id: string) => ['imovel', id] as const,
+	minhaCompra: ['minha-compra'] as const,
+	meusDados: ['meus-dados'] as const,
+	meusDocumentos: ['meus-documentos'] as const,
 }
 
 export function criarDependencias(base = import.meta.env.VITE_API_URL as string) {

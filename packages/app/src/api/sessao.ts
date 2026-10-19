@@ -39,6 +39,11 @@ export class Sessao {
 		return this.renovando
 	}
 
+	/** O refresh do cofre, lido agora (outra aba pode ter girado): é o que o "Sair" encerra na API. */
+	refreshGuardado(): Promise<string | null> {
+		return this.cofre.ler()
+	}
+
 	async sair(): Promise<void> {
 		this.token = null
 		await this.cofre.apagar()
