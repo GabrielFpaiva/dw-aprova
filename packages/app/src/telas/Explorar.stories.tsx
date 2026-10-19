@@ -25,7 +25,14 @@ const VITRINE: ItemDaVitrine[] = [
 const meta: Meta<typeof Explorar> = {
 	title: 'Explorar/13 · Explorar',
 	component: Explorar,
-	args: { itens: VITRINE, busca: '', aoBuscar: () => {}, avisoDeIdentidade: false, aoAbrir: () => {} },
+	args: {
+		itens: VITRINE,
+		busca: '',
+		aoBuscar: () => {},
+		avisoDeIdentidade: false,
+		aoAbrir: () => {},
+		aoIrPara: () => {},
+	},
 }
 export default meta
 

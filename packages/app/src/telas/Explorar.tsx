@@ -18,6 +18,8 @@ type Props = {
 	/** A jornada parada na identidade ou na pré-aprovação (frente 4): a faixa da decisão 3 da spec. */
 	avisoDeIdentidade: boolean
 	aoAbrir: (id: string) => void
+	/** A troca de aba pela barra de baixo (task 31). */
+	aoIrPara: (caminho: string) => void
 }
 
 export const caminhoDoImovel = (id: string) => `/imoveis/${encodeURIComponent(id)}`
@@ -27,7 +29,7 @@ export const caminhoDoImovel = (id: string) => `/imoveis/${encodeURIComponent(id
  * bairro e a lista de cartões de largura cheia, sem preço, estágio nem selo (a vitrine não traz nenhum, Ruling da PR
  * B). O cabeçalho e a busca ficam; a lista rola por baixo deles, até a barra de baixo.
  */
-export function Explorar({ itens, busca, aoBuscar, avisoDeIdentidade, aoAbrir }: Props) {
+export function Explorar({ itens, busca, aoBuscar, avisoDeIdentidade, aoAbrir, aoIrPara }: Props) {
 	const visiveis = itens ? filtrarPorBairro(itens, busca) : []
 	const buscando = busca.trim() !== ''
 	return (
@@ -92,7 +94,7 @@ export function Explorar({ itens, busca, aoBuscar, avisoDeIdentidade, aoAbrir }:
 					))}
 				</div>
 			</section>
-			<BarraDeBaixo />
+			<BarraDeBaixo ativa="explorar" aoIr={aoIrPara} />
 		</main>
 	)
 }
