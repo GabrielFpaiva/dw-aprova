@@ -6,9 +6,12 @@ const BASE_WHEN = 1_700_000_000_000
 /**
  * Escreve uma pasta de migrations no formato do drizzle (journal + SQL). O `when` de cada entrada é
  * `BASE_WHEN + idx * 1000`, então uma pasta com só as N primeiras entradas aplicadas e a pasta completa
- * concordam sobre o que já foi aplicado.
+ * concordam sobre o que já foi aplicado. `when` próprio só para simular a migration de outra branch.
  */
-export function writeMigrations(folder: string, entries: { tag: string; sql: string }[]): void {
+export function writeMigrations(
+	folder: string,
+	entries: { tag: string; sql: string; when?: number }[],
+): void {
 	mkdirSync(join(folder, 'meta'), { recursive: true })
 	const journal = {
 		version: '7',
@@ -16,7 +19,7 @@ export function writeMigrations(folder: string, entries: { tag: string; sql: str
 		entries: entries.map((entry, idx) => ({
 			idx,
 			version: '7',
-			when: BASE_WHEN + idx * 1000,
+			when: entry.when ?? BASE_WHEN + idx * 1000,
 			tag: entry.tag,
 			breakpoints: true,
 		})),

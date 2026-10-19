@@ -162,8 +162,8 @@ async function rollBack(
  * Migrations cujo arquivo no repositório já não bate com o hash que o drizzle gravou ao aplicá-las em produção.
  * Só avisa: o histórico tem migrations editadas depois de criadas, e bloquear por isso travaria o primeiro ensaio.
  */
-async function editedMigrations(
-	deps: ReleaseDeps,
+export async function editedMigrations(
+	deps: Pick<ReleaseDeps, 'database' | 'files'>,
 	journal: Journal,
 	lastCreatedAt: number | null,
 ): Promise<{ edited: string[]; missing: string[] }> {
