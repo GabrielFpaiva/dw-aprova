@@ -26,13 +26,17 @@ export function avisoAssinado(
 	return recebida.length === esperada.length && timingSafeEqual(recebida, esperada)
 }
 
-/** Só a sessão e o evento: o resto do corpo (a `decision`) não é lido, a API busca a decisão pela API. */
-export function lerAviso(corpoCru: string): AvisoConferido | null {
+/**
+ * Só a sessão e o evento: o resto do corpo (a `decision`) não é lido, a API busca a decisão pela API. O aviso assinado
+ * sem os dois é de outro tipo, e é ignorado (J7).
+ */
+export function lerAviso(corpoCru: string): AvisoConferido {
 	try {
-		const corpo = JSON.parse(corpoCru) as { session_id?: unknown; event_id?: unknown }
-		if (typeof corpo.session_id !== 'string' || typeof corpo.event_id !== 'string') return null
-		return { sessaoId: corpo.session_id, eventoId: corpo.event_id }
+		const corpo = JSON.parse(corpoCru) as { session_id?: unknown; event_id?: unknown } | null
+		if (typeof corpo?.session_id !== 'string' || typeof corpo.event_id !== 'string') return { tipo: 'OUTRO' }
+		if (!corpo.session_id || !corpo.event_id) return { tipo: 'OUTRO' }
+		return { tipo: 'SESSAO', sessaoId: corpo.session_id, eventoId: corpo.event_id }
 	} catch {
-		return null
+		return { tipo: 'OUTRO' }
 	}
 }

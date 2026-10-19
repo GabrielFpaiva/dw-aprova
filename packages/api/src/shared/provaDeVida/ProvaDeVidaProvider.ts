@@ -39,10 +39,14 @@ export interface ImagensDoDocumento {
 	readonly verso: Uint8Array | null
 }
 
-export interface AvisoConferido {
-	readonly sessaoId: string
-	readonly eventoId: string
-}
+/**
+ * O aviso assinado. `OUTRO` é o aviso sem sessão ou sem evento (os `webhook_type` de usuário, atividade ou transação,
+ * se o destino da Didit assinar esses também): a rota responde 200 e não faz nada, senão a Didit repete (revisão do
+ * plano, J7).
+ */
+export type AvisoConferido =
+	| { readonly tipo: 'SESSAO'; readonly sessaoId: string; readonly eventoId: string }
+	| { readonly tipo: 'OUTRO' }
 
 export interface CabecalhosDoAviso {
 	readonly assinatura: string | null
@@ -66,6 +70,6 @@ export abstract class ProvaDeVidaProvider {
 	/** Relê a decisão para ter links novos (são de vida curta). Sem a frente: `DOCUMENTO_SEM_IMAGEM` (plano P8). */
 	abstract baixarDocumento(sessaoId: string): Promise<ImagensDoDocumento>
 	abstract apagarSessao(sessaoId: string): Promise<void>
-	/** O aviso (webhook) com a assinatura e o horário conferidos, ou `null`. */
+	/** O aviso (webhook) com a assinatura e o horário conferidos, ou `null` quando um dos dois não confere. */
 	abstract conferirAviso(corpoCru: string, cabecalhos: CabecalhosDoAviso, agora: Date): AvisoConferido | null
 }

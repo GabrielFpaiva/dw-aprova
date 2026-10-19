@@ -1,5 +1,10 @@
+import { avisoDaDidit } from '@identidade/middlewares'
 import { LIMITE_POR_IP_DA_IDENTIDADE } from '@identidade/objects'
-import { AbrirSessaoDeIdentidade, ConsultarSessaoDeIdentidade } from '@identidade/usecases'
+import {
+	AbrirSessaoDeIdentidade,
+	ConsultarSessaoDeIdentidade,
+	ReceberAvisoDaDidit,
+} from '@identidade/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
 import { portaDoApp } from '@shared/http/middlewares/PortaDoApp'
 import { criarRateLimit } from '@shared/http/middlewares/RateLimit'
@@ -22,5 +27,10 @@ export const rotasExternas: RouteRegistrar = rota => {
 	rota.get('/identidade/sessao', ConsultarSessaoDeIdentidade, {
 		middlewares: [portaDoApp],
 		erros: { SESSAO_DE_IDENTIDADE_NAO_ENCONTRADA: 404 },
+	})
+	/** Sem `portaDoApp`: o aviso vem da Didit, não do app. A assinatura é a porta (`avisoDaDidit`). */
+	rota.post('/webhooks/didit', ReceberAvisoDaDidit, {
+		middlewares: [avisoDaDidit],
+		erros: { PROVA_DE_VIDA_INDISPONIVEL: 503 },
 	})
 }

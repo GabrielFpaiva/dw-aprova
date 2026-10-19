@@ -30,10 +30,14 @@ describe('assinatura do aviso', () => {
 		expect(avisoAssinado(corpo, 'zz', segundos, 'k', agora)).toBe(false)
 	})
 
-	it('lê a sessão e o evento, e nada além', () => {
-		expect(lerAviso(corpo)).toEqual({ sessaoId: 's-1', eventoId: 'e-1' })
-		expect(lerAviso('{}')).toBeNull()
-		expect(lerAviso('não é json')).toBeNull()
+	it('lê a sessão e o evento, e nada além; sem os dois, é aviso de outro tipo (J7)', () => {
+		expect(lerAviso(corpo)).toEqual({ tipo: 'SESSAO', sessaoId: 's-1', eventoId: 'e-1' })
+		expect(lerAviso('{}')).toEqual({ tipo: 'OUTRO' })
+		expect(lerAviso(JSON.stringify({ webhook_type: 'user.status.updated', event_id: 'e-2' }))).toEqual({
+			tipo: 'OUTRO',
+		})
+		expect(lerAviso('null')).toEqual({ tipo: 'OUTRO' })
+		expect(lerAviso('não é json')).toEqual({ tipo: 'OUTRO' })
 	})
 })
 
@@ -72,7 +76,7 @@ describe('MockProvaDeVidaProvider', () => {
 	it('confere o aviso com o próprio segredo', () => {
 		const p = new MockProvaDeVidaProvider()
 		const cab = { assinatura: assinarAviso(corpo, SEGREDO_DO_MOCK), horario: segundos }
-		expect(p.conferirAviso(corpo, cab, agora)).toEqual({ sessaoId: 's-1', eventoId: 'e-1' })
+		expect(p.conferirAviso(corpo, cab, agora)).toEqual({ tipo: 'SESSAO', sessaoId: 's-1', eventoId: 'e-1' })
 		expect(p.conferirAviso(corpo, { ...cab, assinatura: assinarAviso(corpo, 'x') }, agora)).toBeNull()
 	})
 })
