@@ -157,6 +157,29 @@ function contrato(
 		 * `certidão.pdf` no primeiro dia. A recusa é explícita para o chamador saber que a
 		 * chave do objeto é dele para gerar — o nome original é dado do agregado.
 		 */
+		it('enviar pela API guarda o arquivo, e baixar devolve os mesmos bytes (task 29, frente 4)', async () => {
+			const storage = criar()
+			const path = caminhoNovo('rg.pdf')
+			const bytes = new TextEncoder().encode(CONTEUDO)
+
+			await storage.enviar(path, bytes, 'application/pdf')
+
+			const baixado = await storage.baixar(path)
+			expect(new TextDecoder().decode(baixado.bytes)).toBe(CONTEUDO)
+			expect(baixado.contentType).toBe('application/pdf')
+		})
+
+		it('enviar pela API não sobrescreve o que já está lá', async () => {
+			const storage = criar()
+			const path = caminhoNovo('rg.pdf')
+			await storage.enviar(path, new TextEncoder().encode(CONTEUDO), 'application/pdf')
+
+			expect(await erroDe(storage.enviar(path, new Uint8Array([1]), 'application/pdf'))).toMatchObject({
+				code: 'FALHA_NO_ARMAZENAMENTO',
+			})
+			expect(new TextDecoder().decode((await storage.baixar(path)).bytes)).toBe(CONTEUDO)
+		})
+
 		it('recusa caminho com acento', async () => {
 			const storage = criar()
 

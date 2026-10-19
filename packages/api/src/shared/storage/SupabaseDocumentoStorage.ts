@@ -194,6 +194,18 @@ export class SupabaseDocumentoStorage extends DocumentoStorage {
 		return { bytes, contentType }
 	}
 
+	async enviar(path: string, bytes: Uint8Array, contentType: string): Promise<void> {
+		validarChave(path)
+
+		const resposta = await this.pedir(`/object/${this.bucket}/${encodePath(path)}`, {
+			method: 'POST',
+			headers: { 'content-type': contentType, 'x-upsert': 'false' },
+			body: bytes,
+		})
+
+		if (!resposta.ok) throw await this.erroDe(resposta, path)
+	}
+
 	async remove(path: string): Promise<void> {
 		validarChave(path)
 
