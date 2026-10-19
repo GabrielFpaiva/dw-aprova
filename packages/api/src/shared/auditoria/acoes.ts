@@ -435,6 +435,9 @@ export const DADOS_POR_ACAO = {
 	sinalizar_cliente_sem_contato: z.object({ desde: z.string(), dias: z.number() }),
 	/** A varredura recolheu um upload que o navegador nunca confirmou; `horas` é a espera. */
 	recolher_anexo_abandonado: z.object({ enviadoEm: z.string(), horas: z.number() }),
+	// identidade (task 29, frente 4) — nunca o CPF, a imagem do documento nem o link da sessão, que leva o token
+	/** Abriu (ou reaproveitou) a sessão da Didit. */
+	abrir_sessao_de_identidade: z.object({ reaproveitada: z.boolean() }),
 	// dispositivo — o cliente é o autor, e o token nunca entra no dado auditado
 	registrar_dispositivo: z.object({
 		plataforma: z.string(),
