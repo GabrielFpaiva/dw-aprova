@@ -1,5 +1,16 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test'
-import { ANDAR, CORRESPONDENTE, CORRETOR, EMPREENDIMENTO, entrar, PRIMEIRA_LEVA, pdf } from './percurso/comum'
+import {
+	ANDAR,
+	anexarNaB09,
+	aprovarNaC03,
+	CORRESPONDENTE,
+	CORRETOR,
+	EMPREENDIMENTO,
+	entrar,
+	PRIMEIRA_LEVA,
+	pdf,
+	SEGUNDA_LEVA,
+} from './percurso/comum'
 
 /**
  * Task 50, item 1 (decisão de 12/10: spec à parte, a mesma config do percurso). O caminho de
@@ -200,7 +211,7 @@ test.describe('Percurso com correções · devolução e inconformidade', () => 
 		).toBeVisible()
 	})
 
-	test('8b–12 · crédito, simulação, aceite, formulário, envio e em análise', async () => {
+	test('8b–12 · crédito, simulação, aceite, formulário, segunda leva, envio e em análise', async () => {
 		const agora = correspondente.getByRole('region', { name: 'O que fazer agora' })
 		await agora.getByRole('button', { name: 'Registrar análise de crédito' }).click()
 		const credito = correspondente.getByRole('dialog', { name: 'Registrar análise de crédito' })
@@ -232,6 +243,14 @@ test.describe('Percurso com correções · devolução e inconformidade', () => 
 		await expect(correspondente.getByRole('status')).toContainText('Formulário liberado')
 		await agora.getByRole('button', { name: 'Registrar assinado recebido' }).click()
 		await expect(correspondente.getByRole('status')).toContainText('Assinado recebido registrado')
+
+		// task 105: a segunda leva, anexada pelo corretor e aprovada pelo correspondente, antes do envio
+		await corretor.goto(clienteUrl)
+		await corretor.getByRole('tab', { name: /^Documentos/ }).click()
+		await anexarNaB09(corretor, SEGUNDA_LEVA, 'segunda-leva')
+		await correspondente.goto(processoUrl)
+		await aprovarNaC03(correspondente, SEGUNDA_LEVA)
+		await correspondente.goto(processoUrl)
 
 		await agora.getByRole('button', { name: 'Registrar envio externo' }).click()
 		const envio = correspondente.getByRole('dialog', { name: 'Registrar envio ao banco' })

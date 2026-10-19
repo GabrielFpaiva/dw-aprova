@@ -1,5 +1,16 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test'
-import { ANDAR, CORRESPONDENTE, CORRETOR, EMPREENDIMENTO, entrar, PRIMEIRA_LEVA, pdf } from './percurso/comum'
+import {
+	ANDAR,
+	anexarNaB09,
+	aprovarNaC03,
+	CORRESPONDENTE,
+	CORRETOR,
+	EMPREENDIMENTO,
+	entrar,
+	PRIMEIRA_LEVA,
+	pdf,
+	SEGUNDA_LEVA,
+} from './percurso/comum'
 
 /**
  * O percurso da reunião de 29/09, de ponta a ponta (spec
@@ -328,6 +339,22 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 		await expect(correspondente.getByRole('status')).toContainText('Assinado recebido registrado')
 		await expect(acoes.getByRole('button', { name: 'Registrar envio externo' })).toBeVisible()
 		await expect(acoes.getByRole('button', { name: 'Trocar formulário' })).toHaveCount(0)
+	})
+
+	/**
+	 * Task 105: a segunda leva (a certidão do estado civil e o FGTS de quem tem carteira assinada) vem
+	 * depois da simulação, e o envio ao banco espera as duas levas aprovadas. Entra entre o 10.2 e o 11.
+	 */
+	test('10.3 · corretor anexa a segunda leva: a certidão de nascimento e o FGTS (B16 → Documentos)', async () => {
+		await corretor.goto(clienteUrl)
+		await corretor.getByRole('tab', { name: /^Documentos/ }).click()
+		await anexarNaB09(corretor, SEGUNDA_LEVA, 'segunda-leva')
+		await expect(corretor.getByRole('tab', { name: 'Documentos 6' })).toBeVisible()
+	})
+
+	test('10.4 · o correspondente aprova a segunda leva (C03)', async () => {
+		await correspondente.goto(processoUrl)
+		await aprovarNaC03(correspondente, SEGUNDA_LEVA)
 	})
 
 	test('11 · registra o envio ao banco num diálogo (C02)', async () => {
