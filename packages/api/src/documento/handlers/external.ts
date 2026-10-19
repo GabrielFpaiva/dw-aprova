@@ -1,4 +1,8 @@
-import { ConfirmarDocumentoDoOnboarding, EnviarDocumentoDoOnboarding } from '@documento/usecases'
+import {
+	ConfirmarDocumentoDoOnboarding,
+	EnviarDocumentoDoOnboarding,
+	ListarMeusDocumentos,
+} from '@documento/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
 import { portaDoApp } from '@shared/http/middlewares/PortaDoApp'
 
@@ -42,4 +46,10 @@ export const rotasExternas: RouteRegistrar = rota => {
 			TRANSICAO_INVALIDA: 409,
 		},
 	})
+
+	/**
+	 * `/meus-documentos`, e não `/documentos/meus`: o Hub tem `GET /documentos/:id`, e os dois disputariam o caminho
+	 * (o comentário de cima explica por que isso quebra em silêncio). Leitura, sem `portaDoApp`, como `/negociacao`.
+	 */
+	rota.get('/meus-documentos', ListarMeusDocumentos, { erros: { NEGOCIACAO_NAO_ENCONTRADA: 404 } })
 }
