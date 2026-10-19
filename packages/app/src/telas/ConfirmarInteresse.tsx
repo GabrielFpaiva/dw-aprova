@@ -48,7 +48,9 @@ export function ConfirmarInteresse({
 		else aoDesistir()
 	}
 	return (
-		<div className="topo-seguro pe-seguro fixed inset-0 flex items-center justify-center bg-veu px-6">
+		// `my-auto` num contêiner que rola, e não `items-center`: na janela baixa (deitada, zoom) o diálogo passa da
+		// altura, e o centro cortaria o título fora de alcance (revisar-pr §5, "Diálogo mais alto que a janela")
+		<div className="topo-seguro pe-seguro fixed inset-0 flex overflow-y-auto bg-veu px-6">
 			<section
 				ref={dialogo}
 				role="dialog"
@@ -56,7 +58,7 @@ export function ConfirmarInteresse({
 				aria-labelledby={`${ids}-titulo`}
 				tabIndex={-1}
 				onKeyDown={aoTeclar}
-				className="flex w-full flex-col gap-3.5 rounded-dialogo bg-bg-warm px-6 pt-6.5 pb-6 outline-none"
+				className="my-auto flex w-full flex-col gap-3.5 rounded-dialogo bg-bg-warm px-6 pt-6.5 pb-6 outline-none"
 			>
 				{jaEnviado ? (
 					<>

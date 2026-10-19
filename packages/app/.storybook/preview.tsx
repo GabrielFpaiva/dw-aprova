@@ -19,7 +19,7 @@ const preview: Preview = {
 				<Story />
 			) : (
 				<div className="flex h-211 w-97.5 flex-col overflow-hidden bg-bg-warm">
-					<div className={(parameters.fundoDaBarraDeStatus as string | undefined) ?? ''}>
+					<div className={`shrink-0 ${(parameters.fundoDaBarraDeStatus as string | undefined) ?? ''}`}>
 						<BarraDeStatusDeMentira />
 					</div>
 					<div className="min-h-0 flex-1">
