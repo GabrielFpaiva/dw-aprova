@@ -1,5 +1,5 @@
 import { LIMITE_POR_IP_DA_IDENTIDADE } from '@identidade/objects'
-import { AbrirSessaoDeIdentidade } from '@identidade/usecases'
+import { AbrirSessaoDeIdentidade, ConsultarSessaoDeIdentidade } from '@identidade/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
 import { portaDoApp } from '@shared/http/middlewares/PortaDoApp'
 import { criarRateLimit } from '@shared/http/middlewares/RateLimit'
@@ -18,5 +18,9 @@ export const rotasExternas: RouteRegistrar = rota => {
 			PROVA_DE_VIDA_EM_EXCESSO: 429,
 			PROVA_DE_VIDA_INDISPONIVEL: 503,
 		},
+	})
+	rota.get('/identidade/sessao', ConsultarSessaoDeIdentidade, {
+		middlewares: [portaDoApp],
+		erros: { SESSAO_DE_IDENTIDADE_NAO_ENCONTRADA: 404 },
 	})
 }

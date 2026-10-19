@@ -94,6 +94,8 @@ export class MockProvaDeVidaProvider extends ProvaDeVidaProvider {
 	readonly abertas: { clienteId: string; cpf: string; sessaoId: string }[] = []
 	readonly apagadas: string[] = []
 	falharAoApagar = false
+	/** O documento que o aprovado devolve: o teste troca por uma imagem grande (J6). */
+	imagens: ImagensDoDocumento = { frente: DOCUMENTO_DE_TESTE, verso: null }
 	/** Quantas vezes a decisão foi pedida: prova o intervalo da consulta. */
 	consultas = 0
 	private readonly decididas = new Set<string>()
@@ -120,7 +122,7 @@ export class MockProvaDeVidaProvider extends ProvaDeVidaProvider {
 	async baixarDocumento(_sessaoId: string): Promise<ImagensDoDocumento> {
 		if (this.cenario === 'SEM_IMAGEM') throw new BaseError<ProvaDeVidaErrors>('DOCUMENTO_SEM_IMAGEM')
 		if (this.cenario === 'IMAGEM_FALHA') throw indisponivel(this.cenario)
-		return { frente: DOCUMENTO_DE_TESTE, verso: null }
+		return this.imagens
 	}
 
 	async apagarSessao(sessaoId: string): Promise<void> {

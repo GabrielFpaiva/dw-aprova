@@ -438,6 +438,15 @@ export const DADOS_POR_ACAO = {
 	// identidade (task 29, frente 4) — nunca o CPF, a imagem do documento nem o link da sessão, que leva o token
 	/** Abriu (ou reaproveitou) a sessão da Didit. */
 	abrir_sessao_de_identidade: z.object({ reaproveitada: z.boolean() }),
+	/**
+	 * A decisão da Didit aplicada (ou repetida, quando o aviso e a consulta chegam juntos). O resultado e o documento
+	 * criado; os scores ficam na `prova_de_vida`.
+	 */
+	aplicar_decisao_da_identidade: z.object({
+		resultado: z.string(),
+		repetida: z.boolean(),
+		documentoId: z.string().nullable(),
+	}),
 	// dispositivo — o cliente é o autor, e o token nunca entra no dado auditado
 	registrar_dispositivo: z.object({
 		plataforma: z.string(),

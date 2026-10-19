@@ -4,10 +4,12 @@ import {
 	MockSessaoDeIdentidadeRepository,
 	SessaoDeIdentidadeRepository,
 } from './repositories'
-import { AbrirSessaoDeIdentidade } from './usecases'
+import { AbrirSessaoDeIdentidade, AplicarDecisaoDaIdentidade, ConsultarSessaoDeIdentidade } from './usecases'
 
 const usecases: InstanceRegistry['mock'] = [
 	{ token: AbrirSessaoDeIdentidade, instance: AbrirSessaoDeIdentidade },
+	{ token: AplicarDecisaoDaIdentidade, instance: AplicarDecisaoDaIdentidade },
+	{ token: ConsultarSessaoDeIdentidade, instance: ConsultarSessaoDeIdentidade },
 ]
 
 export const INSTANCE_REGISTRY: InstanceRegistry = {
