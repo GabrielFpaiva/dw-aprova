@@ -70,7 +70,7 @@ export class ObterJornada extends Handler<typeof ObterJornadaInputSchema, typeof
 
 		return {
 			estado: jornada.estado,
-			telaAtual: jornada.telaAtual(renda),
+			telaAtual: jornada.telaAtual(),
 			tipoRenda: renda,
 			documentosEnviados: jornada.documentosEnviados,
 			documentosExigidos: jornada.documentosExigidos(renda),

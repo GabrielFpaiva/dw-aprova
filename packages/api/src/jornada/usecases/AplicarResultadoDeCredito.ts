@@ -1,5 +1,3 @@
-// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { ClienteRepository } from '@cliente/repositories'
 import { ResultadoConsulta } from '@credito/enums'
 import { EstadoJornada, TelaId } from '@jornada/enums'
 import type { ApplicationErrors } from '@jornada/errors'
@@ -80,7 +78,6 @@ export class AplicarResultadoDeCredito extends Handler<
 	constructor(
 		private readonly jornadas: JornadaRepository,
 		private readonly leads: LeadRepository,
-		private readonly clientes: ClienteRepository,
 	) {
 		super()
 	}
@@ -119,9 +116,7 @@ export class AplicarResultadoDeCredito extends Handler<
 				dados: { resultado: input.resultado, reconsulta: input.reconsulta, aplicado, leadId },
 			})
 
-			/** A tela de documento depende da renda, que é do cliente (spec 2026-09-28). */
-			const renda = (await this.clientes.findById(input.clienteId, tx))?.renda?.tipo ?? null
-			return { estado: jornada.estado, telaAtual: jornada.telaAtual(renda), aplicado, leadId }
+			return { estado: jornada.estado, telaAtual: jornada.telaAtual(), aplicado, leadId }
 		})
 	}
 

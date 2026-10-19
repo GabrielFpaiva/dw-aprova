@@ -76,6 +76,6 @@ export class AvaliarCreditoDaJornada extends Handler<
 		const jornada = await this.jornadas.findByClienteId(clienteId)
 		const cliente = await this.clientes.findById(clienteId)
 		if (!jornada || !cliente) throw new BaseError<ApplicationErrors>('JORNADA_NAO_ENCONTRADA')
-		return { estado: jornada.estado, telaAtual: jornada.telaAtual(cliente.renda?.tipo ?? null) }
+		return { estado: jornada.estado, telaAtual: jornada.telaAtual() }
 	}
 }
