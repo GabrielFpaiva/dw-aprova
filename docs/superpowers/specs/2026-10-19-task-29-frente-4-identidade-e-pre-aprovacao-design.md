@@ -428,7 +428,7 @@ B e A andam em paralelo. Depois de B, C, D e E andam em paralelo.
 
 - **O mesmo `.pen`:** o desenho da 31 só começa depois do ok na PR A.
 - **O envio de arquivo nasce na PR F.** A segunda leva da 31 usa o mesmo componente; a 31 não cria outro.
-- **A barra de baixo (Minha compra, Notificações, Perfil) é da 31.** Esta frente não mexe nela.
+- **A barra de baixo (Explorar, Minha compra, Perfil) é da 31.** Esta frente não mexe nela.
 - **O cliente com conta criada cai no explorar.** O que ele vê depois disso é da 31.
 
 ## Testes
