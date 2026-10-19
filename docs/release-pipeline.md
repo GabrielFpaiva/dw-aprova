@@ -48,7 +48,8 @@ Segredos do repositório: `PROD_DATABASE_URL` (pooler do Supabase em modo sessã
 Ordem de ligar:
 1. Criar os segredos e a variável `API_BASE_URL`.
 2. Depois do merge desta PR, rodar o workflow com `dry_run` ligado. Corrigir qualquer divergência.
-3. No painel do Render, **Settings → Build & Deploy → Auto-Deploy: No**.
+3. No painel do Render, **Settings → Build & Deploy → Auto-Deploy: No**. (Em 19/10 isto ainda não tinha sido feito no
+   `dw-aprova-z2lo`: ele publica a `main` sozinho, e foi assim que a `0074` ficou sem migration. Ver o incidente no `BACKLOG.md`.)
 4. Criar a variável `RELEASE_ENABLED=true`. Até aqui o disparo automático fica desligado.
 5. Rodar o workflow sem `dry_run` uma vez, com você acompanhando, para o primeiro deploy comandado.
 
