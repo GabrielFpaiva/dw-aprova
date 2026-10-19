@@ -2,6 +2,8 @@
 
 **Escrito em:** 2026-09-09, a partir de `main` em `cd59109`.
 **Atualizado em:** 2026-09-23, a partir de `main` em `f0e185e`.
+**Atualização parcial de 2026-10-19**, a partir de `main` em `33cf49f6`: só o que a frente 3 da task 29 mudou (o
+`packages/app`, o deploy da API e a seção 5 sobre o app). O resto segue como estava em 23/09.
 **Regra deste documento:** só entra o que foi verificado rodando comando ou lendo arquivo.
 O que não deu para verificar está marcado como **não verificado**, não omitido.
 
@@ -25,6 +27,8 @@ confira contra o código antes de agir: ela descreve o estado de 09/09, não o d
 | Clone local | `~/Desktop/cauet/dw-aprova-workspace/dw-aprova` — **não verificado**, é o caminho da máquina de quem escreveu em 09/09 |
 | Branch principal | `main`, em `f0e185e` (23/09) |
 | Board | ClickUp, GPC Tech > DW Aprova (pasta `901711177302`) |
+| API em produção | Render, serviço `dw-aprova-z2lo` (`https://dw-aprova-z2lo.onrender.com`). **O Render publica a `main` sozinho a cada merge e não aplica migration.** `GET /version` mostra o commit no ar e quantas migrations o banco tem. A migration entra em produção **antes** do merge da PR que a usa (incidente de 19/10, no `BACKLOG.md`) |
+| Site e app em produção | Vercel, só a `main` publica (`vercel.json` de cada package) |
 
 O time são três pessoas: **Cauet Nunes** (o usuário), **Gabriel Fernandes** e **Pablo Rocha**.
 
@@ -54,19 +58,22 @@ de **erro** que reprova o CI.
 
 ## 2. Arquitetura
 
-Monorepo **Bun + Nx**. Dois packages hoje:
+Monorepo **Bun + Nx**. Três packages hoje:
 
 ```
 packages/api     Bun + Hono + Drizzle, organizado por agregado
 packages/site    Next (App Router) — landing pública E o Hub em /dwhub
+packages/app     Vite + React + TanStack — o app do cliente (task 29, frente 3)
 ```
 
 Em 09/09 o `packages/site` era só a landing. Hoje ele carrega o Hub inteiro: **25 páginas**
 sob `/dwhub` e **28 telas conectadas** em `components/hub`, divididas em acesso,
 administrador, corretor e correspondente.
 
-**`packages/app` continua não existindo.** O app do cliente ainda não foi construído. Isso
-importa para várias decisões abaixo.
+**`packages/app` existe desde a #274 (16/10).** É o app do cliente, em construção: o esqueleto (sessão, cliente da
+API, guarda pela jornada, Storybook, Capacitor) está na `main`; as telas da entrada (PR D) e o explorar (PR E) ainda
+não. Como rodar, testar e publicar: `packages/app/README.md`. Sem `APP_DO_CLIENTE_ABERTO=true` as rotas de escrita
+do app respondem 404, então ninguém usa o app em produção ainda.
 
 ### Como um agregado é organizado
 
@@ -236,7 +243,8 @@ deles, então quem chama a API direto não encontra nenhum no caminho.
 
 Não vaza: os documentos, a foto, nem a capacidade de avançar a jornada de alguém.
 
-Ninguém está exposto hoje porque `packages/app` não existe. A decisão está registrada como
+Ninguém está exposto hoje: o `packages/app` já existe, mas a porta segue fechada (`APP_DO_CLIENTE_ABERTO=false`, ver
+"Contenção atual" abaixo). A decisão está registrada como
 requisito da task **`App do cliente · Onboarding até criar a conta`** (ClickUp `86e34a903`).
 
 **Código antes do token (task 29, frente 1, #269, em produção desde 16/10):** a camada 3 existe na API.
@@ -245,11 +253,16 @@ só sai em `POST /clientes/identificacao/codigo`, com refresh de 30 dias (`/clie
 Completam o fluxo `/clientes/identificacao/contato` e `/reenviar`. O cliente do app fica sem corretor
 até verificar, e trocar o e-mail revoga as sessões do app. Código e refresh só em hash (HMAC com pepper).
 
-**Documentos da entrada (task 29, frente 2, 16/10; PR a abrir):** o onboarding do app segue a régua da primeira
+**Documentos da entrada (task 29, frente 2, #270, 16/10):** o onboarding do app segue a régua da primeira
 leva do Hub (`documentosDeRendaNaEntrada`, em `documento/objects/Exigencias.ts`): 2 contracheques para a renda
 formal e para as duas rendas, nenhum para a informal, que passa direto a "documentos completos" e vai explorar os
 imóveis. O extrato do informal fica na segunda leva. O passo em que o cliente escolhe a renda no app ainda não tem
 endpoint: vai com as telas do app (frente 3).
+
+**Frente 3, o app (task 29, em andamento):** a PR A (#272) trouxe o aceite dos termos, a migration `0074`, a jornada que
+nasce na verificação do código e a página `/termos` do site; a B (#273) o desenho das telas da entrada no pen; a C
+(#274) o esqueleto do `packages/app`. A D (telas da entrada), a E (explorar e interesse) e a F (APK e registro)
+seguem a fazer. A linha da 29 no `BACKLOG.md` tem o detalhe e o incidente da `0074` (19/10).
 
 **Contenção atual (task 52, camadas 1 e 2):** sem `APP_DO_CLIENTE_ABERTO=true`, as rotas de escrita do app,
 a identificação inclusive, respondem 404 (`shared/http/middlewares/PortaDoApp.ts`). Sem token novo, a

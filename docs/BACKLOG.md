@@ -1,6 +1,8 @@
 # Backlog — ordem de entrega
 
-Atualizado em **15/10/2026**: as tasks entregues até a #266 estão marcadas ✅ aqui e `concluído` no ClickUp.
+Atualizado em **19/10/2026**: a frente 3 da task 29 (o app do cliente) está em andamento, A–C na `main`, e o incidente
+da migration `0074` está registrado na seção "Backlog — app do cliente". Em 15/10: as tasks entregues até a #266 estão
+marcadas ✅ aqui e `concluído` no ClickUp.
 
 Revisado em **29/09/2026 (noite)**, depois da supertask da reunião
 (`superpowers/specs/2026-09-29-supertask-reuniao-corretor-correspondente.md`), cruzando cada task com
@@ -278,12 +280,28 @@ num comentário de cada task no ClickUp.
 
 | # | Tarefa | Quem |
 |---|---|---|
-| 29 | [App · Onboarding até criar a conta](https://app.clickup.com/t/86e34a903) · herda da 52 a camada 3 (código no contato antes do token) e o cliente sem verificação fora da carteira (pergunta 3 da spec) | Gabriel · **frente 1 (API) entregue, #269 (16/10)**: `POST /clientes/identificacao` agora responde 202 sem token e o token só sai em `/clientes/identificacao/codigo`, com o código de 6 dígitos enviado ao e-mail (também `/contato`, `/reenviar` e `/clientes/sessao/renovar`); refresh de 30 dias; cliente do app fica sem corretor até verificar; troca de e-mail revoga as sessões; Hub ganhou "Editar contato" (`PATCH /clientes/:id/contato`). Migration `0072`, só aditiva. As rotas seguem atrás de `APP_DO_CLIENTE_ABERTO=false` até o app existir. O "Editar contato" também atualiza o telefone na cópia do lead e recusa o telefone que já está em outro lead; o refresh repetido em até 30 s ganha um par novo sem derrubar as sessões. O desenho do diálogo foi para a task 100. **Frente 2 entregue (16/10), PR a abrir:** a entrada do app pede 2 contracheques (formal e as duas rendas) e nada do informal, pela régua da primeira leva. Faltam as telas do app (frente 3) e a prova de vida (frente 4) |
+| 29 | [App · Onboarding até criar a conta](https://app.clickup.com/t/86e34a903) · herda da 52 a camada 3 (código no contato antes do token) e o cliente sem verificação fora da carteira (pergunta 3 da spec) | Gabriel · **frente 1 (API) entregue, #269 (16/10)**: `POST /clientes/identificacao` agora responde 202 sem token e o token só sai em `/clientes/identificacao/codigo`, com o código de 6 dígitos enviado ao e-mail (também `/contato`, `/reenviar` e `/clientes/sessao/renovar`); refresh de 30 dias; cliente do app fica sem corretor até verificar; troca de e-mail revoga as sessões; Hub ganhou "Editar contato" (`PATCH /clientes/:id/contato`). Migration `0072`, só aditiva. As rotas seguem atrás de `APP_DO_CLIENTE_ABERTO=false` até o app existir. O "Editar contato" também atualiza o telefone na cópia do lead e recusa o telefone que já está em outro lead; o refresh repetido em até 30 s ganha um par novo sem derrubar as sessões. O desenho do diálogo foi para a task 100. **Frente 2 entregue, #270 (16/10):** a entrada do app pede 2 contracheques (formal e as duas rendas) e nada do informal, pela régua da primeira leva. **Frente 3 em andamento** (spec e plano na #271; seis PRs, A a F, feitas por um pipeline de cinco agentes): **A** (#272, 16/10) aceite dos termos na identificação e no cliente, migration `0074`, jornada que nasce na verificação do código e página `/termos` no site (texto aprovado pelo Gabriel); **B** (#273, mesclada em 19/10) as telas novas da entrada (e-mail, código, fale com a DW) e os ajustes das telas 03, 04, 06, 07, 13, 16 e 17 no `dw-aprova-e-hub.pen`, desenho aprovado pelo Gabriel em 16/10; **C** (#274, 16/10) esqueleto do `packages/app` (Vite, React, TanStack, sessão com uma renovação por vez, cliente da API, guarda pela jornada, Storybook, régua, Capacitor, `vercel.json`); **D** (telas da entrada, com e2e contra a API) em andamento; **E** (explorar, detalhe e registro de interesse) e **F** (APK de teste e registro) a fazer. **Pendências do Gabriel:** a `0074` em produção (ver o incidente abaixo), o projeto do app na Vercel e o `CORS_ORIGINS` com o domínio dele e `https://localhost`. Fica de fora da frente 3: face, pré-aprovação, sair da conta, Minha compra, Notificações e as lojas. Falta a prova de vida (frente 4); a 29 segue aberta até ela |
 | 30 | [Infra · Firebase e push no celular](https://app.clickup.com/t/86e3dq508) | Gabriel |
 | 31 | [App · Catálogo, interesse, acompanhamento e push](https://app.clickup.com/t/86e34a90r) | Gabriel |
 
-`packages/app` ainda não existe. A 29 desceu da Sprint Atual pelo critério acima. A API do catálogo
+`packages/app` existe desde a #274 (16/10); como rodar está em `packages/app/README.md`. A 29 desceu da Sprint Atual pelo critério acima. A API do catálogo
 já responde ao token de cliente só com o publicado (#141, #143).
+
+### Incidente de 19/10: a `0074` não estava em produção
+
+A #272 (aceite dos termos) entrou na `main` em 16/10 com a migration `0074` ainda fora do banco de produção. O Render
+publica a `main` sozinho a cada merge (o serviço real, `dw-aprova-z2lo`, tem o auto-deploy ligado, ao contrário do que
+diz o `render.yaml`) e não aplica migration. Em 19/10 a API em produção estava em `5a382680` com 72 migrations: ela lia
+as colunas `termos_versao` e `termos_aceitos_em`, que só existem depois da `0074`. O Drizzle seleciona todas as colunas
+do schema, então toda leitura de `cliente` e do desafio de identificação passa a falhar com 500 enquanto a coluna não
+existir (isso é o que o código diz; o estrago em produção não foi medido). A `0074` só acrescenta quatro colunas
+anuláveis, e o conserto é aplicá-la em produção (passo 1 do runbook da frente 3); `GET /version` passa de 72 para 73.
+
+**Regra nova: migration em produção antes do merge.** Com o Render publicando a `main` sozinho e o Actions parado por
+cobrança, a PR que traz migration só é mesclada depois de a migration estar aplicada em produção e de `GET /version`
+mostrar o número novo. A ordem é segura porque a migration só acrescenta: a API anterior continua funcionando com o
+banco novo (`docs/release-pipeline.md`). Aplicar é do Gabriel; quem mescla confere o `/version` antes. Os merges com
+migration ficaram suspensos até a `0074` entrar.
 
 ## P2 que ficaram de fora em 29/09
 
