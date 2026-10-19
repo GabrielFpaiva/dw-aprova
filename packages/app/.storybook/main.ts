@@ -7,6 +7,8 @@ import type { StorybookConfig } from '@storybook/react-vite'
 const config: StorybookConfig = {
 	stories: ['../src/**/*.stories.tsx'],
 	framework: { name: '@storybook/react-vite', options: {} },
+	// o logo e os mascotes, como o app os serve
+	staticDirs: ['../public'],
 	core: { disableTelemetry: true },
 }
 
