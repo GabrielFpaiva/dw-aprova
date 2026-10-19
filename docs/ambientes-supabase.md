@@ -122,8 +122,11 @@ respondidas com 200. A rotina diária roda às 11:00 UTC.
 
 ## API no Render
 
-O serviço é o `dw-aprova-z2lo`, em `https://dw-aprova-z2lo.onrender.com`. O deploy roda o
-`preDeployCommand` (`drizzle-kit migrate`) contra o mesmo `DATABASE_URL` antes de trocar a versão.
+O serviço é o `dw-aprova-z2lo`, em `https://dw-aprova-z2lo.onrender.com`. Hoje o Render
+**não aplica** migration no deploy e **publica a `main` sozinho** a cada merge: em 19/10 o commit novo estava no ar e a
+`0074` não estava no banco (`/version` com 72 migrations). Por isso a migration que só acrescenta entra em produção antes
+do merge, como em "Migrar produção" abaixo (incidente de 19/10, no `BACKLOG.md`). O que este documento diz mais
+adiante de migration "aplicada pelo deploy" (a `0017`, as de 24/09) é histórico e não foi reconferido.
 
 O `DATABASE_URL` usa o **session pooler** com a CA verificada, pelos dois motivos da seção
 "Migrar produção" abaixo. A conexão direta é só IPv6, e o Render não tem saída IPv6:
