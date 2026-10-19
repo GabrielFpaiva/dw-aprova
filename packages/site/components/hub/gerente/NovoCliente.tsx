@@ -519,7 +519,7 @@ export function NovoCliente(props: NovoClienteProps) {
 							{campo('email')}
 						</div>
 						<div className="dwhub-formulario-linha">
-							{/* Task 57: no lugar da certidão de estado civil, que virou opcional. */}
+							{/* Task 57; desde a task 105 ele decide a certidão da segunda leva. */}
 							<CampoDeEscolha
 								rotulo={ROTULO_DO_CAMPO.estadoCivil}
 								icone={Users}

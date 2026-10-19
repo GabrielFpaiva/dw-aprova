@@ -89,6 +89,7 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	editar_contato_do_cliente: { titulo: 'Contato do cliente editado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	cadastrar_cliente: { titulo: 'Cliente cadastrado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	declarar_renda: { titulo: 'Renda declarada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	declarar_estado_civil: { titulo: 'Estado civil declarado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	iniciar_jornada: { titulo: 'Jornada iniciada no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	// o passo do app depois do CPF (task 58); o título da liberação depende dos dados (`leituraDaAcao`)
 	liberar_jornada_sem_consulta: { titulo: 'Passo do app depois do CPF', tipo: 'CORRESPONDENTE_ATRIBUIDO' },

@@ -31,6 +31,12 @@ import {
 } from '@/lib/hub/documentoPersonalizado'
 import { achatarLevas, chaveDaLinha, resumoDaB09, seloDoAcesso } from '@/lib/hub/documentosPorLeva'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
+import {
+	type EstadoCivil,
+	ehEstadoCivil,
+	rotuloDoEstadoCivil,
+	textoDaSegundaLeva,
+} from '@/lib/hub/estadoCivil'
 import { diaMes } from '@/lib/hub/formatar'
 import { type EventoDoHistoricoLido, montarHistoricoDosDocumentos } from '@/lib/hub/historicoDosDocumentos'
 import { AVISO_DO_PEDIDO_DE_ACESSO, mensagemDoPedidoDeAcesso } from '@/lib/hub/pedidoDeAcesso'
@@ -44,12 +50,13 @@ import {
 	textoDaPrimeiraLeva,
 	valorDaRendaNoCampo,
 } from '@/lib/hub/rendaDeclarada'
-import { mensagemDaRenda } from '@/lib/hub/rendaDoCliente'
+import { mensagemDaRenda, mensagemDoEstadoCivil } from '@/lib/hub/rendaDoCliente'
 import { useAcao } from '@/lib/hub/useAcao'
 import { DialogoDeCancelarPedido } from '../../DialogoDeCancelarPedido'
 import { DialogoDoDocumentoPersonalizado } from '../../DialogoDoDocumentoPersonalizado'
 import { EstadoDaTela, EstadoNaAba } from '../../EstadoDaTela'
 import { DialogoDoDocumento } from '../../Visualizador'
+import { DialogoDeEstadoCivil } from '../DialogoDeEstadoCivil'
 import { DialogoDeRenda } from '../DialogoDeRenda'
 import type { AnexoAberto, DocumentoNaChecklist, SituacaoNaChecklist } from '../Documentos'
 import { DocumentosDoCliente } from '../Documentos'
@@ -148,6 +155,8 @@ interface DocumentosLidos {
 	telefone: string | null
 	/** Nula enquanto ninguém declarou: a sinalização recusa com `RENDA_NAO_DECLARADA`. */
 	renda: RendaDeclarada | null
+	/** Task 105: nulo enquanto ninguém declarou (o envio ao banco recusa); a API de antes não manda. */
+	estadoCivil?: string | null
 }
 
 /**
@@ -362,6 +371,12 @@ export function DocumentosConectada({
 		erro?: string
 		salvando?: boolean
 	} | null>(null)
+	/** O diálogo de estado civil (task 105), no molde do de renda. */
+	const [estadoCivil, setEstadoCivil] = useState<{
+		estado: EstadoCivil | ''
+		erro?: string
+		salvando?: boolean
+	} | null>(null)
 
 	const leitura = useLeitura<DocumentosLidos>(`/clientes/${clienteId}/documentos`)
 	const euId = usePerfil().perfil?.id ?? null
@@ -450,6 +465,26 @@ export function DocumentosConectada({
 		} catch (e) {
 			// task 48: o 403 e a sessão com o texto deles; task 101 (A9): o cliente que saiu da carteira
 			setRenda({ ...renda, salvando: false, erro: mensagemDaRenda(e) })
+		}
+	}
+	const estadoDeclarado = leitura.dados.estadoCivil
+	const abrirEstadoCivil = () =>
+		setEstadoCivil({ estado: estadoDeclarado && ehEstadoCivil(estadoDeclarado) ? estadoDeclarado : '' })
+
+	/** `PUT /clientes/:id/estado-civil` e recarrega: a segunda leva pede a certidão nova (task 105). */
+	const salvarEstadoCivil = async () => {
+		if (!estadoCivil?.estado) return
+		setEstadoCivil({ ...estadoCivil, erro: undefined, salvando: true })
+		try {
+			await chamarApi(`/clientes/${clienteId}/estado-civil`, {
+				metodo: 'PUT',
+				corpo: { estadoCivil: estadoCivil.estado },
+			})
+			// fecha com o estado civil novo já na tela
+			await leitura.recarregar()
+			setEstadoCivil(null)
+		} catch (e) {
+			setEstadoCivil({ ...estadoCivil, salvando: false, erro: mensagemDoEstadoCivil(e) })
 		}
 	}
 	// A API já manda os de fora das vagas como quem lê os vê: o corretor não recebe a negociação
@@ -754,6 +789,18 @@ export function DocumentosConectada({
 					leva: declarada ? textoDaPrimeiraLeva(declarada.tipo) : undefined,
 					aoDeclarar: somenteLeitura ? undefined : abrirRenda,
 				}}
+				estadoCivil={
+					estadoDeclarado === undefined
+						? undefined
+						: {
+								rotulo: rotuloDoEstadoCivil(estadoDeclarado),
+								leva:
+									estadoDeclarado && ehEstadoCivil(estadoDeclarado)
+										? textoDaSegundaLeva(estadoDeclarado)
+										: undefined,
+								aoDeclarar: somenteLeitura ? undefined : abrirEstadoCivil,
+							}
+				}
 				iniciais={iniciais}
 				cliente={cliente.nome}
 				resumo={resumoDaB09(leitura.dados, aprovados, exigidos)}
@@ -862,6 +909,18 @@ export function DocumentosConectada({
 						aoMudarValor={valor => setRenda({ ...renda, valor: mascararDinheiro(valor), erro: undefined })}
 						aoCancelar={() => setRenda(null)}
 						aoSalvar={salvarRenda}
+					/>
+				) : null}
+				{estadoCivil ? (
+					<DialogoDeEstadoCivil
+						key="estado-civil"
+						estado={estadoCivil.estado}
+						trocando={Boolean(estadoDeclarado)}
+						salvando={estadoCivil.salvando}
+						erro={estadoCivil.erro}
+						aoMudar={estado => setEstadoCivil({ ...estadoCivil, estado, erro: undefined })}
+						aoCancelar={() => setEstadoCivil(null)}
+						aoSalvar={salvarEstadoCivil}
 					/>
 				) : null}
 			</AnimatePresence>

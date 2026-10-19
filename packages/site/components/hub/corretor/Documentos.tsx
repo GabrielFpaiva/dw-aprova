@@ -13,6 +13,7 @@ import {
 	Paperclip,
 	ShieldCheck,
 	Upload,
+	Users,
 	Wallet,
 } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
@@ -129,6 +130,12 @@ export interface DocumentosDoClienteProps {
 	/** `leva`: o que a renda declarada muda na primeira leva (`textoDaPrimeiraLeva`). */
 	renda?: { rotulo: string | null; leva?: string; aoDeclarar?: () => void }
 	/**
+	 * O estado civil do cliente, que decide a certidão da segunda leva (task 105): `rotulo` nulo enquanto
+	 * ninguém declarou (o envio ao banco recusa assim), e `leva` é o `textoDaSegundaLeva`. Sem a prop, o
+	 * painel não aparece: as stories com `parameters.fidelity` não o passam até o nó existir no pen.
+	 */
+	estadoCivil?: { rotulo: string | null; leva?: string; aoDeclarar?: () => void }
+	/**
 	 * Dentro da aba Documentos do cliente (B16, teste de 28/09): sem a moldura de página nem o
 	 * cabeçalho, que a tela do cliente já tem.
 	 */
@@ -214,7 +221,14 @@ function CorpoDosDocumentos(props: DocumentosDoClienteProps) {
 			{props.renda ? (
 				<Colunas
 					larguraLateral={440}
-					lateral={<PainelDaRenda {...props.renda} somenteLeitura={props.somenteLeitura} />}
+					lateral={
+						<>
+							<PainelDaRenda {...props.renda} somenteLeitura={props.somenteLeitura} />
+							{props.estadoCivil ? (
+								<PainelDoEstadoCivil {...props.estadoCivil} somenteLeitura={props.somenteLeitura} />
+							) : null}
+						</>
+					}
 				>
 					<ListaDeDocumentos {...props} />
 				</Colunas>
@@ -307,41 +321,81 @@ function ListaDeDocumentos(props: DocumentosDoClienteProps) {
 	)
 }
 
-/**
- * Sem renda, o aviso e o botão; com renda, o que foi declarado e o "Trocar". Na visão do Gerente, só o
- * que foi declarado: quem declara é o corretor.
- */
-function PainelDaRenda(props: {
+interface DoDeclarado {
 	rotulo: string | null
 	leva?: string
 	aoDeclarar?: () => void
 	somenteLeitura?: boolean
-}) {
+}
+
+/**
+ * O que o corretor declara do cliente e muda as levas (a renda, o estado civil): sem declaração, o aviso
+ * e o botão; com ela, o que foi declarado, o que muda na leva e o "Trocar". Na visão do Gerente, só o
+ * que foi declarado: quem declara é o corretor.
+ */
+function PainelDeclarado(
+	props: DoDeclarado & {
+		titulo: string
+		naoDeclarado: string
+		semDeclaracao: string
+		semDeclaracaoDoGerente: string
+		troque: string
+		declarar: string
+		icone: LucideIcon
+	},
+) {
 	if (props.somenteLeitura)
 		return (
-			<Painel titulo="Renda do cliente" subtitulo={props.rotulo ?? 'Ainda não declarada'}>
+			<Painel titulo={props.titulo} subtitulo={props.rotulo ?? props.naoDeclarado}>
 				<div className="dwhub-pendencia">
-					<p>
-						{props.rotulo
-							? props.leva
-							: 'O corretor ainda não declarou a renda: sem ela, a documentação anexada não pode ser sinalizada.'}
-					</p>
+					<p>{props.rotulo ? props.leva : props.semDeclaracaoDoGerente}</p>
 				</div>
 			</Painel>
 		)
 	return (
-		<Painel titulo="Renda do cliente" subtitulo={props.rotulo ?? 'Ainda não declarada'}>
+		<Painel titulo={props.titulo} subtitulo={props.rotulo ?? props.naoDeclarado}>
 			<div className="dwhub-pendencia">
-				<p>
-					{props.rotulo
-						? `${props.leva ?? ''} Troque se a renda do cliente mudou.`.trim()
-						: 'A primeira leva depende da renda: sem ela, a documentação anexada não pode ser sinalizada.'}
-				</p>
-				<Botao variante={props.rotulo ? 'secundario' : 'primario'} icone={Wallet} aoClicar={props.aoDeclarar}>
-					{props.rotulo ? 'Trocar' : 'Declarar renda'}
+				<p>{props.rotulo ? `${props.leva ?? ''} ${props.troque}`.trim() : props.semDeclaracao}</p>
+				<Botao
+					variante={props.rotulo ? 'secundario' : 'primario'}
+					icone={props.icone}
+					aoClicar={props.aoDeclarar}
+				>
+					{props.rotulo ? 'Trocar' : props.declarar}
 				</Botao>
 			</div>
 		</Painel>
+	)
+}
+
+function PainelDaRenda(props: DoDeclarado) {
+	return (
+		<PainelDeclarado
+			{...props}
+			titulo="Renda do cliente"
+			naoDeclarado="Ainda não declarada"
+			semDeclaracao="A primeira leva depende da renda: sem ela, a documentação anexada não pode ser sinalizada."
+			semDeclaracaoDoGerente="O corretor ainda não declarou a renda: sem ela, a documentação anexada não pode ser sinalizada."
+			troque="Troque se a renda do cliente mudou."
+			declarar="Declarar renda"
+			icone={Wallet}
+		/>
+	)
+}
+
+/** Task 105: o estado civil decide a certidão da segunda leva, e o envio ao banco recusa sem ele. */
+function PainelDoEstadoCivil(props: DoDeclarado) {
+	return (
+		<PainelDeclarado
+			{...props}
+			titulo="Estado civil do cliente"
+			naoDeclarado="Ainda não declarado"
+			semDeclaracao="A segunda leva pede a certidão do estado civil: declare para o Hub saber qual."
+			semDeclaracaoDoGerente="O corretor ainda não declarou o estado civil: sem ele, o envio ao banco não sai."
+			troque="Troque se o estado civil do cliente mudou."
+			declarar="Declarar estado civil"
+			icone={Users}
+		/>
 	)
 }
 

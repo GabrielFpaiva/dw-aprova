@@ -29,7 +29,7 @@ export function DialogoDeRenda(props: DialogoDeRendaProps) {
 			icone={Wallet}
 			tom="navy"
 			titulo={props.trocando ? 'Trocar a renda' : 'Declarar renda'}
-			subtitulo="Formal pede dois contracheques na primeira leva de documentos"
+			subtitulo="Formal pede dois contracheques, e informal, o extrato bancário, na primeira leva"
 			erro={props.erro}
 			aoCancelar={props.aoCancelar}
 			primario={{

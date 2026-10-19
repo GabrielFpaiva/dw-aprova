@@ -27,6 +27,13 @@ describe('hub · texto do erro das ações da negociação', () => {
 			'Declare a renda do cliente em Documentos do cliente: ela define se a primeira leva pede contracheque.',
 		)
 	})
+	/** Task 105: o aceite espera a primeira leva aprovada, e quem aprova é o correspondente. */
+	it('DOCUMENTOS_NAO_APROVADOS no aceite diz que espera o correspondente', () => {
+		expect(mensagemDoErro(new ErroDaApi(409, 'DOCUMENTOS_NAO_APROVADOS'))).toBe(
+			'O correspondente ainda não aprovou todos os documentos da primeira leva. O aceite espera a aprovação.',
+		)
+	})
+
 	/** Task 88: o formulário assinado que o corretor sobe na B08. */
 	it('o assinado pelo corretor diz o que houve com o PDF ou com o marco', () => {
 		expect(mensagemDoErroDoAssinado(new ErroDaApi(409, 'MARCO_JA_REGISTRADO'))).toBe(

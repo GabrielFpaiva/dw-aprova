@@ -225,6 +225,11 @@ const MENSAGEM: Record<string, string> = {
 	PRINT_NAO_ENVIADO: 'O print não chegou a ser enviado. Escolha o arquivo de novo.',
 	PRINT_INEXISTENTE: 'O print desta análise não está mais disponível.',
 	ARQUIVO_ACIMA_DO_LIMITE: 'O print passa do tamanho máximo de arquivo. Escolha um menor.',
+	// A primeira leva, anexada e aprovada (task 105). Serve à C02 e ao Gerente: quem aprova é o correspondente.
+	DOCUMENTOS_NAO_APROVADOS:
+		'Os documentos da primeira leva ainda não foram aprovados pelo correspondente. Veja a aba Documentos.',
+	DOCUMENTACAO_INCOMPLETA: 'Ainda faltam documentos da primeira leva. O corretor anexa na tela do cliente.',
+	RENDA_NAO_DECLARADA: 'A renda do cliente não foi declarada. O corretor declara em Documentos do cliente.',
 }
 
 /**
