@@ -134,11 +134,12 @@ describe('Voltar do detalhe e do interesse é desfazer, nunca empilhar', () => {
 describe('link direto com outra tela do app atrás no histórico (lacuna achada pelo agente de testes na #284)', () => {
 	// `canGoBack()` diz que há para onde voltar, mas o que está atrás não abriu esta tela: voltar levaria para ela
 	it('detalhe: Voltar vai ao explorar no lugar do detalhe, e não à tela de trás', async () => {
-		const app = await abrir('/imoveis/e1', ['/fale-com-a-dw'])
+		// a 05 atrás (a entrada não serve: com sessão, ela manda para a guarda)
+		const app = await abrir('/imoveis/e1', ['/analisando'])
 		await voltarAoExplorar(app.router)
 		await app.assentar()
 		expect(app.onde()).toBe('/explorar')
-		expect(await app.voltarDoAparelho()).toBe('/fale-com-a-dw')
+		expect(await app.voltarDoAparelho()).toBe('/analisando')
 	})
 
 	it('17: "Agora não" mostra o detalhe no lugar do diálogo, e não a tela de trás', async () => {

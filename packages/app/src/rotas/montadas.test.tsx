@@ -10,9 +10,12 @@ import { fluxo } from '../entrada/fluxo'
 import { criarRouterDoApp } from './arvore'
 
 /**
- * A `RotaDoCodigo` montada de verdade (router em memória, API de mentira que nunca responde), e não só a tela: o que se
- * confere é a ligação da rota (`ocupado` no "Entrar", `reenviando` no "Reenviar"), que a bateria não pegava (trocar os
- * dois passava, sobrevivente da #285). DOM do happy-dom só neste arquivo.
+ * As rotas montadas de verdade, com o router em memória e a API de mentira: a 05 em `StrictMode` e a `RotaDoCodigo`.
+ * O DOM é o do happy-dom, e só neste arquivo: o resto da bateria roda sem `document`.
+ *
+ * **Um arquivo só monta rotas no DOM.** O scheduler do React guarda o temporizador da primeira janela do happy-dom; num
+ * segundo arquivo, com a janela anterior fechada pelo `unregister`, o React não renderiza mais (os dois arquivos
+ * passavam sozinhos e falhavam juntos). Teste novo de rota montada entra aqui.
  */
 const intervaloOriginal = globalThis.setInterval
 beforeAll(() => {
@@ -28,6 +31,7 @@ afterAll(async () => {
 afterEach(() => fluxo.zerar())
 
 const semSessao: Cofre = { ler: async () => null, gravar: async () => {}, apagar: async () => {} }
+const comSessao: Cofre = { ler: async () => 'r1', gravar: async () => {}, apagar: async () => {} }
 
 async function esperarAte<T>(achar: () => T | null | undefined, ms = 3_000): Promise<T> {
 	const fim = Date.now() + ms
@@ -123,6 +127,46 @@ describe('04.2 · Código (RotaDoCodigo): "Entrar" e "Reenviar" no mesmo tick', 
 			expect(t.entrar.getAttribute('aria-busy')).toBeNull()
 		} finally {
 			await t.desmontar()
+		}
+	})
+})
+
+describe('05 · Analisando (RotaDaAnalise)', () => {
+	it('em StrictMode, chama o POST /jornada/credito uma vez só (M8: o ref segura, o isIdle não)', async () => {
+		let creditos = 0
+		const api = {
+			// não responde: a contagem é a da montagem, e a tela fica na 05
+			avaliarCredito: () => {
+				creditos++
+				return new Promise(() => {})
+			},
+		} as unknown as Api
+		const queryClient = new QueryClient()
+		const router = criarRouterDoApp(
+			{ queryClient, sessao: new Sessao(comSessao, async () => ({ token: 't', refreshToken: 'r2' })), api },
+			{ history: createMemoryHistory({ initialEntries: ['/analisando'] }) },
+		)
+		const { createRoot } = await import('react-dom/client')
+		const raiz = document.createElement('div')
+		document.body.appendChild(raiz)
+		const root = createRoot(raiz)
+		root.render(
+			<StrictMode>
+				<QueryClientProvider client={queryClient}>
+					<RouterProvider router={router} />
+				</QueryClientProvider>
+			</StrictMode>,
+		)
+		try {
+			await esperarAte(() => raiz.textContent?.includes('Só um instante'))
+			// os efeitos da segunda passada do StrictMode já rodaram quando a tela aparece; um respiro a mais por garantia
+			await new Promise(r => setTimeout(r, 50))
+			expect(creditos).toBe(1)
+		} finally {
+			root.unmount()
+			raiz.remove()
+			// o React agenda o resto da desmontagem; o DOM só sai (afterAll) depois dela
+			await new Promise(r => setTimeout(r, 50))
 		}
 	})
 })
