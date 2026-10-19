@@ -41,6 +41,7 @@ describe('prepararAmbienteDoPercurso', () => {
 		const env: Record<string, string | undefined> = { PORT: '4000', CORS_ORIGINS: 'http://localhost:4001' }
 		prepararAmbienteDoPercurso(env, 3202)
 		expect(env.PORT).toBe('4000')
-		expect(env.HUB_URL).toBe('http://localhost:4001/dwhub')
+		// task 102.1: só a origem; quem monta o link põe o `/dwhub` (com ele aqui, o convite ia a `/dwhub/dwhub/…`)
+		expect(env.HUB_URL).toBe('http://localhost:4001')
 	})
 })

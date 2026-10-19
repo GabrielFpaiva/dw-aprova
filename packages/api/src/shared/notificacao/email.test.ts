@@ -73,6 +73,17 @@ describe('o link do e-mail de notificação', () => {
 		expect(html.toLowerCase()).not.toContain('central')
 	})
 
+	// Task 102.1: o `HUB_URL` com `/dwhub` no fim levava o link a `/dwhub/dwhub/…`, que dá 404.
+	it('com HUB_URL terminado em /dwhub, o link não repete o /dwhub', () => {
+		process.env.HUB_URL = 'https://dwaprova.com.br/dwhub/'
+		const { html } = emailDaNotificacao('corretor@dw.com', 'Nova pendência', `/dwhub/negociacoes/${ID}`)
+		expect(html).toContain(`href="https://dwaprova.com.br/dwhub/negociacoes/${ID}"`)
+		expect(html).not.toContain('/dwhub/dwhub')
+		const resumo = emailDoResumo('corretor@dw.com', ['Nova pendência']).html
+		expect(resumo).toContain('href="https://dwaprova.com.br/dwhub"')
+		expect(resumo).not.toContain('/dwhub/dwhub')
+	})
+
 	it('o resumo do dia leva ao início do Hub, sem prometer a central', () => {
 		const { html } = emailDoResumo('corretor@dw.com', ['Nova pendência'])
 

@@ -6,6 +6,7 @@ import { PAPEIS_CONVIDAVEIS, Papel } from '@shared/auth'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { EmailProvider } from '@shared/email'
+import { origemDoHub } from '@shared/http/origemDoHub'
 import { erroParaOLog } from '@shared/log/erroParaOLog'
 import { EmailSchema } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
@@ -16,16 +17,16 @@ import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
 /**
- * `HUB_URL` é a mesma app Next do site, sob `/dwhub`. A rota `/dwhub/convite/[token]` (tela
+ * `HUB_URL` é a origem da app Next do site (`origemDoHub`, que tira um `/dwhub` que venha no fim); o Hub mora
+ * sob `/dwhub`. A rota `/dwhub/convite/[token]` (tela
  * 04) já existe e documenta o contrato `?email=&nome=`: sem eles a conta ainda nasce
  * normalmente, só o enroll de MFA não consegue abrir sessão sozinho depois — ver o
  * comentário no topo de `packages/site/app/dwhub/convite/[token]/page.tsx`.
  */
 export function linkDoConvite(token: string, email: string, nome: string, papel: string): string {
-	const base = process.env.HUB_URL ?? 'http://localhost:3000'
 	// o `papel` só diz à tela se pede CRECI, WhatsApp e CPF; quem recusa a falta deles é a API, no aceite
 	const query = new URLSearchParams({ email, nome, papel })
-	return `${base}/dwhub/convite/${token}?${query.toString()}`
+	return `${origemDoHub()}/dwhub/convite/${token}?${query.toString()}`
 }
 
 /** O e-mail entrega o link direto, pronto para abrir. O mesmo link volta na resposta, para o Gerente
