@@ -115,7 +115,8 @@ test('sessão vencida: o 401 da leitura renova a sessão e repete, sem sair da t
 		dispatchEvent(new PopStateEvent('popstate'))
 	})
 	await renovacao
-	await expect(page).toHaveURL(/\/analisando$/)
+	// segue para onde a jornada está (a 05 já passou o crédito: o explorar), e nunca para a abertura
+	await expect(page).toHaveURL(/\/(analisando|explorar)$/)
 	expect(negado).toBe(true)
 })
 
@@ -127,5 +128,5 @@ test('recarregar com a sessão (só o refresh no cofre, sem o token curto) renov
 	await digitarCodigo(page, await codigoMandadoPara(email, marcador))
 	await expect(page).toHaveURL(/\/analisando$/)
 	await page.goto('/')
-	await expect(page).toHaveURL(/\/analisando$/)
+	await expect(page).toHaveURL(/\/(analisando|explorar)$/)
 })
