@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { avisoDoSucesso } from '@/lib/hub/avisoDoSucesso'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
@@ -8,10 +8,12 @@ import {
 	acoesDaLinha,
 	type EstadoDoInteresse,
 	erroDoCancelamento,
+	esperaAte,
 	mensagemDaVisita,
 	mensagemDoAtendimento,
 	mensagemDoDesfecho,
 	mensagemDoEncerramento,
+	proximoInicioDeVisita,
 	releDepoisDe,
 } from '@/lib/hub/filaDeInteresses'
 import { caminhoComFiltros, lerId, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
@@ -138,6 +140,31 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 		// a mesma lista recortada: a troca mantém a tela e a barra do topo avisa
 		{ manterAoTrocar: true },
 	)
+	/**
+	 * O relógio da linha (`acoesDaLinha`) nasce no render, e esta leitura não relê sozinha: um render na hora em
+	 * que a próxima visita começa troca o Cancelar por Registrar desfecho sem F5 nem clique (review do Codex na
+	 * #276). O `setTimeout` tem teto (`esperaAte`): acordado antes, confere a hora e espera de novo.
+	 */
+	const [, setRelogio] = useState(0)
+	const inicioDaProxima =
+		leitura.estado === 'pronta'
+			? (proximoInicioDeVisita(
+					leitura.dados.interesses.map(i => i.visita),
+					new Date(),
+				)?.getTime() ?? null)
+			: null
+	useEffect(() => {
+		if (inicioDaProxima === null) return
+		let espera: ReturnType<typeof setTimeout> | undefined
+		const armar = () => {
+			espera = setTimeout(
+				() => (Date.now() < inicioDaProxima ? armar() : setRelogio(n => n + 1)),
+				esperaAte(new Date(inicioDaProxima), new Date()),
+			)
+		}
+		armar()
+		return () => clearTimeout(espera)
+	}, [inicioDaProxima])
 	const navbar = {
 		ativa: 'clientes' as const,
 		iniciais,

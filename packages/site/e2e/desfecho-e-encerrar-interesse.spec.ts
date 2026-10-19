@@ -264,6 +264,36 @@ test('interesse com visita viva no futuro: a linha não oferece Encerrar', async
 	await expect(page.getByRole('button', { name: 'Registrar desfecho' })).toHaveCount(0)
 })
 
+/**
+ * Review do Codex na #276: a B05 não relê sozinha e o relógio da linha nascia no render. Aberta antes da
+ * visita e deixada aberta, seguia oferecendo Cancelar depois do início, no lugar de Registrar desfecho, e a
+ * API ainda aceita o cancelamento. A linha troca na hora em que a visita começa, sem releitura nem clique.
+ */
+test('a visita que começa com a B05 aberta troca Cancelar por Registrar desfecho, sem F5 nem clique', async ({
+	page,
+}) => {
+	await page.clock.install()
+	const api = await montar(page, {
+		interesses: [{ estado: 'VISITA_AGENDADA', visita: visitaEm(2 * 24 * HORA) }],
+	})
+	await entrarEIrParaInteresses(page)
+
+	// a visita começa daqui a 15 s: a página já está compilada, então a recarga chega antes disso
+	api.fila = { interesses: [{ estado: 'VISITA_AGENDADA', visita: visitaEm(15_000) }] }
+	await page.reload()
+	await expect(page.getByRole('button', { name: 'Cancelar' })).toBeVisible()
+	await expect(page.getByRole('button', { name: 'Registrar desfecho' })).toHaveCount(0)
+	const leiturasAntes = api.leituras
+
+	await page.clock.fastForward(16_000)
+
+	await expect(page.getByRole('button', { name: 'Registrar desfecho' })).toBeVisible()
+	await expect(page.getByRole('button', { name: 'Reagendar' })).toBeVisible()
+	await expect(page.getByRole('button', { name: 'Cancelar' })).toHaveCount(0)
+	// quem trocou a linha foi o relógio da tela, não uma releitura
+	expect(api.leituras).toBe(leiturasAntes)
+})
+
 /* ------------------------------------------------------------------------------------------------
  * Revisão interna da PR A (P2s): o duplo toque durante a releitura e a recusa terminal. Cada caso prova
  * que a ação sai uma vez só, que erro e aviso verde não aparecem juntos e que, recusada a linha velha, o

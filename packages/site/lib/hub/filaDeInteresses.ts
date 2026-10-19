@@ -49,6 +49,33 @@ export function acoesDaLinha(
 	]
 }
 
+/**
+ * Quando a linha da B05 muda sozinha: o primeiro início de visita depois de `agora`, a hora em que
+ * Reagendar/Cancelar vira Registrar desfecho/Reagendar (`acoesDaLinha`). A B05 não relê sozinha e o relógio
+ * da linha nasce no render: sem um render nessa hora, a tela aberta antes da visita seguia oferecendo Cancelar
+ * depois do início, e a API aceita o cancelamento (review do Codex na #276). `null` sem visita por começar.
+ */
+export function proximoInicioDeVisita(
+	visitas: readonly ({ inicioEm: Date } | null)[],
+	agora: Date,
+): Date | null {
+	let proximo: Date | null = null
+	for (const visita of visitas) {
+		const inicio = visita?.inicioEm
+		if (inicio && inicio.getTime() > agora.getTime() && (!proximo || inicio.getTime() < proximo.getTime()))
+			proximo = inicio
+	}
+	return proximo
+}
+
+/** O teto do `setTimeout`: acima de 2^31 − 1 ms (~24,8 dias) ele dispara na hora. */
+export const MAIOR_ESPERA_MS = 2 ** 31 - 1
+
+/** Quanto esperar até `momento`, com o teto do `setTimeout`: quem acorda antes confere a hora e espera de novo. */
+export function esperaAte(momento: Date, agora: Date): number {
+	return Math.min(Math.max(0, momento.getTime() - agora.getTime()), MAIOR_ESPERA_MS)
+}
+
 const FRASE_DA_RELEITURA = 'A lista foi atualizada.'
 const FRASE_SEM_RELEITURA = 'Atualize a página para ver a situação de agora.'
 

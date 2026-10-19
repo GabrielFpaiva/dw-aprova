@@ -521,6 +521,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   minutos nunca via o envio de 5 minutos; atrasado, o "Aguardando" ficava depois do fim. A leitura traz o
   `agora` dela, e a tela conta o tempo que passou desde a chegada pelo relógio monotônico
   (`performance.now()`), não pelo `Date` do aparelho. *#189, `agoraPeloServidor` na A02 e na B02.*
+- **Regra de hora decidida no render de uma tela que não relê sozinha.** O `agora` que nasce no render só
+  muda quando algo renderiza de novo. A B05 decide pela hora se a linha oferece Cancelar ou Registrar
+  desfecho, a leitura dela não é viva, e a tela aberta antes da visita seguia com Cancelar depois do início
+  (a API aceita o cancelamento). Toda regra que vira pela hora marca um render para a próxima virada
+  (`proximoInicioDeVisita` e um `setTimeout` com o teto de 2^31 − 1 ms), e o teste avança o relógio da
+  página (`page.clock.fastForward`) sem releitura nem clique. *Review do Codex na #276, `InteressesConectada`.*
 
 - **Leitura opcional cujo erro é para sempre.** A leitura à parte que só acrescenta um painel e trata
   a falha como "sem painel" (a rota que a API de antes do deploy não tem) fica no erro de vez: o

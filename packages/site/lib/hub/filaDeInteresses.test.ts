@@ -3,10 +3,13 @@ import { ErroDaApi } from './api'
 import {
 	acoesDaLinha,
 	erroDoCancelamento,
+	esperaAte,
+	MAIOR_ESPERA_MS,
 	mensagemDaVisita,
 	mensagemDoAtendimento,
 	mensagemDoDesfecho,
 	mensagemDoEncerramento,
+	proximoInicioDeVisita,
 	releDepoisDe,
 } from './filaDeInteresses'
 
@@ -87,6 +90,34 @@ describe('hub · B05 o que cada linha da fila de interesses oferece', () => {
 		expect(mensagemDoAtendimento(new ErroDaApi(404, 'INTERESSE_NAO_ENCONTRADO'))).toBe(
 			'Este interesse não está mais na sua lista. A lista foi atualizada.',
 		)
+	})
+})
+
+/**
+ * Review do Codex na #276: a B05 não relê sozinha e o relógio da linha nasce no render. A tela marca um render
+ * para a hora em que a próxima visita começa, quando o Cancelar vira Registrar desfecho.
+ */
+describe('hub · B05 a hora em que a linha muda sozinha', () => {
+	it('é o primeiro início de visita depois de agora, entre as visitas da fila', () => {
+		const daqui = (ms: number) => ({ inicioEm: new Date(AGORA.getTime() + ms) })
+		expect(proximoInicioDeVisita([daqui(3_600_000), null, daqui(60_000), daqui(-60_000)], AGORA)).toEqual(
+			new Date(AGORA.getTime() + 60_000),
+		)
+	})
+
+	it('a visita que já começou, ou começa agora, não marca nada: a linha já mostra o desfecho', () => {
+		expect(
+			proximoInicioDeVisita([VISITA_NA_HORA, { inicioEm: new Date(AGORA.getTime() - 1) }], AGORA),
+		).toBeNull()
+		expect(proximoInicioDeVisita([null], AGORA)).toBeNull()
+		expect(proximoInicioDeVisita([], AGORA)).toBeNull()
+	})
+
+	it('a espera é o tempo até lá, nunca negativa e com o teto do setTimeout (visita a mais de ~24,8 dias)', () => {
+		expect(esperaAte(VISITA_FUTURA.inicioEm, AGORA)).toBe(60_000)
+		expect(esperaAte(new Date(AGORA.getTime() - 5_000), AGORA)).toBe(0)
+		expect(esperaAte(new Date(AGORA.getTime() + 40 * 24 * 3_600_000), AGORA)).toBe(MAIOR_ESPERA_MS)
+		expect(MAIOR_ESPERA_MS).toBe(2 ** 31 - 1)
 	})
 })
 
