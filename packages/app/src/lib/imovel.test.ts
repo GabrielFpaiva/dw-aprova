@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { contagemDeImoveis, resumoDoCartao, textoDaFaixa } from './imovel'
+import { ErroDaApi, ErroDeRede } from '../api/erros'
+import { acaoDoErro } from '../telas/acaoDoErro'
+import { contagemDeImoveis, erroDoImovel, resumoDoCartao, textoDaFaixa } from './imovel'
 
 /** A faixa da vitrine é `{ de, ate }` (I3): um texto errado aqui dizia "undefined a undefined quartos". */
 describe('texto da faixa de quartos e metragem', () => {
@@ -32,5 +34,20 @@ describe('contagem', () => {
 		expect(contagemDeImoveis(18)).toBe('18 imóveis')
 		expect(contagemDeImoveis(1)).toBe('1 imóvel')
 		expect(contagemDeImoveis(0)).toBe('0 imóveis')
+	})
+})
+
+describe('erro do imóvel pelo endereço', () => {
+	it('o id que a API recusa (400, endereço digitado à mão) vira "imóvel não encontrado", com "Ver outros imóveis"', () => {
+		const e = erroDoImovel(new ErroDaApi(400, 'ENTRADA_INVALIDA'))
+		expect(e).toBeInstanceOf(ErroDaApi)
+		expect((e as ErroDaApi).codigo).toBe('EMPREENDIMENTO_NAO_ENCONTRADO')
+		expect(acaoDoErro(e).tipo).toBe('explorar')
+	})
+	it('o resto passa igual', () => {
+		const rede = new ErroDeRede()
+		expect(erroDoImovel(rede)).toBe(rede)
+		const outro = new ErroDaApi(404, 'EMPREENDIMENTO_NAO_ENCONTRADO')
+		expect(erroDoImovel(outro)).toBe(outro)
 	})
 })

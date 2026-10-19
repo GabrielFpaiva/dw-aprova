@@ -14,7 +14,7 @@ import { rotaDaTela } from '../lib/telas'
 import type { AcaoDoErro } from '../telas/acaoDoErro'
 import { TelaDeErro } from '../telas/Erro'
 import { Provisoria } from '../telas/Provisoria'
-import { RotaDaAnalise, RotaDoExplorar } from './explorar'
+import { RotaDaAnalise, RotaDoExplorar, RotaDoImovel, RotaDoInteresse } from './explorar'
 
 function ErroDaRota({ error }: { error: unknown }) {
 	const router = useRouter()
@@ -74,7 +74,6 @@ const abertura = createRoute({
 
 const publica = <P extends string>(path: P, nome: string) =>
 	createRoute({ getParentRoute: () => raiz, path, component: () => <Provisoria nome={nome} /> })
-const provisoria = (nome: string) => () => <Provisoria nome={nome} />
 const protegida = <P extends string>(path: P, component: () => JSX.Element) =>
 	createRoute({ getParentRoute: () => raiz, path, beforeLoad: exigirSessao, component })
 
@@ -88,8 +87,8 @@ export const rotas = {
 	faleComADw: publica('/fale-com-a-dw', '04.3 · Fale com a DW'),
 	analisando: protegida('/analisando', RotaDaAnalise),
 	explorar: protegida('/explorar', RotaDoExplorar),
-	imovel: protegida('/imoveis/$id', provisoria('16 · Detalhe')),
-	interesse: protegida('/imoveis/$id/interesse', provisoria('17 · Confirmar interesse')),
+	imovel: protegida('/imoveis/$id', RotaDoImovel),
+	interesse: protegida('/imoveis/$id/interesse', RotaDoInteresse),
 }
 
 /** `history` e `isServer` só nos testes, que rodam sem `document` e com o histórico em memória. */

@@ -7,7 +7,10 @@ import '../src/estilos.css'
 import type { Preview } from '@storybook/react-vite'
 import { BarraDeStatusDeMentira } from '../src/ui/BarraDeStatusDeMentira'
 
-/** Toda story de tela é o quadro do pen: 390 × 844, com a barra de status no topo. `quadro: false` desliga. */
+/**
+ * Toda story de tela é o quadro do pen: 390 × 844, com a barra de status no topo. `quadro: false` desliga, e
+ * `fundoDaBarraDeStatus` pinta a barra quando o pen a pinta (o `ph-warm` do 16, sobre a foto).
+ */
 const preview: Preview = {
 	parameters: { layout: 'fullscreen' },
 	decorators: [
@@ -16,7 +19,9 @@ const preview: Preview = {
 				<Story />
 			) : (
 				<div className="flex h-211 w-97.5 flex-col overflow-hidden bg-bg-warm">
-					<BarraDeStatusDeMentira />
+					<div className={(parameters.fundoDaBarraDeStatus as string | undefined) ?? ''}>
+						<BarraDeStatusDeMentira />
+					</div>
 					<div className="min-h-0 flex-1">
 						<Story />
 					</div>

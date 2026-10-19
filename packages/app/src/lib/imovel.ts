@@ -1,3 +1,4 @@
+import { ErroDaApi } from '../api/erros'
 import type { Faixa, ItemDaVitrine } from '../api/tipos'
 
 const numero = (n: number) => n.toLocaleString('pt-BR')
@@ -21,3 +22,13 @@ export function resumoDoCartao(item: Pick<ItemDaVitrine, 'bairro' | 'quartos' | 
 }
 
 export const contagemDeImoveis = (n: number) => (n === 1 ? '1 imóvel' : `${n} imóveis`)
+
+/**
+ * O id do imóvel vem do endereço. Um id que a API recusa (400 `ENTRADA_INVALIDA`, endereço digitado à mão) é um
+ * imóvel que não existe: "Tentar de novo" só repetiria o 400 (revisar-pr §4), e "Ver outros imóveis" resolve.
+ */
+export function erroDoImovel(erro: unknown): unknown {
+	if (erro instanceof ErroDaApi && erro.codigo === 'ENTRADA_INVALIDA')
+		return new ErroDaApi(404, 'EMPREENDIMENTO_NAO_ENCONTRADO')
+	return erro
+}

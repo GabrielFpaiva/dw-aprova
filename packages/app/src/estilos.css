@@ -123,3 +123,11 @@ body,
 .pe-da-barra-de-baixo {
 	padding-bottom: max(calc(var(--spacing) * 5.5), env(safe-area-inset-bottom));
 }
+
+/* A galeria do 16 rola de lado com o dedo; a barra de rolagem não aparece (o contador e os pontos dizem onde está). */
+.sem-barra-de-rolagem {
+	scrollbar-width: none;
+}
+.sem-barra-de-rolagem::-webkit-scrollbar {
+	display: none;
+}

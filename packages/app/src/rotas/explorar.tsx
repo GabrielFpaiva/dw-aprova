@@ -1,10 +1,16 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useNavigate, useRouter } from '@tanstack/react-router'
+import { useNavigate, useParams, useRouter } from '@tanstack/react-router'
 import { type JSX, useEffect, useRef, useState } from 'react'
+import type { PreferenciaAndar } from '../api/tipos'
 import { CHAVES, type Contexto } from '../contexto'
+import { useAcaoUnica } from '../lib/acaoUnica'
+import { erroDoImovel } from '../lib/imovel'
+import { enviarInteresse } from '../lib/interesse'
 import { type ResultadoDoCredito, resultadoDoCredito } from '../lib/resultado'
 import { pedeAvisoDeIdentidade } from '../lib/telas'
 import { Analisando } from '../telas/Analisando'
+import { ConfirmarInteresse } from '../telas/ConfirmarInteresse'
+import { Detalhe } from '../telas/Detalhe'
 import { Explorar } from '../telas/Explorar'
 import { ResultadoPodeContinuar } from '../telas/ResultadoPodeContinuar'
 import { ResultadoPrecisaAvaliar } from '../telas/ResultadoPrecisaAvaliar'
@@ -73,6 +79,84 @@ export function RotaDoExplorar(): JSX.Element {
 			aoBuscar={setBusca}
 			avisoDeIdentidade={jornada.data ? pedeAvisoDeIdentidade(jornada.data.telaAtual) : false}
 			aoAbrir={id => void navegar({ to: '/imoveis/$id', params: { id } })}
+		/>
+	)
+}
+
+/** O `$id` das rotas do imóvel, lido sem o tipo da árvore (que importa este arquivo). */
+const useIdDoImovel = (): string => (useParams({ strict: false }) as { id?: string }).id ?? ''
+
+/**
+ * 16: o empreendimento pelo `GET /empreendimentos/:id` (o valor vem dele, I2) e a faixa de quartos e metragem pela
+ * vitrine, que o explorar já leu. A vitrine é só enfeite aqui: se ela falha, a linha some e o detalhe segue.
+ */
+export function RotaDoImovel(): JSX.Element {
+	const { api } = useContexto()
+	const navegar = useNavigate()
+	const id = useIdDoImovel()
+	const imovel = useQuery({ queryKey: CHAVES.imovel(id), queryFn: () => api.obterEmpreendimento(id) })
+	const vitrine = useQuery({ queryKey: CHAVES.vitrine, queryFn: () => api.vitrine() })
+	if (imovel.error) throw erroDoImovel(imovel.error)
+	const item = (vitrine.data?.empreendimentos ?? []).find(i => i.id === id)
+	return (
+		<Detalhe
+			empreendimento={imovel.data?.empreendimento}
+			faixa={item ? { quartos: item.quartos, metragem: item.metragem } : undefined}
+			aoVoltar={() => void navegar({ to: '/explorar' })}
+			aoTerInteresse={() => void navegar({ to: '/imoveis/$id/interesse', params: { id } })}
+		/>
+	)
+}
+
+/**
+ * 17: `POST /interesses` com o empreendimento e a preferência de andar (task 93). A trava síncrona do `useAcaoUnica`
+ * segura o segundo toque no mesmo tick (I6), e o `useMutation` leva a sessão que acabou à abertura. Enquanto o pedido
+ * está em voo, a escolha não muda e o diálogo não fecha (o que se vê é o que foi enviado).
+ */
+export function RotaDoInteresse(): JSX.Element {
+	const { api } = useContexto()
+	const navegar = useNavigate()
+	const id = useIdDoImovel()
+	const [preferencia, setPreferencia] = useState<PreferenciaAndar | null>(null)
+	const [erro, setErro] = useState<string>()
+	const [enviado, setEnviado] = useState<string>()
+	const [saida, setSaida] = useState<{ erro: unknown } | null>(null)
+	const registrar = useMutation({
+		mutationFn: (preferenciaAndar: PreferenciaAndar) =>
+			api.registrarInteresse({ empreendimentoId: id, preferenciaAndar }),
+	})
+	const enviar = useAcaoUnica(async (escolhida: PreferenciaAndar) => {
+		const r = await enviarInteresse(() =>
+			registrar.mutateAsync(escolhida).catch(e => {
+				throw erroDoImovel(e)
+			}),
+		)
+		if (r.tipo === 'enviado') setEnviado(r.mensagem)
+		else if (r.tipo === 'erro') setErro(r.mensagem)
+		else setSaida({ erro: r.erro })
+	})
+	if (saida) throw saida.erro
+	const voltarAoImovel = () => {
+		if (!enviar.ocupado) void navegar({ to: '/imoveis/$id', params: { id } })
+	}
+	return (
+		<ConfirmarInteresse
+			preferencia={preferencia}
+			aoEscolher={p => {
+				if (enviar.ocupado) return
+				setPreferencia(p)
+				setErro(undefined)
+			}}
+			aoEnviar={() => {
+				if (!preferencia) return setErro('Escolha o andar que você prefere.')
+				setErro(undefined)
+				void enviar.executar(preferencia)
+			}}
+			aoDesistir={voltarAoImovel}
+			ocupado={enviar.ocupado}
+			erro={erro}
+			enviado={enviado}
+			aoVoltarAosImoveis={() => void navegar({ to: '/explorar' })}
 		/>
 	)
 }

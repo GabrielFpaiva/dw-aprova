@@ -1,0 +1,125 @@
+import { ArrowLeft } from 'lucide-react'
+import { useState } from 'react'
+import type { Empreendimento, Faixa } from '../api/tipos'
+import { formatarReais } from '../lib/dinheiro'
+import { textoDaFaixa } from '../lib/imovel'
+import { Botao } from '../ui/Botao'
+import { Foto } from '../ui/Foto'
+
+type Props = {
+	/** `undefined` enquanto lê: a foto vira o bloco `ph-warm`, e o Voltar já funciona. */
+	empreendimento: Empreendimento | undefined
+	/** Quartos e metragem vêm da vitrine (o detalhe não tem a faixa); sem ela, a linha some. */
+	faixa?: { quartos: Faixa; metragem: Faixa }
+	aoVoltar: () => void
+	aoTerInteresse: () => void
+}
+
+const Divisor = () => <div className="h-px w-full bg-divider" />
+
+/**
+ * 16 · Detalhe do imóvel (`y8fQz`), sem o assistente e sem "Em obras" (Ruling da PR B). O "A partir de" é o valor do
+ * empreendimento (task 93, I2): sem valor, o bloco some, e o preço nunca sai das unidades, que ninguém cadastra.
+ * A galeria rola de lado, com o contador "1 / N" e um ponto por foto (o pen desenha quatro pontos para "1 / 8").
+ */
+export function Detalhe({ empreendimento: e, faixa, aoVoltar, aoTerInteresse }: Props) {
+	const [indice, setIndice] = useState(0)
+	const fotos = e?.galeria ?? []
+	const caracteristicas = e?.caracteristicas ?? []
+	const meta = faixa ? textoDaFaixa(faixa.quartos, faixa.metragem) : ''
+	return (
+		<main className="flex min-h-full flex-col bg-bg-warm">
+			<div className="topo-seguro bg-ph-warm" />
+			<div className="relative h-71.5 w-full shrink-0 bg-ph-warm">
+				{fotos.length > 0 ? (
+					<div
+						className="sem-barra-de-rolagem absolute inset-0 flex snap-x snap-mandatory overflow-x-auto"
+						onScroll={ev => {
+							const { scrollLeft, clientWidth } = ev.currentTarget
+							if (clientWidth > 0) setIndice(Math.round(scrollLeft / clientWidth))
+						}}
+					>
+						{fotos.map((src, i) => (
+							<Foto
+								key={src}
+								src={src}
+								carregar={i === 0 ? 'eager' : 'lazy'}
+								className="h-full w-full shrink-0 snap-center"
+							/>
+						))}
+					</div>
+				) : (
+					<Foto src={undefined} className="absolute inset-0" />
+				)}
+				<div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-4">
+					<div className="flex items-center justify-between">
+						<button
+							type="button"
+							onClick={aoVoltar}
+							aria-label="Voltar"
+							className="pointer-events-auto flex size-10.5 items-center justify-center rounded-full bg-surface text-ink"
+						>
+							<ArrowLeft size={20} aria-hidden="true" />
+						</button>
+						{fotos.length > 0 && (
+							<span className="rounded-full bg-surface px-3 py-1.5 font-semibold text-ink text-legenda leading-natural">
+								{Math.min(indice, fotos.length - 1) + 1} / {fotos.length}
+							</span>
+						)}
+					</div>
+					{fotos.length > 1 && (
+						<div className="flex items-center justify-center gap-1.75" aria-hidden="true">
+							{fotos.map((src, i) => (
+								<span
+									key={src}
+									className={
+										i === indice ? 'size-2 rounded-full bg-surface' : 'size-1.5 rounded-full bg-surface/50'
+									}
+								/>
+							))}
+						</div>
+					)}
+				</div>
+			</div>
+			{e ? (
+				<>
+					<div className="flex flex-col gap-4.5 px-6 pt-5.5">
+						<div className="flex flex-col gap-1.25">
+							<p className="font-semibold text-ink-soft text-nota leading-natural">
+								{e.endereco.bairro}, {e.endereco.cidade}
+							</p>
+							<h1 className="font-bold text-ink text-nome-do-imovel">{e.nome}</h1>
+							{meta && <p className="text-corpo text-ink-soft leading-aviso">{meta}</p>}
+						</div>
+						{e.valor && (
+							<>
+								<Divisor />
+								<div className="flex flex-col gap-1">
+									<p className="font-semibold text-ink-soft text-nota leading-natural">A partir de</p>
+									<p className="font-bold text-ink text-preco">{formatarReais(e.valor)}</p>
+									<p className="text-ink-mute text-legenda">O valor final depende da sua análise.</p>
+								</div>
+							</>
+						)}
+						{caracteristicas.length > 0 && (
+							<>
+								<Divisor />
+								<div className="flex flex-col gap-1.75">
+									<h2 className="font-bold text-campo text-ink leading-natural">No condomínio</h2>
+									<p className="text-corpo text-ink-soft leading-normal">{caracteristicas.join(' · ')}</p>
+								</div>
+							</>
+						)}
+					</div>
+					<div className="pe-seguro flex flex-col items-center gap-2 px-6 pt-3.5 pb-6.5">
+						<Botao onClick={aoTerInteresse}>Tenho interesse</Botao>
+					</div>
+				</>
+			) : (
+				<p aria-busy="true" className="px-6 pt-5.5 text-apoio text-ink-mute">
+					Carregando o imóvel…
+				</p>
+			)}
+		</main>
+	)
+}
