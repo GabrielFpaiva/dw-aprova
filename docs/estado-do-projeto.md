@@ -264,10 +264,10 @@ endpoint: vai com as telas do app (frente 3).
 
 **Frente 3, o app (task 29, entregue em 19/10):** a PR A (#272) trouxe o aceite dos termos, a migration `0074`, a
 jornada que nasce na verificação do código e a página `/termos` do site; a B (#273) o desenho das telas no pen; a C
-(#274) o esqueleto do `packages/app`; a D (#285) a entrada; a E (#284) o explorar e o interesse; a F o passo a passo
-do APK e o registro. A linha da 29 no `BACKLOG.md` tem o detalhe, o que fica fora e o incidente da `0074` (19/10).
-Para abrir aos clientes falta o `APP_DO_CLIENTE_ABERTO=true` no Render (decisão do Gabriel, depois do texto dos
-termos revisado).
+(#274) o esqueleto do `packages/app`; a D (#285) a entrada; a E (#284) o explorar e o interesse, com o e2e na #287; a
+F o passo a passo do APK e o registro. A linha da 29 no `BACKLOG.md` tem o detalhe, o que fica fora e o incidente da `0074` (19/10).
+Para abrir aos clientes falta só ligar o `APP_DO_CLIENTE_ABERTO=true` no Render, decisão do Gabriel: os termos
+(versão `2026-10`) foram aprovados pela DW em 19/10, e o `CORS_ORIGINS` já tem o domínio do app e `https://localhost`.
 
 **Contenção atual (task 52, camadas 1 e 2):** sem `APP_DO_CLIENTE_ABERTO=true`, as rotas de escrita do app,
 a identificação inclusive, respondem 404 (`shared/http/middlewares/PortaDoApp.ts`). Sem token novo, a

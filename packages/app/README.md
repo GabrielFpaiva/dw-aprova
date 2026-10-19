@@ -94,7 +94,7 @@ gerou; o `bun x cap sync android` só copia o `dist/` e reescreve os arquivos ge
 De dentro de `packages/app`, com a API de **produção** (o APK conversa com ela de verdade):
 
 ```bash
-VITE_API_URL=https://dw-aprova-z2lo.onrender.com VITE_SITE_URL=https://dwimoveisjp.com.br bun x vite build
+VITE_API_URL=https://dw-aprova-z2lo.onrender.com VITE_SITE_URL=https://www.dwimoveisjp.com.br bun x vite build
 bun x cap sync android
 (cd android && ./gradlew assembleDebug)
 ```
