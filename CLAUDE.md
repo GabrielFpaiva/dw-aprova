@@ -59,9 +59,15 @@ aconteceu: o banco remoto foi truncado por um `bun run test` da raiz.
   (`CREATE`, `ADD COLUMN` anulável, etc.), faz o deploy do commit no Render, confere `GET /version` e volta a API
   atrás se falhar. Migration que apaga ou muda tipo (`DROP`, `ALTER COLUMN … TYPE`, `NOT NULL` sem padrão,
   função, cron) **para** o release e espera o Gabriel: **Actions → Release → Run workflow**, digitando a migration
-  em `approve_hold`. O Render **não** roda `preDeployCommand` e o auto-deploy fica desligado: nunca aplique
-  migration em produção à mão pelo pooler, e nunca por `bun x nx run api:migrate:dev` (o `.env` da raiz é o remoto).
-  Para segurar uma migration que o verificador deixaria passar, escreva `-- release: hold` no `.sql`.
+  em `approve_hold`. Para segurar uma migration que o verificador deixaria passar, escreva `-- release: hold` no `.sql`.
+- **Enquanto o Actions estiver parado (cobrança, desde 09/10):** o Render **publica a `main` sozinho** (auto-deploy
+  ligado, decisão do Gabriel em 19/10) e **não** roda `preDeployCommand`. Por isso, PR com migration que só acrescenta
+  **só mescla depois de a migration estar aplicada em produção** — `drizzle-kit migrate` de dentro de `packages/api`
+  com a URL do pooler (porta 5432, `?uselibpqcompat=true&sslmode=require`), feito pelo Gabriel ou com o ok dele — e
+  do `GET /version` mostrar o número novo. A API velha convive com a coluna nova; a API nova sem a coluna quebra (em
+  16/10 a #272 entrou antes da 0074 e a leitura de cliente quebrou em produção). Migration que apaga, renomeia ou
+  muda tipo continua esperando o Gabriel decidir o caminho. Nunca por `bun x nx run api:migrate:dev` (o `.env` da
+  raiz é o remoto).
 
 ## Armadilha conhecida: `biome check --write` e a injeção de dependência
 
