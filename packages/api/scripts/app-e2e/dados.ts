@@ -50,3 +50,25 @@ export const NOVOS = {
 	email: { cpf: '11144477735', email: 'nova@exemplo.com' },
 	link: { cpf: '15935748606', email: 'dolink@exemplo.com' },
 } as const
+
+/** Os da Minha compra e do Perfil (`compra.spec.ts`, task 31), um por teste. */
+export const COMPRA = {
+	interesse: {
+		id: 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e',
+		cpf: '14725836982',
+		email: 'compra.interesse@exemplo.com',
+	},
+	negociacao: {
+		id: 'c2d3e4f5-a6b7-4c8d-9e0f-1a2b3c4d5e6f',
+		cpf: '96385274128',
+		email: 'compra.negociacao@exemplo.com',
+	},
+	sair: { id: 'd3e4f5a6-b7c8-4d9e-8f1a-2b3c4d5e6f7a', cpf: '32165498791', email: 'compra.sair@exemplo.com' },
+} as const
+
+/** Os dados do corretor do link: com eles, a Minha compra mostra o botão de WhatsApp dele. */
+export const DADOS_DO_CORRETOR_DO_LINK = {
+	creci: '12345-F',
+	whatsapp: '83999124477',
+	cpf: '85296374100',
+} as const
