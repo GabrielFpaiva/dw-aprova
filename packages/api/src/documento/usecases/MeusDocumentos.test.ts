@@ -237,6 +237,8 @@ describe('POST /meus-documentos', () => {
 		expect(await erroDe(iniciar({ ...EXTRATO, tamanhoBytes: 2 * 1024 * 1024 }))).toMatchObject({
 			code: 'ARQUIVO_ACIMA_DO_LIMITE',
 			details: { limiteMb: 1 },
+			// na resposta HTTP, para o app escrever "até 1 MB" pelo limite que vale (I3 da revisão do plano)
+			publicDetails: { limiteMb: '1' },
 		})
 		expect(await m.documentos.findDoCliente(CLIENTE)).toEqual([])
 	})

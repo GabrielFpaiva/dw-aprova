@@ -27,7 +27,8 @@ import {
 	TestBed,
 } from '@test/support'
 import { INSTANCE_REGISTRY as TITULAR_REGISTRY } from '@titular/registry'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
+import { RecolherAnexoAbandonado } from './RecolherAnexoAbandonado'
 import { RodarRotinaDiaria } from './RodarRotinaDiaria'
 
 const HORA = 60 * 60 * 1000
@@ -56,6 +57,21 @@ const STORAGE_MOCK: InstanceRegistry = {
 
 const sistema = { sistema: true as const }
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
+
+/** Espera até alguma sessão do banco estar parada numa trava de outra (o "começou no meio"). */
+const alguemEsperandoTrava = async (timeoutMs = 3000): Promise<boolean> => {
+	const limite = Date.now() + timeoutMs
+	while (Date.now() < limite) {
+		const { rows } = await db.execute<{ bloqueados: number }>(sql`
+			select count(*)::int as bloqueados
+			from pg_stat_activity
+			where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0
+		`)
+		if (Number(rows[0]?.bloqueados ?? 0) > 0) return true
+		await new Promise(r => setTimeout(r, 25))
+	}
+	return false
+}
 
 const situacaoDe = async (id: string) =>
 	(await db.select().from(documento).where(eq(documento.id, id))).at(0)?.situacao
@@ -180,5 +196,42 @@ describe('varredura de anexo abandonado', () => {
 
 		expect(segunda.anexosRecolhidos).toBe(0)
 		expect(await eventosDe('recolher_anexo_abandonado')).toHaveLength(1)
+	})
+
+	/**
+	 * Review da #291: o recolhimento lia o documento sem trava, e a confirmação que fazia o commit no meio era
+	 * sobrescrita: o cliente ouvia "enviado", o revisor era avisado, e o documento virava `ABANDONADO`. Lido com a
+	 * trava, ele vê o confirmado e a transição recusa (a rotina conta uma falha).
+	 */
+	it('a confirmação que entra no meio ganha: o recolhimento não a sobrescreve', async () => {
+		const doc = await enviando(3)
+		let travou!: () => void
+		const travada = new Promise<void>(r => {
+			travou = r
+		})
+		let liberar!: () => void
+		const portao = new Promise<void>(r => {
+			liberar = r
+		})
+		const confirmacao = db.transaction(async tx => {
+			await tx.update(documento).set({ situacao: 'AGUARDANDO_REVISAO' }).where(eq(documento.id, doc.id))
+			travou()
+			await portao
+		})
+		await travada
+
+		const recolher = bed
+			.resolve<RecolherAnexoAbandonado>(RecolherAnexoAbandonado)
+			.execute({ documentoId: doc.id, clienteId: CLIENTE_ID, enviadoEm: horasAntes(3), horas: 3 }, sistema)
+			.then(
+				() => null,
+				(erro: { code?: string }) => erro.code,
+			)
+		expect(await alguemEsperandoTrava()).toBe(true)
+		liberar()
+		await confirmacao
+
+		expect(await recolher).toBe('TRANSICAO_DE_DOCUMENTO_INVALIDA')
+		expect(await situacaoDe(doc.id)).toBe('AGUARDANDO_REVISAO')
 	})
 })
