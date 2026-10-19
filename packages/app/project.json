@@ -23,7 +23,7 @@
 			"executor": "nx:run-commands",
 			"cache": true,
 			"inputs": ["{projectRoot}/src/**/*"],
-			"options": { "command": "bun test src", "cwd": "packages/app" }
+			"options": { "command": "bun test src e2e/trava.test.ts", "cwd": "packages/app" }
 		}
 	}
 }

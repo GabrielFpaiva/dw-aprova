@@ -16,6 +16,9 @@
 			// o mesmo, do app do cliente (task 29, frente 3), e o projeto Android que o `cap add` gera
 			"!**/design/fidelity-app",
 			"!**/packages/app/android",
+			// o que o Playwright do app grava a cada rodada (o e2e da entrada e do explorar)
+			"!**/packages/app/test-results",
+			"!**/packages/app/playwright-report",
 			"!**/src/shared/db/drizzle/migrations",
 			// escrito pelo `supabase link`. E ignorado pelo git, mas o Biome nao le .gitignore
 			// aninhado, entao sem isto o lint quebra na maquina de quem linkou o projeto — e nao

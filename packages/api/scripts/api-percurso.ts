@@ -55,3 +55,39 @@ const { container } = await import('tsyringe-neo')
 const { EmailProvider, MockEmailProvider } = await import('@shared/email')
 // biome-ignore lint/suspicious/noExplicitAny: o container aceita token abstrato em runtime
 container.registerSingleton(EmailProvider as any, MockEmailProvider)
+
+/**
+ * Só para o e2e do app (task 29, frente 3), e só com `PORTA_DO_LEITOR_DE_CODIGO`: um servidor em 127.0.0.1 que lê o
+ * que o `MockEmailProvider` mandou (o envio não sai para a internet) e o corretor com que o cliente nasceu (o e2e
+ * do link, C1). Este script já recusa banco que não seja local.
+ *
+ * - `GET /codigo?para=<email>&depois=<n>` → `{ codigo, total }`: o código do e-mail de número `n + 1` para aquele
+ *   endereço (`depois` ausente = o último). O teste lê o `total` antes de pedir o código e espera um novo depois
+ *   dele, para nunca ler o código de um envio anterior (I1).
+ * - `GET /corretor-do-cliente?cpf=<cpf>` → `{ corretorId }`.
+ */
+const portaDoLeitor = process.env.PORTA_DO_LEITOR_DE_CODIGO
+if (portaDoLeitor) {
+	const email = container.resolve(EmailProvider as never) as InstanceType<typeof MockEmailProvider>
+	Bun.serve({
+		port: Number(portaDoLeitor),
+		hostname: '127.0.0.1',
+		async fetch(req) {
+			const url = new URL(req.url)
+			if (url.pathname === '/corretor-do-cliente') {
+				const { rows } = await pool.query<{ corretor_id: string | null }>(
+					'select corretor_id from cliente where cpf = $1',
+					[url.searchParams.get('cpf')],
+				)
+				return Response.json({ corretorId: rows[0]?.corretor_id ?? null })
+			}
+			const para = url.searchParams.get('para')
+			const doDestino = email.enviados.filter(e => e.para === para)
+			const depois = url.searchParams.get('depois')
+			const envio = depois === null ? doDestino.at(-1) : doDestino[Number(depois)]
+			const codigo = /(\d{6})/.exec(envio?.html ?? '')?.[1] ?? null
+			return Response.json({ codigo, total: doDestino.length })
+		},
+	})
+	console.log(`leitor de código ouvindo em http://127.0.0.1:${portaDoLeitor}`)
+}

@@ -26,6 +26,22 @@ async function abrir(caminho: string, comSessao: boolean, telaAtual = '05-analis
 	return router.state.location
 }
 
+/** Com sessão, já dentro do app (na 05), e então indo a uma rota da entrada por navegação. */
+async function navegarDepoisDeEntrar(caminho: string) {
+	const sessao = new Sessao(cofre('r1'), async () => ({ token: 't', refreshToken: 'r2' }))
+	const api = {
+		obterJornada: async () => ({ estado: 'CPF_INFORMADO', telaAtual: '05-analisando' }) as unknown as Jornada,
+	} as unknown as Api
+	const history = createMemoryHistory({ initialEntries: ['/'] })
+	const router = criarRouterDoApp({ queryClient: new QueryClient(), sessao, api }, { history })
+	await router.load()
+	await router.navigate({ to: caminho as '/cpf' })
+	const depois = router.state.location.pathname
+	history.back()
+	await router.load()
+	return { depois, voltando: router.state.location.pathname }
+}
+
 describe('a guarda /', () => {
 	it('sem sessão, vai para a abertura', async () => {
 		expect((await abrir('/', false)).pathname).toBe('/abertura')
@@ -48,4 +64,13 @@ describe('a guarda /', () => {
 		expect(l.pathname).toBe('/abertura')
 		expect(l.search).toMatchObject({ c: 'ANA1' })
 	})
+})
+
+describe('as rotas da entrada com sessão ativa (review da #285)', () => {
+	for (const caminho of ['/abertura', '/consentimento', '/cpf', '/email', '/codigo', '/fale-com-a-dw'])
+		it(`${caminho} leva para onde a jornada está, e o Voltar não cai na entrada`, async () => {
+			const { depois, voltando } = await navegarDepoisDeEntrar(caminho)
+			expect(depois).toBe('/analisando')
+			expect(voltando).not.toBe(caminho)
+		})
 })

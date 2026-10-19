@@ -15,9 +15,14 @@ A API sobe **de dentro de `packages/api`**, com o banco local (5437) e o e-mail 
 
 ```bash
 cd packages/api
-DATABASE_URL='postgres://postgres:postgres@127.0.0.1:5437/postgres' PORT=3333 \
-  CORS_ORIGINS=http://localhost:3300 APP_DO_CLIENTE_ABERTO=true bun scripts/api-percurso.ts
+DATABASE_URL='postgres://postgres:postgres@127.0.0.1:5437/postgres' PORT=3333 PORTA_SUPABASE_LOCAL=3302 \
+  PORTA_DO_LEITOR_DE_CODIGO=3303 CORS_ORIGINS=http://localhost:3300 APP_DO_CLIENTE_ABERTO=true \
+  bun scripts/api-percurso.ts
 ```
+
+O código do e-mail não sai para a internet: leia em `http://127.0.0.1:3303/codigo?para=<e-mail>` (o último mandado
+para aquele endereço). As portas fogem das do e2e do app (3310–3313 e as dos outros agentes) e da 3202 do percurso
+do site.
 
 ⚠️ **Nunca `bun run dev` da raiz.** Ele passa pelo `nx`, que injeta o `.env` da raiz, e o `DATABASE_URL` de lá é o
 banco **remoto** (ver o `CLAUDE.md` da raiz). O `api-percurso.ts` recusa banco que não seja local, impõe os segredos
@@ -27,10 +32,22 @@ de teste e troca o envio de e-mail por um de mentira. Sem `APP_DO_CLIENTE_ABERTO
 ## Testes
 
 ```bash
-bun test src            # lógica pura: sessão, cliente da API, erros, mapa de telas, guarda
+bun test src            # lógica pura: sessão, cliente da API, erros, mapa de telas, guarda, fluxo da entrada
 bun x tsc --noEmit
 bun x vite build
 ```
+
+### e2e contra a API de verdade
+
+```bash
+bun x playwright install chromium     # uma vez: a 1.56.1 pede o Chromium da revisão 1194
+bun run test:e2e                      # base 3310 (app), 3311 (API), 3312 (Supabase de mentira), 3313 (leitor)
+APP_E2E_PORTA_BASE=3320 bun run test:e2e
+```
+
+O `test:e2e` toma a trava do 5437 (`/tmp/dw-aprova-5437.lock`) antes de semear e a solta no fim: o `seed-app.ts`
+trunca as tabelas do banco `postgres` local, o mesmo da bateria da API. Os dados (um CPF e um e-mail por teste) estão
+em `packages/api/scripts/app-e2e/dados.ts`.
 
 ## Storybook e régua de fidelidade
 
