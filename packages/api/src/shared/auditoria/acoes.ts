@@ -84,6 +84,8 @@ export const DADOS_POR_ACAO = {
 		de: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }).nullable(),
 		para: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }),
 	}),
+	/** O estado civil declarado antes e depois (task 105); `de` nulo é a primeira declaração. */
+	declarar_estado_civil: z.object({ de: z.string().nullable(), para: z.string() }),
 	/** Os campos de contato que mudaram (nunca os valores) e quantas sessões do app caíram com a troca do e-mail. */
 	editar_contato_do_cliente: z.object({
 		campos: z.array(z.enum(['email', 'telefone'])),
