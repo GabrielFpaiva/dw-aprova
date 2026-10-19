@@ -499,8 +499,12 @@ export function computeScore(
 				for (let coy = 0; coy <= currentExcessH; coy++) {
 					const currentCrop = cropAt(current, cox, coy, width, height)
 					const diff = new PNG({ width, height })
+					// `checkerboard: false`: o semitransparente se mistura com branco, como na pista de região. O
+					// padrão do pixelmatch 7.2 é um xadrez, e o véu de um diálogo exportado sem fundo (o 17 do app,
+					// `Yhmcp`) contra a captura opaca virava diferença no quadro inteiro (score 0,49 com a tela certa).
 					const diffPixels = pixelmatch(targetCrop.data, currentCrop.data, diff.data, width, height, {
 						threshold: pixelThreshold,
+						checkerboard: false,
 					})
 					if (!best || diffPixels < best.diffPixels) best = { diffPixels, diff, targetCrop, currentCrop }
 				}

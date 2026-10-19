@@ -26,6 +26,35 @@
 	--color-warn-soft: #fff3df;
 	--color-warn-text: #7a5510;
 	--font-sans: "Nunito Sans", system-ui, sans-serif;
+
+	/* A escala de tipo do pen do app (tamanho, entrelinha e espaçamento dos nós de texto). */
+	--text-display: 34px;
+	--text-display--line-height: 1.15;
+	--text-display--letter-spacing: -0.8px;
+	--text-titulo: 32px;
+	--text-titulo--line-height: 1.15;
+	--text-titulo--letter-spacing: -0.7px;
+	--text-titulo-menor: 30px;
+	--text-titulo-menor--line-height: 1.15;
+	--text-titulo-menor--letter-spacing: -0.6px;
+	--text-digito: 24px;
+	--text-digito--line-height: 1.2;
+	--text-campo: 18px;
+	--text-campo--line-height: 1.45;
+	--text-apoio: 17px;
+	--text-apoio--line-height: 1.45;
+	--text-corpo: 16px;
+	--text-corpo--line-height: 1.45;
+	--text-nota: 15px;
+	--text-nota--line-height: 1.45;
+	/* o texto de uma linha do pen, sem entrelinha própria, usa a da fonte (Nunito Sans: 1011 + 353 sobre 1000) */
+	--leading-natural: 1.364;
+	--leading-aviso: 1.4;
+	--leading-erro: 1.35;
+
+	/* Raios do pen: o do campo, do botão e do aviso (14) e o da caixa de marcar (7). */
+	--radius-campo: 14px;
+	--radius-marca: 7px;
 }
 
 html,
@@ -44,4 +73,61 @@ body,
 }
 .pe-seguro {
 	padding-bottom: env(safe-area-inset-bottom);
+}
+
+/*
+ * O CTA do pen (`C2 · Botao`, 342 × 60): o degradê lima → verde a 120° no espaço normalizado do quadro. Levado a
+ * pixels num botão de 342 × 60, o eixo fica a 197° do CSS (quase vertical: o verde embaixo e à esquerda), e as cores
+ * puras ficam a 13% e 89% da linha do CSS (medido no alvo exportado da `cRRk4`).
+ */
+.bg-cta {
+	background-image: linear-gradient(197deg, #97d700 13%, #2e9d45 89%);
+}
+
+/* Os tamanhos do pen que só o explorar, o detalhe e o interesse usam (PR E). */
+@theme {
+	--text-preco: 36px;
+	--text-preco--line-height: 1.364;
+	--text-saudacao: 32px;
+	--text-saudacao--line-height: 1.364;
+	--text-saudacao--letter-spacing: -0.5px;
+	--text-nome-do-imovel: 28px;
+	--text-nome-do-imovel--line-height: 1.15;
+	--text-nome-do-imovel--letter-spacing: -0.4px;
+	--text-titulo-do-dialogo: 27px;
+	--text-titulo-do-dialogo--line-height: 1.15;
+	--text-titulo-do-dialogo--letter-spacing: -0.5px;
+	--text-secao: 21px;
+	--text-secao--line-height: 1.364;
+	--text-legenda: 14px;
+	--text-legenda--line-height: 1.45;
+	--text-aba: 13px;
+	--text-aba--line-height: 1.364;
+	--text-mini: 11px;
+	--text-mini--line-height: 1.364;
+
+	/* o cartão do imóvel (`SToJ3`) e o diálogo do interesse (`Yhmcp`) */
+	--radius-cartao: 22px;
+	--radius-dialogo: 20px;
+	--shadow-cartao: 0 5px 18px #14213a20;
+	/* o fundo atrás do diálogo do 17: `#2B2823` a 70% */
+	--color-veu: #2b2823b3;
+}
+
+/* A barra da 05 (`coKmy`): o mesmo verde → lima do CTA; em 8 de altura o degradê do pen fica horizontal. */
+.bg-progresso {
+	background-image: linear-gradient(90deg, #2e9d45, #97d700);
+}
+
+/* A barra de baixo (`i0RHZW`) tem 22 embaixo; no aparelho com barra de gestos, o que for maior. */
+.pe-da-barra-de-baixo {
+	padding-bottom: max(calc(var(--spacing) * 5.5), env(safe-area-inset-bottom));
+}
+
+/* A galeria do 16 rola de lado com o dedo; a barra de rolagem não aparece (o contador e os pontos dizem onde está). */
+.sem-barra-de-rolagem {
+	scrollbar-width: none;
+}
+.sem-barra-de-rolagem::-webkit-scrollbar {
+	display: none;
 }

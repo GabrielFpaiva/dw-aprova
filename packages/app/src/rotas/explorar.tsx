@@ -1,0 +1,170 @@
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { useNavigate, useParams, useRouter } from '@tanstack/react-router'
+import { type JSX, useEffect, useRef, useState } from 'react'
+import type { PreferenciaAndar } from '../api/tipos'
+import { CHAVES, type Contexto } from '../contexto'
+import { useAcaoUnica } from '../lib/acaoUnica'
+import { erroDoImovel } from '../lib/imovel'
+import { enviarInteresse } from '../lib/interesse'
+import {
+	abrirImovel,
+	abrirInteresse,
+	sairDaAnalise,
+	voltarAoExplorar,
+	voltarAoImovel,
+} from '../lib/navegacao'
+import { type ResultadoDoCredito, resultadoDoCredito } from '../lib/resultado'
+import { pedeAvisoDeIdentidade } from '../lib/telas'
+import { Analisando } from '../telas/Analisando'
+import { ConfirmarInteresse } from '../telas/ConfirmarInteresse'
+import { Detalhe } from '../telas/Detalhe'
+import { Explorar } from '../telas/Explorar'
+import { ResultadoPodeContinuar } from '../telas/ResultadoPodeContinuar'
+import { ResultadoPrecisaAvaliar } from '../telas/ResultadoPrecisaAvaliar'
+
+/**
+ * As rotas da análise e do explorar ligam as telas puras à API. O contexto vem do router com o tipo declarado, e as
+ * rotas anotam o retorno: este arquivo é importado pela árvore, e a inferência daria um tipo circular (M13).
+ *
+ * Erro de leitura ou do crédito sobe para a tela de erro da rota (`ErroDaRota`), que escolhe a ação pelo código:
+ * tentar de novo, entrar de novo ou ver outros imóveis. A sessão que acaba vai para a abertura pelo `QueryClient`.
+ * O erro sobe por `throw` no render, e não pelo `throwOnError` do Query: com ele, a leitura que falhou não repete ao
+ * remontar (sem um `QueryErrorResetBoundary`), e o "Tentar de novo" daria o mesmo erro sem ir à API.
+ */
+const useContexto = (): Contexto => useRouter().options.context as Contexto
+
+/** A 05 fica pelo menos isto na tela: menos que isso pisca e parece erro. */
+const TEMPO_MINIMO_NA_ANALISE = 2000
+const esperar = (ms: number) => new Promise<void>(ok => setTimeout(ok, ms))
+
+export function RotaDaAnalise(): JSX.Element {
+	const { api, queryClient } = useContexto()
+	const router = useRouter()
+	const navegar = useNavigate()
+	const [resultado, setResultado] = useState<ResultadoDoCredito | null>(null)
+	const credito = useMutation({
+		mutationFn: async () => {
+			const [r] = await Promise.all([api.avaliarCredito(), esperar(TEMPO_MINIMO_NA_ANALISE)])
+			return r
+		},
+		onSuccess: r => {
+			void queryClient.invalidateQueries({ queryKey: CHAVES.jornada })
+			const proximo = resultadoDoCredito(r.estado)
+			if (proximo === 'seguir') void navegar({ to: '/', replace: true })
+			else setResultado(proximo)
+		},
+	})
+	// Um pedido por montagem: o ref sobrevive à segunda passada do `StrictMode`, e o `isIdle` não (M8). O "Tentar de
+	// novo" da tela de erro remonta a rota, e aí o crédito vai de novo.
+	const pediu = useRef(false)
+	const { mutate } = credito
+	useEffect(() => {
+		if (pediu.current) return
+		pediu.current = true
+		mutate()
+	}, [mutate])
+
+	if (credito.error) throw credito.error
+	const verApartamentos = () => void sairDaAnalise(router)
+	if (resultado === 'pode-continuar') return <ResultadoPodeContinuar aoVer={verApartamentos} />
+	if (resultado === 'precisa-avaliar') return <ResultadoPrecisaAvaliar aoVer={verApartamentos} />
+	return <Analisando />
+}
+
+export function RotaDoExplorar(): JSX.Element {
+	const { api } = useContexto()
+	const router = useRouter()
+	// a busca fica na tela, sem ir à URL nesta frente
+	const [busca, setBusca] = useState('')
+	const vitrine = useQuery({ queryKey: CHAVES.vitrine, queryFn: () => api.vitrine() })
+	const jornada = useQuery({ queryKey: CHAVES.jornada, queryFn: () => api.obterJornada() })
+	if (vitrine.error) throw vitrine.error
+	if (jornada.error) throw jornada.error
+	return (
+		<Explorar
+			itens={vitrine.data ? (vitrine.data.empreendimentos ?? []) : undefined}
+			busca={busca}
+			aoBuscar={setBusca}
+			avisoDeIdentidade={jornada.data ? pedeAvisoDeIdentidade(jornada.data.telaAtual) : false}
+			aoAbrir={id => void abrirImovel(router, id)}
+		/>
+	)
+}
+
+/** O `$id` das rotas do imóvel, lido sem o tipo da árvore (que importa este arquivo). */
+const useIdDoImovel = (): string => (useParams({ strict: false }) as { id?: string }).id ?? ''
+
+/**
+ * 16: o empreendimento pelo `GET /empreendimentos/:id` (o valor vem dele, I2) e a faixa de quartos e metragem pela
+ * vitrine, que o explorar já leu. A vitrine é só enfeite aqui: se ela falha, a linha some e o detalhe segue.
+ */
+export function RotaDoImovel(): JSX.Element {
+	const { api } = useContexto()
+	const router = useRouter()
+	const id = useIdDoImovel()
+	const imovel = useQuery({ queryKey: CHAVES.imovel(id), queryFn: () => api.obterEmpreendimento(id) })
+	const vitrine = useQuery({ queryKey: CHAVES.vitrine, queryFn: () => api.vitrine() })
+	if (imovel.error) throw erroDoImovel(imovel.error)
+	const item = (vitrine.data?.empreendimentos ?? []).find(i => i.id === id)
+	return (
+		<Detalhe
+			empreendimento={imovel.data?.empreendimento}
+			faixa={item ? { quartos: item.quartos, metragem: item.metragem } : undefined}
+			aoVoltar={() => void voltarAoExplorar(router)}
+			aoTerInteresse={() => void abrirInteresse(router, id)}
+		/>
+	)
+}
+
+/**
+ * 17: `POST /interesses` com o empreendimento e a preferência de andar (task 93). A trava síncrona do `useAcaoUnica`
+ * segura o segundo toque no mesmo tick (I6), e o `useMutation` leva a sessão que acabou à abertura. Enquanto o pedido
+ * está em voo, a escolha não muda e o diálogo não fecha (o que se vê é o que foi enviado).
+ */
+export function RotaDoInteresse(): JSX.Element {
+	const { api } = useContexto()
+	const router = useRouter()
+	const id = useIdDoImovel()
+	const [preferencia, setPreferencia] = useState<PreferenciaAndar | null>(null)
+	const [erro, setErro] = useState<string>()
+	const [enviado, setEnviado] = useState<string>()
+	const [saida, setSaida] = useState<{ erro: unknown } | null>(null)
+	const registrar = useMutation({
+		mutationFn: (preferenciaAndar: PreferenciaAndar) =>
+			api.registrarInteresse({ empreendimentoId: id, preferenciaAndar }),
+	})
+	const enviar = useAcaoUnica(async (escolhida: PreferenciaAndar) => {
+		const r = await enviarInteresse(() =>
+			registrar.mutateAsync(escolhida).catch(e => {
+				throw erroDoImovel(e)
+			}),
+		)
+		if (r.tipo === 'enviado') setEnviado(r.mensagem)
+		else if (r.tipo === 'erro') setErro(r.mensagem)
+		else setSaida({ erro: r.erro })
+	})
+	if (saida) throw saida.erro
+	const desistir = () => {
+		if (!enviar.ocupado) void voltarAoImovel(router, id)
+	}
+	return (
+		<ConfirmarInteresse
+			preferencia={preferencia}
+			aoEscolher={p => {
+				if (enviar.ocupado) return
+				setPreferencia(p)
+				setErro(undefined)
+			}}
+			aoEnviar={() => {
+				if (!preferencia) return setErro('Escolha o andar que você prefere.')
+				setErro(undefined)
+				void enviar.executar(preferencia)
+			}}
+			aoDesistir={desistir}
+			ocupado={enviar.ocupado}
+			erro={erro}
+			enviado={enviado}
+			aoVoltarAosImoveis={() => void voltarAoExplorar(router)}
+		/>
+	)
+}
