@@ -55,11 +55,13 @@ Quem roda é o Gabriel, ou alguém com o ok dele.
      EXPECT_MIGRATION=<tag da migration da PR> DRY_RUN=true bun scripts/release/manual.ts
    ```
 
-   Ele mostra as pendentes e o veredito de cada uma, sem tocar no banco.
+   Ele mostra as pendentes e o veredito de cada uma, sem tocar no banco, e sai 1 com "pendente: rode sem DRY_RUN"
+   enquanto a migration da PR não estiver em produção: o ensaio nunca libera o merge.
 3. O mesmo comando sem `DRY_RUN` aplica. Só segue se **todas** as pendentes forem `auto`, com os mesmos prazos do
    release (10 s esperando lock, 2 minutos por comando, 5 minutos para a transação inteira). Depois de aplicar, confere
    cada uma pelo `created_at` e pelo hash do arquivo.
 4. **Só mescle com a saída 0 e a linha "`<tag>` (created_at N) está aplicada em produção, com o mesmo SQL do journal".**
+   Com `EXPECT_MIGRATION`, a saída 0 só sai assim, em qualquer modo (sem ela, o `DRY_RUN` sai 0: é só o plano).
    O número de migrations no `/version` não basta: uma migration de outra PR já aplicada deixa a contagem igual sem a
    desta. Depois do merge, o Render publica sozinho; confira o `/version` (commit novo, migrations = o journal).
 

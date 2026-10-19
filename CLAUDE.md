@@ -66,9 +66,10 @@ aconteceu: o banco remoto foi truncado por um `bun run test` da raiz.
   depois de** o Gabriel (ou alguém com o ok dele) rodar `bun scripts/release/manual.ts` de dentro de `packages/api`, no
   checkout da branch da PR atualizada com a `main`, com `RELEASE_DATABASE_URL` no pooler de sessão (5432) **com o
   certificado conferido** (`?sslmode=verify-full&sslrootcert=/tmp/supabase-ca.crt`) e `EXPECT_MIGRATION=<tag da
-  migration da PR>`, primeiro com `DRY_RUN=true`, **e a saída dizer que a migration da PR, pelo nome e pelo
-  `created_at` do journal dela, está aplicada em produção com o mesmo SQL** (saída 0). Contagem no `/version` não
-  basta: a migration de outra PR deixa o número igual. O script é o release sem Render e sem GitHub: os mesmos prazos
+  migration da PR>`. Primeiro um ensaio com `DRY_RUN=true`, que só mostra o plano e sai 1 enquanto a migration da PR
+  estiver pendente ("pendente: rode sem DRY_RUN"); depois a rodada sem ele. **O merge espera a saída que diz que a
+  migration da PR, pelo nome e pelo `created_at` do journal dela, está aplicada em produção com o mesmo SQL**: só aí
+  a saída é 0, em qualquer modo. Contagem no `/version` não basta: a migration de outra PR deixa o número igual. O script é o release sem Render e sem GitHub: os mesmos prazos
   (lock 10 s, comando 2 min, transação 5 min), o mesmo classificador e a conferência de cada migration pelo
   `created_at` e pelo hash. Ele **para sem aplicar nada** em `hold` (o que apaga ou muda tipo, e também `CHECK`,
   `UNIQUE`, chave estrangeira, trigger, policy e o resto de "O que o verificador segura" em `docs/release-pipeline.md`),

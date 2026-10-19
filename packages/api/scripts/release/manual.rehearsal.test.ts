@@ -83,6 +83,7 @@ describe('migração à mão (Postgres local)', () => {
 	it('DRY_RUN não toca no banco', async () => {
 		const r = await rodar([BASE, EXTRA, SEGURA], { dryRun: true, expect: '0002_segura' })
 		expect(r).toMatchObject({ status: 'dry-run', expected: { state: 'pending' } })
+		expect(manualExitCode(r)).toBe(1)
 		expect(await colunas()).toEqual(['b', 'c', 'id'])
 		expect((await banco?.applied())?.count).toBe(2)
 	})

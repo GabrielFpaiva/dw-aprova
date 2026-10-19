@@ -181,12 +181,25 @@ describe('migração à mão: a migration da PR (EXPECT_MIGRATION)', () => {
 		expect(manualExitCode(r)).toBe(1)
 	})
 
-	it('no DRY_RUN ela aparece como pendente, e a saída é 0 (é só o plano)', async () => {
+	it('no DRY_RUN, ainda pendente: saída 1 e "pendente: rode sem DRY_RUN" (a saída 0 é o sinal para mesclar)', async () => {
 		const c = montar([BASE, EXTRA, SEGURA], [linha(BASE), linha(EXTRA)])
 		const r = await manualMigrate(c.deps, { dryRun: true, expect: '0002_segura' })
-		expect(r).toMatchObject({ expected: { state: 'pending' } })
+		expect(r).toMatchObject({ status: 'dry-run', expected: { state: 'pending' } })
+		expect(manualExitCode(r)).toBe(1)
+		expect(summarizeManual(r)).toContain('pendente: rode sem DRY_RUN')
+	})
+
+	it('no DRY_RUN, já aplicada com o created_at e o hash do journal: saída 0', async () => {
+		const c = montar([BASE, EXTRA, SEGURA], [linha(BASE), linha(EXTRA), linha(SEGURA)])
+		const r = await manualMigrate(c.deps, { dryRun: true, expect: '0002_segura' })
+		expect(r).toMatchObject({ status: 'dry-run', expected: { state: 'applied' } })
 		expect(manualExitCode(r)).toBe(0)
-		expect(summarizeManual(r)).toContain('ainda não está aplicada')
+	})
+
+	it('sem EXPECT_MIGRATION, o DRY_RUN é só o plano: saída 0 com pendente', async () => {
+		const c = montar([BASE, EXTRA, SEGURA], [linha(BASE), linha(EXTRA)])
+		const r = await manualMigrate(c.deps, { dryRun: true })
+		expect(manualExitCode(r)).toBe(0)
 	})
 })
 

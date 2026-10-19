@@ -20,7 +20,8 @@ import { type Database, editedMigrations, type Files, type PendingReport } from 
  *   EXPECT_MIGRATION=0075_nome DRY_RUN=true bun scripts/release/manual.ts
  *
  * `DRY_RUN=true` só mostra o plano. `EXPECT_MIGRATION` é a migration da PR: a saída diz se ela está em produção com o
- * `created_at` e o hash do journal, e sai com 1 se não estiver (é o sinal para mesclar). Passo a passo em
+ * `created_at` e o hash do journal, e sai com 1 se não estiver, inclusive no `DRY_RUN` (a saída 0 é o sinal para
+ * mesclar). Passo a passo em
  * `docs/release-pipeline.md`, "Migração à mão enquanto o Actions está parado".
  */
 
@@ -153,26 +154,32 @@ export async function manualMigrate(deps: ManualDeps, options: ManualOptions): P
 	}
 }
 
+/**
+ * Com `EXPECT_MIGRATION`, a saída 0 é o sinal para mesclar: só vale com a migration da PR já em produção, com o
+ * `created_at` e o hash do journal, em qualquer modo. O `DRY_RUN` com ela pendente sai 1 (review da #283: quem decide
+ * pelo código de saída mesclaria antes da migration, o incidente da 0074). Sem ela, o `DRY_RUN` é só o plano.
+ */
 export function manualExitCode(result: ManualResult): 0 | 1 {
 	switch (result.status) {
 		case 'applied':
 		case 'up-to-date':
-			return result.expected && result.expected.state !== 'applied' ? 1 : 0
 		case 'dry-run':
-			return result.expected?.state === 'not-in-journal' || result.expected?.state === 'edited' ? 1 : 0
+			return result.expected && result.expected.state !== 'applied' ? 1 : 0
 		default:
 			return 1
 	}
 }
 
-function expectedLine(expected: Expected | undefined): string | null {
+function expectedLine(expected: Expected | undefined, dryRun = false): string | null {
 	if (!expected) return null
 	const nome = `\`${expected.tag}\` (created_at ${expected.createdAt})`
 	switch (expected.state) {
 		case 'applied':
 			return `${nome} está aplicada em produção, com o mesmo SQL do journal. Pode mesclar.`
 		case 'pending':
-			return `${nome} ainda não está aplicada em produção. Não mescle.`
+			return dryRun
+				? `${nome} ainda não está aplicada em produção (pendente: rode sem DRY_RUN). Não mescle.`
+				: `${nome} ainda não está aplicada em produção. Não mescle.`
 		case 'edited':
 			return `${nome} está em produção com outro SQL (o hash não é o do arquivo): a migration mudou depois de aplicada. Não mescle; fale com o Gabriel.`
 		case 'not-in-journal':
@@ -218,7 +225,7 @@ export function summarizeManual(result: ManualResult): string {
 				'Ensaio (DRY_RUN): nada foi aplicado.',
 				pendingTable(result.pending),
 				editedLine(result.edited),
-				expectedLine(result.expected),
+				expectedLine(result.expected, true),
 			)
 			break
 		case 'held':
