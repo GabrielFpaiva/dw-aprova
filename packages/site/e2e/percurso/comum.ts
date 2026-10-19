@@ -29,6 +29,22 @@ export const PRIMEIRA_LEVA = [
 	'Contracheque',
 ] as const
 
+/**
+ * Task 102.2: o aviso verde some sozinho em 5 s (`components/hub/AvisoFlutuante.tsx`), e a região `status` fica,
+ * vazia. Conferir depois da ação perdia a janela com a máquina carregada: o 10.2 falhou 1 vez em 8 na auditoria de
+ * 18/10, lendo o aviso vazio. Aqui a espera começa antes da ação e pega o aviso no instante em que ele aparece.
+ * O texto é o do aviso inteiro (`exact`): "X anexado." não pode passar por "X anexado. O correspondente foi avisado.".
+ */
+export async function comAviso(page: Page, texto: string, acao: () => Promise<unknown>): Promise<void> {
+	const aviso = page
+		.getByRole('status')
+		.getByText(texto, { exact: true })
+		.first()
+		.waitFor({ state: 'visible', timeout: 20_000 })
+	await acao()
+	await aviso
+}
+
 export async function entrar(page: Page, email: string): Promise<void> {
 	await page.goto('/dwhub/login')
 	await page.getByLabel('E-mail').fill(email)

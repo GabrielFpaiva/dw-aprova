@@ -1,5 +1,14 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test'
-import { ANDAR, CORRESPONDENTE, CORRETOR, EMPREENDIMENTO, entrar, PRIMEIRA_LEVA, pdf } from './percurso/comum'
+import {
+	ANDAR,
+	CORRESPONDENTE,
+	CORRETOR,
+	comAviso,
+	EMPREENDIMENTO,
+	entrar,
+	PRIMEIRA_LEVA,
+	pdf,
+} from './percurso/comum'
 
 /**
  * Task 50, item 1 (decisão de 12/10: spec à parte, a mesma config do percurso). O caminho de
@@ -154,12 +163,10 @@ test.describe('Percurso com correções · devolução e inconformidade', () => 
 		await modal
 			.locator('input[type="file"]')
 			.setInputFiles({ ...pdf('documento.pdf'), name: 'identidade-nova.pdf' })
-		await modal.getByRole('button', { name: 'Anexar ao processo' }).click()
-		await expect(modal).toHaveCount(0)
-
-		await expect(corretor.getByRole('status').last()).toHaveText(
-			`${IDENTIDADE} anexado. O correspondente foi avisado.`,
+		await comAviso(corretor, `${IDENTIDADE} anexado. O correspondente foi avisado.`, () =>
+			modal.getByRole('button', { name: 'Anexar ao processo' }).click(),
 		)
+		await expect(modal).toHaveCount(0)
 		await expect(corretor.locator('.dwhub-linha-documento', { hasText: IDENTIDADE })).toContainText(
 			'Em revisão',
 		)
@@ -228,10 +235,14 @@ test.describe('Percurso com correções · devolução e inconformidade', () => 
 			correspondente.waitForEvent('filechooser'),
 			agora.getByRole('button', { name: 'Liberar formulário' }).click(),
 		])
-		await seletor.setFiles(pdf('documento.pdf'))
-		await expect(correspondente.getByRole('status')).toContainText('Formulário liberado')
-		await agora.getByRole('button', { name: 'Registrar assinado recebido' }).click()
-		await expect(correspondente.getByRole('status')).toContainText('Assinado recebido registrado')
+		await comAviso(
+			correspondente,
+			'Formulário liberado. O corretor foi avisado para baixar e levar ao cliente.',
+			() => seletor.setFiles(pdf('documento.pdf')),
+		)
+		await comAviso(correspondente, 'Assinado recebido registrado. O envio ao banco está liberado.', () =>
+			agora.getByRole('button', { name: 'Registrar assinado recebido' }).click(),
+		)
 
 		await agora.getByRole('button', { name: 'Registrar envio externo' }).click()
 		const envio = correspondente.getByRole('dialog', { name: 'Registrar envio ao banco' })
