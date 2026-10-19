@@ -22,6 +22,8 @@
 		"drizzle.config.ts",
 		"scripts/percurso/**/*.ts",
 		"scripts/seed-percurso.ts",
+		"scripts/seed-app.ts",
+		"scripts/app-e2e/**/*.ts",
 		"scripts/api-percurso.ts",
 		"scripts/release/**/*.ts"
 	]

@@ -1,0 +1,33 @@
+/**
+ * Os dados do e2e do app (`packages/app/e2e`), num lugar só: o `seed-app.ts` grava e os testes digitam. **Um CPF e
+ * um e-mail por teste** (I1 da revisão do plano): a API deixa 3 envios de código por CPF por hora, e um CPF repetido
+ * entre testes estoura o limite ou lê o código do teste anterior. Sem import nenhum: o app lê este arquivo.
+ */
+export const CORRETOR_DO_LINK = { id: '0d3c6a51-8e2b-4f7a-9c14-2b5e8d7a6f30', codigo: 'APPE2E' } as const
+
+/** Clientes já cadastrados (pelo Hub), com e-mail: o código vai direto para o e-mail do cadastro. */
+export const CADASTRADOS = {
+	direto: { id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d', cpf: '12345678909', email: 'direto@exemplo.com' },
+	recarregar: {
+		id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e',
+		cpf: '98765432100',
+		email: 'recarregar@exemplo.com',
+	},
+	errado: { id: '3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f', cpf: '22233344405', email: 'errado@exemplo.com' },
+	sessao: { id: '4d5e6f7a-8b9c-4d0e-9f2a-3b4c5d6e7f8a', cpf: '33322211169', email: 'sessao@exemplo.com' },
+	duploToque: { id: '5e6f7a8b-9c0d-4e1f-8a3b-4c5d6e7f8a9b', cpf: '45678912364', email: 'duplo@exemplo.com' },
+	recarregarComSessao: {
+		id: '7a8b9c0d-1e2f-4a3b-8c5d-6e7f8a9b0c1d',
+		cpf: '25814736909',
+		email: 'recarregar.sessao@exemplo.com',
+	},
+} as const
+
+/** Cadastrado sem e-mail: "Fale com a DW". */
+export const SEM_EMAIL = { id: '6f7a8b9c-0d1e-4f2a-9b4c-5d6e7f8a9b0c', cpf: '74185296355' } as const
+
+/** CPFs que não existem: o cliente nasce na verificação. */
+export const NOVOS = {
+	email: { cpf: '11144477735', email: 'nova@exemplo.com' },
+	link: { cpf: '15935748606', email: 'dolink@exemplo.com' },
+} as const
