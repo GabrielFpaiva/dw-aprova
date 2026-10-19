@@ -21,6 +21,7 @@ import {
 	CLIENTE_ID,
 	CORRETOR_ID,
 	DADOS_DE_CORRETOR,
+	eventosDe,
 	semearCliente,
 	semearCorretores,
 	semearNegociacao,
@@ -85,12 +86,16 @@ describe('leituras do app e o "Sair" (task 31)', () => {
 		await testBed.destroy()
 	})
 
-	async function entrar() {
-		const { sessao, refreshToken } = SessaoDoApp.abrir(CLIENTE_ID, new Date())
+	async function entrar(clienteId = CLIENTE_ID) {
+		const { sessao, refreshToken } = SessaoDoApp.abrir(clienteId, new Date())
 		await testBed.resolve<SessaoRepository>(SessaoRepository).save(sessao)
-		const { token } = await emitirTokenDeCliente(CLIENTE_ID, sessao.id.value)
+		const { token } = await emitirTokenDeCliente(clienteId, sessao.id.value)
 		return { token, refreshToken }
 	}
+
+	// Um IP por pedido, salvo quando o teste é o limite por IP: o contador das rotas do app vive no módulo.
+	let ip = 0
+	const proximoIp = () => `10.2.0.${++ip % 250}`
 
 	const ler = async (caminho: string, token?: string) => {
 		const resposta = await app.request(caminho, {
@@ -99,14 +104,24 @@ describe('leituras do app e o "Sair" (task 31)', () => {
 		return { status: resposta.status, body: (await resposta.json()) as Record<string, unknown> }
 	}
 
-	const sair = async (refreshToken: string) => {
-		const resposta = await app.request('/clientes/sessao/encerrar', {
+	const postar = async (
+		caminho: string,
+		corpo: Record<string, unknown>,
+		{ token, deIp = proximoIp() }: { token?: string; deIp?: string } = {},
+	) => {
+		const resposta = await app.request(caminho, {
 			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ refreshToken }),
+			headers: {
+				'Content-Type': 'application/json',
+				'x-forwarded-for': deIp,
+				...(token ? { authorization: `Bearer ${token}` } : {}),
+			},
+			body: JSON.stringify(corpo),
 		})
 		return { status: resposta.status, body: (await resposta.json()) as Record<string, unknown> }
 	}
+	const sair = (refreshToken: string, opcoes?: { token?: string; deIp?: string }) =>
+		postar('/clientes/sessao/encerrar', { refreshToken }, opcoes)
 
 	it('GET /cliente: os dados do dono do token, com o CPF mascarado', async () => {
 		const { token } = await entrar()
@@ -157,5 +172,39 @@ describe('leituras do app e o "Sair" (task 31)', () => {
 
 		expect(await ler('/cliente', token)).toEqual({ status: 401, body: { error: 'NAO_AUTENTICADO' } })
 		expect(await sair(refreshToken)).toEqual({ status: 401, body: { error: 'SESSAO_INVALIDA' } })
+	})
+
+	/** Review da #289: o "Sair" que recebe 429 deixa a sessão viva na API, com o app achando que saiu. */
+	it('o "Sair" tem orçamento próprio: com o da renovação esgotado no mesmo IP, ainda revoga', async () => {
+		const { refreshToken } = await entrar()
+		const mesmoIp = '10.3.0.1'
+		let ultima = 0
+		for (let i = 0; i < 31; i++)
+			ultima = (await postar('/clientes/sessao/renovar', { refreshToken: 'x'.repeat(43) }, { deIp: mesmoIp }))
+				.status
+		expect(ultima).toBe(429)
+
+		expect(await sair(refreshToken, { deIp: mesmoIp })).toEqual({ status: 200, body: { encerrada: true } })
+	})
+
+	/**
+	 * Review da #289: a rota é pública e o autor sai do contexto (`autorDe`). Com o Bearer de outro cliente, ou com a
+	 * sessão do Hub, o evento da saída de Y não pode levar X, nem um funcionário, como autor: quem sai é o dono do refresh.
+	 */
+	it('o autor do evento do "Sair" é o dono do refresh, qualquer que seja o Bearer', async () => {
+		const outro = await semearCliente(crypto.randomUUID(), '11144477735')
+		const doOutro = await entrar(outro)
+		const deste = await entrar()
+		expect((await sair(deste.refreshToken, { token: doOutro.token })).status).toBe(200)
+
+		sessaoDoHub = CORRETOR_DO_HUB
+		const deNovo = await entrar()
+		expect((await sair(deNovo.refreshToken)).status).toBe(200)
+
+		const eventos = await eventosDe('encerrar_sessao')
+		expect(eventos.map(e => [e.autorTipo, e.autorId, e.clienteId])).toEqual([
+			['CLIENTE', CLIENTE_ID, CLIENTE_ID],
+			['CLIENTE', CLIENTE_ID, CLIENTE_ID],
+		])
 	})
 })

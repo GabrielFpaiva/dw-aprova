@@ -41,12 +41,22 @@ export class EncerrarSessao extends Handler<
 			if (!sessao || sessao.foiSubstituida || !sessao.vigente(agora)) return false
 			sessao.revogar(agora)
 			await this.sessoes.save(sessao, tx)
-			await this.auditar(tx, ctx, {
-				entidade: 'cliente',
-				entidadeId: sessao.clienteId,
-				clienteId: sessao.clienteId,
-				dados: { sessaoId: sessao.id.value },
-			})
+			/**
+			 * O autor é o dono do refresh, e não a identidade do cabeçalho (review da #289): a rota é pública, e o
+			 * `autorDe` põe `ctx.usuario` ou `ctx.clienteId` na frente. Com o Bearer de outro cliente, ou com a sessão do
+			 * Hub, o evento da saída deste cliente sairia com outro autor.
+			 */
+			const { usuario: _usuario, ...semUsuario } = ctx
+			await this.auditar(
+				tx,
+				{ ...semUsuario, clienteId: sessao.clienteId },
+				{
+					entidade: 'cliente',
+					entidadeId: sessao.clienteId,
+					clienteId: sessao.clienteId,
+					dados: { sessaoId: sessao.id.value },
+				},
+			)
 			return true
 		})
 		if (!encerrou) throw new BaseError<ApplicationErrors>('SESSAO_INVALIDA')

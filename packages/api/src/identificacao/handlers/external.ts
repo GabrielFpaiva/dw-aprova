@@ -27,6 +27,12 @@ const middlewares = [portaDoApp, limite]
  */
 const limiteDaRenovacao = criarRateLimit({ limite: 30 })
 
+/**
+ * O "Sair" (task 31) com contador próprio (review da #289): no da renovação, 30 renovações de outros clientes atrás do
+ * mesmo NAT davam 429 ao "Sair", o app apagava o cofre e seguia, e a sessão continuava válida na API por 30 dias.
+ */
+const limiteDoEncerramento = criarRateLimit({ limite: 30 })
+
 const ERROS_DO_DESAFIO = {
 	IDENTIFICACAO_EM_EXCESSO: 429,
 	DESAFIO_INVALIDO: 404,
@@ -59,9 +65,8 @@ export const rotasExternas: RouteRegistrar = rota => {
 		middlewares: [portaDoApp, limiteDaRenovacao],
 		erros: { SESSAO_INVALIDA: 401 },
 	})
-	/** O "Sair" (task 31): no contador da renovação, que também roda com o app logado. */
 	rota.post('/clientes/sessao/encerrar', EncerrarSessao, {
-		middlewares: [portaDoApp, limiteDaRenovacao],
+		middlewares: [portaDoApp, limiteDoEncerramento],
 		erros: { SESSAO_INVALIDA: 401 },
 	})
 }
