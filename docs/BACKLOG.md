@@ -298,11 +298,15 @@ existir (isso é o que o código diz; o estrago em produção não foi medido). 
 anuláveis. **Resolvido em 19/10:** a migration foi aplicada em produção, e `GET /version` passou de 72 para 73 migrations,
 com o commit `33cf49f6` no ar.
 
-**Regra nova: migration em produção antes do merge.** Com o Render publicando a `main` sozinho e o Actions parado por
-cobrança, a PR que traz migration só é mesclada depois de a migration estar aplicada em produção e de `GET /version`
-mostrar o número novo. A ordem é segura porque a migration só acrescenta: a API anterior continua funcionando com o
-banco novo (`docs/release-pipeline.md`). Aplicar é do Gabriel; quem mescla confere o `/version` antes. Os merges com
-migration ficaram suspensos até a `0074` entrar.
+**Regra nova: migration que só acrescenta entra em produção antes do merge.** Com o Render publicando a `main` sozinho
+e o Actions parado por cobrança, a PR com uma migration que só acrescenta (`CREATE`, `ADD COLUMN` anulável, como a
+`0074`) só é mesclada depois de a migration estar aplicada em produção e de `GET /version` mostrar o número novo. A
+ordem é segura porque a API anterior continua funcionando com o banco novo (`docs/release-pipeline.md`). Enquanto o
+Actions estiver parado, o caminho é o da `0073`: `drizzle-kit migrate` no pooler, feito pelo Gabriel ou com o ok dele.
+Quem mescla confere o `/version` antes. Migration que apaga, renomeia, muda tipo ou cria constraint que a API anterior
+viola **não** segue esta regra: ela é a que o `release-pipeline` retém (`approve_hold`), e o código que deixa de usar
+a coluna vai antes dela. O `CLAUDE.md` ainda diz "nunca aplique migration em produção à mão" e "auto-deploy desligado";
+a correção está proposta na #282. Os merges com migration ficaram suspensos até a `0074` entrar.
 
 ## P2 que ficaram de fora em 29/09
 

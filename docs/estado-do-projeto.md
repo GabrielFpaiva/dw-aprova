@@ -28,7 +28,8 @@ confira contra o código antes de agir: ela descreve o estado de 09/09, não o d
 | Branch principal | `main`, em `f0e185e` (23/09) |
 | Board | ClickUp, GPC Tech > DW Aprova (pasta `901711177302`) |
 | API em produção | Render, serviço `dw-aprova-z2lo` (`https://dw-aprova-z2lo.onrender.com`). **O Render publica a `main` sozinho a cada merge e não aplica migration.** `GET /version` mostra o commit no ar e quantas migrations o banco tem. A migration entra em produção **antes** do merge da PR que a usa (incidente de 19/10, no `BACKLOG.md`) |
-| Site e app em produção | Vercel, só a `main` publica (`vercel.json` de cada package) |
+| Site em produção | Vercel, só a `main` publica (`packages/site/vercel.json`) |
+| App em produção | **ainda não publicado**: o projeto do app na Vercel está por criar (pendência do Gabriel, `BACKLOG.md`, linha 29). O `packages/app/vercel.json` já traz a configuração |
 
 O time são três pessoas: **Cauet Nunes** (o usuário), **Gabriel Fernandes** e **Pablo Rocha**.
 
