@@ -9,11 +9,20 @@ import {
 } from '@tanstack/react-router'
 import type { JSX } from 'react'
 import { CHAVES, type Contexto } from '../contexto'
+import { fluxo } from '../entrada/fluxo'
 import { codigoDoLink } from '../lib/link'
 import { rotaDaTela } from '../lib/telas'
 import type { AcaoDoErro } from '../telas/acaoDoErro'
 import { TelaDeErro } from '../telas/Erro'
 import { Provisoria } from '../telas/Provisoria'
+import {
+	RotaDaAbertura,
+	RotaDoCodigo,
+	RotaDoConsentimento,
+	RotaDoCpf,
+	RotaDoEmail,
+	RotaDoFaleComADw,
+} from './entrada'
 import { RotaDaAnalise, RotaDoExplorar, RotaDoImovel, RotaDoInteresse } from './explorar'
 
 function ErroDaRota({ error }: { error: unknown }) {
@@ -61,7 +70,10 @@ const inicio = createRoute({
 	},
 })
 
-/** A abertura lê o aviso da sessão que caiu e o código do corretor do link. */
+/**
+ * A abertura lê o aviso da sessão que caiu e guarda o código do corretor do link no fluxo da entrada, que o leva à
+ * verificação (C1). Quem já tem sessão vai direto para onde a jornada está.
+ */
 const abertura = createRoute({
 	getParentRoute: () => raiz,
 	path: '/abertura',
@@ -69,22 +81,77 @@ const abertura = createRoute({
 		...(s.aviso === 'sessao' ? { aviso: 'sessao' as const } : {}),
 		...comCodigoDoLink(s),
 	}),
-	component: () => <Provisoria nome="01 · Abertura" />,
+	beforeLoad: async ({ context, search }) => {
+		fluxo.guardarCorretor(search.c)
+		if (await context.sessao.temSessao()) throw redirect({ to: '/', replace: true })
+	},
+	component: function Abertura() {
+		return <RotaDaAbertura aviso={abertura.useSearch().aviso} />
+	},
 })
 
-const publica = <P extends string>(path: P, nome: string) =>
-	createRoute({ getParentRoute: () => raiz, path, component: () => <Provisoria nome={nome} /> })
+const consentimento = createRoute({
+	getParentRoute: () => raiz,
+	path: '/consentimento',
+	validateSearch: (s: Record<string, unknown>): { termos?: 'mudaram' } =>
+		s.termos === 'mudaram' ? { termos: 'mudaram' } : {},
+	component: function Consentimento() {
+		return <RotaDoConsentimento termos={consentimento.useSearch().termos} />
+	},
+})
+
+/** Sem o aceite, o CPF não vai: a identificação exige a versão dos termos. */
+const cpf = createRoute({
+	getParentRoute: () => raiz,
+	path: '/cpf',
+	validateSearch: (s: Record<string, unknown>): { aviso?: 'venceu' } =>
+		s.aviso === 'venceu' ? { aviso: 'venceu' } : {},
+	beforeLoad: () => {
+		if (!fluxo.ler().aceite) throw redirect({ to: '/consentimento' })
+	},
+	component: function Cpf() {
+		return <RotaDoCpf aviso={cpf.useSearch().aviso} />
+	},
+})
+
+/**
+ * O desafio e o CPF vivem só em memória (R5): recarregar no e-mail ou no código recomeça pelo CPF, sem tela quebrada
+ * (Review Focus 3). Sem o aceite, a guarda do CPF ainda leva à 03.
+ */
+const exigirDesafio = (comDestino: boolean) => () => {
+	const { desafioId, destino } = fluxo.ler()
+	if (!desafioId || (comDestino && !destino)) throw redirect({ to: '/cpf' })
+}
+
+const email = createRoute({
+	getParentRoute: () => raiz,
+	path: '/email',
+	beforeLoad: exigirDesafio(false),
+	component: RotaDoEmail,
+})
+
+const codigo = createRoute({
+	getParentRoute: () => raiz,
+	path: '/codigo',
+	beforeLoad: exigirDesafio(true),
+	component: RotaDoCodigo,
+})
+
 const protegida = <P extends string>(path: P, component: () => JSX.Element) =>
 	createRoute({ getParentRoute: () => raiz, path, beforeLoad: exigirSessao, component })
 
 export const rotas = {
 	inicio,
 	abertura,
-	consentimento: publica('/consentimento', '03 · Consentimento'),
-	cpf: publica('/cpf', '04 · CPF'),
-	email: publica('/email', '04.1 · E-mail'),
-	codigo: publica('/codigo', '04.2 · Código'),
-	faleComADw: publica('/fale-com-a-dw', '04.3 · Fale com a DW'),
+	consentimento,
+	cpf,
+	email,
+	codigo,
+	faleComADw: createRoute({
+		getParentRoute: () => raiz,
+		path: '/fale-com-a-dw',
+		component: RotaDoFaleComADw,
+	}),
 	analisando: protegida('/analisando', RotaDaAnalise),
 	explorar: protegida('/explorar', RotaDoExplorar),
 	imovel: protegida('/imoveis/$id', RotaDoImovel),
