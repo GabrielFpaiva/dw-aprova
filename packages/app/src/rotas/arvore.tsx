@@ -90,9 +90,18 @@ const abertura = createRoute({
 	},
 })
 
+/**
+ * As rotas da entrada são de quem ainda não entrou: com sessão, vão para onde a jornada está, com `replace`, e o
+ * Voltar do aparelho depois de entrar não cai de novo no CPF ou no código (review da #285).
+ */
+async function soSemSessao({ context }: { context: Contexto }) {
+	if (await context.sessao.temSessao()) throw redirect({ to: '/', replace: true })
+}
+
 const consentimento = createRoute({
 	getParentRoute: () => raiz,
 	path: '/consentimento',
+	beforeLoad: soSemSessao,
 	validateSearch: (s: Record<string, unknown>): { termos?: 'mudaram' } =>
 		s.termos === 'mudaram' ? { termos: 'mudaram' } : {},
 	component: function Consentimento() {
@@ -106,7 +115,8 @@ const cpf = createRoute({
 	path: '/cpf',
 	validateSearch: (s: Record<string, unknown>): { aviso?: 'venceu' } =>
 		s.aviso === 'venceu' ? { aviso: 'venceu' } : {},
-	beforeLoad: () => {
+	beforeLoad: async ({ context }) => {
+		await soSemSessao({ context })
 		if (!fluxo.ler().aceite) throw redirect({ to: '/consentimento' })
 	},
 	component: function Cpf() {
@@ -118,10 +128,13 @@ const cpf = createRoute({
  * O desafio e o CPF vivem só em memória (R5): recarregar no e-mail ou no código recomeça pelo CPF, sem tela quebrada
  * (Review Focus 3). Sem o aceite, a guarda do CPF ainda leva à 03.
  */
-const exigirDesafio = (comDestino: boolean) => () => {
-	const { desafioId, destino } = fluxo.ler()
-	if (!desafioId || (comDestino && !destino)) throw redirect({ to: '/cpf' })
-}
+const exigirDesafio =
+	(comDestino: boolean) =>
+	async ({ context }: { context: Contexto }) => {
+		await soSemSessao({ context })
+		const { desafioId, destino } = fluxo.ler()
+		if (!desafioId || (comDestino && !destino)) throw redirect({ to: '/cpf' })
+	}
 
 const email = createRoute({
 	getParentRoute: () => raiz,
@@ -150,6 +163,7 @@ export const rotas = {
 	faleComADw: createRoute({
 		getParentRoute: () => raiz,
 		path: '/fale-com-a-dw',
+		beforeLoad: soSemSessao,
 		component: RotaDoFaleComADw,
 	}),
 	analisando: protegida('/analisando', RotaDaAnalise),

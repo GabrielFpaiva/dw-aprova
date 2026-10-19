@@ -8,6 +8,8 @@ import { BANCO_DO_E2E, PORTAS } from './e2e/portas'
  */
 export default defineConfig({
 	testDir: './e2e',
+	// só os specs: o `trava.test.ts` é do `bun test`
+	testMatch: '**/*.spec.ts',
 	fullyParallel: false,
 	workers: 1,
 	retries: 0,

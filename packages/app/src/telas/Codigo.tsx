@@ -20,7 +20,8 @@ const relogio = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(
 
 /**
  * 04.2 · Código (`sdlnV`) e com erro (`aUzdz`). "Entrar" fica bloqueado até os 6 números; "Reenviar código" aparece
- * depois de 30 s (antes, "Reenviar em 0:SS"). O campo fica só leitura com o pedido em voo.
+ * depois de 30 s (antes, "Reenviar em 0:SS"). O campo fica só leitura com o pedido em voo, e um pedido por vez: com o
+ * "Entrar" em voo o "Reenviar" fica sem ação, e o contrário (review da #285; a rota usa uma trava só para os dois).
  */
 export function Codigo({
 	destino,
@@ -39,7 +40,12 @@ export function Codigo({
 		<Tela
 			voltar={aoVoltar}
 			acoes={
-				<Botao variante={completo ? 'primario' : 'bloqueado'} ocupado={ocupado} onClick={aoEntrar}>
+				<Botao
+					variante={completo ? 'primario' : 'bloqueado'}
+					ocupado={ocupado}
+					aria-disabled={!completo || reenviando || undefined}
+					onClick={() => !reenviando && aoEntrar()}
+				>
 					Entrar
 				</Botao>
 			}
@@ -57,7 +63,8 @@ export function Codigo({
 					<button
 						type="button"
 						aria-busy={reenviando || undefined}
-						onClick={() => !reenviando && aoReenviar()}
+						aria-disabled={ocupado || undefined}
+						onClick={() => !reenviando && !ocupado && aoReenviar()}
 						className="self-start font-bold text-corpo text-green-dark leading-natural underline"
 					>
 						Reenviar código

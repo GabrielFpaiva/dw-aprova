@@ -178,7 +178,7 @@ export function RotaDoCodigo(): JSX.Element {
 		if (reacao.tipo === 'mensagem') setErro(reacao.mensagem)
 		else await voltarPorErro(reacao.tipo)
 	}
-	const entrar = useAcaoUnica(async (valor: string) => {
+	const entrarNoApp = async (valor: string) => {
 		if (!desafioId || !cpf) return
 		try {
 			const r = await api.verificarCodigo({
@@ -195,8 +195,8 @@ export function RotaDoCodigo(): JSX.Element {
 		} catch (e) {
 			await tratar(e)
 		}
-	})
-	const reenviar = useAcaoUnica(async () => {
+	}
+	const pedirOutroCodigo = async () => {
 		if (!desafioId) return
 		try {
 			const r = await api.reenviar(desafioId)
@@ -206,6 +206,17 @@ export function RotaDoCodigo(): JSX.Element {
 			espera.recomecar()
 		} catch (e) {
 			await tratar(e)
+		}
+	}
+	// uma trava só para os dois: com o "Entrar" em voo o "Reenviar" não sai, e o contrário (review da #285)
+	const [emVoo, setEmVoo] = useState<'entrar' | 'reenviar' | null>(null)
+	const acao = useAcaoUnica(async (qual: 'entrar' | 'reenviar', valor?: string) => {
+		setEmVoo(qual)
+		try {
+			if (qual === 'entrar') await entrarNoApp(valor ?? '')
+			else await pedirOutroCodigo()
+		} finally {
+			setEmVoo(null)
 		}
 	})
 	return (
@@ -217,16 +228,16 @@ export function RotaDoCodigo(): JSX.Element {
 				setErro(undefined)
 			}}
 			aoEntrar={() => {
-				if (codigo.length === 6) void entrar.executar(codigo)
+				if (codigo.length === 6) void acao.executar('entrar', codigo)
 			}}
-			aoReenviar={() => void reenviar.executar()}
+			aoReenviar={() => void acao.executar('reenviar')}
 			aoVoltar={() => {
 				fluxo.recomecarPeloCpf()
 				void navegar({ to: '/cpf' })
 			}}
 			segundosParaReenviar={espera.restantes}
-			ocupado={entrar.ocupado}
-			reenviando={reenviar.ocupado}
+			ocupado={acao.ocupado && emVoo === 'entrar'}
+			reenviando={acao.ocupado && emVoo === 'reenviar'}
 			erro={erro}
 		/>
 	)
