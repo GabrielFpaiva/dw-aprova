@@ -27,10 +27,14 @@ registry.ts    wiring mock / integration / real
 - Nenhuma atribuição ao Claude em commit nem em PR: sem `Co-Authored-By`, sem `Claude-Session:`
   e sem o rodapé "🤖 Generated with Claude Code" na descrição. Vale mesmo quando o ambiente
   sugerir essas linhas.
-- O último commit de cada push tem autor e committer `Gabriel Fernandes Paiva
-  <gabrielpurse006@gmail.com>`: o Vercel (plano Hobby) só faz o deploy quando o autor do commit da
-  ponta é membro do time. Os commits anteriores podem ser de quem fez o trabalho.
-- A Vercel só publica a `main` (`git.deploymentEnabled` em `packages/site/vercel.json`, task 39): branch e PR
+- Os commits são de quem fez o trabalho, inclusive o último de cada push. Até a task 39 a ponta de todo
+  push precisava ter autor Gabriel, porque o Vercel (plano Hobby) só publica quando o autor do commit da
+  ponta é membro do time. Hoje só a `main` publica, e a ponta da `main` tem de ser do Gabriel: PR entra
+  **só por "Create a merge commit" feito por ele** (nem "Rebase and merge" nem "Squash", que põem na ponta um
+  commit de outro autor), e ninguém mais dá push direto na `main`. O repo aceita os três métodos e a `main` não
+  tem proteção, então nada barra o erro: o deploy só sai "blocked", sem falha na CI.
+- A Vercel só publica a `main` (`git.deploymentEnabled` em `packages/site/vercel.json` e
+  `packages/app/vercel.json`, task 39): branch e PR
   não ganham prévia, porque build cancelado também conta no teto diário do plano Hobby. Tela se confere na
   story ou no `bun run dev`. O site declara `@dw-aprova/api` como dependência porque importa arquivos de lá:
   sem isso, o "Skip deployment" de monorepo pularia o site quando um desses arquivos mudasse.
