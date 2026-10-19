@@ -12,13 +12,29 @@ export function ehCorridaPelaUnidade(erro: unknown): boolean {
 	)
 }
 
+/** A4: o empreendimento saiu da venda; a B07 relê a lista, que passa a mostrá-lo indisponível. */
+export function empreendimentoSaiuDaVenda(erro: unknown): boolean {
+	return erro instanceof ErroDaApi && erro.codigo === 'EMPREENDIMENTO_INDISPONIVEL'
+}
+
+/**
+ * O texto da B12, por código (A5): `UNIDADE_JA_EM_NEGOCIACAO` é a corrida; `UNIDADE_INDISPONIVEL` é a unidade
+ * que saiu do estoque por outro motivo, e não se promete "outra negociação".
+ */
+export function explicacaoDaCorrida(erro: unknown, cliente: string): string {
+	const nome = cliente.split(' ')[0] || 'cliente'
+	if (erro instanceof ErroDaApi && erro.codigo === 'UNIDADE_INDISPONIVEL')
+		return `Essa unidade saiu do estoque antes de você confirmar. Nada foi registrado para o ${nome}.`
+	return `Outra negociação foi iniciada nessa unidade antes de você confirmar. A unidade saiu do estoque e nada foi registrado para o ${nome}.`
+}
+
 const GENERICA = 'Não foi possível iniciar a negociação. Tente de novo.'
 
 /**
  * O texto de cada recusa do `POST /negociacoes` que não é a corrida (anexo B, item 2): antes, o
  * `throw` sumia calado e o botão só voltava a "Confirmar bloqueio".
  */
-export function mensagemDaNovaNegociacao(erro: unknown, cliente: string): string {
+export function mensagemDaNovaNegociacao(erro: unknown, cliente: string, relida = true): string {
 	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
 	const geral = textoGeralDaAcao(erro)
 	if (geral) return geral
@@ -34,6 +50,11 @@ export function mensagemDaNovaNegociacao(erro: unknown, cliente: string): string
 			return `O lead de ${nome} ainda não foi liberado. A negociação abre depois da liberação, em Meus leads.`
 		case 'INTERESSE_NAO_ENCONTRADO':
 			return 'Esse interesse não está mais ativo. Atualize a página.'
+		case 'EMPREENDIMENTO_INDISPONIVEL':
+			// só diz "atualizada" se a releitura deu certo; com ela caída, a tela ainda mostra o dado velho
+			return relida
+				? 'Esse empreendimento saiu da venda. A lista foi atualizada.'
+				: 'Esse empreendimento saiu da venda. Atualize a página para ver a situação de agora.'
 		default:
 			return GENERICA
 	}
@@ -60,4 +81,17 @@ export function unidadeMarcada(
 	if (escolhido) return escolhido
 	const doPedido = opcoes.find(o => o.interesseId === pedido && o.disponivel)
 	return doPedido?.interesseId ?? opcoes.find(o => o.disponivel)?.interesseId ?? null
+}
+
+/**
+ * A mesma regra do `z.uuid()` do zod 4 que a API aplica ao `clienteId` (`NovaNegociacaoInputSchema`).
+ * O site não declara `zod`, então a expressão é a de `uuid()` em `zod/v4/core/regexes.js` (zod 4.5.4):
+ * versão 1–8 no 13º dígito, variante 8–b no 17º, mais o UUID nulo e o máximo.
+ */
+const UUID_DO_ZOD =
+	/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/
+
+/** O `?cliente=` da B07 só vale se a API o aceitaria; senão a tela nem chama (item 10). */
+export function clienteDaUrl(valor: string | null | undefined): string | null {
+	return valor && UUID_DO_ZOD.test(valor) ? valor : null
 }

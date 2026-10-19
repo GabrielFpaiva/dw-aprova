@@ -45,6 +45,8 @@ export interface VisitaProps {
 	aoEscrever?: (texto: string) => void
 	aoVoltar?: () => void
 	aoConfirmar?: () => void
+	/** Onde o foco cai ao fechar se a ação trocou os botões da linha que abriu o diálogo (`useFocoDoDialogo`). */
+	focoDeRetorno?: () => HTMLElement | null
 }
 
 const ESCOLHAS: { modo: ModoDaVisita; titulo: string; detalhe: string }[] = [
@@ -66,7 +68,11 @@ export function Visita(props: VisitaProps) {
 	const cartao = useRef<HTMLDivElement>(null)
 	const ids = useIdsDoDialogo()
 	// task 46: Esc é o botão secundário ("Cancelar", "Manter a visita" ou "Voltar"), menos salvando
-	useFocoDoDialogo(cartao, { aoCancelar: props.aoVoltar, bloqueado: props.salvando })
+	useFocoDoDialogo(cartao, {
+		aoCancelar: props.aoVoltar,
+		bloqueado: props.salvando,
+		focoDeRetorno: props.focoDeRetorno,
+	})
 	return (
 		<FundoDoDialogo topo={topo}>
 			<CartaoDoDialogo
@@ -181,13 +187,14 @@ export function Visita(props: VisitaProps) {
 					)}
 				</div>
 				<footer className="dwhub-dialogo-rodape">
-					<Botao variante="secundario" aoClicar={props.aoVoltar}>
+					<Botao variante="secundario" desabilitado={props.salvando} aoClicar={props.aoVoltar}>
 						{agendando ? 'Cancelar' : cancelando ? 'Manter a visita' : 'Voltar'}
 					</Botao>
 					<Botao
 						variante={cancelando ? 'destrutivo' : 'primario'}
 						icone={cancelando ? CircleX : CalendarCheck}
-						desabilitado={faltaMotivo || props.salvando}
+						desabilitado={faltaMotivo}
+						carregando={props.salvando}
 						aoClicar={props.aoConfirmar}
 					>
 						{props.salvando

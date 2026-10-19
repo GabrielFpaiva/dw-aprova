@@ -14,7 +14,6 @@ import {
 } from '@/lib/hub/cadastroDeCliente'
 import { data } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
-import { pendente } from '@/lib/hub/pendencias'
 import { type EtapaCliente, etapaDoCliente } from '../../etapas'
 import {
 	type CampoDoCliente,

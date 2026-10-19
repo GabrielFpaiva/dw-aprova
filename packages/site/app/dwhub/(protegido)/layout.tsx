@@ -8,8 +8,7 @@ import { esperaDaSplash, SplashDoHub } from '@/components/hub/SplashDoHub'
 import { QuadroDoHub } from '@/components/hub/TelaHub'
 import { useNavegacaoDoHub } from '@/lib/hub/navegacao'
 import { esperaDaNovaTentativa, PerfilDoHubContext, useLeituraDoPerfil } from '@/lib/hub/perfil'
-import { EXIGIR_2FA, obterClienteAuth } from '../../../lib/auth'
-import { comDestino } from '../../../lib/auth/destino'
+import { rumoDoHub, telaDoRumo } from '../../../lib/auth/login'
 import '@/components/hub/catalogo.css'
 
 /**
@@ -36,21 +35,23 @@ import '@/components/hub/catalogo.css'
  * `node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/route-groups.md`),
  * então ele não é um root layout (o root de verdade continua `app/layout.tsx`, com
  * `<html>/<body>`) e não conflita com `app/dwhub/layout.tsx` (que só carrega `heroui.css`).
- * Só as rotas que precisam de sessão entram nele — as 5 telas de autenticação (`login/`,
- * `duas-etapas/`, `recuperar-senha/`, `convite/[token]/`, `sem-permissao/`) ficam fora, como
- * a task pediu, e continuam públicas.
+ * Só as rotas que precisam de sessão entram nele — as telas de autenticação (`login/`,
+ * `duas-etapas/`, `recuperar-senha/`, `convite/[token]/`, `sem-permissao/` e, desde a task 101-F,
+ * `ativar-duas-etapas/`) ficam fora, como a task pediu, e continuam públicas.
  *
  * ## Regras de redirecionamento
  *
  * - Sem sessão nenhuma → `/dwhub/login`.
- * - Sessão existe, mas `nextLevel !== 'aal2'`: **sem fator TOTP nenhum** — convite abandonado
- *   antes da tela 04b. `nextLevel` é o teto que a sessão alcança, não o nível atual: só chega
- *   a `aal2` quando existe fator verificado, então essa checagem tem que vir antes da de MFA
- *   pendente, não depois — encerra a sessão (`signOut`) e manda para `/dwhub/login`, que
- *   devolve `MFA_NAO_CONFIGURADO` (ver `lib/auth/login.ts`) da próxima vez que a pessoa
- *   tentar entrar, em vez de liberar o Hub sem o segundo fator obrigatório.
+ * - 2FA desligado (`NEXT_PUBLIC_EXIGIR_2FA`) → libera `children` sem ler o nível.
+ * - Sessão existe, mas `nextLevel !== 'aal2'`: **sem fator TOTP nenhum** (convite abandonado antes
+ *   da 04b, ou conta de antes de o 2FA ser ligado). `nextLevel` é o teto que a sessão alcança, não o
+ *   nível atual: só chega a `aal2` quando existe fator verificado, então essa checagem vem antes da de
+ *   MFA pendente → `/dwhub/ativar-duas-etapas`, com a sessão `aal1` mantida para o enroll. Antes ela
+ *   era encerrada e o login pedia o link do convite, que quem já tinha conta não tem (task 101-F).
  * - MFA pendente (`currentLevel: 'aal1'`, `nextLevel: 'aal2'`) → `/dwhub/duas-etapas`.
  * - Sessão completa (`aal2`) → libera `children`.
+ *
+ * A decisão é `rumoDoHub` (`lib/auth/login.ts`), testada lá; aqui só se navega.
  *
  * ## O que este guard NÃO faz: checagem de papel por rota
  *
@@ -126,41 +127,14 @@ export default function DwHubProtegidoLayout({ children }: { children: React.Rea
 		let cancelado = false
 
 		async function verificar() {
-			const supabase = obterClienteAuth()
-			const { data: sessaoData } = await supabase.auth.getSession()
+			const rumo = await rumoDoHub()
+			if (cancelado) return
+			if (rumo === 'liberado') {
+				setEstado('liberado')
+				return
+			}
 			// a tela que a pessoa tentou abrir (o link do e-mail), para o login devolvê-la a ela (task 43)
-			const aqui = `${window.location.pathname}${window.location.search}`
-			const paraOLogin = comDestino('/dwhub/login', aqui)
-
-			if (!sessaoData.session) {
-				if (!cancelado) router.replace(paraOLogin)
-				return
-			}
-
-			if (!EXIGIR_2FA) {
-				if (!cancelado) setEstado('liberado')
-				return
-			}
-
-			const { data: aalData, error: erroAal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
-			if (erroAal || !aalData) {
-				if (!cancelado) router.replace(paraOLogin)
-				return
-			}
-
-			if (aalData.nextLevel !== 'aal2') {
-				await supabase.auth.signOut()
-				if (!cancelado) router.replace(paraOLogin)
-				return
-			}
-
-			const mfaPendente = aalData.currentLevel === 'aal1'
-			if (mfaPendente) {
-				if (!cancelado) router.replace(comDestino('/dwhub/duas-etapas', aqui))
-				return
-			}
-
-			if (!cancelado) setEstado('liberado')
+			router.replace(telaDoRumo(rumo, `${window.location.pathname}${window.location.search}`))
 		}
 
 		verificar()

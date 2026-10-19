@@ -463,6 +463,15 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   o diálogo vai `bloqueado` (Cancelar desliga, Esc não faz nada), ou a pessoa fecha, segue na tela e
   o `router.push` a leva embora depois. Girar só o primário não trava o resto do rodapé. *#134,
   `DialogoDeEscolha`.*
+- **A correção de um padrão de diálogo esquece o diálogo antigo da mesma tela.** Conte todos os
+  diálogos da tela, não só os que o diff criou: o `disabled` nativo durante o envio saiu do desfecho
+  e do encerrar interesse da B05, mas o `Visita.tsx` (o terceiro diálogo da tela) ficou com ele e
+  com o secundário clicável — e a mesma correção passou a esperar a releitura com esse diálogo
+  aberto, então um "Voltar" na espera deixava o `fechar()` atrasado fechar o diálogo seguinte. *#276.*
+  Aconteceu de novo na #280: a correção do foco chegou ao desfecho e ao encerrar, não à `Visita`; o
+  fechamento no 500 pós-commit chegou ao encerrar lead, não à liberação (B03). Quem despacha a
+  correção escreve a lista dos diálogos da tela, e quem corrige devolve a tabela diálogo × correção.
+  *#280.*
 - **Diálogo que fecha antes da releitura.** Fechar e só então reler deixa a linha velha à vista, com
   a ação ligada, por uma ida à API: a unidade bloqueada seguia com "Bloquear", o pedido decidido com
   "Autorizar acesso", e o segundo clique voltava 409. Depois da escrita, `await leitura.recarregar()`
@@ -521,6 +530,18 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   minutos nunca via o envio de 5 minutos; atrasado, o "Aguardando" ficava depois do fim. A leitura traz o
   `agora` dela, e a tela conta o tempo que passou desde a chegada pelo relógio monotônico
   (`performance.now()`), não pelo `Date` do aparelho. *#189, `agoraPeloServidor` na A02 e na B02.*
+- **Regra de hora decidida no render de uma tela que não relê sozinha.** O `agora` que nasce no render só
+  muda quando algo renderiza de novo. A B05 decide pela hora se a linha oferece Cancelar ou Registrar
+  desfecho, a leitura dela não é viva, e a tela aberta antes da visita seguia com Cancelar depois do início
+  (a API aceita o cancelamento). Toda regra que vira pela hora marca um render para a próxima virada
+  (`proximoInicioDeVisita` e um `setTimeout` com o teto de 2^31 − 1 ms), e o teste avança o relógio da
+  página (`page.clock.fastForward`) sem releitura nem clique. *Review do Codex na #276, `InteressesConectada`.*
+- **Recusa que diz que o papel de quem está logado mudou, e só a tela relê.** A escrita não relê o perfil
+  (`releAposEscrita` deixa `/equipe/me` de fora), e é ele que diz ao `ExigePapel` quem está na tela. Quando a
+  API recusa porque a pessoa já não tem o papel (outro Gerente o trocou com a tela aberta), reler só a
+  leitura da tela a deixa nela com o papel velho. A recusa relê o perfil também (`usePerfil().recarregar`),
+  e o `ExigePapel` a leva para a "sem permissão". *Review do Codex na #276, `DisponibilidadeConectada` ×
+  `DISPONIBILIDADE_NAO_SE_APLICA`.*
 
 - **Leitura opcional cujo erro é para sempre.** A leitura à parte que só acrescenta um painel e trata
   a falha como "sem painel" (a rota que a API de antes do deploy não tem) fica no erro de vez: o
@@ -554,6 +575,17 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   várias telas (B16, B05, B10): confira pelo código da tela e pelo `ExigePapel` da rota qual é a da
   ata, e mude todas as que a ata cobre. A primeira mudança da #173 pegou a B05 no lugar da B16.
   *#173.*
+- **Quem lê a mensagem decidido pela pasta do componente.** O texto de uma ação diz a quem pedir
+  ("Peça ao Gerente…"); confira quem a lê pelo `papeis` do usecase da rota e pela condição que mostra
+  o controle, não pela pasta (`gerente/conectadas/`) nem pelo nome de uma flag. `ClienteConectada`
+  serve Gerente e corretor; o "Contrato assinado" só aparece ao corretor, e uma correção passou o
+  texto "para o Gerente" ali: o corretor seria mandado conferir valores que só o Gerente muda, em
+  laço. *#277, A25.*
+- **Flag em dois lados com ordem obrigatória de ligar.** A PR documenta a ordem e também o **sintoma
+  de cada ordem errada** e como desfazer. Com `AUTH_EXIGIR_AAL2=true` na API e o
+  `NEXT_PUBLIC_EXIGIR_2FA` desligado no site, todo papel interno entra, o `/equipe/me` volta 401, o
+  site manda ao login com "sessão encerrada" e o laço se repete sem caminho para ativar o fator;
+  desfaz desligando a flag da API. *#279.*
 - **Botão que leva a um destino que não resolve.** O aviso diz "falta documento", o botão abre a
   B09, e a B09 não oferece anexar para aquela negociação. Leve o contexto (negociação, tipo) e
   garanta a ação no destino. *#103.*
@@ -569,6 +601,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 - **Tela cobra o que a regra deixou de exigir.** Quando um campo vira opcional, procure todo lugar
   que o marca como faltando, não só a validação do "Salvar": a leitura do PDF pintava de vermelho
   "Preencha" e listava em "Complete: …" os campos que a entidade já aceitava vazios. *#116, C04.*
+- **Flag local que esconde um controle depois do 404 de um arquivo que pode voltar.** Um booleano
+  que só zera ao remontar (o `assinadoIndisponivel` da C02) serve quando o marco é único. O formulário
+  da B08 se libera de novo, e o texto manda pedir isso, mas o botão nunca voltava: amarre a flag à
+  versão do dado que a releitura traz (o `formularioEm`) ou zere-a quando a leitura muda. *#276, B08.*
 - **Falha depois do commit que manda "tente de novo".** Erro que o usecase só descobre depois do
   `handle` (`SAIDA_INVALIDA`, `AUDITORIA_NAO_REGISTRADA`) chega com a escrita já gravada. Como 500
   genérico, a tela dizia "Tente de novo" e a pessoa duplicava a ação: a resposta leva o código, a tela
@@ -601,7 +637,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   só quando o eco diz o mesmo valor, senão "Todas". *#192, `recorteNaTela` e `creditoNaTela`.* E opção
   nova num seletor que já existia é filtro novo: o "aceito", "expirado" e "recusado" da atribuição iam à API
   de antes, que os descartava, e o seletor voltava a "Toda atribuição" sem filtrar. A opção entra pelo mesmo
-  sinal de suporte do filtro novo (`atribuicoesDaFila(comOrigemECredito)`). *#197.*
+  sinal de suporte do filtro novo (`atribuicoesDaFila(comOrigemECredito)`). *#197.* Quando a API de
+  antes **recusa** o valor com 400 (em vez de descartar calada), o site não o manda antes de saber que
+  ela o aceita: a opção só aparece com o sinal na resposta, e um valor que já está na URL espera a
+  primeira leitura — o primeiro pedido vai sem ele, e o filtro só vale quando a resposta traz o sinal.
+  *#281, `financeiroConhecido` com `?aba=FINANCEIRO` e `'FINANCEIRO' in contagem`.*
 - **Enum novo chega na cópia do titular e nos rótulos de todas as telas.** Valor novo de enum (etapa,
   situação, resultado) passa por todo mapa de rótulo: o PDF da cópia do titular (`etapaDoProcesso`,
   que devolve o valor cru), a A16, a A05, a G04. E lookup sem fallback quebra a tela antiga: com a API
@@ -634,6 +674,14 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   volta a ele por `destinoDepoisDoLogin` (`lib/auth/destino.ts`), que só aceita caminho do Hub do
   próprio site: o destino vem da URL, e um link com `?destino=//outro.site` seria redirecionamento
   aberto. O "Sair" do menu não leva destino. *Task 43.*
+- **Saída de uma tela de entrada que traz `?destino=`.** O "Sair" de uma tela de entrada (o "Não é
+  você? Sair" da ativação do 2FA) é o caminho de **outra pessoa** até o login, e o destino é de quem
+  está no teclado: leve-o (`sair(comDestino('/dwhub/login', destino))`). O "Sair do menu sem destino"
+  vale para quem encerra o próprio trabalho. *#279.*
+- **Tela de entrada que monta sobre a sessão que ficou no navegador.** Uma tela que age na conta da
+  sessão guardada (ativar o 2FA, trocar a senha) mostra de quem é a conta e oferece sair antes de
+  agir: num computador compartilhado, a próxima pessoa cadastraria o próprio celular na conta de
+  outra. *#279, `/dwhub/ativar-duas-etapas`.*
 - **Texto de vazio que esquece o recorte de quem lê.** O "ainda não tem" vale para quem não tem nada, não
   para quem tem algo que a leitura escondeu deste leitor. A B16 tirava a negociação do corretor antigo
   (`negociacaoId` nulo, a B08 dele daria 404) e a aba dizia "Este cliente ainda não tem negociação." a um
@@ -671,6 +719,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 
 ### 6. Acessibilidade
 
+- **Diálogo cuja ação tira da página o botão que o abriu.** O `useFocoDoDialogo` devolve o foco a
+  quem estava ativo na abertura; quando a escrita, relida antes de fechar, remove esse botão (o
+  "Encerrar" com `podeEncerrar` falso, o "Liberar" do lead recuperado, a ação da linha que troca de
+  chave), o `focus()` age sobre um nó solto e o teclado volta ao começo da página. Quem abre passa
+  `focoDeRetorno` (a região da lista, com `tabIndex={-1}`); sem ele, o `Dialogo` cai no primeiro
+  focável da tela, não no `body`. *#280, B02 e B05.*
 - **Modal sem foco.** `aria-modal` promete: foco vai para dentro ao abrir, Tab/Shift+Tab ficam
   dentro, e ao fechar o foco volta para quem abriu. *#107, `Visualizador`.* Vale também para o diálogo
   feito à mão (com `FundoDoDialogo` + `CartaoDoDialogo`, sem o `Dialogo`): ele usa o `useFocoDoDialogo`

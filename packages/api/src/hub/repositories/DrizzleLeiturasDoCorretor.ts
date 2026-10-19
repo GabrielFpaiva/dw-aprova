@@ -8,6 +8,8 @@ import { MotivoDoFollowUp } from '@followup/enums'
 import { diaNoNegocio } from '@followup/objects'
 import { DONO_DO_FOLLOW_UP, RETOMADO } from '@followup/repositories'
 import { mascararCpf } from '@hub/objects'
+import { podeEncerrarSemPossibilidade } from '@lead/entities'
+import type { EstadoLead } from '@lead/enums'
 import { limiteDeArquivoVigenteMb, prazosVigentes } from '@regra/repositories'
 import { alvoDescrito } from '@shared/db/alvoNoSql'
 import { db } from '@shared/db/drizzle'
@@ -529,6 +531,7 @@ export async function leadsDoCorretor(
 			origem: linha.origem,
 			observacao: linha.observacao,
 			podeLiberar: podeLiberar(linha.estado, linha.jornada),
+			podeEncerrar: podeEncerrarSemPossibilidade(linha.estado as EstadoLead),
 			proximoContato: PROXIMO_CONTATO[linha.estado],
 		})),
 		enviados: enviados.map(e => ({

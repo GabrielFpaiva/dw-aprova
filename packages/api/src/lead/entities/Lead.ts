@@ -31,6 +31,11 @@ const TRANSICOES: Record<EstadoLead, EstadoLead[]> = {
 	[EstadoLead.SEM_POSSIBILIDADE]: [EstadoLead.CONTATO_PENDENTE],
 }
 
+/** A B02 oferece "Encerrar" onde a máquina de estados deixa ir a SEM_POSSIBILIDADE (lido de `TRANSICOES`). */
+export function podeEncerrarSemPossibilidade(estado: EstadoLead): boolean {
+	return TRANSICOES[estado].includes(EstadoLead.SEM_POSSIBILIDADE)
+}
+
 /** A ordem do atendimento, para a fusão (task 75) saber qual dos dois leads andou mais. */
 const ORDEM_DO_ATENDIMENTO = [
 	EstadoLead.NOVO,

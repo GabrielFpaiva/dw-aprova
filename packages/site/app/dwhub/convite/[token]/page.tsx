@@ -1,14 +1,15 @@
 'use client'
 
-import { BadgeCheck, Check, IdCard, Lock, QrCode } from 'lucide-react'
+import { BadgeCheck, Check, IdCard, Lock } from 'lucide-react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import type { ClipboardEvent, FormEvent, KeyboardEvent } from 'react'
-import { use, useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+import { use, useState } from 'react'
 import { IconeWhatsApp } from '@/components/hub/BotaoWhatsApp'
-import { type AuthErrors, confirmarEnrollMfa, EXIGIR_2FA, entrar, iniciarEnrollMfa } from '@/lib/auth'
+import { type AuthErrors, EXIGIR_2FA, entrar } from '@/lib/auth'
 import { erroDoTamanhoDaSenha } from '@/lib/auth/senha'
 import { mascararCpf } from '@/lib/hub/cadastroDeCliente'
 import { aceiteCompleto, dadosDoAceite, errosDoCorretor, mascararWhatsapp } from '@/lib/hub/conviteDeCorretor'
+import { AtivacaoDuasEtapas } from '../../components/AtivacaoDuasEtapas'
 import { AuthLayout } from '../../components/AuthLayout'
 import { aceitarConvite, type CodigoErroAceitarConvite } from './aceitar-convite'
 import './convite.css'
@@ -77,8 +78,6 @@ const MENSAGENS_AUTH: Record<AuthErrors, string> = {
 	ERRO_DESCONHECIDO: 'Algo deu errado. Tente novamente.',
 }
 
-const TAMANHO_CODIGO = 6
-
 interface PageProps {
 	params: Promise<{ token: string }>
 }
@@ -113,45 +112,6 @@ export default function ConvitePage({ params }: PageProps) {
 	// Sem e-mail na URL, a conta ainda e criada, mas nao da para abrir sessao sozinho — ver
 	// nota de decisao no topo do arquivo.
 	const [semSessaoAposCriar, setSemSessaoAposCriar] = useState(false)
-
-	// --- Passo 2: QR do 2FA ---
-	const [factorId, setFactorId] = useState<string | null>(null)
-	const [qrCodeSvg, setQrCodeSvg] = useState<string | null>(null)
-	const [carregandoQr, setCarregandoQr] = useState(false)
-	const [erroQr, setErroQr] = useState<string | null>(null)
-	const [digitos, setDigitos] = useState<string[]>(Array(TAMANHO_CODIGO).fill(''))
-	const [carregandoMfa, setCarregandoMfa] = useState(false)
-	const [erroMfa, setErroMfa] = useState<string | null>(null)
-	const refsDigitos = useRef<Array<HTMLInputElement | null>>([])
-	// Guarda se o enroll já foi tentado neste passo — não `carregandoQr` nem `factorId`, que
-	// voltam a um valor "de novo tentável" quando a chamada falha e reentrariam no efeito a
-	// cada falha, sem intervenção nenhuma da pessoa (loop de retry infinito contra o Supabase,
-	// que limita a 10 fatores por conta — cada tentativa cria um fator `unverified` novo).
-	const jaTentouEnrollRef = useRef(false)
-
-	function tentarEnrollMfa() {
-		setCarregandoQr(true)
-		setErroQr(null)
-		iniciarEnrollMfa()
-			.then(resultado => {
-				if (!resultado.sucesso) {
-					setErroQr(MENSAGENS_AUTH[resultado.erro])
-					return
-				}
-				setFactorId(resultado.factorId)
-				setQrCodeSvg(resultado.qrCodeSvg)
-			})
-			.finally(() => setCarregandoQr(false))
-	}
-
-	// Assim que entra no passo 2, abre o enroll de MFA e busca o QR — uma vez só. Nova
-	// tentativa só acontece se a pessoa clicar em "Tentar novamente" (abaixo), nunca sozinha.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: tentarEnrollMfa recriada a cada render entraria em loop com o próprio efeito se entrasse nas deps.
-	useEffect(() => {
-		if (passo !== 'mfa' || jaTentouEnrollRef.current) return
-		jaTentouEnrollRef.current = true
-		tentarEnrollMfa()
-	}, [passo])
 
 	async function aoSubmeterSenha(evento: FormEvent) {
 		evento.preventDefault()
@@ -201,10 +161,9 @@ export default function ConvitePage({ params }: PageProps) {
 				return
 			}
 
-			// `permitirSemMfa`: a conta acabou de nascer, sem fator TOTP nenhum ainda — é o
-			// próprio propósito deste login, abrir sessão para o passo 2 fazer o enroll. Sem a
-			// exceção, `entrar()` recusaria com MFA_NAO_CONFIGURADO exatamente aqui.
-			const resultadoEntrar = await entrar({ email, senha }, { permitirSemMfa: true })
+			// A conta acabou de nascer, sem fator TOTP nenhum ainda: este login só abre a sessão `aal1`
+			// para o passo 2 fazer o enroll. O `rumo` dele (a ativação) é o próprio passo 2, aqui mesmo.
+			const resultadoEntrar = await entrar({ email, senha })
 			if (!resultadoEntrar.sucesso) {
 				// A conta existe, só o login automático falhou — não descarta o que foi criado,
 				// só orienta a pessoa a entrar manualmente.
@@ -222,58 +181,6 @@ export default function ConvitePage({ params }: PageProps) {
 			setPasso('mfa')
 		} finally {
 			setCarregandoSenha(false)
-		}
-	}
-
-	function aoMudarDigito(indice: number, valor: string) {
-		const limpo = valor.replace(/\D/g, '').slice(-1)
-		setDigitos(atual => atual.map((d, i) => (i === indice ? limpo : d)))
-		if (limpo && indice < TAMANHO_CODIGO - 1) {
-			refsDigitos.current[indice + 1]?.focus()
-		}
-	}
-
-	function aoColarDigitos(indice: number, evento: ClipboardEvent<HTMLInputElement>) {
-		const colado = evento.clipboardData.getData('text').replace(/\D/g, '')
-		if (!colado) return
-		evento.preventDefault()
-		setDigitos(atual => {
-			const proximo = [...atual]
-			for (let i = 0; i < colado.length && indice + i < TAMANHO_CODIGO; i++) {
-				proximo[indice + i] = colado[i]
-			}
-			return proximo
-		})
-		const proximoFoco = Math.min(indice + colado.length, TAMANHO_CODIGO - 1)
-		refsDigitos.current[proximoFoco]?.focus()
-	}
-
-	function aoTeclarDigito(indice: number, evento: KeyboardEvent<HTMLInputElement>) {
-		if (evento.key === 'Backspace' && !digitos[indice] && indice > 0) {
-			refsDigitos.current[indice - 1]?.focus()
-		}
-	}
-
-	async function aoConfirmarMfa(evento: FormEvent) {
-		evento.preventDefault()
-		setErroMfa(null)
-
-		const codigo = digitos.join('')
-		if (codigo.length !== TAMANHO_CODIGO || !factorId) {
-			setErroMfa('Informe os 6 dígitos do aplicativo autenticador.')
-			return
-		}
-
-		setCarregandoMfa(true)
-		try {
-			const resultado = await confirmarEnrollMfa(codigo, factorId)
-			if (!resultado.sucesso) {
-				setErroMfa(MENSAGENS_AUTH[resultado.erro])
-				return
-			}
-			router.push('/dwhub')
-		} finally {
-			setCarregandoMfa(false)
 		}
 	}
 
@@ -464,100 +371,7 @@ export default function ConvitePage({ params }: PageProps) {
 				<p>Crie sua senha e ative a verificação em duas etapas para entrar.</p>
 			</div>
 
-			<form className="dwhub-convite-form" onSubmit={aoConfirmarMfa}>
-				<div className="dwhub-convite-cartao">
-					<div className="dwhub-convite-cartao-cabecalho">
-						<span className="dwhub-convite-cartao-icone">
-							<QrCode size={18} />
-						</span>
-						<div>
-							<p className="dwhub-convite-cartao-titulo">Verificação em duas etapas</p>
-							<p className="dwhub-convite-cartao-detalhe">
-								Leia o código no aplicativo autenticador do seu celular e informe os 6 dígitos no próximo
-								passo.
-							</p>
-						</div>
-					</div>
-
-					<div className="dwhub-convite-qr">
-						{qrCodeSvg ? (
-							// `data.totp.qr_code` é uma data URI (data:image/svg+xml;...) pronta para
-							// `src`, não markup de SVG solto — é o próprio exemplo da doc do supabase-js
-							// (GoTrueMFAApi.enroll). Injetar com dangerouslySetInnerHTML renderizava a
-							// URI como texto em vez do QR code escaneável.
-							// biome-ignore lint/performance/noImgElement: data URI local, sem CDN do Next para otimizar.
-							<img
-								src={qrCodeSvg}
-								alt="QR code para configurar o aplicativo autenticador"
-								width={200}
-								height={200}
-							/>
-						) : (
-							<p className="dwhub-convite-ajuda">
-								{/* no primeiro quadro o enroll ainda não começou: é espera, não erro */}
-								{erroQr && !carregandoQr ? 'Não foi possível carregar o QR code.' : 'Gerando o código…'}
-							</p>
-						)}
-					</div>
-				</div>
-
-				<div className="dwhub-convite-campo">
-					<label htmlFor="digito-0">Código de 6 dígitos</label>
-					<div className="dwhub-convite-digitos">
-						{digitos.map((digito, indice) => (
-							<input
-								// biome-ignore lint/suspicious/noArrayIndexKey: posicao fixa de 6 caixas, nunca reordenada
-								key={indice}
-								id={`digito-${indice}`}
-								ref={elemento => {
-									refsDigitos.current[indice] = elemento
-								}}
-								className="dwhub-convite-digito"
-								inputMode="numeric"
-								maxLength={1}
-								value={digito}
-								disabled={carregandoMfa}
-								onChange={evento => aoMudarDigito(indice, evento.target.value)}
-								onKeyDown={evento => aoTeclarDigito(indice, evento)}
-								onPaste={evento => aoColarDigitos(indice, evento)}
-							/>
-						))}
-					</div>
-				</div>
-
-				{erroQr ? (
-					<div className="dwhub-convite-erro">
-						<span className="dwhub-convite-erro-icone">
-							<QrCode size={14} />
-						</span>
-						<div>
-							<p className="dwhub-convite-erro-texto">{erroQr}</p>
-							<button
-								type="button"
-								className="dwhub-convite-tentar-novamente"
-								disabled={carregandoQr}
-								onClick={tentarEnrollMfa}
-							>
-								{carregandoQr ? 'Tentando…' : 'Tentar novamente'}
-							</button>
-						</div>
-					</div>
-				) : null}
-
-				{erroMfa ? (
-					<div className="dwhub-convite-erro">
-						<span className="dwhub-convite-erro-icone">
-							<Check size={14} />
-						</span>
-						<p className="dwhub-convite-erro-texto">{erroMfa}</p>
-					</div>
-				) : null}
-
-				<button type="submit" className="dwhub-convite-botao" disabled={carregandoMfa || !factorId}>
-					<Check size={18} />
-					{carregandoMfa ? 'Confirmando…' : 'Confirmar e ativar'}
-				</button>
-			</form>
+			<AtivacaoDuasEtapas mensagens={MENSAGENS_AUTH} aoAtivar={() => router.push('/dwhub')} />
 		</AuthLayout>
 	)
 }

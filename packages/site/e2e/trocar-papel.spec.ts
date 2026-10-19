@@ -61,6 +61,7 @@ async function montar(page: Page, pessoas: Pessoa[], recusa?: string) {
 					CORRETORES: 1,
 					CORRESPONDENTES: 0,
 					ADMINISTRADORES: 1,
+					FINANCEIRO: 0,
 					DESATIVADOS: 0,
 				},
 				pessoas: pessoas.map(p => ({

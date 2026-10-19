@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 import { aAcaoPodeTerAcontecido, ErroDaApi } from './api'
-import { mensagemAoSalvar, mensagemDaAcao, motivoDaFalha, textoDaFalhaDeLeitura } from './falhas'
+import {
+	mensagemAoSalvar,
+	mensagemDaAcao,
+	motivoDaFalha,
+	textoDaFalhaDeLeitura,
+	textoGeralDaAcao,
+} from './falhas'
 
 const GENERICA = () => 'Não foi possível concluir. Tente de novo.'
 
@@ -60,6 +66,16 @@ describe('hub · o texto de uma ação que falhou', () => {
 		const mapa = (e: unknown) => (e instanceof ErroDaApi && e.codigo === 'X' ? 'texto de X' : 'genérica')
 		expect(mensagemDaAcao(new ErroDaApi(409, 'X'), mapa)).toBe('texto de X')
 		expect(mensagemDaAcao(new ErroDaApi(500, null), mapa)).toBe('genérica')
+	})
+})
+
+/** A14: o dado do processo está inconsistente em qualquer rota de `/processos-caixa`. */
+describe('hub · o processo corrompido', () => {
+	const texto =
+		'Este processo tem um dado inconsistente, e tentar de novo não resolve. Avise o suporte técnico.'
+	it('vale em toda tela e não oferece nova tentativa', () => {
+		expect(textoGeralDaAcao(new ErroDaApi(422, 'PROCESSO_CORROMPIDO'))).toBe(texto)
+		expect(mensagemDaAcao(new ErroDaApi(422, 'PROCESSO_CORROMPIDO'), GENERICA)).toBe(texto)
 	})
 })
 

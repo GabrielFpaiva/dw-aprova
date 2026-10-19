@@ -4506,6 +4506,20 @@ html:has(.dwhub-fundo-escurecido) {
 	.dwhub-equipe-tabela[data-com-contato][data-acoes-largas] > .dwhub-tabela {
 		min-width: 1350px;
 	}
+
+	/* Task 101: a coluna AÇÕES da B02 foi a 230 px (o "Encerrar" ao lado do "Liberar") e a tabela passa do
+	   painel abaixo de ~960 px, cortando o "Encerrar" (45 px a 901). Rola o próprio painel, e não um wrapper
+	   como na #235: a região "Fila de leads" é a que precisa caber ou rolar (e2e/largura-da-b02). O Tab num
+	   botão fora da vista rola o painel até ele. A 1440 px fica o desenho do pen. O mínimo é a soma das
+	   colunas do pen (850) com os gaps e o padding da linha: sem ele, a faixa das colunas e as divisórias
+	   paravam na borda visível e o trecho rolado aparecia sem fundo. */
+	.dwhub-painel:has(> .dwhub-painel-corpo > .dwhub-fila-de-leads) {
+		overflow-x: auto;
+	}
+
+	.dwhub-fila-de-leads > .dwhub-tabela {
+		min-width: 925px;
+	}
 }
 
 @media (max-width: 900px) {
@@ -4794,6 +4808,21 @@ html:has(.dwhub-fundo-escurecido) {
 	.dwhub-dialogo[data-largo] {
 		max-width: 100%;
 		max-height: calc(100dvh - 32px);
+	}
+
+	/* B05 (itens 1 e 2): até três ações por linha; descem para uma segunda linha em vez de estourar a largura. */
+	.dwhub-linha-interesse {
+		flex-wrap: wrap;
+	}
+
+	/* Base mínima: sem ela o `flex: 1` (base 0) nunca quebra a linha e o nome espreme; o que não cabe desce. */
+	.dwhub-linha-interesse-copy {
+		flex-basis: 160px;
+	}
+
+	.dwhub-linha-interesse-acoes {
+		flex-basis: 100%;
+		flex-wrap: wrap;
 	}
 }
 

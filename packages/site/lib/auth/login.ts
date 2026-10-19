@@ -1,54 +1,98 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { obterClienteAuth } from './cliente'
 import { EXIGIR_2FA } from './config'
+import { comDestino } from './destino'
 import { type AuthErrors, traduzirErroAuth } from './erros'
 
-export type ResultadoEntrar = { sucesso: true; precisaMfa: boolean } | { sucesso: false; erro: AuthErrors }
+/** Para onde vai quem tem sessão: o Hub, o código do 2FA ou a ativação do 2FA. */
+export type RumoDaSessao = 'liberado' | 'duas-etapas' | 'ativar-duas-etapas'
+
+/** O guard do Hub ainda tem um rumo a mais: sem sessão, o login. */
+export type RumoDoHub = RumoDaSessao | 'login'
+
+export type ResultadoEntrar = { sucesso: true; rumo: RumoDaSessao } | { sucesso: false; erro: AuthErrors }
+
+type Dependencias = { cliente?: SupabaseClient; exigir2fa?: boolean }
+
+type NivelDaSessao = { currentLevel: string | null; nextLevel: string | null }
 
 /**
- * Tela 01 — sign-in por e-mail/senha, client-side contra o Supabase Auth.
+ * O que a sessão precisa antes do Hub, pelo Authenticator Assurance Level. `nextLevel` é o teto que a
+ * sessão alcança, não o nível atual: só chega a `aal2` quando existe fator TOTP verificado.
+ */
+export function rumoDaSessao(nivel: NivelDaSessao): RumoDaSessao {
+	if (nivel.nextLevel !== 'aal2') return 'ativar-duas-etapas'
+	return nivel.currentLevel === 'aal1' ? 'duas-etapas' : 'liberado'
+}
+
+/** As telas de entrada de cada rumo, em literal para o `rotasDoHub.test.ts` conferir que existem. */
+const ENTRADA_DO_RUMO: Record<Exclude<RumoDoHub, 'liberado'>, string> = {
+	login: '/dwhub/login',
+	'duas-etapas': '/dwhub/duas-etapas',
+	'ativar-duas-etapas': '/dwhub/ativar-duas-etapas',
+}
+
+/** A tela de cada rumo, levando o destino adiante. `liberado` é o próprio destino. */
+export function telaDoRumo(rumo: RumoDoHub, destino: string): string {
+	if (rumo === 'liberado') return destino
+	return comDestino(ENTRADA_DO_RUMO[rumo], destino)
+}
+
+/**
+ * Tela 01 — sign-in por e-mail/senha, client-side contra o Supabase Auth. `rumo` diz a tela seguinte.
  *
- * `precisaMfa` reflete o Authenticator Assurance Level da sessão recém-criada.
- * `nextLevel` é o teto que a sessão consegue alcançar, não o nível atual: só chega a `aal2`
- * quando existe fator TOTP verificado — sem fator nenhum, `nextLevel` fica em `aal1` junto
- * com `currentLevel`, porque não há para onde subir.
+ * Sem fator nenhum, `currentLevel` e `nextLevel` ficam os dois em `aal1`. Antes, com o 2FA exigido, essa
+ * sessão era encerrada (`signOut` + `MFA_NAO_CONFIGURADO`) e a pessoa era mandada ao link do convite: quem
+ * já tinha conta antes de o 2FA ser ligado não tinha link nenhum e ficava de fora (task 101-F). Agora a
+ * sessão `aal1` fica e o rumo é `/dwhub/ativar-duas-etapas`, que ativa o fator; o Hub continua fechado
+ * para ela, porque o guard (`rumoDoHub`) manda à ativação de novo. O convite (04a) usa o mesmo login para
+ * abrir a sessão do enroll da 04b, e ignora o rumo: o passo seguinte dele já é ativar o fator.
  *
- * **Correção sobre a leitura anterior deste comentário:** ela dizia que quem não tem fator
- * "já sai em aal2" — o inverso do que a Supabase faz, e o defeito real era este: convite
- * abandonado antes da tela 04b (sem fator algum) tinha `currentLevel === nextLevel ===
- * 'aal1'`, `precisaMfa` computava `false`, e a pessoa entrava no Hub sem nunca ter
- * completado o segundo fator obrigatório do produto. Por isso `nextLevel !== 'aal2'` agora
- * vira `MFA_NAO_CONFIGURADO` — a sessão criada pelo login é encerrada (`signOut`) em vez de
- * ficar meio-autenticada por aí, e a pessoa é orientada a retomar o convite.
- *
- * **Exceção deliberada: `permitirSemMfa`.** A tela 04a chama `entrar()` logo depois de criar
- * a conta, exatamente para abrir a sessão que a 04b usa para fazer o enroll do primeiro
- * fator — nesse instante `nextLevel !== 'aal2'` é o estado normal e esperado, não um convite
- * abandonado. Com `permitirSemMfa: true`, essa checagem não roda: quem chama assim já sabe
- * que vai completar o enroll na sequência, e o guard de rota (`(protegido)/layout.tsx`)
- * continua sendo quem barra a entrada no Hub caso a pessoa nunca volte para a 04b.
+ * Com o 2FA desligado (`NEXT_PUBLIC_EXIGIR_2FA`), o nível nem é lido: entra direto, como antes.
+ * `cliente` e `exigir2fa` são para o teste; a tela não os passa.
  */
 export async function entrar(
 	{ email, senha }: { email: string; senha: string },
-	{ permitirSemMfa = false }: { permitirSemMfa?: boolean } = {},
+	{ cliente, exigir2fa = EXIGIR_2FA }: Dependencias = {},
 ): Promise<ResultadoEntrar> {
-	const supabase = obterClienteAuth()
+	const supabase = cliente ?? obterClienteAuth()
 	const { error } = await supabase.auth.signInWithPassword({ email, password: senha })
 
 	if (error) return { sucesso: false, erro: traduzirErroAuth(error) }
 
-	if (!EXIGIR_2FA) return { sucesso: true, precisaMfa: false }
+	if (!exigir2fa) return { sucesso: true, rumo: 'liberado' }
 
 	const { data, error: erroAal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
 	if (erroAal || !data) return { sucesso: false, erro: traduzirErroAuth(erroAal) }
 
-	if (data.nextLevel !== 'aal2') {
-		if (!permitirSemMfa) {
-			await supabase.auth.signOut()
-			return { sucesso: false, erro: 'MFA_NAO_CONFIGURADO' }
-		}
-		return { sucesso: true, precisaMfa: false }
-	}
+	return { sucesso: true, rumo: rumoDaSessao(data) }
+}
 
-	const precisaMfa = data.currentLevel === 'aal1'
-	return { sucesso: true, precisaMfa }
+/**
+ * O guard de `(protegido)/layout.tsx`: para onde vai quem abre uma tela do Hub. Sem sessão (ou sem
+ * conseguir ler o nível dela), o login; com o 2FA exigido, o mesmo `rumoDaSessao` do login.
+ */
+export async function rumoDoHub({ cliente, exigir2fa = EXIGIR_2FA }: Dependencias = {}): Promise<RumoDoHub> {
+	const supabase = cliente ?? obterClienteAuth()
+	const { data: sessaoData } = await supabase.auth.getSession()
+	if (!sessaoData.session) return 'login'
+
+	if (!exigir2fa) return 'liberado'
+
+	const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+	if (error || !data) return 'login'
+
+	return rumoDaSessao(data)
+}
+
+/**
+ * O e-mail da sessão aberta no navegador, ou `null` sem sessão. A ativação do 2FA o mostra antes do QR
+ * (task 101-F): a sessão `aal1` de uma conta sem fator fica no navegador, e num computador compartilhado
+ * quem abrisse o Hub em seguida cairia na ativação da conta alheia e cadastraria o próprio celular.
+ * Lido da sessão local (`getSession`), sem ida à rede.
+ */
+export async function emailDaSessao({ cliente }: Pick<Dependencias, 'cliente'> = {}): Promise<string | null> {
+	const supabase = cliente ?? obterClienteAuth()
+	const { data } = await supabase.auth.getSession()
+	return data.session?.user?.email ?? null
 }

@@ -5,10 +5,19 @@ import { useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { navegar } from '@/lib/hub/navegacao'
-import { ehCorridaPelaUnidade, mensagemDaNovaNegociacao, unidadeMarcada } from '@/lib/hub/novaNegociacao'
+import {
+	clienteDaUrl,
+	ehCorridaPelaUnidade,
+	empreendimentoSaiuDaVenda,
+	explicacaoDaCorrida,
+	mensagemDaNovaNegociacao,
+	unidadeMarcada,
+} from '@/lib/hub/novaNegociacao'
 import { detalheDoImovel, rotuloDaPreferencia } from '@/lib/hub/preferenciaDeAndar'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
+import { Painel } from '../../Painel'
+import { TelaHub } from '../../TelaHub'
 import { NovaNegociacao } from '../NovaNegociacao'
 import type { UnidadeTomadaProps } from '../UnidadeTomada'
 import { NAVBAR_DO_CORRETOR } from './navbar'
@@ -45,7 +54,8 @@ export function NovaNegociacaoConectada({
 	interesseId = null,
 }: {
 	iniciais: string
-	clienteId: string
+	/** O `?cliente=` cru: sem ele, ou fora do formato de UUID, a tela não chama a API. */
+	clienteId: string | null
 	/** `?interesse=`: a linha clicada na B05. */
 	interesseId?: string | null
 }) {
@@ -54,8 +64,9 @@ export function NovaNegociacaoConectada({
 	const [tomada, setTomada] = useState<UnidadeTomadaProps | null>(null)
 	const [erro, setErro] = useState<string | undefined>()
 
+	const clienteDaTela = clienteDaUrl(clienteId)
 	const leitura = useLeitura<NovaNegociacaoLida>(
-		`/hub/corretor/negociacao/nova?clienteId=${encodeURIComponent(clienteId)}`,
+		clienteDaTela ? `/hub/corretor/negociacao/nova?clienteId=${encodeURIComponent(clienteDaTela)}` : null,
 	)
 	const navbar = {
 		ativa: 'clientes' as const,
@@ -63,6 +74,15 @@ export function NovaNegociacaoConectada({
 		...NAVBAR_DO_CORRETOR,
 		acao: { rotulo: 'Iniciar negociação', icone: Handshake },
 	}
+	const navbarSemCliente = { ...navbar, acao: { ...navbar.acao, desabilitado: true as const } }
+	if (!clienteDaTela)
+		return (
+			<TelaHub navbar={navbarSemCliente}>
+				<Painel titulo="Iniciar negociação" acao={{ rotulo: 'Ir para Clientes', href: '/dwhub/clientes' }}>
+					<p className="dwhub-vazio">Escolha o cliente para iniciar a negociação.</p>
+				</Painel>
+			</TelaHub>
+		)
 	if (leitura.estado !== 'pronta')
 		return (
 			<EstadoDaTela
@@ -94,12 +114,25 @@ export function NovaNegociacaoConectada({
 			 * texto na tela: antes o `throw` sumia calado (anexo B, item 2).
 			 */
 			if (!ehCorridaPelaUnidade(falha)) {
+				/**
+				 * O empreendimento saiu da venda: relida, a B07 já o mostra indisponível. A escolha se
+				 * fixa no alvo antes: sem ela, a marcação cairia na primeira opção disponível (outra
+				 * unidade que o corretor não escolheu) e o iniciar voltaria ligado. A releitura se espera,
+				 * para o botão só soltar com a tela já atualizada.
+				 */
+				if (empreendimentoSaiuDaVenda(falha)) {
+					setEscolhido(alvo.interesseId)
+					// o texto só diz "lista atualizada" se a releitura deu certo; o erro entra depois dela
+					const relida = await leitura.recarregarComResultado()
+					setErro(mensagemDaNovaNegociacao(falha, cliente, relida))
+					return
+				}
 				setErro(mensagemDaNovaNegociacao(falha, cliente))
 				return
 			}
 			setTomada({
 				unidade: alvo.unidade,
-				explicacao: `Outra negociação foi iniciada nessa unidade antes de você confirmar. A unidade saiu do estoque e nada foi registrado para o ${cliente.split(' ')[0]}.`,
+				explicacao: explicacaoDaCorrida(falha, cliente),
 				quemFicou: null,
 				alternativas: opcoes
 					.filter(o => o.disponivel && o.interesseId !== alvo.interesseId)
@@ -110,7 +143,7 @@ export function NovaNegociacaoConectada({
 					leitura.recarregar()
 				},
 				aoVerEstoque: () => navegar('/dwhub/imoveis'),
-				aoAvisarCliente: () => navegar(`/dwhub/clientes/${clienteId}`),
+				aoAvisarCliente: () => navegar(`/dwhub/clientes/${clienteDaTela}`),
 				// a unidade saiu do estoque: relida, a B07 já a mostra indisponível
 				aoFechar: () => {
 					setTomada(null)

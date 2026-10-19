@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
 import {
+	mensagemDoContrato,
 	mensagemDoErro,
 	mensagemDoErroDaEntrega,
 	mensagemDoErroDoAssinado,
@@ -82,7 +83,6 @@ describe('hub · erros das ações do financiamento (fase 1E-b)', () => {
 			'ETAPA_NAO_ADMITE_SINALIZACAO',
 			'DOCUMENTACAO_JA_SINALIZADA',
 			'TRANSICAO_DE_PROCESSO_INVALIDA',
-			'PROCESSO_NAO_ENCONTRADO',
 		])
 			expect(mensagemDoErro(new ErroDaApi(409, codigo))).toBe(
 				'A negociação mudou de etapa. Atualize a página.',
@@ -110,11 +110,80 @@ describe('hub · códigos das ações que não podem cair no genérico', () => {
 		[409, 'CORRECAO_EM_ABERTO'],
 		[404, 'PDF_DA_SIMULACAO_INEXISTENTE'],
 		[409, 'ARQUIVO_DA_SIMULACAO_NAO_ENCONTRADO'],
+		// task 101, item 5 (A10–A12)
+		[422, 'ENTREVISTA_SO_RENDA_INFORMAL'],
+		[409, 'MARCO_JA_REGISTRADO'],
+		[404, 'FORMULARIO_INEXISTENTE'],
+		// task 101, item 5 (A24, A25)
+		[404, 'PROCESSO_NAO_ENCONTRADO'],
+		[422, 'VENDA_INVALIDA'],
 	] as const) {
 		it(`${codigo} tem texto próprio`, () => {
 			expect(mensagemDoErro(new ErroDaApi(status, codigo))).not.toBe(GENERICA)
 		})
 	}
+
+	/** Task 101, item 5 (A13): o contrato tem o próprio texto para a unidade que mudou. */
+	it('UNIDADE_INDISPONIVEL no contrato tem texto próprio', () => {
+		expect(mensagemDoContrato(new ErroDaApi(409, 'UNIDADE_INDISPONIVEL'))).not.toBe(GENERICA)
+	})
+
+	/** A24: o processo saiu do alcance; recarregar leva à tela de não encontrado, não a outra etapa. */
+	it('o processo que saiu do alcance diz que não está mais ao alcance', () => {
+		expect(mensagemDoErro(new ErroDaApi(404, 'PROCESSO_NAO_ENCONTRADO'))).toBe(
+			'Este processo não está mais ao seu alcance. Atualize a página.',
+		)
+	})
+
+	/** A25: a venda inválida do contrato fala do valor do imóvel e da comissão, não só da unidade. */
+	it('a venda inválida do contrato pede ao Gerente o valor do imóvel e a comissão', () => {
+		expect(mensagemDoContrato(new ErroDaApi(422, 'VENDA_INVALIDA'))).toBe(
+			'O valor desta venda é inválido. Peça ao Gerente para conferir o valor do imóvel e a comissão, e registre o contrato de novo.',
+		)
+	})
+
+	/** A10: a entrevista é só da renda informal; a B08 relê junto. */
+	it('a entrevista sem renda informal diz por que o processo não a pede', () => {
+		expect(mensagemDoErro(new ErroDaApi(422, 'ENTREVISTA_SO_RENDA_INFORMAL'))).toBe(
+			'Este cliente não tem renda informal declarada, então o processo não pede entrevista. A tela foi atualizada.',
+		)
+	})
+
+	/** A11: no mapa comum, o marco é o da entrevista; o do assinado fica no mapa dele. */
+	it('a entrevista já registrada diz que a tela foi atualizada', () => {
+		expect(mensagemDoErro(new ErroDaApi(409, 'MARCO_JA_REGISTRADO'))).toBe(
+			'A entrevista já foi registrada neste processo. A tela foi atualizada.',
+		)
+		expect(mensagemDoErroDoAssinado(new ErroDaApi(409, 'MARCO_JA_REGISTRADO'))).toBe(
+			'O formulário assinado já foi registrado. A tela já foi atualizada.',
+		)
+	})
+
+	/** A12: o formulário liberado sumiu do storage; o botão some da B08. */
+	it('o formulário que sumiu pede ao correspondente para liberar de novo', () => {
+		expect(mensagemDoErro(new ErroDaApi(404, 'FORMULARIO_INEXISTENTE'))).toBe(
+			'O formulário não está mais disponível no Hub. Peça ao correspondente para liberar de novo.',
+		)
+	})
+
+	/** A13: só no contrato; nos outros usos, o "Escolha outra." de hoje fica. */
+	it('a unidade que mudou no contrato pede o Gerente, sem mudar os outros usos', () => {
+		expect(mensagemDoContrato(new ErroDaApi(409, 'UNIDADE_INDISPONIVEL'))).toBe(
+			'A unidade desta negociação mudou de situação no estoque, e o contrato não foi registrado. Avise o Gerente.',
+		)
+		expect(mensagemDoErro(new ErroDaApi(409, 'UNIDADE_INDISPONIVEL'))).toBe(
+			'Essa unidade não está mais disponível. Escolha outra.',
+		)
+	})
+
+	it('o contrato usa o mapa comum para o resto, como o PROCESSO_JA_ABERTO', () => {
+		expect(mensagemDoContrato(new ErroDaApi(409, 'PROCESSO_JA_ABERTO'))).toBe(
+			mensagemDoErro(new ErroDaApi(409, 'PROCESSO_JA_ABERTO')),
+		)
+		expect(mensagemDoContrato(new ErroDaApi(403, 'NAO_AUTORIZADO'))).toBe(
+			'Você não tem permissão para fazer isso.',
+		)
+	})
 
 	/** Review da #188: a unidade de R$ 0 não assina contrato (a API responde 422 VENDA_INVALIDA). */
 	it('o contrato numa unidade de valor inválido pede o Gerente', () => {

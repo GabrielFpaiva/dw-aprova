@@ -237,6 +237,15 @@ describe('hub · C04 · erro ao salvar a simulação', () => {
 			'A negociação deste processo foi encerrada: não há mais o que registrar nele.',
 		)
 	})
+	/** A26: o PDF anexado na C04 sumiu do Hub ou deixou de servir; salvar de novo não resolve. */
+	it('o PDF que sumiu ou não serve pede para anexar de novo', () => {
+		expect(mensagemDoErroAoSalvar(new ErroDaApi(409, 'PDF_NAO_ENVIADO'))).toBe(
+			'O PDF da simulação não está mais no Hub. Anexe o PDF de novo antes de salvar.',
+		)
+		expect(mensagemDoErroAoSalvar(new ErroDaApi(422, 'PDF_INVALIDO'))).toBe(
+			'O PDF anexado não serve mais. Anexe o PDF da simulação de novo.',
+		)
+	})
 	it('o resto continua pedindo para conferir os valores', () => {
 		expect(mensagemDoErroAoSalvar(new ErroDaApi(500, null))).toBe(
 			'Não foi possível salvar. Confira os valores e tente de novo.',

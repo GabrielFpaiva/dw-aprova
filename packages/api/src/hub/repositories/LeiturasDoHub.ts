@@ -399,7 +399,13 @@ export interface UnidadesLidas {
 	}[]
 }
 
-export const ABAS_DA_EQUIPE = ['CORRETORES', 'CORRESPONDENTES', 'ADMINISTRADORES', 'DESATIVADOS'] as const
+export const ABAS_DA_EQUIPE = [
+	'CORRETORES',
+	'CORRESPONDENTES',
+	'ADMINISTRADORES',
+	'FINANCEIRO',
+	'DESATIVADOS',
+] as const
 export type AbaDaEquipe = (typeof ABAS_DA_EQUIPE)[number]
 
 export const ACOES_DA_EQUIPE = [
@@ -570,6 +576,8 @@ export interface LeadDoCorretorLido {
 	observacao: string | null
 	/** O encerrado não se libera: primeiro volta para a fila (B02, coluna AÇÕES). */
 	podeLiberar: boolean
+	/** O "Encerrar" da B02: a máquina de estados do lead deixa ir a `SEM_POSSIBILIDADE` (`Lead.TRANSICOES`). */
+	podeEncerrar: boolean
 	/**
 	 * Para onde o botão "Registrar" leva este lead, ou null quando o domínio não tem para onde —
 	 * hoje `EM_AVALIACAO`, que só sai por liberação ou encerramento (`Lead.TRANSICOES`). O pen

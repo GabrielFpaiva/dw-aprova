@@ -89,3 +89,11 @@ describe('hub · A09 sem unidade', () => {
 		expect(numerosDaA09(todos).preLancamento.valor).toBe(2)
 	})
 })
+
+describe('hub · B10 cliente fora da carteira (A8)', () => {
+	it('CLIENTE_NAO_ENCONTRADO no registro do interesse manda voltar a Clientes', () => {
+		const texto = mensagemDoInteressePeloEstoque(new ErroDaApi(404, 'CLIENTE_NAO_ENCONTRADO'))
+		expect(texto).toBe('Este cliente não está mais na sua carteira. Volte a Clientes e atualize a página.')
+		expect(texto).not.toBe('Não foi possível registrar o interesse agora. Tente de novo.')
+	})
+})

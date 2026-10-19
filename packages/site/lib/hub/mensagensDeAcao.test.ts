@@ -12,6 +12,7 @@ import { mensagemDoEnvioDaImagem } from './cadastroDoEstoque'
 import { mensagemDaDecisao, mensagemDoDownload } from './decisaoDoDocumento'
 import { mensagemDoCancelamento, mensagemDoPersonalizado } from './documentoPersonalizado'
 import { mensagemDoErroDoProcesso } from './envioAoBanco'
+import { mensagemDaLiberacao } from './errosDoLead'
 import { mensagemDoInteressePeloEstoque } from './estoqueDoCorretor'
 import { mensagemDaFalhaAoSalvarRegras } from './falhaAoSalvarRegras'
 import { textoGeralDaAcao } from './falhas'
@@ -51,6 +52,7 @@ const MAPAS: [string, (erro: unknown) => string][] = [
 	['follow-up', mensagemDoErroDoFollowUp],
 	['equipe (A11)', erro => mensagemDoErroDaEquipe(erro)],
 	['liberação (Gerente)', mensagemDoErroDaLiberacao],
+	['liberação (B03)', mensagemDaLiberacao],
 	['bloqueio', mensagemDoErroDoBloqueio],
 	['convite', mensagemDoErroDoConvite],
 	['decisão do documento (C03)', mensagemDaDecisao],
@@ -82,6 +84,16 @@ describe('hub · o texto geral de uma ação', () => {
 		)
 		expect(mensagemDoDownload(new ErroDaApi(403, 'NAO_AUTORIZADO'))).toBe(
 			'Você não tem permissão para fazer isso.',
+		)
+	})
+
+	/** A15 e A27: o arquivo sumiu do storage e a finalidade "Outro" sem descrição. */
+	it('o arquivo que sumiu e a finalidade sem descrição têm texto próprio', () => {
+		expect(mensagemDoDownload(new ErroDaApi(409, 'ARQUIVO_DO_DOCUMENTO_NAO_ENCONTRADO'))).toBe(
+			'O arquivo deste documento não está mais no armazenamento. Peça ao corretor para anexar de novo.',
+		)
+		expect(mensagemDoDownload(new ErroDaApi(400, 'FINALIDADE_EXIGE_DESCRICAO'))).toBe(
+			'Descreva o motivo do download: a opção Outro motivo pede a descrição.',
 		)
 	})
 

@@ -1,15 +1,20 @@
 'use client'
 
-import { CalendarPlus } from 'lucide-react'
-import { useState } from 'react'
-import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { avisoDoSucesso } from '@/lib/hub/avisoDoSucesso'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import {
 	acoesDaLinha,
 	type EstadoDoInteresse,
 	erroDoCancelamento,
+	esperaAte,
 	mensagemDaVisita,
 	mensagemDoAtendimento,
+	mensagemDoDesfecho,
+	mensagemDoEncerramento,
+	proximoInicioDeVisita,
+	releDepoisDe,
 } from '@/lib/hub/filaDeInteresses'
 import { caminhoComFiltros, lerId, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
 import { data as dataPorExtenso, esperaDesde, iniciais as iniciaisDe } from '@/lib/hub/formatar'
@@ -18,7 +23,7 @@ import { destinoDaNovaNegociacao } from '@/lib/hub/novaNegociacao'
 import { detalheDoImovel } from '@/lib/hub/preferenciaDeAndar'
 import { useAcao } from '@/lib/hub/useAcao'
 import { useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
-import { ErroFlutuante } from '../../AvisoFlutuante'
+import { AvisoFlutuante, ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
 import type { AcaoDaLinha, InteresseNaFila, SituacaoDoInteresse } from '../Interesses'
@@ -96,6 +101,11 @@ function quandoPorExtenso(visita: VisitaLida, unidade: string): string {
 	return `${dia.charAt(0).toUpperCase() + dia.slice(1)}, ${data.slice(0, 5)} às ${hora} · ${unidade}`
 }
 
+/** O diálogo de desfecho ou de encerrar aberto. Guarda o que o diálogo mostra: a releitura pode tirar a linha. */
+type Outro =
+	| { tipo: 'DESFECHO'; visitaId: string; detalhe: string }
+	| { tipo: 'ENCERRAR'; interesseId: string; cliente: string; unidade: string }
+
 /** B05, com os diálogos B06, B11 e B13. */
 export function InteressesConectada({ iniciais }: { iniciais: string }) {
 	const [encerrados, setEncerrados] = useState(false)
@@ -106,6 +116,16 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 	const [texto, setTexto] = useState('')
 	const [salvando, setSalvando] = useState(false)
 	const [erro, setErro] = useState<string | undefined>()
+	const [outro, setOutro] = useState<Outro | null>(null)
+	const [compareceu, setCompareceu] = useState<boolean | null>(null)
+	const [enviandoOutro, setEnviandoOutro] = useState(false)
+	const [erroDoOutro, setErroDoOutro] = useState<string | undefined>()
+	/** A recusa de linha velha que fechou um diálogo, sobre a lista relida até a próxima ação. */
+	const [erroDaTela, setErroDaTela] = useState<string | undefined>()
+	const [aviso, setAviso] = useState<{ texto: string; chave: number } | null>(null)
+	const limparAviso = useCallback(() => setAviso(null), [])
+	/** A trava é uma ref: dois toques no mesmo tick passariam pelo estado antes de ele mudar. */
+	const travaDoOutro = useRef(false)
 	/** "Atender" avança o interesse: um duplo clique avançava duas vezes (varredura de 28/09). */
 	const andamento = useAcao(mensagemDoAtendimento)
 
@@ -120,11 +140,35 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 		// a mesma lista recortada: a troca mantém a tela e a barra do topo avisa
 		{ manterAoTrocar: true },
 	)
+	/**
+	 * O relógio da linha (`acoesDaLinha`) nasce no render, e esta leitura não relê sozinha: um render na hora em
+	 * que a próxima visita começa troca o Cancelar por Registrar desfecho sem F5 nem clique (review do Codex na
+	 * #276). O `setTimeout` tem teto (`esperaAte`): acordado antes, confere a hora e espera de novo.
+	 */
+	const [, setRelogio] = useState(0)
+	const inicioDaProxima =
+		leitura.estado === 'pronta'
+			? (proximoInicioDeVisita(
+					leitura.dados.interesses.map(i => i.visita),
+					new Date(),
+				)?.getTime() ?? null)
+			: null
+	useEffect(() => {
+		if (inicioDaProxima === null) return
+		let espera: ReturnType<typeof setTimeout> | undefined
+		const armar = () => {
+			espera = setTimeout(
+				() => (Date.now() < inicioDaProxima ? armar() : setRelogio(n => n + 1)),
+				esperaAte(new Date(inicioDaProxima), new Date()),
+			)
+		}
+		armar()
+		return () => clearTimeout(espera)
+	}, [inicioDaProxima])
 	const navbar = {
 		ativa: 'clientes' as const,
 		iniciais,
 		...NAVBAR_DO_CORRETOR,
-		acao: { rotulo: 'Agendar visita', icone: CalendarPlus },
 	}
 	if (leitura.estado !== 'pronta')
 		return (
@@ -159,7 +203,31 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 		setAberto({ interesseId, modo })
 	}
 
+	const fecharOutro = () => {
+		setOutro(null)
+		setCompareceu(null)
+		setErroDoOutro(undefined)
+	}
+
 	const agir = async (interesseId: string, acao: AcaoDaLinha['id']) => {
+		setErroDaTela(undefined)
+		if (acao === 'DESFECHO') {
+			const alvo = interesses.find(i => i.id === interesseId)
+			if (!alvo?.visita) return
+			setCompareceu(null)
+			setErroDoOutro(undefined)
+			return setOutro({
+				tipo: 'DESFECHO',
+				visitaId: alvo.visita.id,
+				detalhe: quandoPorExtenso(alvo.visita, alvo.unidade),
+			})
+		}
+		if (acao === 'ENCERRAR') {
+			const alvo = interesses.find(i => i.id === interesseId)
+			if (!alvo) return
+			setErroDoOutro(undefined)
+			return setOutro({ tipo: 'ENCERRAR', interesseId, cliente: alvo.cliente, unidade: alvo.unidade })
+		}
 		if (acao === 'AGENDAR') return abrir(interesseId, 'AGENDAR')
 		if (acao === 'REAGENDAR') return abrir(interesseId, 'REAGENDAR')
 		if (acao === 'CANCELAR') return abrir(interesseId, 'CANCELAR')
@@ -177,6 +245,53 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 				await leitura.recarregar()
 			}
 		})
+	}
+
+	/**
+	 * Confirma o desfecho ou o encerramento. Feito: relê, fecha e avisa, dizendo se a lista não foi relida
+	 * (`avisoDoSucesso`). Recusa de linha velha ou falha depois do commit (`releDepoisDe`): relê, fecha e
+	 * deixa o texto sobre a lista relida (padrão do `confirmarLiberacao`; "Diálogo que sobrevive
+	 * à ação que o abriu", #129). Outra recusa: o texto fica no diálogo, aberto. A trava só solta depois da
+	 * releitura e do fechamento: um segundo toque durante a releitura mandava o POST de novo.
+	 */
+	const confirmarOutro = async () => {
+		if (!outro || travaDoOutro.current) return
+		if (outro.tipo === 'DESFECHO' && compareceu === null) return
+		travaDoOutro.current = true
+		setEnviandoOutro(true)
+		setErroDoOutro(undefined)
+		const mensagem = outro.tipo === 'DESFECHO' ? mensagemDoDesfecho : mensagemDoEncerramento
+		try {
+			try {
+				if (outro.tipo === 'DESFECHO') {
+					await chamarApi(`/visitas/${outro.visitaId}/desfecho`, { metodo: 'POST', corpo: { compareceu } })
+				} else {
+					await chamarApi(`/interesses/${outro.interesseId}/encerrar`, { metodo: 'POST' })
+				}
+			} catch (falha) {
+				if (releDepoisDe(falha)) {
+					// "A lista foi atualizada." só se a releitura deu certo (#226)
+					const relida = await leitura.recarregarComResultado()
+					fecharOutro()
+					setErroDaTela(mensagem(falha, relida))
+				} else {
+					setErroDoOutro(mensagem(falha))
+				}
+				return
+			}
+			const relida = await leitura.recarregarComResultado()
+			fecharOutro()
+			setAviso({
+				texto: avisoDoSucesso(
+					outro.tipo === 'DESFECHO' ? 'Desfecho registrado.' : 'Interesse encerrado.',
+					relida,
+				),
+				chave: Date.now(),
+			})
+		} finally {
+			travaDoOutro.current = false
+			setEnviandoOutro(false)
+		}
 	}
 
 	const confirmar = async () => {
@@ -216,9 +331,17 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 			await leitura.recarregar()
 			fechar()
 		} catch (falha) {
-			setErro(mensagemDaVisita(falha))
-			// A lista pode estar velha (visita ou interesse mudou em outra tela): relê por trás do diálogo.
-			if (falha instanceof ErroDaApi && falha.status === 409) leitura.recarregar()
+			if (releDepoisDe(falha)) {
+				// A visita ou o interesse mudou em outra tela (404/409), ou a falha veio depois do commit e a ação pode
+				// já estar gravada (o diálogo aberto oferecia repeti-la; revisão da PR B, task 101). O diálogo depende
+				// da linha, que a releitura pode tirar ou deixar sem visita (e o Reagendar mandaria /visitas/undefined).
+				// Fecha e deixa o texto na tela.
+				const relida = await leitura.recarregarComResultado()
+				fechar()
+				setErroDaTela(mensagemDaVisita(falha, relida))
+			} else {
+				setErro(mensagemDaVisita(falha))
+			}
 		} finally {
 			setSalvando(false)
 		}
@@ -231,7 +354,7 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 		unidade: descrever(i),
 		quando: esperaDesde(i.desdeEm, agora),
 		situacao: i.visita ? 'VISITA_MARCADA' : SITUACAO[i.estado],
-		acoes: acoesDaLinha(i.estado, i.visita !== null),
+		acoes: acoesDaLinha(i.estado, i.visita, agora),
 	}))
 
 	return (
@@ -252,6 +375,31 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 				}}
 				aoAgir={agir}
 				ocupada={andamento.ocupada}
+				desfecho={
+					outro?.tipo === 'DESFECHO'
+						? {
+								detalhe: outro.detalhe,
+								escolha: compareceu,
+								enviando: enviandoOutro,
+								erro: erroDoOutro,
+								aoEscolher: setCompareceu,
+								aoVoltar: fecharOutro,
+								aoConfirmar: confirmarOutro,
+							}
+						: undefined
+				}
+				encerrar={
+					outro?.tipo === 'ENCERRAR'
+						? {
+								cliente: outro.cliente,
+								unidade: outro.unidade,
+								enviando: enviandoOutro,
+								erro: erroDoOutro,
+								aoVoltar: fecharOutro,
+								aoConfirmar: confirmarOutro,
+							}
+						: undefined
+				}
 				visita={
 					escolhido && aberto
 						? {
@@ -280,7 +428,8 @@ export function InteressesConectada({ iniciais }: { iniciais: string }) {
 						: undefined
 				}
 			/>
-			<ErroFlutuante texto={andamento.erro} />
+			<ErroFlutuante texto={erroDaTela ?? andamento.erro} />
+			<AvisoFlutuante texto={aviso?.texto ?? null} chave={aviso?.chave} aoSumir={limparAviso} />
 		</EsmaeceAoRecarregar>
 	)
 }

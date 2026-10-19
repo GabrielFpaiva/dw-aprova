@@ -24,6 +24,10 @@ services:
         sync: false
       - key: AUTH_JWT_SECRET
         sync: false
+      # Task 101-F: só "true" recusa (401) a sessão do Hub sem o segundo fator. Liga-se no painel, depois de
+      # NEXT_PUBLIC_EXIGIR_2FA=true na Vercel e de todos terem ativado o fator; sem valor aqui, vale desligado.
+      - key: AUTH_EXIGIR_AAL2
+        sync: false
       - key: CLIENTE_TOKEN_SECRET
         sync: false
       - key: IDENTIFICACAO_PEPPER

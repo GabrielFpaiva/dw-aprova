@@ -50,7 +50,14 @@ async function montar(page: Page, recusa?: string, status = 422) {
 					convitesPendentes: 0,
 					conviteMaisAntigoEm: null,
 				},
-				contagem: { TODOS: 4, CORRETORES: 2, CORRESPONDENTES: 2, ADMINISTRADORES: 0, DESATIVADOS: 0 },
+				contagem: {
+					TODOS: 4,
+					CORRETORES: 2,
+					CORRESPONDENTES: 2,
+					ADMINISTRADORES: 0,
+					FINANCEIRO: 0,
+					DESATIVADOS: 0,
+				},
 				pessoas: pessoas.map(p => ({
 					...p,
 					ultimaAtividadeEm: null,

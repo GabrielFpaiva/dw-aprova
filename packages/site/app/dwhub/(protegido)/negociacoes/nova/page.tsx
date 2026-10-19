@@ -8,7 +8,7 @@ import { ExigePapel } from '@/components/hub/gerente/conectadas/ExigePapel'
 /** Quem inicia negociação é o corretor da carteira: `?cliente=` diz de quem, e `?interesse=` qual unidade. */
 function Tela() {
 	const busca = useSearchParams()
-	const cliente = busca.get('cliente') ?? ''
+	const cliente = busca.get('cliente')
 	const interesse = busca.get('interesse')
 	return (
 		<ExigePapel papeis={['CORRETOR']} pagina="Iniciar negociação">

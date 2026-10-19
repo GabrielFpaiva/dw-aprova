@@ -2,10 +2,12 @@
 
 import { Pause } from 'lucide-react'
 import { useState } from 'react'
-import { chamarApi, useLeitura } from '@/lib/hub/api'
+import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { mensagemDaDisponibilidade } from '@/lib/hub/disponibilidade'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { mensagemAoSalvar } from '@/lib/hub/falhas'
 import { iniciais as iniciaisDe } from '@/lib/hub/formatar'
+import { usePerfil } from '@/lib/hub/perfil'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { Disponibilidade } from '../Disponibilidade'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
@@ -37,6 +39,7 @@ interface Preferencias {
 export function DisponibilidadeConectada({ iniciais, id }: { iniciais: string; id: string }) {
 	const leitura = useLeitura<DisponibilidadeLida>('/hub/correspondente/disponibilidade')
 	const preferencias = useLeitura<Preferencias>('/notificacoes/preferencias')
+	const { recarregar: relerPerfil } = usePerfil()
 	const [salvando, setSalvando] = useState(false)
 	const [erro, setErro] = useState<string | undefined>()
 	// O valor pedido, na tela enquanto a escrita e a releitura não voltam: sem ele, o interruptor
@@ -72,7 +75,14 @@ export function DisponibilidadeConectada({ iniciais, id }: { iniciais: string; i
 			})
 			await leitura.recarregar()
 		} catch (e) {
-			setErro(mensagemAoSalvar(e))
+			setErro(mensagemDaDisponibilidade(e))
+			// A17: a pessoa deixou de ser correspondente (outro Gerente trocou o papel). Relê a tela e o perfil: a
+			// escrita não relê `/equipe/me`, e só o perfil novo faz o `ExigePapel` tirá-la da C06 (review do Codex
+			// na #276)
+			if (e instanceof ErroDaApi && e.codigo === 'DISPONIBILIDADE_NAO_SE_APLICA') {
+				void leitura.recarregar()
+				relerPerfil()
+			}
 		} finally {
 			setDisponivelPedido(null)
 			setSalvando(false)

@@ -50,7 +50,7 @@ describe('migrations 0040 e 0041 · a renda sai da jornada para o cliente', () =
 
 		expect(await Promise.all(ids.map(rendaDe))).toEqual(['FORMAL', 'INFORMAL', null, null])
 		const coluna = await db.execute(
-			sql`select 1 from information_schema.columns where table_name = 'jornada' and column_name = 'tipo_renda'`,
+			sql`select 1 from information_schema.columns where table_schema = current_schema() and table_name = 'jornada' and column_name = 'tipo_renda'`,
 		)
 		expect(coluna.rows).toHaveLength(0)
 	})

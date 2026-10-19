@@ -23,7 +23,14 @@ export const Padrao: StoryObj<typeof Equipe> = {
 		corretores: { valor: 8, detalhe: '2 sem lead novo há 7 dias' },
 		correspondentes: { valor: 3, detalhe: 'carga média de 17 processos' },
 		convites: { valor: 2, detalhe: 'enviados há 3 dias' },
-		contagem: { TODOS: 14, CORRETORES: 8, CORRESPONDENTES: 3, ADMINISTRADORES: 2, DESATIVADOS: 1 },
+		contagem: {
+			TODOS: 14,
+			CORRETORES: 8,
+			CORRESPONDENTES: 3,
+			ADMINISTRADORES: 2,
+			FINANCEIRO: 0,
+			DESATIVADOS: 1,
+		},
 		abaAtiva: 'TODOS',
 		pessoas: [
 			{

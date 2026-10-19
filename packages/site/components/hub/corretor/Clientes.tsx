@@ -154,7 +154,11 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 					aoMudar={props.aoBuscar}
 				/>
 			</Abas>
-			<Painel titulo="Carteira" subtitulo="Etapa comercial mais recente de cada cliente">
+			<Painel
+				titulo="Carteira"
+				subtitulo="Etapa comercial mais recente de cada cliente"
+				acao={{ rotulo: 'Interesses', href: '/dwhub/interesses' }}
+			>
 				<Tabela
 					respiro={12}
 					vazio={

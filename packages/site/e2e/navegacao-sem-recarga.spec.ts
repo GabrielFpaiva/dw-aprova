@@ -171,7 +171,7 @@ test.describe('Hub · navegação sem recarregar a página', () => {
 		await expect(page.getByText('Interesse recebido').first()).toBeVisible({ timeout: 200 })
 	})
 
-	test('um controle ainda sem destino leva à G06 sem recarregar, e o Voltar volta', async ({ page }) => {
+	test('o link do painel da B02 leva ao follow-up mensal sem recarregar', async ({ page }) => {
 		const carregamentos = contarCarregamentos(page)
 		await montarApi(page)
 		await entrar(page)
@@ -192,16 +192,28 @@ test.describe('Hub · navegação sem recarregar a página', () => {
 		)
 		await page.getByRole('navigation').getByRole('link', { name: 'Leads' }).click()
 		await expect(page).toHaveURL(/\/dwhub\/leads$/)
-		// a ação da navbar dos leads do corretor ainda é uma pendência (`pendente()`); o "Iniciar
-		// negociação" do estoque, o exemplo de antes, ganhou diálogo em 29/09 (A6)
-		await page.getByRole('button', { name: 'Registrar contato' }).click()
-		await expect(page).toHaveURL(/\/dwhub\/em-construcao\/registrar-contato-pela-navbar$/)
-
-		// o `referrer` é o do login; quem diz que o passo anterior é do Hub é a navegação no client
-		await page.getByRole('button', { name: 'Voltar' }).click()
-		await expect(page).toHaveURL(/\/dwhub\/leads$/)
+		// nenhum controle do Hub leva mais à G06 (task 101); o link do painel "Fila de leads" é um `Link`,
+		// que navega pelo router: o documento não carrega de novo
+		await page.getByRole('link', { name: 'Follow-up mensal' }).click()
+		await expect(page).toHaveURL(/\/dwhub\/follow-ups$/)
 
 		expect(carregamentos.total).toBe(1)
+	})
+	/**
+	 * A G06 só se alcança pelo endereço (nenhum controle do Hub leva a ela desde a task 101). Aberta assim, o
+	 * "Voltar" não tem passo anterior do Hub e vai ao início pelo router: o documento não carrega de novo.
+	 */
+	test('o Voltar da G06, aberta pelo endereço, vai ao início sem recarregar a página', async ({ page }) => {
+		await montarApi(page)
+		await entrar(page)
+		await page.goto('/dwhub/em-construcao/registrar-contato-pela-navbar')
+		await expect(page.getByRole('button', { name: 'Voltar' })).toBeVisible()
+
+		const carregamentos = contarCarregamentos(page)
+		await page.getByRole('button', { name: 'Voltar' }).click()
+		await expect(page).toHaveURL(/\/dwhub$/)
+
+		expect(carregamentos.total).toBe(0)
 	})
 	/**
 	 * A sessão cai com a pessoa no Hub e a "sem permissão" manda para o login. Sem recarregar, o cache

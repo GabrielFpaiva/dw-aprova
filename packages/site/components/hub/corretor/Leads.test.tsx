@@ -127,3 +127,75 @@ describe('hub · B02 · envios do Gerente', () => {
 		if (primeiro.href) expect(html).toContain('dwhub-celula-link')
 	})
 })
+
+/** Task 101 (item 3): o "Encerrar" só na linha que a API diz que pode encerrar; ausente conta como não. */
+describe('hub · B02 · encerrar o lead', () => {
+	const base = Padrao.args as PropsDaB02
+	const primeiro = base.leads[0]!
+	const encerrar = (html: string) => html.match(/<button[^>]*>Encerrar<\/button>/g) ?? []
+
+	it('a fila do pen tem "Encerrar" nas cinco linhas que podem, e não na Sem possibilidade', () => {
+		expect(encerrar(renderToStaticMarkup(<Leads {...base} />))).toHaveLength(5)
+	})
+
+	it('o link é de perigo e vem depois do "Liberar"', () => {
+		const html = renderToStaticMarkup(<Leads {...base} leads={[{ ...primeiro, podeEncerrar: true }]} />)
+		const [link] = encerrar(html)
+		expect(link).toContain('data-tom="danger"')
+		expect(html.indexOf('>Liberar<')).toBeLessThan(html.indexOf('>Encerrar<'))
+	})
+
+	it('sem podeEncerrar (a API de antes), a linha fica sem o link', () => {
+		const { podeEncerrar: _, ...semCampo } = { ...primeiro, podeEncerrar: true }
+		expect(encerrar(renderToStaticMarkup(<Leads {...base} leads={[semCampo]} />))).toHaveLength(0)
+		expect(
+			encerrar(renderToStaticMarkup(<Leads {...base} leads={[{ ...primeiro, podeEncerrar: false }]} />)),
+		).toHaveLength(0)
+	})
+
+	/** O pen dá 230 à coluna AÇÕES (era 190), com espaço para o terceiro link, na B02, na B03 e na B03.1. */
+	it('a coluna AÇÕES tem 230', () => {
+		expect(renderToStaticMarkup(<Leads {...base} />)).toContain('--coluna-largura:230px')
+	})
+})
+
+/** Task 101: o diálogo de Liberar segue o padrão dos diálogos da PR A enquanto envia. */
+describe('hub · B03 · liberando', () => {
+	const botaoCom = (html: string, texto: string) =>
+		(html.match(/<button[\s\S]*?<\/button>/g) ?? []).find(b => b.includes(texto)) ?? ''
+	const liberacao = {
+		lead: 'Ana Paula Moreira · CPF •••.318.•••-••',
+		explicacao: 'O lead foi bloqueado.',
+		motivo: 'Comprovou renda.',
+		registro: 'Registro imutável',
+	}
+
+	it('enviando, o primário gira sem disabled nativo e o Cancelar desliga', () => {
+		const html = renderToStaticMarkup(<Liberacao {...liberacao} liberando />)
+		const primario = botaoCom(html, 'Liberando…')
+		expect(primario).not.toMatch(/\sdisabled=""/)
+		expect(primario).toContain('aria-busy="true"')
+		expect(primario).toContain('aria-disabled="true"')
+		expect(botaoCom(html, 'Cancelar')).toMatch(/\sdisabled=""/)
+		expect(html).toMatch(/role="dialog"[^>]*aria-busy="true"|aria-busy="true"[^>]*role="dialog"/)
+	})
+
+	it('enviando com o motivo vazio, o primário só gira (sem disabled nativo) e o motivo fica só leitura', () => {
+		const html = renderToStaticMarkup(<Liberacao {...liberacao} liberando motivo="" />)
+		const primario = botaoCom(html, 'Liberando…')
+		expect(primario).toContain('aria-busy="true"')
+		expect(primario).not.toMatch(/\sdisabled=""/)
+		expect(html).toMatch(/<textarea[^>]*readOnly=""|<textarea[^>]*readonly=""/)
+	})
+
+	it('parado, o motivo é editável', () => {
+		const html = renderToStaticMarkup(<Liberacao {...liberacao} />)
+		expect(html).not.toMatch(/<textarea[^>]*readonly=""/i)
+	})
+
+	it('sem motivo, o primário desliga; parado, o Cancelar não', () => {
+		const html = renderToStaticMarkup(<Liberacao {...liberacao} motivo="  " />)
+		expect(botaoCom(html, 'Liberar continuação')).toMatch(/\sdisabled=""/)
+		expect(botaoCom(html, 'Cancelar')).not.toMatch(/\sdisabled=""/)
+	})
+})

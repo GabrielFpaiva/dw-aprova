@@ -1054,6 +1054,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					count(*) filter (where ativo and papel = 'CORRETOR')::int as "CORRETORES",
 					count(*) filter (where ativo and papel = 'CORRESPONDENTE')::int as "CORRESPONDENTES",
 					count(*) filter (where ativo and papel = 'GERENTE')::int as "ADMINISTRADORES",
+					count(*) filter (where ativo and papel = 'FINANCEIRO')::int as "FINANCEIRO",
 					count(*) filter (where not ativo)::int as "DESATIVADOS",
 					-- "Todos" é a lista sem filtro: todo usuário, de qualquer papel (FINANCEIRO incluído).
 					count(*)::int as "TODOS"
@@ -1067,7 +1068,15 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			CORRETORES: sql`ativo and papel = 'CORRETOR'`,
 			CORRESPONDENTES: sql`ativo and papel = 'CORRESPONDENTE'`,
 			ADMINISTRADORES: sql`ativo and papel = 'GERENTE'`,
+			FINANCEIRO: sql`ativo and papel = 'FINANCEIRO'`,
 			DESATIVADOS: sql`not ativo`,
+		}
+		/** Papel do convite pendente que cada aba mostra; aba fora do mapa não lista convite. */
+		const papelDoConvite: Partial<Record<AbaDaEquipe, string>> = {
+			CORRETORES: 'CORRETOR',
+			CORRESPONDENTES: 'CORRESPONDENTE',
+			ADMINISTRADORES: 'GERENTE',
+			FINANCEIRO: 'FINANCEIRO',
 		}
 		const linhas = (
 			await db.execute<{
@@ -1086,7 +1095,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		).rows
 
 		const convites =
-			aba && aba !== 'CORRETORES' && aba !== 'CORRESPONDENTES' && aba !== 'ADMINISTRADORES'
+			aba && !papelDoConvite[aba]
 				? []
 				: (
 						await db.execute<{ id: string; nome: string; email: string; papel: string }>(sql`
@@ -1095,7 +1104,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 									(case when papel = 'DONO' then 'GERENTE' else papel end) as papel
 								from convite where aceito_em is null
 							) c
-							${aba ? sql`where papel = ${aba === 'CORRETORES' ? 'CORRETOR' : aba === 'CORRESPONDENTES' ? 'CORRESPONDENTE' : 'GERENTE'}` : sql``}
+							${aba ? sql`where papel = ${papelDoConvite[aba]}` : sql``}
 							order by nome
 						`)
 					).rows
@@ -1166,6 +1175,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				CORRETORES: Number(n.CORRETORES ?? 0),
 				CORRESPONDENTES: Number(n.CORRESPONDENTES ?? 0),
 				ADMINISTRADORES: Number(n.ADMINISTRADORES ?? 0),
+				FINANCEIRO: Number(n.FINANCEIRO ?? 0),
 				DESATIVADOS: Number(n.DESATIVADOS ?? 0),
 			},
 			pessoas,

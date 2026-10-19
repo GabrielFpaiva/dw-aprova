@@ -305,6 +305,9 @@ const ERRO_AO_SALVAR: Record<string, string> = {
 		'O processo não está mais na simulação. Volte ao processo e confira a etapa.',
 	NEGOCIACAO_ENCERRADA: 'A negociação deste processo foi encerrada: não há mais o que registrar nele.',
 	PROCESSO_NAO_ENCONTRADO: 'Este processo não está mais com você. Volte para a lista de financiamentos.',
+	// task 101, A26: o PDF anexado no passo 1 não está mais no Hub, ou deixou de ser um PDF
+	PDF_NAO_ENVIADO: 'O PDF da simulação não está mais no Hub. Anexe o PDF de novo antes de salvar.',
+	PDF_INVALIDO: 'O PDF anexado não serve mais. Anexe o PDF da simulação de novo.',
 }
 
 /**

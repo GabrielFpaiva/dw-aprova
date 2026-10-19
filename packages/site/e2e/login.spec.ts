@@ -58,9 +58,7 @@ test.describe('Tela 01 · Login', () => {
 		await expect(page.locator('.dwhub-login-erro')).toContainText('Muitas tentativas. Aguarde alguns minutos')
 	})
 
-	test('login sem 2FA cadastrado é recusado — convite abandonado antes da tela 04b', { tag: '@2fa' }, async ({
-		page,
-	}) => {
+	test('login sem 2FA cadastrado vai à ativação, com a sessão mantida', { tag: '@2fa' }, async ({ page }) => {
 		await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
 
 		await page.goto('/dwhub/login')
@@ -68,10 +66,15 @@ test.describe('Tela 01 · Login', () => {
 		await page.getByLabel('Senha').fill('senha-correta-123')
 		await page.getByRole('button', { name: /^Entrar$/ }).click()
 
-		await expect(page.locator('.dwhub-login-erro')).toContainText(
-			'Sua conta ainda não concluiu a verificação em duas etapas.',
-		)
-		await expect(page).toHaveURL(/\/dwhub\/login/)
+		await expect(page).toHaveURL(/\/dwhub\/ativar-duas-etapas/)
+		await expect(page.getByRole('heading', { name: 'Ative a verificação em duas etapas' })).toBeVisible()
+		await expect(page.getByText('Sua conta ainda não concluiu a verificação em duas etapas.')).toHaveCount(0)
+		// sem signOut: a sessão aal1 fica gravada para o enroll
+		expect(
+			await page.evaluate(() =>
+				Object.keys(localStorage).some(k => k.startsWith('sb-') && k.includes('auth-token')),
+			),
+		).toBe(true)
 	})
 
 	test('login com 2FA ativo vai para a tela de verificação em duas etapas', { tag: '@2fa' }, async ({

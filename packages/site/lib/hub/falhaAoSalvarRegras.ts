@@ -14,5 +14,9 @@ export function mensagemDaFalhaAoSalvarRegras(erro: unknown): string {
 	if (geral) return geral
 	if (erro instanceof ErroDaApi && erro.codigo !== null && BUCKET_FALTANDO.has(erro.codigo))
 		return 'O armazenamento de arquivos não está pronto para este limite. Nada foi alterado — avise o suporte técnico.'
+	if (erro instanceof ErroDaApi && erro.codigo === 'REGRAS_SEM_MUDANCA')
+		return 'Nada mudou em relação ao que já está salvo.'
+	if (erro instanceof ErroDaApi && erro.codigo === 'REGRA_FORA_DO_INTERVALO')
+		return 'Um dos valores está fora do intervalo aceito. Recarregue a página para ver os limites atuais e confira os campos.'
 	return 'Não deu para salvar agora. Nada foi alterado — tente de novo.'
 }

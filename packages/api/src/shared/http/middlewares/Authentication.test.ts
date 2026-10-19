@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import type { AuthenticatedUser } from '@shared/auth/AuthenticatedUser'
 import { Papel } from '@shared/auth/Papel'
 import type { BuscarPerfilDeAcesso, PerfilDeAcesso } from '@shared/auth/PerfilDeAcesso'
@@ -133,5 +133,74 @@ describe('middleware de autenticação', () => {
 		const res = await hono.request('/quem', { headers: { authorization: 'Bearer token-bom' } })
 
 		expect(res.status).toBe(500)
+	})
+})
+
+/**
+ * Task 101-F: com `AUTH_EXIGIR_AAL2=true`, sessão do Hub sem o segundo fator (`aal2`) vale como sessão
+ * inválida: segue anônima, e o Handler responde 401, que o site já manda ao login (e o login, ao fator).
+ */
+describe('middleware de autenticação · exigência do segundo fator', () => {
+	const flagOriginal = process.env.AUTH_EXIGIR_AAL2
+
+	/** Atribuir `undefined` a `process.env` grava a string "undefined"; só `delete` limpa. */
+	function flag(valor: string | undefined): void {
+		if (valor === undefined) delete process.env.AUTH_EXIGIR_AAL2
+		else process.env.AUTH_EXIGIR_AAL2 = valor
+	}
+
+	beforeEach(() => flag(undefined))
+	afterEach(() => flag(flagOriginal))
+
+	const comAal = (aal: AuthenticatedUser['aal']) => async () => ({ ...doToken, aal })
+
+	it('com a flag ligada, segue anônimo quando a sessão do Hub é aal1', async () => {
+		flag('true')
+
+		const { usuario } = await chamar(app({ verificar: comAal('aal1') }), 'Bearer token-bom')
+
+		expect(usuario).toBeNull()
+	})
+
+	it('com a flag ligada, segue anônimo quando o token não diz o nível', async () => {
+		flag('true')
+
+		const { usuario } = await chamar(app({ verificar: comAal(undefined) }), 'Bearer token-bom')
+
+		expect(usuario).toBeNull()
+	})
+
+	it('com a flag ligada, põe no contexto a sessão do Hub que é aal2', async () => {
+		flag('true')
+
+		const { usuario } = await chamar(app({ verificar: comAal('aal2') }), 'Bearer token-bom')
+
+		expect(usuario?.id).toBe(ID)
+	})
+
+	/** O papel que vale é o do banco: quem virou cliente lá não opera o Hub, e não precisa do fator. */
+	it('com a flag ligada, não exige o fator de quem o banco diz que é cliente', async () => {
+		flag('true')
+
+		const { usuario } = await chamar(
+			app({ verificar: comAal('aal1'), perfil: { papel: Papel.CLIENTE, ativo: true } }),
+			'Bearer token-bom',
+		)
+
+		expect(usuario?.papel).toBe(Papel.CLIENTE)
+	})
+
+	it('com a flag desligada, aceita a sessão aal1 como hoje', async () => {
+		const { usuario } = await chamar(app({ verificar: comAal('aal1') }), 'Bearer token-bom')
+
+		expect(usuario?.id).toBe(ID)
+	})
+
+	it('só "true" liga a exigência', async () => {
+		flag('1')
+
+		const { usuario } = await chamar(app({ verificar: comAal('aal1') }), 'Bearer token-bom')
+
+		expect(usuario?.id).toBe(ID)
 	})
 })
