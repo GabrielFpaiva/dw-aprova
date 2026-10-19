@@ -89,6 +89,16 @@ describe('criarApi', () => {
 		])
 	})
 
+	it('o aparelho vai como ANDROID; a remoção é POST', async () => {
+		const { api, pedidos } = apiQueAnota()
+		await api.registrarDispositivo('tk')
+		await api.removerDispositivo('tk')
+		expect(pedidos).toEqual([
+			{ url: 'http://api/dispositivos', metodo: 'POST', corpo: { token: 'tk', plataforma: 'ANDROID' } },
+			{ url: 'http://api/dispositivos/remocao', metodo: 'POST', corpo: { token: 'tk' } },
+		])
+	})
+
 	it('a vitrine é pública', async () => {
 		const { api, pedidos } = apiQueAnota()
 		await api.vitrine()

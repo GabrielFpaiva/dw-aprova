@@ -63,6 +63,10 @@ export function criarApi(c: Cliente) {
 		}) => c.pedir<{ documentoId: string; uploadUrl: string; expiresAt: string }>('/meus-documentos', post(p)),
 		confirmarEnvioDaLeva: (id: string) =>
 			c.pedir<{ situacao: string }>(`/meus-documentos/${encodeURIComponent(id)}/confirmar`, post({})),
+		/** Só Android nesta task (decisão 5). O cliente vem do token curto, nunca do corpo. */
+		registrarDispositivo: (token: string) => c.pedir('/dispositivos', post({ token, plataforma: 'ANDROID' })),
+		/** `POST`, e não `DELETE`: o `DELETE` não lê corpo, e o token vai no corpo. */
+		removerDispositivo: (token: string) => c.pedir('/dispositivos/remocao', post({ token })),
 	}
 }
 

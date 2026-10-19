@@ -1,0 +1,98 @@
+import type { Lembrete } from './lembrete'
+
+/** O que o app usa do `@capacitor/push-notifications` (`pluginNativo.ts`), sem o tipo do plugin vazar para cá. */
+export interface PluginDePush {
+	permissao(): Promise<'concedida' | 'negada' | 'perguntar'>
+	pedirPermissao(): Promise<boolean>
+	registrar(): Promise<void>
+	aoReceberToken(f: (token: string) => void): void
+	aoTocar(f: () => void): void
+}
+
+type Dependencias = {
+	/** `VITE_PUSH=true` e plataforma nativa (decisão 5). Sem isso, nada do plugin carrega. */
+	ligado: boolean
+	plugin: () => Promise<PluginDePush>
+	api: {
+		registrarDispositivo(token: string): Promise<unknown>
+		removerDispositivo(token: string): Promise<unknown>
+	}
+	lembrete: Pick<Lembrete, 'perguntado' | 'marcar'>
+}
+
+/**
+ * O push de visita (task 31, decisões 4 e 5). O token fica em memória (plano R5): o plugin o entrega de novo a cada
+ * registro, e o "Sair" remove o desta execução. Toda falha do plugin (sem Firebase, sem permissão) é engolida aqui:
+ * aviso é enfeite, e o app segue sem ele (Review Focus 5).
+ */
+export class Push {
+	aoTocarNaNotificacao: () => void = () => {}
+	private token: string | null = null
+	private carregado: Promise<PluginDePush | null> | null = null
+	/** Por sessão, e não por execução: o "Sair" volta a zero, e quem entra de novo registra de novo (I6). */
+	private iniciou = false
+
+	constructor(private readonly d: Dependencias) {}
+
+	private plugin(): Promise<PluginDePush | null> {
+		this.carregado ??= this.d.ligado
+			? this.d
+					.plugin()
+					.then(p => {
+						p.aoReceberToken(token => {
+							this.token = token
+							void this.d.api.registrarDispositivo(token).catch(() => undefined)
+						})
+						p.aoTocar(() => this.aoTocarNaNotificacao())
+						return p
+					})
+					.catch(() => null)
+			: Promise.resolve(null)
+		return this.carregado
+	}
+
+	/** No começo de cada sessão: com a permissão já dada, registra. Sem ela, não pergunta sozinho. */
+	async iniciar(): Promise<void> {
+		if (this.iniciou) return
+		this.iniciou = true
+		const p = await this.plugin()
+		try {
+			if (p && (await p.permissao()) === 'concedida') await p.registrar()
+		} catch {
+			// sem Firebase o registro falha: o app segue sem aviso
+		}
+	}
+
+	/** A pré-pergunta da 17: uma vez, e só quando o sistema ainda vai perguntar. */
+	async deveOferecer(): Promise<boolean> {
+		if (this.d.lembrete.perguntado()) return false
+		const p = await this.plugin()
+		try {
+			return p !== null && (await p.permissao()) === 'perguntar'
+		} catch {
+			return false
+		}
+	}
+
+	async aceitar(): Promise<void> {
+		this.d.lembrete.marcar()
+		const p = await this.plugin()
+		try {
+			if (p && (await p.pedirPermissao())) await p.registrar()
+		} catch {
+			// a permissão negada ou o plugin sem Firebase: nada a fazer
+		}
+	}
+
+	recusar(): void {
+		this.d.lembrete.marcar()
+	}
+
+	/** O "Sair": tira o aparelho desta sessão da API e deixa o próximo `iniciar` registrar de novo. */
+	async remover(): Promise<void> {
+		const token = this.token
+		this.token = null
+		this.iniciou = false
+		if (token) await this.d.api.removerDispositivo(token)
+	}
+}
