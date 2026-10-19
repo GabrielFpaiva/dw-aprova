@@ -6,6 +6,8 @@ import type { ApplicationErrors } from '@jornada/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
 import type { AuthErrors } from '@shared/auth'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProvaDeVidaProvider } from '@shared/provaDeVida'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -51,6 +53,7 @@ export class ObterJornada extends Handler<typeof ObterJornadaInputSchema, typeof
 	constructor(
 		private readonly jornadaRepository: JornadaRepository,
 		private readonly clientes: ClienteRepository,
+		private readonly provaDeVida: ProvaDeVidaProvider,
 	) {
 		super()
 	}
@@ -68,9 +71,13 @@ export class ObterJornada extends Handler<typeof ObterJornadaInputSchema, typeof
 
 		const renda = (await this.clientes.findById(jornada.clienteId.value, ctx.tx))?.renda?.tipo ?? null
 
+		// sem a Didit, a identidade não existe em produção: o cliente vê os imóveis com a faixa "Em breve" (frente 4)
+		const telaAtual =
+			!this.provaDeVida.configurado && jornada.aguardaIdentidade ? TelaId.EXPLORAR : jornada.telaAtual()
+
 		return {
 			estado: jornada.estado,
-			telaAtual: jornada.telaAtual(),
+			telaAtual,
 			tipoRenda: renda,
 			documentosEnviados: jornada.documentosEnviados,
 			documentosExigidos: jornada.documentosExigidos(renda),

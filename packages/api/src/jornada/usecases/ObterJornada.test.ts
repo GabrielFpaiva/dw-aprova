@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { TipoRenda } from '@cliente/enums'
 import { RendaDeclarada } from '@cliente/objects'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
@@ -7,6 +7,8 @@ import { Jornada } from '@jornada/entities'
 import { EstadoJornada, TelaId } from '@jornada/enums'
 import { INSTANCE_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
+import { type MockProvaDeVidaProvider, ProvaDeVidaProvider } from '@shared/provaDeVida'
+import { SHARED_REGISTRY } from '@shared/registry'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { CLIENTE_ID, semearCliente, TABELAS, TestBed } from '@test/support'
@@ -16,14 +18,16 @@ describe('ObterJornada', () => {
 	let testBed: TestBed
 	let repository: JornadaRepository
 	let obterJornada: ObterJornada
+	let didit: MockProvaDeVidaProvider
 
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
-			registries: [CLIENTE_REGISTRY, INSTANCE_REGISTRY],
+			registries: [SHARED_REGISTRY, CLIENTE_REGISTRY, INSTANCE_REGISTRY],
 			tables: TABELAS,
 		})
 		repository = testBed.resolve(JornadaRepository)
 		obterJornada = testBed.resolve(ObterJornada)
+		didit = testBed.resolve(ProvaDeVidaProvider)
 	})
 
 	beforeEach(async () => {
@@ -146,5 +150,51 @@ describe('ObterJornada', () => {
 
 		expect(out.estado).toBe(EstadoJornada.EM_ANALISE)
 		expect(out.telaAtual).toBe(TelaId.EXPLORAR)
+	})
+
+	describe('sem a Didit configurada (task 29, frente 4)', () => {
+		afterEach(() => {
+			didit.configurado = true
+		})
+
+		it('quem espera a identidade fica no explorar, com o estado de verdade', async () => {
+			for (const preparar of [
+				(j: Jornada) => j.liberadaSemConsulta(),
+				(j: Jornada) => {
+					j.liberadaSemConsulta()
+					j.documentoEnviado()
+				},
+				(j: Jornada) => {
+					j.liberadaSemConsulta()
+					j.identidadeDecidida(false)
+				},
+			]) {
+				await testBed.reset()
+				await semearCliente()
+				const j = Jornada.create({ clienteId: CLIENTE_ID })
+				preparar(j)
+				await repository.save(j)
+				didit.configurado = false
+				expect(await obterJornada.execute({}, { clienteId: CLIENTE_ID })).toMatchObject({
+					estado: j.estado,
+					telaAtual: TelaId.EXPLORAR,
+				})
+			}
+		})
+
+		it('com a Didit, a mesma jornada abre a 04A', async () => {
+			const j = Jornada.create({ clienteId: CLIENTE_ID })
+			j.liberadaSemConsulta()
+			await repository.save(j)
+			expect((await obterJornada.execute({}, { clienteId: CLIENTE_ID })).telaAtual).toBe(
+				TelaId.IDENTIDADE_INTRO,
+			)
+		})
+
+		it('sem a Didit, o que não espera a identidade segue na própria tela', async () => {
+			await repository.save(Jornada.create({ clienteId: CLIENTE_ID }))
+			didit.configurado = false
+			expect((await obterJornada.execute({}, { clienteId: CLIENTE_ID })).telaAtual).toBe(TelaId.ANALISANDO)
+		})
 	})
 })
