@@ -124,8 +124,10 @@ respondidas com 200. A rotina diária roda às 11:00 UTC.
 
 O serviço é o `dw-aprova-z2lo`, em `https://dw-aprova-z2lo.onrender.com`. Hoje o Render
 **não aplica** migration no deploy e **publica a `main` sozinho** a cada merge: em 19/10 o commit novo estava no ar e a
-`0074` não estava no banco (`/version` com 72 migrations). Por isso a migration que só acrescenta entra em produção antes
-do merge, como em "Migrar produção" abaixo (incidente de 19/10, no `BACKLOG.md`). O que este documento diz mais
+`0074` não estava no banco (`/version` com 72 migrations). Por isso a migration da PR entra em produção antes do merge,
+pelo `scripts/release/manual.ts` (o release sem Render, com o classificador, os prazos de lock e a conferência pelo
+`created_at` e pelo hash): `docs/release-pipeline.md`, "Migração à mão enquanto o Actions está parado" (incidente de
+19/10, no `BACKLOG.md`). O que este documento diz mais
 adiante de migration "aplicada pelo deploy" (a `0017`, as de 24/09) é histórico e não foi reconferido.
 
 O `DATABASE_URL` usa o **session pooler** com a CA verificada, pelos dois motivos da seção
@@ -170,7 +172,9 @@ A alternativa preguiçosa é `sslmode=no-verify`, que desliga a verificação. N
 conexão carrega CPF e documento, e sem verificar o certificado não há como saber com quem
 se está falando.
 
-Com as duas resolvidas:
+Com as duas resolvidas, a migration de uma PR vai pelo `scripts/release/manual.ts` (ver `docs/release-pipeline.md`),
+que usa esta mesma URL em `RELEASE_DATABASE_URL`. O `drizzle-kit migrate` direto abaixo não tem prazo de lock nem
+classificador: fica para o que o Gabriel decidir à mão.
 
 ```bash
 cd packages/api

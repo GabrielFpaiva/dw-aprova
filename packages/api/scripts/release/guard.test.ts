@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { assertProductionDatabase, isLocalDatabase } from './guard'
+import { assertProductionDatabase, assertVerifiedTls, isLocalDatabase } from './guard'
 
 describe('guard', () => {
 	it.each([
@@ -43,5 +43,44 @@ describe('guard: o driver pg deixa a query valer sobre o host da URL', () => {
 
 	it('parâmetros comuns da query continuam valendo', () => {
 		expect(assertProductionDatabase(`${remoto}?sslmode=require`)).toBe(`${remoto}?sslmode=require`)
+	})
+})
+
+describe('guard: a migração à mão só fala com o certificado do pooler conferido', () => {
+	const pooler = 'postgres://postgres.abc:pw@aws-0-sa-east-1.pooler.supabase.com:5432/postgres'
+	const ca = '/tmp/supabase-ca.crt'
+	const existe = (caminho: string) => caminho === ca
+
+	it('aceita verify-full com o sslrootcert de um arquivo que existe', () => {
+		const url = `${pooler}?sslmode=verify-full&sslrootcert=${ca}`
+		expect(assertVerifiedTls(url, existe)).toBe(url)
+	})
+
+	it.each([
+		['sem sslmode', `${pooler}?sslrootcert=${ca}`],
+		['sslmode=require (cifra, mas não confere quem responde)', `${pooler}?sslmode=require&sslrootcert=${ca}`],
+		['sslmode=verify-ca (não confere o nome)', `${pooler}?sslmode=verify-ca&sslrootcert=${ca}`],
+		['sslmode=no-verify', `${pooler}?sslmode=no-verify&sslrootcert=${ca}`],
+		// o pg-connection-string fica com o ÚLTIMO valor repetido, e o `searchParams.get` leria o primeiro
+		['sslmode repetido', `${pooler}?sslmode=verify-full&sslmode=disable&sslrootcert=${ca}`],
+	])('recusa %s', (_, url) => {
+		expect(() => assertVerifiedTls(url, existe)).toThrow('sslmode=verify-full')
+	})
+
+	it.each([
+		['sem sslrootcert', `${pooler}?sslmode=verify-full`],
+		['sslrootcert vazio', `${pooler}?sslmode=verify-full&sslrootcert=`],
+		[
+			'sslrootcert de um arquivo que não existe',
+			`${pooler}?sslmode=verify-full&sslrootcert=/tmp/nao-existe.crt`,
+		],
+		['sslrootcert repetido', `${pooler}?sslmode=verify-full&sslrootcert=${ca}&sslrootcert=/tmp/outro.crt`],
+	])('recusa %s, e diz de onde baixar a CA', (_, url) => {
+		expect(() => assertVerifiedTls(url, existe)).toThrow('prod-ca-2021.crt')
+	})
+
+	it('recusa o pooler de transação (6543): migration é no de sessão, na 5432', () => {
+		const url = `${pooler.replace(':5432', ':6543')}?sslmode=verify-full&sslrootcert=${ca}`
+		expect(() => assertVerifiedTls(url, existe)).toThrow('5432')
 	})
 })

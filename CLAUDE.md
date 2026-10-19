@@ -59,9 +59,25 @@ aconteceu: o banco remoto foi truncado por um `bun run test` da raiz.
   (`CREATE`, `ADD COLUMN` anulável, etc.), faz o deploy do commit no Render, confere `GET /version` e volta a API
   atrás se falhar. Migration que apaga ou muda tipo (`DROP`, `ALTER COLUMN … TYPE`, `NOT NULL` sem padrão,
   função, cron) **para** o release e espera o Gabriel: **Actions → Release → Run workflow**, digitando a migration
-  em `approve_hold`. O Render **não** roda `preDeployCommand` e o auto-deploy fica desligado: nunca aplique
-  migration em produção à mão pelo pooler, e nunca por `bun x nx run api:migrate:dev` (o `.env` da raiz é o remoto).
-  Para segurar uma migration que o verificador deixaria passar, escreva `-- release: hold` no `.sql`.
+  em `approve_hold`. Para segurar uma migration que o verificador deixaria passar, escreva `-- release: hold` no `.sql`.
+- **Enquanto o Actions estiver parado (cobrança, desde 09/10):** o Render **publica a `main` sozinho** (auto-deploy
+  ligado, decisão do Gabriel em 19/10) e **não** roda `preDeployCommand`: a API nova sobe sem esperar a migration (em
+  16/10 a #272 entrou antes da 0074 e a leitura de cliente quebrou em produção). Por isso **PR com migration só mescla
+  depois de** o Gabriel (ou alguém com o ok dele) rodar `bun scripts/release/manual.ts` de dentro de `packages/api`, no
+  checkout da branch da PR atualizada com a `main`, com `RELEASE_DATABASE_URL` no pooler de sessão (5432) **com o
+  certificado conferido** (`?sslmode=verify-full&sslrootcert=/tmp/supabase-ca.crt`) e `EXPECT_MIGRATION=<tag da
+  migration da PR>`. Primeiro um ensaio com `DRY_RUN=true`, que só mostra o plano e sai 1 enquanto a migration da PR
+  estiver pendente ("pendente: rode sem DRY_RUN"); depois a rodada sem ele. **O merge espera a saída que diz que a
+  migration da PR, pelo nome e pelo `created_at` do journal dela, está aplicada em produção com o mesmo SQL**: só aí
+  a saída é 0, em qualquer modo. Contagem no `/version` não basta: a migration de outra PR deixa o número igual. O script é o release sem Render e sem GitHub: os mesmos prazos
+  (lock 10 s, comando 2 min, transação 5 min), o mesmo classificador e a conferência de cada migration pelo
+  `created_at` e pelo hash. Ele **para sem aplicar nada** em `hold` (o que apaga ou muda tipo, e também `CHECK`,
+  `UNIQUE`, chave estrangeira, trigger, policy e o resto de "O que o verificador segura" em `docs/release-pipeline.md`),
+  em divergência e em migration que o journal da branch não tem. `hold` espera o Gabriel. Nunca `drizzle-kit migrate`
+  direto em produção, nunca `sslmode=require` sem a CA, nunca `bun x nx run api:migrate:dev` (o `.env` da raiz é o
+  remoto). Passo a passo em `docs/release-pipeline.md`, "Migração à mão enquanto o Actions está parado".
+  **Saída deste modo:** antes de religar o Actions ou o `RELEASE_ENABLED`, desligar o auto-deploy do Render
+  (Settings → Build & Deploy → Auto-Deploy: No); senão o próximo merge sobe a API antes de o release aplicar a migration.
 
 ## Armadilha conhecida: `biome check --write` e a injeção de dependência
 

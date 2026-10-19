@@ -27,3 +27,34 @@ export function assertProductionDatabase(url: string | undefined): string {
 	}
 	return url
 }
+
+const CA_DA_SUPABASE = 'https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt'
+
+/**
+ * A migração à mão (`manual.ts`) só conecta conferindo quem responde: o banco guarda CPF e documento
+ * (`docs/ambientes-supabase.md`, "Migrar produção"). `sslmode=verify-full` com o `sslrootcert` da CA da Supabase confere
+ * a cadeia e o nome do pooler; no `pg` 8.23 isso vale com ou sem `uselibpqcompat=true`, que só muda o sentido de
+ * `require` e `verify-ca` (e esses dois não passam aqui). Parâmetro repetido também não: o `pg-connection-string` fica
+ * com o último, e quem lê com `searchParams.get` vê o primeiro.
+ */
+export function assertVerifiedTls(url: string, fileExists: (path: string) => boolean): string {
+	const parsed = new URL(url)
+	const sslmode = parsed.searchParams.getAll('sslmode')
+	if (sslmode.length !== 1 || sslmode[0] !== 'verify-full') {
+		throw new Error(
+			'RELEASE_DATABASE_URL precisa de sslmode=verify-full (uma vez só): sem conferir o certificado não há como saber com quem se fala',
+		)
+	}
+	const rootcert = parsed.searchParams.getAll('sslrootcert')
+	if (rootcert.length !== 1 || !rootcert[0] || !fileExists(rootcert[0])) {
+		throw new Error(
+			`RELEASE_DATABASE_URL precisa de sslrootcert= apontando para a CA da Supabase, num arquivo que exista (baixe com: curl -sL -o /tmp/supabase-ca.crt ${CA_DA_SUPABASE})`,
+		)
+	}
+	if (parsed.port === '6543') {
+		throw new Error(
+			'RELEASE_DATABASE_URL está no pooler de transação (6543): migration vai pelo pooler de sessão, na porta 5432',
+		)
+	}
+	return url
+}
