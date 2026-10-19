@@ -47,6 +47,8 @@ const comCodigoDoLink = (search: Record<string, unknown>) => {
 async function exigirSessao({ context, location }: { context: Contexto; location: { search: unknown } }) {
 	if (!(await context.sessao.temSessao()))
 		throw redirect({ to: '/abertura', search: comCodigoDoLink(location.search as Record<string, unknown>) })
+	// com sessão, o aparelho se registra para o aviso de visita (uma vez por sessão; sem a flag, nada roda)
+	void context.push?.iniciar()
 }
 
 /** A guarda: sem sessão, abertura; com sessão, a rota da tela que a API manda. */

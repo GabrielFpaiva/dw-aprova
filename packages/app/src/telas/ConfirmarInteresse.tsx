@@ -15,6 +15,8 @@ type Props = {
 	/** Depois do 201 (ou do interesse já registrado): o texto embaixo de "Interesse enviado". */
 	enviado?: string
 	aoVoltarAosImoveis: () => void
+	/** A pré-pergunta do aviso de visita (`t31Avs`, task 31): uma vez, depois do interesse enviado. */
+	aviso?: { aoQuerer: () => void; aoRecusar: () => void }
 }
 
 /**
@@ -33,6 +35,7 @@ export function ConfirmarInteresse({
 	erro,
 	enviado,
 	aoVoltarAosImoveis,
+	aviso,
 }: Props) {
 	const ids = useId()
 	const dialogo = useRef<HTMLElement>(null)
@@ -66,6 +69,16 @@ export function ConfirmarInteresse({
 							Interesse enviado
 						</h2>
 						<p className="text-apoio text-ink-soft">{enviado}</p>
+						{aviso && (
+							<div className="flex flex-col gap-3 rounded-campo bg-surface p-4">
+								<p className="font-bold text-apoio text-ink">Quer aviso das suas visitas?</p>
+								<p className="text-ink-soft text-nota">Avisamos um dia antes e duas horas antes.</p>
+								<Botao onClick={aviso.aoQuerer}>Quero</Botao>
+								<Botao variante="secundario" onClick={aviso.aoRecusar}>
+									Agora não
+								</Botao>
+							</div>
+						)}
 						<Botao onClick={aoVoltarAosImoveis}>Voltar aos imóveis</Botao>
 					</>
 				) : (

@@ -38,4 +38,6 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- O aviso de visita (task 31): o Android 13+ pede a permissão em tempo de execução, e ela precisa estar declarada. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

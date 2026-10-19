@@ -1,10 +1,14 @@
+import { Capacitor } from '@capacitor/core'
 import type { QueryClient } from '@tanstack/react-query'
 import { criarCliente, renovarPelaApi } from './api/cliente'
 import { cofreDaPlataforma } from './api/cofreDaPlataforma'
 import { type Api, criarApi } from './api/rotasDaApi'
 import { Sessao } from './api/sessao'
+import { criarLembrete } from './push/lembrete'
+import { Push, pushLigado } from './push/push'
 
-export type Contexto = { queryClient: QueryClient; sessao: Sessao; api: Api }
+/** `push` é opcional: os testes montam o router sem ele. */
+export type Contexto = { queryClient: QueryClient; sessao: Sessao; api: Api; push?: Push }
 
 export const CHAVES = {
 	jornada: ['jornada'] as const,
@@ -18,5 +22,12 @@ export const CHAVES = {
 export function criarDependencias(base = import.meta.env.VITE_API_URL as string) {
 	const sessao = new Sessao(cofreDaPlataforma(), renovarPelaApi(base))
 	const api = criarApi(criarCliente({ base, sessao }))
-	return { sessao, api }
+	const push = new Push({
+		ligado: pushLigado({ VITE_PUSH: import.meta.env.VITE_PUSH }, Capacitor.isNativePlatform()),
+		// import dinâmico: sem o push ligado, o plugin nativo nem carrega
+		plugin: () => import('./push/pluginNativo').then(m => m.pluginNativo),
+		api,
+		lembrete: criarLembrete(),
+	})
+	return { sessao, api, push }
 }

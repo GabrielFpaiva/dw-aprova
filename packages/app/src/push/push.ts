@@ -9,6 +9,13 @@ export interface PluginDePush {
 	aoTocar(f: () => void): void
 }
 
+/**
+ * O push só liga com a flag de build `VITE_PUSH=true` **e** na plataforma nativa (decisão 5). Sem o
+ * `google-services.json`, o registro derruba o app no Android: a flag é o que impede isso, e na web nada roda.
+ */
+export const pushLigado = (env: { VITE_PUSH?: string }, nativo: boolean): boolean =>
+	env.VITE_PUSH === 'true' && nativo
+
 type Dependencias = {
 	/** `VITE_PUSH=true` e plataforma nativa (decisão 5). Sem isso, nada do plugin carrega. */
 	ligado: boolean

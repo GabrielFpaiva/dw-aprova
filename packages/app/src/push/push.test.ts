@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { type PluginDePush, Push } from './push'
+import { type PluginDePush, Push, pushLigado } from './push'
 
 function montar(
 	o: {
@@ -122,5 +122,13 @@ describe('Push', () => {
 		})
 		await push.iniciar()
 		expect(await push.deveOferecer()).toBe(false)
+	})
+
+	it('a flag de build e a plataforma nativa, as duas: sem uma delas, desligado', () => {
+		expect(pushLigado({ VITE_PUSH: 'true' }, true)).toBe(true)
+		expect(pushLigado({ VITE_PUSH: 'true' }, false)).toBe(false)
+		expect(pushLigado({}, true)).toBe(false)
+		expect(pushLigado({ VITE_PUSH: '1' }, true)).toBe(false)
+		expect(pushLigado({ VITE_PUSH: 'false' }, true)).toBe(false)
 	})
 })

@@ -13,7 +13,7 @@ import { criarDependencias } from './contexto'
 import { criarAoErroDeSessao } from './lib/sessaoCaiu'
 import { criarRouterDoApp } from './rotas/arvore'
 
-const { sessao, api } = criarDependencias()
+const { sessao, api, push } = criarDependencias()
 
 const aoErro = (erro: unknown) => aoErroDeSessao(erro)
 const queryClient = new QueryClient({
@@ -26,7 +26,9 @@ const queryClient = new QueryClient({
 		},
 	},
 })
-const router = criarRouterDoApp({ queryClient, sessao, api })
+const router = criarRouterDoApp({ queryClient, sessao, api, push })
+// o toque no aviso de visita abre a Minha compra: o app não tem tela de visita (spec da 31)
+push.aoTocarNaNotificacao = () => void router.navigate({ to: '/minha-compra' })
 const aoErroDeSessao = criarAoErroDeSessao({
 	queryClient,
 	irParaAbertura: () => void router.navigate({ to: '/abertura', search: { aviso: 'sessao' }, replace: true }),
