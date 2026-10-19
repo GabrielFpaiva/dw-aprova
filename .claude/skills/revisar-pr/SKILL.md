@@ -527,6 +527,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   (a API aceita o cancelamento). Toda regra que vira pela hora marca um render para a próxima virada
   (`proximoInicioDeVisita` e um `setTimeout` com o teto de 2^31 − 1 ms), e o teste avança o relógio da
   página (`page.clock.fastForward`) sem releitura nem clique. *Review do Codex na #276, `InteressesConectada`.*
+- **Recusa que diz que o papel de quem está logado mudou, e só a tela relê.** A escrita não relê o perfil
+  (`releAposEscrita` deixa `/equipe/me` de fora), e é ele que diz ao `ExigePapel` quem está na tela. Quando a
+  API recusa porque a pessoa já não tem o papel (outro Gerente o trocou com a tela aberta), reler só a
+  leitura da tela a deixa nela com o papel velho. A recusa relê o perfil também (`usePerfil().recarregar`),
+  e o `ExigePapel` a leva para a "sem permissão". *Review do Codex na #276, `DisponibilidadeConectada` ×
+  `DISPONIBILIDADE_NAO_SE_APLICA`.*
 
 - **Leitura opcional cujo erro é para sempre.** A leitura à parte que só acrescenta um painel e trata
   a falha como "sem painel" (a rota que a API de antes do deploy não tem) fica no erro de vez: o
