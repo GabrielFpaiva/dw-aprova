@@ -11,8 +11,8 @@ import type { JSX } from 'react'
 import { CHAVES, type Contexto } from '../contexto'
 import { fluxo } from '../entrada/fluxo'
 import { codigoDoLink } from '../lib/link'
+import { agirNoErro } from '../lib/navegacao'
 import { rotaDaTela } from '../lib/telas'
-import type { AcaoDoErro } from '../telas/acaoDoErro'
 import { TelaDeErro } from '../telas/Erro'
 import { Provisoria } from '../telas/Provisoria'
 import {
@@ -27,14 +27,7 @@ import { RotaDaAnalise, RotaDoExplorar, RotaDoImovel, RotaDoInteresse } from './
 
 function ErroDaRota({ error }: { error: unknown }) {
 	const router = useRouter()
-	const agir = async (acao: AcaoDoErro) => {
-		if (acao.tipo === 'tentar') return router.invalidate()
-		if (acao.tipo === 'explorar') return router.navigate({ to: '/explorar' })
-		await router.options.context.sessao.sair()
-		router.options.context.queryClient.clear()
-		return router.navigate({ to: '/abertura', replace: true })
-	}
-	return <TelaDeErro erro={error} aoAgir={agir} />
+	return <TelaDeErro erro={error} aoAgir={acao => void agirNoErro(router, acao)} />
 }
 
 const raiz = createRootRouteWithContext<Contexto>()({

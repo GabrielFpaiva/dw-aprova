@@ -74,3 +74,39 @@ describe('as rotas da entrada com sessão ativa (review da #285)', () => {
 			expect(voltando).not.toBe(caminho)
 		})
 })
+
+/**
+ * O agente de testes achou que trocar o `replace: true` desses redirects por push passava a bateria (#285). É porque o
+ * TanStack Router 1.17x segue todo redirect com `replace: true` (`followRedirect`, em `router-core/load-client`): a
+ * troca é equivalente. Estes testes fixam o comportamento (a entrada com sessão não ganha lugar no histórico), para
+ * que uma versão do router que mude isso reprove aqui.
+ */
+describe('o redirect da entrada com sessão troca a entrada, não empilha (sobrevivente da #285)', () => {
+	const comSessao = () => new Sessao(cofre('r1'), async () => ({ token: 't', refreshToken: 'r2' }))
+	const api = {
+		obterJornada: async () => ({ estado: 'CPF_INFORMADO', telaAtual: '05-analisando' }) as unknown as Jornada,
+	} as unknown as Api
+
+	for (const caminho of ['/abertura', '/consentimento', '/cpf', '/email', '/codigo'])
+		it(`${caminho}: a navegação até ela ocupa uma entrada só no histórico, a da tela da jornada`, async () => {
+			const history = createMemoryHistory({ initialEntries: ['/'] })
+			const router = criarRouterDoApp(
+				{ queryClient: new QueryClient(), sessao: comSessao(), api },
+				{ history },
+			)
+			await router.load()
+			const antes = history.length
+			await router.navigate({ to: caminho as '/cpf' })
+			expect(router.state.location.pathname).toBe('/analisando')
+			// a navegação pôs uma entrada; o redirect (e o da guarda) a trocou, sem pôr outra
+			expect(history.length).toBe(antes + 1)
+		})
+
+	it('aberta direto (recarregar ou link) com sessão: o histórico fica com uma entrada', async () => {
+		const history = createMemoryHistory({ initialEntries: ['/cpf'] })
+		const router = criarRouterDoApp({ queryClient: new QueryClient(), sessao: comSessao(), api }, { history })
+		await router.load()
+		expect(router.state.location.pathname).toBe('/analisando')
+		expect(history.length).toBe(1)
+	})
+})

@@ -1,4 +1,6 @@
 import type { AnyRouter } from '@tanstack/react-router'
+import type { Contexto } from '../contexto'
+import type { AcaoDoErro } from '../telas/acaoDoErro'
 
 /**
  * Quantos passos atrás, no histórico do aparelho, estão o explorar e o detalhe que abriram esta tela. Vai no `state`
@@ -48,4 +50,21 @@ export function voltarAoImovel(router: Router, id: string) {
 	const { detalhe } = atrasDaqui(router)
 	if (detalhe) return router.history.go(-detalhe)
 	return router.navigate({ to: '/imoveis/$id', params: { id }, replace: true })
+}
+
+/**
+ * A ação da tela de erro de qualquer rota (`ErroDaRota`). "Ver outros imóveis" é o mesmo Voltar do detalhe (menor do
+ * revisor na #284: empilhava o explorar por cima do imóvel que falhou); "Entrar de novo" troca a tela pela abertura,
+ * com a sessão e o cache de quem saiu fora.
+ */
+export async function agirNoErro(
+	router: Router & Pick<AnyRouter, 'invalidate' | 'options'>,
+	acao: AcaoDoErro,
+) {
+	if (acao.tipo === 'tentar') return router.invalidate()
+	if (acao.tipo === 'explorar') return voltarAoExplorar(router)
+	const { sessao, queryClient } = router.options.context as Contexto
+	await sessao.sair()
+	queryClient.clear()
+	return router.navigate({ to: '/abertura', replace: true })
 }

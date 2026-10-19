@@ -5,19 +5,39 @@ import type { Cofre } from '../api/cofre'
 import type { Api } from '../api/rotasDaApi'
 import { Sessao } from '../api/sessao'
 import { criarRouterDoApp } from '../rotas/arvore'
-import { abrirImovel, abrirInteresse, sairDaAnalise, voltarAoExplorar, voltarAoImovel } from './navegacao'
+import {
+	abrirImovel,
+	abrirInteresse,
+	agirNoErro,
+	sairDaAnalise,
+	voltarAoExplorar,
+	voltarAoImovel,
+} from './navegacao'
 
-const cofre: Cofre = { ler: async () => 'r1', gravar: async () => {}, apagar: async () => {} }
+/** Um cofre por router, com a sessão dentro: sair apaga de verdade (a abertura manda quem tem sessão para a guarda). */
+function cofreComSessao(): Cofre {
+	let refresh: string | null = 'r1'
+	return {
+		ler: async () => refresh,
+		gravar: async valor => {
+			refresh = valor
+		},
+		apagar: async () => {
+			refresh = null
+		},
+	}
+}
 
 /** O router de verdade, com o histórico em memória (como na guarda): a pilha é o que o Voltar do aparelho percorre. */
-async function abrir(caminho: string) {
+/** `antes`: entradas do histórico atrás da tela aberta (outra tela do app, sem o `state` de quem abriu). */
+async function abrir(caminho: string, antes: string[] = []) {
 	const router = criarRouterDoApp(
 		{
 			queryClient: new QueryClient(),
-			sessao: new Sessao(cofre, async () => ({ token: 't', refreshToken: 'r2' })),
+			sessao: new Sessao(cofreComSessao(), async () => ({ token: 't', refreshToken: 'r2' })),
 			api: {} as Api,
 		},
-		{ history: createMemoryHistory({ initialEntries: [caminho] }) },
+		{ history: createMemoryHistory({ initialEntries: [...antes, caminho] }) },
 	)
 	await router.load()
 	// o voltar do histórico chega ao router pelo assinante do histórico: espera a carga que ele dispara
@@ -108,5 +128,67 @@ describe('Voltar do detalhe e do interesse é desfazer, nunca empilhar', () => {
 		expect(app.onde()).toBe('/explorar')
 		// sobra o detalhe aberto pelo link, atrás: o 17 saiu da pilha
 		expect(await app.voltarDoAparelho()).toBe('/imoveis/e1')
+	})
+})
+
+describe('link direto com outra tela do app atrás no histórico (lacuna achada pelo agente de testes na #284)', () => {
+	// `canGoBack()` diz que há para onde voltar, mas o que está atrás não abriu esta tela: voltar levaria para ela
+	it('detalhe: Voltar vai ao explorar no lugar do detalhe, e não à tela de trás', async () => {
+		// a 05 atrás (a entrada não serve: com sessão, ela manda para a guarda)
+		const app = await abrir('/imoveis/e1', ['/analisando'])
+		await voltarAoExplorar(app.router)
+		await app.assentar()
+		expect(app.onde()).toBe('/explorar')
+		expect(await app.voltarDoAparelho()).toBe('/analisando')
+	})
+
+	it('17: "Agora não" mostra o detalhe no lugar do diálogo, e não a tela de trás', async () => {
+		const app = await abrir('/imoveis/e1/interesse', ['/explorar'])
+		await voltarAoImovel(app.router, 'e1')
+		await app.assentar()
+		expect(app.onde()).toBe('/imoveis/e1')
+		expect(await app.voltarDoAparelho()).toBe('/explorar')
+		expect(await app.voltarDoAparelho()).toBeNull()
+	})
+})
+
+describe('"Ver outros imóveis" da tela de erro (menor do revisor na #284)', () => {
+	it('do detalhe que veio do explorar: volta a ele, sem empilhar outro explorar', async () => {
+		const app = await abrir('/explorar')
+		await abrirImovel(app.router, 'e1')
+		await agirNoErro(app.router, { tipo: 'explorar', rotulo: 'Ver outros imóveis' })
+		await app.assentar()
+		expect(app.onde()).toBe('/explorar')
+		expect(await app.voltarDoAparelho()).toBeNull()
+	})
+
+	it('do detalhe aberto por link: o explorar toma o lugar do imóvel que não existe', async () => {
+		const app = await abrir('/imoveis/nao-existe')
+		await agirNoErro(app.router, { tipo: 'explorar', rotulo: 'Ver outros imóveis' })
+		await app.assentar()
+		expect(app.onde()).toBe('/explorar')
+		expect(await app.voltarDoAparelho()).toBeNull()
+	})
+
+	it('do 17 (o imóvel saiu do ar no envio): volta ao explorar que abriu o detalhe', async () => {
+		const app = await abrir('/explorar')
+		await abrirImovel(app.router, 'e1')
+		await abrirInteresse(app.router, 'e1')
+		await agirNoErro(app.router, { tipo: 'explorar', rotulo: 'Ver outros imóveis' })
+		await app.assentar()
+		expect(app.onde()).toBe('/explorar')
+		expect(await app.voltarDoAparelho()).toBeNull()
+	})
+
+	it('"Entrar de novo" sai da sessão, limpa o cache e vai à abertura no lugar da tela', async () => {
+		const app = await abrir('/explorar')
+		const contexto = app.router.options.context
+		contexto.queryClient.setQueryData(['jornada'], { estado: 'X' })
+		await agirNoErro(app.router, { tipo: 'entrar', rotulo: 'Entrar de novo' })
+		await app.assentar()
+		expect(await contexto.sessao.temSessao()).toBe(false)
+		expect(contexto.queryClient.getQueryData(['jornada'])).toBeUndefined()
+		expect(app.onde()).toBe('/abertura')
+		expect(await app.voltarDoAparelho()).toBeNull()
 	})
 })

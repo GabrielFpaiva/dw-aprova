@@ -21,6 +21,25 @@ export const CADASTRADOS = {
 		cpf: '25814736909',
 		email: 'recarregar.sessao@exemplo.com',
 	},
+	// os do explorar (`explorar.spec.ts`), um por teste
+	interesse: {
+		id: '8b9c0d1e-2f3a-4b4c-9d6e-7f8a9b0c1d2e',
+		cpf: '11122233396',
+		email: 'interesse@exemplo.com',
+	},
+	voltar: { id: '9c0d1e2f-3a4b-4c5d-8e7f-8a9b0c1d2e3f', cpf: '44455566619', email: 'voltar@exemplo.com' },
+} as const
+
+/**
+ * O imóvel publicado da vitrine do e2e do explorar, com o valor do prédio (task 93: o "A partir de" do 16 vem dele) e
+ * sem unidade (a faixa de quartos e metragem fica nula, e a linha some).
+ */
+export const EMPREENDIMENTO_DO_APP = {
+	id: 'ae1f2a3b-4c5d-4e6f-8a7b-9c0d1e2f3a4b',
+	nome: 'Residencial Jardim Sul',
+	bairro: 'Mangabeira',
+	valor: '189000.00',
+	caracteristicas: ['Varanda', 'Elevador', 'Piscina'],
 } as const
 
 /** Cadastrado sem e-mail: "Fale com a DW". */
