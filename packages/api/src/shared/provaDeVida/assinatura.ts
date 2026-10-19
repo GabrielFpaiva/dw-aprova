@@ -1,0 +1,38 @@
+import { createHmac, timingSafeEqual } from 'node:crypto'
+import type { AvisoConferido } from './ProvaDeVidaProvider'
+
+/** A Didit manda o aviso com até 5 minutos de diferença no `X-Timestamp` (docs.didit.me, webhooks). */
+export const TOLERANCIA_DO_AVISO_EM_SEGUNDOS = 300
+
+/** O `X-Signature` da Didit: HMAC-SHA256 dos bytes exatos do corpo, em hexadecimal. */
+export function assinarAviso(corpoCru: string, segredo: string): string {
+	return createHmac('sha256', segredo).update(corpoCru, 'utf8').digest('hex')
+}
+
+/** Assinatura e horário conferidos, a assinatura em tempo constante. */
+export function avisoAssinado(
+	corpoCru: string,
+	assinatura: string | null,
+	horario: string | null,
+	segredo: string,
+	agora: Date,
+): boolean {
+	if (!assinatura || !horario || !segredo) return false
+	const enviadoEm = Number(horario)
+	if (!Number.isFinite(enviadoEm)) return false
+	if (Math.abs(agora.getTime() / 1000 - enviadoEm) > TOLERANCIA_DO_AVISO_EM_SEGUNDOS) return false
+	const esperada = Buffer.from(assinarAviso(corpoCru, segredo), 'hex')
+	const recebida = Buffer.from(assinatura, 'hex')
+	return recebida.length === esperada.length && timingSafeEqual(recebida, esperada)
+}
+
+/** Só a sessão e o evento: o resto do corpo (a `decision`) não é lido, a API busca a decisão pela API. */
+export function lerAviso(corpoCru: string): AvisoConferido | null {
+	try {
+		const corpo = JSON.parse(corpoCru) as { session_id?: unknown; event_id?: unknown }
+		if (typeof corpo.session_id !== 'string' || typeof corpo.event_id !== 'string') return null
+		return { sessaoId: corpo.session_id, eventoId: corpo.event_id }
+	} catch {
+		return null
+	}
+}
