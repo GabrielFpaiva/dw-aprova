@@ -292,9 +292,11 @@ já responde ao token de cliente só com o publicado (#141, #143).
 A #272 (aceite dos termos) entrou na `main` em 16/10 com a migration `0074` ainda fora do banco de produção. O Render
 publica a `main` sozinho a cada merge (o serviço real, `dw-aprova-z2lo`, tem o auto-deploy ligado, ao contrário do que
 diz o `render.yaml`) e não aplica migration. Em 19/10 a API em produção estava em `5a382680` com 72 migrations: ela lia
-as colunas `termos_versao` e `termos_aceitos_em`, que só existem depois da `0074`. O Drizzle seleciona todas as colunas
-do schema, então toda leitura de `cliente` e do desafio de identificação passa a falhar com 500 enquanto a coluna não
-existir (isso é o que o código diz; o estrago em produção não foi medido). A `0074` só acrescenta quatro colunas
+as colunas `termos_versao` e `termos_aceitos_em`, que só existem depois da `0074`. O Drizzle só inclui todas as colunas
+do schema quando a leitura não escolhe colunas (`select().from(cliente)`, como o `DrizzleClienteRepository` faz para
+a linha inteira): essas leituras, e a do desafio de identificação, falham com 500 enquanto a coluna não existir. Quem
+escolhe colunas (como o `travar`, que só lê o `id`) não é afetado. Isso é o que o código diz; o estrago em produção
+não foi medido. A `0074` só acrescenta quatro colunas
 anuláveis. **Resolvido em 19/10:** a migration foi aplicada em produção, e `GET /version` passou de 72 para 73 migrations,
 com o commit `33cf49f6` no ar.
 
