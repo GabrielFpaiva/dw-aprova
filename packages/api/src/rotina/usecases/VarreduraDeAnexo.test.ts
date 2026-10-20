@@ -5,6 +5,8 @@ import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
 import { IniciarAnexo } from '@documento/usecases'
 import { Relogio } from '@hub/objects'
+import { INSTANCE_REGISTRY as IDENTIDADE_REGISTRY } from '@identidade/registry'
+import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import { INSTANCE_REGISTRY } from '@rotina/registry'
 import { Papel } from '@shared/auth/Papel'
@@ -100,6 +102,8 @@ describe('varredura de anexo abandonado', () => {
 				NEGOCIACAO_REGISTRY,
 				CLIENTE_REGISTRY,
 				TITULAR_REGISTRY,
+				JORNADA_REGISTRY,
+				IDENTIDADE_REGISTRY,
 				INSTANCE_REGISTRY,
 				RELOGIO_FIXO,
 				STORAGE_MOCK,
