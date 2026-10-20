@@ -1645,6 +1645,135 @@ git commit -m "test(site): e2e for the notification center filters"
 
 ---
 
+### Task 9: Site · tirar o "Marcar como lida" de cada linha
+
+Pedido do Pablo em 20/10, depois das Tasks 1–7 (spec, decisão 9, C-18).
+
+**Agente:** `ts-implementador` + overlay `implementador-tela.md`
+**Modelo:** haiku (mecânica: tirar um controle e as props que só ele usava, com os testes escritos aqui)
+**Portão:** `cd packages/site && bun test components/hub/notificacoes components/hub/FiltrosDasListas.test.tsx && bun x tsc --noEmit; echo tsc=$?`
+**Critérios:** C-18 (testes do Step 1)
+**Interfaces:** `NotificacoesProps` perde `marcando` e `aoMarcarLida`; a conectada perde o `marcar`. O `aoAbrir` fica.
+
+**Files:**
+- Modify: `packages/site/components/hub/notificacoes/Notificacoes.tsx`
+- Modify: `packages/site/components/hub/notificacoes/conectadas/NotificacoesConectada.tsx`
+- Modify: `packages/site/components/hub/notificacoes/Notificacoes.stories.tsx` (só o comentário da story `Todas`)
+- Test: `packages/site/components/hub/notificacoes/Notificacoes.test.tsx`
+
+- [ ] **Step 1: Os testes que falham**
+
+Em `Notificacoes.test.tsx`, troque os três testes `'o não lido diz que não foi lido e oferece "Marcar como lida"'`,
+`'o lido não oferece "Marcar como lida"'` e `'o aviso sem destino não é link'` por:
+
+```tsx
+	it('o não lido diz que não foi lido', () => {
+		const tela = html({ ...padrao, itens: padrao.itens.slice(0, 1) })
+		expect(tela).toContain('Não lida')
+	})
+
+	/** Decisão 9 (20/10): o único "marcar" da tela é o botão do cabeçalho; o clique no aviso marca no caminho. */
+	it('nenhuma linha oferece "Marcar como lida"', () => {
+		expect(html(padrao)).not.toContain('Marcar como lida')
+		expect(html(todas)).not.toContain('Marcar como lida')
+		expect(html(todas)).toContain('data-lida="true"')
+	})
+
+	/** O aviso sem tela para o papel (o LGPD do correspondente) não é link: sai pelo botão do cabeçalho. */
+	it('o aviso sem destino não é link', () => {
+		const semDestino = { ...padrao.itens[0], id: 'x', href: null } as Props['itens'][number]
+		const tela = html({ ...padrao, itens: [semDestino] })
+		expect(tela).not.toContain('<a class="dwhub-notificacao-abrir"')
+		expect(tela).not.toContain('Marcar como lida')
+	})
+```
+
+Rode `bun test components/hub/notificacoes` (de `packages/site`): FAIL em "nenhuma linha oferece".
+
+- [ ] **Step 2: Tirar o controle**
+
+`Notificacoes.tsx`:
+- nas `NotificacoesProps`, apague `marcando?: string | null` (e o comentário dele passa a falar só do "Marcar todas":
+  `/** O "Marcar todas" (ou "Marcar estas") a caminho. */` sobre `marcandoTodas`) e `aoMarcarLida?: (id: string) => void`;
+- no `.map`, a linha fica `<LinhaDaNotificacao key={item.id} item={item} aoAbrir={() => props.aoAbrir?.(item.id)} />`;
+- troque a `LinhaDaNotificacao` inteira por:
+
+```tsx
+/**
+ * Uma linha: o ponto do não lido, o texto e o quando, que levam à tela de origem. Marcar mora no botão do
+ * cabeçalho (decisão 9 da spec de 20/10); o clique no aviso marca como lido no caminho.
+ */
+function LinhaDaNotificacao({ item, aoAbrir }: { item: ItemDaCentral; aoAbrir: () => void }) {
+	const conteudo = (
+		<>
+			<span className="dwhub-notificacao-ponto" aria-hidden="true" />
+			<span className="dwhub-linha-acao-copy">
+				<strong>
+					{item.lida ? null : <span className="dwhub-sr">Não lida: </span>}
+					{item.titulo}
+				</strong>
+				<span>{item.descricao}</span>
+			</span>
+			<span className="dwhub-decisao-meta">{item.quando}</span>
+		</>
+	)
+	return (
+		<li className="dwhub-linha-acao dwhub-notificacao" data-respiro="14" data-lida={item.lida || undefined}>
+			{item.href ? (
+				<Link className="dwhub-notificacao-abrir" data-slot="linha" href={item.href} onClick={aoAbrir}>
+					{conteudo}
+				</Link>
+			) : (
+				<span className="dwhub-notificacao-abrir">{conteudo}</span>
+			)}
+		</li>
+	)
+}
+```
+
+O `LinkDeAcao` continua importado (o "Ver mais" usa).
+
+`NotificacoesConectada.tsx`: apague a função `marcar` (e o comentário "relê antes de soltar o controle…" acima dela)
+e as props `marcando={…}` e `aoMarcarLida={…}` do JSX. O `marcarTodas`, o `abrir` e o `acao` ficam.
+
+`Notificacoes.stories.tsx`: o comentário da story `Todas` vira
+`/** "Todas": as lidas ficam esmaecidas; o aviso sem tela não é link. */`.
+
+- [ ] **Step 3: Rodar e ver passar**
+
+Rode o Portão. Expected: PASS e `tsc=0`. Depois `bun x biome check --write` só nos quatro arquivos.
+
+- [ ] **Step 4: Commit** (a orquestradora)
+
+```bash
+git add packages/site/components/hub/notificacoes
+git commit -m "feat(site): drop per-row mark-as-read from the notification center"
+```
+
+---
+
+### Task 10: e2e · o "Marcar como lida" de cada linha sai do e2e
+
+**Agente:** `ts-testador-e2e` + overlay `testador-e2e.md`
+**Modelo:** sonnet (padrão do papel)
+**Portão:** `cd packages/site && PLAYWRIGHT_CHANNEL=chrome bun x playwright test -c playwright.filtros.config.ts e2e/central-de-notificacoes.spec.ts e2e/navbar-a-1024.spec.ts --workers=1 --reporter=line` (cópia na 3150, apagada no fim)
+**Critérios:** C-18 de ponta a ponta; o sino continua apagando sem recarregar, agora pelo clique no aviso e pelo "Marcar todas"
+**Files:** `packages/site/e2e/central-de-notificacoes.spec.ts`
+
+- [ ] **Step 1:** troque o teste `'"Marcar como lida" tira o aviso das não lidas e apaga o sino sem recarregar'` por
+`'clicar no aviso marca como lido, e "Marcar todas" apaga o sino sem recarregar'`: clique no link da linha
+"Simulação pronta" (ela leva a `/dwhub/negociacoes/<id>`, cuja leitura o mock devolve 500; tudo bem), espere o
+`PATCH /notificacoes/a2/lida`, volte pelo sino, e confira que "Simulação pronta" não está mais em "Não lidas" e o sino
+diz "Notificações, 1 não lida"; depois clique "Marcar todas como lidas" e mantenha as asserções que já existem do
+vazio, do marcador, do `aria-label` do sino, do botão desligado e do `POST /notificacoes/lidas`. Acrescente
+`await expect(page.getByRole('button', { name: 'Marcar como lida' })).toHaveCount(0)` logo ao abrir a central.
+- [ ] **Step 2:** no teste `'a aba "Todas" mostra as lidas, sem "Marcar como lida"'`, o título vira
+`'a aba "Todas" mostra as lidas'` e a asserção do botão da linha passa a valer para a página inteira
+(`page.getByRole('button', { name: 'Marcar como lida' })` com `toHaveCount(0)`).
+- [ ] **Step 3:** atualize o comentário do topo do arquivo (tira "o 'Marcar como lida'"). Rode o Portão.
+
+---
+
 ### Task 8: Portões e revisão antes da PR
 
 **Agente:** `ts-verificador` (portões) e `ts-revisor` (revisão), despachados pela orquestradora

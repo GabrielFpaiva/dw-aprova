@@ -108,6 +108,14 @@ não lidas. Hoje são 17 tipos, e o segundo motivo se resolve com um campo aditi
 8. **Sem pen.** A G02 ainda não tem nó (task 36). Os seletores são componentes do catálogo, e não há
    `bun fidelity` para esta tela.
 
+9. **Sem "Marcar como lida" em cada linha.** A linha da notificação deixa de ter o "Marcar como lida" ao lado. Fica
+   só o botão do cabeçalho ("Marcar todas como lidas", ou "Marcar estas como lidas" com filtro). O clique no aviso
+   continua marcando como lido no caminho para a tela de origem (decisão 3 da task 23, `PATCH /notificacoes/:id/lida`,
+   que fica). Consequência aceita: o aviso **sem tela de destino** para o papel (o `AVISO_LGPD` do correspondente,
+   por exemplo) não é link, e só sai das não lidas pelo botão do cabeçalho. A linha fica com mais largura para o
+   título, o que também alivia a lista no celular. *Decidido por: o Pablo, em 20/10/2026, na conversa da tarefa.
+   **CONTESTÁVEL PELO P.O.***
+
 ## Checklist aplicada
 
 Da lista de revisão do repo (`.claude/skills/revisar-pr/SKILL.md`), item a item, com o sítio:
@@ -143,6 +151,8 @@ Da lista de revisão do repo (`.claude/skills/revisar-pr/SKILL.md`), item a item
   lista §8
 - C-17 · G02, "Marcar estas como lidas": desligado enquanto a leitura do recorte novo chega (`recarregando`), porque
   a lista à vista ainda é a do anterior · lista §3, "Lista velha à vista com ação ligada" (B10; pré-revisão de 20/10)
+- C-18 · G02, linha da notificação: nenhuma linha oferece "Marcar como lida"; o clique no aviso com destino continua
+  marcando como lido (`PATCH`), e o botão do cabeçalho é o único "marcar" da tela · decisão 9
 - C-3 inclui o catálogo `DADOS_POR_ACAO` (`shared/auditoria/acoes.ts`), que o `gravar.ts` valida com `.strict()`
   (pré-revisão de 20/10, P1)
 
