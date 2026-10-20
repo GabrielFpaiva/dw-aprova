@@ -105,6 +105,10 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	declarar_renda: { titulo: 'Renda declarada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	// a renda que o próprio cliente declarou no app (task 29, frente 4)
 	informar_renda: { titulo: 'Renda informada no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	enviar_para_analise: {
+		titulo: 'Documentos mandados para a pré-aprovação no app',
+		tipo: 'DOCUMENTO_ANEXADO',
+	},
 	iniciar_jornada: { titulo: 'Jornada iniciada no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	// o passo do app depois do CPF (task 58); o título da liberação depende dos dados (`leituraDaAcao`)
 	liberar_jornada_sem_consulta: { titulo: 'Passo do app depois do CPF', tipo: 'CORRESPONDENTE_ATRIBUIDO' },

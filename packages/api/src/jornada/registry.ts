@@ -3,6 +3,7 @@ import { DrizzleJornadaRepository, JornadaRepository, MockJornadaRepository } fr
 import {
 	AplicarResultadoDeCredito,
 	AvaliarCreditoDaJornada,
+	EnviarParaAnalise,
 	InformarRenda,
 	IniciarJornada,
 	LiberarJornadaSemConsulta,
@@ -12,6 +13,7 @@ import {
 const usecases = [
 	{ token: AplicarResultadoDeCredito, instance: AplicarResultadoDeCredito },
 	{ token: AvaliarCreditoDaJornada, instance: AvaliarCreditoDaJornada },
+	{ token: EnviarParaAnalise, instance: EnviarParaAnalise },
 	{ token: IniciarJornada, instance: IniciarJornada },
 	{ token: InformarRenda, instance: InformarRenda },
 	{ token: LiberarJornadaSemConsulta, instance: LiberarJornadaSemConsulta },

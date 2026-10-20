@@ -87,6 +87,8 @@ export const DADOS_POR_ACAO = {
 		para: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }),
 	}),
 	/** A renda que o próprio cliente declarou no app (task 29, frente 4), no formato do `declarar_renda`. */
+	/** O cliente mandou a primeira leva para a análise no app (task 29, frente 4); `repetida` é o toque duplo. */
+	enviar_para_analise: z.object({ repetida: z.boolean() }),
 	informar_renda: z.object({
 		de: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }).nullable(),
 		para: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }),

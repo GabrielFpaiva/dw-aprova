@@ -1,4 +1,4 @@
-import { AvaliarCreditoDaJornada, InformarRenda, ObterJornada } from '@jornada/usecases'
+import { AvaliarCreditoDaJornada, EnviarParaAnalise, InformarRenda, ObterJornada } from '@jornada/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
 import { portaDoApp } from '@shared/http/middlewares/PortaDoApp'
 
@@ -22,5 +22,11 @@ export const rotasExternas: RouteRegistrar = rota => {
 	rota.post('/jornada/renda', InformarRenda, {
 		middlewares: [portaDoApp],
 		erros: { JORNADA_NAO_ENCONTRADA: 404, TRANSICAO_INVALIDA: 409, RENDA_INVALIDA: 422 },
+	})
+
+	/** O "Mandar para a análise" da 05F (task 29, frente 4). Repetido em `EM_ANALISE`, devolve o estado. */
+	rota.post('/jornada/analise', EnviarParaAnalise, {
+		middlewares: [portaDoApp],
+		erros: { JORNADA_NAO_ENCONTRADA: 404, DOCUMENTOS_INCOMPLETOS: 409, TRANSICAO_INVALIDA: 409 },
 	})
 }
