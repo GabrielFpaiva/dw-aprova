@@ -1,6 +1,5 @@
 import { Documento } from '@documento/entities'
-import type { OrigemDocumento, TipoDocumento } from '@documento/enums'
-import { SituacaoDocumento } from '@documento/enums'
+import { OrigemDocumento, SituacaoDocumento, type TipoDocumento } from '@documento/enums'
 import { chaveDoPareamento, devolucoesEmAberto } from '@documento/objects'
 import { db } from '@shared/db/drizzle'
 import { documento as documentoTable, SITUACOES_NAO_VIVAS } from '@shared/db/drizzle/schema'
@@ -195,6 +194,7 @@ export class DrizzleDocumentoRepository extends DocumentoRepository {
 				tipo: documentoTable.tipo,
 				personalizadoId: documentoTable.personalizadoId,
 				negociacaoId: documentoTable.negociacaoId,
+				origem: documentoTable.origem,
 				situacao: documentoTable.situacao,
 				createdAt: documentoTable.createdAt,
 				revisadoEm: documentoTable.revisadoEm,
@@ -207,6 +207,8 @@ export class DrizzleDocumentoRepository extends DocumentoRepository {
 				clienteId: l.clienteId,
 				tipo: chaveDoPareamento(l.tipo, l.personalizadoId),
 				comNegociacao: l.negociacaoId !== null,
+				// o envio do app fecha a devolução da pré-aprovação (task 29, frente 4, P16)
+				doApp: l.origem === OrigemDocumento.APP && l.negociacaoId === null,
 				situacao: l.situacao as SituacaoDocumento,
 				criadoEm: l.createdAt.getTime(),
 				devolvidoEm: l.revisadoEm?.getTime() ?? null,

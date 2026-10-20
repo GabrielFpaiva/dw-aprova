@@ -1,5 +1,5 @@
 import { Documento } from '@documento/entities'
-import { SituacaoDocumento, type TipoDocumento } from '@documento/enums'
+import { OrigemDocumento, SituacaoDocumento, type TipoDocumento } from '@documento/enums'
 import { chaveDoPareamento, devolucoesEmAberto } from '@documento/objects'
 import type { Pagina } from '@shared/objects'
 import type { Transaction } from '@shared/types/UnitOfWork'
@@ -123,6 +123,7 @@ export class MockDocumentoRepository extends DocumentoRepository {
 				clienteId: d.clienteId.value,
 				tipo: chaveDoPareamento(d.tipo, d.personalizado?.id.value),
 				comNegociacao: d.negociacaoId !== null,
+				doApp: d.origem === OrigemDocumento.APP && d.negociacaoId === null,
 				situacao: d.situacao,
 				criadoEm: this.criadoEm.get(d.id.value) ?? 0,
 				devolvidoEm: d.situacao === SituacaoDocumento.DEVOLVIDO ? (d.revisadoEm?.getTime() ?? null) : null,

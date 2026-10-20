@@ -461,6 +461,8 @@ describe('hub · B01 visão geral do corretor', () => {
 				tipo: 'CONTRACHEQUE',
 				situacao: 'AGUARDANDO_REVISAO',
 				tentativa: i + 2,
+				// da mesma leva, enviados antes da devolução: o envio do app depois dela é que a fecha (task 29, frente 4)
+				createdAt: diasAtras(3),
 			})
 		}
 
