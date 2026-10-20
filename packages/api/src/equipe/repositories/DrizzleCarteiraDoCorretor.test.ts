@@ -123,6 +123,28 @@ describe('DrizzleCarteiraDoCorretor', () => {
 	})
 
 	/**
+	 * Review da #289 (task 31): a Minha compra mostra o corretor da negociação com o `updated_at` dela como "Atualizado
+	 * em". A transferência que troca o corretor muda a negociação, então o `updated_at` anda junto, pelos dois caminhos.
+	 */
+	it('a negociação transferida tem o updated_at da transferência, pela carteira e pelo cliente', async () => {
+		const ontem = new Date(Date.now() - 24 * 60 * 60 * 1000)
+		const atualizadaEm = async (id: string) =>
+			(await db.select({ em: negociacao.updatedAt }).from(negociacao).where(eq(negociacao.id, id)))[0]?.em
+		const pelaCarteira = await semearCarteira(CORRETOR_ID)
+		const peloCliente = await semearCarteira(OUTRO_CORRETOR)
+		await db.update(negociacao).set({ updatedAt: ontem })
+
+		const antes = Date.now()
+		await db.transaction(tx => carteira.transferir(CORRETOR_ID, OUTRO_CORRETOR, tx))
+		await db.transaction(tx => carteira.transferirCliente(peloCliente.doCliente.id, CORRETOR_ID, tx))
+
+		expect((await atualizadaEm(pelaCarteira.ativa.id))?.getTime()).toBeGreaterThanOrEqual(antes - 1000)
+		expect((await atualizadaEm(peloCliente.ativa.id))?.getTime()).toBeGreaterThanOrEqual(antes - 1000)
+		// a encerrada não muda de mãos, e o updated_at dela fica
+		expect(await atualizadaEm(pelaCarteira.entregue.id)).toEqual(ontem)
+	})
+
+	/**
 	 * Task 73, decisão do Pablo de 30/09: a venda de quem sai fica com ele. O contrato assinado ainda
 	 * não encerrou e vai com a carteira (o novo corretor acompanha a entrega), mas o vendedor gravado
 	 * na assinatura não muda — nem pela carteira inteira, nem pelo cliente só.

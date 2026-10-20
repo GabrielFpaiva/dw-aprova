@@ -20,7 +20,9 @@ describe('sair', () => {
 			removerAparelho: () => Promise.reject(new Error('rede')),
 			refresh: () => Promise.reject(new Error('cofre')),
 			encerrarNaApi: () => Promise.reject(new Error('401')),
-			apagar: async () => void (apagou = true),
+			apagar: async () => {
+				apagou = true
+			},
 		})
 		expect(apagou).toBe(true)
 	})
@@ -32,7 +34,9 @@ describe('sair', () => {
 			removerAparelho: async () => undefined,
 			refresh: async () => 'r-velho',
 			encerrarNaApi: () => Promise.reject(new ErroDaApi(401, 'SESSAO_INVALIDA')),
-			apagar: async () => void (apagou = true),
+			apagar: async () => {
+				apagou = true
+			},
 		})
 		expect(apagou).toBe(true)
 	})
@@ -42,7 +46,9 @@ describe('sair', () => {
 		await sair({
 			removerAparelho: async () => {},
 			refresh: async () => null,
-			encerrarNaApi: async () => void (chamou = true),
+			encerrarNaApi: async () => {
+				chamou = true
+			},
 			apagar: async () => {},
 		})
 		expect(chamou).toBe(false)

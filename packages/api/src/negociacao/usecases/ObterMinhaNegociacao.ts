@@ -4,7 +4,7 @@ import { EmpreendimentoRepository, UnidadeRepository } from '@estoque/repositori
 import { EtapaNegociacao } from '@negociacao/enums'
 import type { ApplicationErrors } from '@negociacao/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { NegociacaoRepository } from '@negociacao/repositories'
+import { LeituraDaNegociacaoNoApp, NegociacaoRepository } from '@negociacao/repositories'
 import type { AuthErrors } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -14,12 +14,16 @@ import { z } from 'zod'
 
 export const ObterMinhaNegociacaoInputSchema = z.object({})
 
+/** "Ana Paula Souza" → "Ana". O app mostra só o primeiro nome do corretor (task 31, decisão 2). */
+export const primeiroNome = (nome: string): string => nome.trim().split(/\s+/)[0] ?? ''
+
 /**
  * O que o app mostra, e nada além: etapa, unidade, valor e quando mudou pela última vez. O valor é o
  * da unidade até o contrato e, dele em diante, o VGV que a assinatura gravou.
  *
- * Sem correspondente, sem corretor, sem id de interesse. O cliente vê o que veria numa
- * conversa com o corretor — o resto é organização interna da imobiliária.
+ * Sem correspondente e sem id de interesse. Do corretor, só o primeiro nome e o WhatsApp (task 31,
+ * decisão 2). O cliente vê o que veria numa conversa com o corretor — o resto é organização
+ * interna da imobiliária.
  */
 export const ObterMinhaNegociacaoOutputSchema = z.object({
 	id: z.string(),
@@ -32,6 +36,10 @@ export const ObterMinhaNegociacaoOutputSchema = z.object({
 	numero: z.string().nullable(),
 	/** O VGV depois do contrato; antes, o valor da unidade (a de antes) ou o do empreendimento, se informado. */
 	valor: z.string().nullable(),
+	/** O corretor da negociação (task 31, decisão 2): o primeiro nome e o WhatsApp, e nada mais dele. */
+	corretor: z.object({ primeiroNome: z.string(), whatsapp: z.string().nullable() }).nullable(),
+	/** O `updated_at` da negociação: o "atualizado em" da Minha compra. */
+	atualizadoEm: z.date().nullable(),
 })
 
 @injectable()
@@ -50,6 +58,7 @@ export class ObterMinhaNegociacao extends Handler<
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly unidades: UnidadeRepository,
 		private readonly empreendimentos: EmpreendimentoRepository,
+		private readonly leituras: LeituraDaNegociacaoNoApp,
 	) {
 		super()
 	}
@@ -65,11 +74,16 @@ export class ObterMinhaNegociacao extends Handler<
 			throw new BaseError<ApplicationErrors>('NEGOCIACAO_NAO_ENCONTRADA')
 		}
 
+		const detalhes = await this.leituras.detalhes(negociacao.id.value, ctx.tx)
 		const base = {
 			id: negociacao.id.value,
 			etapa: negociacao.etapa,
 			empreendimentoId: negociacao.empreendimentoId?.value ?? null,
 			preferenciaAndar: negociacao.preferenciaAndar,
+			corretor: detalhes
+				? { primeiroNome: primeiroNome(detalhes.corretorNome), whatsapp: detalhes.corretorWhatsapp }
+				: null,
+			atualizadoEm: detalhes?.atualizadaEm ?? null,
 		}
 		if (!negociacao.unidadeId) {
 			const empreendimento = negociacao.empreendimentoId

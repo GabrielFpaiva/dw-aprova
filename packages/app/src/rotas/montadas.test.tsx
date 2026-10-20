@@ -206,6 +206,7 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 				bairro: 'Mangabeira',
 				enviadoEm: '2026-10-18T12:00:00.000Z',
 			}),
+			obterEmpreendimento: async () => ({ empreendimento: { galeria: [] } }),
 		} as unknown as Api
 		const { raiz, desmontar } = await montarEm('/minha-compra', api)
 		try {
@@ -220,8 +221,12 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 		let guardado: string | null = 'r-do-cofre'
 		const cofre: Cofre = {
 			ler: async () => guardado,
-			gravar: async v => void (guardado = v),
-			apagar: async () => void (guardado = null),
+			gravar: async v => {
+				guardado = v
+			},
+			apagar: async () => {
+				guardado = null
+			},
 		}
 		const encerrados: string[] = []
 		const api = {

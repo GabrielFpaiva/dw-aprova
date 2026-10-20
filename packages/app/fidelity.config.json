@@ -28,8 +28,39 @@
 			{ "node": "m4I76", "label": "13 · Explorar" },
 			{ "node": "b5q7L", "label": "13 · Explorar — com aviso" },
 			{ "node": "y8fQz", "label": "16 · Detalhe do imóvel" },
-			{ "node": "Yhmcp", "label": "17 · Confirmar interesse" },
-			{ "node": "i0RHZW", "label": "C2 · Tab Bar — só Explorar" }
+			{ "node": "Yhmcp", "label": "17 · Confirmar interesse" }
+		],
+		"app-compra": [
+			{ "node": "UVzIJ", "label": "19 · Minha compra — vazia" },
+			{ "node": "t31Int", "label": "19.1 · Minha compra — interesse enviado" },
+			{ "node": "bN0jI", "label": "20 · Minha compra — negociação ativa" },
+			{ "node": "zi0KG", "label": "22 · Perfil" },
+			{ "node": "zr7Nu", "label": "C2 · Tab Bar" },
+			{ "node": "w11ER", "label": "C2 · Corretor — sem WhatsApp (fala com a DW)" }
+		],
+		"app-identidade": [
+			{ "node": "qiImT", "label": "04A · Identidade — por que confirmar" },
+			{ "node": "wuuc0", "label": "04A · Identidade — aceite marcado" },
+			{ "node": "xfsxh", "label": "04E · Espera da identidade" },
+			{ "node": "u3Utw", "label": "04E · Espera — demorou" },
+			{ "node": "w6KKiH", "label": "04G · Identidade confirmada" },
+			{ "node": "kiKGu", "label": "04H · Não confirmado — rosto" },
+			{ "node": "ExqfG", "label": "04H · Não confirmado — documento" },
+			{ "node": "O4di3H", "label": "04H · Tentativas esgotadas" }
+		],
+		"app-preaprovacao": [
+			{ "node": "FEnhe", "label": "05A · Pré-aprovação — introdução" },
+			{ "node": "t72xN7", "label": "05B · Tipo de renda" },
+			{ "node": "p1ToRR", "label": "05C · Contracheques" },
+			{ "node": "tNssP", "label": "05E · Comprovante de residência" },
+			{ "node": "IZFI6", "label": "05F · Tudo pronto" },
+			{ "node": "oSDlw", "label": "05G · Em análise" },
+			{ "node": "Wq5C9", "label": "05H · Aprovada" },
+			{ "node": "CONNP", "label": "05I · Documento devolvido" },
+			{ "node": "qRJer", "label": "05J · Recusada" },
+			{ "node": "aQA7X", "label": "05K · Criar meu acesso" },
+			{ "node": "c3IGs", "label": "13 · Explorar — em análise" },
+			{ "node": "hD8oM", "label": "13 · Explorar — recusada" }
 		]
 	}
 }
