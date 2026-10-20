@@ -7,6 +7,7 @@ import {
 	EditarContatoDoCliente,
 	ListarClientes,
 	ObterCliente,
+	ObterMeusDados,
 } from './usecases'
 
 const usecases: InstanceRegistry['mock'] = [
@@ -15,6 +16,7 @@ const usecases: InstanceRegistry['mock'] = [
 	{ token: EditarContatoDoCliente, instance: EditarContatoDoCliente },
 	{ token: ListarClientes, instance: ListarClientes },
 	{ token: ObterCliente, instance: ObterCliente },
+	{ token: ObterMeusDados, instance: ObterMeusDados },
 	// em memória e singleton no container: o atrito da identificação do app (task 52, camada 2)
 	{ token: LimiteDeIdentificacao, instance: LimiteDeIdentificacao },
 ]

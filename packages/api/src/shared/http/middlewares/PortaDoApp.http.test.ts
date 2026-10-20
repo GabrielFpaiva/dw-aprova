@@ -41,10 +41,21 @@ const ESCRITAS_DO_APP: { caminho: string; corpo: Record<string, unknown> }[] = [
 	{ caminho: '/clientes/identificacao/reenviar', corpo: { desafioId: DOCUMENTO } },
 	{ caminho: '/clientes/identificacao/codigo', corpo: { desafioId: DOCUMENTO, codigo: '123456', cpf: CPF } },
 	{ caminho: '/clientes/sessao/renovar', corpo: { refreshToken: 'x'.repeat(43) } },
+	{ caminho: '/clientes/sessao/encerrar', corpo: { refreshToken: 'x'.repeat(43) } },
 	{ caminho: '/jornada/credito', corpo: {} },
 	{ caminho: '/documentos/onboarding', corpo: { tipo: 'RG', nomeArquivo: 'rg.pdf', tamanhoBytes: 10 } },
 	{ caminho: `/documentos/onboarding/${DOCUMENTO}/confirmar`, corpo: {} },
 	{ caminho: '/interesses', corpo: { unidadeId: DOCUMENTO } },
+	{
+		caminho: '/meus-documentos',
+		corpo: {
+			tipo: 'EXTRATO_BANCARIO',
+			nomeArquivo: 'extrato.pdf',
+			contentType: 'application/pdf',
+			tamanhoBytes: 10,
+		},
+	},
+	{ caminho: `/meus-documentos/${DOCUMENTO}/confirmar`, corpo: {} },
 	{ caminho: '/dispositivos', corpo: { token: 'push-token', plataforma: 'ANDROID' } },
 	{ caminho: '/dispositivos/remocao', corpo: { token: 'push-token' } },
 ]

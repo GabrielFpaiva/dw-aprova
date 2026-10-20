@@ -1,3 +1,6 @@
 export * from './DrizzleInteresseRepository'
+export * from './DrizzleLeituraDoInteresseNoApp'
 export * from './InteresseRepository'
+export * from './LeituraDoInteresseNoApp'
 export * from './MockInteresseRepository'
+export * from './MockLeituraDoInteresseNoApp'

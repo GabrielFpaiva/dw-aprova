@@ -1,3 +1,4 @@
+export * from './EncerrarSessao'
 export * from './IdentificarCliente'
 export * from './InformarContato'
 export * from './ReenviarCodigo'

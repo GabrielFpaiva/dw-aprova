@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 import { EventoDoHistorico, SituacaoDocumento } from '@documento/enums'
-import { type DocumentoNaVaga, ehAcesso, eventoDoHistorico, vagasDoHistorico } from './HistoricoDoDocumento'
+import {
+	ACOES_DO_HISTORICO,
+	type DocumentoNaVaga,
+	ehAcesso,
+	eventoDoHistorico,
+	vagasDoHistorico,
+} from './HistoricoDoDocumento'
 
 const linha = (acao: string, situacao: string | null = null, retomada: boolean | null = null) => ({
 	acao,
@@ -35,6 +41,19 @@ describe('eventoDoHistorico — o que cada ação da trilha conta na B09', () =>
 	it('abandonado pela rotina ou pelo anexo que tomou a vaga', () => {
 		expect(eventoDoHistorico(linha('recolher_anexo_abandonado'))).toBe(EventoDoHistorico.ABANDONADO)
 		expect(eventoDoHistorico(linha('iniciar_anexo', 'ABANDONADO', false))).toBe(EventoDoHistorico.ABANDONADO)
+	})
+
+	it('o envio da leva pelo app (task 31): a confirmação conta; o abandono do preso do app também', () => {
+		expect(eventoDoHistorico(linha('confirmar_documento_da_leva', 'AGUARDANDO_REVISAO', false))).toBe(
+			EventoDoHistorico.ENVIADO_NO_APP,
+		)
+		expect(eventoDoHistorico(linha('confirmar_documento_da_leva', 'AGUARDANDO_REVISAO', true))).toBeNull()
+		expect(eventoDoHistorico(linha('iniciar_envio_da_leva', 'ABANDONADO', false))).toBe(
+			EventoDoHistorico.ABANDONADO,
+		)
+		expect(eventoDoHistorico(linha('iniciar_envio_da_leva', 'ENVIANDO', false))).toBeNull()
+		expect(ACOES_DO_HISTORICO).toContain('confirmar_documento_da_leva')
+		expect(ACOES_DO_HISTORICO).toContain('iniciar_envio_da_leva')
 	})
 
 	it('abrir (pelas duas portas) e baixar são acessos', () => {

@@ -46,14 +46,15 @@ export class RecolherAnexoAbandonado extends Handler<
 
 	protected handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		return this.withTransaction(ctx, async tx => {
-			const documento = await this.documentos.findById(input.documentoId, tx)
+			// com a trava: lido sem ela, a confirmação que fizesse o commit no meio seria sobrescrita (review da #291)
+			const documento = await this.documentos.findByIdForUpdate(input.documentoId, tx)
 			if (!documento) {
 				throw new BaseError<ApplicationErrors>('DOCUMENTO_NAO_ENCONTRADO')
 			}
 
 			/**
-			 * Se o `ConfirmarAnexo` chegou entre a listagem e aqui, a transição recusa e a rotina
-			 * conta como falha — que é o certo: a corrida existe, e quem ganhou foi o upload.
+			 * Se a confirmação (`ConfirmarAnexo`, ou a do app, `ConfirmarEnvioDaLeva`) chegou entre a listagem e aqui, a
+			 * transição recusa e a rotina conta como falha — que é o certo: a corrida existe, e quem ganhou foi o upload.
 			 */
 			documento.abandonar()
 			await this.documentos.save(documento, tx)

@@ -42,6 +42,9 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	},
 	enviar_documento_do_onboarding: { titulo: 'Documento enviado pelo cliente', tipo: 'DOCUMENTO_ANEXADO' },
 	confirmar_documento_do_onboarding: { titulo: 'Documento enviado pelo cliente', tipo: 'DOCUMENTO_ANEXADO' },
+	// a segunda leva e o reenvio do devolvido pelo app (task 31)
+	iniciar_envio_da_leva: { titulo: 'Envio de documento iniciado pelo cliente', tipo: 'DOCUMENTO_ANEXADO' },
+	confirmar_documento_da_leva: { titulo: 'Documento enviado pelo cliente', tipo: 'DOCUMENTO_ANEXADO' },
 	aprovar_documento: { titulo: 'Documento aprovado', tipo: 'DOCUMENTO_ANEXADO' },
 	devolver_documento: { titulo: 'Correção de documento solicitada', tipo: 'ACESSO_NEGADO' },
 	recolher_anexo_abandonado: { titulo: 'Envio abandonado recolhido', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
@@ -86,6 +89,8 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	reenviar_codigo: { titulo: 'Código de acesso reenviado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	verificar_codigo: { titulo: 'Código de acesso confirmado no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	renovar_sessao: { titulo: 'Sessão do app renovada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	// o "Sair" do app (task 31)
+	encerrar_sessao: { titulo: 'Cliente saiu do app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	editar_contato_do_cliente: { titulo: 'Contato do cliente editado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	cadastrar_cliente: { titulo: 'Cliente cadastrado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	declarar_renda: { titulo: 'Renda declarada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },

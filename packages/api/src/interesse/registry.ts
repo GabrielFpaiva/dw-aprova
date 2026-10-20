@@ -1,9 +1,17 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
-import { DrizzleInteresseRepository, InteresseRepository, MockInteresseRepository } from './repositories'
+import {
+	DrizzleInteresseRepository,
+	DrizzleLeituraDoInteresseNoApp,
+	InteresseRepository,
+	LeituraDoInteresseNoApp,
+	MockInteresseRepository,
+	MockLeituraDoInteresseNoApp,
+} from './repositories'
 import {
 	AvancarInteresse,
 	EncerrarInteresse,
 	ListarInteresses,
+	ObterMeuInteresse,
 	RegistrarInteresse,
 	RegistrarInteresseDoCorretor,
 } from './usecases'
@@ -12,6 +20,7 @@ const usecases: InstanceRegistry['mock'] = [
 	{ token: AvancarInteresse, instance: AvancarInteresse },
 	{ token: EncerrarInteresse, instance: EncerrarInteresse },
 	{ token: ListarInteresses, instance: ListarInteresses },
+	{ token: ObterMeuInteresse, instance: ObterMeuInteresse },
 	{ token: RegistrarInteresse, instance: RegistrarInteresse },
 	{ token: RegistrarInteresseDoCorretor, instance: RegistrarInteresseDoCorretor },
 ]
@@ -23,7 +32,19 @@ const usecases: InstanceRegistry['mock'] = [
  * mesmo token e o container passaria a resolver a última que entrou.
  */
 export const INSTANCE_REGISTRY: InstanceRegistry = {
-	mock: [{ token: InteresseRepository, instance: MockInteresseRepository }, ...usecases],
-	integration: [{ token: InteresseRepository, instance: DrizzleInteresseRepository }, ...usecases],
-	real: [{ token: InteresseRepository, instance: DrizzleInteresseRepository }, ...usecases],
+	mock: [
+		{ token: InteresseRepository, instance: MockInteresseRepository },
+		{ token: LeituraDoInteresseNoApp, instance: MockLeituraDoInteresseNoApp },
+		...usecases,
+	],
+	integration: [
+		{ token: InteresseRepository, instance: DrizzleInteresseRepository },
+		{ token: LeituraDoInteresseNoApp, instance: DrizzleLeituraDoInteresseNoApp },
+		...usecases,
+	],
+	real: [
+		{ token: InteresseRepository, instance: DrizzleInteresseRepository },
+		{ token: LeituraDoInteresseNoApp, instance: DrizzleLeituraDoInteresseNoApp },
+		...usecases,
+	],
 }

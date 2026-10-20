@@ -17,6 +17,10 @@ export type ApplicationErrors =
 	| 'ARQUIVO_ACIMA_DO_LIMITE'
 	| 'ACESSO_AO_DOCUMENTO_EXPIRADO'
 	| 'TIPO_NAO_EXIGIDO'
+	/** Task 31, ruling I8: o tipo aparece em Meus documentos, mas volta pelo corretor (o RG). */
+	| 'ENVIO_PELO_CORRETOR'
+	/** Task 31, I2: o envio do app foi abandonado (pelo anexo do Hub ou pelo recolhimento) antes de confirmar. */
+	| 'ENVIO_ABANDONADO'
 	| 'NEGOCIACAO_NAO_ENCERRADA'
 	/** O documento existe e foi aprovado, mas o arquivo sumiu do storage entre a aprovação e o download. */
 	| 'ARQUIVO_DO_DOCUMENTO_NAO_ENCONTRADO'
