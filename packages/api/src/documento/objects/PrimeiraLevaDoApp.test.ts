@@ -189,14 +189,24 @@ describe('a primeira leva do app (task 29, frente 4)', () => {
 			return d
 		}
 		const l = primeiraLevaDoApp(
-			[conferido(RG_CPF), conferido(CONTRACHEQUE), doc(CONTRACHEQUE, APROVADO), conferido(COMPROVANTE_RESIDENCIA)],
+			[
+				conferido(RG_CPF),
+				conferido(CONTRACHEQUE),
+				doc(CONTRACHEQUE, APROVADO),
+				conferido(COMPROVANTE_RESIDENCIA),
+			],
 			TipoRenda.FORMAL,
 		)
 		expect(l.aguardandoConferencia).toBe(false)
 		expect(l.todosConferidos).toBe(true)
 		expect(l.vigentes.filter(d => d.situacao === AGUARDANDO)).toHaveLength(3)
 		const faltaUm = primeiraLevaDoApp(
-			[conferido(RG_CPF), conferido(CONTRACHEQUE), doc(CONTRACHEQUE, AGUARDANDO), conferido(COMPROVANTE_RESIDENCIA)],
+			[
+				conferido(RG_CPF),
+				conferido(CONTRACHEQUE),
+				doc(CONTRACHEQUE, AGUARDANDO),
+				conferido(COMPROVANTE_RESIDENCIA),
+			],
 			TipoRenda.FORMAL,
 		)
 		expect(faltaUm.aguardandoConferencia).toBe(true)

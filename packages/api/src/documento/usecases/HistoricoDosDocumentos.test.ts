@@ -426,7 +426,12 @@ describe('HistoricoDosDocumentos — a linha do tempo da B09', () => {
 			revisadoPor: CORRESPONDENTE_ID,
 			motivoDevolucao: 'Cortado',
 		})
-		const reenvio = await criarDocumento({ ...base, situacao: 'AGUARDANDO_REVISAO', tentativa: 2, enviadoEm: em(3) })
+		const reenvio = await criarDocumento({
+			...base,
+			situacao: 'AGUARDANDO_REVISAO',
+			tentativa: 2,
+			enviadoEm: em(3),
+		})
 		const evento = (acao: string, documentoId: string, minuto: number, situacao: string) =>
 			criarEvento({
 				acao,
