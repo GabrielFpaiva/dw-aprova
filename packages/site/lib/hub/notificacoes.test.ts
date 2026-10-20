@@ -7,16 +7,25 @@ import {
 	ASSUNTOS_DA_CENTRAL,
 	abasDaCentral,
 	caminhoDaCentral,
+	contagemDasAbas,
 	destinoDaNotificacao,
+	type FiltrosDaCentral,
 	intervaloDoSino,
 	LIMITE_DA_CENTRAL,
+	lerFiltrosDaCentral,
 	MAXIMO_DA_CENTRAL,
 	marcadorDoSino,
 	type NotificacaoDaCentral,
+	naoLidasDoFiltro,
 	proximoLimite,
+	quantosNaAba,
 	quemAge,
 	rotuloDoTipo,
+	SEM_FILTRO,
+	seletoresDaCentral,
 	TIPOS_DA_CENTRAL,
+	tiposDoFiltro,
+	vazioDoFiltro,
 } from './notificacoes'
 import type { Perfil } from './perfil'
 
@@ -282,5 +291,204 @@ describe('G02 · assunto e quem age de cada tipo', () => {
 		expect(rotuloDoTipo('DESISTENCIA_AVISADA', 'CORRETOR')).toBe('Venda mantida')
 		expect(rotuloDoTipo('DESISTENCIA_AVISADA', 'GERENTE')).toBe('Desistência avisada')
 		expect(rotuloDoTipo('AVISO_LGPD', 'GERENTE')).toBe('Aviso LGPD')
+	})
+})
+
+const consulta = (texto: string) => new URLSearchParams(texto)
+const contagem = (
+	porTipo: Record<string, number>,
+	naoLidasPorTipo?: Record<string, number>,
+): Parameters<typeof seletoresDaCentral>[0]['contagem'] => ({
+	total: Object.values(porTipo).reduce((a, b) => a + b, 0),
+	naoLidas: Object.values(naoLidasPorTipo ?? {}).reduce((a, b) => a + b, 0),
+	porTipo,
+	naoLidasPorTipo,
+})
+
+describe('G02 · os filtros na URL', () => {
+	it('sem nada, "Não lidas" e sem filtro', () => {
+		expect(lerFiltrosDaCentral(consulta(''))).toEqual({ aba: 'nao-lidas', filtros: SEM_FILTRO })
+	})
+
+	it('lê aba, assunto, tipo e quem; valor desconhecido vale como todos', () => {
+		expect(
+			lerFiltrosDaCentral(
+				consulta('aba=todas&assunto=documentos&tipo=DOCUMENTO_PARA_REVISAR&quem=CORRESPONDENTE'),
+			),
+		).toEqual({
+			aba: 'todas',
+			filtros: { assunto: 'documentos', tipo: 'DOCUMENTO_PARA_REVISAR', quem: 'CORRESPONDENTE' },
+		})
+		expect(lerFiltrosDaCentral(consulta('aba=x&assunto=y&quem=z'))).toEqual({
+			aba: 'nao-lidas',
+			filtros: SEM_FILTRO,
+		})
+	})
+
+	it('o tipo só vale dentro do assunto escolhido', () => {
+		expect(lerFiltrosDaCentral(consulta('tipo=DOCUMENTO_PARA_REVISAR')).filtros.tipo).toBeNull()
+		expect(
+			lerFiltrosDaCentral(consulta('assunto=financiamento&tipo=DOCUMENTO_PARA_REVISAR')).filtros.tipo,
+		).toBeNull()
+	})
+})
+
+describe('G02 · a interseção vira ?tipos=', () => {
+	it('sem filtro, nenhum tipo: a leitura é a de sempre', () => {
+		expect(tiposDoFiltro(SEM_FILTRO, 'GERENTE')).toBeNull()
+		expect(caminhoDaCentral('nao-lidas', 50, null)).toBe('/notificacoes?naoLidas=true&limite=50')
+	})
+
+	it('assunto e quem age se cruzam', () => {
+		const filtros: FiltrosDaCentral = { assunto: 'documentos', tipo: null, quem: 'CORRETOR' }
+		expect(tiposDoFiltro(filtros, 'GERENTE')).toEqual(['PENDENCIA_DO_CORRESPONDENTE', 'FORMULARIO_LIBERADO'])
+		expect(caminhoDaCentral('todas', 50, tiposDoFiltro(filtros, 'GERENTE'))).toBe(
+			'/notificacoes?limite=50&tipos=PENDENCIA_DO_CORRESPONDENTE,FORMULARIO_LIBERADO',
+		)
+	})
+
+	it('o tipo escolhido manda sozinho no assunto', () => {
+		expect(
+			tiposDoFiltro({ assunto: 'documentos', tipo: 'DOCUMENTO_PARA_REVISAR', quem: null }, 'GERENTE'),
+		).toEqual(['DOCUMENTO_PARA_REVISAR'])
+	})
+
+	/** `tipos=` vazio seria a caixa inteira na API: a combinação sem tipo nenhum não leva `tipos`. */
+	it('a interseção vazia é lista vazia, e o caminho não leva tipos', () => {
+		const vazia = tiposDoFiltro({ assunto: 'documentos', tipo: null, quem: 'GERENTE' }, 'GERENTE')
+		expect(vazia).toEqual([])
+		expect(caminhoDaCentral('nao-lidas', 50, vazia)).toBe('/notificacoes?naoLidas=true&limite=50')
+	})
+})
+
+describe('G02 · os seletores', () => {
+	const doGerente = contagem(
+		{ DOCUMENTO_PARA_REVISAR: 3, PENDENCIA_DO_CORRESPONDENTE: 2, PROCESSO_PARADO: 4 },
+		{ DOCUMENTO_PARA_REVISAR: 1, PROCESSO_PARADO: 2 },
+	)
+
+	it('em "Todas", o Gerente vê assunto e quem age, com o total; tipo só com assunto', () => {
+		const seletores = seletoresDaCentral({
+			contagem: doGerente,
+			aba: 'todas',
+			filtros: SEM_FILTRO,
+			papel: 'GERENTE',
+		})
+		expect(seletores.map(s => s.chave)).toEqual(['assunto', 'quem'])
+		expect(seletores[0]?.opcoes).toEqual([
+			{ id: '', rotulo: 'Todos os assuntos' },
+			{ id: 'documentos', rotulo: 'Documentos · 5' },
+			{ id: 'financiamento', rotulo: 'Financiamento · 4' },
+		])
+		expect(seletores[1]?.opcoes).toEqual([
+			{ id: '', rotulo: 'Todos os responsáveis' },
+			{ id: 'CORRETOR', rotulo: 'Corretor · 2' },
+			{ id: 'CORRESPONDENTE', rotulo: 'Correspondente · 7' },
+		])
+	})
+
+	/** Em "Não lidas" só o correspondente tem aviso: o "quem age" sobraria com uma opção e some. */
+	it('em "Não lidas", os números são as não lidas', () => {
+		const seletores = seletoresDaCentral({
+			contagem: doGerente,
+			aba: 'nao-lidas',
+			filtros: SEM_FILTRO,
+			papel: 'GERENTE',
+		})
+		expect(seletores.map(s => s.chave)).toEqual(['assunto'])
+		expect(seletores[0]?.opcoes.slice(1)).toEqual([
+			{ id: 'documentos', rotulo: 'Documentos · 1' },
+			{ id: 'financiamento', rotulo: 'Financiamento · 2' },
+		])
+	})
+
+	it('com assunto, o seletor de tipo aparece com os tipos dele', () => {
+		const filtros: FiltrosDaCentral = { assunto: 'documentos', tipo: null, quem: null }
+		const seletores = seletoresDaCentral({ contagem: doGerente, aba: 'todas', filtros, papel: 'GERENTE' })
+		const tipo = seletores.find(s => s.chave === 'tipo')
+		expect(seletores[0]?.rotulo).toBe('Documentos')
+		expect(tipo?.opcoes).toEqual([
+			{ id: '', rotulo: 'Todos os tipos' },
+			{ id: 'DOCUMENTO_PARA_REVISAR', rotulo: 'Documento para revisar · 3' },
+			{ id: 'PENDENCIA_DO_CORRESPONDENTE', rotulo: 'Pendência do correspondente · 2' },
+		])
+	})
+
+	it('some o seletor que sobraria com uma opção só', () => {
+		const doCorretor = contagem({ LEAD_ENVIADO: 2, FOLLOW_UP: 1 }, { LEAD_ENVIADO: 1 })
+		expect(
+			seletoresDaCentral({ contagem: doCorretor, aba: 'todas', filtros: SEM_FILTRO, papel: 'CORRETOR' }),
+		).toEqual([])
+	})
+
+	/** A última não lida marcada zera a opção escolhida: o seletor com filtro valendo fica à vista. */
+	it('a opção escolhida fica, mesmo zerada', () => {
+		const filtros: FiltrosDaCentral = { assunto: null, tipo: null, quem: 'CORRETOR' }
+		const seletores = seletoresDaCentral({ contagem: doGerente, aba: 'nao-lidas', filtros, papel: 'GERENTE' })
+		const quem = seletores.find(s => s.chave === 'quem')
+		expect(quem?.rotulo).toBe('Corretor')
+		expect(quem?.escolhido).toBe('CORRETOR')
+		expect(quem?.opcoes.map(o => o.id)).toEqual(['', 'CORRETOR', 'CORRESPONDENTE'])
+	})
+
+	it('com a API de antes do `naoLidasPorTipo`, as opções saem sem número na aba "Não lidas"', () => {
+		const antiga = contagem({ DOCUMENTO_PARA_REVISAR: 3, PROCESSO_PARADO: 4 })
+		const [assunto] = seletoresDaCentral({
+			contagem: antiga,
+			aba: 'nao-lidas',
+			filtros: SEM_FILTRO,
+			papel: 'GERENTE',
+		})
+		expect(assunto?.opcoes[1]).toEqual({ id: 'documentos', rotulo: 'Documentos' })
+	})
+})
+
+describe('G02 · contagens do filtro', () => {
+	const c = contagem({ DOCUMENTO_PARA_REVISAR: 3, PROCESSO_PARADO: 4 }, { DOCUMENTO_PARA_REVISAR: 1 })
+
+	it('quantos há na aba: sem filtro, o da aba; com filtro, a soma dos tipos', () => {
+		expect(quantosNaAba(c, 'todas', null)).toBe(7)
+		expect(quantosNaAba(c, 'nao-lidas', ['DOCUMENTO_PARA_REVISAR', 'PROCESSO_PARADO'])).toBe(1)
+		expect(quantosNaAba(c, 'todas', ['PROCESSO_PARADO'])).toBe(4)
+		// a API de antes: 60 no filtro, 10 não lidas na caixa — o "Ver mais" não anda atrás de 60
+		const antiga = { total: 60, naoLidas: 10, porTipo: { PROCESSO_PARADO: 60 } }
+		expect(quantosNaAba(antiga, 'nao-lidas', ['PROCESSO_PARADO'])).toBe(10)
+	})
+
+	/** C-5: com filtro, as abas contam o que a lista do filtro tem (lista §2, "Contagem que não é a da lista"). */
+	it('com filtro, as abas contam o filtro', () => {
+		expect(contagemDasAbas(c, null)).toEqual({ total: 7, naoLidas: 1 })
+		expect(contagemDasAbas(c, ['PROCESSO_PARADO'])).toEqual({ total: 4, naoLidas: 0 })
+		// a API de antes não diz as não lidas por tipo: a aba "Não lidas" fica com o número de antes
+		const antiga = { total: 9, naoLidas: 5, porTipo: { PROCESSO_PARADO: 4 } }
+		expect(contagemDasAbas(antiga, ['PROCESSO_PARADO'])).toEqual({ total: 4, naoLidas: 5 })
+	})
+
+	it('o botão: as não lidas do filtro; `null` com a API antiga, que marcaria todas', () => {
+		expect(naoLidasDoFiltro(c, ['DOCUMENTO_PARA_REVISAR', 'PROCESSO_PARADO'])).toBe(1)
+		expect(naoLidasDoFiltro(c, [])).toBe(0)
+		expect(naoLidasDoFiltro(contagem({ PROCESSO_PARADO: 4 }), ['PROCESSO_PARADO'])).toBeNull()
+	})
+})
+
+describe('G02 · o vazio diz que foi o filtro', () => {
+	it('sem filtro, nada a dizer', () => {
+		expect(vazioDoFiltro('nao-lidas', SEM_FILTRO, 'GERENTE')).toBeNull()
+	})
+
+	it('assunto, tipo e quem age, em cada aba', () => {
+		expect(
+			vazioDoFiltro('nao-lidas', { assunto: 'documentos', tipo: null, quem: 'CORRESPONDENTE' }, 'GERENTE'),
+		).toBe('Nenhuma notificação não lida em "Documentos" para o correspondente.')
+		expect(
+			vazioDoFiltro(
+				'todas',
+				{ assunto: 'documentos', tipo: 'DOCUMENTO_PARA_REVISAR', quem: null },
+				'GERENTE',
+			),
+		).toBe('Nenhuma notificação em "Documento para revisar".')
+		expect(vazioDoFiltro('todas', { assunto: null, tipo: null, quem: 'AVISO' }, 'GERENTE')).toBe(
+			'Nenhuma notificação que seja só aviso.',
+		)
 	})
 })
