@@ -631,6 +631,17 @@ a.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 	color: var(--surface);
 }
 
+.dwhub-botao[data-variante="apagado"] {
+	background: var(--border);
+	color: var(--text-muted);
+}
+
+/* B16 · ao lado do "Iniciar negociação" apagado: o porquê (y2F4k) */
+.dwhub-cabecalho-espera {
+	color: var(--text-muted);
+	font-size: var(--texto-4);
+}
+
 /* Filtro/seletor (A01 · Filtro, XfLGW) */
 .dwhub-seletor {
 	display: inline-flex;
@@ -3191,6 +3202,61 @@ button.dwhub-painel-acao:disabled {
 	gap: var(--espaco-6);
 	align-items: center;
 	padding: var(--espaco-5) var(--espaco-10);
+}
+
+/* B16 · o bloco da pré-aprovação do app (y2F4k): o ícone de 40 no fundo da página e as ações de 40 de altura */
+.dwhub-icone-tonal[data-tamanho="40"] {
+	width: 40px;
+	height: 40px;
+	border-radius: 10px;
+}
+
+.dwhub-icone-tonal[data-tom="fundo"] {
+	background: var(--bg);
+	color: var(--text-secondary);
+}
+
+.dwhub-botao[data-baixo] {
+	height: 40px;
+	padding: 0 var(--espaco-6);
+}
+
+.dwhub-pre-aprovacao-acoes {
+	display: flex;
+	gap: var(--espaco-3);
+	align-items: center;
+	justify-content: flex-end;
+	width: 330px;
+}
+
+.dwhub-pre-aprovacao-enviada {
+	color: var(--text-muted);
+	font-size: var(--texto-3);
+}
+
+.dwhub-pre-aprovacao-pe {
+	display: flex;
+	align-items: center;
+	padding: var(--espaco-6) var(--espaco-10);
+}
+
+.dwhub-linha-documento [data-devolvido] {
+	color: var(--warn-dark);
+}
+
+/* as divisórias de 1 entre as linhas e antes do pé (y2F4k) */
+.dwhub-pre-aprovacao > .dwhub-linha-documento + .dwhub-linha-documento,
+.dwhub-pre-aprovacao > .dwhub-pre-aprovacao-pe {
+	border-top: 1px solid var(--border-soft);
+}
+
+.dwhub-pre-aprovacao-erro {
+	padding: 0 var(--espaco-10) var(--espaco-5);
+}
+
+/* a recusada (RhGrt): o título e o motivo a 4 um do outro */
+.dwhub-painel-copy.dwhub-pre-aprovacao-copy {
+	gap: 4px;
 }
 
 /* B09 · o formulário de anexo */

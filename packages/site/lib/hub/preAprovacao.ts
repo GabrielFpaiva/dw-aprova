@@ -1,0 +1,126 @@
+import type { TomSelo } from '@/components/hub/Selo'
+import { ErroDaApi } from './api'
+import { textoGeralDaAcao } from './falhas'
+import { diaMes } from './formatar'
+
+export interface DocumentoDaPreAprovacao {
+	id: string
+	tipo: string
+	situacao: 'ENVIANDO' | 'AGUARDANDO_REVISAO' | 'APROVADO' | 'DEVOLVIDO' | 'ABANDONADO'
+	nomeArquivo: string
+	enviadoEm: Date
+	motivoDevolucao: string | null
+	/** O "Aprovar" do corretor só confere (o Gabriel, sobre a #297): conta para a pré-aprovação, e o correspondente aprova. */
+	conferidoPeloCorretorEm: Date | null
+}
+
+/** `ObterPreAprovacaoOutputSchema` (`api/src/jornada/usecases/ObterPreAprovacao.ts`), com as datas revividas. */
+export interface PreAprovacaoLida {
+	clienteId: string
+	nome: string | null
+	estado: string
+	/** O conjunto vigente da primeira leva e os devolvidos que esperam o reenvio, na vaga deles. */
+	documentos: DocumentoDaPreAprovacao[]
+	devolvidos: { tipo: string; motivo: string | null }[]
+	recusa: { em: Date; motivo: string } | null
+	/** Em análise: quando a leva foi mandada (a régua da fila). */
+	enviadaEm: Date | null
+	podeRevisar: boolean
+	podeRecusar: boolean
+	podeLiberar: boolean
+	/** O cliente do app sem corretor (revisão do plano, J1): ninguém revisa até o Gerente atribuir. */
+	semCorretor: boolean
+	/** O lead que o "Atribuir corretor" envia (task 63), só quando falta o corretor. */
+	leadId: string | null
+}
+
+/** O bloco aparece com a pré-aprovação em análise, e na recusa (para o Gerente liberar). */
+export function estadoDoBloco(l: PreAprovacaoLida | null): 'EM_ANALISE' | 'RECUSADA' | null {
+	if (l?.estado === 'EM_ANALISE') return 'EM_ANALISE'
+	if (l?.estado === 'RECUSADA') return 'RECUSADA'
+	return null
+}
+
+const MENSAGENS: Record<string, string> = {
+	PRE_APROVACAO_NAO_ESTA_EM_ANALISE: 'A pré-aprovação já mudou. Atualize a página.',
+	DOCUMENTO_FORA_DA_PRE_APROVACAO: 'Esse documento não está mais na pré-aprovação. Atualize a página.',
+	TRANSICAO_DE_DOCUMENTO_INVALIDA: 'Esse documento já foi revisado. Atualize a página.',
+	TRANSICAO_INVALIDA: 'A pré-aprovação já mudou. Atualize a página.',
+	DOCUMENTO_NAO_ENCONTRADO: 'Esse documento não está mais disponível. Atualize a página.',
+}
+
+export function mensagemDaPreAprovacao(erro: unknown): string {
+	const geral = textoGeralDaAcao(erro)
+	if (geral) return geral
+	const codigo = erro instanceof ErroDaApi ? erro.codigo : null
+	return (codigo && MENSAGENS[codigo]) || 'Não foi possível agora. Tente de novo.'
+}
+
+/** A ordem das vagas no bloco, a do desenho (`y2F4k`): o que não está aqui vai ao fim. */
+const ORDEM = ['RG_CPF', 'CONTRACHEQUE', 'EXTRATO_BANCARIO', 'COMPROVANTE_RESIDENCIA']
+
+const NOME: Record<string, string> = {
+	RG_CPF: 'Documento de identidade',
+	CONTRACHEQUE: 'Contracheque',
+	EXTRATO_BANCARIO: 'Extrato bancário',
+	COMPROVANTE_RESIDENCIA: 'Comprovante de residência',
+}
+
+export interface LinhaDaPreAprovacao {
+	id: string
+	tipo: string
+	nome: string
+	detalhe: string
+	devolvido: boolean
+	selo: { rotulo: string; tom: TomSelo }
+	/** Aguardando e sem a conferência do corretor: "Devolver" e "Aprovar" aparecem (com `podeRevisar`). */
+	revisavel: boolean
+}
+
+/** O motivo no meio da frase: a primeira letra minúscula, menos quando a palavra é sigla ("RG", "CNH"). */
+const noMeioDaFrase = (motivo: string) => {
+	const t = motivo.trim().replace(/\.$/, '')
+	return /^\p{Lu}{2}/u.test(t) ? t : t.charAt(0).toLocaleLowerCase('pt-BR') + t.slice(1)
+}
+
+function seloDe(d: DocumentoDaPreAprovacao): { rotulo: string; tom: TomSelo } {
+	if (d.situacao === 'DEVOLVIDO') return { rotulo: 'Devolvido', tom: 'warn' }
+	if (d.situacao === 'APROVADO') return { rotulo: 'Aprovado', tom: 'green' }
+	if (d.conferidoPeloCorretorEm) return { rotulo: 'Conferido', tom: 'green' }
+	return { rotulo: 'Aguardando', tom: 'info' }
+}
+
+/**
+ * As linhas do bloco, na ordem do desenho. Os contracheques vão do mais recente ao anterior, pelo envio. O RG veio da
+ * Didit, conferido com o rosto; o resto, pelo app.
+ */
+export function linhasDaPreAprovacao(l: PreAprovacaoLida): LinhaDaPreAprovacao[] {
+	const posicao = (tipo: string) => (ORDEM.includes(tipo) ? ORDEM.indexOf(tipo) : ORDEM.length)
+	const ordenados = [...l.documentos].sort(
+		(a, b) => posicao(a.tipo) - posicao(b.tipo) || b.enviadoEm.getTime() - a.enviadoEm.getTime(),
+	)
+	return ordenados.map(d => {
+		const doTipo = ordenados.filter(x => x.tipo === d.tipo)
+		const nome =
+			d.tipo === 'CONTRACHEQUE' && doTipo.length > 1
+				? doTipo[0] === d
+					? 'Contracheque mais recente'
+					: 'Contracheque anterior'
+				: (NOME[d.tipo] ?? d.tipo)
+		const devolvido = d.situacao === 'DEVOLVIDO'
+		const detalhe = devolvido
+			? `Devolvido: ${noMeioDaFrase(d.motivoDevolucao ?? 'sem motivo')}. O cliente reenvia pelo app.`
+			: d.tipo === 'RG_CPF'
+				? `Conferido pela Didit em ${diaMes(d.enviadoEm)} (documento e rosto)`
+				: `Enviado pelo app em ${diaMes(d.enviadoEm)}`
+		return {
+			id: d.id,
+			tipo: d.tipo,
+			nome,
+			detalhe,
+			devolvido,
+			selo: seloDe(d),
+			revisavel: d.situacao === 'AGUARDANDO_REVISAO' && d.conferidoPeloCorretorEm === null,
+		}
+	})
+}

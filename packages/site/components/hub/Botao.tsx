@@ -1,8 +1,18 @@
 import { LoaderCircle, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-/** `verde`: verde cheio com texto branco, o "Iniciar negociação" da B16 (task 56). */
-export type VarianteBotao = 'primario' | 'secundario' | 'recusar' | 'aprovar' | 'verde' | 'destrutivo'
+/**
+ * `verde`: verde cheio com texto branco, o "Iniciar negociação" da B16 (task 56). `apagado`: a ação que espera outra
+ * coisa, em $border com texto $text-muted (o "Iniciar negociação" enquanto a pré-aprovação do app está em análise, y2F4k).
+ */
+export type VarianteBotao =
+	| 'primario'
+	| 'secundario'
+	| 'recusar'
+	| 'aprovar'
+	| 'verde'
+	| 'destrutivo'
+	| 'apagado'
 
 export interface BotaoProps {
 	variante: VarianteBotao
@@ -11,6 +21,8 @@ export interface BotaoProps {
 	desabilitado?: boolean
 	/** O botão de dentro de uma linha de lista: 48 de altura, raio 12, texto 14 (B05 · Ações). */
 	compacto?: boolean
+	/** 40 de altura e padding 12 dos lados: as ações das linhas da pré-aprovação (`y2F4k`). */
+	baixo?: boolean
 	/** Pinta só o texto, sem mexer na borda — o "Cancelar" da B05. */
 	tom?: 'danger'
 	/** Por que está desligado (vai no `title`): pedido antigo na B08, sem negociação na B09. */
@@ -31,6 +43,7 @@ export function Botao({
 	aoClicar,
 	desabilitado,
 	compacto,
+	baixo,
 	tom,
 	dica,
 	carregando,
@@ -43,6 +56,7 @@ export function Botao({
 			data-slot="botao"
 			data-variante={variante}
 			data-compacto={compacto || undefined}
+			data-baixo={baixo || undefined}
 			data-tom={tom}
 			// carregando não usa `disabled`: o botão desligado perde o foco, e quem está no teclado
 			// cairia no começo da página no meio da ação. O clique é que não passa.
