@@ -85,10 +85,36 @@ const DO_CORRESPONDENTE: Aviso[] = [
 	},
 ]
 
+/** A caixa de um Gerente que recebe a sobra dos dois papéis (`responsavelOuGerentes`). */
+const DO_GERENTE: Aviso[] = [
+	{
+		id: 'g1',
+		tipo: 'DOCUMENTO_PARA_REVISAR',
+		titulo: 'Documento para revisar',
+		descricao: 'Comprovante de renda de Bruna Costa, anexado por Marcos Silva',
+		entidade: 'documento',
+		entidadeId: PROCESSO,
+		clienteId: CLIENTE,
+		lida: false,
+		criadaEm: minutosAtras(10),
+	},
+	{
+		id: 'g2',
+		tipo: 'PENDENCIA_DO_CORRESPONDENTE',
+		titulo: 'Retorno da Caixa com exigência',
+		descricao: 'Bruna Costa · a Caixa pediu correção',
+		entidade: 'cliente',
+		entidadeId: CLIENTE,
+		clienteId: CLIENTE,
+		lida: false,
+		criadaEm: minutosAtras(30),
+	},
+]
+
 /** A caixa de quem entra, em memória, e o que a tela pediu à API. */
 async function montarApi(page: Page, papel: Papel, avisos: Aviso[]) {
 	const caixa = avisos.map(aviso => ({ ...aviso }))
-	const pedidos: { metodo: string; url: string }[] = []
+	const pedidos: { metodo: string; url: string; tipos?: string[] }[] = []
 	await page.route(`${API}/equipe/me`, route => json(route, { id: 'e2e', nome: 'Ana Lima', papel }))
 	// as telas de destino não importam aqui: sem dado, elas mostram o erro dentro do quadro
 	await page.route(new RegExp(`^${API}/(hub|financeiros|follow-ups|leads)(/|\\?|$)`), route =>
@@ -99,10 +125,22 @@ async function montarApi(page: Page, papel: Papel, avisos: Aviso[]) {
 		pedidos.push({ metodo: route.request().method(), url: url.pathname + url.search })
 		const naoLidas = url.searchParams.get('naoLidas') === 'true'
 		const limite = Number(url.searchParams.get('limite') ?? 50)
-		const naAba = caixa.filter(aviso => !naoLidas || !aviso.lida)
+		const tipos = url.searchParams.get('tipos')?.split(',')
+		const naAba = caixa.filter(aviso => (!naoLidas || !aviso.lida) && (!tipos || tipos.includes(aviso.tipo)))
+		const porTipo: Record<string, number> = {}
+		const naoLidasPorTipo: Record<string, number> = {}
+		for (const aviso of caixa) {
+			porTipo[aviso.tipo] = (porTipo[aviso.tipo] ?? 0) + 1
+			if (!aviso.lida) naoLidasPorTipo[aviso.tipo] = (naoLidasPorTipo[aviso.tipo] ?? 0) + 1
+		}
 		return json(route, {
 			itens: naAba.slice(0, limite),
-			contagem: { total: caixa.length, naoLidas: caixa.filter(a => !a.lida).length, porTipo: {} },
+			contagem: {
+				total: caixa.length,
+				naoLidas: caixa.filter(a => !a.lida).length,
+				porTipo,
+				naoLidasPorTipo,
+			},
 			limite,
 			offset: 0,
 		})
@@ -115,10 +153,15 @@ async function montarApi(page: Page, papel: Papel, avisos: Aviso[]) {
 		return route.fulfill({ status: 204, body: '' })
 	})
 	await page.route(`${API}/notificacoes/lidas`, route => {
-		pedidos.push({ metodo: route.request().method(), url: '/notificacoes/lidas' })
-		const marcadas = caixa.filter(a => !a.lida).length
-		for (const aviso of caixa) aviso.lida = true
-		return json(route, { marcadas })
+		const corpo = route.request().postDataJSON() as { tipos?: string[] } | null
+		pedidos.push({
+			metodo: route.request().method(),
+			url: '/notificacoes/lidas',
+			...(corpo?.tipos ? { tipos: corpo.tipos } : {}),
+		})
+		const alvo = caixa.filter(a => !a.lida && (!corpo?.tipos || corpo.tipos.includes(a.tipo)))
+		for (const aviso of alvo) aviso.lida = true
+		return json(route, { quantidade: alvo.length })
 	})
 	return pedidos
 }
@@ -225,5 +268,47 @@ test.describe('Hub · G02 central de notificações', () => {
 		await sino(page).click()
 		await expect(page).toHaveURL(/\/dwhub\/notificacoes$/)
 		expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+	})
+
+	/** Filtros de 20/10: o Gerente separa o que é do correspondente e marca só isso. */
+	test('o Gerente filtra o que é do correspondente e marca só o filtro', async ({ page }) => {
+		const pedidos = await montarApi(page, 'GERENTE', DO_GERENTE)
+		await entrar(page)
+		await sino(page).click()
+
+		await page.getByRole('button', { name: /^Filtrar por quem age/ }).click()
+		await page.getByRole('option', { name: /^Correspondente/ }).click()
+
+		await expect(page).toHaveURL(/quem=CORRESPONDENTE/)
+		await expect(linha(page, 'Documento para revisar')).toBeVisible()
+		await expect(linha(page, 'Retorno da Caixa com exigência')).toHaveCount(0)
+		expect(pedidos.map(p => decodeURIComponent(p.url))).toContain(
+			'/notificacoes?naoLidas=true&limite=50&tipos=DOCUMENTO_PARA_REVISAR,PROCESSO_PARADO,PROCESSO_ATRIBUIDO',
+		)
+
+		await page.getByRole('button', { name: 'Marcar estas como lidas' }).click()
+		await expect
+			.poll(() => pedidos.find(p => p.url === '/notificacoes/lidas')?.tipos)
+			.toEqual(['DOCUMENTO_PARA_REVISAR', 'PROCESSO_PARADO', 'PROCESSO_ATRIBUIDO'])
+		await expect(page.getByText('Nenhuma notificação não lida para o correspondente.')).toBeVisible()
+
+		// a do corretor continua não lida
+		await page.getByRole('button', { name: /^Filtrar por quem age/ }).click()
+		await page.getByRole('option', { name: /^Todos os responsáveis/ }).click()
+		await expect(linha(page, 'Retorno da Caixa com exigência')).toBeVisible()
+	})
+
+	/** C-13: a 390 px, a barra de filtros do Gerente quebra linha sem rolagem lateral, com o menu aberto. */
+	test('no celular, a barra de filtros cabe sem rolagem lateral', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 })
+		await montarApi(page, 'GERENTE', DO_GERENTE)
+		await entrar(page)
+		await page.goto('/dwhub/notificacoes?aba=todas&assunto=documentos')
+		await expect(page.locator('.dwhub-filtros')).toBeVisible()
+		const largura = () => page.evaluate(() => document.documentElement.scrollWidth)
+		expect(await largura()).toBeLessThanOrEqual(390)
+		await page.getByRole('button', { name: /^Filtrar por quem age/ }).click()
+		await expect(page.getByRole('option', { name: /^Correspondente/ })).toBeVisible()
+		expect(await largura()).toBeLessThanOrEqual(390)
 	})
 })
