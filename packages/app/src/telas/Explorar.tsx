@@ -1,4 +1,4 @@
-import { Hourglass, type LucideIcon, MessageCircle, Search, ShieldCheck } from 'lucide-react'
+import { FileText, Hourglass, type LucideIcon, MessageCircle, Search, ShieldCheck } from 'lucide-react'
 import type { ItemDaVitrine } from '../api/tipos'
 import { filtrarPorBairro } from '../lib/busca'
 import { cliqueSimples } from '../lib/clique'
@@ -25,13 +25,14 @@ type Props = {
 	aoIrPara: (caminho: string) => void
 }
 
-/** O ícone, o tom e a ação de cada faixa, como no pen: `b5q7L`, `pTiTg`, `c3IGs` e `hD8oM`. */
+/** O ícone, o tom e a ação de cada faixa, como no pen: `b5q7L`, `pTiTg`, `t29Pre`, `c3IGs` e `hD8oM`. */
 const DESENHO_DA_FAIXA: Record<
 	FaixaDoExplorar,
 	{ icone: LucideIcon; tom: 'atencao' | 'informacao'; acao?: string }
 > = {
 	IDENTIDADE_EM_BREVE: { icone: ShieldCheck, tom: 'atencao' },
 	CONFIRME_A_IDENTIDADE: { icone: ShieldCheck, tom: 'atencao', acao: 'Confirmar identidade' },
+	CONTINUE_A_PREAPROVACAO: { icone: FileText, tom: 'atencao', acao: 'Continuar pré-aprovação' },
 	EM_ANALISE: { icone: Hourglass, tom: 'informacao' },
 	RECUSADA: { icone: MessageCircle, tom: 'atencao', acao: 'Ver detalhes' },
 }
@@ -39,7 +40,7 @@ const DESENHO_DA_FAIXA: Record<
 export const caminhoDoImovel = (id: string) => `/imoveis/${encodeURIComponent(id)}`
 
 /**
- * 13 · Explorar (`m4I76`) e as variantes com a faixa (`b5q7L`, `pTiTg`, `c3IGs`, `hD8oM`): a saudação sem nome (o cadastro não tem), a busca por
+ * 13 · Explorar (`m4I76`) e as variantes com a faixa (`b5q7L`, `pTiTg`, `t29Pre`, `c3IGs`, `hD8oM`): a saudação sem nome (o cadastro não tem), a busca por
  * bairro e a lista de cartões de largura cheia, sem preço, estágio nem selo (a vitrine não traz nenhum, Ruling da PR
  * B). O cabeçalho e a busca ficam; a lista rola por baixo deles, até a barra de baixo.
  */

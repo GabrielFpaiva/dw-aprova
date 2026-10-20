@@ -39,6 +39,10 @@ export const ConfirmeAIdentidade: StoryObj<typeof Explorar> = {
 	args: { faixa: 'CONFIRME_A_IDENTIDADE', aoAgirNaFaixa: () => {} },
 	parameters: { fidelity: { pen: 'pTiTg' } },
 }
+export const ContinueAPreAprovacao: StoryObj<typeof Explorar> = {
+	args: { faixa: 'CONTINUE_A_PREAPROVACAO', aoAgirNaFaixa: () => {} },
+	parameters: { fidelity: { pen: 't29Pre' } },
+}
 export const EmAnalise: StoryObj<typeof Explorar> = {
 	args: { faixa: 'EM_ANALISE' },
 	parameters: { fidelity: { pen: 'c3IGs' } },

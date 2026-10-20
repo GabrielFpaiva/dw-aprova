@@ -11,6 +11,7 @@ import {
 	abrirIdentidade,
 	abrirImovel,
 	abrirInteresse,
+	abrirPreAprovacao,
 	abrirRecusa,
 	irParaAba,
 	sairDaAnalise,
@@ -18,6 +19,7 @@ import {
 	voltarAoImovel,
 } from '../lib/navegacao'
 import { type ResultadoDoCredito, resultadoDoCredito } from '../lib/resultado'
+import { rotaDaTela } from '../lib/telas'
 import { Analisando } from '../telas/Analisando'
 import { ConfirmarInteresse } from '../telas/ConfirmarInteresse'
 import { Detalhe } from '../telas/Detalhe'
@@ -84,19 +86,21 @@ export function RotaDoExplorar(): JSX.Element {
 	if (vitrine.error) throw vitrine.error
 	if (jornada.error) throw jornada.error
 	const faixa = jornada.data ? faixaDoExplorar(jornada.data) : null
+	const acaoDaFaixa = (f: typeof faixa): (() => void) | undefined => {
+		if (f === 'CONFIRME_A_IDENTIDADE') return () => void abrirIdentidade(router)
+		if (f === 'RECUSADA') return () => void abrirRecusa(router)
+		// o passo de agora é o que a jornada diz (`telaAtual`), nunca um deduzido aqui
+		if (f === 'CONTINUE_A_PREAPROVACAO' && jornada.data)
+			return () => void abrirPreAprovacao(router, rotaDaTela(jornada.data.telaAtual))
+		return undefined
+	}
 	return (
 		<Explorar
 			itens={vitrine.data ? (vitrine.data.empreendimentos ?? []) : undefined}
 			busca={busca}
 			aoBuscar={setBusca}
 			faixa={faixa}
-			aoAgirNaFaixa={
-				faixa === 'CONFIRME_A_IDENTIDADE'
-					? () => void abrirIdentidade(router)
-					: faixa === 'RECUSADA'
-						? () => void abrirRecusa(router)
-						: undefined
-			}
+			aoAgirNaFaixa={acaoDaFaixa(faixa)}
 			aoAbrir={id => void abrirImovel(router, id)}
 			aoIrPara={caminho => void irParaAba(router, caminho)}
 		/>

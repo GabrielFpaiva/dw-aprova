@@ -1215,6 +1215,20 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 		await esperarAte(() => naTela('Seus dois últimos contracheques'))
 	})
 
+	it('a faixa "Continue sua pré-aprovação" leva ao passo atual que a jornada diz', async () => {
+		const router = await montarCom('/explorar', {
+			obterJornada: async () =>
+				pendente({
+					documentosEnviados: 0,
+					comprovanteEnviado: false,
+					faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 2 }],
+				}),
+		})
+		;(await esperarAte(() => botaoPorNome('Continuar pré-aprovação'))).click()
+		await esperarAte(() => naTela('Seus dois últimos contracheques'))
+		expect(router.state.location.pathname).toBe('/pre-aprovacao/documentos')
+	})
+
 	it('a faixa da recusada leva à 05J', async () => {
 		await montarCom('/explorar', {
 			obterJornada: async () => ({ ...pendente(), estado: 'RECUSADA', telaAtual: '13-explorar' }),
