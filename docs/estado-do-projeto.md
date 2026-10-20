@@ -2,6 +2,7 @@
 
 **Escrito em:** 2026-09-09, a partir de `main` em `cd59109`.
 **Atualizado em:** 2026-09-23, a partir de `main` em `f0e185e`.
+**Atualização parcial de 2026-10-20**: o que a task 31 entregou no app (seção 1, parágrafo da task 31).
 **Atualização parcial de 2026-10-19**, a partir de `main` em `4e669d39`: só o que a frente 3 da task 29 mudou (o
 `packages/app`, o deploy da API e a seção 5 sobre o app). O resto segue como estava em 23/09.
 **Regra deste documento:** só entra o que foi verificado rodando comando ou lendo arquivo.
@@ -77,6 +78,15 @@ renovação por vez, cliente da API, guarda pela jornada, Storybook com a régua
 em `https://dw-aprova-app.vercel.app`; o APK de teste é gerado à mão (`packages/app/README.md`, "APK de teste").
 Como rodar, testar e publicar: `packages/app/README.md`. Sem `APP_DO_CLIENTE_ABERTO=true` as rotas de escrita do app
 respondem 404, então ninguém usa o app em produção ainda.
+
+**Task 31 (20/10).** O app ganhou as abas **Minha compra** (19 vazia, 19.1 interesse enviado, 20 negociação com o
+corretor, os números e a linha do tempo) e **Perfil** (22, com o "Sair"), na barra de baixo `zr7Nu`; e **Meus
+documentos** (20.1), pela lista que a API manda (`GET /meus-documentos`), com o envio da segunda leva pelo envio de
+arquivo da 29 e a identidade devolvida voltando pelo corretor. O "Sair" tira o aparelho do push, encerra a sessão na API
+(`POST /clientes/sessao/encerrar`) e apaga o cofre, e não deixa uma renovação no meio gravar o refresh de volta. O push
+de visita (Android) está no código **desligado**: só liga com o APK gerado com `VITE_PUSH=true` e o Firebase do
+Gabriel (task 30; `packages/app/README.md`, "Push de visita (Android)"). A Minha compra e a lista de documentos leem a
+última negociação não cancelada, inclusive a do imóvel entregue (#305).
 
 ### Como um agregado é organizado
 
