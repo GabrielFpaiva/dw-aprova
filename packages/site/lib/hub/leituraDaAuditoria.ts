@@ -11,6 +11,7 @@ import type { TipoEventoAuditoria } from '@/components/hub/ListaDeEventos'
 import { ehPapelConhecido, papelLegivel } from '@/lib/papeis'
 import { rotuloDoMes } from './desempenho'
 import { BANCOS } from './envioAoBanco'
+import { ehEstadoCivil, rotuloDoEstadoCivil } from './estadoCivil'
 import { ETAPA_DO_FINANCEIRO, type EtapaDoFinanceiro } from './financeiro'
 import { diaDoContato, motivoDoFollowUp } from './followUp'
 import { dataHora, dinheiro, percentual } from './formatar'
@@ -433,6 +434,8 @@ function rotuloDoValor(entidade: string, valor: string): string {
 			? ETAPA_DO_FINANCEIRO[valor as EtapaDoFinanceiro].rotulo
 			: legivel(valor)
 	if (entidade === 'usuario' && ehPapelConhecido(valor)) return papelLegivel(valor)
+	// o estado civil declarado (task 105), com o rótulo da A14: "uniao estavel" saía sem acento
+	if (entidade === 'cliente' && ehEstadoCivil(valor)) return rotuloDoEstadoCivil(valor) ?? legivel(valor)
 	return legivel(valor)
 }
 

@@ -44,7 +44,18 @@ async function montarApi(page: Page) {
 				cliente: { id: CLIENTE, nome: 'Ana Paula Santos' },
 				levas: [
 					{ leva: 'PRIMEIRA', itens: [], aprovados: 0, exigidos: 4 },
-					{ leva: 'SEGUNDA', itens: [], aprovados: 0, exigidos: estado.estadoCivil ? 2 : 1 },
+					{
+						leva: 'SEGUNDA',
+						// a certidão da vaga é a que a API pede para o estado civil (`certidaoDo`); o painel lê dela
+						itens: [
+							...(estado.estadoCivil
+								? [{ tipo: 'CERTIDAO_ESTADO_CIVIL', documento: null, acesso: null, acessoTerminaEm: null }]
+								: []),
+							{ tipo: 'FGTS', documento: null, acesso: null, acessoTerminaEm: null },
+						],
+						aprovados: 0,
+						exigidos: estado.estadoCivil ? 2 : 1,
+					},
 				],
 				outros: [],
 				limiteDeArquivoMb: 10,

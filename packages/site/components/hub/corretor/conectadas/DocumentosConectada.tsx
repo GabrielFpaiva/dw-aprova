@@ -31,12 +31,7 @@ import {
 } from '@/lib/hub/documentoPersonalizado'
 import { achatarLevas, chaveDaLinha, resumoDaB09, seloDoAcesso } from '@/lib/hub/documentosPorLeva'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
-import {
-	type EstadoCivil,
-	ehEstadoCivil,
-	rotuloDoEstadoCivil,
-	textoDaSegundaLeva,
-} from '@/lib/hub/estadoCivil'
+import { type EstadoCivil, ehEstadoCivil, rotuloDoEstadoCivil, textoDaCertidao } from '@/lib/hub/estadoCivil'
 import { diaMes } from '@/lib/hub/formatar'
 import { type EventoDoHistoricoLido, montarHistoricoDosDocumentos } from '@/lib/hub/historicoDosDocumentos'
 import { AVISO_DO_PEDIDO_DE_ACESSO, mensagemDoPedidoDeAcesso } from '@/lib/hub/pedidoDeAcesso'
@@ -320,6 +315,8 @@ export function DocumentosConectada({
 	aoAtenderAnexo,
 	pedirRenda = false,
 	aoAtenderRenda,
+	pedirEstadoCivil = false,
+	aoAtenderEstadoCivil,
 }: {
 	iniciais: string
 	clienteId: string
@@ -338,6 +335,9 @@ export function DocumentosConectada({
 	/** O "Declarar renda" do próximo passo (B16): o diálogo de renda abre assim que a leitura chegar. */
 	pedirRenda?: boolean
 	aoAtenderRenda?: () => void
+	/** O "Declarar estado civil" do próximo passo (B16, task 105), como o da renda. */
+	pedirEstadoCivil?: boolean
+	aoAtenderEstadoCivil?: () => void
 }) {
 	/** O modal aberto: o tipo fixo da linha (ou nenhum, para escolher) e o escolhido. */
 	/** O tipo, ou a chave da vaga personalizada (`chaveDaVaga`, task 89). */
@@ -347,6 +347,8 @@ export function DocumentosConectada({
 	const [querAbrir, setQuerAbrir] = useState(false)
 	/** O pedido de declarar a renda, aceito: o diálogo abre na próxima renderização, com a renda lida. */
 	const [querRenda, setQuerRenda] = useState(false)
+	/** O pedido de declarar o estado civil (task 105), como o da renda. */
+	const [querEstadoCivil, setQuerEstadoCivil] = useState(false)
 	const [arquivo, setArquivo] = useState<File | null>(null)
 	const [anexando, setAnexando] = useState(false)
 	const [erro, setErro] = useState<string | undefined>()
@@ -371,6 +373,8 @@ export function DocumentosConectada({
 		erro?: string
 		salvando?: boolean
 	} | null>(null)
+	/** O `PUT` da renda e o do estado civil em voo: o segundo clique no mesmo tique não manda outro. */
+	const declaracaoEmVoo = useRef(false)
 	/** O diálogo de estado civil (task 105), no molde do de renda. */
 	const [estadoCivil, setEstadoCivil] = useState<{
 		estado: EstadoCivil | ''
@@ -421,6 +425,11 @@ export function DocumentosConectada({
 		setQuerRenda(true)
 		aoAtenderRenda?.()
 	}, [pedirRenda, pronta, aoAtenderRenda, somenteLeitura])
+	useEffect(() => {
+		if (!pedirEstadoCivil || !pronta || somenteLeitura) return
+		setQuerEstadoCivil(true)
+		aoAtenderEstadoCivil?.()
+	}, [pedirEstadoCivil, pronta, aoAtenderEstadoCivil, somenteLeitura])
 	const navbar = {
 		ativa: 'clientes' as const,
 		iniciais,
@@ -450,12 +459,13 @@ export function DocumentosConectada({
 
 	/** `PUT /clientes/:id/renda` e recarrega: a B09 conta as vagas de novo com a renda nova. */
 	const salvarRenda = async () => {
-		if (!renda) return
+		if (!renda || declaracaoEmVoo.current) return
 		const pedido = corpoDaRenda(renda.tipo, renda.valor)
 		if ('erro' in pedido) {
 			setRenda({ ...renda, erro: pedido.erro })
 			return
 		}
+		declaracaoEmVoo.current = true
 		setRenda({ ...renda, erro: undefined, salvando: true })
 		try {
 			await chamarApi(`/clientes/${clienteId}/renda`, { metodo: 'PUT', corpo: pedido.corpo })
@@ -465,6 +475,8 @@ export function DocumentosConectada({
 		} catch (e) {
 			// task 48: o 403 e a sessão com o texto deles; task 101 (A9): o cliente que saiu da carteira
 			setRenda({ ...renda, salvando: false, erro: mensagemDaRenda(e) })
+		} finally {
+			declaracaoEmVoo.current = false
 		}
 	}
 	const estadoDeclarado = leitura.dados.estadoCivil
@@ -473,7 +485,8 @@ export function DocumentosConectada({
 
 	/** `PUT /clientes/:id/estado-civil` e recarrega: a segunda leva pede a certidão nova (task 105). */
 	const salvarEstadoCivil = async () => {
-		if (!estadoCivil?.estado) return
+		if (!estadoCivil?.estado || declaracaoEmVoo.current) return
+		declaracaoEmVoo.current = true
 		setEstadoCivil({ ...estadoCivil, erro: undefined, salvando: true })
 		try {
 			await chamarApi(`/clientes/${clienteId}/estado-civil`, {
@@ -485,6 +498,8 @@ export function DocumentosConectada({
 			setEstadoCivil(null)
 		} catch (e) {
 			setEstadoCivil({ ...estadoCivil, salvando: false, erro: mensagemDoEstadoCivil(e) })
+		} finally {
+			declaracaoEmVoo.current = false
 		}
 	}
 	// A API já manda os de fora das vagas como quem lê os vê: o corretor não recebe a negociação
@@ -562,6 +577,10 @@ export function DocumentosConectada({
 	if (querRenda) {
 		setQuerRenda(false)
 		abrirRenda()
+	}
+	if (querEstadoCivil) {
+		setQuerEstadoCivil(false)
+		abrirEstadoCivil()
 	}
 	const anexoAberto: AnexoAberto | null = anexo
 		? {
@@ -794,10 +813,11 @@ export function DocumentosConectada({
 						? undefined
 						: {
 								rotulo: rotuloDoEstadoCivil(estadoDeclarado),
-								leva:
-									estadoDeclarado && ehEstadoCivil(estadoDeclarado)
-										? textoDaSegundaLeva(estadoDeclarado)
-										: undefined,
+								// a certidão vem da vaga da segunda leva, como a API a pede (`certidaoDo`)
+								leva: leitura.dados.levas
+									.find(l => l.leva === 'SEGUNDA')
+									?.itens.map(i => textoDaCertidao(i.tipo))
+									.find(Boolean),
 								aoDeclarar: somenteLeitura ? undefined : abrirEstadoCivil,
 							}
 				}

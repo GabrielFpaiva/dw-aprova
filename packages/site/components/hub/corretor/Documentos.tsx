@@ -131,7 +131,7 @@ export interface DocumentosDoClienteProps {
 	renda?: { rotulo: string | null; leva?: string; aoDeclarar?: () => void }
 	/**
 	 * O estado civil do cliente, que decide a certidão da segunda leva (task 105): `rotulo` nulo enquanto
-	 * ninguém declarou (o envio ao banco recusa assim), e `leva` é o `textoDaSegundaLeva`. Sem a prop, o
+	 * ninguém declarou (o envio ao banco recusa assim), e `leva` é o `textoDaCertidao` da vaga. Sem a prop, o
 	 * painel não aparece: as stories com `parameters.fidelity` não o passam até o nó existir no pen.
 	 */
 	estadoCivil?: { rotulo: string | null; leva?: string; aoDeclarar?: () => void }

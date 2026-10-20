@@ -130,15 +130,18 @@ const umaDas = (abertas: readonly string[]) => sql`d.id::text = any(${arrayDeTex
 /**
  * As exigências das duas levas por renda e estado civil (spec 2026-09-28-documentos-em-duas-levas e a
  * da task 105), como tabela para a carteira: nulo é o dado que o cliente ainda não declarou. Sai de
- * `exigencias`, a mesma regra da B09 e da sinalização, para as três nunca discordarem.
+ * `exigencias`, a mesma regra da B09 e da sinalização, para as três nunca discordarem. A `leva` vai junto:
+ * a segunda só é cobrada no envio ao banco, e a carteira só a conta na assinatura (review da task 105).
  */
 const EXIGENCIAS_DO_PERFIL = sql.join(
 	[null, ...Object.values(TipoRenda)].flatMap(renda =>
 		[null, ...Object.values(EstadoCivil)].flatMap(estadoCivil =>
-			[
-				...exigencias('PRIMEIRA', { renda, estadoCivil }),
-				...exigencias('SEGUNDA', { renda, estadoCivil }),
-			].map(e => sql`(${renda}::text, ${estadoCivil}::text, ${e.tipo}::text, ${e.quantidade}::int)`),
+			(['PRIMEIRA', 'SEGUNDA'] as const).flatMap(leva =>
+				exigencias(leva, { renda, estadoCivil }).map(
+					e =>
+						sql`(${renda}::text, ${estadoCivil}::text, ${leva}::text, ${e.tipo}::text, ${e.quantidade}::int)`,
+				),
+			),
 		),
 	),
 	sql`, `,
@@ -580,10 +583,12 @@ const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
 					)
 					and ${umaDas(abertas)}
 			) or exists (
-				select 1 from (values ${EXIGENCIAS_DO_PERFIL}) as e(renda, estado_civil, tipo, quantidade)
+				select 1 from (values ${EXIGENCIAS_DO_PERFIL}) as e(renda, estado_civil, leva, tipo, quantidade)
 				join cliente c on c.id = n.cliente_id
 				where e.renda is not distinct from c.renda_tipo::text
 					and e.estado_civil is not distinct from c.estado_civil::text
+					-- a segunda leva é do envio ao banco: antes da assinatura, o cliente não a espera
+					and (e.leva = 'PRIMEIRA' or p.etapa = 'AGUARDANDO_ASSINATURA')
 					and (
 						select count(*) from documento d
 						where d.negociacao_id = n.id and d.tipo::text = e.tipo and d.situacao <> 'DEVOLVIDO'
@@ -944,7 +949,9 @@ const MOTIVO_DA_UNIDADE: Record<string, string> = {
  */
 /**
  * O que a A06 do Gerente oferece (task 65): a análise de crédito, com a negociação ativa e o processo
- * nos documentos recebidos — a mesma regra que `ProcessoCaixa.registrarAnaliseDeCredito` cobra.
+ * nos documentos recebidos — a regra de etapa que `ProcessoCaixa.registrarAnaliseDeCredito` cobra. Desde a
+ * task 105 o registro também espera a primeira leva aprovada pelo correspondente (`conferirLevas`), e a
+ * leitura não olha documento: a recusa diz que falta a aprovação, e só o correspondente aprova.
  */
 export function acoesDoGerente(
 	etapaDaNegociacao: string,
@@ -1216,18 +1223,26 @@ export async function financiamentoEPendencia(negociacaoId: string): Promise<{
  *
  * Sem renda, `RENDA` vem primeiro: a sinalização recusaria com `RENDA_NAO_DECLARADA`, e o que
  * resolve é o "Declarar renda" da B09, para onde o passo do B08 leva.
+ *
+ * Na assinatura (o processo em `AGUARDANDO_ASSINATURA`), também a segunda leva, e `ESTADO_CIVIL` antes dela
+ * quando não foi declarado: é o que o envio ao banco cobra do corretor (`conferirLevas`), e o próximo passo
+ * dizia "Com o correspondente" (review da task 105). Antes da assinatura, a segunda leva não trava nada.
  */
 export async function documentacaoQueFalta(negociacaoId: string): Promise<string[]> {
 	const { rows: clientes } = await db.execute<{
 		renda: TipoRenda | null
 		estado_civil: EstadoCivil | null
+		processo_etapa: string | null
 	}>(sql`
-		select c.renda_tipo::text as renda, c.estado_civil::text as estado_civil
+		select c.renda_tipo::text as renda, c.estado_civil::text as estado_civil,
+			(select p.etapa::text from processo_caixa p
+				where p.negociacao_id = n.id and p.encerrado_em is null limit 1) as processo_etapa
 		from negociacao n join cliente c on c.id = n.cliente_id
 		where n.id = ${negociacaoId}
 	`)
 	const renda = clientes[0]?.renda ?? null
 	const estadoCivil = clientes[0]?.estado_civil ?? null
+	const naAssinatura = clientes[0]?.processo_etapa === 'AGUARDANDO_ASSINATURA'
 	const { rows } = await db.execute<{ tipo: string; chegados: number }>(sql`
 		select d.tipo::text as tipo, count(*)::int as chegados
 		from documento d join negociacao n on n.cliente_id = d.cliente_id
@@ -1237,8 +1252,16 @@ export async function documentacaoQueFalta(negociacaoId: string): Promise<string
 		group by d.tipo
 	`)
 	const chegados = new Map(rows.map(r => [r.tipo, r.chegados]))
-	const documentos = exigencias('PRIMEIRA', { renda, estadoCivil })
+	const perfil = { renda, estadoCivil }
+	const documentos = [
+		...exigencias('PRIMEIRA', perfil),
+		...(naAssinatura ? exigencias('SEGUNDA', perfil) : []),
+	]
 		.filter(e => (chegados.get(e.tipo) ?? 0) < e.quantidade)
 		.map(e => e.tipo as string)
-	return renda === null ? ['RENDA', ...documentos] : documentos
+	return [
+		...(renda === null ? ['RENDA'] : []),
+		...(naAssinatura && estadoCivil === null ? ['ESTADO_CIVIL'] : []),
+		...documentos,
+	]
 }

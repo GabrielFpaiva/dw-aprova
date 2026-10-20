@@ -127,7 +127,11 @@ const ENCERRADAS: readonly EtapaDaNegociacao[] = ['IMOVEL_ENTREGUE', 'CANCELADA'
 
 /** `RENDA` não é documento: a API a põe na lista porque a sinalização recusa sem ela (B09, "Declarar renda"). */
 const nomeDoQueFalta = (tipo: string) =>
-	tipo === 'RENDA' ? 'a renda do cliente (declarar)' : (NOME_DO_DOCUMENTO[tipo] ?? tipo)
+	tipo === 'RENDA'
+		? 'a renda do cliente (declarar)'
+		: tipo === 'ESTADO_CIVIL'
+			? 'o estado civil do cliente (declarar)'
+			: (NOME_DO_DOCUMENTO[tipo] ?? tipo)
 
 /** O título que o pen dá ao passo, o mesmo da jornada do Gerente; um passo novo da API aparece cru. */
 export const tituloDoPasso = (passo: string): string => TITULO_DO_PASSO[passo as PassoDaJornada] ?? passo

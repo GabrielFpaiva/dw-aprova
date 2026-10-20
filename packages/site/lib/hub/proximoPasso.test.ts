@@ -137,6 +137,36 @@ describe('proximoPasso', () => {
 	})
 
 	/**
+	 * Review da task 105: na assinatura, o envio ao banco espera o estado civil e a segunda leva, que são do
+	 * corretor, e o card dizia "Com o correspondente". A API os põe no que falta só nessa etapa.
+	 */
+	describe('na assinatura (task 105)', () => {
+		const naAssinatura = (documentacaoQueFalta: string[]) =>
+			proximoPasso({
+				...base,
+				etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+				financiamento: { processoId: 'p', etapa: 'AGUARDANDO_ASSINATURA', inconformidade: null },
+				documentacaoQueFalta,
+			})
+
+		it('sem o estado civil, declarar o estado civil antes de anexar', () => {
+			expect(naAssinatura(['ESTADO_CIVIL', 'FGTS'])).toEqual({ tipo: 'DECLARAR_ESTADO_CIVIL' })
+		})
+
+		it('faltando a segunda leva, anexar dizendo que o envio espera por ela', () => {
+			expect(naAssinatura(['CERTIDAO_NASCIMENTO', 'FGTS'])).toEqual({
+				tipo: 'ANEXAR_DOCUMENTOS',
+				faltam: ['CERTIDAO_NASCIMENTO', 'FGTS'],
+				segundaLeva: true,
+			})
+		})
+
+		it('com tudo anexado, acompanhar', () => {
+			expect(naAssinatura([])).toEqual({ tipo: 'ACOMPANHAR' })
+		})
+	})
+
+	/**
 	 * A API conta o que falta em qualquer etapa. Depois do contrato (ou cancelada), declarar a renda
 	 * não destrava nada: o card não pode trocar o "Registrar entrega" pelo "Declarar renda".
 	 */

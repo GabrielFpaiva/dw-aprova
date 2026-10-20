@@ -28,10 +28,13 @@ export function DialogoDeEstadoCivil(props: DialogoDeEstadoCivilProps) {
 			subtitulo="Ele decide a certidão que a segunda leva de documentos pede"
 			erro={props.erro}
 			aoCancelar={props.aoCancelar}
+			// em voo, nem Esc nem Cancelar fecham, e o botão gira sem perder o foco (review da task 105)
+			bloqueado={props.salvando}
 			primario={{
 				rotulo: props.salvando ? 'Salvando…' : 'Salvar estado civil',
 				icone: Users,
-				desabilitado: !props.estado || props.salvando,
+				desabilitado: !props.estado,
+				carregando: props.salvando,
 				aoClicar: props.aoSalvar,
 			}}
 		>

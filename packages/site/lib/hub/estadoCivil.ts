@@ -19,14 +19,19 @@ export function ehEstadoCivil(valor: string): valor is EstadoCivil {
 	return valor in ROTULO
 }
 
+const TEXTO_DA_CERTIDAO: Record<string, string> = {
+	CERTIDAO_NASCIMENTO: 'A segunda leva pede a certidão de nascimento.',
+	CERTIDAO_ESTADO_CIVIL:
+		'A segunda leva pede a certidão de estado civil: a de casamento, com a averbação do divórcio ou do óbito quando houver.',
+}
+
 /**
- * A certidão que a segunda leva pede (task 105), a mesma régua de `certidaoDo` na API: a união estável pede
- * a de nascimento, porque o estado civil legal segue solteiro.
+ * O que o painel de estado civil diz da segunda leva (task 105), pelo tipo da certidão que a vaga traz da API
+ * (`certidaoDo`, em `documento/objects`). A regra de qual certidão vale para cada estado civil mora lá, e não
+ * é repetida aqui (review da task 105). `undefined` para o que não é certidão.
  */
-export function textoDaSegundaLeva(estado: EstadoCivil): string {
-	return estado === 'SOLTEIRO' || estado === 'UNIAO_ESTAVEL'
-		? 'A segunda leva pede a certidão de nascimento.'
-		: 'A segunda leva pede a certidão de estado civil: a de casamento, com a averbação do divórcio ou do óbito quando houver.'
+export function textoDaCertidao(tipo: string): string | undefined {
+	return TEXTO_DA_CERTIDAO[tipo]
 }
 
 /** "Casado(a)", ou nulo para quem não declarou (todo cliente de antes da task 57). */
