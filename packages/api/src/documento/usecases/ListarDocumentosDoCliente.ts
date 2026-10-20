@@ -24,6 +24,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { abertasDoCliente } from './abertasDoCliente'
 import { contextoDoDocumento } from './carregarNoAlcance'
 
 export const ListarDocumentosDoClienteInputSchema = z.object({ id: z.uuid() })
@@ -297,20 +298,7 @@ export class ListarDocumentosDoCliente extends Handler<
 		 * As devoluções que nenhum reenvio fechou, com o mesmo pareamento da fila de correções: o
 		 * recorte é o cliente inteiro (as negociações que aparecem nos documentos dele e o onboarding).
 		 */
-		const abertas = new Set(
-			(
-				await this.documentos.findDevolvidosEmAberto(
-					{
-						negociacaoIds: [
-							...new Set(documentosDoCliente.flatMap(d => (d.negociacaoId ? [d.negociacaoId.value] : []))),
-						],
-						clienteIdsDoOnboarding: [cliente.id.value],
-					},
-					{ limite: documentosDoCliente.length || 1, offset: 0 },
-					ctx.tx,
-				)
-			).map(d => d.id.value),
-		)
+		const abertas = await abertasDoCliente(this.documentos, cliente.id.value, documentosDoCliente, ctx.tx)
 		/**
 		 * A mesma regra da contagem da aba Documentos (B16, B08): `checklistDoCliente`. O corretor não vê
 		 * os de negociação anterior que a vaga atual já pede; o Gerente vê todos (task 54 — o filtro

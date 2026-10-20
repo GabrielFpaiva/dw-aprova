@@ -19,6 +19,7 @@ export function eventoDoHistorico(linha: LinhaDaTrilha): EventoDoHistorico | nul
 		case 'confirmar_anexo':
 			return EventoDoHistorico.ANEXADO
 		case 'confirmar_documento_do_onboarding':
+		case 'confirmar_documento_da_leva':
 			return linha.retomada ? null : EventoDoHistorico.ENVIADO_NO_APP
 		case 'aprovar_documento':
 			return EventoDoHistorico.APROVADO
@@ -30,6 +31,8 @@ export function eventoDoHistorico(linha: LinhaDaTrilha): EventoDoHistorico | nul
 		// documento personalizado (task 89), na dele.
 		case 'iniciar_anexo':
 		case 'iniciar_anexo_personalizado':
+		// o envio do app que outro arquivo do próprio app substituiu (task 31)
+		case 'iniciar_envio_da_leva':
 			return linha.situacao === 'ABANDONADO' ? EventoDoHistorico.ABANDONADO : null
 		case 'obter_documento':
 		case 'abrir_arquivo_do_documento':
@@ -45,11 +48,13 @@ export function eventoDoHistorico(linha: LinhaDaTrilha): EventoDoHistorico | nul
 export const ACOES_DO_HISTORICO = [
 	'confirmar_anexo',
 	'confirmar_documento_do_onboarding',
+	'confirmar_documento_da_leva',
 	'aprovar_documento',
 	'devolver_documento',
 	'recolher_anexo_abandonado',
 	'iniciar_anexo',
 	'iniciar_anexo_personalizado',
+	'iniciar_envio_da_leva',
 	'obter_documento',
 	'abrir_arquivo_do_documento',
 	'baixar_documento',

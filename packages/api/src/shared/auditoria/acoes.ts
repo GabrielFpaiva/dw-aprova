@@ -300,6 +300,10 @@ export const DADOS_POR_ACAO = {
 		situacao: z.string(),
 		retomada: z.boolean(),
 	}),
+	/** O envio da segunda leva, ou do devolvido, pelo app (task 31). `retomada`: o mesmo arquivo pedido de novo. */
+	iniciar_envio_da_leva: z.object({ tipo: z.string(), situacao: z.string(), retomada: z.boolean() }),
+	/** A confirmação do envio do app (task 31). `retomada`: o app confirmou de novo o que já estava confirmado. */
+	confirmar_documento_da_leva: z.object({ tipo: z.string(), situacao: z.string(), retomada: z.boolean() }),
 	aprovar_documento: z.object({ tipo: z.string(), situacao: z.string() }),
 	devolver_documento: z.object({ tipo: z.string(), situacao: z.string(), motivo: z.string() }),
 	obter_documento: z.object({ tipo: z.string() }),

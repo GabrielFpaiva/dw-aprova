@@ -42,6 +42,9 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	},
 	enviar_documento_do_onboarding: { titulo: 'Documento enviado pelo cliente', tipo: 'DOCUMENTO_ANEXADO' },
 	confirmar_documento_do_onboarding: { titulo: 'Documento enviado pelo cliente', tipo: 'DOCUMENTO_ANEXADO' },
+	// a segunda leva e o reenvio do devolvido pelo app (task 31)
+	iniciar_envio_da_leva: { titulo: 'Envio de documento iniciado pelo cliente', tipo: 'DOCUMENTO_ANEXADO' },
+	confirmar_documento_da_leva: { titulo: 'Documento enviado pelo cliente', tipo: 'DOCUMENTO_ANEXADO' },
 	aprovar_documento: { titulo: 'Documento aprovado', tipo: 'DOCUMENTO_ANEXADO' },
 	devolver_documento: { titulo: 'Correção de documento solicitada', tipo: 'ACESSO_NEGADO' },
 	recolher_anexo_abandonado: { titulo: 'Envio abandonado recolhido', tipo: 'CORRESPONDENTE_ATRIBUIDO' },

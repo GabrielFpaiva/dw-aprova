@@ -17,6 +17,11 @@ import type { Transaction } from '@shared/types/UnitOfWork'
 export async function exigirDentroDoLimite(tamanhoBytes: number, tx: Transaction): Promise<void> {
 	const limiteMb = await limiteDeArquivoVigenteMb(tx)
 	if (tamanhoBytes > limiteMb * BYTES_POR_MB) {
-		throw new BaseError<ApplicationErrors>('ARQUIVO_ACIMA_DO_LIMITE', { limiteMb, tamanhoBytes })
+		// o limite vai na resposta (`publicDetails`), para a tela dizer "até N MB" pelo que vale (I3 da revisão da 31)
+		throw new BaseError<ApplicationErrors>(
+			'ARQUIVO_ACIMA_DO_LIMITE',
+			{ limiteMb, tamanhoBytes },
+			{ limiteMb: String(limiteMb) },
+		)
 	}
 }
