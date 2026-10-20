@@ -57,12 +57,13 @@ describe('mandar a primeira leva para a análise (task 29, frente 4)', () => {
 			Jornada.restore({ id: crypto.randomUUID(), clienteId: CLIENTE_ID, estado, documentosEnviados }),
 		)
 	}
-	const semearComprovante = async () => {
+	/** O documento do app recebido (aguardando revisão), como a confirmação o deixa. */
+	const semearDoApp = async (tipo: TipoDocumento) => {
 		n++
 		const d = Documento.criar({
 			clienteId: CLIENTE_ID,
 			negociacaoId: null,
-			tipo: TipoDocumento.COMPROVANTE_RESIDENCIA,
+			tipo,
 			origem: OrigemDocumento.APP,
 			nomeArquivo: 'luz.pdf',
 			contentType: 'application/pdf',
@@ -74,9 +75,18 @@ describe('mandar a primeira leva para a análise (task 29, frente 4)', () => {
 		await bed.resolve<DocumentoRepository>(DocumentoRepository).save(d)
 		expect(d.situacao).toBe(SituacaoDocumento.AGUARDANDO_REVISAO)
 	}
+	const semearComprovante = () => semearDoApp(TipoDocumento.COMPROVANTE_RESIDENCIA)
+	/**
+	 * A jornada com `enviados` contracheques contados, e os documentos que os contaram: desde o extrato na leva
+	 * (#297), a análise confere tipo a tipo pela primeira leva, e não só pelo contador.
+	 */
+	const semearComContracheques = async (estado: EstadoJornada, enviados: number) => {
+		await semearJornadaEm(estado, enviados)
+		for (let i = 0; i < enviados; i++) await semearDoApp(TipoDocumento.CONTRACHEQUE)
+	}
 
 	it('com contracheques e comprovante, vai para EM_ANALISE e o app vê o explorar', async () => {
-		await semearJornadaEm(EstadoJornada.DOCUMENTOS_PENDENTES, 2)
+		await semearComContracheques(EstadoJornada.DOCUMENTOS_PENDENTES, 2)
 		await semearComprovante()
 		expect(await enviar.execute({}, CTX)).toEqual({
 			estado: EstadoJornada.EM_ANALISE,
@@ -85,14 +95,23 @@ describe('mandar a primeira leva para a análise (task 29, frente 4)', () => {
 	})
 
 	it('sem o comprovante: DOCUMENTOS_INCOMPLETOS, e a jornada não muda', async () => {
-		await semearJornadaEm(EstadoJornada.DOCUMENTOS_PENDENTES, 2)
+		await semearComContracheques(EstadoJornada.DOCUMENTOS_PENDENTES, 2)
 		const erro = (await enviar.execute({}, CTX).catch(e => e)) as BaseError<string>
 		expect(erro.code).toBe('DOCUMENTOS_INCOMPLETOS')
 		expect((await jornadas.findByClienteId(CLIENTE_ID))?.estado).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
 	})
 
 	it('com um contracheque só: DOCUMENTOS_INCOMPLETOS', async () => {
-		await semearJornadaEm(EstadoJornada.DOCUMENTOS_PENDENTES, 1)
+		await semearComContracheques(EstadoJornada.DOCUMENTOS_PENDENTES, 1)
+		await semearComprovante()
+		expect(((await enviar.execute({}, CTX).catch(e => e)) as BaseError<string>).code).toBe(
+			'DOCUMENTOS_INCOMPLETOS',
+		)
+	})
+
+	it('o contador cheio sem os documentos de cada tipo: DOCUMENTOS_INCOMPLETOS (a régua é a da primeira leva)', async () => {
+		await semearJornadaEm(EstadoJornada.DOCUMENTOS_PENDENTES, 2)
+		await semearDoApp(TipoDocumento.CONTRACHEQUE)
 		await semearComprovante()
 		expect(((await enviar.execute({}, CTX).catch(e => e)) as BaseError<string>).code).toBe(
 			'DOCUMENTOS_INCOMPLETOS',
@@ -100,7 +119,7 @@ describe('mandar a primeira leva para a análise (task 29, frente 4)', () => {
 	})
 
 	it('repetido (toque duplo, recarga no 05F): devolve EM_ANALISE sem erro e audita a repetição (Review Focus 5)', async () => {
-		await semearJornadaEm(EstadoJornada.DOCUMENTOS_PENDENTES, 2)
+		await semearComContracheques(EstadoJornada.DOCUMENTOS_PENDENTES, 2)
 		await semearComprovante()
 		await enviar.execute({}, CTX)
 		expect((await enviar.execute({}, CTX)).estado).toBe(EstadoJornada.EM_ANALISE)
@@ -109,7 +128,7 @@ describe('mandar a primeira leva para a análise (task 29, frente 4)', () => {
 	})
 
 	it('os dois toques ao mesmo tempo: um passa, o outro vê EM_ANALISE', async () => {
-		await semearJornadaEm(EstadoJornada.DOCUMENTOS_PENDENTES, 2)
+		await semearComContracheques(EstadoJornada.DOCUMENTOS_PENDENTES, 2)
 		await semearComprovante()
 		const r = await Promise.all([enviar.execute({}, CTX), enviar.execute({}, CTX)])
 		expect(r.map(x => x.estado)).toEqual([EstadoJornada.EM_ANALISE, EstadoJornada.EM_ANALISE])

@@ -32,7 +32,7 @@ const doc = (
 		motivoDevolucao: situacao === SituacaoDocumento.DEVOLVIDO ? (extra.motivo ?? 'Ilegível') : null,
 		enviadoEm: new Date(Date.UTC(2026, 9, 19, 12, extra.minutos ?? n)),
 	})
-const { RG_CPF, CONTRACHEQUE, COMPROVANTE_RESIDENCIA } = TipoDocumento
+const { RG_CPF, CONTRACHEQUE, COMPROVANTE_RESIDENCIA, EXTRATO_BANCARIO } = TipoDocumento
 const { AGUARDANDO_REVISAO: AGUARDANDO, APROVADO, DEVOLVIDO, ENVIANDO } = SituacaoDocumento
 
 describe('a primeira leva do app (task 29, frente 4)', () => {
@@ -80,7 +80,7 @@ describe('a primeira leva do app (task 29, frente 4)', () => {
 		)
 		expect(l.completa).toBe(false)
 		expect(l.devolvidos).toEqual([{ tipo: CONTRACHEQUE, motivo: 'Embaçado' }])
-		expect(l.contrachequesDevolvidos).toBe(1)
+		expect(l.rendaDevolvida).toBe(1)
 		expect(l.identidadeDevolvida).toBe(false)
 	})
 
@@ -124,5 +124,57 @@ describe('a primeira leva do app (task 29, frente 4)', () => {
 			TipoRenda.INFORMAL,
 		)
 		expect(l.comprovanteEnviado).toBe(false)
+	})
+
+	/** A primeira leva depois da #297: o extrato do informal entra na leva (e na entrada do app). */
+	const LEVA_COM_EXTRATO = [
+		{ tipo: RG_CPF, quantidade: 1 },
+		{ tipo: COMPROVANTE_RESIDENCIA, quantidade: 1 },
+		{ tipo: CONTRACHEQUE, quantidade: 2 },
+		{ tipo: EXTRATO_BANCARIO, quantidade: 1 },
+	]
+
+	it('o que falta da renda, por tipo: o app escolhe a 05C ou a 05D por isto', () => {
+		const l = primeiraLevaDoApp(
+			[doc(RG_CPF, AGUARDANDO), doc(CONTRACHEQUE, AGUARDANDO), doc(CONTRACHEQUE, AGUARDANDO)],
+			TipoRenda.FORMAL_E_INFORMAL,
+			LEVA_COM_EXTRATO,
+		)
+		expect(l.faltamDaRenda).toEqual([{ tipo: EXTRATO_BANCARIO, faltam: 1 }])
+		expect(l.rendaCompleta).toBe(false)
+		const completa = primeiraLevaDoApp(
+			[doc(CONTRACHEQUE, AGUARDANDO), doc(CONTRACHEQUE, AGUARDANDO), doc(EXTRATO_BANCARIO, AGUARDANDO)],
+			TipoRenda.FORMAL_E_INFORMAL,
+			LEVA_COM_EXTRATO,
+		)
+		expect(completa.faltamDaRenda).toEqual([])
+		expect(completa.rendaCompleta).toBe(true)
+	})
+
+	it('o contracheque a mais não completa o extrato que falta', () => {
+		const l = primeiraLevaDoApp(
+			[doc(CONTRACHEQUE, AGUARDANDO), doc(CONTRACHEQUE, AGUARDANDO), doc(CONTRACHEQUE, AGUARDANDO)],
+			TipoRenda.FORMAL_E_INFORMAL,
+			LEVA_COM_EXTRATO,
+		)
+		expect(l.rendaCompleta).toBe(false)
+	})
+
+	it('o extrato devolvido desconta da renda como o contracheque; o comprovante não', () => {
+		const l = primeiraLevaDoApp(
+			[
+				doc(EXTRATO_BANCARIO, DEVOLVIDO, { motivo: 'Sem o nome' }),
+				doc(COMPROVANTE_RESIDENCIA, DEVOLVIDO, { motivo: 'Vencido' }),
+			],
+			TipoRenda.INFORMAL,
+			LEVA_COM_EXTRATO,
+		)
+		expect(l.rendaDevolvida).toBe(1)
+		expect(l.devolvidos.map(d => d.tipo).sort()).toEqual([COMPROVANTE_RESIDENCIA, EXTRATO_BANCARIO].sort())
+	})
+
+	it('sem a leva dada, a régua é a de hoje (`exigencias`)', () => {
+		const l = primeiraLevaDoApp([doc(CONTRACHEQUE, AGUARDANDO)], TipoRenda.FORMAL)
+		expect(l.faltamDaRenda).toEqual([{ tipo: CONTRACHEQUE, faltam: 1 }])
 	})
 })

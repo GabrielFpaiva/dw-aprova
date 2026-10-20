@@ -270,6 +270,45 @@ describe('envio de documento do onboarding', () => {
 			expect(erro).toBeInstanceOf(ZodError)
 		})
 
+		/**
+		 * O Gabriel, sobre a #297 (20/10): o extrato do informal entra pela entrada quando a primeira leva o pedir. Hoje
+		 * ela não pede (a `exigencias` é a de antes da #297): o extrato é recusado com o tipo, e o contracheque também,
+		 * quando a renda não o pede.
+		 */
+		it('o extrato só entra quando a primeira leva da renda o pede; hoje, TIPO_NAO_EXIGIDO', async () => {
+			for (const renda of [TipoRenda.INFORMAL, TipoRenda.FORMAL]) {
+				documentos = new MockDocumentoRepository()
+				await levarA(
+					renda === TipoRenda.INFORMAL
+						? EstadoJornada.DOCUMENTOS_PENDENTES
+						: EstadoJornada.TIPO_RENDA_ESCOLHIDO,
+					renda,
+				)
+				const erro = await erroDe(iniciar({ ...entrada(), tipo: TipoDocumento.EXTRATO_BANCARIO }))
+				expect(erro).toMatchObject({
+					code: 'TIPO_NAO_EXIGIDO',
+					details: { tipo: TipoDocumento.EXTRATO_BANCARIO },
+				})
+				expect(await documentos.findDoCliente(CLIENTE)).toHaveLength(0)
+			}
+		})
+
+		it('com os dois contracheques já recebidos, o terceiro é recusado: a vaga é do tipo, não do contador', async () => {
+			await levarA(EstadoJornada.TIPO_RENDA_ESCOLHIDO, TipoRenda.FORMAL)
+			for (let i = 0; i < 2; i++) {
+				const { documentoId } = await iniciar(entrada())
+				storage.enviados.set(`documento/${documentoId}`, {
+					bytes: new Uint8Array(entrada().tamanhoBytes),
+					contentType: 'application/pdf',
+				})
+				await confirmar(documentoId)
+			}
+			expect(await erroDe(iniciar(entrada()))).toMatchObject({
+				code: 'TIPO_NAO_EXIGIDO',
+				details: { tipo: TipoDocumento.CONTRACHEQUE },
+			})
+		})
+
 		it('sem tipo, é contracheque, como antes', async () => {
 			await levarA(EstadoJornada.TIPO_RENDA_ESCOLHIDO, TipoRenda.FORMAL)
 			const { documentoId } = await iniciar(entrada())

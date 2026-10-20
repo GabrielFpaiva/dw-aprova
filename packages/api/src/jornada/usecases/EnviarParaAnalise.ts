@@ -58,7 +58,7 @@ export class EnviarParaAnalise extends Handler<
 			if (!repetida) {
 				const renda = (await this.clientes.findById(clienteId, tx))?.renda?.tipo ?? null
 				const leva = primeiraLevaDoApp(await this.documentos.findDoCliente(clienteId, tx), renda)
-				jornada.enviarParaAnalise(renda, leva.comprovanteEnviado)
+				jornada.enviarParaAnalise(renda, leva.comprovanteEnviado, leva.rendaCompleta)
 				await this.jornadas.save(jornada, tx)
 			}
 			await this.auditar(tx, ctx, {
