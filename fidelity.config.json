@@ -540,6 +540,24 @@
 				"node": "PB5kr",
 				"label": "L05.4 · Fecho 390"
 			}
+		],
+		"hub-preaprovacao": [
+			{
+				"node": "y2F4k",
+				"label": "B16 · Pré-aprovação do app"
+			},
+			{
+				"node": "RhGrt",
+				"label": "B16 · Pré-aprovação recusada (Gerente)"
+			},
+			{
+				"node": "UDoEj",
+				"label": "Pré-aprovações · fila"
+			},
+			{
+				"node": "TFrcJ",
+				"label": "Visão geral · cartão das pré-aprovações"
+			}
 		]
 	}
 }
