@@ -35,7 +35,15 @@ export type Jornada = {
 	/** Da frente 4 (`ObterJornadaOutputSchema`); opcionais até a API com a PR C estar no ar. */
 	comprovanteEnviado?: boolean
 	devolvidos?: { tipo: string; motivo: string | null }[]
+	/** O que falta da renda da entrada, por tipo: o app escolhe a 05C ou a 05D por isto (sem ele, conta pelo contador). */
+	faltamDaRenda?: { tipo: string; faltam: number }[]
 }
+
+/** `TipoRenda` (`cliente/enums/TipoRenda.ts`): a escolha da 05B. */
+export type TipoRenda = 'FORMAL' | 'INFORMAL' | 'FORMAL_E_INFORMAL'
+
+/** `InformarRendaOutputSchema` e irmãos (a análise e a conta, `jornada/usecases`). */
+export type RespostaDaJornada = { estado: EstadoJornada; telaAtual: TelaId }
 
 /** `AvaliarCreditoDaJornadaOutputSchema` (`jornada/usecases/AvaliarCreditoDaJornada.ts`). */
 export type RespostaDoCredito = { estado: EstadoJornada; telaAtual: TelaId }

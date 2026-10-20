@@ -1,4 +1,5 @@
 import { TERMOS_VIGENTES } from '../../../api/src/identificacao/objects/termos'
+import type { IniciarEnvio } from '../lib/envio'
 import type { Cliente } from './cliente'
 import type {
 	Empreendimento,
@@ -11,11 +12,13 @@ import type {
 	MinhaNegociacao,
 	PreferenciaAndar,
 	RespostaDaIdentificacao,
+	RespostaDaJornada,
 	RespostaDaVerificacao,
 	RespostaDoContato,
 	RespostaDoCredito,
 	SessaoDeIdentidade,
 	SituacaoDaIdentidade,
+	TipoRenda,
 } from './tipos'
 
 const post = (corpo: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(corpo) })
@@ -73,6 +76,25 @@ export function criarApi(c: Cliente) {
 		abrirSessaoDeIdentidade: () =>
 			c.pedir<SessaoDeIdentidade>('/identidade/sessao', post({ consentimento: { versao: TERMOS_VIGENTES } })),
 		consultarSessaoDeIdentidade: () => c.pedir<{ situacao: SituacaoDaIdentidade }>('/identidade/sessao'),
+		/** A pré-aprovação (task 29, frente 4): a renda da 05B, os documentos da primeira leva, a análise e a conta. */
+		informarRenda: (p: { tipo: TipoRenda }) => c.pedir<RespostaDaJornada>('/jornada/renda', post(p)),
+		iniciarDocumento: (
+			p: Parameters<IniciarEnvio>[0] & {
+				tipo: 'CONTRACHEQUE' | 'EXTRATO_BANCARIO' | 'COMPROVANTE_RESIDENCIA'
+			},
+		) =>
+			c.pedir<{ documentoId: string; uploadUrl: string; documentosEnviados: number }>(
+				'/documentos/onboarding',
+				post(p),
+			),
+		confirmarDocumento: (id: string) =>
+			c.pedir<{ situacao: string; documentosEnviados: number }>(
+				`/documentos/onboarding/${encodeURIComponent(id)}/confirmar`,
+				post({}),
+			),
+		enviarParaAnalise: () => c.pedir<RespostaDaJornada>('/jornada/analise', post({})),
+		criarConta: (p: { nome: string; whatsapp: string }) =>
+			c.pedir<RespostaDaJornada>('/jornada/conta', post(p)),
 	}
 }
 

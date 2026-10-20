@@ -23,17 +23,15 @@ describe('mapa de telas', () => {
 		expect(rotaDaTela(TelaId.FACE_NAO_DEU_CERTO)).toBe('/identidade/nao-confirmada')
 	})
 
-	it('a pré-aprovação e a conta ficam no explorar até a PR F2', () => {
-		for (const tela of [
-			TelaId.IDENTIDADE_CONFIRMADA,
-			TelaId.PREAPROVACAO_INTRO,
-			TelaId.DOCUMENTOS_CLT,
-			TelaId.PREAPROVACAO_EM_ANALISE,
-			TelaId.PREAPROVACAO_APROVADA,
-			TelaId.PREAPROVACAO_PENDENTE,
-			TelaId.PREAPROVACAO_RECUSADA,
-			TelaId.CONTA_LIBERADA,
-		])
-			expect(rotaDaTela(tela)).toBe('/explorar')
+	it('a pré-aprovação e a conta têm rota própria (frente 4, PR F2)', () => {
+		expect(rotaDaTela(TelaId.IDENTIDADE_CONFIRMADA)).toBe('/pre-aprovacao')
+		expect(rotaDaTela(TelaId.PREAPROVACAO_INTRO)).toBe('/pre-aprovacao')
+		expect(rotaDaTela(TelaId.DOCUMENTOS_CLT)).toBe('/pre-aprovacao/documentos')
+		expect(rotaDaTela(TelaId.PREAPROVACAO_PENDENTE)).toBe('/pre-aprovacao/documentos')
+		expect(rotaDaTela(TelaId.PREAPROVACAO_RECUSADA)).toBe('/pre-aprovacao/recusada')
+		expect(rotaDaTela(TelaId.PREAPROVACAO_APROVADA)).toBe('/conta')
+		expect(rotaDaTela(TelaId.CONTA_LIBERADA)).toBe('/conta')
+		// em análise, o cliente vê os imóveis com a faixa (task 85)
+		expect(rotaDaTela(TelaId.PREAPROVACAO_EM_ANALISE)).toBe('/explorar')
 	})
 })
