@@ -22400,10 +22400,10 @@
                       "icon": "wallet"
                     },
                     "pdyYV": {
-                      "content": "Comprovante de renda"
+                      "content": "Seus contracheques"
                     },
                     "wv3iT": {
-                      "content": "Contracheques ou extrato do banco dos últimos três meses."
+                      "content": "Os dois últimos, se você tem carteira assinada."
                     }
                   }
                 },
@@ -22421,7 +22421,7 @@
                       "content": "Comprovante de residência"
                     },
                     "wv3iT": {
-                      "content": "Conta de água, luz ou telefone com o seu endereço."
+                      "content": "Uma conta dos últimos três meses, com o seu endereço."
                     }
                   }
                 }
@@ -22535,13 +22535,12 @@
             },
             {
               "type": "text",
-              "id": "nL1Kh",
+              "id": "N5l5T",
               "name": "Apoio",
               "fill": "$ink-soft",
-              "textGrowth": "fixed-width-height",
+              "textGrowth": "fixed-width",
               "width": "fill_container",
-              "height": 101,
-              "content": "Escolha a opção mais parecida com a sua. Isso muda só os documentos que vamos pedir.",
+              "content": "Isso muda só os documentos que vamos pedir.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
               "fontSize": 20,
@@ -22554,11 +22553,11 @@
           "id": "Q1OUOV",
           "name": "Espaco",
           "width": "fill_container",
-          "height": 65
+          "height": "fill_container"
         },
         {
           "type": "frame",
-          "id": "IgJ1I",
+          "id": "F8QD2z",
           "name": "Acoes",
           "width": "fill_container",
           "layout": "vertical",
@@ -22571,38 +22570,56 @@
           ],
           "children": [
             {
-              "id": "f0aRS",
+              "id": "qq0qf",
               "type": "ref",
               "ref": "NVas6",
-              "name": "Opção — Sou CLT",
+              "name": "Opção — Com carteira assinada",
               "width": "fill_container",
               "descendants": {
                 "Dqdv1": {
                   "icon": "briefcase"
                 },
                 "oA5Hu": {
-                  "content": "Sou CLT"
+                  "content": "Com carteira assinada"
                 },
                 "MkzO8": {
-                  "content": "Tenho carteira assinada e recebo contracheque"
+                  "content": "Recebo contracheque todo mês"
                 }
               }
             },
             {
-              "id": "u2HSyW",
+              "id": "w5vOD",
               "type": "ref",
               "ref": "NVas6",
-              "name": "Opção — Sou autônomo",
+              "name": "Opção — Sem carteira assinada",
               "width": "fill_container",
               "descendants": {
                 "Dqdv1": {
                   "icon": "hand-coins"
                 },
                 "oA5Hu": {
-                  "content": "Sou autônomo"
+                  "content": "Sem carteira assinada"
                 },
                 "MkzO8": {
-                  "content": "Trabalho por conta própria, sem carteira assinada"
+                  "content": "Trabalho por conta própria ou faço bicos"
+                }
+              }
+            },
+            {
+              "id": "G5SHZJ",
+              "type": "ref",
+              "ref": "NVas6",
+              "name": "Opção — As duas",
+              "width": "fill_container",
+              "descendants": {
+                "Dqdv1": {
+                  "icon": "layers"
+                },
+                "oA5Hu": {
+                  "content": "As duas"
+                },
+                "MkzO8": {
+                  "content": "Tenho carteira e também uma renda por fora"
                 }
               }
             }
@@ -22615,7 +22632,7 @@
       "id": "p1ToRR",
       "x": 0,
       "y": 7200,
-      "name": "05C · Documentos para CLT",
+      "name": "05C · Contracheques",
       "clip": true,
       "width": 390,
       "height": 844,
@@ -22665,10 +22682,10 @@
                   "content": "Documentos"
                 },
                 "dR8YE": {
-                  "content": "1 de 4 enviados"
+                  "content": "2 de 4 enviados"
                 },
                 "kmhQp": {
-                  "width": 86
+                  "width": 171
                 }
               }
             }
@@ -22695,7 +22712,7 @@
               "fill": "$ink",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Seus três últimos contracheques",
+              "content": "Seus dois últimos contracheques",
               "lineHeight": 1.15,
               "fontFamily": "$font",
               "fontSize": 30,
@@ -22717,69 +22734,43 @@
             },
             {
               "type": "frame",
-              "id": "z5Fw2",
+              "id": "Purfa",
               "name": "Lista",
               "width": "fill_container",
               "layout": "vertical",
               "gap": 12,
               "children": [
                 {
-                  "id": "KbwDh",
+                  "id": "J5BDLX",
                   "type": "ref",
                   "ref": "cX8y8",
-                  "name": "Doc — Contracheque de agosto",
+                  "name": "Doc — Contracheque mais recente",
                   "width": "fill_container",
                   "descendants": {
                     "UBQtV": {
-                      "fill": "$green-soft"
+                      "fill": "$navy-soft"
                     },
                     "TTMRZ": {
-                      "fill": "$green-dark"
+                      "fill": "$navy"
                     },
                     "qdDrA": {
-                      "content": "Contracheque de agosto"
+                      "content": "Contracheque mais recente"
                     },
                     "Y9IvyR": {
-                      "content": "Aprovado",
-                      "fill": "$green-dark"
+                      "content": "Enviado",
+                      "fill": "$navy"
                     },
                     "kUjj1": {
-                      "icon": "circle-check",
-                      "fill": "$green"
+                      "icon": "chevron-right",
+                      "fill": "$ink-mute"
                     }
                   }
                 },
                 {
-                  "id": "AcjtI",
+                  "id": "E1wiQk",
                   "type": "ref",
                   "ref": "cX8y8",
-                  "name": "Doc — Contracheque de julho",
-                  "width": "fill_container",
-                  "descendants": {
-                    "UBQtV": {
-                      "fill": "$warn-soft"
-                    },
-                    "TTMRZ": {
-                      "fill": "$warn-text"
-                    },
-                    "qdDrA": {
-                      "content": "Contracheque de julho"
-                    },
-                    "Y9IvyR": {
-                      "content": "Validando…",
-                      "fill": "$warn-text"
-                    },
-                    "kUjj1": {
-                      "icon": "loader",
-                      "fill": "$warn-text"
-                    }
-                  }
-                },
-                {
-                  "id": "hB5yc",
-                  "type": "ref",
-                  "ref": "cX8y8",
-                  "name": "Doc — Contracheque de junho",
+                  "name": "Doc — Contracheque anterior",
                   "width": "fill_container",
                   "descendants": {
                     "UBQtV": {
@@ -22789,10 +22780,10 @@
                       "fill": "$ink-soft"
                     },
                     "qdDrA": {
-                      "content": "Contracheque de junho"
+                      "content": "Contracheque anterior"
                     },
                     "Y9IvyR": {
-                      "content": "Toque para enviar",
+                      "content": "Enviar",
                       "fill": "$ink-soft"
                     },
                     "kUjj1": {
@@ -23171,7 +23162,7 @@
               "fill": "$ink-soft",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Envie uma conta dos últimos três meses que mostre o seu endereço.",
+              "content": "Uma conta dos últimos três meses, com o seu endereço.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
               "fontSize": 17,
@@ -23354,7 +23345,7 @@
       "id": "IZFI6",
       "x": 1350,
       "y": 7200,
-      "name": "05F · Documentos enviados",
+      "name": "05F · Tudo pronto",
       "clip": true,
       "width": 390,
       "height": 844,
@@ -23434,7 +23425,7 @@
               "fill": "$ink",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Tudo enviado!",
+              "content": "Tudo pronto",
               "lineHeight": 1.15,
               "fontFamily": "$font",
               "fontSize": 30,
@@ -23456,102 +23447,79 @@
             },
             {
               "type": "frame",
-              "id": "ph4M4",
-              "name": "Lista",
+              "id": "tCPcd",
+              "name": "Resumo",
               "width": "fill_container",
               "layout": "vertical",
               "gap": 12,
               "children": [
                 {
-                  "id": "K1gqNz",
+                  "id": "hTFU1",
                   "type": "ref",
                   "ref": "cX8y8",
-                  "name": "Doc — Contracheque de agosto",
-                  "width": "fill_container",
-                  "descendants": {
-                    "UBQtV": {
-                      "fill": "$green-soft"
-                    },
-                    "TTMRZ": {
-                      "fill": "$green-dark"
-                    },
-                    "qdDrA": {
-                      "content": "Contracheque de agosto"
-                    },
-                    "Y9IvyR": {
-                      "content": "Aprovado",
-                      "fill": "$green-dark"
-                    },
-                    "kUjj1": {
-                      "icon": "circle-check",
-                      "fill": "$green"
-                    }
-                  }
-                },
-                {
-                  "id": "ydTif",
-                  "type": "ref",
-                  "ref": "cX8y8",
-                  "name": "Doc — Contracheque de julho",
-                  "width": "fill_container",
-                  "descendants": {
-                    "UBQtV": {
-                      "fill": "$green-soft"
-                    },
-                    "TTMRZ": {
-                      "fill": "$green-dark"
-                    },
-                    "qdDrA": {
-                      "content": "Contracheque de julho"
-                    },
-                    "Y9IvyR": {
-                      "content": "Aprovado",
-                      "fill": "$green-dark"
-                    },
-                    "kUjj1": {
-                      "icon": "circle-check",
-                      "fill": "$green"
-                    }
-                  }
-                },
-                {
-                  "id": "h0dT4D",
-                  "type": "ref",
-                  "ref": "cX8y8",
-                  "name": "Doc — Contracheque de junho",
-                  "width": "fill_container",
-                  "descendants": {
-                    "UBQtV": {
-                      "fill": "$warn-soft"
-                    },
-                    "TTMRZ": {
-                      "fill": "$warn-text"
-                    },
-                    "qdDrA": {
-                      "content": "Contracheque de junho"
-                    },
-                    "Y9IvyR": {
-                      "content": "Validando…",
-                      "fill": "$warn-text"
-                    },
-                    "kUjj1": {
-                      "icon": "loader",
-                      "fill": "$warn-text"
-                    }
-                  }
-                },
-                {
-                  "id": "w4xyP",
-                  "type": "ref",
-                  "ref": "cX8y8",
-                  "name": "Doc — Comprovante de residência",
+                  "name": "Resumo — Documento de identidade",
                   "width": "fill_container",
                   "descendants": {
                     "UBQtV": {
                       "fill": "$navy-soft"
                     },
                     "TTMRZ": {
+                      "fill": "$navy",
+                      "icon": "id-card"
+                    },
+                    "qdDrA": {
+                      "content": "Documento de identidade"
+                    },
+                    "Y9IvyR": {
+                      "content": "Confirmado",
                       "fill": "$navy"
+                    },
+                    "kUjj1": {
+                      "icon": "circle-check",
+                      "fill": "$green"
+                    }
+                  }
+                },
+                {
+                  "id": "PvOOx",
+                  "type": "ref",
+                  "ref": "cX8y8",
+                  "name": "Resumo — Contracheques",
+                  "width": "fill_container",
+                  "descendants": {
+                    "UBQtV": {
+                      "fill": "$navy-soft"
+                    },
+                    "TTMRZ": {
+                      "fill": "$navy",
+                      "icon": "file-text"
+                    },
+                    "qdDrA": {
+                      "content": "Contracheques"
+                    },
+                    "Y9IvyR": {
+                      "content": "2 enviados",
+                      "fill": "$navy"
+                    },
+                    "kUjj1": {
+                      "icon": "circle-check",
+                      "fill": "$green"
+                    }
+                  }
+                },
+                {
+                  "id": "bz6z6",
+                  "type": "ref",
+                  "ref": "cX8y8",
+                  "name": "Resumo — Comprovante de residência",
+                  "width": "fill_container",
+                  "descendants": {
+                    "UBQtV": {
+                      "fill": "$navy-soft"
+                    },
+                    "TTMRZ": {
+                      "fill": "$navy",
+                      "icon": "house"
                     },
                     "qdDrA": {
                       "content": "Comprovante de residência"
@@ -23561,24 +23529,12 @@
                       "fill": "$navy"
                     },
                     "kUjj1": {
-                      "icon": "chevron-right",
-                      "fill": "$ink-mute"
+                      "icon": "circle-check",
+                      "fill": "$green"
                     }
                   }
                 }
               ]
-            },
-            {
-              "id": "X9q4ed",
-              "type": "ref",
-              "ref": "J5DP1Q",
-              "name": "Aviso",
-              "width": "fill_container",
-              "descendants": {
-                "fZvsg": {
-                  "content": "A CNH que você enviou na confirmação de identidade já está validada."
-                }
-              }
             }
           ]
         },
@@ -23610,7 +23566,7 @@
               "width": "fill_container",
               "descendants": {
                 "FBgdH": {
-                  "content": "Enviar para análise"
+                  "content": "Mandar para a análise"
                 }
               }
             }
@@ -23681,7 +23637,7 @@
               "fill": "$ink-soft",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Pode levar até um dia útil. Você pode fechar o aplicativo — a gente avisa no seu celular assim que tiver novidade.",
+              "content": "Pode levar até um dia útil. Você pode fechar o aplicativo — a gente avisa por e-mail assim que tiver novidade.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
               "fontSize": 17,
@@ -23730,14 +23686,14 @@
               "id": "YluIt",
               "type": "ref",
               "ref": "OqVLo",
-              "name": "Dica — Você recebe um aviso no celular quando tiver resposta",
+              "name": "Dica — Você recebe um e-mail quando tiver resposta",
               "width": "fill_container",
               "descendants": {
                 "VFQ7z": {
-                  "icon": "bell"
+                  "icon": "mail"
                 },
                 "L2jngh": {
-                  "content": "Você recebe um aviso no celular quando tiver resposta"
+                  "content": "Você recebe um e-mail quando tiver resposta"
                 }
               }
             }
@@ -23764,7 +23720,7 @@
               "width": "fill_container",
               "descendants": {
                 "GMizc": {
-                  "content": "Fechar e esperar o aviso"
+                  "content": "Ver os imóveis"
                 }
               }
             }
@@ -23835,7 +23791,7 @@
               "fill": "$ink-soft",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Seus documentos foram aprovados. Agora é só criar a sua conta para ver os apartamentos disponíveis.",
+              "content": "Seus documentos foram aprovados. Agora é só criar o seu acesso.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
               "fontSize": 17,
@@ -23934,7 +23890,7 @@
               "width": "fill_container",
               "descendants": {
                 "FBgdH": {
-                  "content": "Criar minha conta"
+                  "content": "Criar meu acesso"
                 }
               }
             }
@@ -23947,7 +23903,7 @@
       "id": "CONNP",
       "x": 2700,
       "y": 7200,
-      "name": "05I · Pré-aprovação pendente",
+      "name": "05I · Documento devolvido",
       "clip": true,
       "width": 390,
       "height": 844,
@@ -24005,31 +23961,48 @@
               "fill": "$ink-soft",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "O contracheque de junho ficou embaçado e não deu para ler. Você pode reenviar agora ou pedir ajuda à sua corretora.",
+              "content": "Veja o que precisa mudar e mande de novo. O resto da sua lista continua valendo.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
               "fontSize": 17,
               "fontWeight": "normal"
             },
             {
-              "type": "rectangle",
-              "id": "IJvwP",
-              "name": "Divisor",
-              "fill": "$divider",
+              "type": "frame",
+              "id": "n7Pp1",
+              "name": "Devolvidos",
               "width": "fill_container",
-              "height": 1
-            },
-            {
-              "id": "eKdmb",
-              "type": "ref",
-              "ref": "ffgdr",
-              "name": "Corretor",
-              "width": "fill_container",
-              "descendants": {
-                "XmJtp": {
-                  "content": "Vai te ajudar a resolver esse documento"
+              "layout": "vertical",
+              "gap": 12,
+              "children": [
+                {
+                  "id": "N9eHi4",
+                  "type": "ref",
+                  "ref": "cX8y8",
+                  "name": "Doc — Contracheque mais recente (devolvido)",
+                  "width": "fill_container",
+                  "descendants": {
+                    "UBQtV": {
+                      "fill": "$warn-soft"
+                    },
+                    "TTMRZ": {
+                      "fill": "$warn-text",
+                      "icon": "file-warning"
+                    },
+                    "qdDrA": {
+                      "content": "Contracheque mais recente"
+                    },
+                    "Y9IvyR": {
+                      "content": "A foto ficou embaçada e não deu para ler.",
+                      "fill": "$warn-text"
+                    },
+                    "kUjj1": {
+                      "icon": "chevron-right",
+                      "fill": "$ink-mute"
+                    }
+                  }
                 }
-              }
+              ]
             }
           ]
         },
@@ -24062,7 +24035,7 @@
               "width": "fill_container",
               "descendants": {
                 "FBgdH": {
-                  "content": "Reenviar documento"
+                  "content": "Reenviar"
                 }
               }
             },
@@ -24074,7 +24047,7 @@
               "width": "fill_container",
               "descendants": {
                 "GMizc": {
-                  "content": "Falar com Ana Paula"
+                  "content": "Falar com a DW"
                 }
               }
             }
@@ -24131,7 +24104,7 @@
               "fill": "$ink",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Vamos olhar seu caso com calma",
+              "content": "Por enquanto não conseguimos concluir a sua pré-aprovação",
               "lineHeight": 1.15,
               "fontFamily": "$font",
               "fontSize": 32,
@@ -24145,31 +24118,11 @@
               "fill": "$ink-soft",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Por enquanto não conseguimos concluir a sua pré-aprovação. Isso não é um não: sua corretora pode ver outras condições com você.",
+              "content": "Isso não é o fim. Sua corretora vai falar com você.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
               "fontSize": 17,
               "fontWeight": "normal"
-            },
-            {
-              "type": "rectangle",
-              "id": "xpwKM",
-              "name": "Divisor",
-              "fill": "$divider",
-              "width": "fill_container",
-              "height": 1
-            },
-            {
-              "id": "cYKGV",
-              "type": "ref",
-              "ref": "ffgdr",
-              "name": "Corretor",
-              "width": "fill_container",
-              "descendants": {
-                "XmJtp": {
-                  "content": "Vai te ajudar a ver as alternativas"
-                }
-              }
             }
           ]
         },
@@ -24182,11 +24135,10 @@
         },
         {
           "type": "frame",
-          "id": "gBLdi",
+          "id": "X6oh3A",
           "name": "Acoes",
           "width": "fill_container",
           "layout": "vertical",
-          "gap": 12,
           "padding": [
             0,
             24,
@@ -24195,42 +24147,16 @@
           ],
           "children": [
             {
-              "id": "RO1E6",
+              "id": "S7YX2z",
               "type": "ref",
               "ref": "YNOPv",
               "name": "CTA",
               "width": "fill_container",
               "descendants": {
                 "FBgdH": {
-                  "content": "Falar com Ana Paula"
+                  "content": "Ver os imóveis"
                 }
               }
-            },
-            {
-              "id": "NRmS6",
-              "type": "ref",
-              "ref": "NFhlI",
-              "name": "Bloqueado",
-              "width": "fill_container",
-              "descendants": {
-                "SmcsC": {
-                  "content": "Criar minha conta"
-                }
-              }
-            },
-            {
-              "type": "text",
-              "id": "H77LRo",
-              "name": "Nota",
-              "fill": "$ink-mute",
-              "textGrowth": "fixed-width",
-              "width": "fill_container",
-              "content": "A conta fica disponível depois dessa conversa.",
-              "lineHeight": 1.45,
-              "textAlign": "center",
-              "fontFamily": "$font",
-              "fontSize": 14,
-              "fontWeight": "normal"
             }
           ]
         }
@@ -24241,7 +24167,7 @@
       "id": "aQA7X",
       "x": 3600,
       "y": 7200,
-      "name": "05K · Criação da conta liberada",
+      "name": "05K · Criar meu acesso",
       "clip": true,
       "width": 390,
       "height": 844,
@@ -24285,7 +24211,7 @@
               "fill": "$ink",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Sua conta está liberada!",
+              "content": "Falta pouco para criar seu acesso",
               "lineHeight": 1.15,
               "fontFamily": "$font",
               "fontSize": 32,
@@ -24299,211 +24225,51 @@
               "fill": "$ink-soft",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Falta só criar o seu acesso. São quatro passos rápidos.",
+              "content": "Confira o seu nome e o seu WhatsApp. O e-mail você já confirmou.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
               "fontSize": 17,
               "fontWeight": "normal"
             },
             {
-              "type": "rectangle",
-              "id": "cA6Bs",
-              "name": "Divisor",
-              "fill": "$divider",
-              "width": "fill_container",
-              "height": 1
-            },
-            {
               "type": "frame",
-              "id": "Y4gEI",
-              "name": "Lista",
+              "id": "ihRt8",
+              "name": "Campos",
               "width": "fill_container",
               "layout": "vertical",
-              "gap": 14,
+              "gap": 16,
               "children": [
                 {
-                  "type": "frame",
-                  "id": "ONK8M",
-                  "name": "Passo 1",
+                  "id": "m27mV",
+                  "type": "ref",
+                  "ref": "O7k1C",
+                  "name": "Campo Seu nome",
                   "width": "fill_container",
-                  "gap": 13,
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "frame",
-                      "id": "o0dsEy",
-                      "name": "Numero",
-                      "width": 32,
-                      "height": 32,
-                      "fill": "$navy-soft",
-                      "cornerRadius": 999,
-                      "justifyContent": "center",
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "a2RCzU",
-                          "name": "N",
-                          "fill": "$navy",
-                          "content": "1",
-                          "fontFamily": "$font",
-                          "fontSize": 15,
-                          "fontWeight": "700"
-                        }
-                      ]
+                  "descendants": {
+                    "Wl0Sz": {
+                      "content": "Seu nome"
                     },
-                    {
-                      "type": "text",
-                      "id": "KuKfo",
-                      "name": "Texto",
-                      "fill": "$ink",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "Nome e WhatsApp",
-                      "lineHeight": 1.3,
-                      "fontFamily": "$font",
-                      "fontSize": 17,
-                      "fontWeight": "600"
+                    "D7m6ra": {
+                      "content": "Maria de Souza Lima",
+                      "fill": "$ink"
                     }
-                  ]
+                  }
                 },
                 {
-                  "type": "frame",
-                  "id": "t86ngj",
-                  "name": "Passo 2",
+                  "id": "I0H2W",
+                  "type": "ref",
+                  "ref": "O7k1C",
+                  "name": "Campo Seu WhatsApp",
                   "width": "fill_container",
-                  "gap": 13,
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "frame",
-                      "id": "CYuOw",
-                      "name": "Numero",
-                      "width": 32,
-                      "height": 32,
-                      "fill": "$navy-soft",
-                      "cornerRadius": 999,
-                      "justifyContent": "center",
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "o2lq8",
-                          "name": "N",
-                          "fill": "$navy",
-                          "content": "2",
-                          "fontFamily": "$font",
-                          "fontSize": 15,
-                          "fontWeight": "700"
-                        }
-                      ]
+                  "descendants": {
+                    "Wl0Sz": {
+                      "content": "Seu WhatsApp"
                     },
-                    {
-                      "type": "text",
-                      "id": "PvUSm",
-                      "name": "Texto",
-                      "fill": "$ink",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "E-mail",
-                      "lineHeight": 1.3,
-                      "fontFamily": "$font",
-                      "fontSize": 17,
-                      "fontWeight": "600"
+                    "D7m6ra": {
+                      "content": "(83) 9 9999-0000",
+                      "fill": "$ink"
                     }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "P7uzl",
-                  "name": "Passo 3",
-                  "width": "fill_container",
-                  "gap": 13,
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "frame",
-                      "id": "w17wV",
-                      "name": "Numero",
-                      "width": 32,
-                      "height": 32,
-                      "fill": "$navy-soft",
-                      "cornerRadius": 999,
-                      "justifyContent": "center",
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "hqbsc",
-                          "name": "N",
-                          "fill": "$navy",
-                          "content": "3",
-                          "fontFamily": "$font",
-                          "fontSize": 15,
-                          "fontWeight": "700"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "text",
-                      "id": "iQiS4",
-                      "name": "Texto",
-                      "fill": "$ink",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "Renda familiar",
-                      "lineHeight": 1.3,
-                      "fontFamily": "$font",
-                      "fontSize": 17,
-                      "fontWeight": "600"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "VA0TF",
-                  "name": "Passo 4",
-                  "width": "fill_container",
-                  "gap": 13,
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "frame",
-                      "id": "CBfMx",
-                      "name": "Numero",
-                      "width": 32,
-                      "height": 32,
-                      "fill": "$navy-soft",
-                      "cornerRadius": 999,
-                      "justifyContent": "center",
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "Z3Dvxo",
-                          "name": "N",
-                          "fill": "$navy",
-                          "content": "4",
-                          "fontFamily": "$font",
-                          "fontSize": 15,
-                          "fontWeight": "700"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "text",
-                      "id": "k5hggD",
-                      "name": "Texto",
-                      "fill": "$ink",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "Criar senha",
-                      "lineHeight": 1.3,
-                      "fontFamily": "$font",
-                      "fontSize": 17,
-                      "fontWeight": "600"
-                    }
-                  ]
+                  }
                 }
               ]
             }
@@ -24537,7 +24303,7 @@
               "width": "fill_container",
               "descendants": {
                 "FBgdH": {
-                  "content": "Criar minha conta"
+                  "content": "Criar meu acesso"
                 }
               }
             }
@@ -28946,6 +28712,621 @@
               "fontWeight": "600"
             }
           ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "c3IGs",
+      "x": 3610,
+      "y": 2477,
+      "name": "13 · Explorar — em análise",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "P4yHsO",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "type": "frame",
+          "id": "Of2DU",
+          "name": "Cabecalho",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 2,
+          "padding": [
+            4,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "en6BM",
+              "name": "Linha",
+              "width": "fill_container",
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "E5tPfb",
+                  "name": "Saudacao",
+                  "fill": "$ink",
+                  "content": "Olá!",
+                  "fontFamily": "$font",
+                  "fontSize": 32,
+                  "fontWeight": "700",
+                  "letterSpacing": -0.5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "RvMED",
+          "name": "Faixa",
+          "width": "fill_container",
+          "layout": "vertical",
+          "padding": [
+            14,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "id": "j5z1U",
+              "type": "ref",
+              "ref": "J5DP1Q",
+              "name": "Aviso — em análise",
+              "fill": "$navy-soft",
+              "width": "fill_container",
+              "descendants": {
+                "XjHah": {
+                  "fill": "$navy",
+                  "icon": "hourglass"
+                },
+                "fZvsg": {
+                  "content": "Estamos analisando seus documentos. A gente avisa por e-mail quando sair.",
+                  "fill": "$navy"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "a0VsHm",
+          "name": "Busca",
+          "width": "fill_container",
+          "gap": 12,
+          "padding": [
+            18,
+            24,
+            0,
+            24
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "id": "D2VgiU",
+              "name": "Campo",
+              "width": "fill_container",
+              "height": 52,
+              "fill": "$surface-warm",
+              "cornerRadius": 14,
+              "gap": 10,
+              "padding": [
+                0,
+                16
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "u7MzbW",
+                  "name": "Icone",
+                  "width": 20,
+                  "height": 20,
+                  "icon": "search",
+                  "library": "lucide",
+                  "fill": "$ink-mute"
+                },
+                {
+                  "type": "text",
+                  "id": "C1JtL",
+                  "name": "Placeholder",
+                  "fill": "$ink-mute",
+                  "content": "Buscar por bairro",
+                  "fontFamily": "$font",
+                  "fontSize": 17,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "RMIbr",
+          "name": "Catalogo",
+          "clip": true,
+          "width": "fill_container",
+          "height": "fill_container",
+          "layout": "vertical",
+          "gap": 24,
+          "padding": [
+            22,
+            0,
+            0,
+            0
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "X68lNo",
+              "name": "Secao Todos os apartamentos",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 14,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "f65ll8",
+                  "name": "Cabecalho",
+                  "width": "fill_container",
+                  "padding": [
+                    0,
+                    24
+                  ],
+                  "justifyContent": "space_between",
+                  "alignItems": "end",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "j1AgQC",
+                      "name": "Titulo",
+                      "fill": "$ink",
+                      "content": "Todos os apartamentos",
+                      "fontFamily": "$font",
+                      "fontSize": 21,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "aF3L6",
+                      "name": "Contagem",
+                      "fill": "$ink-mute",
+                      "content": "18 imóveis",
+                      "fontFamily": "$font",
+                      "fontSize": 15,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "BguGL",
+                  "name": "Lista",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": [
+                    0,
+                    24,
+                    24,
+                    24
+                  ],
+                  "children": [
+                    {
+                      "id": "aAkrv",
+                      "type": "ref",
+                      "ref": "SToJ3",
+                      "name": "Imóvel · Residencial Jardim Sul",
+                      "width": "fill_container",
+                      "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
+                        "WT5NX": {
+                          "content": "Residencial Jardim Sul"
+                        },
+                        "xwy2l": {
+                          "content": "Mangabeira · 2 quartos · 45 m²"
+                        },
+                        "M5Oj6": {
+                          "enabled": false
+                        }
+                      }
+                    },
+                    {
+                      "id": "GNsyX",
+                      "type": "ref",
+                      "ref": "SToJ3",
+                      "name": "Imóvel · Recanto Verde",
+                      "width": "fill_container",
+                      "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
+                        "WT5NX": {
+                          "content": "Recanto Verde"
+                        },
+                        "xwy2l": {
+                          "content": "Geisel · 2 quartos · 46 m²"
+                        },
+                        "M5Oj6": {
+                          "enabled": false
+                        }
+                      }
+                    },
+                    {
+                      "id": "TB0Vf",
+                      "type": "ref",
+                      "ref": "SToJ3",
+                      "name": "Imóvel · Alto do Mangueiral",
+                      "width": "fill_container",
+                      "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
+                        "WT5NX": {
+                          "content": "Alto do Mangueiral"
+                        },
+                        "xwy2l": {
+                          "content": "Mangabeira · 2 quartos · 42 m²"
+                        },
+                        "M5Oj6": {
+                          "enabled": false
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "o4x7H",
+          "type": "ref",
+          "ref": "i0RHZW",
+          "name": "Tab Bar",
+          "width": "fill_container"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "hD8oM",
+      "x": 4060,
+      "y": 2477,
+      "name": "13 · Explorar — recusada",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "euXbV",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "type": "frame",
+          "id": "f0YOz",
+          "name": "Cabecalho",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 2,
+          "padding": [
+            4,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "p4vwBD",
+              "name": "Linha",
+              "width": "fill_container",
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "qXmV3",
+                  "name": "Saudacao",
+                  "fill": "$ink",
+                  "content": "Olá!",
+                  "fontFamily": "$font",
+                  "fontSize": 32,
+                  "fontWeight": "700",
+                  "letterSpacing": -0.5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "I5EOYB",
+          "name": "Faixa",
+          "width": "fill_container",
+          "layout": "vertical",
+          "padding": [
+            14,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "id": "FHPyL",
+              "type": "ref",
+              "ref": "J5DP1Q",
+              "name": "Aviso — recusada",
+              "width": "fill_container",
+              "fill": "$warn-soft",
+              "descendants": {
+                "XjHah": {
+                  "fill": "$warn-text",
+                  "icon": "message-circle"
+                },
+                "fZvsg": {
+                  "type": "frame",
+                  "id": "pwnb1",
+                  "name": "Textos",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "cNvBE",
+                      "name": "Texto",
+                      "fill": "$warn-text",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Por enquanto não conseguimos concluir a sua pré-aprovação. Sua corretora vai falar com você.",
+                      "lineHeight": 1.4,
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "GpH5d",
+                      "name": "Ver detalhes",
+                      "fill": "$warn-text",
+                      "content": "Ver detalhes",
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "800"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "pDpQb",
+          "name": "Busca",
+          "width": "fill_container",
+          "gap": 12,
+          "padding": [
+            18,
+            24,
+            0,
+            24
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "id": "EDn1F",
+              "name": "Campo",
+              "width": "fill_container",
+              "height": 52,
+              "fill": "$surface-warm",
+              "cornerRadius": 14,
+              "gap": 10,
+              "padding": [
+                0,
+                16
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "l1Axy",
+                  "name": "Icone",
+                  "width": 20,
+                  "height": 20,
+                  "icon": "search",
+                  "library": "lucide",
+                  "fill": "$ink-mute"
+                },
+                {
+                  "type": "text",
+                  "id": "Ia7g7",
+                  "name": "Placeholder",
+                  "fill": "$ink-mute",
+                  "content": "Buscar por bairro",
+                  "fontFamily": "$font",
+                  "fontSize": 17,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "lHoiH",
+          "name": "Catalogo",
+          "clip": true,
+          "width": "fill_container",
+          "height": "fill_container",
+          "layout": "vertical",
+          "gap": 24,
+          "padding": [
+            22,
+            0,
+            0,
+            0
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "AdlKm",
+              "name": "Secao Todos os apartamentos",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 14,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "f2mnH",
+                  "name": "Cabecalho",
+                  "width": "fill_container",
+                  "padding": [
+                    0,
+                    24
+                  ],
+                  "justifyContent": "space_between",
+                  "alignItems": "end",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "pijNX",
+                      "name": "Titulo",
+                      "fill": "$ink",
+                      "content": "Todos os apartamentos",
+                      "fontFamily": "$font",
+                      "fontSize": 21,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "EQGzR",
+                      "name": "Contagem",
+                      "fill": "$ink-mute",
+                      "content": "18 imóveis",
+                      "fontFamily": "$font",
+                      "fontSize": 15,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "HM2PI",
+                  "name": "Lista",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": [
+                    0,
+                    24,
+                    24,
+                    24
+                  ],
+                  "children": [
+                    {
+                      "id": "M2BtxP",
+                      "type": "ref",
+                      "ref": "SToJ3",
+                      "name": "Imóvel · Residencial Jardim Sul",
+                      "width": "fill_container",
+                      "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
+                        "WT5NX": {
+                          "content": "Residencial Jardim Sul"
+                        },
+                        "xwy2l": {
+                          "content": "Mangabeira · 2 quartos · 45 m²"
+                        },
+                        "M5Oj6": {
+                          "enabled": false
+                        }
+                      }
+                    },
+                    {
+                      "id": "pJbTP",
+                      "type": "ref",
+                      "ref": "SToJ3",
+                      "name": "Imóvel · Recanto Verde",
+                      "width": "fill_container",
+                      "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
+                        "WT5NX": {
+                          "content": "Recanto Verde"
+                        },
+                        "xwy2l": {
+                          "content": "Geisel · 2 quartos · 46 m²"
+                        },
+                        "M5Oj6": {
+                          "enabled": false
+                        }
+                      }
+                    },
+                    {
+                      "id": "F8M9c7",
+                      "type": "ref",
+                      "ref": "SToJ3",
+                      "name": "Imóvel · Alto do Mangueiral",
+                      "width": "fill_container",
+                      "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
+                        "WT5NX": {
+                          "content": "Alto do Mangueiral"
+                        },
+                        "xwy2l": {
+                          "content": "Mangabeira · 2 quartos · 42 m²"
+                        },
+                        "M5Oj6": {
+                          "enabled": false
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "H3qYi",
+          "type": "ref",
+          "ref": "i0RHZW",
+          "name": "Tab Bar",
+          "width": "fill_container"
         }
       ]
     }
