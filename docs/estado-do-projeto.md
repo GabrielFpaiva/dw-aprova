@@ -293,7 +293,7 @@ Para abrir aos clientes falta só ligar o `APP_DO_CLIENTE_ABERTO=true` no Render
 **Frente 4 (task 29, no código em 20/10):** a identidade pela Didit e a pré-aprovação, nas PRs #290 (spec e plano),
 #294 e #306 (desenho), #292 (identidade na API, `0075_prova_de_vida`), #299 (pré-aprovação na API,
 `0076_conferido_pelo_corretor`), #300 (adaptador da Didit e rotina), #301 (identidade no app) e #293 (envio de
-arquivo); F2 (pré-aprovação no app), G (Hub) e H (termos `2026-11` e este registro) entram em seguida. Rotas novas:
+arquivo); F2 (pré-aprovação no app), G (Hub) e H (#313, termos `2026-11` e este registro) entram em seguida. Rotas novas:
 `POST`/`GET /identidade/sessao` e `POST /jornada/renda`, `/jornada/analise` e `/jornada/conta` (app, atrás da porta),
 `POST /webhooks/didit` (assinatura HMAC, fora da porta) e, no Hub, `GET /pre-aprovacoes`, `GET /pre-aprovacoes/:clienteId`,
 `POST /pre-aprovacoes/:clienteId/recusa` e `/liberacao` e `POST /pre-aprovacoes/documentos/:id/conferencia` e
