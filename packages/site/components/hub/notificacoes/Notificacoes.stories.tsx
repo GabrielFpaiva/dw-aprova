@@ -50,7 +50,7 @@ export const Padrao: StoryObj<typeof Notificacoes> = {
 	},
 }
 
-/** "Todas": as lidas ficam esmaecidas e sem "Marcar como lida"; o aviso sem tela não é link. */
+/** "Todas": as lidas ficam esmaecidas; o aviso sem tela não é link. */
 export const Todas: StoryObj<typeof Notificacoes> = {
 	args: {
 		...Padrao.args,

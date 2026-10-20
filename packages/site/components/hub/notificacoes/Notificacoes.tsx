@@ -50,8 +50,9 @@ export interface NotificacoesProps {
 	 * do novo (lista §3, "Lista velha à vista com ação ligada").
 	 */
 	recarregando?: boolean
-	/** O aviso sendo marcado agora, e o "Marcar todas". */
+	/** O aviso sem destino sendo marcado agora (o clique na linha dele). */
 	marcando?: string | null
+	/** O "Marcar todas" (ou "Marcar estas") a caminho. */
 	marcandoTodas?: boolean
 	erro?: string
 	aoTrocarAba?: (aba: AbaDaCentral) => void
@@ -59,6 +60,7 @@ export interface NotificacoesProps {
 	aoFiltrar?: (chave: ChaveDoFiltro, id: string | null) => void
 	/** O clique no aviso: marca como lido no caminho para a tela de onde ele veio. */
 	aoAbrir?: (id: string) => void
+	/** O clique no aviso sem destino: só marca como lido (decisão 9 da spec de 20/10). */
 	aoMarcarLida?: (id: string) => void
 	aoMarcarTodas?: () => void
 	aoVerMais?: () => void
@@ -148,8 +150,9 @@ export function Notificacoes(props: NotificacoesProps) {
 }
 
 /**
- * Uma linha: o ponto do não lido, o texto e o quando, que levam à tela de origem, e o "Marcar como lida"
- * ao lado, fora do link (botão dentro de link não é HTML válido).
+ * Uma linha: o ponto do não lido, o texto e o quando. Com destino, leva à tela de origem e marca como lido no
+ * caminho; sem destino e não lida, o clique só marca como lido; lida e sem destino, não é clicável. Marcar em lote
+ * mora no botão do cabeçalho (decisão 9 da spec de 20/10).
  */
 function LinhaDaNotificacao({
 	item,
@@ -181,13 +184,18 @@ function LinhaDaNotificacao({
 				<Link className="dwhub-notificacao-abrir" data-slot="linha" href={item.href} onClick={aoAbrir}>
 					{conteudo}
 				</Link>
-			) : (
+			) : item.lida ? (
 				<span className="dwhub-notificacao-abrir">{conteudo}</span>
-			)}
-			{item.lida ? null : (
-				<LinkDeAcao aoClicar={aoMarcarLida} carregando={marcando}>
-					Marcar como lida
-				</LinkDeAcao>
+			) : (
+				<button
+					type="button"
+					className="dwhub-notificacao-abrir"
+					aria-busy={marcando || undefined}
+					onClick={aoMarcarLida}
+				>
+					{conteudo}
+					<span className="dwhub-sr">, marcar como lida</span>
+				</button>
 			)}
 		</li>
 	)

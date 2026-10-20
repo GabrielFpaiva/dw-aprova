@@ -80,7 +80,7 @@ export function NotificacoesConectada({ iniciais }: { iniciais: string }) {
 	const itens = nenhumTipo ? [] : leitura.dados.itens
 	const mais = nenhumTipo ? null : proximoLimite({ limite, naAba: quantosNaAba(contagem, aba, tipos) })
 
-	// relê antes de soltar o controle: a linha marcada não fica à vista com o "Marcar como lida" ligado
+	// o clique no aviso sem destino: só marca, e relê antes de soltar o controle (a linha não fica não lida à vista)
 	const marcar = (id: string) =>
 		acao.executar(`marcar:${id}`, async () => {
 			await chamarApi(`/notificacoes/${id}/lida`, { metodo: 'PATCH' })

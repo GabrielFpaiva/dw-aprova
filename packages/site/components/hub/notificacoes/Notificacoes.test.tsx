@@ -27,25 +27,27 @@ describe('hub · G02 a central de notificações', () => {
 		expect(tela).toContain('agora')
 	})
 
-	it('o não lido diz que não foi lido e oferece "Marcar como lida"', () => {
+	it('o não lido diz que não foi lido', () => {
 		const tela = html({ ...padrao, itens: padrao.itens.slice(0, 1) })
 		expect(tela).toContain('Não lida')
-		expect(tela).toContain('Marcar como lida')
 	})
 
-	it('o lido não oferece "Marcar como lida"', () => {
-		const lida = todas.itens.find(item => item.lida) as Props['itens'][number]
-		const tela = html({ ...todas, itens: [lida] })
-		expect(tela).not.toContain('Marcar como lida')
-		expect(tela).toContain('data-lida="true"')
+	/** Decisão 9 (20/10): o único "marcar" da tela é o botão do cabeçalho; o clique no aviso marca no caminho. */
+	it('nenhuma linha oferece "Marcar como lida"', () => {
+		expect(html(padrao)).not.toContain('Marcar como lida')
+		expect(html(todas)).not.toContain('Marcar como lida')
+		expect(html(todas)).toContain('data-lida="true"')
 	})
 
-	/** O aviso sem tela para o papel (o LGPD do correspondente): só se marca como lido. */
-	it('o aviso sem destino não é link', () => {
+	/** Decisão 9: o aviso sem destino e não lido é um botão que só marca como lido; lido, não é clicável. */
+	it('o aviso sem destino marca como lido no clique, e lido não é clicável', () => {
 		const semDestino = { ...padrao.itens[0], id: 'x', href: null } as Props['itens'][number]
-		const tela = html({ ...padrao, itens: [semDestino] })
-		expect(tela).not.toContain('<a class="dwhub-notificacao-abrir"')
-		expect(tela).toContain('Marcar como lida')
+		const naoLida = html({ ...padrao, itens: [semDestino] })
+		expect(naoLida).not.toContain('<a class="dwhub-notificacao-abrir"')
+		expect(naoLida).toContain('<button type="button" class="dwhub-notificacao-abrir"')
+		expect(naoLida).toContain(', marcar como lida')
+		const lida = html({ ...padrao, itens: [{ ...semDestino, lida: true }] })
+		expect(lida).not.toContain('<button type="button" class="dwhub-notificacao-abrir"')
 	})
 
 	it('"Marcar todas como lidas" só liga com não lidas', () => {
