@@ -128,4 +128,35 @@ describe('Sessao', () => {
 		cofre.valor = 'r9'
 		expect(await sessao.refreshGuardado()).toBe('r9')
 	})
+
+	/**
+	 * Achado pelo e2e da 31-E: o "Sair" logo depois de abrir o app (a renovação ainda no ar) encerrava na API o refresh
+	 * velho, que a renovação já tinha girado; a API dava 401, o app apagava o cofre, e a renovação, ao voltar, gravava o
+	 * refresh novo de volta. A sessão seguia viva na API, e no aparelho.
+	 */
+	it('refreshGuardado espera a renovação que está no ar e devolve o refresh que ela gravou', async () => {
+		const cofre = cofreEmMemoria('r1')
+		let responder!: (par: { token: string; refreshToken: string }) => void
+		const sessao = new Sessao(
+			cofre,
+			() =>
+				new Promise(r => {
+					responder = r
+				}),
+		)
+		const renovacao = sessao.renovarUmaVez()
+		const guardado = sessao.refreshGuardado()
+		await Promise.resolve()
+		responder({ token: 't2', refreshToken: 'r2' })
+		await renovacao
+		expect(await guardado).toBe('r2')
+	})
+
+	it('refreshGuardado depois de uma renovação que falhou lê o cofre como está', async () => {
+		const cofre = cofreEmMemoria('r1')
+		const sessao = new Sessao(cofre, () => Promise.reject(new ErroDeRede()))
+		const renovacao = sessao.renovarUmaVez().catch(() => null)
+		expect(await sessao.refreshGuardado()).toBe('r1')
+		await renovacao
+	})
 })
