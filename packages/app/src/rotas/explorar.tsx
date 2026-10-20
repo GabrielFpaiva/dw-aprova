@@ -4,9 +4,11 @@ import { type JSX, useEffect, useRef, useState } from 'react'
 import type { PreferenciaAndar } from '../api/tipos'
 import { CHAVES, type Contexto } from '../contexto'
 import { useAcaoUnica } from '../lib/acaoUnica'
+import { faixaDoExplorar } from '../lib/faixa'
 import { erroDoImovel } from '../lib/imovel'
 import { enviarInteresse } from '../lib/interesse'
 import {
+	abrirIdentidade,
 	abrirImovel,
 	abrirInteresse,
 	irParaAba,
@@ -15,7 +17,6 @@ import {
 	voltarAoImovel,
 } from '../lib/navegacao'
 import { type ResultadoDoCredito, resultadoDoCredito } from '../lib/resultado'
-import { pedeAvisoDeIdentidade } from '../lib/telas'
 import { Analisando } from '../telas/Analisando'
 import { ConfirmarInteresse } from '../telas/ConfirmarInteresse'
 import { Detalhe } from '../telas/Detalhe'
@@ -81,12 +82,14 @@ export function RotaDoExplorar(): JSX.Element {
 	const jornada = useQuery({ queryKey: CHAVES.jornada, queryFn: () => api.obterJornada() })
 	if (vitrine.error) throw vitrine.error
 	if (jornada.error) throw jornada.error
+	const faixa = jornada.data ? faixaDoExplorar(jornada.data) : null
 	return (
 		<Explorar
 			itens={vitrine.data ? (vitrine.data.empreendimentos ?? []) : undefined}
 			busca={busca}
 			aoBuscar={setBusca}
-			avisoDeIdentidade={jornada.data ? pedeAvisoDeIdentidade(jornada.data.telaAtual) : false}
+			faixa={faixa}
+			aoAgirNaFaixa={faixa === 'CONFIRME_A_IDENTIDADE' ? () => void abrirIdentidade(router) : undefined}
 			aoAbrir={id => void abrirImovel(router, id)}
 			aoIrPara={caminho => void irParaAba(router, caminho)}
 		/>

@@ -14,6 +14,8 @@ import type {
 	RespostaDaVerificacao,
 	RespostaDoContato,
 	RespostaDoCredito,
+	SessaoDeIdentidade,
+	SituacaoDaIdentidade,
 } from './tipos'
 
 const post = (corpo: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(corpo) })
@@ -63,6 +65,10 @@ export function criarApi(c: Cliente) {
 		}) => c.pedir<{ documentoId: string; uploadUrl: string; expiresAt: string }>('/meus-documentos', post(p)),
 		confirmarEnvioDaLeva: (id: string) =>
 			c.pedir<{ situacao: string }>(`/meus-documentos/${encodeURIComponent(id)}/confirmar`, post({})),
+		/** A 04A: o aceite do rosto (R6) vai com a versão vigente dos termos, como o da identificação. */
+		abrirSessaoDeIdentidade: () =>
+			c.pedir<SessaoDeIdentidade>('/identidade/sessao', post({ consentimento: { versao: TERMOS_VIGENTES } })),
+		consultarSessaoDeIdentidade: () => c.pedir<{ situacao: SituacaoDaIdentidade }>('/identidade/sessao'),
 	}
 }
 

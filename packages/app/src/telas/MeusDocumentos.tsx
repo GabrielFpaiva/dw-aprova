@@ -47,7 +47,7 @@ type Props = {
  */
 export function MeusDocumentos({ itens, aoVoltar, envio, contato }: Props) {
 	return (
-		<Tela voltar={aoVoltar} rotuloDaBarra="Minha compra">
+		<Tela voltar={aoVoltar} passo="Minha compra">
 			<div className="flex flex-col gap-3 px-6 pt-1 pb-6">
 				<h1 className="font-bold text-ink text-titulo-menor">Meus documentos</h1>
 				<p className="text-corpo text-ink-soft">O que a sua compra ainda pede, e o que você já mandou.</p>

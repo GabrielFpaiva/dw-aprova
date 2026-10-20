@@ -94,4 +94,18 @@ describe('criarApi', () => {
 		await api.vitrine()
 		expect(pedidos[0]?.url).toBe('http://api/vitrine/empreendimentos')
 	})
+
+	it('a sessão da identidade leva o aceite do rosto na versão vigente dos termos (R6)', async () => {
+		const { api, pedidos } = apiQueAnota()
+		await api.abrirSessaoDeIdentidade()
+		await api.consultarSessaoDeIdentidade()
+		expect(pedidos).toEqual([
+			{
+				url: 'http://api/identidade/sessao',
+				metodo: 'POST',
+				corpo: { consentimento: { versao: TERMOS_VIGENTES } },
+			},
+			{ url: 'http://api/identidade/sessao', metodo: 'GET', corpo: undefined },
+		])
+	})
 })
