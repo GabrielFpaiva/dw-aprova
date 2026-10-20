@@ -46,7 +46,8 @@
 			{ "node": "w6KKiH", "label": "04G · Identidade confirmada" },
 			{ "node": "kiKGu", "label": "04H · Não confirmado — rosto" },
 			{ "node": "ExqfG", "label": "04H · Não confirmado — documento" },
-			{ "node": "O4di3H", "label": "04H · Tentativas esgotadas" }
+			{ "node": "O4di3H", "label": "04H · Tentativas esgotadas" },
+			{ "node": "pTiTg", "label": "13 · Explorar — confirme a identidade" }
 		],
 		"app-preaprovacao": [
 			{ "node": "FEnhe", "label": "05A · Pré-aprovação — introdução" },
