@@ -11,6 +11,7 @@ import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { ADMIN_ID, CORRETOR_ID, eventosDe, semearEquipeCompleta, TABELAS, TestBed } from '@test/support'
 import { eq } from 'drizzle-orm'
+import { ZodError } from 'zod'
 import { EditarPreferencias } from './EditarPreferencias'
 import { ListarNotificacoes } from './ListarNotificacoes'
 import { MarcarNotificacaoComoLida } from './MarcarNotificacaoComoLida'
@@ -216,7 +217,7 @@ describe('notificação · central e preferências', () => {
 			bed.resolve<MarcarTodasComoLidas>(MarcarTodasComoLidas).execute({ tipos: [] }, corretor),
 		)
 
-		expect(error).toBeTruthy()
+		expect(error).toBeInstanceOf(ZodError)
 		const [linha] = await db.select().from(notificacao).where(eq(notificacao.id, id))
 		expect(linha?.lidaEm).toBeNull()
 	})
