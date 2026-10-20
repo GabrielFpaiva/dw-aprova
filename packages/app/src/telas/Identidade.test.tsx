@@ -10,7 +10,7 @@ describe('04A · Identidade', () => {
 		const html = renderToStaticMarkup(
 			<Identidade aceito={false} aoAceitar={nada} aoComecar={nada} aoVoltar={nada} />,
 		)
-		expect(html).toContain('Não vendemos suas informações. Só a Didit as usa para confirmar que é você.')
+		expect(html).toContain('Suas informações só são usadas para confirmar que é você.')
 		expect(html).not.toContain('nem repassamos')
 	})
 })

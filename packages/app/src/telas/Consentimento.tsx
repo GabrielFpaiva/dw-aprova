@@ -18,7 +18,7 @@ type Props = {
 const ITENS = [
 	['O que pedimos', 'Seu CPF e o seu e-mail.'],
 	['Para que serve', 'Confirmar que é você e mostrar os imóveis da DW.'],
-	['Seus dados', 'Ficam protegidos. Não vendemos nem repassamos suas informações.'],
+	['Seus dados', 'Ficam protegidos e só são usados para confirmar que é você.'],
 ] as const
 
 /** 03 · Consentimento (`oG4QT`). O aceite vai à API com a versão dos termos, na identificação. */

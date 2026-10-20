@@ -53,7 +53,7 @@ export function Identidade({ aceito, aoAceitar, aoComecar, aoVoltar, ocupado = f
 					<ItemDaLista
 						icone={Lock}
 						titulo="Seus dados ficam protegidos"
-						apoio="Não vendemos suas informações. Só a Didit as usa para confirmar que é você."
+						apoio="Suas informações só são usadas para confirmar que é você."
 					/>
 				</div>
 				<CaixaDeMarcar marcado={aceito} aoMarcar={aoAceitar} corMarcada="green-dark" className="pt-1">

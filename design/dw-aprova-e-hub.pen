@@ -1787,7 +1787,7 @@
                       "fill": "$ink-soft",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
-                      "content": "Ficam protegidos. Não vendemos nem repassamos suas informações.",
+                      "content": "Ficam protegidos e só são usados para confirmar que é você.",
                       "lineHeight": 1.45,
                       "fontFamily": "$font",
                       "fontSize": 16,
@@ -21146,7 +21146,7 @@
                       "content": "Seus dados ficam protegidos"
                     },
                     "wv3iT": {
-                      "content": "Não vendemos suas informações. Só a Didit as usa para confirmar que é você."
+                      "content": "Suas informações só são usadas para confirmar que é você."
                     }
                   }
                 }
@@ -27855,7 +27855,7 @@
                       "fill": "$ink-soft",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
-                      "content": "Ficam protegidos. Não vendemos nem repassamos suas informações.",
+                      "content": "Ficam protegidos e só são usados para confirmar que é você.",
                       "lineHeight": 1.45,
                       "fontFamily": "$font",
                       "fontSize": 16,
@@ -28280,7 +28280,7 @@
                       "content": "Seus dados ficam protegidos"
                     },
                     "wv3iT": {
-                      "content": "Não vendemos suas informações. Só a Didit as usa para confirmar que é você."
+                      "content": "Suas informações só são usadas para confirmar que é você."
                     }
                   }
                 }
