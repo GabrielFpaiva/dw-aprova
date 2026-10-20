@@ -94,7 +94,22 @@ describe('notificação · central e preferências', () => {
 				total: 2,
 				naoLidas: 1,
 				porTipo: { INTERESSE_NOVO: 1, RETORNO_DA_CAIXA: 1 },
+				naoLidasPorTipo: { RETORNO_DA_CAIXA: 1 },
 			})
+		})
+
+		/** Os seletores da aba "Não lidas" contam as não lidas, e não o total (filtros de 20/10, decisão 5). */
+		it('conta as não lidas de cada tipo, só as de quem lê', async () => {
+			await semearNotificacao(CORRETOR_ID, { tipo: 'DOCUMENTO_PARA_REVISAR' })
+			await semearNotificacao(CORRETOR_ID, { tipo: 'DOCUMENTO_PARA_REVISAR', lida: true })
+			await semearNotificacao(CORRETOR_ID, { tipo: 'PROCESSO_PARADO', lida: true })
+			await semearNotificacao(ADMIN_ID, { tipo: 'PROCESSO_PARADO' })
+
+			const { contagem } = await bed.resolve<ListarNotificacoes>(ListarNotificacoes).execute({}, corretor)
+
+			expect(contagem.porTipo).toEqual({ DOCUMENTO_PARA_REVISAR: 2, PROCESSO_PARADO: 1 })
+			// o tipo sem não lida fica de fora, como no `porTipo` o tipo sem nenhuma
+			expect(contagem.naoLidasPorTipo).toEqual({ DOCUMENTO_PARA_REVISAR: 1 })
 		})
 
 		it('filtra por não lidas e por tipo, vindos da query string', async () => {

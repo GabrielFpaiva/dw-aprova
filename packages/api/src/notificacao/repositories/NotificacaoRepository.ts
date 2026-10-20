@@ -24,6 +24,8 @@ export interface ContagemDeNotificacoes {
 	total: number
 	naoLidas: number
 	porTipo: Partial<Record<TipoNotificacao, number>>
+	/** As não lidas por tipo, para os seletores da aba "Não lidas" (filtros de 20/10); só os tipos com alguma. */
+	naoLidasPorTipo: Partial<Record<TipoNotificacao, number>>
 }
 
 /**

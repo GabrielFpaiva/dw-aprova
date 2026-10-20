@@ -38,6 +38,7 @@ export const ListarNotificacoesOutputSchema = z.object({
 		total: z.number(),
 		naoLidas: z.number(),
 		porTipo: z.partialRecord(TipoSchema, z.number()),
+		naoLidasPorTipo: z.partialRecord(TipoSchema, z.number()),
 	}),
 	limite: z.number(),
 	offset: z.number(),

@@ -55,11 +55,12 @@ export class DrizzleNotificacaoRepository extends NotificacaoRepository {
 			.where(eq(notificacao.destinatarioId, destinatarioId))
 			.groupBy(notificacao.tipo)
 
-		const contagem: ContagemDeNotificacoes = { total: 0, naoLidas: 0, porTipo: {} }
+		const contagem: ContagemDeNotificacoes = { total: 0, naoLidas: 0, porTipo: {}, naoLidasPorTipo: {} }
 		for (const linha of linhas) {
 			contagem.total += linha.total
 			contagem.naoLidas += linha.naoLidas
 			contagem.porTipo[linha.tipo] = linha.total
+			if (linha.naoLidas > 0) contagem.naoLidasPorTipo[linha.tipo] = linha.naoLidas
 		}
 		return contagem
 	}
