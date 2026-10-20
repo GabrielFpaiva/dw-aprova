@@ -86,6 +86,11 @@ export const DADOS_POR_ACAO = {
 		de: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }).nullable(),
 		para: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }),
 	}),
+	/** A renda que o próprio cliente declarou no app (task 29, frente 4), no formato do `declarar_renda`. */
+	informar_renda: z.object({
+		de: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }).nullable(),
+		para: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }),
+	}),
 	/** Os campos de contato que mudaram (nunca os valores) e quantas sessões do app caíram com a troca do e-mail. */
 	editar_contato_do_cliente: z.object({
 		campos: z.array(z.enum(['email', 'telefone'])),
