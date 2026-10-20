@@ -47,7 +47,7 @@ do convite chama (`POST /auth/v1/admin/users`).
 | Variável | O quê |
 |---|---|
 | `DISPOSITIVO` | `chrome` (padrão), `safari` (WebKit de mesa), `iphone` (WebKit, iPhone 14) ou `android` (Chromium, Pixel 7). No celular, os percursos abrem o menu ☰ quando o link não está à vista (`pelaGaveta`, em `percurso/comum.ts`). |
-| `TESTES` | os grupos, separados por vírgula: `percurso`, `desvios`, `isolamento` (os três por padrão) e `volume`. A ordem é **percursos → isolamento → desvios**, por projetos que dependem um do outro: os dois últimos leem a venda que os percursos deixam, e os desvios mexem nas contas que o isolamento usa (desativam o Bruno, trocam o papel da Carla). Pedir um deles roda os percursos antes. |
+| `TESTES` | os grupos, separados por vírgula: `percurso`, `desvios`, `isolamento` (os três por padrão; no `iphone` e no `android`, só `percurso`, porque os outros clicam na navbar de mesa) e `volume`. A ordem é **percursos → isolamento → desvios**, por projetos que dependem um do outro: os dois últimos leem a venda que os percursos deixam, e os desvios mexem nas contas que o isolamento usa (desativam o Bruno, trocam o papel da Carla). Pedir um deles roda os percursos antes. |
 | `API_REAL_SEM_BUILD=1` | reaproveita o último build, nas rodadas em seguida |
 
 Portas 3400 (site), 3401 (API) e 3402 (Supabase de mentira). Os percursos de `playwright.percurso.config.ts`

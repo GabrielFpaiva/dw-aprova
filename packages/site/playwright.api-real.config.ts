@@ -32,7 +32,14 @@ const DISPOSITIVOS = {
 } as const
 const dispositivo = (process.env.DISPOSITIVO ?? 'chrome') as keyof typeof DISPOSITIVOS
 
-const grupos = (process.env.TESTES ?? 'percurso,desvios,isolamento').split(',').map(t => t.trim())
+/**
+ * No celular, o padrão são só os percursos, que abrem a gaveta (`pelaGaveta`); os desvios e o isolamento clicam
+ * na navbar de mesa e rodam no Chrome e no Safari (a cobertura da lapada de 18/10).
+ */
+const noCelular = dispositivo === 'iphone' || dispositivo === 'android'
+const grupos = (process.env.TESTES ?? (noCelular ? 'percurso' : 'percurso,desvios,isolamento'))
+	.split(',')
+	.map(t => t.trim())
 const PERCURSOS = ['percurso-da-reuniao.spec.ts', 'percurso-com-correcoes.spec.ts']
 const sementes = ['bun scripts/seed-percurso.ts', 'bun scripts/auditoria/seed-lapada.ts']
 if (grupos.includes('volume')) sementes.push('bun scripts/auditoria/seed-volume.ts')
