@@ -89,7 +89,8 @@ export class ObterPreAprovacao extends Handler<
 			clienteId: cliente.id.value,
 			nome: cliente.nome,
 			estado: jornada.estado,
-			documentos: leva.vigentes.map(d => ({
+			// o conjunto vigente e os devolvidos que esperam o reenvio, na vaga deles (o Hub mostra os dois)
+			documentos: [...leva.vigentes, ...leva.devolvidosNaLeva].map(d => ({
 				id: d.id.value,
 				tipo: d.tipo,
 				situacao: d.situacao,

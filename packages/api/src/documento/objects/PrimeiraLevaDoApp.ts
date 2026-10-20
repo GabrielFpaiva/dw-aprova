@@ -23,6 +23,8 @@ export interface PrimeiraLevaDoApp {
 	comprovanteEnviado: boolean
 	/** Os devolvidos que ainda não foram reenviados: um por vaga que falta, o mais recente primeiro. */
 	devolvidos: DocumentoDevolvido[]
+	/** Os documentos por trás de `devolvidos`: o Hub os lista na vaga deles, com "Ver", até o reenvio. */
+	devolvidosNaLeva: Documento[]
 	/** Os documentos de renda devolvidos (contracheque ou extrato): o que desconta da contagem da jornada. */
 	rendaDevolvida: number
 	identidadeDevolvida: boolean
@@ -59,6 +61,7 @@ export function primeiraLevaDoApp(
 		.sort((a, b) => b.enviadoEm.getTime() - a.enviadoEm.getTime())
 	const vigentes: Documento[] = []
 	const devolvidos: DocumentoDevolvido[] = []
+	const devolvidosNaLeva: Documento[] = []
 	const daRenda = new Set(rendaDaEntrada(exigidas).map(e => e.tipo))
 	const faltamDaRenda: { tipo: TipoDocumento; faltam: number }[] = []
 	let completa = true
@@ -71,6 +74,7 @@ export function primeiraLevaDoApp(
 		if (faltam > 0 && daRenda.has(tipo)) faltamDaRenda.push({ tipo, faltam })
 		for (const d of doTipo.filter(x => x.situacao === SituacaoDocumento.DEVOLVIDO).slice(0, faltam)) {
 			devolvidos.push({ tipo, motivo: d.motivoDevolucao })
+			devolvidosNaLeva.push(d)
 		}
 	}
 	return {
@@ -80,6 +84,7 @@ export function primeiraLevaDoApp(
 		todosConferidos: completa && vigentes.every(conferido),
 		comprovanteEnviado: vigentes.some(d => d.tipo === TipoDocumento.COMPROVANTE_RESIDENCIA),
 		devolvidos,
+		devolvidosNaLeva,
 		rendaDevolvida: devolvidos.filter(d => daRenda.has(d.tipo)).length,
 		identidadeDevolvida: devolvidos.some(d => d.tipo === TipoDocumento.RG_CPF),
 		faltamDaRenda,

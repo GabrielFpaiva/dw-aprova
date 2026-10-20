@@ -160,6 +160,22 @@ describe('as leituras da pré-aprovação no Hub (task 29, frente 4)', () => {
 		})
 	})
 
+	/** A 29-G: o Hub mostra o devolvido na lista (com "Ver"), na vaga dele, até o cliente reenviar. */
+	it('o detalhe lista também o devolvido que ainda espera o reenvio, com o motivo', async () => {
+		await semearEmAnalise()
+		const contracheque = (
+			await bed.resolve<DocumentoRepository>(DocumentoRepository).findDoCliente(CLIENTE_ID)
+		).find(d => d.tipo === TipoDocumento.CONTRACHEQUE) as Documento
+		contracheque.devolver(CORRETOR_ID, 'A foto ficou cortada')
+		await bed.resolve<DocumentoRepository>(DocumentoRepository).save(contracheque)
+		const lida = await obter.execute({ clienteId: CLIENTE_ID }, corretor)
+		expect(lida.documentos).toHaveLength(4)
+		expect(lida.documentos.find(d => d.id === contracheque.id.value)).toMatchObject({
+			situacao: 'DEVOLVIDO',
+			motivoDevolucao: 'A foto ficou cortada',
+		})
+	})
+
 	it('fora da carteira responde como se não existisse', async () => {
 		await semearEmAnalise()
 		const erro = (await obter.execute({ clienteId: CLIENTE_ID }, outro).catch(e => e)) as BaseError<string>
