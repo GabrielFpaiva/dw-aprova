@@ -52,11 +52,16 @@ Hoje o sistema diverge em três pontos:
   (`VerificarCodigo.ts:190`), os que vieram de lead (`CadastrarLeadPeloHub.ts:98`, `VincularLeadAoCliente.ts:234`).
   Nada edita o estado civil depois do cadastro. Por isso a B09 ganha o **"Declarar estado civil"**, no espelho do
   "Declarar renda".
-- **A entrada do app não muda** (task 29, do Gabriel): continua pedindo só os contracheques, e o extrato do autônomo
-  chega pelo corretor. A 31 lê a segunda leva: a assinatura nova de `exigencias` **não compila** do jeito antigo, de
+- **A entrada do app pede o extrato do informal** (revisto em 20/10, no merge da `main`). A spec dizia que a entrada
+  não mudava e que o extrato do autônomo chegava pelo corretor. A `main` já tinha se preparado para o contrário (o
+  Gabriel, sobre a #297): a renda da entrada é a primeira leva menos o que tem passo próprio (`rendaDaEntrada`), e o
+  `GET /jornada` diz o que falta por tipo (`faltamDaRenda`). A #306 desenhou a 05D, que pede **um** extrato. Com a
+  regra desta task, o informal manda o extrato pela entrada e só vai à análise com ele, e "as duas" manda os dois
+  contracheques e o extrato. A 31 lê a segunda leva: a assinatura nova de `exigencias` **não compila** do jeito antigo, de
   propósito, para a certidão não sumir em silêncio da lista do app. Como a #291 entrou na `main` antes desta task, a
   branch passa o estado civil ao `DocumentosNoApp` (`ListarMeusDocumentos` e `IniciarEnvioDaLeva`): o app mostra a
-  certidão e o FGTS na segunda leva, e o extrato do informal, agora da primeira, fica com o corretor.
+  certidão e o FGTS na segunda leva. O extrato do informal, agora da primeira, chega pela entrada; no "Meus
+  documentos" ele só aparece se for devolvido.
 
 ## A regra
 
@@ -86,8 +91,10 @@ Sem renda declarada, a primeira leva sai só com identidade e residência, e que
 - `oQueFaltaAprovar(exigidas, documentos, negociacaoId)`: o mesmo recorte de `oQueFalta` (a negociação e o
   onboarding), contando só `APROVADO`.
 - `segundaLevaCompleta(perfil, documentos, negociacaoId)`.
-- `documentosDeRendaNaEntrada` não muda: conta só os contracheques. Os comentários que dizem "o extrato é da
-  segunda leva" mudam (`Exigencias.ts`, `EnviarDocumentoDoOnboarding.ts:75`, `schema/documento.ts:168-182`).
+- `documentosDeRendaNaEntrada` sai da primeira leva (`rendaDaEntrada`): formal 2, informal 1, as duas 3, sem renda
+  0. O máximo da entrada (`MAXIMO_DE_DOCUMENTOS_NA_ENTRADA`, o teto do `restore` da `Jornada`) vai de 2 para 3.
+  Os comentários que dizem "o extrato é da segunda leva" mudam (`Exigencias.ts`, `EnviarDocumentoDoOnboarding.ts`,
+  `schema/documento.ts`).
 
 **`documento/objects/Checklist.ts`**
 
@@ -174,7 +181,8 @@ Sem renda declarada, a primeira leva sai só com identidade e residência, e que
 
 - **A C02 dizer, antes do clique, quantos documentos esperam a revisão.** A recusa explica, e a aba Documentos
   mostra "Em revisão". Fica como próxima melhoria.
-- **O app pedir o extrato do autônomo na entrada** (task 29 do Gabriel).
+- **As telas do app para o extrato** (a 05D e a 05F "sem carteira" da #306): a API já pede e recebe o extrato, e o
+  app ainda não tem as telas de renda. Ficam com a task 29, do Gabriel.
 - **O nó do painel de estado civil no `dw-hub.pen`.** O Gabriel aprova o desenho; as stories com
   `parameters.fidelity` da B09 não ganham o painel até o nó existir.
 - **`seed-demo-correspondente.ts`**, que já recusa hoje por renda não declarada.
