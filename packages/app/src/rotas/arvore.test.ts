@@ -55,7 +55,9 @@ describe('a guarda /', () => {
 
 	it('com sessão, vai para a rota da tela que a API manda', async () => {
 		expect((await abrir('/', true, '05-analisando')).pathname).toBe('/analisando')
-		expect((await abrir('/', true, '04A-identidade-por-que-confirmar')).pathname).toBe('/explorar')
+		expect((await abrir('/', true, '04A-identidade-por-que-confirmar')).pathname).toBe('/identidade')
+		expect((await abrir('/', true, '04H-face-nao-deu-certo')).pathname).toBe('/identidade/nao-confirmada')
+		expect((await abrir('/', true, '13-explorar')).pathname).toBe('/explorar')
 		expect((await abrir('/', true, '99-tela-nova')).pathname).toBe('/explorar')
 	})
 

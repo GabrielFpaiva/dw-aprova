@@ -25,14 +25,27 @@ const VITRINE: ItemDaVitrine[] = [
 const meta: Meta<typeof Explorar> = {
 	title: 'Explorar/13 · Explorar',
 	component: Explorar,
-	args: { itens: VITRINE, busca: '', aoBuscar: () => {}, avisoDeIdentidade: false, aoAbrir: () => {} },
+	args: { itens: VITRINE, busca: '', aoBuscar: () => {}, faixa: null, aoAbrir: () => {}, aoIrPara: () => {} },
 }
 export default meta
 
 export const Padrao: StoryObj<typeof Explorar> = { parameters: { fidelity: { pen: 'm4I76' } } }
 export const ComAviso: StoryObj<typeof Explorar> = {
-	args: { avisoDeIdentidade: true },
+	args: { faixa: 'IDENTIDADE_EM_BREVE' },
 	parameters: { fidelity: { pen: 'b5q7L' } },
+}
+/** Com a Didit ligada, o explorar aberto pela seta das telas 04 (ruling do coordenador, 20/10). */
+export const ConfirmeAIdentidade: StoryObj<typeof Explorar> = {
+	args: { faixa: 'CONFIRME_A_IDENTIDADE', aoAgirNaFaixa: () => {} },
+	parameters: { fidelity: { pen: 'pTiTg' } },
+}
+export const EmAnalise: StoryObj<typeof Explorar> = {
+	args: { faixa: 'EM_ANALISE' },
+	parameters: { fidelity: { pen: 'c3IGs' } },
+}
+export const Recusada: StoryObj<typeof Explorar> = {
+	args: { faixa: 'RECUSADA', aoAgirNaFaixa: () => {} },
+	parameters: { fidelity: { pen: 'hD8oM' } },
 }
 export const BuscaSemResultado: StoryObj<typeof Explorar> = { args: { busca: 'Cabo Branco' } }
 export const VitrineVazia: StoryObj<typeof Explorar> = { args: { itens: [] } }

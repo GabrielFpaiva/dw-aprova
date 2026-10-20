@@ -54,7 +54,8 @@ export class ListarMeusDocumentos extends Handler<
 	protected async handle(_input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		if (!ctx.clienteId) throw new BaseError<AuthErrors>('NAO_AUTENTICADO', { motivo: 'sem token de cliente' })
 		const clienteId = ctx.clienteId
-		const ativa = await this.negociacoes.findAtivaDoCliente(clienteId, ctx.tx)
+		// a mesma regra do `/negociacao`: a última não cancelada, também a do imóvel entregue (review da #302)
+		const ativa = await this.negociacoes.findUltimaNaoCanceladaDoCliente(clienteId, ctx.tx)
 		if (!ativa) throw new BaseError<NegociacaoErrors>('NEGOCIACAO_NAO_ENCONTRADA')
 		const cliente = await this.clientes.findById(clienteId, ctx.tx)
 		const documentos = await this.documentos.findDoCliente(clienteId, ctx.tx)

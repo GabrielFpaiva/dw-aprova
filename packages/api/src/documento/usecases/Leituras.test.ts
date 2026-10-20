@@ -839,6 +839,22 @@ describe('as leituras — B09, fila de revisão e fila de correções', () => {
 			expect((await listarDevolvidos(corretor)).documentos.map(d => d.id)).toEqual([id])
 		})
 
+		/**
+		 * A devolução da pré-aprovação (task 29, frente 4, P16): o documento do app sem negociação volta, e o cliente
+		 * reenvia pelo app. Sem o reenvio, a fila de correções mostra "Corrigir"; com ele, a devolução fecha.
+		 */
+		it('a devolução de um documento do app sem negociação fecha com o reenvio pelo app', async () => {
+			const id = await doOnboarding(TipoDocumento.CONTRACHEQUE)
+			const devolvido = (await documentos.findById(id)) as Documento
+			devolvido.devolver(CORRETOR, 'Cortado')
+			await documentos.save(devolvido)
+			expect((await listarDevolvidos(corretor)).documentos.map(d => d.id)).toEqual([id])
+
+			await Bun.sleep(5)
+			await doOnboarding(TipoDocumento.CONTRACHEQUE)
+			expect((await listarDevolvidos(corretor)).documentos).toEqual([])
+		})
+
 		it('devolvido, vira tarefa do corretor e volta pela negociação', async () => {
 			const id = await doOnboarding(TipoDocumento.RG_CPF)
 			await devolver(id, 'foto cortada')

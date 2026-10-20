@@ -4,17 +4,19 @@ import { type JSX, useEffect, useRef, useState } from 'react'
 import type { PreferenciaAndar } from '../api/tipos'
 import { CHAVES, type Contexto } from '../contexto'
 import { useAcaoUnica } from '../lib/acaoUnica'
+import { faixaDoExplorar } from '../lib/faixa'
 import { erroDoImovel } from '../lib/imovel'
 import { enviarInteresse } from '../lib/interesse'
 import {
+	abrirIdentidade,
 	abrirImovel,
 	abrirInteresse,
+	irParaAba,
 	sairDaAnalise,
 	voltarAoExplorar,
 	voltarAoImovel,
 } from '../lib/navegacao'
 import { type ResultadoDoCredito, resultadoDoCredito } from '../lib/resultado'
-import { pedeAvisoDeIdentidade } from '../lib/telas'
 import { Analisando } from '../telas/Analisando'
 import { ConfirmarInteresse } from '../telas/ConfirmarInteresse'
 import { Detalhe } from '../telas/Detalhe'
@@ -80,13 +82,16 @@ export function RotaDoExplorar(): JSX.Element {
 	const jornada = useQuery({ queryKey: CHAVES.jornada, queryFn: () => api.obterJornada() })
 	if (vitrine.error) throw vitrine.error
 	if (jornada.error) throw jornada.error
+	const faixa = jornada.data ? faixaDoExplorar(jornada.data) : null
 	return (
 		<Explorar
 			itens={vitrine.data ? (vitrine.data.empreendimentos ?? []) : undefined}
 			busca={busca}
 			aoBuscar={setBusca}
-			avisoDeIdentidade={jornada.data ? pedeAvisoDeIdentidade(jornada.data.telaAtual) : false}
+			faixa={faixa}
+			aoAgirNaFaixa={faixa === 'CONFIRME_A_IDENTIDADE' ? () => void abrirIdentidade(router) : undefined}
 			aoAbrir={id => void abrirImovel(router, id)}
+			aoIrPara={caminho => void irParaAba(router, caminho)}
 		/>
 	)
 }
@@ -122,13 +127,15 @@ export function RotaDoImovel(): JSX.Element {
  * está em voo, a escolha não muda e o diálogo não fecha (o que se vê é o que foi enviado).
  */
 export function RotaDoInteresse(): JSX.Element {
-	const { api } = useContexto()
+	const { api, queryClient, push } = useContexto()
 	const router = useRouter()
 	const id = useIdDoImovel()
 	const [preferencia, setPreferencia] = useState<PreferenciaAndar | null>(null)
 	const [erro, setErro] = useState<string>()
 	const [enviado, setEnviado] = useState<string>()
 	const [saida, setSaida] = useState<{ erro: unknown } | null>(null)
+	/** A pré-pergunta do aviso de visita: uma vez, e só quando o sistema ainda vai perguntar (`Push.deveOferecer`). */
+	const [aviso, setAviso] = useState(false)
 	const registrar = useMutation({
 		mutationFn: (preferenciaAndar: PreferenciaAndar) =>
 			api.registrarInteresse({ empreendimentoId: id, preferenciaAndar }),
@@ -139,8 +146,12 @@ export function RotaDoInteresse(): JSX.Element {
 				throw erroDoImovel(e)
 			}),
 		)
-		if (r.tipo === 'enviado') setEnviado(r.mensagem)
-		else if (r.tipo === 'erro') setErro(r.mensagem)
+		if (r.tipo === 'enviado') {
+			setEnviado(r.mensagem)
+			// a Minha compra lida antes do interesse ficaria velha até o próximo refetch (M1 da revisão do plano da 31)
+			void queryClient.invalidateQueries({ queryKey: CHAVES.minhaCompra })
+			if (push && (await push.deveOferecer())) setAviso(true)
+		} else if (r.tipo === 'erro') setErro(r.mensagem)
 		else setSaida({ erro: r.erro })
 	})
 	if (saida) throw saida.erro
@@ -165,6 +176,20 @@ export function RotaDoInteresse(): JSX.Element {
 			erro={erro}
 			enviado={enviado}
 			aoVoltarAosImoveis={() => void voltarAoExplorar(router)}
+			aviso={
+				aviso
+					? {
+							aoQuerer: () => {
+								setAviso(false)
+								void push?.aceitar()
+							},
+							aoRecusar: () => {
+								setAviso(false)
+								push?.recusar()
+							},
+						}
+					: undefined
+			}
 		/>
 	)
 }

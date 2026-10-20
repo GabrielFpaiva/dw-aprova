@@ -16,6 +16,7 @@ import { MockLeadRepository } from '@lead/repositories'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
+import { MockProvaDeVidaProvider } from '@shared/provaDeVida'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { ADMIN_ID, eventosDe, truncar } from '@test/support'
@@ -23,6 +24,12 @@ import { Visita } from '@visita/entities'
 import { MockVisitaRepository } from '@visita/repositories'
 import { AbrirNegociacaoDireta } from './AbrirNegociacaoDireta'
 import { IniciarNegociacao } from './IniciarNegociacao'
+
+/**
+ * Sem a Didit (R2 da task 29, frente 4): estes testes são da trava do bureau, e o cliente do `Cliente.create` é do
+ * app. A trava da pré-aprovação, com a Didit ligada, está em `TravaDaPreAprovacao.test.ts`.
+ */
+const semDidit = () => Object.assign(new MockProvaDeVidaProvider(), { configurado: false })
 
 const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
 const OUTRO = '1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b'
@@ -52,7 +59,16 @@ describe('AbrirNegociacaoDireta', () => {
 			jornadas,
 			visitas,
 			new RegistrarInteresseDoCorretor(interesses, clientes, unidades, empreendimentos),
-			new IniciarNegociacao(negociacoes, interesses, unidades, jornadas, clientes, empreendimentos),
+			new IniciarNegociacao(
+				negociacoes,
+				interesses,
+				unidades,
+				jornadas,
+				clientes,
+				empreendimentos,
+				semDidit(),
+			),
+			semDidit(),
 		)
 
 	beforeEach(async () => {

@@ -4,3 +4,5 @@ android/build/
 android/.gradle/
 test-results/
 playwright-report/
+# o arquivo do projeto Firebase (task 30, do Gabriel): fica só na máquina de quem gera o APK com o push
+android/app/google-services.json

@@ -1,5 +1,6 @@
 import { Papel, papelVigente } from '@shared/auth/Papel'
 import type { EnvioDeEmail } from '@shared/email'
+import { origemDoHub } from '@shared/http/origemDoHub'
 
 function escaparHtml(texto: string): string {
 	return texto
@@ -11,7 +12,7 @@ function escaparHtml(texto: string): string {
 }
 
 function linkNoHub(caminho: string): string {
-	return `${process.env.HUB_URL ?? 'http://localhost:3000'}${caminho}`
+	return `${origemDoHub()}${caminho}`
 }
 
 /** Para onde a notificação aponta: o `alvo` da regra, ou a entidade do evento. */

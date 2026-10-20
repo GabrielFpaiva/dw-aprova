@@ -36,6 +36,14 @@ export const ComErro: StoryObj<typeof ConfirmarInteresse> = {
 export const Enviado: StoryObj<typeof ConfirmarInteresse> = {
 	args: { enviado: 'A equipe da DW vai entrar em contato com você.' },
 }
+/** A pré-pergunta do aviso de visita (task 31), uma vez, depois do interesse enviado. */
+export const PedidoDoAviso: StoryObj<typeof ConfirmarInteresse> = {
+	args: {
+		enviado: 'A equipe da DW vai entrar em contato com você.',
+		aviso: { aoQuerer: () => {}, aoRecusar: () => {} },
+	},
+	parameters: { fidelity: { pen: 't31Avs' } },
+}
 export const JaRegistrado: StoryObj<typeof ConfirmarInteresse> = {
 	args: { enviado: 'Você já mandou interesse neste imóvel. A equipe da DW vai falar com você.' },
 }

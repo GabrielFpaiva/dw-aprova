@@ -10,6 +10,7 @@ import { DONO_DO_FOLLOW_UP, RETOMADO } from '@followup/repositories'
 import { mascararCpf } from '@hub/objects'
 import { podeEncerrarSemPossibilidade } from '@lead/entities'
 import type { EstadoLead } from '@lead/enums'
+import { preAprovacaoPendenteSql } from '@negociacao/objects/exigirCreditoLiberado'
 import { limiteDeArquivoVigenteMb, prazosVigentes } from '@regra/repositories'
 import { alvoDescrito } from '@shared/db/alvoNoSql'
 import { db } from '@shared/db/drizzle'
@@ -89,12 +90,14 @@ export async function devolucoesEmAbertoDe(clientes: SQL): Promise<string[]> {
 		cliente_id: string
 		tipo: string
 		com_negociacao: boolean
+		do_app: boolean
 		situacao: string
 		created_at: string | Date
 		revisado_em: string | Date | null
 		personalizado_id: string | null
 	}>(sql`
 		select d.id, d.cliente_id, d.tipo::text as tipo, d.negociacao_id is not null as com_negociacao,
+			d.origem::text = 'APP' and d.negociacao_id is null as do_app,
 			d.situacao::text as situacao, d.created_at, d.revisado_em, d.personalizado_id
 		from documento d
 		where d.cliente_id in (${clientes})
@@ -106,6 +109,7 @@ export async function devolucoesEmAbertoDe(clientes: SQL): Promise<string[]> {
 				clienteId: r.cliente_id,
 				tipo: chaveDoPareamento(r.tipo, r.personalizado_id),
 				comNegociacao: r.com_negociacao,
+				doApp: r.do_app,
 				situacao: r.situacao as SituacaoDocumento,
 				criadoEm: new Date(r.created_at).getTime(),
 				devolvidoEm: r.situacao === 'DEVOLVIDO' && r.revisado_em ? new Date(r.revisado_em).getTime() : null,
@@ -844,8 +848,14 @@ export async function interessesDoCorretor(
 export async function novaNegociacao(
 	corretorId: string,
 	clienteId: string,
+	/** A Didit configurada: o cliente do app espera a pré-aprovação (task 29, frente 4). */
+	travaDoApp = false,
 ): Promise<NovaNegociacaoLida | null> {
-	const { rows: donos } = await db.execute<{ nome: string | null; credito_pendente: boolean }>(sql`
+	const { rows: donos } = await db.execute<{
+		nome: string | null
+		credito_pendente: boolean
+		pre_aprovacao_pendente: boolean
+	}>(sql`
 		select c.nome, (
 			-- a jornada bloqueada pelo bureau antes da task 58; a CPF_INFORMADO não trava mais, e o lead
 			-- vivo também não, desde a task 60 (exigirCreditoLiberado)
@@ -853,7 +863,8 @@ export async function novaNegociacao(
 				select 1 from jornada j
 				where j.cliente_id = c.id and j.estado = 'BLOQUEADO_CORRETOR'
 			)
-		) as credito_pendente
+		) as credito_pendente,
+		${preAprovacaoPendenteSql('c.id', travaDoApp)} as pre_aprovacao_pendente
 		from cliente c where c.id = ${clienteId} and c.corretor_id = ${corretorId}
 	`)
 	const dono = donos[0]
@@ -893,6 +904,7 @@ export async function novaNegociacao(
 	return {
 		clienteId,
 		cliente: dono.nome ?? 'Cliente sem nome',
+		preAprovacaoPendente: dono.pre_aprovacao_pendente,
 		opcoes: rows.map(linha => {
 			/**
 			 * A unidade fala primeiro (é o que o corretor não resolve); depois o crédito; depois o
@@ -912,11 +924,13 @@ export async function novaNegociacao(
 					? (MOTIVO_DA_UNIDADE[linha.estado] ?? 'Indisponível')
 					: !linha.publicado
 						? 'Fora de venda'
-						: dono.credito_pendente
-							? 'Lead não liberado'
-							: linha.estado_interesse !== 'UNIDADE_ESCOLHIDA'
-								? 'Cliente ainda não escolheu'
-								: null
+						: dono.pre_aprovacao_pendente
+							? 'Pré-aprovação do app pendente'
+							: dono.credito_pendente
+								? 'Lead não liberado'
+								: linha.estado_interesse !== 'UNIDADE_ESCOLHIDA'
+									? 'Cliente ainda não escolheu'
+									: null
 			return {
 				interesseId: linha.interesse_id,
 				unidadeId: linha.unidade_id,

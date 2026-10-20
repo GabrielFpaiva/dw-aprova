@@ -2,6 +2,7 @@ import { Empreendimento, Unidade } from '@estoque/entities'
 import type { EstadoUnidade } from '@estoque/enums'
 import { db } from '@shared/db/drizzle'
 import { empreendimento, unidade, unidadeHistorico } from '@shared/db/drizzle/schema'
+import { BaseError } from '@shared/types/BaseError'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { and, asc, eq, inArray, max, min, ne } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
@@ -54,7 +55,22 @@ export class DrizzleEmpreendimentoRepository extends EmpreendimentoRepository {
 			.select()
 			.from(empreendimento)
 			.where(filtro.publicado === undefined ? undefined : eq(empreendimento.publicado, filtro.publicado))
-		return rows.map(toEmpreendimento)
+		// um empreendimento que não restaura (o dado do banco fora da regra) sai da lista com um aviso no log, e não
+		// derruba a lista inteira: o "PORTO RESORT I" com o CEP nulo dava 500 na vitrine do site (produção, 21/10)
+		return rows.flatMap(r => {
+			try {
+				return [toEmpreendimento(r)]
+			} catch (erro) {
+				if (!(erro instanceof BaseError && erro.code === 'EMPREENDIMENTO_CORROMPIDO')) throw erro
+				// só o id e o motivo: o `details` do erro traz o endereço do imóvel
+				const motivo = (erro.details as { motivo?: unknown } | undefined)?.motivo
+				console.error('estoque: empreendimento fora da lista, não restaura', {
+					empreendimentoId: r.id,
+					motivo,
+				})
+				return []
+			}
+		})
 	}
 	async save(e: Empreendimento, tx?: Transaction): Promise<void> {
 		await (tx ?? db)

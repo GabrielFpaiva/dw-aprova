@@ -27,6 +27,12 @@ export abstract class NegociacaoRepository {
 	/** A da tela 20 do Hub e a da rota do app — o índice único garante que é uma só. */
 	abstract findAtivaDoCliente(clienteId: string, tx?: Transaction): Promise<Negociacao | null>
 
+	/**
+	 * A do app (task 31): a mais nova que não foi cancelada, inclusive a do imóvel entregue, que a `findAtivaDoCliente`
+	 * deixa de fora. A Minha compra e a lista de documentos leem por aqui; quem grava segue na ativa.
+	 */
+	abstract findUltimaNaoCanceladaDoCliente(clienteId: string, tx?: Transaction): Promise<Negociacao | null>
+
 	/** Quem está com a unidade agora. `AbrirSolicitacao` usa para recusar troca por unidade ocupada. */
 	abstract findAtivaDaUnidade(unidadeId: string, tx?: Transaction): Promise<Negociacao | null>
 

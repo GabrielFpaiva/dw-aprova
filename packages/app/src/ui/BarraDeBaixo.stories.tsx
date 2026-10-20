@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { BarraDeBaixo } from './BarraDeBaixo'
 
 const meta: Meta<typeof BarraDeBaixo> = {
-	title: 'Explorar/C2 · Tab Bar — só Explorar',
+	title: 'Compra/C2 · Tab Bar',
 	component: BarraDeBaixo,
 }
 export default meta
@@ -12,10 +12,10 @@ export default meta
  * conta story de tela, e a captura de tela é o canto do tamanho do alvo, o que dá o mesmo recorte.
  */
 export const Padrao: StoryObj<typeof BarraDeBaixo> = {
-	parameters: { quadro: false, fidelity: { pen: 'i0RHZW' } },
+	parameters: { quadro: false, fidelity: { pen: 'zr7Nu' } },
 	render: () => (
 		<div className="w-97.5">
-			<BarraDeBaixo />
+			<BarraDeBaixo ativa="explorar" aoIr={() => {}} />
 		</div>
 	),
 }

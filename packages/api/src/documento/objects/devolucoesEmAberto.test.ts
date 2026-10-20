@@ -115,4 +115,32 @@ describe('devolucoesEmAberto', () => {
 
 		expect([...devolucoesEmAberto([devolvido, reenvio])]).toEqual([])
 	})
+
+	describe('o reenvio pelo app (task 29, frente 4, plano P16)', () => {
+		it('o envio do app depois da devolução da pré-aprovação fecha a devolução', () => {
+			const devolvido = doc(SituacaoDocumento.DEVOLVIDO, false, { doApp: true })
+			const reenvio = doc(SituacaoDocumento.AGUARDANDO_REVISAO, false, { doApp: true })
+			expect([...devolucoesEmAberto([devolvido, reenvio])]).toEqual([])
+		})
+
+		it('o envio do app de antes da devolução não fecha (era da mesma leva)', () => {
+			const antes = doc(SituacaoDocumento.AGUARDANDO_REVISAO, false, { doApp: true })
+			const devolvido = doc(SituacaoDocumento.DEVOLVIDO, false, { doApp: true })
+			expect([...devolucoesEmAberto([antes, devolvido])]).toEqual([devolvido.id])
+		})
+
+		it('o envio do app não fecha a devolução de um documento da negociação: lá quem anexa é o corretor (I8 da 31)', () => {
+			const devolvido = doc(SituacaoDocumento.DEVOLVIDO, true)
+			const doApp = doc(SituacaoDocumento.AGUARDANDO_REVISAO, false, { doApp: true })
+			expect([...devolucoesEmAberto([devolvido, doApp])]).toEqual([devolvido.id])
+		})
+
+		it('dois contracheques devolvidos pedem dois reenvios do app', () => {
+			// os dois foram enviados juntos e devolvidos na mesma revisão, depois de enviados
+			const d1 = doc(SituacaoDocumento.DEVOLVIDO, false, { doApp: true, criadoEm: 1, devolvidoEm: 100 })
+			const d2 = doc(SituacaoDocumento.DEVOLVIDO, false, { doApp: true, criadoEm: 2, devolvidoEm: 100 })
+			const r1 = doc(SituacaoDocumento.AGUARDANDO_REVISAO, false, { doApp: true, criadoEm: 200 })
+			expect([...devolucoesEmAberto([d1, d2, r1])]).toEqual([d2.id])
+		})
+	})
 })

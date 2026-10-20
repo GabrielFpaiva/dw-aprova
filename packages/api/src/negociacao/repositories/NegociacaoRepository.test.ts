@@ -133,6 +133,41 @@ describe('NegociacaoRepository', () => {
 			}
 		})
 
+		/** Task 31 (review da #302): o app mostra a compra entregue, e não a 19 vazia. */
+		it('a última não cancelada do cliente: a entregue, mesmo com uma cancelada mais nova', async () => {
+			const entregue = await assinada('5')
+			await repository.save(entregue)
+			entregue.avancar(30)
+			await repository.save(entregue)
+			expect(await repository.findAtivaDoCliente(CLIENTE_ID)).toBeNull()
+			expect((await repository.findUltimaNaoCanceladaDoCliente(CLIENTE_ID))?.id.value).toBe(entregue.id.value)
+
+			const cancelada = await nova(UNIDADE_B)
+			await repository.save(cancelada)
+			cancelada.cancelar('cliente desistiu', 30)
+			await repository.save(cancelada)
+			expect((await repository.findUltimaNaoCanceladaDoCliente(CLIENTE_ID))?.id.value).toBe(entregue.id.value)
+		})
+
+		it('só a cancelada: nenhuma', async () => {
+			const cancelada = await nova(UNIDADE_A)
+			await repository.save(cancelada)
+			cancelada.cancelar('cliente desistiu', 30)
+			await repository.save(cancelada)
+			expect(await repository.findUltimaNaoCanceladaDoCliente(CLIENTE_ID)).toBeNull()
+		})
+
+		it('o Mock faz o mesmo: a entregue fica, a cancelada não', async () => {
+			const mock = new MockNegociacaoRepository()
+			const entregue = await assinada('5')
+			entregue.avancar(30)
+			await mock.save(entregue)
+			const cancelada = await nova(UNIDADE_B)
+			cancelada.cancelar('cliente desistiu', 30)
+			await mock.save(cancelada)
+			expect((await mock.findUltimaNaoCanceladaDoCliente(CLIENTE_ID))?.id.value).toBe(entregue.id.value)
+		})
+
 		it('a venda sobrevive à entrega', async () => {
 			const negociacao = await assinada('5')
 			await repository.save(negociacao)

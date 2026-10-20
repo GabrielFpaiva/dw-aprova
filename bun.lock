@@ -44,6 +44,8 @@
       "dependencies": {
         "@aparajita/capacitor-secure-storage": "8.0.1",
         "@capacitor/core": "8.5.3",
+        "@capacitor/push-notifications": "8.1.3",
+        "@didit-protocol/sdk-web": "0.4.0",
         "@fontsource/nunito-sans": "5.3.0",
         "@tanstack/react-query": "5.104.3",
         "@tanstack/react-router": "1.170.44",
@@ -178,6 +180,10 @@
     "@capacitor/ios": ["@capacitor/ios@8.5.3", "", { "peerDependencies": { "@capacitor/core": "^8.5.0" } }, "sha512-HnnV92Jl8+3x0JUloXUMjFcUsQI8wHFVsKwkLn72DfRZXYGZW11tQbmNOWOnRTljaU18FdI1b9ipT09SzzPDNw=="],
 
     "@capacitor/keyboard": ["@capacitor/keyboard@8.0.6", "", { "peerDependencies": { "@capacitor/core": ">=8.0.0" } }, "sha512-Bbe+9V0qaT6dzEFJEK7BUWR01l2+vZE8FM5ITF/WgKtx+G6eGZ6d5+YiSMRJBAK0VGjdO59v8yiQ10Doa5KyvQ=="],
+
+    "@capacitor/push-notifications": ["@capacitor/push-notifications@8.1.3", "", { "peerDependencies": { "@capacitor/core": ">=8.0.0" } }, "sha512-UlOCTS3uiw8ZUJ1rkFKJgoqPADipHDNn0lq5mNRwtXALVxQXIeIoRd3iqpzC+962R2LpCRJRkCTjPX2OHK3tBA=="],
+
+    "@didit-protocol/sdk-web": ["@didit-protocol/sdk-web@0.4.0", "", {}, "sha512-5urXia3DBjrB1+uOv1sI8+RsLU1ZUHDCxLECTHzVQWG0ewBczX5oirw+QbNfOa8JLDpY086TcfuRztbWSqAeig=="],
 
     "@drizzle-team/brocli": ["@drizzle-team/brocli@0.10.2", "", {}, "sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w=="],
 

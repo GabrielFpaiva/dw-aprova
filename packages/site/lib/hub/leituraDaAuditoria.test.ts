@@ -33,6 +33,22 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		})
 	})
 
+	it('a decisão da Didit se lê pelo resultado, sem o motivo de risco; a repetida fica neutra (task 29, frente 4)', () => {
+		expect(
+			leituraDaAcao('aplicar_decisao_da_identidade', { resultado: 'CONFIRMADO', repetida: false }),
+		).toEqual({
+			titulo: 'Identidade confirmada no app',
+			tipo: 'TROCA_APROVADA',
+		})
+		expect(
+			leituraDaAcao('aplicar_decisao_da_identidade', { resultado: 'ROSTO_NAO_CONFIRMADO', repetida: false })
+				.titulo,
+		).toBe('Identidade não confirmada no app (rosto)')
+		expect(
+			leituraDaAcao('aplicar_decisao_da_identidade', { resultado: 'CONFIRMADO', repetida: true }).titulo,
+		).toBe('Resultado da confirmação de identidade')
+	})
+
 	/**
 	 * Anexo B, item 54: ~30 ações apareciam na A12 com o nome cru ("iniciar pdf da simulacao"). O
 	 * catálogo das ações auditadas é o `DADOS_POR_ACAO` da API; toda chave dele tem título aqui.

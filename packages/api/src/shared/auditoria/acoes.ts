@@ -88,6 +88,34 @@ export const DADOS_POR_ACAO = {
 	}),
 	/** O estado civil declarado antes e depois (task 105); `de` nulo é a primeira declaração. */
 	declarar_estado_civil: z.object({ de: z.string().nullable(), para: z.string() }),
+	/** A renda que o próprio cliente declarou no app (task 29, frente 4), no formato do `declarar_renda`. */
+	/** A conta sem senha do app (task 29, frente 4); nunca o nome nem o telefone. `repetida` é o toque duplo. */
+	criar_conta: z.object({ repetida: z.boolean() }),
+	/** A recusa explícita da pré-aprovação e o motivo, que o detalhe mostra ao Gerente (task 29, frente 4). */
+	/**
+	 * A revisão do corretor na pré-aprovação do app (task 29, frente 4): conferir (não aprova, #297) e devolver, e o
+	 * desfecho que ela deu, se deu.
+	 */
+	conferir_documento_da_pre_aprovacao: z.object({
+		tipo: z.string(),
+		situacao: z.string(),
+		desfecho: z.string().nullable(),
+	}),
+	devolver_documento_da_pre_aprovacao: z.object({
+		tipo: z.string(),
+		situacao: z.string(),
+		motivo: z.string(),
+		desfecho: z.string().nullable(),
+	}),
+	recusar_pre_aprovacao: z.object({ motivo: z.string() }),
+	/** O Gerente liberou a recusada depois da conversa (task 29, frente 4, R3). */
+	liberar_pre_aprovacao_recusada: z.object({ motivo: z.string() }),
+	/** O cliente mandou a primeira leva para a análise no app (task 29, frente 4); `repetida` é o toque duplo. */
+	enviar_para_analise: z.object({ repetida: z.boolean() }),
+	informar_renda: z.object({
+		de: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }).nullable(),
+		para: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }),
+	}),
 	/** Os campos de contato que mudaram (nunca os valores) e quantas sessões do app caíram com a troca do e-mail. */
 	editar_contato_do_cliente: z.object({
 		campos: z.array(z.enum(['email', 'telefone'])),
@@ -437,6 +465,18 @@ export const DADOS_POR_ACAO = {
 	sinalizar_cliente_sem_contato: z.object({ desde: z.string(), dias: z.number() }),
 	/** A varredura recolheu um upload que o navegador nunca confirmou; `horas` é a espera. */
 	recolher_anexo_abandonado: z.object({ enviadoEm: z.string(), horas: z.number() }),
+	// identidade (task 29, frente 4) — nunca o CPF, a imagem do documento nem o link da sessão, que leva o token
+	/** Abriu (ou reaproveitou) a sessão da Didit. */
+	abrir_sessao_de_identidade: z.object({ reaproveitada: z.boolean() }),
+	/**
+	 * A decisão da Didit aplicada (ou repetida, quando o aviso e a consulta chegam juntos). O resultado e o documento
+	 * criado; os scores ficam na `prova_de_vida`.
+	 */
+	aplicar_decisao_da_identidade: z.object({
+		resultado: z.string(),
+		repetida: z.boolean(),
+		documentoId: z.string().nullable(),
+	}),
 	// dispositivo — o cliente é o autor, e o token nunca entra no dado auditado
 	registrar_dispositivo: z.object({
 		plataforma: z.string(),

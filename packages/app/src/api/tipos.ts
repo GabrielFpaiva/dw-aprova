@@ -32,6 +32,9 @@ export type Jornada = {
 	tipoRenda: string | null
 	documentosEnviados: number
 	documentosExigidos: number
+	/** Da frente 4 (`ObterJornadaOutputSchema`); opcionais até a API com a PR C estar no ar. */
+	comprovanteEnviado?: boolean
+	devolvidos?: { tipo: string; motivo: string | null }[]
 }
 
 /** `AvaliarCreditoDaJornadaOutputSchema` (`jornada/usecases/AvaliarCreditoDaJornada.ts`). */
@@ -79,3 +82,72 @@ export type Empreendimento = {
 
 /** O `PreferenciaAndar` da API (task 93): ninguém cadastra unidade, o cliente diz o andar que prefere. */
 export type PreferenciaAndar = 'TERREO' | 'INTERMEDIARIO' | 'ULTIMO'
+
+/** O `EtapaNegociacao` da API (`negociacao/enums/EtapaNegociacao.ts`). */
+export type EtapaNegociacao =
+	| 'INICIADA'
+	| 'FINANCIAMENTO_EM_ANDAMENTO'
+	| 'CONTRATO_ASSINADO'
+	| 'IMOVEL_ENTREGUE'
+	| 'CANCELADA'
+
+/** `ObterMinhaNegociacaoOutputSchema` (`negociacao/usecases/ObterMinhaNegociacao.ts`). */
+export type MinhaNegociacao = {
+	id: string
+	etapa: EtapaNegociacao
+	empreendimentoId: string | null
+	preferenciaAndar: PreferenciaAndar | null
+	unidadeId: string | null
+	bloco: string | null
+	numero: string | null
+	valor: string | null
+	/** Só o primeiro nome e o WhatsApp (task 31, decisão 2); `whatsapp` nulo sem cadastro. */
+	corretor: { primeiroNome: string; whatsapp: string | null } | null
+	atualizadoEm: string | null
+}
+
+/** `ObterMeuFinanciamentoOutputSchema` (`financiamento/usecases/ObterMeuFinanciamento.ts`). A situação, o app só lê. */
+export type MeuFinanciamento = {
+	situacao: string
+	valorUnidade: string | null
+	entrada: string | null
+	parcelaEstimada: string | null
+	atualizadoEm: string
+}
+
+/** `ObterMeuInteresseOutputSchema` (`interesse/usecases/ObterMeuInteresse.ts`). */
+export type MeuInteresse = {
+	empreendimentoId: string
+	empreendimentoNome: string
+	bairro: string
+	enviadoEm: string
+}
+
+/** `ObterMeusDadosOutputSchema` (`cliente/usecases/ObterMeusDados.ts`). O CPF chega mascarado. */
+export type MeusDados = {
+	nome: string | null
+	cpfMascarado: string
+	email: string | null
+	telefone: string | null
+	renda: { tipo: 'FORMAL' | 'INFORMAL' | 'FORMAL_E_INFORMAL'; valorMensalCentavos: number | null } | null
+}
+
+/** Um item de `ListarMeusDocumentosOutputSchema` (`documento/usecases/ListarMeusDocumentos.ts`). */
+export type ItemDosMeusDocumentos = {
+	tipo: string
+	situacao: 'FALTA' | 'EM_REVISAO' | 'APROVADO' | 'DEVOLVIDO'
+	documentoId: string | null
+	/** Falso no RG devolvido: volta pelo corretor (ruling I8 da 31). */
+	enviaPeloApp: boolean
+}
+
+/** `SITUACOES_DA_IDENTIDADE` (`identidade/entities/SessaoDeIdentidade.ts`), de `GET /identidade/sessao`. */
+export type SituacaoDaIdentidade =
+	| 'AGUARDANDO'
+	| 'CONFIRMADO'
+	| 'ROSTO_NAO_CONFIRMADO'
+	| 'DOCUMENTO_NAO_CONFIRMADO'
+	| 'EXPIRADA'
+
+/** `AbrirSessaoDeIdentidadeOutputSchema` (`identidade/usecases/AbrirSessaoDeIdentidade.ts`). */
+export type SessaoDeIdentidade = { url: string; provedor: 'DIDIT' | 'MOCK' }

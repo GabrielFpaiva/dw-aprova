@@ -12,6 +12,7 @@ import {
 	MAXIMO_DE_DOCUMENTOS_NA_ENTRADA,
 	oQueFalta,
 	oQueFaltaAprovar,
+	rendaDaEntrada,
 	segundaLevaCompleta,
 } from './Exigencias'
 
@@ -249,23 +250,42 @@ describe('segundaLevaCompleta', () => {
 })
 
 describe('documentos de renda na entrada do app (task 29, frente 2)', () => {
-	it('formal e as duas rendas mandam 2 contracheques; informal e sem renda, nenhum', () => {
+	/** Task 105: o extrato do informal é da primeira leva, e a entrada do app o pede junto (`rendaDaEntrada`). */
+	it('formal manda 2 contracheques; informal, o extrato; as duas, os três; sem renda, nenhum', () => {
 		expect(documentosDeRendaNaEntrada(TipoRenda.FORMAL)).toBe(2)
-		expect(documentosDeRendaNaEntrada(TipoRenda.FORMAL_E_INFORMAL)).toBe(2)
-		expect(documentosDeRendaNaEntrada(TipoRenda.INFORMAL)).toBe(0)
+		expect(documentosDeRendaNaEntrada(TipoRenda.INFORMAL)).toBe(1)
+		expect(documentosDeRendaNaEntrada(TipoRenda.FORMAL_E_INFORMAL)).toBe(3)
 		expect(documentosDeRendaNaEntrada(null)).toBe(0)
 	})
 
-	it('é a quantidade de contracheques da primeira leva, para toda renda', () => {
+	it('é a quantidade de documentos de renda da primeira leva, para toda renda', () => {
 		for (const renda of [null, ...Object.values(TipoRenda)]) {
 			const daLeva = exigencias('PRIMEIRA', perfil(renda))
-				.filter(e => e.tipo === TipoDocumento.CONTRACHEQUE)
+				.filter(e => e.tipo !== TipoDocumento.RG_CPF && e.tipo !== TipoDocumento.COMPROVANTE_RESIDENCIA)
 				.reduce((soma, e) => soma + e.quantidade, 0)
 			expect(documentosDeRendaNaEntrada(renda)).toBe(daLeva)
 		}
 	})
 
-	it('o máximo é o da renda que mais pede', () => {
-		expect(MAXIMO_DE_DOCUMENTOS_NA_ENTRADA).toBe(2)
+	/**
+	 * O Gabriel, sobre a #297 (20/10): quando a primeira leva pedir o extrato do informal, a entrada do app também o
+	 * pede. A renda da entrada é tudo da primeira leva menos o que tem passo próprio no app (a identidade pela Didit e
+	 * o comprovante, na 05E): sem lista copiada, o extrato entra sozinho quando a `exigencias` o puser na leva.
+	 */
+	it('o extrato da primeira leva conta como renda da entrada', () => {
+		const comExtrato = [
+			{ tipo: TipoDocumento.RG_CPF, quantidade: 1 },
+			{ tipo: TipoDocumento.COMPROVANTE_RESIDENCIA, quantidade: 1 },
+			{ tipo: TipoDocumento.CONTRACHEQUE, quantidade: 2 },
+			{ tipo: TipoDocumento.EXTRATO_BANCARIO, quantidade: 1 },
+		]
+		expect(rendaDaEntrada(comExtrato)).toEqual([
+			{ tipo: TipoDocumento.CONTRACHEQUE, quantidade: 2 },
+			{ tipo: TipoDocumento.EXTRATO_BANCARIO, quantidade: 1 },
+		])
+	})
+
+	it('o máximo é o da renda que mais pede: as duas rendas, 3', () => {
+		expect(MAXIMO_DE_DOCUMENTOS_NA_ENTRADA).toBe(3)
 	})
 })

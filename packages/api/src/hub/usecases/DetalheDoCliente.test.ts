@@ -12,6 +12,7 @@ import {
 	negociacao,
 	unidade,
 } from '@shared/db/drizzle/schema'
+import { MockProvaDeVidaProvider, ProvaDeVidaProvider } from '@shared/provaDeVida'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
@@ -40,16 +41,30 @@ const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: 
 const outroCorretor = { usuario: { id: OUTRO_CORRETOR, email: 'outro@dw.com', papel: Papel.CORRETOR } }
 const em = (dia: string) => new Date(`2026-08-${dia}T10:00:00-03:00`)
 
+/**
+ * A porta da identidade de mentira, desligada por padrão: estes testes são do Hub de antes da frente 4 da task 29. O
+ * caso da pré-aprovação liga a Didit e confere a trava do app.
+ */
+const PROVA_DE_VIDA = {
+	mock: [{ token: ProvaDeVidaProvider, instance: MockProvaDeVidaProvider }],
+	integration: [{ token: ProvaDeVidaProvider, instance: MockProvaDeVidaProvider }],
+	real: [{ token: ProvaDeVidaProvider, instance: MockProvaDeVidaProvider }],
+}
+
 describe('hub · A04 cliente, jornada única', () => {
 	let bed: TestBed
 	const ler = (id: string) => bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id }, gerente)
 
 	beforeAll(async () => {
-		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
+		bed = await TestBed.create('integration', {
+			registries: [INSTANCE_REGISTRY, PROVA_DE_VIDA],
+			tables: TABELAS,
+		})
 	})
 	beforeEach(async () => {
 		await bed.reset()
 		await semearEquipeCompleta()
+		bed.resolve<MockProvaDeVidaProvider>(ProvaDeVidaProvider).configurado = false
 	})
 	afterAll(() => bed.destroy())
 
@@ -460,6 +475,40 @@ describe('hub · A04 cliente, jornada única', () => {
 				})
 				expect((await lerComo(c.id, corretor)).cliente.creditoPendente).toBe(pendente)
 			}
+		})
+
+		/**
+		 * Task 29, frente 4 (decisão 4, plano P5): com a Didit configurada, o cliente do app que não passou da
+		 * pré-aprovação não negocia, e a B16 diz o mesmo que a API. O do Hub e o já aprovado, não.
+		 */
+		it('a pré-aprovação do app pendente é crédito pendente, só com a Didit configurada', async () => {
+			const didit = bed.resolve<MockProvaDeVidaProvider>(ProvaDeVidaProvider)
+			const casos = [
+				['APP', 'EM_ANALISE', true],
+				['APP', 'PODE_CONTINUAR', true],
+				['APP', 'CONTA_LIBERADA', false],
+				['APP', 'CONTA_CRIADA', false],
+				['HUB', 'PODE_CONTINUAR', false],
+			] as const
+			const ids: string[] = []
+			for (const [origem, estado] of casos) {
+				const c = await criarCliente({ nome: `${origem} ${estado}`, corretorId: CORRETOR_ID, origem })
+				await db.insert(jornadaTable).values({ id: randomUUID(), clienteId: c.id, estado })
+				ids.push(c.id)
+			}
+			didit.configurado = true
+			for (const [i, [origem, estado, pendente]] of casos.entries()) {
+				const { cliente } = await lerComo(ids[i] as string, corretor)
+				expect({ origem, estado, ...cliente }).toMatchObject({
+					origem,
+					estado,
+					creditoPendente: pendente,
+					preAprovacaoPendente: pendente,
+				})
+			}
+			didit.configurado = false
+			const { cliente } = await lerComo(ids[0] as string, corretor)
+			expect([cliente.creditoPendente, cliente.preAprovacaoPendente]).toEqual([false, false])
 		})
 
 		/** Igual ao `ObterCliente`: distinguir "não existe" de "é de outro" contaria que o CPF é cliente. */

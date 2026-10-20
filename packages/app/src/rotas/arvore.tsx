@@ -15,6 +15,7 @@ import { agirNoErro } from '../lib/navegacao'
 import { rotaDaTela } from '../lib/telas'
 import { TelaDeErro } from '../telas/Erro'
 import { Provisoria } from '../telas/Provisoria'
+import { RotaDaMinhaCompra, RotaDoPerfil, RotaDosMeusDocumentos } from './compra'
 import {
 	RotaDaAbertura,
 	RotaDoCodigo,
@@ -24,6 +25,7 @@ import {
 	RotaDoFaleComADw,
 } from './entrada'
 import { RotaDaAnalise, RotaDoExplorar, RotaDoImovel, RotaDoInteresse } from './explorar'
+import { RotaDaEspera, RotaDaIdentidade, RotaDaIdentidadeNaoConfirmada } from './identidade'
 
 function ErroDaRota({ error }: { error: unknown }) {
 	const router = useRouter()
@@ -46,6 +48,8 @@ const comCodigoDoLink = (search: Record<string, unknown>) => {
 async function exigirSessao({ context, location }: { context: Contexto; location: { search: unknown } }) {
 	if (!(await context.sessao.temSessao()))
 		throw redirect({ to: '/abertura', search: comCodigoDoLink(location.search as Record<string, unknown>) })
+	// com sessão, o aparelho se registra para o aviso de visita (uma vez por sessão; sem a flag, nada roda)
+	void context.push?.iniciar()
 }
 
 /** A guarda: sem sessão, abertura; com sessão, a rota da tela que a API manda. */
@@ -163,6 +167,19 @@ export const rotas = {
 	explorar: protegida('/explorar', RotaDoExplorar),
 	imovel: protegida('/imoveis/$id', RotaDoImovel),
 	interesse: protegida('/imoveis/$id/interesse', RotaDoInteresse),
+	minhaCompra: protegida('/minha-compra', RotaDaMinhaCompra),
+	meusDocumentos: protegida('/minha-compra/documentos', RotaDosMeusDocumentos),
+	perfil: protegida('/perfil', RotaDoPerfil),
+	identidade: protegida('/identidade', RotaDaIdentidade),
+	esperaDaIdentidade: protegida('/identidade/espera', RotaDaEspera),
+	identidadeNaoConfirmada: createRoute({
+		getParentRoute: () => raiz,
+		path: '/identidade/nao-confirmada',
+		beforeLoad: exigirSessao,
+		validateSearch: (s: Record<string, unknown>): { motivo?: 'rosto' | 'documento' | 'esgotado' } =>
+			s.motivo === 'rosto' || s.motivo === 'documento' || s.motivo === 'esgotado' ? { motivo: s.motivo } : {},
+		component: RotaDaIdentidadeNaoConfirmada,
+	}),
 }
 
 /** `history` e `isServer` só nos testes, que rodam sem `document` e com o histórico em memória. */

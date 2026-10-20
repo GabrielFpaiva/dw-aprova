@@ -2,7 +2,13 @@ import type { ApplicationErrors as ClienteApplicationErrors } from '@cliente/err
 import { escopoDe } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
-import { EventoDoHistorico, FinalidadeDownload, SituacaoDocumento, TipoDocumento } from '@documento/enums'
+import {
+	EventoDoHistorico,
+	FinalidadeDownload,
+	OrigemDocumento,
+	SituacaoDocumento,
+	TipoDocumento,
+} from '@documento/enums'
 import { alcanca, chaveDoPareamento, ehAcesso, eventoDoHistorico, vagasDoHistorico } from '@documento/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { AcessoDocumentoRepository, DocumentoRepository, TrilhaDosDocumentos } from '@documento/repositories'
@@ -123,6 +129,8 @@ export class HistoricoDosDocumentos extends Handler<
 				// o personalizado (task 89) pareia pela vaga, não pelo tipo (Codex na #222)
 				tipo: chaveDoPareamento(d.tipo, d.personalizado?.id.value),
 				comNegociacao: d.negociacaoId !== null,
+				// a mesma origem do `devolucoesEmAberto` (revisor da #299)
+				doApp: d.origem === OrigemDocumento.APP && d.negociacaoId === null,
 				situacao: d.situacao,
 				criadoEm: d.enviadoEm.getTime(),
 				devolvidoEm: d.situacao === SituacaoDocumento.DEVOLVIDO ? (d.revisadoEm?.getTime() ?? null) : null,

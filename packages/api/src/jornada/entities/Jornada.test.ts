@@ -11,8 +11,7 @@ const novaJornada = () => Jornada.create({ clienteId: CLIENTE_ID })
 const ateIdentidadeConfirmada = () => {
 	const j = novaJornada()
 	j.serasaLiberou()
-	j.documentoEnviado()
-	j.faceConfirmada()
+	j.identidadeDecidida(true)
 	return j
 }
 
@@ -20,7 +19,7 @@ const ateEmAnalise = () => {
 	const j = ateIdentidadeConfirmada()
 	j.rendaInformada(TipoRenda.FORMAL)
 	for (let i = 0; i < 2; i++) j.registrarDocumentoDeRenda()
-	j.enviarParaAnalise(TipoRenda.FORMAL)
+	j.enviarParaAnalise(TipoRenda.FORMAL, true)
 	return j
 }
 
@@ -99,7 +98,7 @@ describe('Jornada', () => {
 			j.serasaBloqueou()
 			j.liberadaPeloCorretor()
 
-			expect(j.telaAtual(null)).toBe(TelaId.IDENTIDADE_INTRO)
+			expect(j.telaAtual()).toBe(TelaId.IDENTIDADE_INTRO)
 		})
 
 		it('não libera quem não está bloqueado', () => {
@@ -197,7 +196,7 @@ describe('Jornada', () => {
 			const j = ateIdentidadeConfirmada()
 			j.rendaInformada(TipoRenda.FORMAL)
 			j.registrarDocumentoDeRenda()
-			expect(() => j.enviarParaAnalise(TipoRenda.FORMAL)).toThrow(BaseError)
+			expect(() => j.enviarParaAnalise(TipoRenda.FORMAL, true)).toThrow(BaseError)
 		})
 
 		it('manda para análise com os dois contracheques', () => {
@@ -218,13 +217,13 @@ describe('Jornada', () => {
 
 		it('pendente volta para os documentos', () => {
 			const j = ateEmAnalise()
-			j.preAprovacaoPendente()
+			j.preAprovacaoPendente(1)
 			expect(j.estado).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
 		})
 
 		it('pendente devolve uma vaga de documento', () => {
 			const j = ateEmAnalise()
-			j.preAprovacaoPendente()
+			j.preAprovacaoPendente(1)
 			expect(j.documentosEnviados).toBe(1)
 		})
 
@@ -250,7 +249,7 @@ describe('Jornada', () => {
 
 	describe('telaAtual', () => {
 		it('CPF_INFORMADO abre a tela de análise', () => {
-			expect(novaJornada().telaAtual(null)).toBe(TelaId.ANALISANDO)
+			expect(novaJornada().telaAtual()).toBe(TelaId.ANALISANDO)
 		})
 
 		/**
@@ -262,12 +261,11 @@ describe('Jornada', () => {
 		it('BLOQUEADO_CORRETOR não prende o cliente: ele vai explorar os imóveis', () => {
 			const j = novaJornada()
 			j.serasaBloqueou()
-			expect(j.telaAtual(null)).toBe(TelaId.EXPLORAR)
+			expect(j.telaAtual()).toBe(TelaId.EXPLORAR)
 		})
 
 		it('EM_ANALISE não prende o cliente na tela de análise: ele vai explorar os imóveis', () => {
-			expect(ateEmAnalise().telaAtual(TipoRenda.FORMAL)).toBe(TelaId.EXPLORAR)
-			expect(ateEmAnalise().telaAtual(TipoRenda.INFORMAL)).toBe(TelaId.EXPLORAR)
+			expect(ateEmAnalise().telaAtual()).toBe(TelaId.EXPLORAR)
 		})
 
 		it('nenhum estado devolve tela de espera por outra pessoa (05G em análise, 07 precisa avaliar)', () => {
@@ -278,11 +276,9 @@ describe('Jornada', () => {
 					estado,
 					documentosEnviados: 0,
 				})
-				for (const renda of [null, ...Object.values(TipoRenda)]) {
-					expect([TelaId.PREAPROVACAO_EM_ANALISE, TelaId.RESULTADO_PRECISA_AVALIAR]).not.toContain(
-						j.telaAtual(renda),
-					)
-				}
+				expect([TelaId.PREAPROVACAO_EM_ANALISE, TelaId.RESULTADO_PRECISA_AVALIAR]).not.toContain(
+					j.telaAtual(),
+				)
 			}
 		})
 
@@ -291,21 +287,20 @@ describe('Jornada', () => {
 			j.serasaLiberou()
 			j.documentoEnviado()
 			j.faceFalhou()
-			expect(j.telaAtual(null)).toBe(TelaId.FACE_NAO_DEU_CERTO)
+			expect(j.telaAtual()).toBe(TelaId.FACE_NAO_DEU_CERTO)
 		})
 
 		it('formal, e formal e informal, abrem a lista de contracheques', () => {
 			const j = ateIdentidadeConfirmada()
 			j.rendaInformada(TipoRenda.FORMAL)
-			expect(j.telaAtual(TipoRenda.FORMAL)).toBe(TelaId.DOCUMENTOS_CLT)
-			expect(j.telaAtual(TipoRenda.FORMAL_E_INFORMAL)).toBe(TelaId.DOCUMENTOS_CLT)
+			expect(j.telaAtual()).toBe(TelaId.DOCUMENTOS_CLT)
 		})
 
 		it('CONTA_CRIADA manda para Explorar', () => {
 			const j = ateEmAnalise()
 			j.preAprovacaoAprovada()
 			j.contaCriada()
-			expect(j.telaAtual(TipoRenda.FORMAL)).toBe(TelaId.EXPLORAR)
+			expect(j.telaAtual()).toBe(TelaId.EXPLORAR)
 		})
 
 		it('devolve uma tela para todos os estados', () => {
@@ -316,53 +311,61 @@ describe('Jornada', () => {
 					estado,
 					documentosEnviados: 0,
 				})
-				expect(Object.values(TelaId)).toContain(j.telaAtual(null))
+				expect(Object.values(TelaId)).toContain(j.telaAtual())
 			}
 		})
 	})
 
 	describe('documentos da entrada pela renda (task 29, frente 2)', () => {
-		it('o informal não tem documento: ao escolher a renda, a lista está completa e ele vai explorar', () => {
+		// task 105: o extrato do informal entrou na primeira leva, e a entrada o pede (o Gabriel, sobre a #297, em 20/10)
+		it('o informal manda o extrato: ao escolher a renda, a lista pede 1', () => {
 			const j = ateIdentidadeConfirmada()
 			j.rendaInformada(TipoRenda.INFORMAL)
-			expect(j.estado).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
-			expect(j.documentosExigidos(TipoRenda.INFORMAL)).toBe(0)
-			expect(j.telaAtual(TipoRenda.INFORMAL)).toBe(TelaId.EXPLORAR)
+			expect(j.estado).toBe(EstadoJornada.TIPO_RENDA_ESCOLHIDO)
+			expect(j.documentosExigidos(TipoRenda.INFORMAL)).toBe(1)
+			expect(j.telaAtual()).toBe(TelaId.DOCUMENTOS_CLT)
 		})
 
-		it('o informal não manda documento de renda e segue para análise com 0', () => {
+		it('o informal só segue para análise com o extrato', () => {
 			const j = ateIdentidadeConfirmada()
 			j.rendaInformada(TipoRenda.INFORMAL)
-			j.enviarParaAnalise(TipoRenda.INFORMAL)
+			expect(() => j.enviarParaAnalise(TipoRenda.INFORMAL, true)).toThrow(BaseError)
+			j.registrarDocumentoDeRenda()
+			j.enviarParaAnalise(TipoRenda.INFORMAL, true)
 			expect(j.estado).toBe(EstadoJornada.EM_ANALISE)
 		})
 
-		it('o formal e as duas rendas completam com 2 contracheques', () => {
+		it('as duas rendas pedem 3: os 2 contracheques e o extrato', () => {
+			expect(ateIdentidadeConfirmada().documentosExigidos(TipoRenda.FORMAL_E_INFORMAL)).toBe(3)
+		})
+
+		it('o formal e as duas rendas passam a DOCUMENTOS_PENDENTES no primeiro documento', () => {
 			for (const renda of [TipoRenda.FORMAL, TipoRenda.FORMAL_E_INFORMAL]) {
 				const j = ateIdentidadeConfirmada()
 				j.rendaInformada(renda)
 				expect(j.estado).toBe(EstadoJornada.TIPO_RENDA_ESCOLHIDO)
-				expect(j.telaAtual(renda)).toBe(TelaId.DOCUMENTOS_CLT)
+				expect(j.telaAtual()).toBe(TelaId.DOCUMENTOS_CLT)
 				j.registrarDocumentoDeRenda()
-				expect(j.telaAtual(renda)).toBe(TelaId.DOCUMENTOS_CLT)
+				expect(j.telaAtual()).toBe(TelaId.DOCUMENTOS_CLT)
 				j.registrarDocumentoDeRenda()
 				expect(j.estado).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
-				expect(j.telaAtual(renda)).toBe(TelaId.EXPLORAR)
+				// frente 4: ainda faltam o comprovante e o envio para a análise
+				expect(j.telaAtual()).toBe(TelaId.DOCUMENTOS_CLT)
 			}
 		})
 
-		it('o reenvio depois de 2 não passa de 2', () => {
+		it('o reenvio não passa do máximo da entrada (3, as duas rendas)', () => {
 			const j = ateIdentidadeConfirmada()
-			j.rendaInformada(TipoRenda.FORMAL)
-			for (let i = 0; i < 3; i++) j.registrarDocumentoDeRenda()
-			expect(j.documentosEnviados).toBe(2)
+			j.rendaInformada(TipoRenda.FORMAL_E_INFORMAL)
+			for (let i = 0; i < 4; i++) j.registrarDocumentoDeRenda()
+			expect(j.documentosEnviados).toBe(3)
 		})
 
 		it('o formal com 1 não vai para análise', () => {
 			const j = ateIdentidadeConfirmada()
 			j.rendaInformada(TipoRenda.FORMAL)
 			j.registrarDocumentoDeRenda()
-			expect(() => j.enviarParaAnalise(TipoRenda.FORMAL)).toThrow(BaseError)
+			expect(() => j.enviarParaAnalise(TipoRenda.FORMAL, true)).toThrow(BaseError)
 		})
 
 		it('contracheque confirmado com a renda já informal conta, e a volta para formal não pede um terceiro', () => {
@@ -371,24 +374,23 @@ describe('Jornada', () => {
 			j.registrarDocumentoDeRenda()
 			j.registrarDocumentoDeRenda()
 			expect(j.documentosEnviados).toBe(2)
-			expect(j.telaAtual(TipoRenda.FORMAL)).toBe(TelaId.EXPLORAR)
+			expect(j.telaAtual()).toBe(TelaId.DOCUMENTOS_CLT)
 		})
 
-		it('formal no app e informal no Hub antes do primeiro envio: a lista está completa e ele vai explorar', () => {
+		it('formal no app e informal no Hub antes do primeiro envio: a lista está completa e ele segue na lista', () => {
 			const j = ateIdentidadeConfirmada()
 			j.rendaInformada(TipoRenda.FORMAL)
 			expect(j.estado).toBe(EstadoJornada.TIPO_RENDA_ESCOLHIDO)
-			expect(j.telaAtual(TipoRenda.INFORMAL)).toBe(TelaId.EXPLORAR)
-			expect(j.telaAtual(TipoRenda.FORMAL)).toBe(TelaId.DOCUMENTOS_CLT)
+			expect(j.telaAtual()).toBe(TelaId.DOCUMENTOS_CLT)
 		})
 
 		it('a renda trocada no Hub de informal para formal volta a pedir os 2 contracheques', () => {
 			const j = ateIdentidadeConfirmada()
 			j.rendaInformada(TipoRenda.INFORMAL)
-			expect(j.telaAtual(TipoRenda.FORMAL)).toBe(TelaId.DOCUMENTOS_CLT)
+			expect(j.telaAtual()).toBe(TelaId.DOCUMENTOS_CLT)
 			j.registrarDocumentoDeRenda()
 			j.registrarDocumentoDeRenda()
-			expect(j.telaAtual(TipoRenda.FORMAL)).toBe(TelaId.EXPLORAR)
+			expect(j.telaAtual()).toBe(TelaId.DOCUMENTOS_CLT)
 		})
 	})
 
@@ -438,7 +440,7 @@ describe('Jornada', () => {
 		})
 
 		it('recusa documentos enviados acima do exigido', () => {
-			esperaCorrompida({ documentosEnviados: 3 })
+			esperaCorrompida({ documentosEnviados: 4 })
 		})
 
 		it('recusa documentos enviados fracionado', () => {
@@ -457,6 +459,171 @@ describe('Jornada', () => {
 			expect(
 				Jornada.restore(props({ estado: EstadoJornada.CPF_INFORMADO, documentosEnviados: 0 })).estado,
 			).toBe(EstadoJornada.CPF_INFORMADO)
+		})
+	})
+
+	describe('identidade pela Didit (task 29, frente 4)', () => {
+		const liberada = () => {
+			const j = novaJornada()
+			j.liberadaSemConsulta()
+			return j
+		}
+
+		it('a decisão confirmada leva de PODE_CONTINUAR a IDENTIDADE_CONFIRMADA de uma vez', () => {
+			const j = liberada()
+			j.identidadeDecidida(true)
+			expect(j.estado).toBe(EstadoJornada.IDENTIDADE_CONFIRMADA)
+		})
+
+		it('a decisão recusada leva a FACE_FALHOU', () => {
+			const j = liberada()
+			j.identidadeDecidida(false)
+			expect(j.estado).toBe(EstadoJornada.FACE_FALHOU)
+		})
+
+		it('depois de uma recusa, a sessão nova pode confirmar ou recusar de novo', () => {
+			const j = liberada()
+			j.identidadeDecidida(false)
+			j.identidadeDecidida(false)
+			expect(j.estado).toBe(EstadoJornada.FACE_FALHOU)
+			j.identidadeDecidida(true)
+			expect(j.estado).toBe(EstadoJornada.IDENTIDADE_CONFIRMADA)
+		})
+
+		it('a jornada parada em DOCUMENTO_ENVIADO (rodada antiga) também aceita a decisão', () => {
+			const j = liberada()
+			j.documentoEnviado()
+			j.identidadeDecidida(true)
+			expect(j.estado).toBe(EstadoJornada.IDENTIDADE_CONFIRMADA)
+		})
+
+		it('só quem espera a identidade aceita a decisão', () => {
+			expect(() => novaJornada().identidadeDecidida(true)).toThrow(BaseError)
+			expect(() => ateIdentidadeConfirmada().identidadeDecidida(true)).toThrow(BaseError)
+		})
+
+		it('aguardaIdentidade só nos três estados da identidade', () => {
+			const esperam = new Set([
+				EstadoJornada.PODE_CONTINUAR,
+				EstadoJornada.DOCUMENTO_ENVIADO,
+				EstadoJornada.FACE_FALHOU,
+			])
+			for (const estado of Object.values(EstadoJornada)) {
+				const j = Jornada.restore({
+					id: '9c2b8e41-77a3-4f6d-b0e5-1a2c3d4e5f60',
+					clienteId: CLIENTE_ID,
+					estado,
+					documentosEnviados: 0,
+				})
+				expect(j.aguardaIdentidade).toBe(esperam.has(estado))
+			}
+		})
+
+		it('DOCUMENTO_ENVIADO volta à 04A, e não à 04D, que agora é da Didit', () => {
+			const j = liberada()
+			j.documentoEnviado()
+			expect(j.telaAtual()).toBe(TelaId.IDENTIDADE_INTRO)
+		})
+	})
+
+	describe('análise com o comprovante (task 29, frente 4)', () => {
+		it('sem o comprovante não vai para a análise, mesmo com os contracheques', () => {
+			const j = ateIdentidadeConfirmada()
+			j.rendaInformada(TipoRenda.FORMAL)
+			j.registrarDocumentoDeRenda()
+			j.registrarDocumentoDeRenda()
+			expect(() => j.enviarParaAnalise(TipoRenda.FORMAL, false)).toThrow(BaseError)
+		})
+
+		/**
+		 * O Gabriel, sobre a #297 (20/10): com o extrato na primeira leva, a renda da entrada pode ter dois tipos, e o
+		 * contador da jornada não sabe qual chegou. A análise confere tipo a tipo (`rendaCompleta`, da primeira leva).
+		 */
+		it('com a renda de algum tipo faltando não vai para a análise, mesmo com o contador cheio', () => {
+			const j = ateIdentidadeConfirmada()
+			j.rendaInformada(TipoRenda.FORMAL)
+			j.registrarDocumentoDeRenda()
+			j.registrarDocumentoDeRenda()
+			expect(() => j.enviarParaAnalise(TipoRenda.FORMAL, true, false)).toThrow(BaseError)
+			j.enviarParaAnalise(TipoRenda.FORMAL, true, true)
+			expect(j.estado).toBe(EstadoJornada.EM_ANALISE)
+		})
+
+		it('o informal vai para a análise com o extrato e o comprovante', () => {
+			const j = ateIdentidadeConfirmada()
+			j.rendaInformada(TipoRenda.INFORMAL)
+			j.registrarDocumentoDeRenda()
+			expect(() => j.enviarParaAnalise(TipoRenda.INFORMAL, false)).toThrow(BaseError)
+			j.enviarParaAnalise(TipoRenda.INFORMAL, true)
+			expect(j.estado).toBe(EstadoJornada.EM_ANALISE)
+		})
+
+		it('a renda trocada para informal antes de qualquer contracheque pede o extrato (era a P2; task 105)', () => {
+			const j = ateIdentidadeConfirmada()
+			j.rendaInformada(TipoRenda.FORMAL)
+			expect(() => j.enviarParaAnalise(TipoRenda.INFORMAL, true)).toThrow(BaseError)
+			expect(j.estado).toBe(EstadoJornada.TIPO_RENDA_ESCOLHIDO)
+		})
+
+		it('TIPO_RENDA_ESCOLHIDO e DOCUMENTOS_PENDENTES ficam na 05C mesmo com os contracheques completos', () => {
+			const j = ateIdentidadeConfirmada()
+			j.rendaInformada(TipoRenda.FORMAL)
+			j.registrarDocumentoDeRenda()
+			j.registrarDocumentoDeRenda()
+			expect(j.telaAtual()).toBe(TelaId.DOCUMENTOS_CLT)
+		})
+	})
+
+	describe('saídas da análise (task 29, frente 4)', () => {
+		it('pendente desconta só os contracheques devolvidos', () => {
+			const j = ateEmAnalise()
+			j.preAprovacaoPendente(0)
+			expect(j.estado).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
+			expect(j.documentosEnviados).toBe(2)
+			const k = ateEmAnalise()
+			k.preAprovacaoPendente(2)
+			expect(k.documentosEnviados).toBe(0)
+		})
+
+		it('o documento de identidade devolvido volta a PODE_CONTINUAR, com os contracheques mantidos (R4)', () => {
+			const j = ateEmAnalise()
+			j.identidadeDevolvida(0)
+			expect(j.estado).toBe(EstadoJornada.PODE_CONTINUAR)
+			expect(j.documentosEnviados).toBe(2)
+			j.identidadeDecidida(true)
+			j.rendaInformada(TipoRenda.FORMAL)
+			j.enviarParaAnalise(TipoRenda.FORMAL, true)
+			expect(j.estado).toBe(EstadoJornada.EM_ANALISE)
+		})
+
+		it('a identidade devolvida junto com um contracheque desconta o contracheque', () => {
+			const j = ateEmAnalise()
+			j.identidadeDevolvida(1)
+			expect(j.documentosEnviados).toBe(1)
+		})
+
+		it('identidade devolvida só sai de EM_ANALISE', () => {
+			expect(() => ateIdentidadeConfirmada().identidadeDevolvida(0)).toThrow(BaseError)
+		})
+
+		it('a recusa vai ao explorar, sem tela de espera (task 85)', () => {
+			const j = ateEmAnalise()
+			j.preAprovacaoRecusada()
+			expect(j.telaAtual()).toBe(TelaId.EXPLORAR)
+		})
+
+		it('o Gerente libera a recusada depois da conversa: CONTA_LIBERADA de uma vez (R3)', () => {
+			const j = ateEmAnalise()
+			j.preAprovacaoRecusada()
+			j.liberadaDepoisDaRecusa()
+			expect(j.estado).toBe(EstadoJornada.CONTA_LIBERADA)
+		})
+
+		it('a liberação só vale para a recusada, e a aprovação comum não sai da recusa', () => {
+			expect(() => ateEmAnalise().liberadaDepoisDaRecusa()).toThrow(BaseError)
+			const j = ateEmAnalise()
+			j.preAprovacaoRecusada()
+			expect(() => j.preAprovacaoAprovada()).toThrow(BaseError)
 		})
 	})
 })
