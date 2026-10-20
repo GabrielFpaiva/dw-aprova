@@ -13,6 +13,7 @@ import {
 	subtituloDaVisaoGeral,
 } from '@/lib/hub/gerente'
 import { useAcao } from '@/lib/hub/useAcao'
+import { usePreAprovacoesParaRevisar } from '../../corretor/conectadas/FilaDePreAprovacoesConectada'
 import { useNovoLead } from '../../corretor/conectadas/useNovoLead'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { AutorizarAcesso, RecusarAcesso } from '../DecisaoDeAcesso'
@@ -69,6 +70,7 @@ export function VisaoGeralGerenteConectada({ iniciais }: { iniciais: string }) {
 	 */
 	const dialogoAberto = useRef<string | null>(null)
 	const novoLead = useNovoLead(leitura.recarregar, true)
+	const preAprovacoes = usePreAprovacoesParaRevisar()
 	const navbar = {
 		...NAVBAR_DO_GERENTE,
 		ativa: 'visao-geral' as const,
@@ -144,6 +146,7 @@ export function VisaoGeralGerenteConectada({ iniciais }: { iniciais: string }) {
 			<VisaoGeralGerente
 				iniciais={iniciais}
 				aoNovoLead={novoLead.abrir}
+				preAprovacoes={preAprovacoes}
 				subtitulo={subtituloDaVisaoGeral(liberacoes.length + desistencias.length + pedidosDoTitular.length)}
 				equipe={{
 					corretores: {

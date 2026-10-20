@@ -1,6 +1,7 @@
 import { Calendar, Handshake, TriangleAlert, Users } from 'lucide-react'
 import { opcoesDePeriodo, rotuloDoFiltro } from '@/lib/hub/filtrosNaUrl'
 import { Cabecalho } from '../Cabecalho'
+import { CartaoDePreAprovacoes } from '../CartaoDePreAprovacoes'
 import { Indicador } from '../Indicador'
 import { LinhaDeLista } from '../LinhaDeLista'
 import { Painel } from '../Painel'
@@ -38,6 +39,11 @@ export interface VisaoGeralCorretorProps {
 	negociacoes: { valor: number; detalhe: string }
 	precisaDeVoce: { valor: number; detalhe: string }
 	fila: ItemDaFila[]
+	/**
+	 * Quantos clientes do app esperam a pré-aprovação (task 29, frente 4): o cartão que abre a fila (TFrcJ, P18).
+	 * Com zero, ou sem a leitura, o cartão some.
+	 */
+	preAprovacoes?: number
 	/** O "Novo lead" da navbar (task 18): abre o diálogo de cadastro. Sem ele, o botão fica desligado. */
 	aoNovoLead?: () => void
 }
@@ -89,6 +95,7 @@ export function VisaoGeralCorretor(props: VisaoGeralCorretorProps) {
 					detalhe={props.precisaDeVoce.detalhe}
 				/>
 			</div>
+			<CartaoDePreAprovacoes quantidade={props.preAprovacoes ?? 0} />
 			<Painel
 				titulo="Sua fila de hoje"
 				subtitulo="Ordenada por urgência e tempo de espera"

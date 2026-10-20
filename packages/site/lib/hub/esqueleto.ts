@@ -112,6 +112,8 @@ export const ESQUELETO_DA_TELA = {
 	A12: com('painel', { linhas: 8 }),
 	// a central de notificações (task 23): sem nó no pen, cabeçalho, as duas abas e o painel de linhas
 	G02: com('painel', { abas: true, linhas: 8 }),
+	// a fila das pré-aprovações do app (task 29, frente 4, UDoEj): cabeçalho e o painel das linhas
+	PRE_APROVACOES: com('painel', { linhas: 3 }),
 	// detalhes
 	A04: com('detalhe', { linhas: 7 }),
 	B16: com('detalhe', { linhas: 7 }),
