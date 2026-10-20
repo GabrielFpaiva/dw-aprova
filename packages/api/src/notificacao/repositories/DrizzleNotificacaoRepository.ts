@@ -1,5 +1,6 @@
 import { db } from '@shared/db/drizzle'
 import { notificacao } from '@shared/db/drizzle/schema'
+import type { TipoNotificacao } from '@shared/notificacao'
 import type { Pagina } from '@shared/objects'
 import type { Transaction } from '@shared/types/UnitOfWork'
 import { and, desc, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
@@ -90,11 +91,21 @@ export class DrizzleNotificacaoRepository extends NotificacaoRepository {
 			)
 	}
 
-	async marcarTodasLidas(destinatarioId: string, tx?: Transaction): Promise<number> {
+	async marcarTodasLidas(
+		destinatarioId: string,
+		filtro: { tipos?: readonly TipoNotificacao[] },
+		tx?: Transaction,
+	): Promise<number> {
+		const condicoes: SQL[] = [eq(notificacao.destinatarioId, destinatarioId), isNull(notificacao.lidaEm)]
+		if (filtro.tipos) {
+			// a lista vazia não é "sem filtro": o usecase já recusa, e aqui ela não marca nada
+			if (filtro.tipos.length === 0) return 0
+			condicoes.push(inArray(notificacao.tipo, [...filtro.tipos]))
+		}
 		const marcadas = await (tx ?? db)
 			.update(notificacao)
 			.set({ lidaEm: new Date() })
-			.where(and(eq(notificacao.destinatarioId, destinatarioId), isNull(notificacao.lidaEm)))
+			.where(and(...condicoes))
 			.returning({ id: notificacao.id })
 		return marcadas.length
 	}

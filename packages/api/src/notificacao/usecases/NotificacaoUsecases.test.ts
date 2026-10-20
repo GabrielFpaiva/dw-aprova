@@ -189,6 +189,38 @@ describe('notificação · central e preferências', () => {
 		expect(evento?.entidadeId).toBe(CORRETOR_ID)
 	})
 
+	/** O "Marcar estas como lidas" da G02 com filtro (filtros de 20/10, decisão 6). */
+	it('MarcarTodasComoLidas com tipos marca só esses tipos, só os próprios, e audita os tipos', async () => {
+		const documento = await semearNotificacao(CORRETOR_ID, { tipo: 'DOCUMENTO_PARA_REVISAR' })
+		const parado = await semearNotificacao(CORRETOR_ID, { tipo: 'PROCESSO_PARADO' })
+		const lead = await semearNotificacao(CORRETOR_ID, { tipo: 'LEAD_ENVIADO' })
+		const doAdmin = await semearNotificacao(ADMIN_ID, { tipo: 'DOCUMENTO_PARA_REVISAR' })
+
+		const saida = await bed
+			.resolve<MarcarTodasComoLidas>(MarcarTodasComoLidas)
+			.execute({ tipos: ['DOCUMENTO_PARA_REVISAR', 'PROCESSO_PARADO'] }, corretor)
+
+		expect(saida).toEqual({ quantidade: 2 })
+		const linhas = await db.select({ id: notificacao.id, lidaEm: notificacao.lidaEm }).from(notificacao)
+		const lida = (id: string) => linhas.find(l => l.id === id)?.lidaEm !== null
+		expect([documento, parado, lead, doAdmin].map(lida)).toEqual([true, true, false, false])
+		const [evento] = await eventosDe('marcar_todas_como_lidas')
+		expect(evento?.dados).toEqual({ quantidade: 2, tipos: ['DOCUMENTO_PARA_REVISAR', 'PROCESSO_PARADO'] })
+	})
+
+	/** `tipos` vazio nunca vira "todas": o filtro sem tipo nenhum não marca nada. */
+	it('MarcarTodasComoLidas recusa tipos vazio e não marca nada', async () => {
+		const id = await semearNotificacao(CORRETOR_ID)
+
+		const { error } = await tryCatchAsync(() =>
+			bed.resolve<MarcarTodasComoLidas>(MarcarTodasComoLidas).execute({ tipos: [] }, corretor),
+		)
+
+		expect(error).toBeTruthy()
+		const [linha] = await db.select().from(notificacao).where(eq(notificacao.id, id))
+		expect(linha?.lidaEm).toBeNull()
+	})
+
 	describe('preferências', () => {
 		it('sem nada salvo, todos os e-mails ligados e na hora', async () => {
 			const saida = await bed.resolve<VerPreferencias>(VerPreferencias).execute({}, corretor)
