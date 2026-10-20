@@ -3,9 +3,10 @@ import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
 import { TipoRenda } from '@cliente/enums'
 import { MockClienteRepository } from '@cliente/repositories'
-import { TipoDocumento } from '@documento/enums'
+import { SituacaoDocumento, TipoDocumento } from '@documento/enums'
 import { MockDocumentoRepository } from '@documento/repositories'
 import { Jornada } from '@jornada/entities'
+import { EstadoJornada } from '@jornada/enums'
 import { MockJornadaRepository } from '@jornada/repositories'
 import { db } from '@shared/db/drizzle'
 import { regraOperacional } from '@shared/db/drizzle/schema'
@@ -14,6 +15,8 @@ import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
+import { ZodError } from 'zod'
+import { ConfirmarDocumentoDoOnboarding } from './ConfirmarDocumentoDoOnboarding'
 import { EnviarDocumentoDoOnboarding } from './EnviarDocumentoDoOnboarding'
 
 const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
@@ -195,5 +198,82 @@ describe('envio de documento do onboarding', () => {
 		await tryCatchAsync(() => enviar(quebrado))
 
 		expect((await jornadas.findByClienteId(CLIENTE))?.documentosEnviados).toBe(0)
+	})
+
+	describe('comprovante de residência (task 29, frente 4)', () => {
+		const COMPROVANTE = {
+			...entrada(),
+			nomeArquivo: 'conta-de-luz.pdf',
+			tipo: TipoDocumento.COMPROVANTE_RESIDENCIA,
+		}
+
+		/** A renda no cliente (quando dada) e a jornada no estado, pelo caminho da identidade da Didit. */
+		const levarA = async (estado: EstadoJornada, renda: TipoRenda | null) => {
+			await clientes.save(
+				Cliente.restore({
+					id: CLIENTE,
+					cpf: '52998224725',
+					nome: null,
+					email: null,
+					telefone: null,
+					corretorId: null,
+					renda: renda ? { tipo: renda, valorMensalCentavos: null } : null,
+				}),
+			)
+			const jornada = Jornada.create({ clienteId: CLIENTE })
+			jornada.liberadaSemConsulta()
+			jornada.identidadeDecidida(true)
+			if (renda) jornada.rendaInformada(renda)
+			expect(jornada.estado).toBe(estado)
+			await jornadas.save(jornada)
+		}
+		const iniciar = (corpo: object) =>
+			new EnviarDocumentoDoOnboarding(documentos, jornadas, storage, clientes).execute(corpo, {
+				clienteId: CLIENTE,
+			})
+		const confirmar = (id: string) =>
+			new ConfirmarDocumentoDoOnboarding(documentos, jornadas, storage, clientes).execute(
+				{ id },
+				{ clienteId: CLIENTE },
+			)
+
+		it('entra com a renda escolhida e, confirmado, não conta como contracheque', async () => {
+			await levarA(EstadoJornada.TIPO_RENDA_ESCOLHIDO, TipoRenda.FORMAL)
+			const { documentoId } = await iniciar(COMPROVANTE)
+			expect((await documentos.findById(documentoId))?.tipo).toBe(TipoDocumento.COMPROVANTE_RESIDENCIA)
+			storage.enviados.set(`documento/${documentoId}`, {
+				bytes: new Uint8Array(COMPROVANTE.tamanhoBytes),
+				contentType: 'application/pdf',
+			})
+			expect(await confirmar(documentoId)).toEqual({
+				situacao: SituacaoDocumento.AGUARDANDO_REVISAO,
+				documentosEnviados: 0,
+			})
+			expect((await jornadas.findByClienteId(CLIENTE))?.estado).toBe(EstadoJornada.TIPO_RENDA_ESCOLHIDO)
+		})
+
+		it('o informal manda o comprovante em DOCUMENTOS_PENDENTES', async () => {
+			await levarA(EstadoJornada.DOCUMENTOS_PENDENTES, TipoRenda.INFORMAL)
+			const { documentoId } = await iniciar(COMPROVANTE)
+			expect(documentoId).toBeString()
+		})
+
+		it('antes da renda: TRANSICAO_INVALIDA, sem documento criado', async () => {
+			await levarA(EstadoJornada.IDENTIDADE_CONFIRMADA, null)
+			expect(await erroDe(iniciar(COMPROVANTE))).toMatchObject({ code: 'TRANSICAO_INVALIDA' })
+			expect(await documentos.findDoCliente(CLIENTE)).toHaveLength(0)
+		})
+
+		it('o documento de identidade não entra por aqui: é da Didit', async () => {
+			await levarA(EstadoJornada.TIPO_RENDA_ESCOLHIDO, TipoRenda.FORMAL)
+			const erro = await iniciar({ ...entrada(), tipo: TipoDocumento.RG_CPF }).catch(e => e)
+			expect(erro).toBeInstanceOf(ZodError)
+		})
+
+		it('sem tipo, é contracheque, como antes', async () => {
+			await levarA(EstadoJornada.TIPO_RENDA_ESCOLHIDO, TipoRenda.FORMAL)
+			const { documentoId } = await iniciar(entrada())
+			expect((await documentos.findById(documentoId))?.tipo).toBe(TipoDocumento.CONTRACHEQUE)
+		})
 	})
 })

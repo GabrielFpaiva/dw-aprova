@@ -5,6 +5,7 @@ import { OrigemDocumento, TipoDocumento } from '@documento/enums'
 import type { ApplicationErrors } from '@documento/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoRepository } from '@documento/repositories'
+import { EstadoJornada } from '@jornada/enums'
 import type {
 	ApplicationErrors as JornadaApplicationErrors,
 	DomainErrors as JornadaDomainErrors,
@@ -22,7 +23,21 @@ import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import { exigirDentroDoLimite } from './exigirDentroDoLimite'
 
-export const EnviarDocumentoDoOnboardingInputSchema = ArquivoDocumentoSchema
+/** O que o app manda na entrada (task 29, frente 4). O `RG_CPF` vem da Didit, não daqui. */
+export const TIPOS_DA_ENTRADA = [TipoDocumento.CONTRACHEQUE, TipoDocumento.COMPROVANTE_RESIDENCIA] as const
+
+export const EnviarDocumentoDoOnboardingInputSchema = ArquivoDocumentoSchema.extend({
+	tipo: z.enum(TIPOS_DA_ENTRADA).default(TipoDocumento.CONTRACHEQUE),
+})
+
+/**
+ * O comprovante de residência entra com a renda escolhida (a 05E vem depois da 05B) e antes da análise. Não conta na
+ * jornada: a contagem dela é a dos contracheques (frente 2). O `Confirmar` confere o mesmo.
+ */
+export const RECEBEM_COMPROVANTE: ReadonlySet<EstadoJornada> = new Set([
+	EstadoJornada.TIPO_RENDA_ESCOLHIDO,
+	EstadoJornada.DOCUMENTOS_PENDENTES,
+])
 export const EnviarDocumentoDoOnboardingOutputSchema = z.object({
 	documentoId: z.string(),
 	uploadUrl: z.string(),
@@ -30,7 +45,10 @@ export const EnviarDocumentoDoOnboardingOutputSchema = z.object({
 	documentosEnviados: z.number(),
 })
 
-/** Cria uma intenção de upload; só a confirmação autenticada alimenta a jornada. */
+/**
+ * Cria uma intenção de upload; só a confirmação autenticada alimenta a jornada. Desde a frente 4 da task 29, o app
+ * manda também o comprovante de residência (`tipo`); sem `tipo`, contracheque, como antes.
+ */
 @injectable()
 export class EnviarDocumentoDoOnboarding extends Handler<
 	typeof EnviarDocumentoDoOnboardingInputSchema,
@@ -65,17 +83,23 @@ export class EnviarDocumentoDoOnboarding extends Handler<
 				throw new BaseError<JornadaApplicationErrors>('JORNADA_NAO_ENCONTRADA')
 			}
 
-			/** A renda é do cliente (spec 2026-09-28); a jornada só sabe do passo. */
-			const renda = (await this.clientes.findById(clienteId, transaction))?.renda?.tipo
-			if (!renda) {
-				throw new BaseError<JornadaDomainErrors>('TIPO_RENDA_NAO_ESCOLHIDO')
+			let tipo: TipoDocumento
+			if (input.tipo === TipoDocumento.COMPROVANTE_RESIDENCIA) {
+				if (!RECEBEM_COMPROVANTE.has(jornada.estado))
+					throw new BaseError<JornadaDomainErrors>('TRANSICAO_INVALIDA', { estado: jornada.estado })
+				tipo = TipoDocumento.COMPROVANTE_RESIDENCIA
+			} else {
+				/** A renda é do cliente (spec 2026-09-28); a jornada só sabe do passo. */
+				const renda = (await this.clientes.findById(clienteId, transaction))?.renda?.tipo
+				if (!renda) {
+					throw new BaseError<JornadaDomainErrors>('TIPO_RENDA_NAO_ESCOLHIDO')
+				}
+				jornada.validarEnvioDeDocumentoDeRenda()
+				// a entrada pede só contracheques, e o informal nenhum: o extrato é da segunda leva (task 29, frente 2)
+				if (jornada.documentosExigidos(renda) === 0)
+					throw new BaseError<ApplicationErrors>('TIPO_NAO_EXIGIDO', { tipo: TipoDocumento.EXTRATO_BANCARIO })
+				tipo = TipoDocumento.CONTRACHEQUE
 			}
-			jornada.validarEnvioDeDocumentoDeRenda()
-
-			// a entrada pede só contracheques, e o informal nenhum: o extrato é da segunda leva (task 29, frente 2)
-			if (jornada.documentosExigidos(renda) === 0)
-				throw new BaseError<ApplicationErrors>('TIPO_NAO_EXIGIDO', { tipo: TipoDocumento.EXTRATO_BANCARIO })
-			const tipo = TipoDocumento.CONTRACHEQUE
 
 			const tentativa = (await this.documentos.ultimaTentativa(clienteId, tipo, null, transaction)) + 1
 
