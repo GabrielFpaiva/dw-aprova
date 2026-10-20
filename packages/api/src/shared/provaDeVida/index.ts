@@ -1,4 +1,5 @@
 export * from './assinatura'
+export * from './DiditProvaDeVidaProvider'
 export * from './MockProvaDeVidaProvider'
 export * from './ProvaDeVidaErrors'
 export * from './ProvaDeVidaNaoConfigurada'
