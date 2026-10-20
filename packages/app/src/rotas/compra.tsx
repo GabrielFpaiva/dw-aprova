@@ -115,15 +115,14 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 		if (semNegociacao) voltarSemNegociacao()
 	}, [semNegociacao])
 	if (lista.error && !semNegociacao) throw lista.error
-	const corretor = compra.data?.tipo === 'negociacao' ? compra.data.negociacao.corretor : null
+	const contato = contatoDoCorretor(
+		compra.data?.tipo === 'negociacao' ? compra.data.negociacao.corretor : null,
+	)
 	return (
 		<MeusDocumentos
 			itens={semNegociacao ? undefined : lista.data?.itens}
 			aoVoltar={() => void voltarAMinhaCompra(router)}
-			contato={{
-				rotulo: corretor?.whatsapp ? 'Falar com o corretor' : 'Falar com a DW',
-				link: contatoDoCorretor(corretor).link,
-			}}
+			contato={{ rotulo: contato.pelaDw ? 'Falar com a DW' : 'Falar com o corretor', link: contato.link }}
 			envio={(item, rotulo) => (
 				<EnvioDaLinha
 					item={item}
