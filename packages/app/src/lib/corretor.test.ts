@@ -7,6 +7,7 @@ describe('contatoDoCorretor', () => {
 		expect(contatoDoCorretor({ primeiroNome: 'Ana', whatsapp: '83999124477' })).toEqual({
 			nome: 'Ana',
 			papel: 'Seu corretor na DW',
+			pelaDw: false,
 			rotulo: 'Falar com Ana no WhatsApp',
 			link: 'https://wa.me/5583999124477',
 		})
@@ -20,6 +21,7 @@ describe('contatoDoCorretor', () => {
 		expect(contatoDoCorretor({ primeiroNome: 'Ana', whatsapp: null })).toEqual({
 			nome: 'Equipe DW',
 			papel: 'Seu corretor ainda não tem WhatsApp aqui. Fale com a DW.',
+			pelaDw: true,
 			rotulo: 'Falar com a DW no WhatsApp',
 			link: WHATSAPP_DA_DW,
 		})
@@ -29,6 +31,7 @@ describe('contatoDoCorretor', () => {
 		expect(contatoDoCorretor(null)).toEqual({
 			nome: 'Equipe DW',
 			papel: 'Fale com a DW pelo WhatsApp.',
+			pelaDw: true,
 			rotulo: 'Falar com a DW no WhatsApp',
 			link: WHATSAPP_DA_DW,
 		})

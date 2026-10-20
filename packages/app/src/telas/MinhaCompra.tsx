@@ -165,7 +165,9 @@ export function MinhaCompraNegociacao(p: PropsDaNegociacao) {
 				<CartaoDoCorretor contato={p.contato} />
 				<p className="flex gap-2.25 text-ink-mute text-nota">
 					<Info size={20} aria-hidden="true" className="shrink-0" />
-					Para trocar de imóvel, fale com seu corretor.
+					{p.contato.pelaDw
+						? 'Para trocar de imóvel, fale com a DW.'
+						: 'Para trocar de imóvel, fale com seu corretor.'}
 				</p>
 				<h2 className="font-bold text-ink text-secao">Como está sua compra</h2>
 				<ol className="flex flex-col">

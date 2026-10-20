@@ -161,6 +161,8 @@ describe('lerMinhaCompra', () => {
 		for (const obterEmpreendimento of [
 			async () => ({ empreendimento: { galeria: [] } }),
 			naoAchou('EMPREENDIMENTO_NAO_ENCONTRADO'),
+			// a foto é enfeite: a leitura dela que falha não derruba a 19.1 (revisar-pr §3, leitura opcional)
+			() => Promise.reject(new ErroDaApi(500, 'ERRO_INESPERADO')),
 		]) {
 			const api = {
 				obterNegociacao: naoAchou('NEGOCIACAO_NAO_ENCONTRADA'),
@@ -198,14 +200,19 @@ describe('lerMinhaCompra', () => {
 		expect(leuInteresse).toBe(false)
 	})
 
-	it('o prédio que saiu do catálogo: sem nome, sem erro', async () => {
-		const api = {
-			obterNegociacao: async () => negociacao('INICIADA'),
-			obterFinanciamento: naoAchou('PROCESSO_NAO_ENCONTRADO'),
-			listarMeusDocumentos: async () => ({ itens: [] }),
-			obterEmpreendimento: naoAchou('EMPREENDIMENTO_NAO_ENCONTRADO'),
+	it('o prédio que saiu do catálogo, ou cuja leitura falhou: "Seu imóvel", sem erro', async () => {
+		for (const obterEmpreendimento of [
+			naoAchou('EMPREENDIMENTO_NAO_ENCONTRADO'),
+			() => Promise.reject(new ErroDaApi(500, 'ERRO_INESPERADO')),
+		]) {
+			const api = {
+				obterNegociacao: async () => negociacao('INICIADA'),
+				obterFinanciamento: naoAchou('PROCESSO_NAO_ENCONTRADO'),
+				listarMeusDocumentos: async () => ({ itens: [] }),
+				obterEmpreendimento,
+			}
+			expect(await lerMinhaCompra(api as never)).toMatchObject({ tipo: 'negociacao', empreendimento: null })
 		}
-		expect(await lerMinhaCompra(api as never)).toMatchObject({ tipo: 'negociacao', empreendimento: null })
 	})
 
 	it('a negociação cancelada (inalcançável) é como não ter', async () => {
