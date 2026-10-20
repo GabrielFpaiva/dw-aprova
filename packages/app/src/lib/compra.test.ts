@@ -3,7 +3,8 @@ import { SituacaoNoApp } from '../../../api/src/financiamento/enums'
 import { EtapaNegociacao } from '../../../api/src/negociacao/enums/EtapaNegociacao'
 import { ErroDaApi } from '../api/erros'
 import type { MeuFinanciamento, MinhaNegociacao } from '../api/tipos'
-import { diaEMes, lerMinhaCompra, linhaDoTempo } from './compra'
+import { acaoDoErro } from '../telas/acaoDoErro'
+import { diaEMes, erroDaMinhaCompra, lerMinhaCompra, linhaDoTempo } from './compra'
 
 const negociacao = (etapa: MinhaNegociacao['etapa']): MinhaNegociacao => ({
 	id: 'n1',
@@ -213,6 +214,24 @@ describe('lerMinhaCompra', () => {
 			}
 			expect(await lerMinhaCompra(api as never)).toMatchObject({ tipo: 'negociacao', empreendimento: null })
 		}
+	})
+
+	/** Review da #302: o enfeite engole a falha comum, nunca a sessão que caiu (o `queryCache` leva à abertura). */
+	it('a sessão que caiu na leitura do prédio sobe, e não vira "Seu imóvel"', async () => {
+		const api = {
+			obterNegociacao: async () => negociacao('INICIADA'),
+			obterFinanciamento: naoAchou('PROCESSO_NAO_ENCONTRADO'),
+			listarMeusDocumentos: async () => ({ itens: [] }),
+			obterEmpreendimento: () => Promise.reject(new ErroDaApi(401, 'SESSAO_INVALIDA')),
+		}
+		await expect(lerMinhaCompra(api as never)).rejects.toThrow('SESSAO_INVALIDA')
+	})
+
+	it('o erro da leitura que mandaria a outros imóveis vira "Tentar de novo" na Minha compra', () => {
+		const traduzido = erroDaMinhaCompra(new ErroDaApi(409, 'UNIDADE_INDISPONIVEL'))
+		expect(acaoDoErro(traduzido).tipo).toBe('tentar')
+		const outro = new ErroDaApi(401, 'SESSAO_INVALIDA')
+		expect(erroDaMinhaCompra(outro)).toBe(outro)
 	})
 
 	it('a negociação cancelada (inalcançável) é como não ter', async () => {
