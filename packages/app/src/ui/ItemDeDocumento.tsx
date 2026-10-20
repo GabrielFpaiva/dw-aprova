@@ -19,14 +19,17 @@ export function ItemDeDocumento({
 	situacao,
 	tom,
 	identidade = false,
+	icone: iconeProprio,
 }: {
 	nome: string
 	situacao: string
 	tom: TomDoDocumento
 	identidade?: boolean
+	/** O ícone que o desenho pede no lugar do do tom (o resumo da 05F: `id-card`, `file-text`, `house`). */
+	icone?: LucideIcon
 }) {
 	const { caixa, cor, icone } = TOM[tom]
-	const Icone = identidade && tom === 'devolvido' ? IdCard : icone
+	const Icone = iconeProprio ?? (identidade && tom === 'devolvido' ? IdCard : icone)
 	return (
 		<div className="flex items-center gap-3.25">
 			<span className={`flex size-11.5 shrink-0 items-center justify-center rounded-xl ${caixa}`}>

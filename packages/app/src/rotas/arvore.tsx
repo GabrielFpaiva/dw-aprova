@@ -26,6 +26,7 @@ import {
 } from './entrada'
 import { RotaDaAnalise, RotaDoExplorar, RotaDoImovel, RotaDoInteresse } from './explorar'
 import { RotaDaEspera, RotaDaIdentidade, RotaDaIdentidadeNaoConfirmada } from './identidade'
+import { RotaDaConta, RotaDaPreAprovacao, RotaDaRecusa, RotaDosDocumentos } from './preaprovacao'
 
 function ErroDaRota({ error }: { error: unknown }) {
 	const router = useRouter()
@@ -180,6 +181,18 @@ export const rotas = {
 			s.motivo === 'rosto' || s.motivo === 'documento' || s.motivo === 'esgotado' ? { motivo: s.motivo } : {},
 		component: RotaDaIdentidadeNaoConfirmada,
 	}),
+	preAprovacao: createRoute({
+		getParentRoute: () => raiz,
+		path: '/pre-aprovacao',
+		beforeLoad: exigirSessao,
+		// a seta dos documentos volta direto à 05B
+		validateSearch: (s: Record<string, unknown>): { passo?: 'renda' } =>
+			s.passo === 'renda' ? { passo: 'renda' } : {},
+		component: RotaDaPreAprovacao,
+	}),
+	documentos: protegida('/pre-aprovacao/documentos', RotaDosDocumentos),
+	recusa: protegida('/pre-aprovacao/recusada', RotaDaRecusa),
+	conta: protegida('/conta', RotaDaConta),
 }
 
 /** `history` e `isServer` só nos testes, que rodam sem `document` e com o histórico em memória. */

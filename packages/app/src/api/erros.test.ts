@@ -43,6 +43,11 @@ const DAS_ROTAS_DO_APP = [
 	'PROVA_DE_VIDA_NAO_CONFIGURADA',
 	'SESSAO_DE_IDENTIDADE_NAO_ENCONTRADA',
 	'TRANSICAO_INVALIDA',
+	// a pré-aprovação (task 29, frente 4): `jornada/handlers/external.ts` e `/documentos/onboarding`
+	'DOCUMENTOS_INCOMPLETOS',
+	'RENDA_INVALIDA',
+	'TELEFONE_DE_OUTRO_LEAD',
+	'TIPO_RENDA_NAO_ESCOLHIDO',
 ]
 
 describe('mensagemDoErro', () => {

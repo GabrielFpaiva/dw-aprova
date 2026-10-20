@@ -1,8 +1,10 @@
 import { expect, type Page } from '@playwright/test'
 import { CORRETOR_DO_LINK } from '../../api/scripts/app-e2e/dados'
+import { SENHA_DO_PERCURSO } from '../../api/scripts/percurso/contas'
 import { PORTAS } from './portas'
 
 const LEITOR = `http://127.0.0.1:${PORTAS.leitor}`
+const API = `http://localhost:${PORTAS.api}`
 
 /** Quantos e-mails já foram para o endereço: o marcador antes de pedir um código (I1). */
 export async function enviadosPara(email: string): Promise<number> {
@@ -77,4 +79,63 @@ export async function entrarComClienteNovoPeloLink(
 	await digitarCodigo(page, await codigoMandadoPara(email, marcador))
 	await expect(page.getByRole('heading', { name: 'Ótima notícia! Você pode continuar' })).toBeVisible()
 	await page.getByRole('button', { name: 'Ver apartamentos' }).click()
+}
+
+/** O id do cliente que nasceu pelo app (o leitor do `api-percurso`): o Hub revisa por ele. */
+export async function idDoCliente(cpf: string): Promise<string> {
+	const r = await fetch(`${LEITOR}/cliente?cpf=${cpf}`)
+	const { id } = (await r.json()) as { id: string | null }
+	if (!id) throw new Error(`o cliente ${cpf} não nasceu`)
+	return id
+}
+
+/** O corretor do link entra pelo Supabase de mentira do `api-percurso`, com a senha do percurso. */
+async function tokenDoCorretorDoLink(): Promise<string> {
+	const r = await fetch(`http://localhost:${PORTAS.supabase}/auth/v1/token?grant_type=password`, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ email: 'corretor.link@dwaprova.dev', password: SENHA_DO_PERCURSO }),
+	})
+	if (!r.ok) throw new Error(`login do corretor do link: ${r.status}`)
+	return ((await r.json()) as { access_token: string }).access_token
+}
+
+/**
+ * O corretor revisa a pré-aprovação pelas rotas do Hub (PR C), como a ficha do cliente fará (PR G): confere cada
+ * documento da leva e, com `devolver`, devolve o primeiro desse tipo. A última revisão decide a pré-aprovação.
+ */
+export async function revisarPeloHub(clienteId: string, { devolver }: { devolver?: string } = {}) {
+	const autorizado = {
+		authorization: `Bearer ${await tokenDoCorretorDoLink()}`,
+		'content-type': 'application/json',
+	}
+	const r = await fetch(`${API}/pre-aprovacoes/${clienteId}`, { headers: autorizado })
+	if (!r.ok) throw new Error(`detalhe da pré-aprovação: ${r.status} ${await r.text()}`)
+	const detalhe = (await r.json()) as {
+		documentos: { id: string; tipo: string; situacao: string; conferidoPeloCorretorEm: string | null }[]
+	}
+	const aRevisar = detalhe.documentos.filter(
+		d => d.situacao === 'AGUARDANDO_REVISAO' && d.conferidoPeloCorretorEm === null,
+	)
+	// a API decide quando nada mais espera a conferência (`avaliarPreAprovacao`): a ordem não importa
+	const devolvido = aRevisar.find(d => d.tipo === devolver)
+	for (const d of aRevisar) {
+		const devolve = d === devolvido
+		const resposta = await fetch(
+			`${API}/pre-aprovacoes/documentos/${d.id}/${devolve ? 'devolucao' : 'conferencia'}`,
+			{
+				method: 'POST',
+				headers: autorizado,
+				body: JSON.stringify(devolve ? { motivo: 'Cortado na foto' } : {}),
+			},
+		)
+		if (!resposta.ok) throw new Error(`revisão de ${d.tipo}: ${resposta.status} ${await resposta.text()}`)
+	}
+}
+
+/** Um PDF mínimo: a API confere o tamanho e o tipo do que subiu. */
+export const PDF_DE_TESTE = {
+	name: 'documento.pdf',
+	mimeType: 'application/pdf',
+	buffer: Buffer.from('%PDF-1.4\n%e2e\n'),
 }

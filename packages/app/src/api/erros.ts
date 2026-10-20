@@ -60,6 +60,11 @@ const MENSAGENS: Record<string, string> = {
 	SESSAO_DE_IDENTIDADE_NAO_ENCONTRADA: 'Comece a verificação de novo.',
 	// quem recebe isto relê a jornada e vai para onde ela está (J10): a mensagem não pede para "atualizar"
 	TRANSICAO_INVALIDA: 'Essa etapa já mudou.',
+	// a pré-aprovação (task 29, frente 4)
+	DOCUMENTOS_INCOMPLETOS: 'Falta mandar algum documento.',
+	TIPO_RENDA_NAO_ESCOLHIDO: 'Escolha como você recebe antes de mandar os documentos.',
+	RENDA_INVALIDA: 'Confira a renda e tente de novo.',
+	TELEFONE_DE_OUTRO_LEAD: 'Esse WhatsApp já está em outro cadastro. Fale com a DW.',
 }
 
 export const CODIGOS_CONHECIDOS = Object.keys(MENSAGENS)

@@ -36,6 +36,17 @@ export const sairDaAnalise = (router: Router) => router.navigate({ to: '/', repl
 export const abrirIdentidade = (router: Router) =>
 	router.navigate({ to: '/identidade', state: { atras: { explorar: 1 } } })
 
+/**
+ * A faixa "Continue sua pré-aprovação" abre o passo de agora com o explorar atrás: a seta da 05A desfaz até ele
+ * (`voltarAoExplorar`), sem empilhar outro explorar.
+ */
+export const abrirPreAprovacao = (router: Router, caminho: string) =>
+	router.navigate({ to: caminho, state: { atras: { explorar: 1 } } })
+
+/** O "Ver detalhes" da faixa recusada abre a 05J com o explorar atrás: o "Ver os imóveis" dela desfaz até ele. */
+export const abrirRecusa = (router: Router) =>
+	router.navigate({ to: '/pre-aprovacao/recusada', state: { atras: { explorar: 1 } } })
+
 export const abrirImovel = (router: Router, id: string) =>
 	router.navigate({ to: '/imoveis/$id', params: { id }, state: { atras: { explorar: 1 } } })
 

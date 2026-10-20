@@ -1048,3 +1048,235 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 		}
 	})
 })
+
+describe('pré-aprovação e conta (frente 4, PR F2)', () => {
+	let desmontar: (() => Promise<void>) | undefined
+	afterEach(async () => {
+		await desmontar?.()
+		desmontar = undefined
+	})
+	const pendente = (extra: object = {}) => ({
+		estado: 'DOCUMENTOS_PENDENTES',
+		telaAtual: '05C-documentos-clt',
+		tipoRenda: 'FORMAL',
+		documentosEnviados: 2,
+		documentosExigidos: 2,
+		comprovanteEnviado: true,
+		devolvidos: [],
+		faltamDaRenda: [],
+		...extra,
+	})
+	async function montarCom(caminho: string, api: Partial<Record<keyof Api, unknown>>) {
+		const montado = await montar(
+			{ vitrine: async () => ({ empreendimentos: [] }), ...api } as unknown as Api,
+			caminho,
+		)
+		desmontar = montado.desmontar
+		return montado.router
+	}
+
+	it('a guarda leva a 05A depois da identidade, e a 05C quando a renda já foi escolhida', async () => {
+		const router = await montarCom('/', {
+			obterJornada: async () => ({
+				...pendente(),
+				estado: 'IDENTIDADE_CONFIRMADA',
+				telaAtual: '05A-preaprovacao-introducao',
+			}),
+		})
+		await esperarAte(() => naTela('Falta pouco para a pré-aprovação'))
+		expect(router.state.location.pathname).toBe('/pre-aprovacao')
+	})
+
+	it('05A → 05B; dois toques numa opção gravam a renda uma vez e levam aos documentos', async () => {
+		let pedidos = 0
+		let renda = null as string | null
+		await montarCom('/pre-aprovacao', {
+			obterJornada: async () =>
+				renda
+					? pendente({
+							documentosEnviados: 0,
+							comprovanteEnviado: false,
+							faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 2 }],
+						})
+					: { ...pendente(), estado: 'IDENTIDADE_CONFIRMADA', telaAtual: '05A-preaprovacao-introducao' },
+			informarRenda: async (p: { tipo: string }) => {
+				pedidos++
+				await new Promise(r => setTimeout(r, 30))
+				renda = p.tipo
+				return { estado: 'TIPO_RENDA_ESCOLHIDO', telaAtual: '05C-documentos-clt' }
+			},
+		})
+		;(await esperarAte(() => botaoPorNome('Começar a enviar'))).click()
+		const opcao = await esperarAte(() =>
+			[...document.querySelectorAll('button')].find(b => b.textContent?.includes('Com carteira assinada')),
+		)
+		opcao.click()
+		opcao.click()
+		await esperarAte(() => naTela('Seus dois últimos contracheques'))
+		expect(pedidos).toBe(1)
+		expect(renda).toBe('FORMAL')
+	})
+
+	it('a seta da 05C volta à 05B, e a renda trocada leva aos documentos de novo', async () => {
+		let renda = 'FORMAL'
+		const router = await montarCom('/pre-aprovacao/documentos', {
+			obterJornada: async () =>
+				renda === 'FORMAL'
+					? pendente({
+							documentosEnviados: 0,
+							comprovanteEnviado: false,
+							faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 2 }],
+						})
+					: pendente({ tipoRenda: 'INFORMAL', documentosExigidos: 0, comprovanteEnviado: false }),
+			informarRenda: async (p: { tipo: string }) => {
+				renda = p.tipo
+				return { estado: 'DOCUMENTOS_PENDENTES', telaAtual: '05C-documentos-clt' }
+			},
+		})
+		await esperarAte(() => naTela('Seus dois últimos contracheques'))
+		;(document.querySelector('button[aria-label="Voltar"]') as HTMLButtonElement).click()
+		await esperarAte(() => naTela('Como você recebe seu dinheiro?'))
+		expect(router.state.location.pathname).toBe('/pre-aprovacao')
+		const sem = await esperarAte(() =>
+			[...document.querySelectorAll('button')].find(b => b.textContent?.includes('Sem carteira assinada')),
+		)
+		sem.click()
+		await esperarAte(() => naTela('Comprovante de residência'))
+		expect(router.state.location.pathname).toBe('/pre-aprovacao/documentos')
+	})
+
+	it('a etapa que já mudou (o Hub mexeu) relê a jornada e segue a guarda', async () => {
+		let mudou = false
+		const router = await montarCom('/pre-aprovacao', {
+			obterJornada: async () =>
+				mudou
+					? { ...pendente(), estado: 'EM_ANALISE', telaAtual: '13-explorar' }
+					: { ...pendente(), estado: 'IDENTIDADE_CONFIRMADA', telaAtual: '05A-preaprovacao-introducao' },
+			informarRenda: async () => {
+				mudou = true
+				throw new ErroDaApi(409, 'TRANSICAO_INVALIDA')
+			},
+		})
+		;(await esperarAte(() => botaoPorNome('Começar a enviar'))).click()
+		;(
+			await esperarAte(() =>
+				[...document.querySelectorAll('button')].find(b => b.textContent?.includes('Com carteira assinada')),
+			)
+		).click()
+		await esperarAte(() => router.state.location.pathname === '/explorar')
+	})
+
+	it('o extrato que falta (#297) abre a 05D', async () => {
+		await montarCom('/pre-aprovacao/documentos', {
+			obterJornada: async () =>
+				pendente({
+					tipoRenda: 'INFORMAL',
+					documentosEnviados: 0,
+					documentosExigidos: 1,
+					comprovanteEnviado: false,
+					faltamDaRenda: [{ tipo: 'EXTRATO_BANCARIO', faltam: 1 }],
+				}),
+		})
+		await esperarAte(() => naTela('Seu extrato bancário'))
+		expect(naTela('1 de 3 enviados')).toBe(true)
+	})
+
+	it('dois toques no "Mandar para a análise" mandam um pedido só, e a 05G aparece', async () => {
+		let pedidos = 0
+		await montarCom('/pre-aprovacao/documentos', {
+			obterJornada: async () => pendente(),
+			enviarParaAnalise: async () => {
+				pedidos++
+				await new Promise(r => setTimeout(r, 30))
+				return { estado: 'EM_ANALISE', telaAtual: '13-explorar' }
+			},
+		})
+		const botao = await esperarAte(() => botaoPorNome('Mandar para a análise'))
+		botao.click()
+		botao.click()
+		await esperarAte(() => naTela('Estamos analisando seus documentos com segurança'))
+		expect(pedidos).toBe(1)
+	})
+
+	it('com devolvido, a 05I vem primeiro, com o motivo; "Reenviar" leva ao envio do contracheque', async () => {
+		await montarCom('/pre-aprovacao/documentos', {
+			obterJornada: async () =>
+				pendente({
+					estado: 'PENDENTE',
+					telaAtual: '05I-preaprovacao-pendente',
+					documentosEnviados: 1,
+					devolvidos: [{ tipo: 'CONTRACHEQUE', motivo: 'A foto ficou cortada' }],
+					faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 1 }],
+				}),
+		})
+		await esperarAte(() => naTela('Um documento precisa ser reenviado'))
+		expect(naTela('A foto ficou cortada')).toBe(true)
+		;(await esperarAte(() => botaoPorNome('Reenviar'))).click()
+		await esperarAte(() => naTela('Seus dois últimos contracheques'))
+	})
+
+	it('a faixa "Continue sua pré-aprovação" leva ao passo atual que a jornada diz', async () => {
+		const router = await montarCom('/explorar', {
+			obterJornada: async () =>
+				pendente({
+					documentosEnviados: 0,
+					comprovanteEnviado: false,
+					faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 2 }],
+				}),
+		})
+		;(await esperarAte(() => botaoPorNome('Continuar pré-aprovação'))).click()
+		await esperarAte(() => naTela('Seus dois últimos contracheques'))
+		expect(router.state.location.pathname).toBe('/pre-aprovacao/documentos')
+	})
+
+	it('a faixa da recusada leva à 05J', async () => {
+		await montarCom('/explorar', {
+			obterJornada: async () => ({ ...pendente(), estado: 'RECUSADA', telaAtual: '13-explorar' }),
+		})
+		;(await esperarAte(() => botaoPorNome('Ver detalhes'))).click()
+		await esperarAte(() => naTela('Isso não é o fim'))
+	})
+
+	it('05H → 05K: o acesso sai com o nome e o WhatsApp em dígitos, um pedido só, e vai ao explorar', async () => {
+		const pedidos: unknown[] = []
+		let criada = false
+		const router = await montarCom('/conta', {
+			obterJornada: async () =>
+				criada
+					? { ...pendente(), estado: 'CONTA_CRIADA', telaAtual: '13-explorar' }
+					: { ...pendente(), estado: 'CONTA_LIBERADA', telaAtual: '05K-conta-liberada' },
+			criarConta: async (p: unknown) => {
+				pedidos.push(p)
+				await new Promise(r => setTimeout(r, 30))
+				criada = true
+				return { estado: 'CONTA_CRIADA', telaAtual: '13-explorar' }
+			},
+		})
+		;(await esperarAte(() => botaoPorNome('Criar meu acesso'))).click()
+		const [nome, whatsapp] = await esperarAte(() => {
+			const campos = [...document.querySelectorAll('input')] as HTMLInputElement[]
+			return campos.length === 2 ? campos : null
+		})
+		const digitar = (campo: HTMLInputElement, valor: string) => {
+			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+			setter?.call(campo, valor)
+			campo.dispatchEvent(new Event('input', { bubbles: true }))
+		}
+		digitar(nome as HTMLInputElement, 'Maria da Silva')
+		digitar(whatsapp as HTMLInputElement, '(83) 9 9876-1234')
+		await esperarAte(() => (whatsapp as HTMLInputElement).value === '(83) 9 9876-1234')
+		const criar = await esperarAte(() => {
+			const b = botaoPorNome('Criar meu acesso')
+			return b && !b.getAttribute('aria-disabled') ? b : null
+		})
+		criar.click()
+		criar.click()
+		// com o pedido em voo, o que se vê é o que foi enviado (revisar-pr §3)
+		await esperarAte(
+			() => (nome as HTMLInputElement).readOnly && (whatsapp as HTMLInputElement).readOnly,
+			1_000,
+		)
+		await esperarAte(() => router.state.location.pathname === '/explorar')
+		expect(pedidos).toEqual([{ nome: 'Maria da Silva', whatsapp: '83998761234' }])
+	})
+})
