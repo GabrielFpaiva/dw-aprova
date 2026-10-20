@@ -28,8 +28,15 @@
 			{ "node": "m4I76", "label": "13 · Explorar" },
 			{ "node": "b5q7L", "label": "13 · Explorar — com aviso" },
 			{ "node": "y8fQz", "label": "16 · Detalhe do imóvel" },
-			{ "node": "Yhmcp", "label": "17 · Confirmar interesse" },
-			{ "node": "i0RHZW", "label": "C2 · Tab Bar — só Explorar" }
+			{ "node": "Yhmcp", "label": "17 · Confirmar interesse" }
+		],
+		"app-compra": [
+			{ "node": "UVzIJ", "label": "19 · Minha compra — vazia" },
+			{ "node": "t31Int", "label": "19.1 · Minha compra — interesse enviado" },
+			{ "node": "bN0jI", "label": "20 · Minha compra — negociação ativa" },
+			{ "node": "zi0KG", "label": "22 · Perfil" },
+			{ "node": "zr7Nu", "label": "C2 · Tab Bar" },
+			{ "node": "w11ER", "label": "C2 · Corretor — sem WhatsApp (fala com a DW)" }
 		],
 		"app-identidade": [
 			{ "node": "qiImT", "label": "04A · Identidade — por que confirmar" },

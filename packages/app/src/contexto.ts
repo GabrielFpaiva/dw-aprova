@@ -17,6 +17,9 @@ export const CHAVES = {
 	jornada: ['jornada'] as const,
 	vitrine: ['vitrine'] as const,
 	imovel: (id: string) => ['imovel', id] as const,
+	minhaCompra: ['minha-compra'] as const,
+	meusDados: ['meus-dados'] as const,
+	meusDocumentos: ['meus-documentos'] as const,
 	identidade: ['identidade'] as const,
 }
 

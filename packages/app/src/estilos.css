@@ -53,6 +53,8 @@
 	/* o título do `C2 · Item Lista` (`FYSD8`): 18/700 em 1,3 */
 	--leading-item: 1.3;
 	--leading-erro: 1.35;
+	/* o texto corrido do pen (1.45) num tamanho cujo token tem outra entrelinha: o rótulo de 13 e o nome do prédio de 21 da Minha compra */
+	--leading-corrido: 1.45;
 
 	/* Raios do pen: o do campo, do botão e do aviso (14) e o da caixa de marcar (7). */
 	--radius-campo: 14px;
@@ -101,6 +103,9 @@ body,
 	--text-titulo-do-dialogo--letter-spacing: -0.5px;
 	--text-secao: 21px;
 	--text-secao--line-height: 1.364;
+	/* o nome no cartão `C2 · Corretor` (`ffgdr`) da Minha compra */
+	--text-nome-da-pessoa: 19px;
+	--text-nome-da-pessoa--line-height: 1.364;
 	--text-legenda: 14px;
 	--text-legenda--line-height: 1.45;
 	--text-aba: 13px;

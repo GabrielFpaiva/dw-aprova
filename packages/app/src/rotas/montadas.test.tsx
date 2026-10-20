@@ -7,7 +7,7 @@ import type { Cofre } from '../api/cofre'
 import { ErroDaApi } from '../api/erros'
 import type { Api } from '../api/rotasDaApi'
 import { Sessao } from '../api/sessao'
-import type { Contexto } from '../contexto'
+import { CHAVES, type Contexto } from '../contexto'
 import { fluxo } from '../entrada/fluxo'
 import type { FuncoesDeEnvio } from '../lib/envio'
 import { criarAoErroDeSessao } from '../lib/sessaoCaiu'
@@ -638,5 +638,124 @@ describe('identidade (frente 4)', () => {
 		soltar({ url: 'mock:s', provedor: 'MOCK' })
 		await assentar()
 		expect(verificou).toBe(0)
+	})
+})
+
+describe('as abas da 31 (Minha compra e Perfil)', () => {
+	async function montarEm(caminho: string, api: Api, cofre: Cofre = comSessao) {
+		const queryClient = new QueryClient()
+		const router = criarRouterDoApp(
+			{ queryClient, sessao: new Sessao(cofre, async () => ({ token: 't', refreshToken: 'r' })), api },
+			{ history: createMemoryHistory({ initialEntries: [caminho] }) },
+		)
+		const { createRoot } = await import('react-dom/client')
+		const raiz = document.createElement('div')
+		document.body.appendChild(raiz)
+		const root = createRoot(raiz)
+		root.render(
+			<QueryClientProvider client={queryClient}>
+				<RouterProvider router={router} />
+			</QueryClientProvider>,
+		)
+		const desmontar = async () => {
+			root.unmount()
+			raiz.remove()
+			await new Promise(r => setTimeout(r, 50))
+		}
+		return { raiz, router, desmontar }
+	}
+
+	it('a Minha compra sem negociação mostra o interesse enviado, com a aba marcada', async () => {
+		const api = {
+			obterNegociacao: () => Promise.reject(new ErroDaApi(404, 'NEGOCIACAO_NAO_ENCONTRADA')),
+			obterInteresse: async () => ({
+				empreendimentoId: 'e1',
+				empreendimentoNome: 'Residencial Jardim Sul',
+				bairro: 'Mangabeira',
+				enviadoEm: '2026-10-18T12:00:00.000Z',
+			}),
+			obterEmpreendimento: async () => ({ empreendimento: { galeria: [] } }),
+		} as unknown as Api
+		const { raiz, desmontar } = await montarEm('/minha-compra', api)
+		try {
+			await esperarAte(() => raiz.textContent?.includes('Interesse enviado em 18/10'))
+			expect(raiz.querySelector('[aria-current="page"]')?.textContent).toContain('Minha compra')
+		} finally {
+			await desmontar()
+		}
+	})
+
+	it('o "Sair" do Perfil encerra na API com o refresh do cofre e volta à abertura, mesmo com a API recusando', async () => {
+		let guardado: string | null = 'r-do-cofre'
+		const cofre: Cofre = {
+			ler: async () => guardado,
+			gravar: async v => {
+				guardado = v
+			},
+			apagar: async () => {
+				guardado = null
+			},
+		}
+		const encerrados: string[] = []
+		const api = {
+			obterMeusDados: async () => ({
+				nome: 'Maria de Souza',
+				cpfMascarado: '***.982.247-**',
+				email: null,
+				telefone: null,
+				renda: null,
+			}),
+			encerrarSessao: async (r: string) => {
+				encerrados.push(r)
+				throw new ErroDaApi(401, 'SESSAO_INVALIDA')
+			},
+		} as unknown as Api
+		const { raiz, router, desmontar } = await montarEm('/perfil', api, cofre)
+		try {
+			await esperarAte(() => raiz.textContent?.includes('***.982.247-**'))
+			const sair = await esperarAte(() =>
+				[...raiz.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Sair'),
+			)
+			sair.click()
+			await esperarAte(() => router.state.location.pathname === '/abertura')
+			expect(encerrados).toEqual(['r-do-cofre'])
+			expect(guardado).toBeNull()
+		} finally {
+			await desmontar()
+		}
+	})
+
+	/** M1 da revisão do plano da 31: a Minha compra lida antes do interesse não pode abrir velha depois dele. */
+	it('o interesse enviado invalida a Minha compra que já estava no cache', async () => {
+		const api = { registrarInteresse: async () => ({ id: 'i1' }) } as unknown as Api
+		const queryClient = new QueryClient()
+		queryClient.setQueryData(CHAVES.minhaCompra, { tipo: 'vazia' })
+		const router = criarRouterDoApp(
+			{ queryClient, sessao: new Sessao(comSessao, async () => ({ token: 't', refreshToken: 'r' })), api },
+			{ history: createMemoryHistory({ initialEntries: ['/imoveis/e1/interesse'] }) },
+		)
+		const { createRoot } = await import('react-dom/client')
+		const raiz = document.createElement('div')
+		document.body.appendChild(raiz)
+		const root = createRoot(raiz)
+		root.render(
+			<QueryClientProvider client={queryClient}>
+				<RouterProvider router={router} />
+			</QueryClientProvider>,
+		)
+		try {
+			const terreo = await esperarAte(() => raiz.querySelector<HTMLInputElement>('input[value="TERREO"]'))
+			terreo.click()
+			const enviar = await esperarAte(() =>
+				[...raiz.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Enviar interesse'),
+			)
+			enviar.click()
+			await esperarAte(() => raiz.textContent?.includes('Voltar aos imóveis'))
+			expect(queryClient.getQueryState(CHAVES.minhaCompra)?.isInvalidated).toBe(true)
+		} finally {
+			root.unmount()
+			raiz.remove()
+			await new Promise(r => setTimeout(r, 50))
+		}
 	})
 })

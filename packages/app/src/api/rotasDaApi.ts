@@ -3,7 +3,12 @@ import type { Cliente } from './cliente'
 import type {
 	Empreendimento,
 	ItemDaVitrine,
+	ItemDosMeusDocumentos,
 	Jornada,
+	MeuFinanciamento,
+	MeuInteresse,
+	MeusDados,
+	MinhaNegociacao,
 	PreferenciaAndar,
 	RespostaDaIdentificacao,
 	RespostaDaVerificacao,
@@ -41,6 +46,25 @@ export function criarApi(c: Cliente) {
 			c.pedir<{ empreendimento: Empreendimento }>(`/empreendimentos/${encodeURIComponent(id)}`),
 		registrarInteresse: (p: { empreendimentoId: string; preferenciaAndar: PreferenciaAndar }) =>
 			c.pedir<{ id: string }>('/interesses', post(p)),
+		obterNegociacao: () => c.pedir<MinhaNegociacao>('/negociacao'),
+		obterFinanciamento: () => c.pedir<MeuFinanciamento>('/financiamento'),
+		obterInteresse: () => c.pedir<MeuInteresse>('/interesse'),
+		obterMeusDados: () => c.pedir<MeusDados>('/cliente'),
+		/**
+		 * Sem token curto: quem sai pode estar com ele vencido, e o refresh é o que identifica a sessão. O 401 dele não é
+		 * a sessão que caiu: o "Sair" segue (`lib/sair.ts`).
+		 */
+		encerrarSessao: (refreshToken: string) =>
+			c.pedir<{ encerrada: true }>('/clientes/sessao/encerrar', post({ refreshToken }), publico),
+		listarMeusDocumentos: () => c.pedir<{ itens: ItemDosMeusDocumentos[] }>('/meus-documentos'),
+		iniciarEnvioDaLeva: (p: {
+			tipo: string
+			nomeArquivo: string
+			contentType: string
+			tamanhoBytes: number
+		}) => c.pedir<{ documentoId: string; uploadUrl: string; expiresAt: string }>('/meus-documentos', post(p)),
+		confirmarEnvioDaLeva: (id: string) =>
+			c.pedir<{ situacao: string }>(`/meus-documentos/${encodeURIComponent(id)}/confirmar`, post({})),
 		/** A 04A: o aceite do rosto (R6) vai com a versão vigente dos termos, como o da identificação. */
 		abrirSessaoDeIdentidade: () =>
 			c.pedir<SessaoDeIdentidade>('/identidade/sessao', post({ consentimento: { versao: TERMOS_VIGENTES } })),

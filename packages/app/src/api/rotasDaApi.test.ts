@@ -54,6 +54,41 @@ describe('criarApi', () => {
 		expect(pedidos[0]?.url).toBe('http://api/empreendimentos/a%2Fb%3Fc')
 	})
 
+	it('o encerramento vai sem token curto, com o refresh no corpo', async () => {
+		const { api, pedidos } = apiQueAnota()
+		await api.encerrarSessao('r-velho')
+		expect(pedidos[0]).toEqual({
+			url: 'http://api/clientes/sessao/encerrar',
+			metodo: 'POST',
+			corpo: { refreshToken: 'r-velho' },
+		})
+	})
+
+	it('as leituras da compra e o envio da leva', async () => {
+		const { api, pedidos } = apiQueAnota()
+		await api.obterNegociacao()
+		await api.obterFinanciamento()
+		await api.obterInteresse()
+		await api.obterMeusDados()
+		await api.listarMeusDocumentos()
+		await api.iniciarEnvioDaLeva({
+			tipo: 'EXTRATO_BANCARIO',
+			nomeArquivo: 'e.pdf',
+			contentType: 'application/pdf',
+			tamanhoBytes: 1,
+		})
+		await api.confirmarEnvioDaLeva('d 1')
+		expect(pedidos.map(p => `${p.metodo} ${p.url}`)).toEqual([
+			'GET http://api/negociacao',
+			'GET http://api/financiamento',
+			'GET http://api/interesse',
+			'GET http://api/cliente',
+			'GET http://api/meus-documentos',
+			'POST http://api/meus-documentos',
+			'POST http://api/meus-documentos/d%201/confirmar',
+		])
+	})
+
 	it('a vitrine é pública', async () => {
 		const { api, pedidos } = apiQueAnota()
 		await api.vitrine()

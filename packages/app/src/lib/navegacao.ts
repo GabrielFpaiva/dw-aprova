@@ -19,6 +19,9 @@ type Router = Pick<AnyRouter, 'navigate' | 'history' | 'state'>
 
 const atrasDaqui = (router: Router): Atras => router.state.location.state.atras ?? {}
 
+/** Trocar de aba troca a entrada (`replace`): o Voltar do aparelho não passeia entre as abas (lição da #284). */
+export const irParaAba = (router: Router, caminho: string) => router.navigate({ to: caminho, replace: true })
+
 /**
  * A 05 terminou: a guarda toma o lugar dela, e o Voltar não a remonta (o crédito iria de novo). A guarda, e não o
  * explorar direto, porque o próximo passo é da API (frente 3, decisão 5): sem a Didit, o explorar com a faixa; com

@@ -13,6 +13,12 @@ export type ParDeTokens = { token: string; refreshToken: string }
 export class Sessao {
 	private token: string | null = null
 	private renovando: Promise<string | null> | null = null
+	/**
+	 * O "Sair" começou (`refreshParaSair`): nenhuma renovação grava mais, a começada antes ou depois (review da #302). Só
+	 * uma entrada nova (`entrar`) a reabre; a `geracao` impede que a renovação da sessão de antes grave na nova.
+	 */
+	private encerrando = false
+	private geracao = 0
 
 	constructor(
 		private readonly cofre: Cofre,
@@ -20,8 +26,17 @@ export class Sessao {
 	) {}
 
 	async entrar(par: ParDeTokens): Promise<void> {
+		this.encerrando = false
 		this.token = par.token
 		await this.cofre.gravar(par.refreshToken)
+	}
+
+	/** A renovação grava só se a sessão dela segue: nem "Sair" no meio, nem outra entrada depois. */
+	private async gravarRenovacao(geracao: number, par: ParDeTokens): Promise<boolean> {
+		if (this.encerrando || geracao !== this.geracao) return false
+		this.token = par.token
+		await this.cofre.gravar(par.refreshToken)
+		return true
 	}
 
 	tokenAtual(): string | null {
@@ -39,6 +54,28 @@ export class Sessao {
 		return this.renovando
 	}
 
+	/**
+	 * O refresh do cofre, lido agora (outra aba pode ter girado): é o que o "Sair" encerra na API. Com uma renovação no
+	 * ar, espera por ela: o refresh de antes já foi girado, encerrá-lo dá 401 e deixa vivo o novo, que a renovação ainda
+	 * gravaria no cofre depois de apagado (achado pelo e2e da 31-E).
+	 */
+	async refreshGuardado(): Promise<string | null> {
+		if (this.renovando) await this.renovando.catch(() => null)
+		return this.cofre.ler()
+	}
+
+	/**
+	 * O refresh que o "Sair" encerra, e o fim das renovações desta sessão: a que começar daqui em diante (uma leitura com
+	 * 401 enquanto o encerramento está no ar) não grava o refresh novo no cofre depois do "Sair" (review da #302). Entre
+	 * abas do navegador, o cofre é dividido e isto não cobre; no APK há uma aba só.
+	 */
+	async refreshParaSair(): Promise<string | null> {
+		const refresh = await this.refreshGuardado()
+		this.encerrando = true
+		this.geracao++
+		return refresh
+	}
+
 	async sair(): Promise<void> {
 		this.token = null
 		await this.cofre.apagar()
@@ -46,6 +83,7 @@ export class Sessao {
 
 	private async executar(): Promise<string | null> {
 		// lido agora, e não guardado: outra aba pode ter girado o refresh
+		const geracao = this.geracao
 		const refresh = await this.cofre.ler()
 		if (!refresh) {
 			this.token = null
@@ -53,7 +91,7 @@ export class Sessao {
 		}
 		try {
 			const par = await this.renovar(refresh)
-			await this.entrar(par)
+			if (!(await this.gravarRenovacao(geracao, par))) return null
 			return par.token
 		} catch (erro) {
 			if (erro instanceof ErroDaApi && erro.codigo === 'SESSAO_INVALIDA') {

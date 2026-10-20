@@ -10,6 +10,8 @@ const TENTAR: AcaoDoErro = { tipo: 'tentar', rotulo: 'Tentar de novo' }
 const ACAO_POR_CODIGO: Record<string, AcaoDoErro> = {
 	JORNADA_NAO_ENCONTRADA: ENTRAR,
 	SESSAO_INVALIDA: ENTRAR,
+	// o texto do código manda entrar de novo; repetir a leitura daria o mesmo 404 (review da #302)
+	CLIENTE_NAO_ENCONTRADO: ENTRAR,
 	EMPREENDIMENTO_NAO_ENCONTRADO: EXPLORAR,
 	EMPREENDIMENTO_INDISPONIVEL: EXPLORAR,
 	UNIDADE_INDISPONIVEL: EXPLORAR,

@@ -15,6 +15,7 @@ import { agirNoErro } from '../lib/navegacao'
 import { rotaDaTela } from '../lib/telas'
 import { TelaDeErro } from '../telas/Erro'
 import { Provisoria } from '../telas/Provisoria'
+import { RotaDaMinhaCompra, RotaDoPerfil } from './compra'
 import {
 	RotaDaAbertura,
 	RotaDoCodigo,
@@ -164,6 +165,8 @@ export const rotas = {
 	explorar: protegida('/explorar', RotaDoExplorar),
 	imovel: protegida('/imoveis/$id', RotaDoImovel),
 	interesse: protegida('/imoveis/$id/interesse', RotaDoInteresse),
+	minhaCompra: protegida('/minha-compra', RotaDaMinhaCompra),
+	perfil: protegida('/perfil', RotaDoPerfil),
 	identidade: protegida('/identidade', RotaDaIdentidade),
 	esperaDaIdentidade: protegida('/identidade/espera', RotaDaEspera),
 	identidadeNaoConfirmada: createRoute({

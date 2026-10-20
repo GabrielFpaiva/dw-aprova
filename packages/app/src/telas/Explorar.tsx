@@ -21,6 +21,8 @@ type Props = {
 	 */
 	aoAgirNaFaixa?: () => void
 	aoAbrir: (id: string) => void
+	/** A troca de aba pela barra de baixo (task 31). */
+	aoIrPara: (caminho: string) => void
 }
 
 /** O ícone, o tom e a ação de cada faixa, como no pen: `b5q7L`, `pTiTg`, `c3IGs` e `hD8oM`. */
@@ -41,7 +43,7 @@ export const caminhoDoImovel = (id: string) => `/imoveis/${encodeURIComponent(id
  * bairro e a lista de cartões de largura cheia, sem preço, estágio nem selo (a vitrine não traz nenhum, Ruling da PR
  * B). O cabeçalho e a busca ficam; a lista rola por baixo deles, até a barra de baixo.
  */
-export function Explorar({ itens, busca, aoBuscar, faixa, aoAgirNaFaixa, aoAbrir }: Props) {
+export function Explorar({ itens, busca, aoBuscar, faixa, aoAgirNaFaixa, aoAbrir, aoIrPara }: Props) {
 	const visiveis = itens ? filtrarPorBairro(itens, busca) : []
 	const buscando = busca.trim() !== ''
 	return (
@@ -123,7 +125,7 @@ export function Explorar({ itens, busca, aoBuscar, faixa, aoAgirNaFaixa, aoAbrir
 					))}
 				</div>
 			</section>
-			<BarraDeBaixo />
+			<BarraDeBaixo ativa="explorar" aoIr={aoIrPara} />
 		</main>
 	)
 }

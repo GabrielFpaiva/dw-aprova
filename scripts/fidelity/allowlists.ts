@@ -23,6 +23,20 @@ export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: st
 			why: 'legenda "fixo por enquanto" no item que nenhuma regra lê ainda (exigência, interruptores de distribuição)',
 		})),
 	],
+	/**
+	 * 2026-10-20 · task 31-D, ruling do coordenador. A linha do tempo da 20 (Minha compra, negociação ativa) tem texto
+	 * com entrelinha 1.45, e o Pen desenha esse texto 2–3px abaixo do Chrome. Medido no DOM: as linhas têm 37,64 e
+	 * 61,39px, como no nó, e os marcadores ficam a ±1px do pen. O deslocamento põe 3px a mais do "Imóvel entregue"
+	 * dentro deste bloco, e a cor média passa do limite (ΔE 12,9 > 12). Vale só para este bloco. Sai quando a métrica
+	 * da fonte do app passar a imitar a do Pen.
+	 */
+	bN0jI: [
+		{
+			x: 120,
+			y: 660,
+			why: '20/10: entrelinha 1.45, o Pen desenha o texto 2–3px abaixo do Chrome; estrutura conferida no DOM, marcadores a ±1px',
+		},
+	],
 }
 
 /** Aceite integral da pista de região — decisão explícita do dono do produto. */

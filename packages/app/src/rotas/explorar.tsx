@@ -11,6 +11,7 @@ import {
 	abrirIdentidade,
 	abrirImovel,
 	abrirInteresse,
+	irParaAba,
 	sairDaAnalise,
 	voltarAoExplorar,
 	voltarAoImovel,
@@ -90,6 +91,7 @@ export function RotaDoExplorar(): JSX.Element {
 			faixa={faixa}
 			aoAgirNaFaixa={faixa === 'CONFIRME_A_IDENTIDADE' ? () => void abrirIdentidade(router) : undefined}
 			aoAbrir={id => void abrirImovel(router, id)}
+			aoIrPara={caminho => void irParaAba(router, caminho)}
 		/>
 	)
 }
@@ -125,7 +127,7 @@ export function RotaDoImovel(): JSX.Element {
  * está em voo, a escolha não muda e o diálogo não fecha (o que se vê é o que foi enviado).
  */
 export function RotaDoInteresse(): JSX.Element {
-	const { api } = useContexto()
+	const { api, queryClient } = useContexto()
 	const router = useRouter()
 	const id = useIdDoImovel()
 	const [preferencia, setPreferencia] = useState<PreferenciaAndar | null>(null)
@@ -142,8 +144,11 @@ export function RotaDoInteresse(): JSX.Element {
 				throw erroDoImovel(e)
 			}),
 		)
-		if (r.tipo === 'enviado') setEnviado(r.mensagem)
-		else if (r.tipo === 'erro') setErro(r.mensagem)
+		if (r.tipo === 'enviado') {
+			setEnviado(r.mensagem)
+			// a Minha compra lida antes do interesse ficaria velha até o próximo refetch (M1 da revisão do plano da 31)
+			void queryClient.invalidateQueries({ queryKey: CHAVES.minhaCompra })
+		} else if (r.tipo === 'erro') setErro(r.mensagem)
 		else setSaida({ erro: r.erro })
 	})
 	if (saida) throw saida.erro
