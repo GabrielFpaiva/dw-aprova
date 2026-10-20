@@ -22,4 +22,6 @@ export abstract class LeiturasDaPreAprovacao {
 	/** O lead do cliente (o mais recente), para a atribuição do Gerente. */
 	abstract leadDoCliente(clienteId: string): Promise<string | null>
 	abstract ultimaRecusa(clienteId: string): Promise<{ em: Date; motivo: string } | null>
+	/** Quando a jornada entrou na análise: a mesma régua do "enviada em" da fila (o `updated_at` da jornada). */
+	abstract enviadaEm(clienteId: string): Promise<Date | null>
 }

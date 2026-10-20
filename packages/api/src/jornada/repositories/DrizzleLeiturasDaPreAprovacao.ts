@@ -56,6 +56,13 @@ export class DrizzleLeiturasDaPreAprovacao extends LeiturasDaPreAprovacao {
 		return rows[0]?.id ?? null
 	}
 
+	async enviadaEm(clienteId: string): Promise<Date | null> {
+		const { rows } = await db.execute<{ em: Date | string }>(sql`
+			select updated_at as em from jornada where cliente_id = ${clienteId}
+		`)
+		return rows[0] ? new Date(rows[0].em) : null
+	}
+
 	async ultimaRecusa(clienteId: string): Promise<{ em: Date; motivo: string } | null> {
 		const { rows } = await db.execute<{ em: Date | string; motivo: string }>(sql`
 			select em, dados->>'motivo' as motivo from evento_auditoria

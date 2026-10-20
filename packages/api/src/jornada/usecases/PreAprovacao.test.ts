@@ -147,6 +147,7 @@ describe('as leituras da pré-aprovação no Hub (task 29, frente 4)', () => {
 			'CONTRACHEQUE',
 			'RG_CPF',
 		])
+		expect(doCorretor.enviadaEm).toEqual((await listar.execute({}, corretor)).itens[0]?.enviadaEm ?? null)
 		expect(doCorretor).toMatchObject({
 			podeRevisar: true,
 			podeRecusar: true,

@@ -36,6 +36,8 @@ export const ObterPreAprovacaoOutputSchema = z.object({
 	),
 	devolvidos: z.array(z.object({ tipo: z.enum(TipoDocumento), motivo: z.string().nullable() })),
 	recusa: z.object({ em: z.date(), motivo: z.string() }).nullable(),
+	/** Em análise: quando a leva foi mandada (a régua da fila). */
+	enviadaEm: z.date().nullable(),
 	podeRevisar: z.boolean(),
 	podeRecusar: z.boolean(),
 	podeLiberar: z.boolean(),
@@ -101,6 +103,8 @@ export class ObterPreAprovacao extends Handler<
 			})),
 			devolvidos: leva.devolvidos,
 			recusa: recusada ? await this.leituras.ultimaRecusa(cliente.id.value) : null,
+			// a mesma régua do "enviada em" da fila
+			enviadaEm: emAnalise ? await this.leituras.enviadaEm(cliente.id.value) : null,
 			podeRevisar: emAnalise && usuario.papel === Papel.CORRETOR && corretorId === usuario.id,
 			podeRecusar: emAnalise,
 			podeLiberar: recusada && usuario.papel === Papel.GERENTE,
