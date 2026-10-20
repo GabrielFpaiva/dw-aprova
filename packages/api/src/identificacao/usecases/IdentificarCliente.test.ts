@@ -186,6 +186,13 @@ describe('IdentificarCliente (abre o desafio)', () => {
 			)
 		})
 
+		/** Plano da frente 4, P17: a troca para `2026-11` não trava o app já instalado, que manda a `2026-10`. */
+		it('o app de antes, com os termos 2026-10, ainda entra', async () => {
+			expect((await identificar.execute({ cpf: CPF_NOVO, aceite: { versao: '2026-10' } }, {})).situacao).toBe(
+				'INFORME_CONTATO',
+			)
+		})
+
 		it('versão velha: TERMOS_DESATUALIZADOS', async () => {
 			const erro = (
 				await tryCatchAsync(() => identificar.execute({ cpf: CPF_NOVO, aceite: { versao: '2025-01' } }, {}))

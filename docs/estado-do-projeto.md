@@ -2,7 +2,8 @@
 
 **Escrito em:** 2026-09-09, a partir de `main` em `cd59109`.
 **Atualizado em:** 2026-09-23, a partir de `main` em `f0e185e`.
-**Atualização parcial de 2026-10-20**: o que a task 31 entregou no app (seção 1, parágrafo da task 31).
+**Atualização parcial de 2026-10-20**: o que a task 31 entregou no app (seção 1, parágrafo da task 31) e o que a
+frente 4 da task 29 pôs no código (seção 2, o agregado `identidade` na seção 3 e a seção 5).
 **Atualização parcial de 2026-10-19**, a partir de `main` em `4e669d39`: só o que a frente 3 da task 29 mudou (o
 `packages/app`, o deploy da API e a seção 5 sobre o app). O resto segue como estava em 23/09.
 **Regra deste documento:** só entra o que foi verificado rodando comando ou lendo arquivo.
@@ -88,6 +89,15 @@ de visita (Android) está no código **desligado**: só liga com o APK gerado co
 Gabriel (task 30; `packages/app/README.md`, "Push de visita (Android)"). A Minha compra e a lista de documentos leem a
 última negociação não cancelada, inclusive a do imóvel entregue (#305).
 
+**Task 29, frente 4 (20/10): identidade pela Didit, pré-aprovação e conta.** Depois do código do e-mail, o cliente
+confirma a identidade na 04A (documento e rosto pela Didit, em modal no app; a câmera no APK) e espera a decisão; com
+ela, declara a renda, manda contracheques, extrato e comprovante pelo envio de arquivo e "Manda para a análise". O
+corretor confere ou devolve cada documento no bloco "Pré-aprovação do app" do Hub; a pré-aprovação aprovada leva à
+conta sem senha, e a recusada é ação explícita, com liberação depois da conversa. Enquanto a pré-aprovação não sai, a
+negociação do cliente do app fica travada (`CREDITO_NAO_LIBERADO` com `motivo: 'PRE_APROVACAO'`). **Desligado em
+produção** até o Gabriel pôr as três variáveis `DIDIT_*` no Render: sem elas o app fica no explorar com a faixa "Em
+breve". Passo a passo de ligar: `docs/identidade-didit.md`.
+
 ### Como um agregado é organizado
 
 O molde é `packages/api/src/jornada/`. Cada agregado tem:
@@ -165,6 +175,7 @@ Eram 4 em 09/09. Hoje são **15**, mais o lado de leitura do Hub.
 | `notificacao` | Fila do Hub e e-mail por preferência, com marcar como lida |
 | `rotina` | Rotinas periódicas por `pg_cron` |
 | `titular` | Pedidos do titular (LGPD): fila com prazo de 15 dias e pausa, histórico append-only, correção com aviso ao correspondente e ao corretor, resposta por e-mail. Entrega 2: cópia dos dados em `dados.pdf` + `documentos.zip` carimbados, num bucket privado próprio, com link de 72 h só no e-mail e guarda de 7 dias apagada pela rotina diária. A entrega 3 (eliminação) espera o P.O. |
+| `identidade` | Confirmação de identidade do app pela Didit (task 29, frente 4): `AbrirSessaoDeIdentidade`, `ConsultarSessaoDeIdentidade`, `ReceberAvisoDaDidit` e `AplicarDecisaoDaIdentidade` (a decisão entra na `Jornada` por `identidadeDecidida`, e o `Approved` grava o `RG_CPF` em PDF), mais `ConferirSessoesDeIdentidade` na rotina diária (consulta a sessão sem decisão há mais de uma hora e apaga a sessão e o User na Didit). A porta `ProvaDeVidaProvider` tem o adaptador da Didit, o Mock (só no e2e) e o `NaoConfigurada` (sem as variáveis). Tabela `prova_de_vida` (`0075`) |
 | `hub` | Só leitura: um usecase por tela do Hub |
 
 O molde continua sendo `packages/api/src/jornada/`. A observação de 09/09 sobre `estoque`
@@ -278,6 +289,17 @@ jornada que nasce na verificação do código e a página `/termos` do site; a B
 F o passo a passo do APK e o registro. A linha da 29 no `BACKLOG.md` tem o detalhe, o que fica fora e o incidente da `0074` (19/10).
 Para abrir aos clientes falta só ligar o `APP_DO_CLIENTE_ABERTO=true` no Render, decisão do Gabriel: os termos
 (versão `2026-10`) foram aprovados pela DW em 19/10, e o `CORS_ORIGINS` já tem o domínio do app e `https://localhost`.
+
+**Frente 4 (task 29, no código em 20/10):** a identidade pela Didit e a pré-aprovação, nas PRs #290 (spec e plano),
+#294 e #306 (desenho), #292 (identidade na API, `0075_prova_de_vida`), #299 (pré-aprovação na API,
+`0076_conferido_pelo_corretor`), #300 (adaptador da Didit e rotina), #301 (identidade no app) e #293 (envio de
+arquivo); F2 (pré-aprovação no app), G (Hub) e H (#313, termos `2026-11` e este registro) entram em seguida. Rotas novas:
+`POST`/`GET /identidade/sessao` e `POST /jornada/renda`, `/jornada/analise` e `/jornada/conta` (app, atrás da porta),
+`POST /webhooks/didit` (assinatura HMAC, fora da porta) e, no Hub, `GET /pre-aprovacoes`, `GET /pre-aprovacoes/:clienteId`,
+`POST /pre-aprovacoes/:clienteId/recusa` e `/liberacao` e `POST /pre-aprovacoes/documentos/:id/conferencia` e
+`/devolucao`. Os termos passam a `2026-11` (biometria e Didit); a identificação e o código aceitam ainda a `2026-10`,
+para o app instalado antes da troca seguir entrando, e só a 04A exige a vigente (P17). O que liga: `DIDIT_API_KEY`,
+`DIDIT_WORKFLOW_ID` e `DIDIT_WEBHOOK_SECRET` no Render, com `APP_DO_CLIENTE_ABERTO=true` (`docs/identidade-didit.md`).
 
 **Contenção atual (task 52, camadas 1 e 2):** sem `APP_DO_CLIENTE_ABERTO=true`, as rotas de escrita do app,
 a identificação inclusive, respondem 404 (`shared/http/middlewares/PortaDoApp.ts`). Sem token novo, a
