@@ -4148,11 +4148,13 @@ span.dwhub-painel-acao {
 /* Link de ação em andamento (`aria-busy`): o anel gira ao lado do rótulo, como no `Botao carregando`.
    A linha-ação da A14 ("Abrir um lead") usa o mesmo anel, no fim da linha. */
 .dwhub-link[aria-busy="true"],
-button.dwhub-linha-acao[aria-busy="true"] {
+button.dwhub-linha-acao[aria-busy="true"],
+button.dwhub-notificacao-abrir[aria-busy="true"] {
 	cursor: progress;
 }
 
 button.dwhub-linha-acao[aria-busy="true"]::after,
+button.dwhub-notificacao-abrir[aria-busy="true"]::after,
 .dwhub-link[aria-busy="true"]::after {
 	display: inline-block;
 	width: 11px;

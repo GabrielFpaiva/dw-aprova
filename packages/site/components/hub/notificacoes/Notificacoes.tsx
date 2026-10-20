@@ -1,5 +1,7 @@
 import { CheckCheck, Layers, List, UserCheck } from 'lucide-react'
 import Link from 'next/link'
+import { useRef } from 'react'
+import { GuardaDoFoco } from '@/lib/hub/guardaDoFoco'
 import {
 	type AbaDaCentral,
 	abasDaCentral,
@@ -74,77 +76,93 @@ const ICONE_DO_FILTRO = { assunto: Layers, tipo: List, quem: UserCheck } as cons
  * (A12), que é trilha de evento e não caixa de ninguém (decisão de 23/09).
  */
 export function Notificacoes(props: NotificacoesProps) {
+	/**
+	 * A lista recebe o foco quando a ação tira da página, ou desliga, o controle que o tinha: a linha marcada, o
+	 * botão do cabeçalho com zero não lidas, a barra ou um seletor que some, o "Ver mais" da última página.
+	 */
+	const lista = useRef<HTMLDivElement>(null)
 	return (
 		<TelaHub navbar={{ areas: props.areas, iniciais: props.iniciais }}>
-			<Cabecalho titulo="Notificações" subtitulo="O que chega na sua caixa. Cada aviso leva ao que o gerou.">
-				<Botao
-					variante="secundario"
-					icone={CheckCheck}
-					desabilitado={
-						props.filtrando ? !props.naoLidasNoFiltro || props.recarregando : props.contagem.naoLidas === 0
-					}
-					carregando={props.marcandoTodas}
-					aoClicar={props.aoMarcarTodas}
+			<GuardaDoFoco destino={() => lista.current}>
+				<Cabecalho
+					titulo="Notificações"
+					subtitulo="O que chega na sua caixa. Cada aviso leva ao que o gerou."
 				>
-					{props.filtrando ? 'Marcar estas como lidas' : 'Marcar todas como lidas'}
-				</Botao>
-			</Cabecalho>
-			<Abas
-				abas={abasDaCentral(props.contagem)}
-				ativa={props.aba}
-				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDaCentral)}
-			/>
-			{props.seletores?.length ? (
-				<div className="dwhub-filtros">
-					{props.seletores.map(seletor => (
-						<Seletor
-							key={seletor.chave}
-							variante="chip"
-							icone={ICONE_DO_FILTRO[seletor.chave]}
-							nome={seletor.nome}
-							rotulo={seletor.rotulo}
-							escolhido={seletor.escolhido}
-							opcoes={seletor.opcoes}
-							aoEscolher={id => props.aoFiltrar?.(seletor.chave, id || null)}
-						/>
-					))}
-				</div>
-			) : null}
-			<Painel
-				titulo={props.aba === 'nao-lidas' ? 'Não lidas' : 'Todas'}
-				subtitulo="As mais recentes primeiro"
-			>
-				{props.itens.length === 0 ? (
-					<p className="dwhub-vazio">
-						{props.vazio ??
-							(props.aba === 'nao-lidas'
-								? 'Nenhuma notificação não lida. As lidas ficam em Todas.'
-								: 'Nenhuma notificação ainda.')}
-					</p>
-				) : (
-					<ul className="dwhub-lista dwhub-notificacoes-lista">
-						{props.itens.map(item => (
-							<LinhaDaNotificacao
-								key={item.id}
-								item={item}
-								marcando={props.marcando === item.id}
-								aoAbrir={() => props.aoAbrir?.(item.id)}
-								aoMarcarLida={() => props.aoMarcarLida?.(item.id)}
+					<Botao
+						variante="secundario"
+						icone={CheckCheck}
+						// no meio da própria ação, o andamento é só o `carregando` (#134): o `disabled` tiraria o foco
+						desabilitado={
+							!props.marcandoTodas &&
+							(props.filtrando
+								? !props.naoLidasNoFiltro || props.recarregando
+								: props.contagem.naoLidas === 0)
+						}
+						carregando={props.marcandoTodas}
+						aoClicar={props.aoMarcarTodas}
+					>
+						{props.filtrando ? 'Marcar estas como lidas' : 'Marcar todas como lidas'}
+					</Botao>
+				</Cabecalho>
+				<Abas
+					abas={abasDaCentral(props.contagem)}
+					ativa={props.aba}
+					aoTrocar={aba => props.aoTrocarAba?.(aba as AbaDaCentral)}
+				/>
+				{props.seletores?.length ? (
+					<div className="dwhub-filtros">
+						{props.seletores.map(seletor => (
+							<Seletor
+								key={seletor.chave}
+								variante="chip"
+								icone={ICONE_DO_FILTRO[seletor.chave]}
+								nome={seletor.nome}
+								rotulo={seletor.rotulo}
+								escolhido={seletor.escolhido}
+								opcoes={seletor.opcoes}
+								aoEscolher={id => props.aoFiltrar?.(seletor.chave, id || null)}
 							/>
 						))}
-					</ul>
-				)}
-				{props.erro ? (
-					<p className="dwhub-erro" role="alert">
-						{props.erro}
-					</p>
-				) : null}
-				{props.verMais ? (
-					<div className="dwhub-notificacoes-mais">
-						<LinkDeAcao aoClicar={props.aoVerMais}>Ver mais</LinkDeAcao>
 					</div>
 				) : null}
-			</Painel>
+				<Painel
+					titulo={props.aba === 'nao-lidas' ? 'Não lidas' : 'Todas'}
+					subtitulo="As mais recentes primeiro"
+				>
+					<div ref={lista} tabIndex={-1}>
+						{props.itens.length === 0 ? (
+							<p className="dwhub-vazio">
+								{props.vazio ??
+									(props.aba === 'nao-lidas'
+										? 'Nenhuma notificação não lida. As lidas ficam em Todas.'
+										: 'Nenhuma notificação ainda.')}
+							</p>
+						) : (
+							<ul className="dwhub-lista dwhub-notificacoes-lista">
+								{props.itens.map(item => (
+									<LinhaDaNotificacao
+										key={item.id}
+										item={item}
+										marcando={props.marcando === item.id}
+										aoAbrir={() => props.aoAbrir?.(item.id)}
+										aoMarcarLida={() => props.aoMarcarLida?.(item.id)}
+									/>
+								))}
+							</ul>
+						)}
+					</div>
+					{props.erro ? (
+						<p className="dwhub-erro" role="alert">
+							{props.erro}
+						</p>
+					) : null}
+					{props.verMais ? (
+						<div className="dwhub-notificacoes-mais">
+							<LinkDeAcao aoClicar={props.aoVerMais}>Ver mais</LinkDeAcao>
+						</div>
+					) : null}
+				</Painel>
+			</GuardaDoFoco>
 		</TelaHub>
 	)
 }
