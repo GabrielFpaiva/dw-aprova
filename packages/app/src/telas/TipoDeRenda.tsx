@@ -6,7 +6,12 @@ import { Apoio, Tela, Titulo } from '../ui/Tela'
 import { PASSO_DA_PREAPROVACAO } from './PreAprovacaoIntro'
 
 const OPCOES: { tipo: TipoRenda; icone: typeof Briefcase; titulo: string; apoio: string }[] = [
-	{ tipo: 'FORMAL', icone: Briefcase, titulo: 'Com carteira assinada', apoio: 'Recebo contracheque todo mês' },
+	{
+		tipo: 'FORMAL',
+		icone: Briefcase,
+		titulo: 'Com carteira assinada',
+		apoio: 'Recebo contracheque todo mês',
+	},
 	{
 		tipo: 'INFORMAL',
 		icone: HandCoins,

@@ -8,7 +8,13 @@ export function PreAprovacaoAprovada({ aoCriar }: { aoCriar: () => void }) {
 	return (
 		<Tela acoes={<Botao onClick={aoCriar}>Criar meu acesso</Botao>}>
 			<div className="flex flex-col gap-4.5 px-6 pt-15.5">
-				<img src="/mascote/pre-aprovacao-aprovada.png" alt="" width={342} height={220} className="h-auto w-full" />
+				<img
+					src="/mascote/pre-aprovacao-aprovada.png"
+					alt=""
+					width={342}
+					height={220}
+					className="h-auto w-full"
+				/>
 				<Titulo>Pré-aprovação concluída!</Titulo>
 				<Apoio>Seus documentos foram aprovados. Agora é só criar o seu acesso.</Apoio>
 				<div className="h-px bg-divider" />

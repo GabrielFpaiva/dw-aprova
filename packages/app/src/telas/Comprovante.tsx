@@ -20,7 +20,15 @@ type Props = {
 }
 
 /** 05E · Comprovante de residência (`tNssP`): o que serve, e o envio por foto ou por arquivo. */
-export function Comprovante({ progresso, ocupado = false, erro, aoEnviarFoto, aoEnviarArquivo, aoVoltar, campos }: Props) {
+export function Comprovante({
+	progresso,
+	ocupado = false,
+	erro,
+	aoEnviarFoto,
+	aoEnviarArquivo,
+	aoVoltar,
+	campos,
+}: Props) {
 	return (
 		<Tela
 			voltar={aoVoltar}
@@ -50,12 +58,7 @@ export function Comprovante({ progresso, ocupado = false, erro, aoEnviarFoto, ao
 			<div className="flex flex-col gap-4 px-6 pt-3.5">
 				<Titulo menor>Comprovante de residência</Titulo>
 				<Apoio>Uma conta dos últimos três meses, com o seu endereço.</Apoio>
-				<CartaoDeDocumento
-					nome="Comprovante de residência"
-					situacao="Enviar"
-					tom="falta"
-					ocupado={ocupado}
-				/>
+				<CartaoDeDocumento nome="Comprovante de residência" situacao="Enviar" tom="falta" ocupado={ocupado} />
 				<h2 className="font-bold text-campo text-ink leading-item">Serve qualquer uma destas</h2>
 				<div className="flex flex-col gap-2.5">
 					<Dica icone={Droplet}>Conta de água</Dica>

@@ -8,7 +8,10 @@ import { Apoio, Tela, Titulo } from '../ui/Tela'
 import { PASSO_DA_PREAPROVACAO } from './PreAprovacaoIntro'
 
 const TEXTO: Record<DocumentoDaRenda, { titulo: string; apoio: string }> = {
-	CONTRACHEQUE: { titulo: 'Seus dois últimos contracheques', apoio: 'Pode ser foto ou arquivo em PDF — um de cada mês.' },
+	CONTRACHEQUE: {
+		titulo: 'Seus dois últimos contracheques',
+		apoio: 'Pode ser foto ou arquivo em PDF — um de cada mês.',
+	},
 	EXTRATO_BANCARIO: {
 		titulo: 'Seu extrato bancário',
 		apoio: 'Pode ser foto ou arquivo em PDF, do banco que você mais usa.',
@@ -31,7 +34,17 @@ type Props = {
 }
 
 /** 05C · Contracheques (`p1ToRR`) e 05D · Extrato bancário (`IqsYK`): uma vaga por documento; a vaga que falta envia. */
-export function DocumentosDaRenda({ tipo, vagas, progresso, enviando = null, erro, aoEnviar, aoContinuar, aoVoltar, campo }: Props) {
+export function DocumentosDaRenda({
+	tipo,
+	vagas,
+	progresso,
+	enviando = null,
+	erro,
+	aoEnviar,
+	aoContinuar,
+	aoVoltar,
+	campo,
+}: Props) {
 	const completo = vagas.every(v => v.enviado)
 	return (
 		<Tela

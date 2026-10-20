@@ -11,6 +11,7 @@ import {
 	abrirIdentidade,
 	abrirImovel,
 	abrirInteresse,
+	abrirRecusa,
 	irParaAba,
 	sairDaAnalise,
 	voltarAoExplorar,
@@ -89,7 +90,13 @@ export function RotaDoExplorar(): JSX.Element {
 			busca={busca}
 			aoBuscar={setBusca}
 			faixa={faixa}
-			aoAgirNaFaixa={faixa === 'CONFIRME_A_IDENTIDADE' ? () => void abrirIdentidade(router) : undefined}
+			aoAgirNaFaixa={
+				faixa === 'CONFIRME_A_IDENTIDADE'
+					? () => void abrirIdentidade(router)
+					: faixa === 'RECUSADA'
+						? () => void abrirRecusa(router)
+						: undefined
+			}
 			aoAbrir={id => void abrirImovel(router, id)}
 			aoIrPara={caminho => void irParaAba(router, caminho)}
 		/>

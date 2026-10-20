@@ -8,9 +8,19 @@ import { Apoio, Tela, Titulo } from '../ui/Tela'
 export const PASSO_DA_PREAPROVACAO = 'Etapa 2 de 3'
 
 /** 05A · Pré-aprovação — introdução (`FEnhe`): o que vem a seguir, com a identidade já validada. */
-export function PreAprovacaoIntro({ aoContinuar, aoVoltar }: { aoContinuar: () => void; aoVoltar: () => void }) {
+export function PreAprovacaoIntro({
+	aoContinuar,
+	aoVoltar,
+}: {
+	aoContinuar: () => void
+	aoVoltar: () => void
+}) {
 	return (
-		<Tela voltar={aoVoltar} passo={PASSO_DA_PREAPROVACAO} acoes={<Botao onClick={aoContinuar}>Começar a enviar</Botao>}>
+		<Tela
+			voltar={aoVoltar}
+			passo={PASSO_DA_PREAPROVACAO}
+			acoes={<Botao onClick={aoContinuar}>Começar a enviar</Botao>}
+		>
 			<div className="flex flex-col gap-4 px-6 pt-2">
 				<img src="/mascote/pre-aprovacao.png" alt="" width={342} height={160} className="h-auto w-full" />
 				<Titulo>Falta pouco para a pré-aprovação</Titulo>

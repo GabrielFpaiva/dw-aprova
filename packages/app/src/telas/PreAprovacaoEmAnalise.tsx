@@ -11,7 +11,9 @@ export function PreAprovacaoEmAnalise({ aoVerImoveis }: { aoVerImoveis: () => vo
 		<main className="topo-seguro pe-seguro flex min-h-full flex-col bg-bg-warm">
 			<div className="flex flex-1 flex-col justify-center gap-5 px-8">
 				<img src="/mascote/analise.png" alt="" width={326} height={220} className="h-auto w-full" />
-				<h1 className="font-bold text-ink text-titulo-menor">Estamos analisando seus documentos com segurança</h1>
+				<h1 className="font-bold text-ink text-titulo-menor">
+					Estamos analisando seus documentos com segurança
+				</h1>
 				<p className="text-apoio text-ink-soft">
 					Pode levar até um dia útil. Você pode fechar o aplicativo — a gente avisa por e-mail assim que tiver
 					novidade.

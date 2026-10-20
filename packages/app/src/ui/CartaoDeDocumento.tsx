@@ -23,7 +23,16 @@ type Props = {
  * `C2 · Item Documento` (`cX8y8`) inteiro: o cartão branco com a borda `divider` (1,5 no pen, fora da escala: 2, como
  * na 20.1), o `ItemDeDocumento` e, no fim, a seta ou o check. A vaga que falta é o próprio botão de enviar.
  */
-export function CartaoDeDocumento({ nome, situacao, tom, icone, fim = 'seta', aoTocar, ocupado = false, children }: Props) {
+export function CartaoDeDocumento({
+	nome,
+	situacao,
+	tom,
+	icone,
+	fim = 'seta',
+	aoTocar,
+	ocupado = false,
+	children,
+}: Props) {
 	const conteudo = (
 		<>
 			<div className="min-w-0 flex-1">

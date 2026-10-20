@@ -1077,7 +1077,11 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 
 	it('a guarda leva a 05A depois da identidade, e a 05C quando a renda já foi escolhida', async () => {
 		const router = await montarCom('/', {
-			obterJornada: async () => ({ ...pendente(), estado: 'IDENTIDADE_CONFIRMADA', telaAtual: '05A-preaprovacao-introducao' }),
+			obterJornada: async () => ({
+				...pendente(),
+				estado: 'IDENTIDADE_CONFIRMADA',
+				telaAtual: '05A-preaprovacao-introducao',
+			}),
 		})
 		await esperarAte(() => naTela('Falta pouco para a pré-aprovação'))
 		expect(router.state.location.pathname).toBe('/pre-aprovacao')
@@ -1085,11 +1089,15 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 
 	it('05A → 05B; dois toques numa opção gravam a renda uma vez e levam aos documentos', async () => {
 		let pedidos = 0
-		let renda: string | null = null
+		let renda = null as string | null
 		await montarCom('/pre-aprovacao', {
 			obterJornada: async () =>
 				renda
-					? pendente({ documentosEnviados: 0, comprovanteEnviado: false, faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 2 }] })
+					? pendente({
+							documentosEnviados: 0,
+							comprovanteEnviado: false,
+							faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 2 }],
+						})
 					: { ...pendente(), estado: 'IDENTIDADE_CONFIRMADA', telaAtual: '05A-preaprovacao-introducao' },
 			informarRenda: async (p: { tipo: string }) => {
 				pedidos++
@@ -1107,6 +1115,55 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 		await esperarAte(() => naTela('Seus dois últimos contracheques'))
 		expect(pedidos).toBe(1)
 		expect(renda).toBe('FORMAL')
+	})
+
+	it('a seta da 05C volta à 05B, e a renda trocada leva aos documentos de novo', async () => {
+		let renda = 'FORMAL'
+		const router = await montarCom('/pre-aprovacao/documentos', {
+			obterJornada: async () =>
+				renda === 'FORMAL'
+					? pendente({
+							documentosEnviados: 0,
+							comprovanteEnviado: false,
+							faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 2 }],
+						})
+					: pendente({ tipoRenda: 'INFORMAL', documentosExigidos: 0, comprovanteEnviado: false }),
+			informarRenda: async (p: { tipo: string }) => {
+				renda = p.tipo
+				return { estado: 'DOCUMENTOS_PENDENTES', telaAtual: '05C-documentos-clt' }
+			},
+		})
+		await esperarAte(() => naTela('Seus dois últimos contracheques'))
+		;(document.querySelector('button[aria-label="Voltar"]') as HTMLButtonElement).click()
+		await esperarAte(() => naTela('Como você recebe seu dinheiro?'))
+		expect(router.state.location.pathname).toBe('/pre-aprovacao')
+		const sem = await esperarAte(() =>
+			[...document.querySelectorAll('button')].find(b => b.textContent?.includes('Sem carteira assinada')),
+		)
+		sem.click()
+		await esperarAte(() => naTela('Comprovante de residência'))
+		expect(router.state.location.pathname).toBe('/pre-aprovacao/documentos')
+	})
+
+	it('a etapa que já mudou (o Hub mexeu) relê a jornada e segue a guarda', async () => {
+		let mudou = false
+		const router = await montarCom('/pre-aprovacao', {
+			obterJornada: async () =>
+				mudou
+					? { ...pendente(), estado: 'EM_ANALISE', telaAtual: '13-explorar' }
+					: { ...pendente(), estado: 'IDENTIDADE_CONFIRMADA', telaAtual: '05A-preaprovacao-introducao' },
+			informarRenda: async () => {
+				mudou = true
+				throw new ErroDaApi(409, 'TRANSICAO_INVALIDA')
+			},
+		})
+		;(await esperarAte(() => botaoPorNome('Começar a enviar'))).click()
+		;(
+			await esperarAte(() =>
+				[...document.querySelectorAll('button')].find(b => b.textContent?.includes('Com carteira assinada')),
+			)
+		).click()
+		await esperarAte(() => router.state.location.pathname === '/explorar')
 	})
 
 	it('o extrato que falta (#297) abre a 05D', async () => {
