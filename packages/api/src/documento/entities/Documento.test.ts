@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
-import type { BaseError } from '@shared/types/BaseError'
+import { BaseError } from '@shared/types/BaseError'
 import { Documento } from './Documento'
 
 const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
@@ -171,6 +171,37 @@ describe('Documento', () => {
  * Task 89 (reunião de 08/10): o documento fora da lista padrão. O arquivo é um `PERSONALIZADO` que
  * aponta para a vaga e leva o nome e a descrição dela; os tipos da lista não têm vaga.
  */
+/**
+ * A conferência do corretor na pré-aprovação do app (task 29, frente 4; o Gabriel, sobre a #297, em 20/10): conta para
+ * liberar a pré-aprovação, e o documento segue esperando o correspondente aprovar.
+ */
+describe('Documento conferido pelo corretor', () => {
+	it('conferir não aprova: o documento segue aguardando a revisão do correspondente', () => {
+		const d = pronto()
+		d.conferirPeloCorretor(new Date(Date.UTC(2026, 9, 20, 12)))
+		expect(d.situacao).toBe(SituacaoDocumento.AGUARDANDO_REVISAO)
+		expect(d.conferidoPeloCorretorEm).toEqual(new Date(Date.UTC(2026, 9, 20, 12)))
+		expect(d.revisadoPor).toBeNull()
+		d.aprovar(REVISOR)
+		expect(d.situacao).toBe(SituacaoDocumento.APROVADO)
+	})
+
+	it('a segunda conferência não muda a hora da primeira', () => {
+		const d = pronto()
+		d.conferirPeloCorretor(new Date(Date.UTC(2026, 9, 20, 12)))
+		d.conferirPeloCorretor(new Date(Date.UTC(2026, 9, 21, 12)))
+		expect(d.conferidoPeloCorretorEm).toEqual(new Date(Date.UTC(2026, 9, 20, 12)))
+	})
+
+	it('só o que aguarda revisão se confere', () => {
+		const enviando = novo()
+		expect(() => enviando.conferirPeloCorretor(new Date())).toThrow(BaseError)
+		const devolvido = pronto()
+		devolvido.devolver(REVISOR, 'Cortado')
+		expect(() => devolvido.conferirPeloCorretor(new Date())).toThrow(BaseError)
+	})
+})
+
 describe('Documento personalizado', () => {
 	const VAGA = {
 		id: '7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f',

@@ -222,15 +222,18 @@ function contrato(nome: string, repositorio: () => DocumentoRepository, preparar
 					origem: OrigemDocumento.APP,
 					anexadoPor: null,
 				})
+			// a leva inteira enviada antes da revisão; só o envio do app depois da devolução a fecharia (task 29, frente 4)
 			const primeiro = contracheque()
 			primeiro.confirmarEnvio()
-			primeiro.devolver(CORRETOR_ID, 'ilegível')
 			await repo.save(primeiro)
 			for (let i = 0; i < 3; i++) {
 				const outro = contracheque()
 				outro.confirmarEnvio()
 				await repo.save(outro)
 			}
+			await Bun.sleep(5)
+			primeiro.devolver(CORRETOR_ID, 'ilegível')
+			await repo.save(primeiro)
 
 			expect((await repo.findDevolvidosEmAberto(recorte, PAGINA_INTEIRA)).map(d => d.id.value)).toEqual([
 				primeiro.id.value,
@@ -266,7 +269,7 @@ function contrato(nome: string, repositorio: () => DocumentoRepository, preparar
 		it('duas devoluções e um reenvio: fecha só a mais antiga', async () => {
 			const repo = repositorio()
 			const recorte = { negociacaoIds: [NEGOCIACAO_ID], clienteIdsDoOnboarding: [CLIENTE_ID] }
-			const devolvidoDoOnboarding = () => {
+			const doOnboarding = () => {
 				const d = criar({
 					negociacaoId: null,
 					tipo: TipoDocumento.CONTRACHEQUE,
@@ -274,16 +277,22 @@ function contrato(nome: string, repositorio: () => DocumentoRepository, preparar
 					anexadoPor: null,
 				})
 				d.confirmarEnvio()
-				d.devolver(CORRETOR_ID, 'ilegível')
 				return d
 			}
 			// Um instante entre cada um: no mesmo milissegundo, a ordem cairia no desempate pelo id, que é
 			// aleatório, e "a mais antiga" mudaria de uma execução para outra.
-			const primeira = devolvidoDoOnboarding()
+			const primeira = doOnboarding()
 			await repo.save(primeira)
 			await Bun.sleep(5)
-			const segunda = devolvidoDoOnboarding()
+			const segunda = doOnboarding()
 			await repo.save(segunda)
+			await Bun.sleep(5)
+			// as duas devolvidas na mesma revisão, depois de enviadas (task 29, frente 4: o envio do app depois da
+			// devolução é reenvio dela)
+			for (const d of [primeira, segunda]) {
+				d.devolver(CORRETOR_ID, 'ilegível')
+				await repo.save(d)
+			}
 			await Bun.sleep(5)
 			const reenvio = criar({ tipo: TipoDocumento.CONTRACHEQUE })
 			reenvio.confirmarEnvio()

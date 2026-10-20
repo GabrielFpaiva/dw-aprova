@@ -103,6 +103,24 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	editar_contato_do_cliente: { titulo: 'Contato do cliente editado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	cadastrar_cliente: { titulo: 'Cliente cadastrado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	declarar_renda: { titulo: 'Renda declarada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	// a renda que o próprio cliente declarou no app (task 29, frente 4)
+	informar_renda: { titulo: 'Renda informada no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	enviar_para_analise: {
+		titulo: 'Documentos mandados para a pré-aprovação no app',
+		tipo: 'DOCUMENTO_ANEXADO',
+	},
+	recusar_pre_aprovacao: { titulo: 'Pré-aprovação recusada', tipo: 'ACESSO_NEGADO' },
+	// a revisão do corretor na pré-aprovação do app: conferir não aprova (o correspondente aprova depois, #297)
+	conferir_documento_da_pre_aprovacao: {
+		titulo: 'Documento conferido na pré-aprovação',
+		tipo: 'DOCUMENTO_ANEXADO',
+	},
+	devolver_documento_da_pre_aprovacao: {
+		titulo: 'Documento devolvido na pré-aprovação',
+		tipo: 'ACESSO_NEGADO',
+	},
+	criar_conta: { titulo: 'Conta criada no app', tipo: 'TROCA_APROVADA' },
+	liberar_pre_aprovacao_recusada: { titulo: 'Conta liberada depois da recusa', tipo: 'TROCA_APROVADA' },
 	iniciar_jornada: { titulo: 'Jornada iniciada no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	// o passo do app depois do CPF (task 58); o título da liberação depende dos dados (`leituraDaAcao`)
 	liberar_jornada_sem_consulta: { titulo: 'Passo do app depois do CPF', tipo: 'CORRESPONDENTE_ATRIBUIDO' },

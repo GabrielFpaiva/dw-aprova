@@ -132,7 +132,7 @@ export class Jornada extends AggregateRoot {
 		return this.enviados
 	}
 
-	/** Quantos documentos de renda a entrada pede para esta renda (task 29, frente 2): 2, ou 0 para o informal. */
+	/** Quantos documentos de renda a entrada pede para esta renda (`documentosDeRendaNaEntrada`). */
 	documentosExigidos(renda: TipoRenda | null): number {
 		return documentosDeRendaNaEntrada(renda)
 	}
@@ -259,9 +259,13 @@ export class Jornada extends AggregateRoot {
 		this.enviados = Math.min(this.enviados + 1, MAXIMO_DE_DOCUMENTOS_NA_ENTRADA)
 	}
 
-	/** Os contracheques da renda e o comprovante de residência (frente 4, decisão 5). */
-	enviarParaAnalise(renda: TipoRenda | null, comprovanteEnviado: boolean): void {
-		if (this.enviados < this.documentosExigidos(renda) || !comprovanteEnviado) {
+	/**
+	 * Os documentos de renda e o comprovante de residência (frente 4, decisão 5). `rendaCompleta` é a conferência tipo
+	 * a tipo da primeira leva (`primeiraLevaDoApp`): com o extrato na leva (task 105), o contador sozinho não sabe se o
+	 * que chegou foi um contracheque a mais ou o extrato.
+	 */
+	enviarParaAnalise(renda: TipoRenda | null, comprovanteEnviado: boolean, rendaCompleta = true): void {
+		if (this.enviados < this.documentosExigidos(renda) || !comprovanteEnviado || !rendaCompleta) {
 			throw new BaseError<DomainErrors>('DOCUMENTOS_INCOMPLETOS')
 		}
 		this.transicionar(EstadoJornada.EM_ANALISE)
@@ -275,12 +279,12 @@ export class Jornada extends AggregateRoot {
 	}
 
 	/**
-	 * Algum documento da primeira leva voltou. Só os contracheques devolvidos descontam: o comprovante não entra na
-	 * contagem da jornada (frente 4).
+	 * Algum documento da primeira leva voltou. Só os de renda devolvidos descontam (contracheque ou extrato): o
+	 * comprovante não entra na contagem da jornada (frente 4).
 	 */
-	preAprovacaoPendente(contrachequesDevolvidos: number): void {
+	preAprovacaoPendente(rendaDevolvida: number): void {
 		this.transicionar(EstadoJornada.PENDENTE)
-		this.enviados = Math.max(this.enviados - contrachequesDevolvidos, 0)
+		this.enviados = Math.max(this.enviados - rendaDevolvida, 0)
 		this.transicionar(EstadoJornada.DOCUMENTOS_PENDENTES)
 	}
 
@@ -288,9 +292,9 @@ export class Jornada extends AggregateRoot {
 	 * O documento de identidade voltou na revisão (frente 4, R4): o rosto foi comparado com ele, então a identidade
 	 * recomeça numa sessão nova da Didit. A renda (do cliente) e os outros documentos ficam.
 	 */
-	identidadeDevolvida(contrachequesDevolvidos: number): void {
+	identidadeDevolvida(rendaDevolvida: number): void {
 		if (this.estadoAtual !== EstadoJornada.EM_ANALISE) throw new BaseError<DomainErrors>('TRANSICAO_INVALIDA')
-		this.enviados = Math.max(this.enviados - contrachequesDevolvidos, 0)
+		this.enviados = Math.max(this.enviados - rendaDevolvida, 0)
 		this.transicionar(EstadoJornada.PODE_CONTINUAR)
 	}
 

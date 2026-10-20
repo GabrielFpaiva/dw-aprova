@@ -528,6 +528,20 @@ describe('Jornada', () => {
 			expect(() => j.enviarParaAnalise(TipoRenda.FORMAL, false)).toThrow(BaseError)
 		})
 
+		/**
+		 * O Gabriel, sobre a #297 (20/10): com o extrato na primeira leva, a renda da entrada pode ter dois tipos, e o
+		 * contador da jornada não sabe qual chegou. A análise confere tipo a tipo (`rendaCompleta`, da primeira leva).
+		 */
+		it('com a renda de algum tipo faltando não vai para a análise, mesmo com o contador cheio', () => {
+			const j = ateIdentidadeConfirmada()
+			j.rendaInformada(TipoRenda.FORMAL)
+			j.registrarDocumentoDeRenda()
+			j.registrarDocumentoDeRenda()
+			expect(() => j.enviarParaAnalise(TipoRenda.FORMAL, true, false)).toThrow(BaseError)
+			j.enviarParaAnalise(TipoRenda.FORMAL, true, true)
+			expect(j.estado).toBe(EstadoJornada.EM_ANALISE)
+		})
+
 		it('o informal vai para a análise só com o comprovante', () => {
 			const j = ateIdentidadeConfirmada()
 			j.rendaInformada(TipoRenda.INFORMAL)

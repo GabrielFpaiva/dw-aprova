@@ -1,4 +1,10 @@
-import { AvaliarCreditoDaJornada, ObterJornada } from '@jornada/usecases'
+import {
+	AvaliarCreditoDaJornada,
+	CriarConta,
+	EnviarParaAnalise,
+	InformarRenda,
+	ObterJornada,
+} from '@jornada/usecases'
 import type { RouteRegistrar } from '@shared/http/App'
 import { portaDoApp } from '@shared/http/middlewares/PortaDoApp'
 
@@ -16,5 +22,23 @@ export const rotasExternas: RouteRegistrar = rota => {
 		// fechada enquanto não há app (task 52); a leitura acima fica: sem token novo, não há o que ler
 		middlewares: [portaDoApp],
 		erros: { JORNADA_NAO_ENCONTRADA: 404 },
+	})
+
+	/** A 05B (task 29, frente 4): o cliente declara a renda. */
+	rota.post('/jornada/renda', InformarRenda, {
+		middlewares: [portaDoApp],
+		erros: { JORNADA_NAO_ENCONTRADA: 404, TRANSICAO_INVALIDA: 409, RENDA_INVALIDA: 422 },
+	})
+
+	/** O "Mandar para a análise" da 05F (task 29, frente 4). Repetido em `EM_ANALISE`, devolve o estado. */
+	rota.post('/jornada/analise', EnviarParaAnalise, {
+		middlewares: [portaDoApp],
+		erros: { JORNADA_NAO_ENCONTRADA: 404, DOCUMENTOS_INCOMPLETOS: 409, TRANSICAO_INVALIDA: 409 },
+	})
+
+	/** A 05K (task 29, frente 4): o nome e o WhatsApp, sem senha. Repetido em `CONTA_CRIADA`, devolve o estado. */
+	rota.post('/jornada/conta', CriarConta, {
+		middlewares: [portaDoApp],
+		erros: { JORNADA_NAO_ENCONTRADA: 404, TRANSICAO_INVALIDA: 409, TELEFONE_DE_OUTRO_LEAD: 409 },
 	})
 }

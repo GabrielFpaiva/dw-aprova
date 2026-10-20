@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { EventoDoHistorico, SituacaoDocumento } from '@documento/enums'
+import { devolucoesEmAberto } from './devolucoesEmAberto'
 import {
 	ACOES_DO_HISTORICO,
 	type DocumentoNaVaga,
@@ -147,6 +148,41 @@ describe('vagasDoHistorico — de que vaga é cada documento (review da #150)', 
 		])
 
 		expect(Object.fromEntries(vagas)).toEqual({ c1: 'c1', c2: 'c2', c3: 'c1' })
+	})
+
+	/**
+	 * Revisor da #299 (P16): o envio do app depois da devolução de um documento sem negociação é o reenvio dela, na
+	 * mesma régua do `devolucoesEmAberto`; a devolução de documento da negociação segue fechando só com o anexo.
+	 */
+	it('o envio do app continua a vaga do devolvido sem negociação, e não a do devolvido da negociação', () => {
+		expect(
+			Object.fromEntries(
+				vagasDoHistorico([
+					doc('c1', 1, SituacaoDocumento.DEVOLVIDO, { comNegociacao: false, devolvidoEm: 2 }),
+					doc('c2', 3, SituacaoDocumento.AGUARDANDO_REVISAO, { comNegociacao: false, doApp: true }),
+				]),
+			),
+		).toEqual({ c1: 'c1', c2: 'c1' })
+		expect(
+			Object.fromEntries(
+				vagasDoHistorico([
+					doc('c1', 1, SituacaoDocumento.DEVOLVIDO, { devolvidoEm: 2 }),
+					doc('c2', 3, SituacaoDocumento.AGUARDANDO_REVISAO, { comNegociacao: false, doApp: true }),
+				]),
+			),
+		).toEqual({ c1: 'c1', c2: 'c2' })
+	})
+
+	it('a fila de correções e o histórico dizem o mesmo do reenvio pelo app', () => {
+		const documentos = [
+			doc('c1', 1, SituacaoDocumento.DEVOLVIDO, { comNegociacao: false, devolvidoEm: 2 }),
+			doc('c2', 3, SituacaoDocumento.AGUARDANDO_REVISAO, { comNegociacao: false, doApp: true }),
+		]
+		const vagas = vagasDoHistorico(documentos)
+		const abertas = devolucoesEmAberto(documentos.map(d => ({ ...d, clienteId: 'cliente' })))
+		// fechada na fila de correções, e o reenvio na mesma linha do tempo do devolvido
+		expect([...abertas]).toEqual([])
+		expect(vagas.get('c2')).toBe(vagas.get('c1'))
 	})
 
 	it('cada tipo tem as suas vagas', () => {

@@ -61,6 +61,9 @@ const ESCRITAS_DO_APP: { caminho: string; corpo: Record<string, unknown> }[] = [
 	{ caminho: '/dispositivos', corpo: { token: 'push-token', plataforma: 'ANDROID' } },
 	{ caminho: '/dispositivos/remocao', corpo: { token: 'push-token' } },
 	{ caminho: '/identidade/sessao', corpo: { consentimento: ACEITE } },
+	{ caminho: '/jornada/renda', corpo: { tipo: 'FORMAL' } },
+	{ caminho: '/jornada/analise', corpo: {} },
+	{ caminho: '/jornada/conta', corpo: { nome: 'Maria', whatsapp: '83998765432' } },
 ]
 
 describe('porta do app do cliente (APP_DO_CLIENTE_ABERTO)', () => {

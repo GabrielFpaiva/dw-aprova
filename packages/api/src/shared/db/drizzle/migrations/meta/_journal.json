@@ -519,6 +519,13 @@
       "when": 1792439243158,
       "tag": "0075_prova_de_vida",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1792498706891,
+      "tag": "0076_conferido_pelo_corretor",
+      "breakpoints": true
     }
   ]
 }

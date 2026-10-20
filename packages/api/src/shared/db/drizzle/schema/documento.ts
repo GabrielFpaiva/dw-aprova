@@ -154,6 +154,11 @@ export const documento = pgTable(
 		revisadoEm: timestamp('revisado_em', { withTimezone: true }),
 		motivoDevolucao: text('motivo_devolucao'),
 		/**
+		 * Quando o corretor conferiu o documento na pré-aprovação do app (task 29, frente 4; o Gabriel, sobre a #297):
+		 * conta para liberar a pré-aprovação, e o documento segue esperando a aprovação do correspondente.
+		 */
+		conferidoPeloCorretorEm: timestamp('conferido_pelo_corretor_em', { withTimezone: true }),
+		/**
 		 * A vaga personalizada que este arquivo preenche (task 89), e a cópia do nome e da descrição dela.
 		 * Os três juntos, nulos nos tipos da lista padrão: ver o `CHECK` abaixo.
 		 */

@@ -5,6 +5,7 @@ import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import { jornada, lead } from '@shared/db/drizzle/schema'
+import { MockProvaDeVidaProvider, ProvaDeVidaProvider } from '@shared/provaDeVida'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
@@ -26,6 +27,16 @@ import { NovaNegociacao } from './NovaNegociacao'
 const corretor = { usuario: { id: CORRETOR_ID, email: 'corretor@dw.com', papel: Papel.CORRETOR } }
 const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 
+/**
+ * A porta da identidade de mentira, desligada por padrão: estes testes são do Hub de antes da frente 4 da task 29. O
+ * caso da pré-aprovação liga a Didit e confere a trava do app.
+ */
+const PROVA_DE_VIDA = {
+	mock: [{ token: ProvaDeVidaProvider, instance: MockProvaDeVidaProvider }],
+	integration: [{ token: ProvaDeVidaProvider, instance: MockProvaDeVidaProvider }],
+	real: [{ token: ProvaDeVidaProvider, instance: MockProvaDeVidaProvider }],
+}
+
 describe('hub · B07 nova negociação', () => {
 	let bed: TestBed
 	let empreendimentoId: string
@@ -45,12 +56,16 @@ describe('hub · B07 nova negociação', () => {
 		})
 
 	beforeAll(async () => {
-		bed = await TestBed.create('integration', { registries: [INSTANCE_REGISTRY], tables: TABELAS })
+		bed = await TestBed.create('integration', {
+			registries: [INSTANCE_REGISTRY, PROVA_DE_VIDA],
+			tables: TABELAS,
+		})
 	})
 
 	beforeEach(async () => {
 		await bed.reset()
 		await semearEquipeCompleta()
+		bed.resolve<MockProvaDeVidaProvider>(ProvaDeVidaProvider).configurado = false
 		empreendimentoId = (await criarEmpreendimento({ nome: 'Reserva do Vale' })).id
 		proximo = 0
 	})
@@ -177,6 +192,45 @@ describe('hub · B07 nova negociação', () => {
 			expect(opcoes[0]?.disponivel).toBe(motivo === null)
 			expect(opcoes[0]?.motivo).toBe(motivo)
 		}
+	})
+
+	/** Task 29, frente 4 (decisão 4, plano P5): a B07 diz o mesmo que o `exigirCreditoLiberado`. */
+	it('o cliente do app sem a pré-aprovação, com a Didit, não tem unidade escolhível', async () => {
+		bed.resolve<MockProvaDeVidaProvider>(ProvaDeVidaProvider).configurado = true
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Do app', origem: 'APP' })
+		await db.insert(jornada).values({ id: randomUUID(), clienteId: cliente.id, estado: 'EM_ANALISE' })
+		await criarInteresse({
+			clienteId: cliente.id,
+			unidadeId: (await unidade()).id,
+			corretorId: CORRETOR_ID,
+			estado: 'UNIDADE_ESCOLHIDA',
+		})
+
+		const lida = await ler(cliente.id)
+
+		expect(lida.preAprovacaoPendente).toBe(true)
+		expect(lida.opcoes[0]).toMatchObject({ disponivel: false, motivo: 'Pré-aprovação do app pendente' })
+	})
+
+	/**
+	 * Review do Codex na #299: o cliente do app de antes, parado no bloqueio do bureau, cai primeiro na trava do bureau
+	 * (`exigirCreditoLiberado`, sem o motivo da pré-aprovação). A B07 diz o mesmo, e não manda revisar a pré-aprovação.
+	 */
+	it('o cliente do app bloqueado pelo bureau, com a Didit, diz o lead e não a pré-aprovação', async () => {
+		bed.resolve<MockProvaDeVidaProvider>(ProvaDeVidaProvider).configurado = true
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Do app, antigo', origem: 'APP' })
+		await db.insert(jornada).values({ id: randomUUID(), clienteId: cliente.id, estado: 'BLOQUEADO_CORRETOR' })
+		await criarInteresse({
+			clienteId: cliente.id,
+			unidadeId: (await unidade()).id,
+			corretorId: CORRETOR_ID,
+			estado: 'UNIDADE_ESCOLHIDA',
+		})
+
+		const lida = await ler(cliente.id)
+
+		expect(lida.preAprovacaoPendente).toBe(false)
+		expect(lida.opcoes[0]).toMatchObject({ disponivel: false, motivo: 'Lead não liberado' })
 	})
 
 	/**
