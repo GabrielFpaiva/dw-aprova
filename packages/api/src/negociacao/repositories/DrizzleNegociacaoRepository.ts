@@ -1,12 +1,12 @@
 import type { PreferenciaAndar } from '@estoque/enums'
 import { Negociacao } from '@negociacao/entities'
-import { ETAPAS_TERMINAIS, type EtapaNegociacao } from '@negociacao/enums'
+import { ETAPAS_TERMINAIS, EtapaNegociacao } from '@negociacao/enums'
 import type { EscopoDeNegociacoes } from '@negociacao/objects'
 import { db } from '@shared/db/drizzle'
 import { negociacao as negociacaoTable } from '@shared/db/drizzle/schema'
 import type { Pagina } from '@shared/objects'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, asc, desc, eq, notInArray, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, ne, notInArray, type SQL } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { type DonoDeNegociacoes, NegociacaoRepository } from './NegociacaoRepository'
 
@@ -67,6 +67,18 @@ export class DrizzleNegociacaoRepository extends NegociacaoRepository {
 
 	async findAtivaDoCliente(clienteId: string, tx?: Transaction): Promise<Negociacao | null> {
 		return this.ativa(eq(negociacaoTable.clienteId, clienteId), tx)
+	}
+
+	async findUltimaNaoCanceladaDoCliente(clienteId: string, tx?: Transaction): Promise<Negociacao | null> {
+		const [row] = await (tx ?? db)
+			.select()
+			.from(negociacaoTable)
+			.where(
+				and(eq(negociacaoTable.clienteId, clienteId), ne(negociacaoTable.etapa, EtapaNegociacao.CANCELADA)),
+			)
+			.orderBy(desc(negociacaoTable.createdAt), asc(negociacaoTable.id))
+			.limit(1)
+		return row ? toEntity(row) : null
 	}
 
 	async findAtivaDaUnidade(unidadeId: string, tx?: Transaction): Promise<Negociacao | null> {

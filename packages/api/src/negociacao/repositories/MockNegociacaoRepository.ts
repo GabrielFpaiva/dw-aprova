@@ -1,4 +1,5 @@
 import { Negociacao } from '@negociacao/entities'
+import { EtapaNegociacao } from '@negociacao/enums'
 import type { EscopoDeNegociacoes } from '@negociacao/objects'
 import type { Pagina } from '@shared/objects'
 import { injectable } from 'tsyringe-neo'
@@ -52,6 +53,14 @@ export class MockNegociacaoRepository extends NegociacaoRepository {
 
 	async findAtivaDoCliente(clienteId: string): Promise<Negociacao | null> {
 		return this.ativa(n => n.clienteId.value === clienteId)
+	}
+
+	/** A mais nova pela ordem de inserção invertida, como o `findMany` daqui. */
+	async findUltimaNaoCanceladaDoCliente(clienteId: string): Promise<Negociacao | null> {
+		const achada = [...this.registros.values()]
+			.reverse()
+			.find(n => n.clienteId.value === clienteId && n.etapa !== EtapaNegociacao.CANCELADA)
+		return achada ? copiar(achada) : null
 	}
 
 	async findAtivaDaUnidade(unidadeId: string): Promise<Negociacao | null> {
