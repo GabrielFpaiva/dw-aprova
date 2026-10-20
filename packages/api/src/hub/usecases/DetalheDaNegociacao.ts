@@ -114,6 +114,8 @@ export const DetalheDaNegociacaoOutputSchema = z.object({
 	 * a segunda leva e o `ESTADO_CIVIL` (task 105).
 	 */
 	documentacaoQueFalta: z.array(z.string()),
+	/** Tudo o que falta é da segunda leva (review do Codex na #297): o próximo passo da B16 fala dela. */
+	faltaSoASegundaLeva: z.boolean(),
 	pendencia: z
 		.object({
 			documentoId: z.string(),

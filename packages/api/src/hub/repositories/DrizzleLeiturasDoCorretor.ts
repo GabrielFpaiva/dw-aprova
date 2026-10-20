@@ -593,9 +593,14 @@ const carteiraDe = (corretorId: string, abertas: readonly string[]) => sql`
 					and e.estado_civil is not distinct from c.estado_civil::text
 					-- a segunda leva é do envio ao banco: antes da assinatura, o cliente não a espera
 					and (e.leva = 'PRIMEIRA' or p.etapa = 'AGUARDANDO_ASSINATURA')
+					-- o que chegou, como o oQueFalta e o próximo passo (review do Codex na #297): o envio que não
+					-- terminou e o abandonado não ocupam a vaga, e o documento do onboarding (sem negociação) ocupa
 					and (
 						select count(*) from documento d
-						where d.negociacao_id = n.id and d.tipo::text = e.tipo and d.situacao <> 'DEVOLVIDO'
+						where d.cliente_id = n.cliente_id
+							and (d.negociacao_id = n.id or d.negociacao_id is null)
+							and d.tipo::text = e.tipo
+							and d.situacao in ('AGUARDANDO_REVISAO', 'APROVADO')
 					) < e.quantidade
 			) as espera_documento
 		from negociacao n

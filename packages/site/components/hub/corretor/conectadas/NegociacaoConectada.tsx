@@ -103,6 +103,8 @@ interface NegociacaoLida {
 	} | null
 	pendencia: { documentoId: string; criadaPor: string | null; criadaEm: Date; texto: string } | null
 	documentacaoQueFalta: string[]
+	/** Tudo o que falta é da segunda leva (review do Codex na #297): o próximo passo da B16 fala dela. */
+	faltaSoASegundaLeva?: boolean
 	/** Os números das abas Documentos e Visitas; não vem na leitura do Gerente, que não tem essas abas. */
 	contagem?: { documentos: number; visitas: number }
 	/**

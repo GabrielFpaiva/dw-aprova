@@ -78,7 +78,10 @@ export function rendaDaEntrada(primeiraLeva: readonly Exigencia[]): Exigencia[] 
  * primeira leva.
  */
 export function documentosDeRendaNaEntrada(renda: TipoRenda | null): number {
-	return rendaDaEntrada(exigencias('PRIMEIRA', { renda, estadoCivil: null })).reduce((soma, e) => soma + e.quantidade, 0)
+	return rendaDaEntrada(exigencias('PRIMEIRA', { renda, estadoCivil: null })).reduce(
+		(soma, e) => soma + e.quantidade,
+		0,
+	)
 }
 
 /** O maior número que uma jornada pode ter contado: o limite do `restore` da `Jornada`. */
@@ -102,6 +105,14 @@ const LEVA: Partial<Record<TipoDocumento, Leva>> = {
  */
 export function levaDo(tipo: TipoDocumento): Leva | null {
 	return LEVA[tipo] ?? null
+}
+
+/**
+ * Se tudo o que falta é da segunda leva (review do Codex na #297): o próximo passo do corretor fala dela por isto, e
+ * não pela etapa. Recebe o que a leitura devolve, com `RENDA` e `ESTADO_CIVIL`, que não são de leva nenhuma.
+ */
+export function soDaSegundaLeva(faltam: readonly string[]): boolean {
+	return faltam.length > 0 && faltam.every(t => levaDo(t as TipoDocumento) === 'SEGUNDA')
 }
 
 /**

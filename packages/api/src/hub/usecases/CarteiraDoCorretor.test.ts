@@ -219,6 +219,37 @@ describe('hub · B04 carteira do corretor', () => {
 	})
 
 	/**
+	 * Review do Codex na #297: a carteira conta o que chegou como o `oQueFalta` e o próximo passo (`documentacaoQueFalta`).
+	 * O envio que não terminou e o abandonado não ocupam a vaga; o documento do onboarding, sem negociação, ocupa.
+	 */
+	it('o contracheque em envio ou abandonado não ocupa a vaga: o cliente aguarda documento', async () => {
+		const { cliente, negociacao } = await comNegociacao('Em envio', 'CONTRACHEQUE', null, true)
+		for (const situacao of ['ENVIANDO', 'ABANDONADO'] as const)
+			await criarDocumento({
+				clienteId: cliente.id,
+				negociacaoId: negociacao.id,
+				tipo: 'CONTRACHEQUE',
+				situacao,
+				tentativa: 9,
+			})
+
+		const { contagem, clientes } = await ler()
+
+		expect(contagem.AGUARDANDO_DOCUMENTO).toBe(1)
+		expect(clientes[0]?.etapa).toBe('DOCUMENTOS')
+	})
+
+	it('o documento do onboarding, sem negociação, ocupa a vaga: o cliente não aguarda documento', async () => {
+		const { cliente } = await comNegociacao('Identidade pela Didit', 'RG_CPF', null, true)
+		await criarDocumento({ clienteId: cliente.id, negociacaoId: null, tipo: 'RG_CPF', situacao: 'APROVADO' })
+
+		const { contagem, clientes } = await ler()
+
+		expect(contagem.AGUARDANDO_DOCUMENTO).toBe(0)
+		expect(clientes[0]?.etapa).not.toBe('DOCUMENTOS')
+	})
+
+	/**
 	 * Task 105: a certidão da segunda leva sai do estado civil do cliente, também na carteira, que a cobra na
 	 * assinatura (review da task 105).
 	 */

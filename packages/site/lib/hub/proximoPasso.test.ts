@@ -141,12 +141,13 @@ describe('proximoPasso', () => {
 	 * corretor, e o card dizia "Com o correspondente". A API os põe no que falta só nessa etapa.
 	 */
 	describe('na assinatura (task 105)', () => {
-		const naAssinatura = (documentacaoQueFalta: string[]) =>
+		const naAssinatura = (documentacaoQueFalta: string[], faltaSoASegundaLeva = true) =>
 			proximoPasso({
 				...base,
 				etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
 				financiamento: { processoId: 'p', etapa: 'AGUARDANDO_ASSINATURA', inconformidade: null },
 				documentacaoQueFalta,
+				faltaSoASegundaLeva,
 			})
 
 		it('sem o estado civil, declarar o estado civil antes de anexar', () => {
@@ -161,8 +162,19 @@ describe('proximoPasso', () => {
 			})
 		})
 
+		/**
+		 * Review do Codex na #297: a renda trocada depois da análise abre uma vaga na primeira leva, e o card dizia que
+		 * o envio esperava a segunda. Quem diz se tudo o que falta é da segunda leva é a API (`faltaSoASegundaLeva`).
+		 */
+		it('faltando também da primeira leva, anexar sem dizer que é a segunda', () => {
+			expect(naAssinatura(['EXTRATO_BANCARIO', 'CERTIDAO_NASCIMENTO'], false)).toEqual({
+				tipo: 'ANEXAR_DOCUMENTOS',
+				faltam: ['EXTRATO_BANCARIO', 'CERTIDAO_NASCIMENTO'],
+			})
+		})
+
 		it('com tudo anexado, acompanhar', () => {
-			expect(naAssinatura([])).toEqual({ tipo: 'ACOMPANHAR' })
+			expect(naAssinatura([], false)).toEqual({ tipo: 'ACOMPANHAR' })
 		})
 	})
 

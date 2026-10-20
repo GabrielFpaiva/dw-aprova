@@ -14,6 +14,7 @@ import {
 	oQueFaltaAprovar,
 	rendaDaEntrada,
 	segundaLevaCompleta,
+	soDaSegundaLeva,
 } from './Exigencias'
 
 const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
@@ -208,6 +209,22 @@ describe('levaDo', () => {
 
 	it('opcional (aparece, não conta) fica só a carteira de trabalho', () => {
 		expect(Object.values(T).filter(ehOpcional)).toEqual([T.CARTEIRA_TRABALHO])
+	})
+})
+
+describe('soDaSegundaLeva (review do Codex na #297)', () => {
+	it('tudo da segunda leva: sim', () => {
+		expect(soDaSegundaLeva([T.CERTIDAO_NASCIMENTO, T.FGTS])).toBe(true)
+	})
+
+	it('algo da primeira leva, a renda ou o estado civil no meio: não', () => {
+		expect(soDaSegundaLeva([T.EXTRATO_BANCARIO, T.CERTIDAO_NASCIMENTO])).toBe(false)
+		expect(soDaSegundaLeva(['ESTADO_CIVIL', T.FGTS])).toBe(false)
+		expect(soDaSegundaLeva(['RENDA'])).toBe(false)
+	})
+
+	it('nada faltando: não', () => {
+		expect(soDaSegundaLeva([])).toBe(false)
 	})
 })
 

@@ -586,6 +586,41 @@ describe('hub · B08 negociação do corretor', () => {
 	})
 
 	/**
+	 * Review do Codex na #297: o card do B16 dizia "Anexar a segunda leva" pela etapa, e a renda trocada na assinatura
+	 * abre vaga na primeira. A leitura diz se tudo o que falta é da segunda leva, pela leva de cada tipo.
+	 */
+	it('na assinatura, diz se tudo o que falta é da segunda leva', async () => {
+		const { cliente, negociacao } = await negociacaoDele()
+		await db
+			.update(clienteTabela)
+			.set({ rendaTipo: 'FORMAL', estadoCivil: 'SOLTEIRO' })
+			.where(eq(clienteTabela.id, cliente.id))
+		for (const tipo of ['RG_CPF', 'COMPROVANTE_RESIDENCIA', 'CONTRACHEQUE', 'CONTRACHEQUE'] as const)
+			await criarDocumento({ clienteId: cliente.id, negociacaoId: negociacao.id, tipo, situacao: 'APROVADO' })
+		await criarProcesso({
+			negociacaoId: negociacao.id,
+			etapa: 'AGUARDANDO_ASSINATURA',
+			abertoPor: CORRESPONDENTE_ID,
+		})
+		expect(await ler(negociacao.id)).toMatchObject({
+			documentacaoQueFalta: ['CERTIDAO_NASCIMENTO', 'FGTS'],
+			faltaSoASegundaLeva: true,
+		})
+
+		await db
+			.update(clienteTabela)
+			.set({ rendaTipo: 'FORMAL_E_INFORMAL' })
+			.where(eq(clienteTabela.id, cliente.id))
+		expect(await ler(negociacao.id)).toMatchObject({
+			documentacaoQueFalta: ['EXTRATO_BANCARIO', 'CERTIDAO_NASCIMENTO', 'FGTS'],
+			faltaSoASegundaLeva: false,
+		})
+
+		await db.update(clienteTabela).set({ estadoCivil: null }).where(eq(clienteTabela.id, cliente.id))
+		expect((await ler(negociacao.id)).faltaSoASegundaLeva).toBe(false)
+	})
+
+	/**
 	 * A sinalização recusa sem renda (`RENDA_NAO_DECLARADA`), então o B08 não pode oferecê-la: a renda
 	 * entra na lista, e o passo leva à B09, onde fica o "Declarar renda".
 	 */

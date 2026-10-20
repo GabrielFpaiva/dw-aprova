@@ -23,7 +23,10 @@ export async function conferirLevas(
 	{ clienteId, negociacaoId, ate }: { clienteId: string; negociacaoId: string; ate: Leva },
 	tx: Transaction,
 ): Promise<void> {
-	const cliente = await clientes.findById(clienteId, tx)
+	// O perfil com trava compartilhada até o commit (review do Codex na #297): a renda ou o estado civil declarados em
+	// voo (`FOR UPDATE`) terminam antes, e a régua é a nova. Compartilhada, e não `FOR UPDATE`: não segura quem só cria
+	// filho do cliente (a `KEY SHARE` da FK), e quem chama já travou o processo.
+	const cliente = await clientes.findByIdCompartilhado(clienteId, tx)
 	const perfil = { renda: cliente?.renda?.tipo ?? null, estadoCivil: cliente?.estadoCivil ?? null }
 	if (perfil.renda === null) throw new BaseError<ApplicationErrors>('RENDA_NAO_DECLARADA')
 	if (ate === 'SEGUNDA' && perfil.estadoCivil === null)

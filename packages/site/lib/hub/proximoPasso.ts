@@ -12,6 +12,11 @@ export interface LeituraParaProximoPasso {
 	} | null
 	documentacaoQueFalta: readonly string[]
 	/**
+	 * Tudo o que falta é da segunda leva (task 105), pela leva de cada tipo, que é regra da API (review do Codex na
+	 * #297). A API de antes não manda.
+	 */
+	faltaSoASegundaLeva?: boolean
+	/**
 	 * O documento devolvido em aberto, com o nome e o motivo ("Extrato do FGTS: ilegível"). Pode ser
 	 * da segunda leva, que o `documentacaoQueFalta` não conta.
 	 */
@@ -25,8 +30,8 @@ export type ProximoPasso =
 	/** Na assinatura, o estado civil decide a certidão: sem ele, o envio recusa (task 105). */
 	| { tipo: 'DECLARAR_ESTADO_CIVIL' }
 	/**
-	 * `simulacaoPronta`: a simulação já chegou, e o documento é o que falta para o aceite. `segundaLeva`: na
-	 * assinatura, o que falta é a segunda leva, que o envio ao banco espera (task 105).
+	 * `simulacaoPronta`: a simulação já chegou, e o documento é o que falta para o aceite. `segundaLeva`: tudo o que
+	 * falta é da segunda leva, que o envio ao banco espera (task 105).
 	 */
 	| { tipo: 'ANEXAR_DOCUMENTOS'; faltam: readonly string[]; simulacaoPronta?: true; segundaLeva?: true }
 	| { tipo: 'SINALIZAR' }
@@ -93,7 +98,8 @@ export function proximoPasso(leitura: LeituraParaProximoPasso | null): ProximoPa
 			tipo: 'ANEXAR_DOCUMENTOS',
 			faltam: leitura.documentacaoQueFalta,
 			...(financiamento.etapa === 'SIMULACAO' ? { simulacaoPronta: true as const } : {}),
-			...(financiamento.etapa === 'AGUARDANDO_ASSINATURA' ? { segundaLeva: true as const } : {}),
+			// pela leva do que falta, e não pela etapa: a renda trocada na assinatura abre vaga na primeira (#297)
+			...(leitura.faltaSoASegundaLeva ? { segundaLeva: true as const } : {}),
 		}
 	// A devolução da segunda leva não entra no que falta, e o card ficava em "Com o correspondente"
 	// (anexo B, item 30): com o processo aberto, a pendência também é passo do corretor.
