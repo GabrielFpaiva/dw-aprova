@@ -44,6 +44,11 @@ export const ObterJornadaOutputSchema = z.object({
 	comprovanteEnviado: z.boolean(),
 	/** Os documentos devolvidos na pré-aprovação que o cliente ainda não reenviou: a 05I mostra cada um. */
 	devolvidos: z.array(z.object({ tipo: z.enum(TipoDocumento), motivo: z.string().nullable() })),
+	/**
+	 * O que falta da renda da entrada, por tipo (contracheque ou, quando a leva pedir, extrato): o app escolhe a 05C ou
+	 * a 05D por isto, porque o contador `documentosEnviados` não diz qual tipo chegou (o Gabriel, sobre a #297).
+	 */
+	faltamDaRenda: z.array(z.object({ tipo: z.enum(TipoDocumento), faltam: z.number() })),
 })
 
 @injectable()
@@ -97,6 +102,7 @@ export class ObterJornada extends Handler<typeof ObterJornadaInputSchema, typeof
 			documentosExigidos: jornada.documentosExigidos(renda),
 			comprovanteEnviado: leva.comprovanteEnviado,
 			devolvidos: leva.devolvidos,
+			faltamDaRenda: leva.faltamDaRenda,
 		}
 	}
 }

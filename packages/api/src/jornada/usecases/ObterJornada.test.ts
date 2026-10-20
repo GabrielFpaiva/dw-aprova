@@ -279,5 +279,17 @@ describe('ObterJornada', () => {
 			expect(r.comprovanteEnviado).toBe(false)
 			expect(r.devolvidos).toEqual([])
 		})
+
+		/** O Gabriel, sobre a #297: o app escolhe a 05C ou a 05D pelo tipo que falta (o contador não diz qual). */
+		it('o que falta da renda, por tipo', async () => {
+			await semearJornadaEm(EstadoJornada.DOCUMENTOS_PENDENTES, 1)
+			await semearDocumento({
+				tipo: TipoDocumento.CONTRACHEQUE,
+				situacao: SituacaoDocumento.AGUARDANDO_REVISAO,
+			})
+			expect((await obterJornada.execute({}, { clienteId: CLIENTE_ID })).faltamDaRenda).toEqual([
+				{ tipo: TipoDocumento.CONTRACHEQUE, faltam: 1 },
+			])
+		})
 	})
 })
