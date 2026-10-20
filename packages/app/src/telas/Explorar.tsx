@@ -1,4 +1,4 @@
-import { Hourglass, MessageCircle, Search, ShieldCheck } from 'lucide-react'
+import { Hourglass, type LucideIcon, MessageCircle, Search, ShieldCheck } from 'lucide-react'
 import type { ItemDaVitrine } from '../api/tipos'
 import { filtrarPorBairro } from '../lib/busca'
 import { cliqueSimples } from '../lib/clique'
@@ -13,19 +13,26 @@ type Props = {
 	itens: ItemDaVitrine[] | undefined
 	busca: string
 	aoBuscar: (busca: string) => void
-	/** A faixa pelo estado da jornada (`faixaDoExplorar`): identidade em breve, em análise ou recusada. */
+	/** A faixa pelo estado da jornada (`faixaDoExplorar`). */
 	faixa: FaixaDoExplorar | null
-	/** O "Ver detalhes" da recusada (a 05J, PR F2). Sem ele, a faixa fica só com o texto. */
-	aoVerDetalheDaFaixa?: () => void
+	/**
+	 * A ação da faixa que tem uma: "Ver detalhes" da recusada (a 05J, PR F2) e "Confirmar agora" da identidade (a
+	 * 04A). Sem ela, a faixa fica só com o texto.
+	 */
+	aoAgirNaFaixa?: () => void
 	aoAbrir: (id: string) => void
 }
 
-/** O ícone e o tom de cada faixa, como no pen: `b5q7L`, `c3IGs` e `hD8oM`. */
-const DESENHO_DA_FAIXA = {
+/** O ícone, o tom e a ação de cada faixa, como no pen: `b5q7L`, `c3IGs` e `hD8oM`. */
+const DESENHO_DA_FAIXA: Record<
+	FaixaDoExplorar,
+	{ icone: LucideIcon; tom: 'atencao' | 'informacao'; acao?: string }
+> = {
 	IDENTIDADE_EM_BREVE: { icone: ShieldCheck, tom: 'atencao' },
+	CONFIRME_A_IDENTIDADE: { icone: ShieldCheck, tom: 'atencao', acao: 'Confirmar agora' },
 	EM_ANALISE: { icone: Hourglass, tom: 'informacao' },
-	RECUSADA: { icone: MessageCircle, tom: 'atencao' },
-} as const
+	RECUSADA: { icone: MessageCircle, tom: 'atencao', acao: 'Ver detalhes' },
+}
 
 export const caminhoDoImovel = (id: string) => `/imoveis/${encodeURIComponent(id)}`
 
@@ -34,7 +41,7 @@ export const caminhoDoImovel = (id: string) => `/imoveis/${encodeURIComponent(id
  * bairro e a lista de cartões de largura cheia, sem preço, estágio nem selo (a vitrine não traz nenhum, Ruling da PR
  * B). O cabeçalho e a busca ficam; a lista rola por baixo deles, até a barra de baixo.
  */
-export function Explorar({ itens, busca, aoBuscar, faixa, aoVerDetalheDaFaixa, aoAbrir }: Props) {
+export function Explorar({ itens, busca, aoBuscar, faixa, aoAgirNaFaixa, aoAbrir }: Props) {
 	const visiveis = itens ? filtrarPorBairro(itens, busca) : []
 	const buscando = busca.trim() !== ''
 	return (
@@ -48,14 +55,14 @@ export function Explorar({ itens, busca, aoBuscar, faixa, aoVerDetalheDaFaixa, a
 						icone={DESENHO_DA_FAIXA[faixa].icone}
 						tom={DESENHO_DA_FAIXA[faixa].tom}
 						acao={
-							faixa === 'RECUSADA' &&
-							aoVerDetalheDaFaixa && (
+							DESENHO_DA_FAIXA[faixa].acao &&
+							aoAgirNaFaixa && (
 								<button
 									type="button"
-									onClick={aoVerDetalheDaFaixa}
+									onClick={aoAgirNaFaixa}
 									className="self-start font-extrabold text-corpo text-warn-text leading-natural"
 								>
-									Ver detalhes
+									{DESENHO_DA_FAIXA[faixa].acao}
 								</button>
 							)
 						}

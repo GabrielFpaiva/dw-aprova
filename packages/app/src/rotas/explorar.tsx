@@ -8,6 +8,7 @@ import { faixaDoExplorar } from '../lib/faixa'
 import { erroDoImovel } from '../lib/imovel'
 import { enviarInteresse } from '../lib/interesse'
 import {
+	abrirIdentidade,
 	abrirImovel,
 	abrirInteresse,
 	sairDaAnalise,
@@ -80,12 +81,14 @@ export function RotaDoExplorar(): JSX.Element {
 	const jornada = useQuery({ queryKey: CHAVES.jornada, queryFn: () => api.obterJornada() })
 	if (vitrine.error) throw vitrine.error
 	if (jornada.error) throw jornada.error
+	const faixa = jornada.data ? faixaDoExplorar(jornada.data) : null
 	return (
 		<Explorar
 			itens={vitrine.data ? (vitrine.data.empreendimentos ?? []) : undefined}
 			busca={busca}
 			aoBuscar={setBusca}
-			faixa={jornada.data ? faixaDoExplorar(jornada.data) : null}
+			faixa={faixa}
+			aoAgirNaFaixa={faixa === 'CONFIRME_A_IDENTIDADE' ? () => void abrirIdentidade(router) : undefined}
 			aoAbrir={id => void abrirImovel(router, id)}
 		/>
 	)

@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useNavigate, useRouter, useSearch } from '@tanstack/react-router'
+import { type HistoryState, useNavigate, useRouter, useSearch } from '@tanstack/react-router'
 import { type JSX, useEffect, useRef, useState } from 'react'
 import { ErroDaApi, mensagemDoErro } from '../api/erros'
 import type { SituacaoDaIdentidade } from '../api/tipos'
@@ -8,6 +8,7 @@ import { esperarDecisao } from '../identidade/espera'
 import { verificarPeloProvedor } from '../identidade/verificacao'
 import { useAcaoUnica } from '../lib/acaoUnica'
 import { WHATSAPP_DA_DW } from '../lib/contato'
+import { voltarAoExplorar } from '../lib/navegacao'
 import { EsperaDaIdentidade } from '../telas/EsperaDaIdentidade'
 import { Identidade } from '../telas/Identidade'
 import { IdentidadeConfirmada } from '../telas/IdentidadeConfirmada'
@@ -31,11 +32,17 @@ const MOTIVO: Partial<Record<SituacaoDaIdentidade, MotivoDaRecusa>> = {
 
 const sessaoCaiu = (e: unknown) => e instanceof ErroDaApi && e.codigo === 'SESSAO_INVALIDA'
 
-/** A seta das telas 04: os imóveis, no lugar da tela (a guarda traz a pessoa de volta à identidade ao reabrir). */
+/**
+ * A seta das telas 04: os imóveis. Aberta pela faixa do explorar, desfaz até ele; aberta pela guarda, troca a tela
+ * pelo explorar (`voltarAoExplorar`). A faixa "Confirme sua identidade" traz a pessoa de volta.
+ */
 const useVoltarAosImoveis = () => {
-	const navegar = useNavigate()
-	return () => void navegar({ to: '/explorar', replace: true })
+	const router = useRouter()
+	return () => void voltarAoExplorar(router)
 }
+
+/** As trocas de tela dentro da identidade levam o `atras` da entrada: a seta segue desfazendo até o explorar. */
+const mesmoAtras = (s: HistoryState) => s
 
 /**
  * 04A: o aceite do rosto, a sessão na API e a verificação da Didit. Fechar o modal deixa na 04A, sem erro. A etapa
@@ -53,7 +60,7 @@ export function RotaDaIdentidade(): JSX.Element {
 		try {
 			const { url, provedor } = await abrir.mutateAsync()
 			const fim = await verificar(provedor, url)
-			if (fim === 'concluida') await navegar({ to: '/identidade/espera', replace: true })
+			if (fim === 'concluida') await navegar({ to: '/identidade/espera', replace: true, state: mesmoAtras })
 			else if (fim === 'falhou') setErro('A verificação não abriu. Tente de novo.')
 		} catch (e) {
 			if (sessaoCaiu(e)) return
@@ -62,6 +69,7 @@ export function RotaDaIdentidade(): JSX.Element {
 					to: '/identidade/nao-confirmada',
 					search: { motivo: 'esgotado' },
 					replace: true,
+					state: mesmoAtras,
 				})
 			if (
 				e instanceof ErroDaApi &&
@@ -123,14 +131,19 @@ export function RotaDaEspera(): JSX.Element {
 				if (fim === 'DEMOROU') return setEstado('demorou')
 				const motivo = MOTIVO[fim]
 				if (motivo)
-					return void navegar({ to: '/identidade/nao-confirmada', search: { motivo }, replace: true })
-				void navegar({ to: '/identidade', replace: true }) // EXPIRADA: começa de novo
+					return void navegar({
+						to: '/identidade/nao-confirmada',
+						search: { motivo },
+						replace: true,
+						state: mesmoAtras,
+					})
+				void navegar({ to: '/identidade', replace: true, state: mesmoAtras }) // EXPIRADA: começa de novo
 			})
 			.catch(erro => {
 				if (tela.signal.aborted || sessaoCaiu(erro)) return
 				// sem sessão de identidade (a espera aberta à mão): a verificação começa de novo
 				if (erro instanceof ErroDaApi && erro.codigo === 'SESSAO_DE_IDENTIDADE_NAO_ENCONTRADA')
-					return void navegar({ to: '/identidade', replace: true })
+					return void navegar({ to: '/identidade', replace: true, state: mesmoAtras })
 				setFalha({ erro })
 			})
 		return () => tela.abort()
@@ -169,7 +182,7 @@ export function RotaDaIdentidadeNaoConfirmada(): JSX.Element {
 		<IdentidadeNaoConfirmada
 			motivo={motivo}
 			urlDoWhatsapp={WHATSAPP_DA_DW}
-			aoTentarDeNovo={() => void navegar({ to: '/identidade', replace: true })}
+			aoTentarDeNovo={() => void navegar({ to: '/identidade', replace: true, state: mesmoAtras })}
 			aoVoltar={voltar}
 		/>
 	)

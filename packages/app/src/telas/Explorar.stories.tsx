@@ -34,12 +34,16 @@ export const ComAviso: StoryObj<typeof Explorar> = {
 	args: { faixa: 'IDENTIDADE_EM_BREVE' },
 	parameters: { fidelity: { pen: 'b5q7L' } },
 }
+/** Com a Didit ligada, o explorar aberto pela seta das telas 04 (ruling do coordenador, 20/10; o nó vem na #294). */
+export const ConfirmeAIdentidade: StoryObj<typeof Explorar> = {
+	args: { faixa: 'CONFIRME_A_IDENTIDADE', aoAgirNaFaixa: () => {} },
+}
 export const EmAnalise: StoryObj<typeof Explorar> = {
 	args: { faixa: 'EM_ANALISE' },
 	parameters: { fidelity: { pen: 'c3IGs' } },
 }
 export const Recusada: StoryObj<typeof Explorar> = {
-	args: { faixa: 'RECUSADA', aoVerDetalheDaFaixa: () => {} },
+	args: { faixa: 'RECUSADA', aoAgirNaFaixa: () => {} },
 	parameters: { fidelity: { pen: 'hD8oM' } },
 }
 export const BuscaSemResultado: StoryObj<typeof Explorar> = { args: { busca: 'Cabo Branco' } }

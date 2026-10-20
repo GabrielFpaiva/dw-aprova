@@ -26,6 +26,13 @@ const atrasDaqui = (router: Router): Atras => router.state.location.state.atras 
  */
 export const sairDaAnalise = (router: Router) => router.navigate({ to: '/', replace: true })
 
+/**
+ * A faixa "Confirme sua identidade" do explorar abre a 04A com o explorar atrás: a seta das telas 04 desfaz até ele
+ * (`voltarAoExplorar`), sem empilhar outro explorar.
+ */
+export const abrirIdentidade = (router: Router) =>
+	router.navigate({ to: '/identidade', state: { atras: { explorar: 1 } } })
+
 export const abrirImovel = (router: Router, id: string) =>
 	router.navigate({ to: '/imoveis/$id', params: { id }, state: { atras: { explorar: 1 } } })
 

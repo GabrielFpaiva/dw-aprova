@@ -553,6 +553,35 @@ describe('identidade (frente 4)', () => {
 		expect(naTela('Não conseguimos confirmar seu rosto')).toBe(false)
 	})
 
+	it('o explorar aberto pela seta chama de volta à 04A, e a seta da 04A desfaz, sem empilhar (coordenador, 20/10)', async () => {
+		const { router } = await montarEm('/explorar')
+		await esperarAte(() => naTela('Confirme sua identidade para continuar'))
+		;(await esperarAte(() => botaoPorNome('Confirmar agora'))).click()
+		await esperarAte(() => naTela('Agora vamos confirmar que é você'))
+		expect(router.state.location.pathname).toBe('/identidade')
+		;(
+			await esperarAte(() => document.querySelector<HTMLButtonElement>('button[aria-label="Voltar"]'))
+		).click()
+		await esperarAte(() => router.state.location.pathname === '/explorar')
+		await assentar()
+		expect(router.history.canGoBack()).toBe(false)
+	})
+
+	it('do explorar à espera e de volta: a seta da espera também desfaz até o explorar de onde veio', async () => {
+		const { router } = await montarEm('/explorar', {
+			consultarSessaoDeIdentidade: () => new Promise(() => {}),
+		})
+		;(await esperarAte(() => botaoPorNome('Confirmar agora'))).click()
+		await comecar()
+		await esperarAte(() => naTela('Estamos confirmando sua identidade'))
+		;(
+			await esperarAte(() => document.querySelector<HTMLButtonElement>('button[aria-label="Voltar"]'))
+		).click()
+		await esperarAte(() => router.state.location.pathname === '/explorar')
+		await assentar()
+		expect(router.history.canGoBack()).toBe(false)
+	})
+
 	it('"Tentar de novo" na 04H volta à 04A', async () => {
 		const { router } = await montarEm('/identidade/nao-confirmada?motivo=rosto')
 		;(await esperarAte(() => botaoPorNome('Tentar de novo'))).click()

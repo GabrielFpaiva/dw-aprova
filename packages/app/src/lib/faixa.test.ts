@@ -13,13 +13,14 @@ describe('a faixa do explorar vem do estado (task 85, frente 4)', () => {
 			expect(faixaDoExplorar({ estado, telaAtual: TelaId.EXPLORAR })).toBe('IDENTIDADE_EM_BREVE')
 	})
 
-	it('com a Didit, a mesma jornada vai para a 04A e o explorar aberto à mão não mostra a faixa', () => {
-		expect(
-			faixaDoExplorar({ estado: EstadoJornada.PODE_CONTINUAR, telaAtual: TelaId.IDENTIDADE_INTRO }),
-		).toBeNull()
-		expect(
-			faixaDoExplorar({ estado: EstadoJornada.FACE_FALHOU, telaAtual: TelaId.FACE_NAO_DEU_CERTO }),
-		).toBeNull()
+	it('com a Didit, o explorar aberto pela seta das telas 04 chama de volta à identidade (coordenador, 20/10)', () => {
+		for (const [estado, telaAtual] of [
+			[EstadoJornada.PODE_CONTINUAR, TelaId.IDENTIDADE_INTRO],
+			[EstadoJornada.FACE_FALHOU, TelaId.FACE_NAO_DEU_CERTO],
+			// a jornada antiga parada no documento: a guarda a leva à 04A, como as outras duas
+			[EstadoJornada.DOCUMENTO_ENVIADO, TelaId.FACE_PREPARANDO],
+		])
+			expect(faixaDoExplorar({ estado, telaAtual })).toBe('CONFIRME_A_IDENTIDADE')
 	})
 
 	it('em análise e recusada têm a faixa delas', () => {
@@ -38,6 +39,7 @@ describe('a faixa do explorar vem do estado (task 85, frente 4)', () => {
 	})
 
 	it('os textos são os da spec e do pen', () => {
+		expect(TEXTO_DA_FAIXA.CONFIRME_A_IDENTIDADE).toBe('Confirme sua identidade para continuar')
 		expect(TEXTO_DA_FAIXA.IDENTIDADE_EM_BREVE).toBe(
 			'Em breve você confirma sua identidade por aqui. Enquanto isso, veja os imóveis.',
 		)
