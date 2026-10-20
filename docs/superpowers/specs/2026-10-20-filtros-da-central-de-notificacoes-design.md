@@ -30,7 +30,7 @@ não lidas. Hoje são 17 tipos, e o segundo motivo se resolve com um campo aditi
 1. **Três seletores acima da lista**, na variante `chip` do `Seletor` (a do filtro da A12, `VyoRs`):
    - **Assunto**: "Todos os assuntos" ou um dos cinco grupos da tabela abaixo.
    - **Tipo**: só aparece com um assunto escolhido, e lista os tipos desse assunto. "Todos os tipos" é o padrão.
-   - **Quem age**: "Todos" ou um dos papéis da tabela abaixo.
+   - **Quem age**: "Todos os responsáveis" ou um dos papéis da tabela abaixo.
 
    Cada seletor mostra só as opções com pelo menos uma notificação na aba aberta, e **some quando sobraria uma
    opção só**. Para o corretor e o correspondente, todo aviso é ação deles mesmos, então o "Quem age" na prática
@@ -164,10 +164,9 @@ Da lista de revisão do repo (`.claude/skills/revisar-pr/SKILL.md`), item a item
 
 A ordem é indiferente (Render e Vercel publicam a `main` juntos): os dois campos são aditivos e o site antigo ignora os
 dois. O site novo também aguenta a API
-antiga. Sem `naoLidasPorTipo`, as opções saem sem número. Com a API antiga, o `POST /notificacoes/lidas` com
-`tipos` cai no `z.object({})`, que **descarta** a chave e marcaria todas: por isso o site só manda `tipos`
-quando a leitura trouxe `naoLidasPorTipo`, que é o sinal de que a API já é a nova. Sem migration, então nada de
-`scripts/release/manual.ts`.
+antiga. Sem `naoLidasPorTipo`, as opções saem sem número. Com a API antiga, o `POST /notificacoes/lidas` com `tipos` cai no `z.object({})`, que **descarta** a chave e
+marcaria todas: por isso, com filtro e sem `naoLidasPorTipo` na leitura (o sinal de que a API ainda é a antiga), o
+"Marcar estas como lidas" fica **desligado**. Sem migration, então nada de `scripts/release/manual.ts`.
 
 ## Testes
 
