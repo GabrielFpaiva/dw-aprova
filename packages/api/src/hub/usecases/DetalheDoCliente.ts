@@ -2,6 +2,8 @@ import { EstadoCivil } from '@cliente/enums'
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { ETAPAS_COMERCIAIS, LeiturasDoHub, PASSOS_DA_JORNADA } from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProvaDeVidaProvider } from '@shared/provaDeVida'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -34,6 +36,8 @@ export const DetalheDoClienteOutputSchema = z.object({
 		 * não abre. O lead vivo sozinho não trava desde a task 60 (é a porta de entrada de todo cliente).
 		 */
 		creditoPendente: z.boolean(),
+		/** O cliente do app ainda não passou da pré-aprovação (task 29, frente 4; plano P5). */
+		preAprovacaoPendente: z.boolean(),
 	}),
 	contagem: z.object({
 		interesses: z.number(),
@@ -91,7 +95,10 @@ export class DetalheDoCliente extends Handler<
 	readonly inputSchema = DetalheDoClienteInputSchema
 	readonly outputSchema = DetalheDoClienteOutputSchema
 
-	constructor(private readonly leituras: LeiturasDoHub) {
+	constructor(
+		private readonly leituras: LeiturasDoHub,
+		private readonly provaDeVida: ProvaDeVidaProvider,
+	) {
 		super()
 	}
 
@@ -102,6 +109,7 @@ export class DetalheDoCliente extends Handler<
 		const detalhe = await this.leituras.detalheDoCliente(
 			input.id,
 			quem.papel === Papel.CORRETOR ? quem.id : undefined,
+			this.provaDeVida.configurado,
 		)
 		if (!detalhe) throw new BaseError('CLIENTE_NAO_ENCONTRADO', { id: input.id })
 		// Chegar aqui como corretor já é ser o da carteira (a leitura filtrou por ele); o Gerente vê todos.

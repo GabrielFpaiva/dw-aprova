@@ -4,6 +4,7 @@ import type { JornadaRepository } from '@jornada/repositories'
 import type { ApplicationErrors } from '@negociacao/errors'
 import { BaseError } from '@shared/types/BaseError'
 import type { Transaction } from '@shared/types/UnitOfWork'
+import { type SQL, sql } from 'drizzle-orm'
 
 /**
  * A jornada bloqueada pelo bureau (`BLOQUEADO_CORRETOR`, de antes da task 58) não abre negociação,
@@ -30,16 +31,56 @@ const CREDITO_PENDENTE: ReadonlySet<EstadoJornada> = new Set([EstadoJornada.BLOQ
  * negociação". O `AbrirLead` trava a mesma linha e confere a negociação ativa (cliente que já negocia
  * não ganha lead); quem chega segundo espera e vê o que o primeiro gravou. A ordem é a
  * das outras travas do cliente (a transferência de carteira também começa por ele).
+ *
+ * **A pré-aprovação do app** (task 29, frente 4, decisão 4): desde a frente 4, o cliente do app (`origem = 'APP'`)
+ * também espera a pré-aprovação, com o mesmo código e `publicDetails.motivo = 'PRE_APROVACAO'` (plano P5), quando a
+ * identidade existe (a Didit configurada, R2). O cliente cadastrado pelo Hub segue como hoje.
  */
 export async function exigirCreditoLiberado(
 	clientes: ClienteRepository,
 	jornadas: JornadaRepository,
 	clienteId: string,
 	tx: Transaction,
+	/** A identidade existe (a Didit configurada): sem ela, a trava do app prenderia todo mundo (R2). */
+	travaDoApp: boolean,
 ): Promise<void> {
 	await clientes.travar(clienteId, tx)
 	const jornada = await jornadas.findByClienteId(clienteId, tx)
 	if (jornada && CREDITO_PENDENTE.has(jornada.estado)) {
 		throw new BaseError<ApplicationErrors>('CREDITO_NAO_LIBERADO', { estado: jornada.estado })
 	}
+	if (!travaDoApp || !jornada || LIBERAM_O_APP.has(jornada.estado)) return
+	const cliente = await clientes.findById(clienteId, tx)
+	// o cliente cadastrado pelo Hub segue como hoje, mesmo que tenha aberto o app (decisão 4)
+	if (cliente?.origem === 'APP') {
+		throw new BaseError<ApplicationErrors>(
+			'CREDITO_NAO_LIBERADO',
+			{ estado: jornada.estado },
+			{ motivo: 'PRE_APROVACAO' },
+		)
+	}
+}
+
+/** Os estados em que o cliente do app já passou da pré-aprovação (task 29, frente 4, decisão 4). */
+export const LIBERAM_O_APP: ReadonlySet<EstadoJornada> = new Set([
+	EstadoJornada.APROVADA,
+	EstadoJornada.CONTA_LIBERADA,
+	EstadoJornada.CONTA_CRIADA,
+])
+
+/**
+ * A mesma regra em SQL, para as leituras do Hub não oferecerem o que a escrita recusa. `colunaDoCliente` é o id do
+ * cliente na consulta de quem chama (`c.id`, `carteira.id`): texto fixo do código, nunca entrada.
+ */
+export function preAprovacaoPendenteSql(colunaDoCliente: string, travaDoApp: boolean): SQL {
+	if (!travaDoApp) return sql`false`
+	const liberam = sql.join(
+		[...LIBERAM_O_APP].map(e => sql`${e}`),
+		sql`, `,
+	)
+	return sql`exists (
+		select 1 from cliente cp join jornada jp on jp.cliente_id = cp.id
+		where cp.id = ${sql.raw(colunaDoCliente)} and cp.origem = 'APP'
+			and jp.estado not in (${liberam})
+	)`
 }

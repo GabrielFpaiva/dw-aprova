@@ -18,6 +18,8 @@ import { NegociacaoRepository } from '@negociacao/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
 import { CONSTRAINT, ehViolacaoDeUnicidade } from '@shared/db/UniqueViolation'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProvaDeVidaProvider } from '@shared/provaDeVida'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -58,6 +60,7 @@ export class IniciarNegociacao extends Handler<
 		private readonly jornadas: JornadaRepository,
 		private readonly clientes: ClienteRepository,
 		private readonly empreendimentos: EmpreendimentoRepository,
+		private readonly provaDeVida: ProvaDeVidaProvider,
 	) {
 		super()
 	}
@@ -87,7 +90,13 @@ export class IniciarNegociacao extends Handler<
 				})
 			}
 
-			await exigirCreditoLiberado(this.clientes, this.jornadas, visto.clienteId.value, transaction)
+			await exigirCreditoLiberado(
+				this.clientes,
+				this.jornadas,
+				visto.clienteId.value,
+				transaction,
+				this.provaDeVida.configurado,
+			)
 
 			/**
 			 * O alcance de novo, com o cliente travado: a leitura de cima é de antes de esperar a trava, e o
