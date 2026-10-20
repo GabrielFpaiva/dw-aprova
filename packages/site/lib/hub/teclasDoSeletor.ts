@@ -27,10 +27,26 @@ export function teclaNoMenu(tecla: string, indice: number, total: number): AcaoD
 	}
 }
 
-/** Ao abrir, o foco vai à opção que o rótulo do gatilho mostra; sem ela, à primeira. */
-export function indiceAoAbrir(opcoes: readonly { rotulo: string }[], rotulo: string): number {
+/**
+ * Ao abrir, o foco vai à opção escolhida: pela id, quando o Seletor a recebe (o rótulo da opção pode levar um
+ * número que o do gatilho não leva, na G02); senão, à opção que o rótulo do gatilho mostra; sem ela, à primeira.
+ */
+export function indiceAoAbrir(
+	opcoes: readonly { id?: string; rotulo: string }[],
+	rotulo: string,
+	escolhido?: string,
+): number {
 	return Math.max(
 		0,
-		opcoes.findIndex(o => o.rotulo === rotulo),
+		opcoes.findIndex(o => opcaoEscolhida(o, rotulo, escolhido)),
 	)
+}
+
+/** A opção escolhida: pela id quando há `escolhido`, senão pelo rótulo do gatilho. */
+export function opcaoEscolhida(
+	opcao: { id?: string; rotulo: string },
+	rotulo: string,
+	escolhido?: string,
+): boolean {
+	return escolhido === undefined ? opcao.rotulo === rotulo : opcao.id === escolhido
 }

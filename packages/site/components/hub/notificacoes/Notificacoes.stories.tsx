@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { EstadoDaTela } from '../EstadoDaTela'
-import { AREAS_DO_CORRETOR } from '../Navbar'
+import { AREAS_DO_CORRETOR, AREAS_DO_GERENTE } from '../Navbar'
 import { Notificacoes } from './Notificacoes'
 
 const meta: Meta<typeof Notificacoes> = {
@@ -72,6 +72,68 @@ export const Todas: StoryObj<typeof Notificacoes> = {
 				descricao: 'Os dados de um cliente foram corrigidos a pedido dele',
 				quando: 'há 4 d',
 				lida: true,
+				href: null,
+			},
+		],
+	},
+}
+
+/**
+ * O Gerente filtrando (filtros de 20/10): "Documentos", e só o que é ação do correspondente. O aviso do
+ * documento não tem tela para o Gerente (a A07 é do correspondente), então não é link.
+ */
+export const Filtrada: StoryObj<typeof Notificacoes> = {
+	args: {
+		iniciais: 'RG',
+		areas: AREAS_DO_GERENTE,
+		aba: 'nao-lidas',
+		// os números que a conectada passa com filtro (C-5): os do filtro, não os da caixa
+		contagem: { total: 3, naoLidas: 1 },
+		filtrando: true,
+		naoLidasNoFiltro: 1,
+		vazio: 'Nenhuma notificação não lida em "Documentos" para o correspondente.',
+		seletores: [
+			{
+				chave: 'assunto',
+				nome: 'Filtrar por assunto',
+				rotulo: 'Documentos',
+				escolhido: 'documentos',
+				opcoes: [
+					{ id: '', rotulo: 'Todos os assuntos' },
+					{ id: 'documentos', rotulo: 'Documentos · 3' },
+					{ id: 'financiamento', rotulo: 'Financiamento · 2' },
+				],
+			},
+			{
+				chave: 'tipo',
+				nome: 'Filtrar por tipo',
+				rotulo: 'Todos os tipos',
+				escolhido: '',
+				opcoes: [
+					{ id: '', rotulo: 'Todos os tipos' },
+					{ id: 'DOCUMENTO_PARA_REVISAR', rotulo: 'Documento para revisar · 1' },
+					{ id: 'PENDENCIA_DO_CORRESPONDENTE', rotulo: 'Pendência do correspondente · 2' },
+				],
+			},
+			{
+				chave: 'quem',
+				nome: 'Filtrar por quem age',
+				rotulo: 'Correspondente',
+				escolhido: 'CORRESPONDENTE',
+				opcoes: [
+					{ id: '', rotulo: 'Todos os responsáveis' },
+					{ id: 'CORRETOR', rotulo: 'Corretor · 3' },
+					{ id: 'CORRESPONDENTE', rotulo: 'Correspondente · 2' },
+				],
+			},
+		],
+		itens: [
+			{
+				id: 'g1',
+				titulo: 'Documento para revisar',
+				descricao: 'Comprovante de renda de Bruna Costa, anexado por Marcos Silva',
+				quando: 'há 20 min',
+				lida: false,
 				href: null,
 			},
 		],

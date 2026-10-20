@@ -9,6 +9,7 @@ const { Notificacoes } = await import('./Notificacoes')
 type Props = ComponentProps<typeof Notificacoes>
 const padrao = stories.Padrao.args as Props
 const todas = stories.Todas.args as Props
+const filtrada = stories.Filtrada.args as Props
 const html = (props: Props) => renderToStaticMarkup(<Notificacoes {...props} />)
 
 /** G02 · a central de notificações (task 23). */
@@ -74,6 +75,45 @@ describe('hub · G02 a central de notificações', () => {
 	it('o erro de uma ação aparece para quem clicou', () => {
 		expect(html({ ...padrao, erro: 'Não foi possível marcar agora. Tente de novo.' })).toContain(
 			'role="alert"',
+		)
+	})
+
+	/** Filtros de 20/10: a barra de seletores, o botão que segue o filtro e o vazio que diz o filtro. */
+	it('sem seletores, sem barra de filtros', () => {
+		expect(html(padrao)).not.toContain('dwhub-filtros')
+	})
+
+	it('cada seletor diz o que está escolhido', () => {
+		const tela = html(filtrada)
+		expect(tela).toContain('aria-label="Filtrar por assunto: Documentos"')
+		expect(tela).toContain('aria-label="Filtrar por tipo: Todos os tipos"')
+		expect(tela).toContain('aria-label="Filtrar por quem age: Correspondente"')
+	})
+
+	it('com filtro, o botão marca só o que o filtro mostra, e desliga sem não lida nele', () => {
+		// a âncora no `data-variante` do botão do cabeçalho: sem ela, outro botão da página satisfaria o regex
+		expect(html(filtrada)).toMatch(
+			/<button[^>]*data-variante="secundario"(?![^>]*disabled)[^>]*>.*Marcar estas como lidas/,
+		)
+		expect(html({ ...filtrada, naoLidasNoFiltro: 0 })).toMatch(
+			/<button[^>]*data-variante="secundario"[^>]*disabled[^>]*>.*Marcar estas como lidas/,
+		)
+		// a API antiga marcaria todas: desligado
+		expect(html({ ...filtrada, naoLidasNoFiltro: null })).toMatch(
+			/<button[^>]*data-variante="secundario"[^>]*disabled[^>]*>.*Marcar estas como lidas/,
+		)
+	})
+
+	/** C-17: com a lista do recorte anterior à vista, o botão não marca os tipos do novo. */
+	it('com filtro, o botão desliga enquanto a leitura do recorte novo chega', () => {
+		expect(html({ ...filtrada, recarregando: true })).toMatch(
+			/<button[^>]*data-variante="secundario"[^>]*disabled[^>]*>.*Marcar estas como lidas/,
+		)
+	})
+
+	it('o vazio do filtro diz o filtro', () => {
+		expect(html({ ...filtrada, itens: [] })).toContain(
+			'Nenhuma notificação não lida em &quot;Documentos&quot; para o correspondente.',
 		)
 	})
 })

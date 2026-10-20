@@ -22,6 +22,8 @@ import { Financiamentos } from './gerente/Financiamentos'
 import * as FinanciamentosStories from './gerente/Financiamentos.stories'
 import { Imoveis } from './gerente/Imoveis'
 import * as ImoveisStories from './gerente/Imoveis.stories'
+import { Notificacoes } from './notificacoes/Notificacoes'
+import * as NotificacoesStories from './notificacoes/Notificacoes.stories'
 
 const args = <T,>(story: { args?: unknown }) => story.args as T
 
@@ -206,5 +208,12 @@ describe('hub · filtros e buscas das listas', () => {
 			const html = renderToStaticMarkup(<Clientes {...props} corretores={[]} corretorId="c1" clientes={[]} />)
 			expect(html).toContain('aria-label="Filtrar por corretor: Corretor sem cliente"')
 		})
+	})
+
+	it('G02 · o assunto e quem age escolhidos, e o vazio deles', () => {
+		const props = args<Parameters<typeof Notificacoes>[0]>(NotificacoesStories.Filtrada)
+		const html = renderToStaticMarkup(<Notificacoes {...props} itens={[]} />)
+		expect(html).toContain('aria-label="Filtrar por assunto: Documentos"')
+		expect(html).toContain('Nenhuma notificação não lida em &quot;Documentos&quot; para o correspondente.')
 	})
 })
