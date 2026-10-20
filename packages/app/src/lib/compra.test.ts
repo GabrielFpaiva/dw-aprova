@@ -142,12 +142,33 @@ describe('lerMinhaCompra', () => {
 		expect(await lerMinhaCompra(api as never)).toEqual({ tipo: 'vazia' })
 	})
 
-	it('sem negociação, com interesse: interesse', async () => {
+	it('sem negociação, com interesse: interesse, com a capa do prédio (19.1)', async () => {
 		const api = {
 			obterNegociacao: naoAchou('NEGOCIACAO_NAO_ENCONTRADA'),
 			obterInteresse: async () => interesse,
+			obterEmpreendimento: async (id: string) => ({
+				empreendimento: { id, galeria: ['https://cdn/capa.jpg', 'https://cdn/2.jpg'] },
+			}),
 		}
-		expect(await lerMinhaCompra(api as never)).toEqual({ tipo: 'interesse', interesse })
+		expect(await lerMinhaCompra(api as never)).toEqual({
+			tipo: 'interesse',
+			interesse,
+			foto: 'https://cdn/capa.jpg',
+		})
+	})
+
+	it('o prédio do interesse sem foto ou fora do catálogo: a tela vai sem foto, sem erro', async () => {
+		for (const obterEmpreendimento of [
+			async () => ({ empreendimento: { galeria: [] } }),
+			naoAchou('EMPREENDIMENTO_NAO_ENCONTRADO'),
+		]) {
+			const api = {
+				obterNegociacao: naoAchou('NEGOCIACAO_NAO_ENCONTRADA'),
+				obterInteresse: async () => interesse,
+				obterEmpreendimento,
+			}
+			expect(await lerMinhaCompra(api as never)).toEqual({ tipo: 'interesse', interesse, foto: null })
+		}
 	})
 
 	it('com negociação: o financiamento que não começou e a lista vazia viram nulo e vazio, e o /interesse não é lido (I9)', async () => {
@@ -161,14 +182,18 @@ describe('lerMinhaCompra', () => {
 				return interesse
 			},
 			obterEmpreendimento: async () => ({
-				empreendimento: { nome: 'Residencial Jardim Sul', endereco: { bairro: 'Mangabeira' } },
+				empreendimento: {
+					nome: 'Residencial Jardim Sul',
+					endereco: { bairro: 'Mangabeira' },
+					galeria: ['https://cdn/capa.jpg'],
+				},
 			}),
 		}
 		expect(await lerMinhaCompra(api as never)).toMatchObject({
 			tipo: 'negociacao',
 			financiamento: null,
 			documentos: [],
-			empreendimento: { nome: 'Residencial Jardim Sul', bairro: 'Mangabeira' },
+			empreendimento: { nome: 'Residencial Jardim Sul', bairro: 'Mangabeira', foto: 'https://cdn/capa.jpg' },
 		})
 		expect(leuInteresse).toBe(false)
 	})

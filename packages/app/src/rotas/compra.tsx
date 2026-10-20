@@ -23,7 +23,8 @@ export function RotaDaMinhaCompra(): JSX.Element {
 	const c = compra.data
 	if (!c) return <MinhaCompraVazia aoIr={aoIr} carregando />
 	if (c.tipo === 'vazia') return <MinhaCompraVazia aoIr={aoIr} />
-	if (c.tipo === 'interesse') return <MinhaCompraInteresse aoIr={aoIr} interesse={c.interesse} />
+	if (c.tipo === 'interesse')
+		return <MinhaCompraInteresse aoIr={aoIr} interesse={c.interesse} foto={c.foto} />
 	return (
 		<MinhaCompraNegociacao
 			aoIr={aoIr}

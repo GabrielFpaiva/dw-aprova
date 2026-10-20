@@ -2,7 +2,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { ItemDosMeusDocumentos, MeuFinanciamento, MinhaNegociacao } from '../api/tipos'
 import { linhaDoTempo } from '../lib/compra'
 import { contatoDoCorretor } from '../lib/corretor'
-import { MinhaCompraInteresse, MinhaCompraNegociacao, MinhaCompraVazia } from './MinhaCompra'
+import predio from './fotos-de-exemplo/predio.jpg'
+import {
+	CartaoDoCorretor,
+	MinhaCompraInteresse,
+	MinhaCompraNegociacao,
+	MinhaCompraVazia,
+} from './MinhaCompra'
 
 const meta: Meta = { title: 'Compra/Minha compra' }
 export default meta
@@ -21,7 +27,7 @@ const NEGOCIACAO: MinhaNegociacao = {
 	corretor: { primeiroNome: 'Corretor', whatsapp: '83999124477' },
 	atualizadoEm: '2026-10-18T15:00:00.000Z',
 }
-const EMPREENDIMENTO = { nome: 'Residencial Jardim Sul', bairro: 'Mangabeira' }
+const EMPREENDIMENTO = { nome: 'Residencial Jardim Sul', bairro: 'Mangabeira', foto: predio }
 const FINANCIAMENTO: MeuFinanciamento = {
 	situacao: 'EM_ANDAMENTO',
 	valorUnidade: '189000.00',
@@ -60,13 +66,29 @@ export const Interesse: StoryObj = {
 				bairro: 'Mangabeira',
 				enviadoEm: '2026-10-18T15:00:00.000Z',
 			}}
+			foto={predio}
 		/>
 	),
 }
 
+/** Com a seta em "Documentos", como no pen: a rota dos documentos nasce na PR E. */
 export const Negociacao: StoryObj = {
 	parameters: { fidelity: { pen: 'bN0jI' } },
-	render: () => negociacao(FINANCIAMENTO),
+	render: () => (
+		<MinhaCompraNegociacao
+			aoIr={aoIr}
+			negociacao={NEGOCIACAO}
+			empreendimento={EMPREENDIMENTO}
+			financiamento={FINANCIAMENTO}
+			etapas={linhaDoTempo({
+				negociacao: NEGOCIACAO,
+				financiamento: FINANCIAMENTO,
+				documentos: FALTA_O_EXTRATO,
+			})}
+			contato={contatoDoCorretor(NEGOCIACAO.corretor)}
+			aoAbrirDocumentos={() => {}}
+		/>
+	),
 }
 
 /** Sem simulação: os números somem e a análise "ainda não começou". */
@@ -76,7 +98,7 @@ export const AssinaturaPendente: StoryObj = {
 	render: () => negociacao({ ...FINANCIAMENTO, situacao: 'AGUARDANDO_ASSINATURA' }, []),
 }
 
-/** O corretor sem WhatsApp cadastrado: o botão diz a DW (I5). */
+/** O corretor sem WhatsApp cadastrado: o cartão e o botão dizem a DW (I5, `w11ER`). */
 export const CorretorSemWhatsapp: StoryObj = {
 	render: () => (
 		<MinhaCompraNegociacao
@@ -94,4 +116,32 @@ export const CorretorSemWhatsapp: StoryObj = {
 	),
 }
 
+/** O prédio sem foto: o bloco `ph-warm` no lugar. */
+export const SemFoto: StoryObj = {
+	render: () => (
+		<MinhaCompraNegociacao
+			aoIr={aoIr}
+			negociacao={NEGOCIACAO}
+			empreendimento={{ ...EMPREENDIMENTO, foto: null }}
+			financiamento={FINANCIAMENTO}
+			etapas={linhaDoTempo({
+				negociacao: NEGOCIACAO,
+				financiamento: FINANCIAMENTO,
+				documentos: FALTA_O_EXTRATO,
+			})}
+			contato={contatoDoCorretor(NEGOCIACAO.corretor)}
+		/>
+	),
+}
+
 export const Carregando: StoryObj = { render: () => <MinhaCompraVazia aoIr={aoIr} carregando /> }
+
+/** O cartão sozinho, sem WhatsApp do corretor: "Equipe DW" (`w11ER`). Sem quadro de aparelho, como a barra (`zr7Nu`). */
+export const CartaoSemWhatsapp: StoryObj = {
+	parameters: { quadro: false, fidelity: { pen: 'w11ER' } },
+	render: () => (
+		<div className="w-85.5 bg-bg-warm">
+			<CartaoDoCorretor contato={contatoDoCorretor({ primeiroNome: 'Corretor', whatsapp: null })} />
+		</div>
+	),
+}

@@ -6,11 +6,11 @@ export type EtapaDaLinha = { titulo: string; detalhe: string | null; estado: 'fe
 
 export type MinhaCompra =
 	| { tipo: 'vazia' }
-	| { tipo: 'interesse'; interesse: MeuInteresse }
+	| { tipo: 'interesse'; interesse: MeuInteresse; foto: string | null }
 	| {
 			tipo: 'negociacao'
 			negociacao: MinhaNegociacao
-			empreendimento: { nome: string; bairro: string } | null
+			empreendimento: { nome: string; bairro: string; foto: string | null } | null
 			financiamento: MeuFinanciamento | null
 			documentos: ItemDosMeusDocumentos[]
 	  }
@@ -45,7 +45,12 @@ export async function lerMinhaCompra(api: ApiDaCompra): Promise<MinhaCompra> {
 	const negociacao = await ouNulo(api.obterNegociacao(), 'NEGOCIACAO_NAO_ENCONTRADA')
 	if (!negociacao || negociacao.etapa === 'CANCELADA') {
 		const interesse = await ouNulo(api.obterInteresse(), 'INTERESSE_NAO_ENCONTRADO')
-		return interesse ? { tipo: 'interesse', interesse } : { tipo: 'vazia' }
+		if (!interesse) return { tipo: 'vazia' }
+		const predio = await ouNulo(
+			api.obterEmpreendimento(interesse.empreendimentoId),
+			'EMPREENDIMENTO_NAO_ENCONTRADO',
+		)
+		return { tipo: 'interesse', interesse, foto: capa(predio) }
 	}
 	const [financiamento, documentos, predio] = await Promise.all([
 		ouNulo(api.obterFinanciamento(), 'PROCESSO_NAO_ENCONTRADO'),
@@ -60,10 +65,18 @@ export async function lerMinhaCompra(api: ApiDaCompra): Promise<MinhaCompra> {
 		financiamento,
 		documentos: documentos?.itens ?? [],
 		empreendimento: predio
-			? { nome: predio.empreendimento.nome, bairro: predio.empreendimento.endereco.bairro }
+			? {
+					nome: predio.empreendimento.nome,
+					bairro: predio.empreendimento.endereco.bairro,
+					foto: capa(predio),
+				}
 			: null,
 	}
 }
+
+/** A capa do prédio (a primeira da galeria) na 19.1 e na 20; sem foto, a `Foto` põe o bloco no lugar. */
+const capa = (predio: { empreendimento: { galeria: string[] } } | null): string | null =>
+	predio?.empreendimento.galeria[0] ?? null
 
 const DEPOIS_DO_CONTRATO: ReadonlySet<MinhaNegociacao['etapa']> = new Set([
 	'CONTRATO_ASSINADO',

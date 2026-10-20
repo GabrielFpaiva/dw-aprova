@@ -10,7 +10,7 @@ const meta: Meta<typeof Perfil> = {
 			cpfMascarado: '***.456.789-**',
 			email: 'maria@email.com',
 			telefone: '(83) 9 9999-0000',
-			renda: { tipo: 'INFORMAL', valorMensalCentavos: 240000 },
+			renda: { tipo: 'INFORMAL', valorMensalCentavos: null },
 		},
 		aoIr: () => {},
 		aoSair: () => {},
