@@ -14,6 +14,10 @@ const config: CapacitorConfig = {
 		overrideUserAgent:
 			'Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
 	},
+	plugins: {
+		// com o app aberto, o Android entrega o aviso ao app e não à bandeja: o alerta faz o plugin mostrar (review da #304)
+		PushNotifications: { presentationOptions: ['sound', 'alert'] },
+	},
 }
 
 export default config

@@ -127,13 +127,15 @@ export function RotaDoImovel(): JSX.Element {
  * está em voo, a escolha não muda e o diálogo não fecha (o que se vê é o que foi enviado).
  */
 export function RotaDoInteresse(): JSX.Element {
-	const { api, queryClient } = useContexto()
+	const { api, queryClient, push } = useContexto()
 	const router = useRouter()
 	const id = useIdDoImovel()
 	const [preferencia, setPreferencia] = useState<PreferenciaAndar | null>(null)
 	const [erro, setErro] = useState<string>()
 	const [enviado, setEnviado] = useState<string>()
 	const [saida, setSaida] = useState<{ erro: unknown } | null>(null)
+	/** A pré-pergunta do aviso de visita: uma vez, e só quando o sistema ainda vai perguntar (`Push.deveOferecer`). */
+	const [aviso, setAviso] = useState(false)
 	const registrar = useMutation({
 		mutationFn: (preferenciaAndar: PreferenciaAndar) =>
 			api.registrarInteresse({ empreendimentoId: id, preferenciaAndar }),
@@ -148,6 +150,7 @@ export function RotaDoInteresse(): JSX.Element {
 			setEnviado(r.mensagem)
 			// a Minha compra lida antes do interesse ficaria velha até o próximo refetch (M1 da revisão do plano da 31)
 			void queryClient.invalidateQueries({ queryKey: CHAVES.minhaCompra })
+			if (push && (await push.deveOferecer())) setAviso(true)
 		} else if (r.tipo === 'erro') setErro(r.mensagem)
 		else setSaida({ erro: r.erro })
 	})
@@ -173,6 +176,20 @@ export function RotaDoInteresse(): JSX.Element {
 			erro={erro}
 			enviado={enviado}
 			aoVoltarAosImoveis={() => void voltarAoExplorar(router)}
+			aviso={
+				aviso
+					? {
+							aoQuerer: () => {
+								setAviso(false)
+								void push?.aceitar()
+							},
+							aoRecusar: () => {
+								setAviso(false)
+								push?.recusar()
+							},
+						}
+					: undefined
+			}
 		/>
 	)
 }

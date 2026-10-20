@@ -28,7 +28,8 @@
 			{ "node": "m4I76", "label": "13 · Explorar" },
 			{ "node": "b5q7L", "label": "13 · Explorar — com aviso" },
 			{ "node": "y8fQz", "label": "16 · Detalhe do imóvel" },
-			{ "node": "Yhmcp", "label": "17 · Confirmar interesse" }
+			{ "node": "Yhmcp", "label": "17 · Confirmar interesse" },
+			{ "node": "t31Avs", "label": "17 · Confirmar interesse — pedido do aviso" }
 		],
 		"app-compra": [
 			{ "node": "UVzIJ", "label": "19 · Minha compra — vazia" },

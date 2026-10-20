@@ -188,12 +188,12 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 
 /** `/perfil`: os dados e o "Sair" (`lib/sair.ts`), que volta à abertura sem deixar nada da sessão no cache. */
 export function RotaDoPerfil(): JSX.Element {
-	const { api, sessao, queryClient } = useContexto()
+	const { api, sessao, queryClient, push } = useContexto()
 	const router = useRouter()
 	const dados = useQuery({ queryKey: CHAVES.meusDados, queryFn: () => api.obterMeusDados() })
 	const sairAgora = useAcaoUnica(async () => {
 		await sair({
-			removerAparelho: async () => undefined,
+			removerAparelho: () => push?.remover() ?? Promise.resolve(),
 			refresh: () => sessao.refreshParaSair(),
 			encerrarNaApi: r => api.encerrarSessao(r),
 			apagar: () => sessao.sair(),
