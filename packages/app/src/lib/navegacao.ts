@@ -19,8 +19,12 @@ type Router = Pick<AnyRouter, 'navigate' | 'history' | 'state'>
 
 const atrasDaqui = (router: Router): Atras => router.state.location.state.atras ?? {}
 
-/** A 05 terminou: o explorar toma o lugar dela, e o Voltar não a remonta (o crédito iria de novo). */
-export const sairDaAnalise = (router: Router) => router.navigate({ to: '/explorar', replace: true })
+/**
+ * A 05 terminou: a guarda toma o lugar dela, e o Voltar não a remonta (o crédito iria de novo). A guarda, e não o
+ * explorar direto, porque o próximo passo é da API (frente 3, decisão 5): sem a Didit, o explorar com a faixa; com
+ * ela, a 04A (frente 4).
+ */
+export const sairDaAnalise = (router: Router) => router.navigate({ to: '/', replace: true })
 
 export const abrirImovel = (router: Router, id: string) =>
 	router.navigate({ to: '/imoveis/$id', params: { id }, state: { atras: { explorar: 1 } } })

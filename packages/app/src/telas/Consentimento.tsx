@@ -1,6 +1,6 @@
-import { Check } from 'lucide-react'
 import { Aviso } from '../ui/Aviso'
 import { Botao } from '../ui/Botao'
+import { CaixaDeMarcar } from '../ui/CaixaDeMarcar'
 import { LinhaDeErro } from '../ui/LinhaDeErro'
 import { Apoio, Tela, Titulo } from '../ui/Tela'
 
@@ -71,26 +71,9 @@ export function Consentimento({
 					))}
 				</dl>
 				<div className="h-px bg-divider" />
-				<label className="flex gap-3.25 pt-1.5">
-					{/* o campo de verdade cobre a caixa desenhada: tocável e clicável, e o leitor de tela o anuncia */}
-					<span className="relative size-6.5 shrink-0">
-						<input
-							type="checkbox"
-							checked={marcado}
-							onChange={e => aoMarcar(e.target.checked)}
-							className="peer absolute inset-0 size-full cursor-pointer opacity-0"
-						/>
-						<span
-							aria-hidden="true"
-							className={`flex size-full items-center justify-center rounded-marca border-2 border-ink peer-focus-visible:outline-2 peer-focus-visible:outline-navy ${marcado ? 'bg-ink text-surface' : 'bg-bg-warm'}`}
-						>
-							{marcado && <Check size={18} strokeWidth={3} />}
-						</span>
-					</span>
-					<span className="text-apoio text-ink">
-						Autorizo o uso do meu CPF para me identificar e mostrar os imóveis da DW.
-					</span>
-				</label>
+				<CaixaDeMarcar marcado={marcado} aoMarcar={aoMarcar} className="pt-1.5">
+					Autorizo o uso do meu CPF para me identificar e mostrar os imóveis da DW.
+				</CaixaDeMarcar>
 				{erro && <LinhaDeErro>{erro}</LinhaDeErro>}
 			</div>
 		</Tela>
