@@ -38,6 +38,11 @@ export class Push {
 	private carregado: Promise<PluginDePush | null> | null = null
 	/** Por sessão, e não por execução: o "Sair" volta a zero, e quem entra de novo registra de novo (I6). */
 	private iniciou = false
+	/**
+	 * Se há sessão para registrar: o token chega pelo `registration` depois do `register()`, e o que chega depois do
+	 * "Sair" não associa o aparelho ao cliente que saiu (review da #304).
+	 */
+	private comSessao = false
 
 	constructor(private readonly d: Dependencias) {}
 
@@ -47,6 +52,7 @@ export class Push {
 					.plugin()
 					.then(p => {
 						p.aoReceberToken(token => {
+							if (!this.comSessao) return
 							this.token = token
 							void this.d.api.registrarDispositivo(token).catch(() => undefined)
 						})
@@ -62,6 +68,7 @@ export class Push {
 	async iniciar(): Promise<void> {
 		if (this.iniciou) return
 		this.iniciou = true
+		this.comSessao = true
 		const p = await this.plugin()
 		try {
 			if (p && (await p.permissao()) === 'concedida') await p.registrar()
@@ -83,6 +90,7 @@ export class Push {
 
 	async aceitar(): Promise<void> {
 		this.d.lembrete.marcar()
+		this.comSessao = true
 		const p = await this.plugin()
 		try {
 			if (p && (await p.pedirPermissao())) await p.registrar()
@@ -100,6 +108,7 @@ export class Push {
 		const token = this.token
 		this.token = null
 		this.iniciou = false
+		this.comSessao = false
 		if (token) await this.d.api.removerDispositivo(token)
 	}
 }

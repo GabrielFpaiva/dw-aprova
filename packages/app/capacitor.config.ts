@@ -6,6 +6,10 @@ const config: CapacitorConfig = {
 	appName: 'DW Imóveis JP',
 	webDir: 'dist',
 	android: { allowMixedContent: false },
+	plugins: {
+		// com o app aberto, o Android entrega o aviso ao app e não à bandeja: o alerta faz o plugin mostrar (review da #304)
+		PushNotifications: { presentationOptions: ['sound', 'alert'] },
+	},
 }
 
 export default config

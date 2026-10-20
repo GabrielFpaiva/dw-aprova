@@ -48,7 +48,13 @@ function montar(
 			},
 		},
 	})
-	return { push, chamadas, tocar: () => aoToque(), perguntado: () => perguntado }
+	return {
+		push,
+		chamadas,
+		tocar: () => aoToque(),
+		perguntado: () => perguntado,
+		tokenTardio: (t: string) => aoToken(t),
+	}
 }
 
 describe('Push', () => {
@@ -141,5 +147,22 @@ describe('Push', () => {
 		expect(pushLigado({}, true)).toBe(false)
 		expect(pushLigado({ VITE_PUSH: '1' }, true)).toBe(false)
 		expect(pushLigado({ VITE_PUSH: 'false' }, true)).toBe(false)
+	})
+
+	/**
+	 * Review da #304: o token do Android chega depois do `register()`. O que chega depois do "Sair" não pode registrar o
+	 * aparelho no cliente que saiu (num aparelho dividido, o aviso de visita iria para outra pessoa).
+	 */
+	it('o token que chega depois do "Sair" não registra o aparelho', async () => {
+		const { push, chamadas, tokenTardio } = montar()
+		await push.iniciar()
+		await push.remover()
+		chamadas.length = 0
+		tokenTardio('tk-tardio')
+		await Promise.resolve()
+		expect(chamadas).toEqual([])
+		// quem entra de novo registra de novo
+		await push.iniciar()
+		expect(chamadas).toContain('registrar tk2')
 	})
 })

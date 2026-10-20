@@ -93,6 +93,10 @@ push roda, e na web ele nunca liga. Quem liga é o Gabriel, depois do Firebase (
    marcar uma visita para o cliente: o aviso chega. Tocar nele abre a Minha compra. Depois, "Sair" no Perfil e marcar
    outra visita: não chega, porque o "Sair" tira o aparelho da API.
 
+**Para desligar o push depois de ligado**, não basta gerar o APK sem a flag: o aparelho que já registrou segue com o
+token no FCM e em `/dispositivos`, e a API manda para ele. Além da flag, apague os registros de `/dispositivos` (ou tire
+o `FCM_SERVICE_ACCOUNT` da API).
+
 O app pergunta do aviso uma vez só, depois do interesse enviado. A resposta fica guardada no aparelho, e "Agora não"
 não pergunta de novo. Para desligar depois, use a permissão do sistema ou o "Sair".
 
