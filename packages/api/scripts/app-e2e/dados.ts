@@ -64,6 +64,12 @@ export const COMPRA = {
 		email: 'compra.negociacao@exemplo.com',
 	},
 	sair: { id: 'd3e4f5a6-b7c8-4d9e-8f1a-2b3c4d5e6f7a', cpf: '32165498791', email: 'compra.sair@exemplo.com' },
+	// a 20.1: o envio do documento que falta, com negociação própria (o "Falta 1" de `negociacao` não depende da ordem)
+	envio: {
+		id: 'e4f5a6b7-c8d9-4e0f-9a1b-3c4d5e6f7a8b',
+		cpf: '36925814755',
+		email: 'compra.envio@exemplo.com',
+	},
 } as const
 
 /** Os dados do corretor do link: com eles, a Minha compra mostra o botão de WhatsApp dele. */

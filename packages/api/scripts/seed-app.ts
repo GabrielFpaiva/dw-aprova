@@ -59,7 +59,7 @@ await db.insert(cliente).values([
 		cpf: c.cpf,
 		email: c.email,
 		origem: 'HUB' as const,
-		...(c.id === COMPRA.negociacao.id
+		...(c.id === COMPRA.negociacao.id || c.id === COMPRA.envio.id
 			? { rendaTipo: 'INFORMAL' as const, estadoCivil: 'SOLTEIRO' as const }
 			: {}),
 	})),
@@ -93,6 +93,14 @@ await db.insert(interesse).values({
 })
 await criarNegociacao({
 	clienteId: COMPRA.negociacao.id,
+	unidadeId: null,
+	empreendimentoId: EMPREENDIMENTO_DO_APP.id,
+	preferenciaAndar: 'TERREO',
+	corretorId: CORRETOR_DO_LINK.id,
+})
+// a 20.1: o cliente que envia o documento que falta pelo app
+await criarNegociacao({
+	clienteId: COMPRA.envio.id,
 	unidadeId: null,
 	empreendimentoId: EMPREENDIMENTO_DO_APP.id,
 	preferenciaAndar: 'TERREO',
