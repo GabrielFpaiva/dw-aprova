@@ -1743,11 +1743,126 @@ e as props `marcando={…}` e `aoMarcarLida={…}` do JSX. O `marcarTodas`, o `a
 
 Rode o Portão. Expected: PASS e `tsc=0`. Depois `bun x biome check --write` só nos quatro arquivos.
 
+- [ ] **Step 3b: O aviso sem destino marca como lido no clique** (pedido do Pablo, 20/10, depois do Step 2)
+
+Isto **substitui** parte do Step 2: `marcando`, `aoMarcarLida` e o `marcar` da conectada **ficam**, com o sentido
+novo — o clique na linha do aviso sem destino.
+
+`Notificacoes.test.tsx`: troque o teste `'o aviso sem destino não é link'` por
+
+```tsx
+	/** Decisão 9: o aviso sem destino e não lido é um botão que só marca como lido; lido, não é clicável. */
+	it('o aviso sem destino marca como lido no clique, e lido não é clicável', () => {
+		const semDestino = { ...padrao.itens[0], id: 'x', href: null } as Props['itens'][number]
+		const naoLida = html({ ...padrao, itens: [semDestino] })
+		expect(naoLida).not.toContain('<a class="dwhub-notificacao-abrir"')
+		expect(naoLida).toContain('<button type="button" class="dwhub-notificacao-abrir"')
+		expect(naoLida).toContain(', marcar como lida')
+		const lida = html({ ...padrao, itens: [{ ...semDestino, lida: true }] })
+		expect(lida).not.toContain('<button type="button" class="dwhub-notificacao-abrir"')
+	})
+```
+
+`Notificacoes.tsx`: as props ficam assim
+
+```tsx
+	/** O aviso sem destino sendo marcado agora (o clique na linha dele). */
+	marcando?: string | null
+	marcandoTodas?: boolean
+```
+
+```tsx
+	/** O clique no aviso sem destino: só marca como lido (decisão 9 da spec de 20/10). */
+	aoMarcarLida?: (id: string) => void
+```
+
+o `.map` volta a passar `marcando={props.marcando === item.id}` e `aoMarcarLida={() => props.aoMarcarLida?.(item.id)}`,
+e a linha fica
+
+```tsx
+/**
+ * Uma linha: o ponto do não lido, o texto e o quando. Com destino, leva à tela de origem e marca como lido no
+ * caminho; sem destino e não lida, o clique só marca como lido; lida e sem destino, não é clicável. Marcar em lote
+ * mora no botão do cabeçalho (decisão 9 da spec de 20/10).
+ */
+function LinhaDaNotificacao({
+	item,
+	marcando,
+	aoAbrir,
+	aoMarcarLida,
+}: {
+	item: ItemDaCentral
+	marcando: boolean
+	aoAbrir: () => void
+	aoMarcarLida: () => void
+}) {
+	const conteudo = (
+		<>
+			<span className="dwhub-notificacao-ponto" aria-hidden="true" />
+			<span className="dwhub-linha-acao-copy">
+				<strong>
+					{item.lida ? null : <span className="dwhub-sr">Não lida: </span>}
+					{item.titulo}
+				</strong>
+				<span>{item.descricao}</span>
+			</span>
+			<span className="dwhub-decisao-meta">{item.quando}</span>
+		</>
+	)
+	return (
+		<li className="dwhub-linha-acao dwhub-notificacao" data-respiro="14" data-lida={item.lida || undefined}>
+			{item.href ? (
+				<Link className="dwhub-notificacao-abrir" data-slot="linha" href={item.href} onClick={aoAbrir}>
+					{conteudo}
+				</Link>
+			) : item.lida ? (
+				<span className="dwhub-notificacao-abrir">{conteudo}</span>
+			) : (
+				<button
+					type="button"
+					className="dwhub-notificacao-abrir"
+					aria-busy={marcando || undefined}
+					onClick={aoMarcarLida}
+				>
+					{conteudo}
+					<span className="dwhub-sr">, marcar como lida</span>
+				</button>
+			)}
+		</li>
+	)
+}
+```
+
+`NotificacoesConectada.tsx`: o `marcar` e as props `marcando`/`aoMarcarLida` ficam como estavam antes da Task 9; só
+o comentário acima do `marcar` vira
+`// o clique no aviso sem destino: só marca, e relê antes de soltar o controle (a linha não fica não lida à vista)`.
+
+`packages/site/components/hub/catalogo.css`, logo depois da regra `a.dwhub-notificacao-abrir:hover …` (perto da
+linha 448):
+
+```css
+/* O aviso sem destino é um botão que só marca como lido (G02, decisão 9 de 20/10): sem a cara de botão. */
+button.dwhub-notificacao-abrir {
+	padding: 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
+	text-decoration: underline;
+}
+```
+
+**Files** a mais: `packages/site/components/hub/catalogo.css`. Rode o Portão de novo.
+
 - [ ] **Step 4: Commit** (a orquestradora)
 
 ```bash
-git add packages/site/components/hub/notificacoes
-git commit -m "feat(site): drop per-row mark-as-read from the notification center"
+git add packages/site/components/hub/notificacoes packages/site/components/hub/catalogo.css
+git commit -m "feat(site): drop per-row mark-as-read; a row without a destination marks itself read"
 ```
 
 ---
