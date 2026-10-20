@@ -1,6 +1,6 @@
 import { BaseError } from '@shared/types/BaseError'
 import { injectable } from 'tsyringe-neo'
-import { avisoAssinado, lerAviso } from './assinatura'
+import { avisoAssinado, corpoRecente, lerAviso } from './assinatura'
 import type { ProvaDeVidaErrors } from './ProvaDeVidaErrors'
 import {
 	type AvisoConferido,
@@ -201,8 +201,10 @@ export class DiditProvaDeVidaProvider extends ProvaDeVidaProvider {
 		if (!r.ok && r.status !== 404) throw indisponivel({ etapa: 'exclusao', status: r.status })
 	}
 
+	/** A assinatura, o `X-Timestamp` e o horário assinado no corpo (review do Codex na #300). */
 	conferirAviso(corpoCru: string, cabecalhos: CabecalhosDoAviso, agora: Date): AvisoConferido | null {
-		return avisoAssinado(corpoCru, cabecalhos.assinatura, cabecalhos.horario, this.segredo, agora)
+		return avisoAssinado(corpoCru, cabecalhos.assinatura, cabecalhos.horario, this.segredo, agora) &&
+			corpoRecente(corpoCru, agora)
 			? lerAviso(corpoCru)
 			: null
 	}

@@ -2,7 +2,7 @@ import { SessaoDeIdentidade, type SessaoDeIdentidadeProps } from '@identidade/en
 import { db } from '@shared/db/drizzle'
 import { provaDeVida } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, asc, count, desc, eq, gte, isNotNull, isNull, lt } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gte, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
 import { SessaoDeIdentidadeRepository } from './SessaoDeIdentidadeRepository'
 
@@ -88,7 +88,8 @@ export class DrizzleSessaoDeIdentidadeRepository extends SessaoDeIdentidadeRepos
 			.select()
 			.from(provaDeVida)
 			.where(and(isNotNull(provaDeVida.decididaEm), isNull(provaDeVida.apagadaNaDiditEm)))
-			.orderBy(asc(provaDeVida.decididaEm))
+			// a que foi à Didit há mais tempo primeiro: a exclusão que falhou vai para o fim (review do Codex na #300)
+			.orderBy(sql`${provaDeVida.consultadaEm} asc nulls first`, asc(provaDeVida.decididaEm))
 			.limit(limite)
 		return linhas.map(daLinha)
 	}
@@ -98,7 +99,8 @@ export class DrizzleSessaoDeIdentidadeRepository extends SessaoDeIdentidadeRepos
 			.select()
 			.from(provaDeVida)
 			.where(and(isNull(provaDeVida.decididaEm), lt(provaDeVida.criadaEm, antes)))
-			.orderBy(asc(provaDeVida.criadaEm))
+			// a que foi à Didit há mais tempo primeiro: a que não decidiu vai para o fim (review do Codex na #300)
+			.orderBy(sql`${provaDeVida.consultadaEm} asc nulls first`, asc(provaDeVida.criadaEm))
 			.limit(limite)
 		return linhas.map(daLinha)
 	}

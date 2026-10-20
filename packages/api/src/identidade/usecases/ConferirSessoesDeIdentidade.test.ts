@@ -154,4 +154,113 @@ describe('a rotina diária confere e apaga as sessões da Didit (task 29, frente
 		const erro = await conferir.execute({ agora: new Date() }, { clienteId: CLIENTE_ID }).catch(e => e)
 		expect(erro.code).toBe('NAO_AUTENTICADO')
 	})
+
+	/** Review do Codex na #300: cada rodada leva as que esperam há mais tempo desde a última ida à Didit. */
+	it('a sessão que não decidiu vai para o fim da fila: a rodada seguinte pega a outra', async () => {
+		const velha = await sessaoAbertaHa(3 * 60)
+		const nova = await sessaoAbertaHa(2 * 60)
+		didit.cenario = 'EM_ANDAMENTO'
+		const consultadas: string[] = []
+		const decisao = didit.decisao.bind(didit)
+		didit.decisao = async id => {
+			consultadas.push(id)
+			return decisao(id)
+		}
+		try {
+			await conferir.execute({ agora: new Date(), porRodada: 1 }, SISTEMA)
+			await conferir.execute({ agora: new Date(), porRodada: 1 }, SISTEMA)
+		} finally {
+			didit.decisao = decisao
+		}
+		expect(consultadas).toEqual([velha, nova])
+	})
+
+	it('a exclusão que falha vai para o fim da fila: a rodada seguinte tenta a outra', async () => {
+		const primeira = await sessaoDecididaSemApagar()
+		const segunda = await sessaoDecididaSemApagar()
+		const tentadas: string[] = []
+		const apagar = didit.apagarSessao.bind(didit)
+		didit.apagarSessao = async id => {
+			tentadas.push(id)
+			return apagar(id)
+		}
+		didit.falharAoApagar = true
+		try {
+			await conferir.execute({ agora: new Date(), porRodada: 1 }, SISTEMA)
+			await conferir.execute({ agora: new Date(), porRodada: 1 }, SISTEMA)
+		} finally {
+			didit.apagarSessao = apagar
+		}
+		expect(tentadas).toEqual([primeira, segunda])
+	})
+
+	/** Review do Codex na #300: a Didit que trava não come o prazo do `pg_net` (60 s) da rotina inteira. */
+	it('a Didit fora do ar para a rodada na primeira falha: o resto fica para amanhã', async () => {
+		await sessaoAbertaHa(4 * 60)
+		await sessaoAbertaHa(3 * 60)
+		await sessaoAbertaHa(2 * 60)
+		await sessaoDecididaSemApagar()
+		await sessaoDecididaSemApagar()
+		didit.cenario = 'INDISPONIVEL'
+		didit.falharAoApagar = true
+		const antes = didit.consultas
+		const tentadas: string[] = []
+		const apagar = didit.apagarSessao.bind(didit)
+		didit.apagarSessao = async id => {
+			tentadas.push(id)
+			return apagar(id)
+		}
+		try {
+			expect((await conferir.execute({ agora: new Date() }, SISTEMA)).falhas).toBe(2)
+		} finally {
+			didit.apagarSessao = apagar
+		}
+		expect(didit.consultas - antes).toBe(1)
+		expect(tentadas).toHaveLength(1)
+	})
+
+	it('a rodada para quando o orçamento de tempo acaba, sem começar outra ida à Didit', async () => {
+		await sessaoAbertaHa(3 * 60)
+		await sessaoAbertaHa(2 * 60)
+		await sessaoDecididaSemApagar()
+		didit.cenario = 'EM_ANDAMENTO'
+		const antes = didit.consultas
+		let relogio = 0
+		const original = conferir.relogioMs
+		// cada leitura do relógio passa 15 s: a primeira ida cabe, a segunda já não
+		conferir.relogioMs = () => {
+			relogio += 15_000
+			return relogio
+		}
+		try {
+			await conferir.execute({ agora: new Date() }, SISTEMA)
+		} finally {
+			conferir.relogioMs = original
+		}
+		expect(didit.consultas - antes).toBe(1)
+		expect(didit.apagadas).toEqual([])
+	})
+
+	/** Review do Codex na #300: a falha do banco depois de a Didit apagar não para as outras. */
+	it('apagada na Didit e o banco falha ao registrar: conta falha e segue com as outras', async () => {
+		const primeira = await sessaoDecididaSemApagar()
+		const segunda = await sessaoDecididaSemApagar()
+		const ler = sessoes.findBySessaoDiditForUpdate.bind(sessoes)
+		sessoes.findBySessaoDiditForUpdate = async (id, tx) => {
+			if (id === primeira) throw new Error('o banco caiu')
+			return ler(id, tx)
+		}
+		try {
+			expect(await conferir.execute({ agora: new Date() }, SISTEMA)).toEqual({
+				decididas: 0,
+				apagadas: 1,
+				falhas: 1,
+			})
+		} finally {
+			sessoes.findBySessaoDiditForUpdate = ler
+		}
+		expect((await sessoes.findBySessaoDidit(segunda))?.pendenteDeApagar).toBe(false)
+		// a próxima rodada repete a exclusão (o 404 da Didit é sucesso) e registra
+		expect((await sessoes.findBySessaoDidit(primeira))?.pendenteDeApagar).toBe(true)
+	})
 })

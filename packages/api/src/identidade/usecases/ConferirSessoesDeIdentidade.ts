@@ -15,8 +15,18 @@ import { AplicarDecisaoDaIdentidade } from './AplicarDecisaoDaIdentidade'
 const HORA_MS = 60 * 60 * 1000
 /** Por rodada: a rotina é diária e o volume é pequeno; o resto fica para amanhã. */
 const POR_RODADA = 50
+/**
+ * O tempo da identidade na rotina (review do Codex na #300): o `pg_net` dá 60 s à `/rotinas/diaria` inteira, e cada
+ * ida à Didit pode levar até 15 s (`AbortSignal.timeout` do adaptador). Nenhuma ida começa depois de 20 s: no pior
+ * caso, a última termina perto de 35 s, e o resumo diário ainda cabe.
+ */
+const ORCAMENTO_MS = 20_000
 
-export const ConferirSessoesDeIdentidadeInputSchema = z.object({ agora: z.date() })
+export const ConferirSessoesDeIdentidadeInputSchema = z.object({
+	agora: z.date(),
+	/** Só os testes mudam: a fila anda pela última ida à Didit. */
+	porRodada: z.number().int().positive().optional(),
+})
 export const ConferirSessoesDeIdentidadeOutputSchema = z.object({
 	decididas: z.number(),
 	apagadas: z.number(),
@@ -31,6 +41,14 @@ export const ConferirSessoesDeIdentidadeOutputSchema = z.object({
  *
  * Cada item que falha vai ao log e não para os outros. A falha de configuração do storage (J6) vai como ALERTA e a
  * sessão fica para a próxima rodada, sem ser apagada na Didit.
+ *
+ * Review do Codex na #300:
+ * - **A fila anda.** Cada ida à Didit fica registrada (`consultada_em`), e as duas filas começam pela que foi há mais
+ *   tempo: a que não decidiu e a exclusão que falhou vão para o fim, e as de trás chegam a vez.
+ * - **A Didit fora do ar para a rodada** na primeira falha dela, e nenhuma ida começa depois do orçamento: a rotina
+ *   inteira tem 60 s.
+ * - **A falha do banco depois de a Didit apagar** conta como falha e segue; a próxima rodada repete a exclusão (o 404
+ *   da Didit é sucesso) e registra.
  */
 @injectable()
 export class ConferirSessoesDeIdentidade extends Handler<
@@ -43,6 +61,9 @@ export class ConferirSessoesDeIdentidade extends Handler<
 	readonly inputSchema = ConferirSessoesDeIdentidadeInputSchema
 	readonly outputSchema = ConferirSessoesDeIdentidadeOutputSchema
 
+	/** O relógio do orçamento, monotônico; os testes trocam. */
+	relogioMs: () => number = () => performance.now()
+
 	constructor(
 		private readonly provaDeVida: ProvaDeVidaProvider,
 		private readonly sessoes: SessaoDeIdentidadeRepository,
@@ -54,40 +75,86 @@ export class ConferirSessoesDeIdentidade extends Handler<
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const contagem = { decididas: 0, apagadas: 0, falhas: 0 }
 		if (!this.provaDeVida.configurado) return contagem
+		const porRodada = input.porRodada ?? POR_RODADA
+		const inicio = this.relogioMs()
+		const temTempo = () => this.relogioMs() - inicio < ORCAMENTO_MS
 
 		const paradas = await this.sessoes.findSemDecisaoAntesDe(
 			new Date(input.agora.getTime() - HORA_MS),
-			POR_RODADA,
+			porRodada,
 		)
 		for (const s of paradas) {
-			const r = await tryCatchAsync(async () => {
-				const d = await this.provaDeVida.decisao(s.sessaoDidit)
-				if (!d.final) return false
-				const { final: _, ...decisao } = d
-				await this.aplicar.execute({ sessaoDidit: s.sessaoDidit, decisao }, ctx)
-				return true
-			})
-			if (r.data === null) {
+			if (!temTempo()) break
+			const lida = await tryCatchAsync(() => this.provaDeVida.decisao(s.sessaoDidit))
+			if (lida.data === null) {
 				contagem.falhas += 1
-				console.error(`${logDaDecisaoQueNaoEntrou(r.error)} (sessão ${s.id.value})\n${erroParaOLog(r.error)}`)
-			} else if (r.data) contagem.decididas += 1
+				console.error(
+					`[identidade] a Didit não respondeu; a rodada para aqui (sessão ${s.id.value})\n${erroParaOLog(lida.error)}`,
+				)
+				await this.registrarIda(s.sessaoDidit, input.agora, ctx)
+				break
+			}
+			if (!lida.data.final) {
+				await this.registrarIda(s.sessaoDidit, input.agora, ctx)
+				continue
+			}
+			const { final: _, ...decisao } = lida.data
+			const aplicada = await tryCatchAsync(() =>
+				this.aplicar.execute({ sessaoDidit: s.sessaoDidit, decisao }, ctx),
+			)
+			if (aplicada.data === null) {
+				contagem.falhas += 1
+				console.error(
+					`${logDaDecisaoQueNaoEntrou(aplicada.error)} (sessão ${s.id.value})\n${erroParaOLog(aplicada.error)}`,
+				)
+				await this.registrarIda(s.sessaoDidit, input.agora, ctx)
+			} else contagem.decididas += 1
 		}
 
-		for (const s of await this.sessoes.findPendentesDeApagar(POR_RODADA)) {
+		for (const s of await this.sessoes.findPendentesDeApagar(porRodada)) {
+			if (!temTempo()) break
 			const r = await tryCatchAsync(() => this.provaDeVida.apagarSessao(s.sessaoDidit))
 			if (r.error) {
 				contagem.falhas += 1
-				console.error(`[identidade] a sessão ${s.id.value} não saiu da Didit\n${erroParaOLog(r.error)}`)
+				console.error(
+					`[identidade] a sessão ${s.id.value} não saiu da Didit; a rodada para aqui\n${erroParaOLog(r.error)}`,
+				)
+				await this.registrarIda(s.sessaoDidit, input.agora, ctx)
+				break
+			}
+			const registrada = await tryCatchAsync(() =>
+				this.withTransaction(ctx, async tx => {
+					const atual = await this.sessoes.findBySessaoDiditForUpdate(s.sessaoDidit, tx)
+					if (!atual) return
+					atual.marcarApagada(input.agora)
+					await this.sessoes.save(atual, tx)
+				}),
+			)
+			if (registrada.error) {
+				contagem.falhas += 1
+				console.error(
+					`[identidade] a sessão ${s.id.value} saiu da Didit, mas o registro falhou\n${erroParaOLog(registrada.error)}`,
+				)
 				continue
 			}
-			await this.withTransaction(ctx, async tx => {
-				const atual = await this.sessoes.findBySessaoDiditForUpdate(s.sessaoDidit, tx)
-				if (!atual) return
-				atual.marcarApagada(input.agora)
-				await this.sessoes.save(atual, tx)
-			})
 			contagem.apagadas += 1
 		}
 		return contagem
+	}
+
+	/**
+	 * A ida à Didit sem resultado vai para o fim da fila (`consultada_em`). Falhar aqui não muda a rodada: a sessão só
+	 * volta antes na próxima.
+	 */
+	private async registrarIda(sessaoDidit: string, agora: Date, ctx: ExecutionContext): Promise<void> {
+		const r = await tryCatchAsync(() =>
+			this.withTransaction(ctx, async tx => {
+				const atual = await this.sessoes.findBySessaoDiditForUpdate(sessaoDidit, tx)
+				if (!atual) return
+				atual.marcarConsulta(agora)
+				await this.sessoes.save(atual, tx)
+			}),
+		)
+		if (r.error) console.error(`[identidade] a ida à Didit não ficou registrada\n${erroParaOLog(r.error)}`)
 	}
 }

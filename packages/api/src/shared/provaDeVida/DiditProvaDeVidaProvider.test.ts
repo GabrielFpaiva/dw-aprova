@@ -233,13 +233,13 @@ describe('DiditProvaDeVidaProvider', () => {
 	})
 
 	it('confere o aviso com o DIDIT_WEBHOOK_SECRET (o HMAC de um corpo e de um segredo fixos)', () => {
-		const corpo = JSON.stringify({ session_id: 's', event_id: 'e' })
 		// o hex do HMAC-SHA256 dos bytes crus (docs.didit.me/integration/webhooks), calculado fora do código
-		expect(assinarAviso(corpo, 'segredo')).toBe(
+		expect(assinarAviso(JSON.stringify({ session_id: 's', event_id: 'e' }), 'segredo')).toBe(
 			'113257f00de598fa79f6cc8653003284ab7781121c0e042ed233c537d8ff0320',
 		)
 		const agora = new Date()
 		const horario = String(Math.floor(agora.getTime() / 1000))
+		const corpo = JSON.stringify({ session_id: 's', event_id: 'e', timestamp: Number(horario) })
 		expect(
 			didit.conferirAviso(corpo, { assinatura: assinarAviso(corpo, 'segredo'), horario }, agora),
 		).toEqual({
@@ -250,5 +250,26 @@ describe('DiditProvaDeVidaProvider', () => {
 		expect(
 			didit.conferirAviso(corpo, { assinatura: assinarAviso(corpo, 'outro'), horario }, agora),
 		).toBeNull()
+	})
+
+	/**
+	 * Review do Codex na #300: o `X-Timestamp` não é assinado. Sem conferir o `timestamp` do corpo (assinado, e renovado a
+	 * cada nova tentativa da Didit), dois avisos capturados voltariam para sempre com um cabeçalho de agora.
+	 */
+	it('o aviso velho com um X-Timestamp novo é recusado: vale o horário assinado no corpo', () => {
+		const agora = new Date()
+		const horario = String(Math.floor(agora.getTime() / 1000))
+		const assinado = (corpo: object) => {
+			const cru = JSON.stringify(corpo)
+			return didit.conferirAviso(cru, { assinatura: assinarAviso(cru, 'segredo'), horario }, agora)
+		}
+		const umaHoraAtras = Number(horario) - 3600
+		expect(assinado({ session_id: 's', event_id: 'e', timestamp: umaHoraAtras })).toBeNull()
+		expect(assinado({ session_id: 's', event_id: 'e' })).toBeNull()
+		expect(assinado({ session_id: 's', event_id: 'e', timestamp: Number(horario) - 120 })).toEqual({
+			tipo: 'SESSAO',
+			sessaoId: 's',
+			eventoId: 'e',
+		})
 	})
 })
