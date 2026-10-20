@@ -1,6 +1,6 @@
 import { SITUACOES_DA_IDENTIDADE } from '@identidade/entities'
 import type { ApplicationErrors } from '@identidade/errors'
-import { falhaPassageira } from '@identidade/objects'
+import { falhaPassageira, logDaDecisaoQueNaoEntrou } from '@identidade/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { SessaoDeIdentidadeRepository } from '@identidade/repositories'
 import type { AuthErrors } from '@shared/auth'
@@ -20,9 +20,6 @@ export const ConsultarSessaoDeIdentidadeInputSchema = z.object({})
 export const ConsultarSessaoDeIdentidadeOutputSchema = z.object({ situacao: z.enum(SITUACOES_DA_IDENTIDADE) })
 
 const AGUARDANDO = { situacao: 'AGUARDANDO' as const }
-
-/** O código do erro, que é seguro: os detalhes do `BaseError` nunca vão para o log (`erroParaOLog`). */
-const codigoDe = (erro: unknown) => (erro instanceof BaseError ? erro.code : 'erro')
 
 /**
  * A tela de espera do app (04E) pergunta a cada 3 s. A resposta sai da sessão gravada; sem decisão, a API pergunta
@@ -78,9 +75,7 @@ export class ConsultarSessaoDeIdentidade extends Handler<
 		)
 		if (aplicada.data === null) {
 			if (!falhaPassageira(aplicada.error)) throw aplicada.error
-			console.error(
-				`[identidade] a decisão da Didit não entrou agora (${codigoDe(aplicada.error)}); a próxima consulta tenta de novo\n${erroParaOLog(aplicada.error)}`,
-			)
+			console.error(`${logDaDecisaoQueNaoEntrou(aplicada.error)}\n${erroParaOLog(aplicada.error)}`)
 			return AGUARDANDO
 		}
 		return aplicada.data

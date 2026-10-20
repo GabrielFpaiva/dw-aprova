@@ -271,6 +271,109 @@ describe('a decisão da Didit na jornada', () => {
 			expect(storage.enviados.size).toBe(0)
 			expect(await estado()).toBe(EstadoJornada.FACE_FALHOU)
 		})
+
+		/**
+		 * J6 estreitado na revisão da #292: a configuração do storage é da DW, não do documento do cliente. A decisão
+		 * fica AGUARDANDO, com alarme no log, e a sessão boa segue na Didit até a configuração voltar.
+		 */
+		it('a configuração do storage (credencial, bucket): AGUARDANDO, ALERTA no log, e a sessão segue na Didit', async () => {
+			for (const falha of [
+				new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', { status: 403, message: 'Forbidden' }),
+				new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', { status: 401 }),
+				new BaseError<StorageErrors>('ARQUIVO_NAO_ENCONTRADO', { path: 'documento/x' }),
+			]) {
+				await bed.reset()
+				await semearCliente()
+				const j = Jornada.create({ clienteId: CLIENTE_ID })
+				j.liberadaSemConsulta()
+				await jornadas.save(j)
+				didit.apagadas.length = 0
+				const sessao = await abrirSessao()
+				storage.falharAoEnviar = falha
+				const log = await comLog(async () =>
+					expect(await consultar.execute({}, CTX)).toEqual({ situacao: 'AGUARDANDO' }),
+				)
+				expect(log).toContain('ALERTA')
+				expect(log).toContain(falha.code)
+				expect(log).not.toContain('documento/')
+				expect(await estado()).toBe(EstadoJornada.PODE_CONTINUAR)
+				expect((await sessoes.findBySessaoDidit(sessao))?.decidida).toBe(false)
+				expect(didit.apagadas).toEqual([])
+				// a configuração corrigida: a próxima consulta aplica a verificação que esperava
+				storage.falharAoEnviar = null
+				setSystemTime(new Date(Date.now() + 6000))
+				try {
+					expect(await consultar.execute({}, CTX)).toEqual({ situacao: 'CONFIRMADO' })
+				} finally {
+					setSystemTime()
+				}
+			}
+		})
+	})
+
+	describe('o arquivo que não virou documento não fica no bucket (revisão da #292)', () => {
+		it('a transação que falha depois do upload apaga o arquivo e não muda nada', async () => {
+			const sessao = await abrirSessao()
+			const final = await decisaoFinal(sessao)
+			const salvar = sessoes.save.bind(sessoes)
+			sessoes.save = async () => {
+				throw new Error('o banco caiu no meio')
+			}
+			try {
+				const erro = await aplicar.execute({ sessaoDidit: sessao, decisao: final }, {}).catch(e => e)
+				expect((erro as Error).message).toBe('o banco caiu no meio')
+			} finally {
+				sessoes.save = salvar
+			}
+			expect(storage.enviados.size).toBe(0)
+			expect(await documentosRg()).toHaveLength(0)
+			expect(await estado()).toBe(EstadoJornada.PODE_CONTINUAR)
+		})
+
+		it('o remove que falha vai ao log com a chave, para limpar à mão', async () => {
+			const sessao = await abrirSessao()
+			const final = await decisaoFinal(sessao)
+			const salvar = sessoes.save.bind(sessoes)
+			const remover = storage.remove.bind(storage)
+			sessoes.save = async () => {
+				throw new Error('o banco caiu no meio')
+			}
+			storage.remove = async () => {
+				throw new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', { status: 503 })
+			}
+			let log = ''
+			try {
+				log = await comLog(() => aplicar.execute({ sessaoDidit: sessao, decisao: final }, {}).catch(() => {}))
+			} finally {
+				sessoes.save = salvar
+				storage.remove = remover
+			}
+			const [chave] = [...storage.enviados.keys()]
+			expect(chave).toStartWith('documento/')
+			expect(log).toContain(chave as string)
+			expect(log).toContain('apagar à mão')
+		})
+	})
+
+	describe('o autor da decisão na auditoria (revisão da #292)', () => {
+		it('pela consulta do app, o cliente', async () => {
+			await abrirSessao()
+			await consultar.execute({}, CTX)
+			const eventos = await eventosDe('aplicar_decisao_da_identidade')
+			expect(eventos.map(e => [e.autorTipo, e.autorId])).toEqual([['CLIENTE', CLIENTE_ID]])
+		})
+
+		it('pelo aviso da Didit (sem cliente no contexto), o sistema, também na repetição', async () => {
+			const sessao = await abrirSessao()
+			const final = await decisaoFinal(sessao)
+			await aplicar.execute({ sessaoDidit: sessao, decisao: final }, {})
+			await aplicar.execute({ sessaoDidit: sessao, decisao: final }, {})
+			const eventos = await eventosDe('aplicar_decisao_da_identidade')
+			expect(eventos.map(e => [e.autorTipo, e.autorId])).toEqual([
+				['SISTEMA', null],
+				['SISTEMA', null],
+			])
+		})
 	})
 
 	it('a decisão trava o cliente antes da jornada, na ordem dos outros caminhos (revisão do plano, J2)', async () => {

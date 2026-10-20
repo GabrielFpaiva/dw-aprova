@@ -1,4 +1,4 @@
-import { falhaPassageira } from '@identidade/objects'
+import { falhaPassageira, logDaDecisaoQueNaoEntrou } from '@identidade/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { SessaoDeIdentidadeRepository } from '@identidade/repositories'
 import { erroParaOLog } from '@shared/log/erroParaOLog'
@@ -60,10 +60,10 @@ export class ReceberAvisoDaDidit extends Handler<
 		} catch (erro) {
 			if (!falhaPassageira(erro) || (erro instanceof BaseError && erro.code === 'PROVA_DE_VIDA_INDISPONIVEL'))
 				throw erro
-			// o storage fora do ar: a Didit repete o aviso
+			// o storage fora do ar ou mal configurado: a Didit repete o aviso
 			const indisponivel = new BaseError<ProvaDeVidaErrors>('PROVA_DE_VIDA_INDISPONIVEL')
 			indisponivel.cause = erro
-			console.error(`[identidade] o aviso da Didit não entrou agora\n${erroParaOLog(erro)}`)
+			console.error(`${logDaDecisaoQueNaoEntrou(erro)}\n${erroParaOLog(erro)}`)
 			throw indisponivel
 		}
 

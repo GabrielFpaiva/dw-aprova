@@ -6,7 +6,7 @@ import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/en
 import { DocumentoRepository } from '@documento/repositories'
 import { type SessaoDeIdentidade, SITUACOES_DA_IDENTIDADE } from '@identidade/entities'
 import type { ApplicationErrors } from '@identidade/errors'
-import { falhaPermanenteDoStorage, montarPdfDoDocumento } from '@identidade/objects'
+import { arquivoRecusadoPeloStorage, montarPdfDoDocumento, resumoDaFalha } from '@identidade/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { SessaoDeIdentidadeRepository } from '@identidade/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -42,8 +42,12 @@ const NOME_DO_ARQUIVO = 'documento-de-identidade.pdf'
  * No aprovado, a foto do documento vira o `RG_CPF` da primeira leva (R9), baixada e gravada **antes** da transação
  * (rede fora do Postgres); o arquivo que não entrou (corrida ou jornada que já não esperava) sai do bucket. Imagem que
  * não baixa deixa tudo como estava (Review Focus 2): quem chamou tenta de novo. Aprovado sem a frente vira
- * `DOCUMENTO_NAO_CONFIRMADO` (P8), e o mesmo vale para o documento que o storage recusa de vez, ou que passa do
- * limite vigente (revisão do plano, J6): tentar de novo daria o mesmo erro para sempre.
+ * `DOCUMENTO_NAO_CONFIRMADO` (P8), e o mesmo vale para o arquivo que o storage recusa (tamanho ou tipo) ou que passa
+ * do limite vigente (revisão do plano, J6): tentar de novo daria o mesmo erro para sempre. A falha de rede ou de
+ * configuração do storage é da DW, não do documento (J6 estreitado na revisão da #292): sobe, a decisão fica
+ * `AGUARDANDO` e a sessão segue na Didit para a próxima tentativa.
+ *
+ * O autor da auditoria é o cliente na consulta do app (`ctx.clienteId`) e o sistema no aviso da Didit (`semPosse`).
  *
  * **A ordem das travas** (revisão do plano, J2): a sessão (só a identidade a trava), o cliente e depois a jornada,
  * como o `InformarRenda`, a revisão da pré-aprovação, a recusa e a conta. O cliente vai em `FOR NO KEY UPDATE`: espera
@@ -85,61 +89,74 @@ export class AplicarDecisaoDaIdentidade extends Handler<
 			else resultado = 'DOCUMENTO_NAO_CONFIRMADO'
 		}
 
-		const { situacao, aplicada } = await this.withTransaction(ctx, async tx => {
-			const sessao = (await this.sessoes.findBySessaoDiditForUpdate(
-				input.sessaoDidit,
-				tx,
-			)) as SessaoDeIdentidade
-			if (sessao.decidida) {
+		const decidir = () =>
+			this.withTransaction(ctx, async tx => {
+				const sessao = (await this.sessoes.findBySessaoDiditForUpdate(
+					input.sessaoDidit,
+					tx,
+				)) as SessaoDeIdentidade
+				if (sessao.decidida) {
+					await this.auditar(tx, ctx, {
+						entidade: 'prova_de_vida',
+						entidadeId: sessao.id.value,
+						clienteId: sessao.clienteId.value,
+						dados: { resultado: sessao.situacao, repetida: true, documentoId: null },
+						// pelo aviso da Didit não há cliente no contexto: o autor é o sistema (revisão da #292)
+						semPosse: true,
+					})
+					return { situacao: sessao.situacao, aplicada: false }
+				}
+				const clienteId = sessao.clienteId.value
+				await this.clientes.travarSemChave(clienteId, tx)
+				const jornada = await this.jornadas.findByClienteIdForUpdate(clienteId, tx)
+				const anda = resultado !== 'EXPIRADA' && jornada?.aguardaIdentidade === true
+				if (anda && jornada) {
+					if (resultado === 'CONFIRMADO' && documento) {
+						documento.confirmarEnvio()
+						await this.documentos.save(documento, tx)
+					}
+					jornada.identidadeDecidida(resultado === 'CONFIRMADO')
+					await this.jornadas.save(jornada, tx)
+				}
+				sessao.decidir({ ...input.decisao, resultado }, new Date())
+				await this.sessoes.save(sessao, tx)
 				await this.auditar(tx, ctx, {
 					entidade: 'prova_de_vida',
 					entidadeId: sessao.id.value,
-					clienteId: sessao.clienteId.value,
-					dados: { resultado: sessao.situacao, repetida: true, documentoId: null },
+					clienteId,
+					dados: {
+						resultado,
+						repetida: false,
+						documentoId:
+							documento?.situacao === SituacaoDocumento.AGUARDANDO_REVISAO ? documento.id.value : null,
+					},
+					semPosse: true,
 				})
-				return { situacao: sessao.situacao, aplicada: false }
-			}
-			const clienteId = sessao.clienteId.value
-			await this.clientes.travarSemChave(clienteId, tx)
-			const jornada = await this.jornadas.findByClienteIdForUpdate(clienteId, tx)
-			const anda = resultado !== 'EXPIRADA' && jornada?.aguardaIdentidade === true
-			if (anda && jornada) {
-				if (resultado === 'CONFIRMADO' && documento) {
-					documento.confirmarEnvio()
-					await this.documentos.save(documento, tx)
-				}
-				jornada.identidadeDecidida(resultado === 'CONFIRMADO')
-				await this.jornadas.save(jornada, tx)
-			}
-			sessao.decidir({ ...input.decisao, resultado }, new Date())
-			await this.sessoes.save(sessao, tx)
-			await this.auditar(tx, ctx, {
-				entidade: 'prova_de_vida',
-				entidadeId: sessao.id.value,
-				clienteId,
-				dados: {
-					resultado,
-					repetida: false,
-					documentoId:
-						documento?.situacao === SituacaoDocumento.AGUARDANDO_REVISAO ? documento.id.value : null,
-				},
+				return { situacao: sessao.situacao, aplicada: true }
 			})
-			return { situacao: sessao.situacao, aplicada: true }
-		})
 
-		// o arquivo que não virou documento (corrida perdida, ou jornada que já não esperava) não fica no bucket
-		if (documento && documento.situacao === SituacaoDocumento.ENVIANDO) {
-			const chave = documento.chave
-			await tryCatchAsync(() => this.storage.remove(chave))
+		/**
+		 * O arquivo que não virou documento não fica no bucket: a corrida perdida, a jornada que já não esperava e a
+		 * transação que falhou (revisão da #292). Sem linha em `documento`, ninguém o acharia, nem um pedido do titular.
+		 */
+		let decisao: Awaited<ReturnType<typeof decidir>>
+		try {
+			decisao = await decidir()
+		} catch (erro) {
+			if (documento) await this.removerArquivo(documento.chave)
+			throw erro
 		}
+		const { situacao, aplicada } = decisao
+		if (documento && documento.situacao === SituacaoDocumento.ENVIANDO)
+			await this.removerArquivo(documento.chave)
 		if (aplicada) await this.apagarNaDidit(input.sessaoDidit, ctx)
 		return { situacao }
 	}
 
 	/**
 	 * Baixa o documento, monta o PDF e o grava no bucket. `null` quando não há documento que se guarde: sem a frente
-	 * (P8), imagem que não é PNG nem JPEG, PDF acima do limite vigente ou recusa do storage que não passa sozinha (J6).
-	 * A falha passageira (a Didit ou o storage fora do ar) sobe, e quem chamou tenta de novo.
+	 * (P8), imagem que não é PNG nem JPEG, PDF acima do limite vigente ou o arquivo recusado pelo storage (J6). A falha
+	 * da Didit ou do storage por outro motivo (rede, configuração) sobe, e quem chamou tenta de novo.
 	 */
 	private async copiarDocumento(
 		sessao: SessaoDeIdentidade,
@@ -179,14 +196,24 @@ export class AplicarDecisaoDaIdentidade extends Handler<
 			this.storage.enviar(documento.chave, pdf.data, 'application/pdf'),
 		)
 		if (enviado.error) {
-			if (!falhaPermanenteDoStorage(enviado.error)) throw enviado.error
-			const { status } = ((enviado.error as BaseError<string>).details ?? {}) as { status?: unknown }
+			// só a recusa do próprio arquivo fecha a decisão; o resto (rede, configuração) sobe e fica AGUARDANDO
+			if (!arquivoRecusadoPeloStorage(enviado.error)) throw enviado.error
 			console.error(
-				`[identidade] o storage recusou o documento da Didit (${(enviado.error as BaseError<string>).code}, status ${String(status ?? '-')}): a identidade fica DOCUMENTO_NAO_CONFIRMADO\n${erroParaOLog(enviado.error)}`,
+				`[identidade] o storage recusou o documento da Didit (${resumoDaFalha(enviado.error)}): a identidade fica DOCUMENTO_NAO_CONFIRMADO\n${erroParaOLog(enviado.error)}`,
 			)
 			return null
 		}
 		return documento
+	}
+
+	/** Apaga o arquivo que não virou documento. Falhou: o log leva a chave (não é dado pessoal) para limpar à mão. */
+	private async removerArquivo(chave: string): Promise<void> {
+		const removido = await tryCatchAsync(() => this.storage.remove(chave))
+		if (removido.error) {
+			console.error(
+				`[identidade] o documento ${chave} ficou no bucket sem linha em documento: apagar à mão\n${erroParaOLog(removido.error)}`,
+			)
+		}
 	}
 
 	private async apagarNaDidit(sessaoDidit: string, ctx: ExecutionContext): Promise<void> {

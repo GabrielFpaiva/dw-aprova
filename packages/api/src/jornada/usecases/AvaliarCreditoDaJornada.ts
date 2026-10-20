@@ -2,9 +2,12 @@
 import { ClienteRepository } from '@cliente/repositories'
 import { EstadoJornada, TelaId } from '@jornada/enums'
 import type { ApplicationErrors } from '@jornada/errors'
+import { telaNoApp } from '@jornada/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
 import type { AuthErrors } from '@shared/auth/AuthErrors'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProvaDeVidaProvider } from '@shared/provaDeVida'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -54,6 +57,7 @@ export class AvaliarCreditoDaJornada extends Handler<
 		private readonly clientes: ClienteRepository,
 		private readonly jornadas: JornadaRepository,
 		private readonly liberar: LiberarJornadaSemConsulta,
+		private readonly provaDeVida: ProvaDeVidaProvider,
 	) {
 		super()
 	}
@@ -76,6 +80,6 @@ export class AvaliarCreditoDaJornada extends Handler<
 		const jornada = await this.jornadas.findByClienteId(clienteId)
 		const cliente = await this.clientes.findById(clienteId)
 		if (!jornada || !cliente) throw new BaseError<ApplicationErrors>('JORNADA_NAO_ENCONTRADA')
-		return { estado: jornada.estado, telaAtual: jornada.telaAtual() }
+		return { estado: jornada.estado, telaAtual: telaNoApp(jornada, this.provaDeVida.configurado) }
 	}
 }

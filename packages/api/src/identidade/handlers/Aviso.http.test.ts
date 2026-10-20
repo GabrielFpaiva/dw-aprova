@@ -20,7 +20,13 @@ import {
 	SEGREDO_DO_MOCK,
 } from '@shared/provaDeVida'
 import { SHARED_REGISTRY } from '@shared/registry'
-import { DocumentoStorage, MockDocumentoStorage, SupabaseDocumentoStorage } from '@shared/storage'
+import {
+	DocumentoStorage,
+	MockDocumentoStorage,
+	type StorageErrors,
+	SupabaseDocumentoStorage,
+} from '@shared/storage'
+import { BaseError } from '@shared/types/BaseError'
 import { CLIENTE_ID, semearCliente, TABELAS, TestBed } from '@test/support'
 import { Hono } from 'hono'
 import { container } from 'tsyringe-neo'
@@ -189,6 +195,25 @@ describe('POST /webhooks/didit', () => {
 		expect((await avisar({ session_id: sessao, event_id: 'e-1' })).status).toBe(503)
 		expect(await estado()).toBe(EstadoJornada.PODE_CONTINUAR)
 		didit.cenario = 'APROVADA'
+		expect((await avisar({ session_id: sessao, event_id: 'e-1' })).status).toBe(200)
+		expect(await estado()).toBe(EstadoJornada.IDENTIDADE_CONFIRMADA)
+	})
+
+	it('o storage mal configurado (403): 503 para a Didit repetir, e a sessão segue sem decisão (J6, revisão da #292)', async () => {
+		const storage = container.resolve(DocumentoStorage as never) as MockDocumentoStorage
+		storage.falharAoEnviar = new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', { status: 403 })
+		const erros: string[] = []
+		const original = console.error
+		console.error = (...partes: unknown[]) => void erros.push(partes.map(String).join(' '))
+		try {
+			expect((await avisar({ session_id: sessao, event_id: 'e-1' })).status).toBe(503)
+		} finally {
+			console.error = original
+			storage.falharAoEnviar = null
+		}
+		expect(erros.join('\n')).toContain('ALERTA')
+		expect((await sessoes.findBySessaoDidit(sessao))?.decidida).toBe(false)
+		expect(await estado()).toBe(EstadoJornada.PODE_CONTINUAR)
 		expect((await avisar({ session_id: sessao, event_id: 'e-1' })).status).toBe(200)
 		expect(await estado()).toBe(EstadoJornada.IDENTIDADE_CONFIRMADA)
 	})

@@ -3,6 +3,7 @@ import { TipoRenda } from '@cliente/enums'
 import { ClienteRepository } from '@cliente/repositories'
 import { EstadoJornada, TelaId } from '@jornada/enums'
 import type { ApplicationErrors } from '@jornada/errors'
+import { telaNoApp } from '@jornada/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
 import type { AuthErrors } from '@shared/auth'
@@ -72,8 +73,7 @@ export class ObterJornada extends Handler<typeof ObterJornadaInputSchema, typeof
 		const renda = (await this.clientes.findById(jornada.clienteId.value, ctx.tx))?.renda?.tipo ?? null
 
 		// sem a Didit, a identidade não existe em produção: o cliente vê os imóveis com a faixa "Em breve" (frente 4)
-		const telaAtual =
-			!this.provaDeVida.configurado && jornada.aguardaIdentidade ? TelaId.EXPLORAR : jornada.telaAtual()
+		const telaAtual = telaNoApp(jornada, this.provaDeVida.configurado)
 
 		return {
 			estado: jornada.estado,
