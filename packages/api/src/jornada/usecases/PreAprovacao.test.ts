@@ -26,7 +26,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { ListarPreAprovacoes } from './ListarPreAprovacoes'
 import { ObterPreAprovacao } from './ObterPreAprovacao'
 
@@ -193,6 +193,16 @@ describe('as leituras da pré-aprovação no Hub (task 29, frente 4)', () => {
 				podeRevisar: false,
 				podeRecusar: true,
 			})
+		})
+
+		/** Nota do revisor da #299: o "Atribuir corretor" envia o lead; o encerrado não se envia (task 63). */
+		it('o lead encerrado não é o lead para atribuir', async () => {
+			await semearEmAnalise(null)
+			const lead = Lead.create({ clienteId: CLIENTE_ID })
+			await bed.resolve<LeadRepository>(LeadRepository).save(lead)
+			await db.execute(sql`update lead set estado = 'SEM_POSSIBILIDADE' where id = ${lead.id.value}`)
+			expect((await listar.execute({}, gerente)).itens[0]?.leadId).toBeNull()
+			expect((await obter.execute({ clienteId: CLIENTE_ID }, gerente)).leadId).toBeNull()
 		})
 
 		it('com o corretor atribuído, sai da conta do "sem corretor" e o corretor revisa', async () => {

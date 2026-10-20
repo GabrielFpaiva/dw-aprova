@@ -1,7 +1,15 @@
 import type { TipoRenda } from '@cliente/enums'
+import { ESTADOS_NA_FILA_DO_GERENTE } from '@lead/enums'
 import { db } from '@shared/db/drizzle'
 import { sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
+
+/** O lead que o "Atribuir corretor" envia (task 63): o que está na fila do Gerente, nunca o encerrado. */
+const ENVIAVEIS = sql.join(
+	ESTADOS_NA_FILA_DO_GERENTE.map(e => sql`${e}`),
+	sql`, `,
+)
+
 import { LeiturasDaPreAprovacao, type LinhaDaFila } from './LeiturasDaPreAprovacao'
 
 /**
@@ -23,7 +31,7 @@ export class DrizzleLeiturasDaPreAprovacao extends LeiturasDaPreAprovacao {
 			select c.id as cliente_id, c.nome, j.updated_at as enviada_em, c.renda_tipo::text as renda_tipo,
 				c.corretor_id is null as sem_corretor,
 				case when c.corretor_id is null then
-					(select l.id from lead l where l.cliente_id = c.id order by l.created_at desc, l.id desc limit 1)
+					(select l.id from lead l where l.cliente_id = c.id and l.estado in (${ENVIAVEIS}) order by l.created_at desc, l.id desc limit 1)
 				end as lead_id
 			from jornada j join cliente c on c.id = j.cliente_id
 			where j.estado = 'EM_ANALISE' and c.origem = 'APP'
@@ -42,7 +50,8 @@ export class DrizzleLeiturasDaPreAprovacao extends LeiturasDaPreAprovacao {
 
 	async leadDoCliente(clienteId: string): Promise<string | null> {
 		const { rows } = await db.execute<{ id: string }>(sql`
-			select l.id from lead l where l.cliente_id = ${clienteId} order by l.created_at desc, l.id desc limit 1
+			select l.id from lead l where l.cliente_id = ${clienteId} and l.estado in (${ENVIAVEIS})
+			order by l.created_at desc, l.id desc limit 1
 		`)
 		return rows[0]?.id ?? null
 	}
