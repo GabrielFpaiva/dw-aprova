@@ -162,11 +162,13 @@ git commit -m "feat(api): count unread notifications per type"
 **Modelo:** sonnet (padrão do papel; a armadilha da lista vazia está escrita no passo)
 **Portão:** `cd packages/api && bun --env-file=.env.test.local test src/notificacao/usecases/NotificacaoUsecases.test.ts && bun x tsc -p tsconfig.json --noEmit`, mais a prova vermelha do Step 5 colada no status
 **Critérios:** C-2 (teste "recusa tipos vazio e não marca nada", com a prova vermelha do Step 5), C-3 (teste "com
-tipos marca só esses tipos, só os próprios, e audita os tipos")
+tipos marca só esses tipos, só os próprios, e audita os tipos"; passa pelo `gravar.ts` estrito, então prova também o
+`acoes.ts`)
 **Interfaces:** produz `POST /notificacoes/lidas` com corpo `{ tipos?: TipoNotificacao[] }` (`.min(1)`), consumido
 pela Task 6; `marcarTodasLidas(destinatarioId, { tipos? }, tx?)` no repositório.
 
 **Files:**
+- Modify: `packages/api/src/shared/auditoria/acoes.ts` (`DADOS_POR_ACAO.marcar_todas_como_lidas`, linha ~460)
 - Modify: `packages/api/src/notificacao/repositories/NotificacaoRepository.ts` (`marcarTodasLidas`)
 - Modify: `packages/api/src/notificacao/repositories/DrizzleNotificacaoRepository.ts` (`marcarTodasLidas`)
 - Modify: `packages/api/src/notificacao/usecases/MarcarTodasComoLidas.ts`
@@ -232,6 +234,18 @@ Expected: FAIL. O `z.object({})` descarta `tipos`, marca as 3 do corretor (`quan
 		tx?: Transaction,
 	): Promise<number>
 ```
+
+`acoes.ts` (pré-revisão, P1): o `gravar.ts` valida os `dados` de cada ação com `.strict()` contra
+`DADOS_POR_ACAO`, e o `Handler.auditar` tipa por ele. Sem isto, o `tsc` recusa a chave `tipos`, e em runtime o
+`auditar` lança dentro da transação: todo "Marcar estas como lidas" daria 500 sem marcar nada. Troque a linha
+`marcar_todas_como_lidas: z.object({ quantidade: z.number() }),` por:
+
+```ts
+	// `tipos`: o "Marcar estas como lidas" da G02 com filtro (filtros de 20/10); o usecase já valida o enum
+	marcar_todas_como_lidas: z.object({ quantidade: z.number(), tipos: z.array(z.string()).min(1).optional() }),
+```
+
+(`z.string()` e não o enum: o `acoes.ts` só importa o zod, e o enum já é cobrado no `inputSchema` do usecase.)
 
 `DrizzleNotificacaoRepository.ts`:
 
@@ -314,8 +328,7 @@ export class MarcarTodasComoLidas extends Handler<
 - [ ] **Step 4: Rodar e ver passar, e checar os tipos**
 
 Run (de `packages/api`): `bun test src/notificacao && bun x tsc -p tsconfig.json --noEmit`
-Expected: PASS e tsc sem erro. Se o tsc apontar outro chamador de `marcarTodasLidas`, passe `{}` como filtro.
-Hoje o único chamador é o usecase.
+Expected: PASS e tsc sem erro. O único chamador de `marcarTodasLidas` é o usecase (inventário de 20/10).
 
 - [ ] **Step 5: Prova vermelha do vazio**
 
@@ -329,7 +342,7 @@ mudanças e rode de novo: PASS.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add packages/api/src/notificacao
+git add packages/api/src/notificacao packages/api/src/shared/auditoria/acoes.ts
 git commit -m "feat(api): mark as read only the filtered notification types"
 ```
 
@@ -675,6 +688,9 @@ describe('G02 · contagens do filtro', () => {
 		expect(quantosNaAba(c, 'todas', null)).toBe(7)
 		expect(quantosNaAba(c, 'nao-lidas', ['DOCUMENTO_PARA_REVISAR', 'PROCESSO_PARADO'])).toBe(1)
 		expect(quantosNaAba(c, 'todas', ['PROCESSO_PARADO'])).toBe(4)
+		// a API de antes: 60 no filtro, 10 não lidas na caixa — o "Ver mais" não anda atrás de 60
+		const antiga = { total: 60, naoLidas: 10, porTipo: { PROCESSO_PARADO: 60 } }
+		expect(quantosNaAba(antiga, 'nao-lidas', ['PROCESSO_PARADO'])).toBe(10)
 	})
 
 	/** C-5: com filtro, as abas contam o que a lista do filtro tem (lista §2, "Contagem que não é a da lista"). */
@@ -808,7 +824,9 @@ const somar = (porTipo: Record<string, number>, tipos: readonly string[]) =>
 /** Quantos há na aba, para o "Ver mais": sem filtro, o da aba; com filtro, a soma dos tipos dele. */
 export function quantosNaAba(contagem: ContagemDaCentral, aba: AbaDaCentral, tipos: readonly string[] | null): number {
 	if (!tipos) return aba === 'nao-lidas' ? contagem.naoLidas : contagem.total
-	return somar(contagemDaAba(contagem, aba).porTipo, tipos)
+	const { porTipo, numeros } = contagemDaAba(contagem, aba)
+	// a API de antes só diz o total por tipo: as não lidas do filtro não passam das não lidas da caixa
+	return numeros ? somar(porTipo, tipos) : Math.min(somar(porTipo, tipos), contagem.naoLidas)
 }
 
 /**
@@ -959,7 +977,8 @@ git commit -m "feat(site): notification center filters from the URL to ?tipos="
 **Portão:** `cd packages/site && bun test lib/hub/teclasDoSeletor.test.ts lib/hub/pendenciasEmUso.test.ts && bun test components/hub/notificacoes components/hub/FiltrosDasListas.test.tsx && bun x tsc --noEmit`
 **Critérios:** C-12 (teste "ao abrir, a id escolhida ganha do rótulo"; sem `escolhido`, os testes de
 `teclasDoSeletor` de hoje passam iguais), C-9 ("o vazio do filtro diz o filtro"), C-8 (botão desligado com
-`naoLidasNoFiltro: null`), C-15 (regex ancorado no `data-variante`), C-16 (story `Filtrada`)
+`naoLidasNoFiltro: null`), C-15 (regex ancorado no `data-variante`), C-16 (story `Filtrada`), C-17 ("com filtro, o
+botão desliga enquanto a leitura do recorte novo chega")
 **Interfaces:** consome `SeletorDaCentral`/`ChaveDoFiltro` da Task 4; produz as props novas de `Notificacoes`
 (`seletores`, `filtrando`, `naoLidasNoFiltro`, `vazio`, `aoFiltrar`) e a prop opcional `escolhido` do `Seletor`.
 **Sítios do `Seletor`** (inventário de 20/10; nenhum muda, porque `escolhido` é opcional): `PedidosDoTitular.tsx:84`,
@@ -1056,7 +1075,8 @@ export const Filtrada: StoryObj<typeof Notificacoes> = {
 		iniciais: 'RG',
 		areas: AREAS_DO_GERENTE,
 		aba: 'nao-lidas',
-		contagem: { total: 9, naoLidas: 5 },
+		// os números que a conectada passa com filtro (C-5): os do filtro, não os da caixa
+		contagem: { total: 3, naoLidas: 1 },
 		filtrando: true,
 		naoLidasNoFiltro: 1,
 		vazio: 'Nenhuma notificação não lida em "Documentos" para o correspondente.',
@@ -1140,6 +1160,13 @@ Em `Notificacoes.test.tsx`, acrescente `const filtrada = stories.Filtrada.args a
 		)
 	})
 
+	/** C-17: com a lista do recorte anterior à vista, o botão não marca os tipos do novo. */
+	it('com filtro, o botão desliga enquanto a leitura do recorte novo chega', () => {
+		expect(html({ ...filtrada, recarregando: true })).toMatch(
+			/<button[^>]*data-variante="secundario"[^>]*disabled[^>]*>.*Marcar estas como lidas/,
+		)
+	})
+
 	it('o vazio do filtro diz o filtro', () => {
 		expect(html({ ...filtrada, itens: [] })).toContain(
 			'Nenhuma notificação não lida em &quot;Documentos&quot; para o correspondente.',
@@ -1190,6 +1217,11 @@ Nas `NotificacoesProps`, depois de `verMais`:
 	naoLidasNoFiltro?: number | null
 	/** O vazio quando o filtro não achou nada (o N3 das listas). */
 	vazio?: string | null
+	/**
+	 * A leitura do recorte novo a caminho: a lista à vista ainda é a do anterior, e o "Marcar estas" marcaria os tipos
+	 * do novo (lista §3, "Lista velha à vista com ação ligada").
+	 */
+	recarregando?: boolean
 ```
 
 e depois de `aoTrocarAba`:
@@ -1211,7 +1243,9 @@ No corpo, troque o `<Botao>` do cabeçalho por:
 				<Botao
 					variante="secundario"
 					icone={CheckCheck}
-					desabilitado={props.filtrando ? !props.naoLidasNoFiltro : props.contagem.naoLidas === 0}
+					desabilitado={
+						props.filtrando ? !props.naoLidasNoFiltro || props.recarregando : props.contagem.naoLidas === 0
+					}
 					carregando={props.marcandoTodas}
 					aoClicar={props.aoMarcarTodas}
 				>
@@ -1274,7 +1308,8 @@ git commit -m "feat(site): filter bar and filtered mark-as-read on the notificat
 `biome check` do Step 4 nos arquivos tocados
 **Critérios:** C-1 (a interseção vazia não lê com `tipos` e a lista fica vazia), C-5 (as abas recebem
 `contagemDasAbas`), C-8 (só manda `tipos` com filtro; o botão já desliga sem o sinal), C-11 (aba e filtros da URL),
-C-14 ("Ver mais" pelo `quantosNaAba`). A prova de comportamento é o e2e da Task 7.
+C-14 ("Ver mais" pelo `quantosNaAba`, e volta a 50 em toda troca de aba ou filtro, inclusive de volta a um recorte
+anterior), C-17 (`recarregando` vai à tela). A prova de comportamento é o e2e da Task 7.
 **Interfaces:** consome Tasks 2, 4 e 5. Consumidores da tela: o sino (`SinoDeNotificacoes.tsx`) só lê
 `contagem.naoLidas` pelo `CAMINHO_DO_SINO`, que não muda; o único link para a central é o do sino, sem query.
 
@@ -1345,8 +1380,11 @@ export function NotificacoesConectada({ iniciais }: { iniciais: string }) {
 	const tipos = papel ? tiposDoFiltro(filtros, papel) : null
 	// a combinação sem tipo nenhum: a leitura vai sem `tipos`, só pela contagem, e a lista fica vazia
 	const nenhumTipo = tipos !== null && tipos.length === 0
-	/** O "Ver mais" volta a 50 a cada aba ou filtro novo. */
-	const recorte = `${aba}|${tipos?.join(',') ?? ''}`
+	/**
+	 * O "Ver mais" volta a 50 a cada aba ou filtro novo: a troca zera o `ver` (voltar a um recorte anterior não traz o
+	 * limite de antes), e a chave separa "sem filtro" (`*`) da interseção vazia.
+	 */
+	const recorte = `${aba}|${tipos === null ? '*' : tipos.join(',')}`
 	const [ver, setVer] = useState({ recorte, limite: LIMITE_DA_CENTRAL })
 	const limite = ver.recorte === recorte ? ver.limite : LIMITE_DA_CENTRAL
 	const leitura = useLeitura<LeituraDaCentral>(caminhoDaCentral(aba, limite, tipos), { manterAoTrocar: true })
@@ -1386,13 +1424,16 @@ filtro, as abas contam o filtro), troque `aoTrocarAba` e `aoVerMais` e acrescent
 				filtrando={tipos !== null}
 				naoLidasNoFiltro={tipos ? naoLidasDoFiltro(contagem, tipos) : null}
 				vazio={papel ? vazioDoFiltro(aba, filtros, papel) : null}
+				recarregando={leitura.recarregando}
 				aoTrocarAba={nova => {
 					trocar({ aba: nova === 'todas' ? 'todas' : null })
+					setVer({ recorte: '', limite: LIMITE_DA_CENTRAL })
 					acao.limparErro()
 				}}
 				aoFiltrar={(chave, id) => {
 					// trocar o assunto limpa o tipo, que só vale dentro dele
 					trocar(chave === 'assunto' ? { assunto: id, tipo: null } : { [chave]: id })
+					setVer({ recorte: '', limite: LIMITE_DA_CENTRAL })
 					acao.limparErro()
 				}}
 				aoMarcarLida={id => void marcar(id)}
@@ -1423,7 +1464,7 @@ dos papéis`.
 Run (de `packages/site`): `bun x tsc --noEmit && bun test app lib components`
 Expected: os dois sem erro.
 
-Run (da raiz), só nos arquivos tocados (CLAUDE.md): `bun x biome check --write packages/site/components/hub/notificacoes/Notificacoes.tsx packages/site/components/hub/notificacoes/Notificacoes.stories.tsx packages/site/components/hub/notificacoes/Notificacoes.test.tsx packages/site/components/hub/notificacoes/conectadas/NotificacoesConectada.tsx packages/site/components/hub/Seletor.tsx packages/site/lib/hub/teclasDoSeletor.ts packages/site/lib/hub/teclasDoSeletor.test.ts packages/site/lib/hub/notificacoes.ts packages/site/lib/hub/notificacoes.test.ts packages/site/components/hub/FiltrosDasListas.test.tsx "packages/site/app/dwhub/(protegido)/notificacoes/page.tsx" packages/api/src/notificacao/repositories/NotificacaoRepository.ts packages/api/src/notificacao/repositories/DrizzleNotificacaoRepository.ts packages/api/src/notificacao/usecases/ListarNotificacoes.ts packages/api/src/notificacao/usecases/MarcarTodasComoLidas.ts packages/api/src/notificacao/usecases/NotificacaoUsecases.test.ts`
+Run (da raiz), só nos arquivos tocados (CLAUDE.md): `bun x biome check --write packages/site/components/hub/notificacoes/Notificacoes.tsx packages/site/components/hub/notificacoes/Notificacoes.stories.tsx packages/site/components/hub/notificacoes/Notificacoes.test.tsx packages/site/components/hub/notificacoes/conectadas/NotificacoesConectada.tsx packages/site/components/hub/Seletor.tsx packages/site/lib/hub/teclasDoSeletor.ts packages/site/lib/hub/teclasDoSeletor.test.ts packages/site/lib/hub/notificacoes.ts packages/site/lib/hub/notificacoes.test.ts packages/site/components/hub/FiltrosDasListas.test.tsx "packages/site/app/dwhub/(protegido)/notificacoes/page.tsx" packages/api/src/notificacao/repositories/NotificacaoRepository.ts packages/api/src/notificacao/repositories/DrizzleNotificacaoRepository.ts packages/api/src/notificacao/usecases/ListarNotificacoes.ts packages/api/src/notificacao/usecases/MarcarTodasComoLidas.ts packages/api/src/notificacao/usecases/NotificacaoUsecases.test.ts packages/api/src/shared/auditoria/acoes.ts`
 e depois `bun run lint`. Expected: sem erro. Confira com `git diff` que o `--write` **não** tirou nenhum
 `// biome-ignore lint/style/useImportType` nem converteu import de token de DI em `import type` em
 `packages/api/src/notificacao`.
@@ -1443,8 +1484,8 @@ git commit -m "feat(site): notification center reads its filters from the URL"
 **Modelo:** sonnet (padrão do papel)
 **Portão:** `cd packages/site && PLAYWRIGHT_CHANNEL=chrome bun x playwright test -c <cópia do playwright.config.ts na porta 3150> e2e/central-de-notificacoes.spec.ts e2e/navbar-a-1024.spec.ts --workers=1`
 (a cópia troca as três ocorrências de `3100` por `3150`, fica fora do commit e é apagada no fim)
-**Critérios:** C-1, C-3, C-5, C-9 e C-11 de ponta a ponta (o teste novo); os testes de hoje da central e do sino
-continuam verdes (a aba padrão sem query, "Marcar todas" sem filtro)
+**Critérios:** C-1, C-3, C-5, C-9 e C-11 de ponta a ponta (o teste novo); C-13 (o caso a 390 px); os testes de hoje
+da central e do sino continuam verdes (a aba padrão sem query, "Marcar todas" sem filtro)
 **Interfaces:** consome a tela inteira; a API é falsa (`page.route`), com `porTipo` e `naoLidasPorTipo`.
 
 **Files:**
@@ -1566,9 +1607,33 @@ As opções do `Seletor` são `role="option"` numa `listbox`. A ordem dos tipos 
 `TIPOS_DA_CENTRAL` (o espelho do enum), não a da tabela de "quem age". O `decodeURIComponent` cobre o `%2C`, se o
 navegador codificar a vírgula.
 
+E o C-13, no mesmo `test.describe`:
+
+```ts
+	/** C-13: a 390 px, a barra de filtros do Gerente quebra linha sem rolagem lateral, com o menu aberto. */
+	test('no celular, a barra de filtros cabe sem rolagem lateral', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 })
+		await montarApi(page, 'GERENTE', DO_GERENTE)
+		await entrar(page)
+		await page.goto('/dwhub/notificacoes?aba=todas&assunto=documentos')
+		await expect(page.locator('.dwhub-filtros')).toBeVisible()
+		const largura = () => page.evaluate(() => document.documentElement.scrollWidth)
+		expect(await largura()).toBeLessThanOrEqual(390)
+		await page.getByRole('button', { name: /^Filtrar por quem age/ }).click()
+		await expect(page.getByRole('option', { name: /^Correspondente/ })).toBeVisible()
+		expect(await largura()).toBeLessThanOrEqual(390)
+	})
+```
+
+Antes de escrever, leia o teste "no celular…" que já existe no arquivo (por volta da linha 216) e siga o jeito dele
+de entrar a 390 px; se ele entra pelo sino em vez de `page.goto`, faça igual e troque a aba e o assunto pelos seletores.
+
 - [ ] **Step 3: Rodar**
 
-Run (de `packages/site`): `bun x playwright test e2e/central-de-notificacoes.spec.ts`
+Run (de `packages/site`), na porta da frente: copie `playwright.config.ts` para `playwright.filtros.config.ts` trocando
+as três ocorrências de `3100` por `3150` (confira `netstat -ano | grep :3150` vazio antes), rode
+`PLAYWRIGHT_CHANNEL=chrome bun x playwright test -c playwright.filtros.config.ts e2e/central-de-notificacoes.spec.ts e2e/navbar-a-1024.spec.ts --workers=1 --reporter=line`
+e apague a cópia no fim.
 Expected: PASS em todos, os antigos e o novo.
 
 - [ ] **Step 4: Commit**
@@ -1593,7 +1658,8 @@ git commit -m "test(site): e2e for the notification center filters"
 # de packages/api
 bun x tsc -p tsconfig.json --noEmit && bun test src/notificacao
 # de packages/site
-bun x tsc --noEmit && bun test app lib components && bun x playwright test e2e/central-de-notificacoes.spec.ts e2e/navbar-a-1024.spec.ts
+bun x tsc --noEmit && bun test lib/auth lib/hub && bun test components && bun test app
+PLAYWRIGHT_CHANNEL=chrome bun x playwright test -c playwright.filtros.config.ts e2e/central-de-notificacoes.spec.ts e2e/navbar-a-1024.spec.ts --workers=1  # cópia na 3150, apagada no fim
 # da raiz
 bun run lint
 ```
@@ -1604,4 +1670,5 @@ Expected: todos saem 0. Não diga que terminou sem ter rodado estes comandos e l
   procede vira `fix: address the review of #N` com teste; o que fica como está leva uma linha de justificativa.
 
 - [ ] **Step 3: PR** só quando pedirem. Descrição em inglês, sem rodapé de IA. Na descrição, diga que **não há
-  migration** e que a ordem é **API antes do site** (o site novo com a API antiga deixa o "Marcar estas" desligado).
+  migration** e que a ordem de deploy é indiferente: com o sinal `naoLidasPorTipo`, cada lado tolera a versão no ar do
+  outro (o site novo com a API antiga deixa o "Marcar estas" desligado).

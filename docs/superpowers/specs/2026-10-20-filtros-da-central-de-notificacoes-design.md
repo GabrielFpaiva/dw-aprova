@@ -139,14 +139,19 @@ Da lista de revisão do repo (`.claude/skills/revisar-pr/SKILL.md`), item a item
 - C-13 · G02 a 390 px: a barra quebra linha, sem rolagem lateral (`.dwhub-filtros` tem `flex-wrap`) · lista §9
 - C-14 · G02, "Ver mais": com filtro, vale o que o filtro tem na aba · lista §2, "Contagem que não é a da lista"
 - C-15 · testes da G02: o regex do botão ancorado no `data-variante` do botão do cabeçalho · lista §10
-- C-16 · story `Filtrada` com dado fixo, sem `fidelity` (sem nó no pen) · lista §8
+- C-16 · story `Filtrada` com dado fixo, sem `fidelity` (sem nó no pen), e com os números do filtro nas abas (C-5) ·
+  lista §8
+- C-17 · G02, "Marcar estas como lidas": desligado enquanto a leitura do recorte novo chega (`recarregando`), porque
+  a lista à vista ainda é a do anterior · lista §3, "Lista velha à vista com ação ligada" (B10; pré-revisão de 20/10)
+- C-3 inclui o catálogo `DADOS_POR_ACAO` (`shared/auditoria/acoes.ts`), que o `gravar.ts` valida com `.strict()`
+  (pré-revisão de 20/10, P1)
 
 ## Matriz de estados
 
 | Ação | Momento | Comportamento |
 |---|---|---|
 | Escolher um filtro | ao abrir | a caixa de quem lê, só ela (o destinatário sai da sessão) |
-| | durante a leitura | `manterAoTrocar`: a lista anterior esmaece, como na troca de aba de hoje |
+| | durante a leitura | `manterAoTrocar`: a lista anterior esmaece, como na troca de aba de hoje, e o "Marcar estas" desliga (C-17) |
 | | sucesso | a lista do filtro, as abas do filtro (C-5), o "Ver mais" do filtro (C-14) |
 | | erro da leitura | igual a hoje: `EstadoDaTela` com o erro |
 | "Marcar estas como lidas" | durante o envio | o botão em `carregando`; a trava do `useAcao` segura o segundo clique |
@@ -157,7 +162,8 @@ Da lista de revisão do repo (`.claude/skills/revisar-pr/SKILL.md`), item a item
 
 ## Ordem de deploy
 
-A API sobe antes: os dois campos são aditivos e o site antigo ignora os dois. O site novo também aguenta a API
+A ordem é indiferente (Render e Vercel publicam a `main` juntos): os dois campos são aditivos e o site antigo ignora os
+dois. O site novo também aguenta a API
 antiga. Sem `naoLidasPorTipo`, as opções saem sem número. Com a API antiga, o `POST /notificacoes/lidas` com
 `tipos` cai no `z.object({})`, que **descarta** a chave e marcaria todas: por isso o site só manda `tipos`
 quando a leitura trouxe `naoLidasPorTipo`, que é o sinal de que a API já é a nova. Sem migration, então nada de
