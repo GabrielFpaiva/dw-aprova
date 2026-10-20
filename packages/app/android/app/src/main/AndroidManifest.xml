@@ -38,4 +38,6 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- A verificação da Didit (task 29, frente 4): a câmera do documento e do rosto, pedida pelo WebView do Capacitor -->
+    <uses-permission android:name="android.permission.CAMERA" />
 </manifest>

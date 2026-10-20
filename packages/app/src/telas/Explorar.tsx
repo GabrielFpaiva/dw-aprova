@@ -1,33 +1,47 @@
-import { Search, ShieldCheck } from 'lucide-react'
+import { Hourglass, type LucideIcon, MessageCircle, Search, ShieldCheck } from 'lucide-react'
 import type { ItemDaVitrine } from '../api/tipos'
 import { filtrarPorBairro } from '../lib/busca'
 import { cliqueSimples } from '../lib/clique'
+import { type FaixaDoExplorar, TEXTO_DA_FAIXA } from '../lib/faixa'
 import { contagemDeImoveis, resumoDoCartao } from '../lib/imovel'
 import { Aviso } from '../ui/Aviso'
 import { BarraDeBaixo } from '../ui/BarraDeBaixo'
 import { Foto } from '../ui/Foto'
-
-export const AVISO_DE_IDENTIDADE =
-	'Em breve você confirma sua identidade por aqui. Enquanto isso, veja os imóveis.'
 
 type Props = {
 	/** A vitrine inteira; a busca filtra aqui. `undefined` enquanto lê. */
 	itens: ItemDaVitrine[] | undefined
 	busca: string
 	aoBuscar: (busca: string) => void
-	/** A jornada parada na identidade ou na pré-aprovação (frente 4): a faixa da decisão 3 da spec. */
-	avisoDeIdentidade: boolean
+	/** A faixa pelo estado da jornada (`faixaDoExplorar`). */
+	faixa: FaixaDoExplorar | null
+	/**
+	 * A ação da faixa que tem uma: "Ver detalhes" da recusada (a 05J, PR F2) e "Confirmar identidade" (a 04A). Sem
+	 * ela, a faixa fica só com o texto.
+	 */
+	aoAgirNaFaixa?: () => void
 	aoAbrir: (id: string) => void
+}
+
+/** O ícone, o tom e a ação de cada faixa, como no pen: `b5q7L`, `pTiTg`, `c3IGs` e `hD8oM`. */
+const DESENHO_DA_FAIXA: Record<
+	FaixaDoExplorar,
+	{ icone: LucideIcon; tom: 'atencao' | 'informacao'; acao?: string }
+> = {
+	IDENTIDADE_EM_BREVE: { icone: ShieldCheck, tom: 'atencao' },
+	CONFIRME_A_IDENTIDADE: { icone: ShieldCheck, tom: 'atencao', acao: 'Confirmar identidade' },
+	EM_ANALISE: { icone: Hourglass, tom: 'informacao' },
+	RECUSADA: { icone: MessageCircle, tom: 'atencao', acao: 'Ver detalhes' },
 }
 
 export const caminhoDoImovel = (id: string) => `/imoveis/${encodeURIComponent(id)}`
 
 /**
- * 13 · Explorar (`m4I76`) e a variante com a faixa (`b5q7L`): a saudação sem nome (o cadastro não tem), a busca por
+ * 13 · Explorar (`m4I76`) e as variantes com a faixa (`b5q7L`, `pTiTg`, `c3IGs`, `hD8oM`): a saudação sem nome (o cadastro não tem), a busca por
  * bairro e a lista de cartões de largura cheia, sem preço, estágio nem selo (a vitrine não traz nenhum, Ruling da PR
  * B). O cabeçalho e a busca ficam; a lista rola por baixo deles, até a barra de baixo.
  */
-export function Explorar({ itens, busca, aoBuscar, avisoDeIdentidade, aoAbrir }: Props) {
+export function Explorar({ itens, busca, aoBuscar, faixa, aoAgirNaFaixa, aoAbrir }: Props) {
 	const visiveis = itens ? filtrarPorBairro(itens, busca) : []
 	const buscando = busca.trim() !== ''
 	return (
@@ -35,9 +49,26 @@ export function Explorar({ itens, busca, aoBuscar, avisoDeIdentidade, aoAbrir }:
 			<div className="px-6 pt-1">
 				<h1 className="font-bold text-ink text-saudacao">Olá!</h1>
 			</div>
-			{avisoDeIdentidade && (
+			{faixa && (
 				<div className="px-6 pt-3.5">
-					<Aviso icone={ShieldCheck}>{AVISO_DE_IDENTIDADE}</Aviso>
+					<Aviso
+						icone={DESENHO_DA_FAIXA[faixa].icone}
+						tom={DESENHO_DA_FAIXA[faixa].tom}
+						acao={
+							DESENHO_DA_FAIXA[faixa].acao &&
+							aoAgirNaFaixa && (
+								<button
+									type="button"
+									onClick={aoAgirNaFaixa}
+									className="self-start font-extrabold text-corpo text-warn-text leading-natural"
+								>
+									{DESENHO_DA_FAIXA[faixa].acao}
+								</button>
+							)
+						}
+					>
+						{TEXTO_DA_FAIXA[faixa]}
+					</Aviso>
 				</div>
 			)}
 			<div className="px-6 pt-4.5">

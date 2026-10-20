@@ -50,6 +50,8 @@
 	/* o texto de uma linha do pen, sem entrelinha própria, usa a da fonte (Nunito Sans: 1011 + 353 sobre 1000) */
 	--leading-natural: 1.364;
 	--leading-aviso: 1.4;
+	/* o título do `C2 · Item Lista` (`FYSD8`): 18/700 em 1,3 */
+	--leading-item: 1.3;
 	--leading-erro: 1.35;
 
 	/* Raios do pen: o do campo, do botão e do aviso (14) e o da caixa de marcar (7). */

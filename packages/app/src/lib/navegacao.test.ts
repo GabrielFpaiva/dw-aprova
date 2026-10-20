@@ -30,12 +30,12 @@ function cofreComSessao(): Cofre {
 
 /** O router de verdade, com o histórico em memória (como na guarda): a pilha é o que o Voltar do aparelho percorre. */
 /** `antes`: entradas do histórico atrás da tela aberta (outra tela do app, sem o `state` de quem abriu). */
-async function abrir(caminho: string, antes: string[] = []) {
+async function abrir(caminho: string, antes: string[] = [], telaAtual = '13-explorar') {
 	const router = criarRouterDoApp(
 		{
 			queryClient: new QueryClient(),
 			sessao: new Sessao(cofreComSessao(), async () => ({ token: 't', refreshToken: 'r2' })),
-			api: {} as Api,
+			api: { obterJornada: async () => ({ estado: 'PODE_CONTINUAR', telaAtual }) } as unknown as Api,
 		},
 		{ history: createMemoryHistory({ initialEntries: [...antes, caminho] }) },
 	)
@@ -56,11 +56,20 @@ async function abrir(caminho: string, antes: string[] = []) {
 	return { router, assentar, onde, voltarDoAparelho }
 }
 
-describe('05 → 13: o passo encerrado sai do histórico', () => {
+describe('05 → guarda: o passo encerrado sai do histórico', () => {
 	it('"Ver apartamentos" troca a 05 pelo explorar: o Voltar não reabre a análise (nem chama o crédito de novo)', async () => {
 		const app = await abrir('/analisando')
 		await sairDaAnalise(app.router)
+		await app.assentar()
 		expect(app.onde()).toBe('/explorar')
+		expect(await app.voltarDoAparelho()).toBeNull()
+	})
+
+	it('com a Didit, a jornada manda a 04A: "Ver apartamentos" passa pela guarda e cai nela (frente 4)', async () => {
+		const app = await abrir('/analisando', [], '04A-identidade-por-que-confirmar')
+		await sairDaAnalise(app.router)
+		await app.assentar()
+		expect(app.onde()).toBe('/identidade')
 		expect(await app.voltarDoAparelho()).toBeNull()
 	})
 })
