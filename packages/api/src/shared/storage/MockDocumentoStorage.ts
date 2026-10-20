@@ -62,6 +62,22 @@ export class MockDocumentoStorage extends DocumentoStorage {
 		return arquivo
 	}
 
+	/** Com `falharAoEnviar`, o próximo `enviar` lança esse erro: é como o teste simula o storage recusando. */
+	falharAoEnviar: BaseError<StorageErrors> | null = null
+
+	async enviar(path: string, bytes: Uint8Array, contentType: string): Promise<void> {
+		validarChave(path)
+		if (this.falharAoEnviar) throw this.falharAoEnviar
+		if (this.enviados.has(path)) {
+			throw new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', {
+				path,
+				status: 409,
+				message: 'Duplicate',
+			})
+		}
+		this.enviados.set(path, { bytes, contentType })
+	}
+
 	async remove(path: string): Promise<void> {
 		validarChave(path)
 

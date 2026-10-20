@@ -12,6 +12,8 @@ import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { ConsultaCreditoProvider, type MockConsultaCreditoProvider } from '@shared/credito'
 import { db } from '@shared/db/drizzle'
 import { consultaSerasa, lead } from '@shared/db/drizzle/schema'
+import { type MockProvaDeVidaProvider, ProvaDeVidaProvider } from '@shared/provaDeVida'
+import { SHARED_REGISTRY } from '@shared/registry'
 import { BUREAU_MOCK_REGISTRY, eventosDe, semearEquipeCompleta, TABELAS, TestBed } from '@test/support'
 import { AvaliarCreditoDaJornada } from './AvaliarCreditoDaJornada'
 import { LiberarJornadaSemConsulta } from './LiberarJornadaSemConsulta'
@@ -31,6 +33,7 @@ describe('AvaliarCreditoDaJornada', () => {
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', {
 			registries: [
+				SHARED_REGISTRY,
 				INSTANCE_REGISTRY,
 				CLIENTE_REGISTRY,
 				LEAD_REGISTRY,
@@ -122,5 +125,19 @@ describe('AvaliarCreditoDaJornada', () => {
 		expect((await usecase.execute({}, { clienteId: crypto.randomUUID() }).catch(e => e)).code).toBe(
 			'JORNADA_NAO_ENCONTRADA',
 		)
+	})
+
+	it('a tela que devolve segue a do GET /jornada: sem a Didit, o explorar (task 29, frente 4)', async () => {
+		const didit = bed.resolve<MockProvaDeVidaProvider>(ProvaDeVidaProvider)
+		didit.configurado = false
+		try {
+			expect(await usecase.execute({}, doApp())).toEqual({
+				estado: EstadoJornada.PODE_CONTINUAR,
+				telaAtual: TelaId.EXPLORAR,
+			})
+		} finally {
+			didit.configurado = true
+		}
+		expect((await usecase.execute({}, doApp())).telaAtual).toBe(TelaId.IDENTIDADE_INTRO)
 	})
 })

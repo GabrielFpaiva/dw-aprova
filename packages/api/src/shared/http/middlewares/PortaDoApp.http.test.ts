@@ -6,6 +6,8 @@ import { INSTANCE_REGISTRY as DISPOSITIVO_REGISTRY } from '@dispositivo/registry
 import { rotasExternas as documentoExterno } from '@documento/handlers'
 import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { rotasExternas as identidadeExterno } from '@identidade/handlers'
+import { INSTANCE_REGISTRY as IDENTIDADE_REGISTRY } from '@identidade/registry'
 import { rotasExternas as clienteExterno } from '@identificacao/handlers'
 import { TERMOS_VIGENTES } from '@identificacao/objects'
 import { INSTANCE_REGISTRY as IDENTIFICACAO_REGISTRY } from '@identificacao/registry'
@@ -58,6 +60,7 @@ const ESCRITAS_DO_APP: { caminho: string; corpo: Record<string, unknown> }[] = [
 	{ caminho: `/meus-documentos/${DOCUMENTO}/confirmar`, corpo: {} },
 	{ caminho: '/dispositivos', corpo: { token: 'push-token', plataforma: 'ANDROID' } },
 	{ caminho: '/dispositivos/remocao', corpo: { token: 'push-token' } },
+	{ caminho: '/identidade/sessao', corpo: { consentimento: ACEITE } },
 ]
 
 describe('porta do app do cliente (APP_DO_CLIENTE_ABERTO)', () => {
@@ -77,6 +80,7 @@ describe('porta do app do cliente (APP_DO_CLIENTE_ABERTO)', () => {
 				NEGOCIACAO_REGISTRY,
 				INTERESSE_REGISTRY,
 				DISPOSITIVO_REGISTRY,
+				IDENTIDADE_REGISTRY,
 			],
 			tables: TABELAS,
 			// o `Router` resolve o usecase no container raiz, como nos outros testes de rota
@@ -90,6 +94,7 @@ describe('porta do app do cliente (APP_DO_CLIENTE_ABERTO)', () => {
 			clienteExterno,
 			documentoExterno,
 			interesseExterno,
+			identidadeExterno,
 		])
 			registrar(rota)
 	})

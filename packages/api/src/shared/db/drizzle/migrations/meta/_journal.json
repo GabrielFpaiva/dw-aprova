@@ -512,6 +512,13 @@
       "when": 1792169098018,
       "tag": "0074_termos_aceitos",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1792439243158,
+      "tag": "0075_prova_de_vida",
+      "breakpoints": true
     }
   ]
 }
