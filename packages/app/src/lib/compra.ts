@@ -1,6 +1,7 @@
 import { ErroDaApi } from '../api/erros'
 import type { Api } from '../api/rotasDaApi'
 import type { ItemDosMeusDocumentos, MeuFinanciamento, MeuInteresse, MinhaNegociacao } from '../api/tipos'
+import { acaoDoErro } from '../telas/acaoDoErro'
 
 export type EtapaDaLinha = { titulo: string; detalhe: string | null; estado: 'feito' | 'atual' | 'futuro' }
 
@@ -33,7 +34,23 @@ export async function ouNulo<T>(pedido: Promise<T>, codigo: string): Promise<T |
  * O prédio na Minha compra é enfeite (o nome, o bairro e a capa): fora do catálogo ou com a leitura falhando, a tela
  * segue com "Seu imóvel" e o bloco no lugar da foto, como a vitrine no detalhe (revisar-pr §3, "Leitura opcional").
  */
-const enfeite = <T>(pedido: Promise<T>): Promise<T | null> => pedido.catch(() => null)
+const enfeite = <T>(pedido: Promise<T>): Promise<T | null> =>
+	pedido.catch(erro => {
+		// a sessão que caiu sobe: o `queryCache` leva à abertura (review da #302)
+		if (erro instanceof ErroDaApi && erro.codigo === 'SESSAO_INVALIDA') throw erro
+		return null
+	})
+
+/**
+ * O erro da leitura da Minha compra na tela de erro: o código que, no explorar, manda a outros imóveis
+ * (`UNIDADE_INDISPONIVEL`, que o `/negociacao` também lança) aqui é "Tentar de novo" (review da #302). A aba é a da
+ * compra do cliente, e "Ver outros imóveis" o tiraria dela.
+ */
+export function erroDaMinhaCompra(erro: unknown): unknown {
+	if (erro instanceof ErroDaApi && acaoDoErro(erro).tipo === 'explorar')
+		return new ErroDaApi(erro.status, 'LEITURA_DA_COMPRA')
+	return erro
+}
 
 type ApiDaCompra = Pick<
 	Api,

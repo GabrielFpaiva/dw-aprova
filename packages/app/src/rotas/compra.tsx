@@ -5,7 +5,7 @@ import { ErroDaApi } from '../api/erros'
 import type { ItemDosMeusDocumentos } from '../api/tipos'
 import { CHAVES, type Contexto } from '../contexto'
 import { useAcaoUnica } from '../lib/acaoUnica'
-import { lerMinhaCompra, linhaDoTempo } from '../lib/compra'
+import { erroDaMinhaCompra, lerMinhaCompra, linhaDoTempo } from '../lib/compra'
 import { contatoDoCorretor } from '../lib/corretor'
 import { abrirDocumentos, irParaAba, voltarAMinhaCompra } from '../lib/navegacao'
 import { sair } from '../lib/sair'
@@ -24,7 +24,7 @@ export function RotaDaMinhaCompra(): JSX.Element {
 	const { api } = useContexto()
 	const router = useRouter()
 	const compra = useQuery({ queryKey: CHAVES.minhaCompra, queryFn: () => lerMinhaCompra(api) })
-	if (compra.error) throw compra.error
+	if (compra.error) throw erroDaMinhaCompra(compra.error)
 	const aoIr = (caminho: string) => void irParaAba(router, caminho)
 	const c = compra.data
 	if (!c) return <MinhaCompraVazia aoIr={aoIr} carregando />
@@ -146,7 +146,7 @@ export function RotaDoPerfil(): JSX.Element {
 	const sairAgora = useAcaoUnica(async () => {
 		await sair({
 			removerAparelho: async () => undefined,
-			refresh: () => sessao.refreshGuardado(),
+			refresh: () => sessao.refreshParaSair(),
 			encerrarNaApi: r => api.encerrarSessao(r),
 			apagar: () => sessao.sair(),
 		})

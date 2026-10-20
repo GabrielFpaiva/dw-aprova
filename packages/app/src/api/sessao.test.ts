@@ -159,4 +159,38 @@ describe('Sessao', () => {
 		expect(await sessao.refreshGuardado()).toBe('r1')
 		await renovacao
 	})
+
+	/**
+	 * Review da #302 (Codex e revisor): uma leitura com 401 durante o encerramento renovava pelo refresh que ainda estava
+	 * no cofre, e a renovação, ao voltar, gravava o refresh novo depois do "Sair".
+	 */
+	it('a renovação que começa depois do refreshParaSair não grava nada no cofre', async () => {
+		const cofre = cofreEmMemoria('r1')
+		let responder!: (par: { token: string; refreshToken: string }) => void
+		const sessao = new Sessao(
+			cofre,
+			() =>
+				new Promise(r => {
+					responder = r
+				}),
+		)
+		expect(await sessao.refreshParaSair()).toBe('r1')
+		const renovacao = sessao.renovarUmaVez()
+		await Promise.resolve()
+		await Promise.resolve()
+		responder({ token: 't2', refreshToken: 'r2' })
+		expect(await renovacao).toBeNull()
+		expect(cofre.valor).toBe('r1')
+		expect(sessao.tokenAtual()).toBeNull()
+	})
+
+	it('quem entra de novo depois do "Sair" volta a renovar e gravar', async () => {
+		const cofre = cofreEmMemoria('r1')
+		const sessao = new Sessao(cofre, async () => ({ token: 't3', refreshToken: 'r3' }))
+		await sessao.refreshParaSair()
+		await sessao.sair()
+		await sessao.entrar({ token: 't2', refreshToken: 'r2' })
+		expect(await sessao.renovarUmaVez()).toBe('t3')
+		expect(cofre.valor).toBe('r3')
+	})
 })

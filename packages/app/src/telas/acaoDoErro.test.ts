@@ -35,4 +35,9 @@ describe('acaoDoErro (o botão da tela de erro)', () => {
 		])
 			expect(acaoDoErro(erro)).toEqual({ tipo: 'tentar', rotulo: 'Tentar de novo' })
 	})
+
+	/** Review da #302: o texto do código manda entrar de novo, e "Tentar de novo" releria o mesmo 404. */
+	it('o cadastro que não existe mais leva a entrar de novo', () => {
+		expect(acaoDoErro(new ErroDaApi(404, 'CLIENTE_NAO_ENCONTRADO')).tipo).toBe('entrar')
+	})
 })
