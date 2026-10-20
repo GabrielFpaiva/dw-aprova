@@ -50,3 +50,10 @@ export const NOVOS = {
 	email: { cpf: '11144477735', email: 'nova@exemplo.com' },
 	link: { cpf: '15935748606', email: 'dolink@exemplo.com' },
 } as const
+
+/** A identidade (task 29, frente 4): um CPF e um e-mail por teste, todos novos e pelo link. */
+export const IDENTIDADE = {
+	aprovada: { cpf: '04302512709', email: 'identidade.aprovada@exemplo.com' },
+	recusada: { cpf: '49441597651', email: 'identidade.recusada@exemplo.com' },
+	recarregar: { cpf: '82827941805', email: 'identidade.recarregar@exemplo.com' },
+} as const

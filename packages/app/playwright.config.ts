@@ -31,6 +31,8 @@ export default defineConfig({
 				APP_DO_CLIENTE_ABERTO: 'true',
 				// só aqui: o e2e passa de 10 pedidos por minuto nas rotas da identificação (I1)
 				RATE_LIMIT_MAX_REQUISICOES: '1000',
+				// a Didit de mentira, desligada: o e2e da identidade a liga pelo leitor (frente 4)
+				PROVA_DE_VIDA_MOCK: '1',
 			},
 		},
 		{
