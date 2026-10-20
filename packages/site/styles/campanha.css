@@ -16,7 +16,7 @@
 }
 .campanha-topo > img {
 	object-fit: contain;
-	width: 114px;
+	width: 99px;
 	height: auto;
 }
 .campanha-topo > span,
@@ -481,7 +481,7 @@
 		gap: 16px;
 	}
 	.campanha-topo > img {
-		width: 91px;
+		width: 79px;
 	}
 	.campanha-topo > span {
 		font-size: 14px;

@@ -40,8 +40,8 @@
 	justify-content: center;
 	width: 32px;
 	height: 32px;
-	border-radius: 10px;
-	background: #ffffff1f;
+	/* o selo da DW já traz o próprio fundo navy e o anel verde */
+	border-radius: 50%;
 }
 
 .hub-perfil {

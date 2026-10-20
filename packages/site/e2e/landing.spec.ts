@@ -587,10 +587,10 @@ test.describe('a barra sobre a imagem do topo', () => {
 					.filter(img => getComputedStyle(img).display !== 'none')
 					.map(img => img.getAttribute('src') ?? ''),
 			)
-		expect((await visivel()).join()).toContain('logo-marca-branco')
+		expect((await visivel()).join()).toContain('monograma-branco')
 		await page.evaluate(() => window.scrollTo({ top: window.innerHeight * 2, behavior: 'instant' }))
 		await expect(page.locator('.barra')).toHaveAttribute('data-rolada', '')
-		expect((await visivel()).join()).toContain('logo-marca-claro')
+		expect((await visivel()).join()).toContain('monograma-cores')
 	})
 })
 

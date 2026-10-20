@@ -1,6 +1,13 @@
-import { Building2 } from 'lucide-react'
+import Image from 'next/image'
 import type { ReactNode } from 'react'
 import './auth-layout.css'
+
+/** Os três papéis do Hub. Não há mascote do Gerente: o aperto de mão (corretor e correspondente fechando) faz as vezes. */
+const EQUIPE = [
+	{ papel: 'Corretor', src: '/mascotes/corretor.png', largura: 480, altura: 432 },
+	{ papel: 'Gerente', src: '/mascotes/gerente.png', largura: 480, altura: 439 },
+	{ papel: 'Correspondente', src: '/mascotes/correspondente.png', largura: 480, altura: 424 },
+]
 
 /**
  * Lateral navy + area de formulario compartilhadas pelas 5 telas de autenticacao do
@@ -38,7 +45,7 @@ export function AuthLayout({ tituloLateral, subtituloLateral, children }: AuthLa
 			<aside className="dwhub-auth-lateral">
 				<div className="dwhub-auth-marca">
 					<span className="dwhub-auth-marca-icone">
-						<Building2 size={20} />
+						<Image src="/brand/selo.png" alt="" width={36} height={36} />
 					</span>
 					<span>DW HUB</span>
 				</div>
@@ -46,6 +53,16 @@ export function AuthLayout({ tituloLateral, subtituloLateral, children }: AuthLa
 				<div className="dwhub-auth-mensagem">
 					<h1>{tituloLateral}</h1>
 					<p>{subtituloLateral}</p>
+					<ul className="dwhub-auth-equipe">
+						{EQUIPE.map(({ papel, src, largura, altura }) => (
+							<li key={papel}>
+								<span className="dwhub-auth-equipe-figura">
+									<Image src={src} alt="" width={largura} height={altura} sizes="128px" />
+								</span>
+								<span>{papel}</span>
+							</li>
+						))}
+					</ul>
 				</div>
 
 				<p className="dwhub-auth-rodape">DW Aprova · uso restrito à equipe autorizada</p>
