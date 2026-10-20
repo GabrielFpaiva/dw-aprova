@@ -41,10 +41,11 @@ export function ConfirmarInteresse({
 	const ids = useId()
 	const dialogo = useRef<HTMLElement>(null)
 	const jaEnviado = enviado !== undefined
-	// biome-ignore lint/correctness/useExhaustiveDependencies: o foco volta ao diálogo quando o conteúdo troca
+	const comAviso = aviso !== undefined
+	// biome-ignore lint/correctness/useExhaustiveDependencies: o foco volta ao diálogo quando o conteúdo troca (o cartão do aviso some com o foco num botão dele, revisar-pr §6)
 	useEffect(() => {
 		dialogo.current?.focus()
-	}, [jaEnviado])
+	}, [jaEnviado, comAviso])
 	const aoTeclar = (e: KeyboardEvent) => {
 		if (e.key !== 'Escape') return
 		e.preventDefault()

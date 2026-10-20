@@ -9,6 +9,7 @@ import type { Api } from '../api/rotasDaApi'
 import { Sessao } from '../api/sessao'
 import { CHAVES } from '../contexto'
 import { fluxo } from '../entrada/fluxo'
+import type { Push } from '../push/push'
 import { criarRouterDoApp } from './arvore'
 
 /**
@@ -254,6 +255,58 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 			expect(guardado).toBeNull()
 		} finally {
 			await desmontar()
+		}
+	})
+
+	/** revisar-pr §6: o cartão do aviso some com o foco dentro; o foco volta ao diálogo, e não cai no `body`. */
+	it('a resposta ao aviso de visita tira o cartão e devolve o foco ao diálogo', async () => {
+		const respostas: string[] = []
+		const push = {
+			iniciar: async () => {},
+			deveOferecer: async () => true,
+			aceitar: async () => void respostas.push('quero'),
+			recusar: () => void respostas.push('agora não'),
+		} as unknown as Push
+		const api = { registrarInteresse: async () => ({ id: 'i1' }) } as unknown as Api
+		const queryClient = new QueryClient()
+		const router = criarRouterDoApp(
+			{
+				queryClient,
+				sessao: new Sessao(comSessao, async () => ({ token: 't', refreshToken: 'r' })),
+				api,
+				push,
+			},
+			{ history: createMemoryHistory({ initialEntries: ['/imoveis/e1/interesse'] }) },
+		)
+		const { createRoot } = await import('react-dom/client')
+		const raiz = document.createElement('div')
+		document.body.appendChild(raiz)
+		const root = createRoot(raiz)
+		root.render(
+			<QueryClientProvider client={queryClient}>
+				<RouterProvider router={router} />
+			</QueryClientProvider>,
+		)
+		try {
+			const terreo = await esperarAte(() => raiz.querySelector<HTMLInputElement>('input[value="TERREO"]'))
+			terreo.click()
+			const enviar = await esperarAte(() =>
+				[...raiz.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Enviar interesse'),
+			)
+			enviar.click()
+			await esperarAte(() => raiz.textContent?.includes('Quer aviso das suas visitas?'))
+			const agoraNao = await esperarAte(() =>
+				[...raiz.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Agora não'),
+			)
+			agoraNao.focus()
+			agoraNao.click()
+			await esperarAte(() => !raiz.textContent?.includes('Quer aviso das suas visitas?'))
+			expect(respostas).toEqual(['agora não'])
+			await esperarAte(() => document.activeElement?.getAttribute('role') === 'dialog')
+		} finally {
+			root.unmount()
+			raiz.remove()
+			await new Promise(r => setTimeout(r, 50))
 		}
 	})
 
