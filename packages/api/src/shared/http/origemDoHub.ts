@@ -6,8 +6,13 @@
 export function origemDoHub(hubUrl: string | undefined = process.env.HUB_URL): string {
 	const valor = hubUrl?.trim()
 	if (!valor) return 'http://localhost:3000'
-	return valor
-		.replace(/\/+$/, '')
-		.replace(/\/dwhub$/i, '')
-		.replace(/\/+$/, '')
+	// o `/dwhub` sai só do caminho: num host de um rótulo só (`http://dwhub`) a regex no texto inteiro comia o host
+	// (review da #298)
+	try {
+		const url = new URL(valor)
+		const caminho = url.pathname.replace(/\/+$/, '').replace(/\/dwhub$/i, '').replace(/\/+$/, '')
+		return `${url.origin}${caminho}`
+	} catch {
+		return valor.replace(/\/+$/, '').replace(/\/dwhub$/i, '').replace(/\/+$/, '')
+	}
 }

@@ -23,6 +23,12 @@ describe('origemDoHub', () => {
 		expect(origemDoHub('https://www.dwimoveisjp.com.br/hub')).toBe('https://www.dwimoveisjp.com.br/hub')
 	})
 
+	it('host de um rótulo só chamado dwhub fica como está (review da #298)', () => {
+		expect(origemDoHub('http://dwhub')).toBe('http://dwhub')
+		expect(origemDoHub('http://dwhub/')).toBe('http://dwhub')
+		expect(origemDoHub('http://dwhub:3000/dwhub')).toBe('http://dwhub:3000')
+	})
+
 	/** Sem argumento, ela lê o `HUB_URL` do ambiente: o teste o tira e devolve, para não depender de quem roda. */
 	it('sem HUB_URL (ou vazia), o site local', () => {
 		const hubUrl = process.env.HUB_URL

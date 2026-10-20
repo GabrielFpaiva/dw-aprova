@@ -7,11 +7,13 @@ import { CORRETOR, SENHA } from '../percurso/comum'
  * Volume (task 102.3; nasceu na lapada 2 da auditoria, 18/10). Com `seed-volume.ts` (600 clientes, 500 leads, 300 interesses), mede quanto cada
  * lista do Hub leva para aparecer e quanto a API leva para responder a leitura dela. Limite de bom uso: a tela
  * pronta em até 3 s e a leitura da API em até 1,5 s, no build de produção e no banco local.
- * Resultado em `AUDITORIA_SAIDA/volume.json`; o teste falha se alguma tela passar de 3 s.
+ * Resultado em `AUDITORIA_SAIDA/volume.json`; o teste falha se alguma tela passar de 3 s ou
+ * alguma leitura da API passar de 1,5 s.
  */
 const SAIDA = process.env.AUDITORIA_SAIDA ?? join(__dirname, '..', '..', 'test-results', 'auditoria')
 const GERENTE = 'gerente.percurso@dwaprova.dev'
 const LIMITE_DA_TELA = 3000
+const LIMITE_DA_API = 1500
 
 type Medida = {
 	quem: string
@@ -95,4 +97,7 @@ test('as listas do Hub com centenas de registros', async ({ browser }) => {
 	writeFileSync(join(SAIDA, 'volume.json'), JSON.stringify(medidas, null, 2))
 	const lentas = medidas.filter(m => m.prontaEmMs > LIMITE_DA_TELA)
 	expect(lentas, `telas acima de ${LIMITE_DA_TELA} ms: ${JSON.stringify(lentas, null, 2)}`).toEqual([])
+	// o limite da API também vale, não só o da tela (review da #298)
+	const apisLentas = medidas.flatMap(m => m.api.filter(a => a.ms > LIMITE_DA_API).map(a => ({ ...a, tela: m.tela })))
+	expect(apisLentas, `chamadas acima de ${LIMITE_DA_API} ms: ${JSON.stringify(apisLentas, null, 2)}`).toEqual([])
 })

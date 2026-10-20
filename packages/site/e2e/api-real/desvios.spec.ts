@@ -313,7 +313,11 @@ test('6 · convite completo: convidar, criar a senha e entrar (D03 → tela 04)'
 	await paula.getByLabel('Nova senha').fill(SENHA_DA_PAULA)
 	await paula.getByLabel('Confirmar senha').fill(SENHA_DA_PAULA)
 	const [aceite] = await Promise.all([
-		paula.waitForResponse(r => /\/equipe\/convites\/[^/]+\/aceitar$/.test(new URL(r.url()).pathname)),
+		// o POST, não o preflight OPTIONS (3400 → 3401 é outra origem; review da #298)
+		paula.waitForResponse(
+			r =>
+				r.request().method() === 'POST' && /\/equipe\/convites\/[^/]+\/aceitar$/.test(new URL(r.url()).pathname),
+		),
 		paula.getByRole('button', { name: /Criar acesso/ }).click(),
 	])
 	expect(aceite.status()).toBe(200)
