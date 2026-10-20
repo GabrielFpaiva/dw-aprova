@@ -7,6 +7,7 @@ import {
 import {
 	AbrirSessaoDeIdentidade,
 	AplicarDecisaoDaIdentidade,
+	ConferirSessoesDeIdentidade,
 	ConsultarSessaoDeIdentidade,
 	ReceberAvisoDaDidit,
 } from './usecases'
@@ -15,6 +16,7 @@ const usecases: InstanceRegistry['mock'] = [
 	{ token: AbrirSessaoDeIdentidade, instance: AbrirSessaoDeIdentidade },
 	{ token: AplicarDecisaoDaIdentidade, instance: AplicarDecisaoDaIdentidade },
 	{ token: ConsultarSessaoDeIdentidade, instance: ConsultarSessaoDeIdentidade },
+	{ token: ConferirSessoesDeIdentidade, instance: ConferirSessoesDeIdentidade },
 	{ token: ReceberAvisoDaDidit, instance: ReceberAvisoDaDidit },
 ]
 
