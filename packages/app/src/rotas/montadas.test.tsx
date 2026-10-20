@@ -367,6 +367,68 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 			}
 		})
 
+		/** Review da #303: aberta direto, a lista chega antes da negociação; a DW não aparece no lugar do corretor. */
+		it('o botão do corretor espera a negociação: sem ela, nenhum "Falar com a DW"', async () => {
+			const api = {
+				obterNegociacao: () => new Promise(() => {}),
+				listarMeusDocumentos: async () => ({
+					itens: [{ tipo: 'RG_CPF', situacao: 'DEVOLVIDO', documentoId: 'd9', enviaPeloApp: false }],
+				}),
+			} as unknown as Api
+			const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api)
+			try {
+				await esperarAte(() => raiz.textContent?.includes('Documento de identidade'))
+				await assentar()
+				expect([...raiz.querySelectorAll('a')].some(a => a.textContent?.startsWith('Falar com'))).toBe(false)
+			} finally {
+				await desmontar()
+			}
+		})
+
+		/** Review da #303 (spec da 31): o devolvido manda falar com o corretor, e o texto leva ao WhatsApp dele. */
+		it('o devolvido que vai pelo app leva ao WhatsApp do corretor junto do "Enviar de novo"', async () => {
+			const api = {
+				...comNegociacao,
+				listarMeusDocumentos: async () => ({
+					itens: [
+						{ tipo: 'COMPROVANTE_RESIDENCIA', situacao: 'DEVOLVIDO', documentoId: 'd2', enviaPeloApp: true },
+					],
+				}),
+			} as unknown as Api
+			const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api)
+			try {
+				const link = await esperarAte(() =>
+					[...raiz.querySelectorAll('a')].find(a => a.textContent === 'Seu corretor explica o motivo.'),
+				)
+				expect(link.getAttribute('href')).toBe('https://wa.me/5583999124477')
+				expect([...raiz.querySelectorAll('button')].some(b => b.textContent === 'Enviar de novo')).toBe(true)
+			} finally {
+				await desmontar()
+			}
+		})
+
+		/** Review da #303 (I1): com dois contracheques, um envio por vez; o segundo não desmonta no meio do primeiro. */
+		it('dois contracheques: com um envio no ar, o botão do outro fica sem ação', async () => {
+			const vaga = { tipo: 'CONTRACHEQUE', situacao: 'FALTA', documentoId: null, enviaPeloApp: true }
+			const api = {
+				...comNegociacao,
+				listarMeusDocumentos: async () => ({ itens: [vaga, vaga] }),
+				iniciarEnvioDaLeva: () => new Promise(() => {}),
+			} as unknown as Api
+			const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api)
+			try {
+				await esperarAte(() => raiz.querySelectorAll('input[type="file"]').length === 2)
+				escolherArquivo(raiz)
+				await esperarAte(() => raiz.querySelector('[aria-busy="true"]'))
+				await esperarAte(
+					() => raiz.querySelectorAll('li button')[1]?.getAttribute('aria-disabled') === 'true',
+				)
+				expect(raiz.querySelectorAll('li button')[0]?.getAttribute('aria-disabled')).toBeNull()
+			} finally {
+				await desmontar()
+			}
+		})
+
 		/** Ruling I8: a identidade devolvida volta pelo corretor; a linha não tem envio. */
 		it('a identidade devolvida leva ao WhatsApp do corretor, sem envio pelo app', async () => {
 			const api = {

@@ -34,8 +34,11 @@ type Props = {
 	aoVoltar: () => void
 	/** O envio de uma linha ("Enviar" ou "Enviar de novo"): a rota liga o envio de arquivo da 29, e a story um botão. */
 	envio: (item: ItemDosMeusDocumentos, rotulo: string) => ReactNode
-	/** O WhatsApp do corretor, ou o da DW quando ele não tem (I5): o que vai pelo corretor (I8). */
-	contato: { rotulo: string; link: string }
+	/**
+	 * O WhatsApp do corretor, ou o da DW quando ele não tem (I5): o que vai pelo corretor (I8) e o motivo da devolução.
+	 * Sem ele (a negociação ainda não lida), nada de botão: a DW só aparece com o corretor sem WhatsApp confirmado.
+	 */
+	contato: { rotulo: string; link: string } | undefined
 }
 
 /**
@@ -72,10 +75,24 @@ export function MeusDocumentos({ itens, aoVoltar, envio, contato }: Props) {
 										tom={tomDaSituacao(item.situacao)}
 										identidade={item.tipo === 'RG_CPF'}
 									/>
-									{texto && <p className="text-ink-soft text-nota">{texto}</p>}
+									{texto &&
+										(acao === 'ENVIAR_DE_NOVO' && contato ? (
+											// o devolvido manda falar com o corretor: o texto leva ao WhatsApp (spec da 31; review da #303)
+											<a
+												href={contato.link}
+												target="_blank"
+												rel="noreferrer"
+												aria-label={`${texto} ${contato.rotulo} no WhatsApp`}
+												className="text-ink-soft text-nota underline"
+											>
+												{texto}
+											</a>
+										) : (
+											<p className="text-ink-soft text-nota">{texto}</p>
+										))}
 									{acao === 'ENVIAR' && envio(item, 'Enviar')}
 									{acao === 'ENVIAR_DE_NOVO' && envio(item, 'Enviar de novo')}
-									{acao === 'CORRETOR' && (
+									{acao === 'CORRETOR' && contato && (
 										<BotaoLink
 											href={contato.link}
 											target="_blank"

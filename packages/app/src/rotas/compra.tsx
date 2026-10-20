@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
-import { type JSX, useEffect } from 'react'
+import { type JSX, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ErroDaApi } from '../api/erros'
 import type { ItemDosMeusDocumentos } from '../api/tipos'
 import { CHAVES, type Contexto } from '../contexto'
@@ -56,6 +56,12 @@ const RELE_A_LISTA: ReadonlySet<string> = new Set([
 	'ENVIO_PELO_CORRETOR',
 ])
 
+/** Quem está enviando cada tipo agora: o envio que se repete por tipo vai um de cada vez. */
+type VezDoTipo = {
+	ocupante: (tipo: string) => string | undefined
+	marcar: (tipo: string, id: string, ocupado: boolean) => void
+}
+
 const ehCodigo = (erro: unknown, codigo: string) => erro instanceof ErroDaApi && erro.codigo === codigo
 
 /**
@@ -67,13 +73,16 @@ function EnvioDaLinha({
 	rotulo,
 	aoConcluir,
 	aoErro,
+	vez,
 }: {
 	item: ItemDosMeusDocumentos
 	rotulo: string
 	aoConcluir: () => void
 	aoErro: (erro: unknown) => void
+	vez: VezDoTipo
 }) {
 	const { api } = useContexto()
+	const id = useId()
 	const envio = useEnvioDeArquivo({
 		funcoes: {
 			iniciar: arquivo => api.iniciarEnvioDaLeva({ tipo: item.tipo, ...arquivo }),
@@ -82,9 +91,20 @@ function EnvioDaLinha({
 		aoConcluir,
 		aoErro,
 	})
+	// um envio por vez quando o tipo se repete (os dois contracheques): a lista relida no fim do primeiro troca a chave
+	// da vaga do segundo, que desmontaria no meio (review da #303)
+	useEffect(() => vez.marcar(item.tipo, id, envio.ocupado), [vez, item.tipo, id, envio.ocupado])
+	const daOutraLinha = vez.ocupante(item.tipo) !== undefined && vez.ocupante(item.tipo) !== id
 	return (
 		<div className="flex flex-col gap-2">
-			<Botao tamanho="pequeno" ocupado={envio.ocupado} onClick={envio.escolher}>
+			<Botao
+				tamanho="pequeno"
+				ocupado={envio.ocupado}
+				aria-disabled={daOutraLinha || undefined}
+				onClick={() => {
+					if (!daOutraLinha) envio.escolher()
+				}}
+			>
 				{envio.ocupado ? 'Enviando…' : rotulo}
 			</Botao>
 			{envio.campo}
@@ -110,24 +130,48 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 		void voltarAMinhaCompra(router)
 	}
 	const semNegociacao = ehCodigo(lista.error, 'NEGOCIACAO_NAO_ENCONTRADA')
+	// uma vez só, também com o efeito dobrado do StrictMode no desenvolvimento (review da #303)
+	const voltou = useRef(false)
 	// biome-ignore lint/correctness/useExhaustiveDependencies: volta uma vez, quando a lista responde 404
 	useEffect(() => {
-		if (semNegociacao) voltarSemNegociacao()
+		if (!semNegociacao || voltou.current) return
+		voltou.current = true
+		voltarSemNegociacao()
 	}, [semNegociacao])
-	if (lista.error && !semNegociacao) throw lista.error
-	const contato = contatoDoCorretor(
-		compra.data?.tipo === 'negociacao' ? compra.data.negociacao.corretor : null,
+	const [ocupantes, setOcupantes] = useState<Record<string, string>>({})
+	const vez = useMemo<VezDoTipo>(
+		() => ({
+			ocupante: tipo => ocupantes[tipo],
+			marcar: (tipo, id, ocupado) =>
+				setOcupantes(atual => {
+					if (ocupado) return atual[tipo] === id ? atual : { ...atual, [tipo]: id }
+					if (atual[tipo] !== id) return atual
+					const { [tipo]: _, ...resto } = atual
+					return resto
+				}),
+		}),
+		[ocupantes],
 	)
+	if (lista.error && !semNegociacao) throw lista.error
+	// o contato só aparece com a negociação lida: antes dela, "Falar com a DW" prometeria um canal que o dado ainda não
+	// disse (I5; review da #303)
+	const negociacao = compra.data?.tipo === 'negociacao' ? compra.data.negociacao : null
+	const contato = negociacao ? contatoDoCorretor(negociacao.corretor) : null
 	return (
 		<MeusDocumentos
 			itens={semNegociacao ? undefined : lista.data?.itens}
 			aoVoltar={() => void voltarAMinhaCompra(router)}
-			contato={{ rotulo: contato.pelaDw ? 'Falar com a DW' : 'Falar com o corretor', link: contato.link }}
+			contato={
+				contato
+					? { rotulo: contato.pelaDw ? 'Falar com a DW' : 'Falar com o corretor', link: contato.link }
+					: undefined
+			}
 			envio={(item, rotulo) => (
 				<EnvioDaLinha
 					item={item}
 					rotulo={rotulo}
 					aoConcluir={atualizar}
+					vez={vez}
 					aoErro={erro => {
 						if (ehCodigo(erro, 'NEGOCIACAO_NAO_ENCONTRADA')) voltarSemNegociacao()
 						else if (erro instanceof ErroDaApi && RELE_A_LISTA.has(erro.codigo)) atualizar()
