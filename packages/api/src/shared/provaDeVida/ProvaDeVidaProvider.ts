@@ -70,6 +70,11 @@ export abstract class ProvaDeVidaProvider {
 	/** Relê a decisão para ter links novos (são de vida curta). Sem a frente: `DOCUMENTO_SEM_IMAGEM` (plano P8). */
 	abstract baixarDocumento(sessaoId: string): Promise<ImagensDoDocumento>
 	abstract apagarSessao(sessaoId: string): Promise<void>
+	/**
+	 * Apaga o User do cliente no fornecedor (o `vendor_data`): a sessão apagada não o leva, e ele guarda o nome e a data
+	 * de nascimento lidos do documento (revisor da #300). Sem nada a apagar, passa.
+	 */
+	abstract apagarUsuario(clienteId: string): Promise<void>
 	/** O aviso (webhook) com a assinatura e o horário conferidos, ou `null` quando um dos dois não confere. */
 	abstract conferirAviso(corpoCru: string, cabecalhos: CabecalhosDoAviso, agora: Date): AvisoConferido | null
 }

@@ -1,9 +1,13 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
 import { FollowUp } from '@followup/entities'
 import { DesfechoDoContato, MotivoDoFollowUp } from '@followup/enums'
 import { FollowUpRepository } from '@followup/repositories'
 import { Relogio } from '@hub/objects'
+import { INSTANCE_REGISTRY as IDENTIDADE_REGISTRY } from '@identidade/registry'
+import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { INSTANCE_REGISTRY } from '@rotina/registry'
 import { Candidatos } from '@rotina/repositories'
 import { db } from '@shared/db/drizzle'
@@ -80,7 +84,16 @@ describe('rotina · o follow-up do dia (task 71)', () => {
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', {
-			registries: [SHARED_REGISTRY, TITULAR_REGISTRY, INSTANCE_REGISTRY, RELOGIO_FIXO],
+			registries: [
+				SHARED_REGISTRY,
+				TITULAR_REGISTRY,
+				CLIENTE_REGISTRY,
+				JORNADA_REGISTRY,
+				DOCUMENTO_REGISTRY,
+				IDENTIDADE_REGISTRY,
+				INSTANCE_REGISTRY,
+				RELOGIO_FIXO,
+			],
 			tables: TABELAS,
 		})
 		email = bed.resolve<MockEmailProvider>(EmailProvider)

@@ -16,7 +16,12 @@ import {
 } from './credito'
 import { EmailProvider, MockEmailProvider, ResendEmailProvider } from './email'
 import { DespachoDeNotificacoes } from './notificacao/despacho'
-import { MockProvaDeVidaProvider, ProvaDeVidaNaoConfigurada, ProvaDeVidaProvider } from './provaDeVida'
+import {
+	DiditProvaDeVidaProvider,
+	MockProvaDeVidaProvider,
+	ProvaDeVidaNaoConfigurada,
+	ProvaDeVidaProvider,
+} from './provaDeVida'
 import { FcmPushProvider, MockPushProvider, PushNaoConfigurado, PushProvider } from './push'
 import {
 	CopiaStorage,
@@ -71,10 +76,14 @@ const creditoDeProducao = process.env.SERASA_CLIENT_ID
 const pushDeProducao = process.env.FCM_SERVICE_ACCOUNT ? FcmPushProvider : PushNaoConfigurado
 
 /**
- * A identidade do app (task 29, frente 4) só liga com as três variáveis da Didit. Sem elas, produção recebe a
- * `ProvaDeVidaNaoConfigurada` (`configurado = false`): o app fica no explorar com a faixa "Em breve", como antes.
+ * A Didit liga com as três variáveis (task 29, frente 4). Faltando uma, produção segue sem a identidade
+ * (`ProvaDeVidaNaoConfigurada`, `configurado = false`): o app no explorar com a faixa "Em breve", e a trava da
+ * negociação do cliente do app desligada (R2).
  */
-const provaDeVidaDeProducao = ProvaDeVidaNaoConfigurada
+const provaDeVidaDeProducao =
+	process.env.DIDIT_API_KEY && process.env.DIDIT_WORKFLOW_ID && process.env.DIDIT_WEBHOOK_SECRET
+		? DiditProvaDeVidaProvider
+		: ProvaDeVidaNaoConfigurada
 export const SHARED_REGISTRY: InstanceRegistry = {
 	mock: [
 		{ token: PushProvider, instance: MockPushProvider },
