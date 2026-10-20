@@ -379,6 +379,14 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   desafio antigo verificado por último apagava o aceite mais novo, e o contrato do repositório dizia "o aceite
   mais recente". Quem promete "o mais recente" compara o instante na escrita (`where … is null or … < novo`), no
   Drizzle e no mock. *Codex na #272, `DrizzleClienteRepository.registrarAceiteDosTermos`.*
+- **Trava nova no registro, esquecida na URL de envio.** O arquivo que sobe em dois passos (a URL assinada, depois o
+  registro com a chave) confere no passo 1 tudo o que o registro vai recusar. A análise de crédito ganhou a trava da
+  primeira leva aprovada, a URL do print não: o print subia, a análise recusava, e cada tentativa deixava outra cópia
+  sem dono no bucket. *Review da task 105, `IniciarPrintDaAnalise`.*
+- **Exigência de uma etapa contada antes dela.** O que a escrita só cobra numa etapa (a segunda leva, no envio ao
+  banco) não entra na etiqueta nem na contagem das telas antes dela: a carteira punha todo cliente de renda formal em
+  "Documentos" no lugar de "Simulação pronta". E o contrário: onde a escrita cobra do corretor, o próximo passo dele
+  não diz "com o correspondente". *Review da task 105, `EXIGENCIAS_DO_PERFIL` e `documentacaoQueFalta`.*
 
 ### 3. Estado assíncrono na tela
 
@@ -886,6 +894,11 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
 - **Reintroduza o bug e veja o teste falhar.** O teste de rotas aceitava literal em segmento
   dinâmico (`[empreendimentoId]` casa com `unidades`) e passaria com o link quebrado de volta. Todo
   teste de regressão: volte o bug, rode, confirme o vermelho, desfaça. *#106.*
+
+- **O auxiliar que monta o caso completo esconde o caso real.** Quando a regra passa a pedir mais (a segunda leva), e o
+  auxiliar de teste passa a criar tudo, o estado intermediário que as pessoas vivem (só a primeira leva, antes do
+  aceite) deixa de ser testado, e o defeito dele fica verde. O teste de cada etapa monta o que a etapa tem de verdade.
+  *Review da task 105, `comNegociacao` da B04.*
 
 ### 11. Script local, banco e segredo
 
