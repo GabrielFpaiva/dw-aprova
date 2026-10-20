@@ -23,8 +23,12 @@ function montar(
 			chamadas.push('registrar')
 			aoToken(`tk${++registros}`)
 		},
-		aoReceberToken: f => void (aoToken = f),
-		aoTocar: f => void (aoToque = f),
+		aoReceberToken: f => {
+			aoToken = f
+		},
+		aoTocar: f => {
+			aoToque = f
+		},
 	}
 	let perguntado = o.perguntado ?? false
 	const push = new Push({
@@ -37,7 +41,12 @@ function montar(
 			registrarDispositivo: async t => void chamadas.push(`registrar ${t}`),
 			removerDispositivo: async t => void chamadas.push(`remover ${t}`),
 		},
-		lembrete: { perguntado: () => perguntado, marcar: () => void (perguntado = true) },
+		lembrete: {
+			perguntado: () => perguntado,
+			marcar: () => {
+				perguntado = true
+			},
+		},
 	})
 	return { push, chamadas, tocar: () => aoToque(), perguntado: () => perguntado }
 }
@@ -99,7 +108,9 @@ describe('Push', () => {
 	it('o toque na notificação chama quem a rota definiu', async () => {
 		const { push, tocar } = montar()
 		let abriu = false
-		push.aoTocarNaNotificacao = () => void (abriu = true)
+		push.aoTocarNaNotificacao = () => {
+			abriu = true
+		}
 		await push.iniciar()
 		tocar()
 		expect(abriu).toBe(true)
