@@ -52,13 +52,16 @@ await db.insert(cliente).values([
 		origem: 'HUB' as const,
 	})),
 	{ id: SEM_EMAIL.id, cpf: SEM_EMAIL.cpf, origem: 'HUB' as const },
-	// task 31: a renda informal pede o extrato da segunda leva, o documento que falta na Minha compra
+	// task 31: o documento que falta na Minha compra é um só da segunda leva, antes e depois da #297 (task 105), que
+	// muda as levas: hoje a renda informal pede o extrato; depois, a solteira pede a certidão de nascimento
 	...Object.values(COMPRA).map(c => ({
 		id: c.id,
 		cpf: c.cpf,
 		email: c.email,
 		origem: 'HUB' as const,
-		...(c.id === COMPRA.negociacao.id ? { rendaTipo: 'INFORMAL' as const } : {}),
+		...(c.id === COMPRA.negociacao.id
+			? { rendaTipo: 'INFORMAL' as const, estadoCivil: 'SOLTEIRO' as const }
+			: {}),
 	})),
 ])
 
