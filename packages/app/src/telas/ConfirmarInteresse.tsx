@@ -1,3 +1,4 @@
+import { Bell } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useId, useRef } from 'react'
 import type { PreferenciaAndar } from '../api/tipos'
 import { OPCOES_DE_ANDAR } from '../lib/interesse'
@@ -69,17 +70,35 @@ export function ConfirmarInteresse({
 							Interesse enviado
 						</h2>
 						<p className="text-apoio text-ink-soft">{enviado}</p>
-						{aviso && (
-							<div className="flex flex-col gap-3 rounded-campo bg-surface p-4">
-								<p className="font-bold text-apoio text-ink">Quer aviso das suas visitas?</p>
-								<p className="text-ink-soft text-nota">Avisamos um dia antes e duas horas antes.</p>
-								<Botao onClick={aviso.aoQuerer}>Quero</Botao>
-								<Botao variante="secundario" onClick={aviso.aoRecusar}>
-									Agora não
-								</Botao>
-							</div>
+						{aviso ? (
+							<>
+								<div className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
+									<div className="flex gap-2.5">
+										<Bell size={22} aria-hidden="true" className="shrink-0 text-green-dark" />
+										<div className="flex flex-col gap-0.5">
+											<p className="font-bold text-apoio text-ink">Quer aviso das suas visitas?</p>
+											<p className="text-ink-soft text-nota">Avisamos um dia antes e duas horas antes.</p>
+										</div>
+									</div>
+									<Botao compacto onClick={aviso.aoQuerer}>
+										Quero
+									</Botao>
+									<Botao compacto variante="secundario" onClick={aviso.aoRecusar}>
+										Agora não
+									</Botao>
+								</div>
+								{/* com o aviso, a ação principal é o cartão; voltar vira link, como no pen */}
+								<button
+									type="button"
+									onClick={aoVoltarAosImoveis}
+									className="w-full text-center font-semibold text-apoio text-ink-soft"
+								>
+									Voltar aos imóveis
+								</button>
+							</>
+						) : (
+							<Botao onClick={aoVoltarAosImoveis}>Voltar aos imóveis</Botao>
 						)}
-						<Botao onClick={aoVoltarAosImoveis}>Voltar aos imóveis</Botao>
 					</>
 				) : (
 					<>

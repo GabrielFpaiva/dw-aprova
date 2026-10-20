@@ -9,9 +9,16 @@ const ESTILO: Record<Variante, string> = {
 	secundario: 'border-2 border-ink bg-navy-soft text-ink',
 	bloqueado: 'bg-border text-ink-mute',
 }
-const BASE = 'flex h-15 w-full items-center justify-center rounded-campo font-bold text-campo'
+const BASE = 'flex w-full items-center justify-center rounded-campo font-bold text-campo'
 
-type Props = ButtonHTMLAttributes<HTMLButtonElement> & { ocupado?: boolean; variante?: Variante }
+/** 60 de altura, ou 52 no `compacto` (os dois botões dentro do cartão do aviso de visita, `t31Avs`). */
+const altura = (compacto: boolean) => (compacto ? 'h-13' : 'h-15')
+
+type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
+	ocupado?: boolean
+	variante?: Variante
+	compacto?: boolean
+}
 
 /**
  * Ocupado é `aria-busy` com o clique ignorado, e bloqueado é `aria-disabled`: nunca o `disabled` nativo, que tira o
@@ -20,6 +27,7 @@ type Props = ButtonHTMLAttributes<HTMLButtonElement> & { ocupado?: boolean; vari
 export function Botao({
 	ocupado = false,
 	variante = 'primario',
+	compacto = false,
 	onClick,
 	children,
 	className = '',
@@ -35,7 +43,7 @@ export function Botao({
 				if (ocupado || bloqueado) return e.preventDefault()
 				onClick?.(e)
 			}}
-			className={`${BASE} ${ESTILO[variante]} aria-busy:opacity-70 ${className}`}
+			className={`${BASE} ${altura(compacto)} ${ESTILO[variante]} aria-busy:opacity-70 ${className}`}
 			{...resto}
 		>
 			{children}
@@ -51,7 +59,7 @@ export function BotaoLink({
 	...resto
 }: AnchorHTMLAttributes<HTMLAnchorElement> & { variante?: Variante }) {
 	return (
-		<a className={`${BASE} ${ESTILO[variante]} ${className}`} {...resto}>
+		<a className={`${BASE} ${altura(false)} ${ESTILO[variante]} ${className}`} {...resto}>
 			{children}
 		</a>
 	)
