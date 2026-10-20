@@ -42,22 +42,63 @@ export function estadoDoBloco(l: PreAprovacaoLida | null): 'EM_ANALISE' | 'RECUS
 	return null
 }
 
+/**
+ * As recusas de linha velha (a recusa do Gerente, a conferência da outra aba): a tela relê o bloco antes de dizer, então
+ * o texto não manda atualizar; só quando a releitura falhou (review da #312).
+ */
+const LINHA_VELHA: Record<string, string> = {
+	PRE_APROVACAO_NAO_ESTA_EM_ANALISE: 'A pré-aprovação já mudou.',
+	DOCUMENTO_FORA_DA_PRE_APROVACAO: 'Esse documento não está mais na pré-aprovação.',
+	TRANSICAO_DE_DOCUMENTO_INVALIDA: 'Esse documento já foi revisado.',
+	TRANSICAO_INVALIDA: 'A pré-aprovação já mudou.',
+	DOCUMENTO_NAO_ENCONTRADO: 'Esse documento não está mais disponível.',
+}
+
 const MENSAGENS: Record<string, string> = {
-	PRE_APROVACAO_NAO_ESTA_EM_ANALISE: 'A pré-aprovação já mudou. Atualize a página.',
-	DOCUMENTO_FORA_DA_PRE_APROVACAO: 'Esse documento não está mais na pré-aprovação. Atualize a página.',
-	TRANSICAO_DE_DOCUMENTO_INVALIDA: 'Esse documento já foi revisado. Atualize a página.',
-	TRANSICAO_INVALIDA: 'A pré-aprovação já mudou. Atualize a página.',
-	DOCUMENTO_NAO_ENCONTRADO: 'Esse documento não está mais disponível. Atualize a página.',
 	// o motivo da devolução, da recusa e da liberação vai de 3 a 500 letras (`motivo: z.string().trim().min(3)`)
 	ENTRADA_INVALIDA: 'Escreva o motivo com pelo menos 3 letras.',
 	MOTIVO_DE_DEVOLUCAO_OBRIGATORIO: 'Escreva o motivo com pelo menos 3 letras.',
 }
 
-export function mensagemDaPreAprovacao(erro: unknown): string {
+const codigoDe = (erro: unknown) => (erro instanceof ErroDaApi ? erro.codigo : null)
+
+export function eLinhaVelha(erro: unknown): boolean {
+	const codigo = codigoDe(erro)
+	return codigo !== null && codigo in LINHA_VELHA
+}
+
+/** `relida`: a tela já mostra o bloco de agora; sem ela, a recusa de linha velha manda atualizar. */
+export function mensagemDaPreAprovacao(erro: unknown, relida = true): string {
 	const geral = textoGeralDaAcao(erro)
 	if (geral) return geral
-	const codigo = erro instanceof ErroDaApi ? erro.codigo : null
+	const codigo = codigoDe(erro)
+	if (codigo && LINHA_VELHA[codigo])
+		return relida ? (LINHA_VELHA[codigo] as string) : `${LINHA_VELHA[codigo]} Atualize a página.`
 	return (codigo && MENSAGENS[codigo]) || 'Não foi possível agora. Tente de novo.'
+}
+
+export type ResultadoDaAcao = { ok: true } | { ok: false; erro: string; fecharDialogo: boolean }
+
+/**
+ * Uma ação do bloco (conferir, devolver, recusar, liberar) e a releitura dele. No sucesso, relê antes de devolver (o
+ * diálogo fecha com a linha nova na tela). No 409 de linha velha, relê também e fecha o diálogo: o erro fica no bloco
+ * relido, e repetir a ação só repetiria o 409 (review da #312). A releitura que falha não prende o diálogo. O resto
+ * (o motivo curto, a rede) deixa o diálogo aberto para tentar de novo.
+ */
+export async function agirNaPreAprovacao(
+	acao: () => Promise<unknown>,
+	reler: () => Promise<boolean>,
+): Promise<ResultadoDaAcao> {
+	const relerSemLancar = () => reler().catch(() => false)
+	try {
+		await acao()
+	} catch (erro) {
+		if (!eLinhaVelha(erro)) return { ok: false, erro: mensagemDaPreAprovacao(erro), fecharDialogo: false }
+		const relida = await relerSemLancar()
+		return { ok: false, erro: mensagemDaPreAprovacao(erro, relida), fecharDialogo: true }
+	}
+	await relerSemLancar()
+	return { ok: true }
 }
 
 /** A ordem das vagas no bloco, a do desenho (`y2F4k`): o que não está aqui vai ao fim. */

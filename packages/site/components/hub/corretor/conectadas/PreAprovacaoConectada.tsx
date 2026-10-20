@@ -5,10 +5,10 @@ import { useRef, useState } from 'react'
 import { chamarApi, useLeitura } from '@/lib/hub/api'
 import { navegar } from '@/lib/hub/navegacao'
 import {
+	agirNaPreAprovacao,
 	destinoDeAtribuirCorretor,
 	estadoDoBloco,
 	linhasDaPreAprovacao,
-	mensagemDaPreAprovacao,
 	type PreAprovacaoLida,
 } from '@/lib/hub/preAprovacao'
 import { DialogoDeMotivo, motivoEmBranco } from '../../DialogoDeMotivo'
@@ -71,13 +71,16 @@ export function PreAprovacaoConectada({ clienteId }: { clienteId: string }) {
 		setOcupado(chave)
 		setErro(undefined)
 		try {
-			await chamarApi(caminho, { metodo: 'POST', corpo })
-			// o controle gira até a linha nova estar na tela
-			await leitura.recarregar()
-			setPedido(null)
-			setMotivo('')
-		} catch (e) {
-			setErro(mensagemDaPreAprovacao(e))
+			// o controle gira até a linha nova estar na tela; o 409 de linha velha também relê e fecha o diálogo
+			const r = await agirNaPreAprovacao(
+				() => chamarApi(caminho, { metodo: 'POST', corpo }),
+				leitura.recarregarComResultado,
+			)
+			if (r.ok || r.fecharDialogo) {
+				setPedido(null)
+				setMotivo('')
+			}
+			if (!r.ok) setErro(r.erro)
 		} finally {
 			agindoAgora.current = false
 			setOcupado(null)

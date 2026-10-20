@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
 import {
+	agirNaPreAprovacao,
 	destinoDeAtribuirCorretor,
 	estadoDoBloco,
 	type LinhaDaFilaLida,
@@ -46,15 +47,19 @@ describe('o bloco da pré-aprovação', () => {
 		expect(estadoDoBloco(null)).toBeNull()
 	})
 
-	it('as recusas da API viram frase', () => {
+	it('as recusas de linha velha viram frase; a tela já relida não manda atualizar', () => {
 		expect(mensagemDaPreAprovacao(new ErroDaApi(409, 'PRE_APROVACAO_NAO_ESTA_EM_ANALISE'))).toBe(
-			'A pré-aprovação já mudou. Atualize a página.',
+			'A pré-aprovação já mudou.',
 		)
 		expect(mensagemDaPreAprovacao(new ErroDaApi(409, 'TRANSICAO_DE_DOCUMENTO_INVALIDA'))).toBe(
-			'Esse documento já foi revisado. Atualize a página.',
+			'Esse documento já foi revisado.',
 		)
 		expect(mensagemDaPreAprovacao(new ErroDaApi(409, 'DOCUMENTO_FORA_DA_PRE_APROVACAO'))).toBe(
-			'Esse documento não está mais na pré-aprovação. Atualize a página.',
+			'Esse documento não está mais na pré-aprovação.',
+		)
+		// a releitura falhou: a tela segue velha, e aí sim pede para atualizar
+		expect(mensagemDaPreAprovacao(new ErroDaApi(409, 'TRANSICAO_INVALIDA'), false)).toBe(
+			'A pré-aprovação já mudou. Atualize a página.',
 		)
 	})
 
@@ -161,5 +166,75 @@ describe('o motivo curto da devolução, da recusa e da liberação', () => {
 		expect(mensagemDaPreAprovacao(new ErroDaApi(422, 'MOTIVO_DE_DEVOLUCAO_OBRIGATORIO'))).toBe(
 			'Escreva o motivo com pelo menos 3 letras.',
 		)
+	})
+})
+
+/**
+ * Review da #312 (P2): o 409 de linha velha (a recusa do Gerente, a conferência da outra aba) deixava o diálogo aberto
+ * e a linha velha na tela, e cada clique repetia o 409.
+ */
+describe('a ação do bloco e a recusa de linha velha', () => {
+	const recusa = (codigo: string) => () => Promise.reject(new ErroDaApi(409, codigo))
+
+	it('o 409 de linha velha relê o bloco, fecha o diálogo e deixa o erro no bloco relido', async () => {
+		let relidas = 0
+		const r = await agirNaPreAprovacao(recusa('PRE_APROVACAO_NAO_ESTA_EM_ANALISE'), async () => {
+			relidas++
+			return true
+		})
+		expect(relidas).toBe(1)
+		expect(r).toEqual({ ok: false, fecharDialogo: true, erro: 'A pré-aprovação já mudou.' })
+	})
+
+	it('cada código de linha velha fecha o diálogo', async () => {
+		for (const codigo of [
+			'PRE_APROVACAO_NAO_ESTA_EM_ANALISE',
+			'DOCUMENTO_FORA_DA_PRE_APROVACAO',
+			'TRANSICAO_DE_DOCUMENTO_INVALIDA',
+			'TRANSICAO_INVALIDA',
+			'DOCUMENTO_NAO_ENCONTRADO',
+		]) {
+			const r = await agirNaPreAprovacao(recusa(codigo), async () => true)
+			expect(r.ok ? null : r.fecharDialogo).toBe(true)
+		}
+	})
+
+	it('a releitura que falha (ou lança) fecha assim mesmo, e o texto manda atualizar', async () => {
+		const falhou = await agirNaPreAprovacao(recusa('TRANSICAO_DE_DOCUMENTO_INVALIDA'), async () => false)
+		expect(falhou).toEqual({
+			ok: false,
+			fecharDialogo: true,
+			erro: 'Esse documento já foi revisado. Atualize a página.',
+		})
+		const lancou = await agirNaPreAprovacao(recusa('TRANSICAO_DE_DOCUMENTO_INVALIDA'), () =>
+			Promise.reject(new Error('rede')),
+		)
+		expect(lancou.ok ? null : lancou.fecharDialogo).toBe(true)
+	})
+
+	it('o motivo curto deixa o diálogo aberto, sem reler, para corrigir o texto', async () => {
+		let relidas = 0
+		const r = await agirNaPreAprovacao(
+			() => Promise.reject(new ErroDaApi(400, 'ENTRADA_INVALIDA')),
+			async () => {
+				relidas++
+				return true
+			},
+		)
+		expect(relidas).toBe(0)
+		expect(r).toEqual({ ok: false, fecharDialogo: false, erro: 'Escreva o motivo com pelo menos 3 letras.' })
+	})
+
+	it('no sucesso, relê antes de devolver', async () => {
+		let relidas = 0
+		const r = await agirNaPreAprovacao(
+			async () => ({}),
+			async () => {
+				relidas++
+				return true
+			},
+		)
+		expect(relidas).toBe(1)
+		expect(r).toEqual({ ok: true })
 	})
 })
