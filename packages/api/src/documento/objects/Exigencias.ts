@@ -33,15 +33,27 @@ export function exigencias(leva: Leva, renda: TipoRenda | null): Exigencia[] {
 	return renda && INFORMAL.has(renda) ? [{ tipo: TipoDocumento.EXTRATO_BANCARIO, quantidade: 1 }] : []
 }
 
+/** O que tem passo próprio na entrada do app: a identidade (pela Didit) e o comprovante de residência (a 05E). */
+const PASSO_PROPRIO_NA_ENTRADA: ReadonlySet<TipoDocumento> = new Set([
+	TipoDocumento.RG_CPF,
+	TipoDocumento.COMPROVANTE_RESIDENCIA,
+])
+
 /**
- * Quantos documentos de renda o app pede na entrada (task 29, frente 2): os contracheques da primeira leva, a mesma
- * régua do Hub. Formal e as duas rendas, 2; informal, nenhum (o extrato fica na segunda leva); sem renda, nenhum.
- * O RG e o comprovante de residência da primeira leva não entram: no app, a identidade é outro passo.
+ * A renda que a entrada do app pede: tudo da primeira leva menos o que tem passo próprio. Hoje, os contracheques;
+ * quando a primeira leva pedir o extrato do informal (task 105), ele entra sozinho, sem lista copiada (o Gabriel, sobre
+ * a #297, em 20/10).
+ */
+export function rendaDaEntrada(primeiraLeva: readonly Exigencia[]): Exigencia[] {
+	return primeiraLeva.filter(e => !PASSO_PROPRIO_NA_ENTRADA.has(e.tipo))
+}
+
+/**
+ * Quantos documentos de renda o app pede na entrada (task 29, frente 2): os da primeira leva (`rendaDaEntrada`), a
+ * mesma régua do Hub. Hoje, formal e as duas rendas, 2; informal e sem renda, nenhum.
  */
 export function documentosDeRendaNaEntrada(renda: TipoRenda | null): number {
-	return exigencias('PRIMEIRA', renda)
-		.filter(e => e.tipo === TipoDocumento.CONTRACHEQUE)
-		.reduce((soma, e) => soma + e.quantidade, 0)
+	return rendaDaEntrada(exigencias('PRIMEIRA', renda)).reduce((soma, e) => soma + e.quantidade, 0)
 }
 
 /** O maior número que uma jornada pode ter contado: o limite do `restore` da `Jornada`. */

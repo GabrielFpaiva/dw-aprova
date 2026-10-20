@@ -26,6 +26,7 @@ const html = (corretor: MinhaNegociacao['corretor']) =>
 			financiamento={null}
 			etapas={[]}
 			contato={contatoDoCorretor(corretor)}
+			aoAbrirDocumentos={() => {}}
 		/>,
 	)
 

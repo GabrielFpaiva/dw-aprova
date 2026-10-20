@@ -1,6 +1,8 @@
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { LeiturasDoHub } from '@hub/repositories'
 import { Papel } from '@shared/auth/Papel'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProvaDeVidaProvider } from '@shared/provaDeVida'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -12,6 +14,8 @@ export const NovaNegociacaoInputSchema = z.object({ clienteId: z.uuid() })
 export const NovaNegociacaoOutputSchema = z.object({
 	clienteId: z.string(),
 	cliente: z.string(),
+	/** O cliente do app ainda não passou da pré-aprovação (task 29, frente 4; plano P5). */
+	preAprovacaoPendente: z.boolean(),
 	opcoes: z.array(
 		z.object({
 			interesseId: z.string(),
@@ -46,12 +50,19 @@ export class NovaNegociacao extends Handler<
 	readonly inputSchema = NovaNegociacaoInputSchema
 	readonly outputSchema = NovaNegociacaoOutputSchema
 
-	constructor(private readonly leituras: LeiturasDoHub) {
+	constructor(
+		private readonly leituras: LeiturasDoHub,
+		private readonly provaDeVida: ProvaDeVidaProvider,
+	) {
 		super()
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		const lida = await this.leituras.novaNegociacao(ctx.usuario!.id, input.clienteId)
+		const lida = await this.leituras.novaNegociacao(
+			ctx.usuario!.id,
+			input.clienteId,
+			this.provaDeVida.configurado,
+		)
 		if (!lida) throw new BaseError('CLIENTE_NAO_ENCONTRADO')
 		return lida
 	}

@@ -1,14 +1,20 @@
 import { useQuery } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
-import type { JSX } from 'react'
+import { type JSX, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { ErroDaApi } from '../api/erros'
+import type { ItemDosMeusDocumentos } from '../api/tipos'
 import { CHAVES, type Contexto } from '../contexto'
 import { useAcaoUnica } from '../lib/acaoUnica'
 import { erroDaMinhaCompra, lerMinhaCompra, linhaDoTempo } from '../lib/compra'
 import { contatoDoCorretor } from '../lib/corretor'
-import { irParaAba } from '../lib/navegacao'
+import { abrirDocumentos, irParaAba, voltarAMinhaCompra } from '../lib/navegacao'
 import { sair } from '../lib/sair'
+import { MeusDocumentos } from '../telas/MeusDocumentos'
 import { MinhaCompraInteresse, MinhaCompraNegociacao, MinhaCompraVazia } from '../telas/MinhaCompra'
 import { Perfil } from '../telas/Perfil'
+import { Botao } from '../ui/Botao'
+import { useEnvioDeArquivo } from '../ui/EnvioDeArquivo'
+import { LinhaDeErro } from '../ui/LinhaDeErro'
 
 /** O contexto do router, com o tipo declarado: a árvore importa este arquivo (M13 da frente 3). */
 const useContexto = (): Contexto => useRouter().options.context as Contexto
@@ -33,6 +39,149 @@ export function RotaDaMinhaCompra(): JSX.Element {
 			financiamento={c.financiamento}
 			etapas={linhaDoTempo(c)}
 			contato={contatoDoCorretor(c.negociacao.corretor)}
+			aoAbrirDocumentos={() => void abrirDocumentos(router)}
+		/>
+	)
+}
+
+/**
+ * As recusas do envio que a lista explica (I4 e I2 da revisão do plano): o tipo que deixou de ser pedido, o que o
+ * corretor está anexando, o envio que o Hub substituiu e o que vai pelo corretor. Repetir dá o mesmo 409; relida, a
+ * lista mostra o que mudou.
+ */
+const RELE_A_LISTA: ReadonlySet<string> = new Set([
+	'TIPO_NAO_EXIGIDO',
+	'DOCUMENTO_JA_ANEXADO',
+	'ENVIO_ABANDONADO',
+	'ENVIO_PELO_CORRETOR',
+])
+
+/** Quem está enviando cada tipo agora: o envio que se repete por tipo vai um de cada vez. */
+type VezDoTipo = {
+	ocupante: (tipo: string) => string | undefined
+	marcar: (tipo: string, id: string, ocupado: boolean) => void
+}
+
+const ehCodigo = (erro: unknown, codigo: string) => erro instanceof ErroDaApi && erro.codigo === codigo
+
+/**
+ * O "Enviar" de uma linha da 20.1, no desenho do pen (o botão de 48): o envio é o da 29 (`useEnvioDeArquivo`), com a
+ * trava do segundo toque (M8), a sessão que caiu indo à abertura e o erro pelo código.
+ */
+function EnvioDaLinha({
+	item,
+	rotulo,
+	aoConcluir,
+	aoErro,
+	vez,
+}: {
+	item: ItemDosMeusDocumentos
+	rotulo: string
+	aoConcluir: () => void
+	aoErro: (erro: unknown) => void
+	vez: VezDoTipo
+}) {
+	const { api } = useContexto()
+	const id = useId()
+	const envio = useEnvioDeArquivo({
+		funcoes: {
+			iniciar: arquivo => api.iniciarEnvioDaLeva({ tipo: item.tipo, ...arquivo }),
+			confirmar: id => api.confirmarEnvioDaLeva(id),
+		},
+		aoConcluir,
+		aoErro,
+	})
+	// um envio por vez quando o tipo se repete (os dois contracheques): a lista relida no fim do primeiro troca a chave
+	// da vaga do segundo, que desmontaria no meio (review da #303)
+	useEffect(() => {
+		vez.marcar(item.tipo, id, envio.ocupado)
+		// a linha que sai da tela devolve a vez, ou o tipo ficaria travado até sair da 20.1 (review da #303)
+		return () => vez.marcar(item.tipo, id, false)
+	}, [vez, item.tipo, id, envio.ocupado])
+	const daOutraLinha = vez.ocupante(item.tipo) !== undefined && vez.ocupante(item.tipo) !== id
+	return (
+		<div className="flex flex-col gap-2">
+			<Botao
+				tamanho="pequeno"
+				ocupado={envio.ocupado}
+				aria-disabled={daOutraLinha || undefined}
+				onClick={() => {
+					if (!daOutraLinha) envio.escolher()
+				}}
+			>
+				{envio.ocupado ? 'Enviando…' : rotulo}
+			</Botao>
+			{envio.campo}
+			{envio.erro && <LinhaDeErro>{envio.erro}</LinhaDeErro>}
+		</div>
+	)
+}
+
+/** `/minha-compra/documentos` (20.1): a lista da API e o envio de cada linha. */
+export function RotaDosMeusDocumentos(): JSX.Element {
+	const { api, queryClient } = useContexto()
+	const router = useRouter()
+	const lista = useQuery({ queryKey: CHAVES.meusDocumentos, queryFn: () => api.listarMeusDocumentos() })
+	// o corretor da linha que vai por ele; a Minha compra já leu, e sem ela o botão é o da DW
+	const compra = useQuery({ queryKey: CHAVES.minhaCompra, queryFn: () => lerMinhaCompra(api) })
+	const atualizar = () => {
+		void queryClient.invalidateQueries({ queryKey: CHAVES.meusDocumentos })
+		void queryClient.invalidateQueries({ queryKey: CHAVES.minhaCompra })
+	}
+	// a negociação que acabou: a lista não existe mais, e a Minha compra diz o que há (I4)
+	const voltarSemNegociacao = () => {
+		void queryClient.invalidateQueries({ queryKey: CHAVES.minhaCompra })
+		void voltarAMinhaCompra(router)
+	}
+	const semNegociacao = ehCodigo(lista.error, 'NEGOCIACAO_NAO_ENCONTRADA')
+	// uma vez só, também com o efeito dobrado do StrictMode no desenvolvimento (review da #303)
+	const voltou = useRef(false)
+	// biome-ignore lint/correctness/useExhaustiveDependencies: volta uma vez, quando a lista responde 404
+	useEffect(() => {
+		if (!semNegociacao || voltou.current) return
+		voltou.current = true
+		voltarSemNegociacao()
+	}, [semNegociacao])
+	const [ocupantes, setOcupantes] = useState<Record<string, string>>({})
+	const vez = useMemo<VezDoTipo>(
+		() => ({
+			ocupante: tipo => ocupantes[tipo],
+			marcar: (tipo, id, ocupado) =>
+				setOcupantes(atual => {
+					if (ocupado) return atual[tipo] === id ? atual : { ...atual, [tipo]: id }
+					if (atual[tipo] !== id) return atual
+					const { [tipo]: _, ...resto } = atual
+					return resto
+				}),
+		}),
+		[ocupantes],
+	)
+	if (lista.error && !semNegociacao) throw lista.error
+	// o contato só aparece com a negociação lida: antes dela, "Falar com a DW" prometeria um canal que o dado ainda não
+	// disse (I5; review da #303)
+	const negociacao = compra.data?.tipo === 'negociacao' ? compra.data.negociacao : null
+	const contato = negociacao ? contatoDoCorretor(negociacao.corretor) : null
+	return (
+		<MeusDocumentos
+			itens={semNegociacao ? undefined : lista.data?.itens}
+			aoVoltar={() => void voltarAMinhaCompra(router)}
+			contato={
+				contato
+					? { rotulo: contato.pelaDw ? 'Falar com a DW' : 'Falar com o corretor', link: contato.link }
+					: undefined
+			}
+			envio={(item, rotulo) => (
+				<EnvioDaLinha
+					item={item}
+					rotulo={rotulo}
+					aoConcluir={atualizar}
+					vez={vez}
+					aoErro={erro => {
+						if (ehCodigo(erro, 'NEGOCIACAO_NAO_ENCONTRADA')) voltarSemNegociacao()
+						else if (erro instanceof ErroDaApi && RELE_A_LISTA.has(erro.codigo)) atualizar()
+					}}
+				/>
+			)}
 		/>
 	)
 }

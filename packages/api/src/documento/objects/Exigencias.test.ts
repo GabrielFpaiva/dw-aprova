@@ -11,6 +11,7 @@ import {
 	levaDo,
 	MAXIMO_DE_DOCUMENTOS_NA_ENTRADA,
 	oQueFalta,
+	rendaDaEntrada,
 	segundaLevaCompleta,
 } from './Exigencias'
 
@@ -173,13 +174,31 @@ describe('documentos de renda na entrada do app (task 29, frente 2)', () => {
 		expect(documentosDeRendaNaEntrada(null)).toBe(0)
 	})
 
-	it('é a quantidade de contracheques da primeira leva, para toda renda', () => {
+	it('é a quantidade de documentos de renda da primeira leva, para toda renda', () => {
 		for (const renda of [null, ...Object.values(TipoRenda)]) {
 			const daLeva = exigencias('PRIMEIRA', renda)
-				.filter(e => e.tipo === TipoDocumento.CONTRACHEQUE)
+				.filter(e => e.tipo !== TipoDocumento.RG_CPF && e.tipo !== TipoDocumento.COMPROVANTE_RESIDENCIA)
 				.reduce((soma, e) => soma + e.quantidade, 0)
 			expect(documentosDeRendaNaEntrada(renda)).toBe(daLeva)
 		}
+	})
+
+	/**
+	 * O Gabriel, sobre a #297 (20/10): quando a primeira leva pedir o extrato do informal, a entrada do app também o
+	 * pede. A renda da entrada é tudo da primeira leva menos o que tem passo próprio no app (a identidade pela Didit e
+	 * o comprovante, na 05E): sem lista copiada, o extrato entra sozinho quando a `exigencias` o puser na leva.
+	 */
+	it('o extrato da primeira leva conta como renda da entrada', () => {
+		const comExtrato = [
+			{ tipo: TipoDocumento.RG_CPF, quantidade: 1 },
+			{ tipo: TipoDocumento.COMPROVANTE_RESIDENCIA, quantidade: 1 },
+			{ tipo: TipoDocumento.CONTRACHEQUE, quantidade: 2 },
+			{ tipo: TipoDocumento.EXTRATO_BANCARIO, quantidade: 1 },
+		]
+		expect(rendaDaEntrada(comExtrato)).toEqual([
+			{ tipo: TipoDocumento.CONTRACHEQUE, quantidade: 2 },
+			{ tipo: TipoDocumento.EXTRATO_BANCARIO, quantidade: 1 },
+		])
 	})
 
 	it('o máximo é o da renda que mais pede', () => {

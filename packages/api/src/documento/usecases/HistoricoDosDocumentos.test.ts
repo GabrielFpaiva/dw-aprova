@@ -410,6 +410,50 @@ describe('HistoricoDosDocumentos — a linha do tempo da B09', () => {
 		])
 	})
 
+	/**
+	 * Revisor da #299 (P16): o contracheque da entrada devolvido na pré-aprovação e o reenvio pelo app são a mesma vaga,
+	 * como na fila de correções (`devolucoesEmAberto`). Antes, o reenvio abria outra linha do tempo.
+	 */
+	it('o reenvio pelo app do devolvido da entrada segue na vaga dele', async () => {
+		const em = (minuto: number) => new Date(`2026-10-20T12:${String(minuto).padStart(2, '0')}:00Z`)
+		const base = { clienteId, tipo: 'CONTRACHEQUE' as const, origem: 'APP' as const }
+		const devolvido = await criarDocumento({
+			...base,
+			situacao: 'DEVOLVIDO',
+			tentativa: 1,
+			enviadoEm: em(1),
+			revisadoEm: em(2),
+			revisadoPor: CORRESPONDENTE_ID,
+			motivoDevolucao: 'Cortado',
+		})
+		const reenvio = await criarDocumento({
+			...base,
+			situacao: 'AGUARDANDO_REVISAO',
+			tentativa: 2,
+			enviadoEm: em(3),
+		})
+		const evento = (acao: string, documentoId: string, minuto: number, situacao: string) =>
+			criarEvento({
+				acao,
+				autorTipo: 'CLIENTE',
+				autorId: clienteId,
+				entidade: 'documento',
+				entidadeId: documentoId,
+				clienteId,
+				dados: { tipo: 'CONTRACHEQUE', situacao, retomada: false },
+				em: em(minuto),
+			})
+		await evento('confirmar_documento_do_onboarding', devolvido.id, 1, 'AGUARDANDO_REVISAO')
+		await evento('confirmar_documento_do_onboarding', reenvio.id, 3, 'AGUARDANDO_REVISAO')
+
+		const { eventos } = await historico()
+
+		expect(eventos.map(e => [e.documentoId, e.vaga])).toEqual([
+			[devolvido.id, devolvido.id],
+			[reenvio.id, devolvido.id],
+		])
+	})
+
 	it('o acesso "por você" é só o que o leitor fez como corretor (segundo review da #150)', async () => {
 		const id = await anexar(TipoDocumento.RG_CPF)
 		// o corretor de hoje já foi Gerente: o que ele abriu naquela época não é acesso de corretor

@@ -49,3 +49,27 @@ test('Sair: volta à abertura, e o refresh antigo não renova mais', async ({ pa
 	})
 	expect(r.status).toBe(401)
 })
+
+/**
+ * A 20.1 de ponta a ponta: o documento que falta (o tipo que a API pede, nunca um fixo no teste: o extrato hoje, a
+ * certidão depois da #297), enviado pelo app até o storage, fica em revisão, e a Minha compra relê.
+ */
+test('Meus documentos: o que falta vai pelo app e fica em revisão', async ({ page }) => {
+	await entrar(page, COMPRA.envio)
+	await page.goto('/minha-compra')
+	await expect(page.getByText('Falta 1')).toBeVisible()
+	await page.getByRole('button', { name: /Documentos/ }).click()
+	await expect(page).toHaveURL(/\/minha-compra\/documentos$/)
+	const cartao = page.getByRole('listitem').filter({ hasText: 'Falta enviar' }).first()
+	const nome = (await cartao.locator('p').first().textContent()) ?? ''
+	expect(nome).not.toBe('')
+	await cartao.locator('input[type="file"]').setInputFiles({
+		name: 'documento.pdf',
+		mimeType: 'application/pdf',
+		buffer: Buffer.from('%PDF-1.4\n%e2e\n'),
+	})
+	await expect(page.getByRole('listitem').filter({ hasText: nome })).toContainText('Em revisão')
+	await page.getByRole('button', { name: 'Voltar' }).click()
+	await expect(page).toHaveURL(/\/minha-compra$/)
+	await expect(page.getByText('Em dia')).toBeVisible()
+})

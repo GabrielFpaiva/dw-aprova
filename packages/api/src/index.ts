@@ -34,7 +34,7 @@ import { rotasExternas as identificacaoExterno } from '@identificacao/handlers'
 import { INSTANCE_REGISTRY as IDENTIFICACAO_REGISTRY } from '@identificacao/registry'
 import { rotasExternas as interesseExterno, rotasInternas as interesseInterno } from '@interesse/handlers'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
-import { rotasExternas as rotasJornada } from '@jornada/handlers'
+import { rotasInternas as jornadaInterno, rotasExternas as rotasJornada } from '@jornada/handlers'
 import { INSTANCE_REGISTRY } from '@jornada/registry'
 import { rotasExternas as leadExterno, rotasInternas as leadInterno } from '@lead/handlers'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
@@ -95,6 +95,7 @@ const origens = process.env.CORS_ORIGINS?.split(',').filter(Boolean)
 const app = createApp(
 	[
 		rotasJornada,
+		jornadaInterno,
 		dispositivoExterno,
 		identificacaoExterno,
 		clienteExterno,

@@ -17,6 +17,8 @@ import { JornadaRepository } from '@jornada/repositories'
 import { exigirCreditoLiberado } from '@negociacao/objects'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProvaDeVidaProvider } from '@shared/provaDeVida'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
@@ -71,6 +73,7 @@ export class AbrirNegociacaoDireta extends Handler<
 		private readonly visitas: VisitaRepository,
 		private readonly registrarInteresse: RegistrarInteresseDoCorretor,
 		private readonly iniciarNegociacao: IniciarNegociacao,
+		private readonly provaDeVida: ProvaDeVidaProvider,
 	) {
 		super()
 	}
@@ -90,7 +93,13 @@ export class AbrirNegociacaoDireta extends Handler<
 			await exigirNoAlcance()
 
 			// Antes de registrar o interesse: o `IniciarNegociacao` recusaria depois, com a transação desfeita.
-			await exigirCreditoLiberado(this.clientes, this.jornadas, input.clienteId, tx)
+			await exigirCreditoLiberado(
+				this.clientes,
+				this.jornadas,
+				input.clienteId,
+				tx,
+				this.provaDeVida.configurado,
+			)
 			/**
 			 * Relido com o cliente travado: a leitura de cima é de antes de esperar a trava, e o aceite de um envio
 			 * (task 63) que confirmou nesse meio deu o cliente a outro corretor (review da #189).

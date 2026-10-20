@@ -1,7 +1,7 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import type { Documento } from '@documento/entities'
-import { OrigemDocumento, SituacaoDocumento } from '@documento/enums'
+import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
 import type { ApplicationErrors } from '@documento/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoRepository } from '@documento/repositories'
@@ -16,6 +16,7 @@ import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
+import { RECEBEM_COMPROVANTE } from './EnviarDocumentoDoOnboarding'
 import { verificarArquivoEnviado } from './verificarArquivoEnviado'
 
 const InputSchema = z.object({ id: z.uuid() })
@@ -62,13 +63,19 @@ export class ConfirmarDocumentoDoOnboarding extends Handler<typeof InputSchema, 
 			if (!jornada) throw new BaseError<JornadaErrors>('JORNADA_NAO_ENCONTRADA')
 			const confirmaAgora = atual.situacao === SituacaoDocumento.ENVIANDO
 			if (confirmaAgora) {
-				// sem renda, o envio já teria sido recusado (task 29, frente 2): a confirmação recusa igual
-				const renda = (await this.clientes.findById(clienteId, tx))?.renda?.tipo
-				if (!renda) throw new BaseError<JornadaDomainErrors>('TIPO_RENDA_NAO_ESCOLHIDO')
-				jornada.registrarDocumentoDeRenda()
+				if (atual.tipo === TipoDocumento.COMPROVANTE_RESIDENCIA) {
+					// o comprovante não entra na contagem da jornada; só precisa da jornada no passo dos documentos
+					if (!RECEBEM_COMPROVANTE.has(jornada.estado))
+						throw new BaseError<JornadaDomainErrors>('TRANSICAO_INVALIDA', { estado: jornada.estado })
+				} else {
+					// sem renda, o envio já teria sido recusado (task 29, frente 2): a confirmação recusa igual
+					const renda = (await this.clientes.findById(clienteId, tx))?.renda?.tipo
+					if (!renda) throw new BaseError<JornadaDomainErrors>('TIPO_RENDA_NAO_ESCOLHIDO')
+					jornada.registrarDocumentoDeRenda()
+					await this.jornadas.save(jornada, tx)
+				}
 				atual.confirmarEnvio()
 				await this.documentos.save(atual, tx)
-				await this.jornadas.save(jornada, tx)
 			}
 			// A repetição não muda nada, mas é uma confirmação que o cliente mandou: registrada, marcada.
 			await this.auditar(tx, ctx, {

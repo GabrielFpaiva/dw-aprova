@@ -30,6 +30,8 @@ export interface DocumentoProps {
 	 * que não muda mais (o estado é final). Nulo fora dele; opcional para quem restaura sem banco.
 	 */
 	abandonadoEm?: Date | null
+	/** Quando o corretor conferiu na pré-aprovação do app (`conferirPeloCorretor`); opcional para quem restaura sem banco. */
+	conferidoPeloCorretorEm?: Date | null
 }
 
 export interface NovoDocumento {
@@ -94,6 +96,7 @@ export class Documento extends AggregateRoot {
 		readonly enviadoEm: Date,
 		private abandonoData: Date | null = null,
 		readonly personalizado: VagaDoDocumento | null = null,
+		private conferencia: Date | null = null,
 	) {
 		super(id)
 	}
@@ -155,6 +158,14 @@ export class Documento extends AggregateRoot {
 			corromper('tentativa fora de 1..n', props.tentativa)
 		}
 
+		const conferidoEm = props.conferidoPeloCorretorEm ?? null
+		if (
+			conferidoEm !== null &&
+			(props.situacao === SituacaoDocumento.ENVIANDO || props.situacao === SituacaoDocumento.ABANDONADO)
+		) {
+			corromper(`${props.situacao} não admite conferência do corretor`, conferidoEm)
+		}
+
 		const personalizadoId = props.personalizadoId ?? null
 		const nomePersonalizado = props.nomePersonalizado ?? null
 		const descricaoPersonalizada = props.descricaoPersonalizada ?? null
@@ -187,6 +198,7 @@ export class Documento extends AggregateRoot {
 						descricao: descricaoPersonalizada as string,
 					}
 				: null,
+			conferidoEm,
 		)
 	}
 
@@ -239,6 +251,26 @@ export class Documento extends AggregateRoot {
 	 */
 	get abandonadoEm(): Date | null {
 		return this.abandonoData
+	}
+
+	/** Quando o corretor conferiu na pré-aprovação do app; nulo sem conferência. */
+	get conferidoPeloCorretorEm(): Date | null {
+		return this.conferencia
+	}
+
+	/**
+	 * O corretor confere o documento da pré-aprovação do app (task 29, frente 4; o Gabriel, sobre a #297, em 20/10). Não
+	 * é a aprovação: conta para liberar a pré-aprovação, e o documento segue `AGUARDANDO_REVISAO` até o correspondente
+	 * aprovar ou devolver. Só o que aguarda revisão se confere; a segunda conferência não muda a hora da primeira.
+	 */
+	conferirPeloCorretor(agora: Date): void {
+		if (this.situacaoAtual !== SituacaoDocumento.AGUARDANDO_REVISAO) {
+			throw new BaseError<DomainErrors>('TRANSICAO_DE_DOCUMENTO_INVALIDA', {
+				de: this.situacaoAtual,
+				para: 'CONFERIDO_PELO_CORRETOR',
+			})
+		}
+		this.conferencia ??= agora
 	}
 
 	aprovar(revisorId: string): void {

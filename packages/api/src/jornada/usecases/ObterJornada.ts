@@ -1,6 +1,10 @@
 import { TipoRenda } from '@cliente/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
+import { TipoDocumento } from '@documento/enums'
+import { primeiraLevaDoApp } from '@documento/objects'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { DocumentoRepository } from '@documento/repositories'
 import { EstadoJornada, TelaId } from '@jornada/enums'
 import type { ApplicationErrors } from '@jornada/errors'
 import { telaNoApp } from '@jornada/objects'
@@ -36,6 +40,15 @@ export const ObterJornadaOutputSchema = z.object({
 	tipoRenda: z.enum(TipoRenda).nullable(),
 	documentosEnviados: z.number(),
 	documentosExigidos: z.number(),
+	/** O comprovante de residência da primeira leva já foi enviado e não voltou (frente 4): o 05E vira "Enviado". */
+	comprovanteEnviado: z.boolean(),
+	/** Os documentos devolvidos na pré-aprovação que o cliente ainda não reenviou: a 05I mostra cada um. */
+	devolvidos: z.array(z.object({ tipo: z.enum(TipoDocumento), motivo: z.string().nullable() })),
+	/**
+	 * O que falta da renda da entrada, por tipo (contracheque ou, quando a leva pedir, extrato): o app escolhe a 05C ou
+	 * a 05D por isto, porque o contador `documentosEnviados` não diz qual tipo chegou (o Gabriel, sobre a #297).
+	 */
+	faltamDaRenda: z.array(z.object({ tipo: z.enum(TipoDocumento), faltam: z.number() })),
 })
 
 @injectable()
@@ -55,6 +68,7 @@ export class ObterJornada extends Handler<typeof ObterJornadaInputSchema, typeof
 		private readonly jornadaRepository: JornadaRepository,
 		private readonly clientes: ClienteRepository,
 		private readonly provaDeVida: ProvaDeVidaProvider,
+		private readonly documentos: DocumentoRepository,
 	) {
 		super()
 	}
@@ -74,6 +88,11 @@ export class ObterJornada extends Handler<typeof ObterJornadaInputSchema, typeof
 
 		// sem a Didit, a identidade não existe em produção: o cliente vê os imóveis com a faixa "Em breve" (frente 4)
 		const telaAtual = telaNoApp(jornada, this.provaDeVida.configurado)
+		// a primeira leva do app: a mesma régua da revisão no Hub (`exigencias`, pela `primeiraLevaDoApp`)
+		const leva = primeiraLevaDoApp(
+			await this.documentos.findDoCliente(jornada.clienteId.value, ctx.tx),
+			renda,
+		)
 
 		return {
 			estado: jornada.estado,
@@ -81,6 +100,9 @@ export class ObterJornada extends Handler<typeof ObterJornadaInputSchema, typeof
 			tipoRenda: renda,
 			documentosEnviados: jornada.documentosEnviados,
 			documentosExigidos: jornada.documentosExigidos(renda),
+			comprovanteEnviado: leva.comprovanteEnviado,
+			devolvidos: leva.devolvidos,
+			faltamDaRenda: leva.faltamDaRenda,
 		}
 	}
 }

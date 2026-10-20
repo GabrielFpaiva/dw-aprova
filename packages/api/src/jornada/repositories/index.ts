@@ -1,3 +1,5 @@
 export * from './DrizzleJornadaRepository'
+export * from './DrizzleLeiturasDaPreAprovacao'
 export * from './JornadaRepository'
+export * from './LeiturasDaPreAprovacao'
 export * from './MockJornadaRepository'

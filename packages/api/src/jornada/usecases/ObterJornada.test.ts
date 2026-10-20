@@ -3,6 +3,10 @@ import { TipoRenda } from '@cliente/enums'
 import { RendaDeclarada } from '@cliente/objects'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
+import { Documento } from '@documento/entities'
+import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
+import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
+import { DocumentoRepository } from '@documento/repositories'
 import { Jornada } from '@jornada/entities'
 import { EstadoJornada, TelaId } from '@jornada/enums'
 import { INSTANCE_REGISTRY } from '@jornada/registry'
@@ -11,7 +15,7 @@ import { type MockProvaDeVidaProvider, ProvaDeVidaProvider } from '@shared/prova
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CLIENTE_ID, semearCliente, TABELAS, TestBed } from '@test/support'
+import { CLIENTE_ID, CORRETOR_ID, semearCliente, semearCorretores, TABELAS, TestBed } from '@test/support'
 import { ObterJornada } from './ObterJornada'
 
 describe('ObterJornada', () => {
@@ -22,7 +26,7 @@ describe('ObterJornada', () => {
 
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
-			registries: [SHARED_REGISTRY, CLIENTE_REGISTRY, INSTANCE_REGISTRY],
+			registries: [SHARED_REGISTRY, CLIENTE_REGISTRY, DOCUMENTO_REGISTRY, INSTANCE_REGISTRY],
 			tables: TABELAS,
 		})
 		repository = testBed.resolve(JornadaRepository)
@@ -195,6 +199,97 @@ describe('ObterJornada', () => {
 			await repository.save(Jornada.create({ clienteId: CLIENTE_ID }))
 			didit.configurado = false
 			expect((await obterJornada.execute({}, { clienteId: CLIENTE_ID })).telaAtual).toBe(TelaId.ANALISANDO)
+		})
+	})
+
+	describe('o comprovante e os devolvidos da primeira leva do app (task 29, frente 4)', () => {
+		const REVISOR = CORRETOR_ID
+		let n = 0
+		beforeEach(() => semearCorretores())
+		const semearDocumento = async (d: {
+			tipo: TipoDocumento
+			situacao: SituacaoDocumento
+			motivo?: string
+		}) => {
+			n++
+			const revisado = d.situacao === SituacaoDocumento.APROVADO || d.situacao === SituacaoDocumento.DEVOLVIDO
+			await testBed.resolve<DocumentoRepository>(DocumentoRepository).save(
+				Documento.restore({
+					id: crypto.randomUUID(),
+					clienteId: CLIENTE_ID,
+					negociacaoId: null,
+					tipo: d.tipo,
+					origem: OrigemDocumento.APP,
+					situacao: d.situacao,
+					nomeArquivo: 'a.pdf',
+					contentType: 'application/pdf',
+					tamanhoBytes: 10,
+					tentativa: n,
+					anexadoPor: null,
+					revisadoPor: revisado ? REVISOR : null,
+					revisadoEm: revisado ? new Date() : null,
+					motivoDevolucao: d.situacao === SituacaoDocumento.DEVOLVIDO ? (d.motivo ?? 'Ilegível') : null,
+					enviadoEm: new Date(Date.UTC(2026, 9, 19, 12, n)),
+				}),
+			)
+		}
+		const semearJornadaEm = async (estado: EstadoJornada, documentosEnviados: number) => {
+			const cliente = await testBed.resolve<ClienteRepository>(ClienteRepository).findById(CLIENTE_ID)
+			cliente?.declararRenda(RendaDeclarada.criar({ tipo: TipoRenda.FORMAL }))
+			if (cliente) await testBed.resolve<ClienteRepository>(ClienteRepository).save(cliente)
+			await repository.save(
+				Jornada.restore({ id: crypto.randomUUID(), clienteId: CLIENTE_ID, estado, documentosEnviados }),
+			)
+		}
+
+		it('comprovante e devolvidos saem da primeira leva do app', async () => {
+			await semearJornadaEm(EstadoJornada.DOCUMENTOS_PENDENTES, 2)
+			await semearDocumento({
+				tipo: TipoDocumento.COMPROVANTE_RESIDENCIA,
+				situacao: SituacaoDocumento.AGUARDANDO_REVISAO,
+			})
+			await semearDocumento({
+				tipo: TipoDocumento.CONTRACHEQUE,
+				situacao: SituacaoDocumento.DEVOLVIDO,
+				motivo: 'Cortado',
+			})
+			const r = await obterJornada.execute({}, { clienteId: CLIENTE_ID })
+			expect(r.comprovanteEnviado).toBe(true)
+			expect(r.devolvidos).toEqual([{ tipo: TipoDocumento.CONTRACHEQUE, motivo: 'Cortado' }])
+		})
+
+		it('o contracheque reenviado tira a devolução da lista (a 05I não volta em laço)', async () => {
+			await semearJornadaEm(EstadoJornada.DOCUMENTOS_PENDENTES, 1)
+			await semearDocumento({ tipo: TipoDocumento.CONTRACHEQUE, situacao: SituacaoDocumento.APROVADO })
+			await semearDocumento({
+				tipo: TipoDocumento.CONTRACHEQUE,
+				situacao: SituacaoDocumento.DEVOLVIDO,
+				motivo: 'Cortado',
+			})
+			await semearDocumento({
+				tipo: TipoDocumento.CONTRACHEQUE,
+				situacao: SituacaoDocumento.AGUARDANDO_REVISAO,
+			})
+			expect((await obterJornada.execute({}, { clienteId: CLIENTE_ID })).devolvidos).toEqual([])
+		})
+
+		it('sem documento: comprovante falso e nenhum devolvido', async () => {
+			await semearJornadaEm(EstadoJornada.TIPO_RENDA_ESCOLHIDO, 0)
+			const r = await obterJornada.execute({}, { clienteId: CLIENTE_ID })
+			expect(r.comprovanteEnviado).toBe(false)
+			expect(r.devolvidos).toEqual([])
+		})
+
+		/** O Gabriel, sobre a #297: o app escolhe a 05C ou a 05D pelo tipo que falta (o contador não diz qual). */
+		it('o que falta da renda, por tipo', async () => {
+			await semearJornadaEm(EstadoJornada.DOCUMENTOS_PENDENTES, 1)
+			await semearDocumento({
+				tipo: TipoDocumento.CONTRACHEQUE,
+				situacao: SituacaoDocumento.AGUARDANDO_REVISAO,
+			})
+			expect((await obterJornada.execute({}, { clienteId: CLIENTE_ID })).faltamDaRenda).toEqual([
+				{ tipo: TipoDocumento.CONTRACHEQUE, faltam: 1 },
+			])
 		})
 	})
 })
