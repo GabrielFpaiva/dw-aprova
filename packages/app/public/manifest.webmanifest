@@ -1,0 +1,14 @@
+{
+	"name": "DW Imóveis JP",
+	"short_name": "DW Imóveis",
+	"description": "Apartamentos do Minha Casa Minha Vida em João Pessoa, com apoio dos programas do governo.",
+	"start_url": "/",
+	"display": "standalone",
+	"background_color": "#F4F1EC",
+	"theme_color": "#F4F1EC",
+	"icons": [
+		{ "src": "/marca/icone-192.png", "sizes": "192x192", "type": "image/png" },
+		{ "src": "/marca/icone-512.png", "sizes": "512x512", "type": "image/png" },
+		{ "src": "/marca/icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+	]
+}
