@@ -3259,6 +3259,13 @@ button.dwhub-painel-acao:disabled {
 	gap: 4px;
 }
 
+/* a região do bloco na ficha: só recebe o foco de volta, sem contorno nem caixa própria */
+.dwhub-pre-aprovacao-regiao {
+	display: flex;
+	flex-direction: column;
+	outline: none;
+}
+
 /* Visão geral · o cartão das pré-aprovações (TFrcJ): fora do menu, abre a fila (P18) */
 .dwhub-cartao-pre-aprovacoes {
 	display: flex;

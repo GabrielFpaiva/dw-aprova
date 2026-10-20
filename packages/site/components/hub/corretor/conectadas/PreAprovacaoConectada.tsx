@@ -56,6 +56,7 @@ export function PreAprovacaoConectada({ clienteId }: { clienteId: string }) {
 	})
 	const [ocupado, setOcupado] = useState<string | null>(null)
 	const agindoAgora = useRef(false)
+	const regiao = useRef<HTMLDivElement>(null)
 	const [erro, setErro] = useState<string>()
 	const [pedido, setPedido] = useState<Pedido | null>(null)
 	const [motivo, setMotivo] = useState('')
@@ -80,6 +81,10 @@ export function PreAprovacaoConectada({ clienteId }: { clienteId: string }) {
 		} finally {
 			agindoAgora.current = false
 			setOcupado(null)
+			// o "Aprovar" conferido sai da linha relida: o foco do teclado não cai no começo da página
+			requestAnimationFrame(() => {
+				if (document.activeElement === document.body) regiao.current?.focus()
+			})
 		}
 	}
 
@@ -107,20 +112,25 @@ export function PreAprovacaoConectada({ clienteId }: { clienteId: string }) {
 	const dialogo = pedido ? DIALOGO[pedido.tipo] : null
 	return (
 		<>
-			<PreAprovacao
-				leitura={dados}
-				ocupado={ocupado}
-				erro={pedido ? undefined : erro}
-				aoVer={ver}
-				aoConferir={id => void agir(id, `/pre-aprovacoes/documentos/${id}/conferencia`, {})}
-				aoDevolver={id => pedir({ tipo: 'devolver', id })}
-				aoRecusar={() => pedir({ tipo: 'recusar' })}
-				aoLiberar={() => pedir({ tipo: 'liberar' })}
-				// J1: só o Gerente lê o cliente sem corretor; ele envia o lead a um corretor (task 63)
-				aoAtribuirCorretor={
-					dados.semCorretor && dados.leadId ? () => navegar(destinoDeAtribuirCorretor(dados.nome)) : undefined
-				}
-			/>
+			{/* a região que recebe o foco quando a ação tira da tela o botão que a pessoa usou */}
+			<div ref={regiao} tabIndex={-1} className="dwhub-pre-aprovacao-regiao">
+				<PreAprovacao
+					leitura={dados}
+					ocupado={ocupado}
+					erro={pedido ? undefined : erro}
+					aoVer={ver}
+					aoConferir={id => void agir(id, `/pre-aprovacoes/documentos/${id}/conferencia`, {})}
+					aoDevolver={id => pedir({ tipo: 'devolver', id })}
+					aoRecusar={() => pedir({ tipo: 'recusar' })}
+					aoLiberar={() => pedir({ tipo: 'liberar' })}
+					// J1: só o Gerente lê o cliente sem corretor; ele envia o lead a um corretor (task 63)
+					aoAtribuirCorretor={
+						dados.semCorretor && dados.leadId
+							? () => navegar(destinoDeAtribuirCorretor(dados.nome))
+							: undefined
+					}
+				/>
+			</div>
 			{pedido && dialogo ? (
 				<DialogoDeMotivo
 					icone={dialogo.icone}
@@ -139,6 +149,8 @@ export function PreAprovacaoConectada({ clienteId }: { clienteId: string }) {
 						setErro(undefined)
 					}}
 					aoConfirmar={confirmar}
+					// devolver, recusar e liberar tiram da tela o botão que abriu o diálogo: o foco volta ao bloco
+					focoDeRetorno={() => regiao.current}
 				/>
 			) : null}
 			{aberto ? (

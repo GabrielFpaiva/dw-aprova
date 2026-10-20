@@ -21,6 +21,8 @@ export interface DialogoDeMotivoProps {
 	aoMudarMotivo?: (motivo: string) => void
 	aoCancelar?: () => void
 	aoConfirmar?: () => void
+	/** Onde o foco cai ao fechar quando a ação tirou da tela o controle que abriu o diálogo (`Dialogo`). */
+	focoDeRetorno?: () => HTMLElement | null
 }
 
 /** Motivo em branco não confirma: é o que a API recusaria (422), e o motivo fica na auditoria. */
@@ -44,6 +46,7 @@ export function DialogoDeMotivo(props: DialogoDeMotivoProps) {
 			erro={props.erro}
 			bloqueado={props.enviando}
 			aoCancelar={props.aoCancelar}
+			focoDeRetorno={props.focoDeRetorno}
 			primario={{
 				rotulo: props.enviando ? 'Enviando…' : props.acao.rotulo,
 				icone: props.acao.icone,

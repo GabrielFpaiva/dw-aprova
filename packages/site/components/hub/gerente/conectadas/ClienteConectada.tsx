@@ -491,7 +491,8 @@ export function ClienteConectada({
 				// da unidade escolhida, ou com negociação viva, a B07 não teria o que confirmar.
 				proximoPasso={passoDoCorretor()}
 				esperaPreAprovacao={esperaPreAprovacao}
-				preAprovacao={<PreAprovacaoConectada clienteId={id} />}
+				// só o cliente do app que espera a pré-aprovação tem o bloco (em análise ou recusada): o do Hub não lê nada
+				preAprovacao={esperaPreAprovacao ? <PreAprovacaoConectada clienteId={id} /> : undefined}
 				aoAbrirNegociacao={doCorretor && destino ? () => navegar(destino) : undefined}
 				aoRegistrarInteresse={destinoDoInteresse ? () => navegar(destinoDoInteresse) : undefined}
 				aoEditarContato={() => {

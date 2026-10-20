@@ -8,7 +8,11 @@ import Link from 'next/link'
 export function CartaoDePreAprovacoes({ quantidade }: { quantidade: number }) {
 	if (quantidade <= 0) return null
 	return (
-		<Link className="dwhub-cartao-pre-aprovacoes" href="/dwhub/pre-aprovacoes">
+		<Link
+			className="dwhub-cartao-pre-aprovacoes"
+			data-slot="cartao-pre-aprovacoes"
+			href="/dwhub/pre-aprovacoes"
+		>
 			<span className="dwhub-cartao-pre-aprovacoes-icone">
 				<ClipboardCheck size={22} />
 			</span>
