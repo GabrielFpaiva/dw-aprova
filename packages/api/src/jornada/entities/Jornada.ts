@@ -11,22 +11,32 @@ const TRANSICOES: Record<EstadoJornada, EstadoJornada[]> = {
 	[EstadoJornada.PODE_CONTINUAR]: [EstadoJornada.DOCUMENTO_ENVIADO],
 	[EstadoJornada.BLOQUEADO_CORRETOR]: [EstadoJornada.PODE_CONTINUAR],
 	[EstadoJornada.DOCUMENTO_ENVIADO]: [EstadoJornada.FACE_CONFIRMADA, EstadoJornada.FACE_FALHOU],
-	[EstadoJornada.FACE_FALHOU]: [EstadoJornada.FACE_CONFIRMADA],
+	// a sessão nova da Didit depois de uma recusa passa de novo pelo documento (frente 4)
+	[EstadoJornada.FACE_FALHOU]: [EstadoJornada.FACE_CONFIRMADA, EstadoJornada.DOCUMENTO_ENVIADO],
 	[EstadoJornada.FACE_CONFIRMADA]: [EstadoJornada.IDENTIDADE_CONFIRMADA],
 	[EstadoJornada.IDENTIDADE_CONFIRMADA]: [EstadoJornada.TIPO_RENDA_ESCOLHIDO],
-	[EstadoJornada.TIPO_RENDA_ESCOLHIDO]: [EstadoJornada.DOCUMENTOS_PENDENTES],
+	// com a lista completa, a análise também sai daqui (plano da frente 4, P2)
+	[EstadoJornada.TIPO_RENDA_ESCOLHIDO]: [EstadoJornada.DOCUMENTOS_PENDENTES, EstadoJornada.EM_ANALISE],
 	[EstadoJornada.DOCUMENTOS_PENDENTES]: [EstadoJornada.DOCUMENTOS_PENDENTES, EstadoJornada.EM_ANALISE],
-	[EstadoJornada.EM_ANALISE]: [EstadoJornada.APROVADA, EstadoJornada.PENDENTE, EstadoJornada.RECUSADA],
+	// o documento de identidade devolvido refaz a identidade (frente 4, R4)
+	[EstadoJornada.EM_ANALISE]: [
+		EstadoJornada.APROVADA,
+		EstadoJornada.PENDENTE,
+		EstadoJornada.RECUSADA,
+		EstadoJornada.PODE_CONTINUAR,
+	],
 	[EstadoJornada.APROVADA]: [EstadoJornada.CONTA_LIBERADA],
 	[EstadoJornada.PENDENTE]: [EstadoJornada.DOCUMENTOS_PENDENTES],
-	[EstadoJornada.RECUSADA]: [],
+	// o Gerente libera depois da conversa (frente 4, R3)
+	[EstadoJornada.RECUSADA]: [EstadoJornada.APROVADA],
 	[EstadoJornada.CONTA_LIBERADA]: [EstadoJornada.CONTA_CRIADA],
 	[EstadoJornada.CONTA_CRIADA]: [],
 }
 
 // Três estados de transição nunca pousam aqui: FACE_CONFIRMADA, APROVADA, PENDENTE.
-// Os métodos faceConfirmada(), preAprovacaoAprovada() e preAprovacaoPendente() passam
-// por eles sem parar — cada um faz duas transições atômicas em uma chamada.
+// Os métodos faceConfirmada(), preAprovacaoAprovada(), preAprovacaoPendente() e liberadaDepoisDaRecusa()
+// passam por eles sem parar — cada um faz duas transições atômicas em uma chamada (o identidadeDecidida()
+// da frente 4 também, pelo faceConfirmada()).
 // A app mostra as telas (04G, 05H, 05I) como reação local ao seu próprio sucesso,
 // não porque GET /jornada as retorna. A jornada registra onde o cliente parou de verdade,
 // não qual tela pisca agora. Portanto, esses estados ficam em TELAS propositalmente:
@@ -45,7 +55,8 @@ const TELAS: Record<EstadoJornada, TelaId> = {
 	[EstadoJornada.CPF_INFORMADO]: TelaId.ANALISANDO,
 	[EstadoJornada.PODE_CONTINUAR]: TelaId.IDENTIDADE_INTRO,
 	[EstadoJornada.BLOQUEADO_CORRETOR]: TelaId.EXPLORAR,
-	[EstadoJornada.DOCUMENTO_ENVIADO]: TelaId.FACE_PREPARANDO,
+	// a captura do documento e do rosto é da Didit (frente 4): parada aqui, a jornada volta à 04A
+	[EstadoJornada.DOCUMENTO_ENVIADO]: TelaId.IDENTIDADE_INTRO,
 	[EstadoJornada.FACE_FALHOU]: TelaId.FACE_NAO_DEU_CERTO,
 	[EstadoJornada.FACE_CONFIRMADA]: TelaId.IDENTIDADE_CONFIRMADA,
 	[EstadoJornada.IDENTIDADE_CONFIRMADA]: TelaId.PREAPROVACAO_INTRO,
@@ -54,10 +65,17 @@ const TELAS: Record<EstadoJornada, TelaId> = {
 	[EstadoJornada.EM_ANALISE]: TelaId.EXPLORAR,
 	[EstadoJornada.APROVADA]: TelaId.PREAPROVACAO_APROVADA,
 	[EstadoJornada.PENDENTE]: TelaId.PREAPROVACAO_PENDENTE,
-	[EstadoJornada.RECUSADA]: TelaId.PREAPROVACAO_RECUSADA,
+	// esperando a conversa com a corretora, o cliente vê os imóveis (task 85); a faixa do app diz o resto
+	[EstadoJornada.RECUSADA]: TelaId.EXPLORAR,
 	[EstadoJornada.CONTA_LIBERADA]: TelaId.CONTA_LIBERADA,
 	[EstadoJornada.CONTA_CRIADA]: TelaId.EXPLORAR,
 }
+
+const ESPERAM_IDENTIDADE: ReadonlySet<EstadoJornada> = new Set([
+	EstadoJornada.PODE_CONTINUAR,
+	EstadoJornada.DOCUMENTO_ENVIADO,
+	EstadoJornada.FACE_FALHOU,
+])
 
 export interface JornadaProps {
 	id: string
@@ -114,31 +132,23 @@ export class Jornada extends AggregateRoot {
 		return this.enviados
 	}
 
-	/** Quantos documentos de renda a entrada pede para esta renda (task 29, frente 2): 2, ou 0 para o informal. */
+	/** Quantos documentos de renda a entrada pede para esta renda (`documentosDeRendaNaEntrada`). */
 	documentosExigidos(renda: TipoRenda | null): number {
 		return documentosDeRendaNaEntrada(renda)
 	}
 
 	/**
-	 * A renda vem do cliente. Esperando outra pessoa, a tela é a de explorar os imóveis (task 85): a jornada não
-	 * prende o cliente.
-	 *
-	 * Com os documentos da renda enviados (2 contracheques, ou nenhum para o informal, task 29 frente 2), a jornada
-	 * fica em DOCUMENTOS_PENDENTES: em produção ninguém chama `enviarParaAnalise()` (o
-	 * `ConfirmarDocumentoDoOnboarding` só registra o documento). Sem nada para o cliente fazer, a tela também é a de
-	 * explorar (review da #217); o `documentosEnviados` do GET /jornada diz ao app que a lista está completa. A renda
-	 * trocada no Hub depois do passo muda a conta: o informal que vira formal volta à lista de contracheques.
+	 * A tela de cada estado. Esperando outra pessoa, a tela é a de explorar os imóveis (task 85). Desde a frente 4, a
+	 * lista de contracheques completa não leva mais ao explorar: o cliente ainda manda o comprovante e envia para a
+	 * análise, na 05C → 05E → 05F, e quem diz o sub-passo ao app são os campos do `GET /jornada`.
 	 */
-	telaAtual(renda: TipoRenda | null): TelaId {
-		// também no passo da renda: o formal do app que o Hub trocou para informal não tem o que mandar
-		if (
-			(this.estadoAtual === EstadoJornada.DOCUMENTOS_PENDENTES ||
-				this.estadoAtual === EstadoJornada.TIPO_RENDA_ESCOLHIDO) &&
-			this.enviados >= this.documentosExigidos(renda)
-		) {
-			return TelaId.EXPLORAR
-		}
+	telaAtual(): TelaId {
 		return TELAS[this.estadoAtual]
+	}
+
+	/** Os estados em que o cliente ainda confirma a identidade (04A–04H). */
+	get aguardaIdentidade(): boolean {
+		return ESPERAM_IDENTIDADE.has(this.estadoAtual)
 	}
 
 	/**
@@ -209,6 +219,19 @@ export class Jornada extends AggregateRoot {
 	}
 
 	/**
+	 * A decisão da Didit (frente 4, P10): o documento e o rosto chegam juntos, numa sessão só. Passa por
+	 * `DOCUMENTO_ENVIADO` (a não ser que já esteja nele) e termina em `IDENTIDADE_CONFIRMADA` (pela transição dupla
+	 * do `faceConfirmada`) ou em `FACE_FALHOU`. Quem chama salva uma vez.
+	 */
+	identidadeDecidida(confirmada: boolean): void {
+		if (!this.aguardaIdentidade)
+			throw new BaseError<DomainErrors>('TRANSICAO_INVALIDA', { estado: this.estadoAtual })
+		if (this.estadoAtual !== EstadoJornada.DOCUMENTO_ENVIADO) this.documentoEnviado()
+		if (confirmada) this.faceConfirmada()
+		else this.faceFalhou()
+	}
+
+	/**
 	 * Só o passo. A renda é do cliente (`Cliente.declararRenda`), gravada na mesma transação por quem chama (spec
 	 * `2026-09-28-documentos-em-duas-levas-design.md`). A renda que não pede documento na entrada (o informal, task
 	 * 29 frente 2) passa direto a `DOCUMENTOS_PENDENTES` com a lista completa: transição dupla, salva uma vez.
@@ -236,22 +259,50 @@ export class Jornada extends AggregateRoot {
 		this.enviados = Math.min(this.enviados + 1, MAXIMO_DE_DOCUMENTOS_NA_ENTRADA)
 	}
 
-	enviarParaAnalise(renda: TipoRenda | null): void {
-		if (this.enviados < this.documentosExigidos(renda)) {
+	/**
+	 * Os documentos de renda e o comprovante de residência (frente 4, decisão 5). `rendaCompleta` é a conferência tipo
+	 * a tipo da primeira leva (`primeiraLevaDoApp`): com o extrato na leva (task 105), o contador sozinho não sabe se o
+	 * que chegou foi um contracheque a mais ou o extrato.
+	 */
+	enviarParaAnalise(renda: TipoRenda | null, comprovanteEnviado: boolean, rendaCompleta = true): void {
+		if (this.enviados < this.documentosExigidos(renda) || !comprovanteEnviado || !rendaCompleta) {
 			throw new BaseError<DomainErrors>('DOCUMENTOS_INCOMPLETOS')
 		}
 		this.transicionar(EstadoJornada.EM_ANALISE)
 	}
 
+	/** Só da análise: a liberação da recusada é a do Gerente (`liberadaDepoisDaRecusa`). */
 	preAprovacaoAprovada(): void {
+		if (this.estadoAtual !== EstadoJornada.EM_ANALISE) throw new BaseError<DomainErrors>('TRANSICAO_INVALIDA')
 		this.transicionar(EstadoJornada.APROVADA)
 		this.transicionar(EstadoJornada.CONTA_LIBERADA)
 	}
 
-	preAprovacaoPendente(): void {
+	/**
+	 * Algum documento da primeira leva voltou. Só os de renda devolvidos descontam (contracheque ou extrato): o
+	 * comprovante não entra na contagem da jornada (frente 4).
+	 */
+	preAprovacaoPendente(rendaDevolvida: number): void {
 		this.transicionar(EstadoJornada.PENDENTE)
-		this.enviados = Math.max(this.enviados - 1, 0)
+		this.enviados = Math.max(this.enviados - rendaDevolvida, 0)
 		this.transicionar(EstadoJornada.DOCUMENTOS_PENDENTES)
+	}
+
+	/**
+	 * O documento de identidade voltou na revisão (frente 4, R4): o rosto foi comparado com ele, então a identidade
+	 * recomeça numa sessão nova da Didit. A renda (do cliente) e os outros documentos ficam.
+	 */
+	identidadeDevolvida(rendaDevolvida: number): void {
+		if (this.estadoAtual !== EstadoJornada.EM_ANALISE) throw new BaseError<DomainErrors>('TRANSICAO_INVALIDA')
+		this.enviados = Math.max(this.enviados - rendaDevolvida, 0)
+		this.transicionar(EstadoJornada.PODE_CONTINUAR)
+	}
+
+	/** O Gerente libera a recusada depois da conversa (frente 4, R3). Transição dupla: salva uma vez. */
+	liberadaDepoisDaRecusa(): void {
+		if (this.estadoAtual !== EstadoJornada.RECUSADA) throw new BaseError<DomainErrors>('TRANSICAO_INVALIDA')
+		this.transicionar(EstadoJornada.APROVADA)
+		this.transicionar(EstadoJornada.CONTA_LIBERADA)
 	}
 
 	preAprovacaoRecusada(): void {

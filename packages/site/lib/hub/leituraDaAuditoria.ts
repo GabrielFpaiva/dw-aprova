@@ -88,12 +88,39 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	informar_contato: { titulo: 'Contato informado no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	reenviar_codigo: { titulo: 'Código de acesso reenviado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	verificar_codigo: { titulo: 'Código de acesso confirmado no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	// a identidade pela Didit (task 29, frente 4)
+	abrir_sessao_de_identidade: {
+		titulo: 'Confirmação de identidade iniciada no app',
+		tipo: 'CORRESPONDENTE_ATRIBUIDO',
+	},
+	aplicar_decisao_da_identidade: {
+		titulo: 'Resultado da confirmação de identidade',
+		tipo: 'CORRESPONDENTE_ATRIBUIDO',
+	},
 	renovar_sessao: { titulo: 'Sessão do app renovada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	// o "Sair" do app (task 31)
 	encerrar_sessao: { titulo: 'Cliente saiu do app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	editar_contato_do_cliente: { titulo: 'Contato do cliente editado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	cadastrar_cliente: { titulo: 'Cliente cadastrado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	declarar_renda: { titulo: 'Renda declarada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	// a renda que o próprio cliente declarou no app (task 29, frente 4)
+	informar_renda: { titulo: 'Renda informada no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	enviar_para_analise: {
+		titulo: 'Documentos mandados para a pré-aprovação no app',
+		tipo: 'DOCUMENTO_ANEXADO',
+	},
+	recusar_pre_aprovacao: { titulo: 'Pré-aprovação recusada', tipo: 'ACESSO_NEGADO' },
+	// a revisão do corretor na pré-aprovação do app: conferir não aprova (o correspondente aprova depois, #297)
+	conferir_documento_da_pre_aprovacao: {
+		titulo: 'Documento conferido na pré-aprovação',
+		tipo: 'DOCUMENTO_ANEXADO',
+	},
+	devolver_documento_da_pre_aprovacao: {
+		titulo: 'Documento devolvido na pré-aprovação',
+		tipo: 'ACESSO_NEGADO',
+	},
+	criar_conta: { titulo: 'Conta criada no app', tipo: 'TROCA_APROVADA' },
+	liberar_pre_aprovacao_recusada: { titulo: 'Conta liberada depois da recusa', tipo: 'TROCA_APROVADA' },
 	iniciar_jornada: { titulo: 'Jornada iniciada no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	// o passo do app depois do CPF (task 58); o título da liberação depende dos dados (`leituraDaAcao`)
 	liberar_jornada_sem_consulta: { titulo: 'Passo do app depois do CPF', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
@@ -201,6 +228,14 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	expirar_copia_do_titular: { titulo: 'Cópia dos dados apagada no prazo', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 }
 
+/** O resultado da Didit como a trilha o diz; o rosto ou o documento recusados não contam o motivo de risco. */
+const LEITURA_DA_IDENTIDADE: Record<string, { titulo: string; tipo: TipoEventoAuditoria }> = {
+	CONFIRMADO: { titulo: 'Identidade confirmada no app', tipo: 'TROCA_APROVADA' },
+	ROSTO_NAO_CONFIRMADO: { titulo: 'Identidade não confirmada no app (rosto)', tipo: 'ACESSO_NEGADO' },
+	DOCUMENTO_NAO_CONFIRMADO: { titulo: 'Identidade não confirmada no app (documento)', tipo: 'ACESSO_NEGADO' },
+	EXPIRADA: { titulo: 'Confirmação de identidade expirada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+}
+
 export function leituraDaAcao(
 	acao: string,
 	dados: Record<string, unknown> = {},
@@ -215,6 +250,11 @@ export function leituraDaAcao(
 	// desde a task 29, frente 3, a jornada nasce na verificação do código, e não há mais `iniciar_jornada`
 	if (acao === 'verificar_codigo' && dados.jornadaIniciada === true)
 		return { ...leitura, titulo: 'Jornada iniciada no app' }
+	// a decisão da Didit (task 29, frente 4); a repetida (o aviso e a consulta juntos) fica com o título neutro
+	if (acao === 'aplicar_decisao_da_identidade' && dados.repetida !== true) {
+		const leituraDoResultado = LEITURA_DA_IDENTIDADE[String(dados.resultado)]
+		if (leituraDoResultado) return leituraDoResultado
+	}
 	return leitura
 }
 
@@ -487,6 +527,7 @@ const NOME_DA_ENTIDADE: Record<string, string> = {
 	notificacao: 'notificação',
 	pedido_titular: 'pedido do titular',
 	processo_caixa: 'financiamento',
+	prova_de_vida: 'confirmação de identidade',
 	regra_operacional: 'regras operacionais',
 	simulacao: 'simulação',
 	solicitacao: 'solicitação',

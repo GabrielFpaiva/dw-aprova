@@ -1,15 +1,38 @@
 import { Info, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
+/** `atencao` é o `warn-soft` das faixas de antes; `informacao` é a do 13 em análise (`c3IGs`), no `navy-soft`. */
+export type TomDoAviso = 'atencao' | 'informacao'
+
+const TOM: Record<TomDoAviso, { fundo: string; texto: string }> = {
+	atencao: { fundo: 'bg-warn-soft', texto: 'text-warn-text' },
+	informacao: { fundo: 'bg-navy-soft', texto: 'text-navy' },
+}
+
 /**
- * `C2 · Aviso` (`J5DP1Q`) no tom de atenção: `warn-soft`, ícone `info` de 22 e texto 16/600 em `warn-text`. É o aviso
- * da sessão que terminou (01), dos termos que mudaram (03) e da identidade em breve (13, com o `shield-check` do pen).
+ * `C2 · Aviso` (`J5DP1Q`): ícone de 22 e texto 16/600 na cor do tom. É o aviso da sessão que terminou (01), dos
+ * termos que mudaram (03) e as faixas do 13 (frente 4). A `acao` vai embaixo do texto, a 6 dele (o "Ver detalhes"
+ * da recusada, `hD8oM`).
  */
-export function Aviso({ children, icone: Icone = Info }: { children: ReactNode; icone?: LucideIcon }) {
+export function Aviso({
+	children,
+	icone: Icone = Info,
+	tom = 'atencao',
+	acao,
+}: {
+	children: ReactNode
+	icone?: LucideIcon
+	tom?: TomDoAviso
+	acao?: ReactNode
+}) {
+	const { fundo, texto } = TOM[tom]
 	return (
-		<div role="status" className="flex w-full gap-3 rounded-campo bg-warn-soft p-4">
-			<Icone size={22} aria-hidden="true" className="shrink-0 text-warn-text" />
-			<p className="font-semibold text-corpo text-warn-text leading-aviso">{children}</p>
+		<div role="status" className={`flex w-full gap-3 rounded-campo p-4 ${fundo}`}>
+			<Icone size={22} aria-hidden="true" className={`shrink-0 ${texto}`} />
+			<div className="flex flex-col gap-1.5">
+				<p className={`font-semibold text-corpo leading-aviso ${texto}`}>{children}</p>
+				{acao}
+			</div>
 		</div>
 	)
 }

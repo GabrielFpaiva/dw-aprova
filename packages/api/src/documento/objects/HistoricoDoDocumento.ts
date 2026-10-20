@@ -69,8 +69,13 @@ export function ehAcesso(evento: EventoDoHistorico): boolean {
 export interface DocumentoNaVaga {
 	id: string
 	tipo: string
-	/** Com negociação, é anexo do corretor — o único caminho de reenvio de uma devolução. */
+	/** Com negociação, é anexo do corretor — o caminho de reenvio de uma devolução. */
 	comNegociacao: boolean
+	/**
+	 * O envio do app sem negociação (origem `APP`), que desde a frente 4 da task 29 é o reenvio da devolução de um
+	 * documento sem negociação: a mesma régua do `devolucoesEmAberto` (revisor da #299). Opcional, como lá.
+	 */
+	doApp?: boolean
 	situacao: SituacaoDocumento
 	/** Quando o documento nasceu, no relógio da aplicação. */
 	criadoEm: number
@@ -91,8 +96,8 @@ export interface DocumentoNaVaga {
  * A vaga não é gravada: é a sequência de documentos em que cada um tomou o lugar do anterior. O
  * pareamento é o de `devolucoesEmAberto`, o mesmo que tira o "Corrigir" da B09: por tipo, em ordem
  * de `(criadoEm, id)`, o documento novo continua a vaga mais antiga que espera um arquivo — a do
- * devolvido antes de ele nascer, se ele veio pela negociação, ou a do envio abandonado antes de ele
- * nascer. Senão, abre uma vaga: dois contracheques sobem em paralelo (`IniciarAnexo` deixa), e o
+ * devolvido antes de ele nascer, se ele veio pela negociação (ou pelo app, para o devolvido sem negociação), ou a do
+ * envio abandonado antes de ele nascer. Senão, abre uma vaga: dois contracheques sobem em paralelo (`IniciarAnexo` deixa), e o
  * abandono de um depois de o outro nascer não faz do outro um reenvio (segundo review da #150). Devolve, por id de documento, o id do documento que abriu a vaga dele.
  */
 export function vagasDoHistorico(documentos: readonly DocumentoNaVaga[]): Map<string, string> {
@@ -117,7 +122,8 @@ function esperaArquivo(ultimo: DocumentoNaVaga, novo: DocumentoNaVaga): boolean 
 		return (ultimo.abandonadoEm ?? ultimo.criadoEm) <= novo.criadoEm
 	return (
 		ultimo.situacao === SituacaoDocumento.DEVOLVIDO &&
-		novo.comNegociacao &&
+		// o anexo da negociação, ou o envio do app depois da devolução de um documento sem ela (`devolucoesEmAberto`)
+		(novo.comNegociacao || (novo.doApp === true && !ultimo.comNegociacao)) &&
 		(ultimo.devolvidoEm ?? ultimo.criadoEm) <= novo.criadoEm
 	)
 }

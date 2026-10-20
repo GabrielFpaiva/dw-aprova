@@ -3,6 +3,7 @@ import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, setSystemTime } from 'bun:test'
 import { LimiteDeIdentificacao } from '@cliente/objects'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
 import { DesafioDeIdentificacao } from '@identificacao/entities'
 import { TERMOS_VIGENTES } from '@identificacao/objects'
@@ -65,6 +66,8 @@ describe('identificação do app por HTTP', () => {
 				EQUIPE_REGISTRY,
 				LEAD_REGISTRY,
 				JORNADA_REGISTRY,
+				// o GET /jornada lê a primeira leva do app (task 29, frente 4)
+				DOCUMENTO_REGISTRY,
 				INSTANCE_REGISTRY,
 			],
 			tables: TABELAS,

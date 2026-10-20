@@ -3,7 +3,7 @@ import { CODIGOS_CONHECIDOS, ErroDaApi, ErroDeRede, mensagemDoErro } from './err
 
 /**
  * O literal, não a constante: código novo nas rotas que o app chama entra aqui e no mapa. Fonte: o `erros` de cada
- * rota (`identificacao`, `jornada`, `estoque`, `interesse`), os do `Router` (`SAIDA_INVALIDA`,
+ * rota (`identificacao`, `jornada`, `estoque`, `interesse`, `identidade`), os do `Router` (`SAIDA_INVALIDA`,
  * `AUDITORIA_NAO_REGISTRADA`, `ENTRADA_INVALIDA`), o do limite por IP e o da porta fechada.
  */
 const DAS_ROTAS_DO_APP = [
@@ -24,6 +24,25 @@ const DAS_ROTAS_DO_APP = [
 	'ENTRADA_INVALIDA',
 	'SAIDA_INVALIDA',
 	'AUDITORIA_NAO_REGISTRADA',
+	// task 31: as leituras da compra, o Perfil e os documentos da segunda leva
+	'NEGOCIACAO_NAO_ENCONTRADA',
+	'INTERESSE_NAO_ENCONTRADO',
+	'PROCESSO_NAO_ENCONTRADO',
+	'CLIENTE_NAO_ENCONTRADO',
+	'TIPO_NAO_EXIGIDO',
+	'ENVIO_PELO_CORRETOR',
+	'DOCUMENTO_JA_ANEXADO',
+	'ARQUIVO_ACIMA_DO_LIMITE',
+	'DOCUMENTO_NAO_ENVIADO',
+	'ENVIO_ABANDONADO',
+	'ARQUIVO_DO_DOCUMENTO_INVALIDO',
+	'DOCUMENTO_NAO_ENCONTRADO',
+	// a identidade (task 29, frente 4): `identidade/handlers/external.ts`
+	'PROVA_DE_VIDA_EM_EXCESSO',
+	'PROVA_DE_VIDA_INDISPONIVEL',
+	'PROVA_DE_VIDA_NAO_CONFIGURADA',
+	'SESSAO_DE_IDENTIDADE_NAO_ENCONTRADA',
+	'TRANSICAO_INVALIDA',
 ]
 
 describe('mensagemDoErro', () => {
@@ -56,9 +75,27 @@ describe('mensagemDoErro', () => {
 			)
 	})
 
+	it('nenhuma mensagem pede um controle que o app não tem (revisão do plano, J10)', () => {
+		for (const codigo of DAS_ROTAS_DO_APP)
+			expect(mensagemDoErro(new ErroDaApi(409, codigo))).not.toMatch(/Atualize/)
+	})
+
 	it('código desconhecido e erro qualquer caem na genérica', () => {
 		expect(mensagemDoErro(new ErroDaApi(500, 'NOVO_DA_API'))).toBe('Não foi possível agora. Tente de novo.')
 		expect(mensagemDoErro(new Error('x'))).toBe('Não foi possível agora. Tente de novo.')
+	})
+
+	/** I3 da revisão do plano da 31: o limite que vale é o da G05, que a recusa traz; os 50 MB são só o teto. */
+	it('o arquivo grande demais diz o limite que a API mandou, e nenhum número sem ele', () => {
+		expect(mensagemDoErro(new ErroDaApi(422, 'ARQUIVO_ACIMA_DO_LIMITE', { limiteMb: '10' }))).toBe(
+			'Arquivo grande demais. Envie um de até 10 MB.',
+		)
+		expect(mensagemDoErro(new ErroDaApi(422, 'ARQUIVO_ACIMA_DO_LIMITE'))).toBe(
+			'Arquivo grande demais. Envie um arquivo menor.',
+		)
+		expect(mensagemDoErro(new ErroDaApi(422, 'ARQUIVO_ACIMA_DO_LIMITE', { limiteMb: 'x' }))).toBe(
+			'Arquivo grande demais. Envie um arquivo menor.',
+		)
 	})
 
 	it('rede tem mensagem própria', () => {

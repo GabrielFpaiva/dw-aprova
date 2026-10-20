@@ -11,16 +11,25 @@
  *   DATABASE_URL='postgres://postgres:postgres@127.0.0.1:5437/postgres' bun scripts/seed-app.ts
  */
 import 'reflect-metadata'
-import { CADASTRADOS, CORRETOR_DO_LINK, EMPREENDIMENTO_DO_APP, SEM_EMAIL } from './app-e2e/dados'
+import { randomUUID } from 'node:crypto'
+import {
+	CADASTRADOS,
+	COMPRA,
+	CORRETOR_DO_LINK,
+	DADOS_DO_CORRETOR_DO_LINK,
+	EMPREENDIMENTO_DO_APP,
+	SEM_EMAIL,
+} from './app-e2e/dados'
 import { exigirBancoLocal } from './percurso/bancoLocal'
 
 exigirBancoLocal()
 
 const { db } = await import('@shared/db/drizzle')
 const { pool } = await import('@shared/db/drizzle/client')
-const { cliente, empreendimento, usuario } = await import('@shared/db/drizzle/schema')
+const { cliente, empreendimento, interesse, usuario } = await import('@shared/db/drizzle/schema')
 const { Papel } = await import('@shared/auth')
 const { TABELAS, semearContaDeAcesso, truncar } = await import('../tests/support/semear')
+const { criarNegociacao } = await import('../tests/support/hub')
 
 await truncar(TABELAS)
 
@@ -31,6 +40,8 @@ await db.insert(usuario).values({
 	email: 'corretor.link@dwaprova.dev',
 	papel: Papel.CORRETOR,
 	codigoCorretor: CORRETOR_DO_LINK.codigo,
+	// com o WhatsApp, a Minha compra mostra o botão do corretor (task 31)
+	...DADOS_DO_CORRETOR_DO_LINK,
 })
 
 await db.insert(cliente).values([
@@ -41,6 +52,17 @@ await db.insert(cliente).values([
 		origem: 'HUB' as const,
 	})),
 	{ id: SEM_EMAIL.id, cpf: SEM_EMAIL.cpf, origem: 'HUB' as const },
+	// task 31: o documento que falta na Minha compra é um só da segunda leva, antes e depois da #297 (task 105), que
+	// muda as levas: hoje a renda informal pede o extrato; depois, a solteira pede a certidão de nascimento
+	...Object.values(COMPRA).map(c => ({
+		id: c.id,
+		cpf: c.cpf,
+		email: c.email,
+		origem: 'HUB' as const,
+		...(c.id === COMPRA.negociacao.id || c.id === COMPRA.envio.id
+			? { rendaTipo: 'INFORMAL' as const, estadoCivil: 'SOLTEIRO' as const }
+			: {}),
+	})),
 ])
 
 await db.insert(empreendimento).values({
@@ -59,6 +81,30 @@ await db.insert(empreendimento).values({
 	galeria: [],
 	publicado: true,
 	valor: EMPREENDIMENTO_DO_APP.valor,
+})
+
+// task 31: um interesse aberto sem negociação (a 19.1) e uma negociação ativa (a 20)
+await db.insert(interesse).values({
+	id: randomUUID(),
+	clienteId: COMPRA.interesse.id,
+	empreendimentoId: EMPREENDIMENTO_DO_APP.id,
+	preferenciaAndar: 'TERREO',
+	corretorId: CORRETOR_DO_LINK.id,
+})
+await criarNegociacao({
+	clienteId: COMPRA.negociacao.id,
+	unidadeId: null,
+	empreendimentoId: EMPREENDIMENTO_DO_APP.id,
+	preferenciaAndar: 'TERREO',
+	corretorId: CORRETOR_DO_LINK.id,
+})
+// a 20.1: o cliente que envia o documento que falta pelo app
+await criarNegociacao({
+	clienteId: COMPRA.envio.id,
+	unidadeId: null,
+	empreendimentoId: EMPREENDIMENTO_DO_APP.id,
+	preferenciaAndar: 'TERREO',
+	corretorId: CORRETOR_DO_LINK.id,
 })
 
 console.log(

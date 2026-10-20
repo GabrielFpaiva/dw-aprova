@@ -1,3 +1,4 @@
+import { Bell } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useId, useRef } from 'react'
 import type { PreferenciaAndar } from '../api/tipos'
 import { OPCOES_DE_ANDAR } from '../lib/interesse'
@@ -15,6 +16,8 @@ type Props = {
 	/** Depois do 201 (ou do interesse já registrado): o texto embaixo de "Interesse enviado". */
 	enviado?: string
 	aoVoltarAosImoveis: () => void
+	/** A pré-pergunta do aviso de visita (`t31Avs`, task 31): uma vez, depois do interesse enviado. */
+	aviso?: { aoQuerer: () => void; aoRecusar: () => void }
 }
 
 /**
@@ -33,14 +36,16 @@ export function ConfirmarInteresse({
 	erro,
 	enviado,
 	aoVoltarAosImoveis,
+	aviso,
 }: Props) {
 	const ids = useId()
 	const dialogo = useRef<HTMLElement>(null)
 	const jaEnviado = enviado !== undefined
-	// biome-ignore lint/correctness/useExhaustiveDependencies: o foco volta ao diálogo quando o conteúdo troca
+	const comAviso = aviso !== undefined
+	// biome-ignore lint/correctness/useExhaustiveDependencies: o foco volta ao diálogo quando o conteúdo troca (o cartão do aviso some com o foco num botão dele, revisar-pr §6)
 	useEffect(() => {
 		dialogo.current?.focus()
-	}, [jaEnviado])
+	}, [jaEnviado, comAviso])
 	const aoTeclar = (e: KeyboardEvent) => {
 		if (e.key !== 'Escape') return
 		e.preventDefault()
@@ -66,7 +71,35 @@ export function ConfirmarInteresse({
 							Interesse enviado
 						</h2>
 						<p className="text-apoio text-ink-soft">{enviado}</p>
-						<Botao onClick={aoVoltarAosImoveis}>Voltar aos imóveis</Botao>
+						{aviso ? (
+							<>
+								<div className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
+									<div className="flex gap-2.5">
+										<Bell size={22} aria-hidden="true" className="shrink-0 text-green-dark" />
+										<div className="flex flex-col gap-0.5">
+											<p className="font-bold text-apoio text-ink">Quer aviso das suas visitas?</p>
+											<p className="text-ink-soft text-nota">Avisamos um dia antes e duas horas antes.</p>
+										</div>
+									</div>
+									<Botao tamanho="medio" onClick={aviso.aoQuerer}>
+										Quero
+									</Botao>
+									<Botao tamanho="medio" variante="secundario" onClick={aviso.aoRecusar}>
+										Agora não
+									</Botao>
+								</div>
+								{/* com o aviso, a ação principal é o cartão; voltar vira link, como no pen */}
+								<button
+									type="button"
+									onClick={aoVoltarAosImoveis}
+									className="w-full text-center font-semibold text-apoio text-ink-soft"
+								>
+									Voltar aos imóveis
+								</button>
+							</>
+						) : (
+							<Botao onClick={aoVoltarAosImoveis}>Voltar aos imóveis</Botao>
+						)}
 					</>
 				) : (
 					<>

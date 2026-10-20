@@ -28,11 +28,13 @@ import { rotasInternas as followUpInterno } from '@followup/handlers'
 import { INSTANCE_REGISTRY as FOLLOWUP_REGISTRY } from '@followup/registry'
 import { rotasInternas as hubInterno } from '@hub/handlers'
 import { INSTANCE_REGISTRY as HUB_REGISTRY } from '@hub/registry'
+import { rotasExternas as identidadeExterno } from '@identidade/handlers'
+import { INSTANCE_REGISTRY as IDENTIDADE_REGISTRY } from '@identidade/registry'
 import { rotasExternas as identificacaoExterno } from '@identificacao/handlers'
 import { INSTANCE_REGISTRY as IDENTIFICACAO_REGISTRY } from '@identificacao/registry'
 import { rotasExternas as interesseExterno, rotasInternas as interesseInterno } from '@interesse/handlers'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
-import { rotasExternas as rotasJornada } from '@jornada/handlers'
+import { rotasInternas as jornadaInterno, rotasExternas as rotasJornada } from '@jornada/handlers'
 import { INSTANCE_REGISTRY } from '@jornada/registry'
 import { rotasExternas as leadExterno, rotasInternas as leadInterno } from '@lead/handlers'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
@@ -63,6 +65,7 @@ import { container } from 'tsyringe-neo'
 
 registerAll(container, SHARED_REGISTRY.real)
 registerAll(container, INSTANCE_REGISTRY.real)
+registerAll(container, IDENTIDADE_REGISTRY.real)
 registerAll(container, CREDITO_REGISTRY.real)
 registerAll(container, CLIENTE_REGISTRY.real)
 registerAll(container, IDENTIFICACAO_REGISTRY.real)
@@ -92,9 +95,11 @@ const origens = process.env.CORS_ORIGINS?.split(',').filter(Boolean)
 const app = createApp(
 	[
 		rotasJornada,
+		jornadaInterno,
 		dispositivoExterno,
 		identificacaoExterno,
 		clienteExterno,
+		identidadeExterno,
 		clienteInterno,
 		documentoExterno,
 		documentoInterno,

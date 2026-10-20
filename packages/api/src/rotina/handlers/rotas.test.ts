@@ -1,5 +1,9 @@
 import 'reflect-metadata'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
+import { INSTANCE_REGISTRY as IDENTIDADE_REGISTRY } from '@identidade/registry'
+import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { rotasInternas } from '@rotina/handlers'
 import { INSTANCE_REGISTRY } from '@rotina/registry'
 import { createApp } from '@shared/http/App'
@@ -16,6 +20,9 @@ describe('rotas das rotinas', () => {
 
 	beforeEach(() => {
 		registerAll(container, SHARED_REGISTRY.integration)
+		// o passo da identidade da rotina diária (task 29, frente 4) e o que a aplicação da decisão pede
+		for (const r of [CLIENTE_REGISTRY, JORNADA_REGISTRY, DOCUMENTO_REGISTRY, IDENTIDADE_REGISTRY])
+			registerAll(container, r.integration)
 		registerAll(container, INSTANCE_REGISTRY.integration)
 		app = createApp([rotasInternas])
 		process.env.ROTINAS_TOKEN = TOKEN
@@ -68,6 +75,8 @@ describe('rotas das rotinas', () => {
 				'copiasOrfas',
 				'falhas',
 				'followUpsAvisados',
+				'identidadesApagadas',
+				'identidadesDecididas',
 				'processosParados',
 				'pulados',
 				'resumos',

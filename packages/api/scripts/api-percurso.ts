@@ -66,6 +66,20 @@ const { EmailProvider, MockEmailProvider } = await import('@shared/email')
 container.registerSingleton(EmailProvider as any, MockEmailProvider)
 
 /**
+ * Só para o e2e do app (task 29, frente 4, plano P1), e só com `PROVA_DE_VIDA_MOCK=1`: a Didit de mentira no lugar da
+ * porta, **desligada** (`configurado = false`), para o e2e da frente 3 seguir vendo o explorar com a faixa. O e2e da
+ * identidade liga pelo leitor (`POST /prova-de-vida`). Os usecases resolvem a porta a cada pedido (o `Router`), e o
+ * `src/index.ts` não resolve nenhum no boot: o registro vale desde o primeiro pedido.
+ */
+const { MockProvaDeVidaProvider, ProvaDeVidaProvider } = await import('@shared/provaDeVida')
+const provaDeVida = new MockProvaDeVidaProvider()
+if (process.env.PROVA_DE_VIDA_MOCK === '1') {
+	provaDeVida.configurado = false
+	// biome-ignore lint/suspicious/noExplicitAny: o container aceita token abstrato em runtime
+	container.registerInstance(ProvaDeVidaProvider as any, provaDeVida)
+}
+
+/**
  * Só para o e2e do app (task 29, frente 3), e só com `PORTA_DO_LEITOR_DE_CODIGO`: um servidor em 127.0.0.1 que lê o
  * que o `MockEmailProvider` mandou (o envio não sai para a internet) e o corretor com que o cliente nasceu (o e2e
  * do link, C1). Este script já recusa banco que não seja local.
@@ -74,6 +88,8 @@ container.registerSingleton(EmailProvider as any, MockEmailProvider)
  *   endereço (`depois` ausente = o último). O teste lê o `total` antes de pedir o código e espera um novo depois
  *   dele, para nunca ler o código de um envio anterior (I1).
  * - `GET /corretor-do-cliente?cpf=<cpf>` → `{ corretorId }`.
+ * - `POST /prova-de-vida?configurado=true|false&cenario=<CENARIO>`: liga ou desliga a Didit de mentira (só com
+ *   `PROVA_DE_VIDA_MOCK=1`) e troca o cenário (frente 4).
  */
 const portaDoLeitor = process.env.PORTA_DO_LEITOR_DE_CODIGO
 if (portaDoLeitor) {
@@ -83,6 +99,13 @@ if (portaDoLeitor) {
 		hostname: '127.0.0.1',
 		async fetch(req) {
 			const url = new URL(req.url)
+			// a Didit de mentira do e2e da identidade: ligada ou não, e o cenário da próxima decisão
+			if (url.pathname === '/prova-de-vida' && req.method === 'POST') {
+				provaDeVida.configurado = url.searchParams.get('configurado') === 'true'
+				const cenario = url.searchParams.get('cenario')
+				if (cenario) provaDeVida.cenario = cenario as typeof provaDeVida.cenario
+				return Response.json({ configurado: provaDeVida.configurado, cenario: provaDeVida.cenario })
+			}
 			if (url.pathname === '/corretor-do-cliente') {
 				const { rows } = await pool.query<{ corretor_id: string | null }>(
 					'select corretor_id from cliente where cpf = $1',

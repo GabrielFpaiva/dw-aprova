@@ -4,6 +4,7 @@ import { DrizzleCarteiraDoCorretor } from '@equipe/repositories/DrizzleCarteiraD
 import { DrizzleProcessosDoCorrespondente } from '@equipe/repositories/DrizzleProcessosDoCorrespondente'
 import type { EtapaFinanceiro } from '@financeiro/enums'
 import { mascararCpf, mascararTelefone, mesCivil } from '@hub/objects'
+import { preAprovacaoPendenteSql } from '@negociacao/objects/exigirCreditoLiberado'
 import { alvoDescrito, preferenciaDescrita } from '@shared/db/alvoNoSql'
 import { db } from '@shared/db/drizzle'
 import { cliente } from '@shared/db/drizzle/schema'
@@ -407,7 +408,11 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return linha?.id ?? null
 	}
 
-	async detalheDoCliente(id: string, corretorId?: string): Promise<DetalheDoClienteLido | null> {
+	async detalheDoCliente(
+		id: string,
+		corretorId?: string,
+		travaDoApp = false,
+	): Promise<DetalheDoClienteLido | null> {
 		const [base] = (
 			await db.execute<{
 				id: string
@@ -421,6 +426,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				preferencia_andar: string | null
 				corretor_id: string | null
 				credito_pendente: boolean
+				pre_aprovacao_pendente: boolean
 				estado_civil: string | null
 				primeiro_imovel: boolean | null
 				tem_email: boolean
@@ -432,12 +438,14 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					(select c.email is not null from cliente c where c.id = carteira.id) as tem_email,
 					(
 						-- a jornada bloqueada pelo bureau antes da task 58; a CPF_INFORMADO não trava mais, e o
-						-- lead vivo também não, desde a task 60 (exigirCreditoLiberado)
+						-- lead vivo também não, desde a task 60 (exigirCreditoLiberado); desde a frente 4 da task 29,
+						-- também a pré-aprovação do app, com a Didit configurada
 						exists (
 							select 1 from jornada j
 							where j.cliente_id = carteira.id and j.estado = 'BLOQUEADO_CORRETOR'
-						)
-					) as credito_pendente
+						) or ${preAprovacaoPendenteSql('carteira.id', travaDoApp)}
+					) as credito_pendente,
+					${preAprovacaoPendenteSql('carteira.id', travaDoApp)} as pre_aprovacao_pendente
 				from carteira
 				where id = ${id} ${corretorId ? sql`and corretor_id = ${corretorId}` : sql``}
 			`)
@@ -718,6 +726,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				desdeEm: new Date(base.created_at),
 				etapa: base.etapa as DetalheDoClienteLido['cliente']['etapa'],
 				creditoPendente: base.credito_pendente,
+				preAprovacaoPendente: base.pre_aprovacao_pendente,
 			},
 			contagem: contagem as DetalheDoClienteLido['contagem'],
 			jornada,
@@ -1221,8 +1230,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return dasAbas.historicoDoProcesso(processoId, correspondenteId)
 	}
 
-	async novaNegociacao(corretorId: string, clienteId: string) {
-		return doCorretor.novaNegociacao(corretorId, clienteId)
+	async novaNegociacao(corretorId: string, clienteId: string, travaDoApp = false) {
+		return doCorretor.novaNegociacao(corretorId, clienteId, travaDoApp)
 	}
 
 	/**

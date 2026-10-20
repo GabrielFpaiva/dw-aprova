@@ -68,6 +68,38 @@ bun run fidelity --group app-entrada       # e app-explorar
   CSP: só scripts do próprio domínio e `connect-src` só para a API, porque o refresh token mora no `localStorage`.
 - **Android:** o APK de teste, gerado à mão (abaixo). Loja fica para quando houver conta paga.
 
+## Push de visita (Android)
+
+O aviso de visita (task 31) vai só no Android e entra **desligado**: sem a flag de build `VITE_PUSH=true`, nada do
+push roda, e na web ele nunca liga. Quem liga é o Gabriel, depois do Firebase (task 30).
+
+1. Crie o projeto no Firebase e baixe o `google-services.json` do app Android `br.com.dwimoveisjp.app`. O arquivo vai
+   em `packages/app/android/app/` e **não entra no git** (está no `.gitignore` do app).
+2. Na API (Render), `FCM_SERVICE_ACCOUNT` com o JSON da conta de serviço do mesmo projeto. Sem ele, a API não manda
+   aviso nenhum (`PushNaoConfigurado`).
+3. Gere o APK com a flag (o resto igual ao "APK de teste", abaixo):
+
+   ```bash
+   VITE_PUSH=true VITE_API_URL=https://dw-aprova-z2lo.onrender.com VITE_SITE_URL=https://www.dwimoveisjp.com.br bun x vite build
+   bun x cap sync android
+   (cd android && ./gradlew assembleDebug)
+   ```
+
+   **Sem o `google-services.json`, nunca ligue a flag:** o registro do aparelho derruba o app.
+4. A permissão `POST_NOTIFICATIONS` está declarada em `android/app/src/main/AndroidManifest.xml` (o Android 13+ a pede
+   na hora). Depois do build, ela aparece no manifesto final
+   (`android/app/build/intermediates/merged_manifests/debug/AndroidManifest.xml`).
+5. Como testar: entrar, mandar interesse num imóvel e tocar em "Quero" no "Quer aviso das suas visitas?". No Hub,
+   marcar uma visita para o cliente: o aviso chega. Tocar nele abre a Minha compra. Depois, "Sair" no Perfil e marcar
+   outra visita: não chega, porque o "Sair" tira o aparelho da API.
+
+**Para desligar o push depois de ligado**, não basta gerar o APK sem a flag: o aparelho que já registrou segue com o
+token no FCM e em `/dispositivos`, e a API manda para ele. Além da flag, apague os registros de `/dispositivos` (ou tire
+o `FCM_SERVICE_ACCOUNT` da API).
+
+O app pergunta do aviso uma vez só, depois do interesse enviado. A resposta fica guardada no aparelho, e "Agora não"
+não pergunta de novo. Para desligar depois, use a permissão do sistema ou o "Sair".
+
 ## APK de teste
 
 Nada disto roda na máquina sem o Android SDK. O `android/` commitado é o projeto que o `bun x cap add android`
@@ -119,3 +151,9 @@ assinado com a chave de debug do Android Studio: serve para teste, não para a l
   sessão.
 - Mudou dependência do app (`bun install`)? Rode o `bun x cap sync android` de novo: o `capacitor.settings.gradle`
   aponta para a pasta do plugin dentro do `node_modules` e é regenerado por ele.
+- **A câmera da identidade (task 29, frente 4).** O app pede a câmera para a verificação da Didit (a permissão
+  `CAMERA` no manifesto; o WebView do Capacitor a pede na hora, e a câmera abre sem toque). Com a Didit ligada na
+  API, conferir no aparelho: a 04A abre o modal da Didit, a câmera de trás abre no documento e a da frente no rosto,
+  e o fim do fluxo leva à espera ("Estamos confirmando sua identidade"). O user agent do WebView é o móvel genérico
+  que a Didit pede (`overrideUserAgent` no `capacitor.config.ts`). Se a câmera não abrir, o caminho é o plano B da
+  spec da frente 4: abrir o `url` da sessão no navegador do sistema.

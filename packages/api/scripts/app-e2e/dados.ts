@@ -50,3 +50,38 @@ export const NOVOS = {
 	email: { cpf: '11144477735', email: 'nova@exemplo.com' },
 	link: { cpf: '15935748606', email: 'dolink@exemplo.com' },
 } as const
+
+/** Os da Minha compra e do Perfil (`compra.spec.ts`, task 31), um por teste. */
+export const COMPRA = {
+	interesse: {
+		id: 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e',
+		cpf: '14725836982',
+		email: 'compra.interesse@exemplo.com',
+	},
+	negociacao: {
+		id: 'c2d3e4f5-a6b7-4c8d-9e0f-1a2b3c4d5e6f',
+		cpf: '96385274128',
+		email: 'compra.negociacao@exemplo.com',
+	},
+	sair: { id: 'd3e4f5a6-b7c8-4d9e-8f1a-2b3c4d5e6f7a', cpf: '32165498791', email: 'compra.sair@exemplo.com' },
+	// a 20.1: o envio do documento que falta, com negociação própria (o "Falta 1" de `negociacao` não depende da ordem)
+	envio: {
+		id: 'e4f5a6b7-c8d9-4e0f-9a1b-3c4d5e6f7a8b',
+		cpf: '36925814755',
+		email: 'compra.envio@exemplo.com',
+	},
+} as const
+
+/** Os dados do corretor do link: com eles, a Minha compra mostra o botão de WhatsApp dele. */
+export const DADOS_DO_CORRETOR_DO_LINK = {
+	creci: '12345-F',
+	whatsapp: '83999124477',
+	cpf: '85296374100',
+} as const
+
+/** A identidade (task 29, frente 4): um CPF e um e-mail por teste, todos novos e pelo link. */
+export const IDENTIDADE = {
+	aprovada: { cpf: '04302512709', email: 'identidade.aprovada@exemplo.com' },
+	recusada: { cpf: '49441597651', email: 'identidade.recusada@exemplo.com' },
+	recarregar: { cpf: '82827941805', email: 'identidade.recarregar@exemplo.com' },
+} as const
