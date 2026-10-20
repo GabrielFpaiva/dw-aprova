@@ -46,6 +46,7 @@ export const TABELAS = [
 	'convite',
 	'envio_de_lead',
 	'lead',
+	'prova_de_vida',
 	'jornada',
 	'consulta_serasa',
 	'cliente',

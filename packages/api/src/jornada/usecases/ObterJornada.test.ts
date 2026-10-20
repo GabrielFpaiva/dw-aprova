@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { TipoRenda } from '@cliente/enums'
 import { RendaDeclarada } from '@cliente/objects'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
@@ -7,6 +7,8 @@ import { Jornada } from '@jornada/entities'
 import { EstadoJornada, TelaId } from '@jornada/enums'
 import { INSTANCE_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
+import { type MockProvaDeVidaProvider, ProvaDeVidaProvider } from '@shared/provaDeVida'
+import { SHARED_REGISTRY } from '@shared/registry'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { CLIENTE_ID, semearCliente, TABELAS, TestBed } from '@test/support'
@@ -16,14 +18,16 @@ describe('ObterJornada', () => {
 	let testBed: TestBed
 	let repository: JornadaRepository
 	let obterJornada: ObterJornada
+	let didit: MockProvaDeVidaProvider
 
 	beforeAll(async () => {
 		testBed = await TestBed.create('integration', {
-			registries: [CLIENTE_REGISTRY, INSTANCE_REGISTRY],
+			registries: [SHARED_REGISTRY, CLIENTE_REGISTRY, INSTANCE_REGISTRY],
 			tables: TABELAS,
 		})
 		repository = testBed.resolve(JornadaRepository)
 		obterJornada = testBed.resolve(ObterJornada)
+		didit = testBed.resolve(ProvaDeVidaProvider)
 	})
 
 	beforeEach(async () => {
@@ -86,7 +90,8 @@ describe('ObterJornada', () => {
 		return jornada
 	}
 
-	it('o informal: documentosExigidos 0 e a tela de explorar, já ao escolher a renda', async () => {
+	// frente 4: o informal ainda manda o comprovante e envia para a análise, na 05C → 05E → 05F
+	it('o informal: documentosExigidos 0, e segue na 05C ao escolher a renda', async () => {
 		await repository.save(await comRenda(TipoRenda.INFORMAL))
 
 		const out = await obterJornada.execute({}, { clienteId: CLIENTE_ID })
@@ -94,7 +99,7 @@ describe('ObterJornada', () => {
 		expect(out.tipoRenda).toBe(TipoRenda.INFORMAL)
 		expect(out.estado).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
 		expect(out.documentosExigidos).toBe(0)
-		expect(out.telaAtual).toBe(TelaId.EXPLORAR)
+		expect(out.telaAtual).toBe(TelaId.DOCUMENTOS_CLT)
 	})
 
 	it('o formal: documentosExigidos 2, e com 1 continua na lista de contracheques', async () => {
@@ -114,11 +119,11 @@ describe('ObterJornada', () => {
 	 * imóveis, e o `estado` diz o que mostrar como aviso. Antes, a tela era a 05G, sem saída.
 	 */
 	/**
-	 * Review da #217 (Codex, P2): o estado que o cliente alcança de verdade depois dos dois contracheques é
-	 * DOCUMENTOS_PENDENTES (ninguém chama `enviarParaAnalise()` em produção). O GET /jornada o manda
-	 * explorar, com o estado e a contagem para o app mostrar o aviso.
+	 * Review da #217 (Codex, P2) mandava explorar com os dois contracheques, porque ninguém chamava
+	 * `enviarParaAnalise()`. Desde a frente 4 o app manda para a análise (`POST /jornada/analise`) depois do
+	 * comprovante: a jornada segue na 05C, e o app acha o sub-passo pelos campos do GET /jornada.
 	 */
-	it('com os dois contracheques enviados, manda explorar, com o estado e a contagem', async () => {
+	it('com os dois contracheques enviados, segue na 05C, com o estado e a contagem', async () => {
 		const jornada = await comRenda(TipoRenda.FORMAL)
 		jornada.registrarDocumentoDeRenda()
 		jornada.registrarDocumentoDeRenda()
@@ -128,7 +133,7 @@ describe('ObterJornada', () => {
 
 		expect(out.estado).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
 		expect(out.documentosEnviados).toBe(2)
-		expect(out.telaAtual).toBe(TelaId.EXPLORAR)
+		expect(out.telaAtual).toBe(TelaId.DOCUMENTOS_CLT)
 	})
 
 	it('com a pré-aprovação em análise, manda explorar e diz o estado para o aviso', async () => {
@@ -145,5 +150,51 @@ describe('ObterJornada', () => {
 
 		expect(out.estado).toBe(EstadoJornada.EM_ANALISE)
 		expect(out.telaAtual).toBe(TelaId.EXPLORAR)
+	})
+
+	describe('sem a Didit configurada (task 29, frente 4)', () => {
+		afterEach(() => {
+			didit.configurado = true
+		})
+
+		it('quem espera a identidade fica no explorar, com o estado de verdade', async () => {
+			for (const preparar of [
+				(j: Jornada) => j.liberadaSemConsulta(),
+				(j: Jornada) => {
+					j.liberadaSemConsulta()
+					j.documentoEnviado()
+				},
+				(j: Jornada) => {
+					j.liberadaSemConsulta()
+					j.identidadeDecidida(false)
+				},
+			]) {
+				await testBed.reset()
+				await semearCliente()
+				const j = Jornada.create({ clienteId: CLIENTE_ID })
+				preparar(j)
+				await repository.save(j)
+				didit.configurado = false
+				expect(await obterJornada.execute({}, { clienteId: CLIENTE_ID })).toMatchObject({
+					estado: j.estado,
+					telaAtual: TelaId.EXPLORAR,
+				})
+			}
+		})
+
+		it('com a Didit, a mesma jornada abre a 04A', async () => {
+			const j = Jornada.create({ clienteId: CLIENTE_ID })
+			j.liberadaSemConsulta()
+			await repository.save(j)
+			expect((await obterJornada.execute({}, { clienteId: CLIENTE_ID })).telaAtual).toBe(
+				TelaId.IDENTIDADE_INTRO,
+			)
+		})
+
+		it('sem a Didit, o que não espera a identidade segue na própria tela', async () => {
+			await repository.save(Jornada.create({ clienteId: CLIENTE_ID }))
+			didit.configurado = false
+			expect((await obterJornada.execute({}, { clienteId: CLIENTE_ID })).telaAtual).toBe(TelaId.ANALISANDO)
+		})
 	})
 })

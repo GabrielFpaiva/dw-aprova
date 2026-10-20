@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import type { Cofre } from '../api/cofre'
@@ -9,6 +9,8 @@ import type { Api } from '../api/rotasDaApi'
 import { Sessao } from '../api/sessao'
 import { CHAVES } from '../contexto'
 import { fluxo } from '../entrada/fluxo'
+import type { FuncoesDeEnvio } from '../lib/envio'
+import { EnvioDeArquivo } from '../ui/EnvioDeArquivo'
 import { criarRouterDoApp } from './arvore'
 
 /**
@@ -288,6 +290,117 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 			root.unmount()
 			raiz.remove()
 			await new Promise(r => setTimeout(r, 50))
+		}
+	})
+})
+
+/**
+ * O envio de arquivo (task 29, frente 4; a 31 reusa), montado com o `QueryClient` como o `main.tsx` o monta: a sessão
+ * que cai no envio vai ao `MutationCache` (revisão do plano, J5), e a trava segura a segunda escolha no mesmo tick.
+ */
+describe('EnvioDeArquivo', () => {
+	const pdf = () => new File([new TextEncoder().encode('%PDF-1.4')], 'rg.pdf', { type: 'application/pdf' })
+
+	async function montarEnvio(funcoes: FuncoesDeEnvio) {
+		const errosDaMutacao: unknown[] = []
+		const errosAvisados: unknown[] = []
+		let concluidos = 0
+		const queryClient = new QueryClient({
+			mutationCache: new MutationCache({ onError: e => void errosDaMutacao.push(e) }),
+		})
+		const { createRoot } = await import('react-dom/client')
+		const raiz = document.createElement('div')
+		document.body.appendChild(raiz)
+		const root = createRoot(raiz)
+		root.render(
+			<StrictMode>
+				<QueryClientProvider client={queryClient}>
+					<EnvioDeArquivo
+						rotulo="Enviar"
+						funcoes={funcoes}
+						aoConcluir={() => {
+							concluidos++
+						}}
+						aoErro={e => void errosAvisados.push(e)}
+					/>
+				</QueryClientProvider>
+			</StrictMode>,
+		)
+		const campo = await esperarAte(() => raiz.querySelector('input[type="file"]') as HTMLInputElement | null)
+		const escolher = (arquivo: File) => {
+			Object.defineProperty(campo, 'files', { value: [arquivo], configurable: true })
+			campo.dispatchEvent(new Event('change', { bubbles: true }))
+		}
+		const desmontar = async () => {
+			root.unmount()
+			raiz.remove()
+			await new Promise(r => setTimeout(r, 20))
+		}
+		return { raiz, escolher, errosDaMutacao, errosAvisados, concluidos: () => concluidos, desmontar }
+	}
+
+	it('duas escolhas no mesmo tick: um envio só, e o botão gira sem desligar', async () => {
+		let iniciados = 0
+		const t = await montarEnvio({
+			iniciar: () => {
+				iniciados++
+				return new Promise(() => {})
+			},
+			confirmar: async () => {},
+		})
+		try {
+			t.escolher(pdf())
+			t.escolher(pdf())
+			await assentar()
+			expect(iniciados).toBe(1)
+			const botao = t.raiz.querySelector('button') as HTMLButtonElement
+			expect(botao.getAttribute('aria-busy')).toBe('true')
+			expect(botao.disabled).toBe(false)
+		} finally {
+			await t.desmontar()
+		}
+	})
+
+	it('a sessão que caiu vai ao MutationCache (a abertura com o aviso), sem erro na linha (J5)', async () => {
+		const t = await montarEnvio({
+			iniciar: async () => {
+				throw new ErroDaApi(401, 'SESSAO_INVALIDA')
+			},
+			confirmar: async () => {},
+		})
+		try {
+			t.escolher(pdf())
+			await esperarAte(() => t.errosDaMutacao.length > 0)
+			expect((t.errosDaMutacao[0] as ErroDaApi).codigo).toBe('SESSAO_INVALIDA')
+			await assentar()
+			expect(t.raiz.querySelector('[role="alert"]')).toBeNull()
+			expect(t.concluidos()).toBe(0)
+			expect(t.errosAvisados).toEqual([])
+		} finally {
+			await t.desmontar()
+		}
+	})
+
+	it('o arquivo que não chegou mostra o texto do código, e o envio que dá certo avisa quem usa', async () => {
+		let confirmacoes = 0
+		const t = await montarEnvio({
+			iniciar: async () => ({ documentoId: 'd1', uploadUrl: 'data:,' }),
+			confirmar: async () => {
+				confirmacoes++
+				if (confirmacoes === 1) throw new ErroDaApi(409, 'DOCUMENTO_NAO_ENVIADO')
+			},
+		})
+		try {
+			t.escolher(pdf())
+			const alerta = await esperarAte(() => t.raiz.querySelector('[role="alert"]'))
+			expect(alerta.textContent).toContain('O arquivo não chegou.')
+			// quem usa pode reagir ao código (a 31-E relê a lista)
+			expect(t.errosAvisados.map(e => (e as ErroDaApi).codigo)).toEqual(['DOCUMENTO_NAO_ENVIADO'])
+			t.escolher(pdf())
+			await esperarAte(() => t.concluidos() === 1)
+			expect(t.raiz.querySelector('[role="alert"]')).toBeNull()
+		} finally {
+			await t.desmontar()
 		}
 	})
 })

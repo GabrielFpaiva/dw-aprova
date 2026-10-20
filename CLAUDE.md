@@ -101,7 +101,7 @@ quebra a injeção em runtime.
 
 ## Estados de passagem e telas do app
 
-Quando um usecase chama um dos métodos de transição dupla (`faceConfirmada()`, `preAprovacaoAprovada()`, `preAprovacaoPendente()`), a entidade faz duas transições atômicas em uma chamada e persiste apenas o estado final. O usecase salva uma vez, após a chamada inteira. A responsabilidade de mostrar a tela de celebração (04G identidade confirmada, 05H pre-aprovacao aprovada, 05I pre-aprovacao pendente) é da aplicação cliente — ela reage ao seu próprio sucesso localmente, sem esperar `GET /jornada`. A jornada responde "onde o cliente parou", não "qual tela pisca agora".
+Quando um usecase chama um dos métodos de transição dupla (`faceConfirmada()`, `preAprovacaoAprovada()`, `preAprovacaoPendente()`, `liberadaDepoisDaRecusa()`), ou o `identidadeDecidida()` da frente 4 (que passa por `DOCUMENTO_ENVIADO` e termina em `IDENTIDADE_CONFIRMADA` ou `FACE_FALHOU`), a entidade faz as transições numa chamada e persiste apenas o estado final. O usecase salva uma vez, após a chamada inteira. A responsabilidade de mostrar a tela de celebração (04G identidade confirmada, 05H pre-aprovacao aprovada, 05I pre-aprovacao pendente) é da aplicação cliente — ela reage ao seu próprio sucesso localmente, sem esperar `GET /jornada`. A jornada responde "onde o cliente parou", não "qual tela pisca agora".
 
 ## Review sem o Codex
 

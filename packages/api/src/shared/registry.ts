@@ -16,6 +16,7 @@ import {
 } from './credito'
 import { EmailProvider, MockEmailProvider, ResendEmailProvider } from './email'
 import { DespachoDeNotificacoes } from './notificacao/despacho'
+import { MockProvaDeVidaProvider, ProvaDeVidaNaoConfigurada, ProvaDeVidaProvider } from './provaDeVida'
 import { FcmPushProvider, MockPushProvider, PushNaoConfigurado, PushProvider } from './push'
 import {
 	CopiaStorage,
@@ -68,6 +69,12 @@ const creditoDeProducao = process.env.SERASA_CLIENT_ID
  * sumiria em silêncio, sem ficar retentável quando a credencial chegasse.
  */
 const pushDeProducao = process.env.FCM_SERVICE_ACCOUNT ? FcmPushProvider : PushNaoConfigurado
+
+/**
+ * A identidade do app (task 29, frente 4) só liga com as três variáveis da Didit. Sem elas, produção recebe a
+ * `ProvaDeVidaNaoConfigurada` (`configurado = false`): o app fica no explorar com a faixa "Em breve", como antes.
+ */
+const provaDeVidaDeProducao = ProvaDeVidaNaoConfigurada
 export const SHARED_REGISTRY: InstanceRegistry = {
 	mock: [
 		{ token: PushProvider, instance: MockPushProvider },
@@ -80,6 +87,7 @@ export const SHARED_REGISTRY: InstanceRegistry = {
 		{ token: RegistroDeAcessoNegado, instance: MockRegistroDeAcessoNegado },
 		{ token: DespachoDeNotificacoes, instance: DespachoDeNotificacoes },
 		{ token: ConsultaCreditoProvider, instance: MockConsultaCreditoProvider },
+		{ token: ProvaDeVidaProvider, instance: MockProvaDeVidaProvider },
 	],
 	integration: [
 		{ token: PushProvider, instance: MockPushProvider },
@@ -92,6 +100,7 @@ export const SHARED_REGISTRY: InstanceRegistry = {
 		{ token: RegistroDeAcessoNegado, instance: DrizzleRegistroDeAcessoNegado },
 		{ token: DespachoDeNotificacoes, instance: DespachoDeNotificacoes },
 		{ token: ConsultaCreditoProvider, instance: MockConsultaCreditoProvider },
+		{ token: ProvaDeVidaProvider, instance: MockProvaDeVidaProvider },
 	],
 	real: [
 		{ token: PushProvider, instance: pushDeProducao },
@@ -104,5 +113,6 @@ export const SHARED_REGISTRY: InstanceRegistry = {
 		{ token: RegistroDeAcessoNegado, instance: DrizzleRegistroDeAcessoNegado },
 		{ token: DespachoDeNotificacoes, instance: DespachoDeNotificacoes },
 		{ token: ConsultaCreditoProvider, instance: creditoDeProducao },
+		{ token: ProvaDeVidaProvider, instance: provaDeVidaDeProducao },
 	],
 }
