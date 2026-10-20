@@ -10,6 +10,7 @@
 		"test:e2e": "playwright test",
 		"test:e2e:2fa": "NEXT_PUBLIC_EXIGIR_2FA=true playwright test",
 		"test:e2e:celular": "playwright test -c playwright.celular.config.ts",
+		"test:api-real": "playwright test -c playwright.api-real.config.ts",
 		"storybook": "storybook dev -p 6006",
 		"storybook:build": "storybook build -o ../../design/fidelity/storybook-static --quiet"
 	},

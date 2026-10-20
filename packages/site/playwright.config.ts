@@ -49,8 +49,14 @@ export default defineConfig({
 	testDir: './e2e',
 	// as stories no celular têm config própria (`playwright.celular.config.ts`), sem o `next dev`;
 	// o percurso da reunião sobe a API de verdade e um banco semeado: também tem config própria
-	// (`playwright.percurso.config.ts`). Aqui, sem API na 3101, ele reprovaria o `test-e2e` do CI.
-	testIgnore: ['storybook/**', 'percurso-da-reuniao.spec.ts', 'percurso-com-correcoes.spec.ts'],
+	// (`playwright.percurso.config.ts`). Aqui, sem API na 3101, ele reprovaria o `test-e2e` do CI. A bateria
+	// de `e2e/api-real/` (task 102.3) também: ela sobe a API e o build de produção (`playwright.api-real.config.ts`).
+	testIgnore: [
+		'storybook/**',
+		'api-real/**',
+		'percurso-da-reuniao.spec.ts',
+		'percurso-com-correcoes.spec.ts',
+	],
 	fullyParallel: true,
 	forbidOnly: !!process.env.CI,
 	retries: process.env.CI ? 1 : 0,

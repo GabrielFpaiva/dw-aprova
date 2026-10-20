@@ -8,6 +8,7 @@ import {
 	entrar,
 	PRIMEIRA_LEVA,
 	pdf,
+	pelaGaveta,
 } from './percurso/comum'
 
 /**
@@ -58,8 +59,8 @@ test.describe('Percurso com correções · devolução e inconformidade', () => 
 
 	test('1–4 · corretor cadastra o cliente, registra interesse e abre a negociação', async () => {
 		await entrar(corretor, CORRETOR.email)
-		await corretor.getByRole('link', { name: 'Clientes' }).click()
-		await corretor.getByRole('button', { name: 'Novo cliente' }).click()
+		await pelaGaveta(corretor, corretor.getByRole('link', { name: 'Clientes' }))
+		await pelaGaveta(corretor, corretor.getByRole('button', { name: 'Novo cliente' }))
 		await corretor.getByRole('textbox', { name: 'Nome completo' }).fill(CLIENTE.nome)
 		await corretor.getByRole('textbox', { name: 'CPF', exact: true }).fill(CLIENTE.cpf)
 		await corretor.getByRole('textbox', { name: 'Telefone' }).fill(CLIENTE.telefone)
@@ -126,7 +127,7 @@ test.describe('Percurso com correções · devolução e inconformidade', () => 
 
 	test('7 · correspondente abre o processo (C02)', async () => {
 		await entrar(correspondente, CORRESPONDENTE.email)
-		await correspondente.getByRole('link', { name: 'Financiamentos' }).click()
+		await pelaGaveta(correspondente, correspondente.getByRole('link', { name: 'Financiamentos' }))
 		await correspondente.getByRole('link', { name: CLIENTE.nome, exact: true }).click()
 		await expect(correspondente).toHaveURL(/\/dwhub\/financiamentos\/[0-9a-f-]{36}$/)
 		processoUrl = correspondente.url()

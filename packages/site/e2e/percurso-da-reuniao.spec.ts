@@ -8,6 +8,7 @@ import {
 	entrar,
 	PRIMEIRA_LEVA,
 	pdf,
+	pelaGaveta,
 } from './percurso/comum'
 
 /**
@@ -64,8 +65,8 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 	})
 
 	test('2 · cadastra o cliente (B14)', async () => {
-		await corretor.getByRole('link', { name: 'Clientes' }).click()
-		await corretor.getByRole('button', { name: 'Novo cliente' }).click()
+		await pelaGaveta(corretor, corretor.getByRole('link', { name: 'Clientes' }))
+		await pelaGaveta(corretor, corretor.getByRole('button', { name: 'Novo cliente' }))
 		await expect(corretor.getByRole('heading', { level: 1, name: 'Novo cliente' })).toBeVisible()
 
 		await corretor.getByRole('textbox', { name: 'Nome completo' }).fill(CLIENTE.nome)
@@ -172,7 +173,7 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 
 		// o processo em documentos recebidos espera a análise de crédito (task 65): a fila o põe em "Analisar
 		// crédito". O percurso entra pela lista de financiamentos, como antes
-		await correspondente.getByRole('link', { name: 'Financiamentos' }).click()
+		await pelaGaveta(correspondente, correspondente.getByRole('link', { name: 'Financiamentos' }))
 		await correspondente.getByRole('link', { name: CLIENTE.nome, exact: true }).click()
 		await expect(correspondente).toHaveURL(/\/dwhub\/financiamentos\/[0-9a-f-]{36}$/)
 		await expect(correspondente.getByRole('heading', { level: 1, name: CLIENTE.nome })).toBeVisible()
@@ -423,7 +424,8 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 
 	test('15 · corretor registra a entrega do imóvel (B08)', async () => {
 		await corretor.goto(negociacaoUrl)
-		await corretor.getByRole('navigation').getByRole('button', { name: 'Atualizar etapa' }).click()
+		// no celular a navbar é gaveta: o "Atualizar etapa" só existe nela
+		await pelaGaveta(corretor, corretor.getByRole('button', { name: 'Atualizar etapa' }))
 		const dialogo = corretor.getByRole('dialog', { name: 'Confirmar entrega do imóvel' })
 		await expect(dialogo).toContainText(`${CLIENTE.nome} · ${EMPREENDIMENTO} · ${ANDAR}`)
 		await dialogo.getByRole('button', { name: 'Confirmar entrega' }).click()

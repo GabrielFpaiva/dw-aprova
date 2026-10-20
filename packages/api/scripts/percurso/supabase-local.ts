@@ -31,6 +31,11 @@ export interface OpcoesDoSupabaseLocal {
 	readonly senha: string
 	/** Quem pode entrar: o e-mail vira `{ id, papel }`, ou `null` quando não há conta ativa. */
 	readonly buscarConta: (email: string) => Promise<{ id: string; papel: string } | null>
+	/**
+	 * Auditoria, lapada 2 (18/10): a Admin API que o aceite do convite chama (`SupabaseContasDeAcesso`). Devolve o id
+	 * da conta nova, ou `null` quando o e-mail já existe. Sem ela, a rota responde 404, como antes.
+	 */
+	readonly criarConta?: (email: string) => Promise<string | null>
 }
 
 const CORS = {
@@ -143,6 +148,13 @@ export function subirSupabaseLocal(opcoes: OpcoesDoSupabaseLocal) {
 		}
 		if (rota[0] === 'logout') return new Response(null, { status: 204, headers: CORS })
 		if (rota[0] === 'factors' && req.method === 'GET') return json([])
+		if (rota[0] === 'admin' && rota[1] === 'users' && req.method === 'POST' && opcoes.criarConta) {
+			const corpo = (await req.json().catch(() => ({}))) as { email?: string }
+			if (!corpo.email) return json({ code: 400, error_code: 'validation_failed', msg: 'sem e-mail' }, 400)
+			const id = await opcoes.criarConta(corpo.email)
+			if (!id) return json({ code: 422, error_code: 'email_exists', msg: 'already been registered' }, 422)
+			return json({ id, email: corpo.email, aud: 'authenticated', role: 'authenticated' })
+		}
 		return json(
 			{ code: 404, error_code: 'not_found', msg: `rota de auth não simulada: ${rota.join('/')}` },
 			404,

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 /**
  * O que os dois percursos contra a API de verdade dividem (`percurso-da-reuniao.spec.ts` e
@@ -43,6 +43,20 @@ export async function comAviso(page: Page, texto: string, acao: () => Promise<un
 		.waitFor({ state: 'visible', timeout: 20_000 })
 	await acao()
 	await aviso
+}
+
+/**
+ * Clica num alvo da barra como uma pessoa no celular (task 102.3, da lapada de 18/10): abaixo de 900 px o menu do
+ * Hub vira gaveta ("Abrir menu"), e o alvo fora de vista pede a gaveta aberta antes. No desktop, só clica.
+ *
+ * Espera a tela antes de decidir: o alvo à vista (desktop) ou o botão da gaveta (celular). Decidir pelo
+ * `isVisible` na hora abria a gaveta que o desktop não tem, quando o link ainda não tinha renderizado.
+ */
+export async function pelaGaveta(page: Page, alvo: Locator): Promise<void> {
+	const menu = page.getByRole('button', { name: 'Abrir menu' })
+	await expect(alvo.or(menu).first()).toBeVisible()
+	if (!(await alvo.first().isVisible())) await menu.click()
+	await alvo.first().click()
 }
 
 export async function entrar(page: Page, email: string): Promise<void> {
