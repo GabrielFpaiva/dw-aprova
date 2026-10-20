@@ -555,8 +555,8 @@ describe('identidade (frente 4)', () => {
 
 	it('o explorar aberto pela seta chama de volta à 04A, e a seta da 04A desfaz, sem empilhar (coordenador, 20/10)', async () => {
 		const { router } = await montarEm('/explorar')
-		await esperarAte(() => naTela('Confirme sua identidade para continuar'))
-		;(await esperarAte(() => botaoPorNome('Confirmar agora'))).click()
+		await esperarAte(() => naTela('Confirme sua identidade para continuar.'))
+		;(await esperarAte(() => botaoPorNome('Confirmar identidade'))).click()
 		await esperarAte(() => naTela('Agora vamos confirmar que é você'))
 		expect(router.state.location.pathname).toBe('/identidade')
 		;(
@@ -571,7 +571,7 @@ describe('identidade (frente 4)', () => {
 		const { router } = await montarEm('/explorar', {
 			consultarSessaoDeIdentidade: () => new Promise(() => {}),
 		})
-		;(await esperarAte(() => botaoPorNome('Confirmar agora'))).click()
+		;(await esperarAte(() => botaoPorNome('Confirmar identidade'))).click()
 		await comecar()
 		await esperarAte(() => naTela('Estamos confirmando sua identidade'))
 		;(

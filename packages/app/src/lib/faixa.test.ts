@@ -39,7 +39,7 @@ describe('a faixa do explorar vem do estado (task 85, frente 4)', () => {
 	})
 
 	it('os textos são os da spec e do pen', () => {
-		expect(TEXTO_DA_FAIXA.CONFIRME_A_IDENTIDADE).toBe('Confirme sua identidade para continuar')
+		expect(TEXTO_DA_FAIXA.CONFIRME_A_IDENTIDADE).toBe('Confirme sua identidade para continuar.')
 		expect(TEXTO_DA_FAIXA.IDENTIDADE_EM_BREVE).toBe(
 			'Em breve você confirma sua identidade por aqui. Enquanto isso, veja os imóveis.',
 		)

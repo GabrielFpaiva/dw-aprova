@@ -16,20 +16,20 @@ type Props = {
 	/** A faixa pelo estado da jornada (`faixaDoExplorar`). */
 	faixa: FaixaDoExplorar | null
 	/**
-	 * A ação da faixa que tem uma: "Ver detalhes" da recusada (a 05J, PR F2) e "Confirmar agora" da identidade (a
-	 * 04A). Sem ela, a faixa fica só com o texto.
+	 * A ação da faixa que tem uma: "Ver detalhes" da recusada (a 05J, PR F2) e "Confirmar identidade" (a 04A). Sem
+	 * ela, a faixa fica só com o texto.
 	 */
 	aoAgirNaFaixa?: () => void
 	aoAbrir: (id: string) => void
 }
 
-/** O ícone, o tom e a ação de cada faixa, como no pen: `b5q7L`, `c3IGs` e `hD8oM`. */
+/** O ícone, o tom e a ação de cada faixa, como no pen: `b5q7L`, `pTiTg`, `c3IGs` e `hD8oM`. */
 const DESENHO_DA_FAIXA: Record<
 	FaixaDoExplorar,
 	{ icone: LucideIcon; tom: 'atencao' | 'informacao'; acao?: string }
 > = {
 	IDENTIDADE_EM_BREVE: { icone: ShieldCheck, tom: 'atencao' },
-	CONFIRME_A_IDENTIDADE: { icone: ShieldCheck, tom: 'atencao', acao: 'Confirmar agora' },
+	CONFIRME_A_IDENTIDADE: { icone: ShieldCheck, tom: 'atencao', acao: 'Confirmar identidade' },
 	EM_ANALISE: { icone: Hourglass, tom: 'informacao' },
 	RECUSADA: { icone: MessageCircle, tom: 'atencao', acao: 'Ver detalhes' },
 }
@@ -37,7 +37,7 @@ const DESENHO_DA_FAIXA: Record<
 export const caminhoDoImovel = (id: string) => `/imoveis/${encodeURIComponent(id)}`
 
 /**
- * 13 · Explorar (`m4I76`) e as variantes com a faixa (`b5q7L`, `c3IGs`, `hD8oM`): a saudação sem nome (o cadastro não tem), a busca por
+ * 13 · Explorar (`m4I76`) e as variantes com a faixa (`b5q7L`, `pTiTg`, `c3IGs`, `hD8oM`): a saudação sem nome (o cadastro não tem), a busca por
  * bairro e a lista de cartões de largura cheia, sem preço, estágio nem selo (a vitrine não traz nenhum, Ruling da PR
  * B). O cabeçalho e a busca ficam; a lista rola por baixo deles, até a barra de baixo.
  */

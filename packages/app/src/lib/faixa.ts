@@ -6,7 +6,7 @@ export type FaixaDoExplorar = 'IDENTIDADE_EM_BREVE' | 'CONFIRME_A_IDENTIDADE' | 
 
 export const TEXTO_DA_FAIXA: Record<FaixaDoExplorar, string> = {
 	IDENTIDADE_EM_BREVE: 'Em breve você confirma sua identidade por aqui. Enquanto isso, veja os imóveis.',
-	CONFIRME_A_IDENTIDADE: 'Confirme sua identidade para continuar',
+	CONFIRME_A_IDENTIDADE: 'Confirme sua identidade para continuar.',
 	EM_ANALISE: 'Estamos analisando seus documentos. A gente avisa por e-mail quando sair.',
 	RECUSADA: 'Por enquanto não conseguimos concluir a sua pré-aprovação. Sua corretora vai falar com você.',
 }
