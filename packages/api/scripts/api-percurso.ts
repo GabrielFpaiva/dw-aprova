@@ -46,6 +46,15 @@ subirSupabaseLocal({
 		)
 		return rows[0] ?? null
 	},
+	// O aceite do convite cria a conta no Auth; aqui, a linha em `auth.users` que a FK de `usuario` pede.
+	async criarConta(email) {
+		const { rows } = await pool.query('select 1 from usuario where lower(email) = lower($1)', [email])
+		if (rows.length > 0) return null
+		const id = crypto.randomUUID()
+		const temAuth = await pool.query(`select to_regclass('auth.users') is not null as existe`)
+		if (temAuth.rows[0]?.existe) await pool.query('insert into auth.users (id) values ($1)', [id])
+		return id
+	},
 })
 console.log(`supabase local ouvindo em http://localhost:${portaSupabase}`)
 

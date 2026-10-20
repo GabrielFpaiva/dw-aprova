@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import { Convite, hashDeToken } from '@equipe/entities'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
 import { ConviteRepository, UsuarioRepository } from '@equipe/repositories'
-import { ConvidarUsuario } from '@equipe/usecases'
+import { ConvidarUsuario, linkDoConvite } from '@equipe/usecases'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import { EmailProvider, type MockEmailProvider } from '@shared/email'
@@ -269,5 +269,23 @@ describe('ConvidarUsuario', () => {
 		)
 
 		expect((error as Error).name).toBe('ZodError')
+	})
+})
+
+/** Task 102.1: o `HUB_URL` com `/dwhub` no fim deixava o link do convite em `/dwhub/dwhub/convite/…` (404). */
+describe('linkDoConvite', () => {
+	const hubUrl = process.env.HUB_URL
+	afterAll(() => {
+		if (hubUrl === undefined) delete process.env.HUB_URL
+		else process.env.HUB_URL = hubUrl
+	})
+
+	it('não repete o /dwhub quando o HUB_URL já termina nele', () => {
+		for (const valor of ['https://www.dwimoveisjp.com.br', 'https://www.dwimoveisjp.com.br/dwhub/']) {
+			process.env.HUB_URL = valor
+			expect(linkDoConvite('tok', EMAIL, 'Novato', Papel.CORRETOR)).toBe(
+				'https://www.dwimoveisjp.com.br/dwhub/convite/tok?email=novato%40dwimoveisjp.com.br&nome=Novato&papel=CORRETOR',
+			)
+		}
 	})
 })

@@ -1,5 +1,15 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test'
-import { ANDAR, CORRESPONDENTE, CORRETOR, EMPREENDIMENTO, entrar, PRIMEIRA_LEVA, pdf } from './percurso/comum'
+import {
+	ANDAR,
+	CORRESPONDENTE,
+	CORRETOR,
+	comAviso,
+	EMPREENDIMENTO,
+	entrar,
+	PRIMEIRA_LEVA,
+	pdf,
+	pelaGaveta,
+} from './percurso/comum'
 
 /**
  * O percurso da reunião de 29/09, de ponta a ponta (spec
@@ -55,8 +65,8 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 	})
 
 	test('2 · cadastra o cliente (B14)', async () => {
-		await corretor.getByRole('link', { name: 'Clientes' }).click()
-		await corretor.getByRole('button', { name: 'Novo cliente' }).click()
+		await pelaGaveta(corretor, corretor.getByRole('link', { name: 'Clientes' }))
+		await pelaGaveta(corretor, corretor.getByRole('button', { name: 'Novo cliente' }))
 		await expect(corretor.getByRole('heading', { level: 1, name: 'Novo cliente' })).toBeVisible()
 
 		await corretor.getByRole('textbox', { name: 'Nome completo' }).fill(CLIENTE.nome)
@@ -133,10 +143,11 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 			await modal
 				.locator('input[type="file"]')
 				.setInputFiles({ ...pdf('documento.pdf'), name: `documento-${i + 1}.pdf` })
-			await modal.getByRole('button', { name: 'Anexar ao processo' }).click()
-			await expect(modal).toHaveCount(0)
 			// ainda não há correspondente na negociação: o aviso não promete que alguém foi avisado
-			await expect(corretor.getByRole('status').last()).toHaveText(`${tipo} anexado.`)
+			await comAviso(corretor, `${tipo} anexado.`, () =>
+				modal.getByRole('button', { name: 'Anexar ao processo' }).click(),
+			)
+			await expect(modal).toHaveCount(0)
 		}
 
 		await expect(corretor.getByRole('tab', { name: 'Documentos 4' })).toBeVisible()
@@ -162,7 +173,7 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 
 		// o processo em documentos recebidos espera a análise de crédito (task 65): a fila o põe em "Analisar
 		// crédito". O percurso entra pela lista de financiamentos, como antes
-		await correspondente.getByRole('link', { name: 'Financiamentos' }).click()
+		await pelaGaveta(correspondente, correspondente.getByRole('link', { name: 'Financiamentos' }))
 		await correspondente.getByRole('link', { name: CLIENTE.nome, exact: true }).click()
 		await expect(correspondente).toHaveURL(/\/dwhub\/financiamentos\/[0-9a-f-]{36}$/)
 		await expect(correspondente.getByRole('heading', { level: 1, name: CLIENTE.nome })).toBeVisible()
@@ -301,8 +312,11 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 			correspondente.waitForEvent('filechooser'),
 			acoes.getByRole('button', { name: 'Liberar formulário' }).click(),
 		])
-		await seletor.setFiles(pdf('documento.pdf'))
-		await expect(correspondente.getByRole('status')).toContainText('Formulário liberado')
+		await comAviso(
+			correspondente,
+			'Formulário liberado. O corretor foi avisado para baixar e levar ao cliente.',
+			() => seletor.setFiles(pdf('documento.pdf')),
+		)
 		await expect(acoes.getByRole('button', { name: 'Trocar formulário' })).toBeVisible()
 		await expect(
 			correspondente
@@ -324,8 +338,9 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 	test('10.2 · registra o formulário assinado recebido (C02)', async () => {
 		await correspondente.goto(processoUrl)
 		const acoes = correspondente.getByRole('region', { name: 'O que fazer agora' })
-		await acoes.getByRole('button', { name: 'Registrar assinado recebido' }).click()
-		await expect(correspondente.getByRole('status')).toContainText('Assinado recebido registrado')
+		await comAviso(correspondente, 'Assinado recebido registrado. O envio ao banco está liberado.', () =>
+			acoes.getByRole('button', { name: 'Registrar assinado recebido' }).click(),
+		)
 		await expect(acoes.getByRole('button', { name: 'Registrar envio externo' })).toBeVisible()
 		await expect(acoes.getByRole('button', { name: 'Trocar formulário' })).toHaveCount(0)
 	})
@@ -339,12 +354,10 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 		const dialogo = correspondente.getByRole('dialog', { name: 'Registrar envio ao banco' })
 		await dialogo.getByLabel('Protocolo').fill(PROTOCOLO)
 		await expect(dialogo.getByLabel('Data do envio')).not.toHaveValue('')
-		await dialogo.getByRole('button', { name: 'Registrar envio' }).click()
-		await expect(dialogo).toHaveCount(0)
-
-		await expect(correspondente.getByRole('status')).toContainText(
-			`Envio registrado com o protocolo ${PROTOCOLO}`,
+		await comAviso(correspondente, `Envio registrado com o protocolo ${PROTOCOLO}.`, () =>
+			dialogo.getByRole('button', { name: 'Registrar envio' }).click(),
 		)
+		await expect(dialogo).toHaveCount(0)
 		await expect(correspondente.getByRole('heading', { level: 1 })).toContainText(PROTOCOLO)
 		await expect(
 			correspondente
@@ -411,7 +424,8 @@ test.describe('Percurso da reunião · corretor e correspondente', () => {
 
 	test('15 · corretor registra a entrega do imóvel (B08)', async () => {
 		await corretor.goto(negociacaoUrl)
-		await corretor.getByRole('navigation').getByRole('button', { name: 'Atualizar etapa' }).click()
+		// no celular a navbar é gaveta: o "Atualizar etapa" só existe nela
+		await pelaGaveta(corretor, corretor.getByRole('button', { name: 'Atualizar etapa' }))
 		const dialogo = corretor.getByRole('dialog', { name: 'Confirmar entrega do imóvel' })
 		await expect(dialogo).toContainText(`${CLIENTE.nome} · ${EMPREENDIMENTO} · ${ANDAR}`)
 		await dialogo.getByRole('button', { name: 'Confirmar entrega' }).click()

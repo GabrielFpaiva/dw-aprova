@@ -1,5 +1,15 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test'
-import { ANDAR, CORRESPONDENTE, CORRETOR, EMPREENDIMENTO, entrar, PRIMEIRA_LEVA, pdf } from './percurso/comum'
+import {
+	ANDAR,
+	CORRESPONDENTE,
+	CORRETOR,
+	comAviso,
+	EMPREENDIMENTO,
+	entrar,
+	PRIMEIRA_LEVA,
+	pdf,
+	pelaGaveta,
+} from './percurso/comum'
 
 /**
  * Task 50, item 1 (decisão de 12/10: spec à parte, a mesma config do percurso). O caminho de
@@ -49,8 +59,8 @@ test.describe('Percurso com correções · devolução e inconformidade', () => 
 
 	test('1–4 · corretor cadastra o cliente, registra interesse e abre a negociação', async () => {
 		await entrar(corretor, CORRETOR.email)
-		await corretor.getByRole('link', { name: 'Clientes' }).click()
-		await corretor.getByRole('button', { name: 'Novo cliente' }).click()
+		await pelaGaveta(corretor, corretor.getByRole('link', { name: 'Clientes' }))
+		await pelaGaveta(corretor, corretor.getByRole('button', { name: 'Novo cliente' }))
 		await corretor.getByRole('textbox', { name: 'Nome completo' }).fill(CLIENTE.nome)
 		await corretor.getByRole('textbox', { name: 'CPF', exact: true }).fill(CLIENTE.cpf)
 		await corretor.getByRole('textbox', { name: 'Telefone' }).fill(CLIENTE.telefone)
@@ -117,7 +127,7 @@ test.describe('Percurso com correções · devolução e inconformidade', () => 
 
 	test('7 · correspondente abre o processo (C02)', async () => {
 		await entrar(correspondente, CORRESPONDENTE.email)
-		await correspondente.getByRole('link', { name: 'Financiamentos' }).click()
+		await pelaGaveta(correspondente, correspondente.getByRole('link', { name: 'Financiamentos' }))
 		await correspondente.getByRole('link', { name: CLIENTE.nome, exact: true }).click()
 		await expect(correspondente).toHaveURL(/\/dwhub\/financiamentos\/[0-9a-f-]{36}$/)
 		processoUrl = correspondente.url()
@@ -154,12 +164,10 @@ test.describe('Percurso com correções · devolução e inconformidade', () => 
 		await modal
 			.locator('input[type="file"]')
 			.setInputFiles({ ...pdf('documento.pdf'), name: 'identidade-nova.pdf' })
-		await modal.getByRole('button', { name: 'Anexar ao processo' }).click()
-		await expect(modal).toHaveCount(0)
-
-		await expect(corretor.getByRole('status').last()).toHaveText(
-			`${IDENTIDADE} anexado. O correspondente foi avisado.`,
+		await comAviso(corretor, `${IDENTIDADE} anexado. O correspondente foi avisado.`, () =>
+			modal.getByRole('button', { name: 'Anexar ao processo' }).click(),
 		)
+		await expect(modal).toHaveCount(0)
 		await expect(corretor.locator('.dwhub-linha-documento', { hasText: IDENTIDADE })).toContainText(
 			'Em revisão',
 		)
@@ -228,10 +236,14 @@ test.describe('Percurso com correções · devolução e inconformidade', () => 
 			correspondente.waitForEvent('filechooser'),
 			agora.getByRole('button', { name: 'Liberar formulário' }).click(),
 		])
-		await seletor.setFiles(pdf('documento.pdf'))
-		await expect(correspondente.getByRole('status')).toContainText('Formulário liberado')
-		await agora.getByRole('button', { name: 'Registrar assinado recebido' }).click()
-		await expect(correspondente.getByRole('status')).toContainText('Assinado recebido registrado')
+		await comAviso(
+			correspondente,
+			'Formulário liberado. O corretor foi avisado para baixar e levar ao cliente.',
+			() => seletor.setFiles(pdf('documento.pdf')),
+		)
+		await comAviso(correspondente, 'Assinado recebido registrado. O envio ao banco está liberado.', () =>
+			agora.getByRole('button', { name: 'Registrar assinado recebido' }).click(),
+		)
 
 		await agora.getByRole('button', { name: 'Registrar envio externo' }).click()
 		const envio = correspondente.getByRole('dialog', { name: 'Registrar envio ao banco' })

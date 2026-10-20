@@ -14,7 +14,8 @@ export function prepararAmbienteDoPercurso(
 ): void {
 	env.PORT ??= '3201'
 	env.CORS_ORIGINS ??= 'http://localhost:3200'
-	env.HUB_URL ??= `${env.CORS_ORIGINS.split(',')[0]}/dwhub`
+	// só a origem: quem monta o link põe o `/dwhub` (task 102.1; com ele aqui, o convite ia a `/dwhub/dwhub/…`)
+	env.HUB_URL ??= env.CORS_ORIGINS.split(',')[0]
 
 	env.AUTH_JWT_SECRET = SEGREDO_JWT_DO_PERCURSO
 	env.CLIENTE_TOKEN_SECRET = 'segredo-do-token-de-cliente-do-percurso-local'

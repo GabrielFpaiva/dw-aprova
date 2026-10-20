@@ -25,15 +25,47 @@ Ele refaz o caminho com as duas voltas que o percurso da reunião não tem:
 Os dois specs rodam juntos em cerca de 1 min. Se a C02 e a C05 ignorarem a correção pendente, o 12a
 falha.
 
+## A bateria contra a API de verdade (task 102.3)
+
+`bun run test:api-real`, de dentro de `packages/site`, roda os dois percursos e os testes de `e2e/api-real/`
+no mesmo ambiente, com o site em **build de produção** (`next build` com as `NEXT_PUBLIC_*` do ambiente, e
+`next start`). Nasceu da lapada 2 da auditoria de 18/10 (`playwright.api-real.config.ts`):
+
+- **`desvios.spec.ts`** · os caminhos fora da venda feliz: visita (agendar, reagendar, cancelar), crédito
+  recusado, desistência, desativar corretor passando a carteira, troca de papel, convite até criar a senha
+  e entrar, pedido do titular (LGPD), download carimbado com finalidade e meta do corretor. Um teste por
+  cenário, independentes entre si.
+- **`isolamento.spec.ts`** · outro corretor, outra correspondente, o financeiro e alguém sem sessão tentam
+  abrir o cliente, a negociação, o processo e os documentos da venda, pela tela e direto na API.
+- **`volume.spec.ts`** · fora do padrão (`TESTES=volume`): 600 clientes, 500 leads e 300 interesses
+  (`scripts/auditoria/seed-volume.ts`), e quanto cada tela leva para ficar pronta.
+
+As contas a mais (um corretor sem carteira, uma correspondente indisponível) saem de
+`packages/api/scripts/auditoria/seed-lapada.ts`. O Supabase de mentira atende também a Admin API que o aceite
+do convite chama (`POST /auth/v1/admin/users`).
+
+| Variável | O quê |
+|---|---|
+| `DISPOSITIVO` | `chrome` (padrão), `safari` (WebKit de mesa), `iphone` (WebKit, iPhone 14) ou `android` (Chromium, Pixel 7). No celular, os percursos abrem o menu ☰ quando o link não está à vista (`pelaGaveta`, em `percurso/comum.ts`). |
+| `TESTES` | os grupos, separados por vírgula: `percurso`, `desvios`, `isolamento` (os três por padrão; no `iphone` e no `android`, só `percurso`, porque os outros clicam na navbar de mesa) e `volume`. A ordem é **percursos → isolamento → desvios**, por projetos que dependem um do outro: os dois últimos leem a venda que os percursos deixam, e os desvios mexem nas contas que o isolamento usa (desativam o Bruno, trocam o papel da Carla). Pedir um deles roda os percursos antes. |
+| `API_REAL_SEM_BUILD=1` | reaproveita o último build, nas rodadas em seguida |
+
+Portas 3400 (site), 3401 (API) e 3402 (Supabase de mentira). Os percursos de `playwright.percurso.config.ts`
+continuam o caminho rápido, com `next dev`. A config padrão ignora `e2e/api-real/`. O CI não roda esta
+bateria: ela é local (decisão em aberto da 102.3).
+
 ## Como rodar
 
 Postgres local na 5437, com um banco **local** já migrado. De dentro de `packages/site`:
 
 ```sh
-PERCURSO_DATABASE_URL='postgres://postgres:postgres@127.0.0.1:5437/<banco local>' \
-  flock /tmp/claude-0/e2e.lock env NODE_USE_ENV_PROXY=1 \
-  bun x playwright test -c playwright.percurso.config.ts
+bun run test:percurso    # os dois percursos, com next dev
+bun run test:api-real    # a bateria inteira, com o build de produção (abaixo)
 ```
+
+Os dois comandos tomam a trava do Postgres 5437 (`/tmp/dw-aprova-5437.lock`) antes do Playwright e a soltam no
+fim, no erro e no Ctrl+C, pelo `packages/app/e2e/rodar.ts`: a semente trunca o mesmo banco que a bateria da API e
+o e2e do app usam (review da task 102). `PERCURSO_DATABASE_URL` aponta outro banco local.
 
 Sem `PERCURSO_DATABASE_URL`, usa o banco `postgres` local (o mesmo que a bateria da API trunca).
 Na 5437 de hoje, o Postgres é o do Supabase local. Lá, `usuario.id` tem FK para `auth.users` (migration
