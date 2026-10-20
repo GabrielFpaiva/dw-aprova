@@ -202,6 +202,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   (os de antes da 0074), e o reenvio estendia o prazo. A condição que libera a credencial é conferida no passo que
   a emite, depois de travar a linha e antes de contar tentativa. *Codex na #272, `VerificarCodigo` →
   `TERMOS_DESATUALIZADOS`.*
+- **Régua lida sem trava na transação que decide por ela.** O `conferirLevas` lia a renda e o estado civil com
+  `findById`: com a declaração em voo (`FOR UPDATE`, ainda sem commit), a análise conferia a leva da renda velha e
+  passava sem o extrato que a nova pede. Quem decide pelo perfil o lê com trava: `findByIdCompartilhado` (`FOR
+  SHARE`) espera quem reescreve e não segura o filho novo da FK, que pede só `KEY SHARE`. *Codex na #297,
+  `conferirLevas`.*
 
 ### 2. A mesma regra em dois lugares
 
@@ -387,6 +392,14 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   banco) não entra na etiqueta nem na contagem das telas antes dela: a carteira punha todo cliente de renda formal em
   "Documentos" no lugar de "Simulação pronta". E o contrário: onde a escrita cobra do corretor, o próximo passo dele
   não diz "com o correspondente". *Review da task 105, `EXIGENCIAS_DO_PERFIL` e `documentacaoQueFalta`.*
+- **A contagem em SQL com outra régua de "chegou".** A carteira contava `situacao <> 'DEVOLVIDO'`, só da
+  negociação; o `oQueFalta` e o próximo passo contam `AGUARDANDO_REVISAO` e `APROVADO`, com os do onboarding. O
+  envio em curso tirava o cliente de "Documentos", e a identidade que veio da Didit o deixava lá. O SQL copia a
+  régua do domínio inteira, situações e escopo, com um teste para cada borda. *Codex na #297, `carteiraDe`.*
+- **Rótulo pela etapa, e não pelo que falta.** O card do B16 dizia "Anexar a segunda leva" para toda falta na
+  assinatura, e a renda trocada ali abre vaga na primeira. O texto que nomeia o que falta deriva do que falta
+  (`faltaSoASegundaLeva`, pela `levaDo` da API), não da etapa em que a falta aparece. *Codex na #297,
+  `proximoPasso`.*
 
 ### 3. Estado assíncrono na tela
 
