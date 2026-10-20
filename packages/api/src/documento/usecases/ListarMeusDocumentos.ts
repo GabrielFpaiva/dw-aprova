@@ -56,9 +56,18 @@ export class ListarMeusDocumentos extends Handler<
 		const clienteId = ctx.clienteId
 		const ativa = await this.negociacoes.findAtivaDoCliente(clienteId, ctx.tx)
 		if (!ativa) throw new BaseError<NegociacaoErrors>('NEGOCIACAO_NAO_ENCONTRADA')
-		const renda = (await this.clientes.findById(clienteId, ctx.tx))?.renda?.tipo ?? null
+		const cliente = await this.clientes.findById(clienteId, ctx.tx)
 		const documentos = await this.documentos.findDoCliente(clienteId, ctx.tx)
 		const abertas = await abertasDoCliente(this.documentos, clienteId, documentos, ctx.tx)
-		return { itens: documentosNoApp({ renda, documentos, negociacaoId: ativa.id.value, abertas }) }
+		return {
+			itens: documentosNoApp({
+				renda: cliente?.renda?.tipo ?? null,
+				// a certidão da segunda leva sai do estado civil (task 105)
+				estadoCivil: cliente?.estadoCivil ?? null,
+				documentos,
+				negociacaoId: ativa.id.value,
+				abertas,
+			}),
+		}
 	}
 }

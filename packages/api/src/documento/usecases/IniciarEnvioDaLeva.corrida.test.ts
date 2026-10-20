@@ -76,8 +76,9 @@ describe('IniciarEnvioDaLeva · corrida', () => {
 			)
 
 	it('dois toques ao mesmo tempo: uma intenção só, e a mesma volta aos dois', async () => {
-		await renda('INFORMAL')
-		const pedido = { ...ARQUIVO, tipo: TipoDocumento.EXTRATO_BANCARIO }
+		// task 105: a vaga única da segunda leva é o FGTS de quem tem carteira assinada
+		await renda('FORMAL')
+		const pedido = { ...ARQUIVO, tipo: TipoDocumento.FGTS }
 		const [a, b] = await Promise.all([
 			usecase.execute(pedido, { clienteId: CLIENTE_ID }),
 			usecase.execute(pedido, { clienteId: CLIENTE_ID }),

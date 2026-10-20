@@ -1,4 +1,4 @@
-import type { TipoRenda } from '@cliente/enums'
+import type { EstadoCivil, TipoRenda } from '@cliente/enums'
 import type { Documento } from '@documento/entities'
 import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
 import { type ItemDoChecklist, montarChecklist } from './Checklist'
@@ -36,6 +36,8 @@ const SITUACAO: Partial<Record<SituacaoDocumento, SituacaoDoDocumentoNoApp>> = {
 
 interface DadosDaLista {
 	renda: TipoRenda | null
+	/** Decide a certidão da segunda leva (task 105); nulo, a leva sai sem certidão. */
+	estadoCivil: EstadoCivil | null
 	/** Os documentos do cliente, do mais recente para o mais antigo (`findDoCliente`). */
 	documentos: readonly Documento[]
 	negociacaoId: string
@@ -53,9 +55,9 @@ const doAppNaNegociacao = (d: Documento, negociacaoId: string) =>
  * o Hub vê preenchida o app também vê.
  */
 function vagasDoApp(dados: DadosDaLista): ItemDoChecklist<Documento>[] {
-	const { renda, documentos, negociacaoId, abertas } = dados
+	const { renda, estadoCivil, documentos, negociacaoId, abertas } = dados
 	const vagas = (leva: 'PRIMEIRA' | 'SEGUNDA') =>
-		montarChecklist(exigencias(leva, renda), documentos, negociacaoId, abertas)
+		montarChecklist(exigencias(leva, { renda, estadoCivil }), documentos, negociacaoId, abertas)
 	const primeira = vagas('PRIMEIRA').filter(
 		v =>
 			v.documento &&

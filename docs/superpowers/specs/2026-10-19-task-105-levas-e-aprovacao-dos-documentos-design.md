@@ -52,10 +52,11 @@ Hoje o sistema diverge em três pontos:
   (`VerificarCodigo.ts:190`), os que vieram de lead (`CadastrarLeadPeloHub.ts:98`, `VincularLeadAoCliente.ts:234`).
   Nada edita o estado civil depois do cadastro. Por isso a B09 ganha o **"Declarar estado civil"**, no espelho do
   "Declarar renda".
-- **O app não muda nesta task** (tasks 29 e 31, do Gabriel). A entrada continua pedindo só os contracheques, e o
-  extrato do autônomo chega pelo corretor. A 31 lê a segunda leva (`exigencias('SEGUNDA', renda)` no plano dela):
-  a assinatura nova de `exigencias` **não compila** do jeito antigo, de propósito, para a certidão não sumir em
-  silêncio da lista do app.
+- **A entrada do app não muda** (task 29, do Gabriel): continua pedindo só os contracheques, e o extrato do autônomo
+  chega pelo corretor. A 31 lê a segunda leva: a assinatura nova de `exigencias` **não compila** do jeito antigo, de
+  propósito, para a certidão não sumir em silêncio da lista do app. Como a #291 entrou na `main` antes desta task, a
+  branch passa o estado civil ao `DocumentosNoApp` (`ListarMeusDocumentos` e `IniciarEnvioDaLeva`): o app mostra a
+  certidão e o FGTS na segunda leva, e o extrato do informal, agora da primeira, fica com o corretor.
 
 ## A regra
 
