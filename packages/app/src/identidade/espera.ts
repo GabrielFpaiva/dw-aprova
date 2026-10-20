@@ -16,6 +16,8 @@ type Opcoes = {
 	agora?: () => number
 	/** Desligado no cleanup do efeito da 04E (revisão do plano, J3). */
 	sinal?: AbortSignal
+	/** O prazo de cada consulta (o que resta dos 2 minutos), que acorda cedo quando o sinal desliga. Os testes trocam. */
+	prazo?: (ms: number, sinal: AbortSignal) => Promise<void>
 }
 
 /** Dorme o intervalo, mas acorda na hora se a tela sair: o laço não fica 3 s pendurado depois do Voltar. */
@@ -44,6 +46,7 @@ export async function esperarDecisao(
 		limiteMs = LIMITE_DA_ESPERA_MS,
 		sinal,
 		dormir = dormirDeVerdade(sinal),
+		prazo = (ms, s) => dormirDeVerdade(s)(ms),
 		// o relógio monotônico: o do aparelho ajustado no meio não encurta nem estica os 2 minutos (revisar-pr, #189)
 		agora = () => performance.now(),
 	}: Opcoes = {},
@@ -51,14 +54,25 @@ export async function esperarDecisao(
 	const inicio = agora()
 	for (;;) {
 		if (sinal?.aborted) return 'PAROU'
+		// a consulta corre contra o que resta do prazo e contra a saída da tela: o pedido sem resposta (rede ruim; o `pedir`
+		// não tem prazo) não segura os 2 minutos (revisão da #301)
+		const desta = new AbortController()
+		const parar = () => desta.abort()
+		sinal?.addEventListener('abort', parar, { once: true })
 		try {
-			const situacao = await consultar()
+			const restante = Math.max(limiteMs - (agora() - inicio), 0)
+			const situacao = await Promise.race([consultar(), prazo(restante, desta.signal).then(() => null)])
 			if (sinal?.aborted) return 'PAROU'
+			if (situacao === null) return 'DEMOROU'
 			if (situacao !== 'AGUARDANDO') return situacao
 		} catch (erro) {
 			if (sinal?.aborted) return 'PAROU'
 			// sem rede, a espera continua; erro da API (sessão que acabou) sobe para a rota
 			if (!(erro instanceof ErroDeRede)) throw erro
+		} finally {
+			// o prazo desta consulta não fica pendurado
+			sinal?.removeEventListener('abort', parar)
+			desta.abort()
 		}
 		if (agora() - inicio >= limiteMs) return 'DEMOROU'
 		await dormir(intervaloMs)

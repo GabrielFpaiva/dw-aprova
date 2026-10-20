@@ -588,4 +588,55 @@ describe('identidade (frente 4)', () => {
 		await esperarAte(() => router.state.location.pathname === '/identidade')
 		await esperarAte(() => naTela('Agora vamos confirmar que é você'))
 	})
+
+	/** Revisão da #301: a leitura da última sessão que falha (rede, 5xx) não vira o texto do rosto. */
+	it('a 04H sem motivo, com a leitura da última sessão falhando, vai à tela de erro e não ao rosto', async () => {
+		await montarEm('/identidade/nao-confirmada', {
+			consultarSessaoDeIdentidade: async () => {
+				throw new ErroDaApi(503, 'PROVA_DE_VIDA_INDISPONIVEL')
+			},
+		})
+		await esperarAte(() => naTela('Tentar de novo') && !naTela('Não conseguimos confirmar seu rosto'))
+		expect(naTela('Não conseguimos confirmar seu rosto')).toBe(false)
+	})
+
+	it('sem sessão de identidade (jornada antiga), a 04H sem motivo mostra a do rosto', async () => {
+		await montarEm('/identidade/nao-confirmada', {
+			consultarSessaoDeIdentidade: async () => {
+				throw new ErroDaApi(404, 'SESSAO_DE_IDENTIDADE_NAO_ENCONTRADA')
+			},
+		})
+		await esperarAte(() => naTela('Não conseguimos confirmar seu rosto'))
+	})
+
+	/** Revisão da #301: o Voltar com a sessão sendo aberta não deixa o modal da Didit abrir por cima do explorar. */
+	it('a seta com o "Começar" no ar: a verificação não abre depois', async () => {
+		let soltar: (v: unknown) => void = () => {}
+		let verificou = 0
+		const api = {
+			obterJornada: async () => JORNADA_NA_04A,
+			vitrine: async () => ({ empreendimentos: [] }),
+			abrirSessaoDeIdentidade: () =>
+				new Promise(r => {
+					soltar = r
+				}),
+		} as unknown as Api
+		const montado = await montar(api, '/identidade', {
+			sessao: sessaoQueCai().sessao,
+			verificar: async () => {
+				verificou++
+				return 'cancelada'
+			},
+		})
+		desmontar = montado.desmontar
+		await comecar()
+		;(
+			await esperarAte(() => document.querySelector<HTMLButtonElement>('button[aria-label="Voltar"]'))
+		).click()
+		await esperarAte(() => montado.router.state.location.pathname === '/explorar')
+		await assentar()
+		soltar({ url: 'mock:s', provedor: 'MOCK' })
+		await assentar()
+		expect(verificou).toBe(0)
+	})
 })

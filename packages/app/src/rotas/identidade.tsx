@@ -55,10 +55,19 @@ export function RotaDaIdentidade(): JSX.Element {
 	const [aceito, setAceito] = useState(false)
 	const [erro, setErro] = useState<string>()
 	const abrir = useMutation({ mutationFn: () => api.abrirSessaoDeIdentidade() })
+	// a seta com a sessão sendo aberta: a resposta que chega depois não abre o modal por cima do explorar (revisão da #301)
+	const montada = useRef(true)
+	useEffect(() => {
+		montada.current = true
+		return () => {
+			montada.current = false
+		}
+	}, [])
 	const comecar = useAcaoUnica(async () => {
 		setErro(undefined)
 		try {
 			const { url, provedor } = await abrir.mutateAsync()
+			if (!montada.current) return
 			const fim = await verificar(provedor, url)
 			if (fim === 'concluida') await navegar({ to: '/identidade/espera', replace: true, state: mesmoAtras })
 			else if (fim === 'falhou') setErro('A verificação não abriu. Tente de novo.')
@@ -174,6 +183,14 @@ export function RotaDaIdentidadeNaoConfirmada(): JSX.Element {
 		queryFn: () => api.consultarSessaoDeIdentidade(),
 		enabled: !daUrl,
 	})
+	// a leitura que falha (rede, 5xx) vai à tela de erro da rota, e não ao texto do rosto (revisão da #301); só a jornada
+	// antiga, sem sessão de identidade, fica com o do rosto
+	if (
+		!daUrl &&
+		ultima.error &&
+		!(ultima.error instanceof ErroDaApi && ultima.error.codigo === 'SESSAO_DE_IDENTIDADE_NAO_ENCONTRADA')
+	)
+		throw ultima.error
 	const motivo =
 		daUrl ?? (ultima.isPending ? undefined : ((ultima.data && MOTIVO[ultima.data.situacao]) ?? 'rosto'))
 	// enquanto lê, só a barra: o texto errado não pisca

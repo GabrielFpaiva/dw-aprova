@@ -3,6 +3,7 @@ import { ErroDaApi, ErroDeRede } from '../api/erros'
 import type { SituacaoDaIdentidade } from '../api/tipos'
 import { esperarDecisao } from './espera'
 
+/** O relógio de mentira; o prazo de cada consulta não corre sozinho (só a consulta que nunca responde o usa). */
 const relogio = () => {
 	let t = 0
 	return {
@@ -10,6 +11,8 @@ const relogio = () => {
 		dormir: async (ms: number) => {
 			t += ms
 		},
+		prazo: (_ms: number, sinal: AbortSignal) =>
+			new Promise<void>(acordar => sinal.addEventListener('abort', () => acordar(), { once: true })),
 	}
 }
 
@@ -74,5 +77,27 @@ describe('a espera da decisão (04E)', () => {
 			return 'ROSTO_NAO_CONFIRMADO'
 		}
 		expect(await esperarDecisao(consultar, { ...r, sinal: sinal.signal })).toBe('PAROU')
+	})
+
+	/** Revisão da #301: a consulta pendurada (rede ruim, sem prazo no `pedir`) não segura os 2 minutos. */
+	it('a consulta que nunca responde vira DEMOROU no prazo', async () => {
+		const r = relogio()
+		// o prazo que acaba na hora: a consulta pendurada perde a corrida
+		expect(
+			await esperarDecisao(() => new Promise<SituacaoDaIdentidade>(() => {}), {
+				...r,
+				prazo: async () => {},
+			}),
+		).toBe('DEMOROU')
+	})
+
+	it('a consulta pendurada também para quando a tela sai', async () => {
+		const sinal = new AbortController()
+		const espera = esperarDecisao(() => new Promise<SituacaoDaIdentidade>(() => {}), {
+			sinal: sinal.signal,
+			dormir: () => new Promise<void>(() => {}),
+		})
+		sinal.abort()
+		expect(await espera).toBe('PAROU')
 	})
 })
