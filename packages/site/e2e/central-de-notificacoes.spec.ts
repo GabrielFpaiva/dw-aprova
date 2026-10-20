@@ -443,4 +443,51 @@ test.describe('foco depois da ação (revisão 1, classe §6)', () => {
 		await expect(page.locator('.dwhub-filtros')).toHaveCount(0)
 		expect(await focoNaTela(page)).toBe(true)
 	})
+
+	test('foco depois da ação: o seletor de tipo some e o foco vai à lista', async ({ page }) => {
+		// só um tipo com aviso dentro de Documentos: ao voltar a "Todos os tipos", o seletor de tipo não tem o que escolher
+		const retornoDaCaixa: Aviso = {
+			...DO_GERENTE[1],
+			id: 'g3',
+			tipo: 'RETORNO_DA_CAIXA',
+			titulo: 'Caixa respondeu a simulação',
+		}
+		await montarApi(page, 'GERENTE', [DO_GERENTE[0], retornoDaCaixa])
+		await entrar(page)
+		await page.goto('/dwhub/notificacoes?assunto=documentos&tipo=DOCUMENTO_PARA_REVISAR')
+		await expect(linha(page, 'Documento para revisar')).toBeVisible()
+
+		const gatilhoDoTipo = page.getByRole('button', { name: /^Filtrar por tipo/ })
+		await gatilhoDoTipo.focus()
+		await page.keyboard.press('Enter')
+		const opcao = page.getByRole('option', { name: /^Todos os tipos/ })
+		await expect(opcao).toBeVisible()
+		await opcao.focus()
+		await page.keyboard.press('Enter')
+
+		await expect(gatilhoDoTipo).toHaveCount(0)
+		await expect(page.getByRole('button', { name: /^Filtrar por assunto/ })).toBeVisible()
+		expect(await focoNaTela(page)).toBe(true)
+	})
+
+	test('foco depois da ação: o "Ver mais" some na última página e o foco vai à lista', async ({ page }) => {
+		const avisos: Aviso[] = Array.from({ length: 51 }, (_, i) => ({
+			...AVISO_SEM_DESTINO,
+			id: `v${i + 1}`,
+			titulo: `Aviso numero ${i + 1}`,
+			criadaEm: minutosAtras(i + 1),
+		}))
+		await montarApi(page, 'CORRESPONDENTE', avisos)
+		await entrar(page)
+		await page.goto('/dwhub/notificacoes?aba=todas')
+		const verMais = page.getByRole('button', { name: 'Ver mais' })
+		await expect(verMais).toBeVisible()
+		await expect(linha(page, 'Aviso numero 50')).toBeVisible()
+		await verMais.focus()
+		await page.keyboard.press('Enter')
+
+		await expect(linha(page, 'Aviso numero 51')).toBeVisible()
+		await expect(verMais).toHaveCount(0)
+		expect(await focoNaTela(page)).toBe(true)
+	})
 })
