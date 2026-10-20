@@ -29329,6 +29329,328 @@
           "width": "fill_container"
         }
       ]
+    },
+    {
+      "type": "frame",
+      "id": "pTiTg",
+      "x": 4510,
+      "y": 2477,
+      "name": "13 · Explorar — confirme a identidade",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "cZA0k",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "type": "frame",
+          "id": "Qtcti",
+          "name": "Cabecalho",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 2,
+          "padding": [
+            4,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "mI7pB",
+              "name": "Linha",
+              "width": "fill_container",
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "Q9de3",
+                  "name": "Saudacao",
+                  "fill": "$ink",
+                  "content": "Olá!",
+                  "fontFamily": "$font",
+                  "fontSize": 32,
+                  "fontWeight": "700",
+                  "letterSpacing": -0.5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "XfC3i",
+          "name": "Faixa",
+          "width": "fill_container",
+          "layout": "vertical",
+          "padding": [
+            14,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "id": "i1U5k",
+              "type": "ref",
+              "ref": "J5DP1Q",
+              "name": "Aviso — confirme a identidade",
+              "width": "fill_container",
+              "fill": "$warn-soft",
+              "descendants": {
+                "XjHah": {
+                  "fill": "$warn-text",
+                  "icon": "shield-check"
+                },
+                "fZvsg": {
+                  "type": "frame",
+                  "id": "zen4s",
+                  "name": "Textos",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "ngMMc",
+                      "name": "Texto",
+                      "fill": "$warn-text",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Confirme sua identidade para continuar.",
+                      "lineHeight": 1.4,
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "cOo3V",
+                      "name": "Confirmar identidade",
+                      "fill": "$warn-text",
+                      "content": "Confirmar identidade",
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "800"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "iAb5T",
+          "name": "Busca",
+          "width": "fill_container",
+          "gap": 12,
+          "padding": [
+            18,
+            24,
+            0,
+            24
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "id": "SrgF4",
+              "name": "Campo",
+              "width": "fill_container",
+              "height": 52,
+              "fill": "$surface-warm",
+              "cornerRadius": 14,
+              "gap": 10,
+              "padding": [
+                0,
+                16
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "Vrpaj",
+                  "name": "Icone",
+                  "width": 20,
+                  "height": 20,
+                  "icon": "search",
+                  "library": "lucide",
+                  "fill": "$ink-mute"
+                },
+                {
+                  "type": "text",
+                  "id": "EquAq",
+                  "name": "Placeholder",
+                  "fill": "$ink-mute",
+                  "content": "Buscar por bairro",
+                  "fontFamily": "$font",
+                  "fontSize": 17,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "vuwUc",
+          "name": "Catalogo",
+          "clip": true,
+          "width": "fill_container",
+          "height": "fill_container",
+          "layout": "vertical",
+          "gap": 24,
+          "padding": [
+            22,
+            0,
+            0,
+            0
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "jbF3Y",
+              "name": "Secao Todos os apartamentos",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 14,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "YHGhL",
+                  "name": "Cabecalho",
+                  "width": "fill_container",
+                  "padding": [
+                    0,
+                    24
+                  ],
+                  "justifyContent": "space_between",
+                  "alignItems": "end",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "RrB2x",
+                      "name": "Titulo",
+                      "fill": "$ink",
+                      "content": "Todos os apartamentos",
+                      "fontFamily": "$font",
+                      "fontSize": 21,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "PERaE",
+                      "name": "Contagem",
+                      "fill": "$ink-mute",
+                      "content": "18 imóveis",
+                      "fontFamily": "$font",
+                      "fontSize": 15,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "ygUct",
+                  "name": "Lista",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 14,
+                  "padding": [
+                    0,
+                    24,
+                    24,
+                    24
+                  ],
+                  "children": [
+                    {
+                      "id": "DNPD8",
+                      "type": "ref",
+                      "ref": "SToJ3",
+                      "name": "Imóvel · Residencial Jardim Sul",
+                      "width": "fill_container",
+                      "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
+                        "WT5NX": {
+                          "content": "Residencial Jardim Sul"
+                        },
+                        "xwy2l": {
+                          "content": "Mangabeira · 2 quartos · 45 m²"
+                        },
+                        "M5Oj6": {
+                          "enabled": false
+                        }
+                      }
+                    },
+                    {
+                      "id": "APQNi",
+                      "type": "ref",
+                      "ref": "SToJ3",
+                      "name": "Imóvel · Recanto Verde",
+                      "width": "fill_container",
+                      "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
+                        "WT5NX": {
+                          "content": "Recanto Verde"
+                        },
+                        "xwy2l": {
+                          "content": "Geisel · 2 quartos · 46 m²"
+                        },
+                        "M5Oj6": {
+                          "enabled": false
+                        }
+                      }
+                    },
+                    {
+                      "id": "xWq35",
+                      "type": "ref",
+                      "ref": "SToJ3",
+                      "name": "Imóvel · Alto do Mangueiral",
+                      "width": "fill_container",
+                      "descendants": {
+                        "D4qvl": {
+                          "enabled": false
+                        },
+                        "WT5NX": {
+                          "content": "Alto do Mangueiral"
+                        },
+                        "xwy2l": {
+                          "content": "Mangabeira · 2 quartos · 42 m²"
+                        },
+                        "M5Oj6": {
+                          "enabled": false
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ReooP",
+          "type": "ref",
+          "ref": "i0RHZW",
+          "name": "Tab Bar",
+          "width": "fill_container"
+        }
+      ]
     }
   ],
   "variables": {
