@@ -16,6 +16,12 @@ import {
 } from './credito'
 import { EmailProvider, MockEmailProvider, ResendEmailProvider } from './email'
 import { DespachoDeNotificacoes } from './notificacao/despacho'
+import {
+	DiditProvaDeVidaProvider,
+	MockProvaDeVidaProvider,
+	ProvaDeVidaNaoConfigurada,
+	ProvaDeVidaProvider,
+} from './provaDeVida'
 import { FcmPushProvider, MockPushProvider, PushNaoConfigurado, PushProvider } from './push'
 import {
 	CopiaStorage,
@@ -68,6 +74,16 @@ const creditoDeProducao = process.env.SERASA_CLIENT_ID
  * sumiria em silêncio, sem ficar retentável quando a credencial chegasse.
  */
 const pushDeProducao = process.env.FCM_SERVICE_ACCOUNT ? FcmPushProvider : PushNaoConfigurado
+
+/**
+ * A Didit liga com as três variáveis (task 29, frente 4). Faltando uma, produção segue sem a identidade
+ * (`ProvaDeVidaNaoConfigurada`, `configurado = false`): o app no explorar com a faixa "Em breve", e a trava da
+ * negociação do cliente do app desligada (R2).
+ */
+const provaDeVidaDeProducao =
+	process.env.DIDIT_API_KEY && process.env.DIDIT_WORKFLOW_ID && process.env.DIDIT_WEBHOOK_SECRET
+		? DiditProvaDeVidaProvider
+		: ProvaDeVidaNaoConfigurada
 export const SHARED_REGISTRY: InstanceRegistry = {
 	mock: [
 		{ token: PushProvider, instance: MockPushProvider },
@@ -80,6 +96,7 @@ export const SHARED_REGISTRY: InstanceRegistry = {
 		{ token: RegistroDeAcessoNegado, instance: MockRegistroDeAcessoNegado },
 		{ token: DespachoDeNotificacoes, instance: DespachoDeNotificacoes },
 		{ token: ConsultaCreditoProvider, instance: MockConsultaCreditoProvider },
+		{ token: ProvaDeVidaProvider, instance: MockProvaDeVidaProvider },
 	],
 	integration: [
 		{ token: PushProvider, instance: MockPushProvider },
@@ -92,6 +109,7 @@ export const SHARED_REGISTRY: InstanceRegistry = {
 		{ token: RegistroDeAcessoNegado, instance: DrizzleRegistroDeAcessoNegado },
 		{ token: DespachoDeNotificacoes, instance: DespachoDeNotificacoes },
 		{ token: ConsultaCreditoProvider, instance: MockConsultaCreditoProvider },
+		{ token: ProvaDeVidaProvider, instance: MockProvaDeVidaProvider },
 	],
 	real: [
 		{ token: PushProvider, instance: pushDeProducao },
@@ -104,5 +122,6 @@ export const SHARED_REGISTRY: InstanceRegistry = {
 		{ token: RegistroDeAcessoNegado, instance: DrizzleRegistroDeAcessoNegado },
 		{ token: DespachoDeNotificacoes, instance: DespachoDeNotificacoes },
 		{ token: ConsultaCreditoProvider, instance: creditoDeProducao },
+		{ token: ProvaDeVidaProvider, instance: provaDeVidaDeProducao },
 	],
 }

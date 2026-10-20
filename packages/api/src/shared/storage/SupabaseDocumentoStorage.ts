@@ -72,9 +72,12 @@ export class SupabaseDocumentoStorage extends DocumentoStorage {
 			return new BaseError<StorageErrors>('ARQUIVO_NAO_ENCONTRADO', { path })
 		}
 
+		// o status e o código do corpo dizem se foi o arquivo (tamanho, tipo) ou a configuração (task 29, frente 4)
 		return new BaseError<StorageErrors>('FALHA_NO_ARMAZENAMENTO', {
 			path,
 			status: resposta.status,
+			statusDoStorage: detalhe.statusCode,
+			codigoDoStorage: detalhe.code,
 			message: detalhe.message,
 		})
 	}
@@ -192,6 +195,18 @@ export class SupabaseDocumentoStorage extends DocumentoStorage {
 		const contentType = resposta.headers.get('content-type') ?? 'application/octet-stream'
 
 		return { bytes, contentType }
+	}
+
+	async enviar(path: string, bytes: Uint8Array, contentType: string): Promise<void> {
+		validarChave(path)
+
+		const resposta = await this.pedir(`/object/${this.bucket}/${encodePath(path)}`, {
+			method: 'POST',
+			headers: { 'content-type': contentType, 'x-upsert': 'false' },
+			body: bytes,
+		})
+
+		if (!resposta.ok) throw await this.erroDe(resposta, path)
 	}
 
 	async remove(path: string): Promise<void> {

@@ -471,7 +471,8 @@ export const CATEGORIAS_DA_TRILHA = {
 	/** O pós-conformidade (prefeitura, nota, pagamento), do módulo `financeiro` (task 68). */
 	FINANCEIRO: ['financeiro'],
 	NEGOCIACOES: ['negociacao', 'solicitacao'],
-	CLIENTES_E_LEADS: ['cliente', 'lead', 'jornada', 'consulta_serasa'],
+	/** `prova_de_vida`: a confirmação de identidade do app, pela Didit (task 29, frente 4). */
+	CLIENTES_E_LEADS: ['cliente', 'lead', 'jornada', 'consulta_serasa', 'prova_de_vida'],
 	INTERESSES_E_VISITAS: ['interesse', 'visita'],
 	IMOVEIS: ['empreendimento', 'unidade'],
 	EQUIPE: ['usuario', 'convite', 'regra_operacional'],
