@@ -47,8 +47,8 @@ describe('a primeira leva do app (task 29, frente 4)', () => {
 			TipoRenda.FORMAL,
 		)
 		expect(l.completa).toBe(true)
-		expect(l.aguardandoRevisao).toBe(true)
-		expect(l.todosAprovados).toBe(false)
+		expect(l.aguardandoConferencia).toBe(true)
+		expect(l.todosConferidos).toBe(false)
 		expect(l.comprovanteEnviado).toBe(true)
 	})
 
@@ -58,7 +58,7 @@ describe('a primeira leva do app (task 29, frente 4)', () => {
 			TipoRenda.INFORMAL,
 		)
 		expect(l.completa).toBe(true)
-		expect(l.todosAprovados).toBe(true)
+		expect(l.todosConferidos).toBe(true)
 	})
 
 	it('sem comprovante não está completa', () => {
@@ -176,5 +176,30 @@ describe('a primeira leva do app (task 29, frente 4)', () => {
 	it('sem a leva dada, a régua é a de hoje (`exigencias`)', () => {
 		const l = primeiraLevaDoApp([doc(CONTRACHEQUE, AGUARDANDO)], TipoRenda.FORMAL)
 		expect(l.faltamDaRenda).toEqual([{ tipo: CONTRACHEQUE, faltam: 1 }])
+	})
+
+	/**
+	 * O "Aprovar" do corretor só confere (o Gabriel, sobre a #297): a pré-aprovação sai com tudo conferido pelo corretor
+	 * (ou já aprovado pelo correspondente), e os documentos seguem aguardando o correspondente.
+	 */
+	it('a pré-aprovação conta a conferência do corretor, não a aprovação', () => {
+		const conferido = (tipo: TipoDocumento) => {
+			const d = doc(tipo, AGUARDANDO)
+			d.conferirPeloCorretor(new Date())
+			return d
+		}
+		const l = primeiraLevaDoApp(
+			[conferido(RG_CPF), conferido(CONTRACHEQUE), doc(CONTRACHEQUE, APROVADO), conferido(COMPROVANTE_RESIDENCIA)],
+			TipoRenda.FORMAL,
+		)
+		expect(l.aguardandoConferencia).toBe(false)
+		expect(l.todosConferidos).toBe(true)
+		expect(l.vigentes.filter(d => d.situacao === AGUARDANDO)).toHaveLength(3)
+		const faltaUm = primeiraLevaDoApp(
+			[conferido(RG_CPF), conferido(CONTRACHEQUE), doc(CONTRACHEQUE, AGUARDANDO), conferido(COMPROVANTE_RESIDENCIA)],
+			TipoRenda.FORMAL,
+		)
+		expect(faltaUm.aguardandoConferencia).toBe(true)
+		expect(faltaUm.todosConferidos).toBe(false)
 	})
 })

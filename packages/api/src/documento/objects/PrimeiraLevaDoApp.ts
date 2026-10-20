@@ -12,8 +12,14 @@ export interface PrimeiraLevaDoApp {
 	/** Por tipo exigido, os mais recentes do app aguardando revisão ou aprovados, até a quantidade pedida. */
 	vigentes: Documento[]
 	completa: boolean
-	aguardandoRevisao: boolean
-	todosAprovados: boolean
+	/** Algum vigente sem a conferência do corretor e sem a aprovação do correspondente. */
+	aguardandoConferencia: boolean
+	/**
+	 * A leva inteira conferida pelo corretor (ou já aprovada pelo correspondente): é o que libera a pré-aprovação. O
+	 * "Aprovar" do corretor só confere (o Gabriel, sobre a #297, em 20/10): o documento segue esperando o
+	 * correspondente.
+	 */
+	todosConferidos: boolean
 	comprovanteEnviado: boolean
 	/** Os devolvidos que ainda não foram reenviados: um por vaga que falta, o mais recente primeiro. */
 	devolvidos: DocumentoDevolvido[]
@@ -25,6 +31,10 @@ export interface PrimeiraLevaDoApp {
 	/** Cada tipo de renda da entrada com a quantidade pedida: o contracheque a mais não faz as vezes do extrato. */
 	rendaCompleta: boolean
 }
+
+/** Conferido pelo corretor na pré-aprovação, ou já aprovado pelo correspondente. */
+const conferido = (d: Documento) =>
+	d.situacao === SituacaoDocumento.APROVADO || d.conferidoPeloCorretorEm !== null
 
 const CONTAM: ReadonlySet<SituacaoDocumento> = new Set([
 	SituacaoDocumento.AGUARDANDO_REVISAO,
@@ -66,8 +76,8 @@ export function primeiraLevaDoApp(
 	return {
 		vigentes,
 		completa,
-		aguardandoRevisao: vigentes.some(d => d.situacao === SituacaoDocumento.AGUARDANDO_REVISAO),
-		todosAprovados: completa && vigentes.every(d => d.situacao === SituacaoDocumento.APROVADO),
+		aguardandoConferencia: vigentes.some(d => !conferido(d)),
+		todosConferidos: completa && vigentes.every(conferido),
 		comprovanteEnviado: vigentes.some(d => d.tipo === TipoDocumento.COMPROVANTE_RESIDENCIA),
 		devolvidos,
 		rendaDevolvida: devolvidos.filter(d => daRenda.has(d.tipo)).length,

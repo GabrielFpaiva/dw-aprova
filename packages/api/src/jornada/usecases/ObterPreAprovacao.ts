@@ -30,6 +30,8 @@ export const ObterPreAprovacaoOutputSchema = z.object({
 			nomeArquivo: z.string(),
 			enviadoEm: z.date(),
 			motivoDevolucao: z.string().nullable(),
+			/** O "Aprovar" do corretor só confere: a hora da conferência, e o documento segue esperando o correspondente. */
+			conferidoPeloCorretorEm: z.date().nullable(),
 		}),
 	),
 	devolvidos: z.array(z.object({ tipo: z.enum(TipoDocumento), motivo: z.string().nullable() })),
@@ -94,6 +96,7 @@ export class ObterPreAprovacao extends Handler<
 				nomeArquivo: d.nomeArquivo,
 				enviadoEm: d.enviadoEm,
 				motivoDevolucao: d.motivoDevolucao,
+				conferidoPeloCorretorEm: d.conferidoPeloCorretorEm,
 			})),
 			devolvidos: leva.devolvidos,
 			recusa: recusada ? await this.leituras.ultimaRecusa(cliente.id.value) : null,

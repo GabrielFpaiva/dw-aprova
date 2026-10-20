@@ -54,8 +54,9 @@ export class ListarPreAprovacoes extends Handler<
 		const itens = await Promise.all(
 			linhas.map(async ({ renda, ...linha }) => {
 				const leva = primeiraLevaDoApp(await this.documentos.findDoCliente(linha.clienteId, ctx.tx), renda)
+				// o que espera a conferência do corretor (o "Aprovar" só confere; o correspondente aprova depois)
 				const aguardando = leva.vigentes.filter(
-					d => d.situacao === SituacaoDocumento.AGUARDANDO_REVISAO,
+					d => d.situacao === SituacaoDocumento.AGUARDANDO_REVISAO && d.conferidoPeloCorretorEm === null,
 				).length
 				return { ...linha, aguardando }
 			}),
