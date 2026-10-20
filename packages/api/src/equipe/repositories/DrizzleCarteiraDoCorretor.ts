@@ -118,9 +118,10 @@ export class DrizzleCarteiraDoCorretor extends CarteiraDoCorretor {
 			.where(eq(cliente.corretorId, origemId))
 			.returning({ id: cliente.id })
 		/** Só o corretor: o correspondente e o processo na Caixa continuam onde estão (spec). */
+		// o `updated_at` anda junto: a Minha compra do app o mostra com o corretor novo (review da #289)
 		const negociacoes = await tx
 			.update(negociacao)
-			.set({ corretorId: destinoId })
+			.set({ corretorId: destinoId, updatedAt: new Date() })
 			.where(and(eq(negociacao.corretorId, origemId), notInArray(negociacao.etapa, ENCERRADAS)))
 			.returning({ id: negociacao.id })
 		const interesses = await tx
@@ -155,7 +156,7 @@ export class DrizzleCarteiraDoCorretor extends CarteiraDoCorretor {
 		await tx.update(cliente).set({ corretorId: destinoId }).where(eq(cliente.id, clienteId))
 		const negociacoes = await tx
 			.update(negociacao)
-			.set({ corretorId: destinoId })
+			.set({ corretorId: destinoId, updatedAt: new Date() })
 			.where(and(eq(negociacao.clienteId, clienteId), notInArray(negociacao.etapa, ENCERRADAS)))
 			.returning({ id: negociacao.id })
 		const interesses = await tx

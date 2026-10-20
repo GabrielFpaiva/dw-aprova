@@ -5,7 +5,7 @@ import { EstadoUnidade } from '@estoque/enums'
 import { MockEmpreendimentoRepository, MockUnidadeRepository } from '@estoque/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
-import { MockNegociacaoRepository } from '@negociacao/repositories'
+import { MockLeituraDaNegociacaoNoApp, MockNegociacaoRepository } from '@negociacao/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import { regraOperacional } from '@shared/db/drizzle/schema'
@@ -269,6 +269,7 @@ describe('negociacao · usecases', () => {
 			negociacoes,
 			unidades,
 			new MockEmpreendimentoRepository(),
+			new MockLeituraDaNegociacaoNoApp(),
 		).execute({}, { clienteId: CLIENTE })
 
 		expect(vista).toMatchObject({ etapa: EtapaNegociacao.CONTRATO_ASSINADO, valor: '180000.00' })
@@ -279,6 +280,7 @@ describe('negociacao · usecases', () => {
 			negociacoes,
 			unidades,
 			new MockEmpreendimentoRepository(),
+			new MockLeituraDaNegociacaoNoApp(),
 		).execute({}, { clienteId: CLIENTE })
 
 		expect(vista.etapa).toBe(EtapaNegociacao.INICIADA)
@@ -286,9 +288,45 @@ describe('negociacao · usecases', () => {
 		expect('correspondenteId' in vista).toBe(false)
 	})
 
+	it('o app lê o primeiro nome e o WhatsApp do corretor, e quando a negociação mudou (task 31)', async () => {
+		const leituras = new MockLeituraDaNegociacaoNoApp()
+		leituras.definir(negociacaoId, {
+			atualizadaEm: new Date('2026-10-18T12:00:00Z'),
+			corretorNome: '  Ana Paula Souza ',
+			corretorWhatsapp: '83999124477',
+		})
+		const vista = await new ObterMinhaNegociacao(
+			negociacoes,
+			unidades,
+			new MockEmpreendimentoRepository(),
+			leituras,
+		).execute({}, { clienteId: CLIENTE })
+
+		expect(vista.corretor).toEqual({ primeiroNome: 'Ana', whatsapp: '83999124477' })
+		expect(vista.atualizadoEm).toEqual(new Date('2026-10-18T12:00:00Z'))
+		// nada além do combinado: campo novo na resposta quebra este teste (aceite da 31)
+		expect(Object.keys(vista).sort()).toEqual([
+			'atualizadoEm',
+			'bloco',
+			'corretor',
+			'empreendimentoId',
+			'etapa',
+			'id',
+			'numero',
+			'preferenciaAndar',
+			'unidadeId',
+			'valor',
+		])
+	})
+
 	it('o app sem token de cliente não lê nada', async () => {
 		const { error } = await tryCatchAsync(() =>
-			new ObterMinhaNegociacao(negociacoes, unidades, new MockEmpreendimentoRepository()).execute({}, {}),
+			new ObterMinhaNegociacao(
+				negociacoes,
+				unidades,
+				new MockEmpreendimentoRepository(),
+				new MockLeituraDaNegociacaoNoApp(),
+			).execute({}, {}),
 		)
 
 		expect((error as BaseError).code).toBe('NAO_AUTENTICADO')

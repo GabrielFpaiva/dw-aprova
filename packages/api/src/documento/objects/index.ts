@@ -1,5 +1,6 @@
 export * from './AcessoAoDocumento'
 export * from './Checklist'
+export * from './DocumentosNoApp'
 export * from './devolucoesEmAberto'
 export * from './Exigencias'
 export * from './HistoricoDoDocumento'

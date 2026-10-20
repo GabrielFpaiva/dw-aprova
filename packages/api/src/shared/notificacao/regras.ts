@@ -942,6 +942,8 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	corrigir_dados_do_titular: avisoDeCorrecao,
 	confirmar_anexo: documentoParaRevisar,
 	confirmar_documento_do_onboarding: documentoParaRevisar,
+	// o envio da leva pelo app (task 31): avisa como o anexo do Hub
+	confirmar_documento_da_leva: documentoParaRevisar,
 	devolver_documento: documentoDevolvido,
 	pedir_documento_personalizado: documentoPedido,
 	// o anexo do personalizado confirma pelo `confirmar_anexo` de sempre, que já avisa o correspondente
