@@ -73,11 +73,38 @@ export const RECUSADA: PreAprovacaoLida = {
 	podeLiberar: true,
 }
 
+/** A ficha do cliente que entrou pelo app, como no desenho: a jornada e a etapa da pré-aprovação. */
+const DO_APP = {
+	...A04.args,
+	cliente: {
+		...(A04.args?.cliente as NonNullable<NonNullable<typeof A04.args>['cliente']>),
+		etapa: { rotulo: 'Pré-aprovação em análise', tom: 'warn' as const },
+	},
+	jornada: [
+		{ titulo: 'Entrou pelo app', detalhe: '15/10 · CPF e e-mail confirmados', estado: 'feito' as const },
+		{
+			titulo: 'Identidade confirmada',
+			detalhe: '16/10 · documento e rosto pela Didit',
+			estado: 'feito' as const,
+		},
+		{ titulo: 'Interesse recebido', detalhe: '16/10 · Residencial Jardim Sul', estado: 'feito' as const },
+		{ titulo: 'Documentos enviados', detalhe: '18/10 · pelo app', estado: 'feito' as const },
+		{
+			titulo: 'Pré-aprovação em análise',
+			detalhe: 'aguardando a revisão da corretora',
+			estado: 'atual' as const,
+		},
+		{ titulo: 'Negociação iniciada', detalhe: '—', estado: 'futuro' as const },
+		{ titulo: 'Contrato e entrega', detalhe: '—', estado: 'futuro' as const },
+	],
+	unidade: null,
+}
+
 export const B16PreAprovacao: StoryObj<typeof Cliente> = {
 	name: 'B16 · Cliente com pré-aprovação do app',
 	parameters: { fidelity: { pen: 'y2F4k', kind: 'screens' } },
 	args: {
-		...A04.args,
+		...DO_APP,
 		iniciaisUsuario: 'MS',
 		doCorretor: true,
 		esperaPreAprovacao: true,
@@ -89,7 +116,7 @@ export const B16PreAprovacao: StoryObj<typeof Cliente> = {
 export const B16SemCorretor: StoryObj<typeof Cliente> = {
 	name: 'B16 · Pré-aprovação sem corretor (Gerente)',
 	args: {
-		...A04.args,
+		...DO_APP,
 		doGerente: true,
 		esperaPreAprovacao: true,
 		preAprovacao: (
@@ -106,7 +133,17 @@ export const B16Recusada: StoryObj<typeof Cliente> = {
 	name: 'B16 · Pré-aprovação recusada (Gerente)',
 	parameters: { fidelity: { pen: 'RhGrt', kind: 'screens' } },
 	args: {
-		...A04.args,
+		...DO_APP,
+		cliente: { ...DO_APP.cliente, etapa: { rotulo: 'Pré-aprovação recusada', tom: 'danger' } },
+		jornada: DO_APP.jornada.map(p =>
+			p.estado === 'atual'
+				? {
+						titulo: 'Pré-aprovação recusada',
+						detalhe: 'recusada em 18/10 · liberar depois da conversa',
+						estado: 'atual' as const,
+					}
+				: p,
+		),
 		doGerente: true,
 		esperaPreAprovacao: true,
 		preAprovacao: <PreAprovacao leitura={RECUSADA} {...ACOES} />,

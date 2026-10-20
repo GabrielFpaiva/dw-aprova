@@ -37,6 +37,17 @@ export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: st
 			why: '20/10: entrelinha 1.45, o Pen desenha o texto 2–3px abaixo do Chrome; estrutura conferida no DOM, marcadores a ±1px',
 		},
 	],
+	/**
+	 * 2026-10-20 · task 29-G, ruling do implementador-29. O y2F4k nasceu de uma cópia da RAxNU, e o texto "sem telefone
+	 * cadastrado" (o nó "Contato indisponível") virou "espera a pré-aprovação": o contato com o cliente sumiu do cabeçalho.
+	 * A tela mantém o WhatsApp do corretor (task 92: à mão em todas as abas), porque é na revisão da pré-aprovação que ele
+	 * mais fala com o cliente, e põe o "espera a pré-aprovação" ao lado. Sai quando o pen desenhar os dois.
+	 */
+	y2F4k: [840, 900, 960].map(x => ({
+		x,
+		y: 120,
+		why: '20/10: o WhatsApp do corretor (task 92) segue no cabeçalho; o pen trocou o texto dele por "espera a pré-aprovação"',
+	})),
 }
 
 /** Aceite integral da pista de região — decisão explícita do dono do produto. */
