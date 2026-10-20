@@ -21146,7 +21146,7 @@
                       "content": "Seus dados ficam protegidos"
                     },
                     "wv3iT": {
-                      "content": "Não vendemos nem repassamos suas informações."
+                      "content": "Não vendemos suas informações. Só a Didit as usa para confirmar que é você."
                     }
                   }
                 }
@@ -22912,9 +22912,9 @@
     {
       "type": "frame",
       "id": "IqsYK",
-      "x": -2250,
-      "y": 2500,
-      "name": "05D · Documentos para autônomo — fora do fluxo (task 29, frente 4)",
+      "x": 450,
+      "y": 7200,
+      "name": "05D · Extrato bancário",
       "clip": true,
       "width": 390,
       "height": 844,
@@ -22964,10 +22964,10 @@
                   "content": "Documentos"
                 },
                 "dR8YE": {
-                  "content": "1 de 4 enviados"
+                  "content": "1 de 3 enviados"
                 },
                 "kmhQp": {
-                  "width": 86
+                  "width": 114
                 }
               }
             }
@@ -22994,7 +22994,7 @@
               "fill": "$ink",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Seus extratos dos últimos 3 meses",
+              "content": "Seu extrato bancário",
               "lineHeight": 1.15,
               "fontFamily": "$font",
               "fontSize": 30,
@@ -23008,7 +23008,7 @@
               "fill": "$ink-soft",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Pode ser foto ou arquivo em PDF — um de cada mês, do banco que você mais usa.",
+              "content": "Pode ser foto ou arquivo em PDF, do banco que você mais usa.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
               "fontSize": 17,
@@ -23023,62 +23023,10 @@
               "gap": 12,
               "children": [
                 {
-                  "id": "KxzDl",
+                  "id": "MEgzE",
                   "type": "ref",
                   "ref": "cX8y8",
-                  "name": "Doc — Extrato de agosto",
-                  "width": "fill_container",
-                  "descendants": {
-                    "UBQtV": {
-                      "fill": "$green-soft"
-                    },
-                    "TTMRZ": {
-                      "fill": "$green-dark"
-                    },
-                    "qdDrA": {
-                      "content": "Extrato de agosto"
-                    },
-                    "Y9IvyR": {
-                      "content": "Aprovado",
-                      "fill": "$green-dark"
-                    },
-                    "kUjj1": {
-                      "icon": "circle-check",
-                      "fill": "$green"
-                    }
-                  }
-                },
-                {
-                  "id": "t3zlu",
-                  "type": "ref",
-                  "ref": "cX8y8",
-                  "name": "Doc — Extrato de julho",
-                  "width": "fill_container",
-                  "descendants": {
-                    "UBQtV": {
-                      "fill": "$navy-soft"
-                    },
-                    "TTMRZ": {
-                      "fill": "$navy"
-                    },
-                    "qdDrA": {
-                      "content": "Extrato de julho"
-                    },
-                    "Y9IvyR": {
-                      "content": "Enviado",
-                      "fill": "$navy"
-                    },
-                    "kUjj1": {
-                      "icon": "chevron-right",
-                      "fill": "$ink-mute"
-                    }
-                  }
-                },
-                {
-                  "id": "JPD2A",
-                  "type": "ref",
-                  "ref": "cX8y8",
-                  "name": "Doc — Extrato de junho",
+                  "name": "Doc — Extrato bancário",
                   "width": "fill_container",
                   "descendants": {
                     "UBQtV": {
@@ -23088,10 +23036,10 @@
                       "fill": "$ink-soft"
                     },
                     "qdDrA": {
-                      "content": "Extrato de junho"
+                      "content": "Extrato bancário"
                     },
                     "Y9IvyR": {
-                      "content": "Toque para enviar",
+                      "content": "Enviar",
                       "fill": "$ink-soft"
                     },
                     "kUjj1": {
@@ -23125,13 +23073,13 @@
           ],
           "children": [
             {
-              "id": "HmpVe",
+              "id": "yRyWF",
               "type": "ref",
-              "ref": "YNOPv",
-              "name": "CTA",
+              "ref": "NFhlI",
+              "name": "CTA bloqueado",
               "width": "fill_container",
               "descendants": {
-                "FBgdH": {
+                "SmcsC": {
                   "content": "Continuar"
                 }
               }
@@ -24381,6 +24329,240 @@
               "descendants": {
                 "FBgdH": {
                   "content": "Criar meu acesso"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "toWmL",
+      "x": 4050,
+      "y": 7200,
+      "name": "05F · Tudo pronto — renda sem carteira",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "yp0Vr",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "id": "FSRJX",
+          "type": "ref",
+          "ref": "Z3qyw",
+          "name": "App Bar",
+          "width": "fill_container",
+          "descendants": {
+            "sk7Mo": {
+              "content": "Etapa 2 de 3"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "idUYP",
+          "name": "Progresso",
+          "width": "fill_container",
+          "padding": [
+            10,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "id": "T3F1z",
+              "type": "ref",
+              "ref": "R5uqyx",
+              "name": "Progresso documentos",
+              "width": "fill_container",
+              "descendants": {
+                "d8e5LL": {
+                  "content": "Documentos"
+                },
+                "dR8YE": {
+                  "content": "3 de 3 enviados"
+                },
+                "kmhQp": {
+                  "width": 342
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "cyjAH",
+          "name": "Conteudo",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 14,
+          "padding": [
+            14,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "a3mCT",
+              "name": "Titulo",
+              "fill": "$ink",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Tudo pronto",
+              "lineHeight": 1.15,
+              "fontFamily": "$font",
+              "fontSize": 30,
+              "fontWeight": "700",
+              "letterSpacing": -0.6
+            },
+            {
+              "type": "text",
+              "id": "NlzKc",
+              "name": "Apoio",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Confira o resumo antes de mandar para a análise.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 17,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "YD4N4",
+              "name": "Resumo",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 12,
+              "children": [
+                {
+                  "id": "tuSjy",
+                  "type": "ref",
+                  "ref": "cX8y8",
+                  "name": "Resumo — Documento de identidade",
+                  "width": "fill_container",
+                  "descendants": {
+                    "UBQtV": {
+                      "fill": "$navy-soft"
+                    },
+                    "TTMRZ": {
+                      "fill": "$navy",
+                      "icon": "id-card"
+                    },
+                    "qdDrA": {
+                      "content": "Documento de identidade"
+                    },
+                    "Y9IvyR": {
+                      "content": "Confirmado",
+                      "fill": "$navy"
+                    },
+                    "kUjj1": {
+                      "icon": "circle-check",
+                      "fill": "$green"
+                    }
+                  }
+                },
+                {
+                  "id": "BDO03",
+                  "type": "ref",
+                  "ref": "cX8y8",
+                  "name": "Resumo — Extrato bancário",
+                  "width": "fill_container",
+                  "descendants": {
+                    "UBQtV": {
+                      "fill": "$navy-soft"
+                    },
+                    "TTMRZ": {
+                      "fill": "$navy",
+                      "icon": "file-text"
+                    },
+                    "qdDrA": {
+                      "content": "Extrato bancário"
+                    },
+                    "Y9IvyR": {
+                      "content": "Enviado",
+                      "fill": "$navy"
+                    },
+                    "kUjj1": {
+                      "icon": "circle-check",
+                      "fill": "$green"
+                    }
+                  }
+                },
+                {
+                  "id": "ZFqKI",
+                  "type": "ref",
+                  "ref": "cX8y8",
+                  "name": "Resumo — Comprovante de residência",
+                  "width": "fill_container",
+                  "descendants": {
+                    "UBQtV": {
+                      "fill": "$navy-soft"
+                    },
+                    "TTMRZ": {
+                      "fill": "$navy",
+                      "icon": "house"
+                    },
+                    "qdDrA": {
+                      "content": "Comprovante de residência"
+                    },
+                    "Y9IvyR": {
+                      "content": "Enviado",
+                      "fill": "$navy"
+                    },
+                    "kUjj1": {
+                      "icon": "circle-check",
+                      "fill": "$green"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "u0WLS",
+          "name": "Espaco",
+          "width": "fill_container",
+          "height": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "X8cXn",
+          "name": "Acoes",
+          "width": "fill_container",
+          "layout": "vertical",
+          "padding": [
+            0,
+            24,
+            28,
+            24
+          ],
+          "children": [
+            {
+              "id": "O8ooE",
+              "type": "ref",
+              "ref": "YNOPv",
+              "name": "CTA",
+              "width": "fill_container",
+              "descendants": {
+                "FBgdH": {
+                  "content": "Mandar para a análise"
                 }
               }
             }
@@ -28098,7 +28280,7 @@
                       "content": "Seus dados ficam protegidos"
                     },
                     "wv3iT": {
-                      "content": "Não vendemos nem repassamos suas informações."
+                      "content": "Não vendemos suas informações. Só a Didit as usa para confirmar que é você."
                     }
                   }
                 }
