@@ -110,6 +110,15 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 		tipo: 'DOCUMENTO_ANEXADO',
 	},
 	recusar_pre_aprovacao: { titulo: 'Pré-aprovação recusada', tipo: 'ACESSO_NEGADO' },
+	// a revisão do corretor na pré-aprovação do app: conferir não aprova (o correspondente aprova depois, #297)
+	conferir_documento_da_pre_aprovacao: {
+		titulo: 'Documento conferido na pré-aprovação',
+		tipo: 'DOCUMENTO_ANEXADO',
+	},
+	devolver_documento_da_pre_aprovacao: {
+		titulo: 'Documento devolvido na pré-aprovação',
+		tipo: 'ACESSO_NEGADO',
+	},
 	criar_conta: { titulo: 'Conta criada no app', tipo: 'TROCA_APROVADA' },
 	liberar_pre_aprovacao_recusada: { titulo: 'Conta liberada depois da recusa', tipo: 'TROCA_APROVADA' },
 	iniciar_jornada: { titulo: 'Jornada iniciada no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },

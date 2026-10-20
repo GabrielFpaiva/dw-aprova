@@ -90,6 +90,21 @@ export const DADOS_POR_ACAO = {
 	/** A conta sem senha do app (task 29, frente 4); nunca o nome nem o telefone. `repetida` é o toque duplo. */
 	criar_conta: z.object({ repetida: z.boolean() }),
 	/** A recusa explícita da pré-aprovação e o motivo, que o detalhe mostra ao Gerente (task 29, frente 4). */
+	/**
+	 * A revisão do corretor na pré-aprovação do app (task 29, frente 4): conferir (não aprova, #297) e devolver, e o
+	 * desfecho que ela deu, se deu.
+	 */
+	conferir_documento_da_pre_aprovacao: z.object({
+		tipo: z.string(),
+		situacao: z.string(),
+		desfecho: z.string().nullable(),
+	}),
+	devolver_documento_da_pre_aprovacao: z.object({
+		tipo: z.string(),
+		situacao: z.string(),
+		motivo: z.string(),
+		desfecho: z.string().nullable(),
+	}),
 	recusar_pre_aprovacao: z.object({ motivo: z.string() }),
 	/** O Gerente liberou a recusada depois da conversa (task 29, frente 4, R3). */
 	liberar_pre_aprovacao_recusada: z.object({ motivo: z.string() }),
