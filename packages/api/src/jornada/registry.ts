@@ -9,13 +9,16 @@ import {
 import {
 	AplicarResultadoDeCredito,
 	AvaliarCreditoDaJornada,
+	AvisoDaPreAprovacao,
 	EnviarParaAnalise,
 	InformarRenda,
 	IniciarJornada,
 	LiberarJornadaSemConsulta,
+	LiberarPreAprovacaoRecusada,
 	ListarPreAprovacoes,
 	ObterJornada,
 	ObterPreAprovacao,
+	RecusarPreAprovacao,
 } from './usecases'
 
 const usecases = [
@@ -28,6 +31,9 @@ const usecases = [
 	{ token: ObterJornada, instance: ObterJornada },
 	{ token: ListarPreAprovacoes, instance: ListarPreAprovacoes },
 	{ token: ObterPreAprovacao, instance: ObterPreAprovacao },
+	{ token: RecusarPreAprovacao, instance: RecusarPreAprovacao },
+	{ token: LiberarPreAprovacaoRecusada, instance: LiberarPreAprovacaoRecusada },
+	{ token: AvisoDaPreAprovacao, instance: AvisoDaPreAprovacao },
 	// as leituras do Hub vão ao Postgres nos três modos, como as do módulo `hub`
 	{ token: LeiturasDaPreAprovacao, instance: DrizzleLeiturasDaPreAprovacao },
 ]

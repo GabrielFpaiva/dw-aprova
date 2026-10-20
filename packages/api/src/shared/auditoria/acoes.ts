@@ -87,6 +87,10 @@ export const DADOS_POR_ACAO = {
 		para: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }),
 	}),
 	/** A renda que o próprio cliente declarou no app (task 29, frente 4), no formato do `declarar_renda`. */
+	/** A recusa explícita da pré-aprovação e o motivo, que o detalhe mostra ao Gerente (task 29, frente 4). */
+	recusar_pre_aprovacao: z.object({ motivo: z.string() }),
+	/** O Gerente liberou a recusada depois da conversa (task 29, frente 4, R3). */
+	liberar_pre_aprovacao_recusada: z.object({ motivo: z.string() }),
 	/** O cliente mandou a primeira leva para a análise no app (task 29, frente 4); `repetida` é o toque duplo. */
 	enviar_para_analise: z.object({ repetida: z.boolean() }),
 	informar_renda: z.object({

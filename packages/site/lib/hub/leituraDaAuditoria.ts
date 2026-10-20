@@ -109,6 +109,8 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 		titulo: 'Documentos mandados para a pré-aprovação no app',
 		tipo: 'DOCUMENTO_ANEXADO',
 	},
+	recusar_pre_aprovacao: { titulo: 'Pré-aprovação recusada', tipo: 'ACESSO_NEGADO' },
+	liberar_pre_aprovacao_recusada: { titulo: 'Conta liberada depois da recusa', tipo: 'TROCA_APROVADA' },
 	iniciar_jornada: { titulo: 'Jornada iniciada no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	// o passo do app depois do CPF (task 58); o título da liberação depende dos dados (`leituraDaAcao`)
 	liberar_jornada_sem_consulta: { titulo: 'Passo do app depois do CPF', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
