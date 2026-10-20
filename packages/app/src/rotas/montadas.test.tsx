@@ -280,13 +280,18 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 		}
 		const escolherArquivo = (raiz: HTMLElement) => {
 			const campo = raiz.querySelector('input[type="file"]') as HTMLInputElement
-			const pdf = new File([new TextEncoder().encode('%PDF-1.4')], 'certidao.pdf', { type: 'application/pdf' })
+			const pdf = new File([new TextEncoder().encode('%PDF-1.4')], 'certidao.pdf', {
+				type: 'application/pdf',
+			})
 			Object.defineProperty(campo, 'files', { value: [pdf], configurable: true })
 			campo.dispatchEvent(new Event('change', { bubbles: true }))
 		}
 
 		it('"Documentos" da 20 abre a 20.1, e a seta volta à Minha compra sem empilhar', async () => {
-			const api = { ...comNegociacao, listarMeusDocumentos: async () => ({ itens: [FALTA] }) } as unknown as Api
+			const api = {
+				...comNegociacao,
+				listarMeusDocumentos: async () => ({ itens: [FALTA] }),
+			} as unknown as Api
 			const { raiz, router, desmontar } = await montarEm('/minha-compra', api)
 			try {
 				const documentos = await esperarAte(() =>
