@@ -1,5 +1,5 @@
 {
-  "version": "2.19",
+  "version": "2.21",
   "children": [
     {
       "type": "frame",
@@ -209,7 +209,7 @@
             "type": "image",
             "enabled": true,
             "url": "https://images.unsplash.com/photo-1776702879021-7875264157bf?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4NDM0ODN8MHwxfHJhbmRvbXx8fHx8fHx8fDE3ODc5NTAyNjd8&ixlib=rb-4.1.0&q=80&w=1080",
-            "mode": "fill"
+            "mode": "cover"
           },
           "cornerRadius": 16,
           "layout": "vertical",
@@ -658,7 +658,7 @@
             "type": "image",
             "enabled": true,
             "url": "https://images.unsplash.com/photo-1764010533326-c6916f3d6252?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4NDM0ODN8MHwxfHJhbmRvbXx8fHx8fHx8fDE3ODc5NTAyNDZ8&ixlib=rb-4.1.0&q=80&w=1080",
-            "mode": "fill"
+            "mode": "cover"
           },
           "layout": "vertical",
           "padding": 16,
@@ -1418,7 +1418,7 @@
             "type": "image",
             "enabled": true,
             "url": "images/logo-dw-claro.png",
-            "mode": "fit"
+            "mode": "contain"
           },
           "width": 85,
           "height": 77
@@ -3064,7 +3064,7 @@
                 "type": "image",
                 "enabled": true,
                 "url": "images/logo-dw-claro.png",
-                "mode": "fit"
+                "mode": "contain"
               },
               "width": 85,
               "height": 77
@@ -6030,7 +6030,7 @@
                         "type": "image",
                         "enabled": true,
                         "url": "images/logo-dw-claro.png",
-                        "mode": "fit"
+                        "mode": "contain"
                       },
                       "width": 85,
                       "height": 77
@@ -6261,7 +6261,7 @@
                         "type": "image",
                         "enabled": true,
                         "url": "images/logo-dw-claro.png",
-                        "mode": "fit"
+                        "mode": "contain"
                       },
                       "width": 85,
                       "height": 77
@@ -22363,7 +22363,7 @@
               "fill": "$ink-soft",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Agora vamos olhar a sua renda e onde você mora. Com isso já dá para saber quais apartamentos cabem no seu bolso.",
+              "content": "Agora vamos olhar a sua renda e onde você mora. Com isso a sua corretora já segue com a sua compra.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
               "fontSize": 17,
@@ -22805,7 +22805,7 @@
         },
         {
           "type": "frame",
-          "id": "h7Mqv9",
+          "id": "uzWWq",
           "name": "Acoes",
           "width": "fill_container",
           "layout": "vertical",
@@ -22817,13 +22817,13 @@
           ],
           "children": [
             {
-              "id": "dZbXO",
+              "id": "mhgSv",
               "type": "ref",
-              "ref": "YNOPv",
-              "name": "CTA",
+              "ref": "NFhlI",
+              "name": "CTA bloqueado",
               "width": "fill_container",
               "descendants": {
-                "FBgdH": {
+                "SmcsC": {
                   "content": "Continuar"
                 }
               }
@@ -23172,25 +23172,25 @@
               "id": "cQc33",
               "type": "ref",
               "ref": "cX8y8",
-              "name": "Doc — Conta de luz — agosto.pdf",
+              "name": "Doc — Comprovante de residência",
               "width": "fill_container",
               "descendants": {
                 "UBQtV": {
-                  "fill": "$navy-soft"
+                  "fill": "$surface-warm"
                 },
                 "TTMRZ": {
-                  "fill": "$navy"
+                  "fill": "$ink-soft"
                 },
                 "qdDrA": {
-                  "content": "Conta de luz — agosto.pdf"
+                  "content": "Comprovante de residência"
                 },
                 "Y9IvyR": {
-                  "content": "Enviado · toque para substituir",
-                  "fill": "$navy"
+                  "content": "Enviar",
+                  "fill": "$ink-soft"
                 },
                 "kUjj1": {
                   "icon": "chevron-right",
-                  "fill": "$ink-mute"
+                  "fill": "$ink-soft"
                 }
               }
             },
@@ -27210,7 +27210,7 @@
             "type": "image",
             "enabled": true,
             "url": "images/logo-dw-claro.png",
-            "mode": "fit"
+            "mode": "contain"
           },
           "width": 85,
           "height": 77
