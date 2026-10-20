@@ -3,7 +3,7 @@ import { CODIGOS_CONHECIDOS, ErroDaApi, ErroDeRede, mensagemDoErro } from './err
 
 /**
  * O literal, não a constante: código novo nas rotas que o app chama entra aqui e no mapa. Fonte: o `erros` de cada
- * rota (`identificacao`, `jornada`, `estoque`, `interesse`), os do `Router` (`SAIDA_INVALIDA`,
+ * rota (`identificacao`, `jornada`, `estoque`, `interesse`, `identidade`), os do `Router` (`SAIDA_INVALIDA`,
  * `AUDITORIA_NAO_REGISTRADA`, `ENTRADA_INVALIDA`), o do limite por IP e o da porta fechada.
  */
 const DAS_ROTAS_DO_APP = [
@@ -24,6 +24,12 @@ const DAS_ROTAS_DO_APP = [
 	'ENTRADA_INVALIDA',
 	'SAIDA_INVALIDA',
 	'AUDITORIA_NAO_REGISTRADA',
+	// a identidade (task 29, frente 4): `identidade/handlers/external.ts`
+	'PROVA_DE_VIDA_EM_EXCESSO',
+	'PROVA_DE_VIDA_INDISPONIVEL',
+	'PROVA_DE_VIDA_NAO_CONFIGURADA',
+	'SESSAO_DE_IDENTIDADE_NAO_ENCONTRADA',
+	'TRANSICAO_INVALIDA',
 ]
 
 describe('mensagemDoErro', () => {
@@ -54,6 +60,11 @@ describe('mensagemDoErro', () => {
 			expect(mensagemDoErro(new ErroDaApi(500, codigo))).toBe(
 				'Pode ter dado certo. Confira antes de tentar de novo.',
 			)
+	})
+
+	it('nenhuma mensagem pede um controle que o app não tem (revisão do plano, J10)', () => {
+		for (const codigo of DAS_ROTAS_DO_APP)
+			expect(mensagemDoErro(new ErroDaApi(409, codigo))).not.toMatch(/Atualize/)
 	})
 
 	it('código desconhecido e erro qualquer caem na genérica', () => {

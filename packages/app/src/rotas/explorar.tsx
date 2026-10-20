@@ -4,6 +4,7 @@ import { type JSX, useEffect, useRef, useState } from 'react'
 import type { PreferenciaAndar } from '../api/tipos'
 import { CHAVES, type Contexto } from '../contexto'
 import { useAcaoUnica } from '../lib/acaoUnica'
+import { faixaDoExplorar } from '../lib/faixa'
 import { erroDoImovel } from '../lib/imovel'
 import { enviarInteresse } from '../lib/interesse'
 import {
@@ -14,7 +15,6 @@ import {
 	voltarAoImovel,
 } from '../lib/navegacao'
 import { type ResultadoDoCredito, resultadoDoCredito } from '../lib/resultado'
-import { pedeAvisoDeIdentidade } from '../lib/telas'
 import { Analisando } from '../telas/Analisando'
 import { ConfirmarInteresse } from '../telas/ConfirmarInteresse'
 import { Detalhe } from '../telas/Detalhe'
@@ -85,7 +85,7 @@ export function RotaDoExplorar(): JSX.Element {
 			itens={vitrine.data ? (vitrine.data.empreendimentos ?? []) : undefined}
 			busca={busca}
 			aoBuscar={setBusca}
-			avisoDeIdentidade={jornada.data ? pedeAvisoDeIdentidade(jornada.data.telaAtual) : false}
+			faixa={jornada.data ? faixaDoExplorar(jornada.data) : null}
 			aoAbrir={id => void abrirImovel(router, id)}
 		/>
 	)

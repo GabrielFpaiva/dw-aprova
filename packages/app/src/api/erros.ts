@@ -40,6 +40,13 @@ const MENSAGENS: Record<string, string> = {
 	ENTRADA_INVALIDA: 'Confira os dados e tente de novo.',
 	SAIDA_INVALIDA: DEPOIS_DA_ACAO,
 	AUDITORIA_NAO_REGISTRADA: DEPOIS_DA_ACAO,
+	// a identidade (task 29, frente 4)
+	PROVA_DE_VIDA_EM_EXCESSO: 'Você já tentou muitas vezes hoje. Fale com a DW para continuar.',
+	PROVA_DE_VIDA_INDISPONIVEL: 'Não foi possível abrir a verificação agora. Tente de novo em alguns minutos.',
+	PROVA_DE_VIDA_NAO_CONFIGURADA: 'Em breve você confirma sua identidade por aqui.',
+	SESSAO_DE_IDENTIDADE_NAO_ENCONTRADA: 'Comece a verificação de novo.',
+	// quem recebe isto relê a jornada e vai para onde ela está (J10): a mensagem não pede para "atualizar"
+	TRANSICAO_INVALIDA: 'Essa etapa já mudou.',
 }
 
 export const CODIGOS_CONHECIDOS = Object.keys(MENSAGENS)

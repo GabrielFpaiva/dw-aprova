@@ -25,14 +25,22 @@ const VITRINE: ItemDaVitrine[] = [
 const meta: Meta<typeof Explorar> = {
 	title: 'Explorar/13 · Explorar',
 	component: Explorar,
-	args: { itens: VITRINE, busca: '', aoBuscar: () => {}, avisoDeIdentidade: false, aoAbrir: () => {} },
+	args: { itens: VITRINE, busca: '', aoBuscar: () => {}, faixa: null, aoAbrir: () => {} },
 }
 export default meta
 
 export const Padrao: StoryObj<typeof Explorar> = { parameters: { fidelity: { pen: 'm4I76' } } }
 export const ComAviso: StoryObj<typeof Explorar> = {
-	args: { avisoDeIdentidade: true },
+	args: { faixa: 'IDENTIDADE_EM_BREVE' },
 	parameters: { fidelity: { pen: 'b5q7L' } },
+}
+export const EmAnalise: StoryObj<typeof Explorar> = {
+	args: { faixa: 'EM_ANALISE' },
+	parameters: { fidelity: { pen: 'c3IGs' } },
+}
+export const Recusada: StoryObj<typeof Explorar> = {
+	args: { faixa: 'RECUSADA', aoVerDetalheDaFaixa: () => {} },
+	parameters: { fidelity: { pen: 'hD8oM' } },
 }
 export const BuscaSemResultado: StoryObj<typeof Explorar> = { args: { busca: 'Cabo Branco' } }
 export const VitrineVazia: StoryObj<typeof Explorar> = { args: { itens: [] } }

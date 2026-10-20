@@ -32,6 +32,9 @@ export type Jornada = {
 	tipoRenda: string | null
 	documentosEnviados: number
 	documentosExigidos: number
+	/** Da frente 4 (`ObterJornadaOutputSchema`); opcionais até a API com a PR C estar no ar. */
+	comprovanteEnviado?: boolean
+	devolvidos?: { tipo: string; motivo: string | null }[]
 }
 
 /** `AvaliarCreditoDaJornadaOutputSchema` (`jornada/usecases/AvaliarCreditoDaJornada.ts`). */
@@ -79,3 +82,14 @@ export type Empreendimento = {
 
 /** O `PreferenciaAndar` da API (task 93): ninguém cadastra unidade, o cliente diz o andar que prefere. */
 export type PreferenciaAndar = 'TERREO' | 'INTERMEDIARIO' | 'ULTIMO'
+
+/** `SITUACOES_DA_IDENTIDADE` (`identidade/entities/SessaoDeIdentidade.ts`), de `GET /identidade/sessao`. */
+export type SituacaoDaIdentidade =
+	| 'AGUARDANDO'
+	| 'CONFIRMADO'
+	| 'ROSTO_NAO_CONFIRMADO'
+	| 'DOCUMENTO_NAO_CONFIRMADO'
+	| 'EXPIRADA'
+
+/** `AbrirSessaoDeIdentidadeOutputSchema` (`identidade/usecases/AbrirSessaoDeIdentidade.ts`). */
+export type SessaoDeIdentidade = { url: string; provedor: 'DIDIT' | 'MOCK' }
