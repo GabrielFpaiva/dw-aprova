@@ -93,7 +93,7 @@ export default function LoginPage() {
 		>
 			<div>
 				<div className="dwhub-login-copy">
-					<h1>Entrar no DW Hub</h1>
+					<h1>Entrar</h1>
 					<p>Use o e-mail corporativo cadastrado pelo Gerente.</p>
 				</div>
 
