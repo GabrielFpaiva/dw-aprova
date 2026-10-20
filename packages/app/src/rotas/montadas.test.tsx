@@ -196,7 +196,7 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 			raiz.remove()
 			await new Promise(r => setTimeout(r, 50))
 		}
-		return { raiz, router, desmontar }
+		return { raiz, router, queryClient, desmontar }
 	}
 
 	it('a Minha compra sem negociação mostra o interesse enviado, com a aba marcada', async () => {
@@ -257,6 +257,130 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 		} finally {
 			await desmontar()
 		}
+	})
+
+	describe('20.1 · Meus documentos', () => {
+		const NEGOCIACAO = {
+			id: 'n1',
+			etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+			empreendimentoId: null,
+			preferenciaAndar: 'TERREO',
+			unidadeId: null,
+			bloco: null,
+			numero: null,
+			valor: null,
+			corretor: { primeiroNome: 'Ana', whatsapp: '83999124477' },
+			atualizadoEm: null,
+		}
+		const FALTA = { tipo: 'CERTIDAO_NASCIMENTO', situacao: 'FALTA', documentoId: null, enviaPeloApp: true }
+		const naoAchou = (codigo: string) => () => Promise.reject(new ErroDaApi(404, codigo))
+		const comNegociacao = {
+			obterNegociacao: async () => NEGOCIACAO,
+			obterFinanciamento: naoAchou('PROCESSO_NAO_ENCONTRADO'),
+		}
+		const escolherArquivo = (raiz: HTMLElement) => {
+			const campo = raiz.querySelector('input[type="file"]') as HTMLInputElement
+			const pdf = new File([new TextEncoder().encode('%PDF-1.4')], 'certidao.pdf', { type: 'application/pdf' })
+			Object.defineProperty(campo, 'files', { value: [pdf], configurable: true })
+			campo.dispatchEvent(new Event('change', { bubbles: true }))
+		}
+
+		it('"Documentos" da 20 abre a 20.1, e a seta volta à Minha compra sem empilhar', async () => {
+			const api = { ...comNegociacao, listarMeusDocumentos: async () => ({ itens: [FALTA] }) } as unknown as Api
+			const { raiz, router, desmontar } = await montarEm('/minha-compra', api)
+			try {
+				const documentos = await esperarAte(() =>
+					[...raiz.querySelectorAll('button')].find(b => b.textContent?.includes('Documentos')),
+				)
+				documentos.click()
+				await esperarAte(() => raiz.textContent?.includes('Certidão de nascimento'))
+				expect(router.state.location.pathname).toBe('/minha-compra/documentos')
+				;(raiz.querySelector('button[aria-label="Voltar"]') as HTMLButtonElement).click()
+				await esperarAte(() => router.state.location.pathname === '/minha-compra')
+				expect(router.history.length).toBe(2)
+			} finally {
+				await desmontar()
+			}
+		})
+
+		/** I4: a lista de uma negociação que acabou volta à Minha compra, que relê e diz o que há. */
+		it('a lista que responde 404 (negociação encerrada) volta à Minha compra, no lugar da 20.1', async () => {
+			const api = {
+				obterNegociacao: naoAchou('NEGOCIACAO_NAO_ENCONTRADA'),
+				obterInteresse: naoAchou('INTERESSE_NAO_ENCONTRADO'),
+				listarMeusDocumentos: naoAchou('NEGOCIACAO_NAO_ENCONTRADA'),
+			} as unknown as Api
+			const { raiz, router, desmontar } = await montarEm('/minha-compra/documentos', api)
+			try {
+				await esperarAte(() => router.state.location.pathname === '/minha-compra')
+				await esperarAte(() => raiz.textContent?.includes('Ver apartamentos'))
+			} finally {
+				await desmontar()
+			}
+		})
+
+		/** I4: o 409 que se repete não fica num "tente de novo": o texto do código, e a lista relida. */
+		it('a recusa do envio (tipo que deixou de ser pedido) mostra o texto do código e relê a lista', async () => {
+			const api = {
+				...comNegociacao,
+				listarMeusDocumentos: async () => ({ itens: [FALTA] }),
+				iniciarEnvioDaLeva: () => Promise.reject(new ErroDaApi(409, 'TIPO_NAO_EXIGIDO')),
+			} as unknown as Api
+			const { raiz, queryClient, desmontar } = await montarEm('/minha-compra/documentos', api)
+			try {
+				await esperarAte(() => raiz.querySelector('input[type="file"]'))
+				escolherArquivo(raiz)
+				const alerta = await esperarAte(() => raiz.querySelector('[role="alert"]'))
+				expect(alerta.textContent).toContain('Esse documento não é mais pedido.')
+				await esperarAte(() => queryClient.getQueryState(CHAVES.meusDocumentos)?.dataUpdateCount === 2)
+			} finally {
+				await desmontar()
+			}
+		})
+
+		it('o envio que dá certo relê a lista e a Minha compra (o "Falta 1" da 20)', async () => {
+			const tipos: string[] = []
+			const api = {
+				...comNegociacao,
+				listarMeusDocumentos: async () => ({ itens: [FALTA] }),
+				iniciarEnvioDaLeva: async (p: { tipo: string }) => {
+					tipos.push(p.tipo)
+					return { documentoId: 'd1', uploadUrl: 'data:,', expiresAt: '' }
+				},
+				confirmarEnvioDaLeva: async () => ({ situacao: 'AGUARDANDO_REVISAO' }),
+			} as unknown as Api
+			const { raiz, queryClient, desmontar } = await montarEm('/minha-compra/documentos', api)
+			try {
+				await esperarAte(() => raiz.querySelector('input[type="file"]'))
+				escolherArquivo(raiz)
+				await esperarAte(() => queryClient.getQueryState(CHAVES.meusDocumentos)?.dataUpdateCount === 2)
+				// o tipo que a API mandou, nunca um fixo no app (#297)
+				expect(tipos).toEqual(['CERTIDAO_NASCIMENTO'])
+				expect(queryClient.getQueryState(CHAVES.minhaCompra)?.dataUpdateCount).toBeGreaterThanOrEqual(2)
+			} finally {
+				await desmontar()
+			}
+		})
+
+		/** Ruling I8: a identidade devolvida volta pelo corretor; a linha não tem envio. */
+		it('a identidade devolvida leva ao WhatsApp do corretor, sem envio pelo app', async () => {
+			const api = {
+				...comNegociacao,
+				listarMeusDocumentos: async () => ({
+					itens: [{ tipo: 'RG_CPF', situacao: 'DEVOLVIDO', documentoId: 'd9', enviaPeloApp: false }],
+				}),
+			} as unknown as Api
+			const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api)
+			try {
+				const link = await esperarAte(() =>
+					[...raiz.querySelectorAll('a')].find(a => a.textContent === 'Falar com o corretor'),
+				)
+				expect(link.getAttribute('href')).toBe('https://wa.me/5583999124477')
+				expect(raiz.querySelector('input[type="file"]')).toBeNull()
+			} finally {
+				await desmontar()
+			}
+		})
 	})
 
 	/** M1 da revisão do plano da 31: a Minha compra lida antes do interesse não pode abrir velha depois dele. */

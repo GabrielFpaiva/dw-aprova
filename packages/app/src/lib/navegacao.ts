@@ -7,7 +7,7 @@ import type { AcaoDoErro } from '../telas/acaoDoErro'
  * da entrada (o navegador o guarda por entrada, também depois de recarregar): sem ele, a tela foi aberta por link
  * direto e não há o que desfazer.
  */
-export type Atras = { explorar?: number; detalhe?: number }
+export type Atras = { explorar?: number; detalhe?: number; compra?: number }
 
 declare module '@tanstack/react-router' {
 	interface HistoryState {
@@ -53,6 +53,21 @@ export function voltarAoImovel(router: Router, id: string) {
 	const { detalhe } = atrasDaqui(router)
 	if (detalhe) return router.history.go(-detalhe)
 	return router.navigate({ to: '/imoveis/$id', params: { id }, replace: true })
+}
+
+/** O "Documentos" da 20 abre a 20.1 com a Minha compra um passo atrás. */
+export const abrirDocumentos = (router: Router) =>
+	router.navigate({ to: '/minha-compra/documentos', state: { atras: { compra: 1 } } })
+
+/**
+ * A seta da 20.1 é desfazer, como a do detalhe: com a Minha compra atrás, volta a ela; aberta por link direto (o toque
+ * na notificação, a 31-F), troca a entrada pela Minha compra. A negociação que acabou (404 na lista) também volta por
+ * aqui (I4).
+ */
+export function voltarAMinhaCompra(router: Router) {
+	const { compra } = atrasDaqui(router)
+	if (compra) return router.history.go(-compra)
+	return router.navigate({ to: '/minha-compra', replace: true })
 }
 
 /**

@@ -41,6 +41,7 @@ const FALTA_O_EXTRATO: ItemDosMeusDocumentos[] = [
 
 const negociacao = (financiamento: MeuFinanciamento | null, documentos = FALTA_O_EXTRATO) => (
 	<MinhaCompraNegociacao
+		aoAbrirDocumentos={() => {}}
 		aoIr={aoIr}
 		negociacao={NEGOCIACAO}
 		empreendimento={EMPREENDIMENTO}
@@ -71,11 +72,11 @@ export const Interesse: StoryObj = {
 	),
 }
 
-/** Com a seta em "Documentos", como no pen: a rota dos documentos nasce na PR E. */
 export const Negociacao: StoryObj = {
 	parameters: { fidelity: { pen: 'bN0jI' } },
 	render: () => (
 		<MinhaCompraNegociacao
+			aoAbrirDocumentos={() => {}}
 			aoIr={aoIr}
 			negociacao={NEGOCIACAO}
 			empreendimento={EMPREENDIMENTO}
@@ -86,7 +87,6 @@ export const Negociacao: StoryObj = {
 				documentos: FALTA_O_EXTRATO,
 			})}
 			contato={contatoDoCorretor(NEGOCIACAO.corretor)}
-			aoAbrirDocumentos={() => {}}
 		/>
 	),
 }
@@ -102,6 +102,7 @@ export const AssinaturaPendente: StoryObj = {
 export const CorretorSemWhatsapp: StoryObj = {
 	render: () => (
 		<MinhaCompraNegociacao
+			aoAbrirDocumentos={() => {}}
 			aoIr={aoIr}
 			negociacao={{ ...NEGOCIACAO, corretor: { primeiroNome: 'Corretor', whatsapp: null } }}
 			empreendimento={EMPREENDIMENTO}
@@ -120,6 +121,7 @@ export const CorretorSemWhatsapp: StoryObj = {
 export const SemFoto: StoryObj = {
 	render: () => (
 		<MinhaCompraNegociacao
+			aoAbrirDocumentos={() => {}}
 			aoIr={aoIr}
 			negociacao={NEGOCIACAO}
 			empreendimento={{ ...EMPREENDIMENTO, foto: null }}

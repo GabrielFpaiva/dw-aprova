@@ -83,8 +83,8 @@ type PropsDaNegociacao = Comum & {
 	etapas: EtapaDaLinha[]
 	/** O cartão do corretor, ou da DW quando ele não tem WhatsApp (`contatoDoCorretor`, I5). */
 	contato: ContatoDoCorretor
-	/** Opcional só na PR D (a rota dos documentos nasce na PR E); sem ele, "Documentos" é uma etapa como as outras. */
-	aoAbrirDocumentos?: () => void
+	/** "Documentos" abre a 20.1. */
+	aoAbrirDocumentos: () => void
 }
 
 const PONTO: Record<EtapaDaLinha['estado'], string> = {
@@ -187,7 +187,7 @@ export function MinhaCompraNegociacao(p: PropsDaNegociacao) {
 									<Ponto estado={e.estado} />
 									{!ultima && <span aria-hidden="true" className="w-0.5 flex-1 bg-divider" />}
 								</span>
-								{e.titulo === 'Documentos' && p.aoAbrirDocumentos ? (
+								{e.titulo === 'Documentos' ? (
 									<button type="button" onClick={p.aoAbrirDocumentos} className="flex flex-1 text-left">
 										{textos}
 										<ChevronRight size={22} aria-hidden="true" className="shrink-0 text-ink-mute" />
