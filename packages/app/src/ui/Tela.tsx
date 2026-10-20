@@ -3,6 +3,8 @@ import { BarraDeApp } from './BarraDeApp'
 
 type Props = {
 	voltar?: () => void
+	/** O passo na barra ("Etapa 1 de 3"), ao lado da seta. */
+	passo?: string
 	/** O que vem entre a barra e o conteúdo (a faixa de aviso das variantes). */
 	topo?: ReactNode
 	children: ReactNode
@@ -15,10 +17,10 @@ type Props = {
  * O esqueleto das telas da entrada (`04 · CPF`, `cRRk4`): barra de voltar, conteúdo, o espaço que empurra as ações para
  * o pé, e as ações com 24 dos lados e 28 embaixo. Cada tela traz o próprio bloco de conteúdo (o gap e o padding mudam).
  */
-export function Tela({ voltar, topo, children, acoes, gapDasAcoes = 'gap-3' }: Props) {
+export function Tela({ voltar, passo, topo, children, acoes, gapDasAcoes = 'gap-3' }: Props) {
 	return (
 		<main className="topo-seguro pe-seguro flex min-h-full flex-col bg-bg-warm">
-			{voltar !== undefined && <BarraDeApp voltar={voltar} />}
+			{voltar !== undefined && <BarraDeApp voltar={voltar} passo={passo} />}
 			{topo}
 			{children}
 			<div className="flex-1" />

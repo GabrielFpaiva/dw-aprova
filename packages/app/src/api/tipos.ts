@@ -32,6 +32,9 @@ export type Jornada = {
 	tipoRenda: string | null
 	documentosEnviados: number
 	documentosExigidos: number
+	/** Da frente 4 (`ObterJornadaOutputSchema`); opcionais até a API com a PR C estar no ar. */
+	comprovanteEnviado?: boolean
+	devolvidos?: { tipo: string; motivo: string | null }[]
 }
 
 /** `AvaliarCreditoDaJornadaOutputSchema` (`jornada/usecases/AvaliarCreditoDaJornada.ts`). */
@@ -137,3 +140,14 @@ export type ItemDosMeusDocumentos = {
 	/** Falso no RG devolvido: volta pelo corretor (ruling I8 da 31). */
 	enviaPeloApp: boolean
 }
+
+/** `SITUACOES_DA_IDENTIDADE` (`identidade/entities/SessaoDeIdentidade.ts`), de `GET /identidade/sessao`. */
+export type SituacaoDaIdentidade =
+	| 'AGUARDANDO'
+	| 'CONFIRMADO'
+	| 'ROSTO_NAO_CONFIRMADO'
+	| 'DOCUMENTO_NAO_CONFIRMADO'
+	| 'EXPIRADA'
+
+/** `AbrirSessaoDeIdentidadeOutputSchema` (`identidade/usecases/AbrirSessaoDeIdentidade.ts`). */
+export type SessaoDeIdentidade = { url: string; provedor: 'DIDIT' | 'MOCK' }
