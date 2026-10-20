@@ -1889,6 +1889,59 @@ vazio, do marcador, do `aria-label` do sino, do botão desligado e do `POST /not
 
 ---
 
+### Task 11: Correções da 1ª rodada de revisão
+
+Revisão de 20/10, rodada 1: 0 P1, 2 P2. Classe (a): **a ação tira da página, ou desliga com `disabled` nativo, o
+controle que tem o foco, e o foco cai no `body`** (lista §6, #280 e #134). Classe (b): a recusa testada pela
+presença de um erro, e não pelo código (lista §10).
+
+**Sítios da classe (a)** (explorador, 20/10, HEAD `a96adce6`):
+1. `Notificacoes.tsx` ~:190 — o `<button>` da linha sem destino: depois de marcar, vira `<span>` (aba "Todas") ou sai
+   da lista ("Não lidas").
+2. `Notificacoes.tsx` ~:83-85 — o `Botao` do cabeçalho: `desabilitado` soma `props.recarregando` (o `disabled` nativo
+   liga no meio da ação, contra a #134) e, no fim, desliga com zero não lidas.
+3. `Notificacoes.tsx` ~:97-112 — a barra `.dwhub-filtros` desmonta quando `seletores` fica vazio.
+4. `lib/hub/notificacoes.ts` ~:389 + `Notificacoes.tsx` ~:100 — um seletor sozinho some quando sobra uma opção.
+5. `Notificacoes.tsx` ~:142-146 — o "Ver mais" some quando a última página chega.
+
+**Padrão da casa:** o destino estável é o contêiner da lista com `ref` e `tabIndex={-1}` (`corretor/Leads.tsx:133,220`;
+`corretor/Interesses.tsx:90,129`); o andamento vai só no `carregando` (`DialogoDeEscolha.tsx:52-53`, #134).
+
+**Task 11a — prova vermelha** · **Agente:** `ts-testador-e2e` · **Modelo:** sonnet (padrão) · **Files:**
+`packages/site/e2e/central-de-notificacoes.spec.ts` · **Portão:** o e2e na 3150, com os casos novos VERMELHOS pelo
+motivo certo (o foco no `body`) e os antigos verdes.
+Casos, todos pelo teclado (`focus()` + `keyboard.press('Enter')`), cada um terminando com
+`expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true)` e o foco dentro de `main`:
+(1) correspondente com `AVISO_LGPD` não lido sem destino, "Não lidas": Enter na linha; (2) o mesmo na aba "Todas" (a
+linha vira `<span>`); (3) Gerente com `quem=CORRESPONDENTE`, Enter em "Marcar estas como lidas" (o botão desliga);
+(4) Gerente em "Não lidas", `quem=CORRESPONDENTE`, marcar estas, depois escolher "Todos os responsáveis" pelo teclado
+(a barra desmonta).
+
+**Task 11b — a correção** · **Agente:** `ts-implementador` + `implementador-tela.md` · **Modelo:** opus (foco e ciclo
+de vida de componente: delicada) · **Files:** `Notificacoes.tsx`, `conectadas/NotificacoesConectada.tsx`,
+`catalogo.css` (só seletores a mais nas regras de `aria-busy`), e, se for o caminho, um hook novo em `lib/hub/`
+com teste · **Portão:** o e2e da 11a verde, sem mudar a prova; `bun test components/hub/notificacoes
+components/hub/FiltrosDasListas.test.tsx lib/hub/notificacoes.test.ts`; `tsc`.
+Comportamento: em todos os 5 sítios, quando o controle com o foco sai ou desliga, o foco vai ao contêiner da lista
+(`<div ref tabIndex={-1}>` dentro do `Painel`, à moda de `Interesses.tsx`), nunca ao `body`. Caminho sugerido: (i) o
+contêiner da lista na `Notificacoes`; (ii) um componente que devolve o foco ao sair — a limpeza de um
+`useLayoutEffect` roda antes de o nó sair do DOM, então `if (ref.current?.contains(document.activeElement))
+destino()?.focus()` — usado na linha sem destino, na barra e no "Ver mais"; (iii) no cabeçalho, o `desabilitado`
+deixa de somar `recarregando` enquanto `marcandoTodas` (andamento só no `carregando`, #134; o C-17 continua valendo
+fora da própria ação), e o fim do "Marcar todas/estas" devolve o foco ao contêiner se ele estava no botão; (iv) o
+`button.dwhub-notificacao-abrir[aria-busy="true"]` entra nas regras de giro de `catalogo.css` (~:4151 e ~:4155).
+
+**Task 11c — o teste do vazio na API** · **Agente:** `ts-implementador` + `implementador-api.md` · **Modelo:** haiku
+(troca de asserção) · **Files:** `packages/api/src/notificacao/usecases/NotificacaoUsecases.test.ts` · **Portão:**
+`bun --env-file=.env.test.local test src/notificacao/usecases/NotificacaoUsecases.test.ts` + a prova vermelha.
+No teste "recusa tipos vazio e não marca nada", trocar `expect(error).toBeTruthy()` por
+`expect(error).toBeInstanceOf(ZodError)` (`import { ZodError } from 'zod'`; é o que o `HttpError.ts:22-23` mapeia para
+400 `ENTRADA_INVALIDA`), como `hub/usecases/FilaDoFinanceiro.test.ts:155-157`. Prova vermelha: tirar o `.min(1)` do
+usecase e a guarda `length === 0` do repositório → o teste tem de falhar (não é mais `ZodError`, ou não há erro);
+desfazer.
+
+---
+
 ### Task 8: Portões e revisão antes da PR
 
 **Agente:** `ts-verificador` (portões) e `ts-revisor` (revisão), despachados pela orquestradora
