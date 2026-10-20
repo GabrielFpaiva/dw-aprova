@@ -40,7 +40,7 @@ Não há migration.
 | `packages/site/components/hub/notificacoes/conectadas/NotificacoesConectada.tsx` | URL, interseção, leitura e marcar |
 | `packages/site/app/dwhub/(protegido)/notificacoes/page.tsx` | `<Suspense>` |
 | `packages/site/e2e/central-de-notificacoes.spec.ts` | o Gerente filtra e marca |
-| `docs/superpowers/specs/2026-10-20-filtros-da-central-de-notificacoes-design.md` | uma correção da ordem de deploy (Task 6) |
+| `docs/superpowers/specs/2026-10-20-filtros-da-central-de-notificacoes-design.md` | a ordem de deploy e o rótulo "Todos os responsáveis" (Task 6) |
 
 ---
 
@@ -296,9 +296,12 @@ Hoje o único chamador é o usecase.
 
 - [ ] **Step 5: Prova vermelha do vazio**
 
-No `DrizzleNotificacaoRepository.marcarTodasLidas`, apague temporariamente a linha
-`if (filtro.tipos.length === 0) return 0` **e** troque `.min(1)` por nada no schema. Rode o teste "recusa tipos
-vazio": ele tem de FALHAR, marcando a notificação. Desfaça as duas mudanças e rode de novo: PASS.
+O bug que o teste segura é o padrão do `listar`, que lê a lista vazia como "sem filtro". Troque temporariamente o
+bloco `if (filtro.tipos) { ... }` do `marcarTodasLidas` por
+`if (filtro.tipos?.length) condicoes.push(inArray(notificacao.tipo, [...filtro.tipos]))` **e** tire o `.min(1)` do
+schema. Só apagar a guarda **não** serve de prova: o `inArray` com lista vazia não marca nada, e o teste ficaria
+verde. Rode o teste "recusa tipos vazio": ele tem de FALHAR (sem erro, e a notificação lida). Desfaça as duas
+mudanças e rode de novo: PASS.
 
 - [ ] **Step 6: Commit**
 
@@ -612,6 +615,7 @@ describe('G02 · os seletores', () => {
 		const seletores = seletoresDaCentral({ contagem: doGerente, aba: 'nao-lidas', filtros, papel: 'GERENTE' })
 		const quem = seletores.find(s => s.chave === 'quem')
 		expect(quem?.rotulo).toBe('Corretor')
+		expect(quem?.escolhido).toBe('CORRETOR')
 		expect(quem?.opcoes.map(o => o.id)).toEqual(['', 'CORRETOR', 'CORRESPONDENTE'])
 	})
 
@@ -772,6 +776,8 @@ export interface SeletorDaCentral {
 	nome: string
 	/** O que o gatilho mostra: a opção escolhida, sem número, ou o "todos". */
 	rotulo: string
+	/** O id da opção escolhida (`''` é o "todos"): o rótulo da opção leva o número, e o do gatilho não. */
+	escolhido: string
 	opcoes: { id: string; rotulo: string }[]
 }
 
@@ -807,7 +813,13 @@ export function seletoresDaCentral({
 			const rotulo = rotuloDe(id)
 			return { id, rotulo: numeros ? `${rotulo} · ${somar(porTipo, tiposDe(id))}` : rotulo }
 		})
-		return { chave, nome, rotulo: escolhido ? rotuloDe(escolhido) : todos, opcoes: comTodos(todos, opcoes) }
+		return {
+			chave,
+			nome,
+			rotulo: escolhido ? rotuloDe(escolhido) : todos,
+			escolhido: escolhido ?? '',
+			opcoes: comTodos(todos, opcoes),
+		}
 	}
 
 	const assunto = seletor(
@@ -877,10 +889,77 @@ git commit -m "feat(site): notification center filters from the URL to ?tipos="
 ### Task 5: Site · a barra de seletores na G02
 
 **Files:**
+- Modify: `packages/site/lib/hub/teclasDoSeletor.ts` e `packages/site/components/hub/Seletor.tsx` (escolhida pela id)
+- Test: `packages/site/lib/hub/teclasDoSeletor.test.ts`
 - Modify: `packages/site/components/hub/notificacoes/Notificacoes.tsx`
 - Modify: `packages/site/components/hub/notificacoes/Notificacoes.stories.tsx`
 - Test: `packages/site/components/hub/notificacoes/Notificacoes.test.tsx`
 - Test: `packages/site/components/hub/FiltrosDasListas.test.tsx`
+
+- [ ] **Step 0: O Seletor acha a opção escolhida pela id**
+
+O `Seletor` foca, ao abrir, a opção cujo rótulo é o do gatilho (`indiceAoAbrir`, task 46), e marca
+`aria-selected` pela mesma comparação (`Seletor.tsx`, `aria-selected={o.rotulo === rotulo}`). Na G02 o rótulo da
+opção leva o número ("Documentos · 3") e o do gatilho não ("Documentos"): sem isto, o foco cairia sempre em
+"Todos" e nenhuma opção sairia marcada. O `Seletor` ganha a prop opcional `escolhido` (a id); sem ela, tudo como antes.
+
+Teste, no `describe` de `teclasDoSeletor.test.ts`:
+
+```ts
+	/** Filtros da G02 (20/10): o rótulo da opção leva o número, e o do gatilho não; vale a id. */
+	it('ao abrir, a id escolhida ganha do rótulo', () => {
+		const opcoes = [
+			{ id: '', rotulo: 'Todos os assuntos' },
+			{ id: 'documentos', rotulo: 'Documentos · 3' },
+		]
+		expect(indiceAoAbrir(opcoes, 'Documentos', 'documentos')).toBe(1)
+		expect(indiceAoAbrir(opcoes, 'Documentos')).toBe(0)
+	})
+```
+
+Rode `bun test lib/hub/teclasDoSeletor.test.ts` (de `packages/site`): FAIL. Depois troque `indiceAoAbrir` por:
+
+```ts
+/**
+ * Ao abrir, o foco vai à opção escolhida: pela id, quando o Seletor a recebe (o rótulo da opção pode levar um
+ * número que o do gatilho não leva, na G02); senão, à opção que o rótulo do gatilho mostra; sem ela, à primeira.
+ */
+export function indiceAoAbrir(
+	opcoes: readonly { id?: string; rotulo: string }[],
+	rotulo: string,
+	escolhido?: string,
+): number {
+	return Math.max(0, opcoes.findIndex(o => opcaoEscolhida(o, rotulo, escolhido)))
+}
+
+/** A opção escolhida: pela id quando há `escolhido`, senão pelo rótulo do gatilho. */
+export function opcaoEscolhida(opcao: { id?: string; rotulo: string }, rotulo: string, escolhido?: string): boolean {
+	return escolhido === undefined ? opcao.rotulo === rotulo : opcao.id === escolhido
+}
+```
+
+Em `Seletor.tsx`: nas `SeletorProps`, acrescente
+
+```ts
+	/** A id da opção escolhida, quando o rótulo da opção não é o do gatilho (a contagem da G02). */
+	escolhido?: string
+```
+
+desestruture `escolhido` na função, importe `opcaoEscolhida` junto de `indiceAoAbrir`, troque o bloco do foco na
+abertura por:
+
+```tsx
+	const naAbertura = useRef({ opcoes, rotulo, escolhido })
+	naAbertura.current = { opcoes, rotulo, escolhido }
+	useEffect(() => {
+		const { opcoes: lista, rotulo: atual, escolhido: id } = naAbertura.current
+		if (aberto && lista) itens.current[indiceAoAbrir(lista, atual, id)]?.focus()
+	}, [aberto])
+```
+
+e o `aria-selected={o.rotulo === rotulo}` por `aria-selected={opcaoEscolhida(o, rotulo, escolhido)}`.
+
+Rode de novo: PASS.
 
 - [ ] **Step 1: A story `Filtrada`**
 
@@ -905,6 +984,7 @@ export const Filtrada: StoryObj<typeof Notificacoes> = {
 				chave: 'assunto',
 				nome: 'Filtrar por assunto',
 				rotulo: 'Documentos',
+				escolhido: 'documentos',
 				opcoes: [
 					{ id: '', rotulo: 'Todos os assuntos' },
 					{ id: 'documentos', rotulo: 'Documentos · 3' },
@@ -915,6 +995,7 @@ export const Filtrada: StoryObj<typeof Notificacoes> = {
 				chave: 'tipo',
 				nome: 'Filtrar por tipo',
 				rotulo: 'Todos os tipos',
+				escolhido: '',
 				opcoes: [
 					{ id: '', rotulo: 'Todos os tipos' },
 					{ id: 'DOCUMENTO_PARA_REVISAR', rotulo: 'Documento para revisar · 1' },
@@ -925,6 +1006,7 @@ export const Filtrada: StoryObj<typeof Notificacoes> = {
 				chave: 'quem',
 				nome: 'Filtrar por quem age',
 				rotulo: 'Correspondente',
+				escolhido: 'CORRESPONDENTE',
 				opcoes: [
 					{ id: '', rotulo: 'Todos os responsáveis' },
 					{ id: 'CORRETOR', rotulo: 'Corretor · 3' },
@@ -964,11 +1046,16 @@ Em `Notificacoes.test.tsx`, acrescente `const filtrada = stories.Filtrada.args a
 	})
 
 	it('com filtro, o botão marca só o que o filtro mostra, e desliga sem não lida nele', () => {
-		expect(html(filtrada)).toMatch(/<button(?![^>]*disabled)[^>]*>.*Marcar estas como lidas/)
-		expect(html({ ...filtrada, naoLidasNoFiltro: 0 })).toMatch(/<button[^>]*disabled[^>]*>.*Marcar estas como lidas/)
+		// a âncora no `data-variante` do botão do cabeçalho: sem ela, outro botão da página satisfaria o regex
+		expect(html(filtrada)).toMatch(
+			/<button[^>]*data-variante="secundario"(?![^>]*disabled)[^>]*>.*Marcar estas como lidas/,
+		)
+		expect(html({ ...filtrada, naoLidasNoFiltro: 0 })).toMatch(
+			/<button[^>]*data-variante="secundario"[^>]*disabled[^>]*>.*Marcar estas como lidas/,
+		)
 		// a API antiga marcaria todas: desligado
 		expect(html({ ...filtrada, naoLidasNoFiltro: null })).toMatch(
-			/<button[^>]*disabled[^>]*>.*Marcar estas como lidas/,
+			/<button[^>]*data-variante="secundario"[^>]*disabled[^>]*>.*Marcar estas como lidas/,
 		)
 	})
 
@@ -1063,6 +1150,7 @@ Entre `<Abas ... />` e `<Painel`:
 							icone={ICONE_DO_FILTRO[seletor.chave]}
 							nome={seletor.nome}
 							rotulo={seletor.rotulo}
+							escolhido={seletor.escolhido}
 							opcoes={seletor.opcoes}
 							aoEscolher={id => props.aoFiltrar?.(seletor.chave, id || null)}
 						/>
@@ -1091,7 +1179,7 @@ Expected: PASS. O teste antigo `'"Marcar todas como lidas" só liga com não lid
 - [ ] **Step 6: Commit**
 
 ```bash
-git add packages/site/components/hub/notificacoes packages/site/components/hub/FiltrosDasListas.test.tsx
+git add packages/site/components/hub/notificacoes packages/site/components/hub/FiltrosDasListas.test.tsx packages/site/components/hub/Seletor.tsx packages/site/lib/hub/teclasDoSeletor.ts packages/site/lib/hub/teclasDoSeletor.test.ts
 git commit -m "feat(site): filter bar and filtered mark-as-read on the notification center"
 ```
 
@@ -1234,12 +1322,15 @@ marcaria todas: por isso, com filtro e sem `naoLidasPorTipo` na leitura (o sinal
 "Marcar estas como lidas" fica **desligado**. Sem migration, então nada de `scripts/release/manual.ts`.
 ```
 
+E na decisão 1, troque `**Quem age**: "Todos" ou um dos papéis` por `**Quem age**: "Todos os responsáveis" ou um
+dos papéis`.
+
 - [ ] **Step 4: Tipos, lint e testes**
 
 Run (de `packages/site`): `bun x tsc --noEmit && bun test app lib components`
 Expected: os dois sem erro.
 
-Run (da raiz): `bun x biome check --write packages/site/components/hub/notificacoes packages/site/lib/hub/notificacoes.ts packages/site/lib/hub/notificacoes.test.ts packages/site/components/hub/FiltrosDasListas.test.tsx "packages/site/app/dwhub/(protegido)/notificacoes/page.tsx" packages/api/src/notificacao`
+Run (da raiz), só nos arquivos tocados (CLAUDE.md): `bun x biome check --write packages/site/components/hub/notificacoes/Notificacoes.tsx packages/site/components/hub/notificacoes/Notificacoes.stories.tsx packages/site/components/hub/notificacoes/Notificacoes.test.tsx packages/site/components/hub/notificacoes/conectadas/NotificacoesConectada.tsx packages/site/components/hub/Seletor.tsx packages/site/lib/hub/teclasDoSeletor.ts packages/site/lib/hub/teclasDoSeletor.test.ts packages/site/lib/hub/notificacoes.ts packages/site/lib/hub/notificacoes.test.ts packages/site/components/hub/FiltrosDasListas.test.tsx "packages/site/app/dwhub/(protegido)/notificacoes/page.tsx" packages/api/src/notificacao/repositories/NotificacaoRepository.ts packages/api/src/notificacao/repositories/DrizzleNotificacaoRepository.ts packages/api/src/notificacao/usecases/ListarNotificacoes.ts packages/api/src/notificacao/usecases/MarcarTodasComoLidas.ts packages/api/src/notificacao/usecases/NotificacaoUsecases.test.ts`
 e depois `bun run lint`. Expected: sem erro. Confira com `git diff` que o `--write` **não** tirou nenhum
 `// biome-ignore lint/style/useImportType` nem converteu import de token de DI em `import type` em
 `packages/api/src/notificacao`.
