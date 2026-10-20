@@ -429,6 +429,51 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 			}
 		})
 
+		/** Review da #303: o fim do envio de outro tipo relê a lista, e a linha com o envio no ar não desmonta. */
+		it('com o contracheque devolvido enviando, o fim do comprovante não desmonta a linha dele', async () => {
+			const itens = [
+				{ tipo: 'COMPROVANTE_RESIDENCIA', situacao: 'FALTA', documentoId: null, enviaPeloApp: true },
+				{ tipo: 'CONTRACHEQUE', situacao: 'DEVOLVIDO', documentoId: 'd7', enviaPeloApp: true },
+			]
+			let leituras = 0
+			const api = {
+				...comNegociacao,
+				listarMeusDocumentos: async () => {
+					leituras++
+					// no meio do envio, o devolvido volta como vaga sem documento (`ENVIANDO`)
+					return {
+						itens: leituras > 2 ? [itens[0], { ...itens[1], situacao: 'FALTA', documentoId: null }] : itens,
+					}
+				},
+				iniciarEnvioDaLeva: (p: { tipo: string }) =>
+					p.tipo === 'CONTRACHEQUE'
+						? new Promise(() => {})
+						: Promise.resolve({ documentoId: 'd8', uploadUrl: 'data:,', expiresAt: '' }),
+				confirmarEnvioDaLeva: async () => ({ situacao: 'AGUARDANDO_REVISAO' }),
+			} as unknown as Api
+			const { raiz, queryClient, desmontar } = await montarEm('/minha-compra/documentos', api)
+			const escolherNa = (i: number) => {
+				const campo = raiz.querySelectorAll('input[type="file"]')[i] as HTMLInputElement
+				const pdf = new File([new TextEncoder().encode('%PDF-1.4')], 'doc.pdf', { type: 'application/pdf' })
+				Object.defineProperty(campo, 'files', { value: [pdf], configurable: true })
+				campo.dispatchEvent(new Event('change', { bubbles: true }))
+			}
+			try {
+				await esperarAte(() => raiz.querySelectorAll('input[type="file"]').length === 2)
+				escolherNa(1)
+				await esperarAte(() => raiz.querySelector('[aria-busy="true"]'))
+				const antes = queryClient.getQueryState(CHAVES.meusDocumentos)?.dataUpdateCount ?? 0
+				escolherNa(0)
+				await esperarAte(
+					() => (queryClient.getQueryState(CHAVES.meusDocumentos)?.dataUpdateCount ?? 0) > antes,
+				)
+				await assentar()
+				expect(raiz.querySelector('[aria-busy="true"]')?.textContent).toBe('Enviando…')
+			} finally {
+				await desmontar()
+			}
+		})
+
 		/** Ruling I8: a identidade devolvida volta pelo corretor; a linha não tem envio. */
 		it('a identidade devolvida leva ao WhatsApp do corretor, sem envio pelo app', async () => {
 			const api = {

@@ -16,16 +16,16 @@ function explicacao(item: ItemDosMeusDocumentos, acao: AcaoDoItem | null): strin
 }
 
 /**
- * A chave de cada linha: o documento que a ocupa, ou a vaga vazia pela ordem dentro do tipo (os dois contracheques
- * que faltam, I1). O erro do envio fica na linha certa quando a lista relê.
+ * A chave de cada linha: o tipo e a ordem da vaga dentro do tipo, sempre (a API devolve as vagas na mesma ordem). Não
+ * usa o `documentoId`: o devolvido com um envio no ar volta como `FALTA` sem documento, e a chave mudaria em qualquer
+ * releitura no meio do envio, desmontando a linha (I1; reviews da #303).
  */
 function comChave(itens: ItemDosMeusDocumentos[]): { item: ItemDosMeusDocumentos; chave: string }[] {
-	const vazias = new Map<string, number>()
+	const vistas = new Map<string, number>()
 	return itens.map(item => {
-		if (item.documentoId) return { item, chave: item.documentoId }
-		const n = vazias.get(item.tipo) ?? 0
-		vazias.set(item.tipo, n + 1)
-		return { item, chave: `${item.tipo}-vaga-${n}` }
+		const n = vistas.get(item.tipo) ?? 0
+		vistas.set(item.tipo, n + 1)
+		return { item, chave: `${item.tipo}-${n}` }
 	})
 }
 
@@ -90,8 +90,9 @@ export function MeusDocumentos({ itens, aoVoltar, envio, contato }: Props) {
 										) : (
 											<p className="text-ink-soft text-nota">{texto}</p>
 										))}
-									{acao === 'ENVIAR' && envio(item, 'Enviar')}
-									{acao === 'ENVIAR_DE_NOVO' && envio(item, 'Enviar de novo')}
+									{/* um lugar só para o envio: o devolvido com o envio no ar volta como "falta", e trocar de lugar desmontaria o envio */}
+									{(acao === 'ENVIAR' || acao === 'ENVIAR_DE_NOVO') &&
+										envio(item, acao === 'ENVIAR' ? 'Enviar' : 'Enviar de novo')}
 									{acao === 'CORRETOR' && contato && (
 										<BotaoLink
 											href={contato.link}

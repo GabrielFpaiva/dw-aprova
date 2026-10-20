@@ -93,7 +93,11 @@ function EnvioDaLinha({
 	})
 	// um envio por vez quando o tipo se repete (os dois contracheques): a lista relida no fim do primeiro troca a chave
 	// da vaga do segundo, que desmontaria no meio (review da #303)
-	useEffect(() => vez.marcar(item.tipo, id, envio.ocupado), [vez, item.tipo, id, envio.ocupado])
+	useEffect(() => {
+		vez.marcar(item.tipo, id, envio.ocupado)
+		// a linha que sai da tela devolve a vez, ou o tipo ficaria travado até sair da 20.1 (review da #303)
+		return () => vez.marcar(item.tipo, id, false)
+	}, [vez, item.tipo, id, envio.ocupado])
 	const daOutraLinha = vez.ocupante(item.tipo) !== undefined && vez.ocupante(item.tipo) !== id
 	return (
 		<div className="flex flex-col gap-2">
