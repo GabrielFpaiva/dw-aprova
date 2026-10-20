@@ -21,7 +21,7 @@ export const LADO_MAXIMO_DA_IMAGEM = 1600
 export const QUALIDADE_DO_JPEG = 0.85
 const BYTES_POR_MB = 1024 * 1024
 
-export type CodigoDoEnvio = 'TIPO_DE_ARQUIVO' | 'ARQUIVO_GRANDE' | 'IMAGEM_ILEGIVEL'
+export type CodigoDoEnvio = 'TIPO_DE_ARQUIVO' | 'ARQUIVO_GRANDE' | 'ARQUIVO_VAZIO' | 'IMAGEM_ILEGIVEL'
 
 /** O que a tela recusa antes de ir à API. */
 export class ErroDoEnvio extends Error {
@@ -41,20 +41,36 @@ export const subirNoStorage: SubirArquivo = async (url, corpo, contentType) => {
 	}
 }
 
-/** A foto vira JPEG de até 1600 px no navegador (inclusive a HEIC do iPhone, que o Safari decodifica). */
-export const reduzirNoCanvas: ReduzirImagem = async arquivo => {
-	let bitmap: ImageBitmap
+/**
+ * Decodifica a foto num `<img>`, que aplica a orientação gravada no EXIF (`image-orientation: from-image`, o padrão):
+ * o `createImageBitmap` de Safari antigo ignora essa orientação (WebKit 237895), e a foto do iPhone chegava deitada
+ * ao revisor (review do Codex na #293).
+ */
+async function carregarImagem(arquivo: Blob): Promise<HTMLImageElement> {
+	const url = URL.createObjectURL(arquivo)
 	try {
-		bitmap = await createImageBitmap(arquivo)
+		const imagem = new Image()
+		imagem.src = url
+		await imagem.decode()
+		return imagem
 	} catch {
 		throw new ErroDoEnvio('IMAGEM_ILEGIVEL')
+	} finally {
+		URL.revokeObjectURL(url)
 	}
-	const escala = Math.min(1, LADO_MAXIMO_DA_IMAGEM / Math.max(bitmap.width, bitmap.height))
+}
+
+/** A foto vira JPEG de até 1600 px no navegador (inclusive a HEIC do iPhone, que o Safari decodifica), em pé. */
+export const reduzirNoCanvas: ReduzirImagem = async arquivo => {
+	const imagem = await carregarImagem(arquivo)
+	const largura = imagem.naturalWidth
+	const altura = imagem.naturalHeight
+	if (!largura || !altura) throw new ErroDoEnvio('IMAGEM_ILEGIVEL')
+	const escala = Math.min(1, LADO_MAXIMO_DA_IMAGEM / Math.max(largura, altura))
 	const canvas = document.createElement('canvas')
-	canvas.width = Math.round(bitmap.width * escala)
-	canvas.height = Math.round(bitmap.height * escala)
-	canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-	bitmap.close()
+	canvas.width = Math.round(largura * escala)
+	canvas.height = Math.round(altura * escala)
+	canvas.getContext('2d')?.drawImage(imagem, 0, 0, canvas.width, canvas.height)
 	return new Promise<Blob>((ok, falha) =>
 		canvas.toBlob(
 			b => (b ? ok(b) : falha(new ErroDoEnvio('IMAGEM_ILEGIVEL'))),
@@ -62,6 +78,21 @@ export const reduzirNoCanvas: ReduzirImagem = async arquivo => {
 			QUALIDADE_DO_JPEG,
 		),
 	)
+}
+
+const EXTENSOES_DE_FOTO = /\.(jpe?g|png|heic|heif|webp)$/i
+
+/**
+ * PDF, foto ou nenhum dos dois. O `type` vem vazio (ou genérico) quando o navegador ou o provedor de documentos do
+ * Android não sabe o tipo (review do Codex na #293): aí decide a extensão, ou a assinatura `%PDF-` do começo do arquivo.
+ */
+async function tipoDoArquivo(arquivo: File): Promise<'PDF' | 'FOTO' | null> {
+	if (arquivo.type === 'application/pdf') return 'PDF'
+	if (arquivo.type.startsWith('image/')) return 'FOTO'
+	if (arquivo.type !== '' && arquivo.type !== 'application/octet-stream') return null
+	if (/\.pdf$/i.test(arquivo.name)) return 'PDF'
+	if (EXTENSOES_DE_FOTO.test(arquivo.name)) return 'FOTO'
+	return (await arquivo.slice(0, 5).text()) === '%PDF-' ? 'PDF' : null
 }
 
 /** A chave do storage não aceita acento (`DocumentoStorage`); o nome guardado também fica simples. */
@@ -95,8 +126,11 @@ export async function enviarArquivo(
 		limiteMb,
 	}: FuncoesDeEnvio & { subir?: SubirArquivo; reduzir?: ReduzirImagem; limiteMb?: number },
 ): Promise<{ documentoId: string }> {
-	const ehPdf = arquivo.type === 'application/pdf'
-	if (!ehPdf && !arquivo.type.startsWith('image/')) throw new ErroDoEnvio('TIPO_DE_ARQUIVO')
+	// vazio, a API recusaria com "confira os dados", e repetir nunca resolve (review do Codex na #293)
+	if (arquivo.size === 0) throw new ErroDoEnvio('ARQUIVO_VAZIO')
+	const tipo = await tipoDoArquivo(arquivo)
+	if (!tipo) throw new ErroDoEnvio('TIPO_DE_ARQUIVO')
+	const ehPdf = tipo === 'PDF'
 	const contentType: TipoDoArquivo = ehPdf ? 'application/pdf' : 'image/jpeg'
 	const corpo = ehPdf ? arquivo : await reduzir(arquivo)
 	if (limiteMb !== undefined && corpo.size > limiteMb * BYTES_POR_MB) throw new ErroDoEnvio('ARQUIVO_GRANDE')
@@ -114,6 +148,7 @@ const FORMATO = 'Envie uma foto ou um PDF.'
 
 const MENSAGEM_DO_ENVIO: Record<string, string> = {
 	TIPO_DE_ARQUIVO: FORMATO,
+	ARQUIVO_VAZIO: 'Esse arquivo está vazio. Envie outro.',
 	IMAGEM_ILEGIVEL: 'Não conseguimos abrir essa foto. Tire outra ou envie um PDF.',
 	ARQUIVO_DO_DOCUMENTO_INVALIDO: FORMATO,
 	DOCUMENTO_NAO_ENVIADO: 'O arquivo não chegou. Confira a internet e tente de novo.',

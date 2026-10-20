@@ -65,6 +65,48 @@ describe('enviar um arquivo pela URL assinada (frente 4, a 31 reusa)', () => {
 		expect(passos).toEqual([])
 	})
 
+	it('PDF sem o tipo (o navegador ou o provedor do Android não sabe): pela extensão ou pela assinatura', async () => {
+		for (const arquivo of [
+			new File([new TextEncoder().encode('%PDF-1.7 ...')], 'extrato.pdf', { type: '' }),
+			new File([new TextEncoder().encode('%PDF-1.4 ...')], 'documento', { type: '' }),
+			new File([new TextEncoder().encode('%PDF-1.4 ...')], 'documento', { type: 'application/octet-stream' }),
+		]) {
+			const passos: string[] = []
+			await enviarArquivo(arquivo, { ...funcoes(passos), subir: async () => true })
+			expect(passos[0]).toContain(' application/pdf ')
+		}
+	})
+
+	it('sem o tipo e sem cara de PDF nem de foto: TIPO_DE_ARQUIVO, sem ir à API', async () => {
+		const passos: string[] = []
+		const erro = await enviarArquivo(new File(['texto'], 'notas', { type: '' }), {
+			...funcoes(passos),
+			subir: async () => true,
+		}).catch(e => e)
+		expect((erro as ErroDoEnvio).codigo).toBe('TIPO_DE_ARQUIVO')
+		expect(passos).toEqual([])
+	})
+
+	it('foto sem o tipo, pela extensão, vai pela redução', async () => {
+		const passos: string[] = []
+		await enviarArquivo(new File([new Uint8Array(10)], 'IMG_0002.JPG', { type: '' }), {
+			...funcoes(passos),
+			reduzir: async () => new Blob([new Uint8Array(300)], { type: 'image/jpeg' }),
+			subir: async () => true,
+		})
+		expect(passos[0]).toBe('iniciar IMG_0002.jpg image/jpeg 300')
+	})
+
+	it('arquivo vazio: ARQUIVO_VAZIO, sem ir à API (a API recusaria com "confira os dados")', async () => {
+		const passos: string[] = []
+		const erro = await enviarArquivo(new File([], 'vazio.pdf', { type: 'application/pdf' }), {
+			...funcoes(passos),
+			subir: async () => true,
+		}).catch(e => e)
+		expect((erro as ErroDoEnvio).codigo).toBe('ARQUIVO_VAZIO')
+		expect(passos).toEqual([])
+	})
+
 	it('acima do limite vigente (o que a API diz): ARQUIVO_GRANDE, sem ir à API (I3)', async () => {
 		const passos: string[] = []
 		const grande = new File([new Uint8Array(2 * MB)], 'extrato.pdf', { type: 'application/pdf' })
@@ -115,6 +157,7 @@ describe('o texto do erro do envio, por código (I4)', () => {
 		expect(mensagemDoEnvio(new ErroDoEnvio('ARQUIVO_GRANDE'), 10)).toBe(
 			'O arquivo passa do limite de 10 MB. Envie um menor.',
 		)
+		expect(mensagemDoEnvio(new ErroDoEnvio('ARQUIVO_VAZIO'))).toBe('Esse arquivo está vazio. Envie outro.')
 		expect(mensagemDoEnvio(new ErroDoEnvio('IMAGEM_ILEGIVEL'))).toBe(
 			'Não conseguimos abrir essa foto. Tire outra ou envie um PDF.',
 		)

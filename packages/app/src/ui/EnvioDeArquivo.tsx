@@ -15,6 +15,11 @@ type OpcoesDoEnvio = {
 	/** O limite vigente (G05), quando a tela o recebe da API: barra o arquivo grande antes de enviar. */
 	limiteMb?: number
 	aceitar?: string
+	/**
+	 * Depois do texto na linha, quem usa pode reagir ao erro (a 31-E relê a lista no `TIPO_NAO_EXIGIDO` e volta à
+	 * Minha compra no `NEGOCIACAO_NAO_ENCONTRADA`). Não é chamado na sessão que caiu: essa vai à abertura.
+	 */
+	aoErro?: (erro: unknown) => void
 }
 
 /**
@@ -34,6 +39,7 @@ export function useEnvioDeArquivo({
 	aoConcluir,
 	limiteMb,
 	aceitar = ARQUIVOS_ACEITOS,
+	aoErro,
 }: OpcoesDoEnvio) {
 	const entrada = useRef<HTMLInputElement>(null)
 	const [erro, setErro] = useState<string>()
@@ -45,7 +51,10 @@ export function useEnvioDeArquivo({
 		try {
 			await envio.mutateAsync(arquivo)
 		} catch (e) {
-			if (!(e instanceof ErroDaApi && e.codigo === 'SESSAO_INVALIDA')) setErro(mensagemDoEnvio(e, limiteMb))
+			if (!(e instanceof ErroDaApi && e.codigo === 'SESSAO_INVALIDA')) {
+				setErro(mensagemDoEnvio(e, limiteMb))
+				aoErro?.(e)
+			}
 			return
 		}
 		aoConcluir()

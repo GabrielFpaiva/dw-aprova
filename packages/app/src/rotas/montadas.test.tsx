@@ -183,6 +183,7 @@ describe('EnvioDeArquivo', () => {
 
 	async function montarEnvio(funcoes: FuncoesDeEnvio) {
 		const errosDaMutacao: unknown[] = []
+		const errosAvisados: unknown[] = []
 		let concluidos = 0
 		const queryClient = new QueryClient({
 			mutationCache: new MutationCache({ onError: e => void errosDaMutacao.push(e) }),
@@ -200,6 +201,7 @@ describe('EnvioDeArquivo', () => {
 						aoConcluir={() => {
 							concluidos++
 						}}
+						aoErro={e => void errosAvisados.push(e)}
 					/>
 				</QueryClientProvider>
 			</StrictMode>,
@@ -214,7 +216,7 @@ describe('EnvioDeArquivo', () => {
 			raiz.remove()
 			await new Promise(r => setTimeout(r, 20))
 		}
-		return { raiz, escolher, errosDaMutacao, concluidos: () => concluidos, desmontar }
+		return { raiz, escolher, errosDaMutacao, errosAvisados, concluidos: () => concluidos, desmontar }
 	}
 
 	it('duas escolhas no mesmo tick: um envio só, e o botão gira sem desligar', async () => {
@@ -253,6 +255,7 @@ describe('EnvioDeArquivo', () => {
 			await assentar()
 			expect(t.raiz.querySelector('[role="alert"]')).toBeNull()
 			expect(t.concluidos()).toBe(0)
+			expect(t.errosAvisados).toEqual([])
 		} finally {
 			await t.desmontar()
 		}
@@ -271,6 +274,8 @@ describe('EnvioDeArquivo', () => {
 			t.escolher(pdf())
 			const alerta = await esperarAte(() => t.raiz.querySelector('[role="alert"]'))
 			expect(alerta.textContent).toContain('O arquivo não chegou.')
+			// quem usa pode reagir ao código (a 31-E relê a lista)
+			expect(t.errosAvisados.map(e => (e as ErroDaApi).codigo)).toEqual(['DOCUMENTO_NAO_ENVIADO'])
 			t.escolher(pdf())
 			await esperarAte(() => t.concluidos() === 1)
 			expect(t.raiz.querySelector('[role="alert"]')).toBeNull()
