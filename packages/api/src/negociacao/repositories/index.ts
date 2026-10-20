@@ -1,3 +1,6 @@
+export * from './DrizzleLeituraDaNegociacaoNoApp'
 export * from './DrizzleNegociacaoRepository'
+export * from './LeituraDaNegociacaoNoApp'
+export * from './MockLeituraDaNegociacaoNoApp'
 export * from './MockNegociacaoRepository'
 export * from './NegociacaoRepository'

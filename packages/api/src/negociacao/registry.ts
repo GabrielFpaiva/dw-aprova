@@ -1,5 +1,12 @@
 import type { InstanceRegistry } from '@shared/types/Registry'
-import { DrizzleNegociacaoRepository, MockNegociacaoRepository, NegociacaoRepository } from './repositories'
+import {
+	DrizzleLeituraDaNegociacaoNoApp,
+	DrizzleNegociacaoRepository,
+	LeituraDaNegociacaoNoApp,
+	MockLeituraDaNegociacaoNoApp,
+	MockNegociacaoRepository,
+	NegociacaoRepository,
+} from './repositories'
 import {
 	AbrirNegociacaoDireta,
 	AvancarEtapa,
@@ -23,7 +30,19 @@ const usecases: InstanceRegistry['mock'] = [
  * origem — no teste, passando todos ao `TestBed`; em produção, pelo `src/index.ts`.
  */
 export const INSTANCE_REGISTRY: InstanceRegistry = {
-	mock: [{ token: NegociacaoRepository, instance: MockNegociacaoRepository }, ...usecases],
-	integration: [{ token: NegociacaoRepository, instance: DrizzleNegociacaoRepository }, ...usecases],
-	real: [{ token: NegociacaoRepository, instance: DrizzleNegociacaoRepository }, ...usecases],
+	mock: [
+		{ token: NegociacaoRepository, instance: MockNegociacaoRepository },
+		{ token: LeituraDaNegociacaoNoApp, instance: MockLeituraDaNegociacaoNoApp },
+		...usecases,
+	],
+	integration: [
+		{ token: NegociacaoRepository, instance: DrizzleNegociacaoRepository },
+		{ token: LeituraDaNegociacaoNoApp, instance: DrizzleLeituraDaNegociacaoNoApp },
+		...usecases,
+	],
+	real: [
+		{ token: NegociacaoRepository, instance: DrizzleNegociacaoRepository },
+		{ token: LeituraDaNegociacaoNoApp, instance: DrizzleLeituraDaNegociacaoNoApp },
+		...usecases,
+	],
 }
