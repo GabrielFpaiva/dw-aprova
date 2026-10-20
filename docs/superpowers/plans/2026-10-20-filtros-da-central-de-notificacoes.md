@@ -1,0 +1,1410 @@
+# Filtros da central de notificações · plano
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** a G02 ganha três seletores (assunto, tipo e quem age) e o "Marcar estas como lidas", para o Gerente separar
+o que é ação do corretor do que é ação do correspondente.
+
+**Architecture:** o filtro é do site. Assunto, tipo e quem age se reduzem a um conjunto de tipos (tabelas em
+`lib/hub/notificacoes.ts`), e a interseção vai à API no `?tipos=`, que já existe. A API ganha só dois campos
+aditivos: `contagem.naoLidasPorTipo`, para os números da aba "Não lidas", e `tipos` no `POST /notificacoes/lidas`.
+Não há migration.
+
+**Tech Stack:** Bun + Hono + Drizzle + zod 4 (API); Next 16 + React + `bun test` + Playwright (site).
+
+**Spec:** `docs/superpowers/specs/2026-10-20-filtros-da-central-de-notificacoes-design.md`.
+
+## Antes de começar
+
+- Postgres local na **5437** de pé. Os testes da API rodam **de dentro de `packages/api`** (`bun test ...`), nunca
+  com `bun run test` da raiz (o `.env` da raiz é o banco remoto, ver CLAUDE.md).
+- Todo import de token de DI leva o `// biome-ignore lint/style/useImportType` (CLAUDE.md). `biome check --write`
+  só nos arquivos tocados.
+- Commits em inglês, sem `Co-Authored-By` e sem atribuição a IA.
+
+## Arquivos
+
+| Arquivo | O que muda |
+|---|---|
+| `packages/api/src/notificacao/repositories/NotificacaoRepository.ts` | `naoLidasPorTipo` na contagem; `marcarTodasLidas` com filtro de tipos |
+| `packages/api/src/notificacao/repositories/DrizzleNotificacaoRepository.ts` | as duas consultas |
+| `packages/api/src/notificacao/usecases/ListarNotificacoes.ts` | o campo novo no output |
+| `packages/api/src/notificacao/usecases/MarcarTodasComoLidas.ts` | `tipos` opcional, `.min(1)` |
+| `packages/api/src/notificacao/usecases/NotificacaoUsecases.test.ts` | os testes |
+| `packages/site/lib/hub/notificacoes.ts` | as tabelas (assunto, quem age), a leitura dos filtros, os seletores, o vazio, o caminho |
+| `packages/site/lib/hub/notificacoes.test.ts` | os testes das regras |
+| `packages/site/components/hub/notificacoes/Notificacoes.tsx` | a barra de seletores, o botão e o vazio |
+| `packages/site/components/hub/notificacoes/Notificacoes.stories.tsx` | a story `Filtrada` |
+| `packages/site/components/hub/notificacoes/Notificacoes.test.tsx` | os testes da tela |
+| `packages/site/components/hub/FiltrosDasListas.test.tsx` | o caso da G02 |
+| `packages/site/components/hub/notificacoes/conectadas/NotificacoesConectada.tsx` | URL, interseção, leitura e marcar |
+| `packages/site/app/dwhub/(protegido)/notificacoes/page.tsx` | `<Suspense>` |
+| `packages/site/e2e/central-de-notificacoes.spec.ts` | o Gerente filtra e marca |
+| `docs/superpowers/specs/2026-10-20-filtros-da-central-de-notificacoes-design.md` | uma correção da ordem de deploy (Task 6) |
+
+---
+
+### Task 1: API · `naoLidasPorTipo` na contagem
+
+**Files:**
+- Modify: `packages/api/src/notificacao/repositories/NotificacaoRepository.ts`
+- Modify: `packages/api/src/notificacao/repositories/DrizzleNotificacaoRepository.ts` (método `contar`)
+- Modify: `packages/api/src/notificacao/usecases/ListarNotificacoes.ts` (`ListarNotificacoesOutputSchema`)
+- Test: `packages/api/src/notificacao/usecases/NotificacaoUsecases.test.ts`
+
+- [ ] **Step 1: Escrever o teste que falha**
+
+Em `NotificacaoUsecases.test.ts`, no primeiro `it` do `describe('ListarNotificacoes')`, troque o `toEqual` da contagem por:
+
+```ts
+			expect(saida.contagem).toEqual({
+				total: 2,
+				naoLidas: 1,
+				porTipo: { INTERESSE_NOVO: 1, RETORNO_DA_CAIXA: 1 },
+				naoLidasPorTipo: { RETORNO_DA_CAIXA: 1 },
+			})
+```
+
+E acrescente, ainda dentro do `describe('ListarNotificacoes')`:
+
+```ts
+		/** Os seletores da aba "Não lidas" contam as não lidas, e não o total (filtros de 20/10, decisão 5). */
+		it('conta as não lidas de cada tipo, só as de quem lê', async () => {
+			await semearNotificacao(CORRETOR_ID, { tipo: 'DOCUMENTO_PARA_REVISAR' })
+			await semearNotificacao(CORRETOR_ID, { tipo: 'DOCUMENTO_PARA_REVISAR', lida: true })
+			await semearNotificacao(CORRETOR_ID, { tipo: 'PROCESSO_PARADO', lida: true })
+			await semearNotificacao(ADMIN_ID, { tipo: 'PROCESSO_PARADO' })
+
+			const { contagem } = await bed.resolve<ListarNotificacoes>(ListarNotificacoes).execute({}, corretor)
+
+			expect(contagem.porTipo).toEqual({ DOCUMENTO_PARA_REVISAR: 2, PROCESSO_PARADO: 1 })
+			// o tipo sem não lida fica de fora, como no `porTipo` o tipo sem nenhuma
+			expect(contagem.naoLidasPorTipo).toEqual({ DOCUMENTO_PARA_REVISAR: 1 })
+		})
+```
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run (de `packages/api`): `bun test src/notificacao/usecases/NotificacaoUsecases.test.ts`
+Expected: FAIL. O `toEqual` não acha `naoLidasPorTipo`, e o `outputSchema` do zod tira a chave.
+
+- [ ] **Step 3: Implementar**
+
+`NotificacaoRepository.ts`, troque a interface `ContagemDeNotificacoes` por:
+
+```ts
+/** As abas da `G02`: "Todas 18 · Não lidas 6" e o total por tipo, que o front agrupa. */
+export interface ContagemDeNotificacoes {
+	total: number
+	naoLidas: number
+	porTipo: Partial<Record<TipoNotificacao, number>>
+	/** As não lidas por tipo, para os seletores da aba "Não lidas" (filtros de 20/10); só os tipos com alguma. */
+	naoLidasPorTipo: Partial<Record<TipoNotificacao, number>>
+}
+```
+
+`DrizzleNotificacaoRepository.ts`, no `contar`, troque o fim por:
+
+```ts
+		const contagem: ContagemDeNotificacoes = { total: 0, naoLidas: 0, porTipo: {}, naoLidasPorTipo: {} }
+		for (const linha of linhas) {
+			contagem.total += linha.total
+			contagem.naoLidas += linha.naoLidas
+			contagem.porTipo[linha.tipo] = linha.total
+			if (linha.naoLidas > 0) contagem.naoLidasPorTipo[linha.tipo] = linha.naoLidas
+		}
+		return contagem
+```
+
+`ListarNotificacoes.ts`, no `contagem` do `ListarNotificacoesOutputSchema`:
+
+```ts
+	contagem: z.object({
+		total: z.number(),
+		naoLidas: z.number(),
+		porTipo: z.partialRecord(TipoSchema, z.number()),
+		naoLidasPorTipo: z.partialRecord(TipoSchema, z.number()),
+	}),
+```
+
+- [ ] **Step 4: Rodar e ver passar**
+
+Run (de `packages/api`): `bun test src/notificacao`
+Expected: PASS.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add packages/api/src/notificacao
+git commit -m "feat(api): count unread notifications per type"
+```
+
+---
+
+### Task 2: API · "Marcar estas como lidas" com `tipos`
+
+**Files:**
+- Modify: `packages/api/src/notificacao/repositories/NotificacaoRepository.ts` (`marcarTodasLidas`)
+- Modify: `packages/api/src/notificacao/repositories/DrizzleNotificacaoRepository.ts` (`marcarTodasLidas`)
+- Modify: `packages/api/src/notificacao/usecases/MarcarTodasComoLidas.ts`
+- Test: `packages/api/src/notificacao/usecases/NotificacaoUsecases.test.ts`
+
+- [ ] **Step 1: Escrever os testes que falham**
+
+Em `NotificacaoUsecases.test.ts`, logo depois do `it('MarcarTodasComoLidas marca só as próprias não lidas ...')`:
+
+```ts
+	/** O "Marcar estas como lidas" da G02 com filtro (filtros de 20/10, decisão 6). */
+	it('MarcarTodasComoLidas com tipos marca só esses tipos, só os próprios, e audita os tipos', async () => {
+		const documento = await semearNotificacao(CORRETOR_ID, { tipo: 'DOCUMENTO_PARA_REVISAR' })
+		const parado = await semearNotificacao(CORRETOR_ID, { tipo: 'PROCESSO_PARADO' })
+		const lead = await semearNotificacao(CORRETOR_ID, { tipo: 'LEAD_ENVIADO' })
+		const doAdmin = await semearNotificacao(ADMIN_ID, { tipo: 'DOCUMENTO_PARA_REVISAR' })
+
+		const saida = await bed
+			.resolve<MarcarTodasComoLidas>(MarcarTodasComoLidas)
+			.execute({ tipos: ['DOCUMENTO_PARA_REVISAR', 'PROCESSO_PARADO'] }, corretor)
+
+		expect(saida).toEqual({ quantidade: 2 })
+		const linhas = await db.select({ id: notificacao.id, lidaEm: notificacao.lidaEm }).from(notificacao)
+		const lida = (id: string) => linhas.find(l => l.id === id)?.lidaEm !== null
+		expect([documento, parado, lead, doAdmin].map(lida)).toEqual([true, true, false, false])
+		const [evento] = await eventosDe('marcar_todas_como_lidas')
+		expect(evento?.dados).toEqual({ quantidade: 2, tipos: ['DOCUMENTO_PARA_REVISAR', 'PROCESSO_PARADO'] })
+	})
+
+	/** `tipos` vazio nunca vira "todas": o filtro sem tipo nenhum não marca nada. */
+	it('MarcarTodasComoLidas recusa tipos vazio e não marca nada', async () => {
+		const id = await semearNotificacao(CORRETOR_ID)
+
+		const { error } = await tryCatchAsync(() =>
+			bed.resolve<MarcarTodasComoLidas>(MarcarTodasComoLidas).execute({ tipos: [] }, corretor),
+		)
+
+		expect(error).toBeTruthy()
+		const [linha] = await db.select().from(notificacao).where(eq(notificacao.id, id))
+		expect(linha?.lidaEm).toBeNull()
+	})
+```
+
+O `it` que já existe (sem `tipos`) continua igual: ele prova que sem `tipos` a ação ainda marca todas e audita só `{ quantidade }`.
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run (de `packages/api`): `bun test src/notificacao/usecases/NotificacaoUsecases.test.ts`
+Expected: FAIL. O `z.object({})` descarta `tipos`, marca as 3 do corretor (`quantidade: 3`), e o vazio passa sem erro.
+
+- [ ] **Step 3: Implementar**
+
+`NotificacaoRepository.ts`: o import já tem `TipoNotificacao`. Troque a assinatura:
+
+```ts
+	/**
+	 * Devolve quantas estavam não lidas. Com `tipos`, só desses tipos ("Marcar estas como lidas"); `tipos` vazio
+	 * não marca nada, nunca todas.
+	 */
+	abstract marcarTodasLidas(
+		destinatarioId: string,
+		filtro: { tipos?: readonly TipoNotificacao[] },
+		tx?: Transaction,
+	): Promise<number>
+```
+
+`DrizzleNotificacaoRepository.ts`:
+
+```ts
+	async marcarTodasLidas(
+		destinatarioId: string,
+		filtro: { tipos?: readonly TipoNotificacao[] },
+		tx?: Transaction,
+	): Promise<number> {
+		const condicoes: SQL[] = [eq(notificacao.destinatarioId, destinatarioId), isNull(notificacao.lidaEm)]
+		if (filtro.tipos) {
+			// a lista vazia não é "sem filtro": o usecase já recusa, e aqui ela não marca nada
+			if (filtro.tipos.length === 0) return 0
+			condicoes.push(inArray(notificacao.tipo, [...filtro.tipos]))
+		}
+		const marcadas = await (tx ?? db)
+			.update(notificacao)
+			.set({ lidaEm: new Date() })
+			.where(and(...condicoes))
+			.returning({ id: notificacao.id })
+		return marcadas.length
+	}
+```
+
+Acrescente `type TipoNotificacao` ao import (`import type { TipoNotificacao } from '@shared/notificacao'`).
+
+`MarcarTodasComoLidas.ts` inteiro:
+
+```ts
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { NotificacaoRepository } from '@notificacao/repositories'
+import { PAPEIS_INTERNOS } from '@shared/auth'
+import { TIPOS_NOTIFICACAO } from '@shared/notificacao'
+import type { ExecutionContext } from '@shared/types/ExecutionContext'
+import { Handler } from '@shared/types/Handler'
+import { injectable } from 'tsyringe-neo'
+import { z } from 'zod'
+
+export const MarcarTodasComoLidasInputSchema = z.object({
+	/**
+	 * Só estes tipos: o "Marcar estas como lidas" da G02 com filtro (filtros de 20/10). Vazio é erro, nunca
+	 * "todas": é a interseção de filtros que não deixou tipo nenhum.
+	 */
+	tipos: z.array(z.enum(TIPOS_NOTIFICACAO)).min(1).optional(),
+})
+export const MarcarTodasComoLidasOutputSchema = z.object({ quantidade: z.number() })
+
+/** O "Marcar todas como lidas" da `G02`: um evento de auditoria por clique, não um por notificação. */
+@injectable()
+export class MarcarTodasComoLidas extends Handler<
+	typeof MarcarTodasComoLidasInputSchema,
+	typeof MarcarTodasComoLidasOutputSchema
+> {
+	readonly name = 'marcar_todas_como_lidas'
+	readonly auditoria = 'registra'
+	override readonly papeis = PAPEIS_INTERNOS
+	readonly inputSchema = MarcarTodasComoLidasInputSchema
+	readonly outputSchema = MarcarTodasComoLidasOutputSchema
+
+	constructor(private readonly notificacoes: NotificacaoRepository) {
+		super()
+	}
+
+	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
+		const destinatarioId = ctx.usuario!.id
+		return this.withTransaction(ctx, async tx => {
+			const quantidade = await this.notificacoes.marcarTodasLidas(destinatarioId, { tipos: input.tipos }, tx)
+			await this.auditar(tx, ctx, {
+				entidade: 'usuario',
+				entidadeId: destinatarioId,
+				clienteId: null,
+				dados: input.tipos ? { quantidade, tipos: input.tipos } : { quantidade },
+			})
+			return { quantidade }
+		})
+	}
+}
+```
+
+- [ ] **Step 4: Rodar e ver passar, e checar os tipos**
+
+Run (de `packages/api`): `bun test src/notificacao && bun x tsc -p tsconfig.json --noEmit`
+Expected: PASS e tsc sem erro. Se o tsc apontar outro chamador de `marcarTodasLidas`, passe `{}` como filtro.
+Hoje o único chamador é o usecase.
+
+- [ ] **Step 5: Prova vermelha do vazio**
+
+No `DrizzleNotificacaoRepository.marcarTodasLidas`, apague temporariamente a linha
+`if (filtro.tipos.length === 0) return 0` **e** troque `.min(1)` por nada no schema. Rode o teste "recusa tipos
+vazio": ele tem de FALHAR, marcando a notificação. Desfaça as duas mudanças e rode de novo: PASS.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add packages/api/src/notificacao
+git commit -m "feat(api): mark as read only the filtered notification types"
+```
+
+---
+
+### Task 3: Site · as tabelas de assunto e quem age
+
+**Files:**
+- Modify: `packages/site/lib/hub/notificacoes.ts`
+- Test: `packages/site/lib/hub/notificacoes.test.ts`
+
+- [ ] **Step 1: Escrever os testes que falham**
+
+No fim de `notificacoes.test.ts` (acrescente `ASSUNTOS_DA_CENTRAL`, `quemAge`, `rotuloDoTipo` e `TIPOS_DA_CENTRAL` ao import de `./notificacoes`):
+
+```ts
+/** Filtros de 20/10: o tipo vira assunto e "quem age" no site, e a tabela cobre o enum inteiro da API. */
+describe('G02 · assunto e quem age de cada tipo', () => {
+	it('todo tipo da API está na central, em exatamente um assunto', () => {
+		const fonte = readFileSync(
+			join(import.meta.dir, '..', '..', '..', 'api', 'src', 'shared', 'db', 'drizzle', 'schema', 'notificacao.ts'),
+			'utf-8',
+		)
+		const enumDaApi = fonte.slice(fonte.indexOf("pgEnum('tipo_notificacao'"), fonte.indexOf('])'))
+		const daApi = [...enumDaApi.matchAll(/^\t'([A-Z_]+)',/gm)].map(m => m[1] as string)
+		expect(daApi).toContain('AVISO_LGPD')
+		expect([...TIPOS_DA_CENTRAL].sort()).toEqual(daApi.sort())
+
+		const nosAssuntos = Object.values(ASSUNTOS_DA_CENTRAL).flatMap(assunto => assunto.tipos)
+		expect([...nosAssuntos].sort()).toEqual([...TIPOS_DA_CENTRAL].sort())
+	})
+
+	it('para o Gerente, vale o dono do tipo', () => {
+		expect(quemAge('DOCUMENTO_PARA_REVISAR', 'GERENTE')).toBe('CORRESPONDENTE')
+		expect(quemAge('PROCESSO_PARADO', 'GERENTE')).toBe('CORRESPONDENTE')
+		expect(quemAge('PENDENCIA_DO_CORRESPONDENTE', 'GERENTE')).toBe('CORRETOR')
+		expect(quemAge('RETORNO_DA_CAIXA', 'GERENTE')).toBe('CORRETOR')
+		expect(quemAge('SOLICITACAO_ADMINISTRATIVA', 'GERENTE')).toBe('GERENTE')
+		expect(quemAge('NEGOCIACAO_CANCELADA', 'GERENTE')).toBe('AVISO')
+		expect(quemAge('AVISO_LGPD', 'GERENTE')).toBe('AVISO')
+	})
+
+	it('para os outros papéis, o aviso é de quem lê, menos o que só informa', () => {
+		expect(quemAge('PENDENCIA_DO_CORRESPONDENTE', 'CORRETOR')).toBe('CORRETOR')
+		expect(quemAge('CONSULTA_DE_CREDITO', 'CORRESPONDENTE')).toBe('CORRESPONDENTE')
+		expect(quemAge('RETORNO_DA_CAIXA', 'FINANCEIRO')).toBe('FINANCEIRO')
+		// o "Venda mantida" (task 35) chega ao corretor com o tipo da desistência
+		expect(quemAge('DESISTENCIA_AVISADA', 'CORRETOR')).toBe('AVISO')
+		expect(quemAge('NEGOCIACAO_CANCELADA', 'CORRETOR')).toBe('AVISO')
+	})
+
+	it('o rótulo do tipo é o da G04, com o "Venda mantida" do corretor e o aviso da LGPD', () => {
+		expect(rotuloDoTipo('DOCUMENTO_PARA_REVISAR', 'GERENTE')).toBe('Documento para revisar')
+		expect(rotuloDoTipo('RETORNO_DA_CAIXA', 'CORRETOR')).toBe('Conformidade')
+		expect(rotuloDoTipo('DESISTENCIA_AVISADA', 'CORRETOR')).toBe('Venda mantida')
+		expect(rotuloDoTipo('DESISTENCIA_AVISADA', 'GERENTE')).toBe('Desistência avisada')
+		expect(rotuloDoTipo('AVISO_LGPD', 'GERENTE')).toBe('Aviso LGPD')
+	})
+})
+```
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run (de `packages/site`): `bun test lib/hub/notificacoes.test.ts`
+Expected: FAIL com `Export named 'ASSUNTOS_DA_CENTRAL' not found`.
+
+- [ ] **Step 3: Implementar**
+
+Em `lib/hub/notificacoes.ts`, acrescente o import `import { ALERTAS } from './alertas'` e, depois de `destinoDaNotificacao`:
+
+```ts
+/**
+ * Espelho de `TIPOS_NOTIFICACAO` (api, `shared/db/drizzle/schema/notificacao.ts`). O teste cruza com o enum:
+ * tipo novo sem assunto ou sem "quem age" quebra o teste, em vez de sumir do filtro (spec de 20/10).
+ */
+export const TIPOS_DA_CENTRAL = [
+	'DOCUMENTO_PARA_REVISAR',
+	'PENDENCIA_DO_CORRESPONDENTE',
+	'INTERESSE_NOVO',
+	'SOLICITACAO_ADMINISTRATIVA',
+	'RETORNO_DA_CAIXA',
+	'PROCESSO_PARADO',
+	'CLIENTE_SEM_CONTATO',
+	'DESISTENCIA_AVISADA',
+	'NEGOCIACAO_CANCELADA',
+	'AVISO_LGPD',
+	'CONSULTA_DE_CREDITO',
+	'PROCESSO_ATRIBUIDO',
+	'SIMULACAO_PRONTA',
+	'LEAD_ENVIADO',
+	'FOLLOW_UP',
+	'FORMULARIO_LIBERADO',
+	'CARTEIRA_RECEBIDA',
+] as const
+export type TipoDaCentral = (typeof TIPOS_DA_CENTRAL)[number]
+
+export type AssuntoDaCentral = 'documentos' | 'financiamento' | 'clientes' | 'negociacoes' | 'equipe'
+
+/** Os assuntos do seletor, na ordem dele. A API não cria categoria: o site soma os tipos (spec de 21/09). */
+export const ASSUNTOS_DA_CENTRAL: Record<AssuntoDaCentral, { rotulo: string; tipos: readonly TipoDaCentral[] }> = {
+	documentos: {
+		rotulo: 'Documentos',
+		tipos: ['DOCUMENTO_PARA_REVISAR', 'PENDENCIA_DO_CORRESPONDENTE', 'FORMULARIO_LIBERADO'],
+	},
+	financiamento: {
+		rotulo: 'Financiamento',
+		tipos: ['RETORNO_DA_CAIXA', 'PROCESSO_PARADO', 'PROCESSO_ATRIBUIDO', 'SIMULACAO_PRONTA', 'CONSULTA_DE_CREDITO'],
+	},
+	clientes: { rotulo: 'Clientes e leads', tipos: ['LEAD_ENVIADO', 'INTERESSE_NOVO', 'CLIENTE_SEM_CONTATO', 'FOLLOW_UP'] },
+	negociacoes: { rotulo: 'Negociações', tipos: ['DESISTENCIA_AVISADA', 'NEGOCIACAO_CANCELADA'] },
+	equipe: { rotulo: 'Equipe e conformidade', tipos: ['SOLICITACAO_ADMINISTRATIVA', 'CARTEIRA_RECEBIDA', 'AVISO_LGPD'] },
+}
+/** De quem é a próxima ação: "o corretor precisa corrigir", "o correspondente precisa verificar o arquivo". */
+export type QuemAge = 'CORRETOR' | 'CORRESPONDENTE' | 'GERENTE' | 'FINANCEIRO' | 'AVISO'
+
+export const QUEM_AGE: Record<QuemAge, { rotulo: string; noVazio: string }> = {
+	CORRETOR: { rotulo: 'Corretor', noVazio: 'para o corretor' },
+	CORRESPONDENTE: { rotulo: 'Correspondente', noVazio: 'para o correspondente' },
+	GERENTE: { rotulo: 'Gerente', noVazio: 'para o Gerente' },
+	FINANCEIRO: { rotulo: 'Financeiro', noVazio: 'para o financeiro' },
+	AVISO: { rotulo: 'Só aviso', noVazio: 'que seja só aviso' },
+}
+
+/**
+ * O papel a quem o aviso se destina quando ninguém falta. É a tabela do Gerente, que recebe a sobra de todos
+ * (`responsavelOuGerentes`). O `RETORNO_DA_CAIXA` que chega ao Gerente como quem registra o financeiro (task 69)
+ * fica com o corretor: é o mesmo tipo, e separar pediria um tipo novo no banco.
+ */
+const DONO_DO_TIPO: Record<TipoDaCentral, QuemAge> = {
+	DOCUMENTO_PARA_REVISAR: 'CORRESPONDENTE',
+	PROCESSO_ATRIBUIDO: 'CORRESPONDENTE',
+	PROCESSO_PARADO: 'CORRESPONDENTE',
+	PENDENCIA_DO_CORRESPONDENTE: 'CORRETOR',
+	FORMULARIO_LIBERADO: 'CORRETOR',
+	RETORNO_DA_CAIXA: 'CORRETOR',
+	SIMULACAO_PRONTA: 'CORRETOR',
+	CONSULTA_DE_CREDITO: 'CORRETOR',
+	LEAD_ENVIADO: 'CORRETOR',
+	INTERESSE_NOVO: 'CORRETOR',
+	CLIENTE_SEM_CONTATO: 'CORRETOR',
+	FOLLOW_UP: 'CORRETOR',
+	CARTEIRA_RECEBIDA: 'CORRETOR',
+	SOLICITACAO_ADMINISTRATIVA: 'GERENTE',
+	DESISTENCIA_AVISADA: 'GERENTE',
+	NEGOCIACAO_CANCELADA: 'AVISO',
+	AVISO_LGPD: 'AVISO',
+}
+
+/**
+ * Quem age no aviso, para quem lê. Fora o Gerente, o aviso é ação de quem o recebeu, menos o que só informa;
+ * o `DESISTENCIA_AVISADA` que chega ao corretor é o "Venda mantida" (task 35).
+ */
+export function quemAge(tipo: TipoDaCentral, papel: Papel): QuemAge {
+	const dono = DONO_DO_TIPO[tipo]
+	if (dono === 'AVISO') return 'AVISO'
+	if (papel === 'GERENTE') return dono
+	if (tipo === 'DESISTENCIA_AVISADA') return 'AVISO'
+	return papel
+}
+
+/** O nome do tipo no seletor: o título da G04 (`ALERTAS`), o "Venda mantida" do corretor e o aviso da LGPD. */
+export function rotuloDoTipo(tipo: TipoDaCentral, papel: Papel): string {
+	if (tipo === 'AVISO_LGPD') return 'Aviso LGPD'
+	if (tipo === 'DESISTENCIA_AVISADA' && papel === 'CORRETOR') return 'Venda mantida'
+	return ALERTAS[tipo].titulo
+}
+```
+
+- [ ] **Step 4: Rodar e ver passar**
+
+Run (de `packages/site`): `bun test lib/hub/notificacoes.test.ts lib/hub/alertas.test.ts`
+Expected: PASS.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add packages/site/lib/hub/notificacoes.ts packages/site/lib/hub/notificacoes.test.ts
+git commit -m "feat(site): subject and who-acts tables for the notification center"
+```
+
+---
+
+### Task 4: Site · leitura dos filtros, interseção, seletores e vazio
+
+**Files:**
+- Modify: `packages/site/lib/hub/notificacoes.ts`
+- Test: `packages/site/lib/hub/notificacoes.test.ts`
+
+- [ ] **Step 1: Escrever os testes que falham**
+
+Acrescente ao import de `./notificacoes`: `caminhoDaCentral` (já está), `type FiltrosDaCentral`, `lerFiltrosDaCentral`,
+`naoLidasDoFiltro`, `quantosNaAba`, `SEM_FILTRO`, `seletoresDaCentral`, `tiposDoFiltro`, `vazioDoFiltro`. No fim do arquivo:
+
+```ts
+const consulta = (texto: string) => new URLSearchParams(texto)
+const contagem = (
+	porTipo: Record<string, number>,
+	naoLidasPorTipo?: Record<string, number>,
+): Parameters<typeof seletoresDaCentral>[0]['contagem'] => ({
+	total: Object.values(porTipo).reduce((a, b) => a + b, 0),
+	naoLidas: Object.values(naoLidasPorTipo ?? {}).reduce((a, b) => a + b, 0),
+	porTipo,
+	naoLidasPorTipo,
+})
+
+describe('G02 · os filtros na URL', () => {
+	it('sem nada, "Não lidas" e sem filtro', () => {
+		expect(lerFiltrosDaCentral(consulta(''))).toEqual({ aba: 'nao-lidas', filtros: SEM_FILTRO })
+	})
+
+	it('lê aba, assunto, tipo e quem; valor desconhecido vale como todos', () => {
+		expect(
+			lerFiltrosDaCentral(consulta('aba=todas&assunto=documentos&tipo=DOCUMENTO_PARA_REVISAR&quem=CORRESPONDENTE')),
+		).toEqual({
+			aba: 'todas',
+			filtros: { assunto: 'documentos', tipo: 'DOCUMENTO_PARA_REVISAR', quem: 'CORRESPONDENTE' },
+		})
+		expect(lerFiltrosDaCentral(consulta('aba=x&assunto=y&quem=z'))).toEqual({ aba: 'nao-lidas', filtros: SEM_FILTRO })
+	})
+
+	it('o tipo só vale dentro do assunto escolhido', () => {
+		expect(lerFiltrosDaCentral(consulta('tipo=DOCUMENTO_PARA_REVISAR')).filtros.tipo).toBeNull()
+		expect(lerFiltrosDaCentral(consulta('assunto=financiamento&tipo=DOCUMENTO_PARA_REVISAR')).filtros.tipo).toBeNull()
+	})
+})
+
+describe('G02 · a interseção vira ?tipos=', () => {
+	it('sem filtro, nenhum tipo: a leitura é a de sempre', () => {
+		expect(tiposDoFiltro(SEM_FILTRO, 'GERENTE')).toBeNull()
+		expect(caminhoDaCentral('nao-lidas', 50, null)).toBe('/notificacoes?naoLidas=true&limite=50')
+	})
+
+	it('assunto e quem age se cruzam', () => {
+		const filtros: FiltrosDaCentral = { assunto: 'documentos', tipo: null, quem: 'CORRETOR' }
+		expect(tiposDoFiltro(filtros, 'GERENTE')).toEqual(['PENDENCIA_DO_CORRESPONDENTE', 'FORMULARIO_LIBERADO'])
+		expect(caminhoDaCentral('todas', 50, tiposDoFiltro(filtros, 'GERENTE'))).toBe(
+			'/notificacoes?limite=50&tipos=PENDENCIA_DO_CORRESPONDENTE,FORMULARIO_LIBERADO',
+		)
+	})
+
+	it('o tipo escolhido manda sozinho no assunto', () => {
+		expect(
+			tiposDoFiltro({ assunto: 'documentos', tipo: 'DOCUMENTO_PARA_REVISAR', quem: null }, 'GERENTE'),
+		).toEqual(['DOCUMENTO_PARA_REVISAR'])
+	})
+
+	/** `tipos=` vazio seria a caixa inteira na API: a combinação sem tipo nenhum não leva `tipos`. */
+	it('a interseção vazia é lista vazia, e o caminho não leva tipos', () => {
+		const vazia = tiposDoFiltro({ assunto: 'documentos', tipo: null, quem: 'GERENTE' }, 'GERENTE')
+		expect(vazia).toEqual([])
+		expect(caminhoDaCentral('nao-lidas', 50, vazia)).toBe('/notificacoes?naoLidas=true&limite=50')
+	})
+})
+
+describe('G02 · os seletores', () => {
+	const doGerente = contagem(
+		{ DOCUMENTO_PARA_REVISAR: 3, PENDENCIA_DO_CORRESPONDENTE: 2, PROCESSO_PARADO: 4 },
+		{ DOCUMENTO_PARA_REVISAR: 1, PROCESSO_PARADO: 2 },
+	)
+
+	it('em "Todas", o Gerente vê assunto e quem age, com o total; tipo só com assunto', () => {
+		const seletores = seletoresDaCentral({ contagem: doGerente, aba: 'todas', filtros: SEM_FILTRO, papel: 'GERENTE' })
+		expect(seletores.map(s => s.chave)).toEqual(['assunto', 'quem'])
+		expect(seletores[0]?.opcoes).toEqual([
+			{ id: '', rotulo: 'Todos os assuntos' },
+			{ id: 'documentos', rotulo: 'Documentos · 5' },
+			{ id: 'financiamento', rotulo: 'Financiamento · 4' },
+		])
+		expect(seletores[1]?.opcoes).toEqual([
+			{ id: '', rotulo: 'Todos os responsáveis' },
+			{ id: 'CORRETOR', rotulo: 'Corretor · 2' },
+			{ id: 'CORRESPONDENTE', rotulo: 'Correspondente · 7' },
+		])
+	})
+
+	/** Em "Não lidas" só o correspondente tem aviso: o "quem age" sobraria com uma opção e some. */
+	it('em "Não lidas", os números são as não lidas', () => {
+		const seletores = seletoresDaCentral({ contagem: doGerente, aba: 'nao-lidas', filtros: SEM_FILTRO, papel: 'GERENTE' })
+		expect(seletores.map(s => s.chave)).toEqual(['assunto'])
+		expect(seletores[0]?.opcoes.slice(1)).toEqual([
+			{ id: 'documentos', rotulo: 'Documentos · 1' },
+			{ id: 'financiamento', rotulo: 'Financiamento · 2' },
+		])
+	})
+
+	it('com assunto, o seletor de tipo aparece com os tipos dele', () => {
+		const filtros: FiltrosDaCentral = { assunto: 'documentos', tipo: null, quem: null }
+		const seletores = seletoresDaCentral({ contagem: doGerente, aba: 'todas', filtros, papel: 'GERENTE' })
+		const tipo = seletores.find(s => s.chave === 'tipo')
+		expect(seletores[0]?.rotulo).toBe('Documentos')
+		expect(tipo?.opcoes).toEqual([
+			{ id: '', rotulo: 'Todos os tipos' },
+			{ id: 'DOCUMENTO_PARA_REVISAR', rotulo: 'Documento para revisar · 3' },
+			{ id: 'PENDENCIA_DO_CORRESPONDENTE', rotulo: 'Pendência do correspondente · 2' },
+		])
+	})
+
+	it('some o seletor que sobraria com uma opção só', () => {
+		const doCorretor = contagem({ LEAD_ENVIADO: 2, FOLLOW_UP: 1 }, { LEAD_ENVIADO: 1 })
+		expect(seletoresDaCentral({ contagem: doCorretor, aba: 'todas', filtros: SEM_FILTRO, papel: 'CORRETOR' })).toEqual([])
+	})
+
+	/** A última não lida marcada zera a opção escolhida: o seletor com filtro valendo fica à vista. */
+	it('a opção escolhida fica, mesmo zerada', () => {
+		const filtros: FiltrosDaCentral = { assunto: null, tipo: null, quem: 'CORRETOR' }
+		const seletores = seletoresDaCentral({ contagem: doGerente, aba: 'nao-lidas', filtros, papel: 'GERENTE' })
+		const quem = seletores.find(s => s.chave === 'quem')
+		expect(quem?.rotulo).toBe('Corretor')
+		expect(quem?.opcoes.map(o => o.id)).toEqual(['', 'CORRETOR', 'CORRESPONDENTE'])
+	})
+
+	it('com a API de antes do `naoLidasPorTipo`, as opções saem sem número na aba "Não lidas"', () => {
+		const antiga = contagem({ DOCUMENTO_PARA_REVISAR: 3, PROCESSO_PARADO: 4 })
+		const [assunto] = seletoresDaCentral({ contagem: antiga, aba: 'nao-lidas', filtros: SEM_FILTRO, papel: 'GERENTE' })
+		expect(assunto?.opcoes[1]).toEqual({ id: 'documentos', rotulo: 'Documentos' })
+	})
+})
+
+describe('G02 · contagens do filtro', () => {
+	const c = contagem({ DOCUMENTO_PARA_REVISAR: 3, PROCESSO_PARADO: 4 }, { DOCUMENTO_PARA_REVISAR: 1 })
+
+	it('quantos há na aba: sem filtro, o da aba; com filtro, a soma dos tipos', () => {
+		expect(quantosNaAba(c, 'todas', null)).toBe(7)
+		expect(quantosNaAba(c, 'nao-lidas', ['DOCUMENTO_PARA_REVISAR', 'PROCESSO_PARADO'])).toBe(1)
+		expect(quantosNaAba(c, 'todas', ['PROCESSO_PARADO'])).toBe(4)
+	})
+
+	it('o botão: as não lidas do filtro; `null` com a API antiga, que marcaria todas', () => {
+		expect(naoLidasDoFiltro(c, ['DOCUMENTO_PARA_REVISAR', 'PROCESSO_PARADO'])).toBe(1)
+		expect(naoLidasDoFiltro(c, [])).toBe(0)
+		expect(naoLidasDoFiltro(contagem({ PROCESSO_PARADO: 4 }), ['PROCESSO_PARADO'])).toBeNull()
+	})
+})
+
+describe('G02 · o vazio diz que foi o filtro', () => {
+	it('sem filtro, nada a dizer', () => {
+		expect(vazioDoFiltro('nao-lidas', SEM_FILTRO, 'GERENTE')).toBeNull()
+	})
+
+	it('assunto, tipo e quem age, em cada aba', () => {
+		expect(vazioDoFiltro('nao-lidas', { assunto: 'documentos', tipo: null, quem: 'CORRESPONDENTE' }, 'GERENTE')).toBe(
+			'Nenhuma notificação não lida em "Documentos" para o correspondente.',
+		)
+		expect(
+			vazioDoFiltro('todas', { assunto: 'documentos', tipo: 'DOCUMENTO_PARA_REVISAR', quem: null }, 'GERENTE'),
+		).toBe('Nenhuma notificação em "Documento para revisar".')
+		expect(vazioDoFiltro('todas', { assunto: null, tipo: null, quem: 'AVISO' }, 'GERENTE')).toBe(
+			'Nenhuma notificação que seja só aviso.',
+		)
+	})
+})
+```
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run (de `packages/site`): `bun test lib/hub/notificacoes.test.ts`
+Expected: FAIL com `Export named 'lerFiltrosDaCentral' not found`.
+
+- [ ] **Step 3: Implementar**
+
+Em `lib/hub/notificacoes.ts`:
+
+1. Import: `import { type ConsultaDaUrl, comTodos, lerFiltro } from './filtrosNaUrl'`.
+2. Na interface `LeituraDaCentral`, o `contagem` passa a ser:
+
+```ts
+	contagem: {
+		total: number
+		naoLidas: number
+		porTipo: Record<string, number>
+		/** Falta na API de antes dos filtros de 20/10: o site novo pode subir antes dela. */
+		naoLidasPorTipo?: Record<string, number>
+	}
+```
+
+3. Troque `caminhoDaCentral` por:
+
+```ts
+/**
+ * O caminho da leitura. `tipos` é a interseção dos filtros: sem filtro (`null`) ou vazia, a leitura não leva
+ * `tipos`, porque `tipos=` vazio seria a caixa inteira na API. A interseção vazia lê só pela contagem, e a tela
+ * mostra a lista vazia (filtros de 20/10, decisão 3).
+ */
+export function caminhoDaCentral(aba: AbaDaCentral, limite: number, tipos: readonly string[] | null = null): string {
+	const base =
+		aba === 'nao-lidas' ? `/notificacoes?naoLidas=true&limite=${limite}` : `/notificacoes?limite=${limite}`
+	return tipos?.length ? `${base}&tipos=${tipos.join(',')}` : base
+}
+```
+
+4. Acrescente, depois de `rotuloDoTipo`:
+
+```ts
+const ORDEM_DOS_ASSUNTOS = Object.keys(ASSUNTOS_DA_CENTRAL) as AssuntoDaCentral[]
+const ORDEM_DE_QUEM = Object.keys(QUEM_AGE) as QuemAge[]
+
+export interface FiltrosDaCentral {
+	assunto: AssuntoDaCentral | null
+	/** Só vale dentro do assunto. */
+	tipo: TipoDaCentral | null
+	quem: QuemAge | null
+}
+
+export const SEM_FILTRO: FiltrosDaCentral = { assunto: null, tipo: null, quem: null }
+
+/** A aba e os filtros da URL (`?aba=todas&assunto=documentos&tipo=...&quem=CORRESPONDENTE`). */
+export function lerFiltrosDaCentral(consulta: ConsultaDaUrl): { aba: AbaDaCentral; filtros: FiltrosDaCentral } {
+	const assunto = lerFiltro(consulta, 'assunto', ORDEM_DOS_ASSUNTOS)
+	const tipo = lerFiltro(consulta, 'tipo', TIPOS_DA_CENTRAL)
+	return {
+		aba: lerFiltro(consulta, 'aba', ['todas'] as const) ?? 'nao-lidas',
+		filtros: {
+			assunto,
+			tipo: assunto && tipo && ASSUNTOS_DA_CENTRAL[assunto].tipos.includes(tipo) ? tipo : null,
+			quem: lerFiltro(consulta, 'quem', ORDEM_DE_QUEM),
+		},
+	}
+}
+
+export const filtrandoACentral = (filtros: FiltrosDaCentral) => filtros.assunto !== null || filtros.quem !== null
+
+/** Os tipos que o filtro deixa passar: `null` sem filtro; vazio quando a combinação não cabe em tipo nenhum. */
+export function tiposDoFiltro(filtros: FiltrosDaCentral, papel: Papel): TipoDaCentral[] | null {
+	if (!filtrandoACentral(filtros)) return null
+	const doAssunto = (tipo: TipoDaCentral) =>
+		filtros.tipo
+			? tipo === filtros.tipo
+			: !filtros.assunto || ASSUNTOS_DA_CENTRAL[filtros.assunto].tipos.includes(tipo)
+	return TIPOS_DA_CENTRAL.filter(tipo => doAssunto(tipo) && (!filtros.quem || quemAge(tipo, papel) === filtros.quem))
+}
+
+type ContagemDaCentral = LeituraDaCentral['contagem']
+
+/**
+ * O número de cada tipo na aba aberta: as não lidas em "Não lidas", o total em "Todas". Com a API de antes do
+ * `naoLidasPorTipo`, a aba "Não lidas" só sabe o total: serve para saber quais opções existem, sem número.
+ */
+function contagemDaAba(contagem: ContagemDaCentral, aba: AbaDaCentral) {
+	if (aba === 'todas') return { porTipo: contagem.porTipo, numeros: true }
+	if (contagem.naoLidasPorTipo) return { porTipo: contagem.naoLidasPorTipo, numeros: true }
+	return { porTipo: contagem.porTipo, numeros: false }
+}
+
+const somar = (porTipo: Record<string, number>, tipos: readonly string[]) =>
+	tipos.reduce((total, tipo) => total + (porTipo[tipo] ?? 0), 0)
+
+/** Quantos há na aba, para o "Ver mais": sem filtro, o da aba; com filtro, a soma dos tipos dele. */
+export function quantosNaAba(contagem: ContagemDaCentral, aba: AbaDaCentral, tipos: readonly string[] | null): number {
+	if (!tipos) return aba === 'nao-lidas' ? contagem.naoLidas : contagem.total
+	return somar(contagemDaAba(contagem, aba).porTipo, tipos)
+}
+
+/**
+ * As não lidas que o "Marcar estas como lidas" marcaria. `null` com a API antiga: ela descarta o `tipos` do
+ * corpo e marcaria todas, então o botão fica desligado até a API nova subir.
+ */
+export function naoLidasDoFiltro(contagem: ContagemDaCentral, tipos: readonly string[]): number | null {
+	return contagem.naoLidasPorTipo ? somar(contagem.naoLidasPorTipo, tipos) : null
+}
+
+export type ChaveDoFiltro = 'assunto' | 'tipo' | 'quem'
+
+export interface SeletorDaCentral {
+	chave: ChaveDoFiltro
+	/** O nome para o leitor de tela: "Filtrar por assunto: Documentos". */
+	nome: string
+	/** O que o gatilho mostra: a opção escolhida, sem número, ou o "todos". */
+	rotulo: string
+	opcoes: { id: string; rotulo: string }[]
+}
+
+/**
+ * Os seletores da barra (filtros de 20/10, decisão 1). Cada um mostra as opções com aviso na aba, com o número
+ * dela, e a escolhida mesmo zerada; some quando sobraria uma opção só e nada está escolhido. O número de um
+ * seletor não leva em conta os outros dois, como as abas não levam em conta o filtro.
+ */
+export function seletoresDaCentral({
+	contagem,
+	aba,
+	filtros,
+	papel,
+}: {
+	contagem: ContagemDaCentral
+	aba: AbaDaCentral
+	filtros: FiltrosDaCentral
+	papel: Papel
+}): SeletorDaCentral[] {
+	const { porTipo, numeros } = contagemDaAba(contagem, aba)
+	function seletor<T extends string>(
+		chave: ChaveDoFiltro,
+		nome: string,
+		todos: string,
+		ids: readonly T[],
+		escolhido: T | null,
+		rotuloDe: (id: T) => string,
+		tiposDe: (id: T) => readonly string[],
+	): SeletorDaCentral | null {
+		const comAviso = ids.filter(id => id === escolhido || somar(porTipo, tiposDe(id)) > 0)
+		if (comAviso.length <= 1 && !escolhido) return null
+		const opcoes = comAviso.map(id => {
+			const rotulo = rotuloDe(id)
+			return { id, rotulo: numeros ? `${rotulo} · ${somar(porTipo, tiposDe(id))}` : rotulo }
+		})
+		return { chave, nome, rotulo: escolhido ? rotuloDe(escolhido) : todos, opcoes: comTodos(todos, opcoes) }
+	}
+
+	const assunto = seletor(
+		'assunto',
+		'Filtrar por assunto',
+		'Todos os assuntos',
+		ORDEM_DOS_ASSUNTOS,
+		filtros.assunto,
+		id => ASSUNTOS_DA_CENTRAL[id].rotulo,
+		id => ASSUNTOS_DA_CENTRAL[id].tipos,
+	)
+	const tipo = filtros.assunto
+		? seletor(
+				'tipo',
+				'Filtrar por tipo',
+				'Todos os tipos',
+				ASSUNTOS_DA_CENTRAL[filtros.assunto].tipos,
+				filtros.tipo,
+				id => rotuloDoTipo(id, papel),
+				id => [id],
+			)
+		: null
+	const quem = seletor(
+		'quem',
+		'Filtrar por quem age',
+		'Todos os responsáveis',
+		ORDEM_DE_QUEM,
+		filtros.quem,
+		id => QUEM_AGE[id].rotulo,
+		id => TIPOS_DA_CENTRAL.filter(t => quemAge(t, papel) === id),
+	)
+	return [assunto, tipo, quem].filter((s): s is SeletorDaCentral => s !== null)
+}
+
+/** O vazio que diz que foi o filtro que não achou nada (o N3 das listas); `null` sem filtro. */
+export function vazioDoFiltro(aba: AbaDaCentral, filtros: FiltrosDaCentral, papel: Papel): string | null {
+	if (!filtrandoACentral(filtros)) return null
+	const base = aba === 'nao-lidas' ? 'Nenhuma notificação não lida' : 'Nenhuma notificação'
+	const onde = filtros.tipo
+		? ` em "${rotuloDoTipo(filtros.tipo, papel)}"`
+		: filtros.assunto
+			? ` em "${ASSUNTOS_DA_CENTRAL[filtros.assunto].rotulo}"`
+			: ''
+	const quem = filtros.quem ? ` ${QUEM_AGE[filtros.quem].noVazio}` : ''
+	return `${base}${onde}${quem}.`
+}
+```
+
+`ALERTAS.PENDENCIA_DO_CORRESPONDENTE.titulo` é `'Pendência do correspondente'`; se o teste do seletor de tipo
+falhar no texto, confira o título em `alertas.ts` e ajuste **o teste**, não a tabela da G04.
+
+- [ ] **Step 4: Rodar e ver passar, e checar os tipos**
+
+Run (de `packages/site`): `bun test lib/hub/notificacoes.test.ts && bun x tsc --noEmit`
+Expected: PASS. O tsc pode apontar `NotificacoesConectada.tsx` (o `caminhoDaCentral` ganhou um parâmetro opcional,
+então não deve), mas nada mais.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add packages/site/lib/hub/notificacoes.ts packages/site/lib/hub/notificacoes.test.ts
+git commit -m "feat(site): notification center filters from the URL to ?tipos="
+```
+
+---
+
+### Task 5: Site · a barra de seletores na G02
+
+**Files:**
+- Modify: `packages/site/components/hub/notificacoes/Notificacoes.tsx`
+- Modify: `packages/site/components/hub/notificacoes/Notificacoes.stories.tsx`
+- Test: `packages/site/components/hub/notificacoes/Notificacoes.test.tsx`
+- Test: `packages/site/components/hub/FiltrosDasListas.test.tsx`
+
+- [ ] **Step 1: A story `Filtrada`**
+
+Em `Notificacoes.stories.tsx`, importe `AREAS_DO_GERENTE` junto de `AREAS_DO_CORRETOR` e acrescente antes de `Vazia`:
+
+```tsx
+/**
+ * O Gerente filtrando (filtros de 20/10): "Documentos", e só o que é ação do correspondente. O aviso do
+ * documento não tem tela para o Gerente (a A07 é do correspondente), então não é link.
+ */
+export const Filtrada: StoryObj<typeof Notificacoes> = {
+	args: {
+		iniciais: 'RG',
+		areas: AREAS_DO_GERENTE,
+		aba: 'nao-lidas',
+		contagem: { total: 9, naoLidas: 5 },
+		filtrando: true,
+		naoLidasNoFiltro: 1,
+		vazio: 'Nenhuma notificação não lida em "Documentos" para o correspondente.',
+		seletores: [
+			{
+				chave: 'assunto',
+				nome: 'Filtrar por assunto',
+				rotulo: 'Documentos',
+				opcoes: [
+					{ id: '', rotulo: 'Todos os assuntos' },
+					{ id: 'documentos', rotulo: 'Documentos · 3' },
+					{ id: 'financiamento', rotulo: 'Financiamento · 2' },
+				],
+			},
+			{
+				chave: 'tipo',
+				nome: 'Filtrar por tipo',
+				rotulo: 'Todos os tipos',
+				opcoes: [
+					{ id: '', rotulo: 'Todos os tipos' },
+					{ id: 'DOCUMENTO_PARA_REVISAR', rotulo: 'Documento para revisar · 1' },
+					{ id: 'PENDENCIA_DO_CORRESPONDENTE', rotulo: 'Pendência do correspondente · 2' },
+				],
+			},
+			{
+				chave: 'quem',
+				nome: 'Filtrar por quem age',
+				rotulo: 'Correspondente',
+				opcoes: [
+					{ id: '', rotulo: 'Todos os responsáveis' },
+					{ id: 'CORRETOR', rotulo: 'Corretor · 3' },
+					{ id: 'CORRESPONDENTE', rotulo: 'Correspondente · 2' },
+				],
+			},
+		],
+		itens: [
+			{
+				id: 'g1',
+				titulo: 'Documento para revisar',
+				descricao: 'Comprovante de renda de Bruna Costa, anexado por Marcos Silva',
+				quando: 'há 20 min',
+				lida: false,
+				href: null,
+			},
+		],
+	},
+}
+```
+
+- [ ] **Step 2: Escrever os testes que falham**
+
+Em `Notificacoes.test.tsx`, acrescente `const filtrada = stories.Filtrada.args as Props` depois de `todas`, e no fim do `describe`:
+
+```tsx
+	/** Filtros de 20/10: a barra de seletores, o botão que segue o filtro e o vazio que diz o filtro. */
+	it('sem seletores, sem barra de filtros', () => {
+		expect(html(padrao)).not.toContain('dwhub-filtros')
+	})
+
+	it('cada seletor diz o que está escolhido', () => {
+		const tela = html(filtrada)
+		expect(tela).toContain('aria-label="Filtrar por assunto: Documentos"')
+		expect(tela).toContain('aria-label="Filtrar por tipo: Todos os tipos"')
+		expect(tela).toContain('aria-label="Filtrar por quem age: Correspondente"')
+	})
+
+	it('com filtro, o botão marca só o que o filtro mostra, e desliga sem não lida nele', () => {
+		expect(html(filtrada)).toMatch(/<button(?![^>]*disabled)[^>]*>.*Marcar estas como lidas/)
+		expect(html({ ...filtrada, naoLidasNoFiltro: 0 })).toMatch(/<button[^>]*disabled[^>]*>.*Marcar estas como lidas/)
+		// a API antiga marcaria todas: desligado
+		expect(html({ ...filtrada, naoLidasNoFiltro: null })).toMatch(
+			/<button[^>]*disabled[^>]*>.*Marcar estas como lidas/,
+		)
+	})
+
+	it('o vazio do filtro diz o filtro', () => {
+		expect(html({ ...filtrada, itens: [] })).toContain(
+			'Nenhuma notificação não lida em &quot;Documentos&quot; para o correspondente.',
+		)
+	})
+```
+
+Em `FiltrosDasListas.test.tsx`, importe `import { Notificacoes } from './notificacoes/Notificacoes'` e
+`import * as NotificacoesStories from './notificacoes/Notificacoes.stories'` (em ordem alfabética com os outros), e
+acrescente no fim do `describe`:
+
+```tsx
+	it('G02 · o assunto e quem age escolhidos, e o vazio deles', () => {
+		const props = args<Parameters<typeof Notificacoes>[0]>(NotificacoesStories.Filtrada)
+		const html = renderToStaticMarkup(<Notificacoes {...props} itens={[]} />)
+		expect(html).toContain('aria-label="Filtrar por assunto: Documentos"')
+		expect(html).toContain('Nenhuma notificação não lida em &quot;Documentos&quot; para o correspondente.')
+	})
+```
+
+- [ ] **Step 3: Rodar e ver falhar**
+
+Run (de `packages/site`): `bun test components/hub/notificacoes components/hub/FiltrosDasListas.test.tsx`
+Expected: FAIL, porque o `aria-label` dos seletores não existe.
+
+- [ ] **Step 4: Implementar**
+
+Em `Notificacoes.tsx`:
+
+Imports:
+
+```tsx
+import { CheckCheck, Layers, List, UserCheck } from 'lucide-react'
+import Link from 'next/link'
+import { type AbaDaCentral, abasDaCentral, type ChaveDoFiltro, type SeletorDaCentral } from '@/lib/hub/notificacoes'
+```
+
+e `import { Seletor } from '../Seletor'` (em ordem com os outros imports relativos).
+
+Nas `NotificacoesProps`, depois de `verMais`:
+
+```tsx
+	/** Os seletores da barra (filtros de 20/10); vazio ou ausente, a barra não aparece. */
+	seletores?: SeletorDaCentral[]
+	/** Com filtro, o botão vira "Marcar estas como lidas" e marca só o que o filtro mostra. */
+	filtrando?: boolean
+	/** As não lidas do filtro; `null` com a API antiga, que marcaria todas: o botão desliga. */
+	naoLidasNoFiltro?: number | null
+	/** O vazio quando o filtro não achou nada (o N3 das listas). */
+	vazio?: string | null
+```
+
+e depois de `aoTrocarAba`:
+
+```tsx
+	/** `null` tira o filtro. */
+	aoFiltrar?: (chave: ChaveDoFiltro, id: string | null) => void
+```
+
+Antes de `export function Notificacoes`:
+
+```tsx
+const ICONE_DO_FILTRO = { assunto: Layers, tipo: List, quem: UserCheck } as const
+```
+
+No corpo, troque o `<Botao>` do cabeçalho por:
+
+```tsx
+				<Botao
+					variante="secundario"
+					icone={CheckCheck}
+					desabilitado={props.filtrando ? !props.naoLidasNoFiltro : props.contagem.naoLidas === 0}
+					carregando={props.marcandoTodas}
+					aoClicar={props.aoMarcarTodas}
+				>
+					{props.filtrando ? 'Marcar estas como lidas' : 'Marcar todas como lidas'}
+				</Botao>
+```
+
+Entre `<Abas ... />` e `<Painel`:
+
+```tsx
+			{props.seletores?.length ? (
+				<div className="dwhub-filtros">
+					{props.seletores.map(seletor => (
+						<Seletor
+							key={seletor.chave}
+							variante="chip"
+							icone={ICONE_DO_FILTRO[seletor.chave]}
+							nome={seletor.nome}
+							rotulo={seletor.rotulo}
+							opcoes={seletor.opcoes}
+							aoEscolher={id => props.aoFiltrar?.(seletor.chave, id || null)}
+						/>
+					))}
+				</div>
+			) : null}
+```
+
+E o vazio:
+
+```tsx
+					<p className="dwhub-vazio">
+						{props.vazio ??
+							(props.aba === 'nao-lidas'
+								? 'Nenhuma notificação não lida. As lidas ficam em Todas.'
+								: 'Nenhuma notificação ainda.')}
+					</p>
+```
+
+- [ ] **Step 5: Rodar e ver passar**
+
+Run (de `packages/site`): `bun test components/hub/notificacoes components/hub/FiltrosDasListas.test.tsx`
+Expected: PASS. O teste antigo `'"Marcar todas como lidas" só liga com não lidas'` continua passando, porque sem
+`filtrando` nada muda.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add packages/site/components/hub/notificacoes packages/site/components/hub/FiltrosDasListas.test.tsx
+git commit -m "feat(site): filter bar and filtered mark-as-read on the notification center"
+```
+
+---
+
+### Task 6: Site · a conectada lê a URL e manda a interseção
+
+**Files:**
+- Modify: `packages/site/components/hub/notificacoes/conectadas/NotificacoesConectada.tsx`
+- Modify: `packages/site/app/dwhub/(protegido)/notificacoes/page.tsx`
+- Modify: `docs/superpowers/specs/2026-10-20-filtros-da-central-de-notificacoes-design.md`
+
+A conectada não tem teste unitário (as regras estão provadas na Task 4, e a tela na Task 5); a prova é o e2e da Task 7.
+
+- [ ] **Step 1: `page.tsx` com `<Suspense>`**
+
+```tsx
+'use client'
+
+import { Suspense } from 'react'
+import { ExigePapel } from '@/components/hub/gerente/conectadas/ExigePapel'
+import { NotificacoesConectada } from '@/components/hub/notificacoes/conectadas/NotificacoesConectada'
+
+/** G02 · central de notificações (task 23): de todo papel interno, pelo sino da navbar. */
+export default function NotificacoesPage() {
+	return (
+		// a aba e os filtros moram na URL (`useSearchParams`)
+		<Suspense fallback={null}>
+			<ExigePapel papeis={['CORRETOR', 'CORRESPONDENTE', 'GERENTE', 'FINANCEIRO']} pagina="Notificações">
+				{iniciais => <NotificacoesConectada iniciais={iniciais} />}
+			</ExigePapel>
+		</Suspense>
+	)
+}
+```
+
+- [ ] **Step 2: A conectada**
+
+Em `NotificacoesConectada.tsx`, troque o import de `@/lib/hub/notificacoes` por:
+
+```tsx
+import {
+	caminhoDaCentral,
+	destinoDaNotificacao,
+	type LeituraDaCentral,
+	LIMITE_DA_CENTRAL,
+	lerFiltrosDaCentral,
+	naoLidasDoFiltro,
+	proximoLimite,
+	quantosNaAba,
+	seletoresDaCentral,
+	tiposDoFiltro,
+	vazioDoFiltro,
+} from '@/lib/hub/notificacoes'
+```
+
+acrescente `import { useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'`, e troque o comentário da função e o
+começo dela, até o `if (leitura.estado !== 'pronta')` exclusive, por:
+
+```tsx
+/**
+ * G02 ligada à API (task 23). Cada um lê e marca só o que é seu: o destinatário sai da sessão, e a rota
+ * não recebe ninguém. Marcar é escrita, e toda escrita relê as leituras abertas, o sino junto.
+ *
+ * A aba e os filtros moram na URL (filtros de 20/10): a interseção deles vai à API no `?tipos=`.
+ */
+export function NotificacoesConectada({ iniciais }: { iniciais: string }) {
+	const papel = usePerfil().perfil?.papel
+	const { consulta, trocar } = useFiltrosNaUrl()
+	const { aba, filtros } = lerFiltrosDaCentral(consulta)
+	const tipos = papel ? tiposDoFiltro(filtros, papel) : null
+	// a combinação sem tipo nenhum: a leitura vai sem `tipos`, só pela contagem, e a lista fica vazia
+	const nenhumTipo = tipos !== null && tipos.length === 0
+	/** O "Ver mais" volta a 50 a cada aba ou filtro novo. */
+	const recorte = `${aba}|${tipos?.join(',') ?? ''}`
+	const [ver, setVer] = useState({ recorte, limite: LIMITE_DA_CENTRAL })
+	const limite = ver.recorte === recorte ? ver.limite : LIMITE_DA_CENTRAL
+	const leitura = useLeitura<LeituraDaCentral>(caminhoDaCentral(aba, limite, tipos), { manterAoTrocar: true })
+	// a trava é do `useAcao` (ref): dois cliques no mesmo tick não mandam duas escritas
+	const acao = useAcao(() => NAO_MARCOU)
+```
+
+Depois do `if (leitura.estado !== 'pronta') return (...)`, troque o bloco de `const { itens, contagem } = ...` até
+`marcarTodas` inclusive por:
+
+```tsx
+	const { contagem } = leitura.dados
+	const itens = nenhumTipo ? [] : leitura.dados.itens
+	const mais = nenhumTipo ? null : proximoLimite({ limite, naAba: quantosNaAba(contagem, aba, tipos) })
+
+	// relê antes de soltar o controle: a linha marcada não fica à vista com o "Marcar como lida" ligado
+	const marcar = (id: string) =>
+		acao.executar(`marcar:${id}`, async () => {
+			await chamarApi(`/notificacoes/${id}/lida`, { metodo: 'PATCH' })
+			await leitura.recarregar()
+		})
+
+	/** Com filtro, só os tipos dele. O botão já desliga com a interseção vazia e com a API antiga. */
+	const marcarTodas = () =>
+		acao.executar('todas', async () => {
+			if (tipos?.length === 0) return
+			await chamarApi('/notificacoes/lidas', { metodo: 'POST', ...(tipos ? { corpo: { tipos } } : {}) })
+			await leitura.recarregar()
+		})
+```
+
+No JSX de `<Notificacoes`, troque `aoTrocarAba` e `aoVerMais` e acrescente as props novas:
+
+```tsx
+				seletores={papel ? seletoresDaCentral({ contagem, aba, filtros, papel }) : []}
+				filtrando={tipos !== null}
+				naoLidasNoFiltro={tipos ? naoLidasDoFiltro(contagem, tipos) : null}
+				vazio={papel ? vazioDoFiltro(aba, filtros, papel) : null}
+				aoTrocarAba={nova => {
+					trocar({ aba: nova === 'todas' ? 'todas' : null })
+					acao.limparErro()
+				}}
+				aoFiltrar={(chave, id) => {
+					// trocar o assunto limpa o tipo, que só vale dentro dele
+					trocar(chave === 'assunto' ? { assunto: id, tipo: null } : { [chave]: id })
+					acao.limparErro()
+				}}
+				aoMarcarLida={id => void marcar(id)}
+				aoMarcarTodas={() => void marcarTodas()}
+				aoVerMais={() => {
+					if (mais !== null) setVer({ recorte, limite: mais })
+				}}
+```
+
+Remova o import de `type AbaDaCentral` se ficar sem uso. O `useState` continua importado de `react`.
+
+- [ ] **Step 3: Corrigir a ordem de deploy na spec**
+
+Em `docs/superpowers/specs/2026-10-20-filtros-da-central-de-notificacoes-design.md`, seção "Ordem de deploy",
+troque a frase que começa em "Com a API antiga, o `POST /notificacoes/lidas`" até o fim do parágrafo por:
+
+```markdown
+Com a API antiga, o `POST /notificacoes/lidas` com `tipos` cai no `z.object({})`, que **descarta** a chave e
+marcaria todas: por isso, com filtro e sem `naoLidasPorTipo` na leitura (o sinal de que a API ainda é a antiga), o
+"Marcar estas como lidas" fica **desligado**. Sem migration, então nada de `scripts/release/manual.ts`.
+```
+
+- [ ] **Step 4: Tipos, lint e testes**
+
+Run (de `packages/site`): `bun x tsc --noEmit && bun test app lib components`
+Expected: os dois sem erro.
+
+Run (da raiz): `bun x biome check --write packages/site/components/hub/notificacoes packages/site/lib/hub/notificacoes.ts packages/site/lib/hub/notificacoes.test.ts packages/site/components/hub/FiltrosDasListas.test.tsx "packages/site/app/dwhub/(protegido)/notificacoes/page.tsx" packages/api/src/notificacao`
+e depois `bun run lint`. Expected: sem erro. Confira com `git diff` que o `--write` **não** tirou nenhum
+`// biome-ignore lint/style/useImportType` nem converteu import de token de DI em `import type` em
+`packages/api/src/notificacao`.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add packages/site "docs/superpowers/specs/2026-10-20-filtros-da-central-de-notificacoes-design.md"
+git commit -m "feat(site): notification center reads its filters from the URL"
+```
+
+---
+
+### Task 7: e2e · o Gerente filtra e marca só o filtro
+
+**Files:**
+- Modify: `packages/site/e2e/central-de-notificacoes.spec.ts`
+
+- [ ] **Step 1: A API falsa conta por tipo, filtra e marca por tipo**
+
+Em `montarApi`, troque o handler de `GET /notificacoes` por:
+
+```ts
+	await page.route(new RegExp(`^${API}/notificacoes(\\?.*)?$`), route => {
+		const url = new URL(route.request().url())
+		pedidos.push({ metodo: route.request().method(), url: url.pathname + url.search })
+		const naoLidas = url.searchParams.get('naoLidas') === 'true'
+		const limite = Number(url.searchParams.get('limite') ?? 50)
+		const tipos = url.searchParams.get('tipos')?.split(',')
+		const naAba = caixa.filter(aviso => (!naoLidas || !aviso.lida) && (!tipos || tipos.includes(aviso.tipo)))
+		const porTipo: Record<string, number> = {}
+		const naoLidasPorTipo: Record<string, number> = {}
+		for (const aviso of caixa) {
+			porTipo[aviso.tipo] = (porTipo[aviso.tipo] ?? 0) + 1
+			if (!aviso.lida) naoLidasPorTipo[aviso.tipo] = (naoLidasPorTipo[aviso.tipo] ?? 0) + 1
+		}
+		return json(route, {
+			itens: naAba.slice(0, limite),
+			contagem: { total: caixa.length, naoLidas: caixa.filter(a => !a.lida).length, porTipo, naoLidasPorTipo },
+			limite,
+			offset: 0,
+		})
+	})
+```
+
+e o de `POST /notificacoes/lidas` por:
+
+```ts
+	await page.route(`${API}/notificacoes/lidas`, route => {
+		const corpo = route.request().postDataJSON() as { tipos?: string[] } | null
+		pedidos.push({
+			metodo: route.request().method(),
+			url: '/notificacoes/lidas',
+			...(corpo?.tipos ? { tipos: corpo.tipos } : {}),
+		})
+		const alvo = caixa.filter(a => !a.lida && (!corpo?.tipos || corpo.tipos.includes(a.tipo)))
+		for (const aviso of alvo) aviso.lida = true
+		return json(route, { quantidade: alvo.length })
+	})
+```
+
+O tipo de `pedidos` passa a ser `{ metodo: string; url: string; tipos?: string[] }[]`. O `tipos` só entra quando o
+corpo traz, então os `toContainEqual` que já existem (`{ metodo, url }`) continuam iguais.
+
+- [ ] **Step 2: A caixa do Gerente e o teste**
+
+Depois de `DO_CORRESPONDENTE`:
+
+```ts
+/** A caixa de um Gerente que recebe a sobra dos dois papéis (`responsavelOuGerentes`). */
+const DO_GERENTE: Aviso[] = [
+	{
+		id: 'g1',
+		tipo: 'DOCUMENTO_PARA_REVISAR',
+		titulo: 'Documento para revisar',
+		descricao: 'Comprovante de renda de Bruna Costa, anexado por Marcos Silva',
+		entidade: 'documento',
+		entidadeId: PROCESSO,
+		clienteId: CLIENTE,
+		lida: false,
+		criadaEm: minutosAtras(10),
+	},
+	{
+		id: 'g2',
+		tipo: 'PENDENCIA_DO_CORRESPONDENTE',
+		titulo: 'Retorno da Caixa com exigência',
+		descricao: 'Bruna Costa · a Caixa pediu correção',
+		entidade: 'cliente',
+		entidadeId: CLIENTE,
+		clienteId: CLIENTE,
+		lida: false,
+		criadaEm: minutosAtras(30),
+	},
+]
+```
+
+No fim do `test.describe`:
+
+```ts
+	/** Filtros de 20/10: o Gerente separa o que é do correspondente e marca só isso. */
+	test('o Gerente filtra o que é do correspondente e marca só o filtro', async ({ page }) => {
+		const pedidos = await montarApi(page, 'GERENTE', DO_GERENTE)
+		await entrar(page)
+		await sino(page).click()
+
+		await page.getByRole('button', { name: /^Filtrar por quem age/ }).click()
+		await page.getByRole('option', { name: /^Correspondente/ }).click()
+
+		await expect(page).toHaveURL(/quem=CORRESPONDENTE/)
+		await expect(linha(page, 'Documento para revisar')).toBeVisible()
+		await expect(linha(page, 'Retorno da Caixa com exigência')).toHaveCount(0)
+		expect(pedidos.map(p => decodeURIComponent(p.url))).toContain(
+			'/notificacoes?naoLidas=true&limite=50&tipos=DOCUMENTO_PARA_REVISAR,PROCESSO_PARADO,PROCESSO_ATRIBUIDO',
+		)
+
+		await page.getByRole('button', { name: 'Marcar estas como lidas' }).click()
+		await expect.poll(() => pedidos.find(p => p.url === '/notificacoes/lidas')?.tipos).toEqual([
+			'DOCUMENTO_PARA_REVISAR',
+			'PROCESSO_PARADO',
+			'PROCESSO_ATRIBUIDO',
+		])
+		await expect(page.getByText('Nenhuma notificação não lida para o correspondente.')).toBeVisible()
+
+		// a do corretor continua não lida
+		await page.getByRole('button', { name: /^Filtrar por quem age/ }).click()
+		await page.getByRole('option', { name: /^Todos os responsáveis/ }).click()
+		await expect(linha(page, 'Retorno da Caixa com exigência')).toBeVisible()
+	})
+```
+
+As opções do `Seletor` são `role="option"` numa `listbox`. A ordem dos tipos no `?tipos=` é a de
+`TIPOS_DA_CENTRAL` (o espelho do enum), não a da tabela de "quem age". O `decodeURIComponent` cobre o `%2C`, se o
+navegador codificar a vírgula.
+
+- [ ] **Step 3: Rodar**
+
+Run (de `packages/site`): `bun x playwright test e2e/central-de-notificacoes.spec.ts`
+Expected: PASS em todos, os antigos e o novo.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add packages/site/e2e/central-de-notificacoes.spec.ts
+git commit -m "test(site): e2e for the notification center filters"
+```
+
+---
+
+### Task 8: Portões e revisão antes da PR
+
+- [ ] **Step 1: Os portões**
+
+```bash
+# de packages/api
+bun x tsc -p tsconfig.json --noEmit && bun test src/notificacao
+# de packages/site
+bun x tsc --noEmit && bun test app lib components && bun x playwright test e2e/central-de-notificacoes.spec.ts e2e/navbar-a-1024.spec.ts
+# da raiz
+bun run lint
+```
+
+Expected: todos saem 0. Não diga que terminou sem ter rodado estes comandos e lido a saída.
+
+- [ ] **Step 2: `/revisar-pr`** sobre o diff contra a `main` (CLAUDE.md, obrigatório antes de abrir a PR). O que
+  procede vira `fix: address the review of #N` com teste; o que fica como está leva uma linha de justificativa.
+
+- [ ] **Step 3: PR** só quando pedirem. Descrição em inglês, sem rodapé de IA. Na descrição, diga que **não há
+  migration** e que a ordem é **API antes do site** (o site novo com a API antiga deixa o "Marcar estas" desligado).
