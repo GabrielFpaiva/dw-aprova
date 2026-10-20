@@ -1,6 +1,7 @@
 export * from './AplicarResultadoDeCredito'
 export * from './AvaliarCreditoDaJornada'
 export * from './AvisoDaPreAprovacao'
+export * from './CriarConta'
 export * from './decidirPreAprovacao'
 export * from './EnviarParaAnalise'
 export * from './InformarRenda'

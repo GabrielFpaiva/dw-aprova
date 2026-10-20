@@ -10,6 +10,7 @@ import {
 	AplicarResultadoDeCredito,
 	AvaliarCreditoDaJornada,
 	AvisoDaPreAprovacao,
+	CriarConta,
 	EnviarParaAnalise,
 	InformarRenda,
 	IniciarJornada,
@@ -24,6 +25,7 @@ import {
 const usecases = [
 	{ token: AplicarResultadoDeCredito, instance: AplicarResultadoDeCredito },
 	{ token: AvaliarCreditoDaJornada, instance: AvaliarCreditoDaJornada },
+	{ token: CriarConta, instance: CriarConta },
 	{ token: EnviarParaAnalise, instance: EnviarParaAnalise },
 	{ token: IniciarJornada, instance: IniciarJornada },
 	{ token: InformarRenda, instance: InformarRenda },
