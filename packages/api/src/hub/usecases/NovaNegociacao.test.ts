@@ -213,6 +213,27 @@ describe('hub · B07 nova negociação', () => {
 	})
 
 	/**
+	 * Review do Codex na #299: o cliente do app de antes, parado no bloqueio do bureau, cai primeiro na trava do bureau
+	 * (`exigirCreditoLiberado`, sem o motivo da pré-aprovação). A B07 diz o mesmo, e não manda revisar a pré-aprovação.
+	 */
+	it('o cliente do app bloqueado pelo bureau, com a Didit, diz o lead e não a pré-aprovação', async () => {
+		bed.resolve<MockProvaDeVidaProvider>(ProvaDeVidaProvider).configurado = true
+		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Do app, antigo', origem: 'APP' })
+		await db.insert(jornada).values({ id: randomUUID(), clienteId: cliente.id, estado: 'BLOQUEADO_CORRETOR' })
+		await criarInteresse({
+			clienteId: cliente.id,
+			unidadeId: (await unidade()).id,
+			corretorId: CORRETOR_ID,
+			estado: 'UNIDADE_ESCOLHIDA',
+		})
+
+		const lida = await ler(cliente.id)
+
+		expect(lida.preAprovacaoPendente).toBe(false)
+		expect(lida.opcoes[0]).toMatchObject({ disponivel: false, motivo: 'Lead não liberado' })
+	})
+
+	/**
 	 * Task 60: o lead é a porta de entrada de todo cliente e não trava mais a negociação (da task 18 à 60,
 	 * o lead vivo esperava a liberação).
 	 */

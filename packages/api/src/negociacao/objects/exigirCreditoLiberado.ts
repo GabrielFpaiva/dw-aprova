@@ -71,11 +71,14 @@ export const LIBERAM_O_APP: ReadonlySet<EstadoJornada> = new Set([
 /**
  * A mesma regra em SQL, para as leituras do Hub não oferecerem o que a escrita recusa. `colunaDoCliente` é o id do
  * cliente na consulta de quem chama (`c.id`, `carteira.id`): texto fixo do código, nunca entrada.
+ *
+ * Na ordem da escrita: a jornada bloqueada pelo bureau cai antes na trava do bureau, sem o motivo da pré-aprovação, e
+ * não conta aqui (review do Codex na #299: a B07 mandava revisar a pré-aprovação de quem precisa do lead liberado).
  */
 export function preAprovacaoPendenteSql(colunaDoCliente: string, travaDoApp: boolean): SQL {
 	if (!travaDoApp) return sql`false`
 	const liberam = sql.join(
-		[...LIBERAM_O_APP].map(e => sql`${e}`),
+		[...LIBERAM_O_APP, ...CREDITO_PENDENTE].map(e => sql`${e}`),
 		sql`, `,
 	)
 	return sql`exists (
