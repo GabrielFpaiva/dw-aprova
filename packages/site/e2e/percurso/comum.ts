@@ -57,7 +57,7 @@ export async function anexarNaB09(corretor: Page, tipos: readonly string[], pref
  * desde a task 105, o envio ao banco espera as duas levas aprovadas.
  */
 export async function aprovarNaC03(correspondente: Page, tipos: readonly string[]): Promise<void> {
-	for (const tipo of tipos) {
+	for (const [i, tipo] of tipos.entries()) {
 		await correspondente.getByRole('tab', { name: /^Documentos/ }).click()
 		const doTipo = correspondente
 			.getByRole('region', { name: 'Documentos' })
@@ -70,7 +70,9 @@ export async function aprovarNaC03(correspondente: Page, tipos: readonly string[
 			.getByRole('button', { name: 'Aprovar documento' })
 			.click()
 		await expect(correspondente).toHaveURL(/aba=DOCUMENTOS/)
-		await expect(doTipo.filter({ hasText: 'Aprovado' })).toHaveCount(1)
+		// o tipo repetido (os dois contracheques da primeira leva) conta os aprovados até aqui
+		const aprovadosDoTipo = tipos.slice(0, i + 1).filter(t => t === tipo).length
+		await expect(doTipo.filter({ hasText: 'Aprovado' })).toHaveCount(aprovadosDoTipo)
 	}
 }
 
