@@ -879,6 +879,18 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
 
 ### 10. Teste que não prova o que diz
 
+- **Sonda de escrita que qualquer um recusa.** O teste de isolamento contava como "ok" todo status fora de 2xx, e
+  mandava as escritas a um estado terminal (documento já aprovado, negociação entregue): sem a checagem de alcance,
+  a transição inválida recusava com 409 do mesmo jeito. Na escrita, só vale a recusa de quem não alcança (401, 403,
+  404), ou o alvo é um estado em que o dono conseguiria agir. *Review da task 102, `isolamento.spec.ts`.*
+- **A espera que resolve no aviso anterior.** Esperar o texto antes da ação pega o aviso de mesmo texto que ainda
+  está na tela (o segundo contracheque depois do primeiro): o passo fica verde sem aviso nenhum da ação nova. Espere
+  o anterior sumir antes de agir. *Review da task 102, `comAviso`.*
+- **O falso que ignora o dado que o teste diz provar.** O Supabase de mentira descartava a senha da conta criada e
+  conferia a senha única do percurso, que era a mesma que o teste digitava: "criar a senha e entrar" passava sem a
+  senha chegar. O falso guarda o que recebe, e o teste usa um valor que só o caminho testado conhece. *Review da task
+  102, `supabase-local.ts`.*
+
 - **Título promete mais do que o corpo testa.** "`%` e `_` são letras" com uma asserção só de `%`:
   tirar o escape do `_` deixava o teste verde. Cada caso do título tem a sua asserção, e cada uma
   passa pela prova do vermelho. *Varredura do corretor, busca da B04.*
@@ -888,6 +900,10 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   teste de regressão: volte o bug, rode, confirme o vermelho, desfaça. *#106.*
 
 ### 11. Script local, banco e segredo
+
+- **Bateria que trunca a 5437 sem a trava.** Toda semente que roda `TRUNCATE` no banco local passa pela trava
+  `/tmp/dw-aprova-5437.lock` (`packages/app/e2e/rodar.ts`), com um nome só no README: senão duas baterias apagam
+  os dados uma da outra no meio da rodada. *Review da task 102, `test:api-real`.*
 
 - **Trava de banco que confere só o `hostname`.** O `pg` lê a URL com o `pg-connection-string`,
   que deixa `?host=`/`?hostaddr=` da query valerem sobre a autoridade: `new URL(u).hostname` diz
