@@ -205,8 +205,9 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 - **Régua lida sem trava na transação que decide por ela.** O `conferirLevas` lia a renda e o estado civil com
   `findById`: com a declaração em voo (`FOR UPDATE`, ainda sem commit), a análise conferia a leva da renda velha e
   passava sem o extrato que a nova pede. Quem decide pelo perfil o lê com trava: `findByIdCompartilhado` (`FOR
-  SHARE`) espera quem reescreve e não segura o filho novo da FK, que pede só `KEY SHARE`. *Codex na #297,
-  `conferirLevas`.*
+  SHARE`) espera quem reescreve e não segura o filho novo da FK, que pede só `KEY SHARE`. Procure todo caminho
+  que decide pela mesma régua: a sinalização (`SinalizarDocumentacaoAnexada`) tinha o mesmo, e abria o processo sem
+  os contracheques da renda nova. *Codex na #297, `conferirLevas`; a sinalização, na revisão da mesma PR.*
 
 ### 2. A mesma regra em dois lugares
 
