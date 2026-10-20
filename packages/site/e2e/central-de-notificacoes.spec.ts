@@ -5,8 +5,8 @@ import { mockLoginComSucesso } from './helpers/supabase-mock'
  * G02 · a central de notificações e o sino da navbar (task 23). A API é falsa (`page.route`), com a caixa
  * em memória: o recorte por destinatário é provado no Postgres
  * (`packages/api/src/notificacao/usecases/NotificacaoUsecases.test.ts`); aqui, o que a tela faz: o sino
- * que acende e apaga, a lista por aba, o "Marcar como lida", o "Marcar todas" e o clique que leva à tela
- * de onde o aviso veio.
+ * que acende e apaga, a lista por aba, o "Marcar todas" e o clique no aviso, que marca como lido e leva à tela
+ * de onde ele veio (o aviso sem tela só se marca).
  */
 
 const API = 'http://localhost:3101'
@@ -201,15 +201,22 @@ test.describe('Hub · G02 central de notificações', () => {
 		expect(carregamentos).toBe(0)
 	})
 
-	test('"Marcar como lida" tira o aviso das não lidas e apaga o sino sem recarregar', async ({ page }) => {
+	test('clicar no aviso marca como lido, e "Marcar todas" apaga o sino sem recarregar', async ({ page }) => {
 		const pedidos = await montarApi(page, 'CORRETOR', DO_CORRETOR)
 		await entrar(page)
 		await sino(page).click()
+		await expect(linha(page, 'Simulação pronta')).toBeVisible()
+		await expect(page.getByRole('button', { name: 'Marcar como lida' })).toHaveCount(0)
 
-		await linha(page, 'Simulação pronta').getByRole('button', { name: 'Marcar como lida' }).click()
+		// a tela de destino mostra o erro (o mock devolve 500), e tudo bem: o que conta é o PATCH no caminho
+		await linha(page, 'Simulação pronta').getByRole('link').click()
+		await expect(page).toHaveURL(new RegExp(`/dwhub/negociacoes/${NEGOCIACAO}$`))
+		await expect.poll(() => pedidos).toContainEqual({ metodo: 'PATCH', url: '/notificacoes/a2/lida' })
+
+		await sino(page).click()
+		await expect(page).toHaveURL(/\/dwhub\/notificacoes$/)
 		await expect(linha(page, 'Simulação pronta')).toHaveCount(0)
 		await expect(sino(page)).toHaveAttribute('aria-label', 'Notificações, 1 não lida')
-		expect(pedidos).toContainEqual({ metodo: 'PATCH', url: '/notificacoes/a2/lida' })
 
 		await page.getByRole('button', { name: 'Marcar todas como lidas' }).click()
 		await expect(page.getByText('Nenhuma notificação não lida. As lidas ficam em Todas.')).toBeVisible()
@@ -219,16 +226,45 @@ test.describe('Hub · G02 central de notificações', () => {
 		expect(pedidos).toContainEqual({ metodo: 'POST', url: '/notificacoes/lidas' })
 	})
 
-	test('a aba "Todas" mostra as lidas, sem "Marcar como lida"', async ({ page }) => {
+	/** C-18: o aviso sem tela para o papel não é link; o clique só o marca como lido, sem sair da central. */
+	test('o aviso sem destino marca como lido no clique, sem sair da central', async ({ page }) => {
+		const pedidos = await montarApi(page, 'CORRESPONDENTE', [
+			{
+				id: 'c1',
+				tipo: 'AVISO_LGPD',
+				titulo: 'Correção de dados',
+				descricao: 'Bruna Costa pediu a correção dos dados dela',
+				entidade: 'cliente',
+				entidadeId: CLIENTE,
+				clienteId: CLIENTE,
+				lida: false,
+				criadaEm: minutosAtras(3),
+			},
+		])
+		await entrar(page)
+		await expect(sino(page)).toHaveAttribute('aria-label', 'Notificações, 1 não lida')
+		await sino(page).click()
+
+		const botao = page.getByRole('button', { name: /Correção de dados.*, marcar como lida$/ })
+		await expect(botao).toBeVisible()
+		await expect(linha(page, 'Correção de dados').getByRole('link')).toHaveCount(0)
+		await botao.click()
+
+		await expect.poll(() => pedidos).toContainEqual({ metodo: 'PATCH', url: '/notificacoes/c1/lida' })
+		await expect(page).toHaveURL(/\/dwhub\/notificacoes$/)
+		await expect(linha(page, 'Correção de dados')).toHaveCount(0)
+		await expect(sino(page)).toHaveAttribute('aria-label', 'Notificações')
+		await expect(marcador(page)).toHaveCount(0)
+	})
+
+	test('a aba "Todas" mostra as lidas', async ({ page }) => {
 		const pedidos = await montarApi(page, 'CORRETOR', DO_CORRETOR)
 		await entrar(page)
 		await sino(page).click()
 
 		await page.getByRole('tab', { name: /Todas/ }).click()
 		await expect(linha(page, 'Follow-up do mês')).toBeVisible()
-		await expect(
-			linha(page, 'Follow-up do mês').getByRole('button', { name: 'Marcar como lida' }),
-		).toHaveCount(0)
+		await expect(page.getByRole('button', { name: 'Marcar como lida' })).toHaveCount(0)
 		expect(pedidos.map(p => p.url)).toContain('/notificacoes?limite=50')
 	})
 
