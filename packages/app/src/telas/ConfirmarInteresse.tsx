@@ -80,10 +80,10 @@ export function ConfirmarInteresse({
 											<p className="text-ink-soft text-nota">Avisamos um dia antes e duas horas antes.</p>
 										</div>
 									</div>
-									<Botao compacto onClick={aviso.aoQuerer}>
+									<Botao tamanho="medio" onClick={aviso.aoQuerer}>
 										Quero
 									</Botao>
-									<Botao compacto variante="secundario" onClick={aviso.aoRecusar}>
+									<Botao tamanho="medio" variante="secundario" onClick={aviso.aoRecusar}>
 										Agora não
 									</Botao>
 								</div>
