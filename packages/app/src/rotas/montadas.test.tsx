@@ -535,6 +535,16 @@ describe('identidade (frente 4)', () => {
 		expect(respostas.length).toBeLessThanOrEqual(2)
 	})
 
+	it('a espera aberta sem sessão de identidade volta à 04A', async () => {
+		const { router } = await montarEm('/identidade/espera', {
+			consultarSessaoDeIdentidade: async () => {
+				throw new ErroDaApi(404, 'SESSAO_DE_IDENTIDADE_NAO_ENCONTRADA')
+			},
+		})
+		await esperarAte(() => router.state.location.pathname === '/identidade')
+		await esperarAte(() => naTela('Agora vamos confirmar que é você'))
+	})
+
 	it('a jornada parada na recusa chega sem motivo: a 04H lê o da última sessão (J9)', async () => {
 		await montarEm('/identidade/nao-confirmada', {
 			consultarSessaoDeIdentidade: async () => ({ situacao: 'DOCUMENTO_NAO_CONFIRMADO' }),

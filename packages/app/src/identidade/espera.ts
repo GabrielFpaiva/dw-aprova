@@ -44,7 +44,8 @@ export async function esperarDecisao(
 		limiteMs = LIMITE_DA_ESPERA_MS,
 		sinal,
 		dormir = dormirDeVerdade(sinal),
-		agora = Date.now,
+		// o relógio monotônico: o do aparelho ajustado no meio não encurta nem estica os 2 minutos (revisar-pr, #189)
+		agora = () => performance.now(),
 	}: Opcoes = {},
 ): Promise<FimDaEspera> {
 	const inicio = agora()
