@@ -14,6 +14,8 @@ import type {
 	RespostaDaVerificacao,
 	RespostaDoContato,
 	RespostaDoCredito,
+	SessaoDeIdentidade,
+	SituacaoDaIdentidade,
 } from './tipos'
 
 const post = (corpo: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(corpo) })
@@ -67,6 +69,10 @@ export function criarApi(c: Cliente) {
 		registrarDispositivo: (token: string) => c.pedir('/dispositivos', post({ token, plataforma: 'ANDROID' })),
 		/** `POST`, e não `DELETE`: o `DELETE` não lê corpo, e o token vai no corpo. */
 		removerDispositivo: (token: string) => c.pedir('/dispositivos/remocao', post({ token })),
+		/** A 04A: o aceite do rosto (R6) vai com a versão vigente dos termos, como o da identificação. */
+		abrirSessaoDeIdentidade: () =>
+			c.pedir<SessaoDeIdentidade>('/identidade/sessao', post({ consentimento: { versao: TERMOS_VIGENTES } })),
+		consultarSessaoDeIdentidade: () => c.pedir<{ situacao: SituacaoDaIdentidade }>('/identidade/sessao'),
 	}
 }
 

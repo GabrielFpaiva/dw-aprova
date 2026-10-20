@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { TelaId } from '../../../api/src/jornada/enums/TelaId'
-import { pedeAvisoDeIdentidade, ROTA_DA_TELA, rotaDaTela } from './telas'
+import { ROTA_DA_TELA, rotaDaTela } from './telas'
 
 describe('mapa de telas', () => {
 	it('toda TelaId da API tem rota no app', () => {
@@ -16,11 +16,15 @@ describe('mapa de telas', () => {
 		expect(rotaDaTela(TelaId.EXPLORAR)).toBe('/explorar')
 	})
 
-	it('identidade e pré-aprovação ficam no explorar com o aviso (frente 3, decisão 3)', () => {
+	it('a identidade tem rota própria (frente 4)', () => {
+		expect(rotaDaTela(TelaId.IDENTIDADE_INTRO)).toBe('/identidade')
+		// a captura é da Didit: a jornada parada no documento recomeça na 04A
+		expect(rotaDaTela(TelaId.FACE_PREPARANDO)).toBe('/identidade')
+		expect(rotaDaTela(TelaId.FACE_NAO_DEU_CERTO)).toBe('/identidade/nao-confirmada')
+	})
+
+	it('a pré-aprovação e a conta ficam no explorar até a PR F2', () => {
 		for (const tela of [
-			TelaId.IDENTIDADE_INTRO,
-			TelaId.FACE_PREPARANDO,
-			TelaId.FACE_NAO_DEU_CERTO,
 			TelaId.IDENTIDADE_CONFIRMADA,
 			TelaId.PREAPROVACAO_INTRO,
 			TelaId.DOCUMENTOS_CLT,
@@ -29,11 +33,7 @@ describe('mapa de telas', () => {
 			TelaId.PREAPROVACAO_PENDENTE,
 			TelaId.PREAPROVACAO_RECUSADA,
 			TelaId.CONTA_LIBERADA,
-		]) {
+		])
 			expect(rotaDaTela(tela)).toBe('/explorar')
-			expect(pedeAvisoDeIdentidade(tela)).toBe(true)
-		}
-		expect(pedeAvisoDeIdentidade(TelaId.EXPLORAR)).toBe(false)
-		expect(pedeAvisoDeIdentidade(TelaId.ANALISANDO)).toBe(false)
 	})
 })

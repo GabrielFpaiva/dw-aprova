@@ -25,6 +25,7 @@ import {
 	RotaDoFaleComADw,
 } from './entrada'
 import { RotaDaAnalise, RotaDoExplorar, RotaDoImovel, RotaDoInteresse } from './explorar'
+import { RotaDaEspera, RotaDaIdentidade, RotaDaIdentidadeNaoConfirmada } from './identidade'
 
 function ErroDaRota({ error }: { error: unknown }) {
 	const router = useRouter()
@@ -168,6 +169,16 @@ export const rotas = {
 	interesse: protegida('/imoveis/$id/interesse', RotaDoInteresse),
 	minhaCompra: protegida('/minha-compra', RotaDaMinhaCompra),
 	perfil: protegida('/perfil', RotaDoPerfil),
+	identidade: protegida('/identidade', RotaDaIdentidade),
+	esperaDaIdentidade: protegida('/identidade/espera', RotaDaEspera),
+	identidadeNaoConfirmada: createRoute({
+		getParentRoute: () => raiz,
+		path: '/identidade/nao-confirmada',
+		beforeLoad: exigirSessao,
+		validateSearch: (s: Record<string, unknown>): { motivo?: 'rosto' | 'documento' | 'esgotado' } =>
+			s.motivo === 'rosto' || s.motivo === 'documento' || s.motivo === 'esgotado' ? { motivo: s.motivo } : {},
+		component: RotaDaIdentidadeNaoConfirmada,
+	}),
 }
 
 /** `history` e `isServer` só nos testes, que rodam sem `document` e com o histórico em memória. */

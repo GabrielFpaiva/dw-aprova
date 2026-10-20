@@ -72,3 +72,10 @@ export const DADOS_DO_CORRETOR_DO_LINK = {
 	whatsapp: '83999124477',
 	cpf: '85296374100',
 } as const
+
+/** A identidade (task 29, frente 4): um CPF e um e-mail por teste, todos novos e pelo link. */
+export const IDENTIDADE = {
+	aprovada: { cpf: '04302512709', email: 'identidade.aprovada@exemplo.com' },
+	recusada: { cpf: '49441597651', email: 'identidade.recusada@exemplo.com' },
+	recarregar: { cpf: '82827941805', email: 'identidade.recarregar@exemplo.com' },
+} as const

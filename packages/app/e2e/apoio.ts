@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { CORRETOR_DO_LINK } from '../../api/scripts/app-e2e/dados'
 import { PORTAS } from './portas'
 
 const LEITOR = `http://127.0.0.1:${PORTAS.leitor}`
@@ -49,4 +50,31 @@ export async function ateOCodigo(page: Page, cpf: string, email: string): Promis
 export async function digitarCodigo(page: Page, codigo: string) {
 	await page.getByLabel(/código/i).fill(codigo)
 	await page.getByRole('button', { name: 'Entrar' }).click()
+}
+
+/** Liga a Didit de mentira da API, com o cenário da próxima decisão (frente 4). */
+export async function ligarProvaDeVida(cenario = 'APROVADA') {
+	await fetch(`${LEITOR}/prova-de-vida?configurado=true&cenario=${cenario}`, { method: 'POST' })
+}
+
+export async function desligarProvaDeVida() {
+	await fetch(`${LEITOR}/prova-de-vida?configurado=false&cenario=APROVADA`, { method: 'POST' })
+}
+
+/** Cliente novo pelo link do corretor (o código `APPE2E`), da abertura até o "Ver apartamentos" da 06. */
+export async function entrarComClienteNovoPeloLink(
+	page: Page,
+	{ cpf, email }: { cpf: string; email: string },
+) {
+	await ateOCpf(page, `/abertura?c=${CORRETOR_DO_LINK.codigo}`)
+	await page.getByLabel('CPF').fill(cpf)
+	await page.getByRole('button', { name: 'Iniciar análise' }).click()
+	await expect(page.getByRole('heading', { name: 'Qual é o seu e-mail?' })).toBeVisible()
+	const marcador = await enviadosPara(email)
+	await page.getByLabel('E-mail').fill(email)
+	await page.getByRole('button', { name: 'Continuar' }).click()
+	await expect(page.getByRole('heading', { name: 'Digite o código' })).toBeVisible()
+	await digitarCodigo(page, await codigoMandadoPara(email, marcador))
+	await expect(page.getByRole('heading', { name: 'Ótima notícia! Você pode continuar' })).toBeVisible()
+	await page.getByRole('button', { name: 'Ver apartamentos' }).click()
 }

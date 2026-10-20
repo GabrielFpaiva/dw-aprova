@@ -4,11 +4,19 @@ import { criarCliente, renovarPelaApi } from './api/cliente'
 import { cofreDaPlataforma } from './api/cofreDaPlataforma'
 import { type Api, criarApi } from './api/rotasDaApi'
 import { Sessao } from './api/sessao'
+import type { verificarPeloProvedor } from './identidade/verificacao'
 import { criarLembrete } from './push/lembrete'
 import { Push, pushLigado } from './push/push'
 
-/** `push` é opcional: os testes montam o router sem ele. */
-export type Contexto = { queryClient: QueryClient; sessao: Sessao; api: Api; push?: Push }
+export type Contexto = {
+	queryClient: QueryClient
+	sessao: Sessao
+	api: Api
+	/** A verificação da Didit; os testes passam a de mentira. Sem ela, a rota usa `verificarPeloProvedor`. */
+	verificar?: typeof verificarPeloProvedor
+	/** O push de visita; opcional, porque os testes montam o router sem ele. */
+	push?: Push
+}
 
 export const CHAVES = {
 	jornada: ['jornada'] as const,
@@ -17,6 +25,7 @@ export const CHAVES = {
 	minhaCompra: ['minha-compra'] as const,
 	meusDados: ['meus-dados'] as const,
 	meusDocumentos: ['meus-documentos'] as const,
+	identidade: ['identidade'] as const,
 }
 
 export function criarDependencias(base = import.meta.env.VITE_API_URL as string) {

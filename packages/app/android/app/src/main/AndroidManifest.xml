@@ -40,4 +40,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- O aviso de visita (task 31): o Android 13+ pede a permissão em tempo de execução, e ela precisa estar declarada. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- A verificação da Didit (task 29, frente 4): a câmera do documento e do rosto, pedida pelo WebView do Capacitor -->
+    <uses-permission android:name="android.permission.CAMERA" />
 </manifest>
