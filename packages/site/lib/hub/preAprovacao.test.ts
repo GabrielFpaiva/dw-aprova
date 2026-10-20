@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
 import {
+	destinoDeAtribuirCorretor,
 	estadoDoBloco,
+	type LinhaDaFilaLida,
+	linhasDaFila,
 	linhasDaPreAprovacao,
 	mensagemDaPreAprovacao,
 	type PreAprovacaoLida,
+	subtituloDasPreAprovacoes,
 } from './preAprovacao'
 
 const dia = (d: number) => new Date(Date.UTC(2026, 9, d, 15))
@@ -97,5 +101,54 @@ describe('o bloco da pré-aprovação', () => {
 			['Aprovado', false],
 			['Devolvido', false],
 		])
+	})
+})
+
+describe('a fila das pré-aprovações (task 29, frente 4, UDoEj)', () => {
+	const item = (p: Partial<LinhaDaFilaLida>): LinhaDaFilaLida => ({
+		clienteId: 'c1',
+		nome: 'Ana Paula Santos',
+		enviadaEm: dia(18),
+		aguardando: 3,
+		semCorretor: false,
+		leadId: null,
+		...p,
+	})
+
+	it('cada linha leva à ficha, com "enviada em" e os documentos aguardando', () => {
+		expect(linhasDaFila([item({})])).toEqual([
+			{
+				id: 'c1',
+				iniciais: 'AS',
+				titulo: 'Ana Paula Santos',
+				quando: 'enviada em 18/10',
+				selo: { tom: 'info', rotulo: '3 aguardando' },
+				href: '/dwhub/clientes/c1',
+			},
+		])
+	})
+
+	it('sem nome, "Cliente sem nome"; nada aguardando é o cliente que reenvia', () => {
+		const [linha] = linhasDaFila([item({ nome: null, aguardando: 0 })])
+		expect(linha?.titulo).toBe('Cliente sem nome')
+		expect(linha?.selo).toEqual({ tom: 'neutro', rotulo: 'Esperando o cliente' })
+	})
+
+	it('o cliente sem corretor pede a atribuição (J1)', () => {
+		const [linha] = linhasDaFila([item({ semCorretor: true, leadId: 'l1' })])
+		expect(linha?.selo).toEqual({ tom: 'warn', rotulo: 'Atribuir corretor' })
+	})
+
+	it('o subtítulo conta os clientes, no singular e no plural; o do Gerente não diz "sua"', () => {
+		expect(subtituloDasPreAprovacoes(3, 'CORRETOR')).toBe('3 clientes do app esperando a sua revisão')
+		expect(subtituloDasPreAprovacoes(1, 'CORRETOR')).toBe('1 cliente do app esperando a sua revisão')
+		expect(subtituloDasPreAprovacoes(2, 'GERENTE')).toBe('2 clientes do app em pré-aprovação')
+	})
+
+	it('o "Atribuir corretor" leva aos leads sem corretor, pelo nome do cliente (task 63)', () => {
+		expect(destinoDeAtribuirCorretor('Ana Paula')).toBe(
+			'/dwhub/leads?busca=Ana+Paula&atribuicao=SEM_CORRETOR',
+		)
+		expect(destinoDeAtribuirCorretor(null)).toBe('/dwhub/leads?atribuicao=SEM_CORRETOR')
 	})
 })

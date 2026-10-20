@@ -60,6 +60,18 @@ describe('hub · B07 erro ao confirmar o bloqueio (anexo B, item 2)', () => {
 	})
 })
 
+describe('hub · B07 a trava da pré-aprovação do app (task 29, frente 4, P5)', () => {
+	it('a pré-aprovação pendente tem frase própria, com o nome; o lead não liberado segue com a de antes', () => {
+		const erro = new ErroDaApi(409, 'CREDITO_NAO_LIBERADO', { motivo: 'PRE_APROVACAO' })
+		expect(mensagemDaNovaNegociacao(erro, 'Maria Souza')).toBe(
+			'A pré-aprovação de Maria no app ainda não saiu. A negociação abre depois dela.',
+		)
+		expect(mensagemDaNovaNegociacao(new ErroDaApi(409, 'CREDITO_NAO_LIBERADO'), 'Maria Souza')).toContain(
+			'Meus leads',
+		)
+	})
+})
+
 describe('hub · B07 qual unidade vem marcada (anexo B, item 3)', () => {
 	const opcoes = [
 		{ interesseId: 'a', disponivel: true },

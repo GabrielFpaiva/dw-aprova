@@ -1,7 +1,8 @@
 import type { TomSelo } from '@/components/hub/Selo'
 import { ErroDaApi } from './api'
 import { textoGeralDaAcao } from './falhas'
-import { diaMes } from './formatar'
+import { diaMes, iniciais } from './formatar'
+import { rotaDosLeads } from './leadsDoGerente'
 
 export interface DocumentoDaPreAprovacao {
 	id: string
@@ -123,4 +124,60 @@ export function linhasDaPreAprovacao(l: PreAprovacaoLida): LinhaDaPreAprovacao[]
 			revisavel: d.situacao === 'AGUARDANDO_REVISAO' && d.conferidoPeloCorretorEm === null,
 		}
 	})
+}
+
+/** Uma linha de `GET /pre-aprovacoes` (`ListarPreAprovacoesOutputSchema`), com a data revivida. */
+export interface LinhaDaFilaLida {
+	clienteId: string
+	nome: string | null
+	enviadaEm: Date
+	/** Os documentos do conjunto vigente que esperam a conferência do corretor. */
+	aguardando: number
+	/** O cliente do app sem corretor (J1): só o Gerente vê, e atribui um. */
+	semCorretor: boolean
+	leadId: string | null
+}
+
+export interface LinhaDaFila {
+	id: string
+	iniciais: string
+	titulo: string
+	quando: string
+	selo: { tom: TomSelo; rotulo: string }
+	href: string
+}
+
+const SEM_NOME = 'Cliente sem nome'
+
+function seloDaFila(l: LinhaDaFilaLida): { tom: TomSelo; rotulo: string } {
+	if (l.semCorretor) return { tom: 'warn', rotulo: 'Atribuir corretor' }
+	// tudo conferido e a pré-aprovação ainda em análise: falta o cliente reenviar o devolvido
+	if (l.aguardando === 0) return { tom: 'neutro', rotulo: 'Esperando o cliente' }
+	return { tom: 'info', rotulo: `${l.aguardando} aguardando` }
+}
+
+/** As linhas da fila (`UDoEj`), na ordem da API (a mais antiga primeiro); cada uma leva à ficha do cliente. */
+export function linhasDaFila(itens: readonly LinhaDaFilaLida[]): LinhaDaFila[] {
+	return itens.map(l => ({
+		id: l.clienteId,
+		iniciais: iniciais(l.nome ?? SEM_NOME),
+		titulo: l.nome ?? SEM_NOME,
+		quando: `enviada em ${diaMes(l.enviadaEm)}`,
+		selo: seloDaFila(l),
+		href: `/dwhub/clientes/${l.clienteId}`,
+	}))
+}
+
+/** O subtítulo da fila: o corretor revisa (R1); o Gerente só acompanha, recusa e atribui. */
+export function subtituloDasPreAprovacoes(n: number, papel: 'CORRETOR' | 'GERENTE'): string {
+	const clientes = `${n} ${n === 1 ? 'cliente' : 'clientes'} do app`
+	return papel === 'CORRETOR' ? `${clientes} esperando a sua revisão` : `${clientes} em pré-aprovação`
+}
+
+/**
+ * O "Atribuir corretor" do cliente do app sem corretor (J1): a A02 nos leads sem corretor, buscando pelo nome, onde
+ * o Gerente envia o lead (task 63). A busca é do nome, e não do id, porque a A02 não abre um lead pela URL.
+ */
+export function destinoDeAtribuirCorretor(nome: string | null): string {
+	return rotaDosLeads({ estado: null, corretor: null, busca: nome ?? '', atribuicao: 'SEM_CORRETOR' })
 }
