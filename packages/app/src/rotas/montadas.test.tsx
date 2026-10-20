@@ -1257,6 +1257,8 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 		})
 		criar.click()
 		criar.click()
+		// com o pedido em voo, o que se vê é o que foi enviado (revisar-pr §3)
+		await esperarAte(() => (nome as HTMLInputElement).readOnly && (whatsapp as HTMLInputElement).readOnly, 1_000)
 		await esperarAte(() => router.state.location.pathname === '/explorar')
 		expect(pedidos).toEqual([{ nome: 'Maria da Silva', whatsapp: '83998761234' }])
 	})

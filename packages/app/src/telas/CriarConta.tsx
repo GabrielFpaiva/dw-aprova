@@ -44,6 +44,7 @@ export function CriarConta({
 						rotulo="Seu nome"
 						autoComplete="name"
 						maxLength={120}
+						readOnly={ocupado}
 						value={nome}
 						onChange={e => aoMudarNome(e.target.value)}
 					/>
@@ -51,6 +52,7 @@ export function CriarConta({
 						rotulo="Seu WhatsApp"
 						inputMode="tel"
 						autoComplete="tel"
+						readOnly={ocupado}
 						value={formatarWhatsapp(whatsapp)}
 						onChange={e => {
 							const texto = e.target.value
