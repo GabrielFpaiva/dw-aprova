@@ -71,11 +71,13 @@ export class IniciarEnvioDaLeva extends Handler<
 			if (!travada?.estaAtiva) throw new BaseError<NegociacaoErrors>('NEGOCIACAO_NAO_ENCONTRADA')
 			const negociacaoId = travada.id.value
 
-			const renda = (await this.clientes.findById(clienteId, tx))?.renda?.tipo ?? null
+			const cliente = await this.clientes.findById(clienteId, tx)
 			const doCliente = await this.documentos.findDoCliente(clienteId, tx)
 			const abertas = await abertasDoCliente(this.documentos, clienteId, doCliente, tx)
 			const plano = planoDoEnvio({
-				renda,
+				renda: cliente?.renda?.tipo ?? null,
+				// a certidão da segunda leva sai do estado civil (task 105)
+				estadoCivil: cliente?.estadoCivil ?? null,
 				documentos: doCliente,
 				negociacaoId,
 				abertas,

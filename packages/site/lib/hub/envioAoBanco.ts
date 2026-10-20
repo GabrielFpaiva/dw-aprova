@@ -123,6 +123,12 @@ const MENSAGEM: Record<string, string> = {
 		'O envio ao banco espera o formulário assinado: registre o assinado recebido antes. A tela já foi atualizada.',
 	SEGUNDA_LEVA_INCOMPLETA:
 		'Falta a segunda leva de documentos do cliente. O corretor anexa na tela do cliente, e aí o envio sai.',
+	// As levas declaradas, anexadas e aprovadas (task 105)
+	ESTADO_CIVIL_NAO_DECLARADO:
+		'O estado civil do cliente não foi declarado. O corretor declara em Documentos do cliente, e ele define a certidão da segunda leva.',
+	DOCUMENTACAO_INCOMPLETA: 'Falta documento da primeira leva. O corretor anexa na tela do cliente.',
+	DOCUMENTOS_NAO_APROVADOS: 'Aprove os documentos das duas levas antes do envio. Veja a aba Documentos.',
+	RENDA_NAO_DECLARADA: 'A renda do cliente não foi declarada. O corretor declara em Documentos do cliente.',
 	FORMULARIO_NAO_LIBERADO: 'Libere o formulário antes de registrar o assinado. A tela já foi atualizada.',
 	MARCO_JA_REGISTRADO: 'Isso já foi registrado neste processo. A tela já foi atualizada.',
 	FORMULARIO_INVALIDO: 'O arquivo do formulário não é um PDF válido. Escolha outro.',
@@ -148,6 +154,11 @@ const ENCERRA_O_ENVIO = new Set([
 	// Task 03: o que falta não se resolve no diálogo — a segunda leva é do corretor, o assinado é outra ação.
 	'SEGUNDA_LEVA_INCOMPLETA',
 	'ASSINADO_NAO_RECEBIDO',
+	// Task 105: o estado civil e o documento são do corretor; a aprovação é na aba Documentos.
+	'ESTADO_CIVIL_NAO_DECLARADO',
+	'DOCUMENTACAO_INCOMPLETA',
+	'DOCUMENTOS_NAO_APROVADOS',
+	'RENDA_NAO_DECLARADA',
 ])
 
 export function encerraOEnvio(erro: unknown): boolean {

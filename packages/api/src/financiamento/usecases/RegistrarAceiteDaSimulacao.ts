@@ -1,6 +1,5 @@
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { ClienteRepository } from '@cliente/repositories'
-import { exigencias, oQueFalta } from '@documento/objects'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: token de DI em runtime
@@ -16,6 +15,7 @@ import type { ApplicationErrors } from '../errors'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { ProcessoCaixaRepository } from '../repositories'
 import { carregarProcessoDoCliente } from './carregarProcesso'
+import { conferirLevas } from './conferirLevas'
 import { EtapaOutput, IdInput } from './schemas'
 
 const Input = IdInput
@@ -70,17 +70,14 @@ export class RegistrarAceiteDaSimulacao extends Handler<typeof Input, typeof Out
 			)
 			if (ultima === 'refazer_simulacao') throw new BaseError<ApplicationErrors>('SIMULACAO_NAO_REFEITA')
 			// Fora da simulação quem responde é a entidade, com a transição inválida.
-			if (p.etapa === EtapaProcesso.SIMULACAO) {
-				const renda = (await this.clientes.findById(clienteId, tx))?.renda?.tipo ?? null
-				// Sem a renda não se sabe se a leva pede contracheque: a mesma recusa da sinalização.
-				if (renda === null) throw new BaseError<ApplicationErrors>('RENDA_NAO_DECLARADA')
-				const faltam = oQueFalta(
-					exigencias('PRIMEIRA', renda),
-					await this.documentos.findDoCliente(clienteId, tx),
-					p.negociacaoId.value,
+			// A primeira leva anexada e aprovada (tasks 45 e 105); sem a renda, a mesma recusa da sinalização.
+			if (p.etapa === EtapaProcesso.SIMULACAO)
+				await conferirLevas(
+					this.clientes,
+					this.documentos,
+					{ clienteId, negociacaoId: p.negociacaoId.value, ate: 'PRIMEIRA' },
+					tx,
 				)
-				if (faltam.length > 0) throw new BaseError<ApplicationErrors>('DOCUMENTACAO_INCOMPLETA', { faltam })
-			}
 			p.registrarAceite(ctx.usuario!.id)
 			await this.processos.salvar(p, tx)
 			await this.auditar(tx, ctx, {

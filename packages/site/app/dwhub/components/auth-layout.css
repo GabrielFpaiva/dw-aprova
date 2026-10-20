@@ -40,9 +40,8 @@
 	justify-content: center;
 	width: 36px;
 	height: 36px;
-	border-radius: 10px;
-	background: #ffffff1f; /* ~12% de opacidade */
-	color: #ffffff;
+	/* o selo da DW já traz o próprio fundo navy e o anel verde */
+	border-radius: 50%;
 }
 
 .dwhub-auth-mensagem h1 {
@@ -59,6 +58,43 @@
 	font-size: var(--texto-5);
 	font-weight: 400;
 	line-height: 1.5;
+}
+
+/* Os mascotes da equipe: o cartão creme é o fundo das telas do app, e sem ele cabelo e terno somem no navy. */
+.dwhub-auth-equipe {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: var(--espaco-6);
+	margin: var(--espaco-16) 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.dwhub-auth-equipe li {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--espaco-4);
+	color: #ffffffb8;
+	font-size: var(--texto-3);
+	font-weight: 600;
+}
+
+.dwhub-auth-equipe-figura {
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	width: 100%;
+	aspect-ratio: 1;
+	padding: var(--espaco-4) var(--espaco-2) 0;
+	border-radius: 20px;
+	background: #f4f1ec;
+	overflow: hidden;
+}
+
+.dwhub-auth-equipe-figura img {
+	width: 100%;
+	height: auto;
 }
 
 .dwhub-auth-rodape {
@@ -101,6 +137,11 @@
 
 	.dwhub-auth-mensagem p {
 		font-size: var(--texto-4);
+	}
+
+	/* no bloco do topo os mascotes empurrariam o formulário para fora da primeira tela */
+	.dwhub-auth-equipe {
+		display: none;
 	}
 
 	.dwhub-auth-formulario {

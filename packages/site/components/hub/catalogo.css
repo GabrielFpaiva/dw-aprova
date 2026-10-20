@@ -108,9 +108,8 @@
 	justify-content: center;
 	width: 34px;
 	height: 34px;
-	background: var(--navy);
-	border-radius: 11px;
-	color: #ffffff;
+	/* o selo da DW já traz o próprio fundo navy e o anel verde */
+	border-radius: 50%;
 }
 
 .dwhub-navbar-menu {
@@ -3906,10 +3905,9 @@ button.dwhub-painel-acao:disabled {
 	justify-content: center;
 	width: 52px;
 	height: 52px;
-	background: var(--navy);
-	border-radius: 16px;
+	/* o selo da DW já traz o próprio fundo navy e o anel verde */
+	border-radius: 50%;
 	box-shadow: 0 10px 28px -6px #12284c55;
-	color: #ffffff;
 }
 
 .dwhub-splash-trilho {

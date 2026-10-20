@@ -1,5 +1,13 @@
 import { type Browser, expect, type Page, request, test } from '@playwright/test'
-import { CORRESPONDENTE, CORRETOR, EMPREENDIMENTO, PRIMEIRA_LEVA, pdf, SENHA } from '../percurso/comum'
+import {
+	aprovarNaC03,
+	CORRESPONDENTE,
+	CORRETOR,
+	EMPREENDIMENTO,
+	PRIMEIRA_LEVA,
+	pdf,
+	SENHA,
+} from '../percurso/comum'
 
 /**
  * Desvios da venda (task 102.3; nasceram na lapada 2 da auditoria, 18/10). Os caminhos fora da venda feliz, contra a API de verdade, depois dos dois percursos
@@ -177,6 +185,8 @@ test('2 · crédito recusado: o processo encerra e o corretor vê (C02 → B16)'
 	const rita = await entrar(browser, CORRESPONDENTE.email)
 	await rita.getByRole('navigation').getByRole('link', { name: 'Financiamentos' }).click()
 	await rita.getByRole('link', { name: cliente.nome, exact: true }).click()
+	// a análise, qualquer que seja o resultado, espera a primeira leva aprovada pelo correspondente (task 105)
+	await aprovarNaC03(rita, PRIMEIRA_LEVA)
 	await rita.getByRole('tab', { name: 'Etapas' }).click()
 	await rita
 		.getByRole('region', { name: 'O que fazer agora' })

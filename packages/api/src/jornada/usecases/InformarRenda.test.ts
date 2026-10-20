@@ -62,9 +62,10 @@ describe('o cliente declara a renda no app (task 29, frente 4)', () => {
 		expect(evento?.dados).toEqual({ de: null, para: { tipo: TipoRenda.FORMAL, valorMensalCentavos: 250000 } })
 	})
 
-	it('o informal passa direto a DOCUMENTOS_PENDENTES (nada a enviar de renda)', async () => {
+	// task 105: o informal manda o extrato pela entrada, e fica no passo dos documentos como o formal
+	it('o informal fica em TIPO_RENDA_ESCOLHIDO: falta o extrato', async () => {
 		expect((await informar.execute({ tipo: TipoRenda.INFORMAL }, CTX)).estado).toBe(
-			EstadoJornada.DOCUMENTOS_PENDENTES,
+			EstadoJornada.TIPO_RENDA_ESCOLHIDO,
 		)
 	})
 

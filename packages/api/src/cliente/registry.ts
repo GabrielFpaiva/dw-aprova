@@ -3,6 +3,7 @@ import { LimiteDeIdentificacao } from './objects'
 import { ClienteRepository, DrizzleClienteRepository, MockClienteRepository } from './repositories'
 import {
 	CadastrarCliente,
+	DeclararEstadoCivil,
 	DeclararRenda,
 	EditarContatoDoCliente,
 	ListarClientes,
@@ -12,6 +13,7 @@ import {
 
 const usecases: InstanceRegistry['mock'] = [
 	{ token: CadastrarCliente, instance: CadastrarCliente },
+	{ token: DeclararEstadoCivil, instance: DeclararEstadoCivil },
 	{ token: DeclararRenda, instance: DeclararRenda },
 	{ token: EditarContatoDoCliente, instance: EditarContatoDoCliente },
 	{ token: ListarClientes, instance: ListarClientes },

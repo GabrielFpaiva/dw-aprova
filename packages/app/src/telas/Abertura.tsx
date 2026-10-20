@@ -15,7 +15,7 @@ export function Abertura({ aoComecar, aviso }: Props) {
 					<Aviso>{aviso}</Aviso>
 				</div>
 			)}
-			<img src="/marca/logo-claro.png" alt="DW Imóveis" className="h-19.25 w-21.25 object-contain" />
+			<img src="/marca/monograma-cores.png" alt="DW Imóveis" className="h-19.25 w-21.25 object-contain" />
 			<div className="flex w-full justify-center px-6 pt-4.5">
 				<img src="/mascote/abertura.png" alt="" className="h-75 w-85.5" />
 			</div>

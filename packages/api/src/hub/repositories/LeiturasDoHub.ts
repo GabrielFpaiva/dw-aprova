@@ -868,9 +868,15 @@ export interface NegociacaoComFinanciamentoLida extends DetalheDaNegociacaoLido 
 	pendencia: PendenciaDoCorretorLida | null
 	/**
 	 * Os tipos obrigatórios que ainda faltam para a "documentação anexada", com a regra da
-	 * sinalização (`documentacaoQueFalta`). Vazio, o B08 oferece sinalizar; senão, leva à B09.
+	 * sinalização (`documentacaoQueFalta`). Vazio, o B08 oferece sinalizar; senão, leva à B09. Na
+	 * assinatura, também a segunda leva e o `ESTADO_CIVIL`, que o envio ao banco cobra (task 105).
 	 */
 	documentacaoQueFalta: string[]
+	/**
+	 * Tudo o que falta é da segunda leva (`soDaSegundaLeva`): o próximo passo do corretor fala dela por isto, e não
+	 * pela etapa, porque a renda trocada na assinatura abre vaga na primeira (review do Codex na #297).
+	 */
+	faltaSoASegundaLeva: boolean
 	/** As anotações da linha do tempo, da mais antiga para a mais nova; a tela as intercala nas etapas. */
 	anotacoes: AnotacaoLida[]
 	/**

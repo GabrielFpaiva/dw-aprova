@@ -50,10 +50,8 @@ type Etapa = (typeof ETAPAS_DO_PROCESSO)[number]
  * que pede mais (formal e informal). Tipo fora da regra tem uma vaga. Vira um `case` no SQL.
  */
 const VAGAS_POR_TIPO = (() => {
-	const vagas = [
-		...exigencias('PRIMEIRA', TipoRenda.FORMAL_E_INFORMAL),
-		...exigencias('SEGUNDA', TipoRenda.FORMAL_E_INFORMAL),
-	]
+	const quemMaisPede = { renda: TipoRenda.FORMAL_E_INFORMAL, estadoCivil: null }
+	const vagas = [...exigencias('PRIMEIRA', quemMaisPede), ...exigencias('SEGUNDA', quemMaisPede)]
 		.filter(e => e.quantidade > 1)
 		.map(e => `when '${e.tipo}' then ${e.quantidade}`)
 	return sql.raw(vagas.length ? `(case d.tipo ${vagas.join(' ')} else 1 end)` : '1')

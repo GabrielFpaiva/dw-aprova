@@ -1,7 +1,8 @@
 'use client'
 
-import { Building2, type LucideIcon, Menu, X } from 'lucide-react'
+import { type LucideIcon, Menu, X } from 'lucide-react'
 import { motion, useReducedMotionConfig } from 'motion/react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { LARGURA_DA_GAVETA, navbarEmGaveta } from '@/lib/hub/gavetaDaNavbar'
@@ -242,7 +243,7 @@ export function Navbar({
 			) : null}
 			<Link className="dwhub-navbar-marca" href="/dwhub">
 				<span className="dwhub-navbar-simbolo">
-					<Building2 size={18} />
+					<Image src="/brand/selo.png" alt="" width={34} height={34} />
 				</span>
 				DW HUB
 			</Link>

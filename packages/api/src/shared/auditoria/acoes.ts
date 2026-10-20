@@ -86,6 +86,8 @@ export const DADOS_POR_ACAO = {
 		de: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }).nullable(),
 		para: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }),
 	}),
+	/** O estado civil declarado antes e depois (task 105); `de` nulo é a primeira declaração. */
+	declarar_estado_civil: z.object({ de: z.string().nullable(), para: z.string() }),
 	/** A renda que o próprio cliente declarou no app (task 29, frente 4), no formato do `declarar_renda`. */
 	/** A conta sem senha do app (task 29, frente 4); nunca o nome nem o telefone. `repetida` é o toque duplo. */
 	criar_conta: z.object({ repetida: z.boolean() }),

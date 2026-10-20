@@ -136,6 +136,18 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		)
 	})
 
+	/** Review da task 105: o estado civil declarado saía sem acento ("uniao estavel"); é o rótulo da A14. */
+	it('o estado civil declarado se lê pelo rótulo do cadastro', () => {
+		expect(
+			alvoDoEvento(
+				evento('declarar_estado_civil', { de: 'SOLTEIRO', para: 'UNIAO_ESTAVEL' }, 'Ana Paula', 'cliente'),
+			),
+		).toBe('Ana Paula · Solteiro(a) → União estável')
+		expect(
+			alvoDoEvento(evento('declarar_estado_civil', { de: null, para: 'VIUVO' }, 'Ana Paula', 'cliente')),
+		).toBe('Ana Paula · para Viúvo(a)')
+	})
+
 	/** Task 70: o contrato grava a venda, e a G05 ganha o percentual da comissão, que é texto e não dia. */
 	it('o contrato diz o VGV e a comissão; a G05 diz o percentual antes e depois', () => {
 		const contrato = (dados: Record<string, unknown>) =>

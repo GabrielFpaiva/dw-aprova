@@ -103,6 +103,8 @@ interface NegociacaoLida {
 	} | null
 	pendencia: { documentoId: string; criadaPor: string | null; criadaEm: Date; texto: string } | null
 	documentacaoQueFalta: string[]
+	/** Tudo o que falta é da segunda leva (review do Codex na #297): o próximo passo da B16 fala dela. */
+	faltaSoASegundaLeva?: boolean
 	/** Os números das abas Documentos e Visitas; não vem na leitura do Gerente, que não tem essas abas. */
 	contagem?: { documentos: number; visitas: number }
 	/**
@@ -127,7 +129,11 @@ const ENCERRADAS: readonly EtapaDaNegociacao[] = ['IMOVEL_ENTREGUE', 'CANCELADA'
 
 /** `RENDA` não é documento: a API a põe na lista porque a sinalização recusa sem ela (B09, "Declarar renda"). */
 const nomeDoQueFalta = (tipo: string) =>
-	tipo === 'RENDA' ? 'a renda do cliente (declarar)' : (NOME_DO_DOCUMENTO[tipo] ?? tipo)
+	tipo === 'RENDA'
+		? 'a renda do cliente (declarar)'
+		: tipo === 'ESTADO_CIVIL'
+			? 'o estado civil do cliente (declarar)'
+			: (NOME_DO_DOCUMENTO[tipo] ?? tipo)
 
 /** O título que o pen dá ao passo, o mesmo da jornada do Gerente; um passo novo da API aparece cru. */
 export const tituloDoPasso = (passo: string): string => TITULO_DO_PASSO[passo as PassoDaJornada] ?? passo

@@ -94,11 +94,12 @@ describe('hub · renda declarada (B09)', () => {
 
 /** Anexo B, P2 do A4: o painel dizia "Formal pede dois contracheques" também para a renda informal. */
 describe('hub · o que a renda muda na primeira leva', () => {
-	it('formal, e formal e informal, pedem dois contracheques; informal, nenhum', () => {
+	/** Task 105: o extrato do informal é da primeira leva, junto com os contracheques de quem tem os dois. */
+	it('formal pede os contracheques; informal, o extrato; as duas, os dois', () => {
 		expect(textoDaPrimeiraLeva('FORMAL')).toBe('Formal pede dois contracheques na primeira leva.')
-		expect(textoDaPrimeiraLeva('FORMAL_E_INFORMAL')).toBe('Formal pede dois contracheques na primeira leva.')
-		expect(textoDaPrimeiraLeva('INFORMAL')).toBe(
-			'Informal não pede contracheque na primeira leva; o extrato bancário vem na segunda.',
+		expect(textoDaPrimeiraLeva('INFORMAL')).toBe('Informal pede o extrato bancário na primeira leva.')
+		expect(textoDaPrimeiraLeva('FORMAL_E_INFORMAL')).toBe(
+			'Formal e informal pede dois contracheques e o extrato bancário na primeira leva.',
 		)
 	})
 })

@@ -136,14 +136,25 @@ describe('mandar a primeira leva para a análise (task 29, frente 4)', () => {
 		expect(eventos.map(e => (e.dados as { repetida: boolean }).repetida).sort()).toEqual([false, true])
 	})
 
-	it('a renda trocada para informal antes de qualquer contracheque vai de TIPO_RENDA_ESCOLHIDO (P2)', async () => {
+	/** Era a P2 (ia direto à análise); com a task 105, o informal manda o extrato pela entrada. */
+	it('a renda trocada para informal antes de qualquer contracheque pede o extrato', async () => {
 		await semearJornadaEm(EstadoJornada.TIPO_RENDA_ESCOLHIDO, 0, TipoRenda.INFORMAL)
+		await semearComprovante()
+		const erro = (await enviar.execute({}, CTX).catch(e => e)) as BaseError<string>
+		expect(erro.code).toBe('DOCUMENTOS_INCOMPLETOS')
+		expect((await jornadas.findByClienteId(CLIENTE_ID))?.estado).toBe(EstadoJornada.TIPO_RENDA_ESCOLHIDO)
+	})
+
+	it('o informal vai com o extrato e o comprovante', async () => {
+		await semearJornadaEm(EstadoJornada.DOCUMENTOS_PENDENTES, 1, TipoRenda.INFORMAL)
+		await semearDoApp(TipoDocumento.EXTRATO_BANCARIO)
 		await semearComprovante()
 		expect((await enviar.execute({}, CTX)).estado).toBe(EstadoJornada.EM_ANALISE)
 	})
 
 	it('fora do passo dos documentos: TRANSICAO_INVALIDA', async () => {
-		await semearJornadaEm(EstadoJornada.IDENTIDADE_CONFIRMADA, 0, TipoRenda.INFORMAL)
+		await semearJornadaEm(EstadoJornada.IDENTIDADE_CONFIRMADA, 1, TipoRenda.INFORMAL)
+		await semearDoApp(TipoDocumento.EXTRATO_BANCARIO)
 		await semearComprovante()
 		expect(((await enviar.execute({}, CTX).catch(e => e)) as BaseError<string>).code).toBe(
 			'TRANSICAO_INVALIDA',

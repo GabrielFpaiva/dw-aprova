@@ -36,7 +36,7 @@ export default function Contato() {
 				<div className="shell captura-grade">
 					<header className="captura-topo">
 						<Link href="/" className="marca-dw">
-							<Image src="/brand/logo.png" alt="DW Imóveis — Início" width={56} height={56} priority />
+							<Image src="/brand/selo.png" alt="DW Imóveis — Início" width={56} height={56} priority />
 						</Link>
 					</header>
 					<div className="captura-copy">

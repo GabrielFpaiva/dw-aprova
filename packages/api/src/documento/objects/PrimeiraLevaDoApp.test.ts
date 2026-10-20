@@ -52,13 +52,19 @@ describe('a primeira leva do app (task 29, frente 4)', () => {
 		expect(l.comprovanteEnviado).toBe(true)
 	})
 
-	it('o informal não precisa de contracheque', () => {
-		const l = primeiraLevaDoApp(
+	it('o informal não precisa de contracheque, e sim do extrato (task 105)', () => {
+		const sem = primeiraLevaDoApp(
 			[doc(RG_CPF, APROVADO), doc(COMPROVANTE_RESIDENCIA, APROVADO)],
 			TipoRenda.INFORMAL,
 		)
-		expect(l.completa).toBe(true)
-		expect(l.todosConferidos).toBe(true)
+		expect(sem.completa).toBe(false)
+		expect(sem.faltamDaRenda).toEqual([{ tipo: EXTRATO_BANCARIO, faltam: 1 }])
+		const com = primeiraLevaDoApp(
+			[doc(RG_CPF, APROVADO), doc(COMPROVANTE_RESIDENCIA, APROVADO), doc(EXTRATO_BANCARIO, APROVADO)],
+			TipoRenda.INFORMAL,
+		)
+		expect(com.completa).toBe(true)
+		expect(com.todosConferidos).toBe(true)
 	})
 
 	it('sem comprovante não está completa', () => {

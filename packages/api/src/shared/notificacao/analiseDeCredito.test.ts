@@ -5,7 +5,12 @@ import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import { notificacao, usuario } from '@shared/db/drizzle/schema'
 import { ADMIN_ID, CORRETOR_ID, OUTRO_CORRETOR } from '@test/support'
-import { correspondente, gerente, prepararFinanciamento } from '@test/support/financiamento'
+import {
+	anexarPrimeiraLeva,
+	correspondente,
+	gerente,
+	prepararFinanciamento,
+} from '@test/support/financiamento'
 
 /**
  * Task 65 · o resultado da análise de crédito avisa o corretor da negociação, que conversa com o
@@ -24,6 +29,8 @@ describe('aviso da análise de crédito', () => {
 			email: 'gerente@dwimoveisjp.com.br',
 			papel: Papel.GERENTE,
 		})
+		// a primeira leva aprovada: a análise a confere (task 105)
+		await anexarPrimeiraLeva(env.bed, env.n)
 		processoId = (
 			await env.bed
 				.resolve<AbrirProcessoCaixa>(AbrirProcessoCaixa)

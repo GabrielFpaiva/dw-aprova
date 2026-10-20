@@ -29,6 +29,53 @@ export const PRIMEIRA_LEVA = [
 	'Contracheque',
 ] as const
 
+/** A segunda leva do cliente dos percursos, solteiro e de renda formal (task 105): a certidão e o FGTS. */
+export const SEGUNDA_LEVA = ['Certidão de nascimento', 'FGTS'] as const
+
+/**
+ * O corretor, na B09 já aberta, anexa um arquivo em cada vaga dos `tipos` que ainda pede anexo. Confere o
+ * modal fechado e não o aviso, que some sozinho em 5 s.
+ */
+export async function anexarNaB09(corretor: Page, tipos: readonly string[], prefixo: string): Promise<void> {
+	for (const [i, tipo] of tipos.entries()) {
+		const linha = corretor
+			.locator('.dwhub-linha-documento', { hasText: tipo })
+			.filter({ has: corretor.getByRole('button', { name: 'Anexar' }) })
+			.first()
+		await linha.getByRole('button', { name: 'Anexar' }).click()
+		const modal = corretor.getByRole('dialog', { name: 'Anexar novo documento' })
+		await modal
+			.locator('input[type="file"]')
+			.setInputFiles({ ...pdf('documento.pdf'), name: `${prefixo}-${i + 1}.pdf` })
+		await modal.getByRole('button', { name: 'Anexar ao processo' }).click()
+		await expect(modal).toHaveCount(0)
+	}
+}
+
+/**
+ * O correspondente, na C02 já aberta, abre na C03 o documento de cada um dos `tipos` (um por tipo) e aprova:
+ * desde a task 105, o envio ao banco espera as duas levas aprovadas.
+ */
+export async function aprovarNaC03(correspondente: Page, tipos: readonly string[]): Promise<void> {
+	for (const [i, tipo] of tipos.entries()) {
+		await correspondente.getByRole('tab', { name: /^Documentos/ }).click()
+		const doTipo = correspondente
+			.getByRole('region', { name: 'Documentos' })
+			.getByRole('listitem')
+			.filter({ has: correspondente.getByRole('link', { name: tipo, exact: true }) })
+		await doTipo.filter({ hasNotText: 'Aprovado' }).first().getByRole('link').click()
+		await expect(correspondente.getByRole('heading', { level: 1, name: tipo })).toBeVisible()
+		await correspondente
+			.getByRole('region', { name: 'Decisão' })
+			.getByRole('button', { name: 'Aprovar documento' })
+			.click()
+		await expect(correspondente).toHaveURL(/aba=DOCUMENTOS/)
+		// o tipo repetido (os dois contracheques da primeira leva) conta os aprovados até aqui
+		const aprovadosDoTipo = tipos.slice(0, i + 1).filter(t => t === tipo).length
+		await expect(doTipo.filter({ hasText: 'Aprovado' })).toHaveCount(aprovadosDoTipo)
+	}
+}
+
 /**
  * Task 102.2: o aviso verde some sozinho em 5 s (`components/hub/AvisoFlutuante.tsx`), e a região `status` fica,
  * vazia. Conferir depois da ação perdia a janela com a máquina carregada: o 10.2 falhou 1 vez em 8 na auditoria de

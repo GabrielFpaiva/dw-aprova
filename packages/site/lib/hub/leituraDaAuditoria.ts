@@ -11,6 +11,7 @@ import type { TipoEventoAuditoria } from '@/components/hub/ListaDeEventos'
 import { ehPapelConhecido, papelLegivel } from '@/lib/papeis'
 import { rotuloDoMes } from './desempenho'
 import { BANCOS } from './envioAoBanco'
+import { ehEstadoCivil, rotuloDoEstadoCivil } from './estadoCivil'
 import { ETAPA_DO_FINANCEIRO, type EtapaDoFinanceiro } from './financeiro'
 import { diaDoContato, motivoDoFollowUp } from './followUp'
 import { dataHora, dinheiro, percentual } from './formatar'
@@ -103,6 +104,7 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	editar_contato_do_cliente: { titulo: 'Contato do cliente editado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	cadastrar_cliente: { titulo: 'Cliente cadastrado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	declarar_renda: { titulo: 'Renda declarada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	declarar_estado_civil: { titulo: 'Estado civil declarado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	// a renda que o próprio cliente declarou no app (task 29, frente 4)
 	informar_renda: { titulo: 'Renda informada no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	enviar_para_analise: {
@@ -477,6 +479,8 @@ function rotuloDoValor(entidade: string, valor: string): string {
 			? ETAPA_DO_FINANCEIRO[valor as EtapaDoFinanceiro].rotulo
 			: legivel(valor)
 	if (entidade === 'usuario' && ehPapelConhecido(valor)) return papelLegivel(valor)
+	// o estado civil declarado (task 105), com o rótulo da A14: "uniao estavel" saía sem acento
+	if (entidade === 'cliente' && ehEstadoCivil(valor)) return rotuloDoEstadoCivil(valor) ?? legivel(valor)
 	return legivel(valor)
 }
 

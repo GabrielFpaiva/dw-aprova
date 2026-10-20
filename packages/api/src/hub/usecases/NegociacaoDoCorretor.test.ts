@@ -6,6 +6,7 @@ import { db } from '@shared/db/drizzle'
 import {
 	cliente as clienteTabela,
 	negociacao as negociacaoTabela,
+	processoCaixa,
 	retornoCaixa,
 	usuario,
 } from '@shared/db/drizzle/schema'
@@ -525,12 +526,23 @@ describe('hub · B08 negociação do corretor', () => {
 	it('diz o que falta para a documentação anexada, com a regra da sinalização', async () => {
 		const { cliente, negociacao } = await negociacaoDele()
 		await db.update(clienteTabela).set({ rendaTipo: 'INFORMAL' }).where(eq(clienteTabela.id, cliente.id))
-		expect((await ler(negociacao.id)).documentacaoQueFalta).toEqual(['RG_CPF', 'COMPROVANTE_RESIDENCIA'])
+		// o informal manda o extrato na primeira leva (task 105)
+		expect((await ler(negociacao.id)).documentacaoQueFalta).toEqual([
+			'RG_CPF',
+			'COMPROVANTE_RESIDENCIA',
+			'EXTRATO_BANCARIO',
+		])
 
 		await criarDocumento({
 			clienteId: cliente.id,
 			negociacaoId: negociacao.id,
 			tipo: 'RG_CPF',
+			situacao: 'AGUARDANDO_REVISAO',
+		})
+		await criarDocumento({
+			clienteId: cliente.id,
+			negociacaoId: negociacao.id,
+			tipo: 'EXTRATO_BANCARIO',
 			situacao: 'AGUARDANDO_REVISAO',
 		})
 		// Devolvido não ocupa a vaga do tipo.
@@ -545,6 +557,67 @@ describe('hub · B08 negociação do corretor', () => {
 		// O do onboarding (sem negociação) conta, como na sinalização.
 		await criarDocumento({ clienteId: cliente.id, tipo: 'COMPROVANTE_RESIDENCIA', situacao: 'APROVADO' })
 		expect((await ler(negociacao.id)).documentacaoQueFalta).toEqual([])
+	})
+
+	/**
+	 * Review da task 105: o envio ao banco espera a segunda leva e o estado civil, que são do corretor, e o
+	 * próximo passo dizia "Com o correspondente". Na assinatura, a leitura passa a contá-los; antes, não.
+	 */
+	it('na assinatura, o que falta inclui o estado civil e a segunda leva; antes dela, não', async () => {
+		const { cliente, negociacao } = await negociacaoDele()
+		await db.update(clienteTabela).set({ rendaTipo: 'FORMAL' }).where(eq(clienteTabela.id, cliente.id))
+		for (const tipo of ['RG_CPF', 'COMPROVANTE_RESIDENCIA', 'CONTRACHEQUE', 'CONTRACHEQUE'] as const)
+			await criarDocumento({ clienteId: cliente.id, negociacaoId: negociacao.id, tipo, situacao: 'APROVADO' })
+		const processo = await criarProcesso({
+			negociacaoId: negociacao.id,
+			etapa: 'SIMULACAO',
+			abertoPor: CORRESPONDENTE_ID,
+		})
+		expect((await ler(negociacao.id)).documentacaoQueFalta).toEqual([])
+
+		await db
+			.update(processoCaixa)
+			.set({ etapa: 'AGUARDANDO_ASSINATURA' })
+			.where(eq(processoCaixa.id, processo.id))
+		expect((await ler(negociacao.id)).documentacaoQueFalta).toEqual(['ESTADO_CIVIL', 'FGTS'])
+
+		await db.update(clienteTabela).set({ estadoCivil: 'SOLTEIRO' }).where(eq(clienteTabela.id, cliente.id))
+		expect((await ler(negociacao.id)).documentacaoQueFalta).toEqual(['CERTIDAO_NASCIMENTO', 'FGTS'])
+	})
+
+	/**
+	 * Review do Codex na #297: o card do B16 dizia "Anexar a segunda leva" pela etapa, e a renda trocada na assinatura
+	 * abre vaga na primeira. A leitura diz se tudo o que falta é da segunda leva, pela leva de cada tipo.
+	 */
+	it('na assinatura, diz se tudo o que falta é da segunda leva', async () => {
+		const { cliente, negociacao } = await negociacaoDele()
+		await db
+			.update(clienteTabela)
+			.set({ rendaTipo: 'FORMAL', estadoCivil: 'SOLTEIRO' })
+			.where(eq(clienteTabela.id, cliente.id))
+		for (const tipo of ['RG_CPF', 'COMPROVANTE_RESIDENCIA', 'CONTRACHEQUE', 'CONTRACHEQUE'] as const)
+			await criarDocumento({ clienteId: cliente.id, negociacaoId: negociacao.id, tipo, situacao: 'APROVADO' })
+		await criarProcesso({
+			negociacaoId: negociacao.id,
+			etapa: 'AGUARDANDO_ASSINATURA',
+			abertoPor: CORRESPONDENTE_ID,
+		})
+		expect(await ler(negociacao.id)).toMatchObject({
+			documentacaoQueFalta: ['CERTIDAO_NASCIMENTO', 'FGTS'],
+			faltaSoASegundaLeva: true,
+		})
+
+		await db
+			.update(clienteTabela)
+			.set({ rendaTipo: 'FORMAL_E_INFORMAL' })
+			.where(eq(clienteTabela.id, cliente.id))
+		expect(await ler(negociacao.id)).toMatchObject({
+			documentacaoQueFalta: ['EXTRATO_BANCARIO', 'CERTIDAO_NASCIMENTO', 'FGTS'],
+			faltaSoASegundaLeva: false,
+		})
+
+		await db.update(clienteTabela).set({ estadoCivil: null }).where(eq(clienteTabela.id, cliente.id))
+		expect((await ler(negociacao.id)).faltaSoASegundaLeva).toBe(false)
 	})
 
 	/**

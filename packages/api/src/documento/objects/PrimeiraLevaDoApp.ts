@@ -53,8 +53,8 @@ const CONTAM: ReadonlySet<SituacaoDocumento> = new Set([
 export function primeiraLevaDoApp(
 	documentos: readonly Documento[],
 	renda: TipoRenda | null,
-	/** A régua da leva; só os testes dão outra (a da task 105, com o extrato). */
-	exigidas: readonly Exigencia[] = exigencias('PRIMEIRA', renda),
+	/** A régua da leva, com o extrato do informal desde a task 105; os testes podem dar outra. */
+	exigidas: readonly Exigencia[] = exigencias('PRIMEIRA', { renda, estadoCivil: null }),
 ): PrimeiraLevaDoApp {
 	const doApp = documentos
 		.filter(d => d.negociacaoId === null && d.origem === OrigemDocumento.APP)

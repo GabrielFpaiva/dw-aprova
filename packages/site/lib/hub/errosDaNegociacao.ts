@@ -36,6 +36,9 @@ const MENSAGEM: Record<string, string> = {
 		'Ainda faltam documentos da primeira leva. Veja o que falta em Documentos do cliente.',
 	RENDA_NAO_DECLARADA:
 		'Declare a renda do cliente em Documentos do cliente: ela define se a primeira leva pede contracheque.',
+	/** Task 105: o aceite espera a primeira leva aprovada, e quem aprova é o correspondente. */
+	DOCUMENTOS_NAO_APROVADOS:
+		'O correspondente ainda não aprovou todos os documentos da primeira leva. O aceite espera a aprovação.',
 	/** Fase 1D: o corretor não abre o processo direto; ele nasce da sinalização. */
 	USE_A_SINALIZACAO:
 		'O processo de financiamento nasce da documentação anexada. Use "Documentação anexada" na negociação.',

@@ -1,6 +1,7 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
-import { TipoRenda } from '@cliente/enums'
+import { EstadoCivil, TipoRenda } from '@cliente/enums'
+import { TipoDocumento } from '@documento/enums'
 import { exigencias } from '@documento/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
@@ -46,17 +47,32 @@ describe('hub · B04 carteira do corretor', () => {
 
 	/**
 	 * Cliente da carteira, de renda formal, com negociação viva e as duas levas completas (spec
-	 * 2026-09-28). `faltando` deixa de criar uma cópia daquele tipo.
+	 * 2026-09-28 e task 105). `faltando` deixa de criar uma cópia daquele tipo; `estadoCivil` decide a
+	 * certidão da segunda leva; `soAPrimeira` é o cliente que ainda não chegou à segunda (o realista até o aceite).
 	 */
-	const comNegociacao = async (nome: string, faltando?: string) => {
-		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome, rendaTipo: TipoRenda.FORMAL })
+	const comNegociacao = async (
+		nome: string,
+		faltando?: string,
+		estadoCivil: EstadoCivil | null = null,
+		soAPrimeira = false,
+	) => {
+		const cliente = await criarCliente({
+			corretorId: CORRETOR_ID,
+			nome,
+			rendaTipo: TipoRenda.FORMAL,
+			estadoCivil,
+		})
 		const negociacao = await criarNegociacao({
 			clienteId: cliente.id,
 			unidadeId: (await unidade()).id,
 			corretorId: CORRETOR_ID,
 			correspondenteId: CORRESPONDENTE_ID,
 		})
-		const exigidas = [...exigencias('PRIMEIRA', TipoRenda.FORMAL), ...exigencias('SEGUNDA', TipoRenda.FORMAL)]
+		const perfil = { renda: TipoRenda.FORMAL, estadoCivil }
+		const exigidas = [
+			...exigencias('PRIMEIRA', perfil),
+			...(soAPrimeira ? [] : exigencias('SEGUNDA', perfil)),
+		]
 		for (const { tipo, quantidade } of exigidas) {
 			const copias = tipo === faltando ? quantidade - 1 : quantidade
 			for (let i = 0; i < copias; i++) {
@@ -202,9 +218,63 @@ describe('hub · B04 carteira do corretor', () => {
 		expect(clientes[0]?.etapa).toBe('DOCUMENTOS')
 	})
 
+	/**
+	 * Review do Codex na #297: a carteira conta o que chegou como o `oQueFalta` e o próximo passo (`documentacaoQueFalta`).
+	 * O envio que não terminou e o abandonado não ocupam a vaga; o documento do onboarding, sem negociação, ocupa.
+	 */
+	it('o contracheque em envio ou abandonado não ocupa a vaga: o cliente aguarda documento', async () => {
+		const { cliente, negociacao } = await comNegociacao('Em envio', 'CONTRACHEQUE', null, true)
+		for (const situacao of ['ENVIANDO', 'ABANDONADO'] as const)
+			await criarDocumento({
+				clienteId: cliente.id,
+				negociacaoId: negociacao.id,
+				tipo: 'CONTRACHEQUE',
+				situacao,
+				tentativa: 9,
+			})
+
+		const { contagem, clientes } = await ler()
+
+		expect(contagem.AGUARDANDO_DOCUMENTO).toBe(1)
+		expect(clientes[0]?.etapa).toBe('DOCUMENTOS')
+	})
+
+	it('o documento do onboarding, sem negociação, ocupa a vaga: o cliente não aguarda documento', async () => {
+		const { cliente } = await comNegociacao('Identidade pela Didit', 'RG_CPF', null, true)
+		await criarDocumento({ clienteId: cliente.id, negociacaoId: null, tipo: 'RG_CPF', situacao: 'APROVADO' })
+
+		const { contagem, clientes } = await ler()
+
+		expect(contagem.AGUARDANDO_DOCUMENTO).toBe(0)
+		expect(clientes[0]?.etapa).not.toBe('DOCUMENTOS')
+	})
+
+	/**
+	 * Task 105: a certidão da segunda leva sai do estado civil do cliente, também na carteira, que a cobra na
+	 * assinatura (review da task 105).
+	 */
+	it('na assinatura, casado sem a certidão de estado civil aguarda documento; com ela e o resto, não', async () => {
+		for (const [nome, faltando] of [
+			['Casado sem certidão', TipoDocumento.CERTIDAO_ESTADO_CIVIL],
+			['Casado completo', undefined],
+		] as const) {
+			const { negociacao } = await comNegociacao(nome, faltando, EstadoCivil.CASADO)
+			await criarProcesso({
+				negociacaoId: negociacao.id,
+				etapa: 'AGUARDANDO_ASSINATURA',
+				abertoPor: CORRESPONDENTE_ID,
+			})
+		}
+
+		const { contagem } = await ler()
+
+		expect(contagem.AGUARDANDO_DOCUMENTO).toBe(1)
+	})
+
 	describe('simulação pronta (spec da simulação por PDF, §5)', () => {
-		const comProcesso = async (etapa: 'SIMULACAO' | 'DOCUMENTACAO_ENVIADA') => {
-			const { negociacao } = await comNegociacao('Com simulação')
+		// só a primeira leva: a segunda vem depois do aceite (review da task 105)
+		const comProcesso = async (etapa: 'SIMULACAO' | 'AGUARDANDO_ASSINATURA' | 'DOCUMENTACAO_ENVIADA') => {
+			const { negociacao } = await comNegociacao('Com simulação', undefined, null, true)
 			const processo = await criarProcesso({
 				negociacaoId: negociacao.id,
 				etapa,
@@ -222,6 +292,17 @@ describe('hub · B04 carteira do corretor', () => {
 		it('enviado à Caixa, some sozinho e volta a ser financiamento', async () => {
 			await comProcesso('DOCUMENTACAO_ENVIADA')
 			expect((await ler()).clientes.map(c => c.etapa)).toEqual(['FINANCIAMENTO'])
+		})
+
+		/**
+		 * Review da task 105: a segunda leva só é cobrada no envio ao banco. Contá-la antes punha todo cliente
+		 * formal em "Documentos" no lugar de "Simulação pronta"; na assinatura, ela falta de verdade.
+		 */
+		it('aguardando assinatura sem a segunda leva, o cliente aguarda documento', async () => {
+			await comProcesso('AGUARDANDO_ASSINATURA')
+			const { contagem, clientes } = await ler()
+			expect(contagem.AGUARDANDO_DOCUMENTO).toBe(1)
+			expect(clientes.map(c => c.etapa)).toEqual(['DOCUMENTOS'])
 		})
 	})
 

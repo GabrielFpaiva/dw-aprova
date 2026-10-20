@@ -7,6 +7,7 @@ import {
 	KeyRound,
 	Paperclip,
 	Send,
+	Users,
 	Wallet,
 	Wrench,
 } from 'lucide-react'
@@ -147,6 +148,7 @@ export function ClienteConectada({
 	const [pedirAnexo, setPedirAnexo] = useState(false)
 	/** O "Declarar renda" do próximo passo: a aba Documentos abre com o diálogo de renda. */
 	const [pedirRenda, setPedirRenda] = useState(false)
+	const [pedirEstadoCivil, setPedirEstadoCivil] = useState(false)
 	/** O "Registrar entrega" do próximo passo pediu o diálogo da entrega, que mora na aba Negociação. */
 	const [pedirEntrega, setPedirEntrega] = useState(false)
 	const [agindo, setAgindo] = useState(false)
@@ -282,13 +284,33 @@ export function ClienteConectada({
 						},
 					},
 				})
+			case 'DECLARAR_ESTADO_CIVIL':
+				return com({
+					titulo: 'Declarar o estado civil',
+					detalhe:
+						'O envio ao banco espera o estado civil do cliente: ele decide a certidão da segunda leva.',
+					botao: {
+						rotulo: 'Declarar estado civil',
+						icone: Users,
+						aoClicar: () => {
+							setAba('DOCUMENTOS')
+							setPedirEstadoCivil(true)
+						},
+					},
+				})
 			case 'ANEXAR_DOCUMENTOS': {
 				const faltam = passo.faltam.map(t => NOME_DO_DOCUMENTO[t] ?? t).join(', ')
 				return com({
-					titulo: passo.simulacaoPronta ? 'Simulação pronta' : 'Anexar documentos',
+					titulo: passo.simulacaoPronta
+						? 'Simulação pronta'
+						: passo.segundaLeva
+							? 'Anexar a segunda leva'
+							: 'Anexar documentos',
 					detalhe: passo.simulacaoPronta
 						? `A simulação chegou e está na aba Financiamento. Para o cliente aceitar, falta anexar: ${faltam}.`
-						: `Faltam: ${faltam}.`,
+						: passo.segundaLeva
+							? `O envio ao banco espera a segunda leva. Falta anexar: ${faltam}.`
+							: `Faltam: ${faltam}.`,
 					botao: { rotulo: 'Anexar documentos', icone: Paperclip, aoClicar: anexarDocumentos },
 				})
 			}
@@ -407,6 +429,8 @@ export function ClienteConectada({
 					aoAtenderAnexo={() => setPedirAnexo(false)}
 					pedirRenda={pedirRenda}
 					aoAtenderRenda={() => setPedirRenda(false)}
+					pedirEstadoCivil={pedirEstadoCivil}
+					aoAtenderEstadoCivil={() => setPedirEstadoCivil(false)}
 				/>
 			)
 		if (doCorretor && (aba === 'NEGOCIACAO' || aba === 'FINANCIAMENTO'))

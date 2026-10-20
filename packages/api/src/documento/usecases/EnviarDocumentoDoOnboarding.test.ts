@@ -252,8 +252,8 @@ describe('envio de documento do onboarding', () => {
 			expect((await jornadas.findByClienteId(CLIENTE))?.estado).toBe(EstadoJornada.TIPO_RENDA_ESCOLHIDO)
 		})
 
-		it('o informal manda o comprovante em DOCUMENTOS_PENDENTES', async () => {
-			await levarA(EstadoJornada.DOCUMENTOS_PENDENTES, TipoRenda.INFORMAL)
+		it('o informal manda o comprovante com a renda escolhida', async () => {
+			await levarA(EstadoJornada.TIPO_RENDA_ESCOLHIDO, TipoRenda.INFORMAL)
 			const { documentoId } = await iniciar(COMPROVANTE)
 			expect(documentoId).toBeString()
 		})
@@ -271,26 +271,43 @@ describe('envio de documento do onboarding', () => {
 		})
 
 		/**
-		 * O Gabriel, sobre a #297 (20/10): o extrato do informal entra pela entrada quando a primeira leva o pedir. Hoje
-		 * ela não pede (a `exigencias` é a de antes da #297): o extrato é recusado com o tipo, e o contracheque também,
-		 * quando a renda não o pede.
+		 * O Gabriel, sobre a #297 (20/10): o extrato do informal entra pela entrada quando a primeira leva o pede, e com
+		 * a task 105 ela pede um. Conta na jornada como documento de renda; o segundo não tem vaga, e o contracheque,
+		 * que a renda informal não pede, também não.
 		 */
-		it('o extrato só entra quando a primeira leva da renda o pede; hoje, TIPO_NAO_EXIGIDO', async () => {
-			for (const renda of [TipoRenda.INFORMAL, TipoRenda.FORMAL]) {
-				documentos = new MockDocumentoRepository()
-				await levarA(
-					renda === TipoRenda.INFORMAL
-						? EstadoJornada.DOCUMENTOS_PENDENTES
-						: EstadoJornada.TIPO_RENDA_ESCOLHIDO,
-					renda,
-				)
-				const erro = await erroDe(iniciar({ ...entrada(), tipo: TipoDocumento.EXTRATO_BANCARIO }))
-				expect(erro).toMatchObject({
-					code: 'TIPO_NAO_EXIGIDO',
-					details: { tipo: TipoDocumento.EXTRATO_BANCARIO },
-				})
-				expect(await documentos.findDoCliente(CLIENTE)).toHaveLength(0)
-			}
+		it('o informal manda um extrato, que conta na jornada; o segundo e o contracheque, TIPO_NAO_EXIGIDO', async () => {
+			await levarA(EstadoJornada.TIPO_RENDA_ESCOLHIDO, TipoRenda.INFORMAL)
+			const EXTRATO = { ...entrada(), nomeArquivo: 'extrato.pdf', tipo: TipoDocumento.EXTRATO_BANCARIO }
+			const { documentoId } = await iniciar(EXTRATO)
+			storage.enviados.set(`documento/${documentoId}`, {
+				bytes: new Uint8Array(EXTRATO.tamanhoBytes),
+				contentType: 'application/pdf',
+			})
+			expect(await confirmar(documentoId)).toEqual({
+				situacao: SituacaoDocumento.AGUARDANDO_REVISAO,
+				documentosEnviados: 1,
+			})
+			expect((await jornadas.findByClienteId(CLIENTE))?.estado).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
+
+			expect(await erroDe(iniciar(EXTRATO))).toMatchObject({
+				code: 'TIPO_NAO_EXIGIDO',
+				details: { tipo: TipoDocumento.EXTRATO_BANCARIO },
+			})
+			expect(await erroDe(iniciar(entrada()))).toMatchObject({
+				code: 'TIPO_NAO_EXIGIDO',
+				details: { tipo: TipoDocumento.CONTRACHEQUE },
+			})
+			expect(await documentos.findDoCliente(CLIENTE)).toHaveLength(1)
+		})
+
+		it('o formal não manda extrato: TIPO_NAO_EXIGIDO, sem documento criado', async () => {
+			await levarA(EstadoJornada.TIPO_RENDA_ESCOLHIDO, TipoRenda.FORMAL)
+			const erro = await erroDe(iniciar({ ...entrada(), tipo: TipoDocumento.EXTRATO_BANCARIO }))
+			expect(erro).toMatchObject({
+				code: 'TIPO_NAO_EXIGIDO',
+				details: { tipo: TipoDocumento.EXTRATO_BANCARIO },
+			})
+			expect(await documentos.findDoCliente(CLIENTE)).toHaveLength(0)
 		})
 
 		it('com os dois contracheques já recebidos, o terceiro é recusado: a vaga é do tipo, não do contador', async () => {
