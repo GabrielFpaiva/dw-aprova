@@ -78,12 +78,14 @@ test('as listas do Hub com centenas de registros', async ({ browser }) => {
 	for (const tela of ['/dwhub', '/dwhub/clientes', '/dwhub/leads', '/dwhub/interesses'])
 		await medir(marcos, 'Corretor (300 clientes)', tela)
 
-	// Busca global: do Enter ao primeiro resultado
+	// Busca global: da digitação ao primeiro resultado dela. Dentro da lista da busca: a carteira da tela já mostra
+	// "Larissa" na primeira página, e a espera resolvia nela sem medir busca nenhuma (review da task 102).
 	const busca = gerente.getByRole('combobox').or(gerente.getByRole('searchbox')).first()
 	await gerente.goto('/dwhub/clientes')
 	const inicio = Date.now()
 	await busca.fill('Larissa')
 	await gerente
+		.getByRole('listbox', { name: 'Resultados da busca' })
 		.getByText(/Larissa/)
 		.first()
 		.waitFor({ state: 'visible', timeout: 20_000 })

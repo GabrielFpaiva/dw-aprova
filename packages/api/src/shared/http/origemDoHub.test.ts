@@ -23,8 +23,16 @@ describe('origemDoHub', () => {
 		expect(origemDoHub('https://www.dwimoveisjp.com.br/hub')).toBe('https://www.dwimoveisjp.com.br/hub')
 	})
 
+	/** Sem argumento, ela lê o `HUB_URL` do ambiente: o teste o tira e devolve, para não depender de quem roda. */
 	it('sem HUB_URL (ou vazia), o site local', () => {
-		expect(origemDoHub(undefined)).toBe('http://localhost:3000')
-		expect(origemDoHub('  ')).toBe('http://localhost:3000')
+		const hubUrl = process.env.HUB_URL
+		delete process.env.HUB_URL
+		try {
+			expect(origemDoHub()).toBe('http://localhost:3000')
+			expect(origemDoHub(undefined)).toBe('http://localhost:3000')
+			expect(origemDoHub('  ')).toBe('http://localhost:3000')
+		} finally {
+			if (hubUrl !== undefined) process.env.HUB_URL = hubUrl
+		}
 	})
 })

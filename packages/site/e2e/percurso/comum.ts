@@ -34,13 +34,14 @@ export const PRIMEIRA_LEVA = [
  * vazia. Conferir depois da ação perdia a janela com a máquina carregada: o 10.2 falhou 1 vez em 8 na auditoria de
  * 18/10, lendo o aviso vazio. Aqui a espera começa antes da ação e pega o aviso no instante em que ele aparece.
  * O texto é o do aviso inteiro (`exact`): "X anexado." não pode passar por "X anexado. O correspondente foi avisado.".
+ *
+ * O aviso anterior de mesmo texto (o segundo contracheque depois do primeiro) sai antes da ação: senão a espera
+ * resolvia nele, e o passo ficava verde sem aviso nenhum da ação nova (review da task 102).
  */
 export async function comAviso(page: Page, texto: string, acao: () => Promise<unknown>): Promise<void> {
-	const aviso = page
-		.getByRole('status')
-		.getByText(texto, { exact: true })
-		.first()
-		.waitFor({ state: 'visible', timeout: 20_000 })
+	const doTexto = page.getByRole('status').getByText(texto, { exact: true })
+	await expect(doTexto).toHaveCount(0, { timeout: 10_000 })
+	const aviso = doTexto.first().waitFor({ state: 'visible', timeout: 20_000 })
 	await acao()
 	await aviso
 }

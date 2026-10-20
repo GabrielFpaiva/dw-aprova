@@ -13,13 +13,13 @@ const GERENTE = 'gerente.percurso@dwaprova.dev'
 const BRUNO = { email: 'bruno.lapada@dwaprova.dev', nome: 'Bruno Segundo' }
 const CARLA = { email: 'carla.lapada@dwaprova.dev', nome: 'Carla Segunda' }
 
-async function entrar(browser: Browser, email: string): Promise<Page> {
+async function entrar(browser: Browser, email: string, senha = SENHA): Promise<Page> {
 	const page = await (
 		await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true })
 	).newPage()
 	await page.goto('/dwhub/login')
 	await page.getByLabel('E-mail').fill(email)
-	await page.getByLabel('Senha').fill(SENHA)
+	await page.getByLabel('Senha').fill(senha)
 	await page.getByRole('button', { name: /^Entrar$/ }).click()
 	await page.waitForURL(u => !u.pathname.startsWith('/dwhub/login'), { timeout: 30_000 })
 	return page
@@ -307,12 +307,25 @@ test('6 · convite completo: convidar, criar a senha e entrar (D03 → tela 04)'
 	await paula.getByLabel('CRECI').fill('12345-F')
 	await paula.getByLabel('WhatsApp').fill('83988880004')
 	await paula.getByLabel('CPF').fill('71428793860')
-	await paula.getByLabel('Nova senha').fill(SENHA)
-	await paula.getByLabel('Confirmar senha').fill(SENHA)
-	await paula.getByRole('button', { name: /Criar acesso/ }).click()
-	await expect(paula.getByText(/Não foi possível|erro/i)).toHaveCount(0, { timeout: 5000 })
+	// uma senha só dela: o Supabase de mentira guarda a senha que a Admin API recebe, e o login confere essa
+	// (review da task 102: com a senha única do percurso, o teste passava sem provar a senha criada)
+	const SENHA_DA_PAULA = 'Convite#Paula2026'
+	await paula.getByLabel('Nova senha').fill(SENHA_DA_PAULA)
+	await paula.getByLabel('Confirmar senha').fill(SENHA_DA_PAULA)
+	const [aceite] = await Promise.all([
+		paula.waitForResponse(r => /\/equipe\/convites\/[^/]+\/aceitar$/.test(new URL(r.url()).pathname)),
+		paula.getByRole('button', { name: /Criar acesso/ }).click(),
+	])
+	expect(aceite.status()).toBe(200)
 
-	const entrou = await entrar(browser, 'paula.nova@dwaprova.dev')
+	const comASenhaDoPercurso = await (await browser.newContext()).newPage()
+	await comASenhaDoPercurso.goto('/dwhub/login')
+	await comASenhaDoPercurso.getByLabel('E-mail').fill('paula.nova@dwaprova.dev')
+	await comASenhaDoPercurso.getByLabel('Senha').fill(SENHA)
+	await comASenhaDoPercurso.getByRole('button', { name: /^Entrar$/ }).click()
+	await expect(comASenhaDoPercurso.locator('.dwhub-login-erro')).toContainText('E-mail ou senha incorretos')
+
+	const entrou = await entrar(browser, 'paula.nova@dwaprova.dev', SENHA_DA_PAULA)
 	await expect(entrou).toHaveURL(/\/dwhub/)
 	await expect(entrou.getByRole('navigation').getByRole('link', { name: 'Imóveis' })).toBeVisible()
 })

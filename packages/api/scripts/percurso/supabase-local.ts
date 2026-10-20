@@ -33,7 +33,9 @@ export interface OpcoesDoSupabaseLocal {
 	readonly buscarConta: (email: string) => Promise<{ id: string; papel: string } | null>
 	/**
 	 * Auditoria, lapada 2 (18/10): a Admin API que o aceite do convite chama (`SupabaseContasDeAcesso`). Devolve o id
-	 * da conta nova, ou `null` quando o e-mail já existe. Sem ela, a rota responde 404, como antes.
+	 * da conta nova, ou `null` quando o e-mail já existe. Sem ela, a rota responde 404, como antes. A senha que vem
+	 * junto fica guardada para aquela conta, e o login dela confere essa, não a senha única do percurso (review da
+	 * task 102: o teste do convite passava sem provar a senha criada).
 	 */
 	readonly criarConta?: (email: string) => Promise<string | null>
 }
@@ -121,6 +123,11 @@ export function subirSupabaseLocal(opcoes: OpcoesDoSupabaseLocal) {
 		}
 	}
 
+	/** As senhas das contas criadas pela Admin API (o aceite do convite), por e-mail em minúsculas. */
+	const senhasCriadas = new Map<string, string>()
+	const senhaDe = (email: string | undefined) =>
+		(email && senhasCriadas.get(email.toLowerCase())) ?? opcoes.senha
+
 	async function auth(req: Request, url: URL, rota: string[]): Promise<Response> {
 		if (rota[0] === 'token' && req.method === 'POST') {
 			const corpo = (await req.json().catch(() => ({}))) as Record<string, string | undefined>
@@ -131,7 +138,7 @@ export function subirSupabaseLocal(opcoes: OpcoesDoSupabaseLocal) {
 					: tipo === 'refresh_token' && corpo.refresh_token
 						? Buffer.from(corpo.refresh_token, 'base64url').toString()
 						: undefined
-			if (tipo === 'password' && corpo.password !== opcoes.senha) {
+			if (tipo === 'password' && corpo.password !== senhaDe(email)) {
 				return json({ code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' }, 400)
 			}
 			const conta = email ? await opcoes.buscarConta(email) : null
@@ -149,10 +156,12 @@ export function subirSupabaseLocal(opcoes: OpcoesDoSupabaseLocal) {
 		if (rota[0] === 'logout') return new Response(null, { status: 204, headers: CORS })
 		if (rota[0] === 'factors' && req.method === 'GET') return json([])
 		if (rota[0] === 'admin' && rota[1] === 'users' && req.method === 'POST' && opcoes.criarConta) {
-			const corpo = (await req.json().catch(() => ({}))) as { email?: string }
+			const corpo = (await req.json().catch(() => ({}))) as { email?: string; password?: string }
 			if (!corpo.email) return json({ code: 400, error_code: 'validation_failed', msg: 'sem e-mail' }, 400)
+			if (!corpo.password) return json({ code: 400, error_code: 'validation_failed', msg: 'sem senha' }, 400)
 			const id = await opcoes.criarConta(corpo.email)
 			if (!id) return json({ code: 422, error_code: 'email_exists', msg: 'already been registered' }, 422)
+			senhasCriadas.set(corpo.email.toLowerCase(), corpo.password)
 			return json({ id, email: corpo.email, aud: 'authenticated', role: 'authenticated' })
 		}
 		return json(

@@ -108,7 +108,8 @@ function alvos() {
 		{ metodo: 'GET', caminho: `/processos-caixa/${ids.processo}` },
 		{ metodo: 'GET', caminho: `/documentos/${doc}` },
 		{ metodo: 'GET', caminho: `/documentos/${doc}/arquivo` },
-		{ metodo: 'POST', caminho: `/documentos/${doc}/download`, corpo: { finalidade: 'ANALISE_DE_CREDITO' } },
+		// uma finalidade válida (`FinalidadeDownload`): com uma inválida, o 400 da validação vinha antes do alcance
+		{ metodo: 'POST', caminho: `/documentos/${doc}/download`, corpo: { finalidade: 'ENVIAR_CAIXA' } },
 		{ metodo: 'POST', caminho: `/documentos/${doc}/aprovar`, corpo: {} },
 		{
 			metodo: 'PATCH',
@@ -133,14 +134,11 @@ async function tentarPelaApi(
 			data: a.corpo,
 		})
 		const status = r.status()
-		// 2xx é vazamento; o resto (401, 403, 404, 400, 409) não entrega nada de quem não é dono
-		linhas.push({
-			quem,
-			via: 'API',
-			alvo: `${a.metodo} ${a.caminho}`,
-			status,
-			ok: status < 200 || status >= 300,
-		})
+		// Na leitura, 2xx é vazamento. Na escrita, só vale a recusa de quem não alcança (401 sem sessão, 403 do papel,
+		// 404 do alcance): o documento já aprovado e a negociação entregue recusariam com 409 qualquer um, e um 409
+		// passaria mesmo sem a checagem de alcance (review da task 102).
+		const negado = a.metodo === 'GET' ? status < 200 || status >= 300 : [401, 403, 404].includes(status)
+		linhas.push({ quem, via: 'API', alvo: `${a.metodo} ${a.caminho}`, status, ok: negado })
 	}
 }
 

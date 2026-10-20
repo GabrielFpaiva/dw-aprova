@@ -59,10 +59,13 @@ bateria: ela é local (decisão em aberto da 102.3).
 Postgres local na 5437, com um banco **local** já migrado. De dentro de `packages/site`:
 
 ```sh
-PERCURSO_DATABASE_URL='postgres://postgres:postgres@127.0.0.1:5437/<banco local>' \
-  flock /tmp/claude-0/e2e.lock env NODE_USE_ENV_PROXY=1 \
-  bun x playwright test -c playwright.percurso.config.ts
+bun run test:percurso    # os dois percursos, com next dev
+bun run test:api-real    # a bateria inteira, com o build de produção (abaixo)
 ```
+
+Os dois comandos tomam a trava do Postgres 5437 (`/tmp/dw-aprova-5437.lock`) antes do Playwright e a soltam no
+fim, no erro e no Ctrl+C, pelo `packages/app/e2e/rodar.ts`: a semente trunca o mesmo banco que a bateria da API e
+o e2e do app usam (review da task 102). `PERCURSO_DATABASE_URL` aponta outro banco local.
 
 Sem `PERCURSO_DATABASE_URL`, usa o banco `postgres` local (o mesmo que a bateria da API trunca).
 Na 5437 de hoje, o Postgres é o do Supabase local. Lá, `usuario.id` tem FK para `auth.users` (migration
