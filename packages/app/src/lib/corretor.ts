@@ -2,7 +2,14 @@ import type { MinhaNegociacao } from '../api/tipos'
 import { WHATSAPP_DA_DW } from './contato'
 
 /** O cartão `C2 · Corretor` (`ffgdr`) e o botão dele: quem aparece e para onde o botão leva. */
-export type ContatoDoCorretor = { nome: string; papel: string; rotulo: string; link: string }
+export type ContatoDoCorretor = {
+	nome: string
+	papel: string
+	rotulo: string
+	link: string
+	/** O botão leva à DW, e não ao corretor: o texto que manda falar com ele também passa a dizer a DW. */
+	pelaDw: boolean
+}
 
 /**
  * O cartão do corretor na Minha compra (task 31, decisão 2). Sem WhatsApp cadastrado, o geral da DW, e o cartão e o
@@ -14,6 +21,7 @@ export function contatoDoCorretor(corretor: MinhaNegociacao['corretor']): Contat
 		return {
 			nome: corretor.primeiroNome,
 			papel: 'Seu corretor na DW',
+			pelaDw: false,
 			rotulo: `Falar com ${corretor.primeiroNome} no WhatsApp`,
 			link: `https://wa.me/55${corretor.whatsapp}`,
 		}
@@ -24,5 +32,6 @@ export function contatoDoCorretor(corretor: MinhaNegociacao['corretor']): Contat
 			: 'Fale com a DW pelo WhatsApp.',
 		rotulo: 'Falar com a DW no WhatsApp',
 		link: WHATSAPP_DA_DW,
+		pelaDw: true,
 	}
 }

@@ -29,6 +29,12 @@ export async function ouNulo<T>(pedido: Promise<T>, codigo: string): Promise<T |
 	}
 }
 
+/**
+ * O prédio na Minha compra é enfeite (o nome, o bairro e a capa): fora do catálogo ou com a leitura falhando, a tela
+ * segue com "Seu imóvel" e o bloco no lugar da foto, como a vitrine no detalhe (revisar-pr §3, "Leitura opcional").
+ */
+const enfeite = <T>(pedido: Promise<T>): Promise<T | null> => pedido.catch(() => null)
+
 type ApiDaCompra = Pick<
 	Api,
 	'obterNegociacao' | 'obterInteresse' | 'obterFinanciamento' | 'listarMeusDocumentos' | 'obterEmpreendimento'
@@ -46,17 +52,14 @@ export async function lerMinhaCompra(api: ApiDaCompra): Promise<MinhaCompra> {
 	if (!negociacao || negociacao.etapa === 'CANCELADA') {
 		const interesse = await ouNulo(api.obterInteresse(), 'INTERESSE_NAO_ENCONTRADO')
 		if (!interesse) return { tipo: 'vazia' }
-		const predio = await ouNulo(
-			api.obterEmpreendimento(interesse.empreendimentoId),
-			'EMPREENDIMENTO_NAO_ENCONTRADO',
-		)
+		const predio = await enfeite(api.obterEmpreendimento(interesse.empreendimentoId))
 		return { tipo: 'interesse', interesse, foto: capa(predio) }
 	}
 	const [financiamento, documentos, predio] = await Promise.all([
 		ouNulo(api.obterFinanciamento(), 'PROCESSO_NAO_ENCONTRADO'),
 		ouNulo(api.listarMeusDocumentos(), 'NEGOCIACAO_NAO_ENCONTRADA'),
 		negociacao.empreendimentoId
-			? ouNulo(api.obterEmpreendimento(negociacao.empreendimentoId), 'EMPREENDIMENTO_NAO_ENCONTRADO')
+			? enfeite(api.obterEmpreendimento(negociacao.empreendimentoId))
 			: Promise.resolve(null),
 	])
 	return {
