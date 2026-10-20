@@ -68,8 +68,8 @@ export class ObterMinhaNegociacao extends Handler<
 			throw new BaseError<AuthErrors>('NAO_AUTENTICADO', { motivo: 'sem token de cliente' })
 		}
 
-		/** Uma só, e é o índice único parcial de `cliente_id` que garante isso. */
-		const negociacao = await this.negociacoes.findAtivaDoCliente(ctx.clienteId, ctx.tx)
+		/** A última não cancelada: o imóvel entregue segue na Minha compra (review da #302). */
+		const negociacao = await this.negociacoes.findUltimaNaoCanceladaDoCliente(ctx.clienteId, ctx.tx)
 		if (!negociacao) {
 			throw new BaseError<ApplicationErrors>('NEGOCIACAO_NAO_ENCONTRADA')
 		}

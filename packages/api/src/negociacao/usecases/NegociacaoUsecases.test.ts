@@ -275,6 +275,28 @@ describe('negociacao · usecases', () => {
 		expect(vista).toMatchObject({ etapa: EtapaNegociacao.CONTRATO_ASSINADO, valor: '180000.00' })
 	})
 
+	/** Review da #302: a compra entregue segue na Minha compra ("Imóvel entregue"), e não vira a 19 vazia. */
+	it('o app lê a negociação com o imóvel entregue', async () => {
+		await levarAoFinanciamento()
+		await new AvancarEtapa(negociacoes, unidades).peloFinanciamento(
+			negociacaoId,
+			EtapaNegociacao.CONTRATO_ASSINADO,
+			correspondente,
+		)
+		const n = (await negociacoes.findById(negociacaoId))!
+		n.avancar(30)
+		await negociacoes.save(n)
+
+		const vista = await new ObterMinhaNegociacao(
+			negociacoes,
+			unidades,
+			new MockEmpreendimentoRepository(),
+			new MockLeituraDaNegociacaoNoApp(),
+		).execute({}, { clienteId: CLIENTE })
+
+		expect(vista.etapa).toBe(EtapaNegociacao.IMOVEL_ENTREGUE)
+	})
+
 	it('o app lê a do próprio cliente, sem o correspondente', async () => {
 		const vista = await new ObterMinhaNegociacao(
 			negociacoes,

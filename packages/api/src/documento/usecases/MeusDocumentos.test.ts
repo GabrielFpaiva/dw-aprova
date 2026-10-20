@@ -88,6 +88,23 @@ describe('GET /meus-documentos', () => {
 		expect(await erroDe(listar())).toMatchObject({ code: 'NEGOCIACAO_NAO_ENCONTRADA' })
 	})
 
+	/** Review da #302: o `/meus-documentos` segue a mesma regra do `/negociacao`, a última não cancelada. */
+	it('a negociação com o imóvel entregue segue com a lista; a cancelada, não', async () => {
+		const n = (await m.negociacoes.findById(m.negociacaoId))!
+		n.avancar(30)
+		n.assinarContrato({ vgv: '180000', comissaoPercentual: null, em: new Date() })
+		n.avancar(30)
+		await m.negociacoes.save(n)
+		expect((await listar()).itens.length).toBeGreaterThan(0)
+
+		const c = await montar()
+		const cancelada = (await c.negociacoes.findById(c.negociacaoId))!
+		cancelada.cancelar('cliente desistiu', 30)
+		await c.negociacoes.save(cancelada)
+		m = c
+		expect(await erroDe(listar())).toMatchObject({ code: 'NEGOCIACAO_NAO_ENCONTRADA' })
+	})
+
 	it('sem token de cliente: NAO_AUTENTICADO', async () => {
 		expect(await erroDe(listar({}))).toMatchObject({ code: 'NAO_AUTENTICADO' })
 	})
