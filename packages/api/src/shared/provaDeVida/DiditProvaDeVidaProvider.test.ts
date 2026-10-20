@@ -200,17 +200,21 @@ describe('DiditProvaDeVidaProvider', () => {
 		expect(await codigo(didit.baixarDocumento('s'))).toBe('PROVA_DE_VIDA_INDISPONIVEL')
 	})
 
-	it('a imagem grande demais é cortada no teto, sem ler o resto (revisão do plano, J12)', async () => {
+	/**
+	 * Revisão do plano, J12: a leitura para no teto. E o teste da #300: a imagem acima dele é do próprio arquivo, dá o
+	 * mesmo erro a cada tentativa, e não pode passar por falha passageira (J6 estreitado): `IMAGEM_ACIMA_DO_TETO`.
+	 */
+	it('a imagem grande demais é cortada no teto, sem ler o resto, e é recusa do arquivo', async () => {
 		const grande = new Uint8Array(MAIOR_IMAGEM_DA_DIDIT_BYTES + 10)
 		respostas.push(decisao('Approved'), new Response(grande))
-		expect(await codigo(didit.baixarDocumento('s'))).toBe('PROVA_DE_VIDA_INDISPONIVEL')
+		expect(await codigo(didit.baixarDocumento('s'))).toBe('IMAGEM_ACIMA_DO_TETO')
 		respostas.push(
 			decisao('Approved'),
 			new Response(new Uint8Array(1), {
 				headers: { 'content-length': String(MAIOR_IMAGEM_DA_DIDIT_BYTES + 1) },
 			}),
 		)
-		expect(await codigo(didit.baixarDocumento('s'))).toBe('PROVA_DE_VIDA_INDISPONIVEL')
+		expect(await codigo(didit.baixarDocumento('s'))).toBe('IMAGEM_ACIMA_DO_TETO')
 	})
 
 	it('o erro de rede da imagem não leva o link pré-assinado para o log (revisão do plano, J13)', async () => {

@@ -31,7 +31,12 @@ export const AplicarDecisaoDaIdentidadeInputSchema = z.object({
 })
 export const AplicarDecisaoDaIdentidadeOutputSchema = z.object({ situacao: z.enum(SITUACOES_DA_IDENTIDADE) })
 
-const SEM_DOCUMENTO = new Set(['DOCUMENTO_SEM_IMAGEM', 'IMAGEM_DO_DOCUMENTO_INVALIDA'])
+/** O documento que não se guarda: tentar de novo daria o mesmo erro (P8, J6). */
+const SEM_DOCUMENTO = new Set([
+	'DOCUMENTO_SEM_IMAGEM',
+	'IMAGEM_DO_DOCUMENTO_INVALIDA',
+	'IMAGEM_ACIMA_DO_TETO',
+])
 const NOME_DO_ARQUIVO = 'documento-de-identidade.pdf'
 
 /**
@@ -155,7 +160,8 @@ export class AplicarDecisaoDaIdentidade extends Handler<
 
 	/**
 	 * Baixa o documento, monta o PDF e o grava no bucket. `null` quando não há documento que se guarde: sem a frente
-	 * (P8), imagem que não é PNG nem JPEG, PDF acima do limite vigente ou o arquivo recusado pelo storage (J6). A falha
+	 * (P8), imagem que não é PNG nem JPEG, imagem acima do teto da Didit, PDF acima do limite vigente ou o arquivo
+	 * recusado pelo storage (J6). A falha
 	 * da Didit ou do storage por outro motivo (rede, configuração) sobe, e quem chamou tenta de novo.
 	 */
 	private async copiarDocumento(

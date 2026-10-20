@@ -183,7 +183,7 @@ export class DiditProvaDeVidaProvider extends ProvaDeVidaProvider {
 		const declarado = Number(r.headers.get('content-length'))
 		if (Number.isFinite(declarado) && declarado > MAIOR_IMAGEM_DA_DIDIT_BYTES) {
 			await r.body?.cancel().catch(() => {})
-			throw indisponivel({ etapa: 'imagem', motivo: 'acima do teto' })
+			throw acimaDoTeto()
 		}
 		try {
 			return await lerAteOTeto(r)
@@ -210,6 +210,17 @@ export class DiditProvaDeVidaProvider extends ProvaDeVidaProvider {
 	}
 }
 
+/**
+ * A imagem acima do teto é do próprio arquivo: tentar de novo dá o mesmo erro, então não é `PROVA_DE_VIDA_INDISPONIVEL`
+ * (que a decisão trata como passageira e deixa `AGUARDANDO`), e a decisão fecha `DOCUMENTO_NAO_CONFIRMADO` (J6
+ * estreitado; teste da #300).
+ */
+const acimaDoTeto = () =>
+	new BaseError<ProvaDeVidaErrors>('IMAGEM_ACIMA_DO_TETO', {
+		etapa: 'imagem',
+		tetoBytes: MAIOR_IMAGEM_DA_DIDIT_BYTES,
+	})
+
 /** Lê o corpo em pedaços e para no teto, cancelando o resto. */
 async function lerAteOTeto(r: Response): Promise<Uint8Array> {
 	if (!r.body) return new Uint8Array(await r.arrayBuffer())
@@ -222,7 +233,7 @@ async function lerAteOTeto(r: Response): Promise<Uint8Array> {
 		total += value.byteLength
 		if (total > MAIOR_IMAGEM_DA_DIDIT_BYTES) {
 			await leitor.cancel().catch(() => {})
-			throw indisponivel({ etapa: 'imagem', motivo: 'acima do teto' })
+			throw acimaDoTeto()
 		}
 		partes.push(value)
 	}

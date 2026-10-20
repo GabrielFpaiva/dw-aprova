@@ -222,6 +222,15 @@ describe('a decisão da Didit na jornada', () => {
 		expect(await documentosRg()).toHaveLength(0)
 	})
 
+	/** Teste da #300: a imagem acima do teto daria o mesmo erro para sempre, e o cliente ficaria preso na 04E. */
+	it('aprovada com a imagem acima do teto da Didit: DOCUMENTO_NAO_CONFIRMADO e FACE_FALHOU (J6 estreitado)', async () => {
+		await abrirSessao()
+		didit.cenario = 'IMAGEM_GRANDE'
+		expect(await consultar.execute({}, CTX)).toEqual({ situacao: 'DOCUMENTO_NAO_CONFIRMADO' })
+		expect(await estado()).toBe(EstadoJornada.FACE_FALHOU)
+		expect(await documentosRg()).toHaveLength(0)
+	})
+
 	describe('o storage que falha ao guardar o documento (revisão do plano, J6)', () => {
 		it('falha que passa sozinha (rede): AGUARDANDO, nada muda, e a próxima consulta aplica', async () => {
 			await abrirSessao()
