@@ -1,3 +1,4 @@
+import { ALERTAS } from './alertas'
 import { INTERVALO_DA_RELEITURA_MS, INTERVALO_DAS_LISTAS_DE_CHEGADA_MS } from './api'
 import type { Perfil } from './perfil'
 
@@ -122,4 +123,115 @@ export function intervaloDoSino(papel: Papel): number {
 export function marcadorDoSino(naoLidas: number | undefined): { aceso: boolean; rotulo: string } {
 	if (!naoLidas) return { aceso: false, rotulo: 'Notificações' }
 	return { aceso: true, rotulo: `Notificações, ${naoLidas} ${naoLidas === 1 ? 'não lida' : 'não lidas'}` }
+}
+
+/**
+ * Espelho de `TIPOS_NOTIFICACAO` (api, `shared/db/drizzle/schema/notificacao.ts`). O teste cruza com o enum:
+ * tipo novo sem assunto ou sem "quem age" quebra o teste, em vez de sumir do filtro (spec de 20/10).
+ */
+export const TIPOS_DA_CENTRAL = [
+	'DOCUMENTO_PARA_REVISAR',
+	'PENDENCIA_DO_CORRESPONDENTE',
+	'INTERESSE_NOVO',
+	'SOLICITACAO_ADMINISTRATIVA',
+	'RETORNO_DA_CAIXA',
+	'PROCESSO_PARADO',
+	'CLIENTE_SEM_CONTATO',
+	'DESISTENCIA_AVISADA',
+	'NEGOCIACAO_CANCELADA',
+	'AVISO_LGPD',
+	'CONSULTA_DE_CREDITO',
+	'PROCESSO_ATRIBUIDO',
+	'SIMULACAO_PRONTA',
+	'LEAD_ENVIADO',
+	'FOLLOW_UP',
+	'FORMULARIO_LIBERADO',
+	'CARTEIRA_RECEBIDA',
+] as const
+export type TipoDaCentral = (typeof TIPOS_DA_CENTRAL)[number]
+
+export type AssuntoDaCentral = 'documentos' | 'financiamento' | 'clientes' | 'negociacoes' | 'equipe'
+
+/** Os assuntos do seletor, na ordem dele. A API não cria categoria: o site soma os tipos (spec de 21/09). */
+export const ASSUNTOS_DA_CENTRAL: Record<
+	AssuntoDaCentral,
+	{ rotulo: string; tipos: readonly TipoDaCentral[] }
+> = {
+	documentos: {
+		rotulo: 'Documentos',
+		tipos: ['DOCUMENTO_PARA_REVISAR', 'PENDENCIA_DO_CORRESPONDENTE', 'FORMULARIO_LIBERADO'],
+	},
+	financiamento: {
+		rotulo: 'Financiamento',
+		tipos: [
+			'RETORNO_DA_CAIXA',
+			'PROCESSO_PARADO',
+			'PROCESSO_ATRIBUIDO',
+			'SIMULACAO_PRONTA',
+			'CONSULTA_DE_CREDITO',
+		],
+	},
+	clientes: {
+		rotulo: 'Clientes e leads',
+		tipos: ['LEAD_ENVIADO', 'INTERESSE_NOVO', 'CLIENTE_SEM_CONTATO', 'FOLLOW_UP'],
+	},
+	negociacoes: { rotulo: 'Negociações', tipos: ['DESISTENCIA_AVISADA', 'NEGOCIACAO_CANCELADA'] },
+	equipe: {
+		rotulo: 'Equipe e conformidade',
+		tipos: ['SOLICITACAO_ADMINISTRATIVA', 'CARTEIRA_RECEBIDA', 'AVISO_LGPD'],
+	},
+}
+/** De quem é a próxima ação: "o corretor precisa corrigir", "o correspondente precisa verificar o arquivo". */
+export type QuemAge = 'CORRETOR' | 'CORRESPONDENTE' | 'GERENTE' | 'FINANCEIRO' | 'AVISO'
+
+export const QUEM_AGE: Record<QuemAge, { rotulo: string; noVazio: string }> = {
+	CORRETOR: { rotulo: 'Corretor', noVazio: 'para o corretor' },
+	CORRESPONDENTE: { rotulo: 'Correspondente', noVazio: 'para o correspondente' },
+	GERENTE: { rotulo: 'Gerente', noVazio: 'para o Gerente' },
+	FINANCEIRO: { rotulo: 'Financeiro', noVazio: 'para o financeiro' },
+	AVISO: { rotulo: 'Só aviso', noVazio: 'que seja só aviso' },
+}
+
+/**
+ * O papel a quem o aviso se destina quando ninguém falta. É a tabela do Gerente, que recebe a sobra de todos
+ * (`responsavelOuGerentes`). O `RETORNO_DA_CAIXA` que chega ao Gerente como quem registra o financeiro (task 69)
+ * fica com o corretor: é o mesmo tipo, e separar pediria um tipo novo no banco.
+ */
+const DONO_DO_TIPO: Record<TipoDaCentral, QuemAge> = {
+	DOCUMENTO_PARA_REVISAR: 'CORRESPONDENTE',
+	PROCESSO_ATRIBUIDO: 'CORRESPONDENTE',
+	PROCESSO_PARADO: 'CORRESPONDENTE',
+	PENDENCIA_DO_CORRESPONDENTE: 'CORRETOR',
+	FORMULARIO_LIBERADO: 'CORRETOR',
+	RETORNO_DA_CAIXA: 'CORRETOR',
+	SIMULACAO_PRONTA: 'CORRETOR',
+	CONSULTA_DE_CREDITO: 'CORRETOR',
+	LEAD_ENVIADO: 'CORRETOR',
+	INTERESSE_NOVO: 'CORRETOR',
+	CLIENTE_SEM_CONTATO: 'CORRETOR',
+	FOLLOW_UP: 'CORRETOR',
+	CARTEIRA_RECEBIDA: 'CORRETOR',
+	SOLICITACAO_ADMINISTRATIVA: 'GERENTE',
+	DESISTENCIA_AVISADA: 'GERENTE',
+	NEGOCIACAO_CANCELADA: 'AVISO',
+	AVISO_LGPD: 'AVISO',
+}
+
+/**
+ * Quem age no aviso, para quem lê. Fora o Gerente, o aviso é ação de quem o recebeu, menos o que só informa;
+ * o `DESISTENCIA_AVISADA` que chega ao corretor é o "Venda mantida" (task 35).
+ */
+export function quemAge(tipo: TipoDaCentral, papel: Papel): QuemAge {
+	const dono = DONO_DO_TIPO[tipo]
+	if (dono === 'AVISO') return 'AVISO'
+	if (papel === 'GERENTE') return dono
+	if (tipo === 'DESISTENCIA_AVISADA') return 'AVISO'
+	return papel
+}
+
+/** O nome do tipo no seletor: o título da G04 (`ALERTAS`), o "Venda mantida" do corretor e o aviso da LGPD. */
+export function rotuloDoTipo(tipo: TipoDaCentral, papel: Papel): string {
+	if (tipo === 'AVISO_LGPD') return 'Aviso LGPD'
+	if (tipo === 'DESISTENCIA_AVISADA' && papel === 'CORRETOR') return 'Venda mantida'
+	return ALERTAS[tipo].titulo
 }

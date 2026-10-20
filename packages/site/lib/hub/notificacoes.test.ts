@@ -4,6 +4,7 @@ import { join, relative, sep } from 'node:path'
 import { QUEM_ATENDE_O_TITULAR } from '@/components/hub/gerente/rotulosDoPedido'
 import { INTERVALO_DA_RELEITURA_MS, INTERVALO_DAS_LISTAS_DE_CHEGADA_MS } from './api'
 import {
+	ASSUNTOS_DA_CENTRAL,
 	abasDaCentral,
 	caminhoDaCentral,
 	destinoDaNotificacao,
@@ -13,6 +14,9 @@ import {
 	marcadorDoSino,
 	type NotificacaoDaCentral,
 	proximoLimite,
+	quemAge,
+	rotuloDoTipo,
+	TIPOS_DA_CENTRAL,
 } from './notificacoes'
 import type { Perfil } from './perfil'
 
@@ -222,5 +226,61 @@ describe('o sino · marcador e texto para leitor de tela', () => {
 	it('apagado sem não lidas, ou antes de a contagem chegar', () => {
 		expect(marcadorDoSino(0)).toEqual({ aceso: false, rotulo: 'Notificações' })
 		expect(marcadorDoSino(undefined)).toEqual({ aceso: false, rotulo: 'Notificações' })
+	})
+})
+
+/** Filtros de 20/10: o tipo vira assunto e "quem age" no site, e a tabela cobre o enum inteiro da API. */
+describe('G02 · assunto e quem age de cada tipo', () => {
+	it('todo tipo da API está na central, em exatamente um assunto', () => {
+		const fonte = readFileSync(
+			join(
+				import.meta.dir,
+				'..',
+				'..',
+				'..',
+				'api',
+				'src',
+				'shared',
+				'db',
+				'drizzle',
+				'schema',
+				'notificacao.ts',
+			),
+			'utf-8',
+		)
+		const enumDaApi = fonte.slice(fonte.indexOf("pgEnum('tipo_notificacao'"), fonte.indexOf('])'))
+		const daApi = [...enumDaApi.matchAll(/^\t'([A-Z_]+)',/gm)].map(m => m[1] as string)
+		expect(daApi).toContain('AVISO_LGPD')
+		expect([...TIPOS_DA_CENTRAL].sort() as string[]).toEqual(daApi.sort())
+
+		const nosAssuntos = Object.values(ASSUNTOS_DA_CENTRAL).flatMap(assunto => assunto.tipos)
+		expect([...nosAssuntos].sort()).toEqual([...TIPOS_DA_CENTRAL].sort())
+	})
+
+	it('para o Gerente, vale o dono do tipo', () => {
+		expect(quemAge('DOCUMENTO_PARA_REVISAR', 'GERENTE')).toBe('CORRESPONDENTE')
+		expect(quemAge('PROCESSO_PARADO', 'GERENTE')).toBe('CORRESPONDENTE')
+		expect(quemAge('PENDENCIA_DO_CORRESPONDENTE', 'GERENTE')).toBe('CORRETOR')
+		expect(quemAge('RETORNO_DA_CAIXA', 'GERENTE')).toBe('CORRETOR')
+		expect(quemAge('SOLICITACAO_ADMINISTRATIVA', 'GERENTE')).toBe('GERENTE')
+		expect(quemAge('NEGOCIACAO_CANCELADA', 'GERENTE')).toBe('AVISO')
+		expect(quemAge('AVISO_LGPD', 'GERENTE')).toBe('AVISO')
+	})
+
+	it('para os outros papéis, o aviso é de quem lê, menos o que só informa', () => {
+		expect(quemAge('PENDENCIA_DO_CORRESPONDENTE', 'CORRETOR')).toBe('CORRETOR')
+		expect(quemAge('CONSULTA_DE_CREDITO', 'CORRESPONDENTE')).toBe('CORRESPONDENTE')
+		expect(quemAge('RETORNO_DA_CAIXA', 'FINANCEIRO')).toBe('FINANCEIRO')
+		// o "Venda mantida" (task 35) chega ao corretor com o tipo da desistência
+		expect(quemAge('DESISTENCIA_AVISADA', 'CORRETOR')).toBe('AVISO')
+		expect(quemAge('NEGOCIACAO_CANCELADA', 'CORRETOR')).toBe('AVISO')
+	})
+
+	it('o rótulo do tipo é o da G04, com o "Venda mantida" do corretor e o aviso da LGPD', () => {
+		expect(rotuloDoTipo('DOCUMENTO_PARA_REVISAR', 'GERENTE')).toBe('Documento para revisar')
+		expect(rotuloDoTipo('RETORNO_DA_CAIXA', 'CORRETOR')).toBe('Conformidade')
+		expect(rotuloDoTipo('DESISTENCIA_AVISADA', 'CORRETOR')).toBe('Venda mantida')
+		expect(rotuloDoTipo('DESISTENCIA_AVISADA', 'GERENTE')).toBe('Desistência avisada')
+		expect(rotuloDoTipo('AVISO_LGPD', 'GERENTE')).toBe('Aviso LGPD')
 	})
 })
