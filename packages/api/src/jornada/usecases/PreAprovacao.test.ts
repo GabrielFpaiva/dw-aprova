@@ -1,0 +1,184 @@
+import 'reflect-metadata'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { Documento } from '@documento/entities'
+import { OrigemDocumento, TipoDocumento } from '@documento/enums'
+import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
+import { DocumentoRepository } from '@documento/repositories'
+import { Jornada } from '@jornada/entities'
+import { EstadoJornada } from '@jornada/enums'
+import { INSTANCE_REGISTRY } from '@jornada/registry'
+import { JornadaRepository } from '@jornada/repositories'
+import { Lead } from '@lead/entities'
+import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
+import { LeadRepository } from '@lead/repositories'
+import { Papel } from '@shared/auth'
+import { db } from '@shared/db/drizzle'
+import { cliente } from '@shared/db/drizzle/schema'
+import { SHARED_REGISTRY } from '@shared/registry'
+import type { BaseError } from '@shared/types/BaseError'
+import {
+	ADMIN_ID,
+	CLIENTE_ID,
+	CORRETOR_ID,
+	OUTRO_CORRETOR,
+	semearCorretores,
+	TABELAS,
+	TestBed,
+} from '@test/support'
+import { eq } from 'drizzle-orm'
+import { ListarPreAprovacoes } from './ListarPreAprovacoes'
+import { ObterPreAprovacao } from './ObterPreAprovacao'
+
+const corretor = { usuario: { id: CORRETOR_ID, email: 'c@dw.com', papel: Papel.CORRETOR } }
+const outro = { usuario: { id: OUTRO_CORRETOR, email: 'o@dw.com', papel: Papel.CORRETOR } }
+const gerente = { usuario: { id: ADMIN_ID, email: 'g@dw.com', papel: Papel.GERENTE } }
+
+describe('as leituras da pré-aprovação no Hub (task 29, frente 4)', () => {
+	let bed: TestBed
+	let listar: ListarPreAprovacoes
+	let obter: ObterPreAprovacao
+	let n = 0
+
+	beforeAll(async () => {
+		bed = await TestBed.create('integration', {
+			registries: [SHARED_REGISTRY, CLIENTE_REGISTRY, DOCUMENTO_REGISTRY, LEAD_REGISTRY, INSTANCE_REGISTRY],
+			tables: TABELAS,
+		})
+		listar = bed.resolve(ListarPreAprovacoes)
+		obter = bed.resolve(ObterPreAprovacao)
+	})
+
+	beforeEach(async () => {
+		await bed.reset()
+		await semearCorretores()
+	})
+
+	afterAll(async () => {
+		await bed.reset()
+		await bed.destroy()
+	})
+
+	/** O cliente do app em `EM_ANALISE`, renda formal, com a primeira leva inteira aguardando revisão. */
+	const semearEmAnalise = async (corretorId: string | null = CORRETOR_ID) => {
+		await db.insert(cliente).values({
+			id: CLIENTE_ID,
+			cpf: '52998224725',
+			corretorId,
+			origem: 'APP',
+			rendaTipo: 'FORMAL',
+		})
+		await bed.resolve<JornadaRepository>(JornadaRepository).save(
+			Jornada.restore({
+				id: crypto.randomUUID(),
+				clienteId: CLIENTE_ID,
+				estado: EstadoJornada.EM_ANALISE,
+				documentosEnviados: 2,
+			}),
+		)
+		for (const tipo of [
+			TipoDocumento.RG_CPF,
+			TipoDocumento.CONTRACHEQUE,
+			TipoDocumento.CONTRACHEQUE,
+			TipoDocumento.COMPROVANTE_RESIDENCIA,
+		]) {
+			n++
+			const d = Documento.criar({
+				clienteId: CLIENTE_ID,
+				negociacaoId: null,
+				tipo,
+				origem: OrigemDocumento.APP,
+				nomeArquivo: 'a.pdf',
+				contentType: 'application/pdf',
+				tamanhoBytes: 10,
+				anexadoPor: null,
+				tentativa: n,
+			})
+			d.confirmarEnvio()
+			await bed.resolve<DocumentoRepository>(DocumentoRepository).save(d)
+		}
+	}
+
+	it('a fila do corretor tem só a carteira dele, com quantos documentos esperam', async () => {
+		await semearEmAnalise()
+		expect((await listar.execute({}, corretor)).itens).toEqual([
+			{
+				clienteId: CLIENTE_ID,
+				nome: null,
+				enviadaEm: expect.any(Date),
+				aguardando: 4,
+				semCorretor: false,
+				leadId: null,
+			},
+		])
+		expect((await listar.execute({}, outro)).itens).toEqual([])
+		expect((await listar.execute({}, gerente)).itens).toHaveLength(1)
+	})
+
+	it('o detalhe mostra o conjunto vigente e o que cada papel pode fazer', async () => {
+		await semearEmAnalise()
+		const doCorretor = await obter.execute({ clienteId: CLIENTE_ID }, corretor)
+		expect(doCorretor.documentos.map(d => d.tipo as string).sort()).toEqual([
+			'COMPROVANTE_RESIDENCIA',
+			'CONTRACHEQUE',
+			'CONTRACHEQUE',
+			'RG_CPF',
+		])
+		expect(doCorretor).toMatchObject({
+			podeRevisar: true,
+			podeRecusar: true,
+			podeLiberar: false,
+			recusa: null,
+			semCorretor: false,
+		})
+		expect(await obter.execute({ clienteId: CLIENTE_ID }, gerente)).toMatchObject({
+			podeRevisar: false,
+			podeRecusar: true,
+		})
+	})
+
+	it('fora da carteira responde como se não existisse', async () => {
+		await semearEmAnalise()
+		const erro = (await obter.execute({ clienteId: CLIENTE_ID }, outro).catch(e => e)) as BaseError<string>
+		expect(erro.code).toBe('CLIENTE_NAO_ENCONTRADO')
+	})
+
+	/**
+	 * Revisão do plano, J1 (ruling do coordenador): o cliente do app que entrou sem o link do corretor chega a
+	 * `EM_ANALISE` sem ninguém para revisar. Ele aparece só na fila do Gerente, com o lead para "Atribuir corretor" (o
+	 * envio do lead da task 63); a R1 não muda: o Gerente não revisa.
+	 */
+	describe('o cliente sem corretor (J1)', () => {
+		it('aparece na fila do Gerente com o lead para atribuir, e na de nenhum corretor', async () => {
+			await semearEmAnalise(null)
+			const lead = Lead.create({ clienteId: CLIENTE_ID })
+			await bed.resolve<LeadRepository>(LeadRepository).save(lead)
+			expect((await listar.execute({}, gerente)).itens).toEqual([
+				expect.objectContaining({ clienteId: CLIENTE_ID, semCorretor: true, leadId: lead.id.value }),
+			])
+			expect((await listar.execute({}, corretor)).itens).toEqual([])
+			expect((await listar.execute({}, outro)).itens).toEqual([])
+		})
+
+		it('o detalhe diz ao Gerente que falta o corretor, e ninguém revisa', async () => {
+			await semearEmAnalise(null)
+			const lead = Lead.create({ clienteId: CLIENTE_ID })
+			await bed.resolve<LeadRepository>(LeadRepository).save(lead)
+			expect(await obter.execute({ clienteId: CLIENTE_ID }, gerente)).toMatchObject({
+				semCorretor: true,
+				leadId: lead.id.value,
+				podeRevisar: false,
+				podeRecusar: true,
+			})
+		})
+
+		it('com o corretor atribuído, sai da conta do "sem corretor" e o corretor revisa', async () => {
+			await semearEmAnalise(null)
+			await db.update(cliente).set({ corretorId: CORRETOR_ID }).where(eq(cliente.id, CLIENTE_ID))
+			expect((await listar.execute({}, corretor)).itens).toEqual([
+				expect.objectContaining({ clienteId: CLIENTE_ID, semCorretor: false }),
+			])
+			expect((await obter.execute({ clienteId: CLIENTE_ID }, corretor)).podeRevisar).toBe(true)
+		})
+	})
+})

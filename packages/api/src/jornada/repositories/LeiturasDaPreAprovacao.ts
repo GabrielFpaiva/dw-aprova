@@ -1,0 +1,22 @@
+export interface ItemDaFila {
+	clienteId: string
+	nome: string | null
+	enviadaEm: Date
+	aguardando: number
+	/**
+	 * O cliente do app que entrou sem o link do corretor (revisão do plano, J1): ninguém revisa até o Gerente atribuir
+	 * um corretor pelo envio do lead (task 63). Só a fila do Gerente o mostra.
+	 */
+	semCorretor: boolean
+	/** O lead do cliente sem corretor, para o "Atribuir corretor" do Hub; nulo com corretor. */
+	leadId: string | null
+}
+
+/** As leituras da pré-aprovação no Hub (task 29, frente 4): a fila e a última recusa, que só a auditoria guarda. */
+export abstract class LeiturasDaPreAprovacao {
+	/** `corretorId` nulo é o Gerente: todos, inclusive os sem corretor. */
+	abstract fila(corretorId: string | null): Promise<ItemDaFila[]>
+	/** O lead do cliente (o mais recente), para a atribuição do Gerente. */
+	abstract leadDoCliente(clienteId: string): Promise<string | null>
+	abstract ultimaRecusa(clienteId: string): Promise<{ em: Date; motivo: string } | null>
+}
