@@ -115,7 +115,7 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 				})
 			}
 
-			/** O que a regra das levas pede, mais os opcionais: carteira de trabalho, FGTS e certidões. */
+			/** O que a regra das levas pede (FGTS e certidões inclusos, task 105), mais a carteira de trabalho. */
 			if (!aceitaAnexo(input.tipo)) {
 				throw new BaseError<ApplicationErrors>('TIPO_NAO_EXIGIDO', { tipo: input.tipo })
 			}

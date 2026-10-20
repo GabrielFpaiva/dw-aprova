@@ -195,6 +195,23 @@ describe('encerraOEnvio', () => {
 		expect(encerraOEnvio(new ErroDaApi(404, 'PROCESSO_NAO_ENCONTRADO'))).toBe(true)
 	})
 
+	/** Task 105: o estado civil, o documento e a aprovação não se resolvem no diálogo. */
+	it('as recusas das levas fecham o diálogo e dizem a quem cabe', () => {
+		const GENERICA = 'Não foi possível registrar o envio. Tente de novo.'
+		const textos = {
+			ESTADO_CIVIL_NAO_DECLARADO:
+				'O estado civil do cliente não foi declarado. O corretor declara em Documentos do cliente, e ele define a certidão da segunda leva.',
+			DOCUMENTACAO_INCOMPLETA: 'Falta documento da primeira leva. O corretor anexa na tela do cliente.',
+			DOCUMENTOS_NAO_APROVADOS: 'Aprove os documentos das duas levas antes do envio. Veja a aba Documentos.',
+			RENDA_NAO_DECLARADA:
+				'A renda do cliente não foi declarada. O corretor declara em Documentos do cliente.',
+		}
+		for (const [codigo, texto] of Object.entries(textos)) {
+			expect(mensagemDoErroDoProcesso(new ErroDaApi(409, codigo), GENERICA)).toBe(texto)
+			expect(encerraOEnvio(new ErroDaApi(409, codigo))).toBe(true)
+		}
+	})
+
 	it('o que se corrige no diálogo, ou tenta de novo, não fecha', () => {
 		for (const codigo of [
 			'PROTOCOLO_JA_USADO',

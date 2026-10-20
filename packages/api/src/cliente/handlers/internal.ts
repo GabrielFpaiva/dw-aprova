@@ -1,5 +1,6 @@
 import {
 	CadastrarCliente,
+	DeclararEstadoCivil,
 	DeclararRenda,
 	EditarContatoDoCliente,
 	ListarClientes,
@@ -28,6 +29,10 @@ export const rotasInternas: RouteRegistrar = rota => {
 	})
 	/** A renda declarada, que a checklist de documentos usa (spec 2026-09-28). Só o corretor da carteira. */
 	rota.put('/clientes/:id/renda', DeclararRenda, {
+		erros: { CLIENTE_NAO_ENCONTRADO: 404 },
+	})
+	/** O estado civil, que decide a certidão da segunda leva (task 105). Só o corretor da carteira, como a renda. */
+	rota.put('/clientes/:id/estado-civil', DeclararEstadoCivil, {
 		erros: { CLIENTE_NAO_ENCONTRADO: 404 },
 	})
 	/** O e-mail e o telefone pelo Hub (task 29). Mudar o e-mail derruba as sessões do app. */

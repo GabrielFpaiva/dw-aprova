@@ -83,12 +83,16 @@ export function corpoDaRenda(
 const MAIOR_VALOR_EM_CENTAVOS = 2_147_483_647
 
 /**
- * O que a renda muda na primeira leva (`exigencias`, na API): formal pede dois contracheques; informal
- * não pede documento de renda nela, e o extrato vem na segunda. O painel dizia "Formal pede dois
- * contracheques" para qualquer renda.
+ * O que a renda muda na primeira leva (`exigencias`, na API): formal pede dois contracheques; informal, o
+ * extrato bancário (task 105); as duas, os dois. O painel dizia "Formal pede dois contracheques" para
+ * qualquer renda.
  */
+const PRIMEIRA_LEVA_DA_RENDA: Record<TipoRenda, string> = {
+	FORMAL: 'Formal pede dois contracheques na primeira leva.',
+	INFORMAL: 'Informal pede o extrato bancário na primeira leva.',
+	FORMAL_E_INFORMAL: 'Formal e informal pede dois contracheques e o extrato bancário na primeira leva.',
+}
+
 export function textoDaPrimeiraLeva(tipo: TipoRenda): string {
-	return tipo === 'INFORMAL'
-		? 'Informal não pede contracheque na primeira leva; o extrato bancário vem na segunda.'
-		: 'Formal pede dois contracheques na primeira leva.'
+	return PRIMEIRA_LEVA_DA_RENDA[tipo]
 }

@@ -1,3 +1,7 @@
+// biome-ignore lint/style/useImportType: token de DI em runtime
+import { ClienteRepository } from '@cliente/repositories'
+// biome-ignore lint/style/useImportType: token de DI em runtime
+import { DocumentoRepository } from '@documento/repositories'
 import { MotivoDoFollowUp } from '@followup/enums'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { FollowUpRepository } from '@followup/repositories'
@@ -13,11 +17,12 @@ import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import type { PrintDaAnalise } from '../entities'
-import { ResultadoAnaliseCredito } from '../enums'
+import { EtapaProcesso, ResultadoAnaliseCredito } from '../enums'
 import { conferirPrintDaAnalise } from '../objects/conferirPrintDaAnalise'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { ProcessoCaixaRepository } from '../repositories'
 import { carregarProcesso, carregarProcessoDoCliente } from './carregarProcesso'
+import { conferirLevas } from './conferirLevas'
 import { EtapaOutput, IdInput } from './schemas'
 
 /**
@@ -71,6 +76,8 @@ export class RegistrarAnaliseDeCredito extends Handler<typeof Input, typeof Outp
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly followUps: FollowUpRepository,
 		private readonly storage: DocumentoStorage,
+		private readonly clientes: ClienteRepository,
+		private readonly documentos: DocumentoRepository,
 	) {
 		super()
 	}
@@ -95,6 +102,15 @@ export class RegistrarAnaliseDeCredito extends Handler<typeof Input, typeof Outp
 				{ ...ctx, tx },
 				true,
 			)
+			// A primeira leva aprovada pelo correspondente, qualquer que seja o resultado (task 105). Fora da
+			// etapa, quem responde é a entidade, com a transição inválida.
+			if (p.etapa === EtapaProcesso.DOCUMENTOS_RECEBIDOS)
+				await conferirLevas(
+					this.clientes,
+					this.documentos,
+					{ clienteId, negociacaoId: p.negociacaoId.value, ate: 'PRIMEIRA' },
+					tx,
+				)
 			p.registrarAnaliseDeCredito(input.resultado, input.condicao ?? null, ctx.usuario!.id, {
 				descricao: input.descricao ?? null,
 				print,

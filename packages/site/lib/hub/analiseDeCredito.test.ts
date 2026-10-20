@@ -82,6 +82,22 @@ describe('análise de crédito (task 65)', () => {
 		expect(mensagemDoErroDaAnalise(new ErroDaApi(500, 'X'))).toContain('Tente de novo')
 	})
 
+	/**
+	 * Task 105: a análise espera a primeira leva aprovada. A mensagem serve à C02 e ao Gerente (A06), e
+	 * quem aprova é sempre o correspondente. Os três caíam no "Tente de novo".
+	 */
+	it('as recusas da primeira leva dizem o que falta, e não pedem outra tentativa', () => {
+		expect(mensagemDoErroDaAnalise(new ErroDaApi(409, 'DOCUMENTOS_NAO_APROVADOS'))).toBe(
+			'Os documentos da primeira leva ainda não foram aprovados pelo correspondente. Veja a aba Documentos.',
+		)
+		expect(mensagemDoErroDaAnalise(new ErroDaApi(409, 'DOCUMENTACAO_INCOMPLETA'))).toBe(
+			'Ainda faltam documentos da primeira leva. O corretor anexa na tela do cliente.',
+		)
+		expect(mensagemDoErroDaAnalise(new ErroDaApi(409, 'RENDA_NAO_DECLARADA'))).toBe(
+			'A renda do cliente não foi declarada. O corretor declara em Documentos do cliente.',
+		)
+	})
+
 	/** Review da #185: o Gerente alcança todo processo, e "não está mais com você" não é dele. */
 	it('o processo sumido, para o Gerente, é neutro', () => {
 		const sumiu = new ErroDaApi(404, 'PROCESSO_NAO_ENCONTRADO')

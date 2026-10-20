@@ -29,13 +29,16 @@ export function DialogoDeRenda(props: DialogoDeRendaProps) {
 			icone={Wallet}
 			tom="navy"
 			titulo={props.trocando ? 'Trocar a renda' : 'Declarar renda'}
-			subtitulo="Formal pede dois contracheques na primeira leva de documentos"
+			subtitulo="Formal pede dois contracheques, e informal, o extrato bancário, na primeira leva"
 			erro={props.erro}
 			aoCancelar={props.aoCancelar}
+			// em voo, nem Esc nem Cancelar fecham, e o botão gira sem perder o foco (review da task 105)
+			bloqueado={props.salvando}
 			primario={{
 				rotulo: props.salvando ? 'Salvando…' : 'Salvar renda',
 				icone: Wallet,
-				desabilitado: !props.tipo || props.salvando,
+				desabilitado: !props.tipo,
+				carregando: props.salvando,
 				aoClicar: props.aoSalvar,
 			}}
 		>

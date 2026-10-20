@@ -317,22 +317,29 @@ describe('Jornada', () => {
 	})
 
 	describe('documentos da entrada pela renda (task 29, frente 2)', () => {
-		it('o informal não tem documento: ao escolher a renda, a lista está completa e ele segue na lista', () => {
+		// task 105: o extrato do informal entrou na primeira leva, e a entrada o pede (o Gabriel, sobre a #297, em 20/10)
+		it('o informal manda o extrato: ao escolher a renda, a lista pede 1', () => {
 			const j = ateIdentidadeConfirmada()
 			j.rendaInformada(TipoRenda.INFORMAL)
-			expect(j.estado).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
-			expect(j.documentosExigidos(TipoRenda.INFORMAL)).toBe(0)
+			expect(j.estado).toBe(EstadoJornada.TIPO_RENDA_ESCOLHIDO)
+			expect(j.documentosExigidos(TipoRenda.INFORMAL)).toBe(1)
 			expect(j.telaAtual()).toBe(TelaId.DOCUMENTOS_CLT)
 		})
 
-		it('o informal não manda documento de renda e segue para análise com 0', () => {
+		it('o informal só segue para análise com o extrato', () => {
 			const j = ateIdentidadeConfirmada()
 			j.rendaInformada(TipoRenda.INFORMAL)
+			expect(() => j.enviarParaAnalise(TipoRenda.INFORMAL, true)).toThrow(BaseError)
+			j.registrarDocumentoDeRenda()
 			j.enviarParaAnalise(TipoRenda.INFORMAL, true)
 			expect(j.estado).toBe(EstadoJornada.EM_ANALISE)
 		})
 
-		it('o formal e as duas rendas completam com 2 contracheques', () => {
+		it('as duas rendas pedem 3: os 2 contracheques e o extrato', () => {
+			expect(ateIdentidadeConfirmada().documentosExigidos(TipoRenda.FORMAL_E_INFORMAL)).toBe(3)
+		})
+
+		it('o formal e as duas rendas passam a DOCUMENTOS_PENDENTES no primeiro documento', () => {
 			for (const renda of [TipoRenda.FORMAL, TipoRenda.FORMAL_E_INFORMAL]) {
 				const j = ateIdentidadeConfirmada()
 				j.rendaInformada(renda)
@@ -347,11 +354,11 @@ describe('Jornada', () => {
 			}
 		})
 
-		it('o reenvio depois de 2 não passa de 2', () => {
+		it('o reenvio não passa do máximo da entrada (3, as duas rendas)', () => {
 			const j = ateIdentidadeConfirmada()
-			j.rendaInformada(TipoRenda.FORMAL)
-			for (let i = 0; i < 3; i++) j.registrarDocumentoDeRenda()
-			expect(j.documentosEnviados).toBe(2)
+			j.rendaInformada(TipoRenda.FORMAL_E_INFORMAL)
+			for (let i = 0; i < 4; i++) j.registrarDocumentoDeRenda()
+			expect(j.documentosEnviados).toBe(3)
 		})
 
 		it('o formal com 1 não vai para análise', () => {
@@ -433,7 +440,7 @@ describe('Jornada', () => {
 		})
 
 		it('recusa documentos enviados acima do exigido', () => {
-			esperaCorrompida({ documentosEnviados: 3 })
+			esperaCorrompida({ documentosEnviados: 4 })
 		})
 
 		it('recusa documentos enviados fracionado', () => {
@@ -542,19 +549,20 @@ describe('Jornada', () => {
 			expect(j.estado).toBe(EstadoJornada.EM_ANALISE)
 		})
 
-		it('o informal vai para a análise só com o comprovante', () => {
+		it('o informal vai para a análise com o extrato e o comprovante', () => {
 			const j = ateIdentidadeConfirmada()
 			j.rendaInformada(TipoRenda.INFORMAL)
+			j.registrarDocumentoDeRenda()
+			expect(() => j.enviarParaAnalise(TipoRenda.INFORMAL, false)).toThrow(BaseError)
 			j.enviarParaAnalise(TipoRenda.INFORMAL, true)
 			expect(j.estado).toBe(EstadoJornada.EM_ANALISE)
 		})
 
-		it('com a lista completa, vai para a análise também de TIPO_RENDA_ESCOLHIDO (P2)', () => {
+		it('a renda trocada para informal antes de qualquer contracheque pede o extrato (era a P2; task 105)', () => {
 			const j = ateIdentidadeConfirmada()
 			j.rendaInformada(TipoRenda.FORMAL)
-			// a renda trocada para informal antes de qualquer contracheque: nada a enviar
-			j.enviarParaAnalise(TipoRenda.INFORMAL, true)
-			expect(j.estado).toBe(EstadoJornada.EM_ANALISE)
+			expect(() => j.enviarParaAnalise(TipoRenda.INFORMAL, true)).toThrow(BaseError)
+			expect(j.estado).toBe(EstadoJornada.TIPO_RENDA_ESCOLHIDO)
 		})
 
 		it('TIPO_RENDA_ESCOLHIDO e DOCUMENTOS_PENDENTES ficam na 05C mesmo com os contracheques completos', () => {

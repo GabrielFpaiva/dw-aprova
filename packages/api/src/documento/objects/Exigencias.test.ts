@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'bun:test'
-import { TipoRenda } from '@cliente/enums'
+import { EstadoCivil, TipoRenda } from '@cliente/enums'
 import { Documento } from '@documento/entities'
 import { OrigemDocumento, TipoDocumento } from '@documento/enums'
 import {
 	aceitaAnexo,
 	documentosDeRendaNaEntrada,
 	type Exigencia,
+	ehOpcional,
 	exigencias,
-	type Leva,
 	levaDo,
 	MAXIMO_DE_DOCUMENTOS_NA_ENTRADA,
 	oQueFalta,
+	oQueFaltaAprovar,
 	rendaDaEntrada,
 	segundaLevaCompleta,
+	soDaSegundaLeva,
 } from './Exigencias'
 
 const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
@@ -50,28 +52,56 @@ function documento(
 const um = (tipo: TipoDocumento): Exigencia => ({ tipo, quantidade: 1 })
 const PRIMEIRA_BASE = [um(T.RG_CPF), um(T.COMPROVANTE_RESIDENCIA)]
 const CONTRACHEQUES = { tipo: T.CONTRACHEQUE, quantidade: 2 }
-const EXTRATO = [um(T.EXTRATO_BANCARIO)]
+const EXTRATO = um(T.EXTRATO_BANCARIO)
+const ESTADOS_CIVIS = [null, ...Object.values(EstadoCivil)]
+const perfil = (renda: TipoRenda | null, estadoCivil: EstadoCivil | null = null) => ({ renda, estadoCivil })
 
-describe('exigencias', () => {
-	const casos: [Leva, TipoRenda | null, Exigencia[]][] = [
-		['PRIMEIRA', null, PRIMEIRA_BASE],
-		['PRIMEIRA', TipoRenda.FORMAL, [...PRIMEIRA_BASE, CONTRACHEQUES]],
-		['PRIMEIRA', TipoRenda.INFORMAL, PRIMEIRA_BASE],
-		['PRIMEIRA', TipoRenda.FORMAL_E_INFORMAL, [...PRIMEIRA_BASE, CONTRACHEQUES]],
-		['SEGUNDA', null, []],
-		['SEGUNDA', TipoRenda.FORMAL, []],
-		['SEGUNDA', TipoRenda.INFORMAL, EXTRATO],
-		['SEGUNDA', TipoRenda.FORMAL_E_INFORMAL, EXTRATO],
+/** Task 105 (19/10): a primeira leva pede o extrato de quem tem renda informal; o estado civil não muda nada nela. */
+describe('exigencias · primeira leva', () => {
+	const casos: [TipoRenda | null, Exigencia[]][] = [
+		[null, PRIMEIRA_BASE],
+		[TipoRenda.FORMAL, [...PRIMEIRA_BASE, CONTRACHEQUES]],
+		[TipoRenda.INFORMAL, [...PRIMEIRA_BASE, EXTRATO]],
+		[TipoRenda.FORMAL_E_INFORMAL, [...PRIMEIRA_BASE, CONTRACHEQUES, EXTRATO]],
 	]
-	for (const [leva, renda, esperado] of casos) {
-		it(`${leva} · ${renda ?? 'sem renda'}`, () => {
-			expect(exigencias(leva, renda)).toEqual(esperado)
+	for (const [renda, esperado] of casos) {
+		it(`${renda ?? 'sem renda'}, com qualquer estado civil`, () => {
+			for (const estadoCivil of ESTADOS_CIVIS)
+				expect(exigencias('PRIMEIRA', perfil(renda, estadoCivil))).toEqual(esperado)
 		})
 	}
 })
 
+/**
+ * Task 105: a segunda leva pede a certidão do estado civil e, de quem tem carteira assinada, o FGTS. A união
+ * estável pede a de nascimento (o estado civil legal segue solteiro); sem estado civil, nenhuma certidão.
+ */
+describe('exigencias · segunda leva', () => {
+	const certidoes: [EstadoCivil | null, Exigencia[]][] = [
+		[null, []],
+		[EstadoCivil.SOLTEIRO, [um(T.CERTIDAO_NASCIMENTO)]],
+		[EstadoCivil.UNIAO_ESTAVEL, [um(T.CERTIDAO_NASCIMENTO)]],
+		[EstadoCivil.CASADO, [um(T.CERTIDAO_ESTADO_CIVIL)]],
+		[EstadoCivil.DIVORCIADO, [um(T.CERTIDAO_ESTADO_CIVIL)]],
+		[EstadoCivil.VIUVO, [um(T.CERTIDAO_ESTADO_CIVIL)]],
+	]
+	const fgts: [TipoRenda | null, Exigencia[]][] = [
+		[null, []],
+		[TipoRenda.FORMAL, [um(T.FGTS)]],
+		[TipoRenda.INFORMAL, []],
+		[TipoRenda.FORMAL_E_INFORMAL, [um(T.FGTS)]],
+	]
+	for (const [estadoCivil, certidao] of certidoes) {
+		for (const [renda, doFgts] of fgts) {
+			it(`${estadoCivil ?? 'sem estado civil'} · ${renda ?? 'sem renda'}`, () => {
+				expect(exigencias('SEGUNDA', perfil(renda, estadoCivil))).toEqual([...certidao, ...doFgts])
+			})
+		}
+	}
+})
+
 describe('oQueFalta', () => {
-	const formal = exigencias('PRIMEIRA', TipoRenda.FORMAL)
+	const formal = exigencias('PRIMEIRA', perfil(TipoRenda.FORMAL))
 	const base = () => [documento(T.RG_CPF, NEG), documento(T.COMPROVANTE_RESIDENCIA, NEG)]
 
 	it('um de dois contracheques: falta 1', () => {
@@ -103,36 +133,103 @@ describe('oQueFalta', () => {
 	})
 
 	it('ENVIANDO não conta', () => {
-		expect(oQueFalta(exigencias('PRIMEIRA', null), [documento(T.RG_CPF, NEG, 'ENVIANDO')], NEG)).toEqual([
+		expect(
+			oQueFalta(exigencias('PRIMEIRA', perfil(null)), [documento(T.RG_CPF, NEG, 'ENVIANDO')], NEG),
+		).toEqual([
 			{ tipo: T.RG_CPF, faltam: 1 },
 			{ tipo: T.COMPROVANTE_RESIDENCIA, faltam: 1 },
+		])
+	})
+
+	it('a certidão de nascimento do casado não ocupa a vaga da certidão de estado civil', () => {
+		const segunda = exigencias('SEGUNDA', perfil(TipoRenda.INFORMAL, EstadoCivil.CASADO))
+		expect(oQueFalta(segunda, [documento(T.CERTIDAO_NASCIMENTO, NEG)], NEG)).toEqual([
+			{ tipo: T.CERTIDAO_ESTADO_CIVIL, faltam: 1 },
+		])
+	})
+})
+
+/** Task 105: o correspondente aprova todos os documentos da leva antes de o processo andar. */
+describe('oQueFaltaAprovar', () => {
+	const formal = exigencias('PRIMEIRA', perfil(TipoRenda.FORMAL))
+	const base = () => [
+		documento(T.RG_CPF, NEG, 'APROVADO'),
+		documento(T.COMPROVANTE_RESIDENCIA, NEG, 'APROVADO'),
+	]
+
+	it('dois contracheques, um aprovado e outro em revisão: falta aprovar 1', () => {
+		expect(
+			oQueFaltaAprovar(
+				formal,
+				[...base(), documento(T.CONTRACHEQUE, NEG, 'APROVADO'), documento(T.CONTRACHEQUE, NEG)],
+				NEG,
+			),
+		).toEqual([{ tipo: T.CONTRACHEQUE, faltam: 1 }])
+	})
+
+	it('tudo aprovado: nada falta', () => {
+		const contracheques = [
+			documento(T.CONTRACHEQUE, NEG, 'APROVADO'),
+			documento(T.CONTRACHEQUE, NEG, 'APROVADO'),
+		]
+		expect(oQueFaltaAprovar(formal, [...base(), ...contracheques], NEG)).toEqual([])
+	})
+
+	it('o aprovado do onboarding conta; o de outra negociação, não', () => {
+		const contracheques = [
+			documento(T.CONTRACHEQUE, null, 'APROVADO'),
+			documento(T.CONTRACHEQUE, OUTRA, 'APROVADO'),
+		]
+		expect(oQueFaltaAprovar(formal, [...base(), ...contracheques], NEG)).toEqual([
+			{ tipo: T.CONTRACHEQUE, faltam: 1 },
 		])
 	})
 })
 
 describe('levaDo', () => {
 	it('cada tipo da regra tem uma leva, e os de fora não têm', () => {
-		expect([T.RG_CPF, T.COMPROVANTE_RESIDENCIA, T.CONTRACHEQUE].map(levaDo)).toEqual([
+		expect([T.RG_CPF, T.COMPROVANTE_RESIDENCIA, T.CONTRACHEQUE, T.EXTRATO_BANCARIO].map(levaDo)).toEqual([
+			'PRIMEIRA',
 			'PRIMEIRA',
 			'PRIMEIRA',
 			'PRIMEIRA',
 		])
-		expect(levaDo(T.EXTRATO_BANCARIO)).toBe('SEGUNDA')
-		expect(
-			[
-				T.CARTEIRA_TRABALHO,
-				T.IMPOSTO_RENDA,
-				T.COMPROVANTE_RENDA,
-				T.FGTS,
-				T.CERTIDAO_NASCIMENTO,
-				T.CERTIDAO_ESTADO_CIVIL,
-			].map(levaDo),
-		).toEqual([null, null, null, null, null, null])
+		expect([T.FGTS, T.CERTIDAO_NASCIMENTO, T.CERTIDAO_ESTADO_CIVIL].map(levaDo)).toEqual([
+			'SEGUNDA',
+			'SEGUNDA',
+			'SEGUNDA',
+		])
+		expect([T.CARTEIRA_TRABALHO, T.IMPOSTO_RENDA, T.COMPROVANTE_RENDA, T.PERSONALIZADO].map(levaDo)).toEqual([
+			null,
+			null,
+			null,
+			null,
+		])
+	})
+
+	it('opcional (aparece, não conta) fica só a carteira de trabalho', () => {
+		expect(Object.values(T).filter(ehOpcional)).toEqual([T.CARTEIRA_TRABALHO])
+	})
+})
+
+describe('soDaSegundaLeva (review do Codex na #297)', () => {
+	it('tudo da segunda leva: sim', () => {
+		expect(soDaSegundaLeva([T.CERTIDAO_NASCIMENTO, T.FGTS])).toBe(true)
+	})
+
+	it('algo da primeira leva, a renda ou o estado civil no meio: não', () => {
+		expect(soDaSegundaLeva([T.EXTRATO_BANCARIO, T.CERTIDAO_NASCIMENTO])).toBe(false)
+		expect(soDaSegundaLeva(['ESTADO_CIVIL', T.FGTS])).toBe(false)
+		expect(soDaSegundaLeva(['RENDA'])).toBe(false)
+	})
+
+	it('nada faltando: não', () => {
+		expect(soDaSegundaLeva([])).toBe(false)
 	})
 })
 
 describe('aceitaAnexo', () => {
-	it('aceita os tipos das levas e os opcionais; recusa imposto de renda e comprovante genérico', () => {
+	it('aceita os tipos das levas e a carteira de trabalho; recusa imposto de renda e comprovante genérico', () => {
 		const aceitos = Object.values(T).filter(aceitaAnexo)
 		expect(aceitos.sort()).toEqual(
 			[
@@ -150,33 +247,37 @@ describe('aceitaAnexo', () => {
 })
 
 describe('segundaLevaCompleta', () => {
-	it('informal sem extrato está incompleta, mesmo com FGTS e certidões; com extrato, completa', () => {
-		const opcionais = [
-			documento(T.FGTS, NEG),
-			documento(T.CERTIDAO_NASCIMENTO, NEG),
-			documento(T.CERTIDAO_ESTADO_CIVIL, NEG),
-		]
-		expect(segundaLevaCompleta(TipoRenda.INFORMAL, opcionais, NEG)).toBe(false)
-		expect(segundaLevaCompleta(TipoRenda.INFORMAL, [documento(T.EXTRATO_BANCARIO, NEG)], NEG)).toBe(true)
+	it('solteiro com carteira assinada: incompleta sem nada; completa com a certidão de nascimento e o FGTS', () => {
+		const solteiro = perfil(TipoRenda.FORMAL, EstadoCivil.SOLTEIRO)
+		expect(segundaLevaCompleta(solteiro, [], NEG)).toBe(false)
+		expect(
+			segundaLevaCompleta(solteiro, [documento(T.CERTIDAO_NASCIMENTO, NEG), documento(T.FGTS, NEG)], NEG),
+		).toBe(true)
 	})
 
-	it('renda formal (ou não declarada): a segunda leva está completa sem nenhum documento', () => {
-		expect(segundaLevaCompleta(TipoRenda.FORMAL, [], NEG)).toBe(true)
-		expect(segundaLevaCompleta(null, [], NEG)).toBe(true)
+	it('casado informal: completa só com a certidão de estado civil', () => {
+		const casado = perfil(TipoRenda.INFORMAL, EstadoCivil.CASADO)
+		expect(segundaLevaCompleta(casado, [documento(T.CERTIDAO_NASCIMENTO, NEG)], NEG)).toBe(false)
+		expect(segundaLevaCompleta(casado, [documento(T.CERTIDAO_ESTADO_CIVIL, NEG)], NEG)).toBe(true)
+	})
+
+	it('informal sem estado civil: nada pedido (quem chama recusa pelo estado civil)', () => {
+		expect(segundaLevaCompleta(perfil(TipoRenda.INFORMAL), [], NEG)).toBe(true)
 	})
 })
 
 describe('documentos de renda na entrada do app (task 29, frente 2)', () => {
-	it('formal e as duas rendas mandam 2 contracheques; informal e sem renda, nenhum', () => {
+	/** Task 105: o extrato do informal é da primeira leva, e a entrada do app o pede junto (`rendaDaEntrada`). */
+	it('formal manda 2 contracheques; informal, o extrato; as duas, os três; sem renda, nenhum', () => {
 		expect(documentosDeRendaNaEntrada(TipoRenda.FORMAL)).toBe(2)
-		expect(documentosDeRendaNaEntrada(TipoRenda.FORMAL_E_INFORMAL)).toBe(2)
-		expect(documentosDeRendaNaEntrada(TipoRenda.INFORMAL)).toBe(0)
+		expect(documentosDeRendaNaEntrada(TipoRenda.INFORMAL)).toBe(1)
+		expect(documentosDeRendaNaEntrada(TipoRenda.FORMAL_E_INFORMAL)).toBe(3)
 		expect(documentosDeRendaNaEntrada(null)).toBe(0)
 	})
 
 	it('é a quantidade de documentos de renda da primeira leva, para toda renda', () => {
 		for (const renda of [null, ...Object.values(TipoRenda)]) {
-			const daLeva = exigencias('PRIMEIRA', renda)
+			const daLeva = exigencias('PRIMEIRA', perfil(renda))
 				.filter(e => e.tipo !== TipoDocumento.RG_CPF && e.tipo !== TipoDocumento.COMPROVANTE_RESIDENCIA)
 				.reduce((soma, e) => soma + e.quantidade, 0)
 			expect(documentosDeRendaNaEntrada(renda)).toBe(daLeva)
@@ -201,7 +302,7 @@ describe('documentos de renda na entrada do app (task 29, frente 2)', () => {
 		])
 	})
 
-	it('o máximo é o da renda que mais pede', () => {
-		expect(MAXIMO_DE_DOCUMENTOS_NA_ENTRADA).toBe(2)
+	it('o máximo é o da renda que mais pede: as duas rendas, 3', () => {
+		expect(MAXIMO_DE_DOCUMENTOS_NA_ENTRADA).toBe(3)
 	})
 })

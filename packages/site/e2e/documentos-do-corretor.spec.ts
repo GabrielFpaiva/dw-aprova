@@ -435,6 +435,81 @@ test.describe('B09 · Anexar documento em modal', () => {
 		await expect(modal(page)).toHaveCount(0)
 	})
 
+	/**
+	 * Review do Codex na #297: a renda e o estado civil declarados pela B09 embutida não avisavam a B16, e o card
+	 * seguia pedindo a declaração até a página recarregar. A API falsa relê a negociação com o que o `PUT` gravou.
+	 */
+	test.describe('na B16, a declaração pela B09 embutida troca o próximo passo', () => {
+		const declarar = async (page: Page, rota: string, falta: (declarado: boolean) => object) => {
+			await entrarComoCorretor(page)
+			await mockarB09(page)
+			let declarado = false
+			await page.route(new RegExp(`^${API}/clientes/${CLIENTE}/${rota}$`), route => {
+				declarado = true
+				return json(route, route.request().postDataJSON())
+			})
+			await page.route(new RegExp(`^${API}/hub/admin/clientes/${CLIENTE}$`), route =>
+				json(route, {
+					cliente: {
+						id: CLIENTE,
+						nome: 'Ana Paula Santos',
+						cpf: '123.456.789-00',
+						telefone: '83999994821',
+						desdeEm: '2026-08-01T12:00:00.000Z',
+						etapa: 'NEGOCIACAO_INICIADA',
+					},
+					contagem: { interesses: 1, documentos: 3, visitas: 0, historico: 0 },
+					jornada: [],
+					responsaveis: [{ papel: 'CORRETOR', nome: 'Marcos Silva' }],
+					unidade: null,
+					negociacaoId: NEGOCIACAO,
+				}),
+			)
+			await page.route(new RegExp(`^${API}/hub/corretor/negociacoes/${NEGOCIACAO}$`), route =>
+				json(route, falta(declarado)),
+			)
+			await page.goto(`/dwhub/clientes/${CLIENTE}`)
+		}
+
+		test('o estado civil: o card passa à segunda leva', async ({ page }) => {
+			await declarar(page, 'estado-civil', declarado => ({
+				etapa: 'FINANCIAMENTO_EM_ANDAMENTO',
+				financiamento: { processoId: 'processo-1', etapa: 'AGUARDANDO_ASSINATURA', inconformidade: null },
+				documentacaoQueFalta: declarado ? ['CERTIDAO_NASCIMENTO', 'FGTS'] : ['ESTADO_CIVIL', 'FGTS'],
+				faltaSoASegundaLeva: declarado,
+			}))
+
+			await page.getByRole('button', { name: 'Declarar estado civil' }).first().click()
+			const dialogo = page.getByRole('dialog', { name: 'Declarar estado civil' })
+			await dialogo.getByLabel('Estado civil').selectOption('SOLTEIRO')
+			await dialogo.getByRole('button', { name: 'Salvar estado civil' }).click()
+
+			await expect(dialogo).toBeHidden()
+			// o card fica no Resumo: a troca de aba não relê a negociação, quem relê é o aviso da B09
+			await page.getByRole('tab', { name: /Resumo/ }).click()
+			await expect(page.getByText('Anexar a segunda leva')).toBeVisible()
+			await expect(page.getByText('Declarar o estado civil')).toHaveCount(0)
+		})
+
+		test('a renda: o card passa aos documentos', async ({ page }) => {
+			await declarar(page, 'renda', declarado => ({
+				etapa: 'INICIADA',
+				financiamento: null,
+				documentacaoQueFalta: declarado ? ['RG_CPF'] : ['RENDA', 'RG_CPF'],
+			}))
+
+			await page.getByRole('button', { name: 'Declarar renda' }).first().click()
+			const dialogo = page.getByRole('dialog', { name: 'Declarar renda' })
+			await dialogo.getByLabel('Tipo de renda').selectOption('FORMAL')
+			await dialogo.getByRole('button', { name: 'Salvar renda' }).click()
+
+			await expect(dialogo).toBeHidden()
+			await page.getByRole('tab', { name: /Resumo/ }).click()
+			await expect(page.getByText(/^Faltam: /)).toBeVisible()
+			await expect(page.getByText('Declarar a renda')).toHaveCount(0)
+		})
+	})
+
 	test('abrir um documento mostra "Abrindo o documento…" até o arquivo chegar', async ({ page }) => {
 		await entrarComoCorretor(page)
 		await mockarB09(page)

@@ -52,8 +52,8 @@ await db.insert(cliente).values([
 		origem: 'HUB' as const,
 	})),
 	{ id: SEM_EMAIL.id, cpf: SEM_EMAIL.cpf, origem: 'HUB' as const },
-	// task 31: o documento que falta na Minha compra é um só da segunda leva, antes e depois da #297 (task 105), que
-	// muda as levas: hoje a renda informal pede o extrato; depois, a solteira pede a certidão de nascimento
+	// task 31: o documento que falta na Minha compra é um só da segunda leva. Desde a #297 (task 105) é a certidão de
+	// nascimento da solteira; antes, era o extrato da renda informal, que passou para a primeira leva
 	...Object.values(COMPRA).map(c => ({
 		id: c.id,
 		cpf: c.cpf,

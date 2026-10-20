@@ -25,9 +25,10 @@ import { ConfirmarEnvioDaLeva } from './ConfirmarEnvioDaLeva'
 import { IniciarEnvioDaLeva } from './IniciarEnvioDaLeva'
 
 const UNIDADE = '5a1b3c7d-9e2f-4a68-8b31-0c4d6e7f8a92'
-const EXTRATO = {
-	tipo: TipoDocumento.EXTRATO_BANCARIO,
-	nomeArquivo: 'extrato.pdf',
+/** Uma vaga da segunda leva (task 105): a certidão do solteiro. O extrato do informal passou para a primeira. */
+const CERTIDAO = {
+	tipo: TipoDocumento.CERTIDAO_NASCIMENTO,
+	nomeArquivo: 'certidao.pdf',
 	contentType: 'application/pdf',
 	tamanhoBytes: 120_000,
 }
@@ -109,7 +110,10 @@ describe('Meus documentos · corridas contra o Postgres', () => {
 		storage.enviados.clear()
 		await semearEquipeCompleta()
 		await semearCliente()
-		await db.update(cliente).set({ rendaTipo: 'INFORMAL' }).where(eq(cliente.id, CLIENTE_ID))
+		await db
+			.update(cliente)
+			.set({ rendaTipo: 'INFORMAL', estadoCivil: 'SOLTEIRO' })
+			.where(eq(cliente.id, CLIENTE_ID))
 		await semearUnidade(UNIDADE)
 		await semearNegociacao(UNIDADE)
 	})
@@ -119,7 +123,7 @@ describe('Meus documentos · corridas contra o Postgres', () => {
 	})
 
 	it('o envio abandonado pelo Hub no meio da confirmação: ENVIO_ABANDONADO, e nada entra em revisão (I2)', async () => {
-		const { documentoId } = await iniciar.execute(EXTRATO, { clienteId: CLIENTE_ID })
+		const { documentoId } = await iniciar.execute(CERTIDAO, { clienteId: CLIENTE_ID })
 		storage.enviados.set(`documento/${documentoId}`, {
 			bytes: new Uint8Array(120_000),
 			contentType: 'application/pdf',
@@ -151,7 +155,7 @@ describe('Meus documentos · corridas contra o Postgres', () => {
 				})
 				.where(eq(negociacao.id, NEGOCIACAO_ID))
 		})
-		const resultado = codigoDe(iniciar.execute(EXTRATO, { clienteId: CLIENTE_ID }))
+		const resultado = codigoDe(iniciar.execute(CERTIDAO, { clienteId: CLIENTE_ID }))
 		expect(await alguemEsperandoTrava()).toBe(true)
 		await encerramento.commit()
 

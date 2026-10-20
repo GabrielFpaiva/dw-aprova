@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { TipoRenda } from '@cliente/enums'
+import { EstadoCivil, TipoRenda } from '@cliente/enums'
 import { Documento } from '@documento/entities'
 import { OrigemDocumento, TipoDocumento } from '@documento/enums'
 import { documentosNoApp, pendente, planoDoEnvio, SituacaoDoDocumentoNoApp } from './DocumentosNoApp'
@@ -33,54 +33,80 @@ const devolvido = (tipo: TipoDocumento, negociacaoId: string | null = NEGOCIACAO
 	return d
 }
 
-const FALTA_EXTRATO = {
-	tipo: TipoDocumento.EXTRATO_BANCARIO,
+const falta = (tipo: TipoDocumento) => ({
+	tipo,
 	situacao: SituacaoDoDocumentoNoApp.FALTA,
 	documentoId: null,
 	enviaPeloApp: true,
-}
+})
+const FALTA_FGTS = falta(TipoDocumento.FGTS)
 
+/**
+ * Task 105: a segunda leva é a certidão do estado civil e o FGTS de quem tem carteira assinada; o extrato do
+ * informal passou para a primeira, que o app não mostra vazia. Os casos de vaga única usam o FGTS.
+ */
 describe('documentosNoApp', () => {
-	it('renda informal: o extrato da segunda leva falta', () => {
+	it('renda formal sem estado civil: o FGTS da segunda leva falta', () => {
 		expect(
 			documentosNoApp({
-				renda: TipoRenda.INFORMAL,
+				renda: TipoRenda.FORMAL,
+				estadoCivil: null,
 				documentos: [],
 				negociacaoId: NEGOCIACAO,
 				abertas: new Set(),
 			}),
-		).toEqual([FALTA_EXTRATO])
+		).toEqual([FALTA_FGTS])
 	})
 
-	it('as duas rendas também pedem o extrato', () => {
+	it('as duas rendas também pedem o FGTS; o extrato delas é da primeira leva, que o app não mostra vazia', () => {
 		expect(
 			documentosNoApp({
 				renda: TipoRenda.FORMAL_E_INFORMAL,
+				estadoCivil: null,
 				documentos: [],
 				negociacaoId: NEGOCIACAO,
 				abertas: new Set(),
 			}),
-		).toEqual([FALTA_EXTRATO])
+		).toEqual([FALTA_FGTS])
 	})
 
-	it('renda formal, ou não declarada: a segunda leva é vazia, sem erro', () => {
-		for (const renda of [TipoRenda.FORMAL, null])
+	it('casado com carteira assinada: a certidão de estado civil e o FGTS faltam', () => {
+		expect(
+			documentosNoApp({
+				renda: TipoRenda.FORMAL,
+				estadoCivil: EstadoCivil.CASADO,
+				documentos: [],
+				negociacaoId: NEGOCIACAO,
+				abertas: new Set(),
+			}),
+		).toEqual([falta(TipoDocumento.CERTIDAO_ESTADO_CIVIL), FALTA_FGTS])
+	})
+
+	it('renda informal, ou não declarada, sem estado civil: a segunda leva é vazia, sem erro', () => {
+		for (const renda of [TipoRenda.INFORMAL, null])
 			expect(
-				documentosNoApp({ renda, documentos: [], negociacaoId: NEGOCIACAO, abertas: new Set() }),
+				documentosNoApp({
+					renda,
+					estadoCivil: null,
+					documentos: [],
+					negociacaoId: NEGOCIACAO,
+					abertas: new Set(),
+				}),
 			).toEqual([])
 	})
 
-	it('o extrato enviado e confirmado fica em revisão; o aprovado, aprovado', () => {
-		const extrato = doc(TipoDocumento.EXTRATO_BANCARIO, OrigemDocumento.APP)
+	it('o FGTS enviado e confirmado fica em revisão; o aprovado, aprovado', () => {
+		const extrato = doc(TipoDocumento.FGTS, OrigemDocumento.APP)
 		extrato.confirmarEnvio()
 		const [item] = documentosNoApp({
-			renda: TipoRenda.INFORMAL,
+			renda: TipoRenda.FORMAL,
+			estadoCivil: null,
 			documentos: [extrato],
 			negociacaoId: NEGOCIACAO,
 			abertas: new Set(),
 		})
 		expect(item).toEqual({
-			tipo: TipoDocumento.EXTRATO_BANCARIO,
+			tipo: TipoDocumento.FGTS,
 			situacao: SituacaoDoDocumentoNoApp.EM_REVISAO,
 			documentoId: extrato.id.value,
 			enviaPeloApp: true,
@@ -88,7 +114,8 @@ describe('documentosNoApp', () => {
 		extrato.aprovar(REVISOR)
 		expect(
 			documentosNoApp({
-				renda: TipoRenda.INFORMAL,
+				renda: TipoRenda.FORMAL,
+				estadoCivil: null,
 				documentos: [extrato],
 				negociacaoId: NEGOCIACAO,
 				abertas: new Set(),
@@ -97,15 +124,16 @@ describe('documentosNoApp', () => {
 	})
 
 	it('o envio começado e não confirmado ainda falta (o cliente tenta de novo)', () => {
-		const preso = doc(TipoDocumento.EXTRATO_BANCARIO, OrigemDocumento.APP)
+		const preso = doc(TipoDocumento.FGTS, OrigemDocumento.APP)
 		expect(
 			documentosNoApp({
-				renda: TipoRenda.INFORMAL,
+				renda: TipoRenda.FORMAL,
+				estadoCivil: null,
 				documentos: [preso],
 				negociacaoId: NEGOCIACAO,
 				abertas: new Set(),
 			}),
-		).toEqual([FALTA_EXTRATO])
+		).toEqual([FALTA_FGTS])
 	})
 
 	it('a devolução em aberto da primeira leva aparece; o resto da primeira leva, não', () => {
@@ -113,7 +141,8 @@ describe('documentosNoApp', () => {
 		const rg = doc(TipoDocumento.RG_CPF)
 		rg.confirmarEnvio()
 		const itens = documentosNoApp({
-			renda: TipoRenda.FORMAL,
+			renda: TipoRenda.INFORMAL,
+			estadoCivil: null,
 			documentos: [comprovante, rg],
 			negociacaoId: NEGOCIACAO,
 			abertas: new Set([comprovante.id.value]),
@@ -133,7 +162,8 @@ describe('documentosNoApp', () => {
 		const rg = devolvido(TipoDocumento.RG_CPF)
 		expect(
 			documentosNoApp({
-				renda: TipoRenda.FORMAL,
+				renda: TipoRenda.INFORMAL,
+				estadoCivil: null,
 				documentos: [rg],
 				negociacaoId: NEGOCIACAO,
 				abertas: new Set([rg.id.value]),
@@ -154,7 +184,8 @@ describe('documentosNoApp', () => {
 		reenvio.confirmarEnvio()
 		expect(
 			documentosNoApp({
-				renda: TipoRenda.FORMAL,
+				renda: TipoRenda.INFORMAL,
+				estadoCivil: null,
 				documentos: [reenvio, anterior],
 				negociacaoId: NEGOCIACAO,
 				abertas: new Set(),
@@ -174,6 +205,7 @@ describe('documentosNoApp', () => {
 		const b = devolvido(TipoDocumento.CONTRACHEQUE)
 		const itens = documentosNoApp({
 			renda: TipoRenda.FORMAL,
+			estadoCivil: null,
 			documentos: [b, a],
 			negociacaoId: NEGOCIACAO,
 			abertas: new Set([a.id.value, b.id.value]),
@@ -181,6 +213,7 @@ describe('documentosNoApp', () => {
 		expect(itens.map(i => [i.tipo, i.situacao])).toEqual([
 			[TipoDocumento.CONTRACHEQUE, SituacaoDoDocumentoNoApp.DEVOLVIDO],
 			[TipoDocumento.CONTRACHEQUE, SituacaoDoDocumentoNoApp.DEVOLVIDO],
+			[TipoDocumento.FGTS, SituacaoDoDocumentoNoApp.FALTA],
 		])
 	})
 })
@@ -195,47 +228,60 @@ describe('planoDoEnvio', () => {
 		abertas: ReadonlySet<string> = new Set(
 			documentos.filter(d => d.situacao === 'DEVOLVIDO').map(d => d.id.value),
 		),
-	) => planoDoEnvio({ renda, documentos, negociacaoId: NEGOCIACAO, abertas, tipo, arquivo: arquivo(nome) })
+	) =>
+		planoDoEnvio({
+			renda,
+			estadoCivil: null,
+			documentos,
+			negociacaoId: NEGOCIACAO,
+			abertas,
+			tipo,
+			arquivo: arquivo(nome),
+		})
 
-	it('a vaga do extrato vazia: cria, sem abandonar nada', () => {
+	it('a vaga do FGTS vazia: cria, sem abandonar nada', () => {
+		expect(plano(TipoDocumento.FGTS, 'e.pdf', [])).toEqual({ acao: 'CRIAR', abandonar: [] })
+	})
+
+	/** Task 105: o extrato do informal é da primeira leva, e a vaga vazia dela fica com o corretor. */
+	it('o extrato do informal vazio não é do app: TIPO_NAO_EXIGIDO', () => {
 		expect(plano(TipoDocumento.EXTRATO_BANCARIO, 'e.pdf', [], TipoRenda.INFORMAL)).toEqual({
-			acao: 'CRIAR',
-			abandonar: [],
+			recusa: 'TIPO_NAO_EXIGIDO',
 		})
 	})
 
 	it('o mesmo arquivo do envio do app em curso: retoma', () => {
-		const preso = doc(TipoDocumento.EXTRATO_BANCARIO, OrigemDocumento.APP, NEGOCIACAO, 'e.pdf')
-		expect(plano(TipoDocumento.EXTRATO_BANCARIO, 'e.pdf', [preso], TipoRenda.INFORMAL)).toEqual({
+		const preso = doc(TipoDocumento.FGTS, OrigemDocumento.APP, NEGOCIACAO, 'e.pdf')
+		expect(plano(TipoDocumento.FGTS, 'e.pdf', [preso])).toEqual({
 			acao: 'RETOMAR',
 			documento: preso,
 		})
 	})
 
 	it('outro arquivo com a vaga única presa pelo app: abandona a presa e cria', () => {
-		const preso = doc(TipoDocumento.EXTRATO_BANCARIO, OrigemDocumento.APP, NEGOCIACAO, 'e.pdf')
-		expect(plano(TipoDocumento.EXTRATO_BANCARIO, 'outro.pdf', [preso], TipoRenda.INFORMAL)).toEqual({
+		const preso = doc(TipoDocumento.FGTS, OrigemDocumento.APP, NEGOCIACAO, 'e.pdf')
+		expect(plano(TipoDocumento.FGTS, 'outro.pdf', [preso])).toEqual({
 			acao: 'CRIAR',
 			abandonar: [preso],
 		})
 	})
 
 	it('o envio preso do corretor na vaga única não é do app abandonar: DOCUMENTO_JA_ANEXADO (R7)', () => {
-		const doCorretor = doc(TipoDocumento.EXTRATO_BANCARIO, OrigemDocumento.WHATSAPP)
-		expect(plano(TipoDocumento.EXTRATO_BANCARIO, 'e.pdf', [doCorretor], TipoRenda.INFORMAL)).toEqual({
+		const doCorretor = doc(TipoDocumento.FGTS, OrigemDocumento.WHATSAPP)
+		expect(plano(TipoDocumento.FGTS, 'e.pdf', [doCorretor])).toEqual({
 			recusa: 'DOCUMENTO_JA_ANEXADO',
 		})
 	})
 
 	it('tipo que a leva não pede, ou a vaga já preenchida: TIPO_NAO_EXIGIDO', () => {
-		expect(plano(TipoDocumento.EXTRATO_BANCARIO, 'e.pdf', [], TipoRenda.FORMAL)).toEqual({
+		expect(plano(TipoDocumento.FGTS, 'e.pdf', [], TipoRenda.INFORMAL)).toEqual({
 			recusa: 'TIPO_NAO_EXIGIDO',
 		})
 		// a vaga vazia da primeira leva é da entrada (29) e do corretor, não do app
 		expect(plano(TipoDocumento.COMPROVANTE_RESIDENCIA, 'c.pdf', [])).toEqual({ recusa: 'TIPO_NAO_EXIGIDO' })
-		const enviado = doc(TipoDocumento.EXTRATO_BANCARIO, OrigemDocumento.APP)
+		const enviado = doc(TipoDocumento.FGTS, OrigemDocumento.APP)
 		enviado.confirmarEnvio()
-		expect(plano(TipoDocumento.EXTRATO_BANCARIO, 'e2.pdf', [enviado], TipoRenda.INFORMAL)).toEqual({
+		expect(plano(TipoDocumento.FGTS, 'e2.pdf', [enviado])).toEqual({
 			recusa: 'TIPO_NAO_EXIGIDO',
 		})
 	})
@@ -316,12 +362,12 @@ describe('planoDoEnvio', () => {
 
 	it('o envio do app de uma negociação anterior não é retomado nem conta', () => {
 		const deOutra = doc(
-			TipoDocumento.EXTRATO_BANCARIO,
+			TipoDocumento.FGTS,
 			OrigemDocumento.APP,
 			'1d4c8b72-3e5f-4a69-9b80-2c7d1e5f6a3b',
 			'e.pdf',
 		)
-		expect(plano(TipoDocumento.EXTRATO_BANCARIO, 'e.pdf', [deOutra], TipoRenda.INFORMAL)).toEqual({
+		expect(plano(TipoDocumento.FGTS, 'e.pdf', [deOutra])).toEqual({
 			acao: 'CRIAR',
 			abandonar: [],
 		})

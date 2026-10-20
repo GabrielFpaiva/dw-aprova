@@ -233,8 +233,9 @@ export class Jornada extends AggregateRoot {
 
 	/**
 	 * Só o passo. A renda é do cliente (`Cliente.declararRenda`), gravada na mesma transação por quem chama (spec
-	 * `2026-09-28-documentos-em-duas-levas-design.md`). A renda que não pede documento na entrada (o informal, task
-	 * 29 frente 2) passa direto a `DOCUMENTOS_PENDENTES` com a lista completa: transição dupla, salva uma vez.
+	 * `2026-09-28-documentos-em-duas-levas-design.md`). A renda que não pede documento na entrada passa direto a
+	 * `DOCUMENTOS_PENDENTES` com a lista completa: transição dupla, salva uma vez. Foi o informal da task 29 (frente 2)
+	 * até a 105, que pôs o extrato dele na primeira leva; hoje toda renda declarada pede algum.
 	 */
 	rendaInformada(renda: TipoRenda): void {
 		this.transicionar(EstadoJornada.TIPO_RENDA_ESCOLHIDO)

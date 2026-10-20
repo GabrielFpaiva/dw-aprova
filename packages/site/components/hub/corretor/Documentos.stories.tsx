@@ -86,6 +86,25 @@ export const Padrao: StoryObj<typeof DocumentosDoCliente> = {
  * Task 89: o documento fora da lista — um pedido pendente e um anexado, depois das levas, e o botão de
  * pedir outro embaixo. Fora da régua: o pen não desenha o documento personalizado.
  */
+/**
+ * Task 105: o estado civil decide a certidão da segunda leva. Sem `parameters.fidelity`: o painel ainda não
+ * tem nó no pen, e o Gabriel aprova o desenho antes.
+ */
+export const ComEstadoCivil: StoryObj<typeof DocumentosDoCliente> = {
+	args: {
+		...Padrao.args,
+		estadoCivil: {
+			rotulo: 'Casado(a)',
+			leva: 'A segunda leva pede a certidão de estado civil: a de casamento, com a averbação do divórcio ou do óbito quando houver.',
+			aoDeclarar: () => {},
+		},
+	},
+}
+
+export const SemEstadoCivil: StoryObj<typeof DocumentosDoCliente> = {
+	args: { ...Padrao.args, estadoCivil: { rotulo: null, aoDeclarar: () => {} } },
+}
+
 export const ComDocumentoPersonalizado: StoryObj<typeof DocumentosDoCliente> = {
 	args: {
 		...Padrao.args,

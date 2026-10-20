@@ -202,6 +202,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   (os de antes da 0074), e o reenvio estendia o prazo. A condição que libera a credencial é conferida no passo que
   a emite, depois de travar a linha e antes de contar tentativa. *Codex na #272, `VerificarCodigo` →
   `TERMOS_DESATUALIZADOS`.*
+- **Régua lida sem trava na transação que decide por ela.** O `conferirLevas` lia a renda e o estado civil com
+  `findById`: com a declaração em voo (`FOR UPDATE`, ainda sem commit), a análise conferia a leva da renda velha e
+  passava sem o extrato que a nova pede. Quem decide pelo perfil o lê com trava: `findByIdCompartilhado` (`FOR
+  SHARE`) espera quem reescreve e não segura o filho novo da FK, que pede só `KEY SHARE`. Procure todo caminho
+  que decide pela mesma régua: a sinalização (`SinalizarDocumentacaoAnexada`) tinha o mesmo, e abria o processo sem
+  os contracheques da renda nova. *Codex na #297, `conferirLevas`; a sinalização, na revisão da mesma PR.*
 
 ### 2. A mesma regra em dois lugares
 
@@ -379,6 +385,22 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   desafio antigo verificado por último apagava o aceite mais novo, e o contrato do repositório dizia "o aceite
   mais recente". Quem promete "o mais recente" compara o instante na escrita (`where … is null or … < novo`), no
   Drizzle e no mock. *Codex na #272, `DrizzleClienteRepository.registrarAceiteDosTermos`.*
+- **Trava nova no registro, esquecida na URL de envio.** O arquivo que sobe em dois passos (a URL assinada, depois o
+  registro com a chave) confere no passo 1 tudo o que o registro vai recusar. A análise de crédito ganhou a trava da
+  primeira leva aprovada, a URL do print não: o print subia, a análise recusava, e cada tentativa deixava outra cópia
+  sem dono no bucket. *Review da task 105, `IniciarPrintDaAnalise`.*
+- **Exigência de uma etapa contada antes dela.** O que a escrita só cobra numa etapa (a segunda leva, no envio ao
+  banco) não entra na etiqueta nem na contagem das telas antes dela: a carteira punha todo cliente de renda formal em
+  "Documentos" no lugar de "Simulação pronta". E o contrário: onde a escrita cobra do corretor, o próximo passo dele
+  não diz "com o correspondente". *Review da task 105, `EXIGENCIAS_DO_PERFIL` e `documentacaoQueFalta`.*
+- **A contagem em SQL com outra régua de "chegou".** A carteira contava `situacao <> 'DEVOLVIDO'`, só da
+  negociação; o `oQueFalta` e o próximo passo contam `AGUARDANDO_REVISAO` e `APROVADO`, com os do onboarding. O
+  envio em curso tirava o cliente de "Documentos", e a identidade que veio da Didit o deixava lá. O SQL copia a
+  régua do domínio inteira, situações e escopo, com um teste para cada borda. *Codex na #297, `carteiraDe`.*
+- **Rótulo pela etapa, e não pelo que falta.** O card do B16 dizia "Anexar a segunda leva" para toda falta na
+  assinatura, e a renda trocada ali abre vaga na primeira. O texto que nomeia o que falta deriva do que falta
+  (`faltaSoASegundaLeva`, pela `levaDo` da API), não da etapa em que a falta aparece. *Codex na #297,
+  `proximoPasso`.*
 
 ### 3. Estado assíncrono na tela
 
@@ -898,6 +920,11 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
 - **Reintroduza o bug e veja o teste falhar.** O teste de rotas aceitava literal em segmento
   dinâmico (`[empreendimentoId]` casa com `unidades`) e passaria com o link quebrado de volta. Todo
   teste de regressão: volte o bug, rode, confirme o vermelho, desfaça. *#106.*
+
+- **O auxiliar que monta o caso completo esconde o caso real.** Quando a regra passa a pedir mais (a segunda leva), e o
+  auxiliar de teste passa a criar tudo, o estado intermediário que as pessoas vivem (só a primeira leva, antes do
+  aceite) deixa de ser testado, e o defeito dele fica verde. O teste de cada etapa monta o que a etapa tem de verdade.
+  *Review da task 105, `comNegociacao` da B04.*
 
 ### 11. Script local, banco e segredo
 

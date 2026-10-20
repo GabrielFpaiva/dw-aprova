@@ -1,4 +1,5 @@
 export * from './CadastrarCliente'
+export * from './DeclararEstadoCivil'
 export * from './DeclararRenda'
 export * from './EditarContatoDoCliente'
 export * from './ListarClientes'

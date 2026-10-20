@@ -1,5 +1,6 @@
 import type { EstadoCivil } from '@cliente/enums'
 import { avisoPendente } from '@conducao/repositories'
+import { soDaSegundaLeva } from '@documento/objects'
 import { DrizzleCarteiraDoCorretor } from '@equipe/repositories/DrizzleCarteiraDoCorretor'
 import { DrizzleProcessosDoCorrespondente } from '@equipe/repositories/DrizzleProcessosDoCorrespondente'
 import type { EtapaFinanceiro } from '@financeiro/enums'
@@ -778,7 +779,17 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		const documentacaoQueFalta = await doCorretor.documentacaoQueFalta(id)
 		const anotacoes = await anotacoesDaNegociacao(id)
 		const financeiro = await doFinanceiro.financeiroDaNegociacao(id)
-		return { ...base, etapa, telefone, financiamento, pendencia, documentacaoQueFalta, anotacoes, financeiro }
+		return {
+			...base,
+			etapa,
+			telefone,
+			financiamento,
+			pendencia,
+			documentacaoQueFalta,
+			faltaSoASegundaLeva: soDaSegundaLeva(documentacaoQueFalta),
+			anotacoes,
+			financeiro,
+		}
 	}
 
 	/** Cabeçalho, jornada e unidade: o que a A06 e a B08 mostram igual. */

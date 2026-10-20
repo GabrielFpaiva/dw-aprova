@@ -44,6 +44,13 @@ export type ApplicationErrors =
 	/** O envio à Caixa sem a segunda leva de documentos: `faltam` diz quais e quantos (task 03). */
 	| 'SEGUNDA_LEVA_INCOMPLETA'
 	/**
+	 * A leva anexada, mas não aprovada pelo correspondente (task 105): a primeira, na análise de crédito e no
+	 * aceite; as duas, no envio ao banco. `faltam` diz quais e quantos falta aprovar.
+	 */
+	| 'DOCUMENTOS_NAO_APROVADOS'
+	/** O envio ao banco sem o estado civil do cliente: sem ele não se sabe qual certidão a segunda leva pede (task 105). */
+	| 'ESTADO_CIVIL_NAO_DECLARADO'
+	/**
 	 * O print da análise de crédito não serve (task 96): a chave não é deste processo, o tipo não é
 	 * imagem nem PDF, o arquivo está vazio ou passa do teto.
 	 */

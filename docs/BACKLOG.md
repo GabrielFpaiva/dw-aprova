@@ -145,6 +145,7 @@ Gabriel, e não por mudança de grupo.
 | 99 | [Testes · `FollowUpDoDia` depende do relógio real](https://app.clickup.com/t/86e3ppynk) | sem dono | ✅ #261 (o cliente do teste nasce numa data fixa; a regra não mudou) (13/10) |
 | 100 | Hub · Desenho e régua do diálogo "Editar contato" (task 29): nó no `dw-hub.pen`, story com `parameters.fidelity` e `bun fidelity --group` | Gabriel | aberta (a #269 entrou sem o desenho, decisão de 16/10) |
 | 101 | [Hub · Pendências da auditoria pré-uso](https://app.clickup.com/t/86e3rjewu) · [spec](superpowers/specs/2026-10-18-task-101-pendencias-da-auditoria-design.md) | Pablo | em andamento: dez subtasks em seis PRs (A–F, ver a spec). PR A (`feat/task-101-a-corretor`): itens 9, 10, 1, 2 e as mensagens do corretor |
+| 105 | Hub · As levas da corretora e a aprovação obrigatória dos documentos · [spec](superpowers/specs/2026-10-19-task-105-levas-e-aprovacao-dos-documentos-design.md) | Cauet | em revisão: branch `feat/levas-e-aprovacao-dos-documentos`. Falta o ClickUp, o nó do painel de estado civil no pen e três dúvidas com a corretora (meses de extrato, contracheques, união estável) |
 
 A ordem segue o fluxo principal. **11 a 19** são o que o corretor e o correspondente usam para
 levar um cliente do cadastro à entrega; das que sobram, a 19 é a primeira, logo depois do índice da

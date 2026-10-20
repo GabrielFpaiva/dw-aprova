@@ -22,14 +22,18 @@ const CLIENTE = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
 const CORRETOR = '9b2e7d41-6c3a-4f58-8e07-1a5b9c2d3e4f'
 const REVISOR = '4e8f1a53-7c2d-4b96-8a10-3f5e9c4d6b71'
 
-const EXTRATO = {
-	tipo: TipoDocumento.EXTRATO_BANCARIO,
-	nomeArquivo: 'extrato.pdf',
+/**
+ * Task 105: a vaga única da segunda leva do exemplo é o FGTS de quem tem carteira assinada (sem estado civil, sem
+ * certidão). O extrato do informal passou para a primeira leva, que o app não mostra vazia.
+ */
+const FGTS = {
+	tipo: TipoDocumento.FGTS,
+	nomeArquivo: 'fgts.pdf',
 	contentType: 'application/pdf',
 	tamanhoBytes: 120_000,
 }
 
-async function montar(renda: TipoRenda | null = TipoRenda.INFORMAL, comNegociacao = true) {
+async function montar(renda: TipoRenda | null = TipoRenda.FORMAL, comNegociacao = true) {
 	await truncar(['evento_auditoria', 'notificacao', 'regra_operacional'])
 	const documentos = new MockDocumentoRepository()
 	const negociacoes = new MockNegociacaoRepository()
@@ -65,11 +69,11 @@ describe('GET /meus-documentos', () => {
 	const listar = (ctx: { clienteId?: string } = { clienteId: CLIENTE }) =>
 		new ListarMeusDocumentos(m.documentos, m.negociacoes, m.clientes).execute({}, ctx)
 
-	it('a vaga do extrato da negociação ativa', async () => {
+	it('a vaga do FGTS da negociação ativa', async () => {
 		expect(await listar()).toEqual({
 			itens: [
 				{
-					tipo: TipoDocumento.EXTRATO_BANCARIO,
+					tipo: TipoDocumento.FGTS,
 					situacao: SituacaoDoDocumentoNoApp.FALTA,
 					documentoId: null,
 					enviaPeloApp: true,
@@ -145,18 +149,13 @@ describe('POST /meus-documentos', () => {
 		m = await montar()
 	})
 	const iniciar = (
-		entrada: {
-			tipo: TipoDocumento
-			nomeArquivo: string
-			contentType: string
-			tamanhoBytes: number
-		} = EXTRATO,
+		entrada: { tipo: TipoDocumento; nomeArquivo: string; contentType: string; tamanhoBytes: number } = FGTS,
 	) =>
 		new IniciarEnvioDaLeva(m.documentos, m.negociacoes, m.clientes, m.storage).execute(entrada, {
 			clienteId: CLIENTE,
 		})
 
-	it('o extrato pedido: a intenção nasce do app, na negociação, sem quem anexou', async () => {
+	it('o FGTS pedido: a intenção nasce do app, na negociação, sem quem anexou', async () => {
 		const { documentoId, uploadUrl } = await iniciar()
 		const doc = await m.documentos.findById(documentoId)
 		expect(uploadUrl).toBeString()
@@ -164,7 +163,7 @@ describe('POST /meus-documentos', () => {
 		expect(doc?.anexadoPor).toBeNull()
 		expect(doc?.negociacaoId?.value).toBe(m.negociacaoId)
 		expect((await eventosDe('iniciar_envio_da_leva'))[0]?.dados).toEqual({
-			tipo: 'EXTRATO_BANCARIO',
+			tipo: 'FGTS',
 			situacao: 'ENVIANDO',
 			retomada: false,
 		})
@@ -173,7 +172,7 @@ describe('POST /meus-documentos', () => {
 	it('o mesmo arquivo de novo retoma a mesma intenção; outro arquivo abandona a presa', async () => {
 		const primeiro = await iniciar()
 		expect((await iniciar()).documentoId).toBe(primeiro.documentoId)
-		const outro = await iniciar({ ...EXTRATO, nomeArquivo: 'outro.pdf' })
+		const outro = await iniciar({ ...FGTS, nomeArquivo: 'outro.pdf' })
 		expect(outro.documentoId).not.toBe(primeiro.documentoId)
 		expect((await m.documentos.findById(primeiro.documentoId))?.situacao).toBe(SituacaoDocumento.ABANDONADO)
 		expect((await eventosDe('iniciar_envio_da_leva')).map(e => [e.dados.situacao, e.dados.retomada])).toEqual(
@@ -187,7 +186,7 @@ describe('POST /meus-documentos', () => {
 	})
 
 	it('tipo que a leva não pede: TIPO_NAO_EXIGIDO', async () => {
-		m = await montar(TipoRenda.FORMAL)
+		m = await montar(TipoRenda.INFORMAL)
 		expect(await erroDe(iniciar())).toMatchObject({ code: 'TIPO_NAO_EXIGIDO' })
 	})
 
@@ -196,7 +195,7 @@ describe('POST /meus-documentos', () => {
 		const doc = await m.documentos.findById(documentoId)
 		doc?.confirmarEnvio()
 		if (doc) await m.documentos.save(doc)
-		expect(await erroDe(iniciar({ ...EXTRATO, nomeArquivo: 'segundo.pdf' }))).toMatchObject({
+		expect(await erroDe(iniciar({ ...FGTS, nomeArquivo: 'segundo.pdf' }))).toMatchObject({
 			code: 'TIPO_NAO_EXIGIDO',
 		})
 	})
@@ -206,7 +205,7 @@ describe('POST /meus-documentos', () => {
 			Documento.criar({
 				clienteId: CLIENTE,
 				negociacaoId: m.negociacaoId,
-				tipo: TipoDocumento.EXTRATO_BANCARIO,
+				tipo: TipoDocumento.FGTS,
 				origem: OrigemDocumento.WHATSAPP,
 				nomeArquivo: 'do-corretor.pdf',
 				contentType: 'application/pdf',
@@ -221,14 +220,14 @@ describe('POST /meus-documentos', () => {
 	it('o devolvido da primeira leva se reenvia; a tentativa conta a anterior', async () => {
 		m = await montar(TipoRenda.FORMAL)
 		await devolvidosNa(m, TipoDocumento.COMPROVANTE_RESIDENCIA)
-		const { documentoId } = await iniciar({ ...EXTRATO, tipo: TipoDocumento.COMPROVANTE_RESIDENCIA })
+		const { documentoId } = await iniciar({ ...FGTS, tipo: TipoDocumento.COMPROVANTE_RESIDENCIA })
 		expect((await m.documentos.findById(documentoId))?.tentativa).toBe(2)
 	})
 
 	it('o RG devolvido volta pelo corretor: ENVIO_PELO_CORRETOR (ruling I8)', async () => {
 		m = await montar(TipoRenda.FORMAL)
 		await devolvidosNa(m, TipoDocumento.RG_CPF)
-		expect(await erroDe(iniciar({ ...EXTRATO, tipo: TipoDocumento.RG_CPF }))).toMatchObject({
+		expect(await erroDe(iniciar({ ...FGTS, tipo: TipoDocumento.RG_CPF }))).toMatchObject({
 			code: 'ENVIO_PELO_CORRETOR',
 		})
 		expect(await eventosDe('iniciar_envio_da_leva')).toEqual([])
@@ -237,7 +236,7 @@ describe('POST /meus-documentos', () => {
 	it('os dois contracheques devolvidos: dois envios seguidos ocupam as duas vagas, sem abandono (I1)', async () => {
 		m = await montar(TipoRenda.FORMAL)
 		await devolvidosNa(m, TipoDocumento.CONTRACHEQUE, 2)
-		const contracheque = { ...EXTRATO, tipo: TipoDocumento.CONTRACHEQUE }
+		const contracheque = { ...FGTS, tipo: TipoDocumento.CONTRACHEQUE }
 		const um = await iniciar({ ...contracheque, nomeArquivo: 'um.pdf' })
 		const dois = await iniciar({ ...contracheque, nomeArquivo: 'dois.pdf' })
 		expect(dois.documentoId).not.toBe(um.documentoId)
@@ -251,7 +250,7 @@ describe('POST /meus-documentos', () => {
 
 	it('o arquivo acima do limite salvo na G05: ARQUIVO_ACIMA_DO_LIMITE, com o limite, sem gravar', async () => {
 		await db.insert(regraOperacional).values({ tamanhoMaximoMb: 1 })
-		expect(await erroDe(iniciar({ ...EXTRATO, tamanhoBytes: 2 * 1024 * 1024 }))).toMatchObject({
+		expect(await erroDe(iniciar({ ...FGTS, tamanhoBytes: 2 * 1024 * 1024 }))).toMatchObject({
 			code: 'ARQUIVO_ACIMA_DO_LIMITE',
 			details: { limiteMb: 1 },
 			// na resposta HTTP, para o app escrever "até 1 MB" pelo limite que vale (I3 da revisão do plano)
@@ -268,7 +267,7 @@ describe('POST /meus-documentos', () => {
 	it('sem token de cliente: NAO_AUTENTICADO', async () => {
 		expect(
 			await erroDe(
-				new IniciarEnvioDaLeva(m.documentos, m.negociacoes, m.clientes, m.storage).execute(EXTRATO, {}),
+				new IniciarEnvioDaLeva(m.documentos, m.negociacoes, m.clientes, m.storage).execute(FGTS, {}),
 			),
 		).toMatchObject({ code: 'NAO_AUTENTICADO' })
 	})
@@ -280,7 +279,7 @@ describe('POST /meus-documentos/:id/confirmar', () => {
 	beforeEach(async () => {
 		m = await montar()
 		id = (
-			await new IniciarEnvioDaLeva(m.documentos, m.negociacoes, m.clientes, m.storage).execute(EXTRATO, {
+			await new IniciarEnvioDaLeva(m.documentos, m.negociacoes, m.clientes, m.storage).execute(FGTS, {
 				clienteId: CLIENTE,
 			})
 		).documentoId

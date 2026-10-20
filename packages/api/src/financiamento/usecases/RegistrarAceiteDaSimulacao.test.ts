@@ -32,9 +32,9 @@ const T = TipoDocumento
 
 /**
  * Task 45, opção A (Gabriel, 12/10): o aceite espera a primeira leva completa, pela mesma conta da
- * sinalização (`exigencias('PRIMEIRA', renda)` e `oQueFalta`). Com o processo em `SIMULACAO`, faltar
- * documento quer dizer que algo mudou depois da sinalização: um devolvido, ou a renda que passou a pedir
- * contracheque.
+ * sinalização (`exigencias('PRIMEIRA', perfil)` e `oQueFalta`), e desde a task 105 aprovada
+ * (`oQueFaltaAprovar`). A análise de crédito já exigiu a leva aprovada, e o aprovado não volta atrás: com
+ * o processo em `SIMULACAO`, faltar documento quer dizer que a renda mudou e passou a pedir outro.
  */
 describe('financiamento · o aceite espera a primeira leva (task 45)', () => {
 	let ns: MockNegociacaoRepository,
@@ -99,6 +99,10 @@ describe('financiamento · o aceite espera a primeira leva (task 45)', () => {
 			correspondenteId: correspondente.usuario.id,
 		})
 		await ns.save(n)
+		// A primeira leva do informal, aprovada: o que a análise de crédito exige (task 105).
+		await anexar(T.RG_CPF, 'APROVADO')
+		await anexar(T.COMPROVANTE_RESIDENCIA, 'APROVADO')
+		await anexar(T.EXTRATO_BANCARIO, 'APROVADO')
 		;({ id: processoId } = await new AbrirProcessoCaixa(
 			ps,
 			ns,
@@ -109,6 +113,8 @@ describe('financiamento · o aceite espera a primeira leva (task 45)', () => {
 			ns,
 			new MockFollowUpRepository(),
 			new MockDocumentoStorage(),
+			cs,
+			ds,
 		).execute({ id: processoId, resultado: 'APROVADO_30' }, correspondente)
 		const storage = new MockDocumentoStorage()
 		await new RegistrarSimulacao(ps, ns, new MockSimulacaoRepository(), storage).execute(
@@ -117,52 +123,42 @@ describe('financiamento · o aceite espera a primeira leva (task 45)', () => {
 		)
 	})
 
-	it('um documento da primeira leva devolvido recusa com o tipo em `faltam`, e o processo fica na simulação, sem evento', async () => {
-		await anexar(T.RG_CPF, 'APROVADO')
-		await anexar(T.COMPROVANTE_RESIDENCIA, 'DEVOLVIDO')
-
-		expect(await recusa()).toEqual({
-			code: 'DOCUMENTACAO_INCOMPLETA',
-			details: { faltam: [{ tipo: T.COMPROVANTE_RESIDENCIA, faltam: 1 }] },
-		})
-		expect((await ps.findById(processoId))?.etapa).toBe(EtapaProcesso.SIMULACAO)
-		expect(await eventosDe('registrar_aceite_da_simulacao')).toHaveLength(0)
-	})
-
-	it('com a primeira leva em revisão ou aprovada, aceita', async () => {
-		await anexar(T.RG_CPF, 'AGUARDANDO_REVISAO')
-		await anexar(T.COMPROVANTE_RESIDENCIA, 'APROVADO')
-
+	it('com a primeira leva aprovada, aceita', async () => {
 		expect(await aceitar()).toEqual({ etapa: EtapaProcesso.AGUARDANDO_ASSINATURA })
 		expect(await eventosDe('registrar_aceite_da_simulacao')).toHaveLength(1)
 	})
 
-	it('a renda trocada para formal pede os dois contracheques, e sem eles recusa', async () => {
-		await anexar(T.RG_CPF, 'APROVADO')
-		await anexar(T.COMPROVANTE_RESIDENCIA, 'APROVADO')
-		await comRenda(TipoRenda.FORMAL)
-		await anexar(T.CONTRACHEQUE, 'AGUARDANDO_REVISAO')
+	it('a renda trocada para as duas pede os contracheques: sem eles, a anexar; em revisão, a aprovar; aprovados, aceita', async () => {
+		await comRenda(TipoRenda.FORMAL_E_INFORMAL)
+		await anexar(T.CONTRACHEQUE, 'APROVADO')
 
 		expect(await recusa()).toEqual({
 			code: 'DOCUMENTACAO_INCOMPLETA',
 			details: { faltam: [{ tipo: T.CONTRACHEQUE, faltam: 1 }] },
 		})
+		expect((await ps.findById(processoId))?.etapa).toBe(EtapaProcesso.SIMULACAO)
+		expect(await eventosDe('registrar_aceite_da_simulacao')).toHaveLength(0)
 
 		await anexar(T.CONTRACHEQUE, 'AGUARDANDO_REVISAO')
+		expect(await recusa()).toEqual({
+			code: 'DOCUMENTOS_NAO_APROVADOS',
+			details: { faltam: [{ tipo: T.CONTRACHEQUE, faltam: 1 }] },
+		})
+
+		await anexar(T.CONTRACHEQUE, 'APROVADO')
 		expect(await aceitar()).toEqual({ etapa: EtapaProcesso.AGUARDANDO_ASSINATURA })
 	})
 
-	it('a segunda leva incompleta (o extrato da renda informal) não trava o aceite: ela é do envio ao banco', async () => {
-		await anexar(T.RG_CPF, 'APROVADO')
-		await anexar(T.COMPROVANTE_RESIDENCIA, 'APROVADO')
+	it('a segunda leva (certidão e FGTS) não trava o aceite: ela é do envio ao banco', async () => {
+		await comRenda(TipoRenda.FORMAL_E_INFORMAL)
+		await anexar(T.CONTRACHEQUE, 'APROVADO')
+		await anexar(T.CONTRACHEQUE, 'APROVADO')
 
 		expect(await aceitar()).toEqual({ etapa: EtapaProcesso.AGUARDANDO_ASSINATURA })
 	})
 
 	it('sem renda declarada recusa como a sinalização: sem ela não se sabe se a leva pede contracheque', async () => {
 		await comRenda(null)
-		await anexar(T.RG_CPF, 'APROVADO')
-		await anexar(T.COMPROVANTE_RESIDENCIA, 'APROVADO')
 
 		expect(await recusa()).toEqual({ code: 'RENDA_NAO_DECLARADA', details: undefined })
 		expect((await ps.findById(processoId))?.etapa).toBe(EtapaProcesso.SIMULACAO)

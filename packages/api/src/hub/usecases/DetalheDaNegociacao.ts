@@ -109,8 +109,13 @@ export const DetalheDaNegociacaoOutputSchema = z.object({
 			assinatura: AssinaturaLidaSchema,
 		})
 		.nullable(),
-	/** Os tipos obrigatórios que faltam para a "documentação anexada"; vazio, pode sinalizar. */
+	/**
+	 * Os tipos obrigatórios que faltam para a "documentação anexada"; vazio, pode sinalizar. Na assinatura, também
+	 * a segunda leva e o `ESTADO_CIVIL` (task 105).
+	 */
 	documentacaoQueFalta: z.array(z.string()),
+	/** Tudo o que falta é da segunda leva (review do Codex na #297): o próximo passo da B16 fala dela. */
+	faltaSoASegundaLeva: z.boolean(),
 	pendencia: z
 		.object({
 			documentoId: z.string(),

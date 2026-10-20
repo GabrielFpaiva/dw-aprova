@@ -94,15 +94,16 @@ describe('ObterJornada', () => {
 		return jornada
 	}
 
-	// frente 4: o informal ainda manda o comprovante e envia para a análise, na 05C → 05E → 05F
-	it('o informal: documentosExigidos 0, e segue na 05C ao escolher a renda', async () => {
+	// task 105: o informal manda o extrato pela entrada (a 05D da #306), e o app escolhe o passo por `faltamDaRenda`
+	it('o informal: documentosExigidos 1, falta o extrato, e segue no passo dos documentos ao escolher a renda', async () => {
 		await repository.save(await comRenda(TipoRenda.INFORMAL))
 
 		const out = await obterJornada.execute({}, { clienteId: CLIENTE_ID })
 
 		expect(out.tipoRenda).toBe(TipoRenda.INFORMAL)
-		expect(out.estado).toBe(EstadoJornada.DOCUMENTOS_PENDENTES)
-		expect(out.documentosExigidos).toBe(0)
+		expect(out.estado).toBe(EstadoJornada.TIPO_RENDA_ESCOLHIDO)
+		expect(out.documentosExigidos).toBe(1)
+		expect(out.faltamDaRenda).toEqual([{ tipo: TipoDocumento.EXTRATO_BANCARIO, faltam: 1 }])
 		expect(out.telaAtual).toBe(TelaId.DOCUMENTOS_CLT)
 	})
 

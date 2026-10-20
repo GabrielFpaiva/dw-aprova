@@ -22,7 +22,7 @@ import {
 } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import { corretor, prepararFinanciamento } from '@test/support/financiamento'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { CancelarNegociacao } from './CancelarNegociacao'
 import { SinalizarDocumentacaoAnexada } from './SinalizarDocumentacaoAnexada'
 
@@ -36,9 +36,9 @@ describe('SinalizarDocumentacaoAnexada · corrida no Postgres', () => {
 	beforeEach(async () => {
 		env = await prepararFinanciamento()
 		await db.update(negociacao).set({ correspondenteId: null }).where(eq(negociacao.id, env.n.id.value))
-		// Renda informal: a primeira leva é identidade e residência, sem contracheque.
+		// Renda informal: a primeira leva é identidade, residência e o extrato (task 105), sem contracheque.
 		await db.update(cliente).set({ rendaTipo: 'INFORMAL' }).where(eq(cliente.id, CLIENTE_ID))
-		for (const tipo of ['RG_CPF', 'COMPROVANTE_RESIDENCIA'] as const)
+		for (const tipo of ['RG_CPF', 'COMPROVANTE_RESIDENCIA', 'EXTRATO_BANCARIO'] as const)
 			await criarDocumento({
 				clienteId: CLIENTE_ID,
 				negociacaoId: env.n.id.value,
@@ -103,6 +103,27 @@ describe('SinalizarDocumentacaoAnexada · corrida no Postgres', () => {
 		expect(avisos.map(a => [a.destinatarioId, a.entidade, a.entidadeId])).toEqual([
 			[OUTRO_CORRETOR, 'processo_caixa', processoId],
 		])
+	})
+
+	/**
+	 * Revisão da #297, a mesma do Codex no `conferirLevas`: a sinalização confere a primeira leva pela renda lida com
+	 * trava. A renda declarada em voo (`DeclararRenda` trava o cliente e o reescreve) termina antes, e a leva cobrada é
+	 * a da renda nova: sem a trava, o processo abria sem os contracheques que ela pede.
+	 */
+	it('a renda declarada em voo termina antes, e a sinalização cobra a primeira leva da renda nova', async () => {
+		let sinalizacao: Promise<Error & { code?: string; details?: unknown }> = Promise.resolve(new Error())
+		await db.transaction(async tx => {
+			await tx.execute(sql`select 1 from cliente where id = ${CLIENTE_ID} for update`)
+			await tx.update(cliente).set({ rendaTipo: 'FORMAL_E_INFORMAL' }).where(eq(cliente.id, CLIENTE_ID))
+			sinalizacao = erroDe(sinalizar())
+			await Bun.sleep(300)
+		})
+
+		expect(await sinalizacao).toMatchObject({
+			code: 'DOCUMENTACAO_INCOMPLETA',
+			details: { faltam: [{ tipo: 'CONTRACHEQUE', faltam: 2 }] },
+		})
+		expect(await processos().findVivoDaNegociacao(env.n.id.value)).toBeNull()
 	})
 
 	/**

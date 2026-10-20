@@ -1,23 +1,31 @@
 import 'reflect-metadata'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+// biome-ignore lint/style/useImportType: token de DI em runtime
+import { ClienteRepository } from '@cliente/repositories'
+import { TipoDocumento } from '@documento/enums'
+// biome-ignore lint/style/useImportType: token de DI em runtime
+import { DocumentoRepository } from '@documento/repositories'
 import { EstadoUnidade } from '@estoque/enums'
 import { EtapaNegociacao } from '@negociacao/enums'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { NegociacaoRepository } from '@negociacao/repositories'
 import { db } from '@shared/db/drizzle'
-import { regraOperacional, retornoCaixa, unidade } from '@shared/db/drizzle/schema'
+import { cliente, regraOperacional, retornoCaixa, unidade } from '@shared/db/drizzle/schema'
 import type { BaseError } from '@shared/types/BaseError'
 import { eventosDe } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import {
+	anexarAsDuasLevas,
 	anexarPrimeiraLeva,
 	assinarFormulario,
+	comRendaFormal,
 	correspondente,
 	corretor,
+	documentoAprovado,
 	prepararFinanciamento,
 	simulacaoComPdf,
 } from '@test/support/financiamento'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { EtapaProcesso } from '../enums'
 import { ProcessoCaixaRepository, RetornoCaixaRepository, SimulacaoRepository } from '../repositories'
 import {
@@ -53,13 +61,14 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 			)
 	const analisar = async () => {
 		const { id } = await abrir()
+		// as duas levas aprovadas: a análise, o aceite e o envio as conferem (tasks 45 e 105)
+		await anexarAsDuasLevas(env.bed, env.n)
 		await env.bed
 			.resolve<RegistrarAnaliseDeCredito>(RegistrarAnaliseDeCredito)
 			.execute({ id, resultado: 'APROVADO_30' }, correspondente)
 		await env.bed
 			.resolve<RegistrarSimulacao>(RegistrarSimulacao)
 			.execute({ id, ...simulacaoComPdf(env.bed, id) }, correspondente)
-		await anexarPrimeiraLeva(env.bed, env.n)
 		await env.bed.resolve<RegistrarAceiteDaSimulacao>(RegistrarAceiteDaSimulacao).execute({ id }, corretor)
 		await assinarFormulario(env.bed, id)
 		await env.bed
@@ -204,6 +213,38 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 
 		expect((await env.ns.findById(env.n.id.value))?.venda?.vgv).toBe('199000.00')
 	})
+	/**
+	 * Review do Codex na #297 (P1): as levas se conferem pelo perfil do cliente lido com trava. A renda declarada em voo
+	 * (`DeclararRenda` trava o cliente e o reescreve) termina antes, e a análise confere a primeira leva da renda nova:
+	 * sem a trava, ela lia a renda de antes e passava sem o extrato que a renda nova pede.
+	 */
+	it('a renda declarada em voo termina antes da análise, que confere a primeira leva da renda nova', async () => {
+		const { id } = await abrir()
+		const clienteId = env.n.clienteId.value
+		await env.bed.resolve<ClienteRepository>(ClienteRepository).save(comRendaFormal(clienteId))
+		const documentos = env.bed.resolve<DocumentoRepository>(DocumentoRepository)
+		const { RG_CPF, COMPROVANTE_RESIDENCIA, CONTRACHEQUE } = TipoDocumento
+		for (const tipo of [RG_CPF, COMPROVANTE_RESIDENCIA, CONTRACHEQUE, CONTRACHEQUE])
+			await documentos.save(documentoAprovado(clienteId, env.n.id.value, tipo))
+
+		let analise: Promise<Error & { code?: string }> = Promise.resolve(new Error())
+		await db.transaction(async tx => {
+			await tx.execute(sql`select 1 from cliente where id = ${clienteId} for update`)
+			await tx.update(cliente).set({ rendaTipo: 'FORMAL_E_INFORMAL' }).where(eq(cliente.id, clienteId))
+			analise = erroDe(
+				env.bed
+					.resolve<RegistrarAnaliseDeCredito>(RegistrarAnaliseDeCredito)
+					.execute({ id, resultado: 'APROVADO_30' }, correspondente),
+			)
+			await Bun.sleep(300)
+		})
+
+		expect(await analise).toMatchObject({
+			code: 'DOCUMENTACAO_INCOMPLETA',
+			details: { faltam: [{ tipo: TipoDocumento.EXTRATO_BANCARIO, faltam: 1 }] },
+		})
+		expect((await processos().findById(id))?.etapa).toBe(EtapaProcesso.DOCUMENTOS_RECEBIDOS)
+	})
 	/** A assinatura é comercial (fluxo do correspondente, item 13): o correspondente marca a conformidade, não o contrato. */
 	it('o correspondente não registra o contrato', async () => {
 		const id = await analisar()
@@ -255,6 +296,7 @@ describe('financiamento · transações e corrida no Postgres 5437', () => {
 		const { id } = await abrir()
 		expect((await erroDe(retorno(id, 'CONFORMIDADE'))).message).toContain('TRANSICAO_DE_PROCESSO_INVALIDA')
 		expect(await retornos().listarDoProcesso(id)).toHaveLength(0)
+		await anexarPrimeiraLeva(env.bed, env.n)
 		await env.bed
 			.resolve<RegistrarAnaliseDeCredito>(RegistrarAnaliseDeCredito)
 			.execute({ id, resultado: 'APROVADO_30' }, correspondente)

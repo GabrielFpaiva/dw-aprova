@@ -1,4 +1,8 @@
 // biome-ignore lint/style/useImportType: token de DI em runtime
+import { ClienteRepository } from '@cliente/repositories'
+// biome-ignore lint/style/useImportType: token de DI em runtime
+import { DocumentoRepository } from '@documento/repositories'
+// biome-ignore lint/style/useImportType: token de DI em runtime
 import { NegociacaoRepository } from '@negociacao/repositories'
 import { limiteDeArquivoVigenteMb } from '@regra/repositories'
 import { Papel } from '@shared/auth'
@@ -17,6 +21,7 @@ import type { ApplicationErrors } from '../errors'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { ProcessoCaixaRepository } from '../repositories'
 import { carregarProcessoDoCliente } from './carregarProcesso'
+import { conferirLevas } from './conferirLevas'
 import { IdInput } from './schemas'
 
 const Input = IdInput.extend({
@@ -45,6 +50,8 @@ export class IniciarPrintDaAnalise extends Handler<typeof Input, typeof Output> 
 		private readonly processos: ProcessoCaixaRepository,
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly storage: DocumentoStorage,
+		private readonly clientes: ClienteRepository,
+		private readonly documentos: DocumentoRepository,
 	) {
 		super()
 	}
@@ -64,9 +71,17 @@ export class IniciarPrintDaAnalise extends Handler<typeof Input, typeof Output> 
 				{ ...ctx, tx },
 				true,
 			)
-			// A mesma trava do registro, antes de o arquivo subir: a análise ainda não foi registrada.
+			// As mesmas travas do registro, antes de o arquivo subir: a análise ainda não foi registrada, e a
+			// primeira leva está aprovada (task 105). Sem isso o print subia, a análise recusava, e cada tentativa
+			// deixava outra cópia no bucket sem dono (review da task 105).
 			if (p.etapa !== EtapaProcesso.DOCUMENTOS_RECEBIDOS)
 				throw new BaseError('TRANSICAO_DE_PROCESSO_INVALIDA', { etapa: p.etapa })
+			await conferirLevas(
+				this.clientes,
+				this.documentos,
+				{ clienteId, negociacaoId: p.negociacaoId.value, ate: 'PRIMEIRA' },
+				tx,
+			)
 			await this.auditar(tx, ctx, {
 				entidade: 'processo_caixa',
 				entidadeId: p.id.value,

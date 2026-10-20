@@ -20,7 +20,7 @@ import { MockCarimbador } from '@shared/pdf'
 import { MockDocumentoStorage } from '@shared/storage'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
-import { PDF_MINIMO, subirPdf, valores } from '@test/support/financiamento'
+import { comAsLevasAprovadas, PDF_MINIMO, subirPdf, valores } from '@test/support/financiamento'
 import { Simulacao } from '../entities'
 import { MockProcessoCaixaRepository, MockSimulacaoRepository } from '../repositories'
 import {
@@ -92,11 +92,13 @@ describe('os dois downloads, lado a lado', () => {
 			ns,
 			new AvancarEtapa(ns, new MockUnidadeRepository()),
 		).execute({ negociacaoId: n.id.value }, correspondente)
+		// as levas aprovadas em repositórios à parte: a análise as confere (task 105), e este teste olha outros documentos
 		await new RegistrarAnaliseDeCredito(
 			ps,
 			ns,
 			new MockFollowUpRepository(),
 			new MockDocumentoStorage(),
+			...(await comAsLevasAprovadas(n)),
 		).execute({ id: processoId, resultado: 'APROVADO_30' }, correspondente)
 		simulacaoId = (
 			await new RegistrarSimulacao(ps, ns, ss, storage).execute(

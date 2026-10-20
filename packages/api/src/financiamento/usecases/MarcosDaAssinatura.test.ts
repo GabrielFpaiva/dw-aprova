@@ -1,8 +1,9 @@
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Cliente } from '@cliente/entities'
-import { TipoRenda } from '@cliente/enums'
+import { EstadoCivil, TipoRenda } from '@cliente/enums'
 import { MockClienteRepository } from '@cliente/repositories'
+import { TipoDocumento } from '@documento/enums'
 import { MockDocumentoRepository } from '@documento/repositories'
 import { MockUnidadeRepository } from '@estoque/repositories'
 import { MockFollowUpRepository } from '@followup/repositories'
@@ -13,7 +14,14 @@ import { Papel } from '@shared/auth'
 import { MockDocumentoStorage } from '@shared/storage'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
-import { anexarPrimeiraLevaEm, PDF_MINIMO, subirPdf, valores } from '@test/support/financiamento'
+import {
+	anexarPrimeiraLevaEm,
+	anexarSegundaLevaEm,
+	documentoAprovado,
+	PDF_MINIMO,
+	subirPdf,
+	valores,
+} from '@test/support/financiamento'
 import { ZodError } from 'zod'
 import { chaveDoFormulario } from '../entities'
 import { EtapaProcesso } from '../enums'
@@ -57,7 +65,7 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 		n: Negociacao,
 		clienteId: string
 
-	const comRenda = async (tipo: TipoRenda | null) =>
+	const comRenda = async (tipo: TipoRenda | null, estadoCivil: EstadoCivil | null = EstadoCivil.SOLTEIRO) =>
 		cs.save(
 			Cliente.restore({
 				id: clienteId,
@@ -67,6 +75,7 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 				telefone: null,
 				corretorId: corretor.usuario.id,
 				renda: tipo ? { tipo, valorMensalCentavos: null } : null,
+				estadoCivil,
 			}),
 		)
 
@@ -89,8 +98,9 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 			correspondenteId: correspondente.usuario.id,
 		})
 		await ns.save(n)
-		// A primeira leva que a sinalização conferiu: o aceite confere de novo (task 45).
+		// As duas levas aprovadas: a primeira destrava a análise e o aceite, e a segunda, o envio (tasks 45 e 105).
 		await anexarPrimeiraLevaEm(ds, clienteId, n.id.value)
+		await anexarSegundaLevaEm(ds, clienteId, n.id.value)
 	})
 
 	/** Um processo com a simulação aceita pelo cliente: onde a task 03 começa. */
@@ -105,6 +115,8 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 			ns,
 			new MockFollowUpRepository(),
 			new MockDocumentoStorage(),
+			cs,
+			ds,
 		).execute({ id: processoId, resultado: 'APROVADO_30' }, correspondente)
 		await new RegistrarSimulacao(ps, ns, ss, storage).execute(
 			{ id: processoId, ...valores, pdf: subirPdf(storage, processoId) },
@@ -387,14 +399,79 @@ describe('financiamento · a etapa de assinatura (task 03)', () => {
 			expect(await enviar(processoId)).toEqual({ etapa: EtapaProcesso.DOCUMENTACAO_ENVIADA })
 		})
 
-		it('é recusado sem a segunda leva da renda informal, e diz o que falta', async () => {
-			await comRenda(TipoRenda.INFORMAL)
-			const processoId = await aguardandoAssinatura()
-			await liberar(processoId)
-			await assinado(processoId)
-			const erro = await erroDe(enviar(processoId))
-			expect(erro.message).toContain('SEGUNDA_LEVA_INCOMPLETA')
-			expect((await ps.findById(processoId))?.etapa).toBe(EtapaProcesso.AGUARDANDO_ASSINATURA)
+		/** Task 105: a segunda leva é a certidão do estado civil e o FGTS, e sai aprovada pelo correspondente. */
+		describe('a segunda leva (task 105)', () => {
+			const recusa = async (processoId: string) => {
+				const erro = (await erroDe(enviar(processoId))) as Error & { code?: string; details?: unknown }
+				return { code: erro.code, details: erro.details }
+			}
+			/** Só a primeira leva, aprovada, e o que o teste anexar depois. */
+			const soAPrimeira = async () => {
+				ds = new MockDocumentoRepository()
+				await anexarPrimeiraLevaEm(ds, clienteId, n.id.value)
+			}
+			const assinadoEPronto = async () => {
+				const processoId = await aguardandoAssinatura()
+				await liberar(processoId)
+				await assinado(processoId)
+				return processoId
+			}
+
+			it('sem estado civil: recusa, porque não se sabe qual certidão pedir', async () => {
+				await comRenda(TipoRenda.FORMAL, null)
+				const processoId = await assinadoEPronto()
+
+				expect(await recusa(processoId)).toEqual({ code: 'ESTADO_CIVIL_NAO_DECLARADO', details: undefined })
+				expect((await ps.findById(processoId))?.etapa).toBe(EtapaProcesso.AGUARDANDO_ASSINATURA)
+			})
+
+			it('solteiro com carteira assinada, sem a segunda leva: diz que falta a certidão de nascimento e o FGTS', async () => {
+				await soAPrimeira()
+				const processoId = await assinadoEPronto()
+
+				expect(await recusa(processoId)).toEqual({
+					code: 'SEGUNDA_LEVA_INCOMPLETA',
+					details: {
+						faltam: [
+							{ tipo: TipoDocumento.CERTIDAO_NASCIMENTO, faltam: 1 },
+							{ tipo: TipoDocumento.FGTS, faltam: 1 },
+						],
+					},
+				})
+				expect(await eventosDe('registrar_envio_a_caixa')).toHaveLength(0)
+			})
+
+			it('o casado com a certidão de nascimento: falta a de estado civil', async () => {
+				await comRenda(TipoRenda.FORMAL, EstadoCivil.CASADO)
+				await soAPrimeira()
+				await ds.save(documentoAprovado(clienteId, n.id.value, TipoDocumento.CERTIDAO_NASCIMENTO))
+				await ds.save(documentoAprovado(clienteId, n.id.value, TipoDocumento.FGTS))
+				const processoId = await assinadoEPronto()
+
+				expect(await recusa(processoId)).toEqual({
+					code: 'SEGUNDA_LEVA_INCOMPLETA',
+					details: { faltam: [{ tipo: TipoDocumento.CERTIDAO_ESTADO_CIVIL, faltam: 1 }] },
+				})
+			})
+
+			it('anexada e em revisão: recusa com o que falta aprovar; aprovada, sai', async () => {
+				await soAPrimeira()
+				await anexarSegundaLevaEm(ds, clienteId, n.id.value, { aprovada: false })
+				const processoId = await assinadoEPronto()
+
+				expect(await recusa(processoId)).toEqual({
+					code: 'DOCUMENTOS_NAO_APROVADOS',
+					details: {
+						faltam: [
+							{ tipo: TipoDocumento.CERTIDAO_NASCIMENTO, faltam: 1 },
+							{ tipo: TipoDocumento.FGTS, faltam: 1 },
+						],
+					},
+				})
+
+				await anexarSegundaLevaEm(ds, clienteId, n.id.value)
+				expect(await enviar(processoId)).toEqual({ etapa: EtapaProcesso.DOCUMENTACAO_ENVIADA })
+			})
 		})
 	})
 

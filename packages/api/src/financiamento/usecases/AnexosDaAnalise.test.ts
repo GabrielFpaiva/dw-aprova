@@ -1,5 +1,7 @@
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
+import type { MockClienteRepository } from '@cliente/repositories'
+import { MockDocumentoRepository } from '@documento/repositories'
 import { MockUnidadeRepository } from '@estoque/repositories'
 import { MockFollowUpRepository } from '@followup/repositories'
 import { Negociacao } from '@negociacao/entities'
@@ -9,7 +11,7 @@ import { Papel } from '@shared/auth'
 import { MockDocumentoStorage } from '@shared/storage'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
-import { PDF_MINIMO } from '@test/support/financiamento'
+import { anexarPrimeiraLevaEm, comAsLevasAprovadas, PDF_MINIMO } from '@test/support/financiamento'
 import { ZodError } from 'zod'
 import { EtapaProcesso as E, ResultadoAnaliseCredito as R } from '../enums'
 import { MockProcessoCaixaRepository } from '../repositories'
@@ -37,6 +39,7 @@ describe('financiamento · print e descrição da análise de crédito (task 96)
 	let ns: MockNegociacaoRepository,
 		ps: MockProcessoCaixaRepository,
 		storage: MockDocumentoStorage,
+		levas: [MockClienteRepository, MockDocumentoRepository],
 		n: Negociacao
 
 	beforeEach(async () => {
@@ -53,6 +56,7 @@ describe('financiamento · print e descrição da análise de crédito (task 96)
 			correspondenteId: correspondente.usuario.id,
 		})
 		await ns.save(n)
+		levas = await comAsLevasAprovadas(n)
 	})
 
 	const abrir = async () =>
@@ -63,7 +67,7 @@ describe('financiamento · print e descrição da análise de crédito (task 96)
 			)
 		).id
 	const iniciar = (processoId: string, contentType = 'image/png', quem = correspondente) =>
-		new IniciarPrintDaAnalise(ps, ns, storage).execute(
+		new IniciarPrintDaAnalise(ps, ns, storage, ...levas).execute(
 			{ id: processoId, contentType, tamanhoBytes: PNG.byteLength } as never,
 			quem,
 		)
@@ -74,7 +78,7 @@ describe('financiamento · print e descrição da análise de crédito (task 96)
 		return chave
 	}
 	const registrar = (processoId: string, corpo: Record<string, unknown>, quem = correspondente) =>
-		new RegistrarAnaliseDeCredito(ps, ns, new MockFollowUpRepository(), storage).execute(
+		new RegistrarAnaliseDeCredito(ps, ns, new MockFollowUpRepository(), storage, ...levas).execute(
 			{ id: processoId, ...corpo } as never,
 			quem,
 		)
@@ -93,6 +97,21 @@ describe('financiamento · print e descrição da análise de crédito (task 96)
 		it('o Gerente também pede', async () => {
 			const processoId = await abrir()
 			expect((await iniciar(processoId, 'application/pdf', gerente)).chave).toEndWith('.pdf')
+		})
+
+		/**
+		 * Review da task 105: a URL saía sem conferir as levas, o print subia, e a análise recusava com a
+		 * primeira leva ainda em revisão. Cada tentativa deixava outra cópia no bucket, sem dono.
+		 */
+		it('com a primeira leva ainda em revisão, recusa antes de o arquivo subir, e não deixa evento', async () => {
+			const [clientes] = levas
+			const documentos = new MockDocumentoRepository()
+			await anexarPrimeiraLevaEm(documentos, n.clienteId.value, n.id.value, { aprovada: false })
+			levas = [clientes, documentos]
+			const processoId = await abrir()
+
+			expect((await erroDe(iniciar(processoId))).code).toBe('DOCUMENTOS_NAO_APROVADOS')
+			expect(await eventosDe('iniciar_print_da_analise')).toHaveLength(0)
 		})
 
 		it('tipo fora da lista é recusado na entrada', async () => {
