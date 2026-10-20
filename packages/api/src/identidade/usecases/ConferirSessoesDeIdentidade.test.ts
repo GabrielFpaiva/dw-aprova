@@ -10,10 +10,16 @@ import { Jornada } from '@jornada/entities'
 import { EstadoJornada } from '@jornada/enums'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
-import { type MockProvaDeVidaProvider, ProvaDeVidaProvider } from '@shared/provaDeVida'
+import {
+	type MockProvaDeVidaProvider,
+	type ProvaDeVidaErrors,
+	ProvaDeVidaProvider,
+} from '@shared/provaDeVida'
 import { SHARED_REGISTRY } from '@shared/registry'
 import { DocumentoStorage, MockDocumentoStorage } from '@shared/storage'
+import { BaseError } from '@shared/types/BaseError'
 import { CLIENTE_ID, semearCliente, TABELAS, TestBed } from '@test/support'
+import { AplicarDecisaoDaIdentidade } from './AplicarDecisaoDaIdentidade'
 import { ConferirSessoesDeIdentidade } from './ConferirSessoesDeIdentidade'
 
 const SISTEMA = { sistema: true as const }
@@ -52,6 +58,8 @@ describe('a rotina diária confere e apaga as sessões da Didit (task 29, frente
 		didit.cenario = 'APROVADA'
 		didit.falharAoApagar = false
 		didit.apagadas.length = 0
+		didit.falharAoApagarUsuario = false
+		didit.usuariosApagados.length = 0
 		const j = Jornada.create({ clienteId: CLIENTE_ID })
 		j.liberadaSemConsulta()
 		await jornadas.save(j)
@@ -262,5 +270,98 @@ describe('a rotina diária confere e apaga as sessões da Didit (task 29, frente
 		expect((await sessoes.findBySessaoDidit(segunda))?.pendenteDeApagar).toBe(false)
 		// a próxima rodada repete a exclusão (o 404 da Didit é sucesso) e registra
 		expect((await sessoes.findBySessaoDidit(primeira))?.pendenteDeApagar).toBe(true)
+	})
+
+	/** Placar da #300: a aplicação que falha numa sessão não para a rodada, ao contrário da Didit fora do ar. */
+	it('a aplicação da decisão que falha numa sessão: conta falha e segue com as outras', async () => {
+		const primeira = await sessaoAbertaHa(3 * 60)
+		const segunda = await sessaoAbertaHa(2 * 60)
+		const aplicar = AplicarDecisaoDaIdentidade.prototype.execute
+		AplicarDecisaoDaIdentidade.prototype.execute = async function (
+			this: AplicarDecisaoDaIdentidade,
+			...args: Parameters<typeof aplicar>
+		) {
+			if ((args[0] as { sessaoDidit: string }).sessaoDidit === primeira) throw new Error('o banco caiu')
+			return aplicar.apply(this, args)
+		}
+		try {
+			expect(await conferir.execute({ agora: new Date() }, SISTEMA)).toEqual({
+				decididas: 1,
+				apagadas: 0,
+				falhas: 1,
+			})
+		} finally {
+			AplicarDecisaoDaIdentidade.prototype.execute = aplicar
+		}
+		expect((await sessoes.findBySessaoDidit(primeira))?.decidida).toBe(false)
+		expect((await sessoes.findBySessaoDidit(segunda))?.decidida).toBe(true)
+	})
+
+	it('a sessão em que a Didit estava fora do ar vai para o fim da fila (consultada_em)', async () => {
+		const primeira = await sessaoAbertaHa(3 * 60)
+		const segunda = await sessaoAbertaHa(2 * 60)
+		const consultadas: string[] = []
+		const decisao = didit.decisao.bind(didit)
+		didit.decisao = async id => {
+			consultadas.push(id)
+			return decisao(id)
+		}
+		try {
+			didit.cenario = 'INDISPONIVEL'
+			await conferir.execute({ agora: new Date() }, SISTEMA)
+			didit.cenario = 'EM_ANDAMENTO'
+			await conferir.execute({ agora: new Date(), porRodada: 1 }, SISTEMA)
+		} finally {
+			didit.decisao = decisao
+		}
+		expect(consultadas).toEqual([primeira, segunda])
+	})
+
+	/**
+	 * Revisor da #300: três sessões que a Didit não conhece (404: aberta com a chave de teste, apagada no console) e uma
+	 * nova. O 404 é da sessão, não da Didit: a rodada segue, e a nova é decidida já na primeira.
+	 */
+	it('o 404 de uma sessão não para a rodada: as presas ficam para o fim e a nova é decidida', async () => {
+		const presas = [await sessaoAbertaHa(5 * 60), await sessaoAbertaHa(4 * 60), await sessaoAbertaHa(3 * 60)]
+		const nova = await sessaoAbertaHa(2 * 60)
+		const decisao = didit.decisao.bind(didit)
+		didit.decisao = async id => {
+			if (presas.includes(id))
+				throw new BaseError<ProvaDeVidaErrors>('PROVA_DE_VIDA_INDISPONIVEL', {
+					etapa: 'decisao',
+					status: 404,
+				})
+			return decisao(id)
+		}
+		try {
+			expect(await conferir.execute({ agora: new Date() }, SISTEMA)).toEqual({
+				decididas: 1,
+				apagadas: 0,
+				falhas: 3,
+			})
+		} finally {
+			didit.decisao = decisao
+		}
+		expect((await sessoes.findBySessaoDidit(nova))?.decidida).toBe(true)
+	})
+
+	/** Revisor da #300: a sessão sai da Didit, e o User do `vendor_data` (nome e nascimento do documento) também. */
+	it('a exclusão apaga a sessão e o User do cliente na Didit', async () => {
+		const pendente = await sessaoDecididaSemApagar()
+		expect((await conferir.execute({ agora: new Date() }, SISTEMA)).apagadas).toBe(1)
+		expect(didit.apagadas).toEqual([pendente])
+		expect(didit.usuariosApagados).toEqual([CLIENTE_ID])
+		expect((await sessoes.findBySessaoDidit(pendente))?.pendenteDeApagar).toBe(false)
+	})
+
+	it('o User que não sai da Didit deixa a sessão pendente, e a rodada seguinte tenta os dois de novo', async () => {
+		const pendente = await sessaoDecididaSemApagar()
+		didit.falharAoApagarUsuario = true
+		expect((await conferir.execute({ agora: new Date() }, SISTEMA)).falhas).toBe(1)
+		expect((await sessoes.findBySessaoDidit(pendente))?.pendenteDeApagar).toBe(true)
+		didit.falharAoApagarUsuario = false
+		expect((await conferir.execute({ agora: new Date() }, SISTEMA)).apagadas).toBe(1)
+		expect(didit.usuariosApagados).toEqual([CLIENTE_ID])
+		expect((await sessoes.findBySessaoDidit(pendente))?.pendenteDeApagar).toBe(false)
 	})
 })

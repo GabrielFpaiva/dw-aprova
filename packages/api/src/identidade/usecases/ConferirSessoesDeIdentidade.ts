@@ -1,9 +1,9 @@
-import { logDaDecisaoQueNaoEntrou } from '@identidade/objects'
+import { apagarNaDidit, logDaDecisaoQueNaoEntrou } from '@identidade/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { SessaoDeIdentidadeRepository } from '@identidade/repositories'
 import { erroParaOLog } from '@shared/log/erroParaOLog'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
-import { ProvaDeVidaProvider } from '@shared/provaDeVida'
+import { falhaDaDiditInteira, ProvaDeVidaProvider } from '@shared/provaDeVida'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
@@ -16,9 +16,10 @@ const HORA_MS = 60 * 60 * 1000
 /** Por rodada: a rotina é diária e o volume é pequeno; o resto fica para amanhã. */
 const POR_RODADA = 50
 /**
- * O tempo da identidade na rotina (review do Codex na #300): o `pg_net` dá 60 s à `/rotinas/diaria` inteira, e cada
- * ida à Didit pode levar até 15 s (`AbortSignal.timeout` do adaptador). Nenhuma ida começa depois de 20 s: no pior
- * caso, a última termina perto de 35 s, e o resumo diário ainda cabe.
+ * O tempo da identidade na rotina (review do Codex na #300): o resumo diário das 8 h vem depois deste passo, e cada
+ * ida à Didit pode levar até 15 s (`AbortSignal.timeout` do adaptador). Nenhuma ida começa depois de 20 s. A última
+ * ainda pode aplicar uma decisão (reler a decisão, baixar até duas imagens e gravar no storage), então o atraso do
+ * resumo fica em menos de um minuto, e não em minutos. (O `pg_net` desistir não para a API: o trabalho termina.)
  */
 const ORCAMENTO_MS = 20_000
 
@@ -37,7 +38,7 @@ export const ConferirSessoesDeIdentidadeOutputSchema = z.object({
  * O passo da identidade na rotina diária (task 29, frente 4; plano P12):
  * - a sessão sem decisão há mais de uma hora (quem fechou o app, aviso que não chegou) é consultada e, se a Didit já
  *   decidiu, aplicada — inclusive a expirada ou abandonada, que também guarda imagem lá e sai dela na aplicação;
- * - a sessão decidida que não saiu da Didit é apagada de novo.
+ * - a sessão decidida que não saiu da Didit é apagada de novo, com o User do cliente (`apagarNaDidit`).
  *
  * Cada item que falha vai ao log e não para os outros. A falha de configuração do storage (J6) vai como ALERTA e a
  * sessão fica para a próxima rodada, sem ser apagada na Didit.
@@ -45,8 +46,9 @@ export const ConferirSessoesDeIdentidadeOutputSchema = z.object({
  * Review do Codex na #300:
  * - **A fila anda.** Cada ida à Didit fica registrada (`consultada_em`), e as duas filas começam pela que foi há mais
  *   tempo: a que não decidiu e a exclusão que falhou vão para o fim, e as de trás chegam a vez.
- * - **A Didit fora do ar para a rodada** na primeira falha dela, e nenhuma ida começa depois do orçamento: a rotina
- *   inteira tem 60 s.
+ * - **A Didit inteira fora do ar para a rodada** na primeira falha (`falhaDaDiditInteira`), e nenhuma ida começa
+ *   depois do orçamento. O 404 é da sessão (aberta com outra chave, apagada no console): ela vai para o fim e a rodada
+ *   segue (revisor da #300).
  * - **A falha do banco depois de a Didit apagar** conta como falha e segue; a próxima rodada repete a exclusão (o 404
  *   da Didit é sucesso) e registra.
  */
@@ -88,11 +90,14 @@ export class ConferirSessoesDeIdentidade extends Handler<
 			const lida = await tryCatchAsync(() => this.provaDeVida.decisao(s.sessaoDidit))
 			if (lida.data === null) {
 				contagem.falhas += 1
-				console.error(
-					`[identidade] a Didit não respondeu; a rodada para aqui (sessão ${s.id.value})\n${erroParaOLog(lida.error)}`,
-				)
 				await this.registrarIda(s.sessaoDidit, input.agora, ctx)
-				break
+				// a Didit inteira fora do ar para a rodada; o 404 é da sessão, e a rodada segue (revisor da #300)
+				const inteira = falhaDaDiditInteira(lida.error)
+				console.error(
+					`[identidade] ${inteira ? 'a Didit não respondeu; a rodada para aqui' : 'a Didit não achou a sessão'} (sessão ${s.id.value})\n${erroParaOLog(lida.error)}`,
+				)
+				if (inteira) break
+				continue
 			}
 			if (!lida.data.final) {
 				await this.registrarIda(s.sessaoDidit, input.agora, ctx)
@@ -113,7 +118,10 @@ export class ConferirSessoesDeIdentidade extends Handler<
 
 		for (const s of await this.sessoes.findPendentesDeApagar(porRodada)) {
 			if (!temTempo()) break
-			const r = await tryCatchAsync(() => this.provaDeVida.apagarSessao(s.sessaoDidit))
+			// a sessão e o User do cliente: só conta como apagada com os dois (revisor da #300)
+			const r = await tryCatchAsync(() =>
+				apagarNaDidit(this.provaDeVida, { sessaoDidit: s.sessaoDidit, clienteId: s.clienteId.value }),
+			)
 			if (r.error) {
 				contagem.falhas += 1
 				console.error(

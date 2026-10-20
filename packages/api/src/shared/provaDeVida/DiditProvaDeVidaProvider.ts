@@ -121,7 +121,8 @@ export class DiditProvaDeVidaProvider extends ProvaDeVidaProvider {
 			body: JSON.stringify({
 				workflow_id: this.workflow,
 				vendor_data: clienteId,
-				language: 'pt',
+				// o fluxo hospedado em português do Brasil (`pt` é o genérico; docs.didit.me, supported-languages)
+				language: 'pt-BR',
 				expected_details: { identification_number: cpf, id_country: 'BRA' },
 			}),
 		})
@@ -193,12 +194,29 @@ export class DiditProvaDeVidaProvider extends ProvaDeVidaProvider {
 		}
 	}
 
+	/**
+	 * O template do rosto sai junto (`retain_face_embeddings: false`), seja qual for a política do console: é o que os
+	 * termos prometem (revisor da #300).
+	 */
 	async apagarSessao(sessaoId: string): Promise<void> {
 		const r = await this.pedir(`/v3/session/${encodeURIComponent(sessaoId)}/delete/`, 'exclusao', {
 			method: 'DELETE',
+			body: JSON.stringify({ retain_face_embeddings: false }),
 		})
 		// 404 é a repetição de uma exclusão que já deu certo
 		if (!r.ok && r.status !== 404) throw indisponivel({ etapa: 'exclusao', status: r.status })
+	}
+
+	/**
+	 * `POST /v3/users/delete/` (docs.didit.me, management-api/users/delete): qualquer chave ativa da aplicação pode
+	 * chamar. O que não casa é pulado (`deleted: 0`), então repetir é seguro; o 503 não apaga nada e pede repetição.
+	 */
+	async apagarUsuario(clienteId: string): Promise<void> {
+		const r = await this.pedir('/v3/users/delete/', 'usuario', {
+			method: 'POST',
+			body: JSON.stringify({ vendor_data_list: [clienteId] }),
+		})
+		if (!r.ok) throw indisponivel({ etapa: 'usuario', status: r.status })
 	}
 
 	/** A assinatura, o `X-Timestamp` e o horário assinado no corpo (review do Codex na #300). */

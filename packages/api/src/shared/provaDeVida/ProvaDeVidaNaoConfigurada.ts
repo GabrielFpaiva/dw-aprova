@@ -41,6 +41,10 @@ export class ProvaDeVidaNaoConfigurada extends ProvaDeVidaProvider {
 		recusar()
 	}
 
+	async apagarUsuario(): Promise<void> {
+		recusar()
+	}
+
 	conferirAviso(): AvisoConferido | null {
 		return null
 	}

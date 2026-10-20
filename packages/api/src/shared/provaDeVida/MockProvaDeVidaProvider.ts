@@ -96,6 +96,9 @@ export class MockProvaDeVidaProvider extends ProvaDeVidaProvider {
 	readonly abertas: { clienteId: string; cpf: string; sessaoId: string }[] = []
 	readonly apagadas: string[] = []
 	falharAoApagar = false
+	/** Os Users (`vendor_data`) apagados, e a falha ao apagar (revisor da #300). */
+	readonly usuariosApagados: string[] = []
+	falharAoApagarUsuario = false
 	/** O documento que o aprovado devolve: o teste troca por uma imagem grande (J6). */
 	imagens: ImagensDoDocumento = { frente: DOCUMENTO_DE_TESTE, verso: null }
 	/** Quantas vezes a decisão foi pedida: prova o intervalo da consulta. */
@@ -133,6 +136,11 @@ export class MockProvaDeVidaProvider extends ProvaDeVidaProvider {
 	async apagarSessao(sessaoId: string): Promise<void> {
 		if (this.falharAoApagar) throw indisponivel('falharAoApagar')
 		this.apagadas.push(sessaoId)
+	}
+
+	async apagarUsuario(clienteId: string): Promise<void> {
+		if (this.falharAoApagarUsuario) throw indisponivel('falharAoApagarUsuario')
+		this.usuariosApagados.push(clienteId)
 	}
 
 	conferirAviso(corpoCru: string, cabecalhos: CabecalhosDoAviso, agora: Date): AvisoConferido | null {

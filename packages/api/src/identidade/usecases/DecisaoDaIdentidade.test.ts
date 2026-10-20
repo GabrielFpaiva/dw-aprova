@@ -101,6 +101,8 @@ describe('a decisão da Didit na jornada', () => {
 		didit.cenario = 'APROVADA'
 		didit.falharAoApagar = false
 		didit.apagadas.length = 0
+		didit.falharAoApagarUsuario = false
+		didit.usuariosApagados.length = 0
 		didit.imagens = { frente: DOCUMENTO_DE_TESTE, verso: null }
 		storage.enviados.clear()
 		storage.falharAoEnviar = null
@@ -421,6 +423,22 @@ describe('a decisão da Didit na jornada', () => {
 		expect(jornadaTravadaDeFora).toBe(true)
 		expect(await decisao).toEqual({ situacao: 'CONFIRMADO' })
 		expect(await estado()).toBe(EstadoJornada.IDENTIDADE_CONFIRMADA)
+	})
+
+	/** Revisor da #300: depois da decisão, o User do `vendor_data` também sai da Didit (os termos dizem "apaga tudo"). */
+	it('a decisão apaga na Didit a sessão e o User do cliente', async () => {
+		const sessao = await abrirSessao()
+		await consultar.execute({}, CTX)
+		expect(didit.apagadas).toEqual([sessao])
+		expect(didit.usuariosApagados).toEqual([CLIENTE_ID])
+		expect((await sessoes.findBySessaoDidit(sessao))?.pendenteDeApagar).toBe(false)
+	})
+
+	it('o User que não sai da Didit deixa a sessão pendente para a rotina', async () => {
+		const sessao = await abrirSessao()
+		didit.falharAoApagarUsuario = true
+		await consultar.execute({}, CTX)
+		expect((await sessoes.findBySessaoDidit(sessao))?.pendenteDeApagar).toBe(true)
 	})
 
 	it('a exclusão que falha deixa a sessão pendente para a rotina', async () => {

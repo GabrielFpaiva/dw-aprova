@@ -6,7 +6,12 @@ import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/en
 import { DocumentoRepository } from '@documento/repositories'
 import { type SessaoDeIdentidade, SITUACOES_DA_IDENTIDADE } from '@identidade/entities'
 import type { ApplicationErrors } from '@identidade/errors'
-import { arquivoRecusadoPeloStorage, montarPdfDoDocumento, resumoDaFalha } from '@identidade/objects'
+import {
+	apagarNaDidit,
+	arquivoRecusadoPeloStorage,
+	montarPdfDoDocumento,
+	resumoDaFalha,
+} from '@identidade/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { SessaoDeIdentidadeRepository } from '@identidade/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -154,7 +159,7 @@ export class AplicarDecisaoDaIdentidade extends Handler<
 		const { situacao, aplicada } = decisao
 		if (documento && documento.situacao === SituacaoDocumento.ENVIANDO)
 			await this.removerArquivo(documento.chave)
-		if (aplicada) await this.apagarNaDidit(input.sessaoDidit, ctx)
+		if (aplicada) await this.apagarDaDidit(lida, ctx)
 		return { situacao }
 	}
 
@@ -222,8 +227,12 @@ export class AplicarDecisaoDaIdentidade extends Handler<
 		}
 	}
 
-	private async apagarNaDidit(sessaoDidit: string, ctx: ExecutionContext): Promise<void> {
-		const apagou = await tryCatchAsync(() => this.provaDeVida.apagarSessao(sessaoDidit))
+	/** A sessão e o User do cliente (`apagarNaDidit`); o que falhar, a rotina diária repete. */
+	private async apagarDaDidit(lida: SessaoDeIdentidade, ctx: ExecutionContext): Promise<void> {
+		const sessaoDidit = lida.sessaoDidit
+		const apagou = await tryCatchAsync(() =>
+			apagarNaDidit(this.provaDeVida, { sessaoDidit, clienteId: lida.clienteId.value }),
+		)
 		if (apagou.error) return // a rotina diária tenta de novo (PR D)
 		await this.withTransaction(ctx, async tx => {
 			const sessao = await this.sessoes.findBySessaoDiditForUpdate(sessaoDidit, tx)

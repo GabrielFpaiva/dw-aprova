@@ -3,6 +3,7 @@ import { erroParaOLog } from '@shared/log/erroParaOLog'
 import type { BaseError } from '@shared/types/BaseError'
 import { assinarAviso } from './assinatura'
 import { DiditProvaDeVidaProvider, MAIOR_IMAGEM_DA_DIDIT_BYTES } from './DiditProvaDeVidaProvider'
+import { falhaDaDiditInteira } from './ProvaDeVidaErrors'
 
 type Chamada = { url: string; init?: RequestInit }
 const antes = { ...process.env }
@@ -78,7 +79,8 @@ describe('DiditProvaDeVidaProvider', () => {
 		expect(JSON.parse(String(c?.init?.body))).toEqual({
 			workflow_id: '11111111-2222-3333-4444-555555555555',
 			vendor_data: 'c-1',
-			language: 'pt',
+			// o fluxo hospedado em português do Brasil (revisor da #300: `pt` é o português genérico)
+			language: 'pt-BR',
 			expected_details: { identification_number: '52998224725', id_country: 'BRA' },
 		})
 		// toda chamada tem prazo que corta o pedido de verdade (revisão do plano, J12)
@@ -234,6 +236,60 @@ describe('DiditProvaDeVidaProvider', () => {
 		expect(await codigo(didit.apagarSessao('s'))).toBe('PROVA_DE_VIDA_INDISPONIVEL')
 		expect(chamadas[0]?.url).toBe('https://verification.didit.me/v3/session/s/delete/')
 		expect(chamadas[0]?.init?.method).toBe('DELETE')
+		// o template do rosto sai junto, seja qual for a política do console (o que os termos prometem)
+		expect(JSON.parse(String(chamadas[0]?.init?.body))).toEqual({ retain_face_embeddings: false })
+	})
+
+	/**
+	 * Revisor da #300: apagar a sessão não apaga o User do `vendor_data`, que guarda o nome e a data de nascimento lidos
+	 * do documento. `POST /v3/users/delete/` (docs.didit.me, management-api/users/delete): qualquer chave ativa da
+	 * aplicação; o que não casa é pulado (`deleted: 0`), sem 404.
+	 */
+	it('apagar o User do cliente: o vendor_data na lista; 200 passa, mesmo sem nada apagado; 503 lança', async () => {
+		respostas.push(json({ deleted: 1 }), json({ deleted: 0 }), json({}, 503))
+		await didit.apagarUsuario('c-1')
+		await didit.apagarUsuario('c-1')
+		expect(await codigo(didit.apagarUsuario('c-1'))).toBe('PROVA_DE_VIDA_INDISPONIVEL')
+		expect(chamadas[0]?.url).toBe('https://verification.didit.me/v3/users/delete/')
+		expect(chamadas[0]?.init?.method).toBe('POST')
+		expect(new Headers(chamadas[0]?.init?.headers).get('x-api-key')).toBe('chave')
+		expect(JSON.parse(String(chamadas[0]?.init?.body))).toEqual({ vendor_data_list: ['c-1'] })
+	})
+
+	/** Revisor da #300 (J12): cada pedido leva o prazo que corta de verdade, não só o primeiro. */
+	it('toda chamada leva o AbortSignal: sessão, decisão, imagem, exclusão e User', async () => {
+		respostas.push(
+			json({ session_id: 's', url: 'https://verify.didit.me/session/t' }, 201),
+			decisao('Approved'),
+			decisao('Approved'),
+			new Response(new Uint8Array([1, 2, 3])),
+			json({}),
+			json({ deleted: 1 }),
+		)
+		await didit.abrirSessao({ clienteId: 'c', cpf: '1' })
+		await didit.decisao('s')
+		await didit.baixarDocumento('s')
+		await didit.apagarSessao('s')
+		await didit.apagarUsuario('c')
+		expect(chamadas).toHaveLength(6)
+		for (const c of chamadas) expect(c.init?.signal).toBeInstanceOf(AbortSignal)
+	})
+
+	/**
+	 * Revisor da #300: o 404 é da sessão (aberta com outra chave, apagada no console), não da Didit inteira. A rotina
+	 * para só no que é da Didit inteira: sem status (rede, tempo), 401, 403, 429 e 5xx.
+	 */
+	it('a falha da Didit inteira e a de uma sessão só', async () => {
+		const falha = async (r: Response | (() => Promise<Response>)) => {
+			respostas.push(r)
+			return didit.decisao('s').catch(e => e)
+		}
+		expect(falhaDaDiditInteira(await falha(json({}, 404)))).toBe(false)
+		expect(falhaDaDiditInteira(await falha(json({}, 400)))).toBe(false)
+		for (const status of [401, 403, 429, 500, 503])
+			expect(falhaDaDiditInteira(await falha(json({}, status)))).toBe(true)
+		expect(falhaDaDiditInteira(await falha(() => Promise.reject(new TypeError('fetch failed'))))).toBe(true)
+		expect(falhaDaDiditInteira(new Error('outra coisa'))).toBe(false)
 	})
 
 	it('confere o aviso com o DIDIT_WEBHOOK_SECRET (o HMAC de um corpo e de um segredo fixos)', () => {
