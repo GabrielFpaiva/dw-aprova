@@ -21017,7 +21017,7 @@
               "fill": "$ink-soft",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "São dois passos simples: uma foto do seu documento e uma foto do seu rosto.",
+              "content": "A verificação abre numa tela da Didit, a empresa que confere documento e rosto para a DW.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
               "fontSize": 17,
@@ -21072,24 +21072,45 @@
                       "content": "Não vendemos nem repassamos suas informações."
                     }
                   }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "DOrtv",
+              "name": "Aceite do rosto",
+              "width": "fill_container",
+              "gap": 13,
+              "padding": [
+                4,
+                0,
+                0,
+                0
+              ],
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "KUjuo",
+                  "name": "Caixa de Marcar",
+                  "width": 26,
+                  "height": 26,
+                  "fill": "$bg-warm",
+                  "cornerRadius": 7,
+                  "stroke": "$ink",
+                  "strokeWidth": 2
                 },
                 {
-                  "id": "Sscyj",
-                  "type": "ref",
-                  "ref": "FYSD8",
-                  "name": "Motivo — Leva cerca de dois minutos",
+                  "type": "text",
+                  "id": "GSyPW",
+                  "name": "Texto",
+                  "fill": "$ink",
+                  "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "descendants": {
-                    "PulB8": {
-                      "icon": "clock-3"
-                    },
-                    "pdyYV": {
-                      "content": "Leva cerca de dois minutos"
-                    },
-                    "wv3iT": {
-                      "content": "Você faz tudo por aqui, sem sair de casa."
-                    }
-                  }
+                  "content": "Autorizo a DW e a Didit a usar a foto do meu documento e do meu rosto só para confirmar que sou eu.",
+                  "lineHeight": 1.45,
+                  "fontFamily": "$font",
+                  "fontSize": 17,
+                  "fontWeight": "normal"
                 }
               ]
             }
@@ -21116,14 +21137,14 @@
           ],
           "children": [
             {
-              "id": "OQEh1",
+              "id": "FuKRx",
               "type": "ref",
-              "ref": "YNOPv",
-              "name": "CTA",
+              "ref": "NFhlI",
+              "name": "CTA bloqueado",
               "width": "fill_container",
               "descendants": {
-                "FBgdH": {
-                  "content": "Confirmar minha identidade"
+                "SmcsC": {
+                  "content": "Começar"
                 }
               }
             }
@@ -21134,9 +21155,9 @@
     {
       "type": "frame",
       "id": "zheKP",
-      "x": 450,
-      "y": 6200,
-      "name": "04B · Documento de identidade",
+      "x": -450,
+      "y": 2500,
+      "name": "04B · Documento de identidade — fora do fluxo (task 29, frente 4)",
       "clip": true,
       "width": 390,
       "height": 844,
@@ -21334,9 +21355,9 @@
     {
       "type": "frame",
       "id": "THjnw",
-      "x": 900,
-      "y": 6200,
-      "name": "04C · Documento capturado",
+      "x": -900,
+      "y": 2500,
+      "name": "04C · Documento capturado — fora do fluxo (task 29, frente 4)",
       "clip": true,
       "width": 390,
       "height": 844,
@@ -21576,9 +21597,9 @@
     {
       "type": "frame",
       "id": "DqZ8O",
-      "x": 1350,
-      "y": 6200,
-      "name": "04D · Confirmação facial — preparando",
+      "x": -1350,
+      "y": 2500,
+      "name": "04D · Confirmação facial — preparando — fora do fluxo (task 29, frente 4)",
       "clip": true,
       "width": 390,
       "height": 844,
@@ -21737,7 +21758,7 @@
       "id": "xfsxh",
       "x": 1800,
       "y": 6200,
-      "name": "04E · Confirmação facial — capturando",
+      "name": "04E · Identidade — confirmando",
       "clip": true,
       "width": 390,
       "height": 844,
@@ -21785,7 +21806,7 @@
               "fill": "$ink",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Ficou ótimo. Segure assim",
+              "content": "Estamos confirmando sua identidade",
               "lineHeight": 1.15,
               "fontFamily": "$font",
               "fontSize": 30,
@@ -21799,93 +21820,55 @@
               "fill": "$ink-soft",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Estamos confirmando seu rosto agora. Não precisa fazer mais nada.",
+              "content": "Leva poucos segundos. Não feche o aplicativo.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
               "fontSize": 17,
               "fontWeight": "normal"
             },
             {
-              "id": "kX8q3",
-              "type": "ref",
-              "ref": "J5NLw3",
-              "name": "Câmera — capturando",
-              "width": 342,
-              "height": 340,
-              "descendants": {
-                "QadzZ": {
-                  "stroke": "#2E9D45"
-                },
-                "e4BKDl": {
-                  "enabled": true
-                }
-              }
-            },
-            {
               "type": "frame",
-              "id": "K9i8EA",
-              "name": "Progresso",
+              "id": "yukFP",
+              "name": "Anel de espera",
               "width": "fill_container",
+              "height": 300,
               "layout": "vertical",
-              "gap": 10,
-              "padding": [
-                4,
-                0,
-                0,
-                0
-              ],
+              "justifyContent": "center",
+              "alignItems": "center",
               "children": [
                 {
                   "type": "frame",
-                  "id": "G6m8S",
-                  "name": "Trilha",
-                  "clip": true,
-                  "width": "fill_container",
-                  "height": 8,
-                  "fill": "$surface-warm",
-                  "cornerRadius": 999,
+                  "id": "FBxt2",
+                  "name": "Anel",
+                  "width": 200,
+                  "height": 200,
+                  "layout": "none",
                   "children": [
                     {
-                      "type": "rectangle",
-                      "cornerRadius": 999,
-                      "id": "ZM3D3",
-                      "name": "Preenchido",
-                      "fill": {
-                        "type": "gradient",
-                        "gradientType": "linear",
-                        "enabled": true,
-                        "rotation": 120,
-                        "size": {
-                          "height": 1
-                        },
-                        "colors": [
-                          {
-                            "color": "#97D700",
-                            "position": 0
-                          },
-                          {
-                            "color": "#2E9D45",
-                            "position": 1
-                          }
-                        ]
-                      },
-                      "width": 238,
-                      "height": 8
+                      "type": "ellipse",
+                      "id": "S8vPMu",
+                      "x": 0,
+                      "y": 0,
+                      "name": "Trilha",
+                      "innerRadius": 0.92,
+                      "fill": "$divider",
+                      "width": 200,
+                      "height": 200
+                    },
+                    {
+                      "type": "ellipse",
+                      "id": "Z3DImm",
+                      "x": 0,
+                      "y": 0,
+                      "name": "Arco girando",
+                      "innerRadius": 0.92,
+                      "startAngle": 90,
+                      "sweepAngle": -120,
+                      "fill": "$green",
+                      "width": 200,
+                      "height": 200
                     }
                   ]
-                },
-                {
-                  "type": "text",
-                  "id": "AqyEB",
-                  "name": "Texto",
-                  "fill": "$ink-soft",
-                  "textGrowth": "fixed-width",
-                  "width": "fill_container",
-                  "content": "Quase lá — mantenha o rosto no círculo.",
-                  "lineHeight": 1.4,
-                  "fontFamily": "$font",
-                  "fontSize": 15,
-                  "fontWeight": "600"
                 }
               ]
             }
@@ -21897,42 +21880,15 @@
           "name": "Espaco",
           "width": "fill_container",
           "height": "fill_container"
-        },
-        {
-          "type": "frame",
-          "id": "CX8Dr",
-          "name": "Acoes",
-          "width": "fill_container",
-          "layout": "vertical",
-          "padding": [
-            0,
-            24,
-            28,
-            24
-          ],
-          "children": [
-            {
-              "id": "u4q13C",
-              "type": "ref",
-              "ref": "NFhlI",
-              "name": "Estado",
-              "width": "fill_container",
-              "descendants": {
-                "SmcsC": {
-                  "content": "Confirmando…"
-                }
-              }
-            }
-          ]
         }
       ]
     },
     {
       "type": "frame",
       "id": "tPzw6",
-      "x": 2250,
-      "y": 6200,
-      "name": "04F · Confirmação facial — concluída",
+      "x": -1800,
+      "y": 2500,
+      "name": "04F · Confirmação facial — concluída — fora do fluxo (task 29, frente 4)",
       "clip": true,
       "width": 390,
       "height": 844,
@@ -22888,9 +22844,9 @@
     {
       "type": "frame",
       "id": "IqsYK",
-      "x": 450,
-      "y": 7200,
-      "name": "05D · Documentos para autônomo",
+      "x": -2250,
+      "y": 2500,
+      "name": "05D · Documentos para autônomo — fora do fluxo (task 29, frente 4)",
       "clip": true,
       "width": 390,
       "height": 844,
@@ -24594,7 +24550,7 @@
       "id": "kiKGu",
       "x": 4065,
       "y": 6200,
-      "name": "04H · Confirmação facial — não deu certo",
+      "name": "04H · Identidade — rosto não confirmado",
       "clip": true,
       "width": 390,
       "height": 844,
@@ -24642,7 +24598,7 @@
               "fill": "$ink",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Vamos tentar de novo",
+              "content": "Não conseguimos confirmar seu rosto",
               "lineHeight": 1.15,
               "fontFamily": "$font",
               "fontSize": 30,
@@ -24656,31 +24612,46 @@
               "fill": "$ink-soft",
               "textGrowth": "fixed-width",
               "width": "fill_container",
-              "content": "Não conseguimos reconhecer seu rosto dessa vez. Costuma ser a luz ou o celular se mexendo.",
+              "content": "Costuma ser a luz. Tente num lugar claro, sem óculos escuros nem boné.",
               "lineHeight": 1.45,
               "fontFamily": "$font",
               "fontSize": 17,
               "fontWeight": "normal"
             },
             {
-              "id": "nBYRD",
-              "type": "ref",
-              "ref": "J5NLw3",
-              "name": "Câmera — não reconhecida",
-              "width": 342,
-              "height": 340,
-              "descendants": {
-                "QadzZ": {
-                  "stroke": "$ph-deep"
-                },
-                "i8UAH": {
-                  "enabled": true,
-                  "fill": "$navy"
-                },
-                "jY7aK": {
-                  "icon": "rotate-ccw"
+              "type": "frame",
+              "id": "KqcdY",
+              "name": "Ilustracao",
+              "width": "fill_container",
+              "height": 200,
+              "layout": "vertical",
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "uJFGh",
+                  "name": "Circulo",
+                  "width": 128,
+                  "height": 128,
+                  "fill": "$warn-soft",
+                  "cornerRadius": 999,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "hN8WF",
+                      "name": "Icone",
+                      "width": 56,
+                      "height": 56,
+                      "icon": "scan-face",
+                      "library": "lucide",
+                      "fill": "$warn-text"
+                    }
+                  ]
                 }
-              }
+              ]
             },
             {
               "type": "frame",
@@ -24783,7 +24754,7 @@
               "id": "pb0KH",
               "name": "Ajuda",
               "fill": "$ink-soft",
-              "content": "Falar com minha corretora",
+              "content": "Falar com a DW",
               "fontFamily": "$font",
               "fontSize": 16,
               "fontWeight": "600"
@@ -25048,7 +25019,8 @@
                               "fill": "#829AB1",
                               "content": "Buscar cliente por nome ou CPF",
                               "fontFamily": "Inter",
-                              "fontSize": 14
+                              "fontSize": 14,
+                              "fontWeight": "normal"
                             }
                           ]
                         }
@@ -25539,7 +25511,8 @@
                           "fill": "#829AB1",
                           "content": "Buscar por nome, CPF ou telefone",
                           "fontFamily": "Inter",
-                          "fontSize": 14
+                          "fontSize": 14,
+                          "fontWeight": "normal"
                         }
                       ]
                     },
@@ -26076,7 +26049,8 @@
                           "fill": "#829AB1",
                           "content": "Explique ao cliente o que precisa ser reenviado...",
                           "fontFamily": "Inter",
-                          "fontSize": 14
+                          "fontSize": 14,
+                          "fontWeight": "normal"
                         }
                       ]
                     },
@@ -28149,6 +28123,827 @@
                   "content": "Iniciar análise"
                 }
               }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "wuuc0",
+      "x": 450,
+      "y": 6200,
+      "name": "04A · Identidade — aceite marcado",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "PUaia",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "id": "OMta3",
+          "type": "ref",
+          "ref": "Z3qyw",
+          "name": "App Bar",
+          "width": "fill_container",
+          "descendants": {
+            "sk7Mo": {
+              "content": "Etapa 1 de 3"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "q8Npcl",
+          "name": "Conteudo",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": [
+            8,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "id": "VfUZR",
+              "type": "ref",
+              "ref": "uLbYO",
+              "name": "Mascote — pose escudo",
+              "width": 342,
+              "height": 186
+            },
+            {
+              "type": "text",
+              "id": "AmKn4",
+              "name": "Titulo",
+              "fill": "$ink",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Agora vamos confirmar que é você",
+              "lineHeight": 1.15,
+              "fontFamily": "$font",
+              "fontSize": 32,
+              "fontWeight": "700",
+              "letterSpacing": -0.7
+            },
+            {
+              "type": "text",
+              "id": "D7tfW",
+              "name": "Apoio",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "A verificação abre numa tela da Didit, a empresa que confere documento e rosto para a DW.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 17,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "D5wYKl",
+              "name": "Motivos",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 16,
+              "padding": [
+                6,
+                0,
+                0,
+                0
+              ],
+              "children": [
+                {
+                  "id": "Q52VLc",
+                  "type": "ref",
+                  "ref": "FYSD8",
+                  "name": "Motivo — Sua conta fica só sua",
+                  "width": "fill_container",
+                  "descendants": {
+                    "PulB8": {
+                      "icon": "shield-check"
+                    },
+                    "pdyYV": {
+                      "content": "Sua conta fica só sua"
+                    },
+                    "wv3iT": {
+                      "content": "Ninguém usa o seu CPF no seu lugar."
+                    }
+                  }
+                },
+                {
+                  "id": "K0TQ8O",
+                  "type": "ref",
+                  "ref": "FYSD8",
+                  "name": "Motivo — Seus dados ficam protegidos",
+                  "width": "fill_container",
+                  "descendants": {
+                    "PulB8": {
+                      "icon": "lock"
+                    },
+                    "pdyYV": {
+                      "content": "Seus dados ficam protegidos"
+                    },
+                    "wv3iT": {
+                      "content": "Não vendemos nem repassamos suas informações."
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "yvcU7",
+              "name": "Aceite do rosto",
+              "width": "fill_container",
+              "gap": 13,
+              "padding": [
+                4,
+                0,
+                0,
+                0
+              ],
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "VFbra",
+                  "name": "Caixa de Marcar",
+                  "width": 26,
+                  "height": 26,
+                  "fill": "$green-dark",
+                  "cornerRadius": 7,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "gs0Dw",
+                      "name": "Marca",
+                      "width": 18,
+                      "height": 18,
+                      "icon": "check",
+                      "library": "lucide",
+                      "fill": "#FFFFFF"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "SpuWF",
+                  "name": "Texto",
+                  "fill": "$ink",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Autorizo a DW e a Didit a usar a foto do meu documento e do meu rosto só para confirmar que sou eu.",
+                  "lineHeight": 1.45,
+                  "fontFamily": "$font",
+                  "fontSize": 17,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "ZhuDM",
+          "name": "Espaco",
+          "width": "fill_container",
+          "height": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "G2xqdl",
+          "name": "Acoes",
+          "width": "fill_container",
+          "layout": "vertical",
+          "padding": [
+            0,
+            24,
+            28,
+            24
+          ],
+          "children": [
+            {
+              "id": "BQrRE",
+              "type": "ref",
+              "ref": "YNOPv",
+              "name": "CTA",
+              "width": "fill_container",
+              "descendants": {
+                "FBgdH": {
+                  "content": "Começar"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "u3Utw",
+      "x": 2250,
+      "y": 6200,
+      "name": "04E · Identidade — demorou",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "u8uQf",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "id": "Y0ockp",
+          "type": "ref",
+          "ref": "Z3qyw",
+          "name": "App Bar",
+          "width": "fill_container",
+          "descendants": {
+            "sk7Mo": {
+              "content": "Etapa 1 de 3"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "u8DZz",
+          "name": "Conteudo",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": [
+            10,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "DUk4q",
+              "name": "Titulo",
+              "fill": "$ink",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Ainda estamos confirmando",
+              "lineHeight": 1.15,
+              "fontFamily": "$font",
+              "fontSize": 30,
+              "fontWeight": "700",
+              "letterSpacing": -0.6
+            },
+            {
+              "type": "text",
+              "id": "ENHnm",
+              "name": "Apoio",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "A gente avisa por e-mail quando sair. Enquanto isso, veja os imóveis.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 17,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "d7FzY",
+              "name": "Anel de espera",
+              "width": "fill_container",
+              "height": 300,
+              "layout": "vertical",
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "EQ19l",
+                  "name": "Anel",
+                  "width": 200,
+                  "height": 200,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "ellipse",
+                      "id": "PbljT",
+                      "x": 0,
+                      "y": 0,
+                      "name": "Trilha",
+                      "innerRadius": 0.92,
+                      "fill": "$divider",
+                      "width": 200,
+                      "height": 200
+                    },
+                    {
+                      "type": "ellipse",
+                      "id": "keqaG",
+                      "x": 0,
+                      "y": 0,
+                      "name": "Arco girando",
+                      "innerRadius": 0.92,
+                      "startAngle": 90,
+                      "sweepAngle": -120,
+                      "fill": "$green",
+                      "width": 200,
+                      "height": 200
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "G8la0",
+          "name": "Espaco",
+          "width": "fill_container",
+          "height": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "xRYZf",
+          "name": "Acoes",
+          "width": "fill_container",
+          "layout": "vertical",
+          "padding": [
+            0,
+            24,
+            28,
+            24
+          ],
+          "children": [
+            {
+              "id": "fr0tF",
+              "type": "ref",
+              "ref": "YNOPv",
+              "name": "CTA",
+              "width": "fill_container",
+              "descendants": {
+                "FBgdH": {
+                  "content": "Ver os imóveis"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "ExqfG",
+      "x": 4515,
+      "y": 6200,
+      "name": "04H · Identidade — documento não confirmado",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "CWzR8",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "id": "D2IeQ",
+          "type": "ref",
+          "ref": "Z3qyw",
+          "name": "App Bar",
+          "width": "fill_container",
+          "descendants": {
+            "sk7Mo": {
+              "content": "Etapa 1 de 3"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "FYd94",
+          "name": "Conteudo",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": [
+            10,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "w385L6",
+              "name": "Titulo",
+              "fill": "$ink",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Não conseguimos ler seu documento",
+              "lineHeight": 1.15,
+              "fontFamily": "$font",
+              "fontSize": 30,
+              "fontWeight": "700",
+              "letterSpacing": -0.6
+            },
+            {
+              "type": "text",
+              "id": "HkxIk",
+              "name": "Apoio",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Use o RG ou a CNH, com a foto à vista e sem reflexo.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 17,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "ncMKR",
+              "name": "Ilustracao",
+              "width": "fill_container",
+              "height": 200,
+              "layout": "vertical",
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "U6zoHE",
+                  "name": "Circulo",
+                  "width": 128,
+                  "height": 128,
+                  "fill": "$warn-soft",
+                  "cornerRadius": 999,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "ylV9f",
+                      "name": "Icone",
+                      "width": 56,
+                      "height": 56,
+                      "icon": "id-card",
+                      "library": "lucide",
+                      "fill": "$warn-text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "qCLY1",
+              "name": "Dicas",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 12,
+              "children": [
+                {
+                  "id": "ugY1d",
+                  "type": "ref",
+                  "ref": "OqVLo",
+                  "name": "Dica — Fique de frente para uma luz",
+                  "width": "fill_container",
+                  "descendants": {
+                    "VFQ7z": {
+                      "icon": "id-card",
+                      "fill": "$navy"
+                    },
+                    "L2jngh": {
+                      "content": "Use o RG ou a CNH, fora do plástico"
+                    }
+                  }
+                },
+                {
+                  "id": "uJlGQ",
+                  "type": "ref",
+                  "ref": "OqVLo",
+                  "name": "Dica — Tire óculos escuros, boné ou máscara",
+                  "width": "fill_container",
+                  "descendants": {
+                    "VFQ7z": {
+                      "icon": "sun",
+                      "fill": "$navy"
+                    },
+                    "L2jngh": {
+                      "content": "Num lugar claro, sem reflexo na foto"
+                    }
+                  }
+                },
+                {
+                  "id": "C1uAsK",
+                  "type": "ref",
+                  "ref": "OqVLo",
+                  "name": "Dica — Segure o celular na altura dos olhos",
+                  "width": "fill_container",
+                  "descendants": {
+                    "VFQ7z": {
+                      "icon": "scan",
+                      "fill": "$navy"
+                    },
+                    "L2jngh": {
+                      "content": "Com o documento inteiro na tela"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "h9MgE2",
+          "name": "Espaco",
+          "width": "fill_container",
+          "height": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "xnc9e",
+          "name": "Acoes",
+          "width": "fill_container",
+          "height": 141,
+          "layout": "vertical",
+          "gap": 14,
+          "padding": [
+            0,
+            24,
+            28,
+            24
+          ],
+          "justifyContent": "end",
+          "alignItems": "center",
+          "children": [
+            {
+              "id": "FCPXl",
+              "type": "ref",
+              "ref": "YNOPv",
+              "name": "CTA",
+              "width": "fill_container",
+              "descendants": {
+                "FBgdH": {
+                  "content": "Tentar de novo"
+                }
+              }
+            },
+            {
+              "type": "text",
+              "id": "XrtrI",
+              "name": "Ajuda",
+              "fill": "$ink-soft",
+              "content": "Falar com a DW",
+              "fontFamily": "$font",
+              "fontSize": 16,
+              "fontWeight": "600"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "O4di3H",
+      "x": 4965,
+      "y": 6200,
+      "name": "04H · Identidade — tentativas esgotadas",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "F6KYCM",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "id": "kUrK8",
+          "type": "ref",
+          "ref": "Z3qyw",
+          "name": "App Bar",
+          "width": "fill_container",
+          "descendants": {
+            "sk7Mo": {
+              "content": "Etapa 1 de 3"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "WeHDQ",
+          "name": "Conteudo",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": [
+            10,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "E3fSl",
+              "name": "Titulo",
+              "fill": "$ink",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Você já tentou muitas vezes hoje",
+              "lineHeight": 1.15,
+              "fontFamily": "$font",
+              "fontSize": 30,
+              "fontWeight": "700",
+              "letterSpacing": -0.6
+            },
+            {
+              "type": "text",
+              "id": "JKgHR",
+              "name": "Apoio",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Fale com a DW pelo WhatsApp para continuar.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 17,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "f6io9T",
+              "name": "Ilustracao",
+              "width": "fill_container",
+              "height": 200,
+              "layout": "vertical",
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "P6HO0",
+                  "name": "Circulo",
+                  "width": 128,
+                  "height": 128,
+                  "fill": "$warn-soft",
+                  "cornerRadius": 999,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "ftqtn",
+                      "name": "Icone",
+                      "width": 56,
+                      "height": 56,
+                      "icon": "clock-3",
+                      "library": "lucide",
+                      "fill": "$warn-text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "YrnWk",
+              "x": 24,
+              "y": 378,
+              "name": "Dicas",
+              "enabled": false,
+              "width": "fill_container(342)",
+              "layout": "vertical",
+              "gap": 12,
+              "children": [
+                {
+                  "id": "P2JjCY",
+                  "type": "ref",
+                  "ref": "OqVLo",
+                  "name": "Dica — Fique de frente para uma luz",
+                  "width": "fill_container",
+                  "descendants": {
+                    "VFQ7z": {
+                      "icon": "sun",
+                      "fill": "$navy"
+                    },
+                    "L2jngh": {
+                      "content": "Fique de frente para uma luz"
+                    }
+                  }
+                },
+                {
+                  "id": "qXpxY",
+                  "type": "ref",
+                  "ref": "OqVLo",
+                  "name": "Dica — Tire óculos escuros, boné ou máscara",
+                  "width": "fill_container",
+                  "descendants": {
+                    "VFQ7z": {
+                      "icon": "glasses",
+                      "fill": "$navy"
+                    },
+                    "L2jngh": {
+                      "content": "Tire óculos escuros, boné ou máscara"
+                    }
+                  }
+                },
+                {
+                  "id": "lPGaw",
+                  "type": "ref",
+                  "ref": "OqVLo",
+                  "name": "Dica — Segure o celular na altura dos olhos",
+                  "width": "fill_container",
+                  "descendants": {
+                    "VFQ7z": {
+                      "icon": "smartphone",
+                      "fill": "$navy"
+                    },
+                    "L2jngh": {
+                      "content": "Segure o celular na altura dos olhos"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "tzSy2",
+          "name": "Espaco",
+          "width": "fill_container",
+          "height": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "JZMMx",
+          "name": "Acoes",
+          "width": "fill_container",
+          "height": 141,
+          "layout": "vertical",
+          "gap": 14,
+          "padding": [
+            0,
+            24,
+            28,
+            24
+          ],
+          "justifyContent": "end",
+          "alignItems": "center",
+          "children": [
+            {
+              "id": "EjBaE",
+              "type": "ref",
+              "ref": "YNOPv",
+              "name": "CTA",
+              "width": "fill_container",
+              "descendants": {
+                "FBgdH": {
+                  "content": "Falar com a DW"
+                }
+              }
+            },
+            {
+              "type": "text",
+              "id": "l9Bhds",
+              "x": 136,
+              "y": 91,
+              "name": "Ajuda",
+              "enabled": false,
+              "fill": "$ink-soft",
+              "content": "Falar com a DW",
+              "fontFamily": "$font",
+              "fontSize": 16,
+              "fontWeight": "600"
             }
           ]
         }
