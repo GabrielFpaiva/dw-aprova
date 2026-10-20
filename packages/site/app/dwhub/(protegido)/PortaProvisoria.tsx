@@ -1,6 +1,7 @@
 'use client'
 
-import { Building2, LayoutDashboard, LogOut } from 'lucide-react'
+import { LayoutDashboard, LogOut } from 'lucide-react'
+import Image from 'next/image'
 import { useEffect, useState } from 'react'
 import { obterClienteAuth, sair } from '../../../lib/auth'
 import { papelLegivel } from '../../../lib/papeis'
@@ -92,7 +93,7 @@ export function PortaProvisoria() {
 			<aside className="hub-sidebar">
 				<div className="hub-marca">
 					<span className="hub-marca-icone">
-						<Building2 size={18} />
+						<Image src="/brand/selo.png" alt="" width={32} height={32} />
 					</span>
 					<span>DW HUB</span>
 				</div>

@@ -1,7 +1,7 @@
 'use client'
 
-import { Building2 } from 'lucide-react'
 import { motion } from 'motion/react'
+import Image from 'next/image'
 
 /** Quanto a splash ainda precisa ficar para cumprir o mínimo, em ms. */
 export function esperaDaSplash(inicio: number, agora: number, minimo: number): number {
@@ -34,7 +34,7 @@ export function SplashDoHub() {
 					animate={{ scale: [1, 1.06, 1] }}
 					transition={{ duration: 1.6, repeat: Number.POSITIVE_INFINITY, ease: 'easeInOut' }}
 				>
-					<Building2 size={26} />
+					<Image src="/brand/selo.png" alt="" width={52} height={52} />
 				</motion.span>
 				<span className="dwhub-splash-nome">DW HUB</span>
 			</motion.div>
