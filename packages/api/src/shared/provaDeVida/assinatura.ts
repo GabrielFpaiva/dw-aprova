@@ -27,6 +27,24 @@ export function avisoAssinado(
 }
 
 /**
+ * O `timestamp` do corpo (assinado, e renovado a cada nova tentativa da Didit) dentro da mesma tolerância do
+ * `X-Timestamp`, que não é assinado: sem isto, um aviso capturado voltaria para sempre com um cabeçalho de agora
+ * (review do Codex na #300). Corpo sem o `timestamp` não passa: o envelope da Didit sempre o traz.
+ */
+export function corpoRecente(corpoCru: string, agora: Date): boolean {
+	try {
+		const enviadoEm = (JSON.parse(corpoCru) as { timestamp?: unknown } | null)?.timestamp
+		return (
+			typeof enviadoEm === 'number' &&
+			Number.isFinite(enviadoEm) &&
+			Math.abs(agora.getTime() / 1000 - enviadoEm) <= TOLERANCIA_DO_AVISO_EM_SEGUNDOS
+		)
+	} catch {
+		return false
+	}
+}
+
+/**
  * Só a sessão e o evento: o resto do corpo (a `decision`) não é lido, a API busca a decisão pela API. O aviso assinado
  * sem os dois é de outro tipo, e é ignorado (J7).
  */

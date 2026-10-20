@@ -6,7 +6,12 @@ import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/en
 import { DocumentoRepository } from '@documento/repositories'
 import { type SessaoDeIdentidade, SITUACOES_DA_IDENTIDADE } from '@identidade/entities'
 import type { ApplicationErrors } from '@identidade/errors'
-import { arquivoRecusadoPeloStorage, montarPdfDoDocumento, resumoDaFalha } from '@identidade/objects'
+import {
+	apagarNaDidit,
+	arquivoRecusadoPeloStorage,
+	montarPdfDoDocumento,
+	resumoDaFalha,
+} from '@identidade/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { SessaoDeIdentidadeRepository } from '@identidade/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -31,7 +36,12 @@ export const AplicarDecisaoDaIdentidadeInputSchema = z.object({
 })
 export const AplicarDecisaoDaIdentidadeOutputSchema = z.object({ situacao: z.enum(SITUACOES_DA_IDENTIDADE) })
 
-const SEM_DOCUMENTO = new Set(['DOCUMENTO_SEM_IMAGEM', 'IMAGEM_DO_DOCUMENTO_INVALIDA'])
+/** O documento que não se guarda: tentar de novo daria o mesmo erro (P8, J6). */
+const SEM_DOCUMENTO = new Set([
+	'DOCUMENTO_SEM_IMAGEM',
+	'IMAGEM_DO_DOCUMENTO_INVALIDA',
+	'IMAGEM_ACIMA_DO_TETO',
+])
 const NOME_DO_ARQUIVO = 'documento-de-identidade.pdf'
 
 /**
@@ -149,13 +159,14 @@ export class AplicarDecisaoDaIdentidade extends Handler<
 		const { situacao, aplicada } = decisao
 		if (documento && documento.situacao === SituacaoDocumento.ENVIANDO)
 			await this.removerArquivo(documento.chave)
-		if (aplicada) await this.apagarNaDidit(input.sessaoDidit, ctx)
+		if (aplicada) await this.apagarDaDidit(lida, ctx)
 		return { situacao }
 	}
 
 	/**
 	 * Baixa o documento, monta o PDF e o grava no bucket. `null` quando não há documento que se guarde: sem a frente
-	 * (P8), imagem que não é PNG nem JPEG, PDF acima do limite vigente ou o arquivo recusado pelo storage (J6). A falha
+	 * (P8), imagem que não é PNG nem JPEG, imagem acima do teto da Didit, PDF acima do limite vigente ou o arquivo
+	 * recusado pelo storage (J6). A falha
 	 * da Didit ou do storage por outro motivo (rede, configuração) sobe, e quem chamou tenta de novo.
 	 */
 	private async copiarDocumento(
@@ -216,8 +227,12 @@ export class AplicarDecisaoDaIdentidade extends Handler<
 		}
 	}
 
-	private async apagarNaDidit(sessaoDidit: string, ctx: ExecutionContext): Promise<void> {
-		const apagou = await tryCatchAsync(() => this.provaDeVida.apagarSessao(sessaoDidit))
+	/** A sessão e o User do cliente (`apagarNaDidit`); o que falhar, a rotina diária repete. */
+	private async apagarDaDidit(lida: SessaoDeIdentidade, ctx: ExecutionContext): Promise<void> {
+		const sessaoDidit = lida.sessaoDidit
+		const apagou = await tryCatchAsync(() =>
+			apagarNaDidit(this.provaDeVida, { sessaoDidit, clienteId: lida.clienteId.value }),
+		)
 		if (apagou.error) return // a rotina diária tenta de novo (PR D)
 		await this.withTransaction(ctx, async tx => {
 			const sessao = await this.sessoes.findBySessaoDiditForUpdate(sessaoDidit, tx)

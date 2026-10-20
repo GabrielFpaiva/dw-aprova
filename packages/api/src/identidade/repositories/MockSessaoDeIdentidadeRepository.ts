@@ -5,6 +5,9 @@ import { SessaoDeIdentidadeRepository } from './SessaoDeIdentidadeRepository'
 
 const ler = (p: SessaoDeIdentidadeProps) => SessaoDeIdentidade.restore({ ...p })
 
+/** A ordem do Drizzle: a última ida à Didit, a que nunca foi primeiro. */
+const ultimaIda = (p: SessaoDeIdentidadeProps) => p.consultadaEm?.getTime() ?? Number.NEGATIVE_INFINITY
+
 @injectable()
 export class MockSessaoDeIdentidadeRepository extends SessaoDeIdentidadeRepository {
 	private readonly linhas = new Map<string, SessaoDeIdentidadeProps>()
@@ -38,7 +41,10 @@ export class MockSessaoDeIdentidadeRepository extends SessaoDeIdentidadeReposito
 	async findPendentesDeApagar(limite: number, _tx?: Transaction): Promise<SessaoDeIdentidade[]> {
 		return [...this.linhas.values()]
 			.filter(l => l.decididaEm !== null && l.apagadaNaDiditEm === null)
-			.sort((a, b) => (a.decididaEm?.getTime() ?? 0) - (b.decididaEm?.getTime() ?? 0))
+			.sort(
+				(a, b) =>
+					ultimaIda(a) - ultimaIda(b) || (a.decididaEm?.getTime() ?? 0) - (b.decididaEm?.getTime() ?? 0),
+			)
 			.slice(0, limite)
 			.map(ler)
 	}
@@ -46,7 +52,7 @@ export class MockSessaoDeIdentidadeRepository extends SessaoDeIdentidadeReposito
 	async findSemDecisaoAntesDe(antes: Date, limite: number, _tx?: Transaction): Promise<SessaoDeIdentidade[]> {
 		return [...this.linhas.values()]
 			.filter(l => l.decididaEm === null && l.criadaEm < antes)
-			.sort((a, b) => a.criadaEm.getTime() - b.criadaEm.getTime())
+			.sort((a, b) => ultimaIda(a) - ultimaIda(b) || a.criadaEm.getTime() - b.criadaEm.getTime())
 			.slice(0, limite)
 			.map(ler)
 	}

@@ -55,6 +55,14 @@ services:
         sync: false
       - key: RESEND_FROM_EMAIL
         sync: false
+      # Identidade do app (task 29, frente 4): as três juntas ligam a Didit; faltando uma, a identidade fica
+      # desligada (ProvaDeVidaNaoConfigurada). O segredo é o secret_shared_key do destino do webhook.
+      - key: DIDIT_API_KEY
+        sync: false
+      - key: DIDIT_WORKFLOW_ID
+        sync: false
+      - key: DIDIT_WEBHOOK_SECRET
+        sync: false
       # O mesmo valor do segredo `rotinas_token` no Vault do Supabase: é o que o pg_cron manda
       # em `x-rotinas-token`. Sem ele, /rotinas/* responde 503.
       - key: ROTINAS_TOKEN

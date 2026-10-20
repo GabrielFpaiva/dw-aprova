@@ -24,6 +24,8 @@ const CENARIOS = [
 	'SEM_IMAGEM',
 	/** Aprovada, mas a imagem não baixa (Review Focus 2). */
 	'IMAGEM_FALHA',
+	/** Aprovada, com a imagem acima do teto da Didit (teste da #300). */
+	'IMAGEM_GRANDE',
 ] as const
 export type CenarioDaProvaDeVida = (typeof CENARIOS)[number]
 
@@ -94,6 +96,9 @@ export class MockProvaDeVidaProvider extends ProvaDeVidaProvider {
 	readonly abertas: { clienteId: string; cpf: string; sessaoId: string }[] = []
 	readonly apagadas: string[] = []
 	falharAoApagar = false
+	/** Os Users (`vendor_data`) apagados, e a falha ao apagar (revisor da #300). */
+	readonly usuariosApagados: string[] = []
+	falharAoApagarUsuario = false
 	/** O documento que o aprovado devolve: o teste troca por uma imagem grande (J6). */
 	imagens: ImagensDoDocumento = { frente: DOCUMENTO_DE_TESTE, verso: null }
 	/** Quantas vezes a decisão foi pedida: prova o intervalo da consulta. */
@@ -115,19 +120,27 @@ export class MockProvaDeVidaProvider extends ProvaDeVidaProvider {
 		if (this.cenario === 'INDISPONIVEL') throw indisponivel(this.cenario)
 		if (this.cenario === 'EM_ANDAMENTO') return { final: false }
 		this.decididas.add(sessaoId)
-		const chave = this.cenario === 'SEM_IMAGEM' || this.cenario === 'IMAGEM_FALHA' ? 'APROVADA' : this.cenario
+		const chave = ['SEM_IMAGEM', 'IMAGEM_FALHA', 'IMAGEM_GRANDE'].includes(this.cenario)
+			? 'APROVADA'
+			: (this.cenario as keyof typeof DECISOES)
 		return { final: true, ...DECISOES[chave] }
 	}
 
 	async baixarDocumento(_sessaoId: string): Promise<ImagensDoDocumento> {
 		if (this.cenario === 'SEM_IMAGEM') throw new BaseError<ProvaDeVidaErrors>('DOCUMENTO_SEM_IMAGEM')
 		if (this.cenario === 'IMAGEM_FALHA') throw indisponivel(this.cenario)
+		if (this.cenario === 'IMAGEM_GRANDE') throw new BaseError<ProvaDeVidaErrors>('IMAGEM_ACIMA_DO_TETO')
 		return this.imagens
 	}
 
 	async apagarSessao(sessaoId: string): Promise<void> {
 		if (this.falharAoApagar) throw indisponivel('falharAoApagar')
 		this.apagadas.push(sessaoId)
+	}
+
+	async apagarUsuario(clienteId: string): Promise<void> {
+		if (this.falharAoApagarUsuario) throw indisponivel('falharAoApagarUsuario')
+		this.usuariosApagados.push(clienteId)
 	}
 
 	conferirAviso(corpoCru: string, cabecalhos: CabecalhosDoAviso, agora: Date): AvisoConferido | null {

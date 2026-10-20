@@ -103,7 +103,7 @@ código. O id do workflow vai para `DIDIT_WORKFLOW_ID`.
 - **O que mandamos:**
   - `workflow_id`;
   - `vendor_data`: o id do cliente, nunca o CPF;
-  - `language: "pt"`;
+  - `language: "pt-BR"` (errata da revisão da #300: `"pt"` abre o português genérico, e o cliente é do Brasil);
   - `expected_details: { identification_number: <CPF>, id_country: "BRA" }` (R8).
 - **A resposta:** `session_id`, `session_token` e `url`, com o `status` em `Not Started`. O `url` leva o token: é
   segredo e não vai para log.
@@ -154,12 +154,16 @@ Quando a decisão é final:
   `DOCUMENTO_NAO_CONFIRMADO` (recusa no documento). Cada um vai para uma variante da 04H. O texto não conta que a
   Didit viu um ataque.
 
-**5. Apagar na Didit: `DELETE /v3/session/{session_id}/delete/`**, com a permissão `delete:sessions`.
+**5. Apagar na Didit: `DELETE /v3/session/{session_id}/delete/`**, com a permissão `delete:sessions`, **e o User do
+cliente: `POST /v3/users/delete/`** com o `vendor_data` (errata da revisão da #300; qualquer chave ativa da aplicação
+pode chamar).
 - **Quando:** logo depois de gravar a decisão e, no `Approved`, a cópia do documento.
-- **O que some:** a sessão, as imagens do documento, a selfie, o vídeo da prova de vida e a assinatura do rosto, que é
-  apagada junto por padrão (`face_retention_outcome: deleted`).
-- **Se a Didit responder 503:** a sessão continua lá. A `prova_de_vida` guarda `apagada_na_didit_em` nulo, e a rotina
-  diária (`/rotinas/diaria`) tenta de novo.
+- **O que some:** a sessão, as imagens do documento, a selfie, o vídeo da prova de vida e a assinatura do rosto
+  (`retain_face_embeddings: false`, seja qual for a política do console).
+- **O User:** a exclusão da sessão não o leva, e ele guarda o nome e a data de nascimento lidos do documento. Por isso
+  sai junto. A sessão só conta como apagada depois dos dois; os dois são seguros de repetir.
+- **Se a Didit responder 503:** a sessão (ou o User) continua lá. A `prova_de_vida` guarda `apagada_na_didit_em` nulo,
+  e a rotina diária (`/rotinas/diaria`) tenta os dois de novo.
 - **Rede de segurança:** o Gabriel põe a retenção da conta em 1 mês no console (o mínimo; o padrão é ilimitado).
 - **O que fica conosco:** só o `RG_CPF`, que é documento e fica guardado, como manda a spec de arquitetura
   ("Retenção"). A selfie nunca passa pelo nosso servidor.
