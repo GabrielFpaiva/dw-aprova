@@ -32,13 +32,13 @@ export const metadata: Metadata = {
 		siteName: 'dwimoveisjp',
 		locale: 'pt_BR',
 		type: 'website',
-		images: [{ url: '/brand/logo.png', width: 512, height: 512, alt: 'DW Imóveis' }],
+		images: [{ url: '/brand/og.png', width: 1200, height: 630, alt: 'DW Imóveis JP' }],
 	},
 	twitter: {
-		card: 'summary',
+		card: 'summary_large_image',
 		title: 'dwimoveisjp — Pensamos em sua casa, sua vida',
 		description: DESCRICAO,
-		images: ['/brand/logo.png'],
+		images: ['/brand/og.png'],
 	},
 	// o robots.txt bloqueia o rastreio; esta meta e o que de fato mantem fora do indice
 	robots: PODE_INDEXAR ? { index: true, follow: true } : { index: false, follow: false, nocache: true },

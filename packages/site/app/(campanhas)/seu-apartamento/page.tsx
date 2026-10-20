@@ -47,7 +47,7 @@ export default function SeuApartamento() {
 	return (
 		<main className="campanha">
 			<header className="campanha-topo campanha-shell">
-				<Image src="/brand/logo-marca-claro.png" alt="DW Imóveis" width={114} height={55} priority />
+				<Image src="/brand/monograma-cores.png" alt="DW Imóveis" width={99} height={55} priority />
 				<span>
 					<MapPin size={16} aria-hidden="true" /> João Pessoa e região
 				</span>
@@ -204,7 +204,7 @@ export default function SeuApartamento() {
 				</div>
 			</section>
 			<footer className="campanha-rodape campanha-shell">
-				<Image src="/brand/logo-marca-claro.png" alt="DW Imóveis" width={91} height={44} />
+				<Image src="/brand/monograma-cores.png" alt="DW Imóveis" width={79} height={44} />
 				<p>
 					DW IMOVEIS LTDA · CNPJ 63.428.505/0001-71
 					<br />
