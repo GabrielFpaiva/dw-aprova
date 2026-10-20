@@ -39,8 +39,13 @@ export class Sessao {
 		return this.renovando
 	}
 
-	/** O refresh do cofre, lido agora (outra aba pode ter girado): é o que o "Sair" encerra na API. */
-	refreshGuardado(): Promise<string | null> {
+	/**
+	 * O refresh do cofre, lido agora (outra aba pode ter girado): é o que o "Sair" encerra na API. Com uma renovação no
+	 * ar, espera por ela: o refresh de antes já foi girado, encerrá-lo dá 401 e deixa vivo o novo, que a renovação ainda
+	 * gravaria no cofre depois de apagado (achado pelo e2e da 31-E).
+	 */
+	async refreshGuardado(): Promise<string | null> {
+		if (this.renovando) await this.renovando.catch(() => null)
 		return this.cofre.ler()
 	}
 
