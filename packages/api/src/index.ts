@@ -1,7 +1,7 @@
 import 'reflect-metadata'
 import { rotasInternas as anotacaoInterno } from '@anotacao/handlers'
 import { INSTANCE_REGISTRY as ANOTACAO_REGISTRY } from '@anotacao/registry'
-import { rotasInternas as clienteInterno } from '@cliente/handlers'
+import { rotasExternas as clienteExterno, rotasInternas as clienteInterno } from '@cliente/handlers'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { rotasInternas as conducaoInterno } from '@conducao/handlers'
 import { INSTANCE_REGISTRY as CONDUCAO_REGISTRY } from '@conducao/registry'
@@ -94,6 +94,7 @@ const app = createApp(
 		rotasJornada,
 		dispositivoExterno,
 		identificacaoExterno,
+		clienteExterno,
 		clienteInterno,
 		documentoExterno,
 		documentoInterno,

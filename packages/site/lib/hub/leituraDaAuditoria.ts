@@ -86,6 +86,8 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 	reenviar_codigo: { titulo: 'Código de acesso reenviado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	verificar_codigo: { titulo: 'Código de acesso confirmado no app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	renovar_sessao: { titulo: 'Sessão do app renovada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
+	// o "Sair" do app (task 31)
+	encerrar_sessao: { titulo: 'Cliente saiu do app', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	editar_contato_do_cliente: { titulo: 'Contato do cliente editado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	cadastrar_cliente: { titulo: 'Cliente cadastrado', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	declarar_renda: { titulo: 'Renda declarada', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
