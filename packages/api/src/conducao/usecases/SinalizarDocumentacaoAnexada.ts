@@ -100,7 +100,10 @@ export class SinalizarDocumentacaoAnexada extends Handler<
 			 * A primeira leva depende da renda (spec `2026-09-28-documentos-em-duas-levas-design.md`):
 			 * sem ela não se sabe se o cliente deve contracheque, então a renda vem antes da contagem.
 			 */
-			const cliente = await this.clientes.findById(negociacao.clienteId.value, transaction)
+			// Com trava compartilhada (revisão da #297, a mesma do `conferirLevas`): a renda declarada em voo termina
+			// antes, e a leva é a da renda nova. Antes da negociação, que a abertura trava: ninguém trava a negociação e
+			// depois o cliente em modo exclusivo.
+			const cliente = await this.clientes.findByIdCompartilhado(negociacao.clienteId.value, transaction)
 			const renda = cliente?.renda?.tipo ?? null
 			if (renda === null) {
 				throw new BaseError<ApplicationErrors>('RENDA_NAO_DECLARADA')
