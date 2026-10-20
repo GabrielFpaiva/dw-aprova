@@ -1,18 +1,25 @@
 'use client'
 
-import { Component, type ReactNode } from 'react'
+import { Component, createElement, createRef, type ReactNode } from 'react'
 
 interface Focado {
 	isConnected: boolean
 	disabled?: boolean
 }
 
+interface Snapshot {
+	antes: Element | null
+	dentro: boolean
+}
+
 /**
  * O foco que a ação derrubou: o elemento que o tinha antes do commit saiu da página ou desligou (`disabled`), e o
- * navegador o largou no `body` (ou o deixou no controle desligado, que não age mais).
+ * navegador o largou no `body` (ou o deixou no controle desligado, que não age mais). `dentro` é se ele estava na
+ * subárvore da guarda, lido antes do commit (depois, o nó que saiu já não está nela): o que saiu de fora, como um
+ * item da navbar, não é da guarda.
  */
-export function focoCaiu(antes: Focado | null, ativo: unknown, body: unknown): boolean {
-	if (!antes || antes === body) return false
+export function focoCaiu(antes: Focado | null, ativo: unknown, body: unknown, dentro: boolean): boolean {
+	if (!antes || antes === body || !dentro) return false
 	if (antes.isConnected && !antes.disabled) return false
 	return ativo === body || ativo === antes
 }
@@ -26,15 +33,19 @@ export function focoCaiu(antes: Focado | null, ativo: unknown, body: unknown): b
  * o nó dele. A guarda só vê os commits em que ela re-renderiza: a tela que a usa a põe em volta do que a ação muda.
  */
 export class GuardaDoFoco extends Component<{ destino: () => HTMLElement | null; children: ReactNode }> {
-	getSnapshotBeforeUpdate(): Element | null {
-		return document.activeElement
+	// `display: contents` não gera caixa, mas o nó existe: `contains` funciona e o layout não muda (o `TelaHub` já faz igual)
+	private raiz = createRef<HTMLDivElement>()
+
+	getSnapshotBeforeUpdate(): Snapshot {
+		const antes = document.activeElement
+		return { antes, dentro: !!antes && !!this.raiz.current?.contains(antes) }
 	}
 
-	componentDidUpdate(_props: unknown, _estado: unknown, antes: Element | null) {
-		if (focoCaiu(antes, document.activeElement, document.body)) this.props.destino()?.focus()
+	componentDidUpdate(_props: unknown, _estado: unknown, { antes, dentro }: Snapshot) {
+		if (focoCaiu(antes, document.activeElement, document.body, dentro)) this.props.destino()?.focus()
 	}
 
 	render() {
-		return this.props.children
+		return createElement('div', { ref: this.raiz, style: { display: 'contents' } }, this.props.children)
 	}
 }

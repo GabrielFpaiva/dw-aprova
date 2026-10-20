@@ -106,6 +106,16 @@ describe('hub · G02 a central de notificações', () => {
 		)
 	})
 
+	/** #134: no meio da própria ação o andamento é o `carregando`; o `disabled` nativo tiraria o foco do botão. */
+	it('com filtro, relendo no meio de "marcar estas": o botão não leva `disabled`, só o `carregando`', () => {
+		const tela = html({ ...filtrada, recarregando: true, marcandoTodas: true })
+		const botao = tela.match(/<button[^>]*data-variante="secundario"[^>]*>/)?.[0] ?? ''
+		expect(botao).not.toBe('')
+		expect(botao).not.toMatch(/\sdisabled/)
+		expect(botao).toMatch(/aria-busy="true"/)
+		expect(botao).toMatch(/aria-disabled="true"/)
+	})
+
 	/** C-17: com a lista do recorte anterior à vista, o botão não marca os tipos do novo. */
 	it('com filtro, o botão desliga enquanto a leitura do recorte novo chega', () => {
 		expect(html({ ...filtrada, recarregando: true })).toMatch(
