@@ -348,3 +348,99 @@ test.describe('Hub · G02 central de notificações', () => {
 		expect(await largura()).toBeLessThanOrEqual(390)
 	})
 })
+
+/** O foco depois da ação: fora do `body` e dentro do corpo da tela (`.dwhub-tela-corpo`; o hub não tem `<main>`). */
+const focoNaTela = (page: Page) =>
+	page.evaluate(
+		() =>
+			document.activeElement !== document.body &&
+			!!document.querySelector('.dwhub-tela-corpo')?.contains(document.activeElement),
+	)
+
+const AVISO_SEM_DESTINO: Aviso = {
+	id: 'c1',
+	tipo: 'AVISO_LGPD',
+	titulo: 'Correção de dados',
+	descricao: 'Bruna Costa pediu a correção dos dados dela',
+	entidade: 'cliente',
+	entidadeId: CLIENTE,
+	clienteId: CLIENTE,
+	lida: false,
+	criadaEm: minutosAtras(3),
+}
+
+test.describe('foco depois da ação (revisão 1, classe §6)', () => {
+	test('foco depois da ação: a linha sem destino, em "Não lidas", sai da lista e o foco não cai no body', async ({
+		page,
+	}) => {
+		const pedidos = await montarApi(page, 'CORRESPONDENTE', [AVISO_SEM_DESTINO])
+		await entrar(page)
+		await page.goto('/dwhub/notificacoes')
+		const botao = page.getByRole('button', { name: /Correção de dados.*, marcar como lida$/ })
+		await expect(botao).toBeVisible()
+		await botao.focus()
+		await page.keyboard.press('Enter')
+
+		await expect.poll(() => pedidos).toContainEqual({ metodo: 'PATCH', url: '/notificacoes/c1/lida' })
+		await expect(linha(page, 'Correção de dados')).toHaveCount(0)
+		expect(await focoNaTela(page)).toBe(true)
+	})
+
+	test('foco depois da ação: a linha sem destino, em "Todas", vira texto e o foco não cai no body', async ({
+		page,
+	}) => {
+		const pedidos = await montarApi(page, 'CORRESPONDENTE', [AVISO_SEM_DESTINO])
+		await entrar(page)
+		await page.goto('/dwhub/notificacoes?aba=todas')
+		const botao = page.getByRole('button', { name: /Correção de dados.*, marcar como lida$/ })
+		await expect(botao).toBeVisible()
+		await botao.focus()
+		await page.keyboard.press('Enter')
+
+		await expect.poll(() => pedidos).toContainEqual({ metodo: 'PATCH', url: '/notificacoes/c1/lida' })
+		await expect(page.getByRole('button', { name: /Correção de dados.*, marcar como lida$/ })).toHaveCount(0)
+		await expect(linha(page, 'Correção de dados')).toBeVisible()
+		expect(await focoNaTela(page)).toBe(true)
+	})
+
+	test('foco depois da ação: "Marcar estas como lidas" desliga o botão e o foco não cai no body', async ({
+		page,
+	}) => {
+		const pedidos = await montarApi(page, 'GERENTE', DO_GERENTE)
+		await entrar(page)
+		await page.goto('/dwhub/notificacoes?quem=CORRESPONDENTE')
+		const marcar = page.getByRole('button', { name: 'Marcar estas como lidas' })
+		await expect(marcar).toBeEnabled()
+		await marcar.focus()
+		await page.keyboard.press('Enter')
+
+		await expect.poll(() => pedidos.find(p => p.url === '/notificacoes/lidas')?.metodo).toBe('POST')
+		await expect(page.getByText('Nenhuma notificação não lida para o correspondente.')).toBeVisible()
+		expect(await focoNaTela(page)).toBe(true)
+	})
+
+	test('foco depois da ação: a barra de filtros desmonta ao voltar a "Todos os responsáveis" e o foco não cai no body', async ({
+		page,
+	}) => {
+		const pedidos = await montarApi(page, 'GERENTE', DO_GERENTE)
+		await entrar(page)
+		await page.goto('/dwhub/notificacoes?quem=CORRESPONDENTE')
+		const marcar = page.getByRole('button', { name: 'Marcar estas como lidas' })
+		await marcar.focus()
+		await page.keyboard.press('Enter')
+		await expect.poll(() => pedidos.find(p => p.url === '/notificacoes/lidas')?.metodo).toBe('POST')
+		await expect(page.getByText('Nenhuma notificação não lida para o correspondente.')).toBeVisible()
+
+		const gatilho = page.getByRole('button', { name: /^Filtrar por quem age/ })
+		await gatilho.focus()
+		await page.keyboard.press('Enter')
+		const opcao = page.getByRole('option', { name: /^Todos os responsáveis/ })
+		await expect(opcao).toBeVisible()
+		await opcao.focus()
+		await page.keyboard.press('Enter')
+
+		await expect(linha(page, 'Retorno da Caixa com exigência')).toBeVisible()
+		await expect(page.locator('.dwhub-filtros')).toHaveCount(0)
+		expect(await focoNaTela(page)).toBe(true)
+	})
+})
