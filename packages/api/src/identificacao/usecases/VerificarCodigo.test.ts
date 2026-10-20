@@ -333,6 +333,15 @@ describe('VerificarCodigo', () => {
 				(await db.select().from(desafioDeIdentificacao).where(eq(desafioDeIdentificacao.id, id)))[0]
 					?.tentativas
 
+			/** Plano da frente 4, P17: o desafio aberto pelo app de antes, com a `2026-10`, entra e copia essa versão. */
+			it('o desafio com a versão anterior (2026-10) verifica e entra, com o aceite dessa versão', async () => {
+				const desafioId = await desafioCom(CPF_NOVO, null, '2026-10')
+				const r = await verificar.execute({ desafioId, codigo: '123456', cpf: CPF_NOVO }, {})
+				expect(r.token).toBeTruthy()
+				const [c] = await db.select().from(cliente)
+				expect(c?.termosVersao).toBe('2026-10')
+			})
+
 			it('versão velha e o código certo: TERMOS_DESATUALIZADOS, sem cliente, sessão, jornada nem tentativa', async () => {
 				const desafioId = await desafioCom(CPF_NOVO, null, '2025-01')
 				expect(await codigoDo(verificar.execute({ desafioId, codigo: '123456', cpf: CPF_NOVO }, {}))).toBe(

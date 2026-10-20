@@ -101,6 +101,14 @@ describe('abrir a sessão de identidade', () => {
 		expect(didit.abertas).toHaveLength(0)
 	})
 
+	/** Plano da frente 4, P17: a entrada aceita a anterior, mas o aceite do rosto exige a vigente. */
+	it('consentimento da versão anterior (2026-10): TERMOS_DESATUALIZADOS na 04A', async () => {
+		expect(await codigo(abrir.execute({ consentimento: { versao: '2026-10' } }, CTX))).toBe(
+			'TERMOS_DESATUALIZADOS',
+		)
+		expect(didit.abertas).toHaveLength(0)
+	})
+
 	it('consentimento de outra versão: TERMOS_DESATUALIZADOS', async () => {
 		expect(await codigo(abrir.execute({ consentimento: { versao: '2026-09' } }, CTX))).toBe(
 			'TERMOS_DESATUALIZADOS',

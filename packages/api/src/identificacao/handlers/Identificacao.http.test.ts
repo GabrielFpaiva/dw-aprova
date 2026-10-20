@@ -118,6 +118,16 @@ describe('identificação do app por HTTP', () => {
 		expect(await r.json()).toEqual({ error: 'TERMOS_DESATUALIZADOS' })
 	})
 
+	/** Plano da frente 4, P17: a troca para `2026-11` não trava o app instalado antes, que manda a `2026-10`. */
+	it('o app de antes, com os termos 2026-10, abre o desafio; a 2026-09 não', async () => {
+		expect(
+			(await post('/clientes/identificacao', { cpf: CPF_NOVO, aceite: { versao: '2026-10' } })).status,
+		).toBe(202)
+		const velha = await post('/clientes/identificacao', { cpf: CPF_NOVO, aceite: { versao: '2026-09' } })
+		expect(velha.status).toBe(422)
+		expect(await velha.json()).toEqual({ error: 'TERMOS_DESATUALIZADOS' })
+	})
+
 	it('o desafio aberto com outra versão dos termos: 422 TERMOS_DESATUALIZADOS no código certo, sem token', async () => {
 		const velho = DesafioDeIdentificacao.abrir({
 			cpf: CPF_NOVO,
