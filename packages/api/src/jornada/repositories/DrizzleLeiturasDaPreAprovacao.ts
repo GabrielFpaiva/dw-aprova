@@ -1,27 +1,26 @@
+import type { TipoRenda } from '@cliente/enums'
 import { db } from '@shared/db/drizzle'
 import { sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe-neo'
-import { type ItemDaFila, LeiturasDaPreAprovacao } from './LeiturasDaPreAprovacao'
+import { LeiturasDaPreAprovacao, type LinhaDaFila } from './LeiturasDaPreAprovacao'
 
 /**
- * A régua da fila é a das escritas da pré-aprovação: cliente do app, jornada em `EM_ANALISE`, documentos do app sem
- * negociação (revisar-pr §2, "Escrita que a lista não mostra mais").
+ * A régua da fila é a das escritas da pré-aprovação: cliente do app, jornada em `EM_ANALISE` (revisar-pr §2, "Escrita
+ * que a lista não mostra mais"). Quantos documentos esperam sai da primeira leva do app, no usecase: a mesma conta da
+ * lista do detalhe (§2, "Contagem que não é a da lista").
  */
 @injectable()
 export class DrizzleLeiturasDaPreAprovacao extends LeiturasDaPreAprovacao {
-	async fila(corretorId: string | null): Promise<ItemDaFila[]> {
+	async fila(corretorId: string | null): Promise<LinhaDaFila[]> {
 		const { rows } = await db.execute<{
 			cliente_id: string
 			nome: string | null
 			enviada_em: Date | string
-			aguardando: number
+			renda_tipo: string | null
 			sem_corretor: boolean
 			lead_id: string | null
 		}>(sql`
-			select c.id as cliente_id, c.nome, j.updated_at as enviada_em,
-				(select count(*) from documento d
-				 where d.cliente_id = c.id and d.negociacao_id is null and d.origem = 'APP'
-					and d.situacao = 'AGUARDANDO_REVISAO')::int as aguardando,
+			select c.id as cliente_id, c.nome, j.updated_at as enviada_em, c.renda_tipo::text as renda_tipo,
 				c.corretor_id is null as sem_corretor,
 				case when c.corretor_id is null then
 					(select l.id from lead l where l.cliente_id = c.id order by l.created_at desc, l.id desc limit 1)
@@ -35,7 +34,7 @@ export class DrizzleLeiturasDaPreAprovacao extends LeiturasDaPreAprovacao {
 			clienteId: r.cliente_id,
 			nome: r.nome,
 			enviadaEm: new Date(r.enviada_em),
-			aguardando: Number(r.aguardando),
+			renda: r.renda_tipo as TipoRenda | null,
 			semCorretor: r.sem_corretor,
 			leadId: r.lead_id,
 		}))

@@ -1,8 +1,11 @@
-export interface ItemDaFila {
+import type { TipoRenda } from '@cliente/enums'
+
+/** Uma linha da fila, antes da conta dos documentos, que sai da primeira leva do app (`primeiraLevaDoApp`). */
+export interface LinhaDaFila {
 	clienteId: string
 	nome: string | null
 	enviadaEm: Date
-	aguardando: number
+	renda: TipoRenda | null
 	/**
 	 * O cliente do app que entrou sem o link do corretor (revisão do plano, J1): ninguém revisa até o Gerente atribuir
 	 * um corretor pelo envio do lead (task 63). Só a fila do Gerente o mostra.
@@ -15,7 +18,7 @@ export interface ItemDaFila {
 /** As leituras da pré-aprovação no Hub (task 29, frente 4): a fila e a última recusa, que só a auditoria guarda. */
 export abstract class LeiturasDaPreAprovacao {
 	/** `corretorId` nulo é o Gerente: todos, inclusive os sem corretor. */
-	abstract fila(corretorId: string | null): Promise<ItemDaFila[]>
+	abstract fila(corretorId: string | null): Promise<LinhaDaFila[]>
 	/** O lead do cliente (o mais recente), para a atribuição do Gerente. */
 	abstract leadDoCliente(clienteId: string): Promise<string | null>
 	abstract ultimaRecusa(clienteId: string): Promise<{ em: Date; motivo: string } | null>

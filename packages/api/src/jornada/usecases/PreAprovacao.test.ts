@@ -115,6 +115,29 @@ describe('as leituras da pré-aprovação no Hub (task 29, frente 4)', () => {
 		expect((await listar.execute({}, gerente)).itens).toHaveLength(1)
 	})
 
+	/** A conta da fila é a da lista do detalhe (revisar-pr §2, "Contagem que não é a da lista"). */
+	it('o "aguardando" da fila conta o conjunto vigente: o comprovante mandado duas vezes conta uma', async () => {
+		await semearEmAnalise()
+		n++
+		const repetido = Documento.criar({
+			clienteId: CLIENTE_ID,
+			negociacaoId: null,
+			tipo: TipoDocumento.COMPROVANTE_RESIDENCIA,
+			origem: OrigemDocumento.APP,
+			nomeArquivo: 'b.pdf',
+			contentType: 'application/pdf',
+			tamanhoBytes: 10,
+			anexadoPor: null,
+			tentativa: n,
+		})
+		repetido.confirmarEnvio()
+		await bed.resolve<DocumentoRepository>(DocumentoRepository).save(repetido)
+		const [item] = (await listar.execute({}, corretor)).itens
+		const detalhe = await obter.execute({ clienteId: CLIENTE_ID }, corretor)
+		expect(item?.aguardando).toBe(4)
+		expect(detalhe.documentos.filter(d => d.situacao === 'AGUARDANDO_REVISAO')).toHaveLength(4)
+	})
+
 	it('o detalhe mostra o conjunto vigente e o que cada papel pode fazer', async () => {
 		await semearEmAnalise()
 		const doCorretor = await obter.execute({ clienteId: CLIENTE_ID }, corretor)
