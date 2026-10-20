@@ -10,9 +10,15 @@ export function origemDoHub(hubUrl: string | undefined = process.env.HUB_URL): s
 	// (review da #298)
 	try {
 		const url = new URL(valor)
-		const caminho = url.pathname.replace(/\/+$/, '').replace(/\/dwhub$/i, '').replace(/\/+$/, '')
+		const caminho = url.pathname
+			.replace(/\/+$/, '')
+			.replace(/\/dwhub$/i, '')
+			.replace(/\/+$/, '')
 		return `${url.origin}${caminho}`
 	} catch {
-		return valor.replace(/\/+$/, '').replace(/\/dwhub$/i, '').replace(/\/+$/, '')
+		return valor
+			.replace(/\/+$/, '')
+			.replace(/\/dwhub$/i, '')
+			.replace(/\/+$/, '')
 	}
 }

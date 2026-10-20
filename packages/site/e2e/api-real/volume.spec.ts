@@ -98,6 +98,10 @@ test('as listas do Hub com centenas de registros', async ({ browser }) => {
 	const lentas = medidas.filter(m => m.prontaEmMs > LIMITE_DA_TELA)
 	expect(lentas, `telas acima de ${LIMITE_DA_TELA} ms: ${JSON.stringify(lentas, null, 2)}`).toEqual([])
 	// o limite da API também vale, não só o da tela (review da #298)
-	const apisLentas = medidas.flatMap(m => m.api.filter(a => a.ms > LIMITE_DA_API).map(a => ({ ...a, tela: m.tela })))
-	expect(apisLentas, `chamadas acima de ${LIMITE_DA_API} ms: ${JSON.stringify(apisLentas, null, 2)}`).toEqual([])
+	const apisLentas = medidas.flatMap(m =>
+		m.api.filter(a => a.ms > LIMITE_DA_API).map(a => ({ ...a, tela: m.tela })),
+	)
+	expect(apisLentas, `chamadas acima de ${LIMITE_DA_API} ms: ${JSON.stringify(apisLentas, null, 2)}`).toEqual(
+		[],
+	)
 })

@@ -316,7 +316,8 @@ test('6 · convite completo: convidar, criar a senha e entrar (D03 → tela 04)'
 		// o POST, não o preflight OPTIONS (3400 → 3401 é outra origem; review da #298)
 		paula.waitForResponse(
 			r =>
-				r.request().method() === 'POST' && /\/equipe\/convites\/[^/]+\/aceitar$/.test(new URL(r.url()).pathname),
+				r.request().method() === 'POST' &&
+				/\/equipe\/convites\/[^/]+\/aceitar$/.test(new URL(r.url()).pathname),
 		),
 		paula.getByRole('button', { name: /Criar acesso/ }).click(),
 	])
