@@ -6,7 +6,8 @@ import { Selo, type TomSelo } from './Selo'
 export interface LinhaDeListaProps {
 	iniciais: string
 	titulo: string
-	detalhe: string
+	/** Sem ele, só o título (a fila das pré-aprovações, UDoEj, esconde o CPF da linha). */
+	detalhe?: string
 	/** "há 2 dias" */
 	quando: string
 	selo: { tom: TomSelo; rotulo: string }
@@ -23,7 +24,7 @@ export function LinhaDeLista({ iniciais, titulo, detalhe, quando, selo, href }: 
 			<Avatar iniciais={iniciais} />
 			<span className="dwhub-linha-acao-copy">
 				<strong>{titulo}</strong>
-				<span>{detalhe}</span>
+				{detalhe ? <span>{detalhe}</span> : null}
 			</span>
 			<span className="dwhub-decisao-meta">{quando}</span>
 			<Selo tom={selo.tom}>{selo.rotulo}</Selo>

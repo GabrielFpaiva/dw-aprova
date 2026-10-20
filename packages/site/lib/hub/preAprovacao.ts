@@ -48,6 +48,9 @@ const MENSAGENS: Record<string, string> = {
 	TRANSICAO_DE_DOCUMENTO_INVALIDA: 'Esse documento já foi revisado. Atualize a página.',
 	TRANSICAO_INVALIDA: 'A pré-aprovação já mudou. Atualize a página.',
 	DOCUMENTO_NAO_ENCONTRADO: 'Esse documento não está mais disponível. Atualize a página.',
+	// o motivo da devolução, da recusa e da liberação vai de 3 a 500 letras (`motivo: z.string().trim().min(3)`)
+	ENTRADA_INVALIDA: 'Escreva o motivo com pelo menos 3 letras.',
+	MOTIVO_DE_DEVOLUCAO_OBRIGATORIO: 'Escreva o motivo com pelo menos 3 letras.',
 }
 
 export function mensagemDaPreAprovacao(erro: unknown): string {

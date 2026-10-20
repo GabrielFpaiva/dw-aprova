@@ -152,3 +152,14 @@ describe('a fila das pré-aprovações (task 29, frente 4, UDoEj)', () => {
 		expect(destinoDeAtribuirCorretor(null)).toBe('/dwhub/leads?atribuicao=SEM_CORRETOR')
 	})
 })
+
+describe('o motivo curto da devolução, da recusa e da liberação', () => {
+	it('a API pede ao menos 3 letras: a recusa dela vira frase', () => {
+		expect(mensagemDaPreAprovacao(new ErroDaApi(400, 'ENTRADA_INVALIDA'))).toBe(
+			'Escreva o motivo com pelo menos 3 letras.',
+		)
+		expect(mensagemDaPreAprovacao(new ErroDaApi(422, 'MOTIVO_DE_DEVOLUCAO_OBRIGATORIO'))).toBe(
+			'Escreva o motivo com pelo menos 3 letras.',
+		)
+	})
+})

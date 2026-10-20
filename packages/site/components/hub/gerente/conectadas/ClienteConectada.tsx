@@ -33,6 +33,7 @@ import { useAvisar } from '../../AvisoDoHub'
 import { DocumentosConectada } from '../../corretor/conectadas/DocumentosConectada'
 import { NegociacaoDoCorretorConectada } from '../../corretor/conectadas/NegociacaoConectada'
 import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
+import { PreAprovacaoConectada } from '../../corretor/conectadas/PreAprovacaoConectada'
 import { type DadosDoContato, DialogoDeContato } from '../../DialogoDeContato'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { type EtapaCliente, etapaDoCliente, rotuloNoCabecalho } from '../../etapas'
@@ -63,8 +64,16 @@ interface DetalheLido {
 		primeiroImovel?: boolean | null
 		desdeEm: Date
 		etapa: EtapaCliente
-		/** A jornada foi bloqueada pelo bureau (antes da task 58): a negociação não abre até o corretor liberar. */
+		/**
+		 * A negociação não abre: a jornada bloqueada pelo bureau (antes da task 58) ou, desde a frente 4 da task 29, a
+		 * pré-aprovação do app pendente.
+		 */
 		creditoPendente: boolean
+		/**
+		 * O cliente do app ainda não passou da pré-aprovação (task 29, frente 4, P5): o cabeçalho diz "espera a
+		 * pré-aprovação" (y2F4k). Opcional: a API de antes não manda.
+		 */
+		preAprovacaoPendente?: boolean
 	}
 	contagem: { interesses: number; documentos: number; visitas: number; historico: number }
 	jornada: {
@@ -226,6 +235,7 @@ export function ClienteConectada({
 		)
 
 	const { cliente, contagem, jornada, responsaveis, unidade } = leitura.dados
+	const esperaPreAprovacao = cliente.preAprovacaoPendente === true
 	const destino = destinoDeAbrirNegociacao(cliente.etapa, id, cliente.creditoPendente)
 	/** Só o corretor registra (a API é dele), e só sem negociação viva. */
 	const destinoDoInteresse = doCorretor ? destinoDeRegistrarInteresse(cliente.etapa, id) : null
@@ -241,6 +251,8 @@ export function ClienteConectada({
 	 */
 	const passoDoCorretor = (): ClienteProps['proximoPasso'] => {
 		if (!doCorretor) return undefined
+		// a pré-aprovação do app pendente (y2F4k): o passo é o bloco da revisão, e o lado fica com "Quem cuida"
+		if (esperaPreAprovacao && !negociacaoId) return undefined
 		if (negociacaoId && negociacao.estado !== 'pronta')
 			return {
 				titulo: negociacao.estado === 'erro' ? 'Não foi possível ler a negociação' : 'Lendo a negociação',
@@ -478,6 +490,8 @@ export function ClienteConectada({
 				// Quem inicia negociação é o corretor da carteira; o administrador não tem essa tela. Antes
 				// da unidade escolhida, ou com negociação viva, a B07 não teria o que confirmar.
 				proximoPasso={passoDoCorretor()}
+				esperaPreAprovacao={esperaPreAprovacao}
+				preAprovacao={<PreAprovacaoConectada clienteId={id} />}
 				aoAbrirNegociacao={doCorretor && destino ? () => navegar(destino) : undefined}
 				aoRegistrarInteresse={destinoDoInteresse ? () => navegar(destinoDoInteresse) : undefined}
 				aoEditarContato={() => {
