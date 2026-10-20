@@ -958,6 +958,10 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   no Ctrl+C, mas um agente encerrado por tempo (`SIGTERM`) a deixaria presa, e todos os outros esperariam para
   sempre. Quem toma uma trava entre processos a solta em todo sinal de encerramento, e o teste usa uma trava de
   mentira, nunca a de verdade. *Review da #285, `packages/app/e2e/rodar.ts`.*
+- **Trava solta em todo sinal, mas sem prazo.** A rodada que não termina (teste preso, servidor que não responde)
+  segura a trava sem sinal nenhum chegar: em 20/10 o e2e da 31-F ficou 18 minutos com a trava do 5437 e a fila
+  inteira parou até o coordenador encerrar. Quem toma uma trava compartilhada põe um prazo no próprio processo, que
+  encerra o filho e solta a trava, com teste de um comando que não termina. *#308, `packages/app/e2e/rodar.ts`.*
 
 ## Responder na PR
 
