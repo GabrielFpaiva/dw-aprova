@@ -3,6 +3,17 @@
 Decisões de 20/10/2026, na conversa que montou esta spec. Continua a
 `2026-10-09-task-23-central-de-notificacoes-design.md`, que deixou os agrupamentos de fora (decisão 6).
 
+- **Papéis:** os quatro internos leem a G02 (`PAPEIS_INTERNOS`); quem ganha com o filtro é o Gerente, que recebe a
+  sobra dos outros (`responsavelOuGerentes`). Cliente não tem central.
+- **Telas:** G02 (`/dwhub/notificacoes`, `components/hub/notificacoes/`), sem nó no pen e sem grupo de régua; o
+  `Seletor` do catálogo (`components/hub/Seletor.tsx`), compartilhado com as listas das tasks 20 e 46.
+- **Módulos:** `packages/api/src/notificacao` (listar e marcar todas). Sem máquina de estados.
+- **Fora do lugar óbvio:** a auditoria do `marcar_todas_como_lidas` ganha `tipos` nos `dados`; nada de e-mail, regra
+  de notificação, app, LGPD, migration ou flag.
+- **Repos e contratos:** um repo; dois contratos API → site que mudam: `GET /notificacoes` ganha
+  `contagem.naoLidasPorTipo` (o site tolera a falta) e `POST /notificacoes/lidas` ganha `tipos` (a API de antes
+  descarta; o site só manda com o sinal de presença, que é o `naoLidasPorTipo` na leitura — contexto §7).
+
 ## Por que
 
 A central (G02) mostra a caixa inteira numa lista só, com as abas "Não lidas" e "Todas". O Gerente recebe
@@ -74,8 +85,15 @@ não lidas. Hoje são 17 tipos, e o segundo motivo se resolve com um campo aditi
    `groupBy` e hoje joga fora. O `porTipo` continua igual, porque os e2e
    `central-de-notificacoes.spec.ts` e `navbar-a-1024.spec.ts` o leem. Sem migration.
 
-   As contagens de um seletor **não levam em conta os outros dois**, como as abas não levam em conta o
-   filtro. É a regra de sempre da G02 ("a contagem ignora o filtro"), e evita recalcular uma matriz.
+   As contagens das opções de um seletor **não levam em conta os outros dois**: são o tamanho de cada opção na aba,
+   e evitam recalcular uma matriz.
+
+   **As abas, com filtro, contam o filtro** ("Não lidas 1 · Todas 3" quando a lista do filtro tem isso). A regra da
+   G02 até aqui era "a contagem ignora o filtro", mas com três seletores ela poria "Não lidas 5" sobre uma lista de
+   uma linha: é o item "Contagem que não é a da lista" da lista de revisão (§2, #149, #184). As duas contas saem do
+   `porTipo` e do `naoLidasPorTipo` somados nos tipos do filtro. Com a API de antes (sem `naoLidasPorTipo`), a aba
+   "Não lidas" fica com o número de antes. *Decidido por: a orquestradora, pela lista de revisão (20/10), na passada
+   da `ts-especificar` sobre esta spec.*
 
 6. **"Marcar todas como lidas" segue o filtro.** Com algum filtro ativo, o botão vira "Marcar estas como
    lidas" e marca só os tipos da interseção. `POST /notificacoes/lidas` ganha `tipos` opcional (aditivo), e o
@@ -89,6 +107,53 @@ não lidas. Hoje são 17 tipos, e o segundo motivo se resolve com um campo aditi
 
 8. **Sem pen.** A G02 ainda não tem nó (task 36). Os seletores são componentes do catálogo, e não há
    `bun fidelity` para esta tela.
+
+## Checklist aplicada
+
+Da lista de revisão do repo (`.claude/skills/revisar-pr/SKILL.md`), item a item, com o sítio:
+
+- C-1 · `lib/hub/notificacoes.ts` `caminhoDaCentral` + a conectada: a interseção vazia nunca manda `tipos=` vazio;
+  a lista fica vazia sem ler com `tipos` · decisão 3
+- C-2 · API `MarcarTodasComoLidas` e `DrizzleNotificacaoRepository.marcarTodasLidas`: `tipos: []` é erro de
+  validação, e o repositório com `[]` não marca nada · decisão 6
+- C-3 · API `MarcarTodasComoLidas` com `tipos`: marca só esses tipos e só os de quem pede; a auditoria grava os
+  tipos · lista §7 (auditoria)
+- C-4 · API `ListarNotificacoes`: `naoLidasPorTipo` conta só as não lidas de quem lê · lista §2, "Contagem que não é
+  a da lista"
+- C-5 · G02, abas: com filtro, contam o que a lista do filtro tem · lista §2, "Contagem que não é a da lista"
+  (#149, #184)
+- C-6 · G02, seletores: a opção escolhida que zera fica nas opções e no rótulo do gatilho · lista §4, "Opção
+  escolhida que sai da lista de opções" (task 20)
+- C-7 · G02, leitura: sem `naoLidasPorTipo` (API de antes) a tela não quebra e as opções da aba "Não lidas" saem
+  sem número · lista §4, "Campo novo na resposta com o site à frente da API"
+- C-8 · G02, "Marcar estas como lidas": sem `naoLidasPorTipo`, desligado (a API de antes descartaria `tipos` e
+  marcaria todas) · lista §4, "Campo novo no pedido com o site à frente da API" (#174, #197)
+- C-9 · G02, vazio: com filtro, diz qual filtro não achou nada · lista §4, "Filtro novo que muda o sentido do
+  estado vazio" e "Texto de vazio que esquece o recorte de quem lê"
+- C-10 · `lib/hub/notificacoes.ts`: todo tipo do enum da API tem assunto e "quem age" (o teste percorre o enum) ·
+  lista §4, "Enum novo chega … nos rótulos de todas as telas"
+- C-11 · G02, URL: valor desconhecido vale como "todos"; tipo fora do assunto, nenhum (senão iria à API e voltaria
+  400) · lista §2, "Regra da URL mais frouxa que o schema"
+- C-12 · `Seletor`: com `escolhido`, o foco ao abrir e o `aria-selected` vão pela id; sem `escolhido`, igual a hoje
+  em toda tela que o usa · lista §6 (task 46)
+- C-13 · G02 a 390 px: a barra quebra linha, sem rolagem lateral (`.dwhub-filtros` tem `flex-wrap`) · lista §9
+- C-14 · G02, "Ver mais": com filtro, vale o que o filtro tem na aba · lista §2, "Contagem que não é a da lista"
+- C-15 · testes da G02: o regex do botão ancorado no `data-variante` do botão do cabeçalho · lista §10
+- C-16 · story `Filtrada` com dado fixo, sem `fidelity` (sem nó no pen) · lista §8
+
+## Matriz de estados
+
+| Ação | Momento | Comportamento |
+|---|---|---|
+| Escolher um filtro | ao abrir | a caixa de quem lê, só ela (o destinatário sai da sessão) |
+| | durante a leitura | `manterAoTrocar`: a lista anterior esmaece, como na troca de aba de hoje |
+| | sucesso | a lista do filtro, as abas do filtro (C-5), o "Ver mais" do filtro (C-14) |
+| | erro da leitura | igual a hoje: `EstadoDaTela` com o erro |
+| "Marcar estas como lidas" | durante o envio | o botão em `carregando`; a trava do `useAcao` segura o segundo clique |
+| | sucesso | relê antes de soltar a trava; na aba "Não lidas", a lista do filtro esvazia e mostra o vazio do filtro (C-9); o botão fica e desliga |
+| | recusa (400) | não acontece: os tipos vêm da tabela do site; se vier, o texto de hoje no `role="alert"` |
+| | falha depois de gravar | igual a hoje: "Não foi possível marcar agora. Tente de novo." Repetir não duplica nada (marca só as não lidas) |
+| | filtro trocado durante o envio | marca os tipos do clique; a releitura mostra o recorte novo |
 
 ## Ordem de deploy
 

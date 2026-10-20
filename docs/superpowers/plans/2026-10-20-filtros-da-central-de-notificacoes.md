@@ -16,8 +16,16 @@ Não há migration.
 
 ## Antes de começar
 
-- Postgres local na **5437** de pé. Os testes da API rodam **de dentro de `packages/api`** (`bun test ...`), nunca
-  com `bun run test` da raiz (o `.env` da raiz é o banco remoto, ver CLAUDE.md).
+- **Frente:** `C:/Users/detup/Desktop/Trabalho/dw-aprova-filtros-notif` (branch `feat/filtros-das-notificacoes`).
+  Recursos únicos (`projeto.md` do método): schema **`dw_aprova_filtros_a`** no Railway, já no
+  `packages/api/.env.test.local` da frente e migrado; porta de e2e **3150**.
+- Testes da API **de dentro de `packages/api`**: o ciclo vermelho/verde de um arquivo é
+  `bun --env-file=.env.test.local test <arquivo>`; a bateria é `bun C:/Users/detup/Desktop/dw-aprova-ferramentas/bateria.ts <pasta>`.
+  Nunca `bun run test` da raiz (o `.env` da raiz é o banco remoto). Onde este plano diz `bun test <arquivo>` na API,
+  leia `bun --env-file=.env.test.local test <arquivo>`.
+- Testes do site **separados**: `bun test lib/auth lib/hub`, `bun test components`, `bun test app`. Juntos caem em
+  falhas conhecidas (`lib/captura.test.ts` trava; `mock.module('next/navigation')` vaza). Onde este plano diz
+  `bun test app lib components`, rode os três separados.
 - Todo import de token de DI leva o `// biome-ignore lint/style/useImportType` (CLAUDE.md). `biome check --write`
   só nos arquivos tocados.
 - Commits em inglês, sem `Co-Authored-By` e sem atribuição a IA.
@@ -45,6 +53,13 @@ Não há migration.
 ---
 
 ### Task 1: API · `naoLidasPorTipo` na contagem
+
+**Agente:** `ts-implementador` + overlay `implementador-api.md`
+**Modelo:** sonnet (padrão do papel: campo aditivo numa consulta que já existe)
+**Portão:** `cd packages/api && bun --env-file=.env.test.local test src/notificacao/usecases/NotificacaoUsecases.test.ts && bun x tsc -p tsconfig.json --noEmit`
+**Critérios:** C-4 (teste "conta as não lidas de cada tipo, só as de quem lê", vermelho antes)
+**Interfaces:** produz `contagem.naoLidasPorTipo: Partial<Record<TipoNotificacao, number>>` em `GET /notificacoes`
+(só tipos com não lida), consumido pela Task 4.
 
 **Files:**
 - Modify: `packages/api/src/notificacao/repositories/NotificacaoRepository.ts`
@@ -142,6 +157,14 @@ git commit -m "feat(api): count unread notifications per type"
 ---
 
 ### Task 2: API · "Marcar estas como lidas" com `tipos`
+
+**Agente:** `ts-implementador` + overlay `implementador-api.md`
+**Modelo:** sonnet (padrão do papel; a armadilha da lista vazia está escrita no passo)
+**Portão:** `cd packages/api && bun --env-file=.env.test.local test src/notificacao/usecases/NotificacaoUsecases.test.ts && bun x tsc -p tsconfig.json --noEmit`, mais a prova vermelha do Step 5 colada no status
+**Critérios:** C-2 (teste "recusa tipos vazio e não marca nada", com a prova vermelha do Step 5), C-3 (teste "com
+tipos marca só esses tipos, só os próprios, e audita os tipos")
+**Interfaces:** produz `POST /notificacoes/lidas` com corpo `{ tipos?: TipoNotificacao[] }` (`.min(1)`), consumido
+pela Task 6; `marcarTodasLidas(destinatarioId, { tipos? }, tx?)` no repositório.
 
 **Files:**
 - Modify: `packages/api/src/notificacao/repositories/NotificacaoRepository.ts` (`marcarTodasLidas`)
@@ -313,6 +336,13 @@ git commit -m "feat(api): mark as read only the filtered notification types"
 ---
 
 ### Task 3: Site · as tabelas de assunto e quem age
+
+**Agente:** `ts-implementador` + overlay `implementador-tela.md`
+**Modelo:** haiku (mecânica: tabelas e funções puras copiadas do plano, com testes prontos)
+**Portão:** `cd packages/site && bun test lib/hub/notificacoes.test.ts lib/hub/alertas.test.ts && bun x tsc --noEmit`
+**Critérios:** C-10 (teste "todo tipo da API está na central, em exatamente um assunto")
+**Interfaces:** produz `TIPOS_DA_CENTRAL`, `TipoDaCentral`, `AssuntoDaCentral`, `ASSUNTOS_DA_CENTRAL`, `QuemAge`,
+`QUEM_AGE`, `quemAge(tipo, papel)`, `rotuloDoTipo(tipo, papel)`; consome `ALERTAS` de `lib/hub/alertas.ts`.
 
 **Files:**
 - Modify: `packages/site/lib/hub/notificacoes.ts`
@@ -491,13 +521,25 @@ git commit -m "feat(site): subject and who-acts tables for the notification cent
 
 ### Task 4: Site · leitura dos filtros, interseção, seletores e vazio
 
+**Agente:** `ts-implementador` + overlay `implementador-tela.md`
+**Modelo:** sonnet (padrão do papel: várias regras que se cruzam, com testes prontos)
+**Portão:** `cd packages/site && bun test lib/hub/notificacoes.test.ts && bun x tsc --noEmit`
+**Critérios:** C-1 (teste "a interseção vazia é lista vazia, e o caminho não leva tipos"), C-5 (teste "com filtro,
+as abas contam o filtro"), C-6 ("a opção escolhida fica, mesmo zerada"), C-7 ("com a API de antes do
+`naoLidasPorTipo`…"), C-8 (`naoLidasDoFiltro` devolve `null` sem o campo), C-9 (os testes do vazio), C-11 ("valor
+desconhecido vale como todos", "o tipo só vale dentro do assunto"), C-14 (`quantosNaAba` com filtro)
+**Interfaces:** produz `FiltrosDaCentral`, `SEM_FILTRO`, `lerFiltrosDaCentral`, `filtrandoACentral`,
+`tiposDoFiltro`, `caminhoDaCentral(aba, limite, tipos?)`, `quantosNaAba`, `contagemDasAbas`, `naoLidasDoFiltro`,
+`ChaveDoFiltro`, `SeletorDaCentral` (com `escolhido`), `seletoresDaCentral`, `vazioDoFiltro`; consome
+`comTodos`/`lerFiltro` de `lib/hub/filtrosNaUrl.ts`. Consumidores: Tasks 5 e 6.
+
 **Files:**
 - Modify: `packages/site/lib/hub/notificacoes.ts`
 - Test: `packages/site/lib/hub/notificacoes.test.ts`
 
 - [ ] **Step 1: Escrever os testes que falham**
 
-Acrescente ao import de `./notificacoes`: `caminhoDaCentral` (já está), `type FiltrosDaCentral`, `lerFiltrosDaCentral`,
+Acrescente ao import de `./notificacoes`: `caminhoDaCentral` (já está), `contagemDasAbas`, `type FiltrosDaCentral`, `lerFiltrosDaCentral`,
 `naoLidasDoFiltro`, `quantosNaAba`, `SEM_FILTRO`, `seletoresDaCentral`, `tiposDoFiltro`, `vazioDoFiltro`. No fim do arquivo:
 
 ```ts
@@ -635,6 +677,15 @@ describe('G02 · contagens do filtro', () => {
 		expect(quantosNaAba(c, 'todas', ['PROCESSO_PARADO'])).toBe(4)
 	})
 
+	/** C-5: com filtro, as abas contam o que a lista do filtro tem (lista §2, "Contagem que não é a da lista"). */
+	it('com filtro, as abas contam o filtro', () => {
+		expect(contagemDasAbas(c, null)).toEqual({ total: 7, naoLidas: 1 })
+		expect(contagemDasAbas(c, ['PROCESSO_PARADO'])).toEqual({ total: 4, naoLidas: 0 })
+		// a API de antes não diz as não lidas por tipo: a aba "Não lidas" fica com o número de antes
+		const antiga = { total: 9, naoLidas: 5, porTipo: { PROCESSO_PARADO: 4 } }
+		expect(contagemDasAbas(antiga, ['PROCESSO_PARADO'])).toEqual({ total: 4, naoLidas: 5 })
+	})
+
 	it('o botão: as não lidas do filtro; `null` com a API antiga, que marcaria todas', () => {
 		expect(naoLidasDoFiltro(c, ['DOCUMENTO_PARA_REVISAR', 'PROCESSO_PARADO'])).toBe(1)
 		expect(naoLidasDoFiltro(c, [])).toBe(0)
@@ -768,6 +819,21 @@ export function naoLidasDoFiltro(contagem: ContagemDaCentral, tipos: readonly st
 	return contagem.naoLidasPorTipo ? somar(contagem.naoLidasPorTipo, tipos) : null
 }
 
+/**
+ * Os números das abas. Com filtro, contam o que a lista do filtro tem (lista de revisão §2, "Contagem que não é a
+ * da lista"); com a API de antes do `naoLidasPorTipo`, a aba "Não lidas" fica com o número de antes.
+ */
+export function contagemDasAbas(
+	contagem: ContagemDaCentral,
+	tipos: readonly string[] | null,
+): { total: number; naoLidas: number } {
+	if (!tipos) return { total: contagem.total, naoLidas: contagem.naoLidas }
+	return {
+		total: somar(contagem.porTipo, tipos),
+		naoLidas: contagem.naoLidasPorTipo ? somar(contagem.naoLidasPorTipo, tipos) : contagem.naoLidas,
+	}
+}
+
 export type ChaveDoFiltro = 'assunto' | 'tipo' | 'quem'
 
 export interface SeletorDaCentral {
@@ -887,6 +953,21 @@ git commit -m "feat(site): notification center filters from the URL to ?tipos="
 ---
 
 ### Task 5: Site · a barra de seletores na G02
+
+**Agente:** `ts-implementador` + overlay `implementador-tela.md`
+**Modelo:** sonnet (padrão do papel: mexe no `Seletor` compartilhado por 12 telas)
+**Portão:** `cd packages/site && bun test lib/hub/teclasDoSeletor.test.ts lib/hub/pendenciasEmUso.test.ts && bun test components/hub/notificacoes components/hub/FiltrosDasListas.test.tsx && bun x tsc --noEmit`
+**Critérios:** C-12 (teste "ao abrir, a id escolhida ganha do rótulo"; sem `escolhido`, os testes de
+`teclasDoSeletor` de hoje passam iguais), C-9 ("o vazio do filtro diz o filtro"), C-8 (botão desligado com
+`naoLidasNoFiltro: null`), C-15 (regex ancorado no `data-variante`), C-16 (story `Filtrada`)
+**Interfaces:** consome `SeletorDaCentral`/`ChaveDoFiltro` da Task 4; produz as props novas de `Notificacoes`
+(`seletores`, `filtrando`, `naoLidasNoFiltro`, `vazio`, `aoFiltrar`) e a prop opcional `escolhido` do `Seletor`.
+**Sítios do `Seletor`** (inventário de 20/10; nenhum muda, porque `escolhido` é opcional): `PedidosDoTitular.tsx:84`,
+`correspondente/VisaoGeral.tsx:91`, `corretor/VisaoGeral.tsx:64`, `corretor/Clientes.tsx:137`,
+`corretor/Interesses.tsx:101`, `corretor/Leads.tsx:143`, `gerente/Auditoria.tsx:95,104,112,121`,
+`gerente/Clientes.tsx:110,207`, `gerente/Desempenho.tsx:62`, `gerente/Equipe.tsx:131`, `gerente/Imoveis.tsx:79`,
+`gerente/Leads.tsx:236,243,251,260,269`. Guarda: `lib/hub/pendenciasEmUso.test.ts:63` (todo `<Seletor>` com `opcoes`
+tem `aoEscolher`).
 
 **Files:**
 - Modify: `packages/site/lib/hub/teclasDoSeletor.ts` e `packages/site/components/hub/Seletor.tsx` (escolhida pela id)
@@ -1187,6 +1268,16 @@ git commit -m "feat(site): filter bar and filtered mark-as-read on the notificat
 
 ### Task 6: Site · a conectada lê a URL e manda a interseção
 
+**Agente:** `ts-implementador` + overlay `implementador-tela.md`
+**Modelo:** sonnet (padrão do papel: a conectada liga as Tasks 2, 4 e 5)
+**Portão:** `cd packages/site && bun x tsc --noEmit && bun test lib/auth lib/hub && bun test components`, mais o
+`biome check` do Step 4 nos arquivos tocados
+**Critérios:** C-1 (a interseção vazia não lê com `tipos` e a lista fica vazia), C-5 (as abas recebem
+`contagemDasAbas`), C-8 (só manda `tipos` com filtro; o botão já desliga sem o sinal), C-11 (aba e filtros da URL),
+C-14 ("Ver mais" pelo `quantosNaAba`). A prova de comportamento é o e2e da Task 7.
+**Interfaces:** consome Tasks 2, 4 e 5. Consumidores da tela: o sino (`SinoDeNotificacoes.tsx`) só lê
+`contagem.naoLidas` pelo `CAMINHO_DO_SINO`, que não muda; o único link para a central é o do sino, sem query.
+
 **Files:**
 - Modify: `packages/site/components/hub/notificacoes/conectadas/NotificacoesConectada.tsx`
 - Modify: `packages/site/app/dwhub/(protegido)/notificacoes/page.tsx`
@@ -1223,6 +1314,7 @@ Em `NotificacoesConectada.tsx`, troque o import de `@/lib/hub/notificacoes` por:
 ```tsx
 import {
 	caminhoDaCentral,
+	contagemDasAbas,
 	destinoDaNotificacao,
 	type LeituraDaCentral,
 	LIMITE_DA_CENTRAL,
@@ -1286,7 +1378,8 @@ Depois do `if (leitura.estado !== 'pronta') return (...)`, troque o bloco de `co
 		})
 ```
 
-No JSX de `<Notificacoes`, troque `aoTrocarAba` e `aoVerMais` e acrescente as props novas:
+No JSX de `<Notificacoes`, troque `contagem={contagem}` por `contagem={contagemDasAbas(contagem, tipos)}` (C-5: com
+filtro, as abas contam o filtro), troque `aoTrocarAba` e `aoVerMais` e acrescente as props novas:
 
 ```tsx
 				seletores={papel ? seletoresDaCentral({ contagem, aba, filtros, papel }) : []}
@@ -1345,6 +1438,14 @@ git commit -m "feat(site): notification center reads its filters from the URL"
 ---
 
 ### Task 7: e2e · o Gerente filtra e marca só o filtro
+
+**Agente:** `ts-testador-e2e` + overlay `testador-e2e.md`
+**Modelo:** sonnet (padrão do papel)
+**Portão:** `cd packages/site && PLAYWRIGHT_CHANNEL=chrome bun x playwright test -c <cópia do playwright.config.ts na porta 3150> e2e/central-de-notificacoes.spec.ts e2e/navbar-a-1024.spec.ts --workers=1`
+(a cópia troca as três ocorrências de `3100` por `3150`, fica fora do commit e é apagada no fim)
+**Critérios:** C-1, C-3, C-5, C-9 e C-11 de ponta a ponta (o teste novo); os testes de hoje da central e do sino
+continuam verdes (a aba padrão sem query, "Marcar todas" sem filtro)
+**Interfaces:** consome a tela inteira; a API é falsa (`page.route`), com `porTipo` e `naoLidasPorTipo`.
 
 **Files:**
 - Modify: `packages/site/e2e/central-de-notificacoes.spec.ts`
@@ -1480,6 +1581,11 @@ git commit -m "test(site): e2e for the notification center filters"
 ---
 
 ### Task 8: Portões e revisão antes da PR
+
+**Agente:** `ts-verificador` (portões) e `ts-revisor` (revisão), despachados pela orquestradora
+**Modelo:** haiku (verificador) / opus (revisor), os padrões dos papéis
+**Portão:** os do `projeto.md` sobre a branch, com código de saída
+**Critérios:** todos os C-n com a task e o teste que os prova (auditoria de completude)
 
 - [ ] **Step 1: Os portões**
 
