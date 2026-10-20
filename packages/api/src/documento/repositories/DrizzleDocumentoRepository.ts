@@ -33,6 +33,7 @@ const toEntity = (row: Row): Documento =>
 		descricaoPersonalizada: row.descricaoPersonalizada,
 		// o estado é final: o último `save` foi o do abandono, e ele grava `updated_at` com `new Date()`
 		abandonadoEm: row.situacao === SituacaoDocumento.ABANDONADO ? row.updatedAt : null,
+		conferidoPeloCorretorEm: row.conferidoPeloCorretorEm,
 	})
 
 /**
@@ -250,6 +251,7 @@ export class DrizzleDocumentoRepository extends DocumentoRepository {
 			revisadoPor: entity.revisadoPor?.value ?? null,
 			revisadoEm: entity.revisadoEm,
 			motivoDevolucao: entity.motivoDevolucao,
+			conferidoPeloCorretorEm: entity.conferidoPeloCorretorEm,
 			updatedAt: new Date(),
 		}
 

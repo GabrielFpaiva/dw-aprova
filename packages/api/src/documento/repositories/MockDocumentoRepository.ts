@@ -33,6 +33,7 @@ const copiar = (documento: Documento): Documento =>
 		personalizadoId: documento.personalizado?.id.value ?? null,
 		nomePersonalizado: documento.personalizado?.nome ?? null,
 		descricaoPersonalizada: documento.personalizado?.descricao ?? null,
+		conferidoPeloCorretorEm: documento.conferidoPeloCorretorEm,
 	})
 
 /** `null` é o onboarding, e é um valor de igualdade como outro qualquer aqui. */

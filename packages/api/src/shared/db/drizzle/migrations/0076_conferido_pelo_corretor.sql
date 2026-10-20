@@ -1,0 +1,1 @@
+ALTER TABLE "documento" ADD COLUMN "conferido_pelo_corretor_em" timestamp with time zone;
