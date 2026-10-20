@@ -1,16 +1,9 @@
 import type { ReactNode } from 'react'
 import type { ItemDosMeusDocumentos } from '../api/tipos'
-import { type AcaoDoItem, acaoDoItem, rotuloDoTipo, TEXTO_DA_SITUACAO } from '../lib/documentos'
+import { type AcaoDoItem, acaoDoItem, rotuloDoTipo, textoDaSituacao, tomDaSituacao } from '../lib/documentos'
 import { BotaoLink } from '../ui/Botao'
-import { ItemDeDocumento, type TomDoDocumento } from '../ui/ItemDeDocumento'
+import { ItemDeDocumento } from '../ui/ItemDeDocumento'
 import { Tela } from '../ui/Tela'
-
-const TOM: Record<ItemDosMeusDocumentos['situacao'], TomDoDocumento> = {
-	FALTA: 'falta',
-	DEVOLVIDO: 'devolvido',
-	EM_REVISAO: 'revisao',
-	APROVADO: 'aprovado',
-}
 
 /** O texto embaixo do nome: o devolvido sem o motivo do revisor, e o que vai pelo corretor com o porquê. */
 function explicacao(item: ItemDosMeusDocumentos, acao: AcaoDoItem | null): string | null {
@@ -75,8 +68,8 @@ export function MeusDocumentos({ itens, aoVoltar, envio, contato }: Props) {
 								>
 									<ItemDeDocumento
 										nome={rotuloDoTipo(item.tipo)}
-										situacao={TEXTO_DA_SITUACAO[item.situacao]}
-										tom={TOM[item.situacao]}
+										situacao={textoDaSituacao(item.situacao)}
+										tom={tomDaSituacao(item.situacao)}
 										identidade={item.tipo === 'RG_CPF'}
 									/>
 									{texto && <p className="text-ink-soft text-nota">{texto}</p>}

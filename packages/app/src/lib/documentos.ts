@@ -1,4 +1,5 @@
 import type { ItemDosMeusDocumentos } from '../api/tipos'
+import type { TomDoDocumento } from '../ui/ItemDeDocumento'
 
 /**
  * O nome de cada tipo na 20.1. A lista vem da API, e o app só dá o nome: o que cada leva pede muda do lado de lá (a
@@ -27,6 +28,21 @@ export const TEXTO_DA_SITUACAO: Record<ItemDosMeusDocumentos['situacao'], string
 	APROVADO: 'Aprovado',
 	DEVOLVIDO: 'Precisa enviar de novo',
 }
+
+const TOM: Record<ItemDosMeusDocumentos['situacao'], TomDoDocumento> = {
+	FALTA: 'falta',
+	DEVOLVIDO: 'devolvido',
+	EM_REVISAO: 'revisao',
+	APROVADO: 'aprovado',
+}
+
+/** A situação que o app não conhece (a API à frente) vira um texto neutro, nunca uma linha quebrada (revisar-pr §4). */
+export const textoDaSituacao = (situacao: string): string =>
+	TEXTO_DA_SITUACAO[situacao as ItemDosMeusDocumentos['situacao']] ?? 'Em andamento'
+
+/** O tom da linha; a situação desconhecida fica com o de "em revisão", que não pede nada. */
+export const tomDaSituacao = (situacao: string): TomDoDocumento =>
+	TOM[situacao as ItemDosMeusDocumentos['situacao']] ?? 'revisao'
 
 export type AcaoDoItem = 'ENVIAR' | 'ENVIAR_DE_NOVO' | 'CORRETOR'
 

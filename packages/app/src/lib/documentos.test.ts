@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import type { ItemDosMeusDocumentos } from '../api/tipos'
-import { acaoDoItem, rotuloDoTipo, TEXTO_DA_SITUACAO } from './documentos'
+import { acaoDoItem, rotuloDoTipo, TEXTO_DA_SITUACAO, textoDaSituacao, tomDaSituacao } from './documentos'
 
 const item = (o: Partial<ItemDosMeusDocumentos>): ItemDosMeusDocumentos => ({
 	tipo: 'EXTRATO_BANCARIO',
@@ -43,5 +43,15 @@ describe('documentos no app', () => {
 	it('em revisão ou aprovado: nada a fazer', () => {
 		expect(acaoDoItem(item({ situacao: 'EM_REVISAO', documentoId: 'd1' }))).toBeNull()
 		expect(acaoDoItem(item({ situacao: 'APROVADO', documentoId: 'd1', enviaPeloApp: false }))).toBeNull()
+	})
+
+	/** revisar-pr §4: com a API à frente, a situação nova não derruba a 20.1 (o lookup sem fallback dava `undefined`). */
+	it('situação que o app não conhece: um texto neutro, o tom de "em revisão" e nenhuma ação', () => {
+		const nova = item({ situacao: 'OUTRA' as ItemDosMeusDocumentos['situacao'], documentoId: 'd1' })
+		expect(textoDaSituacao(nova.situacao)).toBe('Em andamento')
+		expect(tomDaSituacao(nova.situacao)).toBe('revisao')
+		expect(acaoDoItem(nova)).toBeNull()
+		expect(textoDaSituacao('DEVOLVIDO')).toBe('Precisa enviar de novo')
+		expect(tomDaSituacao('APROVADO')).toBe('aprovado')
 	})
 })
