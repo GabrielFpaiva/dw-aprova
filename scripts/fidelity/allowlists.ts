@@ -48,6 +48,17 @@ export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: st
 		y: 120,
 		why: '20/10: o pen perdeu o WhatsApp por cópia da RAxNU; task 92 manda mostrar',
 	})),
+	/**
+	 * 2026-10-21 · decisão do Gabriel. A #310 trocou a logo da 01 · Abertura no código (o monograma em cores) e o Gabriel
+	 * decidiu não redesenhá-la no pen: o tile da logo diverge por isso, e só ele. Na variante com o aviso da sessão
+	 * (`qBToN`) a logo desce uma linha de tiles. Sai se a logo nova entrar no pen.
+	 */
+	vHulV: [
+		{ x: 180, y: 60, why: '21/10: logo nova da #310 só no código; o Gabriel decidiu não redesenhar no pen' },
+	],
+	qBToN: [
+		{ x: 180, y: 180, why: '21/10: logo nova da #310 só no código; o Gabriel decidiu não redesenhar no pen' },
+	],
 }
 
 /** Aceite integral da pista de região — decisão explícita do dono do produto. */
