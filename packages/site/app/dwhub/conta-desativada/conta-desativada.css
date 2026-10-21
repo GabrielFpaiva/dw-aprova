@@ -1,0 +1,37 @@
+/*
+ * Tela 05.1 (Conta desativada, task 106.9) — o que muda da 05 (`sem-permissao.css`), pelo nó `uhLJl`
+ * do pen: o aviso centra o ícone (user-x, 40px, cantos 13) e afasta o texto um pouco mais.
+ */
+
+.cd-aviso {
+	gap: var(--espaco-6);
+	align-items: center;
+}
+
+.cd-aviso .sp-aviso-icone {
+	width: 40px;
+	height: 40px;
+	border-radius: 13px;
+}
+
+/* O "Sair" na falha da leitura, abaixo do "Tentar de novo": o secundário das telas de acesso (`rs-botao-secundario`). */
+.cd-botao-secundario {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--espaco-2);
+	height: 52px;
+	border: 1px solid #d7dce5; /* $border */
+	border-radius: 14px; /* $radius-ctrl */
+	background: #ffffff; /* $surface */
+	color: #16203a; /* $text-primary */
+	font-size: var(--texto-4);
+	font-weight: 700;
+	font-family: inherit;
+	cursor: pointer;
+}
+
+.cd-sair[aria-disabled="true"] {
+	opacity: 0.6;
+	cursor: progress;
+}

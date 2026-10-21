@@ -1,17 +1,20 @@
-import { aAcaoPodeTerAcontecido, ErroDaApi } from './api'
+import { aAcaoPodeTerAcontecido, desativouAConta, ErroDaApi } from './api'
 
 /**
  * Por que uma chamada à API falhou, do ponto de vista de quem está na tela (anexo B, item 44).
  *
  * Só a `falha` (5xx, rede, API fora) passa com uma nova tentativa. As outras não: oferecer "Tentar de
  * novo" num 403 ou num 404 era um laço — a pessoa clicava, recarregava e caía no mesmo lugar. O 401
- * nem chega a ser lido pela tela: `chamarApi` já mandou a pessoa ao login.
+ * nem chega a ser lido pela tela: `chamarApi` já mandou a pessoa ao login. A conta desativada (403
+ * `CONTA_DESATIVADA`, task 106.9) também não: `chamarApi` a leva ao aviso, e o texto só aparece no
+ * instante antes de a página trocar.
  */
-export type MotivoDaFalha = 'sessao' | 'sem-permissao' | 'nao-encontrado' | 'falha'
+export type MotivoDaFalha = 'sessao' | 'conta-desativada' | 'sem-permissao' | 'nao-encontrado' | 'falha'
 
 export function motivoDaFalha(erro: unknown): MotivoDaFalha {
 	if (!(erro instanceof ErroDaApi)) return 'falha'
 	if (erro.status === 401) return 'sessao'
+	if (desativouAConta(erro.status, erro.codigo)) return 'conta-desativada'
 	if (erro.status === 403) return 'sem-permissao'
 	if (erro.status === 404) return 'nao-encontrado'
 	return 'falha'
@@ -19,6 +22,7 @@ export function motivoDaFalha(erro: unknown): MotivoDaFalha {
 
 const TEXTO_DA_LEITURA: Record<MotivoDaFalha, string> = {
 	sessao: 'A sua sessão expirou. Entre de novo.',
+	'conta-desativada': 'Sua conta está desativada. Fale com o gerente para reativar.',
 	'sem-permissao': 'Você não tem permissão para ver esta tela.',
 	'nao-encontrado': 'Não encontramos o que você procura. Pode ter sido removido.',
 	falha: 'Não foi possível carregar esta tela.',
@@ -48,7 +52,7 @@ export function textoGeralDaAcao(erro: unknown): string | null {
 	if (erro instanceof ErroDaApi && erro.codigo === 'PROCESSO_CORROMPIDO')
 		return 'Este processo tem um dado inconsistente, e tentar de novo não resolve. Avise o suporte técnico.'
 	const motivo = motivoDaFalha(erro)
-	if (motivo === 'sessao') return TEXTO_DA_LEITURA.sessao
+	if (motivo === 'sessao' || motivo === 'conta-desativada') return TEXTO_DA_LEITURA[motivo]
 	// o 403 de papel; o 403 com código de domínio ("só quem pediu cancela", task 97) é o mapa quem explica
 	if (motivo === 'sem-permissao' && !comCodigoDeDominio(erro))
 		return 'Você não tem permissão para fazer isso.'

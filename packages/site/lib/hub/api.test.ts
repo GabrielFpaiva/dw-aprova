@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import {
+	AVISO_DA_CONTA_DESATIVADA,
 	acendeABarra,
 	codigoDoErro,
 	comecarReleituraSozinha,
@@ -18,9 +19,11 @@ import {
 	invalidaOCache,
 	leitorComVazio,
 	lerCorpo,
+	lerPerfilSemCache,
 	releAposEscrita,
 	releSozinha,
 	reviverDatas,
+	saidaDaResposta,
 	VALIDADE_DA_LEITURA_MS,
 } from './api'
 
@@ -468,6 +471,101 @@ describe('hub · a resposta que encerra a sessão', () => {
 
 	it('403, 404 e 5xx não: a sessão continua valendo', () => {
 		for (const status of [200, 400, 403, 404, 409, 500, 502]) expect(encerraASessao(status)).toBe(false)
+	})
+})
+
+/**
+ * Task 106.9: a conta desativada recebe 403 `CONTA_DESATIVADA` de toda rota do Hub. Antes era o mesmo 401
+ * da sessão vencida, e a pessoa voltava ao login sem saber por quê.
+ */
+describe('hub · para onde a resposta leva quem está no Hub', () => {
+	const noHub = { saindo: null, pagina: '/dwhub/clientes' } as const
+
+	it('401 leva ao login', () => {
+		expect(saidaDaResposta(401, 'NAO_AUTENTICADO', noHub)).toBe('login')
+	})
+
+	it('403 CONTA_DESATIVADA leva ao aviso da conta desativada', () => {
+		expect(saidaDaResposta(403, 'CONTA_DESATIVADA', noHub)).toBe('aviso')
+		expect(AVISO_DA_CONTA_DESATIVADA).toBe('/dwhub/conta-desativada')
+	})
+
+	it('o 403 de papel e os outros erros não tiram a pessoa da tela', () => {
+		expect(saidaDaResposta(403, 'NAO_AUTORIZADO', noHub)).toBeNull()
+		expect(saidaDaResposta(403, null, noHub)).toBeNull()
+		expect(saidaDaResposta(404, 'CONTA_DESATIVADA', noHub)).toBeNull()
+		for (const status of [200, 400, 404, 409, 500, 502])
+			expect(saidaDaResposta(status, null, noHub)).toBeNull()
+	})
+
+	/** Senão a tela do aviso, que lê `/equipe/me`, recarregaria sem fim e gravaria um `acesso_negado` por volta. */
+	it('na própria tela do aviso, o 403 não redireciona de novo', () => {
+		for (const pagina of ['/dwhub/conta-desativada', '/dwhub/conta-desativada/'])
+			expect(saidaDaResposta(403, 'CONTA_DESATIVADA', { saindo: null, pagina })).toBeNull()
+	})
+
+	it('a mesma trava do 401: o primeiro que chega decide, e o outro não redireciona por cima', () => {
+		expect(saidaDaResposta(403, 'CONTA_DESATIVADA', { ...noHub, saindo: 'login' })).toBeNull()
+		expect(saidaDaResposta(401, 'NAO_AUTENTICADO', { ...noHub, saindo: 'aviso' })).toBeNull()
+		expect(saidaDaResposta(403, 'CONTA_DESATIVADA', { ...noHub, saindo: 'aviso' })).toBeNull()
+	})
+})
+
+/**
+ * A leitura do perfil fora do `chamarApi` (task 106.9): a tela do aviso, a 05 e a porta provisória. A do
+ * aviso não pode passar pelo redirecionamento do `chamarApi`, e as outras duas precisam ver o código.
+ */
+describe('hub · o perfil lido sem o cliente do Hub', () => {
+	const sessao = async () => ({ token: 'tk', email: 'marina@dw.test' })
+	const resposta = (status: number, corpo: unknown) => async () =>
+		new Response(typeof corpo === 'string' ? corpo : JSON.stringify(corpo), { status })
+	const ler = (buscar: () => Promise<Response>, outra = {}) =>
+		lerPerfilSemCache({ base: 'https://api.test', sessao, buscar, ...outra })
+
+	it('200 traz o perfil', async () => {
+		expect(await ler(resposta(200, { nome: 'Marina', papel: 'CORRETOR' }))).toEqual({
+			tipo: 'perfil',
+			perfil: { nome: 'Marina', papel: 'CORRETOR' },
+		})
+	})
+
+	it('manda o token da sessão para /equipe/me', async () => {
+		const pedidos: [string, RequestInit][] = []
+		await lerPerfilSemCache({
+			base: 'https://api.test',
+			sessao,
+			buscar: async (url, init) => {
+				pedidos.push([url, init])
+				return new Response('{}', { status: 200 })
+			},
+		})
+		expect(pedidos).toEqual([['https://api.test/equipe/me', { headers: { Authorization: 'Bearer tk' } }]])
+	})
+
+	it('403 CONTA_DESATIVADA é a conta desativada, com o e-mail da sessão', async () => {
+		expect(await ler(resposta(403, { error: 'CONTA_DESATIVADA' }))).toEqual({
+			tipo: 'conta-desativada',
+			email: 'marina@dw.test',
+		})
+	})
+
+	it('sem sessão, ou com 401, é sem sessão', async () => {
+		expect(await ler(resposta(200, {}), { sessao: async () => null })).toEqual({ tipo: 'sem-sessao' })
+		expect(await ler(resposta(401, { error: 'NAO_AUTENTICADO' }))).toEqual({ tipo: 'sem-sessao' })
+	})
+
+	it('o 403 de papel, o 5xx, a página do 502, a rede e a URL faltando são falha', async () => {
+		const falha = { tipo: 'falha', email: 'marina@dw.test' } as const
+		expect(await ler(resposta(403, { error: 'NAO_AUTORIZADO' }))).toEqual(falha)
+		expect(await ler(resposta(500, { error: 'ERRO_INESPERADO' }))).toEqual(falha)
+		expect(await ler(resposta(502, '<html>Bad Gateway</html>'))).toEqual(falha)
+		expect(await ler(resposta(200, '<html></html>'))).toEqual(falha)
+		expect(
+			await ler(async () => {
+				throw new TypeError('Failed to fetch')
+			}),
+		).toEqual(falha)
+		expect(await ler(resposta(200, {}), { base: undefined })).toEqual(falha)
 	})
 })
 

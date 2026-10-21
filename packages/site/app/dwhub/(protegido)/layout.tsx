@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AvisoDoHub } from '@/components/hub/AvisoDoHub'
 import { esperaDaSplash, SplashDoHub } from '@/components/hub/SplashDoHub'
 import { QuadroDoHub } from '@/components/hub/TelaHub'
+import { levaAoAvisoDaContaDesativada } from '@/lib/hub/api'
 import { useNavegacaoDoHub } from '@/lib/hub/navegacao'
 import { esperaDaNovaTentativa, PerfilDoHubContext, useLeituraDoPerfil } from '@/lib/hub/perfil'
 import { rumoDoHub, telaDoRumo } from '../../../lib/auth/login'
@@ -87,7 +88,9 @@ export default function DwHubProtegidoLayout({ children }: { children: React.Rea
 	// Lida uma vez só, uma falha passageira viraria "sem perfil" até o F5: a splash segura enquanto
 	// tenta de novo, e depois disso cada navegação tenta outra vez.
 	const [tentativas, setTentativas] = useState(0)
-	const espera = perfil.erro ? esperaDaNovaTentativa(tentativas) : null
+	// A conta desativada não é falha passageira: o `chamarApi` já leva ao aviso, e tentar de novo só
+	// gravaria outro `acesso_negado` (task 106.9).
+	const espera = perfil.erro && !levaAoAvisoDaContaDesativada() ? esperaDaNovaTentativa(tentativas) : null
 	const pronto = estado === 'liberado' && !perfil.carregando && espera === null
 	const { recarregar } = perfil
 

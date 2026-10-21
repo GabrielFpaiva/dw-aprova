@@ -77,6 +77,20 @@ describe('hub · rotas', () => {
 		expect(existe('/dwhub/:dinamico', arvore)).toBe(false)
 	})
 
+	/**
+	 * Task 106.9: o aviso da conta desativada existe e fica fora de `(protegido)`. Dentro, o guard leria o
+	 * perfil, receberia o 403 e mandaria ao próprio aviso de novo.
+	 */
+	it('o aviso da conta desativada existe, fora de (protegido)', () => {
+		expect(existe('/dwhub/conta-desativada', arvore)).toBe(true)
+		const pagina = arquivos(join(RAIZ, 'app', 'dwhub')).filter(caminho =>
+			caminho.endsWith(`${sep}conta-desativada${sep}page.tsx`),
+		)
+		expect(pagina.map(caminho => relative(join(RAIZ, 'app'), caminho).split(sep))).toEqual([
+			['dwhub', 'conta-desativada', 'page.tsx'],
+		])
+	})
+
 	it('nenhum destino /dwhub aponta para rota que não existe', () => {
 		const quebrados = codigo.flatMap(caminho =>
 			destinos(readFileSync(caminho, 'utf8'))
