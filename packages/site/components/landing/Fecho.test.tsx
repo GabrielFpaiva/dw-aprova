@@ -29,4 +29,9 @@ describe('Depoimentos, Dúvidas da home e Fecho', () => {
 		expect(html).toContain(`href="${WHATSAPP}"`)
 		for (const c of CREDENCIAIS) expect(html).toContain(c.termo)
 	})
+
+	it('Fecho mostra o CRECI real da DW: CRECI-PB 2067-J', () => {
+		const html = renderToStaticMarkup(<Fecho />)
+		expect(html).toContain('CRECI-PB 2067-J')
+	})
 })
