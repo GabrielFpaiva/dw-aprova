@@ -7,10 +7,25 @@ import { Jornada } from '@jornada/entities'
 import { EstadoJornada } from '@jornada/enums'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
+import { EtapaNegociacao } from '@negociacao/enums'
+import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
+import { db } from '@shared/db/drizzle'
+import { cliente, negociacao } from '@shared/db/drizzle/schema'
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
-import { CLIENTE_ID, eventosDe, semearCliente, TABELAS, TestBed } from '@test/support'
+import {
+	CLIENTE_ID,
+	eventosDe,
+	NEGOCIACAO_ID,
+	semearCliente,
+	semearEquipeCompleta,
+	semearNegociacao,
+	semearUnidade,
+	TABELAS,
+	TestBed,
+} from '@test/support'
+import { eq } from 'drizzle-orm'
 import { ZodError } from 'zod'
 import { DeclararMeuEstadoCivil } from './DeclararMeuEstadoCivil'
 
@@ -25,7 +40,8 @@ const FORA_DA_RENDA = Object.values(EstadoJornada).filter(e => !DA_RENDA.include
 
 /**
  * Task 106, D-10: o cliente declara o estado civil pelo app. Aceita com o estado civil ainda nulo (a 20.1, em
- * qualquer etapa) ou com a jornada nos estados da renda; fora disso, com o estado civil já declarado, 409. O
+ * qualquer etapa) ou com a jornada nos estados da renda e sem negociação viva; fora disso, com o estado civil já
+ * declarado, 409. O
  * corretor continua trocando pela B09 (`DeclararEstadoCivil`).
  */
 describe('DeclararMeuEstadoCivil', () => {
@@ -36,7 +52,7 @@ describe('DeclararMeuEstadoCivil', () => {
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', {
-			registries: [SHARED_REGISTRY, CLIENTE_REGISTRY, JORNADA_REGISTRY],
+			registries: [SHARED_REGISTRY, CLIENTE_REGISTRY, JORNADA_REGISTRY, NEGOCIACAO_REGISTRY],
 			tables: TABELAS,
 		})
 		usecase = bed.resolve(DeclararMeuEstadoCivil)
@@ -172,5 +188,73 @@ describe('DeclararMeuEstadoCivil', () => {
 		await usecase.execute({ estadoCivil: EstadoCivil.CASADO }, CTX)
 
 		expect(await eventosDe('declarar_estado_civil')).toHaveLength(1)
+	})
+
+	/**
+	 * D-10 emendada (revisão de 21/10): para o cliente de origem Hub a negociação corre junto com a jornada do app em
+	 * qualquer etapa, e a etapa sozinha deixava trocar o estado civil com a certidão já aprovada. Com a negociação
+	 * viva, quem troca é o corretor pela B09.
+	 */
+	describe('com negociação viva do cliente', () => {
+		const UNIDADE = '6b2c4d8e-0f3a-4b79-9c42-1d5e7f8a9b03'
+		const comNegociacao = async (etapa?: EtapaNegociacao) => {
+			await semearEquipeCompleta()
+			await semearUnidade(UNIDADE)
+			await semearNegociacao(UNIDADE)
+			if (etapa) await db.update(negociacao).set({ etapa }).where(eq(negociacao.id, NEGOCIACAO_ID))
+		}
+		const daOrigem = async (origem: 'APP' | 'HUB') => {
+			await db.update(cliente).set({ origem }).where(eq(cliente.id, CLIENTE_ID))
+		}
+
+		for (const origem of ['HUB', 'APP'] as const) {
+			it(`origem ${origem}, CASADO declarado, jornada em DOCUMENTOS_PENDENTES: 409 ESTADO_CIVIL_JA_DECLARADO, e nada muda`, async () => {
+				await daOrigem(origem)
+				await declaradoComo(EstadoCivil.CASADO)
+				await jornadaEm(EstadoJornada.DOCUMENTOS_PENDENTES)
+				await comNegociacao()
+
+				const { error } = await tryCatchAsync(() =>
+					usecase.execute({ estadoCivil: EstadoCivil.SOLTEIRO }, CTX),
+				)
+
+				expect((error as BaseError | null)?.code).toBe('ESTADO_CIVIL_JA_DECLARADO')
+				expect(await estadoCivilDoCliente()).toBe(EstadoCivil.CASADO)
+				expect(await eventosDe('declarar_estado_civil')).toHaveLength(0)
+			})
+		}
+
+		it('sem negociação, o mesmo cenário aceita', async () => {
+			await daOrigem('HUB')
+			await declaradoComo(EstadoCivil.CASADO)
+			await jornadaEm(EstadoJornada.DOCUMENTOS_PENDENTES)
+
+			expect(await usecase.execute({ estadoCivil: EstadoCivil.SOLTEIRO }, CTX)).toEqual({
+				estadoCivil: EstadoCivil.SOLTEIRO,
+			})
+			expect(await estadoCivilDoCliente()).toBe(EstadoCivil.SOLTEIRO)
+		})
+
+		it('com a negociação cancelada (não viva), aceita', async () => {
+			await daOrigem('HUB')
+			await declaradoComo(EstadoCivil.CASADO)
+			await jornadaEm(EstadoJornada.DOCUMENTOS_PENDENTES)
+			await comNegociacao(EtapaNegociacao.CANCELADA)
+
+			expect(await usecase.execute({ estadoCivil: EstadoCivil.SOLTEIRO }, CTX)).toEqual({
+				estadoCivil: EstadoCivil.SOLTEIRO,
+			})
+		})
+
+		it('o estado civil nulo continua aceito, mesmo com a negociação viva', async () => {
+			await daOrigem('HUB')
+			await jornadaEm(EstadoJornada.EM_ANALISE)
+			await comNegociacao()
+
+			expect(await usecase.execute({ estadoCivil: EstadoCivil.CASADO }, CTX)).toEqual({
+				estadoCivil: EstadoCivil.CASADO,
+			})
+			expect(await estadoCivilDoCliente()).toBe(EstadoCivil.CASADO)
+		})
 	})
 })

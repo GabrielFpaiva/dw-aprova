@@ -5,6 +5,8 @@ import { ClienteRepository } from '@cliente/repositories'
 import { ACEITAM_RENDA } from '@jornada/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { NegociacaoRepository } from '@negociacao/repositories'
 import type { AuthErrors } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -22,9 +24,12 @@ export const DeclararMeuEstadoCivilOutputSchema = z.object({ estadoCivil: z.enum
  * pede a quem ainda não o tem. É o que decide a certidão da segunda leva.
  *
  * Travas na ordem do `InformarRenda`: o cliente e depois a jornada. A D-10 é conferida **depois** da trava: aceita
- * com o estado civil ainda nulo, ou com a jornada nos estados que ainda aceitam a renda; fora disso, com um valor
- * já declarado e diferente, 409 `ESTADO_CIVIL_JA_DECLARADO` (com o processo andando, quem troca é o corretor,
- * pela B09). O mesmo valor de agora responde igual sem gravar nem auditar: a 05B manda o PUT a cada toque na renda.
+ * com o estado civil ainda nulo, ou com a jornada nos estados que ainda aceitam a renda **e sem negociação viva do
+ * cliente** (emenda da revisão de 21/10: a negociação do cliente de origem Hub corre junto com a jornada do app em
+ * qualquer etapa); fora disso, com um valor já declarado e diferente, 409 `ESTADO_CIVIL_JA_DECLARADO` (com o
+ * processo andando, quem troca é o corretor, pela B09). A negociação viva é a `findAtivaDoCliente`, lida sem trava
+ * própria depois da trava do cliente: quem abre negociação trava o cliente antes (`exigirCreditoLiberado`), então
+ * esta leitura vê o que o outro gravou ou o segura até o commit. O mesmo valor de agora responde igual sem gravar nem auditar: a 05B manda o PUT a cada toque na renda.
  * A gravação e o evento são do `GravarEstadoCivilDoCliente`, na mesma transação.
  */
 @injectable()
@@ -42,6 +47,7 @@ export class DeclararMeuEstadoCivil extends Handler<
 	constructor(
 		private readonly clientes: ClienteRepository,
 		private readonly jornadas: JornadaRepository,
+		private readonly negociacoes: NegociacaoRepository,
 		private readonly gravar: GravarEstadoCivilDoCliente,
 	) {
 		super()
@@ -59,6 +65,9 @@ export class DeclararMeuEstadoCivil extends Handler<
 			if (atual !== null) {
 				const jornada = await this.jornadas.findByClienteIdForUpdate(clienteId, tx)
 				if (!jornada || !ACEITAM_RENDA.has(jornada.estado))
+					throw new BaseError<ApplicationErrors>('ESTADO_CIVIL_JA_DECLARADO')
+				// leitura simples depois da trava do cliente: quem abre negociação trava o cliente antes
+				if (await this.negociacoes.findAtivaDoCliente(clienteId, tx))
 					throw new BaseError<ApplicationErrors>('ESTADO_CIVIL_JA_DECLARADO')
 			}
 			return this.gravar.execute(input, { ...ctx, tx })
