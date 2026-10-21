@@ -780,6 +780,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   `disabled` nativo durante a ação e desfaz o que o `carregando` do `Botao` garante. O andamento vai
   só no `carregando`; o `desabilitado` fica para o que não pode ser feito ("nada escolhido").
   *#134, `DialogoDeEscolha`.*
+- **Foco programático num contêiner sem `preventScroll`.** O `focus()` padrão rola a página até o destino: devolver o
+  foco a uma lista alta ou meio fora da tela faz a página pular sem a pessoa pedir (a 390 px, a lista da G02 subia
+  422 px depois de "Marcar todas como lidas"). Todo `focus()` que não vem de um gesto sobre o próprio alvo leva
+  `{ preventScroll: true }`. *Task 100, `Dialogo`; #316, `GuardaDoFoco`.*
 - **`role="status"` num componente de toda tela.** A navbar está em todas as telas: um
   `role="status"` nela (o anúncio de uma busca) faz o `getByRole('status')` de cada tela achar dois
   e o aviso da tela ("Documento anexado.") ficar ambíguo. O anúncio da navbar é `aria-live`, sem
@@ -837,6 +841,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 - **Autor do evento antes da prova de posse.** O usecase público que põe `clienteId` no evento faz o cliente
   autor dele (`autorDe`). Pedir o código pelo CPF de outra pessoa não é ser ela: o evento leva `semPosse` e o
   autor é o sistema. *#269, `IdentificarCliente`.*
+
+- **Campo novo nos `dados` de uma escrita auditada sem o catálogo.** O `gravar.ts` valida os `dados` de cada ação
+  com `DADOS_POR_ACAO[acao].strict()` (`shared/auditoria/acoes.ts`), e o `Handler.auditar` tipa por ele: a chave nova
+  derruba a ação inteira com 500, dentro da transação, em vez de ser descartada. O grafo não liga o usecase ao
+  catálogo (a ligação é pelo nome da ação): procure o nome da ação em `acoes.ts`. *#316, `marcar_todas_como_lidas`
+  com `tipos` (pegou na pré-revisão do plano).*
 
 ### 8. Stories e régua de fidelidade
 
