@@ -17,11 +17,11 @@ export function TelaDeAba({
 	children: ReactNode
 }) {
 	return (
-		<main className="topo-seguro flex h-full flex-col bg-bg-warm">
+		<main className="tela-da-janela topo-seguro flex h-full flex-col bg-bg-warm">
 			<div className="px-6 pt-1.5 pb-3.5">
 				<h1 className="font-bold text-ink text-titulo leading-natural">{titulo}</h1>
 			</div>
-			<div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
+			<div className="miolo-que-rola flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
 			<BarraDeBaixo ativa={aba} aoIr={aoIr} />
 		</main>
 	)

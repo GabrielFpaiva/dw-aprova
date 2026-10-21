@@ -60,7 +60,7 @@ export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: st
 		{
 			x: 180,
 			y: 120,
-			why: '21/10: logo nova da #310 só no código (o Gabriel decidiu não redesenhar no pen); com o alvo reexportado na task 106 a logo ocupa também este tile',
+			why: '21/10: logo nova da #310 só no código e deriva de antialias do alvo reexportado (CLI do Pen 0.3.12) na task 106; cobre o pé do aviso',
 		},
 		{ x: 180, y: 180, why: '21/10: logo nova da #310 só no código; o Gabriel decidiu não redesenhar no pen' },
 	],

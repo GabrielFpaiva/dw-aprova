@@ -131,13 +131,19 @@ body,
 }
 
 /*
- * Desktop e tablet (task 106.2, D-12): a partir de 768 de largura e 600 de altura (o celular deitado, 844 × 390, fica de
- * fora), o app inteiro cresce 1,25 numa coluna de 488 (390 × 1,25) no meio da janela. O mecanismo é o `zoom` do #raiz,
- * e não o `font-size` base: os tokens do app são em px (`text-titulo: 32px`), e a raiz maior só escalaria o que está em
- * rem. O `zoom` escala px e rem juntos, e o `max-width` dele conta já escalado (390,4 × 1,25 = 488). Toda regra do
- * desktop mora aqui dentro: fora desta media query nada muda no 390 (a régua mede ali).
+ * Computador (task 106.2, D-12): a partir de 768 de largura e com ponteiro fino (mouse ou trackpad), o app inteiro cresce
+ * 1,25 numa coluna de 488 (390 × 1,25) no meio da janela. O celular deitado e o tablet têm ponteiro grosso e ficam de
+ * fora, e a altura não entra no gatilho: o teclado encolhe o WebView do Capacitor e a regra ligaria e desligaria a cada
+ * foco de campo. O mecanismo é o `zoom` do #raiz, e não o `font-size` base: os tokens do app são em px
+ * (`text-titulo: 32px`), e a raiz maior só escalaria o que está em rem. O `zoom` escala px e rem juntos, e o
+ * `max-width` dele conta já escalado (390,4 × 1,25 = 488). Toda regra do desktop mora aqui dentro: fora desta media
+ * query nada muda no 390 (a régua mede ali).
+ *
+ * A rolagem passa para o documento: a roda do mouse com o ponteiro na margem, fora da coluna, só rola o que é do
+ * documento. As telas com a barra de baixo rolavam num contêiner interno (`.miolo-que-rola`), que aqui deixa de rolar; a
+ * tela cresce com o conteúdo (`.tela-da-janela`) e a barra de baixo fica colada no pé da janela (`sticky`).
  */
-@media (min-width: 768px) and (min-height: 600px) {
+@media (min-width: 768px) and (pointer: fine) {
 	:root {
 		--escala-do-desktop: 1.25;
 		--coluna-do-app: calc(488px / var(--escala-do-desktop));
@@ -147,6 +153,18 @@ body,
 		width: 100%;
 		max-width: var(--coluna-do-app);
 		margin-inline: auto;
+	}
+	.tela-da-janela {
+		height: auto;
+		min-height: 100%;
+	}
+	.miolo-que-rola {
+		overflow-y: visible;
+		flex: 1 0 auto;
+	}
+	.barra-de-baixo {
+		position: sticky;
+		bottom: 0;
 	}
 	/* o diálogo (`fixed`, véu na janela inteira) fica na largura da coluna, centralizado */
 	.dialogo-da-coluna {

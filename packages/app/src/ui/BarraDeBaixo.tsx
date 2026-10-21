@@ -18,7 +18,7 @@ export function BarraDeBaixo({ ativa, aoIr }: { ativa: Aba; aoIr: (caminho: stri
 	return (
 		<nav
 			aria-label="Menu do aplicativo"
-			className="pe-da-barra-de-baixo flex w-full shrink-0 items-start rounded-t-3xl border-divider border-t bg-surface px-2 pt-3"
+			className="barra-de-baixo pe-da-barra-de-baixo flex w-full shrink-0 items-start rounded-t-3xl border-divider border-t bg-surface px-2 pt-3"
 		>
 			{ABAS.map(({ aba, rotulo, caminho, icone: Icone }) => {
 				const atual = aba === ativa

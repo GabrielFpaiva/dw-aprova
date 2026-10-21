@@ -48,7 +48,7 @@ export function Explorar({ itens, busca, aoBuscar, faixa, aoAgirNaFaixa, aoAbrir
 	const visiveis = itens ? filtrarPorBairro(itens, busca) : []
 	const buscando = busca.trim() !== ''
 	return (
-		<main className="topo-seguro flex h-full flex-col bg-bg-warm">
+		<main className="tela-da-janela topo-seguro flex h-full flex-col bg-bg-warm">
 			<div className="px-6 pt-1">
 				<h1 className="font-bold text-ink text-saudacao">Olá!</h1>
 			</div>
@@ -89,7 +89,7 @@ export function Explorar({ itens, busca, aoBuscar, faixa, aoAgirNaFaixa, aoAbrir
 			</div>
 			<section
 				aria-labelledby="titulo-da-lista"
-				className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto pt-5.5"
+				className="miolo-que-rola flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto pt-5.5"
 			>
 				<div className="flex items-end justify-between px-6">
 					<h2 id="titulo-da-lista" className="font-bold text-ink text-secao">
