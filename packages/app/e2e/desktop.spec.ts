@@ -27,10 +27,21 @@ const rolado = (page: Page) =>
 		),
 	)
 
+/** Onde a rolagem está: a do documento e a da lista (o `[data-rola]` da tela). Nenhuma das duas pode mexer à toa. */
+const posicoes = (page: Page) =>
+	page.evaluate(() => ({
+		documento: window.scrollY,
+		lista: document.querySelector('[data-rola]')?.scrollTop ?? -1,
+	}))
+
+/** O navegador rola o foco no quadro seguinte: espera dois, como `focosEscondidos`. */
+const esperarQuadros = (page: Page) =>
+	page.evaluate(() => new Promise(feito => requestAnimationFrame(() => requestAnimationFrame(feito))))
+
 /**
  * Anda de Tab por tudo o que vem antes da barra de baixo, e depois de volta de Shift+Tab. Devolve cada foco que ficou
- * escondido: atrás da barra de baixo (`bottom > barra.top`) ou atrás do cabeçalho que fica preso no topo
- * (`top < cabeçalho.bottom`, só onde há `main > header`).
+ * escondido atrás da barra de baixo (`bottom > barra.top`). A tela rola por dentro e a barra fica fora da área que rola,
+ * então o foco nunca devia chegar lá: é a regressão contra voltar a rolagem para o documento.
  */
 async function focosEscondidos(page: Page, minimo: number): Promise<string[]> {
 	const esconde: string[] = []
@@ -42,24 +53,18 @@ async function focosEscondidos(page: Page, minimo: number): Promise<string[]> {
 			await new Promise(feito => requestAnimationFrame(() => requestAnimationFrame(feito)))
 			const a = document.activeElement as HTMLElement
 			const barra = document.querySelector('nav[aria-label="Menu do aplicativo"]')
-			const cab = document.querySelector('main > header')
 			const caixa = a.getBoundingClientRect()
 			return {
 				nome: (a.getAttribute('aria-label') ?? a.textContent ?? a.tagName).trim().slice(0, 30),
 				naBarra: Boolean(barra?.contains(a)),
-				noCabecalho: Boolean(cab?.contains(a)),
-				topo: caixa.top,
 				fundo: caixa.bottom,
 				topoDaBarra: barra?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY,
-				fundoDoCabecalho: cab?.getBoundingClientRect().bottom ?? 0,
 			}
 		})
 		if (r.naBarra) return true
 		passos++
 		if (r.fundo > r.topoDaBarra + 0.5)
 			esconde.push(`${tecla} "${r.nome}": fundo ${r.fundo} > barra ${r.topoDaBarra}`)
-		if (!r.noCabecalho && r.topo < r.fundoDoCabecalho - 0.5)
-			esconde.push(`${tecla} "${r.nome}": topo ${r.topo} < cabeçalho ${r.fundoDoCabecalho}`)
 		return false
 	}
 	for (let i = 0; i < 30 && !(await passo('Tab')); i++);
@@ -108,6 +113,7 @@ test.describe('computador (ponteiro fino)', () => {
 		await page.evaluate(() => {
 			const espaco = document.createElement('div')
 			espaco.style.height = '2000px'
+			espaco.style.flexShrink = '0'
 			document.querySelector('main > div:nth-child(2)')?.append(espaco)
 		})
 		await page.mouse.move(100, 450)
@@ -117,27 +123,54 @@ test.describe('computador (ponteiro fino)', () => {
 		expect((barra?.y ?? 0) + (barra?.height ?? 0)).toBeCloseTo(900, 0)
 	})
 
-	test('o foco do teclado no Explorar nunca fica atrás da barra de baixo nem do cabeçalho preso', async ({
-		page,
-	}) => {
+	test('o foco do teclado no Explorar nunca fica atrás da barra de baixo', async ({ page }) => {
 		await montarApiDoDesktop(page, { comSessao: true })
 		await page.goto('/explorar')
 		await expect(page.getByText('Residencial 12')).toBeAttached()
 		expect(await focosEscondidos(page, 12)).toEqual([])
 	})
 
-	test('rolando até o último cartão, o cabeçalho e a busca continuam à vista', async ({ page }) => {
-		await montarApiDoDesktop(page, { comSessao: true })
+	test('digitar na busca, ir da busca à faixa (Shift+Tab) e andar entre as abas (Tab) não mexem na rolagem', async ({
+		page,
+	}) => {
+		await montarApiDoDesktop(page, { comSessao: true, estado: 'RECUSADA' })
 		await page.goto('/explorar')
 		await expect(page.getByText('Residencial 12')).toBeAttached()
 		await page.mouse.move(100, 450)
-		await page.mouse.wheel(0, 5000)
-		await expect.poll(() => rolado(page)).toBeGreaterThan(0)
-		await expect(page.getByRole('link', { name: /Residencial 12/ })).toBeInViewport()
-		const busca = await page.getByRole('searchbox', { name: 'Buscar por bairro' }).boundingBox()
-		const ola = await page.getByRole('heading', { name: 'Olá!' }).boundingBox()
-		expect(busca?.y ?? -1).toBeGreaterThanOrEqual(0)
-		expect(ola?.y ?? -1).toBeGreaterThanOrEqual(0)
+		await page.mouse.wheel(0, 400)
+		await expect.poll(() => posicoes(page).then(p => p.lista)).toBeGreaterThan(0)
+		const antes = await posicoes(page)
+		const busca = page.getByRole('searchbox', { name: 'Buscar por bairro' })
+		await busca.focus()
+		await page.keyboard.type('Man')
+		await esperarQuadros(page)
+		expect(await posicoes(page)).toEqual(antes)
+		await page.keyboard.press('Shift+Tab')
+		await expect(page.getByRole('button', { name: 'Ver detalhes' })).toBeFocused()
+		await esperarQuadros(page)
+		expect(await posicoes(page)).toEqual(antes)
+		const abas = page.getByRole('navigation', { name: 'Menu do aplicativo' }).getByRole('link')
+		await abas.first().focus()
+		for (let i = 0; i < 3; i++) {
+			await page.keyboard.press('Tab')
+			await esperarQuadros(page)
+			expect(await posicoes(page)).toEqual(antes)
+		}
+	})
+
+	test('a 1093 × 525 um cartão inteiro cabe na área que rola', async ({ page }) => {
+		await page.setViewportSize({ width: 1093, height: 525 })
+		// sem faixa: é o Explorar de quem já está aprovado, o de menos cabeçalho
+		await montarApiDoDesktop(page, { comSessao: true, estado: 'APROVADA' })
+		await page.goto('/explorar')
+		await expect(page.getByText('Residencial 12')).toBeAttached()
+		await expect(page.getByRole('heading', { name: 'Olá!' })).toBeVisible()
+		const lista = await page.locator('[data-rola]').boundingBox()
+		const cartao = await page
+			.getByRole('link', { name: /Residencial 1(?!\d)/ })
+			.first()
+			.boundingBox()
+		expect(cartao?.height ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(lista?.height ?? 0)
 	})
 
 	test('o foco do teclado no Perfil, a 1366 × 560, não fica atrás da barra de baixo', async ({ page }) => {
@@ -147,23 +180,6 @@ test.describe('computador (ponteiro fino)', () => {
 		// os dados chegam depois do título e a tela cresce: o Tab só vale com ela do tamanho final
 		await expect(page.getByText('maria@example.com')).toBeVisible()
 		expect(await focosEscondidos(page, 1)).toEqual([])
-	})
-
-	test('sem #raiz, as regras do desktop não valem: o miolo rola por dentro (overflow-y auto) e a barra fica static', async ({
-		page,
-	}) => {
-		await montarApiDoDesktop(page, { comSessao: true })
-		await page.goto('/explorar')
-		await expect(page.getByText('Residencial 12')).toBeAttached()
-		await page.evaluate(() => document.getElementById('raiz')?.removeAttribute('id'))
-		const estilos = await page.evaluate(() => {
-			const de = (seletor: string) => getComputedStyle(document.querySelector(seletor) as Element)
-			return {
-				miolo: de('.miolo-que-rola').overflowY,
-				barra: de('.barra-de-baixo').position,
-			}
-		})
-		expect(estilos).toEqual({ miolo: 'auto', barra: 'static' })
 	})
 })
 

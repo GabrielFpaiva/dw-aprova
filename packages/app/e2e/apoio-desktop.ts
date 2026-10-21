@@ -28,9 +28,12 @@ const VITRINE = Array.from({ length: 12 }, (_, i) => ({
 
 /**
  * Sem sessão (a abertura) ou com a sessão de um cliente que já pode explorar (`PODE_CONTINUAR` na 13), com a
- * vitrine e os dados do perfil.
+ * vitrine e os dados do perfil. `estado` troca o da jornada: `RECUSADA` põe na 13 a faixa com o botão "Ver detalhes".
  */
-export async function montarApiDoDesktop(page: Page, { comSessao }: { comSessao: boolean }): Promise<void> {
+export async function montarApiDoDesktop(
+	page: Page,
+	{ comSessao, estado = 'PODE_CONTINUAR' }: { comSessao: boolean; estado?: string },
+): Promise<void> {
 	if (comSessao) await page.addInitScript(() => localStorage.setItem('dw.refresh', 'r1'))
 	const json = (route: Route, corpo: unknown, status = 200) =>
 		route.fulfill({ status, headers: CORS, contentType: 'application/json', body: JSON.stringify(corpo) })
@@ -47,7 +50,7 @@ export async function montarApiDoDesktop(page: Page, { comSessao }: { comSessao:
 			})
 		if (pathname === '/jornada')
 			return json(route, {
-				estado: 'PODE_CONTINUAR',
+				estado,
 				telaAtual: '13-explorar',
 				tipoRenda: null,
 				documentosEnviados: 0,

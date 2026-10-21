@@ -139,55 +139,19 @@ body,
  * `max-width` dele conta já escalado (390,4 × 1,25 = 488). Toda regra do desktop mora aqui dentro: fora desta media
  * query nada muda no 390 (a régua mede ali).
  *
- * A rolagem passa para o documento: a roda do mouse com o ponteiro na margem, fora da coluna, só rola o que é do
- * documento. As telas com a barra de baixo rolavam num contêiner interno (`.miolo-que-rola`), que aqui deixa de rolar; a
- * tela cresce com o conteúdo (`.tela-da-janela`) e a barra de baixo fica colada no pé da janela (`sticky`).
- *
- * Toda regra de tela daqui vale só sob o `#raiz`: o Storybook não tem `#raiz`, e o quadro de 390 × 844 da preview
- * precisa continuar rolando por dentro, mesmo com a janela do navegador grande e com mouse.
- *
- * O que fica preso (a barra de baixo e, no Explorar, o cabeçalho com a busca) esconderia o foco do teclado: o navegador
- * rola o foco só até a borda da janela. O `scroll-padding` do documento reserva esses dois espaços. O de baixo é a
- * altura da barra (`--altura-da-barra-de-baixo`, que a barra passa a ter por `height`, e por isso não desencontra)
- * vezes o zoom, porque o `scroll-padding` do `html` conta em px da janela, sem o zoom do `#raiz`. O de cima é a altura
- * do cabeçalho, que muda com a faixa e por isso o Explorar a mede (`--altura-do-topo`, já em px da janela).
+ * A rolagem fica nos contêineres internos, como no celular (D-16): o cabeçalho e a barra de baixo ficam à vista e a lista
+ * rola por baixo. A roda do mouse com o ponteiro na margem, fora da coluna, é repassada à tela por `lib/rodaNaMargem.ts`.
  */
 @media (min-width: 768px) and (pointer: fine) {
 	:root {
 		--escala-do-desktop: 1.25;
 		--coluna-do-app: calc(488px / var(--escala-do-desktop));
-		/* a barra de baixo: 12 (pt-3) + 14 + 20 + 5 + 17,73 (a aba: 13 × 1,364) + 22 (pé) + 1 (borda) = 91,73, arredondado */
-		--altura-da-barra-de-baixo: 92px;
-	}
-	html {
-		scroll-padding-top: var(--altura-do-topo, 0px);
-		scroll-padding-bottom: calc(var(--altura-da-barra-de-baixo) * var(--escala-do-desktop));
 	}
 	#raiz {
 		zoom: var(--escala-do-desktop);
 		width: 100%;
 		max-width: var(--coluna-do-app);
 		margin-inline: auto;
-	}
-	#raiz .tela-da-janela {
-		height: auto;
-		min-height: 100%;
-	}
-	#raiz .miolo-que-rola {
-		overflow-y: visible;
-		flex: 1 0 auto;
-	}
-	#raiz .barra-de-baixo {
-		position: sticky;
-		bottom: 0;
-		height: var(--altura-da-barra-de-baixo);
-	}
-	/* o cabeçalho do Explorar fica preso no topo, como no celular, com fundo para a lista não aparecer por baixo */
-	#raiz .topo-preso {
-		position: sticky;
-		top: 0;
-		z-index: 1;
-		background: var(--color-bg-warm);
 	}
 	/* o diálogo (`fixed`, véu na janela inteira) fica na largura da coluna, centralizado */
 	#raiz .dialogo-da-coluna {
