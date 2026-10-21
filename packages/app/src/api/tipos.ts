@@ -37,9 +37,17 @@ export type Jornada = {
 	devolvidos?: { tipo: string; motivo: string | null }[]
 	/** O que falta da renda da entrada, por tipo: o app escolhe a 05C ou a 05D por isto (sem ele, conta pelo contador). */
 	faltamDaRenda?: { tipo: string; faltam: number }[]
+	/**
+	 * Task 106 (D): o estado civil declarado, ou `null` sem declaração. A **presença da chave** é o sinal de que a API
+	 * tem a rota nova (`PUT /cliente/estado-civil`): a de antes não manda a chave, e o app não mostra o campo.
+	 */
+	estadoCivil?: EstadoCivil | null
 }
 
-/** `TipoRenda` (`cliente/enums/TipoRenda.ts`): a escolha da 05B. */
+/** `EstadoCivil` (`cliente/enums/EstadoCivil.ts`). */
+export type EstadoCivil = 'SOLTEIRO' | 'CASADO' | 'UNIAO_ESTAVEL' | 'DIVORCIADO' | 'VIUVO'
+
+/** `TipoRenda`(`cliente/enums/TipoRenda.ts`): a escolha da 05B. */
 export type TipoRenda = 'FORMAL' | 'INFORMAL' | 'FORMAL_E_INFORMAL'
 
 /** `InformarRendaOutputSchema` e irmãos (a análise e a conta, `jornada/usecases`). */

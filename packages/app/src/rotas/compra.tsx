@@ -1,12 +1,13 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { type JSX, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { ErroDaApi } from '../api/erros'
-import type { ItemDosMeusDocumentos } from '../api/tipos'
+import { ErroDaApi, mensagemDoErro } from '../api/erros'
+import type { EstadoCivil, ItemDosMeusDocumentos } from '../api/tipos'
 import { CHAVES, type Contexto } from '../contexto'
 import { useAcaoUnica } from '../lib/acaoUnica'
 import { erroDaMinhaCompra, lerMinhaCompra, linhaDoTempo } from '../lib/compra'
 import { contatoDoCorretor } from '../lib/corretor'
+import { TEXTO_DO_ESTADO_CIVIL_NAO_ESCOLHIDO } from '../lib/estadoCivil'
 import { abrirDocumentos, irParaAba, voltarAMinhaCompra } from '../lib/navegacao'
 import { sair } from '../lib/sair'
 import { MeusDocumentos } from '../telas/MeusDocumentos'
@@ -128,6 +129,40 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 		void queryClient.invalidateQueries({ queryKey: CHAVES.meusDocumentos })
 		void queryClient.invalidateQueries({ queryKey: CHAVES.minhaCompra })
 	}
+	// o pedido do estado civil (task 106, C-D8): a jornada diz se falta. Com erro na leitura, a lista segue sem o cartão.
+	const jornada = useQuery({ queryKey: CHAVES.jornada, queryFn: () => api.obterJornada() })
+	const faltaOEstadoCivil =
+		jornada.data !== undefined && 'estadoCivil' in jornada.data && jornada.data.estadoCivil === null
+	// a escolha de agora, ainda sem salvar: o cartão só some quando a jornada diz que o estado civil foi declarado
+	const [escolhido, setEscolhido] = useState<EstadoCivil | null>(null)
+	const [erroDoEstadoCivil, setErroDoEstadoCivil] = useState<string>()
+	const declarar = useMutation({
+		mutationFn: (e: EstadoCivil) => api.declararEstadoCivil({ estadoCivil: e }),
+	})
+	const salvarEstadoCivil = useAcaoUnica(async () => {
+		setErroDoEstadoCivil(undefined)
+		if (!escolhido) return setErroDoEstadoCivil(TEXTO_DO_ESTADO_CIVIL_NAO_ESCOLHIDO)
+		try {
+			await declarar.mutateAsync(escolhido)
+		} catch (e) {
+			// a sessão que caiu já foi à abertura (MutationCache); o 409 e o 400 têm texto próprio na matriz
+			if (e instanceof ErroDaApi && e.codigo === 'SESSAO_INVALIDA') return
+			if (e instanceof ErroDaApi && e.status === 400)
+				return setErroDoEstadoCivil(TEXTO_DO_ESTADO_CIVIL_NAO_ESCOLHIDO)
+			setErroDoEstadoCivil(mensagemDoErro(e))
+			// o 409 diz que outro já declarou: relida a jornada, o cartão some e o texto continua na tela
+			if (e instanceof ErroDaApi && e.codigo === 'ESTADO_CIVIL_JA_DECLARADO')
+				await queryClient.invalidateQueries({ queryKey: CHAVES.jornada })
+			return
+		}
+		// a lista passa a pedir a certidão do estado declarado, e a jornada tira o cartão
+		await Promise.all([
+			queryClient.invalidateQueries({ queryKey: CHAVES.meusDocumentos }),
+			queryClient.invalidateQueries({ queryKey: CHAVES.jornada }),
+			queryClient.invalidateQueries({ queryKey: CHAVES.minhaCompra }),
+		])
+		setEscolhido(null)
+	})
 	// a negociação que acabou: a lista não existe mais, e a Minha compra diz o que há (I4)
 	const voltarSemNegociacao = () => {
 		void queryClient.invalidateQueries({ queryKey: CHAVES.minhaCompra })
@@ -165,6 +200,21 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 		<MeusDocumentos
 			itens={semNegociacao ? undefined : lista.data?.itens}
 			aoVoltar={() => void voltarAMinhaCompra(router)}
+			estadoCivil={
+				faltaOEstadoCivil
+					? {
+							valor: escolhido,
+							aoMudar: e => {
+								if (salvarEstadoCivil.ocupado) return
+								setErroDoEstadoCivil(undefined)
+								setEscolhido(e)
+							},
+							aoSalvar: () => void salvarEstadoCivil.executar(),
+							ocupado: salvarEstadoCivil.ocupado,
+						}
+					: undefined
+			}
+			erroDoEstadoCivil={erroDoEstadoCivil}
 			contato={
 				contato
 					? { rotulo: contato.pelaDw ? 'Falar com a DW' : 'Falar com o corretor', link: contato.link }

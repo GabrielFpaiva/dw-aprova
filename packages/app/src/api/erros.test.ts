@@ -48,6 +48,8 @@ const DAS_ROTAS_DO_APP = [
 	'RENDA_INVALIDA',
 	'TELEFONE_DE_OUTRO_LEAD',
 	'TIPO_RENDA_NAO_ESCOLHIDO',
+	// task 106 (D): `cliente/handlers/external.ts`, `PUT /cliente/estado-civil`
+	'ESTADO_CIVIL_JA_DECLARADO',
 ]
 
 describe('mensagemDoErro', () => {
@@ -100,6 +102,13 @@ describe('mensagemDoErro', () => {
 		)
 		expect(mensagemDoErro(new ErroDaApi(422, 'ARQUIVO_ACIMA_DO_LIMITE', { limiteMb: 'x' }))).toBe(
 			'Arquivo grande demais. Envie um arquivo menor.',
+		)
+	})
+
+	/** O texto da matriz da spec (D-10): o estado civil já declarado só o corretor troca. */
+	it('o estado civil já declarado manda falar com o corretor', () => {
+		expect(mensagemDoErro(new ErroDaApi(409, 'ESTADO_CIVIL_JA_DECLARADO'))).toBe(
+			'O seu estado civil já foi registrado. Se precisar mudar, fale com o seu corretor.',
 		)
 	})
 

@@ -2,11 +2,12 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router'
 import { type JSX, useState } from 'react'
 import { ErroDaApi, mensagemDoErro } from '../api/erros'
-import type { Jornada, TipoRenda } from '../api/tipos'
+import type { EstadoCivil, Jornada, TipoRenda } from '../api/tipos'
 import { CHAVES, type Contexto } from '../contexto'
 import { useAcaoUnica } from '../lib/acaoUnica'
 import { WHATSAPP_DA_DW } from '../lib/contato'
 import type { FuncoesDeEnvio } from '../lib/envio'
+import { TEXTO_DO_ESTADO_CIVIL_NAO_ESCOLHIDO } from '../lib/estadoCivil'
 import { voltarAoExplorar } from '../lib/navegacao'
 import {
 	anteriorDosDocumentos,
@@ -79,12 +80,43 @@ export function RotaDaPreAprovacao(): JSX.Element {
 	const [passo, setPasso] = useState<'intro' | 'renda'>(daUrl ?? 'intro')
 	const [escolhida, setEscolhida] = useState<TipoRenda | null>(null)
 	const { erro, setErro, tratar } = useErroDaAcao()
+	const jornada = useQuery({ queryKey: CHAVES.jornada, queryFn: () => api.obterJornada() })
+	// o que a pessoa tocou por cima do declarado; `null` = vale o da jornada
+	const [local, setLocal] = useState<EstadoCivil | null>(null)
+	const j = jornada.data
+	// a chave só existe na API com a rota nova (D-4): sem ela, a 05B é a de antes
+	const comEstadoCivil = j !== undefined && 'estadoCivil' in j
+	const estadoCivil = local ?? j?.estadoCivil ?? null
 	const renda = useMutation({ mutationFn: (tipo: TipoRenda) => api.informarRenda({ tipo }) })
-	const informar = useAcaoUnica(async (tipo: TipoRenda) => {
+	const declarar = useMutation({
+		mutationFn: (e: EstadoCivil) => api.declararEstadoCivil({ estadoCivil: e }),
+	})
+	/** A recusa do `PUT`: o 409 relê a jornada e a escolha volta ao declarado; o 400 pede a escolha; o resto é o comum. */
+	const recusaDoEstadoCivil = async (e: unknown) => {
+		if (e instanceof ErroDaApi && e.codigo === 'ESTADO_CIVIL_JA_DECLARADO') {
+			setErro(mensagemDoErro(e))
+			await queryClient.invalidateQueries({ queryKey: CHAVES.jornada })
+			return setLocal(null)
+		}
+		if (e instanceof ErroDaApi && e.status === 400) return setErro(TEXTO_DO_ESTADO_CIVIL_NAO_ESCOLHIDO)
+		await tratar(e)
+	}
+	// uma trava só para as duas ações: trocar o estado civil com a renda em voo não passa (C-D7)
+	const informar = useAcaoUnica(async (acao: { renda: TipoRenda } | { estadoCivil: EstadoCivil }) => {
 		setErro(undefined)
-		setEscolhida(tipo)
+		if ('estadoCivil' in acao) return setLocal(acao.estadoCivil)
+		if (comEstadoCivil && !estadoCivil) return setErro(TEXTO_DO_ESTADO_CIVIL_NAO_ESCOLHIDO)
+		setEscolhida(acao.renda)
 		try {
-			await renda.mutateAsync(tipo)
+			// o estado civil vai primeiro, e a renda só com ele certo; os dois são idempotentes, então repetir é seguro
+			if (comEstadoCivil && estadoCivil) {
+				try {
+					await declarar.mutateAsync(estadoCivil)
+				} catch (e) {
+					return await recusaDoEstadoCivil(e)
+				}
+			}
+			await renda.mutateAsync(acao.renda)
 			await queryClient.invalidateQueries({ queryKey: CHAVES.jornada })
 			await navegar({ to: '/pre-aprovacao/documentos', replace: true })
 		} catch (e) {
@@ -93,10 +125,21 @@ export function RotaDaPreAprovacao(): JSX.Element {
 			setEscolhida(null)
 		}
 	})
+	if (jornada.error && !j) throw jornada.error
 	if (passo === 'intro') return <PreAprovacaoIntro aoContinuar={() => setPasso('renda')} aoVoltar={voltar} />
+	if (!j) return <Tela>{null}</Tela>
 	return (
 		<TipoDeRenda
-			aoEscolher={tipo => void informar.executar(tipo)}
+			estadoCivil={
+				comEstadoCivil
+					? {
+							valor: estadoCivil,
+							aoMudar: e => void informar.executar({ estadoCivil: e }),
+							ocupado: informar.ocupado,
+						}
+					: undefined
+			}
+			aoEscolher={tipo => void informar.executar({ renda: tipo })}
 			aoVoltar={() => {
 				setErro(undefined)
 				setPasso('intro')

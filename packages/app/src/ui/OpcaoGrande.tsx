@@ -11,6 +11,8 @@ export function OpcaoGrande({
 	aoTocar,
 	ocupado = false,
 	andamento,
+	bloqueado = false,
+	descritoPor,
 }: {
 	icone: LucideIcon
 	titulo: string
@@ -19,15 +21,21 @@ export function OpcaoGrande({
 	ocupado?: boolean
 	/** O que o apoio diz enquanto está ocupado (ex.: "Enviando…"). Sem ele, o apoio não muda. */
 	andamento?: string
+	/** Sem ação até o que falta ser feito: `aria-disabled` (nunca o `disabled` nativo) e o clique ignorado. */
+	bloqueado?: boolean
+	/** O `id` do texto que diz por que está bloqueado. */
+	descritoPor?: string
 }) {
 	return (
 		<button
 			type="button"
 			aria-busy={ocupado || undefined}
+			aria-disabled={bloqueado || undefined}
+			aria-describedby={bloqueado ? descritoPor : undefined}
 			onClick={() => {
-				if (!ocupado) aoTocar()
+				if (!ocupado && !bloqueado) aoTocar()
 			}}
-			className="flex w-full items-center gap-3.5 rounded-2xl bg-surface p-4.5 text-left outline-2 outline-divider -outline-offset-2 aria-busy:opacity-70"
+			className="flex w-full items-center gap-3.5 rounded-2xl bg-surface p-4.5 text-left outline-2 outline-divider -outline-offset-2 aria-busy:opacity-70 aria-disabled:opacity-70"
 		>
 			<span className="flex size-13.5 shrink-0 items-center justify-center rounded-2xl bg-green-soft">
 				<Icone size={26} aria-hidden="true" className="text-green-dark" />
