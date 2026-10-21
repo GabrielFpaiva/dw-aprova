@@ -342,8 +342,10 @@ do "Enviando…" (C-B5).
   navbar de papel (§6, "Navbar sem papel").
 - **C-C12** · Ao abrir, a tela lê `/equipe/me` por um `fetch` próprio (como `sem-permissao/page.tsx:74-84`), fora do
   redirecionamento da C-C8: 403 `CONTA_DESATIVADA` → mostra o aviso; 200 (reativada) → vai a `/dwhub` por
-  `location.replace`; sem sessão ou 401 → login; outro erro ou sem rede → o aviso com "Tentar de novo" (§3, "Leitura
-  opcional cujo erro é para sempre": não fica presa). Ninguém fica no aviso só pela URL com a conta ativa.
+  `location.replace`; sem sessão ou 401 → login; outro erro ou sem rede → "Não foi possível conferir a sua conta agora."
+  com "Tentar de novo" e "Sair", **sem** afirmar que a conta está desativada (§3, "Leitura opcional cujo erro é para
+  sempre": não fica presa; correção de 21/10 na execução, Decidido por: orquestradora). Ninguém fica no aviso só pela URL
+  com a conta ativa.
 - **C-C16** · O que hoje descreve a conta desativada como 401 passa a dizer a verdade, no mesmo commit: os comentários de
   `lib/hub/api.ts:79-81`, `lib/auth/sair.ts:30-33` (e o texto do `avisoDoLogin`, que segue valendo para sessão revogada),
   `Authentication.ts:46-53`, `EstadoDaTela.tsx:58`; e o caso de `e2e/erros-e-vazio.spec.ts:74-93` ("a conta desativada vai
