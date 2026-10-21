@@ -35,4 +35,14 @@ describe('hub · teclado no menu do Seletor', () => {
 		expect(indiceAoAbrir(opcoes, 'Reserva do Vale')).toBe(1)
 		expect(indiceAoAbrir(opcoes, 'Outro')).toBe(0)
 	})
+
+	/** Filtros da G02 (20/10): o rótulo da opção leva o número, e o do gatilho não; vale a id. */
+	it('ao abrir, a id escolhida ganha do rótulo', () => {
+		const opcoes = [
+			{ id: '', rotulo: 'Todos os assuntos' },
+			{ id: 'documentos', rotulo: 'Documentos · 3' },
+		]
+		expect(indiceAoAbrir(opcoes, 'Documentos', 'documentos')).toBe(1)
+		expect(indiceAoAbrir(opcoes, 'Documentos')).toBe(0)
+	})
 })

@@ -459,7 +459,8 @@ export const DADOS_POR_ACAO = {
 	registrar_desfecho_da_visita: z.object({ compareceu: z.boolean(), estado: z.string() }),
 	// notificação — cada um mexe só na própria central; nenhuma tem cliente
 	marcar_notificacao_como_lida: z.object({ retomada: z.boolean() }),
-	marcar_todas_como_lidas: z.object({ quantidade: z.number() }),
+	// `tipos`: o "Marcar estas como lidas" da G02 com filtro (filtros de 20/10); o usecase já valida o enum
+	marcar_todas_como_lidas: z.object({ quantidade: z.number(), tipos: z.array(z.string()).min(1).optional() }),
 	// rotinas — autor SISTEMA; `desde` é o último movimento, em ISO, e é a chave de "um aviso por parada"
 	sinalizar_processo_parado: z.object({ desde: z.string(), dias: z.number() }),
 	sinalizar_cliente_sem_contato: z.object({ desde: z.string(), dias: z.number() }),

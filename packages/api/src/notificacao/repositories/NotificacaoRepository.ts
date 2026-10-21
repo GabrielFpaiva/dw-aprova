@@ -24,6 +24,8 @@ export interface ContagemDeNotificacoes {
 	total: number
 	naoLidas: number
 	porTipo: Partial<Record<TipoNotificacao, number>>
+	/** As não lidas por tipo, para os seletores da aba "Não lidas" (filtros de 20/10); só os tipos com alguma. */
+	naoLidasPorTipo: Partial<Record<TipoNotificacao, number>>
 }
 
 /**
@@ -53,6 +55,13 @@ export abstract class NotificacaoRepository {
 	/** Só marca a que ainda não foi lida: a primeira leitura é a que vale. */
 	abstract marcarLida(id: string, destinatarioId: string, tx?: Transaction): Promise<void>
 
-	/** Devolve quantas estavam não lidas. */
-	abstract marcarTodasLidas(destinatarioId: string, tx?: Transaction): Promise<number>
+	/**
+	 * Devolve quantas estavam não lidas. Com `tipos`, só desses tipos ("Marcar estas como lidas"); `tipos` vazio
+	 * não marca nada, nunca todas.
+	 */
+	abstract marcarTodasLidas(
+		destinatarioId: string,
+		filtro: { tipos?: readonly TipoNotificacao[] },
+		tx?: Transaction,
+	): Promise<number>
 }

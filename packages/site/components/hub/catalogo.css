@@ -448,6 +448,20 @@ a.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 	text-decoration: underline;
 }
 
+/* O aviso sem destino é um botão que só marca como lido (G02, decisão 9 de 20/10): sem a cara de botão. */
+button.dwhub-notificacao-abrir {
+	padding: 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
+	text-decoration: underline;
+}
+
 .dwhub-notificacoes-mais {
 	display: flex;
 	justify-content: center;
@@ -4337,11 +4351,13 @@ span.dwhub-painel-acao {
 /* Link de ação em andamento (`aria-busy`): o anel gira ao lado do rótulo, como no `Botao carregando`.
    A linha-ação da A14 ("Abrir um lead") usa o mesmo anel, no fim da linha. */
 .dwhub-link[aria-busy="true"],
-button.dwhub-linha-acao[aria-busy="true"] {
+button.dwhub-linha-acao[aria-busy="true"],
+button.dwhub-notificacao-abrir[aria-busy="true"] {
 	cursor: progress;
 }
 
 button.dwhub-linha-acao[aria-busy="true"]::after,
+button.dwhub-notificacao-abrir[aria-busy="true"]::after,
 .dwhub-link[aria-busy="true"]::after {
 	display: inline-block;
 	width: 11px;

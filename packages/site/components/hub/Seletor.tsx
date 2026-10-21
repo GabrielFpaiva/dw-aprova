@@ -2,7 +2,7 @@
 
 import { ChevronDown, type LucideIcon } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
-import { indiceAoAbrir, teclaNoMenu } from '@/lib/hub/teclasDoSeletor'
+import { indiceAoAbrir, opcaoEscolhida, teclaNoMenu } from '@/lib/hub/teclasDoSeletor'
 import { Busca } from './Busca'
 
 export interface OpcaoDoSeletor {
@@ -28,6 +28,8 @@ export interface SeletorProps {
 	 * por empreendimento". Sem ele, o nome é o rótulo.
 	 */
 	nome?: string
+	/** A id da opção escolhida, quando o rótulo da opção não é o do gatilho (a contagem da G02). */
+	escolhido?: string
 }
 
 /**
@@ -43,6 +45,7 @@ export function Seletor({
 	aoEscolher,
 	variante = 'padrao',
 	nome,
+	escolhido,
 }: SeletorProps) {
 	const chip = variante === 'chip'
 	const [aberto, setAberto] = useState(false)
@@ -66,11 +69,11 @@ export function Seletor({
 	 * abertura — a releitura da tela por trás (a cada 30 s) re-renderiza com opções novas, e o foco
 	 * não pode pular de volta enquanto a pessoa anda pela lista.
 	 */
-	const naAbertura = useRef({ opcoes, rotulo })
-	naAbertura.current = { opcoes, rotulo }
+	const naAbertura = useRef({ opcoes, rotulo, escolhido })
+	naAbertura.current = { opcoes, rotulo, escolhido }
 	useEffect(() => {
-		const { opcoes: lista, rotulo: atual } = naAbertura.current
-		if (aberto && lista) itens.current[indiceAoAbrir(lista, atual)]?.focus()
+		const { opcoes: lista, rotulo: atual, escolhido: id } = naAbertura.current
+		if (aberto && lista) itens.current[indiceAoAbrir(lista, atual, id)]?.focus()
 	}, [aberto])
 
 	const fechar = (devolverFoco: boolean) => {
@@ -142,7 +145,7 @@ export function Seletor({
 							}}
 							type="button"
 							role="option"
-							aria-selected={o.rotulo === rotulo}
+							aria-selected={opcaoEscolhida(o, rotulo, escolhido)}
 							className="dwhub-perfil-item"
 							onClick={() => {
 								fechar(true)

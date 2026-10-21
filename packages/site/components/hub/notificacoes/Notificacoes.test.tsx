@@ -9,6 +9,7 @@ const { Notificacoes } = await import('./Notificacoes')
 type Props = ComponentProps<typeof Notificacoes>
 const padrao = stories.Padrao.args as Props
 const todas = stories.Todas.args as Props
+const filtrada = stories.Filtrada.args as Props
 const html = (props: Props) => renderToStaticMarkup(<Notificacoes {...props} />)
 
 /** G02 · a central de notificações (task 23). */
@@ -26,25 +27,27 @@ describe('hub · G02 a central de notificações', () => {
 		expect(tela).toContain('agora')
 	})
 
-	it('o não lido diz que não foi lido e oferece "Marcar como lida"', () => {
+	it('o não lido diz que não foi lido', () => {
 		const tela = html({ ...padrao, itens: padrao.itens.slice(0, 1) })
 		expect(tela).toContain('Não lida')
-		expect(tela).toContain('Marcar como lida')
 	})
 
-	it('o lido não oferece "Marcar como lida"', () => {
-		const lida = todas.itens.find(item => item.lida) as Props['itens'][number]
-		const tela = html({ ...todas, itens: [lida] })
-		expect(tela).not.toContain('Marcar como lida')
-		expect(tela).toContain('data-lida="true"')
+	/** Decisão 9 (20/10): o único "marcar" da tela é o botão do cabeçalho; o clique no aviso marca no caminho. */
+	it('nenhuma linha oferece "Marcar como lida"', () => {
+		expect(html(padrao)).not.toContain('Marcar como lida')
+		expect(html(todas)).not.toContain('Marcar como lida')
+		expect(html(todas)).toContain('data-lida="true"')
 	})
 
-	/** O aviso sem tela para o papel (o LGPD do correspondente): só se marca como lido. */
-	it('o aviso sem destino não é link', () => {
+	/** Decisão 9: o aviso sem destino e não lido é um botão que só marca como lido; lido, não é clicável. */
+	it('o aviso sem destino marca como lido no clique, e lido não é clicável', () => {
 		const semDestino = { ...padrao.itens[0], id: 'x', href: null } as Props['itens'][number]
-		const tela = html({ ...padrao, itens: [semDestino] })
-		expect(tela).not.toContain('<a class="dwhub-notificacao-abrir"')
-		expect(tela).toContain('Marcar como lida')
+		const naoLida = html({ ...padrao, itens: [semDestino] })
+		expect(naoLida).not.toContain('<a class="dwhub-notificacao-abrir"')
+		expect(naoLida).toContain('<button type="button" class="dwhub-notificacao-abrir"')
+		expect(naoLida).toContain(', marcar como lida')
+		const lida = html({ ...padrao, itens: [{ ...semDestino, lida: true }] })
+		expect(lida).not.toContain('<button type="button" class="dwhub-notificacao-abrir"')
 	})
 
 	it('"Marcar todas como lidas" só liga com não lidas', () => {
@@ -74,6 +77,55 @@ describe('hub · G02 a central de notificações', () => {
 	it('o erro de uma ação aparece para quem clicou', () => {
 		expect(html({ ...padrao, erro: 'Não foi possível marcar agora. Tente de novo.' })).toContain(
 			'role="alert"',
+		)
+	})
+
+	/** Filtros de 20/10: a barra de seletores, o botão que segue o filtro e o vazio que diz o filtro. */
+	it('sem seletores, sem barra de filtros', () => {
+		expect(html(padrao)).not.toContain('dwhub-filtros')
+	})
+
+	it('cada seletor diz o que está escolhido', () => {
+		const tela = html(filtrada)
+		expect(tela).toContain('aria-label="Filtrar por assunto: Documentos"')
+		expect(tela).toContain('aria-label="Filtrar por tipo: Todos os tipos"')
+		expect(tela).toContain('aria-label="Filtrar por quem age: Correspondente"')
+	})
+
+	it('com filtro, o botão marca só o que o filtro mostra, e desliga sem não lida nele', () => {
+		// a âncora no `data-variante` do botão do cabeçalho: sem ela, outro botão da página satisfaria o regex
+		expect(html(filtrada)).toMatch(
+			/<button[^>]*data-variante="secundario"(?![^>]*disabled)[^>]*>.*Marcar estas como lidas/,
+		)
+		expect(html({ ...filtrada, naoLidasNoFiltro: 0 })).toMatch(
+			/<button[^>]*data-variante="secundario"[^>]*disabled[^>]*>.*Marcar estas como lidas/,
+		)
+		// a API antiga marcaria todas: desligado
+		expect(html({ ...filtrada, naoLidasNoFiltro: null })).toMatch(
+			/<button[^>]*data-variante="secundario"[^>]*disabled[^>]*>.*Marcar estas como lidas/,
+		)
+	})
+
+	/** #134: no meio da própria ação o andamento é o `carregando`; o `disabled` nativo tiraria o foco do botão. */
+	it('com filtro, relendo no meio de "marcar estas": o botão não leva `disabled`, só o `carregando`', () => {
+		const tela = html({ ...filtrada, recarregando: true, marcandoTodas: true })
+		const botao = tela.match(/<button[^>]*data-variante="secundario"[^>]*>/)?.[0] ?? ''
+		expect(botao).not.toBe('')
+		expect(botao).not.toMatch(/\sdisabled/)
+		expect(botao).toMatch(/aria-busy="true"/)
+		expect(botao).toMatch(/aria-disabled="true"/)
+	})
+
+	/** C-17: com a lista do recorte anterior à vista, o botão não marca os tipos do novo. */
+	it('com filtro, o botão desliga enquanto a leitura do recorte novo chega', () => {
+		expect(html({ ...filtrada, recarregando: true })).toMatch(
+			/<button[^>]*data-variante="secundario"[^>]*disabled[^>]*>.*Marcar estas como lidas/,
+		)
+	})
+
+	it('o vazio do filtro diz o filtro', () => {
+		expect(html({ ...filtrada, itens: [] })).toContain(
+			'Nenhuma notificação não lida em &quot;Documentos&quot; para o correspondente.',
 		)
 	})
 })

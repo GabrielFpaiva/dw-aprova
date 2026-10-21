@@ -11,6 +11,7 @@ import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { ADMIN_ID, CORRETOR_ID, eventosDe, semearEquipeCompleta, TABELAS, TestBed } from '@test/support'
 import { eq } from 'drizzle-orm'
+import { ZodError } from 'zod'
 import { EditarPreferencias } from './EditarPreferencias'
 import { ListarNotificacoes } from './ListarNotificacoes'
 import { MarcarNotificacaoComoLida } from './MarcarNotificacaoComoLida'
@@ -94,7 +95,22 @@ describe('notificação · central e preferências', () => {
 				total: 2,
 				naoLidas: 1,
 				porTipo: { INTERESSE_NOVO: 1, RETORNO_DA_CAIXA: 1 },
+				naoLidasPorTipo: { RETORNO_DA_CAIXA: 1 },
 			})
+		})
+
+		/** Os seletores da aba "Não lidas" contam as não lidas, e não o total (filtros de 20/10, decisão 5). */
+		it('conta as não lidas de cada tipo, só as de quem lê', async () => {
+			await semearNotificacao(CORRETOR_ID, { tipo: 'DOCUMENTO_PARA_REVISAR' })
+			await semearNotificacao(CORRETOR_ID, { tipo: 'DOCUMENTO_PARA_REVISAR', lida: true })
+			await semearNotificacao(CORRETOR_ID, { tipo: 'PROCESSO_PARADO', lida: true })
+			await semearNotificacao(ADMIN_ID, { tipo: 'PROCESSO_PARADO' })
+
+			const { contagem } = await bed.resolve<ListarNotificacoes>(ListarNotificacoes).execute({}, corretor)
+
+			expect(contagem.porTipo).toEqual({ DOCUMENTO_PARA_REVISAR: 2, PROCESSO_PARADO: 1 })
+			// o tipo sem não lida fica de fora, como no `porTipo` o tipo sem nenhuma
+			expect(contagem.naoLidasPorTipo).toEqual({ DOCUMENTO_PARA_REVISAR: 1 })
 		})
 
 		it('filtra por não lidas e por tipo, vindos da query string', async () => {
@@ -172,6 +188,38 @@ describe('notificação · central e preferências', () => {
 		const [evento] = await eventosDe('marcar_todas_como_lidas')
 		expect(evento?.dados).toEqual({ quantidade: 2 })
 		expect(evento?.entidadeId).toBe(CORRETOR_ID)
+	})
+
+	/** O "Marcar estas como lidas" da G02 com filtro (filtros de 20/10, decisão 6). */
+	it('MarcarTodasComoLidas com tipos marca só esses tipos, só os próprios, e audita os tipos', async () => {
+		const documento = await semearNotificacao(CORRETOR_ID, { tipo: 'DOCUMENTO_PARA_REVISAR' })
+		const parado = await semearNotificacao(CORRETOR_ID, { tipo: 'PROCESSO_PARADO' })
+		const lead = await semearNotificacao(CORRETOR_ID, { tipo: 'LEAD_ENVIADO' })
+		const doAdmin = await semearNotificacao(ADMIN_ID, { tipo: 'DOCUMENTO_PARA_REVISAR' })
+
+		const saida = await bed
+			.resolve<MarcarTodasComoLidas>(MarcarTodasComoLidas)
+			.execute({ tipos: ['DOCUMENTO_PARA_REVISAR', 'PROCESSO_PARADO'] }, corretor)
+
+		expect(saida).toEqual({ quantidade: 2 })
+		const linhas = await db.select({ id: notificacao.id, lidaEm: notificacao.lidaEm }).from(notificacao)
+		const lida = (id: string) => linhas.find(l => l.id === id)?.lidaEm !== null
+		expect([documento, parado, lead, doAdmin].map(lida)).toEqual([true, true, false, false])
+		const [evento] = await eventosDe('marcar_todas_como_lidas')
+		expect(evento?.dados).toEqual({ quantidade: 2, tipos: ['DOCUMENTO_PARA_REVISAR', 'PROCESSO_PARADO'] })
+	})
+
+	/** `tipos` vazio nunca vira "todas": o filtro sem tipo nenhum não marca nada. */
+	it('MarcarTodasComoLidas recusa tipos vazio e não marca nada', async () => {
+		const id = await semearNotificacao(CORRETOR_ID)
+
+		const { error } = await tryCatchAsync(() =>
+			bed.resolve<MarcarTodasComoLidas>(MarcarTodasComoLidas).execute({ tipos: [] }, corretor),
+		)
+
+		expect(error).toBeInstanceOf(ZodError)
+		const [linha] = await db.select().from(notificacao).where(eq(notificacao.id, id))
+		expect(linha?.lidaEm).toBeNull()
 	})
 
 	describe('preferências', () => {
