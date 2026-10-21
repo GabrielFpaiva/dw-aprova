@@ -6,7 +6,8 @@ describe('hub · SplashDoHub', () => {
 	it('anuncia o carregamento com a marca do Hub', () => {
 		const html = renderToStaticMarkup(<SplashDoHub />)
 		expect(html).toContain('role="status"')
-		expect(html).toContain('DW HUB')
+		expect(html).toContain('dwhub-splash-orbita')
+		expect(html).not.toContain('DW HUB')
 		expect(html).toContain('Carregando o Hub')
 	})
 	/** Sem o mínimo, uma sessão em cache faz a splash piscar por um quadro. */

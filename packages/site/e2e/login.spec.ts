@@ -9,7 +9,7 @@ test.describe('Tela 01 · Login', () => {
 	test('renderiza título, campos e ações', async ({ page }) => {
 		await page.goto('/dwhub/login')
 
-		await expect(page.getByRole('heading', { name: 'Entrar no DW Hub' })).toBeVisible()
+		await expect(page.getByRole('heading', { name: 'Entrar', exact: true })).toBeVisible()
 		await expect(page.getByLabel('E-mail')).toBeVisible()
 		await expect(page.getByLabel('Senha')).toBeVisible()
 		await expect(page.getByRole('button', { name: /^Entrar$/ })).toBeVisible()

@@ -24,23 +24,20 @@ export function SplashDoHub() {
 		>
 			<motion.div
 				className="dwhub-splash-marca"
-				initial={{ opacity: 0, y: 10, scale: 0.96 }}
-				animate={{ opacity: 1, y: 0, scale: 1 }}
-				exit={{ opacity: 0, y: -6, scale: 1.02 }}
-				transition={{ type: 'spring', stiffness: 260, damping: 24 }}
+				aria-hidden="true"
+				initial={{ opacity: 0, scale: 0.55, rotate: -18 }}
+				animate={{ opacity: 1, scale: 1, rotate: 0 }}
+				exit={{ opacity: 0, scale: 1.18, transition: { duration: 0.3, ease: 'easeIn' } }}
+				transition={{ type: 'spring', stiffness: 220, damping: 16 }}
 			>
-				<motion.span
-					className="dwhub-splash-simbolo"
-					animate={{ scale: [1, 1.06, 1] }}
-					transition={{ duration: 1.6, repeat: Number.POSITIVE_INFINITY, ease: 'easeInOut' }}
-				>
-					<Image src="/brand/selo.png" alt="" width={52} height={52} />
-				</motion.span>
-				<span className="dwhub-splash-nome">DW HUB</span>
+				<span className="dwhub-splash-onda" />
+				<span className="dwhub-splash-onda" data-segunda />
+				<span className="dwhub-splash-orbita" />
+				<span className="dwhub-splash-simbolo">
+					<Image src="/brand/selo.png" alt="" width={112} height={112} priority />
+					<span className="dwhub-splash-brilho" />
+				</span>
 			</motion.div>
-			<span className="dwhub-splash-trilho" aria-hidden="true">
-				<span className="dwhub-splash-barra" />
-			</span>
 			<span className="dwhub-sr">Carregando o Hub…</span>
 		</motion.div>
 	)

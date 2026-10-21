@@ -27,7 +27,7 @@ const EQUIPE = [
  * de 960px a lateral deixa de ser uma coluna de altura cheia e vira um bloco compacto no
  * topo (marca + mensagem + rodape empilhados), com o formulario abaixo ocupando a
  * largura toda; abaixo de 560px o rodape da lateral some e o padding do formulario cai
- * para caber em tela de celular. A marca ("DW HUB") fica sempre visivel.
+ * para caber em tela de celular. A marca (o selo e "HUB") fica sempre visivel.
  */
 
 interface AuthLayoutProps {
@@ -47,7 +47,7 @@ export function AuthLayout({ tituloLateral, subtituloLateral, children }: AuthLa
 					<span className="dwhub-auth-marca-icone">
 						<Image src="/brand/selo.png" alt="" width={36} height={36} />
 					</span>
-					<span>DW HUB</span>
+					<span>HUB</span>
 				</div>
 
 				<div className="dwhub-auth-mensagem">
