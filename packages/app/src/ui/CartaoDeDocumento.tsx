@@ -10,8 +10,8 @@ type Props = {
 	situacao: string
 	tom: TomDoDocumento
 	icone?: LucideIcon
-	/** `seta`: a vaga que se toca; `feito`: o resumo da 05F, com o check verde. */
-	fim?: 'seta' | 'feito'
+	/** `seta`: a vaga que se toca; `feito`: o resumo da 05F, com o check verde; `nenhum`: cartão só informativo (05E). */
+	fim?: 'seta' | 'feito' | 'nenhum'
 	/** Com ele, o cartão é o botão que abre a escolha do arquivo. */
 	aoTocar?: () => void
 	ocupado?: boolean
@@ -38,9 +38,8 @@ export function CartaoDeDocumento({
 			<div className="min-w-0 flex-1">
 				<ItemDeDocumento nome={nome} situacao={ocupado ? 'Enviando…' : situacao} tom={tom} icone={icone} />
 			</div>
-			{fim === 'feito' ? (
-				<CircleCheck size={24} aria-hidden="true" className="shrink-0 text-green" />
-			) : (
+			{fim === 'feito' && <CircleCheck size={24} aria-hidden="true" className="shrink-0 text-green" />}
+			{fim === 'seta' && (
 				<ChevronRight
 					size={24}
 					aria-hidden="true"
