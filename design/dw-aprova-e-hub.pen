@@ -23179,7 +23179,7 @@
               "id": "cQc33",
               "type": "ref",
               "ref": "cX8y8",
-              "name": "Doc — Comprovante de residência",
+              "name": "Doc — Comprovante de residência (informativo)",
               "width": "fill_container",
               "descendants": {
                 "UBQtV": {
@@ -23192,12 +23192,13 @@
                   "content": "Comprovante de residência"
                 },
                 "Y9IvyR": {
-                  "content": "Enviar",
+                  "content": "Com o seu nome e endereço",
                   "fill": "$ink-soft"
                 },
                 "kUjj1": {
                   "icon": "chevron-right",
-                  "fill": "$ink-soft"
+                  "fill": "$ink-soft",
+                  "enabled": false
                 }
               }
             },
