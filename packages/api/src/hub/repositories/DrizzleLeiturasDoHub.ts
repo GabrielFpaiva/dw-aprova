@@ -467,6 +467,17 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 			documentos: await dasAbas.documentosNaAba(id, !corretorId),
 		}
 
+		// Todos os interesses, sem corte: o usecase deriva o vivo único (task 106.4). O alcance é o da `base` acima,
+		// que já recusou o cliente fora da carteira de quem lê.
+		const interessesParaDerivar = (
+			await db.execute<DetalheDoClienteLido['interessesParaDerivar'][number]>(sql`
+				select i.id, i.empreendimento_id as "empreendimentoId",
+					i.preferencia_andar::text as "preferenciaAndar", i.estado::text as estado
+				from interesse i
+				where i.cliente_id = ${id}
+			`)
+		).rows
+
 		// A negociação que conta: a mais recente que não foi cancelada.
 		const [neg] = (
 			await db.execute<{
@@ -730,6 +741,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				preAprovacaoPendente: base.pre_aprovacao_pendente,
 			},
 			contagem: contagem as DetalheDoClienteLido['contagem'],
+			interessesParaDerivar,
 			jornada,
 			responsaveis,
 			unidade: uni ?? null,
