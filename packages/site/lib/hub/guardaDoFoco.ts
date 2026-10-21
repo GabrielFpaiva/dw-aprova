@@ -42,7 +42,9 @@ export class GuardaDoFoco extends Component<{ destino: () => HTMLElement | null;
 	}
 
 	componentDidUpdate(_props: unknown, _estado: unknown, { antes, dentro }: Snapshot) {
-		if (focoCaiu(antes, document.activeElement, document.body, dentro)) this.props.destino()?.focus()
+		// sem rolar a página: o `focus()` padrão rola a tela até a lista, e ela sai do lugar (preventScroll, como o Dialogo: task 100)
+		if (focoCaiu(antes, document.activeElement, document.body, dentro))
+			this.props.destino()?.focus({ preventScroll: true })
 	}
 
 	render() {
