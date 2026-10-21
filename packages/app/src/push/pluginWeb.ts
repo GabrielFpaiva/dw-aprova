@@ -3,7 +3,9 @@ import type { PluginDePush } from './push'
 /** O que o plugin usa do `firebase/messaging`, para o teste trocar por um falso. */
 export interface MessagingWeb {
 	getToken(o: { vapidKey: string; serviceWorkerRegistration: ServiceWorkerRegistration }): Promise<string>
-	onMessage(f: (m: { notification?: { title?: string; body?: string } }) => void): void
+	onMessage(
+		f: (m: { notification?: { title?: string; body?: string }; data?: Record<string, string> }) => void,
+	): void
 }
 
 type Dependencias = {
@@ -53,8 +55,14 @@ export function criarPluginWeb(d: Dependencias): PluginDePush {
 			if (!ouvindo) {
 				ouvindo = true
 				messaging.onMessage(m => {
+					/**
+					 * A tag junta o mesmo aviso: com duas abas abertas, o SDK entrega a mensagem às duas, e sem ela o
+					 * cliente veria o aviso duas vezes.
+					 */
+					const tag = m.data?.visitaId ? `${m.data.visitaId}-${m.data.tipo ?? ''}` : 'aviso-de-visita'
 					void registration.showNotification(m.notification?.title ?? 'DW Imóveis', {
 						body: m.notification?.body,
+						tag,
 						data: { link: DESTINO_DO_TOQUE },
 					})
 				})

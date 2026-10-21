@@ -456,14 +456,17 @@ describe('lembretes de visita', () => {
 		})
 	})
 
-	it('o push leva o prazo do início da visita e o link da Minha compra', async () => {
+	/**
+	 * Sem link: o service worker abre a Minha compra sozinho, e um link que não fosse HTTPS absoluto faria o FCM
+	 * recusar a mensagem inteira, inclusive a do Android (review da task 30).
+	 */
+	it('o push leva o prazo do início da visita, e nenhum link', async () => {
 		await dispositivos.registrar(CLIENTE_ID, 'token-a', 'ANDROID')
 		const { visitaId } = await filaCom('LEMBRETE_24H', 1)
 		const [linha] = await db.select().from(visita).where(eq(visita.id, visitaId))
-
 		await rodar.execute({}, sistema)
 
 		expect(push.enviados[0]?.validoAte?.getTime()).toBe(linha?.inicioEm.getTime())
-		expect(push.enviados[0]?.link).toEndWith('/minha-compra')
+		expect(push.enviados[0]).not.toHaveProperty('link')
 	})
 })

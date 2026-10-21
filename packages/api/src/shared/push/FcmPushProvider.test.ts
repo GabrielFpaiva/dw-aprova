@@ -49,28 +49,27 @@ describe('FcmPushProvider · corpo da mensagem', () => {
 		else process.env.FCM_SERVICE_ACCOUNT = contaOriginal
 	})
 
-	it('leva o prazo e o link quando vêm no envio', async () => {
+	it('leva o prazo quando vem no envio', async () => {
 		await new FcmPushProvider().enviar({
 			token: 't',
 			titulo: 'A',
 			corpo: 'B',
 			validoAte: new Date(Date.now() + 3600_000),
-			link: 'https://app/minha-compra',
 		})
 
 		const m = mensagens[0] as {
 			android: { ttl: string }
-			webpush: { headers: { TTL: string }; fcm_options: { link: string } }
+			webpush: { headers: { TTL: string }; fcm_options?: unknown }
 		}
 		expect(m.android.ttl).toMatch(/^\d+s$/)
 		const segundos = Number(m.android.ttl.slice(0, -1))
 		expect(segundos).toBeGreaterThanOrEqual(3590)
 		expect(segundos).toBeLessThanOrEqual(3600)
 		expect(m.webpush.headers.TTL).toBe(String(segundos))
-		expect(m.webpush.fcm_options.link).toBe('https://app/minha-compra')
+		expect(m.webpush.fcm_options).toBeUndefined()
 	})
 
-	it('sem prazo nem link, a mensagem fica como hoje', async () => {
+	it('sem prazo, a mensagem fica como hoje', async () => {
 		await new FcmPushProvider().enviar({ token: 't', titulo: 'A', corpo: 'B' })
 
 		expect(mensagens[0]).not.toHaveProperty('android')

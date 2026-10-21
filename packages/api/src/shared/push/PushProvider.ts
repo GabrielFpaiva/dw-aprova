@@ -13,8 +13,6 @@ export interface EnvioDePush {
 	 * descarta.
 	 */
 	readonly validoAte?: Date
-	/** Para onde o toque leva no navegador (push web). URL absoluta: o FCM exige HTTPS. */
-	readonly link?: string
 }
 
 /**

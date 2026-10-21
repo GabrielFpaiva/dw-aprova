@@ -54,6 +54,37 @@ describe('pluginWeb', () => {
 		expect(recebidos).toEqual(['token-web'])
 	})
 
+	/** Review da task 30: com duas abas abertas, o SDK entrega a mensagem às duas, e cada uma mostraria o aviso. */
+	it('o aviso em primeiro plano leva uma tag por visita e tipo, para duas abas não duplicarem', async () => {
+		let aoMensagem: Parameters<MessagingWeb['onMessage']>[0] = () => {}
+		const mostradas: { titulo: string; opcoes: NotificationOptions }[] = []
+		const registration = {
+			showNotification: async (titulo: string, opcoes: NotificationOptions) =>
+				void mostradas.push({ titulo, opcoes }),
+		} as unknown as ServiceWorkerRegistration
+		const plugin = criarPluginWeb({
+			messaging: async () => ({
+				getToken: async () => 't',
+				onMessage: f => {
+					aoMensagem = f
+				},
+			}),
+			vapidKey: 'v',
+			registrarSw: async () => registration,
+			notificacao: { permissao: () => 'granted', pedir: async () => 'granted' },
+		})
+
+		await plugin.registrar()
+		aoMensagem({
+			notification: { title: 'Visita marcada', body: 'B' },
+			data: { visitaId: 'v1', tipo: 'CONFIRMACAO' },
+		})
+
+		expect(mostradas).toHaveLength(1)
+		expect(mostradas[0]?.titulo).toBe('Visita marcada')
+		expect(mostradas[0]?.opcoes.tag).toBe('v1-CONFIRMACAO')
+	})
+
 	it('o token que falha faz o registrar rejeitar (o Push engole)', async () => {
 		const { plugin } = montar({ falhaToken: true })
 		await expect(plugin.registrar()).rejects.toThrow()

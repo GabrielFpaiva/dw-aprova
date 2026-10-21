@@ -55,10 +55,10 @@ Os cinco avisos de visita que já existem (`CONFIRMACAO`, `LEMBRETE_24H`, `LEMBR
 
 **Registro:** nada muda. `POST /dispositivos` já aceita `plataforma: 'WEB'` e o enum do banco já tem `WEB`. O
 `FcmPushProvider` manda para token web pela mesma HTTP v1 (o token web do FCM é um token de registro como o do
-Android). O payload precisa levar `notification` (título e corpo) e, para a web, `webpush.fcm_options.link`
-apontando para a Minha compra do app, que é para onde o toque leva no Android. Só quem usa o app recebe push web,
-então esse link não cai em tela fechada. O push web leva TTL (escolha minha): o FCM guarda mensagem por até 4
-semanas, e um "sua visita é daqui a pouco" não pode chegar depois da visita. O TTL vai até o início da visita.
+Android). O payload leva `notification` (título e corpo) e um TTL (escolha minha): o FCM guarda mensagem por até 4
+semanas, e um "sua visita é daqui a pouco" não pode chegar depois da visita. O TTL vai até o início da visita. **Não
+leva `webpush.fcm_options.link`** (revisão da branch): o toque é tratado pelo service worker do app, e um link que não
+fosse HTTPS absoluto faria o FCM recusar a mensagem inteira, a do Android junto.
 
 **Fallback por e-mail, no `EnviarLembreteDeVisita`:**
 

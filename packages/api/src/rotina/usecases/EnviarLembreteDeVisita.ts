@@ -27,9 +27,6 @@ const MAXIMO_DE_ATRASO_HORAS = 6
 
 const FUSO = 'America/Fortaleza'
 
-/** Para onde o toque no push web leva: a Minha compra do app. O FCM exige URL absoluta. */
-const linkDaMinhaCompra = () => `${process.env.APP_URL ?? 'https://dw-aprova-app.vercel.app'}/minha-compra`
-
 /**
  * O e-mail de aviso só sai com `LEMBRETE_POR_EMAIL=true`; ausente ou outro valor, desligado. Lido a cada
  * execução, como o `appDoClienteAberto`, para ligar no Render sem novo deploy e para o teste trocar.
@@ -166,7 +163,6 @@ export class EnviarLembreteDeVisita extends Handler<
 						corpo,
 						dados: { visitaId: input.visitaId, tipo: input.tipo },
 						validoAte: input.inicioEm,
-						link: linkDaMinhaCompra(),
 					})
 
 					if (resultado === 'TOKEN_MORTO') await this.dispositivos.descartar(aparelho.token)
