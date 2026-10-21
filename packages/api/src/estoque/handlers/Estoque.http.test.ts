@@ -19,11 +19,13 @@ import { rotasExternas, rotasInternas } from './index'
  * Anexo B, item 42, pelo caminho HTTP inteiro: as leituras do estoque viraram `publico` para aceitar
  * o token do app, e quem decide quem entra passa a ser o próprio usecase. Aqui entram os dois
  * middlewares de identidade de verdade (só a verificação de assinatura é trocada), para provar quem
- * lê o quê: anônimo e token inválido seguem 401, a equipe desativada não vira "app", e o token de
- * cliente vê só o publicado e, dele, só a unidade disponível — sem motivo de bloqueio.
+ * lê o quê: anônimo e token inválido seguem 401, a equipe desativada não vira "app" e recebe 403
+ * `CONTA_DESATIVADA` (task 106.9), e o token de cliente vê só o publicado e, dele, só a unidade
+ * disponível — sem motivo de bloqueio.
  */
 const GERENTE = '11111111-1111-4111-8111-111111111111'
 const DESATIVADO = '44444444-4444-4444-8444-444444444444'
+const GERENTE_DESATIVADO = '55555555-5555-4555-8555-555555555555'
 const CLIENTE = '33333333-3333-4333-8333-333333333333'
 
 const naoAutenticado = () => new BaseError('NAO_AUTENTICADO')
@@ -90,6 +92,7 @@ describe('estoque · leitura pelo app (HTTP)', () => {
 		const tokens: Record<string, { id: string; ativo: boolean; papel: Papel }> = {
 			'hub-gerente': { id: GERENTE, ativo: true, papel: Papel.GERENTE },
 			'hub-desativado': { id: DESATIVADO, ativo: false, papel: Papel.CORRETOR },
+			'hub-gerente-desativado': { id: GERENTE_DESATIVADO, ativo: false, papel: Papel.GERENTE },
 		}
 		app = new Hono<HonoEnv>()
 		app.use(
@@ -134,13 +137,35 @@ describe('estoque · leitura pelo app (HTTP)', () => {
 	for (const [quem, token] of [
 		['anônimo', undefined],
 		['token inválido', 'lixo'],
-		['conta da equipe desativada', 'hub-desativado'],
 	] as const) {
 		it(`${quem}: 401 no catálogo, no detalhe e nas unidades`, async () => {
 			for (const base of ['/empreendimentos', '/empreendimentos-admin']) {
 				expect((await ler(base, token)).status).toBe(401)
 				expect((await ler(`${base}/${publicado.id.value}`, token)).status).toBe(401)
 				expect((await ler(`${base}/${publicado.id.value}/unidades`, token)).status).toBe(401)
+			}
+		})
+	}
+
+	/**
+	 * Task 106.9: as três leituras são `publico` e recusam no `handle` (`exigirContaOuApp`). A conta da
+	 * equipe desativada não vira "app" nem volta ao login: recebe o 403 que leva ao aviso.
+	 */
+	for (const [quem, token] of [
+		['corretor desativado', 'hub-desativado'],
+		['gerente desativado', 'hub-gerente-desativado'],
+	] as const) {
+		it(`${quem}: 403 CONTA_DESATIVADA no catálogo, no detalhe e nas unidades`, async () => {
+			for (const base of ['/empreendimentos', '/empreendimentos-admin']) {
+				for (const caminho of [
+					base,
+					`${base}/${publicado.id.value}`,
+					`${base}/${publicado.id.value}/unidades`,
+				]) {
+					const resposta = await app.request(caminho, { headers: { authorization: `Bearer ${token}` } })
+					expect(resposta.status).toBe(403)
+					expect(await resposta.json()).toEqual({ error: 'CONTA_DESATIVADA' })
+				}
 			}
 		})
 	}

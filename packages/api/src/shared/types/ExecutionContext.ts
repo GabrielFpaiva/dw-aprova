@@ -1,4 +1,5 @@
 import type { AuthenticatedUser } from '@shared/auth/AuthenticatedUser'
+import type { Papel } from '@shared/auth/Papel'
 import type { Transaction } from './UnitOfWork'
 
 /**
@@ -21,9 +22,19 @@ import type { Transaction } from './UnitOfWork'
  *
  * `sistema` marca a chamada do agendador (`pg_cron`). Só o middleware do token de rotinas o põe, e
  * só usecase que declara `sistema` o aceita — nunca vem da entrada.
+ *
+ * `contaDesativada` é a marca de quem apresentou uma sessão válida de uma conta do Hub que existe e está
+ * desativada (task 106.9): vem sem `usuario`, e o `Handler` responde 403 `CONTA_DESATIVADA` em vez do 401.
+ * Só o middleware de autenticação a põe.
  */
+export interface ContaDesativada {
+	readonly id: string
+	readonly papel: Papel
+}
+
 export interface ExecutionContext {
 	readonly usuario?: AuthenticatedUser
+	readonly contaDesativada?: ContaDesativada
 	readonly tx?: Transaction
 	readonly clienteId?: string
 	readonly registroDeAuditoria?: { eventos: number }

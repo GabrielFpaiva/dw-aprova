@@ -91,11 +91,13 @@ function vistoPeloApp(ctx: ExecutionContext): boolean {
 
 /**
  * As leituras do estoque são `publico` só para aceitar o token curto do app, como a
- * `ObterMinhaNegociacao`: sem conta e sem esse token, continuam recusadas.
+ * `ObterMinhaNegociacao`: sem conta e sem esse token, continuam recusadas. A conta da equipe
+ * desativada recebe o mesmo 403 `CONTA_DESATIVADA` do `Handler` (task 106.9), e não o 401.
  */
 function exigirContaOuApp(ctx: ExecutionContext): void {
-	if (!ctx.usuario && !ctx.clienteId)
-		throw new BaseError<AuthErrors>('NAO_AUTENTICADO', { motivo: 'sem conta e sem token de cliente' })
+	if (ctx.usuario || ctx.clienteId) return
+	if (ctx.contaDesativada) throw new BaseError<AuthErrors>('CONTA_DESATIVADA')
+	throw new BaseError<AuthErrors>('NAO_AUTENTICADO', { motivo: 'sem conta e sem token de cliente' })
 }
 const view = (u: Unidade) => ({
 	id: u.id.value,
