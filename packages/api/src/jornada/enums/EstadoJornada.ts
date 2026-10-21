@@ -15,3 +15,10 @@ export enum EstadoJornada {
 	CONTA_LIBERADA = 'CONTA_LIBERADA',
 	CONTA_CRIADA = 'CONTA_CRIADA',
 }
+
+/** Os estados em que a renda ainda se declara; o estado civil pelo app (task 106, D-10) usa a mesma lista. */
+export const ACEITAM_RENDA: ReadonlySet<EstadoJornada> = new Set([
+	EstadoJornada.IDENTIDADE_CONFIRMADA,
+	EstadoJornada.TIPO_RENDA_ESCOLHIDO,
+	EstadoJornada.DOCUMENTOS_PENDENTES,
+])

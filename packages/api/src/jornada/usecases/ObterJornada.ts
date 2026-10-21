@@ -1,4 +1,4 @@
-import { TipoRenda } from '@cliente/enums'
+import { EstadoCivil, TipoRenda } from '@cliente/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import { TipoDocumento } from '@documento/enums'
@@ -38,6 +38,11 @@ export const ObterJornadaOutputSchema = z.object({
 	telaAtual: z.enum(TelaId),
 	/** A renda é do cliente (spec 2026-09-28): a jornada só guarda o passo. */
 	tipoRenda: z.enum(TipoRenda).nullable(),
+	/**
+	 * O estado civil do cliente (task 106, D-4): a 05B pergunta e a 20.1 pede quando é nulo. O app só mostra o campo
+	 * quando a chave vem na resposta, para conviver com a API de antes.
+	 */
+	estadoCivil: z.enum(EstadoCivil).nullable(),
 	documentosEnviados: z.number(),
 	documentosExigidos: z.number(),
 	/** O comprovante de residência da primeira leva já foi enviado e não voltou (frente 4): o 05E vira "Enviado". */
@@ -84,7 +89,8 @@ export class ObterJornada extends Handler<typeof ObterJornadaInputSchema, typeof
 			throw new BaseError<ApplicationErrors>('JORNADA_NAO_ENCONTRADA')
 		}
 
-		const renda = (await this.clientes.findById(jornada.clienteId.value, ctx.tx))?.renda?.tipo ?? null
+		const cliente = await this.clientes.findById(jornada.clienteId.value, ctx.tx)
+		const renda = cliente?.renda?.tipo ?? null
 
 		// sem a Didit, a identidade não existe em produção: o cliente vê os imóveis com a faixa "Em breve" (frente 4)
 		const telaAtual = telaNoApp(jornada, this.provaDeVida.configurado)
@@ -98,6 +104,7 @@ export class ObterJornada extends Handler<typeof ObterJornadaInputSchema, typeof
 			estado: jornada.estado,
 			telaAtual,
 			tipoRenda: renda,
+			estadoCivil: cliente?.estadoCivil ?? null,
 			documentosEnviados: jornada.documentosEnviados,
 			documentosExigidos: jornada.documentosExigidos(renda),
 			comprovanteEnviado: leva.comprovanteEnviado,
