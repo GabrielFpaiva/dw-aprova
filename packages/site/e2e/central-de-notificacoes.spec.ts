@@ -349,14 +349,6 @@ test.describe('Hub · G02 central de notificações', () => {
 	})
 })
 
-/** O foco depois da ação: fora do `body` e dentro do corpo da tela (`.dwhub-tela-corpo`; o hub não tem `<main>`). */
-const focoNaTela = (page: Page) =>
-	page.evaluate(
-		() =>
-			document.activeElement !== document.body &&
-			!!document.querySelector('.dwhub-tela-corpo')?.contains(document.activeElement),
-	)
-
 const AVISO_SEM_DESTINO: Aviso = {
 	id: 'c1',
 	tipo: 'AVISO_LGPD',
@@ -383,7 +375,7 @@ test.describe('foco depois da ação (revisão 1, classe §6)', () => {
 
 		await expect.poll(() => pedidos).toContainEqual({ metodo: 'PATCH', url: '/notificacoes/c1/lida' })
 		await expect(linha(page, 'Correção de dados')).toHaveCount(0)
-		expect(await focoNaTela(page)).toBe(true)
+		await expect(page.locator('.dwhub-painel-corpo > [tabindex="-1"]')).toBeFocused()
 	})
 
 	test('foco depois da ação: a linha sem destino, em "Todas", vira texto e o foco não cai no body', async ({
@@ -400,7 +392,7 @@ test.describe('foco depois da ação (revisão 1, classe §6)', () => {
 		await expect.poll(() => pedidos).toContainEqual({ metodo: 'PATCH', url: '/notificacoes/c1/lida' })
 		await expect(page.getByRole('button', { name: /Correção de dados.*, marcar como lida$/ })).toHaveCount(0)
 		await expect(linha(page, 'Correção de dados')).toBeVisible()
-		expect(await focoNaTela(page)).toBe(true)
+		await expect(page.locator('.dwhub-painel-corpo > [tabindex="-1"]')).toBeFocused()
 	})
 
 	test('foco depois da ação: "Marcar estas como lidas" desliga o botão e o foco não cai no body', async ({
@@ -416,7 +408,8 @@ test.describe('foco depois da ação (revisão 1, classe §6)', () => {
 
 		await expect.poll(() => pedidos.find(p => p.url === '/notificacoes/lidas')?.metodo).toBe('POST')
 		await expect(page.getByText('Nenhuma notificação não lida para o correspondente.')).toBeVisible()
-		expect(await focoNaTela(page)).toBe(true)
+		await expect(marcar).toBeDisabled()
+		await expect(page.locator('.dwhub-painel-corpo > [tabindex="-1"]')).toBeFocused()
 	})
 
 	test('foco depois da ação: a barra de filtros desmonta ao voltar a "Todos os responsáveis" e o foco não cai no body', async ({
@@ -441,7 +434,7 @@ test.describe('foco depois da ação (revisão 1, classe §6)', () => {
 
 		await expect(linha(page, 'Retorno da Caixa com exigência')).toBeVisible()
 		await expect(page.locator('.dwhub-filtros')).toHaveCount(0)
-		expect(await focoNaTela(page)).toBe(true)
+		await expect(page.locator('.dwhub-painel-corpo > [tabindex="-1"]')).toBeFocused()
 	})
 
 	test('foco depois da ação: o seletor de tipo some e o foco vai à lista', async ({ page }) => {
@@ -467,7 +460,7 @@ test.describe('foco depois da ação (revisão 1, classe §6)', () => {
 
 		await expect(gatilhoDoTipo).toHaveCount(0)
 		await expect(page.getByRole('button', { name: /^Filtrar por assunto/ })).toBeVisible()
-		expect(await focoNaTela(page)).toBe(true)
+		await expect(page.locator('.dwhub-painel-corpo > [tabindex="-1"]')).toBeFocused()
 	})
 
 	test('foco depois da ação: o "Ver mais" some na última página e o foco vai à lista', async ({ page }) => {
@@ -488,6 +481,47 @@ test.describe('foco depois da ação (revisão 1, classe §6)', () => {
 
 		await expect(linha(page, 'Aviso numero 51')).toBeVisible()
 		await expect(verMais).toHaveCount(0)
-		expect(await focoNaTela(page)).toBe(true)
+		await expect(page.locator('.dwhub-painel-corpo > [tabindex="-1"]')).toBeFocused()
+	})
+
+	test('a guarda não rola a página ao devolver o foco', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 })
+		const avisos: Aviso[] = Array.from({ length: 20 }, (_, i) => ({
+			...AVISO_SEM_DESTINO,
+			id: `r${i + 1}`,
+			titulo: `Aviso rolagem ${i + 1}`,
+			criadaEm: minutosAtras(i + 1),
+		}))
+		await montarApi(page, 'CORRESPONDENTE', avisos)
+		await entrar(page)
+		await page.goto('/dwhub/notificacoes?aba=todas')
+		const lista = page.locator('.dwhub-notificacoes-lista')
+		await expect(lista).toBeVisible()
+		const rolagem = () => page.evaluate(() => window.scrollY)
+		const y0 = await rolagem()
+
+		const marcarTodas = page.getByRole('button', { name: 'Marcar todas como lidas' })
+		await expect(marcarTodas).toBeEnabled()
+		// a splash do hub cobre a tela enquanto carrega: um clique por coordenada cairia nela
+		await expect(page.locator('.dwhub-splash')).toHaveCount(0)
+		// o clique é do mouse na posição do botão: o `click()` do Playwright rola o botão para a vista e mediria a rolagem dele, não a da guarda
+		// a página assenta (fonte, hidratação) antes de a posição valer: espera a caixa do botão repetir em dois quadros
+		const quadro = () =>
+			page.evaluate(
+				() => new Promise<void>(ok => requestAnimationFrame(() => requestAnimationFrame(() => ok()))),
+			)
+		await expect
+			.poll(async () => {
+				const antes = JSON.stringify(await marcarTodas.boundingBox())
+				await quadro()
+				return antes === JSON.stringify(await marcarTodas.boundingBox())
+			})
+			.toBe(true)
+		const caixa = await marcarTodas.boundingBox()
+		if (!caixa) throw new Error('o botão "Marcar todas como lidas" não tem caixa')
+		await page.mouse.click(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2)
+		await expect(marcarTodas).toBeDisabled()
+
+		expect(await rolagem()).toBe(y0)
 	})
 })
