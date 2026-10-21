@@ -63,7 +63,7 @@ export function ConfirmarInteresse({
 				aria-labelledby={`${ids}-titulo`}
 				tabIndex={-1}
 				onKeyDown={aoTeclar}
-				className="my-auto flex w-full flex-col gap-3.5 rounded-dialogo bg-bg-warm px-6 pt-6.5 pb-6 outline-none"
+				className="dialogo-da-coluna my-auto flex w-full flex-col gap-3.5 rounded-dialogo bg-bg-warm px-6 pt-6.5 pb-6 outline-none"
 			>
 				{jaEnviado ? (
 					<>
