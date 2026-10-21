@@ -8,7 +8,8 @@ import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import { INSTANCE_REGISTRY } from '@rotina/registry'
 import { db } from '@shared/db/drizzle'
-import { interesse, visita, visitaLembrete } from '@shared/db/drizzle/schema'
+import { cliente, interesse, visita, visitaLembrete } from '@shared/db/drizzle/schema'
+import { EmailProvider, type MockEmailProvider } from '@shared/email'
 import { type MockPushProvider, PushProvider } from '@shared/push'
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { InstanceRegistry } from '@shared/types/Registry'
@@ -45,11 +46,13 @@ const RELOGIO_FIXO: InstanceRegistry = {
 }
 
 const sistema = { sistema: true as const }
+const EMAIL_DO_CLIENTE = 'cliente@teste.com'
 
 describe('lembretes de visita', () => {
 	let bed: TestBed
 	let rodar: RodarLembretes
 	let push: MockPushProvider
+	let email: MockEmailProvider
 	let dispositivos: DispositivoRepository
 	let lembretes: LembreteRepository
 	let unidadeId: string
@@ -104,6 +107,7 @@ describe('lembretes de visita', () => {
 		})
 		rodar = bed.resolve(RodarLembretes)
 		push = bed.resolve(PushProvider) as MockPushProvider
+		email = bed.resolve(EmailProvider) as MockEmailProvider
 		dispositivos = bed.resolve(DispositivoRepository)
 		lembretes = bed.resolve(LembreteRepository)
 	})
@@ -113,12 +117,17 @@ describe('lembretes de visita', () => {
 		push.enviados.length = 0
 		push.mortos.clear()
 		push.falham.clear()
+		email.enviados.length = 0
+		email.falham.clear()
+		delete process.env.LEMBRETE_POR_EMAIL
 		await semearEquipeCompleta()
 		await semearCliente()
+		await db.update(cliente).set({ email: EMAIL_DO_CLIENTE }).where(eq(cliente.id, CLIENTE_ID))
 		unidadeId = await semearUnidade(randomUUID())
 	})
 
 	afterAll(async () => {
+		delete process.env.LEMBRETE_POR_EMAIL
 		await bed.reset()
 		await bed.destroy()
 	})
@@ -323,5 +332,138 @@ describe('lembretes de visita', () => {
 
 		expect(saida.enviados).toBe(0)
 		expect(push.enviados).toHaveLength(0)
+	})
+	describe('e-mail quando nenhum aparelho recebeu', () => {
+		const ligar = () => {
+			process.env.LEMBRETE_POR_EMAIL = 'true'
+		}
+		const auditoria = async () => (await eventosDe('enviar_lembrete_de_visita')).at(-1)?.dados
+
+		it('sem a chave, cliente sem aparelho não recebe e-mail', async () => {
+			const { lembreteId } = await filaCom('LEMBRETE_24H', 1)
+
+			await rodar.execute({}, sistema)
+
+			expect(email.enviados).toHaveLength(0)
+			expect((await estadoDo(lembreteId))?.estado).toBe('ENVIADO')
+			expect(await auditoria()).toMatchObject({ email: 'DESLIGADO' })
+		})
+
+		it('com a chave, cliente sem aparelho recebe o aviso por e-mail', async () => {
+			ligar()
+			const { lembreteId } = await filaCom('LEMBRETE_24H', 1)
+
+			await rodar.execute({}, sistema)
+
+			expect(email.enviados).toHaveLength(1)
+			const [enviado] = email.enviados
+			expect(enviado?.para).toBe(EMAIL_DO_CLIENTE)
+			expect(enviado?.assunto).toBe('Sua visita é amanhã')
+			expect(enviado?.idempotencia).toBe(`lembrete-${lembreteId}`)
+			expect(enviado?.html).toContain('fale com seu corretor')
+			expect(enviado?.html).not.toContain('href')
+			expect((await estadoDo(lembreteId))?.estado).toBe('ENVIADO')
+			expect(await auditoria()).toMatchObject({ email: 'ENVIADO' })
+		})
+
+		it('com a chave, aparelho que recebeu dispensa o e-mail', async () => {
+			ligar()
+			await dispositivos.registrar(CLIENTE_ID, 'token-a', 'ANDROID')
+			await filaCom('LEMBRETE_24H', 1)
+
+			await rodar.execute({}, sistema)
+
+			expect(email.enviados).toHaveLength(0)
+			expect(await auditoria()).toMatchObject({ email: 'NAO_PRECISOU' })
+		})
+
+		it('com a chave, todos os aparelhos mortos levam ao e-mail', async () => {
+			ligar()
+			await dispositivos.registrar(CLIENTE_ID, 'token-a', 'ANDROID')
+			push.mortos.add('token-a')
+			await filaCom('LEMBRETE_24H', 1)
+
+			await rodar.execute({}, sistema)
+
+			expect(email.enviados).toHaveLength(1)
+			expect(await dispositivos.doCliente(CLIENTE_ID)).toHaveLength(0)
+		})
+
+		/** O push volta na rodada seguinte: mandar o e-mail agora daria os dois. */
+		it('com a chave, falha temporária de push não manda e-mail e devolve para a fila', async () => {
+			ligar()
+			await dispositivos.registrar(CLIENTE_ID, 'token-a', 'ANDROID')
+			push.falham.add('token-a')
+			const { lembreteId } = await filaCom('LEMBRETE_24H', 1)
+
+			await rodar.execute({}, sistema)
+
+			expect(email.enviados).toHaveLength(0)
+			expect((await estadoDo(lembreteId))?.estado).toBe('PENDENTE')
+		})
+
+		it('com a chave, falha do e-mail devolve para a fila', async () => {
+			ligar()
+			email.falham.add(EMAIL_DO_CLIENTE)
+			const { lembreteId } = await filaCom('LEMBRETE_24H', 1)
+
+			const saida = await rodar.execute({}, sistema)
+
+			expect(saida.falhas).toBe(1)
+			expect((await estadoDo(lembreteId))?.estado).toBe('PENDENTE')
+		})
+
+		/** Endereço que o provedor nunca vai aceitar: voltar para a fila só repetiria o erro até as 6 h. */
+		it('com a chave, e-mail inválido fecha sem voltar para a fila', async () => {
+			ligar()
+			await db.update(cliente).set({ email: 'nao-e-email' }).where(eq(cliente.id, CLIENTE_ID))
+			const { lembreteId } = await filaCom('LEMBRETE_24H', 1)
+
+			await rodar.execute({}, sistema)
+
+			expect((await estadoDo(lembreteId))?.estado).toBe('ENVIADO')
+			expect(await auditoria()).toMatchObject({ email: 'EMAIL_INVALIDO' })
+		})
+
+		it('com a chave, cliente sem e-mail fecha sem destino', async () => {
+			ligar()
+			await db.update(cliente).set({ email: null }).where(eq(cliente.id, CLIENTE_ID))
+			const { lembreteId } = await filaCom('LEMBRETE_24H', 1)
+
+			await rodar.execute({}, sistema)
+
+			expect(email.enviados).toHaveLength(0)
+			expect((await estadoDo(lembreteId))?.estado).toBe('ENVIADO')
+			expect(await auditoria()).toMatchObject({ email: 'SEM_EMAIL' })
+		})
+
+		it('com a chave, aviso atrasado não sai por e-mail', async () => {
+			ligar()
+			await filaCom('LEMBRETE_2H', 7)
+
+			await rodar.execute({}, sistema)
+
+			expect(email.enviados).toHaveLength(0)
+		})
+
+		it('o motivo do cancelamento sai escapado no e-mail', async () => {
+			ligar()
+			await filaCom('AVISO_CANCELAMENTO', 0, { estado: 'CANCELADA', motivo: 'Chuva <forte> & vento.' })
+
+			await rodar.execute({}, sistema)
+
+			expect(email.enviados[0]?.html).toContain('Chuva &lt;forte&gt; &amp; vento.')
+		})
+	})
+
+	it('o push leva o prazo do início da visita e o link da Minha compra', async () => {
+		await dispositivos.registrar(CLIENTE_ID, 'token-a', 'ANDROID')
+		const { visitaId } = await filaCom('LEMBRETE_24H', 1)
+		const [linha] = await db.select().from(visita).where(eq(visita.id, visitaId))
+
+		await rodar.execute({}, sistema)
+
+		expect(push.enviados[0]?.validoAte?.getTime()).toBe(linha?.inicioEm.getTime())
+		expect(push.enviados[0]?.link).toEndWith('/minha-compra')
 	})
 })
