@@ -51,12 +51,17 @@ export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: st
 	/**
 	 * 2026-10-21 · decisão do Gabriel. A #310 trocou a logo da 01 · Abertura no código (o monograma em cores) e o Gabriel
 	 * decidiu não redesenhá-la no pen: o tile da logo diverge por isso, e só ele. Na variante com o aviso da sessão
-	 * (`qBToN`) a logo desce uma linha de tiles. Sai se a logo nova entrar no pen.
+	 * (`qBToN`) a logo desce e ocupa as linhas de y=120 e y=180. Sai se a logo nova entrar no pen.
 	 */
 	vHulV: [
 		{ x: 180, y: 60, why: '21/10: logo nova da #310 só no código; o Gabriel decidiu não redesenhar no pen' },
 	],
 	qBToN: [
+		{
+			x: 180,
+			y: 120,
+			why: '21/10: logo nova da #310 só no código (o Gabriel decidiu não redesenhar no pen); com o alvo reexportado na task 106 a logo ocupa também este tile',
+		},
 		{ x: 180, y: 180, why: '21/10: logo nova da #310 só no código; o Gabriel decidiu não redesenhar no pen' },
 	],
 }
