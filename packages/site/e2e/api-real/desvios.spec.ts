@@ -312,8 +312,9 @@ test('6 · convite completo: convidar, criar a senha e entrar (D03 → tela 04)'
 
 	const paula = await (await browser.newContext()).newPage()
 	expect((await paula.goto(link))?.status()).toBe(200)
-	await paula.getByLabel('Confirmar e-mail', { exact: true }).fill('paula.nova@dwaprova.dev')
-	await paula.getByLabel('Confirmar e-mail novamente').fill('paula.nova@dwaprova.dev')
+	// task 106.8: o e-mail do convite aparece como texto; ninguém o digita de novo
+	await expect(paula.getByText('paula.nova@dwaprova.dev')).toBeVisible()
+	await expect(paula.getByLabel('Confirmar e-mail')).toHaveCount(0)
 	await paula.getByLabel('CRECI').fill('12345-F')
 	await paula.getByLabel('WhatsApp').fill('83988880004')
 	await paula.getByLabel('CPF').fill('71428793860')

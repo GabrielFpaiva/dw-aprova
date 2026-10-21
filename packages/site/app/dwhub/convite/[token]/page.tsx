@@ -13,7 +13,6 @@ import { AtivacaoDuasEtapas } from '../../components/AtivacaoDuasEtapas'
 import { AuthLayout } from '../../components/AuthLayout'
 import { aceitarConvite, type CodigoErroAceitarConvite } from './aceitar-convite'
 import './convite.css'
-import { mesmoEmail } from './mesmoEmail'
 
 /**
  * Tela 04 · Convite — criar senha e ativar 2FA com QR.
@@ -94,9 +93,7 @@ export default function ConvitePage({ params }: PageProps) {
 
 	const [passo, setPasso] = useState<Passo>('senha')
 
-	// --- Passo 1: criar senha e confirmar email ---
-	const [emailConfirm, setEmailConfirm] = useState('')
-	const [emailConfirmAgain, setEmailConfirmAgain] = useState('')
+	// --- Passo 1: criar senha ---
 	const [senha, setSenha] = useState('')
 	const [confirmarSenha, setConfirmarSenha] = useState('')
 	// CRECI, WhatsApp e CPF: o Gerente convida só com nome e e-mail, e o corretor informa o resto aqui. O
@@ -117,11 +114,6 @@ export default function ConvitePage({ params }: PageProps) {
 		evento.preventDefault()
 		setErroSenha(null)
 		setSemSessaoAposCriar(false)
-
-		if (email && (!mesmoEmail(emailConfirm, email) || !mesmoEmail(emailConfirmAgain, email))) {
-			setErroSenha('Os e-mails digitados não conferem. Confira o e-mail recebido no convite.')
-			return
-		}
 
 		// o teto da API (`AceitarConvite`), que é o do bcrypt no Auth, em bytes (task 40)
 		const tamanho = erroDoTamanhoDaSenha(senha)
@@ -209,37 +201,10 @@ export default function ConvitePage({ params }: PageProps) {
 				) : (
 					<form className="dwhub-convite-form" onSubmit={aoSubmeterSenha}>
 						{email && (
-							<>
-								<div className="dwhub-convite-campo">
-									<label htmlFor="confirmar-email">Confirmar e-mail</label>
-									<div className="dwhub-convite-input-group" data-invalido={erroSenha ? 'true' : 'false'}>
-										<input
-											id="confirmar-email"
-											type="email"
-											autoComplete="email"
-											value={emailConfirm}
-											onChange={evento => setEmailConfirm(evento.target.value)}
-											placeholder={email}
-											required
-										/>
-									</div>
-								</div>
-
-								<div className="dwhub-convite-campo">
-									<label htmlFor="confirmar-email-again">Confirmar e-mail novamente</label>
-									<div className="dwhub-convite-input-group" data-invalido={erroSenha ? 'true' : 'false'}>
-										<input
-											id="confirmar-email-again"
-											type="email"
-											autoComplete="email"
-											value={emailConfirmAgain}
-											onChange={evento => setEmailConfirmAgain(evento.target.value)}
-											placeholder={email}
-											required
-										/>
-									</div>
-								</div>
-							</>
+							// só informa: vem do link, e quem vale é o token (a API cria a conta com o e-mail do convite)
+							<p className="dwhub-convite-ajuda">
+								Convite para <strong>{email}</strong>
+							</p>
 						)}
 
 						{pedeDadosDoCorretor ? (
