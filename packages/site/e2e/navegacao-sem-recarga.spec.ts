@@ -40,7 +40,10 @@ const CARTEIRA = {
 	],
 }
 
-function detalhe(comInteresse: boolean) {
+/** O que a API da 106.4 manda em `interesseVivoUnico`: o interesse que o corretor acabou de registrar. */
+type InteresseVivo = { id: string; empreendimentoId: string; preferenciaAndar: string | null }
+
+function detalhe(comInteresse: boolean, interesseVivoUnico: InteresseVivo | null) {
 	return {
 		cliente: {
 			id: CLIENTE,
@@ -55,6 +58,7 @@ function detalhe(comInteresse: boolean) {
 		jornada: [],
 		responsaveis: [{ papel: 'CORRETOR', nome: 'Ana Lima' }],
 		unidade: null,
+		interesseVivoUnico,
 		negociacaoId: null,
 	}
 }
@@ -62,9 +66,15 @@ function detalhe(comInteresse: boolean) {
 /**
  * A API do corretor, com o interesse como estado. `atrasoDaReleitura` segura a leitura do cliente
  * depois do interesse: é a janela em que uma tela sem releitura mostraria o cliente de antes.
+ * `comOutroInteresseVivo`: o cliente já tem outro interesse, então com o novo são vários e a API
+ * manda `interesseVivoUnico: null` (106.4).
  */
-async function montarApi(page: Page, { atrasoDaReleituraMs = 0 } = {}): Promise<unknown[]> {
+async function montarApi(
+	page: Page,
+	{ atrasoDaReleituraMs = 0, comOutroInteresseVivo = false } = {},
+): Promise<unknown[]> {
 	let comInteresse = false
+	let vivo: InteresseVivo | null = null
 	const pedidos: unknown[] = []
 	await page.route(`${API}/equipe/me`, route =>
 		json(route, { id: 'e2e', nome: 'Ana Lima', papel: 'CORRETOR' }),
@@ -74,7 +84,7 @@ async function montarApi(page: Page, { atrasoDaReleituraMs = 0 } = {}): Promise<
 	await page.route(new RegExp(`^${API}/hub/corretor/clientes(\\?.*)?$`), route => json(route, CARTEIRA))
 	await page.route(new RegExp(`^${API}/hub/admin/clientes/${CLIENTE}$`), async route => {
 		if (comInteresse && atrasoDaReleituraMs) await new Promise(r => setTimeout(r, atrasoDaReleituraMs))
-		return json(route, detalhe(comInteresse))
+		return json(route, detalhe(comInteresse, vivo))
 	})
 	await page.route(new RegExp(`^${API}/hub/admin/clientes/${CLIENTE}/interesses$`), route =>
 		json(route, { interesses: [] }),
@@ -87,8 +97,16 @@ async function montarApi(page: Page, { atrasoDaReleituraMs = 0 } = {}): Promise<
 	)
 	await page.route(`${API}/clientes/${CLIENTE}/interesses`, route => {
 		if (route.request().method() !== 'POST') return route.fallback()
-		pedidos.push(route.request().postDataJSON())
+		const pedido = route.request().postDataJSON()
+		pedidos.push(pedido)
 		comInteresse = true
+		vivo = comOutroInteresseVivo
+			? null
+			: {
+					id: 'interesse-1',
+					empreendimentoId: pedido.empreendimentoId,
+					preferenciaAndar: pedido.preferenciaAndar,
+				}
 		return json(route, { id: 'interesse-1' }, 201)
 	})
 	return pedidos
@@ -137,12 +155,53 @@ test.describe('Hub · navegação sem recarregar a página', () => {
 		await expect(page).toHaveURL(new RegExp(`/dwhub/clientes/${CLIENTE}$`))
 		await expect(page.getByText('Interesse recebido').first()).toBeVisible()
 
-		// 5. "Iniciar negociação" leva ao estoque, agora para iniciar
+		// 5. "Iniciar negociação" leva ao estoque, agora para iniciar. Com um interesse só (106.4), o
+		// destino leva o empreendimento e o andar dele, e o cartão abre com o andar já escolhido
 		await page.getByRole('button', { name: 'Iniciar negociação' }).click()
-		await expect(page).toHaveURL(new RegExp(`/dwhub/imoveis\\?cliente=${CLIENTE}&abrir=1$`))
+		await expect(page).toHaveURL(
+			new RegExp(
+				`/dwhub/imoveis\\?cliente=${CLIENTE}&abrir=1&empreendimento=${EMPREENDIMENTO}&andar=TERREO$`,
+			),
+		)
 		await expect(page.getByRole('article').getByText('Iniciar negociação').first()).toBeVisible()
+		await expect(page.getByLabel('Preferência de andar')).toHaveValue('TERREO')
 
 		expect(carregamentos.total).toBe(1)
+	})
+
+	/** 106.4: com mais de um interesse vivo a API manda `null` e a B10 abre sem nada preparado, como antes. */
+	test('com vários interesses vivos, "Iniciar negociação" abre a B10 sem nada preparado', async ({
+		page,
+	}) => {
+		await montarApi(page, { comOutroInteresseVivo: true })
+		await entrar(page)
+		await page.goto(`/dwhub/clientes/${CLIENTE}`)
+		await page.getByRole('button', { name: 'Registrar interesse' }).click()
+		await page.getByLabel('Preferência de andar').selectOption('TERREO')
+		await page.getByRole('article').getByText('Registrar interesse').click()
+		await expect(page).toHaveURL(new RegExp(`/dwhub/clientes/${CLIENTE}$`))
+		await expect(page.getByText('Interesse recebido').first()).toBeVisible()
+
+		await page.getByRole('button', { name: 'Iniciar negociação' }).click()
+		await expect(page).toHaveURL(new RegExp(`/dwhub/imoveis\\?cliente=${CLIENTE}&abrir=1$`))
+		await expect(page.getByLabel('Preferência de andar')).toHaveValue('')
+	})
+
+	/** 106.4, C-A12: id fora da lista lida ou andar inválido na URL são ignorados; a B10 abre como sempre. */
+	test('a B10 ignora o empreendimento fora da lista e o andar que não existe', async ({ page }) => {
+		await montarApi(page)
+		await entrar(page)
+		const OUTRO = '33333333-3333-4333-8333-333333333333'
+		await page.goto(`/dwhub/imoveis?cliente=${CLIENTE}&abrir=1&empreendimento=${OUTRO}&andar=ULTIMO`)
+		await expect(page.getByRole('article', { name: 'Reserva do Vale' })).toBeVisible()
+		await expect(page.getByLabel('Preferência de andar')).toHaveValue('')
+
+		await page.goto(
+			`/dwhub/imoveis?cliente=${CLIENTE}&abrir=1&empreendimento=${EMPREENDIMENTO}&andar=COBERTURA`,
+		)
+		await expect(page.getByLabel('Preferência de andar')).toHaveValue('')
+		await page.goto(`/dwhub/imoveis?cliente=${CLIENTE}&abrir=1&empreendimento=${EMPREENDIMENTO}&andar=ULTIMO`)
+		await expect(page.getByLabel('Preferência de andar')).toHaveValue('ULTIMO')
 	})
 
 	/**
@@ -150,6 +209,32 @@ test.describe('Hub · navegação sem recarregar a página', () => {
 	 * no passo 2 ainda está no cache: a tela relê antes de voltar, senão abriria com o cliente sem o
 	 * interesse que acabou de ser registrado.
 	 */
+	/**
+	 * 106.4, C-A13: o que a B10 leu do endereço segue o endereço. Trocar de cliente pela navegação, sem
+	 * recarregar, não deixa o andar do anterior (nem o que veio do interesse dele) no cartão.
+	 */
+	test('trocar de cliente na B10, sem recarga, não deixa o empreendimento nem o andar do anterior', async ({
+		page,
+	}) => {
+		const carregamentos = contarCarregamentos(page)
+		await montarApi(page)
+		await entrar(page)
+		await page.goto(`/dwhub/imoveis?cliente=${CLIENTE}&abrir=1&empreendimento=${EMPREENDIMENTO}&andar=ULTIMO`)
+		await expect(page.getByLabel('Preferência de andar')).toHaveValue('ULTIMO')
+		// o que a pessoa escolheu na tela também é do cliente de antes
+		await page.getByLabel('Preferência de andar').selectOption('TERREO')
+		const antes = carregamentos.total
+
+		const OUTRO = '44444444-4444-4444-8444-444444444444'
+		await page.evaluate(
+			url => (window as unknown as { next: { router: { push(u: string): void } } }).next.router.push(url),
+			`/dwhub/imoveis?cliente=${OUTRO}&abrir=1`,
+		)
+		await expect(page).toHaveURL(new RegExp(`cliente=${OUTRO}&abrir=1$`))
+		await expect(page.getByLabel('Preferência de andar')).toHaveValue('')
+		expect(carregamentos.total).toBe(antes)
+	})
+
 	test('depois de registrar o interesse, o cliente abre já com ele, sem mostrar o de antes', async ({
 		page,
 	}) => {
