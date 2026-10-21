@@ -846,10 +846,15 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 					await esperarAte(() => campo(raiz)?.value === 'CASADO')
 					// o cartão fica enquanto não salva: a escolha local não o esconde
 					expect(raiz.textContent).toContain('Falta o seu estado civil')
-					;(await esperarAte(() => salvar(raiz))).click()
+					const botao = (await esperarAte(() => salvar(raiz))) as HTMLButtonElement
+					botao.focus()
+					botao.click()
 					await esperarAte(() => !raiz.textContent?.includes('Falta o seu estado civil'))
 					expect(puts).toEqual(['CASADO'])
 					await esperarAte(() => raiz.textContent?.includes('Certidão de estado civil'))
+					// o botão focado saiu da tela: o foco vai ao título, e o sucesso é anunciado
+					expect(document.activeElement?.textContent).toBe('Meus documentos')
+					expect(raiz.querySelector('[role="status"]')?.textContent).toBe('Estado civil salvo.')
 					expect(queryClient.getQueryState(CHAVES.meusDocumentos)?.dataUpdateCount).toBeGreaterThanOrEqual(2)
 					expect(queryClient.getQueryState(CHAVES.jornada)?.dataUpdateCount).toBeGreaterThanOrEqual(2)
 				} finally {
@@ -935,15 +940,18 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 				}
 			})
 
-			it('o 409 (já declarado) relê a jornada, o cartão some e o texto da matriz fica na tela', async () => {
-				let corretorDeclarou = false
+			it('o 409 (já declarado) relê a jornada e a lista, o cartão some, o foco vai ao título e o texto fica na tela', async () => {
+				// o que o servidor tem: a API real só recusa com o estado civil já declarado (e a negociação viva)
+				let noServidor: string | null = null
 				const api = {
 					...comNegociacao,
-					obterJornada: async () => jornada({ estadoCivil: corretorDeclarou ? 'CASADO' : null }),
-					listarMeusDocumentos: async () => ({ itens: [FALTA] }),
-					declararEstadoCivil: async () => {
-						corretorDeclarou = true
-						throw new ErroDaApi(409, 'ESTADO_CIVIL_JA_DECLARADO')
+					obterJornada: async () => jornada({ estadoCivil: noServidor }),
+					listarMeusDocumentos: async () => ({ itens: [noServidor ? CERTIDAO_DE_CASAMENTO : FALTA] }),
+					declararEstadoCivil: async (p: { estadoCivil: string }) => {
+						if (noServidor !== null && noServidor !== p.estadoCivil)
+							throw new ErroDaApi(409, 'ESTADO_CIVIL_JA_DECLARADO')
+						noServidor = p.estadoCivil
+						return p
 					},
 				} as unknown as Api
 				const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api)
@@ -951,12 +959,76 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 					await esperarAte(() => campo(raiz))
 					escolher(raiz, 'SOLTEIRO')
 					await esperarAte(() => campo(raiz)?.value === 'SOLTEIRO')
-					;(await esperarAte(() => salvar(raiz))).click()
+					// o corretor declarou entre a leitura e o toque
+					noServidor = 'CASADO'
+					const botao = (await esperarAte(() => salvar(raiz))) as HTMLButtonElement
+					botao.focus()
+					botao.click()
 					await esperarAte(() => !raiz.textContent?.includes('Falta o seu estado civil'))
 					await esperarAte(() => alerta(raiz))
 					expect(alerta(raiz)).toContain(
-						'O seu estado civil já foi registrado. Se precisar mudar, fale com o seu corretor.',
+						'O seu estado civil já foi registrado. Se precisar mudar, fale com a DW.',
 					)
+					// a lista relida pede a certidão do declarado pelo corretor
+					await esperarAte(() => raiz.textContent?.includes('Certidão de estado civil'))
+					// o botão focado saiu da tela: o foco vai ao título, não ao body
+					expect(document.activeElement?.textContent).toBe('Meus documentos')
+				} finally {
+					await desmontar()
+				}
+			})
+
+			it('o erro de rede no PUT que gravou: relê a jornada e a lista, e o cartão some sem pedir de novo', async () => {
+				let declarado: string | null = null
+				const api = {
+					...comNegociacao,
+					obterJornada: async () => jornada({ estadoCivil: declarado }),
+					listarMeusDocumentos: async () => ({ itens: [declarado ? CERTIDAO_DE_CASAMENTO : FALTA] }),
+					declararEstadoCivil: async (p: { estadoCivil: string }) => {
+						// a resposta se perdeu depois de gravar
+						declarado = p.estadoCivil
+						throw new ErroDeRede()
+					},
+				} as unknown as Api
+				const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => campo(raiz))
+					escolher(raiz, 'CASADO')
+					await esperarAte(() => campo(raiz)?.value === 'CASADO')
+					;(await esperarAte(() => salvar(raiz))).click()
+					await esperarAte(() => !raiz.textContent?.includes('Falta o seu estado civil'))
+					await esperarAte(() => raiz.textContent?.includes('Certidão de estado civil'))
+					// gravou: nada de "Sem conexão" sobre uma escolha que valeu
+					expect(alerta(raiz)).toBeUndefined()
+				} finally {
+					await desmontar()
+				}
+			})
+
+			it('a releitura que falha depois do PUT diz "Atualize a página", em vez de voltar à escolha em silêncio', async () => {
+				let declarado: string | null = null
+				let derruba = false
+				const api = {
+					...comNegociacao,
+					obterJornada: async () => {
+						if (derruba) throw new ErroDaApi(500, 'ERRO_INTERNO')
+						return jornada({ estadoCivil: declarado })
+					},
+					listarMeusDocumentos: async () => ({ itens: [declarado ? CERTIDAO_DE_CASAMENTO : FALTA] }),
+					declararEstadoCivil: async (p: { estadoCivil: string }) => {
+						declarado = p.estadoCivil
+						derruba = true
+						return p
+					},
+				} as unknown as Api
+				const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => campo(raiz))
+					escolher(raiz, 'CASADO')
+					await esperarAte(() => campo(raiz)?.value === 'CASADO')
+					;(await esperarAte(() => salvar(raiz))).click()
+					await esperarAte(() => alerta(raiz))
+					expect(alerta(raiz)).toContain('Atualize a página para ver a situação de agora.')
 				} finally {
 					await desmontar()
 				}
@@ -1372,13 +1444,13 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 		;(document.querySelector('button[aria-label="Voltar"]') as HTMLButtonElement).click()
 		await esperarAte(() => naTela('Como você recebe seu dinheiro?'))
 		expect(router.state.location.pathname).toBe('/pre-aprovacao')
-		// o declarado vem marcado, e a renda vale sem escolher de novo (o PUT igual não grava, C-D2)
+		// o declarado vem marcado, e a renda vale sem escolher de novo; sem toque no campo, nenhum PUT (review da D)
 		expect((await esperarAte(() => document.querySelector('select'))).value).toBe('SOLTEIRO')
 		const sem = await esperarAte(() => opcaoDeRenda('Sem carteira assinada'))
 		sem.click()
 		await esperarAte(() => naTela('Comprovante de residência'))
 		expect(router.state.location.pathname).toBe('/pre-aprovacao/documentos')
-		expect(estadosCivis).toEqual(['SOLTEIRO'])
+		expect(estadosCivis).toEqual([])
 	})
 
 	it('a etapa que já mudou (o Hub mexeu) relê a jornada e segue a guarda', async () => {
@@ -1481,6 +1553,46 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 			expect(opcaoDeRenda('Com carteira assinada')?.getAttribute('aria-disabled')).toBeNull()
 		})
 
+		/** Review da D: o estado civil em cache que a pessoa não tocou desfazia a correção do corretor. */
+		it('declarado e sem toque no campo: a renda vai sozinha, sem PUT', async () => {
+			let puts = 0
+			const rendas: string[] = []
+			await montarCom('/pre-aprovacao', {
+				obterJornada: async () => daIntro({ estado: 'TIPO_RENDA_ESCOLHIDO', estadoCivil: 'SOLTEIRO' }),
+				declararEstadoCivil: async () => {
+					puts++
+				},
+				informarRenda: async (p: { tipo: string }) => {
+					rendas.push(p.tipo)
+					return { estado: 'TIPO_RENDA_ESCOLHIDO', telaAtual: '05C-documentos-clt' }
+				},
+			})
+			await naRenda()
+			opcaoDeRenda('Com carteira assinada')?.click()
+			await esperarAte(() => rendas.length === 1)
+			expect(puts).toBe(0)
+		})
+
+		it('declarado e trocado pela pessoa: o PUT vai com o escolhido, e depois a renda', async () => {
+			const pedidos: string[] = []
+			await montarCom('/pre-aprovacao', {
+				obterJornada: async () => daIntro({ estadoCivil: 'SOLTEIRO' }),
+				declararEstadoCivil: async (p: { estadoCivil: string }) => {
+					pedidos.push(`PUT ${p.estadoCivil}`)
+					return p
+				},
+				informarRenda: async (p: { tipo: string }) => {
+					pedidos.push(`POST ${p.tipo}`)
+					return { estado: 'TIPO_RENDA_ESCOLHIDO', telaAtual: '05C-documentos-clt' }
+				},
+			})
+			await naRenda()
+			await escolherEstadoCivil('CASADO')
+			opcaoDeRenda('Com carteira assinada')?.click()
+			await esperarAte(() => pedidos.length === 2)
+			expect(pedidos).toEqual(['PUT CASADO', 'POST FORMAL'])
+		})
+
 		it('o PUT que falha mostra o erro e não manda a renda; o 400 diz "Escolha o estado civil."', async () => {
 			let rendas = 0
 			let falha: unknown = new ErroDeRede()
@@ -1539,16 +1651,18 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 		it('o 409 (já declarado) relê a jornada, a escolha volta ao declarado e a renda não vai', async () => {
 			let leituras = 0
 			let rendas = 0
-			let corretorDeclarou = false
+			// o que o servidor tem: a API real só recusa com o estado civil já declarado (e a negociação viva do cliente)
+			let noServidor: string | null = null
 			await montarCom('/pre-aprovacao', {
 				obterJornada: async () => {
 					leituras++
-					return daIntro({ estadoCivil: corretorDeclarou ? 'SOLTEIRO' : null })
+					return daIntro({ estadoCivil: noServidor })
 				},
-				declararEstadoCivil: async () => {
-					// o corretor declarou entre a leitura e o toque
-					corretorDeclarou = true
-					throw new ErroDaApi(409, 'ESTADO_CIVIL_JA_DECLARADO')
+				declararEstadoCivil: async (p: { estadoCivil: string }) => {
+					if (noServidor !== null && noServidor !== p.estadoCivil)
+						throw new ErroDaApi(409, 'ESTADO_CIVIL_JA_DECLARADO')
+					noServidor = p.estadoCivil
+					return p
 				},
 				informarRenda: async () => {
 					rendas++
@@ -1556,10 +1670,12 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 			})
 			await naRenda()
 			await escolherEstadoCivil('CASADO')
+			// o corretor declarou entre a leitura e o toque
+			noServidor = 'SOLTEIRO'
 			opcaoDeRenda('Com carteira assinada')?.click()
 			await esperarAte(() => textoDoAlerta())
 			expect(textoDoAlerta()).toContain(
-				'O seu estado civil já foi registrado. Se precisar mudar, fale com o seu corretor.',
+				'O seu estado civil já foi registrado. Se precisar mudar, fale com a DW.',
 			)
 			await esperarAte(() => (document.querySelector('select') as HTMLSelectElement).value === 'SOLTEIRO')
 			expect(leituras).toBeGreaterThanOrEqual(2)

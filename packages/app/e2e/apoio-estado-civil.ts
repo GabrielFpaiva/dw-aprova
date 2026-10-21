@@ -19,7 +19,11 @@ export type EstadoCivilDeMentira = 'SOLTEIRO' | 'CASADO' | 'UNIAO_ESTAVEL' | 'DI
 export type OpcoesDaApiDoEstadoCivil = {
 	/** A chave `estadoCivil` da jornada: `undefined` = a API sem a rota nova (a chave nem vem); `null` = sem declaração. */
 	estadoCivil: EstadoCivilDeMentira | null | undefined
-	/** O `PUT /cliente/estado-civil` responde 409 `ESTADO_CIVIL_JA_DECLARADO`. */
+	/**
+	 * O corretor declara `SOLTEIRO` entre a leitura da jornada e o toque: a API de mentira passa a ter o estado civil, e o
+	 * `PUT` com outro valor responde 409 `ESTADO_CIVIL_JA_DECLARADO`. A API real só recusa assim com o estado civil já
+	 * declarado (e a negociação viva do cliente, que o `/negociacao` abaixo representa); com ele nulo, aceita.
+	 */
 	recusaComJaDeclarado?: boolean
 }
 
@@ -70,10 +74,9 @@ export async function montarApiDoEstadoCivil(
 			const corpo = route.request().postDataJSON() as { estadoCivil: EstadoCivilDeMentira }
 			pedidos.push('PUT /cliente/estado-civil')
 			corpos.push(corpo)
-			if (opcoes.recusaComJaDeclarado) {
-				declarado = 'SOLTEIRO'
+			if (opcoes.recusaComJaDeclarado) declarado = 'SOLTEIRO'
+			if (declarado && declarado !== corpo.estadoCivil)
 				return json(route, { error: 'ESTADO_CIVIL_JA_DECLARADO' }, 409)
-			}
 			declarado = corpo.estadoCivil
 			return json(route, { estadoCivil: corpo.estadoCivil })
 		}
@@ -98,13 +101,22 @@ export async function montarApiDoEstadoCivil(
 		if (pathname === '/financiamento') return json(route, { error: 'PROCESSO_NAO_ENCONTRADO' }, 404)
 		if (pathname === '/meus-documentos')
 			return json(route, {
-				itens: [
-					{ tipo: 'CERTIDAO_NASCIMENTO', situacao: 'FALTA', documentoId: null, enviaPeloApp: true },
-					// a certidão do estado declarado entra na lista só depois da declaração (a API a calcula do estado civil)
-					...(declarado
-						? [{ tipo: 'CERTIDAO_ESTADO_CIVIL', situacao: 'FALTA', documentoId: null, enviaPeloApp: true }]
-						: []),
-				],
+				// a certidão vem do estado declarado (`certidaoDo`): a API a omite com o estado civil nulo. A API de antes
+				// (sem a chave) segue com a de nascimento, que era a lista dela.
+				itens:
+					declarado === null
+						? []
+						: [
+								{
+									tipo:
+										declarado === undefined || declarado === 'SOLTEIRO' || declarado === 'UNIAO_ESTAVEL'
+											? 'CERTIDAO_NASCIMENTO'
+											: 'CERTIDAO_ESTADO_CIVIL',
+									situacao: 'FALTA',
+									documentoId: null,
+									enviaPeloApp: true,
+								},
+							],
 			})
 		semMock.push(`${metodo} ${pathname}`)
 		return json(route, { error: 'ROTA_SEM_MOCK', pathname }, 404)

@@ -66,8 +66,7 @@ const MENSAGENS: Record<string, string> = {
 	RENDA_INVALIDA: 'Confira a renda e tente de novo.',
 	TELEFONE_DE_OUTRO_LEAD: 'Esse WhatsApp já está em outro cadastro. Fale com a DW.',
 	// task 106 (D): o estado civil que o cliente declara na 05B e na 20.1 (D-10)
-	ESTADO_CIVIL_JA_DECLARADO:
-		'O seu estado civil já foi registrado. Se precisar mudar, fale com o seu corretor.',
+	ESTADO_CIVIL_JA_DECLARADO: 'O seu estado civil já foi registrado. Se precisar mudar, fale com a DW.',
 }
 
 export const CODIGOS_CONHECIDOS = Object.keys(MENSAGENS)

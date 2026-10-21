@@ -6,7 +6,7 @@ import { montarApiDoEstadoCivil } from './apoio-estado-civil'
  * da renda; na 20.1 o cartão pede o que falta. A API é de mentira (`apoio-estado-civil.ts`): sem banco.
  */
 const TEXTO_ANTES = 'Escolha antes o seu estado civil'
-const TEXTO_409 = 'O seu estado civil já foi registrado. Se precisar mudar, fale com o seu corretor.'
+const TEXTO_409 = 'O seu estado civil já foi registrado. Se precisar mudar, fale com a DW.'
 
 const opcaoDeRenda = (page: Page) => page.getByRole('button', { name: /Com carteira assinada/ })
 
@@ -62,7 +62,8 @@ test('na 20.1 com o estado civil nulo o cartão pede, e salvar manda o PUT e a l
 	const api = await montarApiDoEstadoCivil(page, { estadoCivil: null })
 	await page.goto('/minha-compra/documentos')
 	await expect(page.getByRole('heading', { name: 'Falta o seu estado civil' })).toBeVisible()
-	await expect(page.getByText('Certidão de nascimento')).toBeVisible()
+	// com o estado civil nulo a API não lista certidão: ela vem do estado declarado
+	await expect(page.getByText('Certidão de nascimento')).toHaveCount(0)
 	await expect(page.getByText('Certidão de estado civil')).toHaveCount(0)
 
 	await page.getByRole('combobox', { name: 'Estado civil' }).selectOption({ label: 'Casado(a)' })

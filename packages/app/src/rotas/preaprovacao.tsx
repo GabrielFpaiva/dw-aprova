@@ -108,10 +108,11 @@ export function RotaDaPreAprovacao(): JSX.Element {
 		if (comEstadoCivil && !estadoCivil) return setErro(TEXTO_DO_ESTADO_CIVIL_NAO_ESCOLHIDO)
 		setEscolhida(acao.renda)
 		try {
-			// o estado civil vai primeiro, e a renda só com ele certo; os dois são idempotentes, então repetir é seguro
-			if (comEstadoCivil && estadoCivil) {
+			// o estado civil vai primeiro, e a renda só com ele certo; os dois são idempotentes, então repetir é seguro.
+			// Só vai o que a pessoa escolheu: o declarado em cache, sem toque, é o que o corretor pode ter corrigido (D-10)
+			if (comEstadoCivil && local !== null) {
 				try {
-					await declarar.mutateAsync(estadoCivil)
+					await declarar.mutateAsync(local)
 				} catch (e) {
 					return await recusaDoEstadoCivil(e)
 				}

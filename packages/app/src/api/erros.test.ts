@@ -105,10 +105,10 @@ describe('mensagemDoErro', () => {
 		)
 	})
 
-	/** O texto da matriz da spec (D-10): o estado civil já declarado só o corretor troca. */
-	it('o estado civil já declarado manda falar com o corretor', () => {
+	/** O texto da D-10 emendada: o cliente do app pode não ter corretor, então quem troca é a DW. */
+	it('o estado civil já declarado manda falar com a DW', () => {
 		expect(mensagemDoErro(new ErroDaApi(409, 'ESTADO_CIVIL_JA_DECLARADO'))).toBe(
-			'O seu estado civil já foi registrado. Se precisar mudar, fale com o seu corretor.',
+			'O seu estado civil já foi registrado. Se precisar mudar, fale com a DW.',
 		)
 	})
 

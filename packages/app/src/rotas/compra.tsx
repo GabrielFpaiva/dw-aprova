@@ -139,29 +139,61 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 	const declarar = useMutation({
 		mutationFn: (e: EstadoCivil) => api.declararEstadoCivil({ estadoCivil: e }),
 	})
+	// o sucesso, dito a quem não vê o cartão sumir (região `role="status"` da tela)
+	const [anuncio, setAnuncio] = useState<string>()
+	/**
+	 * Relê o que o estado civil muda: a jornada (tira o cartão), a lista (a certidão do estado declarado, que pode ter sido
+	 * o corretor) e a Minha compra. `false` se a jornada ou a lista não vieram: a tela não sabe a situação de agora.
+	 */
+	const reler = async (): Promise<boolean> => {
+		void queryClient.invalidateQueries({ queryKey: CHAVES.minhaCompra })
+		const leituras = await Promise.allSettled([
+			queryClient.fetchQuery({
+				queryKey: CHAVES.jornada,
+				queryFn: () => api.obterJornada(),
+				staleTime: 0,
+				retry: false,
+			}),
+			queryClient.fetchQuery({
+				queryKey: CHAVES.meusDocumentos,
+				queryFn: () => api.listarMeusDocumentos(),
+				staleTime: 0,
+				retry: false,
+			}),
+		])
+		return leituras.every(l => l.status === 'fulfilled')
+	}
+	const TEXTO_SEM_SITUACAO = 'Atualize a página para ver a situação de agora.'
 	const salvarEstadoCivil = useAcaoUnica(async () => {
 		setErroDoEstadoCivil(undefined)
+		setAnuncio(undefined)
 		if (!escolhido) return setErroDoEstadoCivil(TEXTO_DO_ESTADO_CIVIL_NAO_ESCOLHIDO)
+		let falha: unknown
 		try {
 			await declarar.mutateAsync(escolhido)
 		} catch (e) {
-			// a sessão que caiu já foi à abertura (MutationCache); o 409 e o 400 têm texto próprio na matriz
+			// a sessão que caiu já foi à abertura (MutationCache); o 400 recusou sem gravar e tem texto próprio na matriz
 			if (e instanceof ErroDaApi && e.codigo === 'SESSAO_INVALIDA') return
 			if (e instanceof ErroDaApi && e.status === 400)
 				return setErroDoEstadoCivil(TEXTO_DO_ESTADO_CIVIL_NAO_ESCOLHIDO)
-			setErroDoEstadoCivil(mensagemDoErro(e))
-			// o 409 diz que outro já declarou: relida a jornada, o cartão some e o texto continua na tela
-			if (e instanceof ErroDaApi && e.codigo === 'ESTADO_CIVIL_JA_DECLARADO')
-				await queryClient.invalidateQueries({ queryKey: CHAVES.jornada })
-			return
+			falha = e
 		}
-		// a lista passa a pedir a certidão do estado declarado, e a jornada tira o cartão
-		await Promise.all([
-			queryClient.invalidateQueries({ queryKey: CHAVES.meusDocumentos }),
-			queryClient.invalidateQueries({ queryKey: CHAVES.jornada }),
-			queryClient.invalidateQueries({ queryKey: CHAVES.minhaCompra }),
-		])
-		setEscolhido(null)
+		// qualquer outra falha pode ter gravado (rede, 5xx depois do commit) e o 409 diz que outro já declarou: relê antes
+		// de deixar a pessoa escolher de novo. Sem erro, a mesma releitura tira o cartão e traz a certidão do declarado.
+		const releu = await reler()
+		if (!releu) return setErroDoEstadoCivil(TEXTO_SEM_SITUACAO)
+		const jaDeclarado = (queryClient.getQueryData(CHAVES.jornada) as { estadoCivil?: unknown } | undefined)
+			?.estadoCivil
+		if (falha === undefined) {
+			setEscolhido(null)
+			return setAnuncio('Estado civil salvo.')
+		}
+		// a escrita incerta que a releitura mostra gravada valeu: nada de "sem conexão" sobre ela
+		if (jaDeclarado && !(falha instanceof ErroDaApi && falha.codigo === 'ESTADO_CIVIL_JA_DECLARADO')) {
+			setEscolhido(null)
+			return setAnuncio('Estado civil salvo.')
+		}
+		setErroDoEstadoCivil(mensagemDoErro(falha))
 	})
 	// a negociação que acabou: a lista não existe mais, e a Minha compra diz o que há (I4)
 	const voltarSemNegociacao = () => {
@@ -215,6 +247,7 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 					: undefined
 			}
 			erroDoEstadoCivil={erroDoEstadoCivil}
+			anuncio={anuncio}
 			contato={
 				contato
 					? { rotulo: contato.pelaDw ? 'Falar com a DW' : 'Falar com o corretor', link: contato.link }

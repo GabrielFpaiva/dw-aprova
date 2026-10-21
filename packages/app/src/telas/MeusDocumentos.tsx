@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import type { EstadoCivil, ItemDosMeusDocumentos } from '../api/tipos'
 import { type AcaoDoItem, acaoDoItem, rotuloDoTipo, textoDaSituacao, tomDaSituacao } from '../lib/documentos'
 import { ESTADOS_CIVIS } from '../lib/estadoCivil'
@@ -55,17 +55,41 @@ type Props = {
 	}
 	/** O erro do pedido. Com o cartão, vai dentro dele; sem ele (o 409 que releu a jornada), solto no topo. */
 	erroDoEstadoCivil?: string
+	/** O que a tela diz a quem não vê: vai numa região `role="status"` que existe vazia desde o início. */
+	anuncio?: string
 }
 
 /**
  * 20.1 · Meus documentos (`t31Doc`; o RG pelo corretor, `oIOwy`; o pedido do estado civil, `ya6Df`). A tela é pura: a
  * lista é a da API, uma linha por vaga, sem tipo fixo no código, e o que cada linha oferece vem do `acaoDoItem`.
  */
-export function MeusDocumentos({ itens, aoVoltar, envio, contato, estadoCivil, erroDoEstadoCivil }: Props) {
+export function MeusDocumentos({
+	itens,
+	aoVoltar,
+	envio,
+	contato,
+	estadoCivil,
+	erroDoEstadoCivil,
+	anuncio,
+}: Props) {
+	const titulo = useRef<HTMLHeadingElement>(null)
+	const tinhaOCartao = useRef(false)
+	const temOCartao = estadoCivil !== undefined
+	// o cartão que some (salvou, ou o 409 mostrou que outro declarou) leva o botão focado: sem isto o foco cai no body
+	useEffect(() => {
+		if (tinhaOCartao.current && !temOCartao && document.activeElement === document.body)
+			titulo.current?.focus({ preventScroll: true })
+		tinhaOCartao.current = temOCartao
+	}, [temOCartao])
 	return (
 		<Tela voltar={aoVoltar} passo="Minha compra">
 			<div className="flex flex-col gap-3 px-6 pt-1 pb-6">
-				<h1 className="font-bold text-ink text-titulo-menor">Meus documentos</h1>
+				<span role="status" className="sr-only">
+					{anuncio}
+				</span>
+				<h1 ref={titulo} tabIndex={-1} className="font-bold text-ink text-titulo-menor outline-none">
+					Meus documentos
+				</h1>
 				<p className="text-corpo text-ink-soft">O que a sua compra ainda pede, e o que você já mandou.</p>
 				{estadoCivil && (
 					<section
