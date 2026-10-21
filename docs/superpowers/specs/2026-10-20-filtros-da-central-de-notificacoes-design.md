@@ -114,7 +114,7 @@ não lidas. Hoje são 17 tipos, e o segundo motivo se resolve com um campo aditi
    que fica). O aviso **sem tela de destino** para o papel (o `AVISO_LGPD` do correspondente, por exemplo) não
    leva a lugar nenhum: **o clique nele só marca como lido** e relê, e o leitor de tela ouve "marcar como lida" no nome
    do botão. Já lido e sem destino, a linha não é clicável. A linha fica com mais largura para o título, o que também
-   alivia a lista no celular. *Decidido por: o Pablo, em 20/10/2026, na conversa da tarefa.
+   alivia a lista no celular. *Decidido na sessão de trabalho de 20/10/2026, a pedido de quem conduzia a tarefa (não vem da fonte da verdade).
    **CONTESTÁVEL PELO P.O.***
 
 ## Checklist aplicada

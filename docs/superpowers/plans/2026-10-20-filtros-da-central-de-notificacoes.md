@@ -1647,7 +1647,7 @@ git commit -m "test(site): e2e for the notification center filters"
 
 ### Task 9: Site · tirar o "Marcar como lida" de cada linha
 
-Pedido do Pablo em 20/10, depois das Tasks 1–7 (spec, decisão 9, C-18).
+Pedido feito na sessão de 20/10, depois das Tasks 1–7 (spec, decisão 9, C-18).
 
 **Agente:** `ts-implementador` + overlay `implementador-tela.md`
 **Modelo:** haiku (mecânica: tirar um controle e as props que só ele usava, com os testes escritos aqui)
@@ -1743,7 +1743,7 @@ e as props `marcando={…}` e `aoMarcarLida={…}` do JSX. O `marcarTodas`, o `a
 
 Rode o Portão. Expected: PASS e `tsc=0`. Depois `bun x biome check --write` só nos quatro arquivos.
 
-- [ ] **Step 3b: O aviso sem destino marca como lido no clique** (pedido do Pablo, 20/10, depois do Step 2)
+- [ ] **Step 3b: O aviso sem destino marca como lido no clique** (pedido na sessão, 20/10, depois do Step 2)
 
 Isto **substitui** parte do Step 2: `marcando`, `aoMarcarLida` e o `marcar` da conectada **ficam**, com o sentido
 novo — o clique na linha do aviso sem destino.
