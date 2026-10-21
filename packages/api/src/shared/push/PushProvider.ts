@@ -7,6 +7,12 @@ export interface EnvioDePush {
 	readonly corpo: string
 	/** Para o app saber onde abrir. Só string: o FCM recusa valor que não seja. */
 	readonly dados?: Readonly<Record<string, string>>
+	/**
+	 * Até quando a mensagem vale. O FCM guarda o push de aparelho desligado por até 4 semanas, e
+	 * "sua visita é daqui a pouco" entregue depois da visita informa errado. Passado o prazo, o FCM
+	 * descarta.
+	 */
+	readonly validoAte?: Date
 }
 
 /**

@@ -1,7 +1,14 @@
 import type { Lembrete } from './lembrete'
 
-/** O que o app usa do `@capacitor/push-notifications` (`pluginNativo.ts`), sem o tipo do plugin vazar para cá. */
+/** A plataforma que o `POST /dispositivos` grava. Mesmo enum da API (`plataforma_dispositivo`). */
+export type Plataforma = 'ANDROID' | 'IOS' | 'WEB'
+
+/**
+ * O que o app usa do push, sem o tipo do plugin vazar para cá: o `@capacitor/push-notifications` no nativo
+ * (`pluginNativo.ts`) e o Firebase Messaging no navegador (`pluginWeb.ts`).
+ */
 export interface PluginDePush {
+	readonly plataforma: Plataforma
 	permissao(): Promise<'concedida' | 'negada' | 'perguntar'>
 	pedirPermissao(): Promise<boolean>
 	registrar(): Promise<void>
@@ -10,18 +17,22 @@ export interface PluginDePush {
 }
 
 /**
- * O push só liga com a flag de build `VITE_PUSH=true` **e** na plataforma nativa (decisão 5). Sem o
- * `google-services.json`, o registro derruba o app no Android: a flag é o que impede isso, e na web nada roda.
+ * O push só liga com a flag de build `VITE_PUSH=true` **e** num lugar que recebe push: a plataforma nativa
+ * (decisão 5 da 31) ou um navegador com service worker, `PushManager` e `Notification` (task 30). Sem o
+ * `google-services.json`, o registro derruba o app no Android: a flag é o que impede isso. No iPhone, o Safari
+ * só tem `PushManager` com o app adicionado à tela de início; fora dela, desligado, e o e-mail cobre.
  */
-export const pushLigado = (env: { VITE_PUSH?: string }, nativo: boolean): boolean =>
-	env.VITE_PUSH === 'true' && nativo
+export const pushLigado = (
+	env: { VITE_PUSH?: string },
+	ambiente: { nativo: boolean; webSuporta: boolean },
+): boolean => env.VITE_PUSH === 'true' && (ambiente.nativo || ambiente.webSuporta)
 
 type Dependencias = {
 	/** `VITE_PUSH=true` e plataforma nativa (decisão 5). Sem isso, nada do plugin carrega. */
 	ligado: boolean
 	plugin: () => Promise<PluginDePush>
 	api: {
-		registrarDispositivo(token: string): Promise<unknown>
+		registrarDispositivo(token: string, plataforma: Plataforma): Promise<unknown>
 		removerDispositivo(token: string): Promise<unknown>
 	}
 	lembrete: Pick<Lembrete, 'perguntado' | 'marcar'>
@@ -54,7 +65,7 @@ export class Push {
 						p.aoReceberToken(token => {
 							if (!this.comSessao) return
 							this.token = token
-							void this.d.api.registrarDispositivo(token).catch(() => undefined)
+							void this.d.api.registrarDispositivo(token, p.plataforma).catch(() => undefined)
 						})
 						p.aoTocar(() => this.aoTocarNaNotificacao())
 						return p

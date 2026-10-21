@@ -98,3 +98,26 @@ export function emailDaNotificacao(para: string, titulo: string, caminho = '/dwh
 <p><a href="${escaparHtml(link)}">Abrir no DW Hub</a></p>`,
 	}
 }
+
+const FALE_COM_O_CORRETOR = 'Qualquer dúvida, fale com seu corretor.'
+
+/**
+ * O aviso de visita por e-mail, para o cliente que não recebeu push. Fala com o cliente, não com a
+ * equipe: o mesmo título e o mesmo texto do push. Sem botão e sem link, porque o app ainda pode estar
+ * fechado (`APP_DO_CLIENTE_ABERTO`) e um link daria numa tela que não abre. A chave de idempotência é
+ * a do lembrete: a rotina que repete depois de o e-mail sair não manda outro.
+ */
+export function emailDoLembrete(
+	para: string,
+	aviso: { titulo: string; corpo: string },
+	lembreteId: string,
+): EnvioDeEmail {
+	const jaManda = /fale com seu corretor/i.test(aviso.corpo)
+	return {
+		para,
+		assunto: aviso.titulo,
+		idempotencia: `lembrete-${lembreteId}`,
+		html: `<p><strong>${escaparHtml(aviso.titulo)}</strong></p>
+<p>${escaparHtml(aviso.corpo)}</p>${jaManda ? '' : `\n<p>${FALE_COM_O_CORRETOR}</p>`}`,
+	}
+}
