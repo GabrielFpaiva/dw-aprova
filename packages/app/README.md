@@ -68,10 +68,15 @@ bun run fidelity --group app-entrada       # e app-explorar
   CSP: só scripts do próprio domínio e `connect-src` só para a API, porque o refresh token mora no `localStorage`.
 - **Android:** o APK de teste, gerado à mão (abaixo). Loja fica para quando houver conta paga.
 
-## Push de visita (Android)
+## Push de visita (Android e web)
 
-O aviso de visita (task 31) vai só no Android e entra **desligado**: sem a flag de build `VITE_PUSH=true`, nada do
-push roda, e na web ele nunca liga. Quem liga é o Gabriel, depois do Firebase (task 30).
+O aviso de visita (task 31) vai no Android e, desde a task 30, também no navegador. Entra **desligado**: sem a flag de
+build `VITE_PUSH=true`, nada do push roda. O Firebase é o projeto `dwaprova` (21/10). O iPhone pela App Store espera a
+conta Apple (task 107); no iPhone pela web, o push só funciona com o app adicionado à tela de início.
+
+Quem não recebe push recebe o aviso por e-mail, se a API tiver `LEMBRETE_POR_EMAIL=true` (ver o `.env.example` da raiz).
+
+### Android
 
 1. Crie o projeto no Firebase e baixe o `google-services.json` do app Android `br.com.dwimoveisjp.app`. O arquivo vai
    em `packages/app/android/app/` e **não entra no git** (está no `.gitignore` do app).
@@ -96,6 +101,18 @@ push roda, e na web ele nunca liga. Quem liga é o Gabriel, depois do Firebase (
 **Para desligar o push depois de ligado**, não basta gerar o APK sem a flag: o aparelho que já registrou segue com o
 token no FCM e em `/dispositivos`, e a API manda para ele. Além da flag, apague os registros de `/dispositivos` (ou tire
 o `FCM_SERVICE_ACCOUNT` da API).
+
+### Web
+
+1. Na Vercel (projeto `dw-aprova-app`), as envs do `.env.example` deste pacote: `VITE_PUSH=true` e as cinco
+   `VITE_FIREBASE_*` (do app Web do Firebase e da chave Web Push, em Cloud Messaging). Não são segredo.
+2. O `bun run build` gera também o `dist/firebase-messaging-sw.js` (`vite.sw.config.ts`), com a config embutida e o
+   Firebase dentro, porque a CSP não deixa script de fora. A CSP do `vercel.json` libera as chamadas do Firebase
+   (`fcmregistrations`, `firebaseinstallations`, `fcm.googleapis.com`) e o `worker-src 'self'`.
+3. Como testar: no Chrome (computador ou Android), entrar, mandar interesse e tocar em "Quero"; o navegador pede a
+   permissão. Na aba Network, o `POST /dispositivos` sai com `plataforma: "WEB"`. Marcar uma visita no Hub: o aviso
+   chega, e o toque abre a Minha compra. Para ver localmente, `bun run build` com as envs e `bun x vite preview`
+   (o `localhost` conta como contexto seguro).
 
 O app pergunta do aviso uma vez só, depois do interesse enviado. A resposta fica guardada no aparelho, e "Agora não"
 não pergunta de novo. Para desligar depois, use a permissão do sistema ou o "Sair".
