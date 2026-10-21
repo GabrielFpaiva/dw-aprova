@@ -133,8 +133,8 @@ describe('aceite dos termos (task 29, frente 3)', () => {
 			agora,
 			termosVersao: TERMOS_VIGENTES,
 		})
-		expect(d.aceite).toEqual({ versao: '2026-10', em: agora })
-		expect(d.props()).toMatchObject({ termosVersao: '2026-10', termosAceitosEm: agora })
+		expect(d.aceite).toEqual({ versao: TERMOS_VIGENTES, em: agora })
+		expect(d.props()).toMatchObject({ termosVersao: TERMOS_VIGENTES, termosAceitosEm: agora })
 	})
 
 	it('o desafio de antes da frente 3, restaurado sem aceite, não inventa um', () => {

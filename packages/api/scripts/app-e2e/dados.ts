@@ -85,3 +85,9 @@ export const IDENTIDADE = {
 	recusada: { cpf: '49441597651', email: 'identidade.recusada@exemplo.com' },
 	recarregar: { cpf: '82827941805', email: 'identidade.recarregar@exemplo.com' },
 } as const
+
+/** A pré-aprovação (task 29, frente 4, PR F2): um CPF e um e-mail por teste, todos novos e pelo link. */
+export const PRE_APROVACAO = {
+	conta: { cpf: '62096654203', email: 'preaprovacao.conta@exemplo.com' },
+	devolvido: { cpf: '87072297120', email: 'preaprovacao.devolvido@exemplo.com' },
+} as const

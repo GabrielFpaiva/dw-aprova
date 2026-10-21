@@ -2,7 +2,7 @@ import { TelaId } from '../../../api/src/jornada/enums/TelaId'
 
 /**
  * O app nunca deduz a próxima tela: ela vem do `GET /jornada` (frente 3, decisão 5). A identidade tem rota própria
- * desde a frente 4; a pré-aprovação e a conta entram na PR F2 (até lá, o explorar). Sem a Didit, a API manda o
+ * desde a frente 4, e a pré-aprovação e a conta desde a PR F2 (em análise, o cliente vê os imóveis com a faixa). Sem a Didit, a API manda o
  * explorar no lugar da 04A (`telaNoApp`), e o explorar mostra a faixa "Em breve" (`faixaDoExplorar`).
  */
 export const ROTA_DA_TELA: Record<TelaId, string> = {
@@ -13,14 +13,14 @@ export const ROTA_DA_TELA: Record<TelaId, string> = {
 	// a captura é da Didit: a jornada parada no documento recomeça na 04A
 	[TelaId.FACE_PREPARANDO]: '/identidade',
 	[TelaId.FACE_NAO_DEU_CERTO]: '/identidade/nao-confirmada',
-	[TelaId.IDENTIDADE_CONFIRMADA]: '/explorar',
-	[TelaId.PREAPROVACAO_INTRO]: '/explorar',
-	[TelaId.DOCUMENTOS_CLT]: '/explorar',
+	[TelaId.IDENTIDADE_CONFIRMADA]: '/pre-aprovacao',
+	[TelaId.PREAPROVACAO_INTRO]: '/pre-aprovacao',
+	[TelaId.DOCUMENTOS_CLT]: '/pre-aprovacao/documentos',
 	[TelaId.PREAPROVACAO_EM_ANALISE]: '/explorar',
-	[TelaId.PREAPROVACAO_APROVADA]: '/explorar',
-	[TelaId.PREAPROVACAO_PENDENTE]: '/explorar',
-	[TelaId.PREAPROVACAO_RECUSADA]: '/explorar',
-	[TelaId.CONTA_LIBERADA]: '/explorar',
+	[TelaId.PREAPROVACAO_APROVADA]: '/conta',
+	[TelaId.PREAPROVACAO_PENDENTE]: '/pre-aprovacao/documentos',
+	[TelaId.PREAPROVACAO_RECUSADA]: '/pre-aprovacao/recusada',
+	[TelaId.CONTA_LIBERADA]: '/conta',
 }
 
 /** Tela que o app ainda não conhece (a API à frente) vai para o explorar, nunca para a tela em branco. */

@@ -94,6 +94,16 @@ describe('mensagemDeAbrirNegociacao (B10)', () => {
 	})
 })
 
+describe('mensagemDeAbrirNegociacao, a trava da pré-aprovação do app (task 29, frente 4, P5)', () => {
+	it('a pré-aprovação pendente tem frase própria; o lead não liberado segue com a de antes', () => {
+		const erro = new ErroDaApi(409, 'CREDITO_NAO_LIBERADO', { motivo: 'PRE_APROVACAO' })
+		expect(mensagemDeAbrirNegociacao(erro)).toBe(
+			'A pré-aprovação do cliente no app ainda não saiu. A negociação abre depois dela.',
+		)
+		expect(mensagemDeAbrirNegociacao(new ErroDaApi(409, 'CREDITO_NAO_LIBERADO'))).toContain('Meus leads')
+	})
+})
+
 describe('leiturasDepoisDoInteresse', () => {
 	/** Sem recarregar a página (N1), o detalhe lido antes mostraria o cliente sem o interesse novo. */
 	it('relê o detalhe do cliente e a aba de interesses dele', () => {

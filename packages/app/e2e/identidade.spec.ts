@@ -23,8 +23,9 @@ test('aprovada: o "Ver apartamentos" leva à 04A, e o aceite, a espera e a ident
 	await comecar(page)
 	await expect(page.getByRole('heading', { name: 'Identidade confirmada!' })).toBeVisible()
 	await page.getByRole('button', { name: 'Continuar para pré-aprovação' }).click()
-	// a pré-aprovação entra na PR F2: até lá, a guarda leva ao explorar
-	await expect(page).toHaveURL(/\/explorar$/)
+	// a guarda leva à pré-aprovação (PR F2)
+	await expect(page).toHaveURL(/\/pre-aprovacao$/)
+	await expect(page.getByRole('heading', { name: 'Falta pouco para a pré-aprovação' })).toBeVisible()
 })
 
 test('rosto recusado: 04H, e "Tentar de novo" volta à 04A', async ({ page }) => {

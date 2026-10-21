@@ -17,7 +17,7 @@ describe('termos do app (task 29, frente 3)', () => {
 	it('a página publica a mesma versão que a API exige', () => {
 		const fonte = readFileSync(join(import.meta.dir, '..', 'components', 'termos', 'Termos.tsx'), 'utf8')
 		expect(fonte).toContain('TERMOS_VIGENTES')
-		expect(TERMOS_VIGENTES).toBe('2026-10')
+		expect(TERMOS_VIGENTES).toBe('2026-11')
 	})
 
 	it('a página renderizada traz a versão vigente e o WhatsApp geral da DW para a exclusão', () => {
@@ -25,6 +25,21 @@ describe('termos do app (task 29, frente 3)', () => {
 		expect(html).toContain(`data-versao="${TERMOS_VIGENTES}"`)
 		expect(html).toContain(`Versão ${TERMOS_VIGENTES}`)
 		expect(html).toContain(`href="${WHATSAPP}"`)
+	})
+
+	/** Spec da frente 4, "Site": o que, quem processa, o que fica guardado e o consentimento à parte na 04A. */
+	it('a 2026-11 traz a confirmação de identidade: rosto e CPF, a Didit na UE, o que ela apaga e a autorização à parte', () => {
+		const texto = renderToStaticMarkup(createElement(Termos))
+			.replace(/<[^>]+>/g, ' ')
+			.replace(/\s+/g, ' ')
+		expect(texto).toContain('Confirmação de identidade')
+		expect(texto).toContain('foto do seu documento')
+		expect(texto).toMatch(/rosto/)
+		expect(texto).toMatch(/CPF, para conferir com o número do documento/)
+		expect(texto).toContain('Didit, empresa da Espanha, na União Europeia')
+		expect(texto).toMatch(/a Didit apaga a verificação e o seu cadastro nela/)
+		expect(texto).toContain('nunca a foto do seu rosto')
+		expect(texto).toMatch(/autorização à parte/)
 	})
 
 	it('o arquivo da versão não importa nada: o site e o app o leem só pela constante', () => {

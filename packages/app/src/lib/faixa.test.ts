@@ -23,6 +23,16 @@ describe('a faixa do explorar vem do estado (task 85, frente 4)', () => {
 			expect(faixaDoExplorar({ estado, telaAtual })).toBe('CONFIRME_A_IDENTIDADE')
 	})
 
+	it('no meio da pré-aprovação (e no devolvido), a faixa chama de volta a ela (o Gabriel, 20/10)', () => {
+		for (const [estado, telaAtual] of [
+			[EstadoJornada.IDENTIDADE_CONFIRMADA, TelaId.PREAPROVACAO_INTRO],
+			[EstadoJornada.TIPO_RENDA_ESCOLHIDO, TelaId.DOCUMENTOS_CLT],
+			[EstadoJornada.DOCUMENTOS_PENDENTES, TelaId.DOCUMENTOS_CLT],
+		])
+			expect(faixaDoExplorar({ estado, telaAtual })).toBe('CONTINUE_A_PREAPROVACAO')
+		expect(TEXTO_DA_FAIXA.CONTINUE_A_PREAPROVACAO).toBe('Continue sua pré-aprovação.')
+	})
+
 	it('em análise e recusada têm a faixa delas', () => {
 		expect(faixaDoExplorar({ estado: EstadoJornada.EM_ANALISE, telaAtual: TelaId.EXPLORAR })).toBe(
 			'EM_ANALISE',

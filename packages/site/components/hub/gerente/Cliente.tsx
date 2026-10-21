@@ -64,6 +64,16 @@ export interface ClienteProps {
 	 * corretor e sem negociação viva; sem ela, o botão não aparece.
 	 */
 	aoRegistrarInteresse?: () => void
+	/**
+	 * O bloco "Pré-aprovação do app" (task 29, frente 4, y2F4k), entre o cabeçalho e as abas: a revisão que a negociação
+	 * espera. Vale em todas as abas.
+	 */
+	preAprovacao?: ReactNode
+	/**
+	 * A pré-aprovação do app ainda em análise: o "Iniciar negociação" aparece apagado, com "espera a pré-aprovação" ao
+	 * lado (y2F4k), no lugar da ação. A API recusa a negociação até lá (`CREDITO_NAO_LIBERADO`).
+	 */
+	esperaPreAprovacao?: boolean
 	/** O "Editar contato" do cabeçalho (task 29): e-mail e telefone do cadastro. */
 	aoEditarContato?: () => void
 	/** O corpo de hoje é só da aba Resumo; nas outras, o aviso de "ainda não implementado". */
@@ -131,7 +141,14 @@ export function Cliente(props: ClienteProps) {
 						Trocar corretor
 					</Botao>
 				)}
-				{props.doGerente || props.proximoPasso ? null : (
+				{props.esperaPreAprovacao ? (
+					<>
+						<span className="dwhub-cabecalho-espera">espera a pré-aprovação</span>
+						<Botao variante="apagado" icone={Handshake} desabilitado dica="Espera a pré-aprovação do app">
+							Iniciar negociação
+						</Botao>
+					</>
+				) : props.doGerente || props.proximoPasso ? null : (
 					<Botao
 						variante="verde"
 						icone={Handshake}
@@ -143,6 +160,7 @@ export function Cliente(props: ClienteProps) {
 					</Botao>
 				)}
 			</CabecalhoEntidade>
+			{props.preAprovacao}
 			<Abas
 				ativa={props.abaAtiva}
 				aoTrocar={aba => props.aoTrocarAba?.(aba as AbaCliente)}

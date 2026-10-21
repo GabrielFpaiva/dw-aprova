@@ -203,6 +203,16 @@ describe('hub · o que relê sozinho', () => {
 		expect(releSozinha('/hub/correspondente/triagens')).toBe(true)
 	})
 
+	/**
+	 * Task 29, frente 4: o cliente manda os documentos pelo app, e o corretor confere enquanto o Gerente olha. A fila,
+	 * o cartão e o bloco da ficha releem sem F5.
+	 */
+	it('a fila das pré-aprovações e o bloco da ficha do cliente', () => {
+		expect(releSozinha('/pre-aprovacoes')).toBe(true)
+		expect(releSozinha('/pre-aprovacoes/c1')).toBe(true)
+		expect(releSozinha('/pre-aprovacoes/documentos/d1/conferencia')).toBe(false)
+	})
+
 	/** Task 20: o filtro vai no caminho; a visão geral filtrada continua viva. */
 	it('as visões gerais com o filtro de período ou de empreendimento', () => {
 		expect(releSozinha('/hub/corretor/visao-geral?dias=7')).toBe(true)

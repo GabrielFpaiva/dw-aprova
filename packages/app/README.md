@@ -156,4 +156,5 @@ assinado com a chave de debug do Android Studio: serve para teste, não para a l
   API, conferir no aparelho: a 04A abre o modal da Didit, a câmera de trás abre no documento e a da frente no rosto,
   e o fim do fluxo leva à espera ("Estamos confirmando sua identidade"). O user agent do WebView é o móvel genérico
   que a Didit pede (`overrideUserAgent` no `capacitor.config.ts`). Se a câmera não abrir, o caminho é o plano B da
-  spec da frente 4: abrir o `url` da sessão no navegador do sistema.
+  spec da frente 4: abrir o `url` da sessão no navegador do sistema. O passo a passo de ligar a Didit em produção está em
+  `docs/identidade-didit.md`.

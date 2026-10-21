@@ -72,8 +72,23 @@ export function mensagemDeAbrirNegociacao(erro: unknown): string {
 	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
 	const geral = textoGeralDaAcao(erro)
 	if (geral) return geral
+	// o mesmo código, com o motivo da pré-aprovação do app (task 29, frente 4, P5): não é o lead
+	if (ePreAprovacaoPendente(erro))
+		return 'A pré-aprovação do cliente no app ainda não saiu. A negociação abre depois dela.'
 	const texto = erro instanceof ErroDaApi && erro.codigo ? MENSAGEM_DE_ABRIR[erro.codigo] : undefined
 	return texto ?? 'Não foi possível abrir a negociação agora. Tente de novo.'
+}
+
+/**
+ * A trava da pré-aprovação do app (task 29, frente 4, P5): o `CREDITO_NAO_LIBERADO` de sempre, com
+ * `motivo = 'PRE_APROVACAO'` nos detalhes. Sem o motivo é o lead não liberado (task 58).
+ */
+export function ePreAprovacaoPendente(erro: unknown): boolean {
+	return (
+		erro instanceof ErroDaApi &&
+		erro.codigo === 'CREDITO_NAO_LIBERADO' &&
+		erro.detalhes.motivo === 'PRE_APROVACAO'
+	)
 }
 
 /** A leitura do detalhe do cliente (A04/B16), a chave do `useLeitura` dele. */

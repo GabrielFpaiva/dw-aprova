@@ -9,6 +9,7 @@ import { useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import type { TomSelo } from '../../Selo'
 import { PERIODOS_DA_B01, VisaoGeralCorretor } from '../VisaoGeral'
+import { usePreAprovacoesParaRevisar } from './FilaDePreAprovacoesConectada'
 import { acaoNovoLead, NAVBAR_DO_CORRETOR } from './navbar'
 import { useNovoLead } from './useNovoLead'
 
@@ -89,6 +90,7 @@ export function VisaoGeralCorretorConectada({ iniciais, nome }: { iniciais: stri
 		{ manterAoTrocar: true },
 	)
 	const novoLead = useNovoLead(leitura.recarregar)
+	const preAprovacoes = usePreAprovacoesParaRevisar()
 	const navbar = {
 		ativa: 'visao-geral' as const,
 		iniciais,
@@ -117,6 +119,7 @@ export function VisaoGeralCorretorConectada({ iniciais, nome }: { iniciais: stri
 				aoNovoLead={novoLead.abrir}
 				saudacao={saudacao(nome, agora)}
 				periodo={periodo}
+				preAprovacoes={preAprovacoes}
 				aoTrocarPeriodo={novo => trocar({ periodo: novo === '30' ? null : novo })}
 				clientes={{
 					valor: clientes.total,

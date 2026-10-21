@@ -118,4 +118,34 @@ describe('criarApi', () => {
 			{ url: 'http://api/identidade/sessao', metodo: 'GET', corpo: undefined },
 		])
 	})
+
+	it('a pré-aprovação: a renda, o documento da entrada pelo tipo, a análise e a conta (frente 4)', async () => {
+		const { api, pedidos } = apiQueAnota()
+		await api.informarRenda({ tipo: 'FORMAL' })
+		await api.iniciarDocumento({
+			tipo: 'EXTRATO_BANCARIO',
+			nomeArquivo: 'extrato.pdf',
+			contentType: 'application/pdf',
+			tamanhoBytes: 10,
+		})
+		await api.confirmarDocumento('a/b')
+		await api.enviarParaAnalise()
+		await api.criarConta({ nome: 'Maria', whatsapp: '83998761234' })
+		expect(pedidos).toEqual([
+			{ url: 'http://api/jornada/renda', metodo: 'POST', corpo: { tipo: 'FORMAL' } },
+			{
+				url: 'http://api/documentos/onboarding',
+				metodo: 'POST',
+				corpo: {
+					tipo: 'EXTRATO_BANCARIO',
+					nomeArquivo: 'extrato.pdf',
+					contentType: 'application/pdf',
+					tamanhoBytes: 10,
+				},
+			},
+			{ url: 'http://api/documentos/onboarding/a%2Fb/confirmar', metodo: 'POST', corpo: {} },
+			{ url: 'http://api/jornada/analise', metodo: 'POST', corpo: {} },
+			{ url: 'http://api/jornada/conta', metodo: 'POST', corpo: { nome: 'Maria', whatsapp: '83998761234' } },
+		])
+	})
 })

@@ -88,6 +88,8 @@ if (process.env.PROVA_DE_VIDA_MOCK === '1') {
  *   endereço (`depois` ausente = o último). O teste lê o `total` antes de pedir o código e espera um novo depois
  *   dele, para nunca ler o código de um envio anterior (I1).
  * - `GET /corretor-do-cliente?cpf=<cpf>` → `{ corretorId }`.
+ * - `GET /cliente?cpf=<cpf>` → `{ id }`: o cliente que nasceu pelo app, para o e2e revisar a pré-aprovação pelo Hub
+ *   (frente 4, PR F2).
  * - `POST /prova-de-vida?configurado=true|false&cenario=<CENARIO>`: liga ou desliga a Didit de mentira (só com
  *   `PROVA_DE_VIDA_MOCK=1`) e troca o cenário (frente 4).
  */
@@ -105,6 +107,12 @@ if (portaDoLeitor) {
 				const cenario = url.searchParams.get('cenario')
 				if (cenario) provaDeVida.cenario = cenario as typeof provaDeVida.cenario
 				return Response.json({ configurado: provaDeVida.configurado, cenario: provaDeVida.cenario })
+			}
+			if (url.pathname === '/cliente') {
+				const { rows } = await pool.query<{ id: string }>('select id from cliente where cpf = $1', [
+					url.searchParams.get('cpf'),
+				])
+				return Response.json({ id: rows[0]?.id ?? null })
 			}
 			if (url.pathname === '/corretor-do-cliente') {
 				const { rows } = await pool.query<{ corretor_id: string | null }>(

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { Botao } from '../Botao'
 import { Cabecalho } from '../Cabecalho'
+import { CartaoDePreAprovacoes } from '../CartaoDePreAprovacoes'
 import { Colunas } from '../Colunas'
 import { Indicador } from '../Indicador'
 import type { ItemDoMenuDePerfil } from '../MenuDePerfil'
@@ -38,6 +39,11 @@ export interface VisaoGeralGerenteProps {
 	liberacoes: PendenciaDoGerente[]
 	desistencias: PendenciaDoGerente[]
 	pedidosDoTitular: PendenciaDoGerente[]
+	/**
+	 * Quantos clientes do app esperam a pré-aprovação (task 29, frente 4), inclusive os sem corretor (J1): o cartão
+	 * que abre a fila (TFrcJ, P18). Com zero, ou sem a leitura, o cartão some.
+	 */
+	preAprovacoes?: number
 	/** Liberar ou recusar um pedido de liberação de acesso (decisão 12). */
 	aoDecidirLiberacao?: (id: string, decisao: 'aprovar' | 'recusar') => void
 	/**
@@ -131,6 +137,7 @@ export function VisaoGeralGerente(props: VisaoGeralGerenteProps) {
 					detalhe={equipe.convites.detalhe}
 				/>
 			</div>
+			<CartaoDePreAprovacoes quantidade={props.preAprovacoes ?? 0} />
 			<Colunas
 				larguraLateral={460}
 				lateral={

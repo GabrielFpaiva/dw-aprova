@@ -296,6 +296,8 @@ const LEITURAS_VIVAS: readonly RegExp[] = [
 	/^\/follow-ups$/,
 	// o sino e a G02 (task 23): o aviso nasce da ação de outra pessoa; as preferências da G04 ficam de fora
 	/^\/notificacoes(\?.*)?$/,
+	// a fila das pré-aprovações e o bloco da ficha (task 29, frente 4): o cliente reenvia pelo app, o corretor confere
+	/^\/pre-aprovacoes(\/[^/?]+)?$/,
 ]
 
 export function releSozinha(chave: string | null): boolean {

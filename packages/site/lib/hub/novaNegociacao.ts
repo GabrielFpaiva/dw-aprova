@@ -1,5 +1,6 @@
 import { ErroDaApi } from './api'
 import { textoGeralDaAcao } from './falhas'
+import { ePreAprovacaoPendente } from './negociacaoDoCliente'
 
 /**
  * A corrida que a B12 conta. A API não diz quem ganhou — `UNIDADE_INDISPONIVEL` e
@@ -46,6 +47,9 @@ export function mensagemDaNovaNegociacao(erro: unknown, cliente: string, relida 
 		case 'CLIENTE_JA_NEGOCIA':
 			return `${nome} já tem uma negociação aberta. Continue por ela, na página do cliente.`
 		case 'CREDITO_NAO_LIBERADO':
+			// com o motivo, é a pré-aprovação do cliente do app (task 29, frente 4, P5)
+			if (ePreAprovacaoPendente(erro))
+				return `A pré-aprovação de ${nome} no app ainda não saiu. A negociação abre depois dela.`
 			// o código é de quando o Serasa decidia; desde a task 58 é o lead vivo
 			return `O lead de ${nome} ainda não foi liberado. A negociação abre depois da liberação, em Meus leads.`
 		case 'INTERESSE_NAO_ENCONTRADO':
