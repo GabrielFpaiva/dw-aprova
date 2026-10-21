@@ -74,15 +74,23 @@ describe('conta desativada · a tela', () => {
 		expect(html).not.toContain('Fale com o gerente para reativar.')
 	})
 
-	it('na falha da leitura, "Tentar de novo" é o primário e "Sair" o secundário', () => {
-		const html = render({ situacao: 'falha' })
-		expect(html).toMatch(/<button[^>]*class="sp-botao"[^>]*>.*Tentar de novo<\/button>/)
-		expect(html).toMatch(/<button[^>]*class="cd-botao-secundario cd-sair"[^>]*>.*Sair<\/button>/)
-		expect(html.indexOf('Tentar de novo')).toBeLessThan(html.indexOf('>Sair<'))
+	/** Um botão por `<button>`: a variante e o rótulo de cada um, na ordem da tela. */
+	const botoes = (html: string) =>
+		[
+			...html.matchAll(
+				/<button[^>]*data-slot="botao"[^>]*data-variante="([a-z]+)"[^>]*>(?:(?!<\/button>).)*?([^<>]+)<\/button>/g,
+			),
+		].map(([, variante, rotulo]) => [variante, rotulo])
+
+	it('na falha da leitura, "Tentar de novo" é o primário e "Sair" o secundário, do catálogo', () => {
+		expect(botoes(render({ situacao: 'falha' }))).toEqual([
+			['primario', 'Tentar de novo'],
+			['secundario', 'Sair'],
+		])
 	})
 
-	it('com a conta desativada, "Sair" é o primário', () => {
-		expect(render()).toMatch(/<button[^>]*class="sp-botao cd-sair"[^>]*>.*Sair<\/button>/)
+	it('com a conta desativada, "Sair" é o primário do catálogo, e o único botão', () => {
+		expect(botoes(render())).toEqual([['primario', 'Sair']])
 	})
 
 	for (const situacao of ['desativada', 'falha'] as const)

@@ -14,24 +14,8 @@
 	border-radius: 13px;
 }
 
-/* O "Sair" na falha da leitura, abaixo do "Tentar de novo": o secundário das telas de acesso (`rs-botao-secundario`). */
-.cd-botao-secundario {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	gap: var(--espaco-2);
+/* Os botões do catálogo (`Botao`) na largura do formulário e com a altura que o pen dá à instância (52). */
+.cd-botoes .dwhub-botao {
+	width: 100%;
 	height: 52px;
-	border: 1px solid #d7dce5; /* $border */
-	border-radius: 14px; /* $radius-ctrl */
-	background: #ffffff; /* $surface */
-	color: #16203a; /* $text-primary */
-	font-size: var(--texto-4);
-	font-weight: 700;
-	font-family: inherit;
-	cursor: pointer;
-}
-
-.cd-sair[aria-disabled="true"] {
-	opacity: 0.6;
-	cursor: progress;
 }

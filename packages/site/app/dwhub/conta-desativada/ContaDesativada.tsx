@@ -1,4 +1,6 @@
 import { LogOut, RotateCw, UserX } from 'lucide-react'
+import { Botao } from '../../../components/hub/Botao'
+import '../../../components/hub/catalogo.css'
 import type { PerfilSemCache } from '../../../lib/hub/api'
 import { AuthLayout } from '../components/AuthLayout'
 import '../sem-permissao/sem-permissao.css'
@@ -70,24 +72,22 @@ export function ContaDesativada({ situacao, email, saindo, aoSair, aoTentarDeNov
 							</div>
 						) : null}
 
-						<div className="sp-botoes">
+						{/* C · Botão (fsoOG) do catálogo, na largura do formulário e com 52 de altura, como no pen. */}
+						<div className="sp-botoes cd-botoes">
 							{situacao === 'falha' ? (
-								<button type="button" className="sp-botao" onClick={aoTentarDeNovo}>
-									<RotateCw size={18} />
+								<Botao variante="primario" icone={RotateCw} aoClicar={aoTentarDeNovo}>
 									Tentar de novo
-								</button>
+								</Botao>
 							) : null}
 							{/* Na falha, o primário é tentar de novo; o "Sair" passa a secundário. */}
-							<button
-								type="button"
-								className={`${situacao === 'falha' ? 'cd-botao-secundario' : 'sp-botao'} cd-sair`}
-								onClick={aoSair}
-								aria-disabled={saindo}
-								aria-busy={saindo}
+							<Botao
+								variante={situacao === 'falha' ? 'secundario' : 'primario'}
+								icone={LogOut}
+								aoClicar={aoSair}
+								carregando={saindo}
 							>
-								<LogOut size={18} />
 								{saindo ? 'Saindo…' : 'Sair'}
-							</button>
+							</Botao>
 						</div>
 					</div>
 				</>
