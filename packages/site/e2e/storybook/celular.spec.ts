@@ -194,15 +194,58 @@ test('a 390 px a navbar abre em gaveta com o menu, a ação e o Sair', async ({ 
 		await expect(alvo).toBeInViewport()
 	}
 
-	await navbar.getByRole('button', { name: 'Perfil' }).click()
-	await expect(navbar.getByRole('button', { name: 'Sair' })).toBeInViewport()
+	// 106.13: o "Sair" está à vista na gaveta, sem abrir o submenu do perfil
+	const perfil = navbar.getByRole('button', { name: 'Perfil' })
+	const sair = navbar.getByRole('button', { name: 'Sair' })
+	await expect(perfil).toHaveAttribute('aria-expanded', 'false')
+	await expect(sair).toBeInViewport()
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+
+	// o submenu segue abrindo, com os outros itens, e sem um segundo "Sair"
+	await perfil.click()
+	await expect(perfil).toHaveAttribute('aria-expanded', 'true')
+	await expect(navbar.getByRole('button', { name: 'Sair' })).toHaveCount(1)
 
 	// o primeiro Esc fecha só o menu do perfil; o segundo, a gaveta
 	await page.keyboard.press('Escape')
-	await expect(navbar.getByRole('button', { name: 'Perfil' })).toBeFocused()
+	await expect(perfil).toBeFocused()
 	await page.keyboard.press('Escape')
 	await expect(navbar.getByRole('button', { name: 'Abrir menu' })).toBeVisible()
+})
+
+/**
+ * 106.13: um toque no "Sair" da gaveta sai, sem passar pelo submenu do perfil. A story não tem sessão: o
+ * `sair()` engole a falha do `signOut` e faz o `location.replace('/dwhub/login')` assim mesmo.
+ */
+test('a 390 px o toque no Sair da gaveta sai direto, sem abrir o submenu', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 667 })
+	await page.route('**/dwhub/login**', route =>
+		route.fulfill({ status: 200, contentType: 'text/html', body: '<title>login</title>' }),
+	)
+	const [b04] = await storiesDe(page, ['B04'])
+	await abrir(page, (b04 as Entrada).id)
+
+	const navbar = page.getByRole('navigation', { name: 'Hub' })
+	await navbar.getByRole('button', { name: 'Abrir menu' }).click()
+	await expect(navbar.getByRole('button', { name: 'Perfil' })).toHaveAttribute('aria-expanded', 'false')
+	await navbar.getByRole('button', { name: 'Sair' }).click()
+
+	await expect(page).toHaveURL(/\/dwhub\/login/)
+})
+
+/** 106.13 · C-A9: o "Sair" entra na ordem do Tab da gaveta, e o Esc devolve o foco ao botão dela. */
+test('a 390 px o Sair da gaveta é alcançado pelo Tab e o Esc devolve o foco ao botão', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 667 })
+	const [b04] = await storiesDe(page, ['B04'])
+	await abrir(page, (b04 as Entrada).id)
+
+	const navbar = page.getByRole('navigation', { name: 'Hub' })
+	await navbar.getByRole('button', { name: 'Abrir menu' }).click()
+	await navbar.getByRole('button', { name: 'Perfil' }).focus()
+	await page.keyboard.press('Tab')
+	await expect(navbar.getByRole('button', { name: 'Sair' })).toBeFocused()
+	await page.keyboard.press('Escape')
+	await expect(navbar.getByRole('button', { name: 'Abrir menu' })).toBeFocused()
 })
 
 /**

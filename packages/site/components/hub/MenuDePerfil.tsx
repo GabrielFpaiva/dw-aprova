@@ -68,12 +68,45 @@ function carregarItensDoPapel(): Promise<ItemDoMenuDePerfil[]> {
 	return itensDoPapel
 }
 
+/**
+ * O "Sair", o do menu do avatar e o direto da gaveta. Em andamento ele fica `aria-disabled` + `aria-busy`,
+ * e não `disabled`: o `disabled` nativo tira o botão da ordem do Tab e do foco, e o foco cairia no `body`
+ * no meio da saída. O toque que chega com a saída em andamento não faz nada (o `signOut` não roda duas vezes).
+ */
+export function BotaoSair({
+	saindo,
+	aoSair,
+	className,
+}: {
+	saindo: boolean
+	aoSair: () => void
+	className?: string
+}) {
+	return (
+		<button
+			type="button"
+			className={
+				className ? `dwhub-perfil-item dwhub-perfil-sair ${className}` : 'dwhub-perfil-item dwhub-perfil-sair'
+			}
+			aria-disabled={saindo || undefined}
+			aria-busy={saindo || undefined}
+			onClick={() => {
+				if (!saindo) aoSair()
+			}}
+		>
+			<LogOut size={17} />
+			{saindo ? 'Saindo…' : 'Sair'}
+		</button>
+	)
+}
+
 export function MenuDePerfil({
 	iniciais,
 	perfilHref,
 	perfilRotulo = 'Meu perfil',
 	itens,
 	abertoDeInicio = false,
+	naGaveta = false,
 }: {
 	iniciais: string
 	perfilHref?: string
@@ -82,6 +115,11 @@ export function MenuDePerfil({
 	itens?: readonly ItemDoMenuDePerfil[]
 	/** Só para a story da cjkut: o menu já aberto. */
 	abertoDeInicio?: boolean
+	/**
+	 * A navbar está em gaveta (`data-gaveta`): o "Sair" sai do submenu e vira um botão direto, à vista na
+	 * gaveta, que sai num toque. Os outros itens ficam no submenu.
+	 */
+	naGaveta?: boolean
 }) {
 	const [aberto, setAberto] = useState(abertoDeInicio)
 	const [doPapel, setDoPapel] = useState<readonly ItemDoMenuDePerfil[]>([])
@@ -123,54 +161,53 @@ export function MenuDePerfil({
 		}
 	}, [aberto])
 
+	// o ref fecha a brecha entre o toque e o render que mostra "Saindo…"
+	const saidaIniciada = useRef(false)
 	async function aoSair() {
+		if (saidaIniciada.current) return
+		saidaIniciada.current = true
 		setSaindo(true)
 		const { sair } = await import('@/lib/auth/sair')
 		await sair()
 	}
 
 	return (
-		<div className="dwhub-perfil-container" ref={container}>
-			<button
-				type="button"
-				className="dwhub-perfil"
-				data-slot="perfil"
-				aria-label="Perfil"
-				aria-haspopup="true"
-				aria-expanded={aberto}
-				aria-controls={aberto ? idDoMenu : undefined}
-				onClick={() => setAberto(a => !a)}
-				ref={gatilho}
-			>
-				<Avatar iniciais={iniciais} />
-				<ChevronDown size={16} />
-			</button>
+		<>
+			<div className="dwhub-perfil-container" ref={container}>
+				<button
+					type="button"
+					className="dwhub-perfil"
+					data-slot="perfil"
+					aria-label="Perfil"
+					aria-haspopup="true"
+					aria-expanded={aberto}
+					aria-controls={aberto ? idDoMenu : undefined}
+					onClick={() => setAberto(a => !a)}
+					ref={gatilho}
+				>
+					<Avatar iniciais={iniciais} />
+					<ChevronDown size={16} />
+				</button>
 
-			{aberto ? (
-				<div className="dwhub-perfil-menu" id={idDoMenu}>
-					{lista.map(({ rotulo, href, icone: Icone }) => (
-						<Link key={href} className="dwhub-perfil-item" href={href}>
-							<Icone size={17} />
-							{rotulo}
-						</Link>
-					))}
-					{perfilHref ? (
-						<Link className="dwhub-perfil-item" href={perfilHref}>
-							<UserRound size={17} />
-							{perfilRotulo}
-						</Link>
-					) : null}
-					<button
-						type="button"
-						className="dwhub-perfil-item dwhub-perfil-sair"
-						disabled={saindo}
-						onClick={aoSair}
-					>
-						<LogOut size={17} />
-						{saindo ? 'Saindo…' : 'Sair'}
-					</button>
-				</div>
-			) : null}
-		</div>
+				{aberto ? (
+					<div className="dwhub-perfil-menu" id={idDoMenu}>
+						{lista.map(({ rotulo, href, icone: Icone }) => (
+							<Link key={href} className="dwhub-perfil-item" href={href}>
+								<Icone size={17} />
+								{rotulo}
+							</Link>
+						))}
+						{perfilHref ? (
+							<Link className="dwhub-perfil-item" href={perfilHref}>
+								<UserRound size={17} />
+								{perfilRotulo}
+							</Link>
+						) : null}
+						{naGaveta ? null : <BotaoSair saindo={saindo} aoSair={aoSair} />}
+					</div>
+				) : null}
+			</div>
+			{naGaveta ? <BotaoSair className="dwhub-perfil-sair-direto" saindo={saindo} aoSair={aoSair} /> : null}
+		</>
 	)
 }

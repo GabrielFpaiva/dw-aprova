@@ -304,6 +304,7 @@ export function Navbar({
 					perfilRotulo={perfilRotulo}
 					itens={menuDoPerfil?.itens}
 					abertoDeInicio={menuDoPerfil?.aberto}
+					naGaveta={emGaveta}
 				/>
 			</div>
 		</nav>
