@@ -272,7 +272,10 @@ test('4 · desativar corretor com carteira, passando a carga (D03)', async ({ br
 	await outra.getByLabel('E-mail').fill(BRUNO.email)
 	await outra.getByLabel('Senha').fill(SENHA)
 	await outra.getByRole('button', { name: /^Entrar$/ }).click()
-	await expect(outra.locator('.dwhub-login-erro')).toContainText('E-mail ou senha incorretos')
+	// O Auth não conhece o `ativo`: o login passa, a API responde 403 CONTA_DESATIVADA e o site leva ao aviso.
+	await expect(outra).toHaveURL(/\/dwhub\/conta-desativada/, { timeout: 30_000 })
+	await expect(outra.getByRole('heading', { name: 'Sua conta está desativada' })).toBeVisible()
+	await expect(outra.getByText(BRUNO.email)).toBeVisible()
 })
 
 test('5 · trocar o papel de alguém da equipe (D03.6)', async ({ browser }) => {
