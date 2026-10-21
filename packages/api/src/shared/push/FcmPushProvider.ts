@@ -44,6 +44,24 @@ function base64url(dados: ArrayBuffer | string): string {
 		.replace(/=+$/, '')
 }
 
+/**
+ * O prazo vira TTL no Android e no push web, e o link vira o destino do toque no navegador. Sem os
+ * dois, a mensagem fica como sempre foi.
+ */
+function prazoELink(envio: EnvioDePush): Record<string, unknown> {
+	if (!envio.validoAte && !envio.link) return {}
+	const comPrazo = envio.validoAte !== undefined
+	const segundos = comPrazo ? Math.max(0, Math.floor((envio.validoAte.getTime() - Date.now()) / 1000)) : 0
+
+	return {
+		...(comPrazo ? { android: { ttl: `${segundos}s` } } : {}),
+		webpush: {
+			...(comPrazo ? { headers: { TTL: String(segundos) } } : {}),
+			...(envio.link ? { fcm_options: { link: envio.link } } : {}),
+		},
+	}
+}
+
 /** O PEM do service account vem com `\n` escapado quando passa por variável de ambiente. */
 function pemParaPkcs8(pem: string): ArrayBuffer {
 	const corpo = pem
@@ -123,6 +141,7 @@ export class FcmPushProvider extends PushProvider {
 						token: envio.token,
 						notification: { title: envio.titulo, body: envio.corpo },
 						...(envio.dados ? { data: envio.dados } : {}),
+						...prazoELink(envio),
 					},
 				}),
 			}),
