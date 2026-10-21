@@ -26,6 +26,8 @@ export const FOTO_DE_TESTE = {
 export type ApiDaComprovante = {
 	/** O que a API recebeu em `POST /documentos/onboarding`, na ordem. */
 	iniciados: { tipo: string; contentType: string }[]
+	/** O que o storage recebeu em cada `PUT`: o tipo declarado e os bytes que subiram, na ordem. */
+	subidos: { contentType: string; bytes: Buffer }[]
 	/** Segura a resposta do `POST /documentos/onboarding` até `soltar()` (o envio fica "em andamento"). */
 	segurar(): void
 	soltar(): void
@@ -36,6 +38,7 @@ export type ApiDaComprovante = {
 /** A jornada na 05E: renda completa, comprovante por enviar. Confirmado o envio, passa para a 05F. */
 export async function montarApiDaComprovante(page: Page): Promise<ApiDaComprovante> {
 	const iniciados: ApiDaComprovante['iniciados'] = []
+	const subidos: ApiDaComprovante['subidos'] = []
 	let comprovanteEnviado = false
 	let segurando: Promise<void> | null = null
 	let soltar = () => {}
@@ -78,8 +81,14 @@ export async function montarApiDaComprovante(page: Page): Promise<ApiDaComprovan
 			}
 			return json(route, { documentoId: 'doc-1', uploadUrl: `${API}/storage/doc-1`, documentosEnviados: 2 })
 		}
-		if (pathname.startsWith('/storage/') && metodo === 'PUT')
+		if (pathname.startsWith('/storage/') && metodo === 'PUT') {
+			const requisicao = route.request()
+			subidos.push({
+				contentType: requisicao.headers()['content-type'] ?? '',
+				bytes: requisicao.postDataBuffer() ?? Buffer.alloc(0),
+			})
 			return route.fulfill({ status: 200, headers: CORS })
+		}
 		if (pathname === '/documentos/onboarding/doc-1/confirmar') {
 			comprovanteEnviado = true
 			return json(route, { situacao: 'AGUARDANDO_REVISAO', documentosEnviados: 3 })
@@ -91,6 +100,7 @@ export async function montarApiDaComprovante(page: Page): Promise<ApiDaComprovan
 
 	return {
 		iniciados,
+		subidos,
 		segurar() {
 			segurando = new Promise<void>(r => {
 				soltar = r

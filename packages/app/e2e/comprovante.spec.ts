@@ -21,6 +21,10 @@ test('a foto do comprovante é enviada como JPEG e a tela segue para o resumo', 
 	await page.locator('input[type="file"][accept="image/*"]').setInputFiles(FOTO_DE_TESTE)
 	await expect(page.getByRole('heading', { name: 'Tudo pronto' })).toBeVisible()
 	expect(api.iniciados).toEqual([{ tipo: 'COMPROVANTE_RESIDENCIA', contentType: 'image/jpeg' }])
+	// o que sobe para o storage é a foto já reduzida: JPEG de verdade (FF D8 FF), não o PNG de entrada
+	expect(api.subidos).toHaveLength(1)
+	expect(api.subidos[0]?.contentType).toBe('image/jpeg')
+	expect(api.subidos[0]?.bytes.subarray(0, 3).toString('hex')).toBe('ffd8ff')
 })
 
 test('o PDF do comprovante é enviado como veio e a tela segue para o resumo', async ({ page }) => {
@@ -29,6 +33,10 @@ test('o PDF do comprovante é enviado como veio e a tela segue para o resumo', a
 	await page.locator('input[type="file"][accept="application/pdf"]').setInputFiles(PDF_DE_TESTE)
 	await expect(page.getByRole('heading', { name: 'Tudo pronto' })).toBeVisible()
 	expect(api.iniciados).toEqual([{ tipo: 'COMPROVANTE_RESIDENCIA', contentType: 'application/pdf' }])
+	// "como veio": os bytes que sobem são os do arquivo escolhido, sem reencode
+	expect(api.subidos).toHaveLength(1)
+	expect(api.subidos[0]?.contentType).toBe('application/pdf')
+	expect(api.subidos[0]?.bytes.equals(PDF_DE_TESTE.buffer)).toBe(true)
 })
 
 test('enviando, as duas opções mostram "Enviando…" e o outro toque não abre a escolha nem envia de novo', async ({
