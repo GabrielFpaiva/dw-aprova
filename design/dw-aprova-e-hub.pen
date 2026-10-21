@@ -1170,25 +1170,7 @@
       "reusable": true,
       "width": 342,
       "height": 60,
-      "fill": {
-        "type": "gradient",
-        "gradientType": "linear",
-        "enabled": true,
-        "rotation": 120,
-        "size": {
-          "height": 1
-        },
-        "colors": [
-          {
-            "color": "#97D700",
-            "position": 0
-          },
-          {
-            "color": "#2E9D45",
-            "position": 1
-          }
-        ]
-      },
+      "fill": "$green-dark",
       "cornerRadius": 14,
       "justifyContent": "center",
       "alignItems": "center",
