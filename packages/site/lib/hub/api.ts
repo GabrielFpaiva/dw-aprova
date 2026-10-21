@@ -1,8 +1,11 @@
 'use client'
 
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import useSWR, { type KeyedMutator, mutate } from 'swr'
-import { obterClienteAuth } from '../auth'
+// `cliente`, e não o índice `../auth`: o índice reexporta o `login.ts`, que lê o perfil por aqui (D-15)
+import { obterClienteAuth } from '../auth/cliente'
+import { comDestino } from '../auth/destino'
 import { loginComSessaoEncerrada, sair } from '../auth/sair'
 import { comecarAtividade } from './atividade'
 import { acompanharReleituraDaEscrita, relerSemRepetir } from './releituraDaEscrita'
@@ -120,15 +123,18 @@ let saindoDoHub: SaidaDoHub | null = null
  * É o mesmo "Sair" do menu (`lib/auth/sair.ts`), que recarrega de propósito: o cache das leituras de
  * quem saiu não fica para quem entra. Várias leituras falham juntas; sai uma vez só.
  *
- * A conta desativada vai ao aviso por `location.replace`, sem `signOut`: o aviso mostra o e-mail da
- * sessão, e quem sai é a pessoa, pelo botão de lá. Recarregar também tira o cache (task 106.9).
+ * A conta desativada vai ao aviso por `location.replace`, sem `signOut` aqui: o aviso confirma pela própria
+ * leitura, guarda o e-mail da sessão para mostrar e só então encerra a sessão local (D-14). Recarregar
+ * também tira o cache (task 106.9). Os dois levam a tela de onde a pessoa saiu (`?destino=`, §4): entrando
+ * de novo, ou reativada, ela volta lá.
  */
 function reagirAResposta(status: number, codigo: string | null): void {
 	const saida = saidaDaResposta(status, codigo, { saindo: saindoDoHub, pagina: window.location.pathname })
 	if (saida === null) return
 	saindoDoHub = saida
-	if (saida === 'aviso') window.location.replace(AVISO_DA_CONTA_DESATIVADA)
-	else void sair(loginComSessaoEncerrada(`${window.location.pathname}${window.location.search}`))
+	const aqui = `${window.location.pathname}${window.location.search}`
+	if (saida === 'aviso') window.location.replace(comDestino(AVISO_DA_CONTA_DESATIVADA, aqui))
+	else void sair(loginComSessaoEncerrada(aqui))
 }
 
 /**
@@ -176,10 +182,21 @@ interface DependenciasDoPerfil {
 	base: string | undefined
 	sessao: () => Promise<{ token: string; email: string | null } | null>
 	buscar: (url: string, init: RequestInit) => Promise<Response>
+	/** O prazo da leitura: o do aviso por padrão; o login usa um mais curto (D-15). */
+	prazoMs: number
 }
 
-async function sessaoDoNavegador(): Promise<{ token: string; email: string | null } | null> {
-	const { data } = await obterClienteAuth().auth.getSession()
+/**
+ * Quanto a leitura do perfil fora do `chamarApi` espera a API (§3). Sem prazo, uma resposta que não volta
+ * deixava o aviso no "Carregando…" para sempre; estourado, é falha, com "Tentar de novo" e "Sair".
+ */
+export const PRAZO_DA_LEITURA_DO_PERFIL_MS = 15_000
+
+/** O token e o e-mail da sessão do Supabase no navegador; o login passa o cliente que acabou de entrar. */
+export async function sessaoDoNavegador(
+	cliente: Pick<SupabaseClient, 'auth'> = obterClienteAuth(),
+): Promise<{ token: string; email: string | null } | null> {
+	const { data } = await cliente.auth.getSession()
 	const token = data.session?.access_token
 	return token ? { token, email: data.session?.user?.email ?? null } : null
 }
@@ -188,15 +205,19 @@ async function sessaoDoNavegador(): Promise<{ token: string; email: string | nul
  * `GET /equipe/me` por `fetch` próprio, sem o redirecionamento do `chamarApi` e sem o cache: a tela do
  * aviso decide por ele (C-C12), e a 05 e a porta provisória o leem antes de o Hub montar. O e-mail é o
  * da sessão do Supabase no navegador, sem a API (D-13). Sem sessão e 401 são a mesma coisa para quem
- * lê: ir ao login.
+ * lê: ir ao login. O login também a usa, logo depois da senha (D-15).
  */
 export async function lerPerfilSemCache<T>(
-	{ base, sessao, buscar }: DependenciasDoPerfil = {
-		base: process.env.NEXT_PUBLIC_API_URL,
-		sessao: sessaoDoNavegador,
-		buscar: (url, init) => fetch(url, init),
-	},
+	trocas: Partial<DependenciasDoPerfil> = {},
 ): Promise<PerfilSemCache<T>> {
+	const { base, sessao, buscar, prazoMs }: DependenciasDoPerfil = {
+		base: process.env.NEXT_PUBLIC_API_URL,
+		sessao: () => sessaoDoNavegador(),
+		buscar: (url, init) => fetch(url, init),
+		prazoMs: PRAZO_DA_LEITURA_DO_PERFIL_MS,
+		// `{ base: undefined }` troca de verdade: é o caso da URL que falta
+		...trocas,
+	}
 	const daSessao = await sessao().catch(() => null)
 	if (!daSessao) return { tipo: 'sem-sessao' }
 	const falha = { tipo: 'falha', email: daSessao.email } as const
@@ -204,6 +225,8 @@ export async function lerPerfilSemCache<T>(
 	try {
 		const resposta = await buscar(`${base}/equipe/me`, {
 			headers: { Authorization: `Bearer ${daSessao.token}` },
+			// o prazo vale também para o corpo: o `text()` abaixo rejeita com o mesmo sinal
+			signal: AbortSignal.timeout(prazoMs),
 		})
 		if (encerraASessao(resposta.status)) return { tipo: 'sem-sessao' }
 		const corpo = lerCorpo(await resposta.text(), resposta.ok)
@@ -212,7 +235,7 @@ export async function lerPerfilSemCache<T>(
 		if (!resposta.ok) return falha
 		return { tipo: 'perfil', perfil: corpo as T }
 	} catch {
-		// rede, ou sucesso que não é JSON: a tela oferece "Tentar de novo"
+		// rede, prazo estourado, ou sucesso que não é JSON: a tela oferece "Tentar de novo"
 		return falha
 	}
 }

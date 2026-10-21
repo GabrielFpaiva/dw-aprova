@@ -11,11 +11,19 @@ const INICIO = '/dwhub'
 const BASE = 'https://hub.invalid'
 /**
  * As telas de entrada, fora do layout protegido; o convite é `/convite/[token]`. A ativação do 2FA
- * (task 101-F) entra aqui: como destino, mandaria quem já ativou o fator de volta a ela mesma.
+ * (task 101-F) entra aqui: como destino, mandaria quem já ativou o fator de volta a ela mesma. O aviso da
+ * conta desativada (task 106.9) também: ele leva o destino, e a conta reativada voltaria a ele. E a tela de
+ * recusa (`sem-permissao`): a conta desativada que saiu dela, reativada, não volta a uma recusa.
  */
-const ENTRADAS = ['login', 'duas-etapas', 'ativar-duas-etapas', 'convite', 'recuperar-senha'].map(
-	tela => `${INICIO}/${tela}`,
-)
+const ENTRADAS = [
+	'login',
+	'duas-etapas',
+	'ativar-duas-etapas',
+	'convite',
+	'recuperar-senha',
+	'conta-desativada',
+	'sem-permissao',
+].map(tela => `${INICIO}/${tela}`)
 
 export function destinoDepoisDoLogin(bruto: string | null): string {
 	if (!bruto?.startsWith('/')) return INICIO

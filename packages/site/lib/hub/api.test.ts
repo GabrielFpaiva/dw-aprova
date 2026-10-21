@@ -20,6 +20,7 @@ import {
 	leitorComVazio,
 	lerCorpo,
 	lerPerfilSemCache,
+	PRAZO_DA_LEITURA_DO_PERFIL_MS,
 	releAposEscrita,
 	releSozinha,
 	reviverDatas,
@@ -539,7 +540,33 @@ describe('hub · o perfil lido sem o cliente do Hub', () => {
 				return new Response('{}', { status: 200 })
 			},
 		})
-		expect(pedidos).toEqual([['https://api.test/equipe/me', { headers: { Authorization: 'Bearer tk' } }]])
+		expect(pedidos).toEqual([
+			[
+				'https://api.test/equipe/me',
+				{ headers: { Authorization: 'Bearer tk' }, signal: expect.any(AbortSignal) },
+			],
+		])
+	})
+
+	/**
+	 * §3: a leitura que não volta não prende o aviso no "Carregando…" para sempre. Estourado o prazo
+	 * (15 s fora do teste), é falha, com "Tentar de novo" e "Sair".
+	 */
+	it('a leitura que não responde no prazo é falha', async () => {
+		const parada = (_url: string, init: RequestInit) =>
+			new Promise<Response>((_resolver, rejeitar) => {
+				init.signal?.addEventListener('abort', () => rejeitar(init.signal?.reason))
+			})
+		expect(
+			await lerPerfilSemCache({ base: 'https://api.test', sessao, buscar: parada, prazoMs: 20 }),
+		).toEqual({
+			tipo: 'falha',
+			email: 'marina@dw.test',
+		})
+	})
+
+	it('o prazo padrão é de 15 s', () => {
+		expect(PRAZO_DA_LEITURA_DO_PERFIL_MS).toBe(15_000)
 	})
 
 	it('403 CONTA_DESATIVADA é a conta desativada, com o e-mail da sessão', async () => {

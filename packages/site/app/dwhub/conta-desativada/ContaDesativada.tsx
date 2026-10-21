@@ -1,59 +1,148 @@
 import { LogOut, RotateCw, UserX } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { Botao } from '../../../components/hub/Botao'
 import '../../../components/hub/catalogo.css'
+import { comDestino } from '../../../lib/auth/destino'
 import type { PerfilSemCache } from '../../../lib/hub/api'
 import { AuthLayout } from '../components/AuthLayout'
 import '../sem-permissao/sem-permissao.css'
 import './conta-desativada.css'
 
-/** O que a tela mostra: a leitura em curso, a conta desativada, ou a leitura que falhou. */
+/** O que a tela mostra: a primeira leitura em curso, a conta desativada, ou a leitura que falhou. */
 export type SituacaoDoAviso = 'carregando' | 'desativada' | 'falha'
 
+/** A ação da tela que está em voo: as duas passam pela mesma trava (§3, "Duas ações da mesma tela em voo"). */
+export type AcaoDoAviso = 'sair' | 'tentar'
+
+export type RumoDoAviso = { ir: string } | { mostrar: 'desativada' | 'falha'; email: string | null }
+
+const LOGIN = '/dwhub/login'
+
 /**
- * O que fazer com a leitura de `/equipe/me` do aviso (C-C12): reativada vai ao Hub, sem sessão vai ao
- * login, e a falha fica na tela com "Tentar de novo", sem afirmar a conta desativada (não prende ninguém
- * numa leitura que falhou uma vez).
+ * O que fazer com a leitura de `/equipe/me` do aviso (C-C12): reativada vai à tela de onde a pessoa veio
+ * (`destino`, já validado: só caminho do Hub), sem sessão vai ao login levando o destino, e a falha fica na
+ * tela com "Tentar de novo", sem afirmar a conta desativada (não prende ninguém numa leitura que falhou uma vez).
  */
-export function rumoDoAviso(
-	lido: PerfilSemCache<unknown>,
-): { ir: '/dwhub' | '/dwhub/login' } | { mostrar: 'desativada' | 'falha'; email: string | null } {
-	if (lido.tipo === 'perfil') return { ir: '/dwhub' }
-	if (lido.tipo === 'sem-sessao') return { ir: '/dwhub/login' }
+export function rumoDoAviso(lido: PerfilSemCache<unknown>, destino: string): RumoDoAviso {
+	if (lido.tipo === 'perfil') return { ir: destino }
+	if (lido.tipo === 'sem-sessao') return { ir: comDestino(LOGIN, destino) }
 	return { mostrar: lido.tipo === 'conta-desativada' ? 'desativada' : 'falha', email: lido.email }
+}
+
+/**
+ * Lê e decide (D-14). Confirmada a conta desativada pela própria leitura, a sessão **local** acaba aqui: sem
+ * isso ela seguia viva no navegador e, numa reativação dias depois, quem abrisse o Hub naquele computador
+ * entrava como a pessoa sem senha nem segundo fator. O e-mail já veio da sessão, antes de ela acabar, e o
+ * aviso o mostra. Nos outros casos a sessão fica: a falha não prova nada sobre a conta.
+ */
+export async function abrirAviso(
+	destino: string,
+	{
+		ler,
+		encerrarSessaoLocal,
+	}: { ler: () => Promise<PerfilSemCache<unknown>>; encerrarSessaoLocal: () => Promise<unknown> },
+): Promise<RumoDoAviso> {
+	// `lerPerfilSemCache` não rejeita (a falha vem como `tipo: 'falha'`), mas a tela não pode ficar no "Carregando…"
+	const lido = await ler().catch((): PerfilSemCache<unknown> => ({ tipo: 'falha', email: null }))
+	const rumo = rumoDoAviso(lido, destino)
+	if ('mostrar' in rumo && rumo.mostrar === 'desativada')
+		// o SDK limpa o armazenamento local mesmo quando falha; o aviso segue de qualquer jeito
+		await encerrarSessaoLocal().catch(() => undefined)
+	return rumo
+}
+
+/**
+ * O "Sair" do aviso leva o destino ao login, como na ativação do 2FA (#279). Com a conta desativada a sessão
+ * já acabou (D-14) e ele só navega; na falha, ou antes de saber, a sessão segue viva e ele a encerra.
+ */
+export function saidaDoAviso(
+	situacao: SituacaoDoAviso,
+	destino: string,
+): { encerrarSessao: boolean; ir: string } {
+	return { encerrarSessao: situacao !== 'desativada', ir: comDestino(LOGIN, destino) }
 }
 
 interface ContaDesativadaProps {
 	situacao: SituacaoDoAviso
 	/** O e-mail da própria sessão (D-13): num computador compartilhado, diz qual conta é. Nunca o do Gerente (D-2). */
 	email: string | null
-	saindo: boolean
+	emVoo: AcaoDoAviso | null
 	aoSair: () => void
 	aoTentarDeNovo: () => void
+	/** Leva o foco ao título ao montar ou ao virar `true` (`focaNoTitulo`). */
+	focarTitulo?: boolean
+}
+
+/**
+ * O "Tentar de novo" que volta com a conta desativada some da tela com o foco nele, que cairia no body; o
+ * foco vai ao título do aviso. Nos outros casos o botão em foco continua na página.
+ */
+export function focaNoTitulo(emVoo: AcaoDoAviso | null, depois: SituacaoDoAviso): boolean {
+	return emVoo === 'tentar' && depois === 'desativada'
 }
 
 /**
  * Tela 05.1 (Conta desativada, task 106.9), o desenho `uhLJl` a partir da 05 (`GHKRH`): a mesma lateral e
  * as mesmas classes da tela sem permissão, sem navbar de papel. Fica fora de `(protegido)`.
+ *
+ * "Tentar de novo" não desmonta o corpo nem os botões (§6): o andamento fica no próprio botão, que segue na
+ * página com o foco, e o "Sair" fica sem ação enquanto isso, e vice-versa.
  */
-export function ContaDesativada({ situacao, email, saindo, aoSair, aoTentarDeNovo }: ContaDesativadaProps) {
+export function ContaDesativada({
+	situacao,
+	email,
+	emVoo,
+	aoSair,
+	aoTentarDeNovo,
+	focarTitulo = false,
+}: ContaDesativadaProps) {
+	const saindo = emVoo === 'sair'
+	const titulo = useRef<HTMLHeadingElement>(null)
+	useEffect(() => {
+		if (focarTitulo) titulo.current?.focus({ preventScroll: true })
+	}, [focarTitulo])
+	const botaoSair = (
+		<Botao
+			// na falha, o primário é tentar de novo e o "Sair" passa a secundário
+			variante={situacao === 'falha' ? 'secundario' : 'primario'}
+			icone={LogOut}
+			aoClicar={aoSair}
+			carregando={saindo}
+			inerte={emVoo === 'tentar'}
+		>
+			{saindo ? 'Saindo…' : 'Sair'}
+		</Botao>
+	)
+
 	return (
 		<AuthLayout
 			tituloLateral="Quem libera o acesso é o Gerente da equipe."
 			subtituloLateral="Com a conta desativada, nenhuma tela do Hub abre."
 		>
 			{situacao === 'carregando' ? (
-				<p className="sp-carregando" role="status">
-					Carregando…
-				</p>
+				<>
+					<p className="sp-carregando" role="status">
+						Carregando…
+					</p>
+					{/* Antes de saber o estado da conta, quem quer ir embora não espera a leitura. */}
+					<div className="sp-form">
+						<div className="sp-botoes cd-botoes">{botaoSair}</div>
+					</div>
+				</>
 			) : (
 				<>
 					{/* Sem a resposta da API não se sabe se a conta está desativada, e a tela não afirma isso. */}
 					<div className="sp-copy">
+						{/* tabIndex -1: recebe o foco por script (`focarTitulo`) sem entrar na ordem do Tab */}
 						{situacao === 'falha' ? (
-							<h1>Não foi possível conferir a sua conta agora.</h1>
+							<h1 ref={titulo} tabIndex={-1}>
+								Não foi possível conferir a sua conta agora.
+							</h1>
 						) : (
 							<>
-								<h1>Sua conta está desativada</h1>
+								<h1 ref={titulo} tabIndex={-1}>
+									Sua conta está desativada
+								</h1>
 								<p>Fale com o gerente para reativar.</p>
 							</>
 						)}
@@ -75,19 +164,17 @@ export function ContaDesativada({ situacao, email, saindo, aoSair, aoTentarDeNov
 						{/* C · Botão (fsoOG) do catálogo, na largura do formulário e com 52 de altura, como no pen. */}
 						<div className="sp-botoes cd-botoes">
 							{situacao === 'falha' ? (
-								<Botao variante="primario" icone={RotateCw} aoClicar={aoTentarDeNovo}>
+								<Botao
+									variante="primario"
+									icone={RotateCw}
+									aoClicar={aoTentarDeNovo}
+									carregando={emVoo === 'tentar'}
+									inerte={saindo}
+								>
 									Tentar de novo
 								</Botao>
 							) : null}
-							{/* Na falha, o primário é tentar de novo; o "Sair" passa a secundário. */}
-							<Botao
-								variante={situacao === 'falha' ? 'secundario' : 'primario'}
-								icone={LogOut}
-								aoClicar={aoSair}
-								carregando={saindo}
-							>
-								{saindo ? 'Saindo…' : 'Sair'}
-							</Botao>
+							{botaoSair}
 						</div>
 					</div>
 				</>

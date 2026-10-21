@@ -8,7 +8,7 @@ import { esperaDaSplash, SplashDoHub } from '@/components/hub/SplashDoHub'
 import { QuadroDoHub } from '@/components/hub/TelaHub'
 import { levaAoAvisoDaContaDesativada } from '@/lib/hub/api'
 import { useNavegacaoDoHub } from '@/lib/hub/navegacao'
-import { esperaDaNovaTentativa, PerfilDoHubContext, useLeituraDoPerfil } from '@/lib/hub/perfil'
+import { esperaDoPerfil, PerfilDoHubContext, useLeituraDoPerfil } from '@/lib/hub/perfil'
 import { rumoDoHub, telaDoRumo } from '../../../lib/auth/login'
 import '@/components/hub/catalogo.css'
 
@@ -89,8 +89,12 @@ export default function DwHubProtegidoLayout({ children }: { children: React.Rea
 	// tenta de novo, e depois disso cada navegação tenta outra vez.
 	const [tentativas, setTentativas] = useState(0)
 	// A conta desativada não é falha passageira: o `chamarApi` já leva ao aviso, e tentar de novo só
-	// gravaria outro `acesso_negado` (task 106.9).
-	const espera = perfil.erro && !levaAoAvisoDaContaDesativada() ? esperaDaNovaTentativa(tentativas) : null
+	// gravaria outro `acesso_negado` (task 106.9). A decisão é `esperaDoPerfil`, testada lá.
+	const espera = esperaDoPerfil({
+		erro: perfil.erro,
+		indoAoAviso: levaAoAvisoDaContaDesativada(),
+		tentativas,
+	})
 	const pronto = estado === 'liberado' && !perfil.carregando && espera === null
 	const { recarregar } = perfil
 

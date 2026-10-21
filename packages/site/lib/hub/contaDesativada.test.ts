@@ -17,6 +17,7 @@ const janelaOriginal = (globalThis as { window?: unknown }).window
 
 let destinos: string[] = []
 let pagina = '/dwhub/clientes'
+let busca = ''
 let respostas: Record<string, () => Response> = {}
 let saidas = 0
 
@@ -48,7 +49,9 @@ beforeAll(() => {
 			get pathname() {
 				return pagina
 			},
-			search: '',
+			get search() {
+				return busca
+			},
 			replace: (destino: string) => destinos.push(destino),
 		},
 	}
@@ -59,6 +62,7 @@ beforeEach(() => {
 	destinos = []
 	saidas = 0
 	pagina = '/dwhub/clientes'
+	busca = ''
 	respostas = {
 		'/hub/corretor/clientes': desativada,
 		'/hub/corretor/visao-geral': vencida,
@@ -77,13 +81,30 @@ afterAll(() => {
 	reiniciarTravaDeSaidaParaTeste()
 })
 
+/** O aviso com a tela de onde a pessoa saiu (`?destino=`): reativada, ela volta lá (task 106.9, §4). */
+const AVISO_DE_CLIENTES = '/dwhub/conta-desativada?destino=%2Fdwhub%2Fclientes'
+
 describe('hub · a conta desativada no chamarApi', () => {
 	it('403 CONTA_DESATIVADA leva ao aviso, por replace, sem encerrar a sessão', async () => {
 		await expect(chamarApi('/hub/corretor/clientes')).rejects.toMatchObject({ codigo: 'CONTA_DESATIVADA' })
 		await umaVolta()
-		expect(destinos).toEqual(['/dwhub/conta-desativada'])
+		expect(destinos).toEqual([AVISO_DE_CLIENTES])
 		expect(saidas).toBe(0)
 		expect(levaAoAvisoDaContaDesativada()).toBe(true)
+	})
+
+	it('o destino leva a query da tela, e o início do Hub não vira parâmetro', async () => {
+		busca = '?aba=NOVO'
+		await expect(chamarApi('/hub/corretor/clientes')).rejects.toMatchObject({ codigo: 'CONTA_DESATIVADA' })
+		reiniciarTravaDeSaidaParaTeste()
+		pagina = '/dwhub'
+		busca = ''
+		await expect(chamarApi('/hub/corretor/clientes')).rejects.toMatchObject({ codigo: 'CONTA_DESATIVADA' })
+		await umaVolta()
+		expect(destinos).toEqual([
+			'/dwhub/conta-desativada?destino=%2Fdwhub%2Fclientes%3Faba%3DNOVO',
+			'/dwhub/conta-desativada',
+		])
 	})
 
 	it('401 segue no caminho da sessão encerrada: sai e vai ao login com a tela de onde saiu', async () => {
@@ -109,7 +130,7 @@ describe('hub · a conta desativada no chamarApi', () => {
 			chamarApi('/hub/corretor/clientes'),
 		])
 		await umaVolta()
-		expect(destinos).toEqual(['/dwhub/conta-desativada'])
+		expect(destinos).toEqual([AVISO_DE_CLIENTES])
 		expect(saidas).toBe(0)
 	})
 })
@@ -118,7 +139,7 @@ describe('hub · a conta desativada no buscarArquivo', () => {
 	it('403 CONTA_DESATIVADA leva ao aviso', async () => {
 		await expect(abrirArquivo('/documentos/d1/arquivo')).rejects.toMatchObject({ codigo: 'CONTA_DESATIVADA' })
 		await umaVolta()
-		expect(destinos).toEqual(['/dwhub/conta-desativada'])
+		expect(destinos).toEqual([AVISO_DE_CLIENTES])
 		expect(saidas).toBe(0)
 	})
 
@@ -140,7 +161,7 @@ describe('hub · a conta desativada no buscarArquivo', () => {
 		await expect(abrirArquivo('/documentos/d1/arquivo')).rejects.toMatchObject({ status: 403 })
 		await Promise.allSettled([chamarApi('/hub/corretor/visao-geral'), abrirArquivo('/documentos/d2/arquivo')])
 		await umaVolta()
-		expect(destinos).toEqual(['/dwhub/conta-desativada'])
+		expect(destinos).toEqual([AVISO_DE_CLIENTES])
 		expect(saidas).toBe(0)
 	})
 })

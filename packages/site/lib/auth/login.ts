@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { lerPerfilSemCache, type PerfilSemCache, sessaoDoNavegador } from '../hub/api'
 import { obterClienteAuth } from './cliente'
 import { EXIGIR_2FA } from './config'
 import { comDestino } from './destino'
@@ -7,12 +8,20 @@ import { type AuthErrors, traduzirErroAuth } from './erros'
 /** Para onde vai quem tem sessão: o Hub, o código do 2FA ou a ativação do 2FA. */
 export type RumoDaSessao = 'liberado' | 'duas-etapas' | 'ativar-duas-etapas'
 
+/** O login tem um rumo a mais: a conta desativada vai ao aviso, antes do 2FA (D-15). */
+export type RumoDoLogin = RumoDaSessao | 'conta-desativada'
+
 /** O guard do Hub ainda tem um rumo a mais: sem sessão, o login. */
-export type RumoDoHub = RumoDaSessao | 'login'
+export type RumoDoHub = RumoDoLogin | 'login'
 
-export type ResultadoEntrar = { sucesso: true; rumo: RumoDaSessao } | { sucesso: false; erro: AuthErrors }
+export type ResultadoEntrar = { sucesso: true; rumo: RumoDoLogin } | { sucesso: false; erro: AuthErrors }
 
-type Dependencias = { cliente?: SupabaseClient; exigir2fa?: boolean }
+type Dependencias = {
+	cliente?: SupabaseClient
+	exigir2fa?: boolean
+	/** A leitura de `/equipe/me` logo depois da senha (D-15); só o teste troca. */
+	lerPerfil?: () => Promise<PerfilSemCache<unknown>>
+}
 
 type NivelDaSessao = { currentLevel: string | null; nextLevel: string | null }
 
@@ -25,11 +34,18 @@ export function rumoDaSessao(nivel: NivelDaSessao): RumoDaSessao {
 	return nivel.currentLevel === 'aal1' ? 'duas-etapas' : 'liberado'
 }
 
+/**
+ * O prazo da leitura de `/equipe/me` logo depois da senha (D-15). Mais curto que o do aviso (15 s): com a API
+ * fora do ar, quem entra segue o rumo de hoje em até 5 s, em vez de esperar no "Entrando…".
+ */
+export const PRAZO_DA_LEITURA_NO_LOGIN_MS = 5_000
+
 /** As telas de entrada de cada rumo, em literal para o `rotasDoHub.test.ts` conferir que existem. */
 const ENTRADA_DO_RUMO: Record<Exclude<RumoDoHub, 'liberado'>, string> = {
 	login: '/dwhub/login',
 	'duas-etapas': '/dwhub/duas-etapas',
 	'ativar-duas-etapas': '/dwhub/ativar-duas-etapas',
+	'conta-desativada': '/dwhub/conta-desativada',
 }
 
 /** A tela de cada rumo, levando o destino adiante. `liberado` é o próprio destino. */
@@ -49,16 +65,30 @@ export function telaDoRumo(rumo: RumoDoHub, destino: string): string {
  * abrir a sessão do enroll da 04b, e ignora o rumo: o passo seguinte dele já é ativar o fator.
  *
  * Com o 2FA desligado (`NEXT_PUBLIC_EXIGIR_2FA`), o nível nem é lido: entra direto, como antes.
- * `cliente` e `exigir2fa` são para o teste; a tela não os passa.
+ *
+ * Antes de tudo isso, a conta desativada (D-15, task 106.9): logo depois da senha o login lê `/equipe/me`
+ * (a API responde `CONTA_DESATIVADA` em aal1 também), e com esse código vai direto ao aviso, sem cadastrar
+ * nem pedir o segundo fator: obrigar a cadastrar um fator numa conta desativada é pior que mostrar o aviso a
+ * quem só tem a senha. Qualquer outro resultado da leitura (falha, rede, perfil) segue o rumo de hoje.
+ * `cliente`, `exigir2fa` e `lerPerfil` são para o teste; a tela não os passa.
  */
 export async function entrar(
 	{ email, senha }: { email: string; senha: string },
-	{ cliente, exigir2fa = EXIGIR_2FA }: Dependencias = {},
+	{ cliente, exigir2fa = EXIGIR_2FA, lerPerfil }: Dependencias = {},
 ): Promise<ResultadoEntrar> {
 	const supabase = cliente ?? obterClienteAuth()
 	const { error } = await supabase.auth.signInWithPassword({ email, password: senha })
 
 	if (error) return { sucesso: false, erro: traduzirErroAuth(error) }
+
+	// a sessão de quem acabou de entrar, com o prazo do login: a API fora do ar não segura o "Entrando…"
+	const ler =
+		lerPerfil ??
+		(() =>
+			lerPerfilSemCache({ sessao: () => sessaoDoNavegador(supabase), prazoMs: PRAZO_DA_LEITURA_NO_LOGIN_MS }))
+	// `lerPerfilSemCache` não rejeita; o `catch` é para o leitor trocado não prender o login
+	const lido = await ler().catch((): PerfilSemCache<unknown> => ({ tipo: 'falha', email: null }))
+	if (lido.tipo === 'conta-desativada') return { sucesso: true, rumo: 'conta-desativada' }
 
 	if (!exigir2fa) return { sucesso: true, rumo: 'liberado' }
 

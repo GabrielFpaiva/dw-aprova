@@ -1,15 +1,25 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { obterClienteAuth } from '../../../lib/auth/cliente'
+import { destinoDaBusca } from '../../../lib/auth/destino'
 import { sair } from '../../../lib/auth/sair'
-import { lerPerfilSemCache, type PerfilSemCache } from '../../../lib/hub/api'
-import { ContaDesativada, rumoDoAviso, type SituacaoDoAviso } from './ContaDesativada'
+import { lerPerfilSemCache } from '../../../lib/hub/api'
+import {
+	type AcaoDoAviso,
+	abrirAviso,
+	ContaDesativada,
+	focaNoTitulo,
+	type SituacaoDoAviso,
+	saidaDoAviso,
+} from './ContaDesativada'
 
 /**
  * O aviso da conta desativada (task 106.9). O Hub manda para cá quem recebe o 403 `CONTA_DESATIVADA`
- * (`lib/hub/api.ts`), e a tela confere por conta própria, com `lerPerfilSemCache`: pelo `chamarApi`, o
- * 403 que ela mesma recebe a recarregaria sem fim. Reativada, vai ao Hub; sem sessão, ao login; e só
- * fica aqui quem a API diz que está desativado.
+ * (`lib/hub/api.ts`), com a tela de onde a pessoa saiu em `?destino=`, e a tela confere por conta própria,
+ * com `lerPerfilSemCache`: pelo `chamarApi`, o 403 que ela mesma recebe a recarregaria sem fim. Reativada,
+ * vai ao destino; sem sessão, ao login com o destino; e só fica aqui quem a API diz que está desativado,
+ * já com a sessão local encerrada (D-14, `abrirAviso`).
  *
  * `location.replace`, como no "Sair" (`lib/auth/sair.ts`): a página recarrega, e voltar não traz o aviso.
  */
@@ -17,37 +27,53 @@ export default function ContaDesativadaPage() {
 	const [situacao, setSituacao] = useState<SituacaoDoAviso>('carregando')
 	const [email, setEmail] = useState<string | null>(null)
 	const [tentativa, setTentativa] = useState(0)
-	const [saindo, setSaindo] = useState(false)
+	// "Sair" e "Tentar de novo" passam pela mesma trava: com uma em voo, a outra não age (§3). O ref decide
+	// no clique, sem esperar o render; o estado só pinta os botões.
+	const emVoo = useRef<AcaoDoAviso | null>(null)
+	const [acaoEmVoo, setAcaoEmVoo] = useState<AcaoDoAviso | null>(null)
+	const [focarTitulo, setFocarTitulo] = useState(false)
+
+	function travar(acao: AcaoDoAviso | null) {
+		emVoo.current = acao
+		setAcaoEmVoo(acao)
+	}
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `tentativa` é o gatilho do "Tentar de novo"
 	useEffect(() => {
 		let cancelado = false
-		lerPerfilSemCache()
-			// ela não rejeita (a falha vem como `tipo: 'falha'`), mas a tela não pode ficar no "Carregando…"
-			.catch((): PerfilSemCache<unknown> => ({ tipo: 'falha', email: null }))
-			.then(lido => {
-				if (cancelado) return
-				const rumo = rumoDoAviso(lido)
-				if ('ir' in rumo) {
-					window.location.replace(rumo.ir)
-					return
-				}
-				setEmail(rumo.email)
-				setSituacao(rumo.mostrar)
-			})
+		const destino = destinoDaBusca(window.location.search)
+		abrirAviso(destino, {
+			ler: () => lerPerfilSemCache(),
+			encerrarSessaoLocal: () => obterClienteAuth().auth.signOut({ scope: 'local' }),
+		}).then(rumo => {
+			// quem já clicou em "Sair" vai ao login: a leitura que chega depois não o leva a outro lugar
+			if (cancelado || emVoo.current === 'sair') return
+			if ('ir' in rumo) {
+				window.location.replace(rumo.ir)
+				return
+			}
+			setEmail(rumo.email)
+			setSituacao(rumo.mostrar)
+			// o "Tentar de novo" que volta com a conta desativada some com o foco: ele vai ao título
+			setFocarTitulo(focaNoTitulo(emVoo.current, rumo.mostrar))
+			travar(null)
+		})
 		return () => {
 			cancelado = true
 		}
 	}, [tentativa])
 
 	function aoSair() {
-		if (saindo) return
-		setSaindo(true)
-		void sair()
+		if (emVoo.current) return
+		travar('sair')
+		const { encerrarSessao, ir } = saidaDoAviso(situacao, destinoDaBusca(window.location.search))
+		if (encerrarSessao) void sair(ir)
+		else window.location.replace(ir)
 	}
 
 	function aoTentarDeNovo() {
-		setSituacao('carregando')
+		if (emVoo.current) return
+		travar('tentar')
 		setTentativa(t => t + 1)
 	}
 
@@ -55,9 +81,10 @@ export default function ContaDesativadaPage() {
 		<ContaDesativada
 			situacao={situacao}
 			email={email}
-			saindo={saindo}
+			emVoo={acaoEmVoo}
 			aoSair={aoSair}
 			aoTentarDeNovo={aoTentarDeNovo}
+			focarTitulo={focarTitulo}
 		/>
 	)
 }
