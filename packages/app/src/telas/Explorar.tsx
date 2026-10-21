@@ -1,4 +1,5 @@
 import { FileText, Hourglass, type LucideIcon, MessageCircle, Search, ShieldCheck } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import type { ItemDaVitrine } from '../api/tipos'
 import { filtrarPorBairro } from '../lib/busca'
 import { cliqueSimples } from '../lib/clique'
@@ -42,51 +43,71 @@ export const caminhoDoImovel = (id: string) => `/imoveis/${encodeURIComponent(id
 /**
  * 13 · Explorar (`m4I76`) e as variantes com a faixa (`b5q7L`, `pTiTg`, `t29Pre`, `c3IGs`, `hD8oM`): a saudação sem nome (o cadastro não tem), a busca por
  * bairro e a lista de cartões de largura cheia, sem preço, estágio nem selo (a vitrine não traz nenhum, Ruling da PR
- * B). O cabeçalho e a busca ficam; a lista rola por baixo deles, até a barra de baixo.
+ * B). O cabeçalho, a faixa e a busca ficam presos no topo e a lista passa por baixo deles, até a barra de baixo, nos dois
+ * tamanhos. No celular quem rola é a lista (`.miolo-que-rola`); no computador (task 106.2) rola o documento, o
+ * cabeçalho fica `sticky` (`.topo-preso`) e a altura dele vai para `--altura-do-topo`, que o `scroll-padding-top` do
+ * documento usa para o foco do teclado não ficar atrás dele.
  */
 export function Explorar({ itens, busca, aoBuscar, faixa, aoAgirNaFaixa, aoAbrir, aoIrPara }: Props) {
+	const topo = useRef<HTMLElement>(null)
+	// a faixa entra e sai com o estado da jornada, e o texto dela quebra de um jeito em cada largura: mede sempre
+	useEffect(() => {
+		const el = topo.current
+		if (!el || typeof ResizeObserver === 'undefined') return
+		const raiz = document.documentElement
+		const medir = () => raiz.style.setProperty('--altura-do-topo', `${el.getBoundingClientRect().height}px`)
+		medir()
+		const observador = new ResizeObserver(medir)
+		observador.observe(el)
+		return () => {
+			observador.disconnect()
+			raiz.style.removeProperty('--altura-do-topo')
+		}
+	}, [])
 	const visiveis = itens ? filtrarPorBairro(itens, busca) : []
 	const buscando = busca.trim() !== ''
 	return (
 		<main className="tela-da-janela topo-seguro flex h-full flex-col bg-bg-warm">
-			<div className="px-6 pt-1">
-				<h1 className="font-bold text-ink text-saudacao">Olá!</h1>
-			</div>
-			{faixa && (
-				<div className="px-6 pt-3.5">
-					<Aviso
-						icone={DESENHO_DA_FAIXA[faixa].icone}
-						tom={DESENHO_DA_FAIXA[faixa].tom}
-						acao={
-							DESENHO_DA_FAIXA[faixa].acao &&
-							aoAgirNaFaixa && (
-								<button
-									type="button"
-									onClick={aoAgirNaFaixa}
-									className="self-start font-extrabold text-corpo text-warn-text leading-natural"
-								>
-									{DESENHO_DA_FAIXA[faixa].acao}
-								</button>
-							)
-						}
-					>
-						{TEXTO_DA_FAIXA[faixa]}
-					</Aviso>
+			<header ref={topo} className="topo-preso shrink-0">
+				<div className="px-6 pt-1">
+					<h1 className="font-bold text-ink text-saudacao">Olá!</h1>
 				</div>
-			)}
-			<div className="px-6 pt-4.5">
-				<label className="flex h-13 items-center gap-2.5 rounded-campo bg-surface-warm px-4 focus-within:outline-2 focus-within:outline-navy">
-					<Search size={20} aria-hidden="true" className="shrink-0 text-ink-mute" />
-					<input
-						type="search"
-						aria-label="Buscar por bairro"
-						placeholder="Buscar por bairro"
-						value={busca}
-						onChange={e => aoBuscar(e.target.value)}
-						className="min-w-0 flex-1 bg-transparent text-apoio text-ink leading-natural outline-none placeholder:text-ink-mute"
-					/>
-				</label>
-			</div>
+				{faixa && (
+					<div className="px-6 pt-3.5">
+						<Aviso
+							icone={DESENHO_DA_FAIXA[faixa].icone}
+							tom={DESENHO_DA_FAIXA[faixa].tom}
+							acao={
+								DESENHO_DA_FAIXA[faixa].acao &&
+								aoAgirNaFaixa && (
+									<button
+										type="button"
+										onClick={aoAgirNaFaixa}
+										className="self-start font-extrabold text-corpo text-warn-text leading-natural"
+									>
+										{DESENHO_DA_FAIXA[faixa].acao}
+									</button>
+								)
+							}
+						>
+							{TEXTO_DA_FAIXA[faixa]}
+						</Aviso>
+					</div>
+				)}
+				<div className="px-6 pt-4.5">
+					<label className="flex h-13 items-center gap-2.5 rounded-campo bg-surface-warm px-4 focus-within:outline-2 focus-within:outline-navy">
+						<Search size={20} aria-hidden="true" className="shrink-0 text-ink-mute" />
+						<input
+							type="search"
+							aria-label="Buscar por bairro"
+							placeholder="Buscar por bairro"
+							value={busca}
+							onChange={e => aoBuscar(e.target.value)}
+							className="min-w-0 flex-1 bg-transparent text-apoio text-ink leading-natural outline-none placeholder:text-ink-mute"
+						/>
+					</label>
+				</div>
+			</header>
 			<section
 				aria-labelledby="titulo-da-lista"
 				className="miolo-que-rola flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto pt-5.5"
