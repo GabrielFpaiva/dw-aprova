@@ -1,0 +1,115 @@
+import type { ProcessosDoCorrespondente, UsuarioRepository } from '@equipe/repositories'
+import { escolherCorrespondente, segueNaFila } from '@equipe/usecases/EscolherCorrespondente'
+import { PreAnalise } from '@pre-analise/entities'
+import type { PreAnaliseRepository } from '@pre-analise/repositories'
+import type { Transaction } from '@shared/types/UnitOfWork'
+import { fatosDaPreAnalise, type RepositoriosDosFatos } from './fatosDaPreAnalise'
+import { decidirPreAnalise, preAnaliseAberta } from './preAnaliseAberta'
+
+export interface RepositoriosDaReavaliacao extends RepositoriosDosFatos {
+	preAnalises: PreAnaliseRepository
+	usuarios: UsuarioRepository
+	processosDoCorrespondente: ProcessosDoCorrespondente
+}
+
+/**
+ * Quem tinha e quem ficou com o **acesso** da pré-análise nesta chamada: o correspondente dela enquanto aberta, nulo
+ * quando ela não existe, está encerrada ou é órfã. É o que a trilha (E-12) e o aviso da troca (E-10) leem: antes
+ * diferente de depois é troca; reabrir com o mesmo é troca (ele volta a ter acesso).
+ *
+ * `ficouOrfa`: esta chamada deixou a pré-análise aberta sem correspondente (abriu ou reabriu sem ninguém disponível).
+ * A órfã que já era órfã e segue igual não conta: o aviso ao Gerente é do nascimento (E-3b).
+ */
+export interface TrocaDaPreAnalise {
+	correspondenteAntes: string | null
+	correspondenteDepois: string | null
+	ficouOrfa: boolean
+}
+
+const comAcesso = (pa: PreAnalise | null): string | null => (pa?.aberta ? pa.correspondenteId : null)
+
+const semTroca = (pa: PreAnalise | null): TrocaDaPreAnalise => ({
+	correspondenteAntes: comAcesso(pa),
+	correspondenteDepois: comAcesso(pa),
+	ficouOrfa: false,
+})
+
+/**
+ * A única função que as escritas da lista do E-4 chamam, dentro da transação delas e antes do `auditar`. Nunca lança
+ * por falta de correspondente: sem ninguém disponível, a pré-análise fica órfã (E-3b).
+ *
+ * Na ordem da E-9 (`usuario` sempre antes de `pre_analise`, e a `pre_analise` por último):
+ * 1. lê a pré-análise sem trava, e os fatos (`fatosDaPreAnalise`);
+ * 2. decide (`decidirPreAnalise`); na reabertura de quem tinha correspondente, confere se ele segue na fila com
+ *    `for share` na linha dele (a saída dele espera, ou chegou antes e ele não segue);
+ * 3. se precisa escolher (abrir, reabrir sem o mesmo, ou dar dono à órfã aberta — E-3, mantida na E-3b), escolhe
+ *    (`escolherCorrespondente`, que trava o escolhido com `for share`); a órfã sem ninguém disponível fica como está;
+ * 4. trava a pré-análise e **reconfere**: se o correspondente ou o estado mudou desde a leitura (uma porta puxou a
+ *    órfã, E-3b; outra escrita reavaliou), não grava — quem mudou já decidiu com o que viu;
+ * 5. grava.
+ *
+ * Sem linha, cria (E-4, E-13) pelo `criarSeAusente`: se outra transação criou no meio, a dela fica.
+ */
+export async function reavaliarPreAnalise(
+	repos: RepositoriosDaReavaliacao,
+	clienteId: string,
+	tx: Transaction,
+	agora: Date = new Date(),
+): Promise<TrocaDaPreAnalise> {
+	const lida = await repos.preAnalises.findDoCliente(clienteId, tx)
+	const deveEstarAberta = preAnaliseAberta(await fatosDaPreAnalise(repos, clienteId, tx))
+
+	const anterior = lida !== null && !lida.aberta && deveEstarAberta ? lida.correspondenteId : null
+	const oMesmoSegue = anterior !== null && (await segueNaFila(repos.usuarios, anterior, tx))
+	const decisao = decidirPreAnalise(
+		lida && { aberta: lida.aberta, correspondenteId: lida.correspondenteId },
+		deveEstarAberta,
+		oMesmoSegue,
+	)
+	if (decisao === 'NADA') return semTroca(lida)
+
+	const escolhido =
+		decisao === 'REABRIR_COM_O_MESMO'
+			? anterior
+			: decisao === 'ENCERRAR'
+				? null
+				: await escolherCorrespondente(
+						{ usuarios: repos.usuarios, processos: repos.processosDoCorrespondente },
+						{},
+						tx,
+					)
+
+	// A órfã sem ninguém disponível segue como está: nada a travar nem a gravar, e não é órfã nova.
+	if (decisao === 'ATRIBUIR_ORFA' && escolhido === null) return semTroca(lida)
+
+	if (decisao === 'ABRIR') {
+		const nova = PreAnalise.abrir({ clienteId, correspondenteId: escolhido, agora })
+		if (!(await repos.preAnalises.criarSeAusente(nova, tx))) {
+			return semTroca(await repos.preAnalises.findDoClienteForUpdate(clienteId, tx))
+		}
+		return { correspondenteAntes: null, correspondenteDepois: escolhido, ficouOrfa: escolhido === null }
+	}
+
+	const travada = await repos.preAnalises.findDoClienteForUpdate(clienteId, tx)
+	if (
+		travada === null ||
+		lida === null ||
+		travada.correspondenteId !== lida.correspondenteId ||
+		travada.aberta !== lida.aberta
+	) {
+		return semTroca(travada)
+	}
+
+	const antes = comAcesso(travada)
+	if (decisao === 'ENCERRAR') travada.encerrar(agora)
+	else if (decisao === 'ATRIBUIR_ORFA' && escolhido !== null) travada.atribuir(escolhido)
+	else travada.reabrir(escolhido, agora)
+	await repos.preAnalises.save(travada, tx)
+
+	const depois = comAcesso(travada)
+	return {
+		correspondenteAntes: antes,
+		correspondenteDepois: depois,
+		ficouOrfa: travada.aberta && depois === null,
+	}
+}

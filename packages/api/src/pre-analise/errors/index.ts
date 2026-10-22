@@ -1,0 +1,1 @@
+export type DomainErrors = 'TRANSICAO_INVALIDA' | 'PRE_ANALISE_CORROMPIDA'
