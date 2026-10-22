@@ -10,7 +10,7 @@ const ABAS: { aba: Aba; rotulo: string; caminho: string; icone: LucideIcon }[] =
 ]
 
 /**
- * `C2 · Tab Bar` (`zr7Nu`), as três abas ativas (task 31). São links: com Ctrl ou o botão do meio abrem noutra aba,
+ * `C2 · Tab Bar` (`zr7Nu`), as três abas ativas (task 31); a ativa é a pílula cheia em `green-dark` (task 109). São links: com Ctrl ou o botão do meio abrem noutra aba,
  * como qualquer link; o clique simples troca a rota sem empilhar (`irParaAba`). A aba da rota leva `aria-current`. O pen
  * não tem a aba Notificações (fora da 31, decisão 4).
  */
@@ -32,9 +32,9 @@ export function BarraDeBaixo({ ativa, aoIr }: { ativa: Aba; aoIr: (caminho: stri
 							e.preventDefault()
 							if (!atual) aoIr(caminho)
 						}}
-						className={`flex flex-1 flex-col items-center gap-1.25 rounded-campo px-2 py-1.75 ${atual ? 'bg-green-soft text-green-dark' : 'text-ink-mute'}`}
+						className={`flex flex-1 flex-col items-center gap-1.25 rounded-aba px-2 py-1.75 ${atual ? 'bg-green-dark text-surface' : 'text-ink-mute'}`}
 					>
-						<Icone size={20} aria-hidden="true" />
+						<Icone size={24} aria-hidden="true" />
 						<span className={`text-aba ${atual ? 'font-extrabold' : 'font-medium'}`}>{rotulo}</span>
 					</a>
 				)

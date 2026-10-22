@@ -79,15 +79,6 @@ body,
 	padding-bottom: env(safe-area-inset-bottom);
 }
 
-/*
- * O CTA do pen (`C2 · Botao`, 342 × 60): o degradê lima → verde a 120° no espaço normalizado do quadro. Levado a
- * pixels num botão de 342 × 60, o eixo fica a 197° do CSS (quase vertical: o verde embaixo e à esquerda), e as cores
- * puras ficam a 13% e 89% da linha do CSS (medido no alvo exportado da `cRRk4`).
- */
-.bg-cta {
-	background-image: linear-gradient(197deg, #97d700 13%, #2e9d45 89%);
-}
-
 /* Os tamanhos do pen que só o explorar, o detalhe e o interesse usam (PR E). */
 @theme {
 	--text-preco: 36px;
@@ -117,6 +108,14 @@ body,
 	--radius-cartao: 22px;
 	--radius-dialogo: 20px;
 	--shadow-cartao: 0 5px 18px #14213a20;
+	/* a identidade nova (task 109): o topo colorido (`raio-topo`), a busca (`raio-busca`), a aba ativa e a sombra da busca */
+	--radius-topo: 36px;
+	--radius-busca: 20px;
+	--radius-aba: 20px;
+	--shadow-busca: 0 6px 20px #14213a24;
+	--text-boas-vindas: 30px;
+	--text-boas-vindas--line-height: 1.12;
+	--text-boas-vindas--letter-spacing: -0.6px;
 	/* o fundo atrás do diálogo do 17: `#2B2823` a 70% */
 	--color-veu: #2b2823b3;
 }
