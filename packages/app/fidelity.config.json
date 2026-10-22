@@ -11,6 +11,8 @@
 	"groups": {
 		"app-entrada": [
 			{ "node": "vHulV", "label": "01 · Abertura" },
+			{ "node": "bdOz1", "label": "01 · Abertura — página 2 (documentos)" },
+			{ "node": "NO70V", "label": "01 · Abertura — página 3 (corretor)" },
 			{ "node": "qBToN", "label": "01 · Abertura — sessão terminou" },
 			{ "node": "oG4QT", "label": "03 · Consentimento" },
 			{ "node": "q8S1BS", "label": "03 · Consentimento — termos mudaram" },
