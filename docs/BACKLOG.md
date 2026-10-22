@@ -294,7 +294,7 @@ num comentário de cada task no ClickUp.
 | 112 | [App do cliente · Sino de notificações no Explorar](https://app.clickup.com/t/86e3upprh) | Cauet | aberta, Sprint Atual (21/10): redesenho do app, pen primeiro |
 | 113 | [App do cliente · Três pontinhos do início funcionais](https://app.clickup.com/t/86e3upprj) | Cauet | ✅ #324 (22/10) |
 | 114 | [App do cliente · Saudação com nome e frase digitada](https://app.clickup.com/t/86e3upprm) | Cauet | aberta, Sprint Atual (21/10): redesenho do app, pen primeiro |
-| 115 | [App do cliente · Ícone do assistente no detalhe do imóvel](https://app.clickup.com/t/86e3upprn) | Gabriel | aberta, Sprint Atual (21/10): redesenho do app, pen primeiro |
+| 115 | [App do cliente · Ícone do assistente no detalhe do imóvel](https://app.clickup.com/t/86e3upprn) | Gabriel | ✅ #330 (22/10) |
 | 116 | [App do cliente · Meu perfil](https://app.clickup.com/t/86e3upprp) | Gabriel | ✅ #328 (22/10) |
 | 117 | [App do cliente · Minha compra](https://app.clickup.com/t/86e3upprw) | Cauet | aberta, Sprint Atual (21/10): redesenho do app, pen primeiro |
 | 31 | [App · Catálogo, interesse, acompanhamento e push](https://app.clickup.com/t/86e34a90r) | Gabriel · ✅ entregue em 20/10: leituras do app e o "Sair" na API (#289), Meus documentos na API (#291) e as corridas dela (#296), o desenho (#295), Minha compra, Perfil e "Sair" no app (#302), Meus documentos no app (#303), o push de visita atrás da flag (#304) e a compra entregue que voltou a aparecer (#305). Ficou fora: a aba Notificações, push além da visita, a preferência de aviso na API, web push e iOS, documento personalizado pelo app e a validade do comprovante. Para ligar o push, ver a 30 |
