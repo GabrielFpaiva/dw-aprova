@@ -593,6 +593,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   com o "Entrar" a caminho, o "Reenviar" trocava o código que estava sendo verificado. Ações que mexem no mesmo
   recurso (o desafio) passam pela mesma trava, e a tela deixa a outra sem ação (`aria-disabled`) enquanto uma está
   em voo. *Review da #285, tela do código.*
+- **Releitura depois de recusa ou de 500 pós-commit que não confere se releu.** O `recarregar` passa pelo
+  `relerSemRepetir`, que engole a falha: o botão voltava a ligar sobre a tela velha, com "Confira a tela" mandando
+  conferir o que não foi relido. Depois de recusa ou de `aAcaoPodeTerAcontecido`, a releitura que decide se o
+  primário volta usa `recarregarComResultado()`; com `false`, o primário fica fora e o texto ganha "Atualize a
+  página para ver a situação de agora." (`textoSemReleitura`). Procure a classe em todas as ações da tela e nas
+  irmãs que chamam a mesma rota. *Review da #322, B16 "Iniciar negociação" e B10.*
 
 ### 4. Instrução que o usuário não consegue seguir
 
