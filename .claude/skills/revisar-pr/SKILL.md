@@ -622,6 +622,14 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   ligada para sempre e os outros links ficavam mudos, sem aviso. Quando a escrita provavelmente aconteceu e o resultado
   aparece em outra tela, siga o caminho do sucesso (relê e navega, com o texto que não convida a repetir); quando a
   tela mostra o resultado, relê e deixe a leitura decidir o botão. *Review da #322, B10.*
+- **Ação de escrita que confia numa leitura que pode ter ficado velha.** O botão que age sozinho porque a leitura disse
+  "só há um" (o interesse único da B16) manda à API o id que justificou a ação, e a API confere na transação que ainda é
+  assim (409 próprio se não for); sem isso, outra aba muda o dado e a ação abre o alvo errado sem confirmação.
+  *Codex na #332, `AbrirNegociacaoDireta`.*
+- **Retorno antecipado de estado (vazio, espera) que descarta o erro da ação.** A releitura legítima depois da recusa
+  pode levar a tela a um estado que retorna antes do `ErroFlutuante` (a B10 vazia, o card da pré-aprovação): o texto
+  da recusa some. E o texto mantido de propósito durante um estado precisa sair quando o estado termina, porque a
+  identidade do passo que limpa o erro não vê esse estado. *Codex e review da #332.*
 
 ### 4. Instrução que o usuário não consegue seguir
 
