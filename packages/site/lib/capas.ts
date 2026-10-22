@@ -6,6 +6,18 @@ import { HOME } from './home'
 
 type RotaDaBarra = (typeof NAVEGACAO)[number]['href']
 
+/** Largura e altura, em px do arquivo, de cada foto de capa: o `sizes` depende da proporção dela
+ * (`tamanhosDaFoto`). O `capas.test.ts` confere com o arquivo; foto nova entra aqui. */
+export const DIMENSOES_DAS_FOTOS = {
+	'/empreendimentos/capa-piscina-e-blocos.jpg': { largura: 1440, altura: 1920 },
+	'/empreendimentos/capa-pergolado-e-fachada.jpg': { largura: 1440, altura: 1920 },
+	'/empreendimentos/como-funciona-abertura.jpg': { largura: 1080, altura: 1440 },
+	'/empreendimentos/duvidas-piscina-e-espreguicadeiras.jpg': { largura: 1440, altura: 1015 },
+	'/empreendimentos/colaboradores-redario.jpg': { largura: 1440, altura: 1919 },
+} as const
+
+export type FotoDaCapa = keyof typeof DIMENSOES_DAS_FOTOS
+
 /**
  * A foto que abre cada rota da barra.
  *
@@ -22,21 +34,61 @@ export const CAPA_DA_ROTA = {
 	'/como-funciona': COMO_FUNCIONA.midia.abertura,
 	'/colaboradores': MIDIA_COLABORADORES,
 	'/duvidas': MIDIA_DUVIDAS,
-} as const satisfies Record<RotaDaBarra, string>
+} as const satisfies Record<RotaDaBarra, FotoDaCapa>
 
-/** A capa ocupa a largura da tela: as capas internas e o aquecimento delas leem daqui. */
+/** A largura da tela: o padrão da `FotoDeCapa`. As capas em caixa retrato passam o seu
+ * (`tamanhosDaFoto`), porque nelas a foto é desenhada mais larga que a tela. */
 export const TAMANHOS_DA_CAPA = '100vw'
 
 /**
- * O hero também cobre a tela, mas no celular de densidade 3 o `100vw` escolhia o candidato de 1200 w
- * (390 × 3 = 1170), 195,8 KB que dividiam 1,6 Mbps com o resto da home: o LCP medido em 22/10 foi
- * ~3 420 ms, contra a meta de 2 500. Com 67vw ali, o navegador pede o de 828 w (261 × 3 = 784),
- * densidade efetiva de ~2, sob o véu navy. Densidade 2 (780 → 828 w) e desktop (100vw) não mudam;
- * o navegador que não entender o `resolution` cai no `100vw`. O `quality` menor ficou de fora: o
- * Next 16 só aceita os `images.qualities` do config (padrão `[75]`), e cada valor novo é mais uma
- * variante na cota da Vercel.
+ * Onde a foto fica e a maior escala que ela chega a ter na tela:
+ * - `hero`: `.lp-hero`, `100svh` de altura (piso 600 px), largura da tela; o `mv-zoom` da abertura
+ *   começa em 1,15; o `fotoEscala` do rolar vai a 1,12 em outro momento (só se somariam rolando
+ *   durante os 2,4 s da abertura, e aí o quadro passa de 1,15 por instantes).
+ * - `capa`: `.lp-capa` das rotas internas, `min(100svh, 700px)` abaixo de 820 px (piso 560 px) e
+ *   `100svh` acima; o mesmo `mv-zoom` de 1,15.
+ * - `contato`: `.story-hero` do /contato, `100dvh` de piso; o ken burns termina em 1,1 e fica lá.
  */
-export const TAMANHOS_DO_HERO = '(max-width: 819px) and (min-resolution: 2.5dppx) 67vw, 100vw'
+export type CaixaDaFoto = 'hero' | 'capa' | 'contato'
+
+const AMPLIACAO: Record<CaixaDaFoto, number> = { hero: 1.15, capa: 1.15, contato: 1.1 }
+
+/**
+ * O `sizes` de uma foto de fundo (`fill` + `object-fit: cover`): a largura em que ela é desenhada,
+ * vezes a maior ampliação. Numa caixa mais estreita que a foto (o celular em pé), a foto é desenhada
+ * com a altura da caixa × a proporção dela, mais larga que a tela: o `100vw` de antes pedia um
+ * candidato para 390 px e o espalhava por 633 px (hero, iPhone 390×844) ou 993 px (/duvidas), e a
+ * foto ficava mais borrada que a crua. Onde a caixa é mais larga que a foto, a foto ocupa a largura
+ * da tela: `100vw`.
+ *
+ * Só condição de mídia e `calc` com `vh`, que todo navegador lê (o `max()` no `sizes` passa no
+ * WebKit e no Chromium de hoje, mas o navegador que não o entende cairia no `100vw`). O `vh` é a
+ * altura maior da tela, nunca menor que o `svh` da caixa: erra para o lado da foto mais nítida, e
+ * é o mesmo na capa e no `new Image()` do aquecimento. Os pisos de altura (600 px no hero, 560 px
+ * nas capas) ficam de fora: só pesam em tela mais baixa que eles, e aí o `sizes` pede um pouco menos.
+ *
+ * Com fotos de 1440 px, no celular de densidade 2 ou mais isto pede a foto inteira (o 1920 w, o
+ * maior candidato do `next.config.ts`: o otimizador não amplia), a densidade da crua.
+ */
+export function tamanhosDaFoto(foto: FotoDaCapa, caixa: CaixaDaFoto): string {
+	const { largura, altura } = DIMENSOES_DAS_FOTOS[foto]
+	const ampliacao = AMPLIACAO[caixa]
+	const retrato = `(max-aspect-ratio: ${largura}/${altura}) calc(100vh * ${largura} / ${altura} * ${ampliacao})`
+	if (caixa !== 'capa') return `${retrato}, 100vw`
+	// abaixo de 820 px e com a tela de 700 px ou mais, a caixa para em 700 px: a foto desenhada também
+	const sobOTeto = (700 * largura) / altura
+	const alta = '(max-width: 819px) and (min-height: 700px)'
+	const pedidoSobOTeto = `${Math.ceil(sobOTeto * ampliacao)}px`
+	if (sobOTeto >= 819) return `${alta} ${pedidoSobOTeto}, ${retrato}, 100vw`
+	return `${alta} and (max-width: ${Math.floor(sobOTeto)}px) ${pedidoSobOTeto}, ${alta} 100vw, ${retrato}, 100vw`
+}
+
+/**
+ * O hero, pela regra das capas. Ele já pediu menos no celular de densidade 3 (`67vw`, 828 w, para o
+ * LCP de 22/10): a foto saía mais borrada que a crua da `main` (achado da revisão de 22/10). LCP
+ * contra nitidez é decisão da orquestradora, com o peso de cada candidato na mão.
+ */
+export const TAMANHOS_DO_HERO = tamanhosDaFoto(HOME.hero.foto, 'hero')
 
 export interface CapaOtimizada {
 	src: string
@@ -46,11 +98,11 @@ export interface CapaOtimizada {
 
 /**
  * O que a capa da rota pede ao otimizador, pelo `getImageProps` (o mesmo cálculo do `next/image`
- * `fill` com o `sizes` que a capa desenha: o do hero na home, o de tela cheia nas internas). Nunca a
+ * `fill` com o `sizes` que a capa desenha, o `tamanhosDaFoto` da foto e da caixa dela). Nunca a
  * URL `/_next/image` montada à mão: no Storybook o loader é outro.
  */
 export function capaDaRota(rota: RotaDaBarra): CapaOtimizada {
-	const sizes = rota === '/' ? TAMANHOS_DO_HERO : TAMANHOS_DA_CAPA
+	const sizes = tamanhosDaFoto(CAPA_DA_ROTA[rota], rota === '/' ? 'hero' : 'capa')
 	const { props } = getImageProps({ src: CAPA_DA_ROTA[rota], alt: '', fill: true, sizes })
 	return { src: props.src, srcSet: props.srcSet ?? '', sizes: props.sizes ?? sizes }
 }

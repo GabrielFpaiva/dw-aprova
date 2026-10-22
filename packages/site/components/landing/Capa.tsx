@@ -6,7 +6,7 @@ import { type CSSProperties, useRef, useState } from 'react'
 import { RevelaLinhas } from '@/components/motion/RevelaLinhas'
 import { TexturaDeAbertura } from '@/components/motion/TexturaDeAbertura'
 import { useCapaAoRolar } from '@/components/motion/useCapaAoRolar'
-import { TAMANHOS_DA_CAPA } from '@/lib/capas'
+import { type FotoDaCapa, TAMANHOS_DA_CAPA, tamanhosDaFoto } from '@/lib/capas'
 import type { DoisTons as Texto } from '@/lib/home'
 import { useMovimento } from '@/lib/useMovimento'
 
@@ -56,9 +56,10 @@ export function FotoDeCapa({
  * inteira, o título sobe linha a linha de trás da máscara, e ao rolar a foto vira cartão por
  * baixo da seção seguinte (`useCapaAoRolar`). O véu navy vai dentro do recorte.
  *
- * A foto é a `FotoDeCapa` dentro de `.story-hero-media`, com o `sizes` de tela cheia
- * (`TAMANHOS_DA_CAPA`): o mesmo `srcSet` que a barra aquece nas outras rotas depois do `load`,
- * fora de conexão lenta (`lib/capas.ts`). A troca de rota anima o `.story-hero-copy` em cascata.
+ * A foto é a `FotoDeCapa` dentro de `.story-hero-media`, com o `sizes` da largura em que ela é
+ * desenhada na caixa da capa (`tamanhosDaFoto`): o mesmo `srcSet` e o mesmo `sizes` que a barra
+ * aquece nas outras rotas depois do `load`, fora de conexão lenta (`lib/capas.ts`). A troca de rota
+ * anima o `.story-hero-copy` em cascata.
  */
 export function Capa({
 	id,
@@ -71,7 +72,7 @@ export function Capa({
 	rotulo: string
 	titulo: Texto
 	frase: string
-	foto: string
+	foto: FotoDaCapa
 }) {
 	const movimento = useMovimento()
 	const secao = useRef<HTMLElement>(null)
@@ -86,7 +87,7 @@ export function Capa({
 							className="story-hero-media mv-abre-zoom"
 							style={{ scale: movimento ? rolar.fotoEscala : 1 }}
 						>
-							<FotoDeCapa src={foto} />
+							<FotoDeCapa src={foto} sizes={tamanhosDaFoto(foto, 'capa')} />
 						</motion.div>
 						<div className="lp-capa-veu" />
 					</div>

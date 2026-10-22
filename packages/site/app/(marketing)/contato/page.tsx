@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { FormularioDeCaptura } from '@/components/captura/FormularioDeCaptura'
 import { FotoDeCapa } from '@/components/landing/Capa'
+import { tamanhosDaFoto } from '@/lib/capas'
 import { capturaLigada, TEXTOS_DA_CAPTURA } from '@/lib/captura'
 import { IMAGENS_CAPA } from '@/lib/conteudo'
 
@@ -34,7 +35,7 @@ export default function Contato() {
 			<section className="story-hero captura-hero" aria-labelledby="captura-titulo">
 				{/* otimizada, sem aquecer (o /contato não está na barra); o filtro e o ken burns ficam no div */}
 				<div className="story-hero-media">
-					<FotoDeCapa src={IMAGENS_CAPA[1]} />
+					<FotoDeCapa src={IMAGENS_CAPA[1]} sizes={tamanhosDaFoto(IMAGENS_CAPA[1], 'contato')} />
 				</div>
 				<div className="story-hero-scrim" />
 				<div className="shell captura-grade">

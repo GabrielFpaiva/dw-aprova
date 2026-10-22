@@ -36,6 +36,11 @@ describe('next.config', () => {
 		expect(configDoSite(undefined).images?.remotePatterns).toEqual([])
 	})
 
+	it('o maior candidato é 1920 w: nenhuma foto da landing passa de 1440 px, e 2048 w e 3840 w só repetiriam o arquivo na cota', () => {
+		expect(config.images?.deviceSizes).toEqual([640, 750, 828, 1080, 1200, 1920])
+		expect(config.images?.imageSizes).toBeUndefined()
+	})
+
 	it('o otimizador guarda cada variante por um dia', () => {
 		expect(config.images?.minimumCacheTTL).toBe(86400)
 	})

@@ -54,7 +54,8 @@ export function Hero({ movimento: forcado }: { movimento?: boolean } = {}) {
 						<motion.div className="lp-hero-foto" style={{ scale: movimento ? rolar.fotoEscala : 1 }}>
 							{/* pelo otimizador, com o mesmo srcSet que a barra aquece nas outras rotas depois do
 							    `load`, fora de conexão lenta (`lib/capas.ts`), como as capas das internas; o `sizes`
-							    é o do hero, que no celular de densidade 3 pede um candidato menor (`TAMANHOS_DO_HERO`) */}
+							    é a largura em que a foto é desenhada na caixa do hero, que no celular em pé é mais
+							    larga que a tela (`TAMANHOS_DO_HERO`) */}
 							<FotoDeCapa className="lp-hero-img mv-abre-zoom" src={foto} sizes={TAMANHOS_DO_HERO} />
 						</motion.div>
 						<div className="lp-hero-veu" />

@@ -7,8 +7,13 @@ export const configDoSite = (supabaseUrl: string | undefined): NextConfig => ({
 		// o bucket público dos empreendimentos do projeto Supabase do build; vazio sem a variável
 		// (as fotos da vitrine saem cruas, ver `fotoOtimizavel`). A mesma função gera `IMAGENS_LIBERADAS`.
 		remotePatterns: imagensLiberadas(supabaseUrl),
-		// cada variante fica um dia no cache do otimizador, e não os 60 s do padrão
+		// cada variante fica um dia no cache do otimizador, e não as 4 h (14 400 s) do padrão do Next 16
+		// (`minimumCacheTTL` em `next/dist/shared/lib/image-config.js`)
 		minimumCacheTTL: 86400,
+		// sem os 2048 w e 3840 w do padrão: nenhuma foto da landing passa de 1440 px de largura e o
+		// otimizador não amplia, então 1920, 2048 e 3840 entregam o mesmo arquivo, e cada `w` conta como
+		// uma transformação a mais na cota da Vercel (F-5). Os `imageSizes` ficam no padrão.
+		deviceSizes: [640, 750, 828, 1080, 1200, 1920],
 	},
 	// as fotos cruas de /empreendimentos/* servem o otimizador, o OG da campanha e o fallback do `onError`
 	async headers() {
