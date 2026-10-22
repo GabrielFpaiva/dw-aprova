@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react'
+import { Check } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 
 /**
@@ -33,7 +33,7 @@ export function CaixaDeMarcar({
 					aria-hidden="true"
 					className={`flex size-full items-center justify-center rounded-marca border-2 text-surface peer-focus-visible:outline-2 peer-focus-visible:outline-navy ${marcado ? marcada : 'border-ink bg-bg-warm'}`}
 				>
-					{marcado && <Check size={18} strokeWidth={3} />}
+					{marcado && <Check weight="bold" size={18} />}
 				</span>
 			</span>
 			<span className="text-apoio text-ink">{children}</span>

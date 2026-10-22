@@ -1,4 +1,4 @@
-import { ChevronRight, CircleCheck, type LucideIcon } from 'lucide-react'
+import { CaretRight, CheckCircle, type Icon } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import { ItemDeDocumento, type TomDoDocumento } from './ItemDeDocumento'
 
@@ -9,7 +9,7 @@ type Props = {
 	nome: string
 	situacao: string
 	tom: TomDoDocumento
-	icone?: LucideIcon
+	icone?: Icon
 	/** `seta`: a vaga que se toca; `feito`: o resumo da 05F, com o check verde. */
 	fim?: 'seta' | 'feito'
 	/** Com ele, o cartão é o botão que abre a escolha do arquivo. */
@@ -39,9 +39,10 @@ export function CartaoDeDocumento({
 				<ItemDeDocumento nome={nome} situacao={ocupado ? 'Enviando…' : situacao} tom={tom} icone={icone} />
 			</div>
 			{fim === 'feito' ? (
-				<CircleCheck size={24} aria-hidden="true" className="shrink-0 text-green" />
+				<CheckCircle size={24} aria-hidden="true" className="shrink-0 text-green" />
 			) : (
-				<ChevronRight
+				<CaretRight
+					weight="bold"
 					size={24}
 					aria-hidden="true"
 					className={`shrink-0 ${tom === 'falta' ? 'text-ink-soft' : 'text-ink-mute'}`}

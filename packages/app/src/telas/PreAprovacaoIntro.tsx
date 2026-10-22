@@ -1,4 +1,4 @@
-import { House, ShieldCheck, Wallet } from 'lucide-react'
+import { House, ShieldCheck, Wallet } from '@phosphor-icons/react'
 import { Aviso } from '../ui/Aviso'
 import { Botao } from '../ui/Botao'
 import { ItemDaLista } from '../ui/ItemDaLista'
