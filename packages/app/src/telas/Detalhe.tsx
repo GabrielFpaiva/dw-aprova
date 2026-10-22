@@ -111,7 +111,16 @@ export function Detalhe({ empreendimento: e, faixa, aoVoltar, aoTerInteresse }: 
 							</>
 						)}
 					</div>
-					<div className="pe-seguro flex flex-col items-center gap-2 px-6 pt-3.5 pb-6.5">
+					<div className="pe-seguro relative flex flex-col items-center gap-2 px-6 pt-3.5 pb-6.5">
+						<a
+							href="https://wa.me/558393616031"
+							target="_blank"
+							rel="noreferrer"
+							aria-label="Falar com a assistente da DW no WhatsApp"
+							className="absolute right-4 bottom-20 z-10 block size-18 overflow-hidden rounded-full bg-green-soft shadow-cartao"
+						>
+							<img src="/assistente-dw.png" alt="" className="h-full w-full object-contain" />
+						</a>
 						<Botao onClick={aoTerInteresse}>Tenho interesse</Botao>
 					</div>
 				</>
