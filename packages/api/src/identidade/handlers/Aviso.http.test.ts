@@ -2,6 +2,8 @@ import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
+import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { INSTANCE_REGISTRY as FINANCIAMENTO_REGISTRY } from '@financiamento/registry'
 import { INSTANCE_REGISTRY } from '@identidade/registry'
 import { SessaoDeIdentidadeRepository } from '@identidade/repositories'
 import { AbrirSessaoDeIdentidade } from '@identidade/usecases'
@@ -10,6 +12,8 @@ import { Jornada } from '@jornada/entities'
 import { EstadoJornada } from '@jornada/enums'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
+import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
+import { INSTANCE_REGISTRY as PRE_ANALISE_REGISTRY } from '@pre-analise/registry'
 import type { HonoEnv } from '@shared/http/HonoEnv'
 import { createRouter } from '@shared/http/Router'
 import {
@@ -52,6 +56,11 @@ describe('POST /webhooks/didit', () => {
 				JORNADA_REGISTRY,
 				DOCUMENTO_REGISTRY,
 				INSTANCE_REGISTRY,
+				// a decisão reavalia a pré-análise (task 106.5): os repositórios da escolha e dos fatos
+				EQUIPE_REGISTRY,
+				NEGOCIACAO_REGISTRY,
+				FINANCIAMENTO_REGISTRY,
+				PRE_ANALISE_REGISTRY,
 			],
 			tables: TABELAS,
 			testContainer: container,

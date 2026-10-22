@@ -4,6 +4,10 @@ import { Documento } from '@documento/entities'
 import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoRepository } from '@documento/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProcessosDoCorrespondente, UsuarioRepository } from '@equipe/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProcessoCaixaRepository } from '@financiamento/repositories'
 import { type SessaoDeIdentidade, SITUACOES_DA_IDENTIDADE } from '@identidade/entities'
 import type { ApplicationErrors } from '@identidade/errors'
 import {
@@ -16,6 +20,11 @@ import {
 import { SessaoDeIdentidadeRepository } from '@identidade/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { NegociacaoRepository } from '@negociacao/repositories'
+import { reavaliarPreAnalise } from '@pre-analise/objects'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { PreAnaliseRepository } from '@pre-analise/repositories'
 import { limiteDeArquivoVigenteMb } from '@regra/repositories'
 import { erroParaOLog } from '@shared/log/erroParaOLog'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -26,6 +35,7 @@ import { BYTES_POR_MB } from '@shared/storage/LimitesDocumento'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
+import type { Transaction } from '@shared/types/UnitOfWork'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
@@ -64,6 +74,12 @@ const NOME_DO_ARQUIVO = 'documento-de-identidade.pdf'
  * quem o trava, sem barrar o `KEY SHARE` da FK do `RG_CPF` que esta mesma transação grava.
  *
  * Depois do commit, a sessão é apagada na Didit. Falhou, fica para a rotina diária.
+ *
+ * O RG novo aguardando reavalia a pré-análise do correspondente que o cliente **já tem** (task 106.5, E-4; decisão do
+ * consultor de 22/10): é o R4, o RG devolvido na pré-aprovação que volta pela identidade, e a pré-análise encerrada
+ * reabre para o correspondente ver o documento novo. A primeira identidade do onboarding não a cria: ela nasce no
+ * envio para a análise, quando o cliente mandou tudo. Roda por último (E-9: a `pre_analise` depois da jornada) e
+ * antes do `auditar`; a troca vai aos `dados` (E-12).
  */
 @injectable()
 export class AplicarDecisaoDaIdentidade extends Handler<
@@ -83,6 +99,11 @@ export class AplicarDecisaoDaIdentidade extends Handler<
 		private readonly jornadas: JornadaRepository,
 		private readonly documentos: DocumentoRepository,
 		private readonly storage: DocumentoStorage,
+		private readonly negociacoes: NegociacaoRepository,
+		private readonly processosCaixa: ProcessoCaixaRepository,
+		private readonly preAnalises: PreAnaliseRepository,
+		private readonly usuarios: UsuarioRepository,
+		private readonly processosDoCorrespondente: ProcessosDoCorrespondente,
 	) {
 		super()
 	}
@@ -120,14 +141,16 @@ export class AplicarDecisaoDaIdentidade extends Handler<
 				await this.clientes.travarSemChave(clienteId, tx)
 				const jornada = await this.jornadas.findByClienteIdForUpdate(clienteId, tx)
 				const anda = resultado !== 'EXPIRADA' && jornada?.aguardaIdentidade === true
+				const rgNovo = anda && resultado === 'CONFIRMADO' && documento !== null
 				if (anda && jornada) {
-					if (resultado === 'CONFIRMADO' && documento) {
+					if (rgNovo && documento) {
 						documento.confirmarEnvio()
 						await this.documentos.save(documento, tx)
 					}
 					jornada.identidadeDecidida(resultado === 'CONFIRMADO')
 					await this.jornadas.save(jornada, tx)
 				}
+				const preAnalise = rgNovo ? await this.reavaliarAPreAnaliseQueExiste(clienteId, tx) : undefined
 				sessao.decidir({ ...input.decisao, resultado }, new Date())
 				await this.sessoes.save(sessao, tx)
 				await this.auditar(tx, ctx, {
@@ -139,6 +162,7 @@ export class AplicarDecisaoDaIdentidade extends Handler<
 						repetida: false,
 						documentoId:
 							documento?.situacao === SituacaoDocumento.AGUARDANDO_REVISAO ? documento.id.value : null,
+						...(preAnalise && { preAnalise }),
 					},
 					semPosse: true,
 				})
@@ -215,6 +239,32 @@ export class AplicarDecisaoDaIdentidade extends Handler<
 			return null
 		}
 		return documento
+	}
+
+	/**
+	 * Reavalia só a pré-análise que já existe (ver a doc da classe): sem linha, nada, e a trilha não leva a troca. A
+	 * leitura sem trava vem depois da jornada travada, que o envio para a análise também trava: a linha que o envio
+	 * cria não aparece no meio.
+	 */
+	private async reavaliarAPreAnaliseQueExiste(
+		clienteId: string,
+		tx: Transaction,
+	): Promise<{ correspondenteAntes: string | null; correspondenteDepois: string | null } | undefined> {
+		if ((await this.preAnalises.findDoCliente(clienteId, tx)) === null) return undefined
+		const { correspondenteAntes, correspondenteDepois } = await reavaliarPreAnalise(
+			{
+				documentos: this.documentos,
+				negociacoes: this.negociacoes,
+				processosCaixa: this.processosCaixa,
+				jornadas: this.jornadas,
+				preAnalises: this.preAnalises,
+				usuarios: this.usuarios,
+				processosDoCorrespondente: this.processosDoCorrespondente,
+			},
+			clienteId,
+			tx,
+		)
+		return { correspondenteAntes, correspondenteDepois }
 	}
 
 	/** Apaga o arquivo que não virou documento. Falhou: o log leva a chave (não é dado pessoal) para limpar à mão. */

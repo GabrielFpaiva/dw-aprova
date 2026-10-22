@@ -8,10 +8,14 @@ import { Documento } from '@documento/entities'
 import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
 import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
 import { DocumentoRepository } from '@documento/repositories'
+import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { INSTANCE_REGISTRY as FINANCIAMENTO_REGISTRY } from '@financiamento/registry'
 import { Jornada } from '@jornada/entities'
 import { EstadoJornada, TelaId } from '@jornada/enums'
 import { INSTANCE_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
+import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
+import { INSTANCE_REGISTRY as PRE_ANALISE_REGISTRY } from '@pre-analise/registry'
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { BaseError } from '@shared/types/BaseError'
 import { CLIENTE_ID, eventosDe, semearCliente, TABELAS, TestBed } from '@test/support'
@@ -27,7 +31,17 @@ describe('mandar a primeira leva para a análise (task 29, frente 4)', () => {
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', {
-			registries: [SHARED_REGISTRY, CLIENTE_REGISTRY, DOCUMENTO_REGISTRY, INSTANCE_REGISTRY],
+			registries: [
+				SHARED_REGISTRY,
+				CLIENTE_REGISTRY,
+				DOCUMENTO_REGISTRY,
+				INSTANCE_REGISTRY,
+				// o envio reavalia a pré-análise (task 106.5): os repositórios da escolha e dos fatos
+				EQUIPE_REGISTRY,
+				NEGOCIACAO_REGISTRY,
+				FINANCIAMENTO_REGISTRY,
+				PRE_ANALISE_REGISTRY,
+			],
 			tables: TABELAS,
 		})
 		enviar = bed.resolve(EnviarParaAnalise)

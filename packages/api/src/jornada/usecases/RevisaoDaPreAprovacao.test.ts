@@ -6,15 +6,18 @@ import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/en
 import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
 import { DocumentoRepository } from '@documento/repositories'
 import { ListarParaRevisao } from '@documento/usecases'
+import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { INSTANCE_REGISTRY as FINANCIAMENTO_REGISTRY } from '@financiamento/registry'
 import { Jornada } from '@jornada/entities'
 import { EstadoJornada } from '@jornada/enums'
 import { INSTANCE_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
+import { INSTANCE_REGISTRY as PRE_ANALISE_REGISTRY } from '@pre-analise/registry'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
-import { cliente } from '@shared/db/drizzle/schema'
+import { cliente, documento, preAnalise } from '@shared/db/drizzle/schema'
 import { EmailProvider, type MockEmailProvider } from '@shared/email'
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { BaseError } from '@shared/types/BaseError'
@@ -26,11 +29,13 @@ import {
 	criarEmpreendimento,
 	criarNegociacao,
 	criarUnidade,
+	eventosDe,
 	OUTRO_CORRETOR,
 	semearEquipeCompleta,
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { eq, inArray } from 'drizzle-orm'
 import { ConferirDocumentoDaPreAprovacao } from './ConferirDocumentoDaPreAprovacao'
 import { DevolverDocumentoDaPreAprovacao } from './DevolverDocumentoDaPreAprovacao'
 
@@ -62,6 +67,10 @@ describe('a revisão da pré-aprovação pelo corretor', () => {
 				LEAD_REGISTRY,
 				NEGOCIACAO_REGISTRY,
 				INSTANCE_REGISTRY,
+				// a revisão reavalia a pré-análise (task 106.5): os repositórios da escolha e dos fatos
+				EQUIPE_REGISTRY,
+				FINANCIAMENTO_REGISTRY,
+				PRE_ANALISE_REGISTRY,
 			],
 			tables: TABELAS,
 		})
@@ -222,5 +231,87 @@ describe('a revisão da pré-aprovação pelo corretor', () => {
 		} finally {
 			email.enviar = enviar
 		}
+	})
+
+	/**
+	 * Task 106.5 (C-E4, E-4): a pré-análise segue os documentos, não o desfecho. Conferir não é aprovar: o corretor que
+	 * confere tudo antes do correspondente libera a conta, e os documentos seguem aguardando o correspondente.
+	 */
+	describe('a revisão do corretor reavalia a pré-análise do correspondente (task 106.5)', () => {
+		const daPreAnalise = async () =>
+			(await db.select().from(preAnalise).where(eq(preAnalise.clienteId, CLIENTE_ID)))[0] ?? null
+		const abertaCom = (correspondenteId: string) =>
+			db.insert(preAnalise).values({ clienteId: CLIENTE_ID, correspondenteId })
+		const trocas = async (acao: string) =>
+			(await eventosDe(acao)).map(e => (e.dados as { preAnalise?: unknown }).preAnalise)
+
+		it('o corretor confere tudo antes do correspondente: a conta sai e a pré-análise CONTINUA aberta com ele', async () => {
+			await abertaCom(CORRESPONDENTE_ID)
+			await conferirOs(await daLeva())
+			expect(await estado()).toBe(EstadoJornada.CONTA_LIBERADA)
+			const pa = await daPreAnalise()
+			expect(pa?.encerradaEm).toBeNull()
+			expect(pa?.correspondenteId).toBe(CORRESPONDENTE_ID)
+			const semTroca = { correspondenteAntes: CORRESPONDENTE_ID, correspondenteDepois: CORRESPONDENTE_ID }
+			expect(await trocas('conferir_documento_da_pre_aprovacao')).toEqual([
+				semTroca,
+				semTroca,
+				semTroca,
+				semTroca,
+			])
+		})
+
+		it('o cliente já em análise sem pré-análise (dado velho, E-13): a primeira conferência a cria, com a troca na trilha', async () => {
+			const [primeiro] = await daLeva()
+			await conferir.execute({ id: primeiro?.id.value as string }, corretor)
+			const pa = await daPreAnalise()
+			expect(pa?.encerradaEm).toBeNull()
+			expect(pa?.correspondenteId).toBe(CORRESPONDENTE_ID)
+			expect(await trocas('conferir_documento_da_pre_aprovacao')).toEqual([
+				{ correspondenteAntes: null, correspondenteDepois: CORRESPONDENTE_ID },
+			])
+		})
+
+		it('dado velho conferido antes do deploy: o corretor confere o último, a conta sai e a pré-análise nasce (os documentos aguardam o correspondente)', async () => {
+			const [ultimo, ...antes] = await daLeva()
+			await db
+				.update(documento)
+				.set({ conferidoPeloCorretorEm: new Date('2026-10-20T12:00:00Z') })
+				.where(
+					inArray(
+						documento.id,
+						antes.map(d => d.id.value),
+					),
+				)
+			await conferir.execute({ id: ultimo?.id.value as string }, corretor)
+			expect(await estado()).toBe(EstadoJornada.CONTA_LIBERADA)
+			const pa = await daPreAnalise()
+			expect(pa?.encerradaEm).toBeNull()
+			expect(pa?.correspondenteId).toBe(CORRESPONDENTE_ID)
+			expect(await trocas('conferir_documento_da_pre_aprovacao')).toEqual([
+				{ correspondenteAntes: null, correspondenteDepois: CORRESPONDENTE_ID },
+			])
+		})
+
+		it('a devolução que deixa um documento aguardando mantém a pré-análise aberta', async () => {
+			await abertaCom(CORRESPONDENTE_ID)
+			const rg = await doTipo(TipoDocumento.RG_CPF)
+			await devolver.execute({ id: rg.id.value, motivo: 'Ilegível' }, corretor)
+			expect((await daPreAnalise())?.encerradaEm).toBeNull()
+			expect(await trocas('devolver_documento_da_pre_aprovacao')).toEqual([
+				{ correspondenteAntes: CORRESPONDENTE_ID, correspondenteDepois: CORRESPONDENTE_ID },
+			])
+		})
+
+		it('devolvido o último documento aguardando, a pré-análise encerra e o correspondente perde o acesso', async () => {
+			await abertaCom(CORRESPONDENTE_ID)
+			for (const d of await daLeva()) await devolver.execute({ id: d.id.value, motivo: 'Refazer' }, corretor)
+			const pa = await daPreAnalise()
+			expect(pa?.encerradaEm).not.toBeNull()
+			expect((await trocas('devolver_documento_da_pre_aprovacao')).at(-1)).toEqual({
+				correspondenteAntes: CORRESPONDENTE_ID,
+				correspondenteDepois: null,
+			})
+		})
 	})
 })

@@ -21,6 +21,16 @@ const ALVO = {
 	unidadeId: z.string().nullable(),
 }
 
+/**
+ * Quem tinha e quem ficou com o acesso da pré-análise do cliente nesta ação (task 106.5, E-12, LGPD): o que
+ * `reavaliarPreAnalise` devolve, sem o `ficouOrfa`. Obrigatória onde a ação sempre reavalia; `.optional()` onde um
+ * caminho dela não reavalia (a repetição do envio, a decisão da identidade que não anda).
+ */
+const TROCA_DA_PRE_ANALISE = z.object({
+	correspondenteAntes: z.string().nullable(),
+	correspondenteDepois: z.string().nullable(),
+})
+
 export const DADOS_POR_ACAO = {
 	// cliente e jornada
 	/**
@@ -100,18 +110,23 @@ export const DADOS_POR_ACAO = {
 		tipo: z.string(),
 		situacao: z.string(),
 		desfecho: z.string().nullable(),
+		preAnalise: TROCA_DA_PRE_ANALISE,
 	}),
 	devolver_documento_da_pre_aprovacao: z.object({
 		tipo: z.string(),
 		situacao: z.string(),
 		motivo: z.string(),
 		desfecho: z.string().nullable(),
+		preAnalise: TROCA_DA_PRE_ANALISE,
 	}),
-	recusar_pre_aprovacao: z.object({ motivo: z.string() }),
+	recusar_pre_aprovacao: z.object({ motivo: z.string(), preAnalise: TROCA_DA_PRE_ANALISE }),
 	/** O Gerente liberou a recusada depois da conversa (task 29, frente 4, R3). */
-	liberar_pre_aprovacao_recusada: z.object({ motivo: z.string() }),
-	/** O cliente mandou a primeira leva para a análise no app (task 29, frente 4); `repetida` é o toque duplo. */
-	enviar_para_analise: z.object({ repetida: z.boolean() }),
+	liberar_pre_aprovacao_recusada: z.object({ motivo: z.string(), preAnalise: TROCA_DA_PRE_ANALISE }),
+	/**
+	 * O cliente mandou a primeira leva para a análise no app (task 29, frente 4); `repetida` é o toque duplo, que não
+	 * reavalia a pré-análise e por isso não leva `preAnalise` (task 106.5).
+	 */
+	enviar_para_analise: z.object({ repetida: z.boolean(), preAnalise: TROCA_DA_PRE_ANALISE.optional() }),
 	informar_renda: z.object({
 		de: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }).nullable(),
 		para: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }),
@@ -477,6 +492,8 @@ export const DADOS_POR_ACAO = {
 		resultado: z.string(),
 		repetida: z.boolean(),
 		documentoId: z.string().nullable(),
+		/** Só quando o RG novo reavaliou a pré-análise que o cliente já tinha (task 106.5, o R4). */
+		preAnalise: TROCA_DA_PRE_ANALISE.optional(),
 	}),
 	// dispositivo — o cliente é o autor, e o token nunca entra no dado auditado
 	registrar_dispositivo: z.object({

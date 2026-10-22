@@ -5,6 +5,8 @@ import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/enums'
 import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
 import { DocumentoRepository } from '@documento/repositories'
+import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { INSTANCE_REGISTRY as FINANCIAMENTO_REGISTRY } from '@financiamento/registry'
 import { INSTANCE_REGISTRY } from '@identidade/registry'
 import { SessaoDeIdentidadeRepository } from '@identidade/repositories'
 import { TERMOS_VIGENTES } from '@identificacao/objects'
@@ -12,14 +14,16 @@ import { Jornada } from '@jornada/entities'
 import { EstadoJornada } from '@jornada/enums'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
+import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
+import { INSTANCE_REGISTRY as PRE_ANALISE_REGISTRY } from '@pre-analise/registry'
 import { db } from '@shared/db/drizzle'
-import { regraOperacional } from '@shared/db/drizzle/schema'
+import { preAnalise, regraOperacional } from '@shared/db/drizzle/schema'
 import { DOCUMENTO_DE_TESTE, type MockProvaDeVidaProvider, ProvaDeVidaProvider } from '@shared/provaDeVida'
 import { SHARED_REGISTRY } from '@shared/registry'
 import { DocumentoStorage, MockDocumentoStorage, type StorageErrors } from '@shared/storage'
 import { BaseError } from '@shared/types/BaseError'
-import { CLIENTE_ID, eventosDe, semearCliente, TABELAS, TestBed } from '@test/support'
-import { sql } from 'drizzle-orm'
+import { CLIENTE_ID, criarCorrespondente, eventosDe, semearCliente, TABELAS, TestBed } from '@test/support'
+import { eq, sql } from 'drizzle-orm'
 import { AbrirSessaoDeIdentidade } from './AbrirSessaoDeIdentidade'
 import { AplicarDecisaoDaIdentidade } from './AplicarDecisaoDaIdentidade'
 import { ConsultarSessaoDeIdentidade } from './ConsultarSessaoDeIdentidade'
@@ -79,6 +83,11 @@ describe('a decisão da Didit na jornada', () => {
 				JORNADA_REGISTRY,
 				DOCUMENTO_REGISTRY,
 				INSTANCE_REGISTRY,
+				// o RG novo reavalia a pré-análise (task 106.5): os repositórios da escolha e dos fatos
+				EQUIPE_REGISTRY,
+				NEGOCIACAO_REGISTRY,
+				FINANCIAMENTO_REGISTRY,
+				PRE_ANALISE_REGISTRY,
 			],
 			tables: TABELAS,
 		})
@@ -478,5 +487,74 @@ describe('a decisão da Didit na jornada', () => {
 		await consultar.execute({}, CTX)
 		const [evento] = await eventosDe('aplicar_decisao_da_identidade')
 		expect(Object.keys(evento?.dados as object).sort()).toEqual(['documentoId', 'repetida', 'resultado'])
+	})
+
+	/**
+	 * Task 106.5 (C-E4; decisão do consultor de 22/10): o RG novo aguardando reavalia a pré-análise que o cliente já tem
+	 * (o R4: o corretor devolveu o RG e a jornada voltou à identidade). A primeira identidade do onboarding não a cria:
+	 * ela nasce no envio para a análise (E-4).
+	 */
+	describe('o RG novo reavalia a pré-análise que já existe (task 106.5)', () => {
+		let correspondenteId: string
+
+		beforeEach(async () => {
+			correspondenteId = (await criarCorrespondente()).id
+		})
+
+		const daPreAnalise = () => db.select().from(preAnalise).where(eq(preAnalise.clienteId, CLIENTE_ID))
+		const trocas = async () =>
+			(await eventosDe('aplicar_decisao_da_identidade')).map(
+				e => (e.dados as { preAnalise?: unknown }).preAnalise,
+			)
+
+		it('a primeira identidade, sem pré-análise: o RG fica aguardando e a pré-análise não nasce', async () => {
+			await abrirSessao()
+			expect(await consultar.execute({}, CTX)).toEqual({ situacao: 'CONFIRMADO' })
+			expect(await documentosRg()).toHaveLength(1)
+			expect(await daPreAnalise()).toHaveLength(0)
+			expect(await trocas()).toEqual([undefined])
+		})
+
+		it('o R4 com a pré-análise encerrada: o RG novo a reabre com o mesmo correspondente, e a trilha diz quem ganhou o acesso', async () => {
+			await db.insert(preAnalise).values({
+				clienteId: CLIENTE_ID,
+				correspondenteId,
+				abertaEm: new Date('2026-10-20T12:00:00Z'),
+				encerradaEm: new Date('2026-10-21T12:00:00Z'),
+			})
+			await abrirSessao()
+			expect(await consultar.execute({}, CTX)).toEqual({ situacao: 'CONFIRMADO' })
+			const [pa] = await daPreAnalise()
+			expect(pa?.encerradaEm).toBeNull()
+			expect(pa?.correspondenteId).toBe(correspondenteId)
+			expect(pa?.reaberturas).toBe(1)
+			expect(await trocas()).toEqual([{ correspondenteAntes: null, correspondenteDepois: correspondenteId }])
+		})
+
+		it('o R4 com a pré-análise aberta: segue aberta com o mesmo, sem troca', async () => {
+			await db.insert(preAnalise).values({ clienteId: CLIENTE_ID, correspondenteId })
+			await abrirSessao()
+			await consultar.execute({}, CTX)
+			const [pa] = await daPreAnalise()
+			expect(pa?.encerradaEm).toBeNull()
+			expect(pa?.correspondenteId).toBe(correspondenteId)
+			expect(await trocas()).toEqual([
+				{ correspondenteAntes: correspondenteId, correspondenteDepois: correspondenteId },
+			])
+		})
+
+		it('o rosto recusado não grava documento e não mexe na pré-análise', async () => {
+			await db.insert(preAnalise).values({
+				clienteId: CLIENTE_ID,
+				correspondenteId,
+				abertaEm: new Date('2026-10-20T12:00:00Z'),
+				encerradaEm: new Date('2026-10-21T12:00:00Z'),
+			})
+			await abrirSessao()
+			didit.cenario = 'ROSTO_RECUSADO'
+			await consultar.execute({}, CTX)
+			expect((await daPreAnalise())[0]?.encerradaEm).not.toBeNull()
+			expect(await trocas()).toEqual([undefined])
+		})
 	})
 })
