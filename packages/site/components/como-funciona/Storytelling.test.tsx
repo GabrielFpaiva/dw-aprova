@@ -13,9 +13,9 @@ const { imageSize } = createRequire(import.meta.url)('next/dist/compiled/image-s
 /** Resolve o `sizes` para a largura da janela: o primeiro candidato cuja media query vale. */
 function larguraDaFoto(sizes: string, vw: number): number {
 	for (const candidato of sizes.split(/,\s*(?![^()]*\))/)) {
-		const media = /^\(min-width:\s*(\d+)px\)\s*(.+)$/.exec(candidato)
-		if (media && vw < Number(media[1])) continue
-		const valor = media ? media[2] : candidato
+		const media = /^\((min|max)-width:\s*(\d+)px\)\s*(.+)$/.exec(candidato)
+		if (media && (media[1] === 'min' ? vw < Number(media[2]) : vw > Number(media[2]))) continue
+		const valor = media ? (media[3] ?? '') : candidato
 		const conta = /^calc\(100vw - (\d+)px\)$/.exec(valor)
 		return conta ? vw - Number(conta[1]) : Number.parseInt(valor, 10)
 	}
@@ -44,9 +44,13 @@ describe('TAMANHOS_DO_PASSO', () => {
 
 describe('TAMANHOS_DO_PASSO · o que ele declara, por faixa', () => {
 	// a largura desenhada da foto mais larga (passo-academia, 1400 × 933): max(coluna, 400 × 1,5005)
-	// a partir de 820 px; abaixo, a coluna
+	// a partir de 820 px; abaixo, max(coluna, 240 × 1,5005), 361 px até 392 px de tela
 	const declarado: [number, number][] = [
-		[390, 358],
+		[320, 361],
+		[390, 361],
+		[392, 361],
+		[393, 361],
+		[394, 362],
 		[819, 787],
 		[820, 601],
 		[900, 601],
@@ -63,7 +67,7 @@ describe('TAMANHOS_DO_PASSO · o que ele declara, por faixa', () => {
 	}
 
 	// o grande demais também é defeito: pede um candidato maior do que a foto desenhada usa
-	for (const vw of [390, 819, 820, 900, 1024, 1116, 1117, 1151, 1152, 1440]) {
+	for (const vw of [320, 390, 392, 393, 819, 820, 900, 1024, 1116, 1117, 1151, 1152, 1440]) {
 		test(`a ${vw} px nunca declara mais que a foto mais larga desenhada + 2 px`, () => {
 			const maisLarga = Math.max(
 				...COMO_FUNCIONA.midia.passos.map(foto => {
@@ -98,6 +102,7 @@ describe('TAMANHOS_DO_PASSO · a foto desenhada, não a caixa (revisão da 106.1
 		[1151, 2],
 		[1440, 1],
 		[1440, 2],
+		[320, 2],
 		[390, 2],
 		[390, 3],
 		[360, 2],

@@ -19,6 +19,9 @@ const PROPORCAO_MAIS_LARGA = 1400 / 933
 /** A largura em que a foto mais larga é desenhada na caixa de 400 px de altura (a partir de 820 px). */
 const DESENHADA_A_400 = Math.ceil(400 * PROPORCAO_MAIS_LARGA)
 
+/** A largura em que a foto mais larga é desenhada na caixa de 240 px de altura (abaixo de 820 px). */
+const DESENHADA_A_240 = Math.ceil(240 * PROPORCAO_MAIS_LARGA)
+
 /**
  * A foto do passo ocupa a coluna da direita do `.lp-passos-layout` (landing.css), por faixa:
  * - a partir de 1152 px, o `.lp-dentro` trava em 1120 e a coluna é 1120 − 420 das abas − 64 de vão = 636;
@@ -29,9 +32,11 @@ const DESENHADA_A_400 = Math.ceil(400 * PROPORCAO_MAIS_LARGA)
  * horizontais (proporção 1,42 a 1,50): onde a coluna é mais estreita que 400 × a proporção (de 820 a
  * 1116 px), a foto é desenhada com 601 px, mais larga que a coluna. O `sizes` pede essa largura: com
  * a coluna, a 820 px e densidade 2 o navegador pedia o de 640 w para 567 a 601 px desenhados (1,1
- * px por px; a crua dava de 1,5 a 2,5, conforme a foto). Os passos não têm zoom.
+ * px por px; a crua dava de 1,5 a 2,5, conforme a foto). Abaixo de 820 px a caixa tem 240 px de
+ * altura e a foto é desenhada com 361 px onde a coluna é mais estreita que isso (tela até 392 px): a
+ * 320 px e densidade 2, a coluna de 288 px pedia o de 640 w (1,78 px por px). Os passos não têm zoom.
  */
-export const TAMANHOS_DO_PASSO = `(min-width: 1152px) 636px, (min-width: ${516 + DESENHADA_A_400}px) calc(100vw - 516px), (min-width: 820px) ${DESENHADA_A_400}px, calc(100vw - 32px)`
+export const TAMANHOS_DO_PASSO = `(min-width: 1152px) 636px, (min-width: ${516 + DESENHADA_A_400}px) calc(100vw - 516px), (min-width: 820px) ${DESENHADA_A_400}px, (max-width: ${31 + DESENHADA_A_240}px) ${DESENHADA_A_240}px, calc(100vw - 32px)`
 const CORRESPONDENTE = emDoisTons(
 	COMO_FUNCIONA.correspondente,
 	'Além do corretor, a DW é correspondente da Caixa.',

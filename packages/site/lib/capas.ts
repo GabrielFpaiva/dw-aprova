@@ -60,7 +60,8 @@ const AMPLIACAO: Record<CaixaDaFoto, number> = { hero: 1.15, capa: 1.15, contato
  * a crua. Um px só não dá o 828 w em toda densidade (276 px dá 828 a 3x e 750 a 2,625x), então vai
  * por faixa: 276 px de 2,7x para cima (3x → 828; 2,75x → 759 → 828), 315 px de 2,4x a 2,7x (2,625x →
  * 827 → 828; 2,5x → 788 → 828) e 414 px abaixo (2x → 828). Densidade 3,5x pede o 1080 w. O navegador
- * que não ler o `resolution` cai no 414 px. Acima de 819 px nada muda.
+ * que não ler o `resolution` cai no 414 px em toda densidade: a 3x, 414 × 3 = 1242 → o 1920 w, a foto
+ * inteira (279,3 KB), sem o teto. Acima de 819 px nada muda.
  */
 const TETO_DO_HERO_NO_CELULAR =
 	'(max-width: 819px) and (min-resolution: 2.7dppx) 276px, (max-width: 819px) and (min-resolution: 2.4dppx) 315px, (max-width: 819px) 414px'
