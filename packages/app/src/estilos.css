@@ -125,6 +125,16 @@ body,
 	background-image: linear-gradient(90deg, #2e9d45, #97d700);
 }
 
+/* Task 114: o cursor da frase digitada da saudação do Explorar. Com o movimento reduzido a frase vem inteira, sem ele. */
+@keyframes cursor-piscando {
+	50% {
+		opacity: 0;
+	}
+}
+.cursor-da-saudacao {
+	animation: cursor-piscando 1.2s steps(1) infinite;
+}
+
 /* A barra de baixo (`i0RHZW`) tem 22 embaixo; no aparelho com barra de gestos, o que for maior. */
 .pe-da-barra-de-baixo {
 	padding-bottom: max(calc(var(--spacing) * 5.5), env(safe-area-inset-bottom));

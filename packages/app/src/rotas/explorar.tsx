@@ -19,6 +19,7 @@ import {
 	voltarAoImovel,
 } from '../lib/navegacao'
 import { type ResultadoDoCredito, resultadoDoCredito } from '../lib/resultado'
+import { fraseDestaAbertura, primeiroNome, useDigitarUmaVez } from '../lib/saudacao'
 import { rotaDaTela } from '../lib/telas'
 import { Analisando } from '../telas/Analisando'
 import { ConfirmarInteresse } from '../telas/ConfirmarInteresse'
@@ -83,6 +84,10 @@ export function RotaDoExplorar(): JSX.Element {
 	const [busca, setBusca] = useState('')
 	const vitrine = useQuery({ queryKey: CHAVES.vitrine, queryFn: () => api.vitrine() })
 	const jornada = useQuery({ queryKey: CHAVES.jornada, queryFn: () => api.obterJornada() })
+	// task 114: o nome é enfeite da saudação; a leitura que falha só a deixa sem nome, e a tela segue
+	const dados = useQuery({ queryKey: CHAVES.meusDados, queryFn: () => api.obterMeusDados() })
+	const [frase] = useState(() => fraseDestaAbertura())
+	const digitar = useDigitarUmaVez()
 	// só sem dado: com dado em cache, a releitura que falhou não derruba a tela (o "Tentar de novo" não a reergueria)
 	if (vitrine.error && !vitrine.data) throw vitrine.error
 	if (jornada.error && !jornada.data) throw jornada.error
@@ -104,6 +109,7 @@ export function RotaDoExplorar(): JSX.Element {
 			aoAgirNaFaixa={acaoDaFaixa(faixa)}
 			aoAbrir={id => void abrirImovel(router, id)}
 			aoIrPara={caminho => void irParaAba(router, caminho)}
+			saudacao={{ nome: primeiroNome(dados.data?.nome ?? null), frase, digitar, aguardando: dados.isPending }}
 		/>
 	)
 }

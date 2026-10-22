@@ -12,11 +12,14 @@ import { createRoot } from 'react-dom/client'
 import { ErroDaApi } from './api/erros'
 import { criarDependencias } from './contexto'
 import { instalarRodaNaMargem } from './lib/rodaNaMargem'
+import { fraseDestaAbertura } from './lib/saudacao'
 import { criarAoErroDeSessao } from './lib/sessaoCaiu'
 import { instalarTransicaoSegura } from './lib/transicoes'
 import { criarRouterDoApp } from './rotas/arvore'
 
 const { sessao, api, push } = criarDependencias()
+// a frase da saudação é da hora em que o app abriu, não da hora em que o Explorar monta (task 114)
+fraseDestaAbertura()
 instalarTransicaoSegura(document)
 
 const aoErro = (erro: unknown) => aoErroDeSessao(erro)
