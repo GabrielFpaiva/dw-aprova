@@ -62,6 +62,8 @@ await db.insert(cliente).values([
 		...(c.id === COMPRA.negociacao.id || c.id === COMPRA.envio.id
 			? { rendaTipo: 'INFORMAL' as const, estadoCivil: 'SOLTEIRO' as const }
 			: {}),
+		// task 114: a saudação do Explorar com o primeiro nome, gravado em maiúsculas como o Hub pode gravar
+		...(c.id === COMPRA.interesse.id ? { nome: 'ANA PAULA TESTE' } : {}),
 	})),
 ])
 
