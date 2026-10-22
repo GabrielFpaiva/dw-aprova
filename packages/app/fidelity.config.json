@@ -29,6 +29,9 @@
 			{ "node": "LFONu", "label": "07 · Resultado — precisa avaliar" },
 			{ "node": "m4I76", "label": "13 · Explorar" },
 			{ "node": "b5q7L", "label": "13 · Explorar — com aviso" },
+			{ "node": "A1COVF", "label": "13 · Explorar — com notificação" },
+			{ "node": "K24kbd", "label": "13 · Explorar — notificações abertas" },
+			{ "node": "imFw7", "label": "13 · Explorar — notificações abertas, sem nenhuma" },
 			{ "node": "y8fQz", "label": "16 · Detalhe do imóvel" },
 			{ "node": "Yhmcp", "label": "17 · Confirmar interesse" },
 			{ "node": "t31Avs", "label": "17 · Confirmar interesse — pedido do aviso" }

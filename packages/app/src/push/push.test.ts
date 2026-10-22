@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import type { NotificacaoDoPush } from '../lib/avisos'
 import { type PluginDePush, Push, pushLigado } from './push'
 
 function montar(
@@ -8,12 +9,17 @@ function montar(
 		perguntado?: boolean
 		falha?: boolean
 		plataforma?: 'ANDROID' | 'WEB'
+		/** O que está na bandeja do sistema; `'falha'` faz a leitura lançar. */
+		bandeja?: NotificacaoDoPush[] | 'falha'
 	} = {},
 ) {
 	const chamadas: string[] = []
 	let aoToken: (t: string) => void = () => {}
 	let aoToque: () => void = () => {}
+	let aoAviso: (n: NotificacaoDoPush) => void = () => {}
 	let registros = 0
+	const naCaixa: NotificacaoDoPush[] = []
+	let esvaziada = 0
 	const plugin: PluginDePush = {
 		plataforma: o.plataforma ?? 'ANDROID',
 		permissao: async () => {
@@ -30,6 +36,14 @@ function montar(
 		},
 		aoTocar: f => {
 			aoToque = f
+		},
+		aoReceber: f => {
+			aoAviso = f
+		},
+		entregues: async () => {
+			chamadas.push('bandeja')
+			if (o.bandeja === 'falha') throw new Error('sem a bandeja')
+			return o.bandeja ?? []
 		},
 	}
 	let perguntado = o.perguntado ?? false
@@ -50,6 +64,13 @@ function montar(
 				perguntado = true
 			},
 		},
+		caixa: {
+			receber: ns => void naCaixa.push(...ns),
+			esvaziar: () => {
+				esvaziada++
+			},
+		},
+		agora: () => 5000,
 	})
 	return {
 		push,
@@ -57,6 +78,9 @@ function montar(
 		tocar: () => aoToque(),
 		perguntado: () => perguntado,
 		tokenTardio: (t: string) => aoToken(t),
+		chegar: (n: NotificacaoDoPush) => aoAviso(n),
+		naCaixa,
+		esvaziada: () => esvaziada,
 	}
 }
 
@@ -139,6 +163,7 @@ describe('Push', () => {
 			plugin: () => Promise.reject(new Error('sem o módulo nativo')),
 			api: { registrarDispositivo: async () => undefined, removerDispositivo: async () => undefined },
 			lembrete: { perguntado: () => false, marcar: () => undefined },
+			caixa: { receber: () => undefined, esvaziar: () => undefined },
 		})
 		await push.iniciar()
 		expect(await push.deveOferecer()).toBe(false)
@@ -177,5 +202,65 @@ describe('Push', () => {
 		// quem entra de novo registra de novo
 		await push.iniciar()
 		expect(chamadas).toContain('registrar tk2')
+	})
+})
+
+/** Task 112: o sino do Explorar conta os avisos que este aparelho recebeu. */
+describe('Push, os avisos para o sino', () => {
+	const amanha = { titulo: 'Sua visita é amanhã', corpo: 'Amanhã, 23/10 às 10h.' }
+
+	it('o aviso que chega com o app aberto entra na caixa, com a hora em que chegou', async () => {
+		const { push, chegar, naCaixa } = montar()
+		await push.iniciar()
+		chegar(amanha)
+		expect(naCaixa).toEqual([{ ...amanha, chegouEm: 5000 }])
+	})
+
+	it('ao começar a sessão, o que ficou na bandeja do sistema (o app estava fechado) entra na caixa', async () => {
+		const { push, naCaixa } = montar({ bandeja: [amanha] })
+		await push.iniciar()
+		expect(naCaixa).toEqual([amanha])
+	})
+
+	it('o app que volta ao primeiro plano lê a bandeja de novo', async () => {
+		const { push, chamadas } = montar({ bandeja: [amanha] })
+		await push.iniciar()
+		await push.lerBandeja()
+		expect(chamadas.filter(c => c === 'bandeja')).toHaveLength(2)
+	})
+
+	it('sem sessão, nada entra: nem o que chega nem a bandeja', async () => {
+		const { push, chegar, naCaixa, chamadas } = montar({ bandeja: [amanha] })
+		await push.iniciar()
+		await push.remover()
+		naCaixa.length = 0
+		chegar(amanha)
+		await push.lerBandeja()
+		expect(naCaixa).toEqual([])
+		expect(chamadas.filter(c => c === 'bandeja')).toHaveLength(1)
+	})
+
+	it('o "Sair" esvazia a caixa, mesmo com o push desligado', async () => {
+		const ligado = montar()
+		await ligado.push.iniciar()
+		await ligado.push.remover()
+		expect(ligado.esvaziada()).toBe(1)
+		const desligado = montar({ ligado: false })
+		await desligado.push.remover()
+		expect(desligado.esvaziada()).toBe(1)
+	})
+
+	it('a bandeja que não se lê não derruba nada (aviso é enfeite)', async () => {
+		const { push, naCaixa } = montar({ bandeja: 'falha' })
+		await push.iniciar()
+		await push.lerBandeja()
+		expect(naCaixa).toEqual([])
+	})
+
+	it('desligado, a bandeja não é lida', async () => {
+		const { push, chamadas } = montar({ ligado: false, bandeja: [amanha] })
+		await push.iniciar()
+		await push.lerBandeja()
+		expect(chamadas).toEqual([])
 	})
 })

@@ -21,9 +21,27 @@ describe('a sessão que cai em qualquer leitura ou escrita', () => {
 	it('outro erro não tira ninguém da tela', () => {
 		const queryClient = new QueryClient()
 		let foi = false
-		const aoErro = criarAoErroDeSessao({ queryClient, irParaAbertura: () => (foi = true) })
+		let esvaziou = false
+		const aoErro = criarAoErroDeSessao({
+			queryClient,
+			irParaAbertura: () => (foi = true),
+			avisos: { esvaziar: () => (esvaziou = true) },
+		})
 		aoErro(new ErroDaApi(404, 'EMPREENDIMENTO_NAO_ENCONTRADO'))
 		aoErro(new ErroDeRede())
 		expect(foi).toBe(false)
+		expect(esvaziou).toBe(false)
+	})
+
+	/** Task 112: os avisos do sino são de quem estava na sessão, como o cache. */
+	it('esvazia o sino antes de ir à abertura', () => {
+		const ordem: string[] = []
+		const aoErro = criarAoErroDeSessao({
+			queryClient: new QueryClient(),
+			irParaAbertura: () => void ordem.push('abertura'),
+			avisos: { esvaziar: () => void ordem.push('sino') },
+		})
+		aoErro(new ErroDaApi(401, 'SESSAO_INVALIDA'))
+		expect(ordem).toEqual(['sino', 'abertura'])
 	})
 })

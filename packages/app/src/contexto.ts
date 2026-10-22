@@ -5,6 +5,7 @@ import { cofreDaPlataforma } from './api/cofreDaPlataforma'
 import { type Api, criarApi } from './api/rotasDaApi'
 import { Sessao } from './api/sessao'
 import type { verificarPeloProvedor } from './identidade/verificacao'
+import { type CaixaDeAvisos, criarCaixaDeAvisos } from './lib/avisos'
 import { criarLembrete } from './push/lembrete'
 import { suporteWeb } from './push/pluginWeb'
 import { Push, pushLigado } from './push/push'
@@ -17,6 +18,8 @@ export type Contexto = {
 	verificar?: typeof verificarPeloProvedor
 	/** O push de visita; opcional, porque os testes montam o router sem ele. */
 	push?: Push
+	/** Os avisos de push deste aparelho, para o sino do Explorar (task 112); sem ela, o sino fica vazio. */
+	avisos?: CaixaDeAvisos
 }
 
 export const CHAVES = {
@@ -33,6 +36,7 @@ export function criarDependencias(base = import.meta.env.VITE_API_URL as string)
 	const sessao = new Sessao(cofreDaPlataforma(), renovarPelaApi(base))
 	const api = criarApi(criarCliente({ base, sessao }))
 	const nativo = Capacitor.isNativePlatform()
+	const avisos = criarCaixaDeAvisos()
 	const push = new Push({
 		ligado: pushLigado(
 			{ VITE_PUSH: import.meta.env.VITE_PUSH },
@@ -45,6 +49,7 @@ export function criarDependencias(base = import.meta.env.VITE_API_URL as string)
 				: import('./push/pluginWeb').then(m => m.pluginWeb),
 		api,
 		lembrete: criarLembrete(),
+		caixa: avisos,
 	})
-	return { sessao, api, push }
+	return { sessao, api, push, avisos }
 }

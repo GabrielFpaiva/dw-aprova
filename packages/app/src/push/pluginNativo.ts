@@ -1,5 +1,13 @@
-import { PushNotifications } from '@capacitor/push-notifications'
+import { type PushNotificationSchema, PushNotifications } from '@capacitor/push-notifications'
+import type { NotificacaoDoPush } from '../lib/avisos'
 import type { PluginDePush } from './push'
+
+/** A notificação do Capacitor como o sino a lê (task 112). O `data` é o do FCM: a visita e o tipo do aviso. */
+const doNativo = (n: PushNotificationSchema): NotificacaoDoPush => ({
+	titulo: n.title,
+	corpo: n.body,
+	dados: n.data,
+})
 
 /** O plugin do Capacitor atrás da interface do app. Carregado só com o push ligado (import dinâmico no contexto). */
 export const pluginNativo: PluginDePush = {
@@ -18,5 +26,12 @@ export const pluginNativo: PluginDePush = {
 	},
 	aoTocar(f) {
 		void PushNotifications.addListener('pushNotificationActionPerformed', () => f())
+	},
+	aoReceber(f) {
+		void PushNotifications.addListener('pushNotificationReceived', n => f(doNativo(n)))
+	},
+	/** O Android não diz quando a da bandeja chegou: no sino ela fica sem hora. */
+	async entregues() {
+		return (await PushNotifications.getDeliveredNotifications()).notifications.map(doNativo)
 	},
 }

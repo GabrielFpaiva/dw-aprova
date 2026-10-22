@@ -1,0 +1,163 @@
+/**
+ * O sino do Explorar (task 112): a caixa dos avisos de push que chegaram a este aparelho. A API não tem leitura de
+ * notificações do cliente (a central da `notificacao` é da equipe), então a caixa é do aparelho: o que o push entregou
+ * com o app aberto e o que ficou na bandeja do sistema (`Push.lerBandeja`). Lido ou não, é daqui; o "Sair" esvazia.
+ */
+
+/** Um aviso como o plugin de push entrega (nativo ou web), antes de entrar na caixa. */
+export type NotificacaoDoPush = {
+	titulo?: string
+	corpo?: string
+	/** O `data` do FCM: o lembrete de visita manda `visitaId` e `tipo`. */
+	dados?: Record<string, string>
+	/** Quando chegou, se a plataforma diz. O Android não diz da bandeja: o aviso fica sem hora. */
+	chegouEm?: number
+}
+
+export type Aviso = {
+	id: string
+	titulo: string
+	corpo: string
+	/** O `tipo` do `data` do push (`CONFIRMACAO`, `LEMBRETE_24H`...), que escolhe o ícone (`iconeDoAviso`). */
+	tipo: string | null
+	chegouEm: number | null
+	lido: boolean
+}
+
+export const LIMITE_DE_AVISOS = 20
+
+/** Para onde o aviso leva, pelo sino ou pela notificação: a Minha compra, porque o app não tem tela de visita (spec da 31). */
+export const DESTINO_DO_AVISO = '/minha-compra'
+const CHAVE = 'dw.avisos'
+
+type Armazenamento = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+
+/**
+ * A visita, o tipo e o texto: o mesmo aviso lido duas vezes (chegou com o app aberto e ainda está na bandeja) conta uma
+ * vez só, e a mesma visita que muda de horário duas vezes conta duas, porque o texto traz o horário novo.
+ */
+export function idDoAviso(n: NotificacaoDoPush): string {
+	return [n.dados?.visitaId ?? '', n.dados?.tipo ?? '', n.titulo ?? '', n.corpo ?? ''].join('|')
+}
+
+/** O guardado sem `tipo` (de antes do ícone) vale, com o tipo nulo. */
+function ehAviso(a: unknown): a is Omit<Aviso, 'tipo'> & { tipo?: string | null } {
+	if (a === null || typeof a !== 'object') return false
+	const x = a as Record<string, unknown>
+	return (
+		typeof x.id === 'string' &&
+		typeof x.titulo === 'string' &&
+		typeof x.corpo === 'string' &&
+		(x.tipo === undefined || x.tipo === null || typeof x.tipo === 'string') &&
+		(x.chegouEm === null || typeof x.chegouEm === 'number') &&
+		typeof x.lido === 'boolean'
+	)
+}
+
+function ler(armazenamento: Armazenamento | null): Aviso[] {
+	try {
+		const guardado = JSON.parse(armazenamento?.getItem(CHAVE) ?? '[]') as unknown
+		if (!Array.isArray(guardado) || !guardado.every(ehAviso)) return []
+		return guardado.slice(0, LIMITE_DE_AVISOS).map(a => ({ ...a, tipo: a.tipo ?? null }))
+	} catch {
+		return []
+	}
+}
+
+/**
+ * A caixa, guardada no aparelho. Aba anônima ou cota cheia só fazem a caixa esquecer entre uma abertura e outra. A lista
+ * só troca de referência quando muda, para o `useSyncExternalStore` não renderizar à toa.
+ */
+export function criarCaixaDeAvisos(
+	armazenamento: Armazenamento | null = typeof localStorage === 'undefined' ? null : localStorage,
+) {
+	let lista: readonly Aviso[] = ler(armazenamento)
+	const ouvintes = new Set<() => void>()
+
+	const trocar = (nova: readonly Aviso[]) => {
+		lista = nova
+		try {
+			if (nova.length === 0) armazenamento?.removeItem(CHAVE)
+			else armazenamento?.setItem(CHAVE, JSON.stringify(nova))
+		} catch {
+			// sem armazenamento, a caixa vale só nesta abertura
+		}
+		for (const avisar of ouvintes) avisar()
+	}
+
+	return {
+		avisos: (): readonly Aviso[] => lista,
+		/** O que chegou: o que já está na caixa fica como está (lido ou não, com a hora que tinha). */
+		receber(notificacoes: readonly NotificacaoDoPush[]): void {
+			const conhecidos = new Set(lista.map(a => a.id))
+			const novos: Aviso[] = []
+			for (const n of notificacoes) {
+				const titulo = n.titulo?.trim() ?? ''
+				const corpo = n.corpo?.trim() ?? ''
+				if (!titulo && !corpo) continue
+				const id = idDoAviso(n)
+				if (conhecidos.has(id)) continue
+				conhecidos.add(id)
+				novos.push({
+					id,
+					titulo,
+					corpo,
+					tipo: n.dados?.tipo ?? null,
+					chegouEm: n.chegouEm ?? null,
+					lido: false,
+				})
+			}
+			if (novos.length > 0) trocar([...novos, ...lista].slice(0, LIMITE_DE_AVISOS))
+		},
+		marcarTodosComoLidos(): void {
+			if (lista.some(a => !a.lido)) trocar(lista.map(a => (a.lido ? a : { ...a, lido: true })))
+		},
+		/** O "Sair": os avisos são de quem estava na sessão. */
+		esvaziar(): void {
+			if (lista.length > 0) trocar([])
+			else
+				try {
+					armazenamento?.removeItem(CHAVE)
+				} catch {
+					// nada guardado que se possa apagar
+				}
+		},
+		assinar(avisar: () => void): () => void {
+			ouvintes.add(avisar)
+			return () => ouvintes.delete(avisar)
+		},
+	}
+}
+
+export type CaixaDeAvisos = ReturnType<typeof criarCaixaDeAvisos>
+
+export const naoLidos = (avisos: readonly Aviso[]): number => avisos.filter(a => !a.lido).length
+
+/** O nome do sino para o leitor de tela: com novas, é o número que importa. */
+export function rotuloDoSino(novas: number): string {
+	if (novas === 0) return 'Notificações'
+	return novas === 1 ? '1 notificação nova' : `${novas} notificações novas`
+}
+
+/** O número no sino cabe em dois caracteres. */
+export const numeroDoSino = (novas: number): string => (novas > 9 ? '9+' : String(novas))
+
+/** O sino balança quando chega aviso novo, e não quando o número desce (a caixa foi lida). */
+export const deveBalancar = (anterior: number, atual: number): boolean => atual > anterior
+
+const doisDigitos = (n: number) => String(n).padStart(2, '0')
+
+/** "agora", "há 5 min", "há 2 horas", "ontem" ou o dia. Sem a hora (o aviso da bandeja do Android), nada. */
+export function quandoChegou(chegouEm: number | null, agora: number): string | null {
+	if (chegouEm === null) return null
+	const minutos = Math.floor((agora - chegouEm) / 60_000)
+	if (minutos < 1) return 'agora'
+	if (minutos < 60) return `há ${minutos} min`
+	const horas = Math.floor(minutos / 60)
+	if (horas < 24) return horas === 1 ? 'há 1 hora' : `há ${horas} horas`
+	const dia = new Date(chegouEm)
+	const ontem = new Date(agora)
+	ontem.setDate(ontem.getDate() - 1)
+	if (dia.toDateString() === ontem.toDateString()) return 'ontem'
+	return `${doisDigitos(dia.getDate())}/${doisDigitos(dia.getMonth() + 1)}`
+}

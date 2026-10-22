@@ -136,6 +136,41 @@ body,
 	animation: cursor-piscando 1.2s steps(1) infinite;
 }
 
+/*
+ * Task 112: o sino do Explorar balança quando chega aviso, preso pelo alto como um sino de verdade, e para. Com o
+ * movimento reduzido o `Sino` nem liga a classe; a regra abaixo cobre o caso de a preferência mudar no meio.
+ */
+@keyframes sino-balanca {
+	0%,
+	100% {
+		transform: rotate(0);
+	}
+	15% {
+		transform: rotate(16deg);
+	}
+	30% {
+		transform: rotate(-14deg);
+	}
+	45% {
+		transform: rotate(10deg);
+	}
+	60% {
+		transform: rotate(-7deg);
+	}
+	75% {
+		transform: rotate(3deg);
+	}
+}
+.sino-balancando {
+	transform-origin: 50% 8%;
+	animation: sino-balanca 900ms ease-in-out;
+}
+@media (prefers-reduced-motion: reduce) {
+	.sino-balancando {
+		animation: none;
+	}
+}
+
 /* A barra de baixo (`i0RHZW`): o respiro é a barra de gestos menos 18 (o indicador do iPhone pode ficar sob a barra), no mínimo 8. */
 .pe-da-barra-de-baixo {
 	padding-bottom: max(
