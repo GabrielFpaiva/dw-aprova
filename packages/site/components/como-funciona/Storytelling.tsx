@@ -13,10 +13,13 @@ import { emDoisTons } from '@/lib/home'
 const TITULO = emDoisTons('Como funciona', 'Como')
 const MODELO = emDoisTons('Você escolhe a casa. A gente acompanha o caminho.', 'Você escolhe a casa.')
 /**
- * A foto do passo ocupa a coluna da direita a partir de 820 px (1120 do `.lp-dentro` − 420 das abas
- * − 64 de vão = 636) e a largura do `.lp-dentro` abaixo disso (16 px de cada lado).
+ * A foto do passo ocupa a coluna da direita do `.lp-passos-layout` (landing.css), por faixa:
+ * - a partir de 1152 px, o `.lp-dentro` trava em 1120 e a coluna é 1120 − 420 das abas − 64 de vão = 636;
+ * - de 820 a 1151 px, o `.lp-dentro` é 100vw − 32 e a coluna é 100vw − 32 − 484 = 100vw − 516;
+ * - abaixo de 820 px, a coluna é o `.lp-dentro` inteiro (100vw − 32).
  */
-const TAMANHOS_DO_PASSO = '(min-width: 820px) 636px, calc(100vw - 32px)'
+export const TAMANHOS_DO_PASSO =
+	'(min-width: 1152px) 636px, (min-width: 820px) calc(100vw - 516px), calc(100vw - 32px)'
 const CORRESPONDENTE = emDoisTons(
 	COMO_FUNCIONA.correspondente,
 	'Além do corretor, a DW é correspondente da Caixa.',
