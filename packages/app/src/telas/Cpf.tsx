@@ -9,18 +9,27 @@ type Props = {
 	aoMudar: (digitos: string) => void
 	aoContinuar: () => void
 	aoVoltar: () => void
+	rotuloDoBotao?: string
 	ocupado: boolean
 	erro?: string
 }
 
 /** 04 · CPF (`cRRk4`) e o campo em erro (`Jojj8`). O CPF colado com pontos vira só dígitos antes de qualquer coisa. */
-export function Cpf({ valor, aoMudar, aoContinuar, aoVoltar, ocupado, erro }: Props) {
+export function Cpf({
+	valor,
+	aoMudar,
+	aoContinuar,
+	aoVoltar,
+	ocupado,
+	erro,
+	rotuloDoBotao = 'Iniciar análise',
+}: Props) {
 	return (
 		<Tela
 			voltar={aoVoltar}
 			acoes={
 				<Botao ocupado={ocupado} onClick={aoContinuar}>
-					Iniciar análise
+					{rotuloDoBotao}
 				</Botao>
 			}
 		>

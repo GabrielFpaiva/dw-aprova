@@ -113,14 +113,17 @@ const consentimento = createRoute({
 const cpf = createRoute({
 	getParentRoute: () => raiz,
 	path: '/cpf',
-	validateSearch: (s: Record<string, unknown>): { aviso?: 'venceu' } =>
-		s.aviso === 'venceu' ? { aviso: 'venceu' } : {},
+	validateSearch: (s: Record<string, unknown>): { aviso?: 'venceu'; modo?: 'entrar' } => ({
+		...(s.aviso === 'venceu' ? { aviso: 'venceu' as const } : {}),
+		...(s.modo === 'entrar' ? { modo: 'entrar' as const } : {}),
+	}),
 	beforeLoad: async ({ context }) => {
 		await soSemSessao({ context })
 		if (!fluxo.ler().aceite) throw redirect({ to: '/consentimento' })
 	},
 	component: function Cpf() {
-		return <RotaDoCpf aviso={cpf.useSearch().aviso} />
+		const search = cpf.useSearch()
+		return <RotaDoCpf aviso={search.aviso} modo={search.modo} />
 	},
 })
 
