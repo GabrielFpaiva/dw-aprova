@@ -17,6 +17,9 @@ import { Botao } from '../ui/Botao'
 import { useEnvioDeArquivo } from '../ui/EnvioDeArquivo'
 import { LinhaDeErro } from '../ui/LinhaDeErro'
 
+/** O texto de quem não sabe a situação de agora (a releitura falhou): o da matriz da spec. */
+const TEXTO_SEM_SITUACAO = 'Atualize a página para ver a situação de agora.'
+
 /** O contexto do router, com o tipo declarado: a árvore importa este arquivo (M13 da frente 3). */
 const useContexto = (): Contexto => useRouter().options.context as Contexto
 
@@ -25,7 +28,8 @@ export function RotaDaMinhaCompra(): JSX.Element {
 	const { api } = useContexto()
 	const router = useRouter()
 	const compra = useQuery({ queryKey: CHAVES.minhaCompra, queryFn: () => lerMinhaCompra(api) })
-	if (compra.error) throw erroDaMinhaCompra(compra.error)
+	// só sem dado: com dado, a releitura que falhou não derruba a tela (o "Tentar de novo" não a reergueria)
+	if (compra.error && !compra.data) throw erroDaMinhaCompra(compra.error)
 	const aoIr = (caminho: string) => void irParaAba(router, caminho)
 	const c = compra.data
 	if (!c) return <MinhaCompraVazia aoIr={aoIr} carregando />
@@ -163,7 +167,6 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 		])
 		return leituras.every(l => l.status === 'fulfilled')
 	}
-	const TEXTO_SEM_SITUACAO = 'Atualize a página para ver a situação de agora.'
 	const salvarEstadoCivil = useAcaoUnica(async () => {
 		setErroDoEstadoCivil(undefined)
 		setAnuncio(undefined)
@@ -188,11 +191,15 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 			setEscolhido(null)
 			return setAnuncio('Estado civil salvo.')
 		}
-		// a escrita incerta que a releitura mostra gravada valeu: nada de "sem conexão" sobre ela
-		if (jaDeclarado && !(falha instanceof ErroDaApi && falha.codigo === 'ESTADO_CIVIL_JA_DECLARADO')) {
+		const foi409 = falha instanceof ErroDaApi && falha.codigo === 'ESTADO_CIVIL_JA_DECLARADO'
+		// a escrita incerta só vale como salva se a releitura mostra o valor que a pessoa escolheu: nada de "sem conexão"
+		// sobre ela; com outro valor, foi outro quem declarou, e o texto é o do 409
+		if (!foi409 && jaDeclarado === escolhido) {
 			setEscolhido(null)
 			return setAnuncio('Estado civil salvo.')
 		}
+		if (!foi409 && jaDeclarado)
+			return setErroDoEstadoCivil(mensagemDoErro(new ErroDaApi(409, 'ESTADO_CIVIL_JA_DECLARADO')))
 		setErroDoEstadoCivil(mensagemDoErro(falha))
 	})
 	// a negociação que acabou: a lista não existe mais, e a Minha compra diz o que há (I4)
@@ -223,7 +230,13 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 		}),
 		[ocupantes],
 	)
-	if (lista.error && !semNegociacao) throw lista.error
+	// só sem dado a lista derruba a tela: com dado e a releitura falhando, o dado fica e o aviso diz que a situação pode
+	// ter mudado (o "Tentar de novo" do boundary não reergueria a tela; a releitura seguinte limpa o erro)
+	if (lista.error && !semNegociacao && !lista.data) throw lista.error
+	const avisoDaLista =
+		lista.error && !semNegociacao && lista.data && erroDoEstadoCivil !== TEXTO_SEM_SITUACAO
+			? TEXTO_SEM_SITUACAO
+			: undefined
 	// o contato só aparece com a negociação lida: antes dela, "Falar com a DW" prometeria um canal que o dado ainda não
 	// disse (I5; review da #303)
 	const negociacao = compra.data?.tipo === 'negociacao' ? compra.data.negociacao : null
@@ -248,6 +261,7 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 			}
 			erroDoEstadoCivil={erroDoEstadoCivil}
 			anuncio={anuncio}
+			avisoDaLista={avisoDaLista}
 			contato={
 				contato
 					? { rotulo: contato.pelaDw ? 'Falar com a DW' : 'Falar com o corretor', link: contato.link }
@@ -284,7 +298,7 @@ export function RotaDoPerfil(): JSX.Element {
 		queryClient.clear()
 		await router.navigate({ to: '/abertura', replace: true })
 	})
-	if (dados.error) throw dados.error
+	if (dados.error && !dados.data) throw dados.error
 	return (
 		<Perfil
 			dados={dados.data}

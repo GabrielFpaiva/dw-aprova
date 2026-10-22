@@ -116,6 +116,17 @@ export function RotaDaPreAprovacao(): JSX.Element {
 				} catch (e) {
 					return await recusaDoEstadoCivil(e)
 				}
+				// o valor tocado já está gravado e não sobrevive à escrita: reenviá-lo desfaria a correção de quem declarou
+				// depois. Quem vale é a jornada relida; se a leitura falhar, fica o tocado (o PUT igual não grava, C-D2)
+				try {
+					await queryClient.fetchQuery({
+						queryKey: CHAVES.jornada,
+						queryFn: () => api.obterJornada(),
+						staleTime: 0,
+						retry: false,
+					})
+					setLocal(null)
+				} catch {}
 			}
 			await renda.mutateAsync(acao.renda)
 			await queryClient.invalidateQueries({ queryKey: CHAVES.jornada })
@@ -282,7 +293,7 @@ export function RotaDosDocumentos(): JSX.Element {
 	const [enviada, setEnviada] = useState(false)
 	// "Reenviar" na 05I: segue para o passo do envio, sem a lista de devolvidos na frente
 	const [reenviando, setReenviando] = useState(false)
-	if (jornada.error) throw jornada.error
+	if (jornada.error && !jornada.data) throw jornada.error
 	if (enviada)
 		return <PreAprovacaoEmAnalise aoVerImoveis={() => void navegar({ to: '/explorar', replace: true })} />
 	if (!jornada.data) return <Tela>{null}</Tela>

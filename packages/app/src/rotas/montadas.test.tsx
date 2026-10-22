@@ -679,6 +679,135 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 		return { raiz, router, queryClient, desmontar }
 	}
 
+	/** Review 2 da D (classe): query com dado em cache cuja releitura falha não lança no render; o dado fica na tela. */
+	it('o explorar com dado em cache, cuja releitura da vitrine e da jornada falha, segue com o dado', async () => {
+		let derruba = false
+		const api = {
+			obterJornada: async () => {
+				if (derruba) throw new ErroDaApi(500, 'ERRO_INTERNO')
+				return { estado: 'CONTA_CRIADA', telaAtual: '13-explorar' }
+			},
+			vitrine: async () => {
+				if (derruba) throw new ErroDaApi(500, 'ERRO_INTERNO')
+				return {
+					empreendimentos: [
+						{
+							id: 'e1',
+							nome: 'Residencial Jardim Sul',
+							bairro: 'Mangabeira',
+							cidade: 'João Pessoa',
+							uf: 'PB',
+							fotos: [],
+							quartos: { de: 2, ate: 3 },
+							metragem: { de: 40, ate: 55 },
+						},
+					],
+				}
+			},
+		} as unknown as Api
+		const { raiz, queryClient, desmontar } = await montarEm('/explorar', api)
+		try {
+			await esperarAte(() => raiz.textContent?.includes('Residencial Jardim Sul'))
+			derruba = true
+			await queryClient
+				.fetchQuery({ queryKey: CHAVES.vitrine, queryFn: () => api.vitrine(), staleTime: 0, retry: false })
+				.catch(() => {})
+			await queryClient
+				.fetchQuery({
+					queryKey: CHAVES.jornada,
+					queryFn: () => api.obterJornada(),
+					staleTime: 0,
+					retry: false,
+				})
+				.catch(() => {})
+			await assentar()
+			expect(queryClient.getQueryState(CHAVES.vitrine)?.status).toBe('error')
+			expect(queryClient.getQueryState(CHAVES.jornada)?.status).toBe('error')
+			expect(raiz.textContent).toContain('Residencial Jardim Sul')
+		} finally {
+			await desmontar()
+		}
+	})
+
+	it('a 04H sem motivo com a última sessão em cache, cuja releitura falha, segue com o dado', async () => {
+		let derruba = false
+		const api = {
+			obterJornada: async () => ({ estado: 'FACE_FALHOU', telaAtual: '04H-face-nao-deu-certo' }),
+			vitrine: async () => ({ empreendimentos: [] }),
+			consultarSessaoDeIdentidade: async () => {
+				if (derruba) throw new ErroDaApi(503, 'PROVA_DE_VIDA_INDISPONIVEL')
+				return { situacao: 'DOCUMENTO_NAO_CONFIRMADO' }
+			},
+		} as unknown as Api
+		const { raiz, queryClient, desmontar } = await montarEm('/identidade/nao-confirmada', api)
+		try {
+			await esperarAte(() => raiz.textContent?.includes('Não conseguimos ler seu documento'))
+			derruba = true
+			await queryClient
+				.fetchQuery({
+					queryKey: [...CHAVES.identidade, 'ultima'],
+					queryFn: () => api.consultarSessaoDeIdentidade(),
+					staleTime: 0,
+					retry: false,
+				})
+				.catch(() => {})
+			await assentar()
+			expect(queryClient.getQueryState([...CHAVES.identidade, 'ultima'])?.status).toBe('error')
+			expect(raiz.textContent).toContain('Não conseguimos ler seu documento')
+		} finally {
+			await desmontar()
+		}
+	})
+
+	it('o detalhe do imóvel com dado em cache, cuja releitura falha, segue com o dado', async () => {
+		let derruba = false
+		const api = {
+			obterEmpreendimento: async () => {
+				if (derruba) throw new ErroDaApi(500, 'ERRO_INTERNO')
+				return {
+					empreendimento: {
+						id: 'e1',
+						nome: 'Residencial Jardim Sul',
+						endereco: {
+							logradouro: 'Rua A',
+							numero: '1',
+							bairro: 'Mangabeira',
+							cidade: 'João Pessoa',
+							uf: 'PB',
+							cep: '58000000',
+						},
+						descricao: 'Um prédio.',
+						caracteristicas: [],
+						galeria: [],
+						galeriaChaves: [],
+						publicado: true,
+						valor: null,
+					},
+				}
+			},
+			obterJornada: async () => ({ estado: 'CONTA_CRIADA', telaAtual: '13-explorar' }),
+			vitrine: async () => ({ empreendimentos: [] }),
+		} as unknown as Api
+		const { raiz, queryClient, desmontar } = await montarEm('/imoveis/e1', api)
+		try {
+			await esperarAte(() => raiz.textContent?.includes('Residencial Jardim Sul'))
+			derruba = true
+			await queryClient
+				.fetchQuery({
+					queryKey: CHAVES.imovel('e1'),
+					queryFn: () => api.obterEmpreendimento('e1'),
+					staleTime: 0,
+					retry: false,
+				})
+				.catch(() => {})
+			await assentar()
+			expect(queryClient.getQueryState(CHAVES.imovel('e1'))?.status).toBe('error')
+			expect(raiz.textContent).toContain('Residencial Jardim Sul')
+		} finally {
+			await desmontar()
+		}
+	})
+
 	it('a Minha compra sem negociação mostra o interesse enviado, com a aba marcada', async () => {
 		const api = {
 			obterNegociacao: () => Promise.reject(new ErroDaApi(404, 'NEGOCIACAO_NAO_ENCONTRADA')),
@@ -1000,6 +1129,102 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 					await esperarAte(() => raiz.textContent?.includes('Certidão de estado civil'))
 					// gravou: nada de "Sem conexão" sobre uma escolha que valeu
 					expect(alerta(raiz)).toBeUndefined()
+				} finally {
+					await desmontar()
+				}
+			})
+
+			/** Review 2 da D: a lista com dado cujo refetch falha não derruba a tela, e a releitura seguinte a recupera. */
+			it('a lista que falha na releitura (sem rede, 500) mantém a 20.1 com o aviso, e a releitura que volta o tira', async () => {
+				let derruba = false
+				const api = {
+					...comNegociacao,
+					obterJornada: async () => jornada({ estadoCivil: 'CASADO' }),
+					listarMeusDocumentos: async () => {
+						if (derruba) throw new ErroDaApi(500, 'ERRO_INTERNO')
+						return { itens: [FALTA] }
+					},
+				} as unknown as Api
+				const { raiz, queryClient, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => raiz.textContent?.includes('Certidão de nascimento'))
+					derruba = true
+					await queryClient
+						.fetchQuery({
+							queryKey: CHAVES.meusDocumentos,
+							queryFn: () => api.listarMeusDocumentos(),
+							staleTime: 0,
+							retry: false,
+						})
+						.catch(() => {})
+					await esperarAte(() =>
+						raiz.textContent?.includes('Atualize a página para ver a situação de agora.'),
+					)
+					// o dado segue na tela, no lugar do boundary
+					expect(raiz.textContent).toContain('Certidão de nascimento')
+					derruba = false
+					await queryClient.invalidateQueries({ queryKey: CHAVES.meusDocumentos })
+					await esperarAte(() => !raiz.textContent?.includes('Atualize a página'))
+					expect(raiz.textContent).toContain('Certidão de nascimento')
+				} finally {
+					await desmontar()
+				}
+			})
+
+			it('o salvar com a lista falhando na releitura não derruba a 20.1', async () => {
+				let declarado: string | null = null
+				let derruba = false
+				const api = {
+					...comNegociacao,
+					obterJornada: async () => jornada({ estadoCivil: declarado }),
+					listarMeusDocumentos: async () => {
+						if (derruba) throw new ErroDaApi(500, 'ERRO_INTERNO')
+						return { itens: [FALTA] }
+					},
+					declararEstadoCivil: async (p: { estadoCivil: string }) => {
+						declarado = p.estadoCivil
+						derruba = true
+						return p
+					},
+				} as unknown as Api
+				const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => campo(raiz))
+					escolher(raiz, 'CASADO')
+					await esperarAte(() => campo(raiz)?.value === 'CASADO')
+					;(await esperarAte(() => salvar(raiz))).click()
+					await esperarAte(() => alerta(raiz))
+					expect(alerta(raiz)).toContain('Atualize a página para ver a situação de agora.')
+					expect(raiz.textContent).toContain('Meus documentos')
+					expect(raiz.textContent).toContain('Certidão de nascimento')
+				} finally {
+					await desmontar()
+				}
+			})
+
+			it('a escrita incerta que a releitura mostra com OUTRO valor não vira "salvo": mostra o texto do 409', async () => {
+				let noServidor: string | null = null
+				const api = {
+					...comNegociacao,
+					obterJornada: async () => jornada({ estadoCivil: noServidor }),
+					listarMeusDocumentos: async () => ({ itens: [FALTA] }),
+					declararEstadoCivil: async () => {
+						// o corretor tinha declarado SOLTEIRO, e a resposta se perdeu
+						noServidor = 'SOLTEIRO'
+						throw new ErroDeRede()
+					},
+				} as unknown as Api
+				const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => campo(raiz))
+					escolher(raiz, 'CASADO')
+					await esperarAte(() => campo(raiz)?.value === 'CASADO')
+					;(await esperarAte(() => salvar(raiz))).click()
+					await esperarAte(() => alerta(raiz))
+					expect(alerta(raiz)).toContain(
+						'O seu estado civil já foi registrado. Se precisar mudar, fale com a DW.',
+					)
+					expect(raiz.querySelector('[role="status"]')?.textContent).toBe('')
 				} finally {
 					await desmontar()
 				}
@@ -1618,13 +1843,45 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 			expect(document.querySelector('select')?.getAttribute('aria-disabled')).toBeNull()
 		})
 
-		it('o POST da renda que falha: o toque de novo manda os dois', async () => {
+		/** Review 2 da D: o valor tocado já gravado não sobrevive à escrita, ou reenviaria e desfaria a correção do corretor. */
+		it('o PUT gravou e a renda falhou: o toque de novo não reenvia o PUT, e a jornada relida manda', async () => {
 			const pedidos: string[] = []
+			let noServidor: string | null = null
 			let derruba = true
 			await montarCom('/pre-aprovacao', {
-				obterJornada: async () => daIntro({ estadoCivil: null }),
+				obterJornada: async () => daIntro({ estadoCivil: noServidor }),
 				declararEstadoCivil: async (p: { estadoCivil: string }) => {
 					pedidos.push(`PUT ${p.estadoCivil}`)
+					// o corretor corrigiu para SOLTEIRO logo depois da gravação
+					noServidor = 'SOLTEIRO'
+					return p
+				},
+				informarRenda: async (p: { tipo: string }) => {
+					pedidos.push(`POST ${p.tipo}`)
+					if (derruba) throw new ErroDaApi(500, 'ERRO_INTERNO')
+					return { estado: 'TIPO_RENDA_ESCOLHIDO', telaAtual: '05C-documentos-clt' }
+				},
+			})
+			await naRenda()
+			await escolherEstadoCivil('CASADO')
+			opcaoDeRenda('Com carteira assinada')?.click()
+			await esperarAte(() => textoDoAlerta())
+			await esperarAte(() => (document.querySelector('select') as HTMLSelectElement).value === 'SOLTEIRO')
+			derruba = false
+			opcaoDeRenda('Com carteira assinada')?.click()
+			await esperarAte(() => pedidos.length === 3)
+			expect(pedidos).toEqual(['PUT CASADO', 'POST FORMAL', 'POST FORMAL'])
+		})
+
+		it('o POST da renda que falha: o toque de novo manda só a renda, com o PUT já relido', async () => {
+			const pedidos: string[] = []
+			let noServidor: string | null = null
+			let derruba = true
+			await montarCom('/pre-aprovacao', {
+				obterJornada: async () => daIntro({ estadoCivil: noServidor }),
+				declararEstadoCivil: async (p: { estadoCivil: string }) => {
+					pedidos.push(`PUT ${p.estadoCivil}`)
+					noServidor = p.estadoCivil
 					return p
 				},
 				informarRenda: async (p: { tipo: string }) => {
@@ -1639,13 +1896,8 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 			await esperarAte(() => textoDoAlerta())
 			derruba = false
 			opcaoDeRenda('As duas')?.click()
-			await esperarAte(() => pedidos.length === 4)
-			expect(pedidos).toEqual([
-				'PUT UNIAO_ESTAVEL',
-				'POST FORMAL_E_INFORMAL',
-				'PUT UNIAO_ESTAVEL',
-				'POST FORMAL_E_INFORMAL',
-			])
+			await esperarAte(() => pedidos.length === 3)
+			expect(pedidos).toEqual(['PUT UNIAO_ESTAVEL', 'POST FORMAL_E_INFORMAL', 'POST FORMAL_E_INFORMAL'])
 		})
 
 		it('o 409 (já declarado) relê a jornada, a escolha volta ao declarado e a renda não vai', async () => {

@@ -57,6 +57,8 @@ type Props = {
 	erroDoEstadoCivil?: string
 	/** O que a tela diz a quem não vê: vai numa região `role="status"` que existe vazia desde o início. */
 	anuncio?: string
+	/** A lista que não pôde ser relida: o dado segue na tela, e a linha diz que a situação pode ter mudado. */
+	avisoDaLista?: string
 }
 
 /**
@@ -71,6 +73,7 @@ export function MeusDocumentos({
 	estadoCivil,
 	erroDoEstadoCivil,
 	anuncio,
+	avisoDaLista,
 }: Props) {
 	const titulo = useRef<HTMLHeadingElement>(null)
 	const tinhaOCartao = useRef(false)
@@ -112,6 +115,7 @@ export function MeusDocumentos({
 					</section>
 				)}
 				{!estadoCivil && erroDoEstadoCivil && <LinhaDeErro>{erroDoEstadoCivil}</LinhaDeErro>}
+				{avisoDaLista && <LinhaDeErro>{avisoDaLista}</LinhaDeErro>}
 				{!itens && (
 					<p aria-busy="true" className="text-apoio text-ink-mute">
 						Carregando seus documentos…
