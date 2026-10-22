@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { Empreendimento } from '../api/tipos'
+import { WHATSAPP_DA_DW } from '../lib/contato'
 import { Detalhe } from './Detalhe'
 
 const empreendimento = (valor: string | null, extra: Partial<Empreendimento> = {}): Empreendimento => ({
@@ -29,6 +30,13 @@ const html = (e: Empreendimento, faixa?: Parameters<typeof Detalhe>[0]['faixa'])
 	)
 
 describe('16 · Detalhe', () => {
+	it('mostra o assistente com atalho para o WhatsApp da DW', () => {
+		const h = html(empreendimento(null))
+		expect(h).toContain('Falar com a assistente da DW no WhatsApp')
+		expect(h).toContain(WHATSAPP_DA_DW)
+		expect(h).toContain('/assistente-dw.png')
+	})
+
 	it('o "A partir de" vem do valor do empreendimento (task 93, I2)', () => {
 		const h = html(empreendimento('189000.00'))
 		expect(h).toContain('A partir de')

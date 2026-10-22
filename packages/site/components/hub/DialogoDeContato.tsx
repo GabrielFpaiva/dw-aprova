@@ -53,7 +53,7 @@ export function errosDoContato(email: string, telefone: string): DadosDoContato 
  * Trocar o e-mail desconecta o app (a API revoga as sessões). Os campos nascem vazios: o e-mail do
  * cadastro não volta para a tela.
  *
- * Sem nó no pen ainda (pendente): a casca é a do `Dialogo` compartilhado.
+ * Nós no pen (task 100): `bmBi8` (sem e-mail) e `72mEB` (com e-mail), sobre a A04.
  */
 export function DialogoDeContato(props: DialogoDeContatoProps) {
 	const [email, setEmail] = useState('')
