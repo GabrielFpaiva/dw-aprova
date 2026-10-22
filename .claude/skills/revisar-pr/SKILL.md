@@ -738,6 +738,13 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 - **Imagem que não decodifica.** `<img>` sem `onError` deixa uma prévia em branco sem explicação. *#102.*
 - **Pista visual no seletor base.** Cursor/hover de clique entra num seletor condicionado ao
   destino (`[data-clicavel]`), nunca na classe de todas as linhas. *#106, `Tabela`.*
+- **Barra presa sobre a rolagem sem reservar a altura dela.** Levar a rolagem para o documento e prender a barra
+  de baixo (`sticky`/`fixed`) põe o foco do teclado atrás dela: o navegador rola o alvo até o pé da janela, que a
+  barra cobre (o "Sair" do Perfil ficou inteiro atrás da barra a 1366×560). E o remédio tem o seu defeito: o
+  `scroll-padding` no contêiner vale também para o que fica preso dentro dele (a busca, os links da barra), e a
+  cada tecla ou Tab o navegador rola a lista tentando mostrá-los. A correção que troca o contêiner de rolagem muda o
+  que fica fixo e o que o foco alcança: antes de mexer, meça foco, teclado (o `scrollY` antes e depois de cada Tab e
+  tecla) e janela baixa. *#319 (task 106-B), 2ª e 3ª rodadas; voltou à rolagem interna com a roda repassada da margem.*
 
 ### 6. Acessibilidade
 
@@ -860,6 +867,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   navbar do pen tem ação desligada em cor cheia. Antes de um estilo no seletor base, rode a régua
   item a item contra a `main`; hover e cursor não aparecem na captura, cor aparece.
   *Varredura de 28/09.*
+- **Alvo reexportado deriva fora do que mudou.** Reexportar os alvos depois de mudar um componente do pen, por
+  outro caminho de renderização (o CLI headless contra o export antigo), troca o antialias de todo o texto, não só o
+  do componente: tiles perto do limite passam a reprovar e entram na allowlist com a causa errada no `why`. Antes de
+  exportar, compare o PNG novo com o da `main` fora da caixa do componente mudado, e diga a deriva no `why`. *#319
+  (task 106-B), `qBToN` (180,120).*
 
 ### 9. Celular e telas estreitas
 
@@ -908,6 +920,10 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   final, dentro do `@media`: uma regra solta muda a captura da régua a 1440 px. Rolagem só onde a
   janela é estreita ou baixa: `overflow` no corpo do diálogo troca o antialiasing do texto.
   *N2 de 29/09.*
+- **Media query pela altura no WebView do Capacitor.** No app nativo o teclado encolhe o WebView
+  (`SystemBars.java`): uma regra de layout presa à altura (`min-height: 600px`) liga e desliga a cada foco de
+  campo, e a tela pula entre dois layouts. Gatilho de layout de computador vai pelo tipo de ponteiro
+  (`pointer: fine`), que o teclado não muda. *#319 (task 106-B), D-12.*
 
 ### 10. Teste que não prova o que diz
 

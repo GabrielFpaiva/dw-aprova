@@ -1,0 +1,170 @@
+<!doctype html>
+<!-- Relatório da task 106, frente B (ts-orquestrar, Passo 5). Números copiados do diário
+     (.ferramentas/diarios/task-106.md), do log do hook (diario-agentes.jsonl) e da saída dos portões. -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>App: botão, comprovante e desktop</title>
+<style>
+:root { --fundo: #fbfaf8; --texto: #1d1c1a; --suave: #6b6862; --linha: #e4e1db; --cartao: #ffffff; --destaque: #8a4b00; --ok: #2f6b3a; --alerta: #a3341f; }
+@media (prefers-color-scheme: dark) { :root { --fundo: #161513; --texto: #ecebe8; --suave: #a3a09a; --linha: #34322e; --cartao: #1f1e1b; --destaque: #e0a35c; --ok: #7cc48a; --alerta: #ef8a74; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 1.8rem; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-top: 16px; border-top: 1px solid var(--linha); }
+h3 { font-size: 1rem; margin: 20px 0 6px; }
+.sub { color: var(--suave); margin: 0 0 24px; }
+.parte { color: var(--suave); text-transform: uppercase; letter-spacing: .08em; font-size: .75rem; margin-top: 48px; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: .92rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+th { color: var(--suave); font-weight: 600; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+figure { margin: 16px 0 28px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px; padding: 12px; }
+figure img { width: 100%; height: auto; border-radius: 4px; display: block; }
+figcaption { color: var(--suave); font-size: .9rem; margin-top: 8px; }
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.estreita { max-width: 420px; }
+@media (max-width: 640px) { .par { grid-template-columns: 1fr; } }
+.contestavel { border-left: 3px solid var(--destaque); padding: 6px 12px; background: var(--cartao); }
+.ok { color: var(--ok); } .alerta { color: var(--alerta); }
+.barra { height: 10px; background: var(--destaque); border-radius: 2px; }
+code { font-size: .88em; }
+</style>
+</head>
+<body>
+<main>
+<h1>App do cliente: botão verde, comprovante e tela de computador</h1>
+<p class="sub">Task 106 (supertask "Ajustes do Pablo de 21/10"), subtasks 106.11, 106.1 e 106.2 · branch <code>feat/task-106-b-app</code> · 21–22/10/2026 · em revisão</p>
+
+<p class="parte">Para quem pediu</p>
+
+<h2>O que foi pedido</h2>
+<ul>
+  <li><strong>106.11:</strong> os botões do app em verde liso, sem o degradê.</li>
+  <li><strong>106.1:</strong> na tela do comprovante de residência (05E), o cartão "Comprovante de residência · Enviar" parecia um botão e não fazia nada; os dois envios ("Enviar foto", "Enviar arquivo") tinham de ficar claros embaixo.</li>
+  <li><strong>106.2:</strong> no navegador do computador o app ficava pequeno, no tamanho de celular; aumentar a proporção sem mudar o celular.</li>
+</ul>
+
+<h2>O que entrega</h2>
+<ul>
+  <li>O botão principal do app é verde liso, no mesmo verde dos botões do Hub, em todas as telas.</li>
+  <li>Na 05E, o cartão do comprovante virou só informação ("Com o seu nome e endereço", sem seta nem "Enviar"). Enquanto o arquivo sobe, as duas opções mostram "Enviando…" e não aceitam outro toque.</li>
+  <li>No computador (tela com pelo menos 768 px e mouse ou trackpad), o app aparece 25% maior, numa coluna centralizada de 488 px. A rolagem continua dentro da tela, como no celular, e a roda do mouse funciona também com o ponteiro nas margens. No celular, em pé ou deitado, e no tablet nada muda.</li>
+</ul>
+
+<h2>As telas</h2>
+<figure>
+  <div class="par">
+    <img src="prints/02-botao-antes.png" alt="Abertura antes, com o botão em degradê">
+    <img src="prints/02-botao-depois.png" alt="Abertura depois, com o botão verde liso">
+  </div>
+  <figcaption>1 · O botão "Começar" antes e depois: o verde liso vale para as 30 telas do desenho que têm o botão principal.</figcaption>
+</figure>
+<figure>
+  <div class="par">
+    <img src="prints/01-05e-antes.png" alt="05E antes, com o cartão parecendo botão">
+    <img src="prints/01-05e-depois.png" alt="05E depois, com o cartão informativo">
+  </div>
+  <figcaption>2 · 05E antes e depois: o cartão do meio deixou de ter seta e "Enviar"; as ações são só as duas de baixo.</figcaption>
+</figure>
+<figure class="estreita">
+  <img src="prints/b4-05e-enviando-390x844.png" alt="05E com as duas opções em Enviando…">
+  <figcaption>3 · Durante o envio, as duas opções dizem "Enviando…" e um segundo toque não envia de novo.</figcaption>
+</figure>
+<figure>
+  <img src="prints/b3-entrada-1440x900.png" alt="Abertura num computador de 1440 por 900">
+  <figcaption>4 · A abertura num computador de 1440 × 900: coluna centralizada, conteúdo 25% maior.</figcaption>
+</figure>
+<figure>
+  <img src="prints/b3-explorar-1440x900.png" alt="Explorar num computador, rolado">
+  <figcaption>5 · O Explorar no computador, depois de rolar com o mouse na margem: o cabeçalho, a faixa e a busca ficam, a lista rola por baixo.</figcaption>
+</figure>
+<figure class="estreita">
+  <img src="prints/b3-entrada-390x844.png" alt="Abertura no celular, igual a antes">
+  <figcaption>6 · No celular (390 × 844) a tela é a de antes: a régua de fidelidade dos 50 alvos do app passa igual.</figcaption>
+</figure>
+
+<h2>Decisões</h2>
+<p class="contestavel"><strong>Contestável:</strong> só o botão perdeu o degradê; a barra de progresso dos documentos continua com ele (o pedido falava de botões) — D-5, decidido pelo advisor, 21/10.</p>
+<p class="contestavel"><strong>Contestável:</strong> o tamanho maior vale com tela de pelo menos 768 px <em>e</em> mouse ou trackpad (celular deitado e tablet ficam como estão), em escala 1,25 numa coluna de 488 px — D-12, decidido pelo advisor e revisto na revisão de 21/10 (o primeiro gatilho, pela altura da tela, fazia a tela pular no tablet quando o teclado abria).</p>
+<p class="contestavel"><strong>Contestável:</strong> no computador a rolagem fica dentro da tela, como no celular (cabeçalho e barra de baixo fixos), e a roda do mouse na margem é repassada à lista — D-16, decidido pelo advisor na 3ª rodada de revisão. Consequência: numa janela muito baixa (por exemplo 1093 × 525) com a faixa da jornada à vista, sobra pouco espaço para a lista; é a mesma troca que o celular já faz.</p>
+<ul>
+  <li>O cartão da 05E ficou como cartão informativo (o desenho do pen <code>tNssP</code> mudou junto) — decidido pela sessão de trabalho, 21/10.</li>
+</ul>
+
+<h2>O que espera alguém</h2>
+<ul>
+  <li><strong>Merge (Gabriel), por "Create a merge commit".</strong> Esta PR entra <strong>antes</strong> da PR D (estado civil), que empilha no mesmo desenho do app (<code>design/dw-aprova-e-hub.pen</code>, binário, não faz merge).</li>
+  <li>Sem migration, sem flag, sem variável nova.</li>
+  <li>O e2e completo do app não rodou nesta máquina (o Postgres 5437 está fora, Docker sem motor). Os dois specs novos (05E e computador) rodam com a API simulada e passam; a config padrão do app ainda semeia o 5437 antes de qualquer spec.</li>
+</ul>
+
+<p class="parte">Como foi feito</p>
+
+<h2>Tempo por fase</h2>
+<table>
+  <tr><th>Fase</th><th>De → até</th><th class="n">Duração</th><th style="width:35%"></th><th>Fonte</th></tr>
+  <tr><td>Spec e plano (as quatro frentes)</td><td>15:16 → 15:53</td><td class="n">37 min</td><td><div class="barra" style="width:44%"></div></td><td>hook (1º explorador) e commit 1a625d68</td></tr>
+  <tr><td>Implementação (com conferência)</td><td>16:04 → 16:45</td><td class="n">41 min</td><td><div class="barra" style="width:49%"></div></td><td>hook (despacho da B1) e commit 83fe3d5e</td></tr>
+  <tr><td>Revisão e correção (3 rodadas)</td><td>16:45 → 20:23</td><td class="n">84 min</td><td><div class="barra" style="width:100%"></div></td><td>hook e commit 858edd21, descontada a parada</td></tr>
+  <tr><td>Espera de ambiente</td><td>15:56 → 16:00</td><td class="n">~4 min</td><td><div class="barra" style="width:5%"></div></td><td>atualização do CLI do Pen (0.3.10 não abria o desenho)</td></tr>
+  <tr><td>Sessão parada</td><td>16:47 → 19:01</td><td class="n">134 min</td><td><div class="barra" style="width:100%"></div></td><td>hook: limite de uso da conta (todos os agentes caíram)</td></tr>
+</table>
+
+<h2>Agentes</h2>
+<table>
+  <tr><th>Papel</th><th>Modelo</th><th class="n">Despachos</th><th class="n">Tokens</th></tr>
+  <tr><td>implementador (B1–B3 e voltas)</td><td>sonnet</td><td class="n">4</td><td class="n">395 899</td></tr>
+  <tr><td>testador e2e (B4)</td><td>sonnet</td><td class="n">2</td><td class="n">255 754</td></tr>
+  <tr><td>implementador (correções da revisão)</td><td>sonnet</td><td class="n">4</td><td class="n">447 351</td></tr>
+  <tr><td>conferente</td><td>haiku</td><td class="n">10</td><td class="n">371 865</td></tr>
+  <tr><td>revisor</td><td>opus</td><td class="n">4</td><td class="n">606 006</td></tr>
+  <tr><td>verificador</td><td>haiku</td><td class="n">2</td><td class="n">ver Portões</td></tr>
+</table>
+<p>O desenho (pen e 31 alvos reexportados) foi feito pela orquestradora, com os scripts guardados em <code>metodo-tres-saberes/projetos/dw-aprova/ferramentas/pen/pen-106-b-*.txt</code> (commit 7b0f049 do repositório do método).</p>
+
+<h2>Conferência e revisão</h2>
+<table>
+  <tr><th></th><th class="n">Valor</th><th>Meta</th></tr>
+  <tr><td>MATCH de primeira (tasks do plano)</td><td class="n">3/4</td><td>≥ 80%</td></tr>
+  <tr><td>CHANGES_REQUESTED falsos</td><td class="n">0</td><td>≤ 1</td></tr>
+  <tr><td>Rodadas de revisão</td><td class="n">3</td><td>2 (3ª só nas correções)</td></tr>
+  <tr><td>P1 / P2</td><td class="n">1 / 11</td><td>cair a cada tarefa</td></tr>
+  <tr><td>Achados já na checklist da spec</td><td class="n">1</td><td>0</td></tr>
+  <tr><td>P2 nascidos de correção</td><td class="n">7</td><td>0</td></tr>
+  <tr><td>Revisão + correção ÷ implementação (tokens)</td><td class="n">1,4×</td><td>≤ 1,2×</td></tr>
+</table>
+<h3>Achados e como foram corrigidos</h3>
+<ul>
+  <li><strong>P1</strong> (1ª rodada) o script do desenho não estava guardado onde a PR o cita — era critério da spec; guardado e instalado (método 7b0f049).</li>
+  <li><strong>P2</strong> o gatilho pela altura da tela alternava com o teclado no app nativo — gatilho trocado para o tipo de ponteiro (D-12); prova vermelha em <code>e2e/desktop.spec.ts</code>; 0069d8b4.</li>
+  <li><strong>P2</strong> a roda do mouse na margem não rolava as listas — primeiro corrigido levando a rolagem ao documento (0069d8b4), o que abriu 4 P2 na 2ª rodada (c4159abb) e 3 na 3ª; a 3ª voltou à rolagem interna com um ouvinte da roda (<code>src/lib/rodaNaMargem.ts</code>, D-16); vermelho: sem o ouvinte, 3 testes falham; 858edd21.</li>
+  <li><strong>P2</strong> o e2e da foto não provava os bytes enviados ao armazenamento — o falso agora guarda o corpo do envio; vermelho sem o ramo do armazenamento; 44b5410d.</li>
+  <li><strong>P2</strong> os alvos reexportados mudaram também fora do botão (suavização do CLI novo) — a régua passa; a exceção do <code>qBToN</code> diz por quê.</li>
+  <li>O último commit (858edd21) passou pelo conferente, mas não por um revisor: a regra não faz 4ª rodada.</li>
+</ul>
+
+<h2>Portões</h2>
+<table>
+  <tr><th>Portão</th><th>Resultado</th></tr>
+  <tr><td>tsc app / site / API</td><td class="ok">0 / 0 / 0</td></tr>
+  <tr><td>testes do app (<code>bun test src</code>)</td><td class="ok">308 pass, 0 fail (41 arquivos)</td></tr>
+  <tr><td>lint (biome nos tocados)</td><td class="ok">0 (17 arquivos)</td></tr>
+  <tr><td>régua do app (5 grupos, 50 alvos)</td><td class="ok">0 nos 5 grupos</td></tr>
+  <tr><td>e2e com a API simulada (desktop + comprovante)</td><td class="ok">14 passed (comprovante 4, desktop 10)</td></tr>
+  <tr><td>e2e completo do app</td><td class="alerta">não rodou: Postgres 5437 fora (ambiente)</td></tr>
+</table>
+<p class="sub">De <code>../dw-aprova-106-b</code>, HEAD <code>858edd21</code>. Falhas que vêm da base: nenhuma no app.</p>
+
+<h2>O que ficou</h2>
+<ul>
+  <li>Rodar o e2e completo do app com o Postgres 5437 de pé.</li>
+  <li>Janela de computador muito baixa com a faixa da jornada: pouco espaço para a lista (D-16, contestável).</li>
+  <li>Achados novos para a lista de revisão (entram no <code>revisar-pr</code> com o número desta PR): media query pela altura no WebView do Capacitor; alvo reexportado deriva o antialias; barra presa sem reservar a altura; reserva de rolagem que cobre o que fica preso.</li>
+  <li>Lição de processo: a linha de base da API rodou no schema de uma frente com executor ativo e se contaminou — a base vai em schema próprio.</li>
+</ul>
+</main>
+</body>
+</html>
