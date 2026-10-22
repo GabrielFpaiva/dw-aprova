@@ -396,7 +396,11 @@ test.describe('B10 · a ação do cartão depois da recusa ou da falha depois do
 			page,
 		}) => {
 			const pedidos: unknown[] = []
-			const leituras = { b16: 0 }
+			/**
+			 * A tela de onde cada leitura da B16 (o detalhe e a aba de interesses) saiu. A B16 lê as duas ao montar: só
+			 * a primeira, feita ainda na B10, prova a releitura antes de navegar.
+			 */
+			const telaDaLeitura = { b16: [] as string[], interesses: [] as string[] }
 			await page.route(`${API}/**`, async route => {
 				const req = route.request()
 				if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
@@ -410,11 +414,13 @@ test.describe('B10 · a ação do cartão depois da recusa ou da falha depois do
 						],
 					})
 				if (caminho === `/hub/admin/clientes/${CLIENTE}`) {
-					leituras.b16++
+					telaDaLeitura.b16.push(new URL(page.url()).pathname)
 					return responder(route, 200, B16)
 				}
-				if (caminho === `/hub/admin/clientes/${CLIENTE}/interesses`)
+				if (caminho === `/hub/admin/clientes/${CLIENTE}/interesses`) {
+					telaDaLeitura.interesses.push(new URL(page.url()).pathname)
 					return responder(route, 200, { interesses: [] })
+				}
 				const rota = acao === 'Iniciar negociação' ? '/negociacoes/direta' : `/clientes/${CLIENTE}/interesses`
 				if (caminho === rota && req.method() === 'POST') {
 					pedidos.push(req.postDataJSON())
@@ -441,7 +447,9 @@ test.describe('B10 · a ação do cartão depois da recusa ou da falha depois do
 			await cartao.getByText(acao).click()
 			await expect(page).toHaveURL(new RegExp(`/dwhub/clientes/${CLIENTE}$`))
 			await expect(page.getByText(POS_COMMIT)).toBeVisible()
-			await expect.poll(() => leituras.b16).toBeGreaterThan(0)
+			// relida antes de navegar: a primeira leitura de cada uma saiu ainda da B10
+			expect(telaDaLeitura.b16[0]).toBe('/dwhub/imoveis')
+			expect(telaDaLeitura.interesses[0]).toBe('/dwhub/imoveis')
 			expect(pedidos).toHaveLength(1)
 		})
 })
