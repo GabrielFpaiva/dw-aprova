@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estado civil no app</title>
+<style>
+:root { --fundo: #fbfaf8; --texto: #1d1c1a; --suave: #6b6862; --linha: #e4e1db; --cartao: #ffffff; --destaque: #8a4b00; --ok: #2f6b3a; --alerta: #a3341f; }
+@media (prefers-color-scheme: dark) { :root { --fundo: #161513; --texto: #ecebe8; --suave: #a3a09a; --linha: #34322e; --cartao: #1f1e1b; --destaque: #e0a35c; --ok: #7cc48a; --alerta: #ef8a74; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 1.8rem; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-top: 16px; border-top: 1px solid var(--linha); }
+h3 { font-size: 1rem; margin: 20px 0 6px; }
+.sub { color: var(--suave); margin: 0 0 24px; }
+.parte { color: var(--suave); text-transform: uppercase; letter-spacing: .08em; font-size: .75rem; margin-top: 48px; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: .92rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+th { color: var(--suave); font-weight: 600; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+figure { margin: 16px 0 28px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px; padding: 12px; }
+figure img { width: 100%; height: auto; border-radius: 4px; display: block; }
+figcaption { color: var(--suave); font-size: .9rem; margin-top: 8px; }
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tres { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+@media (max-width: 640px) { .par, .tres { grid-template-columns: 1fr; } }
+.contestavel { border-left: 3px solid var(--destaque); padding: 6px 12px; background: var(--cartao); }
+.ok { color: var(--ok); } .alerta { color: var(--alerta); }
+.barra { height: 10px; background: var(--destaque); border-radius: 2px; }
+code { font-size: .88em; }
+</style>
+</head>
+<body>
+<main>
+<h1>Estado civil no app</h1>
+<p class="sub">Task 106.3 (ClickUp <code>86e3uewfk</code>, supertask 106 "Ajustes do Pablo de 21/10") · frente D, branch <code>feat/task-106-d-estado-civil</code> · 21 e 22/10/2026 · em revisão</p>
+
+<p class="parte">Para quem pediu</p>
+
+<h2>O que foi pedido</h2>
+<p>Do ClickUp: <em>"Hoje só o corretor declara o estado civil (task 105). O cliente passa a declarar pelo app, na hora dos documentos. A certidão pedida na segunda leva depende disso."</em></p>
+<p>Pronto quando: o cliente do app declara o estado civil sozinho, a declaração vale para a régua dos documentos (a certidão da segunda leva) e fica na auditoria com ele como autor, e o corretor continua podendo declarar e trocar.</p>
+
+<h2>O que entrega</h2>
+<ul>
+  <li><strong>Na 05B (como você recebe seu dinheiro):</strong> o estado civil é escolhido no topo; as opções de renda ficam indisponíveis, com "Escolha antes o seu estado civil", até ele estar escolhido ou já declarado. O toque na renda grava o estado civil e depois a renda.</li>
+  <li><strong>Em Meus documentos (20.1):</strong> quem chegou ali sem estado civil declarado vê o pedido no topo, com "Salvar estado civil", antes da lista.</li>
+  <li><strong>Na API:</strong> rota nova do app (<code>PUT /cliente/estado-civil</code>), com a mesma regra da entidade, a auditoria com o cliente como autor, e o <code>GET /jornada</code> devolvendo o estado civil. O corretor segue declarando pela B09.</li>
+  <li><strong>Quando o cliente pode trocar:</strong> com o estado civil ainda vazio, em qualquer etapa; já declarado, só enquanto a renda ainda pode ser escolhida e sem negociação viva. Depois disso, "O seu estado civil já foi registrado. Se precisar mudar, fale com a DW."</li>
+  <li><strong>Releitura que não volta:</strong> se o app não consegue reler a situação depois de um envio (erro ou sem rede), aparece "Não foi possível ver a situação de agora." com "Tentar de novo", e os envios ficam travados até a releitura dar certo, para o mesmo documento não ser mandado duas vezes.</li>
+</ul>
+
+<h2>As telas</h2>
+<figure>
+  <div class="tres">
+    <img src="prints/d-05-05b-antes.png" alt="Antes: a 05B só com as três rendas">
+    <img src="prints/d-01-05b-estado-civil.png" alt="Depois: o estado civil no topo, as rendas indisponíveis">
+    <img src="prints/d-02-05b-escolhido.png" alt="Com Casado(a) escolhido, as rendas liberadas">
+  </div>
+  <figcaption>1 · A 05B antes (a jornada sem o estado civil, como a API de antes responde: a tela volta a ser a de hoje), com o campo novo, e com o estado civil escolhido. A ilustração menor segue o desenho do pen.</figcaption>
+</figure>
+<figure>
+  <div class="par">
+    <img src="prints/d-pen-t72xN7.png" alt="O desenho da 05B no pen">
+    <img src="prints/d-pen-ya6Df.png" alt="O desenho da 20.1 com o pedido do estado civil no pen">
+  </div>
+  <figcaption>2 · Os desenhos no pen: 05B (<code>t72xN7</code>) e a variante nova da 20.1 com o pedido (<code>ya6Df</code>). A régua das duas passa.</figcaption>
+</figure>
+<figure>
+  <div class="par">
+    <img src="prints/d-03-20-1-pede-estado-civil.png" alt="20.1 com o cartão 'Falta o seu estado civil'">
+    <img src="prints/d-04-aviso-sem-situacao.png" alt="05C com o aviso 'Não foi possível ver a situação de agora.'">
+  </div>
+  <figcaption>3 · A 20.1 pedindo o estado civil, e a 05C quando a releitura depois de um envio falha: aviso, "Tentar de novo" e o "Continuar" travado. (No segundo print, o "1 de 4" da barra vem do dado de teste.)</figcaption>
+</figure>
+
+<h2>Decisões</h2>
+<p class="contestavel"><strong>Contestável:</strong> o estado civil é um campo na própria 05B, sem tela nova (D-4) — decidido pelo advisor, 21/10.</p>
+<p class="contestavel"><strong>Contestável:</strong> quando o cliente pode declarar ou trocar (D-10): vazio, sempre; já declarado, só antes da renda fechada e sem negociação viva — decidido pelo advisor, emendado pela orquestradora na revisão de 21/10 (com o cliente vindo do Hub, a negociação corre junto com a jornada).</p>
+<p class="contestavel"><strong>Contestável:</strong> a 05B não ganhou "Continuar": as rendas ficam indisponíveis até o estado civil (D-11) — decidido pelo advisor, 21/10.</p>
+<p class="contestavel"><strong>Contestável:</strong> o aviso e a trava quando a releitura não volta (D-18): no app o texto não manda "atualizar a página" (no Android não há como); com a releitura no ar a trava é silenciosa, com ela falhada ou sem rede aparece o aviso — decidido pela orquestradora com o advisor; o caso sem rede, pelo consultor, 22/10.</p>
+<ul>
+  <li>A extensão "a certidão pedida na segunda leva" pela API real exigiria dado semeado no banco local, que esta máquina não tem: foi provada no teste da API e no e2e com a API interceptada (desvio registrado no plano) — decidido pela orquestradora.</li>
+</ul>
+
+<h2>O que espera alguém</h2>
+<ul>
+  <li><strong>Merge (Gabriel), na ordem:</strong> a #319 (frente B) primeiro; esta branch contém a B por merge e aponta para ela até lá. O pen (<code>design/dw-aprova-e-hub.pen</code>) não faz merge: a ordem importa.</li>
+  <li><strong>Deploy:</strong> sem migration, sem flag, sem variável nova. Com o app novo e a API de antes, o campo não aparece (a jornada não traz a chave) e a 05B é a de hoje.</li>
+  <li><strong>ClickUp:</strong> 106.3 vai para "review" com a PR. A 106.5 (adiantar a análise) estava esperando esta frente entrar.</li>
+  <li><strong>Backlog:</strong> prazo nas leituras do app (nenhuma leitura do cliente da API tem prazo hoje; uma releitura pendurada deixa a trava sem aviso até a conexão cair).</li>
+</ul>
+
+<p class="parte">Como foi feito</p>
+
+<h2>Tempo por fase</h2>
+<!-- Horas locais (UTC−3) dos commits da frente e da `hora` do hook (diario-agentes.jsonl); paradas do transcript. -->
+<table>
+  <tr><th>Fase</th><th>De → até</th><th class="n">Duração</th><th style="width:35%"></th><th>Fonte</th></tr>
+  <tr><td>Spec e plano (as quatro frentes juntas)</td><td>21/10 até 15:53</td><td class="n">—</td><td></td><td>commit <code>1a625d68</code></td></tr>
+  <tr><td>Implementação (com conferência)</td><td>21/10 16:03 → 19:29</td><td class="n">72 min</td><td><div class="barra" style="width:13%"></div></td><td>commits <code>72b61726</code> … <code>18e23943</code>, menos a parada</td></tr>
+  <tr><td>Revisão e correção</td><td>21/10 19:30 → 22/10 06:36</td><td class="n">256 min</td><td><div class="barra" style="width:47%"></div></td><td>hook + commits até <code>cbbc8535</code>, menos as paradas</td></tr>
+  <tr><td>Sessão parada</td><td>16:47→19:01 (limite), 20:23→01:30 (queda), 03:28→03:33 (reinício), 04:43→06:21 (limite)</td><td class="n">544 min</td><td><div class="barra" style="width:100%"></div></td><td>transcript e hook</td></tr>
+</table>
+
+<h2>Agentes</h2>
+<!-- Somas do diário da task (linhas da frente D; agente retomado conta só o acréscimo). -->
+<table>
+  <tr><th>Papel</th><th>Modelo</th><th class="n">Despachos</th><th class="n">Tokens</th></tr>
+  <tr><td>implementador</td><td>sonnet</td><td class="n">7</td><td class="n">1.228.390</td></tr>
+  <tr><td>implementador</td><td>opus</td><td class="n">3</td><td class="n">509.425</td></tr>
+  <tr><td>testador e2e</td><td>sonnet</td><td class="n">2</td><td class="n">224.697</td></tr>
+  <tr><td>revisor</td><td>opus</td><td class="n">8</td><td class="n">1.136.159</td></tr>
+  <tr><td>conferente</td><td>haiku</td><td class="n">10</td><td class="n">484.490</td></tr>
+  <tr><td>verificador</td><td>haiku</td><td class="n">6</td><td class="n">224.339</td></tr>
+  <tr><td>explorador</td><td>haiku</td><td class="n">1</td><td class="n">91.398</td></tr>
+  <tr><td>consultor</td><td>fable</td><td class="n">1</td><td class="n">72.920</td></tr>
+</table>
+
+<h2>Conferência e revisão</h2>
+<table>
+  <tr><th></th><th class="n">Valor</th><th>Meta</th></tr>
+  <tr><td>MATCH de primeira</td><td class="n">5/10</td><td>≥ 80%</td></tr>
+  <tr><td>CHANGES_REQUESTED falsos</td><td class="n">1</td><td>≤ 1</td></tr>
+  <tr><td>Rodadas de revisão</td><td class="n">3 + 4 pontuais</td><td>2 (3ª só nas correções)</td></tr>
+  <tr><td>P1 / P2</td><td class="n">2 / 21</td><td>cair a cada tarefa</td></tr>
+  <tr><td>P2 nascidos de correção</td><td class="n">9</td><td>0</td></tr>
+  <tr><td>Revisão + correção ÷ implementação (tokens)</td><td class="n">3,0×</td><td>≤ 1,2×</td></tr>
+</table>
+<p>A maior parte da revisão foi uma classe só: o que a tela faz quando a releitura de depois de um envio não volta. A primeira correção trocou a tela de erro por dado velho em silêncio, e cada volta seguinte fechou um pedaço (o aviso, o momento em que a trava começa, a falta de rede, o "Tentar de novo"). Na terceira volta da mesma classe a decisão subiu ao consultor, que manteve a abordagem e deixou o prazo das leituras para o backlog.</p>
+<h3>Achados e como foram corrigidos</h3>
+<ul>
+  <li><strong>P1</strong> o cliente vindo do Hub trocava o estado civil com a negociação viva (a certidão já aprovada) — D-10 emendada, <code>f12875c9</code>, com a corrida com o corretor.</li>
+  <li><strong>P1</strong> a releitura da lista que falhava derrubava a 20.1, e o "Tentar de novo" não a reerguia — <code>446e00af</code>.</li>
+  <li><strong>P2</strong> o app reenviava o estado civil em cache e desfazia a correção do corretor; o 409 relia só a jornada; a escrita incerta não relia — <code>7488eecf</code>, <code>446e00af</code>, <code>25026f50</code>.</li>
+  <li><strong>P2</strong> depois de um envio com a releitura falhando, a vaga aceitava o mesmo contracheque de novo (05C, 05E e as linhas da 20.1), primeiro em silêncio, depois durante a releitura no ar, depois sem rede — <code>25026f50</code>, <code>e6d42daa</code>, <code>3ae90ffc</code>, <code>cbbc8535</code>, cada um com teste vermelho antes.</li>
+  <li><strong>P2</strong> alerta falso ao abrir a tela com um erro antigo em cache, e o foco caindo no vazio quando o passo troca — <code>e6d42daa</code>.</li>
+</ul>
+
+<h2>Portões</h2>
+<!-- ts-verificador no HEAD b6e84470 (frente D, schema dw_aprova_106_d); depois dele, só o app mudou, com os portões do app rodados pelo executor e pelo conferente. -->
+<table>
+  <tr><th>Portão</th><th>Resultado</th></tr>
+  <tr><td>tsc API / site / app</td><td class="ok">0 / 0 / 0</td></tr>
+  <tr><td>biome nos caminhos da branch</td><td class="ok">0 (56 arquivos)</td></tr>
+  <tr><td>testes do site (lib/auth lib/hub · components · app)</td><td class="ok">1424 · 515 · 6 pass, 0 fail</td></tr>
+  <tr><td>bateria da API (cliente, jornada)</td><td class="ok">382 pass, 0 fail (33 arquivos)</td></tr>
+  <tr><td>régua app-preaprovacao · app-compra · app-explorar · app-identidade</td><td class="ok">0 reprovando nos quatro</td></tr>
+  <tr><td>no HEAD <code>cbbc8535</code>: app <code>bun test src</code> · tsc · biome</td><td class="ok">383 pass, 0 fail · 0 · 0</td></tr>
+  <tr><td>régua app-preaprovacao · app-compra em <code>e6d42daa</code></td><td class="ok">15/15 · 9, 0 reprovando</td></tr>
+</table>
+<p class="sub">De frente D, schema <code>dw_aprova_106_d</code>, HEAD <code>b6e84470</code> (e o app nas duas últimas linhas). Uma bateria anterior com 14 arquivos em timeout de 5 s (banco de teste lento) passou isolada e não se repetiu.</p>
+
+<h2>O que ficou</h2>
+<ul>
+  <li>O e2e completo do app não rodou: precisa do Postgres local (porta 5437), que não existe nesta máquina. O e2e do estado civil rodou com a API interceptada.</li>
+  <li>Releitura pendurada (a conexão que não responde nem cai): a trava fica sem aviso até ela cair, porque nenhuma leitura do app tem prazo. Ressalva aceita pelo consultor; vai ao backlog.</li>
+  <li>Na 20.1, o "Tentar de novo" é um só para a lista e para a jornada: enquanto ele relê, as linhas ficam travadas mesmo se só uma delas estava velha (a tela não muda).</li>
+  <li>O cliente vindo do Hub com negociação viva vê o campo na 05B que a API recusaria trocar (D-10); a recusa tem o texto próprio.</li>
+  <li>Os últimos commits de código (<code>3ae90ffc</code>, <code>cbbc8535</code>) passaram pelo conferente e por um revisor pontual; as rodadas pararam na 3ª.</li>
+</ul>
+</main>
+</body>
+</html>
