@@ -47,6 +47,10 @@ export function RotaDaAbertura({ aviso }: { aviso?: 'sessao' }): JSX.Element {
 		<Abertura
 			aviso={aviso === 'sessao' ? AVISO_DE_SESSAO : undefined}
 			aoComecar={() => void navegar({ to: '/consentimento' })}
+			aoEntrar={() => {
+				fluxo.aceitar()
+				void navegar({ to: '/cpf', search: { modo: 'entrar' } })
+			}}
 		/>
 	)
 }
@@ -66,7 +70,7 @@ export function RotaDoConsentimento({ termos }: { termos?: 'mudaram' }): JSX.Ele
 	)
 }
 
-export function RotaDoCpf({ aviso }: { aviso?: 'venceu' }): JSX.Element {
+export function RotaDoCpf({ aviso, modo }: { aviso?: 'venceu'; modo?: 'entrar' }): JSX.Element {
 	const { api } = useContexto()
 	const navegar = useNavigate()
 	const voltarPorErro = useVoltaPorErro()
@@ -96,7 +100,8 @@ export function RotaDoCpf({ aviso }: { aviso?: 'venceu' }): JSX.Element {
 				if (!cpfValido(cpf)) return setErro('Confira o CPF: faltam números ou algum está errado.')
 				void identificar.executar(cpf)
 			}}
-			aoVoltar={() => void navegar({ to: '/consentimento' })}
+			aoVoltar={() => void navegar({ to: modo === 'entrar' ? '/abertura' : '/consentimento' })}
+			rotuloDoBotao={modo === 'entrar' ? 'Entrar' : undefined}
 			ocupado={identificar.ocupado}
 			erro={erro}
 		/>
