@@ -206,6 +206,50 @@ describe('pré-análise: fatos e reavaliação · Postgres', () => {
 			expect(await gravada(c)).toBeNull()
 		})
 
+		/**
+		 * Review do 19551063: a escrita que muda a jornada (a conferência que fecha a leva, a devolução, a decisão do
+		 * correspondente) reavalia depois de gravar o estado novo. O cliente de dado velho (E-13), em EM_ANALISE sem
+		 * linha, já está em CONTA_LIBERADA quando a reavaliação lê a jornada: quem chama diz o estado de antes.
+		 */
+		it('sem linha, jornada já CONTA_LIBERADA, mas o chamador diz que estava em EM_ANALISE: cria', async () => {
+			const X = (await criarCorrespondente()).id
+			const c = (await criarCliente()).id
+			await aguardando(c)
+			await comJornada(c, 'CONTA_LIBERADA')
+
+			const troca = await db.transaction(tx =>
+				reavaliarPreAnalise(repos(), c, tx, HOJE, { jornadaEstavaEmAnalise: true }),
+			)
+
+			expect(troca).toEqual({ correspondenteAntes: null, correspondenteDepois: X, ficouOrfa: false })
+			expect((await gravada(c))?.correspondenteId).toBe(X)
+		})
+
+		it('sem linha, jornada já CONTA_LIBERADA e sem a opção: não cria', async () => {
+			await criarCorrespondente()
+			const c = (await criarCliente()).id
+			await aguardando(c)
+			await comJornada(c, 'CONTA_LIBERADA')
+
+			expect(await reavaliar(c)).toEqual({
+				correspondenteAntes: null,
+				correspondenteDepois: null,
+				ficouOrfa: false,
+			})
+			expect(await gravada(c)).toBeNull()
+		})
+
+		it('a opção falsa também vale: jornada em EM_ANALISE no banco, mas o chamador diz que não estava, não cria', async () => {
+			await criarCorrespondente()
+			const c = (await criarCliente()).id
+			await aguardando(c)
+			await comJornada(c, 'EM_ANALISE')
+
+			await db.transaction(tx => reavaliarPreAnalise(repos(), c, tx, HOJE, { jornadaEstavaEmAnalise: false }))
+
+			expect(await gravada(c)).toBeNull()
+		})
+
 		it('sem ninguém disponível: abre órfã, sem lançar (E-3b)', async () => {
 			await indisponivel((await criarCorrespondente()).id)
 			const c = (await criarCliente()).id

@@ -45,6 +45,17 @@ const semTroca = (pa: PreAnalise | null): TrocaDaPreAnalise => ({
 	ficouOrfa: false,
 })
 
+export interface OpcoesDaReavaliacao {
+	/**
+	 * Se a jornada estava em EM_ANALISE **antes** da transição de quem chama. Quando vem, substitui a jornada lida do
+	 * banco na decisão de nascer (`decidirPreAnalise`). A escrita que muda a jornada (a conferência que fecha a leva, a
+	 * devolução, a decisão do correspondente) reavalia depois de gravar o estado novo: sem isto, o cliente de dado velho
+	 * (E-13), em EM_ANALISE sem linha, seria lido já em APROVADA/CONTA_LIBERADA/PENDENTE e nunca ganharia a pré-análise
+	 * (review do 19551063). Sem a opção, vale a jornada lida.
+	 */
+	jornadaEstavaEmAnalise?: boolean
+}
+
 /**
  * A única função que as escritas da lista do E-4 chamam, dentro da transação delas e antes do `auditar`. Nunca lança
  * por falta de correspondente: sem ninguém disponível, a pré-análise fica órfã (E-3b).
@@ -66,9 +77,14 @@ export async function reavaliarPreAnalise(
 	clienteId: string,
 	tx: Transaction,
 	agora: Date = new Date(),
+	opcoes: OpcoesDaReavaliacao = {},
 ): Promise<TrocaDaPreAnalise> {
 	const lida = await repos.preAnalises.findDoCliente(clienteId, tx)
-	const fatos = await fatosDaPreAnalise(repos, clienteId, tx)
+	const lidos = await fatosDaPreAnalise(repos, clienteId, tx)
+	const fatos =
+		opcoes.jornadaEstavaEmAnalise === undefined
+			? lidos
+			: { ...lidos, jornadaEmAnalise: opcoes.jornadaEstavaEmAnalise }
 	const deveEstarAberta = preAnaliseAberta(fatos)
 
 	const anterior = lida !== null && !lida.aberta && deveEstarAberta ? lida.correspondenteId : null
