@@ -120,7 +120,7 @@ body,
 	--color-veu: #2b2823b3;
 }
 
-/* A barra da 05 (`coKmy`): o mesmo verde → lima do CTA; em 8 de altura o degradê do pen fica horizontal. */
+/* A barra da 05 (`coKmy`): o degradê verde → lima (o CTA agora é verde liso, D-5); em 8 de altura o degradê do pen fica horizontal. */
 .bg-progresso {
 	background-image: linear-gradient(90deg, #2e9d45, #97d700);
 }
@@ -136,4 +136,34 @@ body,
 }
 .sem-barra-de-rolagem::-webkit-scrollbar {
 	display: none;
+}
+
+/*
+ * Computador (task 106.2, D-12): a partir de 768 de largura e com ponteiro fino (mouse ou trackpad), o app inteiro cresce
+ * 1,25 numa coluna de 488 (390 × 1,25) no meio da janela. O celular deitado e o tablet têm ponteiro grosso e ficam de
+ * fora, e a altura não entra no gatilho: o teclado encolhe o WebView do Capacitor e a regra ligaria e desligaria a cada
+ * foco de campo. O mecanismo é o `zoom` do #raiz, e não o `font-size` base: os tokens do app são em px
+ * (`text-titulo: 32px`), e a raiz maior só escalaria o que está em rem. O `zoom` escala px e rem juntos, e o
+ * `max-width` dele conta já escalado (390,4 × 1,25 = 488). Toda regra do desktop mora aqui dentro: fora desta media
+ * query nada muda no 390 (a régua mede ali).
+ *
+ * A rolagem fica nos contêineres internos, como no celular (D-16): o cabeçalho e a barra de baixo ficam à vista e a lista
+ * rola por baixo. A roda do mouse com o ponteiro na margem, fora da coluna, é repassada à tela por `lib/rodaNaMargem.ts`.
+ */
+@media (min-width: 768px) and (pointer: fine) {
+	:root {
+		--escala-do-desktop: 1.25;
+		--coluna-do-app: calc(488px / var(--escala-do-desktop));
+	}
+	#raiz {
+		zoom: var(--escala-do-desktop);
+		width: 100%;
+		max-width: var(--coluna-do-app);
+		margin-inline: auto;
+	}
+	/* o diálogo (`fixed`, véu na janela inteira) fica na largura da coluna, centralizado */
+	#raiz .dialogo-da-coluna {
+		max-width: var(--coluna-do-app);
+		margin-inline: auto;
+	}
 }

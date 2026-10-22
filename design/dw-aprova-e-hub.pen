@@ -23153,15 +23153,15 @@
     },
     {
       "type": "frame",
-      "id": "tNssP",
-      "x": 900,
-      "y": 7200,
-      "name": "05E · Comprovante de residência",
-      "clip": true,
-      "width": 390,
-      "height": 844,
       "fill": "$bg-warm",
+      "id": "tNssP",
       "layout": "vertical",
+      "clip": true,
+      "name": "05E · Comprovante de residência",
+      "y": 7200,
+      "height": 844,
+      "width": 390,
+      "x": 900,
       "children": [
         {
           "id": "I68X3",
@@ -23217,17 +23217,17 @@
         },
         {
           "type": "frame",
-          "id": "Duv4j",
-          "name": "Conteudo",
-          "width": "fill_container",
-          "layout": "vertical",
           "gap": 16,
+          "width": "fill_container",
+          "id": "Duv4j",
+          "layout": "vertical",
           "padding": [
             14,
             24,
             0,
             24
           ],
+          "name": "Conteudo",
           "children": [
             {
               "type": "text",
@@ -23257,31 +23257,32 @@
               "fontWeight": "normal"
             },
             {
-              "id": "cQc33",
-              "type": "ref",
-              "ref": "cX8y8",
-              "name": "Doc — Comprovante de residência",
-              "width": "fill_container",
               "descendants": {
-                "UBQtV": {
-                  "fill": "$surface-warm"
-                },
-                "TTMRZ": {
-                  "fill": "$ink-soft"
-                },
                 "qdDrA": {
                   "content": "Comprovante de residência"
                 },
+                "UBQtV": {
+                  "fill": "$surface-warm"
+                },
                 "Y9IvyR": {
-                  "content": "Enviar",
+                  "content": "Com o seu nome e endereço",
                   "fill": "$ink-soft"
                 },
                 "kUjj1": {
                   "icon": "caret-right-bold",
                   "fill": "$ink-soft",
-                  "library": "phosphor"
+                  "library": "phosphor",
+                  "enabled": false
+                },
+                "TTMRZ": {
+                  "fill": "$ink-soft"
                 }
-              }
+              },
+              "type": "ref",
+              "width": "fill_container",
+              "id": "cQc33",
+              "name": "Doc — Comprovante de residência (informativo)",
+              "ref": "cX8y8"
             },
             {
               "type": "text",

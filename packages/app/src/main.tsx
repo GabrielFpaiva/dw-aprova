@@ -11,6 +11,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ErroDaApi } from './api/erros'
 import { criarDependencias } from './contexto'
+import { instalarRodaNaMargem } from './lib/rodaNaMargem'
 import { criarAoErroDeSessao } from './lib/sessaoCaiu'
 import { criarRouterDoApp } from './rotas/arvore'
 
@@ -34,6 +35,9 @@ const aoErroDeSessao = criarAoErroDeSessao({
 	queryClient,
 	irParaAbertura: () => void router.navigate({ to: '/abertura', search: { aviso: 'sessao' }, replace: true }),
 })
+
+// no computador a roda do mouse na margem, fora da coluna, rola a tela (D-16)
+instalarRodaNaMargem(window, document)
 
 const raiz = document.getElementById('raiz')
 if (!raiz) throw new Error('index.html sem #raiz')

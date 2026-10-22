@@ -10,12 +10,15 @@ export function OpcaoGrande({
 	apoio,
 	aoTocar,
 	ocupado = false,
+	andamento,
 }: {
 	icone: Icon
 	titulo: string
 	apoio: string
 	aoTocar: () => void
 	ocupado?: boolean
+	/** O que o apoio diz enquanto está ocupado (ex.: "Enviando…"). Sem ele, o apoio não muda. */
+	andamento?: string
 }) {
 	return (
 		<button
@@ -31,7 +34,9 @@ export function OpcaoGrande({
 			</span>
 			<span className="flex min-w-0 flex-1 flex-col gap-0.75">
 				<span className="font-bold text-ink text-nome-da-pessoa leading-tight">{titulo}</span>
-				<span className="text-ink-soft text-nota leading-snug">{apoio}</span>
+				<span className="text-ink-soft text-nota leading-snug">
+					{ocupado && andamento ? andamento : apoio}
+				</span>
 			</span>
 			<CaretRight weight="bold" size={22} aria-hidden="true" className="shrink-0 text-ink-mute" />
 		</button>
