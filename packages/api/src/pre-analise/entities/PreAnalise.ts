@@ -106,9 +106,14 @@ export class PreAnalise extends AggregateRoot {
 		this.correspondente = null
 	}
 
+	/**
+	 * Nunca antes da abertura: um relógio fixado antes de outra transação reabrir gravaria `encerrada_em < aberta_em`,
+	 * que o `restore` recusa, e a linha não voltaria mais do banco (review do f2c59c10). O horário fica preso na
+	 * abertura em vez de lançar: encerrar continua certo, só o relógio de quem chamou estava atrás.
+	 */
 	encerrar(agora: Date): void {
 		this.exigirAberta('encerrar')
-		this.encerramento = agora
+		this.encerramento = agora.getTime() < this.abertura.getTime() ? this.abertura : agora
 	}
 
 	/** `correspondenteId` nulo reabre órfã: ninguém ativo e disponível (E-3b). */

@@ -28,6 +28,17 @@ export interface TrocaDaPreAnalise {
 
 const comAcesso = (pa: PreAnalise | null): string | null => (pa?.aberta ? pa.correspondenteId : null)
 
+/**
+ * A pré-análise travada é a mesma que foi lida: o mesmo correspondente, o mesmo estado **e a mesma abertura**. Só o
+ * correspondente e o estado não bastam: encerrada e reaberta com o mesmo correspondente no meio parece igual, e a
+ * reavaliação encerraria a reabertura (review do f2c59c10). `reaberturas` e `abertaEm` dizem qual abertura é.
+ */
+const aMesma = (travada: PreAnalise, lida: PreAnalise): boolean =>
+	travada.correspondenteId === lida.correspondenteId &&
+	travada.aberta === lida.aberta &&
+	travada.reaberturas === lida.reaberturas &&
+	travada.abertaEm.getTime() === lida.abertaEm.getTime()
+
 const semTroca = (pa: PreAnalise | null): TrocaDaPreAnalise => ({
 	correspondenteAntes: comAcesso(pa),
 	correspondenteDepois: comAcesso(pa),
@@ -44,8 +55,8 @@ const semTroca = (pa: PreAnalise | null): TrocaDaPreAnalise => ({
  *    `for share` na linha dele (a saída dele espera, ou chegou antes e ele não segue);
  * 3. se precisa escolher (abrir, reabrir sem o mesmo, ou dar dono à órfã aberta — E-3, mantida na E-3b), escolhe
  *    (`escolherCorrespondente`, que trava o escolhido com `for share`); a órfã sem ninguém disponível fica como está;
- * 4. trava a pré-análise e **reconfere**: se o correspondente ou o estado mudou desde a leitura (uma porta puxou a
- *    órfã, E-3b; outra escrita reavaliou), não grava — quem mudou já decidiu com o que viu;
+ * 4. trava a pré-análise e **reconfere** (`aMesma`): se o correspondente, o estado ou a abertura mudou desde a leitura
+ *    (uma porta puxou a órfã, E-3b; outra escrita encerrou e reabriu), não grava — quem mudou já decidiu com o que viu;
  * 5. grava.
  *
  * Sem linha, cria (E-4, E-13) pelo `criarSeAusente`: se outra transação criou no meio, a dela fica.
@@ -57,7 +68,8 @@ export async function reavaliarPreAnalise(
 	agora: Date = new Date(),
 ): Promise<TrocaDaPreAnalise> {
 	const lida = await repos.preAnalises.findDoCliente(clienteId, tx)
-	const deveEstarAberta = preAnaliseAberta(await fatosDaPreAnalise(repos, clienteId, tx))
+	const fatos = await fatosDaPreAnalise(repos, clienteId, tx)
+	const deveEstarAberta = preAnaliseAberta(fatos)
 
 	const anterior = lida !== null && !lida.aberta && deveEstarAberta ? lida.correspondenteId : null
 	const oMesmoSegue = anterior !== null && (await segueNaFila(repos.usuarios, anterior, tx))
@@ -65,6 +77,7 @@ export async function reavaliarPreAnalise(
 		lida && { aberta: lida.aberta, correspondenteId: lida.correspondenteId },
 		deveEstarAberta,
 		oMesmoSegue,
+		fatos.jornadaEmAnalise,
 	)
 	if (decisao === 'NADA') return semTroca(lida)
 
@@ -91,14 +104,7 @@ export async function reavaliarPreAnalise(
 	}
 
 	const travada = await repos.preAnalises.findDoClienteForUpdate(clienteId, tx)
-	if (
-		travada === null ||
-		lida === null ||
-		travada.correspondenteId !== lida.correspondenteId ||
-		travada.aberta !== lida.aberta
-	) {
-		return semTroca(travada)
-	}
+	if (travada === null || lida === null || !aMesma(travada, lida)) return semTroca(travada)
 
 	const antes = comAcesso(travada)
 	if (decisao === 'ENCERRAR') travada.encerrar(agora)

@@ -91,7 +91,7 @@ describe('pré-análise: fatos e reavaliação · Postgres', () => {
 	describe('fatosDaPreAnalise', () => {
 		const ler = (clienteId: string) => db.transaction(tx => fatosDaPreAnalise(fatos, clienteId, tx))
 
-		it('cliente sem nada: os quatro fatos falsos', async () => {
+		it('cliente sem nada: os fatos todos falsos', async () => {
 			const c = (await criarCliente()).id
 
 			expect(await ler(c)).toEqual({
@@ -99,6 +99,7 @@ describe('pré-análise: fatos e reavaliação · Postgres', () => {
 				negociacaoComCorrespondente: false,
 				processoAberto: false,
 				jornadaRecusada: false,
+				jornadaEmAnalise: false,
 			})
 		})
 
@@ -146,22 +147,27 @@ describe('pré-análise: fatos e reavaliação · Postgres', () => {
 			expect((await ler(encerrado)).processoAberto).toBe(false)
 		})
 
-		it('jornada: só a RECUSADA conta', async () => {
+		it('jornada: recusada só na RECUSADA, em análise só na EM_ANALISE', async () => {
 			const recusada = (await criarCliente()).id
 			await comJornada(recusada, 'RECUSADA')
-			expect((await ler(recusada)).jornadaRecusada).toBe(true)
+			expect(await ler(recusada)).toMatchObject({ jornadaRecusada: true, jornadaEmAnalise: false })
 
 			const emAnalise = (await criarCliente()).id
 			await comJornada(emAnalise, 'EM_ANALISE')
-			expect((await ler(emAnalise)).jornadaRecusada).toBe(false)
+			expect(await ler(emAnalise)).toMatchObject({ jornadaRecusada: false, jornadaEmAnalise: true })
+
+			const antesDoEnvio = (await criarCliente()).id
+			await comJornada(antesDoEnvio, 'IDENTIDADE_CONFIRMADA')
+			expect(await ler(antesDoEnvio)).toMatchObject({ jornadaRecusada: false, jornadaEmAnalise: false })
 		})
 	})
 
 	describe('reavaliarPreAnalise', () => {
-		it('sem linha e documento aguardando: abre com o escolhido, e a troca diz quem ganhou o acesso', async () => {
+		it('sem linha, documento aguardando e a jornada em EM_ANALISE: abre com o escolhido, e a troca diz quem ganhou o acesso', async () => {
 			const X = (await criarCorrespondente()).id
 			const c = (await criarCliente()).id
 			await aguardando(c)
+			await comJornada(c, 'EM_ANALISE')
 
 			const troca = await reavaliar(c)
 
@@ -176,6 +182,23 @@ describe('pré-análise: fatos e reavaliação · Postgres', () => {
 		it('sem linha e nada aguardando: não grava nada', async () => {
 			await criarCorrespondente()
 			const c = (await criarCliente()).id
+			await comJornada(c, 'EM_ANALISE')
+
+			const troca = await reavaliar(c)
+
+			expect(troca).toEqual({ correspondenteAntes: null, correspondenteDepois: null, ficouOrfa: false })
+			expect(await gravada(c)).toBeNull()
+		})
+
+		/**
+		 * A pré-análise nasce no primeiro envio (E-4): o RG que a identidade deixa aguardando com a jornada em
+		 * IDENTIDADE_CONFIRMADA não dá alcance ao correspondente antes de o cliente enviar (LGPD).
+		 */
+		it('sem linha e documento aguardando, mas antes do envio: não cria', async () => {
+			await criarCorrespondente()
+			const c = (await criarCliente()).id
+			await aguardando(c)
+			await comJornada(c, 'IDENTIDADE_CONFIRMADA')
 
 			const troca = await reavaliar(c)
 
@@ -187,6 +210,7 @@ describe('pré-análise: fatos e reavaliação · Postgres', () => {
 			await indisponivel((await criarCorrespondente()).id)
 			const c = (await criarCliente()).id
 			await aguardando(c)
+			await comJornada(c, 'EM_ANALISE')
 
 			const troca = await reavaliar(c)
 
@@ -404,11 +428,46 @@ describe('pré-análise: fatos e reavaliação · Postgres', () => {
 			expect(linha?.reaberturas).toBe(0)
 		})
 
+		/**
+		 * Review do f2c59c10: entre a leitura (aberta com A, decide encerrar, relógio fixado em HOJE) e a trava, outra
+		 * escrita encerrou e uma terceira reabriu com o mesmo A depois de HOJE. O correspondente e o estado são os mesmos
+		 * da leitura, mas é outra abertura: a reavaliação não encerra a reabertura (o documento reenviado ficaria sem
+		 * pré-análise) nem grava `encerrada_em` antes de `aberta_em`.
+		 */
+		it('encerrada e reaberta com o mesmo entre a leitura e a trava: não encerra a reabertura', async () => {
+			const A = (await criarCorrespondente()).id
+			const c = (await criarCliente()).id
+			await aguardando(c, { situacao: 'APROVADO', ...revisado })
+			await new DrizzlePreAnaliseRepository().save(
+				PreAnalise.abrir({ clienteId: c, correspondenteId: A, agora: ONTEM }),
+			)
+			const depoisDeHoje = new Date(HOJE.getTime() + 60 * 60 * 1000)
+
+			class EncerrouEReabriuNoMeio extends DrizzlePreAnaliseRepository {
+				override async findDoClienteForUpdate(clienteId: string, tx: Transaction) {
+					await db
+						.update(preAnalise)
+						.set({ correspondenteId: A, abertaEm: depoisDeHoje, encerradaEm: null, reaberturas: 1 })
+						.where(eq(preAnalise.clienteId, clienteId))
+					return super.findDoClienteForUpdate(clienteId, tx)
+				}
+			}
+
+			const troca = await reavaliar(c, new EncerrouEReabriuNoMeio())
+
+			expect(troca).toEqual({ correspondenteAntes: A, correspondenteDepois: A, ficouOrfa: false })
+			const linha = await gravada(c)
+			expect(linha?.encerradaEm).toBeNull()
+			expect(linha?.abertaEm).toEqual(depoisDeHoje)
+			expect((await new DrizzlePreAnaliseRepository().findDoCliente(c))?.aberta).toBe(true)
+		})
+
 		it('outra transação criou a pré-análise entre a leitura e a gravação: a primeira fica', async () => {
 			const X = (await criarCorrespondente()).id
 			await criarCorrespondente()
 			const c = (await criarCliente()).id
 			await aguardando(c)
+			await comJornada(c, 'EM_ANALISE')
 
 			class OutraCriouNoMeio extends DrizzlePreAnaliseRepository {
 				override async criarSeAusente(pa: PreAnalise, tx: Transaction) {

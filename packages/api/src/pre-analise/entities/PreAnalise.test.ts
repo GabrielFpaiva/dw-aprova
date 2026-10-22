@@ -74,6 +74,18 @@ describe('PreAnalise', () => {
 		expect(codigo(() => pa.ficarSemCorrespondente())).toBe('TRANSICAO_INVALIDA')
 	})
 
+	/**
+	 * Review do f2c59c10: uma reavaliação que fixou o relógio antes de outra reabrir a pré-análise encerrava com um
+	 * horário anterior à reabertura, e a linha gravada (`encerrada_em < aberta_em`) não voltava mais do banco.
+	 */
+	it('encerrar com um horário anterior à abertura encerra na abertura, e a linha volta do banco', () => {
+		const pa = PreAnalise.abrir({ clienteId: CLIENTE, correspondenteId: X, agora: HOJE })
+		pa.encerrar(ONTEM)
+
+		expect(pa.encerradaEm).toEqual(HOJE)
+		expect(codigo(() => PreAnalise.restore(pa.toProps()))).toBeUndefined()
+	})
+
 	it('não encerra encerrada nem reabre aberta', () => {
 		const pa = PreAnalise.abrir({ clienteId: CLIENTE, correspondenteId: X, agora: ONTEM })
 		expect(codigo(() => pa.reabrir(X, HOJE))).toBe('TRANSICAO_INVALIDA')

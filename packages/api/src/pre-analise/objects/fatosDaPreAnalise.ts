@@ -31,7 +31,7 @@ const doOnboardingAguardando = (d: Documento) =>
  *
  * - negociação: a ativa (`findAtivaDoCliente`); sem correspondente ela não tira a pré-análise.
  * - processo: `findAtivoDoCliente` devolve também o encerrado (para o app ver o desfecho); aberto é o vivo.
- * - jornada: sem jornada não é recusa.
+ * - jornada: sem jornada não é recusa nem análise.
  */
 export async function fatosDaPreAnalise(
 	repos: RepositoriosDosFatos,
@@ -47,5 +47,6 @@ export async function fatosDaPreAnalise(
 		negociacaoComCorrespondente: negociacao?.correspondenteId != null,
 		processoAberto: processo?.estaVivo === true,
 		jornadaRecusada: jornada?.estado === EstadoJornada.RECUSADA,
+		jornadaEmAnalise: jornada?.estado === EstadoJornada.EM_ANALISE,
 	}
 }
