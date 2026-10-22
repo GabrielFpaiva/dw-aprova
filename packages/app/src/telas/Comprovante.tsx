@@ -17,6 +17,11 @@ type Props = {
 	aoVoltar: () => void
 	/** Os `<input type="file">` escondidos dos dois envios. */
 	campos?: ReactNode
+	/**
+	 * O aviso de quem não sabe a situação de agora (a jornada não pôde ser relida). Com ele, a foto e o arquivo ficam
+	 * bloqueados: o comprovante pode já ter chegado.
+	 */
+	semSituacao?: ReactNode
 }
 
 /** 05E · Comprovante de residência (`tNssP`): o que serve, e o envio por foto ou por arquivo. */
@@ -28,7 +33,9 @@ export function Comprovante({
 	aoEnviarArquivo,
 	aoVoltar,
 	campos,
+	semSituacao,
 }: Props) {
+	const bloqueado = semSituacao !== undefined
 	return (
 		<Tela
 			voltar={aoVoltar}
@@ -37,6 +44,7 @@ export function Comprovante({
 			gapDasAcoes="gap-3.5"
 			acoes={
 				<>
+					{semSituacao}
 					{erro && <LinhaDeErro>{erro}</LinhaDeErro>}
 					<OpcaoGrande
 						icone={Camera}
@@ -44,6 +52,7 @@ export function Comprovante({
 						apoio="Tirar agora ou usar a galeria"
 						ocupado={ocupado}
 						andamento="Enviando…"
+						bloqueado={bloqueado}
 						aoTocar={aoEnviarFoto}
 					/>
 					<OpcaoGrande
@@ -52,6 +61,7 @@ export function Comprovante({
 						apoio="Um PDF salvo no celular"
 						ocupado={ocupado}
 						andamento="Enviando…"
+						bloqueado={bloqueado}
 						aoTocar={aoEnviarArquivo}
 					/>
 				</>

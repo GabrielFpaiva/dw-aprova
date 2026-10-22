@@ -16,9 +16,7 @@ import { Perfil } from '../telas/Perfil'
 import { Botao } from '../ui/Botao'
 import { useEnvioDeArquivo } from '../ui/EnvioDeArquivo'
 import { LinhaDeErro } from '../ui/LinhaDeErro'
-
-/** O texto de quem não sabe a situação de agora (a releitura falhou): o da matriz da spec. */
-const TEXTO_SEM_SITUACAO = 'Atualize a página para ver a situação de agora.'
+import { SemSituacao } from '../ui/SemSituacao'
 
 /** O contexto do router, com o tipo declarado: a árvore importa este arquivo (M13 da frente 3). */
 const useContexto = (): Contexto => useRouter().options.context as Contexto
@@ -133,7 +131,8 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 		void queryClient.invalidateQueries({ queryKey: CHAVES.meusDocumentos })
 		void queryClient.invalidateQueries({ queryKey: CHAVES.minhaCompra })
 	}
-	// o pedido do estado civil (task 106, C-D8): a jornada diz se falta. Com erro na leitura, a lista segue sem o cartão.
+	// o pedido do estado civil (task 106, C-D8): a jornada diz se falta. Sem jornada lida, a lista segue sem o cartão; com a
+	// releitura falhando sobre um dado lido, o cartão segue o dado velho, e o aviso da tela diz que não viu a de agora.
 	const jornada = useQuery({ queryKey: CHAVES.jornada, queryFn: () => api.obterJornada() })
 	const faltaOEstadoCivil =
 		jornada.data !== undefined && 'estadoCivil' in jornada.data && jornada.data.estadoCivil === null
@@ -147,11 +146,12 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 	const [anuncio, setAnuncio] = useState<string>()
 	/**
 	 * Relê o que o estado civil muda: a jornada (tira o cartão), a lista (a certidão do estado declarado, que pode ter sido
-	 * o corretor) e a Minha compra. `false` se a jornada ou a lista não vieram: a tela não sabe a situação de agora.
+	 * o corretor) e a Minha compra. Devolve a jornada relida, ou `undefined` se ela não veio. A leitura que falhar fica
+	 * com o dado velho e em erro, e o aviso da tela sai disso, não de um estado guardado aqui (review 3 da D).
 	 */
-	const reler = async (): Promise<boolean> => {
+	const reler = async (): Promise<{ estadoCivil?: unknown } | undefined> => {
 		void queryClient.invalidateQueries({ queryKey: CHAVES.minhaCompra })
-		const leituras = await Promise.allSettled([
+		const [daJornada] = await Promise.allSettled([
 			queryClient.fetchQuery({
 				queryKey: CHAVES.jornada,
 				queryFn: () => api.obterJornada(),
@@ -165,7 +165,7 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 				retry: false,
 			}),
 		])
-		return leituras.every(l => l.status === 'fulfilled')
+		return daJornada.status === 'fulfilled' ? daJornada.value : undefined
 	}
 	const salvarEstadoCivil = useAcaoUnica(async () => {
 		setErroDoEstadoCivil(undefined)
@@ -183,14 +183,15 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 		}
 		// qualquer outra falha pode ter gravado (rede, 5xx depois do commit) e o 409 diz que outro já declarou: relê antes
 		// de deixar a pessoa escolher de novo. Sem erro, a mesma releitura tira o cartão e traz a certidão do declarado.
-		const releu = await reler()
-		if (!releu) return setErroDoEstadoCivil(TEXTO_SEM_SITUACAO)
-		const jaDeclarado = (queryClient.getQueryData(CHAVES.jornada) as { estadoCivil?: unknown } | undefined)
-			?.estadoCivil
+		const relida = await reler()
+		// o PUT gravou: o salvo é dito, venha a releitura ou não (se não vier, o aviso da tela diz que não viu)
 		if (falha === undefined) {
 			setEscolhido(null)
 			return setAnuncio('Estado civil salvo.')
 		}
+		// a escrita incerta sem a jornada relida: não se sabe se gravou, e o aviso da tela pede para tentar de novo
+		if (relida === undefined) return
+		const jaDeclarado = relida.estadoCivil
 		const foi409 = falha instanceof ErroDaApi && falha.codigo === 'ESTADO_CIVIL_JA_DECLARADO'
 		// a escrita incerta só vale como salva se a releitura mostra o valor que a pessoa escolheu: nada de "sem conexão"
 		// sobre ela; com outro valor, foi outro quem declarou, e o texto é o do 409
@@ -233,10 +234,20 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 	// só sem dado a lista derruba a tela: com dado e a releitura falhando, o dado fica e o aviso diz que a situação pode
 	// ter mudado (o "Tentar de novo" do boundary não reergueria a tela; a releitura seguinte limpa o erro)
 	if (lista.error && !semNegociacao && !lista.data) throw lista.error
-	const avisoDaLista =
-		lista.error && !semNegociacao && lista.data && erroDoEstadoCivil !== TEXTO_SEM_SITUACAO
-			? TEXTO_SEM_SITUACAO
-			: undefined
+	// o aviso sai do estado das leituras com dado velho, a lista ou a jornada (o cartão): relidas, ele some sozinho. Sem
+	// recarregar a página no app (o WebView do Android), o "Tentar de novo" relê a que falhou (D-18; review 3 da D)
+	const listaVelha = Boolean(lista.error && !semNegociacao && lista.data)
+	const jornadaVelha = Boolean(jornada.error && jornada.data)
+	const semSituacao =
+		listaVelha || jornadaVelha ? (
+			<SemSituacao
+				aoTentarDeNovo={() => {
+					if (listaVelha) void lista.refetch()
+					if (jornadaVelha) void jornada.refetch()
+				}}
+				tentando={lista.isFetching || jornada.isFetching}
+			/>
+		) : undefined
 	// o contato só aparece com a negociação lida: antes dela, "Falar com a DW" prometeria um canal que o dado ainda não
 	// disse (I5; review da #303)
 	const negociacao = compra.data?.tipo === 'negociacao' ? compra.data.negociacao : null
@@ -261,7 +272,7 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 			}
 			erroDoEstadoCivil={erroDoEstadoCivil}
 			anuncio={anuncio}
-			avisoDaLista={avisoDaLista}
+			semSituacao={semSituacao}
 			contato={
 				contato
 					? { rotulo: contato.pelaDw ? 'Falar com a DW' : 'Falar com o corretor', link: contato.link }
