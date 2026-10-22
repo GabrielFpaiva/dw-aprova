@@ -101,14 +101,17 @@ describe('conta desativada · a sessão ao confirmar o aviso', () => {
 })
 
 /**
- * §4, "O Sair do menu sem destino": quem sai é o dono da sessão encerrando o próprio trabalho. Com o destino,
- * num computador compartilhado, a próxima pessoa que entrasse cairia na tela de quem saiu. E o "Sair" sempre
- * encerra a sessão (`sair()` é idempotente sem ela): o `signOut` local do aviso pode ter falhado.
+ * D-17: o aviso é tela de entrada (pode montar sobre a sessão aal1 que outra pessoa deixou no navegador; o
+ * guard leva a ele). Pela lista de revisão §4 (#279), o "Sair" de tela de entrada com `?destino=` leva o
+ * destino, que é de quem está no teclado (validado por `destinoDepoisDoLogin` e lido com a sessão de quem
+ * entra). E o "Sair" sempre encerra a sessão (`sair()` é idempotente sem ela): o `signOut` local do aviso pode
+ * ter falhado.
  */
 describe('conta desativada · o "Sair" do aviso', () => {
 	for (const situacao of ['desativada', 'falha', 'carregando'] as const)
-		it(`${situacao}: encerra a sessão e vai ao login sem o destino`, () => {
-			expect(saidaDoAviso(situacao, DESTINO)).toEqual({ encerrarSessao: true, ir: '/dwhub/login' })
+		it(`${situacao}: encerra a sessão e vai ao login com o destino`, () => {
+			expect(saidaDoAviso(situacao, DESTINO)).toEqual({ encerrarSessao: true, ir: LOGIN_COM_DESTINO })
+			expect(saidaDoAviso(situacao, '/dwhub')).toEqual({ encerrarSessao: true, ir: '/dwhub/login' })
 		})
 })
 

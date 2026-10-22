@@ -52,18 +52,19 @@ export async function abrirAviso(
 }
 
 /**
- * O "Sair" do aviso, igual em toda situação e de propósito sem olhar a situação nem o destino:
- * - vai ao login **sem** o destino (§4, "O Sair do menu sem destino"): quem sai é o dono da sessão encerrando
- *   o próprio trabalho, e num computador compartilhado a próxima pessoa cairia na tela de quem saiu. Só a
- *   sessão perdida (`rumoDoAviso`, 'sem-sessao') leva o destino;
+ * O "Sair" do aviso, igual em toda situação (de propósito, sem olhar a situação):
+ * - vai ao login **com** o destino (D-17): o aviso é tela de entrada (pode montar sobre a sessão aal1 que outra
+ *   pessoa deixou no navegador; o guard leva a ele), e o "Sair" de tela de entrada com `?destino=` leva o
+ *   destino, que é de quem está no teclado (lista de revisão §4, #279). `comDestino` o valida
+ *   (`destinoDepoisDoLogin`), e ele é lido com a sessão de quem entra;
  * - sempre encerra a sessão (`sair()` é idempotente sem ela): o `signOut` local do aviso (D-14) devolve
  *   `{ error }` sem remover a sessão quando a renovação do token falha na rede.
  */
 export function saidaDoAviso(
 	_situacao: SituacaoDoAviso,
-	_destino: string,
-): { encerrarSessao: true; ir: typeof LOGIN } {
-	return { encerrarSessao: true, ir: LOGIN }
+	destino: string,
+): { encerrarSessao: true; ir: string } {
+	return { encerrarSessao: true, ir: comDestino(LOGIN, destino) }
 }
 
 interface ContaDesativadaProps {
