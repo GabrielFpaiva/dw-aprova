@@ -202,9 +202,14 @@ export default function ConvitePage({ params }: PageProps) {
 					<form className="dwhub-convite-form" onSubmit={aoSubmeterSenha}>
 						{email && (
 							// só informa: vem do link, e quem vale é o token (a API cria a conta com o e-mail do convite)
-							<p className="dwhub-convite-ajuda">
-								Convite para <strong>{email}</strong>
-							</p>
+							<>
+								<p className="dwhub-convite-ajuda">
+									Convite para <strong>{email}</strong>
+								</p>
+								{/* o usuário da senha nova, para o gerenciador de senhas: sem ele salvaria a senha sem usuário
+								    ou com o WhatsApp/CPF. `hidden` o tira do Tab e do leitor de tela. */}
+								<input type="email" name="email" autoComplete="username" value={email} readOnly hidden />
+							</>
 						)}
 
 						{pedeDadosDoCorretor ? (
