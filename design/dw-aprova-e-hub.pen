@@ -111,8 +111,8 @@
               "name": "Avatar Corretor",
               "width": 20,
               "height": 20,
-              "icon": "user-round",
-              "library": "lucide",
+              "icon": "user-fill",
+              "library": "phosphor",
               "fill": "#FFFFFF"
             }
           ]
@@ -156,8 +156,8 @@
               "name": "Icone Zap",
               "width": 20,
               "height": 20,
-              "icon": "message-circle",
-              "library": "lucide",
+              "icon": "chat-circle-fill",
+              "library": "phosphor",
               "fill": "#FFFFFF"
             }
           ]
@@ -238,8 +238,8 @@
                   "name": "Icone",
                   "width": 20,
                   "height": 20,
-                  "icon": "check",
-                  "library": "lucide",
+                  "icon": "check-bold",
+                  "library": "phosphor",
                   "fill": "$green-dark"
                 },
                 {
@@ -269,8 +269,8 @@
                   "name": "Icone Imagem",
                   "width": 20,
                   "height": 20,
-                  "icon": "image",
-                  "library": "lucide",
+                  "icon": "image-fill",
+                  "library": "phosphor",
                   "fill": "#C3BDB1"
                 }
               ]
@@ -513,8 +513,8 @@
                   "name": "Icone",
                   "width": 22,
                   "height": 22,
-                  "icon": "search",
-                  "library": "lucide",
+                  "icon": "magnifying-glass-bold",
+                  "library": "phosphor",
                   "fill": "$green-dark"
                 },
                 {
@@ -748,8 +748,8 @@
                       "name": "Icone",
                       "width": 20,
                       "height": 20,
-                      "icon": "arrow-left",
-                      "library": "lucide",
+                      "icon": "arrow-left-bold",
+                      "library": "phosphor",
                       "fill": "$ink"
                     }
                   ]
@@ -797,8 +797,8 @@
                   "name": "Icone Imagem",
                   "width": 20,
                   "height": 20,
-                  "icon": "image",
-                  "library": "lucide",
+                  "icon": "image-fill",
+                  "library": "phosphor",
                   "fill": "#C3BDB1"
                 }
               ]
@@ -1081,8 +1081,8 @@
               "name": "Icone",
               "width": 24,
               "height": 24,
-              "icon": "search",
-              "library": "lucide",
+              "icon": "magnifying-glass-bold",
+              "library": "phosphor",
               "fill": "#FFFFFF"
             },
             {
@@ -1117,8 +1117,8 @@
               "name": "Icone",
               "width": 24,
               "height": 24,
-              "icon": "clipboard-list",
-              "library": "lucide",
+              "icon": "clipboard-text-fill",
+              "library": "phosphor",
               "fill": "$ink-mute"
             },
             {
@@ -1153,8 +1153,8 @@
               "name": "Icone",
               "width": 24,
               "height": 24,
-              "icon": "user",
-              "library": "lucide",
+              "icon": "user-fill",
+              "library": "phosphor",
               "fill": "$ink-mute"
             },
             {
@@ -1323,8 +1323,8 @@
           "name": "Voltar",
           "width": 20,
           "height": 20,
-          "icon": "arrow-left",
-          "library": "lucide",
+          "icon": "arrow-left-bold",
+          "library": "phosphor",
           "fill": "$ink"
         },
         {
@@ -1367,8 +1367,8 @@
               "name": "Icone",
               "width": 20,
               "height": 20,
-              "icon": "user-round",
-              "library": "lucide",
+              "icon": "user-fill",
+              "library": "phosphor",
               "fill": "#B7B0A4"
             }
           ]
@@ -1423,8 +1423,8 @@
               "name": "Icone",
               "width": 20,
               "height": 20,
-              "icon": "message-circle",
-              "library": "lucide",
+              "icon": "chat-circle-fill",
+              "library": "phosphor",
               "fill": "#FFFFFF"
             }
           ]
@@ -2020,8 +2020,8 @@
                   "name": "Icone",
                   "width": 20,
                   "height": 20,
-                  "icon": "lock",
-                  "library": "lucide",
+                  "icon": "lock-fill",
+                  "library": "phosphor",
                   "fill": "$ink-mute"
                 },
                 {
@@ -3134,8 +3134,8 @@
                   "name": "Icone",
                   "width": 20,
                   "height": 20,
-                  "icon": "image",
-                  "library": "lucide",
+                  "icon": "image-fill",
+                  "library": "phosphor",
                   "fill": "#C3BDB1"
                 },
                 {
@@ -3909,8 +3909,8 @@
                               "name": "Marca",
                               "width": 20,
                               "height": 20,
-                              "icon": "check",
-                              "library": "lucide",
+                              "icon": "check-bold",
+                              "library": "phosphor",
                               "fill": "$bg-warm"
                             }
                           ]
@@ -4292,8 +4292,8 @@
                   "name": "Icone",
                   "width": 20,
                   "height": 20,
-                  "icon": "house",
-                  "library": "lucide",
+                  "icon": "house-fill",
+                  "library": "phosphor",
                   "fill": "$ink"
                 }
               ]
@@ -4459,8 +4459,8 @@
                       "name": "Icone",
                       "width": 20,
                       "height": 20,
-                      "icon": "circle-check",
-                      "library": "lucide",
+                      "icon": "check-circle-fill",
+                      "library": "phosphor",
                       "fill": "$green-dark"
                     },
                     {
@@ -4687,8 +4687,8 @@
                   "name": "Icone",
                   "width": 20,
                   "height": 20,
-                  "icon": "info",
-                  "library": "lucide",
+                  "icon": "info-fill",
+                  "library": "phosphor",
                   "fill": "$ink-mute"
                 },
                 {
@@ -4757,8 +4757,8 @@
                               "name": "Icone",
                               "width": 16,
                               "height": 16,
-                              "icon": "check",
-                              "library": "lucide",
+                              "icon": "check-bold",
+                              "library": "phosphor",
                               "fill": "#FFFFFF"
                             }
                           ]
@@ -4837,8 +4837,8 @@
                               "name": "Icone",
                               "width": 16,
                               "height": 16,
-                              "icon": "loader",
-                              "library": "lucide",
+                              "icon": "spinner-gap-bold",
+                              "library": "phosphor",
                               "fill": "#FFFFFF"
                             }
                           ]
@@ -4901,8 +4901,8 @@
                       "name": "Seta",
                       "width": 22,
                       "height": 22,
-                      "icon": "chevron-right",
-                      "library": "lucide",
+                      "icon": "caret-right-bold",
+                      "library": "phosphor",
                       "fill": "$ink-mute"
                     }
                   ]
@@ -4940,8 +4940,8 @@
                               "name": "Icone",
                               "width": 16,
                               "height": 16,
-                              "icon": "loader",
-                              "library": "lucide",
+                              "icon": "spinner-gap-bold",
+                              "library": "phosphor",
                               "fill": "#FFFFFF"
                             }
                           ]
@@ -5323,8 +5323,8 @@
                       "name": "Simbolo",
                       "width": 20,
                       "height": 20,
-                      "icon": "file-check",
-                      "library": "lucide",
+                      "icon": "check-circle-fill",
+                      "library": "phosphor",
                       "fill": "$ink"
                     }
                   ]
@@ -5424,8 +5424,8 @@
                       "name": "Simbolo",
                       "width": 20,
                       "height": 20,
-                      "icon": "landmark",
-                      "library": "lucide",
+                      "icon": "bank-fill",
+                      "library": "phosphor",
                       "fill": "$ink"
                     }
                   ]
@@ -5525,8 +5525,8 @@
                       "name": "Simbolo",
                       "width": 20,
                       "height": 20,
-                      "icon": "message-circle",
-                      "library": "lucide",
+                      "icon": "chat-circle-fill",
+                      "library": "phosphor",
                       "fill": "$ink"
                     }
                   ]
@@ -5626,8 +5626,8 @@
                       "name": "Simbolo",
                       "width": 20,
                       "height": 20,
-                      "icon": "heart",
-                      "library": "lucide",
+                      "icon": "heart-fill",
+                      "library": "phosphor",
                       "fill": "$ink-mute"
                     }
                   ]
@@ -5771,8 +5771,8 @@
                       "name": "Icone",
                       "width": 20,
                       "height": 20,
-                      "icon": "user-round",
-                      "library": "lucide",
+                      "icon": "user-fill",
+                      "library": "phosphor",
                       "fill": "#B7B0A4"
                     }
                   ]
@@ -6178,8 +6178,8 @@
                           "name": "Icone",
                           "width": 20,
                           "height": 20,
-                          "icon": "image",
-                          "library": "lucide",
+                          "icon": "image-fill",
+                          "library": "phosphor",
                           "fill": "#C3BDB1"
                         },
                         {
@@ -6409,8 +6409,8 @@
                           "name": "Icone",
                           "width": 20,
                           "height": 20,
-                          "icon": "image",
-                          "library": "lucide",
+                          "icon": "image-fill",
+                          "library": "phosphor",
                           "fill": "#C3BDB1"
                         },
                         {
@@ -6730,8 +6730,9 @@
                   "fill": "$surface-warm"
                 },
                 "yWymv": {
-                  "icon": "lock",
-                  "fill": "$ink-soft"
+                  "icon": "lock-fill",
+                  "fill": "$ink-soft",
+                  "library": "phosphor"
                 },
                 "FP1gK": {
                   "content": "Negociação em andamento",
@@ -6799,8 +6800,9 @@
                   "fill": "#F7EEDB"
                 },
                 "yWymv": {
-                  "icon": "info",
-                  "fill": "#7A5510"
+                  "icon": "info-fill",
+                  "fill": "#7A5510",
+                  "library": "phosphor"
                 },
                 "FP1gK": {
                   "content": "Pode exigir renda maior",
@@ -6897,8 +6899,8 @@
                               "name": "Icone",
                               "width": 20,
                               "height": 20,
-                              "icon": "arrow-left",
-                              "library": "lucide",
+                              "icon": "arrow-left-bold",
+                              "library": "phosphor",
                               "fill": "$ink"
                             }
                           ]
@@ -6943,8 +6945,8 @@
                           "name": "Icone Imagem",
                           "width": 20,
                           "height": 20,
-                          "icon": "image",
-                          "library": "lucide",
+                          "icon": "image-fill",
+                          "library": "phosphor",
                           "fill": "#C3BDB1"
                         }
                       ]
@@ -7258,8 +7260,8 @@
                           "name": "Fechar",
                           "width": 20,
                           "height": 20,
-                          "icon": "x",
-                          "library": "lucide",
+                          "icon": "x-bold",
+                          "library": "phosphor",
                           "fill": "$ink-mute"
                         }
                       ]
@@ -7332,8 +7334,8 @@
                               "name": "Icone",
                               "width": 20,
                               "height": 20,
-                              "icon": "arrow-left",
-                              "library": "lucide",
+                              "icon": "arrow-left-bold",
+                              "library": "phosphor",
                               "fill": "$ink"
                             }
                           ]
@@ -7378,8 +7380,8 @@
                           "name": "Icone Imagem",
                           "width": 20,
                           "height": 20,
-                          "icon": "image",
-                          "library": "lucide",
+                          "icon": "image-fill",
+                          "library": "phosphor",
                           "fill": "#C3BDB1"
                         }
                       ]
@@ -7691,8 +7693,8 @@
                               "name": "Icone",
                               "width": 20,
                               "height": 20,
-                              "icon": "user-round",
-                              "library": "lucide",
+                              "icon": "user-fill",
+                              "library": "phosphor",
                               "fill": "#B7B0A4"
                             }
                           ]
@@ -7733,8 +7735,8 @@
                           "name": "Fechar",
                           "width": 20,
                           "height": 20,
-                          "icon": "x",
-                          "library": "lucide",
+                          "icon": "x-bold",
+                          "library": "phosphor",
                           "fill": "$ink-mute"
                         }
                       ]
@@ -7756,8 +7758,8 @@
                           "name": "Icone",
                           "width": 20,
                           "height": 20,
-                          "icon": "tag",
-                          "library": "lucide",
+                          "icon": "tag-fill",
+                          "library": "phosphor",
                           "fill": "$ink"
                         },
                         {
@@ -7791,8 +7793,8 @@
                           "name": "Icone",
                           "width": 20,
                           "height": 20,
-                          "icon": "landmark",
-                          "library": "lucide",
+                          "icon": "bank-fill",
+                          "library": "phosphor",
                           "fill": "$ink"
                         },
                         {
@@ -7826,8 +7828,8 @@
                           "name": "Icone",
                           "width": 20,
                           "height": 20,
-                          "icon": "calendar-check",
-                          "library": "lucide",
+                          "icon": "calendar-check-fill",
+                          "library": "phosphor",
                           "fill": "$ink"
                         },
                         {
@@ -7861,8 +7863,8 @@
                           "name": "Icone",
                           "width": 20,
                           "height": 20,
-                          "icon": "message-circle",
-                          "library": "lucide",
+                          "icon": "chat-circle-fill",
+                          "library": "phosphor",
                           "fill": "$ink"
                         },
                         {
@@ -8008,8 +8010,8 @@
                       "name": "Seta",
                       "width": 20,
                       "height": 20,
-                      "icon": "chevron-right",
-                      "library": "lucide",
+                      "icon": "caret-right-bold",
+                      "library": "phosphor",
                       "fill": "$ink-mute"
                     },
                     {
@@ -8049,8 +8051,8 @@
                       "name": "Seta",
                       "width": 20,
                       "height": 20,
-                      "icon": "chevron-right",
-                      "library": "lucide",
+                      "icon": "caret-right-bold",
+                      "library": "phosphor",
                       "fill": "$ink-mute"
                     },
                     {
@@ -8090,8 +8092,8 @@
                       "name": "Seta",
                       "width": 20,
                       "height": 20,
-                      "icon": "chevron-right",
-                      "library": "lucide",
+                      "icon": "caret-right-bold",
+                      "library": "phosphor",
                       "fill": "$ink-mute"
                     },
                     {
@@ -8131,8 +8133,8 @@
                       "name": "Seta",
                       "width": 20,
                       "height": 20,
-                      "icon": "chevron-right",
-                      "library": "lucide",
+                      "icon": "caret-right-bold",
+                      "library": "phosphor",
                       "fill": "$ink-mute"
                     },
                     {
@@ -8219,8 +8221,8 @@
                               "name": "Seta",
                               "width": 20,
                               "height": 20,
-                              "icon": "chevron-right",
-                              "library": "lucide",
+                              "icon": "caret-right-bold",
+                              "library": "phosphor",
                               "fill": "$ink-mute"
                             },
                             {
@@ -8327,8 +8329,8 @@
                       "name": "Seta",
                       "width": 20,
                       "height": 20,
-                      "icon": "chevron-right",
-                      "library": "lucide",
+                      "icon": "caret-right-bold",
+                      "library": "phosphor",
                       "fill": "$ink-mute"
                     },
                     {
@@ -8368,8 +8370,8 @@
                       "name": "Seta",
                       "width": 20,
                       "height": 20,
-                      "icon": "chevron-right",
-                      "library": "lucide",
+                      "icon": "caret-right-bold",
+                      "library": "phosphor",
                       "fill": "$ink-mute"
                     },
                     {
@@ -8409,8 +8411,8 @@
                       "name": "Seta",
                       "width": 20,
                       "height": 20,
-                      "icon": "chevron-right",
-                      "library": "lucide",
+                      "icon": "caret-right-bold",
+                      "library": "phosphor",
                       "fill": "$ink-mute"
                     },
                     {
@@ -8450,8 +8452,8 @@
                       "name": "Seta",
                       "width": 20,
                       "height": 20,
-                      "icon": "chevron-right",
-                      "library": "lucide",
+                      "icon": "caret-right-bold",
+                      "library": "phosphor",
                       "fill": "$ink-mute"
                     },
                     {
@@ -8536,8 +8538,8 @@
                               "name": "Seta",
                               "width": 20,
                               "height": 20,
-                              "icon": "chevron-right",
-                              "library": "lucide",
+                              "icon": "caret-right-bold",
+                              "library": "phosphor",
                               "fill": "$ink-mute"
                             },
                             {
@@ -8642,8 +8644,8 @@
                       "name": "Seta",
                       "width": 20,
                       "height": 20,
-                      "icon": "chevron-right",
-                      "library": "lucide",
+                      "icon": "caret-right-bold",
+                      "library": "phosphor",
                       "fill": "$ink-mute"
                     },
                     {
@@ -8683,8 +8685,8 @@
                       "name": "Seta",
                       "width": 20,
                       "height": 20,
-                      "icon": "chevron-right",
-                      "library": "lucide",
+                      "icon": "caret-right-bold",
+                      "library": "phosphor",
                       "fill": "$ink-mute"
                     },
                     {
@@ -8764,8 +8766,8 @@
                       "name": "Seta",
                       "width": 20,
                       "height": 20,
-                      "icon": "chevron-right",
-                      "library": "lucide",
+                      "icon": "caret-right-bold",
+                      "library": "phosphor",
                       "fill": "$ink-mute"
                     },
                     {
@@ -8805,8 +8807,8 @@
                       "name": "Seta",
                       "width": 20,
                       "height": 20,
-                      "icon": "chevron-right",
-                      "library": "lucide",
+                      "icon": "caret-right-bold",
+                      "library": "phosphor",
                       "fill": "$ink-mute"
                     },
                     {
@@ -8846,8 +8848,8 @@
                       "name": "Seta",
                       "width": 20,
                       "height": 20,
-                      "icon": "chevron-right",
-                      "library": "lucide",
+                      "icon": "caret-right-bold",
+                      "library": "phosphor",
                       "fill": "$ink-mute"
                     },
                     {
@@ -8948,8 +8950,8 @@
                       "name": "Seta",
                       "width": 20,
                       "height": 20,
-                      "icon": "chevron-right",
-                      "library": "lucide",
+                      "icon": "caret-right-bold",
+                      "library": "phosphor",
                       "fill": "$ink-mute"
                     },
                     {
@@ -8989,8 +8991,8 @@
                       "name": "Seta",
                       "width": 20,
                       "height": 20,
-                      "icon": "chevron-right",
-                      "library": "lucide",
+                      "icon": "caret-right-bold",
+                      "library": "phosphor",
                       "fill": "$ink-mute"
                     },
                     {
@@ -9030,8 +9032,8 @@
                       "name": "Seta",
                       "width": 20,
                       "height": 20,
-                      "icon": "chevron-right",
-                      "library": "lucide",
+                      "icon": "caret-right-bold",
+                      "library": "phosphor",
                       "fill": "$ink-mute"
                     },
                     {
@@ -9112,8 +9114,8 @@
                       "name": "Seta",
                       "width": 20,
                       "height": 20,
-                      "icon": "chevron-right",
-                      "library": "lucide",
+                      "icon": "caret-right-bold",
+                      "library": "phosphor",
                       "fill": "$ink-mute"
                     },
                     {
@@ -9153,8 +9155,8 @@
                       "name": "Seta",
                       "width": 20,
                       "height": 20,
-                      "icon": "chevron-right",
-                      "library": "lucide",
+                      "icon": "caret-right-bold",
+                      "library": "phosphor",
                       "fill": "$ink-mute"
                     },
                     {
@@ -9239,8 +9241,8 @@
                       "name": "Seta",
                       "width": 20,
                       "height": 20,
-                      "icon": "chevron-right",
-                      "library": "lucide",
+                      "icon": "caret-right-bold",
+                      "library": "phosphor",
                       "fill": "$ink-mute"
                     },
                     {
@@ -9362,8 +9364,8 @@
                   "name": "Seta",
                   "width": 20,
                   "height": 20,
-                  "icon": "chevron-right",
-                  "library": "lucide",
+                  "icon": "caret-right-bold",
+                  "library": "phosphor",
                   "fill": "$ink-mute"
                 },
                 {
@@ -9441,8 +9443,8 @@
                   "name": "Seta",
                   "width": 20,
                   "height": 20,
-                  "icon": "chevron-right",
-                  "library": "lucide",
+                  "icon": "caret-right-bold",
+                  "library": "phosphor",
                   "fill": "$ink-mute"
                 },
                 {
@@ -9482,8 +9484,8 @@
                   "name": "Seta",
                   "width": 20,
                   "height": 20,
-                  "icon": "chevron-right",
-                  "library": "lucide",
+                  "icon": "caret-right-bold",
+                  "library": "phosphor",
                   "fill": "$ink-mute"
                 },
                 {
@@ -9584,8 +9586,8 @@
                   "name": "Seta",
                   "width": 20,
                   "height": 20,
-                  "icon": "chevron-right",
-                  "library": "lucide",
+                  "icon": "caret-right-bold",
+                  "library": "phosphor",
                   "fill": "$ink-mute"
                 },
                 {
@@ -9625,8 +9627,8 @@
                   "name": "Seta",
                   "width": 20,
                   "height": 20,
-                  "icon": "chevron-right",
-                  "library": "lucide",
+                  "icon": "caret-right-bold",
+                  "library": "phosphor",
                   "fill": "$ink-mute"
                 },
                 {
@@ -9666,8 +9668,8 @@
                   "name": "Seta",
                   "width": 20,
                   "height": 20,
-                  "icon": "chevron-right",
-                  "library": "lucide",
+                  "icon": "caret-right-bold",
+                  "library": "phosphor",
                   "fill": "$ink-mute"
                 },
                 {
@@ -9707,8 +9709,8 @@
                   "name": "Seta",
                   "width": 20,
                   "height": 20,
-                  "icon": "chevron-right",
-                  "library": "lucide",
+                  "icon": "caret-right-bold",
+                  "library": "phosphor",
                   "fill": "$ink-mute"
                 },
                 {
@@ -9809,8 +9811,8 @@
                   "name": "Seta",
                   "width": 20,
                   "height": 20,
-                  "icon": "chevron-right",
-                  "library": "lucide",
+                  "icon": "caret-right-bold",
+                  "library": "phosphor",
                   "fill": "$ink-mute"
                 },
                 {
@@ -9850,8 +9852,8 @@
                   "name": "Seta",
                   "width": 20,
                   "height": 20,
-                  "icon": "chevron-right",
-                  "library": "lucide",
+                  "icon": "caret-right-bold",
+                  "library": "phosphor",
                   "fill": "$ink-mute"
                 },
                 {
@@ -9952,8 +9954,8 @@
                   "name": "Seta",
                   "width": 20,
                   "height": 20,
-                  "icon": "chevron-right",
-                  "library": "lucide",
+                  "icon": "caret-right-bold",
+                  "library": "phosphor",
                   "fill": "$ink-mute"
                 },
                 {
@@ -9993,8 +9995,8 @@
                   "name": "Seta",
                   "width": 20,
                   "height": 20,
-                  "icon": "chevron-right",
-                  "library": "lucide",
+                  "icon": "caret-right-bold",
+                  "library": "phosphor",
                   "fill": "$ink-mute"
                 },
                 {
@@ -10036,8 +10038,8 @@
                   "name": "Seta",
                   "width": 20,
                   "height": 20,
-                  "icon": "chevron-right",
-                  "library": "lucide",
+                  "icon": "caret-right-bold",
+                  "library": "phosphor",
                   "fill": "$ink-mute"
                 },
                 {
@@ -10077,8 +10079,8 @@
                   "name": "Seta",
                   "width": 20,
                   "height": 20,
-                  "icon": "chevron-right",
-                  "library": "lucide",
+                  "icon": "caret-right-bold",
+                  "library": "phosphor",
                   "fill": "$ink-mute"
                 },
                 {
@@ -20509,8 +20511,8 @@
               "name": "Icone",
               "width": 26,
               "height": 26,
-              "icon": "camera",
-              "library": "lucide",
+              "icon": "camera-fill",
+              "library": "phosphor",
               "fill": "$green-dark"
             }
           ]
@@ -20557,8 +20559,8 @@
           "name": "Seta",
           "width": 22,
           "height": 22,
-          "icon": "chevron-right",
-          "library": "lucide",
+          "icon": "caret-right-bold",
+          "library": "phosphor",
           "fill": "$ink-mute"
         }
       ]
@@ -20585,8 +20587,8 @@
           "name": "Icone",
           "width": 17,
           "height": 17,
-          "icon": "circle-dashed",
-          "library": "lucide",
+          "icon": "circle-dashed-bold",
+          "library": "phosphor",
           "fill": "$ink-mute"
         },
         {
@@ -20617,8 +20619,8 @@
           "name": "Icone",
           "width": 21,
           "height": 21,
-          "icon": "check",
-          "library": "lucide",
+          "icon": "check-bold",
+          "library": "phosphor",
           "fill": "$green-dark"
         },
         {
@@ -20655,8 +20657,8 @@
           "name": "Icone",
           "width": 22,
           "height": 22,
-          "icon": "shield-check",
-          "library": "lucide",
+          "icon": "shield-check-fill",
+          "library": "phosphor",
           "fill": "$green-dark"
         },
         {
@@ -20783,8 +20785,8 @@
               "name": "Icone",
               "width": 21,
               "height": 21,
-              "icon": "shield-check",
-              "library": "lucide",
+              "icon": "shield-check-fill",
+              "library": "phosphor",
               "fill": "$navy"
             }
           ]
@@ -20962,8 +20964,8 @@
                   "name": "Icone",
                   "width": 38,
                   "height": 38,
-                  "icon": "user-round",
-                  "library": "lucide",
+                  "icon": "user-fill",
+                  "library": "phosphor",
                   "fill": "#7D9AC4"
                 }
               ]
@@ -21044,8 +21046,8 @@
               "name": "Icone",
               "width": 30,
               "height": 30,
-              "icon": "check",
-              "library": "lucide",
+              "icon": "check-bold",
+              "library": "phosphor",
               "fill": "#FFFFFF"
             }
           ]
@@ -21155,7 +21157,8 @@
                   "width": "fill_container",
                   "descendants": {
                     "PulB8": {
-                      "icon": "shield-check"
+                      "icon": "shield-check-fill",
+                      "library": "phosphor"
                     },
                     "pdyYV": {
                       "content": "Sua conta fica só sua"
@@ -21173,7 +21176,8 @@
                   "width": "fill_container",
                   "descendants": {
                     "PulB8": {
-                      "icon": "lock"
+                      "icon": "lock-fill",
+                      "library": "phosphor"
                     },
                     "pdyYV": {
                       "content": "Seus dados ficam protegidos"
@@ -21360,7 +21364,8 @@
                   "width": "fill_container",
                   "descendants": {
                     "VFQ7z": {
-                      "icon": "sun"
+                      "icon": "sun-fill",
+                      "library": "phosphor"
                     },
                     "L2jngh": {
                       "content": "Procure um lugar bem iluminado"
@@ -21375,7 +21380,8 @@
                   "width": "fill_container",
                   "descendants": {
                     "VFQ7z": {
-                      "icon": "crop"
+                      "icon": "crop-bold",
+                      "library": "phosphor"
                     },
                     "L2jngh": {
                       "content": "Encaixe o documento inteiro na foto"
@@ -21390,7 +21396,8 @@
                   "width": "fill_container",
                   "descendants": {
                     "VFQ7z": {
-                      "icon": "eye"
+                      "icon": "eye-fill",
+                      "library": "phosphor"
                     },
                     "L2jngh": {
                       "content": "Confira se dá para ler todas as letras"
@@ -21430,7 +21437,8 @@
               "width": "fill_container",
               "descendants": {
                 "Dqdv1": {
-                  "icon": "camera"
+                  "icon": "camera-fill",
+                  "library": "phosphor"
                 },
                 "oA5Hu": {
                   "content": "Fotografar documento"
@@ -21448,7 +21456,8 @@
               "width": "fill_container",
               "descendants": {
                 "Dqdv1": {
-                  "icon": "images"
+                  "icon": "image-square-fill",
+                  "library": "phosphor"
                 },
                 "oA5Hu": {
                   "content": "Escolher da galeria"
@@ -21563,8 +21572,9 @@
                   "fill": "$green-soft",
                   "descendants": {
                     "Q1gBHl": {
-                      "icon": "circle-check",
-                      "fill": "$green-dark"
+                      "icon": "check-circle-fill",
+                      "fill": "$green-dark",
+                      "library": "phosphor"
                     },
                     "Jscvk": {
                       "content": "Documento enviado",
@@ -21658,8 +21668,8 @@
           "name": "Rosto",
           "width": 96,
           "height": 96,
-          "icon": "user-round",
-          "library": "lucide",
+          "icon": "user-fill",
+          "library": "phosphor",
           "fill": "#3D5677"
         },
         {
@@ -21696,8 +21706,8 @@
               "name": "Icone",
               "width": 28,
               "height": 28,
-              "icon": "check",
-              "library": "lucide",
+              "icon": "check-bold",
+              "library": "phosphor",
               "fill": "#FFFFFF"
             }
           ]
@@ -21801,7 +21811,8 @@
                   "width": "fill_container",
                   "descendants": {
                     "VFQ7z": {
-                      "icon": "glasses"
+                      "icon": "eyeglasses-fill",
+                      "library": "phosphor"
                     },
                     "L2jngh": {
                       "content": "Tire óculos escuros e boné"
@@ -21816,7 +21827,8 @@
                   "width": "fill_container",
                   "descendants": {
                     "VFQ7z": {
-                      "icon": "sun"
+                      "icon": "sun-fill",
+                      "library": "phosphor"
                     },
                     "L2jngh": {
                       "content": "Fique em um lugar claro"
@@ -22107,8 +22119,9 @@
                   "fill": "$green-soft",
                   "descendants": {
                     "Q1gBHl": {
-                      "icon": "circle-check",
-                      "fill": "$green-dark"
+                      "icon": "check-circle-fill",
+                      "fill": "$green-dark",
+                      "library": "phosphor"
                     },
                     "Jscvk": {
                       "content": "Confirmação facial concluída",
@@ -22249,7 +22262,8 @@
                   "width": "fill_container",
                   "descendants": {
                     "VFQ7z": {
-                      "icon": "circle-check"
+                      "icon": "check-circle-fill",
+                      "library": "phosphor"
                     },
                     "L2jngh": {
                       "content": "Documento com foto validado"
@@ -22264,7 +22278,8 @@
                   "width": "fill_container",
                   "descendants": {
                     "VFQ7z": {
-                      "icon": "circle-check"
+                      "icon": "check-circle-fill",
+                      "library": "phosphor"
                     },
                     "L2jngh": {
                       "content": "Confirmação facial concluída"
@@ -22344,8 +22359,8 @@
               "name": "Icone",
               "width": 22,
               "height": 22,
-              "icon": "file-text",
-              "library": "lucide",
+              "icon": "file-text-fill",
+              "library": "phosphor",
               "fill": "$ink-soft"
             }
           ]
@@ -22392,8 +22407,8 @@
           "name": "Acao",
           "width": 24,
           "height": 24,
-          "icon": "chevron-right",
-          "library": "lucide",
+          "icon": "caret-right-bold",
+          "library": "phosphor",
           "fill": "$ink-mute"
         }
       ]
@@ -22507,7 +22522,8 @@
                   "width": "fill_container",
                   "descendants": {
                     "PulB8": {
-                      "icon": "wallet"
+                      "icon": "wallet-fill",
+                      "library": "phosphor"
                     },
                     "pdyYV": {
                       "content": "Seus contracheques"
@@ -22525,7 +22541,8 @@
                   "width": "fill_container",
                   "descendants": {
                     "PulB8": {
-                      "icon": "house"
+                      "icon": "house-fill",
+                      "library": "phosphor"
                     },
                     "pdyYV": {
                       "content": "Comprovante de residência"
@@ -22687,7 +22704,8 @@
               "width": "fill_container",
               "descendants": {
                 "Dqdv1": {
-                  "icon": "briefcase"
+                  "icon": "briefcase-fill",
+                  "library": "phosphor"
                 },
                 "oA5Hu": {
                   "content": "Com carteira assinada"
@@ -22705,7 +22723,8 @@
               "width": "fill_container",
               "descendants": {
                 "Dqdv1": {
-                  "icon": "hand-coins"
+                  "icon": "coins-fill",
+                  "library": "phosphor"
                 },
                 "oA5Hu": {
                   "content": "Sem carteira assinada"
@@ -22723,7 +22742,8 @@
               "width": "fill_container",
               "descendants": {
                 "Dqdv1": {
-                  "icon": "layers"
+                  "icon": "stack-fill",
+                  "library": "phosphor"
                 },
                 "oA5Hu": {
                   "content": "As duas"
@@ -22871,8 +22891,9 @@
                       "fill": "$navy"
                     },
                     "kUjj1": {
-                      "icon": "chevron-right",
-                      "fill": "$ink-mute"
+                      "icon": "caret-right-bold",
+                      "fill": "$ink-mute",
+                      "library": "phosphor"
                     }
                   }
                 },
@@ -22897,8 +22918,9 @@
                       "fill": "$ink-soft"
                     },
                     "kUjj1": {
-                      "icon": "chevron-right",
-                      "fill": "$ink-soft"
+                      "icon": "caret-right-bold",
+                      "fill": "$ink-soft",
+                      "library": "phosphor"
                     }
                   }
                 }
@@ -23076,8 +23098,9 @@
                       "fill": "$ink-soft"
                     },
                     "kUjj1": {
-                      "icon": "chevron-right",
-                      "fill": "$ink-soft"
+                      "icon": "caret-right-bold",
+                      "fill": "$ink-soft",
+                      "library": "phosphor"
                     }
                   }
                 }
@@ -23247,8 +23270,9 @@
                   "fill": "$ink-soft"
                 },
                 "kUjj1": {
-                  "icon": "chevron-right",
-                  "fill": "$ink-soft"
+                  "icon": "caret-right-bold",
+                  "fill": "$ink-soft",
+                  "library": "phosphor"
                 }
               }
             },
@@ -23281,7 +23305,8 @@
                   "width": "fill_container",
                   "descendants": {
                     "VFQ7z": {
-                      "icon": "droplet"
+                      "icon": "drop-fill",
+                      "library": "phosphor"
                     },
                     "L2jngh": {
                       "content": "Conta de água"
@@ -23296,7 +23321,8 @@
                   "width": "fill_container",
                   "descendants": {
                     "VFQ7z": {
-                      "icon": "zap"
+                      "icon": "lightning-fill",
+                      "library": "phosphor"
                     },
                     "L2jngh": {
                       "content": "Conta de luz"
@@ -23311,7 +23337,8 @@
                   "width": "fill_container",
                   "descendants": {
                     "VFQ7z": {
-                      "icon": "phone"
+                      "icon": "phone-fill",
+                      "library": "phosphor"
                     },
                     "L2jngh": {
                       "content": "Conta de telefone ou internet"
@@ -23326,7 +23353,8 @@
                   "width": "fill_container",
                   "descendants": {
                     "VFQ7z": {
-                      "icon": "receipt"
+                      "icon": "receipt-fill",
+                      "library": "phosphor"
                     },
                     "L2jngh": {
                       "content": "Contrato de aluguel registrado"
@@ -23366,7 +23394,8 @@
               "width": "fill_container",
               "descendants": {
                 "Dqdv1": {
-                  "icon": "camera"
+                  "icon": "camera-fill",
+                  "library": "phosphor"
                 },
                 "oA5Hu": {
                   "content": "Enviar foto"
@@ -23384,7 +23413,8 @@
               "width": "fill_container",
               "descendants": {
                 "Dqdv1": {
-                  "icon": "folder-open"
+                  "icon": "folder-open-fill",
+                  "library": "phosphor"
                 },
                 "oA5Hu": {
                   "content": "Enviar arquivo"
@@ -23523,7 +23553,8 @@
                     },
                     "TTMRZ": {
                       "fill": "$navy",
-                      "icon": "id-card"
+                      "icon": "identification-card-fill",
+                      "library": "phosphor"
                     },
                     "qdDrA": {
                       "content": "Documento de identidade"
@@ -23533,8 +23564,9 @@
                       "fill": "$navy"
                     },
                     "kUjj1": {
-                      "icon": "circle-check",
-                      "fill": "$green"
+                      "icon": "check-circle-fill",
+                      "fill": "$green",
+                      "library": "phosphor"
                     }
                   }
                 },
@@ -23550,7 +23582,8 @@
                     },
                     "TTMRZ": {
                       "fill": "$navy",
-                      "icon": "file-text"
+                      "icon": "file-text-fill",
+                      "library": "phosphor"
                     },
                     "qdDrA": {
                       "content": "Contracheques"
@@ -23560,8 +23593,9 @@
                       "fill": "$navy"
                     },
                     "kUjj1": {
-                      "icon": "circle-check",
-                      "fill": "$green"
+                      "icon": "check-circle-fill",
+                      "fill": "$green",
+                      "library": "phosphor"
                     }
                   }
                 },
@@ -23577,7 +23611,8 @@
                     },
                     "TTMRZ": {
                       "fill": "$navy",
-                      "icon": "house"
+                      "icon": "house-fill",
+                      "library": "phosphor"
                     },
                     "qdDrA": {
                       "content": "Comprovante de residência"
@@ -23587,8 +23622,9 @@
                       "fill": "$navy"
                     },
                     "kUjj1": {
-                      "icon": "circle-check",
-                      "fill": "$green"
+                      "icon": "check-circle-fill",
+                      "fill": "$green",
+                      "library": "phosphor"
                     }
                   }
                 }
@@ -23748,7 +23784,8 @@
               "width": "fill_container",
               "descendants": {
                 "VFQ7z": {
-                  "icon": "mail"
+                  "icon": "envelope-fill",
+                  "library": "phosphor"
                 },
                 "L2jngh": {
                   "content": "Você recebe um e-mail quando tiver resposta"
@@ -23879,7 +23916,8 @@
                   "width": "fill_container",
                   "descendants": {
                     "VFQ7z": {
-                      "icon": "circle-check"
+                      "icon": "check-circle-fill",
+                      "library": "phosphor"
                     },
                     "L2jngh": {
                       "content": "Renda comprovada"
@@ -23894,7 +23932,8 @@
                   "width": "fill_container",
                   "descendants": {
                     "VFQ7z": {
-                      "icon": "circle-check"
+                      "icon": "check-circle-fill",
+                      "library": "phosphor"
                     },
                     "L2jngh": {
                       "content": "Endereço confirmado"
@@ -23909,7 +23948,8 @@
                   "width": "fill_container",
                   "descendants": {
                     "VFQ7z": {
-                      "icon": "circle-check"
+                      "icon": "check-circle-fill",
+                      "library": "phosphor"
                     },
                     "L2jngh": {
                       "content": "Documento com foto validado"
@@ -24045,7 +24085,8 @@
                     },
                     "TTMRZ": {
                       "fill": "$warn-text",
-                      "icon": "file-warning"
+                      "icon": "file-x-fill",
+                      "library": "phosphor"
                     },
                     "qdDrA": {
                       "content": "Contracheque mais recente"
@@ -24055,8 +24096,9 @@
                       "fill": "$warn-text"
                     },
                     "kUjj1": {
-                      "icon": "chevron-right",
-                      "fill": "$ink-mute"
+                      "icon": "caret-right-bold",
+                      "fill": "$ink-mute",
+                      "library": "phosphor"
                     }
                   }
                 }
@@ -24494,7 +24536,8 @@
                     },
                     "TTMRZ": {
                       "fill": "$navy",
-                      "icon": "id-card"
+                      "icon": "identification-card-fill",
+                      "library": "phosphor"
                     },
                     "qdDrA": {
                       "content": "Documento de identidade"
@@ -24504,8 +24547,9 @@
                       "fill": "$navy"
                     },
                     "kUjj1": {
-                      "icon": "circle-check",
-                      "fill": "$green"
+                      "icon": "check-circle-fill",
+                      "fill": "$green",
+                      "library": "phosphor"
                     }
                   }
                 },
@@ -24521,7 +24565,8 @@
                     },
                     "TTMRZ": {
                       "fill": "$navy",
-                      "icon": "file-text"
+                      "icon": "file-text-fill",
+                      "library": "phosphor"
                     },
                     "qdDrA": {
                       "content": "Extrato bancário"
@@ -24531,8 +24576,9 @@
                       "fill": "$navy"
                     },
                     "kUjj1": {
-                      "icon": "circle-check",
-                      "fill": "$green"
+                      "icon": "check-circle-fill",
+                      "fill": "$green",
+                      "library": "phosphor"
                     }
                   }
                 },
@@ -24548,7 +24594,8 @@
                     },
                     "TTMRZ": {
                       "fill": "$navy",
-                      "icon": "house"
+                      "icon": "house-fill",
+                      "library": "phosphor"
                     },
                     "qdDrA": {
                       "content": "Comprovante de residência"
@@ -24558,8 +24605,9 @@
                       "fill": "$navy"
                     },
                     "kUjj1": {
-                      "icon": "circle-check",
-                      "fill": "$green"
+                      "icon": "check-circle-fill",
+                      "fill": "$green",
+                      "library": "phosphor"
                     }
                   }
                 }
@@ -24703,8 +24751,8 @@
                       "name": "Icone",
                       "width": 56,
                       "height": 56,
-                      "icon": "scan-face",
-                      "library": "lucide",
+                      "icon": "user-focus-fill",
+                      "library": "phosphor",
                       "fill": "$warn-text"
                     }
                   ]
@@ -24727,8 +24775,9 @@
                   "width": "fill_container",
                   "descendants": {
                     "VFQ7z": {
-                      "icon": "sun",
-                      "fill": "$navy"
+                      "icon": "sun-fill",
+                      "fill": "$navy",
+                      "library": "phosphor"
                     },
                     "L2jngh": {
                       "content": "Fique de frente para uma luz"
@@ -24743,8 +24792,9 @@
                   "width": "fill_container",
                   "descendants": {
                     "VFQ7z": {
-                      "icon": "glasses",
-                      "fill": "$navy"
+                      "icon": "eyeglasses-fill",
+                      "fill": "$navy",
+                      "library": "phosphor"
                     },
                     "L2jngh": {
                       "content": "Tire óculos escuros, boné ou máscara"
@@ -24759,8 +24809,9 @@
                   "width": "fill_container",
                   "descendants": {
                     "VFQ7z": {
-                      "icon": "smartphone",
-                      "fill": "$navy"
+                      "icon": "device-mobile-fill",
+                      "fill": "$navy",
+                      "library": "phosphor"
                     },
                     "L2jngh": {
                       "content": "Segure o celular na altura dos olhos"
@@ -26352,8 +26403,8 @@
               "name": "Icone",
               "width": 24,
               "height": 24,
-              "icon": "search",
-              "library": "lucide",
+              "icon": "magnifying-glass-bold",
+              "library": "phosphor",
               "fill": "#FFFFFF"
             },
             {
@@ -26388,8 +26439,8 @@
               "name": "Icone",
               "width": 24,
               "height": 24,
-              "icon": "clipboard-list",
-              "library": "lucide",
+              "icon": "clipboard-text-fill",
+              "library": "phosphor",
               "fill": "$ink-mute"
             },
             {
@@ -26434,8 +26485,8 @@
               "name": "Icone",
               "width": 24,
               "height": 24,
-              "icon": "user",
-              "library": "lucide",
+              "icon": "user-fill",
+              "library": "phosphor",
               "fill": "$ink-mute"
             },
             {
@@ -26599,8 +26650,8 @@
                   "name": "Icone",
                   "width": 22,
                   "height": 22,
-                  "icon": "search",
-                  "library": "lucide",
+                  "icon": "magnifying-glass-bold",
+                  "library": "phosphor",
                   "fill": "$green-dark"
                 },
                 {
@@ -26640,7 +26691,8 @@
               "descendants": {
                 "XjHah": {
                   "fill": "$warn-text",
-                  "icon": "shield-check"
+                  "icon": "shield-check-fill",
+                  "library": "phosphor"
                 },
                 "fZvsg": {
                   "content": "Em breve você confirma sua identidade por aqui. Enquanto isso, veja os imóveis.",
@@ -27299,8 +27351,8 @@
                   "name": "Icone",
                   "width": 20,
                   "height": 20,
-                  "icon": "circle-alert",
-                  "library": "lucide",
+                  "icon": "warning-circle-fill",
+                  "library": "phosphor",
                   "fill": "$warn-text"
                 },
                 {
@@ -27530,7 +27582,8 @@
               "descendants": {
                 "XjHah": {
                   "fill": "$warn-text",
-                  "icon": "info"
+                  "icon": "info-fill",
+                  "library": "phosphor"
                 },
                 "fZvsg": {
                   "content": "Sua sessão terminou. Entre de novo com o seu CPF.",
@@ -27754,7 +27807,8 @@
               "descendants": {
                 "XjHah": {
                   "fill": "$warn-text",
-                  "icon": "info"
+                  "icon": "info-fill",
+                  "library": "phosphor"
                 },
                 "fZvsg": {
                   "content": "Os termos mudaram. Leia e autorize de novo para continuar.",
@@ -28129,8 +28183,8 @@
                   "name": "Icone",
                   "width": 20,
                   "height": 20,
-                  "icon": "circle-alert",
-                  "library": "lucide",
+                  "icon": "warning-circle-fill",
+                  "library": "phosphor",
                   "fill": "$warn-text"
                 },
                 {
@@ -28162,8 +28216,8 @@
                   "name": "Icone",
                   "width": 20,
                   "height": 20,
-                  "icon": "lock",
-                  "library": "lucide",
+                  "icon": "lock-fill",
+                  "library": "phosphor",
                   "fill": "$ink-mute"
                 },
                 {
@@ -28322,7 +28376,8 @@
                   "width": "fill_container",
                   "descendants": {
                     "PulB8": {
-                      "icon": "shield-check"
+                      "icon": "shield-check-fill",
+                      "library": "phosphor"
                     },
                     "pdyYV": {
                       "content": "Sua conta fica só sua"
@@ -28340,7 +28395,8 @@
                   "width": "fill_container",
                   "descendants": {
                     "PulB8": {
-                      "icon": "lock"
+                      "icon": "lock-fill",
+                      "library": "phosphor"
                     },
                     "pdyYV": {
                       "content": "Seus dados ficam protegidos"
@@ -28382,8 +28438,8 @@
                       "name": "Marca",
                       "width": 18,
                       "height": 18,
-                      "icon": "check",
-                      "library": "lucide",
+                      "icon": "check-bold",
+                      "library": "phosphor",
                       "fill": "#FFFFFF"
                     }
                   ]
@@ -28698,8 +28754,8 @@
                       "name": "Icone",
                       "width": 56,
                       "height": 56,
-                      "icon": "id-card",
-                      "library": "lucide",
+                      "icon": "identification-card-fill",
+                      "library": "phosphor",
                       "fill": "$warn-text"
                     }
                   ]
@@ -28722,8 +28778,9 @@
                   "width": "fill_container",
                   "descendants": {
                     "VFQ7z": {
-                      "icon": "id-card",
-                      "fill": "$navy"
+                      "icon": "identification-card-fill",
+                      "fill": "$navy",
+                      "library": "phosphor"
                     },
                     "L2jngh": {
                       "content": "Use o RG ou a CNH, fora do plástico"
@@ -28738,8 +28795,9 @@
                   "width": "fill_container",
                   "descendants": {
                     "VFQ7z": {
-                      "icon": "sun",
-                      "fill": "$navy"
+                      "icon": "sun-fill",
+                      "fill": "$navy",
+                      "library": "phosphor"
                     },
                     "L2jngh": {
                       "content": "Num lugar claro, sem reflexo na foto"
@@ -28754,8 +28812,9 @@
                   "width": "fill_container",
                   "descendants": {
                     "VFQ7z": {
-                      "icon": "scan",
-                      "fill": "$navy"
+                      "icon": "scan-bold",
+                      "fill": "$navy",
+                      "library": "phosphor"
                     },
                     "L2jngh": {
                       "content": "Com o documento inteiro na tela"
@@ -28916,8 +28975,8 @@
                       "name": "Icone",
                       "width": 56,
                       "height": 56,
-                      "icon": "clock-3",
-                      "library": "lucide",
+                      "icon": "clock-fill",
+                      "library": "phosphor",
                       "fill": "$warn-text"
                     }
                   ]
@@ -28943,8 +29002,9 @@
                   "width": "fill_container",
                   "descendants": {
                     "VFQ7z": {
-                      "icon": "sun",
-                      "fill": "$navy"
+                      "icon": "sun-fill",
+                      "fill": "$navy",
+                      "library": "phosphor"
                     },
                     "L2jngh": {
                       "content": "Fique de frente para uma luz"
@@ -28959,8 +29019,9 @@
                   "width": "fill_container",
                   "descendants": {
                     "VFQ7z": {
-                      "icon": "glasses",
-                      "fill": "$navy"
+                      "icon": "eyeglasses-fill",
+                      "fill": "$navy",
+                      "library": "phosphor"
                     },
                     "L2jngh": {
                       "content": "Tire óculos escuros, boné ou máscara"
@@ -28975,8 +29036,9 @@
                   "width": "fill_container",
                   "descendants": {
                     "VFQ7z": {
-                      "icon": "smartphone",
-                      "fill": "$navy"
+                      "icon": "device-mobile-fill",
+                      "fill": "$navy",
+                      "library": "phosphor"
                     },
                     "L2jngh": {
                       "content": "Segure o celular na altura dos olhos"
@@ -29177,8 +29239,8 @@
                   "name": "Icone",
                   "width": 22,
                   "height": 22,
-                  "icon": "search",
-                  "library": "lucide",
+                  "icon": "magnifying-glass-bold",
+                  "library": "phosphor",
                   "fill": "$green-dark"
                 },
                 {
@@ -29218,7 +29280,8 @@
               "descendants": {
                 "XjHah": {
                   "fill": "$navy",
-                  "icon": "hourglass"
+                  "icon": "hourglass-fill",
+                  "library": "phosphor"
                 },
                 "fZvsg": {
                   "content": "Estamos analisando seus documentos. A gente avisa por e-mail quando sair.",
@@ -29515,8 +29578,8 @@
                   "name": "Icone",
                   "width": 22,
                   "height": 22,
-                  "icon": "search",
-                  "library": "lucide",
+                  "icon": "magnifying-glass-bold",
+                  "library": "phosphor",
                   "fill": "$green-dark"
                 },
                 {
@@ -29556,7 +29619,8 @@
               "descendants": {
                 "XjHah": {
                   "fill": "$warn-text",
-                  "icon": "message-circle"
+                  "icon": "chat-circle-fill",
+                  "library": "phosphor"
                 },
                 "fZvsg": {
                   "type": "frame",
@@ -29882,8 +29946,8 @@
                   "name": "Icone",
                   "width": 22,
                   "height": 22,
-                  "icon": "search",
-                  "library": "lucide",
+                  "icon": "magnifying-glass-bold",
+                  "library": "phosphor",
                   "fill": "$green-dark"
                 },
                 {
@@ -29923,7 +29987,8 @@
               "descendants": {
                 "XjHah": {
                   "fill": "$warn-text",
-                  "icon": "shield-check"
+                  "icon": "shield-check-fill",
+                  "library": "phosphor"
                 },
                 "fZvsg": {
                   "type": "frame",
@@ -30249,8 +30314,8 @@
                   "name": "Icone",
                   "width": 22,
                   "height": 22,
-                  "icon": "search",
-                  "library": "lucide",
+                  "icon": "magnifying-glass-bold",
+                  "library": "phosphor",
                   "fill": "$green-dark"
                 },
                 {
@@ -30290,7 +30355,8 @@
               "descendants": {
                 "XjHah": {
                   "fill": "$warn-text",
-                  "icon": "file-text"
+                  "icon": "file-text-fill",
+                  "library": "phosphor"
                 },
                 "fZvsg": {
                   "type": "frame",
@@ -30628,8 +30694,8 @@
                       "name": "Icone",
                       "width": 18,
                       "height": 18,
-                      "icon": "check",
-                      "library": "lucide",
+                      "icon": "check-bold",
+                      "library": "phosphor",
                       "fill": "#FFFFFF"
                     }
                   ]
@@ -30793,7 +30859,8 @@
                     },
                     "TTMRZ": {
                       "fill": "$ink-soft",
-                      "icon": "file-text"
+                      "icon": "file-text-fill",
+                      "library": "phosphor"
                     },
                     "qdDrA": {
                       "content": "Extrato bancário"
@@ -30851,7 +30918,8 @@
                     },
                     "TTMRZ": {
                       "fill": "$warn-text",
-                      "icon": "file-warning"
+                      "icon": "file-x-fill",
+                      "library": "phosphor"
                     },
                     "qdDrA": {
                       "content": "Comprovante de residência"
@@ -30922,7 +30990,8 @@
                     },
                     "TTMRZ": {
                       "fill": "$navy",
-                      "icon": "file-text"
+                      "icon": "file-text-fill",
+                      "library": "phosphor"
                     },
                     "qdDrA": {
                       "content": "Contracheque"
@@ -30966,7 +31035,8 @@
                     },
                     "TTMRZ": {
                       "fill": "$green-dark",
-                      "icon": "file-check"
+                      "icon": "check-circle-fill",
+                      "library": "phosphor"
                     },
                     "qdDrA": {
                       "content": "Contracheque"
@@ -31085,7 +31155,8 @@
                     },
                     "TTMRZ": {
                       "fill": "$ink-soft",
-                      "icon": "file-text"
+                      "icon": "file-text-fill",
+                      "library": "phosphor"
                     },
                     "qdDrA": {
                       "content": "Extrato bancário"
@@ -31143,7 +31214,8 @@
                     },
                     "TTMRZ": {
                       "fill": "$warn-text",
-                      "icon": "id-card"
+                      "icon": "identification-card-fill",
+                      "library": "phosphor"
                     },
                     "qdDrA": {
                       "content": "Documento de identidade"
@@ -31214,7 +31286,8 @@
                     },
                     "TTMRZ": {
                       "fill": "$navy",
-                      "icon": "file-text"
+                      "icon": "file-text-fill",
+                      "library": "phosphor"
                     },
                     "qdDrA": {
                       "content": "Contracheque"
@@ -31258,7 +31331,8 @@
                     },
                     "TTMRZ": {
                       "fill": "$green-dark",
-                      "icon": "file-check"
+                      "icon": "check-circle-fill",
+                      "library": "phosphor"
                     },
                     "qdDrA": {
                       "content": "Contracheque"
@@ -31363,8 +31437,8 @@
                       "name": "Icone",
                       "width": 22,
                       "height": 22,
-                      "icon": "bell",
-                      "library": "lucide",
+                      "icon": "bell-fill",
+                      "library": "phosphor",
                       "fill": "$green-dark"
                     },
                     {

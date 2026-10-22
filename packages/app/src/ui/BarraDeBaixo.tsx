@@ -1,11 +1,11 @@
-import { ClipboardList, type LucideIcon, Search, User } from 'lucide-react'
+import { ClipboardText, type Icon, MagnifyingGlass, User } from '@phosphor-icons/react'
 import { cliqueSimples } from '../lib/clique'
 
 export type Aba = 'explorar' | 'compra' | 'perfil'
 
-const ABAS: { aba: Aba; rotulo: string; caminho: string; icone: LucideIcon }[] = [
-	{ aba: 'explorar', rotulo: 'Explorar', caminho: '/explorar', icone: Search },
-	{ aba: 'compra', rotulo: 'Minha compra', caminho: '/minha-compra', icone: ClipboardList },
+const ABAS: { aba: Aba; rotulo: string; caminho: string; icone: Icon; peso?: 'bold' }[] = [
+	{ aba: 'explorar', rotulo: 'Explorar', caminho: '/explorar', icone: MagnifyingGlass, peso: 'bold' },
+	{ aba: 'compra', rotulo: 'Minha compra', caminho: '/minha-compra', icone: ClipboardText },
 	{ aba: 'perfil', rotulo: 'Perfil', caminho: '/perfil', icone: User },
 ]
 
@@ -20,7 +20,7 @@ export function BarraDeBaixo({ ativa, aoIr }: { ativa: Aba; aoIr: (caminho: stri
 			aria-label="Menu do aplicativo"
 			className="pe-da-barra-de-baixo flex w-full shrink-0 items-start rounded-t-3xl border-divider border-t bg-surface px-2 pt-3"
 		>
-			{ABAS.map(({ aba, rotulo, caminho, icone: Icone }) => {
+			{ABAS.map(({ aba, rotulo, caminho, icone: Icone, peso }) => {
 				const atual = aba === ativa
 				return (
 					<a
@@ -34,7 +34,7 @@ export function BarraDeBaixo({ ativa, aoIr }: { ativa: Aba; aoIr: (caminho: stri
 						}}
 						className={`flex flex-1 flex-col items-center gap-1.25 rounded-aba px-2 py-1.75 ${atual ? 'bg-green-dark text-surface' : 'text-ink-mute'}`}
 					>
-						<Icone size={24} aria-hidden="true" />
+						<Icone weight={peso} size={24} aria-hidden="true" />
 						<span className={`text-aba ${atual ? 'font-extrabold' : 'font-medium'}`}>{rotulo}</span>
 					</a>
 				)

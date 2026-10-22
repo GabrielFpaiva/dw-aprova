@@ -1,4 +1,4 @@
-import { FileText, House, IdCard } from 'lucide-react'
+import { FileText, House, IdentificationCard } from '@phosphor-icons/react'
 import type { LinhaDoResumo } from '../lib/passos'
 import { Botao } from '../ui/Botao'
 import { CartaoDeDocumento } from '../ui/CartaoDeDocumento'
@@ -7,7 +7,7 @@ import { ProgressoDosDocumentos } from '../ui/ProgressoDosDocumentos'
 import { Apoio, Tela, Titulo } from '../ui/Tela'
 import { PASSO_DA_PREAPROVACAO } from './PreAprovacaoIntro'
 
-const ICONE = { identidade: IdCard, documento: FileText, casa: House }
+const ICONE = { identidade: IdentificationCard, documento: FileText, casa: House }
 
 /** 05F · Tudo pronto (`IZFI6`; sem carteira, `toWmL`): o resumo e o "Mandar para a análise". */
 export function ResumoDosDocumentos({

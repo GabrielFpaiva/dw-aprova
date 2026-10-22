@@ -1,18 +1,10 @@
-import type { LucideIcon } from 'lucide-react'
+import type { Icon } from '@phosphor-icons/react'
 
 /**
  * `C2 · Item Lista` (`FYSD8`): o ícone de 21 num círculo `navy-soft` de 44 e, a 13, o título 18/700 e o apoio
  * 16 `ink-soft`, a 3 um do outro.
  */
-export function ItemDaLista({
-	icone: Icone,
-	titulo,
-	apoio,
-}: {
-	icone: LucideIcon
-	titulo: string
-	apoio: string
-}) {
+export function ItemDaLista({ icone: Icone, titulo, apoio }: { icone: Icon; titulo: string; apoio: string }) {
 	return (
 		<div className="flex gap-3.25">
 			<span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-navy-soft text-navy">

@@ -1,4 +1,11 @@
-import { FileText, Hourglass, type LucideIcon, MessageCircle, Search, ShieldCheck } from 'lucide-react'
+import {
+	ChatCircle,
+	FileText,
+	Hourglass,
+	type Icon,
+	MagnifyingGlass,
+	ShieldCheck,
+} from '@phosphor-icons/react'
 import type { ItemDaVitrine } from '../api/tipos'
 import { filtrarPorBairro } from '../lib/busca'
 import { cliqueSimples } from '../lib/clique'
@@ -28,13 +35,13 @@ type Props = {
 /** O ícone, o tom e a ação de cada faixa, como no pen: `b5q7L`, `pTiTg`, `t29Pre`, `c3IGs` e `hD8oM`. */
 const DESENHO_DA_FAIXA: Record<
 	FaixaDoExplorar,
-	{ icone: LucideIcon; tom: 'atencao' | 'informacao'; acao?: string }
+	{ icone: Icon; tom: 'atencao' | 'informacao'; acao?: string }
 > = {
 	IDENTIDADE_EM_BREVE: { icone: ShieldCheck, tom: 'atencao' },
 	CONFIRME_A_IDENTIDADE: { icone: ShieldCheck, tom: 'atencao', acao: 'Confirmar identidade' },
 	CONTINUE_A_PREAPROVACAO: { icone: FileText, tom: 'atencao', acao: 'Continuar pré-aprovação' },
 	EM_ANALISE: { icone: Hourglass, tom: 'informacao' },
-	RECUSADA: { icone: MessageCircle, tom: 'atencao', acao: 'Ver detalhes' },
+	RECUSADA: { icone: ChatCircle, tom: 'atencao', acao: 'Ver detalhes' },
 }
 
 export const caminhoDoImovel = (id: string) => `/imoveis/${encodeURIComponent(id)}`
@@ -67,7 +74,12 @@ export function Explorar({ itens, busca, aoBuscar, faixa, aoAgirNaFaixa, aoAbrir
 				</div>
 				<div className="relative -mt-8.5 px-6 pb-3">
 					<label className="flex h-14 items-center gap-3 rounded-busca bg-surface px-4.5 shadow-busca focus-within:outline-2 focus-within:outline-navy">
-						<Search size={22} aria-hidden="true" className="shrink-0 text-green-dark" />
+						<MagnifyingGlass
+							weight="bold"
+							size={22}
+							aria-hidden="true"
+							className="shrink-0 text-green-dark"
+						/>
 						<input
 							type="search"
 							aria-label="Buscar por bairro"
