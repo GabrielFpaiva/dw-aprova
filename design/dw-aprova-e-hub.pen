@@ -1170,25 +1170,7 @@
       "reusable": true,
       "width": 342,
       "height": 60,
-      "fill": {
-        "type": "gradient",
-        "gradientType": "linear",
-        "enabled": true,
-        "rotation": 120,
-        "size": {
-          "height": 1
-        },
-        "colors": [
-          {
-            "color": "#97D700",
-            "position": 0
-          },
-          {
-            "color": "#2E9D45",
-            "position": 1
-          }
-        ]
-      },
+      "fill": "$green-dark",
       "cornerRadius": 14,
       "justifyContent": "center",
       "alignItems": "center",
@@ -1810,7 +1792,6 @@
               "id": "h5mZK",
               "name": "Autorizacao",
               "width": "fill_container",
-              "gap": 13,
               "padding": [
                 6,
                 0,
@@ -1818,17 +1799,6 @@
                 0
               ],
               "children": [
-                {
-                  "type": "frame",
-                  "id": "C4VUUC",
-                  "name": "Caixa de Marcar",
-                  "width": 26,
-                  "height": 26,
-                  "fill": "$bg-warm",
-                  "cornerRadius": 7,
-                  "stroke": "$ink",
-                  "strokeWidth": 2
-                },
                 {
                   "type": "text",
                   "id": "qkt0o",
@@ -1876,7 +1846,7 @@
               "width": "fill_container",
               "descendants": {
                 "FBgdH": {
-                  "content": "Autorizar e continuar"
+                  "content": "Continuar"
                 }
               }
             },
@@ -27878,7 +27848,6 @@
               "id": "Kadyo",
               "name": "Autorizacao",
               "width": "fill_container",
-              "gap": 13,
               "padding": [
                 6,
                 0,
@@ -27886,17 +27855,6 @@
                 0
               ],
               "children": [
-                {
-                  "type": "frame",
-                  "id": "N9Tslx",
-                  "name": "Caixa de Marcar",
-                  "width": 26,
-                  "height": 26,
-                  "fill": "$bg-warm",
-                  "cornerRadius": 7,
-                  "stroke": "$ink",
-                  "strokeWidth": 2
-                },
                 {
                   "type": "text",
                   "id": "uHiPS",
@@ -27944,7 +27902,7 @@
               "width": "fill_container",
               "descendants": {
                 "FBgdH": {
-                  "content": "Autorizar e continuar"
+                  "content": "Continuar"
                 }
               }
             },

@@ -30,12 +30,11 @@ export async function corretorDoCliente(cpf: string): Promise<string | null> {
 	return ((await r.json()) as { corretorId: string | null }).corretorId
 }
 
-/** Abertura → 03 (marca a caixa e autoriza) → 04, com o CPF digitado. Não toca no "Iniciar análise". */
+/** Abertura → 03 (autoriza) → 04, com o CPF digitado. Não toca no "Iniciar análise". */
 export async function ateOCpf(page: Page, caminho = '/abertura') {
 	await page.goto(caminho)
 	await page.getByRole('button', { name: 'Encontrar meu imóvel' }).click()
-	await page.getByRole('checkbox', { name: /Autorizo/ }).check()
-	await page.getByRole('button', { name: 'Autorizar e continuar' }).click()
+	await page.getByRole('button', { name: 'Continuar', exact: true }).click()
 	await expect(page.getByRole('heading', { name: 'Vamos começar pelo seu CPF' })).toBeVisible()
 }
 
