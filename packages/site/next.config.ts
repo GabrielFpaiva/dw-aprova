@@ -1,11 +1,12 @@
 import type { NextConfig } from 'next'
-import { IMAGENS_LIBERADAS } from './lib/imagensLiberadas'
+import { imagensLiberadas } from './lib/imagensLiberadas'
 
-const nextConfig: NextConfig = {
+/** O host vem por argumento para o teste afirmar o `remotePatterns` sem depender do ambiente. */
+export const configDoSite = (supabaseUrl: string | undefined): NextConfig => ({
 	images: {
 		// o bucket público dos empreendimentos do projeto Supabase do build; vazio sem a variável
-		// (as fotos da vitrine saem cruas, ver `fotoOtimizavel`). A constante é a mesma que ela lê.
-		remotePatterns: [...IMAGENS_LIBERADAS],
+		// (as fotos da vitrine saem cruas, ver `fotoOtimizavel`). A mesma função gera `IMAGENS_LIBERADAS`.
+		remotePatterns: imagensLiberadas(supabaseUrl),
 		// cada variante fica um dia no cache do otimizador, e não os 60 s do padrão
 		minimumCacheTTL: 86400,
 	},
@@ -25,6 +26,6 @@ const nextConfig: NextConfig = {
 		// aberto — a G06 vazaria link de task e "sem task" em produção.
 		NEXT_PUBLIC_VERCEL_ENV: process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.VERCEL_ENV ?? '',
 	},
-}
+})
 
-export default nextConfig
+export default configDoSite(process.env.NEXT_PUBLIC_SUPABASE_URL)

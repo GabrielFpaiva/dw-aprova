@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { formatarReais, IMOVEIS } from '@/lib/conteudo'
-import { IMAGENS_LIBERADAS } from '@/lib/imagensLiberadas'
+import { imagensLiberadas } from '@/lib/imagensLiberadas'
 import { CardImovel, FotoDoCard } from './CardImovel'
 
 /**
@@ -35,11 +35,6 @@ function rodar<P, R>(componente: (props: P) => R) {
 			internos.H = anterior
 		}
 	}
-}
-
-const bucket = (nome: string) => {
-	const l = IMAGENS_LIBERADAS[0]
-	return `${l?.protocol}://${l?.hostname}${l?.port ? `:${l.port}` : ''}/storage/v1/object/public/empreendimentos/${nome}`
 }
 
 describe('CardImovel', () => {
@@ -79,11 +74,21 @@ describe('CardImovel', () => {
 		expect(html).not.toContain('/_next/image')
 	})
 
-	it('o host liberado do build vai pelo otimizador (com a variável); sem ela, cru', () => {
-		const foto = bucket('a.jpg')
-		const html = renderToStaticMarkup(<CardImovel imovel={{ ...IMOVEIS[0], foto }} />)
-		if (IMAGENS_LIBERADAS.length) expect(html).toContain('/_next/image?url=')
-		else expect(html).not.toContain('/_next/image')
+	it('o bucket do host liberado vai pelo otimizador; outro projeto e lista vazia, crus', () => {
+		const liberadas = imagensLiberadas('https://abc.supabase.co')
+		const caminho = '/storage/v1/object/public/empreendimentos/a.jpg'
+		const dele = renderToStaticMarkup(
+			<FotoDoCard foto={`https://abc.supabase.co${caminho}`} liberadas={liberadas} />,
+		)
+		expect(dele).toContain('src="/_next/image?url=https%3A%2F%2Fabc.supabase.co')
+		const outro = renderToStaticMarkup(
+			<FotoDoCard foto={`https://xyz.supabase.co${caminho}`} liberadas={liberadas} />,
+		)
+		expect(outro).toContain(`src="https://xyz.supabase.co${caminho}"`)
+		const vazia = renderToStaticMarkup(
+			<FotoDoCard foto={`https://abc.supabase.co${caminho}`} liberadas={[]} />,
+		)
+		expect(vazia).not.toContain('/_next/image')
 	})
 })
 

@@ -4,6 +4,7 @@ import Image from 'next/image'
 import { useState } from 'react'
 import { IconeCheque, IconeZap } from '@/components/hero/icones'
 import { conversaSobreImovel, formatarReais, type Imovel } from '@/lib/conteudo'
+import { IMAGENS_LIBERADAS, type ImagemLiberada } from '@/lib/imagensLiberadas'
 import { fotoOtimizavel } from '@/lib/vitrine'
 
 /**
@@ -19,7 +20,14 @@ const SIZES_DO_CARD =
  * quando é do site ou do bucket liberado; crua quando não. Se o otimizador falhar (fora do ar, cota da
  * Vercel estourada), o `onError` troca uma vez para a foto crua.
  */
-export function FotoDoCard({ foto }: { foto: string }) {
+export function FotoDoCard({
+	foto,
+	liberadas = IMAGENS_LIBERADAS,
+}: {
+	foto: string
+	/** Os hosts do otimizador; o teste passa a lista, sem depender da variável do build. */
+	liberadas?: readonly ImagemLiberada[]
+}) {
 	const [crua, setCrua] = useState(false)
 	return (
 		<Image
@@ -28,7 +36,7 @@ export function FotoDoCard({ foto }: { foto: string }) {
 			alt=""
 			fill
 			sizes={SIZES_DO_CARD}
-			unoptimized={crua || !fotoOtimizavel(foto)}
+			unoptimized={crua || !fotoOtimizavel(foto, liberadas)}
 			onError={() => setCrua(true)}
 		/>
 	)
