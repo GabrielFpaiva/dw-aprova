@@ -52,14 +52,18 @@ export async function abrirAviso(
 }
 
 /**
- * O "Sair" do aviso leva o destino ao login, como na ativação do 2FA (#279). Com a conta desativada a sessão
- * já acabou (D-14) e ele só navega; na falha, ou antes de saber, a sessão segue viva e ele a encerra.
+ * O "Sair" do aviso, igual em toda situação e de propósito sem olhar a situação nem o destino:
+ * - vai ao login **sem** o destino (§4, "O Sair do menu sem destino"): quem sai é o dono da sessão encerrando
+ *   o próprio trabalho, e num computador compartilhado a próxima pessoa cairia na tela de quem saiu. Só a
+ *   sessão perdida (`rumoDoAviso`, 'sem-sessao') leva o destino;
+ * - sempre encerra a sessão (`sair()` é idempotente sem ela): o `signOut` local do aviso (D-14) devolve
+ *   `{ error }` sem remover a sessão quando a renovação do token falha na rede.
  */
 export function saidaDoAviso(
-	situacao: SituacaoDoAviso,
-	destino: string,
-): { encerrarSessao: boolean; ir: string } {
-	return { encerrarSessao: situacao !== 'desativada', ir: comDestino(LOGIN, destino) }
+	_situacao: SituacaoDoAviso,
+	_destino: string,
+): { encerrarSessao: true; ir: typeof LOGIN } {
+	return { encerrarSessao: true, ir: LOGIN }
 }
 
 interface ContaDesativadaProps {

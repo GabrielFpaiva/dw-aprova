@@ -64,11 +64,16 @@ describe('conta desativada · a sessão ao confirmar o aviso', () => {
 		})
 	})
 
-	it('o signOut local que falha não prende o aviso', async () => {
+	/**
+	 * O auth-js devolve `{ error }` e deixa a sessão no navegador quando a renovação do token falha na rede:
+	 * o aviso não fica preso, e o "Sair" encerra a sessão de novo, em vez de confiar que ela já acabou.
+	 */
+	it('o signOut local que falha não prende o aviso, e o "Sair" encerra a sessão mesmo assim', async () => {
 		const { rumo } = await abrir({ tipo: 'conta-desativada', email: 'marina@dw.test' }, async () => {
 			throw new Error('storage')
 		})
 		expect(rumo).toEqual({ mostrar: 'desativada', email: 'marina@dw.test' })
+		expect(saidaDoAviso('desativada', DESTINO).encerrarSessao).toBe(true)
 	})
 
 	for (const lido of [
@@ -95,15 +100,16 @@ describe('conta desativada · a sessão ao confirmar o aviso', () => {
 	})
 })
 
+/**
+ * §4, "O Sair do menu sem destino": quem sai é o dono da sessão encerrando o próprio trabalho. Com o destino,
+ * num computador compartilhado, a próxima pessoa que entrasse cairia na tela de quem saiu. E o "Sair" sempre
+ * encerra a sessão (`sair()` é idempotente sem ela): o `signOut` local do aviso pode ter falhado.
+ */
 describe('conta desativada · o "Sair" do aviso', () => {
-	it('com a conta desativada a sessão já acabou: só vai ao login, com o destino', () => {
-		expect(saidaDoAviso('desativada', DESTINO)).toEqual({ encerrarSessao: false, ir: LOGIN_COM_DESTINO })
-	})
-
-	it('na falha ou ainda carregando a sessão segue viva: encerra e vai ao login, com o destino', () => {
-		for (const situacao of ['falha', 'carregando'] as const)
-			expect(saidaDoAviso(situacao, DESTINO)).toEqual({ encerrarSessao: true, ir: LOGIN_COM_DESTINO })
-	})
+	for (const situacao of ['desativada', 'falha', 'carregando'] as const)
+		it(`${situacao}: encerra a sessão e vai ao login sem o destino`, () => {
+			expect(saidaDoAviso(situacao, DESTINO)).toEqual({ encerrarSessao: true, ir: '/dwhub/login' })
+		})
 })
 
 const nada = () => {}

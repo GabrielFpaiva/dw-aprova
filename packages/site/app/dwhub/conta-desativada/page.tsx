@@ -66,9 +66,9 @@ export default function ContaDesativadaPage() {
 	function aoSair() {
 		if (emVoo.current) return
 		travar('sair')
-		const { encerrarSessao, ir } = saidaDoAviso(situacao, destinoDaBusca(window.location.search))
-		if (encerrarSessao) void sair(ir)
-		else window.location.replace(ir)
+		// sempre encerra, e sem o destino (`saidaDoAviso`)
+		const { ir } = saidaDoAviso(situacao, destinoDaBusca(window.location.search))
+		void sair(ir)
 	}
 
 	function aoTentarDeNovo() {

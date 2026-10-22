@@ -81,14 +81,7 @@ export async function entrar(
 
 	if (error) return { sucesso: false, erro: traduzirErroAuth(error) }
 
-	// a sessão de quem acabou de entrar, com o prazo do login: a API fora do ar não segura o "Entrando…"
-	const ler =
-		lerPerfil ??
-		(() =>
-			lerPerfilSemCache({ sessao: () => sessaoDoNavegador(supabase), prazoMs: PRAZO_DA_LEITURA_NO_LOGIN_MS }))
-	// `lerPerfilSemCache` não rejeita; o `catch` é para o leitor trocado não prender o login
-	const lido = await ler().catch((): PerfilSemCache<unknown> => ({ tipo: 'falha', email: null }))
-	if (lido.tipo === 'conta-desativada') return { sucesso: true, rumo: 'conta-desativada' }
+	if (await contaDesativada(supabase, lerPerfil)) return { sucesso: true, rumo: 'conta-desativada' }
 
 	if (!exigir2fa) return { sucesso: true, rumo: 'liberado' }
 
@@ -99,10 +92,36 @@ export async function entrar(
 }
 
 /**
+ * A conta desta sessão foi desativada? A leitura de `/equipe/me` do login (D-15), com a sessão do cliente
+ * dado e o prazo do login: a API fora do ar não segura quem entra. Só o 403 `CONTA_DESATIVADA` diz que sim;
+ * qualquer outro resultado (falha, rede, perfil) segue o rumo de hoje.
+ */
+async function contaDesativada(
+	supabase: SupabaseClient,
+	lerPerfil: Dependencias['lerPerfil'],
+): Promise<boolean> {
+	const ler =
+		lerPerfil ??
+		(() =>
+			lerPerfilSemCache({ sessao: () => sessaoDoNavegador(supabase), prazoMs: PRAZO_DA_LEITURA_NO_LOGIN_MS }))
+	// `lerPerfilSemCache` não rejeita; o `catch` é para o leitor trocado não prender o login
+	const lido = await ler().catch((): PerfilSemCache<unknown> => ({ tipo: 'falha', email: null }))
+	return lido.tipo === 'conta-desativada'
+}
+
+/**
  * O guard de `(protegido)/layout.tsx`: para onde vai quem abre uma tela do Hub. Sem sessão (ou sem
  * conseguir ler o nível dela), o login; com o 2FA exigido, o mesmo `rumoDaSessao` do login.
+ *
+ * Antes de mandar a um passo do 2FA, a mesma leitura do `entrar()` (D-15 estendida, task 106.9): a sessão
+ * aal1 que ficou no navegador de uma conta desativada iria cadastrar ou pedir o segundo fator; vai ao aviso.
+ * A navegação liberada não paga a leitura (o layout lê o perfil logo depois, e o 403 leva ao aviso).
  */
-export async function rumoDoHub({ cliente, exigir2fa = EXIGIR_2FA }: Dependencias = {}): Promise<RumoDoHub> {
+export async function rumoDoHub({
+	cliente,
+	exigir2fa = EXIGIR_2FA,
+	lerPerfil,
+}: Dependencias = {}): Promise<RumoDoHub> {
 	const supabase = cliente ?? obterClienteAuth()
 	const { data: sessaoData } = await supabase.auth.getSession()
 	if (!sessaoData.session) return 'login'
@@ -112,7 +131,9 @@ export async function rumoDoHub({ cliente, exigir2fa = EXIGIR_2FA }: Dependencia
 	const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
 	if (error || !data) return 'login'
 
-	return rumoDaSessao(data)
+	const rumo = rumoDaSessao(data)
+	if (rumo !== 'liberado' && (await contaDesativada(supabase, lerPerfil))) return 'conta-desativada'
+	return rumo
 }
 
 /**

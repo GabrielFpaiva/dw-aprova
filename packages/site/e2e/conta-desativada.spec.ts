@@ -8,9 +8,11 @@ import { mockLoginComSucesso } from './helpers/supabase-mock'
  * - O aviso confere por conta própria `GET /equipe/me`: reativada vai ao destino, sem sessão ao login, e a
  *   falha (500 ou rede) diz "Não foi possível conferir a sua conta agora.", com "Tentar de novo" e "Sair".
  * - Confirmada a conta desativada, a sessão local acaba ali (D-14), e o aviso mostra o e-mail guardado.
- * - O caminho ao aviso leva a tela de onde a pessoa saiu (`?destino=`), e o "Sair" o leva ao login (§4).
+ * - O caminho ao aviso leva a tela de onde a pessoa saiu (`?destino=`), e a sessão perdida o leva ao login;
+ *   o "Sair" vai ao login sem ele e sempre encerra a sessão (§4).
  * - "Sair" e "Tentar de novo" passam pela mesma trava (§3).
- * - O login lê `/equipe/me` logo depois da senha: a conta desativada vai ao aviso antes do 2FA (D-15, `@2fa`).
+ * - O login lê `/equipe/me` logo depois da senha, e o guard do Hub antes de um passo do 2FA: a conta
+ *   desativada vai ao aviso antes do 2FA (D-15, `@2fa`).
  * - O aviso não recarrega sozinho: o 403 que ele mesmo recebe não o manda para ele de novo.
  * - O 401 (sessão revogada, perfil inexistente) continua indo ao login: `erros-e-vazio.spec.ts`.
  *
@@ -219,23 +221,50 @@ test.describe('Conta desativada', () => {
 		await expect(titulo(page, 'Sua conta está desativada')).toBeVisible()
 	})
 
-	test('"Sair" com a conta desativada só vai ao login: a sessão já acabou', async ({ page }) => {
+	/**
+	 * §4, "O Sair do menu sem destino": quem sai encerra o próprio trabalho; com o destino, num computador
+	 * compartilhado, a próxima pessoa cairia na tela de quem saiu.
+	 */
+	test('"Sair" com a conta desativada vai ao login sem o destino', async ({ page }) => {
 		const api = await montarApi(page)
-		api.perfil = 'desativada'
-		await entrar(page)
-		await esperarOAviso(page)
+		await entrarEDepoisMudar(page, api, 'desativada')
+		await page.goto('/dwhub/conta-desativada?destino=%2Fdwhub%2Fequipe')
+		await esperarOAviso(page, '/dwhub/equipe')
 		await expect.poll(() => temSessaoGravada(page)).toBe(false)
-		const locais = api.logoutLocal
 
 		await sair(page).click()
 
 		await expect(page).toHaveURL(/\/dwhub\/login$/)
-		expect(api.logout).toBe(0)
-		expect(api.logoutLocal).toBe(locais)
 		expect(await temSessaoGravada(page)).toBe(false)
 	})
 
-	test('"Sair" na falha da leitura encerra a sessão e vai ao login, com o destino', async ({ page }) => {
+	/**
+	 * O `signOut` local do aviso pode não encerrar a sessão (o auth-js devolve `{ error }` sem removê-la quando
+	 * a renovação do token falha na rede): o "Sair" encerra de novo, em vez de confiar que ela já acabou. A
+	 * renovação que falha na hora exata é difícil de encenar; o teste põe de volta a sessão que ficou.
+	 */
+	test('"Sair" encerra a sessão que o signOut local do aviso não conseguiu encerrar', async ({ page }) => {
+		const api = await montarApi(page)
+		await entrarEDepoisMudar(page, api, 'desativada')
+		const gravada = await page.evaluate(() => {
+			const chave = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.includes('auth-token'))
+			return chave ? [chave, localStorage.getItem(chave) ?? ''] : null
+		})
+		expect(gravada).not.toBeNull()
+		await page.goto('/dwhub/conta-desativada')
+		await esperarOAviso(page)
+		await expect.poll(() => temSessaoGravada(page)).toBe(false)
+		await page.evaluate(([chave, valor]) => localStorage.setItem(chave, valor), gravada as [string, string])
+		expect(await temSessaoGravada(page)).toBe(true)
+
+		await sair(page).click()
+
+		await expect.poll(() => api.logout).toBe(1)
+		await expect(page).toHaveURL(/\/dwhub\/login$/)
+		expect(await temSessaoGravada(page)).toBe(false)
+	})
+
+	test('"Sair" na falha da leitura encerra a sessão e vai ao login sem o destino', async ({ page }) => {
 		const api = await montarApi(page)
 		await entrarEDepoisMudar(page, api, 'erro-500')
 
@@ -244,8 +273,21 @@ test.describe('Conta desativada', () => {
 		await sair(page).click()
 
 		await expect.poll(() => api.logout).toBe(1)
-		await expect(page).toHaveURL(/\/dwhub\/login\?destino=%2Fdwhub%2Fequipe$/)
+		await expect(page).toHaveURL(/\/dwhub\/login$/)
 		expect(await temSessaoGravada(page)).toBe(false)
+	})
+
+	test('"Sair" ainda carregando encerra a sessão e vai ao login sem o destino', async ({ page }) => {
+		const api = await montarApi(page)
+		await entrarEDepoisMudar(page, api, 'desativada')
+		api.atrasoDoPerfil = 3_000
+
+		await page.goto('/dwhub/conta-desativada?destino=%2Fdwhub%2Fequipe')
+		await expect(page.getByText('Carregando…')).toBeVisible()
+		await sair(page).click()
+
+		await expect.poll(() => api.logout).toBe(1)
+		await expect(page).toHaveURL(/\/dwhub\/login$/)
 	})
 
 	test('reativada, quem abre o aviso vai ao Hub', async ({ page }) => {
@@ -272,10 +314,10 @@ test.describe('Conta desativada', () => {
 	})
 
 	/**
-	 * §4: a tela de onde a pessoa saiu vai junto ao aviso, ao login e, depois da reativação, de volta a ela.
-	 * Sem a sessão (D-14), a reativada entra de novo pelo login.
+	 * §4: a tela de onde a pessoa saiu vai junto ao aviso e, com a sessão perdida (D-14), ao login; depois
+	 * da reativação, a pessoa entra e volta a ela. Só o "Sair" vai sem o destino.
 	 */
-	test('o destino vai ao aviso, ao login pelo "Sair", e a reativada volta à tela de onde saiu', async ({
+	test('o destino vai ao aviso, ao login da sessão perdida, e a reativada volta à tela de onde saiu', async ({
 		page,
 	}) => {
 		const api = await montarApi(page, async (apiFalsa, caminho, _metodo, route) => {
@@ -289,9 +331,11 @@ test.describe('Conta desativada', () => {
 		// 'commit': a página troca de endereço (`location.replace`) antes do `load`, e o goto abortaria
 		await page.goto('/dwhub/equipe', { waitUntil: 'commit' })
 		await esperarOAviso(page, '/dwhub/equipe')
+		await expect.poll(() => temSessaoGravada(page)).toBe(false)
 
-		await sair(page).click()
-		await expect(page).toHaveURL(/\/dwhub\/login\?destino=%2Fdwhub%2Fequipe$/)
+		// sem a sessão, o aviso aberto de novo manda ao login, com o destino
+		await page.reload()
+		await expect(page).toHaveURL(/\/dwhub\/login\?destino=%2Fdwhub%2Fequipe$/, { timeout: 15_000 })
 
 		api.perfil = 'ativa'
 		await page.getByLabel('E-mail').fill('ana.lima@dwaprova.com.br')
@@ -378,6 +422,34 @@ test.describe('Conta desativada', () => {
 			})
 
 			await entrar(page, { comFatorMfaVerificado, login: '/dwhub/login?destino=%2Fdwhub%2Fequipe' })
+
+			await esperarOAviso(page, '/dwhub/equipe')
+			expect(visitadas.filter(p => p.includes('duas-etapas'))).toEqual([])
+		})
+
+	/**
+	 * D-15 estendida: a sessão aal1 que ficou no navegador (a conta foi desativada depois de a pessoa passar
+	 * pela senha) não vai ao 2FA ao abrir o Hub: o guard lê `/equipe/me` antes e manda ao aviso, com o destino.
+	 */
+	for (const comFatorMfaVerificado of [false, true])
+		test(`com o 2FA exigido, a sessão aal1 ${comFatorMfaVerificado ? 'com' : 'sem'} fator de uma conta desativada abre o aviso, não o 2FA`, {
+			tag: '@2fa',
+		}, async ({ page }) => {
+			const api = await montarApi(page)
+			// a leitura do login falha: segue ao 2FA com a sessão aal1 gravada, como antes do D-15
+			api.perfil = 'erro-500'
+			await entrar(page, { comFatorMfaVerificado })
+			await expect(page).toHaveURL(
+				comFatorMfaVerificado ? /\/dwhub\/duas-etapas/ : /\/dwhub\/ativar-duas-etapas/,
+			)
+			expect(await temSessaoGravada(page)).toBe(true)
+
+			api.perfil = 'desativada'
+			const visitadas: string[] = []
+			page.on('framenavigated', frame => {
+				if (frame === page.mainFrame()) visitadas.push(new URL(frame.url()).pathname)
+			})
+			await page.goto('/dwhub/equipe', { waitUntil: 'commit' })
 
 			await esperarOAviso(page, '/dwhub/equipe')
 			expect(visitadas.filter(p => p.includes('duas-etapas'))).toEqual([])
