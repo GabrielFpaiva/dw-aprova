@@ -251,12 +251,14 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 		erro: Boolean(lista.error),
 		relendo: lista.isFetching,
 		tentandoDeNovo,
+		pausado: lista.isPaused,
 	})
 	const daJornada = estadoDaLeitura({
 		temDado: jornada.data !== undefined,
 		erro: Boolean(jornada.error),
 		relendo: jornada.isFetching,
 		tentandoDeNovo,
+		pausado: jornada.isPaused,
 	})
 	const listaVelha = daLista === 'semSituacao'
 	const jornadaVelha = daJornada === 'semSituacao'

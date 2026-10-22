@@ -335,6 +335,7 @@ export function RotaDosDocumentos(): JSX.Element {
 		erro: Boolean(jornada.error),
 		relendo: jornada.isFetching,
 		tentandoDeNovo,
+		pausado: jornada.isPaused,
 	})
 	// o "Tentar de novo" que acha a jornada noutro passo desmonta o passo inteiro: o foco vai ao título do novo
 	useFocoNoTitulo(enviada ? 'enviada' : (passo ?? ''), estado === 'semSituacao')

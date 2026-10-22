@@ -1,6 +1,12 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
-import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+	MutationCache,
+	onlineManager,
+	QueryCache,
+	QueryClient,
+	QueryClientProvider,
+} from '@tanstack/react-query'
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import type { Cofre } from '../api/cofre'
@@ -34,7 +40,11 @@ afterAll(async () => {
 	await new Promise(r => setTimeout(r, 50))
 	GlobalRegistrator.unregister()
 })
-afterEach(() => fluxo.zerar())
+afterEach(() => {
+	fluxo.zerar()
+	// o "sem rede" de um teste que vazasse pausaria as queries dos seguintes
+	onlineManager.setOnline(true)
+})
 
 const semSessao: Cofre = { ler: async () => null, gravar: async () => {}, apagar: async () => {} }
 const comSessao: Cofre = { ler: async () => 'r1', gravar: async () => {}, apagar: async () => {} }
@@ -1548,6 +1558,46 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 		})
 
 		/**
+		 * Review 5 da D (P2-1): sem rede a releitura da lista pausa (`fetchStatus: 'paused'`), sem estar no ar nem em erro. A
+		 * linha seguia "Enviar", e o arquivo que chegasse ao campo ficaria na fila da mutation, também pausada, para sair
+		 * junto com a rede.
+		 */
+		it('sem rede, com a releitura da lista pausada: o aviso, a linha sem ação, e o arquivo não vai nem quando a rede volta', async () => {
+			const SEM_SITUACAO = 'Não foi possível ver a situação de agora.'
+			let iniciados = 0
+			const api = {
+				...comNegociacao,
+				listarMeusDocumentos: async () => ({ itens: [FALTA] }),
+				iniciarEnvioDaLeva: async () => {
+					iniciados++
+					return { documentoId: `n${iniciados}`, uploadUrl: 'data:,', expiresAt: '' }
+				},
+				confirmarEnvioDaLeva: async () => ({ situacao: 'AGUARDANDO_REVISAO' }),
+			} as unknown as Api
+			const { raiz, queryClient, desmontar } = await montarEm('/minha-compra/documentos', api)
+			try {
+				await esperarAte(() => raiz.querySelector('input[type="file"]'))
+				await assentar()
+				onlineManager.setOnline(false)
+				void queryClient.invalidateQueries({ queryKey: CHAVES.meusDocumentos })
+				await esperarAte(() => queryClient.getQueryState(CHAVES.meusDocumentos)?.fetchStatus === 'paused')
+				await esperarAte(() => raiz.querySelector('[role="alert"]')?.textContent?.includes(SEM_SITUACAO))
+				const linha = raiz.querySelector('li button') as HTMLButtonElement
+				expect(linha.getAttribute('aria-disabled')).toBe('true')
+				linha.click()
+				escolherArquivo(raiz)
+				await assentar()
+				expect(iniciados).toBe(0)
+				onlineManager.setOnline(true)
+				await esperarAte(() => !raiz.textContent?.includes(SEM_SITUACAO))
+				await assentar()
+				expect(iniciados).toBe(0)
+			} finally {
+				await desmontar()
+			}
+		})
+
+		/**
 		 * Review 4 da D: a lista em erro com dado (uma releitura falhou noutra visita) e a API de volta. A 20.1 montava com
 		 * o aviso durante a releitura de montagem, que dá certo, e ele sumia um RTT depois.
 		 */
@@ -2583,6 +2633,127 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 			} finally {
 				vigia.parar()
 			}
+		})
+
+		/**
+		 * Review 5 da D (P2-1): sem rede o TanStack PAUSA a releitura (`fetchStatus: 'paused'`: nem no ar, nem em erro), e a
+		 * mutation do envio também pausaria. Com a rede de volta as duas retomariam juntas, o mesmo arquivo duas vezes.
+		 */
+		describe('sem rede, com a releitura da jornada pausada', () => {
+			const dado = () =>
+				pendente({
+					documentosEnviados: 1,
+					comprovanteEnviado: false,
+					faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 1 }],
+				})
+			const pausada = (queryClient: QueryClient) =>
+				queryClient.getQueryState(CHAVES.jornada)?.fetchStatus === 'paused'
+
+			it('05C: o aviso, a vaga sem ação, e o toque e o arquivo que chegam ao campo não vão, nem quando a rede volta', async () => {
+				let iniciados = 0
+				let cliente: QueryClient | undefined
+				await montarCom(
+					'/pre-aprovacao/documentos',
+					{
+						obterJornada: async () => dado(),
+						iniciarDocumento: async () => {
+							iniciados++
+							return { documentoId: `d${iniciados}`, uploadUrl: 'data:,' }
+						},
+						confirmarDocumento: async () => ({}),
+					},
+					async queryClient => {
+						cliente = queryClient
+					},
+				)
+				const queryClient = cliente as QueryClient
+				await esperarAte(() => vaga('Contracheque anterior'))
+				onlineManager.setOnline(false)
+				void queryClient.invalidateQueries({ queryKey: CHAVES.jornada })
+				await esperarAte(() => pausada(queryClient))
+				await esperarAte(() => textoDoAlerta()?.includes(SEM_SITUACAO))
+				// a releitura pausada não é falha nem está no ar: o aviso vem da pausa, e a vaga velha deixa de ser botão
+				expect(vaga('Contracheque anterior')).toBeUndefined()
+				mandarPdf()
+				await assentar()
+				expect(iniciados).toBe(0)
+				onlineManager.setOnline(true)
+				await esperarAte(() => !naTela(SEM_SITUACAO))
+				await assentar()
+				// o arquivo que chegou sem rede não ficou na fila: a rede de volta não o manda
+				expect(iniciados).toBe(0)
+			})
+
+			it('05E: o aviso, e nem a foto nem o arquivo vão sem rede, nem quando ela volta', async () => {
+				let iniciados = 0
+				let cliente: QueryClient | undefined
+				await montarCom(
+					'/pre-aprovacao/documentos',
+					{
+						obterJornada: async () => pendente({ comprovanteEnviado: false }),
+						iniciarDocumento: async () => {
+							iniciados++
+							return { documentoId: `d${iniciados}`, uploadUrl: 'data:,' }
+						},
+						confirmarDocumento: async () => ({}),
+					},
+					async queryClient => {
+						cliente = queryClient
+					},
+				)
+				const queryClient = cliente as QueryClient
+				await esperarAte(() => naTela('Serve qualquer uma destas'))
+				onlineManager.setOnline(false)
+				void queryClient.invalidateQueries({ queryKey: CHAVES.jornada })
+				await esperarAte(() => pausada(queryClient))
+				await esperarAte(() => textoDoAlerta()?.includes(SEM_SITUACAO))
+				mandarPdf(1)
+				mandarPdf(0)
+				await assentar()
+				expect(iniciados).toBe(0)
+				onlineManager.setOnline(true)
+				await esperarAte(() => !naTela(SEM_SITUACAO))
+				await assentar()
+				expect(iniciados).toBe(0)
+			})
+
+			it('05C: "Tentar de novo" sem rede segue pausado com o aviso; com a rede de volta o aviso sai e a vaga aceita o envio', async () => {
+				let iniciados = 0
+				let cliente: QueryClient | undefined
+				await montarCom(
+					'/pre-aprovacao/documentos',
+					{
+						obterJornada: async () => dado(),
+						iniciarDocumento: async () => {
+							iniciados++
+							return { documentoId: `d${iniciados}`, uploadUrl: 'data:,' }
+						},
+						confirmarDocumento: async () => ({}),
+					},
+					async queryClient => {
+						cliente = queryClient
+					},
+				)
+				const queryClient = cliente as QueryClient
+				await esperarAte(() => vaga('Contracheque anterior'))
+				onlineManager.setOnline(false)
+				void queryClient.invalidateQueries({ queryKey: CHAVES.jornada })
+				await esperarAte(() => pausada(queryClient))
+				const tentar = await esperarAte(() => botaoPorNome('Tentar de novo'))
+				tentar.click()
+				await assentar()
+				// o pedido do botão também espera a rede: o aviso fica, e a vaga segue sem envio
+				expect(naTela(SEM_SITUACAO)).toBe(true)
+				mandarPdf()
+				await assentar()
+				expect(iniciados).toBe(0)
+				onlineManager.setOnline(true)
+				// o `.finally` do botão derruba o "tentando de novo": o aviso some e o estado assenta em livre
+				await esperarAte(() => !naTela(SEM_SITUACAO))
+				;(await esperarAte(() => vaga('Contracheque anterior'))).click()
+				mandarPdf()
+				await esperarAte(() => iniciados === 1)
+			})
 		})
 	})
 

@@ -8,6 +8,10 @@
  *   segue travada. Enquanto o "Tentar de novo" relê, o aviso fica (o botão dele gira e não some sob o dedo).
  * - `livre`: o resto. Sem dado, quem decide é a rota (o carregando ou o boundary).
  *
+ * A releitura pausada (`isPaused`: sem rede, o TanStack não a começa, e ela não está no ar nem falhou) também é
+ * `semSituacao`, por entrada própria e não dobrada em `erro`: o dado pode estar velho, e a escrita (cuja mutation também
+ * pausaria) sairia junto com a rede, repetindo o arquivo. O "Tentar de novo" que a rede de volta resolve derruba o aviso.
+ *
  * O erro de antes com uma releitura que ninguém pediu (a de montagem, depois de outra rota deixar a leitura em erro) é
  * `ocupado`, não o aviso: ele piscaria por um RTT quando a API já está de volta.
  */
@@ -18,14 +22,18 @@ export function estadoDaLeitura({
 	erro,
 	relendo,
 	tentandoDeNovo,
+	pausado,
 }: {
 	temDado: boolean
 	erro: boolean
 	relendo: boolean
 	/** O "Tentar de novo" do aviso pediu esta releitura. */
 	tentandoDeNovo: boolean
+	/** A releitura espera a rede (`isPaused` da query). */
+	pausado: boolean
 }): EstadoDaLeitura {
 	if (!temDado) return 'livre'
+	if (pausado) return 'semSituacao'
 	if (erro && (!relendo || tentandoDeNovo)) return 'semSituacao'
 	return relendo ? 'ocupado' : 'livre'
 }
