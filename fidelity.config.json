@@ -45,6 +45,14 @@
 				"label": "A04 · Cliente (jornada única)"
 			},
 			{
+				"node": "bmBi8",
+				"label": "A04.1 · Editar contato (sem e-mail)"
+			},
+			{
+				"node": "72mEB",
+				"label": "A04.1 · Editar contato (com e-mail)"
+			},
+			{
 				"node": "s1u8HC",
 				"label": "A07 · Financiamentos"
 			},
