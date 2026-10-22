@@ -628,6 +628,11 @@ export interface OpcoesDaLeitura {
 	 * lead de 5 minutos passava (review da #227).
 	 */
 	releSemDado?: boolean
+	/**
+	 * O dado do cache já veio da API agora há pouco, por outra leitura: abrir a tela não lê de novo. Só o perfil
+	 * que o login acabou de ler (`usaOPerfilDoLogin`); sem dado no cache, não ler ao abrir deixaria a tela sem nada.
+	 */
+	semLerAoAbrir?: boolean
 }
 
 /**
@@ -694,6 +699,7 @@ export function useLeitura<T>(
 			revalidateOnFocus: false,
 			// O layout já tenta de novo o perfil; as telas mostram o erro com o botão de tentar.
 			shouldRetryOnError: false,
+			...(opcoes.semLerAoAbrir ? { revalidateOnMount: false } : {}),
 		},
 	)
 	const anterior = useRef<T | undefined>(undefined)

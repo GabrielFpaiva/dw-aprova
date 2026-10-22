@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'bun:test'
+import { beforeEach, describe, expect, it } from 'bun:test'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { mutate } from 'swr'
 import type { PerfilSemCache } from '../hub/api'
+import { guardarPerfilDoLogin, perfilLidoNoLoginEm } from '../hub/perfil'
 import {
 	emailDaSessao,
 	entrar,
@@ -149,6 +151,90 @@ describe('auth · login com a conta desativada', () => {
 		)
 		expect(telaDoRumo('conta-desativada', '/dwhub')).toBe('/dwhub/conta-desativada')
 	})
+})
+
+/**
+ * O perfil que o login acabou de ler é o que o layout do Hub leria logo em seguida: com o rumo `liberado`, ele
+ * fica no cache e o Hub não lê `/equipe/me` de novo. Desde 604d1d77 a leitura do login (D-15) ia por fora do
+ * cache, e o Hub passou a ler o perfil duas vezes ao entrar (`cache-do-hub.spec.ts`).
+ */
+describe('auth · o perfil lido no login vai ao cache do Hub', () => {
+	const PERFIL = '/equipe/me'
+	const ANA = { id: 'a', nome: 'Ana Lima', papel: 'GERENTE' }
+	const BRUNO = { id: 'b', nome: 'Bruno Sales', papel: 'CORRETOR' }
+	const doCache = () => mutate(PERFIL)
+
+	beforeEach(async () => {
+		await mutate(PERFIL, undefined, { revalidate: false })
+		guardarPerfilDoLogin(null)
+	})
+
+	it('com o rumo liberado, o perfil lido fica no cache, marcado como lido agora', async () => {
+		const { cliente } = clienteFalso({ nivel: SEM_FATOR })
+		const antes = Date.now()
+		await entrar(credenciais, {
+			cliente,
+			exigir2fa: false,
+			lerPerfil: leitura({ tipo: 'perfil', perfil: ANA }),
+		})
+		expect(await doCache()).toEqual(ANA)
+		expect(perfilLidoNoLoginEm()).toBeGreaterThanOrEqual(antes)
+	})
+
+	it('o login de outra pessoa troca o perfil do cache', async () => {
+		const { cliente } = clienteFalso({ nivel: SEM_FATOR })
+		await entrar(credenciais, {
+			cliente,
+			exigir2fa: false,
+			lerPerfil: leitura({ tipo: 'perfil', perfil: ANA }),
+		})
+		await entrar(credenciais, {
+			cliente,
+			exigir2fa: false,
+			lerPerfil: leitura({ tipo: 'perfil', perfil: BRUNO }),
+		})
+		expect(await doCache()).toEqual(BRUNO)
+	})
+
+	for (const [nome, nivel, rumo] of [
+		['sem fator', SEM_FATOR, 'ativar-duas-etapas'],
+		['com fator', FATOR_PENDENTE, 'duas-etapas'],
+	] as const)
+		it(`com o 2FA exigido, a conta ${nome} (${rumo}) não guarda, e tira o perfil de antes: o Hub lê depois do fator`, async () => {
+			// um login anterior, com a flag desligada, deixou a Ana no cache
+			await entrar(credenciais, {
+				cliente: clienteFalso({ nivel: SEM_FATOR }).cliente,
+				exigir2fa: false,
+				lerPerfil: leitura({ tipo: 'perfil', perfil: ANA }),
+			})
+			const { cliente } = clienteFalso({ nivel })
+			const resultado = await entrar(credenciais, {
+				cliente,
+				exigir2fa: true,
+				lerPerfil: leitura({ tipo: 'perfil', perfil: ANA }),
+			})
+			expect(resultado).toEqual({ sucesso: true, rumo })
+			expect(await doCache()).toBeUndefined()
+			expect(perfilLidoNoLoginEm()).toBeNull()
+		})
+
+	for (const lido of [
+		{ tipo: 'falha', email: null },
+		{ tipo: 'sem-sessao' },
+		{ tipo: 'conta-desativada', email: 'marina@dwaprova.com.br' },
+	] as const)
+		it(`a leitura "${lido.tipo}" não guarda nada, e tira do cache o perfil de um login anterior`, async () => {
+			const { cliente } = clienteFalso({ nivel: SEM_FATOR })
+			await entrar(credenciais, {
+				cliente,
+				exigir2fa: false,
+				lerPerfil: leitura({ tipo: 'perfil', perfil: ANA }),
+			})
+			await entrar(credenciais, { cliente, exigir2fa: false, lerPerfil: leitura(lido) })
+			// nem marca nem perfil de antes: o Hub vai à API ao abrir, sem mostrar a Ana enquanto lê
+			expect(perfilLidoNoLoginEm()).toBeNull()
+			expect(await doCache()).toBeUndefined()
+		})
 })
 
 describe('auth · login com o 2FA exigido', () => {
