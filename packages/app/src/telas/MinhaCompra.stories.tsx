@@ -10,7 +10,8 @@ import {
 	MinhaCompraVazia,
 } from './MinhaCompra'
 
-const meta: Meta = { title: 'Compra/Minha compra' }
+/** A barra de status do quadro é pintada com o topo, como no pen (task 117). */
+const meta: Meta = { title: 'Compra/Minha compra', parameters: { fundoDaBarraDeStatus: 'bg-green-soft' } }
 export default meta
 
 const aoIr = () => {}
@@ -138,11 +139,14 @@ export const SemFoto: StoryObj = {
 
 export const Carregando: StoryObj = { render: () => <MinhaCompraVazia aoIr={aoIr} carregando /> }
 
-/** O cartão sozinho, sem WhatsApp do corretor: "Equipe DW" (`w11ER`). Sem quadro de aparelho, como a barra (`zr7Nu`). */
+/**
+ * O cartão sozinho, sem WhatsApp do corretor: "Equipe DW" (`w11ER`). Sem quadro de aparelho, como a barra (`zr7Nu`); a
+ * margem do pen (24 dos lados, 16 em cima e 24 embaixo) cabe a sombra do cartão.
+ */
 export const CartaoSemWhatsapp: StoryObj = {
 	parameters: { quadro: false, fidelity: { pen: 'w11ER' } },
 	render: () => (
-		<div className="w-85.5 bg-bg-warm">
+		<div className="w-97.5 bg-bg-warm px-6 pt-4 pb-6">
 			<CartaoDoCorretor contato={contatoDoCorretor({ primeiroNome: 'Corretor', whatsapp: null })} />
 		</div>
 	),
