@@ -167,3 +167,60 @@ body,
 		margin-inline: auto;
 	}
 }
+
+/*
+ * Task 111: a troca de tela, pela View Transitions API (o roteador passa o tipo, `lib/transicoes.ts`). Avançar empilha:
+ * a tela nova entra pela direita, e a de baixo recua um pouco. Voltar faz o contrário, com a tela de cima saindo por
+ * cima. A troca de aba só funde, com a barra de baixo parada. Curta, para não segurar quem já toca de novo; a
+ * navegação que começa no meio abandona a anterior (o navegador pula a transição em curso).
+ */
+@keyframes tela-entra-da-direita {
+	from {
+		transform: translateX(100%);
+	}
+}
+@keyframes tela-recua-para-esquerda {
+	to {
+		transform: translateX(-25%);
+		opacity: 0.6;
+	}
+}
+@keyframes tela-volta-da-esquerda {
+	from {
+		transform: translateX(-25%);
+		opacity: 0.6;
+	}
+}
+@keyframes tela-sai-para-direita {
+	to {
+		transform: translateX(100%);
+	}
+}
+:root:active-view-transition-type(avancar)::view-transition-old(root) {
+	animation: 280ms cubic-bezier(0.2, 0, 0, 1) both tela-recua-para-esquerda;
+}
+:root:active-view-transition-type(avancar)::view-transition-new(root) {
+	animation: 280ms cubic-bezier(0.2, 0, 0, 1) both tela-entra-da-direita;
+}
+:root:active-view-transition-type(voltar)::view-transition-old(root) {
+	z-index: 1;
+	animation: 280ms cubic-bezier(0.2, 0, 0, 1) both tela-sai-para-direita;
+}
+:root:active-view-transition-type(voltar)::view-transition-new(root) {
+	animation: 280ms cubic-bezier(0.2, 0, 0, 1) both tela-volta-da-esquerda;
+}
+:root:active-view-transition-type(aba)::view-transition-old(root),
+:root:active-view-transition-type(aba)::view-transition-new(root) {
+	animation-duration: 180ms;
+}
+:root:active-view-transition-type(aba) .barra-de-baixo {
+	view-transition-name: barra-de-baixo;
+}
+/* O movimento reduzido nem chega aqui (o roteador não anima); isto cobre o navegador sem os tipos, que só funde. */
+@media (prefers-reduced-motion: reduce) {
+	::view-transition-group(*),
+	::view-transition-old(*),
+	::view-transition-new(*) {
+		animation: none;
+	}
+}

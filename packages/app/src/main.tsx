@@ -13,9 +13,11 @@ import { ErroDaApi } from './api/erros'
 import { criarDependencias } from './contexto'
 import { instalarRodaNaMargem } from './lib/rodaNaMargem'
 import { criarAoErroDeSessao } from './lib/sessaoCaiu'
+import { instalarTransicaoSegura } from './lib/transicoes'
 import { criarRouterDoApp } from './rotas/arvore'
 
 const { sessao, api, push } = criarDependencias()
+instalarTransicaoSegura(document)
 
 const aoErro = (erro: unknown) => aoErroDeSessao(erro)
 const queryClient = new QueryClient({

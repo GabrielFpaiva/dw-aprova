@@ -1,4 +1,5 @@
-import { useEffect, useReducer, useSyncExternalStore } from 'react'
+import { useEffect, useReducer } from 'react'
+import { useMovimentoReduzido } from './movimento'
 
 /** Quanto cada página fica na tela antes de o carrossel trocar sozinho: o tempo de ler a frase e o apoio. */
 export const INTERVALO_DO_CARROSSEL_MS = 6000
@@ -51,23 +52,6 @@ export function trocaSozinho(
 	{ total, movimentoReduzido }: { total: number; movimentoReduzido: boolean },
 ): boolean {
 	return !movimentoReduzido && total > 1 && !segurado(estado)
-}
-
-const MOVIMENTO_REDUZIDO = '(prefers-reduced-motion: reduce)'
-
-function assinarMovimento(avisar: () => void): () => void {
-	const consulta = window.matchMedia?.(MOVIMENTO_REDUZIDO)
-	consulta?.addEventListener('change', avisar)
-	return () => consulta?.removeEventListener('change', avisar)
-}
-
-/** A preferência do aparelho por menos movimento, e a troca dela com a tela aberta. Fora do navegador, não. */
-export function useMovimentoReduzido(): boolean {
-	return useSyncExternalStore(
-		assinarMovimento,
-		() => window.matchMedia?.(MOVIMENTO_REDUZIDO).matches ?? false,
-		() => false,
-	)
 }
 
 /**
