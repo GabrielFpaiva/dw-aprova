@@ -89,7 +89,7 @@ code { font-size: .88em; }
   <li><strong>Merge (Gabriel), na ordem:</strong> a #319 (frente B) primeiro; esta branch contém a B por merge e aponta para ela até lá. O pen (<code>design/dw-aprova-e-hub.pen</code>) não faz merge: a ordem importa.</li>
   <li><strong>Deploy:</strong> sem migration, sem flag, sem variável nova. Com o app novo e a API de antes, o campo não aparece (a jornada não traz a chave) e a 05B é a de hoje.</li>
   <li><strong>ClickUp:</strong> 106.3 vai para "review" com a PR. A 106.5 (adiantar a análise) estava esperando esta frente entrar.</li>
-  <li><strong>Backlog:</strong> prazo nas leituras do app (nenhuma leitura do cliente da API tem prazo hoje; uma releitura pendurada deixa a trava sem aviso até a conexão cair).</li>
+  <li><strong>Backlog (a abrir):</strong> prazo nas leituras do app (nenhuma leitura do cliente da API tem prazo hoje; uma releitura pendurada deixa a trava sem aviso até a conexão cair).</li>
 </ul>
 
 <p class="parte">Como foi feito</p>
@@ -155,7 +155,7 @@ code { font-size: .88em; }
 <h2>O que ficou</h2>
 <ul>
   <li>O e2e completo do app não rodou: precisa do Postgres local (porta 5437), que não existe nesta máquina. O e2e do estado civil rodou com a API interceptada.</li>
-  <li>Releitura pendurada (a conexão que não responde nem cai): a trava fica sem aviso até ela cair, porque nenhuma leitura do app tem prazo. Ressalva aceita pelo consultor; vai ao backlog.</li>
+  <li>Releitura pendurada (a conexão que não responde nem cai): a trava fica sem aviso até ela cair, porque nenhuma leitura do app tem prazo. Ressalva aceita pelo consultor; o item de backlog está a abrir.</li>
   <li>Na 20.1, o "Tentar de novo" é um só para a lista e para a jornada: enquanto ele relê, as linhas ficam travadas mesmo se só uma delas estava velha (a tela não muda).</li>
   <li>O cliente vindo do Hub com negociação viva vê o campo na 05B que a API recusaria trocar (D-10); a recusa tem o texto próprio.</li>
   <li>Os últimos commits de código (<code>3ae90ffc</code>, <code>cbbc8535</code>) passaram pelo conferente e por um revisor pontual; as rodadas pararam na 3ª.</li>
