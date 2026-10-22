@@ -327,6 +327,16 @@ export function ClienteConectada({
 	// a releitura depois da recusa ligou a espera da pré-aprovação: o passo é o mesmo, mas o botão sai do card
 	const passaAEsperarPreAprovacao =
 		leitura.estado === 'pronta' && leitura.dados.cliente.preAprovacaoPendente === true
+	/**
+	 * O texto da recusa fica durante a espera, mas não depois dela: liberada a pré-aprovação (o Gerente, em outra tela, e a
+	 * B16 relida ao voltar o foco), o card volta com o botão ativo, e o "…ainda não saiu…" ficaria embaixo dele. A espera
+	 * não entra na identidade do passo: limparia o texto também na entrada dela.
+	 */
+	const esperavaPreAprovacao = useRef(passaAEsperarPreAprovacao)
+	useEffect(() => {
+		if (esperavaPreAprovacao.current && !passaAEsperarPreAprovacao) limparErroDaAbertura()
+		esperavaPreAprovacao.current = passaAEsperarPreAprovacao
+	}, [passaAEsperarPreAprovacao, limparErroDaAbertura])
 	useEffect(() => {
 		if (passaAEsperarPreAprovacao && devolverFocoAoPasso.current && document.activeElement === document.body)
 			tituloDoPasso.current?.focus({ preventScroll: true })

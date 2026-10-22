@@ -223,6 +223,48 @@ test.describe('B16 · "Iniciar negociação" abre direto com o único interesse 
 	})
 
 	/**
+	 * Review da #332: o texto da recusa fica durante a espera da pré-aprovação, mas não depois dela. O Gerente libera
+	 * em outra tela, a B16 relê ao voltar o foco, e o card volta a "Iniciar a negociação" com o botão ativo: o texto
+	 * velho ("…ainda não saiu…") sai junto com a espera.
+	 */
+	test('o fim da espera da pré-aprovação, relido ao voltar o foco, tira o texto da recusa', async ({
+		page,
+	}) => {
+		test.setTimeout(60_000)
+		await montar(page, {
+			direta: { status: 409, corpo: { error: 'CREDITO_NAO_LIBERADO', motivo: 'PRE_APROVACAO' } },
+			depoisDoPedido: { ...B16, cliente: { ...B16.cliente, preAprovacaoPendente: true } },
+		})
+		await entrarNaB16(page)
+		const recusa = page.getByRole('alert').filter({ hasText: 'A pré-aprovação do cliente' })
+
+		await iniciar(page).click()
+		await expect(recusa).toBeVisible()
+
+		// o Gerente liberou em outra tela: a próxima leitura da B16 vem sem a espera (a rota registrada depois vale antes)
+		const liberada = { leituras: 0 }
+		await page.route(`${API}/hub/admin/clientes/${CLIENTE}`, route => {
+			if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+			liberada.leituras++
+			return responder(route, 200, { ...B16, cliente: { ...B16.cliente, preAprovacaoPendente: false } })
+		})
+		// a releitura ao voltar o foco espera o intervalo mínimo desde a última: o foco se repete até ela sair
+		await expect
+			.poll(
+				async () => {
+					await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+					return liberada.leituras
+				},
+				{ timeout: 20_000, intervals: [1_000] },
+			)
+			.toBeGreaterThan(0)
+
+		await expect(page.getByText('Abra a negociação no imóvel que o cliente escolheu.')).toBeVisible()
+		await expect(iniciar(page)).toBeEnabled()
+		await expect(recusa).toHaveCount(0)
+	})
+
+	/**
 	 * A negociação foi aberta em outra aba: a releitura traz a B16 já em outra etapa, o card troca de passo e o
 	 * botão que tinha o foco sai da tela. O texto da recusa não fica no passo novo, e o foco vai ao título do card.
 	 */
