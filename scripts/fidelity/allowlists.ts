@@ -64,6 +64,58 @@ export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: st
 		},
 		{ x: 180, y: 180, why: '21/10: logo nova da #310 só no código; o Gabriel decidiu não redesenhar no pen' },
 	],
+	/**
+	 * 2026-10-21 · task 106 (tela 05.1 · Conta desativada), decisão do consultor, registrada pela orquestradora. A lateral
+	 * das telas de acesso no pen (componente `a6ICm`) está atrás do AuthLayout desde 20/10 (selo e mascotes, 8f2a0d4b e
+	 * 5fc0ad89; ver be1f0839). Se a lateral do uhLJl batesse com o pen, a mudança de produto sairia. Por isso só os tiles
+	 * da lateral (x < 560) são aceitos; o resto do uhLJl continua na régua. Sai quando o `a6ICm` ganhar a lateral nova.
+	 */
+	uhLJl: [
+		...[
+			[60, 60],
+			[60, 300],
+			[120, 300],
+			[180, 300],
+			[240, 300],
+			[300, 300],
+			[360, 300],
+			[60, 420],
+			[120, 420],
+			[180, 420],
+			[240, 420],
+			[300, 420],
+			[360, 420],
+			[420, 420],
+			[480, 420],
+			[0, 480],
+			[60, 480],
+			[120, 480],
+			[180, 480],
+			[240, 480],
+			[300, 480],
+			[360, 480],
+			[420, 480],
+			[480, 480],
+			[0, 540],
+			[60, 540],
+			[120, 540],
+			[180, 540],
+			[240, 540],
+			[300, 540],
+			[360, 540],
+			[420, 540],
+			[480, 540],
+			[60, 600],
+			[120, 600],
+			[240, 600],
+			[360, 600],
+			[420, 600],
+		].map(([x, y]) => ({
+			x: x as number,
+			y: y as number,
+			why: '21/10: lateral do pen (a6ICm) anterior ao AuthLayout de 20/10 (8f2a0d4b, 5fc0ad89); sai quando o a6ICm ganhar a lateral nova — decisão da task 106',
+		})),
+	],
 	/** Task 113: as páginas 2 e 3 do carrossel da 01 são cópias da `vHulV`, com a mesma logo antiga no pen. */
 	pRSFT: [
 		{ x: 180, y: 60, why: '21/10: logo nova da #310 só no código; o Gabriel decidiu não redesenhar no pen' },

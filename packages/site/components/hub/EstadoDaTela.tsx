@@ -55,7 +55,7 @@ export function EstadoSemPerfil({ erro }: { erro?: boolean }) {
 	const corpo = erro ? (
 		<div className="dwhub-estado-erro" role="alert">
 			<p className="dwhub-estado">Não foi possível carregar o seu perfil.</p>
-			{/* Conta desativada ou sessão sem perfil: sem o Sair, a pessoa ficava presa aqui. */}
+			{/* Perfil que não carrega (a conta desativada vai antes ao aviso, task 106.9): sem o Sair, a pessoa ficava presa aqui. */}
 			<div className="dwhub-acoes-linha">
 				<TentarDeNovoOPerfil />
 				<Sair />

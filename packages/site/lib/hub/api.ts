@@ -1,8 +1,11 @@
 'use client'
 
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import useSWR, { type KeyedMutator, mutate } from 'swr'
-import { obterClienteAuth } from '../auth'
+// `cliente`, e não o índice `../auth`: o índice reexporta o `login.ts`, que lê o perfil por aqui (D-15)
+import { obterClienteAuth } from '../auth/cliente'
+import { comDestino } from '../auth/destino'
 import { loginComSessaoEncerrada, sair } from '../auth/sair'
 import { comecarAtividade } from './atividade'
 import { acompanharReleituraDaEscrita, relerSemRepetir } from './releituraDaEscrita'
@@ -77,34 +80,164 @@ export function aAcaoPodeTerAcontecido(erro: unknown): boolean {
 
 /**
  * A resposta que diz que a sessão não vale mais. A API só responde 401 com `NAO_AUTENTICADO` (token
- * vencido, revogado ou de conta desativada); 403 é papel sem permissão, e a sessão continua.
+ * vencido ou revogado, ou perfil que não existe); a conta desativada é o 403 `CONTA_DESATIVADA`
+ * (`desativouAConta`), e o outro 403 é papel sem permissão, com a sessão valendo.
  */
 export function encerraASessao(status: number): boolean {
 	return status === 401
 }
 
-let saindoPorSessaoPerdida = false
+/** A tela da conta desativada (task 106.9), fora de `(protegido)`. */
+export const AVISO_DA_CONTA_DESATIVADA = '/dwhub/conta-desativada'
+
+/** A conta existe e foi desativada pelo Gerente: toda rota do Hub responde 403 `CONTA_DESATIVADA`. */
+export function desativouAConta(status: number, codigo: string | null): boolean {
+	return status === 403 && codigo === 'CONTA_DESATIVADA'
+}
+
+/** Para onde uma resposta tira a pessoa do Hub: o login (sessão perdida) ou o aviso da conta desativada. */
+export type SaidaDoHub = 'login' | 'aviso'
+
+/**
+ * A decisão, sem efeito: o primeiro que chega decide (`saindo`), e o outro não redireciona por cima. Na
+ * própria tela do aviso o 403 não age: ela lê `/equipe/me`, recebe o 403 e recarregaria sem fim, gravando
+ * um `acesso_negado` por volta.
+ */
+export function saidaDaResposta(
+	status: number,
+	codigo: string | null,
+	{ saindo, pagina }: { saindo: SaidaDoHub | null; pagina: string },
+): SaidaDoHub | null {
+	if (saindo !== null) return null
+	if (encerraASessao(status)) return 'login'
+	if (desativouAConta(status, codigo) && pagina.replace(/\/$/, '') !== AVISO_DA_CONTA_DESATIVADA)
+		return 'aviso'
+	return null
+}
+
+let saindoDoHub: SaidaDoHub | null = null
 
 /**
  * A sessão caiu com a pessoa no Hub: sai e vai ao login (anexo B, item 44). Sem isto, cada leitura
  * mostrava "Não foi possível carregar" com um "Tentar de novo" que dava 401 outra vez, sem fim.
  * É o mesmo "Sair" do menu (`lib/auth/sair.ts`), que recarrega de propósito: o cache das leituras de
  * quem saiu não fica para quem entra. Várias leituras falham juntas; sai uma vez só.
+ *
+ * A conta desativada vai ao aviso por `location.replace`, sem `signOut` aqui: o aviso confirma pela própria
+ * leitura, guarda o e-mail da sessão para mostrar e só então encerra a sessão local (D-14). Recarregar
+ * também tira o cache (task 106.9). Os dois levam a tela de onde a pessoa saiu (`?destino=`, §4): entrando
+ * de novo, ou reativada, ela volta lá.
  */
-function sairPorSessaoPerdida(): void {
-	if (saindoPorSessaoPerdida) return
-	saindoPorSessaoPerdida = true
-	void sair(loginComSessaoEncerrada(`${window.location.pathname}${window.location.search}`))
+function reagirAResposta(status: number, codigo: string | null): void {
+	const saida = saidaDaResposta(status, codigo, { saindo: saindoDoHub, pagina: window.location.pathname })
+	if (saida === null) return
+	saindoDoHub = saida
+	const aqui = `${window.location.pathname}${window.location.search}`
+	if (saida === 'aviso') window.location.replace(comDestino(AVISO_DA_CONTA_DESATIVADA, aqui))
+	else void sair(loginComSessaoEncerrada(aqui))
+}
+
+/**
+ * A resposta crua de `/equipe/me` (a 05 e a porta provisória, fora do `chamarApi`) que diz conta
+ * desativada leva ao mesmo aviso, pela mesma trava.
+ */
+export function levarAoAvisoDaContaDesativada(): void {
+	reagirAResposta(403, 'CONTA_DESATIVADA')
+}
+
+/**
+ * O Hub já está indo ao aviso: o layout não tenta ler o perfil de novo (o erro do perfil por
+ * `CONTA_DESATIVADA` não é passageiro).
+ */
+export function levaAoAvisoDaContaDesativada(): boolean {
+	return saindoDoHub === 'aviso'
+}
+
+/**
+ * Só para teste (`contaDesativada.test.ts`): no navegador a trava não reabre, porque a página vai embora.
+ * Sem isto, só o primeiro redirecionamento de cada arquivo de teste era observável.
+ */
+export function reiniciarTravaDeSaidaParaTeste(): void {
+	saindoDoHub = null
 }
 
 async function tokenDaSessao(): Promise<string> {
 	const { data } = await obterClienteAuth().auth.getSession()
 	const token = data.session?.access_token
 	if (!token) {
-		sairPorSessaoPerdida()
+		reagirAResposta(401, 'NAO_AUTENTICADO')
 		throw new ErroDaApi(401, 'NAO_AUTENTICADO')
 	}
 	return token
+}
+
+/** O que a leitura de `/equipe/me` fora do `chamarApi` encontrou. */
+export type PerfilSemCache<T> =
+	| { tipo: 'perfil'; perfil: T }
+	| { tipo: 'conta-desativada'; email: string | null }
+	| { tipo: 'sem-sessao' }
+	| { tipo: 'falha'; email: string | null }
+
+interface DependenciasDoPerfil {
+	base: string | undefined
+	sessao: () => Promise<{ token: string; email: string | null } | null>
+	buscar: (url: string, init: RequestInit) => Promise<Response>
+	/** O prazo da leitura: o do aviso por padrão; o login usa um mais curto (D-15). */
+	prazoMs: number
+}
+
+/**
+ * Quanto a leitura do perfil fora do `chamarApi` espera a API (§3). Sem prazo, uma resposta que não volta
+ * deixava o aviso no "Carregando…" para sempre; estourado, é falha, com "Tentar de novo" e "Sair".
+ */
+export const PRAZO_DA_LEITURA_DO_PERFIL_MS = 15_000
+
+/** O token e o e-mail da sessão do Supabase no navegador; o login passa o cliente que acabou de entrar. */
+export async function sessaoDoNavegador(
+	cliente: Pick<SupabaseClient, 'auth'> = obterClienteAuth(),
+): Promise<{ token: string; email: string | null } | null> {
+	const { data } = await cliente.auth.getSession()
+	const token = data.session?.access_token
+	return token ? { token, email: data.session?.user?.email ?? null } : null
+}
+
+/**
+ * `GET /equipe/me` por `fetch` próprio, sem o redirecionamento do `chamarApi` e sem o cache: a tela do
+ * aviso decide por ele (C-C12), e a 05 e a porta provisória o leem antes de o Hub montar. O e-mail é o
+ * da sessão do Supabase no navegador, sem a API (D-13). Sem sessão e 401 são a mesma coisa para quem
+ * lê: ir ao login. O login também a usa, logo depois da senha (D-15).
+ */
+export async function lerPerfilSemCache<T>(
+	trocas: Partial<DependenciasDoPerfil> = {},
+): Promise<PerfilSemCache<T>> {
+	const { base, sessao, buscar, prazoMs }: DependenciasDoPerfil = {
+		base: process.env.NEXT_PUBLIC_API_URL,
+		sessao: () => sessaoDoNavegador(),
+		buscar: (url, init) => fetch(url, init),
+		prazoMs: PRAZO_DA_LEITURA_DO_PERFIL_MS,
+		// `{ base: undefined }` troca de verdade: é o caso da URL que falta
+		...trocas,
+	}
+	const daSessao = await sessao().catch(() => null)
+	if (!daSessao) return { tipo: 'sem-sessao' }
+	const falha = { tipo: 'falha', email: daSessao.email } as const
+	if (!base) return falha
+	try {
+		const resposta = await buscar(`${base}/equipe/me`, {
+			headers: { Authorization: `Bearer ${daSessao.token}` },
+			// o prazo vale também para o corpo: o `text()` abaixo rejeita com o mesmo sinal
+			signal: AbortSignal.timeout(prazoMs),
+		})
+		if (encerraASessao(resposta.status)) return { tipo: 'sem-sessao' }
+		const corpo = lerCorpo(await resposta.text(), resposta.ok)
+		if (desativouAConta(resposta.status, codigoDoErro(corpo)))
+			return { tipo: 'conta-desativada', email: daSessao.email }
+		if (!resposta.ok) return falha
+		return { tipo: 'perfil', perfil: corpo as T }
+	} catch {
+		// rede, prazo estourado, ou sucesso que não é JSON: a tela oferece "Tentar de novo"
+		return falha
+	}
 }
 
 /**
@@ -150,10 +283,11 @@ export async function chamarApi<T>(
 		body: init.corpo === undefined ? undefined : JSON.stringify(init.corpo),
 		signal: init.sinal,
 	})
-	if (encerraASessao(resposta.status)) sairPorSessaoPerdida()
 	const corpo = lerCorpo(await resposta.text(), resposta.ok)
 	if (!resposta.ok) {
 		const erro = new ErroDaApi(resposta.status, codigoDoErro(corpo), detalhesDoErro(corpo))
+		// o código está no corpo: o 401 e o 403 `CONTA_DESATIVADA` tiram a pessoa do Hub, uma vez só
+		reagirAResposta(erro.status, erro.codigo)
 		// a escrita pode estar gravada: as telas releem, para a pessoa conferir antes de repetir
 		if (invalidaOCache(init.metodo, init.semReler) && aAcaoPodeTerAcontecido(erro)) {
 			esquecerReleiturasSozinhas()
@@ -225,9 +359,10 @@ async function buscarArquivo(caminho: string, init: RequestInit): Promise<Blob> 
 		...init,
 		headers: { ...init.headers, Authorization: `Bearer ${token}` },
 	})
-	if (encerraASessao(resposta.status)) sairPorSessaoPerdida()
 	if (!resposta.ok) {
-		throw new ErroDaApi(resposta.status, codigoDoErro(await resposta.json().catch(() => null)))
+		const codigo = codigoDoErro(await resposta.json().catch(() => null))
+		reagirAResposta(resposta.status, codigo)
+		throw new ErroDaApi(resposta.status, codigo)
 	}
 	return resposta.blob()
 }

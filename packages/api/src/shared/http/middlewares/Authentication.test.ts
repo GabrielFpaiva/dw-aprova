@@ -31,17 +31,20 @@ function app(cenario: Cenario = {}) {
 		}),
 	)
 
-	hono.get('/quem', c => c.json({ usuario: c.get('usuario') ?? null }))
+	hono.get('/quem', c =>
+		c.json({ usuario: c.get('usuario') ?? null, contaDesativada: c.get('contaDesativada') ?? null }),
+	)
 
 	return hono
 }
 
 async function chamar(hono: Hono<HonoEnv>, header?: string) {
 	const res = await hono.request('/quem', header ? { headers: { authorization: header } } : undefined)
-	return {
-		status: res.status,
-		usuario: ((await res.json()) as { usuario: AuthenticatedUser | null }).usuario,
+	const corpo = (await res.json()) as {
+		usuario: AuthenticatedUser | null
+		contaDesativada: { id: string; papel: Papel } | null
 	}
+	return { status: res.status, usuario: corpo.usuario, contaDesativada: corpo.contaDesativada }
 }
 
 function naoAutenticado() {
@@ -86,19 +89,32 @@ describe('middleware de autenticação', () => {
 		expect(usuario?.papel).toBe(Papel.GERENTE)
 	})
 
-	it('segue anônimo quando o acesso foi desativado', async () => {
-		const { usuario } = await chamar(
-			app({ perfil: { papel: Papel.CORRETOR, ativo: false } }),
+	/**
+	 * Task 106.9: a conta desativada segue sem `usuario` (a rota `publico` a atende como anônima), mas leva
+	 * a marca com o id e o papel do banco, para o Handler responder 403 `CONTA_DESATIVADA`, e não o 401 que
+	 * manda ao login.
+	 */
+	it('segue anônimo quando o acesso foi desativado, com a marca da conta desativada', async () => {
+		const { usuario, contaDesativada } = await chamar(
+			app({ perfil: { papel: Papel.GERENTE, ativo: false } }),
 			'Bearer token-bom',
 		)
 
 		expect(usuario).toBeNull()
+		expect(contaDesativada).toEqual({ id: ID, papel: Papel.GERENTE })
 	})
 
-	it('segue anônimo quando o token é válido mas não há perfil na tabela', async () => {
-		const { usuario } = await chamar(app({ perfil: null }), 'Bearer token-bom')
+	it('segue anônimo, e sem marca, quando o token é válido mas não há perfil na tabela', async () => {
+		const { usuario, contaDesativada } = await chamar(app({ perfil: null }), 'Bearer token-bom')
 
 		expect(usuario).toBeNull()
+		expect(contaDesativada).toBeNull()
+	})
+
+	it('a conta ativa não leva a marca', async () => {
+		const { contaDesativada } = await chamar(app(), 'Bearer token-bom')
+
+		expect(contaDesativada).toBeNull()
 	})
 
 	/**
@@ -188,6 +204,29 @@ describe('middleware de autenticação · exigência do segundo fator', () => {
 		)
 
 		expect(usuario?.papel).toBe(Papel.CLIENTE)
+	})
+
+	/** Task 106.9: a conta desativada é conferida antes do fator, e a marca vale em aal1 ou aal2. */
+	it('com a flag ligada, a conta desativada leva a marca em aal1 e em aal2', async () => {
+		flag('true')
+
+		for (const aal of ['aal1', 'aal2'] as const) {
+			const { usuario, contaDesativada } = await chamar(
+				app({ verificar: comAal(aal), perfil: { papel: Papel.CORRETOR, ativo: false } }),
+				'Bearer token-bom',
+			)
+
+			expect(usuario).toBeNull()
+			expect(contaDesativada).toEqual({ id: ID, papel: Papel.CORRETOR })
+		}
+	})
+
+	it('com a flag ligada, a sessão aal1 da conta ativa segue anônima e sem marca', async () => {
+		flag('true')
+
+		const { contaDesativada } = await chamar(app({ verificar: comAal('aal1') }), 'Bearer token-bom')
+
+		expect(contaDesativada).toBeNull()
 	})
 
 	it('com a flag desligada, aceita a sessão aal1 como hoje', async () => {

@@ -722,6 +722,23 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   sessão guardada (ativar o 2FA, trocar a senha) mostra de quem é a conta e oferece sair antes de
   agir: num computador compartilhado, a próxima pessoa cadastraria o próprio celular na conta de
   outra. *#279, `/dwhub/ativar-duas-etapas`.*
+- **Aviso que o guard abre também é tela de entrada.** A tela para onde o guard desvia qualquer recusa
+  (o aviso de conta desativada, a "sem permissão") monta também sobre a sessão que outra pessoa deixou no
+  navegador. O "Sair" dela leva o `?destino=` de quem está no teclado, como o da ativação do 2FA; tirar
+  o destino "para não expor o caminho da dona" deixa a próxima pessoa sem volta, e o caminho, sem dado,
+  já fica na URL do 401. *#320, `ContaDesativada` (D-17).*
+- **Desvio que perde o `?destino=`.** A tela que intercepta (o aviso, o login depois de uma sessão
+  encerrada) recebe o destino e o passa adiante em cada saída: reativada → o destino, sem sessão → o
+  login com o destino. Um `location.replace('/dwhub')` sem ele joga a pessoa na página inicial depois
+  de reativada. *#320, 1ª revisão.*
+- **O segundo fator antes de saber se a conta pode entrar.** O rumo de entrada decidido só pelo nível da
+  sessão (`aal1` → código ou ativação) pedia o TOTP, e até o cadastrava, numa conta desativada. A conta
+  se confere antes do 2FA, no login e no `rumoDoHub` que as telas de entrada usam. *#320, D-15.*
+- **Texto em volta que afirma o que a leitura não confirmou.** O título do estado de falha dizia "Não foi
+  possível conferir a sua conta agora.", mas o painel lateral fixo seguia dizendo "Com a conta
+  desativada, nenhuma tela do Hub abre." e o ícone era o da conta desativada. Painel, ícone e subtítulo
+  fixos também mudam por estado: o que só a resposta confirma aparece só no estado da resposta. Visto no
+  print do relatório, não no diff. *#320, `ContaDesativada` (C-C12).*
 - **Texto de vazio que esquece o recorte de quem lê.** O "ainda não tem" vale para quem não tem nada, não
   para quem tem algo que a leitura escondeu deste leitor. A B16 tirava a negociação do corretor antigo
   (`negociacaoId` nulo, a B08 dele daria 404) e a aba dizia "Este cliente ainda não tem negociação." a um
