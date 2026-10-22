@@ -86,11 +86,17 @@ describe('acaoDeAbrirNegociacao (B16)', () => {
 	const vivo = { id: 'interesse-1', empreendimentoId: EMP, preferenciaAndar: 'ULTIMO' }
 
 	it.each<EtapaCliente>(['SEM_NEGOCIACAO', 'INTERESSE_RECEBIDO', 'VISITA_AGENDADA'])(
-		'antes da escolha (%s), com o andar do interesse, abre direto com o empreendimento e o andar dele',
+		'antes da escolha (%s), com o andar do interesse, abre direto com o empreendimento, o andar e o id dele',
 		etapa => {
+			// o id deixa a API conferir que ele ainda é o único vivo (review da #332)
 			expect(acaoDeAbrirNegociacao(etapa, ID, false, vivo)).toEqual({
 				tipo: 'abrir',
-				pedido: { clienteId: ID, empreendimentoId: EMP, preferenciaAndar: 'ULTIMO' },
+				pedido: {
+					clienteId: ID,
+					empreendimentoId: EMP,
+					preferenciaAndar: 'ULTIMO',
+					interesseId: 'interesse-1',
+				},
 			})
 		},
 	)
@@ -128,7 +134,12 @@ describe('acaoDeAbrirNegociacao (B16)', () => {
 })
 
 describe('detalheDeAbrirNegociacao (o texto do card "Iniciar a negociação" na B16)', () => {
-	const pedido = { clienteId: ID, empreendimentoId: 'emp-1', preferenciaAndar: 'ULTIMO' }
+	const pedido = {
+		clienteId: ID,
+		empreendimentoId: 'emp-1',
+		preferenciaAndar: 'ULTIMO',
+		interesseId: 'interesse-1',
+	}
 
 	it('abrindo direto (106.4), não há o que escolher: a negociação abre no imóvel do interesse', () => {
 		expect(detalheDeAbrirNegociacao(false, { tipo: 'abrir', pedido })).toBe(
@@ -249,10 +260,18 @@ describe('mensagemDeAbrirNegociacao · os códigos de POST /negociacoes/direta (
 		[409, 'CLIENTE_JA_NEGOCIA'],
 		[409, 'CREDITO_NAO_LIBERADO'],
 		[409, 'VISITA_AGENDADA_EM_ABERTO'],
+		[409, 'INTERESSE_MUDOU'],
 	])('%i %s tem texto próprio', (status, codigo) => {
 		const texto = mensagemDeAbrirNegociacao(new ErroDaApi(status, codigo))
 		expect(texto).not.toBe(GENERICA)
 		expect(texto).not.toContain('Tente de novo')
+	})
+
+	/** Review da #332: o interesse que a B16 leu mudou em outra aba; o texto manda conferir, não repetir. */
+	it('409 INTERESSE_MUDOU manda conferir a página antes de abrir', () => {
+		expect(mensagemDeAbrirNegociacao(new ErroDaApi(409, 'INTERESSE_MUDOU'))).toBe(
+			'O interesse do cliente mudou. Confira a página antes de abrir a negociação.',
+		)
 	})
 
 	it('a falha depois do commit não convida a repetir', () => {

@@ -324,6 +324,13 @@ export function ClienteConectada({
 		if (semReleitura && document.activeElement === document.body)
 			tituloDoPasso.current?.focus({ preventScroll: true })
 	}, [semReleitura])
+	// a releitura depois da recusa ligou a espera da pré-aprovação: o passo é o mesmo, mas o botão sai do card
+	const passaAEsperarPreAprovacao =
+		leitura.estado === 'pronta' && leitura.dados.cliente.preAprovacaoPendente === true
+	useEffect(() => {
+		if (passaAEsperarPreAprovacao && devolverFocoAoPasso.current && document.activeElement === document.body)
+			tituloDoPasso.current?.focus({ preventScroll: true })
+	}, [passaAEsperarPreAprovacao])
 	const navbar = {
 		ativa: 'clientes' as const,
 		iniciais,
@@ -367,8 +374,6 @@ export function ClienteConectada({
 	 */
 	const passoDoCorretor = (): ClienteProps['proximoPasso'] => {
 		if (!doCorretor) return undefined
-		// a pré-aprovação do app pendente (y2F4k): o passo é o bloco da revisão, e o lado fica com "Quem cuida"
-		if (esperaPreAprovacao && !negociacaoId) return undefined
 		if (negociacaoId && negociacao.estado !== 'pronta')
 			return {
 				titulo: negociacao.estado === 'erro' ? 'Não foi possível ler a negociação' : 'Lendo a negociação',
@@ -389,6 +394,10 @@ export function ClienteConectada({
 				: {}),
 			erro: erroDoPasso ?? (abertura.erro && textoSemReleitura(abertura.erro, !semReleitura)),
 		})
+		// a pré-aprovação do app pendente (y2F4k): o passo é o bloco da revisão, e o lado fica com "Quem cuida". Com a
+		// recusa do "Iniciar negociação" cuja releitura ligou a espera, o card fica sem o botão, com o texto (review da #332)
+		if (esperaPreAprovacao && !negociacaoId)
+			return abertura.erro ? com({ titulo: 'Iniciar a negociação', detalhe: '' }) : undefined
 		switch (passo.tipo) {
 			case 'ABRIR_NEGOCIACAO':
 				return com({

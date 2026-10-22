@@ -182,8 +182,14 @@ test.describe('Hub · navegação sem recarregar a página', () => {
 		// ela sem recarga
 		await page.getByRole('button', { name: 'Iniciar negociação' }).click()
 		await expect(page).toHaveURL(new RegExp(`/dwhub/negociacoes/${negociacaoAberta}$`))
+		// com o id do interesse, a API confere que ele ainda é o único vivo (review da #332)
 		expect(diretas).toEqual([
-			{ clienteId: CLIENTE, empreendimentoId: EMPREENDIMENTO, preferenciaAndar: 'TERREO' },
+			{
+				clienteId: CLIENTE,
+				empreendimentoId: EMPREENDIMENTO,
+				preferenciaAndar: 'TERREO',
+				interesseId: 'interesse-1',
+			},
 		])
 
 		expect(carregamentos.total).toBe(1)

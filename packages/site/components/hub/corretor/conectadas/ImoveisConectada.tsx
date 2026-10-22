@@ -2,7 +2,7 @@
 
 import { Building2 } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { aAcaoPodeTerAcontecido, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { type CapaNaTela, capasQueFicam } from '@/lib/hub/capaEstavel'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
@@ -84,6 +84,16 @@ export function ImoveisConectada({
 	const avisar = useAvisar()
 
 	const estoque = useLeitura<EstoqueLido>('/hub/admin/imoveis')
+	const vazio = estoque.estado === 'pronta' && estoque.dados.empreendimentos.length === 0
+	/**
+	 * A recusa do último empreendimento do estoque (review da #332): o estoque relido vem vazio, a tela troca para o
+	 * estado vazio e o link que tinha o foco sai com o cartão. O texto da recusa fica na tela, e o foco vai a ele.
+	 */
+	const erroNoVazio = useRef<HTMLParagraphElement>(null)
+	useEffect(() => {
+		if (vazio && erro && document.activeElement === document.body)
+			erroNoVazio.current?.focus({ preventScroll: true })
+	}, [vazio, erro])
 
 	const navbar = {
 		ativa: 'imoveis' as const,
@@ -91,8 +101,18 @@ export function ImoveisConectada({
 		...NAVBAR_DO_CORRETOR,
 		acao: { rotulo: 'Iniciar negociação', icone: Building2 },
 	}
-	if (estoque.estado === 'pronta' && estoque.dados.empreendimentos.length === 0)
-		return <ImoveisSemEmpreendimento iniciais={iniciais} />
+	if (vazio)
+		return (
+			<>
+				<ImoveisSemEmpreendimento iniciais={iniciais} />
+				{/* a mesma marcação do `ErroFlutuante`, com a ref que recebe o foco */}
+				{erro ? (
+					<p ref={erroNoVazio} tabIndex={-1} className="dwhub-erro dwhub-erro-flutuante" role="alert">
+						{erro}
+					</p>
+				) : null}
+			</>
+		)
 	if (estoque.estado !== 'pronta')
 		return (
 			<EstadoDaTela

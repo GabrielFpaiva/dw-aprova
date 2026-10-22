@@ -21,6 +21,11 @@ export interface PedidoDeAbrirDireto {
 	clienteId: string
 	empreendimentoId: string
 	preferenciaAndar: string
+	/**
+	 * O único interesse vivo que a B16 leu (review da #332): a API confere que ele ainda é o único vivo, com este
+	 * empreendimento e andar, e recusa com `INTERESSE_MUDOU`. A API de antes ignora a chave e abre como antes.
+	 */
+	interesseId: string
 }
 
 /** O que o "Iniciar negociação" da B16 faz: abrir a negociação ali mesmo, ou levar a outra tela. */
@@ -33,7 +38,8 @@ export type AcaoDeAbrirNegociacao =
  *
  * 106.4, decisão do P.O. de 22/10: "a negociação nasce direto, sem passar pela lista". Antes da escolha, com o
  * único interesse vivo e o andar dele, a negociação abre na própria B16 (`POST /negociacoes/direta`, que
- * reaproveita esse interesse). Sem o andar, ou fora desse caso, o destino de `destinoDeAbrirNegociacao`.
+ * reaproveita esse interesse, pelo id, e recusa se ele mudou desde a leitura). Sem o andar, ou fora desse caso, o
+ * destino de `destinoDeAbrirNegociacao`.
  */
 export function acaoDeAbrirNegociacao(
 	etapa: EtapaCliente,
@@ -48,6 +54,7 @@ export function acaoDeAbrirNegociacao(
 				clienteId,
 				empreendimentoId: interesseVivoUnico.empreendimentoId,
 				preferenciaAndar: interesseVivoUnico.preferenciaAndar,
+				interesseId: interesseVivoUnico.id,
 			},
 		}
 	const destino = destinoDeAbrirNegociacao(etapa, clienteId, creditoPendente, interesseVivoUnico)
@@ -130,6 +137,8 @@ const MENSAGEM_DE_ABRIR: Record<string, string> = {
 	INTERESSE_JA_REGISTRADO: 'Este interesse acabou de ser registrado em outra tela. Tente abrir de novo.',
 	VISITA_AGENDADA_EM_ABERTO:
 		'Há uma visita agendada para esse imóvel. Conclua ou cancele a visita em Interesses antes de abrir.',
+	// a B16 abriu pelo único interesse vivo, e outra aba o mudou depois da leitura (review da #332)
+	INTERESSE_MUDOU: 'O interesse do cliente mudou. Confira a página antes de abrir a negociação.',
 }
 
 /**

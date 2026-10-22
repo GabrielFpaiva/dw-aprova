@@ -130,8 +130,14 @@ test.describe('B16 · "Iniciar negociação" abre direto com o único interesse 
 
 		await iniciar(page).click()
 		await expect(page).toHaveURL(new RegExp(`/dwhub/negociacoes/${NEGOCIACAO}$`))
+		// o id do interesse deixa a API conferir que ele ainda é o único vivo (review da #332)
 		expect(pedidos).toEqual([
-			{ clienteId: CLIENTE, empreendimentoId: EMPREENDIMENTO, preferenciaAndar: 'TERREO' },
+			{
+				clienteId: CLIENTE,
+				empreendimentoId: EMPREENDIMENTO,
+				preferenciaAndar: 'TERREO',
+				interesseId: 'interesse-1',
+			},
 		])
 	})
 
@@ -163,6 +169,56 @@ test.describe('B16 · "Iniciar negociação" abre direto com o único interesse 
 		await expect(iniciar(page)).toBeVisible()
 		// o botão não usa `disabled` ao girar: o foco fica nele
 		await expect(iniciar(page)).toBeFocused()
+		expect(pedidos).toHaveLength(1)
+	})
+
+	/**
+	 * Review da #332: outra aba registrou um segundo interesse depois da leitura da B16, e a API recusa abrir pelo
+	 * interesse velho. A B16 relida não tem mais o único vivo: o card fica, com o texto que manda conferir a página, e
+	 * o botão agora leva à B10 (escolher com o cliente), sem repetir o pedido velho.
+	 */
+	test('a recusa 409 INTERESSE_MUDOU relê a B16 e manda conferir a página, sem repetir o pedido velho', async ({
+		page,
+	}) => {
+		const { pedidos, leituras } = await montar(page, {
+			direta: { status: 409, corpo: { error: 'INTERESSE_MUDOU' } },
+			depoisDoPedido: { ...B16, interesseVivoUnico: null },
+		})
+		await entrarNaB16(page)
+		const antes = leituras.b16
+
+		await iniciar(page).click()
+		await expect(page.getByRole('alert').filter({ hasText: 'O interesse do cliente mudou' })).toHaveText(
+			'O interesse do cliente mudou. Confira a página antes de abrir a negociação.',
+		)
+		await expect.poll(() => leituras.b16).toBeGreaterThan(antes)
+		await expect(page).toHaveURL(new RegExp(`/dwhub/clientes/${CLIENTE}$`))
+		// relida sem o único vivo, a B16 deixa de abrir direto: o card volta ao "escolha com o cliente"
+		await expect(page.getByText('Escolha o imóvel e o andar com o cliente para começar.')).toBeVisible()
+		await expect(iniciar(page)).toBeFocused()
+		expect(pedidos).toHaveLength(1)
+	})
+
+	/**
+	 * Review da #332: a recusa da pré-aprovação do app (409 CREDITO_NAO_LIBERADO, `motivo: PRE_APROVACAO`) e a B16
+	 * relida já esperando a pré-aprovação. O card do próximo passo dava lugar ao "Quem cuida", e o texto da recusa
+	 * sumia com ele; agora o card fica, sem o botão, com o texto, e o foco vai ao título dele.
+	 */
+	test('a recusa cuja releitura liga a espera da pré-aprovação mantém o texto no card, com o foco no título', async ({
+		page,
+	}) => {
+		const { pedidos } = await montar(page, {
+			direta: { status: 409, corpo: { error: 'CREDITO_NAO_LIBERADO', motivo: 'PRE_APROVACAO' } },
+			depoisDoPedido: { ...B16, cliente: { ...B16.cliente, preAprovacaoPendente: true } },
+		})
+		await entrarNaB16(page)
+
+		await iniciar(page).click()
+		await expect(page.getByText('espera a pré-aprovação')).toBeVisible()
+		await expect(page.getByRole('alert').filter({ hasText: 'A pré-aprovação do cliente' })).toHaveText(
+			'A pré-aprovação do cliente no app ainda não saiu. A negociação abre depois dela.',
+		)
+		await expect(page.getByRole('heading', { name: 'Próximo passo' })).toBeFocused()
 		expect(pedidos).toHaveLength(1)
 	})
 
@@ -385,6 +441,51 @@ test.describe('B10 · a ação do cartão depois da recusa ou da falha depois do
 			await expect(cartao.locator('[aria-busy="true"]')).toHaveCount(caso.religa ? 0 : 1)
 			expect(pedidos).toHaveLength(1)
 		})
+
+	/**
+	 * Review da #332: o empreendimento recusado era o último do estoque. A releitura traz o estoque vazio e a B10 troca
+	 * para o estado vazio, que descartava o texto da recusa; agora ele fica na tela, e o foco não cai no body.
+	 */
+	test('"Iniciar negociação" com 409 EMPREENDIMENTO_INDISPONIVEL e o estoque relido vazio: o texto aparece no estado vazio', async ({
+		page,
+	}) => {
+		const pedidos: unknown[] = []
+		await page.route(`${API}/**`, async route => {
+			const req = route.request()
+			if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+			const caminho = new URL(req.url()).pathname
+			if (caminho === '/equipe/me')
+				return responder(route, 200, { id: 'e2e', nome: 'Ana Lima', papel: 'CORRETOR' })
+			if (caminho === '/hub/admin/imoveis')
+				return responder(route, 200, {
+					empreendimentos: pedidos.length
+						? []
+						: [{ id: EMPREENDIMENTO, nome: 'Reserva do Vale', valor: '342000.00', capa: null }],
+				})
+			if (caminho === '/negociacoes/direta' && req.method() === 'POST') {
+				pedidos.push(req.postDataJSON())
+				return responder(route, 409, { error: 'EMPREENDIMENTO_INDISPONIVEL' })
+			}
+			return responder(route, 404, { error: 'ROTA_NAO_ENCONTRADA' })
+		})
+		await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
+		await page.goto('/dwhub/login')
+		await page.getByLabel('E-mail').fill('ana.lima@dwaprova.com.br')
+		await page.getByLabel('Senha').fill('senha-correta-123')
+		await page.getByRole('button', { name: /^Entrar$/ }).click()
+		await expect(page).toHaveURL(/\/dwhub$/)
+		await page.goto(`/dwhub/imoveis?cliente=${CLIENTE}&abrir=1&empreendimento=${EMPREENDIMENTO}&andar=TERREO`)
+		const link = page.getByRole('article', { name: /Reserva do Vale/ }).getByText('Iniciar negociação')
+		await expect(link).toBeVisible()
+
+		await link.focus()
+		await link.click()
+		await expect(page.getByText('Nenhum empreendimento à venda ainda.')).toBeVisible()
+		await expect(page.locator('.dwhub-erro-flutuante')).toHaveText(SAIU_DA_VENDA)
+		// o link que tinha o foco saiu com o estoque: o foco vai ao texto da recusa, e não ao body
+		await expect(page.locator('.dwhub-erro-flutuante')).toBeFocused()
+		expect(pedidos).toHaveLength(1)
+	})
 
 	/**
 	 * O 500 depois do commit: a escrita provavelmente aconteceu, e quem mostra o resultado é a B16. A B10 segue o
