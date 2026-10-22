@@ -32,6 +32,9 @@ function comChave(itens: ItemDosMeusDocumentos[]): { item: ItemDosMeusDocumentos
 	})
 }
 
+/** O cartão de cada documento e o do estado civil: branco com a sombra e o raio do card (task 117), sem o contorno. */
+const CARTAO = 'flex flex-col gap-3 rounded-cartao bg-surface p-4 shadow-cartao'
+
 type Props = {
 	itens: ItemDosMeusDocumentos[] | undefined
 	aoVoltar: () => void
@@ -98,10 +101,7 @@ export function MeusDocumentos({
 				</h1>
 				<p className="text-corpo text-ink-soft">O que a sua compra ainda pede, e o que você já mandou.</p>
 				{estadoCivil && (
-					<section
-						aria-label="Estado civil"
-						className="flex flex-col gap-3 rounded-2xl bg-surface p-4 outline-2 outline-divider -outline-offset-2"
-					>
+					<section aria-label="Estado civil" className={CARTAO}>
 						<h2 className="font-bold text-apoio text-ink leading-tight">Falta o seu estado civil</h2>
 						<p className="text-ink-soft text-nota">É ele que diz qual certidão a sua compra pede.</p>
 						<CampoDeEscolha
@@ -133,10 +133,7 @@ export function MeusDocumentos({
 							const acao = acaoDoItem(item)
 							const texto = explicacao(item, acao)
 							return (
-								<li
-									key={chave}
-									className="flex flex-col gap-3 rounded-2xl bg-surface p-4 outline-2 outline-divider -outline-offset-2"
-								>
+								<li key={chave} className={CARTAO}>
 									<ItemDeDocumento
 										nome={rotuloDoTipo(item.tipo)}
 										situacao={textoDaSituacao(item.situacao)}
