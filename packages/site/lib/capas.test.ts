@@ -18,6 +18,7 @@ import {
 	capasParaAquecer,
 	DIMENSOES_DAS_FOTOS,
 	esquecerCapasAquecidas,
+	TAMANHOS_DO_HERO,
 	tamanhosDaFoto,
 } from './capas'
 import { COMO_FUNCIONA, IMAGENS_CAPA, NAVEGACAO } from './conteudo'
@@ -39,6 +40,10 @@ describe('capas · a foto de cada rota da barra', () => {
 			'/colaboradores': MIDIA_COLABORADORES,
 			'/duvidas': MIDIA_DUVIDAS,
 		})
+	})
+
+	it('o hero aquecido pelas outras rotas pede o mesmo sizes que o hero desenhado', () => {
+		expect(capaDaRota('/').sizes).toBe(TAMANHOS_DO_HERO)
 	})
 
 	it('a capa sai pelo otimizador, com o srcSet de tela cheia', () => {
@@ -210,6 +215,16 @@ describe('capas · a foto no celular não fica mais borrada que a crua (achado d
 	]
 	for (const [sitio, caixa, foto, elemento] of sitios) {
 		for (const [nome, tela] of telas) {
+			if (caixa === 'hero') {
+				// F-8 (decisão interina do consultor, contestável pelo P.O.): com a foto inteira a home do
+				// celular foi a 3,9 s de LCP (meta 2,5), e o hero no celular tem teto no 828 w (102 KB) nas
+				// densidades 2 e 3, mais borrado que a crua. Fica até a pendência `106-landing-meta-celular`.
+				it(`${sitio} · ${nome}: pede o 828 w, o teto do hero no celular (F-8)`, () => {
+					const { srcSet, sizes } = imagemDaFoto(elemento(), foto)
+					expect(candidatoEscolhido(srcSet, larguraDoSizes(sizes, tela) * tela.dpr)).toBe(828)
+				})
+				continue
+			}
 			it(`${sitio} · ${nome}: no quadro ampliado, ao menos 2 px de imagem por px CSS, ou o que a foto inteira dá`, () => {
 				const { srcSet, sizes } = imagemDaFoto(elemento(), foto)
 				const { width: largura = 0, height: altura = 1 } = imageSize(`public${foto}`)

@@ -54,6 +54,18 @@ export type CaixaDaFoto = 'hero' | 'capa' | 'contato'
 const AMPLIACAO: Record<CaixaDaFoto, number> = { hero: 1.15, capa: 1.15, contato: 1.1 }
 
 /**
+ * F-8 (decisão interina do consultor, contestável pelo P.O.; pendência `106-landing-meta-celular`):
+ * com a foto inteira (1920 w, 279,3 KB) a home do celular foi a 3,9 s de LCP, contra a meta de 2,5.
+ * Até a pendência fechar, o hero abaixo de 820 px pede no máximo o 828 w (102 KB), mais borrado que
+ * a crua. Um px só não dá o 828 w em toda densidade (276 px dá 828 a 3x e 750 a 2,625x), então vai
+ * por faixa: 276 px de 2,7x para cima (3x → 828; 2,75x → 759 → 828), 315 px de 2,4x a 2,7x (2,625x →
+ * 827 → 828; 2,5x → 788 → 828) e 414 px abaixo (2x → 828). Densidade 3,5x pede o 1080 w. O navegador
+ * que não ler o `resolution` cai no 414 px. Acima de 819 px nada muda.
+ */
+const TETO_DO_HERO_NO_CELULAR =
+	'(max-width: 819px) and (min-resolution: 2.7dppx) 276px, (max-width: 819px) and (min-resolution: 2.4dppx) 315px, (max-width: 819px) 414px'
+
+/**
  * O `sizes` de uma foto de fundo (`fill` + `object-fit: cover`): a largura em que ela é desenhada,
  * vezes a maior ampliação. Numa caixa mais estreita que a foto (o celular em pé), a foto é desenhada
  * com a altura da caixa × a proporção dela, mais larga que a tela: o `100vw` de antes pedia um
@@ -68,12 +80,14 @@ const AMPLIACAO: Record<CaixaDaFoto, number> = { hero: 1.15, capa: 1.15, contato
  * nas capas) ficam de fora: só pesam em tela mais baixa que eles, e aí o `sizes` pede um pouco menos.
  *
  * Com fotos de 1440 px, no celular de densidade 2 ou mais isto pede a foto inteira (o 1920 w, o
- * maior candidato do `next.config.ts`: o otimizador não amplia), a densidade da crua.
+ * maior candidato do `next.config.ts`: o otimizador não amplia), a densidade da crua. A exceção é o
+ * hero no celular, com o teto da F-8 (`TETO_DO_HERO_NO_CELULAR`).
  */
 export function tamanhosDaFoto(foto: FotoDaCapa, caixa: CaixaDaFoto): string {
 	const { largura, altura } = DIMENSOES_DAS_FOTOS[foto]
 	const ampliacao = AMPLIACAO[caixa]
 	const retrato = `(max-aspect-ratio: ${largura}/${altura}) calc(100vh * ${largura} / ${altura} * ${ampliacao})`
+	if (caixa === 'hero') return `${TETO_DO_HERO_NO_CELULAR}, ${retrato}, 100vw`
 	if (caixa !== 'capa') return `${retrato}, 100vw`
 	// abaixo de 820 px e com a tela de 700 px ou mais, a caixa para em 700 px: a foto desenhada também
 	const sobOTeto = (700 * largura) / altura
@@ -84,9 +98,9 @@ export function tamanhosDaFoto(foto: FotoDaCapa, caixa: CaixaDaFoto): string {
 }
 
 /**
- * O hero, pela regra das capas. Ele já pediu menos no celular de densidade 3 (`67vw`, 828 w, para o
- * LCP de 22/10): a foto saía mais borrada que a crua da `main` (achado da revisão de 22/10). LCP
- * contra nitidez é decisão da orquestradora, com o peso de cada candidato na mão.
+ * O hero, pela regra das capas acima de 819 px, e com o teto da F-8 no celular
+ * (`TETO_DO_HERO_NO_CELULAR`): o mesmo `sizes` no hero desenhado e no aquecido pelas outras rotas
+ * (`capaDaRota('/')`).
  */
 export const TAMANHOS_DO_HERO = tamanhosDaFoto(HOME.hero.foto, 'hero')
 
