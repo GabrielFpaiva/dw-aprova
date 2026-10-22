@@ -4,7 +4,7 @@ Spec: `docs/superpowers/specs/2026-10-22-task-106-5-pre-analise-design.md`. Work
 `feat/task-106-e-pre-analise` (base `main` `af569888`; `bun install` feito). Schema `dw_aprova_106_e` (criar e migrar no
 pré-voo), porta 3230.
 
-Seis tasks. Ordem: **E1 → (E2 ∥ E3) → E4 → E5 → E6**. E1 produz o predicado e a escolha extraída, que E2 e E3 consomem;
+Sete tasks. Ordem: **E1 → (E2 ∥ E3) → E4 → (E5 ∥ E7) → E6**. E1 produz o predicado e a escolha extraída, que E2 e E3 consomem;
 E2 e E3 não dividem arquivo (E2: jornada e identidade; E3: documento — inclusive o confirmar do onboarding e o
 `documento/registry.ts` — e o hub C03); as duas tocam `acoes.ts` em entradas diferentes: a E3 commita depois da E2. E4 é o
 único que toca `regras.ts`, `acoes.ts` (ações de equipe e sinalização), equipe, conducao, financiamento e titular. E5
@@ -66,15 +66,14 @@ toca `DrizzleLeiturasDoCorrespondente.ts` depois de E3.
 - **Files:** `conducao/usecases/SinalizarDocumentacaoAnexada.ts` (+ teste), `financiamento/usecases/
   AbrirProcessoCaixa.ts` (`abrir`, inclusive o `POST /processos-caixa`) (+ teste), `equipe/repositories/
   DrizzleProcessosDoCorrespondente.ts` (+ teste), `equipe/usecases/DesativarUsuario.ts`, `EditarPermissoes.ts` (+ testes e a
-  corrida no molde `TriarLead × DesativarUsuario`), as portas da E-3b (`equipe/usecases/DefinirDisponibilidade.ts`,
-  `AceitarConvite.ts`, `DesativarUsuario.ts` na reativação, `EditarPermissoes.ts`) com a função que puxa as órfãs +
-  testes, `packages/site/lib/hub/alertas.ts:39-42` (o `detalhe` da G04),
+  corrida no molde `TriarLead × DesativarUsuario`), `packages/site/lib/hub/alertas.ts:39-42` (o `detalhe` da G04); o
+  `atribuirOrfas` da E1 sai (sem chamador, pela E-3b nova): `pre-analise/repositories/{PreAnaliseRepository,
+  DrizzlePreAnaliseRepository,MockPreAnaliseRepository}.ts` e os testes que o exercitam, e o comentário do passo 4 de
+  `pre-analise/objects/reavaliarPreAnalise.ts` passa a citar a atribuição do Gerente,
   `shared/notificacao/regras.ts` (+ `regras.test.ts`; entradas para `confirmar_documento_do_onboarding`,
-  `liberar_pre_aprovacao_recusada` e as portas da E-3b), `shared/auditoria/acoes.ts` (sinalização, desativação,
-  permissões, disponibilidade, convite), `packages/site/lib/hub/leituraDaAuditoria.ts` (+ teste), `titular/repositories/DrizzleLeiturasDaCopia.ts`,
+  `liberar_pre_aprovacao_recusada`), `shared/auditoria/acoes.ts` (sinalização, desativação, permissões), `packages/site/lib/hub/leituraDaAuditoria.ts` (+ teste), `titular/repositories/DrizzleLeiturasDaCopia.ts`,
   `hub/repositories/DrizzleLeiturasDoTitular.ts:267`, `titular/usecases/CorrigirDados.ts` (+ testes), os `registry.ts`.
-- **Critérios:** C-E4 (sinalização e processo), C-E11, C-E12 `[lógica]`, C-E13, C-E14 (corrida), C-E15, C-E16, C-E19
-  `[lógica]`.
+- **Critérios:** C-E4 (sinalização e processo), C-E11, C-E12 `[lógica]`, C-E13, C-E14 (corrida), C-E15, C-E16.
 - **Portão:** tsc api/site, biome, bateria de `src/conducao src/financiamento src/equipe src/shared/notificacao
   src/titular`, `bun test lib/hub` no site.
 
@@ -92,6 +91,26 @@ toca `DrizzleLeiturasDoCorrespondente.ts` depois de E3.
   ganhar tipo, `design/telas/<id>.png`.
 - **Critérios:** C-E17 (isolamento), C-E18.
 - **Portão:** tsc api/site, biome, `bun test components` e `bun test lib/auth lib/hub`, bateria de `src/hub`,
+  `bun fidelity --pen <id>`.
+
+## E7 · O Gerente atribui a pré-análise órfã (E-3b, decisão do P.O.)
+
+- **Agente:** `ts-implementador` + overlays `implementador-api` e `implementador-tela`.
+- **Modelo:** opus — ação nova de alcance (LGPD), ordem de travas e um diálogo do Hub.
+- **Antes da task (orquestradora):** o painel "Pré-análise sem correspondente" na B16 do Gerente no `design/dw-hub.pen`,
+  no mesmo script da E5.
+- **Files:** `pre-analise/usecases/AtribuirPreAnalise.ts` + controller + `pre-analise/handlers/{internal,index}.ts` (com
+  `erros`: `PRE_ANALISE_JA_ATRIBUIDA`, `PRE_ANALISE_ENCERRADA`, `CORRESPONDENTE_INVALIDO` → 409) + a montagem em
+  `packages/api/src/index.ts` (molde `rotasInternas`) + teste e corrida, `pre-analise/errors`, `shared/auditoria/acoes.ts`
+  (a ação nova) e `CATEGORIAS_DA_TRILHA` (`pre_analise`), `packages/site/lib/hub/leituraDaAuditoria.ts`,
+  `shared/notificacao/regras.ts` (o aviso ao escolhido), a leitura da B16 — o repositório (`hub/repositories/
+  DrizzleLeiturasDoHub.ts` `detalheDoCliente`), a interface `LeiturasDoHub.ts` **e** o `outputSchema` do usecase
+  (`preAnaliseOrfa` com `correspondentes`; teste pela saída validada do usecase), `packages/site/components/hub/gerente/Cliente.tsx`, `…/conectadas/ClienteConectada.tsx`, o mapa de
+  mensagens em `packages/site/lib/hub/` (+ `mensagensDeAcao.test.ts`), a story da B16 do Gerente com o painel.
+- **Critérios:** C-E19 `[lógica]`.
+- **Régua:** a story nova entra no grupo que já existe da B16 do Gerente; se precisar mexer no `fidelity.config.json`, a
+  E7 roda depois da E5 (o arquivo é da E5).
+- **Portão:** tsc api/site, biome, bateria de `src/pre-analise src/hub`, `bun test components` e `bun test lib/auth lib/hub`,
   `bun fidelity --pen <id>`.
 
 ## E6 · e2e do correspondente

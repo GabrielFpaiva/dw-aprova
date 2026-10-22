@@ -60,26 +60,31 @@ documentos.** Frente **E**, branch `feat/task-106-e-pre-analise`, base `main` `a
 | E-13 | **Dado velho:** sem backfill. Quem já está em `EM_ANALISE` no deploy ganha a pré-análise na próxima escrita do E-4 que o alcançar (a conferência do corretor é uma delas); se nunca houver, segue como hoje. | orquestradora |
 | E-14 | **UI mínima:** painel "Pré-análises" na C01 (cliente, há quanto tempo, documentos aguardando, link por documento para a C03). A C03 sem processo relê a visão geral antes de voltar a `/dwhub`. Desenho novo no `dw-hub.pen`, por script guardado, feito **em cima** do pen que já tem o uhLJl (C) e o CRECI (A). | orquestradora |
 
-**E-3b (a órfã)** — Decidido por: consultor, 22/10 · `CONTESTÁVEL PELO P.O.` (alternativa: um botão "Atribuir" do
-Gerente na equipe; e o aviso com linha própria na G04 em vez de "Solicitação ao Gerente"):
-1. **Entrar no rodízio puxa as órfãs.** Depois de gravar, se o usuário fica `ativo ∧ disponivel ∧ CORRESPONDENTE` (o
-   `segueNaFila`), uma função compartilhada (molde `devolverTriagens`) atribui a ele **todas** as pré-análises abertas
-   sem correspondente, a mais antiga primeiro. Quatro portas, todas com a linha de `usuario` travada antes:
-   `DefinirDisponibilidade.ts:60` (passa a `findByIdTravado`), `AceitarConvite.ts:138` (o convidado nasce
-   `disponivel`), `DesativarUsuario.ts:118` (reativação) e `EditarPermissoes.ts:57` (ganha o papel). Varre sempre que
-   o pós-estado está no rodízio, não só na transição. A porta **não** roda o escolhedor por órfã (inverteria a E-9). A
-   varredura é uma escrita condicional (`UPDATE … WHERE correspondente_id IS NULL`, também no `Mock*`), na ordem fixa
-   (`aberta_em`, `id`): duas portas ao mesmo tempo não dão a mesma órfã a dois.
-2. **A corrida fica escrita e aceita:** o envio sem candidato não trava `usuario`, então uma porta pode varrer entre o
-   "ninguém disponível" e o insert da órfã; sobra uma órfã, recuperada na próxima porta, reentrada ou sinalização. Sem
-   advisory lock agora (se aparecer órfã presa em produção, `pg_advisory_xact_lock` no molde
-   `DrizzleConsultaSerasaRepository.ts:56-59`).
-3. **Aviso ao entrante** é melhor esforço (a regra tira o autor: no toggle e no convite o autor é ele mesmo); a garantia
-   é o painel da C01. As quatro ações ganham entrada em `REGRAS_POR_ACAO` e `dados` com a lista atribuída (E-12).
-4. **Aviso ao Gerente:** `SOLICITACAO_ADMINISTRATIVA`, `gerentesAtivos`, alvo o cliente, **só quando a órfã nasce**
-   (nascimento; na reavaliação, só quando ela deixa a pré-análise órfã; E-11). Texto: "Pré-análise de <cliente> sem correspondente:
-   será atribuída na próxima entrada no rodízio." O `detalhe` do tipo na G04 (`packages/site/lib/hub/alertas.ts:39-42`)
-   passa a dizer as duas coisas.
+**E-3b (a órfã)** — o quê: **P.O. (Gabriel, pelo link, 22/10): "o Gerente escolhe à mão o correspondente"**, sobre a
+decisão anterior do consultor (entrar no rodízio puxava as órfãs), que fica revogada. O como (orquestradora, com o
+advisor): a a1 continua (o envio nunca falha; o aviso aos Gerentes; a nova tentativa na reentrada e na sinalização,
+que a E1 já faz com `ATRIBUIR_ORFA`), e **soma-se uma ação manual do Gerente**, no molde da `DelegarTriagem` (task 62):
+1. **Ação:** `PUT /pre-analises/:id/correspondente` (`AtribuirPreAnalise`, `papeis = [GERENTE]`), com o `correspondenteId`
+   escolhido; o destino é correspondente **ativo** (como a triagem; disponível não é exigido, porque é escolha do
+   Gerente). Ordem da E-9: lê o `usuario` do destino (`FOR SHARE`) antes de travar a `pre_analise`; reconfere que ela
+   continua **aberta e órfã**; se não, 409 `PRE_ANALISE_JA_ATRIBUIDA` (ou `PRE_ANALISE_ENCERRADA`). Destino inativo ou sem
+   o papel (conferido na leitura depois da trava) → 409 `CORRESPONDENTE_INVALIDO`. Os três códigos entram no `erros` da
+   rota e no mapa de mensagens do site. `dados` com a troca
+   (E-12); aviso ao correspondente escolhido (E-10).
+2. **Onde:** na ficha do cliente vista pelo Gerente (B16 do Gerente, `components/hub/gerente/Cliente.tsx` +
+   `ClienteConectada.tsx`), um painel "Pré-análise sem correspondente" com o botão "Atribuir correspondente" (diálogo com
+   a lista de correspondentes ativos, no molde do diálogo de delegar a triagem em `components/hub/gerente/Leads.tsx`). O
+   aviso aos Gerentes já leva a essa ficha (alvo o cliente). A leitura da B16 ganha `preAnaliseOrfa: { id, correspondentes: [{ id, nome, disponivel }] } | null`
+   (só os ativos com o papel, a régua da recusa; o diálogo mostra "indisponível" ao lado do nome: os documentos esperam);
+   sinal de presença: sem a chave, sem painel. Muda o repositório, a interface `LeiturasDoHub.ts` **e** o `outputSchema` do
+   usecase (senão o `z.object` descarta a chave).
+3. **Aviso ao Gerente:** `SOLICITACAO_ADMINISTRATIVA`, `gerentesAtivos`, alvo o cliente, só quando a órfã nasce (ou a
+   reavaliação a deixa órfã; E-11). Texto: "Pré-análise de <cliente> sem correspondente: atribua na ficha do cliente." O
+   `detalhe` do tipo na G04 (`packages/site/lib/hub/alertas.ts:39-42`) passa a dizer as duas coisas.
+4. As quatro portas do rodízio (disponibilidade, convite, reativação, papel) **não** puxam órfãs (`atribuirOrfas` da E1
+   fica sem chamador: sai na E4, com os testes dele e o comentário do passo 4 de `reavaliarPreAnalise`).
+5. **Trilha:** a ação audita `entidade: 'pre_analise'`, que entra em `CATEGORIAS_DA_TRILHA`; a A12 descreve a ação
+   (`leituraDaAuditoria.ts`).
 
 ## Inventário (o ONDE) — `af569888`, grafo e `grep`
 
@@ -173,11 +178,12 @@ conectadas/DocumentoConectada.tsx:23,91-111`, `lib/hub/notificacoes.ts:62-67`.
   fora segura o `usuario`): o envio do cliente do correspondente que está sendo desativado não cai em 500 nem em
   deadlock.
 
-- **C-E19** · E-3b: teste por porta — o correspondente que entra no rodízio com duas órfãs de datas diferentes recebe as
-  duas, na ordem, e a C01 as lista; o corretor que aceita convite não puxa nada; o toggle para `false` não puxa; o
-  convidado nasce `disponivel`; a porta não lê `usuario` depois de travar `pre_analise`; **duas portas ao mesmo tempo:
-  cada órfã com um dono só**; o envio que escolheu Y enquanto a porta de X puxou a órfã não sobrescreve X (reconfere). `[lógica]` — entrada: a função
-  que puxa as órfãs.
+- **C-E19** · E-3b: `AtribuirPreAnalise` — o Gerente atribui a órfã a um correspondente ativo (vira o dono; aviso a ele;
+  `dados` com a troca); corretor e correspondente recebem 403; destino inativo ou sem o papel → recusa; pré-análise já
+  atribuída ou encerrada → 409 (corrida: duas atribuições ao mesmo tempo, uma vale); não lê `usuario` depois de travar
+  `pre_analise`. B16 do Gerente: o painel só com a chave presente; diálogo no padrão do Hub (`carregando`, recusa
+  terminal relê e fecha, `textoGeralDaAcao`, `focoDeRetorno` — o painel some depois de atribuir). `[lógica]` — entrada:
+  `AtribuirPreAnalise`.
 
 **Avisos e trilha**
 - **C-E15** · E-10: troca avisa o novo; `repetida` e reavaliação sem troca não avisam (teste: reenvio com o mesmo
@@ -222,7 +228,7 @@ sobre o pen que já tem o uhLJl e o CRECI. Migration `0077` (`auto`); enquanto o
 AJUSTAR (3 P1, 8 P2) → corrigido aqui: escolha fora do `Handler` (E-5, C-E3 pela rota); a pré-análise segue os
 documentos, não o desfecho (E-4, C-E4); a reabertura que duplicava o alcance (E-4, cláusula da negociação ativa); ordem
 de travas (E-9, C-E14); consumidores do contexto (tabela de alcance); auditoria e trilha (E-12, C-E16); avisos (E-10,
-C-E15); C03 relê antes de voltar (C-E18); titular (E-12); dado velho (E-13). A órfã: E-3b, pelo consultor (C-E19).
+C-E15); C03 relê antes de voltar (C-E18); titular (E-12); dado velho (E-13). A órfã: E-3b — o consultor decidiu o rodízio; o P.O. trocou pela atribuição manual do Gerente (C-E19).
 
 Volta pontual da pré-revisão (22/10): os 3 P1 fecham; ajustes aplicados — trilha e avisos das ações que reabrem
 escolhendo (confirmar do onboarding, liberação; reavaliar antes do `auditar`); reconferência depois da trava e varredura
