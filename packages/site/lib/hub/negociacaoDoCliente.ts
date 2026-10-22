@@ -16,12 +16,65 @@ const ANTES_DA_ESCOLHA: ReadonlySet<EtapaCliente> = new Set([
 	'VISITA_AGENDADA',
 ])
 
+/** O corpo de `POST /negociacoes/direta` que o "Iniciar negociação" da B16 manda (106.4). */
+export interface PedidoDeAbrirDireto {
+	clienteId: string
+	empreendimentoId: string
+	preferenciaAndar: string
+}
+
+/** O que o "Iniciar negociação" da B16 faz: abrir a negociação ali mesmo, ou levar a outra tela. */
+export type AcaoDeAbrirNegociacao =
+	| { tipo: 'abrir'; pedido: PedidoDeAbrirDireto }
+	| { tipo: 'navegar'; destino: string }
+
 /**
- * Para onde o "Iniciar negociação" da B16 leva, ou `null` quando já há negociação viva.
+ * O "Iniciar negociação" da B16, ou `null` quando já há negociação viva ou o crédito está pendente.
+ *
+ * 106.4, decisão do P.O. de 22/10: "a negociação nasce direto, sem passar pela lista". Antes da escolha, com o
+ * único interesse vivo e o andar dele, a negociação abre na própria B16 (`POST /negociacoes/direta`, que
+ * reaproveita esse interesse). Sem o andar, ou fora desse caso, o destino de `destinoDeAbrirNegociacao`.
+ */
+export function acaoDeAbrirNegociacao(
+	etapa: EtapaCliente,
+	clienteId: string,
+	creditoPendente = false,
+	interesseVivoUnico?: InteresseVivoUnico | null,
+): AcaoDeAbrirNegociacao | null {
+	if (!creditoPendente && ANTES_DA_ESCOLHA.has(etapa) && interesseVivoUnico?.preferenciaAndar)
+		return {
+			tipo: 'abrir',
+			pedido: {
+				clienteId,
+				empreendimentoId: interesseVivoUnico.empreendimentoId,
+				preferenciaAndar: interesseVivoUnico.preferenciaAndar,
+			},
+		}
+	const destino = destinoDeAbrirNegociacao(etapa, clienteId, creditoPendente, interesseVivoUnico)
+	return destino ? { tipo: 'navegar', destino } : null
+}
+
+/**
+ * O texto do card "Iniciar a negociação" da B16. Abrindo direto (106.4) não há o que escolher: a negociação abre
+ * no imóvel do interesse. Levando à B10 (ou à B07), o corretor escolhe com o cliente.
+ */
+export function detalheDeAbrirNegociacao(
+	creditoPendente: boolean,
+	acao: AcaoDeAbrirNegociacao | null,
+): string {
+	if (creditoPendente)
+		return 'O lead do cliente ainda não foi liberado. A negociação abre depois da liberação, em Meus leads.'
+	if (acao?.tipo === 'abrir') return 'Abra a negociação no imóvel que o cliente escolheu.'
+	return 'Escolha o imóvel e o andar com o cliente para começar.'
+}
+
+/**
+ * Para onde o "Iniciar negociação" da B16 leva quando não abre direto, ou `null` quando já há negociação viva.
  *
  * Com a unidade escolhida, a B07 confirma o interesse que já existe. Antes disso (teste de 28/09),
- * a B10 abre em modo de escolha: o corretor escolhe a unidade e a negociação abre num passo
- * (`POST /negociacoes/direta`), sem passar pelo funil.
+ * a B10 abre em modo de escolha: o corretor escolhe o empreendimento e o andar e a negociação abre num
+ * passo (`POST /negociacoes/direta`), sem passar pelo funil. Com o único interesse vivo sem andar (106.4),
+ * a B10 abre com o empreendimento dele primeiro.
  */
 export function destinoDeAbrirNegociacao(
 	etapa: EtapaCliente,
@@ -42,10 +95,7 @@ export function destinoDeAbrirNegociacao(
 	if (!ANTES_DA_ESCOLHA.has(etapa)) return null
 	const base = `/dwhub/imoveis?cliente=${clienteId}&abrir=1`
 	if (!interesseVivoUnico) return base
-	const empreendimento = `${base}&empreendimento=${encodeURIComponent(interesseVivoUnico.empreendimentoId)}`
-	return interesseVivoUnico.preferenciaAndar
-		? `${empreendimento}&andar=${encodeURIComponent(interesseVivoUnico.preferenciaAndar)}`
-		: empreendimento
+	return `${base}&empreendimento=${encodeURIComponent(interesseVivoUnico.empreendimentoId)}`
 }
 
 /**
@@ -83,8 +133,8 @@ const MENSAGEM_DE_ABRIR: Record<string, string> = {
 }
 
 /**
- * O erro do "Iniciar negociação" da B10 (`POST /negociacoes/direta`), na tela e não num `window.alert`
- * (anexo B, item 22). O `CREDITO_NAO_LIBERADO` é o lead vivo (task 58), e manda a Meus leads.
+ * O erro do "Iniciar negociação" da B10 e da B16 (`POST /negociacoes/direta`, 106.4), na tela e não num
+ * `window.alert` (anexo B, item 22). O `CREDITO_NAO_LIBERADO` é o lead vivo (task 58), e manda a Meus leads.
  */
 export function mensagemDeAbrirNegociacao(erro: unknown): string {
 	// 401, 403 e a falha depois do commit antes do mapa: quem chama direto não passa pelo `useAcao` (task 48)
