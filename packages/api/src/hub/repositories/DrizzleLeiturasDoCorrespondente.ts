@@ -698,8 +698,12 @@ export async function documentoEmRevisao(
 					and ant.personalizado_id is not distinct from d.personalizado_id
 					and ant.situacao = 'DEVOLVIDO'
 					and coalesce(ant.revisado_em, ant.created_at) <= d.created_at) as anterior_devolvida_em,
+				-- O processo para onde a C03 volta segue o recorte do alcance: o da negociação ativa dele (a do
+				-- documento, ou, no onboarding, a do cliente). Pela pré-análise, nenhum (task 106.5); e o processo de
+				-- uma negociação dele já encerrada não é para onde voltar.
 				(select p.id from processo_caixa p join negociacao n on n.id = p.negociacao_id
-					where n.cliente_id = d.cliente_id and n.correspondente_id = ${correspondenteId}
+					where n.correspondente_id = ${correspondenteId} and n.etapa not in (${ENCERRADAS})
+						and (n.id = d.negociacao_id or (d.negociacao_id is null and n.cliente_id = d.cliente_id))
 					order by p.criado_em desc limit 1) as processo_id
 			from documento d
 			join cliente c on c.id = d.cliente_id

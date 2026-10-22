@@ -19,6 +19,7 @@ import {
 	criarDocumento,
 	criarEmpreendimento,
 	criarNegociacao,
+	criarProcesso,
 	criarProcessoCompleto,
 	criarUnidade,
 	diasAtras,
@@ -245,7 +246,7 @@ describe('hub · C03/C07 documento em revisão', () => {
 	 * teste pega.
 	 */
 	it(
-		'a pré-análise aberta abre o documento do onboarding sem processo, e TS e SQL dizem o mesmo nos casos de isolamento',
+		'a pré-análise aberta abre o documento do onboarding sem processo, o processo é só o da negociação ativa dele, e TS e SQL dizem o mesmo',
 		async () => {
 			const outro = await criarCorrespondente()
 			const unidade = (await criarUnidade((await criarEmpreendimento()).id)).id
@@ -305,6 +306,59 @@ describe('hub · C03/C07 documento em revisão', () => {
 				'outro cliente, sem pré-análise': (await doOnboarding(await clienteNovo())).id,
 			}
 
+			/**
+			 * O processo para onde a C03 volta segue o mesmo recorte do alcance: o da negociação ativa dele, e nenhum pela
+			 * pré-análise. O processo de uma negociação dele que já foi cancelada (`CancelarNegociacao` o encerra como
+			 * `CANCELADO`, e a pré-análise pode reabrir depois disso, E-4) não é para onde voltar.
+			 */
+			const empreendimento = (await criarEmpreendimento()).id
+			const negociacaoDele = async (clienteId: string, cancelada: boolean) =>
+				criarNegociacao({
+					clienteId,
+					unidadeId: (await criarUnidade(empreendimento)).id,
+					corretorId: CORRETOR_ID,
+					correspondenteId: CORRESPONDENTE_ID,
+					...(cancelada
+						? {
+								etapa: 'CANCELADA' as const,
+								encerradaEm: diasAtras(5, AGORA),
+								motivoEncerramento: 'desistiu',
+							}
+						: { etapa: 'FINANCIAMENTO_EM_ANDAMENTO' as const }),
+				})
+			const processoNa = (negociacaoId: string, cancelado: boolean) =>
+				criarProcesso({
+					negociacaoId,
+					abertoPor: CORRESPONDENTE_ID,
+					...(cancelado ? { etapa: 'CANCELADO' as const, encerradoEm: diasAtras(5, AGORA) } : {}),
+				})
+
+			const reaberta = await comPreAnalise(CORRESPONDENTE_ID)
+			await processoNa((await negociacaoDele(reaberta, true)).id, true)
+			const ativaSemProcesso = await clienteNovo()
+			await processoNa((await negociacaoDele(ativaSemProcesso, true)).id, true)
+			await negociacaoDele(ativaSemProcesso, false)
+			const ativaComProcesso = await clienteNovo()
+			const ativa = await negociacaoDele(ativaComProcesso, false)
+			await processoNa(ativa.id, false)
+			const comProcesso = {
+				'pré-análise reaberta, processo antigo de negociação cancelada': (await doOnboarding(reaberta)).id,
+				'negociação ativa dele sem processo, processo antigo de outra cancelada': (
+					await doOnboarding(ativaSemProcesso)
+				).id,
+				'negociação ativa dele com processo': (await doOnboarding(ativaComProcesso)).id,
+				'documento da negociação ativa dele com processo': (
+					await criarDocumento({
+						clienteId: ativaComProcesso,
+						negociacaoId: ativa.id,
+						tipo: 'COMPROVANTE_RENDA',
+						situacao: 'AGUARDANDO_REVISAO',
+						origem: 'WHATSAPP',
+						anexadoPor: CORRETOR_ID,
+					})
+				).id,
+			}
+
 			const emTs = async (id: string) =>
 				carregarNoAlcance(
 					new DrizzleDocumentoRepository(),
@@ -325,9 +379,17 @@ describe('hub · C03/C07 documento em revisão', () => {
 				)
 
 			const respostas: Record<string, [string, string]> = {}
-			for (const [caso, id] of Object.entries(casos)) respostas[caso] = [await emTs(id), await emSql(id)]
+			for (const [caso, id] of Object.entries({ ...casos, ...comProcesso }))
+				respostas[caso] = [await emTs(id), await emSql(id)]
 
 			expect(respostas).toEqual({
+				'pré-análise reaberta, processo antigo de negociação cancelada': ['PRE_ANALISE', 'ABRE_SEM_PROCESSO'],
+				'negociação ativa dele sem processo, processo antigo de outra cancelada': [
+					'ATRIBUIDO',
+					'ABRE_SEM_PROCESSO',
+				],
+				'negociação ativa dele com processo': ['ATRIBUIDO', 'ABRE_COM_PROCESSO'],
+				'documento da negociação ativa dele com processo': ['ATRIBUIDO', 'ABRE_COM_PROCESSO'],
 				'aberta com ele': ['PRE_ANALISE', 'ABRE_SEM_PROCESSO'],
 				'aberta com ele, já aprovado': ['PRE_ANALISE', 'ABRE_SEM_PROCESSO'],
 				'aberta com outro correspondente': ['FORA', 'FORA'],
