@@ -433,6 +433,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 - **Mensagem manda agir numa linha que a tela não mostra.** Depois de um 409 que diz "use
   Reenviar na linha da pessoa", recarregue a leitura, ou a linha não existe na tela. *#101,
   `EMAIL_JA_CONVIDADO`.*
+- **Menu que abre antes de o conteúdo chegar.** Quando o item fixo sai de um menu (o "Sair" foi para
+  fora do menu do avatar), o que sobra pode vir de uma leitura tardia: até ela responder, e para sempre
+  se ela falhar, o toque abre uma caixa vazia e o botão diz `aria-expanded="true"` sobre nada. Tire os
+  itens de um dado que a tela já tem (o papel do layout) ou só abra quando houver item; o botão nunca diz
+  "aberto" sem menu à vista. *#322, `MenuDePerfil` na gaveta.*
 
 - **Diálogo que sobrevive à ação que o abriu.** Quando o erro diz que a tela está velha e ela
   relê por trás, um modal aberto sobre ela manda "conferir" o que ele mesmo cobre, e o botão dele só
@@ -802,6 +807,14 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   barra que vira gaveta sozinha (a janela estreitou) também esconde o menu e as ações: o foco de
   teclado caía no `body`. Quando a troca é automática, quem tinha o foco e saiu de vista passa o foco
   adiante (ao botão da gaveta, ou ao item da tela ao sair dela). *#233, `Navbar` com `data-gaveta`.*
+- **Pedaço que o layout desmonta, em vez de esconder.** A guarda do #233 (`getClientRects`) só pega o
+  que o CSS escondeu: um botão que o React **desmonta** conforme o layout (`naGaveta ? A : B`) leva o
+  foco ao `body` antes de o efeito rodar, e o `activeElement` já não está na barra. Os dois mantêm-se
+  montados e o CSS escolhe qual aparece. *#322, os dois "Sair" do `MenuDePerfil`.*
+- **Formulário de senha nova sem campo de usuário.** Tirar o campo de e-mail de um formulário com
+  `new-password` deixa o gerenciador de senhas sem saber de qual conta é a senha: ele a salva sem
+  usuário, ou com o campo anterior (WhatsApp, CPF). Um `<input type="email" autoComplete="username"
+  value={email} readOnly hidden />` dentro do `<form>` resolve sem campo visível. *#322, convite.*
 - **Tela fora do menu com área ativa.** `ativa` põe `aria-current="page"` no item: a tela que não é
   dele (a central de notificações) não destaca nenhum (`NavbarProps.ativa`). A Auditoria destaca a
   Visão geral só porque o pen a desenha assim. *#227, G02.*
@@ -820,6 +833,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   somar uma consulta à trilha numa leitura de tela, derive o valor da leitura que já existe
   (`etapasDoProcesso` devolve etapas e "na etapa desde" da mesma leitura). Índice novo é migration:
   fala com o Gabriel. *#131, C02.*
+  O mesmo vale fora da trilha: uma consulta somada a um leitor que outro caminho também chama
+  (`detalheDoCliente`, que o cabeçalho de cada negociação chama só pela jornada) é paga, em série, por
+  quem a descarta. Junte-a à consulta que já percorre as mesmas linhas (a contagem virou o `length` de
+  um `json_agg`). *#322, `DrizzleLeiturasDoHub`.*
 
 - **Relógio do banco vs relógio da aplicação no pareamento.** `defaultNow()` (o `em` de
   `evento_auditoria`, o `created_at` sem valor) é o relógio do Postgres, e na transação é a hora do
