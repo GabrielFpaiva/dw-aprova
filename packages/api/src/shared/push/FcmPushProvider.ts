@@ -44,6 +44,18 @@ function base64url(dados: ArrayBuffer | string): string {
 		.replace(/=+$/, '')
 }
 
+/**
+ * O prazo vira TTL no Android e no push web. Sem ele, a mensagem fica como sempre foi. Não vai
+ * `fcm_options.link`: o toque no navegador é do service worker do app (`packages/app/src/push/sw.ts`), e
+ * um link que não fosse HTTPS absoluto faria o FCM recusar a mensagem inteira, a do Android junto.
+ */
+function prazo(envio: EnvioDePush): Record<string, unknown> {
+	if (!envio.validoAte) return {}
+	const segundos = Math.max(0, Math.floor((envio.validoAte.getTime() - Date.now()) / 1000))
+
+	return { android: { ttl: `${segundos}s` }, webpush: { headers: { TTL: String(segundos) } } }
+}
+
 /** O PEM do service account vem com `\n` escapado quando passa por variável de ambiente. */
 function pemParaPkcs8(pem: string): ArrayBuffer {
 	const corpo = pem
@@ -123,6 +135,7 @@ export class FcmPushProvider extends PushProvider {
 						token: envio.token,
 						notification: { title: envio.titulo, body: envio.corpo },
 						...(envio.dados ? { data: envio.dados } : {}),
+						...prazo(envio),
 					},
 				}),
 			}),

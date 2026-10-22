@@ -1,1 +1,1 @@
-export type AuthErrors = 'NAO_AUTENTICADO' | 'NAO_AUTORIZADO'
+export type AuthErrors = 'NAO_AUTENTICADO' | 'NAO_AUTORIZADO' | 'CONTA_DESATIVADA'

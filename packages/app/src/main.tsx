@@ -4,16 +4,20 @@ import '@fontsource/nunito-sans/600.css'
 import '@fontsource/nunito-sans/700.css'
 import '@fontsource/nunito-sans/800.css'
 import './estilos.css'
+import { IconContext } from '@phosphor-icons/react'
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ErroDaApi } from './api/erros'
 import { criarDependencias } from './contexto'
+import { instalarRodaNaMargem } from './lib/rodaNaMargem'
 import { criarAoErroDeSessao } from './lib/sessaoCaiu'
+import { instalarTransicaoSegura } from './lib/transicoes'
 import { criarRouterDoApp } from './rotas/arvore'
 
 const { sessao, api, push } = criarDependencias()
+instalarTransicaoSegura(document)
 
 const aoErro = (erro: unknown) => aoErroDeSessao(erro)
 const queryClient = new QueryClient({
@@ -34,12 +38,17 @@ const aoErroDeSessao = criarAoErroDeSessao({
 	irParaAbertura: () => void router.navigate({ to: '/abertura', search: { aviso: 'sessao' }, replace: true }),
 })
 
+// no computador a roda do mouse na margem, fora da coluna, rola a tela (D-16)
+instalarRodaNaMargem(window, document)
+
 const raiz = document.getElementById('raiz')
 if (!raiz) throw new Error('index.html sem #raiz')
 createRoot(raiz).render(
 	<StrictMode>
-		<QueryClientProvider client={queryClient}>
-			<RouterProvider router={router} />
-		</QueryClientProvider>
+		<IconContext.Provider value={{ weight: 'fill' }}>
+			<QueryClientProvider client={queryClient}>
+				<RouterProvider router={router} />
+			</QueryClientProvider>
+		</IconContext.Provider>
 	</StrictMode>,
 )

@@ -4234,12 +4234,18 @@ button.dwhub-painel-acao:disabled {
 		transform 0.1s ease;
 }
 
-.dwhub-botao:not(:disabled):not([aria-busy="true"]):hover {
+/* `aria-disabled` sem `aria-busy` é o botão inerte (`Botao inerte`: outra ação da tela em voo, task 106.9):
+   sem a pista de clique, e só nele (o seletor base não leva o cursor) */
+.dwhub-botao:not(:disabled):not([aria-busy="true"]):not([aria-disabled="true"]):hover {
 	filter: brightness(0.96);
 }
 
-.dwhub-botao:not(:disabled):not([aria-busy="true"]):active {
+.dwhub-botao:not(:disabled):not([aria-busy="true"]):not([aria-disabled="true"]):active {
 	transform: translateY(1px);
+}
+
+.dwhub-botao[aria-disabled="true"]:not([aria-busy="true"]) {
+	cursor: default;
 }
 
 /* Desligado: só o cursor muda. A cor fica — o pen desenha a ação desligada da navbar em cor cheia

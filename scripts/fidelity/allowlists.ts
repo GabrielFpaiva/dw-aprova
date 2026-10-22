@@ -51,13 +51,77 @@ export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: st
 	/**
 	 * 2026-10-21 · decisão do Gabriel. A #310 trocou a logo da 01 · Abertura no código (o monograma em cores) e o Gabriel
 	 * decidiu não redesenhá-la no pen: o tile da logo diverge por isso, e só ele. Na variante com o aviso da sessão
-	 * (`qBToN`) a logo desce uma linha de tiles. Sai se a logo nova entrar no pen.
+	 * (`qBToN`) a logo desce e ocupa as linhas de y=120 e y=180. Sai se a logo nova entrar no pen.
 	 */
 	vHulV: [
 		{ x: 180, y: 60, why: '21/10: logo nova da #310 só no código; o Gabriel decidiu não redesenhar no pen' },
 	],
 	qBToN: [
+		{
+			x: 180,
+			y: 120,
+			why: '21/10: logo nova da #310 só no código e deriva de antialias do alvo reexportado (CLI do Pen 0.3.12) na task 106; cobre o pé do aviso',
+		},
 		{ x: 180, y: 180, why: '21/10: logo nova da #310 só no código; o Gabriel decidiu não redesenhar no pen' },
+	],
+	/**
+	 * 2026-10-21 · task 106 (tela 05.1 · Conta desativada), decisão do consultor, registrada pela orquestradora. A lateral
+	 * das telas de acesso no pen (componente `a6ICm`) está atrás do AuthLayout desde 20/10 (selo e mascotes, 8f2a0d4b e
+	 * 5fc0ad89; ver be1f0839). Se a lateral do uhLJl batesse com o pen, a mudança de produto sairia. Por isso só os tiles
+	 * da lateral (x < 560) são aceitos; o resto do uhLJl continua na régua. Sai quando o `a6ICm` ganhar a lateral nova.
+	 */
+	uhLJl: [
+		...[
+			[60, 60],
+			[60, 300],
+			[120, 300],
+			[180, 300],
+			[240, 300],
+			[300, 300],
+			[360, 300],
+			[60, 420],
+			[120, 420],
+			[180, 420],
+			[240, 420],
+			[300, 420],
+			[360, 420],
+			[420, 420],
+			[480, 420],
+			[0, 480],
+			[60, 480],
+			[120, 480],
+			[180, 480],
+			[240, 480],
+			[300, 480],
+			[360, 480],
+			[420, 480],
+			[480, 480],
+			[0, 540],
+			[60, 540],
+			[120, 540],
+			[180, 540],
+			[240, 540],
+			[300, 540],
+			[360, 540],
+			[420, 540],
+			[480, 540],
+			[60, 600],
+			[120, 600],
+			[240, 600],
+			[360, 600],
+			[420, 600],
+		].map(([x, y]) => ({
+			x: x as number,
+			y: y as number,
+			why: '21/10: lateral do pen (a6ICm) anterior ao AuthLayout de 20/10 (8f2a0d4b, 5fc0ad89); sai quando o a6ICm ganhar a lateral nova — decisão da task 106',
+		})),
+	],
+	/** Task 113: as páginas 2 e 3 do carrossel da 01 são cópias da `vHulV`, com a mesma logo antiga no pen. */
+	pRSFT: [
+		{ x: 180, y: 60, why: '21/10: logo nova da #310 só no código; o Gabriel decidiu não redesenhar no pen' },
+	],
+	w6Bdw: [
+		{ x: 180, y: 60, why: '21/10: logo nova da #310 só no código; o Gabriel decidiu não redesenhar no pen' },
 	],
 }
 

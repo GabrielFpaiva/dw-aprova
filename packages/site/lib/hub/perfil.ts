@@ -26,6 +26,24 @@ export function esperaDaNovaTentativa(tentativas: number): number | null {
 }
 
 /**
+ * A decisão do layout de `(protegido)`: quanto esperar para ler o perfil de novo, ou `null` para não ler.
+ * A conta desativada não é falha passageira (C-C10): com o Hub já indo ao aviso (`indoAoAviso`, a trava do
+ * `chamarApi`), tentar de novo só gravaria outro `acesso_negado` (task 106.9).
+ */
+export function esperaDoPerfil({
+	erro,
+	indoAoAviso,
+	tentativas,
+}: {
+	erro: boolean
+	indoAoAviso: boolean
+	tentativas: number
+}): number | null {
+	if (!erro || indoAoAviso) return null
+	return esperaDaNovaTentativa(tentativas)
+}
+
+/**
  * O perfil lido uma vez pelo layout `(protegido)`. Sem ele, cada tela lia `/equipe/me` de novo a
  * cada navegação e segurava a tela em branco até a resposta.
  */

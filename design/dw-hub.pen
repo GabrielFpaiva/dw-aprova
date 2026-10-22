@@ -151512,6 +151512,197 @@
           ]
         }
       ]
+    },
+    {
+      "type": "frame",
+      "id": "uhLJl",
+      "x": 7800,
+      "y": 1000,
+      "name": "05.1 · Conta desativada",
+      "clip": true,
+      "width": 1440,
+      "height": 900,
+      "fill": "$surface",
+      "children": [
+        {
+          "id": "sIfTe",
+          "type": "ref",
+          "ref": "a6ICm",
+          "name": "Lateral",
+          "descendants": {
+            "Ec2rq": {
+              "content": "Quem libera o acesso é o Gerente da equipe."
+            },
+            "jDf2V": {
+              "content": "Com a conta desativada, nenhuma tela do Hub abre."
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "Jrigc",
+          "name": "Área",
+          "width": "fill_container",
+          "height": "fill_container",
+          "padding": [
+            0,
+            120
+          ],
+          "justifyContent": "center",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "id": "MxBSp",
+              "name": "Formulário",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": "$espaco-13",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "C8mMO",
+                  "name": "Copy",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": "$espaco-1",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "zNpSQ",
+                      "name": "Título",
+                      "fill": "$text-primary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Sua conta está desativada",
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-14",
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "KD2gR",
+                      "name": "Subtítulo",
+                      "fill": "$text-secondary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Fale com o gerente para reativar.",
+                      "lineHeight": 1.5,
+                      "fontFamily": "$font",
+                      "fontSize": "$texto-5",
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "xBLwb",
+                  "name": "Aviso",
+                  "width": "fill_container",
+                  "fill": "$warn-soft",
+                  "cornerRadius": "$radius-card",
+                  "gap": "$espaco-6",
+                  "padding": "$espaco-9",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "j8ro1",
+                      "name": "Ícone",
+                      "width": 40,
+                      "height": 40,
+                      "fill": "#FFFFFF",
+                      "cornerRadius": 13,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "nJrZf",
+                          "name": "Símbolo",
+                          "width": 20,
+                          "height": 20,
+                          "icon": "user-x",
+                          "library": "lucide",
+                          "fill": "$warn"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "I6YOxw",
+                      "name": "Copy",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 4,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "LyDO8",
+                          "name": "Título",
+                          "fill": "$warn",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Você entrou como",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-4",
+                          "fontWeight": "700"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ssECf",
+                          "name": "Detalhe",
+                          "fill": "$warn",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "marina.souza@dwimoveisjp.com.br",
+                          "lineHeight": 1.5,
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-3",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "h7DOb",
+                  "type": "ref",
+                  "ref": "fsoOG",
+                  "name": "Sair",
+                  "width": "fill_container",
+                  "height": 52,
+                  "descendants": {
+                    "k8d8NU": {
+                      "icon": "log-out"
+                    },
+                    "JHnmN": {
+                      "content": "Sair"
+                    }
+                  }
+                },
+                {
+                  "id": "bbPd6",
+                  "type": "ref",
+                  "ref": "D17x6v",
+                  "enabled": false,
+                  "name": "Pedir acesso ao administrador",
+                  "width": "fill_container(640)",
+                  "height": 52,
+                  "descendants": {
+                    "kQudk": {
+                      "icon": "mail"
+                    },
+                    "bA9ac": {
+                      "content": "Pedir acesso ao Gerente"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ],
   "variables": {

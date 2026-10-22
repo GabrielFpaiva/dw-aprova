@@ -1,8 +1,10 @@
 import { TERMOS_VIGENTES } from '../../../api/src/identificacao/objects/termos'
 import type { IniciarEnvio } from '../lib/envio'
+import type { Plataforma } from '../push/push'
 import type { Cliente } from './cliente'
 import type {
 	Empreendimento,
+	EstadoCivil,
 	ItemDaVitrine,
 	ItemDosMeusDocumentos,
 	Jornada,
@@ -22,6 +24,7 @@ import type {
 } from './tipos'
 
 const post = (corpo: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(corpo) })
+const put = (corpo: unknown): RequestInit => ({ method: 'PUT', body: JSON.stringify(corpo) })
 const publico = { autenticado: false }
 
 /**
@@ -68,8 +71,9 @@ export function criarApi(c: Cliente) {
 		}) => c.pedir<{ documentoId: string; uploadUrl: string; expiresAt: string }>('/meus-documentos', post(p)),
 		confirmarEnvioDaLeva: (id: string) =>
 			c.pedir<{ situacao: string }>(`/meus-documentos/${encodeURIComponent(id)}/confirmar`, post({})),
-		/** Só Android nesta task (decisão 5). O cliente vem do token curto, nunca do corpo. */
-		registrarDispositivo: (token: string) => c.pedir('/dispositivos', post({ token, plataforma: 'ANDROID' })),
+		/** A plataforma vem do plugin (Android ou web, task 30). O cliente vem do token curto, nunca do corpo. */
+		registrarDispositivo: (token: string, plataforma: Plataforma) =>
+			c.pedir('/dispositivos', post({ token, plataforma })),
 		/** `POST`, e não `DELETE`: o `DELETE` não lê corpo, e o token vai no corpo. */
 		removerDispositivo: (token: string) => c.pedir('/dispositivos/remocao', post({ token })),
 		/** A 04A: o aceite do rosto (R6) vai com a versão vigente dos termos, como o da identificação. */
@@ -78,6 +82,12 @@ export function criarApi(c: Cliente) {
 		consultarSessaoDeIdentidade: () => c.pedir<{ situacao: SituacaoDaIdentidade }>('/identidade/sessao'),
 		/** A pré-aprovação (task 29, frente 4): a renda da 05B, os documentos da primeira leva, a análise e a conta. */
 		informarRenda: (p: { tipo: TipoRenda }) => c.pedir<RespostaDaJornada>('/jornada/renda', post(p)),
+		/**
+		 * Task 106 (D): o cliente declara o estado civil (05B e 20.1). O mesmo valor de novo não grava nada (C-D2), então
+		 * repetir é seguro.
+		 */
+		declararEstadoCivil: (p: { estadoCivil: EstadoCivil }) =>
+			c.pedir<{ estadoCivil: EstadoCivil }>('/cliente/estado-civil', put(p)),
 		iniciarDocumento: (
 			p: Parameters<IniciarEnvio>[0] & {
 				tipo: 'CONTRACHEQUE' | 'EXTRATO_BANCARIO' | 'COMPROVANTE_RESIDENCIA'

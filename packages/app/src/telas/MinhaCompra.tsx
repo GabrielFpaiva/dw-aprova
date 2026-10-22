@@ -1,4 +1,13 @@
-import { Check, ChevronRight, CircleCheck, House, Info, Loader, MessageCircle, UserRound } from 'lucide-react'
+import {
+	CaretRight,
+	ChatCircle,
+	Check,
+	CheckCircle,
+	House,
+	Info,
+	SpinnerGap,
+	User,
+} from '@phosphor-icons/react'
 import type { MeuFinanciamento, MeuInteresse, MinhaNegociacao } from '../api/tipos'
 import { diaEMes, type EtapaDaLinha } from '../lib/compra'
 import type { ContatoDoCorretor } from '../lib/corretor'
@@ -66,7 +75,7 @@ export function MinhaCompraInteresse({
 				</section>
 				<p className="flex items-center gap-2.5 font-bold text-ink text-secao">
 					<span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-green">
-						<Check size={18} aria-hidden="true" className="text-surface" />
+						<Check weight="bold" size={18} aria-hidden="true" className="text-surface" />
 					</span>
 					Interesse enviado em {diaEMes(interesse.enviadoEm)}
 				</p>
@@ -94,7 +103,7 @@ const PONTO: Record<EtapaDaLinha['estado'], string> = {
 }
 
 function Ponto({ estado }: { estado: EtapaDaLinha['estado'] }) {
-	const Icone = estado === 'feito' ? Check : estado === 'atual' ? Loader : null
+	const Icone = estado === 'feito' ? Check : estado === 'atual' ? SpinnerGap : null
 	return (
 		<span className={`flex size-6 shrink-0 items-center justify-center rounded-full ${PONTO[estado]}`}>
 			{Icone && <Icone size={16} aria-hidden="true" className="text-surface" />}
@@ -113,14 +122,14 @@ export function CartaoDoCorretor({ contato }: { contato: PropsDaNegociacao['cont
 			className="flex items-center gap-3.5"
 		>
 			<span className="flex size-14.5 shrink-0 items-center justify-center rounded-full bg-ph-warm">
-				<UserRound size={20} aria-hidden="true" className="text-ink-mute" />
+				<User size={20} aria-hidden="true" className="text-ink-mute" />
 			</span>
 			<span className="flex min-w-0 flex-1 flex-col gap-0.5">
 				<span className="font-bold text-ink text-nome-da-pessoa">{contato.nome}</span>
 				<span className="text-nota text-ink-soft">{contato.papel}</span>
 			</span>
 			<span className="flex size-12.5 shrink-0 items-center justify-center rounded-full bg-green">
-				<MessageCircle size={20} aria-hidden="true" className="text-surface" />
+				<ChatCircle size={20} aria-hidden="true" className="text-surface" />
 			</span>
 		</a>
 	)
@@ -140,7 +149,7 @@ export function MinhaCompraNegociacao(p: PropsDaNegociacao) {
 			<div className="flex flex-col gap-3 px-6 pt-1">
 				<div className="flex items-center justify-between">
 					<span className="flex items-center gap-1.5 rounded-full bg-green-soft px-3 py-1.5 font-bold text-aba text-green-dark">
-						<CircleCheck size={20} aria-hidden="true" />
+						<CheckCircle size={20} aria-hidden="true" />
 						Imóvel ativo
 					</span>
 					{p.negociacao.atualizadoEm && (
@@ -192,7 +201,12 @@ export function MinhaCompraNegociacao(p: PropsDaNegociacao) {
 								{e.titulo === 'Documentos' ? (
 									<button type="button" onClick={p.aoAbrirDocumentos} className="flex flex-1 text-left">
 										{textos}
-										<ChevronRight size={22} aria-hidden="true" className="shrink-0 text-ink-mute" />
+										<CaretRight
+											weight="bold"
+											size={22}
+											aria-hidden="true"
+											className="shrink-0 text-ink-mute"
+										/>
 									</button>
 								) : (
 									textos

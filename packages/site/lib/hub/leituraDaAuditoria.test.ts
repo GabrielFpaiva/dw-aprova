@@ -148,6 +148,21 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		).toBe('Ana Paula · para Viúvo(a)')
 	})
 
+	/** Task 106 (C-D3): o cliente declara pelo app; a A12 lê o título, o alvo e o autor com texto, nunca "Sistema" nem a ação crua. */
+	it('o estado civil que o próprio cliente declarou no app tem título, alvo e autor com texto', () => {
+		expect(leituraDaAcao('declarar_estado_civil')).toEqual({
+			titulo: 'Estado civil declarado',
+			tipo: 'CORRESPONDENTE_ATRIBUIDO',
+		})
+		expect(
+			alvoDoEvento(evento('declarar_estado_civil', { de: null, para: 'CASADO' }, 'Ana Paula', 'cliente')),
+		).toBe('Ana Paula · para Casado(a)')
+		expect(autorDoEvento({ autor: null, papel: null, autorTipo: 'CLIENTE' })).toEqual({
+			nome: 'Cliente',
+			perfil: 'pelo app',
+		})
+	})
+
 	/** Task 70: o contrato grava a venda, e a G05 ganha o percentual da comissão, que é texto e não dia. */
 	it('o contrato diz o VGV e a comissão; a G05 diz o percentual antes e depois', () => {
 		const contrato = (dados: Record<string, unknown>) =>

@@ -4,6 +4,7 @@ import '@fontsource/nunito-sans/600.css'
 import '@fontsource/nunito-sans/700.css'
 import '@fontsource/nunito-sans/800.css'
 import '../src/estilos.css'
+import { IconContext } from '@phosphor-icons/react'
 import type { Preview } from '@storybook/react-vite'
 import { BarraDeStatusDeMentira } from '../src/ui/BarraDeStatusDeMentira'
 
@@ -16,14 +17,18 @@ const preview: Preview = {
 	decorators: [
 		(Story, { parameters }) =>
 			parameters.quadro === false ? (
-				<Story />
+				<IconContext.Provider value={{ weight: 'fill' }}>
+					<Story />
+				</IconContext.Provider>
 			) : (
 				<div className="flex h-211 w-97.5 flex-col overflow-hidden bg-bg-warm">
 					<div className={`shrink-0 ${(parameters.fundoDaBarraDeStatus as string | undefined) ?? ''}`}>
 						<BarraDeStatusDeMentira />
 					</div>
 					<div className="min-h-0 flex-1">
-						<Story />
+						<IconContext.Provider value={{ weight: 'fill' }}>
+							<Story />
+						</IconContext.Provider>
 					</div>
 				</div>
 			),

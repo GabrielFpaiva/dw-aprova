@@ -1,4 +1,13 @@
-import { Clock3, Glasses, IdCard, type LucideIcon, Scan, ScanFace, Smartphone, Sun } from 'lucide-react'
+import {
+	Clock,
+	DeviceMobile,
+	Eyeglasses,
+	type Icon,
+	IdentificationCard,
+	Scan,
+	Sun,
+	UserFocus,
+} from '@phosphor-icons/react'
 import { Botao, BotaoLink } from '../ui/Botao'
 import { Dica } from '../ui/Dica'
 import { Apoio, Tela, Titulo } from '../ui/Tela'
@@ -6,25 +15,25 @@ import { PASSO_DA_IDENTIDADE } from './Identidade'
 
 export type MotivoDaRecusa = 'rosto' | 'documento' | 'esgotado'
 
-type Texto = { titulo: string; apoio: string; icone: LucideIcon; dicas: [LucideIcon, string][] }
+type Texto = { titulo: string; apoio: string; icone: Icon; dicas: [Icon, string][] }
 
 const TEXTOS: Record<MotivoDaRecusa, Texto> = {
 	rosto: {
 		titulo: 'Não conseguimos confirmar seu rosto',
 		apoio: 'Costuma ser a luz. Tente num lugar claro, sem óculos escuros nem boné.',
-		icone: ScanFace,
+		icone: UserFocus,
 		dicas: [
 			[Sun, 'Fique de frente para uma luz'],
-			[Glasses, 'Tire óculos escuros, boné ou máscara'],
-			[Smartphone, 'Segure o celular na altura dos olhos'],
+			[Eyeglasses, 'Tire óculos escuros, boné ou máscara'],
+			[DeviceMobile, 'Segure o celular na altura dos olhos'],
 		],
 	},
 	documento: {
 		titulo: 'Não conseguimos ler seu documento',
 		apoio: 'Use o RG ou a CNH, com a foto à vista e sem reflexo.',
-		icone: IdCard,
+		icone: IdentificationCard,
 		dicas: [
-			[IdCard, 'Use o RG ou a CNH, fora do plástico'],
+			[IdentificationCard, 'Use o RG ou a CNH, fora do plástico'],
 			[Sun, 'Num lugar claro, sem reflexo na foto'],
 			[Scan, 'Com o documento inteiro na tela'],
 		],
@@ -32,7 +41,7 @@ const TEXTOS: Record<MotivoDaRecusa, Texto> = {
 	esgotado: {
 		titulo: 'Você já tentou muitas vezes hoje',
 		apoio: 'Fale com a DW pelo WhatsApp para continuar.',
-		icone: Clock3,
+		icone: Clock,
 		dicas: [],
 	},
 }

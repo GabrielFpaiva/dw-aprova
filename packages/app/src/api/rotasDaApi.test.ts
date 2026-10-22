@@ -89,12 +89,14 @@ describe('criarApi', () => {
 		])
 	})
 
-	it('o aparelho vai como ANDROID; a remoção é POST', async () => {
+	it('o aparelho vai com a plataforma de quem registra; a remoção é POST', async () => {
 		const { api, pedidos } = apiQueAnota()
-		await api.registrarDispositivo('tk')
+		await api.registrarDispositivo('tk', 'ANDROID')
+		await api.registrarDispositivo('tw', 'WEB')
 		await api.removerDispositivo('tk')
 		expect(pedidos).toEqual([
 			{ url: 'http://api/dispositivos', metodo: 'POST', corpo: { token: 'tk', plataforma: 'ANDROID' } },
+			{ url: 'http://api/dispositivos', metodo: 'POST', corpo: { token: 'tw', plataforma: 'WEB' } },
 			{ url: 'http://api/dispositivos/remocao', metodo: 'POST', corpo: { token: 'tk' } },
 		])
 	})
@@ -116,6 +118,14 @@ describe('criarApi', () => {
 				corpo: { consentimento: { versao: TERMOS_VIGENTES } },
 			},
 			{ url: 'http://api/identidade/sessao', metodo: 'GET', corpo: undefined },
+		])
+	})
+
+	it('o estado civil vai por PUT em /cliente/estado-civil (task 106, D)', async () => {
+		const { api, pedidos } = apiQueAnota()
+		await api.declararEstadoCivil({ estadoCivil: 'CASADO' })
+		expect(pedidos).toEqual([
+			{ url: 'http://api/cliente/estado-civil', metodo: 'PUT', corpo: { estadoCivil: 'CASADO' } },
 		])
 	})
 

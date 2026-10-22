@@ -1,8 +1,14 @@
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ClienteRepository } from '@cliente/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DispositivoRepository } from '@dispositivo/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { EmailProvider } from '@shared/email'
 import { erroParaOLog } from '@shared/log/erroParaOLog'
+import { emailDoLembrete } from '@shared/notificacao'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { PushProvider } from '@shared/push'
+import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -21,6 +27,17 @@ const MAXIMO_DE_ATRASO_HORAS = 6
 
 const FUSO = 'America/Fortaleza'
 
+/**
+ * O e-mail de aviso só sai com `LEMBRETE_POR_EMAIL=true`; ausente ou outro valor, desligado. Lido a cada
+ * execução, como o `appDoClienteAberto`, para ligar no Render sem novo deploy e para o teste trocar.
+ */
+export function lembretePorEmailLigado(ambiente: Record<string, string | undefined> = process.env): boolean {
+	return ambiente.LEMBRETE_POR_EMAIL === 'true'
+}
+
+const DesfechoDoEmail = z.enum(['ENVIADO', 'SEM_EMAIL', 'EMAIL_INVALIDO', 'NAO_PRECISOU', 'DESLIGADO'])
+type DesfechoDoEmail = z.infer<typeof DesfechoDoEmail>
+
 export const EnviarLembreteDeVisitaInputSchema = z.object({
 	lembreteId: z.uuid(),
 	visitaId: z.uuid(),
@@ -37,6 +54,8 @@ export const EnviarLembreteDeVisitaOutputSchema = z.object({
 	entregues: z.number(),
 	/** Fechado sem enviar porque venceu há tempo demais. */
 	atrasado: z.boolean(),
+	/** O que houve com o e-mail de quem não recebeu push. */
+	email: DesfechoDoEmail,
 })
 
 function quando(inicioEm: Date): string {
@@ -96,10 +115,11 @@ function texto(tipo: string, inicioEm: Date, motivo: string | null): { titulo: s
  *   erro sobe, para a rodada seguinte tentar de novo;
  * - o aviso venceu há mais de {@link MAXIMO_DE_ATRASO_HORAS} — fecha sem enviar.
  *
- * **Cliente sem aparelho fecha como enviado, e isso é de propósito.** Hoje é o caso de todo
- * mundo: o `packages/app` não existe, então ninguém registrou dispositivo. Deixar a linha
- * pendente encheria a fila de avisos que nunca sairiam. A auditoria guarda `aparelhos: 0`,
- * então dá para separar depois o que foi entregue do que não tinha destino.
+ * **Quem não recebeu push recebe e-mail, com `LEMBRETE_POR_EMAIL=true`.** Sem aparelho, ou com todos
+ * mortos, o aviso vai para o e-mail do cliente (`porEmail`). Sem a chave, sem e-mail ou com endereço
+ * inválido, a linha fecha como enviada, e isso é de propósito: deixá-la pendente encheria a fila de
+ * avisos que nunca sairiam. A auditoria guarda `aparelhos`, `entregues` e `email`, então dá para separar
+ * depois o que foi entregue do que não tinha destino.
  *
  * **O push sai fora da transação.** Segurar uma aberta durante chamada de rede prende conexão
  * do pool pelo tempo do terceiro.
@@ -119,6 +139,8 @@ export class EnviarLembreteDeVisita extends Handler<
 		private readonly dispositivos: DispositivoRepository,
 		private readonly lembretes: LembreteRepository,
 		private readonly push: PushProvider,
+		private readonly clientes: ClienteRepository,
+		private readonly emails: EmailProvider,
 	) {
 		super()
 	}
@@ -129,9 +151,10 @@ export class EnviarLembreteDeVisita extends Handler<
 		let entregues = 0
 		let falhasTemporarias = 0
 
-		if (!atrasado && aparelhos.length > 0) {
-			const { titulo, corpo } = texto(input.tipo, input.inicioEm, input.motivo)
+		const aviso = texto(input.tipo, input.inicioEm, input.motivo)
+		const { titulo, corpo } = aviso
 
+		if (!atrasado && aparelhos.length > 0) {
 			for (const aparelho of aparelhos) {
 				try {
 					const resultado = await this.push.enviar({
@@ -139,6 +162,7 @@ export class EnviarLembreteDeVisita extends Handler<
 						titulo,
 						corpo,
 						dados: { visitaId: input.visitaId, tipo: input.tipo },
+						validoAte: input.inicioEm,
 					})
 
 					if (resultado === 'TOKEN_MORTO') await this.dispositivos.descartar(aparelho.token)
@@ -159,16 +183,45 @@ export class EnviarLembreteDeVisita extends Handler<
 			throw new Error(`lembrete ${input.lembreteId}: ${falhasTemporarias} envio(s) falharam`)
 		}
 
+		const email: DesfechoDoEmail =
+			atrasado || entregues > 0 ? 'NAO_PRECISOU' : await this.porEmail(input, aviso)
+
 		return this.withTransaction(ctx, async tx => {
 			await this.lembretes.concluir(input.lembreteId, new Date(), tx)
 			await this.auditar(tx, ctx, {
 				entidade: 'visita',
 				entidadeId: input.visitaId,
 				clienteId: input.clienteId,
-				dados: { tipo: input.tipo, aparelhos: aparelhos.length, entregues, atrasado },
+				dados: { tipo: input.tipo, aparelhos: aparelhos.length, entregues, atrasado, email },
 			})
 
-			return { aparelhos: aparelhos.length, entregues, atrasado }
+			return { aparelhos: aparelhos.length, entregues, atrasado, email }
 		})
+	}
+
+	/**
+	 * Ninguém recebeu o push: o cliente não tinha aparelho, ou todos estavam mortos. Só chega aqui sem
+	 * falha temporária de push, que volta para a fila antes, senão o push da rodada seguinte daria os dois.
+	 * O e-mail sai fora da transação, como o push.
+	 */
+	private async porEmail(
+		input: this['input'],
+		aviso: { titulo: string; corpo: string },
+	): Promise<DesfechoDoEmail> {
+		if (!lembretePorEmailLigado()) return 'DESLIGADO'
+
+		const para = (await this.clientes.findById(input.clienteId))?.email
+		if (!para) return 'SEM_EMAIL'
+
+		try {
+			await this.emails.enviar(emailDoLembrete(para, aviso, input.lembreteId))
+			return 'ENVIADO'
+		} catch (erro) {
+			/** Endereço que o provedor nunca vai aceitar: voltar para a fila só repetiria o erro até as 6 h. */
+			if (erro instanceof BaseError && erro.code === 'DESTINATARIO_INVALIDO') return 'EMAIL_INVALIDO'
+
+			await this.lembretes.devolverParaFila(input.lembreteId)
+			throw erro
+		}
 	}
 }

@@ -21,7 +21,9 @@ export function TelaDeAba({
 			<div className="px-6 pt-1.5 pb-3.5">
 				<h1 className="font-bold text-ink text-titulo leading-natural">{titulo}</h1>
 			</div>
-			<div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
+			<div data-rola className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+				{children}
+			</div>
 			<BarraDeBaixo ativa={aba} aoIr={aoIr} />
 		</main>
 	)
