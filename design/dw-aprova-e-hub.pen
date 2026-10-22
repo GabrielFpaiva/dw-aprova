@@ -1480,10 +1480,15 @@
           "alignItems": "center",
           "children": [
             {
-              "id": "ykWKk",
-              "type": "ref",
-              "ref": "ItjRS",
-              "name": "Mascote abertura — pose acenando",
+              "type": "rectangle",
+              "id": "VUeMJ",
+              "name": "Mascote corretor — pasta",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-pasta.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 300
             }
@@ -1534,13 +1539,15 @@
               "type": "frame",
               "id": "U4ZoF",
               "name": "Indicador",
-              "gap": 7,
+              "width": "fill_container",
+              "gap": 16,
               "padding": [
                 6,
                 0,
                 0,
                 0
               ],
+              "justifyContent": "center",
               "alignItems": "center",
               "children": [
                 {
@@ -27620,10 +27627,15 @@
           "alignItems": "center",
           "children": [
             {
-              "id": "C9K2N",
-              "type": "ref",
-              "ref": "ItjRS",
-              "name": "Mascote abertura — pose acenando",
+              "type": "rectangle",
+              "id": "De5Rx",
+              "name": "Mascote corretor — pasta",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-pasta.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 300
             }
@@ -27674,13 +27686,15 @@
               "type": "frame",
               "id": "fhLux",
               "name": "Indicador",
-              "gap": 7,
+              "width": "fill_container",
+              "gap": 16,
               "padding": [
                 6,
                 0,
                 0,
                 0
               ],
+              "justifyContent": "center",
               "alignItems": "center",
               "children": [
                 {
@@ -31561,6 +31575,398 @@
       "fontFamily": "Inter",
       "fontSize": 12,
       "fontWeight": "normal"
+    },
+    {
+      "type": "frame",
+      "id": "pRSFT",
+      "x": 6760,
+      "y": 1500,
+      "name": "01 · Abertura — página 2 (documentos)",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "justifyContent": "center",
+      "alignItems": "center",
+      "children": [
+        {
+          "id": "I1CBRv",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "type": "rectangle",
+          "id": "PcvSA",
+          "fill": {
+            "type": "image",
+            "enabled": true,
+            "url": "images/logo-dw-claro.png",
+            "mode": "contain"
+          },
+          "width": 85,
+          "height": 77
+        },
+        {
+          "type": "frame",
+          "id": "HzVWe",
+          "name": "Imagem",
+          "width": "fill_container",
+          "layout": "vertical",
+          "padding": [
+            18,
+            24,
+            0,
+            24
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "ECuEo",
+              "name": "Mascote corretor — celular",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-celular.png",
+                "mode": "contain"
+              },
+              "width": 342,
+              "height": 300
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "fzwH5",
+          "name": "Mensagem",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 10,
+          "padding": [
+            26,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "L4W7cs",
+              "name": "Frase",
+              "fill": "$ink",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Tudo pelo celular",
+              "lineHeight": 1.15,
+              "fontFamily": "$font",
+              "fontSize": 34,
+              "fontWeight": "700",
+              "letterSpacing": -0.8
+            },
+            {
+              "type": "text",
+              "id": "sRHAv",
+              "name": "Apoio",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width-height",
+              "width": "fill_container",
+              "height": 75,
+              "content": "Envie seus documentos e acompanhe cada etapa da compra direto pelo app.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 17,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "VmH3N",
+              "name": "Indicador",
+              "width": "fill_container",
+              "gap": 16,
+              "padding": [
+                6,
+                0,
+                0,
+                0
+              ],
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "ellipse",
+                  "id": "X8y1tu",
+                  "name": "Ponto",
+                  "fill": "$divider",
+                  "width": 7,
+                  "height": 7
+                },
+                {
+                  "type": "ellipse",
+                  "id": "tF3A1",
+                  "name": "Ponto ativo",
+                  "fill": "$ink",
+                  "width": 9,
+                  "height": 9
+                },
+                {
+                  "type": "ellipse",
+                  "id": "f4N7Mn",
+                  "name": "Ponto",
+                  "fill": "$divider",
+                  "width": 7,
+                  "height": 7
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "JhapT",
+          "name": "Espaco",
+          "width": "fill_container",
+          "height": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "l1UZn",
+          "name": "Acoes",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": [
+            0,
+            24,
+            28,
+            24
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "id": "iOfW9",
+              "type": "ref",
+              "ref": "YNOPv",
+              "name": "CTA",
+              "width": "fill_container",
+              "descendants": {
+                "FBgdH": {
+                  "content": "Encontrar meu imóvel"
+                }
+              }
+            },
+            {
+              "type": "text",
+              "id": "E5X7k",
+              "name": "Entrar",
+              "fill": "$ink",
+              "content": "Já tenho conta — Entrar",
+              "fontFamily": "$font",
+              "fontSize": 16,
+              "fontWeight": "700"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "w6Bdw",
+      "x": 7210,
+      "y": 1500,
+      "name": "01 · Abertura — página 3 (corretor)",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "justifyContent": "center",
+      "alignItems": "center",
+      "children": [
+        {
+          "id": "PlllL",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "type": "rectangle",
+          "id": "lEtTT",
+          "fill": {
+            "type": "image",
+            "enabled": true,
+            "url": "images/logo-dw-claro.png",
+            "mode": "contain"
+          },
+          "width": 85,
+          "height": 77
+        },
+        {
+          "type": "frame",
+          "id": "R33GM",
+          "name": "Imagem",
+          "width": "fill_container",
+          "layout": "vertical",
+          "padding": [
+            18,
+            24,
+            0,
+            24
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "i3LZbd",
+              "name": "Mascote corretor — notebook",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-notebook.png",
+                "mode": "contain"
+              },
+              "width": 342,
+              "height": 300
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "trUVX",
+          "name": "Mensagem",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 10,
+          "padding": [
+            26,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "D8cX5i",
+              "name": "Frase",
+              "fill": "$ink",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "Corretor ao seu lado",
+              "lineHeight": 1.15,
+              "fontFamily": "$font",
+              "fontSize": 34,
+              "fontWeight": "700",
+              "letterSpacing": -0.8
+            },
+            {
+              "type": "text",
+              "id": "erM5H",
+              "name": "Apoio",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width-height",
+              "width": "fill_container",
+              "height": 75,
+              "content": "Um corretor da DW acompanha você do primeiro contato até a entrega das chaves.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 17,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "xCLeh",
+              "name": "Indicador",
+              "width": "fill_container",
+              "gap": 16,
+              "padding": [
+                6,
+                0,
+                0,
+                0
+              ],
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "ellipse",
+                  "id": "f1U1F",
+                  "name": "Ponto",
+                  "fill": "$divider",
+                  "width": 7,
+                  "height": 7
+                },
+                {
+                  "type": "ellipse",
+                  "id": "Lf2tp",
+                  "name": "Ponto",
+                  "fill": "$divider",
+                  "width": 7,
+                  "height": 7
+                },
+                {
+                  "type": "ellipse",
+                  "id": "OQln2",
+                  "name": "Ponto ativo",
+                  "fill": "$ink",
+                  "width": 9,
+                  "height": 9
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "LQXxV",
+          "name": "Espaco",
+          "width": "fill_container",
+          "height": "fill_container"
+        },
+        {
+          "type": "frame",
+          "id": "Oyozh",
+          "name": "Acoes",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": [
+            0,
+            24,
+            28,
+            24
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "id": "t8VeE1",
+              "type": "ref",
+              "ref": "YNOPv",
+              "name": "CTA",
+              "width": "fill_container",
+              "descendants": {
+                "FBgdH": {
+                  "content": "Encontrar meu imóvel"
+                }
+              }
+            },
+            {
+              "type": "text",
+              "id": "BVjJ3",
+              "name": "Entrar",
+              "fill": "$ink",
+              "content": "Já tenho conta — Entrar",
+              "fontFamily": "$font",
+              "fontSize": 16,
+              "fontWeight": "700"
+            }
+          ]
+        }
+      ]
     }
   ],
   "variables": {
