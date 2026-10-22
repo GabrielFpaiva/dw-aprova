@@ -73,8 +73,9 @@ export function Perfil({
 			<header className="topo-seguro shrink-0 rounded-b-topo bg-navy-soft">
 				<div className="relative h-32 overflow-hidden">
 					<div className="absolute top-3 left-6 flex w-5/12 flex-col gap-1.5">
+						<h1 className="sr-only">Perfil</h1>
 						{dados ? (
-							dados.nome && <h1 className="font-extrabold text-ink text-titulo-do-dialogo">{dados.nome}</h1>
+							dados.nome && <p className="font-extrabold text-ink text-titulo-do-dialogo">{dados.nome}</p>
 						) : (
 							<p aria-busy="true" className="text-apoio text-ink-mute">
 								Carregando seus dados…

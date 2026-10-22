@@ -32,6 +32,11 @@ describe('22 · Perfil', () => {
 		expect(h).toContain('Sem carteira assinada')
 	})
 
+	/** O e2e do desktop e o leitor de tela acham a tela pelo título, que o novo topo não desenha. */
+	it('o título "Perfil" segue como h1, só para o leitor de tela', () => {
+		expect(html(dados)).toContain('<h1 class="sr-only">Perfil</h1>')
+	})
+
 	it('campo nulo some e, sem nenhum dado, o cartão "Seus dados" some junto', () => {
 		const h = html({ nome: null, cpfMascarado: '', email: null, telefone: null, renda: null })
 		expect(h).not.toContain('Seus dados')
