@@ -785,6 +785,20 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   cada tecla ou Tab o navegador rola a lista tentando mostrá-los. A correção que troca o contêiner de rolagem muda o
   que fica fixo e o que o foco alcança: antes de mexer, meça foco, teclado (o `scrollY` antes e depois de cada Tab e
   tecla) e janela baixa. *#319 (task 106-B), 2ª e 3ª rodadas; voltou à rolagem interna com a roda repassada da margem.*
+- **`sizes` de foto `fill` + `object-fit: cover` pela largura da caixa.** Numa caixa retrato (100svh) ou de altura fixa,
+  o `cover` desenha a foto com `altura × proporção`, mais larga que a caixa: o `sizes` em `vw` (ou pela largura da
+  coluna) pede um candidato pequeno e a foto sai mais borrada que a crua (hero 1,98 → 1,14 px de foto por px CSS; o
+  `/duvidas` abaixo de 1). Derive o `sizes` da largura **desenhada** (`max(caixa, altura × proporção)`, com a
+  ampliação do zoom), faixa por faixa do CSS (quebra, teto do contêiner, vãos), e confira `naturalWidth / largura
+  desenhada` contra o DPR a 820, 1024 e no celular — e o teste mede a foto desenhada, não o `getBoundingClientRect` da
+  caixa. O inverso também é achado: `sizes` pelo teto do layout desde a quebra baixa o candidato 3× maior no tablet.
+  *Review da task 106.10 (`tamanhosDaFoto`, `TAMANHOS_DO_PASSO`).*
+- **Teto por `min-resolution` no `sizes`.** O navegador que não lê `resolution` cai na última faixa em qualquer densidade,
+  e ela pode pedir a foto inteira (a 3x, `414px` → 1242 → o 1920 w). O comentário diz quanto a última faixa pede na pior
+  densidade, não só "cai no X px". *Review da task 106.10, `TETO_DO_HERO_NO_CELULAR`.*
+- **Comentário com premissa numérica que decide configuração.** "Não os 60 s do padrão" quando o padrão do Next 16 é
+  14 400 s faz a conta de cota sair 1 440× errada. Número que justifica uma configuração cita a fonte (arquivo:linha
+  da dependência ou a medida). *Review da task 106.10, `next.config.ts`.*
 
 ### 6. Acessibilidade
 

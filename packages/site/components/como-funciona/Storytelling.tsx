@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Barra } from '@/components/hero/Barra'
-import { Capa } from '@/components/landing/Capa'
+import { Capa, FotoDeCapa } from '@/components/landing/Capa'
 import { FechoDaRota } from '@/components/landing/FechoDaRota'
 import { Escalona } from '@/components/motion/Escalona'
 import { RevelaImagem } from '@/components/motion/RevelaImagem'
@@ -12,6 +12,31 @@ import { emDoisTons } from '@/lib/home'
 
 const TITULO = emDoisTons('Como funciona', 'Como')
 const MODELO = emDoisTons('Você escolhe a casa. A gente acompanha o caminho.', 'Você escolhe a casa.')
+/** A foto de passo mais larga: `passo-academia.jpg`, 1400 × 933. Foto mais larga que esta reprova o
+ * teste de densidade do `Storytelling.test.tsx` a 820 px. */
+const PROPORCAO_MAIS_LARGA = 1400 / 933
+
+/** A largura em que a foto mais larga é desenhada na caixa de 400 px de altura (a partir de 820 px). */
+const DESENHADA_A_400 = Math.ceil(400 * PROPORCAO_MAIS_LARGA)
+
+/** A largura em que a foto mais larga é desenhada na caixa de 240 px de altura (abaixo de 820 px). */
+const DESENHADA_A_240 = Math.ceil(240 * PROPORCAO_MAIS_LARGA)
+
+/**
+ * A foto do passo ocupa a coluna da direita do `.lp-passos-layout` (landing.css), por faixa:
+ * - a partir de 1152 px, o `.lp-dentro` trava em 1120 e a coluna é 1120 − 420 das abas − 64 de vão = 636;
+ * - de 820 a 1151 px, o `.lp-dentro` é 100vw − 32 e a coluna é 100vw − 32 − 484 = 100vw − 516;
+ * - abaixo de 820 px, a coluna é o `.lp-dentro` inteiro (100vw − 32).
+ *
+ * Mas a `.lp-passo-foto` tem 400 px de altura a partir de 820 px, com `cover`, e as fotos são
+ * horizontais (proporção 1,42 a 1,50): onde a coluna é mais estreita que 400 × a proporção (de 820 a
+ * 1116 px), a foto é desenhada com 601 px, mais larga que a coluna. O `sizes` pede essa largura: com
+ * a coluna, a 820 px e densidade 2 o navegador pedia o de 640 w para 567 a 601 px desenhados (1,1
+ * px por px; a crua dava de 1,5 a 2,5, conforme a foto). Abaixo de 820 px a caixa tem 240 px de
+ * altura e a foto é desenhada com 361 px onde a coluna é mais estreita que isso (tela até 392 px): a
+ * 320 px e densidade 2, a coluna de 288 px pedia o de 640 w (1,78 px por px). Os passos não têm zoom.
+ */
+export const TAMANHOS_DO_PASSO = `(min-width: 1152px) 636px, (min-width: ${516 + DESENHADA_A_400}px) calc(100vw - 516px), (min-width: 820px) ${DESENHADA_A_400}px, (max-width: ${31 + DESENHADA_A_240}px) ${DESENHADA_A_240}px, calc(100vw - 32px)`
 const CORRESPONDENTE = emDoisTons(
 	COMO_FUNCIONA.correspondente,
 	'Além do corretor, a DW é correspondente da Caixa.',
@@ -150,10 +175,14 @@ export function TresPassos() {
 						))}
 					</div>
 					<div className="lp-passo-detalhe" id="passo-detalhe" role="tabpanel">
-						<div
-							className="lp-passo-foto"
-							style={{ backgroundImage: `url(${COMO_FUNCIONA.midia.passos[passoAtivo]})` }}
-						/>
+						{/* otimizada, e baixa na troca de passo, como antes (nada aquece os passos) */}
+						<div className="lp-passo-foto">
+							<FotoDeCapa
+								src={COMO_FUNCIONA.midia.passos[passoAtivo]}
+								sizes={TAMANHOS_DO_PASSO}
+								acimaDaDobra={false}
+							/>
+						</div>
 						<h3>{COMO_FUNCIONA.passos[passoAtivo].titulo}</h3>
 						<p>{COMO_FUNCIONA.passos[passoAtivo].detalhe}</p>
 					</div>

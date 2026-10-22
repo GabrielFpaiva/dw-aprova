@@ -1,13 +1,48 @@
 import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { TAMANHOS_DO_HERO } from '@/lib/capas'
 import { HOME } from '@/lib/home'
+import { FotoDeCapa } from './Capa'
 import { Hero, visibilidadeDoBotao } from './Hero'
 
 const CSS = ['landing.css', 'movimento.css']
 	.map(f => readFileSync(join(import.meta.dir, '..', '..', 'styles', f), 'utf8'))
 	.join('\n')
+
+/**
+ * Sem DOM no teste, o `useState` da `FotoDeCapa` roda num dispatcher de hooks mínimo que guarda o
+ * estado de uma "renderização" a outra (o mesmo do `CardImovel.test.tsx`).
+ */
+function rodar<P, R>(componente: (props: P) => R) {
+	const estados: unknown[] = []
+	const internos = (
+		React as unknown as { __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE: { H: unknown } }
+	).__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE
+	return (props: P): R => {
+		let i = 0
+		const anterior = internos.H
+		internos.H = {
+			useState: (inicial: unknown) => {
+				const k = i++
+				if (!(k in estados)) estados[k] = inicial
+				return [
+					estados[k],
+					(v: unknown) => {
+						estados[k] = v
+					},
+				]
+			},
+		}
+		try {
+			return componente(props)
+		} finally {
+			internos.H = anterior
+		}
+	}
+}
 
 describe('Hero', () => {
 	it('o título é o h1 que nomeia a seção, com a frase inteira para o leitor de tela', () => {
@@ -29,9 +64,20 @@ describe('Hero', () => {
 		const imgs = html.match(/<img[^>]*>/g) ?? []
 		expect(imgs).toHaveLength(1)
 		expect(imgs[0]).toContain('alt=""')
-		expect(imgs[0]).toContain(HOME.hero.foto)
 		expect(imgs[0]).toMatch(/fetchPriority="high"|fetchpriority="high"/)
 		expect(html).not.toContain('/hero/')
+	})
+
+	it('a foto sai pelo otimizador, com o srcSet de tela cheia e o preload', () => {
+		const html = renderToStaticMarkup(<Hero movimento={false} />)
+		const img = html.match(/<img[^>]*>/)?.[0] ?? ''
+		const otimizada = `/_next/image?url=${encodeURIComponent(HOME.hero.foto)}`
+		expect(img).toContain(`src="${otimizada}&amp;w=`)
+		expect(img).toMatch(/srcSet="[^"]*\/_next\/image\?url=[^"]* \d+w,/i)
+		expect(img).toContain(`sizes="${TAMANHOS_DO_HERO}"`)
+		expect(img).not.toContain(`src="${HOME.hero.foto}"`)
+		// o `preload` do next/image vira `ReactDOM.preload`, com o mesmo srcSet
+		expect(html).toMatch(/<link rel="preload"[^>]*imageSrcSet="[^"]*\/_next\/image\?url=/i)
 	})
 
 	it('sem movimento a marcação é o estado parado: sem recorte e sem deslocamento', () => {
@@ -40,6 +86,21 @@ describe('Hero', () => {
 		expect(html).toContain('clip-path:none')
 		expect(html).not.toContain('inset(')
 		expect(html).not.toMatch(/translate|scale\((?!1\))/)
+	})
+
+	it('com o otimizador fora do ar, a foto troca uma vez para a crua; um src novo volta a tentar', () => {
+		const render = rodar(FotoDeCapa)
+		type Img = React.ReactElement<{ src: string; unoptimized?: boolean; onError?: () => void }>
+		const antes = render({ src: HOME.hero.foto }) as Img
+		expect(antes.props.unoptimized).toBe(false)
+		antes.props.onError?.()
+		const depois = render({ src: HOME.hero.foto }) as Img
+		expect(depois.props).toMatchObject({ src: HOME.hero.foto, unoptimized: true })
+		// uma vez só: o erro da crua não muda nada
+		depois.props.onError?.()
+		expect((render({ src: HOME.hero.foto }) as Img).props.unoptimized).toBe(true)
+		// o passo seguinte do /como-funciona é outra foto: tenta o otimizador de novo
+		expect((render({ src: '/empreendimentos/passo-2.jpg' }) as Img).props.unoptimized).toBe(false)
 	})
 
 	it('o botão sai do foco e do clique quando o texto some', () => {

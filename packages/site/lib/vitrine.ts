@@ -1,4 +1,5 @@
 import { IMOVEIS, type Imovel } from './conteudo'
+import { fotoLiberada, IMAGENS_LIBERADAS, type ImagemLiberada } from './imagensLiberadas'
 
 /**
  * Os empreendimentos da home a partir do catálogo publicado (task 74, decisão 16 da supertask de 29/09).
@@ -44,6 +45,19 @@ function fotoValida(valor: unknown): string | null {
 	} catch {
 		return null
 	}
+}
+
+/**
+ * A foto passa pelo otimizador do Next (`/_next/image`) se for do próprio site (caminho local) ou do
+ * bucket público do projeto Supabase do build (`lib/imagensLiberadas.ts`, a mesma constante do
+ * `remotePatterns`). Qualquer outra sai crua: o otimizador recusaria o host.
+ */
+export function fotoOtimizavel(
+	url: string,
+	liberadas: readonly ImagemLiberada[] = IMAGENS_LIBERADAS,
+): boolean {
+	if (url.startsWith('/') && !url.startsWith('//')) return true
+	return fotoLiberada(url, liberadas)
 }
 
 function imovelDaVitrine(e: unknown): Imovel | null {

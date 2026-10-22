@@ -855,8 +855,6 @@ html.js-motion .lp-hero-acao:hover .lp-hero-seta {
 /* a foto da capa sem o filtro e sem o ken burns da capa antiga: o véu do pen faz o escuro */
 .lp-capa .story-hero-media {
 	z-index: -2;
-	background-size: cover;
-	background-position: center;
 	filter: none;
 	animation: none;
 }
@@ -1080,12 +1078,16 @@ html.js-motion .lp-hero-acao:hover .lp-hero-seta {
 	/* 1.2 do pen arredondado: 26,4 vira 26 e 33,6 vira 34 */
 	line-height: 26px;
 }
+/* a foto é o `next/image` `fill` de dentro: o div a posiciona e a recorta nos cantos */
 .lp-passo-foto {
+	position: relative;
+	overflow: clip;
 	height: 240px;
 	border-radius: 24px;
-	background-size: cover;
-	background-position: center;
 	transition: opacity var(--troca);
+}
+.lp-passo-foto > img {
+	object-fit: cover;
 }
 .lp-passo-detalhe h3 {
 	margin: 0;

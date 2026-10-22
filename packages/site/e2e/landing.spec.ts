@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { PNG } from 'pngjs'
-import { CAPA_DA_ROTA } from '../lib/capas'
-import { conversaSobreImovel, IMOVEIS } from '../lib/conteudo'
+import { CAPA_DA_ROTA, TAMANHOS_DO_HERO } from '../lib/capas'
+import { COMO_FUNCIONA, conversaSobreImovel, IMAGENS_CAPA, IMOVEIS } from '../lib/conteudo'
 
 /**
  * A home longa no ritmo do FIND (spec 2026-10-06) e a troca de página pela barra.
@@ -82,6 +82,31 @@ test.describe('home', () => {
 			])
 		})
 	}
+
+	// a foto do hero saiu da régua em 07/10 (`Home.stories.tsx`): o visual dela se prova aqui
+	test('a foto do hero vem do otimizador, carregada, com a barra transparente por cima', async ({ page }) => {
+		await page.goto('/?motion=0')
+		const foto = page.locator('.lp-hero-foto img')
+		await expect
+			.poll(() => foto.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
+			.toBe(true)
+		expect(await foto.evaluate((img: HTMLImageElement) => img.currentSrc)).toContain(
+			peloOtimizador(CAPA_DA_ROTA['/']),
+		)
+		expect(await foto.getAttribute('fetchpriority')).toBe('high')
+		expect(await foto.getAttribute('sizes')).toBe(TAMANHOS_DO_HERO)
+		const barra = page.locator('.barra')
+		await expect(barra).not.toHaveAttribute('data-rolada')
+		expect(await barra.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
+		// a foto cobre o hero inteiro, sem faixa vazia por baixo da barra
+		const [caixaFoto, caixaHero] = await Promise.all([
+			foto.evaluate(el => el.getBoundingClientRect().toJSON()),
+			page.locator('.lp-hero').evaluate(el => el.getBoundingClientRect().toJSON()),
+		])
+		expect(caixaFoto.top).toBeLessThanOrEqual(caixaHero.top)
+		expect(caixaFoto.width).toBeGreaterThanOrEqual(caixaHero.width)
+		expect(caixaFoto.height).toBeGreaterThanOrEqual(caixaHero.height)
+	})
 
 	test('o hero mostra o título, o subtítulo e o botão, e a barra é a branca', async ({ page }) => {
 		await page.goto('/')
@@ -500,27 +525,166 @@ async function rolagemPorQuadro(page: Page, ms: number): Promise<number[]> {
 	)
 }
 
-test.describe('as fotos e a rolagem das rotas internas', () => {
-	test('a foto de capa das outras rotas já está baixada antes do clique', async ({ page }) => {
-		await page.goto('/colaboradores')
-		const outras = Object.entries(CAPA_DA_ROTA).flatMap(([href, url]) =>
-			href === '/colaboradores' ? [] : [url],
-		)
+/** O começo da URL que o otimizador do Next serve para a foto (qualquer largura). */
+const peloOtimizador = (foto: string) => `/_next/image?url=${encodeURIComponent(foto)}`
+
+/**
+ * A barra aquece o mesmo `srcSet`/`sizes` da capa (`lib/capas.ts`): na troca pela barra, a capa da
+ * rota nova sai do cache da página, sem pedido novo ao otimizador. Nas duas telas, porque o
+ * candidato muda com a largura e a densidade (≈1200 w no celular DPR 3, 1920 w no desktop):
+ * aquecer outro candidato que o da capa faria o clique pedir a foto de novo.
+ */
+for (const tela of [
+	{ width: 390, height: 844, dpr: 3 },
+	{ width: 1440, height: 900, dpr: 1 },
+]) {
+	test.describe(`a capa aquecida em ${tela.width}px DPR ${tela.dpr}`, () => {
+		test.use({ viewport: { width: tela.width, height: tela.height }, deviceScaleFactor: tela.dpr })
+
+		test('a foto de capa das outras rotas já está baixada antes do clique, e o clique não a pede de novo', async ({
+			page,
+		}) => {
+			await page.goto('/colaboradores')
+			await page.waitForLoadState('load')
+			const outras = Object.entries(CAPA_DA_ROTA).flatMap(([href, foto]) =>
+				href === '/colaboradores' ? [] : [peloOtimizador(foto)],
+			)
+			await expect
+				.poll(() =>
+					page.evaluate(
+						prefixos =>
+							prefixos.filter(prefixo =>
+								performance
+									.getEntriesByType('resource')
+									.some(
+										e =>
+											new URL(e.name).pathname + new URL(e.name).search.split('&')[0] === prefixo &&
+											(e as PerformanceResourceTiming).responseEnd > 0,
+									),
+							),
+						outras,
+					),
+				)
+				.toEqual(outras)
+
+			const capaDuvidas = peloOtimizador(CAPA_DA_ROTA['/duvidas'])
+			const pedidos: string[] = []
+			page.on('request', pedido => {
+				if (pedido.url().includes(capaDuvidas)) pedidos.push(pedido.url())
+			})
+			// no celular os links da barra ficam escondidos (`.barra nav` só aparece a partir de 820px):
+			// o clique vai direto ao `Link`, que faz a mesma navegação pelo cliente
+			await page
+				.getByRole('navigation', { name: 'Seções', includeHidden: true })
+				.getByRole('link', { name: 'Dúvidas', exact: true, includeHidden: true })
+				.dispatchEvent('click')
+			await expect(page).toHaveURL(/\/duvidas$/)
+			const capa = page.locator('main:has(#duvidas-titulo) .lp-capa .story-hero-media img')
+			await expect
+				.poll(() => capa.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
+				.toBe(true)
+			expect(await capa.evaluate((img: HTMLImageElement) => img.currentSrc)).toContain(capaDuvidas)
+			expect(pedidos).toEqual([])
+		})
+	})
+}
+
+/** Otimizador fora do ar ou cota da Vercel estourada: a foto troca para a crua, uma vez (F-6). */
+test.describe('com o otimizador de imagens fora do ar', () => {
+	for (const [rota, seletor, crua] of [
+		['/?motion=0', '.lp-hero-foto img', CAPA_DA_ROTA['/']],
+		['/colaboradores', '.lp-capa .story-hero-media img', CAPA_DA_ROTA['/colaboradores']],
+	] as const) {
+		test(`${rota}: a capa pede a foto crua e carrega`, async ({ page }) => {
+			await page.route('**/_next/image**', pedido => pedido.fulfill({ status: 500, body: '' }))
+			await page.goto(rota)
+			const foto = page.locator(seletor)
+			await expect
+				.poll(() =>
+					foto.evaluate((img: HTMLImageElement) => ({
+						completa: img.complete && img.naturalWidth > 0,
+						crua: new URL(img.currentSrc || img.src).pathname,
+					})),
+				)
+				.toEqual({ completa: true, crua })
+		})
+	}
+
+	// o card da vitrine fixa (fotos locais, sem a API): `FotoDoCard` troca para a crua do mesmo jeito
+	test('um card de imóvel pede a foto crua e carrega', async ({ page }) => {
+		await page.route('**/_next/image**', pedido => pedido.fulfill({ status: 500, body: '' }))
+		await page.goto('/?motion=0')
+		const [imovel] = IMOVEIS
+		const foto = page
+			.getByRole('region', { name: /Empreendimentos/ })
+			.getByRole('link', { name: new RegExp(imovel.nome) })
+			.locator('.imovel-foto img')
+		await foto.scrollIntoViewIfNeeded()
 		await expect
 			.poll(() =>
-				page.evaluate(
-					urls =>
-						urls.filter(url =>
-							performance
-								.getEntriesByType('resource')
-								.some(e => e.name.endsWith(url) && (e as PerformanceResourceTiming).responseEnd > 0),
-						),
-					outras,
-				),
+				foto.evaluate((img: HTMLImageElement) => ({
+					completa: img.complete && img.naturalWidth > 0,
+					crua: new URL(img.currentSrc || img.src).pathname,
+				})),
 			)
-			.toEqual(outras)
+			.toEqual({ completa: true, crua: imovel.foto })
+	})
+})
+
+/** Os passos do /como-funciona e o /contato também saem pelo otimizador (F-1, F-7). */
+test.describe('as outras fotos otimizadas', () => {
+	const carregada = (img: HTMLImageElement) => ({
+		completa: img.complete && img.naturalWidth > 0,
+		atual: img.currentSrc,
 	})
 
+	test('o passo do /como-funciona vem do otimizador, e o seguinte baixa na troca de passo', async ({
+		page,
+	}) => {
+		await page.goto('/como-funciona?motion=0')
+		const foto = page.locator('.lp-passo-foto img')
+		await foto.scrollIntoViewIfNeeded()
+		await expect
+			.poll(async () => {
+				const { completa, atual } = await foto.evaluate(carregada)
+				return completa && atual.includes(peloOtimizador(COMO_FUNCIONA.midia.passos[0]))
+			})
+			.toBe(true)
+		const pedidos: string[] = []
+		page.on('request', pedido => {
+			if (pedido.url().includes(peloOtimizador(COMO_FUNCIONA.midia.passos[1]))) pedidos.push(pedido.url())
+		})
+		await page.getByRole('tab').nth(1).click()
+		await expect
+			.poll(async () => {
+				const { completa, atual } = await foto.evaluate(carregada)
+				return completa && atual.includes(peloOtimizador(COMO_FUNCIONA.midia.passos[1]))
+			})
+			.toBe(true)
+		expect(pedidos).toHaveLength(1)
+	})
+
+	test('a capa do /contato vem do otimizador, com o filtro e o ken burns no div', async ({ page }) => {
+		await page.goto('/contato')
+		const midia = page.locator('.captura-hero .story-hero-media')
+		const foto = midia.locator('img')
+		await expect
+			.poll(async () => {
+				const { completa, atual } = await foto.evaluate(carregada)
+				return completa && atual.includes(peloOtimizador(IMAGENS_CAPA[1]))
+			})
+			.toBe(true)
+		const estilo = await midia.evaluate(el => {
+			const s = getComputedStyle(el)
+			return { filtro: s.filter, animacao: s.animationName }
+		})
+		expect(estilo.filtro).not.toBe('none')
+		expect(estilo.animacao).toBe('story-ken-burns')
+		expect(await foto.evaluate(img => getComputedStyle(img).objectFit)).toBe('cover')
+	})
+})
+
+test.describe('as fotos e a rolagem das rotas internas', () => {
 	test('trocar de rota pela barra ainda volta ao topo na hora, sem rolar', async ({ page }) => {
 		await page.goto('/duvidas')
 		await page.goto('/colaboradores')
@@ -609,10 +773,14 @@ const luminancia = ([r, g, b]: number[]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 
 async function contrasteSobreFoto(page: Page, secao: string, alvos: { seletor: string; minimo: number }[]) {
 	await page.locator(secao).evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }))
 	await page.waitForLoadState('networkidle')
-	await page.evaluate(async sel => {
+	// a foto do hero e das capas é `img` (`FotoDeCapa`): sem ela carregada, o contraste seria medido
+	// sobre o navy da textura e passaria à toa
+	const semFoto = await page.evaluate(async sel => {
 		const imgs = [...document.querySelectorAll<HTMLImageElement>(`${sel} img`)]
 		await Promise.all(imgs.map(img => img.decode().catch(() => undefined)))
+		return imgs.filter(img => !img.complete || img.naturalWidth === 0).map(img => img.currentSrc || img.src)
 	}, secao)
+	expect(semFoto).toEqual([])
 	const medidas = await page.evaluate(
 		lista =>
 			lista.map(({ seletor }) => {
