@@ -60,10 +60,10 @@ export const ITEM_TILE_ALLOWLIST: Record<string, { x: number; y: number; why: st
 		{ x: 180, y: 180, why: '21/10: logo nova da #310 só no código; o Gabriel decidiu não redesenhar no pen' },
 	],
 	/** Task 113: as páginas 2 e 3 do carrossel da 01 são cópias da `vHulV`, com a mesma logo antiga no pen. */
-	w4p1X: [
+	pRSFT: [
 		{ x: 180, y: 60, why: '21/10: logo nova da #310 só no código; o Gabriel decidiu não redesenhar no pen' },
 	],
-	idfI5: [
+	w6Bdw: [
 		{ x: 180, y: 60, why: '21/10: logo nova da #310 só no código; o Gabriel decidiu não redesenhar no pen' },
 	],
 }

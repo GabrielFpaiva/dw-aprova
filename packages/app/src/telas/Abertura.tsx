@@ -48,7 +48,7 @@ function focoDeTeclado(evento: FocusEvent<HTMLElement>): boolean {
 }
 
 /**
- * 01 · Abertura (`vHulV`, e as páginas 2 e 3 do carrossel, `w4p1X` e `idfI5`) e a variante com o aviso da sessão que
+ * 01 · Abertura (`vHulV`, e as páginas 2 e 3 do carrossel, `pRSFT` e `w6Bdw`) e a variante com o aviso da sessão que
  * terminou (`qBToN`). "Já tenho conta — Entrar" leva ao
  * mesmo caminho: desde a frente 1 quem já tem cadastro também entra pelo CPF e pelo código.
  *

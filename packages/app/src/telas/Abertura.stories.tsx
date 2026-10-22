@@ -12,11 +12,11 @@ export default meta
 export const Padrao: StoryObj<typeof Abertura> = { parameters: { fidelity: { pen: 'vHulV' } } }
 export const PaginaDosDocumentos: StoryObj<typeof Abertura> = {
 	args: { paginaInicial: 1 },
-	parameters: { fidelity: { pen: 'w4p1X' } },
+	parameters: { fidelity: { pen: 'pRSFT' } },
 }
 export const PaginaDoCorretor: StoryObj<typeof Abertura> = {
 	args: { paginaInicial: 2 },
-	parameters: { fidelity: { pen: 'idfI5' } },
+	parameters: { fidelity: { pen: 'w6Bdw' } },
 }
 export const SessaoTerminou: StoryObj<typeof Abertura> = {
 	args: { aviso: 'Sua sessão terminou. Entre de novo com o seu CPF.' },

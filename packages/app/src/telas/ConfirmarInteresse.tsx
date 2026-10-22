@@ -1,4 +1,4 @@
-import { Bell } from 'lucide-react'
+import { Bell } from '@phosphor-icons/react'
 import { type KeyboardEvent, useEffect, useId, useRef } from 'react'
 import type { PreferenciaAndar } from '../api/tipos'
 import { OPCOES_DE_ANDAR } from '../lib/interesse'
