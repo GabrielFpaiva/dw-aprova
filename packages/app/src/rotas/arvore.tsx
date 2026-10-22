@@ -11,8 +11,10 @@ import type { JSX } from 'react'
 import { CHAVES, type Contexto } from '../contexto'
 import { fluxo } from '../entrada/fluxo'
 import { codigoDoLink } from '../lib/link'
+import { movimentoReduzidoAgora } from '../lib/movimento'
 import { agirNoErro } from '../lib/navegacao'
 import { rotaDaTela } from '../lib/telas'
+import { tiposParaORoteador } from '../lib/transicoes'
 import { TelaDeErro } from '../telas/Erro'
 import { Provisoria } from '../telas/Provisoria'
 import { RotaDaMinhaCompra, RotaDoPerfil, RotaDosMeusDocumentos } from './compra'
@@ -201,6 +203,8 @@ export function criarRouterDoApp(contexto: Contexto, teste?: { history: RouterHi
 		routeTree: raiz.addChildren(Object.values(rotas)),
 		context: contexto,
 		defaultPreload: false,
+		// task 111: cada navegação diz como a tela troca (aba, avançar, voltar), e o `estilos.css` anima o tipo
+		defaultViewTransition: { types: tiposParaORoteador(movimentoReduzidoAgora) },
 		...(teste ? { history: teste.history, isServer: false, origin: 'http://localhost' } : {}),
 	})
 }
