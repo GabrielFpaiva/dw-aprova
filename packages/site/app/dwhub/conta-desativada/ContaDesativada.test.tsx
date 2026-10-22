@@ -157,6 +157,24 @@ describe('conta desativada · a tela', () => {
 		expect(html).not.toContain('Fale com o gerente para reativar.')
 	})
 
+	/**
+	 * Só `desativada` sabe da desativação: a lateral e o ícone da faixa "Você entrou como" não a afirmam
+	 * quando a leitura falhou ou ainda não voltou (C-C12). Com a conta desativada, seguem as do pen (uhLJl).
+	 */
+	for (const situacao of ['falha', 'carregando'] as const)
+		it(`${situacao}: a lateral e o ícone não afirmam a conta desativada`, () => {
+			const html = render({ situacao })
+			expect(html).not.toContain('Com a conta desativada')
+			expect(html).not.toContain('Quem libera o acesso é o Gerente da equipe.')
+			expect(html).not.toContain('lucide-user-x')
+		})
+
+	it('desativada: a lateral e o ícone são os da conta desativada', () => {
+		const html = render()
+		expect(html).toContain('Com a conta desativada, nenhuma tela do Hub abre.')
+		expect(html).toContain('lucide-user-x')
+	})
+
 	/** Um botão por `<button>`: a variante e o rótulo de cada um, na ordem da tela. */
 	const botoes = (html: string) =>
 		[

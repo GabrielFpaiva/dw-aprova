@@ -1,4 +1,4 @@
-import { LogOut, RotateCw, UserX } from 'lucide-react'
+import { LogOut, RotateCw, UserRound, UserX } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { Botao } from '../../../components/hub/Botao'
 import '../../../components/hub/catalogo.css'
@@ -17,6 +17,18 @@ export type AcaoDoAviso = 'sair' | 'tentar'
 export type RumoDoAviso = { ir: string } | { mostrar: 'desativada' | 'falha'; email: string | null }
 
 const LOGIN = '/dwhub/login'
+
+/** A lateral do pen (uhLJl): só a conta confirmada desativada a mostra. */
+const LATERAL_DESATIVADA = {
+	titulo: 'Quem libera o acesso é o Gerente da equipe.',
+	subtitulo: 'Com a conta desativada, nenhuma tela do Hub abre.',
+}
+
+/** Sem a resposta da API (`carregando`, `falha`) a tela não afirma a desativação: a lateral é a do login. */
+const LATERAL_SEM_SABER = {
+	titulo: 'O painel de quem toca a venda do começo ao fim.',
+	subtitulo: 'Leads, clientes, negociações, financiamento e estoque no mesmo lugar.',
+}
 
 /**
  * O que fazer com a leitura de `/equipe/me` do aviso (C-C12): reativada vai à tela de onde a pessoa veio
@@ -106,6 +118,7 @@ export function ContaDesativada({
 	useEffect(() => {
 		if (focarTitulo) titulo.current?.focus({ preventScroll: true })
 	}, [focarTitulo])
+	const lateral = situacao === 'desativada' ? LATERAL_DESATIVADA : LATERAL_SEM_SABER
 	const botaoSair = (
 		<Botao
 			// na falha, o primário é tentar de novo e o "Sair" passa a secundário
@@ -120,10 +133,7 @@ export function ContaDesativada({
 	)
 
 	return (
-		<AuthLayout
-			tituloLateral="Quem libera o acesso é o Gerente da equipe."
-			subtituloLateral="Com a conta desativada, nenhuma tela do Hub abre."
-		>
+		<AuthLayout tituloLateral={lateral.titulo} subtituloLateral={lateral.subtitulo}>
 			{situacao === 'carregando' ? (
 				<>
 					<p className="sp-carregando" role="status">
@@ -157,7 +167,8 @@ export function ContaDesativada({
 						{email ? (
 							<div className="sp-aviso cd-aviso">
 								<span className="sp-aviso-icone">
-									<UserX size={20} />
+									{/* o "x" afirma a desativação: só com a conta confirmada desativada */}
+									{situacao === 'desativada' ? <UserX size={20} /> : <UserRound size={20} />}
 								</span>
 								<div className="sp-aviso-texto">
 									<strong>Você entrou como</strong>
