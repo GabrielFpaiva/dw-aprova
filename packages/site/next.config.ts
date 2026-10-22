@@ -1,6 +1,23 @@
 import type { NextConfig } from 'next'
+import { IMAGENS_LIBERADAS } from './lib/imagensLiberadas'
 
 const nextConfig: NextConfig = {
+	images: {
+		// o bucket público dos empreendimentos do projeto Supabase do build; vazio sem a variável
+		// (as fotos da vitrine saem cruas, ver `fotoOtimizavel`). A constante é a mesma que ela lê.
+		remotePatterns: [...IMAGENS_LIBERADAS],
+		// cada variante fica um dia no cache do otimizador, e não os 60 s do padrão
+		minimumCacheTTL: 86400,
+	},
+	// as fotos cruas de /empreendimentos/* servem o otimizador, o OG da campanha e o fallback do `onError`
+	async headers() {
+		return [
+			{
+				source: '/empreendimentos/:path*',
+				headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }],
+			},
+		]
+	},
 	env: {
 		// A Vercel só expõe `NEXT_PUBLIC_VERCEL_ENV` se a opção "Automatically expose System
 		// Environment Variables" estiver ligada no projeto; `VERCEL_ENV` (só no servidor) sempre
