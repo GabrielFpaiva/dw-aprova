@@ -1,5 +1,5 @@
 export { DespachoDeNotificacoes, definirDespacho, despacharNotificacoes } from './despacho'
-export { emailDaNotificacao } from './email'
+export { emailDaNotificacao, emailDoLembrete } from './email'
 export {
 	type EstadoEmail,
 	FREQUENCIAS_EMAIL,

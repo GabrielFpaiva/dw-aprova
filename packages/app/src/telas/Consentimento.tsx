@@ -1,18 +1,13 @@
 import { Aviso } from '../ui/Aviso'
 import { Botao } from '../ui/Botao'
-import { CaixaDeMarcar } from '../ui/CaixaDeMarcar'
-import { LinhaDeErro } from '../ui/LinhaDeErro'
 import { Apoio, Tela, Titulo } from '../ui/Tela'
 
 type Props = {
-	marcado: boolean
-	aoMarcar: (marcado: boolean) => void
 	aoAutorizar: () => void
 	aoVoltar: () => void
 	urlDosTermos: string
 	/** "Os termos mudaram…" (`TERMOS_DESATUALIZADOS`, variante `q8S1BS`): o aviso toma o lugar da intro. */
 	aviso?: string
-	erro?: string
 }
 
 const ITENS = [
@@ -21,16 +16,8 @@ const ITENS = [
 	['Seus dados', 'Ficam protegidos e só são usados no seu atendimento pela DW.'],
 ] as const
 
-/** 03 · Consentimento (`oG4QT`). O aceite vai à API com a versão dos termos, na identificação. */
-export function Consentimento({
-	marcado,
-	aoMarcar,
-	aoAutorizar,
-	aoVoltar,
-	urlDosTermos,
-	aviso,
-	erro,
-}: Props) {
+/** 03 · Consentimento (`oG4QT`). O clique em "Continuar" é o aceite, e vai à API com a versão dos termos, na identificação. */
+export function Consentimento({ aoAutorizar, aoVoltar, urlDosTermos, aviso }: Props) {
 	return (
 		<Tela
 			voltar={aoVoltar}
@@ -44,7 +31,7 @@ export function Consentimento({
 			gapDasAcoes="gap-3.5"
 			acoes={
 				<>
-					<Botao onClick={aoAutorizar}>Autorizar e continuar</Botao>
+					<Botao onClick={aoAutorizar}>Continuar</Botao>
 					<a
 						href={urlDosTermos}
 						target="_blank"
@@ -71,10 +58,9 @@ export function Consentimento({
 					))}
 				</dl>
 				<div className="h-px bg-divider" />
-				<CaixaDeMarcar marcado={marcado} aoMarcar={aoMarcar} className="pt-1.5">
+				<p className="pt-1.5 text-apoio text-ink">
 					Autorizo o uso do meu CPF para me identificar e mostrar os imóveis da DW.
-				</CaixaDeMarcar>
-				{erro && <LinhaDeErro>{erro}</LinhaDeErro>}
+				</p>
 			</div>
 		</Tela>
 	)

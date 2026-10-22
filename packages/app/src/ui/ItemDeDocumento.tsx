@@ -1,12 +1,12 @@
-import { FileCheck, FileText, FileWarning, IdCard, type LucideIcon } from 'lucide-react'
+import { CheckCircle, FileText, FileX, type Icon, IdentificationCard } from '@phosphor-icons/react'
 
 export type TomDoDocumento = 'falta' | 'devolvido' | 'revisao' | 'aprovado'
 
-const TOM: Record<TomDoDocumento, { caixa: string; cor: string; icone: LucideIcon }> = {
+const TOM: Record<TomDoDocumento, { caixa: string; cor: string; icone: Icon }> = {
 	falta: { caixa: 'bg-surface-warm', cor: 'text-ink-soft', icone: FileText },
-	devolvido: { caixa: 'bg-warn-soft', cor: 'text-warn-text', icone: FileWarning },
+	devolvido: { caixa: 'bg-warn-soft', cor: 'text-warn-text', icone: FileX },
 	revisao: { caixa: 'bg-navy-soft', cor: 'text-navy', icone: FileText },
-	aprovado: { caixa: 'bg-green-soft', cor: 'text-green-dark', icone: FileCheck },
+	aprovado: { caixa: 'bg-green-soft', cor: 'text-green-dark', icone: CheckCircle },
 }
 
 /**
@@ -26,10 +26,10 @@ export function ItemDeDocumento({
 	tom: TomDoDocumento
 	identidade?: boolean
 	/** O ícone que o desenho pede no lugar do do tom (o resumo da 05F: `id-card`, `file-text`, `house`). */
-	icone?: LucideIcon
+	icone?: Icon
 }) {
 	const { caixa, cor, icone } = TOM[tom]
-	const Icone = iconeProprio ?? (identidade && tom === 'devolvido' ? IdCard : icone)
+	const Icone = iconeProprio ?? (identidade && tom === 'devolvido' ? IdentificationCard : icone)
 	return (
 		<div className="flex items-center gap-3.25">
 			<span className={`flex size-11.5 shrink-0 items-center justify-center rounded-xl ${caixa}`}>

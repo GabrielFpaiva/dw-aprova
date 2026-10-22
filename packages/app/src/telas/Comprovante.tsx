@@ -1,4 +1,4 @@
-import { Camera, Droplet, FolderOpen, Phone, Receipt, Zap } from 'lucide-react'
+import { Camera, Drop, FolderOpen, Lightning, Phone, Receipt } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import { CartaoDeDocumento } from '../ui/CartaoDeDocumento'
 import { Dica } from '../ui/Dica'
@@ -78,8 +78,8 @@ export function Comprovante({
 				/>
 				<h2 className="font-bold text-campo text-ink leading-item">Serve qualquer uma destas</h2>
 				<div className="flex flex-col gap-2.5">
-					<Dica icone={Droplet}>Conta de água</Dica>
-					<Dica icone={Zap}>Conta de luz</Dica>
+					<Dica icone={Drop}>Conta de água</Dica>
+					<Dica icone={Lightning}>Conta de luz</Dica>
 					<Dica icone={Phone}>Conta de telefone ou internet</Dica>
 					<Dica icone={Receipt}>Contrato de aluguel registrado</Dica>
 				</div>

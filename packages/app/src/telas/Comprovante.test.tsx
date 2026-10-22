@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { CaretRight } from '@phosphor-icons/react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Comprovante } from './Comprovante'
 
@@ -28,7 +29,9 @@ describe('05E · Comprovante: o cartão é informativo, as ações são as duas 
 
 	it('só as duas opções levam seta: o cartão não tem a dele', () => {
 		const html = renderToStaticMarkup(<Comprovante {...base} />)
-		expect(html.match(/lucide-chevron-right/g)).toHaveLength(2)
+		const seta = renderToStaticMarkup(<CaretRight weight="bold" />).match(/<path d="[^"]+"/)?.[0]
+		expect(seta).toBeDefined()
+		expect(html.split(seta as string)).toHaveLength(3)
 	})
 
 	it('enviando: as duas opções ficam ocupadas e dizem "Enviando…"; o cartão não', () => {

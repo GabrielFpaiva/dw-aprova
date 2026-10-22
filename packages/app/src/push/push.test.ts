@@ -7,6 +7,7 @@ function montar(
 		permissao?: 'concedida' | 'negada' | 'perguntar'
 		perguntado?: boolean
 		falha?: boolean
+		plataforma?: 'ANDROID' | 'WEB'
 	} = {},
 ) {
 	const chamadas: string[] = []
@@ -14,6 +15,7 @@ function montar(
 	let aoToque: () => void = () => {}
 	let registros = 0
 	const plugin: PluginDePush = {
+		plataforma: o.plataforma ?? 'ANDROID',
 		permissao: async () => {
 			if (o.falha) throw new Error('sem firebase')
 			return o.permissao ?? 'concedida'
@@ -38,7 +40,8 @@ function montar(
 			return plugin
 		},
 		api: {
-			registrarDispositivo: async t => void chamadas.push(`registrar ${t}`),
+			registrarDispositivo: async (t, plataforma) =>
+				void chamadas.push(plataforma === 'ANDROID' ? `registrar ${t}` : `registrar ${t} ${plataforma}`),
 			removerDispositivo: async t => void chamadas.push(`remover ${t}`),
 		},
 		lembrete: {
@@ -141,12 +144,22 @@ describe('Push', () => {
 		expect(await push.deveOferecer()).toBe(false)
 	})
 
-	it('a flag de build e a plataforma nativa, as duas: sem uma delas, desligado', () => {
-		expect(pushLigado({ VITE_PUSH: 'true' }, true)).toBe(true)
-		expect(pushLigado({ VITE_PUSH: 'true' }, false)).toBe(false)
-		expect(pushLigado({}, true)).toBe(false)
-		expect(pushLigado({ VITE_PUSH: '1' }, true)).toBe(false)
-		expect(pushLigado({ VITE_PUSH: 'false' }, true)).toBe(false)
+	it('a flag de build e um lugar que recebe push (nativo ou navegador com suporte): sem um deles, desligado', () => {
+		const nativo = { nativo: true, webSuporta: false }
+		const web = { nativo: false, webSuporta: true }
+		const nenhum = { nativo: false, webSuporta: false }
+		expect(pushLigado({ VITE_PUSH: 'true' }, nativo)).toBe(true)
+		expect(pushLigado({ VITE_PUSH: 'true' }, web)).toBe(true)
+		expect(pushLigado({ VITE_PUSH: 'true' }, nenhum)).toBe(false)
+		expect(pushLigado({}, nativo)).toBe(false)
+		expect(pushLigado({ VITE_PUSH: '1' }, web)).toBe(false)
+		expect(pushLigado({ VITE_PUSH: 'false' }, nativo)).toBe(false)
+	})
+
+	it('registra o aparelho com a plataforma do plugin', async () => {
+		const { push, chamadas } = montar({ plataforma: 'WEB' })
+		await push.iniciar()
+		expect(chamadas).toContain('registrar tk1 WEB')
 	})
 
 	/**

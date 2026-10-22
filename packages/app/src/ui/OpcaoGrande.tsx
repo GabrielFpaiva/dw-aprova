@@ -1,4 +1,4 @@
-import { ChevronRight, type LucideIcon } from 'lucide-react'
+import { CaretRight, type Icon } from '@phosphor-icons/react'
 
 /**
  * `C2 · Opcao Grande` (`NVas6`): o cartão que se toca, com o ícone de 26 numa caixa `green-soft` de 54 (raio 15 no pen,
@@ -14,7 +14,7 @@ export function OpcaoGrande({
 	bloqueado = false,
 	descritoPor,
 }: {
-	icone: LucideIcon
+	icone: Icon
 	titulo: string
 	apoio: string
 	aoTocar: () => void
@@ -46,7 +46,7 @@ export function OpcaoGrande({
 					{ocupado && andamento ? andamento : apoio}
 				</span>
 			</span>
-			<ChevronRight size={22} aria-hidden="true" className="shrink-0 text-ink-mute" />
+			<CaretRight weight="bold" size={22} aria-hidden="true" className="shrink-0 text-ink-mute" />
 		</button>
 	)
 }

@@ -1,4 +1,4 @@
-import { Briefcase, HandCoins, Layers } from 'lucide-react'
+import { Briefcase, Coins, Stack } from '@phosphor-icons/react'
 import type { EstadoCivil, TipoRenda } from '../api/tipos'
 import { ESTADOS_CIVIS, TEXTO_ESCOLHA_ANTES_O_ESTADO_CIVIL } from '../lib/estadoCivil'
 import { CampoDeEscolha } from '../ui/CampoDeEscolha'
@@ -16,13 +16,13 @@ const OPCOES: { tipo: TipoRenda; icone: typeof Briefcase; titulo: string; apoio:
 	},
 	{
 		tipo: 'INFORMAL',
-		icone: HandCoins,
+		icone: Coins,
 		titulo: 'Sem carteira assinada',
 		apoio: 'Trabalho por conta própria ou faço bicos',
 	},
 	{
 		tipo: 'FORMAL_E_INFORMAL',
-		icone: Layers,
+		icone: Stack,
 		titulo: 'As duas',
 		apoio: 'Tenho carteira e também uma renda por fora',
 	},

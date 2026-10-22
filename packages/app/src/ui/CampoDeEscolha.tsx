@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react'
+import { CaretDown } from '@phosphor-icons/react'
 import { useId } from 'react'
 
 type Props<V extends string> = {
@@ -50,7 +50,7 @@ export function CampoDeEscolha<V extends string>({
 						</option>
 					))}
 				</select>
-				<ChevronDown
+				<CaretDown weight="bold"
 					size={22}
 					aria-hidden="true"
 					className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-ink-mute"
