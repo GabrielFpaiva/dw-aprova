@@ -33,7 +33,10 @@ function TelaDaCompra({ aoIr, children }: Comum & { children: ReactNode }) {
 			<div data-rola className="flex min-h-0 flex-1 flex-col overflow-y-auto">
 				<header className="shrink-0 rounded-b-topo bg-green-soft">
 					<div className="relative h-32 overflow-hidden">
-						<h1 className="absolute top-4 left-6 font-extrabold text-boas-vindas text-ink">Minha compra</h1>
+						{/* a margem do mascote: a 390 cabe numa linha, como no pen; mais estreito, quebra e não passa por baixo dele */}
+						<h1 className="relative z-10 mr-36 break-words pt-4 pl-6 font-extrabold text-boas-vindas text-ink">
+							Minha compra
+						</h1>
 						<img
 							src="/mascote/corretor-pasta.png"
 							alt=""
@@ -193,13 +196,14 @@ export function MinhaCompraNegociacao(p: PropsDaNegociacao) {
 		<TelaDaCompra aoIr={p.aoIr}>
 			<div className="relative -mt-8.5 flex flex-col gap-3 px-6 pb-4">
 				<section className={CARTAO_SOBRE_O_TOPO}>
-					<div className="flex items-center justify-between">
-						<span className="flex items-center gap-1.5 rounded-full bg-green-soft px-3 py-1.5 font-bold text-aba text-green-dark">
+					{/* no telefone estreito, a data quebra e a pílula fica numa linha */}
+					<div className="flex items-center justify-between gap-2">
+						<span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-green-soft px-3 py-1.5 font-bold text-aba text-green-dark">
 							<CheckCircle size={20} aria-hidden="true" />
 							Imóvel ativo
 						</span>
 						{p.negociacao.atualizadoEm && (
-							<span className="font-semibold text-aba text-ink-soft leading-corrido">
+							<span className="text-right font-semibold text-aba text-ink-soft leading-corrido">
 								Atualizado em {diaEMes(p.negociacao.atualizadoEm)}
 							</span>
 						)}
