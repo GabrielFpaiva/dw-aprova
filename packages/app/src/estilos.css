@@ -79,15 +79,6 @@ body,
 	padding-bottom: env(safe-area-inset-bottom);
 }
 
-/*
- * O CTA do pen (`C2 · Botao`, 342 × 60): o degradê lima → verde a 120° no espaço normalizado do quadro. Levado a
- * pixels num botão de 342 × 60, o eixo fica a 197° do CSS (quase vertical: o verde embaixo e à esquerda), e as cores
- * puras ficam a 13% e 89% da linha do CSS (medido no alvo exportado da `cRRk4`).
- */
-.bg-cta {
-	background-image: linear-gradient(197deg, #97d700 13%, #2e9d45 89%);
-}
-
 /* Os tamanhos do pen que só o explorar, o detalhe e o interesse usam (PR E). */
 @theme {
 	--text-preco: 36px;

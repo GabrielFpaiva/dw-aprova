@@ -53,25 +53,15 @@ export function RotaDaAbertura({ aviso }: { aviso?: 'sessao' }): JSX.Element {
 
 export function RotaDoConsentimento({ termos }: { termos?: 'mudaram' }): JSX.Element {
 	const navegar = useNavigate()
-	const { aceite } = useFluxo()
-	const [marcado, setMarcado] = useState(aceite)
-	const [erro, setErro] = useState<string>()
 	return (
 		<Consentimento
-			marcado={marcado}
-			aoMarcar={m => {
-				setMarcado(m)
-				setErro(undefined)
-			}}
 			aoAutorizar={() => {
-				if (!marcado) return setErro('Marque a caixa para autorizar.')
 				fluxo.aceitar()
 				void navegar({ to: '/cpf' })
 			}}
 			aoVoltar={() => void navegar({ to: '/abertura' })}
 			urlDosTermos={`${import.meta.env.VITE_SITE_URL ?? ''}/termos`}
 			aviso={termos === 'mudaram' ? AVISO_DOS_TERMOS : undefined}
-			erro={erro}
 		/>
 	)
 }
