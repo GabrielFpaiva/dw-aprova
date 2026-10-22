@@ -793,6 +793,9 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   desenhada` contra o DPR a 820, 1024 e no celular — e o teste mede a foto desenhada, não o `getBoundingClientRect` da
   caixa. O inverso também é achado: `sizes` pelo teto do layout desde a quebra baixa o candidato 3× maior no tablet.
   *Review da task 106.10 (`tamanhosDaFoto`, `TAMANHOS_DO_PASSO`).*
+- **Teto por `min-resolution` no `sizes`.** O navegador que não lê `resolution` cai na última faixa em qualquer densidade,
+  e ela pode pedir a foto inteira (a 3x, `414px` → 1242 → o 1920 w). O comentário diz quanto a última faixa pede na pior
+  densidade, não só "cai no X px". *Review da task 106.10, `TETO_DO_HERO_NO_CELULAR`.*
 - **Comentário com premissa numérica que decide configuração.** "Não os 60 s do padrão" quando o padrão do Next 16 é
   14 400 s faz a conta de cota sair 1 440× errada. Número que justifica uma configuração cita a fonte (arquivo:linha
   da dependência ou a medida). *Review da task 106.10, `next.config.ts`.*
