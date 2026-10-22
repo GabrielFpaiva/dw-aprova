@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conta desativada no Hub</title>
+<style>
+:root { --fundo: #fbfaf8; --texto: #1d1c1a; --suave: #6b6862; --linha: #e4e1db; --cartao: #ffffff; --destaque: #8a4b00; --ok: #2f6b3a; --alerta: #a3341f; }
+@media (prefers-color-scheme: dark) { :root { --fundo: #161513; --texto: #ecebe8; --suave: #a3a09a; --linha: #34322e; --cartao: #1f1e1b; --destaque: #e0a35c; --ok: #7cc48a; --alerta: #ef8a74; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 1.8rem; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-top: 16px; border-top: 1px solid var(--linha); }
+h3 { font-size: 1rem; margin: 20px 0 6px; }
+.sub { color: var(--suave); margin: 0 0 24px; }
+.parte { color: var(--suave); text-transform: uppercase; letter-spacing: .08em; font-size: .75rem; margin-top: 48px; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: .92rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+th { color: var(--suave); font-weight: 600; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+figure { margin: 16px 0 28px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px; padding: 12px; }
+figure img { width: 100%; height: auto; border-radius: 4px; display: block; }
+figcaption { color: var(--suave); font-size: .9rem; margin-top: 8px; }
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.estreita { max-width: 390px; }
+@media (max-width: 640px) { .par { grid-template-columns: 1fr; } }
+.contestavel { border-left: 3px solid var(--destaque); padding: 6px 12px; background: var(--cartao); }
+.ok { color: var(--ok); } .alerta { color: var(--alerta); }
+.barra { height: 10px; background: var(--destaque); border-radius: 2px; }
+code { font-size: .88em; }
+</style>
+</head>
+<body>
+<main>
+<h1>Conta desativada no Hub</h1>
+<p class="sub">Task 106.9 (ClickUp <code>86e3uewfz</code>, supertask 106 "Ajustes do Pablo de 21/10") · frente C, branch <code>feat/task-106-c-conta-desativada</code> · 21 e 22/10/2026 · em revisão</p>
+
+<p class="parte">Para quem pediu</p>
+
+<h2>O que foi pedido</h2>
+<p>Do ClickUp: <em>"Hoje desativar barra o login. Passa a permitir entrar, sem usar nada, com o aviso 'Fale com o gerente para reativar'."</em></p>
+<p>Pronto quando: a conta desativada do Hub não cai mais no login com "sessão encerrada" nem num erro genérico de perfil; ela vê um aviso próprio, sem acesso a nenhuma tela nem dado do Hub, e pode sair dali.</p>
+
+<h2>O que entrega</h2>
+<ul>
+  <li>A API responde <code>403 CONTA_DESATIVADA</code> a uma conta do Hub desativada, em vez de tratá-la como anônima. Desativar e reativar continuam iguais.</li>
+  <li>Qualquer tela do Hub que recebe essa resposta leva a pessoa ao aviso <code>/dwhub/conta-desativada</code>, guardando para onde ela ia.</li>
+  <li>O aviso diz que a conta está desativada, que quem reativa é o Gerente da equipe, e mostra o e-mail da sessão ("Você entrou como…"), para quem está num computador compartilhado saber de quem é a conta.</li>
+  <li>Ao confirmar a desativação, o aviso encerra a sessão naquele navegador: numa reativação dias depois, ninguém entra como a pessoa sem senha.</li>
+  <li>O "Sair" leva ao login com o destino de antes, para quem estiver no teclado.</li>
+  <li>Com o 2FA ligado, a conta desativada vai ao aviso logo depois da senha, sem cadastrar nem pedir o segundo fator.</li>
+  <li>Se a leitura da conta falha, a tela não afirma que ela está desativada: mostra "Não foi possível conferir a sua conta agora." com "Tentar de novo" e "Sair". Se a conta foi reativada, a tela leva ao Hub.</li>
+</ul>
+
+<h2>As telas</h2>
+<figure>
+  <div class="par">
+    <img src="prints/c-00-antes-1440.png" alt="Antes: a tela da equipe com 'Não foi possível carregar o seu perfil.'">
+    <img src="prints/c-02-aviso-1440.png" alt="Depois: o aviso 'Sua conta está desativada' com o e-mail da sessão">
+  </div>
+  <figcaption>1 · Antes (base <code>c3d95746</code>) e depois, a 1440 px, com a API respondendo que a conta está desativada. Antes, a pessoa via um erro de perfil genérico, sem saber por quê. Agora, o aviso com o motivo, quem resolve e o e-mail da conta.</figcaption>
+</figure>
+<figure>
+  <div class="par">
+    <img src="prints/c-pen-uhLJl.png" alt="O desenho do aviso no pen (nó uhLJl)">
+    <img src="prints/c-01-aviso-390.png" alt="O aviso no celular, 390 px">
+  </div>
+  <figcaption>2 · O desenho no pen (nó <code>uhLJl</code>, feito a partir da tela de acesso sem permissão) e a tela no celular. A régua mede 0,9504 contra o mínimo de 0,85.</figcaption>
+</figure>
+<figure>
+  <div class="par">
+    <img src="prints/c-03-guard-leva-ao-aviso-1440.png" alt="O Hub aberto em /dwhub/equipe cai no aviso">
+    <img src="prints/c-05-sair-login-1440.png" alt="Depois do Sair, o login com o destino">
+  </div>
+  <figcaption>3 · Quem abre <code>/dwhub/equipe</code> com a conta desativada cai no aviso (<code>?destino=%2Fdwhub%2Fequipe</code>); o "Sair" leva ao login com esse destino, para quem entrar em seguida.</figcaption>
+</figure>
+<figure>
+  <div class="par">
+    <img src="prints/c-04-falha-390.png" alt="A leitura da conta falhou: 'Não foi possível conferir a sua conta agora.'">
+    <img src="prints/c-06-carregando-390.png" alt="Carregando, com o Sair à mão">
+  </div>
+  <figcaption>4 · A leitura falhou (500) e a leitura ainda no ar: a tela não diz que a conta está desativada (o painel do topo é o do login e o ícone é neutro), e o "Sair" está sempre à mão. O "N" no canto é o indicador do servidor de desenvolvimento.</figcaption>
+</figure>
+
+<h2>Decisões</h2>
+<p class="contestavel"><strong>Contestável:</strong> sem o e-mail do Gerente na tela (D-2). Nenhuma leitura serve o e-mail de outra pessoa a quem não é Gerente, e abrir uma para contas desativadas seria uma porta nova. O texto fica o do ClickUp — decidido pelo advisor, 21/10.</p>
+<p class="contestavel"><strong>Contestável:</strong> a sessão não sobrevive ao aviso (D-14): ao confirmar a desativação, o aviso encerra a sessão naquele navegador. Depois da reativação, a pessoa entra de novo pelo login — decidido pela orquestradora na revisão, 21/10.</p>
+<p class="contestavel"><strong>Contestável:</strong> a conta antes do segundo fator (D-15): com o 2FA ligado, a conta desativada vai ao aviso logo depois da senha, sem cadastrar o TOTP — decidido pela orquestradora na revisão, 21/10.</p>
+<ul>
+  <li>Na API, o desativado continua anônimo para rota pública e recebe <code>CONTA_DESATIVADA</code> nas outras; a recusa entra na tabela de acesso negado sem distinguir o motivo (D-3) — decidido pelo advisor.</li>
+  <li>O aviso mostra o e-mail da própria sessão (D-13) — decidido pelo advisor.</li>
+  <li>O "Sair" do aviso leva o destino (D-17): o aviso é tela de entrada e pode aparecer sobre a sessão que outra pessoa deixou aberta; o destino é de quem está no teclado. Revoga a parte da 2ª revisão que o tirava — decidido pela orquestradora na 3ª revisão, 22/10.</li>
+</ul>
+
+<h2>O que espera alguém</h2>
+<ul>
+  <li><strong>Merge (Gabriel), na ordem:</strong> primeiro a #319 (frente B, app), depois esta. Esta branch contém a B por merge; enquanto a #319 não entra, a PR aponta para a branch da B.</li>
+  <li><strong>Deploy:</strong> sem migration, sem flag, sem variável nova. Com a API nova e o site velho, o desativado vê o erro de perfil do layout em vez de voltar ao login; com o site novo e a API velha, volta ao login como hoje. Nenhum dos dois deixa passar dado.</li>
+  <li><strong>ClickUp:</strong> 106.9 vai para "review" com a PR; "concluído" depois do merge.</li>
+</ul>
+
+<p class="parte">Como foi feito</p>
+
+<h2>Tempo por fase</h2>
+<!-- Horas locais (UTC−3) dos commits da frente e da `hora` do hook (diario-agentes.jsonl); paradas do transcript. -->
+<table>
+  <tr><th>Fase</th><th>De → até</th><th class="n">Duração</th><th style="width:35%"></th><th>Fonte</th></tr>
+  <tr><td>Spec e plano (as quatro frentes juntas)</td><td>21/10 até 15:53</td><td class="n">—</td><td></td><td>commit <code>1a625d68</code></td></tr>
+  <tr><td>Implementação (com conferência)</td><td>21/10 16:00 → 19:18</td><td class="n">64 min</td><td><div class="barra" style="width:12%"></div></td><td>commits <code>feb7ad9c</code> … <code>15164d8f</code>, menos a parada</td></tr>
+  <tr><td>Revisão e correção</td><td>21/10 19:19 → 22/10 06:22</td><td class="n">253 min</td><td><div class="barra" style="width:47%"></div></td><td>hook + commits até <code>57433e3f</code>, menos as paradas</td></tr>
+  <tr><td>Sessão parada</td><td>16:47→19:01 (limite), 20:23→01:30 (queda), 03:28→03:33 (reinício), 04:43→06:21 (limite)</td><td class="n">544 min</td><td><div class="barra" style="width:100%"></div></td><td>transcript e hook</td></tr>
+</table>
+
+<h2>Agentes</h2>
+<!-- Somas do diário da task (linhas da frente C; agente retomado conta só o acréscimo). -->
+<table>
+  <tr><th>Papel</th><th>Modelo</th><th class="n">Despachos</th><th class="n">Tokens</th></tr>
+  <tr><td>implementador</td><td>opus</td><td class="n">7</td><td class="n">1.704.823</td></tr>
+  <tr><td>implementador</td><td>sonnet</td><td class="n">3</td><td class="n">231.192</td></tr>
+  <tr><td>implementador</td><td>haiku</td><td class="n">1</td><td class="n">86.822</td></tr>
+  <tr><td>testador e2e</td><td>sonnet</td><td class="n">2</td><td class="n">204.777</td></tr>
+  <tr><td>revisor</td><td>opus</td><td class="n">6</td><td class="n">832.774</td></tr>
+  <tr><td>conferente</td><td>haiku</td><td class="n">9</td><td class="n">453.744</td></tr>
+  <tr><td>verificador</td><td>haiku</td><td class="n">3</td><td class="n">175.819</td></tr>
+</table>
+<p>Em paralelo com as frentes A, B e D da mesma supertask (quatro worktrees, schemas e portas próprios).</p>
+
+<h2>Conferência e revisão</h2>
+<table>
+  <tr><th></th><th class="n">Valor</th><th>Meta</th></tr>
+  <tr><td>MATCH de primeira</td><td class="n">7/9</td><td>≥ 80%</td></tr>
+  <tr><td>CHANGES_REQUESTED falsos</td><td class="n">2</td><td>≤ 1</td></tr>
+  <tr><td>Rodadas de revisão</td><td class="n">3 + 2 pontuais</td><td>2 (3ª só nas correções)</td></tr>
+  <tr><td>P1 / P2</td><td class="n">0 / 13</td><td>cair a cada tarefa</td></tr>
+  <tr><td>Achados já na checklist da spec</td><td class="n">1</td><td>0</td></tr>
+  <tr><td>P2 nascidos de correção</td><td class="n">3</td><td>0</td></tr>
+  <tr><td>Revisão + correção ÷ implementação (tokens)</td><td class="n">1,8×</td><td>≤ 1,2×</td></tr>
+</table>
+<p>Os dois CHANGES_REQUESTED falsos vieram do pedido da orquestradora (a tabela de sítios não foi colada; uma config temporária não rastreada contada como sobra).</p>
+<h3>Achados e como foram corrigidos</h3>
+<ul>
+  <li><strong>P2</strong> o dublê do Supabase do e2e com API real filtrava contas ativas, então o e2e fixava um comportamento que não existe — corrigido em <code>4291cfe8</code>.</li>
+  <li><strong>P2</strong> com 2FA, a conta desativada cadastrava o TOTP antes de ver o aviso — D-15, <code>604d1d77</code>.</li>
+  <li><strong>P2</strong> a sessão sobrevivia à desativação no navegador — D-14, <code>604d1d77</code>.</li>
+  <li><strong>P2</strong> no carregamento, os botões sumiam e não havia prazo; duas ações podiam correr juntas; o destino se perdia; o critério C-C10 não tinha prova — <code>604d1d77</code>, cada um com teste vermelho antes.</li>
+  <li><strong>P2</strong> (2ª rodada, nascidos da correção) o "Sair" não encerrava a sessão se o encerramento local falhasse; o README do percurso ficou desatualizado — <code>5ba6ce48</code>.</li>
+  <li><strong>P2</strong> (3ª rodada, nascido da correção) o "Sair" sem o destino contrariava a regra das telas de entrada (lista §4, #279) — D-17, <code>53748a53</code>.</li>
+  <li><strong>P2</strong> (visto no print deste relatório) na falha da leitura, o painel do topo afirmava a desativação — <code>57433e3f</code>, revisor pontual: fecha.</li>
+</ul>
+
+<h2>Portões</h2>
+<!-- ts-verificador no HEAD 53748a53 (frente C, schema dw_aprova_106_c, porta 3200); depois dele só entraram a spec (74f15448) e 57433e3f, com os portões da área rodados pelo executor e pelo conferente. -->
+<table>
+  <tr><th>Portão</th><th>Resultado</th></tr>
+  <tr><td>tsc API / site / app</td><td class="ok">0 / 0 / 0</td></tr>
+  <tr><td>biome nos caminhos da branch</td><td class="ok">0 (56 arquivos)</td></tr>
+  <tr><td>testes do site (lib/auth lib/hub · components · app)</td><td class="ok">1479 · 520 · 34 pass, 0 fail</td></tr>
+  <tr><td>testes do app</td><td class="ok">308 pass, 0 fail</td></tr>
+  <tr><td>e2e porta 3200: conta-desativada (sem 2FA · com 2FA) · erros-e-vazio</td><td class="ok">19 · 4 · 7 passed</td></tr>
+  <tr><td>bateria da API (estoque, shared)</td><td>690 pass, 20 fail — todas da lista de conhecidas (SupabaseContasDeAcesso 4, rotinas.constraints 1, DocumentoStorage 15)</td></tr>
+  <tr><td>régua, grupo acesso</td><td>uhLJl <span class="ok">✓ 0,9504</span>; K7gs1h (login) ✗, conhecido da base</td></tr>
+  <tr><td>em 57433e3f: site <code>bun test app</code> · e2e conta-desativada · régua uhLJl</td><td class="ok">37 pass · 19 passed · 0,9504</td></tr>
+</table>
+<p class="sub">De frente C, schema <code>dw_aprova_106_c</code>, porta 3200, HEAD <code>53748a53</code> (e <code>57433e3f</code> na última linha). A 1ª rodada da bateria, na fila atrás da frente A, teve timeouts de 60–180 s que não se repetiram na 2ª.</p>
+
+<h2>O que ficou</h2>
+<ul>
+  <li>O e2e com API real (<code>e2e/api-real/desvios.spec.ts</code>) não rodou: precisa do Postgres local (porta 5437), que não existe nesta máquina; o dublê corrigido foi conferido por leitura.</li>
+  <li><code>/dwhub/duas-etapas</code> aberta direto pela URL não passa pelo rumo do Hub (anotado na PR).</li>
+  <li>O último commit de código (<code>57433e3f</code>) passou pelo conferente e por um revisor pontual; a revisão em rodadas parou na 3ª.</li>
+</ul>
+</main>
+</body>
+</html>
