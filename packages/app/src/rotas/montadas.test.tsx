@@ -2754,6 +2754,65 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 				mandarPdf()
 				await esperarAte(() => iniciados === 1)
 			})
+
+			/**
+			 * A pausa não é erro: com a rede de volta a releitura passa a "no ar" sem `erro`, e o aviso não pode sair do DOM
+			 * com o botão focado para voltar (anunciado de novo) se a API falhar nela.
+			 */
+			it('05C: o "Tentar de novo" que a rede de volta põe a reler mantém o aviso, também quando a releitura falha', async () => {
+				let falhas = 0
+				let derruba = false
+				let cliente: QueryClient | undefined
+				await montarCom(
+					'/pre-aprovacao/documentos',
+					{
+						obterJornada: async () => {
+							if (derruba) {
+								// a falha vem depois de um RTT: a releitura "no ar" chega a ser desenhada antes dela
+								await new Promise(r => setTimeout(r, 60))
+								falhas++
+								throw new ErroDaApi(500, 'ERRO_INTERNO')
+							}
+							return dado()
+						},
+					},
+					async queryClient => {
+						cliente = queryClient
+					},
+				)
+				const queryClient = cliente as QueryClient
+				await esperarAte(() => vaga('Contracheque anterior'))
+				onlineManager.setOnline(false)
+				void queryClient.invalidateQueries({ queryKey: CHAVES.jornada })
+				await esperarAte(() => pausada(queryClient))
+				await esperarAte(() => textoDoAlerta()?.includes(SEM_SITUACAO))
+				const tentar = await esperarAte(() => botaoPorNome('Tentar de novo'))
+				tentar.focus()
+				tentar.click()
+				await assentar()
+				// de agora até a falha, o aviso não sai do DOM nem por um instante
+				let saiu = false
+				const olhar = () => {
+					if (
+						![...document.querySelectorAll('[role="alert"]')].some(a => a.textContent?.includes(SEM_SITUACAO))
+					)
+						saiu = true
+				}
+				const observador = new MutationObserver(olhar)
+				observador.observe(document.body, { childList: true, subtree: true, characterData: true })
+				try {
+					derruba = true
+					onlineManager.setOnline(true)
+					await esperarAte(() => falhas >= 1)
+					await assentar()
+					await assentar()
+					olhar()
+					expect(saiu).toBe(false)
+					expect(textoDoAlerta()).toContain(SEM_SITUACAO)
+				} finally {
+					observador.disconnect()
+				}
+			})
 		})
 	})
 

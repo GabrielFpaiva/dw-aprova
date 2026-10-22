@@ -33,7 +33,8 @@ export function estadoDaLeitura({
 	pausado: boolean
 }): EstadoDaLeitura {
 	if (!temDado) return 'livre'
-	if (pausado) return 'semSituacao'
-	if (erro && (!relendo || tentandoDeNovo)) return 'semSituacao'
+	// o aviso que pediu a releitura fica até ela assentar, com erro ou sem (a pausa não é erro, e a rede de volta relê sem ele)
+	if (pausado || tentandoDeNovo) return 'semSituacao'
+	if (erro && !relendo) return 'semSituacao'
 	return relendo ? 'ocupado' : 'livre'
 }
