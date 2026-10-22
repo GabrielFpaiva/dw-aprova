@@ -78,8 +78,11 @@ export function voltarAoImovel(router: Router, id: string) {
 }
 
 /** O "Documentos" da 20 abre a 20.1 com a Minha compra um passo atrás. */
-export const abrirDocumentos = (router: Router) =>
-	router.navigate({ to: '/minha-compra/documentos', state: { atras: { compra: 1 } } })
+export const abrirDocumentos = (router: Router, veioDaMinhaCompra = true) =>
+	router.navigate({
+		to: '/minha-compra/documentos',
+		...(veioDaMinhaCompra ? { state: { atras: { compra: 1 } } } : {}),
+	})
 
 /**
  * A seta da 20.1 é desfazer, como a do detalhe: com a Minha compra atrás, volta a ela; aberta por link direto (o toque
