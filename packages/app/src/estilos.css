@@ -108,6 +108,14 @@ body,
 	--radius-cartao: 22px;
 	--radius-dialogo: 20px;
 	--shadow-cartao: 0 5px 18px #14213a20;
+	/* a identidade nova (task 109): o topo colorido (`raio-topo`), a busca (`raio-busca`), a aba ativa e a sombra da busca */
+	--radius-topo: 36px;
+	--radius-busca: 20px;
+	--radius-aba: 20px;
+	--shadow-busca: 0 6px 20px #14213a24;
+	--text-boas-vindas: 30px;
+	--text-boas-vindas--line-height: 1.12;
+	--text-boas-vindas--letter-spacing: -0.6px;
 	/* o fundo atrás do diálogo do 17: `#2B2823` a 70% */
 	--color-veu: #2b2823b3;
 }
