@@ -162,7 +162,10 @@ conectadas/DocumentoConectada.tsx:23,91-111`, `lib/hub/notificacoes.ts:62-67`.
 - **C-E7** · `ListarParaRevisao` inclui os documentos das pré-análises abertas dele.
 - **C-E8** · Aprovar/devolver do correspondente com a jornada em `EM_ANALISE` decide a pré-aprovação e manda o aviso
   ao cliente como o caminho do corretor; fora de `EM_ANALISE`, só o documento. `[lógica]` — tabela (aprovar/devolver ×
-  outros aguardando conferência ou não × identidade/renda/comprovante → desfecho). **Corrida** (`Decisoes.corrida.
+  outros aguardando conferência ou não × identidade/renda/comprovante → desfecho: nenhum se fora de `EM_ANALISE` ou com
+  outro documento ainda esperando o corretor; aprovar → `APROVADA` (jornada `CONTA_LIBERADA`); devolver renda ou
+  comprovante → `PENDENTE` (`DOCUMENTOS_PENDENTES`); devolver a identidade → `IDENTIDADE_DEVOLVIDA` (`PODE_CONTINUAR`, a R4
+  de `avaliarPreAprovacao`) — conferido pelo `ts-logico` em 22/10, 812 casos). **Corrida** (`Decisoes.corrida.
   test.ts`): corretor devolve e correspondente aprova o mesmo documento → uma vale, a outra recebe a recusa; jornada
   coerente.
 - **C-E9** · Falha depois de gravar: a decisão não se desfaz se o aviso falhar; o site trata como hoje.
