@@ -599,6 +599,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   primário volta usa `recarregarComResultado()`; com `false`, o primário fica fora e o texto ganha "Atualize a
   página para ver a situação de agora." (`textoSemReleitura`). Procure a classe em todas as ações da tela e nas
   irmãs que chamam a mesma rota. *Review da #322, B16 "Iniciar negociação" e B10.*
+- **Pós-commit que trava o primário sem dar saída.** "O primário não religa no 500 pós-commit" não basta: a tela
+  precisa levar a pessoa ao que provavelmente aconteceu. Na B10, a trava `emVoo` (que vale para todos os cartões) ficava
+  ligada para sempre e os outros links ficavam mudos, sem aviso. Quando a escrita provavelmente aconteceu e o resultado
+  aparece em outra tela, siga o caminho do sucesso (relê e navega, com o texto que não convida a repetir); quando a
+  tela mostra o resultado, relê e deixe a leitura decidir o botão. *Review da #322, B10.*
 
 ### 4. Instrução que o usuário não consegue seguir
 
@@ -958,6 +963,9 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   auxiliar de teste passa a criar tudo, o estado intermediário que as pessoas vivem (só a primeira leva, antes do
   aceite) deixa de ser testado, e o defeito dele fica verde. O teste de cada etapa monta o que a etapa tem de verdade.
   *Review da task 105, `comNegociacao` da B04.*
+- **"Relê antes de navegar" provado por um contador.** A tela de destino lê a mesma rota ao montar, então `leituras > 0`
+  passa sem a releitura. Anote a URL da página em cada GET (ou atrase o GET) e afirme que a primeira leitura saiu da
+  tela de origem. *Review da #322, B10 no 500 pós-commit.*
 
 ### 11. Script local, banco e segredo
 
