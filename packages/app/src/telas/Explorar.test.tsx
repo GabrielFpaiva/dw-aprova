@@ -22,4 +22,12 @@ describe('13 · Explorar', () => {
 		expect(saida).toContain('shadow-busca')
 		expect(saida).not.toContain('bg-surface-warm')
 	})
+
+	/** Revisão da #325: em 360 e 320 o texto de largura fixa (180) passava por baixo do avatar (200). Os dois acompanham a largura da tela. */
+	it('o texto e o avatar são proporcionais à tela, para não se sobrepor em aparelho estreito', () => {
+		const saida = html()
+		expect(saida).toContain('w-5/12')
+		expect(saida).toContain('w-1/2')
+		expect(saida).not.toMatch(/\bw-45\b|\bw-50\b/)
+	})
 })

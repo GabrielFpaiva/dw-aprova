@@ -52,7 +52,7 @@ export function Explorar({ itens, busca, aoBuscar, faixa, aoAgirNaFaixa, aoAbrir
 			<header className="shrink-0">
 				<div className="topo-seguro rounded-b-topo bg-green-soft">
 					<div className="relative h-58.5 overflow-hidden">
-						<div className="absolute top-2 left-6 flex w-45 flex-col gap-2">
+						<div className="absolute top-2 left-6 flex w-5/12 flex-col gap-2">
 							<h1 className="font-extrabold text-boas-vindas text-ink">Olá! Qual será o seu lar?</h1>
 							<p className="font-medium text-ink-soft text-nota leading-aviso">
 								Imóveis da DW com parcela que cabe no bolso.
@@ -61,7 +61,7 @@ export function Explorar({ itens, busca, aoBuscar, faixa, aoAgirNaFaixa, aoAbrir
 						<img
 							src="/mascote/cliente-explorar.png"
 							alt=""
-							className="absolute right-0 bottom-0 h-45.75 w-50 object-contain object-bottom"
+							className="absolute right-0 bottom-0 h-45.75 w-1/2 max-w-50 object-contain object-bottom"
 						/>
 					</div>
 				</div>
