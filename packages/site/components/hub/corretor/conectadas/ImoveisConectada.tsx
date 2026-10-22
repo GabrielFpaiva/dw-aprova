@@ -20,6 +20,7 @@ import {
 } from '@/lib/hub/negociacaoDoCliente'
 import { empreendimentoPrimeiro, preparoDaB10 } from '@/lib/hub/novaNegociacao'
 import type { PreferenciaDeAndar } from '@/lib/hub/preferenciaDeAndar'
+import { useAvisar } from '../../AvisoDoHub'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
@@ -80,6 +81,7 @@ export function ImoveisConectada({
 	const iniciarNegociacao = useNegociacaoPeloEstoque()
 	/** O erro da última ação, na tela: antes era um `window.alert` (anexo B, item 22). */
 	const [erro, setErro] = useState<string | undefined>()
+	const avisar = useAvisar()
 
 	const estoque = useLeitura<EstoqueLido>('/hub/admin/imoveis')
 
@@ -141,27 +143,35 @@ export function ImoveisConectada({
 			// negociação nova: o destino não tem leitura em cache para ficar velha
 			navegar(`/dwhub/negociacoes/${id}`)
 		} catch (falha) {
-			await depoisDaFalha(falha, mensagemDeAbrirNegociacao(falha))
+			await depoisDaFalha(falha, mensagemDeAbrirNegociacao(falha), clienteId)
 		}
 	}
 
 	/**
-	 * A ação do cartão que falhou (revisão da 106.4). A recusa (404/409) e a falha depois do commit releem o estoque
-	 * conferindo o resultado, com o link girando: com a releitura caída, o texto manda atualizar a página. O link só
-	 * volta a ligar na recusa com o estoque relido; no 500 depois do commit a ação pode ter sido gravada, e ele fica
-	 * como no sucesso, que também não solta o `registrando`. A outra falha (5xx, rede) solta o link, como antes.
+	 * A ação do cartão que falhou (revisão da 106.4). Toda saída deixa o link solto, ou leva a outra tela, ou deixa
+	 * um texto que diz o que fazer:
+	 * - a falha depois do commit: a escrita provavelmente aconteceu, e quem mostra o resultado é a B16. A B10 segue o
+	 *   caminho do sucesso do "Registrar interesse" (relê a B16 e vai a ela), com o texto que não convida a repetir
+	 *   no aviso do layout, que atravessa a troca de tela; a B16 relida mostra o interesse ou a negociação gravada;
+	 * - a recusa (404/409): relê o estoque conferindo o resultado, com o link girando. O link volta com o estoque
+	 *   relido; sem ele, fica girando e o texto manda atualizar a página;
+	 * - a outra falha (5xx, rede): solta o link, como antes.
 	 */
-	const depoisDaFalha = async (falha: unknown, texto: string) => {
-		const recusa = falha instanceof ErroDaApi && (falha.status === 404 || falha.status === 409)
-		const podeTerAcontecido = aAcaoPodeTerAcontecido(falha)
-		if (!recusa && !podeTerAcontecido) {
+	const depoisDaFalha = async (falha: unknown, texto: string, cliente: string) => {
+		if (aAcaoPodeTerAcontecido(falha)) {
+			await relerLeituras(leiturasDepoisDoInteresse(cliente))
+			avisar(texto)
+			navegar(destinoDepoisDoInteresse(cliente))
+			return
+		}
+		if (!(falha instanceof ErroDaApi && (falha.status === 404 || falha.status === 409))) {
 			setRegistrando(null)
 			setErro(texto)
 			return
 		}
 		const relida = await estoque.recarregarComResultado()
 		setErro(textoSemReleitura(texto, relida))
-		if (recusa && relida) setRegistrando(null)
+		if (relida) setRegistrando(null)
 	}
 
 	const registrarInteresse = async (empreendimentoId: string) => {
@@ -174,7 +184,7 @@ export function ImoveisConectada({
 		} catch (falha) {
 			// Interesse repetido é a mesma notícia boa: ele já está na fila.
 			if (!(falha instanceof ErroDaApi && falha.codigo === 'INTERESSE_JA_REGISTRADO')) {
-				await depoisDaFalha(falha, mensagemDoInteressePeloEstoque(falha))
+				await depoisDaFalha(falha, mensagemDoInteressePeloEstoque(falha), clienteId)
 				return
 			}
 		}

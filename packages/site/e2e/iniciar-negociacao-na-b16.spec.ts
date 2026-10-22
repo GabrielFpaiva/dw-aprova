@@ -311,14 +311,6 @@ test.describe('B10 · a ação do cartão depois da recusa ou da falha depois do
 		{
 			acao: 'Iniciar negociação',
 			rota: '/negociacoes/direta',
-			resposta: { status: 500, corpo: { error: 'AUDITORIA_NAO_REGISTRADA' } },
-			releituraFalha: true,
-			texto: `${POS_COMMIT} ${ATUALIZE}`,
-			religa: false,
-		},
-		{
-			acao: 'Iniciar negociação',
-			rota: '/negociacoes/direta',
 			resposta: { status: 409, corpo: { error: 'EMPREENDIMENTO_INDISPONIVEL' } },
 			releituraFalha: true,
 			texto: `${SAIU_DA_VENDA} ${ATUALIZE}`,
@@ -331,14 +323,6 @@ test.describe('B10 · a ação do cartão depois da recusa ou da falha depois do
 			releituraFalha: false,
 			texto: SAIU_DA_VENDA,
 			religa: true,
-		},
-		{
-			acao: 'Registrar interesse',
-			rota: `/clientes/${CLIENTE}/interesses`,
-			resposta: { status: 500, corpo: { error: 'AUDITORIA_NAO_REGISTRADA' } },
-			releituraFalha: true,
-			texto: `${POS_COMMIT} ${ATUALIZE}`,
-			religa: false,
 		},
 		{
 			acao: 'Registrar interesse',
@@ -399,6 +383,65 @@ test.describe('B10 · a ação do cartão depois da recusa ou da falha depois do
 			await expect(page.locator('.dwhub-erro-flutuante')).toHaveText(caso.texto)
 			await expect.poll(() => leituras.estoque).toBeGreaterThan(antes)
 			await expect(cartao.locator('[aria-busy="true"]')).toHaveCount(caso.religa ? 0 : 1)
+			expect(pedidos).toHaveLength(1)
+		})
+
+	/**
+	 * O 500 depois do commit: a escrita provavelmente aconteceu, e quem mostra o resultado é a B16. A B10 segue o
+	 * caminho do sucesso do "Registrar interesse": relê a B16 e vai a ela, com o texto que não convida a repetir.
+	 * Antes, a B10 ficava com todos os cartões mudos (a trava vale para todos) e mandava conferir o que não mostra.
+	 */
+	for (const acao of ['Iniciar negociação', 'Registrar interesse'] as const)
+		test(`"${acao}" com 500 depois do commit leva à B16 relida, com o texto que não convida a repetir`, async ({
+			page,
+		}) => {
+			const pedidos: unknown[] = []
+			const leituras = { b16: 0 }
+			await page.route(`${API}/**`, async route => {
+				const req = route.request()
+				if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+				const caminho = new URL(req.url()).pathname
+				if (caminho === '/equipe/me')
+					return responder(route, 200, { id: 'e2e', nome: 'Ana Lima', papel: 'CORRETOR' })
+				if (caminho === '/hub/admin/imoveis')
+					return responder(route, 200, {
+						empreendimentos: [
+							{ id: EMPREENDIMENTO, nome: 'Reserva do Vale', valor: '342000.00', capa: null },
+						],
+					})
+				if (caminho === `/hub/admin/clientes/${CLIENTE}`) {
+					leituras.b16++
+					return responder(route, 200, B16)
+				}
+				if (caminho === `/hub/admin/clientes/${CLIENTE}/interesses`)
+					return responder(route, 200, { interesses: [] })
+				const rota = acao === 'Iniciar negociação' ? '/negociacoes/direta' : `/clientes/${CLIENTE}/interesses`
+				if (caminho === rota && req.method() === 'POST') {
+					pedidos.push(req.postDataJSON())
+					return responder(route, 500, { error: 'AUDITORIA_NAO_REGISTRADA' })
+				}
+				return responder(route, 404, { error: 'ROTA_NAO_ENCONTRADA' })
+			})
+			await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
+			await page.goto('/dwhub/login')
+			await page.getByLabel('E-mail').fill('ana.lima@dwaprova.com.br')
+			await page.getByLabel('Senha').fill('senha-correta-123')
+			await page.getByRole('button', { name: /^Entrar$/ }).click()
+			await expect(page).toHaveURL(/\/dwhub$/)
+			await page.goto(
+				acao === 'Iniciar negociação'
+					? `/dwhub/imoveis?cliente=${CLIENTE}&abrir=1&empreendimento=${EMPREENDIMENTO}&andar=TERREO`
+					: `/dwhub/imoveis?cliente=${CLIENTE}`,
+			)
+			const cartao = page.getByRole('article', { name: /Reserva do Vale/ })
+			if (acao === 'Registrar interesse')
+				await cartao.getByLabel('Preferência de andar').selectOption('TERREO')
+			await expect(cartao.getByText(acao)).toBeVisible()
+
+			await cartao.getByText(acao).click()
+			await expect(page).toHaveURL(new RegExp(`/dwhub/clientes/${CLIENTE}$`))
+			await expect(page.getByText(POS_COMMIT)).toBeVisible()
+			await expect.poll(() => leituras.b16).toBeGreaterThan(0)
 			expect(pedidos).toHaveLength(1)
 		})
 })
