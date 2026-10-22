@@ -40,7 +40,7 @@ const DESENHO_DA_FAIXA: Record<
 export const caminhoDoImovel = (id: string) => `/imoveis/${encodeURIComponent(id)}`
 
 /**
- * 13 · Explorar (`m4I76`) e as variantes com a faixa (`b5q7L`, `pTiTg`, `t29Pre`, `c3IGs`, `hD8oM`): a saudação sem nome (o cadastro não tem), a busca por
+ * 13 · Explorar (`m4I76`, com o topo colorido da task 109) e as variantes com a faixa (`b5q7L`, `pTiTg`, `t29Pre`, `c3IGs`, `hD8oM`): a saudação sem nome (o cadastro não tem), a busca por
  * bairro e a lista de cartões de largura cheia, sem preço, estágio nem selo (a vitrine não traz nenhum, Ruling da PR
  * B). O cabeçalho e a busca ficam; a lista rola por baixo deles, até a barra de baixo.
  */
@@ -48,10 +48,37 @@ export function Explorar({ itens, busca, aoBuscar, faixa, aoAgirNaFaixa, aoAbrir
 	const visiveis = itens ? filtrarPorBairro(itens, busca) : []
 	const buscando = busca.trim() !== ''
 	return (
-		<main className="topo-seguro flex h-full flex-col bg-bg-warm">
-			<div className="px-6 pt-1">
-				<h1 className="font-bold text-ink text-saudacao">Olá!</h1>
-			</div>
+		<main className="flex h-full flex-col bg-surface">
+			<header className="shrink-0">
+				<div className="topo-seguro rounded-b-topo bg-green-soft">
+					<div className="relative h-58.5 overflow-hidden">
+						<div className="absolute top-2 left-6 flex w-45 flex-col gap-2">
+							<h1 className="font-extrabold text-boas-vindas text-ink">Olá! Qual será o seu lar?</h1>
+							<p className="font-medium text-ink-soft text-nota leading-aviso">
+								Imóveis da DW com parcela que cabe no bolso.
+							</p>
+						</div>
+						<img
+							src="/mascote/cliente-explorar.png"
+							alt=""
+							className="absolute right-0 bottom-0 h-45.75 w-50 object-contain object-bottom"
+						/>
+					</div>
+				</div>
+				<div className="relative -mt-8.5 px-6 pb-3">
+					<label className="flex h-14 items-center gap-3 rounded-busca bg-surface px-4.5 shadow-busca focus-within:outline-2 focus-within:outline-navy">
+						<Search size={22} aria-hidden="true" className="shrink-0 text-green-dark" />
+						<input
+							type="search"
+							aria-label="Buscar por bairro"
+							placeholder="Buscar por bairro"
+							value={busca}
+							onChange={e => aoBuscar(e.target.value)}
+							className="min-w-0 flex-1 bg-transparent font-medium text-apoio text-ink leading-natural outline-none placeholder:text-ink-mute"
+						/>
+					</label>
+				</div>
+			</header>
 			{faixa && (
 				<div className="px-6 pt-3.5">
 					<Aviso
@@ -74,22 +101,9 @@ export function Explorar({ itens, busca, aoBuscar, faixa, aoAgirNaFaixa, aoAbrir
 					</Aviso>
 				</div>
 			)}
-			<div className="px-6 pt-4.5">
-				<label className="flex h-13 items-center gap-2.5 rounded-campo bg-surface-warm px-4 focus-within:outline-2 focus-within:outline-navy">
-					<Search size={20} aria-hidden="true" className="shrink-0 text-ink-mute" />
-					<input
-						type="search"
-						aria-label="Buscar por bairro"
-						placeholder="Buscar por bairro"
-						value={busca}
-						onChange={e => aoBuscar(e.target.value)}
-						className="min-w-0 flex-1 bg-transparent text-apoio text-ink leading-natural outline-none placeholder:text-ink-mute"
-					/>
-				</label>
-			</div>
 			<section
 				aria-labelledby="titulo-da-lista"
-				className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto pt-5.5"
+				className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto pt-2"
 			>
 				<div className="flex items-end justify-between px-6">
 					<h2 id="titulo-da-lista" className="font-bold text-ink text-secao">
@@ -115,13 +129,15 @@ export function Explorar({ itens, busca, aoBuscar, faixa, aoAgirNaFaixa, aoAbrir
 								e.preventDefault()
 								aoAbrir(item.id)
 							}}
-							className="flex flex-col gap-1.5 rounded-cartao bg-surface px-3 pb-3.5 shadow-cartao"
+							className="flex flex-col gap-3 overflow-hidden rounded-cartao bg-surface pb-4 shadow-cartao"
 						>
-							<Foto src={(item.fotos ?? [])[0]} className="h-33 w-full rounded-2xl" />
-							<span className="h-6 truncate font-bold text-campo text-ink leading-tight">{item.nome}</span>
-							<span className="h-5 truncate font-medium text-ink-soft text-legenda leading-natural">
-								{resumoDoCartao(item)}
-							</span>
+							<Foto src={(item.fotos ?? [])[0]} className="h-42 w-full" />
+							<div className="flex flex-col gap-1.5 px-4">
+								<span className="h-6 truncate font-bold text-campo text-ink leading-tight">{item.nome}</span>
+								<span className="h-5 truncate font-medium text-ink-soft text-legenda leading-natural">
+									{resumoDoCartao(item)}
+								</span>
+							</div>
 						</a>
 					))}
 				</div>

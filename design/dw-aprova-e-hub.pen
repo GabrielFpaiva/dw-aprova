@@ -171,9 +171,10 @@
       "y": 1000,
       "name": "C2 · Imóvel",
       "reusable": true,
+      "clip": true,
       "width": 342,
       "fill": "$surface",
-      "cornerRadius": 22,
+      "cornerRadius": "$raio-card",
       "effect": {
         "type": "shadow",
         "shadowType": "outer",
@@ -185,12 +186,12 @@
         "blur": 18
       },
       "layout": "vertical",
-      "gap": 6,
+      "gap": 12,
       "padding": [
         0,
-        12,
-        14,
-        12
+        0,
+        16,
+        0
       ],
       "children": [
         {
@@ -204,14 +205,13 @@
             "author": "Alpha Perspective"
           },
           "width": "fill_container",
-          "height": 132,
+          "height": 168,
           "fill": {
             "type": "image",
             "enabled": true,
             "url": "https://images.unsplash.com/photo-1776702879021-7875264157bf?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4NDM0ODN8MHwxfHJhbmRvbXx8fHx8fHx8fDE3ODc5NTAyNjd8&ixlib=rb-4.1.0&q=80&w=1080",
             "mode": "cover"
           },
-          "cornerRadius": 16,
           "layout": "vertical",
           "padding": 12,
           "justifyContent": "space_between",
@@ -278,85 +278,99 @@
           ]
         },
         {
-          "type": "text",
-          "id": "WT5NX",
-          "name": "Nome",
-          "fill": "$ink",
-          "textGrowth": "fixed-width-height",
-          "width": "fill_container",
-          "height": 24,
-          "content": "Residencial Jardim Sul",
-          "lineHeight": 1.25,
-          "fontFamily": "$font",
-          "fontSize": 18,
-          "fontWeight": "700"
-        },
-        {
-          "type": "text",
-          "id": "xwy2l",
-          "name": "Resumo",
-          "fill": "$ink-soft",
-          "textGrowth": "fixed-width-height",
-          "width": "fill_container",
-          "height": 20,
-          "content": "Mangabeira · 2 quartos · 45 m²",
-          "fontFamily": "$font",
-          "fontSize": 14,
-          "fontWeight": "500"
-        },
-        {
           "type": "frame",
-          "id": "M5Oj6",
-          "name": "Parcela",
+          "id": "b9J8w",
+          "name": "Conteudo",
           "width": "fill_container",
-          "gap": 10,
+          "layout": "vertical",
+          "gap": 6,
           "padding": [
-            2,
             0,
-            0,
-            0
+            16
           ],
-          "justifyContent": "space_between",
-          "alignItems": "end",
           "children": [
             {
-              "type": "frame",
-              "id": "TgaRe",
-              "name": "Preco",
-              "layout": "vertical",
-              "children": [
-                {
-                  "type": "text",
-                  "id": "rDWYK",
-                  "name": "Valor",
-                  "fill": "$ink",
-                  "content": "R$ 620/mês",
-                  "fontFamily": "$font",
-                  "fontSize": 19,
-                  "fontWeight": "700"
-                },
-                {
-                  "type": "text",
-                  "id": "vdnX1",
-                  "name": "Sufixo",
-                  "fill": "$ink-mute",
-                  "content": "parcela estimada",
-                  "fontFamily": "$font",
-                  "fontSize": 11,
-                  "fontWeight": "normal"
-                }
-              ]
+              "type": "text",
+              "id": "WT5NX",
+              "name": "Nome",
+              "fill": "$ink",
+              "textGrowth": "fixed-width-height",
+              "width": "fill_container",
+              "height": 24,
+              "content": "Residencial Jardim Sul",
+              "lineHeight": 1.25,
+              "fontFamily": "$font",
+              "fontSize": 18,
+              "fontWeight": "700"
             },
             {
               "type": "text",
-              "id": "sfTN1",
-              "name": "Estagio",
-              "fill": "$ink-mute",
-              "content": "Em obras",
-              "lineHeight": 1.2,
+              "id": "xwy2l",
+              "name": "Resumo",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width-height",
+              "width": "fill_container",
+              "height": 20,
+              "content": "Mangabeira · 2 quartos · 45 m²",
               "fontFamily": "$font",
-              "fontSize": 13,
-              "fontWeight": "normal"
+              "fontSize": 14,
+              "fontWeight": "500"
+            },
+            {
+              "type": "frame",
+              "id": "M5Oj6",
+              "name": "Parcela",
+              "width": "fill_container",
+              "gap": 10,
+              "padding": [
+                2,
+                0,
+                0,
+                0
+              ],
+              "justifyContent": "space_between",
+              "alignItems": "end",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "TgaRe",
+                  "name": "Preco",
+                  "layout": "vertical",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "rDWYK",
+                      "name": "Valor",
+                      "fill": "$ink",
+                      "content": "R$ 620/mês",
+                      "fontFamily": "$font",
+                      "fontSize": 19,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "text",
+                      "id": "vdnX1",
+                      "name": "Sufixo",
+                      "fill": "$ink-mute",
+                      "content": "parcela estimada",
+                      "fontFamily": "$font",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "sfTN1",
+                  "name": "Estagio",
+                  "fill": "$ink-mute",
+                  "content": "Em obras",
+                  "lineHeight": 1.2,
+                  "fontFamily": "$font",
+                  "fontSize": 13,
+                  "fontWeight": "normal"
+                }
+              ]
             }
           ]
         }
@@ -371,102 +385,147 @@
       "clip": true,
       "width": 390,
       "height": 844,
-      "fill": "$bg-warm",
+      "fill": "$surface",
       "layout": "vertical",
       "children": [
         {
-          "id": "oUC6c",
-          "type": "ref",
-          "ref": "lvr9N",
-          "name": "Status Bar",
-          "width": "fill_container",
-          "fill": "$bg-warm"
-        },
-        {
           "type": "frame",
-          "id": "m6fRx5",
-          "name": "Cabecalho",
+          "id": "KM5Zl",
+          "name": "Topo",
           "width": "fill_container",
-          "layout": "vertical",
-          "gap": 2,
-          "padding": [
-            4,
-            24,
-            0,
-            24
-          ],
+          "height": 330,
+          "layout": "none",
           "children": [
             {
               "type": "frame",
-              "id": "CkgEW",
-              "name": "Linha",
-              "width": "fill_container",
-              "justifyContent": "space_between",
-              "alignItems": "center",
+              "id": "SWSy0",
+              "x": 0,
+              "y": 0,
+              "name": "Fundo",
+              "clip": true,
+              "width": 390,
+              "height": 296,
+              "fill": "$green-soft",
+              "cornerRadius": [
+                0,
+                0,
+                "$raio-topo",
+                "$raio-topo"
+              ],
+              "layout": "none",
               "children": [
                 {
-                  "type": "text",
-                  "id": "S4syJ",
-                  "name": "Saudacao",
-                  "fill": "$ink",
-                  "content": "Olá!",
-                  "fontFamily": "$font",
-                  "fontSize": 32,
-                  "fontWeight": "700",
-                  "letterSpacing": -0.5
+                  "id": "PaRoX",
+                  "type": "ref",
+                  "ref": "lvr9N",
+                  "name": "Status Bar",
+                  "x": 0,
+                  "y": 0,
+                  "width": 390,
+                  "fill": "$green-soft"
+                },
+                {
+                  "type": "frame",
+                  "id": "Y2O6Vi",
+                  "x": 24,
+                  "y": 70,
+                  "name": "Texto",
+                  "width": 180,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "W8GlT",
+                      "name": "Saudacao",
+                      "fill": "$ink",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Olá! Qual será o seu lar?",
+                      "lineHeight": 1.12,
+                      "fontFamily": "$font",
+                      "fontSize": 30,
+                      "fontWeight": "800",
+                      "letterSpacing": -0.6
+                    },
+                    {
+                      "type": "text",
+                      "id": "nvWIk",
+                      "name": "Apoio",
+                      "fill": "$ink-soft",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Imóveis da DW com parcela que cabe no bolso.",
+                      "lineHeight": 1.4,
+                      "fontFamily": "$font",
+                      "fontSize": 15,
+                      "fontWeight": "500"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "CXKkI",
+                  "x": 190,
+                  "y": 113,
+                  "name": "Cliente",
+                  "width": 200,
+                  "height": 183,
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "images/cliente-explorar.png",
+                    "mode": "contain"
+                  }
                 }
               ]
-            }
-          ]
-        },
-        {
-          "type": "frame",
-          "id": "hho3o",
-          "name": "Busca",
-          "width": "fill_container",
-          "gap": 12,
-          "padding": [
-            18,
-            24,
-            0,
-            24
-          ],
-          "alignItems": "center",
-          "children": [
+            },
             {
               "type": "frame",
-              "id": "QYTrx",
-              "name": "Campo",
-              "width": "fill_container",
-              "height": 52,
-              "fill": "$surface-warm",
-              "cornerRadius": 14,
-              "gap": 10,
+              "id": "zEMrD",
+              "x": 24,
+              "y": 262,
+              "name": "Busca",
+              "width": 342,
+              "height": 56,
+              "fill": "$surface",
+              "cornerRadius": "$raio-busca",
+              "effect": {
+                "type": "shadow",
+                "shadowType": "outer",
+                "color": "#14213A24",
+                "offset": {
+                  "x": 0,
+                  "y": 6
+                },
+                "blur": 20
+              },
+              "gap": 12,
               "padding": [
                 0,
-                16
+                18
               ],
               "alignItems": "center",
               "children": [
                 {
                   "type": "icon",
-                  "id": "Kq950",
+                  "id": "XVnFB",
                   "name": "Icone",
-                  "width": 20,
-                  "height": 20,
+                  "width": 22,
+                  "height": 22,
                   "icon": "search",
                   "library": "lucide",
-                  "fill": "$ink-mute"
+                  "fill": "$green-dark"
                 },
                 {
                   "type": "text",
-                  "id": "E5oGNy",
+                  "id": "ZPkyX",
                   "name": "Placeholder",
                   "fill": "$ink-mute",
                   "content": "Buscar por bairro",
                   "fontFamily": "$font",
                   "fontSize": 17,
-                  "fontWeight": "normal"
+                  "fontWeight": "500"
                 }
               ]
             }
@@ -482,7 +541,7 @@
           "layout": "vertical",
           "gap": 24,
           "padding": [
-            22,
+            8,
             0,
             0,
             0
@@ -1006,8 +1065,8 @@
           "id": "Y44DG2",
           "name": "Tab Explorar",
           "width": "fill_container",
-          "fill": "$green-soft",
-          "cornerRadius": 14,
+          "fill": "$green-dark",
+          "cornerRadius": 20,
           "layout": "vertical",
           "gap": 5,
           "padding": [
@@ -1020,17 +1079,17 @@
               "type": "icon",
               "id": "DZdKg",
               "name": "Icone",
-              "width": 20,
-              "height": 20,
+              "width": 24,
+              "height": 24,
               "icon": "search",
               "library": "lucide",
-              "fill": "$green-dark"
+              "fill": "#FFFFFF"
             },
             {
               "type": "text",
               "id": "tzf6B",
               "name": "Rotulo",
-              "fill": "$green-dark",
+              "fill": "#FFFFFF",
               "content": "Explorar",
               "fontFamily": "$font",
               "fontSize": 13,
@@ -1043,7 +1102,7 @@
           "id": "Qaelp",
           "name": "Tab Minha compra",
           "width": "fill_container",
-          "cornerRadius": 14,
+          "cornerRadius": 20,
           "layout": "vertical",
           "gap": 5,
           "padding": [
@@ -1056,8 +1115,8 @@
               "type": "icon",
               "id": "FGWAO",
               "name": "Icone",
-              "width": 20,
-              "height": 20,
+              "width": 24,
+              "height": 24,
               "icon": "clipboard-list",
               "library": "lucide",
               "fill": "$ink-mute"
@@ -1079,7 +1138,7 @@
           "id": "fY1WV",
           "name": "Tab Perfil",
           "width": "fill_container",
-          "cornerRadius": 14,
+          "cornerRadius": 20,
           "layout": "vertical",
           "gap": 5,
           "padding": [
@@ -1092,8 +1151,8 @@
               "type": "icon",
               "id": "pqV5p",
               "name": "Icone",
-              "width": 20,
-              "height": 20,
+              "width": 24,
+              "height": 24,
               "icon": "user",
               "library": "lucide",
               "fill": "$ink-mute"
@@ -4298,13 +4357,14 @@
               "fontWeight": "500"
             },
             "Qaelp": {
-              "fill": "$green-soft"
+              "fill": "$green-dark",
+              "cornerRadius": 20
             },
             "FGWAO": {
-              "fill": "$green-dark"
+              "fill": "#FFFFFF"
             },
             "OTyma": {
-              "fill": "$green-dark",
+              "fill": "#FFFFFF",
               "fontWeight": "800"
             }
           }
@@ -5158,13 +5218,14 @@
               "fontWeight": "500"
             },
             "Qaelp": {
-              "fill": "$green-soft"
+              "fill": "$green-dark",
+              "cornerRadius": 20
             },
             "FGWAO": {
-              "fill": "$green-dark"
+              "fill": "#FFFFFF"
             },
             "OTyma": {
-              "fill": "$green-dark",
+              "fill": "#FFFFFF",
               "fontWeight": "800"
             }
           }
@@ -5999,13 +6060,14 @@
               "fontWeight": "500"
             },
             "fY1WV": {
-              "fill": "$green-soft"
+              "fill": "$green-dark",
+              "cornerRadius": 20
             },
             "pqV5p": {
-              "fill": "$green-dark"
+              "fill": "#FFFFFF"
             },
             "I4QkNs": {
-              "fill": "$green-dark",
+              "fill": "#FFFFFF",
               "fontWeight": "800"
             }
           }
@@ -10985,13 +11047,14 @@
       "y": 1220,
       "descendants": {
         "fY1WV": {
-          "fill": "$green-soft"
+          "fill": "$green-dark",
+          "cornerRadius": 20
         },
         "pqV5p": {
-          "fill": "$green-dark"
+          "fill": "#FFFFFF"
         },
         "I4QkNs": {
-          "fill": "$green-dark",
+          "fill": "#FFFFFF",
           "fontWeight": "800"
         }
       }
@@ -24762,7 +24825,7 @@
       "type": "frame",
       "id": "hub01",
       "x": 0,
-      "y": 9000,
+      "y": 9965,
       "name": "DW Hub — Wireframes MVP",
       "fill": "#E8EEE9",
       "cornerRadius": 32,
@@ -26273,8 +26336,8 @@
           "id": "Q2DgNg",
           "name": "Tab Explorar",
           "width": "fill_container",
-          "fill": "$green-soft",
-          "cornerRadius": 14,
+          "fill": "$green-dark",
+          "cornerRadius": 20,
           "layout": "vertical",
           "gap": 5,
           "padding": [
@@ -26287,17 +26350,17 @@
               "type": "icon",
               "id": "x88f8Z",
               "name": "Icone",
-              "width": 20,
-              "height": 20,
+              "width": 24,
+              "height": 24,
               "icon": "search",
               "library": "lucide",
-              "fill": "$green-dark"
+              "fill": "#FFFFFF"
             },
             {
               "type": "text",
               "id": "PDtrA",
               "name": "Rotulo",
-              "fill": "$green-dark",
+              "fill": "#FFFFFF",
               "content": "Explorar",
               "fontFamily": "$font",
               "fontSize": 13,
@@ -26323,8 +26386,8 @@
               "type": "icon",
               "id": "KvmMl",
               "name": "Icone",
-              "width": 20,
-              "height": 20,
+              "width": 24,
+              "height": 24,
               "icon": "clipboard-list",
               "library": "lucide",
               "fill": "$ink-mute"
@@ -26369,8 +26432,8 @@
               "type": "icon",
               "id": "s2CTZn",
               "name": "Icone",
-              "width": 20,
-              "height": 20,
+              "width": 24,
+              "height": 24,
               "icon": "user",
               "library": "lucide",
               "fill": "$ink-mute"
@@ -26408,49 +26471,147 @@
       "clip": true,
       "width": 390,
       "height": 844,
-      "fill": "$bg-warm",
+      "fill": "$surface",
       "layout": "vertical",
       "children": [
         {
-          "id": "b0TKXB",
-          "type": "ref",
-          "ref": "lvr9N",
-          "name": "Status Bar",
-          "width": "fill_container",
-          "fill": "$bg-warm"
-        },
-        {
           "type": "frame",
-          "id": "ro0gU",
-          "name": "Cabecalho",
+          "id": "c35Al1",
+          "name": "Topo",
           "width": "fill_container",
-          "layout": "vertical",
-          "gap": 2,
-          "padding": [
-            4,
-            24,
-            0,
-            24
-          ],
+          "height": 330,
+          "layout": "none",
           "children": [
             {
               "type": "frame",
-              "id": "JDSXi",
-              "name": "Linha",
-              "width": "fill_container",
-              "justifyContent": "space_between",
+              "id": "V8Vq1",
+              "x": 0,
+              "y": 0,
+              "name": "Fundo",
+              "clip": true,
+              "width": 390,
+              "height": 296,
+              "fill": "$green-soft",
+              "cornerRadius": [
+                0,
+                0,
+                "$raio-topo",
+                "$raio-topo"
+              ],
+              "layout": "none",
+              "children": [
+                {
+                  "id": "IPBX4",
+                  "type": "ref",
+                  "ref": "lvr9N",
+                  "name": "Status Bar",
+                  "x": 0,
+                  "y": 0,
+                  "width": 390,
+                  "fill": "$green-soft"
+                },
+                {
+                  "type": "frame",
+                  "id": "Gbt4y",
+                  "x": 24,
+                  "y": 70,
+                  "name": "Texto",
+                  "width": 180,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "nZk0o",
+                      "name": "Saudacao",
+                      "fill": "$ink",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Olá! Qual será o seu lar?",
+                      "lineHeight": 1.12,
+                      "fontFamily": "$font",
+                      "fontSize": 30,
+                      "fontWeight": "800",
+                      "letterSpacing": -0.6
+                    },
+                    {
+                      "type": "text",
+                      "id": "HV9dL",
+                      "name": "Apoio",
+                      "fill": "$ink-soft",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Imóveis da DW com parcela que cabe no bolso.",
+                      "lineHeight": 1.4,
+                      "fontFamily": "$font",
+                      "fontSize": 15,
+                      "fontWeight": "500"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "KdwYN",
+                  "x": 190,
+                  "y": 113,
+                  "name": "Cliente",
+                  "width": 200,
+                  "height": 183,
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "images/cliente-explorar.png",
+                    "mode": "contain"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "z2a4BF",
+              "x": 24,
+              "y": 262,
+              "name": "Busca",
+              "width": 342,
+              "height": 56,
+              "fill": "$surface",
+              "cornerRadius": "$raio-busca",
+              "effect": {
+                "type": "shadow",
+                "shadowType": "outer",
+                "color": "#14213A24",
+                "offset": {
+                  "x": 0,
+                  "y": 6
+                },
+                "blur": 20
+              },
+              "gap": 12,
+              "padding": [
+                0,
+                18
+              ],
               "alignItems": "center",
               "children": [
                 {
+                  "type": "icon",
+                  "id": "H5jVU7",
+                  "name": "Icone",
+                  "width": 22,
+                  "height": 22,
+                  "icon": "search",
+                  "library": "lucide",
+                  "fill": "$green-dark"
+                },
+                {
                   "type": "text",
-                  "id": "AGQzC",
-                  "name": "Saudacao",
-                  "fill": "$ink",
-                  "content": "Olá!",
+                  "id": "WdY7Q",
+                  "name": "Placeholder",
+                  "fill": "$ink-mute",
+                  "content": "Buscar por bairro",
                   "fontFamily": "$font",
-                  "fontSize": 32,
-                  "fontWeight": "700",
-                  "letterSpacing": -0.5
+                  "fontSize": 17,
+                  "fontWeight": "500"
                 }
               ]
             }
@@ -26491,59 +26652,6 @@
         },
         {
           "type": "frame",
-          "id": "hoeAs",
-          "name": "Busca",
-          "width": "fill_container",
-          "gap": 12,
-          "padding": [
-            18,
-            24,
-            0,
-            24
-          ],
-          "alignItems": "center",
-          "children": [
-            {
-              "type": "frame",
-              "id": "Ogax8",
-              "name": "Campo",
-              "width": "fill_container",
-              "height": 52,
-              "fill": "$surface-warm",
-              "cornerRadius": 14,
-              "gap": 10,
-              "padding": [
-                0,
-                16
-              ],
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "icon",
-                  "id": "wkSCZ",
-                  "name": "Icone",
-                  "width": 20,
-                  "height": 20,
-                  "icon": "search",
-                  "library": "lucide",
-                  "fill": "$ink-mute"
-                },
-                {
-                  "type": "text",
-                  "id": "krUsf",
-                  "name": "Placeholder",
-                  "fill": "$ink-mute",
-                  "content": "Buscar por bairro",
-                  "fontFamily": "$font",
-                  "fontSize": 17,
-                  "fontWeight": "normal"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "type": "frame",
           "id": "iNibu",
           "name": "Catalogo",
           "clip": true,
@@ -26552,7 +26660,7 @@
           "layout": "vertical",
           "gap": 24,
           "padding": [
-            22,
+            8,
             0,
             0,
             0
@@ -28941,49 +29049,147 @@
       "clip": true,
       "width": 390,
       "height": 844,
-      "fill": "$bg-warm",
+      "fill": "$surface",
       "layout": "vertical",
       "children": [
         {
-          "id": "P4yHsO",
-          "type": "ref",
-          "ref": "lvr9N",
-          "name": "Status Bar",
-          "width": "fill_container",
-          "fill": "$bg-warm"
-        },
-        {
           "type": "frame",
-          "id": "Of2DU",
-          "name": "Cabecalho",
+          "id": "HABYp",
+          "name": "Topo",
           "width": "fill_container",
-          "layout": "vertical",
-          "gap": 2,
-          "padding": [
-            4,
-            24,
-            0,
-            24
-          ],
+          "height": 330,
+          "layout": "none",
           "children": [
             {
               "type": "frame",
-              "id": "en6BM",
-              "name": "Linha",
-              "width": "fill_container",
-              "justifyContent": "space_between",
+              "id": "ZNf0v",
+              "x": 0,
+              "y": 0,
+              "name": "Fundo",
+              "clip": true,
+              "width": 390,
+              "height": 296,
+              "fill": "$green-soft",
+              "cornerRadius": [
+                0,
+                0,
+                "$raio-topo",
+                "$raio-topo"
+              ],
+              "layout": "none",
+              "children": [
+                {
+                  "id": "KW1N3",
+                  "type": "ref",
+                  "ref": "lvr9N",
+                  "name": "Status Bar",
+                  "x": 0,
+                  "y": 0,
+                  "width": 390,
+                  "fill": "$green-soft"
+                },
+                {
+                  "type": "frame",
+                  "id": "YZjtv",
+                  "x": 24,
+                  "y": 70,
+                  "name": "Texto",
+                  "width": 180,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "DI8d6",
+                      "name": "Saudacao",
+                      "fill": "$ink",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Olá! Qual será o seu lar?",
+                      "lineHeight": 1.12,
+                      "fontFamily": "$font",
+                      "fontSize": 30,
+                      "fontWeight": "800",
+                      "letterSpacing": -0.6
+                    },
+                    {
+                      "type": "text",
+                      "id": "nfjR0",
+                      "name": "Apoio",
+                      "fill": "$ink-soft",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Imóveis da DW com parcela que cabe no bolso.",
+                      "lineHeight": 1.4,
+                      "fontFamily": "$font",
+                      "fontSize": 15,
+                      "fontWeight": "500"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "fomsn",
+                  "x": 190,
+                  "y": 113,
+                  "name": "Cliente",
+                  "width": 200,
+                  "height": 183,
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "images/cliente-explorar.png",
+                    "mode": "contain"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "q4daV",
+              "x": 24,
+              "y": 262,
+              "name": "Busca",
+              "width": 342,
+              "height": 56,
+              "fill": "$surface",
+              "cornerRadius": "$raio-busca",
+              "effect": {
+                "type": "shadow",
+                "shadowType": "outer",
+                "color": "#14213A24",
+                "offset": {
+                  "x": 0,
+                  "y": 6
+                },
+                "blur": 20
+              },
+              "gap": 12,
+              "padding": [
+                0,
+                18
+              ],
               "alignItems": "center",
               "children": [
                 {
+                  "type": "icon",
+                  "id": "u3SlFN",
+                  "name": "Icone",
+                  "width": 22,
+                  "height": 22,
+                  "icon": "search",
+                  "library": "lucide",
+                  "fill": "$green-dark"
+                },
+                {
                   "type": "text",
-                  "id": "E5tPfb",
-                  "name": "Saudacao",
-                  "fill": "$ink",
-                  "content": "Olá!",
+                  "id": "IbjpA",
+                  "name": "Placeholder",
+                  "fill": "$ink-mute",
+                  "content": "Buscar por bairro",
                   "fontFamily": "$font",
-                  "fontSize": 32,
-                  "fontWeight": "700",
-                  "letterSpacing": -0.5
+                  "fontSize": 17,
+                  "fontWeight": "500"
                 }
               ]
             }
@@ -29024,59 +29230,6 @@
         },
         {
           "type": "frame",
-          "id": "a0VsHm",
-          "name": "Busca",
-          "width": "fill_container",
-          "gap": 12,
-          "padding": [
-            18,
-            24,
-            0,
-            24
-          ],
-          "alignItems": "center",
-          "children": [
-            {
-              "type": "frame",
-              "id": "D2VgiU",
-              "name": "Campo",
-              "width": "fill_container",
-              "height": 52,
-              "fill": "$surface-warm",
-              "cornerRadius": 14,
-              "gap": 10,
-              "padding": [
-                0,
-                16
-              ],
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "icon",
-                  "id": "u7MzbW",
-                  "name": "Icone",
-                  "width": 20,
-                  "height": 20,
-                  "icon": "search",
-                  "library": "lucide",
-                  "fill": "$ink-mute"
-                },
-                {
-                  "type": "text",
-                  "id": "C1JtL",
-                  "name": "Placeholder",
-                  "fill": "$ink-mute",
-                  "content": "Buscar por bairro",
-                  "fontFamily": "$font",
-                  "fontSize": 17,
-                  "fontWeight": "normal"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "type": "frame",
           "id": "RMIbr",
           "name": "Catalogo",
           "clip": true,
@@ -29085,7 +29238,7 @@
           "layout": "vertical",
           "gap": 24,
           "padding": [
-            22,
+            8,
             0,
             0,
             0
@@ -29234,49 +29387,147 @@
       "clip": true,
       "width": 390,
       "height": 844,
-      "fill": "$bg-warm",
+      "fill": "$surface",
       "layout": "vertical",
       "children": [
         {
-          "id": "euXbV",
-          "type": "ref",
-          "ref": "lvr9N",
-          "name": "Status Bar",
-          "width": "fill_container",
-          "fill": "$bg-warm"
-        },
-        {
           "type": "frame",
-          "id": "f0YOz",
-          "name": "Cabecalho",
+          "id": "RuXAk",
+          "name": "Topo",
           "width": "fill_container",
-          "layout": "vertical",
-          "gap": 2,
-          "padding": [
-            4,
-            24,
-            0,
-            24
-          ],
+          "height": 330,
+          "layout": "none",
           "children": [
             {
               "type": "frame",
-              "id": "p4vwBD",
-              "name": "Linha",
-              "width": "fill_container",
-              "justifyContent": "space_between",
+              "id": "JHbws",
+              "x": 0,
+              "y": 0,
+              "name": "Fundo",
+              "clip": true,
+              "width": 390,
+              "height": 296,
+              "fill": "$green-soft",
+              "cornerRadius": [
+                0,
+                0,
+                "$raio-topo",
+                "$raio-topo"
+              ],
+              "layout": "none",
+              "children": [
+                {
+                  "id": "M9qIj",
+                  "type": "ref",
+                  "ref": "lvr9N",
+                  "name": "Status Bar",
+                  "x": 0,
+                  "y": 0,
+                  "width": 390,
+                  "fill": "$green-soft"
+                },
+                {
+                  "type": "frame",
+                  "id": "aXeBH",
+                  "x": 24,
+                  "y": 70,
+                  "name": "Texto",
+                  "width": 180,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "vmQwR",
+                      "name": "Saudacao",
+                      "fill": "$ink",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Olá! Qual será o seu lar?",
+                      "lineHeight": 1.12,
+                      "fontFamily": "$font",
+                      "fontSize": 30,
+                      "fontWeight": "800",
+                      "letterSpacing": -0.6
+                    },
+                    {
+                      "type": "text",
+                      "id": "Acwt9",
+                      "name": "Apoio",
+                      "fill": "$ink-soft",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Imóveis da DW com parcela que cabe no bolso.",
+                      "lineHeight": 1.4,
+                      "fontFamily": "$font",
+                      "fontSize": 15,
+                      "fontWeight": "500"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Po7Hp",
+                  "x": 190,
+                  "y": 113,
+                  "name": "Cliente",
+                  "width": 200,
+                  "height": 183,
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "images/cliente-explorar.png",
+                    "mode": "contain"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "PMF7W",
+              "x": 24,
+              "y": 262,
+              "name": "Busca",
+              "width": 342,
+              "height": 56,
+              "fill": "$surface",
+              "cornerRadius": "$raio-busca",
+              "effect": {
+                "type": "shadow",
+                "shadowType": "outer",
+                "color": "#14213A24",
+                "offset": {
+                  "x": 0,
+                  "y": 6
+                },
+                "blur": 20
+              },
+              "gap": 12,
+              "padding": [
+                0,
+                18
+              ],
               "alignItems": "center",
               "children": [
                 {
+                  "type": "icon",
+                  "id": "kO9nl",
+                  "name": "Icone",
+                  "width": 22,
+                  "height": 22,
+                  "icon": "search",
+                  "library": "lucide",
+                  "fill": "$green-dark"
+                },
+                {
                   "type": "text",
-                  "id": "qXmV3",
-                  "name": "Saudacao",
-                  "fill": "$ink",
-                  "content": "Olá!",
+                  "id": "IwEug",
+                  "name": "Placeholder",
+                  "fill": "$ink-mute",
+                  "content": "Buscar por bairro",
                   "fontFamily": "$font",
-                  "fontSize": 32,
-                  "fontWeight": "700",
-                  "letterSpacing": -0.5
+                  "fontSize": 17,
+                  "fontWeight": "500"
                 }
               ]
             }
@@ -29346,59 +29597,6 @@
         },
         {
           "type": "frame",
-          "id": "pDpQb",
-          "name": "Busca",
-          "width": "fill_container",
-          "gap": 12,
-          "padding": [
-            18,
-            24,
-            0,
-            24
-          ],
-          "alignItems": "center",
-          "children": [
-            {
-              "type": "frame",
-              "id": "EDn1F",
-              "name": "Campo",
-              "width": "fill_container",
-              "height": 52,
-              "fill": "$surface-warm",
-              "cornerRadius": 14,
-              "gap": 10,
-              "padding": [
-                0,
-                16
-              ],
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "icon",
-                  "id": "l1Axy",
-                  "name": "Icone",
-                  "width": 20,
-                  "height": 20,
-                  "icon": "search",
-                  "library": "lucide",
-                  "fill": "$ink-mute"
-                },
-                {
-                  "type": "text",
-                  "id": "Ia7g7",
-                  "name": "Placeholder",
-                  "fill": "$ink-mute",
-                  "content": "Buscar por bairro",
-                  "fontFamily": "$font",
-                  "fontSize": 17,
-                  "fontWeight": "normal"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "type": "frame",
           "id": "lHoiH",
           "name": "Catalogo",
           "clip": true,
@@ -29407,7 +29605,7 @@
           "layout": "vertical",
           "gap": 24,
           "padding": [
-            22,
+            8,
             0,
             0,
             0
@@ -29556,49 +29754,147 @@
       "clip": true,
       "width": 390,
       "height": 844,
-      "fill": "$bg-warm",
+      "fill": "$surface",
       "layout": "vertical",
       "children": [
         {
-          "id": "cZA0k",
-          "type": "ref",
-          "ref": "lvr9N",
-          "name": "Status Bar",
-          "width": "fill_container",
-          "fill": "$bg-warm"
-        },
-        {
           "type": "frame",
-          "id": "Qtcti",
-          "name": "Cabecalho",
+          "id": "NvZON",
+          "name": "Topo",
           "width": "fill_container",
-          "layout": "vertical",
-          "gap": 2,
-          "padding": [
-            4,
-            24,
-            0,
-            24
-          ],
+          "height": 330,
+          "layout": "none",
           "children": [
             {
               "type": "frame",
-              "id": "mI7pB",
-              "name": "Linha",
-              "width": "fill_container",
-              "justifyContent": "space_between",
+              "id": "tzqPu",
+              "x": 0,
+              "y": 0,
+              "name": "Fundo",
+              "clip": true,
+              "width": 390,
+              "height": 296,
+              "fill": "$green-soft",
+              "cornerRadius": [
+                0,
+                0,
+                "$raio-topo",
+                "$raio-topo"
+              ],
+              "layout": "none",
+              "children": [
+                {
+                  "id": "CrdIV",
+                  "type": "ref",
+                  "ref": "lvr9N",
+                  "name": "Status Bar",
+                  "x": 0,
+                  "y": 0,
+                  "width": 390,
+                  "fill": "$green-soft"
+                },
+                {
+                  "type": "frame",
+                  "id": "U7Kff",
+                  "x": 24,
+                  "y": 70,
+                  "name": "Texto",
+                  "width": 180,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "sLh5Z",
+                      "name": "Saudacao",
+                      "fill": "$ink",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Olá! Qual será o seu lar?",
+                      "lineHeight": 1.12,
+                      "fontFamily": "$font",
+                      "fontSize": 30,
+                      "fontWeight": "800",
+                      "letterSpacing": -0.6
+                    },
+                    {
+                      "type": "text",
+                      "id": "Bhodu",
+                      "name": "Apoio",
+                      "fill": "$ink-soft",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Imóveis da DW com parcela que cabe no bolso.",
+                      "lineHeight": 1.4,
+                      "fontFamily": "$font",
+                      "fontSize": 15,
+                      "fontWeight": "500"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "pEOfK",
+                  "x": 190,
+                  "y": 113,
+                  "name": "Cliente",
+                  "width": 200,
+                  "height": 183,
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "images/cliente-explorar.png",
+                    "mode": "contain"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "niVBY",
+              "x": 24,
+              "y": 262,
+              "name": "Busca",
+              "width": 342,
+              "height": 56,
+              "fill": "$surface",
+              "cornerRadius": "$raio-busca",
+              "effect": {
+                "type": "shadow",
+                "shadowType": "outer",
+                "color": "#14213A24",
+                "offset": {
+                  "x": 0,
+                  "y": 6
+                },
+                "blur": 20
+              },
+              "gap": 12,
+              "padding": [
+                0,
+                18
+              ],
               "alignItems": "center",
               "children": [
                 {
+                  "type": "icon",
+                  "id": "J4QCp",
+                  "name": "Icone",
+                  "width": 22,
+                  "height": 22,
+                  "icon": "search",
+                  "library": "lucide",
+                  "fill": "$green-dark"
+                },
+                {
                   "type": "text",
-                  "id": "Q9de3",
-                  "name": "Saudacao",
-                  "fill": "$ink",
-                  "content": "Olá!",
+                  "id": "m9m1d",
+                  "name": "Placeholder",
+                  "fill": "$ink-mute",
+                  "content": "Buscar por bairro",
                   "fontFamily": "$font",
-                  "fontSize": 32,
-                  "fontWeight": "700",
-                  "letterSpacing": -0.5
+                  "fontSize": 17,
+                  "fontWeight": "500"
                 }
               ]
             }
@@ -29668,59 +29964,6 @@
         },
         {
           "type": "frame",
-          "id": "iAb5T",
-          "name": "Busca",
-          "width": "fill_container",
-          "gap": 12,
-          "padding": [
-            18,
-            24,
-            0,
-            24
-          ],
-          "alignItems": "center",
-          "children": [
-            {
-              "type": "frame",
-              "id": "SrgF4",
-              "name": "Campo",
-              "width": "fill_container",
-              "height": 52,
-              "fill": "$surface-warm",
-              "cornerRadius": 14,
-              "gap": 10,
-              "padding": [
-                0,
-                16
-              ],
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "icon",
-                  "id": "Vrpaj",
-                  "name": "Icone",
-                  "width": 20,
-                  "height": 20,
-                  "icon": "search",
-                  "library": "lucide",
-                  "fill": "$ink-mute"
-                },
-                {
-                  "type": "text",
-                  "id": "EquAq",
-                  "name": "Placeholder",
-                  "fill": "$ink-mute",
-                  "content": "Buscar por bairro",
-                  "fontFamily": "$font",
-                  "fontSize": 17,
-                  "fontWeight": "normal"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "type": "frame",
           "id": "vuwUc",
           "name": "Catalogo",
           "clip": true,
@@ -29729,7 +29972,7 @@
           "layout": "vertical",
           "gap": 24,
           "padding": [
-            22,
+            8,
             0,
             0,
             0
@@ -29878,49 +30121,147 @@
       "clip": true,
       "width": 390,
       "height": 844,
-      "fill": "$bg-warm",
+      "fill": "$surface",
       "layout": "vertical",
       "children": [
         {
-          "id": "t29P02",
-          "type": "ref",
-          "ref": "lvr9N",
-          "name": "Status Bar",
-          "width": "fill_container",
-          "fill": "$bg-warm"
-        },
-        {
           "type": "frame",
-          "id": "t29P03",
-          "name": "Cabecalho",
+          "id": "Jk8nF",
+          "name": "Topo",
           "width": "fill_container",
-          "layout": "vertical",
-          "gap": 2,
-          "padding": [
-            4,
-            24,
-            0,
-            24
-          ],
+          "height": 330,
+          "layout": "none",
           "children": [
             {
               "type": "frame",
-              "id": "t29P04",
-              "name": "Linha",
-              "width": "fill_container",
-              "justifyContent": "space_between",
+              "id": "rT5RA",
+              "x": 0,
+              "y": 0,
+              "name": "Fundo",
+              "clip": true,
+              "width": 390,
+              "height": 296,
+              "fill": "$green-soft",
+              "cornerRadius": [
+                0,
+                0,
+                "$raio-topo",
+                "$raio-topo"
+              ],
+              "layout": "none",
+              "children": [
+                {
+                  "id": "NtoBR",
+                  "type": "ref",
+                  "ref": "lvr9N",
+                  "name": "Status Bar",
+                  "x": 0,
+                  "y": 0,
+                  "width": 390,
+                  "fill": "$green-soft"
+                },
+                {
+                  "type": "frame",
+                  "id": "Bek6Z",
+                  "x": 24,
+                  "y": 70,
+                  "name": "Texto",
+                  "width": 180,
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "EklZC",
+                      "name": "Saudacao",
+                      "fill": "$ink",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Olá! Qual será o seu lar?",
+                      "lineHeight": 1.12,
+                      "fontFamily": "$font",
+                      "fontSize": 30,
+                      "fontWeight": "800",
+                      "letterSpacing": -0.6
+                    },
+                    {
+                      "type": "text",
+                      "id": "WRnF2",
+                      "name": "Apoio",
+                      "fill": "$ink-soft",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Imóveis da DW com parcela que cabe no bolso.",
+                      "lineHeight": 1.4,
+                      "fontFamily": "$font",
+                      "fontSize": 15,
+                      "fontWeight": "500"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "RCVKR",
+                  "x": 190,
+                  "y": 113,
+                  "name": "Cliente",
+                  "width": 200,
+                  "height": 183,
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "images/cliente-explorar.png",
+                    "mode": "contain"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "XLzCR",
+              "x": 24,
+              "y": 262,
+              "name": "Busca",
+              "width": 342,
+              "height": 56,
+              "fill": "$surface",
+              "cornerRadius": "$raio-busca",
+              "effect": {
+                "type": "shadow",
+                "shadowType": "outer",
+                "color": "#14213A24",
+                "offset": {
+                  "x": 0,
+                  "y": 6
+                },
+                "blur": 20
+              },
+              "gap": 12,
+              "padding": [
+                0,
+                18
+              ],
               "alignItems": "center",
               "children": [
                 {
+                  "type": "icon",
+                  "id": "U0Atc",
+                  "name": "Icone",
+                  "width": 22,
+                  "height": 22,
+                  "icon": "search",
+                  "library": "lucide",
+                  "fill": "$green-dark"
+                },
+                {
                   "type": "text",
-                  "id": "t29P05",
-                  "name": "Saudacao",
-                  "fill": "$ink",
-                  "content": "Olá!",
+                  "id": "hLuGH",
+                  "name": "Placeholder",
+                  "fill": "$ink-mute",
+                  "content": "Buscar por bairro",
                   "fontFamily": "$font",
-                  "fontSize": 32,
-                  "fontWeight": "700",
-                  "letterSpacing": -0.5
+                  "fontSize": 17,
+                  "fontWeight": "500"
                 }
               ]
             }
@@ -29990,59 +30331,6 @@
         },
         {
           "type": "frame",
-          "id": "t29P11",
-          "name": "Busca",
-          "width": "fill_container",
-          "gap": 12,
-          "padding": [
-            18,
-            24,
-            0,
-            24
-          ],
-          "alignItems": "center",
-          "children": [
-            {
-              "type": "frame",
-              "id": "t29P12",
-              "name": "Campo",
-              "width": "fill_container",
-              "height": 52,
-              "fill": "$surface-warm",
-              "cornerRadius": 14,
-              "gap": 10,
-              "padding": [
-                0,
-                16
-              ],
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "icon",
-                  "id": "t29P13",
-                  "name": "Icone",
-                  "width": 20,
-                  "height": 20,
-                  "icon": "search",
-                  "library": "lucide",
-                  "fill": "$ink-mute"
-                },
-                {
-                  "type": "text",
-                  "id": "t29P14",
-                  "name": "Placeholder",
-                  "fill": "$ink-mute",
-                  "content": "Buscar por bairro",
-                  "fontFamily": "$font",
-                  "fontSize": 17,
-                  "fontWeight": "normal"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "type": "frame",
           "id": "t29P15",
           "name": "Catalogo",
           "clip": true,
@@ -30051,7 +30339,7 @@
           "layout": "vertical",
           "gap": 24,
           "padding": [
-            22,
+            8,
             0,
             0,
             0
@@ -30392,13 +30680,14 @@
               "fontWeight": "500"
             },
             "Qaelp": {
-              "fill": "$green-soft"
+              "fill": "$green-dark",
+              "cornerRadius": 20
             },
             "FGWAO": {
-              "fill": "$green-dark"
+              "fill": "#FFFFFF"
             },
             "OTyma": {
-              "fill": "$green-dark",
+              "fill": "#FFFFFF",
               "fontWeight": "800"
             }
           }
@@ -31187,6 +31476,17 @@
           }
         }
       ]
+    },
+    {
+      "type": "text",
+      "id": "e1Cja",
+      "x": 5705.766028666533,
+      "y": 6174.851740074467,
+      "fill": "#18181b",
+      "content": "Boa Tarde, segue em anexo os documentos.\n​\nData de Inicio : 01/10/2026\nValor da Bolsa: 2.000",
+      "fontFamily": "Inter",
+      "fontSize": 12,
+      "fontWeight": "normal"
     }
   ],
   "variables": {
@@ -31285,6 +31585,18 @@
     "navy-deep": {
       "type": "color",
       "value": "#0E1B33"
+    },
+    "raio-topo": {
+      "type": "number",
+      "value": 36
+    },
+    "raio-busca": {
+      "type": "number",
+      "value": 20
+    },
+    "raio-card": {
+      "type": "number",
+      "value": 22
     }
   },
   "fileToken": "146af480-d53e-4bd9-ac2e-8efde5761887"
