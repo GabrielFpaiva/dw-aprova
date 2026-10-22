@@ -453,30 +453,32 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		).rows
 		if (!base) return null
 
-		const [contagemSemDocumentos] = (
-			await db.execute<Omit<DetalheDoClienteLido['contagem'], 'documentos'>>(sql`
+		// Todos os interesses, sem corte, na mesma ida ao banco da contagem: o usecase deriva o vivo único (task 106.4) e a
+		// contagem de interesses é o número dessas linhas. O alcance é o da `base` acima, que já recusou o cliente fora
+		// da carteira de quem lê.
+		const [lidoDaContagem] = (
+			await db.execute<
+				Omit<DetalheDoClienteLido['contagem'], 'documentos' | 'interesses'> & {
+					interessesParaDerivar: DetalheDoClienteLido['interessesParaDerivar']
+				}
+			>(sql`
 				select
-					(select count(*) from interesse where cliente_id = ${id})::int as interesses,
+					(select coalesce(json_agg(json_build_object(
+						'id', i.id, 'empreendimentoId', i.empreendimento_id,
+						'preferenciaAndar', i.preferencia_andar::text, 'estado', i.estado::text
+					)), '[]'::json) from interesse i where i.cliente_id = ${id}) as "interessesParaDerivar",
 					(select count(*) from visita where cliente_id = ${id})::int as visitas,
 					(select count(*) from evento_auditoria ev where ev.cliente_id = ${id} ${corretorId ? dasAbas.historicoVisivelAoCorretor('ev') : sql``})::int as historico
 			`)
 		).rows
-		const contagem = contagemSemDocumentos && {
-			...contagemSemDocumentos,
+		const interessesParaDerivar = lidoDaContagem?.interessesParaDerivar ?? []
+		const contagem = lidoDaContagem && {
+			interesses: interessesParaDerivar.length,
+			visitas: lidoDaContagem.visitas,
+			historico: lidoDaContagem.historico,
 			// como a aba lista, para quem lê: o corretor não vê a negociação anterior (task 54)
 			documentos: await dasAbas.documentosNaAba(id, !corretorId),
 		}
-
-		// Todos os interesses, sem corte: o usecase deriva o vivo único (task 106.4). O alcance é o da `base` acima,
-		// que já recusou o cliente fora da carteira de quem lê.
-		const interessesParaDerivar = (
-			await db.execute<DetalheDoClienteLido['interessesParaDerivar'][number]>(sql`
-				select i.id, i.empreendimento_id as "empreendimentoId",
-					i.preferencia_andar::text as "preferenciaAndar", i.estado::text as estado
-				from interesse i
-				where i.cliente_id = ${id}
-			`)
-		).rows
 
 		// A negociação que conta: a mais recente que não foi cancelada.
 		const [neg] = (
