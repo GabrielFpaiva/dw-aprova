@@ -4,25 +4,23 @@ import { Aviso } from '../ui/Aviso'
 import { Botao } from '../ui/Botao'
 
 /**
- * As páginas do carrossel da 01 (task 113). As frases da 2 e da 3 esperam a confirmação da DW. Cada ilustração tem o
- * tamanho de desenho dela (o PNG é o dobro), o mesmo das telas que já a usam (05 e 06), centrada na caixa da página 1.
+ * As páginas do carrossel da 01 (task 113). As frases da 2 e da 3 esperam a confirmação da DW. O personagem é o mesmo
+ * nas três, o corretor do conjunto de mascotes de 08/10 (o do Instagram), em três poses; cada PNG tem o dobro da caixa
+ * de 342×300 em altura e cabe nela inteiro.
  */
 export const PAGINAS_DA_ABERTURA = [
 	{
-		imagem: '/mascote/abertura.png',
-		tamanho: 'h-75 w-85.5',
+		imagem: '/mascote/corretor-pasta.png',
 		frase: 'Sua casa começa aqui',
 		apoio: 'Apartamentos do Minha Casa Minha Vida em João Pessoa, com apoio dos programas do governo.',
 	},
 	{
-		imagem: '/mascote/analise.png',
-		tamanho: 'h-55 w-81.5',
+		imagem: '/mascote/corretor-celular.png',
 		frase: 'Tudo pelo celular',
 		apoio: 'Envie seus documentos e acompanhe cada etapa da compra direto pelo app.',
 	},
 	{
-		imagem: '/mascote/pode-continuar.png',
-		tamanho: 'h-55 w-85.5',
+		imagem: '/mascote/corretor-notebook.png',
 		frase: 'Corretor ao seu lado',
 		apoio: 'Um corretor da DW acompanha você do primeiro contato até a entrega das chaves.',
 	},
@@ -101,9 +99,7 @@ export function Abertura({ aoComecar, aviso, paginaInicial = 0, girar = true }: 
 								className={`col-start-1 row-start-1 transition-opacity duration-500 motion-reduce:transition-none ${atual ? 'opacity-100' : 'opacity-0'}`}
 							>
 								<div className="flex w-full justify-center px-6 pt-4.5">
-									<div className="flex h-75 w-85.5 items-center justify-center">
-										<img src={pagina.imagem} alt="" className={pagina.tamanho} />
-									</div>
+									<img src={pagina.imagem} alt="" className="h-75 w-85.5 object-contain" />
 								</div>
 								<div className="flex w-full flex-col gap-2.5 px-6 pt-6.5">
 									<h1 className="font-bold text-display text-ink">{pagina.frase}</h1>
