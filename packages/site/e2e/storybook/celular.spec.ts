@@ -201,14 +201,44 @@ test('a 390 px a navbar abre em gaveta com o menu, a ação e o Sair', async ({ 
 	await expect(sair).toBeInViewport()
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 
-	// o submenu segue abrindo, com os outros itens, e sem um segundo "Sair"
+	// A story não tem sessão nem papel: os itens não chegam, e na gaveta o submenu só teria o "Sair", que lá
+	// é o direto. O toque no avatar não abre um menu vazio nem se diz aberto (review da frente A, P2-A2).
+	await perfil.click()
+	await expect(perfil).toHaveAttribute('aria-expanded', 'false')
+	await expect(navbar.locator('.dwhub-perfil-menu')).toHaveCount(0)
+	await expect(navbar.getByRole('button', { name: 'Sair' })).toHaveCount(1)
+
+	// sem menu do perfil aberto, o Esc fecha a gaveta e devolve o foco ao botão dela
+	await page.keyboard.press('Escape')
+	await expect(navbar.getByRole('button', { name: 'Abrir menu' })).toBeFocused()
+})
+
+/**
+ * 106.13: na gaveta, o submenu do perfil segue com os outros itens, e sem um segundo "Sair". A D02 (o menu do
+ * Gerente aberto, com os itens dele) é a story que os tem.
+ */
+test('a 390 px o submenu do perfil na gaveta tem os outros itens e nenhum segundo Sair', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 667 })
+	await abrir(page, 'hub-gerente-d01-visão-geral--menu-do-perfil')
+
+	const navbar = page.getByRole('navigation', { name: 'Hub' })
+	// o toque no botão da gaveta é fora do menu do perfil e o fecha: abre-se de novo, já com os itens
+	await navbar.getByRole('button', { name: 'Abrir menu' }).click()
+	const perfil = navbar.getByRole('button', { name: 'Perfil' })
 	await perfil.click()
 	await expect(perfil).toHaveAttribute('aria-expanded', 'true')
+	const submenu = navbar.locator('.dwhub-perfil-menu')
+	await expect(submenu).toBeVisible()
+	await expect(submenu.getByRole('link', { name: 'Auditoria' })).toBeVisible()
+	await expect(submenu.getByRole('link', { name: 'Meu perfil' })).toBeVisible()
+	await expect(submenu.getByRole('button', { name: 'Sair' })).toHaveCount(0)
 	await expect(navbar.getByRole('button', { name: 'Sair' })).toHaveCount(1)
+	await expect(navbar.locator('.dwhub-perfil-sair-direto')).toBeVisible()
 
 	// o primeiro Esc fecha só o menu do perfil; o segundo, a gaveta
 	await page.keyboard.press('Escape')
 	await expect(perfil).toBeFocused()
+	await expect(perfil).toHaveAttribute('aria-expanded', 'false')
 	await page.keyboard.press('Escape')
 	await expect(navbar.getByRole('button', { name: 'Abrir menu' })).toBeVisible()
 })
