@@ -30,6 +30,7 @@ import {
 	type InteresseVivoUnico,
 	mensagemDeAbrirNegociacao,
 	type PedidoDeAbrirDireto,
+	textoSemReleitura,
 } from '@/lib/hub/negociacaoDoCliente'
 import { imovelDoCliente } from '@/lib/hub/preferenciaDeAndar'
 import { type LeituraParaProximoPasso, proximoPasso } from '@/lib/hub/proximoPasso'
@@ -208,6 +209,24 @@ export function ClienteConectada({
 	const recarregar = async () => {
 		await Promise.all([leitura.recarregar(), negociacao.recarregar()])
 	}
+	/**
+	 * A releitura depois de uma recusa ou da falha depois do commit, conferida (revisão da 106.4): a B16 e, com
+	 * negociação, a leitura dela. `relerComResultado` dá `false` para o caminho nulo, então sem negociação só conta
+	 * a B16.
+	 */
+	const recarregarComResultado = async (): Promise<boolean> => {
+		const [cliente, negociacaoRelida] = await Promise.all([
+			leitura.recarregarComResultado(),
+			negociacaoId ? negociacao.recarregarComResultado() : true,
+		])
+		return cliente && negociacaoRelida
+	}
+	/**
+	 * A releitura depois da recusa ou da falha depois do commit não veio: a tela segue com o dado de antes, e o
+	 * botão do card não volta (a ação pode ter sido gravada); o texto manda atualizar a página. Como o diálogo que
+	 * fecha mesmo com a releitura caída (`confirmarEncerramento` em `LeadsConectada.tsx`). Sai quando o passo troca.
+	 */
+	const [semReleitura, setSemReleitura] = useState(false)
 	/** A ação do próximo passo, sem diálogo; um 409 quer dizer tela velha, e ela recarrega. */
 	async function agir(caminho: string, metodo: 'POST' | 'PATCH' = 'POST') {
 		// a ref trava o segundo clique no mesmo tick, que o estado `agindo` deixava passar
@@ -223,8 +242,15 @@ export function ClienteConectada({
 			if (aviso) avisar(aviso)
 		} catch (e) {
 			// o contrato tem texto próprio para a unidade que mudou (task 101, A13)
-			setErroDoPasso(caminho.endsWith('/contrato-assinado') ? mensagemDoContrato(e) : mensagemDoErro(e))
-			if (e instanceof ErroDaApi && e.status === 409) await recarregar()
+			const texto = caminho.endsWith('/contrato-assinado') ? mensagemDoContrato(e) : mensagemDoErro(e)
+			if ((e instanceof ErroDaApi && e.status === 409) || aAcaoPodeTerAcontecido(e)) {
+				// o botão gira até a releitura voltar; o texto só sai depois dela, com o que ela trouxe
+				const relida = await recarregarComResultado()
+				setSemReleitura(!relida)
+				setErroDoPasso(textoSemReleitura(texto, relida))
+			} else {
+				setErroDoPasso(texto)
+			}
 		} finally {
 			agindoAgora.current = false
 			setAgindo(false)
@@ -266,7 +292,8 @@ export function ClienteConectada({
 		// relida depois do texto: se o passo trocar, o texto sai com ele (o efeito abaixo)
 		devolverFocoAoPasso.current = true
 		setRelendoDepoisDaRecusa(true)
-		await recarregar()
+		const relida = await recarregarComResultado()
+		setSemReleitura(!relida)
 		setRelendoDepoisDaRecusa(false)
 	}
 	/**
@@ -285,11 +312,18 @@ export function ClienteConectada({
 		if (passoVisto.current === identidadeDoPasso) return
 		passoVisto.current = identidadeDoPasso
 		limparErroDaAbertura()
+		setSemReleitura(false)
 		// o card trocado remonta, e o botão que tinha o foco sai da tela
 		if (devolverFocoAoPasso.current && document.activeElement === document.body)
 			tituloDoPasso.current?.focus({ preventScroll: true })
 		if (!identidadeDoPasso.startsWith('LENDO_')) devolverFocoAoPasso.current = false
 	}, [identidadeDoPasso, limparErroDaAbertura])
+	// sem a releitura, o botão do card sai da tela no mesmo passo: o foco não cai no body (como a
+	// `PreAprovacaoConectada`, que devolve o foco à região quando a linha relida perde o botão)
+	useEffect(() => {
+		if (semReleitura && document.activeElement === document.body)
+			tituloDoPasso.current?.focus({ preventScroll: true })
+	}, [semReleitura])
 	const navbar = {
 		ativa: 'clientes' as const,
 		iniciais,
@@ -342,17 +376,18 @@ export function ClienteConectada({
 				carregando: negociacao.estado === 'carregando',
 			}
 		const passo = proximoPasso(negociacaoId && negociacao.estado === 'pronta' ? negociacao.dados : null)
-		const com = (base: Omit<NonNullable<ClienteProps['proximoPasso']>, 'erro'>) => ({
+		const com = ({ botao, ...base }: Omit<NonNullable<ClienteProps['proximoPasso']>, 'erro'>) => ({
 			...base,
-			...(base.botao
+			// sem a releitura depois da recusa, o botão não volta: a ação pode ter sido gravada
+			...(botao && !semReleitura
 				? {
 						botao: {
-							...base.botao,
+							...botao,
 							ocupado: agindo || abertura.ocupada !== null || aberta || relendoDepoisDaRecusa,
 						},
 					}
 				: {}),
-			erro: erroDoPasso ?? abertura.erro,
+			erro: erroDoPasso ?? (abertura.erro && textoSemReleitura(abertura.erro, !semReleitura)),
 		})
 		switch (passo.tipo) {
 			case 'ABRIR_NEGOCIACAO':

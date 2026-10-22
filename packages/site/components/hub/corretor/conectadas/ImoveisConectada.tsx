@@ -3,7 +3,7 @@
 import { Building2 } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { useRef, useState } from 'react'
-import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { aAcaoPodeTerAcontecido, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { type CapaNaTela, capasQueFicam } from '@/lib/hub/capaEstavel'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import {
@@ -16,6 +16,7 @@ import {
 	destinoDepoisDoInteresse,
 	leiturasDepoisDoInteresse,
 	mensagemDeAbrirNegociacao,
+	textoSemReleitura,
 } from '@/lib/hub/negociacaoDoCliente'
 import { empreendimentoPrimeiro, preparoDaB10 } from '@/lib/hub/novaNegociacao'
 import type { PreferenciaDeAndar } from '@/lib/hub/preferenciaDeAndar'
@@ -140,9 +141,27 @@ export function ImoveisConectada({
 			// negociação nova: o destino não tem leitura em cache para ficar velha
 			navegar(`/dwhub/negociacoes/${id}`)
 		} catch (falha) {
-			setRegistrando(null)
-			setErro(mensagemDeAbrirNegociacao(falha))
+			await depoisDaFalha(falha, mensagemDeAbrirNegociacao(falha))
 		}
+	}
+
+	/**
+	 * A ação do cartão que falhou (revisão da 106.4). A recusa (404/409) e a falha depois do commit releem o estoque
+	 * conferindo o resultado, com o link girando: com a releitura caída, o texto manda atualizar a página. O link só
+	 * volta a ligar na recusa com o estoque relido; no 500 depois do commit a ação pode ter sido gravada, e ele fica
+	 * como no sucesso, que também não solta o `registrando`. A outra falha (5xx, rede) solta o link, como antes.
+	 */
+	const depoisDaFalha = async (falha: unknown, texto: string) => {
+		const recusa = falha instanceof ErroDaApi && (falha.status === 404 || falha.status === 409)
+		const podeTerAcontecido = aAcaoPodeTerAcontecido(falha)
+		if (!recusa && !podeTerAcontecido) {
+			setRegistrando(null)
+			setErro(texto)
+			return
+		}
+		const relida = await estoque.recarregarComResultado()
+		setErro(textoSemReleitura(texto, relida))
+		if (recusa && relida) setRegistrando(null)
 	}
 
 	const registrarInteresse = async (empreendimentoId: string) => {
@@ -155,8 +174,7 @@ export function ImoveisConectada({
 		} catch (falha) {
 			// Interesse repetido é a mesma notícia boa: ele já está na fila.
 			if (!(falha instanceof ErroDaApi && falha.codigo === 'INTERESSE_JA_REGISTRADO')) {
-				setRegistrando(null)
-				setErro(mensagemDoInteressePeloEstoque(falha))
+				await depoisDaFalha(falha, mensagemDoInteressePeloEstoque(falha))
 				return
 			}
 		}

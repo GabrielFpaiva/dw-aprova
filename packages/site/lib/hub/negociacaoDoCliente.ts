@@ -147,6 +147,20 @@ export function mensagemDeAbrirNegociacao(erro: unknown): string {
 	return texto ?? 'Não foi possível abrir a negociação agora. Tente de novo.'
 }
 
+const FRASE_SEM_RELEITURA = 'Atualize a página para ver a situação de agora.'
+
+/**
+ * O texto da recusa ou da falha depois do commit, depois da releitura (`recarregarComResultado`). Com ela
+ * caída, a tela ainda mostra o dado de antes, e o texto manda atualizar a página (revisão da 106.4, como o
+ * `mensagemDoEncerramentoDoLead`). O texto que já termina em "Atualize a página." ganha a frase no lugar.
+ */
+export function textoSemReleitura(texto: string, relida: boolean): string {
+	if (relida) return texto
+	return texto.endsWith('Atualize a página.')
+		? texto.replace(/Atualize a página\.$/, FRASE_SEM_RELEITURA)
+		: `${texto} ${FRASE_SEM_RELEITURA}`
+}
+
 /**
  * A trava da pré-aprovação do app (task 29, frente 4, P5): o `CREDITO_NAO_LIBERADO` de sempre, com
  * `motivo = 'PRE_APROVACAO'` nos detalhes. Sem o motivo é o lead não liberado (task 58).

@@ -56,13 +56,24 @@ const B16_COM_NEGOCIACAO = {
 /** A leitura da negociação que o card do próximo passo faz: falta a renda, o passo é "Declarar a renda". */
 const NEGOCIACAO_SEM_RENDA = { etapa: 'INICIADA', financiamento: null, documentacaoQueFalta: ['RENDA'] }
 
+/** Nada falta e não há processo: o passo é "Enviar ao correspondente", com o "Documentação anexada". */
+const NEGOCIACAO_PARA_SINALIZAR = { etapa: 'INICIADA', financiamento: null, documentacaoQueFalta: [] }
+
 async function montar(
 	page: Page,
 	{
 		papel = 'CORRETOR',
 		direta = { status: 201, corpo: { id: NEGOCIACAO } } as RespostaDaDireta,
-		/** A B16 que a API devolve depois do POST; antes dele, a de sempre. */
-		depoisDoPedido = B16 as unknown,
+		/** A B16 da chegada à tela. */
+		inicial = B16 as unknown,
+		/** A B16 que a API devolve depois do POST; antes dele, a de chegada. */
+		depoisDoPedido = undefined as unknown,
+		/** A negociação que o card lê. */
+		negociacao = NEGOCIACAO_SEM_RENDA as unknown,
+		/** A resposta do "Documentação anexada" (`POST /negociacoes/:id/documentacao-anexada`). */
+		sinalizar = { status: 200, corpo: {} } as RespostaDaDireta,
+		/** Depois do POST, as leituras da B16 e da negociação respondem 500: a releitura falha. */
+		releituraFalha = false,
 	} = {},
 ) {
 	const pedidos: unknown[] = []
@@ -74,10 +85,17 @@ async function montar(
 		if (caminho === '/equipe/me') return responder(route, 200, { id: 'e2e', nome: 'Ana Lima', papel })
 		if (caminho === `/hub/admin/clientes/${CLIENTE}`) {
 			leituras.b16++
-			return responder(route, 200, pedidos.length ? depoisDoPedido : B16)
+			if (releituraFalha && pedidos.length) return responder(route, 500, { error: 'ERRO_INTERNO' })
+			return responder(route, 200, pedidos.length ? (depoisDoPedido ?? inicial) : inicial)
 		}
-		if (caminho === '/hub/corretor/negociacoes/negociacao-de-outra-aba')
-			return responder(route, 200, NEGOCIACAO_SEM_RENDA)
+		if (caminho === '/hub/corretor/negociacoes/negociacao-de-outra-aba') {
+			if (releituraFalha && pedidos.length) return responder(route, 500, { error: 'ERRO_INTERNO' })
+			return responder(route, 200, negociacao)
+		}
+		if (caminho === '/negociacoes/negociacao-de-outra-aba/documentacao-anexada' && req.method() === 'POST') {
+			pedidos.push(caminho)
+			return responder(route, sinalizar.status, sinalizar.corpo)
+		}
 		if (caminho === '/negociacoes/direta' && req.method() === 'POST') {
 			pedidos.push(req.postDataJSON())
 			if (direta.atrasoMs) await new Promise(r => setTimeout(r, direta.atrasoMs))
@@ -168,21 +186,104 @@ test.describe('B16 · "Iniciar negociação" abre direto com o único interesse 
 		await expect(page.getByRole('heading', { name: 'Próximo passo' })).toBeFocused()
 	})
 
-	test('a falha depois do commit (500) relê a B16 e não convida a repetir', async ({ page }) => {
+	/** A negociação nasceu apesar do 500: a B16 relida já a mostra, e o "Iniciar negociação" sai da tela. */
+	test('a falha depois do commit (500) relê a B16, que mostra a negociação gravada, sem convidar a repetir', async ({
+		page,
+	}) => {
 		const { leituras } = await montar(page, {
 			direta: { status: 500, corpo: { error: 'AUDITORIA_NAO_REGISTRADA' } },
+			depoisDoPedido: B16_COM_NEGOCIACAO,
 		})
 		await entrarNaB16(page)
 		const antes = leituras.b16
 
 		await iniciar(page).click()
-		const alerta = page.getByRole('alert').filter({ hasText: 'pode já ter sido concluído' })
-		await expect(alerta).toHaveText(
-			'O pedido chegou ao servidor e pode já ter sido concluído. Confira a tela antes de tentar de novo.',
-		)
-		await expect(alerta).not.toContainText('Tente de novo')
+		await expect(page.getByRole('button', { name: 'Declarar renda' })).toBeVisible()
+		await expect(iniciar(page)).toHaveCount(0)
+		await expect(page.getByText('Tente de novo')).toHaveCount(0)
 		await expect.poll(() => leituras.b16).toBeGreaterThan(antes)
 		await expect(page).toHaveURL(new RegExp(`/dwhub/clientes/${CLIENTE}$`))
+		await expect(page.getByRole('heading', { name: 'Próximo passo' })).toBeFocused()
+	})
+
+	/**
+	 * Revisão da 106.4 (P2 1): a releitura depois da falha também falha. A tela segue com a B16 de antes, então o
+	 * "Iniciar negociação" não volta (a negociação pode ter nascido) e o texto manda atualizar a página.
+	 */
+	test('a falha depois do commit (500) com a releitura caída não religa o botão e manda atualizar a página', async ({
+		page,
+	}) => {
+		const { pedidos } = await montar(page, {
+			direta: { status: 500, corpo: { error: 'AUDITORIA_NAO_REGISTRADA' } },
+			releituraFalha: true,
+		})
+		await entrarNaB16(page)
+
+		await iniciar(page).click()
+		await expect(page.getByRole('alert').filter({ hasText: 'pode já ter sido concluído' })).toHaveText(
+			'O pedido chegou ao servidor e pode já ter sido concluído. Confira a tela antes de tentar de novo. Atualize a página para ver a situação de agora.',
+		)
+		await expect(iniciar(page)).toHaveCount(0)
+		await expect(page.getByRole('heading', { name: 'Próximo passo' })).toBeFocused()
+		expect(pedidos).toHaveLength(1)
+	})
+
+	test('a recusa (409 CLIENTE_JA_NEGOCIA) com a releitura caída não religa o botão e manda atualizar a página', async ({
+		page,
+	}) => {
+		await montar(page, {
+			direta: { status: 409, corpo: { error: 'CLIENTE_JA_NEGOCIA' } },
+			releituraFalha: true,
+		})
+		await entrarNaB16(page)
+
+		await iniciar(page).click()
+		await expect(page.getByRole('alert').filter({ hasText: 'já tem uma negociação' })).toHaveText(
+			'Este cliente já tem uma negociação aberta. Continue por ela, na página do cliente. Atualize a página para ver a situação de agora.',
+		)
+		await expect(iniciar(page)).toHaveCount(0)
+	})
+
+	/** O mesmo no passo seguinte (`agir`): o 409 de tela velha relê, e a releitura caída não religa o botão. */
+	test('o 409 do "Documentação anexada" com a releitura caída não religa o botão e manda atualizar a página', async ({
+		page,
+	}) => {
+		const { pedidos } = await montar(page, {
+			inicial: B16_COM_NEGOCIACAO,
+			negociacao: NEGOCIACAO_PARA_SINALIZAR,
+			sinalizar: { status: 409, corpo: { error: 'DOCUMENTACAO_JA_SINALIZADA' } },
+			releituraFalha: true,
+		})
+		await entrarNaB16(page)
+		const sinalizar = page.getByRole('button', { name: 'Documentação anexada' })
+
+		await sinalizar.click()
+		await expect(page.getByRole('alert').filter({ hasText: 'mudou de etapa' })).toHaveText(
+			'A negociação mudou de etapa. Atualize a página para ver a situação de agora.',
+		)
+		await expect(sinalizar).toHaveCount(0)
+		expect(pedidos).toHaveLength(1)
+	})
+
+	test('a falha depois do commit no "Documentação anexada", com a releitura caída, não religa o botão', async ({
+		page,
+	}) => {
+		const { pedidos } = await montar(page, {
+			inicial: B16_COM_NEGOCIACAO,
+			negociacao: NEGOCIACAO_PARA_SINALIZAR,
+			sinalizar: { status: 500, corpo: { error: 'AUDITORIA_NAO_REGISTRADA' } },
+			releituraFalha: true,
+		})
+		await entrarNaB16(page)
+		const sinalizar = page.getByRole('button', { name: 'Documentação anexada' })
+
+		await sinalizar.click()
+		await expect(page.getByRole('alert').filter({ hasText: 'pode já ter sido concluído' })).toHaveText(
+			'O pedido chegou ao servidor e pode já ter sido concluído. Confira a tela antes de tentar de novo. Atualize a página para ver a situação de agora.',
+		)
+		await expect(sinalizar).toHaveCount(0)
+		await expect(page.getByRole('heading', { name: 'Próximo passo' })).toBeFocused()
+		expect(pedidos).toHaveLength(1)
 	})
 
 	test('o Gerente vê a B16 só leitura: sem "Iniciar negociação"', async ({ page }) => {
@@ -192,4 +293,112 @@ test.describe('B16 · "Iniciar negociação" abre direto com o único interesse 
 		await expect(iniciar(page)).toHaveCount(0)
 		expect(pedidos).toHaveLength(0)
 	})
+})
+
+const POS_COMMIT =
+	'O pedido chegou ao servidor e pode já ter sido concluído. Confira a tela antes de tentar de novo.'
+const SAIU_DA_VENDA = 'Esse empreendimento saiu da venda. Escolha outro.'
+const ATUALIZE = 'Atualize a página para ver a situação de agora.'
+
+/**
+ * Revisão da 106.4 (P2 1, sítios da B10): o "Iniciar negociação" (`POST /negociacoes/direta`) e o "Registrar
+ * interesse" (`POST /clientes/:id/interesses`) do cartão. A recusa (409) e a falha depois do commit releem o
+ * estoque conferindo o resultado. No 500 depois do commit o link não volta a ligar (a ação pode ter sido gravada);
+ * na recusa, só volta com o estoque relido. Com a releitura caída, o texto manda atualizar a página.
+ */
+test.describe('B10 · a ação do cartão depois da recusa ou da falha depois do commit', () => {
+	const casos = [
+		{
+			acao: 'Iniciar negociação',
+			rota: '/negociacoes/direta',
+			resposta: { status: 500, corpo: { error: 'AUDITORIA_NAO_REGISTRADA' } },
+			releituraFalha: true,
+			texto: `${POS_COMMIT} ${ATUALIZE}`,
+			religa: false,
+		},
+		{
+			acao: 'Iniciar negociação',
+			rota: '/negociacoes/direta',
+			resposta: { status: 409, corpo: { error: 'EMPREENDIMENTO_INDISPONIVEL' } },
+			releituraFalha: true,
+			texto: `${SAIU_DA_VENDA} ${ATUALIZE}`,
+			religa: false,
+		},
+		{
+			acao: 'Iniciar negociação',
+			rota: '/negociacoes/direta',
+			resposta: { status: 409, corpo: { error: 'EMPREENDIMENTO_INDISPONIVEL' } },
+			releituraFalha: false,
+			texto: SAIU_DA_VENDA,
+			religa: true,
+		},
+		{
+			acao: 'Registrar interesse',
+			rota: `/clientes/${CLIENTE}/interesses`,
+			resposta: { status: 500, corpo: { error: 'AUDITORIA_NAO_REGISTRADA' } },
+			releituraFalha: true,
+			texto: `${POS_COMMIT} ${ATUALIZE}`,
+			religa: false,
+		},
+		{
+			acao: 'Registrar interesse',
+			rota: `/clientes/${CLIENTE}/interesses`,
+			resposta: { status: 409, corpo: { error: 'EMPREENDIMENTO_INDISPONIVEL' } },
+			releituraFalha: true,
+			texto: `${SAIU_DA_VENDA} ${ATUALIZE}`,
+			religa: false,
+		},
+	]
+
+	for (const caso of casos)
+		test(`"${caso.acao}" com ${caso.resposta.status} ${caso.resposta.corpo.error}, releitura ${caso.releituraFalha ? 'caída' : 'feita'}: ${caso.religa ? 'o link volta' : 'o link não volta'}`, async ({
+			page,
+		}) => {
+			const pedidos: unknown[] = []
+			const leituras = { estoque: 0 }
+			await page.route(`${API}/**`, async route => {
+				const req = route.request()
+				if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+				const caminho = new URL(req.url()).pathname
+				if (caminho === '/equipe/me')
+					return responder(route, 200, { id: 'e2e', nome: 'Ana Lima', papel: 'CORRETOR' })
+				if (caminho === '/hub/admin/imoveis') {
+					leituras.estoque++
+					if (caso.releituraFalha && pedidos.length) return responder(route, 500, { error: 'ERRO_INTERNO' })
+					return responder(route, 200, {
+						empreendimentos: [
+							{ id: EMPREENDIMENTO, nome: 'Reserva do Vale', valor: '342000.00', capa: null },
+						],
+					})
+				}
+				if (caminho === caso.rota && req.method() === 'POST') {
+					pedidos.push(req.postDataJSON())
+					return responder(route, caso.resposta.status, caso.resposta.corpo)
+				}
+				return responder(route, 404, { error: 'ROTA_NAO_ENCONTRADA' })
+			})
+			await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
+			await page.goto('/dwhub/login')
+			await page.getByLabel('E-mail').fill('ana.lima@dwaprova.com.br')
+			await page.getByLabel('Senha').fill('senha-correta-123')
+			await page.getByRole('button', { name: /^Entrar$/ }).click()
+			await expect(page).toHaveURL(/\/dwhub$/)
+			await page.goto(
+				caso.acao === 'Iniciar negociação'
+					? `/dwhub/imoveis?cliente=${CLIENTE}&abrir=1&empreendimento=${EMPREENDIMENTO}&andar=TERREO`
+					: `/dwhub/imoveis?cliente=${CLIENTE}`,
+			)
+			const cartao = page.getByRole('article', { name: /Reserva do Vale/ })
+			if (caso.acao === 'Registrar interesse')
+				await cartao.getByLabel('Preferência de andar').selectOption('TERREO')
+			const link = cartao.getByText(caso.acao)
+			await expect(link).toBeVisible()
+			const antes = leituras.estoque
+
+			await link.click()
+			await expect(page.locator('.dwhub-erro-flutuante')).toHaveText(caso.texto)
+			await expect.poll(() => leituras.estoque).toBeGreaterThan(antes)
+			await expect(cartao.locator('[aria-busy="true"]')).toHaveCount(caso.religa ? 0 : 1)
+			expect(pedidos).toHaveLength(1)
+		})
 })

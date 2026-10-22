@@ -9,6 +9,7 @@ import {
 	detalheDeAbrirNegociacao,
 	leiturasDepoisDoInteresse,
 	mensagemDeAbrirNegociacao,
+	textoSemReleitura,
 } from './negociacaoDoCliente'
 
 const ID = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
@@ -145,6 +146,37 @@ describe('detalheDeAbrirNegociacao (o texto do card "Iniciar a negociação" na 
 	it('com o crédito pendente, o lead que espera a liberação', () => {
 		expect(detalheDeAbrirNegociacao(true, null)).toBe(
 			'O lead do cliente ainda não foi liberado. A negociação abre depois da liberação, em Meus leads.',
+		)
+	})
+})
+
+/**
+ * Revisão da 106.4 (P2 1): a releitura depois da recusa ou da falha depois do commit pode falhar, e a tela fica
+ * com o dado de antes. O texto manda atualizar a página só nesse caso.
+ */
+describe('textoSemReleitura', () => {
+	const FRASE = 'Atualize a página para ver a situação de agora.'
+
+	it('relida, o texto fica como está', () => {
+		expect(textoSemReleitura('Este cliente já tem uma negociação aberta.', true)).toBe(
+			'Este cliente já tem uma negociação aberta.',
+		)
+	})
+
+	it('sem a releitura, o texto ganha a frase', () => {
+		expect(
+			textoSemReleitura(
+				'O pedido chegou ao servidor e pode já ter sido concluído. Confira a tela antes de tentar de novo.',
+				false,
+			),
+		).toBe(
+			`O pedido chegou ao servidor e pode já ter sido concluído. Confira a tela antes de tentar de novo. ${FRASE}`,
+		)
+	})
+
+	it('o texto que já manda atualizar a página não repete o pedido: a frase toma o lugar', () => {
+		expect(textoSemReleitura('A negociação mudou de etapa. Atualize a página.', false)).toBe(
+			`A negociação mudou de etapa. ${FRASE}`,
 		)
 	})
 })
