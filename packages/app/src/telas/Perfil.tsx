@@ -71,8 +71,8 @@ export function Perfil({
 	return (
 		<main className="flex h-full flex-col bg-bg-warm">
 			<header className="topo-seguro shrink-0 rounded-b-topo bg-navy-soft">
-				<div className="relative h-32 overflow-hidden">
-					<div className="absolute top-3 left-6 flex w-5/12 flex-col gap-1.5">
+				<div className="relative min-h-32 overflow-hidden">
+					<div className="relative z-10 mr-36 flex flex-col gap-1.5 break-words px-6 pt-3 pb-3">
 						<h1 className="sr-only">Perfil</h1>
 						{dados ? (
 							dados.nome && <p className="font-extrabold text-ink text-titulo-do-dialogo">{dados.nome}</p>
