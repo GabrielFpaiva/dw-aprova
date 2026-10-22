@@ -17,6 +17,7 @@ import {
 	leiturasDepoisDoInteresse,
 	mensagemDeAbrirNegociacao,
 } from '@/lib/hub/negociacaoDoCliente'
+import { empreendimentoPrimeiro, preparoDaB10 } from '@/lib/hub/novaNegociacao'
 import type { PreferenciaDeAndar } from '@/lib/hub/preferenciaDeAndar'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
@@ -51,10 +52,15 @@ export function ImoveisConectada({
 	iniciais,
 	clienteId,
 	abrir = false,
+	empreendimentoDaUrl,
+	andarDaUrl,
 }: {
 	iniciais: string
 	clienteId?: string
 	abrir?: boolean
+	/** `?empreendimento=` e `&andar=` do "Iniciar negociação" da B16 (106.4); só valem em modo `abrir`. */
+	empreendimentoDaUrl?: string | null
+	andarDaUrl?: string | null
 }) {
 	/**
 	 * O empreendimento sendo registrado ou aberto agora: o link dele gira até a navegação. A ref trava o
@@ -100,13 +106,24 @@ export function ImoveisConectada({
 		empreendimentos.map(e => ({ empreendimentoId: e.id, url: e.capa })),
 		Date.now(),
 	)
-	const lista = empreendimentosNaB10(empreendimentos, busca).map(e => ({
-		...e,
-		capa: capasNaTela.current.get(e.id)?.url ?? e.capa,
-	}))
+	// 106.4: com o interesse vivo único, a B10 abre com o cartão dele primeiro e o andar dele escolhido;
+	// nada é gravado até o clique. Fora do modo `abrir`, ou com id/andar que não valem, abre como sempre.
+	const preparo = clienteId && abrir ? preparoDaB10(empreendimentoDaUrl, andarDaUrl, empreendimentos) : null
+	const lista = empreendimentoPrimeiro(
+		empreendimentosNaB10(empreendimentos, busca).map(e => ({
+			...e,
+			capa: capasNaTela.current.get(e.id)?.url ?? e.capa,
+		})),
+		preparo?.empreendimentoId ?? null,
+	)
+	// o que a pessoa escolheu no cartão vale mais que o que veio do interesse (inclusive desfazer a escolha)
+	const preferenciasNaTela: Record<string, PreferenciaDeAndar | undefined> = {
+		...(preparo?.preferencia ? { [preparo.empreendimentoId]: preparo.preferencia } : {}),
+		...preferencias,
+	}
 	/** A preferência do cartão, conferida: a ação não sai sem ela (a tela já desliga o link). */
 	const alvo = (empreendimentoId: string) => {
-		const preferenciaAndar = preferencias[empreendimentoId]
+		const preferenciaAndar = preferenciasNaTela[empreendimentoId]
 		return preferenciaAndar ? { empreendimentoId, preferenciaAndar } : null
 	}
 
@@ -157,7 +174,7 @@ export function ImoveisConectada({
 				busca={busca}
 				aoBuscar={setBusca}
 				acao={clienteId ? (abrir ? 'Iniciar negociação' : 'Registrar interesse') : null}
-				preferencias={preferencias}
+				preferencias={preferenciasNaTela}
 				aoEscolherPreferencia={(id, preferencia) =>
 					setPreferencias(atual => ({ ...atual, [id]: preferencia }))
 				}

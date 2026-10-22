@@ -4,7 +4,7 @@ export const URL_SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://dwimoveisjp
 /**
  * Indexação é OPT-IN, não opt-out.
  *
- * Enquanto a página roda com CRECI de exemplo, empreendimentos inventados e depoimentos de
+ * Enquanto a página roda com empreendimentos inventados e depoimentos de
  * demonstração (lib/conteudo.ts e lib/home.ts, marcados DEMO/PROVISÓRIO; a lista do que falta
  * está em docs/pendencias-dw-landing.md), qualquer buscador que a encontre publica
  * dado falso em nome da DW. Ligar exige ato deliberado: NEXT_PUBLIC_INDEXAR=true.

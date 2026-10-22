@@ -1,6 +1,14 @@
 import type { EtapaCliente } from '@/components/hub/etapas'
 import { ErroDaApi } from './api'
 import { textoGeralDaAcao } from './falhas'
+import { destinoDaNovaNegociacao } from './novaNegociacao'
+
+/** O que a leitura da B16 traz em `interesseVivoUnico` (API, `DetalheDoCliente`). */
+export interface InteresseVivoUnico {
+	id: string
+	empreendimentoId: string
+	preferenciaAndar: string | null
+}
 
 const ANTES_DA_ESCOLHA: ReadonlySet<EtapaCliente> = new Set([
 	'SEM_NEGOCIACAO',
@@ -23,11 +31,21 @@ export function destinoDeAbrirNegociacao(
 	 * 58), e a API recusaria (anexo B, item 22).
 	 */
 	creditoPendente = false,
+	/**
+	 * O único interesse vivo do cliente, como a API o decide (task 106.4): o site não recalcula "vivo". Nulo
+	 * ou ausente (a API de antes não manda a chave): o destino de antes.
+	 */
+	interesseVivoUnico?: InteresseVivoUnico | null,
 ): string | null {
 	if (creditoPendente) return null
-	if (etapa === 'UNIDADE_ESCOLHIDA') return `/dwhub/negociacoes/nova?cliente=${clienteId}`
-	if (ANTES_DA_ESCOLHA.has(etapa)) return `/dwhub/imoveis?cliente=${clienteId}&abrir=1`
-	return null
+	if (etapa === 'UNIDADE_ESCOLHIDA') return destinoDaNovaNegociacao(clienteId, interesseVivoUnico?.id)
+	if (!ANTES_DA_ESCOLHA.has(etapa)) return null
+	const base = `/dwhub/imoveis?cliente=${clienteId}&abrir=1`
+	if (!interesseVivoUnico) return base
+	const empreendimento = `${base}&empreendimento=${encodeURIComponent(interesseVivoUnico.empreendimentoId)}`
+	return interesseVivoUnico.preferenciaAndar
+		? `${empreendimento}&andar=${encodeURIComponent(interesseVivoUnico.preferenciaAndar)}`
+		: empreendimento
 }
 
 /**

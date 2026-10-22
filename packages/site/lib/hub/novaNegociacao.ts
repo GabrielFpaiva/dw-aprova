@@ -1,6 +1,7 @@
 import { ErroDaApi } from './api'
 import { textoGeralDaAcao } from './falhas'
 import { ePreAprovacaoPendente } from './negociacaoDoCliente'
+import { PREFERENCIAS_DE_ANDAR, type PreferenciaDeAndar } from './preferenciaDeAndar'
 
 /**
  * A corrida que a B12 conta. A API não diz quem ganhou — `UNIDADE_INDISPONIVEL` e
@@ -98,4 +99,31 @@ const UUID_DO_ZOD =
 /** O `?cliente=` da B07 só vale se a API o aceitaria; senão a tela nem chama (item 10). */
 export function clienteDaUrl(valor: string | null | undefined): string | null {
 	return valor && UUID_DO_ZOD.test(valor) ? valor : null
+}
+
+/**
+ * O que a B10 em modo "abrir" prepara a partir do `?empreendimento=` e do `&andar=` (106.4, C-A12). O
+ * empreendimento só vale com a régua de uuid da API e se está na lista lida (saiu da venda, ou o id é de
+ * outro lugar: a B10 abre como sempre). O andar só vale se for um dos valores de `PreferenciaAndar` da API,
+ * escrito igual; fora deles é ignorado e o cartão vem primeiro sem preferência. Nada é gravado: a escrita é
+ * o clique.
+ */
+export function preparoDaB10(
+	empreendimento: string | null | undefined,
+	andar: string | null | undefined,
+	lidos: readonly { id: string }[],
+): { empreendimentoId: string; preferencia: PreferenciaDeAndar | undefined } | null {
+	const empreendimentoId = clienteDaUrl(empreendimento)
+	if (!empreendimentoId || !lidos.some(e => e.id === empreendimentoId)) return null
+	const preferencia = PREFERENCIAS_DE_ANDAR.find(p => p.id === andar)?.id
+	return { empreendimentoId, preferencia }
+}
+
+/** O cartão do empreendimento preparado vem primeiro; os outros ficam na ordem em que vieram. */
+export function empreendimentoPrimeiro<T extends { id: string }>(
+	lista: readonly T[],
+	id: string | null,
+): T[] {
+	const alvo = lista.find(e => e.id === id)
+	return alvo ? [alvo, ...lista.filter(e => e !== alvo)] : [...lista]
 }
