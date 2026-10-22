@@ -75,4 +75,12 @@ describe('13 · Explorar, a saudação (task 114)', () => {
 		const h1 = titulo(comSaudacao({ saudacao: { nome: null, frase: 'Tudo bem com você?', digitar: true } }))
 		expect(h1).toContain('<span class="invisible">Olá! Tudo bem com você?</span>')
 	})
+
+	it('com o nome ainda a caminho, não digita nada: só guarda o lugar', () => {
+		const h1 = titulo(
+			comSaudacao({ saudacao: { nome: null, frase: 'Tudo bem com você?', digitar: true, aguardando: true } }),
+		)
+		expect(h1).not.toContain('cursor-da-saudacao')
+		expect(h1).toContain('<span class="invisible">Olá! Tudo bem com você?</span>')
+	})
 })

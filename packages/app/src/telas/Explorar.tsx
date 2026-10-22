@@ -35,7 +35,7 @@ type Props = {
 	 * A saudação do topo (task 114): o primeiro nome do cadastro (nulo para quem entrou pelo app), a frase desta
 	 * abertura e se ela aparece digitada. Sem ela, a do desenho, parada: a das stories medidas na régua.
 	 */
-	saudacao?: { nome: string | null; frase: string; digitar: boolean }
+	saudacao?: { nome: string | null; frase: string; digitar: boolean; aguardando?: boolean }
 }
 
 const SAUDACAO_DO_DESENHO = { nome: null, frase: FRASE_DO_DESENHO, digitar: false }
@@ -45,11 +45,28 @@ const SAUDACAO_DO_DESENHO = { nome: null, frase: FRASE_DO_DESENHO, digitar: fals
  * (`sr-only`), e a digitada é só da tela. A frase inteira fica invisível por baixo, guardando o lugar: a altura não pula
  * a cada linha nova, e parada a tela é a mesma do desenho.
  */
-function Saudacao({ nome, frase, digitar }: { nome: string | null; frase: string; digitar: boolean }) {
-	const { letras, cursor } = useDigitacao(frase, digitar)
+function Saudacao({
+	nome,
+	frase,
+	digitar,
+	aguardando = false,
+}: {
+	nome: string | null
+	frase: string
+	digitar: boolean
+	aguardando?: boolean
+}) {
+	// com o nome ainda a caminho, a digitação não começa: senão o "Olá!" viraria "Olá, Ana!" no meio da animação
+	const { letras, cursor } = useDigitacao(frase, digitar && !aguardando)
 	const ola = nome ? `Olá, ${nome}!` : 'Olá!'
+	if (aguardando)
+		return (
+			<h1 className="wrap-anywhere font-extrabold text-boas-vindas">
+				<span className="invisible">{`${ola} ${frase}`}</span>
+			</h1>
+		)
 	return (
-		<h1 className="font-extrabold text-boas-vindas text-ink">
+		<h1 className="wrap-anywhere font-extrabold text-boas-vindas text-ink">
 			<span className="sr-only">{`${ola} ${frase}`}</span>
 			<span aria-hidden="true" className="relative block">
 				<span className="invisible">{`${ola} ${frase}`}</span>

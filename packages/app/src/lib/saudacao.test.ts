@@ -66,6 +66,13 @@ describe('o primeiro nome do cadastro', () => {
 		expect(primeiroNome('Maria-Clara Lima')).toBe('Maria-Clara')
 	})
 
+	it('nome comprido demais para o título é cortado com reticências', () => {
+		const longo = primeiroNome('a'.repeat(120)) as string
+		expect(longo).toHaveLength(14)
+		expect(longo.endsWith('…')).toBe(true)
+		expect(primeiroNome('Maximiliano')).toBe('Maximiliano')
+	})
+
 	it('sem nome no cadastro (quem entrou pelo app), nenhum', () => {
 		expect(primeiroNome(null)).toBeNull()
 		expect(primeiroNome('   ')).toBeNull()

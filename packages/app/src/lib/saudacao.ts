@@ -101,10 +101,15 @@ export function escolherFrase(
 const comInicialMaiuscula = (parte: string) =>
 	parte.charAt(0).toLocaleUpperCase('pt-BR') + parte.slice(1).toLocaleLowerCase('pt-BR')
 
+/** O que cabe no título de 30 px ao lado do mascote; a API aceita nomes de até 120 caracteres. */
+const NOME_MAIS_LONGO = 14
+
 /** Só o primeiro nome, com a inicial maiúscula (o Hub pode gravar tudo em maiúsculas). Sem nome, nenhum. */
 export function primeiroNome(nome: string | null): string | null {
 	const primeiro = nome?.trim().split(/\s+/)[0]
-	return primeiro ? primeiro.split('-').map(comInicialMaiuscula).join('-') : null
+	if (!primeiro) return null
+	const formatado = primeiro.split('-').map(comInicialMaiuscula).join('-')
+	return formatado.length > NOME_MAIS_LONGO ? `${formatado.slice(0, NOME_MAIS_LONGO - 1)}…` : formatado
 }
 
 const ESPERA_ANTES_DE_DIGITAR_MS = 400

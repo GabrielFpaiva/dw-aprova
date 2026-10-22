@@ -109,7 +109,7 @@ export function RotaDoExplorar(): JSX.Element {
 			aoAgirNaFaixa={acaoDaFaixa(faixa)}
 			aoAbrir={id => void abrirImovel(router, id)}
 			aoIrPara={caminho => void irParaAba(router, caminho)}
-			saudacao={{ nome: primeiroNome(dados.data?.nome ?? null), frase, digitar }}
+			saudacao={{ nome: primeiroNome(dados.data?.nome ?? null), frase, digitar, aguardando: dados.isPending }}
 		/>
 	)
 }
