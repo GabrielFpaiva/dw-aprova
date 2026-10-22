@@ -233,6 +233,38 @@ test('a 390 px o toque no Sair da gaveta sai direto, sem abrir o submenu', async
 	await expect(page).toHaveURL(/\/dwhub\/login/)
 })
 
+/**
+ * 106.13 · C-A9: o "Sair" da gaveta vale para os quatro papéis, não só o do corretor. Uma story de cada
+ * papel: o corretor (B04), o correspondente (C01), o Gerente (D01) e o financeiro (a fila dele).
+ */
+const PAPEIS_DA_GAVETA = [
+	['corretor', 'hub-corretor-b04-meus-clientes--padrao'],
+	['correspondente', 'hub-correspondente-c01-visão-geral--padrao'],
+	['Gerente', 'hub-gerente-d01-visão-geral--padrao'],
+	['financeiro', 'hub-financeiro-fila-do-financeiro--padrao'],
+] as const
+
+for (const [papel, idDaStory] of PAPEIS_DA_GAVETA) {
+	test(`a 390 px, ${papel}: o Sair está à vista na gaveta e sai num toque`, async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 667 })
+		await page.route('**/dwhub/login**', route =>
+			route.fulfill({ status: 200, contentType: 'text/html', body: '<title>login</title>' }),
+		)
+		await abrir(page, idDaStory)
+
+		const navbar = page.getByRole('navigation', { name: 'Hub' })
+		await navbar.getByRole('button', { name: 'Abrir menu' }).click()
+		const perfil = navbar.getByRole('button', { name: 'Perfil' })
+		const sair = navbar.getByRole('button', { name: 'Sair' })
+		await expect(perfil).toHaveAttribute('aria-expanded', 'false')
+		await expect(sair).toHaveCount(1)
+		await expect(sair).toBeInViewport()
+
+		await sair.click()
+		await expect(page).toHaveURL(/\/dwhub\/login/)
+	})
+}
+
 /** 106.13 · C-A9: o "Sair" entra na ordem do Tab da gaveta, e o Esc devolve o foco ao botão dela. */
 test('a 390 px o Sair da gaveta é alcançado pelo Tab e o Esc devolve o foco ao botão', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 667 })
