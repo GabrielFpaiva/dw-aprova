@@ -38,6 +38,12 @@ describe('destinoDepoisDoLogin', () => {
 		// task 101-F: a ativação do 2FA também é entrada; como destino, mandaria a pessoa a ela mesma
 		'/dwhub/ativar-duas-etapas',
 		'/dwhub/ativar-duas-etapas?destino=/dwhub/leads',
+		// task 106.9: o aviso da conta desativada leva o destino; como destino, mandaria a reativada a ele mesmo
+		'/dwhub/conta-desativada',
+		'/dwhub/conta-desativada?destino=/dwhub/leads',
+		// e a tela de recusa: a conta reativada que saiu dela não volta a uma recusa
+		'/dwhub/sem-permissao',
+		'/dwhub/sem-permissao?pagina=Clientes&exigido=GERENTE',
 	])
 		it(`${JSON.stringify(bruto)} vira o início do Hub`, () => {
 			expect(destinoDepoisDoLogin(bruto)).toBe('/dwhub')

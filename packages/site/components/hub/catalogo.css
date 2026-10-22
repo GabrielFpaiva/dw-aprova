@@ -541,7 +541,7 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 	cursor: pointer;
 }
 
-.dwhub-perfil-item:hover:not(:disabled),
+.dwhub-perfil-item:hover:not([aria-disabled="true"]),
 .dwhub-perfil-item:focus-visible {
 	background: var(--bg);
 }
@@ -550,14 +550,14 @@ button.dwhub-notificacao-abrir:hover .dwhub-linha-acao-copy strong {
 	color: var(--danger);
 }
 
-/* `:not(:disabled)` porque `:hover` casa botão desabilitado no Chrome e no Firefox — sem ele o
-   item pintaria de vermelho enquanto está inerte, em "Saindo…". */
-.dwhub-perfil-sair:hover:not(:disabled),
+/* `:not([aria-disabled])` porque `:hover` casa o botão em andamento — sem ele o item pintaria de
+   vermelho enquanto está inerte, em "Saindo…". O "Sair" não usa `disabled` nativo (sai do Tab). */
+.dwhub-perfil-sair:hover:not([aria-disabled="true"]),
 .dwhub-perfil-sair:focus-visible {
 	background: var(--danger-soft);
 }
 
-.dwhub-perfil-item:disabled {
+.dwhub-perfil-item[aria-disabled="true"] {
 	color: var(--text-muted);
 	cursor: default;
 }
@@ -4234,12 +4234,18 @@ button.dwhub-painel-acao:disabled {
 		transform 0.1s ease;
 }
 
-.dwhub-botao:not(:disabled):not([aria-busy="true"]):hover {
+/* `aria-disabled` sem `aria-busy` é o botão inerte (`Botao inerte`: outra ação da tela em voo, task 106.9):
+   sem a pista de clique, e só nele (o seletor base não leva o cursor) */
+.dwhub-botao:not(:disabled):not([aria-busy="true"]):not([aria-disabled="true"]):hover {
 	filter: brightness(0.96);
 }
 
-.dwhub-botao:not(:disabled):not([aria-busy="true"]):active {
+.dwhub-botao:not(:disabled):not([aria-busy="true"]):not([aria-disabled="true"]):active {
 	transform: translateY(1px);
+}
+
+.dwhub-botao[aria-disabled="true"]:not([aria-busy="true"]) {
+	cursor: default;
 }
 
 /* Desligado: só o cursor muda. A cor fica — o pen desenha a ação desligada da navbar em cor cheia
@@ -4624,6 +4630,38 @@ button.dwhub-notificacao-abrir[aria-busy="true"]::after,
 	> .dwhub-navbar-gaveta {
 	order: 2;
 	margin-left: 0;
+}
+
+/*
+ * O "Sair" da gaveta (106.13) é um botão direto, na linha de baixo das ações, que sai num toque; o submenu
+ * do avatar fica com os outros itens. Vale pelo `data-gaveta`, fora de `@media`, como o resto: a gaveta
+ * também aparece acima de 900 px quando a barra não cabe. Com a gaveta fechada, a regra de `> :not(.dwhub-
+ * notificacoes)` acima já o esconde junto com as outras ações.
+ *
+ * Os dois "Sair" (o direto e o do submenu) ficam montados, e estas regras mostram um só: desmontar o que
+ * tinha o foco quando a barra entra ou sai da gaveta sozinha jogava o foco no `body`; escondido aqui, a
+ * `Navbar` o leva ao botão da gaveta ou ao menu (review da #233, e da frente A, P2-A1).
+ */
+.dwhub-perfil-sair-direto {
+	/* fora da gaveta, e fora de uma navbar: a `Navbar` mede a barra inteira tirando o `data-gaveta` por um
+	   instante, e o botão não pode contar na largura dela (senão a barra nunca "cabe" e não sai da gaveta). */
+	display: none;
+}
+
+.dwhub-navbar[data-gaveta] .dwhub-perfil-sair-direto {
+	display: flex;
+	flex-basis: 100%;
+	min-height: 48px;
+}
+
+.dwhub-navbar[data-gaveta] .dwhub-perfil-menu > .dwhub-perfil-sair {
+	display: none;
+}
+
+/* Na gaveta, o submenu sem item além do "Sair" (os do papel a caminho, ou a leitura falhou) seria uma caixa
+   vazia (review da frente A, P2-A2). */
+.dwhub-navbar[data-gaveta] .dwhub-perfil-menu[data-vazio] {
+	display: none;
 }
 
 /* Na gaveta, a busca global ocupa a linha inteira e a lista desce no fluxo, sob o campo. */

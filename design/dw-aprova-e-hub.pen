@@ -5707,304 +5707,379 @@
       "layout": "vertical",
       "children": [
         {
-          "id": "T52Mtf",
-          "type": "ref",
-          "ref": "lvr9N",
-          "name": "Status Bar",
-          "width": "fill_container",
-          "fill": "$bg-warm"
-        },
-        {
           "type": "frame",
-          "id": "FAjjU",
-          "name": "Titulo",
+          "id": "pfTop1",
+          "name": "Topo",
           "width": "fill_container",
-          "padding": [
-            6,
-            24,
-            14,
-            24
+          "height": 190,
+          "layout": "none",
+          "fill": "$navy-soft",
+          "cornerRadius": [
+            0,
+            0,
+            "$raio-topo",
+            "$raio-topo"
           ],
           "children": [
             {
-              "type": "text",
-              "id": "qwr30",
+              "id": "pfSb1",
+              "type": "ref",
+              "ref": "lvr9N",
+              "name": "Status Bar",
+              "width": 390,
+              "fill": "$navy-soft",
+              "x": 0,
+              "y": 0
+            },
+            {
+              "type": "frame",
+              "id": "pfTxt1",
               "name": "Texto",
-              "fill": "$ink",
-              "content": "Perfil",
-              "fontFamily": "$font",
-              "fontSize": 32,
-              "fontWeight": "700",
-              "letterSpacing": -0.7
+              "x": 24,
+              "y": 74,
+              "width": 170,
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "pfNom1",
+                  "name": "Nome",
+                  "fill": "$ink",
+                  "content": "Maria de Souza Lima",
+                  "fontFamily": "$font",
+                  "fontSize": 27,
+                  "fontWeight": "800",
+                  "lineHeight": 1.12,
+                  "letterSpacing": -0.5,
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                },
+                {
+                  "type": "text",
+                  "id": "pfSub1",
+                  "name": "Apoio",
+                  "fill": "$ink-soft",
+                  "content": "Cliente DW",
+                  "fontFamily": "$font",
+                  "fontSize": 15,
+                  "fontWeight": "500"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "pfMas1",
+              "name": "Cliente",
+              "x": 250,
+              "y": 62,
+              "width": 140,
+              "height": 128,
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/cliente-perfil.png",
+                "mode": "contain"
+              }
             }
           ]
         },
         {
           "type": "frame",
-          "id": "Ia13d",
+          "id": "pfCon1",
           "name": "Conteudo",
-          "clip": true,
           "width": "fill_container",
-          "height": 628,
+          "height": 569,
           "layout": "vertical",
           "gap": 12,
           "padding": [
+            16,
+            24,
             0,
             24
           ],
           "children": [
             {
               "type": "frame",
-              "id": "KgDe2",
-              "name": "Identificacao",
+              "id": "pfDad1",
+              "name": "Seus dados",
               "width": "fill_container",
-              "gap": 14,
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "uQBSB",
-                  "name": "Avatar",
-                  "width": 64,
-                  "height": 64,
-                  "fill": "$ph-warm",
-                  "cornerRadius": 999,
-                  "justifyContent": "center",
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "icon",
-                      "id": "KtiZd",
-                      "name": "Icone",
-                      "width": 20,
-                      "height": 20,
-                      "icon": "user-fill",
-                      "library": "phosphor",
-                      "fill": "#B7B0A4"
-                    }
-                  ]
+              "layout": "vertical",
+              "gap": 2,
+              "padding": [
+                16,
+                18
+              ],
+              "fill": "$surface",
+              "cornerRadius": "$raio-card",
+              "effect": {
+                "type": "shadow",
+                "shadowType": "outer",
+                "color": "#14213A20",
+                "offset": {
+                  "x": 0,
+                  "y": 5
                 },
-                {
-                  "type": "frame",
-                  "id": "gkQMm",
-                  "name": "Dados",
-                  "width": "fill_container",
-                  "layout": "vertical",
-                  "gap": 3,
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "mpA2J",
-                      "name": "Nome",
-                      "fill": "$ink",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "Maria de Souza Lima",
-                      "lineHeight": 1.45,
-                      "fontFamily": "$font",
-                      "fontSize": 21,
-                      "fontWeight": "700"
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "type": "rectangle",
-              "id": "DFSOW",
-              "name": "Divisor",
-              "fill": "$divider",
-              "width": "fill_container",
-              "height": 1
-            },
-            {
-              "type": "frame",
-              "id": "cWKgM",
-              "name": "Cabecalho Dados",
-              "width": "fill_container",
-              "justifyContent": "space_between",
-              "alignItems": "center",
+                "blur": 18
+              },
               "children": [
                 {
                   "type": "text",
-                  "id": "Y1ElWg",
+                  "id": "pfDad1h",
                   "name": "Titulo",
                   "fill": "$ink",
                   "content": "Seus dados",
                   "fontFamily": "$font",
-                  "fontSize": 21,
-                  "fontWeight": "700"
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "Ua36X",
-              "name": "Lista",
-              "width": "fill_container",
-              "layout": "vertical",
-              "children": [
+                  "fontSize": 18,
+                  "fontWeight": "700",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                },
                 {
                   "type": "frame",
-                  "id": "INeXl",
+                  "id": "pfCpf1",
                   "name": "CPF",
                   "width": "fill_container",
-                  "gap": 10,
+                  "gap": 14,
                   "padding": [
-                    13,
+                    8,
                     0
                   ],
-                  "justifyContent": "space_between",
                   "alignItems": "center",
                   "children": [
                     {
-                      "type": "text",
-                      "id": "dtGrX",
-                      "name": "Rotulo",
-                      "fill": "$ink-soft",
-                      "content": "CPF",
-                      "fontFamily": "$font",
-                      "fontSize": 16,
-                      "fontWeight": "normal"
+                      "type": "icon",
+                      "id": "pfCpf1i",
+                      "name": "Icone",
+                      "width": 24,
+                      "height": 24,
+                      "fill": "$green-dark",
+                      "icon": "identification-card-fill",
+                      "library": "phosphor"
                     },
                     {
-                      "type": "text",
-                      "id": "AIyAR",
-                      "name": "Valor",
-                      "fill": "$ink",
-                      "content": "***.456.789-**",
-                      "fontFamily": "$font",
-                      "fontSize": 16,
-                      "fontWeight": "600"
+                      "type": "frame",
+                      "id": "pfCpf1t",
+                      "name": "Texto",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 1,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "pfCpf1r",
+                          "name": "Rotulo",
+                          "fill": "$ink-mute",
+                          "content": "CPF",
+                          "fontFamily": "$font",
+                          "fontSize": 14,
+                          "fontWeight": "500"
+                        },
+                        {
+                          "type": "text",
+                          "id": "pfCpf1v",
+                          "name": "Valor",
+                          "fill": "$ink",
+                          "content": "***.456.789-**",
+                          "fontFamily": "$font",
+                          "fontSize": 16,
+                          "fontWeight": "600",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container"
+                        }
+                      ]
                     }
                   ]
                 },
                 {
                   "type": "rectangle",
-                  "id": "CJhVW",
+                  "id": "pfD1",
                   "name": "Divisor",
-                  "fill": "$divider",
                   "width": "fill_container",
-                  "height": 1
+                  "height": 1,
+                  "fill": "$divider"
                 },
                 {
                   "type": "frame",
-                  "id": "dLAGA",
+                  "id": "pfTel1",
                   "name": "Telefone",
                   "width": "fill_container",
-                  "gap": 10,
+                  "gap": 14,
                   "padding": [
-                    13,
+                    8,
                     0
                   ],
-                  "justifyContent": "space_between",
                   "alignItems": "center",
                   "children": [
                     {
-                      "type": "text",
-                      "id": "xfYp7",
-                      "name": "Rotulo",
-                      "fill": "$ink-soft",
-                      "content": "Telefone",
-                      "fontFamily": "$font",
-                      "fontSize": 16,
-                      "fontWeight": "normal"
+                      "type": "icon",
+                      "id": "pfTel1i",
+                      "name": "Icone",
+                      "width": 24,
+                      "height": 24,
+                      "fill": "$green-dark",
+                      "icon": "phone-fill",
+                      "library": "phosphor"
                     },
                     {
-                      "type": "text",
-                      "id": "LW7ip",
-                      "name": "Valor",
-                      "fill": "$ink",
-                      "content": "(83) 9 9999-0000",
-                      "fontFamily": "$font",
-                      "fontSize": 16,
-                      "fontWeight": "600"
+                      "type": "frame",
+                      "id": "pfTel1t",
+                      "name": "Texto",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 1,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "pfTel1r",
+                          "name": "Rotulo",
+                          "fill": "$ink-mute",
+                          "content": "Telefone",
+                          "fontFamily": "$font",
+                          "fontSize": 14,
+                          "fontWeight": "500"
+                        },
+                        {
+                          "type": "text",
+                          "id": "pfTel1v",
+                          "name": "Valor",
+                          "fill": "$ink",
+                          "content": "(83) 9 9999-0000",
+                          "fontFamily": "$font",
+                          "fontSize": 16,
+                          "fontWeight": "600",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container"
+                        }
+                      ]
                     }
                   ]
                 },
                 {
                   "type": "rectangle",
-                  "id": "Im2nX",
+                  "id": "pfD2",
                   "name": "Divisor",
-                  "fill": "$divider",
                   "width": "fill_container",
-                  "height": 1
+                  "height": 1,
+                  "fill": "$divider"
                 },
                 {
                   "type": "frame",
-                  "id": "o5qYkS",
+                  "id": "pfEml1",
                   "name": "E-mail",
                   "width": "fill_container",
-                  "gap": 10,
+                  "gap": 14,
                   "padding": [
-                    13,
+                    8,
                     0
                   ],
-                  "justifyContent": "space_between",
                   "alignItems": "center",
                   "children": [
                     {
-                      "type": "text",
-                      "id": "IXPN9",
-                      "name": "Rotulo",
-                      "fill": "$ink-soft",
-                      "content": "E-mail",
-                      "fontFamily": "$font",
-                      "fontSize": 16,
-                      "fontWeight": "normal"
+                      "type": "icon",
+                      "id": "pfEml1i",
+                      "name": "Icone",
+                      "width": 24,
+                      "height": 24,
+                      "fill": "$green-dark",
+                      "icon": "envelope-simple-fill",
+                      "library": "phosphor"
                     },
                     {
-                      "type": "text",
-                      "id": "nZZZ9",
-                      "name": "Valor",
-                      "fill": "$ink",
-                      "content": "maria@email.com",
-                      "fontFamily": "$font",
-                      "fontSize": 16,
-                      "fontWeight": "600"
+                      "type": "frame",
+                      "id": "pfEml1t",
+                      "name": "Texto",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 1,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "pfEml1r",
+                          "name": "Rotulo",
+                          "fill": "$ink-mute",
+                          "content": "E-mail",
+                          "fontFamily": "$font",
+                          "fontSize": 14,
+                          "fontWeight": "500"
+                        },
+                        {
+                          "type": "text",
+                          "id": "pfEml1v",
+                          "name": "Valor",
+                          "fill": "$ink",
+                          "content": "maria@email.com",
+                          "fontFamily": "$font",
+                          "fontSize": 16,
+                          "fontWeight": "600",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container"
+                        }
+                      ]
                     }
                   ]
                 },
                 {
                   "type": "rectangle",
-                  "id": "EwWuT",
+                  "id": "pfD3",
                   "name": "Divisor",
-                  "fill": "$divider",
                   "width": "fill_container",
-                  "height": 1
+                  "height": 1,
+                  "fill": "$divider"
                 },
                 {
                   "type": "frame",
-                  "id": "d9C4EN",
+                  "id": "pfRen1",
                   "name": "Renda informada",
                   "width": "fill_container",
-                  "gap": 10,
+                  "gap": 14,
                   "padding": [
-                    13,
+                    8,
                     0
                   ],
-                  "justifyContent": "space_between",
                   "alignItems": "center",
                   "children": [
                     {
-                      "type": "text",
-                      "id": "vGREm",
-                      "name": "Rotulo",
-                      "fill": "$ink-soft",
-                      "content": "Renda informada",
-                      "fontFamily": "$font",
-                      "fontSize": 16,
-                      "fontWeight": "normal"
+                      "type": "icon",
+                      "id": "pfRen1i",
+                      "name": "Icone",
+                      "width": 24,
+                      "height": 24,
+                      "fill": "$green-dark",
+                      "icon": "wallet-fill",
+                      "library": "phosphor"
                     },
                     {
-                      "type": "text",
-                      "id": "dKnTi",
-                      "name": "Valor",
-                      "fill": "$ink",
-                      "content": "Sem carteira assinada",
-                      "fontFamily": "$font",
-                      "fontSize": 16,
-                      "fontWeight": "600"
+                      "type": "frame",
+                      "id": "pfRen1t",
+                      "name": "Texto",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 1,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "pfRen1r",
+                          "name": "Rotulo",
+                          "fill": "$ink-mute",
+                          "content": "Renda informada",
+                          "fontFamily": "$font",
+                          "fontSize": 14,
+                          "fontWeight": "500"
+                        },
+                        {
+                          "type": "text",
+                          "id": "pfRen1v",
+                          "name": "Valor",
+                          "fill": "$ink",
+                          "content": "Sem carteira assinada",
+                          "fontFamily": "$font",
+                          "fontSize": 16,
+                          "fontWeight": "600",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container"
+                        }
+                      ]
                     }
                   ]
                 }
@@ -6012,7 +6087,145 @@
             },
             {
               "type": "frame",
-              "id": "VSrP6",
+              "id": "pfAta1",
+              "name": "Atalhos",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 2,
+              "padding": [
+                16,
+                18
+              ],
+              "fill": "$surface",
+              "cornerRadius": "$raio-card",
+              "effect": {
+                "type": "shadow",
+                "shadowType": "outer",
+                "color": "#14213A20",
+                "offset": {
+                  "x": 0,
+                  "y": 5
+                },
+                "blur": 18
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "id": "pfAta1h",
+                  "name": "Titulo",
+                  "fill": "$ink",
+                  "content": "Atalhos",
+                  "fontFamily": "$font",
+                  "fontSize": 18,
+                  "fontWeight": "700",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                },
+                {
+                  "type": "frame",
+                  "id": "pfDoc1",
+                  "name": "Meus documentos",
+                  "width": "fill_container",
+                  "gap": 14,
+                  "padding": [
+                    8,
+                    0
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "pfDoc1i",
+                      "name": "Icone",
+                      "width": 24,
+                      "height": 24,
+                      "fill": "$green-dark",
+                      "icon": "file-text-fill",
+                      "library": "phosphor"
+                    },
+                    {
+                      "type": "text",
+                      "id": "pfDoc1t",
+                      "name": "Texto",
+                      "fill": "$ink",
+                      "content": "Meus documentos",
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "600",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "pfDoc1s",
+                      "name": "Seta",
+                      "width": 22,
+                      "height": 22,
+                      "fill": "$ink-mute",
+                      "icon": "caret-right-bold",
+                      "library": "phosphor"
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "id": "pfD4",
+                  "name": "Divisor",
+                  "width": "fill_container",
+                  "height": 1,
+                  "fill": "$divider"
+                },
+                {
+                  "type": "frame",
+                  "id": "pfCom1",
+                  "name": "Minha compra",
+                  "width": "fill_container",
+                  "gap": 14,
+                  "padding": [
+                    8,
+                    0
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "pfCom1i",
+                      "name": "Icone",
+                      "width": 24,
+                      "height": 24,
+                      "fill": "$green-dark",
+                      "icon": "house-line-fill",
+                      "library": "phosphor"
+                    },
+                    {
+                      "type": "text",
+                      "id": "pfCom1t",
+                      "name": "Texto",
+                      "fill": "$ink",
+                      "content": "Minha compra",
+                      "fontFamily": "$font",
+                      "fontSize": 16,
+                      "fontWeight": "600",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "pfCom1s",
+                      "name": "Seta",
+                      "width": 22,
+                      "height": 22,
+                      "fill": "$ink-mute",
+                      "icon": "caret-right-bold",
+                      "library": "phosphor"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "pfEsp1",
               "name": "Espaco",
               "width": "fill_container",
               "height": "fill_container"
@@ -6026,7 +6239,7 @@
               "padding": [
                 0,
                 0,
-                16,
+                12,
                 0
               ],
               "children": [
@@ -22600,16 +22813,16 @@
       ]
     },
     {
-      "type": "frame",
-      "id": "t72xN7",
-      "x": 3600,
-      "y": 6200,
-      "name": "05B · Tipo de renda",
-      "clip": true,
       "width": 390,
+      "x": 3600,
+      "clip": true,
       "height": 844,
       "fill": "$bg-warm",
+      "name": "05B · Tipo de renda",
       "layout": "vertical",
+      "y": 6200,
+      "id": "t72xN7",
+      "type": "frame",
       "children": [
         {
           "id": "h4pUr",
@@ -22637,7 +22850,7 @@
           "name": "Conteudo",
           "width": "fill_container",
           "layout": "vertical",
-          "gap": 16,
+          "gap": 12,
           "padding": [
             8,
             24,
@@ -22651,7 +22864,7 @@
               "ref": "FGAGQ",
               "name": "Mascote — pose renda",
               "width": 342,
-              "height": 170
+              "height": 84
             },
             {
               "type": "text",
@@ -22679,6 +22892,63 @@
               "fontFamily": "$font",
               "fontSize": 20,
               "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "B1rrWV",
+              "name": "Campo — Seu estado civil",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 8,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "hsNB8",
+                  "name": "Rotulo",
+                  "fill": "$ink-soft",
+                  "content": "Seu estado civil",
+                  "fontFamily": "$font",
+                  "fontSize": 15,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "frame",
+                  "id": "d7VFX",
+                  "name": "Caixa",
+                  "width": "fill_container",
+                  "height": 60,
+                  "fill": "$surface-warm",
+                  "cornerRadius": 14,
+                  "padding": [
+                    0,
+                    16
+                  ],
+                  "justifyContent": "space_between",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "OPBHM",
+                      "name": "Valor",
+                      "fill": "$ink",
+                      "content": "Solteiro(a)",
+                      "fontFamily": "$font",
+                      "fontSize": 18,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "AlOMb",
+                      "name": "Abrir",
+                      "width": 22,
+                      "height": 22,
+                      "icon": "caret-down-bold",
+                      "library": "phosphor",
+                      "fill": "$ink-mute"
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },
@@ -23153,15 +23423,15 @@
     },
     {
       "type": "frame",
-      "id": "tNssP",
-      "x": 900,
-      "y": 7200,
-      "name": "05E · Comprovante de residência",
-      "clip": true,
-      "width": 390,
-      "height": 844,
       "fill": "$bg-warm",
+      "id": "tNssP",
       "layout": "vertical",
+      "clip": true,
+      "name": "05E · Comprovante de residência",
+      "y": 7200,
+      "height": 844,
+      "width": 390,
+      "x": 900,
       "children": [
         {
           "id": "I68X3",
@@ -23217,17 +23487,17 @@
         },
         {
           "type": "frame",
-          "id": "Duv4j",
-          "name": "Conteudo",
-          "width": "fill_container",
-          "layout": "vertical",
           "gap": 16,
+          "width": "fill_container",
+          "id": "Duv4j",
+          "layout": "vertical",
           "padding": [
             14,
             24,
             0,
             24
           ],
+          "name": "Conteudo",
           "children": [
             {
               "type": "text",
@@ -23257,31 +23527,32 @@
               "fontWeight": "normal"
             },
             {
-              "id": "cQc33",
-              "type": "ref",
-              "ref": "cX8y8",
-              "name": "Doc — Comprovante de residência",
-              "width": "fill_container",
               "descendants": {
-                "UBQtV": {
-                  "fill": "$surface-warm"
-                },
-                "TTMRZ": {
-                  "fill": "$ink-soft"
-                },
                 "qdDrA": {
                   "content": "Comprovante de residência"
                 },
+                "UBQtV": {
+                  "fill": "$surface-warm"
+                },
                 "Y9IvyR": {
-                  "content": "Enviar",
+                  "content": "Com o seu nome e endereço",
                   "fill": "$ink-soft"
                 },
                 "kUjj1": {
                   "icon": "caret-right-bold",
                   "fill": "$ink-soft",
-                  "library": "phosphor"
+                  "library": "phosphor",
+                  "enabled": false
+                },
+                "TTMRZ": {
+                  "fill": "$ink-soft"
                 }
-              }
+              },
+              "type": "ref",
+              "width": "fill_container",
+              "id": "cQc33",
+              "name": "Doc — Comprovante de residência (informativo)",
+              "ref": "cX8y8"
             },
             {
               "type": "text",
@@ -31963,6 +32234,415 @@
               "fontFamily": "$font",
               "fontSize": 16,
               "fontWeight": "700"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "ya6Df",
+      "x": 2202,
+      "y": 8104,
+      "name": "20.1 · Meus documentos — falta o estado civil",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "T403kU",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "id": "w3B7Ur",
+          "type": "ref",
+          "ref": "Z3qyw",
+          "name": "App Bar",
+          "width": "fill_container",
+          "descendants": {
+            "sk7Mo": {
+              "content": "Minha compra"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "m8vsZ",
+          "name": "Conteudo",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 12,
+          "padding": [
+            4,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "Zqk5N",
+              "name": "Titulo",
+              "fill": "$ink",
+              "content": "Meus documentos",
+              "lineHeight": 1.15,
+              "fontFamily": "$font",
+              "fontSize": 30,
+              "fontWeight": "700",
+              "letterSpacing": -0.6
+            },
+            {
+              "type": "text",
+              "id": "S6hc8",
+              "name": "Apoio",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "O que a sua compra ainda pede, e o que você já mandou.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 16,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "E5pdEw",
+              "name": "Cartao — estado civil",
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": 16,
+              "stroke": "$divider",
+              "strokeWidth": 2,
+              "strokeAlignment": "inner",
+              "layout": "vertical",
+              "gap": 12,
+              "padding": 16,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "t1if4",
+                  "name": "Pedido",
+                  "fill": "$ink",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Falta o seu estado civil",
+                  "lineHeight": 1.25,
+                  "fontFamily": "$font",
+                  "fontSize": 17,
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "text",
+                  "id": "vSgYq",
+                  "name": "Apoio",
+                  "fill": "$ink-soft",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "É ele que diz qual certidão a sua compra pede.",
+                  "lineHeight": 1.45,
+                  "fontFamily": "$font",
+                  "fontSize": 15,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "leULs",
+                  "name": "Campo — Estado civil",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "LiHlm",
+                      "name": "Rotulo",
+                      "fill": "$ink-soft",
+                      "content": "Estado civil",
+                      "fontFamily": "$font",
+                      "fontSize": 15,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "XlO3k",
+                      "name": "Caixa",
+                      "width": "fill_container",
+                      "height": 60,
+                      "fill": "$surface-warm",
+                      "cornerRadius": 14,
+                      "padding": [
+                        0,
+                        16
+                      ],
+                      "justifyContent": "space_between",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "cNmQs",
+                          "name": "Valor",
+                          "fill": "$ink-mute",
+                          "content": "Escolha",
+                          "fontFamily": "$font",
+                          "fontSize": 18,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "icon",
+                          "id": "RWvEs",
+                          "name": "Abrir",
+                          "width": 22,
+                          "height": 22,
+                          "icon": "caret-down-bold",
+                          "library": "phosphor",
+                          "fill": "$ink-mute"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "AvSEi",
+                  "type": "ref",
+                  "ref": "YNOPv",
+                  "name": "Botao Salvar",
+                  "width": "fill_container",
+                  "height": 48,
+                  "descendants": {
+                    "FBgdH": {
+                      "content": "Salvar estado civil",
+                      "fontSize": 16
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "vZkwV",
+              "name": "Cartao",
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": 16,
+              "stroke": "$divider",
+              "strokeWidth": 2,
+              "strokeAlignment": "inner",
+              "layout": "vertical",
+              "gap": 12,
+              "padding": 16,
+              "children": [
+                {
+                  "id": "W7krqG",
+                  "type": "ref",
+                  "ref": "cX8y8",
+                  "name": "Doc — Extrato bancário",
+                  "width": "fill_container",
+                  "stroke": "#00000000",
+                  "padding": 0,
+                  "fill": "#00000000",
+                  "descendants": {
+                    "UBQtV": {
+                      "fill": "$surface-warm"
+                    },
+                    "TTMRZ": {
+                      "fill": "$ink-soft",
+                      "icon": "file-text"
+                    },
+                    "qdDrA": {
+                      "content": "Extrato bancário"
+                    },
+                    "Y9IvyR": {
+                      "content": "Falta enviar",
+                      "fill": "$ink-soft"
+                    },
+                    "kUjj1": {
+                      "enabled": false
+                    }
+                  }
+                },
+                {
+                  "id": "ubZJL",
+                  "type": "ref",
+                  "ref": "YNOPv",
+                  "name": "Botao Enviar",
+                  "width": "fill_container",
+                  "height": 48,
+                  "descendants": {
+                    "FBgdH": {
+                      "content": "Enviar",
+                      "fontSize": 16
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "Q5DJ3P",
+              "name": "Cartao",
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": 16,
+              "stroke": "$divider",
+              "strokeWidth": 2,
+              "strokeAlignment": "inner",
+              "layout": "vertical",
+              "gap": 12,
+              "padding": 16,
+              "children": [
+                {
+                  "id": "Egd6p",
+                  "type": "ref",
+                  "ref": "cX8y8",
+                  "name": "Doc — Comprovante de residência",
+                  "width": "fill_container",
+                  "stroke": "#00000000",
+                  "padding": 0,
+                  "fill": "#00000000",
+                  "descendants": {
+                    "UBQtV": {
+                      "fill": "$warn-soft"
+                    },
+                    "TTMRZ": {
+                      "fill": "$warn-text",
+                      "icon": "file-warning"
+                    },
+                    "qdDrA": {
+                      "content": "Comprovante de residência"
+                    },
+                    "Y9IvyR": {
+                      "content": "Precisa enviar de novo",
+                      "fill": "$warn-text"
+                    },
+                    "kUjj1": {
+                      "enabled": false
+                    }
+                  }
+                },
+                {
+                  "type": "text",
+                  "id": "h9aBzW",
+                  "name": "Motivo",
+                  "fill": "$ink-soft",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Seu corretor explica o motivo.",
+                  "lineHeight": 1.45,
+                  "fontFamily": "$font",
+                  "fontSize": 15,
+                  "fontWeight": "normal"
+                },
+                {
+                  "id": "VTqkV",
+                  "type": "ref",
+                  "ref": "YNOPv",
+                  "name": "Botao Enviar de novo",
+                  "width": "fill_container",
+                  "height": 48,
+                  "descendants": {
+                    "FBgdH": {
+                      "content": "Enviar de novo",
+                      "fontSize": 16
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "n8MPv4",
+              "name": "Cartao",
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": 16,
+              "stroke": "$divider",
+              "strokeWidth": 2,
+              "strokeAlignment": "inner",
+              "layout": "vertical",
+              "gap": 12,
+              "padding": 16,
+              "children": [
+                {
+                  "id": "jOqpN",
+                  "type": "ref",
+                  "ref": "cX8y8",
+                  "name": "Doc — Contracheque",
+                  "width": "fill_container",
+                  "stroke": "#00000000",
+                  "padding": 0,
+                  "fill": "#00000000",
+                  "descendants": {
+                    "UBQtV": {
+                      "fill": "$navy-soft"
+                    },
+                    "TTMRZ": {
+                      "fill": "$navy",
+                      "icon": "file-text"
+                    },
+                    "qdDrA": {
+                      "content": "Contracheque"
+                    },
+                    "Y9IvyR": {
+                      "content": "Em revisão",
+                      "fill": "$navy"
+                    },
+                    "kUjj1": {
+                      "enabled": false
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "yywrE",
+              "name": "Cartao",
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": 16,
+              "stroke": "$divider",
+              "strokeWidth": 2,
+              "strokeAlignment": "inner",
+              "layout": "vertical",
+              "gap": 12,
+              "padding": 16,
+              "children": [
+                {
+                  "id": "CaOv0",
+                  "type": "ref",
+                  "ref": "cX8y8",
+                  "name": "Doc — Contracheque",
+                  "width": "fill_container",
+                  "stroke": "#00000000",
+                  "padding": 0,
+                  "fill": "#00000000",
+                  "descendants": {
+                    "UBQtV": {
+                      "fill": "$green-soft"
+                    },
+                    "TTMRZ": {
+                      "fill": "$green-dark",
+                      "icon": "file-check"
+                    },
+                    "qdDrA": {
+                      "content": "Contracheque"
+                    },
+                    "Y9IvyR": {
+                      "content": "Aprovado",
+                      "fill": "$green-dark"
+                    },
+                    "kUjj1": {
+                      "enabled": false
+                    }
+                  }
+                }
+              ]
             }
           ]
         }

@@ -28,8 +28,11 @@ export async function sair(destino = '/dwhub/login'): Promise<void> {
 }
 
 /**
- * O login para onde vai quem teve a sessão encerrada pela API (401 no Hub, `lib/hub/api.ts`). O 401
- * é também o de conta desativada: sem aviso, a pessoa entrava, caía e voltava ao login em silêncio.
+ * O login para onde vai quem teve a sessão encerrada pela API (401 no Hub, `lib/hub/api.ts`): token
+ * vencido ou revogado, ou perfil que não existe. Sem aviso, a pessoa voltava ao login em silêncio. A
+ * conta desativada não vem para cá: é o 403 `CONTA_DESATIVADA`, que leva a `/dwhub/conta-desativada`
+ * (task 106.9). O texto do aviso ainda fala de acesso desativado porque, com o site novo e a API de
+ * antes, o desativado recebe o 401 e cai aqui.
  */
 export const LOGIN_COM_SESSAO_ENCERRADA = '/dwhub/login?sessao=encerrada'
 

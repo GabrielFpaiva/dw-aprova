@@ -1,5 +1,5 @@
 import { Handshake, HousePlus, type LucideIcon, UserPen, UserRoundCog } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
 import { BotaoWhatsApp } from '../BotaoWhatsApp'
@@ -98,6 +98,11 @@ export interface ClienteProps {
 		/** A negociação ainda lendo: o card mostra o esqueleto no lugar do texto parado. */
 		carregando?: boolean
 	}
+	/**
+	 * O título do card "Próximo passo", que recebe o foco quando a ação tira da tela o botão que o tinha (106.4: a
+	 * recusa do "Iniciar negociação" relida já em outro passo).
+	 */
+	refDoTituloDoPasso?: Ref<HTMLHeadingElement>
 }
 
 /** A04 · Admin — cliente, jornada única (M6Ly8); B16 · Corretor (RAxNU); D05 · Gerente (m4HQL). */
@@ -173,7 +178,11 @@ export function Cliente(props: ClienteProps) {
 							<>
 								{props.proximoPasso ? (
 									<EntraAoTrocar chave={props.proximoPasso.titulo}>
-										<Painel titulo="Próximo passo" subtitulo={props.proximoPasso.titulo}>
+										<Painel
+											titulo="Próximo passo"
+											subtitulo={props.proximoPasso.titulo}
+											refDoTitulo={props.refDoTituloDoPasso}
+										>
 											<div className="dwhub-pendencia">
 												{props.proximoPasso.carregando ? (
 													<div role="status" className="dwhub-esqueleto-cabecalho">

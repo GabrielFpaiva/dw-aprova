@@ -1,10 +1,10 @@
 > ⚠️ **Este arquivo quase foi apagado em 23/09, e volta porque os itens continuam abertos.**
 >
 > A premissa do apagamento era que as pendências já tinham sido resolvidas com a DW. O código
-> diz o contrário: `packages/site/lib/conteudo.ts:64` ainda traz `CRECI-PB 0000-J`, com o
-> comentário da linha 61 avisando que é DEMO e que exibir CRECI é exigência legal em anúncio de
-> imóvel, e a linha 132 tem `https://wa.me/5583900000000`, número inventado. O projeto
-> `dwimoveisjp` está deployado na Vercel.
+> diz o contrário. O CRECI já foi resolvido (21/10, decisão do Gabriel: `CRECI-PB 2067-J`, em
+> `packages/site/lib/conteudo.ts`, §1 abaixo). Ainda há a linha 132 com `https://wa.me/5583900000000`,
+> número inventado, e os depoimentos e imóveis de demonstração. O projeto `dwimoveisjp` está
+> deployado na Vercel.
 >
 > Enquanto esses valores estiverem no código, esta lista fica.
 
@@ -22,14 +22,12 @@ Marcamos com 🔴 o que é risco jurídico ou de conformidade, e 🟡 o que trav
 
 ---
 
-## 🔴 1. Registro do CRECI
+## ✅ 1. Registro do CRECI — resolvido em 21/10/2026
 
-**Hoje na página:** `CRECI-PB 0000-J`, inventado.
+**Hoje na página:** `CRECI-PB 2067-J`, número real da DW Imóveis JP no CRECI-PB. Decisão do Gabriel
+em 21/10 (`lib/conteudo.ts`, teste em `components/landing/Fecho.test.tsx`).
 
-Anúncio de imóvel no Brasil exige o registro do CRECI visível. Estava faltando na
-especificação original e foi adicionado — mas com número falso.
-
-**Precisamos:** o número real de registro da DW Imóveis JP no CRECI-PB.
+Anúncio de imóvel no Brasil exige o registro do CRECI visível. O número inventado que estava na página saiu.
 
 ---
 
@@ -168,8 +166,8 @@ construtora. Se a lista vai misturar construtoras e corretoras, o rótulo corret
 
 A landing está com **indexação desligada por padrão**: `robots.txt` bloqueia todos os
 buscadores e cada página envia `noindex`. Isso é proposital — enquanto os itens acima não
-chegarem, indexar significa publicar CRECI de exemplo, empreendimentos inventados e
-depoimentos de demonstração em nome da DW, com o Google guardando cópia.
+chegarem, indexar significa publicar empreendimentos inventados e depoimentos de
+demonstração em nome da DW, com o Google guardando cópia.
 
 **No lançamento**, com as pendências resolvidas, ligar em produção:
 

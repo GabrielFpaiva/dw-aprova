@@ -27,6 +27,16 @@ async function ateMandarParaAnalise(page: Page) {
 	await page.getByRole('button', { name: 'Continuar para pré-aprovação' }).click()
 	await expect(page.getByRole('heading', { name: 'Falta pouco para a pré-aprovação' })).toBeVisible()
 	await page.getByRole('button', { name: 'Começar a enviar' }).click()
+	// task 106-D: as opções de renda esperam pelo estado civil (aria-disabled), e o toque na renda manda o PUT antes
+	await expect(page.getByRole('button', { name: /Com carteira assinada/ })).toHaveAttribute(
+		'aria-disabled',
+		'true',
+	)
+	await page.getByLabel('Seu estado civil').selectOption({ label: 'Casado(a)' })
+	await expect(page.getByRole('button', { name: /Com carteira assinada/ })).not.toHaveAttribute(
+		'aria-disabled',
+		'true',
+	)
 	await page.getByRole('button', { name: /Com carteira assinada/ }).click()
 	await expect(page.getByRole('heading', { name: 'Seus dois últimos contracheques' })).toBeVisible()
 	await enviarPdf(page)

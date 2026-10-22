@@ -1,6 +1,29 @@
 import type { NextConfig } from 'next'
+import { imagensLiberadas } from './lib/imagensLiberadas'
 
-const nextConfig: NextConfig = {
+/** O host vem por argumento para o teste afirmar o `remotePatterns` sem depender do ambiente. */
+export const configDoSite = (supabaseUrl: string | undefined): NextConfig => ({
+	images: {
+		// o bucket público dos empreendimentos do projeto Supabase do build; vazio sem a variável
+		// (as fotos da vitrine saem cruas, ver `fotoOtimizavel`). A mesma função gera `IMAGENS_LIBERADAS`.
+		remotePatterns: imagensLiberadas(supabaseUrl),
+		// cada variante fica um dia no cache do otimizador, e não as 4 h (14 400 s) do padrão do Next 16
+		// (`minimumCacheTTL` em `next/dist/shared/lib/image-config.js`)
+		minimumCacheTTL: 86400,
+		// sem os 2048 w e 3840 w do padrão: nenhuma foto da landing passa de 1440 px de largura e o
+		// otimizador não amplia, então 1920, 2048 e 3840 entregam o mesmo arquivo, e cada `w` conta como
+		// uma transformação a mais na cota da Vercel (F-5). Os `imageSizes` ficam no padrão.
+		deviceSizes: [640, 750, 828, 1080, 1200, 1920],
+	},
+	// as fotos cruas de /empreendimentos/* servem o otimizador, o OG da campanha e o fallback do `onError`
+	async headers() {
+		return [
+			{
+				source: '/empreendimentos/:path*',
+				headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }],
+			},
+		]
+	},
 	env: {
 		// A Vercel só expõe `NEXT_PUBLIC_VERCEL_ENV` se a opção "Automatically expose System
 		// Environment Variables" estiver ligada no projeto; `VERCEL_ENV` (só no servidor) sempre
@@ -8,6 +31,6 @@ const nextConfig: NextConfig = {
 		// aberto — a G06 vazaria link de task e "sem task" em produção.
 		NEXT_PUBLIC_VERCEL_ENV: process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.VERCEL_ENV ?? '',
 	},
-}
+})
 
-export default nextConfig
+export default configDoSite(process.env.NEXT_PUBLIC_SUPABASE_URL)

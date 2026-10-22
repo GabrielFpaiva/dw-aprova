@@ -28,6 +28,7 @@ export const PAGINAS_DA_ABERTURA = [
 
 type Props = {
 	aoComecar: () => void
+	aoEntrar?: () => void
 	aviso?: string
 	/** A página que abre; as stories medidas na régua abrem cada uma. */
 	paginaInicial?: number
@@ -56,7 +57,7 @@ function focoDeTeclado(evento: FocusEvent<HTMLElement>): boolean {
  * página, e o dedo na tela (ou o foco do teclado dentro) segura a troca. Com o movimento reduzido, nada anda sozinho e
  * a troca não tem fade. As páginas ficam empilhadas no mesmo lugar, e a altura não pula de uma para outra.
  */
-export function Abertura({ aoComecar, aviso, paginaInicial = 0, girar = true }: Props) {
+export function Abertura({ aoComecar, aoEntrar = aoComecar, aviso, paginaInicial = 0, girar = true }: Props) {
 	const total = PAGINAS_DA_ABERTURA.length
 	const carrossel = useCarrossel(total, { paginaInicial, girar })
 	const soltarFoco = (evento: FocusEvent<HTMLElement>) => {
@@ -135,7 +136,7 @@ export function Abertura({ aoComecar, aviso, paginaInicial = 0, girar = true }: 
 			<div className="flex-1" />
 			<div className="flex w-full flex-col items-center gap-4 px-6 pb-7">
 				<Botao onClick={aoComecar}>Encontrar meu imóvel</Botao>
-				<button type="button" onClick={aoComecar} className="font-bold text-corpo text-ink leading-natural">
+				<button type="button" onClick={aoEntrar} className="font-bold text-corpo text-ink leading-natural">
 					Já tenho conta — Entrar
 				</button>
 			</div>

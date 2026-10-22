@@ -4,7 +4,7 @@ import { ArrowLeft, ShieldAlert } from 'lucide-react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useState } from 'react'
-import { obterClienteAuth } from '../../../lib/auth'
+import { lerPerfilSemCache, levarAoAvisoDaContaDesativada } from '../../../lib/hub/api'
 import { AuthLayout } from '../components/AuthLayout'
 import './sem-permissao.css'
 import { papelLegivel } from './mapaPapeis'
@@ -33,13 +33,13 @@ import { papelLegivel } from './mapaPapeis'
  * ## Como o perfil real é obtido
  *
  * `GET {NEXT_PUBLIC_API_URL}/equipe/me` (usecase `MeuPerfil`), com o token de sessão do
- * Supabase (`obterClienteAuth().auth.getSession()`) no header `Authorization: Bearer`. Não
- * existe ainda um cliente HTTP compartilhado para `packages/api` em `packages/site` — o
- * fetch é local a este componente, como a task pediu.
+ * Supabase no header `Authorization: Bearer`, pela leitura sem cache `lerPerfilSemCache`
+ * (`lib/hub/api.ts`), fora do `chamarApi`.
  *
  * Se a sessão não existir ou a chamada falhar (401, rede etc.), o fallback é redirecionar
  * para `/dwhub/login` — mais seguro do que mostrar um subtítulo genérico numa tela que já é,
- * ela mesma, sobre controle de acesso.
+ * ela mesma, sobre controle de acesso. O 403 `CONTA_DESATIVADA` vai ao aviso da conta
+ * desativada (task 106.9).
  *
  * ## Auditoria
  *
@@ -70,30 +70,16 @@ function SemPermissaoConteudo() {
 		let cancelado = false
 
 		async function buscarPerfil() {
-			try {
-				const apiUrl = process.env.NEXT_PUBLIC_API_URL
-				if (!apiUrl) throw new Error('NEXT_PUBLIC_API_URL não configurada')
-
-				const { data } = await obterClienteAuth().auth.getSession()
-				const token = data.session?.access_token
-				if (!token) throw new Error('sessão ausente')
-
-				const resposta = await fetch(`${apiUrl}/equipe/me`, {
-					headers: { Authorization: `Bearer ${token}` },
-				})
-				if (!resposta.ok) throw new Error(`GET /equipe/me falhou (${resposta.status})`)
-
-				const perfil = (await resposta.json()) as { papel: string }
-				if (!cancelado) {
-					setPapel(perfil.papel)
-					setCarregando(false)
-				}
-			} catch {
-				if (!cancelado) {
-					setFalhou(true)
-					setCarregando(false)
-				}
+			const lido = await lerPerfilSemCache<{ papel: string }>()
+			if (cancelado) return
+			// a conta desativada não é papel sem permissão: vai ao aviso dela (task 106.9)
+			if (lido.tipo === 'conta-desativada') {
+				levarAoAvisoDaContaDesativada()
+				return
 			}
+			if (lido.tipo === 'perfil') setPapel(lido.perfil.papel)
+			else setFalhou(true)
+			setCarregando(false)
 		}
 
 		buscarPerfil()

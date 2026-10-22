@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 
 export interface PainelProps {
 	titulo: string
@@ -19,11 +19,25 @@ export interface PainelProps {
 	destaque?: 'warn'
 	/** Cabeçalho com padding vertical 14 em vez de 16 (A08 · Documentos). */
 	compacto?: boolean
+	/**
+	 * O título como destino de foco (`tabIndex={-1}`): quem tira da tela o botão que tinha o foco o devolve aqui,
+	 * e não ao body (B16, 106.4).
+	 */
+	refDoTitulo?: Ref<HTMLHeadingElement>
 	children: ReactNode
 }
 
 /** Cartão com cabeçalho e divisória entre linhas (A01 · Precisa da sua decisão, SKyvM). */
-export function Painel({ titulo, subtitulo, acao, preencher, destaque, compacto, children }: PainelProps) {
+export function Painel({
+	titulo,
+	subtitulo,
+	acao,
+	preencher,
+	destaque,
+	compacto,
+	refDoTitulo,
+	children,
+}: PainelProps) {
 	return (
 		<section
 			className="dwhub-painel"
@@ -33,7 +47,9 @@ export function Painel({ titulo, subtitulo, acao, preencher, destaque, compacto,
 		>
 			<header className="dwhub-painel-cabecalho" data-compacto={compacto || undefined}>
 				<div className="dwhub-painel-copy">
-					<h2>{titulo}</h2>
+					<h2 ref={refDoTitulo} tabIndex={refDoTitulo ? -1 : undefined}>
+						{titulo}
+					</h2>
 					{subtitulo ? <p>{subtitulo}</p> : null}
 				</div>
 				{acao?.desabilitada ? (

@@ -112,8 +112,9 @@ Não há Supabase nesta máquina (nem Auth nem Storage), e o percurso não usa `
   simulação, o carimbador. A única troca é o `EmailProvider`, que vira o `MockEmailProvider` depois
   do boot, para nenhuma notificação sair para a internet.
 - **Auth:** o Supabase de mentira atende `POST /auth/v1/token?grant_type=password` do
-  `@supabase/supabase-js` do navegador. Entra quem está ativo na tabela `usuario`, com a senha única;
-  o `access_token` sai assinado com o mesmo `AUTH_JWT_SECRET` que a API confere, com `sub`, `email`
+  `@supabase/supabase-js` do navegador. Entra quem existe na tabela `usuario`, com a senha única: como o
+  Auth de verdade, ele não olha `usuario.ativo`. O desativado entra, e é a API que responde 403
+  `CONTA_DESATIVADA` a toda rota do Hub (task 106.9); o site o leva ao aviso. O `access_token` sai assinado com o mesmo `AUTH_JWT_SECRET` que a API confere, com `sub`, `email`
   e `app_metadata.papel`, como o Supabase de verdade emite.
 - **Storage:** as rotas que o `SupabaseDocumentoStorage` e o navegador usam (URL assinada de envio e
   de leitura, `PUT` do arquivo, `info`, download, remoção), com os arquivos na memória do processo.

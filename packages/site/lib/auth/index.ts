@@ -3,8 +3,9 @@
  *
  * Login, MFA e recuperação de senha são 100% client-side contra o Supabase Auth; a API do
  * backend (packages/api) nunca participa desses três fluxos, só valida o JWT depois (ver
- * docs/superpowers/specs/2026-09-09-usuario-e-equipe-design.md). Nenhuma função aqui chama a
- * nossa API.
+ * docs/superpowers/specs/2026-09-09-usuario-e-equipe-design.md). A única ida à nossa API é a do
+ * `entrar()`, que lê `/equipe/me` logo depois da senha para a conta desativada ir ao aviso antes do
+ * 2FA (task 106.9, D-15).
  *
  * Um arquivo por responsabilidade, igual ao resto do projeto:
  * - `cliente.ts` — singleton do `SupabaseClient` de browser.

@@ -1,6 +1,7 @@
 import { ArrowLeft } from '@phosphor-icons/react'
 import { useState } from 'react'
 import type { Empreendimento, Faixa } from '../api/tipos'
+import { WHATSAPP_DA_DW } from '../lib/contato'
 import { formatarReais } from '../lib/dinheiro'
 import { textoDaFaixa } from '../lib/imovel'
 import { Botao } from '../ui/Botao'
@@ -112,6 +113,15 @@ export function Detalhe({ empreendimento: e, faixa, aoVoltar, aoTerInteresse }: 
 						)}
 					</div>
 					<div className="pe-seguro flex flex-col items-center gap-2 px-6 pt-3.5 pb-6.5">
+						<a
+							href={WHATSAPP_DA_DW}
+							target="_blank"
+							rel="noreferrer"
+							aria-label="Falar com a assistente da DW no WhatsApp"
+							className="block size-18 self-end overflow-hidden rounded-full bg-green-soft shadow-cartao"
+						>
+							<img src="/assistente-dw.png" alt="" className="h-full w-full object-contain" />
+						</a>
 						<Botao onClick={aoTerInteresse}>Tenho interesse</Botao>
 					</div>
 				</>

@@ -81,7 +81,8 @@ export const caminhoDoImovel = (id: string) => `/imoveis/${encodeURIComponent(id
 /**
  * 13 · Explorar (`m4I76`, com o topo colorido da task 109) e as variantes com a faixa (`b5q7L`, `pTiTg`, `t29Pre`, `c3IGs`, `hD8oM`): a saudação (com o nome quando o cadastro tem, e a frase digitada da task 114), a busca por
  * bairro e a lista de cartões de largura cheia, sem preço, estágio nem selo (a vitrine não traz nenhum, Ruling da PR
- * B). O cabeçalho e a busca ficam; a lista rola por baixo deles, até a barra de baixo.
+ * B). O cabeçalho e a busca ficam; a lista rola por baixo deles, até a barra de baixo (`data-rola`, para a roda do mouse
+ * na margem: `lib/rodaNaMargem.ts`).
  */
 export function Explorar({
 	itens,
@@ -156,6 +157,7 @@ export function Explorar({
 			)}
 			<section
 				aria-labelledby="titulo-da-lista"
+				data-rola
 				className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto pt-2"
 			>
 				<div className="flex items-end justify-between px-6">

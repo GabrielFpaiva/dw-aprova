@@ -13,9 +13,12 @@ const meta: Meta<typeof Perfil> = {
 			renda: { tipo: 'INFORMAL', valorMensalCentavos: null },
 		},
 		aoIr: () => {},
+		aoAbrirDocumentos: () => {},
 		aoSair: () => {},
 		saindo: false,
 	},
+	/** A barra de status do quadro é pintada com o topo, como no pen. */
+	parameters: { fundoDaBarraDeStatus: 'bg-navy-soft' },
 }
 export default meta
 
