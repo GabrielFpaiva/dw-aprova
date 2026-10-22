@@ -1,8 +1,8 @@
 'use client'
 
 import { motion, useTransform } from 'motion/react'
-import Image from 'next/image'
 import { useRef } from 'react'
+import { FotoDeCapa } from '@/components/landing/Capa'
 import { Magnetico } from '@/components/motion/Magnetico'
 import { RevelaLinhas } from '@/components/motion/RevelaLinhas'
 import { TexturaDeAbertura } from '@/components/motion/TexturaDeAbertura'
@@ -51,18 +51,9 @@ export function Hero({ movimento: forcado }: { movimento?: boolean } = {}) {
 				<motion.div className="lp-hero-moldura" style={{ clipPath: movimento ? rolar.recorte : 'none' }}>
 					<div className="lp-hero-abre mv-abre">
 						<motion.div className="lp-hero-foto" style={{ scale: movimento ? rolar.fotoEscala : 1 }}>
-							<Image
-								className="lp-hero-img mv-abre-zoom"
-								src={foto}
-								alt=""
-								fill
-								sizes="100vw"
-								preload
-								fetchPriority="high"
-								// a mesma URL que a barra aquece nas outras rotas (`lib/capas.ts`), como as
-								// fotos de capa das internas
-								unoptimized
-							/>
+							{/* pelo otimizador, com o mesmo srcSet que a barra aquece nas outras rotas depois do
+							    `load`, fora de conexão lenta (`lib/capas.ts`), como as capas das internas */}
+							<FotoDeCapa className="lp-hero-img mv-abre-zoom" src={foto} />
 						</motion.div>
 						<div className="lp-hero-veu" />
 					</div>

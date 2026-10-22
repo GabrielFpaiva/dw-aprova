@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Barra } from '@/components/hero/Barra'
-import { Capa } from '@/components/landing/Capa'
+import { Capa, FotoDeCapa } from '@/components/landing/Capa'
 import { FechoDaRota } from '@/components/landing/FechoDaRota'
 import { Escalona } from '@/components/motion/Escalona'
 import { RevelaImagem } from '@/components/motion/RevelaImagem'
@@ -12,6 +12,11 @@ import { emDoisTons } from '@/lib/home'
 
 const TITULO = emDoisTons('Como funciona', 'Como')
 const MODELO = emDoisTons('Você escolhe a casa. A gente acompanha o caminho.', 'Você escolhe a casa.')
+/**
+ * A foto do passo ocupa a coluna da direita a partir de 820 px (1120 do `.lp-dentro` − 420 das abas
+ * − 64 de vão = 636) e a largura do `.lp-dentro` abaixo disso (16 px de cada lado).
+ */
+const TAMANHOS_DO_PASSO = '(min-width: 820px) 636px, calc(100vw - 32px)'
 const CORRESPONDENTE = emDoisTons(
 	COMO_FUNCIONA.correspondente,
 	'Além do corretor, a DW é correspondente da Caixa.',
@@ -150,10 +155,14 @@ export function TresPassos() {
 						))}
 					</div>
 					<div className="lp-passo-detalhe" id="passo-detalhe" role="tabpanel">
-						<div
-							className="lp-passo-foto"
-							style={{ backgroundImage: `url(${COMO_FUNCIONA.midia.passos[passoAtivo]})` }}
-						/>
+						{/* otimizada, e baixa na troca de passo, como antes (nada aquece os passos) */}
+						<div className="lp-passo-foto">
+							<FotoDeCapa
+								src={COMO_FUNCIONA.midia.passos[passoAtivo]}
+								sizes={TAMANHOS_DO_PASSO}
+								acimaDaDobra={false}
+							/>
+						</div>
 						<h3>{COMO_FUNCIONA.passos[passoAtivo].titulo}</h3>
 						<p>{COMO_FUNCIONA.passos[passoAtivo].detalhe}</p>
 					</div>

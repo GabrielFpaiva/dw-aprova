@@ -481,12 +481,14 @@
 	position: absolute;
 	inset: 0;
 }
+/* a foto e o `next/image` `fill` de dentro (`FotoDeCapa`): o div guarda o filtro e o ken burns */
 .story-hero-media {
-	background-size: cover;
-	background-position: center;
 	filter: brightness(0.72) saturate(0.9);
 	animation: story-ken-burns 14s ease-out both;
 	z-index: -2;
+}
+.story-hero-media > img {
+	object-fit: cover;
 }
 /* o veu fecha no meio, onde o texto do hero mora desde que ele ficou centrado; antes
    fechava a esquerda (0.9) e abria a direita (0.12), que agora estaria atras do titulo */

@@ -32,7 +32,9 @@ import { IndicadorDeCarga } from './IndicadorDeCarga'
  * para poder sair deslizando (`prepararSaida`).
  *
  * Por estar em toda rota, ela também baixa adiantado a foto de capa das outras (`aquecerCapas`),
- * para a página nova não entrar deslizando sem a foto.
+ * para a página nova não entrar deslizando sem a foto: o mesmo `srcSet` e o mesmo `sizes` que a
+ * capa pede ao otimizador, depois do `load` e fora de economia de dados e de conexão lenta. O
+ * efeito devolve o cancelamento: trocar de rota antes do `load` não deixa aquecimento pendurado.
  */
 export function Barra({ tom = 'claro' }: { tom?: 'claro' | 'escuro' }) {
 	const rota = usePathname()
