@@ -28,6 +28,6 @@ describe('13 · Explorar', () => {
 		const saida = html()
 		expect(saida).toContain('w-5/12')
 		expect(saida).toContain('w-1/2')
-		expect(saida).not.toMatch(/\bw-45\b|\bw-50\b/)
+		expect(saida).not.toMatch(/[\s"]w-(45|50)[\s"]/)
 	})
 })
