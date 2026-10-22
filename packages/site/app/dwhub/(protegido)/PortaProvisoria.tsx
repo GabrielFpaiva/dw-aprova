@@ -3,7 +3,8 @@
 import { LayoutDashboard, LogOut } from 'lucide-react'
 import Image from 'next/image'
 import { useEffect, useState } from 'react'
-import { obterClienteAuth, sair } from '../../../lib/auth'
+import { sair } from '../../../lib/auth'
+import { lerPerfilSemCache, levarAoAvisoDaContaDesativada } from '../../../lib/hub/api'
 import { papelLegivel } from '../../../lib/papeis'
 import './hub.css'
 
@@ -19,10 +20,9 @@ import './hub.css'
  *
  * ## Sidebar
  *
- * Nome e papel vêm de `GET /equipe/me` (`MeuPerfil`), com o mesmo padrão de fetch da tela 05
- * (`app/dwhub/sem-permissao/page.tsx`): `NEXT_PUBLIC_API_URL` + token da sessão Supabase no
- * header `Authorization: Bearer`. Não existe cliente HTTP compartilhado para `packages/api`
- * em `packages/site` ainda, então o fetch é local a este componente, como na tela 05.
+ * Nome e papel vêm de `GET /equipe/me` (`MeuPerfil`), pela mesma leitura sem cache da tela 05
+ * (`lerPerfilSemCache`, `lib/hub/api.ts`): `NEXT_PUBLIC_API_URL` + token da sessão Supabase no
+ * header `Authorization: Bearer`.
  *
  * `papelLegivel` vem de `lib/papeis.ts`, não de `app/dwhub/sem-permissao/mapaPapeis.ts` — a
  * task pediu para decidir entre duplicar localmente ou extrair para um lugar comum; extrair
@@ -50,31 +50,18 @@ export function PortaProvisoria() {
 		let cancelado = false
 
 		async function buscarPerfil() {
-			try {
-				const apiUrl = process.env.NEXT_PUBLIC_API_URL
-				if (!apiUrl) throw new Error('NEXT_PUBLIC_API_URL não configurada')
-
-				const { data } = await obterClienteAuth().auth.getSession()
-				const token = data.session?.access_token
-				if (!token) throw new Error('sessão ausente')
-
-				const resposta = await fetch(`${apiUrl}/equipe/me`, {
-					headers: { Authorization: `Bearer ${token}` },
-				})
-				if (!resposta.ok) throw new Error(`GET /equipe/me falhou (${resposta.status})`)
-
-				const perfil = (await resposta.json()) as { nome: string; papel: string }
-				if (!cancelado) {
-					setNome(perfil.nome)
-					setPapel(perfil.papel)
-				}
-			} catch {
-				// O guard do route group já garante sessão válida antes de chegar aqui; uma falha
-				// neste fetch (rede, API fora do ar) não é motivo para expulsar o usuário — a
-				// sidebar só fica sem nome/papel até a próxima tentativa (recarregar a página).
-			} finally {
-				if (!cancelado) setCarregandoPerfil(false)
+			const lido = await lerPerfilSemCache<{ nome: string; papel: string }>()
+			if (cancelado) return
+			// a conta desativada vai ao aviso, pela mesma trava do Hub (task 106.9)
+			if (lido.tipo === 'conta-desativada') levarAoAvisoDaContaDesativada()
+			if (lido.tipo === 'perfil') {
+				setNome(lido.perfil.nome)
+				setPapel(lido.perfil.papel)
 			}
+			// O guard do route group já garante sessão válida antes de chegar aqui; uma falha
+			// neste fetch (rede, API fora do ar) não é motivo para expulsar o usuário — a
+			// sidebar só fica sem nome/papel até a próxima tentativa (recarregar a página).
+			setCarregandoPerfil(false)
 		}
 
 		buscarPerfil()

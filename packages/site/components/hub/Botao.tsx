@@ -33,6 +33,12 @@ export interface BotaoProps {
 	 * clique não foi.
 	 */
 	carregando?: boolean
+	/**
+	 * Outra ação da mesma tela está em voo (lista de revisão §3, "Duas ações da mesma tela em voo"): o clique
+	 * não passa e o botão anuncia `aria-disabled`, sem girar e sem o `disabled` nativo, pelo mesmo motivo do
+	 * `carregando` (o foco não cai no começo da página).
+	 */
+	inerte?: boolean
 	children: ReactNode
 }
 
@@ -47,6 +53,7 @@ export function Botao({
 	tom,
 	dica,
 	carregando,
+	inerte,
 	children,
 }: BotaoProps) {
 	return (
@@ -60,9 +67,9 @@ export function Botao({
 			data-tom={tom}
 			// carregando não usa `disabled`: o botão desligado perde o foco, e quem está no teclado
 			// cairia no começo da página no meio da ação. O clique é que não passa.
-			onClick={carregando ? undefined : aoClicar}
+			onClick={carregando || inerte ? undefined : aoClicar}
 			disabled={desabilitado}
-			aria-disabled={carregando || undefined}
+			aria-disabled={carregando || inerte || undefined}
 			aria-busy={carregando || undefined}
 			title={dica}
 		>

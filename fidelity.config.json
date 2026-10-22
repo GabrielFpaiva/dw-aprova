@@ -29,6 +29,10 @@
 			{
 				"node": "GHKRH",
 				"label": "05 · Acesso sem permissão"
+			},
+			{
+				"node": "uhLJl",
+				"label": "05.1 · Conta desativada"
 			}
 		],
 		"admin": [

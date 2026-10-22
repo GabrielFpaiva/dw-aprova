@@ -4,8 +4,10 @@ import { ClienteRepository, DrizzleClienteRepository, MockClienteRepository } fr
 import {
 	CadastrarCliente,
 	DeclararEstadoCivil,
+	DeclararMeuEstadoCivil,
 	DeclararRenda,
 	EditarContatoDoCliente,
+	GravarEstadoCivilDoCliente,
 	ListarClientes,
 	ObterCliente,
 	ObterMeusDados,
@@ -14,8 +16,10 @@ import {
 const usecases: InstanceRegistry['mock'] = [
 	{ token: CadastrarCliente, instance: CadastrarCliente },
 	{ token: DeclararEstadoCivil, instance: DeclararEstadoCivil },
+	{ token: DeclararMeuEstadoCivil, instance: DeclararMeuEstadoCivil },
 	{ token: DeclararRenda, instance: DeclararRenda },
 	{ token: EditarContatoDoCliente, instance: EditarContatoDoCliente },
+	{ token: GravarEstadoCivilDoCliente, instance: GravarEstadoCivilDoCliente },
 	{ token: ListarClientes, instance: ListarClientes },
 	{ token: ObterCliente, instance: ObterCliente },
 	{ token: ObterMeusDados, instance: ObterMeusDados },

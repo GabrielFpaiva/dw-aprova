@@ -160,6 +160,8 @@ export abstract class Handler<TInput extends ZodType, TOutput extends ZodType> {
 		if (this.publico) return
 
 		if (!ctx.usuario) {
+			// A conta existe e foi desativada (task 106.9): 403, que leva ao aviso, e não 401, que leva ao login.
+			if (ctx.contaDesativada) throw new BaseError<AuthErrors>('CONTA_DESATIVADA')
 			throw new BaseError<AuthErrors>('NAO_AUTENTICADO')
 		}
 

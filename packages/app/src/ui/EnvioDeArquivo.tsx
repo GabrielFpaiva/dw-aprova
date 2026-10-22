@@ -20,6 +20,11 @@ type OpcoesDoEnvio = {
 	 * Minha compra no `NEGOCIACAO_NAO_ENCONTRADA`). Não é chamado na sessão que caiu: essa vai à abertura.
 	 */
 	aoErro?: (erro: unknown) => void
+	/**
+	 * A tela não sabe a situação de agora (a releitura falhou): nada de envio novo, nem pelo toque nem pelo arquivo que
+	 * chegue ao campo. O envio que já está no ar segue.
+	 */
+	bloqueado?: boolean
 }
 
 /**
@@ -40,6 +45,7 @@ export function useEnvioDeArquivo({
 	limiteMb,
 	aceitar = ARQUIVOS_ACEITOS,
 	aoErro,
+	bloqueado = false,
 }: OpcoesDoEnvio) {
 	const entrada = useRef<HTMLInputElement>(null)
 	const [erro, setErro] = useState<string>()
@@ -70,12 +76,12 @@ export function useEnvioDeArquivo({
 			onChange={e => {
 				const arquivo = e.target.files?.[0]
 				e.target.value = ''
-				if (arquivo) void acao.executar(arquivo)
+				if (arquivo && !bloqueado) void acao.executar(arquivo)
 			}}
 		/>
 	)
 	const escolher = () => {
-		if (!acao.ocupado) entrada.current?.click()
+		if (!acao.ocupado && !bloqueado) entrada.current?.click()
 	}
 	return { escolher, ocupado: acao.ocupado, erro, campo }
 }

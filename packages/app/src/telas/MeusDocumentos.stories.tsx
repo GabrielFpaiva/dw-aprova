@@ -37,6 +37,15 @@ export const Padrao: StoryObj<typeof MeusDocumentos> = {
 	},
 }
 
+/** Task 106 (D): a jornada sem estado civil e com a chave pede ele no topo, antes dos cartões (`ya6Df`). */
+export const FaltaOEstadoCivil: StoryObj<typeof MeusDocumentos> = {
+	parameters: { fidelity: { pen: 'ya6Df' } },
+	args: {
+		...Padrao.args,
+		estadoCivil: { valor: null, aoMudar: () => {}, aoSalvar: () => {} },
+	},
+}
+
 /** A identidade devolvida volta pelo corretor (ruling I8): sem "Enviar de novo". */
 export const IdentidadePeloCorretor: StoryObj<typeof MeusDocumentos> = {
 	parameters: { fidelity: { pen: 'oIOwy' } },

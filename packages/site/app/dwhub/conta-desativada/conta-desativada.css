@@ -1,0 +1,21 @@
+/*
+ * Tela 05.1 (Conta desativada, task 106.9) — o que muda da 05 (`sem-permissao.css`), pelo nó `uhLJl`
+ * do pen: o aviso centra o ícone (user-x, 40px, cantos 13) e afasta o texto um pouco mais.
+ */
+
+.cd-aviso {
+	gap: var(--espaco-6);
+	align-items: center;
+}
+
+.cd-aviso .sp-aviso-icone {
+	width: 40px;
+	height: 40px;
+	border-radius: 13px;
+}
+
+/* Os botões do catálogo (`Botao`) na largura do formulário e com a altura que o pen dá à instância (52). */
+.cd-botoes .dwhub-botao {
+	width: 100%;
+	height: 52px;
+}
