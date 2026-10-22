@@ -1439,10 +1439,15 @@
           "alignItems": "center",
           "children": [
             {
-              "id": "ykWKk",
-              "type": "ref",
-              "ref": "ItjRS",
-              "name": "Mascote abertura — pose acenando",
+              "type": "rectangle",
+              "id": "u8gySY",
+              "name": "Mascote corretor — pasta",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-pasta.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 300
             }
@@ -27491,10 +27496,15 @@
           "alignItems": "center",
           "children": [
             {
-              "id": "C9K2N",
-              "type": "ref",
-              "ref": "ItjRS",
-              "name": "Mascote abertura — pose acenando",
+              "type": "rectangle",
+              "id": "l8bcnr",
+              "name": "Mascote corretor — pasta",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-pasta.png",
+                "mode": "contain"
+              },
               "width": 342,
               "height": 300
             }
@@ -31283,24 +31293,17 @@
           "alignItems": "center",
           "children": [
             {
-              "type": "frame",
-              "id": "UlOOy",
-              "name": "Mascote",
+              "type": "rectangle",
+              "id": "CJ0NM",
+              "name": "Mascote corretor — celular",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-celular.png",
+                "mode": "contain"
+              },
               "width": 342,
-              "height": 300,
-              "layout": "vertical",
-              "justifyContent": "center",
-              "alignItems": "center",
-              "children": [
-                {
-                  "id": "iJCer",
-                  "type": "ref",
-                  "ref": "YKr8J",
-                  "name": "Mascote análise — pose concentrada",
-                  "width": 326,
-                  "height": 220
-                }
-              ]
+              "height": 300
             }
           ]
         },
@@ -31486,24 +31489,17 @@
           "alignItems": "center",
           "children": [
             {
-              "type": "frame",
-              "id": "sNqPN",
-              "name": "Mascote",
+              "type": "rectangle",
+              "id": "haP4R",
+              "name": "Mascote corretor — notebook",
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "images/corretor-notebook.png",
+                "mode": "contain"
+              },
               "width": 342,
-              "height": 300,
-              "layout": "vertical",
-              "justifyContent": "center",
-              "alignItems": "center",
-              "children": [
-                {
-                  "id": "g78ED",
-                  "type": "ref",
-                  "ref": "t2lFnG",
-                  "name": "Mascote aprovado — braços conectados",
-                  "width": 342,
-                  "height": 220
-                }
-              ]
+              "height": 300
             }
           ]
         },
