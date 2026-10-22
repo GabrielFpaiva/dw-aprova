@@ -113,9 +113,9 @@ export function Abertura({ aoComecar, aviso, paginaInicial = 0, girar = true }: 
 						)
 					})}
 				</div>
-				{/* o pontinho fica com 24 px de toque (WCAG 2.5.8), e a margem negativa devolve o lugar do desenho */}
+				{/* centrados; o pontinho fica com 24 px de toque (WCAG 2.5.8), e a margem negativa devolve a altura do desenho */}
 				<div className="px-6 pt-4">
-					<div className="-ml-2 flex items-center">
+					<div className="flex items-center justify-center">
 						{PAGINAS_DA_ABERTURA.map((pagina, indice) => {
 							const atual = indice === carrossel.pagina
 							return (
