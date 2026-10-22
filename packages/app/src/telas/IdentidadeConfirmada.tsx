@@ -1,4 +1,4 @@
-import { CircleCheck } from 'lucide-react'
+import { CheckCircle } from '@phosphor-icons/react'
 import { Botao } from '../ui/Botao'
 import { Dica } from '../ui/Dica'
 import { Apoio, Tela, Titulo } from '../ui/Tela'
@@ -24,8 +24,8 @@ export function IdentidadeConfirmada({ aoContinuar }: { aoContinuar: () => void 
 				</Apoio>
 				<div className="h-px bg-divider" />
 				<div className="flex flex-col gap-3.25">
-					<Dica icone={CircleCheck}>Documento com foto validado</Dica>
-					<Dica icone={CircleCheck}>Confirmação facial concluída</Dica>
+					<Dica icone={CheckCircle}>Documento com foto validado</Dica>
+					<Dica icone={CheckCircle}>Confirmação facial concluída</Dica>
 				</div>
 			</div>
 		</Tela>

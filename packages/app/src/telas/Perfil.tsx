@@ -1,4 +1,4 @@
-import { UserRound } from 'lucide-react'
+import { User } from '@phosphor-icons/react'
 import type { MeusDados } from '../api/tipos'
 import { Botao } from '../ui/Botao'
 import { TelaDeAba } from '../ui/TelaDeAba'
@@ -47,7 +47,7 @@ export function Perfil({
 			<div className="flex flex-1 flex-col gap-3 px-6">
 				<div className="flex items-center gap-3.5">
 					<span className="flex size-16 shrink-0 items-center justify-center rounded-full bg-ph-warm">
-						<UserRound size={20} aria-hidden="true" className="text-ink-mute" />
+						<User size={20} aria-hidden="true" className="text-ink-mute" />
 					</span>
 					{dados ? (
 						dados.nome && <p className="font-bold text-ink text-secao">{dados.nome}</p>

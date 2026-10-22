@@ -1,4 +1,4 @@
-import { ImageIcon } from 'lucide-react'
+import { Image as ImageIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 
 type Props = { src: string | undefined; className: string; carregar?: 'lazy' | 'eager' }

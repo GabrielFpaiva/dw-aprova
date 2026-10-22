@@ -1,4 +1,4 @@
-import { Lock } from 'lucide-react'
+import { Lock } from '@phosphor-icons/react'
 import { formatarCpf, limparCpf } from '../lib/mascaras'
 import { Botao } from '../ui/Botao'
 import { Campo } from '../ui/Campo'
