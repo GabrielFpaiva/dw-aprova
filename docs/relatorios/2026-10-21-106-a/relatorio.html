@@ -33,7 +33,7 @@ code { font-size: .88em; }
 <body>
 <main>
 <h1>Ajustes do site e do Hub</h1>
-<p class="sub">Tasks 106.6, 106.8, 106.13 e 106.4 (supertask 106 "Ajustes do Pablo de 21/10"), com a medição da 106.10 e o diagnóstico da 106.12 · frente A, branch <code>fix/task-106-a-site</code> · 21 e 22/10/2026 · em revisão</p>
+<p class="sub">Tasks 106.6, 106.8, 106.13 e 106.4 (supertask 106 "Ajustes do Pablo de 21/10"), com a medição da 106.10 e o diagnóstico da 106.12 · frente A, branch <code>fix/task-106-a-site</code> · 21 e 22/10/2026 · #322 mesclada; a 106.4 direta em PR nova</p>
 
 <p class="parte">Para quem pediu</p>
 
@@ -51,7 +51,8 @@ code { font-size: .88em; }
   <li><strong>CRECI real:</strong> o fecho da landing mostra "CRECI-PB 2067-J" (o pen e os dois alvos da régua mudaram junto).</li>
   <li><strong>Convite:</strong> o e-mail aparece como texto ("Convite para …"), sem os dois campos de confirmação; a conta nasce com o e-mail do convite. Um campo escondido guarda o e-mail para o gerenciador de senhas salvar a senha na conta certa.</li>
   <li><strong>Sair no celular:</strong> na gaveta da navbar, o "Sair" fica à vista e sai num toque, para todos os papéis. O menu do avatar continua com os outros itens (Auditoria, Meu perfil…), sem "Sair" dentro e sem nunca abrir vazio. Na troca entre a barra larga e a gaveta, o foco do teclado não se perde.</li>
-  <li><strong>Iniciar negociação com o interesse:</strong> quando o cliente tem um interesse só, o "Iniciar negociação" leva à lista de imóveis com o cartão desse empreendimento primeiro e o andar já escolhido; a negociação só nasce no clique, como antes. Com nenhum ou dois interesses, nada muda. Quem decide "um interesse só" é a API.</li>
+  <li><strong>Iniciar negociação direto (decisão do Gabriel, 22/10):</strong> quando o cliente tem um interesse só e com andar escolhido, o "Iniciar negociação" da página do cliente cria a negociação e abre a tela dela, sem passar pela lista; o card diz "Abra a negociação no imóvel que o cliente escolheu.". Sem andar, ele leva à lista de imóveis com o cartão desse empreendimento primeiro. Com nenhum ou dois interesses, nada muda. Quem decide "um interesse só" é a API.</li>
+  <li><strong>Quando dá erro:</strong> na recusa, a página do cliente se atualiza, mostra o texto no card e põe o foco no título quando o botão sai; se a atualização falhar, o botão não volta e o texto pede para atualizar a página. Na lista de imóveis, o erro em que a ação provavelmente aconteceu leva o corretor à página do cliente, onde o resultado aparece.</li>
   <li><strong>Recuperar senha (106.12):</strong> o comentário do código que dizia "30 minutos" foi corrigido para 1 hora, como a tela e a configuração dizem. O resto é diagnóstico, já comentado na subtask (o que conferir no painel do Supabase).</li>
   <li><strong>Lentidão (106.10):</strong> medido, sem código: a vitrine leva 1,76 s frio e 0,60 s quente; a API está no Render na Virgínia e o banco em São Paulo. Os números estão no comentário da subtask; a região é decisão do Gabriel. De quebra, a leitura do cliente e da negociação no Hub faz uma ida ao banco a menos.</li>
 </ul>
@@ -83,11 +84,25 @@ code { font-size: .88em; }
     <img src="prints/a-b10-antes-1440.png" alt="Antes: a lista de imóveis sem preparo">
     <img src="prints/a-b10-preparada-1440.png" alt="Depois: o empreendimento do interesse primeiro, com o andar escolhido">
   </div>
-  <figcaption>4 · O "Iniciar negociação" de um cliente com um interesse só: antes, a lista na ordem do estoque e sem andar; depois, o empreendimento do interesse primeiro, com "Térreo" já escolhido.</figcaption>
+  <figcaption>4 · O caminho sem andar: antes, a lista na ordem do estoque e sem andar; depois, o empreendimento do interesse primeiro, com "Térreo" já escolhido.</figcaption>
+</figure>
+<figure>
+  <div class="par">
+    <img src="prints/a-b16-direto-1440.png" alt="O card Próximo passo com Abra a negociação no imóvel que o cliente escolheu">
+    <img src="prints/a-b08-depois-1440.png" alt="A negociação nova aberta depois do clique">
+  </div>
+  <figcaption>5 · O caminho direto (decisão do Gabriel): o card da página do cliente e, depois do clique, a negociação nova já aberta.</figcaption>
+</figure>
+<figure>
+  <div class="par">
+    <img src="prints/a-b16-direto-390.png" alt="O mesmo card no celular">
+    <img src="prints/a-b16-recusa-1440.png" alt="Depois da recusa: o passo seguinte, com o foco no título do card">
+  </div>
+  <figcaption>6 · O card no celular, e a recusa "o cliente já tem negociação": a página relida mostra o passo seguinte e o foco vai ao título do card.</figcaption>
 </figure>
 
 <h2>Decisões</h2>
-<p class="contestavel"><strong>Contestável:</strong> 106.4 — muda só o caminho antes da escolha: a lista vem preparada e a escrita continua no clique; quem decide "um interesse só" é a API (só interesses vivos e com empreendimento; o legado sem empreendimento não conta) — D-1, decidido pelo advisor, 21/10.</p>
+<p class="contestavel"><strong>Revista pelo Gabriel (22/10):</strong> 106.4 — "a negociação nasce direto, sem passar pela lista". Com o interesse único e com andar, o botão cria a negociação; <strong>sem andar</strong> (a criação exige o andar), fica a lista preparada de 21/10 — esse caminho é <strong>contestável</strong> (orquestradora com o advisor). Quem decide "um interesse só" continua sendo a API — D-1.</p>
 <ul>
   <li>106.12 não é código nesta onda: diagnóstico e o comentário corrigido — D-7, advisor.</li>
   <li>106.10 é medição; a região do Render e os ajustes de código esperam os números — D-8, advisor.</li>
@@ -147,6 +162,14 @@ code { font-size: .88em; }
   <li><strong>P2</strong> o convite sem campo de usuário fazia o gerenciador de senhas salvar a senha com o WhatsApp ou o CPF — campo escondido com o e-mail, <code>df91fbfd</code>.</li>
 </ul>
 <p>Cada correção teve o teste vermelho antes do verde (a da consulta, que não muda comportamento, foi provada mantendo os testes verdes). O revisor pontual sobre as quatro correções voltou limpo.</p>
+<h3>Depois do merge da #322 (22/10): o caminho direto da 106.4</h3>
+<p>A #322 entrou na <code>main</code> antes das voltas da decisão do Gabriel. Elas vêm numa PR nova, com três rodadas de revisão pontual:</p>
+<ul>
+  <li><strong>P2</strong> depois de uma recusa ou de um erro em que a escrita pode ter acontecido, a releitura da tela não conferia se tinha relido: o botão voltava sobre a tela velha — agora, sem releitura, o botão fica fora e o texto pede para atualizar a página (B16 e B10), <code>cee7404d</code>.</li>
+  <li><strong>P2</strong> nascido dessa correção: na B10, o erro depois de gravar travava todos os cartões sem aviso — agora leva o corretor à página do cliente, onde o resultado aparece, <code>3fa874b2</code>.</li>
+  <li><strong>P2</strong> dois testes de tela não provavam o que diziam — corrigidos, <code>cee7404d</code> e <code>52b0b49f</code>.</li>
+  <li><strong>Na <code>main</code>:</strong> depois dos merges da 106, o Hub lia o perfil duas vezes ao entrar (dois testes de tela vermelhos na <code>main</code>, causa no <code>604d1d77</code> da 106-C) — corrigido aqui, <code>dca9fb56</code>.</li>
+</ul>
 
 <h2>Portões</h2>
 <!-- ts-verificador no HEAD 03575257 (frente A, schema dw_aprova_106_a, portas 3190/3191). -->
@@ -161,12 +184,24 @@ code { font-size: .88em; }
   <tr><td>bateria da API (src/hub)</td><td>425 pass, 1 fail (34 arquivos) — a única falha é a A07 da paginação, conhecida da base</td></tr>
 </table>
 <p class="sub">De frente A, schema <code>dw_aprova_106_a</code>, HEAD <code>03575257</code>.</p>
+<h3>PR nova da 106.4 (HEAD <code>7fe66ba1</code>, com a <code>main</code> de 22/10 à noite)</h3>
+<table>
+  <tr><th>Portão</th><th>Resultado</th></tr>
+  <tr><td>tsc site / app / API</td><td class="ok">0 / 0 / 0</td></tr>
+  <tr><td>biome nos 13 arquivos do site da branch</td><td class="ok">0</td></tr>
+  <tr><td>testes do site (lib/auth lib/hub · components · app)</td><td class="ok">1527 · 532 · 38 pass, 0 fail</td></tr>
+  <tr><td>e2e porta 3190 (B16, navegação, sair, cache do Hub, releitura entre usuários, conta desativada, busca, erros e vazio, links dos painéis)</td><td class="ok">79 passed</td></tr>
+</table>
 
 <h2>O que ficou</h2>
 <ul>
   <li>O salvamento real da senha pelo gerenciador do navegador (o campo escondido) não foi medido: o navegador automatizado não tem gerenciador de senhas.</li>
   <li>Fora do Hub (só nas stories sem sessão), com a leitura do perfil falhando, o avatar na gaveta não abre nada; ele diz "fechado".</li>
   <li>Quatro telas de acesso (P8NSy, QYFf1, NtoS4, GHKRH) não têm story para a régua: pendência da base.</li>
+  <li>Na página do cliente, os textos de "unidade indisponível" dizem "Escolha outra", mas ali não há escolha na tela (o texto é o da lista de imóveis).</li>
+  <li>O diálogo de editar o contato do cliente tem o mesmo defeito de releitura (já existia na <code>main</code>, outra ação).</li>
+  <li>O aviso do erro depois de gravar na B10 aparece na página do cliente pelo aviso verde do Hub, que some em 5 s (é o único que atravessa a troca de tela).</li>
+  <li>"Meu perfil" aberto até 60 s depois do login relê o perfil uma vez.</li>
 </ul>
 </main>
 </body>

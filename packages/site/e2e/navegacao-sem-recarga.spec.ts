@@ -7,8 +7,8 @@ import { mockLoginComSucesso } from './helpers/supabase-mock'
  * novo, com a splash, o perfil relido e o cache das leituras apagado.
  *
  * O percurso é o do corretor na reunião: da carteira ao cliente, do cliente ao estoque, o interesse
- * registrado e a volta ao cliente, e dali a abrir a negociação. O documento carrega uma vez, no
- * `goto` do login.
+ * registrado e a volta ao cliente, e dali a abrir a negociação, que nasce direto da B16 (106.4). O
+ * documento carrega uma vez, no `goto` do login.
  *
  * `packages/api` não roda aqui: a API é falsa (`page.route`) e tem estado, como em
  * `documentos-do-corretor.spec.ts`.
@@ -71,10 +71,16 @@ function detalhe(comInteresse: boolean, interesseVivoUnico: InteresseVivo | null
  * `comOutroInteresseVivo`: o cliente já tem outro interesse, então com o novo são vários e a API
  * manda `interesseVivoUnico: null` (106.4). `doisEmpreendimentos`: o estoque traz "Alameda Norte" antes de
  * "Reserva do Vale" (o do interesse), para a ordem da B10 depender do que a tela preparou.
+ * `interesseSemAndar`: a API manda o único interesse vivo sem `preferenciaAndar`, e a B16 leva à B10 preparada.
  */
 async function montarApi(
 	page: Page,
-	{ atrasoDaReleituraMs = 0, comOutroInteresseVivo = false, doisEmpreendimentos = false } = {},
+	{
+		atrasoDaReleituraMs = 0,
+		comOutroInteresseVivo = false,
+		doisEmpreendimentos = false,
+		interesseSemAndar = false,
+	} = {},
 ): Promise<unknown[]> {
 	let comInteresse = false
 	let vivo: InteresseVivo | null = null
@@ -113,7 +119,7 @@ async function montarApi(
 			: {
 					id: 'interesse-1',
 					empreendimentoId: pedido.empreendimentoId,
-					preferenciaAndar: pedido.preferenciaAndar,
+					preferenciaAndar: interesseSemAndar ? null : pedido.preferenciaAndar,
 				}
 		return json(route, { id: 'interesse-1' }, 201)
 	})
@@ -171,27 +177,19 @@ test.describe('Hub · navegação sem recarregar a página', () => {
 		await expect(page).toHaveURL(new RegExp(`/dwhub/clientes/${CLIENTE}$`))
 		await expect(page.getByText('Interesse recebido').first()).toBeVisible()
 
-		// 5. "Iniciar negociação" leva ao estoque, agora para iniciar. Com um interesse só (106.4), o
-		// destino leva o empreendimento e o andar dele, e o cartão abre com o andar já escolhido
+		// 5. com um interesse só e o andar dele (106.4, decisão do P.O. de 22/10), "Iniciar negociação" abre a
+		// negociação ali mesmo, sem passar pelo estoque, com o empreendimento e o andar do interesse, e leva a
+		// ela sem recarga
 		await page.getByRole('button', { name: 'Iniciar negociação' }).click()
-		await expect(page).toHaveURL(
-			new RegExp(
-				`/dwhub/imoveis\\?cliente=${CLIENTE}&abrir=1&empreendimento=${EMPREENDIMENTO}&andar=TERREO$`,
-			),
-		)
-		// o estoque traz "Alameda Norte" primeiro: o cartão do interesse sobe ao topo (empreendimentoPrimeiro)
-		// e é o único com o andar dele escolhido (a preferência vai para o cartão certo)
-		const cartoes = page.getByRole('article')
-		await expect(cartoes).toHaveCount(2)
-		await expect(cartoes.first()).toHaveAccessibleName(/Reserva do Vale/)
-		await expect(cartoes.first().getByLabel('Preferência de andar')).toHaveValue('TERREO')
-		await expect(cartoes.last().getByLabel('Preferência de andar')).toHaveValue('')
-
-		// o clique abre a negociação com o empreendimento e o andar do interesse, e leva a ela sem recarga
-		await cartoes.first().getByText('Iniciar negociação').click()
 		await expect(page).toHaveURL(new RegExp(`/dwhub/negociacoes/${negociacaoAberta}$`))
+		// com o id do interesse, a API confere que ele ainda é o único vivo (review da #332)
 		expect(diretas).toEqual([
-			{ clienteId: CLIENTE, empreendimentoId: EMPREENDIMENTO, preferenciaAndar: 'TERREO' },
+			{
+				clienteId: CLIENTE,
+				empreendimentoId: EMPREENDIMENTO,
+				preferenciaAndar: 'TERREO',
+				interesseId: 'interesse-1',
+			},
 		])
 
 		expect(carregamentos.total).toBe(1)
@@ -213,6 +211,49 @@ test.describe('Hub · navegação sem recarregar a página', () => {
 		await page.getByRole('button', { name: 'Iniciar negociação' }).click()
 		await expect(page).toHaveURL(new RegExp(`/dwhub/imoveis\\?cliente=${CLIENTE}&abrir=1$`))
 		await expect(page.getByLabel('Preferência de andar')).toHaveValue('')
+	})
+
+	/** 106.4: o único interesse vivo sem andar não abre direto; a B10 abre com o empreendimento dele primeiro. */
+	test('com o único interesse vivo sem andar, "Iniciar negociação" leva à B10 com o empreendimento dele primeiro', async ({
+		page,
+	}) => {
+		const carregamentos = contarCarregamentos(page)
+		await montarApi(page, { doisEmpreendimentos: true, interesseSemAndar: true })
+		const diretas: unknown[] = []
+		await page.route(`${API}/negociacoes/direta`, route => {
+			diretas.push(route.request().postDataJSON())
+			return json(route, { id: 'nao-devia-abrir' }, 201)
+		})
+		await entrar(page)
+		await page.goto(`/dwhub/clientes/${CLIENTE}`)
+		await page.getByRole('button', { name: 'Registrar interesse' }).click()
+		await page
+			.getByRole('article', { name: /Reserva do Vale/ })
+			.getByLabel('Preferência de andar')
+			.selectOption('TERREO')
+		await page
+			.getByRole('article', { name: /Reserva do Vale/ })
+			.getByText('Registrar interesse')
+			.click()
+		await expect(page).toHaveURL(new RegExp(`/dwhub/clientes/${CLIENTE}$`))
+		await expect(page.getByText('Interesse recebido').first()).toBeVisible()
+		// sem o andar, o corretor ainda escolhe na B10: o card diz isso
+		await expect(page.getByText('Escolha o imóvel e o andar com o cliente para começar.')).toBeVisible()
+		const antes = carregamentos.total
+
+		await page.getByRole('button', { name: 'Iniciar negociação' }).click()
+		await expect(page).toHaveURL(
+			new RegExp(`/dwhub/imoveis\\?cliente=${CLIENTE}&abrir=1&empreendimento=${EMPREENDIMENTO}$`),
+		)
+		// o estoque traz "Alameda Norte" primeiro: o cartão do interesse sobe ao topo (empreendimentoPrimeiro),
+		// sem andar escolhido em cartão nenhum
+		const cartoes = page.getByRole('article')
+		await expect(cartoes).toHaveCount(2)
+		await expect(cartoes.first()).toHaveAccessibleName(/Reserva do Vale/)
+		await expect(cartoes.first().getByLabel('Preferência de andar')).toHaveValue('')
+		await expect(cartoes.last().getByLabel('Preferência de andar')).toHaveValue('')
+		expect(diretas).toEqual([])
+		expect(carregamentos.total).toBe(antes)
 	})
 
 	/** 106.4, C-A12: id fora da lista lida ou andar inválido na URL são ignorados; a B10 abre como sempre. */

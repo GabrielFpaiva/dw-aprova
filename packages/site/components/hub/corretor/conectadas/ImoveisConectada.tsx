@@ -2,8 +2,8 @@
 
 import { Building2 } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
-import { useRef, useState } from 'react'
-import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { useEffect, useRef, useState } from 'react'
+import { aAcaoPodeTerAcontecido, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { type CapaNaTela, capasQueFicam } from '@/lib/hub/capaEstavel'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import {
@@ -16,9 +16,11 @@ import {
 	destinoDepoisDoInteresse,
 	leiturasDepoisDoInteresse,
 	mensagemDeAbrirNegociacao,
+	textoSemReleitura,
 } from '@/lib/hub/negociacaoDoCliente'
 import { empreendimentoPrimeiro, preparoDaB10 } from '@/lib/hub/novaNegociacao'
 import type { PreferenciaDeAndar } from '@/lib/hub/preferenciaDeAndar'
+import { useAvisar } from '../../AvisoDoHub'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
 import { EsmaeceAoRecarregar } from '../../TelaHub'
@@ -79,8 +81,19 @@ export function ImoveisConectada({
 	const iniciarNegociacao = useNegociacaoPeloEstoque()
 	/** O erro da última ação, na tela: antes era um `window.alert` (anexo B, item 22). */
 	const [erro, setErro] = useState<string | undefined>()
+	const avisar = useAvisar()
 
 	const estoque = useLeitura<EstoqueLido>('/hub/admin/imoveis')
+	const vazio = estoque.estado === 'pronta' && estoque.dados.empreendimentos.length === 0
+	/**
+	 * A recusa do último empreendimento do estoque (review da #332): o estoque relido vem vazio, a tela troca para o
+	 * estado vazio e o link que tinha o foco sai com o cartão. O texto da recusa fica na tela, e o foco vai a ele.
+	 */
+	const erroNoVazio = useRef<HTMLParagraphElement>(null)
+	useEffect(() => {
+		if (vazio && erro && document.activeElement === document.body)
+			erroNoVazio.current?.focus({ preventScroll: true })
+	}, [vazio, erro])
 
 	const navbar = {
 		ativa: 'imoveis' as const,
@@ -88,8 +101,18 @@ export function ImoveisConectada({
 		...NAVBAR_DO_CORRETOR,
 		acao: { rotulo: 'Iniciar negociação', icone: Building2 },
 	}
-	if (estoque.estado === 'pronta' && estoque.dados.empreendimentos.length === 0)
-		return <ImoveisSemEmpreendimento iniciais={iniciais} />
+	if (vazio)
+		return (
+			<>
+				<ImoveisSemEmpreendimento iniciais={iniciais} />
+				{/* a mesma marcação do `ErroFlutuante`, com a ref que recebe o foco */}
+				{erro ? (
+					<p ref={erroNoVazio} tabIndex={-1} className="dwhub-erro dwhub-erro-flutuante" role="alert">
+						{erro}
+					</p>
+				) : null}
+			</>
+		)
 	if (estoque.estado !== 'pronta')
 		return (
 			<EstadoDaTela
@@ -140,9 +163,35 @@ export function ImoveisConectada({
 			// negociação nova: o destino não tem leitura em cache para ficar velha
 			navegar(`/dwhub/negociacoes/${id}`)
 		} catch (falha) {
-			setRegistrando(null)
-			setErro(mensagemDeAbrirNegociacao(falha))
+			await depoisDaFalha(falha, mensagemDeAbrirNegociacao(falha), clienteId)
 		}
+	}
+
+	/**
+	 * A ação do cartão que falhou (revisão da 106.4). Toda saída deixa o link solto, ou leva a outra tela, ou deixa
+	 * um texto que diz o que fazer:
+	 * - a falha depois do commit: a escrita provavelmente aconteceu, e quem mostra o resultado é a B16. A B10 segue o
+	 *   caminho do sucesso do "Registrar interesse" (relê a B16 e vai a ela), com o texto que não convida a repetir
+	 *   no aviso do layout, que atravessa a troca de tela; a B16 relida mostra o interesse ou a negociação gravada;
+	 * - a recusa (404/409): relê o estoque conferindo o resultado, com o link girando. O link volta com o estoque
+	 *   relido; sem ele, fica girando e o texto manda atualizar a página;
+	 * - a outra falha (5xx, rede): solta o link, como antes.
+	 */
+	const depoisDaFalha = async (falha: unknown, texto: string, cliente: string) => {
+		if (aAcaoPodeTerAcontecido(falha)) {
+			await relerLeituras(leiturasDepoisDoInteresse(cliente))
+			avisar(texto)
+			navegar(destinoDepoisDoInteresse(cliente))
+			return
+		}
+		if (!(falha instanceof ErroDaApi && (falha.status === 404 || falha.status === 409))) {
+			setRegistrando(null)
+			setErro(texto)
+			return
+		}
+		const relida = await estoque.recarregarComResultado()
+		setErro(textoSemReleitura(texto, relida))
+		if (relida) setRegistrando(null)
 	}
 
 	const registrarInteresse = async (empreendimentoId: string) => {
@@ -155,8 +204,7 @@ export function ImoveisConectada({
 		} catch (falha) {
 			// Interesse repetido é a mesma notícia boa: ele já está na fila.
 			if (!(falha instanceof ErroDaApi && falha.codigo === 'INTERESSE_JA_REGISTRADO')) {
-				setRegistrando(null)
-				setErro(mensagemDoInteressePeloEstoque(falha))
+				await depoisDaFalha(falha, mensagemDoInteressePeloEstoque(falha), clienteId)
 				return
 			}
 		}

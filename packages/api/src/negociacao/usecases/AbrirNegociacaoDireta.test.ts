@@ -20,6 +20,7 @@ import { MockProvaDeVidaProvider } from '@shared/provaDeVida'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { ADMIN_ID, eventosDe, truncar } from '@test/support'
+import { erroDe } from '@test/support/erro'
 import { Visita } from '@visita/entities'
 import { MockVisitaRepository } from '@visita/repositories'
 import { AbrirNegociacaoDireta } from './AbrirNegociacaoDireta'
@@ -279,5 +280,136 @@ describe('AbrirNegociacaoDireta', () => {
 
 		expect((await negociacoes.findById(id))?.preferenciaAndar).toBe(PreferenciaAndar.ULTIMO)
 		expect((await interesses.findById(existente.id.value))?.estado).toBe(EstadoInteresse.CONVERTIDO)
+	})
+
+	/**
+	 * Review da #332: o "Iniciar negociação" da B16 abre direto porque o cliente tinha um só interesse vivo. Com o
+	 * `interesseId` desse interesse no pedido, a abertura confere, na transação, que ele ainda é o único vivo e que o
+	 * empreendimento e o andar são os mesmos; outra aba que mexeu nos interesses depois da leitura da B16 dá 409.
+	 */
+	describe('com o interesseId do interesse vivo único (B16)', () => {
+		const publicarPredio = async () => {
+			const predio = Empreendimento.criar({
+				nome: 'Residencial Atlântico',
+				endereco: {
+					logradouro: 'Av. A',
+					numero: '1',
+					bairro: 'B',
+					cidade: 'João Pessoa',
+					uf: 'PB',
+					cep: '58000-000',
+				},
+				descricao: '',
+				caracteristicas: [],
+				galeria: [],
+			})
+			predio.publicar()
+			await empreendimentos.save(predio)
+			return predio.id.value
+		}
+		let predio: string
+		let lido: Interesse
+
+		beforeEach(async () => {
+			predio = await publicarPredio()
+			lido = Interesse.criar({
+				clienteId,
+				empreendimentoId: predio,
+				preferenciaAndar: PreferenciaAndar.TERREO,
+				corretorId: CORRETOR,
+			})
+			await interesses.save(lido)
+		})
+
+		const pedido = () => ({
+			clienteId,
+			empreendimentoId: predio,
+			preferenciaAndar: PreferenciaAndar.TERREO,
+			interesseId: lido.id.value,
+		})
+
+		const semNegociacaoNemInteresseNovo = async () => {
+			expect(await negociacoes.findAtivaDoCliente(clienteId)).toBeNull()
+			expect(await eventosDe('registrar_interesse_do_corretor')).toHaveLength(0)
+			expect(await eventosDe('abrir_negociacao_direta')).toHaveLength(0)
+		}
+
+		it('ainda o único vivo, com o mesmo empreendimento e andar: abre por ele', async () => {
+			const { id } = await usecase().execute(pedido(), corretor)
+
+			expect((await negociacoes.findById(id))?.interesseId?.value).toBe(lido.id.value)
+			expect((await interesses.findById(lido.id.value))?.estado).toBe(EstadoInteresse.CONVERTIDO)
+			expect(await eventosDe('registrar_interesse_do_corretor')).toHaveLength(0)
+		})
+
+		it('outra aba registrou um segundo interesse: 409 INTERESSE_MUDOU, e nada abre', async () => {
+			const outroPredio = await publicarPredio()
+			await interesses.save(
+				Interesse.criar({
+					clienteId,
+					empreendimentoId: outroPredio,
+					preferenciaAndar: PreferenciaAndar.ULTIMO,
+					corretorId: CORRETOR,
+				}),
+			)
+
+			const erro = await erroDe(usecase().execute(pedido(), corretor))
+
+			expect(erro.code).toBe('INTERESSE_MUDOU')
+			expect((await interesses.findById(lido.id.value))?.estado).toBe(lido.estado)
+			await semNegociacaoNemInteresseNovo()
+		})
+
+		it('outra aba trocou o andar do interesse: 409 INTERESSE_MUDOU, sem abrir no andar velho', async () => {
+			const mudado = await interesses.findById(lido.id.value)
+			mudado?.preferir(PreferenciaAndar.ULTIMO)
+			if (mudado) await interesses.save(mudado)
+
+			const erro = await erroDe(usecase().execute(pedido(), corretor))
+
+			expect(erro.code).toBe('INTERESSE_MUDOU')
+			expect((await interesses.findById(lido.id.value))?.preferenciaAndar).toBe(PreferenciaAndar.ULTIMO)
+			await semNegociacaoNemInteresseNovo()
+		})
+
+		it('outra aba encerrou o interesse: 409 INTERESSE_MUDOU, sem registrar um novo no lugar', async () => {
+			const encerrado = await interesses.findById(lido.id.value)
+			encerrado?.encerrar()
+			if (encerrado) await interesses.save(encerrado)
+
+			const erro = await erroDe(usecase().execute(pedido(), corretor))
+
+			expect(erro.code).toBe('INTERESSE_MUDOU')
+			expect(await interesses.findVivosDoCliente(clienteId)).toHaveLength(0)
+			await semNegociacaoNemInteresseNovo()
+		})
+
+		it('o interesse foi encerrado e outro nasceu no mesmo alvo: 409 INTERESSE_MUDOU (confere o id, não o alvo)', async () => {
+			const encerrado = await interesses.findById(lido.id.value)
+			encerrado?.encerrar()
+			if (encerrado) await interesses.save(encerrado)
+			const novo = Interesse.criar({
+				clienteId,
+				empreendimentoId: predio,
+				preferenciaAndar: PreferenciaAndar.TERREO,
+				corretorId: CORRETOR,
+			})
+			await interesses.save(novo)
+
+			const erro = await erroDe(usecase().execute(pedido(), corretor))
+
+			expect(erro.code).toBe('INTERESSE_MUDOU')
+			expect((await interesses.findById(novo.id.value))?.estado).toBe(novo.estado)
+			await semNegociacaoNemInteresseNovo()
+		})
+
+		it('o pedido com outro empreendimento que o do interesse: 409 INTERESSE_MUDOU', async () => {
+			const outroPredio = await publicarPredio()
+
+			const erro = await erroDe(usecase().execute({ ...pedido(), empreendimentoId: outroPredio }, corretor))
+
+			expect(erro.code).toBe('INTERESSE_MUDOU')
+			await semNegociacaoNemInteresseNovo()
+		})
 	})
 })

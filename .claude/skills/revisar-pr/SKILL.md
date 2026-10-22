@@ -611,6 +611,25 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   com o "Entrar" a caminho, o "Reenviar" trocava o código que estava sendo verificado. Ações que mexem no mesmo
   recurso (o desafio) passam pela mesma trava, e a tela deixa a outra sem ação (`aria-disabled`) enquanto uma está
   em voo. *Review da #285, tela do código.*
+- **Releitura depois de recusa ou de 500 pós-commit que não confere se releu.** O `recarregar` passa pelo
+  `relerSemRepetir`, que engole a falha: o botão voltava a ligar sobre a tela velha, com "Confira a tela" mandando
+  conferir o que não foi relido. Depois de recusa ou de `aAcaoPodeTerAcontecido`, a releitura que decide se o
+  primário volta usa `recarregarComResultado()`; com `false`, o primário fica fora e o texto ganha "Atualize a
+  página para ver a situação de agora." (`textoSemReleitura`). Procure a classe em todas as ações da tela e nas
+  irmãs que chamam a mesma rota. *Review da #322, B16 "Iniciar negociação" e B10.*
+- **Pós-commit que trava o primário sem dar saída.** "O primário não religa no 500 pós-commit" não basta: a tela
+  precisa levar a pessoa ao que provavelmente aconteceu. Na B10, a trava `emVoo` (que vale para todos os cartões) ficava
+  ligada para sempre e os outros links ficavam mudos, sem aviso. Quando a escrita provavelmente aconteceu e o resultado
+  aparece em outra tela, siga o caminho do sucesso (relê e navega, com o texto que não convida a repetir); quando a
+  tela mostra o resultado, relê e deixe a leitura decidir o botão. *Review da #322, B10.*
+- **Ação de escrita que confia numa leitura que pode ter ficado velha.** O botão que age sozinho porque a leitura disse
+  "só há um" (o interesse único da B16) manda à API o id que justificou a ação, e a API confere na transação que ainda é
+  assim (409 próprio se não for); sem isso, outra aba muda o dado e a ação abre o alvo errado sem confirmação.
+  *Codex na #332, `AbrirNegociacaoDireta`.*
+- **Retorno antecipado de estado (vazio, espera) que descarta o erro da ação.** A releitura legítima depois da recusa
+  pode levar a tela a um estado que retorna antes do `ErroFlutuante` (a B10 vazia, o card da pré-aprovação): o texto
+  da recusa some. E o texto mantido de propósito durante um estado precisa sair quando o estado termina, porque a
+  identidade do passo que limpa o erro não vê esse estado. *Codex e review da #332.*
 
 ### 4. Instrução que o usuário não consegue seguir
 
@@ -1017,6 +1036,9 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   auxiliar de teste passa a criar tudo, o estado intermediário que as pessoas vivem (só a primeira leva, antes do
   aceite) deixa de ser testado, e o defeito dele fica verde. O teste de cada etapa monta o que a etapa tem de verdade.
   *Review da task 105, `comNegociacao` da B04.*
+- **"Relê antes de navegar" provado por um contador.** A tela de destino lê a mesma rota ao montar, então `leituras > 0`
+  passa sem a releitura. Anote a URL da página em cada GET (ou atrase o GET) e afirme que a primeira leitura saiu da
+  tela de origem. *Review da #322, B10 no 500 pós-commit.*
 
 ### 11. Script local, banco e segredo
 

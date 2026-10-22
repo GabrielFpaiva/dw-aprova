@@ -37,6 +37,8 @@ export const rotasInternas: RouteRegistrar = rota => {
 			CLIENTE_JA_NEGOCIA: 409,
 			CREDITO_NAO_LIBERADO: 409,
 			VISITA_AGENDADA_EM_ABERTO: 409,
+			/** A B16 abriu pelo único interesse vivo, e outra aba mexeu nos interesses depois da leitura (review da #332). */
+			INTERESSE_MUDOU: 409,
 		},
 	})
 	rota.get('/negociacoes', ListarNegociacoes)

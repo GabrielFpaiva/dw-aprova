@@ -18,6 +18,11 @@ export type ApplicationErrors =
 	| 'CLIENTE_JA_NEGOCIA'
 	| 'INTERESSE_NAO_ENCONTRADO'
 	| 'INTERESSE_NAO_ESTA_PRONTO'
+	/**
+	 * O "Iniciar negociação" da B16 (106.4) abre pelo único interesse vivo que a B16 leu, e ele não é mais o único
+	 * vivo, ou mudou de empreendimento ou de andar, em outra aba (review da #332).
+	 */
+	| 'INTERESSE_MUDOU'
 	/** O lead do cliente ainda não foi liberado, ou a jornada foi bloqueada: ver `exigirCreditoLiberado`. */
 	| 'CREDITO_NAO_LIBERADO'
 	/**
