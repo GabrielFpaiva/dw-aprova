@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Site mais rápido no celular</title>
+<style>
+:root { --fundo: #fbfaf8; --texto: #1d1c1a; --suave: #6b6862; --linha: #e4e1db; --cartao: #ffffff; --destaque: #8a4b00; --ok: #2f6b3a; --alerta: #a3341f; }
+@media (prefers-color-scheme: dark) { :root { --fundo: #161513; --texto: #ecebe8; --suave: #a3a09a; --linha: #34322e; --cartao: #1f1e1b; --destaque: #e0a35c; --ok: #7cc48a; --alerta: #ef8a74; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 1.8rem; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-top: 16px; border-top: 1px solid var(--linha); }
+h3 { font-size: 1rem; margin: 20px 0 6px; }
+.sub { color: var(--suave); margin: 0 0 24px; }
+.parte { color: var(--suave); text-transform: uppercase; letter-spacing: .08em; font-size: .75rem; margin-top: 48px; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: .92rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+th { color: var(--suave); font-weight: 600; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+figure { margin: 16px 0 28px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px; padding: 12px; }
+figure img { width: 100%; height: auto; border-radius: 4px; display: block; }
+figcaption { color: var(--suave); font-size: .9rem; margin-top: 8px; }
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 640px) { .par { grid-template-columns: 1fr; } }
+.contestavel { border-left: 3px solid var(--destaque); padding: 6px 12px; background: var(--cartao); }
+.ok { color: var(--ok); } .alerta { color: var(--alerta); }
+code { font-size: .88em; }
+</style>
+</head>
+<body>
+<main>
+<h1>Site mais rápido no celular</h1>
+<p class="sub">Task 106.10 (supertask 106 "Ajustes do Pablo de 21/10"), a parte do carregamento das páginas do site · frente F, branch <code>perf/task-106-f-carregamento</code> · 22/10/2026 · em revisão</p>
+
+<p class="parte">Para quem pediu</p>
+
+<h2>O que foi pedido</h2>
+<ul>
+  <li><strong>106.10</strong> (ClickUp <code>86e3uewg3</code>): <em>"Lentidão. Medir antes de mexer. Entregar a lista do que pesa, com números, e atacar o maior."</em> O Gabriel acrescentou em 22/10 que a lentidão "é de carregamentos nas páginas também", além da API.</li>
+  <li>A medição da API e da região do Render saiu na frente A (#322). Esta PR ataca o maior peso das páginas: as fotos.</li>
+</ul>
+
+<h2>O que entrega</h2>
+<ul>
+  <li><strong>As fotos do site passam pelo otimizador de imagens.</strong> Antes, cada página baixava as fotos originais em JPEG, de 200 a 400 KB cada, do mesmo tamanho para celular e computador. Agora o navegador recebe uma versão em WebP do tamanho que a tela mostra.</li>
+  <li><strong>A home no celular mostra a foto principal em 2,6 s, contra 9,2 s antes</strong> (internet lenta de celular, 1,6 Mbps), e baixa 530 KB em vez de 2,1 MB até carregar.</li>
+  <li><strong>As outras páginas também ficaram mais rápidas</strong> (tabela abaixo), e a foto de capa da próxima página continua sendo baixada antes do clique, agora na versão certa.</li>
+  <li><strong>Nitidez:</strong> as capas e as fotos dos passos saem tão nítidas quanto antes. A única exceção é a foto do topo da home no celular (decisão abaixo).</li>
+  <li><strong>Se o otimizador falhar</strong> (fora do ar ou cota estourada), cada foto volta sozinha para o arquivo original, sem quebrar a página.</li>
+</ul>
+
+<h3>Medida (celular simulado, 390×844, CPU 4× mais lenta, 1,6 Mbps)</h3>
+<table>
+  <tr><th>Página</th><th class="n">Antes: foto principal na tela</th><th class="n">Depois</th><th class="n">Antes: baixado</th><th class="n">Depois</th></tr>
+  <tr><td>Home</td><td class="n">9,2 s</td><td class="n ok">2,6 s</td><td class="n">2,1 MB</td><td class="n ok">530 KB</td></tr>
+  <tr><td>Como funciona</td><td class="n">7,1 s</td><td class="n ok">3,0 s</td><td class="n">1,9 MB</td><td class="n ok">654 KB</td></tr>
+  <tr><td>Dúvidas</td><td class="n">3,8 s</td><td class="n ok">2,9 s</td><td class="n">1,7 MB</td><td class="n ok">631 KB</td></tr>
+  <tr><td>Colaboradores</td><td class="n">10,2 s</td><td class="n ok">5,0 s</td><td class="n">2,0 MB</td><td class="n ok">1,0 MB</td></tr>
+</table>
+<p class="sub">Antes: a <code>main</code> de 22/10 (<code>af569888</code>), 3 cargas por página. Depois: o HEAD desta PR, 5 cargas na home e 3 nas outras. Mediana de cada. No computador, com internet boa, as páginas já abriam em menos de 0,2 s e continuam assim. A medida em produção fica para depois do merge (branch não tem prévia).</p>
+
+<h2>As telas</h2>
+<figure>
+  <div class="par">
+    <img src="prints/f-home-celular-antes.jpg" alt="Antes: a home no celular">
+    <img src="prints/f-home-celular-depois.jpg" alt="Depois: a home no celular">
+  </div>
+  <figcaption>1 · A home no celular, antes (foto original, 383 KB) e depois (versão do otimizador, 102 KB). Na tela inteira a diferença não aparece.</figcaption>
+</figure>
+<figure>
+  <div class="par">
+    <img src="prints/f-hero-recorte-antes.jpg" alt="Antes: recorte da foto do topo">
+    <img src="prints/f-hero-recorte-depois.jpg" alt="Depois: o mesmo recorte, um pouco mais suave">
+  </div>
+  <figcaption>2 · O mesmo recorte da foto do topo, ampliado, num celular de tela de alta definição (3x): depois fica um pouco mais suave. É o preço dos 1,3 s (decisão abaixo).</figcaption>
+</figure>
+<figure>
+  <div class="par">
+    <img src="prints/f-duvidas-celular-antes.jpg" alt="Antes: a capa de Dúvidas no celular">
+    <img src="prints/f-duvidas-celular-depois.jpg" alt="Depois: a mesma capa">
+  </div>
+  <figcaption>3 · A capa de Dúvidas no celular: mesma nitidez (279 → 230 KB). A foto é deitada numa caixa em pé, então o celular precisa dela quase inteira.</figcaption>
+</figure>
+<figure>
+  <div class="par">
+    <img src="prints/f-passo-820-antes.jpg" alt="Antes: foto do passo no tablet">
+    <img src="prints/f-passo-820-depois.jpg" alt="Depois: a mesma foto">
+  </div>
+  <figcaption>4 · A foto de um passo do "Como funciona" num tablet (820 px, 2x): mesma nitidez, 193 → 128 KB.</figcaption>
+</figure>
+
+<h2>Decisões</h2>
+<p class="contestavel"><strong>Contestável (Gabriel):</strong> a foto do topo da home no celular fica na versão de 828 px (102 KB), não na foto inteira (279 KB). Com ela, a home abre em 2,6 s; com a foto inteira, em 3,9 s, e a foto fica nítida como hoje. A meta era 2,5 s. Seguiu-se a opção rápida até você responder a pergunta <code>106-landing-meta-celular</code> no painel; trocar é uma linha e uma medida nova. Vale para telas abaixo de 820 px (pega o iPad mini em pé), e iPhones com iOS anterior ao 16 podem baixar a foto inteira — F-8, decidido pelo consultor (interino).</p>
+<ul>
+  <li>O tamanho de cada foto é calculado pela largura em que ela aparece desenhada na tela, não pela largura da tela — a revisão achou que o jeito simples deixava as capas mais borradas que antes — F-1 revista, orquestradora.</li>
+  <li>O maior tamanho oferecido é 1920 px: nenhuma foto do site passa de 1440 px, e versões maiores só gastariam cota da Vercel — orquestradora.</li>
+  <li>O aquecimento da capa da próxima página continua (decisão de 29/09), agora na mesma versão que a página vai usar, e não roda em conexão lenta nem com economia de dados ligada — F-2, <strong>contestável</strong>.</li>
+  <li>Cache de um dia nas fotos originais e nas versões do otimizador — F-4.</li>
+</ul>
+
+<h2>O que espera alguém</h2>
+<ul>
+  <li><strong>Gabriel — pergunta no painel:</strong> foto do topo rápida (2,6 s) ou nítida (3,9 s).</li>
+  <li><strong>Gabriel — cota da Vercel (F-5):</strong> o plano Hobby tem um limite mensal de transformações de imagem. Conta desta PR: as 14 fotos de <code>public/empreendimentos</code> × os tamanhos que os aparelhos de fato pedem (6 possíveis para as capas, de 640 a 1920; os cards têm também os pequenos), mais as fotos da vitrine; cada versão é refeita no máximo uma vez por dia (cache de 1 dia). Vale olhar o uso no painel da Vercel na primeira semana; se a cota estourar, as fotos voltam sozinhas para o original.</li>
+  <li><strong>Gabriel — variável:</strong> as fotos da vitrine só passam pelo otimizador se a <code>NEXT_PUBLIC_SUPABASE_URL</code> da Vercel apontar para o mesmo projeto Supabase que a API usa no Render. Se não apontar, elas saem originais, sem erro.</li>
+  <li><strong>Merge:</strong> sem migration, sem flag nova. Base: a <code>main</code> atual (merge feito, sem conflito).</li>
+  <li><strong>Depois do merge:</strong> medir em produção (a branch não tem prévia).</li>
+</ul>
+
+<p class="parte">Como foi feito</p>
+
+<h2>Tempo</h2>
+<!-- Horas locais dos commits da frente (git log) e do diário da task. -->
+<table>
+  <tr><th>Fase</th><th>De → até</th><th>Fonte</th></tr>
+  <tr><td>Spec e plano</td><td>22/10 até 09:47</td><td>commit <code>11689518</code></td></tr>
+  <tr><td>Implementação (com conferência)</td><td>09:47 → 13:23</td><td>commits <code>d61eab6c</code> … <code>b9df6ae8</code></td></tr>
+  <tr><td>Revisão e correção (3 rodadas)</td><td>13:23 → 17:38</td><td>commits <code>d1d20d6f</code> … <code>79e8da30</code>; parada do limite de uso entre 16:3x e 17:10</td></tr>
+</table>
+
+<h2>Agentes</h2>
+<!-- Somas da coluna de tokens do diário, linhas da frente F (algumas linhas de agente retomado trazem o total, não só o acréscimo). -->
+<table>
+  <tr><th>Papel</th><th>Modelo</th><th class="n">Linhas no diário</th><th class="n">Tokens</th></tr>
+  <tr><td>implementador</td><td>opus</td><td class="n">6</td><td class="n">724.082</td></tr>
+  <tr><td>implementador</td><td>sonnet</td><td class="n">3</td><td class="n">295.671</td></tr>
+  <tr><td>revisor</td><td>opus</td><td class="n">8</td><td class="n">810.288</td></tr>
+  <tr><td>conferente</td><td>haiku</td><td class="n">8</td><td class="n">340.715</td></tr>
+  <tr><td>verificador</td><td>haiku</td><td class="n">5</td><td class="n">309.083</td></tr>
+  <tr><td>verificador</td><td>sonnet</td><td class="n">3</td><td class="n">119.157</td></tr>
+  <tr><td>lógico</td><td>sonnet</td><td class="n">2</td><td class="n">65.706</td></tr>
+  <tr><td>consultor</td><td>fable</td><td class="n">1</td><td class="n">111.509</td></tr>
+  <tr><td>explorador</td><td>haiku</td><td class="n">1</td><td class="n">75.592</td></tr>
+</table>
+
+<h2>Revisão</h2>
+<ul>
+  <li><strong>1ª rodada</strong> (lista + aberta, branch inteira): 1 P1 (a meta de 2,5 s não cumprida e não registrada na spec) e 3 P2 — as capas mais borradas no celular que na <code>main</code> (<code>94c4e3ac</code>), a foto dos passos 3× maior que o necessário no tablet (<code>d1d20d6f</code>), e um comentário que dava a regra de cache errada (<code>94c4e3ac</code>).</li>
+  <li><strong>2ª rodada</strong> (pontual): a correção dos passos tinha deixado a foto mais suave entre 820 e 1115 px, e a foto inteira no topo levou a home a 3,9 s — corrigidos em <code>732dc980</code> com a decisão F-8.</li>
+  <li><strong>3ª rodada</strong> (pontual): um resto da mesma classe abaixo de 393 px — corrigido em <code>79e8da30</code>, sem nova revisão (última rodada).</li>
+  <li>Cada correção teve o teste vermelho antes do verde. Duas lições entraram no <code>revisar-pr</code>.</li>
+</ul>
+
+<h2>Portões</h2>
+<!-- ts-verificador no HEAD 780692dc (depois do merge da main), porta 3220; o último commit 79e8da30 só mexe nos passos e no comentário do hero, com tsc, biome e os testes do site rodados de novo. -->
+<table>
+  <tr><th>Portão</th><th>Resultado</th></tr>
+  <tr><td>tsc site / app / api</td><td class="ok">0 / 0 / 0</td></tr>
+  <tr><td>biome nos arquivos da branch</td><td class="ok">0</td></tr>
+  <tr><td>testes do site (lib/auth lib/hub · components · app · capas)</td><td class="ok">1494 · 612 · 38 · 115 pass, 0 fail</td></tr>
+  <tr><td>e2e da landing (porta 3220, build com a captura ligada)</td><td>101 passed, 1 failed — <code>landing:400</code> "fio de carregamento", falha também na <code>main</code> (conhecida)</td></tr>
+  <tr><td>régua <code>landing</code></td><td>28 aprovados; as 7 capas que já reprovam na <code>main</code> seguem iguais (conhecidas), nenhuma nova</td></tr>
+</table>
+
+<h2>O que ficou</h2>
+<ul>
+  <li>A foto do pergolado, revelada por animação na home, aparece em branco por um instante na troca de página — também na <code>main</code> (lá com duas fotos). Fora desta PR.</li>
+  <li>A foto da seção "o modelo da DW" no Como funciona tem o mesmo tipo de cálculo de tamanho antigo — já era assim na <code>main</code>, fora desta PR.</li>
+  <li>A nitidez real no Safari do iPhone não foi medida (sem aparelho aqui); no WebKit do computador, os tamanhos pedidos batem com o Chrome.</li>
+</ul>
+</main>
+</body>
+</html>
