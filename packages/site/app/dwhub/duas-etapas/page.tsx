@@ -7,6 +7,7 @@ import { AuthLayout } from '../components/AuthLayout'
 import './duas-etapas.css'
 import { type AuthErrors, confirmarCodigoMfa, type DesafioMfa, enviarCodigoMfa } from '@/lib/auth'
 import { destinoDaBusca } from '@/lib/auth/destino'
+import { rumoDoHub, telaDoRumo } from '@/lib/auth/login'
 
 /**
  * Tela 02 — Verificação em duas etapas (MFA/TOTP).
@@ -72,6 +73,11 @@ export default function DuasEtapasPage() {
 	useEffect(() => {
 		async function iniciar() {
 			setCarregandoDesafio(true)
+			// a conta desativada com sessão aal1 vai ao aviso antes do desafio: o código não é pedido (task 106.9)
+			if ((await rumoDoHub()) === 'conta-desativada') {
+				router.replace(telaDoRumo('conta-desativada', destinoDaBusca(window.location.search)))
+				return
+			}
 			await abrirDesafio()
 			setCarregandoDesafio(false)
 			inputsRef.current[0]?.focus()
