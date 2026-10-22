@@ -12,6 +12,8 @@ interface PontoDoHistorico {
 	caminho: string
 	/** A posição no histórico (`__TSR_index`): maior é para frente; o mesmo é a troca sem empilhar (replace). */
 	indice: number
+	/** Retornos que substituem a entrada ainda precisam sair pela direita. */
+	direcao?: TipoDeTransicao
 }
 
 /**
@@ -29,12 +31,13 @@ export function tipoDaTransicao({
 }): TipoDeTransicao | null {
 	if (movimentoReduzido || !de || de.caminho === para.caminho) return null
 	if (CAMINHOS_DAS_ABAS.has(de.caminho) && CAMINHOS_DAS_ABAS.has(para.caminho)) return 'aba'
+	if (para.direcao) return para.direcao
 	return para.indice < de.indice ? 'voltar' : 'avancar'
 }
 
 interface LocalDoRoteador {
 	pathname: string
-	state: { __TSR_index?: number }
+	state: { __TSR_index?: number; transicao?: TipoDeTransicao }
 }
 
 /**
@@ -46,6 +49,7 @@ export function tiposParaORoteador(movimentoReduzido: () => boolean) {
 		const ponto = (local: LocalDoRoteador): PontoDoHistorico => ({
 			caminho: local.pathname,
 			indice: local.state.__TSR_index ?? 0,
+			direcao: local.state.transicao,
 		})
 		const tipo = tipoDaTransicao({
 			de: fromLocation && ponto(fromLocation),
@@ -53,5 +57,18 @@ export function tiposParaORoteador(movimentoReduzido: () => boolean) {
 			movimentoReduzido: movimentoReduzido(),
 		})
 		return tipo ? [tipo] : false
+	}
+}
+
+/** TanStack não observa as promises do ViewTransition; assentá-las evita unhandledrejection em trocas rápidas. */
+export function instalarTransicaoSegura(documento: Document) {
+	if (!('startViewTransition' in documento)) return
+	const iniciar = documento.startViewTransition.bind(documento)
+	documento.startViewTransition = callback => {
+		const transicao = iniciar(callback)
+		void transicao.ready.catch(() => undefined)
+		void transicao.updateCallbackDone.catch(() => undefined)
+		void transicao.finished.catch(() => undefined)
+		return transicao
 	}
 }

@@ -31,6 +31,16 @@ describe('o tipo da transição entre telas (task 111)', () => {
 		).toBe('avancar')
 	})
 
+	it('um retorno explícito com replace continua saindo pela direita', () => {
+		expect(
+			tipoDaTransicao({
+				de: em('/imoveis/e1', 5),
+				para: { ...em('/explorar', 5), direcao: 'voltar' },
+				movimentoReduzido: false,
+			}),
+		).toBe('voltar')
+	})
+
 	it('sem animação: na primeira tela, na mesma tela (só a busca mudou) e com o movimento reduzido', () => {
 		expect(tipoDaTransicao({ para: em('/abertura', 0), movimentoReduzido: false })).toBeNull()
 		expect(

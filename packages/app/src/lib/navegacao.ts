@@ -12,6 +12,7 @@ export type Atras = { explorar?: number; detalhe?: number; compra?: number }
 declare module '@tanstack/react-router' {
 	interface HistoryState {
 		atras?: Atras
+		transicao?: 'voltar'
 	}
 }
 
@@ -67,14 +68,19 @@ export function abrirInteresse(router: Router, id: string) {
 export function voltarAoExplorar(router: Router) {
 	const { explorar } = atrasDaqui(router)
 	if (explorar) return router.history.go(-explorar)
-	return router.navigate({ to: '/explorar', replace: true })
+	return router.navigate({ to: '/explorar', replace: true, state: { transicao: 'voltar' } })
 }
 
 /** O "Agora não" do 17: o detalhe que o abriu, ou o detalhe no lugar do diálogo aberto por link direto. */
 export function voltarAoImovel(router: Router, id: string) {
 	const { detalhe } = atrasDaqui(router)
 	if (detalhe) return router.history.go(-detalhe)
-	return router.navigate({ to: '/imoveis/$id', params: { id }, replace: true })
+	return router.navigate({
+		to: '/imoveis/$id',
+		params: { id },
+		replace: true,
+		state: { transicao: 'voltar' },
+	})
 }
 
 /** O "Documentos" da 20 abre a 20.1 com a Minha compra um passo atrás. */
@@ -89,7 +95,7 @@ export const abrirDocumentos = (router: Router) =>
 export function voltarAMinhaCompra(router: Router) {
 	const { compra } = atrasDaqui(router)
 	if (compra) return router.history.go(-compra)
-	return router.navigate({ to: '/minha-compra', replace: true })
+	return router.navigate({ to: '/minha-compra', replace: true, state: { transicao: 'voltar' } })
 }
 
 /**
