@@ -577,6 +577,24 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   dado: o "Ver mais" que falhava deixava os 50 de antes como se fossem os 100, sem o botão para tentar
   de novo. O `manterAoTrocar` guarda o anterior à parte (`anterior`), e o erro do recorte novo vale.
   *#227, G02.*
+- **Releitura que falha com dado em cache (app, TanStack Query).** Cinco voltas da mesma classe na 106-D,
+  cada uma aberta pela correção da anterior; leia as cinco antes de mexer numa tela que escreve a partir
+  de uma leitura:
+  1. `if (x.error) throw` com dado em cache derruba a tela, e o "Tentar de novo" do boundary não a reergue
+     (sem `QueryErrorResetBoundary`, remontar dá o mesmo erro sem ir à API).
+  2. Trocar por `if (x.error && !x.data) throw` troca o erro por dado velho **em silêncio**: onde a pessoa
+     envia a partir desse dado (vagas de documento), ela manda o mesmo arquivo de novo e a API o põe na vaga
+     seguinte. Precisa de aviso e de trava, não só "o dado fica".
+  3. A trava que começa quando a releitura **falha** deixa aberta a janela da própria releitura (o retry de
+     rede leva 3 s ou mais): o sinal de "não sei a situação" começa quando a escrita termina. E um aviso
+     derivado de `error` com dado aparece numa releitura de montagem que ninguém pediu.
+  4. Releitura "no ar" é `fetchStatus !== 'idle'`, não `isFetching`: sem rede, o TanStack pausa a query
+     (`isFetching` false, `error` null), a tela se solta, e a mutation feita com ela solta também pausa e
+     volta junto com a rede — a escrita repetida.
+  5. Estado que ganha uma segunda origem (a pausa além do erro) invalida toda regra "enquanto X, o aviso
+     fica": reveja cada uma para a origem nova.
+  O estado da tela sai de uma função só (`lib/estadoDaLeitura.ts`: livre, ocupado, sem situação), nunca de
+  estado local. *#321, 05C/05E e 20.1.*
 
 - **"Voltar" que empilha.** O botão de voltar, o "Agora não" e a saída de um passo encerrado que fazem `navigate`
   com push deixam a tela anterior na pilha: o Voltar do aparelho reabria o detalhe, o diálogo ou a análise, que
