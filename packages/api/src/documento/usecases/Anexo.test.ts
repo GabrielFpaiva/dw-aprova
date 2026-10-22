@@ -7,6 +7,7 @@ import { MockAcessoDocumentoRepository, MockDocumentoRepository } from '@documen
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
+import { MockPreAnaliseRepository } from '@pre-analise/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import { regraOperacional } from '@shared/db/drizzle/schema'
@@ -82,7 +83,14 @@ describe('anexo de documento', () => {
 		)
 
 	const confirmar = (id: string, ctx = corretor) =>
-		new ConfirmarAnexo(documentos, negociacoes, clientes, storage, acessos).execute({ id }, ctx)
+		new ConfirmarAnexo(
+			documentos,
+			negociacoes,
+			clientes,
+			storage,
+			acessos,
+			new MockPreAnaliseRepository(),
+		).execute({ id }, ctx)
 
 	it('devolve a URL de envio e deixa o documento ENVIANDO', async () => {
 		const { documentoId, uploadUrl } = await iniciar()

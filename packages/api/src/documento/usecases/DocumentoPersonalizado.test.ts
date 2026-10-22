@@ -12,6 +12,7 @@ import {
 import { MockUsuarioRepository } from '@equipe/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
+import { MockPreAnaliseRepository } from '@pre-analise/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { MockDocumentoStorage } from '@shared/storage'
 import type { BaseError } from '@shared/types/BaseError'
@@ -100,10 +101,14 @@ describe('documento personalizado', () => {
 			bytes: new Uint8Array(ARQUIVO.tamanhoBytes),
 			contentType: ARQUIVO.contentType,
 		})
-		return new ConfirmarAnexo(documentos, negociacoes, clientes, storage, acessos).execute(
-			{ id: documentoId },
-			ctx,
-		)
+		return new ConfirmarAnexo(
+			documentos,
+			negociacoes,
+			clientes,
+			storage,
+			acessos,
+			new MockPreAnaliseRepository(),
+		).execute({ id: documentoId }, ctx)
 	}
 
 	it('o correspondente pede: a vaga nasce sem arquivo, com nome, descrição e quem pediu', async () => {
@@ -269,6 +274,7 @@ describe('documento personalizado', () => {
 				acessos,
 				new MockUsuarioRepository(),
 				vagas,
+				new MockPreAnaliseRepository(),
 			).execute({ id: CLIENTE }, ctx)
 
 		it('a B09 mostra o pedido pendente, sem arquivo, com nome, descrição e quando foi pedido', async () => {
@@ -352,6 +358,7 @@ describe('documento personalizado', () => {
 				clientes,
 				new MockEventoDocumentoRepository(),
 				acessos,
+				new MockPreAnaliseRepository(),
 			).execute({ id: documentoId }, correspondente)
 			expect(lido.personalizado).toMatchObject({ nome: PEDIDO.nome, descricao: PEDIDO.descricao })
 		})

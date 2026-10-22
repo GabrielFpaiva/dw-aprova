@@ -12,6 +12,8 @@ import {
 import { UsuarioRepository } from '@equipe/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { PreAnaliseRepository } from '@pre-analise/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -73,6 +75,7 @@ export class AbrirArquivoDoDocumento extends Handler<
 		private readonly acessos: AcessoDocumentoRepository,
 		private readonly usuarios: UsuarioRepository,
 		private readonly carimbador: Carimbador,
+		private readonly preAnalises: PreAnaliseRepository,
 	) {
 		super()
 	}
@@ -85,6 +88,7 @@ export class AbrirArquivoDoDocumento extends Handler<
 			this.negociacoes,
 			this.clientes,
 			this.acessos,
+			this.preAnalises,
 			input.id,
 			usuario,
 			ctx.tx,

@@ -10,6 +10,8 @@ import {
 } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { PreAnaliseRepository } from '@pre-analise/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
 import { BaseError } from '@shared/types/BaseError'
@@ -51,6 +53,7 @@ export class ObterDocumento extends Handler<
 		private readonly clientes: ClienteRepository,
 		private readonly eventos: EventoDocumentoRepository,
 		private readonly acessos: AcessoDocumentoRepository,
+		private readonly preAnalises: PreAnaliseRepository,
 	) {
 		super()
 	}
@@ -63,6 +66,7 @@ export class ObterDocumento extends Handler<
 			this.negociacoes,
 			this.clientes,
 			this.acessos,
+			this.preAnalises,
 			input.id,
 			usuario,
 			ctx.tx,

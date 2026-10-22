@@ -42,6 +42,8 @@ export async function negociacaoParaVaga(
 		corretorDaCarteiraId: cliente?.corretorId?.value ?? null,
 		corretorDoClienteId: null,
 		correspondenteDoClienteId: null,
+		// a vaga é sempre de negociação: a pré-análise só alcança o onboarding (task 106.5)
+		correspondenteDaPreAnaliseId: null,
 		temConcessaoViva: false,
 	}
 	if (!alcancaParaAnexar(usuario, contexto)) throw naoEncontrado()

@@ -5,15 +5,25 @@ import { OrigemDocumento, SituacaoDocumento, TipoDocumento } from '@documento/en
 import type { ApplicationErrors } from '@documento/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoRepository } from '@documento/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProcessosDoCorrespondente, UsuarioRepository } from '@equipe/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProcessoCaixaRepository } from '@financiamento/repositories'
 import type { DomainErrors as JornadaDomainErrors, ApplicationErrors as JornadaErrors } from '@jornada/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { NegociacaoRepository } from '@negociacao/repositories'
+import { reavaliarPreAnalise } from '@pre-analise/objects'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { PreAnaliseRepository } from '@pre-analise/repositories'
 import type { AuthErrors } from '@shared/auth'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoStorage } from '@shared/storage'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
+import type { Transaction } from '@shared/types/UnitOfWork'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import { RECEBEM_COMPROVANTE } from './EnviarDocumentoDoOnboarding'
@@ -46,8 +56,37 @@ export class ConfirmarDocumentoDoOnboarding extends Handler<typeof InputSchema, 
 		private readonly jornadas: JornadaRepository,
 		private readonly storage: DocumentoStorage,
 		private readonly clientes: ClienteRepository,
+		private readonly preAnalises: PreAnaliseRepository,
+		private readonly negociacoes: NegociacaoRepository,
+		private readonly processosCaixa: ProcessoCaixaRepository,
+		private readonly usuarios: UsuarioRepository,
+		private readonly processosDoCorrespondente: ProcessosDoCorrespondente,
 	) {
 		super()
+	}
+
+	/**
+	 * A pré-análise do cliente (task 106.5, E-4), antes do `auditar`: o documento novo aguardando pode reabrir a que
+	 * encerrou (o reenvio depois de devolvido). O confirmar roda antes do envio para análise, então só reavalia a que já
+	 * existe: sem linha, a pré-análise não nasce aqui, nasce no `POST /jornada/analise` (decisão do consultor, 22/10,
+	 * opção C), e a trilha não leva `preAnalise`.
+	 */
+	private async reavaliarSeExiste(clienteId: string, tx: Transaction) {
+		if ((await this.preAnalises.findDoCliente(clienteId, tx)) === null) return undefined
+		const { correspondenteAntes, correspondenteDepois } = await reavaliarPreAnalise(
+			{
+				documentos: this.documentos,
+				negociacoes: this.negociacoes,
+				processosCaixa: this.processosCaixa,
+				jornadas: this.jornadas,
+				preAnalises: this.preAnalises,
+				usuarios: this.usuarios,
+				processosDoCorrespondente: this.processosDoCorrespondente,
+			},
+			clienteId,
+			tx,
+		)
+		return { correspondenteAntes, correspondenteDepois }
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
@@ -77,12 +116,18 @@ export class ConfirmarDocumentoDoOnboarding extends Handler<typeof InputSchema, 
 				atual.confirmarEnvio()
 				await this.documentos.save(atual, tx)
 			}
+			const preAnalise = await this.reavaliarSeExiste(clienteId, tx)
 			// A repetição não muda nada, mas é uma confirmação que o cliente mandou: registrada, marcada.
 			await this.auditar(tx, ctx, {
 				entidade: 'documento',
 				entidadeId: atual.id.value,
 				clienteId: clienteId,
-				dados: { tipo: atual.tipo, situacao: atual.situacao, retomada: !confirmaAgora },
+				dados: {
+					tipo: atual.tipo,
+					situacao: atual.situacao,
+					retomada: !confirmaAgora,
+					...(preAnalise ? { preAnalise } : {}),
+				},
 			})
 			return { situacao: atual.situacao, documentosEnviados: jornada.documentosEnviados }
 		})

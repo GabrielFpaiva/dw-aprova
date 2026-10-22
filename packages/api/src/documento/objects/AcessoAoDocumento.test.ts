@@ -29,6 +29,7 @@ const contexto = (parcial: Partial<ContextoDoDocumento> = {}): ContextoDoDocumen
 	corretorDaCarteiraId: CORRETOR,
 	corretorDoClienteId: null,
 	correspondenteDoClienteId: null,
+	correspondenteDaPreAnaliseId: null,
 	temConcessaoViva: false,
 	...parcial,
 })
@@ -213,6 +214,77 @@ describe('AcessoAoDocumento', () => {
 		expect(alcanca(como(OUTRO_CORRETOR, Papel.CORRETOR), doOnboarding, AGORA)).toEqual({
 			alcanca: false,
 			porque: 'FORA_DE_ESCOPO',
+		})
+	})
+
+	/**
+	 * Task 106.5 (C-E5): o correspondente da pré-análise **aberta** do cliente alcança os documentos do onboarding dele.
+	 * `correspondenteDaPreAnaliseId` já chega nulo quando a pré-análise está encerrada, é órfã ou não existe, e quando o
+	 * documento tem negociação (`contextoDoDocumento`); a regra daqui só não deixa o campo abrir documento de negociação.
+	 */
+	describe('pré-análise (task 106.5)', () => {
+		const correspondente = como(CORRESPONDENTE, Papel.CORRESPONDENTE)
+		const doOnboarding = (parcial: Partial<ContextoDoDocumento>) =>
+			contexto({ corretorDaNegociacaoId: null, correspondenteDaNegociacaoId: null, ...parcial })
+
+		it('o correspondente da pré-análise aberta alcança o documento do onboarding, com o motivo dela', () => {
+			expect(
+				alcanca(correspondente, doOnboarding({ correspondenteDaPreAnaliseId: CORRESPONDENTE }), AGORA),
+			).toEqual({ alcanca: true, porque: 'PRE_ANALISE' })
+		})
+
+		it('outro correspondente, ou a pré-análise encerrada, órfã ou ausente (campo nulo), fica fora', () => {
+			for (const correspondenteDaPreAnaliseId of [OUTRO_CORRESPONDENTE, null]) {
+				expect(alcanca(correspondente, doOnboarding({ correspondenteDaPreAnaliseId }), AGORA)).toEqual({
+					alcanca: false,
+					porque: 'FORA_DE_ESCOPO',
+				})
+			}
+		})
+
+		it('documento com negociação não abre pela pré-análise', () => {
+			expect(
+				alcanca(
+					correspondente,
+					contexto({
+						correspondenteDaNegociacaoId: OUTRO_CORRESPONDENTE,
+						correspondenteDaPreAnaliseId: CORRESPONDENTE,
+					}),
+					AGORA,
+				),
+			).toEqual({ alcanca: false, porque: 'FORA_DE_ESCOPO' })
+		})
+
+		it('com a negociação ativa dele também, o motivo é a negociação', () => {
+			expect(
+				alcanca(
+					correspondente,
+					doOnboarding({
+						correspondenteDoClienteId: CORRESPONDENTE,
+						correspondenteDaPreAnaliseId: CORRESPONDENTE,
+					}),
+					AGORA,
+				),
+			).toEqual({ alcanca: true, porque: 'ATRIBUIDO' })
+		})
+
+		it('a pré-análise de outro não tira o alcance de quem está com a negociação ativa', () => {
+			expect(
+				alcanca(
+					correspondente,
+					doOnboarding({
+						correspondenteDoClienteId: CORRESPONDENTE,
+						correspondenteDaPreAnaliseId: OUTRO_CORRESPONDENTE,
+					}),
+					AGORA,
+				),
+			).toEqual({ alcanca: true, porque: 'ATRIBUIDO' })
+		})
+
+		it('o campo não dá alcance a outro papel', () => {
+			const doCorretor = doOnboarding({ corretorDaCarteiraId: null, correspondenteDaPreAnaliseId: CORRETOR })
+			expect(alcanca(como(CORRETOR, Papel.CORRETOR), doCorretor, AGORA).alcanca).toBe(false)
+			expect(alcanca(como(CORRETOR, Papel.FINANCEIRO), doCorretor, AGORA).alcanca).toBe(false)
 		})
 	})
 })

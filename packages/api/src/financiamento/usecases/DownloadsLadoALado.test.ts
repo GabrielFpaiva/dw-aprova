@@ -15,6 +15,7 @@ import { MockFollowUpRepository } from '@followup/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { AvancarEtapa } from '@negociacao/usecases'
+import { MockPreAnaliseRepository } from '@pre-analise/repositories'
 import { Papel } from '@shared/auth'
 import { MockCarimbador } from '@shared/pdf'
 import { MockDocumentoStorage } from '@shared/storage'
@@ -121,10 +122,14 @@ describe('os dois downloads, lado a lado', () => {
 			bytes: new Uint8Array(1_000),
 			contentType: 'application/pdf',
 		})
-		await new ConfirmarAnexo(documentos, ns, clientes, storage, acessos).execute(
-			{ id: anexo.documentoId },
-			corretor,
-		)
+		await new ConfirmarAnexo(
+			documentos,
+			ns,
+			clientes,
+			storage,
+			acessos,
+			new MockPreAnaliseRepository(),
+		).execute({ id: anexo.documentoId }, corretor)
 		documentoId = anexo.documentoId
 	})
 
@@ -140,6 +145,7 @@ describe('os dois downloads, lado a lado', () => {
 			storage,
 			carimbador,
 			acessos,
+			new MockPreAnaliseRepository(),
 		).execute({ id: documentoId, ...entrada }, corretor)
 
 	it('o PDF da simulação sai sem finalidade e sem carimbo, e a auditoria registra', async () => {

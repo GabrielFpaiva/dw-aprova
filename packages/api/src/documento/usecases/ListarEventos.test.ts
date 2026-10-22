@@ -11,6 +11,7 @@ import {
 } from '@documento/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
+import { MockPreAnaliseRepository } from '@pre-analise/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { MockDocumentoStorage } from '@shared/storage'
 import type { BaseError } from '@shared/types/BaseError'
@@ -80,18 +81,36 @@ describe('ListarEventos — a auditoria da C07', () => {
 			corretor,
 		)
 		storage.enviados.set(`documento/${id}`, { bytes: new Uint8Array(1000), contentType: 'application/pdf' })
-		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage, acessos).execute({ id }, corretor)
+		await new ConfirmarAnexo(
+			documentos,
+			negociacoes,
+			clientes,
+			storage,
+			acessos,
+			new MockPreAnaliseRepository(),
+		).execute({ id }, corretor)
 		documentoId = id
 	})
 
 	const listar = (id = documentoId, ctx = gerente) =>
-		new ListarEventos(documentos, negociacoes, clientes, eventos, acessos).execute({ id }, ctx)
+		new ListarEventos(
+			documentos,
+			negociacoes,
+			clientes,
+			eventos,
+			acessos,
+			new MockPreAnaliseRepository(),
+		).execute({ id }, ctx)
 
 	it('lista abertura e download, com a finalidade declarada visível', async () => {
-		await new ObterDocumento(documentos, negociacoes, clientes, eventos, acessos).execute(
-			{ id: documentoId },
-			correspondente,
-		)
+		await new ObterDocumento(
+			documentos,
+			negociacoes,
+			clientes,
+			eventos,
+			acessos,
+			new MockPreAnaliseRepository(),
+		).execute({ id: documentoId }, correspondente)
 		await eventos.registrar({
 			documentoId,
 			usuarioId: CORRESPONDENTE,

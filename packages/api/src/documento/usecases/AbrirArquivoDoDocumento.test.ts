@@ -13,6 +13,7 @@ import { MockUsuarioRepository } from '@equipe/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
+import { MockPreAnaliseRepository } from '@pre-analise/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { Carimbador, type Marca, MockCarimbador } from '@shared/pdf'
 import { MockDocumentoStorage } from '@shared/storage'
@@ -111,7 +112,14 @@ describe('AbrirArquivoDoDocumento — o visualizador da C03', () => {
 			corretor,
 		)
 		storage.enviados.set(`documento/${id}`, { bytes: FOTO, contentType: 'image/jpeg' })
-		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage, acessos).execute({ id }, corretor)
+		await new ConfirmarAnexo(
+			documentos,
+			negociacoes,
+			clientes,
+			storage,
+			acessos,
+			new MockPreAnaliseRepository(),
+		).execute({ id }, corretor)
 		documentoId = id
 	})
 
@@ -125,6 +133,7 @@ describe('AbrirArquivoDoDocumento — o visualizador da C03', () => {
 			acessos,
 			usuarios,
 			carimbador,
+			new MockPreAnaliseRepository(),
 		).execute({ id }, ctx)
 
 	/** Um PDF anexado pelo corretor na mesma negociação. */
@@ -140,7 +149,14 @@ describe('AbrirArquivoDoDocumento — o visualizador da C03', () => {
 			corretor,
 		)
 		storage.enviados.set(`documento/${id}`, { bytes: PDF, contentType: 'application/pdf' })
-		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage, acessos).execute({ id }, corretor)
+		await new ConfirmarAnexo(
+			documentos,
+			negociacoes,
+			clientes,
+			storage,
+			acessos,
+			new MockPreAnaliseRepository(),
+		).execute({ id }, corretor)
 		return id
 	}
 

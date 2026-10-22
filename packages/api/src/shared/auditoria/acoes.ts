@@ -340,10 +340,15 @@ export const DADOS_POR_ACAO = {
 		vagaNova: z.boolean(),
 	}),
 	enviar_documento_do_onboarding: z.object({ tipo: z.string(), situacao: z.string() }),
+	/**
+	 * `preAnalise` (task 106.5): só quando o cliente já tem pré-análise, que o confirmar reavalia; sem ela, a pré-análise
+	 * não nasce aqui (nasce no envio para análise) e a chave fica de fora.
+	 */
 	confirmar_documento_do_onboarding: z.object({
 		tipo: z.string(),
 		situacao: z.string(),
 		retomada: z.boolean(),
+		preAnalise: TROCA_DA_PRE_ANALISE.optional(),
 	}),
 	/** O envio da segunda leva, ou do devolvido, pelo app (task 31). `retomada`: o mesmo arquivo pedido de novo. */
 	iniciar_envio_da_leva: z.object({ tipo: z.string(), situacao: z.string(), retomada: z.boolean() }),

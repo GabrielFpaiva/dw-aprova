@@ -1,14 +1,20 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
+import { DrizzleClienteRepository } from '@cliente/repositories'
+import { DrizzleAcessoDocumentoRepository, DrizzleDocumentoRepository } from '@documento/repositories'
+import { carregarNoAlcance } from '@documento/usecases/carregarNoAlcance'
 import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
+import { DrizzleNegociacaoRepository } from '@negociacao/repositories'
+import { DrizzlePreAnaliseRepository } from '@pre-analise/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
-import { negociacao } from '@shared/db/drizzle/schema'
+import { negociacao, preAnalise } from '@shared/db/drizzle/schema'
 import {
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
+	criarCliente,
 	criarCorrespondente,
 	criarDocumento,
 	criarEmpreendimento,
@@ -228,6 +234,108 @@ describe('hub · C03/C07 documento em revisão', () => {
 
 			expect(lido.tentativa).toBe(2)
 			expect(lido.anteriorDevolvidaEm).toEqual(diasAtras(3, AGORA))
+		},
+		LENTO,
+	)
+
+	/**
+	 * Task 106.5 (C-E6, lista §2): a regra de alcance mora em TS (`AcessoAoDocumento`, pelo `carregarNoAlcance` que os
+	 * usecases de documento chamam) e em SQL (esta leitura). Os mesmos casos passam pelos dois e as respostas têm de ser
+	 * iguais: a C03 que abre um documento que o `GET /documentos/:id` recusa (ou o contrário) é a divergência que este
+	 * teste pega.
+	 */
+	it(
+		'a pré-análise aberta abre o documento do onboarding sem processo, e TS e SQL dizem o mesmo nos casos de isolamento',
+		async () => {
+			const outro = await criarCorrespondente()
+			const unidade = (await criarUnidade((await criarEmpreendimento()).id)).id
+			// o lado TS restaura o cliente pelo repositório, que confere o CPF: o `criarCliente` padrão não tem dígito válido
+			let base = 100_000_000
+			const cpfValido = () => {
+				const nove = String(base++).padStart(9, '0').split('').map(Number)
+				const digito = (ds: number[]) => {
+					const resto = (ds.reduce((s, d, i) => s + d * (ds.length + 1 - i), 0) * 10) % 11
+					return resto === 10 ? 0 : resto
+				}
+				const dez = [...nove, digito(nove)]
+				return [...dez, digito(dez)].join('')
+			}
+			const clienteNovo = async () => (await criarCliente({ corretorId: CORRETOR_ID, cpf: cpfValido() })).id
+			const comPreAnalise = async (correspondenteId: string | null, encerradaEm: Date | null = null) => {
+				const c = await clienteNovo()
+				await db
+					.insert(preAnalise)
+					.values({ clienteId: c, correspondenteId, abertaEm: diasAtras(10, AGORA), encerradaEm })
+				return c
+			}
+			const doOnboarding = (
+				clienteId: string,
+				situacao: 'AGUARDANDO_REVISAO' | 'APROVADO' = 'AGUARDANDO_REVISAO',
+			) =>
+				criarDocumento({
+					clienteId,
+					tipo: 'RG_CPF',
+					situacao,
+					...(situacao === 'APROVADO' ? { revisadoPor: CORRESPONDENTE_ID, revisadoEm: AGORA } : {}),
+				})
+
+			const dele = await comPreAnalise(CORRESPONDENTE_ID)
+			const comNegociacao = await comPreAnalise(CORRESPONDENTE_ID)
+			const negociacaoSemCorrespondente = await criarNegociacao({
+				clienteId: comNegociacao,
+				unidadeId: unidade,
+				corretorId: CORRETOR_ID,
+			})
+			const casos = {
+				'aberta com ele': (await doOnboarding(dele)).id,
+				'aberta com ele, já aprovado': (await doOnboarding(dele, 'APROVADO')).id,
+				'aberta com outro correspondente': (await doOnboarding(await comPreAnalise(outro.id))).id,
+				'encerrada com ele': (await doOnboarding(await comPreAnalise(CORRESPONDENTE_ID, AGORA))).id,
+				órfã: (await doOnboarding(await comPreAnalise(null))).id,
+				'documento com negociação': (
+					await criarDocumento({
+						clienteId: comNegociacao,
+						negociacaoId: negociacaoSemCorrespondente.id,
+						tipo: 'RG_CPF',
+						situacao: 'AGUARDANDO_REVISAO',
+						origem: 'WHATSAPP',
+						anexadoPor: CORRETOR_ID,
+					})
+				).id,
+				'outro cliente, sem pré-análise': (await doOnboarding(await clienteNovo())).id,
+			}
+
+			const emTs = async (id: string) =>
+				carregarNoAlcance(
+					new DrizzleDocumentoRepository(),
+					new DrizzleNegociacaoRepository(),
+					new DrizzleClienteRepository(),
+					new DrizzleAcessoDocumentoRepository(),
+					new DrizzlePreAnaliseRepository(),
+					id,
+					correspondente.usuario,
+				).then(
+					({ motivo }) => (motivo.alcanca ? motivo.porque : 'FORA'),
+					(e: { code: string }) => (e.code === 'DOCUMENTO_NAO_ENCONTRADO' ? 'FORA' : e.code),
+				)
+			const emSql = async (id: string) =>
+				ler(id).then(
+					d => (d.processoId === null ? 'ABRE_SEM_PROCESSO' : 'ABRE_COM_PROCESSO'),
+					(e: { code: string }) => (e.code === 'DOCUMENTO_NAO_ENCONTRADO' ? 'FORA' : e.code),
+				)
+
+			const respostas: Record<string, [string, string]> = {}
+			for (const [caso, id] of Object.entries(casos)) respostas[caso] = [await emTs(id), await emSql(id)]
+
+			expect(respostas).toEqual({
+				'aberta com ele': ['PRE_ANALISE', 'ABRE_SEM_PROCESSO'],
+				'aberta com ele, já aprovado': ['PRE_ANALISE', 'ABRE_SEM_PROCESSO'],
+				'aberta com outro correspondente': ['FORA', 'FORA'],
+				'encerrada com ele': ['FORA', 'FORA'],
+				órfã: ['FORA', 'FORA'],
+				'documento com negociação': ['FORA', 'FORA'],
+				'outro cliente, sem pré-análise': ['FORA', 'FORA'],
+			})
 		},
 		LENTO,
 	)

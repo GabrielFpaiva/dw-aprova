@@ -93,6 +93,7 @@ export class IniciarAnexo extends Handler<typeof IniciarAnexoInputSchema, typeof
 				// Anexar parte sempre de uma negociação: o do onboarding não se aplica.
 				corretorDoClienteId: null,
 				correspondenteDoClienteId: null,
+				correspondenteDaPreAnaliseId: null,
 				// Fixo em `false` até a task da concessão construir o repositório de concessões.
 				temConcessaoViva: false,
 			}

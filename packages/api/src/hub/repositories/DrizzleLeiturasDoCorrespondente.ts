@@ -706,7 +706,8 @@ export async function documentoEmRevisao(
 			left join usuario a on a.id = d.anexado_por
 			where d.id = ${id} and d.situacao <> 'ENVIANDO'
 			-- O recorte de AcessoAoDocumento: a negociação do documento é dele, ou, sem negociação
-			-- (onboarding), o cliente tem negociação ativa com ele.
+			-- (onboarding), o cliente tem negociação ativa com ele ou a pré-análise aberta dele (task 106.5,
+			-- sem processo: processo_id sai nulo). O teste de DocumentoEmRevisao compara com a regra em TS.
 			and (
 				exists (
 					select 1 from negociacao n where n.id = d.negociacao_id and n.correspondente_id = ${correspondenteId}
@@ -716,6 +717,13 @@ export async function documentoEmRevisao(
 						select 1 from negociacao n
 						where n.cliente_id = d.cliente_id and n.correspondente_id = ${correspondenteId}
 							and n.etapa not in (${ENCERRADAS})
+					)
+				)
+				or (
+					d.negociacao_id is null and exists (
+						select 1 from pre_analise pa
+						where pa.cliente_id = d.cliente_id and pa.correspondente_id = ${correspondenteId}
+							and pa.encerrada_em is null
 					)
 				)
 			)
