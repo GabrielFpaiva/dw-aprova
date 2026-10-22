@@ -349,6 +349,7 @@ export function RotaDoPerfil(): JSX.Element {
 		<Perfil
 			dados={dados.data}
 			aoIr={caminho => void irParaAba(router, caminho)}
+			aoAbrirDocumentos={() => void abrirDocumentos(router)}
 			aoSair={() => void sairAgora.executar()}
 			saindo={sairAgora.ocupado}
 		/>

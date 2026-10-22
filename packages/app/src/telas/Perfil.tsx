@@ -1,7 +1,16 @@
-import { User } from '@phosphor-icons/react'
+import {
+	CaretRight,
+	EnvelopeSimple,
+	FileText,
+	HouseLine,
+	type Icon,
+	IdentificationCard,
+	Phone,
+	Wallet,
+} from '@phosphor-icons/react'
 import type { MeusDados } from '../api/tipos'
+import { BarraDeBaixo } from '../ui/BarraDeBaixo'
 import { Botao } from '../ui/Botao'
-import { TelaDeAba } from '../ui/TelaDeAba'
 
 const RENDA: Record<NonNullable<MeusDados['renda']>['tipo'], string> = {
 	FORMAL: 'Com carteira assinada',
@@ -20,15 +29,28 @@ export function rendaDoPerfil(renda: MeusDados['renda']): string | null {
 	return [tipo, valor].filter(Boolean).join(' · ') || null
 }
 
-/** 22 · Perfil (`zi0KG`), mínimo (task 31, decisão 6): campo nulo some, sem nível e sem análise mensal. */
+const ICONE_DA_LINHA: Record<string, Icon> = {
+	CPF: IdentificationCard,
+	Telefone: Phone,
+	'E-mail': EnvelopeSimple,
+	'Renda informada': Wallet,
+}
+
+/**
+ * 22 · Perfil (`zi0KG`, redesenhado na task 116): o topo `navy-soft` com o nome e a cliente02, o cartão "Seus dados" (campo
+ * nulo some, sem nível e sem análise mensal, task 31 decisão 6), os atalhos e o "Sair". Atalhos para o que já existe
+ * no app; editar dados e notificações ficam fora.
+ */
 export function Perfil({
 	dados,
 	aoIr,
+	aoAbrirDocumentos,
 	aoSair,
 	saindo,
 }: {
 	dados: MeusDados | undefined
 	aoIr: (caminho: string) => void
+	aoAbrirDocumentos: () => void
 	aoSair: () => void
 	saindo: boolean
 }) {
@@ -42,38 +64,76 @@ export function Perfil({
 				]
 			: []
 	).filter((l): l is [string, string] => Boolean(l[1]))
+	const atalhos: { icone: Icon; texto: string; aoTocar: () => void }[] = [
+		{ icone: FileText, texto: 'Meus documentos', aoTocar: aoAbrirDocumentos },
+		{ icone: HouseLine, texto: 'Minha compra', aoTocar: () => aoIr('/minha-compra') },
+	]
 	return (
-		<TelaDeAba titulo="Perfil" aba="perfil" aoIr={aoIr}>
-			<div className="flex flex-1 flex-col gap-3 px-6">
-				<div className="flex items-center gap-3.5">
-					<span className="flex size-16 shrink-0 items-center justify-center rounded-full bg-ph-warm">
-						<User size={20} aria-hidden="true" className="text-ink-mute" />
-					</span>
-					{dados ? (
-						dados.nome && <p className="font-bold text-ink text-secao">{dados.nome}</p>
-					) : (
-						<p aria-busy="true" className="text-apoio text-ink-mute">
-							Carregando seus dados…
-						</p>
-					)}
+		<main className="flex h-full flex-col bg-bg-warm">
+			<header className="topo-seguro shrink-0 rounded-b-topo bg-navy-soft">
+				<div className="relative h-32 overflow-hidden">
+					<div className="absolute top-3 left-6 flex w-5/12 flex-col gap-1.5">
+						{dados ? (
+							dados.nome && <h1 className="font-extrabold text-ink text-titulo-do-dialogo">{dados.nome}</h1>
+						) : (
+							<p aria-busy="true" className="text-apoio text-ink-mute">
+								Carregando seus dados…
+							</p>
+						)}
+						<p className="font-medium text-ink-soft text-nota">Cliente DW</p>
+					</div>
+					<img
+						src="/mascote/cliente-perfil.png"
+						alt=""
+						className="absolute right-0 bottom-0 h-32 w-35 object-contain object-bottom"
+					/>
 				</div>
-				<hr className="border-divider" />
-				<h2 className="font-bold text-ink text-secao">Seus dados</h2>
-				<dl className="flex flex-col divide-y divide-divider">
-					{linhas.map(([rotulo, valor]) => (
-						<div key={rotulo} className="flex items-center justify-between gap-2.5 py-3.25">
-							<dt className="text-corpo text-ink-soft">{rotulo}</dt>
-							<dd className="font-semibold text-corpo text-ink">{valor}</dd>
-						</div>
-					))}
-				</dl>
-				<div className="flex-1" />
-				<div className="pb-4">
+			</header>
+			<div data-rola className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 pt-4 pb-3">
+				{linhas.length > 0 && (
+					<section className="rounded-cartao bg-surface px-4.5 py-4 shadow-cartao">
+						<h2 className="font-bold text-campo text-ink">Seus dados</h2>
+						<dl className="mt-0.5 flex flex-col divide-y divide-divider">
+							{linhas.map(([rotulo, valor]) => {
+								const Icone = ICONE_DA_LINHA[rotulo]
+								return (
+									<div key={rotulo} className="flex items-center gap-3.5 py-2">
+										<Icone size={24} aria-hidden="true" className="shrink-0 text-green-dark" />
+										<div className="flex min-w-0 flex-1 flex-col gap-px">
+											<dt className="font-medium text-ink-mute text-legenda">{rotulo}</dt>
+											<dd className="font-semibold text-corpo text-ink">{valor}</dd>
+										</div>
+									</div>
+								)
+							})}
+						</dl>
+					</section>
+				)}
+				<section className="rounded-cartao bg-surface px-4.5 py-4 shadow-cartao">
+					<h2 className="font-bold text-campo text-ink">Atalhos</h2>
+					<ul className="mt-0.5 flex flex-col divide-y divide-divider">
+						{atalhos.map(({ icone: Icone, texto, aoTocar }) => (
+							<li key={texto}>
+								<button
+									type="button"
+									onClick={aoTocar}
+									className="flex w-full items-center gap-3.5 py-2.5 text-left"
+								>
+									<Icone size={24} aria-hidden="true" className="shrink-0 text-green-dark" />
+									<span className="flex-1 font-semibold text-corpo text-ink">{texto}</span>
+									<CaretRight weight="bold" size={22} aria-hidden="true" className="shrink-0 text-ink-mute" />
+								</button>
+							</li>
+						))}
+					</ul>
+				</section>
+				<div className="mt-auto pt-1">
 					<Botao variante="secundario" ocupado={saindo} onClick={aoSair}>
 						Sair
 					</Botao>
 				</div>
 			</div>
-		</TelaDeAba>
+			<BarraDeBaixo ativa="perfil" aoIr={aoIr} />
+		</main>
 	)
 }
