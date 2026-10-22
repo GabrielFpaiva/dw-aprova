@@ -22600,16 +22600,16 @@
       ]
     },
     {
-      "type": "frame",
-      "id": "t72xN7",
-      "x": 3600,
-      "y": 6200,
-      "name": "05B · Tipo de renda",
-      "clip": true,
       "width": 390,
+      "x": 3600,
+      "clip": true,
       "height": 844,
       "fill": "$bg-warm",
+      "name": "05B · Tipo de renda",
       "layout": "vertical",
+      "y": 6200,
+      "id": "t72xN7",
+      "type": "frame",
       "children": [
         {
           "id": "h4pUr",
@@ -22637,7 +22637,7 @@
           "name": "Conteudo",
           "width": "fill_container",
           "layout": "vertical",
-          "gap": 16,
+          "gap": 12,
           "padding": [
             8,
             24,
@@ -22651,7 +22651,7 @@
               "ref": "FGAGQ",
               "name": "Mascote — pose renda",
               "width": 342,
-              "height": 170
+              "height": 84
             },
             {
               "type": "text",
@@ -22679,6 +22679,63 @@
               "fontFamily": "$font",
               "fontSize": 20,
               "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "B1rrWV",
+              "name": "Campo — Seu estado civil",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 8,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "hsNB8",
+                  "name": "Rotulo",
+                  "fill": "$ink-soft",
+                  "content": "Seu estado civil",
+                  "fontFamily": "$font",
+                  "fontSize": 15,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "frame",
+                  "id": "d7VFX",
+                  "name": "Caixa",
+                  "width": "fill_container",
+                  "height": 60,
+                  "fill": "$surface-warm",
+                  "cornerRadius": 14,
+                  "padding": [
+                    0,
+                    16
+                  ],
+                  "justifyContent": "space_between",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "OPBHM",
+                      "name": "Valor",
+                      "fill": "$ink",
+                      "content": "Solteiro(a)",
+                      "fontFamily": "$font",
+                      "fontSize": 18,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "AlOMb",
+                      "name": "Abrir",
+                      "width": 22,
+                      "height": 22,
+                      "icon": "caret-down-bold",
+                      "library": "phosphor",
+                      "fill": "$ink-mute"
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },
@@ -31964,6 +32021,415 @@
               "fontFamily": "$font",
               "fontSize": 16,
               "fontWeight": "700"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "ya6Df",
+      "x": 2202,
+      "y": 8104,
+      "name": "20.1 · Meus documentos — falta o estado civil",
+      "clip": true,
+      "width": 390,
+      "height": 844,
+      "fill": "$bg-warm",
+      "layout": "vertical",
+      "children": [
+        {
+          "id": "T403kU",
+          "type": "ref",
+          "ref": "lvr9N",
+          "name": "Status Bar",
+          "width": "fill_container",
+          "fill": "$bg-warm"
+        },
+        {
+          "id": "w3B7Ur",
+          "type": "ref",
+          "ref": "Z3qyw",
+          "name": "App Bar",
+          "width": "fill_container",
+          "descendants": {
+            "sk7Mo": {
+              "content": "Minha compra"
+            }
+          }
+        },
+        {
+          "type": "frame",
+          "id": "m8vsZ",
+          "name": "Conteudo",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 12,
+          "padding": [
+            4,
+            24,
+            0,
+            24
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "Zqk5N",
+              "name": "Titulo",
+              "fill": "$ink",
+              "content": "Meus documentos",
+              "lineHeight": 1.15,
+              "fontFamily": "$font",
+              "fontSize": 30,
+              "fontWeight": "700",
+              "letterSpacing": -0.6
+            },
+            {
+              "type": "text",
+              "id": "S6hc8",
+              "name": "Apoio",
+              "fill": "$ink-soft",
+              "textGrowth": "fixed-width",
+              "width": "fill_container",
+              "content": "O que a sua compra ainda pede, e o que você já mandou.",
+              "lineHeight": 1.45,
+              "fontFamily": "$font",
+              "fontSize": 16,
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "E5pdEw",
+              "name": "Cartao — estado civil",
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": 16,
+              "stroke": "$divider",
+              "strokeWidth": 2,
+              "strokeAlignment": "inner",
+              "layout": "vertical",
+              "gap": 12,
+              "padding": 16,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "t1if4",
+                  "name": "Pedido",
+                  "fill": "$ink",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Falta o seu estado civil",
+                  "lineHeight": 1.25,
+                  "fontFamily": "$font",
+                  "fontSize": 17,
+                  "fontWeight": "700"
+                },
+                {
+                  "type": "text",
+                  "id": "vSgYq",
+                  "name": "Apoio",
+                  "fill": "$ink-soft",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "É ele que diz qual certidão a sua compra pede.",
+                  "lineHeight": 1.45,
+                  "fontFamily": "$font",
+                  "fontSize": 15,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "leULs",
+                  "name": "Campo — Estado civil",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "LiHlm",
+                      "name": "Rotulo",
+                      "fill": "$ink-soft",
+                      "content": "Estado civil",
+                      "fontFamily": "$font",
+                      "fontSize": 15,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "XlO3k",
+                      "name": "Caixa",
+                      "width": "fill_container",
+                      "height": 60,
+                      "fill": "$surface-warm",
+                      "cornerRadius": 14,
+                      "padding": [
+                        0,
+                        16
+                      ],
+                      "justifyContent": "space_between",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "cNmQs",
+                          "name": "Valor",
+                          "fill": "$ink-mute",
+                          "content": "Escolha",
+                          "fontFamily": "$font",
+                          "fontSize": 18,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "icon",
+                          "id": "RWvEs",
+                          "name": "Abrir",
+                          "width": 22,
+                          "height": 22,
+                          "icon": "caret-down-bold",
+                          "library": "phosphor",
+                          "fill": "$ink-mute"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "AvSEi",
+                  "type": "ref",
+                  "ref": "YNOPv",
+                  "name": "Botao Salvar",
+                  "width": "fill_container",
+                  "height": 48,
+                  "descendants": {
+                    "FBgdH": {
+                      "content": "Salvar estado civil",
+                      "fontSize": 16
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "vZkwV",
+              "name": "Cartao",
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": 16,
+              "stroke": "$divider",
+              "strokeWidth": 2,
+              "strokeAlignment": "inner",
+              "layout": "vertical",
+              "gap": 12,
+              "padding": 16,
+              "children": [
+                {
+                  "id": "W7krqG",
+                  "type": "ref",
+                  "ref": "cX8y8",
+                  "name": "Doc — Extrato bancário",
+                  "width": "fill_container",
+                  "stroke": "#00000000",
+                  "padding": 0,
+                  "fill": "#00000000",
+                  "descendants": {
+                    "UBQtV": {
+                      "fill": "$surface-warm"
+                    },
+                    "TTMRZ": {
+                      "fill": "$ink-soft",
+                      "icon": "file-text"
+                    },
+                    "qdDrA": {
+                      "content": "Extrato bancário"
+                    },
+                    "Y9IvyR": {
+                      "content": "Falta enviar",
+                      "fill": "$ink-soft"
+                    },
+                    "kUjj1": {
+                      "enabled": false
+                    }
+                  }
+                },
+                {
+                  "id": "ubZJL",
+                  "type": "ref",
+                  "ref": "YNOPv",
+                  "name": "Botao Enviar",
+                  "width": "fill_container",
+                  "height": 48,
+                  "descendants": {
+                    "FBgdH": {
+                      "content": "Enviar",
+                      "fontSize": 16
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "Q5DJ3P",
+              "name": "Cartao",
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": 16,
+              "stroke": "$divider",
+              "strokeWidth": 2,
+              "strokeAlignment": "inner",
+              "layout": "vertical",
+              "gap": 12,
+              "padding": 16,
+              "children": [
+                {
+                  "id": "Egd6p",
+                  "type": "ref",
+                  "ref": "cX8y8",
+                  "name": "Doc — Comprovante de residência",
+                  "width": "fill_container",
+                  "stroke": "#00000000",
+                  "padding": 0,
+                  "fill": "#00000000",
+                  "descendants": {
+                    "UBQtV": {
+                      "fill": "$warn-soft"
+                    },
+                    "TTMRZ": {
+                      "fill": "$warn-text",
+                      "icon": "file-warning"
+                    },
+                    "qdDrA": {
+                      "content": "Comprovante de residência"
+                    },
+                    "Y9IvyR": {
+                      "content": "Precisa enviar de novo",
+                      "fill": "$warn-text"
+                    },
+                    "kUjj1": {
+                      "enabled": false
+                    }
+                  }
+                },
+                {
+                  "type": "text",
+                  "id": "h9aBzW",
+                  "name": "Motivo",
+                  "fill": "$ink-soft",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Seu corretor explica o motivo.",
+                  "lineHeight": 1.45,
+                  "fontFamily": "$font",
+                  "fontSize": 15,
+                  "fontWeight": "normal"
+                },
+                {
+                  "id": "VTqkV",
+                  "type": "ref",
+                  "ref": "YNOPv",
+                  "name": "Botao Enviar de novo",
+                  "width": "fill_container",
+                  "height": 48,
+                  "descendants": {
+                    "FBgdH": {
+                      "content": "Enviar de novo",
+                      "fontSize": 16
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "n8MPv4",
+              "name": "Cartao",
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": 16,
+              "stroke": "$divider",
+              "strokeWidth": 2,
+              "strokeAlignment": "inner",
+              "layout": "vertical",
+              "gap": 12,
+              "padding": 16,
+              "children": [
+                {
+                  "id": "jOqpN",
+                  "type": "ref",
+                  "ref": "cX8y8",
+                  "name": "Doc — Contracheque",
+                  "width": "fill_container",
+                  "stroke": "#00000000",
+                  "padding": 0,
+                  "fill": "#00000000",
+                  "descendants": {
+                    "UBQtV": {
+                      "fill": "$navy-soft"
+                    },
+                    "TTMRZ": {
+                      "fill": "$navy",
+                      "icon": "file-text"
+                    },
+                    "qdDrA": {
+                      "content": "Contracheque"
+                    },
+                    "Y9IvyR": {
+                      "content": "Em revisão",
+                      "fill": "$navy"
+                    },
+                    "kUjj1": {
+                      "enabled": false
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "yywrE",
+              "name": "Cartao",
+              "width": "fill_container",
+              "fill": "$surface",
+              "cornerRadius": 16,
+              "stroke": "$divider",
+              "strokeWidth": 2,
+              "strokeAlignment": "inner",
+              "layout": "vertical",
+              "gap": 12,
+              "padding": 16,
+              "children": [
+                {
+                  "id": "CaOv0",
+                  "type": "ref",
+                  "ref": "cX8y8",
+                  "name": "Doc — Contracheque",
+                  "width": "fill_container",
+                  "stroke": "#00000000",
+                  "padding": 0,
+                  "fill": "#00000000",
+                  "descendants": {
+                    "UBQtV": {
+                      "fill": "$green-soft"
+                    },
+                    "TTMRZ": {
+                      "fill": "$green-dark",
+                      "icon": "file-check"
+                    },
+                    "qdDrA": {
+                      "content": "Contracheque"
+                    },
+                    "Y9IvyR": {
+                      "content": "Aprovado",
+                      "fill": "$green-dark"
+                    },
+                    "kUjj1": {
+                      "enabled": false
+                    }
+                  }
+                }
+              ]
             }
           ]
         }

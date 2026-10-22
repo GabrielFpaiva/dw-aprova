@@ -121,6 +121,14 @@ describe('criarApi', () => {
 		])
 	})
 
+	it('o estado civil vai por PUT em /cliente/estado-civil (task 106, D)', async () => {
+		const { api, pedidos } = apiQueAnota()
+		await api.declararEstadoCivil({ estadoCivil: 'CASADO' })
+		expect(pedidos).toEqual([
+			{ url: 'http://api/cliente/estado-civil', metodo: 'PUT', corpo: { estadoCivil: 'CASADO' } },
+		])
+	})
+
 	it('a pré-aprovação: a renda, o documento da entrada pelo tipo, a análise e a conta (frente 4)', async () => {
 		const { api, pedidos } = apiQueAnota()
 		await api.informarRenda({ tipo: 'FORMAL' })

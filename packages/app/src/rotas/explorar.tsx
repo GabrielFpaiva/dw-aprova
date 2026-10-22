@@ -83,8 +83,9 @@ export function RotaDoExplorar(): JSX.Element {
 	const [busca, setBusca] = useState('')
 	const vitrine = useQuery({ queryKey: CHAVES.vitrine, queryFn: () => api.vitrine() })
 	const jornada = useQuery({ queryKey: CHAVES.jornada, queryFn: () => api.obterJornada() })
-	if (vitrine.error) throw vitrine.error
-	if (jornada.error) throw jornada.error
+	// só sem dado: com dado em cache, a releitura que falhou não derruba a tela (o "Tentar de novo" não a reergueria)
+	if (vitrine.error && !vitrine.data) throw vitrine.error
+	if (jornada.error && !jornada.data) throw jornada.error
 	const faixa = jornada.data ? faixaDoExplorar(jornada.data) : null
 	const acaoDaFaixa = (f: typeof faixa): (() => void) | undefined => {
 		if (f === 'CONFIRME_A_IDENTIDADE') return () => void abrirIdentidade(router)
@@ -120,7 +121,7 @@ export function RotaDoImovel(): JSX.Element {
 	const id = useIdDoImovel()
 	const imovel = useQuery({ queryKey: CHAVES.imovel(id), queryFn: () => api.obterEmpreendimento(id) })
 	const vitrine = useQuery({ queryKey: CHAVES.vitrine, queryFn: () => api.vitrine() })
-	if (imovel.error) throw erroDoImovel(imovel.error)
+	if (imovel.error && !imovel.data) throw erroDoImovel(imovel.error)
 	const item = (vitrine.data?.empreendimentos ?? []).find(i => i.id === id)
 	return (
 		<Detalhe
