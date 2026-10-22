@@ -43,6 +43,7 @@ export function Comprovante({
 						titulo="Enviar foto"
 						apoio="Tirar agora ou usar a galeria"
 						ocupado={ocupado}
+						andamento="Enviando…"
 						aoTocar={aoEnviarFoto}
 					/>
 					<OpcaoGrande
@@ -50,6 +51,7 @@ export function Comprovante({
 						titulo="Enviar arquivo"
 						apoio="Um PDF salvo no celular"
 						ocupado={ocupado}
+						andamento="Enviando…"
 						aoTocar={aoEnviarArquivo}
 					/>
 				</>
@@ -58,7 +60,12 @@ export function Comprovante({
 			<div className="flex flex-col gap-4 px-6 pt-3.5">
 				<Titulo menor>Comprovante de residência</Titulo>
 				<Apoio>Uma conta dos últimos três meses, com o seu endereço.</Apoio>
-				<CartaoDeDocumento nome="Comprovante de residência" situacao="Enviar" tom="falta" ocupado={ocupado} />
+				<CartaoDeDocumento
+					nome="Comprovante de residência"
+					situacao="Com o seu nome e endereço"
+					tom="falta"
+					fim="nenhum"
+				/>
 				<h2 className="font-bold text-campo text-ink leading-item">Serve qualquer uma destas</h2>
 				<div className="flex flex-col gap-2.5">
 					<Dica icone={Droplet}>Conta de água</Dica>
