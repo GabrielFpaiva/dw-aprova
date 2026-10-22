@@ -11,6 +11,7 @@ import { filtrarPorBairro } from '../lib/busca'
 import { cliqueSimples } from '../lib/clique'
 import { type FaixaDoExplorar, TEXTO_DA_FAIXA } from '../lib/faixa'
 import { contagemDeImoveis, resumoDoCartao } from '../lib/imovel'
+import { FRASE_DO_DESENHO, useDigitacao } from '../lib/saudacao'
 import { Aviso } from '../ui/Aviso'
 import { BarraDeBaixo } from '../ui/BarraDeBaixo'
 import { Foto } from '../ui/Foto'
@@ -30,6 +31,37 @@ type Props = {
 	aoAbrir: (id: string) => void
 	/** A troca de aba pela barra de baixo (task 31). */
 	aoIrPara: (caminho: string) => void
+	/**
+	 * A saudação do topo (task 114): o primeiro nome do cadastro (nulo para quem entrou pelo app), a frase desta
+	 * abertura e se ela aparece digitada. Sem ela, a do desenho, parada: a das stories medidas na régua.
+	 */
+	saudacao?: { nome: string | null; frase: string; digitar: boolean }
+}
+
+const SAUDACAO_DO_DESENHO = { nome: null, frase: FRASE_DO_DESENHO, digitar: false }
+
+/**
+ * "Olá, Ana!" e a frase, letra por letra, com o cursor piscando. O leitor de tela lê a saudação inteira de uma vez
+ * (`sr-only`), e a digitada é só da tela. A frase inteira fica invisível por baixo, guardando o lugar: a altura não pula
+ * a cada linha nova, e parada a tela é a mesma do desenho.
+ */
+function Saudacao({ nome, frase, digitar }: { nome: string | null; frase: string; digitar: boolean }) {
+	const { letras, cursor } = useDigitacao(frase, digitar)
+	const ola = nome ? `Olá, ${nome}!` : 'Olá!'
+	return (
+		<h1 className="font-extrabold text-boas-vindas text-ink">
+			<span className="sr-only">{`${ola} ${frase}`}</span>
+			<span aria-hidden="true" className="relative block">
+				<span className="invisible">{`${ola} ${frase}`}</span>
+				<span className="absolute inset-0">
+					{`${ola} ${frase.slice(0, letras)}`}
+					{cursor && (
+						<span className="cursor-da-saudacao ml-0.5 inline-block h-7 w-0.75 align-text-bottom bg-ink" />
+					)}
+				</span>
+			</span>
+		</h1>
+	)
 }
 
 /** O ícone, o tom e a ação de cada faixa, como no pen: `b5q7L`, `pTiTg`, `t29Pre`, `c3IGs` e `hD8oM`. */
@@ -47,11 +79,20 @@ const DESENHO_DA_FAIXA: Record<
 export const caminhoDoImovel = (id: string) => `/imoveis/${encodeURIComponent(id)}`
 
 /**
- * 13 · Explorar (`m4I76`, com o topo colorido da task 109) e as variantes com a faixa (`b5q7L`, `pTiTg`, `t29Pre`, `c3IGs`, `hD8oM`): a saudação sem nome (o cadastro não tem), a busca por
+ * 13 · Explorar (`m4I76`, com o topo colorido da task 109) e as variantes com a faixa (`b5q7L`, `pTiTg`, `t29Pre`, `c3IGs`, `hD8oM`): a saudação (com o nome quando o cadastro tem, e a frase digitada da task 114), a busca por
  * bairro e a lista de cartões de largura cheia, sem preço, estágio nem selo (a vitrine não traz nenhum, Ruling da PR
  * B). O cabeçalho e a busca ficam; a lista rola por baixo deles, até a barra de baixo.
  */
-export function Explorar({ itens, busca, aoBuscar, faixa, aoAgirNaFaixa, aoAbrir, aoIrPara }: Props) {
+export function Explorar({
+	itens,
+	busca,
+	aoBuscar,
+	faixa,
+	aoAgirNaFaixa,
+	aoAbrir,
+	aoIrPara,
+	saudacao = SAUDACAO_DO_DESENHO,
+}: Props) {
 	const visiveis = itens ? filtrarPorBairro(itens, busca) : []
 	const buscando = busca.trim() !== ''
 	return (
@@ -60,7 +101,7 @@ export function Explorar({ itens, busca, aoBuscar, faixa, aoAgirNaFaixa, aoAbrir
 				<div className="topo-seguro rounded-b-topo bg-green-soft">
 					<div className="relative h-58.5 overflow-hidden">
 						<div className="absolute top-2 left-6 flex w-5/12 flex-col gap-2">
-							<h1 className="font-extrabold text-boas-vindas text-ink">Olá! Qual será o seu lar?</h1>
+							<Saudacao {...saudacao} />
 							<p className="font-medium text-ink-soft text-nota leading-aviso">
 								Imóveis da DW com parcela que cabe no bolso.
 							</p>
