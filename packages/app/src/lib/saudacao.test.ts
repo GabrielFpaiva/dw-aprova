@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 import {
 	escolherFrase,
+	esquecerAbertura,
 	type FaixaDoDia,
 	FRASE_DO_DESENHO,
 	FRASES_DA_SAUDACAO,
 	faixaDoDia,
+	fraseDestaAbertura,
 	primeiroNome,
 	quadroDaDigitacao,
 } from './saudacao'
@@ -86,5 +88,48 @@ describe('a digitação, quadro a quadro', () => {
 		expect(quadroDaDigitacao(texto, 100).cursor).toBe(true)
 		expect(quadroDaDigitacao(texto, fim + 2_000).cursor).toBe(true)
 		expect(quadroDaDigitacao(texto, fim + 2_500).cursor).toBe(false)
+	})
+})
+
+describe('a frase desta abertura do app', () => {
+	const aparelho = (inicial: string | null = null) => {
+		let guardada = inicial
+		return {
+			getItem: () => guardada,
+			setItem: (_: string, valor: string) => {
+				guardada = valor
+			},
+			lida: () => guardada,
+		}
+	}
+	const as9h = new Date(2026, 9, 22, 9, 0)
+
+	it('sorteia uma vez por abertura: a segunda chamada devolve a mesma', () => {
+		esquecerAbertura()
+		const guardado = aparelho()
+		const primeira = fraseDestaAbertura(as9h, guardado)
+		expect(FRASES_DA_SAUDACAO.manha).toContain(primeira)
+		expect(fraseDestaAbertura(new Date(2026, 9, 22, 20, 0), guardado)).toBe(primeira)
+		expect(guardado.lida()).toBe(primeira)
+	})
+
+	it('não repete a da abertura anterior, guardada no aparelho', () => {
+		for (const anterior of FRASES_DA_SAUDACAO.manha) {
+			esquecerAbertura()
+			expect(fraseDestaAbertura(as9h, aparelho(anterior))).not.toBe(anterior)
+		}
+	})
+
+	it('sem o armazenamento do aparelho (bloqueado), sorteia do mesmo jeito', () => {
+		esquecerAbertura()
+		const quebrado = {
+			getItem: (): string | null => {
+				throw new Error('bloqueado')
+			},
+			setItem: () => {
+				throw new Error('bloqueado')
+			},
+		}
+		expect(FRASES_DA_SAUDACAO.manha).toContain(fraseDestaAbertura(as9h, quebrado))
 	})
 })

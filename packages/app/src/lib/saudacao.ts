@@ -143,3 +143,58 @@ export function useDigitacao(texto: string, digitar: boolean): { letras: number;
 	}, [texto, ligada])
 	return ligada ? quadroDaDigitacao(texto, decorrido) : { letras: texto.length, cursor: false }
 }
+
+/** A frase da última abertura, no aparelho: a próxima abertura não a repete. */
+const CHAVE_DA_ULTIMA_FRASE = 'dw.saudacao'
+
+type Guardado = Pick<Storage, 'getItem' | 'setItem'>
+
+function guardadoDoAparelho(): Guardado | null {
+	try {
+		return typeof window === 'undefined' ? null : window.localStorage
+	} catch {
+		return null
+	}
+}
+
+let fraseDaAbertura: string | null = null
+let jaDigitada = false
+
+/**
+ * A frase desta abertura do app: sorteada uma vez, na faixa da hora em que o app abriu, sem repetir a da abertura
+ * anterior. O armazenamento bloqueado (navegação privada) só tira o "não repetir".
+ */
+export function fraseDestaAbertura(
+	agora = new Date(),
+	guardado: Guardado | null = guardadoDoAparelho(),
+): string {
+	if (fraseDaAbertura) return fraseDaAbertura
+	let anterior: string | null = null
+	try {
+		anterior = guardado?.getItem(CHAVE_DA_ULTIMA_FRASE) ?? null
+	} catch {}
+	const frase = escolherFrase(faixaDoDia(agora.getHours()), { anterior })
+	try {
+		guardado?.setItem(CHAVE_DA_ULTIMA_FRASE, frase)
+	} catch {}
+	fraseDaAbertura = frase
+	return frase
+}
+
+/**
+ * Digitada só na primeira vez que aparece nesta abertura: voltar à aba Explorar mostra a frase inteira. A marca vai no
+ * efeito, depois da montagem, e não no estado inicial, que o `StrictMode` calcula duas vezes.
+ */
+export function useDigitarUmaVez(): boolean {
+	const [digitar] = useState(() => !jaDigitada)
+	useEffect(() => {
+		jaDigitada = true
+	}, [])
+	return digitar
+}
+
+/** Para os testes: esquece a abertura, como se o app abrisse de novo. */
+export function esquecerAbertura(): void {
+	fraseDaAbertura = null
+	jaDigitada = false
+}
