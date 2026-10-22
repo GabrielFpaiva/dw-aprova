@@ -2,7 +2,7 @@ import { TipoRenda } from '@cliente/enums'
 import { MAIOR_RENDA_EM_CENTAVOS, RendaDeclarada } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
-import { EstadoJornada, TelaId } from '@jornada/enums'
+import { ACEITAM_RENDA, EstadoJornada, TelaId } from '@jornada/enums'
 import type { ApplicationErrors, DomainErrors } from '@jornada/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
@@ -21,12 +21,6 @@ export const InformarRendaOutputSchema = z.object({
 	estado: z.enum(EstadoJornada),
 	telaAtual: z.enum(TelaId),
 })
-
-const ACEITAM_RENDA: ReadonlySet<EstadoJornada> = new Set([
-	EstadoJornada.IDENTIDADE_CONFIRMADA,
-	EstadoJornada.TIPO_RENDA_ESCOLHIDO,
-	EstadoJornada.DOCUMENTOS_PENDENTES,
-])
 
 /**
  * A 05B · Tipo de renda (task 29, frente 4): o cliente declara a renda. A renda é do cliente

@@ -1,10 +1,16 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
-import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+	MutationCache,
+	onlineManager,
+	QueryCache,
+	QueryClient,
+	QueryClientProvider,
+} from '@tanstack/react-query'
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import type { Cofre } from '../api/cofre'
-import { ErroDaApi } from '../api/erros'
+import { ErroDaApi, ErroDeRede } from '../api/erros'
 import type { Api } from '../api/rotasDaApi'
 import { Sessao } from '../api/sessao'
 import { CHAVES, type Contexto } from '../contexto'
@@ -34,7 +40,11 @@ afterAll(async () => {
 	await new Promise(r => setTimeout(r, 50))
 	GlobalRegistrator.unregister()
 })
-afterEach(() => fluxo.zerar())
+afterEach(() => {
+	fluxo.zerar()
+	// o "sem rede" de um teste que vazasse pausaria as queries dos seguintes
+	onlineManager.setOnline(true)
+})
 
 const semSessao: Cofre = { ler: async () => null, gravar: async () => {}, apagar: async () => {} }
 const comSessao: Cofre = { ler: async () => 'r1', gravar: async () => {}, apagar: async () => {} }
@@ -292,13 +302,20 @@ describe('EnvioDeArquivo', () => {
  * Monta o app numa rota, com sessão, a API de mentira e o que mais o contexto precisar (frente 4). O `QueryClient` é
  * o do `main.tsx`: a sessão que cai, numa leitura ou numa escrita, leva à abertura com o aviso (J5).
  */
-async function montar(api: Api, caminho: string, extra: Partial<Contexto> = {}) {
+async function montar(
+	api: Api,
+	caminho: string,
+	extra: Partial<Contexto> = {},
+	/** O que o cache já tem antes de a rota montar (a leitura que outra rota deixou em erro, por exemplo). */
+	antes?: (queryClient: QueryClient) => Promise<void>,
+) {
 	const aoErro = (erro: unknown) => aoErroDeSessao(erro)
 	const queryClient = new QueryClient({
 		queryCache: new QueryCache({ onError: aoErro }),
 		mutationCache: new MutationCache({ onError: aoErro }),
 		defaultOptions: { queries: { retry: false } },
 	})
+	await antes?.(queryClient)
 	const router = criarRouterDoApp(
 		{
 			queryClient,
@@ -342,6 +359,40 @@ const caixaPorTexto = (texto: RegExp) =>
 		texto.test(c.closest('label')?.textContent ?? ''),
 	) as HTMLInputElement | undefined
 const naTela = (texto: string) => document.body.textContent?.includes(texto)
+/**
+ * Vigia o DOM desde agora: `visto()` diz se algum `role="alert"` chegou a ter o texto, mesmo que tenha saído antes da
+ * próxima olhada (o aviso de um RTT não escapa entre duas esperas).
+ */
+function vigiarAlerta(texto: string) {
+	let visto = false
+	const olhar = () => {
+		if ([...document.querySelectorAll('[role="alert"]')].some(a => a.textContent?.includes(texto)))
+			visto = true
+	}
+	const observador = new MutationObserver(olhar)
+	observador.observe(document.body, { childList: true, subtree: true, characterData: true })
+	olhar()
+	return {
+		visto: () => {
+			olhar()
+			return visto
+		},
+		parar: () => observador.disconnect(),
+	}
+}
+/** O botão de uma opção de renda da 05B, pelo título (o texto do botão traz o apoio junto). */
+const opcaoDeRenda = (titulo: string) =>
+	[...document.querySelectorAll('button')].find(b => b.textContent?.includes(titulo)) as
+		| HTMLButtonElement
+		| undefined
+/** Escolhe no campo "Seu estado civil" como a pessoa: troca o valor do `select` e dispara o `change`. */
+async function escolherEstadoCivil(valor: string) {
+	const campo = (await esperarAte(() => document.querySelector('select'))) as HTMLSelectElement
+	campo.value = valor
+	campo.dispatchEvent(new Event('change', { bubbles: true }))
+	// a tela relê o que a escolha libera: o toque na renda de um clique ainda "bloqueado" seria ignorado
+	await esperarAte(() => opcaoDeRenda('As duas')?.getAttribute('aria-disabled') !== 'true')
+}
 
 describe('identidade (frente 4)', () => {
 	let desmontar: (() => Promise<void>) | undefined
@@ -643,8 +694,15 @@ describe('identidade (frente 4)', () => {
 })
 
 describe('as abas da 31 (Minha compra e Perfil)', () => {
-	async function montarEm(caminho: string, api: Api, cofre: Cofre = comSessao) {
+	async function montarEm(
+		caminho: string,
+		api: Api,
+		cofre: Cofre = comSessao,
+		/** O que o cache já tem antes de a rota montar (a lista que outra visita deixou em erro, por exemplo). */
+		antes?: (queryClient: QueryClient) => Promise<void>,
+	) {
 		const queryClient = new QueryClient()
+		await antes?.(queryClient)
 		const router = criarRouterDoApp(
 			{ queryClient, sessao: new Sessao(cofre, async () => ({ token: 't', refreshToken: 'r' })), api },
 			{ history: createMemoryHistory({ initialEntries: [caminho] }) },
@@ -665,6 +723,135 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 		}
 		return { raiz, router, queryClient, desmontar }
 	}
+
+	/** Review 2 da D (classe): query com dado em cache cuja releitura falha não lança no render; o dado fica na tela. */
+	it('o explorar com dado em cache, cuja releitura da vitrine e da jornada falha, segue com o dado', async () => {
+		let derruba = false
+		const api = {
+			obterJornada: async () => {
+				if (derruba) throw new ErroDaApi(500, 'ERRO_INTERNO')
+				return { estado: 'CONTA_CRIADA', telaAtual: '13-explorar' }
+			},
+			vitrine: async () => {
+				if (derruba) throw new ErroDaApi(500, 'ERRO_INTERNO')
+				return {
+					empreendimentos: [
+						{
+							id: 'e1',
+							nome: 'Residencial Jardim Sul',
+							bairro: 'Mangabeira',
+							cidade: 'João Pessoa',
+							uf: 'PB',
+							fotos: [],
+							quartos: { de: 2, ate: 3 },
+							metragem: { de: 40, ate: 55 },
+						},
+					],
+				}
+			},
+		} as unknown as Api
+		const { raiz, queryClient, desmontar } = await montarEm('/explorar', api)
+		try {
+			await esperarAte(() => raiz.textContent?.includes('Residencial Jardim Sul'))
+			derruba = true
+			await queryClient
+				.fetchQuery({ queryKey: CHAVES.vitrine, queryFn: () => api.vitrine(), staleTime: 0, retry: false })
+				.catch(() => {})
+			await queryClient
+				.fetchQuery({
+					queryKey: CHAVES.jornada,
+					queryFn: () => api.obterJornada(),
+					staleTime: 0,
+					retry: false,
+				})
+				.catch(() => {})
+			await assentar()
+			expect(queryClient.getQueryState(CHAVES.vitrine)?.status).toBe('error')
+			expect(queryClient.getQueryState(CHAVES.jornada)?.status).toBe('error')
+			expect(raiz.textContent).toContain('Residencial Jardim Sul')
+		} finally {
+			await desmontar()
+		}
+	})
+
+	it('a 04H sem motivo com a última sessão em cache, cuja releitura falha, segue com o dado', async () => {
+		let derruba = false
+		const api = {
+			obterJornada: async () => ({ estado: 'FACE_FALHOU', telaAtual: '04H-face-nao-deu-certo' }),
+			vitrine: async () => ({ empreendimentos: [] }),
+			consultarSessaoDeIdentidade: async () => {
+				if (derruba) throw new ErroDaApi(503, 'PROVA_DE_VIDA_INDISPONIVEL')
+				return { situacao: 'DOCUMENTO_NAO_CONFIRMADO' }
+			},
+		} as unknown as Api
+		const { raiz, queryClient, desmontar } = await montarEm('/identidade/nao-confirmada', api)
+		try {
+			await esperarAte(() => raiz.textContent?.includes('Não conseguimos ler seu documento'))
+			derruba = true
+			await queryClient
+				.fetchQuery({
+					queryKey: [...CHAVES.identidade, 'ultima'],
+					queryFn: () => api.consultarSessaoDeIdentidade(),
+					staleTime: 0,
+					retry: false,
+				})
+				.catch(() => {})
+			await assentar()
+			expect(queryClient.getQueryState([...CHAVES.identidade, 'ultima'])?.status).toBe('error')
+			expect(raiz.textContent).toContain('Não conseguimos ler seu documento')
+		} finally {
+			await desmontar()
+		}
+	})
+
+	it('o detalhe do imóvel com dado em cache, cuja releitura falha, segue com o dado', async () => {
+		let derruba = false
+		const api = {
+			obterEmpreendimento: async () => {
+				if (derruba) throw new ErroDaApi(500, 'ERRO_INTERNO')
+				return {
+					empreendimento: {
+						id: 'e1',
+						nome: 'Residencial Jardim Sul',
+						endereco: {
+							logradouro: 'Rua A',
+							numero: '1',
+							bairro: 'Mangabeira',
+							cidade: 'João Pessoa',
+							uf: 'PB',
+							cep: '58000000',
+						},
+						descricao: 'Um prédio.',
+						caracteristicas: [],
+						galeria: [],
+						galeriaChaves: [],
+						publicado: true,
+						valor: null,
+					},
+				}
+			},
+			obterJornada: async () => ({ estado: 'CONTA_CRIADA', telaAtual: '13-explorar' }),
+			vitrine: async () => ({ empreendimentos: [] }),
+		} as unknown as Api
+		const { raiz, queryClient, desmontar } = await montarEm('/imoveis/e1', api)
+		try {
+			await esperarAte(() => raiz.textContent?.includes('Residencial Jardim Sul'))
+			derruba = true
+			await queryClient
+				.fetchQuery({
+					queryKey: CHAVES.imovel('e1'),
+					queryFn: () => api.obterEmpreendimento('e1'),
+					staleTime: 0,
+					retry: false,
+				})
+				.catch(() => {})
+			await assentar()
+			expect(queryClient.getQueryState(CHAVES.imovel('e1'))?.status).toBe('error')
+			expect(raiz.textContent).toContain('Residencial Jardim Sul')
+		} finally {
+			await desmontar()
+		}
+	})
 
 	it('a Minha compra sem negociação mostra o interesse enviado, com a aba marcada', async () => {
 		const api = {
@@ -741,7 +928,12 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 		}
 		const FALTA = { tipo: 'CERTIDAO_NASCIMENTO', situacao: 'FALTA', documentoId: null, enviaPeloApp: true }
 		const naoAchou = (codigo: string) => () => Promise.reject(new ErroDaApi(404, codigo))
+		// a 20.1 lê a jornada pelo estado civil (task 106, D); sem a chave, é a API de antes e nada aparece
+		const semEstadoCivil = {
+			obterJornada: async () => ({ estado: 'CONTA_CRIADA', telaAtual: '13-explorar' }),
+		}
 		const comNegociacao = {
+			...semEstadoCivil,
 			obterNegociacao: async () => NEGOCIACAO,
 			obterFinanciamento: naoAchou('PROCESSO_NAO_ENCONTRADO'),
 		}
@@ -753,6 +945,387 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 			Object.defineProperty(campo, 'files', { value: [pdf], configurable: true })
 			campo.dispatchEvent(new Event('change', { bubbles: true }))
 		}
+
+		/** C-D8 (task 106, D): o pedido do estado civil no topo da 20.1, só com a chave na jornada e o valor nulo. */
+		describe('o pedido do estado civil', () => {
+			const jornada = (extra: object = {}) => ({ estado: 'CONTA_CRIADA', telaAtual: '13-explorar', ...extra })
+			const CERTIDAO_DE_CASAMENTO = {
+				tipo: 'CERTIDAO_ESTADO_CIVIL',
+				situacao: 'FALTA',
+				documentoId: null,
+				enviaPeloApp: true,
+			}
+			const campo = (raiz: HTMLElement) => raiz.querySelector('select') as HTMLSelectElement | null
+			const escolher = (raiz: HTMLElement, valor: string) => {
+				const c = campo(raiz) as HTMLSelectElement
+				c.value = valor
+				c.dispatchEvent(new Event('change', { bubbles: true }))
+			}
+			const salvar = (raiz: HTMLElement) =>
+				[...raiz.querySelectorAll('button')].find(b => b.textContent?.includes('Salvar estado civil'))
+			const alerta = (raiz: HTMLElement) => raiz.querySelector('[role="alert"]')?.textContent
+			const botaoNa = (raiz: HTMLElement, rotulo: string) =>
+				[...raiz.querySelectorAll('button')].find(b => b.textContent?.trim() === rotulo)
+
+			it('sem a chave na jornada (a API de antes): nada aparece', async () => {
+				const api = {
+					...comNegociacao,
+					listarMeusDocumentos: async () => ({ itens: [FALTA] }),
+				} as unknown as Api
+				const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => raiz.textContent?.includes('Certidão de nascimento'))
+					await assentar()
+					expect(raiz.textContent).not.toContain('Falta o seu estado civil')
+					expect(campo(raiz)).toBeNull()
+				} finally {
+					await desmontar()
+				}
+			})
+
+			it('com o estado civil já declarado: nada aparece', async () => {
+				const api = {
+					...comNegociacao,
+					obterJornada: async () => jornada({ estadoCivil: 'CASADO' }),
+					listarMeusDocumentos: async () => ({ itens: [FALTA] }),
+				} as unknown as Api
+				const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => raiz.textContent?.includes('Certidão de nascimento'))
+					await assentar()
+					expect(raiz.textContent).not.toContain('Falta o seu estado civil')
+				} finally {
+					await desmontar()
+				}
+			})
+
+			it('com a chave e o valor nulo: o cartão no topo; salvar relê a lista e a jornada, o cartão some e a certidão do declarado entra', async () => {
+				let declarado: string | null = null
+				const puts: string[] = []
+				const api = {
+					...comNegociacao,
+					obterJornada: async () => jornada({ estadoCivil: declarado }),
+					listarMeusDocumentos: async () => ({ itens: [declarado ? CERTIDAO_DE_CASAMENTO : FALTA] }),
+					declararEstadoCivil: async (p: { estadoCivil: string }) => {
+						puts.push(p.estadoCivil)
+						declarado = p.estadoCivil
+						return p
+					},
+				} as unknown as Api
+				const { raiz, queryClient, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => raiz.textContent?.includes('Falta o seu estado civil'))
+					expect(raiz.textContent?.indexOf('Falta o seu estado civil')).toBeLessThan(
+						raiz.textContent?.indexOf('Certidão de nascimento') ?? 0,
+					)
+					escolher(raiz, 'CASADO')
+					await esperarAte(() => campo(raiz)?.value === 'CASADO')
+					// o cartão fica enquanto não salva: a escolha local não o esconde
+					expect(raiz.textContent).toContain('Falta o seu estado civil')
+					const botao = (await esperarAte(() => salvar(raiz))) as HTMLButtonElement
+					botao.focus()
+					botao.click()
+					await esperarAte(() => !raiz.textContent?.includes('Falta o seu estado civil'))
+					expect(puts).toEqual(['CASADO'])
+					await esperarAte(() => raiz.textContent?.includes('Certidão de estado civil'))
+					// o botão focado saiu da tela: o foco vai ao título, e o sucesso é anunciado
+					expect(document.activeElement?.textContent).toBe('Meus documentos')
+					expect(raiz.querySelector('[role="status"]')?.textContent).toBe('Estado civil salvo.')
+					expect(queryClient.getQueryState(CHAVES.meusDocumentos)?.dataUpdateCount).toBeGreaterThanOrEqual(2)
+					expect(queryClient.getQueryState(CHAVES.jornada)?.dataUpdateCount).toBeGreaterThanOrEqual(2)
+				} finally {
+					await desmontar()
+				}
+			})
+
+			it('salvar sem escolher diz "Escolha o estado civil." e não manda nada', async () => {
+				let puts = 0
+				const api = {
+					...comNegociacao,
+					obterJornada: async () => jornada({ estadoCivil: null }),
+					listarMeusDocumentos: async () => ({ itens: [FALTA] }),
+					declararEstadoCivil: async () => {
+						puts++
+					},
+				} as unknown as Api
+				const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					;(await esperarAte(() => salvar(raiz))).click()
+					await esperarAte(() => alerta(raiz))
+					expect(alerta(raiz)).toContain('Escolha o estado civil.')
+					expect(puts).toBe(0)
+				} finally {
+					await desmontar()
+				}
+			})
+
+			it('dois toques em "Salvar" mandam um PUT só, e o campo fica só leitura enquanto vai', async () => {
+				let puts = 0
+				let solta = () => {}
+				const api = {
+					...comNegociacao,
+					obterJornada: async () => jornada({ estadoCivil: null }),
+					listarMeusDocumentos: async () => ({ itens: [FALTA] }),
+					declararEstadoCivil: async (p: { estadoCivil: string }) => {
+						puts++
+						await new Promise<void>(r => {
+							solta = r
+						})
+						return p
+					},
+				} as unknown as Api
+				const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => campo(raiz))
+					escolher(raiz, 'SOLTEIRO')
+					await esperarAte(() => campo(raiz)?.value === 'SOLTEIRO')
+					const botao = (await esperarAte(() => salvar(raiz))) as HTMLButtonElement
+					botao.click()
+					botao.click()
+					await esperarAte(() => campo(raiz)?.getAttribute('aria-disabled') === 'true')
+					escolher(raiz, 'VIUVO')
+					await assentar()
+					expect(campo(raiz)?.value).toBe('SOLTEIRO')
+					solta()
+					await assentar()
+					expect(puts).toBe(1)
+				} finally {
+					await desmontar()
+				}
+			})
+
+			it('a falha de rede mostra o erro e devolve o campo editável', async () => {
+				const api = {
+					...comNegociacao,
+					obterJornada: async () => jornada({ estadoCivil: null }),
+					listarMeusDocumentos: async () => ({ itens: [FALTA] }),
+					declararEstadoCivil: () => Promise.reject(new ErroDeRede()),
+				} as unknown as Api
+				const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => campo(raiz))
+					escolher(raiz, 'CASADO')
+					await esperarAte(() => campo(raiz)?.value === 'CASADO')
+					;(await esperarAte(() => salvar(raiz))).click()
+					await esperarAte(() => alerta(raiz))
+					expect(alerta(raiz)).toContain('Sem conexão')
+					expect(campo(raiz)?.getAttribute('aria-disabled')).toBeNull()
+					expect(raiz.textContent).toContain('Falta o seu estado civil')
+				} finally {
+					await desmontar()
+				}
+			})
+
+			it('o 409 (já declarado) relê a jornada e a lista, o cartão some, o foco vai ao título e o texto fica na tela', async () => {
+				// o que o servidor tem: a API real só recusa com o estado civil já declarado (e a negociação viva)
+				let noServidor: string | null = null
+				const api = {
+					...comNegociacao,
+					obterJornada: async () => jornada({ estadoCivil: noServidor }),
+					listarMeusDocumentos: async () => ({ itens: [noServidor ? CERTIDAO_DE_CASAMENTO : FALTA] }),
+					declararEstadoCivil: async (p: { estadoCivil: string }) => {
+						if (noServidor !== null && noServidor !== p.estadoCivil)
+							throw new ErroDaApi(409, 'ESTADO_CIVIL_JA_DECLARADO')
+						noServidor = p.estadoCivil
+						return p
+					},
+				} as unknown as Api
+				const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => campo(raiz))
+					escolher(raiz, 'SOLTEIRO')
+					await esperarAte(() => campo(raiz)?.value === 'SOLTEIRO')
+					// o corretor declarou entre a leitura e o toque
+					noServidor = 'CASADO'
+					const botao = (await esperarAte(() => salvar(raiz))) as HTMLButtonElement
+					botao.focus()
+					botao.click()
+					await esperarAte(() => !raiz.textContent?.includes('Falta o seu estado civil'))
+					await esperarAte(() => alerta(raiz))
+					expect(alerta(raiz)).toContain(
+						'O seu estado civil já foi registrado. Se precisar mudar, fale com a DW.',
+					)
+					// a lista relida pede a certidão do declarado pelo corretor
+					await esperarAte(() => raiz.textContent?.includes('Certidão de estado civil'))
+					// o botão focado saiu da tela: o foco vai ao título, não ao body
+					expect(document.activeElement?.textContent).toBe('Meus documentos')
+				} finally {
+					await desmontar()
+				}
+			})
+
+			it('o erro de rede no PUT que gravou: relê a jornada e a lista, e o cartão some sem pedir de novo', async () => {
+				let declarado: string | null = null
+				const api = {
+					...comNegociacao,
+					obterJornada: async () => jornada({ estadoCivil: declarado }),
+					listarMeusDocumentos: async () => ({ itens: [declarado ? CERTIDAO_DE_CASAMENTO : FALTA] }),
+					declararEstadoCivil: async (p: { estadoCivil: string }) => {
+						// a resposta se perdeu depois de gravar
+						declarado = p.estadoCivil
+						throw new ErroDeRede()
+					},
+				} as unknown as Api
+				const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => campo(raiz))
+					escolher(raiz, 'CASADO')
+					await esperarAte(() => campo(raiz)?.value === 'CASADO')
+					;(await esperarAte(() => salvar(raiz))).click()
+					await esperarAte(() => !raiz.textContent?.includes('Falta o seu estado civil'))
+					await esperarAte(() => raiz.textContent?.includes('Certidão de estado civil'))
+					// gravou: nada de "Sem conexão" sobre uma escolha que valeu
+					expect(alerta(raiz)).toBeUndefined()
+				} finally {
+					await desmontar()
+				}
+			})
+
+			/** Review 2 da D: a lista com dado cujo refetch falha não derruba a tela, e a releitura seguinte a recupera. */
+			it('a lista que falha na releitura (sem rede, 500) mantém a 20.1 com o aviso, e o "Tentar de novo" que relê o tira', async () => {
+				let derruba = false
+				const api = {
+					...comNegociacao,
+					obterJornada: async () => jornada({ estadoCivil: 'CASADO' }),
+					listarMeusDocumentos: async () => {
+						if (derruba) throw new ErroDaApi(500, 'ERRO_INTERNO')
+						return { itens: [FALTA] }
+					},
+				} as unknown as Api
+				const { raiz, queryClient, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => raiz.textContent?.includes('Certidão de nascimento'))
+					derruba = true
+					await queryClient
+						.fetchQuery({
+							queryKey: CHAVES.meusDocumentos,
+							queryFn: () => api.listarMeusDocumentos(),
+							staleTime: 0,
+							retry: false,
+						})
+						.catch(() => {})
+					await esperarAte(() => alerta(raiz)?.includes('Não foi possível ver a situação de agora.'))
+					// o dado segue na tela, no lugar do boundary
+					expect(raiz.textContent).toContain('Certidão de nascimento')
+					// no app (o WebView do Android) não há página para atualizar: quem relê é o botão do aviso (D-18)
+					expect(raiz.textContent).not.toContain('Atualize a página')
+					derruba = false
+					const tentar = (await esperarAte(() => botaoNa(raiz, 'Tentar de novo'))) as HTMLButtonElement
+					tentar.focus()
+					tentar.click()
+					await esperarAte(() => !raiz.textContent?.includes('Não foi possível ver a situação de agora.'))
+					expect(raiz.textContent).toContain('Certidão de nascimento')
+					// o botão focado saiu com o aviso: o foco vai ao título da 20.1, não ao body
+					expect(document.activeElement?.textContent).toBe('Meus documentos')
+				} finally {
+					await desmontar()
+				}
+			})
+
+			/**
+			 * Review 3 da D: com a lista falhando, o salvar saía antes do anúncio, e o aviso ficava preso num estado local
+			 * mesmo depois de a lista voltar.
+			 */
+			it('o salvar com a lista falhando na releitura não derruba a 20.1, anuncia o salvo, e o aviso sai quando a lista volta', async () => {
+				let declarado: string | null = null
+				let derruba = false
+				const api = {
+					...comNegociacao,
+					obterJornada: async () => jornada({ estadoCivil: declarado }),
+					listarMeusDocumentos: async () => {
+						if (derruba) throw new ErroDaApi(500, 'ERRO_INTERNO')
+						return { itens: [FALTA] }
+					},
+					declararEstadoCivil: async (p: { estadoCivil: string }) => {
+						declarado = p.estadoCivil
+						derruba = true
+						return p
+					},
+				} as unknown as Api
+				const { raiz, queryClient, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => campo(raiz))
+					escolher(raiz, 'CASADO')
+					await esperarAte(() => campo(raiz)?.value === 'CASADO')
+					;(await esperarAte(() => salvar(raiz))).click()
+					await esperarAte(() => alerta(raiz))
+					expect(alerta(raiz)).toContain('Não foi possível ver a situação de agora.')
+					expect(raiz.textContent).toContain('Meus documentos')
+					expect(raiz.textContent).toContain('Certidão de nascimento')
+					// o PUT gravou: o salvo é dito, mesmo com a lista sem voltar
+					expect(raiz.querySelector('[role="status"]')?.textContent).toBe('Estado civil salvo.')
+					// a lista relida por outro caminho tira o aviso: ele sai do estado da leitura, não de um estado guardado
+					derruba = false
+					await queryClient.invalidateQueries({ queryKey: CHAVES.meusDocumentos })
+					await esperarAte(() => !raiz.textContent?.includes('Não foi possível ver a situação de agora.'))
+				} finally {
+					await desmontar()
+				}
+			})
+
+			it('a escrita incerta que a releitura mostra com OUTRO valor não vira "salvo": mostra o texto do 409', async () => {
+				let noServidor: string | null = null
+				const api = {
+					...comNegociacao,
+					obterJornada: async () => jornada({ estadoCivil: noServidor }),
+					listarMeusDocumentos: async () => ({ itens: [FALTA] }),
+					declararEstadoCivil: async () => {
+						// o corretor tinha declarado SOLTEIRO, e a resposta se perdeu
+						noServidor = 'SOLTEIRO'
+						throw new ErroDeRede()
+					},
+				} as unknown as Api
+				const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => campo(raiz))
+					escolher(raiz, 'CASADO')
+					await esperarAte(() => campo(raiz)?.value === 'CASADO')
+					;(await esperarAte(() => salvar(raiz))).click()
+					await esperarAte(() => alerta(raiz))
+					expect(alerta(raiz)).toContain(
+						'O seu estado civil já foi registrado. Se precisar mudar, fale com a DW.',
+					)
+					expect(raiz.querySelector('[role="status"]')?.textContent).toBe('')
+				} finally {
+					await desmontar()
+				}
+			})
+
+			it('a jornada que falha na releitura depois do PUT: anuncia o salvo e diz que não viu a situação de agora, em vez de voltar à escolha em silêncio', async () => {
+				let declarado: string | null = null
+				let derruba = false
+				const api = {
+					...comNegociacao,
+					obterJornada: async () => {
+						if (derruba) throw new ErroDaApi(500, 'ERRO_INTERNO')
+						return jornada({ estadoCivil: declarado })
+					},
+					listarMeusDocumentos: async () => ({ itens: [declarado ? CERTIDAO_DE_CASAMENTO : FALTA] }),
+					declararEstadoCivil: async (p: { estadoCivil: string }) => {
+						declarado = p.estadoCivil
+						derruba = true
+						return p
+					},
+				} as unknown as Api
+				const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => campo(raiz))
+					escolher(raiz, 'CASADO')
+					await esperarAte(() => campo(raiz)?.value === 'CASADO')
+					;(await esperarAte(() => salvar(raiz))).click()
+					await esperarAte(() => alerta(raiz))
+					expect(alerta(raiz)).toContain('Não foi possível ver a situação de agora.')
+					expect(raiz.querySelector('[role="status"]')?.textContent).toBe('Estado civil salvo.')
+					// a jornada relida pelo botão do aviso tira o cartão e o aviso
+					derruba = false
+					;(await esperarAte(() => botaoNa(raiz, 'Tentar de novo'))).click()
+					await esperarAte(() => !raiz.textContent?.includes('Falta o seu estado civil'))
+					expect(raiz.textContent).not.toContain('Não foi possível ver a situação de agora.')
+				} finally {
+					await desmontar()
+				}
+			})
+		})
 
 		it('"Documentos" da 20 abre a 20.1, e a seta volta à Minha compra sem empilhar', async () => {
 			const api = {
@@ -778,6 +1351,7 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 		/** I4: a lista de uma negociação que acabou volta à Minha compra, que relê e diz o que há. */
 		it('a lista que responde 404 (negociação encerrada) volta à Minha compra, no lugar da 20.1', async () => {
 			const api = {
+				...semEstadoCivil,
 				obterNegociacao: naoAchou('NEGOCIACAO_NAO_ENCONTRADA'),
 				obterInteresse: naoAchou('INTERESSE_NAO_ENCONTRADO'),
 				listarMeusDocumentos: naoAchou('NEGOCIACAO_NAO_ENCONTRADA'),
@@ -837,6 +1411,7 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 		/** Review da #303: aberta direto, a lista chega antes da negociação; a DW não aparece no lugar do corretor. */
 		it('o botão do corretor espera a negociação: sem ela, nenhum "Falar com a DW"', async () => {
 			const api = {
+				...semEstadoCivil,
 				obterNegociacao: () => new Promise(() => {}),
 				listarMeusDocumentos: async () => ({
 					itens: [{ tipo: 'RG_CPF', situacao: 'DEVOLVIDO', documentoId: 'd9', enviaPeloApp: false }],
@@ -892,6 +1467,171 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 				)
 				expect(raiz.querySelectorAll('li button')[0]?.getAttribute('aria-disabled')).toBeNull()
 			} finally {
+				await desmontar()
+			}
+		})
+
+		/**
+		 * Review 4 da D: o "Enviar" da linha não olhava a lista velha. Com dois contracheques, o 1º enviado e a releitura da
+		 * lista no ar ou falhando, a linha 1 ainda dizia "Enviar de novo", e o mesmo arquivo ia para a 2ª vaga
+		 * (`planoDoEnvio` na API). Duas linhas do mesmo tipo na 20.1 são as devolvidas (ou as do app em envio): a 1ª leva
+		 * só aparece ali com documento (`vagasDoApp`).
+		 */
+		describe('dois contracheques devolvidos, com a lista velha depois do envio', () => {
+			const devolvido = (id: string) => ({
+				tipo: 'CONTRACHEQUE',
+				situacao: 'DEVOLVIDO',
+				documentoId: id,
+				enviaPeloApp: true,
+			})
+			const SEM_SITUACAO = 'Não foi possível ver a situação de agora.'
+			const enviarDeNovo = (raiz: HTMLElement) =>
+				[...raiz.querySelectorAll('li button')].find(b => b.textContent?.trim() === 'Enviar de novo') as
+					| HTMLButtonElement
+					| undefined
+
+			it('com a releitura da lista no ar: a linha enviada não manda o arquivo de novo', async () => {
+				let leituras = 0
+				let iniciados = 0
+				const api = {
+					...comNegociacao,
+					listarMeusDocumentos: () => {
+						leituras++
+						if (leituras === 1) return Promise.resolve({ itens: [devolvido('d1'), devolvido('d2')] })
+						return new Promise(() => {})
+					},
+					iniciarEnvioDaLeva: async () => {
+						iniciados++
+						return { documentoId: `n${iniciados}`, uploadUrl: 'data:,', expiresAt: '' }
+					},
+					confirmarEnvioDaLeva: async () => ({ situacao: 'AGUARDANDO_REVISAO' }),
+				} as unknown as Api
+				const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => raiz.querySelectorAll('input[type="file"]').length === 2)
+					escolherArquivo(raiz)
+					await esperarAte(() => leituras >= 2)
+					await assentar()
+					enviarDeNovo(raiz)?.click()
+					escolherArquivo(raiz)
+					await assentar()
+					expect(iniciados).toBe(1)
+					// no ar não é falha: sem aviso
+					expect(raiz.textContent).not.toContain(SEM_SITUACAO)
+				} finally {
+					await desmontar()
+				}
+			})
+
+			it('com a releitura da lista falhando: o aviso, a linha sem ação e o arquivo que não vai de novo', async () => {
+				let leituras = 0
+				let iniciados = 0
+				const api = {
+					...comNegociacao,
+					listarMeusDocumentos: async () => {
+						leituras++
+						if (leituras === 1) return { itens: [devolvido('d1'), devolvido('d2')] }
+						throw new ErroDaApi(500, 'ERRO_INTERNO')
+					},
+					iniciarEnvioDaLeva: async () => {
+						iniciados++
+						return { documentoId: `n${iniciados}`, uploadUrl: 'data:,', expiresAt: '' }
+					},
+					confirmarEnvioDaLeva: async () => ({ situacao: 'AGUARDANDO_REVISAO' }),
+				} as unknown as Api
+				const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api, comSessao, async qc =>
+					qc.setDefaultOptions({ queries: { retry: false } }),
+				)
+				try {
+					await esperarAte(() => raiz.querySelectorAll('input[type="file"]').length === 2)
+					escolherArquivo(raiz)
+					await esperarAte(() => raiz.querySelector('[role="alert"]')?.textContent?.includes(SEM_SITUACAO))
+					expect(enviarDeNovo(raiz)?.getAttribute('aria-disabled')).toBe('true')
+					enviarDeNovo(raiz)?.click()
+					escolherArquivo(raiz)
+					await assentar()
+					expect(iniciados).toBe(1)
+				} finally {
+					await desmontar()
+				}
+			})
+		})
+
+		/**
+		 * Review 5 da D (P2-1): sem rede a releitura da lista pausa (`fetchStatus: 'paused'`), sem estar no ar nem em erro. A
+		 * linha seguia "Enviar", e o arquivo que chegasse ao campo ficaria na fila da mutation, também pausada, para sair
+		 * junto com a rede.
+		 */
+		it('sem rede, com a releitura da lista pausada: o aviso, a linha sem ação, e o arquivo não vai nem quando a rede volta', async () => {
+			const SEM_SITUACAO = 'Não foi possível ver a situação de agora.'
+			let iniciados = 0
+			const api = {
+				...comNegociacao,
+				listarMeusDocumentos: async () => ({ itens: [FALTA] }),
+				iniciarEnvioDaLeva: async () => {
+					iniciados++
+					return { documentoId: `n${iniciados}`, uploadUrl: 'data:,', expiresAt: '' }
+				},
+				confirmarEnvioDaLeva: async () => ({ situacao: 'AGUARDANDO_REVISAO' }),
+			} as unknown as Api
+			const { raiz, queryClient, desmontar } = await montarEm('/minha-compra/documentos', api)
+			try {
+				await esperarAte(() => raiz.querySelector('input[type="file"]'))
+				await assentar()
+				onlineManager.setOnline(false)
+				void queryClient.invalidateQueries({ queryKey: CHAVES.meusDocumentos })
+				await esperarAte(() => queryClient.getQueryState(CHAVES.meusDocumentos)?.fetchStatus === 'paused')
+				await esperarAte(() => raiz.querySelector('[role="alert"]')?.textContent?.includes(SEM_SITUACAO))
+				const linha = raiz.querySelector('li button') as HTMLButtonElement
+				expect(linha.getAttribute('aria-disabled')).toBe('true')
+				linha.click()
+				escolherArquivo(raiz)
+				await assentar()
+				expect(iniciados).toBe(0)
+				onlineManager.setOnline(true)
+				await esperarAte(() => !raiz.textContent?.includes(SEM_SITUACAO))
+				await assentar()
+				expect(iniciados).toBe(0)
+			} finally {
+				await desmontar()
+			}
+		})
+
+		/**
+		 * Review 4 da D: a lista em erro com dado (uma releitura falhou noutra visita) e a API de volta. A 20.1 montava com
+		 * o aviso durante a releitura de montagem, que dá certo, e ele sumia um RTT depois.
+		 */
+		it('montada sobre a lista em erro com dado: a releitura de montagem que dá certo não mostra o aviso', async () => {
+			let solta: (() => void) | undefined
+			const api = {
+				...comNegociacao,
+				listarMeusDocumentos: () =>
+					new Promise(r => {
+						solta = () => r({ itens: [FALTA] })
+					}),
+			} as unknown as Api
+			const vigia = vigiarAlerta('Não foi possível ver a situação de agora.')
+			const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api, comSessao, async qc => {
+				qc.setQueryData(CHAVES.meusDocumentos, { itens: [FALTA] })
+				await qc
+					.fetchQuery({
+						queryKey: CHAVES.meusDocumentos,
+						queryFn: () => Promise.reject(new ErroDeRede()),
+						staleTime: 0,
+						retry: false,
+					})
+					.catch(() => {})
+			})
+			try {
+				await esperarAte(() => raiz.textContent?.includes('Certidão de nascimento'))
+				await esperarAte(() => solta)
+				await assentar()
+				solta?.()
+				await assentar()
+				await assentar()
+				expect(vigia.visto()).toBe(false)
+			} finally {
+				vigia.parar()
 				await desmontar()
 			}
 		})
@@ -1066,10 +1806,16 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 		faltamDaRenda: [],
 		...extra,
 	})
-	async function montarCom(caminho: string, api: Partial<Record<keyof Api, unknown>>) {
+	async function montarCom(
+		caminho: string,
+		api: Partial<Record<keyof Api, unknown>>,
+		antes?: (queryClient: QueryClient) => Promise<void>,
+	) {
 		const montado = await montar(
 			{ vitrine: async () => ({ empreendimentos: [] }), ...api } as unknown as Api,
 			caminho,
+			{},
+			antes,
 		)
 		desmontar = montado.desmontar
 		return montado.router
@@ -1090,6 +1836,7 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 	it('05A → 05B; dois toques numa opção gravam a renda uma vez e levam aos documentos', async () => {
 		let pedidos = 0
 		let renda = null as string | null
+		const ordem: string[] = []
 		await montarCom('/pre-aprovacao', {
 			obterJornada: async () =>
 				renda
@@ -1097,28 +1844,41 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 							documentosEnviados: 0,
 							comprovanteEnviado: false,
 							faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 2 }],
+							estadoCivil: 'CASADO',
 						})
-					: { ...pendente(), estado: 'IDENTIDADE_CONFIRMADA', telaAtual: '05A-preaprovacao-introducao' },
+					: {
+							...pendente(),
+							estado: 'IDENTIDADE_CONFIRMADA',
+							telaAtual: '05A-preaprovacao-introducao',
+							estadoCivil: null,
+						},
+			declararEstadoCivil: async (p: { estadoCivil: string }) => {
+				ordem.push(`PUT ${p.estadoCivil}`)
+				return p
+			},
 			informarRenda: async (p: { tipo: string }) => {
 				pedidos++
+				ordem.push(`POST ${p.tipo}`)
 				await new Promise(r => setTimeout(r, 30))
 				renda = p.tipo
 				return { estado: 'TIPO_RENDA_ESCOLHIDO', telaAtual: '05C-documentos-clt' }
 			},
 		})
 		;(await esperarAte(() => botaoPorNome('Começar a enviar'))).click()
-		const opcao = await esperarAte(() =>
-			[...document.querySelectorAll('button')].find(b => b.textContent?.includes('Com carteira assinada')),
-		)
+		await escolherEstadoCivil('CASADO')
+		const opcao = await esperarAte(() => opcaoDeRenda('Com carteira assinada'))
 		opcao.click()
 		opcao.click()
 		await esperarAte(() => naTela('Seus dois últimos contracheques'))
 		expect(pedidos).toBe(1)
 		expect(renda).toBe('FORMAL')
+		// o estado civil vai primeiro, e a renda só depois dele (D-4)
+		expect(ordem).toEqual(['PUT CASADO', 'POST FORMAL'])
 	})
 
 	it('a seta da 05C volta à 05B, e a renda trocada leva aos documentos de novo', async () => {
 		let renda = 'FORMAL'
+		const estadosCivis: string[] = []
 		const router = await montarCom('/pre-aprovacao/documentos', {
 			obterJornada: async () =>
 				renda === 'FORMAL'
@@ -1126,8 +1886,18 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 							documentosEnviados: 0,
 							comprovanteEnviado: false,
 							faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 2 }],
+							estadoCivil: 'SOLTEIRO',
 						})
-					: pendente({ tipoRenda: 'INFORMAL', documentosExigidos: 0, comprovanteEnviado: false }),
+					: pendente({
+							tipoRenda: 'INFORMAL',
+							documentosExigidos: 0,
+							comprovanteEnviado: false,
+							estadoCivil: 'SOLTEIRO',
+						}),
+			declararEstadoCivil: async (p: { estadoCivil: string }) => {
+				estadosCivis.push(p.estadoCivil)
+				return p
+			},
 			informarRenda: async (p: { tipo: string }) => {
 				renda = p.tipo
 				return { estado: 'DOCUMENTOS_PENDENTES', telaAtual: '05C-documentos-clt' }
@@ -1137,12 +1907,13 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 		;(document.querySelector('button[aria-label="Voltar"]') as HTMLButtonElement).click()
 		await esperarAte(() => naTela('Como você recebe seu dinheiro?'))
 		expect(router.state.location.pathname).toBe('/pre-aprovacao')
-		const sem = await esperarAte(() =>
-			[...document.querySelectorAll('button')].find(b => b.textContent?.includes('Sem carteira assinada')),
-		)
+		// o declarado vem marcado, e a renda vale sem escolher de novo; sem toque no campo, nenhum PUT (review da D)
+		expect((await esperarAte(() => document.querySelector('select'))).value).toBe('SOLTEIRO')
+		const sem = await esperarAte(() => opcaoDeRenda('Sem carteira assinada'))
 		sem.click()
 		await esperarAte(() => naTela('Comprovante de residência'))
 		expect(router.state.location.pathname).toBe('/pre-aprovacao/documentos')
+		expect(estadosCivis).toEqual([])
 	})
 
 	it('a etapa que já mudou (o Hub mexeu) relê a jornada e segue a guarda', async () => {
@@ -1151,19 +1922,366 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 			obterJornada: async () =>
 				mudou
 					? { ...pendente(), estado: 'EM_ANALISE', telaAtual: '13-explorar' }
-					: { ...pendente(), estado: 'IDENTIDADE_CONFIRMADA', telaAtual: '05A-preaprovacao-introducao' },
+					: {
+							...pendente(),
+							estado: 'IDENTIDADE_CONFIRMADA',
+							telaAtual: '05A-preaprovacao-introducao',
+							estadoCivil: null,
+						},
+			declararEstadoCivil: async (p: { estadoCivil: string }) => p,
 			informarRenda: async () => {
 				mudou = true
 				throw new ErroDaApi(409, 'TRANSICAO_INVALIDA')
 			},
 		})
 		;(await esperarAte(() => botaoPorNome('Começar a enviar'))).click()
-		;(
-			await esperarAte(() =>
-				[...document.querySelectorAll('button')].find(b => b.textContent?.includes('Com carteira assinada')),
-			)
-		).click()
+		await escolherEstadoCivil('VIUVO')
+		;(await esperarAte(() => opcaoDeRenda('Com carteira assinada'))).click()
 		await esperarAte(() => router.state.location.pathname === '/explorar')
+	})
+
+	/**
+	 * O estado civil da 05B (task 106, D-4, D-11, C-D6, C-D7). A API de antes não manda a chave `estadoCivil`: sem
+	 * ela, a 05B é a de hoje, e a renda vai direto.
+	 */
+	describe('05B · estado civil (task 106, D)', () => {
+		const daIntro = (extra: object = {}) => ({
+			...pendente(),
+			estado: 'IDENTIDADE_CONFIRMADA',
+			telaAtual: '05A-preaprovacao-introducao',
+			...extra,
+		})
+		const naRenda = async () => {
+			;(await esperarAte(() => botaoPorNome('Começar a enviar'))).click()
+			await esperarAte(() => opcaoDeRenda('Com carteira assinada'))
+		}
+		const textoDoAlerta = () => document.querySelector('[role="alert"]')?.textContent
+
+		it('sem a chave na jornada (a API de antes): nenhum campo, e a renda vai sem o PUT', async () => {
+			let puts = 0
+			const rendas: string[] = []
+			await montarCom('/pre-aprovacao', {
+				obterJornada: async () => daIntro(),
+				declararEstadoCivil: async () => {
+					puts++
+				},
+				informarRenda: async (p: { tipo: string }) => {
+					rendas.push(p.tipo)
+					return { estado: 'TIPO_RENDA_ESCOLHIDO', telaAtual: '05C-documentos-clt' }
+				},
+			})
+			await naRenda()
+			expect(document.querySelector('select')).toBeNull()
+			expect(opcaoDeRenda('Com carteira assinada')?.getAttribute('aria-disabled')).toBeNull()
+			opcaoDeRenda('Com carteira assinada')?.click()
+			await esperarAte(() => rendas.length === 1)
+			expect(puts).toBe(0)
+		})
+
+		it('sem estado civil: as opções ficam aria-disabled com o motivo, e o toque não manda nada', async () => {
+			let pedidos = 0
+			await montarCom('/pre-aprovacao', {
+				obterJornada: async () => daIntro({ estadoCivil: null }),
+				declararEstadoCivil: async () => {
+					pedidos++
+				},
+				informarRenda: async () => {
+					pedidos++
+				},
+			})
+			await naRenda()
+			expect(naTela('Escolha antes o seu estado civil')).toBe(true)
+			expect((document.querySelector('select') as HTMLSelectElement).value).toBe('')
+			for (const rotulo of ['Com carteira assinada', 'Sem carteira assinada', 'As duas']) {
+				const o = opcaoDeRenda(rotulo) as HTMLButtonElement
+				expect(o.getAttribute('aria-disabled')).toBe('true')
+				// nunca o `disabled` nativo (revisar-pr §6)
+				expect(o.disabled).toBe(false)
+				o.click()
+			}
+			await assentar()
+			expect(pedidos).toBe(0)
+			// escolhido o estado civil, as três liberam
+			await escolherEstadoCivil('CASADO')
+			await esperarAte(() => opcaoDeRenda('As duas')?.getAttribute('aria-disabled') === null)
+		})
+
+		it('o declarado vem marcado e as opções já valem', async () => {
+			await montarCom('/pre-aprovacao', {
+				obterJornada: async () => daIntro({ estadoCivil: 'DIVORCIADO' }),
+			})
+			await naRenda()
+			expect((document.querySelector('select') as HTMLSelectElement).value).toBe('DIVORCIADO')
+			expect(naTela('Escolha antes')).toBe(false)
+			expect(opcaoDeRenda('Com carteira assinada')?.getAttribute('aria-disabled')).toBeNull()
+		})
+
+		/** Review da D: o estado civil em cache que a pessoa não tocou desfazia a correção do corretor. */
+		it('declarado e sem toque no campo: a renda vai sozinha, sem PUT', async () => {
+			let puts = 0
+			const rendas: string[] = []
+			await montarCom('/pre-aprovacao', {
+				obterJornada: async () => daIntro({ estado: 'TIPO_RENDA_ESCOLHIDO', estadoCivil: 'SOLTEIRO' }),
+				declararEstadoCivil: async () => {
+					puts++
+				},
+				informarRenda: async (p: { tipo: string }) => {
+					rendas.push(p.tipo)
+					return { estado: 'TIPO_RENDA_ESCOLHIDO', telaAtual: '05C-documentos-clt' }
+				},
+			})
+			await naRenda()
+			opcaoDeRenda('Com carteira assinada')?.click()
+			await esperarAte(() => rendas.length === 1)
+			expect(puts).toBe(0)
+		})
+
+		it('declarado e trocado pela pessoa: o PUT vai com o escolhido, e depois a renda', async () => {
+			const pedidos: string[] = []
+			await montarCom('/pre-aprovacao', {
+				obterJornada: async () => daIntro({ estadoCivil: 'SOLTEIRO' }),
+				declararEstadoCivil: async (p: { estadoCivil: string }) => {
+					pedidos.push(`PUT ${p.estadoCivil}`)
+					return p
+				},
+				informarRenda: async (p: { tipo: string }) => {
+					pedidos.push(`POST ${p.tipo}`)
+					return { estado: 'TIPO_RENDA_ESCOLHIDO', telaAtual: '05C-documentos-clt' }
+				},
+			})
+			await naRenda()
+			await escolherEstadoCivil('CASADO')
+			opcaoDeRenda('Com carteira assinada')?.click()
+			await esperarAte(() => pedidos.length === 2)
+			expect(pedidos).toEqual(['PUT CASADO', 'POST FORMAL'])
+		})
+
+		it('o PUT que falha mostra o erro e não manda a renda; o 400 diz "Escolha o estado civil."', async () => {
+			let rendas = 0
+			let falha: unknown = new ErroDeRede()
+			await montarCom('/pre-aprovacao', {
+				obterJornada: async () => daIntro({ estadoCivil: null }),
+				declararEstadoCivil: async () => {
+					throw falha
+				},
+				informarRenda: async () => {
+					rendas++
+				},
+			})
+			await naRenda()
+			await escolherEstadoCivil('CASADO')
+			opcaoDeRenda('Com carteira assinada')?.click()
+			await esperarAte(() => textoDoAlerta())
+			expect(textoDoAlerta()).toContain('Sem conexão')
+			falha = new ErroDaApi(400, 'ENTRADA_INVALIDA')
+			opcaoDeRenda('Com carteira assinada')?.click()
+			await esperarAte(() => textoDoAlerta()?.includes('Escolha o estado civil.'))
+			expect(rendas).toBe(0)
+			// o campo volta a aceitar a troca
+			expect(document.querySelector('select')?.getAttribute('aria-disabled')).toBeNull()
+		})
+
+		/** Review 2 da D: o valor tocado já gravado não sobrevive à escrita, ou reenviaria e desfaria a correção do corretor. */
+		it('o PUT gravou e a renda falhou: o toque de novo não reenvia o PUT, e a jornada relida manda', async () => {
+			const pedidos: string[] = []
+			let noServidor: string | null = null
+			let derruba = true
+			await montarCom('/pre-aprovacao', {
+				obterJornada: async () => daIntro({ estadoCivil: noServidor }),
+				declararEstadoCivil: async (p: { estadoCivil: string }) => {
+					pedidos.push(`PUT ${p.estadoCivil}`)
+					// o corretor corrigiu para SOLTEIRO logo depois da gravação
+					noServidor = 'SOLTEIRO'
+					return p
+				},
+				informarRenda: async (p: { tipo: string }) => {
+					pedidos.push(`POST ${p.tipo}`)
+					if (derruba) throw new ErroDaApi(500, 'ERRO_INTERNO')
+					return { estado: 'TIPO_RENDA_ESCOLHIDO', telaAtual: '05C-documentos-clt' }
+				},
+			})
+			await naRenda()
+			await escolherEstadoCivil('CASADO')
+			opcaoDeRenda('Com carteira assinada')?.click()
+			await esperarAte(() => textoDoAlerta())
+			await esperarAte(() => (document.querySelector('select') as HTMLSelectElement).value === 'SOLTEIRO')
+			derruba = false
+			opcaoDeRenda('Com carteira assinada')?.click()
+			await esperarAte(() => pedidos.length === 3)
+			expect(pedidos).toEqual(['PUT CASADO', 'POST FORMAL', 'POST FORMAL'])
+		})
+
+		/**
+		 * Review 3 da D: com a releitura da jornada também falhando, o tocado ficava e o toque seguinte reenviava o PUT,
+		 * desfazendo a correção do corretor. O valor que o PUT confirmou não vai de novo, releia a jornada ou não.
+		 */
+		it('o PUT gravou, a jornada não voltou e a renda falhou: o toque de novo não reenvia o PUT', async () => {
+			const pedidos: string[] = []
+			let noServidor: string | null = null
+			let derrubaJornada = false
+			let derrubaRenda = true
+			await montarCom('/pre-aprovacao', {
+				obterJornada: async () => {
+					if (derrubaJornada) throw new ErroDaApi(500, 'ERRO_INTERNO')
+					return daIntro({ estadoCivil: noServidor })
+				},
+				declararEstadoCivil: async (p: { estadoCivil: string }) => {
+					pedidos.push(`PUT ${p.estadoCivil}`)
+					// o corretor corrigiu para SOLTEIRO logo depois, e a releitura da jornada falha
+					noServidor = 'SOLTEIRO'
+					derrubaJornada = true
+					return p
+				},
+				informarRenda: async (p: { tipo: string }) => {
+					pedidos.push(`POST ${p.tipo}`)
+					derrubaJornada = false
+					if (derrubaRenda) throw new ErroDaApi(500, 'ERRO_INTERNO')
+					return { estado: 'TIPO_RENDA_ESCOLHIDO', telaAtual: '05C-documentos-clt' }
+				},
+			})
+			await naRenda()
+			await escolherEstadoCivil('CASADO')
+			opcaoDeRenda('Com carteira assinada')?.click()
+			await esperarAte(() => textoDoAlerta())
+			derrubaRenda = false
+			opcaoDeRenda('Com carteira assinada')?.click()
+			await esperarAte(() => pedidos.length >= 3)
+			await assentar()
+			expect(pedidos).toEqual(['PUT CASADO', 'POST FORMAL', 'POST FORMAL'])
+		})
+
+		it('o PUT confirmado e a pessoa que troca e volta ao mesmo valor: a escolha dela vai de novo', async () => {
+			const pedidos: string[] = []
+			let noServidor: string | null = null
+			let derrubaJornada = false
+			let derrubaRenda = true
+			await montarCom('/pre-aprovacao', {
+				obterJornada: async () => {
+					if (derrubaJornada) throw new ErroDaApi(500, 'ERRO_INTERNO')
+					return daIntro({ estadoCivil: noServidor })
+				},
+				declararEstadoCivil: async (p: { estadoCivil: string }) => {
+					pedidos.push(`PUT ${p.estadoCivil}`)
+					noServidor = 'SOLTEIRO'
+					derrubaJornada = true
+					return p
+				},
+				informarRenda: async (p: { tipo: string }) => {
+					pedidos.push(`POST ${p.tipo}`)
+					derrubaJornada = false
+					if (derrubaRenda) throw new ErroDaApi(500, 'ERRO_INTERNO')
+					return { estado: 'TIPO_RENDA_ESCOLHIDO', telaAtual: '05C-documentos-clt' }
+				},
+			})
+			await naRenda()
+			await escolherEstadoCivil('CASADO')
+			opcaoDeRenda('Com carteira assinada')?.click()
+			await esperarAte(() => textoDoAlerta())
+			// a pessoa toca de novo no campo: o que ela escolhe agora vale, mesmo que seja o já confirmado
+			await escolherEstadoCivil('VIUVO')
+			// a troca passa pela mesma trava das ações: a seguinte espera a anterior soltar
+			await assentar()
+			await escolherEstadoCivil('CASADO')
+			await esperarAte(() => (document.querySelector('select') as HTMLSelectElement).value === 'CASADO')
+			derrubaRenda = false
+			derrubaJornada = false
+			opcaoDeRenda('Com carteira assinada')?.click()
+			await esperarAte(() => pedidos.length >= 4)
+			await assentar()
+			expect(pedidos).toEqual(['PUT CASADO', 'POST FORMAL', 'PUT CASADO', 'POST FORMAL'])
+		})
+
+		it('o POST da renda que falha: o toque de novo manda só a renda, com o PUT já relido', async () => {
+			const pedidos: string[] = []
+			let noServidor: string | null = null
+			let derruba = true
+			await montarCom('/pre-aprovacao', {
+				obterJornada: async () => daIntro({ estadoCivil: noServidor }),
+				declararEstadoCivil: async (p: { estadoCivil: string }) => {
+					pedidos.push(`PUT ${p.estadoCivil}`)
+					noServidor = p.estadoCivil
+					return p
+				},
+				informarRenda: async (p: { tipo: string }) => {
+					pedidos.push(`POST ${p.tipo}`)
+					if (derruba) throw new ErroDeRede()
+					return { estado: 'TIPO_RENDA_ESCOLHIDO', telaAtual: '05C-documentos-clt' }
+				},
+			})
+			await naRenda()
+			await escolherEstadoCivil('UNIAO_ESTAVEL')
+			opcaoDeRenda('As duas')?.click()
+			await esperarAte(() => textoDoAlerta())
+			derruba = false
+			opcaoDeRenda('As duas')?.click()
+			await esperarAte(() => pedidos.length === 3)
+			expect(pedidos).toEqual(['PUT UNIAO_ESTAVEL', 'POST FORMAL_E_INFORMAL', 'POST FORMAL_E_INFORMAL'])
+		})
+
+		it('o 409 (já declarado) relê a jornada, a escolha volta ao declarado e a renda não vai', async () => {
+			let leituras = 0
+			let rendas = 0
+			// o que o servidor tem: a API real só recusa com o estado civil já declarado (e a negociação viva do cliente)
+			let noServidor: string | null = null
+			await montarCom('/pre-aprovacao', {
+				obterJornada: async () => {
+					leituras++
+					return daIntro({ estadoCivil: noServidor })
+				},
+				declararEstadoCivil: async (p: { estadoCivil: string }) => {
+					if (noServidor !== null && noServidor !== p.estadoCivil)
+						throw new ErroDaApi(409, 'ESTADO_CIVIL_JA_DECLARADO')
+					noServidor = p.estadoCivil
+					return p
+				},
+				informarRenda: async () => {
+					rendas++
+				},
+			})
+			await naRenda()
+			await escolherEstadoCivil('CASADO')
+			// o corretor declarou entre a leitura e o toque
+			noServidor = 'SOLTEIRO'
+			opcaoDeRenda('Com carteira assinada')?.click()
+			await esperarAte(() => textoDoAlerta())
+			expect(textoDoAlerta()).toContain(
+				'O seu estado civil já foi registrado. Se precisar mudar, fale com a DW.',
+			)
+			await esperarAte(() => (document.querySelector('select') as HTMLSelectElement).value === 'SOLTEIRO')
+			expect(leituras).toBeGreaterThanOrEqual(2)
+			expect(rendas).toBe(0)
+		})
+
+		it('com a renda em voo, trocar o estado civil não passa (a mesma trava), no mesmo tick e depois dele', async () => {
+			const puts: string[] = []
+			let solta = () => {}
+			await montarCom('/pre-aprovacao', {
+				obterJornada: async () => daIntro({ estadoCivil: null }),
+				declararEstadoCivil: async (p: { estadoCivil: string }) => {
+					puts.push(p.estadoCivil)
+					await new Promise<void>(r => {
+						solta = r
+					})
+					return p
+				},
+				informarRenda: async () => ({ estado: 'TIPO_RENDA_ESCOLHIDO', telaAtual: '05C-documentos-clt' }),
+			})
+			await naRenda()
+			await escolherEstadoCivil('CASADO')
+			await esperarAte(() => opcaoDeRenda('Com carteira assinada')?.getAttribute('aria-disabled') === null)
+			opcaoDeRenda('Com carteira assinada')?.click()
+			// no mesmo tick do toque: a trava é síncrona
+			await escolherEstadoCivil('VIUVO')
+			const campo = document.querySelector('select') as HTMLSelectElement
+			expect(campo.value).toBe('CASADO')
+			// e já renderizado o envio: só leitura, e a troca continua sem passar
+			await esperarAte(() => campo.getAttribute('aria-disabled') === 'true')
+			await escolherEstadoCivil('DIVORCIADO')
+			expect(campo.value).toBe('CASADO')
+			solta()
+			await assentar()
+			expect(puts).toEqual(['CASADO'])
+		})
 	})
 
 	it('o extrato que falta (#297) abre a 05D', async () => {
@@ -1179,6 +2297,523 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 		})
 		await esperarAte(() => naTela('Seu extrato bancário'))
 		expect(naTela('1 de 3 enviados')).toBe(true)
+	})
+
+	/**
+	 * Review 3 da D: a jornada que não volta depois de um envio ficava com o dado velho na tela, sem aviso, e a vaga já
+	 * enviada aceitava o mesmo arquivo de novo (a API confere só o que ainda falta).
+	 */
+	describe('a releitura da jornada que falha depois de um envio', () => {
+		const SEM_SITUACAO = 'Não foi possível ver a situação de agora.'
+		/** Escolhe um PDF no `<input type="file">` de índice `i` da tela, como faria o seletor do aparelho. */
+		const mandarPdf = (i = 0) => {
+			const campo = document.querySelectorAll<HTMLInputElement>('input[type="file"]')[i] as HTMLInputElement
+			const pdf = new File([new TextEncoder().encode('%PDF-1.4')], 'doc.pdf', { type: 'application/pdf' })
+			Object.defineProperty(campo, 'files', { value: [pdf], configurable: true })
+			campo.dispatchEvent(new Event('change', { bubbles: true }))
+		}
+		const textoDoAlerta = () => document.querySelector('[role="alert"]')?.textContent
+		const vaga = (nome: string) =>
+			document.querySelector<HTMLButtonElement>(`button[aria-label="Enviar ${nome}"]`) ?? undefined
+
+		it('05C: o aviso com "Tentar de novo" aparece, a vaga não aceita outro envio, e a releitura que volta solta', async () => {
+			let enviados = 0
+			let iniciados = 0
+			let falhas = 0
+			let derruba = false
+			await montarCom('/pre-aprovacao/documentos', {
+				obterJornada: async () => {
+					if (derruba) {
+						falhas++
+						throw new ErroDaApi(500, 'ERRO_INTERNO')
+					}
+					return pendente({
+						documentosEnviados: enviados,
+						comprovanteEnviado: false,
+						faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 2 - enviados }],
+					})
+				},
+				iniciarDocumento: async () => {
+					iniciados++
+					return { documentoId: `d${iniciados}`, uploadUrl: 'data:,' }
+				},
+				confirmarDocumento: async () => {
+					enviados++
+					derruba = true
+					return {}
+				},
+			})
+			;(await esperarAte(() => vaga('Contracheque mais recente'))).click()
+			mandarPdf()
+			await esperarAte(() => falhas >= 1)
+			await assentar()
+			expect(textoDoAlerta()).toContain(SEM_SITUACAO)
+			// o dado velho ainda diz a 1ª vaga como "Enviar": ela deixa de ser botão, e o arquivo que chegue ao campo não vai
+			expect(vaga('Contracheque mais recente')).toBeUndefined()
+			mandarPdf()
+			await assentar()
+			expect(iniciados).toBe(1)
+			derruba = false
+			const tentar = await esperarAte(() => botaoPorNome('Tentar de novo'))
+			tentar.focus()
+			tentar.click()
+			await esperarAte(() => !naTela(SEM_SITUACAO))
+			// o botão focado saiu com o aviso: o foco vai ao título, não ao body
+			expect(document.activeElement?.textContent).toBe('Seus dois últimos contracheques')
+			// relida, a jornada diz a 1ª vaga enviada, e a 2ª aceita o envio
+			expect(vaga('Contracheque mais recente')).toBeUndefined()
+			vaga('Contracheque anterior')?.click()
+			mandarPdf()
+			await esperarAte(() => iniciados === 2)
+		})
+
+		it('05E: o aviso com "Tentar de novo" aparece, o comprovante não vai de novo, e a releitura que volta segue ao resumo', async () => {
+			let enviado = false
+			let iniciados = 0
+			let falhas = 0
+			let derruba = false
+			await montarCom('/pre-aprovacao/documentos', {
+				obterJornada: async () => {
+					if (derruba) {
+						falhas++
+						throw new ErroDaApi(500, 'ERRO_INTERNO')
+					}
+					return pendente({ comprovanteEnviado: enviado })
+				},
+				iniciarDocumento: async () => {
+					iniciados++
+					return { documentoId: `d${iniciados}`, uploadUrl: 'data:,' }
+				},
+				confirmarDocumento: async () => {
+					enviado = true
+					derruba = true
+					return {}
+				},
+			})
+			await esperarAte(() => naTela('Serve qualquer uma destas'))
+			// o segundo campo é o do PDF ("Enviar arquivo")
+			mandarPdf(1)
+			await esperarAte(() => falhas >= 1)
+			await assentar()
+			expect(textoDoAlerta()).toContain(SEM_SITUACAO)
+			// a 05E velha segue na tela: nem a foto nem o arquivo vão de novo
+			mandarPdf(1)
+			mandarPdf(0)
+			await assentar()
+			expect(iniciados).toBe(1)
+			derruba = false
+			const tentar = await esperarAte(() => botaoPorNome('Tentar de novo'))
+			tentar.focus()
+			tentar.click()
+			await esperarAte(() => naTela('Mandar para a análise'))
+			expect(naTela(SEM_SITUACAO)).toBe(false)
+			// o passo inteiro saiu com o botão focado: a rota leva o foco ao título do passo novo, não ao body (review 4 da D)
+			expect(document.activeElement?.tagName).toBe('H1')
+			expect(document.activeElement?.textContent).toBe('Tudo pronto')
+		})
+
+		/**
+		 * Review 4 da D: o bloqueio só valia depois de a releitura falhar. Entre o envio dar certo e a releitura voltar, a
+		 * vaga velha ainda dizia "Enviar" e aceitava o mesmo arquivo, que a API punha na outra vaga.
+		 */
+		it('05C: com a releitura no ar depois do envio, a vaga velha não aceita outro envio, sem aviso nenhum', async () => {
+			let enviados = 0
+			let iniciados = 0
+			let solta: (() => void) | undefined
+			const daJornada = () =>
+				pendente({
+					documentosEnviados: enviados,
+					comprovanteEnviado: false,
+					faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 2 - enviados }],
+				})
+			const vigia = vigiarAlerta(SEM_SITUACAO)
+			try {
+				await montarCom('/pre-aprovacao/documentos', {
+					obterJornada: () => {
+						if (enviados === 0) return Promise.resolve(daJornada())
+						// a releitura depois do envio fica no ar até o teste soltar
+						return new Promise(r => {
+							solta = () => r(daJornada())
+						})
+					},
+					iniciarDocumento: async () => {
+						iniciados++
+						return { documentoId: `d${iniciados}`, uploadUrl: 'data:,' }
+					},
+					confirmarDocumento: async () => {
+						enviados++
+						return {}
+					},
+				})
+				;(await esperarAte(() => vaga('Contracheque mais recente'))).click()
+				mandarPdf()
+				await esperarAte(() => solta)
+				await assentar()
+				// o dado velho ainda diz a 1ª vaga como "Enviar": o toque nela e o arquivo que chegue ao campo não vão
+				vaga('Contracheque mais recente')?.click()
+				mandarPdf()
+				await assentar()
+				expect(iniciados).toBe(1)
+				solta?.()
+				await esperarAte(() => !vaga('Contracheque mais recente'))
+				// relida, a 2ª vaga aceita o envio
+				;(await esperarAte(() => vaga('Contracheque anterior'))).click()
+				mandarPdf()
+				await esperarAte(() => iniciados === 2)
+				// a releitura no ar não é falha: nenhum aviso em momento nenhum
+				expect(vigia.visto()).toBe(false)
+			} finally {
+				vigia.parar()
+			}
+		})
+
+		/** Review 4 da D: a rota que leva o foco ao título quando o passo troca não o rouba na montagem sem cache. */
+		it('05C aberta sem a jornada no cache: o passo que chega não leva o foco ao título', async () => {
+			await montarCom('/pre-aprovacao/documentos', {
+				obterJornada: async () =>
+					pendente({
+						documentosEnviados: 0,
+						comprovanteEnviado: false,
+						faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 2 }],
+					}),
+			})
+			await esperarAte(() => naTela('Seus dois últimos contracheques'))
+			await assentar()
+			expect(document.activeElement).toBe(document.body)
+		})
+
+		/** Review 4 da D: o aviso que saísse quando o "Tentar de novo" começa a reler levaria o botão de sob o dedo. */
+		it('05C: com o "Tentar de novo" relendo, o aviso e o botão ficam, girando, e a vaga segue sem envio', async () => {
+			let iniciados = 0
+			let derruba = false
+			let solta: (() => void) | undefined
+			const dado = () =>
+				pendente({
+					documentosEnviados: 1,
+					comprovanteEnviado: false,
+					faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 1 }],
+				})
+			await montarCom('/pre-aprovacao/documentos', {
+				obterJornada: () => {
+					if (derruba) return Promise.reject(new ErroDaApi(500, 'ERRO_INTERNO'))
+					if (solta === undefined && iniciados > 0)
+						return new Promise(r => {
+							solta = () => r(dado())
+						})
+					return Promise.resolve(
+						pendente({
+							documentosEnviados: 0,
+							comprovanteEnviado: false,
+							faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 2 }],
+						}),
+					)
+				},
+				iniciarDocumento: async () => {
+					iniciados++
+					return { documentoId: `d${iniciados}`, uploadUrl: 'data:,' }
+				},
+				confirmarDocumento: async () => {
+					derruba = true
+					return {}
+				},
+			})
+			;(await esperarAte(() => vaga('Contracheque mais recente'))).click()
+			mandarPdf()
+			const tentar = await esperarAte(() => botaoPorNome('Tentar de novo'))
+			derruba = false
+			tentar.focus()
+			tentar.click()
+			await esperarAte(() => solta)
+			await assentar()
+			// relendo: o mesmo botão segue na tela, girando e com o foco, e o aviso não sai
+			expect(botaoPorNome('Tentar de novo')).toBe(tentar)
+			expect(tentar.getAttribute('aria-busy')).toBe('true')
+			expect(document.activeElement).toBe(tentar)
+			expect(textoDoAlerta()).toContain(SEM_SITUACAO)
+			mandarPdf()
+			await assentar()
+			expect(iniciados).toBe(1)
+			solta?.()
+			await esperarAte(() => !naTela(SEM_SITUACAO))
+			expect(document.activeElement?.textContent).toBe('Seus dois últimos contracheques')
+		})
+
+		it('05E: com a releitura no ar depois do envio, nem a foto nem o arquivo vão de novo, sem aviso nenhum', async () => {
+			let enviado = false
+			let iniciados = 0
+			let solta: (() => void) | undefined
+			const vigia = vigiarAlerta(SEM_SITUACAO)
+			try {
+				await montarCom('/pre-aprovacao/documentos', {
+					obterJornada: () => {
+						if (!enviado) return Promise.resolve(pendente({ comprovanteEnviado: false }))
+						return new Promise(r => {
+							solta = () => r(pendente({ comprovanteEnviado: true }))
+						})
+					},
+					iniciarDocumento: async () => {
+						iniciados++
+						return { documentoId: `d${iniciados}`, uploadUrl: 'data:,' }
+					},
+					confirmarDocumento: async () => {
+						enviado = true
+						return {}
+					},
+				})
+				await esperarAte(() => naTela('Serve qualquer uma destas'))
+				mandarPdf(1)
+				await esperarAte(() => solta)
+				await assentar()
+				mandarPdf(1)
+				mandarPdf(0)
+				await assentar()
+				expect(iniciados).toBe(1)
+				solta?.()
+				await esperarAte(() => naTela('Mandar para a análise'))
+				expect(vigia.visto()).toBe(false)
+			} finally {
+				vigia.parar()
+			}
+		})
+
+		/**
+		 * Review 4 da D: a jornada em erro com dado (uma releitura falhou noutra rota; a chave é a mesma) e a API de volta.
+		 * A 05C montava com o aviso durante a releitura de montagem, que dá certo, e ele sumia um RTT depois.
+		 */
+		it('05C montada sobre a jornada em erro com dado: a releitura de montagem que dá certo não mostra o aviso', async () => {
+			let iniciados = 0
+			let solta: (() => void) | undefined
+			const dado = pendente({
+				documentosEnviados: 0,
+				comprovanteEnviado: false,
+				faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 2 }],
+			})
+			const vigia = vigiarAlerta(SEM_SITUACAO)
+			try {
+				await montarCom(
+					'/pre-aprovacao/documentos',
+					{
+						obterJornada: () =>
+							new Promise(r => {
+								solta = () => r(dado)
+							}),
+						iniciarDocumento: async () => {
+							iniciados++
+							return { documentoId: `d${iniciados}`, uploadUrl: 'data:,' }
+						},
+					},
+					async queryClient => {
+						queryClient.setQueryData(CHAVES.jornada, dado)
+						await queryClient
+							.fetchQuery({
+								queryKey: CHAVES.jornada,
+								queryFn: () => Promise.reject(new ErroDeRede()),
+								staleTime: 0,
+								retry: false,
+							})
+							.catch(() => {})
+					},
+				)
+				await esperarAte(() => naTela('Seus dois últimos contracheques'))
+				await esperarAte(() => solta)
+				await assentar()
+				// a releitura de montagem no ar também trava a escrita: a vaga pode já ter chegado
+				vaga('Contracheque mais recente')?.click()
+				mandarPdf()
+				await assentar()
+				expect(iniciados).toBe(0)
+				solta?.()
+				await assentar()
+				await assentar()
+				expect(vigia.visto()).toBe(false)
+				// relida, a vaga aceita o envio
+				;(await esperarAte(() => vaga('Contracheque mais recente'))).click()
+				mandarPdf()
+				await esperarAte(() => iniciados === 1)
+			} finally {
+				vigia.parar()
+			}
+		})
+
+		/**
+		 * Review 5 da D (P2-1): sem rede o TanStack PAUSA a releitura (`fetchStatus: 'paused'`: nem no ar, nem em erro), e a
+		 * mutation do envio também pausaria. Com a rede de volta as duas retomariam juntas, o mesmo arquivo duas vezes.
+		 */
+		describe('sem rede, com a releitura da jornada pausada', () => {
+			const dado = () =>
+				pendente({
+					documentosEnviados: 1,
+					comprovanteEnviado: false,
+					faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 1 }],
+				})
+			const pausada = (queryClient: QueryClient) =>
+				queryClient.getQueryState(CHAVES.jornada)?.fetchStatus === 'paused'
+
+			it('05C: o aviso, a vaga sem ação, e o toque e o arquivo que chegam ao campo não vão, nem quando a rede volta', async () => {
+				let iniciados = 0
+				let cliente: QueryClient | undefined
+				await montarCom(
+					'/pre-aprovacao/documentos',
+					{
+						obterJornada: async () => dado(),
+						iniciarDocumento: async () => {
+							iniciados++
+							return { documentoId: `d${iniciados}`, uploadUrl: 'data:,' }
+						},
+						confirmarDocumento: async () => ({}),
+					},
+					async queryClient => {
+						cliente = queryClient
+					},
+				)
+				const queryClient = cliente as QueryClient
+				await esperarAte(() => vaga('Contracheque anterior'))
+				onlineManager.setOnline(false)
+				void queryClient.invalidateQueries({ queryKey: CHAVES.jornada })
+				await esperarAte(() => pausada(queryClient))
+				await esperarAte(() => textoDoAlerta()?.includes(SEM_SITUACAO))
+				// a releitura pausada não é falha nem está no ar: o aviso vem da pausa, e a vaga velha deixa de ser botão
+				expect(vaga('Contracheque anterior')).toBeUndefined()
+				mandarPdf()
+				await assentar()
+				expect(iniciados).toBe(0)
+				onlineManager.setOnline(true)
+				await esperarAte(() => !naTela(SEM_SITUACAO))
+				await assentar()
+				// o arquivo que chegou sem rede não ficou na fila: a rede de volta não o manda
+				expect(iniciados).toBe(0)
+			})
+
+			it('05E: o aviso, e nem a foto nem o arquivo vão sem rede, nem quando ela volta', async () => {
+				let iniciados = 0
+				let cliente: QueryClient | undefined
+				await montarCom(
+					'/pre-aprovacao/documentos',
+					{
+						obterJornada: async () => pendente({ comprovanteEnviado: false }),
+						iniciarDocumento: async () => {
+							iniciados++
+							return { documentoId: `d${iniciados}`, uploadUrl: 'data:,' }
+						},
+						confirmarDocumento: async () => ({}),
+					},
+					async queryClient => {
+						cliente = queryClient
+					},
+				)
+				const queryClient = cliente as QueryClient
+				await esperarAte(() => naTela('Serve qualquer uma destas'))
+				onlineManager.setOnline(false)
+				void queryClient.invalidateQueries({ queryKey: CHAVES.jornada })
+				await esperarAte(() => pausada(queryClient))
+				await esperarAte(() => textoDoAlerta()?.includes(SEM_SITUACAO))
+				mandarPdf(1)
+				mandarPdf(0)
+				await assentar()
+				expect(iniciados).toBe(0)
+				onlineManager.setOnline(true)
+				await esperarAte(() => !naTela(SEM_SITUACAO))
+				await assentar()
+				expect(iniciados).toBe(0)
+			})
+
+			it('05C: "Tentar de novo" sem rede segue pausado com o aviso; com a rede de volta o aviso sai e a vaga aceita o envio', async () => {
+				let iniciados = 0
+				let cliente: QueryClient | undefined
+				await montarCom(
+					'/pre-aprovacao/documentos',
+					{
+						obterJornada: async () => dado(),
+						iniciarDocumento: async () => {
+							iniciados++
+							return { documentoId: `d${iniciados}`, uploadUrl: 'data:,' }
+						},
+						confirmarDocumento: async () => ({}),
+					},
+					async queryClient => {
+						cliente = queryClient
+					},
+				)
+				const queryClient = cliente as QueryClient
+				await esperarAte(() => vaga('Contracheque anterior'))
+				onlineManager.setOnline(false)
+				void queryClient.invalidateQueries({ queryKey: CHAVES.jornada })
+				await esperarAte(() => pausada(queryClient))
+				const tentar = await esperarAte(() => botaoPorNome('Tentar de novo'))
+				tentar.click()
+				await assentar()
+				// o pedido do botão também espera a rede: o aviso fica, e a vaga segue sem envio
+				expect(naTela(SEM_SITUACAO)).toBe(true)
+				mandarPdf()
+				await assentar()
+				expect(iniciados).toBe(0)
+				onlineManager.setOnline(true)
+				// o `.finally` do botão derruba o "tentando de novo": o aviso some e o estado assenta em livre
+				await esperarAte(() => !naTela(SEM_SITUACAO))
+				;(await esperarAte(() => vaga('Contracheque anterior'))).click()
+				mandarPdf()
+				await esperarAte(() => iniciados === 1)
+			})
+
+			/**
+			 * A pausa não é erro: com a rede de volta a releitura passa a "no ar" sem `erro`, e o aviso não pode sair do DOM
+			 * com o botão focado para voltar (anunciado de novo) se a API falhar nela.
+			 */
+			it('05C: o "Tentar de novo" que a rede de volta põe a reler mantém o aviso, também quando a releitura falha', async () => {
+				let falhas = 0
+				let derruba = false
+				let cliente: QueryClient | undefined
+				await montarCom(
+					'/pre-aprovacao/documentos',
+					{
+						obterJornada: async () => {
+							if (derruba) {
+								// a falha vem depois de um RTT: a releitura "no ar" chega a ser desenhada antes dela
+								await new Promise(r => setTimeout(r, 60))
+								falhas++
+								throw new ErroDaApi(500, 'ERRO_INTERNO')
+							}
+							return dado()
+						},
+					},
+					async queryClient => {
+						cliente = queryClient
+					},
+				)
+				const queryClient = cliente as QueryClient
+				await esperarAte(() => vaga('Contracheque anterior'))
+				onlineManager.setOnline(false)
+				void queryClient.invalidateQueries({ queryKey: CHAVES.jornada })
+				await esperarAte(() => pausada(queryClient))
+				await esperarAte(() => textoDoAlerta()?.includes(SEM_SITUACAO))
+				const tentar = await esperarAte(() => botaoPorNome('Tentar de novo'))
+				tentar.focus()
+				tentar.click()
+				await assentar()
+				// de agora até a falha, o aviso não sai do DOM nem por um instante
+				let saiu = false
+				const olhar = () => {
+					if (
+						![...document.querySelectorAll('[role="alert"]')].some(a => a.textContent?.includes(SEM_SITUACAO))
+					)
+						saiu = true
+				}
+				const observador = new MutationObserver(olhar)
+				observador.observe(document.body, { childList: true, subtree: true, characterData: true })
+				try {
+					derruba = true
+					onlineManager.setOnline(true)
+					await esperarAte(() => falhas >= 1)
+					await assentar()
+					await assentar()
+					olhar()
+					expect(saiu).toBe(false)
+					expect(textoDoAlerta()).toContain(SEM_SITUACAO)
+				} finally {
+					observador.disconnect()
+				}
+			})
+		})
 	})
 
 	it('dois toques no "Mandar para a análise" mandam um pedido só, e a 05G aparece', async () => {

@@ -433,6 +433,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 - **Mensagem manda agir numa linha que a tela não mostra.** Depois de um 409 que diz "use
   Reenviar na linha da pessoa", recarregue a leitura, ou a linha não existe na tela. *#101,
   `EMAIL_JA_CONVIDADO`.*
+- **Menu que abre antes de o conteúdo chegar.** Quando o item fixo sai de um menu (o "Sair" foi para
+  fora do menu do avatar), o que sobra pode vir de uma leitura tardia: até ela responder, e para sempre
+  se ela falhar, o toque abre uma caixa vazia e o botão diz `aria-expanded="true"` sobre nada. Tire os
+  itens de um dado que a tela já tem (o papel do layout) ou só abra quando houver item; o botão nunca diz
+  "aberto" sem menu à vista. *#322, `MenuDePerfil` na gaveta.*
 
 - **Diálogo que sobrevive à ação que o abriu.** Quando o erro diz que a tela está velha e ela
   relê por trás, um modal aberto sobre ela manda "conferir" o que ele mesmo cobre, e o botão dele só
@@ -577,6 +582,24 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   dado: o "Ver mais" que falhava deixava os 50 de antes como se fossem os 100, sem o botão para tentar
   de novo. O `manterAoTrocar` guarda o anterior à parte (`anterior`), e o erro do recorte novo vale.
   *#227, G02.*
+- **Releitura que falha com dado em cache (app, TanStack Query).** Cinco voltas da mesma classe na 106-D,
+  cada uma aberta pela correção da anterior; leia as cinco antes de mexer numa tela que escreve a partir
+  de uma leitura:
+  1. `if (x.error) throw` com dado em cache derruba a tela, e o "Tentar de novo" do boundary não a reergue
+     (sem `QueryErrorResetBoundary`, remontar dá o mesmo erro sem ir à API).
+  2. Trocar por `if (x.error && !x.data) throw` troca o erro por dado velho **em silêncio**: onde a pessoa
+     envia a partir desse dado (vagas de documento), ela manda o mesmo arquivo de novo e a API o põe na vaga
+     seguinte. Precisa de aviso e de trava, não só "o dado fica".
+  3. A trava que começa quando a releitura **falha** deixa aberta a janela da própria releitura (o retry de
+     rede leva 3 s ou mais): o sinal de "não sei a situação" começa quando a escrita termina. E um aviso
+     derivado de `error` com dado aparece numa releitura de montagem que ninguém pediu.
+  4. Releitura "no ar" é `fetchStatus !== 'idle'`, não `isFetching`: sem rede, o TanStack pausa a query
+     (`isFetching` false, `error` null), a tela se solta, e a mutation feita com ela solta também pausa e
+     volta junto com a rede — a escrita repetida.
+  5. Estado que ganha uma segunda origem (a pausa além do erro) invalida toda regra "enquanto X, o aviso
+     fica": reveja cada uma para a origem nova.
+  O estado da tela sai de uma função só (`lib/estadoDaLeitura.ts`: livre, ocupado, sem situação), nunca de
+  estado local. *#321, 05C/05E e 20.1.*
 
 - **"Voltar" que empilha.** O botão de voltar, o "Agora não" e a saída de um passo encerrado que fazem `navigate`
   com push deixam a tela anterior na pilha: o Voltar do aparelho reabria o detalhe, o diálogo ou a análise, que
@@ -704,6 +727,23 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   sessão guardada (ativar o 2FA, trocar a senha) mostra de quem é a conta e oferece sair antes de
   agir: num computador compartilhado, a próxima pessoa cadastraria o próprio celular na conta de
   outra. *#279, `/dwhub/ativar-duas-etapas`.*
+- **Aviso que o guard abre também é tela de entrada.** A tela para onde o guard desvia qualquer recusa
+  (o aviso de conta desativada, a "sem permissão") monta também sobre a sessão que outra pessoa deixou no
+  navegador. O "Sair" dela leva o `?destino=` de quem está no teclado, como o da ativação do 2FA; tirar
+  o destino "para não expor o caminho da dona" deixa a próxima pessoa sem volta, e o caminho, sem dado,
+  já fica na URL do 401. *#320, `ContaDesativada` (D-17).*
+- **Desvio que perde o `?destino=`.** A tela que intercepta (o aviso, o login depois de uma sessão
+  encerrada) recebe o destino e o passa adiante em cada saída: reativada → o destino, sem sessão → o
+  login com o destino. Um `location.replace('/dwhub')` sem ele joga a pessoa na página inicial depois
+  de reativada. *#320, 1ª revisão.*
+- **O segundo fator antes de saber se a conta pode entrar.** O rumo de entrada decidido só pelo nível da
+  sessão (`aal1` → código ou ativação) pedia o TOTP, e até o cadastrava, numa conta desativada. A conta
+  se confere antes do 2FA, no login e no `rumoDoHub` que as telas de entrada usam. *#320, D-15.*
+- **Texto em volta que afirma o que a leitura não confirmou.** O título do estado de falha dizia "Não foi
+  possível conferir a sua conta agora.", mas o painel lateral fixo seguia dizendo "Com a conta
+  desativada, nenhuma tela do Hub abre." e o ícone era o da conta desativada. Painel, ícone e subtítulo
+  fixos também mudam por estado: o que só a resposta confirma aparece só no estado da resposta. Visto no
+  print do relatório, não no diff. *#320, `ContaDesativada` (C-C12).*
 - **Texto de vazio que esquece o recorte de quem lê.** O "ainda não tem" vale para quem não tem nada, não
   para quem tem algo que a leitura escondeu deste leitor. A B16 tirava a negociação do corretor antigo
   (`negociacaoId` nulo, a B08 dele daria 404) e a aba dizia "Este cliente ainda não tem negociação." a um
@@ -738,6 +778,13 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 - **Imagem que não decodifica.** `<img>` sem `onError` deixa uma prévia em branco sem explicação. *#102.*
 - **Pista visual no seletor base.** Cursor/hover de clique entra num seletor condicionado ao
   destino (`[data-clicavel]`), nunca na classe de todas as linhas. *#106, `Tabela`.*
+- **Barra presa sobre a rolagem sem reservar a altura dela.** Levar a rolagem para o documento e prender a barra
+  de baixo (`sticky`/`fixed`) põe o foco do teclado atrás dela: o navegador rola o alvo até o pé da janela, que a
+  barra cobre (o "Sair" do Perfil ficou inteiro atrás da barra a 1366×560). E o remédio tem o seu defeito: o
+  `scroll-padding` no contêiner vale também para o que fica preso dentro dele (a busca, os links da barra), e a
+  cada tecla ou Tab o navegador rola a lista tentando mostrá-los. A correção que troca o contêiner de rolagem muda o
+  que fica fixo e o que o foco alcança: antes de mexer, meça foco, teclado (o `scrollY` antes e depois de cada Tab e
+  tecla) e janela baixa. *#319 (task 106-B), 2ª e 3ª rodadas; voltou à rolagem interna com a roda repassada da margem.*
 
 ### 6. Acessibilidade
 
@@ -802,6 +849,14 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   barra que vira gaveta sozinha (a janela estreitou) também esconde o menu e as ações: o foco de
   teclado caía no `body`. Quando a troca é automática, quem tinha o foco e saiu de vista passa o foco
   adiante (ao botão da gaveta, ou ao item da tela ao sair dela). *#233, `Navbar` com `data-gaveta`.*
+- **Pedaço que o layout desmonta, em vez de esconder.** A guarda do #233 (`getClientRects`) só pega o
+  que o CSS escondeu: um botão que o React **desmonta** conforme o layout (`naGaveta ? A : B`) leva o
+  foco ao `body` antes de o efeito rodar, e o `activeElement` já não está na barra. Os dois mantêm-se
+  montados e o CSS escolhe qual aparece. *#322, os dois "Sair" do `MenuDePerfil`.*
+- **Formulário de senha nova sem campo de usuário.** Tirar o campo de e-mail de um formulário com
+  `new-password` deixa o gerenciador de senhas sem saber de qual conta é a senha: ele a salva sem
+  usuário, ou com o campo anterior (WhatsApp, CPF). Um `<input type="email" autoComplete="username"
+  value={email} readOnly hidden />` dentro do `<form>` resolve sem campo visível. *#322, convite.*
 - **Tela fora do menu com área ativa.** `ativa` põe `aria-current="page"` no item: a tela que não é
   dele (a central de notificações) não destaca nenhum (`NavbarProps.ativa`). A Auditoria destaca a
   Visão geral só porque o pen a desenha assim. *#227, G02.*
@@ -820,6 +875,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   somar uma consulta à trilha numa leitura de tela, derive o valor da leitura que já existe
   (`etapasDoProcesso` devolve etapas e "na etapa desde" da mesma leitura). Índice novo é migration:
   fala com o Gabriel. *#131, C02.*
+  O mesmo vale fora da trilha: uma consulta somada a um leitor que outro caminho também chama
+  (`detalheDoCliente`, que o cabeçalho de cada negociação chama só pela jornada) é paga, em série, por
+  quem a descarta. Junte-a à consulta que já percorre as mesmas linhas (a contagem virou o `length` de
+  um `json_agg`). *#322, `DrizzleLeiturasDoHub`.*
 
 - **Relógio do banco vs relógio da aplicação no pareamento.** `defaultNow()` (o `em` de
   `evento_auditoria`, o `created_at` sem valor) é o relógio do Postgres, e na transação é a hora do
@@ -860,6 +919,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   navbar do pen tem ação desligada em cor cheia. Antes de um estilo no seletor base, rode a régua
   item a item contra a `main`; hover e cursor não aparecem na captura, cor aparece.
   *Varredura de 28/09.*
+- **Alvo reexportado deriva fora do que mudou.** Reexportar os alvos depois de mudar um componente do pen, por
+  outro caminho de renderização (o CLI headless contra o export antigo), troca o antialias de todo o texto, não só o
+  do componente: tiles perto do limite passam a reprovar e entram na allowlist com a causa errada no `why`. Antes de
+  exportar, compare o PNG novo com o da `main` fora da caixa do componente mudado, e diga a deriva no `why`. *#319
+  (task 106-B), `qBToN` (180,120).*
 
 ### 9. Celular e telas estreitas
 
@@ -908,6 +972,10 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   final, dentro do `@media`: uma regra solta muda a captura da régua a 1440 px. Rolagem só onde a
   janela é estreita ou baixa: `overflow` no corpo do diálogo troca o antialiasing do texto.
   *N2 de 29/09.*
+- **Media query pela altura no WebView do Capacitor.** No app nativo o teclado encolhe o WebView
+  (`SystemBars.java`): uma regra de layout presa à altura (`min-height: 600px`) liga e desliga a cada foco de
+  campo, e a tela pula entre dois layouts. Gatilho de layout de computador vai pelo tipo de ponteiro
+  (`pointer: fine`), que o teclado não muda. *#319 (task 106-B), D-12.*
 
 ### 10. Teste que não prova o que diz
 

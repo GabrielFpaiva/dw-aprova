@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ajustes do site e do Hub</title>
+<style>
+:root { --fundo: #fbfaf8; --texto: #1d1c1a; --suave: #6b6862; --linha: #e4e1db; --cartao: #ffffff; --destaque: #8a4b00; --ok: #2f6b3a; --alerta: #a3341f; }
+@media (prefers-color-scheme: dark) { :root { --fundo: #161513; --texto: #ecebe8; --suave: #a3a09a; --linha: #34322e; --cartao: #1f1e1b; --destaque: #e0a35c; --ok: #7cc48a; --alerta: #ef8a74; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 1.8rem; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-top: 16px; border-top: 1px solid var(--linha); }
+h3 { font-size: 1rem; margin: 20px 0 6px; }
+.sub { color: var(--suave); margin: 0 0 24px; }
+.parte { color: var(--suave); text-transform: uppercase; letter-spacing: .08em; font-size: .75rem; margin-top: 48px; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: .92rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+th { color: var(--suave); font-weight: 600; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+figure { margin: 16px 0 28px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px; padding: 12px; }
+figure img { width: 100%; height: auto; border-radius: 4px; display: block; }
+figcaption { color: var(--suave); font-size: .9rem; margin-top: 8px; }
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 640px) { .par { grid-template-columns: 1fr; } }
+.contestavel { border-left: 3px solid var(--destaque); padding: 6px 12px; background: var(--cartao); }
+.ok { color: var(--ok); } .alerta { color: var(--alerta); }
+.barra { height: 10px; background: var(--destaque); border-radius: 2px; }
+code { font-size: .88em; }
+</style>
+</head>
+<body>
+<main>
+<h1>Ajustes do site e do Hub</h1>
+<p class="sub">Tasks 106.6, 106.8, 106.13 e 106.4 (supertask 106 "Ajustes do Pablo de 21/10"), com a medição da 106.10 e o diagnóstico da 106.12 · frente A, branch <code>fix/task-106-a-site</code> · 21 e 22/10/2026 · em revisão</p>
+
+<p class="parte">Para quem pediu</p>
+
+<h2>O que foi pedido</h2>
+<ul>
+  <li><strong>106.6</strong> (ClickUp <code>86e3uewfw</code>): <em>"Trocar o CRECI de exemplo (CRECI-PB 0000-J) por CRECI-PB 2067-J."</em></li>
+  <li><strong>106.8</strong> (<code>86e3uewfy</code>): <em>"Na tela de aceitar o convite, tirar o campo de e-mail: o e-mail é o do destinatário do convite."</em></li>
+  <li><strong>106.13</strong> (<code>86e3uewg9</code>): <em>"No celular, o botão de sair abre um dropdown que precisa de outro clique. Um toque deve sair."</em></li>
+  <li><strong>106.4</strong> (<code>86e3uewfp</code>): <em>"Se o cliente tem um interesse só, o 'Iniciar negociação' do corretor já abre com ele selecionado."</em></li>
+  <li>Junto: a medição da lentidão (106.10) e o diagnóstico do "Esqueceu a senha" (106.12), que esperam decisões do Gabriel.</li>
+</ul>
+
+<h2>O que entrega</h2>
+<ul>
+  <li><strong>CRECI real:</strong> o fecho da landing mostra "CRECI-PB 2067-J" (o pen e os dois alvos da régua mudaram junto).</li>
+  <li><strong>Convite:</strong> o e-mail aparece como texto ("Convite para …"), sem os dois campos de confirmação; a conta nasce com o e-mail do convite. Um campo escondido guarda o e-mail para o gerenciador de senhas salvar a senha na conta certa.</li>
+  <li><strong>Sair no celular:</strong> na gaveta da navbar, o "Sair" fica à vista e sai num toque, para todos os papéis. O menu do avatar continua com os outros itens (Auditoria, Meu perfil…), sem "Sair" dentro e sem nunca abrir vazio. Na troca entre a barra larga e a gaveta, o foco do teclado não se perde.</li>
+  <li><strong>Iniciar negociação com o interesse:</strong> quando o cliente tem um interesse só, o "Iniciar negociação" leva à lista de imóveis com o cartão desse empreendimento primeiro e o andar já escolhido; a negociação só nasce no clique, como antes. Com nenhum ou dois interesses, nada muda. Quem decide "um interesse só" é a API.</li>
+  <li><strong>Recuperar senha (106.12):</strong> o comentário do código que dizia "30 minutos" foi corrigido para 1 hora, como a tela e a configuração dizem. O resto é diagnóstico, já comentado na subtask (o que conferir no painel do Supabase).</li>
+  <li><strong>Lentidão (106.10):</strong> medido, sem código: a vitrine leva 1,76 s frio e 0,60 s quente; a API está no Render na Virgínia e o banco em São Paulo. Os números estão no comentário da subtask; a região é decisão do Gabriel. De quebra, a leitura do cliente e da negociação no Hub faz uma ida ao banco a menos.</li>
+</ul>
+
+<h2>As telas</h2>
+<figure>
+  <div class="par">
+    <img src="prints/a-fecho-creci-1440.png" alt="O fecho da landing com CRECI-PB 2067-J">
+    <img src="prints/a-pen-e1YBC.png" alt="O fecho no pen">
+  </div>
+  <figcaption>1 · O fecho da landing com o CRECI real, e o desenho no pen (<code>e1YBC</code>; a régua mede 0,9938).</figcaption>
+</figure>
+<figure>
+  <div class="par">
+    <img src="prints/a-convite-antes-390.png" alt="Antes: o convite pedia o e-mail duas vezes">
+    <img src="prints/a-convite-390.png" alt="Depois: o e-mail do convite como texto">
+  </div>
+  <figcaption>2 · O convite antes (base <code>c3d95746</code>), com "Confirmar e-mail" duas vezes, e depois, com o e-mail do convite como texto. O papel de corretor continua pedindo CRECI, WhatsApp e CPF.</figcaption>
+</figure>
+<figure>
+  <div class="par">
+    <img src="prints/a-gaveta-sair-390.png" alt="A gaveta com o Sair à vista">
+    <img src="prints/a-gaveta-avatar-390.png" alt="O menu do avatar na gaveta, com os itens e sem Sair dentro">
+  </div>
+  <figcaption>3 · No celular, a gaveta com o "Sair" direto, que sai num toque, e o menu do avatar com os outros itens do Gerente.</figcaption>
+</figure>
+<figure>
+  <div class="par">
+    <img src="prints/a-b10-antes-1440.png" alt="Antes: a lista de imóveis sem preparo">
+    <img src="prints/a-b10-preparada-1440.png" alt="Depois: o empreendimento do interesse primeiro, com o andar escolhido">
+  </div>
+  <figcaption>4 · O "Iniciar negociação" de um cliente com um interesse só: antes, a lista na ordem do estoque e sem andar; depois, o empreendimento do interesse primeiro, com "Térreo" já escolhido.</figcaption>
+</figure>
+
+<h2>Decisões</h2>
+<p class="contestavel"><strong>Contestável:</strong> 106.4 — muda só o caminho antes da escolha: a lista vem preparada e a escrita continua no clique; quem decide "um interesse só" é a API (só interesses vivos e com empreendimento; o legado sem empreendimento não conta) — D-1, decidido pelo advisor, 21/10.</p>
+<ul>
+  <li>106.12 não é código nesta onda: diagnóstico e o comentário corrigido — D-7, advisor.</li>
+  <li>106.10 é medição; a região do Render e os ajustes de código esperam os números — D-8, advisor.</li>
+  <li>O campo escondido com o e-mail no convite (achado da revisão) — orquestradora.</li>
+  <li>No menu do avatar, os itens saem do papel de quem entrou, sem esperar a leitura do perfil; fora do Hub (só nas stories sem sessão) o avatar não abre e diz "fechado" — orquestradora, na correção.</li>
+</ul>
+
+<h2>O que espera alguém</h2>
+<ul>
+  <li><strong>Merge (Gabriel):</strong> esta PR vai direto à <code>main</code>. Ela e a #320 (frente C) mudam o mesmo <code>design/dw-hub.pen</code>, que não faz merge: a segunda a entrar reaplica o script do pen dela (<code>pen-106-a-creci.txt</code> aqui) e exporta os alvos de novo.</li>
+  <li><strong>Deploy:</strong> sem migration, sem flag, sem variável nova. Com o site novo e a API de antes, o "Iniciar negociação" faz o caminho de hoje.</li>
+  <li><strong>Gabriel:</strong> 106.12 (conferir no painel do Supabase as URLs de retorno com <code>www</code>, a Site URL e o SMTP) e 106.10 (região do Render).</li>
+  <li><strong>ClickUp:</strong> 106.6, 106.8, 106.13 e 106.4 vão para "review" com a PR.</li>
+</ul>
+
+<p class="parte">Como foi feito</p>
+
+<h2>Tempo por fase</h2>
+<!-- Horas locais (UTC−3) dos commits da frente e da `hora` do hook; paradas do transcript. -->
+<table>
+  <tr><th>Fase</th><th>De → até</th><th class="n">Duração</th><th style="width:35%"></th><th>Fonte</th></tr>
+  <tr><td>Spec e plano (as quatro frentes juntas)</td><td>21/10 até 15:53</td><td class="n">—</td><td></td><td>commit <code>1a625d68</code></td></tr>
+  <tr><td>Implementação (com conferência)</td><td>21/10 15:55 → 22/10 01:55</td><td class="n">159 min</td><td><div class="barra" style="width:29%"></div></td><td>commits <code>858edce9</code> … <code>c218e524</code>, menos as paradas</td></tr>
+  <tr><td>Revisão e correção</td><td>22/10 01:55 → 06:23</td><td class="n">165 min</td><td><div class="barra" style="width:30%"></div></td><td>hook + commits até <code>03575257</code>, menos as paradas</td></tr>
+  <tr><td>Sessão parada</td><td>16:47→19:01 (limite), 20:23→01:30 (queda), 03:28→03:33 (reinício), 04:43→06:21 (limite)</td><td class="n">544 min</td><td><div class="barra" style="width:100%"></div></td><td>transcript e hook</td></tr>
+</table>
+
+<h2>Agentes</h2>
+<!-- Somas do diário da task (linhas da frente A; agente retomado conta só o acréscimo). -->
+<table>
+  <tr><th>Papel</th><th>Modelo</th><th class="n">Despachos</th><th class="n">Tokens</th></tr>
+  <tr><td>implementador</td><td>sonnet</td><td class="n">6</td><td class="n">689.054</td></tr>
+  <tr><td>implementador</td><td>opus</td><td class="n">2</td><td class="n">379.456</td></tr>
+  <tr><td>implementador</td><td>haiku</td><td class="n">2</td><td class="n">150.895</td></tr>
+  <tr><td>testador e2e</td><td>sonnet</td><td class="n">2</td><td class="n">218.912</td></tr>
+  <tr><td>revisor</td><td>opus</td><td class="n">3</td><td class="n">591.914</td></tr>
+  <tr><td>conferente</td><td>haiku</td><td class="n">11</td><td class="n">450.938</td></tr>
+  <tr><td>verificador</td><td>haiku</td><td class="n">4</td><td class="n">172.534</td></tr>
+</table>
+
+<h2>Conferência e revisão</h2>
+<table>
+  <tr><th></th><th class="n">Valor</th><th>Meta</th></tr>
+  <tr><td>MATCH de primeira</td><td class="n">7/10</td><td>≥ 80%</td></tr>
+  <tr><td>CHANGES_REQUESTED falsos</td><td class="n">2</td><td>≤ 1</td></tr>
+  <tr><td>Rodadas de revisão</td><td class="n">1 + 1 pontual</td><td>2 (3ª só nas correções)</td></tr>
+  <tr><td>P1 / P2</td><td class="n">0 / 5</td><td>cair a cada tarefa</td></tr>
+  <tr><td>P2 nascidos de correção</td><td class="n">0</td><td>0</td></tr>
+  <tr><td>Revisão + correção ÷ implementação (tokens)</td><td class="n">1,5×</td><td>≤ 1,2×</td></tr>
+</table>
+<h3>Achados e como foram corrigidos</h3>
+<ul>
+  <li><strong>P2</strong> o foco do teclado caía no vazio quando a barra virava gaveta (ou o contrário) com o foco no "Sair" — os dois "Sair" ficam montados e o CSS escolhe qual aparece, <code>03575257</code>.</li>
+  <li><strong>P2</strong> na gaveta, o avatar podia abrir uma caixa vazia (os itens chegavam tarde) — os itens saem do papel de quem entrou, <code>03575257</code>.</li>
+  <li><strong>P2</strong> a leitura do cliente fazia uma consulta a mais ao banco, em série, também na leitura de cada negociação — juntada à contagem, <code>22e009e1</code>.</li>
+  <li><strong>P2</strong> o teste de tela da B10 não provava a ordem dos cartões nem o clique — dois empreendimentos e o POST conferido, <code>f414df69</code>.</li>
+  <li><strong>P2</strong> o convite sem campo de usuário fazia o gerenciador de senhas salvar a senha com o WhatsApp ou o CPF — campo escondido com o e-mail, <code>df91fbfd</code>.</li>
+</ul>
+<p>Cada correção teve o teste vermelho antes do verde (a da consulta, que não muda comportamento, foi provada mantendo os testes verdes). O revisor pontual sobre as quatro correções voltou limpo.</p>
+
+<h2>Portões</h2>
+<!-- ts-verificador no HEAD 03575257 (frente A, schema dw_aprova_106_a, portas 3190/3191). -->
+<table>
+  <tr><th>Portão</th><th>Resultado</th></tr>
+  <tr><td>tsc API / site / app</td><td class="ok">0 / 0 / 0</td></tr>
+  <tr><td>biome nos caminhos da branch</td><td class="ok">0 (25 arquivos)</td></tr>
+  <tr><td>testes do site (lib/auth lib/hub · components · app)</td><td class="ok">1437 · 527 · 7 pass, 0 fail</td></tr>
+  <tr><td>e2e porta 3190 (6 specs da branch, sair, cache-do-hub, releitura-entre-usuarios)</td><td class="ok">37 passed</td></tr>
+  <tr><td>Storybook do celular (3191)</td><td>78 passed, 4 failed — os 4 da B16, conhecidos da base</td></tr>
+  <tr><td>régua landing · acesso</td><td>fechos e1YBC e xFqwx <span class="ok">✓</span>; 7 capas da landing e o login K7gs1h reprovam também na base (conhecidos)</td></tr>
+  <tr><td>bateria da API (src/hub)</td><td>425 pass, 1 fail (34 arquivos) — a única falha é a A07 da paginação, conhecida da base</td></tr>
+</table>
+<p class="sub">De frente A, schema <code>dw_aprova_106_a</code>, HEAD <code>03575257</code>.</p>
+
+<h2>O que ficou</h2>
+<ul>
+  <li>O salvamento real da senha pelo gerenciador do navegador (o campo escondido) não foi medido: o navegador automatizado não tem gerenciador de senhas.</li>
+  <li>Fora do Hub (só nas stories sem sessão), com a leitura do perfil falhando, o avatar na gaveta não abre nada; ele diz "fechado".</li>
+  <li>Quatro telas de acesso (P8NSy, QYFf1, NtoS4, GHKRH) não têm story para a régua: pendência da base.</li>
+</ul>
+</main>
+</body>
+</html>

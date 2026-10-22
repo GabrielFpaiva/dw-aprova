@@ -1,6 +1,8 @@
 import { EstadoCivil } from '@cliente/enums'
+import { PreferenciaAndar } from '@estoque/enums'
 // biome-ignore lint/style/useImportType: token de DI — o import precisa existir em runtime (ver CLAUDE.md)
 import { ETAPAS_COMERCIAIS, LeiturasDoHub, PASSOS_DA_JORNADA } from '@hub/repositories'
+import { ESTADOS_TERMINAIS, type EstadoInteresse } from '@interesse/enums'
 import { Papel } from '@shared/auth/Papel'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ProvaDeVidaProvider } from '@shared/provaDeVida'
@@ -11,6 +13,27 @@ import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 
 export const DetalheDoClienteInputSchema = z.object({ id: z.uuid() })
+
+/** O que a derivação do interesse vivo único precisa de cada interesse do cliente. */
+export interface InteresseParaDerivar {
+	id: string
+	empreendimentoId: string | null
+	preferenciaAndar: PreferenciaAndar | null
+	estado: EstadoInteresse
+}
+
+/**
+ * O único interesse fora dos estados terminais, quando o cliente tem exatamente um e ele aponta um
+ * empreendimento (o legado pode não apontar). Zero, dois ou mais vivos: nulo.
+ */
+export function interesseVivoUnico(
+	interesses: readonly InteresseParaDerivar[],
+): { id: string; empreendimentoId: string; preferenciaAndar: PreferenciaAndar | null } | null {
+	const vivos = interesses.filter(i => !ESTADOS_TERMINAIS.has(i.estado))
+	const [vivo] = vivos
+	if (vivos.length !== 1 || !vivo?.empreendimentoId) return null
+	return { id: vivo.id, empreendimentoId: vivo.empreendimentoId, preferenciaAndar: vivo.preferenciaAndar }
+}
 
 export const DetalheDoClienteOutputSchema = z.object({
 	cliente: z.object({
@@ -65,6 +88,17 @@ export const DetalheDoClienteOutputSchema = z.object({
 		.nullable(),
 	/** A que conta, com o corretor antigo e fora do alcance de quem lê (a entregue, depois da troca de carteira). */
 	negociacaoDeOutroCorretor: z.object({ unidade: z.string() }).nullable(),
+	/**
+	 * Task 106.4: o interesse vivo, quando é um só e tem empreendimento. A B16 abre a negociação com ele sem
+	 * perguntar (D-1); com zero, dois ou mais, ou sem empreendimento (legado), a tela pergunta.
+	 */
+	interesseVivoUnico: z
+		.object({
+			id: z.string(),
+			empreendimentoId: z.string(),
+			preferenciaAndar: z.enum(PreferenciaAndar).nullable(),
+		})
+		.nullable(),
 	unidade: z
 		.object({
 			empreendimentoId: z.string(),
@@ -114,6 +148,11 @@ export class DetalheDoCliente extends Handler<
 		if (!detalhe) throw new BaseError('CLIENTE_NAO_ENCONTRADO', { id: input.id })
 		// Chegar aqui como corretor já é ser o da carteira (a leitura filtrou por ele); o Gerente vê todos.
 		const { telefoneCompleto, ...cliente } = detalhe.cliente
-		return { ...detalhe, cliente: { ...cliente, telefoneParaContato: telefoneCompleto } }
+		const { interessesParaDerivar, ...resto } = detalhe
+		return {
+			...resto,
+			cliente: { ...cliente, telefoneParaContato: telefoneCompleto },
+			interesseVivoUnico: interesseVivoUnico(interessesParaDerivar),
+		}
 	}
 }

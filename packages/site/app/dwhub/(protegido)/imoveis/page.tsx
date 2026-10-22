@@ -11,11 +11,22 @@ function Tela() {
 	const busca = useSearchParams()
 	const cliente = busca.get('cliente') ?? undefined
 	const abrir = busca.get('abrir') === '1'
+	// 106.4: o empreendimento e o andar do único interesse vivo (o "Iniciar negociação" da B16)
+	const empreendimento = busca.get('empreendimento')
+	const andar = busca.get('andar')
 	return (
 		<ExigePapel papeis={['GERENTE', 'CORRETOR']} pagina="Imóveis">
 			{(iniciais, perfil) =>
 				perfil.papel === 'CORRETOR' ? (
-					<ImoveisDoCorretorConectada iniciais={iniciais} clienteId={cliente} abrir={abrir} />
+					<ImoveisDoCorretorConectada
+						// o que a tela leu do endereço segue o endereço: outro cliente ou outro empreendimento, tela nova
+						key={`${cliente ?? ''}|${abrir}|${empreendimento ?? ''}|${andar ?? ''}`}
+						iniciais={iniciais}
+						clienteId={cliente}
+						abrir={abrir}
+						empreendimentoDaUrl={empreendimento}
+						andarDaUrl={andar}
+					/>
 				) : (
 					<ImoveisConectada iniciais={iniciais} />
 				)

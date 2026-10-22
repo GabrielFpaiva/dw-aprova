@@ -4,7 +4,7 @@ export type Variante = 'primario' | 'secundario' | 'bloqueado'
 
 /** `C2 · Botao` (`YNOPv`), `C2 · Botao Secundario` (`vrLoE`) e `C2 · Botao Bloqueado` (`NFhlI`): 342 × 60, raio 14. */
 const ESTILO: Record<Variante, string> = {
-	primario: 'bg-cta text-surface',
+	primario: 'bg-green-dark text-surface',
 	// o pen pede 1,5 de borda, fora da escala: 2 é o token mais perto (achado contra o pen)
 	secundario: 'border-2 border-ink bg-navy-soft text-ink',
 	bloqueado: 'bg-border text-ink-mute',

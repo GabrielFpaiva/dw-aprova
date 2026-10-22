@@ -194,15 +194,120 @@ test('a 390 px a navbar abre em gaveta com o menu, a ação e o Sair', async ({ 
 		await expect(alvo).toBeInViewport()
 	}
 
-	await navbar.getByRole('button', { name: 'Perfil' }).click()
-	await expect(navbar.getByRole('button', { name: 'Sair' })).toBeInViewport()
+	// 106.13: o "Sair" está à vista na gaveta, sem abrir o submenu do perfil
+	const perfil = navbar.getByRole('button', { name: 'Perfil' })
+	const sair = navbar.getByRole('button', { name: 'Sair' })
+	await expect(perfil).toHaveAttribute('aria-expanded', 'false')
+	await expect(sair).toBeInViewport()
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+
+	// A story não tem sessão nem papel: os itens não chegam, e na gaveta o submenu só teria o "Sair", que lá
+	// é o direto. O toque no avatar não abre um menu vazio nem se diz aberto (review da frente A, P2-A2).
+	await perfil.click()
+	await expect(perfil).toHaveAttribute('aria-expanded', 'false')
+	await expect(navbar.locator('.dwhub-perfil-menu')).toHaveCount(0)
+	await expect(navbar.getByRole('button', { name: 'Sair' })).toHaveCount(1)
+
+	// sem menu do perfil aberto, o Esc fecha a gaveta e devolve o foco ao botão dela
+	await page.keyboard.press('Escape')
+	await expect(navbar.getByRole('button', { name: 'Abrir menu' })).toBeFocused()
+})
+
+/**
+ * 106.13: na gaveta, o submenu do perfil segue com os outros itens, e sem um segundo "Sair". A D02 (o menu do
+ * Gerente aberto, com os itens dele) é a story que os tem.
+ */
+test('a 390 px o submenu do perfil na gaveta tem os outros itens e nenhum segundo Sair', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 667 })
+	await abrir(page, 'hub-gerente-d01-visão-geral--menu-do-perfil')
+
+	const navbar = page.getByRole('navigation', { name: 'Hub' })
+	// o toque no botão da gaveta é fora do menu do perfil e o fecha: abre-se de novo, já com os itens
+	await navbar.getByRole('button', { name: 'Abrir menu' }).click()
+	const perfil = navbar.getByRole('button', { name: 'Perfil' })
+	await perfil.click()
+	await expect(perfil).toHaveAttribute('aria-expanded', 'true')
+	const submenu = navbar.locator('.dwhub-perfil-menu')
+	await expect(submenu).toBeVisible()
+	await expect(submenu.getByRole('link', { name: 'Auditoria' })).toBeVisible()
+	await expect(submenu.getByRole('link', { name: 'Meu perfil' })).toBeVisible()
+	await expect(submenu.getByRole('button', { name: 'Sair' })).toHaveCount(0)
+	await expect(navbar.getByRole('button', { name: 'Sair' })).toHaveCount(1)
+	await expect(navbar.locator('.dwhub-perfil-sair-direto')).toBeVisible()
 
 	// o primeiro Esc fecha só o menu do perfil; o segundo, a gaveta
 	await page.keyboard.press('Escape')
-	await expect(navbar.getByRole('button', { name: 'Perfil' })).toBeFocused()
+	await expect(perfil).toBeFocused()
+	await expect(perfil).toHaveAttribute('aria-expanded', 'false')
 	await page.keyboard.press('Escape')
 	await expect(navbar.getByRole('button', { name: 'Abrir menu' })).toBeVisible()
+})
+
+/**
+ * 106.13: um toque no "Sair" da gaveta sai, sem passar pelo submenu do perfil. A story não tem sessão: o
+ * `sair()` engole a falha do `signOut` e faz o `location.replace('/dwhub/login')` assim mesmo.
+ */
+test('a 390 px o toque no Sair da gaveta sai direto, sem abrir o submenu', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 667 })
+	await page.route('**/dwhub/login**', route =>
+		route.fulfill({ status: 200, contentType: 'text/html', body: '<title>login</title>' }),
+	)
+	const [b04] = await storiesDe(page, ['B04'])
+	await abrir(page, (b04 as Entrada).id)
+
+	const navbar = page.getByRole('navigation', { name: 'Hub' })
+	await navbar.getByRole('button', { name: 'Abrir menu' }).click()
+	await expect(navbar.getByRole('button', { name: 'Perfil' })).toHaveAttribute('aria-expanded', 'false')
+	await navbar.getByRole('button', { name: 'Sair' }).click()
+
+	await expect(page).toHaveURL(/\/dwhub\/login/)
+})
+
+/**
+ * 106.13 · C-A9: o "Sair" da gaveta vale para os quatro papéis, não só o do corretor. Uma story de cada
+ * papel: o corretor (B04), o correspondente (C01), o Gerente (D01) e o financeiro (a fila dele).
+ */
+const PAPEIS_DA_GAVETA = [
+	['corretor', 'hub-corretor-b04-meus-clientes--padrao'],
+	['correspondente', 'hub-correspondente-c01-visão-geral--padrao'],
+	['Gerente', 'hub-gerente-d01-visão-geral--padrao'],
+	['financeiro', 'hub-financeiro-fila-do-financeiro--padrao'],
+] as const
+
+for (const [papel, idDaStory] of PAPEIS_DA_GAVETA) {
+	test(`a 390 px, ${papel}: o Sair está à vista na gaveta e sai num toque`, async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 667 })
+		await page.route('**/dwhub/login**', route =>
+			route.fulfill({ status: 200, contentType: 'text/html', body: '<title>login</title>' }),
+		)
+		await abrir(page, idDaStory)
+
+		const navbar = page.getByRole('navigation', { name: 'Hub' })
+		await navbar.getByRole('button', { name: 'Abrir menu' }).click()
+		const perfil = navbar.getByRole('button', { name: 'Perfil' })
+		const sair = navbar.getByRole('button', { name: 'Sair' })
+		await expect(perfil).toHaveAttribute('aria-expanded', 'false')
+		await expect(sair).toHaveCount(1)
+		await expect(sair).toBeInViewport()
+
+		await sair.click()
+		await expect(page).toHaveURL(/\/dwhub\/login/)
+	})
+}
+
+/** 106.13 · C-A9: o "Sair" entra na ordem do Tab da gaveta, e o Esc devolve o foco ao botão dela. */
+test('a 390 px o Sair da gaveta é alcançado pelo Tab e o Esc devolve o foco ao botão', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 667 })
+	const [b04] = await storiesDe(page, ['B04'])
+	await abrir(page, (b04 as Entrada).id)
+
+	const navbar = page.getByRole('navigation', { name: 'Hub' })
+	await navbar.getByRole('button', { name: 'Abrir menu' }).click()
+	await navbar.getByRole('button', { name: 'Perfil' }).focus()
+	await page.keyboard.press('Tab')
+	await expect(navbar.getByRole('button', { name: 'Sair' })).toBeFocused()
+	await page.keyboard.press('Escape')
+	await expect(navbar.getByRole('button', { name: 'Abrir menu' })).toBeFocused()
 })
 
 /**

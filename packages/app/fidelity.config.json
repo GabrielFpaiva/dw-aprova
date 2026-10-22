@@ -11,6 +11,8 @@
 	"groups": {
 		"app-entrada": [
 			{ "node": "vHulV", "label": "01 · Abertura" },
+			{ "node": "pRSFT", "label": "01 · Abertura — página 2 (documentos)" },
+			{ "node": "w6Bdw", "label": "01 · Abertura — página 3 (corretor)" },
 			{ "node": "qBToN", "label": "01 · Abertura — sessão terminou" },
 			{ "node": "oG4QT", "label": "03 · Consentimento" },
 			{ "node": "q8S1BS", "label": "03 · Consentimento — termos mudaram" },
@@ -39,6 +41,7 @@
 			{ "node": "zr7Nu", "label": "C2 · Tab Bar" },
 			{ "node": "w11ER", "label": "C2 · Corretor — sem WhatsApp (fala com a DW)" },
 			{ "node": "t31Doc", "label": "20.1 · Meus documentos" },
+			{ "node": "ya6Df", "label": "20.1 · Meus documentos — falta o estado civil" },
 			{ "node": "oIOwy", "label": "20.1 · Meus documentos — identidade pelo corretor" }
 		],
 		"app-identidade": [

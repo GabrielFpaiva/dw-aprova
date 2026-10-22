@@ -31,6 +31,11 @@ type Props = {
 	aoVoltar: () => void
 	/** O `<input type="file">` escondido do envio. */
 	campo?: ReactNode
+	/**
+	 * O aviso de quem não sabe a situação de agora (a jornada não pôde ser relida). Com ele, as vagas não se tocam e o
+	 * "Continuar" fica bloqueado: o dado na tela pode estar velho.
+	 */
+	semSituacao?: ReactNode
 }
 
 /** 05C · Contracheques (`p1ToRR`) e 05D · Extrato bancário (`IqsYK`): uma vaga por documento; a vaga que falta envia. */
@@ -44,8 +49,10 @@ export function DocumentosDaRenda({
 	aoContinuar,
 	aoVoltar,
 	campo,
+	semSituacao,
 }: Props) {
 	const completo = vagas.every(v => v.enviado)
+	const bloqueada = semSituacao !== undefined
 	return (
 		<Tela
 			voltar={aoVoltar}
@@ -53,8 +60,9 @@ export function DocumentosDaRenda({
 			topo={<ProgressoDosDocumentos {...progresso} />}
 			acoes={
 				<>
+					{semSituacao}
 					{erro && <LinhaDeErro>{erro}</LinhaDeErro>}
-					<Botao variante={completo ? 'primario' : 'bloqueado'} onClick={aoContinuar}>
+					<Botao variante={completo && !bloqueada ? 'primario' : 'bloqueado'} onClick={aoContinuar}>
 						Continuar
 					</Botao>
 				</>
@@ -71,7 +79,11 @@ export function DocumentosDaRenda({
 							situacao={v.enviado ? 'Enviado' : 'Enviar'}
 							tom={v.enviado ? 'revisao' : 'falta'}
 							ocupado={enviando === i}
-							aoTocar={v.enviado || (enviando !== null && enviando !== i) ? undefined : () => aoEnviar(i)}
+							aoTocar={
+								v.enviado || bloqueada || (enviando !== null && enviando !== i)
+									? undefined
+									: () => aoEnviar(i)
+							}
 						/>
 					))}
 				</div>

@@ -26,6 +26,7 @@ import {
 	caminhoDoCliente,
 	destinoDeAbrirNegociacao,
 	destinoDeRegistrarInteresse,
+	type InteresseVivoUnico,
 } from '@/lib/hub/negociacaoDoCliente'
 import { imovelDoCliente } from '@/lib/hub/preferenciaDeAndar'
 import { type LeituraParaProximoPasso, proximoPasso } from '@/lib/hub/proximoPasso'
@@ -96,6 +97,11 @@ interface DetalheLido {
 		valor: string | null
 		estado: string | null
 	} | null
+	/**
+	 * O único interesse vivo do cliente, decidido pela API (task 106.4): o "Iniciar negociação" leva o
+	 * empreendimento e o andar dele. A API de antes não manda a chave: some, e o destino é o de antes.
+	 */
+	interesseVivoUnico?: InteresseVivoUnico | null
 	/** A negociação viva do cliente: a B16 do corretor mostra ela nas abas. */
 	negociacaoId: string | null
 	/** Sem a viva, a cancelada mais recente (task 44); a API de antes não manda. */
@@ -236,7 +242,12 @@ export function ClienteConectada({
 
 	const { cliente, contagem, jornada, responsaveis, unidade } = leitura.dados
 	const esperaPreAprovacao = cliente.preAprovacaoPendente === true
-	const destino = destinoDeAbrirNegociacao(cliente.etapa, id, cliente.creditoPendente)
+	const destino = destinoDeAbrirNegociacao(
+		cliente.etapa,
+		id,
+		cliente.creditoPendente,
+		leitura.dados.interesseVivoUnico,
+	)
 	/** Só o corretor registra (a API é dele), e só sem negociação viva. */
 	const destinoDoInteresse = doCorretor ? destinoDeRegistrarInteresse(cliente.etapa, id) : null
 	/** Abre a aba Documentos com o modal de anexo aberto. */

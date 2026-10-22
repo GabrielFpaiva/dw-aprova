@@ -26,6 +26,8 @@ const meta: Meta<typeof Explorar> = {
 	title: 'Explorar/13 · Explorar',
 	component: Explorar,
 	args: { itens: VITRINE, busca: '', aoBuscar: () => {}, faixa: null, aoAbrir: () => {}, aoIrPara: () => {} },
+	/** A barra de status do quadro é pintada com o topo, como no pen. */
+	parameters: { fundoDaBarraDeStatus: 'bg-green-soft' },
 }
 export default meta
 

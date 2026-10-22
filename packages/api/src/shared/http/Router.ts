@@ -60,6 +60,7 @@ type Metodo = keyof Router
 const ERROS_DE_ACESSO: Record<string, number> = {
 	NAO_AUTENTICADO: 401,
 	NAO_AUTORIZADO: 403,
+	CONTA_DESATIVADA: 403,
 }
 
 /**
@@ -97,7 +98,8 @@ async function montarEntrada(c: Context): Promise<Record<string, unknown>> {
 
 /**
  * Grava a tentativa barrada, para o aviso da tela 05 ("Sem permissão") de que ela fica
- * registrada em auditoria.
+ * registrada em auditoria. A recusa da conta desativada (task 106.9) entra igual, com o id e o
+ * papel da marca do contexto: a linha não diz o motivo, que a tabela não tem.
  *
  * Melhor esforço, de propósito: se `RegistroDeAcessoNegado` não estiver registrado no
  * container raiz — como em suites que testam o Router isolado e não montam o
@@ -156,6 +158,7 @@ export function createRouter(app: Hono<HonoEnv>): Router {
 			try {
 				const saida = await usecase.execute(entrada, {
 					usuario: c.get('usuario'),
+					contaDesativada: c.get('contaDesativada'),
 					clienteId: c.get('clienteId'),
 					sistema: c.get('sistema'),
 				})
@@ -177,6 +180,9 @@ export function createRouter(app: Hono<HonoEnv>): Router {
 			} catch (error) {
 				if (error instanceof BaseError && error.code === 'NAO_AUTORIZADO') {
 					await registrarAcessoNegado(usecase.name, c.get('usuario'))
+				}
+				if (error instanceof BaseError && error.code === 'CONTA_DESATIVADA') {
+					await registrarAcessoNegado(usecase.name, c.get('contaDesativada'))
 				}
 
 				const { body, status } = toHttpResponse(error, {

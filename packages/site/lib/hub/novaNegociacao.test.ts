@@ -4,9 +4,11 @@ import {
 	clienteDaUrl,
 	destinoDaNovaNegociacao,
 	ehCorridaPelaUnidade,
+	empreendimentoPrimeiro,
 	empreendimentoSaiuDaVenda,
 	explicacaoDaCorrida,
 	mensagemDaNovaNegociacao,
+	preparoDaB10,
 	unidadeMarcada,
 } from './novaNegociacao'
 
@@ -113,6 +115,52 @@ describe('hub · B07 sem cliente válido na URL (item 10)', () => {
 	it('versão 0 e variante c não passam, como no z.uuid() da API', () => {
 		expect(clienteDaUrl('0b8c2f4e-5d6a-0b7c-8e9f-0a1b2c3d4e5f')).toBeNull()
 		expect(clienteDaUrl('0b8c2f4e-5d6a-4b7c-ce9f-0a1b2c3d4e5f')).toBeNull()
+	})
+})
+
+describe('hub · B10 preparada pela URL (106.4, C-A12)', () => {
+	const A = '0b8c2f4e-5d6a-4b7c-8e9f-0a1b2c3d4e5f'
+	const B = '01890a5d-ac96-774b-bcce-b302099a8057'
+	const lidos = [{ id: B }, { id: A }]
+
+	/** A tabela da entrada: o `?empreendimento=` e o `&andar=` como a pessoa ou um link velho os deixam. */
+	it('empreendimento da lista e andar válido: os dois valem', () => {
+		for (const andar of ['TERREO', 'INTERMEDIARIO', 'ULTIMO'] as const)
+			expect(preparoDaB10(A, andar, lidos)).toEqual({ empreendimentoId: A, preferencia: andar })
+	})
+
+	it('andar ausente, vazio, em minúscula, com espaço ou fora dos valores: só o empreendimento vale', () => {
+		for (const andar of [null, undefined, '', 'terreo', ' ULTIMO', 'ULTIMO ', 'COBERTURA', 'null'])
+			expect(preparoDaB10(A, andar, lidos)).toEqual({ empreendimentoId: A, preferencia: undefined })
+	})
+
+	it('empreendimento ausente, vazio, fora do formato de uuid ou fora da lista lida: nada vale, nem o andar', () => {
+		const fora = '0b8c2f4e-5d6a-4b7c-8e9f-ffffffffffff'
+		for (const valor of [null, undefined, '', 'abc', ` ${A}`, `${A} `, A.toUpperCase(), fora])
+			expect(preparoDaB10(valor, 'ULTIMO', lidos)).toBeNull()
+	})
+
+	it('uuid de versão 0 ou variante c não passa, mesmo que esteja na lista (a régua da API)', () => {
+		const v0 = '0b8c2f4e-5d6a-0b7c-8e9f-0a1b2c3d4e5f'
+		expect(preparoDaB10(v0, 'ULTIMO', [{ id: v0 }])).toBeNull()
+	})
+
+	it('lista vazia: nada vale', () => {
+		expect(preparoDaB10(A, 'ULTIMO', [])).toBeNull()
+	})
+})
+
+describe('hub · B10, o cartão do empreendimento da URL vem primeiro (C-A12)', () => {
+	const lista = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
+
+	it('sobe o cartão e mantém a ordem dos outros', () => {
+		expect(empreendimentoPrimeiro(lista, 'c').map(e => e.id)).toEqual(['c', 'a', 'b'])
+		expect(empreendimentoPrimeiro(lista, 'a').map(e => e.id)).toEqual(['a', 'b', 'c'])
+	})
+
+	it('sem id, ou com id que não está na lista (a busca o tirou), a lista fica como veio', () => {
+		expect(empreendimentoPrimeiro(lista, null).map(e => e.id)).toEqual(['a', 'b', 'c'])
+		expect(empreendimentoPrimeiro(lista, 'z').map(e => e.id)).toEqual(['a', 'b', 'c'])
 	})
 })
 

@@ -184,10 +184,12 @@ export function RotaDaIdentidadeNaoConfirmada(): JSX.Element {
 		enabled: !daUrl,
 	})
 	// a leitura que falha (rede, 5xx) vai à tela de erro da rota, e não ao texto do rosto (revisão da #301); só a jornada
-	// antiga, sem sessão de identidade, fica com o do rosto
+	// antiga, sem sessão de identidade, fica com o do rosto. Só sem dado: com a sessão em cache, a releitura que falhou
+	// não derruba a tela (o "Tentar de novo" não a reergueria)
 	if (
 		!daUrl &&
 		ultima.error &&
+		!ultima.data &&
 		!(ultima.error instanceof ErroDaApi && ultima.error.codigo === 'SESSAO_DE_IDENTIDADE_NAO_ENCONTRADA')
 	)
 		throw ultima.error

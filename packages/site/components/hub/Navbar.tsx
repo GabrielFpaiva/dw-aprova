@@ -88,7 +88,8 @@ export interface NavbarProps {
 	iniciais: string
 	/**
 	 * Um destino a mais no menu do avatar, acima do "Sair". O correspondente chega à
-	 * disponibilidade (C06) por aqui; sem ele, o menu tem só o "Sair".
+	 * disponibilidade (C06) por aqui. Os outros itens saem do papel de quem está logado; fora do layout, sem
+	 * papel e sem este destino, o menu tem só o "Sair".
 	 */
 	perfilHref?: string
 	/** O texto desse item. O padrão serve a qualquer papel; o correspondente sobrescreve. */
@@ -304,6 +305,8 @@ export function Navbar({
 					perfilRotulo={perfilRotulo}
 					itens={menuDoPerfil?.itens}
 					abertoDeInicio={menuDoPerfil?.aberto}
+					papel={papel}
+					naGaveta={emGaveta}
 				/>
 			</div>
 		</nav>

@@ -7,7 +7,7 @@ import { decodeJwt, jwtVerify, SignJWT } from 'jose'
  * `NEXT_PUBLIC_SUPABASE_URL` do site apontam para cá, e nenhum dos dois sabe que é falso.
  *
  * - **Auth:** `POST /auth/v1/token?grant_type=password` procura a pessoa na tabela `usuario` pelo
- *   e-mail (só ativa) e confere a senha única do percurso. O `access_token` é um JWT HS256 assinado
+ *   e-mail (ativa ou não: o Auth real não olha o `ativo`, quem barra é a API, com 403) e confere a senha única do percurso. O `access_token` é um JWT HS256 assinado
  *   com o `AUTH_JWT_SECRET`, o mesmo que a API confere em `verifyToken`, com `sub`, `email` e
  *   `app_metadata.papel`. `refresh_token`, `user` e `logout` respondem o bastante para o
  *   `@supabase/supabase-js` do navegador seguir a vida.
@@ -29,7 +29,7 @@ export interface OpcoesDoSupabaseLocal {
 	readonly porta: number
 	readonly segredoJwt: string
 	readonly senha: string
-	/** Quem pode entrar: o e-mail vira `{ id, papel }`, ou `null` quando não há conta ativa. */
+	/** Quem pode entrar: o e-mail vira `{ id, papel }`, ou `null` quando não há conta com ele (ativa ou não). */
 	readonly buscarConta: (email: string) => Promise<{ id: string; papel: string } | null>
 	/**
 	 * Auditoria, lapada 2 (18/10): a Admin API que o aceite do convite chama (`SupabaseContasDeAcesso`). Devolve o id
