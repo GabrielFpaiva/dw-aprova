@@ -292,13 +292,20 @@ describe('EnvioDeArquivo', () => {
  * Monta o app numa rota, com sessão, a API de mentira e o que mais o contexto precisar (frente 4). O `QueryClient` é
  * o do `main.tsx`: a sessão que cai, numa leitura ou numa escrita, leva à abertura com o aviso (J5).
  */
-async function montar(api: Api, caminho: string, extra: Partial<Contexto> = {}) {
+async function montar(
+	api: Api,
+	caminho: string,
+	extra: Partial<Contexto> = {},
+	/** O que o cache já tem antes de a rota montar (a leitura que outra rota deixou em erro, por exemplo). */
+	antes?: (queryClient: QueryClient) => Promise<void>,
+) {
 	const aoErro = (erro: unknown) => aoErroDeSessao(erro)
 	const queryClient = new QueryClient({
 		queryCache: new QueryCache({ onError: aoErro }),
 		mutationCache: new MutationCache({ onError: aoErro }),
 		defaultOptions: { queries: { retry: false } },
 	})
+	await antes?.(queryClient)
 	const router = criarRouterDoApp(
 		{
 			queryClient,
@@ -342,6 +349,27 @@ const caixaPorTexto = (texto: RegExp) =>
 		texto.test(c.closest('label')?.textContent ?? ''),
 	) as HTMLInputElement | undefined
 const naTela = (texto: string) => document.body.textContent?.includes(texto)
+/**
+ * Vigia o DOM desde agora: `visto()` diz se algum `role="alert"` chegou a ter o texto, mesmo que tenha saído antes da
+ * próxima olhada (o aviso de um RTT não escapa entre duas esperas).
+ */
+function vigiarAlerta(texto: string) {
+	let visto = false
+	const olhar = () => {
+		if ([...document.querySelectorAll('[role="alert"]')].some(a => a.textContent?.includes(texto)))
+			visto = true
+	}
+	const observador = new MutationObserver(olhar)
+	observador.observe(document.body, { childList: true, subtree: true, characterData: true })
+	olhar()
+	return {
+		visto: () => {
+			olhar()
+			return visto
+		},
+		parar: () => observador.disconnect(),
+	}
+}
 /** O botão de uma opção de renda da 05B, pelo título (o texto do botão traz o apoio junto). */
 const opcaoDeRenda = (titulo: string) =>
 	[...document.querySelectorAll('button')].find(b => b.textContent?.includes(titulo)) as
@@ -656,8 +684,15 @@ describe('identidade (frente 4)', () => {
 })
 
 describe('as abas da 31 (Minha compra e Perfil)', () => {
-	async function montarEm(caminho: string, api: Api, cofre: Cofre = comSessao) {
+	async function montarEm(
+		caminho: string,
+		api: Api,
+		cofre: Cofre = comSessao,
+		/** O que o cache já tem antes de a rota montar (a lista que outra visita deixou em erro, por exemplo). */
+		antes?: (queryClient: QueryClient) => Promise<void>,
+	) {
 		const queryClient = new QueryClient()
+		await antes?.(queryClient)
 		const router = criarRouterDoApp(
 			{ queryClient, sessao: new Sessao(cofre, async () => ({ token: 't', refreshToken: 'r' })), api },
 			{ history: createMemoryHistory({ initialEntries: [caminho] }) },
@@ -1165,9 +1200,13 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 					// no app (o WebView do Android) não há página para atualizar: quem relê é o botão do aviso (D-18)
 					expect(raiz.textContent).not.toContain('Atualize a página')
 					derruba = false
-					;(await esperarAte(() => botaoNa(raiz, 'Tentar de novo'))).click()
+					const tentar = (await esperarAte(() => botaoNa(raiz, 'Tentar de novo'))) as HTMLButtonElement
+					tentar.focus()
+					tentar.click()
 					await esperarAte(() => !raiz.textContent?.includes('Não foi possível ver a situação de agora.'))
 					expect(raiz.textContent).toContain('Certidão de nascimento')
+					// o botão focado saiu com o aviso: o foco vai ao título da 20.1, não ao body
+					expect(document.activeElement?.textContent).toBe('Meus documentos')
 				} finally {
 					await desmontar()
 				}
@@ -1422,6 +1461,131 @@ describe('as abas da 31 (Minha compra e Perfil)', () => {
 			}
 		})
 
+		/**
+		 * Review 4 da D: o "Enviar" da linha não olhava a lista velha. Com dois contracheques, o 1º enviado e a releitura da
+		 * lista no ar ou falhando, a linha 1 ainda dizia "Enviar de novo", e o mesmo arquivo ia para a 2ª vaga
+		 * (`planoDoEnvio` na API). Duas linhas do mesmo tipo na 20.1 são as devolvidas (ou as do app em envio): a 1ª leva
+		 * só aparece ali com documento (`vagasDoApp`).
+		 */
+		describe('dois contracheques devolvidos, com a lista velha depois do envio', () => {
+			const devolvido = (id: string) => ({
+				tipo: 'CONTRACHEQUE',
+				situacao: 'DEVOLVIDO',
+				documentoId: id,
+				enviaPeloApp: true,
+			})
+			const SEM_SITUACAO = 'Não foi possível ver a situação de agora.'
+			const enviarDeNovo = (raiz: HTMLElement) =>
+				[...raiz.querySelectorAll('li button')].find(b => b.textContent?.trim() === 'Enviar de novo') as
+					| HTMLButtonElement
+					| undefined
+
+			it('com a releitura da lista no ar: a linha enviada não manda o arquivo de novo', async () => {
+				let leituras = 0
+				let iniciados = 0
+				const api = {
+					...comNegociacao,
+					listarMeusDocumentos: () => {
+						leituras++
+						if (leituras === 1) return Promise.resolve({ itens: [devolvido('d1'), devolvido('d2')] })
+						return new Promise(() => {})
+					},
+					iniciarEnvioDaLeva: async () => {
+						iniciados++
+						return { documentoId: `n${iniciados}`, uploadUrl: 'data:,', expiresAt: '' }
+					},
+					confirmarEnvioDaLeva: async () => ({ situacao: 'AGUARDANDO_REVISAO' }),
+				} as unknown as Api
+				const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api)
+				try {
+					await esperarAte(() => raiz.querySelectorAll('input[type="file"]').length === 2)
+					escolherArquivo(raiz)
+					await esperarAte(() => leituras >= 2)
+					await assentar()
+					enviarDeNovo(raiz)?.click()
+					escolherArquivo(raiz)
+					await assentar()
+					expect(iniciados).toBe(1)
+					// no ar não é falha: sem aviso
+					expect(raiz.textContent).not.toContain(SEM_SITUACAO)
+				} finally {
+					await desmontar()
+				}
+			})
+
+			it('com a releitura da lista falhando: o aviso, a linha sem ação e o arquivo que não vai de novo', async () => {
+				let leituras = 0
+				let iniciados = 0
+				const api = {
+					...comNegociacao,
+					listarMeusDocumentos: async () => {
+						leituras++
+						if (leituras === 1) return { itens: [devolvido('d1'), devolvido('d2')] }
+						throw new ErroDaApi(500, 'ERRO_INTERNO')
+					},
+					iniciarEnvioDaLeva: async () => {
+						iniciados++
+						return { documentoId: `n${iniciados}`, uploadUrl: 'data:,', expiresAt: '' }
+					},
+					confirmarEnvioDaLeva: async () => ({ situacao: 'AGUARDANDO_REVISAO' }),
+				} as unknown as Api
+				const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api, comSessao, async qc =>
+					qc.setDefaultOptions({ queries: { retry: false } }),
+				)
+				try {
+					await esperarAte(() => raiz.querySelectorAll('input[type="file"]').length === 2)
+					escolherArquivo(raiz)
+					await esperarAte(() => raiz.querySelector('[role="alert"]')?.textContent?.includes(SEM_SITUACAO))
+					expect(enviarDeNovo(raiz)?.getAttribute('aria-disabled')).toBe('true')
+					enviarDeNovo(raiz)?.click()
+					escolherArquivo(raiz)
+					await assentar()
+					expect(iniciados).toBe(1)
+				} finally {
+					await desmontar()
+				}
+			})
+		})
+
+		/**
+		 * Review 4 da D: a lista em erro com dado (uma releitura falhou noutra visita) e a API de volta. A 20.1 montava com
+		 * o aviso durante a releitura de montagem, que dá certo, e ele sumia um RTT depois.
+		 */
+		it('montada sobre a lista em erro com dado: a releitura de montagem que dá certo não mostra o aviso', async () => {
+			let solta: (() => void) | undefined
+			const api = {
+				...comNegociacao,
+				listarMeusDocumentos: () =>
+					new Promise(r => {
+						solta = () => r({ itens: [FALTA] })
+					}),
+			} as unknown as Api
+			const vigia = vigiarAlerta('Não foi possível ver a situação de agora.')
+			const { raiz, desmontar } = await montarEm('/minha-compra/documentos', api, comSessao, async qc => {
+				qc.setQueryData(CHAVES.meusDocumentos, { itens: [FALTA] })
+				await qc
+					.fetchQuery({
+						queryKey: CHAVES.meusDocumentos,
+						queryFn: () => Promise.reject(new ErroDeRede()),
+						staleTime: 0,
+						retry: false,
+					})
+					.catch(() => {})
+			})
+			try {
+				await esperarAte(() => raiz.textContent?.includes('Certidão de nascimento'))
+				await esperarAte(() => solta)
+				await assentar()
+				solta?.()
+				await assentar()
+				await assentar()
+				expect(vigia.visto()).toBe(false)
+			} finally {
+				vigia.parar()
+				await desmontar()
+			}
+		})
+
 		/** Review da #303: o fim do envio de outro tipo relê a lista, e a linha com o envio no ar não desmonta. */
 		it('com o contracheque devolvido enviando, o fim do comprovante não desmonta a linha dele', async () => {
 			const itens = [
@@ -1592,10 +1756,16 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 		faltamDaRenda: [],
 		...extra,
 	})
-	async function montarCom(caminho: string, api: Partial<Record<keyof Api, unknown>>) {
+	async function montarCom(
+		caminho: string,
+		api: Partial<Record<keyof Api, unknown>>,
+		antes?: (queryClient: QueryClient) => Promise<void>,
+	) {
 		const montado = await montar(
 			{ vitrine: async () => ({ empreendimentos: [] }), ...api } as unknown as Api,
 			caminho,
+			{},
+			antes,
 		)
 		desmontar = montado.desmontar
 		return montado.router
@@ -2182,9 +2352,237 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 			await assentar()
 			expect(iniciados).toBe(1)
 			derruba = false
-			;(await esperarAte(() => botaoPorNome('Tentar de novo'))).click()
+			const tentar = await esperarAte(() => botaoPorNome('Tentar de novo'))
+			tentar.focus()
+			tentar.click()
 			await esperarAte(() => naTela('Mandar para a análise'))
 			expect(naTela(SEM_SITUACAO)).toBe(false)
+			// o passo inteiro saiu com o botão focado: a rota leva o foco ao título do passo novo, não ao body (review 4 da D)
+			expect(document.activeElement?.tagName).toBe('H1')
+			expect(document.activeElement?.textContent).toBe('Tudo pronto')
+		})
+
+		/**
+		 * Review 4 da D: o bloqueio só valia depois de a releitura falhar. Entre o envio dar certo e a releitura voltar, a
+		 * vaga velha ainda dizia "Enviar" e aceitava o mesmo arquivo, que a API punha na outra vaga.
+		 */
+		it('05C: com a releitura no ar depois do envio, a vaga velha não aceita outro envio, sem aviso nenhum', async () => {
+			let enviados = 0
+			let iniciados = 0
+			let solta: (() => void) | undefined
+			const daJornada = () =>
+				pendente({
+					documentosEnviados: enviados,
+					comprovanteEnviado: false,
+					faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 2 - enviados }],
+				})
+			const vigia = vigiarAlerta(SEM_SITUACAO)
+			try {
+				await montarCom('/pre-aprovacao/documentos', {
+					obterJornada: () => {
+						if (enviados === 0) return Promise.resolve(daJornada())
+						// a releitura depois do envio fica no ar até o teste soltar
+						return new Promise(r => {
+							solta = () => r(daJornada())
+						})
+					},
+					iniciarDocumento: async () => {
+						iniciados++
+						return { documentoId: `d${iniciados}`, uploadUrl: 'data:,' }
+					},
+					confirmarDocumento: async () => {
+						enviados++
+						return {}
+					},
+				})
+				;(await esperarAte(() => vaga('Contracheque mais recente'))).click()
+				mandarPdf()
+				await esperarAte(() => solta)
+				await assentar()
+				// o dado velho ainda diz a 1ª vaga como "Enviar": o toque nela e o arquivo que chegue ao campo não vão
+				vaga('Contracheque mais recente')?.click()
+				mandarPdf()
+				await assentar()
+				expect(iniciados).toBe(1)
+				solta?.()
+				await esperarAte(() => !vaga('Contracheque mais recente'))
+				// relida, a 2ª vaga aceita o envio
+				;(await esperarAte(() => vaga('Contracheque anterior'))).click()
+				mandarPdf()
+				await esperarAte(() => iniciados === 2)
+				// a releitura no ar não é falha: nenhum aviso em momento nenhum
+				expect(vigia.visto()).toBe(false)
+			} finally {
+				vigia.parar()
+			}
+		})
+
+		/** Review 4 da D: a rota que leva o foco ao título quando o passo troca não o rouba na montagem sem cache. */
+		it('05C aberta sem a jornada no cache: o passo que chega não leva o foco ao título', async () => {
+			await montarCom('/pre-aprovacao/documentos', {
+				obterJornada: async () =>
+					pendente({
+						documentosEnviados: 0,
+						comprovanteEnviado: false,
+						faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 2 }],
+					}),
+			})
+			await esperarAte(() => naTela('Seus dois últimos contracheques'))
+			await assentar()
+			expect(document.activeElement).toBe(document.body)
+		})
+
+		/** Review 4 da D: o aviso que saísse quando o "Tentar de novo" começa a reler levaria o botão de sob o dedo. */
+		it('05C: com o "Tentar de novo" relendo, o aviso e o botão ficam, girando, e a vaga segue sem envio', async () => {
+			let iniciados = 0
+			let derruba = false
+			let solta: (() => void) | undefined
+			const dado = () =>
+				pendente({
+					documentosEnviados: 1,
+					comprovanteEnviado: false,
+					faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 1 }],
+				})
+			await montarCom('/pre-aprovacao/documentos', {
+				obterJornada: () => {
+					if (derruba) return Promise.reject(new ErroDaApi(500, 'ERRO_INTERNO'))
+					if (solta === undefined && iniciados > 0)
+						return new Promise(r => {
+							solta = () => r(dado())
+						})
+					return Promise.resolve(
+						pendente({
+							documentosEnviados: 0,
+							comprovanteEnviado: false,
+							faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 2 }],
+						}),
+					)
+				},
+				iniciarDocumento: async () => {
+					iniciados++
+					return { documentoId: `d${iniciados}`, uploadUrl: 'data:,' }
+				},
+				confirmarDocumento: async () => {
+					derruba = true
+					return {}
+				},
+			})
+			;(await esperarAte(() => vaga('Contracheque mais recente'))).click()
+			mandarPdf()
+			const tentar = await esperarAte(() => botaoPorNome('Tentar de novo'))
+			derruba = false
+			tentar.focus()
+			tentar.click()
+			await esperarAte(() => solta)
+			await assentar()
+			// relendo: o mesmo botão segue na tela, girando e com o foco, e o aviso não sai
+			expect(botaoPorNome('Tentar de novo')).toBe(tentar)
+			expect(tentar.getAttribute('aria-busy')).toBe('true')
+			expect(document.activeElement).toBe(tentar)
+			expect(textoDoAlerta()).toContain(SEM_SITUACAO)
+			mandarPdf()
+			await assentar()
+			expect(iniciados).toBe(1)
+			solta?.()
+			await esperarAte(() => !naTela(SEM_SITUACAO))
+			expect(document.activeElement?.textContent).toBe('Seus dois últimos contracheques')
+		})
+
+		it('05E: com a releitura no ar depois do envio, nem a foto nem o arquivo vão de novo, sem aviso nenhum', async () => {
+			let enviado = false
+			let iniciados = 0
+			let solta: (() => void) | undefined
+			const vigia = vigiarAlerta(SEM_SITUACAO)
+			try {
+				await montarCom('/pre-aprovacao/documentos', {
+					obterJornada: () => {
+						if (!enviado) return Promise.resolve(pendente({ comprovanteEnviado: false }))
+						return new Promise(r => {
+							solta = () => r(pendente({ comprovanteEnviado: true }))
+						})
+					},
+					iniciarDocumento: async () => {
+						iniciados++
+						return { documentoId: `d${iniciados}`, uploadUrl: 'data:,' }
+					},
+					confirmarDocumento: async () => {
+						enviado = true
+						return {}
+					},
+				})
+				await esperarAte(() => naTela('Serve qualquer uma destas'))
+				mandarPdf(1)
+				await esperarAte(() => solta)
+				await assentar()
+				mandarPdf(1)
+				mandarPdf(0)
+				await assentar()
+				expect(iniciados).toBe(1)
+				solta?.()
+				await esperarAte(() => naTela('Mandar para a análise'))
+				expect(vigia.visto()).toBe(false)
+			} finally {
+				vigia.parar()
+			}
+		})
+
+		/**
+		 * Review 4 da D: a jornada em erro com dado (uma releitura falhou noutra rota; a chave é a mesma) e a API de volta.
+		 * A 05C montava com o aviso durante a releitura de montagem, que dá certo, e ele sumia um RTT depois.
+		 */
+		it('05C montada sobre a jornada em erro com dado: a releitura de montagem que dá certo não mostra o aviso', async () => {
+			let iniciados = 0
+			let solta: (() => void) | undefined
+			const dado = pendente({
+				documentosEnviados: 0,
+				comprovanteEnviado: false,
+				faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 2 }],
+			})
+			const vigia = vigiarAlerta(SEM_SITUACAO)
+			try {
+				await montarCom(
+					'/pre-aprovacao/documentos',
+					{
+						obterJornada: () =>
+							new Promise(r => {
+								solta = () => r(dado)
+							}),
+						iniciarDocumento: async () => {
+							iniciados++
+							return { documentoId: `d${iniciados}`, uploadUrl: 'data:,' }
+						},
+					},
+					async queryClient => {
+						queryClient.setQueryData(CHAVES.jornada, dado)
+						await queryClient
+							.fetchQuery({
+								queryKey: CHAVES.jornada,
+								queryFn: () => Promise.reject(new ErroDeRede()),
+								staleTime: 0,
+								retry: false,
+							})
+							.catch(() => {})
+					},
+				)
+				await esperarAte(() => naTela('Seus dois últimos contracheques'))
+				await esperarAte(() => solta)
+				await assentar()
+				// a releitura de montagem no ar também trava a escrita: a vaga pode já ter chegado
+				vaga('Contracheque mais recente')?.click()
+				mandarPdf()
+				await assentar()
+				expect(iniciados).toBe(0)
+				solta?.()
+				await assentar()
+				await assentar()
+				expect(vigia.visto()).toBe(false)
+				// relida, a vaga aceita o envio
+				;(await esperarAte(() => vaga('Contracheque mais recente'))).click()
+				mandarPdf()
+				await esperarAte(() => iniciados === 1)
+			} finally {
+				vigia.parar()
+			}
 		})
 	})
 

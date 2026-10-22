@@ -8,6 +8,7 @@ import { useAcaoUnica } from '../lib/acaoUnica'
 import { WHATSAPP_DA_DW } from '../lib/contato'
 import type { FuncoesDeEnvio } from '../lib/envio'
 import { TEXTO_DO_ESTADO_CIVIL_NAO_ESCOLHIDO } from '../lib/estadoCivil'
+import { estadoDaLeitura } from '../lib/estadoDaLeitura'
 import { voltarAoExplorar } from '../lib/navegacao'
 import {
 	anteriorDosDocumentos,
@@ -30,7 +31,7 @@ import { PreAprovacaoRecusada } from '../telas/PreAprovacaoRecusada'
 import { ResumoDosDocumentos } from '../telas/ResumoDosDocumentos'
 import { TipoDeRenda } from '../telas/TipoDeRenda'
 import { useEnvioDeArquivo } from '../ui/EnvioDeArquivo'
-import { SemSituacao } from '../ui/SemSituacao'
+import { SemSituacao, useFocoNoTitulo } from '../ui/SemSituacao'
 import { Tela } from '../ui/Tela'
 
 /**
@@ -183,13 +184,16 @@ const funcoesDoTipo = (
 })
 
 /**
- * `semSituacao`: o aviso de quando a jornada não pôde ser relida e a tela segue com o dado velho. Com ele, nenhum envio
- * novo: a vaga que o dado velho ainda mostra como "Enviar" pode já ter chegado, e a API aceitaria o mesmo arquivo.
+ * `travado`: a jornada está sendo relida ou não pôde ser relida (`lib/estadoDaLeitura`), e a tela segue com o dado que
+ * pode estar velho. Nenhum envio novo: a vaga que o dado velho ainda mostra como "Enviar" pode já ter chegado, e a API
+ * aceitaria o mesmo arquivo. `semSituacao`: o aviso, só quando a releitura falhou; com ele, a tela também mostra as
+ * ações bloqueadas. Com a releitura só no ar, a trava não muda a tela (a de montagem piscaria a cada passo aberto).
  */
 type PropsDoPasso = {
 	jornada: Jornada
 	aoVoltar: () => void
 	aoMudar: () => Promise<void>
+	travado: boolean
 	semSituacao: ReactNode | undefined
 }
 
@@ -202,6 +206,7 @@ function PassoDaRenda({
 	jornada,
 	aoVoltar,
 	aoMudar,
+	travado,
 	semSituacao,
 	aoEnviado,
 	aoContinuar,
@@ -214,7 +219,7 @@ function PassoDaRenda({
 		aoErro: e => {
 			if (etapaMudou(e) || (e instanceof ErroDaApi && e.codigo === 'TIPO_NAO_EXIGIDO')) void aoMudar()
 		},
-		bloqueado: semSituacao !== undefined,
+		bloqueado: travado,
 	})
 	const vagas = vagasDaRenda(tipo, jornada)
 	return (
@@ -225,11 +230,12 @@ function PassoDaRenda({
 			enviando={envio.ocupado ? vaga : null}
 			erro={envio.erro}
 			aoEnviar={i => {
+				if (travado) return
 				setVaga(i)
 				envio.escolher()
 			}}
 			aoContinuar={() => {
-				if (!semSituacao && vagas.every(v => v.enviado)) aoContinuar()
+				if (!travado && vagas.every(v => v.enviado)) aoContinuar()
 			}}
 			aoVoltar={aoVoltar}
 			campo={envio.campo}
@@ -239,7 +245,7 @@ function PassoDaRenda({
 }
 
 /** 05E: a foto (câmera ou galeria) ou o PDF salvo, cada um com o seu seletor. */
-function PassoDoComprovante({ jornada, aoVoltar, aoMudar, semSituacao }: PropsDoPasso) {
+function PassoDoComprovante({ jornada, aoVoltar, aoMudar, travado, semSituacao }: PropsDoPasso) {
 	const { api } = useContexto()
 	const funcoes = funcoesDoTipo(api, 'COMPROVANTE_RESIDENCIA')
 	const opcoes = {
@@ -248,7 +254,7 @@ function PassoDoComprovante({ jornada, aoVoltar, aoMudar, semSituacao }: PropsDo
 		aoErro: (e: unknown) => {
 			if (etapaMudou(e) || (e instanceof ErroDaApi && e.codigo === 'TIPO_NAO_EXIGIDO')) void aoMudar()
 		},
-		bloqueado: semSituacao !== undefined,
+		bloqueado: travado,
 	}
 	const foto = useEnvioDeArquivo({ ...opcoes, aceitar: 'image/*' })
 	const arquivo = useEnvioDeArquivo({ ...opcoes, aceitar: 'application/pdf' })
@@ -259,10 +265,10 @@ function PassoDoComprovante({ jornada, aoVoltar, aoMudar, semSituacao }: PropsDo
 			ocupado={ocupado}
 			erro={foto.erro ?? arquivo.erro}
 			aoEnviarFoto={() => {
-				if (!ocupado) foto.escolher()
+				if (!ocupado && !travado) foto.escolher()
 			}}
 			aoEnviarArquivo={() => {
-				if (!ocupado) arquivo.escolher()
+				if (!ocupado && !travado) arquivo.escolher()
 			}}
 			aoVoltar={aoVoltar}
 			semSituacao={semSituacao}
@@ -318,26 +324,42 @@ export function RotaDosDocumentos(): JSX.Element {
 	const [enviada, setEnviada] = useState(false)
 	// "Reenviar" na 05I: segue para o passo do envio, sem a lista de devolvidos na frente
 	const [reenviando, setReenviando] = useState(false)
-	if (jornada.error && !jornada.data) throw jornada.error
+	// o "Tentar de novo" do aviso relendo: o aviso fica até a releitura assentar (lib/estadoDaLeitura)
+	const [tentandoDeNovo, setTentandoDeNovo] = useState(false)
+	const j = jornada.data
+	const atual = j ? passoDosDocumentos(reenviando ? { ...j, devolvidos: [] } : j) : undefined
+	const passo = vendo ?? atual
+	// o envio parte do dado em cache: com a releitura no ar ele espera, e com ela falhando vem o aviso (review 4 da D)
+	const estado = estadoDaLeitura({
+		temDado: j !== undefined,
+		erro: Boolean(jornada.error),
+		relendo: jornada.isFetching,
+		tentandoDeNovo,
+	})
+	// o "Tentar de novo" que acha a jornada noutro passo desmonta o passo inteiro: o foco vai ao título do novo
+	useFocoNoTitulo(enviada ? 'enviada' : (passo ?? ''), estado === 'semSituacao')
+	if (jornada.error && !j) throw jornada.error
 	if (enviada)
 		return <PreAprovacaoEmAnalise aoVerImoveis={() => void navegar({ to: '/explorar', replace: true })} />
-	if (!jornada.data) return <Tela>{null}</Tela>
-	const j = jornada.data
+	if (!j || !passo) return <Tela>{null}</Tela>
 	const reler = () => queryClient.invalidateQueries({ queryKey: CHAVES.jornada })
-	const atual: PassoDosDocumentos = passoDosDocumentos(reenviando ? { ...j, devolvidos: [] } : j)
-	const passo: PassoDosDocumentos = vendo ?? atual
 	const voltarDe = (de: Exclude<PassoDosDocumentos, 'devolvidos'>) => () => {
 		const anterior = anteriorDosDocumentos(de, j)
 		if (anterior === 'renda')
 			return void navegar({ to: '/pre-aprovacao', search: { passo: 'renda' }, replace: true })
 		setVendo(anterior)
 	}
-	// a releitura que falhou deixa o dado velho: o aviso sai do estado da leitura (some quando ela volta), e o envio
-	// novo espera, ou a vaga já enviada aceitaria o mesmo arquivo (review 3 da D)
-	const semSituacao = jornada.error ? (
-		<SemSituacao aoTentarDeNovo={() => void jornada.refetch()} tentando={jornada.isFetching} />
-	) : undefined
-	const comum = { jornada: j, aoMudar: reler, semSituacao }
+	const semSituacao =
+		estado === 'semSituacao' ? (
+			<SemSituacao
+				aoTentarDeNovo={() => {
+					setTentandoDeNovo(true)
+					void jornada.refetch().finally(() => setTentandoDeNovo(false))
+				}}
+				tentando={jornada.isFetching}
+			/>
+		) : undefined
+	const comum = { jornada: j, aoMudar: reler, travado: estado !== 'livre', semSituacao }
 	switch (passo) {
 		case 'devolvidos':
 			return (

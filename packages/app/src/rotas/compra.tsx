@@ -8,6 +8,7 @@ import { useAcaoUnica } from '../lib/acaoUnica'
 import { erroDaMinhaCompra, lerMinhaCompra, linhaDoTempo } from '../lib/compra'
 import { contatoDoCorretor } from '../lib/corretor'
 import { TEXTO_DO_ESTADO_CIVIL_NAO_ESCOLHIDO } from '../lib/estadoCivil'
+import { estadoDaLeitura } from '../lib/estadoDaLeitura'
 import { abrirDocumentos, irParaAba, voltarAMinhaCompra } from '../lib/navegacao'
 import { sair } from '../lib/sair'
 import { MeusDocumentos } from '../telas/MeusDocumentos'
@@ -16,7 +17,7 @@ import { Perfil } from '../telas/Perfil'
 import { Botao } from '../ui/Botao'
 import { useEnvioDeArquivo } from '../ui/EnvioDeArquivo'
 import { LinhaDeErro } from '../ui/LinhaDeErro'
-import { SemSituacao } from '../ui/SemSituacao'
+import { SemSituacao, useFocoNoTitulo } from '../ui/SemSituacao'
 
 /** O contexto do router, com o tipo declarado: a árvore importa este arquivo (M13 da frente 3). */
 const useContexto = (): Contexto => useRouter().options.context as Contexto
@@ -70,6 +71,11 @@ const ehCodigo = (erro: unknown, codigo: string) => erro instanceof ErroDaApi &&
 /**
  * O "Enviar" de uma linha da 20.1, no desenho do pen (o botão de 48): o envio é o da 29 (`useEnvioDeArquivo`), com a
  * trava do segundo toque (M8), a sessão que caiu indo à abertura e o erro pelo código.
+ *
+ * `travado`: a lista está sendo relida ou não pôde ser relida (`lib/estadoDaLeitura`). A linha ainda diz "Enviar" pelo
+ * dado velho, e o mesmo arquivo iria para a outra vaga do tipo (os dois contracheques; `planoDoEnvio` na API): nenhum
+ * envio novo, nem pelo toque nem pelo arquivo que chegue ao campo (review 4 da D). `bloqueado`: a releitura falhou, e o
+ * botão diz que está sem ação (`aria-disabled`); só no ar, a trava não muda a tela.
  */
 function EnvioDaLinha({
 	item,
@@ -77,12 +83,16 @@ function EnvioDaLinha({
 	aoConcluir,
 	aoErro,
 	vez,
+	travado,
+	bloqueado,
 }: {
 	item: ItemDosMeusDocumentos
 	rotulo: string
 	aoConcluir: () => void
 	aoErro: (erro: unknown) => void
 	vez: VezDoTipo
+	travado: boolean
+	bloqueado: boolean
 }) {
 	const { api } = useContexto()
 	const id = useId()
@@ -93,6 +103,7 @@ function EnvioDaLinha({
 		},
 		aoConcluir,
 		aoErro,
+		bloqueado: travado,
 	})
 	// um envio por vez quando o tipo se repete (os dois contracheques): a lista relida no fim do primeiro troca a chave
 	// da vaga do segundo, que desmontaria no meio (review da #303)
@@ -107,9 +118,9 @@ function EnvioDaLinha({
 			<Botao
 				tamanho="pequeno"
 				ocupado={envio.ocupado}
-				aria-disabled={daOutraLinha || undefined}
+				aria-disabled={daOutraLinha || bloqueado || undefined}
 				onClick={() => {
-					if (!daOutraLinha) envio.escolher()
+					if (!daOutraLinha && !travado) envio.escolher()
 				}}
 			>
 				{envio.ocupado ? 'Enviando…' : rotulo}
@@ -231,19 +242,39 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 		}),
 		[ocupantes],
 	)
+	// o "Tentar de novo" do aviso relendo: o aviso fica até a releitura assentar (lib/estadoDaLeitura)
+	const [tentandoDeNovo, setTentandoDeNovo] = useState(false)
+	// o aviso sai do estado das leituras com dado velho, a lista ou a jornada (o cartão): relidas, ele some sozinho, e a
+	// releitura só no ar não o mostra. O envio das linhas parte da lista: no ar ou falhando, ele espera (review 4 da D)
+	const daLista = estadoDaLeitura({
+		temDado: lista.data !== undefined && !semNegociacao,
+		erro: Boolean(lista.error),
+		relendo: lista.isFetching,
+		tentandoDeNovo,
+	})
+	const daJornada = estadoDaLeitura({
+		temDado: jornada.data !== undefined,
+		erro: Boolean(jornada.error),
+		relendo: jornada.isFetching,
+		tentandoDeNovo,
+	})
+	const listaVelha = daLista === 'semSituacao'
+	const jornadaVelha = daJornada === 'semSituacao'
+	// o aviso que sai com o "Tentar de novo" focado: o foco vai ao título, não ao body
+	useFocoNoTitulo('20.1', listaVelha || jornadaVelha)
 	// só sem dado a lista derruba a tela: com dado e a releitura falhando, o dado fica e o aviso diz que a situação pode
 	// ter mudado (o "Tentar de novo" do boundary não reergueria a tela; a releitura seguinte limpa o erro)
 	if (lista.error && !semNegociacao && !lista.data) throw lista.error
-	// o aviso sai do estado das leituras com dado velho, a lista ou a jornada (o cartão): relidas, ele some sozinho. Sem
-	// recarregar a página no app (o WebView do Android), o "Tentar de novo" relê a que falhou (D-18; review 3 da D)
-	const listaVelha = Boolean(lista.error && !semNegociacao && lista.data)
-	const jornadaVelha = Boolean(jornada.error && jornada.data)
+	// sem recarregar a página no app (o WebView do Android), o "Tentar de novo" relê a que falhou (D-18; review 3 da D)
 	const semSituacao =
 		listaVelha || jornadaVelha ? (
 			<SemSituacao
 				aoTentarDeNovo={() => {
-					if (listaVelha) void lista.refetch()
-					if (jornadaVelha) void jornada.refetch()
+					setTentandoDeNovo(true)
+					void Promise.all([
+						listaVelha ? lista.refetch() : undefined,
+						jornadaVelha ? jornada.refetch() : undefined,
+					]).finally(() => setTentandoDeNovo(false))
 				}}
 				tentando={lista.isFetching || jornada.isFetching}
 			/>
@@ -284,6 +315,8 @@ export function RotaDosMeusDocumentos(): JSX.Element {
 					rotulo={rotulo}
 					aoConcluir={atualizar}
 					vez={vez}
+					travado={daLista !== 'livre'}
+					bloqueado={listaVelha}
 					aoErro={erro => {
 						if (ehCodigo(erro, 'NEGOCIACAO_NAO_ENCONTRADA')) voltarSemNegociacao()
 						else if (erro instanceof ErroDaApi && RELE_A_LISTA.has(erro.codigo)) atualizar()
