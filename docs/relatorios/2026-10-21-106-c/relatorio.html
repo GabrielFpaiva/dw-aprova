@@ -140,7 +140,7 @@ code { font-size: .88em; }
 <p>Os dois CHANGES_REQUESTED falsos vieram do pedido da orquestradora (a tabela de sítios não foi colada; uma config temporária não rastreada contada como sobra).</p>
 <h3>Achados e como foram corrigidos</h3>
 <ul>
-  <li><strong>P2</strong> o dublê do Supabase do e2e com API real filtrava contas ativas, então o e2e fixava um comportamento que não existe — corrigido em <code>4291cfe8</code>.</li>
+  <li><strong>P2</strong> o dublê do Supabase do e2e com API real filtrava contas ativas, então o e2e fixava um comportamento que não existe — corrigido em <code>4291cfe8</code>, conferido por leitura (sem Postgres local, é a única correção sem vermelho).</li>
   <li><strong>P2</strong> com 2FA, a conta desativada cadastrava o TOTP antes de ver o aviso — D-15, <code>604d1d77</code>.</li>
   <li><strong>P2</strong> a sessão sobrevivia à desativação no navegador — D-14, <code>604d1d77</code>.</li>
   <li><strong>P2</strong> no carregamento, os botões sumiam e não havia prazo; duas ações podiam correr juntas; o destino se perdia; o critério C-C10 não tinha prova — <code>604d1d77</code>, cada um com teste vermelho antes.</li>
@@ -167,7 +167,7 @@ code { font-size: .88em; }
 <h2>O que ficou</h2>
 <ul>
   <li>O e2e com API real (<code>e2e/api-real/desvios.spec.ts</code>) não rodou: precisa do Postgres local (porta 5437), que não existe nesta máquina; o dublê corrigido foi conferido por leitura.</li>
-  <li><code>/dwhub/duas-etapas</code> aberta direto pela URL não passa pelo rumo do Hub (anotado na PR).</li>
+  <li><code>/dwhub/duas-etapas</code> (o código de quem já tem o segundo fator) aberta direto pela URL não confere a conta antes: a conta desativada com fator digita o código e só então cai no aviso. Nada é cadastrado nem lido do Hub no caminho; o cadastro do fator (<code>/dwhub/ativar-duas-etapas</code>) confere a conta antes (anotado na PR).</li>
   <li>O último commit de código (<code>57433e3f</code>) passou pelo conferente e por um revisor pontual; a revisão em rodadas parou na 3ª.</li>
 </ul>
 </main>
