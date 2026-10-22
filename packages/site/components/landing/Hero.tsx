@@ -7,6 +7,7 @@ import { Magnetico } from '@/components/motion/Magnetico'
 import { RevelaLinhas } from '@/components/motion/RevelaLinhas'
 import { TexturaDeAbertura } from '@/components/motion/TexturaDeAbertura'
 import { useCapaAoRolar } from '@/components/motion/useCapaAoRolar'
+import { TAMANHOS_DO_HERO } from '@/lib/capas'
 import { WHATSAPP } from '@/lib/conteudo'
 import { HOME } from '@/lib/home'
 import { useMovimento } from '@/lib/useMovimento'
@@ -52,8 +53,9 @@ export function Hero({ movimento: forcado }: { movimento?: boolean } = {}) {
 					<div className="lp-hero-abre mv-abre">
 						<motion.div className="lp-hero-foto" style={{ scale: movimento ? rolar.fotoEscala : 1 }}>
 							{/* pelo otimizador, com o mesmo srcSet que a barra aquece nas outras rotas depois do
-							    `load`, fora de conexão lenta (`lib/capas.ts`), como as capas das internas */}
-							<FotoDeCapa className="lp-hero-img mv-abre-zoom" src={foto} />
+							    `load`, fora de conexão lenta (`lib/capas.ts`), como as capas das internas; o `sizes`
+							    é o do hero, que no celular de densidade 3 pede um candidato menor (`TAMANHOS_DO_HERO`) */}
+							<FotoDeCapa className="lp-hero-img mv-abre-zoom" src={foto} sizes={TAMANHOS_DO_HERO} />
 						</motion.div>
 						<div className="lp-hero-veu" />
 					</div>

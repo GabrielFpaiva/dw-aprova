@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { TAMANHOS_DO_HERO } from '@/lib/capas'
 import { HOME } from '@/lib/home'
 import { FotoDeCapa } from './Capa'
 import { Hero, visibilidadeDoBotao } from './Hero'
@@ -73,7 +74,7 @@ describe('Hero', () => {
 		const otimizada = `/_next/image?url=${encodeURIComponent(HOME.hero.foto)}`
 		expect(img).toContain(`src="${otimizada}&amp;w=`)
 		expect(img).toMatch(/srcSet="[^"]*\/_next\/image\?url=[^"]* \d+w,/i)
-		expect(img).toContain('sizes="100vw"')
+		expect(img).toContain(`sizes="${TAMANHOS_DO_HERO}"`)
 		expect(img).not.toContain(`src="${HOME.hero.foto}"`)
 		// o `preload` do next/image vira `ReactDOM.preload`, com o mesmo srcSet
 		expect(html).toMatch(/<link rel="preload"[^>]*imageSrcSet="[^"]*\/_next\/image\?url=/i)

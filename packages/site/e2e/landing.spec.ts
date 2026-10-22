@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import { PNG } from 'pngjs'
-import { CAPA_DA_ROTA } from '../lib/capas'
+import { CAPA_DA_ROTA, TAMANHOS_DO_HERO } from '../lib/capas'
 import { COMO_FUNCIONA, conversaSobreImovel, IMAGENS_CAPA, IMOVEIS } from '../lib/conteudo'
 
 /**
@@ -94,7 +94,7 @@ test.describe('home', () => {
 			peloOtimizador(CAPA_DA_ROTA['/']),
 		)
 		expect(await foto.getAttribute('fetchpriority')).toBe('high')
-		expect(await foto.getAttribute('sizes')).toBe('100vw')
+		expect(await foto.getAttribute('sizes')).toBe(TAMANHOS_DO_HERO)
 		const barra = page.locator('.barra')
 		await expect(barra).not.toHaveAttribute('data-rolada')
 		expect(await barra.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')

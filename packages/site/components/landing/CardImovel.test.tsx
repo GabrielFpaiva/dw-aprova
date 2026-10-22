@@ -67,6 +67,13 @@ describe('CardImovel', () => {
 		expect(html).toContain('358px')
 	})
 
+	// medido em 22/10 (celular, 1,6 Mbps): a foto do card dividia a banda com a do hero, o LCP
+	it('a foto do card fica para depois do hero: prioridade baixa e carga sob demanda', () => {
+		const img = renderToStaticMarkup(<CardImovel imovel={IMOVEIS[0]} />).match(/<img[^>]*>/)?.[0] ?? ''
+		expect(img).toMatch(/fetchPriority="low"/i)
+		expect(img).toContain('loading="lazy"')
+	})
+
 	it('foto de outro domínio sai crua, sem erro e sem passar pelo otimizador', () => {
 		const foto = 'https://exemplo.com/a.jpg'
 		const html = renderToStaticMarkup(<CardImovel imovel={{ ...IMOVEIS[0], foto }} />)

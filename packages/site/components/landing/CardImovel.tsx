@@ -36,6 +36,9 @@ export function FotoDoCard({
 			alt=""
 			fill
 			sizes={SIZES_DO_CARD}
+			// sob demanda (o padrão sem `preload`) e com prioridade baixa: no celular a 1,6 Mbps, a foto
+			// do primeiro card dividia a banda com a do hero, o LCP (medido em 22/10)
+			fetchPriority="low"
 			unoptimized={crua || !fotoOtimizavel(foto, liberadas)}
 			onError={() => setCrua(true)}
 		/>

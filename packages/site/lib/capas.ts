@@ -24,8 +24,19 @@ export const CAPA_DA_ROTA = {
 	'/duvidas': MIDIA_DUVIDAS,
 } as const satisfies Record<RotaDaBarra, string>
 
-/** A capa ocupa a largura da tela: o hero, as capas internas e o aquecimento leem daqui. */
+/** A capa ocupa a largura da tela: as capas internas e o aquecimento delas leem daqui. */
 export const TAMANHOS_DA_CAPA = '100vw'
+
+/**
+ * O hero também cobre a tela, mas no celular de densidade 3 o `100vw` escolhia o candidato de 1200 w
+ * (390 × 3 = 1170), 195,8 KB que dividiam 1,6 Mbps com o resto da home: o LCP medido em 22/10 foi
+ * ~3 420 ms, contra a meta de 2 500. Com 67vw ali, o navegador pede o de 828 w (261 × 3 = 784),
+ * densidade efetiva de ~2, sob o véu navy. Densidade 2 (780 → 828 w) e desktop (100vw) não mudam;
+ * o navegador que não entender o `resolution` cai no `100vw`. O `quality` menor ficou de fora: o
+ * Next 16 só aceita os `images.qualities` do config (padrão `[75]`), e cada valor novo é mais uma
+ * variante na cota da Vercel.
+ */
+export const TAMANHOS_DO_HERO = '(max-width: 819px) and (min-resolution: 2.5dppx) 67vw, 100vw'
 
 export interface CapaOtimizada {
 	src: string
@@ -35,12 +46,13 @@ export interface CapaOtimizada {
 
 /**
  * O que a capa da rota pede ao otimizador, pelo `getImageProps` (o mesmo cálculo do `next/image`
- * `fill` com `sizes` de tela cheia que a capa desenha). Nunca a URL `/_next/image` montada à mão:
- * no Storybook o loader é outro.
+ * `fill` com o `sizes` que a capa desenha: o do hero na home, o de tela cheia nas internas). Nunca a
+ * URL `/_next/image` montada à mão: no Storybook o loader é outro.
  */
 export function capaDaRota(rota: RotaDaBarra): CapaOtimizada {
-	const { props } = getImageProps({ src: CAPA_DA_ROTA[rota], alt: '', fill: true, sizes: TAMANHOS_DA_CAPA })
-	return { src: props.src, srcSet: props.srcSet ?? '', sizes: props.sizes ?? TAMANHOS_DA_CAPA }
+	const sizes = rota === '/' ? TAMANHOS_DO_HERO : TAMANHOS_DA_CAPA
+	const { props } = getImageProps({ src: CAPA_DA_ROTA[rota], alt: '', fill: true, sizes })
+	return { src: props.src, srcSet: props.srcSet ?? '', sizes: props.sizes ?? sizes }
 }
 
 /** As capas das outras rotas: a da página atual já está na tela. */
