@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react'
+import type { Icon } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 
 /** `C2 · Dica` (`OqVLo`): o ícone de 21 (`green-dark`, ou `navy` nas dicas da 04H) e, a 11, o texto 16 `ink-soft`. */
@@ -7,7 +7,7 @@ export function Dica({
 	cor = 'green-dark',
 	children,
 }: {
-	icone: LucideIcon
+	icone: Icon
 	cor?: 'green-dark' | 'navy'
 	children: ReactNode
 }) {

@@ -1,4 +1,4 @@
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft } from '@phosphor-icons/react'
 import { useState } from 'react'
 import type { Empreendimento, Faixa } from '../api/tipos'
 import { formatarReais } from '../lib/dinheiro'
@@ -59,7 +59,7 @@ export function Detalhe({ empreendimento: e, faixa, aoVoltar, aoTerInteresse }: 
 							aria-label="Voltar"
 							className="pointer-events-auto flex size-10.5 items-center justify-center rounded-full bg-surface text-ink"
 						>
-							<ArrowLeft size={20} aria-hidden="true" />
+							<ArrowLeft weight="bold" size={20} aria-hidden="true" />
 						</button>
 						{fotos.length > 0 && (
 							<span className="rounded-full bg-surface px-3 py-1.5 font-semibold text-ink text-legenda leading-natural">

@@ -1,4 +1,4 @@
-import { Mail } from 'lucide-react'
+import { Envelope } from '@phosphor-icons/react'
 import { Botao } from '../ui/Botao'
 import { Dica } from '../ui/Dica'
 
@@ -21,7 +21,7 @@ export function PreAprovacaoEmAnalise({ aoVerImoveis }: { aoVerImoveis: () => vo
 				<div aria-hidden="true" className="h-2 w-full overflow-hidden rounded-full bg-surface-warm">
 					<div className="h-2 w-42.5 rounded-full bg-progresso" />
 				</div>
-				<Dica icone={Mail}>Você recebe um e-mail quando tiver resposta</Dica>
+				<Dica icone={Envelope}>Você recebe um e-mail quando tiver resposta</Dica>
 			</div>
 			<div className="flex flex-col items-center px-6 pb-7">
 				<Botao variante="secundario" onClick={aoVerImoveis}>

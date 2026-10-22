@@ -485,12 +485,16 @@ export const DADOS_POR_ACAO = {
 		podados: z.number(),
 	}),
 	remover_dispositivo: z.object({ plataforma: z.string() }),
-	/** Um aviso de visita processado: quantos aparelhos tinha e quantos aceitaram a mensagem. */
+	/**
+	 * Um aviso de visita processado: quantos aparelhos tinha, quantos aceitaram a mensagem e o que
+	 * houve com o e-mail de quem não recebeu push (task 30). Os eventos de antes da 30 não têm `email`.
+	 */
 	enviar_lembrete_de_visita: z.object({
 		tipo: z.string(),
 		aparelhos: z.number(),
 		entregues: z.number(),
 		atrasado: z.boolean(),
+		email: z.string().optional(),
 	}),
 	editar_preferencias_de_notificacao: z.object({
 		tiposSemEmail: z.array(z.string()),

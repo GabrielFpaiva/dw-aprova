@@ -6,6 +6,7 @@ import { type Api, criarApi } from './api/rotasDaApi'
 import { Sessao } from './api/sessao'
 import type { verificarPeloProvedor } from './identidade/verificacao'
 import { criarLembrete } from './push/lembrete'
+import { suporteWeb } from './push/pluginWeb'
 import { Push, pushLigado } from './push/push'
 
 export type Contexto = {
@@ -31,10 +32,17 @@ export const CHAVES = {
 export function criarDependencias(base = import.meta.env.VITE_API_URL as string) {
 	const sessao = new Sessao(cofreDaPlataforma(), renovarPelaApi(base))
 	const api = criarApi(criarCliente({ base, sessao }))
+	const nativo = Capacitor.isNativePlatform()
 	const push = new Push({
-		ligado: pushLigado({ VITE_PUSH: import.meta.env.VITE_PUSH }, Capacitor.isNativePlatform()),
-		// import dinâmico: sem o push ligado, o plugin nativo nem carrega
-		plugin: () => import('./push/pluginNativo').then(m => m.pluginNativo),
+		ligado: pushLigado(
+			{ VITE_PUSH: import.meta.env.VITE_PUSH },
+			{ nativo, webSuporta: !nativo && suporteWeb() },
+		),
+		// import dinâmico: sem o push ligado, nenhum plugin carrega (nem o Firebase da web)
+		plugin: () =>
+			nativo
+				? import('./push/pluginNativo').then(m => m.pluginNativo)
+				: import('./push/pluginWeb').then(m => m.pluginWeb),
 		api,
 		lembrete: criarLembrete(),
 	})

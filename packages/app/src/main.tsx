@@ -4,6 +4,7 @@ import '@fontsource/nunito-sans/600.css'
 import '@fontsource/nunito-sans/700.css'
 import '@fontsource/nunito-sans/800.css'
 import './estilos.css'
+import { IconContext } from '@phosphor-icons/react'
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
@@ -42,8 +43,10 @@ const raiz = document.getElementById('raiz')
 if (!raiz) throw new Error('index.html sem #raiz')
 createRoot(raiz).render(
 	<StrictMode>
-		<QueryClientProvider client={queryClient}>
-			<RouterProvider router={router} />
-		</QueryClientProvider>
+		<IconContext.Provider value={{ weight: 'fill' }}>
+			<QueryClientProvider client={queryClient}>
+				<RouterProvider router={router} />
+			</QueryClientProvider>
+		</IconContext.Provider>
 	</StrictMode>,
 )
