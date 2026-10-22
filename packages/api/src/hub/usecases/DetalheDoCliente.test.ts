@@ -2,7 +2,9 @@ import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { EstadoCivil } from '@cliente/enums'
+import { PreferenciaAndar } from '@estoque/enums'
 import { INSTANCE_REGISTRY } from '@hub/registry'
+import { EstadoInteresse } from '@interesse/enums'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import {
@@ -33,7 +35,7 @@ import {
 } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import { eq } from 'drizzle-orm'
-import { DetalheDoCliente } from './DetalheDoCliente'
+import { DetalheDoCliente, interesseVivoUnico } from './DetalheDoCliente'
 
 /** Hub sem admin: o Gerente vê, não opera (decisão 11). */
 const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
@@ -565,5 +567,168 @@ describe('hub · A04 cliente, jornada única', () => {
 		expect(doCorretor.cliente.telefone).not.toBe('83991234821')
 
 		expect((await ler(ana.id)).cliente.telefoneParaContato).toBe('83991234821')
+	})
+
+	describe('interesseVivoUnico (task 106.4)', () => {
+		const vivoDe = async (id: string, quem: typeof gerente | typeof corretor = gerente) =>
+			(await bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id }, quem)).interesseVivoUnico
+
+		it('zero interesses: nulo', async () => {
+			const c = await criarCliente({ corretorId: CORRETOR_ID })
+			expect(await vivoDe(c.id)).toBeNull()
+		})
+
+		it('um vivo: id, empreendimento e preferência de andar', async () => {
+			const emp = await criarEmpreendimento()
+			const c = await criarCliente({ corretorId: CORRETOR_ID })
+			const i = await criarInteresse({
+				clienteId: c.id,
+				unidadeId: null,
+				empreendimentoId: emp.id,
+				preferenciaAndar: 'ULTIMO',
+				corretorId: CORRETOR_ID,
+			})
+			expect(await vivoDe(c.id)).toEqual({
+				id: i.id,
+				empreendimentoId: emp.id,
+				preferenciaAndar: PreferenciaAndar.ULTIMO,
+			})
+		})
+
+		it('um vivo sem preferência de andar (interesse de antes, com unidade): preferência nula', async () => {
+			const emp = await criarEmpreendimento()
+			const u = await criarUnidade(emp.id)
+			const c = await criarCliente({ corretorId: CORRETOR_ID })
+			const i = await criarInteresse({ clienteId: c.id, unidadeId: u.id, corretorId: CORRETOR_ID })
+			expect(await vivoDe(c.id)).toEqual({ id: i.id, empreendimentoId: emp.id, preferenciaAndar: null })
+		})
+
+		it('dois vivos: nulo', async () => {
+			const c = await criarCliente({ corretorId: CORRETOR_ID })
+			for (const _ of [1, 2]) {
+				const emp = await criarEmpreendimento()
+				await criarInteresse({
+					clienteId: c.id,
+					unidadeId: null,
+					empreendimentoId: emp.id,
+					preferenciaAndar: 'TERREO',
+					corretorId: CORRETOR_ID,
+				})
+			}
+			expect(await vivoDe(c.id)).toBeNull()
+		})
+
+		it('um vivo e um terminal: o vivo', async () => {
+			const c = await criarCliente({ corretorId: CORRETOR_ID })
+			const e1 = await criarEmpreendimento()
+			const e2 = await criarEmpreendimento()
+			await criarInteresse({
+				clienteId: c.id,
+				unidadeId: null,
+				empreendimentoId: e1.id,
+				preferenciaAndar: 'TERREO',
+				estado: 'NAO_SELECIONADO',
+				corretorId: CORRETOR_ID,
+			})
+			const vivo = await criarInteresse({
+				clienteId: c.id,
+				unidadeId: null,
+				empreendimentoId: e2.id,
+				preferenciaAndar: 'INTERMEDIARIO',
+				corretorId: CORRETOR_ID,
+			})
+			expect(await vivoDe(c.id)).toEqual({
+				id: vivo.id,
+				empreendimentoId: e2.id,
+				preferenciaAndar: PreferenciaAndar.INTERMEDIARIO,
+			})
+		})
+
+		it('sem corte de linhas: o vivo mais antigo entre muitos encerrados continua único', async () => {
+			const c = await criarCliente({ corretorId: CORRETOR_ID })
+			const vivoEmp = await criarEmpreendimento()
+			const vivo = await criarInteresse({
+				clienteId: c.id,
+				unidadeId: null,
+				empreendimentoId: vivoEmp.id,
+				preferenciaAndar: 'ULTIMO',
+				corretorId: CORRETOR_ID,
+				createdAt: em('01'),
+			})
+			for (let n = 0; n < 15; n++) {
+				const emp = await criarEmpreendimento()
+				await criarInteresse({
+					clienteId: c.id,
+					unidadeId: null,
+					empreendimentoId: emp.id,
+					preferenciaAndar: 'TERREO',
+					estado: n % 2 ? 'CONVERTIDO' : 'NAO_SELECIONADO',
+					corretorId: CORRETOR_ID,
+					createdAt: em('10'),
+				})
+			}
+			expect((await vivoDe(c.id))?.id).toBe(vivo.id)
+		})
+
+		it('os seis estados do enum: só os quatro de antes dos terminais contam como vivos', async () => {
+			expect(Object.values(EstadoInteresse)).toHaveLength(6)
+			const esperado: Record<string, boolean> = {}
+			for (const estado of Object.values(EstadoInteresse)) {
+				const emp = await criarEmpreendimento()
+				const c = await criarCliente({ corretorId: CORRETOR_ID })
+				const i = await criarInteresse({
+					clienteId: c.id,
+					unidadeId: null,
+					empreendimentoId: emp.id,
+					preferenciaAndar: 'TERREO',
+					estado,
+					corretorId: CORRETOR_ID,
+				})
+				const vivo = await vivoDe(c.id)
+				esperado[estado] = vivo?.id === i.id
+			}
+			expect(esperado).toEqual({
+				RECEBIDO: true,
+				CONTATO_REALIZADO: true,
+				VISITA_AGENDADA: true,
+				UNIDADE_ESCOLHIDA: true,
+				CONVERTIDO: false,
+				NAO_SELECIONADO: false,
+			})
+		})
+
+		it('alcance: o corretor da carteira lê o mesmo que o Gerente; o de outra carteira segue sem achar o cliente', async () => {
+			const emp = await criarEmpreendimento()
+			const c = await criarCliente({ corretorId: CORRETOR_ID })
+			await criarInteresse({
+				clienteId: c.id,
+				unidadeId: null,
+				empreendimentoId: emp.id,
+				preferenciaAndar: 'TERREO',
+				corretorId: CORRETOR_ID,
+			})
+			expect(await vivoDe(c.id, corretor)).toEqual(await vivoDe(c.id))
+			const erro = await erroDe(
+				bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id: c.id }, outroCorretor),
+			)
+			expect(erro).toMatchObject({ code: 'CLIENTE_NAO_ENCONTRADO' })
+		})
+
+		it('derivação pura: vivo sem empreendimento (legado) e dois vivos dão nulo; um vivo com empreendimento dá o objeto', () => {
+			const base = { preferenciaAndar: null, estado: EstadoInteresse.RECEBIDO }
+			expect(interesseVivoUnico([{ ...base, id: 'a', empreendimentoId: null }])).toBeNull()
+			expect(
+				interesseVivoUnico([
+					{ ...base, id: 'a', empreendimentoId: 'e1' },
+					{ ...base, id: 'b', empreendimentoId: 'e2' },
+				]),
+			).toBeNull()
+			expect(
+				interesseVivoUnico([
+					{ ...base, id: 'a', empreendimentoId: 'e1', estado: EstadoInteresse.CONVERTIDO },
+					{ ...base, id: 'b', empreendimentoId: 'e2' },
+				]),
+			).toEqual({ id: 'b', empreendimentoId: 'e2', preferenciaAndar: null })
+		})
 	})
 })

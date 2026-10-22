@@ -1,7 +1,9 @@
 import type { EstadoCivil } from '@cliente/enums'
+import type { PreferenciaAndar } from '@estoque/enums'
 import type { EtapaFinanceiro } from '@financeiro/enums'
 import type { vistaDoFinanceiro } from '@financeiro/usecases/schemas'
 import { ResultadoAnaliseCredito } from '@financiamento/enums'
+import type { EstadoInteresse } from '@interesse/enums'
 import { ESTADOS_NA_FILA_DO_GERENTE, OrigemDoLead, TriagemDoLead } from '@lead/enums'
 import type { etapaNegociacao, etapaProcesso } from '@shared/db/drizzle/schema'
 import type {
@@ -201,6 +203,16 @@ export interface DetalheDoClienteLido {
 		preAprovacaoPendente: boolean
 	}
 	contagem: { interesses: number; documentos: number; visitas: number; historico: number }
+	/**
+	 * Todos os interesses do cliente, sem corte, para o usecase derivar o interesse vivo único (task 106.4).
+	 * Não sai na resposta. `empreendimentoId` nulo é o legado sem prédio.
+	 */
+	interessesParaDerivar: {
+		id: string
+		empreendimentoId: string | null
+		preferenciaAndar: PreferenciaAndar | null
+		estado: EstadoInteresse
+	}[]
 	jornada: PassoLido[]
 	responsaveis: { papel: 'CORRETOR' | 'CORRESPONDENTE'; nome: string }[]
 	/**

@@ -43,6 +43,45 @@ describe('destinoDeAbrirNegociacao', () => {
 	})
 })
 
+describe('destinoDeAbrirNegociacao · com o único interesse vivo (106.4, C-A11)', () => {
+	const EMP = '9d2c1b7e-3a4f-4c58-8b6a-1e2f3a4b5c6d'
+	const vivo = { id: 'interesse-1', empreendimentoId: EMP, preferenciaAndar: 'ULTIMO' }
+
+	it.each<EtapaCliente>(['SEM_NEGOCIACAO', 'INTERESSE_RECEBIDO', 'VISITA_AGENDADA'])(
+		'antes da escolha (%s), a B10 leva o empreendimento e o andar do interesse',
+		etapa => {
+			expect(destinoDeAbrirNegociacao(etapa, ID, false, vivo)).toBe(
+				`/dwhub/imoveis?cliente=${ID}&abrir=1&empreendimento=${EMP}&andar=ULTIMO`,
+			)
+		},
+	)
+
+	it('sem preferência de andar no interesse, o destino não leva &andar=', () => {
+		expect(
+			destinoDeAbrirNegociacao('INTERESSE_RECEBIDO', ID, false, { ...vivo, preferenciaAndar: null }),
+		).toBe(`/dwhub/imoveis?cliente=${ID}&abrir=1&empreendimento=${EMP}`)
+	})
+
+	it('sem o interesse (nulo, ou a chave ausente da API de antes), é o destino de hoje', () => {
+		for (const sem of [null, undefined])
+			expect(destinoDeAbrirNegociacao('INTERESSE_RECEBIDO', ID, false, sem)).toBe(
+				`/dwhub/imoveis?cliente=${ID}&abrir=1`,
+			)
+	})
+
+	it('com a unidade escolhida, a B07 abre já com o interesse marcado', () => {
+		expect(destinoDeAbrirNegociacao('UNIDADE_ESCOLHIDA', ID, false, vivo)).toBe(
+			`/dwhub/negociacoes/nova?cliente=${ID}&interesse=interesse-1`,
+		)
+	})
+
+	it('o crédito pendente e a negociação viva continuam sem destino, com ou sem o interesse', () => {
+		expect(destinoDeAbrirNegociacao('INTERESSE_RECEBIDO', ID, true, vivo)).toBeNull()
+		expect(destinoDeAbrirNegociacao('UNIDADE_ESCOLHIDA', ID, true, vivo)).toBeNull()
+		expect(destinoDeAbrirNegociacao('FINANCIAMENTO', ID, false, vivo)).toBeNull()
+	})
+})
+
 describe('destinoDeRegistrarInteresse', () => {
 	/** B16: o corretor registra o interesse escolhendo a unidade na B10, enquanto não há negociação. */
 	it.each<EtapaCliente>(['SEM_NEGOCIACAO', 'INTERESSE_RECEBIDO', 'VISITA_AGENDADA', 'UNIDADE_ESCOLHIDA'])(
