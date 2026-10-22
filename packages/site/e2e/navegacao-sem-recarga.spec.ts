@@ -18,6 +18,8 @@ import { mockLoginComSucesso } from './helpers/supabase-mock'
 const API = 'http://localhost:3101'
 const CLIENTE = '11111111-1111-4111-8111-111111111111'
 const EMPREENDIMENTO = '22222222-2222-4222-8222-222222222222'
+/** Outro empreendimento da lista, que a API manda ANTES do `EMPREENDIMENTO` (o do interesse vem em segundo). */
+const OUTRO_EMPREENDIMENTO = '55555555-5555-4555-8555-555555555555'
 
 function json(route: Route, corpo: unknown, status = 200) {
 	return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(corpo) })
@@ -67,11 +69,12 @@ function detalhe(comInteresse: boolean, interesseVivoUnico: InteresseVivo | null
  * A API do corretor, com o interesse como estado. `atrasoDaReleitura` segura a leitura do cliente
  * depois do interesse: é a janela em que uma tela sem releitura mostraria o cliente de antes.
  * `comOutroInteresseVivo`: o cliente já tem outro interesse, então com o novo são vários e a API
- * manda `interesseVivoUnico: null` (106.4).
+ * manda `interesseVivoUnico: null` (106.4). `doisEmpreendimentos`: o estoque traz "Alameda Norte" antes de
+ * "Reserva do Vale" (o do interesse), para a ordem da B10 depender do que a tela preparou.
  */
 async function montarApi(
 	page: Page,
-	{ atrasoDaReleituraMs = 0, comOutroInteresseVivo = false } = {},
+	{ atrasoDaReleituraMs = 0, comOutroInteresseVivo = false, doisEmpreendimentos = false } = {},
 ): Promise<unknown[]> {
 	let comInteresse = false
 	let vivo: InteresseVivo | null = null
@@ -92,7 +95,12 @@ async function montarApi(
 	// task 93: a B10 lista os empreendimentos, com o valor do prédio
 	await page.route(`${API}/hub/admin/imoveis`, route =>
 		json(route, {
-			empreendimentos: [{ id: EMPREENDIMENTO, nome: 'Reserva do Vale', valor: '342000.00', capa: null }],
+			empreendimentos: [
+				...(doisEmpreendimentos
+					? [{ id: OUTRO_EMPREENDIMENTO, nome: 'Alameda Norte', valor: '280000.00', capa: null }]
+					: []),
+				{ id: EMPREENDIMENTO, nome: 'Reserva do Vale', valor: '342000.00', capa: null },
+			],
 		}),
 	)
 	await page.route(`${API}/clientes/${CLIENTE}/interesses`, route => {
@@ -133,7 +141,14 @@ async function entrar(page: Page) {
 test.describe('Hub · navegação sem recarregar a página', () => {
 	test('um percurso de 5 cliques carrega o documento uma vez só', async ({ page }) => {
 		const carregamentos = contarCarregamentos(page)
-		await montarApi(page)
+		await montarApi(page, { doisEmpreendimentos: true })
+		const negociacaoAberta = 'negociacao-aberta-1'
+		const diretas: unknown[] = []
+		await page.route(`${API}/negociacoes/direta`, route => {
+			if (route.request().method() !== 'POST') return route.fallback()
+			diretas.push(route.request().postDataJSON())
+			return json(route, { id: negociacaoAberta }, 201)
+		})
 		await entrar(page)
 
 		// 1. a navbar leva à carteira
@@ -150,8 +165,9 @@ test.describe('Hub · navegação sem recarregar a página', () => {
 		await expect(page).toHaveURL(new RegExp(`/dwhub/imoveis\\?cliente=${CLIENTE}$`))
 
 		// 4. escolher o andar e registrar o interesse escreve e volta ao cliente (task 93: sem unidade)
-		await page.getByLabel('Preferência de andar').selectOption('TERREO')
-		await page.getByRole('article').getByText('Registrar interesse').click()
+		const reserva = page.getByRole('article', { name: /Reserva do Vale/ })
+		await reserva.getByLabel('Preferência de andar').selectOption('TERREO')
+		await reserva.getByText('Registrar interesse').click()
 		await expect(page).toHaveURL(new RegExp(`/dwhub/clientes/${CLIENTE}$`))
 		await expect(page.getByText('Interesse recebido').first()).toBeVisible()
 
@@ -163,8 +179,20 @@ test.describe('Hub · navegação sem recarregar a página', () => {
 				`/dwhub/imoveis\\?cliente=${CLIENTE}&abrir=1&empreendimento=${EMPREENDIMENTO}&andar=TERREO$`,
 			),
 		)
-		await expect(page.getByRole('article').getByText('Iniciar negociação').first()).toBeVisible()
-		await expect(page.getByLabel('Preferência de andar')).toHaveValue('TERREO')
+		// o estoque traz "Alameda Norte" primeiro: o cartão do interesse sobe ao topo (empreendimentoPrimeiro)
+		// e é o único com o andar dele escolhido (a preferência vai para o cartão certo)
+		const cartoes = page.getByRole('article')
+		await expect(cartoes).toHaveCount(2)
+		await expect(cartoes.first()).toHaveAccessibleName(/Reserva do Vale/)
+		await expect(cartoes.first().getByLabel('Preferência de andar')).toHaveValue('TERREO')
+		await expect(cartoes.last().getByLabel('Preferência de andar')).toHaveValue('')
+
+		// o clique abre a negociação com o empreendimento e o andar do interesse, e leva a ela sem recarga
+		await cartoes.first().getByText('Iniciar negociação').click()
+		await expect(page).toHaveURL(new RegExp(`/dwhub/negociacoes/${negociacaoAberta}$`))
+		expect(diretas).toEqual([
+			{ clienteId: CLIENTE, empreendimentoId: EMPREENDIMENTO, preferenciaAndar: 'TERREO' },
+		])
 
 		expect(carregamentos.total).toBe(1)
 	})
@@ -188,20 +216,35 @@ test.describe('Hub · navegação sem recarregar a página', () => {
 	})
 
 	/** 106.4, C-A12: id fora da lista lida ou andar inválido na URL são ignorados; a B10 abre como sempre. */
-	test('a B10 ignora o empreendimento fora da lista e o andar que não existe', async ({ page }) => {
-		await montarApi(page)
+	// O guarda `lidos.some` de `preparoDaB10` não aparece na tela: a prova dele é o unitário "fora da lista" de `novaNegociacao.test.ts`.
+	test('a B10 com id fora da lista mantém a ordem do estoque e não põe andar em cartão nenhum; andar que não existe é ignorado', async ({
+		page,
+	}) => {
+		await montarApi(page, { doisEmpreendimentos: true })
 		await entrar(page)
 		const OUTRO = '33333333-3333-4333-8333-333333333333'
-		await page.goto(`/dwhub/imoveis?cliente=${CLIENTE}&abrir=1&empreendimento=${OUTRO}&andar=ULTIMO`)
-		await expect(page.getByRole('article', { name: 'Reserva do Vale' })).toBeVisible()
-		await expect(page.getByLabel('Preferência de andar')).toHaveValue('')
+		const cartoes = page.getByRole('article')
+		const andarDe = (cartao: ReturnType<typeof cartoes.first>) => cartao.getByLabel('Preferência de andar')
 
+		// id forjado: a ordem do estoque não muda e nenhum cartão leva o andar da URL
+		await page.goto(`/dwhub/imoveis?cliente=${CLIENTE}&abrir=1&empreendimento=${OUTRO}&andar=ULTIMO`)
+		await expect(cartoes).toHaveCount(2)
+		await expect(cartoes.first()).toHaveAccessibleName(/Alameda Norte/)
+		await expect(andarDe(cartoes.first())).toHaveValue('')
+		await expect(andarDe(cartoes.last())).toHaveValue('')
+
+		// andar que não existe: o cartão do empreendimento sobe, mas sem andar escolhido
 		await page.goto(
 			`/dwhub/imoveis?cliente=${CLIENTE}&abrir=1&empreendimento=${EMPREENDIMENTO}&andar=COBERTURA`,
 		)
-		await expect(page.getByLabel('Preferência de andar')).toHaveValue('')
+		await expect(cartoes.first()).toHaveAccessibleName(/Reserva do Vale/)
+		await expect(andarDe(cartoes.first())).toHaveValue('')
+		await expect(andarDe(cartoes.last())).toHaveValue('')
+
 		await page.goto(`/dwhub/imoveis?cliente=${CLIENTE}&abrir=1&empreendimento=${EMPREENDIMENTO}&andar=ULTIMO`)
-		await expect(page.getByLabel('Preferência de andar')).toHaveValue('ULTIMO')
+		await expect(cartoes.first()).toHaveAccessibleName(/Reserva do Vale/)
+		await expect(andarDe(cartoes.first())).toHaveValue('ULTIMO')
+		await expect(andarDe(cartoes.last())).toHaveValue('')
 	})
 
 	/**
@@ -217,21 +260,44 @@ test.describe('Hub · navegação sem recarregar a página', () => {
 		page,
 	}) => {
 		const carregamentos = contarCarregamentos(page)
-		await montarApi(page)
+		await montarApi(page, { doisEmpreendimentos: true })
 		await entrar(page)
+		const cartoes = page.getByRole('article')
+		const andarDe = (cartao: ReturnType<typeof cartoes.first>) => cartao.getByLabel('Preferência de andar')
+		const navegarPara = (url: string) =>
+			page.evaluate(
+				u => (window as unknown as { next: { router: { push(u: string): void } } }).next.router.push(u),
+				url,
+			)
+
 		await page.goto(`/dwhub/imoveis?cliente=${CLIENTE}&abrir=1&empreendimento=${EMPREENDIMENTO}&andar=ULTIMO`)
-		await expect(page.getByLabel('Preferência de andar')).toHaveValue('ULTIMO')
+		await expect(cartoes.first()).toHaveAccessibleName(/Reserva do Vale/)
+		await expect(andarDe(cartoes.first())).toHaveValue('ULTIMO')
 		// o que a pessoa escolheu na tela também é do cliente de antes
-		await page.getByLabel('Preferência de andar').selectOption('TERREO')
+		await andarDe(cartoes.first()).selectOption('TERREO')
 		const antes = carregamentos.total
 
+		// outro cliente: nada do que veio do endereço nem do que foi escolhido fica, e a ordem volta à do estoque
 		const OUTRO = '44444444-4444-4444-8444-444444444444'
-		await page.evaluate(
-			url => (window as unknown as { next: { router: { push(u: string): void } } }).next.router.push(url),
-			`/dwhub/imoveis?cliente=${OUTRO}&abrir=1`,
-		)
+		await navegarPara(`/dwhub/imoveis?cliente=${OUTRO}&abrir=1`)
 		await expect(page).toHaveURL(new RegExp(`cliente=${OUTRO}&abrir=1$`))
-		await expect(page.getByLabel('Preferência de andar')).toHaveValue('')
+		await expect(cartoes.first()).toHaveAccessibleName(/Alameda Norte/)
+		await expect(andarDe(cartoes.first())).toHaveValue('')
+		await expect(andarDe(cartoes.last())).toHaveValue('')
+
+		// o mesmo cliente, com outro empreendimento no endereço: o andar que a pessoa escolheu no cartão
+		// anterior não vai junto, e o cartão novo abre com o andar do endereço
+		await navegarPara(
+			`/dwhub/imoveis?cliente=${CLIENTE}&abrir=1&empreendimento=${EMPREENDIMENTO}&andar=ULTIMO`,
+		)
+		await expect(andarDe(cartoes.first())).toHaveValue('ULTIMO')
+		await andarDe(cartoes.first()).selectOption('TERREO')
+		await navegarPara(
+			`/dwhub/imoveis?cliente=${CLIENTE}&abrir=1&empreendimento=${OUTRO_EMPREENDIMENTO}&andar=ULTIMO`,
+		)
+		await expect(cartoes.first()).toHaveAccessibleName(/Alameda Norte/)
+		await expect(andarDe(cartoes.first())).toHaveValue('ULTIMO')
+		await expect(andarDe(cartoes.last())).toHaveValue('')
 		expect(carregamentos.total).toBe(antes)
 	})
 
