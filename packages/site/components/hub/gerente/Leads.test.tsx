@@ -221,6 +221,7 @@ describe('hub · A02 leads do Gerente', () => {
 	it('o lead da captura mostra o WhatsApp junto do nome; o do cliente, não', () => {
 		expect(html).toContain('Patrícia da Captura')
 		expect(html.match(/wa\.me\/5583999990000/g)).toHaveLength(1)
+		expect(html).toContain('aria-label="WhatsApp de Patrícia da Captura"')
 	})
 })
 

@@ -285,7 +285,7 @@ function PainelDeTriagens({
 							t.nome
 						),
 						t.cpf,
-						<BotaoWhatsApp key="contato" telefone={t.whatsapp} forma="link" />,
+						<BotaoWhatsApp key="contato" telefone={t.whatsapp} forma="link" de={t.nome} />,
 						t.origem,
 						t.delegadoHa,
 						<LinkDeAcao

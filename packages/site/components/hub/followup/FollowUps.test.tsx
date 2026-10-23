@@ -40,6 +40,14 @@ describe('hub · follow-up mensal (task 71)', () => {
 		expect(html).not.toContain('CORRETOR')
 	})
 
+	it('o WhatsApp de cada linha leva o nome do cliente (WCAG 2.4.4)', () => {
+		const html = tela({
+			followUps: [linha(), linha({ id: 'f2', cliente: 'Bruno Alves', whatsapp: '83999000011' })],
+		})
+		expect(html).toContain('aria-label="WhatsApp de Jéssica Oliveira"')
+		expect(html).toContain('aria-label="WhatsApp de Bruno Alves"')
+	})
+
 	it('o cliente fora da carteira (o corretor de origem) sai sem link; o Gerente vê a coluna do corretor', () => {
 		const html = tela({ doGerente: true, followUps: [linha({ href: null })] })
 		expect(html).not.toContain('/dwhub/clientes/c1')

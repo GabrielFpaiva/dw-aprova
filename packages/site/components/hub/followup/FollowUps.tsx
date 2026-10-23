@@ -101,7 +101,7 @@ export function FollowUps(props: FollowUpsProps) {
 							) : (
 								f.cliente
 							),
-							<BotaoWhatsApp key="contato" telefone={f.whatsapp} forma="link" />,
+							<BotaoWhatsApp key="contato" telefone={f.whatsapp} forma="link" de={f.cliente} />,
 							<span key="motivo" title={f.condicao ?? undefined}>
 								<Selo tom={f.motivo.tom}>{f.motivo.rotulo}</Selo>
 							</span>,

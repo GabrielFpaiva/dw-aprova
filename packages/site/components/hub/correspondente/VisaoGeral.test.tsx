@@ -151,6 +151,22 @@ describe('hub · C01 links repetidos dizem de quem são', () => {
 		)
 		expect(nomesDosLinks(html)).toEqual(expect.arrayContaining(['Triar: Ana', 'Triar: Bruno']))
 	})
+
+	it('leads para triar: o WhatsApp de cada lead leva o nome do lead', () => {
+		const lead = (id: string, nome: string) => ({
+			id,
+			nome,
+			cpf: '—',
+			whatsapp: '83999990000',
+			origem: 'Instagram',
+			delegadoHa: '2 d',
+			triagemAnterior: null,
+		})
+		const html = renderToStaticMarkup(
+			<VisaoGeral {...base} triagens={[lead('l1', 'Ana'), lead('l2', 'Bruno')]} />,
+		)
+		expect(nomesDosLinks(html)).toEqual(expect.arrayContaining(['WhatsApp de Ana', 'WhatsApp de Bruno']))
+	})
 })
 
 describe('hub · C01 navbar (task 55)', () => {
