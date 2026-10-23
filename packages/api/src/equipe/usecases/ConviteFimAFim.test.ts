@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, beforeEach, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
 import { ConviteRepository, UsuarioRepository } from '@equipe/repositories'
@@ -6,9 +6,10 @@ import { AceitarConvite, ConvidarUsuario } from '@equipe/usecases'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import { SHARED_REGISTRY } from '@shared/registry'
-import { DADOS_DE_CORRETOR, eventosDe, semearContaDeAcesso, TABELAS, TestBed } from '@test/support'
+import { DADOS_DE_CORRETOR, eventosDe, semearContaDeAcesso, soCom, TABELAS, TestBed } from '@test/support'
 
 const SENHA = 'uma-senha-bem-comprida-1234'
+const supabase = await soCom(['Supabase local', 'schema auth'], import.meta.path)
 
 /**
  * O caminho inteiro contra os serviços de verdade: Postgres e o Auth do `supabase start`.
@@ -20,7 +21,7 @@ const SENHA = 'uma-senha-bem-comprida-1234'
  *
  * E-mail aleatório porque `auth.users` não entra no `reset()`: a conta sobrevive à suíte.
  */
-describe('convite de ponta a ponta', () => {
+supabase.describe('convite de ponta a ponta', () => {
 	let testBed: TestBed
 	let convidar: ConvidarUsuario
 	let aceitar: AceitarConvite

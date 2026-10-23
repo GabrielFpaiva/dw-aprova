@@ -15,11 +15,14 @@ import {
 	criarSolicitacao,
 	criarUnidade,
 	semearEquipeCompleta,
+	soCom,
 	TABELAS,
 	TestBed,
 } from '@test/support'
 import { sql } from 'drizzle-orm'
 import { Client } from 'pg'
+
+const auth = await soCom('schema auth', import.meta.path)
 
 /**
  * `CREATE DATABASE` e `DROP DATABASE` forçam um checkpoint: com a bateria inteira rodando, passam dos
@@ -69,7 +72,7 @@ describe('migration 0036 · ADMIN_GERAL vira DONO', () => {
 		expect(c?.papel).toBe('DONO')
 	})
 
-	it('o papel no Auth acompanha, quando existe o schema auth', async () => {
+	auth.it('o papel no Auth acompanha, quando existe o schema auth', async () => {
 		await db.execute(sql`update usuario set papel = 'ADMIN_GERAL' where id = ${ADMIN_ID}`)
 		await db.execute(sql`
 			update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"papel":"ADMIN_GERAL"}'::jsonb
@@ -88,7 +91,7 @@ describe('migration 0036 · ADMIN_GERAL vira DONO', () => {
 	 * `usuario`. Quem foi `ADMIN_IMOVEIS` e o admin promoveu ou rebaixou antes da fase 2 ainda
 	 * carrega `ADMIN_IMOVEIS` no Auth: sem acompanhar o banco, o `verifyToken` o recusaria para sempre.
 	 */
-	it('no Auth, o claim de admin antigo passa a ser o papel do banco', async () => {
+	auth.it('no Auth, o claim de admin antigo passa a ser o papel do banco', async () => {
 		const claim = (id: string) =>
 			db.execute(sql`
 				update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"papel":"ADMIN_IMOVEIS"}'::jsonb

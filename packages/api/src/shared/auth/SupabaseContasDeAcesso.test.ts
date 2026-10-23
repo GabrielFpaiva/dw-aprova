@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'bun:test'
+import { expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
+import { soCom } from '@test/support/recursos'
 import { Papel } from './Papel'
 import { SupabaseContasDeAcesso } from './SupabaseContasDeAcesso'
 
@@ -16,8 +17,9 @@ import { SupabaseContasDeAcesso } from './SupabaseContasDeAcesso'
  */
 const emailNovo = () => `teste-${randomUUID()}@dwimoveisjp.com.br`
 const SENHA = 'uma-senha-bem-comprida-1234'
+const supabase = await soCom(['Supabase local', 'schema auth'], import.meta.path)
 
-describe('SupabaseContasDeAcesso', () => {
+supabase.describe('SupabaseContasDeAcesso', () => {
 	it('cria a conta e devolve o id que vira o id do usuário', async () => {
 		const contas = new SupabaseContasDeAcesso()
 
