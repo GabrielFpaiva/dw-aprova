@@ -57,7 +57,6 @@ export function VideoDeLancamento({
 			<h2 id="video-titulo" className="lp-video-titulo">
 				Veja como funciona
 			</h2>
-			{/* biome-ignore lint/a11y/useMediaCaption: a faixa de legenda entra quando a env existe */}
 			<video
 				ref={video}
 				className="lp-video-player"
@@ -66,7 +65,7 @@ export function VideoDeLancamento({
 				playsInline
 				controls
 				preload={aberto ? 'auto' : 'none'}
-				onEnded={gravarVisto}
+				onEnded={() => gravarVisto()}
 			>
 				{verticalUrl && <source src={verticalUrl} type="video/mp4" media="(max-width: 600px)" />}
 				<source src={url} type="video/mp4" />
