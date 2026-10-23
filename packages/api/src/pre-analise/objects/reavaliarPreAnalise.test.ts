@@ -445,8 +445,8 @@ describe('pré-análise: fatos e reavaliação · Postgres', () => {
 		})
 
 		/**
-		 * A reconferência da E-9: entre a leitura sem trava e a trava, outra transação (a porta de X puxando a órfã,
-		 * E-3b) deu a pré-análise a X. A reavaliação, que tinha escolhido Y, não sobrescreve.
+		 * A segunda passada da E-9: entre a leitura sem trava e a trava, outra transação (a porta de X puxando a órfã,
+		 * E-3b) deu a pré-análise a X. A reavaliação, que tinha escolhido Y, decide de novo sob a trava e não sobrescreve.
 		 */
 		it('a pré-análise ganhou outro correspondente entre a leitura e a trava: não sobrescreve', async () => {
 			const X = (await criarCorrespondente()).id
@@ -476,6 +476,35 @@ describe('pré-análise: fatos e reavaliação · Postgres', () => {
 		})
 
 		/**
+		 * E-9, emenda de 22/10: a reabertura com o mesmo usa só quem a primeira passada travou (`segueNaFila`). Entre a
+		 * leitura (encerrada com X, que segue) e a trava, outra escrita deixou a encerrada com W: a segunda passada pede
+		 * escolher, a primeira não escolheu ninguém, e ler `usuario` depois da `pre_analise` inverteria a ordem. Fica como
+		 * está; a próxima escrita da lista do E-4 a cura.
+		 */
+		it('encerrada com X, e com W na trava: não reabre com X nem escolhe depois da trava', async () => {
+			const X = (await criarCorrespondente()).id
+			const W = (await criarCorrespondente()).id
+			const c = (await criarCliente()).id
+			await aguardando(c)
+			await encerradaCom(c, X)
+
+			class TrocouOCorrespondenteNoMeio extends DrizzlePreAnaliseRepository {
+				override async findDoClienteForUpdate(clienteId: string, tx: Transaction) {
+					await db.update(preAnalise).set({ correspondenteId: W }).where(eq(preAnalise.clienteId, clienteId))
+					return super.findDoClienteForUpdate(clienteId, tx)
+				}
+			}
+
+			const troca = await reavaliar(c, new TrocouOCorrespondenteNoMeio())
+
+			expect(troca).toEqual({ correspondenteAntes: null, correspondenteDepois: null, ficouOrfa: false })
+			const linha = await gravada(c)
+			expect(linha?.correspondenteId).toBe(W)
+			expect(linha?.encerradaEm).toEqual(ONTEM)
+			expect(linha?.reaberturas).toBe(0)
+		})
+
+		/**
 		 * Review do f2c59c10: entre a leitura (aberta com A, decide encerrar, relógio fixado em HOJE) e a trava, outra
 		 * escrita encerrou e uma terceira reabriu com o mesmo A depois de HOJE. O correspondente e o estado são os mesmos
 		 * da leitura, mas é outra abertura: a reavaliação não encerra a reabertura (o documento reenviado ficaria sem
@@ -492,6 +521,8 @@ describe('pré-análise: fatos e reavaliação · Postgres', () => {
 
 			class EncerrouEReabriuNoMeio extends DrizzlePreAnaliseRepository {
 				override async findDoClienteForUpdate(clienteId: string, tx: Transaction) {
+					// o reenvio que fez a reabertura: o documento novo aguardando
+					await aguardando(c)
 					await db
 						.update(preAnalise)
 						.set({ correspondenteId: A, abertaEm: depoisDeHoje, encerradaEm: null, reaberturas: 1 })

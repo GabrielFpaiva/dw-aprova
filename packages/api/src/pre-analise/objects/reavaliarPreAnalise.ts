@@ -46,17 +46,6 @@ export const trocaNaTrilha = (troca: TrocaDaPreAnalise): TrocaNaTrilha => ({
 
 const comAcesso = (pa: PreAnalise | null): string | null => (pa?.aberta ? pa.correspondenteId : null)
 
-/**
- * A pré-análise travada é a mesma que foi lida: o mesmo correspondente, o mesmo estado **e a mesma abertura**. Só o
- * correspondente e o estado não bastam: encerrada e reaberta com o mesmo correspondente no meio parece igual, e a
- * reavaliação encerraria a reabertura (review do f2c59c10). `reaberturas` e `abertaEm` dizem qual abertura é.
- */
-const aMesma = (travada: PreAnalise, lida: PreAnalise): boolean =>
-	travada.correspondenteId === lida.correspondenteId &&
-	travada.aberta === lida.aberta &&
-	travada.reaberturas === lida.reaberturas &&
-	travada.abertaEm.getTime() === lida.abertaEm.getTime()
-
 const semTroca = (pa: PreAnalise | null): TrocaDaPreAnalise => ({
 	correspondenteAntes: comAcesso(pa),
 	correspondenteDepois: comAcesso(pa),
@@ -84,10 +73,16 @@ export interface OpcoesDaReavaliacao {
  *    `for share` na linha dele (a saída dele espera, ou chegou antes e ele não segue);
  * 3. se precisa escolher (abrir, reabrir sem o mesmo, ou dar dono à órfã aberta — E-3, mantida na E-3b), escolhe
  *    (`escolherCorrespondente`, que trava o escolhido com `for share`); a órfã sem ninguém disponível fica como está;
- * 4. trava a pré-análise e **reconfere** (`aMesma`): se o correspondente, o estado ou a abertura mudou desde a leitura
- *    (o Gerente atribuiu a órfã à mão, E-3b; a saída do correspondente a deixou órfã, E-11; outra escrita encerrou e
- *    reabriu), não grava — quem mudou já decidiu com o que viu;
- * 5. grava.
+ * 4. trava a pré-análise **sempre que ela existe**, até quando a decisão foi `NADA`, relê os fatos e **decide de novo**
+ *    com a linha travada. Os fatos moram em outros agregados (documento, processo, usuário): uma escrita que commitou
+ *    entre a leitura e a trava muda o que a pré-análise deve ser sem mudar a linha lida. Sem a segunda passada, a
+ *    sinalização que leu a pré-análise encerrada decidia `NADA` sem travar enquanto o reenvio a reabria (alcance
+ *    duplo, C-E4), e a abertura do processo que leu a aberta com X desistia de encerrar porque a saída de X a deixou
+ *    órfã no meio (review da branch da task 106.5);
+ * 5. grava o que a segunda passada decidiu, sem ler `usuario` depois da trava (E-9): encerrar e nada valem direto;
+ *    reabrir escolhendo e dar dono à órfã usam o escolhido no passo 3, se houve escolha; reabrir com o mesmo, só se a
+ *    linha travada ainda tem o correspondente que o passo 2 travou. Se a segunda passada pede alguém que a primeira
+ *    não travou, a linha fica como está, e a próxima escrita da lista do E-4 a cura.
  *
  * Sem linha, cria (E-4, E-13) pelo `criarSeAusente`: se outra transação criou no meio, a dela fica.
  */
@@ -98,12 +93,26 @@ export async function reavaliarPreAnalise(
 	agora: Date = new Date(),
 	opcoes: OpcoesDaReavaliacao = {},
 ): Promise<TrocaDaPreAnalise> {
-	const lida = await repos.preAnalises.findDoCliente(clienteId, tx)
-	const lidos = await fatosDaPreAnalise(repos, clienteId, tx)
-	const fatos =
-		opcoes.jornadaEstavaEmAnalise === undefined
+	const lerFatos = async () => {
+		const lidos = await fatosDaPreAnalise(repos, clienteId, tx)
+		return opcoes.jornadaEstavaEmAnalise === undefined
 			? lidos
 			: { ...lidos, jornadaEmAnalise: opcoes.jornadaEstavaEmAnalise }
+	}
+	const escolher = () =>
+		escolherCorrespondente(
+			{
+				usuarios: repos.usuarios,
+				processos: repos.processosDoCorrespondente,
+				preAnalises: repos.preAnalises,
+			},
+			{},
+			tx,
+		)
+
+	// Passada 1: sem trava na `pre_analise`.
+	const lida = await repos.preAnalises.findDoCliente(clienteId, tx)
+	const fatos = await lerFatos()
 	const deveEstarAberta = preAnaliseAberta(fatos)
 
 	const anterior = lida !== null && !lida.aberta && deveEstarAberta ? lida.correspondenteId : null
@@ -114,27 +123,10 @@ export async function reavaliarPreAnalise(
 		oMesmoSegue,
 		fatos.jornadaEmAnalise,
 	)
-	if (decisao === 'NADA') return semTroca(lida)
 
-	const escolhido =
-		decisao === 'REABRIR_COM_O_MESMO'
-			? anterior
-			: decisao === 'ENCERRAR'
-				? null
-				: await escolherCorrespondente(
-						{
-							usuarios: repos.usuarios,
-							processos: repos.processosDoCorrespondente,
-							preAnalises: repos.preAnalises,
-						},
-						{},
-						tx,
-					)
-
-	// A órfã sem ninguém disponível segue como está: nada a travar nem a gravar, e não é órfã nova.
-	if (decisao === 'ATRIBUIR_ORFA' && escolhido === null) return semTroca(lida)
-
-	if (decisao === 'ABRIR') {
+	if (lida === null) {
+		if (decisao !== 'ABRIR') return semTroca(null)
+		const escolhido = await escolher()
 		const nova = PreAnalise.abrir({ clienteId, correspondenteId: escolhido, agora })
 		if (!(await repos.preAnalises.criarSeAusente(nova, tx))) {
 			return semTroca(await repos.preAnalises.findDoClienteForUpdate(clienteId, tx))
@@ -142,13 +134,27 @@ export async function reavaliarPreAnalise(
 		return { correspondenteAntes: null, correspondenteDepois: escolhido, ficouOrfa: escolhido === null }
 	}
 
+	const escolheu = decisao === 'REABRIR_ESCOLHENDO' || decisao === 'ATRIBUIR_ORFA'
+	const escolhido = escolheu ? await escolher() : null
+
+	// Passada 2: a linha travada e os fatos relidos depois da trava.
 	const travada = await repos.preAnalises.findDoClienteForUpdate(clienteId, tx)
-	if (travada === null || lida === null || !aMesma(travada, lida)) return semTroca(travada)
+	if (travada === null) return semTroca(null)
+	const fatosNaTrava = await lerFatos()
+	const decisaoNaTrava = decidirPreAnalise(
+		{ aberta: travada.aberta, correspondenteId: travada.correspondenteId },
+		preAnaliseAberta(fatosNaTrava),
+		oMesmoSegue && travada.correspondenteId === anterior,
+		fatosNaTrava.jornadaEmAnalise,
+	)
 
 	const antes = comAcesso(travada)
-	if (decisao === 'ENCERRAR') travada.encerrar(agora)
-	else if (decisao === 'ATRIBUIR_ORFA' && escolhido !== null) travada.atribuir(escolhido)
-	else travada.reabrir(escolhido, agora)
+	if (decisaoNaTrava === 'ENCERRAR') travada.encerrar(agora)
+	else if (decisaoNaTrava === 'REABRIR_COM_O_MESMO') travada.reabrir(anterior, agora)
+	else if (decisaoNaTrava === 'REABRIR_ESCOLHENDO' && escolheu) travada.reabrir(escolhido, agora)
+	else if (decisaoNaTrava === 'ATRIBUIR_ORFA' && escolhido !== null) travada.atribuir(escolhido)
+	// `NADA`, ou a segunda passada pede alguém que a primeira não escolheu (nem travou): fica como está.
+	else return semTroca(travada)
 	await repos.preAnalises.save(travada, tx)
 
 	const depois = comAcesso(travada)
