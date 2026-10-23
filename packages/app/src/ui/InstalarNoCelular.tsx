@@ -1,12 +1,51 @@
 import { DeviceMobile } from '@phosphor-icons/react'
-import { useEffect, useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { Aviso } from './Aviso'
 import { Botao } from './Botao'
 
 const CHAVE = 'instalar-dispensado'
 
 /** `beforeinstallprompt` não está no lib.dom: só o que o aviso usa. */
-export type EventoDeInstalar = { prompt: () => Promise<unknown> }
+export type EventoDeInstalar = { prompt: () => Promise<unknown>; userChoice?: Promise<unknown> }
+
+// O Chrome pode disparar o evento antes do React montar: o módulo o guarda desde o `main.tsx`.
+let guardado: EventoDeInstalar | null = null
+const ouvintes = new Set<() => void>()
+const avisar = () => {
+	for (const o of ouvintes) o()
+}
+export const limparInstalacao = () => {
+	guardado = null
+	avisar()
+}
+export function capturarInstalacao(alvo: Window): () => void {
+	const aoEvento = (e: Event) => {
+		e.preventDefault()
+		guardado = e as unknown as EventoDeInstalar
+		avisar()
+	}
+	alvo.addEventListener('beforeinstallprompt', aoEvento)
+	alvo.addEventListener('appinstalled', limparInstalacao)
+	return () => {
+		alvo.removeEventListener('beforeinstallprompt', aoEvento)
+		alvo.removeEventListener('appinstalled', limparInstalacao)
+	}
+}
+export const eventoGuardado = () => guardado
+const assinar = (f: () => void) => {
+	ouvintes.add(f)
+	return () => void ouvintes.delete(f)
+}
+
+/** Chrome só deixa um `prompt()` por evento: depois da escolha o aviso some. */
+export async function instalar(evento: EventoDeInstalar) {
+	try {
+		await evento.prompt()
+		await evento.userChoice
+	} finally {
+		limparInstalacao()
+	}
+}
 
 export function ehIphone(userAgent: string): boolean {
 	return /iPhone|iPad|iPod/i.test(userAgent)
@@ -32,28 +71,42 @@ const estaInstalado = () =>
 export function PainelDeInstalar({
 	iphone,
 	evento,
+	aoInstalar,
 	aoDispensar,
 }: {
 	iphone: boolean
 	evento: EventoDeInstalar | null
+	aoInstalar?: () => void
 	aoDispensar: () => void
 }) {
 	if (!iphone && !evento) return null
 	return (
-		<div className="fixed inset-x-0 bottom-0 z-50 flex flex-col gap-3 p-4">
-			<Aviso tom="informacao" icone={DeviceMobile}>
-				{iphone
-					? 'Para instalar: 1. toque em Compartilhar. 2. Role e toque em Adicionar à tela de início. 3. Confirme em Adicionar.'
-					: 'Instale o app no seu celular.'}
-			</Aviso>
-			{evento && (
-				<Botao tamanho="medio" onClick={() => void evento.prompt()}>
-					Instalar
+		// no topo: embaixo ficaria sobre a barra de abas, que nem toda tela tem
+		<div className="topo-seguro fixed inset-x-0 top-0 z-50 border-divider border-b bg-surface">
+			<div className="flex flex-col gap-3 p-4">
+				<Aviso tom="informacao" icone={DeviceMobile}>
+					{iphone ? (
+						<>
+							Para instalar no iPhone:
+							<ol className="list-decimal ps-5">
+								<li>Toque em Compartilhar</li>
+								<li>Role e toque em Adicionar à tela de início</li>
+								<li>Confirme em Adicionar</li>
+							</ol>
+						</>
+					) : (
+						'Instale o app no seu celular.'
+					)}
+				</Aviso>
+				{evento && (
+					<Botao tamanho="medio" onClick={aoInstalar}>
+						Instalar
+					</Botao>
+				)}
+				<Botao variante="secundario" tamanho="medio" onClick={aoDispensar}>
+					Agora não
 				</Botao>
-			)}
-			<Botao variante="secundario" tamanho="medio" onClick={aoDispensar}>
-				Agora não
-			</Botao>
+			</div>
 		</div>
 	)
 }
@@ -64,21 +117,13 @@ export function InstalarNoCelular() {
 		deveMostrarInstalar({ busca: location.search, standalone: estaInstalado(), dispensado: lerDispensado() }),
 	)
 	const [oculto, setOculto] = useState(false)
-	const [evento, setEvento] = useState<EventoDeInstalar | null>(null)
-	useEffect(() => {
-		if (!aberto) return
-		const aoEvento = (e: Event) => {
-			e.preventDefault()
-			setEvento(e as unknown as EventoDeInstalar)
-		}
-		window.addEventListener('beforeinstallprompt', aoEvento)
-		return () => window.removeEventListener('beforeinstallprompt', aoEvento)
-	}, [aberto])
+	const evento = useSyncExternalStore(assinar, eventoGuardado)
 	if (!aberto || oculto) return null
 	return (
 		<PainelDeInstalar
 			iphone={ehIphone(navigator.userAgent)}
 			evento={evento}
+			aoInstalar={() => evento && void instalar(evento)}
 			aoDispensar={() => {
 				try {
 					localStorage.setItem(CHAVE, '1')

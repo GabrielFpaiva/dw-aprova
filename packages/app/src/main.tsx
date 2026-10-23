@@ -16,11 +16,14 @@ import { fraseDestaAbertura } from './lib/saudacao'
 import { criarAoErroDeSessao } from './lib/sessaoCaiu'
 import { instalarTransicaoSegura } from './lib/transicoes'
 import { criarRouterDoApp } from './rotas/arvore'
+import { capturarInstalacao } from './ui/InstalarNoCelular'
 
 const { sessao, api, push } = criarDependencias()
 // a frase da saudação é da hora em que o app abriu, não da hora em que o Explorar monta (task 114)
 fraseDestaAbertura()
 instalarTransicaoSegura(document)
+// antes do React montar: o Chrome pode disparar o beforeinstallprompt já na abertura
+capturarInstalacao(window)
 
 const aoErro = (erro: unknown) => aoErroDeSessao(erro)
 const queryClient = new QueryClient({
