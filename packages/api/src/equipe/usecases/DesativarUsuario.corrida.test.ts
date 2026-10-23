@@ -24,6 +24,7 @@ import { db, pool } from '@shared/db/drizzle'
 import {
 	cliente as clienteTabela,
 	documento as documentoTabela,
+	eventoAuditoria,
 	jornada,
 	negociacao,
 	notificacao,
@@ -349,6 +350,75 @@ describe('saída do correspondente × envio do cliente para a análise · Postgr
 		expect(linha?.encerradaEm).toBeNull()
 		const [doc] = await db.select().from(documentoTabela).where(eq(documentoTabela.id, documento.id))
 		expect(doc?.situacao).toBe('AGUARDANDO_REVISAO')
+	})
+
+	/**
+	 * Review pontual do 106.5 (mesma classe: "sobe de modo na mesma linha"): a saída de um Gerente Y trava `usuario` Y e
+	 * depois a contagem (`travarGerentesAtivos`), que trava os Gerentes ativos por id, G1 e Y. Um aviso aos Gerentes
+	 * grava `notificacao` para os dois num INSERT só, e a FK pede `KEY SHARE` em cada linha. Com `FOR UPDATE` na
+	 * contagem, a saída esperava o `KEY SHARE` de outra transação em Y já com G1 travada, e essa pedia `KEY SHARE` em G1:
+	 * 40P01. Com `FOR NO KEY UPDATE` a contagem segue serializada (um NKU contra outro) e o aviso não espera.
+	 */
+	it('a contagem dos Gerentes da saída de um Gerente não espera o aviso que grava nas linhas deles: sem deadlock', async () => {
+		const G1 = ADMIN_ID
+		const Y = 'ffffffff-ffff-4fff-8fff-ffffffffffff'
+		await db
+			.insert(usuario)
+			.values({ id: Y, nome: 'Gerente Y', email: 'y@dwimoveisjp.com.br', papel: Papel.GERENTE })
+		const evento = randomUUID()
+		await db.insert(eventoAuditoria).values({
+			id: evento,
+			acao: 'abrir_solicitacao',
+			autorTipo: 'SISTEMA',
+			entidade: 'solicitacao',
+			entidadeId: randomUUID(),
+			dados: {},
+		})
+		const aviso = (destinatarioId: string) => ({
+			id: randomUUID(),
+			destinatarioId,
+			tipo: 'SOLICITACAO_ADMINISTRATIVA' as const,
+			titulo: 'Solicitação ao Gerente',
+			descricao: 'Aviso aos Gerentes',
+			entidade: 'solicitacao',
+			entidadeId: randomUUID(),
+			eventoAuditoriaId: evento,
+			email: 'PENDENTE' as const,
+		})
+		const usuarios = bed.resolve<UsuarioRepository>(UsuarioRepository)
+
+		let travou = false
+		let soltar: () => void = () => undefined
+		const portao = new Promise<void>(resolve => {
+			soltar = resolve
+		})
+		// T1: a saída de Y. Fica com as travas até o aviso terminar, para o ciclo se fechar de verdade.
+		const saida = tryCatchAsync(() =>
+			db.transaction(async tx => {
+				await usuarios.findByIdTravado(Y, tx)
+				await usuarios.travarGerentesAtivos(tx)
+				travou = true
+				await portao
+			}),
+		)
+		// T2: o aviso, que toma `KEY SHARE` em Y primeiro e em G1 depois (ordem contrária à da contagem).
+		const avisando = tryCatchAsync(() =>
+			db.transaction(async tx => {
+				try {
+					await tx.insert(notificacao).values(aviso(Y))
+					// vermelho: a contagem bloqueia em Y (já com G1 travada) e `travou` nunca vira verdadeiro
+					expect(await alguemEsperandoTrava(30000, () => travou)).toBe(false)
+					await tx.insert(notificacao).values(aviso(G1))
+				} finally {
+					soltar()
+				}
+			}),
+		)
+
+		expect((await avisando).error).toBeNull()
+		expect((await saida).error).toBeNull()
+		const avisos = await db.select().from(notificacao).where(eq(notificacao.eventoAuditoriaId, evento))
+		expect(avisos.map(a => a.destinatarioId).sort()).toEqual([G1, Y].sort())
 	})
 })
 

@@ -36,6 +36,9 @@ export abstract class UsuarioRepository {
 	 * Os ids dos Gerentes ativos, com as linhas travadas até o fim da
 	 * transação.
 	 *
+	 * A trava é `for no key update`, não `for update`: duas contagens seguem serializadas, mas o `KEY SHARE` das FKs
+	 * (aviso aos Gerentes) não espera, e quem já segurou o alvo com `findByIdTravado` não sobe de modo na mesma linha.
+	 *
 	 * Exige `tx` porque um lock fora de transação não dura nada. A contagem existe para
 	 * impedir que o último Gerente seja desativado ou rebaixado, e contagem lida sem
 	 * lock mente: dois Gerentes saindo ao mesmo tempo leem "somos dois" e os dois

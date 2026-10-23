@@ -130,7 +130,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   correspondente) cruzar com a saída dele (segura o `usuario` `FOR UPDATE`, atualiza a `pre_analise`).
   Quem segura `usuario` para mudar coluna que não é chave usa `FOR NO KEY UPDATE`, que não bloqueia
   o `KEY SHARE` de FK e continua conflitando com o `FOR SHARE` de quem confere "ativo". *Task 106.5,
-  `ConfirmarDocumentoDoOnboarding` × `DesativarUsuario`.*
+  `ConfirmarDocumentoDoOnboarding` × `DesativarUsuario`.* Ao enfraquecer uma trava, troque também as
+  mais fortes que a mesma transação pede depois na mesma linha: o `travarGerentesAtivos` ficou em
+  `FOR UPDATE`, e a saída de um Gerente subia de modo depois do `NO KEY UPDATE`, com um `KEY SHARE` de
+  aviso entrando no meio. *Task 106.5, 3ª rodada.*
 - **O inventário de "quem trava o cliente" esquece o helper.** A spec listava os caminhos que travam o
   cliente (`DeclararRenda`, `AbrirLead`, `CorrigirDados`) e concluía que nenhum travava negociação
   depois — mas o `exigirCreditoLiberado`, chamado por `IniciarNegociacao` e `AbrirNegociacaoDireta`,
