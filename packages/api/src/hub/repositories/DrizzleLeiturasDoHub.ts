@@ -414,6 +414,8 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		id: string,
 		corretorId?: string,
 		travaDoApp = false,
+		// Só o cabeçalho da negociação (A06/B08) passa `false`: usa a jornada e descarta a órfã (review da 106.5)
+		lerAOrfa = true,
 	): Promise<DetalheDoClienteLido | null> {
 		const [base] = (
 			await db.execute<{
@@ -729,14 +731,15 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 				).rows
 
 		// A órfã (task 106.5, E-3b): só o Gerente atribui, então o corretor (`corretorId`) não a lê
-		const [orfa] = corretorId
-			? []
-			: (
-					await db.execute<{ id: string }>(sql`
+		const [orfa] =
+			corretorId || !lerAOrfa
+				? []
+				: (
+						await db.execute<{ id: string }>(sql`
 						select id from pre_analise
 						where cliente_id = ${id} and encerrada_em is null and correspondente_id is null
 					`)
-				).rows
+					).rows
 		const preAnaliseOrfa: PreAnaliseOrfaLida | null = orfa
 			? {
 					id: orfa.id,
@@ -842,7 +845,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		).rows
 		if (!linha) return null
 
-		const cliente = await this.detalheDoCliente(linha.cliente_id)
+		const cliente = await this.detalheDoCliente(linha.cliente_id, undefined, false, false)
 		const [uni] = (
 			await db.execute<Omit<DetalheDaNegociacaoLido['unidade'], 'desdeEm'>>(sql`
 				-- sem unidade (task 93), os campos dela ficam nulos e vale a preferência de andar

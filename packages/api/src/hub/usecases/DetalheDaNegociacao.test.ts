@@ -1,8 +1,10 @@
 import 'reflect-metadata'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { EtapaFinanceiro } from '@financeiro/enums'
 import { INSTANCE_REGISTRY } from '@hub/registry'
+import { PreAnalise } from '@pre-analise/entities'
+import { DrizzlePreAnaliseRepository } from '@pre-analise/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import {
@@ -30,7 +32,8 @@ import {
 	TestBed,
 } from '@test/support'
 import { erroDe } from '@test/support/erro'
-import { eq } from 'drizzle-orm'
+import { eq, type SQL } from 'drizzle-orm'
+import { PgDialect } from 'drizzle-orm/pg-core'
 import { DetalheDaNegociacao } from './DetalheDaNegociacao'
 
 /** Hub sem admin: o Gerente vê, não opera (decisão 11). */
@@ -347,6 +350,34 @@ describe('hub · A06 negociação na visão do Gerente', () => {
 		const { negociacao: n } = await negociacao()
 
 		expect(await ler(n.id)).not.toHaveProperty('telefone')
+	})
+
+	/** Review da 106.5: o cabeçalho só usa a jornada do cliente, então não paga a leitura da pré-análise órfã. */
+	it('a A06 não lê a pré-análise nem a lista de correspondentes, mesmo com a órfã do cliente', async () => {
+		const { cliente, negociacao: n } = await negociacao()
+		await new DrizzlePreAnaliseRepository().save(
+			PreAnalise.abrir({
+				clienteId: cliente.id,
+				correspondenteId: null,
+				agora: new Date('2026-08-20T13:00:00Z'),
+			}),
+		)
+		const dialeto = new PgDialect()
+		const consultas: string[] = []
+		const original = db.execute.bind(db)
+		const espiao = spyOn(db, 'execute').mockImplementation(((consulta: Parameters<typeof db.execute>[0]) => {
+			consultas.push(dialeto.sqlToQuery(consulta as SQL).sql)
+			return original(consulta)
+		}) as typeof db.execute)
+		try {
+			await ler(n.id)
+		} finally {
+			espiao.mockRestore()
+		}
+
+		expect(consultas.length).toBeGreaterThan(0)
+		expect(consultas.filter(c => /from pre_analise\b/i.test(c))).toEqual([])
+		expect(consultas.filter(c => /papel = 'CORRESPONDENTE'/.test(c) && /disponivel/.test(c))).toEqual([])
 	})
 
 	/** Task 93 (reunião de 08/10): a negociação sem unidade aparece pelo empreendimento e a preferência. */
