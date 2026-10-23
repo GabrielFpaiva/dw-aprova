@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
+import { PORTAS } from './e2e/portas'
 
 /**
  * Celular e telas estreitas (frente N2 da supertask de 29/09): as stories das telas do percurso
@@ -16,15 +17,15 @@ export default defineConfig({
 	timeout: 120_000,
 
 	use: {
-		baseURL: 'http://localhost:3102',
+		baseURL: `http://localhost:${PORTAS.storybook}`,
 		trace: 'retain-on-failure',
 	},
 
 	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
 
 	webServer: {
-		command: 'bun run storybook:build && bun scripts/servirStorybook.ts 3102',
-		url: 'http://localhost:3102/index.json',
+		command: `bun run storybook:build && bun scripts/servirStorybook.ts ${PORTAS.storybook}`,
+		url: `http://localhost:${PORTAS.storybook}/index.json`,
 		reuseExistingServer: false,
 		timeout: 180_000,
 	},
