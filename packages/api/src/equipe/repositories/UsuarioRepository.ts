@@ -5,8 +5,11 @@ import type { Transaction } from '@shared/types/UnitOfWork'
 export abstract class UsuarioRepository {
 	abstract findById(id: string, tx?: Transaction): Promise<Usuario | null>
 	/**
-	 * Como `findById`, com a linha travada (`for update`) até o fim da transação. É o que serializa
+	 * Como `findById`, com a linha travada (`for no key update`) até o fim da transação. É o que serializa
 	 * as ações sobre a mesma pessoa: sair, trocar de papel, dar ou receber carteira (review da #79).
+	 * Não é `for update` de propósito: este deixa passar o `KEY SHARE` das FKs para `usuario` (aviso, trilha), que
+	 * não pode esperar a saída (deadlock com a confirmação do documento, review da 106.5). Continua esperando
+	 * `for share`, `for no key update` e `for update`.
 	 */
 	abstract findByIdTravado(id: string, tx: Transaction): Promise<Usuario | null>
 	/**
@@ -32,6 +35,9 @@ export abstract class UsuarioRepository {
 	/**
 	 * Os ids dos Gerentes ativos, com as linhas travadas até o fim da
 	 * transação.
+	 *
+	 * A trava é `for no key update`, não `for update`: duas contagens seguem serializadas, mas o `KEY SHARE` das FKs
+	 * (aviso aos Gerentes) não espera, e quem já segurou o alvo com `findByIdTravado` não sobe de modo na mesma linha.
 	 *
 	 * Exige `tx` porque um lock fora de transação não dura nada. A contagem existe para
 	 * impedir que o último Gerente seja desativado ou rebaixado, e contagem lida sem
