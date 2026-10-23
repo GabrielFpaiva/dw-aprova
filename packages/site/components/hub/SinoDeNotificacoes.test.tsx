@@ -1,7 +1,8 @@
-import { describe, expect, it, mock } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { mockarNavegacao } from '@/lib/testes/navegacao'
 
-mock.module('next/navigation', () => ({ usePathname: () => '/dwhub', useRouter: () => ({}) }))
+mockarNavegacao()
 const { Navbar } = await import('./Navbar')
 const { Sino } = await import('./SinoDeNotificacoes')
 

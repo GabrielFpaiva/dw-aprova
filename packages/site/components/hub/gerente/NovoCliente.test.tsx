@@ -1,8 +1,9 @@
-import { describe, expect, it, mock } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
 import type { ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { mockarNavegacao } from '@/lib/testes/navegacao'
 
-mock.module('next/navigation', () => ({ usePathname: () => '/dwhub/clientes/novo', useRouter: () => ({}) }))
+mockarNavegacao({ pathname: '/dwhub/clientes/novo' })
 const { NovoCliente } = await import('./NovoCliente')
 
 type Props = ComponentProps<typeof NovoCliente>

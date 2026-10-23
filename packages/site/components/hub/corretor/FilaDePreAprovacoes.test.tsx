@@ -1,7 +1,8 @@
-import { describe, expect, it, mock } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { mockarNavegacao } from '@/lib/testes/navegacao'
 
-mock.module('next/navigation', () => ({ usePathname: () => '/dwhub/pre-aprovacoes', useRouter: () => ({}) }))
+mockarNavegacao({ pathname: '/dwhub/pre-aprovacoes' })
 const { Padrao, DoGerente, Vazia } = await import('./FilaDePreAprovacoes.stories')
 const { FilaDePreAprovacoes } = await import('./FilaDePreAprovacoes')
 const { CartaoDePreAprovacoes } = await import('../CartaoDePreAprovacoes')

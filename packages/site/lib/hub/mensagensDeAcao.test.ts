@@ -1,6 +1,7 @@
-import { describe, expect, it, mock } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
+import { mockarNavegacao } from '@/lib/testes/navegacao'
 
-mock.module('next/navigation', () => ({ usePathname: () => '/dwhub', useRouter: () => ({}) }))
+mockarNavegacao()
 const { mensagemDoErroDoPedido } = await import(
 	'@/components/hub/gerente/conectadas/PedidoDoTitularConectada'
 )

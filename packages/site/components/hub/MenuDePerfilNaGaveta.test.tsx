@@ -2,8 +2,9 @@ import { describe, expect, it, mock } from 'bun:test'
 import { UserRound } from 'lucide-react'
 import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { mockarNavegacao } from '@/lib/testes/navegacao'
 
-mock.module('next/navigation', () => ({ usePathname: () => '/dwhub', useRouter: () => ({}) }))
+mockarNavegacao()
 const { BotaoSair, MenuDePerfil, saidaUnica } = await import('./MenuDePerfil')
 
 /**
