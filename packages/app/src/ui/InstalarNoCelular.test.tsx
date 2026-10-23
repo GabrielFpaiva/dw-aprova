@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test'
+import { afterEach, describe, expect, it } from 'bun:test'
 import { isValidElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
@@ -10,6 +10,8 @@ import {
 	limparInstalacao,
 	PainelDeInstalar,
 } from './InstalarNoCelular'
+
+afterEach(limparInstalacao)
 
 const aberto = { busca: '?instalar=1', standalone: false, dispensado: false }
 
@@ -59,6 +61,7 @@ describe('PainelDeInstalar', () => {
 		expect(html).toContain('Compartilhar')
 		expect(html).toContain('Adicionar à tela de início')
 		expect(html).not.toContain('>Instalar<')
+		expect(html).not.toMatch(/<p[^>]*>(?:(?!<\/p>).)*<ol/s)
 	})
 	it('ehIphone reconhece o UA', () => {
 		expect(ehIphone('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)')).toBe(true)
@@ -98,6 +101,19 @@ describe('captura do beforeinstallprompt', () => {
 		const desfazer = capturarInstalacao(alvo as unknown as Window)
 		alvo.dispatchEvent(Object.assign(new Event('beforeinstallprompt'), { prompt: async () => {} }))
 		alvo.dispatchEvent(new Event('appinstalled'))
+		expect(eventoGuardado()).toBeNull()
+		desfazer()
+	})
+})
+
+describe('instalar com prompt rejeitado', () => {
+	it('não propaga a rejeição e descarta o evento', async () => {
+		const alvo = new EventTarget()
+		const desfazer = capturarInstalacao(alvo as unknown as Window)
+		alvo.dispatchEvent(
+			Object.assign(new Event('beforeinstallprompt'), { prompt: async () => Promise.reject(new Error('x')) }),
+		)
+		await instalar(eventoGuardado() as never)
 		expect(eventoGuardado()).toBeNull()
 		desfazer()
 	})

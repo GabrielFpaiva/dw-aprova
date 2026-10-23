@@ -42,6 +42,8 @@ export async function instalar(evento: EventoDeInstalar) {
 	try {
 		await evento.prompt()
 		await evento.userChoice
+	} catch {
+		// prompt() rejeitado (já usado ou sem gesto): só descarta o evento
 	} finally {
 		limparInstalacao()
 	}
@@ -84,19 +86,20 @@ export function PainelDeInstalar({
 		// no topo: embaixo ficaria sobre a barra de abas, que nem toda tela tem
 		<div className="topo-seguro fixed inset-x-0 top-0 z-50 border-divider border-b bg-surface">
 			<div className="flex flex-col gap-3 p-4">
-				<Aviso tom="informacao" icone={DeviceMobile}>
-					{iphone ? (
-						<>
-							Para instalar no iPhone:
-							<ol className="list-decimal ps-5">
+				<Aviso
+					tom="informacao"
+					icone={DeviceMobile}
+					acao={
+						iphone && (
+							<ol className="list-decimal ps-5 font-semibold text-corpo text-navy leading-aviso">
 								<li>Toque em Compartilhar</li>
 								<li>Role e toque em Adicionar à tela de início</li>
 								<li>Confirme em Adicionar</li>
 							</ol>
-						</>
-					) : (
-						'Instale o app no seu celular.'
-					)}
+						)
+					}
+				>
+					{iphone ? 'Para instalar no iPhone:' : 'Instale o app no seu celular.'}
 				</Aviso>
 				{evento && (
 					<Botao tamanho="medio" onClick={aoInstalar}>
