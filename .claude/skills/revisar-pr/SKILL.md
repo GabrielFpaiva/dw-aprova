@@ -288,6 +288,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   para Z, com o lead ainda dizendo Y, mandava o follow-up a Y mesmo com a captura do link de Z. Quando uma
   decisão vale para "o cliente", procure todo caminho que chega ao mesmo estado e ponha a regra num helper
   que os dois chamam (`semOutroCorretorDeOrigem`). *#197, `Lead.fundir` × `vincularAoCliente`.*
+- **Fim de sessão que só um dos caminhos encerra.** O "Sair" desligava o push do sino e a sessão que caía só
+  esvaziava a caixa: com o push ainda "com sessão", o ouvinte em primeiro plano e a releitura no `visibilitychange`
+  enchiam a caixa de novo na tela de abertura. Todo fim de sessão (Sair, `SESSAO_INVALIDA`, conta trocada) passa pelo
+  mesmo método (`Push.encerrar`), que desliga a entrada até a próxima sessão. *Codex na #340, `sessaoCaiu.ts`.*
 - **Predicado reescrito em vez de reusado.** Se já existe a definição (`LEAD_ABERTO`), use-a. A
   cópia esqueceu dois estados ativos e o cliente apareceu como novo e em andamento ao mesmo tempo.
   *#97, `DrizzleLeiturasDoCorretor`.*
@@ -372,6 +376,19 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   inclusive, e quem tem interesse cai fora. Leia uma fonte sem corte ou recortada pelo critério, e,
   quando o corte for inevitável, compare com a `contagem` e avise quantos ficaram de fora.
   *Pendências visíveis (A6, 29/09).*
+- **Deduplicação pelo que a tela guarda, com limite.** A caixa do sino mostra 20 avisos e deduplicava só por eles:
+  com 21 na bandeja, o que saía da lista voltava como novo a cada releitura. O "já visto" é uma memória à parte, com
+  teto próprio e maior (`LIMITE_DE_VISTOS`), que não esquece o que o corte de exibição tirou. *Codex na #340,
+  `lib/avisos.ts`.*
+- **Corte na ordem em que o lote chegou.** O corte em 20 ficava com os primeiros do lote, e a bandeja do navegador vem
+  da notificação mais velha para a mais nova (`getNotifications`, ordem de criação): com 21, o mais novo ficava de fora
+  e, marcado como visto, nunca voltava. Ordenar só o lote também não basta: o lote velho que a bandeja demorou a
+  entregar passava na frente do aviso novo que chegou no meio e já estava na caixa. **Ordene o conjunto inteiro (o que
+  estava e o que chegou), não só o lote**, por uma comparação só, com desempate fixo; o item sem a chave de ordem (a
+  bandeja do Android, sem hora) ganha a hora em que foi achado, gravada nele; e vai para os vistos só o que ficou ou é
+  mais velho que o mais velho que ficou. Uma função pura por onde passa todo caminho de entrada (`juntarNaCaixa`), e um
+  teste de propriedade com sequências sorteadas de semente fixa. *Codex na #340 (segunda e terceira revisões),
+  `lib/avisos.ts`.*
 
 - **Agrupar por tipo o que tem mais de uma vaga.** O contracheque da renda formal tem duas vagas (e o
   onboarding pede quatro): chave, agrupamento ou contador por `tipo` junta documentos diferentes numa
@@ -539,6 +556,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   permissão"), o login começa com `window.location.replace`, nunca pelo router: o cache vai junto, e
   quem entra depois na mesma aba vê o perfil (`/equipe/me`) e as telas de quem saiu. *Navegação sem
   recarga, `sem-permissao/page.tsx`.*
+- **O que fica no aparelho depois da sessão e é importado pela próxima.** Limpar o estado do app no "Sair" não basta
+  quando a fonte está fora dele: a bandeja de notificações do sistema guardava o aviso de visita da cliente que saiu, e
+  o `iniciar()` de quem entrou no mesmo aparelho o lia como novo. A sessão nova não confia no que achou: o que já passou
+  pela caixa fica lembrado (por hash, sem o texto), o fim da sessão marca a bandeja como de outra sessão e a primeira
+  leitura seguinte descarta em vez de importar, e a limpeza da bandeja (`removeAllDeliveredNotifications`, `close()`
+  no navegador) é só reforço, porque pode falhar. *Codex na #340, `Push.lerBandeja`.*
 - **Campo que escreve na URL e não a segue.** A busca que guarda o texto num `useState` e o empurra
   para a URL devolve o texto antigo quando outro limpa a URL (o "Clientes" da navbar na própria tela,
   o Voltar): a busca não sai nunca. O campo segue a URL quando a mudança não é dele, e a escrita dele

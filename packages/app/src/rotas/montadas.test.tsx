@@ -15,6 +15,7 @@ import type { Api } from '../api/rotasDaApi'
 import { Sessao } from '../api/sessao'
 import { CHAVES, type Contexto } from '../contexto'
 import { fluxo } from '../entrada/fluxo'
+import { type CaixaDeAvisos, criarCaixaDeAvisos, naoLidos } from '../lib/avisos'
 import type { FuncoesDeEnvio } from '../lib/envio'
 import { criarAoErroDeSessao } from '../lib/sessaoCaiu'
 import type { Push } from '../push/push'
@@ -2924,5 +2925,143 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 		)
 		await esperarAte(() => router.state.location.pathname === '/explorar')
 		expect(pedidos).toEqual([{ nome: 'Maria da Silva', whatsapp: '83998761234' }])
+	})
+})
+
+describe('o sino do Explorar (task 112)', () => {
+	const nunca = () => new Promise(() => {})
+	const visitaAmanha = { titulo: 'Sua visita é amanhã', corpo: 'Amanhã, 23/10 às 10h.', chegouEm: Date.now() }
+
+	async function montarOExplorar(caixa: CaixaDeAvisos) {
+		const api = {
+			obterJornada: async () => ({ estado: 'CONTA_CRIADA', telaAtual: '13-explorar' }),
+			vitrine: async () => ({ empreendimentos: [] }),
+			obterMeusDados: async () => ({ nome: null }),
+			obterNegociacao: nunca,
+			obterInteresse: nunca,
+			obterFinanciamento: nunca,
+		} as unknown as Api
+		const queryClient = new QueryClient()
+		const router = criarRouterDoApp(
+			{
+				queryClient,
+				sessao: new Sessao(comSessao, async () => ({ token: 't', refreshToken: 'r' })),
+				api,
+				avisos: caixa,
+			},
+			{ history: createMemoryHistory({ initialEntries: ['/explorar'] }) },
+		)
+		const { createRoot } = await import('react-dom/client')
+		const raiz = document.createElement('div')
+		document.body.appendChild(raiz)
+		const root = createRoot(raiz)
+		root.render(
+			<QueryClientProvider client={queryClient}>
+				<RouterProvider router={router} />
+			</QueryClientProvider>,
+		)
+		const sino = () => raiz.querySelector<HTMLButtonElement>('button[aria-controls="painel-de-notificacoes"]')
+		await esperarAte(sino)
+		const desmontar = async () => {
+			root.unmount()
+			raiz.remove()
+			await new Promise(r => setTimeout(r, 50))
+		}
+		return { raiz, router, sino: () => sino() as HTMLButtonElement, desmontar }
+	}
+
+	it('o aviso que chega balança o sino e mostra o número; o Esc fecha o painel, com tudo lido', async () => {
+		const caixa = criarCaixaDeAvisos(null)
+		const t = await montarOExplorar(caixa)
+		try {
+			expect(t.sino().getAttribute('aria-label')).toBe('Notificações')
+			expect(t.raiz.querySelector('.sino-balancando')).toBeNull()
+			caixa.receber([visitaAmanha])
+			await esperarAte(() => t.sino().getAttribute('aria-label') === '1 notificação nova')
+			await esperarAte(() => t.raiz.querySelector('.sino-balancando'))
+			t.sino().click()
+			await esperarAte(() => t.raiz.querySelector('#painel-de-notificacoes'))
+			expect(t.raiz.querySelector('#painel-de-notificacoes')?.textContent).toContain('Sua visita é amanhã')
+			// aberto, ainda não lido: a marca do novo aparece no painel
+			expect(naoLidos(caixa.avisos())).toBe(1)
+			document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+			await esperarAte(() => !t.raiz.querySelector('#painel-de-notificacoes'))
+			expect(naoLidos(caixa.avisos())).toBe(0)
+			expect(t.sino().getAttribute('aria-label')).toBe('Notificações')
+			expect(document.activeElement).toBe(t.sino())
+		} finally {
+			await t.desmontar()
+		}
+	})
+
+	it('com o movimento reduzido, o número aparece e o sino não balança', async () => {
+		const original = window.matchMedia
+		window.matchMedia = ((consulta: string) => ({
+			matches: consulta.includes('reduce'),
+			addEventListener: () => {},
+			removeEventListener: () => {},
+		})) as unknown as typeof window.matchMedia
+		const caixa = criarCaixaDeAvisos(null)
+		const t = await montarOExplorar(caixa)
+		try {
+			caixa.receber([visitaAmanha])
+			await esperarAte(() => t.sino().getAttribute('aria-label') === '1 notificação nova')
+			await assentar()
+			expect(t.raiz.querySelector('.sino-balancando')).toBeNull()
+		} finally {
+			window.matchMedia = original
+			await t.desmontar()
+		}
+	})
+
+	/**
+	 * revisar-pr §9 e §6: o painel cobre a busca. O Tab que sai do painel para a busca a deixaria escondida debaixo dele,
+	 * e o Esc que outro controle já usou não fecha o painel junto.
+	 */
+	it('o foco que sai do sino e do painel fecha o painel; o Esc já usado por outro controle, não', async () => {
+		const caixa = criarCaixaDeAvisos(null)
+		caixa.receber([visitaAmanha])
+		const t = await montarOExplorar(caixa)
+		try {
+			t.sino().click()
+			const aviso = await esperarAte(() =>
+				t.raiz.querySelector<HTMLButtonElement>('#painel-de-notificacoes li button'),
+			)
+			const usado = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+			usado.preventDefault()
+			document.dispatchEvent(usado)
+			await assentar()
+			expect(t.raiz.querySelector('#painel-de-notificacoes')).not.toBeNull()
+			// dentro do painel, o foco anda sem fechar
+			aviso.focus()
+			await assentar()
+			expect(t.raiz.querySelector('#painel-de-notificacoes')).not.toBeNull()
+			t.raiz.querySelector<HTMLInputElement>('input[type="search"]')?.focus()
+			await esperarAte(() => !t.raiz.querySelector('#painel-de-notificacoes'))
+			expect(naoLidos(caixa.avisos())).toBe(0)
+		} finally {
+			await t.desmontar()
+		}
+	})
+
+	it('o toque fora fecha o painel; tocar num aviso leva à Minha compra', async () => {
+		const caixa = criarCaixaDeAvisos(null)
+		caixa.receber([visitaAmanha])
+		const t = await montarOExplorar(caixa)
+		try {
+			t.sino().click()
+			await esperarAte(() => t.raiz.querySelector('#painel-de-notificacoes'))
+			t.raiz.querySelector('h1')?.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+			await esperarAte(() => !t.raiz.querySelector('#painel-de-notificacoes'))
+			t.sino().click()
+			const aviso = await esperarAte(() =>
+				t.raiz.querySelector<HTMLButtonElement>('#painel-de-notificacoes li button'),
+			)
+			aviso.click()
+			await esperarAte(() => t.router.state.location.pathname === '/minha-compra')
+			expect(naoLidos(caixa.avisos())).toBe(0)
+		} finally {
+			await t.desmontar()
+		}
 	})
 })

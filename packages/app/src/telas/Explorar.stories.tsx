@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { ItemDaVitrine } from '../api/tipos'
-import { Explorar } from './Explorar'
+import type { Aviso } from '../lib/avisos'
+import { Explorar, type SinoDoExplorar } from './Explorar'
 import predio from './fotos-de-exemplo/predio.jpg'
 
 const item = (nome: string, bairro: string, metragem: number, fotos = [predio]): ItemDaVitrine => ({
@@ -21,6 +22,61 @@ const VITRINE: ItemDaVitrine[] = [
 	item('Alto do Mangueiral', 'Mangabeira', 42),
 	...Array.from({ length: 15 }, (_, i) => item(`Residencial ${i + 4}`, 'Bancários', 48)),
 ]
+
+/**
+ * O sino (task 112): os avisos do pen (`K24kbd`), um de cada tipo do push de visita, com o texto que a API manda
+ * (`EnviarLembreteDeVisita`) e a hora contada do meio-dia de 22/10. Os dois primeiros são novos.
+ */
+const AGORA = new Date(2026, 9, 22, 12, 0).getTime()
+const aviso = (tipo: string, titulo: string, corpo: string, chegouEm: number, lido: boolean): Aviso => ({
+	id: `v1|${tipo}|${titulo}|${corpo}`,
+	titulo,
+	corpo,
+	tipo,
+	chegouEm,
+	achadoEm: chegouEm,
+	lido,
+})
+const AVISOS: Aviso[] = [
+	aviso('LEMBRETE_2H', 'Sua visita é daqui a pouco', 'Hoje, 22/10, 14:00.', AGORA - 5 * 60_000, false),
+	aviso(
+		'LEMBRETE_24H',
+		'Sua visita é amanhã',
+		'Amanhã, 22/10, 14:00. Até lá!',
+		new Date(2026, 9, 21, 14, 0).getTime(),
+		false,
+	),
+	aviso(
+		'AVISO_ALTERACAO',
+		'Sua visita mudou de horário',
+		'Agora é 22/10, 14:00.',
+		new Date(2026, 9, 20, 16, 0).getTime(),
+		true,
+	),
+	aviso(
+		'CONFIRMACAO',
+		'Visita marcada',
+		'Sua visita ficou para 22/10, 10:00.',
+		new Date(2026, 9, 19, 11, 0).getTime(),
+		true,
+	),
+	aviso(
+		'AVISO_CANCELAMENTO',
+		'Sua visita foi cancelada',
+		'Fale com seu corretor para remarcar.',
+		new Date(2026, 9, 18, 9, 0).getTime(),
+		true,
+	),
+]
+const sino = (s: Partial<SinoDoExplorar>): SinoDoExplorar => ({
+	avisos: [],
+	aberto: false,
+	agora: AGORA,
+	aoAlternar: () => {},
+	aoFechar: () => {},
+	aoVerAviso: () => {},
+	...s,
+})
 
 const meta: Meta<typeof Explorar> = {
 	title: 'Explorar/13 · Explorar',
@@ -52,6 +108,32 @@ export const EmAnalise: StoryObj<typeof Explorar> = {
 export const Recusada: StoryObj<typeof Explorar> = {
 	args: { faixa: 'RECUSADA', aoAgirNaFaixa: () => {} },
 	parameters: { fidelity: { pen: 'hD8oM' } },
+}
+/** Duas novas: o sino tocando, com o número (`A1COVF`). */
+export const ComNotificacao: StoryObj<typeof Explorar> = {
+	args: { sino: sino({ avisos: AVISOS }) },
+	parameters: { fidelity: { pen: 'A1COVF' } },
+}
+/** O painel aberto: a nova com a marca verde, a lida sem (`K24kbd`). */
+export const NotificacoesAbertas: StoryObj<typeof Explorar> = {
+	args: { sino: sino({ avisos: AVISOS, aberto: true }) },
+	parameters: { fidelity: { pen: 'K24kbd' } },
+}
+export const NotificacoesAbertasSemNenhuma: StoryObj<typeof Explorar> = {
+	args: { sino: sino({ aberto: true }) },
+	parameters: { fidelity: { pen: 'imFw7' } },
+}
+/** Mais de 9 novas: "9+". */
+export const MuitasNotificacoes: StoryObj<typeof Explorar> = {
+	args: {
+		sino: sino({
+			avisos: Array.from({ length: 12 }, (_, i) => ({
+				...(AVISOS[0] as Aviso),
+				id: `a${i}`,
+				chegouEm: AGORA - i * 60_000,
+			})),
+		}),
+	},
 }
 export const BuscaSemResultado: StoryObj<typeof Explorar> = { args: { busca: 'Cabo Branco' } }
 export const VitrineVazia: StoryObj<typeof Explorar> = { args: { itens: [] } }
