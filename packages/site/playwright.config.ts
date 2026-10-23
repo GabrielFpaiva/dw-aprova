@@ -33,8 +33,16 @@ import { PORTA_DEFINIDA, PORTAS } from './e2e/portas'
  *   fator (`sair.spec.ts`, que entra no Hub direto do login) é justamente o que some quando
  *   ela liga.
  *
- * Nenhum dos dois cobre o outro; juntos cobrem os dois produtos que a flag descreve. O CI não
- * roda e2e (`--exclude=e2e` em `.github/workflows/ci.yml`), então isto é disciplina local.
+ * Nenhum dos dois cobre o outro; juntos cobrem os dois produtos que a flag descreve. O CI roda os dois
+ * (`site:test-e2e` e `test:e2e:2fa` em `.github/workflows/ci.yml`), sem `PLAYWRIGHT_PORT`.
+ *
+ * ## A porta
+ *
+ * `PLAYWRIGHT_PORT` (padrão 3100, `e2e/portas.ts`) muda a porta do site. Com ela definida o servidor nunca é
+ * reaproveitado: uma porta tomada falha alto, em vez de testar o `next dev` de outra worktree (em 18/10 o e2e de uma
+ * PR rodou contra o servidor de outra; task 103). Uma frente por porta, de 10 em 10 (3150, 3160…): o celular usa a
+ * porta + 2. A API de mentira fica na 3101 em todas: nada escuta nela, o `page.route` intercepta no navegador. O
+ * percurso e o api-real têm portas fixas e não precisam dela: rodam em fila pela trava da 5437 (`../app/e2e/rodar.ts`).
  *
  * `baseURL`/`webServer.url` usam `localhost`, não `127.0.0.1`: o Next 16 com Turbopack
  * bloqueia recursos de dev (`/_next/hmr` e, na prática, a hidratação inteira do client) para

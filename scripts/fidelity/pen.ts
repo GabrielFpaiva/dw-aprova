@@ -3,20 +3,22 @@
 //
 //   bun fidelity:pen list                    telas e componentes de topo (offline)
 //   bun fidelity:pen node <id> [--depth N]   o nó verbatim, com padding/gap/raio/cor (offline)
-//   bun fidelity:pen export <id...>          PNG alvo em <targetsDir>/<id>.png, scale 1 (Pencil)
+//   bun fidelity:pen export <id...>          PNG alvo em <targetsDir>/<id>.png, scale 1 (CLI pen)
 //   bun fidelity:pen export --group admin    todos os nós do grupo
 //   bun fidelity:pen html <id> <saida.html>  HTML+Tailwind do nó, como referência de implementação
 //
 // `list` e `node` leem o .pen (JSON) direto — não precisam do app. Dimensão SEMPRE se responde
 // pelo nó, nunca pelo PNG: imagem não tem padding, gap nem raio de canto.
 //
-// `export` e `html` falam com o MCP do Pencil por stdio (JSON-RPC, uma linha por mensagem). Pré-
-// condição: o app Pen aberto COM este .pen. Protocolo medido:
-//   · depois do `notifications/initialized` o binário ainda está conectando ao socket do app;
-//     chamar na hora devolve "you are probably referencing the wrong .pen file". Espera e re-tenta.
-//   · todo `execute` leva `filePath` absoluto — o binário não confia no "documento ativo".
-//   · `Export(ids,'png',dir,{scale})` grava `<dir>/<id>.png`. Alvo é scale 1: a captura do
-//     Playwright é 1x, e comparar 2x com 1x é dimensão errada, não diferença de desenho.
+// `export` e `html` usam a CLI headless do pen.dev (`pen interactive`) sobre o .pen do repo, não o app: o MCP do
+// app exportava o documento aberto nele, e em 18/10 gravou um alvo velho dizendo "✓" (task 103). Medido em 23/10:
+//   · uma sessão por comando, uma linha `execute` por id e `exit()`. O `--out` é um rascunho na pasta
+//     temporária: o .pen do repo nunca é o `--out`, e nada manda `save()`.
+//   · a CLI sai 0 mesmo com id inexistente; vale, por id, a linha `Exported` (stdout) e o arquivo novo na pasta
+//     temporária. O erro vem no stderr, com o `Export([...])` que falhou.
+//   · `pen` é um shim `.cmd` no Windows: o prazo mata a árvore (`taskkill /T /F`), senão o node da CLI fica.
+//   · pede login: `pen login` uma vez, ou `PEN_CLI_KEY`. `PEN_BIN` troca o executável.
+//   · alvo é scale 1: a captura do Playwright é 1x, e comparar 2x com 1x é dimensão errada, não diferença de desenho.
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'

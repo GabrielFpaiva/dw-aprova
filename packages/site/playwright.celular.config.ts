@@ -7,7 +7,7 @@ import { PORTAS } from './e2e/portas'
  * sobe o `next dev`: as stories têm dado fixo e não precisam de sessão nem de API simulada.
  *
  * `bun run test:e2e:celular`. O `webServer` refaz o build do Storybook (~20 s) antes de servir,
- * para o teste nunca medir um CSS velho.
+ * para o teste nunca medir um CSS velho. Porta: `PLAYWRIGHT_PORT` + 2 (padrão 3102), ver `playwright.config.ts`.
  */
 export default defineConfig({
 	testDir: './e2e/storybook',
