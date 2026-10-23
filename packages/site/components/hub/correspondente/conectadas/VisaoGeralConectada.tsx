@@ -5,11 +5,13 @@ import { mascararCpf } from '@/lib/hub/cadastroDeCliente'
 import { rotuloDaOrigem } from '@/lib/hub/cadastroDeLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, lerId, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
-import { duracaoDesde } from '@/lib/hub/formatar'
+import { duracaoDesde, esperaDesde } from '@/lib/hub/formatar'
+import { NOME as NOME_DA_PRE_APROVACAO } from '@/lib/hub/preAprovacao'
 import { rotuloDaTriagem } from '@/lib/hub/triagem'
 import { useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { ErroFlutuante } from '../../AvisoFlutuante'
 import { EstadoDaTela } from '../../EstadoDaTela'
+import { NOME_DO_DOCUMENTO } from '../../gerente/conectadas/documentos'
 import { useDialogoDeTriagem } from '../../useDialogoDeTriagem'
 import type { AcaoNaFila, SituacaoNaFila } from '../situacoes'
 import { VisaoGeral } from '../VisaoGeral'
@@ -35,7 +37,18 @@ interface VisaoGeralLida {
 		situacao: SituacaoNaFila
 		acao: AcaoNaFila
 	}[]
+	/** Task 106.5 (C-E17). Opcional só enquanto a API de antes do deploy não manda: sem a chave, sem painel. */
+	preAnalises?: {
+		clienteId: string
+		cliente: string
+		abertaEm: Date
+		aguardando: number
+		documentos: { id: string; tipo: string; situacao: 'AGUARDANDO_REVISAO' | 'APROVADO' | 'DEVOLVIDO' }[]
+	}[]
 }
+
+/** O caminho da leitura da C01 sem filtro: o que a C03 relê antes de voltar para cá. */
+export const CAMINHO_DA_VISAO_GERAL = '/hub/correspondente/visao-geral'
 
 /** O que `GET /hub/correspondente/triagens` devolve (TriagensDoCorrespondenteOutputSchema, task 62). */
 interface TriagensLidas {
@@ -110,7 +123,7 @@ export function VisaoGeralCorrespondenteConectada({ iniciais, nome }: { iniciais
 	const { consulta, trocar } = useFiltrosNaUrl()
 	const empreendimentoId = lerId(consulta, 'empreendimento')
 	const leitura = useLeitura<VisaoGeralLida>(
-		caminhoComFiltros('/hub/correspondente/visao-geral', { empreendimentoId }),
+		caminhoComFiltros(CAMINHO_DA_VISAO_GERAL, { empreendimentoId }),
 		{ manterAoTrocar: true },
 	)
 	const triagens = useLeitura<TriagensLidas>(LEITURA_DAS_TRIAGENS.caminho, LEITURA_DAS_TRIAGENS.opcoes)
@@ -165,6 +178,19 @@ export function VisaoGeralCorrespondenteConectada({ iniciais, nome }: { iniciais
 					acao: p.acao,
 					href: destino(p.id, p.acao),
 					processoHref: `/dwhub/financiamentos/${p.id}`,
+				}))}
+				preAnalises={leitura.dados.preAnalises?.map(p => ({
+					clienteId: p.clienteId,
+					cliente: p.cliente,
+					haQuanto: esperaDesde(p.abertaEm, agora),
+					aguardando: p.aguardando,
+					documentos: p.documentos
+						.filter(d => d.situacao === 'AGUARDANDO_REVISAO')
+						.map(d => ({
+							id: d.id,
+							nome: NOME_DA_PRE_APROVACAO[d.tipo] ?? NOME_DO_DOCUMENTO[d.tipo] ?? d.tipo,
+							href: `/dwhub/documentos/${d.id}`,
+						})),
 				}))}
 				triagens={paraTriar.map(t => ({
 					id: t.id,

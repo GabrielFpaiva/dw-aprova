@@ -160,3 +160,25 @@ test('o documento da pré-análise abre a C03; aprovar volta à C01 já relida, 
 	// e a releitura aconteceu antes de voltar (ao menos uma leitura depois da aprovação)
 	expect(leiturasDepoisDeAprovar).toBeGreaterThan(0)
 })
+
+test('a 390 px o painel não rola para o lado, nem com nome e documentos longos', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 })
+	const documentos: Documento[] = [
+		RESIDENCIA,
+		RENDA,
+		{ id: '44444444-4444-4444-8444-444444444443', tipo: 'EXTRATO_BANCARIO', situacao: 'AGUARDANDO_REVISAO' },
+		{ id: '44444444-4444-4444-8444-444444444444', tipo: 'RG_CPF', situacao: 'AGUARDANDO_REVISAO' },
+	]
+	await entrar(page, route =>
+		json(
+			route,
+			visaoGeral([
+				{ ...preAnalise(documentos), cliente: 'Ana Paula Moreira de Albuquerque Cavalcanti Siqueira' },
+			]),
+		),
+	)
+
+	await expect(painel(page)).toBeVisible()
+	await expect(linkDe(page, /Comprovante de residência/)).toBeVisible()
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})

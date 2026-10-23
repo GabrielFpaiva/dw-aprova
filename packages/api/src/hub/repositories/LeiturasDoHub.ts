@@ -1021,6 +1021,17 @@ export interface VisaoGeralDoCorrespondenteLida {
 		situacao: SituacaoDoCorrespondente
 		acao: (typeof ACOES_DA_VISAO_GERAL)[number]
 	}[]
+	/**
+	 * As pré-análises abertas com ele (task 106.5, C-E17), a que espera há mais tempo primeiro. `documentos` são os do
+	 * onboarding aguardando a revisão dele; `aguardando` é a contagem.
+	 */
+	preAnalises: {
+		clienteId: string
+		cliente: string
+		abertaEm: Date
+		aguardando: number
+		documentos: { id: string; tipo: string; situacao: SituacaoDeDocumentoLida }[]
+	}[]
 }
 
 export const ACOES_DO_PROCESSO = [

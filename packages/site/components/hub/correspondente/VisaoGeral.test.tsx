@@ -29,6 +29,51 @@ describe('hub · C01 sua fila', () => {
 	})
 })
 
+describe('hub · C01 pré-análises (task 106.5, C-E18)', () => {
+	const base = Padrao.args as Props
+
+	it('sem a chave, o painel não existe; vazio, ele diz que não há; com elas, cada documento é link para a C03', () => {
+		expect(renderToStaticMarkup(<VisaoGeral {...base} />)).not.toContain('Pré-análises')
+		expect(renderToStaticMarkup(<VisaoGeral {...base} preAnalises={[]} />)).toContain(
+			'Nenhuma pré-análise com você.',
+		)
+		const html = renderToStaticMarkup(
+			<VisaoGeral
+				{...base}
+				preAnalises={[
+					{
+						clienteId: 'c1',
+						cliente: 'Mariana Costa',
+						haQuanto: 'há 4 dias',
+						aguardando: 2,
+						documentos: [
+							{ id: 'd1', nome: 'Contracheque', href: '/dwhub/documentos/d1' },
+							{ id: 'd2', nome: 'Extrato bancário', href: '/dwhub/documentos/d2' },
+						],
+					},
+				]}
+			/>,
+		)
+		expect(html).toContain('<strong>Mariana Costa</strong>')
+		expect(html).toContain('há 4 dias')
+		expect(html).toContain('2 documentos aguardando')
+		expect(html).toMatch(/<a[^>]*href="\/dwhub\/documentos\/d1"[^>]*>Contracheque<\/a>/)
+		expect(html).toMatch(/<a[^>]*href="\/dwhub\/documentos\/d2"[^>]*>Extrato bancário<\/a>/)
+	})
+
+	it('um documento só diz "1 documento aguardando"', () => {
+		const html = renderToStaticMarkup(
+			<VisaoGeral
+				{...base}
+				preAnalises={[
+					{ clienteId: 'c1', cliente: 'Ana', haQuanto: 'há 1 dia', aguardando: 1, documentos: [] },
+				]}
+			/>,
+		)
+		expect(html).toContain('1 documento aguardando')
+	})
+})
+
 describe('hub · C01 navbar (task 55)', () => {
 	it('sem "Nova simulação", e com a Disponibilidade no menu', () => {
 		const html = renderToStaticMarkup(<VisaoGeral {...(Padrao.args as Props)} />)

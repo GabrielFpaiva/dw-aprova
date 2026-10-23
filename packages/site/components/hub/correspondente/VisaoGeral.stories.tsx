@@ -86,6 +86,50 @@ export const Padrao: StoryObj<typeof VisaoGeral> = {
 	},
 }
 
+/** Task 106.5: a C01 com o painel "Pré-análises" (Nq1sM), um link por documento aguardando. */
+export const ComPreAnalises: StoryObj<typeof VisaoGeral> = {
+	parameters: { fidelity: { pen: 'Nq1sM', kind: 'screens' } },
+	args: {
+		...Padrao.args,
+		preAnalises: [
+			{
+				clienteId: 'c1',
+				cliente: 'Mariana Costa',
+				haQuanto: 'há 4 dias',
+				aguardando: 2,
+				documentos: [
+					{ id: 'd1', nome: 'Documento de identidade', href: '#' },
+					{ id: 'd2', nome: 'Contracheque', href: '#' },
+				],
+			},
+			{
+				clienteId: 'c2',
+				cliente: 'Felipe Andrade',
+				haQuanto: 'há 2 dias',
+				aguardando: 1,
+				documentos: [{ id: 'd3', nome: 'Extrato bancário', href: '#' }],
+			},
+			{
+				clienteId: 'c3',
+				cliente: 'Lúcia Ferreira',
+				haQuanto: 'há 1 dia',
+				aguardando: 3,
+				documentos: [
+					{ id: 'd4', nome: 'Documento de identidade', href: '#' },
+					{ id: 'd5', nome: 'Contracheque', href: '#' },
+					{ id: 'd6', nome: 'Comprovante de residência', href: '#' },
+				],
+			},
+		],
+	},
+}
+
+/** Task 106.5: nenhuma pré-análise com ele (RE0lx); o painel diz isso em vez de sumir. */
+export const SemPreAnalises: StoryObj<typeof VisaoGeral> = {
+	parameters: { fidelity: { pen: 'RE0lx', kind: 'screens' } },
+	args: { ...Padrao.args, preAnalises: [] },
+}
+
 /** Nada esperando o correspondente: a fila diz isso, em vez de ficar só no cabeçalho (anexo B, item 45). */
 export const FilaVazia: StoryObj<typeof VisaoGeral> = {
 	args: {

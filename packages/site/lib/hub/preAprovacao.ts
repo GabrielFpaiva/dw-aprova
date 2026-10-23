@@ -104,7 +104,8 @@ export async function agirNaPreAprovacao(
 /** A ordem das vagas no bloco, a do desenho (`y2F4k`): o que não está aqui vai ao fim. */
 const ORDEM = ['RG_CPF', 'CONTRACHEQUE', 'EXTRATO_BANCARIO', 'COMPROVANTE_RESIDENCIA']
 
-const NOME: Record<string, string> = {
+/** Os nomes do pen para os documentos do onboarding (a C01 do correspondente os usa nas pré-análises). */
+export const NOME: Record<string, string> = {
 	RG_CPF: 'Documento de identidade',
 	CONTRACHEQUE: 'Contracheque',
 	EXTRATO_BANCARIO: 'Extrato bancário',
