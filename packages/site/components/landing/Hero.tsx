@@ -8,7 +8,6 @@ import { RevelaLinhas } from '@/components/motion/RevelaLinhas'
 import { TexturaDeAbertura } from '@/components/motion/TexturaDeAbertura'
 import { useCapaAoRolar } from '@/components/motion/useCapaAoRolar'
 import { TAMANHOS_DO_HERO } from '@/lib/capas'
-import { WHATSAPP } from '@/lib/conteudo'
 import { HOME } from '@/lib/home'
 import { useMovimento } from '@/lib/useMovimento'
 
@@ -72,7 +71,7 @@ export function Hero({ movimento: forcado }: { movimento?: boolean } = {}) {
 							<Magnetico>
 								<motion.a
 									className="btn btn-cta btn-pill lp-hero-acao"
-									href={WHATSAPP}
+									href="#acesso-ao-app"
 									style={{ visibility: movimento ? botaoVisibilidade : 'visible' }}
 								>
 									{acao}

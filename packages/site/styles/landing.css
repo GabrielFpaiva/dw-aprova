@@ -1267,3 +1267,43 @@ html.js-motion .lp-grade[data-mv]:not([data-revelado]) .imovel-foto-img {
 	position: relative;
 	z-index: 1;
 }
+
+/* ---- Acesso ao app ---- */
+.lp-acesso {
+	display: grid;
+	gap: 32px;
+	scroll-margin-top: 80px;
+}
+.lp-acesso-texto {
+	display: grid;
+	gap: 16px;
+	align-content: start;
+}
+.lp-acesso-texto p {
+	margin: 0;
+	color: var(--color-ink-soft);
+}
+.lp-acesso-botoes {
+	display: grid;
+	gap: 12px;
+}
+.lp-acesso-btn {
+	min-height: 48px;
+	justify-content: center;
+}
+.lp-acesso-passos {
+	margin: 16px 0 0;
+	padding-left: 24px;
+	display: grid;
+	gap: 8px;
+	color: var(--color-ink);
+}
+.lp-acesso :focus-visible {
+	outline: 3px solid var(--color-foco);
+	outline-offset: 2px;
+}
+@media (min-width: 768px) {
+	.lp-acesso-botoes {
+		grid-template-columns: repeat(auto-fit, minmax(0, max-content));
+	}
+}
