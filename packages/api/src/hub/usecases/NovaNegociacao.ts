@@ -59,7 +59,7 @@ export class NovaNegociacao extends Handler<
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const lida = await this.leituras.novaNegociacao(
-			ctx.usuario!.id,
+			ctx.usuario!.papel === Papel.CORRETOR ? ctx.usuario!.id : undefined,
 			input.clienteId,
 			this.provaDeVida.configurado,
 		)

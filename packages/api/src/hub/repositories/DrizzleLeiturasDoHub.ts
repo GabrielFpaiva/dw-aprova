@@ -1283,7 +1283,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return dasAbas.historicoDoProcesso(processoId, correspondenteId)
 	}
 
-	async novaNegociacao(corretorId: string, clienteId: string, travaDoApp = false) {
+	async novaNegociacao(corretorId: string | undefined, clienteId: string, travaDoApp = false) {
 		return doCorretor.novaNegociacao(corretorId, clienteId, travaDoApp)
 	}
 
@@ -1312,7 +1312,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 		return doFinanceiro.filaDoFinanceiro(etapa)
 	}
 
-	simulacaoDoCorretor(id: string, corretorId: string) {
+	simulacaoDoCorretor(id: string, corretorId?: string) {
 		return doCorretor.simulacaoDoCorretor(id, corretorId)
 	}
 

@@ -50,7 +50,7 @@ export class RegistrarInteresseDoCorretor extends Handler<
 > {
 	readonly name = 'registrar_interesse_do_corretor'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = RegistrarInteresseDoCorretorInputSchema
 	readonly outputSchema = RegistrarInteresseDoCorretorOutputSchema
 
@@ -107,7 +107,7 @@ export class RegistrarInteresseDoCorretor extends Handler<
 			const interesse = Interesse.criar({
 				...alvo,
 				clienteId: cliente.id.value,
-				corretorId: (ctx.usuario as AuthenticatedUser).id,
+				corretorId: cliente.corretorId?.value ?? (ctx.usuario as AuthenticatedUser).id,
 				observacao: input.observacao ?? null,
 			})
 
