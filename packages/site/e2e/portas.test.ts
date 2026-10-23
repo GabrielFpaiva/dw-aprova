@@ -12,6 +12,15 @@ describe('lerPorta', () => {
 		expect(lerPorta('03150')).toBe(3150)
 		expect(lerPorta('1024')).toBe(1024)
 		expect(lerPorta('65533')).toBe(65533)
+		expect(lerPorta('3100')).toBe(3100)
+		expect(lerPorta('3102')).toBe(3102)
+	})
+
+	test('a 3101 lança: é a porta da API de mentira que os specs interceptam', () => {
+		expect(() => lerPorta('3101')).toThrow('PLAYWRIGHT_PORT')
+		expect(() => lerPorta('3101')).toThrow('"3101"')
+		expect(() => lerPorta('3101')).toThrow('API de mentira')
+		expect(() => lerPorta('03101')).toThrow('API de mentira')
 	})
 
 	test.each([

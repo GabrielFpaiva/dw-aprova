@@ -88,8 +88,9 @@ runner no CI. Os dois testes novos rodam no portão da task, direto (como o `pac
   idêntico a hoje. `[lógica]` entrada: `lerPorta(valor: string | undefined): number` em `packages/site/e2e/portas.ts`.
 - **C-2** · `lerPorta`: só dígitos decimais (`/^\d+$/`, sem `trim`) com valor entre 1024 e 65533, inclusive; o resto
   (`abc`, `80`, `3150.5`, ` 3150`, ` 3150x`, `'  '`, `3e3`, `0x0C1E`, `+3150`, `70000`) lança erro com o nome da
-  variável e o valor; `03150` vale 3150; nunca cai em silêncio na 3100 (seria o mesmo defeito). `[lógica]` mesma
-  entrada.
+  variável e o valor; `03150` vale 3150; nunca cai em silêncio na 3100 (seria o mesmo defeito). A **3101** também lança
+  (`PLAYWRIGHT_PORT inválida: "3101" (é a porta da API de mentira dos specs)`): o `page.route('http://localhost:3101/**')`
+  de ~60 specs capturaria a navegação do próprio site (revisão rolante, 23/10). `[lógica]` mesma entrada.
 - **C-3** · `playwright.config.ts`: com a variável definida, `reuseExistingServer: false` (porta tomada falha alto,
   "is already used"); sem ela, `!process.env.CI`, como hoje. `[lógica]` entrada: o `PORTAS`/flag exportado de `portas.ts`.
 - **C-4** · `playwright.celular.config.ts`: o Storybook estático na porta da variável + 2 (padrão 3102), nos três
