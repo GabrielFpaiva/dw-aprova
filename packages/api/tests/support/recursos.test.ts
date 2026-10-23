@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'bun:test'
-import { escolher } from './recursos'
+import { afterAll, describe, expect, it } from 'bun:test'
+import { escolher, sondarSupabase } from './recursos'
 
 type Chamada = { metodo: 'describe.skip' | 'it.skip' | 'describe' | 'it'; args: unknown[] }
 
@@ -69,5 +69,42 @@ describe('escolher', () => {
 		expect(() => escolher('schema auth', CAMINHO, 'true', base, () => {})).toThrow(
 			new Error(`O CI precisa de schema auth (${CAMINHO}): o teste não pode ser pulado aqui.`),
 		)
+	})
+})
+
+describe('sondarSupabase', () => {
+	const servidores: Array<{ stop: (fechar?: boolean) => unknown }> = []
+	afterAll(() => {
+		for (const servidor of servidores) servidor.stop(true)
+	})
+
+	/** Porta 0: o sistema escolhe uma livre. Nunca a 54321, que outros agentes sondam. */
+	function subir(responder: (url: URL, req: Request) => Response) {
+		const servidor = Bun.serve({ port: 0, fetch: req => responder(new URL(req.url), req) })
+		servidores.push(servidor)
+		return `http://127.0.0.1:${servidor.port}`
+	}
+
+	it('o Supabase de outro projeto, que responde 404 em tudo, não conta', async () => {
+		const base = subir(() => new Response('nada aqui', { status: 404 }))
+		expect(await sondarSupabase(base, 'documentos', 'chave')).toBe(false)
+	})
+
+	it('conta só com 200 no bucket deste projeto, e manda a chave nos dois cabeçalhos', async () => {
+		let recebido: { auth: string | null; apikey: string | null } | undefined
+		const base = subir((url, req) => {
+			if (url.pathname !== '/storage/v1/bucket/documentos') return new Response('', { status: 404 })
+			recebido = { auth: req.headers.get('authorization'), apikey: req.headers.get('apikey') }
+			return Response.json({ id: 'documentos' })
+		})
+		expect(await sondarSupabase(base, 'documentos', 'chave')).toBe(true)
+		expect(recebido).toEqual({ auth: 'Bearer chave', apikey: 'chave' })
+	})
+
+	it('porta fechada não conta', async () => {
+		const servidor = Bun.serve({ port: 0, fetch: () => new Response('') })
+		const base = `http://127.0.0.1:${servidor.port}`
+		servidor.stop(true)
+		expect(await sondarSupabase(base, 'documentos', 'chave')).toBe(false)
 	})
 })

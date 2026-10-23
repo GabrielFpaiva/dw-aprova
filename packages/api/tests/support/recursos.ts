@@ -25,15 +25,31 @@ async function existeRelacao(relacao: string): Promise<boolean> {
 	return Boolean(rows[0]?.existe)
 }
 
-async function sondar(recurso: Recurso): Promise<boolean> {
-	if (recurso === 'schema auth') return existeRelacao('auth.users')
-	if (recurso === 'pg_cron') return existeRelacao('cron.job')
+/**
+ * A sonda é a do Supabase DESTE projeto, não a de qualquer um que responda na porta: o bucket só
+ * existe depois do `supabase seed buckets` do repo, e a `service_role` demo vale em toda instância
+ * local, então o de outro projeto na 54321 receberia os testes do storage. Só o 200 conta.
+ */
+export async function sondarSupabase(base: string, bucket: string, chave: string): Promise<boolean> {
 	try {
-		await fetch(process.env.SUPABASE_URL as string, { signal: AbortSignal.timeout(2000) })
-		return true
+		const resposta = await fetch(`${base}/storage/v1/bucket/${bucket}`, {
+			headers: { Authorization: `Bearer ${chave}`, apikey: chave },
+			signal: AbortSignal.timeout(2000),
+		})
+		return resposta.status === 200
 	} catch {
 		return false
 	}
+}
+
+async function sondar(recurso: Recurso): Promise<boolean> {
+	if (recurso === 'schema auth') return existeRelacao('auth.users')
+	if (recurso === 'pg_cron') return existeRelacao('cron.job')
+	return sondarSupabase(
+		process.env.SUPABASE_URL as string,
+		process.env.SUPABASE_BUCKET_DOCUMENTOS as string,
+		process.env.SUPABASE_SERVICE_ROLE_KEY as string,
+	)
 }
 
 export function temRecurso(recurso: Recurso): Promise<boolean> {
