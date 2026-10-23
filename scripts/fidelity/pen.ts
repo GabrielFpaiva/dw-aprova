@@ -17,6 +17,7 @@
 //   · a CLI sai 0 mesmo com id inexistente; vale, por id, a linha `Exported` (stdout) e o arquivo novo na pasta
 //     temporária. O erro vem no stderr, com o `Export([...])` que falhou.
 //   · `pen` é um shim `.cmd` no Windows: o prazo mata a árvore (`taskkill /T /F`), senão o node da CLI fica.
+//   · lê o .pen salvo em disco: com o app Pen aberto, avisa para salvar antes (task 103, revisão)
 //   · pede login: `pen login` uma vez, ou `PEN_CLI_KEY`. `PEN_BIN` troca o executável.
 //   · alvo é scale 1: a captura do Playwright é 1x, e comparar 2x com 1x é dimensão errada, não diferença de desenho.
 
@@ -142,6 +143,36 @@ export async function rodarCli(
 	return { codigo: proc.exitCode, texto: stdout + stderr, estourou }
 }
 
+/** Lê a saída de `tasklist /FI "IMAGENAME eq Pen.exe" /NH` (win32: contém `Pen.exe`; sem processo o tasklist diz
+ *  `INFO: No tasks are running…`) ou de `pgrep -f Pen.app` (darwin: alguma linha é um pid). Outras plataformas: false. */
+export function appPenNaLista(saida: string, plataforma: NodeJS.Platform): boolean {
+	if (plataforma === 'win32') return saida.includes('Pen.exe')
+	if (plataforma === 'darwin') return saida.split('\n').some(l => /^\d+$/.test(l.trim()))
+	return false
+}
+
+/** O app Pen está aberto? Roda o comando da plataforma; sem o comando (pgrep ausente, por exemplo) é "não". */
+export function appPenAberto(): boolean {
+	const comando =
+		process.platform === 'win32'
+			? ['tasklist', '/FI', 'IMAGENAME eq Pen.exe', '/NH']
+			: process.platform === 'darwin'
+				? ['pgrep', '-f', 'Pen.app']
+				: null
+	if (!comando) return false
+	try {
+		return appPenNaLista(Bun.spawnSync(comando).stdout.toString(), process.platform)
+	} catch {
+		return false
+	}
+}
+
+/** O export lê o .pen salvo em disco, não a tela: com o app aberto (talvez com edição não salva) avisa, sem recusar. */
+function avisarSeAppPenAberto(): void {
+	if (appPenAberto())
+		console.warn('⚠ o app Pen está aberto: o export usa o .pen salvo em disco; salve no app antes')
+}
+
 /** Uma sessão da CLI, um `execute` por id. `✓` só com o arquivo na pasta temporária E o `Exported` do id;
  *  aí copia para `destinoDe(id)`. Devolve quantos `✗`; com a CLI saindo ≠ 0 devolve ao menos 1, mesmo com todos `✓`. */
 export async function exportarPelaCli(
@@ -174,7 +205,11 @@ export async function exportarPelaCli(
 			.split('\n')
 			.filter(l => l.includes('[ERROR]'))
 			.map(l => l.trim())
-		const erroDaSessao = erros.length > 0 ? erros.join(' | ') : `pen saiu com código ${sessao.codigo}`
+		// O `[ERROR]` com `Export([` é de uma operação (o lerSaida o atribui ao id dela): o motivo de um id sem
+		// resposta leva só os da sessão, senão o de C citaria o erro de A.
+		const errosDaSessao = erros.filter(l => !l.includes('Export(['))
+		const erroDaSessao =
+			errosDaSessao.length > 0 ? errosDaSessao.join(' | ') : `pen saiu com código ${sessao.codigo}`
 		if (falhaDaCli && ![...lidos.values()].some(l => l.ok)) {
 			throw new Error(erros.length > 0 ? erros.join('\n') : erroDaSessao)
 		}
@@ -230,6 +265,7 @@ async function main(argv: string[]): Promise<number> {
 	if (cmd === 'html') {
 		const [id, out] = rest
 		if (!id || !out) throw new Error('uso: html <id> <saida.html>')
+		avisarSeAppPenAberto()
 		return (await exportarPelaCli(config, 'html-tailwind', [id], () => out)) > 0 ? 1 : 0
 	}
 	if (cmd === 'export') {
@@ -243,6 +279,7 @@ async function main(argv: string[]): Promise<number> {
 		}
 		if (ids.length === 0) throw new Error('uso: export <id...> | export --group <nome>')
 		mkdirSync(config.targetsDir, { recursive: true })
+		avisarSeAppPenAberto()
 		return (await exportarPelaCli(config, 'png', ids, id => join(config.targetsDir, `${id}.png`))) > 0 ? 1 : 0
 	}
 	console.error(

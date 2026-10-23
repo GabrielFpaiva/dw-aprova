@@ -1,8 +1,9 @@
 import { describe, expect, spyOn, test } from 'bun:test'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+	appPenNaLista,
 	exportarPelaCli,
 	findNode,
 	lerSaida,
@@ -96,21 +97,36 @@ describe('exportarPelaCli: a CLI sai ≠ 0', () => {
 	// O roteiro da CLI falsa vai em `falso.json` ao lado do `--in`; tudo numa pasta temporária, nunca design/telas.
 	const rodar = async (
 		ids: string[],
-		roteiro: { ok?: string[]; erroPorId?: string; erroGeral?: string; codigo?: number },
+		roteiro: {
+			ok?: string[]
+			erroPorId?: string | Record<string, string>
+			erroGeral?: string
+			codigo?: number
+		},
+		opcoes: {
+			formato?: 'png' | 'html-tailwind'
+			/** Roda antes da chamada, com o destino de cada id já decidido (pasta de alvos ou `saida.html`). */
+			antes?: (config: { targetsDir: string }, saidaHtml: string) => void
+			/** Roda depois da chamada, antes de a pasta temporária sumir. */
+			depois?: (config: { targetsDir: string }, saidaHtml: string) => unknown
+		} = {},
 	) => {
 		const base = mkdtempSync(join(tmpdir(), 'pen-103-'))
 		const config = { pen: join(base, 'x.pen'), outDir: join(base, 'out'), targetsDir: join(base, 'alvos') }
+		const saidaHtml = join(base, 'saida.html')
+		const formato = opcoes.formato ?? 'png'
 		writeFileSync(join(base, 'falso.json'), JSON.stringify(roteiro))
+		opcoes.antes?.(config, saidaHtml)
 		const penBin = process.env.PEN_BIN
 		process.env.PEN_BIN = `${fixtures}/pen-falso.cmd`
 		const linhas: string[] = []
 		const log = spyOn(console, 'log').mockImplementation((...a: unknown[]) => void linhas.push(a.join(' ')))
 		try {
-			const retorno = await exportarPelaCli(config as never, 'png', ids, id =>
-				join(config.targetsDir, `${id}.png`),
+			const retorno = await exportarPelaCli(config as never, formato, ids, id =>
+				formato === 'png' ? join(config.targetsDir, `${id}.png`) : saidaHtml,
 			)
 			const copiados = existsSync(config.targetsDir) ? readdirSync(config.targetsDir).sort() : []
-			return { retorno, linhas, copiados }
+			return { retorno, linhas, copiados, extra: opcoes.depois?.(config, saidaHtml) }
 		} catch (error) {
 			return { erro: (error as Error).message, linhas, copiados: [] as string[] }
 		} finally {
@@ -167,6 +183,111 @@ describe('exportarPelaCli: a CLI sai ≠ 0', () => {
 			expect(r.retorno).toBe(1)
 		},
 	)
+
+	// Classe A: o ✓ vem do `Exported` do id, nunca de o destino já existir (alvo velho de outra rodada).
+	t(
+		'destino velho de B e B inexistente na CLI: ✗ B, o velho fica como está, e o A ok ao lado é ✓ copiado',
+		async () => {
+			const r = await rodar(
+				['A', 'B'],
+				{ ok: ['A'], erroPorId: { B: 'Failed to find a node with id B' }, codigo: 0 },
+				{
+					antes: config => {
+						mkdirSync(config.targetsDir, { recursive: true })
+						writeFileSync(join(config.targetsDir, 'B.png'), 'velho')
+					},
+					depois: config => ({
+						b: readFileSync(join(config.targetsDir, 'B.png'), 'utf8'),
+						a: readFileSync(join(config.targetsDir, 'A.png'), 'utf8'),
+					}),
+				},
+			)
+			expect(r.linhas).toEqual(['✓ A', '✗ B — Failed to find a node with id B'])
+			expect(r.extra).toEqual({ b: 'velho', a: 'png' })
+			expect(r.retorno).toBe(1)
+		},
+	)
+
+	t('html ok: a saída é gravada e o retorno é 0', async () => {
+		const r = await rodar(
+			['A'],
+			{ ok: ['A'], codigo: 0 },
+			{
+				formato: 'html-tailwind',
+				depois: (_config, saidaHtml) => readFileSync(saidaHtml, 'utf8'),
+			},
+		)
+		expect(r.linhas).toEqual(['✓ A'])
+		expect(r.extra).toBe('<html>')
+		expect(r.retorno).toBe(0)
+	})
+
+	t('html com id inexistente e a saída velha: ✗, retorno > 0, a saída continua velha', async () => {
+		const r = await rodar(
+			['B'],
+			{ erroPorId: 'Failed to find a node with id B', codigo: 0 },
+			{
+				formato: 'html-tailwind',
+				antes: (_config, saidaHtml) => writeFileSync(saidaHtml, 'velho'),
+				depois: (_config, saidaHtml) => readFileSync(saidaHtml, 'utf8'),
+			},
+		)
+		expect(r.linhas).toEqual(['✗ B — Failed to find a node with id B'])
+		expect(r.retorno).toBeGreaterThan(0)
+		expect(r.extra).toBe('velho')
+	})
+
+	// Classe B: o motivo de um id sem resposta não herda o `[ERROR]` de OUTRO id (o `Export([...` é de uma operação).
+	t(
+		'sai 2, A inexistente, B ok, C sem resposta: o motivo de C é o erro geral, sem o Export de A',
+		async () => {
+			const r = await rodar(['A', 'B', 'C'], {
+				ok: ['B'],
+				erroPorId: { A: 'Failed to find a node with id A' },
+				erroGeral: 'sessão caiu',
+			})
+			expect(r.linhas[0]).toBe('✗ A — Failed to find a node with id A')
+			expect(r.linhas[1]).toBe('✓ B')
+			expect(r.linhas[2]).toContain('sessão caiu')
+			expect(r.linhas[2]).not.toContain('Export(["A"]')
+		},
+	)
+
+	t(
+		'sai 2, A inexistente, B ok, C sem resposta e sem erro geral: C leva "pen saiu com código 2"',
+		async () => {
+			const r = await rodar(['A', 'B', 'C'], {
+				ok: ['B'],
+				erroPorId: { A: 'Failed to find a node with id A' },
+			})
+			expect(r.linhas[2]).toBe('✗ C — pen saiu com código 2')
+		},
+	)
+})
+
+// Classe C: o export lê o .pen salvo em disco; com o app Pen aberto o aviso diz para salvar antes.
+describe('appPenNaLista', () => {
+	const tasklistComPen =
+		'Pen.exe                      12345 Console                    1    210.332 K\r\nPen.exe                      12399 Console                    1     80.100 K\r\n'
+	const tasklistSemPen = 'INFO: No tasks are running which match the specified criteria.\r\n'
+
+	test('win32: Pen.exe na saída do tasklist → aberto', () => {
+		expect(appPenNaLista(tasklistComPen, 'win32')).toBe(true)
+	})
+	test('win32: "INFO: No tasks are running…" → fechado', () => {
+		expect(appPenNaLista(tasklistSemPen, 'win32')).toBe(false)
+		expect(appPenNaLista('', 'win32')).toBe(false)
+	})
+	test('darwin: pid do pgrep → aberto; saída vazia → fechado', () => {
+		expect(appPenNaLista('4821\n', 'darwin')).toBe(true)
+		expect(appPenNaLista('4821\n5002\n', 'darwin')).toBe(true)
+		expect(appPenNaLista('', 'darwin')).toBe(false)
+		expect(appPenNaLista('\n', 'darwin')).toBe(false)
+	})
+	test('outras plataformas: sempre fechado', () => {
+		expect(appPenNaLista(tasklistComPen, 'linux')).toBe(false)
+		expect(appPenNaLista('4821\n', 'linux')).toBe(false)
+	})
 })
 
 describe('rodarCli', () => {

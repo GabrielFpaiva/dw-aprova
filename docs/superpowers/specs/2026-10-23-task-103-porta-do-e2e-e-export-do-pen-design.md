@@ -149,6 +149,7 @@ runner no CI. Os dois testes novos rodam no portão da task, direto (como o `pac
 | `test:e2e:celular` | ao abrir | 3102 | variável + 2 | C-4 |
 | `fidelity:pen export` | ao abrir, app fechado | "Pencil MCP encerrou" | exporta | C-7, C-11 |
 | | ao abrir, app em outro `.pen` | "✓" com o desenho errado | exporta o do repo | C-11 |
+| | ao abrir, app aberto **neste** `.pen` com edição não salva | exportava o que estava na tela | exporta o salvo em disco e **avisa** que o app está aberto ("salve antes") | D-11 (revisão final, aberta) |
 | | sem login / sem `pen` | — | mensagem e saída 1 | C-9 |
 | | durante | um `execute` por id, 2,5–3 s de espera cada | uma sessão, um `execute` por id | C-7 |
 | | id inexistente no meio do lote | erro derruba o lote | `✗` daquele id, o resto segue, saída 1 | C-8 |
@@ -172,6 +173,8 @@ runner no CI. Os dois testes novos rodam no portão da task, direto (como o `pac
 | D-6 | Reexportar e medir os grupos `hub-preaprovacao` e `correspondente`, sem commitar os PNGs | advisor, 23/10 (o menor grupo do site fora de `falhas-conhecidas.md`: o `perfil` tem o `ANxCt`, que já reprova na `main`; lista §8, #319); orquestradora, 23/10: o `correspondente` entrou porque a B16 não renderiza na `main` e deixava só 2 nós úteis |
 | D-8 | Ambiguidades do oráculo: espaço é erro (sem `trim`); `03150` vale 3150; 1024–65533 inclusivo; erro vence `Exported` no mesmo id | orquestradora, 23/10 (o defeito da tarefa é o "✓" falso: na dúvida, `✗`) |
 | D-9 | Prazo mata a árvore por `taskkill /T /F` no Windows | ts-revisor (pré-revisão), 23/10, medido |
+| D-11 | O export lê o `.pen` salvo; com o app Pen aberto, imprime um aviso ("o app Pen está aberto: o export usa o `.pen` salvo em disco; salve no app antes"), sem recusar (o app pode estar em outro arquivo); o `CLAUDE.md` diz para salvar antes | orquestradora, 23/10 (P2 da revisão final aberta: a fonte do export ≠ a tela) |
+| D-10 | A 3101 é recusada como porta do site; a 3099 (Storybook do celular na 3101) fica aceita | orquestradora, 23/10: os specs de `e2e/storybook/**` só interceptam `**/dwhub/login**` (`celular.spec.ts:252,280`, medido pelo revisor rolante) |
 | D-7 | Os testes novos rodam no portão da task, não no CI (nenhum runner pega `e2e/` nem `tests/fidelity`) | advisor, 23/10 (como o `trava.test.ts` do app) |
 
 ## Entregas
