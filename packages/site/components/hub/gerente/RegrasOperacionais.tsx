@@ -45,7 +45,7 @@ export interface RegrasOperacionaisProps {
 /**
  * O que ainda não é regra de ninguém aparece com o valor vigente e esta legenda, bloqueado: um
  * controle que não muda nada seria a tela mentindo (spec `2026-09-23-regras-operacionais-design.md`).
- * É divergência declarada contra o pen.
+ * O pen desenha a legenda desde a task 104.
  */
 const LEGENDA_FIXO = 'fixo por enquanto'
 

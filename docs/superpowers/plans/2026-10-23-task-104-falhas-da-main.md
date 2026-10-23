@@ -158,8 +158,10 @@ da T6b), e o script de diff do C-13.
 
 **Agente:** ts-implementador (tela) · **Modelo:** haiku: apagar uma entrada e o comentário dela.
 **Depende de:** T6a (só se o C-13 não achar deriva; com deriva, vale o fallback do D-7: a entrada fica e ganha (1260,480)).
-**Files:** `scripts/fidelity/allowlists.ts:9-26`.
-**Critérios:** C-12 (a parte da allowlist).
+**Files:** `scripts/fidelity/allowlists.ts:9-26`; o comentário de `packages/site/components/hub/gerente/RegrasOperacionais.tsx:45-49`
+("É divergência declarada contra o pen." passa a "O pen desenha a legenda desde a task 104.", L-79). A spec de 23/09 é
+histórica e fica.
+**Critérios:** C-12 (a parte da allowlist e o texto que descreve a divergência).
 **Portão:** `bun test scripts/fidelity` e o biome no arquivo; a régua `admin` é do verificador.
 
 ### T8a · Os testes de papel da #343 provam a regra nova
