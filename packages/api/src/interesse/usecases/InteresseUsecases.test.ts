@@ -307,8 +307,17 @@ describe('interesse · usecases', () => {
 			expect(await interesses.findVivosDoCliente(clienteId)).toHaveLength(0)
 		})
 
-		it('só o corretor registra: o Gerente não opera o funil', async () => {
+		/** #343 (gerente opera como corretor): o Gerente passa da checagem de papel. O correspondente não está neste teste. */
+		it('o Gerente passa da checagem de papel ao registrar', async () => {
 			const { error } = await tryCatchAsync(() => pelo(gerente))
+
+			expect((error as BaseError | null)?.code).not.toBe('NAO_AUTORIZADO')
+		})
+
+		it('o correspondente não registra o interesse do cliente', async () => {
+			const { error } = await tryCatchAsync(() =>
+				pelo({ usuario: { id: ADMIN_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE } }),
+			)
 
 			expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
 		})

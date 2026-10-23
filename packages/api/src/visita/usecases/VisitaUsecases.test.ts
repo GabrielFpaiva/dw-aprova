@@ -182,13 +182,19 @@ describe('visita · usecases', () => {
 		expect((error as BaseError<string>).code).toBe('VISITA_NO_PASSADO')
 	})
 
-	/** Hub sem admin: o Gerente vê, não opera (decisão 11). */
-	it('o Gerente não agenda visita', async () => {
+	/** #343 (gerente opera como corretor): o Gerente passa da checagem de papel; o correspondente segue de fora. */
+	it('o Gerente passa da checagem de papel ao agendar, e o correspondente é recusado', async () => {
 		const interesse = await comContato(OUTRO_CORRETOR)
 
-		const { error } = await tryCatchAsync(() => agendar.execute(entrada(interesse.id.value), gerente))
+		const doGerente = await tryCatchAsync(() => agendar.execute(entrada(interesse.id.value), gerente))
+		expect((doGerente.error as BaseError<string> | null)?.code).not.toBe('NAO_AUTORIZADO')
 
-		expect((error as BaseError<string>).code).toBe('NAO_AUTORIZADO')
+		const doCorrespondente = await tryCatchAsync(() =>
+			agendar.execute(entrada(interesse.id.value), {
+				usuario: { id: OUTRO_CORRETOR, email: 'c@dw.com', papel: Papel.CORRESPONDENTE },
+			}),
+		)
+		expect((doCorrespondente.error as BaseError<string>).code).toBe('NAO_AUTORIZADO')
 	})
 
 	it('reagendar move a visita, grava o histórico e troca a fila', async () => {

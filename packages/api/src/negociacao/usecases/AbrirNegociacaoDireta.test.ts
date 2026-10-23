@@ -207,10 +207,18 @@ describe('AbrirNegociacaoDireta', () => {
 		expect((await interesses.findById(interesse.id.value))?.estado).toBe(EstadoInteresse.VISITA_AGENDADA)
 	})
 
-	it('só o corretor abre', async () => {
-		const { error } = await tryCatchAsync(() => usecase().execute({ clienteId, unidadeId }, gerente))
+	/** #343 (gerente opera como corretor): o Gerente passa da checagem de papel; o correspondente segue de fora. */
+	it('o Gerente passa da checagem de papel, e o correspondente é recusado', async () => {
+		const doGerente = await tryCatchAsync(() => usecase().execute({ clienteId, unidadeId }, gerente))
+		expect((doGerente.error as BaseError | null)?.code).not.toBe('NAO_AUTORIZADO')
 
-		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+		const doCorrespondente = await tryCatchAsync(() =>
+			usecase().execute(
+				{ clienteId, unidadeId },
+				{ usuario: { id: CORRETOR, email: 'c@dw.com', papel: Papel.CORRESPONDENTE } },
+			),
+		)
+		expect((doCorrespondente.error as BaseError).code).toBe('NAO_AUTORIZADO')
 	})
 
 	/** Task 93 (reunião de 08/10): o corretor escolhe o empreendimento e a preferência de andar, sem unidade. */
