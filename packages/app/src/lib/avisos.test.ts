@@ -146,6 +146,15 @@ describe('a caixa de avisos do sino (task 112)', () => {
 		expect(caixa.avisos()).toEqual([])
 	})
 
+	it('a escrita que falha (cota cheia) não faz a caixa ler o guardado velho como se fosse de outra aba', () => {
+		const caixa = criarCaixaDeAvisos(armazenamento({}, true))
+		caixa.receber([amanha])
+		caixa.marcarTodosComoLidos()
+		expect(caixa.avisos().map(a => a.lido)).toEqual([true])
+		caixa.receber([marcada])
+		expect(caixa.avisos()).toHaveLength(2)
+	})
+
 	it('o que está guardado e não é uma lista de avisos é ignorado', () => {
 		for (const lixo of ['{', '"texto"', '{"a":1}', '[{"id":1}]', '[null]']) {
 			const caixa = criarCaixaDeAvisos(armazenamento({ 'dw.avisos': lixo }))
@@ -269,6 +278,20 @@ describe('a caixa lembra o que já passou por ela', () => {
 		expect(avisada).toBe(1)
 		// o aviso de fora sem mudança no guardado não re-renderiza
 		avisarDeFora()
+		expect(avisada).toBe(1)
+	})
+
+	it('a aba que volta a assinar lê o que outra aba guardou enquanto ela não ouvia', () => {
+		const guardado = armazenamento()
+		const aba1 = criarCaixaDeAvisos(guardado, Date.now, () => () => {})
+		const aba2 = criarCaixaDeAvisos(guardado)
+		aba1.receber([{ titulo: 'Aviso', corpo: 'x', chegouEm: 1000 }])
+		aba1.assinar(() => {})()
+		aba2.marcarTodosComoLidos()
+		expect(naoLidos(aba1.avisos())).toBe(1)
+		let avisada = 0
+		aba1.assinar(() => avisada++)
+		expect(naoLidos(aba1.avisos())).toBe(0)
 		expect(avisada).toBe(1)
 	})
 

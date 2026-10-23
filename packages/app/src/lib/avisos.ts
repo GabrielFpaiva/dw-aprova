@@ -238,9 +238,12 @@ export function criarCaixaDeAvisos(
 	const trocar = (nova: readonly Aviso[]) => {
 		lista = nova
 		try {
-			guardado = nova.length === 0 ? null : JSON.stringify(nova)
-			if (guardado === null) armazenamento?.removeItem(CHAVE)
-			else armazenamento?.setItem(CHAVE, guardado)
+			const escrito = nova.length === 0 ? null : JSON.stringify(nova)
+			if (escrito === null) armazenamento?.removeItem(CHAVE)
+			else armazenamento?.setItem(CHAVE, escrito)
+			// só depois da escrita: se ela falha, `guardado` segue sendo o que o armazenamento tem, e `atualizar()` não lê
+			// o guardado velho como se fosse de outra aba (Codex na #340)
+			guardado = escrito
 		} catch {
 			// sem armazenamento, a caixa vale só nesta abertura
 		}
@@ -302,7 +305,10 @@ export function criarCaixaDeAvisos(
 				}
 		},
 		assinar(avisar: () => void): () => void {
+			// o que outra aba guardou enquanto ninguém ouvia (o sino desmontado não escuta o `storage`)
+			const mudou = atualizar()
 			ouvintes.add(avisar)
+			if (mudou) for (const f of ouvintes) f()
 			pararDeOuvir ??= ouvirOutrasAbas(() => {
 				if (atualizar()) for (const f of ouvintes) f()
 			})
