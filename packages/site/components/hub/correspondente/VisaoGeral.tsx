@@ -184,7 +184,13 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 								{situacaoNaFila(p.situacao).rotulo}
 							</Selo>,
 							p.href ? (
-								<Link key="acao" className="dwhub-link" data-slot="link" href={p.href}>
+								<Link
+									key="acao"
+									className="dwhub-link"
+									data-slot="link"
+									href={p.href}
+									aria-label={`${acaoNaFila(p.acao)}: ${p.cliente}`}
+								>
 									{acaoNaFila(p.acao)}
 								</Link>
 							) : (
@@ -219,7 +225,14 @@ function PainelDePreAnalises({ preAnalises }: { preAnalises: PreAnaliseNaC01[] }
 						<span>{plural(p.aguardando, 'documento aguardando', 'documentos aguardando')}</span>
 						<div className="dwhub-pre-analise-documentos">
 							{p.documentos.map(d => (
-								<Link key={d.id} className="dwhub-link" data-slot="link" href={d.href}>
+								<Link
+									key={d.id}
+									className="dwhub-link"
+									data-slot="link"
+									href={d.href}
+									// o leitor de tela lista os links sem a linha: "Contracheque" de dois clientes se repete (WCAG 2.4.4)
+									aria-label={`${d.nome}: ${p.cliente}`}
+								>
 									{d.nome}
 								</Link>
 							))}
@@ -275,7 +288,11 @@ function PainelDeTriagens({
 						<BotaoWhatsApp key="contato" telefone={t.whatsapp} forma="link" />,
 						t.origem,
 						t.delegadoHa,
-						<LinkDeAcao key="acao" aoClicar={aoTriar ? () => aoTriar(t.id) : undefined}>
+						<LinkDeAcao
+							key="acao"
+							rotulo={`Triar: ${t.nome}`}
+							aoClicar={aoTriar ? () => aoTriar(t.id) : undefined}
+						>
 							Triar
 						</LinkDeAcao>,
 					],

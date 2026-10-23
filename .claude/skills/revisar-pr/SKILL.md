@@ -893,6 +893,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 - **Tela fora do menu com área ativa.** `ativa` põe `aria-current="page"` no item: a tela que não é
   dele (a central de notificações) não destaca nenhum (`NavbarProps.ativa`). A Auditoria destaca a
   Visão geral só porque o pen a desenha assim. *#227, G02.*
+- **Link repetido numa lista de grupos.** Na lista cliente → documentos, o link de cada item com o
+  nome do tipo ("Contracheque") se repete entre clientes, e a linha que agrupa é um `div` sem nome:
+  na lista de links do leitor de tela os dois soam iguais e levam a clientes diferentes (WCAG 2.4.4).
+  O grupo ganha nome acessível (`article`/`section` com `aria-label`, ou `ul/li`, como
+  `corretor/Documentos.tsx`), ou o link leva o nome do pai (`Abrir ${e.nome}`, `gerente/Imoveis.tsx`).
+  *Task 106.5, C01 "Pré-análises".*
 
 ### 7. Auditoria e documento
 

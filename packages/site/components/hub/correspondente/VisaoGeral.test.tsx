@@ -74,6 +74,85 @@ describe('hub · C01 pré-análises (task 106.5, C-E18)', () => {
 	})
 })
 
+/**
+ * WCAG 2.4.4: o leitor de tela lista os links sem a linha em volta; com dois clientes, dois "Contracheque" ou
+ * dois "Triar" não dizem de quem são. O nome acessível do link repetido leva o cliente (`LinkDeAcao rotulo`).
+ */
+describe('hub · C01 links repetidos dizem de quem são', () => {
+	const base = Padrao.args as Props
+	const nomesDosLinks = (html: string) =>
+		[...html.matchAll(/<(?:a|button)\b[^>]*\baria-label="([^"]*)"/g)].map(m => m[1])
+
+	it('pré-análises: o contracheque de cada cliente leva o nome do cliente', () => {
+		const documento = (id: string) => ({ id, nome: 'Contracheque', href: `/dwhub/documentos/${id}` })
+		const html = renderToStaticMarkup(
+			<VisaoGeral
+				{...base}
+				preAnalises={[
+					{
+						clienteId: 'c1',
+						cliente: 'Ana',
+						haQuanto: 'há 1 dia',
+						aguardando: 1,
+						documentos: [documento('d1')],
+					},
+					{
+						clienteId: 'c2',
+						cliente: 'Bruno',
+						haQuanto: 'há 2 dias',
+						aguardando: 1,
+						documentos: [documento('d2')],
+					},
+				]}
+			/>,
+		)
+		expect(nomesDosLinks(html)).toEqual(expect.arrayContaining(['Contracheque: Ana', 'Contracheque: Bruno']))
+	})
+
+	it('sua fila: a ação de cada processo leva o nome do cliente', () => {
+		const [primeiro] = base.processos
+		const html = renderToStaticMarkup(
+			<VisaoGeral
+				{...base}
+				processos={[
+					{
+						...(primeiro as Props['processos'][number]),
+						cliente: 'Ana',
+						acao: 'CADASTRAR_SIMULACAO',
+						href: '/dwhub/financiamentos/p1/simulacao',
+					},
+					{
+						...(primeiro as Props['processos'][number]),
+						id: 'p2',
+						cliente: 'Bruno',
+						acao: 'CADASTRAR_SIMULACAO',
+						href: '/dwhub/financiamentos/p2/simulacao',
+					},
+				]}
+			/>,
+		)
+		expect(nomesDosLinks(html)).toEqual(
+			expect.arrayContaining(['Cadastrar simulação: Ana', 'Cadastrar simulação: Bruno']),
+		)
+	})
+
+	it('leads para triar: cada "Triar" leva o nome do lead', () => {
+		const lead = (id: string, nome: string) => ({
+			id,
+			nome,
+			cpf: '—',
+			whatsapp: null,
+			origem: 'Instagram',
+			delegadoHa: '2 d',
+			triagemAnterior: null,
+		})
+		const html = renderToStaticMarkup(
+			<VisaoGeral {...base} triagens={[lead('l1', 'Ana'), lead('l2', 'Bruno')]} />,
+		)
+		expect(nomesDosLinks(html)).toEqual(expect.arrayContaining(['Triar: Ana', 'Triar: Bruno']))
+	})
+})
+
 describe('hub · C01 navbar (task 55)', () => {
 	it('sem "Nova simulação", e com a Disponibilidade no menu', () => {
 		const html = renderToStaticMarkup(<VisaoGeral {...(Padrao.args as Props)} />)
