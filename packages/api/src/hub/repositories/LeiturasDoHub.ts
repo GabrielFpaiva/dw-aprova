@@ -1670,7 +1670,7 @@ export abstract class LeiturasDoHub {
 	abstract historicoDoProcesso(processoId: string, correspondenteId: string): Promise<HistoricoLido | null>
 	/** null quando o cliente não existe ou não é da carteira dele. */
 	abstract novaNegociacao(
-		corretorId: string,
+		corretorId: string | undefined,
 		clienteId: string,
 		travaDoApp?: boolean,
 	): Promise<NovaNegociacaoLida | null>
@@ -1682,7 +1682,7 @@ export abstract class LeiturasDoHub {
 		empreendimentoId?: string,
 	): Promise<VisaoGeralDoCorrespondenteLida>
 	/** null quando o processo não existe ou a negociação dele não é da carteira dele. */
-	abstract simulacaoDoCorretor(id: string, corretorId: string): Promise<SimulacaoDoCorretorLida | null>
+	abstract simulacaoDoCorretor(id: string, corretorId?: string): Promise<SimulacaoDoCorretorLida | null>
 	/** null quando o processo não existe ou não é dele. */
 	abstract processoDoCorrespondente(
 		id: string,

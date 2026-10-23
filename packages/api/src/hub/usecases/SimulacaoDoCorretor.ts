@@ -40,7 +40,7 @@ export class SimulacaoDoCorretor extends Handler<
 > {
 	readonly name = 'hub_simulacao_do_corretor'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.CORRETOR] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = SimulacaoDoCorretorInputSchema
 	readonly outputSchema = SimulacaoDoCorretorOutputSchema
 
@@ -49,7 +49,10 @@ export class SimulacaoDoCorretor extends Handler<
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
-		const lida = await this.leituras.simulacaoDoCorretor(input.id, ctx.usuario!.id)
+		const lida = await this.leituras.simulacaoDoCorretor(
+			input.id,
+			ctx.usuario!.papel === Papel.CORRETOR ? ctx.usuario!.id : undefined,
+		)
 		if (!lida) throw new BaseError('PROCESSO_NAO_ENCONTRADO', { id: input.id })
 		return lida
 	}

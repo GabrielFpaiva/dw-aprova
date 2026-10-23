@@ -37,7 +37,7 @@ export class DeclararRenda extends Handler<
 > {
 	readonly name = 'declarar_renda'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = DeclararRendaInputSchema
 	readonly outputSchema = DeclararRendaOutputSchema
 

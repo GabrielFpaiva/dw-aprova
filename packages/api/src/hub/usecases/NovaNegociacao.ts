@@ -46,7 +46,7 @@ export class NovaNegociacao extends Handler<
 > {
 	readonly name = 'hub_nova_negociacao'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.CORRETOR] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = NovaNegociacaoInputSchema
 	readonly outputSchema = NovaNegociacaoOutputSchema
 
@@ -59,7 +59,7 @@ export class NovaNegociacao extends Handler<
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const lida = await this.leituras.novaNegociacao(
-			ctx.usuario!.id,
+			ctx.usuario!.papel === Papel.CORRETOR ? ctx.usuario!.id : undefined,
 			input.clienteId,
 			this.provaDeVida.configurado,
 		)

@@ -49,7 +49,7 @@ export class AgendarVisita extends Handler<
 > {
 	readonly name = 'agendar_visita'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = AgendarVisitaInputSchema
 	readonly outputSchema = AgendarVisitaOutputSchema
 
