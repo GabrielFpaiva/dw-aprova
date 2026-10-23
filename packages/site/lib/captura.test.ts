@@ -264,3 +264,19 @@ describe('captura · envio', () => {
 		expect(await enviarCaptura(corpo, { api: '', buscar: respondendo(201) })).toBe('falha')
 	})
 })
+
+describe('captura · campanha padrão do formulário', () => {
+	const v = { nome: 'Ana', whatsapp: '(83) 99999-0000' }
+	const sem = 'https://dwimoveisjp.com.br/'
+	it('sem utm_campaign, vai a da prop, com origem SITE', () => {
+		const c = corpoDaCaptura(v, origemDaCaptura(sem), 'home-acesso-app')
+		expect(c.campanha).toBe('home-acesso-app')
+		expect(c.origem).toBe('SITE')
+	})
+	it('utm_campaign da URL prevalece', () => {
+		expect(corpoDaCaptura(v, origemDaCaptura(`${sem}?utm_campaign=x`), 'home-acesso-app').campanha).toBe('x')
+	})
+	it('sem a prop nada muda', () => {
+		expect(corpoDaCaptura(v, origemDaCaptura(sem)).campanha).toBeUndefined()
+	})
+})

@@ -37,9 +37,11 @@ const VAZIO: ValoresDaCaptura = { nome: '', whatsapp: '' }
 export function FormularioDeCaptura({
 	aoReceber,
 	campanha = false,
+	campanhaDoLead,
 }: {
 	aoReceber?: () => Promise<void>
 	campanha?: boolean
+	campanhaDoLead?: string
 } = {}) {
 	const [valores, setValores] = useState<ValoresDaCaptura>(VAZIO)
 	const [erros, setErros] = useState<Partial<Record<CampoDaCaptura, string>>>({})
@@ -71,7 +73,9 @@ export function FormularioDeCaptura({
 		ocupado.current = true
 		setEtapa('enviando')
 		setFalha(undefined)
-		const resultado = await enviarCaptura(corpoDaCaptura(valores, origemDaCaptura(window.location.href)))
+		const resultado = await enviarCaptura(
+			corpoDaCaptura(valores, origemDaCaptura(window.location.href), campanhaDoLead),
+		)
 		if (resultado === 'recebido') {
 			setValores(VAZIO)
 			setEtapa('recebido')
