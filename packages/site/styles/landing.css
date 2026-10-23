@@ -1314,3 +1314,51 @@ html.js-motion .lp-grade[data-mv]:not([data-revelado]) .imovel-foto-img {
 		grid-template-columns: repeat(auto-fit, minmax(0, max-content));
 	}
 }
+
+/* Vídeo de lançamento: dialog modal, no máximo uma tela de altura (100dvh), sem rolagem lateral. */
+.lp-video {
+	width: min(100vw, 960px);
+	max-width: 100vw;
+	max-height: 100dvh;
+	margin: auto;
+	padding: 0;
+	border: 0;
+	overflow: hidden;
+	background: var(--color-navy, #000);
+	color: #fff;
+}
+.lp-video::backdrop {
+	background: rgb(0 0 0 / 0.8);
+}
+.lp-video-titulo {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.lp-video-player {
+	display: block;
+	width: 100%;
+	max-height: calc(100dvh - 72px);
+	object-fit: contain;
+}
+.lp-video-barra {
+	display: flex;
+	justify-content: flex-end;
+	gap: 12px;
+	padding: 12px 16px;
+}
+.lp-video-btn {
+	min-height: 48px;
+	min-width: 48px;
+}
+.lp-video :focus-visible {
+	outline-color: var(--color-lime);
+}
+.lp-hero-video {
+	min-height: 48px;
+	background: none;
+	color: #fff;
+	text-decoration: underline;
+}

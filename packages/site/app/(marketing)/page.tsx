@@ -8,6 +8,7 @@ import { Hero } from '@/components/landing/Hero'
 import { Passos } from '@/components/landing/Passos'
 import { PorQue } from '@/components/landing/PorQue'
 import { QuemAtende } from '@/components/landing/QuemAtende'
+import { VideoDeLancamento } from '@/components/landing/VideoDeLancamento'
 import { buscarImoveis } from '@/lib/vitrine'
 
 /**
@@ -39,6 +40,7 @@ export default async function Home() {
 			<Depoimentos />
 			<DuvidasDaHome />
 			<Fecho />
+			<VideoDeLancamento />
 		</main>
 	)
 }

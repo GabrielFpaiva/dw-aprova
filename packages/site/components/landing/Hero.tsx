@@ -10,6 +10,7 @@ import { useCapaAoRolar } from '@/components/motion/useCapaAoRolar'
 import { TAMANHOS_DO_HERO } from '@/lib/capas'
 import { HOME } from '@/lib/home'
 import { useMovimento } from '@/lib/useMovimento'
+import { EVENTO_ABRIR_VIDEO } from '@/lib/videoDeLancamento'
 
 /** Abaixo disto o botão já não se vê: sai do foco e do clique, em vez de ficar invisível e ativo. */
 export function visibilidadeDoBotao(opacidade: number): 'visible' | 'hidden' {
@@ -80,6 +81,15 @@ export function Hero({ movimento: forcado }: { movimento?: boolean } = {}) {
 									</span>
 								</motion.a>
 							</Magnetico>
+							{process.env.NEXT_PUBLIC_VIDEO_URL && (
+								<button
+									type="button"
+									className="btn btn-pill lp-hero-video"
+									onClick={() => dispatchEvent(new Event(EVENTO_ABRIR_VIDEO))}
+								>
+									Ver como funciona
+								</button>
+							)}
 						</span>
 					</div>
 				</motion.div>
