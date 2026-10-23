@@ -101,6 +101,7 @@ const aviso = (
 	corpo,
 	tipo,
 	chegouEm,
+	achadoEm: chegouEm ?? 0,
 	lido,
 })
 const AVISOS: Aviso[] = [

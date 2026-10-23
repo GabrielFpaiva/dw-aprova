@@ -13,6 +13,8 @@ function montar(
 		bandeja?: NotificacaoDoPush[] | 'falha'
 		/** A limpeza da bandeja no "Sair" que falha (o plugin sem a permissão, o navegador que recusa). */
 		limpezaFalha?: boolean
+		/** A leitura da bandeja que demora: cada `entregues()` espera o teste entregar o lote (`entregarBandeja`). */
+		bandejaLenta?: boolean
 	} = {},
 ) {
 	const chamadas: string[] = []
@@ -26,6 +28,7 @@ function montar(
 	const bandeja: NotificacaoDoPush[] | 'falha' = o.bandeja === 'falha' ? 'falha' : [...(o.bandeja ?? [])]
 	// a caixa de verdade, sem armazenamento; `naCaixa` guarda o que o Push entregou a ela
 	const caixa = criarCaixaDeAvisos(null)
+	const leiturasPendentes: ((lote: NotificacaoDoPush[]) => void)[] = []
 	const plugin: PluginDePush = {
 		plataforma: o.plataforma ?? 'ANDROID',
 		permissao: async () => {
@@ -49,6 +52,7 @@ function montar(
 		entregues: async () => {
 			chamadas.push('bandeja')
 			if (bandeja === 'falha') throw new Error('sem a bandeja')
+			if (o.bandejaLenta) return new Promise<NotificacaoDoPush[]>(r => void leiturasPendentes.push(r))
 			return [...bandeja]
 		},
 		limparEntregues: async () => {
@@ -98,6 +102,12 @@ function montar(
 		naCaixa,
 		esvaziada: () => esvaziada,
 		caixa,
+		/** Entrega o lote à leitura da bandeja em voo (a mais antiga, ou a da posição dada). */
+		entregarBandeja: async (lote: NotificacaoDoPush[], posicao = 0) => {
+			leiturasPendentes.splice(posicao, 1)[0]?.(lote)
+			await new Promise(r => setTimeout(r, 0))
+		},
+		leiturasPendentes: () => leiturasPendentes.length,
 		/** Um aviso que o sistema põe na bandeja com o app fechado. */
 		naBandeja: (n: NotificacaoDoPush) => {
 			if (bandeja !== 'falha') bandeja.push(n)
@@ -284,6 +294,48 @@ describe('Push, os avisos para o sino', () => {
 		await push.iniciar()
 		await push.lerBandeja()
 		expect(chamadas).toEqual([])
+	})
+})
+
+/** Terceira revisão do Codex na #340: leituras da bandeja que demoram. */
+describe('Push, a bandeja lida em paralelo com o resto', () => {
+	const vinteVelhos = Array.from({ length: 20 }, (_, i) => ({
+		titulo: `Velho ${i}`,
+		corpo: 'x',
+		chegouEm: 1000 + i,
+	}))
+
+	it('a bandeja demora, o aviso em primeiro plano chega no meio, e a bandeja termina: o novo fica', async () => {
+		const t = montar({ bandejaLenta: true })
+		const comecou = t.push.iniciar()
+		await new Promise(r => setTimeout(r, 0))
+		expect(t.leiturasPendentes()).toBe(1)
+		t.chegar({ titulo: 'Novo', corpo: 'x' })
+		await t.entregarBandeja(vinteVelhos)
+		await comecou
+		expect(t.caixa.avisos()[0]?.titulo).toBe('Novo')
+		expect(t.caixa.avisos()).toHaveLength(20)
+	})
+
+	it('a leitura da sessão que acabou, em voo durante o "Sair", não entra na sessão seguinte', async () => {
+		const daAna = { titulo: 'Sua visita é amanhã', corpo: 'Amanhã, 23/10, 10:00.', chegouEm: 3000 }
+		const t = montar({ bandejaLenta: true })
+		const comecou = t.push.iniciar()
+		await new Promise(r => setTimeout(r, 0))
+		// a leitura da sessão de A está em voo; A sai (o `encerrar` também lê a bandeja) e B entra
+		const saiu = t.push.remover()
+		await new Promise(r => setTimeout(r, 0))
+		const entrou = t.push.iniciar()
+		await new Promise(r => setTimeout(r, 0))
+		expect(t.leiturasPendentes()).toBe(3)
+		// terminam a do "Sair" e a de B; a de A termina por último, já na sessão de B
+		await t.entregarBandeja([], 1)
+		await t.entregarBandeja([], 1)
+		await saiu
+		await entrou
+		await t.entregarBandeja([daAna], 0)
+		await comecou
+		expect(t.caixa.avisos()).toEqual([])
 	})
 })
 

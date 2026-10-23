@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 import {
+	compararAvisos,
 	criarCaixaDeAvisos,
 	deveBalancar,
 	idDoAviso,
+	juntarNaCaixa,
 	LIMITE_DE_AVISOS,
+	type NotificacaoDoPush,
 	naoLidos,
 	numeroDoSino,
 	quandoChegou,
@@ -81,7 +84,7 @@ describe('a caixa de avisos do sino (task 112)', () => {
 	it('o aviso guardado sem tipo (de antes do ícone) é lido com tipo nulo', () => {
 		const guardado = [{ id: 'a', titulo: 'T', corpo: 'C', chegouEm: null, lido: false }]
 		const caixa = criarCaixaDeAvisos(armazenamento({ 'dw.avisos': JSON.stringify(guardado) }))
-		expect(caixa.avisos()).toEqual([{ ...guardado[0], tipo: null }] as never)
+		expect(caixa.avisos()).toEqual([{ ...guardado[0], tipo: null, achadoEm: 0 }] as never)
 	})
 
 	it('aviso sem título nem texto não entra', () => {
@@ -192,23 +195,81 @@ describe('a caixa lembra o que já passou por ela', () => {
 	})
 
 	/**
-	 * O lote sem hora (a bandeja do Android: a ordem do `getActiveNotifications` não é documentada): nenhum se perde. O que
-	 * ficou de fora não é marcado como visto e entra na leitura seguinte, uma vez só; depois a caixa para de mudar.
+	 * O lote sem hora (a bandeja do Android: a ordem do `getActiveNotifications` não é documentada): todos ganham a hora em
+	 * que foram achados, gravada no aviso; empatados, o desempate é o id. A caixa fica com 20 e as releituras não a mudam.
 	 */
-	it('lote sem hora: o que ficou de fora do corte entra depois, uma vez só', () => {
+	it('lote sem hora: a caixa fica com 20, e as releituras não a mudam', () => {
 		const semHora = vinteEUm.map(({ chegouEm: _, ...n }) => n)
-		const caixa = criarCaixaDeAvisos(armazenamento())
+		let relogio = 5000
+		const caixa = criarCaixaDeAvisos(armazenamento(), () => relogio)
 		caixa.receber(semHora)
-		const fora = semHora.map(n => n.titulo).filter(t => !titulos(caixa).includes(t))
-		expect(fora).toHaveLength(1)
-		caixa.marcarTodosComoLidos()
-		caixa.receber(semHora)
-		expect(titulos(caixa)[0]).toBe(fora[0])
-		expect(naoLidos(caixa.avisos())).toBe(1)
+		expect(caixa.avisos()).toHaveLength(LIMITE_DE_AVISOS)
+		expect(caixa.avisos().every(a => a.achadoEm === 5000 && a.chegouEm === null)).toBe(true)
 		const depois = caixa.avisos()
+		relogio = 9000
 		caixa.receber(semHora)
-		caixa.receber(semHora)
+		caixa.receber([...semHora].reverse())
 		expect(caixa.avisos()).toBe(depois)
+	})
+
+	/** Terceira revisão do Codex na #340: o lote velho da bandeja chega depois de um aviso novo em primeiro plano. */
+	it('o aviso novo que já está na caixa não é cortado por um lote mais velho da bandeja', () => {
+		const caixa = criarCaixaDeAvisos(armazenamento())
+		caixa.receber([{ titulo: 'Novo', corpo: 'x', chegouEm: 9000 }])
+		caixa.receber(vinteEUm.slice(0, 20))
+		expect(titulos(caixa)[0]).toBe('Novo')
+		expect(caixa.avisos()).toHaveLength(LIMITE_DE_AVISOS)
+		expect(titulos(caixa)).not.toContain('Aviso 0')
+		caixa.receber(vinteEUm)
+		expect(titulos(caixa)[0]).toBe('Novo')
+	})
+
+	it('o aviso sem hora guarda a hora em que foi achado, e não muda de lugar depois', () => {
+		let relogio = 2000
+		const caixa = criarCaixaDeAvisos(armazenamento(), () => relogio)
+		caixa.receber([{ titulo: 'Sem hora', corpo: 'x' }])
+		relogio = 3000
+		caixa.receber([{ titulo: 'Depois', corpo: 'x', chegouEm: 2500 }])
+		caixa.receber([{ titulo: 'Sem hora', corpo: 'x' }])
+		expect(titulos(caixa)).toEqual(['Depois', 'Sem hora'])
+		expect(caixa.avisos()[1]?.achadoEm).toBe(2000)
+	})
+
+	/** Duas abas do app no navegador escrevem na mesma caixa: uma não apaga o que a outra guardou. */
+	it('duas abas na mesma caixa: cada uma lê o guardado antes de escrever', () => {
+		const guardado = armazenamento()
+		const aba1 = criarCaixaDeAvisos(guardado)
+		const aba2 = criarCaixaDeAvisos(guardado)
+		aba1.receber([{ titulo: 'Da aba 1', corpo: 'x', chegouEm: 1000 }])
+		aba2.receber([{ titulo: 'Da aba 2', corpo: 'x', chegouEm: 2000 }])
+		expect(aba2.avisos().map(a => a.titulo)).toEqual(['Da aba 2', 'Da aba 1'])
+		aba1.marcarTodosComoLidos()
+		aba2.receber([{ titulo: 'Da aba 1', corpo: 'x', chegouEm: 1000 }])
+		expect(naoLidos(aba2.avisos())).toBe(0)
+		expect(
+			criarCaixaDeAvisos(guardado)
+				.avisos()
+				.map(a => a.titulo),
+		).toEqual(['Da aba 2', 'Da aba 1'])
+	})
+
+	it('a outra aba que escreve atualiza o sino desta, sem esperar a próxima escrita', () => {
+		const guardado = armazenamento()
+		let avisarDeFora = () => {}
+		const aba1 = criarCaixaDeAvisos(guardado, Date.now, f => {
+			avisarDeFora = f
+			return () => {}
+		})
+		const aba2 = criarCaixaDeAvisos(guardado)
+		let avisada = 0
+		aba1.assinar(() => avisada++)
+		aba2.receber([{ titulo: 'Da aba 2', corpo: 'x', chegouEm: 2000 }])
+		avisarDeFora()
+		expect(aba1.avisos().map(a => a.titulo)).toEqual(['Da aba 2'])
+		expect(avisada).toBe(1)
+		// o aviso de fora sem mudança no guardado não re-renderiza
+		avisarDeFora()
+		expect(avisada).toBe(1)
 	})
 
 	it('esvaziada no "Sair", não traz de volta o aviso de quem saiu', () => {
@@ -245,6 +306,119 @@ describe('a caixa lembra o que já passou por ela', () => {
 		expect(criarCaixaDeAvisos(guardado).bandejaDeOutraSessao()).toBe(true)
 		criarCaixaDeAvisos(guardado).marcarBandejaDeOutraSessao(false)
 		expect(criarCaixaDeAvisos(guardado).bandejaDeOutraSessao()).toBe(false)
+	})
+})
+
+/** Um gerador com semente fixa (mulberry32): a mesma sequência a cada rodada. */
+function sorteio(semente: number) {
+	let a = semente
+	return () => {
+		a = (a + 0x6d2b79f5) | 0
+		let t = Math.imul(a ^ (a >>> 15), 1 | a)
+		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+		return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+	}
+}
+
+/**
+ * A regra da caixa contra sequências sorteadas: avisos com e sem hora, em primeiro plano e em lotes da bandeja (em ordem
+ * qualquer), intercalados, com releituras. O modelo é a regra escrita: a caixa é sempre os 20 mais novos entre os que já
+ * chegaram, pela hora de entrega ou, sem ela, pela hora em que foram achados.
+ */
+describe('a regra da caixa, em sequências sorteadas', () => {
+	for (const semente of [1, 2, 3, 7, 11, 42, 99, 123, 2026, 31337]) {
+		it(`semente ${semente}`, () => {
+			const sortear = sorteio(semente)
+			let relogio = 10_000
+			const caixa = criarCaixaDeAvisos(armazenamento(), () => relogio)
+			const bandeja: NotificacaoDoPush[] = []
+			const chave = new Map<string, number>()
+			const sairam = new Set<string>()
+			const comHora = new Set<string>()
+			let n = 0
+			const embaralhado = () => [...bandeja].sort(() => sortear() - 0.5)
+			for (let passo = 0; passo < 80; passo++) {
+				relogio += 1 + Math.floor(sortear() * 3)
+				const antes = caixa.avisos()
+				const sorteado = sortear()
+				let chegando: NotificacaoDoPush[]
+				if (sorteado < 0.35 && n < 150) {
+					// em primeiro plano, com a hora do recebimento; às vezes fica também na bandeja (a do navegador)
+					const aviso = { titulo: `Aviso ${n++}`, corpo: 'x', chegouEm: relogio }
+					if (sortear() < 0.5) bandeja.push({ ...aviso })
+					chegando = [aviso]
+				} else if (sorteado < 0.7 && n < 150) {
+					// avisos que chegaram à bandeja com o app fechado, com hora (navegador) ou sem (Android), e a leitura dela
+					const quantos = 1 + Math.floor(sortear() * 5)
+					for (let i = 0; i < quantos; i++) {
+						const titulo = `Aviso ${n++}`
+						bandeja.push(
+							sortear() < 0.5
+								? { titulo, corpo: 'x', chegouEm: relogio - Math.floor(sortear() * 60) }
+								: { titulo, corpo: 'x' },
+						)
+					}
+					chegando = embaralhado()
+				} else {
+					// releitura sem nada novo
+					caixa.receber(embaralhado())
+					expect(caixa.avisos()).toBe(antes)
+					continue
+				}
+				caixa.receber(chegando)
+				for (const c of chegando) {
+					const id = idDoAviso(c)
+					if (!chave.has(id)) chave.set(id, c.chegouEm ?? relogio)
+					if (c.chegouEm !== undefined) comHora.add(id)
+				}
+				const esperado = [...chave.entries()]
+					.map(([id, achadoEm]) => ({ id, achadoEm }))
+					.sort((x, y) => (x.achadoEm !== y.achadoEm ? y.achadoEm - x.achadoEm : x.id < y.id ? -1 : 1))
+					.slice(0, LIMITE_DE_AVISOS)
+					.map(a => a.id)
+				const agora = caixa.avisos().map(a => a.id)
+				// a caixa é sempre os 20 mais novos entre os que já chegaram
+				expect(agora).toEqual(esperado)
+				// nenhum aviso mais novo que o mais velho da caixa fica de fora
+				const maisVelho = caixa.avisos().at(-1)
+				if (maisVelho)
+					for (const [id, achadoEm] of chave)
+						if (!agora.includes(id)) expect(achadoEm <= maisVelho.achadoEm).toBe(true)
+				// o que tem hora e saiu da caixa não volta
+				for (const a of antes) if (!agora.includes(a.id) && comHora.has(a.id)) sairam.add(a.id)
+				for (const id of sairam) expect(agora).not.toContain(id)
+			}
+		})
+	}
+})
+
+describe('juntarNaCaixa, a regra pura', () => {
+	const aviso = (titulo: string, achadoEm: number) => ({
+		id: idDoAviso({ titulo, corpo: 'x' }),
+		titulo,
+		corpo: 'x',
+		tipo: null,
+		chegouEm: achadoEm,
+		achadoEm,
+		lido: false,
+	})
+
+	it('ordena o que estava e o que chegou juntos, e corta em 20', () => {
+		const atual = Array.from({ length: 20 }, (_, i) => aviso(`Velho ${i}`, 100 + i)).sort(compararAvisos)
+		const { caixa, vistos } = juntarNaCaixa(
+			atual,
+			[{ titulo: 'Novo', corpo: 'x', chegouEm: 50 }],
+			() => false,
+			999,
+		)
+		// o que chegou é mais velho que os 20: fica de fora e vai para os vistos, para não voltar
+		expect(caixa).toBe(atual)
+		expect(vistos).toEqual([idDoAviso({ titulo: 'Novo', corpo: 'x' })])
+	})
+
+	it('sem nada novo, a caixa é a mesma (a mesma referência)', () => {
+		const atual = [aviso('A', 1)]
+		expect(juntarNaCaixa(atual, [{ titulo: 'A', corpo: 'x', chegouEm: 1 }], () => false, 5).caixa).toBe(atual)
 	})
 })
 

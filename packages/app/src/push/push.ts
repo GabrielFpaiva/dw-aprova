@@ -67,6 +67,11 @@ export class Push {
 	 * "Sair" não associa o aparelho ao cliente que saiu (review da #304).
 	 */
 	private comSessao = false
+	/**
+	 * Muda a cada começo e fim de sessão. A leitura da bandeja que estava em voo quando a sessão acabou termina depois,
+	 * talvez já na sessão de outra pessoa: ela confere a geração e não importa (terceira revisão do Codex na #340).
+	 */
+	private geracao = 0
 
 	constructor(private readonly d: Dependencias) {}
 
@@ -97,6 +102,7 @@ export class Push {
 		if (this.iniciou) return
 		this.iniciou = true
 		this.comSessao = true
+		this.geracao++
 		const p = await this.plugin()
 		try {
 			if (p && (await p.permissao()) === 'concedida') await p.registrar()
@@ -118,10 +124,12 @@ export class Push {
 	 */
 	async lerBandeja(): Promise<void> {
 		if (!this.comSessao) return
+		const geracao = this.geracao
 		const p = await this.plugin()
 		try {
 			const avisos = p ? await p.entregues() : []
-			if (!this.comSessao) return
+			// a sessão desta leitura acabou (e talvez outra já tenha começado) enquanto a bandeja respondia
+			if (!this.comSessao || geracao !== this.geracao) return
 			if (this.d.caixa.bandejaDeOutraSessao()) {
 				this.d.caixa.descartar(avisos)
 				this.d.caixa.marcarBandejaDeOutraSessao(false)
@@ -166,6 +174,7 @@ export class Push {
 	async encerrar(): Promise<void> {
 		this.iniciou = false
 		this.comSessao = false
+		this.geracao++
 		this.d.caixa.esvaziar()
 		this.d.caixa.marcarBandejaDeOutraSessao(true)
 		const p = await this.plugin()

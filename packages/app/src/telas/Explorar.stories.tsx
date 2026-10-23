@@ -34,6 +34,7 @@ const aviso = (tipo: string, titulo: string, corpo: string, chegouEm: number, li
 	corpo,
 	tipo,
 	chegouEm,
+	achadoEm: chegouEm,
 	lido,
 })
 const AVISOS: Aviso[] = [

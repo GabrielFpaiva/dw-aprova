@@ -373,9 +373,13 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   `lib/avisos.ts`.*
 - **Corte na ordem em que o lote chegou.** O corte em 20 ficava com os primeiros do lote, e a bandeja do navegador vem
   da notificação mais velha para a mais nova (`getNotifications`, ordem de criação): com 21, o mais novo ficava de fora
-  e, marcado como visto, nunca voltava. Ordene pelo critério da tela (o mais novo primeiro) antes de cortar, diga a regra
-  para o item sem a chave de ordem (a bandeja do Android, sem hora: conta como achado agora), e só marque como visto o
-  que entrou ou o que é mais velho que algo que ficou. *Codex na #340 (segunda revisão), `lib/avisos.ts`.*
+  e, marcado como visto, nunca voltava. Ordenar só o lote também não basta: o lote velho que a bandeja demorou a
+  entregar passava na frente do aviso novo que chegou no meio e já estava na caixa. **Ordene o conjunto inteiro (o que
+  estava e o que chegou), não só o lote**, por uma comparação só, com desempate fixo; o item sem a chave de ordem (a
+  bandeja do Android, sem hora) ganha a hora em que foi achado, gravada nele; e vai para os vistos só o que ficou ou é
+  mais velho que o mais velho que ficou. Uma função pura por onde passa todo caminho de entrada (`juntarNaCaixa`), e um
+  teste de propriedade com sequências sorteadas de semente fixa. *Codex na #340 (segunda e terceira revisões),
+  `lib/avisos.ts`.*
 
 - **Agrupar por tipo o que tem mais de uma vaga.** O contracheque da renda formal tem duas vagas (e o
   onboarding pede quatro): chave, agrupamento ou contador por `tipo` junta documentos diferentes numa

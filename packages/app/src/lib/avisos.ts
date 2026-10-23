@@ -20,7 +20,13 @@ export type Aviso = {
 	corpo: string
 	/** O `tipo` do `data` do push (`CONFIRMACAO`, `LEMBRETE_24H`...), que escolhe o ícone (`iconeDoAviso`). */
 	tipo: string | null
+	/** Quando chegou, se a plataforma disse: é a hora que a tela mostra. */
 	chegouEm: number | null
+	/**
+	 * A posição do aviso na caixa (`compararAvisos`): a hora de entrega, ou, sem ela, a hora em que a caixa o achou pela
+	 * primeira vez. Gravada no aviso, para o sem hora não mudar de lugar nas leituras seguintes.
+	 */
+	achadoEm: number
 	lido: boolean
 }
 
@@ -47,8 +53,10 @@ export function idDoAviso(n: NotificacaoDoPush): string {
 	return [n.dados?.visitaId ?? '', n.dados?.tipo ?? '', n.titulo ?? '', n.corpo ?? ''].join('|')
 }
 
-/** O guardado sem `tipo` (de antes do ícone) vale, com o tipo nulo. */
-function ehAviso(a: unknown): a is Omit<Aviso, 'tipo'> & { tipo?: string | null } {
+/** O guardado sem `tipo` (de antes do ícone) ou sem `achadoEm` (de antes da ordem) vale, com o que faltava preenchido. */
+function ehAviso(
+	a: unknown,
+): a is Omit<Aviso, 'tipo' | 'achadoEm'> & { tipo?: string | null; achadoEm?: number } {
 	if (a === null || typeof a !== 'object') return false
 	const x = a as Record<string, unknown>
 	return (
@@ -57,18 +65,86 @@ function ehAviso(a: unknown): a is Omit<Aviso, 'tipo'> & { tipo?: string | null 
 		typeof x.corpo === 'string' &&
 		(x.tipo === undefined || x.tipo === null || typeof x.tipo === 'string') &&
 		(x.chegouEm === null || typeof x.chegouEm === 'number') &&
+		(x.achadoEm === undefined || typeof x.achadoEm === 'number') &&
 		typeof x.lido === 'boolean'
 	)
 }
 
-function ler(armazenamento: Armazenamento | null): Aviso[] {
+function lerAvisos(texto: string | null): Aviso[] {
 	try {
-		const guardado = JSON.parse(armazenamento?.getItem(CHAVE) ?? '[]') as unknown
+		const guardado = JSON.parse(texto ?? '[]') as unknown
 		if (!Array.isArray(guardado) || !guardado.every(ehAviso)) return []
-		return guardado.slice(0, LIMITE_DE_AVISOS).map(a => ({ ...a, tipo: a.tipo ?? null }))
+		return guardado
+			.map(a => ({ ...a, tipo: a.tipo ?? null, achadoEm: a.achadoEm ?? a.chegouEm ?? 0 }))
+			.sort(compararAvisos)
+			.slice(0, LIMITE_DE_AVISOS)
 	} catch {
 		return []
 	}
+}
+
+/**
+ * A ordem da caixa, a única: o mais novo primeiro, pela `achadoEm`; empatados (o lote sem hora achado na mesma leitura),
+ * pelo id. Não depende da ordem em que os avisos chegaram nem de qual caminho os trouxe.
+ */
+export function compararAvisos(a: Aviso, b: Aviso): number {
+	if (a.achadoEm !== b.achadoEm) return b.achadoEm - a.achadoEm
+	return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+}
+
+/**
+ * A regra da caixa (terceira revisão do Codex na #340), por onde passa todo aviso que entra, em primeiro plano ou da
+ * bandeja:
+ *
+ * - a caixa nova é a ordenação de tudo (o que já estava e o que chegou, sem os já vistos) por `compararAvisos`, cortada
+ *   em 20. O conjunto inteiro, e não só o lote: o lote velho da bandeja não passa na frente do aviso novo que já estava;
+ * - o aviso sem hora (o da bandeja do Android, cuja ordem o Capacitor não dá: `PushNotificationsPlugin` monta a lista
+ *   com `getActiveNotifications()`, sem `postTime`) recebe `agora`, a hora da leitura em que foi achado;
+ * - vai para os vistos o que está na caixa ou é mais velho que o mais velho que ficou. Como a ordem é total, o que o
+ *   corte tira é sempre mais velho que os 20 que ficaram, e não volta; nada mais novo que eles fica de fora.
+ *
+ * Pura: devolve a caixa (a mesma referência, se nada mudou) e os ids a lembrar como vistos.
+ */
+export function juntarNaCaixa(
+	atual: readonly Aviso[],
+	chegando: readonly NotificacaoDoPush[],
+	jaVisto: (id: string) => boolean,
+	agora: number,
+): { caixa: readonly Aviso[]; vistos: string[] } {
+	const naCaixa = new Set(atual.map(a => a.id))
+	const novos = new Map<string, Aviso>()
+	const passaram = new Set<string>()
+	for (const n of chegando) {
+		const titulo = n.titulo?.trim() ?? ''
+		const corpo = n.corpo?.trim() ?? ''
+		if (!titulo && !corpo) continue
+		const id = idDoAviso(n)
+		passaram.add(id)
+		if (naCaixa.has(id) || novos.has(id) || jaVisto(id)) continue
+		novos.set(id, {
+			id,
+			titulo,
+			corpo,
+			tipo: n.dados?.tipo ?? null,
+			chegouEm: n.chegouEm ?? null,
+			achadoEm: n.chegouEm ?? agora,
+			lido: false,
+		})
+	}
+	if (novos.size === 0) return { caixa: atual, vistos: [...passaram] }
+	const todos = [...atual, ...novos.values()].sort(compararAvisos)
+	const cortada = todos.slice(0, LIMITE_DE_AVISOS)
+	// tudo o que chegou ficou de fora: a caixa é a mesma, e a referência também (o `useSyncExternalStore` não re-renderiza)
+	const caixa = cortada.length === atual.length && cortada.every((a, i) => a === atual[i]) ? atual : cortada
+	const ficou = new Set(caixa.map(a => a.id))
+	const maisVelhoQueFicou = caixa[caixa.length - 1] as Aviso
+	const vistos = [...passaram].filter(id => {
+		if (ficou.has(id)) return true
+		const aviso = novos.get(id) ?? atual.find(a => a.id === id)
+		// o já visto antes, fora da caixa, segue visto
+		return aviso === undefined || compararAvisos(aviso, maisVelhoQueFicou) > 0
+	})
+	return { caixa, vistos }
 }
 
 /**
@@ -100,8 +176,26 @@ function lerVistos(armazenamento: Armazenamento | null): string[] {
  */
 export function criarCaixaDeAvisos(
 	armazenamento: Armazenamento | null = typeof localStorage === 'undefined' ? null : localStorage,
+	relogio: () => number = Date.now,
+	/** Quando outra aba do app muda o guardado (o evento `storage` do navegador); os testes passam um de mentira. */
+	ouvirOutrasAbas: (mudou: () => void) => () => void = mudou => {
+		if (typeof window === 'undefined') return () => {}
+		const ouvir = (e: StorageEvent) => {
+			if (e.key === null || e.key === CHAVE) mudou()
+		}
+		window.addEventListener('storage', ouvir)
+		return () => window.removeEventListener('storage', ouvir)
+	},
 ) {
-	let lista: readonly Aviso[] = ler(armazenamento)
+	const lerGuardado = (chave: string): string | null => {
+		try {
+			return armazenamento?.getItem(chave) ?? null
+		} catch {
+			return null
+		}
+	}
+	let guardado = lerGuardado(CHAVE)
+	let lista: readonly Aviso[] = lerAvisos(guardado)
 	const ouvintes = new Set<() => void>()
 	/**
 	 * O que já passou pela caixa, mostrado ou descartado, na ordem em que entrou. Sobrevive ao "Sair": o aviso de quem saiu
@@ -109,6 +203,22 @@ export function criarCaixaDeAvisos(
 	 */
 	const vistos = new Set([...lerVistos(armazenamento), ...lista.map(a => marcaDoAviso(a.id))])
 	let bandejaAlheiaSemArmazenamento = false
+
+	/**
+	 * Antes de cada escrita, o que outra aba do app guardou (no navegador, duas abas dividem o `localStorage`): sem isso, a
+	 * escrita de uma apagava o aviso que a outra acabou de guardar. A lista só troca de referência se o guardado mudou.
+	 */
+	const atualizar = (): boolean => {
+		if (!armazenamento) return false
+		const agora = lerGuardado(CHAVE)
+		for (const marca of lerVistos(armazenamento)) if (!vistos.has(marca)) vistos.add(marca)
+		if (agora === guardado) return false
+		guardado = agora
+		lista = lerAvisos(agora)
+		return true
+	}
+	// a outra aba escreveu: o sino desta acompanha na hora
+	let pararDeOuvir: (() => void) | null = null
 
 	const lembrar = (ids: readonly string[]) => {
 		for (const id of ids) {
@@ -128,8 +238,9 @@ export function criarCaixaDeAvisos(
 	const trocar = (nova: readonly Aviso[]) => {
 		lista = nova
 		try {
-			if (nova.length === 0) armazenamento?.removeItem(CHAVE)
-			else armazenamento?.setItem(CHAVE, JSON.stringify(nova))
+			guardado = nova.length === 0 ? null : JSON.stringify(nova)
+			if (guardado === null) armazenamento?.removeItem(CHAVE)
+			else armazenamento?.setItem(CHAVE, guardado)
 		} catch {
 			// sem armazenamento, a caixa vale só nesta abertura
 		}
@@ -138,52 +249,19 @@ export function criarCaixaDeAvisos(
 
 	return {
 		avisos: (): readonly Aviso[] => lista,
-		/** O que chegou: o que já está na caixa fica como está (lido ou não, com a hora que tinha). */
+		/**
+		 * O que chegou, por `juntarNaCaixa`, sobre a caixa de agora: é síncrono, então o lote que a bandeja demorou a entregar
+		 * se junta ao aviso que chegou no meio, e não a um retrato de antes da leitura.
+		 */
 		receber(notificacoes: readonly NotificacaoDoPush[]): void {
-			const conhecidos = new Set(lista.map(a => a.id))
-			const novos: Aviso[] = []
-			const passaram: string[] = []
-			for (const n of notificacoes) {
-				const titulo = n.titulo?.trim() ?? ''
-				const corpo = n.corpo?.trim() ?? ''
-				if (!titulo && !corpo) continue
-				const id = idDoAviso(n)
-				if (conhecidos.has(id) || visto(id)) {
-					passaram.push(id)
-					continue
-				}
-				conhecidos.add(id)
-				novos.push({
-					id,
-					titulo,
-					corpo,
-					tipo: n.dados?.tipo ?? null,
-					chegouEm: n.chegouEm ?? null,
-					lido: false,
-				})
-			}
-			// o mais novo primeiro, antes do corte em 20 (segunda revisão do Codex na #340): a bandeja do navegador vem na
-			// ordem de criação, a mais velha antes; o aviso sem hora (o da bandeja do Android) conta como achado agora
-			const ordenados = novos
-				.map((aviso, posicao) => ({ aviso, posicao }))
-				.sort((x, y) => {
-					const [a, b] = [ordemDeChegada(x.aviso), ordemDeChegada(y.aviso)]
-					return a === b ? x.posicao - y.posicao : b > a ? 1 : -1
-				})
-				.map(({ aviso }) => aviso)
-			const nova = [...ordenados, ...lista].slice(0, LIMITE_DE_AVISOS)
-			const ficaram = new Set(nova.map(a => a.id))
-			const maisNovoQueFicou = Math.max(...nova.map(a => a.chegouEm ?? Number.NEGATIVE_INFINITY))
-			for (const a of ordenados) {
-				// o que entrou fica lembrado; o que ficou de fora, só se é mais velho que algum que ficou. O sem hora que ficou
-				// de fora não: ele entra na leitura seguinte (uma vez), em vez de se perder
-				if (ficaram.has(a.id) || (a.chegouEm !== null && a.chegouEm <= maisNovoQueFicou)) passaram.push(a.id)
-			}
-			if (passaram.length > 0) lembrar(passaram)
-			if (novos.length > 0) trocar(nova)
+			if (atualizar()) for (const avisar of ouvintes) avisar()
+			const { caixa, vistos: lembrados } = juntarNaCaixa(lista, notificacoes, visto, relogio())
+			if (lembrados.length > 0) lembrar(lembrados)
+			if (caixa !== lista) trocar(caixa)
 		},
 		/** O que não é desta sessão (a bandeja de quem saiu): fica lembrado como visto, sem aparecer. */
 		descartar(notificacoes: readonly NotificacaoDoPush[]): void {
+			if (atualizar()) for (const avisar of ouvintes) avisar()
 			if (notificacoes.length > 0) lembrar(notificacoes.map(idDoAviso))
 		},
 		/**
@@ -209,10 +287,12 @@ export function criarCaixaDeAvisos(
 			}
 		},
 		marcarTodosComoLidos(): void {
+			if (atualizar()) for (const avisar of ouvintes) avisar()
 			if (lista.some(a => !a.lido)) trocar(lista.map(a => (a.lido ? a : { ...a, lido: true })))
 		},
 		/** O "Sair": os avisos são de quem estava na sessão. A memória do que já foi visto fica (não tem o texto). */
 		esvaziar(): void {
+			if (atualizar()) for (const avisar of ouvintes) avisar()
 			if (lista.length > 0) trocar([])
 			else
 				try {
@@ -223,7 +303,16 @@ export function criarCaixaDeAvisos(
 		},
 		assinar(avisar: () => void): () => void {
 			ouvintes.add(avisar)
-			return () => ouvintes.delete(avisar)
+			pararDeOuvir ??= ouvirOutrasAbas(() => {
+				if (atualizar()) for (const f of ouvintes) f()
+			})
+			return () => {
+				ouvintes.delete(avisar)
+				if (ouvintes.size === 0) {
+					pararDeOuvir?.()
+					pararDeOuvir = null
+				}
+			}
 		},
 	}
 }
@@ -245,16 +334,6 @@ export const numeroDoSino = (novas: number): string => (novas > 9 ? '9+' : Strin
 export const deveBalancar = (anterior: number, atual: number): boolean => atual > anterior
 
 const doisDigitos = (n: number) => String(n).padStart(2, '0')
-
-/**
- * A ordem de um aviso na caixa: a hora de entrega, quando a plataforma diz (o `timestamp` da notificação na web, a hora
- * do recebimento com o app aberto). Sem ela, o da bandeja do Android: o Capacitor monta a lista com o
- * `NotificationManager.getActiveNotifications()` (`PushNotificationsPlugin.getDeliveredNotifications`), cuja ordem o
- * Android não documenta, e não repassa o `postTime`. Esse conta como achado agora, o mais novo, na ordem do lote.
- */
-function ordemDeChegada(aviso: Aviso): number {
-	return aviso.chegouEm ?? Number.POSITIVE_INFINITY
-}
 
 /** "agora", "há 5 min", "há 2 horas", "ontem" ou o dia. Sem a hora (o aviso da bandeja do Android), nada. */
 export function quandoChegou(chegouEm: number | null, agora: number): string | null {
