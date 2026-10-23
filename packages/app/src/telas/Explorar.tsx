@@ -14,6 +14,7 @@ import { contagemDeImoveis, resumoDoCartao } from '../lib/imovel'
 import { FRASE_DO_DESENHO, useDigitacao } from '../lib/saudacao'
 import { Aviso } from '../ui/Aviso'
 import { BarraDeBaixo } from '../ui/BarraDeBaixo'
+import { Carregando } from '../ui/Carregando'
 import { Foto } from '../ui/Foto'
 
 type Props = {
@@ -117,8 +118,8 @@ export function Explorar({
 		<main className="flex h-full flex-col bg-surface">
 			<header className="shrink-0">
 				<div className="topo-seguro rounded-b-topo bg-green-soft">
-					<div className="relative h-58.5 overflow-hidden">
-						<div className="absolute top-2 left-6 flex w-5/12 flex-col gap-2">
+					<div className="relative min-h-58.5 overflow-hidden pb-12">
+						<div className="relative z-10 ml-6 flex w-5/12 flex-col gap-2 pt-2">
 							<Saudacao {...saudacao} />
 							<p className="font-medium text-ink-soft text-nota leading-aviso">
 								Imóveis da DW com parcela que cabe no bolso.
@@ -186,7 +187,7 @@ export function Explorar({
 					)}
 				</div>
 				<div className="flex flex-col gap-3.5 px-6 pb-6" aria-busy={!itens || undefined}>
-					{!itens && <p className="text-apoio text-ink-mute">Carregando os imóveis…</p>}
+					{!itens && <Carregando texto="Carregando os imóveis…" />}
 					{itens && visiveis.length === 0 && (
 						<p className="text-apoio text-ink-soft">
 							{buscando ? 'Nenhum imóvel neste bairro.' : 'Nenhum imóvel disponível agora. Volte em breve.'}

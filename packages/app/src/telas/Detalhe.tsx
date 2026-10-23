@@ -5,6 +5,7 @@ import { WHATSAPP_DA_DW } from '../lib/contato'
 import { formatarReais } from '../lib/dinheiro'
 import { textoDaFaixa } from '../lib/imovel'
 import { Botao } from '../ui/Botao'
+import { Carregando } from '../ui/Carregando'
 import { Foto } from '../ui/Foto'
 
 type Props = {
@@ -126,9 +127,7 @@ export function Detalhe({ empreendimento: e, faixa, aoVoltar, aoTerInteresse }: 
 					</div>
 				</>
 			) : (
-				<p aria-busy="true" className="px-6 pt-5.5 text-apoio text-ink-mute">
-					Carregando o imóvel…
-				</p>
+				<Carregando texto="Carregando o imóvel…" className="flex-1 justify-center" />
 			)}
 		</main>
 	)

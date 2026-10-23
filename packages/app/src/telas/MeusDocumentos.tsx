@@ -4,6 +4,7 @@ import { type AcaoDoItem, acaoDoItem, rotuloDoTipo, textoDaSituacao, tomDaSituac
 import { ESTADOS_CIVIS } from '../lib/estadoCivil'
 import { Botao, BotaoLink } from '../ui/Botao'
 import { CampoDeEscolha } from '../ui/CampoDeEscolha'
+import { Carregando } from '../ui/Carregando'
 import { ItemDeDocumento } from '../ui/ItemDeDocumento'
 import { LinhaDeErro } from '../ui/LinhaDeErro'
 import { Tela } from '../ui/Tela'
@@ -119,11 +120,7 @@ export function MeusDocumentos({
 				)}
 				{!estadoCivil && erroDoEstadoCivil && <LinhaDeErro>{erroDoEstadoCivil}</LinhaDeErro>}
 				{semSituacao}
-				{!itens && (
-					<p aria-busy="true" className="text-apoio text-ink-mute">
-						Carregando seus documentos…
-					</p>
-				)}
+				{!itens && <Carregando texto="Carregando seus documentos…" />}
 				{itens?.length === 0 && (
 					<p className="text-apoio text-ink-soft">Nada para enviar agora. Seu corretor avisa se precisar.</p>
 				)}
