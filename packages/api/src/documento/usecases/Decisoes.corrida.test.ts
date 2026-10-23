@@ -12,6 +12,7 @@ import { Jornada } from '@jornada/entities'
 import { EstadoJornada } from '@jornada/enums'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
+import { ConferirDocumentoDaPreAprovacao } from '@jornada/usecases/ConferirDocumentoDaPreAprovacao'
 import { DevolverDocumentoDaPreAprovacao } from '@jornada/usecases/DevolverDocumentoDaPreAprovacao'
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import { INSTANCE_REGISTRY as PRE_ANALISE_REGISTRY } from '@pre-analise/registry'
@@ -41,7 +42,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { AprovarDocumento } from './AprovarDocumento'
 import { DevolverDocumento } from './DevolverDocumento'
 
@@ -276,4 +277,100 @@ describe('corretor e correspondente da pré-análise no mesmo documento · Postg
 			expect(r.codigos).toEqual(['TRANSICAO_DE_DOCUMENTO_INVALIDA'])
 		}
 	})
+
+	/**
+	 * A renda que decide a leva é lida depois da trava do cliente (#297, "régua da decisão lida antes da trava"): o
+	 * corretor troca a renda para INFORMAL segurando o cliente (`DeclararRenda`, `FOR UPDATE`), a decisão do último
+	 * documento começa no meio e espera; depois do commit, ela vê a renda nova, que pede o extrato que a leva não tem.
+	 * Ler o cliente antes da trava liberaria a conta pela renda FORMAL de antes.
+	 */
+	describe('com o corretor trocando a renda para INFORMAL ao mesmo tempo', () => {
+		it('a aprovação do correspondente vê a renda nova: a jornada não vai a CONTA_LIBERADA', async () => {
+			const [rg, cc1, cc2, cr] = leva as [Documento, Documento, Documento, Documento]
+			await conferir([rg, cc2, cr])
+
+			const declarando = await rendaPorFora('INFORMAL')
+			const aprovar = codigoDe(
+				bed.resolve<AprovarDocumento>(AprovarDocumento).execute({ id: cc1.id.value }, correspondente),
+			)
+			expect(await alguemEsperando(declarando.pid)).toBe(true)
+			await declarando.commit()
+
+			expect(await aprovar).toBeNull()
+			const documento = await bed.resolve<DocumentoRepository>(DocumentoRepository).findById(cc1.id.value)
+			expect(documento?.situacao).toBe(SituacaoDocumento.APROVADO)
+			const jornada = await bed.resolve<JornadaRepository>(JornadaRepository).findByClienteId(CLIENTE_ID)
+			expect(jornada?.estado).toBe(EstadoJornada.EM_ANALISE)
+		})
+
+		it('a conferência do corretor vê a renda nova: o contracheque sai da leva e a jornada fica em análise', async () => {
+			const [rg, cc1, cc2, cr] = leva as [Documento, Documento, Documento, Documento]
+			await conferir([rg, cc2, cr])
+
+			const declarando = await rendaPorFora('INFORMAL')
+			const conferindo = codigoDe(
+				bed
+					.resolve<ConferirDocumentoDaPreAprovacao>(ConferirDocumentoDaPreAprovacao)
+					.execute({ id: cc1.id.value }, corretor),
+			)
+			expect(await alguemEsperando(declarando.pid)).toBe(true)
+			await declarando.commit()
+
+			expect(await conferindo).toBe('DOCUMENTO_FORA_DA_PRE_APROVACAO')
+			const jornada = await bed.resolve<JornadaRepository>(JornadaRepository).findByClienteId(CLIENTE_ID)
+			expect(jornada?.estado).toBe(EstadoJornada.EM_ANALISE)
+		})
+	})
 })
+
+/**
+ * Uma transação de fora que trava o cliente como o `DeclararRenda` (`FOR UPDATE`), troca a renda e só faz o commit
+ * quando o teste manda. Devolve o pid dela, para o teste esperar uma sessão parada **nela** (o banco de teste é
+ * dividido entre as frentes, cada uma no seu schema).
+ */
+async function rendaPorFora(rendaTipo: 'INFORMAL') {
+	let travou!: (pid: number) => void
+	const travada = new Promise<number>(r => {
+		travou = r
+	})
+	let liberar!: () => void
+	const portao = new Promise<void>(r => {
+		liberar = r
+	})
+	const transacao = db.transaction(async tx => {
+		await tx.execute(sql`select 1 from cliente where id = ${CLIENTE_ID} for update`)
+		await tx.update(clienteTable).set({ rendaTipo }).where(eq(clienteTable.id, CLIENTE_ID))
+		const { rows } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`)
+		travou(Number(rows[0]?.pid))
+		await portao
+	})
+	const pid = await travada
+	return {
+		pid,
+		commit: async () => {
+			liberar()
+			await transacao
+		},
+	}
+}
+
+/** Espera até alguma sessão estar parada numa trava da transação `pid` (o "começou no meio"). */
+const alguemEsperando = async (pid: number, timeoutMs = 3000): Promise<boolean> => {
+	const limite = Date.now() + timeoutMs
+	while (Date.now() < limite) {
+		const { rows } = await db.execute<{ bloqueados: number }>(sql`
+			select count(*)::int as bloqueados
+			from pg_stat_activity
+			where ${pid}::int = any(pg_blocking_pids(pid))
+		`)
+		if (Number(rows[0]?.bloqueados ?? 0) > 0) return true
+		await new Promise(r => setTimeout(r, 25))
+	}
+	return false
+}
+
+const codigoDe = (p: Promise<unknown>) =>
+	p.then(
+		() => null,
+		(erro: { code?: string }) => erro.code ?? String(erro),
+	)
