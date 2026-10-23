@@ -1014,6 +1014,10 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   do componente: tiles perto do limite passam a reprovar e entram na allowlist com a causa errada no `why`. Antes de
   exportar, compare o PNG novo com o da `main` fora da caixa do componente mudado, e diga a deriva no `why`. *#319
   (task 106-B), `qBToN` (180,120).*
+- **Export que lê uma fonte diferente da que a pessoa vê.** O export pelo MCP do app exportava o documento aberto no
+  app, não o `.pen` pedido, e gravou um alvo velho dizendo "✓" (18/10). O export pela CLI lê o `.pen` salvo em disco:
+  com o app aberto e uma edição não salva, o "✓" sai com o desenho antigo. Diga de onde o export lê, avise quando a
+  outra fonte está aberta, e o `✓` só com o arquivo novo gravado. *#347, `scripts/fidelity/pen.ts`.*
 
 ### 9. Celular e telas estreitas
 
@@ -1181,6 +1185,19 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   segura a trava sem sinal nenhum chegar: em 20/10 o e2e da 31-F ficou 18 minutos com a trava do 5437 e a fila
   inteira parou até o coordenador encerrar. Quem toma uma trava compartilhada põe um prazo no próprio processo, que
   encerra o filho e solta a trava, com teste de um comando que não termina. *#308, `packages/app/e2e/rodar.ts`.*
+- **Prazo que mata o shim e deixa o neto.** No Windows, uma CLI instalada pelo npm (`pen`, `playwright`) é um `.cmd`:
+  `Bun.spawn` passa por `cmd.exe`, e `proc.kill()` derruba só ele, enquanto o `node.exe` neto segue vivo segurando os
+  pipes (e o `await` dos pipes nunca termina). Quem encerra no prazo mata a árvore (`taskkill /PID <pid> /T /F`), com
+  teste de um `cmd /c node …` que não termina e a busca do neto depois. *#347, `scripts/fidelity/pen.ts` (`rodarCli`);
+  a conferir no `packages/app/e2e/rodar.ts`.*
+- **Porta configurável que cai numa porta fixa interceptada.** A porta do e2e passou a vir de variável, e a 3101 é a
+  da API de mentira que ~60 specs interceptam com `page.route('http://localhost:3101/**')`: com o site nela, a rota
+  captura a navegação do próprio site. A porta configurável recusa as portas fixas que os testes interceptam.
+  *#347, `packages/site/e2e/portas.ts`.*
+- **Código de saída que decide um lote cujo resultado é por item.** A CLI do pen sai 0 com um id inexistente e pode
+  sair ≠ 0 depois de gravar parte do lote; lançar pelo código antes de ler cada item perdia os prontos e o relatório
+  por item. O resultado sai por item (a linha do item e o arquivo novo), o código só decide quando nenhum item deu
+  certo, e o motivo de cada item não cita a falha de outro. *#347, `exportarPelaCli`.*
 
 ## Responder na PR
 
