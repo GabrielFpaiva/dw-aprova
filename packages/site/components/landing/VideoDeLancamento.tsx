@@ -7,6 +7,19 @@ export function deveAbrirSozinho({ visto, reduzirMovimento }: { visto: boolean; 
 	return !visto && !reduzirMovimento
 }
 
+/** `<source media>` dentro de `<video>` é ignorado pelos navegadores: a escolha é feita em JS, antes de abrir. */
+export function escolherFonte({
+	estreito,
+	vertical,
+	horizontal,
+}: {
+	estreito: boolean
+	vertical?: string
+	horizontal: string
+}) {
+	return estreito && vertical ? vertical : horizontal
+}
+
 type Props = { url?: string; verticalUrl?: string; legendaUrl?: string }
 
 /**
@@ -23,11 +36,20 @@ export function VideoDeLancamento({
 	const video = useRef<HTMLVideoElement>(null)
 	const [aberto, setAberto] = useState(false)
 	const [mudo, setMudo] = useState(true)
+	const [fonte, setFonte] = useState<string>()
 
 	const abrir = useCallback(() => {
+		if (!url) return
+		setFonte(
+			escolherFonte({
+				estreito: matchMedia('(max-width: 600px)').matches,
+				vertical: verticalUrl,
+				horizontal: url,
+			}),
+		)
 		setMudo(true)
 		setAberto(true)
-	}, [])
+	}, [url, verticalUrl])
 
 	useEffect(() => {
 		if (!url) return
@@ -44,12 +66,18 @@ export function VideoDeLancamento({
 		video.current?.play().catch(() => {})
 	}, [aberto])
 
+	// fechado: solta o arquivo carregado (sem `src`, `load()` zera a mídia)
+	useEffect(() => {
+		if (!fonte) video.current?.load()
+	}, [fonte])
+
 	if (!url) return null
 
 	const fechar = () => {
 		gravarVisto()
 		setAberto(false)
 		video.current?.pause()
+		setFonte(undefined)
 	}
 
 	return (
@@ -59,6 +87,7 @@ export function VideoDeLancamento({
 			</h2>
 			<video
 				ref={video}
+				src={fonte}
 				className="lp-video-player"
 				muted={mudo}
 				autoPlay
@@ -67,8 +96,6 @@ export function VideoDeLancamento({
 				preload={aberto ? 'auto' : 'none'}
 				onEnded={() => gravarVisto()}
 			>
-				{verticalUrl && <source src={verticalUrl} type="video/mp4" media="(max-width: 600px)" />}
-				<source src={url} type="video/mp4" />
 				{legendaUrl && <track kind="captions" src={legendaUrl} srcLang="pt-BR" label="Português" default />}
 			</video>
 			<div className="lp-video-barra">

@@ -1,13 +1,22 @@
 import { describe, expect, it } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { gravarVisto, lerVisto } from '@/lib/videoDeLancamento'
-import { deveAbrirSozinho, VideoDeLancamento } from './VideoDeLancamento'
+import { deveAbrirSozinho, escolherFonte, VideoDeLancamento } from './VideoDeLancamento'
 
 describe('VideoDeLancamento', () => {
 	it('deveAbrirSozinho só na primeira visita e sem movimento reduzido', () => {
 		expect(deveAbrirSozinho({ visto: false, reduzirMovimento: false })).toBe(true)
 		expect(deveAbrirSozinho({ visto: true, reduzirMovimento: false })).toBe(false)
 		expect(deveAbrirSozinho({ visto: false, reduzirMovimento: true })).toBe(false)
+	})
+
+	it('escolherFonte usa o vertical só se estreito e se existir', () => {
+		const h = 'h.mp4'
+		const v = 'v.mp4'
+		expect(escolherFonte({ estreito: true, vertical: v, horizontal: h })).toBe(v)
+		expect(escolherFonte({ estreito: false, vertical: v, horizontal: h })).toBe(h)
+		expect(escolherFonte({ estreito: true, horizontal: h })).toBe(h)
+		expect(escolherFonte({ estreito: false, horizontal: h })).toBe(h)
 	})
 
 	it('flag: grava, lê e não quebra se o storage lança', () => {
@@ -51,7 +60,9 @@ describe('VideoDeLancamento', () => {
 		expect(html).toContain('preload="none"')
 		expect(html).toContain('<track kind="captions"')
 		expect(html).toContain('default')
-		expect(html).toContain('media="(max-width: 600px)"')
+		expect(html).not.toContain('<source')
+		expect(html).not.toContain('v.test/a.mp4')
+		expect(html).not.toContain('v.test/v.mp4')
 		expect(html).toContain('Ligar som')
 		expect(html).toContain('aria-label="Fechar vídeo"')
 	})

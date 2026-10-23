@@ -1359,6 +1359,6 @@ html.js-motion .lp-grade[data-mv]:not([data-revelado]) .imovel-foto-img {
 .lp-hero-video {
 	min-height: 48px;
 	background: none;
-	color: #fff;
+	color: var(--color-surface);
 	text-decoration: underline;
 }
