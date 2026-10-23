@@ -9,16 +9,16 @@ import {
 	instalar,
 	limparInstalacao,
 	PainelDeInstalar,
+	pedidoDeInstalar,
 } from './InstalarNoCelular'
 
 afterEach(limparInstalacao)
 
-const aberto = { busca: '?instalar=1', standalone: false, dispensado: false }
+const aberto = { pedido: true, standalone: false, dispensado: false }
 
 describe('deveMostrarInstalar', () => {
 	it('sem ?instalar=1 não mostra', () => {
-		expect(deveMostrarInstalar({ ...aberto, busca: '' })).toBe(false)
-		expect(deveMostrarInstalar({ ...aberto, busca: '?instalar=0' })).toBe(false)
+		expect(deveMostrarInstalar({ ...aberto, pedido: false })).toBe(false)
 	})
 	it('em standalone não mostra', () => {
 		expect(deveMostrarInstalar({ ...aberto, standalone: true })).toBe(false)
@@ -66,10 +66,24 @@ describe('PainelDeInstalar', () => {
 	it('ehIphone reconhece o UA', () => {
 		expect(ehIphone('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)')).toBe(true)
 		expect(ehIphone('Mozilla/5.0 (Linux; Android 14) Chrome/120')).toBe(false)
+		const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15'
+		expect(ehIphone(mac, 5)).toBe(true)
+		expect(ehIphone(mac, 0)).toBe(false)
+		expect(ehIphone(mac)).toBe(false)
 	})
 })
 
 describe('captura do beforeinstallprompt', () => {
+	it('o ?instalar=1 da abertura sobrevive ao redirect que apaga a busca', () => {
+		const alvo = Object.assign(new EventTarget(), { location: { search: '?instalar=1' } })
+		const desfazer = capturarInstalacao(alvo as unknown as Window)
+		alvo.location.search = '' // a rota `/` redireciona e a busca some
+		expect(pedidoDeInstalar()).toBe(true)
+		desfazer()
+		const outro = Object.assign(new EventTarget(), { location: { search: '?c=1' } })
+		capturarInstalacao(outro as unknown as Window)()
+		expect(pedidoDeInstalar()).toBe(false)
+	})
 	it('o evento disparado antes de montar continua oferecido', () => {
 		const alvo = new EventTarget()
 		const desfazer = capturarInstalacao(alvo as unknown as Window)
@@ -113,6 +127,7 @@ describe('instalar com prompt rejeitado', () => {
 		alvo.dispatchEvent(
 			Object.assign(new Event('beforeinstallprompt'), { prompt: async () => Promise.reject(new Error('x')) }),
 		)
+		expect(eventoGuardado()).not.toBeNull()
 		await instalar(eventoGuardado() as never)
 		expect(eventoGuardado()).toBeNull()
 		desfazer()

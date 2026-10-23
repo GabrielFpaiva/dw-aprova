@@ -10,6 +10,9 @@ export type EventoDeInstalar = { prompt: () => Promise<unknown>; userChoice?: Pr
 
 // O Chrome pode disparar o evento antes do React montar: o módulo o guarda desde o `main.tsx`.
 let guardado: EventoDeInstalar | null = null
+// `/?instalar=1` cai em `/` e a rota redireciona (a busca some): o pedido é lido uma vez, na abertura.
+let pedido = false
+export const pedidoDeInstalar = () => pedido
 const ouvintes = new Set<() => void>()
 const avisar = () => {
 	for (const o of ouvintes) o()
@@ -19,6 +22,7 @@ export const limparInstalacao = () => {
 	avisar()
 }
 export function capturarInstalacao(alvo: Window): () => void {
+	pedido = new URLSearchParams(alvo.location?.search ?? '').get('instalar') === '1'
 	const aoEvento = (e: Event) => {
 		e.preventDefault()
 		guardado = e as unknown as EventoDeInstalar
@@ -49,12 +53,17 @@ export async function instalar(evento: EventoDeInstalar) {
 	}
 }
 
-export function ehIphone(userAgent: string): boolean {
-	return /iPhone|iPad|iPod/i.test(userAgent)
+export function ehIphone(userAgent: string, maxTouchPoints = 0): boolean {
+	// iPadOS 13+ se apresenta como Macintosh
+	return /iPhone|iPad|iPod/i.test(userAgent) || (/Macintosh/i.test(userAgent) && maxTouchPoints > 1)
 }
 
-export function deveMostrarInstalar(e: { busca: string; standalone: boolean; dispensado: boolean }): boolean {
-	return new URLSearchParams(e.busca).get('instalar') === '1' && !e.standalone && !e.dispensado
+export function deveMostrarInstalar(e: {
+	pedido: boolean
+	standalone: boolean
+	dispensado: boolean
+}): boolean {
+	return e.pedido && !e.standalone && !e.dispensado
 }
 
 const lerDispensado = () => {
@@ -117,14 +126,14 @@ export function PainelDeInstalar({
 /** Aparece só com `?instalar=1` (o link da landing): o `beforeinstallprompt` só dispara na origem do app. */
 export function InstalarNoCelular() {
 	const [aberto] = useState(() =>
-		deveMostrarInstalar({ busca: location.search, standalone: estaInstalado(), dispensado: lerDispensado() }),
+		deveMostrarInstalar({ pedido, standalone: estaInstalado(), dispensado: lerDispensado() }),
 	)
 	const [oculto, setOculto] = useState(false)
 	const evento = useSyncExternalStore(assinar, eventoGuardado)
 	if (!aberto || oculto) return null
 	return (
 		<PainelDeInstalar
-			iphone={ehIphone(navigator.userAgent)}
+			iphone={ehIphone(navigator.userAgent, navigator.maxTouchPoints)}
 			evento={evento}
 			aoInstalar={() => evento && void instalar(evento)}
 			aoDispensar={() => {
