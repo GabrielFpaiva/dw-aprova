@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 mock.module('next/navigation', () => ({ usePathname: () => '/dwhub', useRouter: () => ({}) }))
+const { documentosDaPreAnalise } = await import('@/lib/hub/preAprovacao')
 const { Padrao } = await import('./VisaoGeral.stories')
 const { VisaoGeral } = await import('./VisaoGeral')
 
@@ -107,6 +108,47 @@ describe('hub · C01 links repetidos dizem de quem são', () => {
 			/>,
 		)
 		expect(nomesDosLinks(html)).toEqual(expect.arrayContaining(['Contracheque: Ana', 'Contracheque: Bruno']))
+	})
+
+	it('pré-análises: dois contracheques aguardando do mesmo cliente têm nomes diferentes, como no bloco da pré-aprovação', () => {
+		const nomesDaAna = (html: string) => nomesDosLinks(html).filter(n => n.endsWith(': Ana'))
+		const ana = (documentos: { id: string; tipo: string; situacao: 'AGUARDANDO_REVISAO' | 'DEVOLVIDO' }[]) =>
+			renderToStaticMarkup(
+				<VisaoGeral
+					{...base}
+					preAnalises={[
+						{
+							clienteId: 'c1',
+							cliente: 'Ana',
+							haQuanto: 'há 1 dia',
+							aguardando: documentos.length,
+							documentos: documentosDaPreAnalise(documentos).map(({ documento: d, nome }) => ({
+								id: d.id,
+								nome: nome ?? d.tipo,
+								href: `/dwhub/documentos/${d.id}`,
+							})),
+						},
+					]}
+				/>,
+			)
+		// a API manda do envio mais antigo ao mais recente
+		const antigo = { id: 'd1', tipo: 'CONTRACHEQUE', situacao: 'AGUARDANDO_REVISAO' as const }
+		const recente = { id: 'd2', tipo: 'CONTRACHEQUE', situacao: 'AGUARDANDO_REVISAO' as const }
+		expect(nomesDaAna(ana([antigo, recente]))).toEqual([
+			'Contracheque anterior: Ana',
+			'Contracheque mais recente: Ana',
+		])
+		const html = ana([antigo, recente])
+		expect(html).toMatch(/<a[^>]*href="\/dwhub\/documentos\/d1"[^>]*>Contracheque anterior<\/a>/)
+		expect(html).toMatch(/<a[^>]*href="\/dwhub\/documentos\/d2"[^>]*>Contracheque mais recente<\/a>/)
+		// um só, ou o outro devolvido: sem ambiguidade, o nome de sempre
+		expect(nomesDaAna(ana([recente]))).toEqual(['Contracheque: Ana'])
+		expect(nomesDaAna(ana([{ ...antigo, situacao: 'DEVOLVIDO' }, recente]))).toEqual(['Contracheque: Ana'])
+		expect(
+			nomesDaAna(
+				ana([antigo, recente, { id: 'd3', tipo: 'EXTRATO_BANCARIO', situacao: 'AGUARDANDO_REVISAO' }]),
+			),
+		).toEqual(['Contracheque anterior: Ana', 'Contracheque mais recente: Ana', 'Extrato bancário: Ana'])
 	})
 
 	it('sua fila: a ação de cada processo leva o nome do cliente', () => {

@@ -6,7 +6,7 @@ import { rotuloDaOrigem } from '@/lib/hub/cadastroDeLead'
 import { ESQUELETO_DA_TELA } from '@/lib/hub/esqueleto'
 import { caminhoComFiltros, lerId, opcoesDaLeitura } from '@/lib/hub/filtrosNaUrl'
 import { duracaoDesde, esperaDesde } from '@/lib/hub/formatar'
-import { NOME as NOME_DA_PRE_APROVACAO } from '@/lib/hub/preAprovacao'
+import { documentosDaPreAnalise } from '@/lib/hub/preAprovacao'
 import { rotuloDaTriagem } from '@/lib/hub/triagem'
 import { useFiltrosNaUrl } from '@/lib/hub/useFiltrosNaUrl'
 import { ErroFlutuante } from '../../AvisoFlutuante'
@@ -184,13 +184,11 @@ export function VisaoGeralCorrespondenteConectada({ iniciais, nome }: { iniciais
 					cliente: p.cliente,
 					haQuanto: esperaDesde(p.abertaEm, agora),
 					aguardando: p.aguardando,
-					documentos: p.documentos
-						.filter(d => d.situacao === 'AGUARDANDO_REVISAO')
-						.map(d => ({
-							id: d.id,
-							nome: NOME_DA_PRE_APROVACAO[d.tipo] ?? NOME_DO_DOCUMENTO[d.tipo] ?? d.tipo,
-							href: `/dwhub/documentos/${d.id}`,
-						})),
+					documentos: documentosDaPreAnalise(p.documentos).map(({ documento: d, nome }) => ({
+						id: d.id,
+						nome: nome ?? NOME_DO_DOCUMENTO[d.tipo] ?? d.tipo,
+						href: `/dwhub/documentos/${d.id}`,
+					})),
 				}))}
 				triagens={paraTriar.map(t => ({
 					id: t.id,

@@ -112,6 +112,31 @@ export const NOME: Record<string, string> = {
 	COMPROVANTE_RESIDENCIA: 'Comprovante de residência',
 }
 
+/**
+ * O nome do pen do documento. Com mais de um contracheque, o `maisRecente` os distingue ("mais recente" e "anterior"):
+ * a regra do bloco da pré-aprovação e da C01 do correspondente. Tipo que o pen não conhece: `undefined`.
+ */
+function nomeDoDocumento(tipo: string, doTipo: number, maisRecente: boolean): string | undefined {
+	if (tipo === 'CONTRACHEQUE' && doTipo > 1)
+		return maisRecente ? 'Contracheque mais recente' : 'Contracheque anterior'
+	return NOME[tipo]
+}
+
+/**
+ * Os documentos que a C01 do correspondente lista de um cliente: só os aguardando, com o nome do pen (`nome` fica
+ * `undefined` no tipo que o pen não conhece, para quem chama escolher). A API manda do envio mais antigo ao mais
+ * recente, então o último do tipo é o mais recente.
+ */
+export function documentosDaPreAnalise<D extends { tipo: string; situacao: string }>(
+	documentos: D[],
+): { documento: D; nome: string | undefined }[] {
+	const aguardando = documentos.filter(d => d.situacao === 'AGUARDANDO_REVISAO')
+	return aguardando.map(documento => {
+		const doTipo = aguardando.filter(x => x.tipo === documento.tipo)
+		return { documento, nome: nomeDoDocumento(documento.tipo, doTipo.length, doTipo.at(-1) === documento) }
+	})
+}
+
 export interface LinhaDaPreAprovacao {
 	id: string
 	tipo: string
@@ -147,12 +172,7 @@ export function linhasDaPreAprovacao(l: PreAprovacaoLida): LinhaDaPreAprovacao[]
 	)
 	return ordenados.map(d => {
 		const doTipo = ordenados.filter(x => x.tipo === d.tipo)
-		const nome =
-			d.tipo === 'CONTRACHEQUE' && doTipo.length > 1
-				? doTipo[0] === d
-					? 'Contracheque mais recente'
-					: 'Contracheque anterior'
-				: (NOME[d.tipo] ?? d.tipo)
+		const nome = nomeDoDocumento(d.tipo, doTipo.length, doTipo[0] === d) ?? d.tipo
 		const devolvido = d.situacao === 'DEVOLVIDO'
 		const detalhe = devolvido
 			? `Devolvido: ${noMeioDaFrase(d.motivoDevolucao ?? 'sem motivo')}. O cliente reenvia pelo app.`
