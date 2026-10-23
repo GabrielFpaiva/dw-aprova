@@ -603,6 +603,18 @@ describe('hub · detalhe de um evento da auditoria (A12.1)', () => {
 		).toEqual(['Em negociação', 'Não', '—', '—', '12', 'Um, Dois'])
 	})
 
+	/** Task 106.5, E-3b: a atribuição do Gerente tem título, e os `dados` dizem a quem o acesso foi dado. */
+	it('a atribuição da pré-análise órfã se lê com título e com o acesso dado', () => {
+		const X = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+		expect(leituraDaAcao('atribuir_pre_analise').titulo).toBe('Pré-análise atribuída pelo Gerente')
+		expect(
+			paresDoEvento({
+				entidade: 'pre_analise',
+				dados: { preAnalise: { correspondenteAntes: null, correspondenteDepois: X } },
+			}),
+		).toEqual([{ rotulo: 'Pré-análise', valor: 'acesso dado a 3f1a9c62…', inteiro: X }])
+	})
+
 	/** Task 106.5, E-12: quem tinha e quem ficou com o acesso da pré-análise, em português e não em JSON. */
 	it('a troca da pré-análise se lê pelo acesso: dado, encerrado, trocado, mantido e órfã', () => {
 		const X = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'

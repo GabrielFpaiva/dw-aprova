@@ -28,6 +28,7 @@ import {
 import { mensagemDeAbrirNegociacao } from './negociacaoDoCliente'
 import { mensagemDaNovaNegociacao } from './novaNegociacao'
 import { mensagemDoPedidoDeAcesso } from './pedidoDeAcesso'
+import { mensagemDeAtribuirPreAnalise } from './preAnaliseOrfa'
 import { mensagemDoErroDoRetorno } from './retornoDoProcesso'
 import { mensagemDoErroAoSalvar, mensagemDoErroDoPdf } from './simulacao'
 import { mensagemDoErroDaTriagem } from './triagem'
@@ -64,6 +65,7 @@ const MAPAS: [string, (erro: unknown) => string][] = [
 	['ler o PDF da simulação (C04)', mensagemDoErroDoPdf],
 	['triagem', mensagemDoErroDaTriagem],
 	['pedido do titular (A16)', mensagemDoErroDoPedido],
+	['atribuir a pré-análise órfã (B16)', erro => mensagemDeAtribuirPreAnalise(erro)],
 ]
 
 describe('hub · o texto geral de uma ação', () => {

@@ -68,6 +68,7 @@ import {
 	PASSOS_DA_JORNADA,
 	PASSOS_OPCIONAIS,
 	type PassoLido,
+	type PreAnaliseOrfaLida,
 	type ProcessoDoCorrespondenteLido,
 	type RecorteDaAba,
 	type RecorteDaBusca,
@@ -727,6 +728,29 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					`)
 				).rows
 
+		// A órfã (task 106.5, E-3b): só o Gerente atribui, então o corretor (`corretorId`) não a lê
+		const [orfa] = corretorId
+			? []
+			: (
+					await db.execute<{ id: string }>(sql`
+						select id from pre_analise
+						where cliente_id = ${id} and encerrada_em is null and correspondente_id is null
+					`)
+				).rows
+		const preAnaliseOrfa: PreAnaliseOrfaLida | null = orfa
+			? {
+					id: orfa.id,
+					// os ativos com o papel, a régua da recusa da atribuição; o indisponível também
+					correspondentes: (
+						await db.execute<PreAnaliseOrfaLida['correspondentes'][number]>(sql`
+							select id, nome, disponivel from usuario
+							where ativo and papel = 'CORRESPONDENTE'
+							order by nome, id
+						`)
+					).rows,
+				}
+			: null
+
 		return {
 			cliente: {
 				id: base.id,
@@ -759,6 +783,7 @@ export class DrizzleLeiturasDoHub extends LeiturasDoHub {
 					}
 				: null,
 			negociacaoDeOutroCorretor: deOutro ? { unidade: deOutro.unidade } : null,
+			preAnaliseOrfa,
 		}
 	}
 

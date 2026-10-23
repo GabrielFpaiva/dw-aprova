@@ -3790,6 +3790,38 @@ button.dwhub-painel-acao:disabled {
 	padding-top: 79px;
 }
 
+/* B16.2 · Atribuir a pré-análise (s9YuJ): o diálogo sobre o painel da órfã */
+.dwhub-fundo-escurecido[data-topo="430"] {
+	padding-top: 430px;
+}
+
+/* B16.1 · o cabeçalho do painel da órfã (DPZJc): título e motivo a 4 */
+[data-slot="pre-analise-orfa"] .dwhub-painel-copy {
+	gap: 4px;
+}
+
+/* B16.1 · os correspondentes da pré-análise órfã (fd1dS): linhas de 64, e o selo "Indisponível" na ponta */
+[data-slot="correspondentes-da-pre-analise"] {
+	gap: var(--espaco-2);
+	padding: var(--espaco-10);
+}
+
+[data-slot="correspondentes-da-pre-analise"] .dwhub-opcao {
+	height: 64px;
+	font-size: var(--texto-4);
+	font-weight: 700;
+}
+
+[data-slot="correspondentes-da-pre-analise"] .dwhub-opcao-marca {
+	width: 22px;
+	height: 22px;
+	border-radius: 11px;
+}
+
+[data-slot="correspondentes-da-pre-analise"] .dwhub-selo {
+	margin-left: auto;
+}
+
 .dwhub-dado dd[data-tom="apagado"] {
 	color: var(--text-muted);
 }

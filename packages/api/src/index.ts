@@ -44,6 +44,7 @@ import { rotasExternas as negociacaoExterno, rotasInternas as negociacaoInterno 
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import { rotasInternas as notificacaoInterno } from '@notificacao/handlers'
 import { INSTANCE_REGISTRY as NOTIFICACAO_REGISTRY } from '@notificacao/registry'
+import { rotasInternas as preAnaliseInterno } from '@pre-analise/handlers'
 import { INSTANCE_REGISTRY as PRE_ANALISE_REGISTRY } from '@pre-analise/registry'
 import { rotasInternas as regraInterno } from '@regra/handlers'
 import { INSTANCE_REGISTRY as REGRA_REGISTRY } from '@regra/registry'
@@ -128,6 +129,7 @@ const app = createApp(
 		notificacaoInterno,
 		regraInterno,
 		rotinaInterno,
+		preAnaliseInterno,
 	],
 	{ origens, versao: () => lerVersao(pool) },
 )

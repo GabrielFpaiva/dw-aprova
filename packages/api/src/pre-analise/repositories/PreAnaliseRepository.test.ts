@@ -56,6 +56,16 @@ for (const modo of ['mock', 'integration'] as TestMode[]) {
 			expect(await repo.findDoCliente(await cliente())).toBeNull()
 		})
 
+		it('findByIdForUpdate lê pelo id da pré-análise, com trava; o id que não existe volta nulo', async () => {
+			const pa = PreAnalise.abrir({ clienteId: await cliente(), correspondenteId: null, agora: dias(1) })
+			await repo.save(pa)
+			await repo.save(PreAnalise.abrir({ clienteId: await cliente(), correspondenteId: X, agora: dias(1) }))
+
+			const travada = await db.transaction(tx => repo.findByIdForUpdate(pa.id.value, tx))
+			expect(travada?.toProps()).toEqual(pa.toProps())
+			expect(await db.transaction(tx => repo.findByIdForUpdate(crypto.randomUUID(), tx))).toBeNull()
+		})
+
 		it('save grava as transições sobre a mesma linha', async () => {
 			const c = await cliente()
 			const pa = PreAnalise.abrir({ clienteId: c, correspondenteId: X, agora: dias(1) })

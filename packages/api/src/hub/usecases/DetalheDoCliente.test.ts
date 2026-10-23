@@ -5,6 +5,8 @@ import { EstadoCivil } from '@cliente/enums'
 import { PreferenciaAndar } from '@estoque/enums'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { EstadoInteresse } from '@interesse/enums'
+import { PreAnalise } from '@pre-analise/entities'
+import { DrizzlePreAnaliseRepository } from '@pre-analise/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import {
@@ -20,6 +22,7 @@ import {
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	criarCliente,
+	criarCorrespondente,
 	criarDocumento,
 	criarEmpreendimento,
 	criarEvento,
@@ -729,6 +732,59 @@ describe('hub · A04 cliente, jornada única', () => {
 					{ ...base, id: 'b', empreendimentoId: 'e2' },
 				]),
 			).toEqual({ id: 'b', empreendimentoId: 'e2', preferenciaAndar: null })
+		})
+	})
+
+	/**
+	 * Task 106.5, E-3b: a B16 do Gerente mostra a pré-análise órfã, com os correspondentes ativos para atribuir (o
+	 * indisponível vem marcado: é escolha do Gerente). A chave sai pela saída validada do usecase: o `z.object` a
+	 * descartaria se o `outputSchema` não a declarasse.
+	 */
+	describe('preAnaliseOrfa', () => {
+		const repo = new DrizzlePreAnaliseRepository()
+		const abrir = async (clienteId: string, correspondenteId: string | null, encerrada = false) => {
+			const pa = PreAnalise.abrir({ clienteId, correspondenteId, agora: em('20') })
+			if (encerrada) pa.encerrar(em('21'))
+			await repo.save(pa)
+			return pa
+		}
+
+		it('a órfã aberta traz o id e os correspondentes ativos, por nome, com a disponibilidade', async () => {
+			const c = await criarCliente({ corretorId: CORRETOR_ID })
+			const bia = await criarCorrespondente({ nome: 'Beatriz Lima', disponivel: false })
+			await criarCorrespondente({ nome: 'Antônio Inativo', ativo: false })
+			const pa = await abrir(c.id, null)
+
+			const { preAnaliseOrfa } = await ler(c.id)
+
+			expect(preAnaliseOrfa).toEqual({
+				id: pa.id.value,
+				correspondentes: [
+					{ id: bia.id, nome: 'Beatriz Lima', disponivel: false },
+					{ id: CORRESPONDENTE_ID, nome: 'Correspondente de Teste', disponivel: true },
+				],
+			})
+		})
+
+		it('a atribuída, a encerrada e o cliente sem pré-análise dão nulo', async () => {
+			const atribuida = await criarCliente({ corretorId: CORRETOR_ID })
+			const encerrada = await criarCliente({ corretorId: CORRETOR_ID })
+			const sem = await criarCliente({ corretorId: CORRETOR_ID })
+			await abrir(atribuida.id, CORRESPONDENTE_ID)
+			await abrir(encerrada.id, null, true)
+
+			expect((await ler(atribuida.id)).preAnaliseOrfa).toBeNull()
+			expect((await ler(encerrada.id)).preAnaliseOrfa).toBeNull()
+			expect((await ler(sem.id)).preAnaliseOrfa).toBeNull()
+		})
+
+		it('o corretor da carteira não recebe a órfã: atribuir é do Gerente', async () => {
+			const c = await criarCliente({ corretorId: CORRETOR_ID })
+			await abrir(c.id, null)
+
+			const lido = await bed.resolve<DetalheDoCliente>(DetalheDoCliente).execute({ id: c.id }, corretor)
+
+			expect(lido.preAnaliseOrfa).toBeNull()
 		})
 	})
 })

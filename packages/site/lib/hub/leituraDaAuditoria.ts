@@ -111,6 +111,8 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 		titulo: 'Documentos mandados para a pré-aprovação no app',
 		tipo: 'DOCUMENTO_ANEXADO',
 	},
+	// a pré-análise órfã que o Gerente deu a um correspondente (task 106.5, E-3b); os `dados.preAnalise` dizem a quem
+	atribuir_pre_analise: { titulo: 'Pré-análise atribuída pelo Gerente', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	recusar_pre_aprovacao: { titulo: 'Pré-aprovação recusada', tipo: 'ACESSO_NEGADO' },
 	// a revisão do corretor na pré-aprovação do app: conferir não aprova (o correspondente aprova depois, #297)
 	conferir_documento_da_pre_aprovacao: {

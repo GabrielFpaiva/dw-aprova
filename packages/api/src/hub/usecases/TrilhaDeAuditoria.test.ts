@@ -238,6 +238,16 @@ describe('hub · A12 auditoria', () => {
 			expect(tela.total).toBe(3)
 		})
 
+		/** Task 106.5, E-3b: a atribuição da pré-análise dá acesso aos documentos do onboarding, e entra em Documentos. */
+		it('Documentos inclui a atribuição da pré-análise', async () => {
+			await criarEvento({ acao: 'atribuir_pre_analise', entidade: 'pre_analise', em: diasAtras(1, AGORA) })
+			await criarEvento({ acao: 'abrir_lead', entidade: 'lead', em: diasAtras(1, AGORA) })
+
+			expect((await ler({ categoria: 'DOCUMENTOS' })).eventos.map(e => e.acao)).toEqual([
+				'atribuir_pre_analise',
+			])
+		})
+
 		it('a busca acha pelo cliente (nome ou CPF) ou pela unidade', async () => {
 			const ana = await criarCliente({ nome: 'Ana Paula Santos', cpf: '52998224725' })
 			const emp = await criarEmpreendimento({ nome: 'Reserva do Vale' })

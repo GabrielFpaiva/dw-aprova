@@ -132,6 +132,11 @@ export const DADOS_POR_ACAO = {
 	 * reavalia a pré-análise e por isso não leva `preAnalise` (task 106.5).
 	 */
 	enviar_para_analise: z.object({ repetida: z.boolean(), preAnalise: TROCA_DA_PRE_ANALISE.optional() }),
+	/**
+	 * O Gerente atribuiu à mão a pré-análise órfã (task 106.5, E-3b): de ninguém ao correspondente escolhido. A entidade
+	 * do evento é a `pre_analise`.
+	 */
+	atribuir_pre_analise: z.object({ preAnalise: TROCA_DA_PRE_ANALISE }),
 	informar_renda: z.object({
 		de: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }).nullable(),
 		para: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }),

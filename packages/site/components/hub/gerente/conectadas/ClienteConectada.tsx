@@ -32,10 +32,18 @@ import {
 	type PedidoDeAbrirDireto,
 	textoSemReleitura,
 } from '@/lib/hub/negociacaoDoCliente'
+import {
+	atribuirPreAnalise,
+	correspondenteEscolhido,
+	type DesfechoDaAtribuicao,
+	mensagemDeAtribuirPreAnalise,
+	type PreAnaliseOrfaLida,
+} from '@/lib/hub/preAnaliseOrfa'
 import { imovelDoCliente } from '@/lib/hub/preferenciaDeAndar'
 import { type LeituraParaProximoPasso, proximoPasso } from '@/lib/hub/proximoPasso'
 import { useAcao } from '@/lib/hub/useAcao'
 import { useAvisar } from '../../AvisoDoHub'
+import { ErroFlutuante } from '../../AvisoFlutuante'
 import { DocumentosConectada } from '../../corretor/conectadas/DocumentosConectada'
 import { NegociacaoDoCorretorConectada } from '../../corretor/conectadas/NegociacaoConectada'
 import { NAVBAR_DO_CORRETOR } from '../../corretor/conectadas/navbar'
@@ -45,6 +53,7 @@ import { EstadoDaTela } from '../../EstadoDaTela'
 import { type EtapaCliente, etapaDoCliente, rotuloNoCabecalho } from '../../etapas'
 import { LinkDeAcao } from '../../LinkDeAcao'
 import { type AbaCliente, Cliente, type ClienteProps } from '../Cliente'
+import { DialogoDeAtribuirPreAnalise } from '../DialogoDeAtribuirPreAnalise'
 import { NAVBAR_DO_GERENTE } from '../navbar'
 import { HistoricoConectada, InteressesDoClienteConectada, VisitasConectada } from './AbasDeLeituraConectadas'
 import { NOME_DO_DOCUMENTO } from './documentos'
@@ -114,6 +123,11 @@ interface DetalheLido {
 	negociacaoCancelada?: NegociacaoCanceladaLida | null
 	/** A que conta, com o corretor antigo e fora do alcance de quem lê; a API de antes não manda. */
 	negociacaoDeOutroCorretor?: { unidade: string } | null
+	/**
+	 * A pré-análise órfã, com os correspondentes a quem o Gerente a atribui (task 106.5, E-3b). Sinal de presença: a API
+	 * de antes não manda a chave, e sem ela (ou nula) não há painel.
+	 */
+	preAnaliseOrfa?: PreAnaliseOrfaLida | null
 }
 
 /** Como a situação da unidade se lê do ponto de vista deste cliente. */
@@ -341,6 +355,32 @@ export function ClienteConectada({
 		if (passaAEsperarPreAprovacao && devolverFocoAoPasso.current && document.activeElement === document.body)
 			tituloDoPasso.current?.focus({ preventScroll: true })
 	}, [passaAEsperarPreAprovacao])
+	/**
+	 * A pré-análise órfã (task 106.5, E-3b): a escolha no painel, a confirmação no diálogo. O PUT relê a B16 antes de o
+	 * diálogo fechar (atribuída, o painel some); a recusa terminal e a falha depois do commit relêem, fecham e deixam o
+	 * texto sobre a tela; o resto fica no diálogo (`atribuirPreAnalise`).
+	 */
+	const atribuicao = useAcao(mensagemDeAtribuirPreAnalise)
+	const [escolhaDaPreAnalise, setEscolhaDaPreAnalise] = useState<string | null>(null)
+	const [confirmandoAtribuicao, setConfirmandoAtribuicao] = useState(false)
+	const [erroDaAtribuicao, setErroDaAtribuicao] = useState<string | undefined>()
+	const orfa = !doCorretor && leitura.estado === 'pronta' ? (leitura.dados.preAnaliseOrfa ?? null) : null
+	const escolhidoNaOrfa = orfa ? correspondenteEscolhido(orfa.correspondentes, escolhaDaPreAnalise) : null
+	const nomeDoEscolhido = orfa?.correspondentes.find(c => c.id === escolhidoNaOrfa)?.nome
+	async function confirmarAtribuicao() {
+		if (!orfa || !escolhidoNaOrfa) return
+		let desfecho: DesfechoDaAtribuicao | undefined
+		const concluiu = await atribuicao.executar('atribuir', async () => {
+			desfecho = await atribuirPreAnalise(orfa.id, escolhidoNaOrfa, {
+				chamar: (caminho, corpo) => chamarApi(caminho, { metodo: 'PUT', corpo }),
+				reler: leitura.recarregarComResultado,
+			})
+		})
+		// o resto (rede, 5xx) fica no diálogo, com o erro do `useAcao`
+		if (!concluiu || !desfecho) return
+		setConfirmandoAtribuicao(false)
+		if (desfecho.tipo === 'FECHA') setErroDaAtribuicao(desfecho.texto)
+	}
 	const navbar = {
 		ativa: 'clientes' as const,
 		iniciais,
@@ -635,6 +675,20 @@ export function ClienteConectada({
 				esperaPreAprovacao={esperaPreAprovacao}
 				// só o cliente do app que espera a pré-aprovação tem o bloco (em análise ou recusada): o do Hub não lê nada
 				preAprovacao={esperaPreAprovacao ? <PreAprovacaoConectada clienteId={id} /> : undefined}
+				preAnaliseOrfa={
+					orfa
+						? {
+								correspondentes: orfa.correspondentes,
+								escolhido: escolhidoNaOrfa,
+								aoEscolher: setEscolhaDaPreAnalise,
+								aoAtribuir: () => {
+									atribuicao.limparErro()
+									setErroDaAtribuicao(undefined)
+									setConfirmandoAtribuicao(true)
+								},
+							}
+						: undefined
+				}
 				aoAbrirNegociacao={doCorretor ? iniciarNegociacao : undefined}
 				aoRegistrarInteresse={destinoDoInteresse ? () => navegar(destinoDoInteresse) : undefined}
 				aoEditarContato={() => {
@@ -688,6 +742,21 @@ export function ClienteConectada({
 					aoSalvar={salvarContato}
 				/>
 			)}
+			{confirmandoAtribuicao && orfa && nomeDoEscolhido ? (
+				<DialogoDeAtribuirPreAnalise
+					correspondente={nomeDoEscolhido}
+					cliente={cliente.nome}
+					enviando={atribuicao.ocupada === 'atribuir'}
+					erro={atribuicao.erro}
+					aoCancelar={() => setConfirmandoAtribuicao(false)}
+					aoConfirmar={() => void confirmarAtribuicao()}
+					// atribuída, o painel some com o "Atribuir" que abriu o diálogo: o foco vai à aba ativa
+					focoDeRetorno={() =>
+						document.querySelector<HTMLElement>('.dwhub-abas-lista [role="tab"][aria-selected="true"]')
+					}
+				/>
+			) : null}
+			<ErroFlutuante texto={erroDaAtribuicao} />
 		</>
 	)
 }

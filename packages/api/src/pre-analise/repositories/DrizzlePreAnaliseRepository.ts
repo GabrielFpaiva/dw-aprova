@@ -35,6 +35,11 @@ export class DrizzlePreAnaliseRepository extends PreAnaliseRepository {
 		return row ? entidade(row) : null
 	}
 
+	async findByIdForUpdate(id: string, tx: Transaction): Promise<PreAnalise | null> {
+		const [row] = await tx.select().from(tabela).where(eq(tabela.id, id)).limit(1).for('update')
+		return row ? entidade(row) : null
+	}
+
 	async findAbertasDoCorrespondente(correspondenteId: string, tx?: Transaction): Promise<PreAnalise[]> {
 		const rows = await (tx ?? db)
 			.select()

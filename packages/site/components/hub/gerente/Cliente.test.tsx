@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 mock.module('next/navigation', () => ({ usePathname: () => '/dwhub/clientes/c1', useRouter: () => ({}) }))
 const { Padrao } = await import('./Cliente.stories')
 const { Cliente } = await import('./Cliente')
+const { DialogoDeAtribuirPreAnalise } = await import('./DialogoDeAtribuirPreAnalise')
 
 const vezes = (html: string, texto: string) => html.split(texto).length - 1
 
@@ -110,5 +111,90 @@ describe('hub · D05 WhatsApp do cliente para o Gerente', () => {
 
 		expect(html).not.toContain('wa.me')
 		expect(html).not.toContain('sem telefone cadastrado')
+	})
+})
+
+/** Task 106.5, E-3b: a pré-análise órfã na B16 do Gerente (d2fJ5Q) e a confirmação da atribuição (s9YuJ). */
+describe('hub · B16 pré-análise sem correspondente', () => {
+	const base = { ...(Padrao.args as ComponentProps<typeof Cliente>), doGerente: true }
+	const orfa = {
+		correspondentes: [
+			{ id: 'a', nome: 'Fernanda Melo', disponivel: true },
+			{ id: 'b', nome: 'Rodrigo Caldas', disponivel: false },
+		],
+		escolhido: 'a',
+		aoEscolher: () => {},
+		aoAtribuir: () => {},
+	}
+	const botaoAtribuir = (html: string) => {
+		const fim = html.indexOf('Atribuir</button>')
+		return html.slice(html.lastIndexOf('<button', fim), fim)
+	}
+
+	it('sem a chave (a API de antes, ou sem órfã), não há painel', () => {
+		expect(renderToStaticMarkup(<Cliente {...base} />)).not.toContain('Pré-análise sem correspondente')
+	})
+
+	it('com a órfã: o título, o texto do desenho, os correspondentes e o indisponível marcado', () => {
+		const html = renderToStaticMarkup(<Cliente {...base} preAnaliseOrfa={orfa} />)
+		expect(html).toContain('Pré-análise sem correspondente')
+		expect(html).toContain(
+			'O cliente enviou documentos pelo app e nenhum correspondente estava disponível. Escolha quem faz a pré-análise.',
+		)
+		expect(html).toContain('Fernanda Melo')
+		expect(html).toContain('Rodrigo Caldas')
+		expect(vezes(html, '>Indisponível<')).toBe(1)
+		expect(html.indexOf('>Indisponível<')).toBeGreaterThan(html.indexOf('Rodrigo Caldas'))
+		expect(botaoAtribuir(html)).not.toContain('disabled')
+	})
+
+	it('o escolhido é o radio marcado, e o indisponível pode ser escolhido', () => {
+		const html = renderToStaticMarkup(<Cliente {...base} preAnaliseOrfa={{ ...orfa, escolhido: 'b' }} />)
+		const radio = (valor: string) => html.match(new RegExp(`<input[^>]*value="${valor}"[^>]*>`))?.[0] ?? ''
+		expect(radio('b')).toContain('checked')
+		expect(radio('a')).not.toContain('checked')
+		expect(radio('b')).not.toContain('disabled')
+	})
+
+	it('sem correspondente ativo, o "Atribuir" fica desligado, com a dica', () => {
+		const html = renderToStaticMarkup(
+			<Cliente {...base} preAnaliseOrfa={{ ...orfa, correspondentes: [], escolhido: null }} />,
+		)
+		expect(botaoAtribuir(html)).toContain('disabled')
+		expect(botaoAtribuir(html)).toContain('title="Escolha um correspondente."')
+	})
+
+	describe('o diálogo de confirmação', () => {
+		const dialogo = (enviando = false) =>
+			renderToStaticMarkup(
+				<DialogoDeAtribuirPreAnalise
+					correspondente="Fernanda Melo"
+					cliente="Ana Paula Santos"
+					enviando={enviando}
+				/>,
+			)
+
+		it('os textos do desenho, com "Voltar" e "Atribuir"', () => {
+			const html = dialogo()
+			expect(html).toContain('Atribuir a pré-análise a Fernanda Melo')
+			expect(html).toContain('Ana Paula Santos · documentos enviados pelo app')
+			expect(html).toContain(
+				'Fernanda Melo passa a cuidar da pré-análise de Ana Paula Santos, com os documentos que esperam.',
+			)
+			expect(html).toContain('Fernanda Melo recebe um aviso. A troca fica na auditoria.')
+			expect(html).toContain('>Voltar<')
+		})
+
+		it('enviando, o primário gira sem `disabled` e o Voltar desliga', () => {
+			const html = dialogo(true)
+			const primario = botaoAtribuir(html)
+			expect(primario).toContain('aria-busy="true"')
+			expect(primario).not.toContain('disabled=""')
+			const voltar = html.slice(
+				html.lastIndexOf('<button', html.indexOf('>Voltar<')),
+				html.indexOf('>Voltar<'),
+			)
+			expect(voltar).toContain('disabled')
+		})
 	})
 })
