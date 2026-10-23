@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
+import { PORTA_DEFINIDA, PORTAS } from './e2e/portas'
 
 /**
  * Config Playwright — task 14 de
@@ -47,6 +48,8 @@ const COM_2FA = process.env.NEXT_PUBLIC_EXIGIR_2FA === 'true'
 
 export default defineConfig({
 	testDir: './e2e',
+	// só os specs: o `portas.test.ts` é do `bun test`
+	testMatch: '**/*.spec.ts',
 	// as stories no celular têm config própria (`playwright.celular.config.ts`), sem o `next dev`;
 	// o percurso da reunião sobe a API de verdade e um banco semeado: também tem config própria
 	// (`playwright.percurso.config.ts`). Aqui, sem API na 3101, ele reprovaria o `test-e2e` do CI. A bateria
@@ -66,7 +69,7 @@ export default defineConfig({
 	...(COM_2FA ? { grep: /@2fa/ } : { grepInvert: /@2fa/ }),
 
 	use: {
-		baseURL: 'http://localhost:3100',
+		baseURL: `http://localhost:${PORTAS.site}`,
 		trace: 'retain-on-failure',
 	},
 
@@ -81,15 +84,15 @@ export default defineConfig({
 	],
 
 	webServer: {
-		command: 'bun x next dev --port 3100',
-		url: 'http://localhost:3100',
-		reuseExistingServer: !process.env.CI,
+		command: `bun x next dev --port ${PORTAS.site}`,
+		url: `http://localhost:${PORTAS.site}`,
+		reuseExistingServer: PORTA_DEFINIDA ? false : !process.env.CI,
 		timeout: 120_000,
 		env: {
 			NEXT_PUBLIC_SUPABASE_URL: 'https://fake-project.supabase.co',
 			NEXT_PUBLIC_SUPABASE_ANON_KEY: 'fake-anon-key-para-e2e',
 			NEXT_PUBLIC_API_URL: 'http://localhost:3101',
-			NEXT_PUBLIC_SITE_URL: 'http://localhost:3100',
+			NEXT_PUBLIC_SITE_URL: `http://localhost:${PORTAS.site}`,
 			// a página de captura (task 61) é desligada por padrão; o `e2e/captura.spec.ts` a testa ligada
 			CAPTURA_LIGADA: 'true',
 			// Falso e interceptado em campanha.spec.ts: nenhum evento vai à Meta nos testes.
