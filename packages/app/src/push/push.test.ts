@@ -351,12 +351,18 @@ describe('Push, os avisos de quem saiu', () => {
 	})
 
 	it('21 avisos na bandeja e duas releituras: o que passou do limite não volta como novo', async () => {
-		const bandeja = Array.from({ length: 21 }, (_, i) => ({ titulo: `Aviso ${i}`, corpo: 'x' }))
+		const bandeja = Array.from({ length: 21 }, (_, i) => ({
+			titulo: `Aviso ${i}`,
+			corpo: 'x',
+			chegouEm: 1000 + i,
+		}))
 		const t = montar({ bandeja })
 		await t.push.iniciar()
 		t.caixa.marcarTodosComoLidos()
 		await t.push.lerBandeja()
 		await t.push.lerBandeja()
 		expect(naoLidos(t.caixa.avisos())).toBe(0)
+		// e o mais novo é o que ficou (segunda revisão do Codex na #340)
+		expect(t.caixa.avisos()[0]?.titulo).toBe('Aviso 20')
 	})
 })

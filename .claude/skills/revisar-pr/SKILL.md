@@ -371,6 +371,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   com 21 na bandeja, o que saía da lista voltava como novo a cada releitura. O "já visto" é uma memória à parte, com
   teto próprio e maior (`LIMITE_DE_VISTOS`), que não esquece o que o corte de exibição tirou. *Codex na #340,
   `lib/avisos.ts`.*
+- **Corte na ordem em que o lote chegou.** O corte em 20 ficava com os primeiros do lote, e a bandeja do navegador vem
+  da notificação mais velha para a mais nova (`getNotifications`, ordem de criação): com 21, o mais novo ficava de fora
+  e, marcado como visto, nunca voltava. Ordene pelo critério da tela (o mais novo primeiro) antes de cortar, diga a regra
+  para o item sem a chave de ordem (a bandeja do Android, sem hora: conta como achado agora), e só marque como visto o
+  que entrou ou o que é mais velho que algo que ficou. *Codex na #340 (segunda revisão), `lib/avisos.ts`.*
 
 - **Agrupar por tipo o que tem mais de uma vaga.** O contracheque da renda formal tem duas vagas (e o
   onboarding pede quatro): chave, agrupamento ou contador por `tipo` junta documentos diferentes numa

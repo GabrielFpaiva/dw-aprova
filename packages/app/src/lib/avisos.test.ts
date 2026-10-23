@@ -153,7 +153,13 @@ describe('a caixa de avisos do sino (task 112)', () => {
 
 /** Codex na #340: o limite de 20 não pode fazer a caixa esquecer o que já passou por ela. */
 describe('a caixa lembra o que já passou por ela', () => {
-	const vinteEUm = Array.from({ length: 21 }, (_, i) => ({ titulo: `Aviso ${i}`, corpo: 'x' }))
+	/** 21 avisos da bandeja, do mais velho (`Aviso 0`, às 1000) para o mais novo (`Aviso 20`): a ordem do navegador. */
+	const vinteEUm = Array.from({ length: 21 }, (_, i) => ({
+		titulo: `Aviso ${i}`,
+		corpo: 'x',
+		chegouEm: 1000 + i,
+	}))
+	const titulos = (caixa: ReturnType<typeof criarCaixaDeAvisos>) => caixa.avisos().map(a => a.titulo)
 
 	it('21 avisos na bandeja e duas releituras: o que saiu da lista não volta como novo', () => {
 		const caixa = criarCaixaDeAvisos(armazenamento())
@@ -163,6 +169,46 @@ describe('a caixa lembra o que já passou por ela', () => {
 		caixa.receber(vinteEUm)
 		caixa.receber(vinteEUm)
 		expect(naoLidos(caixa.avisos())).toBe(0)
+	})
+
+	/** Codex na #340 (segunda revisão): o corte em 20 ficava com os 20 mais velhos, e o mais novo era marcado como visto. */
+	it('21 avisos em ordem cronológica: fica o mais novo, e ele continua nas releituras', () => {
+		const caixa = criarCaixaDeAvisos(armazenamento())
+		caixa.receber(vinteEUm)
+		expect(titulos(caixa)[0]).toBe('Aviso 20')
+		expect(titulos(caixa)).not.toContain('Aviso 0')
+		caixa.receber(vinteEUm)
+		caixa.receber(vinteEUm)
+		expect(titulos(caixa)[0]).toBe('Aviso 20')
+		expect(titulos(caixa)).toHaveLength(LIMITE_DE_AVISOS)
+		expect(titulos(caixa)).not.toContain('Aviso 0')
+	})
+
+	it('na ordem inversa (o mais novo primeiro), o resultado é o mesmo', () => {
+		const caixa = criarCaixaDeAvisos(armazenamento())
+		caixa.receber([...vinteEUm].reverse())
+		expect(titulos(caixa)[0]).toBe('Aviso 20')
+		expect(titulos(caixa)).not.toContain('Aviso 0')
+	})
+
+	/**
+	 * O lote sem hora (a bandeja do Android: a ordem do `getActiveNotifications` não é documentada): nenhum se perde. O que
+	 * ficou de fora não é marcado como visto e entra na leitura seguinte, uma vez só; depois a caixa para de mudar.
+	 */
+	it('lote sem hora: o que ficou de fora do corte entra depois, uma vez só', () => {
+		const semHora = vinteEUm.map(({ chegouEm: _, ...n }) => n)
+		const caixa = criarCaixaDeAvisos(armazenamento())
+		caixa.receber(semHora)
+		const fora = semHora.map(n => n.titulo).filter(t => !titulos(caixa).includes(t))
+		expect(fora).toHaveLength(1)
+		caixa.marcarTodosComoLidos()
+		caixa.receber(semHora)
+		expect(titulos(caixa)[0]).toBe(fora[0])
+		expect(naoLidos(caixa.avisos())).toBe(1)
+		const depois = caixa.avisos()
+		caixa.receber(semHora)
+		caixa.receber(semHora)
+		expect(caixa.avisos()).toBe(depois)
 	})
 
 	it('esvaziada no "Sair", não traz de volta o aviso de quem saiu', () => {

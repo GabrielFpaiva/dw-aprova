@@ -148,8 +148,10 @@ export function criarCaixaDeAvisos(
 				const corpo = n.corpo?.trim() ?? ''
 				if (!titulo && !corpo) continue
 				const id = idDoAviso(n)
-				passaram.push(id)
-				if (conhecidos.has(id) || visto(id)) continue
+				if (conhecidos.has(id) || visto(id)) {
+					passaram.push(id)
+					continue
+				}
 				conhecidos.add(id)
 				novos.push({
 					id,
@@ -160,8 +162,25 @@ export function criarCaixaDeAvisos(
 					lido: false,
 				})
 			}
+			// o mais novo primeiro, antes do corte em 20 (segunda revisão do Codex na #340): a bandeja do navegador vem na
+			// ordem de criação, a mais velha antes; o aviso sem hora (o da bandeja do Android) conta como achado agora
+			const ordenados = novos
+				.map((aviso, posicao) => ({ aviso, posicao }))
+				.sort((x, y) => {
+					const [a, b] = [ordemDeChegada(x.aviso), ordemDeChegada(y.aviso)]
+					return a === b ? x.posicao - y.posicao : b > a ? 1 : -1
+				})
+				.map(({ aviso }) => aviso)
+			const nova = [...ordenados, ...lista].slice(0, LIMITE_DE_AVISOS)
+			const ficaram = new Set(nova.map(a => a.id))
+			const maisNovoQueFicou = Math.max(...nova.map(a => a.chegouEm ?? Number.NEGATIVE_INFINITY))
+			for (const a of ordenados) {
+				// o que entrou fica lembrado; o que ficou de fora, só se é mais velho que algum que ficou. O sem hora que ficou
+				// de fora não: ele entra na leitura seguinte (uma vez), em vez de se perder
+				if (ficaram.has(a.id) || (a.chegouEm !== null && a.chegouEm <= maisNovoQueFicou)) passaram.push(a.id)
+			}
 			if (passaram.length > 0) lembrar(passaram)
-			if (novos.length > 0) trocar([...novos, ...lista].slice(0, LIMITE_DE_AVISOS))
+			if (novos.length > 0) trocar(nova)
 		},
 		/** O que não é desta sessão (a bandeja de quem saiu): fica lembrado como visto, sem aparecer. */
 		descartar(notificacoes: readonly NotificacaoDoPush[]): void {
@@ -226,6 +245,16 @@ export const numeroDoSino = (novas: number): string => (novas > 9 ? '9+' : Strin
 export const deveBalancar = (anterior: number, atual: number): boolean => atual > anterior
 
 const doisDigitos = (n: number) => String(n).padStart(2, '0')
+
+/**
+ * A ordem de um aviso na caixa: a hora de entrega, quando a plataforma diz (o `timestamp` da notificação na web, a hora
+ * do recebimento com o app aberto). Sem ela, o da bandeja do Android: o Capacitor monta a lista com o
+ * `NotificationManager.getActiveNotifications()` (`PushNotificationsPlugin.getDeliveredNotifications`), cuja ordem o
+ * Android não documenta, e não repassa o `postTime`. Esse conta como achado agora, o mais novo, na ordem do lote.
+ */
+function ordemDeChegada(aviso: Aviso): number {
+	return aviso.chegouEm ?? Number.POSITIVE_INFINITY
+}
 
 /** "agora", "há 5 min", "há 2 horas", "ontem" ou o dia. Sem a hora (o aviso da bandeja do Android), nada. */
 export function quandoChegou(chegouEm: number | null, agora: number): string | null {
