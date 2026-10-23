@@ -1,12 +1,12 @@
 import {
 	CaretRight,
-	ChatCircle,
 	Check,
 	CheckCircle,
 	House,
 	Info,
 	SpinnerGap,
 	User,
+	WhatsappLogo,
 } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import type { MeuFinanciamento, MeuInteresse, MinhaNegociacao } from '../api/tipos'
@@ -16,6 +16,7 @@ import { formatarReais } from '../lib/dinheiro'
 import { INTERESSE_ENVIADO } from '../lib/interesse'
 import { BarraDeBaixo } from '../ui/BarraDeBaixo'
 import { Botao } from '../ui/Botao'
+import { Carregando } from '../ui/Carregando'
 import { Foto } from '../ui/Foto'
 
 type Comum = { aoIr: (caminho: string) => void }
@@ -60,9 +61,7 @@ export function MinhaCompraVazia({ aoIr, carregando = false }: Comum & { carrega
 		<TelaDaCompra aoIr={aoIr}>
 			<div className="flex flex-1 flex-col justify-center gap-4 px-8">
 				{carregando ? (
-					<p aria-busy="true" className="text-apoio text-ink-mute">
-						Carregando sua compra…
-					</p>
+					<Carregando texto="Carregando sua compra…" />
 				) : (
 					<>
 						<span className="flex size-22 items-center justify-center rounded-full bg-green-soft">
@@ -173,7 +172,7 @@ export function CartaoDoCorretor({ contato }: { contato: PropsDaNegociacao['cont
 				<span className="text-ink-soft text-nota leading-aviso">{contato.papel}</span>
 			</span>
 			<span className="flex size-12.5 shrink-0 items-center justify-center rounded-full bg-green">
-				<ChatCircle size={22} aria-hidden="true" className="text-surface" />
+				<WhatsappLogo weight="fill" size={28} aria-hidden="true" className="text-surface" />
 			</span>
 		</a>
 	)

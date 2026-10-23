@@ -11,6 +11,7 @@ import {
 import type { MeusDados } from '../api/tipos'
 import { BarraDeBaixo } from '../ui/BarraDeBaixo'
 import { Botao } from '../ui/Botao'
+import { Carregando } from '../ui/Carregando'
 
 const RENDA: Record<NonNullable<MeusDados['renda']>['tipo'], string> = {
 	FORMAL: 'Com carteira assinada',
@@ -77,9 +78,7 @@ export function Perfil({
 						{dados ? (
 							dados.nome && <p className="font-extrabold text-ink text-titulo-do-dialogo">{dados.nome}</p>
 						) : (
-							<p aria-busy="true" className="text-apoio text-ink-mute">
-								Carregando seus dados…
-							</p>
+							<Carregando texto="Carregando seus dados…" className="items-start py-0" />
 						)}
 						<p className="font-medium text-ink-soft text-nota">Cliente DW</p>
 					</div>
