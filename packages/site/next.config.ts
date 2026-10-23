@@ -29,6 +29,14 @@ export const configDoSite = (supabaseUrl: string | undefined): NextConfig => ({
 		// Environment Variables" estiver ligada no projeto; `VERCEL_ENV` (só no servidor) sempre
 		// existe lá. Sem este mapeamento, um projeto sem a opção liga a gate de produção em falso
 		// aberto — a G06 vazaria link de task e "sem task" em produção.
+		// Padrões para o site funcionar sem configurar nada na Vercel; a variável de verdade vence.
+		NEXT_PUBLIC_VIDEO_URL: process.env.NEXT_PUBLIC_VIDEO_URL || '/video/lancamento-16x9.mp4',
+		NEXT_PUBLIC_VIDEO_VERTICAL_URL:
+			process.env.NEXT_PUBLIC_VIDEO_VERTICAL_URL || '/video/lancamento-9x16.mp4',
+		NEXT_PUBLIC_VIDEO_LEGENDA_URL: process.env.NEXT_PUBLIC_VIDEO_LEGENDA_URL || '/video/lancamento.vtt',
+		NEXT_PUBLIC_APK_URL:
+			process.env.NEXT_PUBLIC_APK_URL ||
+			'https://bdvpuehruuycahqejnps.supabase.co/storage/v1/object/public/downloads/dw-aprova.apk',
 		NEXT_PUBLIC_VERCEL_ENV: process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.VERCEL_ENV ?? '',
 	},
 })
