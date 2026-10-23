@@ -1,0 +1,29 @@
+export const CAMPANHA_DO_ACESSO = 'home-acesso-app'
+
+const CHAVE = 'dw-acesso-liberado'
+const WEB_PADRAO = 'https://dw-aprova-app.vercel.app/?instalar=1'
+
+// Storage pode lançar (modo privado, cookies bloqueados): nesse caso o acesso volta a estar travado.
+export function lerLiberado(armazem: Pick<Storage, 'getItem'> = localStorage): boolean {
+	try {
+		return armazem.getItem(CHAVE) === '1'
+	} catch {
+		return false
+	}
+}
+
+export function gravarLiberado(armazem: Pick<Storage, 'setItem'> = localStorage): void {
+	try {
+		armazem.setItem(CHAVE, '1')
+	} catch {}
+}
+
+export function linksDoAcesso(
+	env: { apk?: string; web?: string } = { apk: process.env.NEXT_PUBLIC_APK_URL },
+): { apk?: string; web: string } {
+	return { ...(env.apk ? { apk: env.apk } : {}), web: env.web || WEB_PADRAO }
+}
+
+export function ehIphone(userAgent: string): boolean {
+	return /iPhone|iPad|iPod/i.test(userAgent)
+}
