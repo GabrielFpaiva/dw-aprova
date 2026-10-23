@@ -88,6 +88,11 @@ export function VideoDeLancamento({
 			<video
 				ref={video}
 				src={fonte}
+				poster={
+					fonte?.startsWith('/video/lancamento-')
+						? fonte.replace('lancamento-', 'poster-').replace('.mp4', '.jpg')
+						: undefined
+				}
 				className="lp-video-player"
 				muted={mudo}
 				autoPlay
@@ -96,7 +101,9 @@ export function VideoDeLancamento({
 				preload={aberto ? 'auto' : 'none'}
 				onEnded={() => gravarVisto()}
 			>
-				{legendaUrl && <track kind="captions" src={legendaUrl} srcLang="pt-BR" label="Português" default />}
+				{legendaUrl && fonte && (
+					<track kind="captions" src={legendaUrl} srcLang="pt-BR" label="Português" default />
+				)}
 			</video>
 			<div className="lp-video-barra">
 				{mudo && (

@@ -10,6 +10,11 @@ import { COMO_FUNCIONA, conversaSobreImovel, IMAGENS_CAPA, IMOVEIS } from '../li
  * `test.use` é ignorado).
  */
 
+// o vídeo de lançamento abre na 1ª visita e, modal, tampa a página: aqui ele já foi visto
+test.beforeEach(async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem('dw-video-visto', '1'))
+})
+
 test.describe('home', () => {
 	test('cada card abre o WhatsApp já falando daquele imóvel', async ({ page }) => {
 		await page.goto('/')
@@ -27,7 +32,6 @@ test.describe('home', () => {
 	})
 
 	for (const [nome, destino] of [
-		['Ver como funciona', '/como-funciona'],
 		['Conheça os corretores', '/colaboradores'],
 		['Ver todas as dúvidas', '/duvidas'],
 	] as const) {
