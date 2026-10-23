@@ -89,8 +89,8 @@ export function VideoDeLancamento({
 				ref={video}
 				src={fonte}
 				poster={
-					fonte?.startsWith('/video/lancamento-')
-						? fonte.replace('lancamento-', 'poster-').replace('.mp4', '.jpg')
+					fonte && /lancamento-[^/]+\.mp4$/.test(fonte)
+						? fonte.replace(/lancamento-([^/]+)\.mp4$/, 'poster-$1.jpg')
 						: undefined
 				}
 				className="lp-video-player"

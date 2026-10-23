@@ -63,8 +63,8 @@ test.describe('vídeo de lançamento', () => {
 	})
 
 	for (const [largura, arquivo] of [
-		[390, '/video/lancamento-9x16.mp4'],
-		[1280, '/video/lancamento-16x9.mp4'],
+		[390, 'lancamento-9x16.mp4'],
+		[1280, 'lancamento-16x9.mp4'],
 	] as const) {
 		test(`a ${largura}px pede ${arquivo} e, fechado, não pede mídia`, async ({ page }) => {
 			await page.setViewportSize({ width: largura, height: 800 })
@@ -79,9 +79,9 @@ test.describe('vídeo de lançamento', () => {
 			await page.evaluate(() => localStorage.removeItem('dw-video-visto'))
 			await page.reload()
 			await expect(dialogo(page)).toBeVisible()
-			await expect(player(page)).toHaveAttribute('src', arquivo)
-			await expect.poll(() => pedidos.filter(p => p.endsWith('.mp4'))).toContain(arquivo)
-			expect(pedidos.filter(p => p.endsWith('.mp4')).every(p => p === arquivo)).toBe(true)
+			await expect(player(page)).toHaveAttribute('src', new RegExp(`/${arquivo}$`))
+			await expect.poll(() => pedidos.some(p => p.endsWith(`/${arquivo}`))).toBe(true)
+			expect(pedidos.filter(p => p.endsWith('.mp4')).every(p => p.endsWith(`/${arquivo}`))).toBe(true)
 			await expect(player(page).locator('track')).toHaveAttribute('kind', 'captions')
 			await expect.poll(() => pedidos.some(p => p.endsWith('.vtt'))).toBe(true)
 		})
