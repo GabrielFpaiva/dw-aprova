@@ -97,10 +97,18 @@ describe('DeclararRenda', () => {
 		expect((await clientes.findById(clienteId))?.renda).toBeNull()
 	})
 
-	it('o Gerente lê, não escreve', async () => {
+	/** #343 (gerente opera como corretor): o Gerente declara a renda do cliente de outra carteira; o correspondente segue de fora. */
+	it('o Gerente declara a renda do cliente de outra carteira, e o correspondente é recusado', async () => {
+		await usecase.execute({ id: clienteId, tipo: TipoRenda.FORMAL }, gerente)
+		expect((await clientes.findById(clienteId))?.renda?.tipo).toBe(TipoRenda.FORMAL)
+
 		const { error } = await tryCatchAsync(() =>
-			usecase.execute({ id: clienteId, tipo: TipoRenda.FORMAL }, gerente),
+			usecase.execute(
+				{ id: clienteId, tipo: TipoRenda.INFORMAL, valorMensalCentavos: 150000 },
+				{ usuario: { id: CORRETOR_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE } },
+			),
 		)
 		expect((error as BaseError).code).toBe('NAO_AUTORIZADO')
+		expect((await clientes.findById(clienteId))?.renda?.tipo).toBe(TipoRenda.FORMAL)
 	})
 })
