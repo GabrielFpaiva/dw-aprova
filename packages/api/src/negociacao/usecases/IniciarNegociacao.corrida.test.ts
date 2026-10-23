@@ -14,6 +14,7 @@ import { AbrirLead } from '@lead/usecases'
 import { INSTANCE_REGISTRY } from '@negociacao/registry'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
+import { pool } from '@shared/db/drizzle/client'
 import {
 	interesse as interesseTable,
 	lead as leadTable,
@@ -59,6 +60,14 @@ describe('IniciarNegociacao · corrida', () => {
 		usecase = testBed.resolve(IniciarNegociacao)
 		interesses = testBed.resolve(InteresseRepository)
 		abrirLead = testBed.resolve(AbrirLead)
+
+		/**
+		 * Aquece o pool (task 104): sem isto a 2ª chamada espera ~80 ms pela conexão nova e chega depois de o
+		 * vencedor encerrar o interesse, recebendo INTERESSE_NAO_ESTA_PRONTO. O teste media a latência de
+		 * conexão, não a corrida.
+		 */
+		const conexoes = await Promise.all([pool.connect(), pool.connect()])
+		for (const conexao of conexoes) conexao.release()
 	})
 
 	beforeEach(async () => {
