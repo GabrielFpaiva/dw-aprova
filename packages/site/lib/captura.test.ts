@@ -18,6 +18,7 @@ import {
 	origemDaCaptura,
 	origemDoUtm,
 	ROTA_DA_CAPTURA,
+	seguirParaConversa,
 	semDdi,
 	validarCaptura,
 } from './captura'
@@ -278,5 +279,13 @@ describe('captura · campanha padrão do formulário', () => {
 	})
 	it('sem a prop nada muda', () => {
 		expect(corpoDaCaptura(v, origemDaCaptura(sem)).campanha).toBeUndefined()
+	})
+})
+
+describe('captura · seguir para a conversa', () => {
+	it('segue por padrão e não segue com semConversa', () => {
+		expect(seguirParaConversa()).toBe(true)
+		expect(seguirParaConversa(false)).toBe(true)
+		expect(seguirParaConversa(true)).toBe(false)
 	})
 })

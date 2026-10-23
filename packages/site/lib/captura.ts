@@ -288,3 +288,8 @@ export const TEXTOS_DA_CAPTURA = {
 	abrirDeNovo: 'Abrir o WhatsApp',
 	direto: 'Prefere não deixar o contato? Fale direto pelo WhatsApp',
 } as const
+
+/** Depois do 201 a captura segue para o WhatsApp, salvo quem a embute e mostra outro desfecho. */
+export function seguirParaConversa(semConversa?: boolean): boolean {
+	return !semConversa
+}

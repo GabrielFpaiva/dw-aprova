@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { FormularioDeCaptura } from '@/components/captura/FormularioDeCaptura'
 import { CAMPANHA_DO_ACESSO, ehIphone, gravarLiberado, lerLiberado, linksDoAcesso } from '@/lib/acessoAoApp'
 
@@ -47,17 +47,25 @@ export function AcessoAoApp() {
 	const [estado, setEstado] = useState({ liberado: false, iphone: false })
 	const [links, setLinks] = useState<{ apk?: string; web: string } | null>(null)
 
-	useEffect(() => {
-		if (lerLiberado()) {
-			setLinks(linksDoAcesso())
-			setEstado(estadoDoAcesso(true, navigator.userAgent))
-		}
+	const liberar = useCallback(() => {
+		setLinks(linksDoAcesso())
+		setEstado(estadoDoAcesso(true, navigator.userAgent))
 	}, [])
+
+	useEffect(() => {
+		if (lerLiberado()) liberar()
+	}, [liberar])
 
 	return (
 		<section id="acesso-ao-app" className="lp-secao lp-acesso" aria-labelledby="acesso-titulo">
 			<div className="lp-acesso-texto">
-				<Image src="/brand/monograma-cores.png" alt="DW Imóveis" width={79} height={44} />
+				<Image
+					className="lp-acesso-marca"
+					src="/brand/monograma-cores.png"
+					alt="DW Imóveis"
+					width={79}
+					height={44}
+				/>
 				<h2 id="acesso-titulo" className="lp-titulo">
 					Libere seu acesso ao app
 				</h2>
@@ -67,8 +75,10 @@ export function AcessoAoApp() {
 				) : (
 					<FormularioDeCaptura
 						campanhaDoLead={CAMPANHA_DO_ACESSO}
+						semConversa
 						aoReceber={async () => {
 							gravarLiberado()
+							liberar()
 						}}
 					/>
 				)}

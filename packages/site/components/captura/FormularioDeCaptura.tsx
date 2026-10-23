@@ -11,6 +11,7 @@ import {
 	MENSAGEM_DO_RESULTADO,
 	mascararWhatsApp,
 	origemDaCaptura,
+	seguirParaConversa,
 	TEXTOS_DA_CAPTURA,
 	type ValoresDaCaptura,
 	validarCaptura,
@@ -38,10 +39,13 @@ export function FormularioDeCaptura({
 	aoReceber,
 	campanha = false,
 	campanhaDoLead,
+	semConversa,
 }: {
 	aoReceber?: () => Promise<void>
 	campanha?: boolean
 	campanhaDoLead?: string
+	/** Não abre o WhatsApp depois do 201: quem embute o formulário cuida do desfecho. */
+	semConversa?: boolean
 } = {}) {
 	const [valores, setValores] = useState<ValoresDaCaptura>(VAZIO)
 	const [erros, setErros] = useState<Partial<Record<CampoDaCaptura, string>>>({})
@@ -85,7 +89,7 @@ export function FormularioDeCaptura({
 			} catch {
 				// Bloqueador de anúncios ou falha da Meta não é falha de cadastro.
 			}
-			window.location.assign(CONVERSA_DA_CAPTURA)
+			if (seguirParaConversa(semConversa)) window.location.assign(CONVERSA_DA_CAPTURA)
 			return
 		}
 		ocupado.current = false
