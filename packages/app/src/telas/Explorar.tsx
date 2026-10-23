@@ -118,9 +118,11 @@ export function Explorar({
 	const [faixaAberta, setFaixaAberta] = useState(false)
 	return (
 		<main className="flex h-full flex-col bg-surface">
+			{/* o entalhe não rola com o topo: fica fixo, na cor dele */}
+			<div className="topo-seguro shrink-0 bg-green-soft" />
 			<div data-rola className="min-h-0 flex-1 overflow-y-auto">
 				<header>
-					<div className="topo-seguro rounded-b-topo bg-green-soft">
+					<div className="rounded-b-topo bg-green-soft">
 						<div className="relative min-h-58.5 overflow-hidden pb-12">
 							<div className="relative z-10 ml-6 flex w-5/12 flex-col gap-2 pt-5">
 								<Saudacao {...saudacao} />
@@ -161,7 +163,7 @@ export function Explorar({
 							aria-label="Aviso sobre a sua pré-aprovação"
 							aria-expanded={faixaAberta}
 							onClick={() => setFaixaAberta(a => !a)}
-							className="flex size-8 items-center justify-center rounded-full bg-warn-soft text-warn-text"
+							className={`flex size-8 items-center justify-center rounded-full ${DESENHO_DA_FAIXA[faixa].tom === 'informacao' ? 'bg-navy-soft text-navy' : 'bg-warn-soft text-warn-text'}`}
 						>
 							{(() => {
 								const Icone = DESENHO_DA_FAIXA[faixa].icone
