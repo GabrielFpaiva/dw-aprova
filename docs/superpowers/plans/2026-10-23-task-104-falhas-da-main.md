@@ -6,7 +6,7 @@ Spec: `docs/superpowers/specs/2026-10-23-task-104-falhas-da-main-design.md`. Uma
 (`dw_aprova_104_a_<n>` num `.env.test.104-<n>.local`, migrado com `scripts/migrar-no-schema.ts`). Sem porta de e2e (nada
 de e2e nesta task). Régua e pen em fila (um navegador sem cabeça por vez).
 
-Tasks: **10** — T1, T2, T3, T4, T5, T6a, T6b, T8a, T8b no repo, T7 fora. Levas (pelo `Depende de:`): **1** = T1, T3,
+Tasks: **11** — T1, T2, T3, T4, T5, T6a, T6b, T6c, T8a, T8b no repo, T7 fora (a T6c entrou na execução). Levas (pelo `Depende de:`): **1** = T1, T3,
 T5, T6a, T8a, T8b (independentes, arquivos disjuntos) · **2** = T2 (T1), T4 (T3, T5), T6b (T6a) · **3** = T7 (fora do
 repo, depois da PR). Schemas: T5 `_1`, depois T4 `_1`; T8a `_2`; T8b `_3`.
 
@@ -163,6 +163,16 @@ da T6b), e o script de diff do C-13.
 histórica e fica.
 **Critérios:** C-12 (a parte da allowlist e o texto que descreve a divergência).
 **Portão:** `bun test scripts/fidelity` e o biome no arquivo; a régua `admin` é do verificador.
+
+### T6c · Pen: a G04 (`ANxCt`) alcança a tela
+
+Entrou na execução: o `ANxCt` da tabela da task é do grupo `perfil`, e lá reprovava com 40 tiles.
+**Agente:** orquestradora (pen e export) · **Modelo:** —.
+**Depende de:** nada.
+**Files:** `design/dw-hub.pen`, `design/telas/ANxCt.png`; scripts `ferramentas/pen/pen-104-anxct-alertas.txt` e
+`pen-104-anxct-altura.txt`.
+**Critérios:** C-17, C-13 (deriva).
+**Portão:** `bun fidelity --group perfil` (exit 0).
 
 ### T8a · Os testes de papel da #343 provam a regra nova
 

@@ -33,7 +33,7 @@ a API no Postgres local da máquina (5440, schema `dw_aprova_104_a`; L-111):
 | *(da `falhas-conhecidas`)* `ConfirmarAnexo.corrida` (1) | falha sempre (3 de 3), mas por `FALHA_NO_ARMAZENAMENTO`: o 1º `describe` usa o storage real do `SHARED_REGISTRY`; não é corrida | passa (C-10) |
 | *(da `falhas-conhecidas`)* `AbrirProcessoCaixa.corrida`, `NegociacaoDoCorretor` | **passam** no local | saem de `falhas-conhecidas.md` |
 | régua `admin` · `RbIGx` | 1 tile, (1260,480), ΔE 12,16: a legenda "· fixo por enquanto" num 3º item (o pen não a desenha; os outros dois tiles dela já estão na allowlist) | C-12 |
-| régua `corretor` · `ANxCt` | **passa** | sai de `falhas-conhecidas.md` |
+| régua `corretor` · `ANxCt` | o `ANxCt` (G04) é do grupo **`perfil`**, não do `corretor` (`fidelity.config.json`). Medido no `perfil` (23/10): 0,9758, **40 tiles** — o pen ficou atrás das tasks que mudaram a tela (descrições de "Solicitação ao Gerente" 106.5, "Conformidade" task 69, "Consulta de crédito" task 65; o aviso do WhatsApp, task 92; o subtítulo; as linhas "Lead enviado" 63, "Follow-up mensal" 71, "Formulário para assinar" 03 e "Carteira recebida" 98). Achado na execução | C-17 |
 | *(novo)* régua `corretor` · `qzOpN` | 5 tiles na linha y=420: o "Sair" direto na gaveta (106-A, C-A7, #322, `bb5bea31`) não está no pen | C-11 |
 
 **Bateria da API inteira no local** (`dw_aprova_104_a`, 23/10 18:15): 4346 pass, 43 fail, 19 arquivos. São os 10
@@ -193,6 +193,9 @@ veja o teste falhar; título que promete mais do que testa), §11 (spec com conf
   em 23/10 no local; `projeto.md` com o comando dos testes do site (`./app ./lib ./components ./next.config.test.ts`); os
   overlays `implementador-tela.md` e `verificador.md` sem "`lib/captura.test.ts` trava" e "`components` junto com `lib`
   vaza"; a `bateria.ts` soma os `skip` e lista as linhas `PULADO (falta …)` no resumo.
+- **C-17** · Pen `ANxCt`: os textos e as 4 linhas novas da G04 como a tela os mostra (`lib/hub/alertas.ts`,
+  `components/hub/perfil/Alertas.tsx`); alvo reexportado; `bun fidelity --group perfil` sai 0. A navbar (logo da #310)
+  fica como está. · D-6 (mesma regra: a tela é o produto decidido; o pen acompanha)
 - **C-15** · Os 7 testes "o Gerente não…/só o corretor…" da tabela da #343 provam a regra nova: o Gerente faz a ação, e
   quem continua de fora (o correspondente; o financeiro, onde o teste já o cobre) continua recusado com `NAO_AUTORIZADO`.
   Título e corpo dizem a mesma coisa (lista §10, "título promete mais"), com um comentário citando a #343. Os 7 arquivos
