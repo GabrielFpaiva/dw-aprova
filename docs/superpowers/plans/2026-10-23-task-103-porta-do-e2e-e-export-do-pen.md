@@ -75,7 +75,8 @@ medida na spec (§ Medido em 23/10, inclusive os dois streams e o shim `.cmd`).
   antes e depois de `bun fidelity:pen export K7gs1h`; `bun fidelity:pen html K7gs1h <scratchpad>/k.html` grava o
   arquivo; de dentro de `packages/app`, `bun fidelity:pen export <um nó do app-entrada>` grava em `design/telas-app`.
 - C-8 — teste de `lerSaida` com o fixture: `K7gs1h` ok, `NAOEXISTE` erro com `Failed to find a node with id
-  NAOEXISTE`, um terceiro id `sem resposta da CLI`, e `K7gs` (prefixo) **não** ok. Vermelho: `lerSaida` que lê só o
+  NAOEXISTE`, um terceiro id `sem resposta da CLI`, e `K7gs` (prefixo) **não** ok; o mesmo com o fixture passado por
+  `replace(/\n/g, '\r\n')` (o git normaliza o fim de linha do fixture). Vermelho: `lerSaida` que lê só o
   stdout deixa o `NAOEXISTE` como `sem resposta`; `includes(id)` sem fronteira dá ok ao `K7gs`. Manual: `bun
   fidelity:pen export K7gs1h NAOEXISTE` imprime `✓ K7gs1h`, `✗ NAOEXISTE — …` e sai 1; `bun fidelity:pen html NAOEXISTE
   <scratchpad>/velho.html` com um `velho.html` já lá sai 1 e o deixa igual.
@@ -162,7 +163,7 @@ UDoEj 0,991 ✓, y2F4k e RhGrt "a story não renderizou nada" (saída 1); `corre
 
 ### T5b — reexportar e medir depois; o app aberto em outro `.pen`
 
-**Agente:** a orquestradora · **Modelo:** —: medida com o app Pen na tela, que só esta sessão abre.
+**Agente:** ts-verificador · **Modelo:** haiku: roda comandos e compara (abre o app Pen com `start`).
 **Depende de:** T2 (o export novo) e T5a (o placar de antes).
 **Files:** nenhum commitado (`git checkout design/telas` no fim).
 **Critérios:**
@@ -179,9 +180,10 @@ UDoEj 0,991 ✓, y2F4k e RhGrt "a story não renderizou nada" (saída 1); `corre
 **Files:** nenhum commitado. Segunda worktree `C:/Users/detup/Desktop/Trabalho/dw-aprova-103-a2`, `git worktree add
 --detach` no commit da frente + `bun install`, removida no fim. Leva sozinha: toma dois navegadores.
 **Critérios:**
-- C-6 — vermelho, em sequência: na `main` (`git stash` não; uma worktree detached em `origin/main`, ou a a2 antes do
-  checkout do commit), A sem a variável com `e2e/sair.spec.ts` (ou outro spec curto que passe na `main`); com a 3100 em
-  LISTEN, B sem a variável: `netstat -ano | grep LISTEN | grep :3100` com um listener e B sem `next dev` próprio.
+- C-6 — vermelho, determinístico (a forma de 18/10): na a2 (detached em `origin/main`), um `bun x next dev --port 3100`
+  à mão, com o `env` do `webServer` do config; com a 3100 em LISTEN, a frente roda `e2e/sair.spec.ts` (ou outro spec
+  curto que passe na `main`) **sem** a variável: `netstat -ano | grep LISTEN | grep :3100` com um listener (o da a2) e
+  nenhum `next dev` novo com o `cwd` da frente. Derrube o servidor à mão antes da metade verde.
   Verde: `PLAYWRIGHT_PORT=3150` na frente e `3160` na a2 (no commit da frente), o mesmo spec junto, as duas passam,
   dois listeners (3150, 3160), cada `next dev` com o `cwd` da sua worktree.
 - C-4 (rodada real) — `PLAYWRIGHT_PORT=3150 bun x playwright test -c playwright.celular.config.ts <um spec curto do
