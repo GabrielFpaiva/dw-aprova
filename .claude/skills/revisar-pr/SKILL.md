@@ -124,7 +124,13 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   grava o FK. A triagem travava o lead e gravava `triada_por`; a saída do correspondente travava o
   usuário e devolvia as triagens (UPDATE no lead): deadlock. Quem grava o FK lê o usuário com
   `findByIdCompartilhado` antes do lead, na ordem da saída. *#187, `TriarLead` × `DesativarUsuario`
-  e `EditarPermissoes`.*
+  e `EditarPermissoes`.* A notificação também é FK: o que `derivarNotificacoes` grava depois do
+  `auditar` pede `KEY SHARE` no destinatário, depois de toda trava que o usecase já segura. Travar a
+  pré-análise mesmo quando nada mudava fez o reenvio de documento (trava a `pre_analise`, avisa o
+  correspondente) cruzar com a saída dele (segura o `usuario` `FOR UPDATE`, atualiza a `pre_analise`).
+  Quem segura `usuario` para mudar coluna que não é chave usa `FOR NO KEY UPDATE`, que não bloqueia
+  o `KEY SHARE` de FK e continua conflitando com o `FOR SHARE` de quem confere "ativo". *Task 106.5,
+  `ConfirmarDocumentoDoOnboarding` × `DesativarUsuario`.*
 - **O inventário de "quem trava o cliente" esquece o helper.** A spec listava os caminhos que travam o
   cliente (`DeclararRenda`, `AbrirLead`, `CorrigirDados`) e concluía que nenhum travava negociação
   depois — mas o `exigirCreditoLiberado`, chamado por `IniciarNegociacao` e `AbrirNegociacaoDireta`,

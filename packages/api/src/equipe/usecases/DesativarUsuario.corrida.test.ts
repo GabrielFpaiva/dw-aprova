@@ -2,20 +2,36 @@ import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { ClienteRepository } from '@cliente/repositories'
 import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
+import { DocumentoRepository } from '@documento/repositories'
+import { ConfirmarDocumentoDoOnboarding } from '@documento/usecases/ConfirmarDocumentoDoOnboarding'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
-import { CarteiraDoCorretor, UsuarioRepository } from '@equipe/repositories'
+import { CarteiraDoCorretor, ProcessosDoCorrespondente, UsuarioRepository } from '@equipe/repositories'
 import { DesativarUsuario, EscolherCorrespondente, TransferirCarteira } from '@equipe/usecases'
 import { INSTANCE_REGISTRY as FINANCIAMENTO_REGISTRY } from '@financiamento/registry'
+import { ProcessoCaixaRepository } from '@financiamento/repositories'
 import { EstadoJornada } from '@jornada/enums'
 import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
+import { JornadaRepository } from '@jornada/repositories'
 import { EnviarParaAnalise } from '@jornada/usecases'
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
-import { PreAnaliseRepository } from '@pre-analise/repositories'
+import { NegociacaoRepository } from '@negociacao/repositories'
+import { PreAnalise } from '@pre-analise/entities'
+import { DrizzlePreAnaliseRepository, PreAnaliseRepository } from '@pre-analise/repositories'
 import { Papel } from '@shared/auth'
 import { db, pool } from '@shared/db/drizzle'
-import { cliente as clienteTabela, jornada, negociacao, preAnalise, usuario } from '@shared/db/drizzle/schema'
+import {
+	cliente as clienteTabela,
+	documento as documentoTabela,
+	jornada,
+	negociacao,
+	notificacao,
+	preAnalise,
+	usuario,
+} from '@shared/db/drizzle/schema'
 import { SHARED_REGISTRY } from '@shared/registry'
+import { MockDocumentoStorage } from '@shared/storage'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
 	ADMIN_ID,
@@ -32,7 +48,7 @@ import {
 	TABELAS,
 	TestBed,
 } from '@test/support'
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 
 const gerente = { usuario: { id: ADMIN_ID, email: 'gerente@dw.com', papel: Papel.GERENTE } }
 const corretorDoCliente = async (id: string) =>
@@ -158,9 +174,12 @@ describe('carteira e saída do corretor · Postgres', () => {
 })
 
 /** Espera o banco relatar uma sessão bloqueada por outra (molde `TriarLead.corrida.test.ts`). */
-const alguemEsperandoTrava = async (timeoutMs = 5000): Promise<boolean> => {
+const alguemEsperandoTrava = async (
+	timeoutMs = 5000,
+	terminou: () => boolean = () => false,
+): Promise<boolean> => {
 	const limite = Date.now() + timeoutMs
-	while (Date.now() < limite) {
+	while (Date.now() < limite && !terminou()) {
 		const { rows } = await db.execute<{ bloqueados: number }>(sql`
 			select count(*)::int as bloqueados
 			from pg_stat_activity
@@ -257,6 +276,79 @@ describe('saída do correspondente × envio do cliente para a análise · Postgr
 		const linha = await donoDaPreAnalise()
 		expect(linha?.encerradaEm).toBeNull()
 		expect(linha?.correspondenteId).toBeNull()
+	})
+
+	/**
+	 * Review pontual do 106.5 (P2, deadlock 40P01): a confirmação do documento trava a `pre_analise` e depois o
+	 * `auditar` grava `notificacao` para o correspondente X, cuja FK pede `KEY SHARE` na linha de `usuario` X. A saída
+	 * segura `usuario` X e depois escreve na `pre_analise`. Com `findByIdTravado` em `FOR UPDATE`, que bloqueia o
+	 * `KEY SHARE`, as duas se esperavam em círculo. Com `FOR NO KEY UPDATE` a confirmação não espera a saída.
+	 */
+	it('a confirmação do documento não espera a linha do correspondente que sai: sem deadlock, e a pré-análise fica órfã', async () => {
+		await new DrizzlePreAnaliseRepository().save(
+			PreAnalise.abrir({ clienteId: CLIENTE_ID, correspondenteId: CORRESPONDENTE_ID, agora: new Date() }),
+		)
+		const documento = await criarDocumento({
+			clienteId: CLIENTE_ID,
+			tipo: 'RG_CPF',
+			situacao: 'ENVIANDO',
+			origem: 'APP',
+		})
+		const storage = new MockDocumentoStorage()
+		storage.enviados.set(`documento/${documento.id}`, {
+			bytes: new Uint8Array(1000),
+			contentType: 'application/pdf',
+		})
+		const confirmar = new ConfirmarDocumentoDoOnboarding(
+			bed.resolve<DocumentoRepository>(DocumentoRepository),
+			bed.resolve<JornadaRepository>(JornadaRepository),
+			storage,
+			bed.resolve<ClienteRepository>(ClienteRepository),
+			bed.resolve<PreAnaliseRepository>(PreAnaliseRepository),
+			bed.resolve<NegociacaoRepository>(NegociacaoRepository),
+			bed.resolve<ProcessoCaixaRepository>(ProcessoCaixaRepository),
+			bed.resolve<UsuarioRepository>(UsuarioRepository),
+			bed.resolve<ProcessosDoCorrespondente>(ProcessosDoCorrespondente),
+		)
+		const usuarios = bed.resolve<UsuarioRepository>(UsuarioRepository)
+		const preAnalises = bed.resolve<PreAnaliseRepository>(PreAnaliseRepository)
+
+		let confirmacao: Promise<{ error: unknown }> = Promise.resolve({ error: null })
+		const saida = tryCatchAsync(() =>
+			db.transaction(async tx => {
+				// a ordem da `DesativarUsuario`: trava quem sai, e só depois mexe nas pré-análises dele
+				await usuarios.findByIdTravado(CORRESPONDENTE_ID, tx)
+				let confirmou = false
+				confirmacao = tryCatchAsync(() => confirmar.execute({ id: documento.id }, cliente)).finally(() => {
+					confirmou = true
+				})
+				// O banco é remoto: a confirmação leva segundos até chegar à linha do correspondente. Espera até ela
+				// terminar (verde) ou alguém aparecer bloqueado (vermelho). Falha aqui, antes de esperá-la: esperá-la
+				// bloqueada por esta transação pendurava o teste.
+				expect(await alguemEsperandoTrava(30000, () => confirmou)).toBe(false)
+				await confirmacao
+				await preAnalises.orfanarAbertasDe(CORRESPONDENTE_ID, tx)
+				await tx.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRESPONDENTE_ID))
+			}),
+		)
+
+		expect((await saida).error).toBeNull()
+		expect((await confirmacao).error).toBeNull()
+		const avisos = await db
+			.select()
+			.from(notificacao)
+			.where(
+				and(
+					eq(notificacao.destinatarioId, CORRESPONDENTE_ID),
+					eq(notificacao.tipo, 'DOCUMENTO_PARA_REVISAR'),
+				),
+			)
+		expect(avisos.length).toBeGreaterThan(0)
+		const linha = await donoDaPreAnalise()
+		expect(linha?.correspondenteId).toBeNull()
+		expect(linha?.encerradaEm).toBeNull()
+		const [doc] = await db.select().from(documentoTabela).where(eq(documentoTabela.id, documento.id))
+		expect(doc?.situacao).toBe('AGUARDANDO_REVISAO')
 	})
 })
 

@@ -32,8 +32,21 @@ export class DrizzleUsuarioRepository extends UsuarioRepository {
 		return row ? toEntity(row) : null
 	}
 
+	/**
+	 * `FOR NO KEY UPDATE`, e não `FOR UPDATE` (review da 106.5, P2): `FOR UPDATE` bloqueia o `KEY SHARE` que toda FK
+	 * para `usuario` toma ao gravar (aviso `notificacao.destinatario_id`, trilha). A confirmação do documento trava a
+	 * `pre_analise` e depois grava o aviso para o correspondente X; a saída de X segurava `usuario` X e depois
+	 * escrevia na `pre_analise`: círculo, 40P01. Aviso e trilha não podem esperar a saída. Quem protege "atribuir a
+	 * quem sai" é o `FOR SHARE` em código e os gatilhos 0038/0055, que conflitam com `NO KEY UPDATE`. Nenhum chamador
+	 * apaga `usuario` nem muda coluna de chave.
+	 */
 	async findByIdTravado(id: string, tx: Transaction): Promise<Usuario | null> {
-		const [row] = await tx.select().from(usuarioTable).where(eq(usuarioTable.id, id)).limit(1).for('update')
+		const [row] = await tx
+			.select()
+			.from(usuarioTable)
+			.where(eq(usuarioTable.id, id))
+			.limit(1)
+			.for('no key update')
 		return row ? toEntity(row) : null
 	}
 
