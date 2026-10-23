@@ -11,7 +11,9 @@ import {
 	MENSAGEM_DO_RESULTADO,
 	mascararWhatsApp,
 	origemDaCaptura,
+	seguirParaConversa,
 	TEXTOS_DA_CAPTURA,
+	TEXTOS_SEM_CONVERSA,
 	type ValoresDaCaptura,
 	validarCaptura,
 } from '@/lib/captura'
@@ -37,15 +39,21 @@ const VAZIO: ValoresDaCaptura = { nome: '', whatsapp: '' }
 export function FormularioDeCaptura({
 	aoReceber,
 	campanha = false,
+	campanhaDoLead,
+	semConversa,
 }: {
 	aoReceber?: () => Promise<void>
 	campanha?: boolean
+	campanhaDoLead?: string
+	/** Não abre o WhatsApp depois do 201: quem embute o formulário cuida do desfecho. */
+	semConversa?: boolean
 } = {}) {
 	const [valores, setValores] = useState<ValoresDaCaptura>(VAZIO)
 	const [erros, setErros] = useState<Partial<Record<CampoDaCaptura, string>>>({})
 	const [etapa, setEtapa] = useState<Etapa>('pronto')
 	const [falha, setFalha] = useState<string>()
 	const [hidratado, setHidratado] = useState(false)
+	const textos = semConversa ? { ...TEXTOS_DA_CAPTURA, ...TEXTOS_SEM_CONVERSA } : TEXTOS_DA_CAPTURA
 	const ocupado = useRef(false)
 	const campoNome = useRef<HTMLInputElement>(null)
 	const campoWhatsapp = useRef<HTMLInputElement>(null)
@@ -71,7 +79,9 @@ export function FormularioDeCaptura({
 		ocupado.current = true
 		setEtapa('enviando')
 		setFalha(undefined)
-		const resultado = await enviarCaptura(corpoDaCaptura(valores, origemDaCaptura(window.location.href)))
+		const resultado = await enviarCaptura(
+			corpoDaCaptura(valores, origemDaCaptura(window.location.href), campanhaDoLead),
+		)
 		if (resultado === 'recebido') {
 			setValores(VAZIO)
 			setEtapa('recebido')
@@ -81,7 +91,7 @@ export function FormularioDeCaptura({
 			} catch {
 				// Bloqueador de anúncios ou falha da Meta não é falha de cadastro.
 			}
-			window.location.assign(CONVERSA_DA_CAPTURA)
+			if (seguirParaConversa(semConversa)) window.location.assign(CONVERSA_DA_CAPTURA)
 			return
 		}
 		ocupado.current = false
@@ -92,7 +102,7 @@ export function FormularioDeCaptura({
 	if (etapa === 'recebido') {
 		return (
 			<div className="captura-cartao captura-recebido">
-				<p role="status">{TEXTOS_DA_CAPTURA.recebido}</p>
+				<p role="status">{textos.recebido}</p>
 				<a className="btn btn-cta" href={CONVERSA_DA_CAPTURA}>
 					<IconeZap tamanho={20} />
 					{TEXTOS_DA_CAPTURA.abrirDeNovo}
@@ -180,7 +190,7 @@ export function FormularioDeCaptura({
 					aria-disabled={enviando || undefined}
 				>
 					<IconeZap tamanho={20} />
-					{enviando ? TEXTOS_DA_CAPTURA.enviando : TEXTOS_DA_CAPTURA.acao}
+					{enviando ? textos.enviando : textos.acao}
 				</button>
 
 				<p className="captura-aviso">

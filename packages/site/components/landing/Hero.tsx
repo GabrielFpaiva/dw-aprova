@@ -8,9 +8,9 @@ import { RevelaLinhas } from '@/components/motion/RevelaLinhas'
 import { TexturaDeAbertura } from '@/components/motion/TexturaDeAbertura'
 import { useCapaAoRolar } from '@/components/motion/useCapaAoRolar'
 import { TAMANHOS_DO_HERO } from '@/lib/capas'
-import { WHATSAPP } from '@/lib/conteudo'
 import { HOME } from '@/lib/home'
 import { useMovimento } from '@/lib/useMovimento'
+import { EVENTO_ABRIR_VIDEO } from '@/lib/videoDeLancamento'
 
 /** Abaixo disto o botão já não se vê: sai do foco e do clique, em vez de ficar invisível e ativo. */
 export function visibilidadeDoBotao(opacidade: number): 'visible' | 'hidden' {
@@ -72,7 +72,7 @@ export function Hero({ movimento: forcado }: { movimento?: boolean } = {}) {
 							<Magnetico>
 								<motion.a
 									className="btn btn-cta btn-pill lp-hero-acao"
-									href={WHATSAPP}
+									href="#acesso-ao-app"
 									style={{ visibility: movimento ? botaoVisibilidade : 'visible' }}
 								>
 									{acao}
@@ -81,6 +81,16 @@ export function Hero({ movimento: forcado }: { movimento?: boolean } = {}) {
 									</span>
 								</motion.a>
 							</Magnetico>
+							{process.env.NEXT_PUBLIC_VIDEO_URL && (
+								<motion.button
+									type="button"
+									className="btn btn-pill lp-hero-video"
+									style={{ visibility: movimento ? botaoVisibilidade : 'visible' }}
+									onClick={() => dispatchEvent(new Event(EVENTO_ABRIR_VIDEO))}
+								>
+									Assistir ao vídeo
+								</motion.button>
+							)}
 						</span>
 					</div>
 				</motion.div>

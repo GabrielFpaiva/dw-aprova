@@ -17,6 +17,7 @@ import { rotaDaTela } from '../lib/telas'
 import { tiposParaORoteador } from '../lib/transicoes'
 import { TelaDeErro } from '../telas/Erro'
 import { Provisoria } from '../telas/Provisoria'
+import { InstalarNoCelular } from '../ui/InstalarNoCelular'
 import { RotaDaMinhaCompra, RotaDoPerfil, RotaDosMeusDocumentos } from './compra'
 import {
 	RotaDaAbertura,
@@ -35,8 +36,18 @@ function ErroDaRota({ error }: { error: unknown }) {
 	return <TelaDeErro erro={error} aoAgir={acao => void agirNoErro(router, acao)} />
 }
 
+/** O aviso de instalar é global (vem do link da landing, em qualquer rota): a raiz é o único ponto sem tocar rota. */
+function RaizDoApp() {
+	return (
+		<>
+			<Outlet />
+			<InstalarNoCelular />
+		</>
+	)
+}
+
 const raiz = createRootRouteWithContext<Contexto>()({
-	component: Outlet,
+	component: RaizDoApp,
 	errorComponent: ErroDaRota,
 	notFoundComponent: () => <Provisoria nome="Página não encontrada" />,
 })
