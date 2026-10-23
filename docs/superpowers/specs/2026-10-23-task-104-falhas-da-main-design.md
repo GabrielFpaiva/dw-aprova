@@ -49,9 +49,11 @@ rodar a suíte — o corpo da PR diz isso): os testes "o Gerente não…" ficara
 | `src/negociacao/usecases/IniciarNegociacao.test.ts` | "o Gerente não inicia negociação" | idem |
 | `src/negociacao/usecases/NegociacaoUsecases.test.ts` | "o Gerente não avança etapa" | recebe `FINANCIAMENTO_SO_PELA_SINALIZACAO` em vez de `NAO_AUTORIZADO` |
 | `src/visita/usecases/VisitaUsecases.test.ts` | "o Gerente não agenda visita" | idem |
+| `src/cliente/usecases/DeclararEstadoCivil.test.ts` | "o Gerente lê, não escreve" | o Gerente escreve (`papeis` com `GERENTE`). Estava na linha de base e ficou fora desta tabela até os portões finais (a lista foi lida cortada) |
+| `src/cliente/usecases/DeclararRenda.test.ts` | "o Gerente lê, não escreve" | idem |
 | `src/negociacao/usecases/IniciarNegociacao.corrida.test.ts` | "duas requisições simultâneas na mesma unidade…" | o perdedor recebe `INTERESSE_NAO_ESTA_PRONTO`, fora da lista `UNIDADE_JA_EM_NEGOCIACAO`, `UNIDADE_INDISPONIVEL`. **Causa medida (T8b):** a 2ª chamada espera ~80 ms pela 2ª conexão do pool frio e chega depois de o vencedor encerrar o interesse dela; falha igual em todos os commits desde 29/09 (bisect sem culpado). Correção: aquecer o pool dentro do teste, logo antes da corrida (o pool fecha conexão ociosa em 10 s) |
 
-Os outros usecases da #343 (`DeclararEstadoCivil`, `DeclararRenda`, `CancelarVisita`, `ReagendarVisita`,
+Os outros usecases da #343 (`CancelarVisita`, `ReagendarVisita`,
 `RegistrarDesfecho`, `DrizzleLeiturasDoCorretor`, `DrizzleLeiturasDoHub`) não têm teste falhando. → C-15, C-16.
 
 Fora desta task (não estão na tabela nem nos grupos `admin`/`corretor`, e cada um pede investigação própria): e2e
