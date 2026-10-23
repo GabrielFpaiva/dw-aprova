@@ -177,3 +177,25 @@ test.describe('sem rolagem horizontal', () => {
 		})
 	}
 })
+
+// o cartão do hero desce por baixo da seção de acesso (parallax): na tela larga, o fundo dela tem de
+// cobrir a largura toda, e não só a caixa de 1120 (review da task 6g)
+test('a 1920px, o fundo da seção de acesso cobre o cartão do hero dos lados', async ({ page }) => {
+	await page.setViewportSize({ width: 1920, height: 1080 })
+	await page.addInitScript(() => localStorage.setItem('dw-video-visto', '1'))
+	await page.goto('/?motion=1')
+	await page.waitForLoadState('networkidle')
+	await page.evaluate(() => window.scrollTo({ top: 540, behavior: 'instant' }))
+	await page.waitForTimeout(700)
+	const secao = await page.locator('.lp-acesso').boundingBox()
+	const palco = await page.locator('.lp-hero-palco').boundingBox()
+	if (!secao || !palco) throw new Error('sem a seção ou o palco')
+	const y = secao.y + 20
+	// o cartão está mesmo atrás dessa linha: sem isso o teste passaria por acaso
+	expect(palco.y + palco.height).toBeGreaterThan(y)
+	const pixel = (x: number) => page.screenshot({ clip: { x, y, width: 1, height: 1 } })
+	// logo fora da caixa da seção (à esquerda e à direita) tem de ser o mesmo fundo de dentro dela
+	const dentro = await pixel(secao.x + 4)
+	expect(await pixel(secao.x - 30)).toEqual(dentro)
+	expect(await pixel(secao.x + secao.width + 30)).toEqual(dentro)
+})

@@ -385,6 +385,9 @@ html.js-motion .lp-hero-acao:hover .lp-hero-seta {
 	position: relative;
 	z-index: 1;
 	background: var(--color-surface);
+	/* a seção tem 1120 de largura; a sombra estende o fundo até as bordas da tela, sem criar rolagem lateral */
+	box-shadow: 0 0 0 100vmax var(--color-surface);
+	clip-path: inset(0 -100vmax);
 }
 /* o "fim da capa": a barra ganha fundo quando ele passa por baixo dela (Barra.tsx) */
 .fim-da-capa {
