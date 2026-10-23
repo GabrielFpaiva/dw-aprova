@@ -182,12 +182,12 @@ describe('visita · usecases', () => {
 		expect((error as BaseError<string>).code).toBe('VISITA_NO_PASSADO')
 	})
 
-	/** #343 (gerente opera como corretor): o Gerente passa da checagem de papel; o correspondente segue de fora. */
-	it('o Gerente passa da checagem de papel ao agendar, e o correspondente é recusado', async () => {
+	/** #343 (gerente opera como corretor): o Gerente agenda a visita do interesse de outra carteira; o correspondente segue de fora. */
+	it('o Gerente agenda a visita do interesse de outra carteira, e o correspondente é recusado', async () => {
 		const interesse = await comContato(OUTRO_CORRETOR)
 
-		const doGerente = await tryCatchAsync(() => agendar.execute(entrada(interesse.id.value), gerente))
-		expect((doGerente.error as BaseError<string> | null)?.code).not.toBe('NAO_AUTORIZADO')
+		const doGerente = await agendar.execute(entrada(interesse.id.value), gerente)
+		expect(await visitas.findById(doGerente.id)).toBeTruthy()
 
 		const doCorrespondente = await tryCatchAsync(() =>
 			agendar.execute(entrada(interesse.id.value), {

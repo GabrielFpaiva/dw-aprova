@@ -72,12 +72,12 @@ describe('hub · B07 nova negociação', () => {
 
 	afterAll(() => bed.destroy())
 
-	/** #343 (gerente opera como corretor): o Gerente passa da checagem de papel; o correspondente segue de fora. */
-	it('o Gerente passa da checagem de papel, e o correspondente é recusado', async () => {
+	/** #343 (gerente opera como corretor): o Gerente lê o cliente da carteira de outro; o correspondente segue de fora. */
+	it('o Gerente lê o cliente de outra carteira, e o correspondente é recusado', async () => {
 		const cliente = await criarCliente({ corretorId: CORRETOR_ID, nome: 'Thiago Souza' })
 
-		const doGerente = await tryCatchAsync(() => ler(cliente.id, gerente))
-		expect((doGerente.error as BaseError | null)?.code).not.toBe('NAO_AUTORIZADO')
+		const doGerente = await ler(cliente.id, gerente)
+		expect(doGerente.clienteId).toBe(cliente.id)
 
 		const doCorrespondente = await tryCatchAsync(() =>
 			ler(cliente.id, { usuario: { id: CORRESPONDENTE_ID, email: 'c@dw.com', papel: Papel.CORRESPONDENTE } }),

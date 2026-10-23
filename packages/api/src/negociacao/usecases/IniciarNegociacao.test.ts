@@ -228,12 +228,12 @@ describe('IniciarNegociacao', () => {
 		expect((await interesses.findById(deOutroCliente.id.value))?.estado).toBe(EstadoInteresse.NAO_SELECIONADO)
 	})
 
-	/** #343 (gerente opera como corretor): o Gerente passa da checagem de papel; o correspondente segue de fora. */
-	it('o Gerente passa da checagem de papel, e o correspondente é recusado', async () => {
+	/** #343 (gerente opera como corretor): o Gerente inicia a negociação do interesse de outra carteira; o correspondente segue de fora. */
+	it('o Gerente inicia a negociação do interesse de outra carteira, e o correspondente é recusado', async () => {
 		const interesseId = await cenario()
 
-		const doGerente = await tryCatchAsync(() => usecase().execute({ interesseId }, gerente))
-		expect((doGerente.error as BaseError | null)?.code).not.toBe('NAO_AUTORIZADO')
+		const { id } = await usecase().execute({ interesseId }, gerente)
+		expect(await negociacoes.findById(id)).toBeTruthy()
 
 		const doCorrespondente = await tryCatchAsync(() =>
 			usecase().execute(

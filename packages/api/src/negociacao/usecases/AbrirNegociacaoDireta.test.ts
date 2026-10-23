@@ -207,10 +207,10 @@ describe('AbrirNegociacaoDireta', () => {
 		expect((await interesses.findById(interesse.id.value))?.estado).toBe(EstadoInteresse.VISITA_AGENDADA)
 	})
 
-	/** #343 (gerente opera como corretor): o Gerente passa da checagem de papel; o correspondente segue de fora. */
-	it('o Gerente passa da checagem de papel, e o correspondente é recusado', async () => {
-		const doGerente = await tryCatchAsync(() => usecase().execute({ clienteId, unidadeId }, gerente))
-		expect((doGerente.error as BaseError | null)?.code).not.toBe('NAO_AUTORIZADO')
+	/** #343 (gerente opera como corretor): o Gerente abre a negociação do cliente de outra carteira; o correspondente segue de fora. */
+	it('o Gerente abre a negociação do cliente de outra carteira, e o correspondente é recusado', async () => {
+		const { id } = await usecase().execute({ clienteId, unidadeId }, gerente)
+		expect(await negociacoes.findById(id)).toBeTruthy()
 
 		const doCorrespondente = await tryCatchAsync(() =>
 			usecase().execute(
