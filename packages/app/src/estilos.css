@@ -136,9 +136,13 @@ body,
 	animation: cursor-piscando 1.2s steps(1) infinite;
 }
 
-/* A barra de baixo (`i0RHZW`): o respiro é a barra de gestos do aparelho (se houver) mais 8. */
+/* A barra de baixo (`i0RHZW`): o respiro é a barra de gestos menos 18 (o indicador do iPhone pode ficar sob a barra), no mínimo 8. */
 .pe-da-barra-de-baixo {
-	padding-bottom: calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom)) + var(--spacing) * 2);
+	padding-bottom: max(
+		var(--spacing) *
+		2,
+		calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom)) - 18px)
+	);
 }
 
 /* A galeria do 16 rola de lado com o dedo; a barra de rolagem não aparece (o contador e os pontos dizem onde está). */

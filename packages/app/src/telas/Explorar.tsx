@@ -119,7 +119,7 @@ export function Explorar({
 			<header className="shrink-0">
 				<div className="topo-seguro rounded-b-topo bg-green-soft">
 					<div className="relative min-h-58.5 overflow-hidden pb-12">
-						<div className="relative z-10 ml-6 flex w-5/12 flex-col gap-2 pt-2">
+						<div className="relative z-10 ml-6 flex w-5/12 flex-col gap-2 pt-5">
 							<Saudacao {...saudacao} />
 							<p className="font-medium text-ink-soft text-nota leading-aviso">
 								Imóveis da DW com parcela que cabe no bolso.
