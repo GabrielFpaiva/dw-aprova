@@ -80,7 +80,14 @@ que a E1 já faz com `ATRIBUIR_ORFA`), e **soma-se uma ação manual do Gerente*
    usecase (senão o `z.object` descarta a chave).
 3. **Aviso ao Gerente:** `SOLICITACAO_ADMINISTRATIVA`, `gerentesAtivos`, alvo o cliente, só quando a órfã nasce (ou a
    reavaliação a deixa órfã; E-11). Texto: "Pré-análise de <cliente> sem correspondente: atribua na ficha do cliente." O
-   `detalhe` do tipo na G04 (`packages/site/lib/hub/alertas.ts:39-42`) passa a dizer as duas coisas.
+   `detalhe` do tipo na G04 (`packages/site/lib/hub/alertas.ts:39-42`) passa a dizer as duas coisas. O aviso inclui o
+   Gerente que fez a ação (desativar, trocar o papel, liberar a recusada): é ele quem atribui, e com um Gerente só o
+   filtro do autor deixava o aviso sem ninguém (revisão rolante da E8). *Decidido por: orquestradora.*
+   **Sem lista das órfãs nesta entrega** (1ª rodada da revisão da PR 2): a órfã só se descobre pelo aviso e pela ficha
+   do cliente. As duas PRs entram juntas (a PR 1 grava a órfã sem avisar), e depois dos deploys uma conferência em
+   produção (`pre_analise` aberta sem correspondente) fecha a janela entre eles. Um quadro das órfãs na visão geral do
+   Gerente (D01) foi perguntado ao P.O.: **basta o aviso e a ficha do cliente** (Gabriel, pelo painel, 23/10). *Decidido
+   por: `ts-consultor`; confirmado pelo P.O.*
 4. As quatro portas do rodízio (disponibilidade, convite, reativação, papel) **não** puxam órfãs (`atribuirOrfas` da E1
    fica sem chamador: sai na E4, com os testes dele e o comentário do passo 4 de `reavaliarPreAnalise`).
 5. **Trilha:** a ação audita `entidade: 'pre_analise'`, que entra em `CATEGORIAS_DA_TRILHA`; a A12 descreve a ação

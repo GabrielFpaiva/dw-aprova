@@ -3,12 +3,19 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { Relogio } from '@hub/objects'
 import { INSTANCE_REGISTRY } from '@hub/registry'
 import { Papel } from '@shared/auth/Papel'
+import { db } from '@shared/db/drizzle'
+import { preAnalise } from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
+	criarCliente,
 	criarCorrespondente,
+	criarDocumento,
+	criarEmpreendimento,
+	criarNegociacao,
 	criarProcessoCompleto,
+	criarUnidade,
 	diasAtras,
 	semearEquipeCompleta,
 	TABELAS,
@@ -135,11 +142,131 @@ describe('hub · C01 visão geral do correspondente', () => {
 				},
 				total: 0,
 				processos: [],
+				preAnalises: [],
 			})
 			expect(await erroDe(ler(gerente))).toMatchObject({ code: 'NAO_AUTORIZADO' })
 		},
 		LENTO,
 	)
+
+	/** Task 106.5 (C-E17): o painel "Pré-análises" da C01 traz só as abertas com ele, com os documentos aguardando. */
+	describe('pré-análises (task 106.5)', () => {
+		const comPreAnalise = async (
+			nome: string,
+			correspondenteId: string | null,
+			abertaEm: Date,
+			encerradaEm: Date | null = null,
+		) => {
+			const c = await criarCliente({ nome, corretorId: CORRETOR_ID })
+			await db.insert(preAnalise).values({ clienteId: c.id, correspondenteId, abertaEm, encerradaEm })
+			return c
+		}
+
+		it(
+			'só as abertas com ele: outro correspondente, encerrada e órfã não entram; a mais antiga primeiro',
+			async () => {
+				const outro = await criarCorrespondente({ nome: 'Fernanda Melo' })
+				const nova = await comPreAnalise('Nova', CORRESPONDENTE_ID, diasAtras(1, AGORA))
+				const antiga = await comPreAnalise('Antiga', CORRESPONDENTE_ID, diasAtras(4, AGORA))
+				const docNova = await criarDocumento({
+					clienteId: nova.id,
+					tipo: 'RG_CPF',
+					situacao: 'AGUARDANDO_REVISAO',
+				})
+				const docAntiga = await criarDocumento({
+					clienteId: antiga.id,
+					tipo: 'COMPROVANTE_RESIDENCIA',
+					situacao: 'AGUARDANDO_REVISAO',
+				})
+				for (const [nome, dono, encerrada] of [
+					['De outro', outro.id, null],
+					['Encerrada', CORRESPONDENTE_ID, diasAtras(1, AGORA)],
+					['Órfã', null, null],
+				] as const) {
+					const c = await comPreAnalise(nome, dono, diasAtras(5, AGORA), encerrada)
+					await criarDocumento({ clienteId: c.id, tipo: 'RG_CPF', situacao: 'AGUARDANDO_REVISAO' })
+				}
+
+				const { preAnalises } = await ler()
+
+				expect(preAnalises).toEqual([
+					{
+						clienteId: antiga.id,
+						cliente: 'Antiga',
+						abertaEm: diasAtras(4, AGORA),
+						aguardando: 1,
+						documentos: [
+							{ id: docAntiga.id, tipo: 'COMPROVANTE_RESIDENCIA', situacao: 'AGUARDANDO_REVISAO' },
+						],
+					},
+					{
+						clienteId: nova.id,
+						cliente: 'Nova',
+						abertaEm: diasAtras(1, AGORA),
+						aguardando: 1,
+						documentos: [{ id: docNova.id, tipo: 'RG_CPF', situacao: 'AGUARDANDO_REVISAO' }],
+					},
+				])
+			},
+			LENTO,
+		)
+
+		it(
+			'só os documentos do onboarding aguardando entram: aprovado, devolvido, de negociação e do WhatsApp ficam de fora',
+			async () => {
+				const c = await comPreAnalise('Ana', CORRESPONDENTE_ID, diasAtras(2, AGORA))
+				const negociacaoDela = await criarNegociacao({
+					clienteId: c.id,
+					unidadeId: (await criarUnidade((await criarEmpreendimento()).id)).id,
+					corretorId: CORRETOR_ID,
+				})
+				const residencia = await criarDocumento({
+					clienteId: c.id,
+					tipo: 'COMPROVANTE_RESIDENCIA',
+					situacao: 'AGUARDANDO_REVISAO',
+				})
+				const contracheque = await criarDocumento({
+					clienteId: c.id,
+					tipo: 'CONTRACHEQUE',
+					situacao: 'AGUARDANDO_REVISAO',
+				})
+				await criarDocumento({ clienteId: c.id, tipo: 'RG_CPF', situacao: 'APROVADO' })
+				await criarDocumento({ clienteId: c.id, tipo: 'EXTRATO_BANCARIO', situacao: 'DEVOLVIDO' })
+				await criarDocumento({
+					clienteId: c.id,
+					negociacaoId: negociacaoDela.id,
+					tipo: 'COMPROVANTE_RENDA',
+					situacao: 'AGUARDANDO_REVISAO',
+				})
+				await criarDocumento({
+					clienteId: c.id,
+					tipo: 'COMPROVANTE_RENDA',
+					situacao: 'AGUARDANDO_REVISAO',
+					origem: 'WHATSAPP',
+				})
+
+				const { preAnalises } = await ler()
+
+				expect(preAnalises).toHaveLength(1)
+				expect(preAnalises[0]?.aguardando).toBe(2)
+				expect(preAnalises[0]?.documentos.map(d => d.id).sort()).toEqual(
+					[residencia.id, contracheque.id].sort(),
+				)
+			},
+			LENTO,
+		)
+
+		it(
+			'sem pré-análise com ele, a lista vem vazia; o gerente não lê',
+			async () => {
+				await processo('Com processo', 'EM_ANALISE', 3, { protocolo: 'P-1' })
+
+				expect((await ler()).preAnalises).toEqual([])
+				expect(await erroDe(ler(gerente))).toMatchObject({ code: 'NAO_AUTORIZADO' })
+			},
+			LENTO,
+		)
+	})
 
 	/** Task 20: o seletor "Todos os empreendimentos" da C01 recorta a tela inteira no servidor. */
 	it(

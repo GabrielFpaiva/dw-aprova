@@ -45,6 +45,18 @@ export interface LeadParaTriar {
 	triagemAnterior: string | null
 }
 
+/** Uma pré-análise aberta com este correspondente (task 106.5, C-E18). */
+export interface PreAnaliseNaC01 {
+	clienteId: string
+	cliente: string
+	/** "há 4 dias" */
+	haQuanto: string
+	/** Quantos documentos aguardam a revisão dele. */
+	aguardando: number
+	/** Os que aguardam: cada um é link para a C03. */
+	documentos: { id: string; nome: string; href: string }[]
+}
+
 export interface VisaoGeralCorrespondenteProps {
 	iniciais: string
 	/** "Bom dia, Rodrigo" */
@@ -59,6 +71,8 @@ export interface VisaoGeralCorrespondenteProps {
 	emAnalise: { valor: number; detalhe: string }
 	pendencias: { valor: number; detalhe: string }
 	processos: ProcessoNaFilaDoCorrespondente[]
+	/** Task 106.5: o painel "Pré-análises". Sem a chave (a API de antes) ele não aparece; vazio diz que não há. */
+	preAnalises?: PreAnaliseNaC01[]
 	/** O correspondente só alcança Visão geral, Clientes e Financiamentos. */
 	perfilHref?: string
 	/** O rótulo desse destino no menu do avatar; viaja junto com o href. */
@@ -121,6 +135,7 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 					detalhe={props.pendencias.detalhe}
 				/>
 			</div>
+			{props.preAnalises ? <PainelDePreAnalises preAnalises={props.preAnalises} /> : null}
 			<Painel
 				titulo="Sua fila"
 				subtitulo="O que espera você, depois o que não está em conformidade, depois análise; em cada grupo, o parado há mais tempo primeiro"
@@ -169,7 +184,13 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 								{situacaoNaFila(p.situacao).rotulo}
 							</Selo>,
 							p.href ? (
-								<Link key="acao" className="dwhub-link" data-slot="link" href={p.href}>
+								<Link
+									key="acao"
+									className="dwhub-link"
+									data-slot="link"
+									href={p.href}
+									aria-label={`${acaoNaFila(p.acao)}: ${p.cliente}`}
+								>
 									{acaoNaFila(p.acao)}
 								</Link>
 							) : (
@@ -185,6 +206,45 @@ export function VisaoGeral(props: VisaoGeralCorrespondenteProps) {
 		</TelaHub>
 	)
 }
+
+/**
+ * Task 106.5 (Nq1sM, com pré-análises; RE0lx, vazio): o cliente que mandou os documentos do onboarding e ainda não
+ * tem negociação. Cada documento aguardando abre a C03; o painel lê a mesma visão geral, então a releitura de 30 s
+ * da C01 o mantém em dia.
+ */
+function PainelDePreAnalises({ preAnalises }: { preAnalises: PreAnaliseNaC01[] }) {
+	return (
+		<Painel titulo="Pré-análises">
+			{preAnalises.length === 0 ? (
+				<p className="dwhub-vazio">Nenhuma pré-análise com você.</p>
+			) : (
+				preAnalises.map(p => (
+					<div key={p.clienteId} className="dwhub-pre-analise">
+						<strong>{p.cliente}</strong>
+						<span>{p.haQuanto}</span>
+						<span>{plural(p.aguardando, 'documento aguardando', 'documentos aguardando')}</span>
+						<div className="dwhub-pre-analise-documentos">
+							{p.documentos.map(d => (
+								<Link
+									key={d.id}
+									className="dwhub-link"
+									data-slot="link"
+									href={d.href}
+									// o leitor de tela lista os links sem a linha: "Contracheque" de dois clientes se repete (WCAG 2.4.4)
+									aria-label={`${d.nome}: ${p.cliente}`}
+								>
+									{d.nome}
+								</Link>
+							))}
+						</div>
+					</div>
+				))
+			)}
+		</Painel>
+	)
+}
+
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
 /**
  * Os leads que o Gerente delegou para triar (task 62, decisão 5). O pen não o desenha: nasce com a task,
@@ -225,10 +285,14 @@ function PainelDeTriagens({
 							t.nome
 						),
 						t.cpf,
-						<BotaoWhatsApp key="contato" telefone={t.whatsapp} forma="link" />,
+						<BotaoWhatsApp key="contato" telefone={t.whatsapp} forma="link" de={t.nome} />,
 						t.origem,
 						t.delegadoHa,
-						<LinkDeAcao key="acao" aoClicar={aoTriar ? () => aoTriar(t.id) : undefined}>
+						<LinkDeAcao
+							key="acao"
+							rotulo={`Triar: ${t.nome}`}
+							aoClicar={aoTriar ? () => aoTriar(t.id) : undefined}
+						>
 							Triar
 						</LinkDeAcao>,
 					],

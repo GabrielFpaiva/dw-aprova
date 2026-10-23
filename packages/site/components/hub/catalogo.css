@@ -1680,6 +1680,60 @@ a.dwhub-capa-mini:focus-visible {
 	padding: 0;
 }
 
+/*
+ * Linha do painel "Pré-análises" da C01 (Nq1sM, task 106.5): nome 260, há quanto 120, aguardando 220 e os documentos
+ * no que sobra. O que não cabe desce para a linha de baixo em vez de vazar (a 390 px cada coisa ocupa a sua).
+ */
+.dwhub-pre-analise {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--espaco-4);
+	align-items: center;
+	padding: var(--espaco-4) var(--espaco-10);
+	font-size: var(--texto-3);
+}
+
+.dwhub-pre-analise > strong {
+	width: 260px;
+	max-width: 100%;
+	color: var(--text-primary);
+	font-weight: 700;
+	overflow-wrap: anywhere;
+}
+
+.dwhub-pre-analise > span {
+	color: var(--text-secondary);
+}
+
+.dwhub-pre-analise > span:nth-of-type(1) {
+	width: 120px;
+}
+
+.dwhub-pre-analise > span:nth-of-type(2) {
+	width: 220px;
+}
+
+.dwhub-pre-analise-documentos {
+	display: flex;
+	flex: 1 1 240px;
+	flex-wrap: wrap;
+	gap: var(--espaco-6);
+	align-items: center;
+	min-width: 0;
+}
+
+@media (max-width: 900px) {
+	.dwhub-pre-analise > strong,
+	.dwhub-pre-analise > span:nth-of-type(1),
+	.dwhub-pre-analise > span:nth-of-type(2) {
+		width: auto;
+	}
+
+	.dwhub-pre-analise > strong {
+		flex: 1 1 100%;
+	}
+}
+
 /* C · Paginação (u3vQjz, task 42): abaixo da tabela, com a divisória do painel em cima */
 .dwhub-paginacao {
 	display: flex;
@@ -3734,6 +3788,44 @@ button.dwhub-painel-acao:disabled {
 
 .dwhub-fundo-escurecido[data-topo="79"] {
 	padding-top: 79px;
+}
+
+/*
+ * B16.2 · Atribuir a pré-análise (s9YuJ): o diálogo sobre o painel da órfã. O topo de 430 é do quadro de 1240 do pen:
+ * o fundo é fixo e não rola, então só vale em janela alta (a mesma de 900 em que o corpo deixa de rolar, logo acima); numa
+ * janela baixa o diálogo fica no topo padrão e o "Atribuir" não sai da janela.
+ */
+@media (min-height: 900px) {
+	.dwhub-fundo-escurecido[data-topo="430"] {
+		padding-top: 430px;
+	}
+}
+
+/* B16.1 · o cabeçalho do painel da órfã (DPZJc): título e motivo a 4 */
+[data-slot="pre-analise-orfa"] .dwhub-painel-copy {
+	gap: 4px;
+}
+
+/* B16.1 · os correspondentes da pré-análise órfã (fd1dS): linhas de 64, e o selo "Indisponível" na ponta */
+[data-slot="correspondentes-da-pre-analise"] {
+	gap: var(--espaco-2);
+	padding: var(--espaco-10);
+}
+
+[data-slot="correspondentes-da-pre-analise"] .dwhub-opcao {
+	height: 64px;
+	font-size: var(--texto-4);
+	font-weight: 700;
+}
+
+[data-slot="correspondentes-da-pre-analise"] .dwhub-opcao-marca {
+	width: 22px;
+	height: 22px;
+	border-radius: 11px;
+}
+
+[data-slot="correspondentes-da-pre-analise"] .dwhub-selo {
+	margin-left: auto;
 }
 
 .dwhub-dado dd[data-tom="apagado"] {

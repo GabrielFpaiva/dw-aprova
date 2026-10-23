@@ -483,7 +483,7 @@ function NomeDoLead({ lead }: { lead: LeadNaFilaDoGerente }) {
 	return (
 		<span className="dwhub-lead-com-origem">
 			<span>{lead.nome}</span>
-			{lead.whatsapp ? <BotaoWhatsApp telefone={lead.whatsapp} forma="link" /> : null}
+			{lead.whatsapp ? <BotaoWhatsApp telefone={lead.whatsapp} forma="link" de={lead.nome} /> : null}
 		</span>
 	)
 }

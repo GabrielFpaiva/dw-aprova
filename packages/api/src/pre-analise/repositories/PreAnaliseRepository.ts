@@ -11,6 +11,9 @@ export abstract class PreAnaliseRepository {
 	/** `for update`: a reavaliação trava por último e reconfere (E-9). */
 	abstract findDoClienteForUpdate(clienteId: string, tx: Transaction): Promise<PreAnalise | null>
 
+	/** `for update` pelo id da pré-análise: a atribuição do Gerente (E-3b) trava por último e reconfere. */
+	abstract findByIdForUpdate(id: string, tx: Transaction): Promise<PreAnalise | null>
+
 	/** As abertas deste correspondente, da mais antiga para a mais nova (`aberta_em`, `id`). */
 	abstract findAbertasDoCorrespondente(correspondenteId: string, tx?: Transaction): Promise<PreAnalise[]>
 

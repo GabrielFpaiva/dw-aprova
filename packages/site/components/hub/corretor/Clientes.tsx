@@ -196,7 +196,7 @@ export function ClientesDoCorretor(props: ClientesDoCorretorProps) {
 							cliente.correspondente ?? '—',
 							cliente.atualizado,
 							<EtapaDaLinha key="etapa" cliente={cliente} />,
-							<BotaoWhatsApp key="contato" forma="link" telefone={cliente.telefone} />,
+							<BotaoWhatsApp key="contato" forma="link" telefone={cliente.telefone} de={cliente.nome} />,
 						],
 					}))}
 				/>

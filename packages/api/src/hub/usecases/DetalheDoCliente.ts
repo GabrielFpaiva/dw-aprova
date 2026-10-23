@@ -89,6 +89,16 @@ export const DetalheDoClienteOutputSchema = z.object({
 	/** A que conta, com o corretor antigo e fora do alcance de quem lê (a entregue, depois da troca de carteira). */
 	negociacaoDeOutroCorretor: z.object({ unidade: z.string() }).nullable(),
 	/**
+	 * Task 106.5, E-3b: a pré-análise aberta e sem correspondente, com os correspondentes ativos a quem o Gerente a
+	 * atribui (o indisponível vem com `disponivel` falso). Nulo sem órfã, e sempre para o corretor.
+	 */
+	preAnaliseOrfa: z
+		.object({
+			id: z.string(),
+			correspondentes: z.array(z.object({ id: z.string(), nome: z.string(), disponivel: z.boolean() })),
+		})
+		.nullable(),
+	/**
 	 * Task 106.4: o interesse vivo, quando é um só e tem empreendimento. A B16 abre a negociação com ele sem
 	 * perguntar (D-1); com zero, dois ou mais, ou sem empreendimento (legado), a tela pergunta.
 	 */

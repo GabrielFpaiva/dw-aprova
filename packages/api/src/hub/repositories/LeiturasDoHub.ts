@@ -176,6 +176,11 @@ export interface PassoLido {
 	detalhe: string | null
 }
 
+export interface PreAnaliseOrfaLida {
+	id: string
+	correspondentes: { id: string; nome: string; disponivel: boolean }[]
+}
+
 export interface DetalheDoClienteLido {
 	cliente: {
 		id: string
@@ -230,6 +235,12 @@ export interface DetalheDoClienteLido {
 	 * não a abre: as abas dizem que ela ficou com ele, em vez de "ainda não tem" (review da task 44).
 	 */
 	negociacaoDeOutroCorretor: { unidade: string } | null
+	/**
+	 * A pré-análise aberta e sem correspondente (task 106.5, E-3b), com os correspondentes ativos a quem o Gerente a
+	 * atribui, por nome; `disponivel` falso é só informação (os documentos esperam). Nulo sem órfã, e sempre para o
+	 * corretor (`corretorId`): atribuir é do Gerente.
+	 */
+	preAnaliseOrfa: PreAnaliseOrfaLida | null
 	/**
 	 * O imóvel do cliente. Task 93 (reunião de 08/10): sem unidade, só o empreendimento, a preferência de andar e
 	 * o valor dele; os campos da unidade ficam nulos (eles só existem no que veio de antes).
@@ -481,7 +492,8 @@ export interface TrilhaLida {
  * fora daqui (dispositivo, notificação) só aparece em "Todos os eventos" — a trilha não esconde.
  */
 export const CATEGORIAS_DA_TRILHA = {
-	DOCUMENTOS: ['documento', 'documento_personalizado'],
+	/** `pre_analise`: a atribuição do Gerente dá ao correspondente os documentos do onboarding (task 106.5, E-3b). */
+	DOCUMENTOS: ['documento', 'documento_personalizado', 'pre_analise'],
 	FINANCIAMENTO: ['processo_caixa', 'simulacao'],
 	/** O pós-conformidade (prefeitura, nota, pagamento), do módulo `financeiro` (task 68). */
 	FINANCEIRO: ['financeiro'],
@@ -1020,6 +1032,17 @@ export interface VisaoGeralDoCorrespondenteLida {
 		etapa: string
 		situacao: SituacaoDoCorrespondente
 		acao: (typeof ACOES_DA_VISAO_GERAL)[number]
+	}[]
+	/**
+	 * As pré-análises abertas com ele (task 106.5, C-E17), a que espera há mais tempo primeiro. `documentos` são os do
+	 * onboarding aguardando a revisão dele; `aguardando` é a contagem.
+	 */
+	preAnalises: {
+		clienteId: string
+		cliente: string
+		abertaEm: Date
+		aguardando: number
+		documentos: { id: string; tipo: string; situacao: SituacaoDeDocumentoLida }[]
 	}[]
 }
 

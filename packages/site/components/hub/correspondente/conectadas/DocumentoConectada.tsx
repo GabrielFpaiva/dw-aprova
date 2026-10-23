@@ -14,6 +14,7 @@ import { useArquivo } from '../../Visualizador'
 import { Documento, type Finalidade } from '../Documento'
 import { NAVBAR_DO_CORRESPONDENTE } from './navbar'
 import { caminhoDoProcesso } from './processo'
+import { CAMINHO_DA_VISAO_GERAL } from './VisaoGeralConectada'
 
 /** O que `GET /hub/correspondente/documentos/:id` devolve (DocumentoEmRevisaoOutputSchema, na API). */
 interface DocumentoLido {
@@ -90,9 +91,16 @@ export function DocumentoConectada({ id, iniciais, nome }: { id: string; iniciai
 	const d = leitura.dados
 	// o personalizado (task 89) vai pelo nome que alguém deu a ele
 	const tipo = d.nome ?? NOME_DO_DOCUMENTO[d.tipo] ?? d.tipo
-	/** Depois da decisão: a C02 abre com o documento já na situação nova, não com a de antes. */
+	/**
+	 * Depois da decisão: a C02 abre com o documento já na situação nova, não com a de antes. Sem processo (o
+	 * documento da pré-análise, task 106.5), a volta é a C01, que relê a visão geral antes: sem isso o primeiro quadro
+	 * dela ainda traria o documento decidido como "aguardando".
+	 */
 	const voltar = async () => {
-		if (!d.processoId) return navegar('/dwhub')
+		if (!d.processoId) {
+			await relerLeituras([CAMINHO_DA_VISAO_GERAL])
+			return navegar('/dwhub')
+		}
 		await relerLeituras([caminhoDoProcesso(d.processoId)])
 		navegar(`/dwhub/financiamentos/${d.processoId}?aba=DOCUMENTOS`)
 	}

@@ -367,8 +367,39 @@ export async function visaoGeralDoCorrespondente(
 		`)
 	).rows
 
+	// As pré-análises abertas com ele (task 106.5): não dependem do recorte por empreendimento (a pré-análise ainda
+	// não tem negociação). Documento do onboarding é o que o cliente mandou pelo app, sem negociação, o mesmo
+	// recorte de `fatosDaPreAnalise`.
+	const preAnalises = (
+		await db.execute<{
+			cliente_id: string
+			cliente: string
+			aberta_em: string | Date
+			documentos: { id: string; tipo: string; situacao: SituacaoDeDocumentoLida }[]
+		}>(sql`
+			select pa.cliente_id, coalesce(c.nome, 'Cliente sem nome') as cliente, pa.aberta_em,
+				coalesce((
+					select json_agg(json_build_object('id', d.id, 'tipo', d.tipo, 'situacao', d.situacao) order by d.enviado_em, d.id)
+					from documento d
+					where d.cliente_id = pa.cliente_id and d.negociacao_id is null and d.origem = 'APP'
+						and d.situacao = 'AGUARDANDO_REVISAO'
+				), '[]'::json) as documentos
+			from pre_analise pa
+			join cliente c on c.id = pa.cliente_id
+			where pa.correspondente_id = ${correspondenteId} and pa.encerrada_em is null
+			order by pa.aberta_em, pa.id
+		`)
+	).rows
+
 	return {
 		empreendimentos,
+		preAnalises: preAnalises.map(p => ({
+			clienteId: p.cliente_id,
+			cliente: p.cliente,
+			abertaEm: data(p.aberta_em) as Date,
+			aguardando: p.documentos.length,
+			documentos: p.documentos,
+		})),
 		indicadores: {
 			esperamVoce: { analisar: n?.analisar ?? 0, simular: n?.simular ?? 0, enviar: n?.enviar ?? 0 },
 			emAnalise: { total: n?.em_analise ?? 0, maisAntigoDesdeEm: data(n?.mais_antigo) },

@@ -26,8 +26,8 @@ const ALVO = {
  * `reavaliarPreAnalise` devolve, pelo `trocaNaTrilha`. Obrigatória onde a ação sempre reavalia; `.optional()` onde um
  * caminho dela não reavalia (a repetição do envio, a decisão da identidade que não anda).
  *
- * `ficouOrfa` só aparece quando esta ação deixou a pré-análise aberta sem correspondente. O aviso aos
- * Gerentes (E-3b) sobre ela chega com a atribuição (task 106.5, PR 2). `literal(true)`, e não `boolean`: o objeto interno não é `strict`, e um `false` gravado por engano
+ * `ficouOrfa` só aparece quando esta ação deixou a pré-análise aberta sem correspondente: é o sinal do aviso aos
+ * Gerentes (E-3b). `literal(true)`, e não `boolean`: o objeto interno não é `strict`, e um `false` gravado por engano
  * falha aqui em vez de sumir.
  */
 const TROCA_DA_PRE_ANALISE = z.object({
@@ -132,6 +132,11 @@ export const DADOS_POR_ACAO = {
 	 * reavalia a pré-análise e por isso não leva `preAnalise` (task 106.5).
 	 */
 	enviar_para_analise: z.object({ repetida: z.boolean(), preAnalise: TROCA_DA_PRE_ANALISE.optional() }),
+	/**
+	 * O Gerente atribuiu à mão a pré-análise órfã (task 106.5, E-3b): de ninguém ao correspondente escolhido. A entidade
+	 * do evento é a `pre_analise`.
+	 */
+	atribuir_pre_analise: z.object({ preAnalise: TROCA_DA_PRE_ANALISE }),
 	informar_renda: z.object({
 		de: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }).nullable(),
 		para: z.object({ tipo: z.string(), valorMensalCentavos: z.number().nullable() }),

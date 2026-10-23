@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 mock.module('next/navigation', () => ({ usePathname: () => '/dwhub/clientes/c1', useRouter: () => ({}) }))
 const { Padrao } = await import('./Cliente.stories')
 const { Cliente } = await import('./Cliente')
+const { DialogoDeAtribuirPreAnalise } = await import('./DialogoDeAtribuirPreAnalise')
 
 const vezes = (html: string, texto: string) => html.split(texto).length - 1
 
@@ -110,5 +111,119 @@ describe('hub · D05 WhatsApp do cliente para o Gerente', () => {
 
 		expect(html).not.toContain('wa.me')
 		expect(html).not.toContain('sem telefone cadastrado')
+	})
+})
+
+/** Task 106.5, E-3b: a pré-análise órfã na B16 do Gerente (d2fJ5Q) e a confirmação da atribuição (s9YuJ). */
+describe('hub · B16 pré-análise sem correspondente', () => {
+	const base = { ...(Padrao.args as ComponentProps<typeof Cliente>), doGerente: true }
+	const orfa = {
+		correspondentes: [
+			{ id: 'a', nome: 'Fernanda Melo', disponivel: true },
+			{ id: 'b', nome: 'Rodrigo Caldas', disponivel: false },
+		],
+		escolhido: 'a',
+		aoEscolher: () => {},
+		aoAtribuir: () => {},
+	}
+	const botaoAtribuir = (html: string) => {
+		const fim = html.indexOf('Atribuir</button>')
+		return html.slice(html.lastIndexOf('<button', fim), fim)
+	}
+
+	it('sem a chave (a API de antes, ou sem órfã), não há painel', () => {
+		expect(renderToStaticMarkup(<Cliente {...base} />)).not.toContain('Pré-análise sem correspondente')
+	})
+
+	it('com a órfã: o título, o texto do desenho, os correspondentes e o indisponível marcado', () => {
+		const html = renderToStaticMarkup(<Cliente {...base} preAnaliseOrfa={orfa} />)
+		expect(html).toContain('Pré-análise sem correspondente')
+		expect(html).toContain(
+			'Os documentos do cliente esperam análise e nenhum correspondente está com eles. Escolha quem faz a pré-análise.',
+		)
+		expect(html).not.toContain('estava disponível')
+		expect(html).toContain('Fernanda Melo')
+		expect(html).toContain('Rodrigo Caldas')
+		expect(vezes(html, '>Indisponível<')).toBe(1)
+		expect(html.indexOf('>Indisponível<')).toBeGreaterThan(html.indexOf('Rodrigo Caldas'))
+		expect(botaoAtribuir(html)).not.toContain('disabled')
+	})
+
+	it('o escolhido é o radio marcado, e o indisponível pode ser escolhido', () => {
+		const html = renderToStaticMarkup(<Cliente {...base} preAnaliseOrfa={{ ...orfa, escolhido: 'b' }} />)
+		const radio = (valor: string) => html.match(new RegExp(`<input[^>]*value="${valor}"[^>]*>`))?.[0] ?? ''
+		expect(radio('b')).toContain('checked')
+		expect(radio('a')).not.toContain('checked')
+		expect(radio('b')).not.toContain('disabled')
+	})
+
+	it('sem correspondente ativo, o painel não pede escolha: diz onde resolver, com o link da Equipe', () => {
+		const html = renderToStaticMarkup(
+			<Cliente {...base} preAnaliseOrfa={{ ...orfa, correspondentes: [], escolhido: null }} />,
+		)
+		const painel = html.slice(html.indexOf('data-slot="pre-analise-orfa"'))
+		expect(painel).toContain('Nenhum correspondente ativo para receber. Ative ou convide um em ')
+		expect(painel).toMatch(/<a[^>]*href="\/dwhub\/equipe"[^>]*>Equipe<\/a>/)
+		expect(painel).not.toContain('Escolha quem faz a pré-análise')
+		expect(painel).not.toContain('<fieldset')
+		expect(painel).not.toContain('Escolha um correspondente.')
+		expect(html).not.toContain('Atribuir</button>')
+	})
+
+	it('com a releitura que não veio, o "Atribuir" fica desligado e o painel manda atualizar a página', () => {
+		const html = renderToStaticMarkup(<Cliente {...base} preAnaliseOrfa={{ ...orfa, desatualizado: true }} />)
+		expect(botaoAtribuir(html)).toContain('disabled')
+		expect(html).toContain('Atualize a página para ver a situação de agora.')
+		const normal = renderToStaticMarkup(<Cliente {...base} preAnaliseOrfa={orfa} />)
+		expect(normal).not.toContain('Atualize a página')
+	})
+
+	describe('o diálogo de confirmação', () => {
+		const dialogo = (enviando = false) =>
+			renderToStaticMarkup(
+				<DialogoDeAtribuirPreAnalise
+					correspondente="Fernanda Melo"
+					cliente="Ana Paula Santos"
+					enviando={enviando}
+				/>,
+			)
+
+		it('os textos do desenho, com "Voltar" e "Atribuir"', () => {
+			const html = dialogo()
+			expect(html).toContain('Atribuir a pré-análise a Fernanda Melo')
+			expect(html).toContain('Ana Paula Santos · documentos enviados pelo app')
+			expect(html).toContain(
+				'Fernanda Melo passa a cuidar da pré-análise de Ana Paula Santos, com os documentos que esperam.',
+			)
+			expect(html).toContain('Fernanda Melo recebe um aviso. A troca fica na auditoria.')
+			expect(html).toContain('>Voltar<')
+		})
+
+		it('o escolhido indisponível leva o selo "Indisponível" ao lado do nome; o disponível, não', () => {
+			const indisponivel = renderToStaticMarkup(
+				<DialogoDeAtribuirPreAnalise
+					correspondente="Rodrigo Caldas"
+					disponivel={false}
+					cliente="Ana Paula Santos"
+				/>,
+			)
+			expect(vezes(indisponivel, '>Indisponível<')).toBe(1)
+			const disponivel = renderToStaticMarkup(
+				<DialogoDeAtribuirPreAnalise correspondente="Fernanda Melo" cliente="Ana Paula Santos" />,
+			)
+			expect(disponivel).not.toContain('Indisponível')
+		})
+
+		it('enviando, o primário gira sem `disabled` e o Voltar desliga', () => {
+			const html = dialogo(true)
+			const primario = botaoAtribuir(html)
+			expect(primario).toContain('aria-busy="true"')
+			expect(primario).not.toContain('disabled=""')
+			const voltar = html.slice(
+				html.lastIndexOf('<button', html.indexOf('>Voltar<')),
+				html.indexOf('>Voltar<'),
+			)
+			expect(voltar).toContain('disabled')
+		})
 	})
 })

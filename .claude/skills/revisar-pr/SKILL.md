@@ -384,6 +384,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   ela, e o `derivar` tira o autor dos destinatários: com um Gerente só, o aviso não ia a ninguém. A
   leitura que diz "quem foi avisado" aplica a regra inteira, filtro do autor incluso, para quem lê
   (`avisoDoAnexo`, com `NINGUEM`). *Review da task 48.*
+- **Aviso cujo próximo passo é do próprio autor.** O aviso da pré-análise órfã vai aos Gerentes, e só
+  um Gerente desativa o correspondente ou troca o papel dele: o filtro do autor no `derivar` apagava o
+  único destinatário com um Gerente só, e as órfãs ficavam sem ninguém sabendo. Aviso que pede uma ação
+  ao papel de quem agiu inclui o autor, de forma explícita na regra. Junto: o teste do aviso usava como
+  autor um papel que a ação recusa, e por isso passava. *Task 106.5, E8.*
 
 - **Contador limitado pelo valor que outro papel muda.** Se o teto da contagem depende de algo que outra
   tela troca (a renda que o Hub declara), a confirmação que chega no meio da troca usa o teto errado e o
@@ -472,6 +477,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   e o diálogo fecha e relê. A linha guardada também se renova a cada leitura em que o registro aparece
   (`envioComLinhaAtual`): é a última vista, não a da abertura. *Segundo review da #192, "Enviar lead"
   da A02 com `?atribuicao=SEM_CORRETOR`.*
+  Duas armadilhas da escolha derivada da leitura viva (30 s). Sem congelar, a releitura troca o alvo
+  com o diálogo aberto (o primeiro disponível muda) e a ação vai a quem não foi escolhido; congele o alvo
+  ao abrir e deixe a API recusar. Congelado, zere o estado quando o dado que abriu o diálogo some da
+  leitura (ou muda de id): senão, quando ele volta, o diálogo reabre sozinho com o alvo velho. *Task
+  106.5, B16.2 (atribuir a pré-análise órfã).*
 - **Campo editável com o envio em voo.** Enquanto a API trabalha, o que se digita não é o que foi
   enviado, e o erro dela ("protocolo já usado") aparece ao lado de outro valor. Campos `readOnly`
   enquanto salva (não `disabled`, que tira o foco de dentro do diálogo). *#129, diálogo de envio.*
@@ -911,6 +921,12 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
 - **Tela fora do menu com área ativa.** `ativa` põe `aria-current="page"` no item: a tela que não é
   dele (a central de notificações) não destaca nenhum (`NavbarProps.ativa`). A Auditoria destaca a
   Visão geral só porque o pen a desenha assim. *#227, G02.*
+- **Link repetido numa lista de grupos.** Na lista cliente → documentos, o link de cada item com o
+  nome do tipo ("Contracheque") se repete entre clientes, e a linha que agrupa é um `div` sem nome:
+  na lista de links do leitor de tela os dois soam iguais e levam a clientes diferentes (WCAG 2.4.4).
+  O grupo ganha nome acessível (`article`/`section` com `aria-label`, ou `ul/li`, como
+  `corretor/Documentos.tsx`), ou o link leva o nome do pai (`Abrir ${e.nome}`, `gerente/Imoveis.tsx`).
+  *Task 106.5, C01 "Pré-análises".*
 
 ### 7. Auditoria e documento
 

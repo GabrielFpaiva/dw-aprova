@@ -23,6 +23,11 @@ export class MockPreAnaliseRepository extends PreAnaliseRepository {
 		return this.findDoCliente(clienteId)
 	}
 
+	async findByIdForUpdate(id: string): Promise<PreAnalise | null> {
+		const pa = this.registros.get(id)
+		return pa ? copiar(pa) : null
+	}
+
 	async findAbertasDoCorrespondente(correspondenteId: string): Promise<PreAnalise[]> {
 		return [...this.registros.values()]
 			.filter(pa => pa.aberta && pa.correspondenteId === correspondenteId)

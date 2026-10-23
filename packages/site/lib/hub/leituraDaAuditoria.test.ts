@@ -311,6 +311,8 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		expect(alvoDoEvento(evento('avancar_etapa_bancaria', {}, null, 'processo_caixa'))).toBe('financiamento')
 		expect(alvoDoEvento(evento('pedir_copia', {}, null, 'pedido_titular'))).toBe('pedido do titular')
 		expect(alvoDoEvento(evento('x', {}, null, 'regra_operacional'))).toBe('regras operacionais')
+		// a E7 (task 106) passou a gravar `pre_analise`: sem rótulo, a linha da trilha saía sem complemento
+		expect(alvoDoEvento(evento('atribuir_pre_analise', {}, null, 'pre_analise'))).toBe('pré-análise')
 		expect(alvoDoEvento(evento('x', {}, null, 'entidade_nova'))).not.toContain('_')
 	})
 
@@ -603,6 +605,18 @@ describe('hub · detalhe de um evento da auditoria (A12.1)', () => {
 		).toEqual(['Em negociação', 'Não', '—', '—', '12', 'Um, Dois'])
 	})
 
+	/** Task 106.5, E-3b: a atribuição do Gerente tem título, e os `dados` dizem a quem o acesso foi dado. */
+	it('a atribuição da pré-análise órfã se lê com título e com o acesso dado', () => {
+		const X = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+		expect(leituraDaAcao('atribuir_pre_analise').titulo).toBe('Pré-análise atribuída pelo Gerente')
+		expect(
+			paresDoEvento({
+				entidade: 'pre_analise',
+				dados: { preAnalise: { correspondenteAntes: null, correspondenteDepois: X } },
+			}),
+		).toEqual([{ rotulo: 'Pré-análise', valor: 'acesso dado a 3f1a9c62…', inteiro: X }])
+	})
+
 	/** Task 106.5, E-12: quem tinha e quem ficou com o acesso da pré-análise, em português e não em JSON. */
 	it('a troca da pré-análise se lê pelo acesso: dado, encerrado, trocado, mantido e órfã', () => {
 		const X = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
@@ -635,7 +649,7 @@ describe('hub · detalhe de um evento da auditoria (A12.1)', () => {
 		})
 		expect(ler({ correspondenteAntes: null, correspondenteDepois: null, ficouOrfa: true })).toEqual({
 			rotulo: 'Pré-análise',
-			valor: 'ficou sem correspondente',
+			valor: 'ficou sem correspondente: o Gerente atribui',
 		})
 		expect(paresDoEvento({ entidade: 'usuario', dados: { preAnalisesOrfas: [X] } })[0]?.rotulo).toBe(
 			'Pré-análises sem correspondente (clientes)',

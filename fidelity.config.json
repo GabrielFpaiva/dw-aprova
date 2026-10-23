@@ -217,6 +217,14 @@
 				"label": "C01 · Visão geral"
 			},
 			{
+				"node": "Nq1sM",
+				"label": "C01.1 · Visão geral com pré-análises"
+			},
+			{
+				"node": "RE0lx",
+				"label": "C01.2 · Visão geral sem pré-análises"
+			},
+			{
 				"node": "D9JHcC",
 				"label": "C02 · Processo Caixa"
 			},
@@ -393,6 +401,14 @@
 			{
 				"node": "FZBr5",
 				"label": "D05 · Cliente — Interesses (só leitura)"
+			},
+			{
+				"node": "d2fJ5Q",
+				"label": "B16.1 · Pré-análise sem correspondente (Gerente)"
+			},
+			{
+				"node": "s9YuJ",
+				"label": "B16.2 · Atribuir a pré-análise (Gerente)"
 			},
 			{
 				"node": "xU4S6",

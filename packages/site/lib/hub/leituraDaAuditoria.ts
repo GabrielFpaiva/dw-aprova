@@ -111,6 +111,8 @@ const LEITURA_DA_ACAO: Record<string, { titulo: string; tipo: TipoEventoAuditori
 		titulo: 'Documentos mandados para a pré-aprovação no app',
 		tipo: 'DOCUMENTO_ANEXADO',
 	},
+	// a pré-análise órfã que o Gerente deu a um correspondente (task 106.5, E-3b); os `dados.preAnalise` dizem a quem
+	atribuir_pre_analise: { titulo: 'Pré-análise atribuída pelo Gerente', tipo: 'CORRESPONDENTE_ATRIBUIDO' },
 	recusar_pre_aprovacao: { titulo: 'Pré-aprovação recusada', tipo: 'ACESSO_NEGADO' },
 	// a revisão do corretor na pré-aprovação do app: conferir não aprova (o correspondente aprova depois, #297)
 	conferir_documento_da_pre_aprovacao: {
@@ -537,6 +539,7 @@ const NOME_DA_ENTIDADE: Record<string, string> = {
 	negociacao: 'negociação',
 	notificacao: 'notificação',
 	pedido_titular: 'pedido do titular',
+	pre_analise: 'pré-análise',
 	processo_caixa: 'financiamento',
 	prova_de_vida: 'confirmação de identidade',
 	regra_operacional: 'regras operacionais',
@@ -700,8 +703,7 @@ const idOuNulo = (v: unknown): string | null => (typeof v === 'string' ? v : nul
  * Os correspondentes vêm pelo id (a trilha não guarda o nome), encurtado, com o inteiro à parte.
  */
 function trocaDaPreAnalise(valor: Record<string, unknown>): Omit<ParDoEvento, 'rotulo'> {
-	// o aviso aos Gerentes e a atribuição chegam na task 106.5, PR 2: até lá o texto só diz o que aconteceu
-	if (valor.ficouOrfa === true) return { valor: 'ficou sem correspondente' }
+	if (valor.ficouOrfa === true) return { valor: 'ficou sem correspondente: o Gerente atribui' }
 	const antes = idOuNulo(valor.correspondenteAntes)
 	const depois = idOuNulo(valor.correspondenteDepois)
 	if (antes === null && depois === null) return { valor: 'sem correspondente com acesso' }
