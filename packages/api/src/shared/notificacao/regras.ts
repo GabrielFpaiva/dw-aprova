@@ -50,6 +50,11 @@ export interface Aviso {
 	 * pedido do titular, que corretor e correspondente não abrem — ele aponta para o cliente.
 	 */
 	alvo?: { entidade: string; entidadeId: string }
+	/**
+	 * Os destinatários recebem o aviso mesmo sendo quem agiu. Só para o aviso cujo próximo passo é do próprio autor:
+	 * o da órfã, em que o Gerente que a deixou é quem atribui (sem isto, com um Gerente só, ninguém era avisado).
+	 */
+	incluiAutor?: true
 }
 
 /**
@@ -984,6 +989,7 @@ async function avisoDaOrfa(clientes: readonly string[], tx: Transaction): Promis
 				: `${clientes.length} pré-análises sem correspondente (${nomes.join(', ')}): atribua na ficha de cada cliente.`,
 		destinatarios: await gerentesAtivos(tx),
 		alvo: { entidade: 'cliente', entidadeId: primeiro },
+		incluiAutor: true,
 	}
 }
 

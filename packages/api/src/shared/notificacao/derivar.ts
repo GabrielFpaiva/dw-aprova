@@ -11,7 +11,8 @@ import { type AutorDoEvento, type Aviso, REGRAS_POR_ACAO } from './regras'
  * As notificações de um evento de auditoria, gravadas na transação da ação — ela desfeita, elas
  * somem junto, e nenhum e-mail sai para o que não aconteceu.
  *
- * Quem agiu não é avisado da própria ação, e só usuário ativo recebe. Devolve os ids que ficaram
+ * Quem agiu não é avisado da própria ação (salvo o aviso com `incluiAutor`: o da órfã, que o Gerente autor é quem
+ * atribui, E-3b), e só usuário ativo recebe. Devolve os ids que ficaram
  * `PENDENTE`: são os que o `Handler` despacha depois do commit.
  *
  * Uma regra pode devolver mais de um aviso, cada um com o seu alvo; quem aparece em dois recebe só
@@ -32,7 +33,9 @@ export async function derivarNotificacoes(
 
 	const vistos = new Set<string>()
 	const porAviso = avisos.map(aviso => {
-		const candidatos = [...new Set(aviso.destinatarios)].filter(id => id !== autor.id && !vistos.has(id))
+		const candidatos = [...new Set(aviso.destinatarios)].filter(
+			id => (aviso.incluiAutor || id !== autor.id) && !vistos.has(id),
+		)
 		for (const id of candidatos) vistos.add(id)
 		return { aviso, candidatos }
 	})

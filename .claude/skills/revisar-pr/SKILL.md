@@ -375,6 +375,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   ela, e o `derivar` tira o autor dos destinatários: com um Gerente só, o aviso não ia a ninguém. A
   leitura que diz "quem foi avisado" aplica a regra inteira, filtro do autor incluso, para quem lê
   (`avisoDoAnexo`, com `NINGUEM`). *Review da task 48.*
+- **Aviso cujo próximo passo é do próprio autor.** O aviso da pré-análise órfã vai aos Gerentes, e só
+  um Gerente desativa o correspondente ou troca o papel dele: o filtro do autor no `derivar` apagava o
+  único destinatário com um Gerente só, e as órfãs ficavam sem ninguém sabendo. Aviso que pede uma ação
+  ao papel de quem agiu inclui o autor, de forma explícita na regra. Junto: o teste do aviso usava como
+  autor um papel que a ação recusa, e por isso passava. *Task 106.5, E8.*
 
 - **Contador limitado pelo valor que outro papel muda.** Se o teto da contagem depende de algo que outra
   tela troca (a renda que o Hub declara), a confirmação que chega no meio da troca usa o teto errado e o

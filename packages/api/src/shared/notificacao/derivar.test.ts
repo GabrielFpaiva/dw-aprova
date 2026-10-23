@@ -1299,7 +1299,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 				'usuario',
 				CORRESPONDENTE_ID,
 				{ ativo: false, preAnalisesOrfas: [CLIENTE_ID] },
-				corretor,
+				admin,
 			)
 			let linhas = await notificacoes()
 			expect(linhas.map(l => [l.destinatarioId, l.tipo, l.entidade, l.entidadeId])).toEqual([
@@ -1315,7 +1315,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 				'usuario',
 				CORRESPONDENTE_ID,
 				{ de: 'CORRESPONDENTE', para: 'CORRETOR', preAnalisesOrfas: [CLIENTE_ID, outro] },
-				corretor,
+				admin,
 			)
 			linhas = await notificacoes()
 			expect(linhas.map(l => [l.destinatarioId, l.tipo, l.entidade, l.entidadeId])).toEqual([
@@ -1324,6 +1324,68 @@ describe('notificação · derivada do evento de auditoria', () => {
 			expect(linhas[0]?.descricao).toBe(
 				'2 pré-análises sem correspondente (Thiago Souza, Ana Lima): atribua na ficha de cada cliente.',
 			)
+		})
+
+		describe('o Gerente que deixa a órfã é avisado dela (é ele quem atribui)', () => {
+			const outroGerente = async () => (await criarCorrespondente({ papel: 'GERENTE' })).id
+
+			it('um Gerente só: a desativação com 2 órfãs avisa ele, num aviso, com alvo no primeiro cliente', async () => {
+				const outro = await semearCliente(randomUUID(), '15350946056')
+				await gravar(
+					'desativar_usuario',
+					'usuario',
+					CORRESPONDENTE_ID,
+					{ ativo: false, preAnalisesOrfas: [CLIENTE_ID, outro] },
+					admin,
+				)
+				expect((await notificacoes()).map(l => [l.destinatarioId, l.entidade, l.entidadeId])).toEqual([
+					[ADMIN_ID, 'cliente', CLIENTE_ID],
+				])
+			})
+
+			it('dois Gerentes: os dois recebem, um aviso cada', async () => {
+				const segundo = await outroGerente()
+				await gravar(
+					'editar_permissoes',
+					'usuario',
+					CORRESPONDENTE_ID,
+					{ de: 'CORRESPONDENTE', para: 'CORRETOR', preAnalisesOrfas: [CLIENTE_ID] },
+					admin,
+				)
+				expect((await notificacoes()).map(l => l.destinatarioId).sort()).toEqual([ADMIN_ID, segundo].sort())
+			})
+
+			it('a liberação da recusada que deixa órfã avisa o Gerente que liberou', async () => {
+				await semearDocumento(null)
+				await db
+					.insert(preAnalise)
+					.values({ id: randomUUID(), clienteId: CLIENTE_ID, correspondenteId: null, abertaEm: new Date() })
+				await gravar(
+					'liberar_pre_aprovacao_recusada',
+					'jornada',
+					randomUUID(),
+					{
+						motivo: 'Conversou',
+						preAnalise: { correspondenteAntes: null, correspondenteDepois: null, ficouOrfa: true },
+					},
+					admin,
+				)
+				expect((await notificacoes()).map(l => [l.destinatarioId, l.entidade, l.entidadeId])).toEqual([
+					[ADMIN_ID, 'cliente', CLIENTE_ID],
+				])
+			})
+
+			it('o autor segue fora dos outros avisos: a solicitação avisa só o outro Gerente', async () => {
+				const segundo = await outroGerente()
+				await gravar(
+					'abrir_solicitacao',
+					'solicitacao',
+					randomUUID(),
+					{ tipo: 'CANCELAMENTO', estado: 'PENDENTE' },
+					admin,
+				)
+				expect((await notificacoes()).map(l => l.destinatarioId)).toEqual([segundo])
+			})
 		})
 
 		it('a saída sem pré-análise órfã não avisa ninguém', async () => {
