@@ -28,7 +28,7 @@ export const HOME = {
 		titulo: { forte: 'Sua casa', suave: 'começa aqui' },
 		subtitulo:
 			'Apartamentos do Minha Casa Minha Vida em João Pessoa, com um corretor do seu lado do primeiro contato até a chave.',
-		acao: 'Libere seu acesso ao app',
+		acao: 'Falar com um corretor',
 		// foto real (BSN) sem marca de construtora legível; a de "Por que a DW" é outra (pergolado).
 		// O céu, as nuvens e o prédio recortado da abertura antiga ficam em public/hero para o pen
 		foto: '/empreendimentos/capa-piscina-e-blocos.jpg',
