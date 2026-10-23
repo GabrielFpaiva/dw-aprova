@@ -1078,8 +1078,8 @@ describe('notificação · derivada do evento de auditoria', () => {
 
 	/**
 	 * Task 106.5, E-10 e E-3b (C-E15): a troca do correspondente da pré-análise avisa o novo, que abre o documento
-	 * aguardando (a C03); a órfã que nasce avisa os Gerentes, que atribuem na ficha do cliente. A repetição e a
-	 * reavaliação sem troca não avisam, e o reenvio que reabre com o mesmo correspondente avisa uma vez só.
+	 * aguardando (a C03). A órfã que nasce não avisa os Gerentes nesta PR (o aviso chega com a atribuição, PR 2). A
+	 * repetição e a reavaliação sem troca não avisam, e o reenvio que reabre com o mesmo correspondente avisa uma vez só.
 	 */
 	describe('pré-análise (task 106.5)', () => {
 		const JORNADA = randomUUID()
@@ -1148,20 +1148,14 @@ describe('notificação · derivada do evento de auditoria', () => {
 			expect(await notificacoes()).toEqual([])
 		})
 
-		it('a órfã que nasce avisa os Gerentes, e leva à ficha do cliente', async () => {
+		/** O aviso aos Gerentes chega com a atribuição (task 106.5, PR 2): sem ela o aviso mandaria fazer o que não existe. */
+		it('a órfã que nasce não avisa os Gerentes nesta PR, mas a trilha segue a dizer que ficou órfã', async () => {
 			await semearDocumento(null)
 			await preAnaliseAberta(null)
 
 			await enviar(ORFA_NOVA)
 
-			const linhas = await notificacoes()
-			expect(linhas.map(l => [l.destinatarioId, l.tipo, l.entidade, l.entidadeId])).toEqual([
-				[ADMIN_ID, 'SOLICITACAO_ADMINISTRATIVA', 'cliente', CLIENTE_ID],
-			])
-			expect(linhas[0]).toMatchObject({
-				titulo: 'Pré-análise sem correspondente',
-				descricao: 'Pré-análise de Thiago Souza sem correspondente: atribua na ficha do cliente.',
-			})
+			expect(await notificacoes()).toEqual([])
 		})
 
 		it('a órfã que segue órfã não avisa de novo', async () => {
@@ -1253,9 +1247,9 @@ describe('notificação · derivada do evento de auditoria', () => {
 			])
 		})
 
-		it('a saída do correspondente avisa os Gerentes das pré-análises órfãs, num aviso só', async () => {
+		/** O aviso aos Gerentes chega com a atribuição (task 106.5, PR 2); a trilha segue gravando `preAnalisesOrfas`. */
+		it('a saída do correspondente com pré-análises órfãs não avisa os Gerentes nesta PR', async () => {
 			const outro = await semearCliente(randomUUID(), '15350946056')
-			await db.update(cliente).set({ nome: 'Ana Lima' }).where(eq(cliente.id, outro))
 
 			await gravar(
 				'desativar_usuario',
@@ -1264,15 +1258,8 @@ describe('notificação · derivada do evento de auditoria', () => {
 				{ ativo: false, preAnalisesOrfas: [CLIENTE_ID] },
 				corretor,
 			)
-			let linhas = await notificacoes()
-			expect(linhas.map(l => [l.destinatarioId, l.tipo, l.entidade, l.entidadeId])).toEqual([
-				[ADMIN_ID, 'SOLICITACAO_ADMINISTRATIVA', 'cliente', CLIENTE_ID],
-			])
-			expect(linhas[0]?.descricao).toBe(
-				'Pré-análise de Thiago Souza sem correspondente: atribua na ficha do cliente.',
-			)
+			expect(await notificacoes()).toEqual([])
 
-			await truncar(['notificacao'])
 			await gravar(
 				'editar_permissoes',
 				'usuario',
@@ -1280,13 +1267,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 				{ de: 'CORRESPONDENTE', para: 'CORRETOR', preAnalisesOrfas: [CLIENTE_ID, outro] },
 				corretor,
 			)
-			linhas = await notificacoes()
-			expect(linhas.map(l => [l.destinatarioId, l.tipo, l.entidade, l.entidadeId])).toEqual([
-				[ADMIN_ID, 'SOLICITACAO_ADMINISTRATIVA', 'cliente', CLIENTE_ID],
-			])
-			expect(linhas[0]?.descricao).toBe(
-				'2 pré-análises sem correspondente (Thiago Souza, Ana Lima): atribua na ficha de cada cliente.',
-			)
+			expect(await notificacoes()).toEqual([])
 		})
 
 		it('a saída sem pré-análise órfã não avisa ninguém', async () => {

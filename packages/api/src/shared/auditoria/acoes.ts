@@ -26,8 +26,8 @@ const ALVO = {
  * `reavaliarPreAnalise` devolve, pelo `trocaNaTrilha`. Obrigatória onde a ação sempre reavalia; `.optional()` onde um
  * caminho dela não reavalia (a repetição do envio, a decisão da identidade que não anda).
  *
- * `ficouOrfa` só aparece quando esta ação deixou a pré-análise aberta sem correspondente: é o sinal do aviso aos
- * Gerentes (E-3b). `literal(true)`, e não `boolean`: o objeto interno não é `strict`, e um `false` gravado por engano
+ * `ficouOrfa` só aparece quando esta ação deixou a pré-análise aberta sem correspondente. O aviso aos
+ * Gerentes (E-3b) sobre ela chega com a atribuição (task 106.5, PR 2). `literal(true)`, e não `boolean`: o objeto interno não é `strict`, e um `false` gravado por engano
  * falha aqui em vez de sumir.
  */
 const TROCA_DA_PRE_ANALISE = z.object({
@@ -377,8 +377,24 @@ export const DADOS_POR_ACAO = {
 	iniciar_envio_da_leva: z.object({ tipo: z.string(), situacao: z.string(), retomada: z.boolean() }),
 	/** A confirmação do envio do app (task 31). `retomada`: o app confirmou de novo o que já estava confirmado. */
 	confirmar_documento_da_leva: z.object({ tipo: z.string(), situacao: z.string(), retomada: z.boolean() }),
-	aprovar_documento: z.object({ tipo: z.string(), situacao: z.string() }),
-	devolver_documento: z.object({ tipo: z.string(), situacao: z.string(), motivo: z.string() }),
+	/**
+	 * A decisão do correspondente (task 106.5, E-8, E-12). Em documento do onboarding grava o desfecho que ela deu na
+	 * pré-aprovação (nulo se não decidiu) e a troca da pré-análise, como `conferir_`/`devolver_documento_da_pre_aprovacao`;
+	 * em documento de negociação, que não passa por isso, os dois ficam de fora.
+	 */
+	aprovar_documento: z.object({
+		tipo: z.string(),
+		situacao: z.string(),
+		desfecho: z.string().nullable().optional(),
+		preAnalise: TROCA_DA_PRE_ANALISE.optional(),
+	}),
+	devolver_documento: z.object({
+		tipo: z.string(),
+		situacao: z.string(),
+		motivo: z.string(),
+		desfecho: z.string().nullable().optional(),
+		preAnalise: TROCA_DA_PRE_ANALISE.optional(),
+	}),
 	obter_documento: z.object({ tipo: z.string() }),
 	abrir_arquivo_do_documento: z.object({ tipo: z.string() }),
 	baixar_documento: z.object({ tipo: z.string(), finalidade: z.string(), descricao: z.string().nullable() }),

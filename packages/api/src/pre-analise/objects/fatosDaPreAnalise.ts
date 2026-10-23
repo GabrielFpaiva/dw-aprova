@@ -27,7 +27,9 @@ const doOnboardingAguardando = (d: Documento) =>
 
 /**
  * O único leitor dos fatos da pré-análise (E-4). Leituras sem trava: quem chama já travou o que a ação dele decide
- * (cliente, jornada, documento), e a `pre_analise` é travada depois, por `reavaliarPreAnalise` (E-9).
+ * (cliente, jornada, documento), e a `pre_analise` é travada depois, por `reavaliarPreAnalise` (E-9). Ela lê os fatos
+ * duas vezes: antes da trava, para decidir se escolhe alguém, e de novo depois da trava, para decidir o que grava (uma
+ * escrita em outro agregado pode ter commitado no meio).
  *
  * - negociação: a ativa (`findAtivaDoCliente`); sem correspondente ela não tira a pré-análise.
  * - processo: `findAtivoDoCliente` devolve também o encerrado (para o app ver o desfecho); aberto é o vivo.

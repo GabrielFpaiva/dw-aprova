@@ -109,6 +109,8 @@ export class DevolverDocumento extends Handler<
 					tipo: documento.tipo,
 					situacao: documento.situacao,
 					motivo: documento.motivoDevolucao as string,
+					// só o documento do onboarding decide a pré-aprovação e reavalia a pré-análise (E-12)
+					...(decidido.preAnalise ? { desfecho: decidido.desfecho, preAnalise: decidido.preAnalise } : {}),
 				},
 			})
 
