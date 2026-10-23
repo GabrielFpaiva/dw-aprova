@@ -57,9 +57,22 @@ async function montar(
 		correspondentes = [RODRIGO],
 		releituraCai = false,
 		relogioFalso = false,
-	}: { correspondentes?: Correspondente[]; releituraCai?: boolean; relogioFalso?: boolean } = {},
+		putRecusado = false,
+		put5xx = false,
+	}: {
+		/** O PUT volta 500 `ERRO_INTERNO`: o diálogo fica aberto, com o erro do `useAcao`. */
+		put5xx?: boolean
+		correspondentes?: Correspondente[]
+		releituraCai?: boolean
+		relogioFalso?: boolean
+		/** O PUT volta 409 `PRE_ANALISE_JA_ATRIBUIDA` sem gravar, e a releitura do detalhe cai até o teste a religar. */
+		putRecusado?: boolean
+	} = {},
 ) {
 	let atribuida = false
+	// a recusa do PUT derruba o detalhe até `religarODetalhe`; `sumida` tira a órfã do detalhe sem atribuir
+	let detalheCai = false
+	let sumida = false
 	// o que a API devolve agora (o teste troca a lista com o diálogo aberto) e o que ela recebeu no PUT
 	let lista = correspondentes
 	const lidas = { detalhes: 0 }
@@ -72,12 +85,17 @@ async function montar(
 			return responder(route, 200, { id: 'gerente-e2e', nome: 'Gabriel Paiva', papel: 'GERENTE' })
 		if (caminho === `/hub/admin/clientes/${CLIENTE}`) {
 			// depois do PUT, a releitura do detalhe cai: a tela segue com a lista de antes
-			if (atribuida && releituraCai) return responder(route, 500, { error: 'ERRO_INTERNO' })
+			if ((atribuida && releituraCai) || detalheCai) return responder(route, 500, { error: 'ERRO_INTERNO' })
 			lidas.detalhes += 1
-			return responder(route, 200, leituraDaB16(atribuida, lista))
+			return responder(route, 200, leituraDaB16(atribuida || sumida, lista))
 		}
 		if (caminho === `/pre-analises/${PRE_ANALISE}/correspondente` && req.method() === 'PUT') {
 			puts.push(req.postDataJSON())
+			if (put5xx) return responder(route, 500, { error: 'ERRO_INTERNO' })
+			if (putRecusado) {
+				detalheCai = true
+				return responder(route, 409, { error: 'PRE_ANALISE_JA_ATRIBUIDA' })
+			}
 			atribuida = true
 			return responder(route, 200, { id: PRE_ANALISE })
 		}
@@ -97,6 +115,14 @@ async function montar(
 		/** A API passa a devolver outra lista; a tela a lê na próxima releitura viva (`soltarARelei`). */
 		trocarLista: (nova: Correspondente[]) => {
 			lista = nova
+		},
+		/** O detalhe passa a vir sem a órfã (outra pessoa atribuiu) ou com ela de volta (voltou a ficar órfã). */
+		sumirAOrfa: (sim: boolean) => {
+			sumida = sim
+		},
+		/** A releitura do detalhe volta a responder, com o mesmo detalhe de antes. */
+		religarODetalhe: () => {
+			detalheCai = false
 		},
 		/** Adianta o relógio da página além do intervalo da leitura viva e espera a releitura chegar. */
 		async soltarARelei() {
@@ -224,6 +250,73 @@ for (const [largura, altura] of [
 		const dialogo = page.getByRole('dialog')
 		await expect(dialogo).toBeVisible()
 		const primario = dialogo.getByRole('button', { name: 'Atribuir' })
+		const medida = await primario.evaluate(botao => {
+			const caixa = botao.getBoundingClientRect()
+			const alvo = document.elementFromPoint(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2)
+			return { baixo: caixa.bottom, janela: innerHeight, acerta: alvo !== null && botao.contains(alvo) }
+		})
+		expect(medida.baixo).toBeLessThanOrEqual(medida.janela)
+		expect(medida.acerta).toBe(true)
+	})
+}
+
+test('com a atribuição que sumiu da leitura, o diálogo não reabre sozinho quando a órfã volta (o destinatário é velho)', async ({
+	page,
+}) => {
+	const tela = await montar(page, { correspondentes: [RODRIGO, PAULO], relogioFalso: true })
+	await page.locator('[data-slot="opcao"]', { hasText: 'Paulo Nunes' }).click()
+	await atribuir(page).click()
+	const dialogo = page.getByRole('dialog')
+	await expect(dialogo.getByText('Atribuir a pré-análise a Paulo Nunes')).toBeVisible()
+
+	// outra pessoa atribui: a leitura viva traz a pré-análise sem órfã, e o painel e o diálogo saem
+	tela.sumirAOrfa(true)
+	await tela.soltarARelei()
+	await expect(page.getByRole('heading', { name: 'Pré-análise sem correspondente' })).toHaveCount(0)
+	await expect(dialogo).toHaveCount(0)
+
+	// o correspondente é desativado e a pré-análise volta a ser órfã: o painel volta, o diálogo não
+	tela.sumirAOrfa(false)
+	await tela.soltarARelei()
+	await expect(page.getByRole('heading', { name: 'Pré-análise sem correspondente' })).toBeVisible()
+	await expect(dialogo).toHaveCount(0)
+	expect(tela.puts).toHaveLength(0)
+})
+
+test('recusada com a releitura caída, o "Atribuir" volta quando uma leitura viva chega com o mesmo detalhe', async ({
+	page,
+}) => {
+	const tela = await montar(page, { putRecusado: true, relogioFalso: true })
+	await atribuir(page).click()
+	await page.getByRole('dialog').getByRole('button', { name: 'Atribuir' }).click()
+	await expect(page.getByText('Atualize a página para ver a situação de agora.')).toBeVisible()
+	await expect(atribuir(page)).toBeDisabled()
+
+	// a rede volta, e a leitura viva traz o detalhe de antes (mesmo conteúdo)
+	tela.religarODetalhe()
+	await tela.soltarARelei()
+	await expect(atribuir(page)).toBeEnabled()
+	await expect(page.getByText('Atualize a página para ver a situação de agora.')).toHaveCount(0)
+})
+
+for (const [largura, altura] of [
+	[1440, 900],
+	[1366, 657],
+	[1280, 600],
+	[1093, 525],
+] as const) {
+	test(`a ${largura}x${altura}, com o erro do 5xx e o selo "Indisponível", o "Atribuir" do diálogo está à vista e recebe o clique`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: largura, height: altura })
+		await montar(page, { correspondentes: [PAULO], put5xx: true })
+		await atribuir(page).click()
+		const dialogo = page.getByRole('dialog')
+		await expect(dialogo.getByText('Indisponível')).toBeVisible()
+		const primario = dialogo.getByRole('button', { name: 'Atribuir' })
+		await primario.click()
+		await expect(dialogo.getByText('Não foi possível atribuir a pré-análise. Tente de novo.')).toBeVisible()
+		await expect(dialogo.getByText('Indisponível')).toBeVisible()
 		const medida = await primario.evaluate(botao => {
 			const caixa = botao.getBoundingClientRect()
 			const alvo = document.elementFromPoint(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2)

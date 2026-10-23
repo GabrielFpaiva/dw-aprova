@@ -477,6 +477,11 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   e o diálogo fecha e relê. A linha guardada também se renova a cada leitura em que o registro aparece
   (`envioComLinhaAtual`): é a última vista, não a da abertura. *Segundo review da #192, "Enviar lead"
   da A02 com `?atribuicao=SEM_CORRETOR`.*
+  Duas armadilhas da escolha derivada da leitura viva (30 s). Sem congelar, a releitura troca o alvo
+  com o diálogo aberto (o primeiro disponível muda) e a ação vai a quem não foi escolhido; congele o alvo
+  ao abrir e deixe a API recusar. Congelado, zere o estado quando o dado que abriu o diálogo some da
+  leitura (ou muda de id): senão, quando ele volta, o diálogo reabre sozinho com o alvo velho. *Task
+  106.5, B16.2 (atribuir a pré-análise órfã).*
 - **Campo editável com o envio em voo.** Enquanto a API trabalha, o que se digita não é o que foi
   enviado, e o erro dela ("protocolo já usado") aparece ao lado de outro valor. Campos `readOnly`
   enquanto salva (não `disabled`, que tira o foco de dentro do diálogo). *#129, diálogo de envio.*

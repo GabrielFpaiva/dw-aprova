@@ -370,6 +370,8 @@ export function ClienteConectada({
 	 * com `CORRESPONDENTE_INVALIDO`.
 	 */
 	const [confirmandoAtribuicao, setConfirmandoAtribuicao] = useState<{
+		/** A pré-análise órfã que o diálogo abriu: o diálogo só vale enquanto a leitura traz esta mesma. */
+		preAnaliseId: string
 		id: string
 		nome: string
 		disponivel: boolean
@@ -384,8 +386,18 @@ export function ClienteConectada({
 	 */
 	const [orfaSemReleitura, setOrfaSemReleitura] = useState(false)
 	const dadosLidos = leitura.estado === 'pronta' ? leitura.dados : null
-	// biome-ignore lint/correctness/useExhaustiveDependencies: a leitura nova (outro objeto) é o gatilho
-	useEffect(() => setOrfaSemReleitura(false), [dadosLidos])
+	const { leiturasBemSucedidas } = leitura
+	// A leitura que chega com o detalhe igual não troca o objeto (o SWR guarda a referência): a contagem das leituras
+	// bem-sucedidas é o gatilho dela, além do objeto novo (o `atualizarCache` do `reler` troca o dado sem contar).
+	// biome-ignore lint/correctness/useExhaustiveDependencies: os dois são gatilhos, não valores lidos
+	useEffect(() => setOrfaSemReleitura(false), [dadosLidos, leiturasBemSucedidas])
+	// O diálogo aberto é desta órfã: se ela some da leitura (outra pessoa atribuiu) ou outra toma o lugar, a escolha
+	// congelada morre com ela. Sem isto, a órfã que voltasse reabriria o diálogo sozinho, com o destinatário velho.
+	const orfaId = orfa?.id ?? null
+	const preAnaliseDoDialogo = confirmandoAtribuicao?.preAnaliseId ?? null
+	useEffect(() => {
+		if (preAnaliseDoDialogo !== null && preAnaliseDoDialogo !== orfaId) setConfirmandoAtribuicao(null)
+	}, [orfaId, preAnaliseDoDialogo])
 	async function confirmarAtribuicao() {
 		if (!orfa || !confirmandoAtribuicao) return
 		const { id: correspondenteId, nome } = confirmandoAtribuicao
@@ -718,6 +730,7 @@ export function ClienteConectada({
 									atribuicao.limparErro()
 									setErroDaAtribuicao(undefined)
 									setConfirmandoAtribuicao({
+										preAnaliseId: orfa.id,
 										id: escolhidoLido.id,
 										nome: escolhidoLido.nome,
 										disponivel: escolhidoLido.disponivel,
