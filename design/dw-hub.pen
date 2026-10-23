@@ -42393,7 +42393,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Contado a partir da última resposta do banco",
+                                  "content": "Contado a partir da última resposta do banco · fixo por enquanto",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -42819,7 +42819,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Vai para quem tem menos processos ativos; empate é aleatório",
+                                  "content": "Vai para quem tem menos processos ativos; empate é aleatório · fixo por enquanto",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -42897,7 +42897,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Só o Gerente redistribui",
+                                  "content": "Só o Gerente redistribui · fixo por enquanto",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -42974,7 +42974,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Sem código de corretor no link, entra na distribuição padrão",
+                                  "content": "Sem código de corretor no link, entra na distribuição padrão · fixo por enquanto",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -43052,7 +43052,7 @@
                                   "fill": "$text-secondary",
                                   "textGrowth": "fixed-width",
                                   "width": "fill_container",
-                                  "content": "Sem aprovação, com motivo obrigatório e auditoria",
+                                  "content": "Sem aprovação, com motivo obrigatório e auditoria · fixo por enquanto",
                                   "fontFamily": "$font",
                                   "fontSize": "$texto-3",
                                   "fontWeight": "normal"
@@ -129414,7 +129414,7 @@
           "padding": [
             32,
             18,
-            410,
+            362,
             18
           ],
           "children": [
@@ -129424,7 +129424,7 @@
               "name": "nav",
               "context": "Ft - nav",
               "width": "fill_container",
-              "height": 402,
+              "height": 450,
               "fill": "#fffffff2",
               "cornerRadius": 24,
               "stroke": "#e8ecf2",
@@ -129781,7 +129781,7 @@
                   "name": "div",
                   "context": "div",
                   "width": 326,
-                  "height": 112,
+                  "height": 160,
                   "layout": "none",
                   "children": [
                     {
@@ -130095,6 +130095,47 @@
                               ]
                             }
                           ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "W6R6gY",
+                      "x": 0,
+                      "y": 112,
+                      "name": "Sair (gaveta)",
+                      "width": 326,
+                      "height": 48,
+                      "fill": "#00000000",
+                      "cornerRadius": "$radius-ctrl",
+                      "gap": "$espaco-2",
+                      "padding": [
+                        "$espaco-2",
+                        "$espaco-4"
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "s0hTic",
+                          "name": "Ícone",
+                          "width": 17,
+                          "height": 17,
+                          "icon": "log-out",
+                          "library": "lucide",
+                          "fill": "$danger"
+                        },
+                        {
+                          "type": "text",
+                          "id": "d9UaL",
+                          "name": "Texto",
+                          "fill": "$danger",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "Sair",
+                          "fontFamily": "$font",
+                          "fontSize": "$texto-4",
+                          "fontWeight": "normal"
                         }
                       ]
                     }
