@@ -1,5 +1,4 @@
 import { Barra } from '@/components/hero/Barra'
-import { AcessoAoApp } from '@/components/landing/AcessoAoApp'
 import { Depoimentos } from '@/components/landing/Depoimentos'
 import { DuvidasDaHome } from '@/components/landing/DuvidasDaHome'
 import { Empreendimentos } from '@/components/landing/Empreendimentos'
@@ -8,8 +7,6 @@ import { Hero } from '@/components/landing/Hero'
 import { Passos } from '@/components/landing/Passos'
 import { PorQue } from '@/components/landing/PorQue'
 import { QuemAtende } from '@/components/landing/QuemAtende'
-import { VideoDeLancamento } from '@/components/landing/VideoDeLancamento'
-import { capturaLigada } from '@/lib/captura'
 import { buscarImoveis } from '@/lib/vitrine'
 
 /**
@@ -33,7 +30,6 @@ export default async function Home() {
 				<Barra tom="escuro" />
 			</div>
 			<Hero />
-			<AcessoAoApp captura={capturaLigada()} />
 			<PorQue />
 			<Empreendimentos imoveis={imoveis} />
 			<Passos />
@@ -41,7 +37,6 @@ export default async function Home() {
 			<Depoimentos />
 			<DuvidasDaHome />
 			<Fecho />
-			<VideoDeLancamento />
 		</main>
 	)
 }
