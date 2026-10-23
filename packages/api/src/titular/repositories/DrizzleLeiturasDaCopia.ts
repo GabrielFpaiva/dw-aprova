@@ -223,8 +223,19 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				where d.cliente_id = ${clienteId} order by ev.em`),
 			/**
 			 * As concessões de acesso aos documentos, e a da pré-análise (task 106.5, E-12): o correspondente dela
-			 * alcança os documentos do onboarding enquanto ela está aberta (sem prazo) e até encerrar. A órfã não deu
-			 * acesso a ninguém. Quem teve o acesso antes de uma troca está no registro de ações.
+			 * alcança os documentos do onboarding enquanto ela está aberta (sem prazo) e até encerrar. A que nasceu
+			 * órfã não deu acesso a ninguém; a que ficou órfã pela saída do correspondente lista quem saiu.
+			 *
+			 * A linha da `pre_analise` é uma por cliente e se sobrescreve (a saída do correspondente a deixa órfã, a
+			 * reabertura escolhe outro): ela diz só quem tem o acesso agora, ou o teve na última abertura. Quem o teve
+			 * antes sai da trilha (revisão da branch da task 106.5, LGPD), com o fim do acesso: o evento do cliente cujo
+			 * `dados.preAnalise` tira alguém (`correspondenteAntes` diferente de `correspondenteDepois`), e a saída do
+			 * correspondente (`desativar_usuario`, `editar_permissoes`), que não tem cliente e lista os clientes em
+			 * `preAnalisesOrfas` — quem perdeu é a entidade do evento.
+			 *
+			 * O encerramento da última abertura está na linha e no evento: o evento sai (o que tira o correspondente da
+			 * linha, sem ninguém depois, desde a `aberta_em`), e fica a linha. `desde` é só a ordem: quando a pessoa
+			 * ganhou o acesso pela trilha, ou a abertura da linha, ou o fim, quando a trilha não diz.
 			 */
 			linhas(sql`select quem, motivo, expira_em from (
 					select u.nome as quem, a.motivo, a.expira_em, a.created_at as desde
@@ -232,10 +243,40 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 					left join usuario u on u.id = a.concedido_a
 					where n.cliente_id = ${clienteId}
 					union all
-					select u.nome, ${MOTIVO_DA_PRE_ANALISE}, pa.encerrada_em, pa.aberta_em
+					select u.nome, ${MOTIVO_DA_PRE_ANALISE}, pa.encerrada_em, coalesce(
+						(select max(g.em) from evento_auditoria g
+						where g.cliente_id = ${clienteId}
+							and g.dados -> 'preAnalise' ->> 'correspondenteDepois' = pa.correspondente_id::text),
+						pa.aberta_em)
 					from pre_analise pa left join usuario u on u.id = pa.correspondente_id
 					where pa.cliente_id = ${clienteId} and pa.correspondente_id is not null
-				) concessoes order by desde`),
+					union all
+					select u.nome, ${MOTIVO_DA_PRE_ANALISE}, perdas.em, coalesce(
+						(select max(g.em) from evento_auditoria g
+						where g.cliente_id = ${clienteId}
+							and g.dados -> 'preAnalise' ->> 'correspondenteDepois' = perdas.quem_id
+							and g.em <= perdas.em),
+						perdas.em)
+					from (
+						select ev.dados -> 'preAnalise' ->> 'correspondenteAntes' as quem_id, ev.em
+						from evento_auditoria ev left join pre_analise pa on pa.cliente_id = ev.cliente_id
+						where ev.cliente_id = ${clienteId}
+							and ev.dados -> 'preAnalise' ->> 'correspondenteAntes' is not null
+							and ev.dados -> 'preAnalise' ->> 'correspondenteAntes'
+								is distinct from ev.dados -> 'preAnalise' ->> 'correspondenteDepois'
+							and not coalesce(
+								pa.encerrada_em is not null
+									and ev.dados -> 'preAnalise' ->> 'correspondenteAntes' = pa.correspondente_id::text
+									and ev.dados -> 'preAnalise' ->> 'correspondenteDepois' is null
+									and ev.em >= pa.aberta_em,
+								false)
+						union all
+						select ev.entidade_id::text, ev.em
+						from evento_auditoria ev
+						where ev.acao in ('desativar_usuario', 'editar_permissoes')
+							and ev.dados -> 'preAnalisesOrfas' @> ${JSON.stringify([clienteId])}::jsonb
+					) perdas left join usuario u on u.id::text = perdas.quem_id
+				) concessoes order by desde, expira_em nulls last`),
 			/**
 			 * O do cliente, e o que foi feito antes do vínculo no lead da captura (task 75), que não tinha
 			 * cliente: o do lead de hoje, o do lead da captura fundido (achado pelo `vincular_lead`) e o dos
