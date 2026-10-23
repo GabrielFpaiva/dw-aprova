@@ -25,7 +25,7 @@ describe('a sessão que cai em qualquer leitura ou escrita', () => {
 		const aoErro = criarAoErroDeSessao({
 			queryClient,
 			irParaAbertura: () => (foi = true),
-			avisos: { esvaziar: () => (esvaziou = true) },
+			push: { encerrar: () => void (esvaziou = true) },
 		})
 		aoErro(new ErroDaApi(404, 'EMPREENDIMENTO_NAO_ENCONTRADO'))
 		aoErro(new ErroDeRede())
@@ -33,13 +33,16 @@ describe('a sessão que cai em qualquer leitura ou escrita', () => {
 		expect(esvaziou).toBe(false)
 	})
 
-	/** Task 112: os avisos do sino são de quem estava na sessão, como o cache. */
-	it('esvazia o sino antes de ir à abertura', () => {
+	/**
+	 * Task 112: os avisos do sino são de quem estava na sessão, como o cache. Codex na #340: esvaziar só a caixa deixava o
+	 * push ligado, e o aviso seguinte a enchia de novo na abertura; a sessão que cai encerra o push como o "Sair".
+	 */
+	it('encerra o push do sino (caixa vazia e entrada desligada) antes de ir à abertura', () => {
 		const ordem: string[] = []
 		const aoErro = criarAoErroDeSessao({
 			queryClient: new QueryClient(),
 			irParaAbertura: () => void ordem.push('abertura'),
-			avisos: { esvaziar: () => void ordem.push('sino') },
+			push: { encerrar: () => void ordem.push('sino') },
 		})
 		aoErro(new ErroDaApi(401, 'SESSAO_INVALIDA'))
 		expect(ordem).toEqual(['sino', 'abertura'])

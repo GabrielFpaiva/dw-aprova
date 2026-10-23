@@ -102,6 +102,10 @@ export function criarPluginWeb(d: Dependencias): PluginDePush {
 		aoReceber(f) {
 			aoAviso = f
 		},
+		async limparEntregues() {
+			if (!registro) return
+			for (const n of await registro.getNotifications()) n.close()
+		},
 		async entregues() {
 			if (!registro) return []
 			return (await registro.getNotifications()).map(n => ({

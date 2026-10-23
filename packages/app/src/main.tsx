@@ -43,7 +43,7 @@ document.addEventListener('visibilitychange', () => {
 })
 const aoErroDeSessao = criarAoErroDeSessao({
 	queryClient,
-	avisos,
+	push,
 	irParaAbertura: () => void router.navigate({ to: '/abertura', search: { aviso: 'sessao' }, replace: true }),
 })
 

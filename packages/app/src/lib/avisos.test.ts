@@ -151,6 +151,57 @@ describe('a caixa de avisos do sino (task 112)', () => {
 	})
 })
 
+/** Codex na #340: o limite de 20 não pode fazer a caixa esquecer o que já passou por ela. */
+describe('a caixa lembra o que já passou por ela', () => {
+	const vinteEUm = Array.from({ length: 21 }, (_, i) => ({ titulo: `Aviso ${i}`, corpo: 'x' }))
+
+	it('21 avisos na bandeja e duas releituras: o que saiu da lista não volta como novo', () => {
+		const caixa = criarCaixaDeAvisos(armazenamento())
+		caixa.receber(vinteEUm)
+		expect(caixa.avisos()).toHaveLength(LIMITE_DE_AVISOS)
+		caixa.marcarTodosComoLidos()
+		caixa.receber(vinteEUm)
+		caixa.receber(vinteEUm)
+		expect(naoLidos(caixa.avisos())).toBe(0)
+	})
+
+	it('esvaziada no "Sair", não traz de volta o aviso de quem saiu', () => {
+		const guardado = armazenamento()
+		const caixa = criarCaixaDeAvisos(guardado)
+		caixa.receber([amanha])
+		caixa.esvaziar()
+		caixa.receber([amanha])
+		expect(caixa.avisos()).toEqual([])
+		// nem noutra abertura do app
+		criarCaixaDeAvisos(guardado).receber([amanha])
+		expect(criarCaixaDeAvisos(guardado).avisos()).toEqual([])
+	})
+
+	it('o descartado (a bandeja de outra sessão) não entra depois', () => {
+		const caixa = criarCaixaDeAvisos(armazenamento())
+		caixa.descartar([amanha])
+		caixa.receber([amanha, marcada])
+		expect(caixa.avisos().map(a => a.titulo)).toEqual(['Visita marcada'])
+	})
+
+	it('o que fica guardado da memória não tem o texto do aviso', () => {
+		const guardado = armazenamento()
+		const caixa = criarCaixaDeAvisos(guardado)
+		caixa.receber([amanha])
+		caixa.esvaziar()
+		expect([...guardado.dados.values()].join(' ')).not.toContain('visita')
+	})
+
+	it('a bandeja de outra sessão fica marcada no aparelho até a próxima ler', () => {
+		const guardado = armazenamento()
+		expect(criarCaixaDeAvisos(guardado).bandejaDeOutraSessao()).toBe(false)
+		criarCaixaDeAvisos(guardado).marcarBandejaDeOutraSessao(true)
+		expect(criarCaixaDeAvisos(guardado).bandejaDeOutraSessao()).toBe(true)
+		criarCaixaDeAvisos(guardado).marcarBandejaDeOutraSessao(false)
+		expect(criarCaixaDeAvisos(guardado).bandejaDeOutraSessao()).toBe(false)
+	})
+})
+
 describe('o id do aviso', () => {
 	it('junta a visita, o tipo e o texto: a mesma visita pode mudar de horário duas vezes', () => {
 		const primeira = { titulo: 'Sua visita mudou de horário', corpo: 'Agora é 23/10 às 10h.' }

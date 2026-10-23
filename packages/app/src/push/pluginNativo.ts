@@ -34,4 +34,7 @@ export const pluginNativo: PluginDePush = {
 	async entregues() {
 		return (await PushNotifications.getDeliveredNotifications()).notifications.map(doNativo)
 	},
+	async limparEntregues() {
+		await PushNotifications.removeAllDeliveredNotifications()
+	},
 }

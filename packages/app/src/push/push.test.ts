@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import type { NotificacaoDoPush } from '../lib/avisos'
+import { criarCaixaDeAvisos, type NotificacaoDoPush, naoLidos } from '../lib/avisos'
 import { type PluginDePush, Push, pushLigado } from './push'
 
 function montar(
@@ -11,6 +11,8 @@ function montar(
 		plataforma?: 'ANDROID' | 'WEB'
 		/** O que está na bandeja do sistema; `'falha'` faz a leitura lançar. */
 		bandeja?: NotificacaoDoPush[] | 'falha'
+		/** A limpeza da bandeja no "Sair" que falha (o plugin sem a permissão, o navegador que recusa). */
+		limpezaFalha?: boolean
 	} = {},
 ) {
 	const chamadas: string[] = []
@@ -20,6 +22,10 @@ function montar(
 	let registros = 0
 	const naCaixa: NotificacaoDoPush[] = []
 	let esvaziada = 0
+	// a bandeja muda durante o teste: o aviso que chega com o app fechado, a limpeza do "Sair"
+	const bandeja: NotificacaoDoPush[] | 'falha' = o.bandeja === 'falha' ? 'falha' : [...(o.bandeja ?? [])]
+	// a caixa de verdade, sem armazenamento; `naCaixa` guarda o que o Push entregou a ela
+	const caixa = criarCaixaDeAvisos(null)
 	const plugin: PluginDePush = {
 		plataforma: o.plataforma ?? 'ANDROID',
 		permissao: async () => {
@@ -42,8 +48,13 @@ function montar(
 		},
 		entregues: async () => {
 			chamadas.push('bandeja')
-			if (o.bandeja === 'falha') throw new Error('sem a bandeja')
-			return o.bandeja ?? []
+			if (bandeja === 'falha') throw new Error('sem a bandeja')
+			return [...bandeja]
+		},
+		limparEntregues: async () => {
+			chamadas.push('limpar bandeja')
+			if (o.limpezaFalha || bandeja === 'falha') throw new Error('não limpou')
+			bandeja.length = 0
 		},
 	}
 	let perguntado = o.perguntado ?? false
@@ -65,9 +76,14 @@ function montar(
 			},
 		},
 		caixa: {
-			receber: ns => void naCaixa.push(...ns),
+			...caixa,
+			receber: ns => {
+				naCaixa.push(...ns)
+				caixa.receber(ns)
+			},
 			esvaziar: () => {
 				esvaziada++
+				caixa.esvaziar()
 			},
 		},
 		agora: () => 5000,
@@ -81,6 +97,11 @@ function montar(
 		chegar: (n: NotificacaoDoPush) => aoAviso(n),
 		naCaixa,
 		esvaziada: () => esvaziada,
+		caixa,
+		/** Um aviso que o sistema põe na bandeja com o app fechado. */
+		naBandeja: (n: NotificacaoDoPush) => {
+			if (bandeja !== 'falha') bandeja.push(n)
+		},
 	}
 }
 
@@ -163,7 +184,7 @@ describe('Push', () => {
 			plugin: () => Promise.reject(new Error('sem o módulo nativo')),
 			api: { registrarDispositivo: async () => undefined, removerDispositivo: async () => undefined },
 			lembrete: { perguntado: () => false, marcar: () => undefined },
-			caixa: { receber: () => undefined, esvaziar: () => undefined },
+			caixa: criarCaixaDeAvisos(null),
 		})
 		await push.iniciar()
 		expect(await push.deveOferecer()).toBe(false)
@@ -234,10 +255,11 @@ describe('Push, os avisos para o sino', () => {
 		await push.iniciar()
 		await push.remover()
 		naCaixa.length = 0
+		chamadas.length = 0
 		chegar(amanha)
 		await push.lerBandeja()
 		expect(naCaixa).toEqual([])
-		expect(chamadas.filter(c => c === 'bandeja')).toHaveLength(1)
+		expect(chamadas).not.toContain('bandeja')
 	})
 
 	it('o "Sair" esvazia a caixa, mesmo com o push desligado', async () => {
@@ -262,5 +284,79 @@ describe('Push, os avisos para o sino', () => {
 		await push.iniciar()
 		await push.lerBandeja()
 		expect(chamadas).toEqual([])
+	})
+})
+
+/** Review do Codex na #340: o aparelho dividido, a sessão que cai e a bandeja maior que a caixa. */
+describe('Push, os avisos de quem saiu', () => {
+	const daAna = {
+		titulo: 'Sua visita é amanhã',
+		corpo: 'Amanhã, 23/10, 10:00.',
+		dados: { visitaId: 'va', tipo: 'LEMBRETE_24H' },
+	}
+	const doBruno = {
+		titulo: 'Visita marcada',
+		corpo: 'Sua visita ficou para 24/10, 15:00.',
+		dados: { visitaId: 'vb', tipo: 'CONFIRMACAO' },
+	}
+
+	it('A deixa um aviso na bandeja e sai; B entra no mesmo aparelho e não o vê', async () => {
+		const t = montar({ bandeja: [daAna] })
+		await t.push.iniciar()
+		expect(naoLidos(t.caixa.avisos())).toBe(1)
+		await t.push.remover()
+		expect(t.chamadas).toContain('limpar bandeja')
+		await t.push.iniciar()
+		expect(t.caixa.avisos()).toEqual([])
+	})
+
+	it('A sai, a limpeza da bandeja falha e o aviso dela fica lá: B entra e não o vê', async () => {
+		const t = montar({ bandeja: [daAna], limpezaFalha: true })
+		await t.push.iniciar()
+		await t.push.remover()
+		await t.push.iniciar()
+		await t.push.lerBandeja()
+		expect(t.caixa.avisos()).toEqual([])
+		// o de B, que chega depois, entra
+		t.naBandeja(doBruno)
+		await t.push.lerBandeja()
+		expect(t.caixa.avisos().map(a => a.titulo)).toEqual(['Visita marcada'])
+	})
+
+	it('o aviso de A que chega à bandeja depois que ela saiu (sem passar pela caixa) não aparece para B', async () => {
+		const t = montar({ limpezaFalha: true })
+		await t.push.iniciar()
+		await t.push.remover()
+		t.naBandeja(daAna)
+		await t.push.iniciar()
+		expect(t.caixa.avisos()).toEqual([])
+	})
+
+	it('a sessão que cai desliga a entrada de avisos até a próxima sessão, como o "Sair"', async () => {
+		const t = montar()
+		await t.push.iniciar()
+		t.chegar(daAna)
+		await t.push.encerrar()
+		expect(t.caixa.avisos()).toEqual([])
+		t.chamadas.length = 0
+		t.chegar(daAna)
+		t.naBandeja(daAna)
+		await t.push.lerBandeja()
+		expect(t.caixa.avisos()).toEqual([])
+		expect(t.chamadas).not.toContain('bandeja')
+		// a próxima sessão volta a receber
+		await t.push.iniciar()
+		t.chegar(doBruno)
+		expect(t.caixa.avisos().map(a => a.titulo)).toEqual(['Visita marcada'])
+	})
+
+	it('21 avisos na bandeja e duas releituras: o que passou do limite não volta como novo', async () => {
+		const bandeja = Array.from({ length: 21 }, (_, i) => ({ titulo: `Aviso ${i}`, corpo: 'x' }))
+		const t = montar({ bandeja })
+		await t.push.iniciar()
+		t.caixa.marcarTodosComoLidos()
+		await t.push.lerBandeja()
+		await t.push.lerBandeja()
+		expect(naoLidos(t.caixa.avisos())).toBe(0)
 	})
 })

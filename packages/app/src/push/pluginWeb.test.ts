@@ -141,6 +141,31 @@ describe('pluginWeb', () => {
 		])
 	})
 
+	/** Codex na #340: no fim da sessão, a bandeja do navegador também se limpa (os avisos eram de quem saiu). */
+	it('limpar a bandeja fecha as notificações ainda abertas do service worker', async () => {
+		const fechadas: string[] = []
+		const aberta = (title: string) => ({
+			title,
+			body: '',
+			data: null,
+			close: () => void fechadas.push(title),
+		})
+		const registration = {
+			getNotifications: async () => [aberta('A'), aberta('B')],
+		} as unknown as ServiceWorkerRegistration
+		const plugin = criarPluginWeb({
+			messaging: async () => ({ getToken: async () => 't', onMessage: () => {} }),
+			vapidKey: 'v',
+			registrarSw: async () => registration,
+			notificacao: { permissao: () => 'granted', pedir: async () => 'granted' },
+		})
+		// antes de registrar, nada a limpar (e não lança)
+		await plugin.limparEntregues()
+		await plugin.registrar()
+		await plugin.limparEntregues()
+		expect(fechadas).toEqual(['A', 'B'])
+	})
+
 	it('o token que falha faz o registrar rejeitar (o Push engole)', async () => {
 		const { plugin } = montar({ falhaToken: true })
 		await expect(plugin.registrar()).rejects.toThrow()

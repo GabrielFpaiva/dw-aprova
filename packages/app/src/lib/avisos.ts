@@ -25,6 +25,13 @@ export type Aviso = {
 }
 
 export const LIMITE_DE_AVISOS = 20
+/**
+ * Quantos avisos a caixa lembra ter visto, à parte dos 20 que mostra (Codex na #340): com mais de 20 na bandeja, o que
+ * saía da lista voltava como novo a cada releitura. Com teto, para não crescer sem fim.
+ */
+export const LIMITE_DE_VISTOS = 200
+const CHAVE_DOS_VISTOS = 'dw.avisos.vistos'
+const CHAVE_DA_BANDEJA_ALHEIA = 'dw.avisos.bandejaDeOutraSessao'
 
 /** Para onde o aviso leva, pelo sino ou pela notificação: a Minha compra, porque o app não tem tela de visita (spec da 31). */
 export const DESTINO_DO_AVISO = '/minha-compra'
@@ -65,6 +72,29 @@ function ler(armazenamento: Armazenamento | null): Aviso[] {
 }
 
 /**
+ * A marca de um aviso na memória do que já foi visto: um hash do id (FNV-1a de 32 bits), para o aparelho não guardar o
+ * texto do aviso de quem saiu. Colisão entre 200 avisos é desprezível, e o pior caso é um aviso que não aparece no sino
+ * (a notificação do sistema chegou do mesmo jeito).
+ */
+function marcaDoAviso(id: string): string {
+	let h = 0x811c9dc5
+	for (let i = 0; i < id.length; i++) {
+		h ^= id.charCodeAt(i)
+		h = Math.imul(h, 0x01000193)
+	}
+	return (h >>> 0).toString(36)
+}
+
+function lerVistos(armazenamento: Armazenamento | null): string[] {
+	try {
+		const guardado = JSON.parse(armazenamento?.getItem(CHAVE_DOS_VISTOS) ?? '[]') as unknown
+		return Array.isArray(guardado) && guardado.every(v => typeof v === 'string') ? guardado : []
+	} catch {
+		return []
+	}
+}
+
+/**
  * A caixa, guardada no aparelho. Aba anônima ou cota cheia só fazem a caixa esquecer entre uma abertura e outra. A lista
  * só troca de referência quando muda, para o `useSyncExternalStore` não renderizar à toa.
  */
@@ -73,6 +103,27 @@ export function criarCaixaDeAvisos(
 ) {
 	let lista: readonly Aviso[] = ler(armazenamento)
 	const ouvintes = new Set<() => void>()
+	/**
+	 * O que já passou pela caixa, mostrado ou descartado, na ordem em que entrou. Sobrevive ao "Sair": o aviso de quem saiu
+	 * que ainda está na bandeja não volta para quem entra (Codex na #340).
+	 */
+	const vistos = new Set([...lerVistos(armazenamento), ...lista.map(a => marcaDoAviso(a.id))])
+	let bandejaAlheiaSemArmazenamento = false
+
+	const lembrar = (ids: readonly string[]) => {
+		for (const id of ids) {
+			const marca = marcaDoAviso(id)
+			vistos.delete(marca)
+			vistos.add(marca)
+		}
+		while (vistos.size > LIMITE_DE_VISTOS) vistos.delete(vistos.values().next().value as string)
+		try {
+			armazenamento?.setItem(CHAVE_DOS_VISTOS, JSON.stringify([...vistos]))
+		} catch {
+			// sem armazenamento, a memória vale só nesta abertura
+		}
+	}
+	const visto = (id: string) => vistos.has(marcaDoAviso(id))
 
 	const trocar = (nova: readonly Aviso[]) => {
 		lista = nova
@@ -91,12 +142,14 @@ export function criarCaixaDeAvisos(
 		receber(notificacoes: readonly NotificacaoDoPush[]): void {
 			const conhecidos = new Set(lista.map(a => a.id))
 			const novos: Aviso[] = []
+			const passaram: string[] = []
 			for (const n of notificacoes) {
 				const titulo = n.titulo?.trim() ?? ''
 				const corpo = n.corpo?.trim() ?? ''
 				if (!titulo && !corpo) continue
 				const id = idDoAviso(n)
-				if (conhecidos.has(id)) continue
+				passaram.push(id)
+				if (conhecidos.has(id) || visto(id)) continue
 				conhecidos.add(id)
 				novos.push({
 					id,
@@ -107,12 +160,39 @@ export function criarCaixaDeAvisos(
 					lido: false,
 				})
 			}
+			if (passaram.length > 0) lembrar(passaram)
 			if (novos.length > 0) trocar([...novos, ...lista].slice(0, LIMITE_DE_AVISOS))
+		},
+		/** O que não é desta sessão (a bandeja de quem saiu): fica lembrado como visto, sem aparecer. */
+		descartar(notificacoes: readonly NotificacaoDoPush[]): void {
+			if (notificacoes.length > 0) lembrar(notificacoes.map(idDoAviso))
+		},
+		/**
+		 * A bandeja do sistema pode ter avisos de outra sessão: o "Sair" ou a sessão que caiu marcam, e a primeira leitura da
+		 * sessão seguinte descarta o que estiver lá e desmarca. Guardado no aparelho, para valer depois de fechar o app.
+		 */
+		bandejaDeOutraSessao(): boolean {
+			try {
+				return armazenamento
+					? armazenamento.getItem(CHAVE_DA_BANDEJA_ALHEIA) === '1'
+					: bandejaAlheiaSemArmazenamento
+			} catch {
+				return bandejaAlheiaSemArmazenamento
+			}
+		},
+		marcarBandejaDeOutraSessao(marcada: boolean): void {
+			bandejaAlheiaSemArmazenamento = marcada
+			try {
+				if (marcada) armazenamento?.setItem(CHAVE_DA_BANDEJA_ALHEIA, '1')
+				else armazenamento?.removeItem(CHAVE_DA_BANDEJA_ALHEIA)
+			} catch {
+				// sem armazenamento, a marca vale só nesta abertura
+			}
 		},
 		marcarTodosComoLidos(): void {
 			if (lista.some(a => !a.lido)) trocar(lista.map(a => (a.lido ? a : { ...a, lido: true })))
 		},
-		/** O "Sair": os avisos são de quem estava na sessão. */
+		/** O "Sair": os avisos são de quem estava na sessão. A memória do que já foi visto fica (não tem o texto). */
 		esvaziar(): void {
 			if (lista.length > 0) trocar([])
 			else
