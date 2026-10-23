@@ -630,6 +630,15 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   pode levar a tela a um estado que retorna antes do `ErroFlutuante` (a B10 vazia, o card da pré-aprovação): o texto
   da recusa some. E o texto mantido de propósito durante um estado precisa sair quando o estado termina, porque a
   identidade do passo que limpa o erro não vê esse estado. *Codex e review da #332.*
+- **Leitura opcional que chega no meio da animação.** O texto animado montado de duas leituras (a frase e o nome
+  do cadastro) começava com o que tinha e trocava o começo quando a outra chegava: o "Olá!" virava "Olá, Ana!" no
+  meio da digitação, e quem tem nome via primeiro a saudação sem ele. A animação espera a leitura opcional assentar
+  (`isPending` falso, com dado ou com erro) e só guarda o lugar até lá; a que falha cai no texto sem ela. *Codex na
+  #333, saudação do Explorar (`aguardando`).*
+- **"Desta abertura" calculado na montagem da tela.** O valor que a regra diz ser da abertura do app (a frase da
+  faixa do dia), sorteado no `useState` da rota, usa a hora em que a pessoa chega à tela: quem abre às 11h58 e passa
+  pela entrada ou por outra aba até o meio-dia ganha a frase da tarde. O que é da abertura se calcula no `main.tsx`,
+  ao subir o app, e a tela só reaproveita. *Codex na #333, `fraseDestaAbertura`.*
 
 ### 4. Instrução que o usuário não consegue seguir
 
@@ -1009,6 +1018,11 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
   (`SystemBars.java`): uma regra de layout presa à altura (`min-height: 600px`) liga e desliga a cada foco de
   campo, e a tela pula entre dois layouts. Gatilho de layout de computador vai pelo tipo de ponteiro
   (`pointer: fine`), que o teclado não muda. *#319 (task 106-B), D-12.*
+- **Dado do cadastro sem teto num espaço medido.** As frases da saudação foram cortadas em 22 caracteres para caber
+  no título ao lado do mascote, e o nome que entra junto não tinha limite: a API aceita 120, e uma palavra comprida
+  sem espaço não quebra, passa por baixo do mascote ou some no `overflow-hidden` do topo. Todo dado do cadastro que
+  entra num espaço de largura fixa ganha teto no código (`primeiroNome` corta em 14, com "…") e quebra onde precisar
+  (`wrap-anywhere`). Prove com o maior valor que a API aceita, em 320 px. *Codex na #333, saudação do Explorar.*
 
 ### 10. Teste que não prova o que diz
 
