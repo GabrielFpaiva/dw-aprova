@@ -396,6 +396,40 @@ describe('decisão do correspondente da pré-análise', () => {
 		expect((await erroDe(aprovar(doc(RG)))).code).toBe('DOCUMENTO_NAO_ENCONTRADO')
 	})
 
+	it('a trilha do aprovar grava o desfecho que a decisão deu e a pré-análise que segue aberta (E-12)', async () => {
+		await conferidos(...outros(CC1))
+		await aprovar(doc(CC1))
+
+		const dados = (await eventosDe('aprovar_documento'))[0]?.dados
+		expect(dados).toMatchObject({
+			desfecho: 'APROVADA',
+			preAnalise: { correspondenteAntes: CORRESPONDENTE, correspondenteDepois: CORRESPONDENTE },
+		})
+	})
+
+	it('a trilha do devolver que encerra a pré-análise grava a troca: o correspondente deixa de ter acesso (E-12)', async () => {
+		await conferidos(...leva)
+		for (const i of [RG, CC1, CC2]) await aprovar(doc(i))
+		await truncar(['evento_auditoria'])
+		await devolver(doc(CR))
+
+		const dados = (await eventosDe('devolver_documento'))[0]?.dados
+		expect(dados).toMatchObject({
+			// a jornada já saiu de EM_ANALISE na aprovação anterior que fechou a leva: esta devolução não decide nada
+			desfecho: null,
+			preAnalise: { correspondenteAntes: CORRESPONDENTE, correspondenteDepois: null },
+		})
+	})
+
+	it('a trilha da decisão que não decide a pré-aprovação grava desfecho nulo, com a troca', async () => {
+		await aprovar(doc(RG))
+
+		expect((await eventosDe('aprovar_documento'))[0]?.dados).toMatchObject({
+			desfecho: null,
+			preAnalise: { correspondenteAntes: CORRESPONDENTE, correspondenteDepois: CORRESPONDENTE },
+		})
+	})
+
 	it('a segunda decisão no mesmo documento recebe a recusa de transição', async () => {
 		await aprovar(doc(RG))
 		expect((await erroDe(devolver(doc(RG)))).code).toBe('TRANSICAO_DE_DOCUMENTO_INVALIDA')

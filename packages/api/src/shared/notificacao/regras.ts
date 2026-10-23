@@ -970,39 +970,19 @@ interface TrocaDaPreAnaliseNaTrilha {
 	ficouOrfa?: true
 }
 
-/** O aviso aos Gerentes da pré-análise que ficou sem correspondente (E-3b): eles atribuem na ficha do cliente. */
-async function avisoDaOrfa(clientes: readonly string[], tx: Transaction): Promise<Aviso | null> {
-	const [primeiro] = clientes
-	if (!primeiro) return null
-	const nomes = await Promise.all(clientes.map(id => nomeDoCliente(id, tx)))
-	return {
-		tipo: 'SOLICITACAO_ADMINISTRATIVA',
-		titulo: 'Pré-análise sem correspondente',
-		descricao:
-			clientes.length === 1
-				? `Pré-análise de ${nomes[0]} sem correspondente: atribua na ficha do cliente.`
-				: `${clientes.length} pré-análises sem correspondente (${nomes.join(', ')}): atribua na ficha de cada cliente.`,
-		destinatarios: await gerentesAtivos(tx),
-		alvo: { entidade: 'cliente', entidadeId: primeiro },
-	}
-}
-
 /**
- * Os avisos da pré-análise que a ação reavaliou (task 106.5, E-10, E-3b), lidos da troca nos `dados`:
+ * Os avisos da pré-análise que a ação reavaliou (task 106.5, E-10), lidos da troca nos `dados`:
  *
  * - **troca** (o acesso passou a um correspondente que não o tinha, inclusive a reabertura com o mesmo): avisa o
  *   novo, e o aviso abre o documento do onboarding que espera há mais tempo (a C03). Sem documento aguardando, a
  *   pré-análise não estaria aberta: nada a avisar;
- * - **órfã nova** (`ficouOrfa`, gravado só pela chamada que a deixou sem correspondente): avisa os Gerentes;
- * - o resto (a repetição sem `preAnalise`, a reavaliação sem troca, o encerramento, a órfã que segue órfã): nada.
+ * - o resto (a repetição sem `preAnalise`, a reavaliação sem troca, o encerramento e a órfã, nova ou não): nada.
+ *   O aviso aos Gerentes da órfã nova (`ficouOrfa`, E-3b) chega com a atribuição (task 106.5, PR 2): sem ela o
+ *   aviso mandaria atribuir o que ainda não dá para atribuir. A trilha segue gravando `ficouOrfa`.
  */
 async function avisosDaPreAnalise(evento: EventoPendente, tx: Transaction): Promise<Aviso[]> {
 	const troca = (evento.dados as { preAnalise?: TrocaDaPreAnaliseNaTrilha }).preAnalise
 	if (!troca || !evento.clienteId) return []
-	if (troca.ficouOrfa) {
-		const aviso = await avisoDaOrfa([evento.clienteId], tx)
-		return aviso ? [aviso] : []
-	}
 	const novo = troca.correspondenteDepois
 	if (novo === null || novo === troca.correspondenteAntes) return []
 	const [aguardando] = await tx
@@ -1041,21 +1021,6 @@ const comAvisosDaPreAnalise =
 		const primeiro = daAcao ? await daAcao(evento, autor, tx) : null
 		const antes: readonly Aviso[] = primeiro === null ? [] : 'tipo' in primeiro ? [primeiro] : primeiro
 		return [...antes, ...(await avisosDaPreAnalise(evento, tx))]
-	}
-
-/**
- * A saída do correspondente (desativado ou sem o papel, E-11) deixa as pré-análises abertas dele sem correspondente:
- * os Gerentes são avisados num aviso só, porque a derivação dá a cada pessoa um aviso por evento. Junto do aviso da
- * própria ação (a carteira ou os processos que passaram), quando houver.
- */
-const comAvisoDasOrfas =
-	(daAcao?: Regra): Regra =>
-	async (evento, autor, tx) => {
-		const primeiro = daAcao ? await daAcao(evento, autor, tx) : null
-		const antes: readonly Aviso[] = primeiro === null ? [] : 'tipo' in primeiro ? [primeiro] : primeiro
-		const { preAnalisesOrfas } = evento.dados as { preAnalisesOrfas?: string[] }
-		const orfas = await avisoDaOrfa(preAnalisesOrfas ?? [], tx)
-		return orfas ? [...antes, orfas] : antes
 	}
 
 /**
@@ -1098,7 +1063,7 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	enviar_lead: leadEnviado,
 	transferir_carteira: carteiraRecebida,
 	redistribuir_processos: processosRecebidos,
-	desativar_usuario: comAvisoDasOrfas(saidaComDestino),
-	// quem deixa de ser correspondente deixa as pré-análises dele órfãs (task 106.5, E-11)
-	editar_permissoes: comAvisoDasOrfas(),
+	// a saída do correspondente (desativar_usuario, editar_permissoes) deixa as pré-análises dele órfãs (task 106.5,
+	// E-11), e a trilha grava `preAnalisesOrfas`; o aviso aos Gerentes chega com a atribuição (task 106.5, PR 2)
+	desativar_usuario: saidaComDestino,
 }

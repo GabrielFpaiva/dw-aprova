@@ -3,7 +3,12 @@ import type { Documento } from '@documento/entities'
 import { primeiraLevaDoApp } from '@documento/objects'
 import { EstadoJornada } from '@jornada/enums'
 import { avaliarPreAprovacao, type DesfechoDaPreAprovacao } from '@jornada/objects'
-import { type RepositoriosDaReavaliacao, reavaliarPreAnalise } from '@pre-analise/objects'
+import {
+	type RepositoriosDaReavaliacao,
+	reavaliarPreAnalise,
+	type TrocaNaTrilha,
+	trocaNaTrilha,
+} from '@pre-analise/objects'
 import type { Transaction } from '@shared/types/UnitOfWork'
 
 export interface RepositoriosDaDecisao extends RepositoriosDaReavaliacao {
@@ -14,6 +19,8 @@ export interface RepositoriosDaDecisao extends RepositoriosDaReavaliacao {
 export interface DecididoNoOnboarding {
 	desfecho: DesfechoDaPreAprovacao | null
 	email: string | null
+	/** Quem tinha e quem ficou com o acesso da pré-análise (E-12): vai aos `dados` da auditoria. Só no onboarding. */
+	preAnalise?: TrocaNaTrilha
 }
 
 /**
@@ -54,6 +61,6 @@ export async function depoisDaDecisaoNoOnboarding(
 		if (desfecho) await repos.jornadas.save(jornada, tx)
 	}
 
-	await reavaliarPreAnalise(repos, clienteId, tx, new Date(), { jornadaEstavaEmAnalise })
-	return { desfecho, email: cliente?.email ?? null }
+	const troca = await reavaliarPreAnalise(repos, clienteId, tx, new Date(), { jornadaEstavaEmAnalise })
+	return { desfecho, email: cliente?.email ?? null, preAnalise: trocaNaTrilha(troca) }
 }

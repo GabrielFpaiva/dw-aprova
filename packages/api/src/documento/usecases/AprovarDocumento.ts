@@ -102,7 +102,12 @@ export class AprovarDocumento extends Handler<
 				entidade: 'documento',
 				entidadeId: documento.id.value,
 				clienteId: documento.clienteId.value,
-				dados: { tipo: documento.tipo, situacao: documento.situacao },
+				dados: {
+					tipo: documento.tipo,
+					situacao: documento.situacao,
+					// só o documento do onboarding decide a pré-aprovação e reavalia a pré-análise (E-12)
+					...(decidido.preAnalise ? { desfecho: decidido.desfecho, preAnalise: decidido.preAnalise } : {}),
+				},
 			})
 
 			return { situacao: documento.situacao, decidido }

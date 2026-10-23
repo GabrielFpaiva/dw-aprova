@@ -635,11 +635,31 @@ describe('hub · detalhe de um evento da auditoria (A12.1)', () => {
 		})
 		expect(ler({ correspondenteAntes: null, correspondenteDepois: null, ficouOrfa: true })).toEqual({
 			rotulo: 'Pré-análise',
-			valor: 'ficou sem correspondente: o Gerente atribui',
+			valor: 'ficou sem correspondente',
 		})
 		expect(paresDoEvento({ entidade: 'usuario', dados: { preAnalisesOrfas: [X] } })[0]?.rotulo).toBe(
 			'Pré-análises sem correspondente (clientes)',
 		)
+	})
+
+	it('a decisão do correspondente no onboarding mostra o desfecho e a troca da pré-análise (A12)', () => {
+		const X = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+		expect(
+			paresDoEvento({
+				entidade: 'documento',
+				dados: {
+					tipo: 'RG_CPF',
+					situacao: 'APROVADO',
+					desfecho: 'APROVADA',
+					preAnalise: { correspondenteAntes: X, correspondenteDepois: null },
+				},
+			}).map(p => [p.rotulo, p.valor]),
+		).toEqual([
+			['Tipo', 'Rg cpf'],
+			['Situação', 'Aprovado'],
+			['Desfecho', 'APROVADA'],
+			['Pré-análise', 'acesso de 3f1a9c62… encerrado'],
+		])
 	})
 
 	it('a saída do correspondente diz quantas pré-análises ficaram sem correspondente', () => {
