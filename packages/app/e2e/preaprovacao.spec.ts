@@ -58,6 +58,7 @@ test('do CPF à conta criada, com a pré-aprovação revisada pelo Hub', async (
 	await entrarComClienteNovoPeloLink(page, PRE_APROVACAO.conta)
 	await ateMandarParaAnalise(page)
 	await page.getByRole('button', { name: 'Ver os imóveis' }).click()
+	await page.getByRole('button', { name: 'Aviso sobre a sua pré-aprovação' }).click()
 	await expect(
 		page.getByText('Estamos analisando seus documentos. A gente avisa por e-mail quando sair.'),
 	).toBeVisible()

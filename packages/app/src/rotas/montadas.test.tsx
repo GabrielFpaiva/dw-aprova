@@ -353,6 +353,13 @@ const botaoPorNome = (rotulo: string) =>
 	[...document.querySelectorAll('button')].find(b => b.textContent?.trim() === rotulo) as
 		| HTMLButtonElement
 		| undefined
+/** A faixa do explorar começa fechada, só com o ícone: abre antes de ler o texto ou usar a ação dela. */
+const abrirFaixa = async () =>
+	(
+		await esperarAte(() =>
+			document.querySelector<HTMLButtonElement>('button[aria-label="Aviso sobre a sua pré-aprovação"]'),
+		)
+	).click()
 /** A caixa de marcar pelo texto do `label` que a envolve (é assim que o leitor de tela a anuncia). */
 const caixaPorTexto = (texto: RegExp) =>
 	[...document.querySelectorAll('input[type="checkbox"]')].find(c =>
@@ -607,6 +614,7 @@ describe('identidade (frente 4)', () => {
 
 	it('o explorar aberto pela seta chama de volta à 04A, e a seta da 04A desfaz, sem empilhar (coordenador, 20/10)', async () => {
 		const { router } = await montarEm('/explorar')
+		await abrirFaixa()
 		await esperarAte(() => naTela('Confirme sua identidade para continuar.'))
 		;(await esperarAte(() => botaoPorNome('Confirmar identidade'))).click()
 		await esperarAte(() => naTela('Agora vamos confirmar que é você'))
@@ -623,6 +631,7 @@ describe('identidade (frente 4)', () => {
 		const { router } = await montarEm('/explorar', {
 			consultarSessaoDeIdentidade: () => new Promise(() => {}),
 		})
+		await abrirFaixa()
 		;(await esperarAte(() => botaoPorNome('Confirmar identidade'))).click()
 		await comecar()
 		await esperarAte(() => naTela('Estamos confirmando sua identidade'))
@@ -2859,6 +2868,7 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 					faltamDaRenda: [{ tipo: 'CONTRACHEQUE', faltam: 2 }],
 				}),
 		})
+		await abrirFaixa()
 		;(await esperarAte(() => botaoPorNome('Continuar pré-aprovação'))).click()
 		await esperarAte(() => naTela('Seus dois últimos contracheques'))
 		expect(router.state.location.pathname).toBe('/pre-aprovacao/documentos')
@@ -2868,6 +2878,7 @@ describe('pré-aprovação e conta (frente 4, PR F2)', () => {
 		await montarCom('/explorar', {
 			obterJornada: async () => ({ ...pendente(), estado: 'RECUSADA', telaAtual: '13-explorar' }),
 		})
+		await abrirFaixa()
 		;(await esperarAte(() => botaoPorNome('Ver detalhes'))).click()
 		await esperarAte(() => naTela('Isso não é o fim'))
 	})

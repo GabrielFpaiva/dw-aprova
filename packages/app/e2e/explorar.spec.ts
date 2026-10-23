@@ -27,6 +27,7 @@ async function enviarInteresse(page: Page, andar: string) {
 test('do código ao interesse registrado', async ({ page }) => {
 	await ateOExplorar(page, CADASTRADOS.interesse)
 	// a jornada parou na identidade (frente 4): o explorar mostra a faixa da decisão 3
+	await page.getByRole('button', { name: 'Aviso sobre a sua pré-aprovação' }).click()
 	await expect(page.getByText(/Em breve você confirma sua identidade/)).toBeVisible()
 	await expect(page.getByText('1 imóvel')).toBeVisible()
 
