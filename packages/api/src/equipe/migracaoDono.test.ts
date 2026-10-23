@@ -130,6 +130,8 @@ describe('migration 0036 · ADMIN_GERAL vira DONO', () => {
 					process.env.DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:5437/postgres',
 				)
 				url.pathname = `/${nomeBanco}`
+				// o search_path da frente (schema próprio) não existe no banco descartável
+				url.searchParams.delete('options')
 				cliente = new Client({ connectionString: url.toString() })
 				await cliente.connect()
 

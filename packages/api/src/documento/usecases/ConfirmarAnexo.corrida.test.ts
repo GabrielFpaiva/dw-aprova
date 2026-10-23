@@ -51,9 +51,11 @@ const entrada = () => ({
 })
 
 /**
- * Mock não arbitra corrida: as duas chamadas leem "sem documento vivo do tipo" antes de
- * qualquer uma gravar. Quem decide é o índice único parcial `documento_tipo_vivo_unico`, e
- * só o Postgres de verdade tem esse índice — daí `TestBed.create('integration', ...)`.
+ * Mock de repositório não arbitra corrida: só o Postgres de verdade tem a trava de linha e o índice,
+ * daí `TestBed.create('integration', ...)`. Quem serializa as duas chamadas é a trava da negociação
+ * (`findByIdTravada`, antes do `findVivoDoTipo`): a segunda espera a primeira gravar e então vê o
+ * documento vivo. O índice único parcial `documento_tipo_vivo_unico` é a última defesa. O storage só
+ * entra depois da transação, e o `MockDocumentoStorage` tira o Supabase da pergunta.
  */
 describe('IniciarAnexo · corrida', () => {
 	let testBed: TestBed
@@ -64,6 +66,9 @@ describe('IniciarAnexo · corrida', () => {
 		testBed = await TestBed.create('integration', {
 			registries: [DOCUMENTO_REGISTRY, NEGOCIACAO_REGISTRY, CLIENTE_REGISTRY, SHARED_REGISTRY],
 			tables: TABELAS,
+		})
+		testBed.container.register(DocumentoStorage as unknown as InjectionToken<DocumentoStorage>, {
+			useValue: new MockDocumentoStorage(),
 		})
 		usecase = testBed.resolve(IniciarAnexo)
 	})
