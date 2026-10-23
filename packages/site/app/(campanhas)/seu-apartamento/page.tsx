@@ -1,18 +1,10 @@
-import {
-	ArrowDown,
-	ArrowUpRight,
-	Check,
-	Home,
-	MapPin,
-	MessageCircle,
-	ShieldCheck,
-	Smartphone,
-} from 'lucide-react'
+import { ArrowDown, ArrowUpRight, Check, Home, MapPin, ShieldCheck, Smartphone } from 'lucide-react'
 import type { Metadata } from 'next'
 import Image from 'next/image'
 import { notFound } from 'next/navigation'
 import { AcessoDoApp } from '@/components/campanha/AcessoDoApp'
 import { CapturaDaCampanha } from '@/components/captura/CapturaDaCampanha'
+import { IconeZap } from '@/components/hero/icones'
 import { VideoDeLancamento } from '@/components/landing/VideoDeLancamento'
 import { capturaLigada } from '@/lib/captura'
 import { WHATSAPP } from '@/lib/conteudo'
@@ -204,7 +196,7 @@ export default function SeuApartamento() {
 				<div className="campanha-shell">
 					<p>Seu próximo endereço pode começar aqui.</p>
 					<a href="#cadastro">
-						Vamos conversar? <MessageCircle size={22} aria-hidden="true" />
+						Vamos conversar? <IconeZap tamanho={22} />
 					</a>
 				</div>
 			</section>

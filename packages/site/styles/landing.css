@@ -1367,6 +1367,31 @@ html.js-motion .lp-grade[data-mv]:not([data-revelado]) .imovel-foto-img {
 .lp-video :focus-visible {
 	outline-color: var(--color-lime);
 }
+/* No celular o vídeo ocupa a tela toda, sem faixas: o 9:16 cobre a janela (o corte lateral é de margem do desenho). */
+@media (max-width: 600px) {
+	.lp-video {
+		width: 100vw;
+		height: 100dvh;
+		max-height: none;
+		margin: 0;
+		background: #000;
+	}
+	.lp-video-player {
+		position: absolute;
+		inset: 0;
+		height: 100%;
+		max-height: none;
+		object-fit: cover;
+	}
+	.lp-video-barra {
+		position: absolute;
+		top: 0;
+		right: 0;
+		z-index: 1;
+		padding: 12px 12px 0;
+	}
+}
+
 .lp-hero-video {
 	min-height: 48px;
 	background: none;
