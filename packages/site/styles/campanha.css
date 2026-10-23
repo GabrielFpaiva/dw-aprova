@@ -297,6 +297,34 @@
 	text-decoration: underline;
 	text-underline-offset: 5px;
 }
+.campanha-app-acesso {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 16px 24px;
+	margin-top: 22px;
+}
+.campanha-app-acesso > a,
+.campanha-app-acesso > button {
+	display: inline-flex;
+	align-items: center;
+	min-height: 48px;
+	color: #b5e75a;
+	font-size: 16px;
+	font-weight: 800;
+	text-decoration: underline;
+	text-underline-offset: 5px;
+	background: none;
+	border: 0;
+	padding: 0;
+	cursor: pointer;
+}
+.campanha-app-acesso .lp-acesso-liberado {
+	flex-basis: 100%;
+}
+.campanha-app-acesso .lp-acesso-passos {
+	color: #d9e1ec;
+}
 .campanha-app-texto > span {
 	display: block;
 	color: #c4cedd;
@@ -339,6 +367,11 @@
 .campanha-app-simbolo > svg {
 	color: #b5e75a;
 	margin-bottom: 20px;
+}
+.campanha-app-logo {
+	border-radius: 28px;
+	margin-bottom: 20px;
+	height: auto;
 }
 .campanha-app-simbolo > strong {
 	font-size: 40px;
