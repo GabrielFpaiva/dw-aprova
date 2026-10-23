@@ -71,7 +71,7 @@ export function Abertura({ aoComecar, aoEntrar = aoComecar, aviso, paginaInicial
 					<Aviso>{aviso}</Aviso>
 				</div>
 			)}
-			<img src="/marca/monograma-cores.png" alt="DW Imóveis" className="h-19.25 w-21.25 object-contain" />
+			<img src="/marca/logo-aprova.png" alt="DW Aprova" className="size-24 object-contain" />
 			<section
 				aria-roledescription="carrossel"
 				aria-label="Conheça a DW"
