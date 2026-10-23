@@ -12,7 +12,10 @@ describe('hub · G04', () => {
 		expect(ALERTAS.PENDENCIA_DO_CORRESPONDENTE.detalhe).toBe(
 			'O correspondente ou o banco pediu correção e a tarefa é sua',
 		)
-		expect(ALERTAS.SOLICITACAO_ADMINISTRATIVA.detalhe).toBe('Pedido de acesso esperando decisão')
+		// task 106.5 (E-3b): o mesmo tipo avisa a pré-análise que ficou sem correspondente
+		expect(ALERTAS.SOLICITACAO_ADMINISTRATIVA.detalhe).toBe(
+			'Pedido de acesso esperando decisão, ou pré-análise sem correspondente para atribuir',
+		)
 	})
 })
 

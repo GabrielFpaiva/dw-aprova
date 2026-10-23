@@ -150,9 +150,13 @@ describe('a revisão da pré-aprovação pelo corretor', () => {
 	it('a leva inteira conferida: CONTA_LIBERADA e o e-mail, com os documentos ainda aguardando o correspondente', async () => {
 		await conferirOs(await daLeva())
 		expect(await estado()).toBe(EstadoJornada.CONTA_LIBERADA)
-		expect(email.enviados.map(e => [e.para, e.assunto])).toEqual([
-			['cliente@exemplo.com', 'Sua pré-aprovação saiu'],
-		])
+		// a primeira conferência dá a pré-análise ao correspondente (dado velho, E-13), e ele é avisado uma vez (E-10)
+		expect(email.enviados.map(e => [e.para, e.assunto]).sort()).toEqual(
+			[
+				['cliente@exemplo.com', 'Sua pré-aprovação saiu'],
+				['correspondente@dwimoveisjp.com.br', 'DW Hub · Pré-análise para você'],
+			].sort(),
+		)
 		for (const d of await daLeva()) expect(d.situacao).toBe(SituacaoDocumento.AGUARDANDO_REVISAO)
 	})
 

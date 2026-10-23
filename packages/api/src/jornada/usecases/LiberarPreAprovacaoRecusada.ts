@@ -11,7 +11,7 @@ import { EstadoJornada } from '@jornada/enums'
 import { JornadaRepository } from '@jornada/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
-import { reavaliarPreAnalise } from '@pre-analise/objects'
+import { reavaliarPreAnalise, trocaNaTrilha } from '@pre-analise/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { PreAnaliseRepository } from '@pre-analise/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
@@ -76,7 +76,7 @@ export class LiberarPreAprovacaoRecusada extends Handler<
 				},
 				tx,
 			)
-			const { correspondenteAntes, correspondenteDepois } = await reavaliarPreAnalise(
+			const troca = await reavaliarPreAnalise(
 				{
 					documentos: this.documentos,
 					negociacoes: this.negociacoes,
@@ -95,7 +95,7 @@ export class LiberarPreAprovacaoRecusada extends Handler<
 				entidade: 'jornada',
 				entidadeId: r.jornada.id.value,
 				clienteId: input.clienteId,
-				dados: { motivo: input.motivo, preAnalise: { correspondenteAntes, correspondenteDepois } },
+				dados: { motivo: input.motivo, preAnalise: trocaNaTrilha(troca) },
 			})
 			return r
 		})

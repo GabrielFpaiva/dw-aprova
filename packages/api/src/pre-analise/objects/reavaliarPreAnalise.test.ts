@@ -360,8 +360,11 @@ describe('pré-análise: fatos e reavaliação · Postgres', () => {
 			expect((await gravada(c))?.correspondenteId).toBeNull()
 		})
 
-		/** A porta da E-3b (X entrando no rodízio) puxa a órfã entre a leitura e a trava; a reavaliação escolheu Y. */
-		it('órfã aberta: a porta atribuiu entre a leitura e a trava, a reavaliação não sobrescreve', async () => {
+		/**
+		 * O Gerente atribui a órfã a X à mão (E-3b, `AtribuirPreAnalise`) entre a leitura e a trava; a reavaliação
+		 * escolheu Y. A escrita da atribuição aqui é a linha direta, numa transação de fora.
+		 */
+		it('órfã aberta: o Gerente atribuiu entre a leitura e a trava, a reavaliação não sobrescreve', async () => {
 			const X = (await criarCorrespondente()).id
 			// Y é o único disponível na hora da escolha
 			await criarCorrespondente()
@@ -372,7 +375,7 @@ describe('pré-análise: fatos e reavaliação · Postgres', () => {
 
 			class PortaNoMeio extends DrizzlePreAnaliseRepository {
 				override async findDoClienteForUpdate(clienteId: string, tx: Transaction) {
-					await db.transaction(porta => new DrizzlePreAnaliseRepository().atribuirOrfas(X, porta))
+					await db.update(preAnalise).set({ correspondenteId: X }).where(eq(preAnalise.clienteId, clienteId))
 					return super.findDoClienteForUpdate(clienteId, tx)
 				}
 			}

@@ -6,13 +6,15 @@ import {
 	TriagensDelegadas,
 	UsuarioRepository,
 } from '@equipe/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { PreAnaliseRepository } from '@pre-analise/repositories'
 import { PAPEIS_CONVIDAVEIS, PAPEIS_INTERNOS, Papel, type PapelInterno } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
-import { devolverTriagens, garantirQueNaoEOUltimoGerente } from './DesativarUsuario'
+import { devolverTriagens, garantirQueNaoEOUltimoGerente, orfanarPreAnalises } from './DesativarUsuario'
 
 export const EditarPermissoesInputSchema = z.object({
 	id: z.uuid(),
@@ -47,6 +49,7 @@ export class EditarPermissoes extends Handler<
 		private readonly carteira: CarteiraDoCorretor,
 		private readonly processos: ProcessosDoCorrespondente,
 		private readonly triagens: TriagensDelegadas,
+		private readonly preAnalises: PreAnaliseRepository,
 	) {
 		super()
 	}
@@ -99,9 +102,14 @@ export class EditarPermissoes extends Handler<
 			}
 
 			const de = alvo.papel
-			// quem deixa de ser correspondente devolve ao Gerente a triagem delegada (task 62)
+			// quem deixa de ser correspondente devolve ao Gerente a triagem delegada (task 62) e deixa as pré-análises
+			// abertas dele sem correspondente (task 106.5, E-11), depois da linha dele travada acima (E-9)
 			const triagensDevolvidas =
 				input.papel === Papel.CORRESPONDENTE ? [] : await devolverTriagens(this.triagens, alvo, transaction)
+			const preAnalisesOrfas =
+				input.papel === Papel.CORRESPONDENTE
+					? []
+					: await orfanarPreAnalises(this.preAnalises, alvo, transaction)
 			alvo.trocarPapel(input.papel)
 			await this.usuarioRepository.save(alvo, transaction)
 
@@ -109,7 +117,12 @@ export class EditarPermissoes extends Handler<
 				entidade: 'usuario',
 				entidadeId: alvo.id.value,
 				clienteId: null,
-				dados: { de, para: alvo.papel, ...(triagensDevolvidas.length > 0 ? { triagensDevolvidas } : {}) },
+				dados: {
+					de,
+					para: alvo.papel,
+					...(triagensDevolvidas.length > 0 ? { triagensDevolvidas } : {}),
+					...(preAnalisesOrfas.length > 0 ? { preAnalisesOrfas } : {}),
+				},
 			})
 
 			return { id: alvo.id.value, papel: alvo.papel as PapelInterno }

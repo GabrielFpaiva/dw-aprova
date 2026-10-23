@@ -141,7 +141,11 @@ describe('POST /jornada/analise cria a pré-análise do correspondente (task 106
 		expect(linha?.correspondenteId).toBeNull()
 		expect(linha?.encerradaEm).toBeNull()
 		expect(await dadosDoEnvio()).toEqual([
-			{ repetida: false, preAnalise: { correspondenteAntes: null, correspondenteDepois: null } },
+			// a órfã nova leva o sinal do aviso aos Gerentes (E-3b, task 106.5 E4)
+			{
+				repetida: false,
+				preAnalise: { correspondenteAntes: null, correspondenteDepois: null, ficouOrfa: true },
+			},
 		])
 	})
 

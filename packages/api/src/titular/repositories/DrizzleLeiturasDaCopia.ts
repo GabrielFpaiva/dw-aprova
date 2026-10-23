@@ -19,6 +19,9 @@ const imovel = (origem: string) => alvoDescrito('e', 'u', origem)
 
 type Leitor = Pick<typeof db, 'execute'>
 
+/** O motivo com que a cópia lista a pré-análise entre as concessões de acesso (task 106.5). */
+const MOTIVO_DA_PRE_ANALISE = 'Pré-análise dos documentos enviados pelo app'
+
 const secaoDoLead = (l: Linha): DadosDoTitular['lead'][number] => ({
 	estado: String(l.estado),
 	motivoLiberacao: texto(l.motivo_liberacao),
@@ -218,10 +221,21 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 				from evento_documento ev join documento d on d.id = ev.documento_id
 				left join usuario u on u.id = ev.usuario_id
 				where d.cliente_id = ${clienteId} order by ev.em`),
-			linhas(sql`select u.nome as quem, a.motivo, a.expira_em
-				from acesso_documento a join negociacao n on n.id = a.negociacao_id
-				left join usuario u on u.id = a.concedido_a
-				where n.cliente_id = ${clienteId} order by a.created_at`),
+			/**
+			 * As concessões de acesso aos documentos, e a da pré-análise (task 106.5, E-12): o correspondente dela
+			 * alcança os documentos do onboarding enquanto ela está aberta (sem prazo) e até encerrar. A órfã não deu
+			 * acesso a ninguém. Quem teve o acesso antes de uma troca está no registro de ações.
+			 */
+			linhas(sql`select quem, motivo, expira_em from (
+					select u.nome as quem, a.motivo, a.expira_em, a.created_at as desde
+					from acesso_documento a join negociacao n on n.id = a.negociacao_id
+					left join usuario u on u.id = a.concedido_a
+					where n.cliente_id = ${clienteId}
+					union all
+					select u.nome, ${MOTIVO_DA_PRE_ANALISE}, pa.encerrada_em, pa.aberta_em
+					from pre_analise pa left join usuario u on u.id = pa.correspondente_id
+					where pa.cliente_id = ${clienteId} and pa.correspondente_id is not null
+				) concessoes order by desde`),
 			/**
 			 * O do cliente, e o que foi feito antes do vínculo no lead da captura (task 75), que não tinha
 			 * cliente: o do lead de hoje, o do lead da captura fundido (achado pelo `vincular_lead`) e o dos
@@ -370,7 +384,7 @@ export class DrizzleLeiturasDaCopia extends LeiturasDaCopia {
 			concessoesDeAcesso: concessoes.map(a => ({
 				quem: texto(a.quem),
 				motivo: String(a.motivo),
-				ate: data(a.expira_em),
+				ate: dataOuNulo(a.expira_em),
 			})),
 			registroDeAcoes: acoes.map(registroDeAcao),
 			aparelhos: aparelhos.map(a => ({

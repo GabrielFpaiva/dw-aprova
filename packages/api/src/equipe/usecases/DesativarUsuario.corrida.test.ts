@@ -1,18 +1,29 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
+import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
+import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
 import { CarteiraDoCorretor, UsuarioRepository } from '@equipe/repositories'
 import { DesativarUsuario, EscolherCorrespondente, TransferirCarteira } from '@equipe/usecases'
+import { INSTANCE_REGISTRY as FINANCIAMENTO_REGISTRY } from '@financiamento/registry'
+import { EstadoJornada } from '@jornada/enums'
+import { INSTANCE_REGISTRY as JORNADA_REGISTRY } from '@jornada/registry'
+import { EnviarParaAnalise } from '@jornada/usecases'
+import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
+import { PreAnaliseRepository } from '@pre-analise/repositories'
 import { Papel } from '@shared/auth'
 import { db, pool } from '@shared/db/drizzle'
-import { negociacao } from '@shared/db/drizzle/schema'
+import { cliente as clienteTabela, jornada, negociacao, preAnalise, usuario } from '@shared/db/drizzle/schema'
+import { SHARED_REGISTRY } from '@shared/registry'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
 	ADMIN_ID,
+	CLIENTE_ID,
 	CORRESPONDENTE_ID,
 	CORRETOR_ID,
 	criarCliente,
+	criarDocumento,
 	criarEmpreendimento,
 	criarNegociacao,
 	criarUnidade,
@@ -143,6 +154,109 @@ describe('carteira e saída do corretor · Postgres', () => {
 
 		expect(await bed.resolve<CarteiraDoCorretor>(CarteiraDoCorretor).tamanho(maior)).toBe(0)
 		expect((await bed.resolve<UsuarioRepository>(UsuarioRepository).findById(maior))?.ativo).toBe(false)
+	})
+})
+
+/** Espera o banco relatar uma sessão bloqueada por outra (molde `TriarLead.corrida.test.ts`). */
+const alguemEsperandoTrava = async (timeoutMs = 5000): Promise<boolean> => {
+	const limite = Date.now() + timeoutMs
+	while (Date.now() < limite) {
+		const { rows } = await db.execute<{ bloqueados: number }>(sql`
+			select count(*)::int as bloqueados
+			from pg_stat_activity
+			where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0
+		`)
+		if (Number(rows[0]?.bloqueados ?? 0) > 0) return true
+		await new Promise(resolve => setTimeout(resolve, 25))
+	}
+	return false
+}
+
+/**
+ * Task 106.5, E-9 (C-E14): `usuario` sempre antes de `pre_analise`. O envio do cliente escolhe o correspondente
+ * (`usuario` `for share`) antes de travar a pré-análise; a saída trava o `usuario` e depois as pré-análises dele. Nas
+ * duas ordens de chegada, nenhuma das duas cai em 500 nem em deadlock, e a pré-análise não fica com uma conta inativa.
+ */
+describe('saída do correspondente × envio do cliente para a análise · Postgres', () => {
+	let bed: TestBed
+	const cliente = { clienteId: CLIENTE_ID }
+	const donoDaPreAnalise = async () => {
+		const [linha] = await db.select().from(preAnalise).where(eq(preAnalise.clienteId, CLIENTE_ID))
+		return linha
+	}
+
+	beforeAll(async () => {
+		bed = await TestBed.create('integration', {
+			registries: [
+				SHARED_REGISTRY,
+				CLIENTE_REGISTRY,
+				DOCUMENTO_REGISTRY,
+				JORNADA_REGISTRY,
+				INSTANCE_REGISTRY,
+				NEGOCIACAO_REGISTRY,
+				FINANCIAMENTO_REGISTRY,
+			],
+			tables: TABELAS,
+		})
+	})
+	beforeEach(async () => {
+		await bed.reset()
+		await semearEquipeCompleta()
+		await db
+			.insert(clienteTabela)
+			.values({ id: CLIENTE_ID, cpf: '52998224725', origem: 'APP', rendaTipo: 'FORMAL' })
+		await db.insert(jornada).values({
+			id: randomUUID(),
+			clienteId: CLIENTE_ID,
+			estado: EstadoJornada.DOCUMENTOS_PENDENTES,
+			documentosEnviados: 2,
+		})
+		for (const tipo of ['CONTRACHEQUE', 'CONTRACHEQUE', 'COMPROVANTE_RESIDENCIA'] as const)
+			await criarDocumento({ clienteId: CLIENTE_ID, tipo, situacao: 'AGUARDANDO_REVISAO' })
+	})
+	afterAll(() => bed.destroy())
+
+	it('o envio que começa no meio da saída espera, segue com 200 e a pré-análise nasce órfã', async () => {
+		const usuarios = bed.resolve<UsuarioRepository>(UsuarioRepository)
+		const preAnalises = bed.resolve<PreAnaliseRepository>(PreAnaliseRepository)
+
+		let envio: Promise<{ error: unknown }> = Promise.resolve({ error: null })
+		const saida = tryCatchAsync(() =>
+			db.transaction(async tx => {
+				// a ordem da `DesativarUsuario`: trava quem sai, e só depois mexe nas pré-análises dele
+				await usuarios.findByIdTravado(CORRESPONDENTE_ID, tx)
+				envio = tryCatchAsync(() => bed.resolve<EnviarParaAnalise>(EnviarParaAnalise).execute({}, cliente))
+				expect(await alguemEsperandoTrava()).toBe(true)
+				await preAnalises.orfanarAbertasDe(CORRESPONDENTE_ID, tx)
+				await tx.update(usuario).set({ ativo: false }).where(eq(usuario.id, CORRESPONDENTE_ID))
+			}),
+		)
+
+		expect((await saida).error).toBeNull()
+		expect((await envio).error).toBeNull()
+		const linha = await donoDaPreAnalise()
+		expect(linha?.encerradaEm).toBeNull()
+		expect(linha?.correspondenteId).toBeNull()
+	})
+
+	it('a saída que começa no meio do envio espera, e deixa órfã a pré-análise que ele acabou de dar', async () => {
+		const envio = db.transaction(async tx => {
+			const feito = await bed.resolve<EnviarParaAnalise>(EnviarParaAnalise).execute({}, { ...cliente, tx })
+			await new Promise(resolve => setTimeout(resolve, 300))
+			return feito
+		})
+		await new Promise(resolve => setTimeout(resolve, 100))
+		const saida = tryCatchAsync(() =>
+			bed
+				.resolve<DesativarUsuario>(DesativarUsuario)
+				.execute({ id: CORRESPONDENTE_ID, ativo: false }, gerente),
+		)
+
+		await envio
+		expect((await saida).error).toBeNull()
+		const linha = await donoDaPreAnalise()
+		expect(linha?.encerradaEm).toBeNull()
+		expect(linha?.correspondenteId).toBeNull()
 	})
 })
 

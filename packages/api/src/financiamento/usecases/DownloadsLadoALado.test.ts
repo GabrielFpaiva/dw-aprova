@@ -10,26 +10,25 @@ import {
 } from '@documento/repositories'
 import { BaixarDocumento, ConfirmarAnexo, IniciarAnexo } from '@documento/usecases'
 import { MockUsuarioRepository } from '@equipe/repositories'
-import { MockUnidadeRepository } from '@estoque/repositories'
 import { MockFollowUpRepository } from '@followup/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
-import { AvancarEtapa } from '@negociacao/usecases'
 import { MockPreAnaliseRepository } from '@pre-analise/repositories'
 import { Papel } from '@shared/auth'
 import { MockCarimbador } from '@shared/pdf'
 import { MockDocumentoStorage } from '@shared/storage'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
-import { comAsLevasAprovadas, PDF_MINIMO, subirPdf, valores } from '@test/support/financiamento'
+import {
+	abrirProcessoCom,
+	comAsLevasAprovadas,
+	PDF_MINIMO,
+	subirPdf,
+	valores,
+} from '@test/support/financiamento'
 import { Simulacao } from '../entities'
 import { MockProcessoCaixaRepository, MockSimulacaoRepository } from '../repositories'
-import {
-	AbrirProcessoCaixa,
-	BaixarPdfDaSimulacao,
-	RegistrarAnaliseDeCredito,
-	RegistrarSimulacao,
-} from './index'
+import { BaixarPdfDaSimulacao, RegistrarAnaliseDeCredito, RegistrarSimulacao } from './index'
 
 const id = () => crypto.randomUUID()
 const CLIENTE = id()
@@ -88,11 +87,10 @@ describe('os dois downloads, lado a lado', () => {
 		})
 		await ns.save(n)
 
-		const { id: processoId } = await new AbrirProcessoCaixa(
-			ps,
-			ns,
-			new AvancarEtapa(ns, new MockUnidadeRepository()),
-		).execute({ negociacaoId: n.id.value }, correspondente)
+		const { id: processoId } = await abrirProcessoCom(ps, ns).execute(
+			{ negociacaoId: n.id.value },
+			correspondente,
+		)
 		// as levas aprovadas em repositórios à parte: a análise as confere (task 105), e este teste olha outros documentos
 		await new RegistrarAnaliseDeCredito(
 			ps,

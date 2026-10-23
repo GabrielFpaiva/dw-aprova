@@ -13,6 +13,7 @@ import {
 	followUp,
 	jornada,
 	negociacao as negociacaoTabela,
+	preAnalise,
 } from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
@@ -371,6 +372,41 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 
 		expect(dados?.documentos[0]).toMatchObject({ tipo: 'PERSONALIZADO', nome: 'Declaração do empregador' })
 		expect(dados?.acessosAosDocumentos[0]?.documento).toBe('Declaração do empregador')
+	})
+
+	/**
+	 * Task 106.5, E-12: a pré-análise dá ao correspondente acesso aos documentos do onboarding. A cópia o lista com
+	 * as concessões de acesso: a aberta sem prazo, a encerrada até quando encerrou; a órfã não deu acesso a ninguém.
+	 */
+	it('lista o correspondente da pré-análise entre quem ganhou acesso aos documentos', async () => {
+		const aberta = await criarCliente({ nome: 'Titular da pré-análise' })
+		await db.insert(preAnalise).values({
+			id: randomUUID(),
+			clienteId: aberta.id,
+			correspondenteId: CORRESPONDENTE_ID,
+			abertaEm: new Date('2026-10-20T12:00:00Z'),
+		})
+		const encerrada = await criarCliente({ nome: 'Titular da encerrada' })
+		await db.insert(preAnalise).values({
+			id: randomUUID(),
+			clienteId: encerrada.id,
+			correspondenteId: CORRESPONDENTE_ID,
+			abertaEm: new Date('2026-10-20T12:00:00Z'),
+			encerradaEm: new Date('2026-10-21T12:00:00Z'),
+		})
+		const orfa = await criarCliente({ nome: 'Titular da órfã' })
+		await db
+			.insert(preAnalise)
+			.values({ id: randomUUID(), clienteId: orfa.id, correspondenteId: null, abertaEm: new Date() })
+
+		const motivo = 'Pré-análise dos documentos enviados pelo app'
+		expect((await leituras.dadosDoTitular(doCliente(aberta.id)))?.concessoesDeAcesso).toEqual([
+			{ quem: 'Correspondente de Teste', motivo, ate: null },
+		])
+		expect((await leituras.dadosDoTitular(doCliente(encerrada.id)))?.concessoesDeAcesso).toEqual([
+			{ quem: 'Correspondente de Teste', motivo, ate: new Date('2026-10-21T12:00:00Z') },
+		])
+		expect((await leituras.dadosDoTitular(doCliente(orfa.id)))?.concessoesDeAcesso).toEqual([])
 	})
 
 	it('seção vazia é lista vazia, e cliente que não existe é null', async () => {

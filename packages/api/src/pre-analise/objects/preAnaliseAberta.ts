@@ -48,7 +48,7 @@ export type DecisaoDaPreAnalise =
  *   nada: não se grava pré-análise que nunca abriu.
  * - Aberta com correspondente e o predicado verdadeiro, nada.
  * - Aberta órfã e o predicado verdadeiro, tenta dar dono (E-3: a atribuição é tentada de novo a cada reavaliação; a
- *   E-3b só acrescenta a entrada no rodízio). Sem ninguém disponível, segue órfã.
+ *   E-3b acrescenta a atribuição à mão pelo Gerente). Sem ninguém disponível, segue órfã.
  * - Encerrada e o predicado verdadeiro, reabre com o mesmo se ele segue na fila; senão (ou se ela encerrou órfã),
  *   escolhe de novo.
  */

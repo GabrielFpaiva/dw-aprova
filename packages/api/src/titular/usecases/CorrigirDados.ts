@@ -8,7 +8,7 @@ import { LeadRepository } from '@lead/repositories'
 import { NegociacaoRepository } from '@negociacao/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { PAPEIS_INTERNOS } from '@shared/auth/Papel'
-import { avisadosDaCorrecao } from '@shared/notificacao/regras'
+import { avisadosDaCorrecao, correspondenteDaPreAnaliseAberta } from '@shared/notificacao/regras'
 import { EmailSchema, TelefoneSchema } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -46,7 +46,9 @@ export const CorrigirDadosOutputSchema = z.object({
  * identidade da pessoa no sistema.
  *
  * Com negociação ativa, o correspondente e o corretor dela são avisados (P.O., 5.2): o dado pode já
- * ter ido para a Caixa. Nenhum dos dois disponível, vão os administradores (`avisadosDaCorrecao`). O
+ * ter ido para a Caixa. Sem correspondente na negociação, ou sem negociação, o correspondente da pré-análise
+ * aberta do cliente também é avisado (task 106.5, E-12): ele tem os documentos do onboarding. Nenhum
+ * disponível, vão os administradores (`avisadosDaCorrecao`). O
  * aviso é o `AVISO_LGPD` que a regra de `corrigir_dados_do_titular` deriva do evento de auditoria, e
  * fica no histórico do pedido só quando alguém foi avisado de fato.
  *
@@ -108,16 +110,20 @@ export class CorrigirDados extends Handler<
 
 			const negociacao =
 				noCadastro.length > 0 ? await this.negociacoes.findAtivaDoCliente(cliente.id.value, tx) : null
-			const avisados = negociacao
-				? await avisadosDaCorrecao(
-						{
-							correspondenteId: negociacao.correspondenteId?.value ?? null,
-							corretorId: negociacao.corretorId.value,
-						},
-						usuario.id,
-						tx,
-					)
-				: []
+			// sem correspondente na negociação, o da pré-análise aberta (task 106.5, E-12): ele analisa os documentos
+			const correspondenteId =
+				noCadastro.length === 0
+					? null
+					: (negociacao?.correspondenteId?.value ??
+						(await correspondenteDaPreAnaliseAberta(cliente.id.value, tx)))
+			const avisados =
+				negociacao || correspondenteId
+					? await avisadosDaCorrecao(
+							{ correspondenteId, corretorId: negociacao?.corretorId.value ?? null },
+							usuario.id,
+							tx,
+						)
+					: []
 			pedido.registrarAviso(avisados, usuario.id)
 
 			await this.clientes.save(cliente, tx)

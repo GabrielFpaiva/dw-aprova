@@ -23,12 +23,17 @@ const ALVO = {
 
 /**
  * Quem tinha e quem ficou com o acesso da pré-análise do cliente nesta ação (task 106.5, E-12, LGPD): o que
- * `reavaliarPreAnalise` devolve, sem o `ficouOrfa`. Obrigatória onde a ação sempre reavalia; `.optional()` onde um
+ * `reavaliarPreAnalise` devolve, pelo `trocaNaTrilha`. Obrigatória onde a ação sempre reavalia; `.optional()` onde um
  * caminho dela não reavalia (a repetição do envio, a decisão da identidade que não anda).
+ *
+ * `ficouOrfa` só aparece quando esta ação deixou a pré-análise aberta sem correspondente: é o sinal do aviso aos
+ * Gerentes (E-3b). `literal(true)`, e não `boolean`: o objeto interno não é `strict`, e um `false` gravado por engano
+ * falha aqui em vez de sumir.
  */
 const TROCA_DA_PRE_ANALISE = z.object({
 	correspondenteAntes: z.string().nullable(),
 	correspondenteDepois: z.string().nullable(),
+	ficouOrfa: z.literal(true).optional(),
 })
 
 export const DADOS_POR_ACAO = {
@@ -266,11 +271,15 @@ export const DADOS_POR_ACAO = {
 	 * que ele tratou (review da #250: é por ele, e não pela hora, que o aviso sai da A01 e da A06).
 	 */
 	manter_venda: z.object({ etapa: z.string(), motivo: z.string(), avisoId: z.string() }),
-	// documentação anexada (fase 1D) — `atribuido` é falso quando a negociação já tinha correspondente
+	/**
+	 * Documentação anexada (fase 1D) — `atribuido` é falso quando a negociação já tinha correspondente. `preAnalise`
+	 * (task 106.5): o processo aberto encerra a pré-análise do cliente, e o acesso dela sai da trilha aqui (E-12).
+	 */
 	sinalizar_documentacao_anexada: z.object({
 		processoId: z.string(),
 		correspondenteId: z.string(),
 		atribuido: z.boolean(),
+		preAnalise: TROCA_DA_PRE_ANALISE,
 	}),
 	// solicitação
 	abrir_solicitacao: z.object({ tipo: z.string(), estado: z.string() }),
@@ -281,11 +290,15 @@ export const DADOS_POR_ACAO = {
 	convidar_usuario: z.object({ papel: z.string() }),
 	reenviar_convite: z.object({ papel: z.string() }),
 	aceitar_convite: z.object({ papel: z.string() }),
-	/** `triagensDevolvidas`: os leads cuja triagem estava com o correspondente que mudou de papel (task 62). */
+	/**
+	 * `triagensDevolvidas`: os leads cuja triagem estava com o correspondente que mudou de papel (task 62).
+	 * `preAnalisesOrfas`: os clientes cuja pré-análise aberta era dele e ficou sem correspondente (task 106.5, E-11).
+	 */
 	editar_permissoes: z.object({
 		de: z.string(),
 		para: z.string(),
 		triagensDevolvidas: z.array(z.string()).optional(),
+		preAnalisesOrfas: z.array(z.string()).optional(),
 	}),
 	/** `destinoId` quando a saída levou a carteira junto (fase 2B); o `transferir_carteira` não se repete. */
 	/**
@@ -299,6 +312,11 @@ export const DADOS_POR_ACAO = {
 		processoIds: z.array(z.string()).optional(),
 		/** Os leads cuja triagem estava delegada ao correspondente que saiu e voltou ao Gerente (task 62). */
 		triagensDevolvidas: z.array(z.string()).optional(),
+		/**
+		 * Os clientes cuja pré-análise aberta era do correspondente que saiu e ficou sem correspondente (task 106.5,
+		 * E-11, E-12): quem perdeu o acesso é a entidade do evento; quem fica com ele é o Gerente que atribuir.
+		 */
+		preAnalisesOrfas: z.array(z.string()).optional(),
 	}),
 	definir_disponibilidade: z.object({ disponivel: z.boolean() }),
 	/** O número não entra (dado pessoal): o evento só diz que a pessoa trocou o próprio WhatsApp (task 92). */
@@ -360,7 +378,11 @@ export const DADOS_POR_ACAO = {
 	abrir_arquivo_do_documento: z.object({ tipo: z.string() }),
 	baixar_documento: z.object({ tipo: z.string(), finalidade: z.string(), descricao: z.string().nullable() }),
 	// financiamento — o texto livre do retorno fica no próprio retorno, não aqui
-	abrir_processo_caixa: z.object({ etapa: z.string() }),
+	/**
+	 * `preAnalise` (task 106.5, E-12): o processo aberto encerra a pré-análise do cliente, e quem perdeu o acesso fica
+	 * na trilha, como na recusa. Opcional: os eventos de antes não a têm.
+	 */
+	abrir_processo_caixa: z.object({ etapa: z.string(), preAnalise: TROCA_DA_PRE_ANALISE.optional() }),
 	avancar_etapa_bancaria: z.object({ etapa: z.string() }),
 	/** O banco entrou com a task 33; o evento de antes dela não tem o campo. */
 	registrar_envio_a_caixa: z.object({

@@ -126,80 +126,66 @@ for (const modo of ['mock', 'integration'] as TestMode[]) {
 			expect((await repo.contarAbertasPorCorrespondente([])).size).toBe(0)
 		})
 
-		it('atribuirOrfas: só as abertas sem correspondente, na ordem de abertura, e devolve as atribuídas', async () => {
-			const orfaNova = PreAnalise.abrir({
-				clienteId: await cliente(),
-				correspondenteId: null,
-				agora: dias(5),
-			})
-			const orfaAntiga = PreAnalise.abrir({
-				clienteId: await cliente(),
-				correspondenteId: null,
-				agora: dias(1),
-			})
-			const comDono = PreAnalise.abrir({ clienteId: await cliente(), correspondenteId: Y, agora: dias(1) })
-			const encerradaOrfa = PreAnalise.abrir({
-				clienteId: await cliente(),
-				correspondenteId: null,
-				agora: dias(1),
-			})
-			encerradaOrfa.encerrar(dias(2))
-			for (const pa of [orfaNova, orfaAntiga, comDono, encerradaOrfa]) await repo.save(pa)
+		it('orfanarAbertasDe: só as abertas dele ficam sem correspondente, na ordem de abertura', async () => {
+			const nova = PreAnalise.abrir({ clienteId: await cliente(), correspondenteId: X, agora: dias(5) })
+			const antiga = PreAnalise.abrir({ clienteId: await cliente(), correspondenteId: X, agora: dias(1) })
+			const deOutro = PreAnalise.abrir({ clienteId: await cliente(), correspondenteId: Y, agora: dias(1) })
+			const encerrada = PreAnalise.abrir({ clienteId: await cliente(), correspondenteId: X, agora: dias(1) })
+			encerrada.encerrar(dias(2))
+			for (const pa of [nova, antiga, deOutro, encerrada]) await repo.save(pa)
 
-			const atribuidas = await db.transaction(tx => repo.atribuirOrfas(X, tx))
+			const orfas = await db.transaction(tx => repo.orfanarAbertasDe(X, tx))
 
-			expect(atribuidas.map(pa => pa.id.value)).toEqual([orfaAntiga.id.value, orfaNova.id.value])
-			expect(atribuidas.every(pa => pa.correspondenteId === X)).toBe(true)
-			expect((await repo.findDoCliente(comDono.clienteId.value))?.correspondenteId).toBe(Y)
-			expect((await repo.findDoCliente(encerradaOrfa.clienteId.value))?.correspondenteId).toBeNull()
-			expect((await repo.findAbertasDoCorrespondente(X)).map(pa => pa.id.value)).toEqual([
-				orfaAntiga.id.value,
-				orfaNova.id.value,
-			])
+			expect(orfas.map(pa => pa.id.value)).toEqual([antiga.id.value, nova.id.value])
+			expect(orfas.every(pa => pa.aberta && pa.correspondenteId === null)).toBe(true)
+			expect(await repo.findAbertasDoCorrespondente(X)).toHaveLength(0)
+			expect((await repo.findDoCliente(nova.clienteId.value))?.correspondenteId).toBeNull()
+			expect((await repo.findDoCliente(deOutro.clienteId.value))?.correspondenteId).toBe(Y)
+			// a encerrada guarda quem a analisou: a reabertura confere se ele segue (E-4)
+			expect((await repo.findDoCliente(encerrada.clienteId.value))?.correspondenteId).toBe(X)
 		})
 
-		it('atribuirOrfas duas vezes: a segunda não acha nada, cada órfã tem um dono só', async () => {
-			await repo.save(
-				PreAnalise.abrir({ clienteId: await cliente(), correspondenteId: null, agora: dias(1) }),
-			)
+		it('orfanarAbertasDe duas vezes: a segunda não acha nada', async () => {
+			await repo.save(PreAnalise.abrir({ clienteId: await cliente(), correspondenteId: X, agora: dias(1) }))
 
-			const primeira = await db.transaction(tx => repo.atribuirOrfas(X, tx))
-			const segunda = await db.transaction(tx => repo.atribuirOrfas(Y, tx))
+			const primeira = await db.transaction(tx => repo.orfanarAbertasDe(X, tx))
+			const segunda = await db.transaction(tx => repo.orfanarAbertasDe(X, tx))
 
 			expect(primeira).toHaveLength(1)
 			expect(segunda).toHaveLength(0)
-			expect(await repo.findAbertasDoCorrespondente(Y)).toHaveLength(0)
 		})
 
 		if (modo === 'integration') {
-			it('atribuirOrfas em duas transações ao mesmo tempo: a órfã fica com quem travou primeiro', async () => {
-				const orfa = PreAnalise.abrir({ clienteId: await cliente(), correspondenteId: null, agora: dias(1) })
-				await repo.save(orfa)
+			it('orfanarAbertasDe espera a escrita em andamento na linha e só tira o que ainda é dele', async () => {
+				const pa = PreAnalise.abrir({ clienteId: await cliente(), correspondenteId: X, agora: dias(1) })
+				await repo.save(pa)
 
 				let soltar: () => void = () => {}
 				const segura = new Promise<void>(resolve => {
 					soltar = resolve
 				})
-				let primeiraTravou: () => void = () => {}
-				const travou = new Promise<void>(resolve => {
-					primeiraTravou = resolve
+				let travou: () => void = () => {}
+				const travada = new Promise<void>(resolve => {
+					travou = resolve
 				})
-				const primeira = db.transaction(async tx => {
-					const feitas = await repo.atribuirOrfas(X, tx)
-					primeiraTravou()
+				// outra escrita (a reavaliação que encerra e reabre com Y) trava a linha e a passa a Y
+				const outra = db.transaction(async tx => {
+					const lida = await repo.findDoClienteForUpdate(pa.clienteId.value, tx)
+					travou()
 					await segura
-					return feitas
+					lida?.encerrar(dias(2))
+					lida?.reabrir(Y, dias(3))
+					if (lida) await repo.save(lida, tx)
 				})
-				await travou
-				const segunda = db.transaction(tx => repo.atribuirOrfas(Y, tx))
-				// solta a primeira só depois de o banco relatar a segunda esperando a trava dela
+				await travada
+				const saida = db.transaction(tx => repo.orfanarAbertasDe(X, tx))
 				const esperou = await alguemEsperandoTrava()
 				soltar()
 				expect(esperou).toBe(true)
 
-				expect((await primeira).map(pa => pa.id.value)).toEqual([orfa.id.value])
-				expect(await segunda).toHaveLength(0)
-				expect((await repo.findDoCliente(orfa.clienteId.value))?.correspondenteId).toBe(X)
+				await outra
+				expect(await saida).toHaveLength(0)
+				expect((await repo.findDoCliente(pa.clienteId.value))?.correspondenteId).toBe(Y)
 			})
 		}
 	})

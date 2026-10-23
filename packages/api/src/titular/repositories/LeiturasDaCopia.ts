@@ -150,7 +150,8 @@ export interface DadosDoTitular {
 		descricao: string | null
 		em: Date
 	}[]
-	concessoesDeAcesso: { quem: string | null; motivo: string; ate: Date }[]
+	/** `ate` nulo: a pré-análise ainda aberta, cujo acesso dura enquanto ela durar (task 106.5). */
+	concessoesDeAcesso: { quem: string | null; motivo: string; ate: Date | null }[]
 	registroDeAcoes: { acao: string; quem: string | null; papel: string | null; em: Date }[]
 	aparelhos: { plataforma: string; registradoEm: Date }[]
 	pedidos: { tipo: string; estado: string; recebidoEm: Date; respostas: { texto: string; em: Date }[] }[]

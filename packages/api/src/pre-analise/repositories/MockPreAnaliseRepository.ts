@@ -39,14 +39,14 @@ export class MockPreAnaliseRepository extends PreAnaliseRepository {
 		return carga
 	}
 
-	async atribuirOrfas(correspondenteId: string): Promise<PreAnalise[]> {
-		const orfas = [...this.registros.values()]
-			.filter(pa => pa.aberta && pa.correspondenteId === null)
+	async orfanarAbertasDe(correspondenteId: string): Promise<PreAnalise[]> {
+		const dele = [...this.registros.values()]
+			.filter(pa => pa.aberta && pa.correspondenteId === correspondenteId)
 			.sort(naOrdem)
-		for (const pa of orfas) {
-			pa.atribuir(correspondenteId)
+		for (const pa of dele) {
+			pa.ficarSemCorrespondente()
 		}
-		return orfas.map(copiar)
+		return dele.map(copiar)
 	}
 
 	async criarSeAusente(preAnalise: PreAnalise): Promise<boolean> {

@@ -22,7 +22,7 @@ import { SessaoDeIdentidadeRepository } from '@identidade/repositories'
 import { JornadaRepository } from '@jornada/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
-import { reavaliarPreAnalise } from '@pre-analise/objects'
+import { reavaliarPreAnalise, type TrocaNaTrilha, trocaNaTrilha } from '@pre-analise/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { PreAnaliseRepository } from '@pre-analise/repositories'
 import { limiteDeArquivoVigenteMb } from '@regra/repositories'
@@ -249,9 +249,9 @@ export class AplicarDecisaoDaIdentidade extends Handler<
 	private async reavaliarAPreAnaliseQueExiste(
 		clienteId: string,
 		tx: Transaction,
-	): Promise<{ correspondenteAntes: string | null; correspondenteDepois: string | null } | undefined> {
+	): Promise<TrocaNaTrilha | undefined> {
 		if ((await this.preAnalises.findDoCliente(clienteId, tx)) === null) return undefined
-		const { correspondenteAntes, correspondenteDepois } = await reavaliarPreAnalise(
+		const troca = await reavaliarPreAnalise(
 			{
 				documentos: this.documentos,
 				negociacoes: this.negociacoes,
@@ -264,7 +264,7 @@ export class AplicarDecisaoDaIdentidade extends Handler<
 			clienteId,
 			tx,
 		)
-		return { correspondenteAntes, correspondenteDepois }
+		return trocaNaTrilha(troca)
 	}
 
 	/** Apaga o arquivo que não virou documento. Falhou: o log leva a chave (não é dado pessoal) para limpar à mão. */

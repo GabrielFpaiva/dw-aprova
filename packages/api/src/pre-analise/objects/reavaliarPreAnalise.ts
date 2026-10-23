@@ -26,6 +26,24 @@ export interface TrocaDaPreAnalise {
 	ficouOrfa: boolean
 }
 
+/** A troca como a trilha grava (`TROCA_DA_PRE_ANALISE`, E-12): `ficouOrfa` só quando verdadeiro. */
+export interface TrocaNaTrilha {
+	correspondenteAntes: string | null
+	correspondenteDepois: string | null
+	ficouOrfa?: true
+}
+
+/**
+ * O que vai aos `dados` da ação: quem tinha e quem ficou com o acesso, e a órfã que nasceu nesta chamada. É o sinal
+ * que o aviso aos Gerentes lê (E-3b, `shared/notificacao/regras.ts`): sem ele, "nasceu órfã agora" e "já era órfã"
+ * seriam o mesmo `null → null`, e o aviso repetiria a cada documento confirmado.
+ */
+export const trocaNaTrilha = (troca: TrocaDaPreAnalise): TrocaNaTrilha => ({
+	correspondenteAntes: troca.correspondenteAntes,
+	correspondenteDepois: troca.correspondenteDepois,
+	...(troca.ficouOrfa ? { ficouOrfa: true as const } : {}),
+})
+
 const comAcesso = (pa: PreAnalise | null): string | null => (pa?.aberta ? pa.correspondenteId : null)
 
 /**
@@ -67,7 +85,8 @@ export interface OpcoesDaReavaliacao {
  * 3. se precisa escolher (abrir, reabrir sem o mesmo, ou dar dono à órfã aberta — E-3, mantida na E-3b), escolhe
  *    (`escolherCorrespondente`, que trava o escolhido com `for share`); a órfã sem ninguém disponível fica como está;
  * 4. trava a pré-análise e **reconfere** (`aMesma`): se o correspondente, o estado ou a abertura mudou desde a leitura
- *    (uma porta puxou a órfã, E-3b; outra escrita encerrou e reabriu), não grava — quem mudou já decidiu com o que viu;
+ *    (o Gerente atribuiu a órfã à mão, E-3b; a saída do correspondente a deixou órfã, E-11; outra escrita encerrou e
+ *    reabriu), não grava — quem mudou já decidiu com o que viu;
  * 5. grava.
  *
  * Sem linha, cria (E-4, E-13) pelo `criarSeAusente`: se outra transação criou no meio, a dela fica.
@@ -103,7 +122,11 @@ export async function reavaliarPreAnalise(
 			: decisao === 'ENCERRAR'
 				? null
 				: await escolherCorrespondente(
-						{ usuarios: repos.usuarios, processos: repos.processosDoCorrespondente },
+						{
+							usuarios: repos.usuarios,
+							processos: repos.processosDoCorrespondente,
+							preAnalises: repos.preAnalises,
+						},
 						{},
 						tx,
 					)

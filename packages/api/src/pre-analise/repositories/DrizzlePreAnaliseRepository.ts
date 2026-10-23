@@ -23,8 +23,6 @@ const linha = (pa: PreAnalise) => {
 	return { id, clienteId, correspondenteId, abertaEm, encerradaEm, reaberturas }
 }
 
-const orfaAberta = and(isNull(tabela.correspondenteId), isNull(tabela.encerradaEm))
-
 @injectable()
 export class DrizzlePreAnaliseRepository extends PreAnaliseRepository {
 	async findDoCliente(clienteId: string, tx?: Transaction): Promise<PreAnalise | null> {
@@ -61,28 +59,29 @@ export class DrizzlePreAnaliseRepository extends PreAnaliseRepository {
 	}
 
 	/**
-	 * Em dois passos, no molde do `transferirDaOrigem`: trava as órfãs na ordem fixa, depois muda só as que seguem
-	 * órfãs. A segunda porta espera a trava da primeira e, solta, o `for update` relê a linha e a deixa de fora: cada
-	 * órfã fica com um dono só.
+	 * Em dois passos, no molde do `transferirDaOrigem`: trava as abertas dele na ordem fixa, depois muda só as que
+	 * seguem dele e abertas. A linha que outra escrita segura espera o commit dela; o `for update` relê e, se ela deixou
+	 * de ser dele, fica de fora.
 	 */
-	async atribuirOrfas(correspondenteId: string, tx: Transaction): Promise<PreAnalise[]> {
+	async orfanarAbertasDe(correspondenteId: string, tx: Transaction): Promise<PreAnalise[]> {
+		const dele = and(eq(tabela.correspondenteId, correspondenteId), isNull(tabela.encerradaEm))
 		const travadas = await tx
 			.select({ id: tabela.id })
 			.from(tabela)
-			.where(orfaAberta)
+			.where(dele)
 			.orderBy(asc(tabela.abertaEm), asc(tabela.id))
 			.for('update')
 		if (travadas.length === 0) return []
 		const rows = await tx
 			.update(tabela)
-			.set({ correspondenteId })
+			.set({ correspondenteId: null })
 			.where(
 				and(
 					inArray(
 						tabela.id,
 						travadas.map(t => t.id),
 					),
-					orfaAberta,
+					dele,
 				),
 			)
 			.returning()

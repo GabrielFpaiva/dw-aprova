@@ -14,7 +14,7 @@ import type { DomainErrors as JornadaDomainErrors, ApplicationErrors as JornadaE
 import { JornadaRepository } from '@jornada/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
-import { reavaliarPreAnalise } from '@pre-analise/objects'
+import { reavaliarPreAnalise, trocaNaTrilha } from '@pre-analise/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { PreAnaliseRepository } from '@pre-analise/repositories'
 import type { AuthErrors } from '@shared/auth'
@@ -73,7 +73,7 @@ export class ConfirmarDocumentoDoOnboarding extends Handler<typeof InputSchema, 
 	 */
 	private async reavaliarSeExiste(clienteId: string, tx: Transaction) {
 		if ((await this.preAnalises.findDoCliente(clienteId, tx)) === null) return undefined
-		const { correspondenteAntes, correspondenteDepois } = await reavaliarPreAnalise(
+		const troca = await reavaliarPreAnalise(
 			{
 				documentos: this.documentos,
 				negociacoes: this.negociacoes,
@@ -86,7 +86,7 @@ export class ConfirmarDocumentoDoOnboarding extends Handler<typeof InputSchema, 
 			clienteId,
 			tx,
 		)
-		return { correspondenteAntes, correspondenteDepois }
+		return trocaNaTrilha(troca)
 	}
 
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {

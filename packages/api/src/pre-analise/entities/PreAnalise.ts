@@ -94,13 +94,13 @@ export class PreAnalise extends AggregateRoot {
 		return this.vezesReaberta
 	}
 
-	/** Dá a pré-análise aberta a um correspondente (a órfã que alguém puxou, E-3b). */
+	/** Dá a pré-análise aberta a um correspondente (a órfã que a reavaliação ou o Gerente atribuiu, E-3b). */
 	atribuir(correspondenteId: string): void {
 		this.exigirAberta('atribuir')
 		this.correspondente = new Id(correspondenteId)
 	}
 
-	/** O correspondente saiu (desativado ou sem o papel, E-11): a aberta fica órfã até alguém a puxar. */
+	/** O correspondente saiu (desativado ou sem o papel, E-11): a aberta fica órfã até a próxima reavaliação achar alguém ou o Gerente a atribuir (E-3b). */
 	ficarSemCorrespondente(): void {
 		this.exigirAberta('ficarSemCorrespondente')
 		this.correspondente = null

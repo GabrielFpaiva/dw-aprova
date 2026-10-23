@@ -13,7 +13,7 @@ import type { ApplicationErrors } from '@jornada/errors'
 import { JornadaRepository } from '@jornada/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
-import { reavaliarPreAnalise } from '@pre-analise/objects'
+import { reavaliarPreAnalise, trocaNaTrilha } from '@pre-analise/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { PreAnaliseRepository } from '@pre-analise/repositories'
 import type { AuthErrors } from '@shared/auth'
@@ -87,7 +87,7 @@ export class EnviarParaAnalise extends Handler<
 			const leva = primeiraLevaDoApp(await this.documentos.findDoCliente(clienteId, tx), renda)
 			jornada.enviarParaAnalise(renda, leva.comprovanteEnviado, leva.rendaCompleta)
 			await this.jornadas.save(jornada, tx)
-			const { correspondenteAntes, correspondenteDepois } = await reavaliarPreAnalise(
+			const troca = await reavaliarPreAnalise(
 				{
 					documentos: this.documentos,
 					negociacoes: this.negociacoes,
@@ -104,7 +104,7 @@ export class EnviarParaAnalise extends Handler<
 				entidade: 'jornada',
 				entidadeId: jornada.id.value,
 				clienteId,
-				dados: { repetida, preAnalise: { correspondenteAntes, correspondenteDepois } },
+				dados: { repetida, preAnalise: trocaNaTrilha(troca) },
 			})
 			return { estado: jornada.estado, telaAtual: jornada.telaAtual() }
 		})

@@ -2,6 +2,8 @@ import { randomInt } from 'node:crypto'
 import type { ApplicationErrors } from '@equipe/errors'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ProcessosDoCorrespondente, UsuarioRepository } from '@equipe/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { PreAnaliseRepository } from '@pre-analise/repositories'
 import { Papel } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -19,15 +21,30 @@ export const EscolherCorrespondenteOutputSchema = z.object({
 export interface RepositoriosDaEscolha {
 	usuarios: UsuarioRepository
 	processos: ProcessosDoCorrespondente
+	preAnalises: PreAnaliseRepository
 }
 
 export interface OpcoesDaEscolha {
 	/**
-	 * A carga de cada candidato (todo id pedido volta no mapa). Sem ela, os processos abertos
-	 * (`ProcessosDoCorrespondente.contarAbertosPorCorrespondente`). É o ponto em que a E-6 da task 106.5 soma as
-	 * pré-análises abertas.
+	 * A carga de cada candidato (todo id pedido volta no mapa). Sem ela, `cargaDaEscolha`: os processos abertos mais as
+	 * pré-análises abertas (task 106.5, E-6).
 	 */
 	contarCarga?: (ids: string[], tx?: Transaction) => Promise<Map<string, number>>
+}
+
+/**
+ * A carga que a escolha compara (task 106.5, E-6): as negociações abertas (`contarAbertosPorCorrespondente`) e as
+ * pré-análises abertas, cada uma contando 1. Só a escolha soma: as telas que mostram "processos" (disponibilidade,
+ * equipe) seguem lendo `contarAbertosPorCorrespondente` sozinho.
+ */
+export async function cargaDaEscolha(
+	repos: Pick<RepositoriosDaEscolha, 'processos' | 'preAnalises'>,
+	ids: string[],
+	tx?: Transaction,
+): Promise<Map<string, number>> {
+	const processos = await repos.processos.contarAbertosPorCorrespondente(ids, tx)
+	const preAnalises = await repos.preAnalises.contarAbertasPorCorrespondente(ids, tx)
+	return new Map(ids.map(id => [id, (processos.get(id) ?? 0) + (preAnalises.get(id) ?? 0)]))
 }
 
 /**
@@ -47,9 +64,7 @@ export async function escolherCorrespondente(
 	if (candidatos.length === 0) return null
 
 	let ids = candidatos.map(pessoa => pessoa.id.value)
-	const carga = opcoes.contarCarga
-		? await opcoes.contarCarga(ids, tx)
-		: await repos.processos.contarAbertosPorCorrespondente(ids, tx)
+	const carga = opcoes.contarCarga ? await opcoes.contarCarga(ids, tx) : await cargaDaEscolha(repos, ids, tx)
 
 	while (ids.length > 0) {
 		const menor = Math.min(...ids.map(id => carga.get(id) ?? 0))
@@ -116,13 +131,14 @@ export class EscolherCorrespondente extends Handler<
 	constructor(
 		private readonly usuarioRepository: UsuarioRepository,
 		private readonly processos: ProcessosDoCorrespondente,
+		private readonly preAnalises: PreAnaliseRepository,
 	) {
 		super()
 	}
 
 	protected async handle(_input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const correspondenteId = await escolherCorrespondente(
-			{ usuarios: this.usuarioRepository, processos: this.processos },
+			{ usuarios: this.usuarioRepository, processos: this.processos, preAnalises: this.preAnalises },
 			{},
 			ctx.tx,
 		)

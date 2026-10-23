@@ -8,6 +8,7 @@ import {
 	UsuarioRepository,
 } from '@equipe/repositories'
 import { EscolherCorrespondente, escolherCorrespondente } from '@equipe/usecases'
+import { PreAnaliseRepository } from '@pre-analise/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
@@ -130,7 +131,11 @@ describe('EscolherCorrespondente', () => {
 	})
 
 	describe('a função extraída (task 106.5, E-5)', () => {
-		const repos = () => ({ usuarios, processos })
+		const repos = () => ({
+			usuarios,
+			processos,
+			preAnalises: testBed.resolve<PreAnaliseRepository>(PreAnaliseRepository),
+		})
 
 		it('dá o mesmo resultado que o Handler, sem passar pela sessão', async () => {
 			const carregado = await criar('carregado')
@@ -154,7 +159,7 @@ describe('EscolherCorrespondente', () => {
 			expect(await escolherCorrespondente(repos())).toBeNull()
 		})
 
-		it('a carga injetada substitui a contagem de processos (o ponto em que a E-6 soma as pré-análises)', async () => {
+		it('a carga injetada substitui a carga padrão (processos e pré-análises)', async () => {
 			const a = await criar('a')
 			const b = await criar('b')
 			processos.semear('p1', b.id.value)

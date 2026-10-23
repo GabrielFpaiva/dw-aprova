@@ -8,6 +8,7 @@ import { EscolherCorrespondente } from '@equipe/usecases'
 import { ProcessoCaixaRepository } from '@financiamento/repositories'
 import { AbrirProcessoCaixa } from '@financiamento/usecases'
 import { EtapaNegociacao } from '@negociacao/enums'
+import { DrizzlePreAnaliseRepository } from '@pre-analise/repositories'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import { cliente, negociacao, notificacao, processoCaixa, usuario } from '@shared/db/drizzle/schema'
@@ -57,9 +58,14 @@ describe('SinalizarDocumentacaoAnexada · corrida no Postgres', () => {
 			new DrizzleDocumentoRepository(),
 			processos(),
 			env.bed.resolve<AbrirProcessoCaixa>(AbrirProcessoCaixa),
-			new EscolherCorrespondente(new DrizzleUsuarioRepository(), new DrizzleProcessosDoCorrespondente()),
+			new EscolherCorrespondente(
+				new DrizzleUsuarioRepository(),
+				new DrizzleProcessosDoCorrespondente(),
+				new DrizzlePreAnaliseRepository(),
+			),
 			new DrizzleUsuarioRepository(),
 			new DrizzleClienteRepository(),
+			new DrizzlePreAnaliseRepository(),
 		).execute({ id: env.n.id.value }, corretor)
 	const cancelar = () =>
 		new CancelarNegociacao(

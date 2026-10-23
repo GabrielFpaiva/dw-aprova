@@ -21,11 +21,12 @@ export abstract class PreAnaliseRepository {
 	abstract contarAbertasPorCorrespondente(ids: string[], tx?: Transaction): Promise<Map<string, number>>
 
 	/**
-	 * Dá a este correspondente todas as abertas sem correspondente (E-3b), a mais antiga primeiro, e devolve as que
-	 * ganhou, nessa ordem. Escrita condicional: só muda a linha que segue aberta e sem dono no momento da trava, e trava
-	 * na ordem fixa (`aberta_em`, `id`), então duas portas ao mesmo tempo não dão a mesma órfã a dois nem se travam.
+	 * O correspondente saiu (desativado ou sem o papel, E-11): as abertas dele ficam sem correspondente, e voltam as
+	 * que ficaram órfãs, a mais antiga primeiro. A encerrada guarda quem a analisou (a reabertura confere se ele segue).
+	 * Escrita condicional na ordem fixa (`aberta_em`, `id`): a linha que outra escrita está mudando espera o commit
+	 * dela e só sai se ainda é dele. Quem chama já travou a linha do `usuario` (E-9: `usuario` antes de `pre_analise`).
 	 */
-	abstract atribuirOrfas(correspondenteId: string, tx: Transaction): Promise<PreAnalise[]>
+	abstract orfanarAbertasDe(correspondenteId: string, tx: Transaction): Promise<PreAnalise[]>
 
 	/**
 	 * Grava a pré-análise nova só se o cliente ainda não tem uma, e diz se gravou: quem criou primeiro fica, sem violar

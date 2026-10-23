@@ -7,7 +7,12 @@ import { primeiraLevaDoApp } from '@documento/objects'
 import { EstadoJornada } from '@jornada/enums'
 import type { ApplicationErrors } from '@jornada/errors'
 import { avaliarPreAprovacao, type DesfechoDaPreAprovacao } from '@jornada/objects'
-import { type RepositoriosDaReavaliacao, reavaliarPreAnalise } from '@pre-analise/objects'
+import {
+	type RepositoriosDaReavaliacao,
+	reavaliarPreAnalise,
+	type TrocaNaTrilha,
+	trocaNaTrilha,
+} from '@pre-analise/objects'
 import type { AuthenticatedUser } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { Transaction } from '@shared/types/UnitOfWork'
@@ -26,7 +31,7 @@ export interface Revisado {
 	desfecho: DesfechoDaPreAprovacao | null
 	email: string | null
 	/** Quem tinha e quem ficou com o acesso da pré-análise (task 106.5, E-12): vai aos `dados` da auditoria. */
-	preAnalise: { correspondenteAntes: string | null; correspondenteDepois: string | null }
+	preAnalise: TrocaNaTrilha
 }
 
 /**
@@ -74,17 +79,8 @@ export async function revisarNaPreAprovacao(
 	if (desfecho) await repos.jornadas.save(jornada, tx)
 	// a jornada estava em EM_ANALISE antes da revisão (conferido acima): o dado velho sem linha nasce mesmo quando esta
 	// revisão fecha a leva e tira a jornada de EM_ANALISE (E-13)
-	const { correspondenteAntes, correspondenteDepois } = await reavaliarPreAnalise(
-		repos,
-		cliente.id.value,
-		tx,
-		new Date(),
-		{ jornadaEstavaEmAnalise: true },
-	)
-	return {
-		documento,
-		desfecho,
-		email: cliente.email,
-		preAnalise: { correspondenteAntes, correspondenteDepois },
-	}
+	const troca = await reavaliarPreAnalise(repos, cliente.id.value, tx, new Date(), {
+		jornadaEstavaEmAnalise: true,
+	})
+	return { documento, desfecho, email: cliente.email, preAnalise: trocaNaTrilha(troca) }
 }

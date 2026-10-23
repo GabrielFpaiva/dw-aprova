@@ -399,6 +399,13 @@ function doFollowUp(acao: string, dados: Record<string, unknown>): string | unde
 	return undefined
 }
 
+/** As pré-análises abertas do correspondente que saiu ou mudou de papel ficaram sem correspondente (task 106.5). */
+function preAnalisesOrfas(dados: Record<string, unknown>): string | undefined {
+	if (!Array.isArray(dados.preAnalisesOrfas) || dados.preAnalisesOrfas.length === 0) return undefined
+	const n = dados.preAnalisesOrfas.length
+	return `${n} ${n === 1 ? 'pré-análise ficou' : 'pré-análises ficaram'} sem correspondente`
+}
+
 /** O correspondente que saiu ou mudou de papel devolveu ao Gerente a triagem delegada (task 62). */
 function triagensDevolvidas(dados: Record<string, unknown>): string | undefined {
 	if (!Array.isArray(dados.triagensDevolvidas) || dados.triagensDevolvidas.length === 0) return undefined
@@ -584,6 +591,7 @@ export function alvoDoEvento(evento: EventoParaLer): string {
 			: undefined,
 		dados.finalidade ? (FINALIDADE[dados.finalidade] ?? 'para outra finalidade') : undefined,
 		triagensDevolvidas(evento.dados),
+		preAnalisesOrfas(evento.dados),
 		doFollowUp(evento.acao, evento.dados),
 	].filter(Boolean)
 	return partes.length ? partes.join(' · ') : (NOME_DA_ENTIDADE[evento.entidade] ?? '')
@@ -637,6 +645,9 @@ const ROTULO_DO_DADO: Record<string, string> = {
 	visitas: 'Visitas',
 	leads: 'Leads',
 	triagensDevolvidas: 'Triagens devolvidas',
+	// task 106.5: quem tinha e quem ficou com o acesso da pré-análise, e as que a saída deixou sem correspondente
+	preAnalise: 'Pré-análise',
+	preAnalisesOrfas: 'Pré-análises sem correspondente (clientes)',
 	consentimento: 'Consentimento',
 	plataforma: 'Plataforma',
 	expiraEm: 'Expira em',
@@ -679,8 +690,28 @@ export interface ParDoEvento {
 
 const comInicialMaiuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1)
 
+const curto = (id: string) => (UUID.test(id) ? `${id.slice(0, 8)}…` : id)
+const idOuNulo = (v: unknown): string | null => (typeof v === 'string' ? v : null)
+
+/**
+ * A troca da pré-análise (task 106.5, E-12): quem tinha e quem ficou com o acesso aos documentos do onboarding.
+ * Os correspondentes vêm pelo id (a trilha não guarda o nome), encurtado, com o inteiro à parte.
+ */
+function trocaDaPreAnalise(valor: Record<string, unknown>): Omit<ParDoEvento, 'rotulo'> {
+	if (valor.ficouOrfa === true) return { valor: 'ficou sem correspondente: o Gerente atribui' }
+	const antes = idOuNulo(valor.correspondenteAntes)
+	const depois = idOuNulo(valor.correspondenteDepois)
+	if (antes === null && depois === null) return { valor: 'sem correspondente com acesso' }
+	if (antes === depois) return { valor: `segue com ${curto(depois as string)}`, inteiro: depois as string }
+	if (antes === null) return { valor: `acesso dado a ${curto(depois as string)}`, inteiro: depois as string }
+	if (depois === null) return { valor: `acesso de ${curto(antes)} encerrado`, inteiro: antes }
+	return { valor: `acesso passou de ${curto(antes)} para ${curto(depois)}`, inteiro: `${antes} → ${depois}` }
+}
+
 function valorDoDado(entidade: string, chave: string, valor: unknown): Omit<ParDoEvento, 'rotulo'> {
 	if (valor === null || valor === undefined || valor === '') return { valor: '—' }
+	if (chave === 'preAnalise' && typeof valor === 'object' && !Array.isArray(valor))
+		return trocaDaPreAnalise(valor as Record<string, unknown>)
 	if (typeof valor === 'boolean') return { valor: valor ? 'Sim' : 'Não' }
 	if (typeof valor === 'number') return { valor: valor.toLocaleString('pt-BR') }
 	if (valor instanceof Date) return { valor: dataHora(valor) }
