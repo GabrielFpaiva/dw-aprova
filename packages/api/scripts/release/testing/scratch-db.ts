@@ -16,6 +16,8 @@ export async function createScratchDatabase(): Promise<ScratchDatabase> {
 
 	const url = new URL(base)
 	url.pathname = `/${name}`
+	// o search_path da frente (schema próprio) não existe no banco descartável
+	url.searchParams.delete('options')
 	return {
 		url: url.toString(),
 		drop: async () => {
