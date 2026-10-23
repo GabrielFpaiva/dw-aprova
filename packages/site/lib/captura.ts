@@ -289,6 +289,9 @@ export const TEXTOS_DA_CAPTURA = {
 	direto: 'Prefere não deixar o contato? Fale direto pelo WhatsApp',
 } as const
 
+/** Quem embute o formulário sem abrir o WhatsApp (`semConversa`) não pode prometê-lo no botão. */
+export const TEXTOS_SEM_CONVERSA = { acao: 'Liberar meu acesso', recebido: 'Recebemos seu contato.' } as const
+
 /** Depois do 201 a captura segue para o WhatsApp, salvo quem a embute e mostra outro desfecho. */
 export function seguirParaConversa(semConversa?: boolean): boolean {
 	return !semConversa

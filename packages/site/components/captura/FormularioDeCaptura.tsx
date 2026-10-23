@@ -13,6 +13,7 @@ import {
 	origemDaCaptura,
 	seguirParaConversa,
 	TEXTOS_DA_CAPTURA,
+	TEXTOS_SEM_CONVERSA,
 	type ValoresDaCaptura,
 	validarCaptura,
 } from '@/lib/captura'
@@ -52,6 +53,7 @@ export function FormularioDeCaptura({
 	const [etapa, setEtapa] = useState<Etapa>('pronto')
 	const [falha, setFalha] = useState<string>()
 	const [hidratado, setHidratado] = useState(false)
+	const textos = semConversa ? { ...TEXTOS_DA_CAPTURA, ...TEXTOS_SEM_CONVERSA } : TEXTOS_DA_CAPTURA
 	const ocupado = useRef(false)
 	const campoNome = useRef<HTMLInputElement>(null)
 	const campoWhatsapp = useRef<HTMLInputElement>(null)
@@ -100,7 +102,7 @@ export function FormularioDeCaptura({
 	if (etapa === 'recebido') {
 		return (
 			<div className="captura-cartao captura-recebido">
-				<p role="status">{TEXTOS_DA_CAPTURA.recebido}</p>
+				<p role="status">{textos.recebido}</p>
 				<a className="btn btn-cta" href={CONVERSA_DA_CAPTURA}>
 					<IconeZap tamanho={20} />
 					{TEXTOS_DA_CAPTURA.abrirDeNovo}
@@ -188,7 +190,7 @@ export function FormularioDeCaptura({
 					aria-disabled={enviando || undefined}
 				>
 					<IconeZap tamanho={20} />
-					{enviando ? TEXTOS_DA_CAPTURA.enviando : TEXTOS_DA_CAPTURA.acao}
+					{enviando ? textos.enviando : textos.acao}
 				</button>
 
 				<p className="captura-aviso">

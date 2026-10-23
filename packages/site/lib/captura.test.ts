@@ -20,6 +20,8 @@ import {
 	ROTA_DA_CAPTURA,
 	seguirParaConversa,
 	semDdi,
+	TEXTOS_DA_CAPTURA,
+	TEXTOS_SEM_CONVERSA,
 	validarCaptura,
 } from './captura'
 import { WHATSAPP } from './conteudo'
@@ -287,5 +289,13 @@ describe('captura · seguir para a conversa', () => {
 		expect(seguirParaConversa()).toBe(true)
 		expect(seguirParaConversa(false)).toBe(true)
 		expect(seguirParaConversa(true)).toBe(false)
+	})
+})
+
+describe('captura · textos sem conversa', () => {
+	it('não prometem o WhatsApp e o padrão da /contato segue igual', () => {
+		expect(TEXTOS_SEM_CONVERSA.acao).toBe('Liberar meu acesso')
+		expect(Object.values(TEXTOS_SEM_CONVERSA).join(' ')).not.toMatch(/whatsapp/i)
+		expect(TEXTOS_DA_CAPTURA.acao).toBe('Continuar no WhatsApp')
 	})
 })
