@@ -4,6 +4,7 @@ import { PAPEIS_INTERNOS, type Papel } from '@shared/auth/Papel'
 import type { BuscarPerfilDeAcesso } from '@shared/auth/PerfilDeAcesso'
 import { verifyToken } from '@shared/auth/verifyToken'
 import { BaseError } from '@shared/types/BaseError'
+import type { ContaDesativada } from '@shared/types/ExecutionContext'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import { createMiddleware } from 'hono/factory'
 import type { HonoEnv } from '../HonoEnv'
@@ -35,6 +36,9 @@ function operaOHub(papel: Papel): boolean {
 	return (PAPEIS_INTERNOS as readonly Papel[]).includes(papel)
 }
 
+/** O que a sessão válida deixa no contexto: quem entra, a marca da conta desativada, ou nada. */
+type Identificacao = { usuario: AuthenticatedUser } | { contaDesativada: ContaDesativada } | null
+
 /**
  * Coloca o usuário autenticado no contexto.
  *
@@ -44,13 +48,19 @@ function operaOHub(papel: Papel): boolean {
  * vale na requisição seguinte, sem esperar a sessão expirar, que é o que a tela A11 promete.
  *
  * O middleware nunca barra ninguém por conta própria: token ruim, conta desativada ou perfil
- * inexistente apenas deixam a requisição anônima. Quem recusa é o Handler, que é o único
+ * inexistente apenas deixam a requisição sem `usuario`. Quem recusa é o Handler, que é o único
  * lugar que sabe se aquele usecase é público — por isso o mesmo middleware serve para as
  * rotas do onboarding e para as do Hub.
  *
- * Com `AUTH_EXIGIR_AAL2=true`, a sessão de quem opera o Hub (pelo papel do banco) sem o segundo fator
- * (`aal2`) conta como sessão inválida, igual à conta desativada: segue anônima e o Handler responde 401, não
- * 403, porque o site manda o 401 ao login, e o login leva ao segundo fator. O app do cliente não entra: o
+ * A conta que existe e está desativada (task 106.9) leva, além disso, a marca `contaDesativada` (id e
+ * papel do banco): a rota `publico` segue a atendendo como anônima, e a que não é `publico` nem `sistema`
+ * responde 403 `CONTA_DESATIVADA`, que o site leva ao aviso da conta desativada, e não 401, que o levaria
+ * ao login. O perfil inexistente não leva marca e segue no 401. A conta desativada é conferida antes do
+ * segundo fator: o aviso vale em `aal1` ou `aal2`.
+ *
+ * Com `AUTH_EXIGIR_AAL2=true`, a sessão ativa de quem opera o Hub (pelo papel do banco) sem o segundo
+ * fator (`aal2`) conta como sessão inválida: segue anônima, sem marca, e o Handler responde 401, não 403,
+ * porque o site manda o 401 ao login, e o login leva ao segundo fator. O app do cliente não entra: o
  * token dele (task 52) nem passa no `verifyToken`, e quem o reconhece é o `IdentidadeDeCliente`.
  *
  * A exceção é falha que não seja de autenticação. Banco fora do ar ou segredo ausente sobem
@@ -65,14 +75,15 @@ export function criarAutenticacao(opcoes: AutenticacaoOptions = {}) {
 		const token = tokenDoHeader(c.req.header('authorization'))
 		if (!token) return next()
 
-		const resultado = await tryCatchAsync<AuthenticatedUser | null>(async () => {
+		const resultado = await tryCatchAsync<Identificacao>(async () => {
 			const doToken = await verificar(token)
 
 			const perfil = await buscarPerfil(doToken.id)
-			if (!perfil?.ativo) return null
+			if (!perfil) return null
+			if (!perfil.ativo) return { contaDesativada: { id: doToken.id, papel: perfil.papel } }
 			if (exigeAal2() && operaOHub(perfil.papel) && doToken.aal !== 'aal2') return null
 
-			return { ...doToken, papel: perfil.papel }
+			return { usuario: { ...doToken, papel: perfil.papel } }
 		})
 
 		if (resultado.error) {
@@ -83,7 +94,10 @@ export function criarAutenticacao(opcoes: AutenticacaoOptions = {}) {
 			return next()
 		}
 
-		if (resultado.data) c.set('usuario', resultado.data)
+		if (resultado.data && 'usuario' in resultado.data) c.set('usuario', resultado.data.usuario)
+		if (resultado.data && 'contaDesativada' in resultado.data) {
+			c.set('contaDesativada', resultado.data.contaDesativada)
+		}
 
 		return next()
 	})

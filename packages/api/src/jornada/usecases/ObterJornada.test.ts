@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
-import { TipoRenda } from '@cliente/enums'
+import { EstadoCivil, TipoRenda } from '@cliente/enums'
 import { RendaDeclarada } from '@cliente/objects'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { ClienteRepository } from '@cliente/repositories'
@@ -78,6 +78,23 @@ describe('ObterJornada', () => {
 		expect(out.documentosEnviados).toBe(0)
 		// sem renda declarada, a entrada ainda não pede nada
 		expect(out.documentosExigidos).toBe(0)
+	})
+
+	// task 106 (D-4, C-D5): o app só mostra o campo e o pedido do estado civil quando a chave vem na resposta
+	it('estadoCivil: nulo até o cliente declarar, e cada valor do enum sai como está', async () => {
+		await repository.save(Jornada.create({ clienteId: CLIENTE_ID }))
+		const out = await obterJornada.execute({}, { clienteId: CLIENTE_ID })
+		expect('estadoCivil' in out).toBe(true)
+		expect(out.estadoCivil).toBeNull()
+
+		const clientes = testBed.resolve<ClienteRepository>(ClienteRepository)
+		for (const estado of Object.values(EstadoCivil)) {
+			const cliente = await clientes.findById(CLIENTE_ID)
+			if (!cliente) throw new Error('cliente do cenário não semeado')
+			cliente.declararEstadoCivil(estado)
+			await clientes.save(cliente)
+			expect((await obterJornada.execute({}, { clienteId: CLIENTE_ID })).estadoCivil).toBe(estado)
+		}
 	})
 
 	const comRenda = async (tipo: TipoRenda) => {

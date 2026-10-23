@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { IMOVEIS } from './conteudo'
-import { buscarImoveis, imoveisDaVitrine } from './vitrine'
+import { imagensLiberadas } from './imagensLiberadas'
+import { buscarImoveis, fotoOtimizavel, imoveisDaVitrine } from './vitrine'
 
 /**
  * Task 74: a landing lê o catálogo publicado da API (`GET /vitrine/empreendimentos`) e cai no
@@ -101,5 +102,39 @@ describe('buscarImoveis', () => {
 			[respostaCom({ empreendimentos: [empreendimento()] }), undefined],
 		]
 		for (const [fetcher, api] of casos) expect(await buscarImoveis(fetcher, api)).toBe(IMOVEIS)
+	})
+})
+
+describe('fotoOtimizavel', () => {
+	const build = imagensLiberadas('https://abc.supabase.co')
+	const bucket = 'https://abc.supabase.co/storage/v1/object/public/empreendimentos'
+
+	it('foto local (o conteúdo fixo) é otimizável, com ou sem host liberado', () => {
+		expect(fotoOtimizavel('/empreendimentos/imovel-fachada-topo.jpg', build)).toBe(true)
+		expect(fotoOtimizavel('/empreendimentos/imovel-fachada-topo.jpg', [])).toBe(true)
+	})
+
+	it('foto do bucket do projeto do build é otimizável', () => {
+		expect(fotoOtimizavel(`${bucket}/a.jpg`, build)).toBe(true)
+	})
+
+	it('outro projeto Supabase, outro domínio ou "//host" não são', () => {
+		expect(
+			fotoOtimizavel('https://xyz.supabase.co/storage/v1/object/public/empreendimentos/a.jpg', build),
+		).toBe(false)
+		expect(fotoOtimizavel('https://exemplo.com/a.jpg', build)).toBe(false)
+		expect(fotoOtimizavel('//exemplo.com/a.jpg', build)).toBe(false)
+	})
+
+	it('aspas e espaço, já normalizados pelo `imoveisDaVitrine`, seguem otimizáveis no host liberado', () => {
+		const [imovel] = imoveisDaVitrine({
+			empreendimentos: [empreendimento({ fotos: [`${bucket}/a b".jpg`] })],
+		})
+		expect(imovel?.foto).toBe(`${bucket}/a%20b%22.jpg`)
+		expect(fotoOtimizavel(imovel?.foto ?? '', build)).toBe(true)
+	})
+
+	it('sem a variável no build (lista vazia), a foto da vitrine sai crua', () => {
+		expect(fotoOtimizavel(`${bucket}/a.jpg`, imagensLiberadas(undefined))).toBe(false)
 	})
 })

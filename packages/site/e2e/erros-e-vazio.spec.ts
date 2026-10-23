@@ -72,11 +72,14 @@ test('a sessão que cai numa leitura leva ao login, em vez do "Tentar de novo"',
 })
 
 /**
- * A conta desativada: o token ainda vale no Auth, mas a API responde 401 a tudo, a começar pelo
- * perfil. A pessoa vai ao login uma vez só, e o login diz por quê — sem o aviso, ela entrava, caía e
- * voltava em silêncio.
+ * A sessão revogada ou o perfil que não existe (C-C16): o token ainda vale no Auth, mas a API responde 401
+ * a tudo, a começar pelo perfil. A pessoa vai ao login uma vez só, e o login diz por quê — sem o aviso, ela
+ * entrava, caía e voltava em silêncio. A conta desativada de verdade é o 403 `CONTA_DESATIVADA` e vai ao
+ * aviso (`conta-desativada.spec.ts`).
  */
-test('a conta desativada vai ao login uma vez, com o aviso', async ({ page }) => {
+test('a sessão revogada ou o perfil inexistente (401 em tudo) vai ao login uma vez, com o aviso', async ({
+	page,
+}) => {
 	const logout = contarLogout(page)
 	let chamadas401 = 0
 	await page.route(new RegExp(`^${API}/`), route => {

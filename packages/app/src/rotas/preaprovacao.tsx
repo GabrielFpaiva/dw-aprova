@@ -1,12 +1,14 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router'
-import { type JSX, useState } from 'react'
+import { type JSX, type ReactNode, useRef, useState } from 'react'
 import { ErroDaApi, mensagemDoErro } from '../api/erros'
-import type { Jornada, TipoRenda } from '../api/tipos'
+import type { EstadoCivil, Jornada, TipoRenda } from '../api/tipos'
 import { CHAVES, type Contexto } from '../contexto'
 import { useAcaoUnica } from '../lib/acaoUnica'
 import { WHATSAPP_DA_DW } from '../lib/contato'
 import type { FuncoesDeEnvio } from '../lib/envio'
+import { TEXTO_DO_ESTADO_CIVIL_NAO_ESCOLHIDO } from '../lib/estadoCivil'
+import { estadoDaLeitura } from '../lib/estadoDaLeitura'
 import { voltarAoExplorar } from '../lib/navegacao'
 import {
 	anteriorDosDocumentos,
@@ -29,6 +31,7 @@ import { PreAprovacaoRecusada } from '../telas/PreAprovacaoRecusada'
 import { ResumoDosDocumentos } from '../telas/ResumoDosDocumentos'
 import { TipoDeRenda } from '../telas/TipoDeRenda'
 import { useEnvioDeArquivo } from '../ui/EnvioDeArquivo'
+import { SemSituacao, useFocoNoTitulo } from '../ui/SemSituacao'
 import { Tela } from '../ui/Tela'
 
 /**
@@ -79,12 +82,65 @@ export function RotaDaPreAprovacao(): JSX.Element {
 	const [passo, setPasso] = useState<'intro' | 'renda'>(daUrl ?? 'intro')
 	const [escolhida, setEscolhida] = useState<TipoRenda | null>(null)
 	const { erro, setErro, tratar } = useErroDaAcao()
+	const jornada = useQuery({ queryKey: CHAVES.jornada, queryFn: () => api.obterJornada() })
+	// o que a pessoa tocou por cima do declarado; `null` = vale o da jornada
+	const [local, setLocal] = useState<EstadoCivil | null>(null)
+	// o tocado que o `PUT` já gravou, sem toque depois: não vai de novo, releia a jornada ou não (review 3 da D)
+	const confirmado = useRef<EstadoCivil | null>(null)
+	const j = jornada.data
+	// a chave só existe na API com a rota nova (D-4): sem ela, a 05B é a de antes
+	const comEstadoCivil = j !== undefined && 'estadoCivil' in j
+	const estadoCivil = local ?? j?.estadoCivil ?? null
 	const renda = useMutation({ mutationFn: (tipo: TipoRenda) => api.informarRenda({ tipo }) })
-	const informar = useAcaoUnica(async (tipo: TipoRenda) => {
+	const declarar = useMutation({
+		mutationFn: (e: EstadoCivil) => api.declararEstadoCivil({ estadoCivil: e }),
+	})
+	/** A recusa do `PUT`: o 409 relê a jornada e a escolha volta ao declarado; o 400 pede a escolha; o resto é o comum. */
+	const recusaDoEstadoCivil = async (e: unknown) => {
+		if (e instanceof ErroDaApi && e.codigo === 'ESTADO_CIVIL_JA_DECLARADO') {
+			setErro(mensagemDoErro(e))
+			await queryClient.invalidateQueries({ queryKey: CHAVES.jornada })
+			return setLocal(null)
+		}
+		if (e instanceof ErroDaApi && e.status === 400) return setErro(TEXTO_DO_ESTADO_CIVIL_NAO_ESCOLHIDO)
+		await tratar(e)
+	}
+	// uma trava só para as duas ações: trocar o estado civil com a renda em voo não passa (C-D7)
+	const informar = useAcaoUnica(async (acao: { renda: TipoRenda } | { estadoCivil: EstadoCivil }) => {
 		setErro(undefined)
-		setEscolhida(tipo)
+		if ('estadoCivil' in acao) {
+			// o toque novo é escolha da pessoa: vai no próximo envio, mesmo que seja o valor já gravado
+			confirmado.current = null
+			return setLocal(acao.estadoCivil)
+		}
+		if (comEstadoCivil && !estadoCivil) return setErro(TEXTO_DO_ESTADO_CIVIL_NAO_ESCOLHIDO)
+		setEscolhida(acao.renda)
 		try {
-			await renda.mutateAsync(tipo)
+			// o estado civil vai primeiro, e a renda só com ele certo; os dois são idempotentes, então repetir é seguro.
+			// Só vai o que a pessoa escolheu: o declarado em cache, sem toque, é o que o corretor pode ter corrigido (D-10)
+			if (comEstadoCivil && local !== null && local !== confirmado.current) {
+				try {
+					await declarar.mutateAsync(local)
+				} catch (e) {
+					return await recusaDoEstadoCivil(e)
+				}
+				// o valor tocado já está gravado: reenviá-lo desfaria a correção de quem declarou depois. Ele fica marcado
+				// como confirmado, e a jornada relida passa a valer; se a leitura falhar, o tocado segue na tela sem ir de novo
+				confirmado.current = local
+				try {
+					await queryClient.fetchQuery({
+						queryKey: CHAVES.jornada,
+						queryFn: () => api.obterJornada(),
+						staleTime: 0,
+						retry: false,
+					})
+					confirmado.current = null
+					setLocal(null)
+				} catch {
+					// a leitura que falhou não muda o envio: o tocado fica, marcado como confirmado, e a renda segue
+				}
+			}
+			await renda.mutateAsync(acao.renda)
 			await queryClient.invalidateQueries({ queryKey: CHAVES.jornada })
 			await navegar({ to: '/pre-aprovacao/documentos', replace: true })
 		} catch (e) {
@@ -93,10 +149,21 @@ export function RotaDaPreAprovacao(): JSX.Element {
 			setEscolhida(null)
 		}
 	})
+	if (jornada.error && !j) throw jornada.error
 	if (passo === 'intro') return <PreAprovacaoIntro aoContinuar={() => setPasso('renda')} aoVoltar={voltar} />
+	if (!j) return <Tela>{null}</Tela>
 	return (
 		<TipoDeRenda
-			aoEscolher={tipo => void informar.executar(tipo)}
+			estadoCivil={
+				comEstadoCivil
+					? {
+							valor: estadoCivil,
+							aoMudar: e => void informar.executar({ estadoCivil: e }),
+							ocupado: informar.ocupado,
+						}
+					: undefined
+			}
+			aoEscolher={tipo => void informar.executar({ renda: tipo })}
 			aoVoltar={() => {
 				setErro(undefined)
 				setPasso('intro')
@@ -116,7 +183,19 @@ const funcoesDoTipo = (
 	confirmar: id => api.confirmarDocumento(id),
 })
 
-type PropsDoPasso = { jornada: Jornada; aoVoltar: () => void; aoMudar: () => Promise<void> }
+/**
+ * `travado`: a jornada está sendo relida ou não pôde ser relida (`lib/estadoDaLeitura`), e a tela segue com o dado que
+ * pode estar velho. Nenhum envio novo: a vaga que o dado velho ainda mostra como "Enviar" pode já ter chegado, e a API
+ * aceitaria o mesmo arquivo. `semSituacao`: o aviso, só quando a releitura falhou; com ele, a tela também mostra as
+ * ações bloqueadas. Com a releitura só no ar, a trava não muda a tela (a de montagem piscaria a cada passo aberto).
+ */
+type PropsDoPasso = {
+	jornada: Jornada
+	aoVoltar: () => void
+	aoMudar: () => Promise<void>
+	travado: boolean
+	semSituacao: ReactNode | undefined
+}
 
 /**
  * 05C e 05D: uma vaga por documento; a vaga tocada abre a escolha do arquivo. Enviada a última, a tela fica, com o
@@ -127,6 +206,8 @@ function PassoDaRenda({
 	jornada,
 	aoVoltar,
 	aoMudar,
+	travado,
+	semSituacao,
 	aoEnviado,
 	aoContinuar,
 }: PropsDoPasso & { tipo: DocumentoDaRenda; aoEnviado: () => void; aoContinuar: () => void }) {
@@ -138,6 +219,7 @@ function PassoDaRenda({
 		aoErro: e => {
 			if (etapaMudou(e) || (e instanceof ErroDaApi && e.codigo === 'TIPO_NAO_EXIGIDO')) void aoMudar()
 		},
+		bloqueado: travado,
 	})
 	const vagas = vagasDaRenda(tipo, jornada)
 	return (
@@ -148,20 +230,22 @@ function PassoDaRenda({
 			enviando={envio.ocupado ? vaga : null}
 			erro={envio.erro}
 			aoEnviar={i => {
+				if (travado) return
 				setVaga(i)
 				envio.escolher()
 			}}
 			aoContinuar={() => {
-				if (vagas.every(v => v.enviado)) aoContinuar()
+				if (!travado && vagas.every(v => v.enviado)) aoContinuar()
 			}}
 			aoVoltar={aoVoltar}
 			campo={envio.campo}
+			semSituacao={semSituacao}
 		/>
 	)
 }
 
 /** 05E: a foto (câmera ou galeria) ou o PDF salvo, cada um com o seu seletor. */
-function PassoDoComprovante({ jornada, aoVoltar, aoMudar }: PropsDoPasso) {
+function PassoDoComprovante({ jornada, aoVoltar, aoMudar, travado, semSituacao }: PropsDoPasso) {
 	const { api } = useContexto()
 	const funcoes = funcoesDoTipo(api, 'COMPROVANTE_RESIDENCIA')
 	const opcoes = {
@@ -170,6 +254,7 @@ function PassoDoComprovante({ jornada, aoVoltar, aoMudar }: PropsDoPasso) {
 		aoErro: (e: unknown) => {
 			if (etapaMudou(e) || (e instanceof ErroDaApi && e.codigo === 'TIPO_NAO_EXIGIDO')) void aoMudar()
 		},
+		bloqueado: travado,
 	}
 	const foto = useEnvioDeArquivo({ ...opcoes, aceitar: 'image/*' })
 	const arquivo = useEnvioDeArquivo({ ...opcoes, aceitar: 'application/pdf' })
@@ -180,12 +265,13 @@ function PassoDoComprovante({ jornada, aoVoltar, aoMudar }: PropsDoPasso) {
 			ocupado={ocupado}
 			erro={foto.erro ?? arquivo.erro}
 			aoEnviarFoto={() => {
-				if (!ocupado) foto.escolher()
+				if (!ocupado && !travado) foto.escolher()
 			}}
 			aoEnviarArquivo={() => {
-				if (!ocupado) arquivo.escolher()
+				if (!ocupado && !travado) arquivo.escolher()
 			}}
 			aoVoltar={aoVoltar}
+			semSituacao={semSituacao}
 			campos={
 				<>
 					{foto.campo}
@@ -238,21 +324,43 @@ export function RotaDosDocumentos(): JSX.Element {
 	const [enviada, setEnviada] = useState(false)
 	// "Reenviar" na 05I: segue para o passo do envio, sem a lista de devolvidos na frente
 	const [reenviando, setReenviando] = useState(false)
-	if (jornada.error) throw jornada.error
+	// o "Tentar de novo" do aviso relendo: o aviso fica até a releitura assentar (lib/estadoDaLeitura)
+	const [tentandoDeNovo, setTentandoDeNovo] = useState(false)
+	const j = jornada.data
+	const atual = j ? passoDosDocumentos(reenviando ? { ...j, devolvidos: [] } : j) : undefined
+	const passo = vendo ?? atual
+	// o envio parte do dado em cache: com a releitura no ar ele espera, e com ela falhando vem o aviso (review 4 da D)
+	const estado = estadoDaLeitura({
+		temDado: j !== undefined,
+		erro: Boolean(jornada.error),
+		relendo: jornada.isFetching,
+		tentandoDeNovo,
+		pausado: jornada.isPaused,
+	})
+	// o "Tentar de novo" que acha a jornada noutro passo desmonta o passo inteiro: o foco vai ao título do novo
+	useFocoNoTitulo(enviada ? 'enviada' : (passo ?? ''), estado === 'semSituacao')
+	if (jornada.error && !j) throw jornada.error
 	if (enviada)
 		return <PreAprovacaoEmAnalise aoVerImoveis={() => void navegar({ to: '/explorar', replace: true })} />
-	if (!jornada.data) return <Tela>{null}</Tela>
-	const j = jornada.data
+	if (!j || !passo) return <Tela>{null}</Tela>
 	const reler = () => queryClient.invalidateQueries({ queryKey: CHAVES.jornada })
-	const atual: PassoDosDocumentos = passoDosDocumentos(reenviando ? { ...j, devolvidos: [] } : j)
-	const passo: PassoDosDocumentos = vendo ?? atual
 	const voltarDe = (de: Exclude<PassoDosDocumentos, 'devolvidos'>) => () => {
 		const anterior = anteriorDosDocumentos(de, j)
 		if (anterior === 'renda')
 			return void navegar({ to: '/pre-aprovacao', search: { passo: 'renda' }, replace: true })
 		setVendo(anterior)
 	}
-	const comum = { jornada: j, aoMudar: reler }
+	const semSituacao =
+		estado === 'semSituacao' ? (
+			<SemSituacao
+				aoTentarDeNovo={() => {
+					setTentandoDeNovo(true)
+					void jornada.refetch().finally(() => setTentandoDeNovo(false))
+				}}
+				tentando={jornada.isFetching}
+			/>
+		) : undefined
+	const comum = { jornada: j, aoMudar: reler, travado: estado !== 'livre', semSituacao }
 	switch (passo) {
 		case 'devolvidos':
 			return (

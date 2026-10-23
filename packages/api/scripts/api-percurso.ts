@@ -39,9 +39,11 @@ subirSupabaseLocal({
 	porta: portaSupabase,
 	segredoJwt: SEGREDO_JWT_DO_PERCURSO,
 	senha: process.env.SENHA_DO_PERCURSO ?? SENHA_DO_PERCURSO,
+	// Sem filtro de `ativo`: o Auth real não o conhece (o DesativarUsuario não mexe no Supabase Auth). Quem está
+	// desativado entra, e a API responde 403 CONTA_DESATIVADA.
 	async buscarConta(email) {
 		const { rows } = await pool.query<{ id: string; papel: string }>(
-			'select id, papel from usuario where lower(email) = lower($1) and ativo',
+			'select id, papel from usuario where lower(email) = lower($1)',
 			[email],
 		)
 		return rows[0] ?? null

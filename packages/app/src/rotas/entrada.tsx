@@ -47,36 +47,30 @@ export function RotaDaAbertura({ aviso }: { aviso?: 'sessao' }): JSX.Element {
 		<Abertura
 			aviso={aviso === 'sessao' ? AVISO_DE_SESSAO : undefined}
 			aoComecar={() => void navegar({ to: '/consentimento' })}
+			aoEntrar={() => {
+				fluxo.aceitar()
+				void navegar({ to: '/cpf', search: { modo: 'entrar' } })
+			}}
 		/>
 	)
 }
 
 export function RotaDoConsentimento({ termos }: { termos?: 'mudaram' }): JSX.Element {
 	const navegar = useNavigate()
-	const { aceite } = useFluxo()
-	const [marcado, setMarcado] = useState(aceite)
-	const [erro, setErro] = useState<string>()
 	return (
 		<Consentimento
-			marcado={marcado}
-			aoMarcar={m => {
-				setMarcado(m)
-				setErro(undefined)
-			}}
 			aoAutorizar={() => {
-				if (!marcado) return setErro('Marque a caixa para autorizar.')
 				fluxo.aceitar()
 				void navegar({ to: '/cpf' })
 			}}
 			aoVoltar={() => void navegar({ to: '/abertura' })}
 			urlDosTermos={`${import.meta.env.VITE_SITE_URL ?? ''}/termos`}
 			aviso={termos === 'mudaram' ? AVISO_DOS_TERMOS : undefined}
-			erro={erro}
 		/>
 	)
 }
 
-export function RotaDoCpf({ aviso }: { aviso?: 'venceu' }): JSX.Element {
+export function RotaDoCpf({ aviso, modo }: { aviso?: 'venceu'; modo?: 'entrar' }): JSX.Element {
 	const { api } = useContexto()
 	const navegar = useNavigate()
 	const voltarPorErro = useVoltaPorErro()
@@ -106,7 +100,8 @@ export function RotaDoCpf({ aviso }: { aviso?: 'venceu' }): JSX.Element {
 				if (!cpfValido(cpf)) return setErro('Confira o CPF: faltam números ou algum está errado.')
 				void identificar.executar(cpf)
 			}}
-			aoVoltar={() => void navegar({ to: '/consentimento' })}
+			aoVoltar={() => void navegar({ to: modo === 'entrar' ? '/abertura' : '/consentimento' })}
+			rotuloDoBotao={modo === 'entrar' ? 'Entrar' : undefined}
 			ocupado={identificar.ocupado}
 			erro={erro}
 		/>

@@ -11,9 +11,9 @@ import {
 	Wallet,
 	Wrench,
 } from 'lucide-react'
-import { type ReactNode, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { detalheDoCreditoNaoAprovado } from '@/lib/hub/analiseDeCredito'
-import { chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
+import { aAcaoPodeTerAcontecido, chamarApi, ErroDaApi, useLeitura } from '@/lib/hub/api'
 import { avisoDaAcaoDoFinanciamento } from '@/lib/hub/avisosDeSucesso'
 import { dadosDoCabecalhoDoCliente } from '@/lib/hub/cabecalhoDoCliente'
 import { mensagemDoContrato, mensagemDoErro, mensagemDoErroDoContato } from '@/lib/hub/errosDaNegociacao'
@@ -23,12 +23,18 @@ import { diaMes, dinheiro, iniciais as iniciaisDe } from '@/lib/hub/formatar'
 import { navegar } from '@/lib/hub/navegacao'
 import { type NegociacaoCanceladaLida, textoSemNegociacao } from '@/lib/hub/negociacaoCancelada'
 import {
+	acaoDeAbrirNegociacao,
 	caminhoDoCliente,
-	destinoDeAbrirNegociacao,
 	destinoDeRegistrarInteresse,
+	detalheDeAbrirNegociacao,
+	type InteresseVivoUnico,
+	mensagemDeAbrirNegociacao,
+	type PedidoDeAbrirDireto,
+	textoSemReleitura,
 } from '@/lib/hub/negociacaoDoCliente'
 import { imovelDoCliente } from '@/lib/hub/preferenciaDeAndar'
 import { type LeituraParaProximoPasso, proximoPasso } from '@/lib/hub/proximoPasso'
+import { useAcao } from '@/lib/hub/useAcao'
 import { useAvisar } from '../../AvisoDoHub'
 import { DocumentosConectada } from '../../corretor/conectadas/DocumentosConectada'
 import { NegociacaoDoCorretorConectada } from '../../corretor/conectadas/NegociacaoConectada'
@@ -96,6 +102,12 @@ interface DetalheLido {
 		valor: string | null
 		estado: string | null
 	} | null
+	/**
+	 * O único interesse vivo do cliente, decidido pela API (task 106.4): com o andar dele, o "Iniciar negociação"
+	 * abre a negociação ali mesmo, com o empreendimento e o andar do interesse; sem o andar, leva à B10 com o
+	 * empreendimento dele primeiro. A API de antes não manda a chave: some, e o destino é o de antes.
+	 */
+	interesseVivoUnico?: InteresseVivoUnico | null
 	/** A negociação viva do cliente: a B16 do corretor mostra ela nas abas. */
 	negociacaoId: string | null
 	/** Sem a viva, a cancelada mais recente (task 44); a API de antes não manda. */
@@ -197,6 +209,24 @@ export function ClienteConectada({
 	const recarregar = async () => {
 		await Promise.all([leitura.recarregar(), negociacao.recarregar()])
 	}
+	/**
+	 * A releitura depois de uma recusa ou da falha depois do commit, conferida (revisão da 106.4): a B16 e, com
+	 * negociação, a leitura dela. `relerComResultado` dá `false` para o caminho nulo, então sem negociação só conta
+	 * a B16.
+	 */
+	const recarregarComResultado = async (): Promise<boolean> => {
+		const [cliente, negociacaoRelida] = await Promise.all([
+			leitura.recarregarComResultado(),
+			negociacaoId ? negociacao.recarregarComResultado() : true,
+		])
+		return cliente && negociacaoRelida
+	}
+	/**
+	 * A releitura depois da recusa ou da falha depois do commit não veio: a tela segue com o dado de antes, e o
+	 * botão do card não volta (a ação pode ter sido gravada); o texto manda atualizar a página. Como o diálogo que
+	 * fecha mesmo com a releitura caída (`confirmarEncerramento` em `LeadsConectada.tsx`). Sai quando o passo troca.
+	 */
+	const [semReleitura, setSemReleitura] = useState(false)
 	/** A ação do próximo passo, sem diálogo; um 409 quer dizer tela velha, e ela recarrega. */
 	async function agir(caminho: string, metodo: 'POST' | 'PATCH' = 'POST') {
 		// a ref trava o segundo clique no mesmo tick, que o estado `agindo` deixava passar
@@ -212,13 +242,105 @@ export function ClienteConectada({
 			if (aviso) avisar(aviso)
 		} catch (e) {
 			// o contrato tem texto próprio para a unidade que mudou (task 101, A13)
-			setErroDoPasso(caminho.endsWith('/contrato-assinado') ? mensagemDoContrato(e) : mensagemDoErro(e))
-			if (e instanceof ErroDaApi && e.status === 409) await recarregar()
+			const texto = caminho.endsWith('/contrato-assinado') ? mensagemDoContrato(e) : mensagemDoErro(e)
+			if ((e instanceof ErroDaApi && e.status === 409) || aAcaoPodeTerAcontecido(e)) {
+				// o botão gira até a releitura voltar; o texto só sai depois dela, com o que ela trouxe
+				const relida = await recarregarComResultado()
+				setSemReleitura(!relida)
+				setErroDoPasso(textoSemReleitura(texto, relida))
+			} else {
+				setErroDoPasso(texto)
+			}
 		} finally {
 			agindoAgora.current = false
 			setAgindo(false)
 		}
 	}
+	/**
+	 * 106.4, decisão do P.O. de 22/10: com o único interesse vivo e o andar dele, o "Iniciar negociação" abre a
+	 * negociação ali mesmo (`POST /negociacoes/direta`) e leva à B08 dela. A recusa (404/409) e a falha depois
+	 * do commit mostram o texto e releem a B16 com o botão girando: a negociação pode ter nascido, e a B16 relida
+	 * mostra a etapa nova. Aberta, o botão segue girando até a página trocar, sem mandar outro pedido (como na B10).
+	 */
+	const abertura = useAcao(mensagemDeAbrirNegociacao)
+	const [aberta, setAberta] = useState(false)
+	const [relendoDepoisDaRecusa, setRelendoDepoisDaRecusa] = useState(false)
+	/** A releitura depois da recusa pode tirar o botão da tela: o foco vai ao título do card, não ao body. */
+	const devolverFocoAoPasso = useRef(false)
+	const tituloDoPasso = useRef<HTMLHeadingElement>(null)
+	async function abrirDireto(pedido: PedidoDeAbrirDireto) {
+		if (aberta || relendoDepoisDaRecusa) return
+		devolverFocoAoPasso.current = false
+		let falha: unknown
+		const abriu = await abertura.executar('abrir', async () => {
+			try {
+				const { id } = await chamarApi<{ id: string }>('/negociacoes/direta', {
+					metodo: 'POST',
+					corpo: pedido,
+				})
+				setAberta(true)
+				// negociação nova: o destino não tem leitura em cache para ficar velha
+				navegar(`/dwhub/negociacoes/${id}`)
+			} catch (e) {
+				falha = e
+				throw e
+			}
+		})
+		if (abriu) return
+		const recusa = falha instanceof ErroDaApi && (falha.status === 404 || falha.status === 409)
+		if (!recusa && !aAcaoPodeTerAcontecido(falha)) return
+		// relida depois do texto: se o passo trocar, o texto sai com ele (o efeito abaixo)
+		devolverFocoAoPasso.current = true
+		setRelendoDepoisDaRecusa(true)
+		const relida = await recarregarComResultado()
+		setSemReleitura(!relida)
+		setRelendoDepoisDaRecusa(false)
+	}
+	/**
+	 * O passo que o card do corretor mostra: o tipo, ou a leitura da negociação em curso. O texto da recusa do
+	 * "Iniciar negociação" é do passo em que ela aconteceu: quando o passo troca, venha a troca de onde vier (a
+	 * releitura, as abas, outra leitura), o texto sai.
+	 */
+	const identidadeDoPasso = !negociacaoId
+		? 'ABRIR_NEGOCIACAO'
+		: negociacao.estado === 'pronta'
+			? proximoPasso(negociacao.dados).tipo
+			: `LENDO_${negociacao.estado}`
+	const passoVisto = useRef(identidadeDoPasso)
+	const { limparErro: limparErroDaAbertura } = abertura
+	useEffect(() => {
+		if (passoVisto.current === identidadeDoPasso) return
+		passoVisto.current = identidadeDoPasso
+		limparErroDaAbertura()
+		setSemReleitura(false)
+		// o card trocado remonta, e o botão que tinha o foco sai da tela
+		if (devolverFocoAoPasso.current && document.activeElement === document.body)
+			tituloDoPasso.current?.focus({ preventScroll: true })
+		if (!identidadeDoPasso.startsWith('LENDO_')) devolverFocoAoPasso.current = false
+	}, [identidadeDoPasso, limparErroDaAbertura])
+	// sem a releitura, o botão do card sai da tela no mesmo passo: o foco não cai no body (como a
+	// `PreAprovacaoConectada`, que devolve o foco à região quando a linha relida perde o botão)
+	useEffect(() => {
+		if (semReleitura && document.activeElement === document.body)
+			tituloDoPasso.current?.focus({ preventScroll: true })
+	}, [semReleitura])
+	// a releitura depois da recusa ligou a espera da pré-aprovação: o passo é o mesmo, mas o botão sai do card
+	const passaAEsperarPreAprovacao =
+		leitura.estado === 'pronta' && leitura.dados.cliente.preAprovacaoPendente === true
+	/**
+	 * O texto da recusa fica durante a espera, mas não depois dela: liberada a pré-aprovação (o Gerente, em outra tela, e a
+	 * B16 relida ao voltar o foco), o card volta com o botão ativo, e o "…ainda não saiu…" ficaria embaixo dele. A espera
+	 * não entra na identidade do passo: limparia o texto também na entrada dela.
+	 */
+	const esperavaPreAprovacao = useRef(passaAEsperarPreAprovacao)
+	useEffect(() => {
+		if (esperavaPreAprovacao.current && !passaAEsperarPreAprovacao) limparErroDaAbertura()
+		esperavaPreAprovacao.current = passaAEsperarPreAprovacao
+	}, [passaAEsperarPreAprovacao, limparErroDaAbertura])
+	useEffect(() => {
+		if (passaAEsperarPreAprovacao && devolverFocoAoPasso.current && document.activeElement === document.body)
+			tituloDoPasso.current?.focus({ preventScroll: true })
+	}, [passaAEsperarPreAprovacao])
 	const navbar = {
 		ativa: 'clientes' as const,
 		iniciais,
@@ -236,7 +358,18 @@ export function ClienteConectada({
 
 	const { cliente, contagem, jornada, responsaveis, unidade } = leitura.dados
 	const esperaPreAprovacao = cliente.preAprovacaoPendente === true
-	const destino = destinoDeAbrirNegociacao(cliente.etapa, id, cliente.creditoPendente)
+	const acaoDeAbrir = acaoDeAbrirNegociacao(
+		cliente.etapa,
+		id,
+		cliente.creditoPendente,
+		leitura.dados.interesseVivoUnico,
+	)
+	/** O "Iniciar negociação": abre direto (106.4) ou leva à B10/B07; `undefined` quando não há o que abrir. */
+	const iniciarNegociacao = acaoDeAbrir
+		? acaoDeAbrir.tipo === 'abrir'
+			? () => void abrirDireto(acaoDeAbrir.pedido)
+			: () => navegar(acaoDeAbrir.destino)
+		: undefined
 	/** Só o corretor registra (a API é dele), e só sem negociação viva. */
 	const destinoDoInteresse = doCorretor ? destinoDeRegistrarInteresse(cliente.etapa, id) : null
 	/** Abre a aba Documentos com o modal de anexo aberto. */
@@ -251,8 +384,6 @@ export function ClienteConectada({
 	 */
 	const passoDoCorretor = (): ClienteProps['proximoPasso'] => {
 		if (!doCorretor) return undefined
-		// a pré-aprovação do app pendente (y2F4k): o passo é o bloco da revisão, e o lado fica com "Quem cuida"
-		if (esperaPreAprovacao && !negociacaoId) return undefined
 		if (negociacaoId && negociacao.estado !== 'pronta')
 			return {
 				titulo: negociacao.estado === 'erro' ? 'Não foi possível ler a negociação' : 'Lendo a negociação',
@@ -260,25 +391,35 @@ export function ClienteConectada({
 				carregando: negociacao.estado === 'carregando',
 			}
 		const passo = proximoPasso(negociacaoId && negociacao.estado === 'pronta' ? negociacao.dados : null)
-		const com = (base: Omit<NonNullable<ClienteProps['proximoPasso']>, 'erro'>) => ({
+		const com = ({ botao, ...base }: Omit<NonNullable<ClienteProps['proximoPasso']>, 'erro'>) => ({
 			...base,
-			...(base.botao ? { botao: { ...base.botao, ocupado: agindo } } : {}),
-			erro: erroDoPasso,
+			// sem a releitura depois da recusa, o botão não volta: a ação pode ter sido gravada
+			...(botao && !semReleitura
+				? {
+						botao: {
+							...botao,
+							ocupado: agindo || abertura.ocupada !== null || aberta || relendoDepoisDaRecusa,
+						},
+					}
+				: {}),
+			erro: erroDoPasso ?? (abertura.erro && textoSemReleitura(abertura.erro, !semReleitura)),
 		})
+		// a pré-aprovação do app pendente (y2F4k): o passo é o bloco da revisão, e o lado fica com "Quem cuida". Com a
+		// recusa do "Iniciar negociação" cuja releitura ligou a espera, o card fica sem o botão, com o texto (review da #332)
+		if (esperaPreAprovacao && !negociacaoId)
+			return abertura.erro ? com({ titulo: 'Iniciar a negociação', detalhe: '' }) : undefined
 		switch (passo.tipo) {
 			case 'ABRIR_NEGOCIACAO':
 				return com({
 					titulo: 'Iniciar a negociação',
-					detalhe: cliente.creditoPendente
-						? 'O lead do cliente ainda não foi liberado. A negociação abre depois da liberação, em Meus leads.'
-						: 'Escolha o imóvel e o andar com o cliente para começar.',
-					...(destino
+					detalhe: detalheDeAbrirNegociacao(cliente.creditoPendente, acaoDeAbrir),
+					...(iniciarNegociacao
 						? {
 								botao: {
 									rotulo: 'Iniciar negociação',
 									icone: Handshake,
 									variante: 'verde' as const,
-									aoClicar: () => navegar(destino),
+									aoClicar: iniciarNegociacao,
 								},
 							}
 						: {}),
@@ -487,13 +628,14 @@ export function ClienteConectada({
 				doCorretor={doCorretor}
 				doGerente={!doCorretor}
 				telefoneParaContato={cliente.telefoneParaContato}
-				// Quem inicia negociação é o corretor da carteira; o administrador não tem essa tela. Antes
-				// da unidade escolhida, ou com negociação viva, a B07 não teria o que confirmar.
+				// Quem inicia negociação é o corretor da carteira; o Gerente vê a B16 só leitura. Com negociação
+				// viva, não há o que abrir.
 				proximoPasso={passoDoCorretor()}
+				refDoTituloDoPasso={tituloDoPasso}
 				esperaPreAprovacao={esperaPreAprovacao}
 				// só o cliente do app que espera a pré-aprovação tem o bloco (em análise ou recusada): o do Hub não lê nada
 				preAprovacao={esperaPreAprovacao ? <PreAprovacaoConectada clienteId={id} /> : undefined}
-				aoAbrirNegociacao={doCorretor && destino ? () => navegar(destino) : undefined}
+				aoAbrirNegociacao={doCorretor ? iniciarNegociacao : undefined}
 				aoRegistrarInteresse={destinoDoInteresse ? () => navegar(destinoDoInteresse) : undefined}
 				aoEditarContato={() => {
 					setErroDoContato(undefined)

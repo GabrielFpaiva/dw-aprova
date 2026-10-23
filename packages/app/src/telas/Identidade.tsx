@@ -1,4 +1,4 @@
-import { Lock, ShieldCheck } from 'lucide-react'
+import { Lock, ShieldCheck } from '@phosphor-icons/react'
 import { Botao } from '../ui/Botao'
 import { CaixaDeMarcar } from '../ui/CaixaDeMarcar'
 import { ItemDaLista } from '../ui/ItemDaLista'

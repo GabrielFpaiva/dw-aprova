@@ -1,12 +1,54 @@
 'use client'
 
 import { motion } from 'motion/react'
-import { type CSSProperties, useRef } from 'react'
+import Image from 'next/image'
+import { type CSSProperties, useRef, useState } from 'react'
 import { RevelaLinhas } from '@/components/motion/RevelaLinhas'
 import { TexturaDeAbertura } from '@/components/motion/TexturaDeAbertura'
 import { useCapaAoRolar } from '@/components/motion/useCapaAoRolar'
+import { type FotoDaCapa, TAMANHOS_DA_CAPA, tamanhosDaFoto } from '@/lib/capas'
 import type { DoisTons as Texto } from '@/lib/home'
 import { useMovimento } from '@/lib/useMovimento'
+
+/**
+ * Uma foto de fundo pelo otimizador do Next: `next/image` `fill` dentro do `div` que já existia, que
+ * continua guardando escala, recorte, filtro e ken burns; a `img` só preenche (`object-fit: cover`
+ * no CSS de quem a usa). Acima da dobra (hero, capas, `/contato`) leva `preload` e
+ * `fetchPriority="high"`.
+ *
+ * Se o otimizador falhar (fora do ar, ou a cota da Vercel estourada), o `onError` troca uma vez
+ * para a foto crua. A troca vale para aquele `src`: um `src` novo (o passo seguinte do
+ * /como-funciona) volta a tentar o otimizador.
+ */
+export function FotoDeCapa({
+	src,
+	className,
+	sizes = TAMANHOS_DA_CAPA,
+	acimaDaDobra = true,
+}: {
+	src: string
+	className?: string
+	sizes?: string
+	acimaDaDobra?: boolean
+}) {
+	const [crua, setCrua] = useState<string | null>(null)
+	const semOtimizar = crua === src
+	return (
+		<Image
+			className={className}
+			src={src}
+			alt=""
+			fill
+			sizes={sizes}
+			preload={acimaDaDobra}
+			fetchPriority={acimaDaDobra ? 'high' : undefined}
+			unoptimized={semOtimizar}
+			onError={() => {
+				if (!semOtimizar) setCrua(src)
+			}}
+		/>
+	)
+}
 
 /**
  * A abertura das rotas internas (pen L03.2/L04.2/L05.2), com a abertura de cinema do hero da
@@ -14,8 +56,10 @@ import { useMovimento } from '@/lib/useMovimento'
  * inteira, o título sobe linha a linha de trás da máscara, e ao rolar a foto vira cartão por
  * baixo da seção seguinte (`useCapaAoRolar`). O véu navy vai dentro do recorte.
  *
- * A foto continua `background-image` de `.story-hero-media`: é a mesma URL que a barra baixa
- * adiantado (`lib/capas.ts`), e a troca de rota anima o `.story-hero-copy` em cascata.
+ * A foto é a `FotoDeCapa` dentro de `.story-hero-media`, com o `sizes` da largura em que ela é
+ * desenhada na caixa da capa (`tamanhosDaFoto`): o mesmo `srcSet` e o mesmo `sizes` que a barra
+ * aquece nas outras rotas depois do `load`, fora de conexão lenta (`lib/capas.ts`). A troca de rota
+ * anima o `.story-hero-copy` em cascata.
  */
 export function Capa({
 	id,
@@ -28,7 +72,7 @@ export function Capa({
 	rotulo: string
 	titulo: Texto
 	frase: string
-	foto: string
+	foto: FotoDaCapa
 }) {
 	const movimento = useMovimento()
 	const secao = useRef<HTMLElement>(null)
@@ -41,8 +85,10 @@ export function Capa({
 					<div className="lp-capa-abre mv-abre">
 						<motion.div
 							className="story-hero-media mv-abre-zoom"
-							style={{ backgroundImage: `url(${foto})`, scale: movimento ? rolar.fotoEscala : 1 }}
-						/>
+							style={{ scale: movimento ? rolar.fotoEscala : 1 }}
+						>
+							<FotoDeCapa src={foto} sizes={tamanhosDaFoto(foto, 'capa')} />
+						</motion.div>
 						<div className="lp-capa-veu" />
 					</div>
 				</motion.div>

@@ -272,7 +272,10 @@ test('4 · desativar corretor com carteira, passando a carga (D03)', async ({ br
 	await outra.getByLabel('E-mail').fill(BRUNO.email)
 	await outra.getByLabel('Senha').fill(SENHA)
 	await outra.getByRole('button', { name: /^Entrar$/ }).click()
-	await expect(outra.locator('.dwhub-login-erro')).toContainText('E-mail ou senha incorretos')
+	// O Auth não conhece o `ativo`: o login passa, a API responde 403 CONTA_DESATIVADA e o site leva ao aviso.
+	await expect(outra).toHaveURL(/\/dwhub\/conta-desativada/, { timeout: 30_000 })
+	await expect(outra.getByRole('heading', { name: 'Sua conta está desativada' })).toBeVisible()
+	await expect(outra.getByText(BRUNO.email)).toBeVisible()
 })
 
 test('5 · trocar o papel de alguém da equipe (D03.6)', async ({ browser }) => {
@@ -312,8 +315,9 @@ test('6 · convite completo: convidar, criar a senha e entrar (D03 → tela 04)'
 
 	const paula = await (await browser.newContext()).newPage()
 	expect((await paula.goto(link))?.status()).toBe(200)
-	await paula.getByLabel('Confirmar e-mail', { exact: true }).fill('paula.nova@dwaprova.dev')
-	await paula.getByLabel('Confirmar e-mail novamente').fill('paula.nova@dwaprova.dev')
+	// task 106.8: o e-mail do convite aparece como texto; ninguém o digita de novo
+	await expect(paula.getByText('paula.nova@dwaprova.dev')).toBeVisible()
+	await expect(paula.getByLabel('Confirmar e-mail')).toHaveCount(0)
 	await paula.getByLabel('CRECI').fill('12345-F')
 	await paula.getByLabel('WhatsApp').fill('83988880004')
 	await paula.getByLabel('CPF').fill('71428793860')

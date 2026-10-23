@@ -71,21 +71,13 @@ body,
 	-webkit-text-size-adjust: 100%;
 }
 
+/* `--safe-area-inset-*` é do Capacitor 8: o WebView antigo do Android não preenche o `env()` e o topo ficava sob a barra de status. */
 /* O app ocupa a tela inteira do aparelho: o topo e o pé respeitam o entalhe e a barra de gestos. */
 .topo-seguro {
-	padding-top: env(safe-area-inset-top);
+	padding-top: var(--safe-area-inset-top, env(safe-area-inset-top));
 }
 .pe-seguro {
-	padding-bottom: env(safe-area-inset-bottom);
-}
-
-/*
- * O CTA do pen (`C2 · Botao`, 342 × 60): o degradê lima → verde a 120° no espaço normalizado do quadro. Levado a
- * pixels num botão de 342 × 60, o eixo fica a 197° do CSS (quase vertical: o verde embaixo e à esquerda), e as cores
- * puras ficam a 13% e 89% da linha do CSS (medido no alvo exportado da `cRRk4`).
- */
-.bg-cta {
-	background-image: linear-gradient(197deg, #97d700 13%, #2e9d45 89%);
+	padding-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom));
 }
 
 /* Os tamanhos do pen que só o explorar, o detalhe e o interesse usam (PR E). */
@@ -117,18 +109,36 @@ body,
 	--radius-cartao: 22px;
 	--radius-dialogo: 20px;
 	--shadow-cartao: 0 5px 18px #14213a20;
+	/* a identidade nova (task 109): o topo colorido (`raio-topo`), a busca (`raio-busca`), a aba ativa e a sombra da busca */
+	--radius-topo: 36px;
+	--radius-busca: 20px;
+	--radius-aba: 20px;
+	--shadow-busca: 0 6px 20px #14213a24;
+	--text-boas-vindas: 30px;
+	--text-boas-vindas--line-height: 1.12;
+	--text-boas-vindas--letter-spacing: -0.6px;
 	/* o fundo atrás do diálogo do 17: `#2B2823` a 70% */
 	--color-veu: #2b2823b3;
 }
 
-/* A barra da 05 (`coKmy`): o mesmo verde → lima do CTA; em 8 de altura o degradê do pen fica horizontal. */
+/* A barra da 05 (`coKmy`): o degradê verde → lima (o CTA agora é verde liso, D-5); em 8 de altura o degradê do pen fica horizontal. */
 .bg-progresso {
 	background-image: linear-gradient(90deg, #2e9d45, #97d700);
 }
 
-/* A barra de baixo (`i0RHZW`) tem 22 embaixo; no aparelho com barra de gestos, o que for maior. */
+/* Task 114: o cursor da frase digitada da saudação do Explorar. Com o movimento reduzido a frase vem inteira, sem ele. */
+@keyframes cursor-piscando {
+	50% {
+		opacity: 0;
+	}
+}
+.cursor-da-saudacao {
+	animation: cursor-piscando 1.2s steps(1) infinite;
+}
+
+/* A barra de baixo (`i0RHZW`): o respiro é a barra de gestos do aparelho (se houver) mais 8. */
 .pe-da-barra-de-baixo {
-	padding-bottom: max(calc(var(--spacing) * 5.5), env(safe-area-inset-bottom));
+	padding-bottom: calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom)) + var(--spacing) * 2);
 }
 
 /* A galeria do 16 rola de lado com o dedo; a barra de rolagem não aparece (o contador e os pontos dizem onde está). */
@@ -137,4 +147,91 @@ body,
 }
 .sem-barra-de-rolagem::-webkit-scrollbar {
 	display: none;
+}
+
+/*
+ * Computador (task 106.2, D-12): a partir de 768 de largura e com ponteiro fino (mouse ou trackpad), o app inteiro cresce
+ * 1,25 numa coluna de 488 (390 × 1,25) no meio da janela. O celular deitado e o tablet têm ponteiro grosso e ficam de
+ * fora, e a altura não entra no gatilho: o teclado encolhe o WebView do Capacitor e a regra ligaria e desligaria a cada
+ * foco de campo. O mecanismo é o `zoom` do #raiz, e não o `font-size` base: os tokens do app são em px
+ * (`text-titulo: 32px`), e a raiz maior só escalaria o que está em rem. O `zoom` escala px e rem juntos, e o
+ * `max-width` dele conta já escalado (390,4 × 1,25 = 488). Toda regra do desktop mora aqui dentro: fora desta media
+ * query nada muda no 390 (a régua mede ali).
+ *
+ * A rolagem fica nos contêineres internos, como no celular (D-16): o cabeçalho e a barra de baixo ficam à vista e a lista
+ * rola por baixo. A roda do mouse com o ponteiro na margem, fora da coluna, é repassada à tela por `lib/rodaNaMargem.ts`.
+ */
+@media (min-width: 768px) and (pointer: fine) {
+	:root {
+		--escala-do-desktop: 1.25;
+		--coluna-do-app: calc(488px / var(--escala-do-desktop));
+	}
+	#raiz {
+		zoom: var(--escala-do-desktop);
+		width: 100%;
+		max-width: var(--coluna-do-app);
+		margin-inline: auto;
+	}
+	/* o diálogo (`fixed`, véu na janela inteira) fica na largura da coluna, centralizado */
+	#raiz .dialogo-da-coluna {
+		max-width: var(--coluna-do-app);
+		margin-inline: auto;
+	}
+}
+
+/*
+ * Task 111: a troca de tela, pela View Transitions API (o roteador passa o tipo, `lib/transicoes.ts`). Avançar empilha:
+ * a tela nova entra pela direita, e a de baixo recua um pouco. Voltar faz o contrário, com a tela de cima saindo por
+ * cima. A troca de aba só funde, com a barra de baixo parada. Curta, para não segurar quem já toca de novo; a
+ * navegação que começa no meio abandona a anterior (o navegador pula a transição em curso).
+ */
+@keyframes tela-entra-da-direita {
+	from {
+		transform: translateX(100%);
+	}
+}
+@keyframes tela-recua-para-esquerda {
+	to {
+		transform: translateX(-25%);
+		opacity: 0.6;
+	}
+}
+@keyframes tela-volta-da-esquerda {
+	from {
+		transform: translateX(-25%);
+		opacity: 0.6;
+	}
+}
+@keyframes tela-sai-para-direita {
+	to {
+		transform: translateX(100%);
+	}
+}
+:root:active-view-transition-type(avancar)::view-transition-old(root) {
+	animation: 280ms cubic-bezier(0.2, 0, 0, 1) both tela-recua-para-esquerda;
+}
+:root:active-view-transition-type(avancar)::view-transition-new(root) {
+	animation: 280ms cubic-bezier(0.2, 0, 0, 1) both tela-entra-da-direita;
+}
+:root:active-view-transition-type(voltar)::view-transition-old(root) {
+	z-index: 1;
+	animation: 280ms cubic-bezier(0.2, 0, 0, 1) both tela-sai-para-direita;
+}
+:root:active-view-transition-type(voltar)::view-transition-new(root) {
+	animation: 280ms cubic-bezier(0.2, 0, 0, 1) both tela-volta-da-esquerda;
+}
+:root:active-view-transition-type(aba)::view-transition-old(root),
+:root:active-view-transition-type(aba)::view-transition-new(root) {
+	animation-duration: 180ms;
+}
+:root:active-view-transition-type(aba) .barra-de-baixo {
+	view-transition-name: barra-de-baixo;
+}
+/* O movimento reduzido nem chega aqui (o roteador não anima); isto cobre o navegador sem os tipos, que só funde. */
+@media (prefers-reduced-motion: reduce) {
+	::view-transition-group(*),
+	::view-transition-old(*),
+	::view-transition-new(*) {
+		animation: none;
+	}
 }

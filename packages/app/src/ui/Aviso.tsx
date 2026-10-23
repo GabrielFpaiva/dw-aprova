@@ -1,4 +1,4 @@
-import { Info, type LucideIcon } from 'lucide-react'
+import { type Icon, Info } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 
 /**
@@ -25,7 +25,7 @@ export function Aviso({
 	acao,
 }: {
 	children: ReactNode
-	icone?: LucideIcon
+	icone?: Icon
 	tom?: TomDoAviso
 	acao?: ReactNode
 }) {

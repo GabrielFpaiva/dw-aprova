@@ -10,6 +10,25 @@ import {
 
 const GENERICA = () => 'Não foi possível concluir. Tente de novo.'
 
+/**
+ * Task 106.9: o 403 `CONTA_DESATIVADA` não é "sem permissão" (a pessoa não tem papel errado: a conta
+ * inteira está parada) nem cai no mapa da tela, que diria "Tente de novo".
+ */
+describe('hub · a conta desativada no texto da tela', () => {
+	const desativada = new ErroDaApi(403, 'CONTA_DESATIVADA')
+	const TEXTO = 'Sua conta está desativada. Fale com o gerente para reativar.'
+
+	it('é um motivo próprio, sem "Tentar de novo"', () => {
+		expect(motivoDaFalha(desativada)).toBe('conta-desativada')
+		expect(textoDaFalhaDeLeitura('conta-desativada')).toEqual({ texto: TEXTO, tentarDeNovo: false })
+	})
+
+	it('a ação diz o mesmo, antes do mapa da tela', () => {
+		expect(mensagemDaAcao(desativada, GENERICA)).toBe(TEXTO)
+		expect(textoGeralDaAcao(desativada)).toBe(TEXTO)
+	})
+})
+
 describe('hub · o motivo de uma leitura que falhou', () => {
 	it('401 é a sessão que caiu', () => {
 		expect(motivoDaFalha(new ErroDaApi(401, 'NAO_AUTENTICADO'))).toBe('sessao')

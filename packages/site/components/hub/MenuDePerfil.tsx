@@ -3,7 +3,9 @@
 import { ChevronDown, LogOut, type LucideIcon, UserRound } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useId, useRef, useState } from 'react'
+import type { Perfil } from '@/lib/hub/perfil'
 import { Avatar } from './Avatar'
+import { itensDoMenuDePerfil } from './menuDoPerfil'
 
 /**
  * O menu do avatar, no canto direito da `C · Navbar`.
@@ -43,19 +45,16 @@ export interface ItemDoMenuDePerfil {
 }
 
 /**
- * Os itens do papel de quem está logado, lidos quando o menu abre: `GET /equipe/me` por `import()`
- * tardio, pelo mesmo motivo do "Sair" (o cliente da API carrega o SDK do Supabase). Assim o item
- * aparece em toda tela do papel — inclusive a A01, que não passa pelo `ExigePapel` — sem cada tela
- * repassar a lista. Guardado no módulo: a segunda abertura não busca de novo. Falhou, sem itens.
+ * Os itens do papel, quando a navbar não sabe o papel (fora do layout do Hub, que lê o perfil): lidos
+ * quando o menu abre, `GET /equipe/me` por `import()` tardio, pelo mesmo motivo do "Sair" (o cliente da
+ * API carrega o SDK do Supabase). Dentro do layout, o papel chega pela `Navbar` e os itens saem dele na
+ * hora. Guardado no módulo: a segunda abertura não busca de novo. Falhou, sem itens, e o próximo toque
+ * tenta de novo.
  */
 let itensDoPapel: Promise<ItemDoMenuDePerfil[]> | null = null
 function carregarItensDoPapel(): Promise<ItemDoMenuDePerfil[]> {
-	itensDoPapel ??= Promise.all([
-		import('@/lib/hub/api'),
-		import('./menuDoPerfil'),
-		import('@/lib/hub/perfil'),
-	])
-		.then(([{ chamarApi }, { itensDoMenuDePerfil }, { comPapelVigente }]) =>
+	itensDoPapel ??= Promise.all([import('@/lib/hub/api'), import('@/lib/hub/perfil')])
+		.then(([{ chamarApi }, { comPapelVigente }]) =>
 			// `comPapelVigente`: a API de antes da 0048 ainda diz `DONO` (task 59).
 			chamarApi<Parameters<typeof comPapelVigente>[0]>('/equipe/me').then(perfil =>
 				itensDoMenuDePerfil(comPapelVigente(perfil).papel),
@@ -68,12 +67,60 @@ function carregarItensDoPapel(): Promise<ItemDoMenuDePerfil[]> {
 	return itensDoPapel
 }
 
+/**
+ * A saída que roda uma vez só, por mais toques que cheguem antes do render que mostra "Saindo…": o
+ * `saindo` do `BotaoSair` só fecha a porta depois desse render, e dois toques no mesmo tick passariam os dois.
+ */
+export function saidaUnica(aoComecar: () => void, sair: () => Promise<void>): () => Promise<void> {
+	let iniciada = false
+	return async () => {
+		if (iniciada) return
+		iniciada = true
+		aoComecar()
+		await sair()
+	}
+}
+
+/**
+ * O "Sair", o do menu do avatar e o direto da gaveta. Em andamento ele fica `aria-disabled` + `aria-busy`,
+ * e não `disabled`: o `disabled` nativo tira o botão da ordem do Tab e do foco, e o foco cairia no `body`
+ * no meio da saída. O toque que chega com a saída em andamento não faz nada (o `signOut` não roda duas vezes).
+ */
+export function BotaoSair({
+	saindo,
+	aoSair,
+	className,
+}: {
+	saindo: boolean
+	aoSair: () => void
+	className?: string
+}) {
+	return (
+		<button
+			type="button"
+			className={
+				className ? `dwhub-perfil-item dwhub-perfil-sair ${className}` : 'dwhub-perfil-item dwhub-perfil-sair'
+			}
+			aria-disabled={saindo || undefined}
+			aria-busy={saindo || undefined}
+			onClick={() => {
+				if (!saindo) aoSair()
+			}}
+		>
+			<LogOut size={17} />
+			{saindo ? 'Saindo…' : 'Sair'}
+		</button>
+	)
+}
+
 export function MenuDePerfil({
 	iniciais,
 	perfilHref,
 	perfilRotulo = 'Meu perfil',
 	itens,
 	abertoDeInicio = false,
+	papel,
+	naGaveta = false,
 }: {
 	iniciais: string
 	perfilHref?: string
@@ -82,19 +129,38 @@ export function MenuDePerfil({
 	itens?: readonly ItemDoMenuDePerfil[]
 	/** Só para a story da cjkut: o menu já aberto. */
 	abertoDeInicio?: boolean
+	/** O papel de quem está logado, do perfil do layout: os itens saem dele, sem ler `GET /equipe/me`. */
+	papel?: Perfil['papel']
+	/** A navbar está em gaveta (`data-gaveta`), onde o "Sair" do submenu dá lugar ao direto. */
+	naGaveta?: boolean
 }) {
 	const [aberto, setAberto] = useState(abertoDeInicio)
+	// o toque que chegou com a lista vazia na gaveta: abre o menu quando os itens chegarem
+	const [pedido, setPedido] = useState(false)
 	const [doPapel, setDoPapel] = useState<readonly ItemDoMenuDePerfil[]>([])
-	const lista = itens ?? doPapel
+	const lista = itens ?? (papel ? itensDoMenuDePerfil(papel) : doPapel)
+	const vazio = lista.length === 0 && !perfilHref
+	/*
+	 * Na gaveta, o submenu sem item seria só o "Sair", que lá é o direto: não há menu. O avatar não se diz
+	 * aberto (review da frente A, P2-A2); o toque busca os itens e abre o menu quando eles chegam.
+	 */
+	const semMenu = naGaveta && vazio
+	const expandido = aberto && !semMenu
 
 	useEffect(() => {
-		if (!aberto || itens) return
+		if (!(aberto || pedido) || itens || papel) return
 		let cancelado = false
-		void carregarItensDoPapel().then(lidos => !cancelado && setDoPapel(lidos))
+		void carregarItensDoPapel().then(lidos => {
+			if (cancelado) return
+			setDoPapel(lidos)
+			if (!pedido) return
+			setPedido(false)
+			if (lidos.length > 0) setAberto(true)
+		})
 		return () => {
 			cancelado = true
 		}
-	}, [aberto, itens])
+	}, [aberto, pedido, itens, papel])
 	const [saindo, setSaindo] = useState(false)
 	const container = useRef<HTMLDivElement>(null)
 	const gatilho = useRef<HTMLButtonElement>(null)
@@ -106,7 +172,8 @@ export function MenuDePerfil({
 		function aoTeclar(evento: KeyboardEvent) {
 			if (evento.key !== 'Escape') return
 			setAberto(false)
-			gatilho.current?.focus()
+			// sem menu à vista (na gaveta, sem item), o Esc é da gaveta, que leva o foco ao botão dela
+			if (expandido) gatilho.current?.focus()
 		}
 		// `pointerdown`, e não `click`: fecha antes de o alvo de fora receber o próprio clique,
 		// e cobre apertar aqui e soltar lá fora. O `contains` é que garante que um item do
@@ -121,56 +188,64 @@ export function MenuDePerfil({
 			document.removeEventListener('keydown', aoTeclar)
 			document.removeEventListener('pointerdown', aoApontarFora)
 		}
-	}, [aberto])
+	}, [aberto, expandido])
 
-	async function aoSair() {
-		setSaindo(true)
-		const { sair } = await import('@/lib/auth/sair')
-		await sair()
-	}
+	const [aoSair] = useState(() =>
+		saidaUnica(
+			() => setSaindo(true),
+			() => import('@/lib/auth/sair').then(({ sair }) => sair()),
+		),
+	)
 
+	/*
+	 * Os dois "Sair" ficam montados, e o CSS mostra um pelo `data-gaveta` da navbar: na gaveta, o direto, que
+	 * sai num toque, e no desktop, o do submenu. Montados conforme a gaveta, o React desmontava o que tinha o
+	 * foco quando a barra entrava ou saía dela sozinha, e o foco caía no `body`; escondido pelo CSS, a `Navbar`
+	 * o leva ao botão da gaveta ou ao menu (review da #233). Pelo mesmo motivo o submenu aberto segue montado
+	 * quando a barra vira gaveta sem item: sai `data-vazio`, e o CSS não desenha a caixa vazia.
+	 */
 	return (
-		<div className="dwhub-perfil-container" ref={container}>
-			<button
-				type="button"
-				className="dwhub-perfil"
-				data-slot="perfil"
-				aria-label="Perfil"
-				aria-haspopup="true"
-				aria-expanded={aberto}
-				aria-controls={aberto ? idDoMenu : undefined}
-				onClick={() => setAberto(a => !a)}
-				ref={gatilho}
-			>
-				<Avatar iniciais={iniciais} />
-				<ChevronDown size={16} />
-			</button>
+		<>
+			<div className="dwhub-perfil-container" ref={container}>
+				<button
+					type="button"
+					className="dwhub-perfil"
+					data-slot="perfil"
+					aria-label="Perfil"
+					aria-haspopup="true"
+					aria-expanded={expandido}
+					aria-controls={expandido ? idDoMenu : undefined}
+					onClick={() => {
+						if (semMenu) {
+							setAberto(false)
+							setPedido(true)
+						} else setAberto(a => !a)
+					}}
+					ref={gatilho}
+				>
+					<Avatar iniciais={iniciais} />
+					<ChevronDown size={16} />
+				</button>
 
-			{aberto ? (
-				<div className="dwhub-perfil-menu" id={idDoMenu}>
-					{lista.map(({ rotulo, href, icone: Icone }) => (
-						<Link key={href} className="dwhub-perfil-item" href={href}>
-							<Icone size={17} />
-							{rotulo}
-						</Link>
-					))}
-					{perfilHref ? (
-						<Link className="dwhub-perfil-item" href={perfilHref}>
-							<UserRound size={17} />
-							{perfilRotulo}
-						</Link>
-					) : null}
-					<button
-						type="button"
-						className="dwhub-perfil-item dwhub-perfil-sair"
-						disabled={saindo}
-						onClick={aoSair}
-					>
-						<LogOut size={17} />
-						{saindo ? 'Saindo…' : 'Sair'}
-					</button>
-				</div>
-			) : null}
-		</div>
+				{aberto ? (
+					<div className="dwhub-perfil-menu" id={idDoMenu} data-vazio={vazio || undefined}>
+						{lista.map(({ rotulo, href, icone: Icone }) => (
+							<Link key={href} className="dwhub-perfil-item" href={href}>
+								<Icone size={17} />
+								{rotulo}
+							</Link>
+						))}
+						{perfilHref ? (
+							<Link className="dwhub-perfil-item" href={perfilHref}>
+								<UserRound size={17} />
+								{perfilRotulo}
+							</Link>
+						) : null}
+						<BotaoSair saindo={saindo} aoSair={aoSair} />
+					</div>
+				) : null}
+			</div>
+			<BotaoSair className="dwhub-perfil-sair-direto" saindo={saindo} aoSair={aoSair} />
+		</>
 	)
 }

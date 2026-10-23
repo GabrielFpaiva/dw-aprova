@@ -140,4 +140,44 @@ test.describe('Hub · a navbar entre 1024 e 1440 px (task 47)', () => {
 		await expect.poll(async () => (await medir(page)).gaveta).toBe(true)
 		await expect(page.locator('a.dwhub-notificacoes')).toBeFocused()
 	})
+
+	/**
+	 * 106.13 (review da frente A, P2-A1): o "Sair" do submenu e o direto da gaveta ficam montados, e o CSS
+	 * mostra um só. Montados conforme a gaveta, o React desmontava o que tinha o foco quando a barra entrava
+	 * ou saía dela sozinha, e o foco caía no `body`.
+	 */
+	test('o foco no Sair do submenu não se perde quando a barra vira gaveta', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 900 })
+		await entrar(page, 'GERENTE', '/dwhub/equipe')
+		await page.locator('[data-slot="perfil"]').click()
+		await page.getByRole('button', { name: 'Sair' }).focus()
+		await expect(page.locator('.dwhub-perfil-menu .dwhub-perfil-sair')).toBeFocused()
+
+		await page.setViewportSize({ width: 1024, height: 800 })
+		await expect.poll(async () => (await medir(page)).gaveta).toBe(true)
+		await expect(page.getByRole('button', { name: 'Abrir menu' })).toBeFocused()
+	})
+
+	test('o foco no Sair direto da gaveta não se perde quando a barra sai dela', async ({ page }) => {
+		await page.setViewportSize({ width: 1024, height: 800 })
+		await entrar(page, 'GERENTE', '/dwhub/equipe')
+		await expect.poll(async () => (await medir(page)).gaveta).toBe(true)
+		await page.getByRole('button', { name: 'Abrir menu' }).click()
+		await page.getByRole('button', { name: 'Sair' }).focus()
+		await expect(page.locator('.dwhub-perfil-sair-direto')).toBeFocused()
+
+		await page.setViewportSize({ width: 1440, height: 900 })
+		await expect.poll(async () => (await medir(page)).gaveta).toBe(false)
+		await expect
+			.poll(() =>
+				page.evaluate(() => {
+					const foco = document.activeElement as HTMLElement | null
+					return {
+						naNavbar: !!foco?.closest('nav.dwhub-navbar'),
+						aVista: !!foco && foco.getClientRects().length > 0,
+					}
+				}),
+			)
+			.toEqual({ naNavbar: true, aVista: true })
+	})
 })

@@ -25,10 +25,10 @@ export const NAVEGACAO = [
 	{ rotulo: 'Dúvidas', href: '/duvidas' },
 ] as const
 
-/** DEMO no CRECI — número real pendente. Exibir CRECI é exigência legal em anúncio de imóvel. */
+/** Exibir CRECI é exigência legal em anúncio de imóvel. Número real da DW no CRECI-PB (21/10). */
 export const CREDENCIAIS = [
 	{ termo: 'Credenciada Caixa', detalhe: 'para o Minha Casa Minha Vida' },
-	{ termo: 'CRECI-PB 0000-J', detalhe: '' },
+	{ termo: 'CRECI-PB 2067-J', detalhe: '' },
 ] as const
 
 /**

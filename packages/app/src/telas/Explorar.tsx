@@ -1,9 +1,17 @@
-import { FileText, Hourglass, type LucideIcon, MessageCircle, Search, ShieldCheck } from 'lucide-react'
+import {
+	ChatCircle,
+	FileText,
+	Hourglass,
+	type Icon,
+	MagnifyingGlass,
+	ShieldCheck,
+} from '@phosphor-icons/react'
 import type { ItemDaVitrine } from '../api/tipos'
 import { filtrarPorBairro } from '../lib/busca'
 import { cliqueSimples } from '../lib/clique'
 import { type FaixaDoExplorar, TEXTO_DA_FAIXA } from '../lib/faixa'
 import { contagemDeImoveis, resumoDoCartao } from '../lib/imovel'
+import { FRASE_DO_DESENHO, useDigitacao } from '../lib/saudacao'
 import { Aviso } from '../ui/Aviso'
 import { BarraDeBaixo } from '../ui/BarraDeBaixo'
 import { Foto } from '../ui/Foto'
@@ -23,35 +31,125 @@ type Props = {
 	aoAbrir: (id: string) => void
 	/** A troca de aba pela barra de baixo (task 31). */
 	aoIrPara: (caminho: string) => void
+	/**
+	 * A saudação do topo (task 114): o primeiro nome do cadastro (nulo para quem entrou pelo app), a frase desta
+	 * abertura e se ela aparece digitada. Sem ela, a do desenho, parada: a das stories medidas na régua.
+	 */
+	saudacao?: { nome: string | null; frase: string; digitar: boolean; aguardando?: boolean }
+}
+
+const SAUDACAO_DO_DESENHO = { nome: null, frase: FRASE_DO_DESENHO, digitar: false }
+
+/**
+ * "Olá, Ana!" e a frase, letra por letra, com o cursor piscando. O leitor de tela lê a saudação inteira de uma vez
+ * (`sr-only`), e a digitada é só da tela. A frase inteira fica invisível por baixo, guardando o lugar: a altura não pula
+ * a cada linha nova, e parada a tela é a mesma do desenho.
+ */
+function Saudacao({
+	nome,
+	frase,
+	digitar,
+	aguardando = false,
+}: {
+	nome: string | null
+	frase: string
+	digitar: boolean
+	aguardando?: boolean
+}) {
+	// com o nome ainda a caminho, a digitação não começa: senão o "Olá!" viraria "Olá, Ana!" no meio da animação
+	const { letras, cursor } = useDigitacao(frase, digitar && !aguardando)
+	const ola = nome ? `Olá, ${nome}!` : 'Olá!'
+	if (aguardando)
+		return (
+			<h1 className="wrap-anywhere font-extrabold text-boas-vindas">
+				<span className="invisible">{`${ola} ${frase}`}</span>
+			</h1>
+		)
+	return (
+		<h1 className="wrap-anywhere font-extrabold text-boas-vindas text-ink">
+			<span className="sr-only">{`${ola} ${frase}`}</span>
+			<span aria-hidden="true" className="relative block">
+				<span className="invisible">{`${ola} ${frase}`}</span>
+				<span className="absolute inset-0">
+					{`${ola} ${frase.slice(0, letras)}`}
+					{cursor && (
+						<span className="cursor-da-saudacao ml-0.5 inline-block h-7 w-0.75 align-text-bottom bg-ink" />
+					)}
+				</span>
+			</span>
+		</h1>
+	)
 }
 
 /** O ícone, o tom e a ação de cada faixa, como no pen: `b5q7L`, `pTiTg`, `t29Pre`, `c3IGs` e `hD8oM`. */
 const DESENHO_DA_FAIXA: Record<
 	FaixaDoExplorar,
-	{ icone: LucideIcon; tom: 'atencao' | 'informacao'; acao?: string }
+	{ icone: Icon; tom: 'atencao' | 'informacao'; acao?: string }
 > = {
 	IDENTIDADE_EM_BREVE: { icone: ShieldCheck, tom: 'atencao' },
 	CONFIRME_A_IDENTIDADE: { icone: ShieldCheck, tom: 'atencao', acao: 'Confirmar identidade' },
 	CONTINUE_A_PREAPROVACAO: { icone: FileText, tom: 'atencao', acao: 'Continuar pré-aprovação' },
 	EM_ANALISE: { icone: Hourglass, tom: 'informacao' },
-	RECUSADA: { icone: MessageCircle, tom: 'atencao', acao: 'Ver detalhes' },
+	RECUSADA: { icone: ChatCircle, tom: 'atencao', acao: 'Ver detalhes' },
 }
 
 export const caminhoDoImovel = (id: string) => `/imoveis/${encodeURIComponent(id)}`
 
 /**
- * 13 · Explorar (`m4I76`) e as variantes com a faixa (`b5q7L`, `pTiTg`, `t29Pre`, `c3IGs`, `hD8oM`): a saudação sem nome (o cadastro não tem), a busca por
+ * 13 · Explorar (`m4I76`, com o topo colorido da task 109) e as variantes com a faixa (`b5q7L`, `pTiTg`, `t29Pre`, `c3IGs`, `hD8oM`): a saudação (com o nome quando o cadastro tem, e a frase digitada da task 114), a busca por
  * bairro e a lista de cartões de largura cheia, sem preço, estágio nem selo (a vitrine não traz nenhum, Ruling da PR
- * B). O cabeçalho e a busca ficam; a lista rola por baixo deles, até a barra de baixo.
+ * B). O cabeçalho e a busca ficam; a lista rola por baixo deles, até a barra de baixo (`data-rola`, para a roda do mouse
+ * na margem: `lib/rodaNaMargem.ts`).
  */
-export function Explorar({ itens, busca, aoBuscar, faixa, aoAgirNaFaixa, aoAbrir, aoIrPara }: Props) {
+export function Explorar({
+	itens,
+	busca,
+	aoBuscar,
+	faixa,
+	aoAgirNaFaixa,
+	aoAbrir,
+	aoIrPara,
+	saudacao = SAUDACAO_DO_DESENHO,
+}: Props) {
 	const visiveis = itens ? filtrarPorBairro(itens, busca) : []
 	const buscando = busca.trim() !== ''
 	return (
-		<main className="topo-seguro flex h-full flex-col bg-bg-warm">
-			<div className="px-6 pt-1">
-				<h1 className="font-bold text-ink text-saudacao">Olá!</h1>
-			</div>
+		<main className="flex h-full flex-col bg-surface">
+			<header className="shrink-0">
+				<div className="topo-seguro rounded-b-topo bg-green-soft">
+					<div className="relative h-58.5 overflow-hidden">
+						<div className="absolute top-2 left-6 flex w-5/12 flex-col gap-2">
+							<Saudacao {...saudacao} />
+							<p className="font-medium text-ink-soft text-nota leading-aviso">
+								Imóveis da DW com parcela que cabe no bolso.
+							</p>
+						</div>
+						<img
+							src="/mascote/cliente-explorar.png"
+							alt=""
+							className="absolute right-0 bottom-0 h-45.75 w-1/2 max-w-50 object-contain object-bottom"
+						/>
+					</div>
+				</div>
+				<div className="relative -mt-8.5 px-6 pb-3">
+					<label className="flex h-14 items-center gap-3 rounded-busca bg-surface px-4.5 shadow-busca focus-within:outline-2 focus-within:outline-navy">
+						<MagnifyingGlass
+							weight="bold"
+							size={22}
+							aria-hidden="true"
+							className="shrink-0 text-green-dark"
+						/>
+						<input
+							type="search"
+							aria-label="Buscar por bairro"
+							placeholder="Buscar por bairro"
+							value={busca}
+							onChange={e => aoBuscar(e.target.value)}
+							className="min-w-0 flex-1 bg-transparent font-medium text-apoio text-ink leading-natural outline-none placeholder:text-ink-mute"
+						/>
+					</label>
+				</div>
+			</header>
 			{faixa && (
 				<div className="px-6 pt-3.5">
 					<Aviso
@@ -74,22 +172,10 @@ export function Explorar({ itens, busca, aoBuscar, faixa, aoAgirNaFaixa, aoAbrir
 					</Aviso>
 				</div>
 			)}
-			<div className="px-6 pt-4.5">
-				<label className="flex h-13 items-center gap-2.5 rounded-campo bg-surface-warm px-4 focus-within:outline-2 focus-within:outline-navy">
-					<Search size={20} aria-hidden="true" className="shrink-0 text-ink-mute" />
-					<input
-						type="search"
-						aria-label="Buscar por bairro"
-						placeholder="Buscar por bairro"
-						value={busca}
-						onChange={e => aoBuscar(e.target.value)}
-						className="min-w-0 flex-1 bg-transparent text-apoio text-ink leading-natural outline-none placeholder:text-ink-mute"
-					/>
-				</label>
-			</div>
 			<section
 				aria-labelledby="titulo-da-lista"
-				className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto pt-5.5"
+				data-rola
+				className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto pt-2"
 			>
 				<div className="flex items-end justify-between px-6">
 					<h2 id="titulo-da-lista" className="font-bold text-ink text-secao">
@@ -115,13 +201,15 @@ export function Explorar({ itens, busca, aoBuscar, faixa, aoAgirNaFaixa, aoAbrir
 								e.preventDefault()
 								aoAbrir(item.id)
 							}}
-							className="flex flex-col gap-1.5 rounded-cartao bg-surface px-3 pb-3.5 shadow-cartao"
+							className="flex flex-col gap-3 overflow-hidden rounded-cartao bg-surface pb-4 shadow-cartao"
 						>
-							<Foto src={(item.fotos ?? [])[0]} className="h-33 w-full rounded-2xl" />
-							<span className="h-6 truncate font-bold text-campo text-ink leading-tight">{item.nome}</span>
-							<span className="h-5 truncate font-medium text-ink-soft text-legenda leading-natural">
-								{resumoDoCartao(item)}
-							</span>
+							<Foto src={(item.fotos ?? [])[0]} className="h-42 w-full" />
+							<div className="flex flex-col gap-1.5 px-4">
+								<span className="h-6 truncate font-bold text-campo text-ink leading-tight">{item.nome}</span>
+								<span className="h-5 truncate font-medium text-ink-soft text-legenda leading-natural">
+									{resumoDoCartao(item)}
+								</span>
+							</div>
 						</a>
 					))}
 				</div>

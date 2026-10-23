@@ -13,9 +13,9 @@ const ROTA_REDEFINIR_SENHA = '/dwhub/recuperar-senha'
 export type ResultadoSolicitarRecuperacao = { sucesso: true } | { sucesso: false; erro: AuthErrors }
 
 /**
- * Tela 03, primeira etapa — dispara o e-mail com o link de recuperação. A expiração de 30
- * minutos é configurada no dashboard do Supabase (Auth → Email → link de recuperação), não
- * neste código.
+ * Tela 03, primeira etapa — dispara o e-mail com o link de recuperação. A expiração de 1 hora
+ * é configurada no dashboard do Supabase (Auth → Email → link de recuperação), não neste
+ * código.
  */
 export async function solicitarRecuperacaoDeSenha(email: string): Promise<ResultadoSolicitarRecuperacao> {
 	const supabase = obterClienteAuth()

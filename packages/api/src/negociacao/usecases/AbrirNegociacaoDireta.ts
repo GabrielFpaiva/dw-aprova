@@ -3,6 +3,7 @@ import { alcanca, escopoDe } from '@cliente/objects'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ClienteRepository } from '@cliente/repositories'
 import type { PreferenciaAndar } from '@estoque/enums'
+import type { Interesse } from '@interesse/entities'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { InteresseRepository } from '@interesse/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -14,6 +15,7 @@ import {
 } from '@interesse/usecases'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
+import type { ApplicationErrors } from '@negociacao/errors'
 import { exigirCreditoLiberado } from '@negociacao/objects'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
@@ -22,6 +24,7 @@ import { ProvaDeVidaProvider } from '@shared/provaDeVida'
 import { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
 import { Handler } from '@shared/types/Handler'
+import type { Transaction } from '@shared/types/UnitOfWork'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { VisitaRepository } from '@visita/repositories'
 import { injectable } from 'tsyringe-neo'
@@ -34,6 +37,11 @@ export const AbrirNegociacaoDiretaInputSchema = z
 		clienteId: z.uuid(),
 		/** O empreendimento e a preferência de andar (task 93); a unidade é o pedido do site de antes. */
 		...ALVO_DO_PEDIDO,
+		/**
+		 * O único interesse vivo que a B16 leu (106.4, review da #332): com ele, a abertura confere que ele ainda é o
+		 * único vivo, com o empreendimento e o andar do pedido. A B10 e o site de antes não mandam.
+		 */
+		interesseId: z.uuid().optional(),
 	})
 	.refine(pedidoTemAlvo, MENSAGEM_SEM_ALVO)
 
@@ -45,7 +53,8 @@ export const AbrirNegociacaoDiretaOutputSchema = z.object({ id: z.string() })
  * registram se não aconteceram.
  *
  * Compõe o que já existe, numa transação: o interesse vivo do cliente naquela unidade (ou um novo,
- * pelo `RegistrarInteresseDoCorretor`), a unidade escolhida (`Interesse.escolherUnidade`, o evento
+ * pelo `RegistrarInteresseDoCorretor`; com o `interesseId` da B16, o único vivo que ela leu, conferido, e nunca
+ * um novo), a unidade escolhida (`Interesse.escolherUnidade`, o evento
  * deste usecase) e o `IniciarNegociacao`, que bloqueia a unidade e converte o interesse. Se
  * qualquer um recusar, nada fica pela metade.
  *
@@ -108,16 +117,13 @@ export class AbrirNegociacaoDireta extends Handler<
 
 			/**
 			 * O interesse vivo no mesmo alvo: no mesmo empreendimento sem unidade (task 93; um só, pelo índice), ou
-			 * na mesma unidade, no pedido de antes.
+			 * na mesma unidade, no pedido de antes. Com o `interesseId` da B16, é ele, conferido.
 			 */
 			const novo = input.empreendimentoId !== undefined && input.preferenciaAndar !== undefined
-			const vivoLido = (await this.interesses.findVivosDoCliente(input.clienteId, tx)).find(i =>
-				novo
-					? i.unidadeId === null && i.empreendimentoId?.value === input.empreendimentoId
-					: i.unidadeId?.value === input.unidadeId,
-			)
-			// Travado antes de conferir a visita: um agendamento em outra aba espera este commit.
-			const vivo = vivoLido ? await this.interesses.findByIdTravado(vivoLido.id.value, tx) : null
+			const vivo =
+				input.interesseId === undefined
+					? await this.vivoNoAlvo(input, novo, tx)
+					: await this.interesseVivoUnico(input.interesseId, input, tx)
 			const visita = vivo ? await this.visitas.findVivaDoInteresse(vivo.id.value, tx) : null
 			if (visita) throw new BaseError('VISITA_AGENDADA_EM_ABERTO', { visitaId: visita.id.value })
 			const interesseId =
@@ -152,5 +158,39 @@ export class AbrirNegociacaoDireta extends Handler<
 
 			return this.iniciarNegociacao.execute({ interesseId }, contexto)
 		})
+	}
+
+	/** O interesse vivo no alvo do pedido, travado antes de conferir a visita: um agendamento em outra aba espera. */
+	private async vivoNoAlvo(input: this['input'], novo: boolean, tx: Transaction): Promise<Interesse | null> {
+		const vivoLido = (await this.interesses.findVivosDoCliente(input.clienteId, tx)).find(i =>
+			novo
+				? i.unidadeId === null && i.empreendimentoId?.value === input.empreendimentoId
+				: i.unidadeId?.value === input.unidadeId,
+		)
+		return vivoLido ? this.interesses.findByIdTravado(vivoLido.id.value, tx) : null
+	}
+
+	/**
+	 * O único interesse vivo que a B16 leu (106.4, review da #332), travado e conferido: ainda vivo, ainda o único
+	 * vivo do cliente, sem unidade, com o empreendimento e o andar do pedido. Senão, `INTERESSE_MUDOU`: outra aba
+	 * registrou, encerrou ou mudou um interesse depois da leitura, e abrir pelo pedido velho abriria um imóvel que o
+	 * cliente não quer mais. Travado antes de contar os vivos: quem mexe nele em outra aba espera este commit.
+	 */
+	private async interesseVivoUnico(
+		interesseId: string,
+		input: this['input'],
+		tx: Transaction,
+	): Promise<Interesse> {
+		const interesse = await this.interesses.findByIdTravado(interesseId, tx)
+		const vivos = await this.interesses.findVivosDoCliente(input.clienteId, tx)
+		const confere =
+			interesse?.estaVivo &&
+			vivos.length === 1 &&
+			vivos[0]?.id.value === interesseId &&
+			interesse.unidadeId === null &&
+			interesse.empreendimentoId?.value === input.empreendimentoId &&
+			interesse.preferenciaAndar === input.preferenciaAndar
+		if (!confere) throw new BaseError<ApplicationErrors>('INTERESSE_MUDOU', { interesseId })
+		return interesse
 	}
 }

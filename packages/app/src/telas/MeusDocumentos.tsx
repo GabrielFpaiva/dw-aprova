@@ -1,8 +1,11 @@
-import type { ReactNode } from 'react'
-import type { ItemDosMeusDocumentos } from '../api/tipos'
+import { type ReactNode, useEffect, useRef } from 'react'
+import type { EstadoCivil, ItemDosMeusDocumentos } from '../api/tipos'
 import { type AcaoDoItem, acaoDoItem, rotuloDoTipo, textoDaSituacao, tomDaSituacao } from '../lib/documentos'
-import { BotaoLink } from '../ui/Botao'
+import { ESTADOS_CIVIS } from '../lib/estadoCivil'
+import { Botao, BotaoLink } from '../ui/Botao'
+import { CampoDeEscolha } from '../ui/CampoDeEscolha'
 import { ItemDeDocumento } from '../ui/ItemDeDocumento'
+import { LinhaDeErro } from '../ui/LinhaDeErro'
 import { Tela } from '../ui/Tela'
 
 /** O texto embaixo do nome: o devolvido sem o motivo do revisor, e o que vai pelo corretor com o porquê. */
@@ -29,6 +32,9 @@ function comChave(itens: ItemDosMeusDocumentos[]): { item: ItemDosMeusDocumentos
 	})
 }
 
+/** O cartão de cada documento e o do estado civil: branco com a sombra e o raio do card (task 117), sem o contorno. */
+const CARTAO = 'flex flex-col gap-3 rounded-cartao bg-surface p-4 shadow-cartao'
+
 type Props = {
 	itens: ItemDosMeusDocumentos[] | undefined
 	aoVoltar: () => void
@@ -39,18 +45,80 @@ type Props = {
 	 * Sem ele (a negociação ainda não lida), nada de botão: a DW só aparece com o corretor sem WhatsApp confirmado.
 	 */
 	contato: { rotulo: string; link: string } | undefined
+	/**
+	 * O pedido do estado civil (task 106, C-D8): só com a chave na jornada e o estado civil ainda nulo. `valor` é a
+	 * escolha de agora, ainda sem salvar. Sem esta prop, nada do cartão aparece.
+	 */
+	estadoCivil?: {
+		valor: EstadoCivil | null
+		aoMudar: (estadoCivil: EstadoCivil) => void
+		aoSalvar: () => void
+		/** Salvando: o campo é só leitura, e o botão gira. */
+		ocupado?: boolean
+	}
+	/** O erro do pedido. Com o cartão, vai dentro dele; sem ele (o 409 que releu a jornada), solto no topo. */
+	erroDoEstadoCivil?: string
+	/** O que a tela diz a quem não vê: vai numa região `role="status"` que existe vazia desde o início. */
+	anuncio?: string
+	/**
+	 * O aviso de quando a lista ou a jornada não pôde ser relida (`ui/SemSituacao`): o dado segue na tela, e o aviso diz
+	 * que a situação pode ter mudado, com o "Tentar de novo" que relê.
+	 */
+	semSituacao?: ReactNode
 }
 
 /**
- * 20.1 · Meus documentos (`t31Doc`; o RG pelo corretor, `oIOwy`). A tela é pura: a lista é a da API, uma linha por
- * vaga, sem tipo fixo no código, e o que cada linha oferece vem do `acaoDoItem`.
+ * 20.1 · Meus documentos (`t31Doc`; o RG pelo corretor, `oIOwy`; o pedido do estado civil, `ya6Df`). A tela é pura: a
+ * lista é a da API, uma linha por vaga, sem tipo fixo no código, e o que cada linha oferece vem do `acaoDoItem`.
  */
-export function MeusDocumentos({ itens, aoVoltar, envio, contato }: Props) {
+export function MeusDocumentos({
+	itens,
+	aoVoltar,
+	envio,
+	contato,
+	estadoCivil,
+	erroDoEstadoCivil,
+	anuncio,
+	semSituacao,
+}: Props) {
+	const titulo = useRef<HTMLHeadingElement>(null)
+	const tinhaOCartao = useRef(false)
+	const temOCartao = estadoCivil !== undefined
+	// o cartão que some (salvou, ou o 409 mostrou que outro declarou) leva o botão focado: sem isto o foco cai no body
+	useEffect(() => {
+		if (tinhaOCartao.current && !temOCartao && document.activeElement === document.body)
+			titulo.current?.focus({ preventScroll: true })
+		tinhaOCartao.current = temOCartao
+	}, [temOCartao])
 	return (
 		<Tela voltar={aoVoltar} passo="Minha compra">
 			<div className="flex flex-col gap-3 px-6 pt-1 pb-6">
-				<h1 className="font-bold text-ink text-titulo-menor">Meus documentos</h1>
+				<span role="status" className="sr-only">
+					{anuncio}
+				</span>
+				<h1 ref={titulo} tabIndex={-1} className="font-bold text-ink text-titulo-menor outline-none">
+					Meus documentos
+				</h1>
 				<p className="text-corpo text-ink-soft">O que a sua compra ainda pede, e o que você já mandou.</p>
+				{estadoCivil && (
+					<section aria-label="Estado civil" className={CARTAO}>
+						<h2 className="font-bold text-apoio text-ink leading-tight">Falta o seu estado civil</h2>
+						<p className="text-ink-soft text-nota">É ele que diz qual certidão a sua compra pede.</p>
+						<CampoDeEscolha
+							rotulo="Estado civil"
+							valor={estadoCivil.valor}
+							opcoes={ESTADOS_CIVIS}
+							aoMudar={estadoCivil.aoMudar}
+							somenteLeitura={estadoCivil.ocupado}
+						/>
+						{erroDoEstadoCivil && <LinhaDeErro>{erroDoEstadoCivil}</LinhaDeErro>}
+						<Botao tamanho="pequeno" ocupado={estadoCivil.ocupado} onClick={estadoCivil.aoSalvar}>
+							{estadoCivil.ocupado ? 'Salvando…' : 'Salvar estado civil'}
+						</Botao>
+					</section>
+				)}
+				{!estadoCivil && erroDoEstadoCivil && <LinhaDeErro>{erroDoEstadoCivil}</LinhaDeErro>}
+				{semSituacao}
 				{!itens && (
 					<p aria-busy="true" className="text-apoio text-ink-mute">
 						Carregando seus documentos…
@@ -65,10 +133,7 @@ export function MeusDocumentos({ itens, aoVoltar, envio, contato }: Props) {
 							const acao = acaoDoItem(item)
 							const texto = explicacao(item, acao)
 							return (
-								<li
-									key={chave}
-									className="flex flex-col gap-3 rounded-2xl bg-surface p-4 outline-2 outline-divider -outline-offset-2"
-								>
+								<li key={chave} className={CARTAO}>
 									<ItemDeDocumento
 										nome={rotuloDoTipo(item.tipo)}
 										situacao={textoDaSituacao(item.situacao)}
