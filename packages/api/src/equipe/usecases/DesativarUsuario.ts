@@ -8,6 +8,8 @@ import {
 	TriagensDelegadas,
 	UsuarioRepository,
 } from '@equipe/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { PreAnaliseRepository } from '@pre-analise/repositories'
 import { Papel } from '@shared/auth'
 import { BooleanoSchema } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
@@ -73,6 +75,21 @@ export async function devolverTriagens(
 	return triagens.devolverAoGerente(alvo.id.value, transaction)
 }
 
+/**
+ * As pré-análises abertas do correspondente que sai ou deixa de sê-lo ficam sem correspondente (task 106.5, E-11), e
+ * voltam os clientes delas, para a trilha (E-12). O aviso aos Gerentes (E-3b) chega com a atribuição (task 106.5, PR 2). Indisponível
+ * não passa por aqui. Quem chama já travou a linha do `usuario` (E-9: `usuario` antes de `pre_analise`). Mora aqui
+ * pelo mesmo motivo de `devolverTriagens`.
+ */
+export async function orfanarPreAnalises(
+	preAnalises: PreAnaliseRepository,
+	alvo: Usuario,
+	transaction: Transaction,
+): Promise<string[]> {
+	if (alvo.papel !== Papel.CORRESPONDENTE) return []
+	return (await preAnalises.orfanarAbertasDe(alvo.id.value, transaction)).map(pa => pa.clienteId.value)
+}
+
 @injectable()
 export class DesativarUsuario extends Handler<
 	typeof DesativarUsuarioInputSchema,
@@ -90,6 +107,7 @@ export class DesativarUsuario extends Handler<
 		private readonly processos: ProcessosDoCorrespondente,
 		private readonly redistribuicoes: RedistribuicaoRepository,
 		private readonly triagens: TriagensDelegadas,
+		private readonly preAnalises: PreAnaliseRepository,
 	) {
 		super()
 	}
@@ -124,7 +142,9 @@ export class DesativarUsuario extends Handler<
 
 			let levouPara: { destinoId: string; destinoNome: string; processoIds?: string[] } | null = null
 			let triagensDevolvidas: string[] = []
+			let preAnalisesOrfas: string[] = []
 			if (input.ativo) {
+				// a reativação não puxa as órfãs: quem as atribui é o Gerente (E-3b)
 				alvo.reativar()
 			} else {
 				await garantirQueNaoEOUltimoGerente(this.usuarioRepository, alvo, transaction)
@@ -132,6 +152,7 @@ export class DesativarUsuario extends Handler<
 					(await this.levarACarteira(alvo, input.destinoId, transaction)) ??
 					(await this.levarOsProcessos(alvo, input.destinoId, ctx, transaction))
 				triagensDevolvidas = await devolverTriagens(this.triagens, alvo, transaction)
+				preAnalisesOrfas = await orfanarPreAnalises(this.preAnalises, alvo, transaction)
 				alvo.desativar()
 			}
 
@@ -145,6 +166,7 @@ export class DesativarUsuario extends Handler<
 					ativo: alvo.ativo,
 					...levouPara,
 					...(triagensDevolvidas.length > 0 ? { triagensDevolvidas } : {}),
+					...(preAnalisesOrfas.length > 0 ? { preAnalisesOrfas } : {}),
 				},
 			})
 

@@ -5,8 +5,15 @@ import { TipoRenda } from '@cliente/enums'
 import { MockClienteRepository } from '@cliente/repositories'
 import { SituacaoDocumento } from '@documento/enums'
 import { MockDocumentoRepository } from '@documento/repositories'
+import { Usuario } from '@equipe/entities'
+import { MockProcessosDoCorrespondente, MockUsuarioRepository } from '@equipe/repositories'
+import { MockProcessoCaixaRepository } from '@financiamento/repositories'
 import { Jornada } from '@jornada/entities'
 import { MockJornadaRepository } from '@jornada/repositories'
+import { MockNegociacaoRepository } from '@negociacao/repositories'
+import { PreAnalise } from '@pre-analise/entities'
+import { MockPreAnaliseRepository } from '@pre-analise/repositories'
+import { Papel } from '@shared/auth/Papel'
 import { MockDocumentoStorage } from '@shared/storage'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
@@ -22,6 +29,8 @@ describe('confirmação do onboarding', () => {
 	let clientes: MockClienteRepository
 	let storage: MockDocumentoStorage
 	let handler: ConfirmarDocumentoDoOnboarding
+	let preAnalises: MockPreAnaliseRepository
+	let usuarios: MockUsuarioRepository
 	let id: string
 	beforeEach(async () => {
 		// Repositórios Mock, mas o evento vai ao Postgres pela transação do usecase.
@@ -52,7 +61,82 @@ describe('confirmação do onboarding', () => {
 			{ clienteId: CLIENTE },
 		)
 		id = inicio.documentoId
-		handler = new ConfirmarDocumentoDoOnboarding(documentos, jornadas, storage, clientes)
+		preAnalises = new MockPreAnaliseRepository()
+		usuarios = new MockUsuarioRepository()
+		const negociacoes = new MockNegociacaoRepository()
+		handler = new ConfirmarDocumentoDoOnboarding(
+			documentos,
+			jornadas,
+			storage,
+			clientes,
+			preAnalises,
+			negociacoes,
+			new MockProcessoCaixaRepository(negociacoes),
+			usuarios,
+			new MockProcessosDoCorrespondente(),
+		)
+	})
+
+	/**
+	 * Task 106.5 (E-4, C-E4; decisão do consultor de 22/10, opção C): o confirmar roda antes do envio para análise, e
+	 * por isso só reavalia a pré-análise que já existe. Sem linha, nada nasce aqui (nasce no `POST /jornada/analise`),
+	 * e a trilha não leva `preAnalise`. Com linha encerrada, o reenvio reabre com o mesmo correspondente.
+	 */
+	describe('pré-análise (task 106.5)', () => {
+		const X = '6c4e8b21-2a5d-4f9c-9e37-1b6a3c5d7e42'
+		const enviado = () =>
+			storage.enviados.set(`documento/${id}`, { bytes: new Uint8Array(1000), contentType: 'application/pdf' })
+		const dadosDaTrilha = async () => (await eventosDe('confirmar_documento_do_onboarding')).map(e => e.dados)
+
+		beforeEach(async () => {
+			await usuarios.save(
+				Usuario.restore({
+					id: X,
+					nome: 'Correspondente',
+					email: 'x@dw.com',
+					papel: Papel.CORRESPONDENTE,
+					codigoCorretor: null,
+					ativo: true,
+					disponivel: true,
+				}),
+			)
+		})
+
+		it('sem pré-análise, o primeiro documento confirmado não a cria, e a trilha não fala dela', async () => {
+			enviado()
+			await handler.execute({ id }, { clienteId: CLIENTE })
+
+			expect(await preAnalises.findDoCliente(CLIENTE)).toBeNull()
+			expect((await dadosDaTrilha())[0]).not.toHaveProperty('preAnalise')
+		})
+
+		it('com a pré-análise encerrada, o reenvio confirmado a reabre com o mesmo correspondente', async () => {
+			const pa = PreAnalise.abrir({ clienteId: CLIENTE, correspondenteId: X, agora: new Date('2026-10-01') })
+			pa.encerrar(new Date('2026-10-02'))
+			await preAnalises.save(pa)
+			enviado()
+
+			await handler.execute({ id }, { clienteId: CLIENTE })
+
+			const reaberta = await preAnalises.findDoCliente(CLIENTE)
+			expect([reaberta?.aberta, reaberta?.correspondenteId, reaberta?.reaberturas]).toEqual([true, X, 1])
+			expect((await dadosDaTrilha())[0]?.preAnalise).toEqual({
+				correspondenteAntes: null,
+				correspondenteDepois: X,
+			})
+		})
+
+		it('a repetição da confirmação com a pré-análise aberta não troca nada', async () => {
+			await preAnalises.save(PreAnalise.abrir({ clienteId: CLIENTE, correspondenteId: X, agora: new Date() }))
+			enviado()
+			await handler.execute({ id }, { clienteId: CLIENTE })
+			await handler.execute({ id }, { clienteId: CLIENTE })
+
+			expect((await dadosDaTrilha()).map(d => [d.retomada, d.preAnalise])).toEqual([
+				[false, { correspondenteAntes: X, correspondenteDepois: X }],
+				[true, { correspondenteAntes: X, correspondenteDepois: X }],
+			])
+		})
 	})
 	it('não conta URL assinada sem arquivo', async () => {
 		expect(await erroDe(handler.execute({ id }, { clienteId: CLIENTE }))).toMatchObject({

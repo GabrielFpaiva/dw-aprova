@@ -15,6 +15,7 @@ import { MockProcessoCaixaRepository } from '@financiamento/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
+import { MockPreAnaliseRepository } from '@pre-analise/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { db } from '@shared/db/drizzle'
 import { regraOperacional } from '@shared/db/drizzle/schema'
@@ -188,10 +189,14 @@ describe('PedirLiberacaoDeAcesso — o "Pedir ao admin" da B09', () => {
 
 		const eventos = new MockEventoDocumentoRepository()
 		const obter = (ctx = corretor) =>
-			new ObterDocumento(documentos, negociacoes, clientes, eventos, acessos).execute(
-				{ id: documento.id.value },
-				ctx,
-			)
+			new ObterDocumento(
+				documentos,
+				negociacoes,
+				clientes,
+				eventos,
+				acessos,
+				new MockPreAnaliseRepository(),
+			).execute({ id: documento.id.value }, ctx)
 
 		const antes = await tryCatchAsync(() => obter())
 		expect((antes.error as BaseError).code).toBe('ACESSO_AO_DOCUMENTO_EXPIRADO')

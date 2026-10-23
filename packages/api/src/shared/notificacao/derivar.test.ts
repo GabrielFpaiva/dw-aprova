@@ -12,6 +12,7 @@ import {
 	interesse,
 	negociacao,
 	notificacao,
+	preAnalise,
 	preferenciaNotificacao,
 	processoCaixa,
 	retornoCaixa,
@@ -48,6 +49,9 @@ const correspondente: ExecutionContext = {
 const admin: ExecutionContext = {
 	usuario: { id: ADMIN_ID, email: 'admin@dw.com', papel: Papel.GERENTE },
 }
+
+/** A troca da pré-análise de quem não tinha nem ficou com acesso (task 106.5): não avisa ninguém. */
+const SEM_PRE_ANALISE = { correspondenteAntes: null, correspondenteDepois: null }
 
 /** Grava o evento como o `Handler` grava: na transação de uma ação, e devolve os ids pendentes. */
 function gravar(
@@ -943,9 +947,12 @@ describe('notificação · derivada do evento de auditoria', () => {
 			expect(linhas.map(l => l.destinatarioId)).toEqual([CORRETOR_ID])
 		})
 
-		/** Sem negociação ativa não há onde reanexar; a devolução entra na fila quando a negociação nascer. */
-		it('documento do onboarding sem negociação ativa não avisa ninguém', async () => {
-			await db.update(cliente).set({ corretorId: CORRETOR_ID }).where(eq(cliente.id, CLIENTE_ID))
+		/**
+		 * Task 106.5, E-10: sem negociação ativa, o documento do onboarding é da pré-análise, e quem fala com o
+		 * cliente é o corretor da carteira. Sem corretor na carteira (o cliente do app sem link), ninguém é avisado.
+		 */
+		it('documento do onboarding sem negociação ativa avisa o corretor da carteira, se houver', async () => {
+			await db.update(cliente).set({ corretorId: OUTRO_CORRETOR }).where(eq(cliente.id, CLIENTE_ID))
 			await db.update(negociacao).set({
 				etapa: 'CANCELADA',
 				encerradaEm: new Date(),
@@ -955,6 +962,14 @@ describe('notificação · derivada do evento de auditoria', () => {
 			const doc = await semearDocumento(null)
 			await gravar('devolver_documento', 'documento', doc, dados, correspondente)
 
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo, l.entidade])).toEqual([
+				[OUTRO_CORRETOR, 'PENDENCIA_DO_CORRESPONDENTE', 'cliente'],
+			])
+
+			await truncar(['notificacao'])
+			await db.update(cliente).set({ corretorId: null }).where(eq(cliente.id, CLIENTE_ID))
+			await gravar('devolver_documento', 'documento', doc, dados, correspondente)
 			expect(await notificacoes()).toEqual([])
 		})
 
@@ -1029,7 +1044,7 @@ describe('notificação · derivada do evento de auditoria', () => {
 				'sinalizar_documentacao_anexada',
 				'negociacao',
 				NEGOCIACAO_ID,
-				{ processoId, correspondenteId: CORRESPONDENTE_ID, atribuido: true },
+				{ processoId, correspondenteId: CORRESPONDENTE_ID, atribuido: true, preAnalise: SEM_PRE_ANALISE },
 				corretor,
 			)
 
@@ -1053,11 +1068,217 @@ describe('notificação · derivada do evento de auditoria', () => {
 				'sinalizar_documentacao_anexada',
 				'negociacao',
 				NEGOCIACAO_ID,
-				{ processoId, correspondenteId: CORRESPONDENTE_ID, atribuido: false },
+				{ processoId, correspondenteId: CORRESPONDENTE_ID, atribuido: false, preAnalise: SEM_PRE_ANALISE },
 				corretor,
 			)
 
 			expect((await notificacoes()).map(l => l.destinatarioId)).toEqual([ADMIN_ID])
+		})
+	})
+
+	/**
+	 * Task 106.5, E-10 e E-3b (C-E15): a troca do correspondente da pré-análise avisa o novo, que abre o documento
+	 * aguardando (a C03). A órfã que nasce não avisa os Gerentes nesta PR (o aviso chega com a atribuição, PR 2). A
+	 * repetição e a reavaliação sem troca não avisam, e o reenvio que reabre com o mesmo correspondente avisa uma vez só.
+	 */
+	describe('pré-análise (task 106.5)', () => {
+		const JORNADA = randomUUID()
+		const comoCliente: ExecutionContext = { clienteId: CLIENTE_ID }
+		const ORFA_NOVA = { correspondenteAntes: null, correspondenteDepois: null, ficouOrfa: true }
+		const preAnaliseAberta = (correspondenteId: string | null) =>
+			db
+				.insert(preAnalise)
+				.values({ id: randomUUID(), clienteId: CLIENTE_ID, correspondenteId, abertaEm: new Date() })
+		const enviar = (troca?: object) =>
+			gravar(
+				'enviar_para_analise',
+				'jornada',
+				JORNADA,
+				troca ? { repetida: false, preAnalise: troca } : { repetida: true },
+				comoCliente,
+				true,
+			)
+
+		it('o envio que dá a pré-análise a um correspondente o avisa, e o aviso abre o documento aguardando', async () => {
+			const doc = await semearDocumento(null)
+			await preAnaliseAberta(CORRESPONDENTE_ID)
+
+			await enviar({ correspondenteAntes: null, correspondenteDepois: CORRESPONDENTE_ID })
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo, l.entidade, l.entidadeId])).toEqual([
+				[CORRESPONDENTE_ID, 'DOCUMENTO_PARA_REVISAR', 'documento', doc],
+			])
+			expect(linhas[0]).toMatchObject({
+				titulo: 'Pré-análise para você',
+				descricao: 'Thiago Souza mandou os documentos pelo app: analise antes da negociação',
+				clienteId: CLIENTE_ID,
+			})
+		})
+
+		it('o envio repetido e a reavaliação sem troca não avisam', async () => {
+			await semearDocumento(null)
+			await preAnaliseAberta(CORRESPONDENTE_ID)
+
+			await enviar()
+			await gravar(
+				'conferir_documento_da_pre_aprovacao',
+				'documento',
+				randomUUID(),
+				{
+					tipo: 'RG_CPF',
+					situacao: 'AGUARDANDO_REVISAO',
+					desfecho: null,
+					preAnalise: { correspondenteAntes: CORRESPONDENTE_ID, correspondenteDepois: CORRESPONDENTE_ID },
+				},
+				corretor,
+			)
+			// a encerrada (X → ninguém) também não avisa: quem perde o acesso não tem o que revisar
+			await gravar(
+				'recusar_pre_aprovacao',
+				'jornada',
+				JORNADA,
+				{
+					motivo: 'Renda',
+					preAnalise: { correspondenteAntes: CORRESPONDENTE_ID, correspondenteDepois: null },
+				},
+				admin,
+			)
+
+			expect(await notificacoes()).toEqual([])
+		})
+
+		/** O aviso aos Gerentes chega com a atribuição (task 106.5, PR 2): sem ela o aviso mandaria fazer o que não existe. */
+		it('a órfã que nasce não avisa os Gerentes nesta PR, mas a trilha segue a dizer que ficou órfã', async () => {
+			await semearDocumento(null)
+			await preAnaliseAberta(null)
+
+			await enviar(ORFA_NOVA)
+
+			expect(await notificacoes()).toEqual([])
+		})
+
+		it('a órfã que segue órfã não avisa de novo', async () => {
+			const doc = await semearDocumento(null)
+			await preAnaliseAberta(null)
+
+			await gravar(
+				'confirmar_documento_do_onboarding',
+				'documento',
+				doc,
+				{
+					tipo: 'COMPROVANTE_RESIDENCIA',
+					situacao: 'AGUARDANDO_REVISAO',
+					retomada: false,
+					preAnalise: SEM_PRE_ANALISE,
+				},
+				comoCliente,
+				true,
+			)
+
+			expect(await notificacoes()).toEqual([])
+		})
+
+		it('o reenvio que reabre com o mesmo correspondente avisa uma vez, pelo documento reenviado', async () => {
+			const doc = await semearDocumento(null)
+			await preAnaliseAberta(CORRESPONDENTE_ID)
+
+			await gravar(
+				'confirmar_documento_do_onboarding',
+				'documento',
+				doc,
+				{
+					tipo: 'COMPROVANTE_RESIDENCIA',
+					situacao: 'AGUARDANDO_REVISAO',
+					retomada: false,
+					preAnalise: { correspondenteAntes: null, correspondenteDepois: CORRESPONDENTE_ID },
+				},
+				comoCliente,
+				true,
+			)
+
+			const linhas = await notificacoes()
+			expect(linhas.map(l => [l.destinatarioId, l.tipo])).toEqual([
+				[CORRESPONDENTE_ID, 'DOCUMENTO_PARA_REVISAR'],
+			])
+			expect(linhas[0]?.descricao).toBe('Comprovante de residência de Thiago Souza, enviado pelo cliente')
+		})
+
+		it('o reenvio sem troca avisa o correspondente da pré-análise aberta', async () => {
+			const doc = await semearDocumento(null)
+			await preAnaliseAberta(CORRESPONDENTE_ID)
+
+			await gravar(
+				'confirmar_documento_do_onboarding',
+				'documento',
+				doc,
+				{
+					tipo: 'COMPROVANTE_RESIDENCIA',
+					situacao: 'AGUARDANDO_REVISAO',
+					retomada: false,
+					preAnalise: { correspondenteAntes: CORRESPONDENTE_ID, correspondenteDepois: CORRESPONDENTE_ID },
+				},
+				comoCliente,
+				true,
+			)
+
+			expect((await notificacoes()).map(l => [l.destinatarioId, l.tipo])).toEqual([
+				[CORRESPONDENTE_ID, 'DOCUMENTO_PARA_REVISAR'],
+			])
+		})
+
+		it('a liberação da recusada que reabre escolhendo avisa o escolhido', async () => {
+			const doc = await semearDocumento(null)
+			await preAnaliseAberta(CORRESPONDENTE_ID)
+
+			await gravar(
+				'liberar_pre_aprovacao_recusada',
+				'jornada',
+				JORNADA,
+				{
+					motivo: 'Conversou',
+					preAnalise: { correspondenteAntes: null, correspondenteDepois: CORRESPONDENTE_ID },
+				},
+				admin,
+			)
+
+			expect((await notificacoes()).map(l => [l.destinatarioId, l.entidadeId])).toEqual([
+				[CORRESPONDENTE_ID, doc],
+			])
+		})
+
+		/** O aviso aos Gerentes chega com a atribuição (task 106.5, PR 2); a trilha segue gravando `preAnalisesOrfas`. */
+		it('a saída do correspondente com pré-análises órfãs não avisa os Gerentes nesta PR', async () => {
+			const outro = await semearCliente(randomUUID(), '15350946056')
+
+			await gravar(
+				'desativar_usuario',
+				'usuario',
+				CORRESPONDENTE_ID,
+				{ ativo: false, preAnalisesOrfas: [CLIENTE_ID] },
+				corretor,
+			)
+			expect(await notificacoes()).toEqual([])
+
+			await gravar(
+				'editar_permissoes',
+				'usuario',
+				CORRESPONDENTE_ID,
+				{ de: 'CORRESPONDENTE', para: 'CORRETOR', preAnalisesOrfas: [CLIENTE_ID, outro] },
+				corretor,
+			)
+			expect(await notificacoes()).toEqual([])
+		})
+
+		it('a saída sem pré-análise órfã não avisa ninguém', async () => {
+			await gravar(
+				'editar_permissoes',
+				'usuario',
+				CORRESPONDENTE_ID,
+				{ de: 'CORRESPONDENTE', para: 'CORRETOR' },
+				corretor,
+			)
+			expect(await notificacoes()).toEqual([])
 		})
 	})
 

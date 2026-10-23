@@ -1,21 +1,18 @@
 import 'reflect-metadata'
 import { beforeEach, describe, expect, it } from 'bun:test'
-import { MockUnidadeRepository } from '@estoque/repositories'
 import { MockFollowUpRepository } from '@followup/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
-import { AvancarEtapa } from '@negociacao/usecases'
 import { Papel } from '@shared/auth'
 import { MockDocumentoStorage } from '@shared/storage'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
-import { comAsLevasAprovadas, valores } from '@test/support/financiamento'
+import { abrirProcessoCom, comAsLevasAprovadas, valores } from '@test/support/financiamento'
 import { chaveDoFormulario } from '../entities'
 import { Banco, EtapaProcesso } from '../enums'
 import { MockLeitorDeSimulacaoCaixa } from '../objects/leitor'
 import { MockProcessoCaixaRepository, MockSimulacaoRepository } from '../repositories'
 import {
-	AbrirProcessoCaixa,
 	IniciarPdfDaSimulacao,
 	LerPdfDaSimulacao,
 	RegistrarAnaliseDeCredito,
@@ -56,12 +53,7 @@ describe('financiamento · o PDF da simulação', () => {
 			correspondenteId: correspondente.usuario.id,
 		})
 		await ns.save(n)
-		processoId = (
-			await new AbrirProcessoCaixa(ps, ns, new AvancarEtapa(ns, new MockUnidadeRepository())).execute(
-				{ negociacaoId: n.id.value },
-				correspondente,
-			)
-		).id
+		processoId = (await abrirProcessoCom(ps, ns).execute({ negociacaoId: n.id.value }, correspondente)).id
 		// A simulação espera a análise de crédito aprovada (task 65).
 		await new RegistrarAnaliseDeCredito(
 			ps,
@@ -234,11 +226,10 @@ describe('financiamento · o PDF da simulação', () => {
 				correspondenteId: correspondente.usuario.id,
 			})
 			await ns.save(b)
-			const { id: processoDeB } = await new AbrirProcessoCaixa(
-				ps,
-				ns,
-				new AvancarEtapa(ns, new MockUnidadeRepository()),
-			).execute({ negociacaoId: b.id.value }, correspondente)
+			const { id: processoDeB } = await abrirProcessoCom(ps, ns).execute(
+				{ negociacaoId: b.id.value },
+				correspondente,
+			)
 			await new RegistrarAnaliseDeCredito(
 				ps,
 				ns,

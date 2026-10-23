@@ -13,6 +13,7 @@ import { MockUsuarioRepository } from '@equipe/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
+import { MockPreAnaliseRepository } from '@pre-analise/repositories'
 import { Papel } from '@shared/auth/Papel'
 import { MockCarimbador } from '@shared/pdf'
 import { MockDocumentoStorage } from '@shared/storage'
@@ -117,7 +118,14 @@ describe('BaixarDocumento — C07', () => {
 			storage,
 		).execute({ negociacaoId, ...entrada(TipoDocumento.RG_CPF, 'rg.pdf', 'application/pdf') }, corretor)
 		storage.enviados.set(`documento/${id}`, { bytes: new Uint8Array(1000), contentType: 'application/pdf' })
-		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage, acessos).execute({ id }, corretor)
+		await new ConfirmarAnexo(
+			documentos,
+			negociacoes,
+			clientes,
+			storage,
+			acessos,
+			new MockPreAnaliseRepository(),
+		).execute({ id }, corretor)
 		documentoId = id
 	})
 
@@ -135,6 +143,7 @@ describe('BaixarDocumento — C07', () => {
 			storage,
 			carimbador,
 			acessos,
+			new MockPreAnaliseRepository(),
 		).execute({ id, ...input }, ctx)
 
 	/** Negociação encerrada há mais de 30 dias — o corretor perdeu o acesso. */
@@ -216,10 +225,14 @@ describe('BaixarDocumento — C07', () => {
 			corretor,
 		)
 		storage.enviados.set(`documento/${idJpg}`, { bytes: new Uint8Array(1000), contentType: 'image/jpeg' })
-		await new ConfirmarAnexo(documentos, negociacoes, clientes, storage, acessos).execute(
-			{ id: idJpg },
-			corretor,
-		)
+		await new ConfirmarAnexo(
+			documentos,
+			negociacoes,
+			clientes,
+			storage,
+			acessos,
+			new MockPreAnaliseRepository(),
+		).execute({ id: idJpg }, corretor)
 
 		const { contentType, nomeArquivo } = await baixar(
 			{ finalidade: FinalidadeDownload.ENVIAR_CAIXA },

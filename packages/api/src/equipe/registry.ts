@@ -1,3 +1,4 @@
+import { INSTANCE_REGISTRY as PRE_ANALISE_REGISTRY } from '@pre-analise/registry'
 import type { InstanceRegistry } from '@shared/types/Registry'
 import {
 	CarteiraDoCorretor,
@@ -47,8 +48,14 @@ const usecases = [
 	TransferirCarteira,
 ].map(instance => ({ token: instance, instance }))
 
+/**
+ * `PreAnaliseRepository` (task 106.5) entra junto, como no `documento/registry.ts`: a escolha do correspondente soma as
+ * pré-análises abertas à carga (E-6), e a saída do correspondente deixa as dele sem dono (E-11). Quem monta o módulo de
+ * equipe não precisa lembrar de montar o de pré-análise; sem ele, o token abstrato resolveria uma instância vazia.
+ */
 export const INSTANCE_REGISTRY: InstanceRegistry = {
 	mock: [
+		...PRE_ANALISE_REGISTRY.mock,
 		{ token: UsuarioRepository, instance: MockUsuarioRepository },
 		{ token: ConviteRepository, instance: MockConviteRepository },
 		{ token: ProcessosDoCorrespondente, instance: MockProcessosDoCorrespondente },
@@ -58,6 +65,7 @@ export const INSTANCE_REGISTRY: InstanceRegistry = {
 		...usecases,
 	],
 	integration: [
+		...PRE_ANALISE_REGISTRY.integration,
 		{ token: UsuarioRepository, instance: DrizzleUsuarioRepository },
 		{ token: ConviteRepository, instance: DrizzleConviteRepository },
 		{ token: ProcessosDoCorrespondente, instance: DrizzleProcessosDoCorrespondente },
@@ -67,6 +75,7 @@ export const INSTANCE_REGISTRY: InstanceRegistry = {
 		...usecases,
 	],
 	real: [
+		...PRE_ANALISE_REGISTRY.real,
 		{ token: UsuarioRepository, instance: DrizzleUsuarioRepository },
 		{ token: ConviteRepository, instance: DrizzleConviteRepository },
 		{ token: ProcessosDoCorrespondente, instance: DrizzleProcessosDoCorrespondente },

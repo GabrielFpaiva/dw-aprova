@@ -6,24 +6,17 @@ import { MockClienteRepository } from '@cliente/repositories'
 import { Documento } from '@documento/entities'
 import { OrigemDocumento, TipoDocumento } from '@documento/enums'
 import { MockDocumentoRepository } from '@documento/repositories'
-import { MockUnidadeRepository } from '@estoque/repositories'
 import { MockFollowUpRepository } from '@followup/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
-import { AvancarEtapa } from '@negociacao/usecases'
 import { Papel } from '@shared/auth'
 import { MockDocumentoStorage } from '@shared/storage'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
-import { subirPdf, valores } from '@test/support/financiamento'
+import { abrirProcessoCom, subirPdf, valores } from '@test/support/financiamento'
 import { EtapaProcesso } from '../enums'
 import { MockProcessoCaixaRepository, MockSimulacaoRepository } from '../repositories'
-import {
-	AbrirProcessoCaixa,
-	RegistrarAceiteDaSimulacao,
-	RegistrarAnaliseDeCredito,
-	RegistrarSimulacao,
-} from './index'
+import { RegistrarAceiteDaSimulacao, RegistrarAnaliseDeCredito, RegistrarSimulacao } from './index'
 
 const id = () => crypto.randomUUID()
 const correspondente = { usuario: { id: id(), email: 'c@dw.com', papel: Papel.CORRESPONDENTE } }
@@ -103,11 +96,10 @@ describe('financiamento · o aceite espera a primeira leva (task 45)', () => {
 		await anexar(T.RG_CPF, 'APROVADO')
 		await anexar(T.COMPROVANTE_RESIDENCIA, 'APROVADO')
 		await anexar(T.EXTRATO_BANCARIO, 'APROVADO')
-		;({ id: processoId } = await new AbrirProcessoCaixa(
-			ps,
-			ns,
-			new AvancarEtapa(ns, new MockUnidadeRepository()),
-		).execute({ negociacaoId: n.id.value }, correspondente))
+		;({ id: processoId } = await abrirProcessoCom(ps, ns).execute(
+			{ negociacaoId: n.id.value },
+			correspondente,
+		))
 		await new RegistrarAnaliseDeCredito(
 			ps,
 			ns,

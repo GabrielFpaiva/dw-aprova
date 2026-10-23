@@ -4,7 +4,17 @@ import { SituacaoDocumento } from '@documento/enums'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { AcessoDocumentoRepository, DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProcessosDoCorrespondente, UsuarioRepository } from '@equipe/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProcessoCaixaRepository } from '@financiamento/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { JornadaRepository } from '@jornada/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { AvisoDaPreAprovacao } from '@jornada/usecases/AvisoDaPreAprovacao'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { PreAnaliseRepository } from '@pre-analise/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -12,6 +22,7 @@ import { Handler } from '@shared/types/Handler'
 import { injectable } from 'tsyringe-neo'
 import { z } from 'zod'
 import { carregarNoAlcance } from './carregarNoAlcance'
+import { depoisDaDecisaoNoOnboarding } from './decisaoNoOnboarding'
 
 export const AprovarDocumentoInputSchema = z.object({ id: z.uuid() })
 export const AprovarDocumentoOutputSchema = z.object({ situacao: z.enum(SituacaoDocumento) })
@@ -19,11 +30,14 @@ export const AprovarDocumentoOutputSchema = z.object({ situacao: z.enum(Situacao
 /**
  * O correspondente aprova o documento que o corretor anexou.
  *
- * Curto de propósito: `carregarNoAlcance` já resolve o alcance e barra quem está fora dele
- * com `DOCUMENTO_NAO_ENCONTRADO`, e a máquina de estados mora inteira em `Documento.aprovar`
- * — inclusive o `TRANSICAO_DE_DOCUMENTO_INVALIDA` de um documento ainda `ENVIANDO`. Que o
- * corretor não revise o próprio anexo não é regra daqui: `papeis` já barra antes de chegar
+ * `carregarNoAlcance` já resolve o alcance e barra quem está fora dele com `DOCUMENTO_NAO_ENCONTRADO`, e a máquina
+ * de estados mora inteira em `Documento.aprovar` — inclusive o `TRANSICAO_DE_DOCUMENTO_INVALIDA` de um documento
+ * ainda `ENVIANDO`. Que o corretor não revise o próprio anexo não é regra daqui: `papeis` já barra antes de chegar
  * em `handle`, com `NAO_AUTORIZADO`.
+ *
+ * Documento do onboarding (task 106.5, E-8): com a jornada em EM_ANALISE, a aprovação decide a pré-aprovação como a
+ * conferência do corretor, e o aviso ao cliente sai depois do commit, sem desfazer a decisão se falhar; depois, a
+ * pré-análise é reavaliada (`depoisDaDecisaoNoOnboarding`).
  */
 @injectable()
 export class AprovarDocumento extends Handler<
@@ -41,6 +55,12 @@ export class AprovarDocumento extends Handler<
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly clientes: ClienteRepository,
 		private readonly acessos: AcessoDocumentoRepository,
+		private readonly preAnalises: PreAnaliseRepository,
+		private readonly jornadas: JornadaRepository,
+		private readonly processosCaixa: ProcessoCaixaRepository,
+		private readonly usuarios: UsuarioRepository,
+		private readonly processosDoCorrespondente: ProcessosDoCorrespondente,
+		private readonly aviso: AvisoDaPreAprovacao,
 	) {
 		super()
 	}
@@ -48,16 +68,14 @@ export class AprovarDocumento extends Handler<
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		const usuario = ctx.usuario as AuthenticatedUser
 
-		/**
-		 * Sem chamada a storage nem a outro serviço aqui dentro — carrega, muda o estado na
-		 * entidade e salva. A transação cobre exatamente isso, nada além.
-		 */
-		return this.withTransaction(ctx, async transaction => {
+		/** Sem chamada a storage nem a outro serviço aqui dentro: o aviso ao cliente sai depois do commit. */
+		const { situacao, decidido } = await this.withTransaction(ctx, async transaction => {
 			const { documento } = await carregarNoAlcance(
 				this.documentos,
 				this.negociacoes,
 				this.clientes,
 				this.acessos,
+				this.preAnalises,
 				input.id,
 				usuario,
 				transaction,
@@ -66,14 +84,35 @@ export class AprovarDocumento extends Handler<
 
 			documento.aprovar(usuario.id)
 			await this.documentos.save(documento, transaction)
+			const decidido = await depoisDaDecisaoNoOnboarding(
+				{
+					documentos: this.documentos,
+					negociacoes: this.negociacoes,
+					clientes: this.clientes,
+					jornadas: this.jornadas,
+					processosCaixa: this.processosCaixa,
+					preAnalises: this.preAnalises,
+					usuarios: this.usuarios,
+					processosDoCorrespondente: this.processosDoCorrespondente,
+				},
+				documento,
+				transaction,
+			)
 			await this.auditar(transaction, ctx, {
 				entidade: 'documento',
 				entidadeId: documento.id.value,
 				clienteId: documento.clienteId.value,
-				dados: { tipo: documento.tipo, situacao: documento.situacao },
+				dados: {
+					tipo: documento.tipo,
+					situacao: documento.situacao,
+					// só o documento do onboarding decide a pré-aprovação e reavalia a pré-análise (E-12)
+					...(decidido.preAnalise ? { desfecho: decidido.desfecho, preAnalise: decidido.preAnalise } : {}),
+				},
 			})
 
-			return { situacao: documento.situacao }
+			return { situacao: documento.situacao, decidido }
 		})
+		if (decidido.desfecho) await this.aviso.enviar(decidido.email, decidido.desfecho)
+		return { situacao }
 	}
 }

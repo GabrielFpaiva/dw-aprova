@@ -16,6 +16,7 @@ import { INSTANCE_REGISTRY as ESTOQUE } from '@estoque/registry'
 import { UnidadeRepository } from '@estoque/repositories'
 import { INSTANCE_REGISTRY as FINANCIAMENTO } from '@financiamento/registry'
 import { INSTANCE_REGISTRY as FOLLOWUP } from '@followup/registry'
+import { INSTANCE_REGISTRY as JORNADA } from '@jornada/registry'
 import { Negociacao } from '@negociacao/entities'
 import { INSTANCE_REGISTRY as NEGOCIACAO } from '@negociacao/registry'
 import { NegociacaoRepository } from '@negociacao/repositories'
@@ -67,6 +68,8 @@ describe('conducao · HTTP', () => {
 				DOCUMENTO,
 				EQUIPE,
 				CLIENTE,
+				// a abertura do processo reavalia a pré-análise do cliente, que lê a jornada (task 106.5)
+				JORNADA,
 			],
 		})
 		for (const entry of INSTANCE_REGISTRY.mock) {

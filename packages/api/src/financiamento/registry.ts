@@ -1,3 +1,4 @@
+import { INSTANCE_REGISTRY as PRE_ANALISE_REGISTRY } from '@pre-analise/registry'
 import type { InstanceRegistry } from '@shared/types/Registry'
 import {
 	LeitorDeSimulacaoCaixa,
@@ -72,8 +73,13 @@ const usecases: InstanceRegistry['mock'] = [
 	{ token: ListarPendencias, instance: ListarPendencias },
 	{ token: ObterMeuFinanciamento, instance: ObterMeuFinanciamento },
 ]
+/**
+ * `PreAnaliseRepository` (task 106.5) entra junto, como no `documento/registry.ts`: a abertura do processo encerra a
+ * pré-análise do cliente (`AbrirProcessoCaixa`, E-7), e quem monta o financiamento não precisa lembrar de montá-la.
+ */
 export const INSTANCE_REGISTRY: InstanceRegistry = {
 	mock: [
+		...PRE_ANALISE_REGISTRY.mock,
 		{ token: ProcessoCaixaRepository, instance: MockProcessoCaixaRepository },
 		{ token: SimulacaoRepository, instance: MockSimulacaoRepository },
 		{ token: RetornoCaixaRepository, instance: MockRetornoCaixaRepository },
@@ -81,6 +87,7 @@ export const INSTANCE_REGISTRY: InstanceRegistry = {
 		...usecases,
 	],
 	integration: [
+		...PRE_ANALISE_REGISTRY.integration,
 		{ token: ProcessoCaixaRepository, instance: DrizzleProcessoCaixaRepository },
 		{ token: SimulacaoRepository, instance: DrizzleSimulacaoRepository },
 		{ token: RetornoCaixaRepository, instance: DrizzleRetornoCaixaRepository },
@@ -89,6 +96,7 @@ export const INSTANCE_REGISTRY: InstanceRegistry = {
 		...usecases,
 	],
 	real: [
+		...PRE_ANALISE_REGISTRY.real,
 		{ token: ProcessoCaixaRepository, instance: DrizzleProcessoCaixaRepository },
 		{ token: SimulacaoRepository, instance: DrizzleSimulacaoRepository },
 		{ token: RetornoCaixaRepository, instance: DrizzleRetornoCaixaRepository },

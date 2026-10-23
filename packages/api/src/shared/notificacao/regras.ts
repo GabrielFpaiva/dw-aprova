@@ -10,13 +10,14 @@ import {
 	interesse,
 	lead,
 	negociacao,
+	preAnalise,
 	processoCaixa,
 	retornoCaixa,
 	unidade,
 	usuario,
 } from '@shared/db/drizzle/schema'
 import type { Transaction } from '@shared/types/UnitOfWork'
-import { and, eq, inArray, isNull, notInArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, notInArray } from 'drizzle-orm'
 import type { TipoNotificacao } from './enums'
 import {
 	CLIENTE_SEM_NOME,
@@ -142,9 +143,33 @@ async function negociacaoAtivaDoCliente(
 	return linha ?? null
 }
 
+async function corretorDaCarteira(clienteId: string, tx: Transaction): Promise<string | null> {
+	const [linha] = await tx
+		.select({ corretorId: cliente.corretorId })
+		.from(cliente)
+		.where(eq(cliente.id, clienteId))
+	return linha?.corretorId ?? null
+}
+
+/**
+ * O correspondente da pré-análise **aberta** do cliente (task 106.5): o que tem acesso aos documentos do onboarding
+ * enquanto não há negociação com correspondente. `null` sem pré-análise, encerrada ou órfã.
+ */
+export async function correspondenteDaPreAnaliseAberta(
+	clienteId: string,
+	tx: Transaction,
+): Promise<string | null> {
+	const [linha] = await tx
+		.select({ correspondenteId: preAnalise.correspondenteId })
+		.from(preAnalise)
+		.where(and(eq(preAnalise.clienteId, clienteId), isNull(preAnalise.encerradaEm)))
+	return linha?.correspondenteId ?? null
+}
+
 /**
  * Quem revisa documento é quem `AprovarDocumento` aceita: o correspondente da negociação e, sem
- * negociação (onboarding), o correspondente da negociação ativa do cliente (fase 1B).
+ * negociação (onboarding), o correspondente da negociação ativa do cliente (fase 1B) ou, sem ele, o da
+ * pré-análise aberta (task 106.5, E-10: o reenvio avisa quem está analisando).
  *
  * Sem correspondente, ninguém é avisado: o documento espera a sinalização "documentação anexada"
  * (fase 1D), que atribui o correspondente e o avisa da leva inteira (`processoAtribuido`). Avisar
@@ -170,7 +195,8 @@ const documentoParaRevisar: Regra = async (evento, autor, tx) => {
 
 	const correspondenteId = linha.negociacaoId
 		? linha.correspondenteId
-		: ((await negociacaoAtivaDoCliente(linha.clienteId, tx))?.correspondenteId ?? null)
+		: ((await negociacaoAtivaDoCliente(linha.clienteId, tx))?.correspondenteId ??
+			(await correspondenteDaPreAnaliseAberta(linha.clienteId, tx)))
 	if (!correspondenteId) return null
 
 	const quem =
@@ -188,8 +214,9 @@ const documentoParaRevisar: Regra = async (evento, autor, tx) => {
  * O "Solicitar correção" da C03 (`DevolverDocumento`): o motivo vira tarefa do corretor, e a tela
  * promete que ele "é avisado na hora". Vai ao corretor da negociação do documento; sem negociação
  * (onboarding), ao da negociação **ativa** do cliente — um dono só, o mesmo do acesso e da fila.
- * Sem negociação ativa não há onde reanexar: ninguém é avisado, e a devolução entra na fila quando
- * a negociação nascer. Corretor inativo passa o aviso aos Gerentes.
+ * Sem negociação ativa, o documento é da pré-análise (task 106.5, E-10): vai ao corretor da carteira, que
+ * fala com o cliente; sem corretor na carteira, ninguém é avisado (o cliente vê a devolução no app).
+ * Corretor inativo passa o aviso aos Gerentes.
  *
  * O `alvo` é o cliente, não o documento: o corretor vê a correção na B09 (documentos do cliente) e
  * na B08, e não abre documento solto.
@@ -214,7 +241,8 @@ const documentoDevolvido: Regra = async (evento, _autor, tx) => {
 
 	const corretorId = linha.negociacaoId
 		? linha.corretorDaNegociacao
-		: ((await negociacaoAtivaDoCliente(linha.clienteId, tx))?.corretorId ?? null)
+		: ((await negociacaoAtivaDoCliente(linha.clienteId, tx))?.corretorId ??
+			(await corretorDaCarteira(linha.clienteId, tx)))
 	if (!corretorId) return null
 
 	return {
@@ -734,7 +762,8 @@ export interface AvisadoDaCorrecao {
 
 /**
  * Quem recebe o aviso da correção a pedido do titular (P.O., 5.2): o correspondente **e** o corretor
- * da negociação ativa, os que estiverem ativos. Nenhum dos dois disponível, vai aos
+ * da negociação ativa, os que estiverem ativos; sem correspondente na negociação, o da pré-análise aberta, e
+ * sem negociação, só ele (task 106.5, `corretorId` nulo). Nenhum disponível, vai aos
  * Gerentes. Quem corrigiu não é avisado da própria ação — sai da lista aqui, e não só na derivação,
  * porque o usecase grava no histórico do pedido quem foi avisado de fato.
  *
@@ -742,7 +771,7 @@ export interface AvisadoDaCorrecao {
  * regra só lê de `dados` o que ele decidiu.
  */
 export async function avisadosDaCorrecao(
-	negociacao: { correspondenteId: string | null; corretorId: string },
+	negociacao: { correspondenteId: string | null; corretorId: string | null },
 	autorId: string,
 	tx: Transaction,
 ): Promise<AvisadoDaCorrecao[]> {
@@ -934,6 +963,66 @@ const saidaComDestino: Regra = async (evento, _autor, tx) => {
 	return avisoDeCarteira(destinoId, quemSaiu.nome, null)
 }
 
+/** A troca da pré-análise como a trilha grava (`TROCA_DA_PRE_ANALISE` em `shared/auditoria/acoes.ts`). */
+interface TrocaDaPreAnaliseNaTrilha {
+	correspondenteAntes: string | null
+	correspondenteDepois: string | null
+	ficouOrfa?: true
+}
+
+/**
+ * Os avisos da pré-análise que a ação reavaliou (task 106.5, E-10), lidos da troca nos `dados`:
+ *
+ * - **troca** (o acesso passou a um correspondente que não o tinha, inclusive a reabertura com o mesmo): avisa o
+ *   novo, e o aviso abre o documento do onboarding que espera há mais tempo (a C03). Sem documento aguardando, a
+ *   pré-análise não estaria aberta: nada a avisar;
+ * - o resto (a repetição sem `preAnalise`, a reavaliação sem troca, o encerramento e a órfã, nova ou não): nada.
+ *   O aviso aos Gerentes da órfã nova (`ficouOrfa`, E-3b) chega com a atribuição (task 106.5, PR 2): sem ela o
+ *   aviso mandaria atribuir o que ainda não dá para atribuir. A trilha segue gravando `ficouOrfa`.
+ */
+async function avisosDaPreAnalise(evento: EventoPendente, tx: Transaction): Promise<Aviso[]> {
+	const troca = (evento.dados as { preAnalise?: TrocaDaPreAnaliseNaTrilha }).preAnalise
+	if (!troca || !evento.clienteId) return []
+	const novo = troca.correspondenteDepois
+	if (novo === null || novo === troca.correspondenteAntes) return []
+	const [aguardando] = await tx
+		.select({ id: documento.id })
+		.from(documento)
+		.where(
+			and(
+				eq(documento.clienteId, evento.clienteId),
+				isNull(documento.negociacaoId),
+				eq(documento.origem, 'APP'),
+				eq(documento.situacao, 'AGUARDANDO_REVISAO'),
+			),
+		)
+		.orderBy(asc(documento.createdAt), asc(documento.id))
+		.limit(1)
+	if (!aguardando) return []
+	return [
+		{
+			tipo: 'DOCUMENTO_PARA_REVISAR',
+			titulo: 'Pré-análise para você',
+			descricao: `${await nomeDoCliente(evento.clienteId, tx)} mandou os documentos pelo app: analise antes da negociação`,
+			destinatarios: [novo],
+			alvo: { entidade: 'documento', entidadeId: aguardando.id },
+		},
+	]
+}
+
+/**
+ * A regra da ação mais os avisos da pré-análise que ela reavaliou. A da ação vem primeiro: a derivação dá a cada
+ * pessoa só o primeiro aviso do evento, e o reenvio que reabre com o mesmo correspondente chega a ele uma vez, pelo
+ * documento reenviado (C-E15).
+ */
+const comAvisosDaPreAnalise =
+	(daAcao?: Regra): Regra =>
+	async (evento, autor, tx) => {
+		const primeiro = daAcao ? await daAcao(evento, autor, tx) : null
+		const antes: readonly Aviso[] = primeiro === null ? [] : 'tipo' in primeiro ? [primeiro] : primeiro
+		return [...antes, ...(await avisosDaPreAnalise(evento, tx))]
+	}
+
 /**
  * As ações que avisam alguém, pelo `name` do usecase. Ação fora deste mapa não notifica. Os dois
  * sinais das rotinas periódicas (parte 3) entram pelo mesmo caminho.
@@ -941,7 +1030,15 @@ const saidaComDestino: Regra = async (evento, _autor, tx) => {
 export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	corrigir_dados_do_titular: avisoDeCorrecao,
 	confirmar_anexo: documentoParaRevisar,
-	confirmar_documento_do_onboarding: documentoParaRevisar,
+	// o reenvio avisa quem revisa; a reavaliação da pré-análise (task 106.5) avisa a troca e a órfã, depois
+	confirmar_documento_do_onboarding: comAvisosDaPreAnalise(documentoParaRevisar),
+	// as escritas que reavaliam a pré-análise (task 106.5, E-10): só a troca e a órfã nova avisam
+	enviar_para_analise: comAvisosDaPreAnalise(),
+	conferir_documento_da_pre_aprovacao: comAvisosDaPreAnalise(),
+	devolver_documento_da_pre_aprovacao: comAvisosDaPreAnalise(),
+	recusar_pre_aprovacao: comAvisosDaPreAnalise(),
+	liberar_pre_aprovacao_recusada: comAvisosDaPreAnalise(),
+	aplicar_decisao_da_identidade: comAvisosDaPreAnalise(),
 	// o envio da leva pelo app (task 31): avisa como o anexo do Hub
 	confirmar_documento_da_leva: documentoParaRevisar,
 	devolver_documento: documentoDevolvido,
@@ -958,7 +1055,7 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	avisar_desistencia: desistenciaAvisada,
 	manter_venda: vendaMantida,
 	cancelar_negociacao: negociacaoCancelada,
-	sinalizar_documentacao_anexada: processoAtribuido,
+	sinalizar_documentacao_anexada: comAvisosDaPreAnalise(processoAtribuido),
 	sinalizar_processo_parado: processoParado,
 	sinalizar_cliente_sem_contato: clienteSemContato,
 	avisar_follow_up_do_dia: followUpDoDia,
@@ -966,5 +1063,7 @@ export const REGRAS_POR_ACAO: Partial<Record<AcaoAuditada, Regra>> = {
 	enviar_lead: leadEnviado,
 	transferir_carteira: carteiraRecebida,
 	redistribuir_processos: processosRecebidos,
+	// a saída do correspondente (desativar_usuario, editar_permissoes) deixa as pré-análises dele órfãs (task 106.5,
+	// E-11), e a trilha grava `preAnalisesOrfas`; o aviso aos Gerentes chega com a atribuição (task 106.5, PR 2)
 	desativar_usuario: saidaComDestino,
 }

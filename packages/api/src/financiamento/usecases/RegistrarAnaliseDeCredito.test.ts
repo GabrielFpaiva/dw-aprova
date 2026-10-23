@@ -3,19 +3,18 @@ import { beforeEach, describe, expect, it } from 'bun:test'
 import { MockClienteRepository } from '@cliente/repositories'
 import { TipoDocumento } from '@documento/enums'
 import { MockDocumentoRepository } from '@documento/repositories'
-import { MockUnidadeRepository } from '@estoque/repositories'
 import { EstadoDoFollowUp, MotivoDoFollowUp } from '@followup/enums'
 import { diaNoNegocio, somarDias } from '@followup/objects'
 import { MockFollowUpRepository } from '@followup/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
-import { AvancarEtapa } from '@negociacao/usecases'
 import { Papel } from '@shared/auth'
 import { MockDocumentoStorage } from '@shared/storage'
 import { eventosDe, truncar } from '@test/support'
 import { erroDe } from '@test/support/erro'
 import {
+	abrirProcessoCom,
 	anexarPrimeiraLevaEm,
 	comRendaFormal,
 	documentoAprovado,
@@ -25,7 +24,7 @@ import {
 } from '@test/support/financiamento'
 import { EtapaProcesso as E, ResultadoAnaliseCredito as R } from '../enums'
 import { MockProcessoCaixaRepository, MockSimulacaoRepository } from '../repositories'
-import { AbrirProcessoCaixa, RegistrarAnaliseDeCredito, RegistrarSimulacao } from './index'
+import { RegistrarAnaliseDeCredito, RegistrarSimulacao } from './index'
 
 const id = () => crypto.randomUUID()
 const correspondente = { usuario: { id: id(), email: 'c@dw.com', papel: Papel.CORRESPONDENTE } }
@@ -69,12 +68,7 @@ describe('financiamento · RegistrarAnaliseDeCredito', () => {
 		await anexarPrimeiraLevaEm(ds, n.clienteId.value, n.id.value)
 	})
 	const abrir = async () =>
-		(
-			await new AbrirProcessoCaixa(ps, ns, new AvancarEtapa(ns, new MockUnidadeRepository())).execute(
-				{ negociacaoId: n.id.value },
-				correspondente,
-			)
-		).id
+		(await abrirProcessoCom(ps, ns).execute({ negociacaoId: n.id.value }, correspondente)).id
 	const registrar = (
 		processoId: string,
 		resultado: string,

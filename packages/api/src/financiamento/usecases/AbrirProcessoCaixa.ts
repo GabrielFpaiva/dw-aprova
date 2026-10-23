@@ -1,9 +1,18 @@
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { DocumentoRepository } from '@documento/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProcessosDoCorrespondente, UsuarioRepository } from '@equipe/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { JornadaRepository } from '@jornada/repositories'
 import { EtapaNegociacao } from '@negociacao/enums'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { NegociacaoRepository } from '@negociacao/repositories'
 // biome-ignore lint/style/useImportType: token de DI em runtime
 import { AvancarEtapa } from '@negociacao/usecases'
 import { carregarNegociacaoNoAlcance } from '@negociacao/usecases/AvancarEtapa'
+import { reavaliarPreAnalise, type TrocaNaTrilha, trocaNaTrilha } from '@pre-analise/objects'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { PreAnaliseRepository } from '@pre-analise/repositories'
 import { Papel } from '@shared/auth'
 import type { Id } from '@shared/objects'
 import { BaseError } from '@shared/types/BaseError'
@@ -36,6 +45,12 @@ function exigirCorrespondente(atual: Id | null, escolhido: string | null): void 
 const Input = z.object({ negociacaoId: z.uuid() })
 const Output = IdOutput
 
+/** O processo aberto e a troca da pré-análise que a abertura encerrou (task 106.5). */
+export interface Aberto {
+	id: string
+	preAnalise: TrocaNaTrilha
+}
+
 /**
  * O processo nasce. Corretor e correspondente abrem (decisão 9 da spec
  * `2026-09-23-hub-sem-admin-design.md`); o administrador geral saiu na fase 1D.
@@ -60,12 +75,18 @@ export class AbrirProcessoCaixa extends Handler<typeof Input, typeof Output> {
 		private readonly processos: ProcessoCaixaRepository,
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly avancarEtapa: AvancarEtapa,
+		private readonly documentos: DocumentoRepository,
+		private readonly jornadas: JornadaRepository,
+		private readonly preAnalises: PreAnaliseRepository,
+		private readonly usuarios: UsuarioRepository,
+		private readonly processosDoCorrespondente: ProcessosDoCorrespondente,
 	) {
 		super()
 	}
 	protected async handle(input: this['input'], ctx: ExecutionContext): Promise<this['output']> {
 		if (ctx.usuario?.papel === Papel.CORRETOR) throw new BaseError<ApplicationErrors>('USE_A_SINALIZACAO')
-		return this.abrir(input.negociacaoId, ctx, null)
+		const { id } = await this.abrir(input.negociacaoId, ctx, null)
+		return { id }
 	}
 
 	/**
@@ -80,13 +101,15 @@ export class AbrirProcessoCaixa extends Handler<typeof Input, typeof Output> {
 	 *
 	 * Não passa pelo `execute`: o papel é conferido aqui, como em `AvancarEtapa.peloFinanciamento`,
 	 * e a auditoria conta na execução de quem chamou, pelo `ctx` repassado.
+	 *
+	 * Devolve também a troca da pré-análise que a abertura encerrou (task 106.5), para a trilha da sinalização (E-12).
 	 */
 	async naSinalizacao(
 		negociacaoId: string,
 		correspondenteId: string,
 		ctx: ExecutionContext,
 		substitui: string | null = null,
-	): Promise<this['output']> {
+	): Promise<Aberto> {
 		if (!ctx.usuario) throw new BaseError('NAO_AUTENTICADO')
 		if (ctx.usuario.papel !== Papel.CORRETOR) throw new BaseError('NAO_AUTORIZADO')
 		return this.abrir(negociacaoId, ctx, correspondenteId, substitui)
@@ -97,7 +120,7 @@ export class AbrirProcessoCaixa extends Handler<typeof Input, typeof Output> {
 		ctx: ExecutionContext,
 		correspondenteEscolhido: string | null,
 		substitui: string | null = null,
-	): Promise<this['output']> {
+	): Promise<Aberto> {
 		return this.withTransaction(ctx, async tx => {
 			const contexto = { ...ctx, tx }
 			const n = await carregarNegociacaoNoAlcance(this.negociacoes, negociacaoId, ctx.usuario!, tx)
@@ -132,14 +155,34 @@ export class AbrirProcessoCaixa extends Handler<typeof Input, typeof Output> {
 					EtapaNegociacao.FINANCIAMENTO_EM_ANDAMENTO,
 					contexto,
 				)
+			/**
+			 * O processo aberto encerra a pré-análise do cliente (task 106.5, E-4, E-7): a análise segue no processo. A
+			 * `pre_analise` é a última trava, depois do processo e da negociação. Com o processo vivo o predicado é falso,
+			 * então a reavaliação só encerra ou não faz nada: nunca escolhe, e não lê `usuario` depois da negociação (a
+			 * saída do correspondente trava `usuario` e depois a negociação; ler na ordem inversa fecharia o ciclo).
+			 */
+			const troca = await reavaliarPreAnalise(
+				{
+					documentos: this.documentos,
+					negociacoes: this.negociacoes,
+					processosCaixa: this.processos,
+					jornadas: this.jornadas,
+					preAnalises: this.preAnalises,
+					usuarios: this.usuarios,
+					processosDoCorrespondente: this.processosDoCorrespondente,
+				},
+				n.clienteId.value,
+				tx,
+			)
 			// O `avancar_etapa` da negociação, quando houver, é gravado pelo `AvancarEtapa`, na mesma transação.
 			await this.auditar(tx, ctx, {
 				entidade: 'processo_caixa',
 				entidadeId: p.id.value,
 				clienteId: n.clienteId.value,
-				dados: { etapa: p.etapa },
+				// quem perdeu o acesso da pré-análise que a abertura encerrou (E-12, LGPD), como na recusa
+				dados: { etapa: p.etapa, preAnalise: trocaNaTrilha(troca) },
 			})
-			return { id: p.id.value }
+			return { id: p.id.value, preAnalise: trocaNaTrilha(troca) }
 		})
 	}
 }

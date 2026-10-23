@@ -7,6 +7,8 @@ import { alcanca, type ContextoDoDocumento, type MotivoDeAcesso } from '@documen
 import { AcessoDocumentoRepository, DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { PreAnaliseRepository } from '@pre-analise/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { BaseError } from '@shared/types/BaseError'
 import type { Transaction } from '@shared/types/UnitOfWork'
@@ -31,6 +33,7 @@ export async function carregarNoAlcance(
 	negociacoes: NegociacaoRepository,
 	clientes: ClienteRepository,
 	acessos: AcessoDocumentoRepository,
+	preAnalises: PreAnaliseRepository,
 	id: string,
 	usuario: AuthenticatedUser,
 	tx?: Transaction,
@@ -53,6 +56,7 @@ export async function carregarNoAlcance(
 	const contexto = await contextoDoDocumento(
 		negociacoes,
 		acessos,
+		preAnalises,
 		documento,
 		cliente?.corretorId?.value ?? null,
 		usuario.id,
@@ -84,6 +88,7 @@ export async function carregarNoAlcance(
 export async function contextoDoDocumento(
 	negociacoes: NegociacaoRepository,
 	acessos: AcessoDocumentoRepository,
+	preAnalises: PreAnaliseRepository,
 	documento: Documento,
 	corretorDaCarteiraId: string | null,
 	usuarioId: string,
@@ -102,6 +107,14 @@ export async function contextoDoDocumento(
 		? null
 		: await negociacoes.findAtivaDoCliente(documento.clienteId.value, tx)
 
+	/**
+	 * A pré-análise do cliente (task 106.5) só alcança documento do onboarding, e só enquanto aberta: encerrada, ela
+	 * guarda o último correspondente (para reabrir com ele), e esse não alcança nada.
+	 */
+	const preAnalise = documento.negociacaoId
+		? null
+		: await preAnalises.findDoCliente(documento.clienteId.value, tx)
+
 	const temConcessaoViva = negociacao
 		? await acessos.temConcessaoViva(negociacao.id.value, usuarioId, new Date(), tx)
 		: false
@@ -114,6 +127,7 @@ export async function contextoDoDocumento(
 		corretorDaCarteiraId,
 		corretorDoClienteId: ativaDoCliente?.corretorId.value ?? null,
 		correspondenteDoClienteId: ativaDoCliente?.correspondenteId?.value ?? null,
+		correspondenteDaPreAnaliseId: preAnalise?.aberta ? preAnalise.correspondenteId : null,
 		temConcessaoViva,
 	}
 }

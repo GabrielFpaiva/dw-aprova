@@ -13,6 +13,7 @@ import {
 	followUp,
 	jornada,
 	negociacao as negociacaoTabela,
+	preAnalise,
 } from '@shared/db/drizzle/schema'
 import {
 	ADMIN_ID,
@@ -371,6 +372,218 @@ describe('LeiturasDaCopia · tudo do titular, e só dele', () => {
 
 		expect(dados?.documentos[0]).toMatchObject({ tipo: 'PERSONALIZADO', nome: 'Declaração do empregador' })
 		expect(dados?.acessosAosDocumentos[0]?.documento).toBe('Declaração do empregador')
+	})
+
+	/**
+	 * Task 106.5, E-12: a pré-análise dá ao correspondente acesso aos documentos do onboarding. A cópia o lista com
+	 * as concessões de acesso: a aberta sem prazo, a encerrada até quando encerrou. A pré-análise que nasceu órfã não
+	 * deu acesso a ninguém; a que ficou órfã pela saída lista quem saiu (o teste "aberta com X, X sai (órfã)", abaixo).
+	 */
+	it('lista o correspondente da pré-análise entre quem ganhou acesso aos documentos', async () => {
+		const aberta = await criarCliente({ nome: 'Titular da pré-análise' })
+		await db.insert(preAnalise).values({
+			id: randomUUID(),
+			clienteId: aberta.id,
+			correspondenteId: CORRESPONDENTE_ID,
+			abertaEm: new Date('2026-10-20T12:00:00Z'),
+		})
+		const encerrada = await criarCliente({ nome: 'Titular da encerrada' })
+		await db.insert(preAnalise).values({
+			id: randomUUID(),
+			clienteId: encerrada.id,
+			correspondenteId: CORRESPONDENTE_ID,
+			abertaEm: new Date('2026-10-20T12:00:00Z'),
+			encerradaEm: new Date('2026-10-21T12:00:00Z'),
+		})
+		const orfa = await criarCliente({ nome: 'Titular da órfã' })
+		await db
+			.insert(preAnalise)
+			.values({ id: randomUUID(), clienteId: orfa.id, correspondenteId: null, abertaEm: new Date() })
+
+		const motivo = 'Pré-análise dos documentos enviados pelo app'
+		expect((await leituras.dadosDoTitular(doCliente(aberta.id)))?.concessoesDeAcesso).toEqual([
+			{ quem: 'Correspondente de Teste', motivo, ate: null },
+		])
+		expect((await leituras.dadosDoTitular(doCliente(encerrada.id)))?.concessoesDeAcesso).toEqual([
+			{ quem: 'Correspondente de Teste', motivo, ate: new Date('2026-10-21T12:00:00Z') },
+		])
+		expect((await leituras.dadosDoTitular(doCliente(orfa.id)))?.concessoesDeAcesso).toEqual([])
+	})
+
+	/**
+	 * Revisão da branch da task 106.5 (LGPD): a linha da pré-análise é uma por cliente e se sobrescreve. Quem teve o
+	 * acesso antes de uma troca sai dos eventos de auditoria do cliente (`dados.preAnalise`) e da saída do
+	 * correspondente (`preAnalisesOrfas`), com o fim do acesso. O "Outro Corretor" faz o papel do segundo correspondente.
+	 */
+	describe('quem teve o acesso pela pré-análise antes de a linha mudar', () => {
+		const motivo = 'Pré-análise dos documentos enviados pelo app'
+		const t = (dia: number) => new Date(`2026-10-${dia}T12:00:00Z`)
+		const troca = (antes: string | null, depois: string | null) => ({
+			preAnalise: { correspondenteAntes: antes, correspondenteDepois: depois },
+		})
+
+		it('aberta com X, X sai (órfã), atribuída a Y: X e Y na cópia, e a saída de X não vaza a outro cliente', async () => {
+			const c = await criarCliente({ nome: 'Titular da troca' })
+			const vizinho = await criarCliente({ nome: 'Titular vizinho' })
+			const terceiro = await criarCliente({ nome: 'Titular de fora da saída' })
+			// a perda do terceiro, num evento dele: não entra na cópia de C
+			await criarEvento({
+				acao: 'recusar_pre_aprovacao',
+				clienteId: terceiro.id,
+				em: t(13),
+				dados: { motivo: 'renda', ...troca(CORRESPONDENTE_ID, null) },
+			})
+			await criarEvento({
+				acao: 'enviar_para_analise',
+				clienteId: c.id,
+				em: t(10),
+				dados: { repetida: false, ...troca(null, CORRESPONDENTE_ID) },
+			})
+			await criarEvento({
+				acao: 'desativar_usuario',
+				entidade: 'usuario',
+				entidadeId: CORRESPONDENTE_ID,
+				clienteId: null,
+				em: t(11),
+				dados: { ativo: false, preAnalisesOrfas: [c.id, vizinho.id] },
+			})
+			await criarEvento({
+				acao: 'confirmar_documento_do_onboarding',
+				clienteId: c.id,
+				em: t(12),
+				dados: { tipo: 'RG_CPF', situacao: 'ENVIADO', retomada: false, ...troca(null, OUTRO_CORRETOR) },
+			})
+			await db
+				.insert(preAnalise)
+				.values({ id: randomUUID(), clienteId: c.id, correspondenteId: OUTRO_CORRETOR, abertaEm: t(10) })
+
+			expect((await leituras.dadosDoTitular(doCliente(c.id)))?.concessoesDeAcesso).toEqual([
+				{ quem: 'Correspondente de Teste', motivo, ate: t(11) },
+				{ quem: 'Outro Corretor', motivo, ate: null },
+			])
+			// o vizinho está na mesma saída: perdeu o X nela, e não leva o Y de C
+			expect((await leituras.dadosDoTitular(doCliente(vizinho.id)))?.concessoesDeAcesso).toEqual([
+				{ quem: 'Correspondente de Teste', motivo, ate: t(11) },
+			])
+			// o terceiro não está na lista da saída: só a perda do evento dele
+			expect((await leituras.dadosDoTitular(doCliente(terceiro.id)))?.concessoesDeAcesso).toEqual([
+				{ quem: 'Correspondente de Teste', motivo, ate: t(13) },
+			])
+		})
+
+		it('encerrada com X, reaberta órfã e encerrada órfã: X na cópia, e a linha sem correspondente não esconde a trilha', async () => {
+			const c = await criarCliente({ nome: 'Titular da órfã encerrada' })
+			await criarEvento({
+				acao: 'enviar_para_analise',
+				clienteId: c.id,
+				em: t(10),
+				dados: { repetida: false, ...troca(null, CORRESPONDENTE_ID) },
+			})
+			await criarEvento({
+				acao: 'recusar_pre_aprovacao',
+				clienteId: c.id,
+				em: t(11),
+				dados: { motivo: 'renda', ...troca(CORRESPONDENTE_ID, null) },
+			})
+			await criarEvento({
+				acao: 'liberar_pre_aprovacao_recusada',
+				clienteId: c.id,
+				em: t(12),
+				dados: {
+					motivo: 'conversou',
+					preAnalise: { correspondenteAntes: null, correspondenteDepois: null, ficouOrfa: true },
+				},
+			})
+			await criarEvento({
+				acao: 'abrir_processo_caixa',
+				clienteId: c.id,
+				em: t(13),
+				dados: { etapa: 'DOCUMENTOS_RECEBIDOS', ...troca(null, null) },
+			})
+			// a reabertura com a hora da API (`aberta_em`) no mesmo instante da perda de X, que tem a hora do banco
+			// (`em`): o evento de X não é o encerramento desta linha, que não tem correspondente
+			await db.insert(preAnalise).values({
+				id: randomUUID(),
+				clienteId: c.id,
+				correspondenteId: null,
+				abertaEm: t(11),
+				encerradaEm: t(13),
+			})
+
+			expect((await leituras.dadosDoTitular(doCliente(c.id)))?.concessoesDeAcesso).toEqual([
+				{ quem: 'Correspondente de Teste', motivo, ate: t(11) },
+			])
+		})
+
+		it('encerrada com X e reaberta com Y: X e Y na cópia', async () => {
+			const c = await criarCliente({ nome: 'Titular da reabertura' })
+			await criarEvento({
+				acao: 'enviar_para_analise',
+				clienteId: c.id,
+				em: t(10),
+				dados: { repetida: false, ...troca(null, CORRESPONDENTE_ID) },
+			})
+			await criarEvento({
+				acao: 'recusar_pre_aprovacao',
+				clienteId: c.id,
+				em: t(11),
+				dados: { motivo: 'renda', ...troca(CORRESPONDENTE_ID, null) },
+			})
+			await criarEvento({
+				acao: 'liberar_pre_aprovacao_recusada',
+				clienteId: c.id,
+				em: t(12),
+				dados: { motivo: 'conversou', ...troca(null, OUTRO_CORRETOR) },
+			})
+			await db
+				.insert(preAnalise)
+				.values({ id: randomUUID(), clienteId: c.id, correspondenteId: OUTRO_CORRETOR, abertaEm: t(12) })
+
+			expect((await leituras.dadosDoTitular(doCliente(c.id)))?.concessoesDeAcesso).toEqual([
+				{ quem: 'Correspondente de Teste', motivo, ate: t(11) },
+				{ quem: 'Outro Corretor', motivo, ate: null },
+			])
+		})
+
+		it('encerrada com X, reaberta com X e encerrada de novo: dois períodos de X, sem repetir o último', async () => {
+			const c = await criarCliente({ nome: 'Titular de duas aberturas' })
+			await criarEvento({
+				acao: 'enviar_para_analise',
+				clienteId: c.id,
+				em: t(10),
+				dados: { repetida: false, ...troca(null, CORRESPONDENTE_ID) },
+			})
+			await criarEvento({
+				acao: 'recusar_pre_aprovacao',
+				clienteId: c.id,
+				em: t(11),
+				dados: { motivo: 'renda', ...troca(CORRESPONDENTE_ID, null) },
+			})
+			await criarEvento({
+				acao: 'liberar_pre_aprovacao_recusada',
+				clienteId: c.id,
+				em: t(12),
+				dados: { motivo: 'conversou', ...troca(null, CORRESPONDENTE_ID) },
+			})
+			await criarEvento({
+				acao: 'abrir_processo_caixa',
+				clienteId: c.id,
+				em: t(13),
+				dados: { etapa: 'DOCUMENTOS_RECEBIDOS', ...troca(CORRESPONDENTE_ID, null) },
+			})
+			await db.insert(preAnalise).values({
+				id: randomUUID(),
+				clienteId: c.id,
+				correspondenteId: CORRESPONDENTE_ID,
+				abertaEm: t(12),
+				encerradaEm: t(13),
+			})
+
+			expect((await leituras.dadosDoTitular(doCliente(c.id)))?.concessoesDeAcesso).toEqual([
+				{ quem: 'Correspondente de Teste', motivo, ate: t(11) },
+				{ quem: 'Correspondente de Teste', motivo, ate: t(13) },
+			])
+		})
 	})
 
 	it('seção vazia é lista vazia, e cliente que não existe é null', async () => {

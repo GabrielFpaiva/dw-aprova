@@ -603,6 +603,76 @@ describe('hub · detalhe de um evento da auditoria (A12.1)', () => {
 		).toEqual(['Em negociação', 'Não', '—', '—', '12', 'Um, Dois'])
 	})
 
+	/** Task 106.5, E-12: quem tinha e quem ficou com o acesso da pré-análise, em português e não em JSON. */
+	it('a troca da pré-análise se lê pelo acesso: dado, encerrado, trocado, mantido e órfã', () => {
+		const X = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+		const Y = '4e8f1a53-7c2d-4b96-8a10-3f5e9c4d6b71'
+		const ler = (preAnalise: Record<string, unknown>) =>
+			paresDoEvento({ entidade: 'jornada', dados: { preAnalise } })[0]
+		expect(ler({ correspondenteAntes: null, correspondenteDepois: X })).toEqual({
+			rotulo: 'Pré-análise',
+			valor: 'acesso dado a 3f1a9c62…',
+			inteiro: X,
+		})
+		expect(ler({ correspondenteAntes: X, correspondenteDepois: null })).toEqual({
+			rotulo: 'Pré-análise',
+			valor: 'acesso de 3f1a9c62… encerrado',
+			inteiro: X,
+		})
+		expect(ler({ correspondenteAntes: X, correspondenteDepois: Y })).toEqual({
+			rotulo: 'Pré-análise',
+			valor: 'acesso passou de 3f1a9c62… para 4e8f1a53…',
+			inteiro: `${X} → ${Y}`,
+		})
+		expect(ler({ correspondenteAntes: X, correspondenteDepois: X })).toEqual({
+			rotulo: 'Pré-análise',
+			valor: 'segue com 3f1a9c62…',
+			inteiro: X,
+		})
+		expect(ler({ correspondenteAntes: null, correspondenteDepois: null })).toEqual({
+			rotulo: 'Pré-análise',
+			valor: 'sem correspondente com acesso',
+		})
+		expect(ler({ correspondenteAntes: null, correspondenteDepois: null, ficouOrfa: true })).toEqual({
+			rotulo: 'Pré-análise',
+			valor: 'ficou sem correspondente',
+		})
+		expect(paresDoEvento({ entidade: 'usuario', dados: { preAnalisesOrfas: [X] } })[0]?.rotulo).toBe(
+			'Pré-análises sem correspondente (clientes)',
+		)
+	})
+
+	it('a decisão do correspondente no onboarding mostra o desfecho e a troca da pré-análise (A12)', () => {
+		const X = '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731'
+		expect(
+			paresDoEvento({
+				entidade: 'documento',
+				dados: {
+					tipo: 'RG_CPF',
+					situacao: 'APROVADO',
+					desfecho: 'APROVADA',
+					preAnalise: { correspondenteAntes: X, correspondenteDepois: null },
+				},
+			}).map(p => [p.rotulo, p.valor]),
+		).toEqual([
+			['Tipo', 'Rg cpf'],
+			['Situação', 'Aprovado'],
+			['Desfecho', 'APROVADA'],
+			['Pré-análise', 'acesso de 3f1a9c62… encerrado'],
+		])
+	})
+
+	it('a saída do correspondente diz quantas pré-análises ficaram sem correspondente', () => {
+		const sair = (acao: string, dados: Record<string, unknown>) =>
+			alvoDoEvento(evento(acao, dados, null, 'usuario'))
+		expect(sair('desativar_usuario', { ativo: false, preAnalisesOrfas: ['c1'] })).toBe(
+			'1 pré-análise ficou sem correspondente',
+		)
+		expect(
+			sair('editar_permissoes', { de: 'CORRESPONDENTE', para: 'CORRETOR', preAnalisesOrfas: ['c1', 'c2'] }),
+		).toBe('Correspondente → Corretor · 2 pré-análises ficaram sem correspondente')
+	})
+
 	it('id cru sai encurtado, com o inteiro à parte para quem precisa', () => {
 		expect(
 			paresDoEvento({ entidade: 'usuario', dados: { destinoId: '3f1a9c62-5b7e-4a2d-9c11-8de4f0a6b731' } }),

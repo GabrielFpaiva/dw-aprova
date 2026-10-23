@@ -7,7 +7,8 @@ import {
 	ProcessosDoCorrespondente,
 	UsuarioRepository,
 } from '@equipe/repositories'
-import { EscolherCorrespondente } from '@equipe/usecases'
+import { EscolherCorrespondente, escolherCorrespondente } from '@equipe/usecases'
+import { PreAnaliseRepository } from '@pre-analise/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import type { BaseError } from '@shared/types/BaseError'
@@ -127,6 +128,48 @@ describe('EscolherCorrespondente', () => {
 		const { error } = await tryCatchAsync(() => escolher.execute({}, corretor()))
 
 		expect((error as BaseError).code).toBe('SEM_CORRESPONDENTE_DISPONIVEL')
+	})
+
+	describe('a função extraída (task 106.5, E-5)', () => {
+		const repos = () => ({
+			usuarios,
+			processos,
+			preAnalises: testBed.resolve<PreAnaliseRepository>(PreAnaliseRepository),
+		})
+
+		it('dá o mesmo resultado que o Handler, sem passar pela sessão', async () => {
+			const carregado = await criar('carregado')
+			const leve = await criar('leve')
+			await criar('indisponivel', u => u.definirDisponibilidade(false))
+			processos.semear('p1', carregado.id.value)
+
+			const doHandler = (await escolher.execute({}, corretor())).correspondenteId
+			const daFuncao = await escolherCorrespondente(repos())
+
+			expect(doHandler).toBe(leve.id.value)
+			expect(daFuncao).toBe(doHandler)
+		})
+
+		it('sem ninguém disponível devolve null, onde o Handler responde SEM_CORRESPONDENTE_DISPONIVEL', async () => {
+			await criar('inativo', u => u.desativar())
+
+			const { error } = await tryCatchAsync(() => escolher.execute({}, corretor()))
+
+			expect((error as BaseError).code).toBe('SEM_CORRESPONDENTE_DISPONIVEL')
+			expect(await escolherCorrespondente(repos())).toBeNull()
+		})
+
+		it('a carga injetada substitui a carga padrão (processos e pré-análises)', async () => {
+			const a = await criar('a')
+			const b = await criar('b')
+			processos.semear('p1', b.id.value)
+
+			const escolhido = await escolherCorrespondente(repos(), {
+				contarCarga: async ids => new Map(ids.map(id => [id, id === a.id.value ? 5 : 0])),
+			})
+
+			expect(escolhido).toBe(b.id.value)
+		})
 	})
 
 	it('exige sessão: quem chama é o usecase da negociação, com o ctx dele', async () => {

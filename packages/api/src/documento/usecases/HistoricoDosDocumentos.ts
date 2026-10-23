@@ -14,6 +14,8 @@ import { alcanca, chaveDoPareamento, ehAcesso, eventoDoHistorico, vagasDoHistori
 import { AcessoDocumentoRepository, DocumentoRepository, TrilhaDosDocumentos } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { PreAnaliseRepository } from '@pre-analise/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
 import { BaseError } from '@shared/types/BaseError'
@@ -89,6 +91,7 @@ export class HistoricoDosDocumentos extends Handler<
 		private readonly negociacoes: NegociacaoRepository,
 		private readonly acessos: AcessoDocumentoRepository,
 		private readonly trilha: TrilhaDosDocumentos,
+		private readonly preAnalises: PreAnaliseRepository,
 	) {
 		super()
 	}
@@ -111,6 +114,7 @@ export class HistoricoDosDocumentos extends Handler<
 			const contexto = await contextoDoDocumento(
 				this.negociacoes,
 				this.acessos,
+				this.preAnalises,
 				documento,
 				cliente.corretorId?.value ?? null,
 				usuario.id,

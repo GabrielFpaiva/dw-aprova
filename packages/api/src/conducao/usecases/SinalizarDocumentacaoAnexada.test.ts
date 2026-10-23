@@ -14,10 +14,13 @@ import { MockUnidadeRepository } from '@estoque/repositories'
 import { EtapaProcesso } from '@financiamento/enums'
 import { MockProcessoCaixaRepository } from '@financiamento/repositories'
 import { AbrirProcessoCaixa } from '@financiamento/usecases'
+import { MockJornadaRepository } from '@jornada/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { EtapaNegociacao } from '@negociacao/enums'
 import { MockNegociacaoRepository } from '@negociacao/repositories'
 import { AvancarEtapa } from '@negociacao/usecases'
+import { PreAnalise } from '@pre-analise/entities'
+import { MockPreAnaliseRepository } from '@pre-analise/repositories'
 import { Papel } from '@shared/auth/Papel'
 import type { BaseError } from '@shared/types/BaseError'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -33,6 +36,7 @@ import { erroDe } from '@test/support/erro'
 import { SinalizarDocumentacaoAnexada } from './SinalizarDocumentacaoAnexada'
 
 const JA_ATRIBUIDO = '6b3d9f27-1a4c-4e85-9c02-7f5a8d3e1b64'
+const DA_PRE_ANALISE = '5c8e1f40-2b9d-4a76-8e13-9d4f6a2c7b05'
 
 /**
  * A negociação em `INICIADA`, sem correspondente (como `IniciarNegociacao` a deixa desde a 1D), e
@@ -54,6 +58,8 @@ async function montar(
 	const usuarios = new MockUsuarioRepository()
 	const cargas = new MockProcessosDoCorrespondente()
 	const clientes = new MockClienteRepository()
+	const preAnalises = new MockPreAnaliseRepository()
+	const jornadas = new MockJornadaRepository()
 	const renda = opcoes.renda === undefined ? TipoRenda.FORMAL : opcoes.renda
 	await clientes.save(
 		Cliente.restore({
@@ -146,6 +152,32 @@ async function montar(
 		await negociacoes.save(n)
 	}
 
+	/**
+	 * A pré-análise do cliente (task 106.5) com o correspondente `DA_PRE_ANALISE`, que entra na equipe com a situação
+	 * pedida e um documento do onboarding aguardando (a carga dele é 1; a do `CONDUCAO.CORRESPONDENTE`, 0: sem o
+	 * reaproveitamento, a escolha nunca cairia nele).
+	 */
+	const comPreAnalise = async (situacao: { ativo: boolean; disponivel: boolean }, aberta = true) => {
+		await usuarios.save(
+			Usuario.restore({
+				id: DA_PRE_ANALISE,
+				nome: 'Correspondente da pré-análise',
+				email: 'pre@dwimoveisjp.com.br',
+				papel: Papel.CORRESPONDENTE,
+				codigoCorretor: null,
+				...situacao,
+			}),
+		)
+		await anexar(TipoDocumento.CERTIDAO_NASCIMENTO, null)
+		const pa = PreAnalise.abrir({
+			clienteId: CONDUCAO.CLIENTE,
+			correspondenteId: DA_PRE_ANALISE,
+			agora: new Date(),
+		})
+		if (!aberta) pa.encerrar(new Date())
+		await preAnalises.save(pa)
+	}
+
 	const sinalizar = (ctx: ExecutionContext = comoCorretor) =>
 		new SinalizarDocumentacaoAnexada(
 			negociacoes,
@@ -155,13 +187,30 @@ async function montar(
 				processos,
 				negociacoes,
 				new AvancarEtapa(negociacoes, new MockUnidadeRepository()),
+				documentos,
+				jornadas,
+				preAnalises,
+				usuarios,
+				cargas,
 			),
-			new EscolherCorrespondente(usuarios, cargas),
+			new EscolherCorrespondente(usuarios, cargas, preAnalises),
 			usuarios,
 			clientes,
+			preAnalises,
 		).execute({ id: negociacaoId }, ctx)
 
-	return { negociacoes, processos, negociacaoId, anexar, anexarLevaCompleta, levarA, cancelar, sinalizar }
+	return {
+		negociacoes,
+		processos,
+		preAnalises,
+		negociacaoId,
+		anexar,
+		anexarLevaCompleta,
+		levarA,
+		cancelar,
+		comPreAnalise,
+		sinalizar,
+	}
 }
 
 describe('SinalizarDocumentacaoAnexada · a leva entregue ao correspondente', () => {
@@ -273,6 +322,77 @@ describe('SinalizarDocumentacaoAnexada · a leva entregue ao correspondente', ()
 		expect((await c.sinalizar()).correspondenteId).toBe(JA_ATRIBUIDO)
 		expect((await c.negociacoes.findById(c.negociacaoId))?.correspondenteId?.value).toBe(JA_ATRIBUIDO)
 		expect((await eventosDe('sinalizar_documentacao_anexada'))[0]?.dados).toMatchObject({ atribuido: false })
+	})
+
+	/**
+	 * Task 106.5, E-7 (C-E11): sem correspondente na negociação, fica o da pré-análise do cliente, se ativo e
+	 * disponível — ele já analisou os documentos. O processo aberto encerra a pré-análise (E-4, C-E4), e a trilha da
+	 * sinalização diz quem perdeu o acesso dela (E-12).
+	 */
+	describe('a pré-análise do cliente (task 106.5)', () => {
+		it('a negociação sem correspondente fica com o da pré-análise, e a pré-análise encerra', async () => {
+			const c = await montar()
+			await c.anexarLevaCompleta()
+			await c.comPreAnalise({ ativo: true, disponivel: true })
+
+			const saida = await c.sinalizar()
+
+			expect(saida.correspondenteId).toBe(DA_PRE_ANALISE)
+			expect((await c.negociacoes.findById(c.negociacaoId))?.correspondenteId?.value).toBe(DA_PRE_ANALISE)
+			expect((await c.preAnalises.findDoCliente(CONDUCAO.CLIENTE))?.aberta).toBe(false)
+			expect((await eventosDe('sinalizar_documentacao_anexada'))[0]?.dados).toEqual({
+				processoId: saida.processoId,
+				correspondenteId: DA_PRE_ANALISE,
+				atribuido: true,
+				preAnalise: { correspondenteAntes: DA_PRE_ANALISE, correspondenteDepois: null },
+			})
+		})
+
+		it('a pré-análise já encerrada também passa o correspondente que a analisou', async () => {
+			const c = await montar()
+			await c.anexarLevaCompleta()
+			await c.comPreAnalise({ ativo: true, disponivel: true }, false)
+
+			expect((await c.sinalizar()).correspondenteId).toBe(DA_PRE_ANALISE)
+			expect((await eventosDe('sinalizar_documentacao_anexada'))[0]?.dados).toMatchObject({
+				preAnalise: { correspondenteAntes: null, correspondenteDepois: null },
+			})
+		})
+
+		for (const [situacao, estado] of [
+			['inativo', { ativo: false, disponivel: true }],
+			['indisponível', { ativo: true, disponivel: false }],
+		] as const)
+			it(`o correspondente da pré-análise ${situacao} é trocado pela escolha, e a pré-análise encerra`, async () => {
+				const c = await montar()
+				await c.anexarLevaCompleta()
+				await c.comPreAnalise(estado)
+
+				expect((await c.sinalizar()).correspondenteId).toBe(CONDUCAO.CORRESPONDENTE)
+				expect((await c.preAnalises.findDoCliente(CONDUCAO.CLIENTE))?.aberta).toBe(false)
+				expect((await eventosDe('sinalizar_documentacao_anexada'))[0]?.dados).toMatchObject({
+					preAnalise: { correspondenteAntes: DA_PRE_ANALISE, correspondenteDepois: null },
+				})
+			})
+
+		it('a negociação que já tem correspondente ativo fica com ele, mesmo com a pré-análise de outro', async () => {
+			const c = await montar({ jaAtribuido: { ativo: true, disponivel: true } })
+			await c.anexarLevaCompleta()
+			await c.comPreAnalise({ ativo: true, disponivel: true })
+
+			expect((await c.sinalizar()).correspondenteId).toBe(JA_ATRIBUIDO)
+		})
+
+		it('sem pré-análise, a trilha diz que ninguém tinha nem ficou com o acesso', async () => {
+			const c = await montar()
+			await c.anexarLevaCompleta()
+
+			await c.sinalizar()
+
+			expect((await eventosDe('sinalizar_documentacao_anexada'))[0]?.dados).toMatchObject({
+				preAnalise: { correspondenteAntes: null, correspondenteDepois: null },
+			})
+		})
 	})
 
 	/** Decisão 6, revista na review interna de 24/09: quem saiu da equipe ou da fila não recebe o processo. */

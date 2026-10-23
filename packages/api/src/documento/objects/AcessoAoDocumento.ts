@@ -31,6 +31,12 @@ export interface ContextoDoDocumento {
 	 * negociação, quando o cliente não tem negociação ativa ou quando ela ainda está sem correspondente.
 	 */
 	correspondenteDoClienteId: string | null
+	/**
+	 * O correspondente da pré-análise **aberta** do cliente (task 106.5, E-1). Só é lido para documento sem negociação
+	 * (onboarding). Nulo quando o documento tem negociação, quando o cliente não tem pré-análise, quando ela está
+	 * encerrada ou quando está órfã (sem correspondente).
+	 */
+	correspondenteDaPreAnaliseId: string | null
 	temConcessaoViva: boolean
 }
 
@@ -44,6 +50,7 @@ export type MotivoDeAcesso =
 				| 'CONCESSAO'
 				| 'CARTEIRA'
 				| 'ATRIBUIDO'
+				| 'PRE_ANALISE'
 				| 'PROPRIO'
 	  }
 	| { alcanca: false; porque: 'PRAZO_EXPIRADO' | 'FORA_DE_ESCOPO' }
@@ -143,10 +150,12 @@ function doCorrespondente(usuario: AuthenticatedUser, contexto: ContextoDoDocume
 	/**
 	 * Sem negociação, o documento é do onboarding: revisa quem está com a negociação ativa do
 	 * cliente. Antes de existir correspondente, ele espera — é a sinalização "documentação
-	 * anexada" (fase 1D) que entrega a leva.
+	 * anexada" (fase 1D) que entrega a leva. Ou quem está com a pré-análise aberta do cliente (task 106.5): ela dá
+	 * alcance só aos documentos do onboarding, nunca aos de negociação.
 	 */
 	if (contexto.corretorDaNegociacaoId === null) {
-		return usuario.id === contexto.correspondenteDoClienteId ? SIM('ATRIBUIDO') : NAO('FORA_DE_ESCOPO')
+		if (usuario.id === contexto.correspondenteDoClienteId) return SIM('ATRIBUIDO')
+		return usuario.id === contexto.correspondenteDaPreAnaliseId ? SIM('PRE_ANALISE') : NAO('FORA_DE_ESCOPO')
 	}
 
 	return usuario.id === contexto.correspondenteDaNegociacaoId ? SIM('ATRIBUIDO') : NAO('FORA_DE_ESCOPO')

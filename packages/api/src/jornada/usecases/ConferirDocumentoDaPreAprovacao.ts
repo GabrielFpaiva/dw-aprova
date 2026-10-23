@@ -3,7 +3,15 @@ import { ClienteRepository } from '@cliente/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProcessosDoCorrespondente, UsuarioRepository } from '@equipe/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { ProcessoCaixaRepository } from '@financiamento/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { JornadaRepository } from '@jornada/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { NegociacaoRepository } from '@negociacao/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { PreAnaliseRepository } from '@pre-analise/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
 import type { ExecutionContext } from '@shared/types/ExecutionContext'
@@ -37,6 +45,11 @@ export class ConferirDocumentoDaPreAprovacao extends Handler<
 		private readonly clientes: ClienteRepository,
 		private readonly jornadas: JornadaRepository,
 		private readonly aviso: AvisoDaPreAprovacao,
+		private readonly negociacoes: NegociacaoRepository,
+		private readonly processosCaixa: ProcessoCaixaRepository,
+		private readonly preAnalises: PreAnaliseRepository,
+		private readonly usuarios: UsuarioRepository,
+		private readonly processosDoCorrespondente: ProcessosDoCorrespondente,
 	) {
 		super()
 	}
@@ -46,7 +59,16 @@ export class ConferirDocumentoDaPreAprovacao extends Handler<
 		const agora = new Date()
 		const revisado = await this.withTransaction(ctx, async tx => {
 			const r = await revisarNaPreAprovacao(
-				{ documentos: this.documentos, clientes: this.clientes, jornadas: this.jornadas },
+				{
+					documentos: this.documentos,
+					clientes: this.clientes,
+					jornadas: this.jornadas,
+					negociacoes: this.negociacoes,
+					processosCaixa: this.processosCaixa,
+					preAnalises: this.preAnalises,
+					usuarios: this.usuarios,
+					processosDoCorrespondente: this.processosDoCorrespondente,
+				},
 				input.id,
 				usuario,
 				d => d.conferirPeloCorretor(agora),
@@ -56,7 +78,12 @@ export class ConferirDocumentoDaPreAprovacao extends Handler<
 				entidade: 'documento',
 				entidadeId: r.documento.id.value,
 				clienteId: r.documento.clienteId.value,
-				dados: { tipo: r.documento.tipo, situacao: r.documento.situacao, desfecho: r.desfecho },
+				dados: {
+					tipo: r.documento.tipo,
+					situacao: r.documento.situacao,
+					desfecho: r.desfecho,
+					preAnalise: r.preAnalise,
+				},
 			})
 			return r
 		})

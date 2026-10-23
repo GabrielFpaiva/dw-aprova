@@ -2,14 +2,18 @@ import 'reflect-metadata'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { INSTANCE_REGISTRY as CLIENTE_REGISTRY } from '@cliente/registry'
 import { INSTANCE_REGISTRY as DOCUMENTO_REGISTRY } from '@documento/registry'
+import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
+import { INSTANCE_REGISTRY as FINANCIAMENTO_REGISTRY } from '@financiamento/registry'
 import { Jornada } from '@jornada/entities'
 import { EstadoJornada } from '@jornada/enums'
 import { INSTANCE_REGISTRY } from '@jornada/registry'
 import { JornadaRepository } from '@jornada/repositories'
 import { INSTANCE_REGISTRY as LEAD_REGISTRY } from '@lead/registry'
+import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
+import { INSTANCE_REGISTRY as PRE_ANALISE_REGISTRY } from '@pre-analise/registry'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
-import { cliente } from '@shared/db/drizzle/schema'
+import { cliente, preAnalise } from '@shared/db/drizzle/schema'
 import { EmailProvider, type MockEmailProvider } from '@shared/email'
 import { SHARED_REGISTRY } from '@shared/registry'
 import type { BaseError } from '@shared/types/BaseError'
@@ -17,12 +21,15 @@ import {
 	ADMIN_ID,
 	CLIENTE_ID,
 	CORRETOR_ID,
+	criarCorrespondente,
+	criarDocumento,
 	eventosDe,
 	OUTRO_CORRETOR,
 	semearCorretores,
 	TABELAS,
 	TestBed,
 } from '@test/support'
+import { eq } from 'drizzle-orm'
 import { LiberarPreAprovacaoRecusada } from './LiberarPreAprovacaoRecusada'
 import { ObterPreAprovacao } from './ObterPreAprovacao'
 import { RecusarPreAprovacao } from './RecusarPreAprovacao'
@@ -41,7 +48,18 @@ describe('recusar a pré-aprovação e liberar depois da conversa (task 29, fren
 
 	beforeAll(async () => {
 		bed = await TestBed.create('integration', {
-			registries: [SHARED_REGISTRY, CLIENTE_REGISTRY, DOCUMENTO_REGISTRY, LEAD_REGISTRY, INSTANCE_REGISTRY],
+			registries: [
+				SHARED_REGISTRY,
+				CLIENTE_REGISTRY,
+				DOCUMENTO_REGISTRY,
+				LEAD_REGISTRY,
+				INSTANCE_REGISTRY,
+				// a recusa e a liberação reavaliam a pré-análise (task 106.5): os repositórios da escolha e dos fatos
+				EQUIPE_REGISTRY,
+				NEGOCIACAO_REGISTRY,
+				FINANCIAMENTO_REGISTRY,
+				PRE_ANALISE_REGISTRY,
+			],
 			tables: TABELAS,
 		})
 		recusar = bed.resolve(RecusarPreAprovacao)
@@ -91,7 +109,10 @@ describe('recusar a pré-aprovação e liberar depois da conversa (task 29, fren
 			['cliente@exemplo.com', 'Sobre a sua pré-aprovação'],
 		])
 		const [evento] = await eventosDe('recusar_pre_aprovacao')
-		expect(evento?.dados).toEqual({ motivo: 'Renda incompatível' })
+		expect(evento?.dados).toEqual({
+			motivo: 'Renda incompatível',
+			preAnalise: { correspondenteAntes: null, correspondenteDepois: null },
+		})
 	})
 
 	it('o Gerente libera a recusada: CONTA_LIBERADA (R3), com o e-mail', async () => {
@@ -138,5 +159,55 @@ describe('recusar a pré-aprovação e liberar depois da conversa (task 29, fren
 			email.enviar = enviar
 		}
 		expect((await jornadas.findByClienteId(CLIENTE_ID))?.estado).toBe(EstadoJornada.RECUSADA)
+	})
+
+	/** Task 106.5 (C-E4, E-4): a jornada recusada tira a pré-análise; liberada, ela volta se há documento aguardando. */
+	describe('a recusa e a liberação reavaliam a pré-análise do correspondente (task 106.5)', () => {
+		let correspondenteId: string
+
+		beforeEach(async () => {
+			correspondenteId = (await criarCorrespondente()).id
+		})
+
+		const daPreAnalise = async () =>
+			(await db.select().from(preAnalise).where(eq(preAnalise.clienteId, CLIENTE_ID)))[0] ?? null
+		const comDocumentoAguardando = async () => {
+			await criarDocumento({ clienteId: CLIENTE_ID, tipo: 'RG_CPF', situacao: 'AGUARDANDO_REVISAO' })
+			await db.insert(preAnalise).values({ clienteId: CLIENTE_ID, correspondenteId })
+		}
+		const trocaDe = async (acao: string) =>
+			(await eventosDe(acao)).map(e => (e.dados as { preAnalise?: unknown }).preAnalise)
+
+		it('a recusa encerra a pré-análise aberta, e a trilha diz quem perdeu o acesso', async () => {
+			await comDocumentoAguardando()
+			await recusar.execute({ clienteId: CLIENTE_ID, motivo: 'Renda incompatível' }, corretor)
+			expect((await daPreAnalise())?.encerradaEm).not.toBeNull()
+			expect(await trocaDe('recusar_pre_aprovacao')).toEqual([
+				{ correspondenteAntes: correspondenteId, correspondenteDepois: null },
+			])
+		})
+
+		it('a liberação com documento aguardando reabre com o mesmo correspondente (ativo e disponível)', async () => {
+			await comDocumentoAguardando()
+			await recusar.execute({ clienteId: CLIENTE_ID, motivo: 'Renda incompatível' }, gerente)
+			await liberar.execute({ clienteId: CLIENTE_ID, motivo: 'Conversou com a corretora' }, gerente)
+			const pa = await daPreAnalise()
+			expect(pa?.encerradaEm).toBeNull()
+			expect(pa?.correspondenteId).toBe(correspondenteId)
+			expect(pa?.reaberturas).toBe(1)
+			expect(await trocaDe('liberar_pre_aprovacao_recusada')).toEqual([
+				{ correspondenteAntes: null, correspondenteDepois: correspondenteId },
+			])
+		})
+
+		it('a liberação sem documento aguardando não reabre', async () => {
+			await db.insert(preAnalise).values({ clienteId: CLIENTE_ID, correspondenteId })
+			await recusar.execute({ clienteId: CLIENTE_ID, motivo: 'Renda incompatível' }, gerente)
+			await liberar.execute({ clienteId: CLIENTE_ID, motivo: 'Conversou com a corretora' }, gerente)
+			expect((await daPreAnalise())?.encerradaEm).not.toBeNull()
+			expect(await trocaDe('liberar_pre_aprovacao_recusada')).toEqual([
+				{ correspondenteAntes: null, correspondenteDepois: null },
+			])
+		})
 	})
 })

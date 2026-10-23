@@ -1,13 +1,16 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { INSTANCE_REGISTRY as EQUIPE_REGISTRY } from '@equipe/registry'
-import { ProcessosDoCorrespondente } from '@equipe/repositories'
+import { ProcessosDoCorrespondente, UsuarioRepository } from '@equipe/repositories'
+import { EscolherCorrespondente, escolherCorrespondente } from '@equipe/usecases'
 import { Interesse } from '@interesse/entities'
 import { INSTANCE_REGISTRY as INTERESSE_REGISTRY } from '@interesse/registry'
 import { InteresseRepository } from '@interesse/repositories'
 import { Negociacao } from '@negociacao/entities'
 import { INSTANCE_REGISTRY as NEGOCIACAO_REGISTRY } from '@negociacao/registry'
 import { NegociacaoRepository } from '@negociacao/repositories'
+import { PreAnalise } from '@pre-analise/entities'
+import { PreAnaliseRepository } from '@pre-analise/repositories'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
 import { usuario } from '@shared/db/drizzle/schema'
@@ -15,6 +18,7 @@ import type { BaseError } from '@shared/types/BaseError'
 import { tryCatchAsync } from '@shared/utils/TryCatch'
 import {
 	CORRETOR_ID,
+	criarCliente,
 	semearCliente,
 	semearContaDeAcesso,
 	semearCorretores,
@@ -105,6 +109,44 @@ describe('DrizzleProcessosDoCorrespondente', () => {
 
 		expect(carga.get(CORRESPONDENTE_A)).toBe(1)
 		expect(carga.get(CORRESPONDENTE_B)).toBe(1)
+	})
+
+	/**
+	 * Task 106.5, E-6 (C-E12): a pré-análise aberta conta 1 na carga **da escolha**. A tem 1 negociação e 2
+	 * pré-análises (3); B tem 2 negociações (2): a escolha cai em B. A contagem de processos que as telas mostram
+	 * (`contarAbertosPorCorrespondente`, disponibilidade e equipe) continua só com as negociações.
+	 */
+	it('a escolha soma as pré-análises abertas à carga; a contagem das telas não', async () => {
+		await negociacaoDe(CORRESPONDENTE_A, '101')
+		await negociacaoDe(CORRESPONDENTE_B, '102')
+		await negociacaoDe(CORRESPONDENTE_B, '103')
+		const preAnalises = testBed.resolve<PreAnaliseRepository>(PreAnaliseRepository)
+		const abrir = async (correspondenteId: string | null) =>
+			PreAnalise.abrir({ clienteId: (await criarCliente()).id, correspondenteId, agora: new Date() })
+		for (let i = 0; i < 2; i++) await preAnalises.save(await abrir(CORRESPONDENTE_A))
+		// a encerrada e a órfã não contam
+		const encerrada = await abrir(CORRESPONDENTE_B)
+		encerrada.encerrar(new Date())
+		await preAnalises.save(encerrada)
+		await preAnalises.save(await abrir(null))
+
+		const repos = {
+			usuarios: testBed.resolve<UsuarioRepository>(UsuarioRepository),
+			processos,
+			preAnalises,
+		}
+		for (let i = 0; i < 10; i++) {
+			expect(await escolherCorrespondente(repos)).toBe(CORRESPONDENTE_B)
+			expect(
+				(
+					await testBed
+						.resolve<EscolherCorrespondente>(EscolherCorrespondente)
+						.execute({}, { usuario: { id: CORRETOR_ID, email: 'c@dw.com', papel: Papel.CORRETOR } })
+				).correspondenteId,
+			).toBe(CORRESPONDENTE_B)
+		}
+		const telas = await processos.contarAbertosPorCorrespondente([CORRESPONDENTE_A, CORRESPONDENTE_B])
+		expect([telas.get(CORRESPONDENTE_A), telas.get(CORRESPONDENTE_B)]).toEqual([1, 2])
 	})
 
 	it('devolve zero para quem não tem nenhuma, e não omite a chave', async () => {

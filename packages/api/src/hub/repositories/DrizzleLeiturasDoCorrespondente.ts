@@ -698,15 +698,20 @@ export async function documentoEmRevisao(
 					and ant.personalizado_id is not distinct from d.personalizado_id
 					and ant.situacao = 'DEVOLVIDO'
 					and coalesce(ant.revisado_em, ant.created_at) <= d.created_at) as anterior_devolvida_em,
+				-- O processo para onde a C03 volta segue o recorte do alcance: o da negociação ativa dele (a do
+				-- documento, ou, no onboarding, a do cliente). Pela pré-análise, nenhum (task 106.5); e o processo de
+				-- uma negociação dele já encerrada não é para onde voltar.
 				(select p.id from processo_caixa p join negociacao n on n.id = p.negociacao_id
-					where n.cliente_id = d.cliente_id and n.correspondente_id = ${correspondenteId}
+					where n.correspondente_id = ${correspondenteId} and n.etapa not in (${ENCERRADAS})
+						and (n.id = d.negociacao_id or (d.negociacao_id is null and n.cliente_id = d.cliente_id))
 					order by p.criado_em desc limit 1) as processo_id
 			from documento d
 			join cliente c on c.id = d.cliente_id
 			left join usuario a on a.id = d.anexado_por
 			where d.id = ${id} and d.situacao <> 'ENVIANDO'
 			-- O recorte de AcessoAoDocumento: a negociação do documento é dele, ou, sem negociação
-			-- (onboarding), o cliente tem negociação ativa com ele.
+			-- (onboarding), o cliente tem negociação ativa com ele ou a pré-análise aberta dele (task 106.5,
+			-- sem processo: processo_id sai nulo). O teste de DocumentoEmRevisao compara com a regra em TS.
 			and (
 				exists (
 					select 1 from negociacao n where n.id = d.negociacao_id and n.correspondente_id = ${correspondenteId}
@@ -716,6 +721,13 @@ export async function documentoEmRevisao(
 						select 1 from negociacao n
 						where n.cliente_id = d.cliente_id and n.correspondente_id = ${correspondenteId}
 							and n.etapa not in (${ENCERRADAS})
+					)
+				)
+				or (
+					d.negociacao_id is null and exists (
+						select 1 from pre_analise pa
+						where pa.cliente_id = d.cliente_id and pa.correspondente_id = ${correspondenteId}
+							and pa.encerrada_em is null
 					)
 				)
 			)

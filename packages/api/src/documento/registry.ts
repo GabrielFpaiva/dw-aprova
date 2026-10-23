@@ -1,3 +1,4 @@
+import { INSTANCE_REGISTRY as PRE_ANALISE_REGISTRY } from '@pre-analise/registry'
 import type { InstanceRegistry } from '@shared/types/Registry'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { ConcessoesDeAcesso } from '@solicitacao/repositories'
@@ -78,8 +79,14 @@ const usecases: InstanceRegistry['mock'] = [
  * ambientes, porque ela só delega para `AcessoDocumentoRepository`, que já varia por
  * ambiente logo acima.
  */
+/**
+ * `PreAnaliseRepository` (task 106.5) entra junto: todo usecase que pergunta o alcance (`carregarNoAlcance`) lê a
+ * pré-análise do cliente, e quem monta o módulo de documento não precisa lembrar de montar o de pré-análise. É a
+ * mesma implementação do registry de pré-análise; registrar os dois só repete a mesma entrada.
+ */
 export const INSTANCE_REGISTRY: InstanceRegistry = {
 	mock: [
+		...PRE_ANALISE_REGISTRY.mock,
 		{ token: DocumentoRepository, instance: MockDocumentoRepository },
 		{ token: DocumentoPersonalizadoRepository, instance: MockDocumentoPersonalizadoRepository },
 		{ token: EventoDocumentoRepository, instance: MockEventoDocumentoRepository },
@@ -90,6 +97,7 @@ export const INSTANCE_REGISTRY: InstanceRegistry = {
 		...usecases,
 	],
 	integration: [
+		...PRE_ANALISE_REGISTRY.integration,
 		{ token: DocumentoRepository, instance: DrizzleDocumentoRepository },
 		{ token: DocumentoPersonalizadoRepository, instance: DrizzleDocumentoPersonalizadoRepository },
 		{ token: EventoDocumentoRepository, instance: DrizzleEventoDocumentoRepository },
@@ -100,6 +108,7 @@ export const INSTANCE_REGISTRY: InstanceRegistry = {
 		...usecases,
 	],
 	real: [
+		...PRE_ANALISE_REGISTRY.real,
 		{ token: DocumentoRepository, instance: DrizzleDocumentoRepository },
 		{ token: DocumentoPersonalizadoRepository, instance: DrizzleDocumentoPersonalizadoRepository },
 		{ token: EventoDocumentoRepository, instance: DrizzleEventoDocumentoRepository },

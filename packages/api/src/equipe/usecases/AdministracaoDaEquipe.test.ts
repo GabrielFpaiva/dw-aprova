@@ -3,7 +3,9 @@ import { randomUUID } from 'node:crypto'
 import { Usuario } from '@equipe/entities'
 import { INSTANCE_REGISTRY } from '@equipe/registry'
 import { CarteiraDoCorretor, RedistribuicaoRepository, UsuarioRepository } from '@equipe/repositories'
-import { DesativarUsuario, EditarPermissoes } from '@equipe/usecases'
+import { DefinirDisponibilidade, DesativarUsuario, EditarPermissoes } from '@equipe/usecases'
+import { PreAnalise } from '@pre-analise/entities'
+import { PreAnaliseRepository } from '@pre-analise/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth'
 import { db } from '@shared/db/drizzle'
@@ -509,6 +511,87 @@ describe('administração da equipe', () => {
 
 			expect((error as BaseError).code).toBe('CARTEIRA_NAO_VAZIA')
 			expect((await usuarios.findById(corretor.id.value))?.papel).toBe(Papel.CORRETOR)
+		})
+	})
+
+	/**
+	 * Task 106.5, E-11 (C-E13): o correspondente que sai (desativado ou sem o papel) deixa as pré-análises abertas
+	 * dele sem correspondente, e a trilha diz de quais clientes. Indisponível não tira: os documentos esperam por ele.
+	 */
+	describe('as pré-análises do correspondente que sai (task 106.5)', () => {
+		const ONTEM = new Date(Date.now() - 86_400_000)
+		const comPreAnalises = async () => {
+			const gerente = await criar(Papel.GERENTE, 'gerente')
+			const corresp = await criar(Papel.CORRESPONDENTE, 'corresp')
+			const outro = await criar(Papel.CORRESPONDENTE, 'outro')
+			const repo = testBed.resolve<PreAnaliseRepository>(PreAnaliseRepository)
+			const abrir = async (dono: string, agora: Date) => {
+				const pa = PreAnalise.abrir({ clienteId: (await criarCliente()).id, correspondenteId: dono, agora })
+				await repo.save(pa)
+				return pa
+			}
+			const antiga = await abrir(corresp.id.value, ONTEM)
+			const nova = await abrir(corresp.id.value, new Date())
+			const encerrada = await abrir(corresp.id.value, ONTEM)
+			encerrada.encerrar(new Date())
+			await repo.save(encerrada)
+			const deOutro = await abrir(outro.id.value, ONTEM)
+			const dono = async (pa: PreAnalise) => (await repo.findDoCliente(pa.clienteId.value))?.correspondenteId
+			return { gerente, corresp, repo, antiga, nova, encerrada, deOutro, dono }
+		}
+
+		it('desativar deixa as abertas dele órfãs, e a trilha lista os clientes', async () => {
+			const c = await comPreAnalises()
+
+			await desativar.execute(
+				{ id: c.corresp.id.value, ativo: false },
+				como(c.gerente.id.value, Papel.GERENTE),
+			)
+
+			expect(await c.dono(c.antiga)).toBeNull()
+			expect(await c.dono(c.nova)).toBeNull()
+			expect((await c.repo.findDoCliente(c.antiga.clienteId.value))?.aberta).toBe(true)
+			expect(await c.dono(c.encerrada)).toBe(c.corresp.id.value)
+			expect(await c.dono(c.deOutro)).not.toBeNull()
+			expect((await eventosDe('desativar_usuario'))[0]?.dados).toEqual({
+				ativo: false,
+				preAnalisesOrfas: [c.antiga.clienteId.value, c.nova.clienteId.value],
+			})
+		})
+
+		it('tirar o papel de correspondente deixa as abertas dele órfãs, e a trilha lista os clientes', async () => {
+			const c = await comPreAnalises()
+
+			await editar.execute(
+				{ id: c.corresp.id.value, papel: Papel.CORRETOR },
+				como(c.gerente.id.value, Papel.GERENTE),
+			)
+
+			expect(await c.dono(c.antiga)).toBeNull()
+			expect(await c.dono(c.nova)).toBeNull()
+			expect(await c.dono(c.deOutro)).not.toBeNull()
+			expect((await eventosDe('editar_permissoes'))[0]?.dados).toEqual({
+				de: Papel.CORRESPONDENTE,
+				para: Papel.CORRETOR,
+				preAnalisesOrfas: [c.antiga.clienteId.value, c.nova.clienteId.value],
+			})
+		})
+
+		it('indisponível segue com as pré-análises dele; sem nenhuma, a trilha não ganha a chave', async () => {
+			const c = await comPreAnalises()
+			const semNenhuma = await criar(Papel.CORRESPONDENTE, 'sem')
+
+			await testBed
+				.resolve<DefinirDisponibilidade>(DefinirDisponibilidade)
+				.execute({ id: c.corresp.id.value, disponivel: false }, como(c.gerente.id.value, Papel.GERENTE))
+			await desativar.execute(
+				{ id: semNenhuma.id.value, ativo: false },
+				como(c.gerente.id.value, Papel.GERENTE),
+			)
+
+			expect(await c.dono(c.antiga)).toBe(c.corresp.id.value)
+			expect(await c.dono(c.nova)).toBe(c.corresp.id.value)
+			expect((await eventosDe('desativar_usuario'))[0]?.dados).toEqual({ ativo: false })
 		})
 	})
 })

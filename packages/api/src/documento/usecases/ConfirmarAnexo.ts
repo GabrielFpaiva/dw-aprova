@@ -7,6 +7,8 @@ import { alcancaParaAnexar } from '@documento/objects'
 import { AcessoDocumentoRepository, DocumentoRepository } from '@documento/repositories'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
 import { NegociacaoRepository } from '@negociacao/repositories'
+// biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
+import { PreAnaliseRepository } from '@pre-analise/repositories'
 import type { AuthenticatedUser } from '@shared/auth'
 import { Papel } from '@shared/auth/Papel'
 // biome-ignore lint/style/useImportType: tsyringe-neo precisa da referência em runtime para design:paramtypes
@@ -49,6 +51,7 @@ export class ConfirmarAnexo extends Handler<
 		private readonly clientes: ClienteRepository,
 		private readonly storage: DocumentoStorage,
 		private readonly acessos: AcessoDocumentoRepository,
+		private readonly preAnalises: PreAnaliseRepository,
 	) {
 		super()
 	}
@@ -61,6 +64,7 @@ export class ConfirmarAnexo extends Handler<
 			this.negociacoes,
 			this.clientes,
 			this.acessos,
+			this.preAnalises,
 			input.id,
 			usuario,
 		)
@@ -84,6 +88,7 @@ export class ConfirmarAnexo extends Handler<
 				this.negociacoes,
 				this.clientes,
 				this.acessos,
+				this.preAnalises,
 				input.id,
 				usuario,
 				transaction,
