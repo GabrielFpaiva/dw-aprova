@@ -49,7 +49,7 @@ test.describe('vídeo de lançamento', () => {
 		await dialogo(page).getByRole('button', { name: 'Fechar vídeo' }).click()
 		await expect(dialogo(page)).toBeHidden()
 		await page.reload()
-		await page.waitForTimeout(1500)
+		await expect(page.getByRole('button', { name: 'Assistir ao vídeo' })).toBeEnabled()
 		await expect(dialogo(page)).toBeHidden()
 	})
 
@@ -57,7 +57,7 @@ test.describe('vídeo de lançamento', () => {
 		test.use({ contextOptions: { reducedMotion: 'reduce' } })
 		test('não abre sozinho', async ({ page }) => {
 			await page.goto('/')
-			await page.waitForTimeout(1500)
+			await expect(page.getByRole('button', { name: 'Assistir ao vídeo' })).toBeEnabled()
 			await expect(dialogo(page)).toBeHidden()
 		})
 	})
@@ -73,7 +73,8 @@ test.describe('vídeo de lançamento', () => {
 			await page.evaluate(() => localStorage.setItem('dw-video-visto', '1'))
 			pedidos.length = 0
 			await page.reload()
-			await page.waitForTimeout(1500)
+			await expect(page.getByRole('button', { name: 'Assistir ao vídeo' })).toBeEnabled()
+			await page.waitForLoadState('networkidle')
 			expect(pedidos).toEqual([])
 			await page.evaluate(() => localStorage.removeItem('dw-video-visto'))
 			await page.reload()
@@ -81,14 +82,16 @@ test.describe('vídeo de lançamento', () => {
 			await expect(player(page)).toHaveAttribute('src', arquivo)
 			await expect.poll(() => pedidos.filter(p => p.endsWith('.mp4'))).toContain(arquivo)
 			expect(pedidos.filter(p => p.endsWith('.mp4')).every(p => p === arquivo)).toBe(true)
+			await expect(player(page).locator('track')).toHaveAttribute('kind', 'captions')
+			await expect.poll(() => pedidos.some(p => p.endsWith('.vtt'))).toBe(true)
 		})
 	}
 
-	test('"Ver como funciona" do hero reabre o vídeo', async ({ page }) => {
+	test('"Assistir ao vídeo" do hero reabre o vídeo', async ({ page }) => {
 		await page.addInitScript(() => localStorage.setItem('dw-video-visto', '1'))
 		await page.goto('/')
 		await expect(dialogo(page)).toBeHidden()
-		await page.locator('.lp-hero-video').click()
+		await page.getByRole('button', { name: 'Assistir ao vídeo' }).click()
 		await expect(dialogo(page)).toBeVisible()
 	})
 })
@@ -115,6 +118,9 @@ test.describe('acesso ao app', () => {
 			'href',
 			/dw-aprova\.apk$/,
 		)
+		// o formulário some com o foco no botão: o foco vai ao primeiro link liberado
+		await expect(secao(page).getByRole('link', { name: 'Baixar para Android' })).toBeFocused()
+		await expect(secao(page).locator('[aria-live="polite"]')).toHaveCount(1)
 		await expect(secao(page).getByRole('link', { name: 'Usar versão web' })).toHaveAttribute(
 			'href',
 			/\?instalar=1$/,
@@ -137,12 +143,27 @@ test.describe('acesso ao app', () => {
 	})
 })
 
+test('a 360px os dois botões do hero cabem inteiros na tela', async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem('dw-video-visto', '1'))
+	await page.setViewportSize({ width: 360, height: 800 })
+	await page.goto('/')
+	for (const alvo of [
+		page.getByRole('link', { name: /Libere seu acesso ao app/ }),
+		page.getByRole('button', { name: 'Assistir ao vídeo' }),
+	]) {
+		await expect(alvo).toBeVisible()
+		const caixa = await alvo.boundingBox()
+		expect(caixa?.x).toBeGreaterThanOrEqual(0)
+		expect((caixa?.x ?? 0) + (caixa?.width ?? 0)).toBeLessThanOrEqual(360)
+	}
+})
+
 test.describe('sem rolagem horizontal', () => {
 	for (const largura of [360, 390, 768, 1280]) {
 		test(`a ${largura}px`, async ({ page }) => {
 			await page.setViewportSize({ width: largura, height: 800 })
 			await page.goto('/')
-			await page.waitForTimeout(1500)
+			await expect(page.getByRole('button', { name: 'Assistir ao vídeo' })).toBeEnabled()
 			const [sw, iw] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth])
 			expect(sw).toBeLessThanOrEqual(iw)
 			// com o vídeo aberto também

@@ -9,6 +9,7 @@ import { Passos } from '@/components/landing/Passos'
 import { PorQue } from '@/components/landing/PorQue'
 import { QuemAtende } from '@/components/landing/QuemAtende'
 import { VideoDeLancamento } from '@/components/landing/VideoDeLancamento'
+import { capturaLigada } from '@/lib/captura'
 import { buscarImoveis } from '@/lib/vitrine'
 
 /**
@@ -32,7 +33,7 @@ export default async function Home() {
 				<Barra tom="escuro" />
 			</div>
 			<Hero />
-			<AcessoAoApp />
+			<AcessoAoApp captura={capturaLigada()} />
 			<PorQue />
 			<Empreendimentos imoveis={imoveis} />
 			<Passos />

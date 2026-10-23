@@ -39,6 +39,10 @@ describe('acessoAoApp', () => {
 		expect(ehIphone('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)')).toBe(true)
 		expect(ehIphone('Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)')).toBe(true)
 		expect(ehIphone('Mozilla/5.0 (Linux; Android 14; Pixel 8)')).toBe(false)
+		const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15'
+		expect(ehIphone(mac, 5)).toBe(true)
+		expect(ehIphone(mac, 0)).toBe(false)
+		expect(ehIphone(mac)).toBe(false)
 	})
 	it('sem argumento e sem localStorage: lê false e grava sem lançar', () => {
 		expect(typeof localStorage).toBe('undefined')

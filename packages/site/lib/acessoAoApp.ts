@@ -24,6 +24,7 @@ export function linksDoAcesso(
 	return { ...(env.apk ? { apk: env.apk } : {}), web: env.web || WEB_PADRAO }
 }
 
-export function ehIphone(userAgent: string): boolean {
-	return /iPhone|iPad|iPod/i.test(userAgent)
+export function ehIphone(userAgent: string, maxTouchPoints = 0): boolean {
+	// iPadOS 13+ se apresenta como Macintosh
+	return /iPhone|iPad|iPod/i.test(userAgent) || (/Macintosh/i.test(userAgent) && maxTouchPoints > 1)
 }

@@ -329,6 +329,8 @@
 }
 .lp-hero-acao-caixa {
 	--mv-atraso: 1.42s;
+	flex-wrap: wrap;
+	gap: 12px;
 }
 .lp-hero-acao-caixa,
 .lp-hero-acao-caixa .mv-magnetico,
@@ -377,6 +379,12 @@ html.js-motion .lp-hero-acao:hover .lp-hero-seta {
 /* a seção seguinte passa por cima do hero, que encolhe por baixo dela */
 .lp-casa > .lp-porque {
 	z-index: 1;
+}
+/* o cartão do hero desce até 30% além do hero: a seção de acesso cobre ele */
+.lp-casa > .lp-acesso {
+	position: relative;
+	z-index: 1;
+	background: var(--color-surface);
 }
 /* o "fim da capa": a barra ganha fundo quando ele passa por baixo dela (Barra.tsx) */
 .fim-da-capa {

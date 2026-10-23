@@ -116,7 +116,7 @@ test.describe('home', () => {
 		await page.goto('/')
 		await expect(page.getByRole('heading', { level: 1, name: 'Sua casa começa aqui' })).toBeVisible()
 		await expect(page.locator('.lp-hero-sub')).toBeVisible()
-		await expect(page.getByRole('link', { name: /Falar com um corretor/ }).first()).toBeVisible()
+		await expect(page.getByRole('link', { name: /Libere seu acesso ao app/ })).toBeVisible()
 		await expect(page.locator('.barra')).toHaveAttribute('data-tom', 'escuro')
 		// só um logo à vista, no topo e depois de rolar (o `display: block` da barra mostrava os dois)
 		const logos = () =>
@@ -127,6 +127,21 @@ test.describe('home', () => {
 		await page.evaluate(() => window.scrollTo({ top: window.innerHeight * 2, behavior: 'instant' }))
 		await expect(page.locator('.barra')).toHaveAttribute('data-rolada', '')
 		expect(await logos()).toBe(1)
+	})
+
+	test('o "Ver como funciona" dos passos continua levando a /como-funciona', async ({ page }) => {
+		await page.goto('/')
+		await expect(page.getByRole('link', { name: 'Ver como funciona' })).toHaveAttribute(
+			'href',
+			'/como-funciona',
+		)
+	})
+
+	test('o botão "Assistir ao vídeo" do hero abre o vídeo', async ({ page }) => {
+		await page.addInitScript(() => localStorage.setItem('dw-video-visto', '1'))
+		await page.goto('/')
+		await page.getByRole('button', { name: 'Assistir ao vídeo' }).click()
+		await expect(page.locator('dialog.lp-video')).toBeVisible()
 	})
 
 	for (const width of [390, 820, 1024, 1440]) {

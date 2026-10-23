@@ -82,13 +82,14 @@ export function Hero({ movimento: forcado }: { movimento?: boolean } = {}) {
 								</motion.a>
 							</Magnetico>
 							{process.env.NEXT_PUBLIC_VIDEO_URL && (
-								<button
+								<motion.button
 									type="button"
 									className="btn btn-pill lp-hero-video"
+									style={{ visibility: movimento ? botaoVisibilidade : 'visible' }}
 									onClick={() => dispatchEvent(new Event(EVENTO_ABRIR_VIDEO))}
 								>
-									Ver como funciona
-								</button>
+									Assistir ao vídeo
+								</motion.button>
 							)}
 						</span>
 					</div>
