@@ -158427,7 +158427,7 @@
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
-                      "content": "O cliente enviou documentos pelo app e nenhum correspondente estava disponível. Escolha quem faz a pré-análise.",
+                      "content": "Os documentos do cliente esperam análise e nenhum correspondente está com eles. Escolha quem faz a pré-análise.",
                       "fontFamily": "$font",
                       "fontSize": "$texto-3",
                       "fontWeight": "normal"
@@ -160363,7 +160363,7 @@
                       "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
-                      "content": "O cliente enviou documentos pelo app e nenhum correspondente estava disponível. Escolha quem faz a pré-análise.",
+                      "content": "Os documentos do cliente esperam análise e nenhum correspondente está com eles. Escolha quem faz a pré-análise.",
                       "fontFamily": "$font",
                       "fontSize": "$texto-3",
                       "fontWeight": "normal"
