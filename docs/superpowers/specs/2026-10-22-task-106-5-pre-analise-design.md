@@ -85,8 +85,9 @@ que a E1 já faz com `ATRIBUIR_ORFA`), e **soma-se uma ação manual do Gerente*
    filtro do autor deixava o aviso sem ninguém (revisão rolante da E8). *Decidido por: orquestradora.*
    **Sem lista das órfãs nesta entrega** (1ª rodada da revisão da PR 2): a órfã só se descobre pelo aviso e pela ficha
    do cliente. As duas PRs entram juntas (a PR 1 grava a órfã sem avisar), e depois dos deploys uma conferência em
-   produção (`pre_analise` aberta sem correspondente) fecha a janela entre eles. **Pendente ao P.O. (23/10):** um quadro
-   das órfãs na visão geral do Gerente (D01), numa task seguinte. *Decidido por: `ts-consultor`.* CONTESTÁVEL PELO P.O.
+   produção (`pre_analise` aberta sem correspondente) fecha a janela entre eles. Um quadro das órfãs na visão geral do
+   Gerente (D01) foi perguntado ao P.O.: **basta o aviso e a ficha do cliente** (Gabriel, pelo painel, 23/10). *Decidido
+   por: `ts-consultor`; confirmado pelo P.O.*
 4. As quatro portas do rodízio (disponibilidade, convite, reativação, papel) **não** puxam órfãs (`atribuirOrfas` da E1
    fica sem chamador: sai na E4, com os testes dele e o comentário do passo 4 de `reavaliarPreAnalise`).
 5. **Trilha:** a ação audita `entidade: 'pre_analise'`, que entra em `CATEGORIAS_DA_TRILHA`; a A12 descreve a ação
