@@ -703,8 +703,7 @@ const idOuNulo = (v: unknown): string | null => (typeof v === 'string' ? v : nul
  * Os correspondentes vêm pelo id (a trilha não guarda o nome), encurtado, com o inteiro à parte.
  */
 function trocaDaPreAnalise(valor: Record<string, unknown>): Omit<ParDoEvento, 'rotulo'> {
-	// o aviso aos Gerentes e a atribuição chegam na task 106.5, PR 2: até lá o texto só diz o que aconteceu
-	if (valor.ficouOrfa === true) return { valor: 'ficou sem correspondente' }
+	if (valor.ficouOrfa === true) return { valor: 'ficou sem correspondente: o Gerente atribui' }
 	const antes = idOuNulo(valor.correspondenteAntes)
 	const depois = idOuNulo(valor.correspondenteDepois)
 	if (antes === null && depois === null) return { valor: 'sem correspondente com acesso' }

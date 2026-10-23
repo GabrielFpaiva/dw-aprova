@@ -38,8 +38,8 @@ export const ALERTAS: Record<TipoDaG04, { titulo: string; detalhe: string }> = {
 	INTERESSE_NOVO: { titulo: 'Interesse novo', detalhe: 'Um cliente marcou interesse numa unidade sua' },
 	SOLICITACAO_ADMINISTRATIVA: {
 		titulo: 'Solicitação ao Gerente',
-		// o aviso da pré-análise sem correspondente chega com a atribuição (task 106.5, PR 2)
-		detalhe: 'Pedido de acesso esperando decisão',
+		// task 106.5: também a pré-análise que ficou sem correspondente, que o Gerente atribui na ficha do cliente
+		detalhe: 'Pedido de acesso esperando decisão, ou pré-análise sem correspondente para atribuir',
 	},
 	PROCESSO_PARADO: { titulo: 'Processo parado', detalhe: 'Sem movimento há mais dias que o limite' },
 	/**

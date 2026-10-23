@@ -77,7 +77,7 @@ export async function devolverTriagens(
 
 /**
  * As pré-análises abertas do correspondente que sai ou deixa de sê-lo ficam sem correspondente (task 106.5, E-11), e
- * voltam os clientes delas, para a trilha (E-12). O aviso aos Gerentes (E-3b) chega com a atribuição (task 106.5, PR 2). Indisponível
+ * voltam os clientes delas, para a trilha (E-12) e o aviso aos Gerentes (E-3b: o Gerente atribui à mão). Indisponível
  * não passa por aqui. Quem chama já travou a linha do `usuario` (E-9: `usuario` antes de `pre_analise`). Mora aqui
  * pelo mesmo motivo de `devolverTriagens`.
  */

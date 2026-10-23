@@ -649,7 +649,7 @@ describe('hub · detalhe de um evento da auditoria (A12.1)', () => {
 		})
 		expect(ler({ correspondenteAntes: null, correspondenteDepois: null, ficouOrfa: true })).toEqual({
 			rotulo: 'Pré-análise',
-			valor: 'ficou sem correspondente',
+			valor: 'ficou sem correspondente: o Gerente atribui',
 		})
 		expect(paresDoEvento({ entidade: 'usuario', dados: { preAnalisesOrfas: [X] } })[0]?.rotulo).toBe(
 			'Pré-análises sem correspondente (clientes)',

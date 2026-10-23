@@ -26,8 +26,8 @@ const ALVO = {
  * `reavaliarPreAnalise` devolve, pelo `trocaNaTrilha`. Obrigatória onde a ação sempre reavalia; `.optional()` onde um
  * caminho dela não reavalia (a repetição do envio, a decisão da identidade que não anda).
  *
- * `ficouOrfa` só aparece quando esta ação deixou a pré-análise aberta sem correspondente. O aviso aos
- * Gerentes (E-3b) sobre ela chega com a atribuição (task 106.5, PR 2). `literal(true)`, e não `boolean`: o objeto interno não é `strict`, e um `false` gravado por engano
+ * `ficouOrfa` só aparece quando esta ação deixou a pré-análise aberta sem correspondente: é o sinal do aviso aos
+ * Gerentes (E-3b). `literal(true)`, e não `boolean`: o objeto interno não é `strict`, e um `false` gravado por engano
  * falha aqui em vez de sumir.
  */
 const TROCA_DA_PRE_ANALISE = z.object({
