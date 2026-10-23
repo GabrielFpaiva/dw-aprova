@@ -143,8 +143,8 @@ export async function rodarCli(
 }
 
 /** Uma sessão da CLI, um `execute` por id. `✓` só com o arquivo na pasta temporária E o `Exported` do id;
- *  aí copia para `destinoDe(id)`. Devolve quantos `✗`. */
-async function exportarPelaCli(
+ *  aí copia para `destinoDe(id)`. Devolve quantos `✗`; com a CLI saindo ≠ 0 devolve ao menos 1, mesmo com todos `✓`. */
+export async function exportarPelaCli(
 	config: FidelityConfig,
 	formato: 'png' | 'html-tailwind',
 	ids: string[],
@@ -166,13 +166,18 @@ async function exportarPelaCli(
 			`${temp.replace(/\\/g, '/')}/rascunho.pen`,
 		]
 		const sessao = await rodarCli(comando, linhas, 60_000 + 10_000 * ids.length)
-		if (!sessao.estourou && sessao.codigo !== 0) {
-			const erros = semAnsi(sessao.texto)
-				.split('\n')
-				.filter(l => l.includes('[ERROR]'))
-			throw new Error(erros.length > 0 ? erros.join('\n') : `pen saiu com código ${sessao.codigo}`)
-		}
 		const lidos = lerSaida(sessao.texto, ids)
+		// O código de saída não decide o lote: o resultado é por id. Sem nenhum id ok, o erro da sessão (o login,
+		// por exemplo) vale como está; com algum ok, os ✓ são copiados e o comando ainda falha (a CLI falhou).
+		const falhaDaCli = !sessao.estourou && sessao.codigo !== 0
+		const erros = semAnsi(sessao.texto)
+			.split('\n')
+			.filter(l => l.includes('[ERROR]'))
+			.map(l => l.trim())
+		const erroDaSessao = erros.length > 0 ? erros.join(' | ') : `pen saiu com código ${sessao.codigo}`
+		if (falhaDaCli && ![...lidos.values()].some(l => l.ok)) {
+			throw new Error(erros.length > 0 ? erros.join('\n') : erroDaSessao)
+		}
 		let falhas = 0
 		for (const id of ids) {
 			const lido = lidos.get(id)
@@ -185,14 +190,17 @@ async function exportarPelaCli(
 				continue
 			}
 			falhas++
+			const semResposta = !lido?.ok && lido?.motivo === 'sem resposta da CLI'
 			const motivo = lido?.ok
 				? `Export não gravou ${arquivo}`
-				: sessao.estourou && lido?.motivo === 'sem resposta da CLI'
+				: semResposta && sessao.estourou
 					? 'prazo'
-					: lido?.motivo
+					: semResposta && falhaDaCli
+						? erroDaSessao
+						: lido?.motivo
 			console.log(`✗ ${id} — ${motivo}`)
 		}
-		return falhas
+		return falhas === 0 && falhaDaCli ? 1 : falhas
 	} finally {
 		rmSync(temp, { recursive: true, force: true })
 	}
