@@ -49,7 +49,7 @@ export class IniciarNegociacao extends Handler<
 > {
 	readonly name = 'iniciar_negociacao'
 	readonly auditoria = 'registra'
-	override readonly papeis = [Papel.CORRETOR] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = IniciarNegociacaoInputSchema
 	readonly outputSchema = IniciarNegociacaoOutputSchema
 

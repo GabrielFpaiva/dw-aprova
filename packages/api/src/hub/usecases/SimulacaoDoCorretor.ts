@@ -40,7 +40,7 @@ export class SimulacaoDoCorretor extends Handler<
 > {
 	readonly name = 'hub_simulacao_do_corretor'
 	readonly auditoria = 'somente-leitura'
-	override readonly papeis = [Papel.CORRETOR] as const
+	override readonly papeis = [Papel.CORRETOR, Papel.GERENTE] as const
 	readonly inputSchema = SimulacaoDoCorretorInputSchema
 	readonly outputSchema = SimulacaoDoCorretorOutputSchema
 
