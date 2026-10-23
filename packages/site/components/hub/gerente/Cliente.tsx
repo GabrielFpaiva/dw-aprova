@@ -2,11 +2,13 @@ import {
 	Check,
 	Handshake,
 	HousePlus,
+	Info,
 	type LucideIcon,
 	UserPen,
 	UserRoundCheck,
 	UserRoundCog,
 } from 'lucide-react'
+import Link from 'next/link'
 import type { ReactNode, Ref } from 'react'
 import { Abas } from '../Abas'
 import { Botao } from '../Botao'
@@ -18,6 +20,7 @@ import { LinhaDoTempo, type PassoLinhaDoTempo } from '../LinhaDoTempo'
 import { ListaDados } from '../ListaDados'
 import { ListaPessoas, type PessoaResponsavel } from '../ListaPessoas'
 import { AREAS_DO_CORRETOR } from '../Navbar'
+import { Nota } from '../Nota'
 import { Painel } from '../Painel'
 import { Selo, type TomSelo } from '../Selo'
 import { TelaHub } from '../TelaHub'
@@ -125,6 +128,11 @@ export interface PainelDaPreAnaliseOrfaProps {
 	escolhido: string | null
 	aoEscolher: (id: string) => void
 	aoAtribuir: () => void
+	/**
+	 * A releitura da B16 não veio (depois da atribuição, da recusa ou da falha depois do commit): o "Atribuir" não fica
+	 * ligado sobre o dado velho, e o painel manda atualizar a página.
+	 */
+	desatualizado?: boolean
 }
 
 /**
@@ -132,6 +140,25 @@ export interface PainelDaPreAnaliseOrfaProps {
  * orquestradora), e o "Atribuir" só abre a confirmação.
  */
 function PainelDaPreAnaliseOrfa(props: PainelDaPreAnaliseOrfaProps) {
+	// ninguém ativo para receber: não há o que escolher, e o remédio é na Equipe (sem fieldset vazio nem "Atribuir" morto)
+	if (props.correspondentes.length === 0)
+		return (
+			<section
+				className="dwhub-painel"
+				aria-label="Pré-análise sem correspondente"
+				data-slot="pre-analise-orfa"
+			>
+				<header className="dwhub-painel-cabecalho">
+					<div className="dwhub-painel-copy">
+						<h2>Pré-análise sem correspondente</h2>
+						<p>
+							Nenhum correspondente ativo para receber. Ative ou convide um em{' '}
+							<Link href="/dwhub/equipe">Equipe</Link>.
+						</p>
+					</div>
+				</header>
+			</section>
+		)
 	return (
 		<section
 			className="dwhub-painel"
@@ -142,15 +169,14 @@ function PainelDaPreAnaliseOrfa(props: PainelDaPreAnaliseOrfaProps) {
 				<div className="dwhub-painel-copy">
 					<h2>Pré-análise sem correspondente</h2>
 					<p>
-						O cliente enviou documentos pelo app e nenhum correspondente estava disponível. Escolha quem faz a
+						Os documentos do cliente esperam análise e nenhum correspondente está com eles. Escolha quem faz a
 						pré-análise.
 					</p>
 				</div>
 				<Botao
 					variante="primario"
 					icone={UserRoundCheck}
-					desabilitado={!props.escolhido}
-					dica={props.escolhido ? undefined : 'Escolha um correspondente.'}
+					desabilitado={!props.escolhido || props.desatualizado}
 					aoClicar={props.aoAtribuir}
 				>
 					Atribuir
@@ -181,6 +207,11 @@ function PainelDaPreAnaliseOrfa(props: PainelDaPreAnaliseOrfaProps) {
 						</label>
 					))}
 				</fieldset>
+				{props.desatualizado ? (
+					<Nota tom="warn" icone={Info}>
+						Atualize a página para ver a situação de agora.
+					</Nota>
+				) : null}
 			</div>
 		</section>
 	)

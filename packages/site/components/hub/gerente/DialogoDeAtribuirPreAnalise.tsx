@@ -3,10 +3,13 @@
 import { Info, UserRoundCheck } from 'lucide-react'
 import { Dialogo } from '../Dialogo'
 import { Nota } from '../Nota'
+import { Selo } from '../Selo'
 
 export interface DialogoDeAtribuirPreAnaliseProps {
 	/** O correspondente marcado no painel. */
 	correspondente: string
+	/** Falso: o escolhido está indisponível (o Gerente pode atribuir mesmo assim), e o nome leva o selo como no painel. */
+	disponivel?: boolean
 	cliente: string
 	enviando?: boolean
 	erro?: string
@@ -43,6 +46,11 @@ export function DialogoDeAtribuirPreAnalise(props: DialogoDeAtribuirPreAnalisePr
 			<p className="dwhub-dialogo-explicacao">
 				{`${props.correspondente} passa a cuidar da pré-análise de ${props.cliente}, com os documentos que esperam.`}
 			</p>
+			{props.disponivel === false ? (
+				<p className="dwhub-dialogo-explicacao">
+					{props.correspondente} <Selo tom="warn">Indisponível</Selo>
+				</p>
+			) : null}
 			<Nota icone={Info}>{`${props.correspondente} recebe um aviso. A troca fica na auditoria.`}</Nota>
 		</Dialogo>
 	)

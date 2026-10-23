@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { ErroDaApi } from './api'
 import {
 	atribuirPreAnalise,
+	avisoDeAtribuida,
 	caminhoDaAtribuicao,
 	correspondenteEscolhido,
 	mensagemDeAtribuirPreAnalise,
@@ -14,6 +15,10 @@ const lista = [
 
 /** Task 106.5, E-3b: o "Atribuir" da pré-análise órfã na B16 do Gerente. */
 describe('hub · atribuir a pré-análise órfã', () => {
+	it('o aviso da atribuição grava o nome de quem recebeu', () => {
+		expect(avisoDeAtribuida('Fernanda Melo')).toBe('Pré-análise atribuída a Fernanda Melo.')
+	})
+
 	it('o caminho é o PUT da API', () => {
 		expect(caminhoDaAtribuicao('p1')).toBe('/pre-analises/p1/correspondente')
 	})
@@ -29,6 +34,24 @@ describe('hub · atribuir a pré-análise órfã', () => {
 
 		it('a escolha que saiu da lista relida volta ao primeiro', () => {
 			expect(correspondenteEscolhido(lista, 'sumiu')).toBe('a')
+		})
+
+		it('sem escolha, o primeiro disponível: o indisponível na frente não é o padrão', () => {
+			const indisponivelNaFrente = [
+				{ id: 'x', nome: 'Rodrigo Caldas', disponivel: false },
+				{ id: 'y', nome: 'Fernanda Melo', disponivel: true },
+			]
+			expect(correspondenteEscolhido(indisponivelNaFrente, null)).toBe('y')
+			expect(correspondenteEscolhido(indisponivelNaFrente, 'sumiu')).toBe('y')
+			expect(correspondenteEscolhido(indisponivelNaFrente, 'x')).toBe('x')
+		})
+
+		it('sem nenhum disponível, o primeiro', () => {
+			const nenhum = [
+				{ id: 'x', nome: 'Rodrigo Caldas', disponivel: false },
+				{ id: 'z', nome: 'Paula Reis', disponivel: false },
+			]
+			expect(correspondenteEscolhido(nenhum, null)).toBe('x')
 		})
 
 		it('a lista vazia não tem escolha', () => {
@@ -59,18 +82,21 @@ describe('hub · atribuir a pré-análise órfã', () => {
 		it('atribuída: manda o PUT com o escolhido e relê antes de fechar', async () => {
 			const t = tela()
 			const desfecho = await atribuirPreAnalise('p1', 'a', { chamar: t.chamar(), reler: t.reler })
-			expect(desfecho).toEqual({ tipo: 'ATRIBUIDA' })
+			expect(desfecho).toEqual({ tipo: 'ATRIBUIDA', relida: true })
 			expect(t.chamadas).toEqual([
 				{ caminho: '/pre-analises/p1/correspondente', corpo: { correspondenteId: 'a' } },
 			])
 			expect(t.releituras()).toBe(1)
 		})
 
-		it('atribuída com a releitura caída: segue atribuída, não vira "tente de novo"', async () => {
-			const t = tela(new Error('rede'))
-			expect(await atribuirPreAnalise('p1', 'a', { chamar: t.chamar(), reler: t.reler })).toEqual({
-				tipo: 'ATRIBUIDA',
-			})
+		it('atribuída com a releitura caída (rejeitada ou `false`): segue atribuída e diz que a tela não veio', async () => {
+			for (const relida of [new Error('rede'), false]) {
+				const t = tela(relida)
+				expect(await atribuirPreAnalise('p1', 'a', { chamar: t.chamar(), reler: t.reler })).toEqual({
+					tipo: 'ATRIBUIDA',
+					relida: false,
+				})
+			}
 		})
 
 		for (const [codigo, status] of [
@@ -83,16 +109,24 @@ describe('hub · atribuir a pré-análise órfã', () => {
 				const erro = new ErroDaApi(status, codigo)
 				const t = tela()
 				const desfecho = await atribuirPreAnalise('p1', 'a', { chamar: t.chamar(erro), reler: t.reler })
-				expect(desfecho).toEqual({ tipo: 'FECHA', texto: mensagemDeAtribuirPreAnalise(erro, true) })
+				expect(desfecho).toEqual({
+					tipo: 'FECHA',
+					texto: mensagemDeAtribuirPreAnalise(erro, true),
+					relida: true,
+				})
 				expect(t.releituras()).toBe(1)
 
 				const semReleitura = tela(false)
-				expect(
-					await atribuirPreAnalise('p1', 'a', {
-						chamar: semReleitura.chamar(erro),
-						reler: semReleitura.reler,
-					}),
-				).toEqual({ tipo: 'FECHA', texto: mensagemDeAtribuirPreAnalise(erro, false) })
+				const desfechoSem = await atribuirPreAnalise('p1', 'a', {
+					chamar: semReleitura.chamar(erro),
+					reler: semReleitura.reler,
+				})
+				expect(desfechoSem).toEqual({
+					tipo: 'FECHA',
+					texto: mensagemDeAtribuirPreAnalise(erro, false),
+					relida: false,
+				})
+				expect(desfechoSem.tipo === 'FECHA' && desfechoSem.texto).toContain('Atualize a página.')
 			})
 		}
 
@@ -102,7 +136,16 @@ describe('hub · atribuir a pré-análise órfã', () => {
 			const desfecho = await atribuirPreAnalise('p1', 'a', { chamar: t.chamar(erro), reler: t.reler })
 			expect(desfecho.tipo).toBe('FECHA')
 			expect(desfecho.tipo === 'FECHA' && desfecho.texto).toContain('pode já ter sido concluído')
+			expect(desfecho.tipo === 'FECHA' && desfecho.relida).toBe(true)
 			expect(t.releituras()).toBe(1)
+		})
+
+		it('a falha depois do commit com a releitura caída: fecha com o texto de atualizar e relida falsa', async () => {
+			const erro = new ErroDaApi(500, 'SAIDA_INVALIDA')
+			const t = tela(false)
+			const desfecho = await atribuirPreAnalise('p1', 'a', { chamar: t.chamar(erro), reler: t.reler })
+			expect(desfecho.tipo === 'FECHA' && desfecho.relida).toBe(false)
+			expect(desfecho.tipo === 'FECHA' && desfecho.texto).toContain('Atualize a página')
 		})
 
 		it('a falha de rede fica no diálogo: lança, sem reler', async () => {
@@ -128,7 +171,7 @@ describe('hub · atribuir a pré-análise órfã', () => {
 				'Esta pré-análise foi encerrada. A tela foi atualizada.',
 			)
 			expect(mensagemDeAtribuirPreAnalise(new ErroDaApi(409, 'CORRESPONDENTE_INVALIDO'))).toBe(
-				'O correspondente escolhido não está mais ativo. Escolha outro. A tela foi atualizada.',
+				'Essa pessoa não pode mais receber pré-análises. Escolha outra. A tela foi atualizada.',
 			)
 			expect(mensagemDeAtribuirPreAnalise(new ErroDaApi(404, 'PRE_ANALISE_NAO_ENCONTRADA'), false)).toBe(
 				'Esta pré-análise não existe mais. Não foi possível atualizar a tela. Atualize a página.',

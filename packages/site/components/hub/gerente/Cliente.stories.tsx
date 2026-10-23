@@ -90,6 +90,14 @@ export const PreAnaliseSemCorrespondente: StoryObj<typeof Cliente> = {
 	args: argsDaOrfa,
 }
 
+/** B16.1 · sem correspondente ativo (sem pen): o painel diz onde resolver, em vez de pedir escolha. */
+export const PreAnaliseSemNinguemParaReceber: StoryObj<typeof Cliente> = {
+	args: {
+		...argsDaOrfa,
+		preAnaliseOrfa: { ...argsDaOrfa.preAnaliseOrfa, correspondentes: [], escolhido: null },
+	},
+}
+
 /** B16.2 · a confirmação do "Atribuir" sobre o painel. */
 export const AtribuirPreAnalise: StoryObj<typeof Cliente> = {
 	parameters: { fidelity: { pen: 's9YuJ', kind: 'screens' } },

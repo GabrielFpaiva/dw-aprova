@@ -139,8 +139,9 @@ describe('hub · B16 pré-análise sem correspondente', () => {
 		const html = renderToStaticMarkup(<Cliente {...base} preAnaliseOrfa={orfa} />)
 		expect(html).toContain('Pré-análise sem correspondente')
 		expect(html).toContain(
-			'O cliente enviou documentos pelo app e nenhum correspondente estava disponível. Escolha quem faz a pré-análise.',
+			'Os documentos do cliente esperam análise e nenhum correspondente está com eles. Escolha quem faz a pré-análise.',
 		)
+		expect(html).not.toContain('estava disponível')
 		expect(html).toContain('Fernanda Melo')
 		expect(html).toContain('Rodrigo Caldas')
 		expect(vezes(html, '>Indisponível<')).toBe(1)
@@ -156,12 +157,25 @@ describe('hub · B16 pré-análise sem correspondente', () => {
 		expect(radio('b')).not.toContain('disabled')
 	})
 
-	it('sem correspondente ativo, o "Atribuir" fica desligado, com a dica', () => {
+	it('sem correspondente ativo, o painel não pede escolha: diz onde resolver, com o link da Equipe', () => {
 		const html = renderToStaticMarkup(
 			<Cliente {...base} preAnaliseOrfa={{ ...orfa, correspondentes: [], escolhido: null }} />,
 		)
+		const painel = html.slice(html.indexOf('data-slot="pre-analise-orfa"'))
+		expect(painel).toContain('Nenhum correspondente ativo para receber. Ative ou convide um em ')
+		expect(painel).toMatch(/<a[^>]*href="\/dwhub\/equipe"[^>]*>Equipe<\/a>/)
+		expect(painel).not.toContain('Escolha quem faz a pré-análise')
+		expect(painel).not.toContain('<fieldset')
+		expect(painel).not.toContain('Escolha um correspondente.')
+		expect(html).not.toContain('Atribuir</button>')
+	})
+
+	it('com a releitura que não veio, o "Atribuir" fica desligado e o painel manda atualizar a página', () => {
+		const html = renderToStaticMarkup(<Cliente {...base} preAnaliseOrfa={{ ...orfa, desatualizado: true }} />)
 		expect(botaoAtribuir(html)).toContain('disabled')
-		expect(botaoAtribuir(html)).toContain('title="Escolha um correspondente."')
+		expect(html).toContain('Atualize a página para ver a situação de agora.')
+		const normal = renderToStaticMarkup(<Cliente {...base} preAnaliseOrfa={orfa} />)
+		expect(normal).not.toContain('Atualize a página')
 	})
 
 	describe('o diálogo de confirmação', () => {
@@ -183,6 +197,21 @@ describe('hub · B16 pré-análise sem correspondente', () => {
 			)
 			expect(html).toContain('Fernanda Melo recebe um aviso. A troca fica na auditoria.')
 			expect(html).toContain('>Voltar<')
+		})
+
+		it('o escolhido indisponível leva o selo "Indisponível" ao lado do nome; o disponível, não', () => {
+			const indisponivel = renderToStaticMarkup(
+				<DialogoDeAtribuirPreAnalise
+					correspondente="Rodrigo Caldas"
+					disponivel={false}
+					cliente="Ana Paula Santos"
+				/>,
+			)
+			expect(vezes(indisponivel, '>Indisponível<')).toBe(1)
+			const disponivel = renderToStaticMarkup(
+				<DialogoDeAtribuirPreAnalise correspondente="Fernanda Melo" cliente="Ana Paula Santos" />,
+			)
+			expect(disponivel).not.toContain('Indisponível')
 		})
 
 		it('enviando, o primário gira sem `disabled` e o Voltar desliga', () => {

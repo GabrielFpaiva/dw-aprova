@@ -34,6 +34,7 @@ import {
 } from '@/lib/hub/negociacaoDoCliente'
 import {
 	atribuirPreAnalise,
+	avisoDeAtribuida,
 	correspondenteEscolhido,
 	type DesfechoDaAtribuicao,
 	mensagemDeAtribuirPreAnalise,
@@ -366,7 +367,16 @@ export function ClienteConectada({
 	const [erroDaAtribuicao, setErroDaAtribuicao] = useState<string | undefined>()
 	const orfa = !doCorretor && leitura.estado === 'pronta' ? (leitura.dados.preAnaliseOrfa ?? null) : null
 	const escolhidoNaOrfa = orfa ? correspondenteEscolhido(orfa.correspondentes, escolhaDaPreAnalise) : null
-	const nomeDoEscolhido = orfa?.correspondentes.find(c => c.id === escolhidoNaOrfa)?.nome
+	const escolhidoLido = orfa?.correspondentes.find(c => c.id === escolhidoNaOrfa)
+	const nomeDoEscolhido = escolhidoLido?.nome
+	/**
+	 * A releitura depois do PUT não veio: a lista na tela é a de antes, e o "Atribuir" do painel fica desligado, com o
+	 * texto de atualizar a página (como o `semReleitura` do card do passo). Sai quando uma leitura nova chega.
+	 */
+	const [orfaSemReleitura, setOrfaSemReleitura] = useState(false)
+	const dadosLidos = leitura.estado === 'pronta' ? leitura.dados : null
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a leitura nova (outro objeto) é o gatilho
+	useEffect(() => setOrfaSemReleitura(false), [dadosLidos])
 	async function confirmarAtribuicao() {
 		if (!orfa || !escolhidoNaOrfa) return
 		let desfecho: DesfechoDaAtribuicao | undefined
@@ -379,7 +389,9 @@ export function ClienteConectada({
 		// o resto (rede, 5xx) fica no diálogo, com o erro do `useAcao`
 		if (!concluiu || !desfecho) return
 		setConfirmandoAtribuicao(false)
+		setOrfaSemReleitura(!desfecho.relida)
 		if (desfecho.tipo === 'FECHA') setErroDaAtribuicao(desfecho.texto)
+		else avisar(avisoDeAtribuida(nomeDoEscolhido ?? 'o correspondente'))
 	}
 	const navbar = {
 		ativa: 'clientes' as const,
@@ -680,6 +692,7 @@ export function ClienteConectada({
 						? {
 								correspondentes: orfa.correspondentes,
 								escolhido: escolhidoNaOrfa,
+								desatualizado: orfaSemReleitura,
 								aoEscolher: setEscolhaDaPreAnalise,
 								aoAtribuir: () => {
 									atribuicao.limparErro()
@@ -745,6 +758,7 @@ export function ClienteConectada({
 			{confirmandoAtribuicao && orfa && nomeDoEscolhido ? (
 				<DialogoDeAtribuirPreAnalise
 					correspondente={nomeDoEscolhido}
+					disponivel={escolhidoLido?.disponivel}
 					cliente={cliente.nome}
 					enviando={atribuicao.ocupada === 'atribuir'}
 					erro={atribuicao.erro}
