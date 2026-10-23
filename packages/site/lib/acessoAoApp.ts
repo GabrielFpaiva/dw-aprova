@@ -4,17 +4,17 @@ const CHAVE = 'dw-acesso-liberado'
 const WEB_PADRAO = 'https://dw-aprova-app.vercel.app/?instalar=1'
 
 // Storage pode lançar (modo privado, cookies bloqueados): nesse caso o acesso volta a estar travado.
-export function lerLiberado(armazem: Pick<Storage, 'getItem'> = localStorage): boolean {
+export function lerLiberado(armazem?: Pick<Storage, 'getItem'>): boolean {
 	try {
-		return armazem.getItem(CHAVE) === '1'
+		return (armazem ?? localStorage).getItem(CHAVE) === '1'
 	} catch {
 		return false
 	}
 }
 
-export function gravarLiberado(armazem: Pick<Storage, 'setItem'> = localStorage): void {
+export function gravarLiberado(armazem?: Pick<Storage, 'setItem'>): void {
 	try {
-		armazem.setItem(CHAVE, '1')
+		;(armazem ?? localStorage).setItem(CHAVE, '1')
 	} catch {}
 }
 

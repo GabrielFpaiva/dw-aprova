@@ -40,4 +40,9 @@ describe('acessoAoApp', () => {
 		expect(ehIphone('Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)')).toBe(true)
 		expect(ehIphone('Mozilla/5.0 (Linux; Android 14; Pixel 8)')).toBe(false)
 	})
+	it('sem argumento e sem localStorage: lê false e grava sem lançar', () => {
+		expect(typeof localStorage).toBe('undefined')
+		expect(lerLiberado()).toBe(false)
+		expect(() => gravarLiberado()).not.toThrow()
+	})
 })
