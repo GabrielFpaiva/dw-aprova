@@ -363,12 +363,21 @@ export function ClienteConectada({
 	 */
 	const atribuicao = useAcao(mensagemDeAtribuirPreAnalise)
 	const [escolhaDaPreAnalise, setEscolhaDaPreAnalise] = useState<string | null>(null)
-	const [confirmandoAtribuicao, setConfirmandoAtribuicao] = useState(false)
+	/**
+	 * Quem o diálogo aberto vai atribuir, congelado ao abrir: a leitura viva (30 s e foco) relê o detalhe com o diálogo
+	 * aberto, e o escolhido que o painel recalcula a cada leitura (desativado, ou um disponível que entra antes por
+	 * nome) não pode trocar o título nem o `correspondenteId` do PUT por baixo da pessoa. Se ele saiu, a API recusa
+	 * com `CORRESPONDENTE_INVALIDO`.
+	 */
+	const [confirmandoAtribuicao, setConfirmandoAtribuicao] = useState<{
+		id: string
+		nome: string
+		disponivel: boolean
+	} | null>(null)
 	const [erroDaAtribuicao, setErroDaAtribuicao] = useState<string | undefined>()
 	const orfa = !doCorretor && leitura.estado === 'pronta' ? (leitura.dados.preAnaliseOrfa ?? null) : null
 	const escolhidoNaOrfa = orfa ? correspondenteEscolhido(orfa.correspondentes, escolhaDaPreAnalise) : null
 	const escolhidoLido = orfa?.correspondentes.find(c => c.id === escolhidoNaOrfa)
-	const nomeDoEscolhido = escolhidoLido?.nome
 	/**
 	 * A releitura depois do PUT não veio: a lista na tela é a de antes, e o "Atribuir" do painel fica desligado, com o
 	 * texto de atualizar a página (como o `semReleitura` do card do passo). Sai quando uma leitura nova chega.
@@ -378,20 +387,30 @@ export function ClienteConectada({
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a leitura nova (outro objeto) é o gatilho
 	useEffect(() => setOrfaSemReleitura(false), [dadosLidos])
 	async function confirmarAtribuicao() {
-		if (!orfa || !escolhidoNaOrfa) return
+		if (!orfa || !confirmandoAtribuicao) return
+		const { id: correspondenteId, nome } = confirmandoAtribuicao
 		let desfecho: DesfechoDaAtribuicao | undefined
 		const concluiu = await atribuicao.executar('atribuir', async () => {
-			desfecho = await atribuirPreAnalise(orfa.id, escolhidoNaOrfa, {
+			desfecho = await atribuirPreAnalise(orfa.id, correspondenteId, {
 				chamar: (caminho, corpo) => chamarApi(caminho, { metodo: 'PUT', corpo }),
-				reler: leitura.recarregarComResultado,
+				// a releitura leva a lista de agora, para o aviso da recusa falar dela (vazia: não há o que escolher)
+				reler: async () => {
+					try {
+						const nova = await chamarApi<DetalheLido>(caminhoDoCliente(id))
+						await leitura.atualizarCache(() => nova)
+						return { preAnaliseOrfa: nova.preAnaliseOrfa ?? null }
+					} catch {
+						return false
+					}
+				},
 			})
 		})
 		// o resto (rede, 5xx) fica no diálogo, com o erro do `useAcao`
 		if (!concluiu || !desfecho) return
-		setConfirmandoAtribuicao(false)
+		setConfirmandoAtribuicao(null)
 		setOrfaSemReleitura(!desfecho.relida)
 		if (desfecho.tipo === 'FECHA') setErroDaAtribuicao(desfecho.texto)
-		else avisar(avisoDeAtribuida(nomeDoEscolhido ?? 'o correspondente'))
+		else avisar(avisoDeAtribuida(nome))
 	}
 	const navbar = {
 		ativa: 'clientes' as const,
@@ -695,9 +714,14 @@ export function ClienteConectada({
 								desatualizado: orfaSemReleitura,
 								aoEscolher: setEscolhaDaPreAnalise,
 								aoAtribuir: () => {
+									if (!escolhidoLido) return
 									atribuicao.limparErro()
 									setErroDaAtribuicao(undefined)
-									setConfirmandoAtribuicao(true)
+									setConfirmandoAtribuicao({
+										id: escolhidoLido.id,
+										nome: escolhidoLido.nome,
+										disponivel: escolhidoLido.disponivel,
+									})
 								},
 							}
 						: undefined
@@ -755,14 +779,14 @@ export function ClienteConectada({
 					aoSalvar={salvarContato}
 				/>
 			)}
-			{confirmandoAtribuicao && orfa && nomeDoEscolhido ? (
+			{confirmandoAtribuicao && orfa ? (
 				<DialogoDeAtribuirPreAnalise
-					correspondente={nomeDoEscolhido}
-					disponivel={escolhidoLido?.disponivel}
+					correspondente={confirmandoAtribuicao.nome}
+					disponivel={confirmandoAtribuicao.disponivel}
 					cliente={cliente.nome}
 					enviando={atribuicao.ocupada === 'atribuir'}
 					erro={atribuicao.erro}
-					aoCancelar={() => setConfirmandoAtribuicao(false)}
+					aoCancelar={() => setConfirmandoAtribuicao(null)}
 					aoConfirmar={() => void confirmarAtribuicao()}
 					// atribuída, o painel some com o "Atribuir" que abriu o diálogo: o foco vai à aba ativa
 					focoDeRetorno={() =>

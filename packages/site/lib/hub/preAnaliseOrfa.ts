@@ -32,12 +32,30 @@ export function correspondenteEscolhido(
 const RECUSA_DA_ATRIBUICAO: Record<string, string> = {
 	PRE_ANALISE_JA_ATRIBUIDA: 'Esta pré-análise já tem correspondente.',
 	PRE_ANALISE_ENCERRADA: 'Esta pré-análise foi encerrada.',
-	CORRESPONDENTE_INVALIDO: 'Essa pessoa não pode mais receber pré-análises. Escolha outra.',
+	CORRESPONDENTE_INVALIDO: 'Essa pessoa não pode mais receber pré-análises.',
 	PRE_ANALISE_NAO_ENCONTRADA: 'Esta pré-análise não existe mais.',
 }
 
-/** O texto do erro do "Atribuir", depois do texto geral (401, 403, falha depois do commit). */
-export function mensagemDeAtribuirPreAnalise(erro: unknown, telaAtualizada = true): string {
+/**
+ * O que o aviso de `CORRESPONDENTE_INVALIDO` pede depois da frase da recusa, conforme a lista relida: com gente, escolher
+ * outra; sem ninguém, o mesmo caminho do painel (Equipe), porque não há o que escolher; sem a releitura, nada (o painel
+ * fica desligado até a página atualizar).
+ */
+const PEDIDO_DEPOIS_DA_RECUSA_DO_CORRESPONDENTE = {
+	COM_GENTE: ' Escolha outra.',
+	SEM_NINGUEM: ' Não há outro correspondente ativo: ative ou convide um na Equipe.',
+	SEM_RELEITURA: '',
+}
+
+/**
+ * O texto do erro do "Atribuir", depois do texto geral (401, 403, falha depois do commit). `correspondentesRestantes`:
+ * quantos a lista relida tem (nulo: não se sabe, e o aviso pede para escolher outra, como a recusa pura).
+ */
+export function mensagemDeAtribuirPreAnalise(
+	erro: unknown,
+	telaAtualizada = true,
+	correspondentesRestantes: number | null = null,
+): string {
 	const geral = textoGeralDaAcao(erro)
 	// a falha depois do commit com a releitura caída: "confira a tela" não basta, a tela é a de antes
 	if (geral) return textoSemReleitura(geral, telaAtualizada)
@@ -45,7 +63,13 @@ export function mensagemDeAtribuirPreAnalise(erro: unknown, telaAtualizada = tru
 		const atualizacao = telaAtualizada
 			? 'A tela foi atualizada.'
 			: 'Não foi possível atualizar a tela. Atualize a página.'
-		return `${RECUSA_DA_ATRIBUICAO[erro.codigo]} ${atualizacao}`
+		const pedido =
+			erro.codigo !== 'CORRESPONDENTE_INVALIDO'
+				? ''
+				: PEDIDO_DEPOIS_DA_RECUSA_DO_CORRESPONDENTE[
+						!telaAtualizada ? 'SEM_RELEITURA' : correspondentesRestantes === 0 ? 'SEM_NINGUEM' : 'COM_GENTE'
+					]
+		return `${RECUSA_DA_ATRIBUICAO[erro.codigo]}${pedido} ${atualizacao}`
 	}
 	return 'Não foi possível atribuir a pré-análise. Tente de novo.'
 }
@@ -53,6 +77,12 @@ export function mensagemDeAtribuirPreAnalise(erro: unknown, telaAtualizada = tru
 const encerraAAtribuicao = (erro: unknown): boolean =>
 	aAcaoPodeTerAcontecido(erro) ||
 	(erro instanceof ErroDaApi && erro.codigo !== null && erro.codigo in RECUSA_DA_ATRIBUICAO)
+
+/**
+ * O que a releitura da B16 devolve: `false` (não veio), `true` (veio, sem dizer o quê) ou a pré-análise órfã como
+ * a API a lê agora, que deixa o aviso da recusa falar da lista de agora.
+ */
+export type RelidaDaB16 = boolean | { preAnaliseOrfa: PreAnaliseOrfaLida | null }
 
 /** `relida` falso: a tela segue com o dado de antes, e o painel não pode deixar o "Atribuir" ligado sobre ele. */
 export type DesfechoDaAtribuicao =
@@ -72,16 +102,18 @@ export const avisoDeAtribuida = (nome: string) => `Pré-análise atribuída a ${
 export async function atribuirPreAnalise(
 	id: string,
 	correspondenteId: string,
-	tela: { chamar: (caminho: string, corpo: unknown) => Promise<unknown>; reler: () => Promise<boolean> },
+	tela: { chamar: (caminho: string, corpo: unknown) => Promise<unknown>; reler: () => Promise<RelidaDaB16> },
 ): Promise<DesfechoDaAtribuicao> {
 	try {
 		await tela.chamar(caminhoDaAtribuicao(id), { correspondenteId })
 	} catch (erro) {
 		if (!encerraAAtribuicao(erro)) throw erro
-		const relida = await tela.reler().catch(() => false)
-		return { tipo: 'FECHA', texto: mensagemDeAtribuirPreAnalise(erro, relida), relida }
+		const lida = await tela.reler().catch(() => false)
+		const relida = lida !== false
+		const restantes = typeof lida === 'object' ? (lida.preAnaliseOrfa?.correspondentes.length ?? null) : null
+		return { tipo: 'FECHA', texto: mensagemDeAtribuirPreAnalise(erro, relida, restantes), relida }
 	}
 	// gravada: a falha da releitura não desfaz a atribuição nem vira "tente de novo"
-	const relida = await tela.reler().catch(() => false)
+	const relida = (await tela.reler().catch(() => false)) !== false
 	return { tipo: 'ATRIBUIDA', relida }
 }

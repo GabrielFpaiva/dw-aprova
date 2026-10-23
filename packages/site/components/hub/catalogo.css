@@ -3790,9 +3790,15 @@ button.dwhub-painel-acao:disabled {
 	padding-top: 79px;
 }
 
-/* B16.2 · Atribuir a pré-análise (s9YuJ): o diálogo sobre o painel da órfã */
-.dwhub-fundo-escurecido[data-topo="430"] {
-	padding-top: 430px;
+/*
+ * B16.2 · Atribuir a pré-análise (s9YuJ): o diálogo sobre o painel da órfã. O topo de 430 é do quadro de 1240 do pen:
+ * o fundo é fixo e não rola, então só vale em janela alta (a mesma de 900 em que o corpo deixa de rolar, logo acima); numa
+ * janela baixa o diálogo fica no topo padrão e o "Atribuir" não sai da janela.
+ */
+@media (min-height: 900px) {
+	.dwhub-fundo-escurecido[data-topo="430"] {
+		padding-top: 430px;
+	}
 }
 
 /* B16.1 · o cabeçalho do painel da órfã (DPZJc): título e motivo a 4 */

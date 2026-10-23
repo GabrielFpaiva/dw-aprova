@@ -130,6 +130,42 @@ describe('hub · atribuir a pré-análise órfã', () => {
 			})
 		}
 
+		describe('CORRESPONDENTE_INVALIDO: o texto depende da lista relida', () => {
+			const recusa = new ErroDaApi(409, 'CORRESPONDENTE_INVALIDO')
+			const textoComALista = async (correspondentes: typeof lista) => {
+				const t = tela()
+				const desfecho = await atribuirPreAnalise('p1', 'a', {
+					chamar: t.chamar(recusa),
+					reler: async () => ({ preAnaliseOrfa: { id: 'p1', correspondentes } }),
+				})
+				return desfecho.tipo === 'FECHA' ? desfecho.texto : ''
+			}
+
+			it('a lista relida vazia não manda escolher outra: aponta para a Equipe, como o painel', async () => {
+				const texto = await textoComALista([])
+				expect(texto).not.toContain('Escolha outra')
+				expect(texto).toBe(
+					'Essa pessoa não pode mais receber pré-análises. Não há outro correspondente ativo: ative ou convide um na Equipe. A tela foi atualizada.',
+				)
+			})
+
+			it('com um ou mais na lista relida, manda escolher outra (um, dois e três)', async () => {
+				for (const quantos of [1, 2, 3]) {
+					expect(await textoComALista(lista.concat(lista).concat(lista).slice(0, quantos))).toBe(
+						'Essa pessoa não pode mais receber pré-análises. Escolha outra. A tela foi atualizada.',
+					)
+				}
+			})
+
+			it('a releitura que não veio não tem o que escolher: só manda atualizar a página', async () => {
+				const t = tela(false)
+				const desfecho = await atribuirPreAnalise('p1', 'a', { chamar: t.chamar(recusa), reler: t.reler })
+				expect(desfecho.tipo === 'FECHA' && desfecho.texto).toBe(
+					'Essa pessoa não pode mais receber pré-análises. Não foi possível atualizar a tela. Atualize a página.',
+				)
+			})
+		})
+
 		it('a falha depois do commit relê e fecha, sem convidar a repetir', async () => {
 			const erro = new ErroDaApi(500, 'SAIDA_INVALIDA')
 			const t = tela()

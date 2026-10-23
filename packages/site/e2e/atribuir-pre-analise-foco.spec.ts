@@ -56,9 +56,14 @@ async function montar(
 	{
 		correspondentes = [RODRIGO],
 		releituraCai = false,
-	}: { correspondentes?: Correspondente[]; releituraCai?: boolean } = {},
+		relogioFalso = false,
+	}: { correspondentes?: Correspondente[]; releituraCai?: boolean; relogioFalso?: boolean } = {},
 ) {
 	let atribuida = false
+	// o que a API devolve agora (o teste troca a lista com o diálogo aberto) e o que ela recebeu no PUT
+	let lista = correspondentes
+	const lidas = { detalhes: 0 }
+	const puts: { correspondenteId?: string }[] = []
 	await page.route(`${API}/**`, async route => {
 		const req = route.request()
 		if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
@@ -68,14 +73,18 @@ async function montar(
 		if (caminho === `/hub/admin/clientes/${CLIENTE}`) {
 			// depois do PUT, a releitura do detalhe cai: a tela segue com a lista de antes
 			if (atribuida && releituraCai) return responder(route, 500, { error: 'ERRO_INTERNO' })
-			return responder(route, 200, leituraDaB16(atribuida, correspondentes))
+			lidas.detalhes += 1
+			return responder(route, 200, leituraDaB16(atribuida, lista))
 		}
 		if (caminho === `/pre-analises/${PRE_ANALISE}/correspondente` && req.method() === 'PUT') {
+			puts.push(req.postDataJSON())
 			atribuida = true
 			return responder(route, 200, { id: PRE_ANALISE })
 		}
 		return responder(route, 404, { error: 'ROTA_NAO_ENCONTRADA' })
 	})
+	// o intervalo da leitura viva nasce com a tela: o relógio tem de estar falso antes de ela abrir
+	if (relogioFalso) await page.clock.install()
 	await mockLoginComSucesso(page, { comFatorMfaVerificado: false })
 	await page.goto('/dwhub/login')
 	await page.getByLabel('E-mail').fill('gabriel@dwaprova.com.br')
@@ -83,6 +92,19 @@ async function montar(
 	await page.getByRole('button', { name: /^Entrar$/ }).click()
 	await expect(page).toHaveURL(/\/dwhub$/)
 	await page.goto(`/dwhub/clientes/${CLIENTE}`)
+	return {
+		puts,
+		/** A API passa a devolver outra lista; a tela a lê na próxima releitura viva (`soltarARelei`). */
+		trocarLista: (nova: Correspondente[]) => {
+			lista = nova
+		},
+		/** Adianta o relógio da página além do intervalo da leitura viva e espera a releitura chegar. */
+		async soltarARelei() {
+			const antes = lidas.detalhes
+			await page.clock.fastForward(35_000)
+			await expect.poll(() => lidas.detalhes).toBeGreaterThan(antes)
+		},
+	}
 }
 
 const atribuir = (page: Page) => page.getByRole('button', { name: 'Atribuir', exact: true })
@@ -144,3 +166,70 @@ test('com o primeiro indisponível, o marcado de saída é o disponível; escolh
 	await expect(dialogo).toBeVisible()
 	await expect(dialogo.getByText('Indisponível')).toBeVisible()
 })
+
+const ANA: Correspondente = {
+	id: '00000000-0000-4000-8000-0000000000b3',
+	nome: 'Ana Alves',
+	disponivel: true,
+}
+
+test('com o diálogo aberto, a releitura que tira o escolhido não troca o nome nem o id do PUT', async ({
+	page,
+}) => {
+	const tela = await montar(page, { correspondentes: [RODRIGO, PAULO], relogioFalso: true })
+	await page.locator('[data-slot="opcao"]', { hasText: 'Paulo Nunes' }).click()
+	await atribuir(page).click()
+	const dialogo = page.getByRole('dialog')
+	await expect(dialogo.getByText('Atribuir a pré-análise a Paulo Nunes')).toBeVisible()
+
+	// Paulo sai da lista (desativado) enquanto o diálogo está aberto
+	tela.trocarLista([RODRIGO])
+	await tela.soltarARelei()
+	await expect(page.locator('[data-slot="opcao"]', { hasText: 'Paulo Nunes' })).toHaveCount(0)
+	await expect(dialogo.getByText('Atribuir a pré-análise a Paulo Nunes')).toBeVisible()
+
+	await dialogo.getByRole('button', { name: 'Atribuir' }).click()
+	await expect.poll(() => tela.puts.length).toBe(1)
+	expect(tela.puts[0]?.correspondenteId).toBe(PAULO.id)
+})
+
+test('com o diálogo aberto, um disponível que entra antes por nome não vira o destinatário', async ({
+	page,
+}) => {
+	const tela = await montar(page, { correspondentes: [RODRIGO], relogioFalso: true })
+	await atribuir(page).click()
+	const dialogo = page.getByRole('dialog')
+	await expect(dialogo.getByText('Atribuir a pré-análise a Rodrigo Caldas')).toBeVisible()
+
+	tela.trocarLista([ANA, RODRIGO])
+	await tela.soltarARelei()
+	await expect(page.locator('[data-slot="opcao"]', { hasText: 'Ana Alves' })).toHaveCount(1)
+	await expect(dialogo.getByText('Atribuir a pré-análise a Rodrigo Caldas')).toBeVisible()
+
+	await dialogo.getByRole('button', { name: 'Atribuir' }).click()
+	await expect.poll(() => tela.puts.length).toBe(1)
+	expect(tela.puts[0]?.correspondenteId).toBe(RODRIGO.id)
+})
+
+for (const [largura, altura] of [
+	[1440, 900],
+	[1366, 657],
+	[1280, 600],
+	[1093, 525],
+] as const) {
+	test(`a ${largura}x${altura} o "Atribuir" do diálogo está à vista e recebe o clique`, async ({ page }) => {
+		await page.setViewportSize({ width: largura, height: altura })
+		await montar(page)
+		await atribuir(page).click()
+		const dialogo = page.getByRole('dialog')
+		await expect(dialogo).toBeVisible()
+		const primario = dialogo.getByRole('button', { name: 'Atribuir' })
+		const medida = await primario.evaluate(botao => {
+			const caixa = botao.getBoundingClientRect()
+			const alvo = document.elementFromPoint(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2)
+			return { baixo: caixa.bottom, janela: innerHeight, acerta: alvo !== null && botao.contains(alvo) }
+		})
+		expect(medida.baixo).toBeLessThanOrEqual(medida.janela)
+		expect(medida.acerta).toBe(true)
+	})
+}
