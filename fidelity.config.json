@@ -403,6 +403,14 @@
 				"label": "D05 · Cliente — Interesses (só leitura)"
 			},
 			{
+				"node": "d2fJ5Q",
+				"label": "B16.1 · Pré-análise sem correspondente (Gerente)"
+			},
+			{
+				"node": "s9YuJ",
+				"label": "B16.2 · Atribuir a pré-análise (Gerente)"
+			},
+			{
 				"node": "xU4S6",
 				"label": "D06 · Negociação em contrato assinado (A06)"
 			},

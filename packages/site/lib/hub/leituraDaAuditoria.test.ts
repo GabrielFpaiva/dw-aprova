@@ -311,6 +311,8 @@ describe('hub · como um evento da auditoria se lê (A12 e as abas Histórico)',
 		expect(alvoDoEvento(evento('avancar_etapa_bancaria', {}, null, 'processo_caixa'))).toBe('financiamento')
 		expect(alvoDoEvento(evento('pedir_copia', {}, null, 'pedido_titular'))).toBe('pedido do titular')
 		expect(alvoDoEvento(evento('x', {}, null, 'regra_operacional'))).toBe('regras operacionais')
+		// a E7 (task 106) passou a gravar `pre_analise`: sem rótulo, a linha da trilha saía sem complemento
+		expect(alvoDoEvento(evento('atribuir_pre_analise', {}, null, 'pre_analise'))).toBe('pré-análise')
 		expect(alvoDoEvento(evento('x', {}, null, 'entidade_nova'))).not.toContain('_')
 	})
 

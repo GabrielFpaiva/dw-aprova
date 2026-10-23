@@ -539,6 +539,7 @@ const NOME_DA_ENTIDADE: Record<string, string> = {
 	negociacao: 'negociação',
 	notificacao: 'notificação',
 	pedido_titular: 'pedido do titular',
+	pre_analise: 'pré-análise',
 	processo_caixa: 'financiamento',
 	prova_de_vida: 'confirmação de identidade',
 	regra_operacional: 'regras operacionais',
