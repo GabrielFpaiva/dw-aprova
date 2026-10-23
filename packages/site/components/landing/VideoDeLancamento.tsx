@@ -95,6 +95,7 @@ export function VideoDeLancamento({
 				}
 				className="lp-video-player"
 				muted={mudo}
+				crossOrigin="anonymous"
 				autoPlay
 				playsInline
 				controls

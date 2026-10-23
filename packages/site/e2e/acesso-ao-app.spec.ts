@@ -84,6 +84,10 @@ test.describe('vídeo de lançamento', () => {
 			expect(pedidos.filter(p => p.endsWith('.mp4')).every(p => p.endsWith(`/${arquivo}`))).toBe(true)
 			await expect(player(page).locator('track')).toHaveAttribute('kind', 'captions')
 			await expect.poll(() => pedidos.some(p => p.endsWith('.vtt'))).toBe(true)
+			// legenda em outra origem (bucket): sem `crossorigin` no <video> o navegador a bloqueia (readyState 3 = ERROR)
+			await expect
+				.poll(() => player(page).evaluate(v => (v as HTMLVideoElement).textTracks[0]?.cues?.length ?? 0))
+				.toBeGreaterThan(0)
 		})
 	}
 
