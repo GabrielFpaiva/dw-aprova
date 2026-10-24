@@ -1013,7 +1013,13 @@ podia parar esperando por ele, e mergear sem revisão nenhuma não era opção.
   outro caminho de renderização (o CLI headless contra o export antigo), troca o antialias de todo o texto, não só o
   do componente: tiles perto do limite passam a reprovar e entram na allowlist com a causa errada no `why`. Antes de
   exportar, compare o PNG novo com o da `main` fora da caixa do componente mudado, e diga a deriva no `why`. *#319
-  (task 106-B), `qBToN` (180,120).*
+  (task 106-B), `qBToN` (180,120).* Aconteceu de novo na #348 (task 104), em três alvos de uma vez (`RbIGx`, `qzOpN`,
+  `ANxCt`; ~45 mil px só na navbar do `RbIGx`): o caminho que a spec escolhe para exportar é o que deriva. Meça o diff
+  fora da caixa antes de tirar uma allowlist e escreva a deriva na spec e na PR, não só no diário.
+- **Alvo da régua montado de uma story sem papel, numa tela que filtra por papel.** A story da G04 lista todos os tipos
+  de alerta de todos os papéis; o pen redesenhado a partir dela (`ANxCt`) mostra uma combinação que nenhum papel vê
+  (o Gerente não recebe "Lead enviado"; o corretor lê outro texto na "Desistência avisada"). A régua passa porque mede a
+  story. Antes de redesenhar o pen a partir de uma story, confira o papel que ela representa. *Passada aberta da #348.*
 - **Export que lê uma fonte diferente da que a pessoa vê.** O export pelo MCP do app exportava o documento aberto no
   app, não o `.pen` pedido, e gravou um alvo velho dizendo "✓" (18/10). O export pela CLI lê o `.pen` salvo em disco:
   com o app aberto e uma edição não salva, o "✓" sai com o desenho antigo. Diga de onde o export lê, avise quando a
@@ -1097,6 +1103,19 @@ fim do `catalogo.css` e é medido por `bun run test:e2e:celular` (Storybook est�
 - **Reintroduza o bug e veja o teste falhar.** O teste de rotas aceitava literal em segmento
   dinâmico (`[empreendimentoId]` casa com `unidades`) e passaria com o link quebrado de volta. Todo
   teste de regressão: volte o bug, rode, confirme o vermelho, desfaça. *#106.*
+- **O papel que ganha acesso, testado como "não foi recusado pelo papel".** Quando a #343 abriu ao Gerente as ações do
+  corretor, os testes viraram `expect(code).not.toBe('NAO_AUTORIZADO')`: qualquer outro erro passava, inclusive a volta
+  do escopo da carteira, que a mesma mudança tinha trocado. Quando um papel ganha acesso, o teste confere o sucesso e o
+  efeito (o registro existe, a leitura traz o dado de outra carteira), e o vermelho é voltar o escopo, não só o `papeis`.
+  *Revisão rolante da #348 (task 104).*
+- **Corrida decidida pelo relógio da infraestrutura.** O teste de duas chamadas simultâneas falhava em todo commit
+  desde 29/09: a segunda esperava ~80 ms pela conexão nova do pool frio e chegava depois do vencedor. Aquecer o pool no
+  `beforeAll` não basta (o `pg.Pool` fecha conexão ociosa em 10 s); aqueça logo antes da corrida, ou segure um lado
+  numa transação aberta de fora. *#348 (task 104), `IniciarNegociacao.corrida`.*
+- **Sonda de recurso que confere presença e não identidade.** "Qualquer resposta HTTP na porta do Supabase" contava o
+  Supabase de outro projeto como o deste, e os testes gravariam no bucket dele. A sonda pede algo que só este projeto
+  tem (o bucket dele, com a chave dele), e o teste dela usa um servidor falso em porta aleatória. *Passada aberta da
+  #348, `tests/support/recursos.ts`.*
 
 - **O auxiliar que monta o caso completo esconde o caso real.** Quando a regra passa a pedir mais (a segunda leva), e o
   auxiliar de teste passa a criar tudo, o estado intermediário que as pessoas vivem (só a primeira leva, antes do
